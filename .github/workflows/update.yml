@@ -10,9 +10,12 @@ on:
       from:
         description: A tag such as v0.3.0, or a commit
         required: true
+      built:
+        description: The number of a run that has built this commit already
 
 permissions:
   contents: read
+  actions: read
 
 env:
   RUST: 1.100.1
@@ -30,11 +33,13 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           FROM: ${{ inputs.from }}
+          BUILT: ${{ inputs.built }}
         run: |
           [ -n "$FROM" ] || FROM=$(gh api "repos/$GITHUB_REPOSITORY/releases" --jq '[.[]|select(.draft|not)][1].tag_name // empty')
           [ -n "$FROM" ] || { echo "there is no release before this one"; exit 1; }
           echo "from=$FROM" >> "$GITHUB_OUTPUT"
           mkdir -p dist
+          if [ -n "$BUILT" ]; then gh run download "$BUILT" -R "$GITHUB_REPOSITORY" -n old -D dist; echo "have=yes" >> "$GITHUB_OUTPUT"; exit; fi
           case "$FROM" in v*) gh release download "$FROM" -R "$GITHUB_REPOSITORY" -p Falkonda-Setup.exe -D dist && echo "have=yes" >> "$GITHUB_OUTPUT";; esac
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: steps.old.outputs.have != 'yes'
