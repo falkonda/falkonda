@@ -32,8 +32,8 @@ that it can be inside of something. What both need belongs into one of them, nev
   keys. Mistakes with focus, keys, OpenGL and a crash show only there.
 - Started from a menu, one process watches over the one with the window and tries other ways to draw (`ecad_app::start`). In a
   terminal there is no watching.
-- `cargo xtask package` makes the download, for glibc 2.28 and newer; it needs `zig` and `cargo-zigbuild`. A tag such as v0.3.0 makes
-  GitHub do it and put it into a draft of a release (`release.yml`). `cad-exchange` takes an hour of it; it can be given to the command if nothing it is
+- `cargo xtask package` makes the download, for glibc 2.28 and newer; it needs `zig` and `cargo-zigbuild`. The workflow `release`, started by hand, makes
+  both downloads on GitHub, tries them, and puts them into a draft of a release with `docs/release-notes.md`; publishing it makes the tag. `cad-exchange` takes an hour of it; it can be given to the command if nothing it is
   built from has changed: the kernel, `app-exchange`, `app-engine`, `app-doc`, `app-case`, `app-sketch`, `app-stage`.
 - New versions (`renew.rs`): the releases of this repository, checked, put in place by the installer, and
   taken back if no window ever shows. The engine is `ecad-renew`, its note is docs/notes/renewing.md in falkonda-ecad; the page is

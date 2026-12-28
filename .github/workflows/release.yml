@@ -1,10 +1,8 @@
-# A tag such as v0.3.0 builds the download and puts it into a draft of a release. A person reads it and publishes it.
-# Started by hand, it only builds.
+# Started by hand (Actions, release, Run workflow), it builds the downloads for the version in Cargo.toml, tries them, and puts them into a
+# draft of a release. A person reads the draft and publishes it. Only that makes the tag.
 name: release
 
 on:
-  push:
-    tags: ["v*"]
   workflow_dispatch:
 
 permissions:
@@ -28,9 +26,6 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: The tag is the version in Cargo.toml
-        if: github.ref_type == 'tag'
-        run: grep -qxF "version = \"${GITHUB_REF_NAME#v}\"" Cargo.toml
       - name: Install Rust
         run: rustup toolchain install $RUST --profile minimal --no-self-update && rustup default $RUST
       - run: sudo apt-get update -q && sudo apt-get install -qy libasound2-dev
@@ -128,7 +123,6 @@ jobs:
           if (Test-Path "$env:LOCALAPPDATA\Programs\Falkonda") { Get-ChildItem -Recurse "$env:LOCALAPPDATA\Programs\Falkonda"; exit 1 }
 
   draft:
-    if: github.ref_type == 'tag'
     needs: [linux, try]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -137,6 +131,9 @@ jobs:
       id-token: write
       attestations: write
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: actions/download-artifact@v8
         with:
           pattern: "{linux,windows}"
@@ -148,7 +145,8 @@ jobs:
           subject-path: files/*
       - run: |
           (cd files && sha256sum -- * > ../SHA256SUMS)
-          gh release create "$GITHUB_REF_NAME" files/* SHA256SUMS --draft --verify-tag --generate-notes --title "Falkonda ${GITHUB_REF_NAME#v}"
+          version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
+          gh release create "v$version" files/* SHA256SUMS --draft --target "$GITHUB_SHA" --title "Falkonda $version" --notes-file docs/release-notes.md
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
