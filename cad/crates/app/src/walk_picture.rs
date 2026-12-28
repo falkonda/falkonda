@@ -4,7 +4,7 @@ use crate::work::Sel;
 use app_doc::pic::{Ground, Light, Pic, Size, Skin};
 
 impl Desk {
-    fn at_page(name: &str) -> Self {
+    pub fn at_page(name: &str) -> Self {
         let mut d = Self::new(name);
         (d.s.f.app.pic_most, d.s.f.app.pic_rough) = (3, true);
         d.go("sample; wait 100; click Picture; wait 100");
@@ -15,7 +15,7 @@ impl Desk {
     fn pic(&self) -> &Pic { &self.app().work().unwrap().part.pic }
     /// Red, green, blue and alpha at a place of the picture, counted from 0 to 1.
     fn color(&self, x: f32, y: f32) -> [u8; 4] { let p = self.app().page().unwrap().photo.as_ref().unwrap(); let i = ((y * p.h as f32) as usize * p.w as usize + (x * p.w as f32) as usize) * 4; p.px[i..i + 4].try_into().unwrap() }
-    fn file(&self) -> std::path::PathBuf { std::env::temp_dir().join(format!("cad-picture-{}-{:p}.png", std::process::id(), self)) }
+    pub fn file(&self) -> std::path::PathBuf { std::env::temp_dir().join(format!("cad-picture-{}-{:p}.png", std::process::id(), self)) }
 }
 
 #[test]
@@ -200,9 +200,9 @@ fn a_part_turns_in_a_film() {
     let mut d = Desk::at_page("picture-film");
     let to = d.file().with_extension("mp4");
     d.s.f.app.pic_set(|p| (p.samples, p.ground) = (64, Ground::Grey));
-    d.go("click Turning film; wait 100");
+    d.go("click Turning video; wait 100");
     assert_eq!(d.pic().film, 6);
-    assert!(d.says("Save film"));
+    assert!(d.says("Save video"));
     d.go(&format!("photo {}; wait 10", to.display()));
     let file = std::fs::read(&to).unwrap();
     assert_eq!(&file[4..12], b"ftypisom");
@@ -227,4 +227,34 @@ fn a_part_turns_in_a_film() {
     d.s.f.app.pic_set(|p| p.film = 0);
     d.go("wait 50");
     assert!(d.says("Save picture"));
+}
+
+/// Every button that the guide names is there under that name, in one of the two states of the page.
+#[test]
+fn the_guide_names_what_is_there() {
+    let mut d = Desk::at_page("picture-guide");
+    assert!(!d.says("Product video"));
+    // so high that nothing has to be scrolled
+    d.s.f.app.pic_rough = true;
+    d.go("size 1600x3000; wait 100");
+    let names = crate::guide::names();
+    assert!(names.len() > 15, "{names:?}");
+    let mut seen: Vec<&str> = names.iter().copied().filter(|n| d.says(n)).collect();
+    d.go("click Turning video; wait 100");
+    seen.extend(names.iter().copied().filter(|n| d.says(n)));
+    // the page is called like the button before it
+    let missing: Vec<_> = names.iter().filter(|n| !seen.contains(n)).collect();
+    assert!(missing.is_empty(), "{missing:?}");
+
+    // it opens at what is chosen, and closes with the same button
+    d.go("click How to; wait 100");
+    assert!(d.app().page().unwrap().guide == Some(1) && d.says("Good to know"));
+    assert_eq!(d.s.cut(), Vec::<String>::new());
+    d.go("click How to; wait 100");
+    assert_eq!(d.app().page().unwrap().guide, None);
+    // and is found from anywhere, by what somebody wants
+    d.go("key Esc; wait 100");
+    assert!(d.app().page().is_none());
+    d.go("key Ctrl K; type product video; key Enter; wait 100");
+    assert_eq!(d.app().page().unwrap().guide, Some(1));
 }

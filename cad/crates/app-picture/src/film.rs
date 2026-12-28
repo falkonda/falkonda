@@ -167,7 +167,8 @@ impl Turning {
     }
     pub fn far(&self) -> Far {
         let s = lock(&self.state);
-        let now = s.render.as_ref().map_or(0.0, |r| { let g = r.progress(); g.samples as f32 / g.of.max(1) as f32 });
+        // a picture with all its light still has its noise to lose
+        let now = s.render.as_ref().map_or(0.0, |r| { let g = r.progress(); 0.9 * g.samples as f32 / g.of.max(1) as f32 });
         let share = ((s.done as f32 + now.min(1.0)) / self.of.max(1) as f32).min(1.0);
         // the first picture takes longer, as everything gets ready in it
         let left = (s.done > 0).then(|| self.begin.elapsed().mul_f64(f64::from((1.0 - share) / share)));

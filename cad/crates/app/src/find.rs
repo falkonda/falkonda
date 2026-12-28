@@ -56,6 +56,8 @@ const COMMANDS: &[Command] = &[
     ("info", "About", "Version, licences, kernel", "", |a| a.sheet = Some(Sheet::Settings("about"))),
     ("export", "Export", "STEP, STL, 3MF, 3D print, save as", "Ctrl E", |a| a.open_export()),
     ("image", "Picture", "Render, rendering, photo, realistic, Cycles, studio light, catalogue, product picture, image, film, video, turntable, animation, MP4", "", |a| a.open_picture()),
+    ("image", "How to make a picture", "Guide, help, tutorial, manual, rendering, documentation", "", |a| a.pic_guide(Some(0))),
+    ("image", "How to make a product video", "Guide, help, tutorial, manual, product film, turntable, animation, MP4, documentation", "", |a| a.pic_guide(Some(1))),
     ("import", "Open a file", "Import, STEP, Fusion 360, F3D, SolidWorks, SLDPRT, KiCad board, PCB", "Ctrl O", |a| a.open_dialog()),
     ("import", "What became of the opened file", "Report, import, Fusion 360, SolidWorks, missing steps", "", |a| a.show_came()),
     ("plus", "New part", "Empty part, new component", "Ctrl N", |a| a.new_part()),

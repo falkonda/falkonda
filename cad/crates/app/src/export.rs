@@ -271,6 +271,7 @@ impl App {
         self.dirty = true;
         if id == "picture" { self.wants.push(Want::Picture(p)); return; }
         if let Some((o, part)) = away { self.send_foreign(o, part, p); return; }
+        let hold = self.long(format!("Writing {}", p.file_name().map_or(String::new(), |s| s.to_string_lossy().into_owned())));
         self.worker.later(move |_| {
             let bytes = match (id, tri, text) {
                 ("print", Some(s), _) => Ok(three_mf(&title, &s, &places(&s, lay, apart))),
@@ -280,7 +281,7 @@ impl App {
                 _ => Err("the triangles are not ready".into()),
             };
             let r = bytes.and_then(|b| app_doc::file::replace(&p, &b));
-            move |a: &mut App| a.exported(&p, r)
+            move |a: &mut App| { drop(hold); a.exported(&p, r) }
         });
     }
     pub fn exported(&mut self, p: &Path, r: Result<(), String>) {

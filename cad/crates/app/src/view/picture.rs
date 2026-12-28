@@ -2,6 +2,7 @@
 use super::V;
 use super::right::{frame, title};
 use crate::app::*;
+use crate::going::{Phase, bar, line_of, open_end, so_far, took};
 use crate::kit::*;
 use crate::num::{How, N};
 use crate::picture::{BALLS, CELL, Hand, READY, SMALL, VIEWS, ball, cell, lasts};
@@ -37,6 +38,7 @@ pub fn left(v: &mut V<'_>) -> El {
         views = views.kid(stack().w(wide).kid(e).maybe(own.map(|k| ib_of(t, "trash", 24.0, 15.0, false, act(move |a| a.pic_drop(k))).fill(t.float).abs(None, Some(10.0), Some(12.0), None).tip("Delete this view", "", ""))));
     }
     col().id("left").scroll().pads(0.0, 0.0, 16.0, 0.0)
+        .maybe(p.guide.map(|i| crate::guide::beside(v, i)))
         .kid(row().min_h(40.0).pads(6.0, 16.0, 4.0, 16.0).kid(line("Ready looks", size(14.0).weight(600), t.ink2)))
         .kid(looks)
         .kid(row().h(1.0).margin(12.0, 0.0, 0.0, 0.0).fill(t.line2))
@@ -139,7 +141,7 @@ pub fn right(v: &mut V<'_>, w: &Work) -> El {
     let mut e = section(t, false).kid(head(t, "Size")).kid(seg(t, "size", true, [(Size::Screen, "Screen"), (Size::Square, "Square"), (Size::A4, "A4"), (Size::Own, "Own")].into_iter().map(|(k, n)| (None, n.to_string(), k == pic.size, act(move |a| a.pic_set(|p| { if k == Size::Own { (p.w, p.h) = p.points(); p.upright = false; } p.size = k; })))).collect()));
     let film = (pic.film > 0).then(|| app_picture::film::size(pic).0);
     let (pw, ph) = film.unwrap_or_else(|| pic.points());
-    e = match pic.size { Size::Own => e.kid(num(v, "Width", "pic w", "points").margin(6.0, 0.0, 0.0, 0.0)).kid(num(v, "Height", "pic h", "points")), _ => e.kid(kv(t, if film.is_some() { "Points of the film" } else if pic.size == Size::A4 { "Points, 300 per inch" } else { "Points" }, value(t, format!("{pw} × {ph}"))).margin(4.0, 0.0, 0.0, 0.0)) };
+    e = match pic.size { Size::Own => e.kid(num(v, "Width", "pic w", "points").margin(6.0, 0.0, 0.0, 0.0)).kid(num(v, "Height", "pic h", "points")), _ => e.kid(kv(t, if film.is_some() { "Points of the video" } else if pic.size == Size::A4 { "Points, 300 per inch" } else { "Points" }, value(t, format!("{pw} × {ph}"))).margin(4.0, 0.0, 0.0, 0.0)) };
     if matches!(pic.size, Size::Screen | Size::A4) { let on = pic.upright; e = e.kid(switch(t, "Upright", on, act(move |a| a.pic_set(|p| p.upright = !on)))); }
     l.push(e);
     let (clean, clear, film) = (pic.clean, pic.clear, pic.film);
@@ -147,18 +149,30 @@ pub fn right(v: &mut V<'_>, w: &Work) -> El {
         .maybe((film > 0).then(|| col().kid(label(t, "One turn takes")).kid(choose(t, "turn", &[(4, "4 s"), (6, "6 s"), (10, "10 s")], film, |p, k| p.film = k))))
         .kid(label(t, "Quality")).kid(choose(t, "samples", &[(64, "Draft"), (256, "Good"), (1024, "Best")], pic.samples, |p, k| p.samples = k))
         .kid(switch(t, "Remove noise", clean, act(move |a| a.pic_set(|p| p.clean = !clean))).margin(6.0, 0.0, 0.0, 0.0));
-    if film > 0 && pic.size == Size::Own { let ((w, h), _) = app_picture::film::size(pic); e = e.kid(kv(t, "Points of the film", value(t, format!("{w} × {h}")))); }
+    if film > 0 && pic.size == Size::Own { let ((w, h), _) = app_picture::film::size(pic); e = e.kid(kv(t, "Points of the video", value(t, format!("{w} × {h}")))); }
     if pic.ground != Ground::None && film == 0 { e = e.kid(switch(t, "Nothing behind it", clear, act(move |a| a.pic_set(|p| p.clear = !clear))).tip("Nothing behind it", "", "The file is see-through beside the part, to lay it on a page of any colour")); }
     if let Some(s) = about(a, pic).filter(|_| film == 0) { e = e.kid(para(s, size(14.0), t.ink3).margin(4.0, 0.0, 0.0, 0.0)); }
     l.push(e);
     let foot = match &a.saving {
         Some(s) => {
-            let share = s.far.map_or_else(|| s.progress.as_ref().map_or(0.0, |g| g.samples as f32 / g.of.max(1) as f32), |f| f.share).clamp(0.0, 1.0);
-            let say = if let Some(f) = s.far { f.left.map_or("Getting ready".into(), |d| format!("{} left", lasts(d))) } else { match &s.progress { Some(g) if g.activity == Activity::Cleaning => "Taking the noise out".into(), Some(g) => g.left.map_or("Getting ready".into(), |d| format!("{} left", lasts(d))), None => "Getting ready".to_string() } };
-            col().kid(row().gap(10.0).kid(col().grow(1.0).gap(6.0).kid(line(format!("Saving, {say}"), mid(), t.ink)).kid(draw(move |b, k| { b.fill(k.r, 2.0, t.well); b.fill(rect(k.r.x, k.r.y, (k.r.w * share).max(4.0), k.r.h), 2.0, t.blue); }).h(4.0))).kid(btn(t, None, "Stop", Look::Plain, act(|a| a.pic_stop_saving()))))
+            let phase = s.phase();
+            let share = (phase == Phase::Light).then(|| s.far.map_or_else(|| s.progress.as_ref().map_or(0.0, |g| g.samples as f32 / g.of.max(1) as f32), |f| f.share));
+            let left = s.far.map_or_else(|| s.progress.as_ref().and_then(|g| g.left), |f| f.left);
+            let say = match phase {
+                Phase::Ready => "Getting ready",
+                Phase::Light => "Saving",
+                Phase::Noise => "Taking the noise out",
+                Phase::Film => "Putting the film together",
+                Phase::Write => "Writing the file",
+            };
+            // below the line and always there, so that nothing jumps
+            let time = if phase == Phase::Light { left.map(|d| format!("{} left", lasts(d))) } else { took(a.been("save")) };
+            // what is written already cannot be stopped any more
+            let stop = (phase != Phase::Write).then(|| btn(t, None, "Stop", Look::Plain, act(|a| a.pic_stop_saving())));
+            col().kid(row().gap(10.0).kid(col().grow(1.0).gap(6.0).kid(line(say, mid(), t.ink)).kid(line_of(a, t, share, share.is_none())).kid(line(time.unwrap_or_else(|| " ".into()), small(), t.ink2))).maybe(stop))
         }
-        None => col().gap(10.0).kid(choose(t, "file", &[(false, "Picture"), (true, "Turning film")], film > 0, |p, k| if k != (p.film > 0) { p.film = if k { 6 } else { 0 }; }))
-            .maybe(about(a, pic).filter(|_| film > 0).map(|s| para(s, size(14.0), t.ink3))).kid(row().kid(btn(t, Some("image"), if film > 0 { "Save film" } else { "Save picture" }, Look::Main, act(|a| a.pic_save())).grow(1.0))),
+        None => col().gap(10.0).kid(choose(t, "file", &[(false, "Picture"), (true, "Turning video")], film > 0, |p, k| if k != (p.film > 0) { p.film = if k { 6 } else { 0 }; }))
+            .maybe(about(a, pic).filter(|_| film > 0).map(|s| para(s, size(14.0), t.ink3))).kid(row().kid(btn(t, Some("image"), if film > 0 { "Save video" } else { "Save picture" }, Look::Main, act(|a| a.pic_save())).grow(1.0))),
     };
     frame(t, "pic", l, Some(foot))
 }
@@ -178,7 +192,8 @@ pub fn strip(v: &V<'_>, r: El, tool: &dyn Fn(&'static str, String, bool, Act) ->
     r.kid(tool("left", "Back to the part".into(), false, act(|a| a.close_picture())).id("pic-back").tip("Back to the part", "Esc", "Everything stays as you chose it")).kid(rule())
         .kid(tool(if p.paused { "play" } else { "pause" }, if p.paused { "Go on" } else { "Pause" }.into(), p.paused, act(|a| a.pic_pause())).tip(if p.paused { "Go on" } else { "Pause" }, "P", "The picture gets finer by itself for as long as nothing changes")).kid(rule())
         .kid(tool("sun", "Place the shine".into(), p.hand == Some(Hand::Shine), act(|a| a.pic_hand(Hand::Shine))).tip("Place the shine", "L", "Click where the light should shine on the part, the lamp goes to the right place"))
-        .kid(tool("concentric", "Sharp point".into(), p.hand == Some(Hand::Sharp), act(|a| a.pic_hand(Hand::Sharp))).tip("Sharp point", "B", "Click what should be sharp, the rest gets softer"))
+        .kid(tool("concentric", "Sharp point".into(), p.hand == Some(Hand::Sharp), act(|a| a.pic_hand(Hand::Sharp))).tip("Sharp point", "B", "Click what should be sharp, the rest gets softer")).kid(rule())
+        .kid(tool("info", "How to".into(), p.guide.is_some(), act(|a| a.pic_guide(None))).tip("How to", "", "Make a picture or a product video, step by step"))
 }
 
 pub fn stage(v: &mut V<'_>, w: &Work) -> El {
@@ -202,19 +217,21 @@ pub fn stage(v: &mut V<'_>, w: &Work) -> El {
     e = e.kid(text(format!("{pw} × {ph}"), body().even()).ink(t.ink2).abs(Some(f.x - room.x + 1.0), Some(f.y - room.y - 25.0), None, None).through());
     // below it: how far it is
     let (share, left, right) = far(a);
+    let open = p.why.is_none() && !p.paused && a.saving.is_none() && open_end(p.progress.as_ref()).is_some();
     let y = f.bottom() - room.y;
-    e.kid(draw(move |b, k| { b.fill(rect(k.r.x, k.r.y, k.r.w * share, 3.0), 0.0, t.blue); }).abs(Some(f.x - room.x), Some(y), None, None).size(f.w, 3.0).through())
+    let run = if open { bar(a, None, true, rgba(0, 0, 0, 0.0), t.blue) } else { draw(move |b, k| { b.fill(rect(k.r.x, k.r.y, k.r.w * share, 3.0), 0.0, t.blue); }) };
+    e.kid(run.abs(Some(f.x - room.x), Some(y), None, None).size(f.w, 3.0).through())
         .kid(row().abs(Some(f.x - room.x + 1.0), Some(y + 8.0), None, None).w(f.w - 2.0).gap(12.0).through().kid(text(left, small().even()).ink(t.ink2)).kid(gap()).kid(text(right, small().even()).ink(t.ink2)))
         .maybe(p.why.as_ref().map(|s| col().abs(Some(f.x - room.x + 16.0), Some(f.y - room.y + 16.0), None, None).w((f.w - 32.0).min(360.0)).round(R2).floats(t).kid(note(t, Mood::Bad, &format!("The picture cannot be made: {s}"), vec![]))))
 }
 /// How much is done, what is there, and what comes.
 fn far(a: &App) -> (f32, String, String) {
     let Some(p) = a.page() else { return (0.0, String::new(), String::new()) };
-    let Some(g) = &p.progress else { return (0.0, "Getting ready".into(), String::new()) };
-    if g.samples == 0 { return (0.0, "Getting ready".into(), String::new()); }
+    let been = so_far(a.been("page"));
+    let Some(g) = p.progress.as_ref().filter(|g| g.samples > 0) else { return (0.0, format!("Getting ready{been}"), String::new()) };
     let done = g.activity == Activity::Finished;
-    let share = if done { 1.0 } else { ((1.0 + g.samples as f32).ln() / (1.0 + g.of.max(1) as f32).ln()).min(0.99) };
-    let said = if a.saving.is_some() { "Waits for the file".into() } else if p.paused { "Paused".into() } else if done { "Finished".into() } else { g.left.map_or(String::new(), |d| format!("finished in about {}", lasts(d))) };
+    let share = if done { 1.0 } else { ((1.0 + g.samples as f32).ln() / (1.0 + g.of.max(1) as f32).ln()).min(0.97) };
+    let said = if done { "Finished".into() } else if a.saving.is_some() { "Waits for the file".into() } else if p.paused { "Paused".into() } else if g.activity == Activity::Cleaning { format!("Taking the noise out{been}") } else { g.left.map_or(String::new(), |d| format!("finished in about {}", lasts(d))) };
     (share, format!("{}, {}", count(g.samples as usize, "pass", "passes"), lasts(g.elapsed)), said)
 }
 pub fn hint(a: &App) -> String {

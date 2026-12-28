@@ -50,9 +50,86 @@ jobs:
           path: dist/*.tar.xz
           if-no-files-found: error
 
+  windows:
+    runs-on: windows-2025
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Rust
+        shell: bash
+        run: rustup toolchain install $RUST --profile minimal --no-self-update && rustup default $RUST
+      - name: Get Inno Setup
+        run: if (!(Test-Path "C:\Program Files (x86)\Inno Setup 6\ISCC.exe")) { choco install innosetup -y --no-progress }
+      - run: ./cad/kernel/setup.sh
+        shell: bash
+      - run: cargo xtask windows
+      - uses: actions/upload-artifact@v7
+        with:
+          name: windows
+          path: dist/Falkonda-Setup.exe
+          if-no-files-found: error
+
+  # On a computer where nothing was built, as for the people who download it.
+  try:
+    needs: windows
+    runs-on: windows-2025
+    timeout-minutes: 30
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: windows
+      - name: Install
+        run: |
+          $end = Start-Process .\Falkonda-Setup.exe "/VERYSILENT /SUPPRESSMSGBOXES /LOG=setup.log" -Wait -PassThru
+          if ($end.ExitCode) { Get-Content setup.log; exit 1 }
+          Get-ChildItem -Recurse "$env:LOCALAPPDATA\Programs\Falkonda" | Select-Object FullName, Length
+          $path = [Environment]::GetEnvironmentVariable("Path", "User")
+          if ($path -notlike "*\Falkonda\bin*") { echo "not in PATH: $path"; exit 1 }
+          $path -split ";" | Where-Object { $_ } | Out-File -Append -Encoding utf8 $env:GITHUB_PATH
+      - name: Make a board with the command
+        run: |
+          curl.exe -sSfLO https://raw.githubusercontent.com/falkonda/falkonda-ecad/main/examples/blinker.kern
+          ecad new blinker/blinker
+          ecad script blinker/blinker.kicad_sch blinker.kern
+          ecad make blinker/blinker.kicad_sch
+          if ($LASTEXITCODE) { exit 1 }
+      - name: Make its case, without a window
+        run: |
+          $program = "$env:LOCALAPPDATA\Programs\Falkonda\Falkonda.exe"
+          $run = Start-Process $program '--do "open blinker/blinker.kicad_pcb; click Make a case; wait 500; shot case.png"' -Wait -PassThru -RedirectStandardOutput out.txt -RedirectStandardError err.txt
+          Get-Content out.txt, err.txt
+          if ($run.ExitCode -or !(Test-Path case.png)) { exit 1 }
+      - name: Open the window
+        run: |
+          Set-DisplayResolution -Width 1920 -Height 1080 -Force
+          $program = "$env:LOCALAPPDATA\Programs\Falkonda\Falkonda.exe"
+          $board = Get-Item blinker\blinker.kicad_pcb
+          Start-Process $program "`"$($board.FullName)`""
+          Start-Sleep 45
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          $size = [Windows.Forms.Screen]::PrimaryScreen.Bounds
+          $picture = New-Object Drawing.Bitmap $size.Width, $size.Height
+          [Drawing.Graphics]::FromImage($picture).CopyFromScreen(0, 0, 0, 0, $picture.Size)
+          $picture.Save("$pwd\window.png")
+          Get-ChildItem -Recurse -Include *.log, *.shown, problem.txt $env:APPDATA -ErrorAction SilentlyContinue | Where-Object { $_.FullName -match "ecad|falkonda" } | ForEach-Object { $_.FullName; Get-Content $_ }
+          if (!(Get-Process Falkonda -ErrorAction SilentlyContinue)) { echo "it ended"; exit 1 }
+          Stop-Process -Name Falkonda
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: pictures
+          path: "*.png"
+      - name: Take it away again
+        run: |
+          Start-Process "$env:LOCALAPPDATA\Programs\Falkonda\unins000.exe" "/VERYSILENT /SUPPRESSMSGBOXES" -Wait
+          Start-Sleep 5
+          if (Test-Path "$env:LOCALAPPDATA\Programs\Falkonda") { Get-ChildItem -Recurse "$env:LOCALAPPDATA\Programs\Falkonda"; exit 1 }
+
   draft:
     if: github.ref_type == 'tag'
-    needs: linux
+    needs: [linux, try]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -62,7 +139,8 @@ jobs:
     steps:
       - uses: actions/download-artifact@v8
         with:
-          name: linux
+          pattern: "{linux,windows}"
+          merge-multiple: true
           path: files
       # Lets anyone check that a file was built here, from this source: gh attestation verify FILE -R falkonda/falkonda
       - uses: actions/attest-build-provenance@v4

@@ -27,6 +27,8 @@ pub struct Reply {
     /// How long all of it took.
     pub ms: f64,
 }
+/// Every step is built, now the bodies are made ready for the stage.
+pub const SHOWING: u32 = u32::MAX;
 /// Something worked out elsewhere, brought back to the window's thread.
 pub type Later = Box<dyn FnOnce(&mut App) + Send>;
 pub enum Out { Built(Reply), Later(Later), /** Something looked at by the way: the view stays as it is unless it says so itself. */ Quiet(Later) }
@@ -99,14 +101,16 @@ impl Worker {
     pub fn wait(&self, ms: u64) -> Option<Out> { self.out.recv_timeout(Duration::from_millis(ms)).ok() }
     pub fn building(&self) -> bool { self.shared.slot.lock().is_ok_and(|s| s.job.is_some() || s.running.is_some()) }
     pub fn busy(&self) -> bool { self.shared.busy.load(Ordering::SeqCst) > 0 || self.building() }
-    /// The step in work, 0 if none.
+    /// The step in work, 0 before the first one, or [`SHOWING`].
     pub fn at(&self) -> u32 { self.shared.at.load(Ordering::Relaxed) }
 }
 impl Drop for Worker { fn drop(&mut self) { if let Ok(mut s) = self.shared.slot.lock() { s.quit = true; if let Some((c, _)) = &s.running { c.cancel(); } } self.shared.bell.notify_all(); } }
 
 fn build(engine: &Engine, job: Job, cancel: Cancel, at: Arc<AtomicU32>, chains: &mut HashMap<Key, Arc<Vec<u32>>>) -> Option<Reply> {
     let start = Instant::now();
-    let built = engine.build(&job.part, &Order { upto: job.upto, quick: job.quick, hand: job.hand, cancel: cancel.clone(), at })?;
+    at.store(0, Ordering::Relaxed);
+    let built = engine.build(&job.part, &Order { upto: job.upto, quick: job.quick, hand: job.hand, cancel: cancel.clone(), at: at.clone() })?;
+    at.store(SHOWING, Ordering::Relaxed);
     let mut dull = None;
     let all = shown(engine, &built.bodies, job.quick, &cancel, chains, &mut dull)?;
     let i = built.steps.iter().position(|s| s.id == job.hand).unwrap_or(0);

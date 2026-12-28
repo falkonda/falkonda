@@ -66,6 +66,11 @@ fn a_new_version_comes_and_opens() {
     d.go("click Get it");
     is(&mut d, &n, Step::Coming("0.3.0".into(), 0.42));
     assert!(d.says("42 % of 0 MB is here. You can go on with your work.") && !d.says("Get it"));
+    // the last bit is not told as everything, and what comes after it has words of its own
+    is(&mut d, &n, Step::Coming("0.3.0".into(), 0.994));
+    assert!(d.says("99 % of 0 MB is here. You can go on with your work."));
+    is(&mut d, &n, Step::Coming("0.3.0".into(), 1.0));
+    assert!(d.says("All of it is here. Checking and unpacking it. You can go on with your work."));
     d.go("key Esc");
     assert!(!d.says("0.3.0 is ready"));
     n.borrow_mut().now.notes = Some(("0.3.0".into(), vec!["• Faster".into()]));

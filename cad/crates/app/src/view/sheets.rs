@@ -1,6 +1,7 @@
 //! Windows inside the window: settings, all tools, the keyboard, and questions.
 use super::V;
 use crate::app::*;
+use crate::going::{here, line_of, so_far};
 use crate::keys::shown;
 use crate::kit::*;
 use crate::pace::{Pace, SHOWN};
@@ -209,12 +210,13 @@ fn new(v: &V<'_>) -> El {
         Step::Looking => (format!("This is {me} {own}"), "Looking for a new one…".into(), None),
         Step::Newest => (format!("{me} {own} is the newest version"), looked(""), look("Look again")),
         Step::Found(new) => (format!("{me} {new} is out"), format!("You have {own}. The new one is {} MB.", n.size), Some(btn(t, None, "Get it", Look::Main, act(|a| a.renew(|r| r.fetch()))))),
-        Step::Coming(new, share) => (format!("{me} {new} is on its way"), format!("{:.0} % of {} MB is here. You can go on with your work.", share * 100.0, n.size), None),
+        Step::Coming(new, share) if here(*share) => (format!("{me} {new} is on its way"), format!("All of it is here. Checking and unpacking it{}. You can go on with your work.", so_far(a.been("renew"))), None),
+        Step::Coming(new, share) => (format!("{me} {new} is on its way"), format!("{:.0} % of {} MB is here. You can go on with your work.", (share * 100.0).floor(), n.size), None),
         Step::Ready(new) => (format!("{me} {new} is ready"), format!("You have {own}. Restarting takes a moment, and your project opens again."), Some(btn(t, None, &format!("Restart into {new}"), Look::Main, act(|a| a.restart(false))))),
         Step::Failed(why) => (format!("This is {me} {own}"), if why.ends_with('?') { why.clone() } else { format!("{why}.") }, look("Try again")),
     };
     let bad = matches!(n.step, Step::Failed(_));
-    let bar = if let Step::Coming(_, s) = n.step { Some(draw(move |b, k| { b.fill(k.r, 2.0, t.well); b.fill(rect(k.r.x, k.r.y, k.r.w * s.clamp(0.0, 1.0), k.r.h), 2.0, t.blue); }).h(4.0).margin(8.0, 0.0, 0.0, 0.0)) } else { None };
+    let bar = match n.step { Step::Looking => Some(None), Step::Coming(_, s) => Some(Some(s).filter(|s| !here(*s))), _ => None }.map(|s| line_of(a, t, s, s.is_none()).margin(8.0, 0.0, 0.0, 0.0));
     // what is new in the one that waits, or else in the one of now. Without that, what will happen
     let (head, lines) = n.notes.clone().filter(|l| !l.1.is_empty()).map_or_else(|| ("When there is a new one".to_string(), HOW.map(String::from).to_vec()), |(v, l)| (format!("What is new in {v}"), l));
     let on = a.set.renew;

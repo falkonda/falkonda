@@ -149,13 +149,13 @@ impl App {
     /// The same, but in a project of its own.
     pub fn bring_board_to(&mut self, p: PathBuf, own: bool) {
         let name = p.file_name().map_or(String::new(), |s| s.to_string_lossy().into_owned());
-        self.tell(&format!("Reading {name}"), None);
+        let hold = self.long(format!("Reading {name}"));
         let keep = self.homes.data.join("models");
         self.worker.later(move |_| {
             let r = app_board::read(&p, Some(&keep));
             move |a: &mut App| match r {
                 Ok(r) => {
-                    a.say = None;
+                    drop(hold);
                     let (board, r) = (r.board.clone(), Arc::new(r));
                     if own { a.take_project(app_doc::file::Project::new(&format!("{} case", board.name)), None); }
                     a.keep_board(&r);
@@ -195,7 +195,8 @@ impl App {
     pub fn swap_board(&mut self, step: u32) {
         self.ask_board(move |a, p| {
             let keep = a.homes.data.join("models");
-            a.worker.later(move |_| { let r = app_board::read(&p, Some(&keep)); move |a: &mut App| match r { Ok(r) => { let r = Arc::new(r); a.keep_board(&r); a.take_board(step, &r); } Err(e) => a.tell(&format!("This board cannot be read: {e}"), None) } });
+            let hold = a.long(format!("Reading {}", p.file_name().map_or(String::new(), |s| s.to_string_lossy().into_owned())));
+            a.worker.later(move |_| { let r = app_board::read(&p, Some(&keep)); move |a: &mut App| match (r, drop(hold)).0 { Ok(r) => { let r = Arc::new(r); a.keep_board(&r); a.take_board(step, &r); } Err(e) => a.tell(&format!("This board cannot be read: {e}"), None) } });
         });
     }
 

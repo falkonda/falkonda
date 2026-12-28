@@ -128,9 +128,10 @@ impl App {
             _ if self.file.path.as_deref() == Some(&p) => { let first = self.works.first().map(|w| w.id); self.go(self.tabs.first().copied().or(first)); }
             _ => {
                 let shown = short(&p);
+                let hold = self.long(format!("Opening {shown}"));
                 self.worker.later(move |_| {
                     let r = std::fs::read_to_string(&p).map_err(|e| e.to_string()).and_then(|t| Project::read(&t));
-                    move |a: &mut App| match r { Ok(q) => a.take_project(q, Some(p)), Err(e) => { a.set.recent.retain(|r| *r != p.to_string_lossy()); a.tell(&format!("{shown} cannot be opened: {e}"), None); } }
+                    move |a: &mut App| match (r, drop(hold)).0 { Ok(q) => a.take_project(q, Some(p)), Err(e) => { a.set.recent.retain(|r| *r != p.to_string_lossy()); a.tell(&format!("{shown} cannot be opened: {e}"), None); } }
                 });
             }
         }
@@ -154,12 +155,12 @@ impl App {
     /// A STEP file becomes a step: of the open part if that is still empty, else of a new one.
     pub fn bring(&mut self, p: PathBuf) {
         let name = p.file_name().map_or(String::new(), |s| s.to_string_lossy().into_owned());
-        self.tell(&format!("Reading {name}"), None);
+        let hold = self.long(format!("Reading {name}"));
         self.worker.later(move |_| {
             let r = std::fs::read(&p).map_err(|e| e.to_string()).map(|b| String::from_utf8(b).unwrap_or_else(|e| e.into_bytes().iter().map(|c| *c as char).collect()));
             move |a: &mut App| match r {
                 Ok(t) => {
-                    a.say = None;
+                    drop(hold);
                     let does = Does::File(File { name: name.clone(), data: Arc::new(t) });
                     if a.work().is_none_or(|w| !w.part.steps.is_empty()) { a.new_part(); let n = stem(Path::new(&name)); if let Some(w) = a.work_mut() { w.part.name = n; } }
                     if a.edit(|p| Ok(p.add(does))).is_ok() && let Some(w) = a.work_mut() { w.planes.clear(); w.own_view = true; }

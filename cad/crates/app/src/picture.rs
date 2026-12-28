@@ -1,6 +1,7 @@
 //! The page for pictures: the part in real light. The picture on it lives: it follows the hand at once, and gets finer for as
 //! long as nothing changes. What is chosen belongs to the part, so it is saved and undone like everything else.
 use crate::app::App;
+use crate::going::Phase;
 use crate::num::Info;
 use crate::work::{Picked, Sel, Work, vec};
 use app_doc::pic::{Coat, Ground, Light, Pic, Size, Skin, Spot, Tint};
@@ -95,6 +96,8 @@ pub struct Page {
     pub progress: Option<Progress>, pub speed: Speed,
     pub paused: bool, pub hand: Option<Hand>, /** The surface goes on the whole body, not on the face. */ pub whole: bool,
     pub why: Option<String>,
+    /// The chapter of the guide that stands on the left.
+    pub guide: Option<usize>,
     /// The balls and the small pictures are not with the graphics card.
     pub sheets: Vec<(u64, Vec<u8>)>,
     small: Vec<u8>, /** What they show, and whether they are more than a first rough one. */ cells: Vec<Option<(u64, bool)>>, /** The one that is being made. */ at_work: Option<usize>, few: bool,
@@ -111,6 +114,13 @@ impl Page {
 
 /// A picture or a film on its way into a file. It goes on when the page is left.
 pub struct Saving { /** When it began, and how long it was thought to take. */ begun: std::time::Instant, thought: Option<f64>, render: Option<Render>, film: Option<Turning>, to: PathBuf, pic: Pic, pub progress: Option<Progress>, pub far: Option<Far> }
+impl Saving {
+    pub fn phase(&self) -> Phase {
+        if self.render.is_none() && self.film.is_none() { return Phase::Write; }
+        if let Some(f) = self.far { return if f.share <= 0.0 { Phase::Ready } else if f.done >= f.of { Phase::Film } else { Phase::Light }; }
+        match &self.progress { Some(g) if matches!(g.activity, Activity::Cleaning | Activity::Finished) => Phase::Noise, Some(g) if g.samples > 0 => Phase::Light, _ => Phase::Ready }
+    }
+}
 
 /// What a body is made of in a picture, as long as nothing else is chosen.
 fn stuff(w: &Work, b: Name) -> Stuff {
@@ -193,7 +203,7 @@ impl App {
         let was = (w.flight_end(), w.own_view);
         (w.flight, w.own_view) = (None, false);
         let page = Page {
-            work: w.id, was, auto: was.0, whole_part: false, shape: (0.0, 0.0), set: Set::default(), things: vec![], of: vec![], size: 1.0, points: vec![], view: None, told: None, no: 0, seen: None, photo: None, fresh: false, progress: None, bench: Bench::default(), speed: Speed::default(), paused: false, hand: None, whole: false, why: None,
+            work: w.id, was, auto: was.0, whole_part: false, shape: (0.0, 0.0), set: Set::default(), things: vec![], of: vec![], size: 1.0, points: vec![], view: None, told: None, no: 0, seen: None, photo: None, fresh: false, progress: None, bench: Bench::default(), speed: Speed::default(), paused: false, hand: None, whole: false, why: None, guide: None,
             sheets: balls().map(|b| (BALLS, b)).into_iter().collect(), small: vec![0; PIC.0 * PIC.1 * 4], cells: vec![None; READY.len() + VIEWS.len() + KEPT], at_work: None, few: false, turns: Arc::default(),
         };
         self.page = Some(page);
@@ -201,6 +211,16 @@ impl App {
         self.sized();
         self.pic_things();
         match self.pic().and_then(|p| p.view) { Some(s) => self.pic_go(&s, true), None => self.pic_look(VIEWS[0].1.to_radians(), VIEWS[0].2.to_radians(), true) }
+    }
+    /// Shows a chapter of the guide beside the part. Without one the button was used: then it comes with what is chosen, or goes.
+    pub fn pic_guide(&mut self, chapter: Option<usize>) {
+        self.open_picture();
+        let film = self.pic().is_some_and(|p| p.film > 0);
+        let Some(p) = &mut self.page else { return };
+        p.guide = match (chapter, p.guide) { (None, Some(_)) => None, (None, None) => Some(film as usize), (i, _) => i };
+        self.left = true;
+        self.dirty = true;
+        self.sized();
     }
     pub fn close_picture(&mut self) {
         let Some(p) = self.page.take() else { return };
@@ -608,7 +628,7 @@ impl App {
     pub fn pic_save(&mut self) {
         let Some(w) = self.work() else { return };
         if self.saving.is_some() { return; }
-        let (title, kind) = if w.part.pic.film > 0 { ("Save film", ("MP4", "mp4")) } else { ("Save picture", ("PNG", "png")) };
+        let (title, kind) = if w.part.pic.film > 0 { ("Save video", ("MP4", "mp4")) } else { ("Save picture", ("PNG", "png")) };
         let name = format!("{}.{}", crate::files::safe(&w.part.name), kind.1);
         crate::dialog::save(self, title, &name, kind, |a, p| a.pic_write(p));
     }
@@ -635,7 +655,7 @@ impl App {
         }
         self.dirty = true;
     }
-    pub fn pic_stop_saving(&mut self) { if let Some(s) = self.saving.take() { if let Some(r) = &s.render { r.cancel(); } let film = s.film.is_some(); drop(s); self.pic_card(); self.tell(if film { "The film was not saved" } else { "The picture was not saved" }, None); } }
+    pub fn pic_stop_saving(&mut self) { if let Some(s) = self.saving.take() { if let Some(r) = &s.render { r.cancel(); } let film = s.film.is_some(); drop(s); self.pic_card(); self.tell(if film { "The video was not saved" } else { "The picture was not saved" }, None); } }
     fn pic_saves(&mut self) {
         let Some(s) = &mut self.saving else { return };
         if let Some(f) = &s.film {
@@ -643,10 +663,8 @@ impl App {
             if s.far != Some(far) { s.far = Some(far); self.dirty = true; }
             if let Some(made) = f.file() {
                 let (to, pic, begun, thought) = (s.to.clone(), s.pic.clone(), s.begun, s.thought);
-                (self.saving, self.dirty) = (None, true);
-                if made.is_ok() { self.pic_took(&pic, begun, thought); }
-                self.pic_card();
-                self.worker.later(move |_| { let done = made.and_then(|b| app_doc::file::replace(&to, &b)); move |a: &mut App| a.exported(&to, done) });
+                (s.film, self.dirty) = (None, true);
+                self.worker.later(move |_| { let done = made.and_then(|b| app_doc::file::replace(&to, &b)); move |a: &mut App| { a.saving = None; if done.is_ok() { a.pic_took(&pic, begun, thought); } a.pic_card(); a.exported(&to, done); } });
             }
             return;
         }

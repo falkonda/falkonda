@@ -93,7 +93,7 @@ pub struct App {
     /// What stands on the shelf of the home page, and what is chosen for an export.
     pub shelf: crate::view::home::Shelf, pub export: Option<crate::export::Export>,
     /// The program that reads files of other programs, one of them on its way, and what became of the last one.
-    pub helper: Option<PathBuf>, pub coming: Option<crate::foreign::Coming>, pub came: Option<crate::foreign::Came>,
+    pub helper: Option<PathBuf>, pub coming: Option<crate::foreign::Coming>, pub came: Option<crate::foreign::Came>, pub going: crate::going::Going,
     /// The circuit boards that stand in cases.
     pub boards: crate::cases::Boards,
     /// The file dialog of the desktop is open.
@@ -120,7 +120,7 @@ impl App {
         let moved = [false, true].map(|s| crate::keys::Moved::of(&set.keys, s));
         Self {
             t, set, homes, size: pt(1600.0, 940.0), clock: 0.0, works: vec![], tabs: vec![], here: None, file: Default::default(), guests: Default::default(), renews: Default::default(), live: None, typing: None, naming: None, menu: None, sheet: None, say: None, find: None, tip: None, ring: None,
-            nums: Default::default(), left: true, right: true, film_end: None, debut: false, grab: None, at: None, worker: Worker::new(), boards: Default::default(), dirty: true, still: false, focus: None, insert: None, wants: vec![], card: String::new(), pace: None, full: false, active: true, desk: Default::default(), room: 1.0, framed: false, last: Default::default(), held: None, habits: Default::default(), mods: Mods::default(), page: None, saving: None, dots: 1.0, pic_most: 1024, pic_rough: false, step_drag: None, pointer: pt(-1.0, -1.0), filter: String::new(), keys: KeyPage::default(), moved, used: vec!["hole", "round", "measure"], refill: false, reveal: None, clip: None, shelf: Default::default(), export: None, asking: false, script: false, typed: Default::default(), helper: crate::foreign::program(), coming: None, came: None, first: false,
+            nums: Default::default(), left: true, right: true, film_end: None, debut: false, grab: None, at: None, worker: Worker::new(), boards: Default::default(), going: Default::default(), dirty: true, still: false, focus: None, insert: None, wants: vec![], card: String::new(), pace: None, full: false, active: true, desk: Default::default(), room: 1.0, framed: false, last: Default::default(), held: None, habits: Default::default(), mods: Mods::default(), page: None, saving: None, dots: 1.0, pic_most: 1024, pic_rough: false, step_drag: None, pointer: pt(-1.0, -1.0), filter: String::new(), keys: KeyPage::default(), moved, used: vec!["hole", "round", "measure"], refill: false, reveal: None, clip: None, shelf: Default::default(), export: None, asking: false, script: false, typed: Default::default(), helper: crate::foreign::program(), coming: None, came: None, first: false,
         }
     }
 
@@ -186,6 +186,7 @@ impl App {
         if self.guests_tick(now) { busy = true; }
         self.renews_tick();
         self.script_tick();
+        self.going_tick();
         // the stage gives room to the table and takes it back
         if self.work().is_some_and(|w| w.room != self.stage()) { self.sized(); self.dirty = true; }
         if self.say.as_ref().is_some_and(|s| s.until <= now || s.over.as_ref().is_some_and(|f| f(self))) { self.say = None; self.dirty = true; }
@@ -197,7 +198,7 @@ impl App {
     /// The next time something has to happen by itself.
     pub fn wake(&self) -> Option<f64> {
         let rest = self.work().filter(|w| w.asked_quick).map(|w| (w.touched + 151.0).max(self.clock + 10.0));
-        [self.say.as_ref().map(|s| s.until), rest, self.file.at, self.live.as_ref().and_then(|l| l.until), self.typed_wake(), self.sketch_wake(), self.table_wake(), self.boards_wake(), self.guests_wake()].into_iter().flatten().reduce(f64::min)
+        [self.say.as_ref().map(|s| s.until), rest, self.file.at, self.live.as_ref().and_then(|l| l.until), self.typed_wake(), self.sketch_wake(), self.table_wake(), self.boards_wake(), self.guests_wake(), self.going_wake()].into_iter().flatten().reduce(f64::min)
     }
     pub fn drain(&mut self) {
         while let Some(o) = self.worker.take() { self.got(o); }

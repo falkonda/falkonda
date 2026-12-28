@@ -13,7 +13,9 @@ pub mod files;
 mod find;
 mod foreign;
 pub mod front;
+mod going;
 pub mod guest;
+mod guide;
 mod keys;
 mod kit;
 mod measure;
@@ -45,6 +47,8 @@ mod walk_picture;
 mod walk_variants;
 #[cfg(all(test, unix))]
 mod walk_foreign;
+#[cfg(test)]
+mod walk_going;
 #[cfg(test)]
 mod walk_guest;
 #[cfg(test)]

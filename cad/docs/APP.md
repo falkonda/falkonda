@@ -132,6 +132,14 @@ on the NVIDIA and 15.2 ms on the Intel card. Start: 0.18 to 0.36 s, and 2 s when
 - **Which graphics card** (`set.rs`, `sleeper.rs`): "Automatic" takes the fast card unless it sleeps while another one is awake (Linux, NVIDIA). Waking it, or only asking
   it for its name, took 2 seconds at every start, so its driver is then hidden from the program. Programs that we open do not inherit that.
 
+### What takes time
+
+- **A bar is full only when the work is finished** (`going.rs`). If nobody knows how much is left, a line moves, with what is done now and for how long. Where the share is
+  known but one step may take long (building, files of other programs), the line moves in what is left.
+- `App::long("Reading …")` says something for as long as its answer is held, so a message no longer goes away before the work does, and a crash ends it too.
+- A picture is not done with its last pass: the noise goes out, then the file is written. A film is put together and written. Each has its own words (`Saving::phase`).
+- The line asks for 25 frames a second and leaves the rest to the work; with "Less motion" only the seconds go on.
+
 ### Pictures
 
 The page "Picture" shows the part in real light (`crates/app/src/picture.rs`, `view/picture.rs`). Ways to it: the button beside the cube, "Go on
@@ -155,9 +163,11 @@ with", the export "A picture" and the search. What is chosen there is `Pic` in `
 - **Files**: 64, 256 or 1024 passes at most. Places where no noise can be seen any more get less (`app_picture::noise`): measured, a third of the time.
 - **How long a file takes** (`App::pic_takes`) comes from the last passes on the screen, numbers measured on one laptop (`thought`), and how it went the last time for the same quality
   on the same kind of device (`paces` in the settings).
+- **The guide** (`guide.rs`, button "How to") shows the words of `docs/guide/pictures-and-videos.md`, so they are written once. A test looks for every button
+  that its steps name: change the guide together with the buttons. Its pictures are made with `--do` and the sample part.
 - **While a part is turned** the renderer makes coarse pictures and takes their noise out, as fine as the machine can do about ten times in a second. How fast that is:
   `cargo run --release -p app-picture --example drag -- <mesh> <folder> 1140 641 [card]`.
-- **The turning film** (`app_picture::film`, chosen under File) is an MP4 with H.264, 24 pictures a second. The light turns with the camera, so it is the part that
+- **The turning video** (`app_picture::film`, chosen at the bottom right) is an MP4 with H.264, 24 pictures a second. The light turns with the camera, so it is the part that
   turns, and floor and shadow stand still. A part that is seen whole at the beginning stays in the frame all the way round (`picture::around`). Each picture is rendered
   like a file, with fewer passes and points (`film::size`). At 640 x 360 with 32 passes the floor flickered by 0.2 of 255 from picture to picture, so nobody sees it.
   A film cannot be see-through: it lies on white paper then. The file is written by us, the pictures are packed by `rusty_h264-encoder` (Rust only, no `unsafe`, BSD).

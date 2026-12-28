@@ -1,10 +1,11 @@
 //! What floats above everything: menus, the message at the foot of the stage, the ring around the pointer, hints.
 use super::V;
 use crate::app::*;
+use crate::going::{bar, so_far};
 use crate::kit::*;
 use crate::theme::*;
 use crate::work::Sel;
-use app_ui::el::{Cursor, Put, Raw, Side, To, draw, icon, rich, row, span, text};
+use app_ui::el::{Cursor, Put, Raw, Side, To, col, draw, icon, rich, row, span, text};
 use app_ui::geom::{Color, Pt, pt};
 use app_ui::scene::Brush;
 use std::f32::consts::TAU;
@@ -17,11 +18,14 @@ pub fn menu(v: &mut V<'_>) -> Vec<El> {
 
 pub fn say(v: &mut V<'_>) -> Option<El> {
     let (a, t) = (v.a, v.t);
-    let s = a.say.as_ref()?;
+    let long = a.longest().map(|(s, ms)| (s.to_string(), so_far(ms)));
+    if a.say.is_none() && long.is_none() { return None; }
     let r = if a.here.is_some() { a.stage() } else { app_ui::geom::rect(0.0, BAR, a.size.x, a.size.y - BAR) };
-    let does = s.act.as_ref().map(|(name, d)| { let d = d.clone(); rich(vec![span(*name, bold()).color(t.main_ink).under(t.main_ink.fade(0.45))]).cursor(Cursor::Hand).round(3.0).shrink(0.0).click(act(move |a| { a.say = None; (d.0)(a); })) });
-    let bar = row().pad(14.0, 8.0).gap(16.0).max_w((r.w - 40.0).min(620.0)).round(R2).fill(t.main).shadow(0.0, 6.0, 22.0, app_ui::geom::rgba(0, 0, 0, if t.dark { 0.5 } else { 0.22 })).solid().kid(para(s.text.clone(), body(), t.main_ink).shrink(1.0)).maybe(does);
-    Some(row().abs(Some(r.x), None, Some(a.size.x - r.right()), Some(a.size.y - r.bottom() + 14.0)).justify(Put::Center).through().kid(bar))
+    let plate = || row().pad(14.0, 8.0).gap(16.0).max_w((r.w - 40.0).min(620.0)).round(R2).fill(t.main).shadow(0.0, 6.0, 22.0, app_ui::geom::rgba(0, 0, 0, if t.dark { 0.5 } else { 0.22 })).solid();
+    // what takes long stays until it is over, above what is told by the way
+    let long = long.map(|(s, so)| plate().kid(col().gap(6.0).min_w(200.0).shrink(1.0).kid(para(format!("{s}{so}"), body(), t.main_ink)).kid(bar(a, None, true, t.main_ink.fade(0.22), t.main_ink))));
+    let said = a.say.as_ref().map(|s| { let does = s.act.as_ref().map(|(name, d)| { let d = d.clone(); rich(vec![span(*name, bold()).color(t.main_ink).under(t.main_ink.fade(0.45))]).cursor(Cursor::Hand).round(3.0).shrink(0.0).click(act(move |a| { a.say = None; (d.0)(a); })) }); plate().kid(para(s.text.clone(), body(), t.main_ink).shrink(1.0)).maybe(does) });
+    Some(row().abs(Some(r.x), None, Some(a.size.x - r.right()), Some(a.size.y - r.bottom() + 14.0)).justify(Put::Center).through().kid(col().align(Put::Center).gap(8.0).through().maybe(long).maybe(said)))
 }
 
 pub fn tip(v: &mut V<'_>) -> Option<El> {

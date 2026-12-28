@@ -4,9 +4,11 @@ use super::marks::{Ink, Mark, Plate, of_step};
 use crate::about;
 use crate::app::App;
 use crate::kit::*;
+use crate::going::{line_of, took};
 use crate::num::{How, N};
 use crate::theme::*;
 use crate::work::{Picked, Sel, Work};
+use crate::worker::SHOWING;
 use app_doc::steps::{Does, On};
 use app_engine::Is;
 use app_stage::cam::DEEP;
@@ -459,7 +461,7 @@ fn view_tools(v: &mut V<'_>) -> El {
         .kid(b("fit", false, act(|a| a.see_all())).tip("Fit to window", "F6", ""))
         .kid(b("look", odd, act(|a| a.looks_menu(app_ui::el::key("looks")))).id("looks").tip("How it looks", "", "See through, stripes, edges, shadow"))
         .kid(b("section", w.cut.open, act(|a| a.start("section"))).tip("Section", "X", "Cut the view open"))
-        .maybe((w.tool.is_none() && w.sketch.is_none() && !w.shown.is_empty()).then(|| b("image", false, act(|a| a.open_picture())).id("view-picture").tip("Picture", "", "Real light and real surfaces, for a page or a shop")))
+        .maybe((w.tool.is_none() && w.sketch.is_none() && !w.shown.is_empty()).then(|| b("image", false, act(|a| a.open_picture())).id("view-picture").tip("Picture", "", "A real picture or a turning video, for a page or a shop")))
 }
 impl App {
     pub fn looks_menu(&mut self, k: u64) {
@@ -485,13 +487,18 @@ fn building(v: &mut V<'_>) -> Option<El> {
     let (a, t) = (v.a, v.t);
     let w = a.work()?;
     let id = a.worker.at();
-    let i = w.part.index(id)?;
     let n = w.part.now.max(1);
-    let share = (i as f32 / n as f32).clamp(0.0, 1.0);
-    let name = w.part.step(id)?.name.clone();
+    let (say, i) = match w.part.index(id).zip(w.part.step(id)) {
+        Some((i, s)) => (format!("Building {}", s.name), Some(i)),
+        None => (if id == SHOWING { "Making it ready to show" } else { "Building" }.to_string(), None),
+    };
+    // one step alone has no share that could be told
+    let share = i.filter(|_| n > 1).map(|i| i as f32 / n as f32);
+
     Some(col().abs(Some(16.0), None, None, Some(16.0)).w(240.0).pad(12.0, 9.0).gap(7.0).round(R2).floats(t).through()
-        .kid(row().justify(Put::Between).gap(10.0).kid(line(format!("Building {name}"), size(14.0), t.ink)).kid(text(format!("{} of {n}", i + 1), size(14.0).even()).ink(t.ink3)))
-        .kid(draw(move |b, k| { b.fill(k.r, 2.0, t.well); b.fill(rect(k.r.x, k.r.y, (k.r.w * share).max(4.0), k.r.h), 2.0, t.blue); }).h(4.0)))
+        .kid(row().justify(Put::Between).gap(10.0).kid(line(say, size(14.0), t.ink)).maybe(i.map(|i| text(format!("{} of {n}", i + 1), size(14.0).even()).ink(t.ink3).shrink(0.0))))
+        .kid(line_of(a, t, share, true))
+        .maybe(took(a.been("build")).map(|s| text(s, small().even()).ink(t.ink3))))
 }
 
 #[cfg(test)]

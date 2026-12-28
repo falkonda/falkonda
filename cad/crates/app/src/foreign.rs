@@ -35,7 +35,7 @@ impl Other {
 pub fn other(end: &str) -> Option<Other> { OTHERS.into_iter().find(|o| o.end == end || o.whole == end) }
 
 /// A file that is being read.
-pub struct Coming { no: u64, name: String, since: f64, at: usize, of: usize, step: String, shown: bool }
+pub struct Coming { no: u64, name: String, since: f64, pub at: usize, of: usize, step: String, shown: bool }
 /// What became of the steps of a file.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Came { pub name: String, pub steps: Vec<(Fate, String, String)>, /** The design each of the steps belongs to, if there are several. */ pub of: Vec<String>, pub notes: Vec<String>, pub exact: bool, pub short: String }
@@ -201,11 +201,11 @@ impl App {
     /// Writes the part for another program, beside the window.
     pub fn send_foreign(&mut self, o: Other, part: Part, p: PathBuf) {
         let name = p.file_name().map_or(String::new(), |s| s.to_string_lossy().into_owned());
-        self.tell(&format!("Writing {name}"), None);
+        let hold = self.long(format!("Writing {name}"));
         let b = self.beside();
         self.worker.later(move |_| {
             let r = write(o, part, &p, &b);
-            move |a: &mut App| match r {
+            move |a: &mut App| match (r, drop(hold)).0 {
                 Err(e) => a.tell(&format!("{name} could not be written: {e}"), None),
                 Ok(c) => {
                     let show = act(move |a| a.show_file(&p));
@@ -222,9 +222,10 @@ impl App {
 pub fn coming(v: &V<'_>) -> Vec<El> {
     let (a, t) = (v.a, v.t);
     let Some(c) = &a.coming else { return vec![] };
-    let part = if c.of > 0 { (c.at.saturating_sub(1)) as f32 / c.of as f32 } else { 0.0 };
+    let part = (c.of > 1).then(|| c.at.saturating_sub(1) as f32 / c.of as f32);
     let (say, n) = if c.of > 0 { (c.step.clone(), format!("{} of {}", c.at, c.of)) } else { ("Taking the file apart".into(), String::new()) };
-    let bar = row().h(5.0).round(2.5).fill(t.line2).clip().kid(row().h(5.0).round(2.5).fill(t.blue).w(392.0 * part));
+    let bar = crate::going::line_of(a, t, part, true);
+    let n = [Some(n).filter(|n| !n.is_empty()), crate::going::took(a.been("coming"))].into_iter().flatten().collect::<Vec<_>>().join(", ");
     let words = row().gap(12.0).kid(line(say, body(), t.ink).grow(1.0)).kid(line(n, body(), t.ink2).shrink(0.0));
     over(v, 440.0, &format!("Opening {}", c.name), col().pads(0.0, 24.0, 20.0, 24.0).gap(10.0).kid(words).kid(bar).kid(para("Every step is built here and compared with the shape in the file.", size(14.0), t.ink3))
         .kid(row().justify(Put::End).margin(8.0, 0.0, 0.0, 0.0).kid(btn(t, None, "Stop", Look::Plain, act(|a| a.stop_coming())))))
