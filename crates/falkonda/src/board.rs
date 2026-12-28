@@ -188,6 +188,7 @@ impl Guest for Board {
     }
     fn wake(&self) -> Option<f64> { if self.due { Some(self.now) } else { self.next } }
     fn busy(&self) -> bool { let a = &self.desk.app; self.due || a.is_loading() || a.is_to_follow() || a.works_on().is_some() }
+    fn at_work(&self) -> Option<String> { self.desk.app.at_work().map(String::from) }
     fn wishes(&mut self) -> Vec<Wish> { std::mem::take(&mut self.wishes) }
     fn draw(&mut self, g: &Gpu, to: &wgpu::TextureView) {
         self.desk.stage.get_or_insert_with(|| Stage::new(g.device.clone(), g.queue.clone(), wgpu::TextureFormat::Rgba8Unorm));
