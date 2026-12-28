@@ -27,17 +27,20 @@ pub fn key_of(s: &str) -> Option<(Key, Mods, String)> {
 }
 
 impl Script {
-    pub fn new(app: Front, size: Size, scale: f64, power: Power) -> Self { let mut s = Self { f: app, draw: None, size, scale, power }; s.f.app.pic_most = 24; s.f.resize(size, scale); s }
+    pub fn new(app: Front, size: Size, scale: f64, power: Power) -> Self { let mut s = Self { f: app, draw: None, size, scale, power }; s.f.app.pic_most = 24; s.f.app.unseen = true; s.f.resize(size, scale); s }
 
     /// Waits until everything that was begun is finished, and lets all movements run to their end.
     pub fn rest(&mut self) -> Result<(), String> {
         let from = Instant::now();
-        let (mut still, mut swung) = (0, 0);
+        let (mut still, mut swung, mut moves) = (0, 0, false);
         while still < 3 {
             // long, because a computer that is busy with other things can take its time
-            if from.elapsed() > Duration::from_secs(600) { return Err("it never comes to rest".into()); }
+            if from.elapsed() > Duration::from_secs(600) {
+                let (a, tool) = (&self.f.app, self.f.app.work().and_then(|w| w.tool.as_ref()).is_some());
+                return Err(format!("it never comes to rest: builds {}, step {}, other work {}, picture {}, boards {}, guests {}, table {}, moves {moves}, a tool is open {tool}", a.worker.building(), a.worker.at(), a.worker.busy(), a.pic_busy(), a.reads_boards(), a.guests_busy(), a.table_wake().is_some()));
+            }
             self.f.ahead += 40.0;
-            let mut moves = self.f.tick();
+            moves = self.f.tick();
             // what can move in a sketch goes to and fro for as long as it is pointed at
             if moves && self.f.app.session().is_some_and(|s| s.ways.shown().is_some()) { swung += 1; moves = swung < 20; }
             if self.f.app.worker.busy() || self.f.app.pic_busy() || self.f.app.reads_boards() || self.f.app.guests_busy() || moves || self.f.app.table_wake().is_some() { still = 0; if let Some(o) = self.f.app.worker.wait(if moves { 0 } else { 20 }) { self.f.app.got(o); } } else { still += 1; }

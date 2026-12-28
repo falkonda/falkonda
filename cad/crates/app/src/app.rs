@@ -96,6 +96,8 @@ pub struct App {
     pub helper: Option<PathBuf>, pub coming: Option<crate::foreign::Coming>, pub came: Option<crate::foreign::Came>, pub going: crate::going::Going,
     /// The circuit boards that stand in cases.
     pub boards: crate::cases::Boards,
+    /// Nobody sees a window, as in a script and in the tests: nothing may wait for an answer from the desktop.
+    pub unseen: bool,
     /// The file dialog of the desktop is open.
     pub asking: bool,
     /// The steps show as a script, and what is typed below it.
@@ -120,7 +122,7 @@ impl App {
         let moved = [false, true].map(|s| crate::keys::Moved::of(&set.keys, s));
         Self {
             t, set, homes, size: pt(1600.0, 940.0), clock: 0.0, works: vec![], tabs: vec![], here: None, file: Default::default(), guests: Default::default(), renews: Default::default(), live: None, typing: None, naming: None, menu: None, sheet: None, say: None, find: None, tip: None, ring: None,
-            nums: Default::default(), left: true, right: true, film_end: None, debut: false, grab: None, at: None, worker: Worker::new(), boards: Default::default(), going: Default::default(), dirty: true, still: false, focus: None, insert: None, wants: vec![], card: String::new(), pace: None, full: false, active: true, desk: Default::default(), room: 1.0, framed: false, last: Default::default(), held: None, habits: Default::default(), mods: Mods::default(), page: None, saving: None, dots: 1.0, pic_most: 1024, pic_rough: false, step_drag: None, pointer: pt(-1.0, -1.0), filter: String::new(), keys: KeyPage::default(), moved, used: vec!["hole", "round", "measure"], refill: false, reveal: None, clip: None, shelf: Default::default(), export: None, asking: false, script: false, typed: Default::default(), helper: crate::foreign::program(), coming: None, came: None, first: false,
+            nums: Default::default(), left: true, right: true, film_end: None, debut: false, grab: None, at: None, worker: Worker::new(), boards: Default::default(), going: Default::default(), dirty: true, still: false, focus: None, insert: None, wants: vec![], card: String::new(), pace: None, full: false, active: true, desk: Default::default(), room: 1.0, framed: false, last: Default::default(), held: None, habits: Default::default(), mods: Mods::default(), page: None, saving: None, dots: 1.0, pic_most: 1024, pic_rough: false, step_drag: None, pointer: pt(-1.0, -1.0), filter: String::new(), keys: KeyPage::default(), moved, used: vec!["hole", "round", "measure"], refill: false, reveal: None, clip: None, shelf: Default::default(), export: None, unseen: false, asking: false, script: false, typed: Default::default(), helper: crate::foreign::program(), coming: None, came: None, first: false,
         }
     }
 

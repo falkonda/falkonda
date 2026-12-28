@@ -9,9 +9,9 @@ struct Ask { title: String, /** For saving: the name it begins with. */ name: Op
 
 fn ask(a: &mut App, q: Ask, then: impl FnOnce(&mut App, PathBuf) + Send + 'static) {
     if std::mem::replace(&mut a.asking, true) { return; }
-    let wants = q.name.clone();
+    let (wants, unseen) = (q.name.clone(), a.unseen);
     a.worker.later(move |_| {
-        let r = system::ask(&q);
+        let r = if unseen { Err("nobody is there to answer".into()) } else { system::ask(&q) };
         move |a: &mut App| {
             a.asking = false;
             match r {
