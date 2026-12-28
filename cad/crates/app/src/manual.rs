@@ -25,7 +25,7 @@ const GROUPS: [&str; 4] = [START, "Circuit boards", PARTS, LOOK_UP];
 macro_rules! page { ($name:literal, $group:expr) => { Page { id: concat!("parts/", $name), group: $group, text: include_str!(concat!("../../../docs/guide/", $name)) } } }
 pub const OWN: &[Page] = &[
     page!("first-part.md", START), page!("case.md", START),
-    page!("sketches.md", PARTS), page!("tools.md", PARTS), page!("numbers-and-variants.md", PARTS), page!("partscript.md", PARTS), page!("pictures-and-videos.md", PARTS), page!("files.md", PARTS),
+    page!("sketches.md", PARTS), page!("tools.md", PARTS), page!("numbers-and-variants.md", PARTS), page!("partscript.md", PARTS), page!("pictures-and-videos.md", PARTS), page!("videos-from-a-script.md", PARTS), page!("files.md", PARTS),
     page!("keys.md", LOOK_UP), page!("settings.md", LOOK_UP), page!("trouble.md", LOOK_UP),
 ];
 

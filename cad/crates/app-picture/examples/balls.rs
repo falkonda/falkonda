@@ -22,7 +22,7 @@ fn main() {
     let mut out = vec![0u8; w * h * 4];
     let z = Vec3::new(0.62, -0.62, 0.48).normalized().unwrap();
     for (k, c) in skin::BALLS.iter().enumerate() {
-        let t = Thing { id: 1, shape: ball.clone(), place: Transform::IDENTITY, name: None, stuff: Stuff::Coat(*c), faces: Arc::new(vec![]), bare: Arc::new(vec![]) };
+        let t = Thing { id: 1, shape: ball.clone(), place: Transform::IDENTITY, name: None, stuff: Stuff::Coat(*c), faces: Arc::new(vec![]), bare: Arc::new(vec![]), rough: Arc::default(), hide: false };
         let pic = Pic { ground: Ground::None, lens: 100.0, ..Pic::default() };
         let mut set = Set::default();
         let far = 13.0 / (opening(100.0) / 2.0).tan();

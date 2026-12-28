@@ -2,7 +2,7 @@
 resolver = "3"
 members = ["crates/*"]
 # All but app-exchange: compiling it takes more than 5 GB of memory. `cargo build -p app-exchange` builds it when it is needed.
-default-members = ["crates/app", "crates/app-board", "crates/app-case", "crates/app-doc", "crates/app-draw", "crates/app-engine", "crates/app-picture", "crates/app-sketch", "crates/app-stage", "crates/app-ui"]
+default-members = ["crates/app", "crates/app-board", "crates/app-case", "crates/app-doc", "crates/app-draw", "crates/app-engine", "crates/app-film", "crates/app-picture", "crates/app-sketch", "crates/app-stage", "crates/app-ui"]
 exclude = [".kernel", "tools", "parked", "renderer"]
 
 # The name of the command and of the package. What people read is `NAME` in crates/app/src/lib.rs.
@@ -23,9 +23,9 @@ occt-io = { git = "https://github.com/Thrivima-Labs/OCCT-Rust", rev = "9e779b689
 
 # PartScript: the language, what connects it to the kernel, and vectors. One revision for all of it. It has to pin the same revision of
 # the kernel as this file, with the same patches: `kernel/README.md`.
-kern-math = { git = "https://github.com/falkonda/PartScript", rev = "2896df5b149a1cdbff88f49415d9eb3095020e7d" }
-kern-occt = { git = "https://github.com/falkonda/PartScript", rev = "2896df5b149a1cdbff88f49415d9eb3095020e7d" }
-kern-script = { git = "https://github.com/falkonda/PartScript", rev = "2896df5b149a1cdbff88f49415d9eb3095020e7d" }
+kern-math = { git = "https://github.com/falkonda/PartScript", rev = "48aca8d50c3029b4dcc51d7af96f581055bffeca" }
+kern-occt = { git = "https://github.com/falkonda/PartScript", rev = "48aca8d50c3029b4dcc51d7af96f581055bffeca" }
+kern-script = { git = "https://github.com/falkonda/PartScript", rev = "48aca8d50c3029b4dcc51d7af96f581055bffeca" }
 
 # Falkonda, our program for circuit boards. Only app-board uses it, to read boards and their parts. Its commit stands in Cargo.lock, one for all of it: `cargo update -p ecad-board` takes the newest.
 ecad-board = { git = "https://github.com/falkonda/falkonda-ecad" }

@@ -2,6 +2,7 @@
 use crate::walk::Desk;
 use crate::work::Sel;
 use app_doc::pic::{Ground, Light, Pic, Size, Skin};
+use app_doc::reel::{Cut, Style};
 
 impl Desk {
     pub fn at_page(name: &str) -> Self {
@@ -200,8 +201,8 @@ fn a_part_turns_in_a_film() {
     let mut d = Desk::at_page("picture-film");
     let to = d.file().with_extension("mp4");
     d.s.f.app.pic_set(|p| (p.samples, p.ground) = (64, Ground::Grey));
-    d.go("click Turning video; wait 100");
-    assert_eq!(d.pic().film, 6);
+    d.go("click Video; click One turn; wait 100");
+    assert_eq!((d.pic().film, d.pic().reel.style), (6, Some(Style::Turntable)));
     assert!(d.says("Save video"));
     d.go(&format!("photo {}; wait 10", to.display()));
     let file = std::fs::read(&to).unwrap();
@@ -229,6 +230,60 @@ fn a_part_turns_in_a_film() {
     assert!(d.says("Save picture"));
 }
 
+#[test]
+fn a_video_is_there_with_one_click_and_can_be_changed() {
+    let mut d = Desk::at_page("picture-video");
+    d.go("click Video; wait 100");
+    // the light comes with it, as nobody had chosen one
+    assert_eq!((d.pic().reel.style, d.pic().light, d.pic().ground), (Some(Style::Launch), Light::Studio, Ground::Dark));
+    let scenes = |d: &Desk| d.app().page().unwrap().reel.plan.as_ref().unwrap().scenes().to_vec();
+    assert_eq!(scenes(&d).len(), 4);
+    // it shows the part, not the black of the beginning, and begins at the beginning when it is played
+    let at = |d: &Desk| d.app().page().unwrap().reel.at;
+    assert!(at(&d) > 3.0 && d.says("Save video") && d.says("Scene 3 of 4"), "{}", d.told());
+    let f = d.app().pic_frame().unwrap();
+    for (x, y, z) in [(-36.0, 0.0, 0.0), (174.0, 0.0, 0.0)] { assert!(f.has(d.on(x, y, z)), "{x}: {:?} {f:?}", d.on(x, y, z)); }
+    d.s.f.app.reel_play();
+    assert!(at(&d) == 0.0 && d.app().page().unwrap().plays());
+    for _ in 0..12 { d.s.f.ahead += 50.0; let _ = d.s.f.tick(); }
+    assert!((0.3..0.9).contains(&at(&d)), "{}", at(&d));
+    d.s.f.app.reel_play();
+    // words and seconds make it one's own, with one step back for each
+    d.go("click Near; wait 50");
+    assert!(d.says("Scene 1 of 4"));
+    d.s.f.app.reel_set(|s| s.title = "Hello".into());
+    d.go("wait 50");
+    assert_eq!((d.pic().reel.style, &*d.pic().reel.scenes[0].title, d.pic().reel.scenes.len()), (None, "Hello", 4));
+    d.go("key Ctrl Z; wait 50");
+    assert_eq!((d.pic().reel.style, d.pic().reel.scenes.len()), (Some(Style::Launch), 0));
+    // turned by hand the picture is one's own, and the scene can begin there
+    let m = f.mid();
+    d.go(&format!("drag {} {} 80 30; wait 100", m.x, m.y));
+    assert!(!d.app().page().unwrap().reel.on && d.says("Back to the video"));
+    let yaw = d.app().work().unwrap().scene.cam.yaw.to_degrees();
+    d.go("click Begin here; wait 100");
+    let s = &scenes(&d)[0];
+    assert!((s.from.turn - yaw).abs() < 0.1 && s.from.look.is_some() && d.app().page().unwrap().reel.on, "{s:?} {yaw}");
+    let now = d.app().work().unwrap().scene.cam.yaw.to_degrees();
+    assert!((now - yaw).abs() < 0.2, "{now} is not {yaw}");
+    // another scene behind it goes on from there
+    d.go("click Add a scene; wait 100");
+    assert!(d.says("Scene 2 of 5") && scenes(&d)[1].cut == Cut::On && scenes(&d)[1].from == scenes(&d)[0].to);
+    d.s.f.app.reel_drop();
+    d.go("wait 50");
+    assert_eq!(scenes(&d).len(), 4);
+    assert_eq!(d.s.cut(), Vec::<String>::new());
+    // it is saved with the project
+    let (kept, mut p) = (d.pic().clone(), app_doc::Project::new("p"));
+    p.add(app_doc::What::Part(d.app().work().unwrap().part.clone()));
+    let text = p.write();
+    assert!(text.starts_with("(cad-project 7 "));
+    assert_eq!(app_doc::Project::read(&text).unwrap().items[0].part().unwrap().pic, kept);
+    // back to a picture nothing is lost
+    d.go("click Picture; wait 50");
+    assert!(d.pic().film == 0 && d.pic().reel == kept.reel && d.app().page().unwrap().reel.plan.is_none());
+}
+
 /// Every button that the guide names is there under that name, in one of the two states of the page.
 #[test]
 fn the_guide_names_what_is_there() {
@@ -240,7 +295,7 @@ fn the_guide_names_what_is_there() {
     let names = crate::guide::names();
     assert!(names.len() > 15, "{names:?}");
     let mut seen: Vec<&str> = names.iter().copied().filter(|n| d.says(n)).collect();
-    d.go("click Turning video; wait 100");
+    d.go("click Video; wait 100");
     seen.extend(names.iter().copied().filter(|n| d.says(n)));
     // the page is called like the button before it
     let missing: Vec<_> = names.iter().filter(|n| !seen.contains(n)).collect();

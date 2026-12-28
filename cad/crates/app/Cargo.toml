@@ -11,6 +11,7 @@ app-case = { path = "../app-case" }
 app-doc = { path = "../app-doc" }
 app-draw = { path = "../app-draw" }
 app-engine = { path = "../app-engine" }
+app-film = { path = "../app-film" }
 app-picture = { path = "../app-picture" }
 app-sketch = { path = "../app-sketch" }
 app-stage = { path = "../app-stage" }

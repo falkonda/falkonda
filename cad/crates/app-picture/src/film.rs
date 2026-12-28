@@ -1,5 +1,7 @@
-//! A film of the part turning once: many pictures, packed as H.264 into an MP4 file, which every phone and every browser plays.
-use crate::{Set, Settings, Stand, Thing, finished, noise, studio};
+//! A film of the part: many pictures, packed as H.264 into an MP4 file, which every phone and every browser plays.
+use crate::letters::Pen;
+use crate::reel::{Frame, Plan, posed, tuned};
+use crate::{Set, Settings, Thing, finished, noise, studio};
 use app_doc::pic::{Ground, Pic};
 use render_studio::{Bench, Render};
 use rusty_h264_common::YuvFrame;
@@ -131,12 +133,15 @@ pub fn size(pic: &Pic) -> ((u32, u32), u32) {
     ((even(w), even(h)), samples)
 }
 
-/// What is needed to turn a part once.
+/// What is needed to make a film.
 pub struct Order {
     pub things: Vec<Thing>, pub pic: Pic,
-    /// One place of the camera for each picture, and how far it has gone around the part, in radians. The light goes with it: so it is the part that turns.
-    pub stands: Vec<(Stand, f64)>,
+    pub plan: Plan,
     pub size: (u32, u32), pub samples: u32,
+    /// No more pictures than these: only for trying it out.
+    pub most: usize,
+    /// The letters that the program brings along, and their names.
+    pub letters: (&'static [&'static [u8]], &'static [&'static str]),
 }
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Far { pub done: usize, pub of: usize, /** Of everything, 0 to 1. */ pub share: f32, pub left: Option<Duration> }
@@ -155,7 +160,7 @@ impl Turning {
     /// `news` is called when there is something new, on the thread of the film.
     pub fn start(order: Order, news: impl Fn() + Send + Clone + 'static) -> Self {
         let state = Arc::new(Mutex::new(State::default()));
-        let (mine, of) = (state.clone(), order.stands.len());
+        let (mine, of) = (state.clone(), order.plan.pictures().min(order.most.max(1)));
         std::thread::spawn(move || {
             let made = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| film(&order, &mine, &news))).unwrap_or_else(|_| Err("the film broke off".into()));
             let mut s = lock(&mine);
@@ -182,25 +187,49 @@ impl Drop for Turning { fn drop(&mut self) { self.cancel(); } }
 
 fn film(o: &Order, state: &Mutex<State>, news: &(impl Fn() + Send + Clone + 'static)) -> Result<Vec<u8>, String> {
     let pic = on_paper(&o.pic);
-    let mut film = Film::new(o.size.0 as usize, o.size.1 as usize)?;
-    // from one picture to the next only the light and the camera change: the rest stays ready
+    let (w, h) = (o.size.0 as usize, o.size.1 as usize);
+    let mut film = Film::new(w, h)?;
+    let mut pen = Pen::new(o.letters.0, o.letters.1);
+    // from one picture to the next only a few things change: the rest stays ready
     let (mut set, bench) = (Set::default(), Bench::default());
     let look = Settings { width: o.size.0, height: o.size.1, samples: o.samples, noise: noise(o.samples), clean: if pic.clean { 1.0 } else { 0.0 }, look: studio::look(&pic), ..Settings::default() };
-    for (stand, turn) in &o.stands {
-        set.turn = *turn;
-        let scene = set.update(&o.things, &pic, *stand).map_err(|e| e.to_string())?;
-        let ((tell, told), other) = (std::sync::mpsc::channel(), news.clone());
-        let render = Arc::new(bench.render(scene, &look, move || { let _ = tell.send(()); other(); }).map_err(|e| e.to_string())?);
-        { let mut s = lock(state); if s.stop { render.cancel(); return Err("stopped".into()); } s.render = Some(render.clone()); }
-        while !render.is_finished() { let _ = told.recv_timeout(Duration::from_millis(200)); }
-        let picture = render.picture().ok_or_else(|| render.progress().error.map_or("a picture is missing".into(), |e| e.to_string()))?;
-        film.add(&finished(&picture, &pic))?;
+    // the last picture as it was rendered, and the last one of the scene before
+    let (mut was, mut old): (Option<(Frame, Vec<u8>)>, Vec<u8>) = (None, vec![]);
+    for i in 0..o.plan.pictures().min(o.most.max(1)) {
+        let f = o.plan.at(i as f64 / f64::from(RATE));
+        let mut px = match was.take() {
+            // nothing has moved
+            Some((q, px)) if (q.stand, &q.places, q.sharp, q.turn) == (f.stand, &f.places, f.sharp, f.turn) => px,
+            before => {
+                if let Some((q, px)) = before && q.scene != f.scene { old = px; }
+                set.turn = f.turn;
+                let scene = set.update(&posed(&o.things, &f), &tuned(&pic, &f), f.stand).map_err(|e| e.to_string())?;
+                let ((tell, told), other) = (std::sync::mpsc::channel(), news.clone());
+                let render = Arc::new(bench.render(scene, &look, move || { let _ = tell.send(()); other(); }).map_err(|e| e.to_string())?);
+                { let mut s = lock(state); if s.stop { render.cancel(); return Err("stopped".into()); } s.render = Some(render.clone()); }
+                while !render.is_finished() { let _ = told.recv_timeout(Duration::from_millis(200)); }
+                finished(&render.picture().ok_or_else(|| render.progress().error.map_or("a picture is missing".into(), |e| e.to_string()))?, &pic)
+            }
+        };
+        was = Some((f.clone(), px.clone()));
+        over(&mut px, (w, h), &f, &old, &mut pen, pic.ground);
+        film.add(&px)?;
         let mut s = lock(state);
+        if s.stop { return Err("stopped".into()); }
         (s.render, s.done) = (None, s.done + 1);
         drop(s);
         news();
     }
     film.file()
+}
+/// What lies over a rendered picture: the scene before, the words, and the colour of the ground.
+pub fn over(px: &mut [u8], (w, h): (usize, usize), f: &Frame, old: &[u8], pen: &mut Pen, ground: Ground) {
+    let lay = |px: &mut [u8], k: f64, of: &dyn Fn(usize) -> u8| { let k = (k.clamp(0.0, 1.0) * 256.0) as u32; for (i, p) in px.iter_mut().enumerate() { *p = ((u32::from(*p) * (256 - k) + u32::from(of(i)) * k + 128) >> 8) as u8; } };
+    if f.before > 0.0 && old.len() == px.len() { lay(px, f.before, &|i| old[i]); }
+    // what is empty at the upper edge
+    let far: Vec<u8> = (0..4).map(|c| { let l: Vec<u32> = (0..w).step_by((w / 64).max(1)).map(|x| u32::from(px[x * 4 + c])).collect(); (l.iter().sum::<u32>() / l.len().max(1) as u32) as u8 }).collect();
+    pen.say(px, (w, h), &f.said, ground);
+    if f.there < 1.0 { lay(px, 1.0 - f.there, &|i| far[i % 4]); }
 }
 
 #[cfg(test)]

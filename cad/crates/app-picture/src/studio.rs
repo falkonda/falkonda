@@ -27,46 +27,53 @@ pub fn toward(pic: &Pic) -> [f64; 3] {
     [cu * ct, cu * st, su]
 }
 
-/// `old` is the lamp that was put there the last time. `turn` takes all the light around the part, counterclockwise from above.
-pub fn light(scene: &mut Scene, old: &mut Option<LampId>, pic: &Pic, turn: f64) -> Result<()> {
+/// `old` are the lamps that were put there the last time. `turn` takes all the light around the part, counterclockwise from above.
+pub fn light(scene: &mut Scene, old: &mut Vec<LampId>, pic: &Pic, turn: f64) -> Result<()> {
     let (color, roughness) = match pic.ground { Ground::White | Ground::None => ([0.86, 0.86, 0.86], 0.6), Ground::Grey => ([0.30, 0.30, 0.305], 0.5), Ground::Dark => ([0.022, 0.022, 0.0235], 0.3) };
     let (around, back) = match pic.light {
         Light::Box => (Around::Softbox, [1.35, 0.33, 0.014]),
         Light::Window => (Around::Daylight, [1.25, 0.32, 0.016]),
         Light::Evening => (Around::Dark, [0.30, 0.09, 0.010]),
+        Light::Studio => (Around::Color([0.035, 0.037, 0.042]), [0.85, 0.16, 0.007]),
         Light::Own => (Around::Color([0.20; 3]), [0.9, 0.24, 0.010]),
         Light::Photo => match &pic.photo {
             Some(p) => (Around::Picture(crate::photo::file(p).map_err(Error::File)?), [1.35, 0.33, 0.014]),
             None => (Around::Softbox, [1.35, 0.33, 0.014]),
         },
     };
+    // lamps that stand behind would lie on a smooth floor as glaring spots
+    let roughness = if pic.light == Light::Studio { 0.55 } else { roughness };
     let back = back[match pic.ground { Ground::White | Ground::None => 0, Ground::Grey => 1, Ground::Dark => 2 }];
     let mut s = Surroundings { backdrop: Backdrop::Color([back; 3]), floor: Floor::Color { color, roughness }, turn: if pic.light == Light::Photo { turn + pic.turn.to_radians() } else { turn }, ..Surroundings::studio(around) };
     // a lit floor is never as white as paper: there it only takes the shadow, and `finished` puts the paper below
     if pic.see_through() || pic.paper() { s = s.cut_out(); }
-    let lamp = scene.bounds().and_then(|b| {
+    let lamps = scene.bounds().map_or(vec![], |b| {
         let (c, r) = (b.center(), b.radius().max(1e-3));
         // light is counted in the square of the size, so that a screw and a gearbox look the same
         let m = r * 1e-3;
         let (st, ct) = turn.sin_cos();
         let around = |x: f64, y: f64, z: f64| [c[0] + (x * ct - y * st) * r, c[1] + (x * st + y * ct) * r, c[2] + z * r];
         match pic.light {
-            Light::Evening => Some(Lamp { kind: LampKind::Area { place: around(-4.2, 1.2, 1.15), target: c, width: 0.7 * r, height: 0.7 * r, round: true, power: 210.0 * m * m }, color: warmth(2700.0) }),
+            Light::Evening => vec![Lamp { kind: LampKind::Area { place: around(-4.2, 1.2, 1.15), target: c, width: 0.7 * r, height: 0.7 * r, round: true, power: 210.0 * m * m }, color: warmth(2700.0) }],
+            Light::Studio => {
+                let lamp = |turn: f64, up: f64, far: f64, (w, h): (f64, f64), power: f64, warm: f64| {
+                    let ((s, k), (su, cu)) = (turn.to_radians().sin_cos(), up.to_radians().sin_cos());
+                    Lamp { kind: LampKind::Area { place: around(cu * k * far, cu * s * far, su * far), target: c, width: w * r, height: h * r, round: false, power: power * m * m }, color: warmth(warm) }
+                };
+                // a wide one above, a strip behind on each side for the edges, and little from the front so that nothing is lost
+                vec![lamp(-140.0, 62.0, 4.0, (3.0, 2.2), 150.0, 5600.0), lamp(28.0, 24.0, 4.2, (0.7, 3.4), 190.0, 6800.0), lamp(-196.0, 30.0, 4.2, (0.7, 3.4), 230.0, 4300.0), lamp(100.0, 64.0, 4.4, (2.4, 1.0), 90.0, 5600.0), lamp(-60.0, 18.0, 6.0, (4.0, 3.0), 45.0, 5600.0)]
+            }
             Light::Own => {
                 let d = toward(pic);
                 let at = around(d[0] * 4.4, d[1] * 4.4, d[2] * 4.4);
                 let wide = pic.wide.clamp(0.05, 6.0) * 2.0 * r;
-                Some(Lamp { kind: LampKind::Area { place: at, target: c, width: wide, height: wide, round: false, power: 340.0 * m * m }, color: warmth(pic.warm) })
+                vec![Lamp { kind: LampKind::Area { place: at, target: c, width: wide, height: wide, round: false, power: 340.0 * m * m }, color: warmth(pic.warm) }]
             }
-            _ => None,
+            _ => vec![],
         }
     });
-    match (*old, lamp) {
-        (Some(id), Some(n)) => scene.set_lamp(id, n)?,
-        (Some(id), None) => { scene.remove_lamp(id)?; *old = None; }
-        (None, Some(n)) => *old = Some(scene.add_lamp(n)?),
-        (None, None) => {}
-    }
+    for id in old.drain(lamps.len().min(old.len())..) { scene.remove_lamp(id)?; }
+    for (i, n) in lamps.into_iter().enumerate() { if let Some(id) = old.get(i) { scene.set_lamp(*id, n)?; } else { old.push(scene.add_lamp(n)?); } }
     if *scene.surroundings() != s { scene.set_surroundings(s)?; }
     Ok(())
 }

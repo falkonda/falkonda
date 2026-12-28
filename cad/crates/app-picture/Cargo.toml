@@ -12,6 +12,7 @@ workspace = true
 [dependencies]
 app-doc = { path = "../app-doc" }
 kern-math.workspace = true
+app-ui = { path = "../app-ui" }
 # writes films: Rust only, without `unsafe` (its feature `asm` stays off)
 rusty_h264-encoder = { version = "=1.0.0", default-features = false, features = ["std"] }
 rusty_h264-common = { version = "=1.0.0", default-features = false }

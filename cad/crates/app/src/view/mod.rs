@@ -7,6 +7,7 @@ pub mod left;
 pub mod marks;
 pub mod menus;
 pub mod picture;
+pub mod reel;
 pub mod right;
 pub mod script;
 pub mod sheets;
@@ -44,10 +45,12 @@ pub fn root(v: &mut V<'_>) -> El {
         e = e.kid(at(stage, r.x, r.y, r.w, r.h));
         // the panels go down beside the table, or end above it where the window is narrow
         let table = a.table_room();
-        let high = table.map_or(r.h, |q| if q.w > r.w { r.h } else { r.h + q.h });
+        let film = reel::high(a);
+        let high = film + table.map_or(r.h, |q| if q.w > r.w { r.h } else { r.h + q.h });
         if a.left { e = e.kid(at(left::panel(v), 0.0, r.y, a.left_wide(), high)); }
         if a.right { e = e.kid(at(right::panel(v), w - RIGHT, r.y, RIGHT, high)); }
         if let Some(q) = table { e = e.kid(at(variants::table(v, q), q.x, q.y, q.w, q.h)); }
+        if film > 0.0 { let q = app_ui::geom::rect(r.x, r.bottom(), r.w, film); e = e.kid(at(reel::strip(v, q), q.x, q.y, q.w, q.h)); }
         e = e.kid(at(bar::strip(v), 0.0, BAR, w, STRIP)).kid(at(bar::foot(v), 0.0, h - FOOT, w, FOOT)).kids(over);
     } else if a.guests.here.is_some() {
         let r = a.guest_room();

@@ -6,6 +6,7 @@ pub mod file;
 pub mod names;
 pub mod part;
 pub mod pic;
+pub mod reel;
 pub mod steps;
 pub mod sums;
 pub mod tables;

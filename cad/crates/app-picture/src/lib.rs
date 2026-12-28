@@ -1,7 +1,10 @@
 //! A part in real light: turns what is chosen for a picture into lamps, ground, surfaces and a camera for the renderer.
 //! Knows neither the window nor the kernel.
+pub mod apart;
 pub mod film;
+pub mod letters;
 pub mod photo;
+pub mod reel;
 pub mod skin;
 pub mod studio;
 
@@ -31,6 +34,10 @@ pub struct Thing {
     pub faces: Arc<Vec<Face>>,
     /// Faces that a workshop keeps out of the bath: bores and seats.
     pub bare: Arc<Vec<u32>>,
+    /// Its triangles once more, to find out how things come apart and where there is much to see.
+    pub rough: Arc<apart::Rough>,
+    /// Not in the picture.
+    pub hide: bool,
 }
 
 /// The shape for the renderer. None if there is nothing solid in it.
@@ -71,9 +78,9 @@ fn place(t: &Transform) -> Place {
 struct Slot { thing: u64, id: BodyId, skin: MaterialId, bare: MaterialId, own: Vec<(u32, MaterialId)> }
 
 /// The scene as it goes to the renderer. Kept, so that only what has changed is done again.
-pub struct Set { scene: Scene, slots: Vec<Slot>, lamp: Option<LampId>, /** How far the light has gone around the part, in radians. */ pub turn: f64 }
+pub struct Set { scene: Scene, slots: Vec<Slot>, lamps: Vec<LampId>, /** How far the light has gone around the part, in radians. */ pub turn: f64 }
 
-impl Default for Set { fn default() -> Self { Self { scene: Scene::new(Unit::Millimetre).expect("the unit is right"), slots: vec![], lamp: None, turn: 0.0 } } }
+impl Default for Set { fn default() -> Self { Self { scene: Scene::new(Unit::Millimetre).expect("the unit is right"), slots: vec![], lamps: vec![], turn: 0.0 } } }
 
 impl Set {
     pub fn scene(&self) -> &Scene { &self.scene }
@@ -111,8 +118,9 @@ impl Set {
             for ((_, m), (_, c)) in s.own.iter().zip(&own) { self.scene.set_material(*m, look.coat(*c))?; }
             let p = place(&t.place);
             if body.place != p { self.scene.set_place(s.id, p)?; }
+            if body.visible == t.hide { self.scene.set_visible(s.id, !t.hide)?; }
         }
-        studio::light(&mut self.scene, &mut self.lamp, pic, self.turn)?;
+        studio::light(&mut self.scene, &mut self.lamps, pic, self.turn)?;
         self.scene.set_camera(camera(pic, stand))?;
         Ok(&self.scene)
     }

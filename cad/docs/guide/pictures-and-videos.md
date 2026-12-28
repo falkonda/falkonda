@@ -1,6 +1,6 @@
 # Pictures and product videos
 
-Falkonda makes realistic pictures of your part, and a video of it turning around once. Both are ready for a shop, a web page or a
+Falkonda makes realistic pictures and finished product videos of your part. Both are ready for a shop, a web page or a
 catalogue, and you need no other program.
 
 In the program, **How to** on the page **Picture** shows these steps beside your part.
@@ -18,11 +18,11 @@ In the program, **How to** on the page **Picture** shows these steps beside your
 
 ## Make a product video
 
-1. Open the page **Picture** and choose a look, a light and a surface, just like for a picture.
-2. Turn the part to where the video should begin. Zoom so that all of it is in the frame, and it stays in there all the way around.
-3. At the bottom right, choose **Turning video**.
-4. Under **File**, choose how long one turn takes: **4 s**, **6 s** or **10 s**.
-5. Choose the **Quality**. Try **Draft** first, then make the real one with **Good** or **Best**.
+1. Open the page **Picture**, and at the bottom right choose **Video**. The video is ready already: name, size and weight are those of your part.
+2. Choose another one of the **Ready videos** on the left if you like, such as **Catalogue film**, **One turn** or **For a phone**.
+3. Click the arrow below the picture to play it. Click a scene in the strip to see only that one.
+4. Change the scene that shows on the right: how long it **Takes**, its **Words**, and how it **Begins**. **Add a scene** puts a new one behind it.
+5. For another camera, turn the part and zoom. Then click **Begin here** or **End here**.
 6. Click **Save video**. You get an MP4 file, and you can go on working while it is made.
 
 ![The page Picture, ready for a video](images/video.png)
@@ -34,5 +34,8 @@ In the program, **How to** on the page **Picture** shows these steps beside your
 - **For a phone:** choose **Screen** under **Size** and switch **Upright** on. For most social pages **Square** fits.
 - **A photo as light:** choose **Photo** under **Light**, or drop a photo on the page. The part then reflects that place.
 - **See-through pictures:** switch **Nothing behind it** on, to lay the part on a page of any colour. A video always has a ground.
-- **Sound and words:** the video has none. Put the MP4 into any video program to add them.
+- **Several parts:** with more than one body there is also the video **Comes apart**. The program finds out by itself which way each part comes out.
+- **A quick look first:** choose the quality **Draft**, and make the real one with **Good** or **Best**.
+- **Sound:** the video has none yet. Put the MP4 into any video program to add it.
+- **From a script:** one PartScript can make the part and its video, see [Videos from a script](videos-from-a-script.md).
 - **Faster:** with an NVIDIA graphics card, look at the settings under **Speed**.

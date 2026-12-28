@@ -12,8 +12,8 @@ use std::sync::Arc;
 
 /// Rises when an older program could not read the file any more. A file says 1 as long as nothing newer is in it:
 /// 2 came with the case around a board, 3 with pictures, 4 with smooth rounds, 5 with a case
-/// that its board has to follow, 6 with a photo as light.
-const VERSION: u32 = 6;
+/// that its board has to follow, 6 with a photo as light, 7 with the scenes of a film.
+const VERSION: u32 = 7;
 const HEAD: &str = "cad-project";
 
 /// One thing in a project: what a tab shows.
@@ -38,7 +38,7 @@ impl Project {
 
     pub fn write(&self) -> String {
         // the oldest that can hold what is in it
-        let part = |p: &Part| p.steps.iter().map(|s| match &s.does { Does::Round(r) if r.smooth => 4, Does::Case(c) if c.leads() => 5, Does::Case(_) => 2, _ => 1 }).max().unwrap_or(1).max(if p.pic.photo.is_some() { 6 } else if p.pic != Pic::default() { 3 } else { 1 });
+        let part = |p: &Part| p.steps.iter().map(|s| match &s.does { Does::Round(r) if r.smooth => 4, Does::Case(c) if c.leads() => 5, Does::Case(_) => 2, _ => 1 }).max().unwrap_or(1).max(if p.pic.reel != crate::reel::Reel::default() { 7 } else if p.pic.photo.is_some() { 6 } else if p.pic != Pic::default() { 3 } else { 1 });
         let version = self.items.iter().filter_map(Item::part).map(part).max().unwrap_or(1);
         let mut out = format!("({HEAD} {version} ");
         self.name.save().write(&mut out);

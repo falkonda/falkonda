@@ -1,0 +1,38 @@
+# A small work light: a housing with fins, a seal, a glass, a ring and six screws. One script makes the part and its film.
+R=34
+
+housing=cylinder(R,30)
+housing-=[(cylinder(R+1,2.4)-cylinder(R-7,2.4)).at(z=4+4.6*i) for i in range(4)]
+housing.fillet(0.5,bottom)
+housing-=cylinder(R-9,24).at(z=8)
+housing-=cylinder(R-5,3).at(z=27)
+holes=ring(6,R-2.6,start=30)
+housing.hole(1.6,at=holes,depth=8)
+housing+=cylinder(6,9).at(z=-9)
+housing.hole(5,at=[0,0],on=bottom,depth=20)
+
+seal=(cylinder(R-5.2,1.2)-cylinder(R-8,1.2)).at(z=27)
+glass=cylinder(R-5.2,2.4).at(z=28.2)
+glass.fillet(0.4,top)
+cover=(cylinder(R,4)-cylinder(R-8.5,4)).at(z=30.6)
+cover.chamfer(0.8,top)
+cover.hole(2.4,at=holes,cbore=[4.4,2.2])
+screws=[screw("M2",8).at(p).at(z=32.4) for p in holes]
+
+parts=[housing,seal,glass,cover,screws]
+look(housing,"black anodised")
+look(cover,"brushed aluminium")
+look(glass,"clear plastic")
+look(seal,"matte plastic","orange")
+look(screws,"steel")
+film(parts,"lamp.mp4",name="Work light")
+
+ground("white")
+light("box")
+picture(parts,"lamp.png",view="corner")
+
+scene(2.5,view=[-80,14,2.6],to=[-60,18,2.3],blur=0.5,start="fade")
+scene(4,view="corner",apart=[0,1],title="Ten parts",say="Sealed and screwed")
+scene(3,to=[-20,18],apart=0,say="Made in one script")
+animate(cover,deg=60,start=0,end=2)
+film(parts,"lamp-parts.mp4")

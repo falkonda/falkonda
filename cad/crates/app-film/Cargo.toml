@@ -1,0 +1,18 @@
+[package]
+name = "app-film"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+description = "Pictures and films from a PartScript: the words for it, and what makes the files."
+
+[lints]
+workspace = true
+
+[dependencies]
+app-doc = { path = "../app-doc" }
+app-picture = { path = "../app-picture" }
+kern-math.workspace = true
+kern-occt.workspace = true
+kern-script.workspace = true
+png = "0.18"

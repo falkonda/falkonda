@@ -138,14 +138,15 @@ dependencies = [
  "app-doc",
  "app-draw",
  "app-engine",
+ "app-film",
  "app-picture",
  "app-sketch",
  "app-stage",
  "app-ui",
  "arboard",
- "kern-math 0.1.0 (git+https://github.com/falkonda/PartScript?rev=2896df5b149a1cdbff88f49415d9eb3095020e7d)",
+ "kern-math 0.2.0",
  "kern-occt",
- "kern-script 0.1.0 (git+https://github.com/falkonda/PartScript?rev=2896df5b149a1cdbff88f49415d9eb3095020e7d)",
+ "kern-script 0.2.0",
  "miniz_oxide 0.8.9",
  "png",
  "rfd",
@@ -168,7 +169,7 @@ dependencies = [
  "ecad-library",
  "ecad-roles",
  "ecad-space",
- "kern-math 0.1.0 (git+https://github.com/falkonda/PartScript?rev=2896df5b149a1cdbff88f49415d9eb3095020e7d)",
+ "kern-math 0.2.0",
 ]
 
 [[package]]
@@ -192,7 +193,7 @@ dependencies = [
  "app-stage",
  "app-ui",
  "bytemuck",
- "kern-math 0.1.0 (git+https://github.com/falkonda/PartScript?rev=2896df5b149a1cdbff88f49415d9eb3095020e7d)",
+ "kern-math 0.2.0",
  "wgpu",
 ]
 
@@ -205,11 +206,23 @@ dependencies = [
  "app-sketch",
  "app-stage",
  "harfrust 0.7.0",
- "kern-math 0.1.0 (git+https://github.com/falkonda/PartScript?rev=2896df5b149a1cdbff88f49415d9eb3095020e7d)",
+ "kern-math 0.2.0",
  "kern-occt",
- "kern-script 0.1.0 (git+https://github.com/falkonda/PartScript?rev=2896df5b149a1cdbff88f49415d9eb3095020e7d)",
+ "kern-script 0.2.0",
  "rayon",
  "skrifa 0.42.1",
+]
+
+[[package]]
+name = "app-film"
+version = "0.0.1"
+dependencies = [
+ "app-doc",
+ "app-picture",
+ "kern-math 0.2.0",
+ "kern-occt",
+ "kern-script 0.2.0",
+ "png",
 ]
 
 [[package]]
@@ -217,7 +230,8 @@ name = "app-picture"
 version = "0.0.1"
 dependencies = [
  "app-doc",
- "kern-math 0.1.0 (git+https://github.com/falkonda/PartScript?rev=2896df5b149a1cdbff88f49415d9eb3095020e7d)",
+ "app-ui",
+ "kern-math 0.2.0",
  "miniz_oxide 0.8.9",
  "render-scene",
  "render-studio",
@@ -229,14 +243,14 @@ dependencies = [
 name = "app-sketch"
 version = "0.0.1"
 dependencies = [
- "kern-math 0.1.0 (git+https://github.com/falkonda/PartScript?rev=2896df5b149a1cdbff88f49415d9eb3095020e7d)",
+ "kern-math 0.2.0",
 ]
 
 [[package]]
 name = "app-stage"
 version = "0.0.1"
 dependencies = [
- "kern-math 0.1.0 (git+https://github.com/falkonda/PartScript?rev=2896df5b149a1cdbff88f49415d9eb3095020e7d)",
+ "kern-math 0.2.0",
 ]
 
 [[package]]
@@ -2211,7 +2225,7 @@ dependencies = [
  "ecad-schematic",
  "ecad-sexpr",
  "ecad-shape",
- "kern-script 0.1.0 (git+https://github.com/falkonda/PartScript?rev=313e1607e4995c9f13b70fe4b592a983b02d83c7)",
+ "kern-script 0.1.0",
 ]
 
 [[package]]
@@ -2525,6 +2539,7 @@ dependencies = [
  "app-case",
  "app-doc",
  "app-draw",
+ "app-film",
  "app-ui",
  "ecad-app",
  "ecad-cli",
@@ -3339,20 +3354,20 @@ dependencies = [
 [[package]]
 name = "kern-math"
 version = "0.1.0"
-source = "git+https://github.com/falkonda/PartScript?rev=2896df5b149a1cdbff88f49415d9eb3095020e7d#2896df5b149a1cdbff88f49415d9eb3095020e7d"
-
-[[package]]
-name = "kern-math"
-version = "0.1.0"
 source = "git+https://github.com/falkonda/PartScript?rev=313e1607e4995c9f13b70fe4b592a983b02d83c7#313e1607e4995c9f13b70fe4b592a983b02d83c7"
 
 [[package]]
+name = "kern-math"
+version = "0.2.0"
+source = "git+https://github.com/falkonda/PartScript?rev=48aca8d50c3029b4dcc51d7af96f581055bffeca#48aca8d50c3029b4dcc51d7af96f581055bffeca"
+
+[[package]]
 name = "kern-occt"
-version = "0.1.0"
-source = "git+https://github.com/falkonda/PartScript?rev=2896df5b149a1cdbff88f49415d9eb3095020e7d#2896df5b149a1cdbff88f49415d9eb3095020e7d"
+version = "0.2.0"
+source = "git+https://github.com/falkonda/PartScript?rev=48aca8d50c3029b4dcc51d7af96f581055bffeca#48aca8d50c3029b4dcc51d7af96f581055bffeca"
 dependencies = [
- "kern-math 0.1.0 (git+https://github.com/falkonda/PartScript?rev=2896df5b149a1cdbff88f49415d9eb3095020e7d)",
- "kern-script 0.1.0 (git+https://github.com/falkonda/PartScript?rev=2896df5b149a1cdbff88f49415d9eb3095020e7d)",
+ "kern-math 0.2.0",
+ "kern-script 0.2.0",
  "occt-approx",
  "occt-bop",
  "occt-brepbuilder",
@@ -3376,18 +3391,18 @@ dependencies = [
 [[package]]
 name = "kern-script"
 version = "0.1.0"
-source = "git+https://github.com/falkonda/PartScript?rev=2896df5b149a1cdbff88f49415d9eb3095020e7d#2896df5b149a1cdbff88f49415d9eb3095020e7d"
+source = "git+https://github.com/falkonda/PartScript?rev=313e1607e4995c9f13b70fe4b592a983b02d83c7#313e1607e4995c9f13b70fe4b592a983b02d83c7"
 dependencies = [
- "kern-math 0.1.0 (git+https://github.com/falkonda/PartScript?rev=2896df5b149a1cdbff88f49415d9eb3095020e7d)",
+ "kern-math 0.1.0",
  "rayon",
 ]
 
 [[package]]
 name = "kern-script"
-version = "0.1.0"
-source = "git+https://github.com/falkonda/PartScript?rev=313e1607e4995c9f13b70fe4b592a983b02d83c7#313e1607e4995c9f13b70fe4b592a983b02d83c7"
+version = "0.2.0"
+source = "git+https://github.com/falkonda/PartScript?rev=48aca8d50c3029b4dcc51d7af96f581055bffeca#48aca8d50c3029b4dcc51d7af96f581055bffeca"
 dependencies = [
- "kern-math 0.1.0 (git+https://github.com/falkonda/PartScript?rev=313e1607e4995c9f13b70fe4b592a983b02d83c7)",
+ "kern-math 0.2.0",
  "rayon",
 ]
 

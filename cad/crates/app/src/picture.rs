@@ -8,7 +8,9 @@ use app_doc::pic::{Coat, Ground, Light, Pic, Size, Skin, Spot, Tint};
 use app_doc::steps::Kind;
 use app_doc::tables::{Finish, material};
 use app_doc::{Body as Name, Face, Side};
+use app_picture::apart::Rough;
 use app_picture::film::{self, Far, Turning};
+use app_picture::reel::{posed, tuned};
 use app_picture::{Activity, Bench, Picture, Progress, Render, Set, Settings, Stand, Stuff, Thing, View, ViewOptions};
 use app_stage::Cam;
 use app_ui::el::Raw;
@@ -79,11 +81,11 @@ pub struct Page {
     /// The view of the part, for the way back.
     was: (Cam, bool),
     /// The view that was not made by hand, and whether it shows the whole part.
-    auto: Cam, whole_part: bool,
+    pub auto: Cam, pub whole_part: bool,
     /// How wide the picture is against its height, and how much higher the stage is.
     shape: (f64, f64),
     set: Set,
-    things: Vec<Thing>,
+    pub things: Vec<Thing>,
     /// Which bodies `things` were made of.
     of: Vec<(u64, Transform, bool)>,
     /// Half from corner to corner, and points of the part to put it into the frame.
@@ -98,6 +100,8 @@ pub struct Page {
     pub why: Option<String>,
     /// The chapter of the guide that stands on the left.
     pub guide: Option<usize>,
+    /// The video, if one is made.
+    pub reel: crate::reel::Stands, /** Where the bodies stood in the picture that was told last. */ posed: Vec<(Transform, bool)>,
     /// The balls and the small pictures are not with the graphics card.
     pub sheets: Vec<(u64, Vec<u8>)>,
     small: Vec<u8>, /** What they show, and whether they are more than a first rough one. */ cells: Vec<Option<(u64, bool)>>, /** The one that is being made. */ at_work: Option<usize>, few: bool,
@@ -106,6 +110,8 @@ pub struct Page {
     turns: Arc<AtomicU64>,
 }
 impl Page {
+    /// Something can come apart.
+    pub fn several(&self) -> bool { self.things.iter().any(|t| t.name != self.things[0].name) }
     pub fn has(&self, cell: usize) -> bool { self.cells.get(cell).is_some_and(Option::is_some) }
     /// The small picture that is being made.
     #[cfg(test)]
@@ -203,7 +209,7 @@ impl App {
         let was = (w.flight_end(), w.own_view);
         (w.flight, w.own_view) = (None, false);
         let page = Page {
-            work: w.id, was, auto: was.0, whole_part: false, shape: (0.0, 0.0), set: Set::default(), things: vec![], of: vec![], size: 1.0, points: vec![], view: None, told: None, no: 0, seen: None, photo: None, fresh: false, progress: None, bench: Bench::default(), speed: Speed::default(), paused: false, hand: None, whole: false, why: None, guide: None,
+            work: w.id, was, auto: was.0, whole_part: false, shape: (0.0, 0.0), set: Set::default(), things: vec![], of: vec![], size: 1.0, points: vec![], view: None, told: None, no: 0, seen: None, photo: None, fresh: false, progress: None, bench: Bench::default(), speed: Speed::default(), paused: false, hand: None, whole: false, why: None, guide: None, reel: Default::default(), posed: vec![],
             sheets: balls().map(|b| (BALLS, b)).into_iter().collect(), small: vec![0; PIC.0 * PIC.1 * 4], cells: vec![None; READY.len() + VIEWS.len() + KEPT], at_work: None, few: false, turns: Arc::default(),
         };
         self.page = Some(page);
@@ -249,7 +255,7 @@ impl App {
     /// Where the picture stands on the stage: in its middle, beside the cube and with room for the words above and below.
     pub fn pic_frame(&self) -> Option<Rect> { let w = self.work()?; self.page()?; Some(frame_in(self.stage(), w.part.pic.points())) }
     /// How much higher the stage is than the picture.
-    fn pic_scale(&self, id: u32) -> Option<f64> { let w = self.works.iter().find(|w| w.id == id)?; let r = if w.room.h > 0.0 { w.room } else { self.stage() }; Some(f64::from(r.h / frame_in(r, w.part.pic.points()).h)) }
+    pub fn pic_scale(&self, id: u32) -> Option<f64> { let w = self.works.iter().find(|w| w.id == id)?; let r = if w.room.h > 0.0 { w.room } else { self.stage() }; Some(f64::from(r.h / frame_in(r, w.part.pic.points()).h)) }
 
     // ---- changing ----
     /// A change that belongs to the gesture that goes on, until `settle`. The shape of the part stays, so nothing is built.
@@ -329,7 +335,10 @@ impl App {
                 self.grab = None;
                 if d.button != 0 { self.still = true; return true; }
                 let (t, at) = (self.t, d.at);
+                // where the bodies stand in the film is not where the part has them
+                let parted = self.page().is_some_and(Page::parted);
                 let Some(w) = self.work_mut() else { return true };
+                if parted { return true; }
                 let new = w.under(at, false, false).map(|u| Picked { what: u.what, at: Some(u.at) });
                 // the same face once more lets go of it
                 let new = new.filter(|n| !w.one().is_some_and(|o| w.same(&o.what, &n.what)));
@@ -345,8 +354,9 @@ impl App {
     fn pic_hover(&mut self, p: Pt) {
         self.at = Some(p);
         self.still = true;
+        let parted = self.page().is_some_and(Page::parted);
         let Some(w) = self.work_mut() else { return };
-        if w.flight.is_some() { return; }
+        if w.flight.is_some() || parted { w.hot = None; return; }
         let now = w.under(p, false, false);
         let key = |u: &Option<crate::work::Under>| u.as_ref().map(|u| (u.body, u.face));
         if key(&w.hot) != key(&now) { w.hot = now; self.still = false; }
@@ -377,6 +387,7 @@ impl App {
     pub fn pic_key(&mut self, k: &str) -> Option<bool> {
         self.page()?;
         Some(match k {
+            "Space" if self.pic().is_some_and(|p| p.film > 0) => { self.reel_play(); true }
             "P" => { self.pic_pause(); true }
             "L" => { self.pic_hand(Hand::Shine); true }
             "B" => { self.pic_hand(Hand::Sharp); true }
@@ -404,12 +415,15 @@ impl App {
             "pic up" => i(p.up, Kind::Angle, 4.0, 89.0, "Height"),
             "pic lens" => i(p.lens, Kind::Count, 16.0, 300.0, "Focal length"),
             "pic deep" => i(p.deep, Kind::Length, 0.1, 10000.0, "Stays sharp"),
+            "pic scene long" => i(self.reel_now()?.long(), Kind::Length, 0.5, 120.0, "Length of the scene"),
+            "pic scene turn" => i(self.reel_now()?.turn, Kind::Angle, -3600.0, 3600.0, "Turns by"),
             "pic w" => i(f64::from(p.w), Kind::Count, 16.0, 8192.0, "Width"),
             "pic h" => i(f64::from(p.h), Kind::Count, 16.0, 8192.0, "Height"),
             _ => None,
         }
     }
     pub fn pic_number(&mut self, k: &str, v: f64) {
+        if let Some(k) = k.strip_prefix("pic scene ") { self.reel_say(|s| if k == "long" { s.long = v } else { s.turn = v }); return; }
         self.pic_change(|p| match k {
             "pic power" => p.power = v, "pic turn" => p.turn = v, "pic up" => p.up = v, "pic lens" => p.lens = v, "pic deep" => p.deep = v, "pic w" => p.w = v as u32, "pic h" => p.h = v as u32, _ => {}
         });
@@ -432,12 +446,12 @@ impl App {
             if let Some(t) = old(of[i].0) { things.push(Thing { place: of[i].1, stuff, ..t.clone() }); continue; }
             let m = &s.seen.mesh;
             let Some(shape) = app_picture::shape(&m.v, &m.tri) else { continue };
-            things.push(Thing { id: m.id, shape, place: of[i].1, name: Some(s.solid.id), stuff, faces: s.solid.faces.clone(), bare: Arc::new(bare(w, i)) });
+            things.push(Thing { id: m.id, shape, place: of[i].1, name: Some(s.solid.id), stuff, faces: s.solid.faces.clone(), bare: Arc::new(bare(w, i)), rough: Arc::new(Rough::of(&m.v, &m.tri)), hide: false });
         }
         for (m, place, q) in &boards {
             let stuff = Stuff::Plain(q.color, q.metal, q.rough);
             if let Some(t) = old(m.id) { things.push(Thing { place: *place, stuff, ..t.clone() }); continue; }
-            if let Some(shape) = app_picture::shape(&m.v, &m.tri) { things.push(Thing { id: m.id, shape, place: *place, name: None, stuff, faces: Arc::default(), bare: Arc::default() }); }
+            if let Some(shape) = app_picture::shape(&m.v, &m.tri) { things.push(Thing { id: m.id, shape, place: *place, name: None, stuff, faces: Arc::default(), bare: Arc::default(), rough: Arc::new(Rough::of(&m.v, &m.tri)), hide: false }); }
         }
         let mut points = vec![];
         for (s, o) in w.shown.iter().zip(&of) { if !o.2 { let v = &s.seen.mesh.v; points.extend(v.iter().step_by(v.len() / 12_000 + 1).map(|c| o.1.point(Vec3::new(f64::from(c[0]), f64::from(c[1]), f64::from(c[2]))))); } }
@@ -464,13 +478,18 @@ impl App {
         if let Some(w) = self.work_mut() { w.flight = None; w.scene.cam = Cam { h: c.h * by, ..c }; w.moved = true; }
     }
 
-    /// Keeps the picture going. True while something moves by itself.
-    pub fn pic_tick(&mut self) {
+    /// Keeps the picture going. True while a film plays.
+    pub fn pic_tick(&mut self) -> bool {
         self.pic_saves();
-        if self.page.is_none() { return; }
-        if self.page().is_none() { self.close_picture(); return; }
+        if self.page.is_none() { return false; }
+        if self.page().is_none() { self.close_picture(); return false; }
         self.pic_things();
         self.pic_shape();
+        let plays = self.reel_tick();
+        self.pic_show();
+        plays
+    }
+    fn pic_show(&mut self) {
         let (Some(f), Some(pic)) = (self.pic_frame(), self.pic().cloned()) else { return };
         let dots = f64::from(self.dots) * if self.pic_rough { 0.2 } else { 1.0 };
         let ring = self.worker.ringer();
@@ -483,6 +502,9 @@ impl App {
         let st = stand(&w.scene.cam);
         let size = ((f64::from(f.w) * dots).round().max(16.0) as u32, (f64::from(f.h) * dots).round().max(16.0) as u32);
         let Some(p) = &mut self.page else { return };
+        let film = p.reel.frame.clone().filter(|_| pic.film > 0);
+        // the light goes round and it is sharp where the film says, unless somebody looks around
+        let (pic, turn) = match &film { Some(f) if p.reel.on => (tuned(&film::on_paper(&pic), f), f.turn), Some(_) => (film::on_paper(&pic), 0.0), None => (pic, 0.0) };
         let look = app_picture::studio::look(&pic);
         let clean = if pic.clean { 1.0 } else { 0.0 };
         if p.view.is_none() && p.why.is_none() {
@@ -493,8 +515,12 @@ impl App {
         if old.is_none_or(|o| o.0.power != pic.power) && let Err(e) = v.set_look(look) { p.why = Some(e.to_string()); }
         if old.is_none_or(|o| o.0.clean != pic.clean) && let Err(e) = v.set_clean(clean) { p.why = Some(e.to_string()); }
         let new = (pic, st, size);
-        if p.told.as_ref() != Some(&new) {
-            match p.set.update(&p.things, &new.0, st).and_then(|s| v.show(s, size.0, size.1)) { Ok(n) => { p.no = n; p.why = None; } Err(e) => p.why = Some(e.to_string()) }
+        let places = film.as_ref().map_or(vec![], |f| f.places.clone());
+        if p.told.as_ref() != Some(&new) || p.posed != places || p.set.turn != turn {
+            p.set.turn = turn;
+            let parts = film.as_ref().map(|f| posed(&p.things, f));
+            p.posed = places;
+            match p.set.update(parts.as_ref().unwrap_or(&p.things), &new.0, st).and_then(|s| v.show(s, size.0, size.1)) { Ok(n) => { p.no = n; p.why = None; } Err(e) => p.why = Some(e.to_string()) }
             p.told = Some(new);
             p.turns.fetch_add(1, Ordering::Relaxed);
         }
@@ -504,9 +530,14 @@ impl App {
         if let Some(q) = v.picture() {
             let Some(shown) = p.told.as_ref().map(|t| &t.0) else { return };
             let kind = (shown.see_through(), shown.paper());
-            let key = (q.scene(), q.samples(), q.cleaned() > 0.0, kind, q.srgb().as_ptr() as u64);
+            // the words come and go over a picture that stands still
+            let said = film.as_ref().filter(|_| p.reel.on).map_or(0, |f| ((f.said.clear * 200.0) as u64) << 32 | ((f.said.rise * 200.0) as u64) << 16 | (f.there * 200.0) as u64 | (f.scene as u64) << 48);
+            let key = (q.scene(), q.samples(), q.cleaned() > 0.0, kind, q.srgb().as_ptr() as u64 ^ said.rotate_left(7));
             if p.seen != Some(key) {
-                p.photo = Some(Photo { w: q.width() as u32, h: q.height() as u32, px: Arc::new(soaked(&q, shown)) });
+                let ground = shown.ground;
+                let mut photo = Photo { w: q.width() as u32, h: q.height() as u32, px: Arc::new(soaked(&q, shown)) };
+                if film.is_some() { App::reel_over(p, &mut photo, ground); }
+                p.photo = Some(photo);
                 (p.seen, p.fresh) = (Some(key), true);
                 self.dirty = true;
             }
@@ -608,7 +639,7 @@ impl App {
     pub fn pic_takes(&self) -> Option<f64> {
         let (p, f, pic) = (self.page()?, self.pic_frame()?, self.pic()?);
         let pass = p.speed.pass()?;
-        let ((w, h), pictures) = if pic.film > 0 { let (s, _) = film::size(pic); (s, pic.film * film::RATE) } else { (pic.points(), 1) };
+        let ((w, h), pictures) = if pic.film > 0 { let (s, _) = film::size(pic); (s, p.reel.plan.as_ref().map_or(1, |p| p.pictures()) as u32) } else { (pic.points(), 1) };
         let samples = if pic.film > 0 { film::size(pic).1 } else { pic.samples };
         let here = f64::from(f.w * self.dots) * f64::from(f.h * self.dots);
         let light = pass / here * f64::from(w) * f64::from(h) * f64::from(samples);
@@ -637,10 +668,9 @@ impl App {
         let (Some(pic), Some(p)) = (self.pic().cloned(), self.page()) else { return };
         let to = if to.extension().is_some() { to } else { to.with_extension(if pic.film > 0 { "mp4" } else { "png" }) };
         if pic.film > 0 {
-            let Some(w) = self.work() else { return };
             let (size, samples) = film::size(&pic);
-            let stands = around(&p.points, &Cam { fov: app_picture::opening(pic.lens), ..w.scene.cam }, f64::from(size.0) / f64::from(size.1), self.pic_most.min(pic.film.clamp(1, 60) * film::RATE));
-            let order = film::Order { things: p.things.clone(), pic: pic.clone(), stands, size, samples: samples.min(self.pic_most.max(1)) };
+            let Some(plan) = self.reel_plan() else { return };
+            let order = film::Order { things: p.things.clone(), pic: pic.clone(), plan, size, samples: samples.min(self.pic_most.max(1)), most: if self.pic_most < 1024 { self.pic_most as usize } else { usize::MAX }, letters: app_film::LETTERS };
             let thought = self.pic_takes();
             self.saving = Some(Saving { begun: std::time::Instant::now(), thought, render: None, film: Some(Turning::start(order, self.worker.ringer())), to, pic, progress: None, far: None });
             self.dirty = true;
@@ -703,26 +733,6 @@ fn with_dots(mut png: Vec<u8>, inch: f64) -> Vec<u8> {
     // right behind the first piece, which has 8 + 25 bytes with the mark of the file
     if png.len() > 33 { png.splice(33..33, c); }
     png
-}
-
-/// Places of the camera all around the part, one for each picture of a film, and how far it has gone. A part that is seen whole
-/// at the beginning stays in the frame when its long side comes round; a close look stays as close as it is.
-fn around(points: &[Vec3], cam: &Cam, aspect: f64, pictures: u32) -> Vec<(Stand, f64)> {
-    let middle = kern_math::Aabb3::from_points(points.iter().copied()).center();
-    let tan = (cam.fov / 2.0).tan();
-    let at = |i: u32| {
-        // the camera goes clockwise, so the part turns counterclockwise as on a turntable
-        let turn = -std::f64::consts::TAU * f64::from(i) / f64::from(pictures);
-        let ((s, c), d) = (turn.sin_cos(), cam.t - middle);
-        (Cam { yaw: cam.yaw + turn, t: middle + Vec3::new(d.x * c - d.y * s, d.x * s + d.y * c, d.z), ..*cam }, turn)
-    };
-    let needs = |c: &Cam| {
-        let e = c.eye(1.0, 1.0, kern_math::Aabb3::EMPTY);
-        points.iter().map(|p| { let d = *p - c.t; d.dot(e.z) * tan + d.dot(e.y).abs().max(d.dot(e.x).abs() / aspect) }).fold(0.0, f64::max)
-    };
-    let mut h = cam.h;
-    if needs(cam) <= h * 1.001 { for i in 0..pictures { h = h.max(needs(&at(i).0) * 1.05); } }
-    (0..pictures).map(|i| { let (c, turn) = at(i); (stand(&Cam { h, ..c }), turn) }).collect()
 }
 
 fn frame_in(r: Rect, (w, h): (u32, u32)) -> Rect {
@@ -788,30 +798,6 @@ mod tests {
             for q in &p { let (x, y, w) = e.project(*q); assert!(w > 0.0); far = far.max((x / (aspect * 500.0) - 1.0).abs()).max((y / 500.0 - 1.0).abs()); }
             assert!((0.6..0.97).contains(&far), "{n}, {lens} mm, {aspect}: {far}");
         } } }
-    }
-    #[test]
-    fn a_turning_part_stays_in_the_frame() {
-        // long and thin, seen from its end
-        let points: Vec<Vec3> = (0..8).map(|i| Vec3::new([20.0, 220.0][i & 1], [-10.0, 10.0][i >> 1 & 1], [0.0, 15.0][i >> 2])).collect();
-        let (aspect, lens) = (16.0 / 9.0, 50.0);
-        let start = framed(&points, 0.1, 0.4, lens, aspect);
-        let out = |s: &Stand, wide: f64| {
-            let z = (s.at - s.target).normalized().unwrap();
-            let (x, tan) = (s.up.cross(z), (app_picture::opening(lens) / 2.0).tan());
-            points.iter().any(|p| { let d = *p - s.at; let far = -d.dot(z) * tan * wide; d.dot(x).abs() > far * aspect || d.dot(s.up).abs() > far })
-        };
-        let all = around(&points, &start, aspect, 48);
-        assert_eq!(all.len(), 48);
-        assert!(all.iter().all(|(s, _)| !out(s, 1.0)));
-        // and it is not smaller than it has to be
-        assert!(all.iter().any(|(s, _)| out(s, 0.9)));
-        // the turn is whole, and the distance stays the same
-        assert!((all[47].1 + std::f64::consts::TAU * 47.0 / 48.0).abs() < 1e-9);
-        let far = |s: &Stand| (s.at - s.target).norm();
-        assert!(all.iter().all(|(s, _)| (far(s) - far(&all[0].0)).abs() < 1e-6));
-        // a close look stays close
-        let close = around(&points, &Cam { h: start.h * 0.3, ..start }, aspect, 48);
-        assert!((far(&close[0].0) / far(&stand(&start)) - 0.3).abs() < 1e-6);
     }
     #[test]
     fn the_frame_leaves_room_for_the_cube() {

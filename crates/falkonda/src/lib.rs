@@ -9,11 +9,15 @@ pub mod renew;
 /// What this program is called. The CAD app shows it wherever it shows its own name.
 pub const WHO: app::Who = app::Who { name: "Falkonda", version: env!("CARGO_PKG_VERSION"), id: "falkonda" };
 
-/// The command `ecad` for circuit boards, without a window. It reads its words itself; `words` only say if it is about new versions.
+/// The command `ecad` for circuit boards, without a window. It reads its words itself; `words` only say if it is about
+/// new versions, or about pictures and films of parts, which the board app does not know.
 pub fn command(words: Vec<String>) -> std::process::ExitCode {
     use std::process::ExitCode;
     // the board app alone has other versions than this program
-    if words.first().is_none_or(|w| w != "upgrade") { return ecad_cli::run(); }
-    let rest: Vec<&str> = words[1..].iter().map(String::as_str).collect();
-    match renew::command(&rest) { Ok(()) => ExitCode::SUCCESS, Err(e) => { eprintln!("error: {e}"); ExitCode::FAILURE } }
+    let done = match words.first().map(String::as_str) {
+        Some("upgrade") => renew::command(&words[1..].iter().map(String::as_str).collect::<Vec<_>>()),
+        Some("film") => app_film::command::command(words.into_iter().skip(1)).and_then(|made| if made { Ok(()) } else { Err("Nothing was made".into()) }),
+        _ => return ecad_cli::run(),
+    };
+    match done { Ok(()) => ExitCode::SUCCESS, Err(e) => { eprintln!("error: {e}"); ExitCode::FAILURE } }
 }

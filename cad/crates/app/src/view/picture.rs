@@ -39,6 +39,7 @@ pub fn left(v: &mut V<'_>) -> El {
     }
     col().id("left").scroll().pads(0.0, 0.0, 16.0, 0.0)
         .maybe(p.guide.map(|i| crate::guide::beside(v, i)))
+        .maybe((pic.film > 0).then(|| super::reel::ready(v)))
         .kid(row().min_h(40.0).pads(6.0, 16.0, 4.0, 16.0).kid(line("Ready looks", size(14.0).weight(600), t.ink2)))
         .kid(looks)
         .kid(row().h(1.0).margin(12.0, 0.0, 0.0, 0.0).fill(t.line2))
@@ -47,21 +48,18 @@ pub fn left(v: &mut V<'_>) -> El {
 }
 
 // ---- right ----
-const LIGHTS: [(Light, &str, &str); 5] = [(Light::Box, "Box", "soft box light"), (Light::Window, "Window", "light from a window"), (Light::Evening, "Sun", "low evening sun"), (Light::Own, "Own", "your own light"), (Light::Photo, "Photo", "the light of a photo")];
+const LIGHTS: [(Light, &str, &str); 6] = [(Light::Box, "Box", "soft box light"), (Light::Studio, "Studio", "studio light"), (Light::Window, "Window", "light from a window"), (Light::Evening, "Sun", "low evening sun"), (Light::Own, "Own", "your own light"), (Light::Photo, "Photo", "the light of a photo")];
 const GROUNDS: [(Ground, &str, &str); 4] = [(Ground::White, "White", "on white"), (Ground::Grey, "Grey", "on grey"), (Ground::Dark, "Dark", "on dark"), (Ground::None, "None", "without a ground")];
 const GROUPS: [(&str, [Skin; 4]); 4] = [("Aluminium", [Skin::Raw, Skin::Blasted, Skin::Brushed, Skin::Polished]), ("Anodised aluminium", [Skin::Black, Skin::Blue, Skin::Orange, Skin::Natural]), ("Steel, brass, copper", [Skin::Steel, Skin::Oxide, Skin::Brass, Skin::Copper]), ("Plastic", [Skin::Matte, Skin::Glossy, Skin::Printed, Skin::Clear])];
 
-/// Below its ball, and in a sentence.
-fn called(s: Skin) -> (&'static str, &'static str) {
+/// Below its ball.
+fn called(s: Skin) -> &'static str {
     match s {
-        Skin::Raw => ("Raw", "raw aluminium"), Skin::Blasted => ("Blasted", "blasted aluminium"), Skin::Brushed => ("Brushed", "brushed aluminium"), Skin::Polished => ("Polished", "polished aluminium"),
-        Skin::Black => ("Black", "black anodised"), Skin::Blue => ("Blue", "blue anodised"), Skin::Orange => ("Orange", "orange anodised"), Skin::Natural => ("Natural", "natural anodised"),
-        Skin::Steel => ("Steel", "steel"), Skin::Oxide => ("Blackened", "blackened steel"), Skin::Brass => ("Brass", "brass"), Skin::Copper => ("Copper", "copper"),
-        Skin::Matte => ("Matte", "matte plastic"), Skin::Glossy => ("Glossy", "glossy plastic"), Skin::Printed => ("Printed", "printed plastic"), Skin::Clear => ("Clear", "clear plastic"),
+        Skin::Raw => "Raw", Skin::Blasted => "Blasted", Skin::Brushed => "Brushed", Skin::Polished => "Polished", Skin::Black => "Black", Skin::Blue => "Blue", Skin::Orange => "Orange", Skin::Natural => "Natural",
+        Skin::Steel => "Steel", Skin::Oxide => "Blackened", Skin::Brass => "Brass", Skin::Copper => "Copper", Skin::Matte => "Matte", Skin::Glossy => "Glossy", Skin::Printed => "Printed", Skin::Clear => "Clear",
     }
 }
-fn tint_name(t: Tint) -> &'static str { match t { Tint::White => "White", Tint::Grey => "Grey", Tint::Black => "Black", Tint::Red => "Red", Tint::Orange => "Orange", Tint::Yellow => "Yellow", Tint::Green => "Green", Tint::Blue => "Blue" } }
-fn full_name(c: Coat) -> String { crate::about::up(&if c.skin.plastic() { format!("{} {}", tint_name(c.tint).to_lowercase(), called(c.skin).1) } else { called(c.skin).1.into() }) }
+fn full_name(c: Coat) -> String { crate::about::up(&if c.skin.plastic() { format!("{} {}", c.tint.called(), c.skin.says()) } else { c.skin.says().into() }) }
 
 fn choose<K: PartialEq + Copy + 'static>(t: T, id: &'static str, list: &[(K, &str)], now: K, set: impl Fn(&mut Pic, K) + Copy + 'static) -> El {
     seg_words(t, id, list.iter().map(|(k, n)| { let k = *k; (None, (*n).to_string(), k == now, act(move |a| a.pic_set(|p| set(p, k)))) }).collect())
@@ -79,7 +77,7 @@ fn surfaces(v: &V<'_>, now: Option<Coat>, plain: &str) -> El {
         for s in list {
             let (c, on) = (Coat { skin: s, tint }, now.is_some_and(|c| c.skin == s));
             let b = col().id(("skin", s)).even().align(Put::Center).pads(6.0, 0.0, 4.0, 0.0).gap(4.0).round(R2).cursor(Cursor::Hand).click(act(move |a| a.pic_coat(Some(c))))
-                .kid(draw(move |b, n| { b.shadow(rect(n.r.x + 5.0, n.r.y + 28.0, 28.0, 10.0), 5.0, app_ui::geom::pt(0.0, 2.0), 5.0, rgba(0, 0, 0, if t.dark { 0.5 } else { 0.22 })); b.cell(n.r, 0.0, BALLS, ball(c)); }).size(38.0, 38.0)).kid(text(called(s).0, small()).ink(if on { t.blue_ink } else { t.ink2 }));
+                .kid(draw(move |b, n| { b.shadow(rect(n.r.x + 5.0, n.r.y + 28.0, 28.0, 10.0), 5.0, app_ui::geom::pt(0.0, 2.0), 5.0, rgba(0, 0, 0, if t.dark { 0.5 } else { 0.22 })); b.cell(n.r, 0.0, BALLS, ball(c)); }).size(38.0, 38.0)).kid(text(called(s), small()).ink(if on { t.blue_ink } else { t.ink2 }));
             r = r.kid(if on { b.fill(t.blue_soft) } else { b.hover(t.hover).press(t.press) });
         }
         e = e.kid(r);
@@ -89,7 +87,7 @@ fn surfaces(v: &V<'_>, now: Option<Coat>, plain: &str) -> El {
         for q in Tint::ALL {
             let on = q == c.tint;
             let [x, y, z] = app_picture::skin::tint(q).map(|v| (if v <= 0.003_130_8 { v * 12.92 } else { 1.055 * v.powf(1.0 / 2.4) - 0.055 }) as f32);
-            let b = row().id(("tint", q)).size(24.0, 24.0).round(12.0).fill(Color([x, y, z, 1.0])).rim(1.0, rgba(0, 0, 0, 0.2)).cursor(Cursor::Hand).click(act(move |a| a.pic_coat(Some(Coat { skin: c.skin, tint: q })))).tip(tint_name(q), "", "");
+            let b = row().id(("tint", q)).size(24.0, 24.0).round(12.0).fill(Color([x, y, z, 1.0])).rim(1.0, rgba(0, 0, 0, 0.2)).cursor(Cursor::Hand).click(act(move |a| a.pic_coat(Some(Coat { skin: c.skin, tint: q })))).tip(&crate::about::up(q.called()), "", "");
             r = r.kid(if on { b.ring(2.0, t.blue) } else { b.hover_ring(1.5, t.line) });
         }
         e = e.kid(r);
@@ -113,9 +111,10 @@ pub fn right(v: &mut V<'_>, w: &Work) -> El {
     let light = LIGHTS.iter().find(|l| l.0 == pic.light).map_or("", |l| l.2);
     let ground = GROUNDS.iter().find(|l| l.0 == pic.ground).map_or("", |l| l.2);
     let mut l = vec![title(t, None, &pic.coat.map_or("As the part is".into(), full_name), Some(para(format!("{} in {light}, {ground}", w.part.name), body(), t.ink2)))];
+    if pic.film > 0 { l.extend(super::reel::scene(v)); }
     let mut e = section(t, true).kid(head(t, "Light"))
         // a photo has to be there first
-        .kid(seg_words(t, "light", LIGHTS.iter().map(|l| { let k = l.0; (None, l.1.to_string(), k == pic.light, act(move |a| if k == Light::Photo && a.pic().is_some_and(|p| p.photo.is_none()) { a.pic_photo_dialog(); } else { a.pic_set(|p| p.light = k); })) }).collect())).kid(num(v, "Brightness", "pic power", "%").margin(6.0, 0.0, 0.0, 0.0));
+        .kids(LIGHTS.chunks(3).enumerate().map(|(i, c)| seg_words(t, ["light", "light-more"][i], c.iter().map(|l| { let k = l.0; (None, l.1.to_string(), k == pic.light, act(move |a| if k == Light::Photo && a.pic().is_some_and(|p| p.photo.is_none()) { a.pic_photo_dialog(); } else { a.pic_set(|p| p.light = k); })) }).collect()).margin(if i > 0 { 4.0 } else { 0.0 }, 0.0, 0.0, 0.0))).kid(num(v, "Brightness", "pic power", "%").margin(6.0, 0.0, 0.0, 0.0));
     if pic.light == Light::Own {
         e = e.kid(num(v, "Around the part", "pic turn", "")).kid(num(v, "Height", "pic up", ""))
             .kid(label(t, "Shadows")).kid(choose(t, "wide", &[(0.3, "Hard"), (1.0, "Soft"), (2.4, "Very soft")], pic.wide, |p, k| p.wide = k))
@@ -146,7 +145,7 @@ pub fn right(v: &mut V<'_>, w: &Work) -> El {
     l.push(e);
     let (clean, clear, film) = (pic.clean, pic.clear, pic.film);
     let mut e = section(t, false).kid(head(t, "File"))
-        .maybe((film > 0).then(|| col().kid(label(t, "One turn takes")).kid(choose(t, "turn", &[(4, "4 s"), (6, "6 s"), (10, "10 s")], film, |p, k| p.film = k))))
+        .maybe((film > 0 && pic.reel.style == Some(app_doc::reel::Style::Turntable)).then(|| col().kid(label(t, "One turn takes")).kid(choose(t, "turn", &[(4, "4 s"), (6, "6 s"), (10, "10 s")], film, |p, k| p.film = k))))
         .kid(label(t, "Quality")).kid(choose(t, "samples", &[(64, "Draft"), (256, "Good"), (1024, "Best")], pic.samples, |p, k| p.samples = k))
         .kid(switch(t, "Remove noise", clean, act(move |a| a.pic_set(|p| p.clean = !clean))).margin(6.0, 0.0, 0.0, 0.0));
     if film > 0 && pic.size == Size::Own { let ((w, h), _) = app_picture::film::size(pic); e = e.kid(kv(t, "Points of the video", value(t, format!("{w} × {h}")))); }
@@ -171,7 +170,8 @@ pub fn right(v: &mut V<'_>, w: &Work) -> El {
             let stop = (phase != Phase::Write).then(|| btn(t, None, "Stop", Look::Plain, act(|a| a.pic_stop_saving())));
             col().kid(row().gap(10.0).kid(col().grow(1.0).gap(6.0).kid(line(say, mid(), t.ink)).kid(line_of(a, t, share, share.is_none())).kid(line(time.unwrap_or_else(|| " ".into()), small(), t.ink2))).maybe(stop))
         }
-        None => col().gap(10.0).kid(choose(t, "file", &[(false, "Picture"), (true, "Turning video")], film > 0, |p, k| if k != (p.film > 0) { p.film = if k { 6 } else { 0 }; }))
+        None => col().gap(10.0).kid(seg_words(t, "file", [(false, "Picture"), (true, "Video")].into_iter().map(|(k, n)| (None, n.to_string(), k == (film > 0), act(move |a| if a.pic().is_some_and(|p| (p.film > 0) != k) { a.reel_kind(k); }))).collect()))
+            .maybe(a.reel_long().filter(|_| film > 0).map(|s| kv(t, "The video", value(t, s))))
             .maybe(about(a, pic).filter(|_| film > 0).map(|s| para(s, size(14.0), t.ink3))).kid(row().kid(btn(t, Some("image"), if film > 0 { "Save video" } else { "Save picture" }, Look::Main, act(|a| a.pic_save())).grow(1.0))),
     };
     frame(t, "pic", l, Some(foot))
@@ -210,7 +210,8 @@ pub fn stage(v: &mut V<'_>, w: &Work) -> El {
     let mut e = stack().kid(row().cover().fill(t.stage)).kid(at(picture, f).through()).kid(at(row().rim(1.0, t.ink3.fade(0.75)), f).through());
     // the face under the pointer and the one that is picked
     let line_of = |body: usize, face: usize| -> Vec<Vec<app_ui::geom::Pt>> { w.shown.get(body).map_or(vec![], |s| s.seen.mesh.edges.iter().filter(|e| e.faces.contains(&(face as u32))).map(|e| e.pts.iter().map(|q| { let q = w.seen_at(*q); app_ui::geom::pt(q.x - f.x, q.y - f.y) }).collect()).collect()) };
-    let hot = if w.flight.is_some() || a.grab.is_some_and(|g| g.moved) { vec![] } else { w.hot.as_ref().and_then(|h| Some(line_of(h.body, h.face?))).unwrap_or_default() };
+    let parted = p.parted();
+    let hot = if parted || w.flight.is_some() || a.grab.is_some_and(|g| g.moved) { vec![] } else { w.hot.as_ref().and_then(|h| Some(line_of(h.body, h.face?))).unwrap_or_default() };
     let on = a.pic_face().and_then(|(q, _)| w.find_face(&q)).map(|(b, i)| line_of(b, i)).unwrap_or_default();
     e = e.kid(at(stack().clip().kid(draw(move |b, n| { for (l, k, c) in [(&hot, 1.5, t.blue.fade(0.55)), (&on, 2.0, t.blue)] { for q in l { let q: Vec<_> = q.iter().map(|p| *p + app_ui::geom::pt(n.r.x, n.r.y)).collect(); b.lines(&q, k, c); } } }).cover()), f).through());
     let (pw, ph) = if pic.film > 0 { app_picture::film::size(pic).0 } else { pic.points() };

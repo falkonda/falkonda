@@ -23,6 +23,7 @@ Linux (X11 and Wayland) and Windows first; nothing may shut out the Mac.
 | `app-board` | reads a circuit board of KiCad: size, holes, plugs, lights, buttons, heights, the real parts, whether it carries the mains. The only crate that uses Falkonda | screen, cases |
 | `app-case` | works out a case around a board: posts, openings, lid, screws; checks it and says what repairs it; lists what is different on a newer board | kernel, screen |
 | `app-picture` | turns bodies, surfaces, light and camera into a scene for the renderer in `renderer/` | screen, kernel |
+| `app-film` | the words of a script for pictures and videos, and the command that makes their files | screen |
 | `app-exchange` | a small program of its own, `cad-exchange`: opens and writes files of Fusion 360 and SolidWorks (`docs/EXCHANGE.md`) | the window |
 | `app` | the program: window, keys, mouse, views, commands; a library too, for the combined program | |
 
@@ -93,7 +94,7 @@ Everything of the table "In the app" works and has tests that use the program li
 | Numbers | parameters, sums, dragging and typing everywhere, the shape follows while typing, table of variants | |
 | Script | the part as text, typed lines and questions | rules of a sketch have no words in the language, their sizes stand in a remark |
 | Looking | section with hatch, sizes and thinnest wall; measuring; checks; "Watch it being built" | measuring while Alt is held |
-| Pictures | real light, 16 surfaces, 5 ready looks, a face with its own surface, blur, see-through and A4 files, a film of the part turning, on an NVIDIA card if there is one | Intel and AMD cards, own light pictures |
+| Pictures | real light, 16 surfaces, 5 ready looks, a face with its own surface, blur, see-through and A4 files, videos with scenes, words and parts that come apart, also from a script, on an NVIDIA card if there is one | Intel and AMD cards, more surfaces, own labels, several lamps put by hand, sound |
 | Files | own `.cad`, STEP in and out, STL, 3MF, pictures, Fusion 360 and SolidWorks (`docs/EXCHANGE.md`) | |
 | Program | home, search, all tools, keys that can be moved, light and dark, processor or graphics card, number of cores, catching of mistakes | updates, server for teams |
 | Other areas | | assembly, drawing, test, print, mill, sheet metal, gears, scan, board |
@@ -171,7 +172,15 @@ with", the export "A picture" and the search. What is chosen there is `Pic` in `
   that its steps name: change the guide together with the buttons. Its pictures are made with `--do` and the sample part.
 - **While a part is turned** the renderer makes coarse pictures and takes their noise out, as fine as the machine can do about ten times in a second. How fast that is:
   `cargo run --release -p app-picture --example drag -- <mesh> <folder> 1140 641 [card]`.
-- **The turning video** (`app_picture::film`, chosen at the bottom right) is an MP4 with H.264, 24 pictures a second. The light turns with the camera, so it is the part that
+- **Videos** (`Reel` in `app-doc/src/reel.rs`): either the name of a ready film, whose scenes are made anew from the part each time (`app_picture::reel::ready`), or scenes changed by hand.
+  Cameras are said against the part (turned, tilted, how near), so a film still fits after the part has changed. `Plan::at` gives everything for one moment; the stage and the file use the same.
+  The part that is seen whole stays whole: the camera is fitted at both ends and goes back on the way if it must (`Plan::bulge`), and keeps clear of the words.
+  How bodies come apart is found by looking along each axis at who lies above whom (`apart.rs`). Words are laid over the finished pictures (`letters.rs`), with a veil only where they could not be read.
+  In the window: `crates/app/src/reel.rs`, `view/reel.rs`. As soon as the part is turned by hand the stage leaves the film, and the scene can begin or end there.
+- **From a script** (`crates/app-film`): the words `film`, `scene`, `look` and others are those of a host of PartScript (`World`), so the language knows nothing of the renderer.
+  `cad-app film part.kern` runs a script and makes its files; `cargo run --release -p app-film --example film` is the same without the window and quick to build. The words are in
+  [guide/videos-from-a-script.md](guide/videos-from-a-script.md). The typed line and the script beside the stage do not know them yet.
+- **The file of a video** (`app_picture::film`) is an MP4 with H.264, 24 pictures a second. The light turns with the camera, so it is the part that
   turns, and floor and shadow stand still. A part that is seen whole at the beginning stays in the frame all the way round (`picture::around`). Each picture is rendered
   like a file, with fewer passes and points (`film::size`). At 640 x 360 with 32 passes the floor flickered by 0.2 of 255 from picture to picture, so nobody sees it.
   A film cannot be see-through: it lies on white paper then. The file is written by us, the pictures are packed by `rusty_h264-encoder` (Rust only, no `unsafe`, BSD).

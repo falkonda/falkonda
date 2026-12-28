@@ -8,7 +8,7 @@ use std::sync::Arc;
 choice! {
     /// Where the light comes from.
     #[derive(Copy, Eq)]
-    pub enum Light { /** A large soft lamp above. */ Box = "box", Window = "window", /** Low and warm, from the side. */ Evening = "evening", /** One lamp, put by hand. */ Own = "own", /** A photo around the part. */ Photo = "photo" }
+    pub enum Light { /** A large soft lamp above. */ Box = "box", Window = "window", /** Low and warm, from the side. */ Evening = "evening", /** Strips from behind and a wide lamp above, for a dark ground. */ Studio = "studio", /** One lamp, put by hand. */ Own = "own", /** A photo around the part. */ Photo = "photo" }
 }
 choice! {
     #[derive(Copy, Eq)]
@@ -36,11 +36,23 @@ choice! {
 
 impl Skin {
     pub const ALL: [Skin; 16] = [Skin::Raw, Skin::Blasted, Skin::Brushed, Skin::Polished, Skin::Black, Skin::Blue, Skin::Orange, Skin::Natural, Skin::Steel, Skin::Oxide, Skin::Brass, Skin::Copper, Skin::Matte, Skin::Glossy, Skin::Printed, Skin::Clear];
+    /// In a sentence, and for a script.
+    pub fn says(self) -> &'static str {
+        match self {
+            Skin::Raw => "raw aluminium", Skin::Blasted => "blasted aluminium", Skin::Brushed => "brushed aluminium", Skin::Polished => "polished aluminium",
+            Skin::Black => "black anodised", Skin::Blue => "blue anodised", Skin::Orange => "orange anodised", Skin::Natural => "natural anodised",
+            Skin::Steel => "steel", Skin::Oxide => "blackened steel", Skin::Brass => "brass", Skin::Copper => "copper",
+            Skin::Matte => "matte plastic", Skin::Glossy => "glossy plastic", Skin::Printed => "printed plastic", Skin::Clear => "clear plastic",
+        }
+    }
     pub fn plastic(self) -> bool { matches!(self, Skin::Matte | Skin::Glossy | Skin::Printed | Skin::Clear) }
     /// It comes out of a bath after milling, and a workshop can keep places out of it.
     pub fn bath(self) -> bool { matches!(self, Skin::Black | Skin::Blue | Skin::Orange | Skin::Natural | Skin::Oxide) }
 }
-impl Tint { pub const ALL: [Tint; 8] = [Tint::White, Tint::Grey, Tint::Black, Tint::Red, Tint::Orange, Tint::Yellow, Tint::Green, Tint::Blue]; }
+impl Tint {
+    pub const ALL: [Tint; 8] = [Tint::White, Tint::Grey, Tint::Black, Tint::Red, Tint::Orange, Tint::Yellow, Tint::Green, Tint::Blue];
+    pub fn called(self) -> &'static str { match self { Tint::White => "white", Tint::Grey => "grey", Tint::Black => "black", Tint::Red => "red", Tint::Orange => "orange", Tint::Yellow => "yellow", Tint::Green => "green", Tint::Blue => "blue" } }
+}
 
 record! {
     /// A surface: how it is finished and, for plastic, its colour.
@@ -79,6 +91,7 @@ record! {
         pub size: Size = Size::Screen, pub upright: bool = false, pub w: u32 = 1600, pub h: u32 = 1200,
         /** Paths of light for each point. */ pub samples: u32 = 256,
         /** What is saved: a film of the part turning once in so many seconds. 0: a picture. */ pub film: u32 = 0,
+        /** The scenes of the film. Without any, and without a style, the part turns once. */ pub reel: crate::reel::Reel = crate::reel::Reel::default(),
         pub clean: bool = true, /** Nothing behind the part, also not white. */ pub clear: bool = false,
         pub view: Option<Spot> = None, /** Views kept by hand. */ pub kept: Vec<Spot> = vec![],
     }

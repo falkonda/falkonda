@@ -1,0 +1,199 @@
+//! The video on the page for pictures: which scenes there are, where it stands, and how they are changed. The stage shows the
+//! film at its time until somebody turns the part; then it shows that, and a scene can begin or end there.
+use crate::app::App;
+use crate::kit::{count, fmt, grams};
+use crate::picture::Page;
+use app_doc::pic::{Ground, Light, Pic};
+use app_doc::reel::{Cut, Reel, Scene, Style};
+use app_doc::tables::material;
+use app_picture::film;
+use app_picture::letters::Pen;
+use app_picture::reel::{Facts, Frame, Plan};
+use app_ui::scene::Photo;
+use kern_math::{Aabb3, Transform};
+use std::sync::Arc;
+
+/// Where the film stands on the page.
+#[derive(Default)]
+pub struct Stands {
+    /// In seconds.
+    pub at: f64,
+    /// It stands where the part can be seen best, and nobody has chosen that: to play begins at the beginning.
+    rests: bool,
+    /** The clock when it moved last. */ playing: Option<f64>,
+    /// The picture shows the film. Not any more once the part was turned by hand.
+    pub on: bool,
+    pub plan: Option<Arc<Plan>>, key: String,
+    pub frame: Option<Frame>, pen: Option<Pen>,
+}
+/// A ready film: name, and what it shows.
+pub const FILMS: [(Style, &str, &str); 5] = [
+    (Style::Launch, "Launch", "Dark and slow, near first"), (Style::Catalogue, "Catalogue film", "On white, from all sides"), (Style::Apart, "Comes apart", "Every part on its own, and back"),
+    (Style::Turntable, "One turn", "Goes round without an end"), (Style::Short, "For a phone", "Upright, seven seconds"),
+];
+
+/// What a scene shows, in a word or two.
+pub fn scene_name(s: &Scene) -> String {
+    if s.apart[1] > s.apart[0] { "Comes apart" } else if s.apart[1] < s.apart[0] { "Goes together" } else if s.turn != 0.0 { "Turns" } else if !s.moves.is_empty() { "Parts move" } else if s.from.zoom > 1.3 || s.to.zoom > 1.3 { "Near" } else if s.apart[0] > 0.0 { "In parts" } else if s.from.tilt > 50.0 { "From above" } else { "All of it" }.into()
+}
+
+impl Page {
+    /// The scene that shows, counted from 0.
+    pub fn scene(&self) -> Option<usize> { self.reel.plan.as_ref().map(|p| p.scene_at(self.reel.at).0) }
+    pub fn plays(&self) -> bool { self.reel.playing.is_some() }
+    /// Where the bodies stand in the picture is not where the part has them.
+    pub fn parted(&self) -> bool { self.reel.frame.as_ref().is_some_and(|f| f.places.len() != self.things.len() || f.places.iter().zip(&self.things).any(|(p, t)| p.0 != t.place || !p.1)) }
+}
+
+impl App {
+    /// What the film says about the part by itself.
+    pub fn reel_facts(&self) -> Facts {
+        let Some(w) = self.work() else { return Facts::default() };
+        let seen: Vec<_> = w.shown.iter().enumerate().filter(|(_, s)| !w.part.look(s.solid.id).hide).collect();
+        let place = |i: usize| w.scene.items.get(i).map_or(Transform::IDENTITY, |q| q.place);
+        let b = seen.iter().fold(Aabb3::EMPTY, |a, (i, s)| { let b = s.seen.mesh.bounds; a.union(Aabb3::from_points((0..8).map(|k| place(*i).point(kern_math::Vec3::new(if k & 1 == 0 { b.min.x } else { b.max.x }, if k & 2 == 0 { b.min.y } else { b.max.y }, if k & 4 == 0 { b.min.z } else { b.max.z }))))) });
+        let size = if b.is_empty() { String::new() } else { let s = b.size(); format!("{} × {} × {} mm", fmt(s.x, 1), fmt(s.y, 1), fmt(s.z, 1)) };
+        let of: Vec<_> = seen.iter().map(|(_, s)| material(w.part.material_of(s.solid.id))).collect();
+        let g: Option<f64> = seen.iter().zip(&of).map(|((_, s), m)| Some(m.grams(s.solid.body.mass().ok()?.volume))).sum();
+        let one = of.first().filter(|m| of.iter().all(|n| n.id == m.id)).map(|m| m.name);
+        let made = match (one, g) { (Some(n), Some(g)) => format!("{n}, {}", grams(g)), (None, Some(g)) => grams(g), (Some(n), None) => n.into(), _ => String::new() };
+        Facts { name: w.part.name.clone(), size, made, bodies: seen.len() }
+    }
+    /// The film for the file or for the stage.
+    pub fn reel_plan(&self) -> Option<Plan> { let (p, pic) = (self.page()?, self.pic()?); (pic.film > 0 && !p.things.is_empty()).then(|| Plan::new(&p.things, pic, &self.reel_facts(), film::size(pic).0)) }
+
+    /// Lets the film go on, and puts the camera where it is. True while it plays.
+    pub fn reel_tick(&mut self) -> bool {
+        let Some(pic) = self.pic().filter(|p| p.film > 0) else { if let Some(p) = &mut self.page && (p.reel.frame.is_some() || p.reel.plan.is_some()) { p.reel = Stands::default(); self.dirty = true; } return false };
+        let key = format!("{:?} {} {} {:?} {:?} {:?}", pic.reel, pic.film, pic.lens, film::size(pic).0, self.work().map(|w| &w.part.name), self.page().map(|p| p.things.iter().map(|t| (t.id, t.place)).collect::<Vec<_>>()));
+        if self.page().is_some_and(|p| p.reel.key != key || p.reel.plan.is_none()) {
+            let plan = self.reel_plan().map(Arc::new);
+            let Some(p) = &mut self.page else { return false };
+            let first = p.reel.plan.is_none();
+            (p.reel.key, p.reel.plan) = (key, plan);
+            p.reel.on |= first;
+            if (first || p.reel.rests) && let Some(q) = &p.reel.plan { (p.reel.at, p.reel.rests) = (best(q), true); }
+            self.dirty = true;
+        }
+        let Some(k) = self.here.and_then(|h| self.pic_scale(h)) else { return false };
+        let (clock, cam) = (self.clock, self.work().map(|w| w.scene.cam));
+        let (Some(p), Some(cam)) = (&mut self.page, cam) else { return false };
+        let Some(plan) = p.reel.plan.clone() else { return false };
+        // turned by hand, or flown somewhere: from now on it stands there
+        if p.reel.on && p.reel.frame.is_some() && (cam.yaw, cam.pitch, cam.h, cam.t) != (p.auto.yaw, p.auto.pitch, p.auto.h, p.auto.t) { (p.reel.on, p.reel.playing) = (false, None); self.dirty = true; return false; }
+        if let Some(was) = p.reel.playing {
+            let on = (clock - was).max(0.0) / 1000.0;
+            // no more pictures than the film has
+            if on >= 1.0 / f64::from(film::RATE) { p.reel.at += on.min(0.5); p.reel.playing = Some(clock); self.dirty = true; }
+            if p.reel.at >= plan.long() { if plan.scenes().len() == 1 { p.reel.at = 0.0; } else { (p.reel.at, p.reel.playing) = (plan.long(), None); } }
+        }
+        p.reel.at = p.reel.at.clamp(0.0, plan.long());
+        let f = plan.at(p.reel.at);
+        let plays = p.reel.playing.is_some();
+        if p.reel.on {
+            let c = app_stage::Cam { yaw: f.yaw, pitch: f.pitch, h: f.h * k, t: f.target, fov: cam.fov };
+            (p.auto, p.whole_part) = (c, false);
+            if (cam.yaw, cam.pitch, cam.h, cam.t) != (c.yaw, c.pitch, c.h, c.t) && let Some(w) = self.work_mut() { w.flight = None; w.scene.cam = c; w.moved = true; self.dirty = true; }
+        }
+        if let Some(p) = &mut self.page { p.reel.frame = Some(f); }
+        plays
+    }
+    /// Words, and what comes out of the dark, over a picture on the stage.
+    pub fn reel_over(p: &mut Page, photo: &mut Photo, ground: Ground) {
+        let (Some(f), true) = (p.reel.frame.clone(), p.reel.on) else { return };
+        let pen = p.reel.pen.get_or_insert_with(|| Pen::new(app_film::LETTERS.0, app_film::LETTERS.1));
+        // the scene before is not there to melt from
+        let f = Frame { before: 0.0, ..f };
+        if let Some(px) = Arc::get_mut(&mut photo.px) { film::over(px, (photo.w as usize, photo.h as usize), &f, &[], pen, ground); }
+    }
+
+    // ---- where it stands ----
+    pub fn reel_play(&mut self) {
+        let clock = self.clock;
+        let Some(p) = &mut self.page else { return };
+        let Some(plan) = &p.reel.plan else { return };
+        if p.reel.playing.is_none() && (p.reel.rests || p.reel.at >= plan.long() - 0.05) { p.reel.at = 0.0; }
+        p.reel.rests = false;
+        p.reel.playing = if p.reel.playing.is_some() { None } else { Some(clock) };
+        self.reel_back();
+    }
+    /// The picture shows the film again.
+    pub fn reel_back(&mut self) { if let Some(p) = &mut self.page { p.reel.on = true; p.reel.frame = None; } if let Some(w) = self.work_mut() { w.flight = None; w.sel.clear(); } self.dirty = true; }
+    pub fn reel_to(&mut self, at: f64) { if let Some(p) = &mut self.page { (p.reel.at, p.reel.playing, p.reel.rests) = (at, None, false); } self.reel_back(); }
+    /// To a scene, where it can be seen best.
+    pub fn reel_scene(&mut self, i: usize) {
+        let Some(at) = self.page().and_then(|p| p.reel.plan.as_ref()).and_then(|p| Some(p.begins(i) + p.scenes().get(i)?.long() * 0.5)) else { return };
+        self.reel_to(at);
+    }
+
+    // ---- changing it ----
+    pub fn reel_kind(&mut self, film: bool) {
+        // a picture that nobody has changed gets the light that goes with the film, any other keeps its own
+        let plain = self.pic().is_some_and(|p| (p.light, p.ground, p.power) == (Light::Box, Ground::White, 100.0) && p.coat.is_none());
+        let new = self.pic().is_some_and(|p| p.reel == Reel::default());
+        self.pic_set(|p| { p.film = if film { 6 } else { 0 }; if film && new { p.reel.style = Some(Style::Launch); if plain { lit(p, Style::Launch); } } });
+        if let Some(p) = &mut self.page { p.reel = Stands::default(); if let Some(g) = &mut p.guide { *g = film as usize; } }
+    }
+    pub fn reel_style(&mut self, s: Style) {
+        self.pic_set(|p| { p.reel = Reel { style: Some(s), ..Reel::default() }; if p.film == 0 { p.film = 6; } p.upright = s == Style::Short; lit(p, s); });
+        if let Some(p) = &mut self.page { (p.reel.rests, p.reel.playing) = (true, None); }
+        self.reel_back();
+    }
+    /// A change to the scenes that belongs to the gesture that goes on. From then on they are made by hand.
+    fn reel_change(&mut self, f: impl FnOnce(&mut Vec<Scene>, usize)) {
+        let Some((l, i)) = self.page().and_then(|p| Some((p.reel.plan.as_ref()?.scenes().to_vec(), p.scene()?))) else { return };
+        self.pic_change(|p| { if p.reel.scenes.is_empty() { p.reel.scenes = l; } p.reel.style = None; if i < p.reel.scenes.len() { f(&mut p.reel.scenes, i); } });
+    }
+    pub fn reel_set(&mut self, f: impl FnOnce(&mut Scene)) { self.reel_change(|l, i| f(&mut l[i])); self.settle(); }
+    /// While somebody types.
+    pub fn reel_say(&mut self, f: impl FnOnce(&mut Scene)) { self.reel_change(|l, i| f(&mut l[i])); }
+    pub fn reel_now(&self) -> Option<&Scene> { let p = self.page()?; p.reel.plan.as_ref()?.scenes().get(p.scene()?) }
+    /// The scene begins or ends with what is on the stage now.
+    pub fn reel_here(&mut self, end: bool) {
+        let Some(k) = self.here.and_then(|h| self.pic_scale(h)) else { return };
+        let Some(cam) = self.work().map(|w| w.flight_end()) else { return };
+        let Some((plan, i)) = self.page().and_then(|p| Some((p.reel.plan.clone()?, p.scene()?))) else { return };
+        let e = plan.eye(i, end, (cam.yaw, cam.pitch), cam.h / k, cam.t);
+        self.reel_set(|s| if end { s.to = app_doc::reel::Eye { blur: s.to.blur, ..e }; } else { s.from = app_doc::reel::Eye { blur: s.from.blur, ..e }; if s.cut == Cut::On { s.cut = Cut::Hard; } });
+        let at = plan.begins(i) + if end { plan.scenes()[i].long() - 0.02 } else { 0.0 };
+        self.reel_to(at);
+        self.tell_done(if end { "The scene ends here" } else { "The scene begins here" });
+    }
+    pub fn reel_add(&mut self) {
+        let Some(i) = self.page().and_then(Page::scene) else { return };
+        self.reel_change(|l, i| { let s = &l[i]; let new = Scene { from: s.to, to: s.to, cut: Cut::On, apart: [s.apart[1]; 2], hide: s.hide.clone(), ..Scene::default() }; l.insert(i + 1, new); });
+        self.settle();
+        self.reel_tick();
+        self.reel_scene(i + 1);
+    }
+    pub fn reel_drop(&mut self) {
+        let Some(i) = self.page().and_then(Page::scene) else { return };
+        self.reel_change(|l, i| if l.len() > 1 { l.remove(i); });
+        self.settle();
+        self.reel_tick();
+        self.reel_scene(i.saturating_sub(1));
+        self.tell_done("The scene is deleted");
+    }
+    pub fn reel_move(&mut self, right: bool) {
+        let Some((i, n)) = self.page().and_then(|p| Some((p.scene()?, p.reel.plan.as_ref()?.scenes().len()))) else { return };
+        let to = if right { i + 1 } else { i.wrapping_sub(1) };
+        if to >= n { return; }
+        self.reel_change(|l, i| l.swap(i, to));
+        self.settle();
+        self.reel_tick();
+        self.reel_scene(to);
+    }
+    /// `12 s, 6 scenes`
+    pub fn reel_long(&self) -> Option<String> { let p = self.page()?.reel.plan.as_ref()?; Some(format!("{} s, {}", fmt(p.long(), 1), count(p.scenes().len(), "scene", "scenes"))) }
+}
+/// The middle of the first scene that shows all of the part, where its words are there.
+fn best(p: &Plan) -> f64 { let l = p.scenes(); let i = l.iter().position(|s| s.from.zoom <= 1.3 && !s.title.is_empty()).or_else(|| l.iter().position(|s| s.from.zoom <= 1.3)).unwrap_or(0); p.begins(i) + l.get(i).map_or(0.0, Scene::long) * 0.55 }
+
+/// The light and the ground that a ready film looks best in. The turn takes any.
+fn lit(p: &mut Pic, s: Style) {
+    match s {
+        Style::Launch | Style::Short => (p.light, p.ground, p.power) = (Light::Studio, Ground::Dark, 100.0),
+        Style::Catalogue | Style::Apart => (p.light, p.ground, p.power) = (Light::Box, Ground::White, 100.0),
+        Style::Turntable => {}
+    }
+}

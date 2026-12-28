@@ -91,6 +91,7 @@ dependencies = [
  "app-doc",
  "app-draw",
  "app-engine",
+ "app-film",
  "app-picture",
  "app-sketch",
  "app-stage",
@@ -190,10 +191,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "app-film"
+version = "0.0.1"
+dependencies = [
+ "app-doc",
+ "app-picture",
+ "kern-math",
+ "kern-occt",
+ "kern-script",
+ "png",
+]
+
+[[package]]
 name = "app-picture"
 version = "0.0.1"
 dependencies = [
  "app-doc",
+ "app-ui",
  "kern-math",
  "miniz_oxide 0.8.9",
  "png",
@@ -2430,13 +2444,13 @@ dependencies = [
 
 [[package]]
 name = "kern-math"
-version = "0.1.0"
-source = "git+https://github.com/falkonda/PartScript?rev=2896df5b149a1cdbff88f49415d9eb3095020e7d#2896df5b149a1cdbff88f49415d9eb3095020e7d"
+version = "0.2.0"
+source = "git+https://github.com/falkonda/PartScript?rev=48aca8d50c3029b4dcc51d7af96f581055bffeca#48aca8d50c3029b4dcc51d7af96f581055bffeca"
 
 [[package]]
 name = "kern-occt"
-version = "0.1.0"
-source = "git+https://github.com/falkonda/PartScript?rev=2896df5b149a1cdbff88f49415d9eb3095020e7d#2896df5b149a1cdbff88f49415d9eb3095020e7d"
+version = "0.2.0"
+source = "git+https://github.com/falkonda/PartScript?rev=48aca8d50c3029b4dcc51d7af96f581055bffeca#48aca8d50c3029b4dcc51d7af96f581055bffeca"
 dependencies = [
  "kern-math",
  "kern-script",
@@ -2462,8 +2476,8 @@ dependencies = [
 
 [[package]]
 name = "kern-script"
-version = "0.1.0"
-source = "git+https://github.com/falkonda/PartScript?rev=2896df5b149a1cdbff88f49415d9eb3095020e7d#2896df5b149a1cdbff88f49415d9eb3095020e7d"
+version = "0.2.0"
+source = "git+https://github.com/falkonda/PartScript?rev=48aca8d50c3029b4dcc51d7af96f581055bffeca#48aca8d50c3029b4dcc51d7af96f581055bffeca"
 dependencies = [
  "kern-math",
  "rayon",

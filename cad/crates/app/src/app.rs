@@ -140,7 +140,7 @@ impl App {
     pub fn stage(&self) -> Rect {
         if self.first { return rect(8.0, 8.0, (self.size.x - 8.0 - crate::view::first::WIDE).max(80.0), (self.size.y - 8.0 - FOOT).max(80.0)); }
         let (l, r) = (if self.left { self.left_wide() } else { 8.0 }, if self.right { RIGHT } else { 8.0 });
-        rect(l, BAR + STRIP, (self.size.x - l - r).max(80.0), (self.size.y - BAR - STRIP - FOOT - crate::view::variants::high(self)).max(80.0))
+        rect(l, BAR + STRIP, (self.size.x - l - r).max(80.0), (self.size.y - BAR - STRIP - FOOT - crate::view::variants::high(self) - crate::view::reel::high(self)).max(80.0))
     }
     /// Where the table of variants lies: under the stage, in a narrow window under the panels as well.
     pub fn table_room(&self) -> Option<Rect> {
@@ -182,7 +182,7 @@ impl App {
         // the list follows the film
         if let Some(id) = filmed(self).filter(|id| was != Some(*id)) { self.reveal = Some(app_ui::el::key(("step", id))); }
         if self.sketch_tick() | self.pace_tick(ms) { busy = true; }
-        self.pic_tick();
+        if self.pic_tick() { busy = true; }
         self.table_tick();
         self.boards_tick();
         if self.guests_tick(now) { busy = true; }
