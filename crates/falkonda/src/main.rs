@@ -21,6 +21,8 @@ fn main() -> ExitCode {
         Some("--install") => put(false),
         None if by_name => put(true),
         Some("--remove") => install::remove().map(|()| println!("Falkonda is gone from the menu. If other programs of ours were there before, they are back. Projects and settings stay.")),
+        // these end without a window, and `film` has a word of its own that means something else there
+        Some(w) if w == "skill" || app::SCRIPTS.contains(&w) => return falkonda::command(std::env::args_os().skip(1).map(|a| a.to_string_lossy().into_owned()).collect()),
         _ => window(),
     };
     match done { Ok(()) => ExitCode::SUCCESS, Err(e) => { start::report(&e); ExitCode::FAILURE } }

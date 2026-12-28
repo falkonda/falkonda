@@ -40,6 +40,8 @@ not start, the old one comes back. You can switch that off under Settings.
 - **The board decides**: change it and save it. The case says so and shows what is different, and follows when you click "Take it over".
 - **A picture or a turning video** of a part: the page "Picture". [How to](cad/docs/guide/pictures-and-videos.md).
 - **In a terminal**: `ecad help` shows the commands for circuit boards.
+- **With an AI**, such as Claude Code, Codex, Gemini CLI or Cursor: type `ecad skill --install` once, and it knows how to use all of Falkonda.
+  [How to](docs/guide/any-ai.md).
 - **Everything else**: [all guides](docs/guide/README.md). In Falkonda, press <kbd>F1</kbd>.
 
 If the graphics card makes trouble, Falkonda tries other ways to draw by itself and says what went wrong.

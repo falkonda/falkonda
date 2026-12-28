@@ -39,6 +39,12 @@ or [your first part](../../cad/docs/guide/first-part.md). You need no experience
 | Make them from a script | [Pictures and videos from a script](../../cad/docs/guide/videos-from-a-script.md) |
 | Print it, or open a file from another program | [Files, printing and saving](../../cad/docs/guide/files.md) |
 
+## With an AI
+
+| I want to | Guide |
+| --- | --- |
+| Say what I want and let an AI make it | [Let an AI do the work](any-ai.md) |
+
 ## Look up
 
 | I want to | Guide |

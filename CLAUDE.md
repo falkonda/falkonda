@@ -41,3 +41,6 @@ that it can be inside of something. What both need belongs into one of them, nev
   To try it: `ECAD_RENEW_FROM` and the example `pretend` there.
 - The installer (`install.rs`) needs no password. It hides the menu entries of the two apps from before and `--remove` brings
   them back. Settings and projects are those of the two apps, in their own places.
+- The skill for AIs (`.agents/skills/falkonda/SKILL.md`, open format of agentskills.io) is written once: Codex, Gemini CLI and Cursor look in `.agents/skills`,
+  `.claude/skills` holds a link to it for Claude Code, and `ecad skill` prints it from inside the program. `tests/skill.rs` runs its commands as they
+  stand there, so change it together with the words it uses. How to make boards is the skill of falkonda-ecad, handed on by `ecad_cli::skill`.

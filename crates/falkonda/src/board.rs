@@ -78,6 +78,7 @@ static ALL: LazyLock<Vec<Page>> = LazyLock::new(|| {
         own("README.md", "Start", include_str!("../../../docs/guide/README.md")),
         own("install.md", "Start", include_str!("../../../docs/guide/install.md")),
         own("board-and-case.md", "Start", include_str!("../../../docs/guide/board-and-case.md")),
+        own("any-ai.md", "Start", include_str!("../../../docs/guide/any-ai.md")),
     ];
     l.extend(ecad_app::manual::PAGES.iter().map(|&(name, text)| Page {
         id: String::leak(format!("boards/{name}")),
