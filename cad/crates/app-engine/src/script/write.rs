@@ -520,8 +520,8 @@ impl<'a> Writer<'a> {
                 self.out.files.insert(name.clone(), q.data.clone());
                 self.blend(now, Text::of(format!("load(\"{name}\")")), false, &Blend::New, &[], &mut notes)?
             }
-            // the language has no word for a case, so its pieces come along as finished shapes
-            Does::Case(_) => {
+            // the language has no word for a case or a board, so their pieces come along as finished shapes
+            Does::Case(_) | Does::Circuit(_) => {
                 let made: Vec<kern_occt::Body> = now.after.iter().filter(|b| b.id.step == s.id).map(|b| b.body.clone()).collect();
                 let data = Occt.write(&Ctx::new(0, Cancel::default()), Format::Step, &[Named { name: &s.name, bodies: &made }]).map_err(odd)?;
                 let name = format!("{}.step", self.words[&s.id]);

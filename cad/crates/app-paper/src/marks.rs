@@ -36,6 +36,7 @@ fn join(l: &mut Vec<(Vec2, Vec2)>, close: f64) {
 
 /// Which faces show any line in a view.
 fn seen(all: &Solids, s: &Stand) -> Vec<Vec<bool>> {
+    let all = all.at(s.apart);
     let mut out: Vec<Vec<bool>> = all.all.iter().map(|s| vec![false; s.faces.len()]).collect();
     let mut set = |b: u32, f: u32| if let Some(x) = out.get_mut(b as usize).and_then(|l| l.get_mut(f as usize)) { *x = true; };
     for i in &s.flat.lines { for o in &i.of { match *o { Of::Outline { body, face } | Of::Cut { body, face } => set(body, face), Of::Edge { body, edge } => for f in all.all[body as usize].edges[edge as usize].faces { set(body, f); } } } }
@@ -44,6 +45,7 @@ fn seen(all: &Solids, s: &Stand) -> Vec<Vec<bool>> {
 
 /// All centre lines of a view, on the paper.
 pub(crate) fn centres(all: &Solids, s: &Stand) -> Vec<Mark> {
+    let all = all.at(s.apart);
     let (l, k) = (s.look, s.scale());
     let size = all.bounds().size().norm();
     if !size.is_finite() { return vec![]; }
@@ -236,6 +238,7 @@ pub(crate) fn breaks(s: &Stand) -> Vec<Vec<Vec2>> {
 
 /// Threads as ISO 6410 shows them: a thin line where the cylinder ends that is not there, as three quarters of a circle from the front.
 pub(crate) fn threads(all: &Solids, s: &Stand) -> Vec<Trace> {
+    let all = all.at(s.apart);
     let l = s.look;
     let mut out = vec![];
     if !all.all.iter().any(|b| b.faces.iter().any(|f| f.thread.is_some())) { return out; }

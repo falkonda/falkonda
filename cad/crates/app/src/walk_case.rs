@@ -183,3 +183,39 @@ fn a_lost_board_does_no_harm() {
     e.later().later();
     assert_eq!(e.app().lost_board(1), None);
 }
+
+/// The board as a part of an assembly: it goes into its case, is one line in the list, keeps clear of the case, and follows its file.
+#[test]
+fn a_board_stands_in_an_assembly() {
+    let b = Board::new("asm");
+    let mut d = Desk::boarded("asm-board", &b);
+    d.go("key Enter; wait 500; click plus#1; click Assembly with sensor case; wait 1500; key I; click sensor; wait 2500");
+    d.s.rest().unwrap();
+    let a = d.app().asm().expect("no assembly");
+    let l: Vec<String> = a.doc.mech.components().iter().map(|c| c.name.clone()).collect();
+    assert_eq!(l, ["sensor case", "sensor"], "{}", d.told());
+    let (case, own) = (a.doc.mech.components()[0].id, a.doc.mech.components()[1].id);
+    let (c, q) = (a.bounds(Some(case)), a.bounds(Some(own)));
+    assert!(q.min.z > c.min.z + 1.0 && q.min.x > c.min.x - 1.0 && q.max.x < c.max.x + 1.0, "{q:?} in {c:?}");
+    assert!(a.doc.mech.component(own).unwrap().ground, "it stands as fast as its case");
+    // one sees the real board, and picks its body
+    let w = d.app().work().unwrap();
+    assert!(!w.drawn.is_empty() && w.scene.items.len() > a.pieces.len() && w.scene.items.iter().filter(|i| i.veil).count() == a.pieces.iter().filter(|p| p.comp == own).count());
+    let told = d.app().parts_told();
+    assert_eq!(told.len(), 2, "a board is one part");
+    // nothing of it is in the walls
+    assert!(a.check.hits.iter().all(|h| h.depth < 0.05), "{:?}", a.check.hits.iter().map(|h| (a.pieces[h.a].is().name.clone(), a.pieces[h.b].is().name.clone(), h.depth)).collect::<Vec<_>>());
+    // moved, the real board goes along
+    let at = w.scene.items[w.drawn[0].0].place;
+    assert!(w.scene.items[w.drawn[0].1.clone()].iter().all(|i| i.place == at));
+    // somebody moves the socket in the board and saves: the board here follows by itself, also behind the assembly, and can be undone there
+    let x = |d: &Desk| { let w = d.app().works.iter().find(|w| w.part.name == "sensor").unwrap(); let c = w.part.circuits().next().unwrap().1; c.board.things.iter().find(|t| t.id == "J1").unwrap().middle()[0] };
+    let was = x(&d);
+    b.swap("(at 120 136.9)", "(at 125 136.9)");
+    d.later();
+    d.go("wait 1500");
+    assert!((x(&d) - was - 5.0).abs() < 1e-6, "{}", d.told());
+    let a = d.app().asm().unwrap();
+    let j = a.pieces.iter().find(|p| p.is().name == "J1").unwrap();
+    assert!((j.is().middle.x - was - 5.0).abs() < 0.01, "the shape did not follow");
+}

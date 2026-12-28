@@ -46,6 +46,7 @@ impl Sheet {
         writeln!(out, "paper {VERSION} last {}", self.last)?;
         write!(out, "sheet {} scale {} pen {} general {}", self.paper.name(), exact(self.scale), exact(self.pen), self.general.letter())?;
         for (on, w) in [(self.upright, " upright"), (self.third, " third"), (self.parts, " parts"), (self.fits, " fits")] { if on { out.push_str(w); } }
+        if self.list > 0 { write!(out, " list {}", self.list)?; }
         out.push('\n');
         let (t, plain) = (&self.title, Title::default());
         for ((name, v), (_, was)) in fields(t).into_iter().zip(fields(&plain)) { if v != was { writeln!(out, "title {name} {}", quote(v))?; } }
@@ -61,8 +62,9 @@ impl Sheet {
             if !v.name.is_empty() { write!(out, " name {}", quote(&v.name))?; }
             write!(out, " at {} {}", exact(v.at.x), exact(v.at.y))?;
             if let Some(s) = v.scale { write!(out, " scale {}", exact(s))?; }
-            for (on, w) in [(v.hidden, " hidden"), (v.smooth, " smooth"), (v.marks, " marks"), (v.shade, " shade"), (v.numbers, " numbers"), (v.loose, " loose")] { if on { out.push_str(w); } }
+            for (on, w) in [(v.hidden, " hidden"), (v.smooth, " smooth"), (v.marks, " marks"), (v.shade, " shade"), (v.numbers, " numbers"), (v.apart, " apart"), (v.loose, " loose")] { if on { out.push_str(w); } }
             for b in &v.breaks { write!(out, " break {}{} {}", if b.up { "up " } else { "" }, exact(b.from), exact(b.to))?; }
+            for b in &v.turned { write!(out, " turned {b}")?; }
             if let What::Section { cut, .. } = &v.what {
                 if let Some(h) = cut.half { out.push_str(if h == Half::Low { " half low" } else { " half high" }); }
                 for p in &cut.through { out.push_str(" through"); thing(out, &p.at)?; if let Some(u) = &p.until { out.push_str(" until"); thing(out, u)?; } }
@@ -157,6 +159,7 @@ impl Sheet {
                 let w = l.word()?;
                 self.general = w.chars().next().filter(|_| w.len() == 1).and_then(General::from_letter).ok_or_else(|| strange(w))?;
                 (self.upright, self.third, self.parts, self.fits) = (l.flag("upright"), l.flag("third"), l.flag("parts"), l.flag("fits"));
+                if l.flag("list") { self.list = l.count()?; }
             }
             "title" => {
                 let w = l.word()?;
@@ -202,14 +205,16 @@ impl Sheet {
         l.expect("at")?;
         let at = Vec2::new(l.number()?, l.number()?);
         let scale = if l.flag("scale") { Some(l.size()?) } else { None };
-        let [hidden, smooth, marks, shade, numbers, loose] = ["hidden", "smooth", "marks", "shade", "numbers", "loose"].map(|w| l.flag(w));
+        let [hidden, smooth, marks, shade, numbers, apart, loose] = ["hidden", "smooth", "marks", "shade", "numbers", "apart", "loose"].map(|w| l.flag(w));
         let mut breaks = vec![];
         while l.flag("break") { let up = l.flag("up"); breaks.push(Break { up, from: l.number()?, to: l.number()? }); }
+        let mut turned = vec![];
+        while l.flag("turned") { turned.push(l.whole()?); }
         if let What::Section { cut, .. } = &mut what {
             if l.flag("half") { cut.half = Some(match l.word()? { "low" => Half::Low, "high" => Half::High, w => return Err(strange(w)) }); }
             while l.flag("through") { let at = l.thing()?; cut.through.push(Pass { at, until: if l.flag("until") { Some(l.thing()?) } else { None } }); }
         }
-        Ok(View { id, what, at, scale, name, hidden, smooth, marks, shade, numbers, loose, breaks })
+        Ok(View { id, what, at, scale, name, hidden, smooth, marks, shade, numbers, apart, loose, breaks, turned })
     }
 }
 

@@ -25,7 +25,7 @@ const GROUPS: [&str; 4] = [START, "Circuit boards", PARTS, LOOK_UP];
 macro_rules! page { ($name:literal, $group:expr) => { Page { id: concat!("parts/", $name), group: $group, text: include_str!(concat!("../../../docs/guide/", $name)) } } }
 pub const OWN: &[Page] = &[
     page!("first-part.md", START), page!("case.md", START),
-    page!("sketches.md", PARTS), page!("tools.md", PARTS), page!("numbers-and-variants.md", PARTS), page!("partscript.md", PARTS), page!("drawings.md", PARTS), page!("pictures-and-videos.md", PARTS), page!("videos-from-a-script.md", PARTS), page!("files.md", PARTS),
+    page!("sketches.md", PARTS), page!("tools.md", PARTS), page!("assemblies.md", PARTS), page!("numbers-and-variants.md", PARTS), page!("partscript.md", PARTS), page!("drawings.md", PARTS), page!("pictures-and-videos.md", PARTS), page!("videos-from-a-script.md", PARTS), page!("files.md", PARTS),
     page!("keys.md", LOOK_UP), page!("settings.md", LOOK_UP), page!("trouble.md", LOOK_UP),
 ];
 
@@ -115,7 +115,7 @@ impl App {
     /// The guide for what is being done just now.
     pub fn open_manual(&mut self) {
         let id = if self.paper.is_some() { "parts/drawings.md" } else if self.page().is_some() { "parts/pictures-and-videos.md" } else if self.guests.here().is_some() { "boards/first-board.md" } else if self.session().is_some() { "parts/sketches.md" }
-            else if self.tool().is_some_and(|t| t.id == "case") { "parts/case.md" } else if self.tool().is_some() { "parts/tools.md" } else if self.as_script() { "parts/partscript.md" } else if self.here.is_some() { "parts/first-part.md" } else { "README.md" };
+            else if self.tool().is_some_and(|t| t.id == "case") { "parts/case.md" } else if self.tool().is_some() { "parts/tools.md" } else if self.asm().is_some() { "parts/assemblies.md" } else if self.as_script() { "parts/partscript.md" } else if self.here.is_some() { "parts/first-part.md" } else { "README.md" };
         self.open_guide(id);
     }
     /// Without one of this name the first of the list opens.
@@ -247,6 +247,25 @@ mod tests {
         for p in OWN {
             let mut look = |s: &str| for b in bits(s) { if let Bit::Strong(w) = b && !["</>", "How long it takes"].contains(&w.as_str()) && !w.ends_with(['.', ':', '?', ',']) && !own(&w) { lost.push(format!("{}: {w}", p.id)); } };
             for b in blocks(p.text) { match b { Block::Table(l) => l.iter().flatten().for_each(|c| look(c)), Block::Words(s) | Block::Item(_, s) | Block::Note(s) => look(&s), Block::Head(..) | Block::Code(_) => {} } }
+        }
+        assert_eq!(lost, Vec::<String>::new());
+    }
+    /// Every tool stands in its guide, with the key that it has.
+    #[test]
+    fn every_tool_has_its_place_and_its_key() {
+        let of = |file: &str| OWN.iter().find(|p| p.id == file).unwrap().text;
+        let tools = crate::table::TOOLS.iter().map(|q| ("parts/tools.md", q.name, q.key));
+        let draws = crate::sketch::DRAW.iter().map(|p| ("parts/sketches.md", p.name, p.key));
+        let mut lost = vec![];
+        for (file, name, key) in tools.chain(draws) {
+            let name = format!("**{name}**");
+            let row = of(file).lines().find(|l| l.starts_with(&format!("| {name} |")));
+            let is_right = match row {
+                Some(r) => { let said = r.split('|').nth(2).unwrap_or("").trim().trim_matches('`'); said == key }
+                // Those without a key may stand in a sentence.
+                None => key.is_empty() && of(file).contains(&name),
+            };
+            if !is_right { lost.push(format!("{file}: {name} {key}")); }
         }
         assert_eq!(lost, Vec::<String>::new());
     }

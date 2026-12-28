@@ -186,7 +186,6 @@ impl Win {
         let ((draw, config, clear), mut front) = (draw?, front?);
         front.app.card = card_name(&draw);
         front.app.pace = Some(Default::default());
-        front.app.look_at_shelf();
         let front = (b.ready)(front, Some((&window, &instance)));
         let mut w = Self { window, instance, surface, config, draw, power, front, clear, at: PhysicalPosition::new(-1.0, -1.0), edge: None, icon: CursorIcon::Default, title: String::new(), ime: false, spot: None, touched: 0.0, falls: vec![], asked: None, busy: false, seen: true, shown: false };
         w.sized(size);

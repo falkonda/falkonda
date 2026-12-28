@@ -1,5 +1,6 @@
 //! What a part is made of: the steps, each with its numbers and with the names of what it works on.
 use crate::case::{Case, Own};
+use crate::circuit::Circuit;
 use crate::names::{Body, Edge, Face};
 use crate::sums::number;
 use crate::tree::{Bad, Node, Read, Save};
@@ -255,7 +256,7 @@ choice! {
         Round(Round) = "round", Chamfer(Chamfer) = "chamfer", Shell(Shell) = "shell", Draft(Draft) = "draft", Thread(Thread) = "thread",
         Pattern(Pattern) = "pattern", Mirror(Mirror) = "mirror",
         Combine(Combine) = "combine", Split(Split) = "split", Move(Move) = "move",
-        Plane(Plane) = "plane", File(File) = "file", Case(Case) = "case",
+        Plane(Plane) = "plane", File(File) = "file", Case(Case) = "case", Circuit(Circuit) = "circuit",
     }
 }
 impl Does {
@@ -295,7 +296,7 @@ macro_rules! numbers_of {
     ($does:expr, $v:ident) => {{
         macro_rules! put { ($k:literal, $n:expr) => { $v.push((Key($k, 0), $n)) }; ($k:literal, $i:expr, $n:expr) => { $v.push((Key($k, $i), $n)) }; }
         match $does {
-            Does::Sketch(_) | Does::Loft(_) | Does::Sweep(_) | Does::Combine(_) | Does::Split(_) | Does::Mirror(_) | Does::File(_) => {}
+            Does::Sketch(_) | Does::Loft(_) | Does::Sweep(_) | Does::Combine(_) | Does::Split(_) | Does::Mirror(_) | Does::File(_) | Does::Circuit(_) => {}
             Does::Extrude(Extrude { h, to, taper, .. }) => { put!("h", h); if let To::Two(n) = to { put!("h2", n); } put!("taper", taper); }
             Does::Revolve(Revolve { angle, .. }) => put!("angle", angle),
             Does::Simple(Simple { shape, x, y, w, l, d, r, h, to, .. }) => {
@@ -364,7 +365,7 @@ macro_rules! refs_of {
             Does::Split(Split { bodies, by, .. }) => { for b in bodies { $v.push($R::Body(b)); } on!(by); }
             Does::Move(Move { bodies, axis, .. }) => { for b in bodies { $v.push($R::Body(b)); } axis!(axis); }
             Does::Plane(Plane { from, about, .. }) => { on!(from); axis!(about); }
-            Does::File(_) | Does::Case(_) => {}
+            Does::File(_) | Does::Case(_) | Does::Circuit(_) => {}
         }
     }};
 }
@@ -407,7 +408,7 @@ impl Step {
             Does::Solid(s) => match s.shape { Round3::Ball => "Ball", Round3::Cone => "Cone", Round3::Ring => "Ring" }, Does::Letters(_) => "Text",
             Does::Hole(h) => match (&h.circle, &h.fit) { (Some(_), _) => "Bolt circle", (_, Fit::Thread) => "Threaded hole", (_, Fit::Insert) => "Hole for an insert", (_, Fit::Clear) => "Screw hole", _ => "Hole" },
             Does::Round(_) => "Round", Does::Chamfer(_) => "Chamfer", Does::Shell(_) => "Shell", Does::Draft(_) => "Draft", Does::Thread(_) => "Thread", Does::Pattern(_) => "Pattern", Does::Mirror(_) => "Mirror",
-            Does::Combine(c) => match c.result { Blend::Cut => "Subtract", Blend::Common => "Overlap", _ => "Join" }, Does::Split(_) => "Split", Does::Move(_) => "Move", Does::Plane(_) => "Plane", Does::File(_) => "File", Does::Case(_) => "Case",
+            Does::Combine(c) => match c.result { Blend::Cut => "Subtract", Blend::Common => "Overlap", _ => "Join" }, Does::Split(_) => "Split", Does::Move(_) => "Move", Does::Plane(_) => "Plane", Does::File(_) => "File", Does::Case(_) => "Case", Does::Circuit(_) => "Circuit board",
         }
     }
     /// The name of its picture in the icon file.
@@ -416,7 +417,7 @@ impl Step {
             Does::Sketch(_) => "sketch", Does::Extrude(_) | Does::Simple(_) => if self.cuts() { "pocket" } else { "extrude" }, Does::Revolve(_) => "revolve", Does::Sweep(_) => "sweep", Does::Loft(_) => "loft",
             Does::Solid(s) => match s.shape { Round3::Ball => "ball", Round3::Cone => "cone", Round3::Ring => "ring" }, Does::Letters(_) => "text3d", Does::Hole(h) => if h.circle.is_some() { "circlepattern" } else { "hole" },
             Does::Round(_) => "round", Does::Chamfer(_) => "chamfer", Does::Shell(_) => "shell", Does::Draft(_) => "draft", Does::Thread(_) => "thread", Does::Pattern(p) => if matches!(p.how, Array::Ring(_)) { "circlepattern" } else { "pattern" },
-            Does::Mirror(_) => "mirror", Does::Combine(_) => "combine", Does::Split(_) => "split", Does::Move(_) => "move", Does::Plane(_) => "plane", Does::File(_) => "import", Does::Case(_) => "case",
+            Does::Mirror(_) => "mirror", Does::Combine(_) => "combine", Does::Split(_) => "split", Does::Move(_) => "move", Does::Plane(_) => "plane", Does::File(_) => "import", Does::Case(_) => "case", Does::Circuit(_) => "board",
         }
     }
     /// The number that says most about it, shown in the list.
@@ -514,7 +515,7 @@ mod tests {
             Does::Pattern(Pattern { what: vec![3], how: Array::Grid(Grid { a: Axis::Edge(e), ..Default::default() }), ..Default::default() }), Does::Mirror(Mirror { bodies: vec![b], about: On::Plane(3), ..Default::default() }),
             Does::Combine(Combine { to: vec![b], with: vec![b], result: Blend::Common, keep: true }), Does::Split(Split { bodies: vec![b], by: On::Front, one: true, flip: true }), Does::Move(Move { bodies: vec![b], copy: true, ..Default::default() }),
             Does::Letters(Letters { on: On::Face(f), words: "M6 \"left\"\n{thick} mm".into(), stand: Stand::Right, stroke: Stroke::Bold, result: Blend::Join, ..Default::default() }),
-            Does::Plane(Plane { from: On::Face(f), about: Axis::Face(f), ..Default::default() }), Does::File(File { name: "a.step".into(), data: Arc::new("ISO-10303-21;\nDATA;\n".into()) }), Does::Case(crate::case::tests::case()),
+            Does::Plane(Plane { from: On::Face(f), about: Axis::Face(f), ..Default::default() }), Does::File(File { name: "a.step".into(), data: Arc::new("ISO-10303-21;\nDATA;\n".into()) }), Does::Case(crate::case::tests::case()), Does::Circuit(crate::circuit::tests::circuit()),
         ];
         for d in all {
             let s = Step { id: 9, name: "A \"name\"".into(), off: true, note: "x".into(), does: d };

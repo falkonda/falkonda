@@ -9,7 +9,9 @@ has taken away. Click the step: its card says why. Change its number, choose its
 
 **My drawing does not become solid.** It is not closed. See [Sketches](sketches.md).
 
-**I cannot see my part.** Press `Home`. If it is hidden, switch on its eye under **Bodies** on the left.
+**I cannot see my part.** Press `Home`. If it has several bodies and one is hidden, switch on its eye under **Bodies** on the left.
+
+**Large pale squares are in the way.** Those are the planes to draw on. Press `Esc`, then `V`.
 
 **It looks cut open.** The view is, not the part. Press `X`, then **Close cut**.
 

@@ -42,6 +42,7 @@ impl Solids {
         let mut parts: Vec<u64> = vec![];
         for s in &self.all { if !parts.contains(&s.part) { parts.push(s.part); } }
         let size = self.bounds().size().norm();
+        let on: Vec<Rect> = flat.iter().map(|f| Rect::of(f.iter().map(|p| p.0))).collect();
         let found = spread(parts.len(), 1, |n| {
             // the middles of the largest triangles that look at the eye, until one of them has nothing in front
             let mut best: Vec<(f64, usize, usize)> = vec![];
@@ -58,7 +59,7 @@ impl Solids {
             best.into_iter().find_map(|(_, b, i)| {
                 let [x, y, z] = self.all[b].tri[i].p.map(|i| flat[b][i as usize]);
                 let (q, w) = ((x.0 + y.0 + z.0) * (1.0 / 3.0), (x.1 + y.1 + z.1) / 3.0);
-                let free = self.all.iter().enumerate().all(|(o, s)| (0..s.tri.len()).all(|j| deep(o, j, q).is_none_or(|d| d <= w + 1e-6 * size)));
+                let free = self.all.iter().enumerate().filter(|(o, _)| on[*o].has(q)).all(|(o, s)| (0..s.tri.len()).all(|j| deep(o, j, q).is_none_or(|d| d <= w + 1e-6 * size)));
                 free.then_some(q)
             })
         });
@@ -111,6 +112,25 @@ pub(crate) fn balloons(mut spots: Vec<(usize, Vec2)>, on: &Rect, k: f64, room: &
     let (w, h) = (0.5 * on.w() + 10.0 * k, 0.5 * on.h() + 10.0 * k);
     let out = |t: f64| { let d = Vec2::new(r.x * polar(1.0, t).x, r.y * polar(1.0, t).y); d * (w / d.x.abs()).min(h / d.y.abs()).max(1.0) };
     ways.push(spots.iter().zip(t).map(|(s, t)| Balloon { no: s.0, at: m + out(t), spot: s.1 }).collect());
+    // many of them go around at the same distance from each other
+    if n > 12 {
+        let (w, h) = (on.w() + 30.0 * k, on.h() + 30.0 * k);
+        let long = 2.0 * (w + h);
+        let o = m - Vec2::new(0.5 * w, 0.5 * h);
+        // where the line from the middle through a place meets the box, as a way along it from the upper left corner on
+        let way = |p: Vec2| {
+            let d = p - m;
+            let q = d * (0.5 * w / d.x.abs().max(1e-9)).min(0.5 * h / d.y.abs().max(1e-9)) + Vec2::new(0.5 * w, 0.5 * h);
+            if q.y < 1e-6 * h { q.x } else if q.x > w * (1.0 - 1e-6) { w + q.y } else if q.y > h * (1.0 - 1e-6) { w + h + w - q.x } else { 2.0 * w + h + h - q.y }
+        };
+        let on = |u: f64| { let u = u.rem_euclid(long); o + if u < w { Vec2::new(u, 0.0) } else if u < w + h { Vec2::new(w, u - w) } else if u < 2.0 * w + h { Vec2::new(w - (u - w - h), h) } else { Vec2::new(0.0, h - (u - 2.0 * w - h)) } };
+        let mut l: Vec<(usize, Vec2, f64)> = spots.iter().map(|s| (s.0, s.1, way(s.1))).collect();
+        l.sort_by(|a, b| a.2.total_cmp(&b.2));
+        let mut u: Vec<f64> = l.iter().map(|s| s.2).collect();
+        // a little more than needed, as two of them are closer around a corner
+        apart(&mut u, (1.25 * STEP * k).min(long / n as f64), Some(long));
+        ways.push(l.iter().zip(u).map(|(s, u)| Balloon { no: s.0, at: on(u), spot: s.1 }).collect());
+    }
     for w in &mut ways {
         // two lines that cross change their circles; that makes both shorter together, so it comes to an end
         for _ in 0..n * n {

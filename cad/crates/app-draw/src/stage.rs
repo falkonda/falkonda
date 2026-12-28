@@ -129,7 +129,7 @@ impl Stage {
 
     pub fn draw(&mut self, g: &Gpu, enc: &mut CommandEncoder, s: &Scene) {
         let Some(size) = self.views.as_ref().map(|v| v.size) else { return };
-        let list: Vec<&Item> = s.items.iter().filter(|i| i.visible && i.alpha > 0.004 && !(i.mesh.tri.is_empty() && i.mesh.edges.is_empty())).collect();
+        let list: Vec<&Item> = s.items.iter().filter(|i| i.visible && !i.veil && i.alpha > 0.004 && !(i.mesh.tri.is_empty() && i.mesh.edges.is_empty())).collect();
         let mut cuts = 0;
         for (n, i) in list.iter().enumerate() { self.solid(g, i); self.slot(g, n, i, s, cuts); if i.cut && i.cap { cuts += 1; } }
         let e = s.eye(size.w as f64, size.h as f64);

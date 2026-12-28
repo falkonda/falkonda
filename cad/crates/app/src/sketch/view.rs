@@ -469,9 +469,10 @@ fn name_box(v: &mut V<'_>, s: &Session) -> Vec<El> {
 
 // ---- around the stage ----
 
+/// The tools in the bar while something is drawn, in groups.
+const GROUPS: [&[&str]; 3] = [&["line", "arc", "circle", "rect", "slot", "polygon"], &["round", "trim", "offset", "mirror", "edges"], &["size", "helper"]];
 /// The tools of a drawing stand where the tools of the part stood.
 pub fn strip(v: &mut V<'_>, s: &Session, mut r: El, tool: &dyn Fn(&'static str, String, bool, Act) -> El, rule: &dyn Fn() -> El) -> El {
-    const GROUPS: [&[&str]; 3] = [&["line", "arc", "circle", "rect", "slot", "polygon"], &["round", "trim", "offset", "mirror"], &["size", "helper"]];
     let (a, t) = (v.a, v.t);
     let on = s.tool.as_ref().map(Tool::id);
     // in a small window the pictures have to do
@@ -566,7 +567,7 @@ mod tests {
     /// Every tool of the strip is one of the list, and none is forgotten.
     #[test]
     fn the_strip_holds_every_pencil() {
-        let l = ["line", "arc", "circle", "rect", "slot", "polygon", "round", "trim", "offset", "mirror", "size", "helper", "edges"];
+        let l = super::GROUPS.concat();
         assert_eq!(l.len(), crate::sketch::DRAW.len());
         for id in l { assert_eq!(super::pencil(id).id, id); }
     }

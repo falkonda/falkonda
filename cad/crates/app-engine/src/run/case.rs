@@ -109,7 +109,7 @@ impl Run<'_> {
     }
 
     /// A shape on a plane, pulled from one height above it to another.
-    fn bar(&mut self, s: &Step, copy: u32, frame: Frame, q: &Shape, a: f64, b: f64) -> Do<Made> {
+    pub(super) fn bar(&mut self, s: &Step, copy: u32, frame: Frame, q: &Shape, a: f64, b: f64) -> Do<Made> {
         let (lo, hi) = (a.min(b), a.max(b));
         let f = self.eng.own(s.id, copy);
         let (lines, caps) = Self::caps(std::slice::from_ref(q));

@@ -1,18 +1,19 @@
 //! A project and how it is written down: plain text, one line for each step, so that two versions can be compared
 //! and kept in Git. A file is written next to the old one first and then takes its place, so a crash or a full disk
 //! never leaves half a file.
+use crate::assembly::{Assembly, Comp, Pose};
 use crate::part::{BodyLook, Param, Part, Variant};
 use crate::names::Body;
 use crate::pic::Pic;
 use crate::steps::{Does, Step};
-use crate::tree::{Node, Read, Save, bad, word};
+use crate::tree::{Bad, Node, Read, Save, bad, word};
 use std::io::Write;
 use std::path::Path;
 use std::sync::Arc;
 
 /// Rises when an older program could not read the file any more. A file says 1 as long as nothing newer is in it:
 /// 2 came with the case around a board, 3 with pictures, 4 with smooth rounds, 5 with a case
-/// that its board has to follow, 6 with a photo as light, 7 with the scenes of a film,
+/// that its board has to follow, 6 with a photo as light, 7 with the scenes of a film, 8 with assemblies,
 /// 9 with workshop drawings.
 const VERSION: u32 = 9;
 const HEAD: &str = "cad-project";
@@ -21,11 +22,12 @@ const HEAD: &str = "cad-project";
 #[derive(Clone, Debug, PartialEq)]
 pub struct Item { pub id: u32, pub what: What }
 #[derive(Clone, Debug, PartialEq)]
-pub enum What { Part(Part) }
+pub enum What { Part(Part), Assembly(Assembly) }
 impl Item {
-    pub fn name(&self) -> &str { match &self.what { What::Part(p) => &p.name } }
-    pub fn part(&self) -> Option<&Part> { match &self.what { What::Part(p) => Some(p) } }
-    pub fn part_mut(&mut self) -> Option<&mut Part> { match &mut self.what { What::Part(p) => Some(p) } }
+    pub fn name(&self) -> &str { match &self.what { What::Part(p) => &p.name, What::Assembly(a) => &a.name } }
+    pub fn part(&self) -> Option<&Part> { match &self.what { What::Part(p) => Some(p), What::Assembly(_) => None } }
+    pub fn assembly(&self) -> Option<&Assembly> { match &self.what { What::Assembly(a) => Some(a), What::Part(_) => None } }
+    pub fn part_mut(&mut self) -> Option<&mut Part> { match &mut self.what { What::Part(p) => Some(p), What::Assembly(_) => None } }
 }
 
 #[derive(Clone, Debug, PartialEq, Default)]
@@ -39,8 +41,8 @@ impl Project {
 
     pub fn write(&self) -> String {
         // the oldest that can hold what is in it
-        let part = |p: &Part| p.steps.iter().map(|s| match &s.does { Does::Round(r) if r.smooth => 4, Does::Case(c) if c.leads() => 5, Does::Case(_) => 2, _ => 1 }).max().unwrap_or(1).max(if p.pic.reel != crate::reel::Reel::default() || p.pic.newer() { 7 } else if p.pic.photo.is_some() { 6 } else if p.pic != Pic::default() { 3 } else { 1 }).max(if p.sheets.is_empty() { 1 } else { 9 });
-        let version = self.items.iter().filter_map(Item::part).map(part).max().unwrap_or(1);
+        let part = |p: &Part| p.steps.iter().map(|s| match &s.does { Does::Round(r) if r.smooth => 4, Does::Case(c) if c.leads() => 5, Does::Case(_) => 2, Does::Circuit(_) => 8, _ => 1 }).max().unwrap_or(1).max(if p.pic.reel != crate::reel::Reel::default() || p.pic.newer() { 7 } else if p.pic.photo.is_some() { 6 } else if p.pic != Pic::default() { 3 } else { 1 }).max(if p.sheets.is_empty() { 1 } else { 9 });
+        let version = self.items.iter().map(|i| match &i.what { What::Part(p) => part(p), What::Assembly(a) => if a.sheets.is_empty() { 8 } else { 9 } }).max().unwrap_or(1);
         let mut out = format!("({HEAD} {version} ");
         self.name.save().write(&mut out);
         out.push_str(")\n");
@@ -50,7 +52,21 @@ impl Project {
             out.push('\n');
         };
         for i in &self.items {
-            let What::Part(p) = &i.what;
+            let p = match &i.what {
+                What::Part(p) => p,
+                What::Assembly(a) => {
+                    line("\n", "assembly", vec![i.id.save(), a.name.save()]);
+                    // the joints write themselves, one thing in each line
+                    for l in a.mech.to_text().lines() { line("  ", "mech", vec![Node::Text(l.into())]); }
+                    for (c, v) in &a.comps { line("  ", "comp", vec![c.save(), v.save()]); }
+                    for (j, g) in &a.grips { line("  ", "grip", vec![j.save(), g.save()]); }
+                    for v in &a.poses { line("  ", "pose", vec![v.save()]); }
+                    for v in &a.meant { line("  ", "meant", vec![v.save()]); }
+                    for s in &a.sheets { for t in s.to_text().lines() { line("  ", "drawing", vec![t.to_string().save()]); } }
+                    if a.pic != Pic::default() { line("  ", "picture", vec![a.pic.save()]); }
+                    continue;
+                }
+            };
             line("\n", "part", vec![i.id.save(), p.name.save(), word("material"), p.material.save(), word("now"), p.now.save(), word("last"), p.last.save()]);
             for q in &p.params { line("  ", "param", vec![q.save()]); }
             for s in &p.steps { line("  ", "step", vec![s.save()]); }
@@ -75,14 +91,17 @@ impl Project {
             }
             _ => return Err("This is not a project of this program".into()),
         };
-        let mut rows = String::new();
-        for (l, n) in it { p.take(n, &mut rows).map_err(|e| format!("Line {l}: {e}"))?; }
+        let (mut mech, mut rows) = (String::new(), String::new());
+        for (l, n) in it { p.take(n, &mut mech, &mut rows).map_err(|e| format!("Line {l}: {e}"))?; }
+        if !mech.is_empty() { return Err("The file ends in the middle of an assembly".into()); }
         if !rows.is_empty() { return Err("The end of a drawing is missing".into()); }
+        for i in &mut p.items { if let What::Assembly(a) = &mut i.what { a.sweep(); } }
         p.last = p.items.iter().map(|i| i.id).max().unwrap_or(0).max(p.last);
         Ok(p)
     }
 
-    fn take(&mut self, n: &Node, rows: &mut String) -> Read<()> {
+    /// `mech` holds the lines of an assembly until its last one is there, `rows` those of a drawing.
+    fn take(&mut self, n: &Node, mech: &mut String, rows: &mut String) -> Read<()> {
         let [w, rest @ ..] = n.list()? else { return bad("an empty line") };
         if !rows.is_empty() && w.str()? != "drawing" { return bad("the end of a drawing is missing before it"); }
         if w.str()? == "part" {
@@ -94,6 +113,31 @@ impl Project {
             let id = u32::load(id)?;
             if self.item(id).is_some() { return bad("two parts have the same number"); }
             self.items.push(Item { id, what: What::Part(p) });
+            return Ok(());
+        }
+        if w.str()? == "assembly" {
+            let [id, name] = rest else { return bad("an assembly has a number and a name") };
+            let id = u32::load(id)?;
+            if self.item(id).is_some() { return bad("two parts have the same number"); }
+            self.items.push(Item { id, what: What::Assembly(Assembly::new(name.str()?)) });
+            return Ok(());
+        }
+        if let Some(Item { what: What::Assembly(a), .. }) = self.items.last_mut() {
+            match (w.str()?, rest) {
+                ("mech", [l]) => {
+                    let l = l.str()?;
+                    mech.push_str(l);
+                    mech.push('\n');
+                    if l == "end" { a.mech = app_joint::Assembly::from_text(&std::mem::take(mech)).map_err(|e| Bad(e.why))?; }
+                }
+                ("comp", [c, v]) => { a.comps.insert(u32::load(c)?, Comp::load(v)?); }
+                ("grip", [j, g]) => { a.grips.insert(u32::load(j)?, Save::load(g)?); }
+                ("pose", [v]) => a.poses.push(Pose::load(v)?),
+                ("drawing", [t]) => drawn(rows, t.str()?, &mut a.sheets)?,
+                ("meant", [v]) => { a.meant.insert(Save::load(v)?); }
+                ("picture", [v]) => a.pic = Pic::load(v)?,
+                (w, _) => return bad(format!("\"{w}\" is not known here")),
+            }
             return Ok(());
         }
         let Some(p) = self.items.last_mut().and_then(Item::part_mut) else { return bad("this belongs to a part, and there is none before it") };
@@ -108,13 +152,7 @@ impl Project {
             }
             ("body", [b, l]) => { p.bodies.insert(Body::load(b)?, BodyLook::load(l)?); }
             ("variant", [v]) => p.variants.push(Variant::load(v)?),
-            // a sheet has many lines, and "end" is the last one of each
-            ("drawing", [t]) => {
-                let t = t.str()?;
-                rows.push_str(t);
-                rows.push('\n');
-                if t == "end" { p.sheets.push(Arc::new(app_paper::Sheet::from_text(rows).or_else(bad)?)); rows.clear(); }
-            }
+            ("drawing", [t]) => drawn(rows, t.str()?, &mut p.sheets)?,
             ("picture", [v]) => p.pic = Pic::load(v)?,
             ("use", [v]) => p.variant = Some(usize::load(v)?),
             (w, _) => return bad(format!("\"{w}\" is not known here")),
@@ -131,6 +169,14 @@ impl Project {
     }
 
     pub fn save_to(&self, path: &Path) -> Result<(), String> { replace(path, self.write().as_bytes()) }
+}
+
+/// A sheet has many lines, and "end" is the last one of each.
+fn drawn(rows: &mut String, line: &str, to: &mut Vec<Arc<app_paper::Sheet>>) -> Read<()> {
+    rows.push_str(line);
+    rows.push('\n');
+    if line == "end" { to.push(Arc::new(app_paper::Sheet::from_text(rows).or_else(bad)?)); rows.clear(); }
+    Ok(())
 }
 
 /// Writes a file so that at every moment either the old or the new one is complete.
@@ -184,13 +230,30 @@ mod tests {
     }
 
     #[test]
+    fn an_assembly_comes_back_the_same() {
+        let mut p = project();
+        assert!(p.write().starts_with("(cad-project 1 "), "a project without an assembly stays readable for older programs");
+        p.add(What::Assembly(crate::assembly::tests::arm(1, 2)));
+        p.add(What::Part(Part::new("After it")));
+        let t = p.write();
+        assert!(t.starts_with("(cad-project 8 "), "{t}");
+        let q = Project::read(&t).unwrap();
+        assert_eq!(q, p);
+        assert_eq!(q.write(), t);
+        // cut off in the middle, or with a number twice, it says so instead of losing something
+        let cut = t.lines().take_while(|l| !l.contains("\"end\"")).collect::<Vec<_>>().join("\n");
+        assert_eq!(Project::read(&cut).unwrap_err(), "The file ends in the middle of an assembly");
+        assert!(Project::read(&t.replace("(assembly 3 ", "(assembly 1 ")).unwrap_err().contains("the same number"));
+    }
+
+    #[test]
     fn a_project_comes_back_as_it_was() {
         let p = project();
         let t = p.write();
         assert_eq!(Project::read(&t).unwrap(), p, "{t}");
         assert_eq!(t.lines().filter(|l| l.trim_start().starts_with("(step")).count(), 2);
         assert!(t.starts_with("(cad-project 1 "), "older programs could read this one");
-        let (mut p, What::Part(q)) = (p.clone(), p.items[1].what.clone());
+        let (mut p, What::Part(q)) = (p.clone(), p.items[1].what.clone()) else { panic!() };
         p.items[1].what = What::Part({ let mut q = q; q.add(Does::Case(crate::case::tests::case())); q });
         let t = p.write();
         assert!(t.starts_with("(cad-project 2 "));
@@ -203,12 +266,12 @@ mod tests {
         let t = p.write();
         assert!(t.starts_with("(cad-project 3 "));
         assert_eq!(Project::read(&t).unwrap(), p, "{t}");
-        let What::Part(q) = &mut p.items[1].what;
+        let What::Part(q) = &mut p.items[1].what else { panic!() };
         q.add(Does::Round(Round { smooth: true, ..Default::default() }));
         let t = p.write();
         assert!(t.starts_with("(cad-project 4 "));
         assert_eq!(Project::read(&t).unwrap(), p, "{t}");
-        let What::Part(q) = &mut p.items[1].what;
+        let What::Part(q) = &mut p.items[1].what else { panic!() };
         let mut c = crate::case::tests::case();
         c.wide = Some(90.0.into());
         (c.own_mut(5).wall, c.own_mut(5).along) = (Some(crate::case::Look::Back), Some("wide / 2".into()));
@@ -218,7 +281,7 @@ mod tests {
         assert_eq!(Project::read(&t).unwrap(), p, "{t}");
         c.follow();
         assert!(!c.leads() && c.own(5).is_some_and(|o| o.room.is_some()), "only what the board follows goes");
-        let What::Part(q) = &mut p.items[1].what;
+        let What::Part(q) = &mut p.items[1].what else { panic!("a part") };
         let mut s = app_paper::Sheet::new(app_paper::Paper::A4, true);
         let v = s.add(app_paper::What::From(app_paper::Look::ABOVE), kern_math::Vec2::new(100.0, 90.5));
         s.measure(v, app_paper::Measure::Note { of: Some(app_paper::Ref { body: 1 << 32, part: app_paper::Part::Face, id: face.number(), near: kern_math::Vec3::X }), text: "Say \"when\" (or 30°)".into() });

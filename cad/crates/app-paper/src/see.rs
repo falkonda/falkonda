@@ -27,6 +27,8 @@ pub(crate) struct Ask<'a> {
     pub look: Look,
     pub cut: Option<&'a Cut>,
     pub hidden: bool,
+    /// Bodies, by their numbers, that are cut although they would stay whole, or the other way round.
+    pub turned: &'a [u64],
     /// Pieces shorter than this take the look of their neighbours, in millimetres of the part.
     pub crumb: f64,
 }
@@ -39,6 +41,8 @@ pub struct Patch {
     pub loops: Vec<Vec<Trace>>,
     /// Only the part between two places along a direction belongs to it, where a section has steps.
     pub part: Option<(Vec2, f64, f64)>,
+    /// What bodies that are left whole cover of it, each by itself: a thread is larger than the hole it is cut into.
+    pub over: Vec<Vec<Vec<Trace>>>,
 }
 
 impl Patch {
@@ -65,7 +69,10 @@ impl Patch {
 
 /// A view: its lines and what is cut in it, in the millimetres of the part.
 #[derive(Clone, Debug, Default, PartialEq)]
-pub struct Flat { pub lines: Vec<Ink>, pub cuts: Vec<Patch>, pub bounds: Option<Rect> }
+pub struct Flat { pub lines: Vec<Ink>, pub cuts: Vec<Patch>, pub bounds: Option<Rect>, /** What the section does with each body. Empty without one. */ pub stays: Vec<Stays> }
+/// What a section does with a body.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Stays { /** It is cut where the cut runs through it. */ Cut, /** The cut runs through it, but it is left whole. */ Whole, /** It would be left whole, and all of it lies behind the cut. */ Behind }
 
 /// A line in space: one of a body, or one that only this view has.
 enum Held<'a> { Known(&'a Space), New(Space) }
@@ -276,6 +283,14 @@ pub(crate) fn see(all: &[Solid], ask: &Ask) -> Flat {
     };
     for ((b, f), made) in round.iter().zip(made) { for (space, near) in made { new(space, Kind::Visible, near, *b, Of::Outline { body: *b, face: *f }, &mut lines, &mut spans); } }
 
+    // a shaft or a screw that the cut runs through stays whole, one that lies all of it in front goes like everything else there
+    let stays: Vec<Stays> = all.iter().map(|s| {
+        let whole = if ask.turned.contains(&s.id) { !s.stays(&l) } else { s.stays(&l) };
+        let near = ask.cut.map_or(f64::INFINITY, |c| c.limit(l.at(s.bounds.center())));
+        let (lo, hi) = s.at.iter().map(|p| l.near(*p)).fold((f64::INFINITY, f64::NEG_INFINITY), |a, x| (a.0.min(x), a.1.max(x)));
+        if !whole || lo >= near - eps { Stays::Cut } else if hi > near + eps { Stays::Whole } else { Stays::Behind }
+    }).collect();
+    let stay: Vec<bool> = stays.iter().map(|s| *s != Stays::Cut).collect();
     // a section takes away what is in front of it and adds the line in which it cuts
     let mut cuts = vec![];
     if let Some(cut) = ask.cut {
@@ -284,7 +299,7 @@ pub(crate) fn see(all: &[Solid], ask: &Ask) -> Flat {
         let old = std::mem::take(&mut spans);
         let kept = spread(old.len(), 256, |i| {
             let s = old[i];
-            if all[s.body as usize].whole { return vec![s]; }
+            if stay[s.body as usize] { return vec![s]; }
             let sp = &lines[s.line as usize];
             let mut t = vec![];
             borders(sp, &mut t);
@@ -301,12 +316,18 @@ pub(crate) fn see(all: &[Solid], ask: &Ask) -> Flat {
             v
         });
         spans = kept.into_iter().flatten().collect();
-        let jobs: Vec<(usize, usize)> = (0..all.len()).filter(|b| !all[*b].whole).flat_map(|b| (0..cut.runs.len()).map(move |r| (b, r))).filter(|(_, r)| cut.runs[*r].near.is_finite()).collect();
+        let jobs: Vec<(usize, usize)> = (0..all.len()).filter(|b| !stay[*b]).flat_map(|b| (0..cut.runs.len()).map(move |r| (b, r))).filter(|(_, r)| cut.runs[*r].near.is_finite()).collect();
         let made = spread(jobs.len(), 1, |i| slice(&all[jobs[i].0], &l, cut.runs[jobs[i].1].near, eps, 0.2 * fine));
+        let over: Vec<Vec<Vec<Vec<Trace>>>> = cut.runs.iter().map(|r| all.iter().zip(&stays).filter(|(_, k)| **k == Stays::Whole && r.near.is_finite()).filter_map(|(s, _)| {
+            // where it is widest in front of the cut
+            let at = slice(s, &l, r.near.max(l.near(s.bounds.center())), eps, 0.2 * fine);
+            let l: Vec<Vec<Trace>> = at.into_iter().map(|p| p.pieces.iter().filter_map(|(s, _)| s.seen(&l, 0.0, 1.0, tiny)).collect()).collect();
+            (!l.is_empty()).then_some(l)
+        }).collect()).collect();
         for ((b, r), loops) in jobs.into_iter().zip(made) {
             let run = cut.runs[r];
             let part = (run.from.is_finite() || run.to.is_finite()).then_some((cut.along, run.from, run.to));
-            let mut patch = Patch { body: b as u32, loops: vec![], part };
+            let mut patch = Patch { body: b as u32, loops: vec![], part, over: over[r].clone() };
             for lp in loops {
                 let closed = lp.closed;
                 let traces: Vec<Trace> = lp.pieces.iter().filter_map(|(s, _)| s.seen(&l, 0.0, 1.0, tiny)).collect();
@@ -330,7 +351,7 @@ pub(crate) fn see(all: &[Solid], ask: &Ask) -> Flat {
 
     // everything that can hide something
     let mut shades = Vec::with_capacity(marks.len());
-    for s in all {
+    for (b, s) in all.iter().enumerate() {
         for f in &s.faces {
             let deep = match f.sits {
                 Sits::Plane { o, n } => { let k = n.dot(l.to); if k.abs() <= FLAT { Deep::Edge } else { Deep::Flat { c: n.dot(o) / k, x: -n.dot(l.right) / k, y: -n.dot(l.up) / k, steep: k.abs() } } }
@@ -338,14 +359,14 @@ pub(crate) fn see(all: &[Solid], ask: &Ask) -> Flat {
                 Sits::Other => Deep::Rough,
                 _ => Deep::Round,
             };
-            shades.push(Shade { tol: if matches!(deep, Deep::Rough) { eps + 2.0 * f.sag } else { eps }, deep, sits: &f.sits, cut: ask.cut.is_some() && !s.whole });
+            shades.push(Shade { tol: if matches!(deep, Deep::Rough) { eps + 2.0 * f.sag } else { eps }, deep, sits: &f.sits, cut: ask.cut.is_some() && !stay[b] });
         }
     }
     let top = ask.cut.map_or(f64::INFINITY, |c| c.runs.iter().map(|r| r.near).fold(f64::NEG_INFINITY, f64::max));
     let top = if ask.cut.is_some_and(|c| c.runs.iter().any(|r| r.from.is_finite() || r.to.is_finite())) { f64::INFINITY } else { top };
     let mut veils: Vec<Veil> = vec![];
     for (b, s) in all.iter().enumerate() {
-        let (both, gone) = (s.open || (ask.cut.is_some() && !s.whole), !s.whole && top.is_finite());
+        let (both, gone) = (s.open || (ask.cut.is_some() && !stay[b]), !stay[b] && top.is_finite());
         let q: Vec<(Vec2, f64)> = spread(s.at.len(), 8192, |i| (l.at(s.at[i]), l.near(s.at[i])));
         let bite = 1024;
         let made = spread(s.tri.len().div_ceil(bite), 2, |k| {
@@ -471,7 +492,7 @@ pub(crate) fn see(all: &[Solid], ask: &Ask) -> Flat {
     let rough = if raw.iter().any(|r| matches!(r.trace, Trace::Run(_))) { all.iter().flat_map(|s| s.faces.iter().map(|f| if f.sits.known() { 0.0 } else { f.sag })).fold(0.0, f64::max).clamp(0.5 * fine, 10.0 * fine) } else { fine };
     let lines = once(raw, l.at(bounds.center()), (1e-6 * size).max(1e-7), rough, ask.crumb);
     let bounds = lines.iter().map(|i| i.trace.bounds()).fold(Rect::EMPTY, |a, b| a.with(&b));
-    Flat { lines, cuts, bounds: (!bounds.is_empty()).then_some(bounds) }
+    Flat { lines, cuts, bounds: (!bounds.is_empty()).then_some(bounds), stays: if ask.cut.is_some() { stays } else { vec![] } }
 }
 
 /// Joins neighbours that look the same. Crumbs, and pieces too short to be judged, take the look of what is beside them.

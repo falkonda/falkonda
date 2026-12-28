@@ -6,7 +6,7 @@ Windows and Linux first. Its measure is Fusion 360: what Fusion can do is the mi
 The command and the package are called `cad-app`; that name stands in one place, `[workspace.metadata.app]`
 in `Cargo.toml`. The user interface was designed as a clickable concept first (`concept/`); the
 program is built from it now. What it can do so far, and what comes next, is in
-[docs/APP.md](docs/APP.md). For everybody who uses it: [pictures and product videos](docs/guide/pictures-and-videos.md), also [from a script](docs/guide/videos-from-a-script.md). The scripting language has a command-line program of its own, `kern`.
+[docs/APP.md](docs/APP.md). For everybody who uses it: [assemblies](docs/guide/assemblies.md), [pictures and product videos](docs/guide/pictures-and-videos.md), also [from a script](docs/guide/videos-from-a-script.md). The scripting language has a command-line program of its own, `kern`.
 
 ## Build and test
 
@@ -47,6 +47,7 @@ To keep build output on another disk, write `target-dir` under `[build]` in
 | `crates/app` | the program: window, panels, tools, files |
 | `crates/app-ui`, `app-draw`, `app-stage` | the interface, drawing on the graphics card, the 3D stage |
 | `crates/app-paper` | workshop drawings: views, sizes, tolerances, PDF and DXF |
+| `crates/app-joint` | assemblies: joints, the solver, movement ([docs/ASSEMBLY.md](docs/ASSEMBLY.md)) |
 | `crates/app-doc`, `app-engine`, `app-sketch` | what a project holds, how its steps become a body, the sketch solver |
 | `packaging/` | what makes a package to install |
 | `kernel/` | changes to the kernel that are not public yet, and the script that applies them |

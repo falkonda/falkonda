@@ -1,8 +1,10 @@
 //! A circuit board of KiCad for the case around it: what is where on it ([`app_doc::case::Board`]), and how it looks with
 //! its real parts. Falkonda reads the file and finds the models; what a part means for a case is decided here.
 mod plug;
+mod rim;
 
 use app_doc::case::{Board, Peg, Thing};
+use app_doc::circuit::{Circuit, Rim};
 use app_stage::Surface;
 use app_stage::mesh::{EdgeLine, Mesh, corner};
 use ecad_board::{Board as File, Footprint, Geometry, Layer, PadKind};
@@ -21,6 +23,8 @@ pub const END: &str = "kicad_pcb";
 #[derive(Clone)]
 pub struct Read {
     pub board: Board, pub looks: Vec<(Arc<Mesh>, Surface)>,
+    /// Its true outline, and then every hole that is cut out of it.
+    pub rims: Vec<Rim>,
     /// All looks that have gaps in one, the number of the look as the number of the face: together they are whole again, as the
     /// top, the walls and the underside of the board are. Only for cutting them open.
     pub loose: Arc<Loose>,
@@ -103,7 +107,8 @@ pub fn read(path: &Path, keep: Option<&Path>) -> Result<Read, String> {
     match &l[..] { [] => {} [a] => notes.push(format!("No 3D model was found for {a}. Its height is a guess.")), [a, b] => notes.push(format!("No 3D models were found for {a} and {b}. Their heights are a guess.")), [a, b, r @ ..] => notes.push(format!("No 3D models were found for {a}, {b} and {} more. Their heights are a guess.", r.len())) }
     let looks = paint.done();
     let loose = Arc::new(loose(&looks));
-    Ok(Read { board, looks, loose, notes })
+    let rims = outline(&space);
+    Ok(Read { board, looks, rims, loose, notes })
 }
 
 /// Numbers from 1 without gaps, holes and parts in the order of their names, whatever the order in the file.
@@ -212,3 +217,16 @@ impl Paint {
     }
     fn done(self) -> Vec<(Arc<Mesh>, Surface)> { self.0.into_iter().filter(|a| !a.2.is_empty()).map(|(s, v, t, l)| (Arc::new(Mesh::new(v, t, 1, l)), s)).collect() }
 }
+
+/// The outline and what is cut out of it, the largest first.
+fn outline(s: &Space) -> Vec<Rim> {
+    let f = &s.body.face;
+    let mut l: Vec<(f64, Rim)> = rims(&f.triangles, |i| { let p = f.points[i as usize]; Point3::new(p[0] as f64, p[1] as f64, 0.0) }).into_iter().map(|l| {
+        let p: Vec<[f64; 2]> = l.pts[..l.pts.len() - 1].iter().map(|p| [p.x, p.y]).collect();
+        let area: f64 = (0..p.len()).map(|i| { let (a, b) = (p[i], p[(i + 1) % p.len()]); (a[0] * b[1] - a[1] * b[0]) / 2.0 }).sum();
+        (area.abs(), rim::rim(&p))
+    }).filter(|l| l.1.at.len() > 1 && l.0 > 0.01).collect();
+    l.sort_by(|a, b| b.0.total_cmp(&a.0));
+    l.into_iter().map(|l| l.1).collect()
+}
+impl Read { pub fn circuit(&self) -> Circuit { Circuit { board: Arc::new(self.board.clone()), rims: self.rims.clone() } } }

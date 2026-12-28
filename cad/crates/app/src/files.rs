@@ -46,6 +46,17 @@ fn stem(p: &Path) -> String { p.file_stem().map_or_else(|| "Project".into(), |s|
 /// Letters that every system allows in a file name.
 pub fn safe(s: &str) -> String { let t: String = s.trim().chars().map(|c| if "/\\:*?\"<>|".contains(c) || c.is_control() { '-' } else { c }).collect(); let t = t.trim_matches('.').trim(); if t.is_empty() { "Project".into() } else { t.into() } }
 
+/// The projects in the folder of the program and those that were opened from elsewhere, the newest first.
+pub fn old_files(recent: &[String], projects: &Path) -> Vec<Old> {
+    let one = |p: PathBuf, m: std::fs::Metadata| Old { name: stem(&p), when: m.modified().map_or(0, seconds), path: p, guest: false };
+    // what the folder itself knows about its files costs nothing more on Windows
+    let mut v: Vec<Old> = std::fs::read_dir(projects).into_iter().flatten().flatten().filter(|e| e.path().extension().is_some_and(|x| x == END)).filter_map(|e| Some(one(e.path(), e.metadata().ok()?))).collect();
+    let known: std::collections::HashSet<PathBuf> = v.iter().map(|o| o.path.clone()).collect();
+    v.extend(recent.iter().map(PathBuf::from).filter(|p| !known.contains(p)).filter_map(|p| { let m = std::fs::metadata(&p).ok()?; Some(one(p, m)) }));
+    v.sort_by_key(|o| std::cmp::Reverse(o.when));
+    v
+}
+
 /// How long ago something was, in words.
 pub fn ago(when: u64) -> String {
     let s = seconds(SystemTime::now()).saturating_sub(when);
@@ -68,7 +79,7 @@ impl Homes {
 impl App {
     /// All parts as they are now, without what a tool that is still open has done.
     pub fn project(&self) -> Project {
-        let items = self.works.iter().map(|w| Item { id: w.id, what: What::Part(if w.holds() { w.past.before().map_or_else(|| w.part.clone(), |s| s.part.clone()) } else { w.part.clone() }) }).collect();
+        let items = self.works.iter().map(|w| Item { id: w.id, what: match &w.asm { Some(a) => { let mut d = a.kept(); d.name.clone_from(&w.part.name); d.pic.clone_from(&w.part.pic); What::Assembly(d) } None => What::Part(if w.holds() { w.past.before().map_or_else(|| w.part.clone(), |s| s.part.clone()) } else { w.part.clone() }) } }).collect();
         Project { name: self.file.name.clone(), items, last: self.file.last }
     }
 
@@ -122,6 +133,7 @@ impl App {
             "step" | "stp" | "p21" => self.bring(p),
             // a board dropped on a part gets its case there; anywhere else it opens as what it is
             _ if self.here.is_none() && self.guests.takes(&p) => self.open_guest(Some(&p), false),
+            app_board::END if self.asm().is_some() => self.bring_circuit(p),
             app_board::END => self.bring_board(p),
             e if crate::foreign::other(e).is_some() => self.bring_foreign(p),
             e if PHOTOS.contains(&e) => self.pic_photo(p),
@@ -146,9 +158,12 @@ impl App {
         // a file that was renamed takes its only part along, when both had the same name
         let along = q.items.len() == 1 && q.name != name;
         self.file = Kept { last: q.last, name: name.clone(), path: path.clone(), ..Kept::default() };
-        for i in q.items { let What::Part(mut p) = i.what; if along && p.name == q.name { p.name.clone_from(&name); } let mut w = crate::work::Work::new(i.id, p); w.dress(self.t); self.works.push(w); }
+        for i in q.items { let (mut p, asm) = match i.what { What::Part(p) => (p, None), What::Assembly(d) => (Part { pic: d.pic.clone(), ..Part::new(&d.name) }, Some(d)) }; if along && p.name == q.name { p.name.clone_from(&name); } let mut w = crate::work::Work::new(i.id, p); if let Some(d) = asm { w.asm = Some(Box::new(crate::asm::Asm::opened(d))); w.planes.clear(); } w.dress(self.t); self.works.push(w); }
         if let Some(p) = path { self.remember(&p); }
-        let first = self.works.first().map(|w| w.id);
+        // what is put together shows the whole, so the largest assembly that stands in no other one opens first
+        let held = |id: u32| self.works.iter().filter_map(|w| w.asm.as_ref()).any(|a| a.doc.comps.values().any(|c| c.of == app_doc::assembly::Of::Assembly(id)));
+        let whole = self.works.iter().filter(|w| w.asm.as_ref().is_some_and(|a| !a.doc.comps.is_empty()) && !held(w.id)).max_by_key(|w| w.asm.as_ref().map_or(0, |a| a.doc.comps.len())).map(|w| w.id);
+        let first = whole.or(self.works.first().map(|w| w.id));
         if first.is_some() { self.go(first); }
         self.dirty = true;
     }
@@ -158,26 +173,22 @@ impl App {
         let hold = self.long(format!("Reading {name}"));
         self.worker.later(move |_| {
             let r = std::fs::read(&p).map_err(|e| e.to_string()).map(|b| String::from_utf8(b).unwrap_or_else(|e| e.into_bytes().iter().map(|c| *c as char).collect()));
+            let said = r.as_ref().map_or(vec![], |t| app_doc::stepfile::solids(t));
             move |a: &mut App| match r {
                 Ok(t) => {
                     drop(hold);
+                    // opened in an assembly it becomes a part of the project that stands in it
+                    let into = a.asm().and(a.here);
                     let does = Does::File(File { name: name.clone(), data: Arc::new(t) });
-                    if a.work().is_none_or(|w| !w.part.steps.is_empty()) { a.new_part(); let n = stem(Path::new(&name)); if let Some(w) = a.work_mut() { w.part.name = n; } }
-                    if a.edit(|p| Ok(p.add(does))).is_ok() && let Some(w) = a.work_mut() { w.planes.clear(); w.own_view = true; }
+                    if a.work().is_none_or(|w| !w.part.steps.is_empty() || w.asm.is_some()) { a.new_part(); let n = stem(Path::new(&name)); if let Some(w) = a.work_mut() { w.part.name = n; } }
+                    if a.edit(|p| { let step = p.add(does); p.name_solids(step, &said); Ok(()) }).is_ok() && let Some(w) = a.work_mut() { w.planes.clear(); w.own_view = true; }
+                    if let (Some(h), Some(id)) = (into, a.here) { a.go(Some(h)); a.insert(id); }
                 }
                 Err(e) => a.tell(&format!("{name} cannot be read: {e}"), None),
             }
         });
     }
 
-    /// Files opened lately and those in the program's own folder, the newest first.
-    pub fn old_files(&self) -> Vec<Old> {
-        let mut v: Vec<PathBuf> = self.set.recent.iter().map(PathBuf::from).collect();
-        if let Ok(d) = std::fs::read_dir(self.homes.projects()) { for e in d.flatten() { let p = e.path(); if p.extension().is_some_and(|x| x == END) && !v.contains(&p) { v.push(p); } } }
-        let mut v: Vec<Old> = v.into_iter().filter_map(|p| { let m = std::fs::metadata(&p).ok()?; Some(Old { name: stem(&p), when: m.modified().map_or(0, seconds), path: p, guest: false }) }).collect();
-        v.sort_by_key(|o| std::cmp::Reverse(o.when));
-        v
-    }
     pub fn versions(&self) -> Vec<Old> {
         let Some(p) = &self.file.path else { return vec![] };
         let mut v: Vec<Old> = std::fs::read_dir(self.homes.versions(p)).into_iter().flatten().flatten().filter_map(|e| { let p = e.path(); let when = stem(&p).parse().ok()?; Some(Old { name: stem(&p), when, path: p, guest: false }) }).collect();
@@ -192,16 +203,17 @@ impl App {
     /// A copy of the open part, in a tab of its own.
     pub fn copy_part(&mut self) {
         let Some(w) = self.work() else { return };
+        let asm = w.asm.as_ref().map(|a| a.kept());
         let mut p: Part = w.part.clone();
         let base = p.name.clone();
         p.name = (2..).map(|i| format!("{base} {i}")).find(|n| !self.works.iter().any(|w| w.part.name == *n)).unwrap_or(base);
-        let id = self.add_work(p);
+        let id = match asm { Some(mut d) => { (d.name, d.pic) = (p.name, p.pic); self.add_assembly(d) } None => self.add_work(p) };
         self.go(Some(id));
         self.file.touch(self.clock);
     }
     pub fn delete_part(&mut self, id: u32) {
         let Some(name) = self.works.iter().find(|w| w.id == id).map(|w| w.part.name.clone()) else { return };
-        self.sheet = Some(Sheet::Ask(Ask { title: format!("Delete {name}?"), text: "It leaves this project. Older versions of the project still have it.".into(), ways: vec![("Keep it".into(), Look::Plain, act(|a| a.sheet = None)), ("Delete it".into(), Look::Main, act(move |a| { a.sheet = None; a.close_tab(Some(id)); a.works.retain(|w| w.id != id); a.file.touch(a.clock); }))] }));
+        self.sheet = Some(Sheet::Ask(Ask { title: format!("Delete {name}?"), text: { let used: Vec<String> = self.works.iter().filter(|w| w.asm.as_ref().is_some_and(|a| a.doc.uses().contains(&id))).map(|w| w.part.name.clone()).collect(); if used.is_empty() { "It leaves this project. Older versions of the project still have it.".into() } else { format!("It is used in {}, and leaves that too. Older versions of the project still have it.", used.join(" and ")) } }, ways: vec![("Keep it".into(), Look::Plain, act(|a| a.sheet = None)), ("Delete it".into(), Look::Main, act(move |a| { a.sheet = None; a.close_tab(Some(id)); a.works.retain(|w| w.id != id); a.forget_part(id); a.file.touch(a.clock); }))] }));
     }
 
     /// Closing asks nothing, because everything is saved. Only a disk that refuses is a reason to stop.

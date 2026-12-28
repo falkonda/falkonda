@@ -343,7 +343,18 @@ impl Part {
     // ---- bodies ----
     pub fn look(&self, b: Body) -> BodyLook { self.bodies.get(&b).cloned().unwrap_or_default() }
     pub fn set_look(&mut self, b: Body, l: BodyLook) { if l == BodyLook::default() { self.bodies.remove(&b); } else { self.bodies.insert(b, l); } }
-    pub fn material_of(&self, b: Body) -> &str { self.bodies.get(&b).filter(|l| !l.material.is_empty()).map_or(&self.material, |l| &l.material) }
+    /// Gives the solids of an opened file the names and colours that the file has for them. One body alone is called like its part anyway.
+    pub fn name_solids(&mut self, step: u32, said: &[crate::stepfile::Said]) {
+        for (i, s) in said.iter().enumerate() {
+            let name = if said.len() > 1 { s.name.clone() } else { String::new() };
+            self.set_look(Body { step, piece: i as u32 }, BodyLook { name, color: s.color.map_or(String::new(), |[r, g, b]| format!("#{r:02x}{g:02x}{b:02x}")), ..BodyLook::default() });
+        }
+    }
+    pub fn material_of(&self, b: Body) -> &str {
+        if let Some(l) = self.bodies.get(&b).filter(|l| !l.material.is_empty()) { return &l.material; }
+        if self.circuit(b).is_some() { return if b.piece == 0 { crate::circuit::PLATE } else { crate::circuit::PARTS }; }
+        &self.material
+    }
 }
 
 #[cfg(test)]

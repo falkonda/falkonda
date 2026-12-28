@@ -3,6 +3,7 @@
 pub mod apart;
 pub mod film;
 pub mod letters;
+pub mod motion;
 pub mod photo;
 pub mod reel;
 pub mod skin;
@@ -101,7 +102,7 @@ impl Set {
         }
         for (s, t) in self.slots.iter_mut().zip(things) {
             let look = skin::Look::of(t);
-            let coat = t.name.and_then(|n| pic.bodies.get(&n).copied().or(pic.coat));
+            let coat = t.name.filter(|_| !matches!(t.stuff, Stuff::Plain(..))).and_then(|n| pic.bodies.get(&n).copied().or(pic.coat));
             let main = coat.map_or_else(|| look.stuff(t.stuff), |c| look.coat(c));
             let bath = coat.is_some_and(|c| c.skin.bath()) && pic.bare;
             self.scene.set_material(s.bare, if bath { look.under(coat.unwrap_or_default()) } else { main.clone() })?;

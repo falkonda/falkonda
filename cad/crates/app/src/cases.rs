@@ -6,6 +6,7 @@ use crate::work::Work;
 use app_board::{Loose, Read};
 use app_case::{Changes, Fit, Set, changes, start};
 use app_doc::case::{Board, Case};
+use app_doc::circuit::Circuit;
 use app_doc::steps::Does;
 use app_stage::mesh::{Mesh, corner};
 use app_stage::{Cut, EdgeLine, Item, Ring, Surface, filled};
@@ -20,7 +21,7 @@ const AGAIN: f64 = 2500.0;
 type Looks = Vec<(Arc<Mesh>, Surface)>;
 /// A board as it stands in a case. Without its models it is made of boxes.
 #[derive(Clone)]
-pub struct Stand { pub step: u32, of: (String, String, bool), looks: Arc<Looks>, /** The looks with gaps, in one: see `app_board::Read`. */ loose: Arc<Loose> }
+pub struct Stand { /** The part it is in, and the step there. */ pub part: u32, pub step: u32, /** The board is a part itself and does not lie in a case. */ circuit: bool, of: (String, String, bool), looks: Arc<Looks>, /** The looks with gaps, in one: see `app_board::Read`. */ loose: Arc<Loose> }
 
 #[derive(Default)]
 pub struct Boards {
@@ -75,10 +76,12 @@ impl Work {
     /// The boards as they stand in their cases.
     pub fn stands(&self) -> Vec<(Arc<Mesh>, Transform, Surface)> {
         let mut out = vec![];
-        for s in &self.boards { if self.cases().any(|c| c.0 == s.step) && let Some((_, f)) = self.fit_of(s.step) { for (m, q) in s.looks.iter() { out.push((m.clone(), Transform::translation(Vec3::new(f.off[0], f.off[1], f.top)), *q)); } } }
+        for s in &self.boards { if s.circuit { if self.circuit_shows(s.step) { for (m, q) in s.looks.iter() { out.push((m.clone(), Transform::IDENTITY, *q)); } } } else if self.cases().any(|c| c.0 == s.step) && let Some((_, f)) = self.fit_of(s.step) { for (m, q) in s.looks.iter() { out.push((m.clone(), Transform::translation(Vec3::new(f.off[0], f.off[1], f.top)), *q)); } } }
         out
     }
     pub fn put_boards(&mut self) {
+        self.put_circuits();
+        if self.asm.is_some() { return; }
         let up = self.high() * f64::from(self.lift);
         for i in 0..self.shown.len() { if self.is_lid(self.shown[i].solid.id) && let Some(q) = self.scene.items.get_mut(i) { q.place = Transform::translation(Vec3::new(0.0, 0.0, up)); q.ghost |= self.lift > 0.0; } }
         if self.pale { return; }
@@ -87,7 +90,7 @@ impl Work {
             if !self.cases().any(|c| c.0 == s.step) { continue; }
             let Some((_, f)) = self.fit_of(s.step) else { continue };
             for (m, q) in s.looks.iter() { add.push(Item { place: Transform::translation(Vec3::new(f.off[0], f.off[1], f.top)), surface: *q, ghost: true, cap: false, ..Item::new(m.clone()) }); }
-            if let Some(c) = self.scene.cut { add.extend(s.opened(c, Vec3::new(f.off[0], f.off[1], f.top))); }
+            if let Some(c) = self.scene.cut { add.extend(s.opened(c, &Transform::translation(Vec3::new(f.off[0], f.off[1], f.top)))); }
             let thick = self.case_of(s.step).map_or(1.6, |c| c.board.t);
             // the part somebody points at in the list
             if let Some(t) = self.point.and_then(|no| self.case_of(s.step)?.board.thing(no)) && let Some(q) = t.above.or(t.below) {
@@ -113,20 +116,55 @@ impl Work {
     pub fn lid_room(&self) -> f64 { if self.open && self.shown.iter().any(|s| self.is_lid(s.solid.id)) { self.high() } else { 0.0 } }
 }
 
+/// Boards that are parts themselves: their bodies are there to be picked, joined and measured, what one sees is the real board.
+impl Work {
+    pub fn sign(&self) -> &'static str { if self.asm.is_some() { "asm" } else if self.part.circuits().next().is_some() { "board" } else { "part" } }
+    fn circuit_shows(&self, step: u32) -> bool { self.part.circuits().any(|c| c.0 == step) && !self.part.look(app_doc::Body { step, piece: 0 }).hide }
+    /// The bodies on the stage: which part and which body of it.
+    fn on_stage(&self) -> Vec<(u32, app_doc::Body)> { match &self.asm { Some(a) => a.pieces.iter().map(|p| (p.which.0, p.is().shown.solid.id)).collect(), None => self.shown.iter().map(|s| (self.id, s.solid.id)).collect() } }
+    fn put_circuits(&mut self) {
+        self.drawn.clear();
+        for (i, (part, b)) in self.on_stage().into_iter().enumerate() {
+            let s = self.boards.iter().find(|s| s.circuit && s.part == part && s.step == b.step).filter(|_| !self.pale);
+            let Some(q) = self.scene.items.get_mut(i) else { return };
+            q.veil = s.is_some();
+            let (Some(s), true, true) = (s, b.piece == 0, q.visible) else { continue };
+            let (at, from) = (q.place, self.scene.items.len());
+            let mut add: Vec<Item> = s.looks.iter().map(|(m, q)| Item { place: at, surface: *q, ghost: true, cap: false, ..Item::new(m.clone()) }).collect();
+            if let Some(c) = self.scene.cut { add.extend(s.opened(c, &at)); }
+            self.scene.items.extend(add);
+            self.drawn.push((i, from..self.scene.items.len()));
+        }
+    }
+    /// The boards go where their bodies went.
+    pub fn boards_along(&mut self) { for (i, r) in &self.drawn { let Some(at) = self.scene.items.get(*i).map(|i| i.place) else { continue }; for q in self.scene.items.get_mut(r.clone()).into_iter().flatten() { q.place = at; } } }
+    /// Colours of picked bodies reach the board that stands for them. A part on it that is meant alone shows as its box.
+    pub fn paint_circuits(&mut self) {
+        for (i, (part, b)) in self.on_stage().into_iter().enumerate() {
+            let Some(q) = self.scene.items.get_mut(i) else { return };
+            let c = q.faces.strongest();
+            if let Some((_, r)) = self.drawn.iter().find(|d| d.0 == i) { for q in self.scene.items.get_mut(r.clone()).into_iter().flatten() { q.tint = c; } }
+            else if b.piece > 0 && self.boards.iter().any(|s| s.circuit && s.part == part && s.step == b.step) { q.veil = c[3] < if self.asm.is_some() { 0.45 } else { 0.4 }; }
+        }
+    }
+}
+
 impl Stand {
     /// What the cut goes through on the board, each thing in its own colour with a line around it. No hatch: that is for
     /// what gets made here.
-    fn opened(&self, cut: Cut, off: Vec3) -> Vec<Item> {
-        let here = Cut { n: cut.n, d: cut.d - cut.n.dot(off) };
+    fn opened(&self, cut: Cut, at: &Transform) -> Vec<Item> {
+        let back = at.inverse();
+        let n = back.direction(cut.n);
+        let here = Cut { n, d: cut.d - cut.n.dot(at.point(Vec3::ZERO)) };
         let mut out = vec![];
         // what is stuck into something else lies above it
         let mut put = |rings: &[Ring], surface: Surface, up: f64| {
             let mut v = vec![];
-            for (_, t) in filled(rings, here) { v.extend(t.map(|p| corner(p, cut.n, 0))); }
+            for (_, t) in filled(rings, here) { v.extend(t.map(|p| corner(p, n, 0))); }
             if v.is_empty() { return; }
             let tri = (0..v.len() as u32 / 3).map(|i| [3 * i, 3 * i + 1, 3 * i + 2]).collect();
             let lines = rings.iter().filter(|r| !r.open).map(|r| EdgeLine { pts: r.around(), sharp: true, faces: [0, 0] }).collect();
-            out.push(Item { place: Transform::translation(off + cut.n * up), surface, ghost: true, cut: false, shadow: false, ..Item::new(Arc::new(Mesh::new(v, tri, 1, lines))) });
+            out.push(Item { place: at.then(&Transform::translation(cut.n * up)), surface, ghost: true, cut: false, shadow: false, ..Item::new(Arc::new(Mesh::new(v, tri, 1, lines))) });
         };
         // together the looks with gaps have closed lines. One takes the colour that most of it has, the board that of its core
         let core = self.looks.iter().position(|l| l.1.color == app_board::CORE).map(|i| i as u32);
@@ -160,7 +198,7 @@ impl App {
                     if own { a.take_project(app_doc::file::Project::new(&format!("{} case", board.name)), None); }
                     a.keep_board(&r);
                     if a.tool().is_some() { a.leave_tool(true); }
-                    if a.work().is_none_or(|w| !w.part.steps.is_empty()) { a.new_part(); }
+                    if a.work().is_none_or(|w| !w.part.steps.is_empty() || w.asm.is_some()) { a.new_part(); }
                     if let Some(w) = a.work_mut() { w.part.name = format!("{} case", board.name); w.part.material = "petg".into(); w.planes.clear(); w.own_view = true; w.open = true; w.lift = 1.0; }
                     a.open_step("case", Does::Case(start(board)), None);
                 }
@@ -201,22 +239,31 @@ impl App {
     }
 
     /// Looks whether the files of the boards have changed, and puts the boards into their cases.
+    /// All boards that show: the part and the step they are in, and whether the board is a part itself.
+    fn boards_here(&self) -> Vec<(u32, u32, bool, Arc<Board>)> {
+        let Some(w) = self.work() else { return vec![] };
+        let mut l: Vec<(u32, u32, bool, Arc<Board>)> = w.cases().map(|c| (w.id, c.0, false, c.1.board.clone())).collect();
+        let of: Vec<u32> = match &w.asm { Some(a) => a.pieces.iter().map(|p| p.which.0).collect::<std::collections::BTreeSet<_>>().into_iter().collect(), None => vec![w.id] };
+        for w in self.works.iter().filter(|w| of.contains(&w.id)) { l.extend(w.part.circuits().map(|c| (w.id, c.0, true, c.1.board.clone()))); }
+        l
+    }
     pub fn boards_tick(&mut self) {
-        let Some(w) = self.work() else { self.boards.next = None; return };
-        let all: Vec<(u32, Arc<Board>)> = w.cases().map(|c| (c.0, c.1.board.clone())).collect();
+        if self.work().is_none() { self.boards.next = None; return; }
+        let all = self.boards_here();
         if all.is_empty() { self.boards.next = None; if self.work().is_some_and(|w| !w.boards.is_empty()) && let Some(w) = self.work_mut() { w.boards.clear(); } return; }
         // what stands there now, and what should
-        let want: Vec<(u32, (String, String, bool))> = all.iter().map(|(id, b)| { let k = (b.file.clone(), self.stamp_shown(*id, b)); let real = self.boards.seen.contains_key(&k); (*id, (k.0, k.1, real)) }).collect();
+        // a board that is a part has its boxes anyway, so it waits for its real looks
+        let want: Vec<(usize, (String, String, bool))> = all.iter().enumerate().map(|(i, (_, id, own, b))| { let k = (b.file.clone(), if *own { b.stamp.clone() } else { self.stamp_shown(*id, b) }); let real = self.boards.seen.contains_key(&k); (i, (k.0, k.1, real)) }).filter(|(i, k)| k.2 || !all[*i].2).collect();
         let t = self.t;
-        if self.work().is_some_and(|w| w.boards.len() != want.len() || w.boards.iter().zip(&want).any(|(s, q)| s.step != q.0 || s.of != q.1)) {
-            let news: Vec<Stand> = want.into_iter().zip(&all).map(|((step, of), (_, b))| { let (looks, loose) = self.boards.seen.get(&(of.0.clone(), of.1.clone())).map_or_else(|| (Arc::new(boxed(b)), Arc::default()), |r| (Arc::new(r.looks.clone()), r.loose.clone())); Stand { step, of, looks, loose } }).collect();
+        if self.work().is_some_and(|w| w.boards.len() != want.len() || w.boards.iter().zip(&want).any(|(s, q)| { let a = &all[q.0]; (s.part, s.step, s.circuit) != (a.0, a.1, a.2) || s.of != q.1 })) {
+            let news: Vec<Stand> = want.into_iter().map(|(i, of)| { let (part, step, circuit, b) = &all[i]; let (looks, loose) = self.boards.seen.get(&(of.0.clone(), of.1.clone())).map_or_else(|| (Arc::new(boxed(b)), Arc::default()), |r| (Arc::new(r.looks.clone()), r.loose.clone())); Stand { part: *part, step: *step, circuit: *circuit, of, looks, loose } }).collect();
             if let Some(w) = self.work_mut() { w.boards = news; w.dress(t); w.paint(t, true); }
             self.dirty = true;
         }
         if self.boards.next.is_some_and(|n| n > self.clock) { return; }
         self.boards.next = Some(self.clock + AGAIN);
         let beside = self.file.path.as_ref().and_then(|p| p.parent()).map(Path::to_path_buf);
-        for (_, b) in all {
+        for (_, _, _, b) in all {
             let (file, was) = (b.file.clone(), self.boards.now.get(&b.file).cloned());
             if !self.boards.reading.insert(file.clone()) { continue; }
             let (beside, keep) = (beside.clone(), self.homes.data.join("models"));
@@ -228,7 +275,7 @@ impl App {
                     a.boards.reading.remove(&file);
                     match (now, read) {
                         (None, _) => { if a.boards.lost.insert(file, None).is_none() { a.dirty = true; } }
-                        (Some(_), Some(Ok(r))) => { a.keep_board(&r); a.tell_news(); a.dirty = true; }
+                        (Some(_), Some(Ok(r))) => { a.keep_board(&r); a.circuits_follow(&r); a.tell_news(); a.dirty = true; }
                         (Some(n), Some(Err(e))) => { a.boards.now.insert(file.clone(), n); a.boards.lost.insert(file, Some(e)); a.dirty = true; }
                         (Some(_), None) => { if a.boards.lost.get(&file).is_some_and(Option::is_none) { a.boards.lost.remove(&file); a.dirty = true; } }
                     }
@@ -274,6 +321,7 @@ impl App {
         let what = changes(&c.board, &b, &Set::of(c, &w.vals).ok()?);
         (!what.none()).then_some(News { read, what })
     }
+    pub fn board_lost(&self, file: &str) -> Option<Option<String>> { self.boards.lost.get(file).cloned() }
     /// Why the board of a case shows as boxes, if its file cannot be read. The inner one is missing if the file is gone.
     pub fn lost_board(&self, step: u32) -> Option<Option<String>> { let c = self.work()?.case_of(step)?; self.boards.lost.get(&c.board.file).cloned() }
     pub fn board_notes(&self, step: u32) -> Vec<String> { self.work().and_then(|w| w.case_of(step)).and_then(|c| self.boards.seen.get(&(c.board.file.clone(), c.board.stamp.clone()))).map_or_else(Vec::new, |r| r.notes.clone()) }
@@ -322,4 +370,93 @@ fn found(file: &str, beside: Option<&Path>) -> Option<PathBuf> {
     let name = file.rsplit(['/', '\\']).next()?;
     let q = beside?.join(name);
     q.is_file().then_some(q)
+}
+
+/// Boards that are parts themselves.
+impl App {
+    /// Reads a board and makes a part of it. In an assembly it is put in at once.
+    pub fn bring_circuit(&mut self, p: PathBuf) {
+        let name = p.file_name().map_or(String::new(), |s| s.to_string_lossy().into_owned());
+        let hold = self.long(format!("Reading {name}"));
+        let keep = self.homes.data.join("models");
+        self.worker.later(move |_| {
+            let r = app_board::read(&p, Some(&keep));
+            move |a: &mut App| match r {
+                Ok(r) => {
+                    drop(hold);
+                    let r = Arc::new(r);
+                    a.keep_board(&r);
+                    a.put_circuit(&r);
+                }
+                Err(e) => a.tell(&format!("{name} cannot be read: {e}"), None),
+            }
+        });
+    }
+    fn put_circuit(&mut self, r: &Arc<Read>) {
+        let into = self.asm().and(self.here);
+        // one that is in the project already is not made twice
+        let there = self.works.iter().find(|w| w.part.circuits().any(|c| c.1.board.file == r.board.file)).map(|w| w.id);
+        if there.is_none() {
+            if self.tool().is_some() { self.leave_tool(true); }
+            if self.work().is_none_or(|w| !w.part.steps.is_empty() || w.asm.is_some()) { self.new_part(); }
+            let q = r.circuit();
+            if self.edit(|p| { p.name.clone_from(&q.board.name); p.material = app_doc::circuit::PLATE.into(); p.add(Does::Circuit(q)); Ok(()) }).is_ok() && let Some(w) = self.work_mut() { w.planes.clear(); w.own_view = true; }
+        } else if into.is_none() { self.go(there); }
+        let Some(id) = there.or(self.here) else { return };
+        if let Some(h) = into { self.go(Some(h)); self.insert(id); self.into_case(&r.board.file); }
+        if let Some(n) = r.notes.first() { self.tell(n, None); }
+    }
+    /// The picture that stands for a part of the project.
+    pub fn sign_of(&self, id: u32) -> &'static str { self.works.iter().find(|w| w.id == id).map_or("part", Work::sign) }
+    /// The boards of the cases in this project that are no part yet.
+    pub fn case_boards(&self) -> Vec<(String, PathBuf)> {
+        let mut l: Vec<(String, PathBuf)> = self.works.iter().flat_map(|w| w.cases().map(|c| (c.1.board.name.clone(), PathBuf::from(&c.1.board.file)))).filter(|b| !self.works.iter().any(|w| w.part.circuits().any(|c| Path::new(&c.1.board.file) == b.1))).collect();
+        l.sort();
+        l.dedup();
+        l
+    }
+    /// A board whose case stands in the same assembly goes where the case was made to hold it. It is the component that is picked.
+    fn into_case(&mut self, file: &str) {
+        let Some(a) = self.asm() else { return };
+        let Some(c) = a.comp() else { return };
+        let mech = &a.doc.mech;
+        let found = mech.components().iter().filter(|q| q.id != c).find_map(|q| {
+            let app_doc::assembly::Of::Part(p) = *a.doc.of(q.id) else { return None };
+            let w = self.works.iter().find(|w| w.id == p)?;
+            let step = w.cases().find(|k| k.1.board.file == file)?.0;
+            Some((q.id, w.fit_of(step)?.1))
+        });
+        let Some((case, f)) = found else { return };
+        let at = Transform::translation(Vec3::new(f.off[0], f.off[1], f.top)).then(&mech.world(case).transform());
+        let Some(at) = app_doc::app_joint::Place::from_transform(&at) else { return };
+        let ground = mech.component(case).is_some_and(|q| q.ground);
+        if let Some(a) = self.asm_mut() { a.fresh.retain(|q| *q != c); }
+        if self.asm_edit(|d| { d.mech.set_world(c, at).and_then(|()| d.mech.set_ground(c, ground)).map_err(|e| e.why) }).is_some() { self.tell("The board sits in its case, as the case was made for it", None); }
+    }
+    /// Boards that are parts take what is new in their file by themselves: nothing was set by hand on them.
+    fn circuits_follow(&mut self, r: &Arc<Read>) {
+        let old: Vec<(u32, u32, Arc<Board>)> = self.works.iter().flat_map(|w| w.part.circuits().filter(|c| c.1.board.file == r.board.file && c.1.board.stamp != r.board.stamp).map(|c| (w.id, c.0, c.1.board.clone()))).collect();
+        let clock = self.clock;
+        for (id, step, was) in old {
+            let mut q = r.circuit();
+            let mut b = (*q.board).clone();
+            app_case::keep_numbers(&mut b, &was);
+            let told = Circuit { board: Arc::new(Board { stamp: was.stamp.clone(), ..b.clone() }), rims: vec![] };
+            q.board = Arc::new(b);
+            let Some(w) = self.works.iter_mut().find(|w| w.id == id) else { continue };
+            // the file was only written again, or it moved
+            let same = *told.board == *was && w.part.step(step).is_some_and(|s| matches!(&s.does, Does::Circuit(c) if c.rims == q.rims));
+            let new = |p: &mut app_doc::Part| { if let Some(s) = p.step_mut(step) { s.does = Does::Circuit(q); } };
+            if same { new(&mut w.part); continue; }
+            let open = w.past.is_open();
+            w.past.begin(&w.mark());
+            new(&mut w.part);
+            w.changed();
+            if !open { let now = w.mark(); w.past.end(&now); }
+            self.file.touch(clock);
+            if self.here == Some(id) { self.ask(false); }
+            self.tell(&format!("{} was changed, and so it is here", was.name), None);
+        }
+        self.dirty = true;
+    }
 }

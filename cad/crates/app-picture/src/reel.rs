@@ -2,12 +2,14 @@
 use crate::apart::{Rough, Way, along, ways};
 use crate::film::RATE;
 use crate::letters::{Pen, Said};
+use crate::motion::Motion;
 use crate::{Stand, Thing, opening};
 use app_doc::Body as Name;
 use app_doc::pic::Pic;
-use app_doc::reel::{Cut, Eye, Pace, Scene, Style};
+use app_doc::reel::{Cut, Drive, Eye, Pace, Scene, Style};
 use kern_math::{Aabb3, Transform, Vec3};
 use std::f64::consts::TAU;
+use std::sync::Arc;
 
 /// How long one picture melts into another, and how long it takes out of nothing, in seconds.
 const MIX: f64 = 0.5;
@@ -17,7 +19,7 @@ const FULL: f64 = 0.84;
 
 /// What a film can say by itself about the part. All of it is measured, none of it made up.
 #[derive(Clone, Debug, Default, PartialEq)]
-pub struct Facts { pub name: String, /** How large it is, in words. */ pub size: String, /** Such as "Aluminium, 182 g". */ pub made: String, /** So many bodies. */ pub bodies: usize }
+pub struct Facts { pub name: String, /** How large it is, in words. */ pub size: String, /** Such as "Aluminium, 182 g". */ pub made: String, /** So many bodies. */ pub bodies: usize, /** How its joints move, and how long that takes in seconds. Nothing: they stand still. */ pub goes: Vec<Drive>, pub goes_for: f64 }
 
 /// The camera, against a point that it looks at.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -45,7 +47,7 @@ pub struct Frame {
 struct Group { name: Option<Name>, things: Vec<usize>, dots: Vec<Vec3>, middle: Vec3 }
 
 /// A film that is ready to be asked for its pictures.
-pub struct Plan { scenes: Vec<Scene>, aims: Vec<(Aim, Aim, f64)>, groups: Vec<Group>, ways: Vec<Way>, places: Vec<Transform>, lens: f64, middle: Vec3, out: bool, size: f64, wide: (u32, u32) }
+pub struct Plan { scenes: Vec<Scene>, aims: Vec<(Aim, Aim, f64)>, groups: Vec<Group>, ways: Vec<Way>, places: Vec<Transform>, motion: Arc<Motion>, lens: f64, middle: Vec3, out: bool, size: f64, wide: (u32, u32) }
 
 fn soft(x: f64) -> f64 { let x = x.clamp(0.0, 1.0); x * x * (3.0 - 2.0 * x) }
 fn swing(x: f64) -> f64 { let x = x.clamp(0.0, 1.0); x * x * x * (x * (6.0 * x - 15.0) + 10.0) }
@@ -64,7 +66,7 @@ pub fn ready(style: Style, f: &Facts) -> Vec<Scene> {
     let near = |turn, tilt, zoom| Eye { blur: 0.55, ..eye(turn, tilt, zoom) };
     let several = f.bodies > 1;
     let parts = if several { format!("{} parts", f.bodies) } else { String::new() };
-    match style {
+    let mut l = match style {
         Style::Launch => {
             let mut l = vec![
                 Scene { long: 3.2, from: near(-78.0, 13.0, 3.1), to: near(-60.0, 17.0, 2.7), pace: Pace::Even, cut: Cut::Fade, ..Scene::default() },
@@ -95,14 +97,24 @@ pub fn ready(style: Style, f: &Facts) -> Vec<Scene> {
             Scene { long: 2.6, from: eye(-90.0, 20.0, 1.0), to: eye(-54.0, 22.0, 1.0), title: f.name.clone(), say: f.size.clone(), apart: if several { [0.6, 0.0] } else { [0.0; 2] }, ..Scene::default() },
             Scene { long: 1.6, from: eye(-54.0, 22.0, 1.0), to: eye(-50.0, 22.0, 1.0), cut: Cut::On, title: f.name.clone(), say: f.size.clone(), ..Scene::default() },
         ],
+    };
+    // how it moves is shown once it has been seen whole, and it goes on from where the camera stands
+    if !f.goes.is_empty() && f.goes_for > 0.0 && let Some(i) = l.iter().position(|s| !s.title.is_empty()) && style != Style::Turntable {
+        let long = f.goes_for.clamp(1.0, 60.0);
+        let k = long / f.goes_for;
+        let to = l[i].to;
+        l.insert(i + 1, Scene { long, from: to, to: Eye { turn: to.turn + 14.0, ..to }, pace: Pace::Even, cut: Cut::On, drives: f.goes.iter().map(|d| Drive { from: d.from * k, until: d.until * k, ..*d }).collect(), ..Scene::default() });
     }
+    l
 }
 /// A film that goes round begins and ends without a break.
 fn round(l: &[Scene]) -> bool { matches!(l, [s] if s.turn.rem_euclid(360.0) == 0.0 && s.turn != 0.0 && s.cut != Cut::Fade) }
 
 impl Plan {
     /// `wide` is how large the film is, which decides where there is room for words.
-    pub fn new(things: &[Thing], pic: &Pic, facts: &Facts, wide: (u32, u32)) -> Self {
+    pub fn new(things: &[Thing], pic: &Pic, facts: &Facts, wide: (u32, u32)) -> Self { Self::moving(things, pic, facts, wide, Arc::default()) }
+    /// The same with joints that move, as [`Motion`] has worked it out for [`scenes`].
+    pub fn moving(things: &[Thing], pic: &Pic, facts: &Facts, wide: (u32, u32), motion: Arc<Motion>) -> Self {
         let scenes = scenes(pic, facts);
         let mut groups: Vec<Group> = vec![];
         for (i, t) in things.iter().enumerate() {
@@ -119,7 +131,7 @@ impl Plan {
         let all = Aabb3::from_points(groups.iter().flat_map(|g| g.dots.iter().copied()));
         let (middle, size) = if all.is_empty() { (Vec3::ZERO, 1.0) } else { (all.center(), (all.size().norm() / 2.0).max(1e-3)) };
         let out = pic.reel.out && pic.reel.style != Some(Style::Turntable) && !round(&scenes);
-        let mut p = Self { scenes, aims: vec![], groups, ways, places: things.iter().map(|t| t.place).collect(), lens: pic.lens, middle, out, size, wide };
+        let mut p = Self { scenes, aims: vec![], groups, ways, places: things.iter().map(|t| t.place).collect(), motion, lens: pic.lens, middle, out, size, wide };
         for i in 0..p.scenes.len() {
             let s = p.scenes[i].clone();
             let mut from = p.aim(i, 0.0, &s.from);
@@ -133,6 +145,8 @@ impl Plan {
         p
     }
     pub fn scenes(&self) -> &[Scene] { &self.scenes }
+    /// The scene whose joints cannot move as it says, and why.
+    pub fn trouble(&self) -> Option<&(usize, String)> { self.motion.trouble.as_ref() }
     /// In seconds.
     pub fn long(&self) -> f64 { self.scenes.iter().map(Scene::long).sum::<f64>().min(app_doc::reel::LONGEST) }
     pub fn pictures(&self) -> usize { (self.long() * f64::from(RATE)).round().max(1.0) as usize }
@@ -148,6 +162,7 @@ impl Plan {
     /// How far a group has been moved at a time of a scene.
     fn moved(&self, scene: usize, t: f64, g: usize) -> Transform {
         let mut out = Transform::IDENTITY;
+        if let Some(p) = self.groups[g].name.and_then(|n| self.motion.at(scene, t, self.scenes[scene].long(), n)) { out = p; }
         let Some(name) = self.groups[g].name else { return out };
         for (i, s) in self.scenes[..=scene].iter().enumerate() {
             for m in s.moves.iter().filter(|m| m.body == name) {

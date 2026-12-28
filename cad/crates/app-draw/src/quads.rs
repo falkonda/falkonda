@@ -6,7 +6,7 @@ use wgpu::*;
 pub struct Quads { pipe: RenderPipeline, layout: BindGroupLayout, globals: Buffer, list: Option<Buffer>, atlas: Texture, group: Option<(BindGroup, TextureView)>, none: TextureView, pics: Texture, photo: Texture, smooth: Sampler }
 
 /// Halves of halves, so that a small picture stays calm.
-const MIPS: u32 = 4;
+const MIPS: u32 = app_ui::scene::MIPS as u32;
 
 impl Quads {
     pub fn new(g: &Gpu, format: TextureFormat) -> Self {
@@ -62,14 +62,9 @@ impl Quads {
             self.pics = new;
             self.group = None;
         }
-        for (i, px) in atlas.pics.fresh.drain(..) {
-            let (mut px, mut w, mut h) = (px, w as usize, h as usize);
-            for m in 0..MIPS {
-                g.queue.write_texture(TexelCopyTextureInfo { texture: &self.pics, mip_level: m, origin: Origin3d { x: 0, y: 0, z: i }, aspect: TextureAspect::All }, &px, TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(w as u32 * 4), rows_per_image: None }, Extent3d { width: w as u32, height: h as u32, depth_or_array_layers: 1 });
-                let (a, b) = (w / 2, h / 2);
-                let mut next = vec![0u8; a * b * 4];
-                for y in 0..b { for x in 0..a { for c in 0..4 { let q = |x: usize, y: usize| px[(y * w + x) * 4 + c] as u32; next[(y * a + x) * 4 + c] = ((q(2 * x, 2 * y) + q(2 * x + 1, 2 * y) + q(2 * x, 2 * y + 1) + q(2 * x + 1, 2 * y + 1) + 2) / 4) as u8; } } }
-                (px, w, h) = (next, a, b);
+        for (i, p) in atlas.pics.fresh.drain(..) {
+            for (m, px) in p.0.iter().enumerate() {
+                g.queue.write_texture(TexelCopyTextureInfo { texture: &self.pics, mip_level: m as u32, origin: Origin3d { x: 0, y: 0, z: i }, aspect: TextureAspect::All }, px, TexelCopyBufferLayout { offset: 0, bytes_per_row: Some((w >> m) * 4), rows_per_image: None }, Extent3d { width: w >> m, height: h >> m, depth_or_array_layers: 1 });
             }
         }
     }

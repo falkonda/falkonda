@@ -4,6 +4,7 @@ use crate::app::App;
 use crate::going::Phase;
 use crate::num::Info;
 use crate::work::{Picked, Sel, Work, vec};
+use crate::worker::Shown;
 use app_doc::pic::{Coat, Ground, Light, Pic, Size, Skin, Spot, Tint};
 use app_doc::reel::Eye;
 use app_doc::steps::Kind;
@@ -18,6 +19,7 @@ use app_ui::el::Raw;
 use app_ui::geom::{Pt, Rect, rect};
 use app_ui::scene::{PIC, Photo};
 use kern_math::{Transform, Vec3};
+use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -131,15 +133,24 @@ impl Saving {
     }
 }
 
+/// A body that can stand in a picture.
+pub struct Model<'a> { pub shown: &'a Shown, pub name: Name, pub place: Transform, pub hide: bool, pub stuff: Stuff }
+impl Work {
+    /// Everything solid that is open: the bodies of a part, or all of them in an assembly.
+    pub fn models(&self) -> Vec<Model<'_>> {
+        if self.asm.is_some() { return self.models_asm(); }
+        self.shown.iter().enumerate().map(|(i, s)| Model { shown: s, name: s.solid.id, place: self.scene.items.get(i).map_or(Transform::IDENTITY, |q| q.place), hide: self.part.look(s.solid.id).hide, stuff: stuff(self, s.solid.id) }).collect()
+    }
+}
 /// What a body is made of in a picture, as long as nothing else is chosen.
-pub fn stuff(w: &Work, b: Name) -> Stuff {
-    if let Some(c) = w.part.look(b).rgb() { return Stuff::Paint(c.map(|v| f32::from(v) / 255.0)); }
+pub fn stuff(w: &Work, b: Name) -> Stuff { made_of(w.part.look(b).rgb(), w.part.material_of(b)) }
+pub fn made_of(color: Option<[u8; 3]>, kind: &str) -> Stuff {
+    if let Some(c) = color { return Stuff::Paint(c.map(|v| f32::from(v) / 255.0)); }
     let c = |skin, tint| Stuff::Coat(Coat { skin, tint });
-    match material(w.part.material_of(b)).finish { Finish::Aluminium => c(Skin::Blasted, Tint::Orange), Finish::Steel => c(Skin::Steel, Tint::Orange), Finish::White => c(Skin::Printed, Tint::White), Finish::Graphite => c(Skin::Matte, Tint::Grey) }
+    match material(kind).finish { Finish::Aluminium => c(Skin::Blasted, Tint::Orange), Finish::Steel => c(Skin::Steel, Tint::Orange), Finish::White => c(Skin::Printed, Tint::White), Finish::Graphite => c(Skin::Matte, Tint::Grey), Finish::Green => Stuff::Paint([0.10, 0.34, 0.23]) }
 }
 /// Bores, seats and what a drill made: kept free when the part is anodised.
-fn bare(w: &Work, body: usize) -> Vec<u32> {
-    let s = &w.shown[body];
+fn bare(s: &Shown) -> Vec<u32> {
     (0..s.seen.faces.len()).filter(|i| s.solid.faces.get(*i).is_some_and(|f| matches!(f.side, Side::Bore | Side::Tip | Side::Seat | Side::SeatFloor | Side::Sink)) || s.seen.faces[*i].hollow && crate::about::goes_round(&s.seen, *i)).map(|i| i as u32).collect()
 }
 
@@ -199,11 +210,12 @@ impl App {
         (self.menu, self.ring, self.find, self.sheet, self.export) = (None, None, None, None, None);
         self.dirty = true;
         if self.work().is_none() { self.tell("Open a part first", None); return; }
+        self.asm_settle();
         self.show_table(false);
         self.close_picture();
         let t = self.t;
         let Some(w) = self.work_mut() else { return };
-        if w.shown.iter().all(|s| w.part.look(s.solid.id).hide) { self.tell("There is nothing solid to take a picture of yet", None); return; }
+        if w.models().iter().all(|m| m.hide) { self.tell("There is nothing solid to take a picture of yet", None); return; }
         w.film = None;
         w.sel.clear();
         w.cut.open = false;
@@ -283,7 +295,7 @@ impl App {
         match self.pic_face() {
             Some((f, b)) if whole => self.pic_set(|p| { p.faces.retain(|k, _| k.step != b.step || *k != f); match c { Some(c) => { p.bodies.insert(b, c); } None => { p.bodies.remove(&b); } } }),
             Some((f, _)) => self.pic_set(|p| match c { Some(c) => { p.faces.remove(&f); p.faces.insert(f, c); } None => { p.faces.remove(&f); } }),
-            None => self.pic_set(|p| p.coat = c),
+            None => if !self.pic_these_on(c) { self.pic_set(|p| p.coat = c); },
         }
     }
     /// The face that is picked, and its body.
@@ -294,7 +306,7 @@ impl App {
         match self.pic_face() {
             Some((_, b)) if self.page()?.whole => p.bodies.get(&b).copied().or(p.coat),
             Some((f, b)) => p.faces.get(&f).copied().or_else(|| p.bodies.get(&b).copied()).or(p.coat),
-            None => p.coat,
+            None => self.pic_these().and_then(|l| p.bodies.get(l.first()?).copied()).or(p.coat),
         }
     }
 
@@ -341,6 +353,7 @@ impl App {
                 let (t, at) = (self.t, d.at);
                 // where the bodies stand in the film is not where the part has them
                 let parted = self.page().is_some_and(Page::parted);
+                if self.asm().is_some() { if !parted { self.pic_pick_comp(at); } return true; }
                 let Some(w) = self.work_mut() else { return true };
                 if parted { return true; }
                 let new = w.under(at, false, false).map(|u| Picked { what: u.what, at: Some(u.at) });
@@ -404,6 +417,7 @@ impl App {
     pub fn pic_escape(&mut self) -> bool {
         if self.page().is_none() { return false; }
         if self.page.as_mut().is_some_and(|p| p.hand.take().is_some()) { return true; }
+        if self.pic_let_go() { return true; }
         if self.work().is_some_and(|w| !w.sel.is_empty()) { self.pick_at(None, false); return true; }
         self.close_picture();
         true
@@ -438,29 +452,37 @@ impl App {
     fn pic_things(&mut self) {
         let Some(w) = self.work() else { return };
         let Some(p) = self.page() else { return };
-        let boards = w.stands();
-        let of: Vec<(u64, Transform, bool)> = w.shown.iter().enumerate().map(|(i, s)| (s.seen.mesh.id, w.scene.items.get(i).map_or(Transform::IDENTITY, |q| q.place), w.part.look(s.solid.id).hide)).chain(boards.iter().map(|b| (b.0.id, b.1, false))).collect();
+        let boards = if w.asm.is_some() { w.boards_of() } else { w.stands().into_iter().map(|(m, at, q)| (m, at, q, None)).collect() };
+        let models = w.models();
+        let of: Vec<(u64, Transform, bool)> = models.iter().map(|m| (m.shown.seen.mesh.id, m.place, m.hide)).chain(boards.iter().map(|b| (b.0.id, b.1, false))).collect();
         let same = p.of == of;
-        if same && p.things.iter().zip(w.shown.iter().filter(|s| !w.part.look(s.solid.id).hide)).all(|(t, s)| t.stuff == stuff(w, s.solid.id)) { return; }
-        let old = |id: u64| p.things.iter().find(|t| t.id == id);
+        if same && p.things.iter().zip(models.iter().filter(|m| !m.hide)).all(|(t, m)| t.stuff == m.stuff) { return; }
+        // what is there already is only put somewhere else; equal parts share their shape
+        let mut old: HashMap<u64, Thing> = p.things.iter().map(|t| (t.id, t.clone())).collect();
         let mut things = vec![];
-        for (i, s) in w.shown.iter().enumerate() {
-            if of[i].2 { continue; }
-            let stuff = stuff(w, s.solid.id);
-            if let Some(t) = old(of[i].0) { things.push(Thing { place: of[i].1, stuff, ..t.clone() }); continue; }
-            let m = &s.seen.mesh;
-            let Some(shape) = app_picture::shape(&m.v, &m.tri) else { continue };
-            things.push(Thing { id: m.id, shape, place: of[i].1, name: Some(s.solid.id), stuff, faces: s.solid.faces.clone(), bare: Arc::new(bare(w, i)), rough: Arc::new(Rough::of(&m.v, &m.tri)), hide: false });
+        for m in models.iter().filter(|m| !m.hide) {
+            let (mesh, solid) = (&m.shown.seen.mesh, &m.shown.solid);
+            let t = match old.get(&mesh.id) {
+                Some(t) => Thing { place: m.place, stuff: m.stuff, name: Some(m.name), ..t.clone() },
+                None => {
+                    let Some(shape) = app_picture::shape(&mesh.v, &mesh.tri) else { continue };
+                    let t = Thing { id: mesh.id, shape, place: m.place, name: Some(m.name), stuff: m.stuff, faces: solid.faces.clone(), bare: Arc::new(bare(m.shown)), rough: Arc::new(Rough::of(&mesh.v, &mesh.tri)), hide: false };
+                    old.insert(mesh.id, t.clone());
+                    t
+                }
+            };
+            things.push(t);
         }
-        for (m, place, q) in &boards {
+        for (m, place, q, name) in &boards {
             let stuff = Stuff::Plain(q.color, q.metal, q.rough);
-            if let Some(t) = old(m.id) { things.push(Thing { place: *place, stuff, ..t.clone() }); continue; }
-            if let Some(shape) = app_picture::shape(&m.v, &m.tri) { things.push(Thing { id: m.id, shape, place: *place, name: None, stuff, faces: Arc::default(), bare: Arc::default(), rough: Arc::new(Rough::of(&m.v, &m.tri)), hide: false }); }
+            if let Some(t) = old.get(&m.id) { things.push(Thing { place: *place, stuff, name: *name, ..t.clone() }); continue; }
+            if let Some(shape) = app_picture::shape(&m.v, &m.tri) { things.push(Thing { id: m.id, shape, place: *place, name: *name, stuff, faces: Arc::default(), bare: Arc::default(), rough: Arc::new(Rough::of(&m.v, &m.tri)), hide: false }); }
         }
         let mut points = vec![];
-        for (s, o) in w.shown.iter().zip(&of) { if !o.2 { let v = &s.seen.mesh.v; points.extend(v.iter().step_by(v.len() / 12_000 + 1).map(|c| o.1.point(Vec3::new(f64::from(c[0]), f64::from(c[1]), f64::from(c[2]))))); } }
+        let each = 12_000 * models.len().min(4) / models.len().max(1);
+        for m in models.iter().filter(|m| !m.hide) { let v = &m.shown.seen.mesh.v; points.extend(v.iter().step_by(v.len() / each.max(100) + 1).map(|c| m.place.point(Vec3::new(f64::from(c[0]), f64::from(c[1]), f64::from(c[2]))))); }
         let b = kern_math::Aabb3::from_points(points.iter().copied());
-        let few = w.shown.iter().map(|s| s.seen.mesh.tri.len()).sum::<usize>() < 600_000;
+        let few = models.iter().map(|m| m.shown.seen.mesh.tri.len()).sum::<usize>() < 600_000;
         let Some(p) = &mut self.page else { return };
         (p.size, p.points, p.things, p.of, p.few) = (if b.is_empty() { 1.0 } else { b.size().norm() / 2.0 }, points, things, of, few);
         p.told = None;

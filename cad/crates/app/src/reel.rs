@@ -34,7 +34,7 @@ pub const FILMS: [(Style, &str, &str); 5] = [
 
 /// What a scene shows, in a word or two.
 pub fn scene_name(s: &Scene) -> String {
-    if s.apart[1] > s.apart[0] { "Comes apart" } else if s.apart[1] < s.apart[0] { "Goes together" } else if s.turn != 0.0 { "Turns" } else if !s.moves.is_empty() { "Parts move" } else if s.from.zoom > 1.3 || s.to.zoom > 1.3 { "Near" } else if s.apart[0] > 0.0 { "In parts" } else if s.from.tilt > 50.0 { "From above" } else { "All of it" }.into()
+    if s.apart[1] > s.apart[0] { "Comes apart" } else if s.apart[1] < s.apart[0] { "Goes together" } else if s.turn != 0.0 { "Turns" } else if !s.moves.is_empty() || !s.drives.is_empty() { "Parts move" } else if s.from.zoom > 1.3 || s.to.zoom > 1.3 { "Near" } else if s.apart[0] > 0.0 { "In parts" } else if s.from.tilt > 50.0 { "From above" } else { "All of it" }.into()
 }
 
 impl Page {
@@ -48,6 +48,7 @@ impl Page {
 impl App {
     /// What the film says about the part by itself.
     pub fn reel_facts(&self) -> Facts {
+        if let Some(f) = self.facts_asm() { return f; }
         let Some(w) = self.work() else { return Facts::default() };
         let seen: Vec<_> = w.shown.iter().enumerate().filter(|(_, s)| !w.part.look(s.solid.id).hide).collect();
         let place = |i: usize| w.scene.items.get(i).map_or(Transform::IDENTITY, |q| q.place);
@@ -57,15 +58,15 @@ impl App {
         let g: Option<f64> = seen.iter().zip(&of).map(|((_, s), m)| Some(m.grams(s.solid.body.mass().ok()?.volume))).sum();
         let one = of.first().filter(|m| of.iter().all(|n| n.id == m.id)).map(|m| m.name);
         let made = match (one, g) { (Some(n), Some(g)) => format!("{n}, {}", grams(g)), (None, Some(g)) => grams(g), (Some(n), None) => n.into(), _ => String::new() };
-        Facts { name: w.part.name.clone(), size, made, bodies: seen.len() }
+        Facts { name: w.part.name.clone(), size, made, bodies: seen.len(), ..Facts::default() }
     }
     /// The film for the file or for the stage.
-    pub fn reel_plan(&self) -> Option<Plan> { let (p, pic) = (self.page()?, self.pic()?); (pic.film > 0 && !p.things.is_empty()).then(|| Plan::new(&p.things, pic, &self.reel_facts(), film::size(pic).0)) }
+    pub fn reel_plan(&self) -> Option<Plan> { let (p, pic) = (self.page()?, self.pic()?); if pic.film == 0 || p.things.is_empty() { return None; } self.plan_for(pic, &self.reel_facts(), film::size(pic).0) }
 
     /// Lets the film go on, and puts the camera where it is. True while it plays.
     pub fn reel_tick(&mut self) -> bool {
         let Some(pic) = self.pic().filter(|p| p.film > 0) else { if let Some(p) = &mut self.page && (p.reel.frame.is_some() || p.reel.plan.is_some()) { p.reel = Stands::default(); self.dirty = true; } return false };
-        let key = format!("{:?} {} {} {:?} {:?} {:?}", pic.reel, pic.film, pic.lens, film::size(pic).0, self.work().map(|w| &w.part.name), self.page().map(|p| p.things.iter().map(|t| (t.id, t.place)).collect::<Vec<_>>()));
+        let key = format!("{} {:?} {} {} {:?} {:?} {:?}", self.asm().and(self.work()).map_or(0, |w| w.no), pic.reel, pic.film, pic.lens, film::size(pic).0, self.work().map(|w| &w.part.name), self.page().map(|p| p.things.iter().map(|t| (t.id, t.place)).collect::<Vec<_>>()));
         if self.page().is_some_and(|p| p.reel.key != key || p.reel.plan.is_none()) {
             let plan = self.reel_plan().map(Arc::new);
             let Some(p) = &mut self.page else { return false };
@@ -197,19 +198,20 @@ impl App {
         self.focus = Some(app_ui::el::key("cmd"));
         true
     }
-    pub fn bodies_seen(&self) -> Vec<app_doc::Body> { self.work().map_or_else(Vec::new, |w| w.shown.iter().map(|s| s.solid.id).filter(|b| !w.part.look(*b).hide).collect()) }
+    pub fn bodies_seen(&self) -> Vec<app_doc::Body> { self.work().map_or_else(Vec::new, |w| w.models().iter().filter(|m| !m.hide).map(|m| m.name).collect()) }
     /// The scenes that the film has now, also while the page shows a picture. None as long as nobody has thought of a film.
     pub fn reel_scenes(&self) -> Vec<Scene> {
         let (Some(p), Some(pic)) = (self.page(), self.pic()) else { return vec![] };
         if pic.film == 0 && pic.reel == Reel::default() || p.things.is_empty() { return vec![]; }
         let pic = Pic { film: pic.film.max(6), ..pic.clone() };
-        Plan::new(&p.things, &pic, &self.reel_facts(), film::size(&pic).0).scenes().to_vec()
+        app_picture::reel::scenes(&pic, &self.reel_facts())
     }
     /// A film that stands still, for what a picture shows.
     fn still(&self, e: Eye) -> Option<Plan> {
         let (p, pic) = (self.page()?, self.pic()?);
         let reel = Reel { scenes: vec![Scene { from: e, to: e, ..Scene::default() }], out: false, ..Reel::default() };
-        (!p.things.is_empty()).then(|| Plan::new(&p.things, &Pic { reel, ..pic.clone() }, &self.reel_facts(), pic.points()))
+        if p.things.is_empty() { return None; }
+        self.plan_for(&Pic { reel, ..pic.clone() }, &self.reel_facts(), pic.points())
     }
     /// What a typed line has made of the pictures and the film.
     pub fn film_said(&mut self, c: app_film::Change) {

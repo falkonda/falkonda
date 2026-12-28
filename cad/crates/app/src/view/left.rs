@@ -26,6 +26,7 @@ pub fn panel(v: &mut V<'_>) -> El {
     if let Some(s) = &w.sketch { return crate::sketch::panel::left(v, w, s); }
     if let Some(p) = a.page() { return if p.script { super::script::films(v, w) } else { super::picture::left(v) }; }
     if a.paper().is_some() { return super::paper::left(v); }
+    if let Some(q) = &w.asm { return crate::asm::left::panel(v, q); }
     if a.script { return super::script::panel(v, w); }
     let mut e = col().id("left").scroll().pads(0.0, 0.0, 16.0, 0.0);
     e = e.kid(row().min_h(40.0).pads(6.0, 10.0, 6.0, 16.0).gap(2.0).kid(line("Steps", size(16.0).weight(600), t.ink).grow(1.0))
@@ -181,7 +182,8 @@ fn now_bar(t: T, now: usize, n: usize) -> El {
 fn bodies(v: &mut V<'_>, w: &Work) -> El {
     let (a, t) = (v.a, v.t);
     let mut e = section(t, false).pads(4.0, 8.0, 12.0, 8.0).kid(head(t, "Bodies").pads(8.0, 0.0, 4.0, 8.0));
-    for s in &w.shown {
+    // the parts on a board are told in its step, hundreds of lines help nobody here
+    for s in w.shown.iter().filter(|s| s.solid.id.piece == 0 || w.part.circuit(s.solid.id).is_none()) {
         let b = s.solid.id;
         let l = w.part.look(b);
         let on = w.sel.iter().any(|p| matches!(p.what, Sel::Body(q) if q == b));
@@ -269,7 +271,7 @@ impl App {
         let Some(s) = w.part.step(id) else { return };
         let i = w.part.index(id).unwrap_or(0) + 1;
         let is_now = w.part.now == i;
-        let (sk, file) = (matches!(s.does, Does::Sketch(_)), matches!(s.does, Does::File(_)));
+        let (sk, file) = (matches!(s.does, Does::Sketch(_)), matches!(s.does, Does::File(_) | Does::Circuit(_)));
         let mut l = vec![];
         if !file { l.push(entry(Some(if sk { "sketch" } else { "settings" }), if sk { "Open the sketch" } else { "Edit" }, act(move |a| a.edit_step(id))).key("Enter")); }
         if sk { l.push(entry(Some("extrude"), "Pull it up", act(|a| a.start("extrude"))).key("E")); }

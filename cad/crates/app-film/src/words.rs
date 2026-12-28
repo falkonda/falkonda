@@ -5,8 +5,11 @@
 //! end first, so that a mistake in its last line does not come after an hour of work.
 use app_doc::Body as Name;
 use app_doc::pic::{Coat, Ground, Light, Pic, Size, Skin, Tint};
-use app_doc::reel::{Cut, Eye, Move, Pace, Reel, Scene, Style};
-use kern_script::world::{Call, Datum, Given, Refusal, Thing, Words, World};
+use app_doc::reel::{Cut, Drive, Eye, Move, Pace, Reel, Scene, Style};
+use crate::joints::{Check, Join, Joints, KINDS};
+use app_doc::app_joint::Kind;
+pub use kern_script::world::Given;
+use kern_script::world::{Call, Datum, Refusal, Thing, Words, World};
 use std::sync::LazyLock;
 
 const SHARED: &str = "
@@ -15,15 +18,22 @@ light(name:str,power:num=,turn:num=,up:num=,wide:num=,warm:num=) +none
 ground(name:str) +none
 lens(mm:num,deep:num=) +none
 scene(long:num=,view:str|list=,to:str|list=,title:str=,say:str=,apart:num|list=,turn:num=,start:str=,blur:num|list=,even:bool=) +none
-animate(what:body|list,x:num=,y:num=,z:num=,deg:num=,axis:list=,at:list=,start:num=,end:num=) +none
 hide(*what:body|list) +none
 ";
-static WORDS: LazyLock<Words> = LazyLock::new(|| Words::new(&[], Box::leak(format!("{SHARED}
+static WORDS: LazyLock<Words> = LazyLock::new(|| Words::new(&[("joint", "a joint")], Box::leak(format!("{SHARED}
+animate(what:body|list|joint,x:num=,y:num=,z:num=,deg:num=,axis:list=,at:list=,start:num=,end:num=,to:num|list=) +none
+join(a:body|list,b:body|list,kind:str=,at:list=,axis:list=,min:num=,max:num=,pitch:num=,name:str=) +joint
+hold(*what:body|list) +none
+couple(a:joint,b:joint,ratio:num) +none
+drive(j:joint,to:num|list) +none
+clearance(j:joint,to:num|list=,gap:num=,steps:num=,what:body|list=) +none
+assembly(what:body|list,file:str,name:str=) +none
 film(what:body|list,file:str,style:str=,name:str=,size:str|list=,quality:str=) +none
 picture(what:body|list,file:str,view:str|list=,size:str|list=,quality:str=) +none
 ").into_boxed_str())));
 /// In the window the part is there already, and a button makes the file.
 static HERE: LazyLock<Words> = LazyLock::new(|| Words::new(&[], Box::leak(format!("{SHARED}
+animate(what:body|list,x:num=,y:num=,z:num=,deg:num=,axis:list=,at:list=,start:num=,end:num=) +none
 film(what:body|list=,file:str=,style:str=,name:str=,size:str|list=,quality:str=) +none
 picture(what:body|list=,file:str=,view:str|list=,size:str|list=,quality:str=) +none
 ").into_boxed_str())));
@@ -57,11 +67,16 @@ pub struct Job {
     pub name: String,
     /// A picture is taken from here. Nothing: it is a film.
     pub view: Option<Eye>,
+    /// In the scenes a joint is called by its place in this list.
+    pub joints: Joints,
 }
 
+/// An assembly that a script wants kept as a project of the app.
+#[derive(Clone, Debug)]
+pub struct Save { pub file: String, pub name: String, pub bodies: Vec<Given>, /** Body `i` is called step `i + 1` in it. */ pub pic: Pic, pub joints: Joints }
 /// What a script has said so far.
 #[derive(Default)]
-pub struct Studio { pic: Pic, /** Whether the script has chosen the light, and the ground. */ lit: [bool; 2], looks: Vec<(Given, Coat)>, scenes: Vec<Shot>, pub jobs: Vec<Job>, /** The words change an open part. */ here: Option<Here> }
+pub struct Studio { pic: Pic, /** Whether the script has chosen the light, and the ground. */ lit: [bool; 2], looks: Vec<(Given, Coat)>, scenes: Vec<Shot>, joints: Joints, pub jobs: Vec<Job>, pub saves: Vec<Save>, /** Distances that are wanted, and between which bodies. */ pub checks: Vec<(Check, Vec<Given>)>, /** The words change an open part. */ here: Option<Here> }
 /// What was said to an open part.
 #[derive(Default)]
 struct Here { /** So many scenes were there before. */ old: usize, cast: Option<Vec<Given>>, film: Option<bool>, eye: Option<Eye>, say: String }
@@ -84,6 +99,12 @@ fn point(c: &mut Call, k: &str) -> Said<Option<[f64; 3]>> {
 fn one<T: Copy>(list: &[(&str, T)], what: &str, s: &str) -> Said<T> {
     list.iter().find(|l| l.0.eq_ignore_ascii_case(s)).map(|l| l.1).ok_or_else(|| (format!("there is no {what} \"{s}\""), format!("use {}", list.iter().map(|l| format!("\"{}\"", l.0)).collect::<Vec<_>>().join(", "))))
 }
+/// When a movement begins and ends in its scene.
+fn span(c: &mut Call, long: f64) -> Said<(f64, f64)> {
+    let from = num(c, "start").map_or(Ok(0.0), |v| within(v, "start", 0.0, long))?;
+    let to = num(c, "end").map_or(Ok(long), |v| within(v, "end", 0.0, long))?;
+    if to <= from { no("it ends before it starts", "end= has to be later than start=") } else { Ok((from, to)) }
+}
 /// All bodies in it, each once.
 fn bodies(d: Datum, out: &mut Vec<Given>) {
     match d { Datum::Body(g) => if !out.iter().any(|o| o.id == g.id) { out.push(g); }, Datum::List(l) => l.into_iter().for_each(|d| bodies(d, out)), _ => {} }
@@ -94,8 +115,8 @@ fn what(c: &mut Call) -> Said<Vec<Given>> {
     if l.is_empty() { no("there is no body in it", c.usage()) } else { Ok(l) }
 }
 /// The place of a body among those of a film. One that was changed after it was given is known by its name.
-fn place(g: &Given, all: &[Given]) -> Option<usize> { all.iter().position(|a| a.id == g.id).or_else(|| g.name.is_some().then(|| all.iter().position(|a| a.name == g.name)).flatten()) }
-fn name(i: usize) -> Name { Name { step: i as u32 + 1, piece: 0 } }
+pub fn place(g: &Given, all: &[Given]) -> Option<usize> { all.iter().position(|a| a.id == g.id).or_else(|| g.name.is_some().then(|| all.iter().position(|a| a.name == g.name)).flatten()) }
+pub fn name(i: usize) -> Name { Name { step: i as u32 + 1, piece: 0 } }
 
 /// A surface by its name, `brushed aluminium` or only `brushed`, and for plastic a colour.
 pub fn coat(surface: &str, color: Option<&str>) -> Said<Coat> {
@@ -220,7 +241,25 @@ impl Studio {
         Ok(())
     }
     fn animate(&mut self, c: &mut Call) -> Said<()> {
-        let l = what(c)?;
+        // a joint goes somewhere, and takes along what hangs on it
+        if let Some(d) = c.take("what") { if let Datum::Thing(_) = d { return self.animate_joint(d, c); } let k = c; return self.animate_bodies(d, k); }
+        no("there is no body in it", c.usage())
+    }
+    fn animate_joint(&mut self, d: Datum, c: &mut Call) -> Said<()> {
+        let j = self.joint(Some(d))?;
+        for k in ["x", "y", "z", "deg"] { if c.take(k).is_some() { return no("a joint knows its way", "animate(j,to=90)"); } }
+        for k in ["axis", "at"] { if c.take(k).is_some() { return no("a joint has its axis from join", "animate(j,to=90)"); } }
+        let to = c.take("to").ok_or(("where does it go?".to_string(), "animate(j,to=90)".to_string())).and_then(|d| self.goal(j, d))?;
+        let Some(s) = self.scenes.last_mut() else { return no("there is no scene yet", "put scene(...) before it") };
+        let (from, until) = span(c, s.scene.long)?;
+        s.scene.drives.extend(to.iter().enumerate().map(|(k, to)| Drive { joint: j as u32, value: k as u32, to: *to, from, until }));
+        Ok(())
+    }
+    fn animate_bodies(&mut self, d: Datum, c: &mut Call) -> Said<()> {
+        let mut l = vec![];
+        bodies(d, &mut l);
+        if l.is_empty() { return no("there is no body in it", c.usage()); }
+        if c.take("to").is_some() { return no("to= is for joints", "say how far with x=, y= or z= in mm, or deg="); }
         let Some(s) = self.scenes.last_mut() else { return no("there is no scene yet", "put scene(...) before it") };
         let long = s.scene.long;
         let by = ["x", "y", "z"].map(|k| num(c, k).unwrap_or(0.0));
@@ -229,9 +268,7 @@ impl Studio {
         if turn == 0.0 && by == [0.0; 3] { return no("it goes nowhere", "say how far with x=, y= or z= in mm, or deg="); }
         if axis == Some([0.0; 3]) { return no("the axis has no direction", "axis=Z"); }
         let at = point(c, "at")?;
-        let from = num(c, "start").map_or(Ok(0.0), |v| within(v, "start", 0.0, long))?;
-        let to = num(c, "end").map_or(Ok(long), |v| within(v, "end", 0.0, long))?;
-        if to <= from { return no("it ends before it starts", "end= has to be later than start="); }
+        let (from, to) = span(c, long)?;
         s.moves.extend(l.into_iter().map(|g| (g, Move { body: Name { step: 0, piece: 0 }, from, to, by, turn, axis: axis.unwrap_or([0.0, 0.0, 1.0]), at })));
         Ok(())
     }
@@ -241,13 +278,62 @@ impl Studio {
         let file = text(c, "file").unwrap_or_default();
         let plain = !file.contains(['/', '\\']) && file.len() > end.len() + 1;
         if !plain || !file.to_lowercase().ends_with(&format!(".{end}")) { return no(format!("\"{file}\" is not a name for this file"), format!("such as \"part.{end}\", without a folder")); }
-        if self.jobs.iter().any(|j| j.file.eq_ignore_ascii_case(&file)) { return no(format!("{file} is made twice"), "give each file its own name"); }
+        if self.jobs.iter().map(|j| &j.file).chain(self.saves.iter().map(|s| &s.file)).any(|f| f.eq_ignore_ascii_case(&file)) { return no(format!("{file} is made twice"), "give each file its own name"); }
         let mut pic = self.pic.clone();
         format(c, &mut pic)?;
         for (g, coat) in &self.looks { if let Some(i) = place(g, &bodies) { pic.bodies.insert(name(i), *coat); } }
         let name = { let s = file[..file.len() - end.len() - 1].replace(['_', '-'], " "); let mut l = s.chars(); l.next().map(|f| f.to_uppercase().chain(l).collect()).unwrap_or_default() };
-        Ok(Job { file, bodies, pic, name, view: None })
+        Ok(Job { file, bodies, pic, name, view: None, joints: self.joints.clone() })
     }
+    // ---- joints ----
+    fn joint(&self, d: Option<Datum>) -> Said<usize> {
+        match d { Some(Datum::Thing(t)) if (t.id as usize) < self.joints.list.len() => Ok(t.id as usize), _ => no("this is not a joint", "j=join(arm,base,\"turns\")") }
+    }
+    fn join(&mut self, c: &mut Call) -> Said<Datum> {
+        let side = |c: &mut Call, k: &str| { let mut l = vec![]; if let Some(d) = c.take(k) { bodies(d, &mut l); } if l.is_empty() { no("there is no body in it", c.usage()) } else { Ok(l) } };
+        let (a, b) = (side(c, "a")?, side(c, "b")?);
+        if let Some(g) = a.iter().find(|g| b.iter().any(|h| h.id == g.id)) { return no(format!("{} is on both sides", g.name.as_deref().unwrap_or("a body")), "join(what_moves,what_stays,\"turns\")"); }
+        let mut kind = text(c, "kind").map_or(Ok(Kind::Rigid), |s| one(&KINDS, "joint", &s))?;
+        let pitch = num(c, "pitch");
+        if let Kind::Screw { pitch: p } = &mut kind { *p = pitch.ok_or(("a screw needs its pitch".to_string(), "pitch=0.7, for each turn in mm".to_string()))?; if *p == 0.0 { return no("the pitch is 0", "pitch=0.7, for each turn in mm"); } } else if pitch.is_some() { return no("only a screw has a pitch", "leave pitch= out, or kind \"screw\""); }
+        let (at, axis) = (point(c, "at")?, point(c, "axis")?);
+        if axis == Some([0.0; 3]) { return no("the axis has no direction", "axis=Z"); }
+        let (lo, hi) = (num(c, "min"), num(c, "max"));
+        if kind == Kind::Rigid && (lo.is_some() || hi.is_some() || axis.is_some()) { return no("a fixed joint does not move", "say how it moves: \"turns\", \"slides\", \"ball\", ..."); }
+        if lo.is_some_and(|v| v > 0.0) || hi.is_some_and(|v| v < 0.0) { return no("as the bodies stand is 0, and that has to be allowed", "min= at most 0, max= at least 0"); }
+        let called = |l: &[Given]| l[0].name.as_deref().unwrap_or("a body").to_string();
+        let name = text(c, "name").filter(|n| !n.trim().is_empty()).unwrap_or_else(|| format!("{} on {}", called(&a), called(&b)));
+        self.joints.list.push(Join { a, b, kind, at, axis, lo, hi, name });
+        Ok(Datum::Thing(Thing { kind: 0, id: self.joints.list.len() as u64 - 1 }))
+    }
+    /// The numbers that a joint goes to: one, or all that it has.
+    fn goal(&self, j: usize, d: Datum) -> Said<Vec<f64>> {
+        let q = &self.joints.list[j];
+        let l = match d { Datum::Num(v) => vec![v], d => nums(&d).unwrap_or_default() };
+        let most = q.kind.free();
+        if most == 0 { return no(format!("{} is fixed", q.name), "give it a kind that moves"); }
+        if l.is_empty() || l.len() > most { return no(format!("{} has {most} number{}", q.name, if most == 1 { "" } else { "s" }), if most == 1 { "to=45".to_string() } else { format!("to={}, in this order: {}", ["", "45", "[5,45]", "[5,5,45]"][most], q.kind.values().iter().map(|v| v.1).collect::<Vec<_>>().join(", ")) }); }
+        if let Some((v, lo, hi)) = l.first().map(|v| (*v, q.lo, q.hi)) { if lo.is_some_and(|l| v < l) || hi.is_some_and(|h| v > h) { return no(format!("{} only goes from {} to {}", q.name, lo.map_or("anywhere".into(), |v| v.to_string()), hi.map_or("anywhere".into(), |v| v.to_string())), "stay within min= and max= of the joint"); } }
+        if let Some(k) = self.joints.links.iter().find(|k| k.1 == j) { return no(format!("{} follows {}", q.name, self.joints.list[k.0].name), "move that one"); }
+        Ok(l)
+    }
+    fn clearance(&mut self, c: &mut Call) -> Said<()> {
+        let j = { let d = c.take("j"); self.joint(d)? };
+        let to = c.take("to").map(|d| self.goal(j, d)).transpose()?.unwrap_or_default();
+        if to.is_empty() && self.joints.list[j].kind.free() == 0 { return no(format!("{} is fixed", self.joints.list[j].name), "give it a kind that moves"); }
+        let gap = num(c, "gap").map(|v| within(v, "gap", 0.0, 20.0)).transpose()?;
+        let steps = num(c, "steps").map_or(Ok(60.0), |v| within(v, "steps", 2.0, 2000.0))?.round() as usize;
+        let mut l = vec![];
+        if let Some(d) = c.take("what") { bodies(d, &mut l); } else { for g in self.joints.list.iter().flat_map(|j| j.a.iter().chain(&j.b)).chain(&self.joints.held) { if place(g, &l).is_none() { l.push(g.clone()); } } }
+        self.checks.push((Check { joint: j, to, gap, steps, joints: self.joints.clone() }, l));
+        Ok(())
+    }
+    fn assembly(&mut self, c: &mut Call) -> Said<()> {
+        let j = self.job(c, "cad")?;
+        self.saves.push(Save { name: text(c, "name").unwrap_or(j.name), file: j.file, bodies: j.bodies, pic: j.pic, joints: j.joints });
+        Ok(())
+    }
+
     fn film(&mut self, c: &mut Call) -> Said<()> {
         let mut j = self.job(c, "mp4")?;
         if let Some(n) = text(c, "name") { j.name = n; }
@@ -306,6 +392,23 @@ impl World for Studio {
             "lens" => { self.pic.lens = within(num(&mut c, "mm").unwrap_or(50.0), "mm", 16.0, 300.0)?; self.pic.deep = num(&mut c, "deep").map_or(Ok(0.0), |v| within(v, "deep", 0.1, 10000.0))?; }
             "scene" => self.scene(&mut c)?,
             "animate" => self.animate(&mut c)?,
+            "join" => return self.join(&mut c),
+            "hold" => for d in std::mem::take(&mut c.rest) { bodies(d, &mut self.joints.held); },
+            "couple" => {
+                let (a, b) = { let (a, b) = (c.take("a"), c.take("b")); (self.joint(a)?, self.joint(b)?) };
+                let ratio = num(&mut c, "ratio").unwrap_or(1.0);
+                if a == b { return no("a joint cannot follow itself", "couple(j1,j2,ratio=-2)"); }
+                for j in [a, b] { if self.joints.list[j].kind.free() == 0 { return no(format!("{} is fixed", self.joints.list[j].name), "give it a kind that moves"); } }
+                if ratio == 0.0 { return no("the ratio is 0", "how far the second one goes when the first goes 1, below 0 for the other way"); }
+                self.joints.links.push((a, b, ratio));
+            }
+            "drive" => {
+                let j = { let d = c.take("j"); self.joint(d)? };
+                let to = c.take("to").map(|d| self.goal(j, d)).transpose()?.unwrap_or_default();
+                self.joints.set.push((j, to));
+            }
+            "clearance" => self.clearance(&mut c)?,
+            "assembly" => self.assembly(&mut c)?,
             "hide" => {
                 let mut l = vec![];
                 for d in std::mem::take(&mut c.rest) { bodies(d, &mut l); }
@@ -326,5 +429,5 @@ impl World for Studio {
         }
         Ok(Datum::None)
     }
-    fn show(&mut self, _: Thing, _: bool) -> String { String::new() }
+    fn show(&mut self, t: Thing, _: bool) -> String { self.joints.list.get(t.id as usize).map_or(String::new(), |j| j.name.clone()) }
 }

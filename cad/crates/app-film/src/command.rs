@@ -43,7 +43,7 @@ pub fn command(args: impl Iterator<Item = String>) -> Result<bool, String> {
         let opt = Options { limits: Limits::default(), cancel: Cancel::new(), export_dir: Some(out.clone()), inputs: inputs(&beside, &src), ..Options::default() };
         let mut runner = Runner::new(kern_occt::Occt);
         let mut ran = run(&mut runner, &src, &opt);
-        if ran.report.ok() && ran.jobs.is_empty() {
+        if ran.report.ok() && ran.jobs.is_empty() && ran.saves.is_empty() && !ran.checked {
             let all: Vec<&str> = ran.report.bodies.iter().map(|b| b.0.as_str()).collect();
             if all.is_empty() { print!("{}", ran.report); return Err("there is no body in the script to film".into()); }
             let stem = file.file_stem().map_or("part".into(), |s| s.to_string_lossy().into_owned());
@@ -55,6 +55,7 @@ pub fn command(args: impl Iterator<Item = String>) -> Result<bool, String> {
         if text != "ok\n" { print!("{text}"); }
         if !ran.report.ok() { return Ok(false); }
         std::fs::create_dir_all(&out).map_err(|e| format!("{}: {e}", out.display()))?;
+        for (f, p) in &ran.saves { let to = out.join(f); keep(&to, p.write().as_bytes())?; println!("{}", to.display()); }
         // it gets ready while the first picture is made
         app_picture::use_card(card && !look);
         for j in &ran.jobs {

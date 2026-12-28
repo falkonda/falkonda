@@ -68,5 +68,5 @@ With nothing chosen the right side shows weight, size and **Checks**. **Show** b
 - `S` opens a small search at the pointer, `Space` a ring of common tools.
 - Click a face or an edge and type a number to change it.
 - Click the right button on anything to see what fits it.
-- `V` hides a body, `N` brings what you picked close.
+- `V` hides one of several bodies. With nothing chosen it shows or hides the planes. `N` brings what you picked close.
 - `A` chooses the material, and with it weight and colour.

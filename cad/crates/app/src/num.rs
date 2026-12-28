@@ -14,7 +14,7 @@ use std::rc::Rc;
 
 /// Which number: one of the document, or one that belongs to a tool or a setting.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
-pub enum N { Doc(At), Own(&'static str) }
+pub enum N { Doc(At), Own(&'static str), /** One of an assembly. */ Asm(crate::asm::nums::ANum) }
 
 #[derive(Clone, Debug)]
 pub struct Info { pub value: f64, pub sign: &'static str, pub kind: Kind, pub min: f64, pub max: f64, /** A sum, if it is one. */ pub sum: Option<String>, /** The parameter behind it. */ pub drives: Option<String>, pub name: String }
@@ -51,7 +51,7 @@ impl App {
     pub fn info(&self, n: &N) -> Option<Info> {
         // the open sketch knows its own numbers, also those that are only tried out so far
         if let Some(id) = self.sk_num(n) { return self.sk_info(id); }
-        let at = match n { N::Doc(at) => at, N::Own(k) if k.starts_with("sk ") => return self.sk_own_info(k), N::Own(k) => return self.own_info(k) };
+        let at = match n { N::Asm(q) => return self.asm_info(*q), N::Doc(at) => at, N::Own(k) if k.starts_with("sk ") => return self.sk_own_info(k), N::Own(k) => return self.own_info(k) };
         let w = self.work()?;
         let value = self.vals_of(n)?.of(&w.part.text(at)?).unwrap_or(0.0);
         let sum = w.part.text(at).filter(|t| !plain(t));
@@ -76,6 +76,7 @@ impl App {
         match n {
             N::Own(k) if k.starts_with("sk ") => self.sk_own_set(k, v, None, done),
             N::Own(k) => { self.own_set(k, v); Ok(None) }
+            N::Asm(q) => { let r = self.asm_set(*q, v); if done { self.settle(); } r.map(|()| None) }
             N::Doc(at) => {
                 let at = at.clone();
                 let r = self.change(!done, |p| p.set_value(&at, v));
@@ -111,7 +112,7 @@ impl App {
                 if self.sk_is(&l.n) && let Err(e) = self.set_num(&l.n, l.value, true) { self.tell(&e, None); }
                 self.finish_number(&l.n, l.value);
             }
-            Phase::Stop => { if let Some(l) = self.live.take() { match l.n { N::Own(k) if !k.starts_with("sk ") => { self.own_set(k, l.first); self.settle(); } _ => if let Some(p) = l.was { self.give_back(p); } } } }
+            Phase::Stop => { if let Some(l) = self.live.take() { match l.n { N::Asm(_) => self.asm_back(), N::Own(k) if !k.starts_with("sk ") => { self.own_set(k, l.first); self.settle(); } _ => if let Some(p) = l.was { self.give_back(p); } } } }
         }
     }
     /// The hand let go. A parameter that others use as well is told.
@@ -189,13 +190,14 @@ impl App {
     fn put_typed(&mut self, n: &N, v: f64, text: &str) -> Result<(), String> {
         match n {
             N::Own(k) => { self.own_set(k, v); Ok(()) }
+            N::Asm(q) => self.asm_set(*q, v),
             N::Doc(at) if v < 0.0 && self.turns(n) => { let at = at.clone(); self.push_in(&at, v, text) }
             // a parameter stays behind the number when a plain number is typed
             N::Doc(at) => { let at = at.clone(); self.change(false, |p| if plain(text) { p.set_value(&at, v).map(|_| ()) } else { p.set_text(&at, text) }) }
         }
     }
     /// What was typed stays.
-    fn settle_typed(&mut self, t: &Typing, v: f64) { match &t.n { N::Doc(_) if plain(&t.now) && v >= 0.0 => self.finish_number(&t.n, v), N::Doc(_) => self.settle(), N::Own(k) => if k.starts_with("pic ") || k.starts_with("paper ") { self.settle(); } } }
+    fn settle_typed(&mut self, t: &Typing, v: f64) { match &t.n { N::Doc(_) if plain(&t.now) && v >= 0.0 => self.finish_number(&t.n, v), N::Doc(_) | N::Asm(_) => self.settle(), N::Own(k) => if k.starts_with("pic ") || k.starts_with("paper ") { self.settle(); } } }
 
     /// Typing is over. Unless it was called off, what stands there is taken if it works.
     pub fn typed(&mut self, keep: bool, enter: bool, text: Option<String>) {

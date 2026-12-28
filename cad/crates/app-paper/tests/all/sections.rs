@@ -86,7 +86,7 @@ fn pinned(whole: bool) -> Vec<Body> {
     let mut m = pull(&rounded(0.0, 0.0, 40.0, 30.0, 0.0), 20.0, &[hole(20.0, 15.0, 5.0, 20.0)], step());
     (m.id, m.part, m.name) = (7, 7, "Block".into());
     let mut p = placed(rod(5.0, 30.0), 8, Transform::translation(v3(20.0, 15.0, -5.0)));
-    (p.name, p.whole) = ("Pin".into(), whole);
+    (p.name, p.whole) = ("Pin".into(), Some(whole));
     vec![m, p]
 }
 

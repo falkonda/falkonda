@@ -11,6 +11,20 @@ A drawing tells a workshop everything it needs on paper: views, sizes, how exact
 
 `Esc` or **Back to the part** leaves the drawing. It is kept with the part.
 
+## Of an assembly
+
+Open the assembly and click **Drawing**. Falkonda cuts it open where one sees the most, gives every part a number in a circle, and writes the parts list with material, mass and how many there are. The numbers are the ones of the parts list in the window.
+
+An assembly of three or more different parts gets a second sheet, on which everything is **pulled apart**, so that parts inside show too, each with its number. A parts list of more than 16 rows gets sheets of its own, and has as many as it needs.
+
+- **View**, then **Pulled apart** adds such a sheet by hand. Click the view and switch **Pulled apart** off to put it together again.
+- With more than 25 different parts the numbers stand only on the sheet that is pulled apart, because they would cover the other views.
+- A file with many bodies that was opened as one part: click **Make an assembly of it** under **Check**. Equal bodies then share one row.
+- Move a part or change a joint, and the drawing follows.
+- Screws, pins, nuts and shafts are left whole in a section, because there is nothing to see inside of them. Click the section to change that: under **Cut open** each part has a switch.
+- **Check** also tells when no view shows a part that is in the list.
+- Only the sizes over everything are on it. The sizes to make a part stand on the drawing of that part.
+
 ## Change it
 
 - **Drag** a view or a size to move it. Views in line with each other stay in line.

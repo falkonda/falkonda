@@ -17,6 +17,7 @@ use app_ui::el::{Cursor, Put, Side, To, col, icon, rich, row, span, text};
 
 /// The number that says most about what is in hand: digits on the keyboard go there.
 pub fn driving(a: &App) -> Option<N> {
+    if a.asm().is_some() && a.tool().is_none() { return crate::asm::stage::driving(a); }
     let w = a.work()?;
     let main = |s: &Step| s.main().map(|k| doc(s.id, k)).or_else(|| matches!(s.does, Does::Move(_)).then(|| doc(s.id, Key::new("x"))));
     if let Some(t) = &w.tool { return if t.id == "section" { Some(N::Own("cut")) } else { main(w.part.step(t.step?)?) }; }
@@ -30,6 +31,7 @@ pub fn panel(v: &mut V<'_>) -> El {
     if w.tool.is_some() { return super::tool::card(v, w); }
     if a.page().is_some() { return super::picture::right(v, w); }
     if a.paper().is_some() { return super::paper::right(v); }
+    if let Some(q) = &w.asm { return crate::asm::right::panel(v, w, q); }
     let (list, foot): (Vec<El>, Option<El>) = match &w.sel[..] {
         [] if w.part.steps.is_empty() => (empty(t, w), None),
         [] => (part(v, w), None),
@@ -61,7 +63,7 @@ fn does(t: T, id: &'static str, name: &str) -> El { let q = table::tool(id); act
 fn list(t: T) -> El { col().pads(6.0, 7.0, 10.0, 7.0).line_top(t.line2) }
 
 /// One way to go on, with what comes of it.
-fn go(t: T, ic: &'static str, name: &str, say: &str, key: &str, does: Act) -> El {
+pub fn go(t: T, ic: &'static str, name: &str, say: &str, key: &str, does: Act) -> El {
     row().margin(0.0, -9.0, 0.0, -9.0).pad(9.0, 6.0).gap(11.0).round(R2).cursor(Cursor::Hand).click(does).hover(t.hover).press(t.press)
         .kid(icon(ic, 23.0).ink(t.ink2)).kid(col().grow(1.0).kid(line(name, mid(), t.ink)).kid(para(say, small(), t.ink3))).maybe((!key.is_empty()).then(|| keys(t, key)))
 }
@@ -93,8 +95,8 @@ fn material_row(t: T, key: &'static str, m: &str, b: Option<names::Body>) -> El 
 }
 
 /// Colours a body can have instead of the one of its material.
-const COLORS: [(&str, &str); 10] = [("White", "#f2f2f0"), ("Grey", "#8b9097"), ("Black", "#26282c"), ("Red", "#c8372d"), ("Orange", "#e07b28"), ("Yellow", "#e5bd35"), ("Green", "#3f9b57"), ("Teal", "#2f97a0"), ("Blue", "#2f67c4"), ("Violet", "#7a58b8")];
-fn color_name(c: &str) -> String { if c.is_empty() { "As the material".into() } else { COLORS.iter().find(|k| k.1 == c).map_or_else(|| c.to_uppercase(), |k| k.0.into()) } }
+pub const COLORS: [(&str, &str); 10] = [("White", "#f2f2f0"), ("Grey", "#8b9097"), ("Black", "#26282c"), ("Red", "#c8372d"), ("Orange", "#e07b28"), ("Yellow", "#e5bd35"), ("Green", "#3f9b57"), ("Teal", "#2f97a0"), ("Blue", "#2f67c4"), ("Violet", "#7a58b8")];
+pub fn color_name(c: &str) -> String { if c.is_empty() { "As the material".into() } else { COLORS.iter().find(|k| k.1 == c).map_or_else(|| c.to_uppercase(), |k| k.0.into()) } }
 fn color_row(t: T, w: &Work, b: names::Body) -> El {
     row().min_h(36.0).gap(8.0).justify(Put::Between).kid(line("Colour", body(), t.ink2)).kid(select(t, "color-body", Some(swatch_of(&w.part, b)), &color_name(&w.part.look(b).color), 30.0, move |a, k| a.color_menu(k, b)).max_w(196.0))
 }
@@ -122,7 +124,10 @@ fn part(v: &mut V<'_>, w: &Work) -> Vec<El> {
     }
     l.push(checks(t, w));
     if !w.shown.is_empty() {
-        l.push(section(t, false).kid(head(t, "Go on with")).kid(go(t, "export", "Export it", "For a printer, a workshop or another program", "Ctrl E", act(|a| a.open_export()))).kid(go(t, "drawing", "Drawing", "On paper for a workshop, with sizes and tolerances", "", act(|a| a.open_paper())).id("go-drawing")).kid(go(t, "image", "Picture", "A real picture or a turning video, for a page or a shop", "", act(|a| a.open_picture())).id("go-picture")).kid(go(t, "section", "Look inside", "Cut the view open, the part stays whole", "X", act(|a| a.start("section")))).kid(go(t, "measure", "Measure", "Point at one thing, then another", "I", act(|a| a.start("measure")))));
+        let id = w.id;
+        let many = w.shown.len();
+        let whole = (many > 1 && w.cases().next().is_none()).then(|| go(t, "asm", "Make an assembly of it", &format!("Each of the {many} bodies becomes a part that can move"), "", act(|a| a.assembly_of_bodies())).id("go-bodies"));
+        l.push(section(t, false).kid(head(t, "Go on with")).maybe(whole).kid(go(t, "export", "Export it", "For a printer, a workshop or another program", "Ctrl E", act(|a| a.open_export()))).kid(go(t, "drawing", "Drawing", "On paper for a workshop, with sizes and tolerances", "", act(|a| a.open_paper())).id("go-drawing")).kid(go(t, "asm", "Put it together with others", "An assembly: joints, movement, a parts list", "", act(move |a| a.new_assembly(Some(id)))).id("go-assembly")).kid(go(t, "image", "Picture", "A real picture or a turning video, for a page or a shop", "", act(|a| a.open_picture())).id("go-picture")).kid(go(t, "section", "Look inside", "Cut the view open, the part stays whole", "X", act(|a| a.start("section")))).kid(go(t, "measure", "Measure", "Point at one thing, then another", "I", act(|a| a.start("measure")))));
     }
     l
 }
@@ -225,7 +230,16 @@ fn step(v: &mut V<'_>, w: &Work, id: u32) -> (Vec<El>, Option<El>) {
         let fixes = w.mends.get(&id).cloned().unwrap_or_default();
         l.push(col().pads(0.0, 16.0, 10.0, 16.0).kid(note(t, Mood::Bad, &f.why, fixes.iter().take(4).map(|f| { let g = f.clone(); chip(t, None, &f.say, act(move |a| a.mend(&g))) }).collect())));
     }
-    if let Does::File(f) = &s.does {
+    if let Does::Circuit(c) = &s.does {
+        let b = &c.board;
+        let file = b.file.rsplit(['/', '\\']).next().unwrap_or_default().to_string();
+        let mut e = section(t, true).kid(kv(t, "File", value(t, file).shrink(1.0))).kid(kv(t, "Size", value(t, format!("{} × {} × {}", fmt(b.w, 1), fmt(b.d, 1), fmt(b.t, 2))))).kid(kv(t, "Parts on it", value(t, b.things.len().to_string()))).kid(kv(t, "Screw holes", value(t, b.pegs.len().to_string())));
+        e = e.kid(match v.a.board_lost(&b.file) {
+            Some(why) => note(t, Mood::Warn, &why.map_or_else(|| "Its file is not there any more. The board stays as it was, and its parts show as boxes.".to_string(), |w| format!("Its file cannot be read: {w}")), vec![]).margin(8.0, 0.0, 0.0, 0.0),
+            None => para("When the file is saved again, the board here follows by itself. For what runs into what, every part on it counts as a box.", small(), t.ink3).margin(5.0, 0.0, 0.0, 0.0),
+        });
+        l.push(e);
+    } else if let Does::File(f) = &s.does {
         let faces: usize = w.shown.iter().map(|x| x.solid.faces.iter().filter(|g| g.step == id).count()).sum();
         l.push(section(t, true).kid(kv(t, "File", value(t, f.name.clone()).shrink(1.0))).kid(kv(t, "Faces", value(t, wide(faces as f64)))).kid(para("One fixed shape. What you add goes on top of it.", small(), t.ink3).margin(5.0, 0.0, 0.0, 0.0)));
     } else { l.push(numbers(v, s)); }
@@ -233,6 +247,7 @@ fn step(v: &mut V<'_>, w: &Work, id: u32) -> (Vec<El>, Option<El>) {
     match &s.does {
         Does::Sketch(_) => { e = e.kid(action(t, "sketch", "Open the sketch", "Enter", act(move |a| a.edit_step(id)))).kid(does(t, "extrude", "Pull it up or cut with it")); }
         Does::File(_) => {}
+        Does::Circuit(c) => { let p = std::path::PathBuf::from(&c.board.file); e = e.kid(action(t, "case", "Make a case around it", "", act(move |a| a.bring_board(p.clone())))); }
         d => {
             e = e.kid(action(t, "settings", if matches!(d, Does::Round(_) | Does::Chamfer(_)) { "Add or take out edges" } else { "Edit" }, "Enter", act(move |a| a.edit_step(id))));
             if matches!(d, Does::Case(_)) { let on = w.open; e = e.kid(action(t, "case", if on { "Close the lid" } else { "Open the lid" }, "", act(|a| a.open_lid()))); }

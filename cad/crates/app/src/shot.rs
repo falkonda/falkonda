@@ -148,6 +148,7 @@ impl Script {
         let size = self.size;
         let name = crate::window::card_name(card(&mut self.draw, self.power)?);
         if self.f.app.card != name { self.f.app.card = name; self.f.app.dirty = true; self.rest()?; }
+        while self.f.waits() { self.rest()?; }
         let d = card(&mut self.draw, self.power)?;
         let px = self.f.picture(d, size)?;
         std::fs::write(to, png(&px, size.w, size.h).ok_or("no picture")?).map_err(|e| format!("{}: {e}", to.display()))

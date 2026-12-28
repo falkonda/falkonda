@@ -1,6 +1,7 @@
 //! Goes through the steps one after the other. Each takes the bodies as they are, changes them, and leaves behind what
 //! later steps may want to know: its sketch, its plane, the shapes it added or took away.
 mod case;
+mod circuit;
 
 use crate::fault::{Do, Fault, Mend, Stop, most, no, sentence};
 use crate::knows::{Caps, Knows, Lines, mark};
@@ -174,6 +175,7 @@ impl<'a> Run<'a> {
             Does::Move(m) => self.shift(s, m),
             Does::File(q) => self.file(s, q),
             Does::Case(c) => self.case(s, c),
+            Does::Circuit(q) => self.circuit(s, q),
         }
     }
 

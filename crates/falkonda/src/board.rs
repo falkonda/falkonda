@@ -51,8 +51,8 @@ impl Maker for Boards {
         if i == 1 { b.desk.app.run(Command::Bring); }
         Box::new(b)
     }
-    fn recent(&self) -> Vec<Old> {
-        ecad_app::recent::load().into_iter().map(|p| Old { name: stem(&p), when: changed(&p), path: p, guest: true }).collect()
+    fn recent(&self) -> Box<dyn FnOnce() -> Vec<Old> + Send> {
+        Box::new(|| ecad_app::recent::load().into_iter().map(|p| Old { name: stem(&p), when: changed(&p), path: p, guest: true }).collect())
     }
     fn forget(&mut self, p: &Path) { ecad_app::recent::forget(p); }
     fn portrait(&self) -> Option<Portrait> {

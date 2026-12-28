@@ -188,7 +188,7 @@ impl App {
         if self.see_drawer(|d, _| d.fields.get(n).is_some_and(|f| f.lock == lock)) == Some(false) { self.with_drawer(|d, c| { d.fields[n].lock = lock; d.again(c); }); }
     }
     /// A number that belongs to the open sketch: one of its sizes, one that a tool shows, or one that nothing holds yet.
-    pub fn sk_is(&self, n: &N) -> bool { self.session().is_some() && match n { N::Own(k) => k.starts_with("sk "), N::Doc(_) => self.sk_num(n).is_some() } }
+    pub fn sk_is(&self, n: &N) -> bool { self.session().is_some() && match n { N::Own(k) => k.starts_with("sk "), N::Asm(_) => false, N::Doc(_) => self.sk_num(n).is_some() } }
     /// Typing in such a number is over.
     pub fn sk_left(&mut self, t: Typing, keep: bool, enter: bool) {
         self.dirty = true;

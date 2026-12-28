@@ -223,7 +223,7 @@ fn fields(v: &mut V<'_>, w: &Work, s: &Step) -> El {
         Does::Move(m) => { let on = m.copy; e = e.kid(slot(v, w, d, Slot::Bodies, "Bodies")).kid(col().h(8.0)).kid(num("x")).kid(num("y")).kid(num("z")).kid(slot(v, w, d, Slot::Dir, "Axis")).kid(num("turn").margin(6.0, 0.0, 0.0, 0.0)).kid(switch(t, "Leave a copy", on, set(move |d| if let Does::Move(m) = d { m.copy = !on; }))); }
         Does::Plane(_) => e = e.kid(slot(v, w, d, Slot::From, "From")).kid(main("d", None)).kid(slot(v, w, d, Slot::Dir, "Axis")).kid(num("angle").margin(6.0, 0.0, 0.0, 0.0)),
         Does::Case(c) => e = super::case::fields(v, w, s, c),
-        Does::Sketch(_) | Does::File(_) => {}
+        Does::Sketch(_) | Does::File(_) | Does::Circuit(_) => {}
     }
     e
 }

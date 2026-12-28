@@ -34,7 +34,7 @@ pub fn bar(v: &mut V<'_>) -> El {
     let mut tabs = row().gap(4.0).shrink(1.0).clip().pads(2.0, 1.0, 2.0, 1.0);
     for id in &a.tabs { if let Some(w) = a.works.iter().find(|w| w.id == *id) { tabs = tabs.kid(tab(v, w)); } }
     for s in &a.guests.seats { tabs = tabs.kid(guest_tab(v, s)); }
-    left = left.kid(tabs).kid(ib(t, "plus", false, act(|a| a.new_part())).tip("New part", "Ctrl N", ""));
+    left = left.kid(tabs).kid(ib(t, "plus", false, act(|a| a.new_menu())).id("new").tip("New", "", "A part, or an assembly of parts"));
     let find = row().id("find").w(300.0).h(32.0).shrink(1.0).pads(0.0, 9.0, 0.0, 10.0).gap(8.0).round(R2).fill(t.well).hover_ring(0.5, t.line).cursor(Cursor::Text).click(act(|a| a.find_here()))
         .kid(icon("search", 17.0).ink(t.ink3)).kid(line("Find or do anything", body(), t.ink3).grow(1.0)).kid(keys(t, "Ctrl K"));
     let mut right = row().even().gap(6.0).justify(Put::End).maybe(new);
@@ -65,7 +65,7 @@ fn tab(v: &V<'_>, w: &Work) -> El {
     let id = w.id;
     let ink = if on { t.ink } else { t.ink2 };
     let e = row().id(("tab", id)).h(32.0).min_w(40.0).max_w(230.0).shrink(1.0).pads(0.0, 30.0, 0.0, 9.0).gap(7.0).round(R2).cursor(Cursor::Hand).ink(ink).click(act(move |a| a.go(Some(id))))
-        .kid(icon("part", 18.0)).kid(text(w.part.name.clone(), if on { bold() } else { body() }).shrink(1.0))
+        .kid(icon(w.sign(), 18.0)).kid(text(w.part.name.clone(), if on { bold() } else { body() }).shrink(1.0))
         .kid(ib_of(t, "close", 24.0, 14.0, false, act(move |a| a.close_tab(Some(id)))).abs(None, Some(4.0), Some(3.0), None).tip("Close", if on { "Ctrl W" } else { "" }, "It stays in the project"));
     if on { e.fill(t.field).ring(0.5, t.line) } else { e.hover(t.hover).press(t.press) }
 }
@@ -96,6 +96,7 @@ pub fn strip(v: &mut V<'_>) -> El {
     if let Some(s) = &w.sketch { return crate::sketch::view::strip(v, s, r, &tool, &rule); }
     if a.page().is_some() { return super::picture::strip(v, r, &tool, &rule); }
     if a.paper().is_some() { return super::paper::strip(v, r, &tool, &rule); }
+    if w.asm.is_some() { return crate::asm::stage::strip(v, r, &tool, &rule); }
     let open = w.tool.as_ref().map(|t| t.id);
     // what fits, from the most used tool to the least used
     let wide = |v: &mut V<'_>, id: &str| (v.wide(table::tool(id).name, size(13.0)) + 12.0).max(52.0) + 1.0;
@@ -128,11 +129,11 @@ impl App {
     pub fn part_menu(&mut self, k: u64) {
         let Some(w) = self.work() else { return };
         let id = w.id;
-        let mut l = vec![entry(Some("text"), "Rename", act(|a| a.rename(Named::Part))).key("F2"), entry(Some("copy"), "Make a copy", act(|a| a.copy_part())), entry(Some("import"), "Bring a file into this part", act(|a| a.open_dialog())).key("Ctrl O"), divider(),
+        let mut l = vec![entry(Some("text"), "Rename", act(|a| a.rename(Named::Part))).key("F2"), entry(Some("copy"), "Make a copy", act(|a| a.copy_part())), entry(Some("import"), if w.asm.is_some() { "Insert a file as a part" } else { "Bring a file into this part" }, act(|a| a.open_dialog())).key("Ctrl O"), divider(),
             entry(Some("folder"), "Save it elsewhere", act(|a| a.save_as())).key("Ctrl Shift S")];
         let old = self.versions();
         l.push(entry(Some("history"), "Versions", act(move |a| a.versions_menu(k))).off(old.is_empty()).hint(if old.is_empty() { "None yet" } else { "" }));
-        if self.works.len() > 1 { l.push(divider()); l.push(entry(Some("trash"), "Delete this part", act(move |a| a.delete_part(id)))); }
+        if self.works.len() > 1 { l.push(divider()); l.push(entry(Some("trash"), if w.asm.is_some() { "Delete this assembly" } else { "Delete this part" }, act(move |a| a.delete_part(id)))); }
         self.open_menu(To::Key(k), Side::Below, l);
     }
     pub fn versions_menu(&mut self, k: u64) {
@@ -163,6 +164,7 @@ fn hint_line(a: &App, w: &Work) -> String {
     if let Some(s) = &w.sketch { return crate::sketch::view::hint(a, w, s); }
     if a.page().is_some() && a.live.is_none() { return super::picture::hint(a); }
     if a.paper().is_some() && a.live.is_none() { return super::paper::hint(a); }
+    if w.asm.is_some() && w.tool.is_none() && a.live.is_none() { return crate::asm::stage::hint(a); }
     if let Some(l) = &a.live { return if l.moving { "**Pull away** for finer steps, **Esc** puts it back".into() } else { "**Up and down** one step, **Shift** ten, **Alt** a tenth".into() }; }
     if a.held.is_some() { return "**Move away** from the line for finer steps, **Esc** puts it back".into(); }
     if let Some(t) = &w.tool { return match t.id { "case" => "**Point** at a line in the card to see where it is, **click** an opening to give it its own room, **Enter** when done".into(), "hole" => "**Click** where the hole should be, **drag** one to move it, **Alt** for free places, **Enter** when done".into(), "measure" => "**Point** at one thing, then another".into(), "section" => "**Drag the arrow** to move the cut. You can pick, measure and edit inside it".into(), "extrude" if t.step.is_none() => "**Click** a drawn shape, or **press and drag** on a flat face".into(), "sketch" => "**Click** a plane or a flat face, or press **1**, **2**, **3**".into(), _ => format!("{}, **Enter** when done, **Esc** to leave", crate::tools::wants(t.slot)) }; }

@@ -5,7 +5,7 @@ use std::time::Instant;
 
 fn main() {
     let all = Project::read(include_str!("../../app-doc/assets/upper-link.cad")).unwrap();
-    let What::Part(p) = &all.items[0].what;
+    let What::Part(p) = &all.items[0].what else { return };
     let eng = Engine::default();
     let ms = |t: Instant| t.elapsed().as_secs_f64() * 1e3;
     let b = eng.build(p, &Order::default()).unwrap();

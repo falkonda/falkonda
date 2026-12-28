@@ -1,0 +1,121 @@
+//! What floats above the stage of an assembly, and the strip of tools for it.
+use super::On;
+use super::nums::{ANum, n};
+use crate::app::*;
+use crate::kit::*;
+
+use crate::theme::*;
+use crate::view::V;
+use crate::view::marks::{Ink, Plate};
+use crate::view::stage::tag;
+use app_doc::app_joint::{Connector, Kind, Unit};
+use app_ui::el::{Cursor, Drag, Phase, Put, Side, To, col, draw, key, row, text};
+use app_ui::geom::{Color, Pt, pt, rect};
+use kern_math::Vec3;
+
+pub fn overlay(v: &mut V<'_>, plate: &mut Plate) {
+    let (a, t) = (v.a, v.t);
+    let Some(w) = a.work() else { return };
+    let Some(q) = &w.asm else { return };
+    let mech = &q.doc.mech;
+    let at = |c: &Connector| mech.connector_frame(c).map(|f| (f.origin(), f.z()));
+    let size = w.scene.bounds().size().norm().max(1.0);
+    let ring = |o: Vec3, z: Vec3, r: f64| -> Vec<Pt> { let x = z.any_perp().unwrap_or(Vec3::X); let y = z.cross(x); (0..=40).map(|i| { let a = f64::from(i) / 40.0 * std::f64::consts::TAU; w.seen_at(o + x * (r * a.cos()) + y * (r * a.sin())) }).collect() };
+    let arrow = |plate: &mut Plate, o: Vec3, z: Vec3, c: Color| { let (p, k) = (w.seen_at(o), w.seen_at(o + z * (size * 0.06))); plate.line(vec![p, k], 2.0, c, false); };
+    if let Some(j) = &q.joining {
+        for c in &j.near { if let Some((o, _)) = at(c) { plate.inks.push(Ink::Dot(w.seen_at(o), 3.5, t.ink2)); } }
+        if let Some((o, z)) = j.first.as_ref().and_then(|h| at(&h.at)) { arrow(plate, o, z, t.blue); plate.line(ring(o, z, size * 0.018), 2.0, t.blue, false); plate.inks.push(Ink::Dot(w.seen_at(o), 5.0, t.blue)); }
+        if let Some((o, z)) = j.hot.as_ref().and_then(|h| at(&h.at)) {
+            arrow(plate, o, z, t.orange);
+            plate.line(ring(o, z, size * 0.018), 2.0, t.orange, false);
+            plate.inks.push(Ink::Dot(w.seen_at(o), 5.0, t.orange));
+            if let Some((f, _)) = j.first.as_ref().and_then(|h| at(&h.at)) { plate.line(vec![w.seen_at(f), w.seen_at(o)], 1.25, t.orange, true); }
+            if !j.say.is_empty() { tag(v, plate, a.at.unwrap_or(plate.room.mid()) + pt(20.0, 24.0), &j.say); }
+        }
+        return;
+    }
+    // the axis of a joint that is picked or pointed at
+    if let Some(On::Joint(id)) = q.hot.or(if let [s] = q.sel[..] { Some(s) } else { None }) && q.apart <= 0.0 && let Some(j) = mech.joint(id) && let Some((o, z)) = at(&j.a) {
+        let far = size * 0.12;
+        if j.kind != Kind::Ball && j.kind != Kind::Rigid { plate.line(vec![w.seen_at(o - z * far), w.seen_at(o + z * far)], 1.5, t.teal, true); }
+        if j.kind.values().first().is_some_and(|k| k.0 == Unit::Degrees) { plate.line(ring(o, z, size * 0.03), 2.0, t.teal, false); }
+        plate.inks.push(Ink::Dot(w.seen_at(o), 4.5, t.teal));
+    }
+    if q.comps().len() == 2 && let Some(g) = &q.check.gap && q.apart <= 0.0 && g.mm > 1e-3 && q.check.done {
+        let (p, k) = (w.seen_at(g.from), w.seen_at(g.to));
+        plate.line(vec![p, k], 1.5, t.orange, false);
+        plate.inks.push(Ink::Dot(p, 3.0, t.orange));
+        plate.inks.push(Ink::Dot(k, 3.0, t.orange));
+        tag(v, plate, (p + k) * 0.5 + pt(12.0, 10.0), &format!("{} mm", fmt(g.mm, 2)));
+    }
+    // what holds a part back while it is pulled
+    if let Some(p) = &q.pull && p.moved {
+        let by = a.at.unwrap_or(plate.room.mid()) + pt(20.0, 24.0);
+        if let Some((x, y)) = p.held { let c = q.pieces.get(if q.pieces.get(x).is_some_and(|q| q.comp == p.comp) { y } else { x }).map(|p| p.comp); tag(v, plate, by, &format!("Stops at {}", c.map_or(String::new(), |c| q.name(c)))); }
+        else if let Some(s) = p.stops.first() { tag(v, plate, by, &format!("{} goes no further", q.joint_name(s.joint))); }
+    }
+}
+
+/// Bars at the foot of the stage: how far everything is pulled apart, and a movement that runs.
+pub fn bars(v: &mut V<'_>) -> Option<El> {
+    let (a, t) = (v.a, v.t);
+    let q = a.asm()?;
+    let bar = |e: El| row().abs(Some(0.0), None, Some(0.0), Some(16.0)).justify(Put::Center).through().kid(e.h(42.0).pad(12.0, 0.0).gap(12.0).round(R3).floats(t).solid());
+    if let Some(p) = &q.play {
+        let f = (p.at / p.track.seconds().max(1e-9)) as f32;
+        return Some(bar(row().kid(line(p.name.clone(), mid(), t.ink)).kid(draw(move |b, n| { let y = n.r.mid().y; b.fill(rect(n.r.x, y - 1.5, n.r.w, 3.0), 1.5, t.line); b.fill(rect(n.r.x, y - 1.5, n.r.w * f.clamp(0.0, 1.0), 3.0), 1.5, t.blue); }).size(180.0, 24.0)).kid(btn(t, Some("halt"), "Stop", Look::Quiet, act(|a| { a.asm_halt(); })))));
+    }
+    if q.explode {
+        let f = q.apart as f32;
+        let e = draw(move |b, n| { let (x0, x1, y) = (n.r.x + 8.0, n.r.right() - 8.0, n.r.mid().y); let x = x0 + (x1 - x0) * f; b.fill(rect(x0, y - 1.5, x1 - x0, 3.0), 1.5, t.line); b.fill(rect(x0, y - 1.5, x - x0, 3.0), 1.5, t.blue); b.panel(rect(x - 7.0, y - 7.0, 14.0, 14.0), 7.0, t.field, 1.5, t.blue); })
+            .id("apart").size(220.0, 26.0).cursor(Cursor::Slide).drag(|d: Drag| Some(act(move |a| if d.phase == Phase::Move { let f = f64::from((d.at.x - d.r.x - 8.0) / (d.r.w - 16.0)); a.pull_apart(f); })));
+        return Some(bar(row().kid(line("Pulled apart", mid(), t.ink)).kid(e).kid(btn(t, None, "Together", Look::Quiet, act(|a| a.explode())))));
+    }
+    if q.joining.is_some() { return Some(row().abs(Some(0.0), None, Some(0.0), Some(16.0)).justify(Put::Center).through().kid(row().h(38.0).pad(14.0, 0.0).round(R3).floats(t).through().kid(line(if q.joining.as_ref().is_some_and(|j| j.first.is_some()) { "Now click where it belongs on the other part" } else { "Click a hole, a shaft, a face or an edge" }, mid(), t.ink)))); }
+    if q.doc.mech.components().is_empty() { return Some(row().cover().justify(Put::Center).align(Put::Center).through().kid(col().align(Put::Center).gap(10.0).through().kid(text("Put parts together here", size(20.0).weight(600)).ink(t.ink)).kid(text("Insert the first part. It stands on the ground, and all others are joined to it.", body()).ink(t.ink2)).kid(btn(t, Some("insert"), "Insert a part", Look::Main, act(|a| a.insert_menu(To::Key(key("first-insert")), Side::Below))).id("first-insert").margin(6.0, 0.0, 0.0, 0.0)))); }
+    if a.shapes_busy() > 0 && q.missing > 0 { return Some(bar(row().kid(line("Building the parts", body(), t.ink2)))); }
+    None
+}
+
+type Tool<'a> = &'a dyn Fn(&'static str, String, bool, Act) -> El;
+pub fn strip(v: &mut V<'_>, mut r: El, tool: Tool<'_>, rule: &dyn Fn() -> El) -> El {
+    let a = v.a;
+    let Some(q) = a.asm() else { return r };
+    let many = q.doc.mech.components().len() > 1;
+    let runs = q.play.as_ref().is_some_and(|p| p.round);
+    let put = |r: El, ic: &'static str, name: &'static str, key: &'static str, say: &'static str, on: bool, ok: bool, does: Act| r.kid(off(tool(ic, name.into(), on, does), !ok).id(("tool", name)).tip(name, key, say));
+    r = put(r, "insert", "Insert", "I", "A part of this project, a new one, or a file\nAlso known as Component, Place", false, true, act(|a| a.insert_menu(To::Key(key(("tool", "Insert"))), Side::Below)));
+    r = r.kid(rule());
+    r = put(r, "joint", "Joint", "J", "Holds two parts together and says how they move\nAlso known as Mate, Constraint", q.joining.is_some(), many, act(|a| a.join_start()));
+    r = put(r, "group", "Group", "G", "Puts what is picked together\nAlso known as Subassembly", false, !q.comps().is_empty(), act(|a| a.group()));
+    r = put(r, "pin", "Ground", "", "What is picked never moves\nAlso known as Fix", q.comp().and_then(|c| q.doc.mech.component(c)).is_some_and(|c| c.ground), q.comp().is_some(), act(|a| if let Some(c) = a.asm().and_then(|q| q.comp()) { let on = a.mech().and_then(|m| m.component(c)).is_some_and(|c| c.ground); a.fix_comp(c, !on); }));
+    r = r.kid(rule());
+    let joints = !q.doc.mech.joints().is_empty();
+    r = put(r, "play", "Play", "Space", "Goes from pose to pose. Keep some poses on the left first", runs, q.doc.poses.len() > 1 || runs, act(|a| a.play_poses()));
+    r = put(r, "onit", "Start pose", "", "All joints go back to where they begin", false, joints, act(|a| a.start_pose()));
+    r = put(r, "halt", "Stop at contact", "", "Parts you drag stop where they run into another", q.stop, many, act(|a| if let Some(q) = a.asm_mut() { q.stop = !q.stop; }));
+    r = r.kid(rule());
+    r = put(r, "section", "Section", "X", "Cut the view open", a.work().is_some_and(|w| w.cut.open), many || !q.pieces.is_empty(), act(|a| a.start("section")));
+    r = put(r, "explode", "Pull apart", "", "Shows how it goes together\nAlso known as Exploded view", q.explode, many, act(|a| a.explode()));
+    r = put(r, "list", "Parts list", "", "How many of each, with material and mass\nAlso known as Bill of materials, BOM", q.list, !q.doc.comps.is_empty(), act(|a| { let on = a.asm().is_some_and(|q| q.list); a.show_list(!on); }));
+    r = put(r, "drawing", "Drawing", "", "On paper, with a parts list and a number at each part\nAlso known as Assembly drawing, blueprint", false, !q.pieces.is_empty(), act(|a| a.open_paper()));
+    r = put(r, "image", "Picture", "", "A real picture, or a video in which the joints move\nAlso known as Rendering", false, !q.pieces.is_empty(), act(|a| a.open_picture()));
+    r
+}
+
+pub fn hint(a: &App) -> String {
+    let Some(q) = a.asm() else { return String::new() };
+    if q.play.is_some() { return "**Esc** stops it".into(); }
+    if let Some(j) = &q.joining { return if j.first.is_none() { "**Click** a place on one part, **Esc** to leave".into() } else { "**Click** the place on the other part, **Esc** to leave".into() }; }
+    if q.list { return "**Click** a line to see where its parts are, **Esc** closes the list".into(); }
+    if q.doc.mech.components().is_empty() { return "**I** puts a part in".into(); }
+    match q.sel[..] {
+        [On::Comp(c)] if q.doc.mech.component(c).is_some_and(|c| c.ground) => "It stands on the ground, so it stays. **J** joins another part to it, **Enter** opens its part, **V** hides it".into(),
+        [On::Comp(_)] => "**Drag** it to move it, **J** joins it, **Enter** opens its part, **V** hides it, **Del** deletes it".into(),
+        [On::Joint(_)] => "**Type** a number to move it, **Enter** shows how it moves, **Del** deletes it".into(),
+        [_, _, ..] => "**G** puts them in a group, **Del** deletes them".into(),
+        [] => "**Drag** a part to move it, **drag** beside it to turn the view, **J** joins two parts, **I** puts one in".into(),
+    }
+}
+/// The number that digits on the keyboard go to.
+pub fn driving(a: &App) -> Option<crate::num::N> { let q = a.asm()?; let j = q.joint()?; (q.doc.mech.joint(j)?.kind.free() > 0).then(|| n(ANum::Now(j.number(), 0))) }

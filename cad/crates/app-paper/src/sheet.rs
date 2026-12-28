@@ -80,9 +80,13 @@ pub struct View {
     pub shade: bool,
     /// Numbers of the parts in circles around it.
     pub numbers: bool,
+    /// The parts are pulled apart, so that those inside show too. What is made from this view shows them the same way.
+    pub apart: bool,
     /// It need not stay in line.
     pub loose: bool,
     pub breaks: Vec<Break>,
+    /// Of a section: bodies, by their numbers, that are cut although shafts and screws stay whole, or left whole although others are cut.
+    pub turned: Vec<u64>,
 }
 
 /// What stands in the title block. An empty field for the material or the mass is filled in from the part.
@@ -124,6 +128,8 @@ pub struct Sheet {
     pub general: General,
     /// A table with all parts.
     pub parts: bool,
+    /// This sheet holds nothing but a page of the parts list, the first one for 1.
+    pub list: u32,
     /// A table with what the fits on the sheet mean in millimetres, if there are any.
     pub fits: bool,
     pub views: Vec<View>,
@@ -140,7 +146,7 @@ pub fn scale_name(s: f64) -> String { if s >= 1.0 { format!("{}:1", crate::words
 
 impl Sheet {
     pub fn new(paper: Paper, upright: bool) -> Self {
-        Self { paper, upright, third: false, scale: 1.0, pen: 0.5, title: Title::default(), general: General::Medium, parts: false, fits: true, views: vec![], sizes: vec![], last: 0 }
+        Self { paper, upright, third: false, scale: 1.0, pen: 0.5, title: Title::default(), general: General::Medium, parts: false, list: 0, fits: true, views: vec![], sizes: vec![], last: 0 }
     }
     /// How wide and how high the paper is.
     pub fn size(&self) -> Vec2 { self.paper.size(self.upright) }
@@ -160,7 +166,7 @@ impl Sheet {
             What::Section { .. } => (self.letter(), false, true),
             What::Detail { of, .. } => (self.letter(), self.view(*of).is_some_and(|v| v.hidden), true),
         };
-        self.views.push(View { id, what, at, scale: None, name, hidden, smooth: true, marks, shade: false, numbers: false, loose: false, breaks: vec![] });
+        self.views.push(View { id, what, at, scale: None, name, hidden, smooth: true, marks, shade: false, numbers: false, apart: false, loose: false, breaks: vec![], turned: vec![] });
         id
     }
     pub fn view(&self, id: ViewId) -> Option<&View> { self.views.iter().find(|v| v.id == id) }
@@ -173,6 +179,14 @@ impl Sheet {
         out.remove(0);
         out
     }
+    /// Whether a view shows the parts pulled apart, by itself or because the one it is made from does.
+    pub fn is_apart(&self, id: ViewId) -> bool {
+        let mut now = Some(id);
+        for _ in 0..=self.views.len() { let Some(v) = now.and_then(|i| self.view(i)) else { break }; if v.apart { return true; } now = v.what.of(); }
+        false
+    }
+    /// The bodies where a view has them. What is clicked in a view is looked up in these.
+    pub fn solids_of<'a>(&self, all: &'a crate::solids::Solids, id: ViewId) -> &'a crate::solids::Solids { all.at(self.is_apart(id)) }
     /// Takes a view away, with all that are made from it and with all sizes in them.
     pub fn remove_view(&mut self, id: ViewId) {
         let mut all = self.kids(id);

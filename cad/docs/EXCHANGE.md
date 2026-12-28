@@ -63,7 +63,7 @@ that can be relied on. Colours, not materials, also go into written files.
 
 ## Assemblies
 
-`whole.rs`. The app has no components yet. So an assembly becomes a project of several parts:
+`whole.rs`. It does not make a real [assembly](ASSEMBLY.md) yet. An assembly becomes a project of several parts:
 
 - the first is the whole assembly. Every component stands in its place as one step with an exact solid, with its
   name, colour and material; hidden copies are hidden, and what is suppressed is left out;

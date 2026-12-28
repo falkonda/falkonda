@@ -343,6 +343,9 @@ impl Ready {
                 let mut near: Vec<f64> = [8.0, 14.0, 21.0].iter().flat_map(|g| [a.hi + g * k, b.hi + g * k, a.lo - g * k, b.lo - g * k]).collect();
                 let (x, y) = (a.lo.max(b.lo), a.hi.min(b.hi));
                 if y - x > 6.0 * k { near.extend([0.5, 0.25, 0.75].map(|u| x + (y - x) * u)); }
+                // how large all of it is stands outside
+                let all = ends(*d);
+                if l > 0.98 * (all.1 - all.0) { near.clear(); }
                 near.retain(|t| *t < hi - 2.0 * k && *t > lo + 2.0 * k);
                 crate::tools::tidy(&mut near, 0.5 * k);
                 for t in near { for u in &shifts { out.push(self.seat(*d, *u, t)); } }

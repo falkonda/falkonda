@@ -18,13 +18,13 @@ pub struct Mesh {
     pub faces: usize,
     pub edges: Vec<EdgeLine>,
     pub bounds: Aabb3,
-    tree: Vec<Bough>,
-    order: Vec<u32>,
+    pub(crate) tree: Vec<Bough>,
+    pub(crate) order: Vec<u32>,
 }
 
 /// A box in the search tree; `n` triangles from `at`, or two boughs from `at` if `n` is 0.
 #[derive(Clone, Copy, Debug)]
-struct Bough { lo: [f32; 3], hi: [f32; 3], at: u32, n: u32 }
+pub(crate) struct Bough { pub lo: [f32; 3], pub hi: [f32; 3], pub at: u32, pub n: u32 }
 
 #[derive(Clone, Copy, Debug)]
 pub struct Hit { pub t: f64, pub p: Point3, pub face: u32, pub normal: Vec3 }

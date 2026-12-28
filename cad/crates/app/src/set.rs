@@ -79,6 +79,7 @@ impl Steer {
 }
 
 /// Where the program keeps its own things: settings, and what belongs to no file yet.
+#[derive(Clone)]
 pub struct Homes { pub config: PathBuf, pub data: PathBuf }
 impl Homes {
     pub fn find() -> Self {

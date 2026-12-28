@@ -18,6 +18,13 @@ use kern_math::{Vec2, Vec3};
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Wish { pub paper: Option<Paper>, pub upright: Option<bool>, pub scale: Option<f64>, /** Third angle, as in America. */ pub third: bool, /** Without the picture of the whole part. */ pub flat: bool }
 
+/// A parts list with more rows than this gets sheets of its own.
+const LISTED: usize = 16;
+/// With more different parts than this the numbers stand only where everything is pulled apart, as the other views would drown in them.
+pub(crate) const NUMBERED: usize = 25;
+/// From so many different parts on an assembly is shown pulled apart as well.
+const OPENED: usize = 3;
+
 /// Something that lies inside of a part, in the view a section is taken from: its middle, how far it reaches along the line of a section
 /// and across it, and how far off its middle a line may run and still show it well.
 struct Inner { at: Vec2, along: f64, across: f64, slack: f64, weight: f64, on: Ref }
@@ -75,6 +82,28 @@ fn inside(s: &Solid, f: &Features, l: &Look, from: Vec2) -> Vec<Inner> {
     out
 }
 
+/// The same for several bodies: every axis that something turns about or is held on, once.
+fn within(all: &Solids, l: &Look, from: Vec2) -> Vec<Inner> {
+    let mut out: Vec<Inner> = vec![];
+    let size = all.bounds().size().norm();
+    let mut add = |n: Inner| match out.iter_mut().find(|o| o.at.dist(n.at) < 1e-5 * size) {
+        // several around one axis: the more there are, the more there is to see
+        Some(o) => { o.weight += n.weight; o.along = o.along.max(n.along); o.across = o.across.max(n.across); }
+        None => out.push(n),
+    };
+    for (b, s) in all.all.iter().enumerate() {
+        let f = all.features(b);
+        for mut i in inside(s, f, l, from) { i.weight = i.weight.max(1.5); add(i); }
+        // a shaft or a bolt that stands towards the eye
+        if let Some((o, d)) = f.turned && d.cross(l.to).norm() < 1e-6 && let Some(w) = f.shafts.iter().find(|h| h.axis.cross(d).norm() < 1e-6).and_then(|h| h.walls.first()) {
+            let r = s.at.iter().map(|p| (*p - o).cross(d).norm()).fold(0.0, f64::max);
+            let k = &s.faces[f.walls[*w].faces[0] as usize];
+            add(Inner { at: l.at(o), along: r, across: r, slack: 1e-4 * r, weight: 1.5, on: Ref::face(s.id, k.id, k.mid) });
+        }
+    }
+    out
+}
+
 /// The line through as much as possible, with steps to what would be left out.
 fn cutting(l: &[Inner], from: Vec2) -> Option<Cutting> {
     let (d, s) = (from, from.perp());
@@ -113,6 +142,70 @@ fn nice(main: &Look, from: Vec2, up: Vec3) -> f64 { let l = main.beside(from); 2
 struct Plan { what: Option<Cutting>, from: Vec2 }
 
 impl Sheet {
+    /// All sheets of a drawing. For a part that is one. An assembly also gets a sheet on which it is pulled apart, so that every part
+    /// shows with its number, and a long parts list gets sheets of its own.
+    pub fn propose_all(all: &Solids, wish: &Wish) -> Vec<Sheet> {
+        let mut out = vec![Self::propose(all, wish)];
+        let n = Self::rows(all).len();
+        if n >= OPENED { out.extend(Self::propose_apart(all, wish)); }
+        if all.len() > 1 && n > LISTED { out.extend(Self::propose_list(all, wish)); }
+        let n = out.len() as u32;
+        for (s, i) in out.iter_mut().zip(1..) { (s.title.page, s.title.pages) = (i, n); }
+        out
+    }
+    /// This sheet laid out anew, as what it is: views of the whole, everything pulled apart, or a page of the parts list.
+    pub fn again(&self, all: &Solids, wish: &Wish) -> Sheet {
+        if self.list > 0 { return Sheet { list: self.list, third: wish.third, ..Sheet::new(wish.paper.unwrap_or(Paper::A4), wish.upright.unwrap_or(true)) }; }
+        let own = !self.views.is_empty() && self.views.iter().all(|v| self.is_apart(v.id));
+        own.then(|| Self::propose_apart(all, wish)).flatten().unwrap_or_else(|| Self::propose(all, wish))
+    }
+    /// Whether the parts list is short enough to stand above the title block of this sheet.
+    pub fn list_fits(&self, all: &Solids) -> bool { let n = Self::rows(all).len(); n <= LISTED && n <= self.list_room() }
+    /// The parts list on sheets of its own.
+    pub fn propose_list(all: &Solids, wish: &Wish) -> Vec<Sheet> {
+        let page = Sheet { third: wish.third, ..Sheet::new(Paper::A4, true) };
+        (1..=page.list_pages(all)).map(|list| Sheet { list, ..page.clone() }).collect()
+    }
+    /// A sheet with everything pulled apart, so large that the numbers of all parts have room around it.
+    pub fn propose_apart(all: &Solids, wish: &Wish) -> Option<Sheet> {
+        let n = Self::rows(all).len();
+        if !all.opens() { return None; }
+        let far = all.at(true);
+        // from the front, the right and above, unless from another corner more parts are seen
+        let mut iso = Look::iso();
+        let mut most = far.fronts(&iso).len();
+        for turn in [1, 3, 2] {
+            if most >= n { break; }
+            let l = (0..turn).fold(Look::iso(), |l, _| { let f = |v: Vec3| Vec3::new(-v.y, v.x, v.z); Look { right: f(l.right), up: f(l.up), to: f(l.to) } });
+            let k = far.fronts(&l).len();
+            if k > most { (most, iso) = (k, l); }
+        }
+        let b = far.view(&iso, crate::solids::How { hidden: false, crumb: 0.0 }).bounds?;
+        let listed = n <= LISTED;
+        let papers: Vec<Paper> = wish.paper.map_or(Paper::ALL.to_vec(), |p| vec![p]);
+        let mut found = None;
+        // as sheets are filed, and the other way round before a larger one is taken
+        for (p, up) in papers.into_iter().flat_map(|p| wish.upright.map_or(vec![p == Paper::A4, p != Paper::A4], |u| vec![u]).into_iter().map(move |u| (p, u))) {
+            let s = Sheet::new(p, up);
+            let (r, low) = (s.inner(), 43.0 + if listed { 7.0 * (n + 1) as f64 } else { 0.0 });
+            // above the title block or left of it, whichever makes it larger
+            let ways = [Rect::new(r.min.x, r.min.y, r.w(), r.h() - low), Rect::new(r.min.x, r.min.y, r.w() - 180.0, r.h())];
+            let fits = |a: &Rect| ((a.w() - 2.0 * AROUND) / b.w().max(1e-9)).min((a.h() - 2.0 * AROUND) / b.h().max(1e-9));
+            let Some(on) = ways.into_iter().max_by(|x, y| fits(x).total_cmp(&fits(y))) else { continue };
+            let k = wish.scale.unwrap_or_else(|| plain(fits(&on).max(1e-5)));
+            let room = 2.0 * (b.w() + b.h()) * k + 112.0;
+            let good = fits(&on) > 0.0 && room >= 13.0 * 1.25 * n as f64 && b.w().max(b.h()) * k >= 110.0;
+            if fits(&on) > 0.0 || found.is_none() { found = Some((p, up, k, on)); }
+            if good { break; }
+        }
+        let (paper, up, scale, on) = found?;
+        let mut s = Sheet { third: wish.third, scale, parts: listed, ..Sheet::new(paper, up) };
+        let off = (iso.at(far.bounds().center()) - b.mid()) * scale;
+        let id = s.add(What::From(iso), on.mid() + Vec2::new(off.x, -off.y));
+        if let Some(v) = s.view_mut(id) { (v.apart, v.shade, v.numbers, v.smooth, v.hidden, v.marks) = (true, true, true, false, false, false); }
+        Some(s)
+    }
+
     /// A drawing with everything a workshop needs to make the part: views, a section if something is hidden inside, and all sizes.
     /// Of several bodies it shows the whole, with numbers and a list of the parts.
     pub fn propose(all: &Solids, wish: &Wish) -> Sheet {
@@ -160,8 +253,19 @@ impl Sheet {
                 }
             }
         } else {
-            // an assembly from the front, from above, and from the side if it is deep
-            (Look::FRONT, vec![Plan { what: None, from: v(0.0, 1.0) }, Plan { what: None, from: v(1.0, 0.0) }], [Vec3::X, Vec3::Y, Vec3::Z])
+            let space = [Vec3::X, Vec3::Y, Vec3::Z];
+            // an assembly is cut open where most of it is seen: along the line that runs through the most holes and shafts
+            let best = [(Look::ABOVE, v(0.0, -1.0)), (Look::FRONT, v(0.0, 1.0)), (Look::RIGHT, v(-1.0, 0.0)), (Look::ABOVE, v(1.0, 0.0)), (Look::FRONT, v(1.0, 0.0))].into_iter().filter_map(|(l, from)| {
+                let list = within(all, &l, from);
+                let cut = cutting(&list, from)?;
+                let y = cut.through.first().and_then(|p| all.find(&p.at)).map(|f| l.at(all.middle(f)).dot(from))?;
+                Some((list.iter().filter(|i| (i.at.dot(from) - y).abs() <= i.slack.max(1e-6)).map(|i| i.weight).sum::<f64>(), l, from, cut))
+            }).fold(None, |a: Option<(f64, Look, Vec2, Cutting)>, b| if a.as_ref().is_none_or(|a| b.0 > a.0 * 1.2) { Some(b) } else { a });
+            match best {
+                Some((_, l, from, cut)) => (l, vec![Plan { what: Some(cut), from }], space),
+                // else from the front, from above, and from the side
+                None => (Look::FRONT, vec![Plan { what: None, from: v(0.0, 1.0) }, Plan { what: None, from: v(1.0, 0.0) }], space),
+            }
         };
         let many = all.len() > 1;
         let iso = turned_to(space, &Look::iso());
@@ -173,7 +277,9 @@ impl Sheet {
         let longest = sizes.iter().map(|s| s.x.max(s.y)).fold(1e-9, f64::max);
         let start = usual(190.0 / longest).max(1e-5);
         let from = SCALES.iter().position(|s| *s <= start).unwrap_or(0);
-        let rows = if many { Self::rows(all).len() as f64 * 7.0 + 7.0 } else { 0.0 };
+        let count = Self::rows(all).len();
+        let listed = many && count <= LISTED;
+        let rows = if listed { count as f64 * 7.0 + 7.0 } else { 0.0 };
         let mut ways: Vec<(Paper, bool, f64, Vec<Vec2>)> = vec![];
         let papers: Vec<Paper> = wish.paper.map_or(Paper::ALL.to_vec(), |p| vec![p]);
         for papers in [papers.iter().copied().filter(|p| *p <= Paper::A3 || papers.len() == 1).collect::<Vec<_>>(), papers.clone()] {
@@ -197,6 +303,7 @@ impl Sheet {
             let mut s = sheet.clone();
             (s.paper, s.upright, s.scale, s.parts) = (paper, upright, scale, many);
             s.fill(all, main, &plans, &at);
+            s.parts = listed;
             let tight = s.draw(all).sizes.iter().filter(|q| q.tight).count();
             if best.as_ref().is_none_or(|b| tight < b.0) { best = Some((tight, s)); }
             if tight == 0 { break; }
@@ -212,9 +319,10 @@ impl Sheet {
         for (p, at) in plans.iter().zip(&at[1..]) {
             self.add(match &p.what { Some(cut) => What::Section { of: first, from: p.from, cut: cut.clone() }, None => What::Beside { of: first, from: p.from } }, *at);
         }
+        let numbered = Self::rows(all).len() <= NUMBERED;
         // a section explains what is inside, so that the other views stay clean
         if self.views.iter().any(|v| matches!(v.what, What::Section { .. })) { for v in &mut self.views { v.hidden = false; } }
-        if self.parts && let Some(v) = self.view_mut(first) { v.numbers = true; }
+        if self.parts { for v in &mut self.views { v.hidden = false; v.numbers = numbered && (v.id == first || matches!(v.what, What::Section { .. })); } }
         for _ in 0..3 {
             let l = self.missing(all);
             let mut any = false;
@@ -222,7 +330,7 @@ impl Sheet {
             if !any { break; }
         }
         // what no line shows cannot be told: then hidden lines are needed after all
-        if self.missing(all).iter().any(|l| l.fix.is_none()) && self.views.iter().any(|v| !v.hidden) {
+        if !self.parts && self.missing(all).iter().any(|l| l.fix.is_none()) && self.views.iter().any(|v| !v.hidden) {
             for v in &mut self.views { if !matches!(v.what, What::Section { .. }) { v.hidden = true; } }
             for k in self.missing(all) { self.cure(&k); }
         }
@@ -315,6 +423,16 @@ impl Squares {
     }
     /// Whether nothing is in a box.
     fn free(&self, r: &Rect) -> bool { let [a, b, c, d] = self.corners(r).map(|i| self.sum[i]); a + d == b + c }
+}
+
+/// How much room the numbers take around a view that is pulled apart.
+const AROUND: f64 = 28.0;
+/// The next smaller scale that is written with whole numbers. A picture needs no scale of the standard, but size.
+fn plain(s: f64) -> f64 {
+    if s >= 1.0 { return s.floor(); }
+    let n = 1.0 / s;
+    let step = 10f64.powf((n.log10() - 1.0).floor().max(0.0));
+    1.0 / ((n / step - 1e-9).ceil() * step)
 }
 
 /// How much room there is between views, and between them and the frame, for the sizes.

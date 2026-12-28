@@ -202,14 +202,28 @@ impl Work {
     pub fn show_cut(&mut self) { self.cut_lines(); self.put_boards(); }
     fn cut_lines(&mut self) {
         self.scene.cut = self.cut.open.then(|| self.cut.cut());
-        self.scene.items.truncate(self.shown.len() + self.table.items.len() + self.coils.len());
+        self.scene.items.truncate(self.asm.as_ref().map_or(self.shown.len() + self.table.items.len() + self.coils.len(), |a| a.pieces.len()));
         self.sliced = None;
         self.moved = true;
         if self.film.is_some() { return; }
         let Some(cut) = self.scene.cut else { return };
         let (mut all, mut lines) = (Sliced::default(), vec![]);
+        if let Some(a) = &self.asm {
+            for (p, i) in a.pieces.iter().zip(&self.scene.items) {
+                if !i.visible || i.veil { continue; }
+                // the cut as the body sees it, and what comes of it back in its place
+                let near = i.place.inverse();
+                let own = Cut { n: near.direction(cut.n), d: cut.d - cut.n.dot(i.place.point(Vec3::ZERO)) };
+                let s = &p.is().shown;
+                let rings = s.seen.mesh.slice(own);
+                let one = measure(&s.seen.mesh, &s.seen.faces, own, &rings);
+                all.area += one.area;
+                all.thin = all.thin.into_iter().chain(one.thin.map(|mut t| { (t.a, t.b) = (i.place.point(t.a), i.place.point(t.b)); t })).min_by(|a, b| a.t.total_cmp(&b.t));
+                lines.extend(rings.iter().map(|r| EdgeLine { pts: r.around().into_iter().map(|q| i.place.point(q)).collect(), sharp: true, faces: [0, 0] }));
+            }
+        }
         for (s, i) in self.shown.iter().zip(&self.scene.items) {
-            if !i.visible || i.ghost { continue; }
+            if !i.visible || i.ghost || i.veil { continue; }
             let rings = s.seen.mesh.slice(cut);
             let one = measure(&s.seen.mesh, &s.seen.faces, cut, &rings);
             all.area += one.area;

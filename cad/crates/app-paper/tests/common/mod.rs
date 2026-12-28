@@ -413,6 +413,20 @@ pub fn hill(n: usize) -> Body {
 }
 
 pub fn placed(mut b: Body, id: u64, t: Transform) -> Body { b.id = id; b.part = id; b.place = Some(t); b }
+/// A shaft in a bearing, in a housing with a cover that four screws hold. The bearing is one piece of two rings.
+pub fn unit() -> Vec<Body> {
+    let set = |b: Body, id: u64, part: u64, name: &str, kind: &str, x: f64, y: f64, z: f64| { let mut b = placed(b, id, Transform::translation(v3(x, y, z))); b.mass = Some(volume(&b) * if kind == "Steel" { 7.85e-3 } else { 2.7e-3 }); (b.part, b.name, b.material) = (part, name.into(), kind.into()); b };
+    let holes = |r: f64, deep: f64| -> Vec<Dig> { [(24.0, 0.0), (0.0, 24.0), (-24.0, 0.0), (0.0, -24.0)].map(|(x, y)| hole(x, y, r, deep)).to_vec() };
+    let mut dig = holes(2.0, 12.0);
+    dig.push(seat(0.0, 0.0, 8.0, 30.0, 16.0, 11.0));
+    let mut lid = holes(2.2, 5.0);
+    lid.push(hole(0.0, 0.0, 7.0, 5.0));
+    let mut l = vec![set(pull(&circle(0.0, 0.0, 30.0), 30.0, &dig, step()), 1, 1, "Housing", "Aluminium 6082", 0.0, 0.0, 0.0), set(pull(&circle(0.0, 0.0, 30.0), 5.0, &lid, step()), 2, 2, "Cover", "Aluminium 6082", 0.0, 0.0, 30.0)];
+    l.push(set(turned(&poly(&[(0.0, -20.0), (6.0, -20.0), (6.0, 50.0), (0.0, 50.0)]), step()), 3, 3, "Shaft", "Steel", 0.0, 0.0, 0.0));
+    for (i, (a, b)) in [(6.0, 8.5), (13.0, 16.0)].into_iter().enumerate() { let mut r = set(turned(&poly(&[(a, 0.0), (b, 0.0), (b, 11.0), (a, 11.0)]), step()), 4 + i as u64, 4, "Bearing 12 × 32 × 11", "Steel", 0.0, 0.0, 19.0); r.piece = Some(1); l.push(r); }
+    for (i, (x, y)) in [(24.0, 0.0), (0.0, 24.0), (-24.0, 0.0), (0.0, -24.0)].into_iter().enumerate() { l.push(set(turned(&poly(&[(0.0, 0.0), (2.0, 0.0), (2.0, 14.0), (3.5, 14.0), (3.5, 18.0), (0.0, 18.0)]), step()), 6 + i as u64, 5, "Screw M4 × 14", "Steel", x, y, 21.0)); }
+    l
+}
 pub fn tilted(b: Body) -> Body { let t = Transform::rotation(v3(3.0, 4.0, 5.0), v3(0.3, -0.7, 0.5), 0.9).unwrap(); let id = b.id; placed(b, id, t) }
 
 /// Every solid of the tests, with its name.

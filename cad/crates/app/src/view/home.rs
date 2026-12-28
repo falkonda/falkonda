@@ -3,13 +3,16 @@ use super::V;
 use crate::app::*;
 use crate::files::{END, Old, ago, short};
 use crate::kit::*;
+use crate::set::Homes;
 use crate::theme::*;
 use crate::work::Work;
 use app_doc::file::Project;
 use app_ui::el::{Cursor, Put, Side, To, col, draw, icon, key, row, text};
-use app_ui::scene::{Brush, PIC};
-use std::collections::HashSet;
+use app_ui::scene::{Brush, PIC, Pic};
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
 /// Days until something deleted goes for good.
 const KEPT: u64 = 30;
@@ -19,13 +22,28 @@ pub struct Shelf {
     pub list: Vec<Old>, pub gone: Vec<Old>,
     /// The page shows what was deleted.
     pub bin: bool,
-    /// Pictures that were looked for, and those that came and wait for the graphics card.
-    asked: HashSet<u64>, pub have: HashSet<u64>, pub fresh: Vec<(u64, Vec<u8>)>,
+    /// The disk has been read once. Until then nobody knows what is there.
+    pub ready: bool,
+    /// How often it was read, so that an older answer cannot replace a newer one.
+    no: u64,
+    /// Pictures that are being fetched, and whether another program draws them; then those that cannot be had.
+    asked: HashMap<u64, bool>, none: HashSet<u64>,
+    /// Those that came and wait for the graphics card.
+    pub fresh: Vec<(u64, Pic)>,
     /// What the picture of the open project shows: which part, and which state of it.
     pub drawn: Option<(PathBuf, u32, u64)>,
 }
 
-impl Shelf { /** The pictures have to be loaded once more. */ pub fn again(&mut self) { self.asked.clear(); self.have.clear(); self.fresh.clear(); self.drawn = None; } }
+/// What lies on the disk, read on a thread of its own: the projects, and what was deleted.
+struct Found { list: Vec<Old>, gone: Vec<Old> }
+/// So long the page waits for the disk before it shows itself without the projects.
+const PATIENCE: Duration = Duration::from_millis(40);
+/// So many pictures are fetched at once.
+const LANES: usize = 3;
+
+impl Shelf { /** The pictures have to be loaded once more. */ pub fn again(&mut self) { self.none.clear(); self.fresh.clear(); self.drawn = None; }
+    pub fn waits(&self) -> bool { !self.asked.is_empty() || !self.fresh.is_empty() }
+}
 
 /// The name of a picture for the graphics card.
 pub fn picture(p: &Path, dark: bool) -> u64 { key(("picture", p, dark)) }
@@ -54,7 +72,7 @@ fn places(v: &V<'_>) -> El {
     }
     if !a.works.is_empty() {
         let mut q = col().line_top(t.line2).pads(6.0, 6.0, 14.0, 6.0).kid(row().h(32.0).pad(10.0, 0.0).kid(line(if a.file.name.is_empty() { "This project".to_string() } else { format!("In {}", a.file.name) }, size(14.0).weight(600), t.ink2).grow(1.0)).kid(ib_small(t, "plus", false, act(|a| a.new_part())).tip("New part", "Ctrl N", "")));
-        for w in &a.works { let id = w.id; q = q.kid(row().id(("part-of", id)).h(32.0).pad(10.0, 0.0).gap(10.0).round(R2).cursor(Cursor::Hand).hover(t.hover).press(t.press).click(act(move |a| a.go(Some(id)))).kid(icon("part", 19.0).ink(t.ink2)).kid(line(w.part.name.clone(), body(), t.ink).grow(1.0)).kid(text(count(w.part.steps.len(), "step", "steps"), small()).ink(t.ink3))); }
+        for w in &a.works { let id = w.id; q = q.kid(row().id(("part-of", id)).h(32.0).pad(10.0, 0.0).gap(10.0).round(R2).cursor(Cursor::Hand).hover(t.hover).press(t.press).click(act(move |a| a.go(Some(id)))).kid(icon(w.sign(), 19.0).ink(t.ink2)).kid(line(w.part.name.clone(), body(), t.ink).grow(1.0)).kid(text(w.asm.as_ref().map_or_else(|| count(w.part.steps.len(), "step", "steps"), |a| count(a.doc.comps.len(), "component", "components")), small()).ink(t.ink3))); }
         e = e.kid(q);
     }
     e
@@ -68,11 +86,12 @@ fn shelf(v: &mut V<'_>) -> El {
     let head = row().h(62.0).gap(8.0).kid(text(if s.bin { "Deleted" } else { "Projects" }, size(30.0).weight(600)).ink(t.ink)).kid(gap());
     let new = matches!(a.naming.as_ref().map(|q| &q.what), Some(Named::Project(None)));
     // with nothing on the shelf the ways to begin stand in the middle, and only there
-    let head = if s.bin || s.list.is_empty() && !new { head } else { head.kid(btn(t, Some("import"), "Open a file", Look::Plain, act(|a| a.open_dialog())).tip("Open a file", "Ctrl O", "A project, a part of Fusion 360 or SolidWorks, or a STEP file from any program")).kid(btn(t, Some("case"), if room >= 640.0 { "Case for a circuit board" } else { "Case" }, Look::Plain, act(|a| a.board_project())).tip("Case for a circuit board", "", "Openings for its plugs, posts for its screws, and a lid. KiCad files")).maybe(new_guest(a, room >= 880.0)).kid(btn(t, Some("plus"), "New project", Look::Main, act(|a| a.name_project()))) };
+    let head = if s.bin || s.list.is_empty() && s.ready && !new { head } else { head.kid(btn(t, Some("import"), "Open a file", Look::Plain, act(|a| a.open_dialog())).tip("Open a file", "Ctrl O", "A project, a part of Fusion 360 or SolidWorks, or a STEP file from any program")).kid(btn(t, Some("case"), if room >= 640.0 { "Case for a circuit board" } else { "Case" }, Look::Plain, act(|a| a.board_project())).tip("Case for a circuit board", "", "Openings for its plugs, posts for its screws, and a lid. KiCad files")).maybe(new_guest(a, room >= 880.0)).kid(btn(t, Some("plus"), "New project", Look::Main, act(|a| a.name_project()))) };
     let mut e = col().max_w(1480.0).kid(head);
     let list = if s.bin { &s.gone } else { &s.list };
     let mut cards: Vec<Option<&Old>> = if new && !s.bin { vec![None] } else { vec![] };
     cards.extend(list.iter().map(Some));
+    if cards.is_empty() && !s.ready { return page_of(e.kid(para("Looking for your projects", body(), t.ink3))); }
     if cards.is_empty() { return page_of(e.kid(if s.bin { nothing_here(t, "Nothing deleted", "Deleted projects stay here for 30 days before they go for good.", None) } else { nothing_here(t, "Your first project", "Everything you make is kept on this computer. Begin with an empty project, or open a file from another CAD program.", Some(row().wrap().gap(8.0).kid(btn(t, Some("plus"), "New project", Look::Main, act(|a| a.name_project()))).maybe(new_guest(a, true)).kid(btn(t, Some("import"), "Open a file", Look::Plain, act(|a| a.open_dialog()))).kid(btn(t, Some("case"), "Case for a circuit board", Look::Plain, act(|a| a.board_project()))).kid(btn(t, Some("part"), "Open a sample", Look::Plain, act(|a| { a.debut = true; a.open_sample(); }))))) })); }
     for (i, l) in cards.chunks(n).enumerate() {
         let mut r = row().align(Put::Start);
@@ -94,11 +113,12 @@ fn card(v: &V<'_>, o: Option<&Old>, corners: u32, high: f32) -> El {
     let (a, t) = (v.a, v.t);
     let bin = a.shelf.bin;
     let naming = match (a.naming.as_ref().map(|q| &q.what), o) { (Some(Named::Project(None)), None) => true, (Some(Named::Project(Some(p))), Some(o)) => *p == o.path, _ => false };
-    let pic = o.map(|o| picture_of(o, t.dark)).filter(|p| a.shelf.have.contains(p));
+    // only cards in sight ask for theirs, see `fetch_pictures`
+    let pic = o.map(|o| picture_of(o, t.dark));
     let sign = if o.is_some_and(|o| o.guest) { a.guests.maker.as_ref().map_or("board", |m| m.icon()) } else { "part" };
     let show = draw(move |b: &mut Brush<'_>, w| {
         b.part(w.r, R3, corners, t.shelf);
-        match pic { Some(p) => b.picture(w.r, R3, corners, p, if w.hover { 1.03 } else { 1.0 }), None => { let m = w.r.mid(); b.icon(sign, app_ui::geom::pt(m.x - 28.0, m.y - 28.0), 56.0, 1.1, app_ui::scene::Inks::one(t.ink3.fade(0.7))); } }
+        if !pic.is_some_and(|p| b.picture(w.r, R3, corners, p, if w.hover { 1.03 } else { 1.0 })) { let m = w.r.mid(); b.icon(sign, app_ui::geom::pt(m.x - 28.0, m.y - 28.0), 56.0, 1.1, app_ui::scene::Inks::one(t.ink3.fade(0.7))); }
     }).h(high);
     if naming { return col().even().kid(show).kid(col().pads(10.0, 14.0, 0.0, 10.0).gap(3.0).kid(super::left::naming(v)).kid(para(if o.is_none() { "Enter opens it, Escape takes it back" } else { "Enter keeps the name" }, size(14.0), t.ink3).margin(0.0, 0.0, 0.0, 4.0))); }
     let Some(o) = o else { return col().even() };
@@ -114,39 +134,74 @@ fn card(v: &V<'_>, o: Option<&Old>, corners: u32, high: f32) -> El {
 fn days(when: u64) -> u64 { std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs()).saturating_sub(when) / 86400 }
 
 impl App {
-    /// Reads again what is there. Pictures follow from a thread of their own.
+    /// Reads again what is there. A disk that is quick answers before the page is drawn; a slow one, or one far away in the network,
+    /// never holds up the window.
     pub fn look_at_shelf(&mut self) {
-        self.shelf.list = self.old_files();
-        if let Some(m) = &self.guests.maker { self.shelf.list.extend(m.recent()); self.shelf.list.sort_by_key(|o| std::cmp::Reverse(o.when)); }
-        let portrait = self.guests.maker.as_ref().and_then(|m| m.portrait());
-        self.shelf.gone = self.gone_files();
+        self.shelf.no += 1;
+        let no = self.shelf.no;
+        let find = (self.guests.maker.as_ref().map(|m| m.recent()), self.set.recent.clone(), self.homes.clone());
+        let slot = Arc::new(Mutex::new(None));
+        let (put, (send, came)) = (slot.clone(), std::sync::mpsc::channel());
+        self.worker.later(move |_| {
+            let (guests, own, homes) = find;
+            let mut list = crate::files::old_files(&own, &homes.projects());
+            if let Some(f) = guests { list.extend(f()); list.sort_by_key(|o| std::cmp::Reverse(o.when)); }
+            if let Ok(mut s) = put.lock() { *s = Some(Found { list, gone: gone_files(&homes) }); }
+            let _ = send.send(());
+            // whoever still waits has taken it by now, otherwise it comes with the other news
+            move |a: &mut App| a.found(no, &put)
+        });
+        let _ = came.recv_timeout(PATIENCE);
+        self.found(no, &slot);
         self.dirty = true;
+    }
+    fn found(&mut self, no: u64, slot: &Mutex<Option<Found>>) {
+        let Some(f) = slot.lock().ok().and_then(|mut s| s.take()).filter(|_| no == self.shelf.no) else { return };
+        (self.shelf.list, self.shelf.gone, self.shelf.ready) = (f.list, f.gone, true);
+        self.shelf.none.clear();
+        self.dirty = true;
+        crate::done("projects found");
+    }
+    /// Fetches the pictures that the page wanted to show and that are not there, a few at once. Each one that comes has the page drawn
+    /// again, which asks for the next. So what is in sight comes first, and nothing is read that nobody looks at.
+    pub fn fetch_pictures(&mut self, missed: &[u64]) {
+        if missed.is_empty() { return; }
         let dark = self.t.dark;
-        for o in self.shelf.list.iter().chain(&self.shelf.gone) {
-            let id = picture_of(o, dark);
-            if !self.shelf.asked.insert(id) { continue; }
-            if o.guest {
-                let (Some(f), p) = (portrait.clone(), o.path.clone()) else { continue };
-                self.worker.later(move |_| { let px = f(&p, dark); move |a: &mut App| if let Some(px) = px { a.shelf.fresh.push((id, px)); a.shelf.have.insert(id); a.dirty = true; } });
-                continue;
-            }
-            let file = self.homes.picture(&o.path, dark);
-            self.worker.later(move |_| { let px = read_png(&file); move |a: &mut App| if let Some(px) = px { a.shelf.fresh.push((id, px)); a.shelf.have.insert(id); a.dirty = true; } });
+        for &id in missed {
+            if self.shelf.asked.len() >= LANES { return; }
+            if self.shelf.asked.contains_key(&id) || self.shelf.none.contains(&id) || self.shelf.fresh.iter().any(|f| f.0 == id) { continue; }
+            let Some(o) = self.shelf.list.iter().chain(&self.shelf.gone).find(|o| picture_of(o, dark) == id) else { continue };
+            let (p, guest) = (o.path.clone(), o.guest);
+            // a large board takes a lot of memory while it is read
+            if guest && self.shelf.asked.values().any(|g| *g) { continue; }
+            let make = if guest { self.guests.maker.as_ref().and_then(|m| m.portrait()) } else { None };
+            let file = self.homes.picture(&p, dark);
+            self.shelf.asked.insert(id, guest);
+            self.worker.quiet(move || {
+                let px = if guest { make.and_then(|f| f(&p, dark)) } else { read_png(&file) };
+                let pic = px.and_then(Pic::new);
+                move |a: &mut App| {
+                    a.shelf.asked.remove(&id);
+                    match pic { Some(p) => a.shelf.fresh.push((id, p)), None => { a.shelf.none.insert(id); } }
+                    a.dirty = true;
+                }
+            });
         }
     }
     /// The open project looks different from its picture.
     pub fn picture_due(&self) -> Option<(PathBuf, u32, u64)> {
         let p = self.file.path.clone()?;
-        let w = self.works.iter().find(|w| !w.shown.is_empty() && !w.pale && w.have == w.no && !w.quick)?;
+        // an assembly says most about a project
+        let w = self.works.iter().find(|w| w.asm.as_ref().is_some_and(|a| !a.pieces.is_empty() && a.missing == 0 && a.play.is_none())).or_else(|| self.works.iter().find(|w| !w.shown.is_empty() && !w.pale && w.have == w.no && !w.quick))?;
         let q = (p, w.id, w.no);
         (self.shelf.drawn.as_ref() != Some(&q)).then_some(q)
     }
     pub fn took_picture(&mut self, of: (PathBuf, u32, u64), dark: bool, px: Vec<u8>) {
         let id = picture(&of.0, dark);
         let file = self.homes.picture(&of.0, dark);
-        self.shelf.asked.insert(id);
-        self.shelf.have.insert(id);
-        self.shelf.fresh.push((id, px.clone()));
+        self.shelf.none.remove(&id);
+        self.shelf.fresh.retain(|f| f.0 != id);
+        if let Some(p) = Pic::new(px.clone()) { self.shelf.fresh.push((id, p)); }
         self.shelf.drawn = Some(of);
         self.dirty = true;
         self.worker.later(move |_| { if let Some(d) = file.parent() { let _ = std::fs::create_dir_all(d); } if let Some(b) = png(&px, PIC.0 as u32, PIC.1 as u32) { let _ = app_doc::file::replace(&file, &b); } |_: &mut App| () });
@@ -245,25 +300,31 @@ impl App {
     }
     fn ask_away(&mut self, p: &Path) {
         let q = p.to_path_buf();
-        self.sheet = Some(Sheet::Ask(Ask { title: format!("Delete {} for good?", stem(p)), text: "The project and all its versions are gone then. Nothing brings them back.".into(), ways: vec![("Keep it".into(), Look::Plain, act(|_| ())), ("Delete it for good".into(), Look::Main, act(move |a| { a.away(&q); a.look_at_shelf(); }))] }));
+        self.sheet = Some(Sheet::Ask(Ask { title: format!("Delete {} for good?", stem(p)), text: "The project and all its versions are gone then. Nothing brings them back.".into(), ways: vec![("Keep it".into(), Look::Plain, act(|_| ())), ("Delete it for good".into(), Look::Main, act(move |a| { away(&a.homes, &q); a.look_at_shelf(); }))] }));
     }
-    fn away(&self, p: &Path) {
-        let _ = std::fs::remove_file(p);
-        let _ = std::fs::remove_file(p.with_extension("from"));
-        let _ = std::fs::remove_dir_all(self.homes.versions(p));
-        for d in [false, true] { let _ = std::fs::remove_file(self.homes.picture(p, d)); }
-    }
-    fn gone_files(&self) -> Vec<Old> {
-        let mut v: Vec<Old> = std::fs::read_dir(self.homes.gone()).into_iter().flatten().flatten().map(|e| e.path()).filter(|p| p.extension().is_some_and(|x| x == END)).map(|p| Old { name: stem(&p), when: std::fs::metadata(p.with_extension("from")).and_then(|m| m.modified()).ok().and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map_or(0, |d| d.as_secs()), path: p, guest: false }).collect();
-        v.sort_by_key(|o| std::cmp::Reverse(o.when));
-        v
-    }
+
     /// At the start: what was deleted a month ago goes. Nothing goes whose day is not known.
-    pub fn sweep(&mut self) { for o in self.gone_files() { if o.when > 0 && days(o.when) > KEPT { self.away(&o.path); } } }
+    pub fn sweep(&mut self) {
+        let homes = self.homes.clone();
+        self.worker.quiet(move || { for o in gone_files(&homes) { if o.when > 0 && days(o.when) > KEPT { away(&homes, &o.path); } } |_: &mut App| () });
+    }
 
     pub fn home_key(&mut self, k: &str) -> bool {
         match k { "?" => { self.open_keys(); true } _ => false }
     }
+}
+
+fn away(homes: &Homes, p: &Path) {
+    let _ = std::fs::remove_file(p);
+    let _ = std::fs::remove_file(p.with_extension("from"));
+    let _ = std::fs::remove_dir_all(homes.versions(p));
+    for d in [false, true] { let _ = std::fs::remove_file(homes.picture(p, d)); }
+}
+fn gone_files(homes: &Homes) -> Vec<Old> {
+    let when = |p: &Path| std::fs::metadata(p.with_extension("from")).and_then(|m| m.modified()).ok()?.duration_since(std::time::UNIX_EPOCH).ok();
+    let mut v: Vec<Old> = std::fs::read_dir(homes.gone()).into_iter().flatten().flatten().map(|e| e.path()).filter(|p| p.extension().is_some_and(|x| x == END)).map(|p| Old { name: stem(&p), when: when(&p).map_or(0, |d| d.as_secs()), path: p, guest: false }).collect();
+    v.sort_by_key(|o| std::cmp::Reverse(o.when));
+    v
 }
 
 /// Moves a file, also to another disk.
@@ -288,14 +349,60 @@ fn read_png(p: &Path) -> Option<Vec<u8>> {
     ((i.width as usize, i.height as usize) == PIC && i.color_type == png::ColorType::Rgba).then_some(px)
 }
 
+#[cfg(test)]
+mod tests {
+    use crate::walk::Desk;
+    use app_ui::scene::{PIC, ROOM};
+
+    /// A page with many projects reads only what is in sight, and what was in sight long ago leaves the graphics card.
+    #[test]
+    fn many_projects_ask_only_for_what_is_seen() {
+        let mut d = Desk::new("many");
+        let homes = d.app().homes.clone();
+        std::fs::create_dir_all(homes.projects()).unwrap();
+        std::fs::create_dir_all(homes.data.join("pictures")).unwrap();
+        let png = super::png(&vec![200; PIC.0 * PIC.1 * 4], PIC.0 as u32, PIC.1 as u32).unwrap();
+        for i in 0..300 {
+            let p = homes.projects().join(format!("Link {i}.cad"));
+            std::fs::write(&p, "").unwrap();
+            for dark in [false, true] { std::fs::write(homes.picture(&p, dark), &png).unwrap(); }
+        }
+        d.s.f.app.look_at_shelf();
+        d.go("wait 100");
+        assert!(d.app().shelf.ready && d.app().shelf.list.len() == 300);
+        let settle = |d: &mut Desk| { while d.s.f.waits() { d.s.rest().unwrap(); } d.s.f.ui.studio.atlas.pics.count() as usize };
+        let first = settle(&mut d);
+        assert!((3..=12).contains(&first), "{first} pictures for one page");
+        d.go("move 900 500");
+        for _ in 0..40 { d.go("wheel 400"); let n = settle(&mut d); assert!(n <= ROOM, "{n} pictures are kept"); }
+        assert!(d.s.f.ui.studio.atlas.pics.missed().is_empty());
+        assert_eq!(d.s.f.ui.studio.atlas.pics.count() as usize, ROOM);
+    }
+    /// A disk far away in the network answers late: the page is there and says what it does.
+    #[test]
+    fn a_slow_disk_never_holds_up_the_page() {
+        let mut d = Desk::new("slow-disk");
+        d.s.f.app.shelf.ready = false;
+        d.s.f.app.guests.maker = Some(Box::new(crate::walk_guest::Far));
+        let t = std::time::Instant::now();
+        d.s.f.app.look_at_shelf();
+        assert!(t.elapsed().as_millis() < 1000 && !d.app().shelf.ready);
+        let _ = d.s.f.tick();
+        assert!(d.says("Looking for your projects") && !d.says("Your first project") && d.says("New project"));
+        d.go("wait 100");
+        assert!(d.says("Slow board"));
+    }
+}
+
 impl Work {
     /// The part alone and as a whole, for the shelf.
     pub fn portrait(&self, t: T) -> app_stage::Scene {
         let mut s = app_stage::Scene { items: vec![], look: if t.dark { app_stage::Look::DARK } else { app_stage::Look::LIGHT }, ..Default::default() };
         let c = arr(t.shelf);
         (s.look.mid, s.look.rim) = (c, c);
+        if let Some(a) = &self.asm { for p in &a.pieces { if p.is().hide || a.doc.hidden(p.comp) { continue; } let mut i = app_stage::Item::new(p.is().shown.seen.mesh.clone()); i.surface = match crate::asm::rgb(&a.doc.comp(p.comp).color) { Some(c) => app_stage::Surface { color: c, metal: 0.0, rough: 0.5 }, None => p.is().surface }; i.place = p.local.then(&a.doc.mech.world(p.comp).transform()); s.items.push(i); } }
         for b in &self.shown { if self.part.look(b.solid.id).hide { continue; } let mut i = app_stage::Item::new(b.seen.mesh.clone()); i.surface = crate::work::coat(&self.part, b.solid.id); s.items.push(i); }
-        s.cam = app_stage::Cam { yaw: -62f64.to_radians(), pitch: 34f64.to_radians(), fov: app_stage::DEEP, ..Default::default() }.fit(self.bounds(), PIC.0 as f64, PIC.1 as f64, [0.0; 4], 1.22);
+        s.cam = app_stage::Cam { yaw: -62f64.to_radians(), pitch: 34f64.to_radians(), fov: app_stage::DEEP, ..Default::default() }.fit(self.asm.as_ref().map_or_else(|| self.bounds(), |a| a.bounds(None)), PIC.0 as f64, PIC.1 as f64, [0.0; 4], 1.22);
         s
     }
 }

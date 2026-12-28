@@ -148,6 +148,7 @@ impl App {
         if let Some(p) = self.here.and_then(|h| self.page.as_mut().filter(|p| p.work == h)) { p.script = on; if on { p.guide = None; self.left = true; } self.sized(); return; }
         (self.script, self.left) = (on, true);
         if self.here.is_none() { self.script = false; self.tell("Open a part first", None); return; }
+        if self.asm().is_some() { self.script = false; self.tell("An assembly has no script of its own. Double-click a part to see its script, or write the whole as a PartScript with join(...)", None); return; }
         if on && self.session().is_some() { self.leave_sketch(true); }
         if let Some(w) = self.work_mut() { w.code.seen = None; }
         self.sized();

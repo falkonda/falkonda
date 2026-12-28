@@ -109,7 +109,7 @@ pub fn slots(d: &Does) -> Vec<Slot> {
         Does::Round(_) | Does::Chamfer(_) => vec![Edges], Does::Shell(_) => vec![Open], Does::Draft(_) => vec![Faces, Fixed], Does::Thread(_) => vec![Rounds],
         Does::Pattern(p) => if matches!(p.how, Array::Ring(_)) { vec![What, Dir] } else { vec![What, Dir, Dir2] },
         Does::Mirror(_) => vec![What, About], Does::Combine(_) => vec![To, With], Does::Split(_) => vec![Bodies, By], Does::Move(_) => vec![Bodies, Dir], Does::Plane(_) => vec![From, Dir],
-        Does::Sketch(_) | Does::File(_) | Does::Case(_) => vec![],
+        Does::Sketch(_) | Does::File(_) | Does::Case(_) | Does::Circuit(_) => vec![],
     };
     if let Does::Extrude(Extrude { to: app_doc::steps::To::Face(_), .. }) | Does::Simple(Simple { to: app_doc::steps::To::Face(_), .. }) = d { v.push(Until); }
     v
@@ -138,7 +138,7 @@ pub fn tool_of(d: &Does) -> &'static str {
         Does::Sketch(_) => "sketch", Does::Extrude(_) => "extrude", Does::Revolve(_) => "revolve", Does::Sweep(_) => "sweep", Does::Loft(_) => "loft",
         Does::Simple(s) => if s.shape == Outline::Circle { "cylinder" } else { "block" }, Does::Solid(s) => match s.shape { Round3::Ball => "ball", Round3::Cone => "cone", Round3::Ring => "ring" },
         Does::Hole(_) => "hole", Does::Letters(_) => "text3d", Does::Round(_) => "round", Does::Chamfer(_) => "chamfer", Does::Shell(_) => "shell", Does::Draft(_) => "draft", Does::Thread(_) => "thread", Does::Pattern(_) => "pattern", Does::Mirror(_) => "mirror",
-        Does::Combine(_) => "combine", Does::Split(_) => "split", Does::Move(_) => "move", Does::Plane(_) => "plane", Does::File(_) => "file", Does::Case(_) => "case",
+        Does::Combine(_) => "combine", Does::Split(_) => "split", Does::Move(_) => "move", Does::Plane(_) => "plane", Does::File(_) => "file", Does::Case(_) => "case", Does::Circuit(_) => "circuit",
     }
 }
 
@@ -376,6 +376,7 @@ impl App {
         (self.menu, self.ring, self.find, self.sheet) = (None, None, None, None);
         self.dirty = true;
         if id == "case" { self.board_dialog(); return; }
+        if self.asm().is_some() && id != "section" { self.tell("This tool changes a part. Double-click the part to open it.", None); return; }
         if self.here.is_none() { self.new_part(); }
         self.close_picture();
         self.close_paper();
@@ -384,7 +385,7 @@ impl App {
         self.note_used(id);
         let Some(w) = self.work() else { return };
         let sel: Vec<Picked> = w.sel.clone();
-        let solid = !w.shown.is_empty();
+        let solid = !w.shown.is_empty() || w.asm.as_ref().is_some_and(|a| !a.pieces.is_empty());
         let is = |k: &[&str]| k.contains(&id);
         if !solid && is(&["hole", "thread", "round", "chamfer", "shell", "draft", "pattern", "mirror", "combine", "split", "move", "pull", "measure", "section"]) {
             let free = w.free_sketches(true).first().and_then(|i| w.part.step(*i)).map(|s| (s.id, s.name.clone()));
@@ -477,7 +478,7 @@ impl App {
         let t = self.t;
         match &s.does {
             Does::Sketch(_) => { self.open_sketch(id); return; }
-            Does::File(_) => { self.pick(Sel::Step(id), false); return; }
+            Does::File(_) | Does::Circuit(_) => { self.pick(Sel::Step(id), false); return; }
             _ => {}
         }
         self.right = true;

@@ -1,6 +1,7 @@
 //! A CAD program: one window, one part made of steps, everything on this computer.
 mod about;
 pub mod app;
+mod asm;
 mod cases;
 mod check;
 mod coils;
@@ -70,6 +71,8 @@ mod walk_thread;
 mod walk_renew;
 #[cfg(test)]
 mod walk_text;
+#[cfg(test)]
+mod walk_asm;
 mod window;
 mod words;
 mod work;
@@ -148,11 +151,10 @@ pub fn run(me: Who, maker: Option<Box<dyn guest::Maker>>, words: Vec<String>) ->
     // whoever asks for the fast card always gets it, also if it has to be woken
     if power == Some(Power::Thrifty) || set.card != set::Card::Fast { sleeper::let_sleep(); }
     let power = power.unwrap_or(set.card.power());
-    let ready: Box<window::Ready> = Box::new(move |mut f, stands| { let real = stands.is_some(); if let Some(mut m) = maker { if let Some((w, i)) = stands { m.window(w, i); } f.app.guests.maker = Some(m); f.app.look_at_shelf(); if !first { f.app.guests_lost(); } } if first { f.app.begin(); } if sample { f.app.open_sample(); } if let Some(p) = &file { f.app.open_path(p.clone()); } if real { f.app.renews(); } if fault::ended() { f.app.tell("The program had to end by itself last time. Your work was saved before.", None); } f });
+    let ready: Box<window::Ready> = Box::new(move |mut f, stands| { let real = stands.is_some(); if let Some(mut m) = maker { if let Some((w, i)) = stands { m.window(w, i); } f.app.guests.maker = Some(m); } f.app.look_at_shelf(); if !first { f.app.guests_lost(); } if first { f.app.begin(); } if sample { f.app.open_sample(); } if let Some(p) = &file { f.app.open_path(p.clone()); } if real { f.app.renews(); } if fault::ended() { f.app.tell("The program had to end by itself last time. Your work was saved before.", None); } f });
     if let Some(s) = script {
         let mut f = Front::new(set, homes, Box::new(shot::Pocket::default()))?;
         if dark { f.app.set.shade = set::Shade::Dark; f.app.shade(); }
-        f.app.look_at_shelf();
         return shot::play(ready(f, None), size, scale, power, &s);
     }
     window::open(set, homes, power, ready)

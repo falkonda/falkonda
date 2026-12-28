@@ -5,6 +5,7 @@ pub mod fill;
 pub mod mesh;
 mod scene;
 pub mod slice;
+pub mod touch;
 
 pub use cam::{Cam, DEEP, Eye, FLAT, corners};
 pub use mesh::{CAP, Cut, EdgeLine, Hit, Mesh, Ray, corner};

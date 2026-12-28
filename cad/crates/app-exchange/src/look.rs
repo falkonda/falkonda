@@ -51,7 +51,7 @@ pub struct Looks<'a> { ir: &'a CadIr, of: HashMap<&'a BodyId, &'a Appearance>, f
 
 /// The material that is as heavy, among the metals or among the plastics. If none is, the weight comes back too.
 fn nearest(d: f64, metal: bool) -> (Option<&'static str>, Option<f64>) {
-    let m = MATERIALS.iter().filter(|m| m.plastic != metal).min_by(|a, b| (a.density - d).abs().total_cmp(&(b.density - d).abs()));
+    let m = MATERIALS.iter().filter(|m| m.plastic != metal && m.id != "fr4").min_by(|a, b| (a.density - d).abs().total_cmp(&(b.density - d).abs()));
     (m.map(|m| m.id), if m.is_some_and(|m| (m.density - d).abs() < NEAR * m.density) { None } else { Some(d) })
 }
 

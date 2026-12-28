@@ -28,6 +28,8 @@ fn fresh() -> u64 { static NEXT: AtomicU64 = AtomicU64::new(1); NEXT.fetch_add(1
 
 impl Paint {
     fn sized(n: usize) -> Self { Self { now: vec![[0.0; 4]; n.max(1)], goal: vec![[0.0; 4]; n.max(1)], moving: false, turn: fresh() } }
+    /// The colour that covers most, for something that shows in place of this.
+    pub fn strongest(&self) -> [f32; 4] { self.goal.iter().copied().fold([0.0; 4], |a, c| if c[3] > a[3] { c } else { a }) }
     /// New colours; `at_once` skips the fading.
     pub fn set(&mut self, c: impl IntoIterator<Item = (usize, [f32; 4])>, at_once: bool) {
         let mut goal = vec![[0.0; 4]; self.goal.len()];
@@ -61,13 +63,13 @@ pub struct Item {
     pub ink: Option<[f32; 4]>, pub width: f32, pub edge_alpha: f32,
     pub show_edges: bool, pub visible: bool, /** Cut by the section plane. */ pub cut: bool, /** What is cut is hatched. */ pub cap: bool, pub shadow: bool,
     /// Cannot be picked.
-    pub ghost: bool, /** Hidden edges shine through this much. */ pub hidden: f32,
+    pub ghost: bool, /** Can be picked, but something else shows what is there. */ pub veil: bool, /** Hidden edges shine through this much. */ pub hidden: f32,
 }
 
 impl Item {
     pub fn new(mesh: Arc<Mesh>) -> Self {
         let (f, e) = (Paint::sized(mesh.faces), Paint::sized(mesh.edges.len()));
-        Self { mesh, place: Transform::IDENTITY, surface: Surface::default(), mode: Mode::Normal, alpha: 1.0, alpha_goal: 1.0, tint: [0.0; 4], faces: f, edges: e, ink: None, width: 1.25, edge_alpha: 1.0, show_edges: true, visible: true, cut: true, cap: true, shadow: true, ghost: false, hidden: 0.0 }
+        Self { mesh, place: Transform::IDENTITY, surface: Surface::default(), mode: Mode::Normal, alpha: 1.0, alpha_goal: 1.0, tint: [0.0; 4], faces: f, edges: e, ink: None, width: 1.25, edge_alpha: 1.0, show_edges: true, visible: true, cut: true, cap: true, shadow: true, ghost: false, veil: false, hidden: 0.0 }
     }
     /// Another shape in the same place; its faces start without colours.
     pub fn set_mesh(&mut self, mesh: Arc<Mesh>) { (self.faces, self.edges) = (Paint::sized(mesh.faces), Paint::sized(mesh.edges.len())); self.mesh = mesh; }

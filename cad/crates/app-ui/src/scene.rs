@@ -31,24 +31,74 @@ enum Key { Letter(u16, u16, u32, u16, u8), Icon(usize, u8, u16, u8) }
 /// How large the coloured pictures are, all of them.
 pub const PIC: (usize, usize) = (960, 645);
 
+/// So many pictures stay with the graphics card, each takes 3 MB there. More only if more of them are on the screen at once.
+pub const ROOM: usize = 24;
+
+/// A picture of the size [`PIC`] and its smaller ones, ready for the graphics card. It takes a moment, so it is made beside the window.
+pub struct Pic(pub Vec<Vec<u8>>);
+impl Pic {
+    /// `px` has 4 bytes for each pixel.
+    pub fn new(px: Vec<u8>) -> Option<Self> {
+        let (mut w, mut h) = PIC;
+        if px.len() != w * h * 4 { return None; }
+        let mut all = vec![px];
+        while all.len() < MIPS {
+            let (a, b) = (w / 2, h / 2);
+            let mut next = vec![0u8; a * b * 4];
+            let px = &all[all.len() - 1];
+            for (y, to) in next.chunks_exact_mut(a * 4).enumerate() {
+                let (up, low) = (&px[2 * y * w * 4..][..a * 8], &px[(2 * y + 1) * w * 4..][..a * 8]);
+                for ((to, u), l) in to.chunks_exact_mut(4).zip(up.chunks_exact(8)).zip(low.chunks_exact(8)) { for c in 0..4 { to[c] = ((u[c] as u32 + u[c + 4] as u32 + l[c] as u32 + l[c + 4] as u32 + 2) / 4) as u8; } }
+            }
+            all.push(next);
+            (w, h) = (a, b);
+        }
+        Some(Self(all))
+    }
+}
+/// How many sizes of a picture there are, each half of the one before.
+pub const MIPS: usize = 4;
+
+struct Lies { at: u32, /** The frame that showed it last. */ seen: u64, /** It stays, whether it is shown or not. */ stays: bool }
+
 /// Coloured pictures by name, for a page that shows what is inside of files.
 #[derive(Default)]
 pub struct Pics {
-    spots: HashMap<u64, u32>, /** Not yet with the graphics card: place, 4 bytes for each pixel. */ pub fresh: Vec<(u32, Vec<u8>)>,
+    spots: HashMap<u64, Lies>, /** Not yet with the graphics card. */ pub fresh: Vec<(u32, Pic)>,
+    frame: u64, /** Those that the last frame wanted to show and that are not there. */ missed: Vec<u64>,
     photo: Option<Photo>, /** The photo is not yet with the graphics card. */ pub new_photo: bool,
 }
 /// One picture of any size, for the stage. The colours are multiplied with alpha.
 #[derive(Clone)]
 pub struct Photo { pub w: u32, pub h: u32, pub px: std::sync::Arc<Vec<u8>> }
 impl Pics {
-    /// A picture of the size [`PIC`]. One with the same name is replaced.
-    pub fn put(&mut self, name: u64, px: Vec<u8>) {
-        if px.len() != PIC.0 * PIC.1 * 4 { return; }
-        let n = self.spots.len() as u32;
-        let i = *self.spots.entry(name).or_insert(n);
-        self.fresh.retain(|f| f.0 != i);
-        self.fresh.push((i, px));
+    /// A picture that stays. One with the same name is replaced.
+    pub fn put(&mut self, name: u64, p: Pic) { self.take(name, p, true); }
+    /// A picture that may go again when others are shown. It is [`missed`](Self::missed) then.
+    pub fn lend(&mut self, name: u64, p: Pic) { self.take(name, p, false); }
+    fn take(&mut self, name: u64, p: Pic, stays: bool) {
+        let at = match self.spots.get(&name) {
+            Some(l) => l.at,
+            None => {
+                let lent = self.spots.values().filter(|l| !l.stays).count();
+                let old = self.spots.iter().filter(|(_, l)| !l.stays && l.seen < self.frame).min_by_key(|(_, l)| l.seen).map(|(k, _)| *k);
+                match old.filter(|_| !stays && lent >= ROOM).and_then(|k| self.spots.remove(&k)) { Some(l) => l.at, None => self.spots.len() as u32 }
+            }
+        };
+        self.spots.insert(name, Lies { at, seen: self.frame, stays });
+        self.fresh.retain(|f| f.0 != at);
+        self.fresh.push((at, p));
     }
+    pub(crate) fn begin(&mut self) { self.frame += 1; self.missed.clear(); }
+    /// Where a picture lies that is shown now.
+    fn show(&mut self, name: u64) -> Option<u32> {
+        let frame = self.frame;
+        if let Some(l) = self.spots.get_mut(&name) { l.seen = frame; return Some(l.at); }
+        if !self.missed.contains(&name) { self.missed.push(name); }
+        None
+    }
+    /// What the last frame wanted to show and could not, in the order of the page.
+    pub fn missed(&self) -> &[u64] { &self.missed }
     pub fn set_photo(&mut self, p: Option<Photo>) { self.photo = p.filter(|p| p.w > 0 && p.h > 0 && p.px.len() == p.w as usize * p.h as usize * 4); self.new_photo = self.photo.is_some(); }
     pub fn photo(&self) -> Option<&Photo> { self.photo.as_ref() }
     pub fn has(&self, name: u64) -> bool { self.spots.contains_key(&name) }
@@ -235,16 +285,19 @@ impl<'a> Brush<'a> {
         self.add(Shape::Box, q, c, rc, [r * k, rim * k, 0.0], [0.0; 6], 15);
     }
     /// The 3D picture, or picture number `n` of the program, in a box with round corners.
-    /// A coloured picture that fills `r`, cut to its shape. `zoom` above 1 shows less of it, larger.
-    pub fn picture(&mut self, r: Rect, radius: f32, corners: u32, name: u64, zoom: f32) {
-        let Some(i) = self.studio.atlas.pics.spots.get(&name).copied() else { return };
+    /// A coloured picture that fills `r`, cut to its shape. `zoom` above 1 shows less of it, larger. False if it is not there yet.
+    pub fn picture(&mut self, r: Rect, radius: f32, corners: u32, name: u64, zoom: f32) -> bool {
         let r = self.snap(r);
+        // what is not in sight is not wanted
+        if r.meet(self.here().r).is_empty() { return true; }
+        let Some(i) = self.studio.atlas.pics.show(name) else { return false };
         let radius = radius * self.scale;
         self.add(Shape::Picture, r, Color([1.0; 4]), Color::NONE, [radius, 0.0, 0.0], [i as f32, zoom.max(0.01), 0.0, 0.0, 0.0, 0.0], corners);
+        true
     }
     /// A piece of a coloured picture: `cell` is where it lies there, in pixels. Its colours are multiplied with alpha.
     pub fn cell(&mut self, r: Rect, radius: f32, name: u64, cell: Rect) {
-        let Some(i) = self.studio.atlas.pics.spots.get(&name).copied() else { return };
+        let Some(i) = self.studio.atlas.pics.show(name) else { return };
         let r = self.snap(r);
         self.add(Shape::Picture, r, Color([1.0; 4]), Color::NONE, [radius * self.scale, 0.0, 0.0], [i as f32, 1.0, cell.x, cell.y, cell.w, cell.h], 15);
     }

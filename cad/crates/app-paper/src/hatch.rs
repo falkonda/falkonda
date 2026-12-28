@@ -54,6 +54,22 @@ fn between((a, b): (Vec2, Vec2), d: Vec2, from: f64, to: f64) -> Option<(Vec2, V
     (t > s).then(|| (a.lerp(b, s), a.lerp(b, t)))
 }
 
+/// Rows without what other rows of the same way cover.
+fn without(l: Vec<(Vec2, Vec2)>, over: &[(Vec2, Vec2)], way: Way) -> Vec<(Vec2, Vec2)> {
+    if over.is_empty() { return l; }
+    let d = Vec2::new(way.turn.cos(), way.turn.sin());
+    let row = |p: Vec2| ((p.dot(d.perp()) - way.shift) / way.gap).round() as i64;
+    let mut by: std::collections::HashMap<i64, Vec<(f64, f64)>> = std::collections::HashMap::new();
+    for (a, b) in over { by.entry(row(*a)).or_default().push((a.dot(d), b.dot(d))); }
+    let mut out = vec![];
+    for (a, b) in l {
+        let mut left = vec![(a.dot(d), b.dot(d))];
+        for (x, y) in by.get(&row(a)).into_iter().flatten() { left = left.into_iter().flat_map(|(p, q)| [(p, q.min(*x)), (p.max(*y), q)]).filter(|(p, q)| q - p > 1e-9).collect(); }
+        out.extend(left.into_iter().map(|(p, q)| (a + d * (p - a.dot(d)), a + d * (q - a.dot(d)))));
+    }
+    out
+}
+
 /// The hatching of one cut, in the millimetres of the view. `no` counts the bodies that are cut, `step` the pieces of a stepped section:
 /// there the lines go on, but half a row further. Only what may meet the box `on` is made.
 pub(crate) fn hatch(p: &Patch, no: usize, step: usize, scale: f64, pen: f64, on: &Rect) -> Vec<(Vec2, Vec2)> {
@@ -69,7 +85,8 @@ pub(crate) fn hatch(p: &Patch, no: usize, step: usize, scale: f64, pen: f64, on:
     let most = round * 0.12;
     if along(turn) > most && let Some(t) = [-15.0, 15.0, -30.0, 30.0].into_iter().map(|d| turn + d).find(|t| along(*t) <= most) { turn = t; }
     let way = Way { turn: turn.to_radians(), gap: gap / scale, shift: if step % 2 == 1 { 0.5 * gap / scale } else { 0.0 } };
-    let l = rows(&p.loops, way, tol, on);
+    let mut l = rows(&p.loops, way, tol, on);
+    for o in &p.over { l = without(l, &rows(o, way, tol, on), way); }
     match p.part { None => l, Some((d, from, to)) => l.into_iter().filter_map(|x| between(x, d, from, to)).collect() }
 }
 
@@ -107,7 +124,7 @@ mod tests {
     #[test]
     fn it_turns_away_from_the_border() {
         let p = [(0.0, 0.0), (30.0, 30.0), (27.0, 33.0), (-3.0, 3.0)].map(|(x, y)| Vec2::new(x, y));
-        let p = Patch { body: 0, loops: vec![(0..4).map(|i| Trace::line(p[i], p[(i + 1) % 4])).collect()], part: None };
+        let p = Patch { body: 0, loops: vec![(0..4).map(|i| Trace::line(p[i], p[(i + 1) % 4])).collect()], part: None, over: vec![] };
         let (a, b) = hatch(&p, 0, 0, 1.0, 0.25, &ALL)[3];
         let turn = (b - a).y.atan2((b - a).x).to_degrees();
         assert!((turn - 30.0).abs() < 1e-6, "{turn}");
@@ -115,10 +132,10 @@ mod tests {
 
     #[test]
     fn what_is_very_thin_is_filled() {
-        let p = Patch { body: 0, loops: vec![vec![Trace::circle(Vec2::ZERO, 20.0)], vec![Trace::circle(Vec2::ZERO, 19.7).reversed()]], part: None };
+        let p = Patch { body: 0, loops: vec![vec![Trace::circle(Vec2::ZERO, 20.0)], vec![Trace::circle(Vec2::ZERO, 19.7).reversed()]], part: None, over: vec![] };
         let l = hatch(&p, 0, 0, 1.0, 0.25, &ALL);
         assert!((l.iter().map(|(a, b)| a.dist(*b)).sum::<f64>() * 0.2 - PI * (400.0 - 19.7 * 19.7)).abs() < 1.5);
-        assert!(hatch(&Patch { body: 0, loops: vec![], part: None }, 0, 0, 1.0, 0.25, &ALL).is_empty());
+        assert!(hatch(&Patch { body: 0, loops: vec![], part: None, over: vec![] }, 0, 0, 1.0, 0.25, &ALL).is_empty());
     }
 
     #[test]
@@ -129,5 +146,15 @@ mod tests {
         assert!(l.len() > 130 && l.len() < 150, "{}", l.len());
         let inside: f64 = l.iter().flat_map(|(a, b)| Trace::line(*a, *b).inside(&on)).map(|t| t.len()).sum();
         assert!((inside * 2.5 - 60_000.0).abs() < 600.0, "{inside}");
+    }
+
+    #[test]
+    fn a_screw_covers_the_hatching_around_it() {
+        let gap = 0.01;
+        let way = Way { turn: 0.7, gap, shift: 0.0037 };
+        let l = without(rows(&[square(0.0, 0.0, 10.0)], way, 1e-5, &ALL), &rows(&[square(4.0, 5.0, 3.0), square(20.0, 0.0, 5.0)], way, 1e-5, &ALL), way);
+        let is: f64 = l.iter().map(|(a, b)| a.dist(*b) * gap).sum();
+        assert!((is - 91.0).abs() < 0.05, "{is}");
+        for (a, b) in l { let m = (a + b) * 0.5; assert!(!(m.x > 4.0 && m.x < 7.0 && m.y > 5.0 && m.y < 8.0)); }
     }
 }

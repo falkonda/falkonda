@@ -1,7 +1,10 @@
 //! Pictures and films from a PartScript, without a window: [`run`] works a script out and says which files it wants, and
 //! [`Job::begin`] makes one of them. The language itself knows nothing of this: the words are those of a host.
 pub mod command;
+pub mod joints;
 pub mod said;
+pub mod same;
+pub mod save;
 pub mod words;
 
 use app_doc::pic::{Coat, Pic, Skin};
@@ -17,6 +20,8 @@ use kern_script::{Options, Report, Runner};
 use std::collections::BTreeMap;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
+/// The bodies of a script by their numbers.
+pub use joints::Built;
 pub use said::{Line, said};
 pub use words::{Change, Job, Studio, is_word};
 
@@ -24,16 +29,35 @@ pub use words::{Change, Job, Studio, is_word};
 pub const LETTERS: (&[&[u8]], &[&str]) = (&[include_bytes!("../../app/assets/fonts/UbuntuSans.ttf")], &["Ubuntu Sans"]);
 
 /// What came out of a script.
-pub struct Ran { pub report: Report<Body>, pub jobs: Vec<Job> }
+pub struct Ran { pub report: Report<Body>, pub jobs: Vec<Job>, /** Assemblies to keep, each with its file. */ pub saves: Vec<(String, app_doc::Project)>, /** It asked for distances. */ pub checked: bool }
 
-/// Runs a script that may use the words for films. The files are not made yet.
+/// Runs a script that may use the words for films and joints. The files are not made yet.
 pub fn run(runner: &mut Runner<Occt>, src: &str, opt: &Options) -> Ran {
+    use kern_script::Diag;
     let mut s = Studio::new();
     let mut report = runner.run_in(&mut s, src, opt);
-    if report.ok() && s.left() { report.warnings.push(kern_script::Diag::new(0, "no film shows the last scenes").fix("end with film([...],\"part.mp4\")")); }
-    let jobs = if report.ok() { s.jobs } else { vec![] };
-    Ran { report, jobs }
+    if report.ok() && s.left() { report.warnings.push(Diag::new(0, "no film shows the last scenes").fix("end with film([...],\"part.mp4\")")); }
+    let (mut jobs, mut saves) = (vec![], vec![]);
+    if report.ok() {
+        // what the joints say can only be tried on bodies that are there
+        for j in &s.jobs { if let Err(e) = j.moves(&report.given) { report.errors.push(Diag::new(0, format!("{}: {e}", j.file))); } }
+        for (c, l) in &s.checks {
+            match c.run(l, &report.given) {
+                Ok(t) => {
+                    report.output.extend(t.lines().into_iter().map(|l| (0, l)));
+                    if let Some(n) = c.gap.and_then(|g| t.near.first().filter(|n| n.mm < g).map(|n| (n, g))) { report.errors.push(Diag::new(0, format!("{} and {} come nearer than {} mm", n.0.a, n.0.b, n.1)).fix("give them more room, or let the joint go less far with min= and max=")); }
+                }
+                Err(e) => report.errors.push(Diag::new(0, e)),
+            }
+        }
+        for q in &s.saves { match save::project(q, &report.given) { Ok(p) => saves.push((q.file.clone(), p)), Err(e) => report.errors.push(Diag::new(0, format!("{}: {e}", q.file))) } }
+        if report.ok() { jobs = s.jobs; } else { saves.clear(); }
+    }
+    Ran { report, jobs, saves, checked: !s.checks.is_empty() }
 }
+
+/// What the joints of a film come to.
+pub struct Moves { pub stand: Vec<Transform>, pub motion: Arc<app_picture::motion::Motion>, goes: Vec<app_doc::reel::Drive>, goes_for: f64, pic: Pic }
 
 /// A picture or a film that is being made.
 pub enum Making { Film(Turning), Picture(app_picture::Render, Pic) }
@@ -63,20 +87,44 @@ impl Job {
         let s = all.size();
         // one word for one material; a list of them is no line for a film
         let made = match (&made[..], grams) { ([one], Some(g)) => format!("{one}, {}", weight(g)), ([one], None) => (*one).into(), (_, Some(g)) => weight(g), _ => String::new() };
-        Ok((things, Facts { name: self.name.clone(), size: format!("{} × {} × {} mm", short(s.x), short(s.y), short(s.z)), made, bodies: self.bodies.len() }))
+        Ok((things, Facts { name: self.name.clone(), size: format!("{} × {} × {} mm", short(s.x), short(s.y), short(s.z)), made, bodies: self.bodies.len(), ..Facts::default() }))
+    }
+    /// How its joints move, and where every body stands before they do. Nothing: it has none.
+    pub fn moves(&self, given: &BTreeMap<u32, Arc<Vec<Body>>>) -> Result<Option<Moves>, String> {
+        if self.joints.is_empty() { return Ok(None); }
+        let m = self.joints.build(&self.bodies, given)?;
+        let named = |l: &[app_doc::reel::Drive]| -> Vec<app_doc::reel::Drive> { l.iter().map(|d| app_doc::reel::Drive { joint: m.joints[d.joint as usize].number(), ..*d }).collect() };
+        let mut pic = self.pic.clone();
+        for s in &mut pic.reel.scenes { s.drives = named(&s.drives); }
+        let (goes, goes_for) = self.joints.shows();
+        let who: Vec<(Name, app_doc::app_joint::CompId)> = m.comps.iter().enumerate().map(|(i, c)| (Name { step: i as u32 + 1, piece: 0 }, *c)).collect();
+        let goes = named(&goes);
+        // the scenes of a ready film are known once their facts are
+        let scenes = app_picture::reel::scenes(&pic, &Facts { name: self.name.clone(), bodies: self.bodies.len(), goes: goes.clone(), goes_for, ..Facts::default() });
+        let motion = app_picture::motion::Motion::new(&m.asm, &who, &scenes);
+        if let Some((i, e)) = &motion.trouble { return Err(format!("scene {}: {e}", i + 1)); }
+        Ok(Some(Moves { stand: m.comps.iter().map(|c| m.asm.world(*c).transform()).collect(), motion: Arc::new(motion), goes, goes_for, pic }))
+    }
+    /// Its bodies where they stand at the beginning, and the plan of its film.
+    fn plan(&self, given: &Built) -> Result<(Vec<Thing>, Facts, Pic, Arc<app_picture::motion::Motion>), String> {
+        let (mut things, mut facts) = self.things(given)?;
+        let Some(m) = self.moves(given)? else { return Ok((things, facts, self.pic.clone(), Arc::default())) };
+        for t in &mut things { if let Some(n) = t.name { t.place = m.stand[n.step as usize - 1]; } }
+        (facts.goes, facts.goes_for) = (m.goes, m.goes_for);
+        Ok((things, facts, m.pic, m.motion))
     }
     /// How large it gets, and how many paths of light for each point.
     pub fn size(&self) -> ((u32, u32), u32) { if self.view.is_none() { film::size(&self.pic) } else { (self.pic.points(), self.pic.samples) } }
     /// Starts to make it, at most `most` pictures of a film with at most `samples` paths of light.
     pub fn begin(&self, given: &BTreeMap<u32, Arc<Vec<Body>>>, most: usize, samples: u32) -> Result<Making, String> {
-        let (things, facts) = self.things(given)?;
+        let (things, facts, own, motion) = self.plan(given)?;
         let (size, light) = self.size();
         let samples = light.min(samples.max(1));
         let Some(view) = self.view else {
-            let plan = Plan::new(&things, &self.pic, &facts, size);
-            return Ok(Making::Film(Turning::start(film::Order { things, pic: self.pic.clone(), plan, size, samples, most, letters: LETTERS }, || {})));
+            let plan = Plan::moving(&things, &own, &facts, size, motion);
+            return Ok(Making::Film(Turning::start(film::Order { things, pic: own, plan, size, samples, most, letters: LETTERS }, || {})));
         };
-        let (pic, scene) = still(&self.pic, view);
+        let (pic, scene) = still(&own, view);
         let f = Plan::new(&things, &scene, &facts, size).at(0.0);
         let pic = tuned(&pic, &f);
         let mut set = Set::default();
@@ -153,8 +201,8 @@ fn bore(s: &Shown, i: usize) -> bool {
 impl Job {
     /// Moments of a film, each `size` large: to look at it before it is made. Nothing: moments spread over all scenes.
     pub fn moments(&self, given: &BTreeMap<u32, Arc<Vec<Body>>>, at: &[f64], size: (u32, u32), samples: u32, mut each: impl FnMut(f64, Vec<u8>)) -> Result<(), String> {
-        let (things, facts) = self.things(given)?;
-        let plan = Plan::new(&things, &self.pic, &facts, size);
+        let (things, facts, own, motion) = self.plan(given)?;
+        let plan = Plan::moving(&things, &own, &facts, size, motion);
         let spread: Vec<f64> = (0..plan.scenes().len()).flat_map(|i| { let l = plan.scenes()[i].long(); [0.25, 0.75].map(|k| plan.begins(i) + l * k) }).collect();
         let pic = film::on_paper(&self.pic);
         let (mut set, bench) = (Set::default(), app_picture::Bench::default());

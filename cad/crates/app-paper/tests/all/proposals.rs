@@ -1,7 +1,7 @@
 //! Whole drawings made by themselves: nothing is missing, nothing is said twice, and one can read all of it.
 use app_paper::*;
 use crate::common::*;
-use kern_math::{Transform, Vec2};
+use kern_math::{Transform, Vec2, Vec3};
 
 fn made(b: &[Body], w: &Wish) -> (Solids, Sheet, Drawing) { let s = Solids::new(b); let p = Sheet::propose(&s, w); let d = p.draw(&s); (s, p, d) }
 /// Solids that a workshop could make, and what else may come.
@@ -133,4 +133,119 @@ fn nothing_gives_an_empty_sheet() {
     assert!(p.views.is_empty() && p.missing(&s).is_empty() && !d.items.is_empty());
     let (_, p, _) = made(&[Body::default()], &Wish::default());
     assert!(p.views.is_empty());
+}
+
+fn texts(d: &Drawing) -> Vec<&str> { d.items.iter().filter_map(|i| if let Draw::Text(t) = &i.draw { Some(t.text.as_str()) } else { None }).collect() }
+#[test]
+fn an_assembly_is_cut_open_and_every_part_told_once() {
+    let all = Solids::new(&unit()).called("Bearing unit");
+    let mut s = Sheet::propose(&all, &Wish::default());
+    let cut = s.views.iter().find(|v| matches!(v.what, What::Section { .. })).expect("nothing is cut").id;
+    let d = s.draw(&all);
+    assert_eq!(s.missing(&all), vec![]);
+    assert!(d.sizes.iter().all(|m| !m.tight));
+    // each number stands once in a circle, and the bearing of two rings counts as one piece
+    let mut on: Vec<usize> = d.items.iter().filter_map(|i| if let (Tag::Part(n), Draw::Line { trace, .. }) = (i.of, &i.draw) && trace.is_closed() { Some(n as usize) } else { None }).collect();
+    on.sort_unstable();
+    assert_eq!(on.len(), 5, "{on:?}");
+    on.dedup();
+    assert_eq!(on.len(), 5);
+    let t = texts(&d);
+    assert!(["Bearing unit", "Housing", "Screw M4 × 14", "Bearing 12 × 32 × 11"].iter().all(|w| t.contains(w)), "{t:?}");
+    let row = |name: &str| { let i = t.iter().position(|w| *w == name).unwrap(); t[i + 1..i + 4].to_vec() };
+    assert_eq!((row("Bearing 12 × 32 × 11"), row("Screw M4 × 14")), (vec!["Steel", "33.3 g", "1"], vec!["Steel", "2.58 g", "4"]));
+    assert!(t.contains(&"⌀60") && t.contains(&"70"));
+    // the shaft and the screws stay whole, the others are cut
+    let told = |s: &Sheet| s.cut_parts(&all, cut).into_iter().map(|(_, n, w)| (n, w)).collect::<Vec<_>>();
+    assert_eq!(told(&s).iter().map(|(n, w)| (n.as_str(), *w)).collect::<Vec<_>>(), [("Housing", false), ("Cover", false), ("Shaft", true), ("Bearing 12 × 32 × 11", false), ("Screw M4 × 14", true)]);
+    // one can cut the shaft too, and that is kept in the file
+    let flat = |s: &Sheet| s.draw(&all).items.iter().filter(|i| i.layer == Layer::Hatch).count();
+    let was = flat(&s);
+    s.leave_whole(&all, cut, 2, false);
+    assert!(!told(&s)[2].1 && flat(&s) > was);
+    assert_eq!(Sheet::from_text(&s.to_text()).unwrap(), s);
+    s.leave_whole(&all, cut, 2, true);
+    assert!(told(&s)[2].1 && s.view(cut).unwrap().turned.is_empty());
+}
+#[test]
+fn a_part_no_view_shows_is_told() {
+    let mut l = unit();
+    let mut magnet = placed(block(2.0, 2.0, 2.0), 99, Transform::translation(v3(14.0, 0.0, 8.0)));
+    (magnet.part, magnet.name) = (9, "Magnet".into());
+    l.push(magnet);
+    let all = Solids::new(&l);
+    let mut s = Sheet::propose(&all, &Wish::default());
+    let cut = s.views.iter().find(|v| matches!(v.what, What::Section { .. })).unwrap().id;
+    s.remove_view(cut);
+    let l = s.missing(&all);
+    assert!(l.iter().any(|l| l.name == "No view shows part 6, Magnet") && !l.iter().any(|l| l.name.ends_with("Cover")), "{l:?}");
+}
+
+/// Every body by itself, one above the other.
+fn stacked() -> Vec<Body> { unit().into_iter().enumerate().map(|(i, b)| Body { apart: Some(Vec3::new(0.0, 0.0, 60.0 * i as f64)), ..b }).collect() }
+fn circles(d: &Drawing) -> Vec<usize> {
+    let mut on: Vec<usize> = d.items.iter().filter_map(|i| if let (Tag::Part(n), Draw::Line { trace, .. }) = (i.of, &i.draw) && trace.is_closed() { Some(n as usize) } else { None }).collect();
+    on.sort_unstable();
+    on
+}
+
+#[test]
+fn an_assembly_is_shown_pulled_apart() {
+    let all = Solids::new(&stacked()).called("Bearing unit");
+    assert!(all.opens() && !Solids::new(&unit()).opens());
+    assert_eq!(Sheet::propose_all(&Solids::new(&unit()), &Wish::default()).len(), 1);
+    let l = Sheet::propose_all(&all, &Wish::default());
+    assert_eq!(l.len(), 2);
+    assert_eq!((l[1].title.page, l[1].title.pages), (2, 2));
+    let (mut s, v) = (l[1].clone(), l[1].views[0].id);
+    assert!(s.is_apart(v) && !l[0].views.iter().any(|v| l[0].is_apart(v.id)));
+    // every part has its number there too, on the paper and beside each other
+    let d = s.draw(&all);
+    assert_eq!(circles(&d), [0, 1, 2, 3, 4]);
+    let paper = s.size();
+    assert!(d.items.iter().all(|i| { let b = i.bounds(); b.min.x >= 0.0 && b.min.y >= 0.0 && b.max.x <= paper.x && b.max.y <= paper.y }));
+    // the first sheet is as it would be without
+    assert_eq!(l[0].views, Sheet::propose(&Solids::new(&unit()).called("Bearing unit"), &Wish::default()).views);
+    for (i, s) in l.iter().enumerate() { assert_eq!(s.missing_beside(&all, &[&l[1 - i]]), vec![]); }
+    assert_eq!(Sheet::from_text(&s.to_text()).unwrap(), s);
+    // a view made from it is pulled apart as well; a part is measured there, but not from one part to another
+    let side = s.add(What::From(Look::FRONT), Vec2::new(100.0, 100.0));
+    s.view_mut(side).unwrap().apart = true;
+    let below = s.add(What::Beside { of: side, from: Vec2::new(0.0, 1.0) }, Vec2::new(100.0, 200.0));
+    assert!(s.is_apart(below));
+    let seen = s.solids_of(&all, side);
+    let ring = |b: usize| (0..200).filter_map(|e| seen.edge_ref(b, e)).find(|r| s.guess(&all, below, r).is_ok_and(|m| matches!(m, Measure::Diameter { .. } | Measure::Hole { .. }))).expect("no round edge");
+    let (a, b) = (ring(0), ring(1));
+    assert!(s.guess(&all, below, &a).is_ok());
+    assert!(s.between(&all, side, &a, &b, None).unwrap_err().contains("pulled apart"));
+    let m = s.guess(&all, below, &a).unwrap();
+    s.measure(below, m);
+    let was = s.clone();
+    assert_eq!(s.follow(&all), vec![]);
+    assert_eq!(s, was, "nothing changed, so nothing moves");
+}
+
+#[test]
+fn a_long_list_of_parts_has_sheets_of_its_own() {
+    let one = unit().swap_remove(0);
+    let many: Vec<Body> = (0..70_u64).map(|i| Body { id: i + 1, part: i + 1, piece: None, name: format!("Part number {i}"), place: Some(Transform::translation(Vec3::new(90.0 * (i % 9) as f64, 90.0 * (i / 9) as f64, 0.0))), apart: Some(Vec3::new(20.0 * (i % 9) as f64, 20.0 * (i / 9) as f64, 0.0)), ..one.clone() }).collect();
+    let all = Solids::new(&many).called("Many");
+    let l = Sheet::propose_all(&all, &Wish::default());
+    assert_eq!(l.iter().map(|s| s.list).collect::<Vec<_>>(), [0, 0, 1, 2, 3]);
+    assert!(!l[0].parts && !l[1].parts && circles(&l[0].draw(&all)).is_empty());
+    assert_eq!(circles(&l[1].draw(&all)), (0..70).collect::<Vec<_>>());
+    // every part stands in the list once, in order
+    let names: Vec<String> = l[2..].iter().flat_map(|s| texts(&s.draw(&all)).into_iter().filter(|t| t.starts_with("Part number")).map(str::to_string).collect::<Vec<_>>()).collect();
+    assert_eq!(names, (0..70).map(|i| format!("Part number {i}")).collect::<Vec<_>>());
+    for s in &l { assert_eq!(Sheet::from_text(&s.to_text()).unwrap(), *s); }
+    // wider paper takes more of them
+    let mut wide = l[2].clone();
+    wide.change(&all, Paper::A2, false, None, false);
+    assert_eq!((wide.list, wide.list_pages(&all)), (1, 1));
+    assert_eq!(wide.again(&all, &Wish::default()).list, 1);
+    // and a list that is cut off says so
+    let mut s = Sheet::new(Paper::A4, false);
+    s.parts = true;
+    assert!(!s.list_fits(&all));
+    assert!(s.draw(&all).troubles.iter().any(|t| t.why.contains("have no row")), "{:?}", s.draw(&all).troubles);
 }

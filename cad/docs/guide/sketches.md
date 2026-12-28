@@ -5,7 +5,7 @@ A sketch is a flat drawing. Pull it up and it becomes solid, or push it in and i
 ## From a drawing to a part
 
 1. Click **Sketch**, or press `Shift S`.
-2. Click what to draw on: one of the three planes, or any flat face of the part.
+2. Click what to draw on: any flat face of the part, or one of the three planes. With an empty project the **Top plane** is a good start.
 3. Choose **Rectangle**, click one corner, and move the pointer.
 4. Type `60`, press `Tab`, type `30`, press `Enter`. Typed numbers stay as sizes.
 5. Press `E`. The sketch is done and becomes the shape to pull.
@@ -31,7 +31,7 @@ To change it later, double-click the sketch in the list of steps.
 | **Size** | `D` | lengths, distances, diameters and angles |
 | **Helper line** | `X` | dashed lines that guide others and never become part of a shape |
 
-What finds no room in the bar is in the menu at its end.
+In a small window the bar shows the pictures alone. Point at one to read its name.
 
 ## Sizes and rules
 

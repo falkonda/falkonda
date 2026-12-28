@@ -1,0 +1,125 @@
+//! The numbers of an assembly: where a joint stands, how far it may go, where a loose part is.
+use super::joining::holds;
+use crate::app::App;
+use crate::kit::*;
+use crate::num::{How, Info, N};
+use app_doc::app_joint::{CompId, JointId, Kind as Joins, Place, Unit};
+use app_doc::steps::Kind;
+use app_ui::el::{Cursor, Drag, Phase, draw, row};
+use app_ui::geom::rect;
+
+/// Which number of an assembly, by the number of its joint, component or pose.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum ANum { Now(u32, u8), Lo(u32, u8), Hi(u32, u8), Offset(u32), Start(u32), Pitch(u32), /** Along x, y or z. */ At(u32, u8), Secs(usize) }
+
+pub fn n(q: ANum) -> N { N::Asm(q) }
+
+/// How far a slider goes: as far as the limits let it, or once around.
+pub fn reach(a: &App, j: JointId, k: u8) -> Option<(f64, f64)> {
+    let m = a.mech()?;
+    let q = m.joint(j)?;
+    let (v, unit) = (q.values().get(k as usize)?, q.kind.values().get(k as usize)?.0);
+    let far = if unit == Unit::Degrees { 180.0 } else { (m.size() * 0.5).max(5.0) };
+    let (lo, hi) = (v.lo.unwrap_or_else(|| (-far).min(v.hi.unwrap_or(0.0) - far)), v.hi.unwrap_or_else(|| far.max(v.lo.unwrap_or(0.0) + far)));
+    Some((lo, hi))
+}
+
+impl App {
+    pub fn asm_info(&self, q: ANum) -> Option<Info> {
+        let d = &self.asm()?.doc;
+        let one = |value: f64, kind: Kind, min: f64, max: f64, name: &str| Some(Info { value: app_doc::sums::round4(value), sign: "", kind, min, max, sum: None, drives: None, name: name.into() });
+        let val = |j: u32, k: u8| { let j = d.mech.joint(JointId::new(j))?; let (u, name) = *j.kind.values().get(k as usize)?; Some((j.values().get(k as usize)?.clone(), if u == Unit::Degrees { Kind::Angle } else { Kind::Length }, name)) };
+        const FAR: f64 = 100_000.0;
+        match q {
+            ANum::Now(j, k) => { let (v, u, name) = val(j, k)?; one(v.now, u, v.lo.unwrap_or(-FAR), v.hi.unwrap_or(FAR), &crate::about::up(name)) }
+            ANum::Lo(j, k) => { let (v, u, _) = val(j, k)?; one(v.lo?, u, -FAR, v.hi.unwrap_or(FAR), "Goes down to") }
+            ANum::Hi(j, k) => { let (v, u, _) = val(j, k)?; one(v.hi?, u, v.lo.unwrap_or(-FAR), FAR, "Goes up to") }
+            ANum::Offset(j) => one(d.mech.joint(JointId::new(j))?.offset, Kind::Length, -FAR, FAR, "Distance"),
+            ANum::Start(j) => one(d.mech.joint(JointId::new(j))?.start, Kind::Angle, -360.0, 360.0, "Turned by"),
+            ANum::Pitch(j) => if let Joins::Screw { pitch } = d.mech.joint(JointId::new(j))?.kind { one(pitch, Kind::Length, -1000.0, 1000.0, "Rise of one turn") } else { None },
+            ANum::At(c, i) => { let p = d.mech.component(CompId::new(c))?.place.at; one([p.x, p.y, p.z][i as usize % 3], Kind::Length, -FAR, FAR, ["X", "Y", "Z"][i as usize % 3]) }
+            ANum::Secs(i) => one(d.poses.get(i)?.secs, Kind::Length, 0.05, 600.0, "Seconds to get there"),
+        }
+    }
+    /// Writes a number. It belongs to the gesture that goes on until `settle`.
+    pub fn asm_set(&mut self, q: ANum, v: f64) -> Result<(), String> {
+        let r = self.asm_change(|d| {
+            let why = |e: app_doc::app_joint::Refusal| e.why;
+            match q {
+                ANum::Now(j, k) => { let id = JointId::new(j).val(k); if d.mech.joint(id.joint).is_some_and(|q| q.values().get(k as usize).is_some_and(|v| v.drive.is_some())) { d.mech.set_drive(id, Some(v)).map_err(why)?; return holds(d); } d.mech.go(id, v).map(|_| ()).map_err(why) }
+                ANum::Lo(j, k) | ANum::Hi(j, k) => {
+                    let id = JointId::new(j).val(k);
+                    let old = d.mech.joint(id.joint).and_then(|q| q.values().get(k as usize).cloned()).ok_or("This joint is not there any more")?;
+                    let (lo, hi) = if matches!(q, ANum::Lo(..)) { (Some(v), old.hi) } else { (old.lo, Some(v)) };
+                    d.mech.set_limits(id, lo, hi).map_err(why)?;
+                    holds(d)
+                }
+                ANum::Offset(j) => { d.mech.edit(JointId::new(j), |q| q.offset = v).map_err(why)?; holds(d) }
+                ANum::Start(j) => { d.mech.edit(JointId::new(j), |q| q.start = v).map_err(why)?; holds(d) }
+                ANum::Pitch(j) => { d.mech.edit(JointId::new(j), |q| q.kind = Joins::Screw { pitch: v }).map_err(why)?; holds(d) }
+                ANum::At(c, i) => {
+                    let id = CompId::new(c);
+                    let mut p = d.mech.component(id).ok_or("This part is not there any more")?.place;
+                    match i { 0 => p.at.x = v, 1 => p.at.y = v, _ => p.at.z = v }
+                    d.mech.set_place(id, Place { ..p }).map_err(why)?;
+                    if d.mech.joints_of(id).next().is_some() { holds(d)?; }
+                    Ok(())
+                }
+                ANum::Secs(i) => { if let Some(p) = d.poses.get_mut(i) { p.secs = v; } Ok(()) }
+            }
+        });
+        if matches!(r, Ok(())) { self.dirty = true; }
+        r
+    }
+    /// A line to pull a joint along, as far as it may go.
+    pub fn joint_slider(&self, j: JointId, k: u8) -> El {
+        let t = self.t;
+        let Some((lo, hi)) = reach(self, j, k) else { return row() };
+        let Some(v) = self.mech().and_then(|m| m.joint(j)).and_then(|q| q.values().get(k as usize).cloned()) else { return row() };
+        let turns = v.lo.is_none() && v.hi.is_none() && self.mech().and_then(|m| m.joint(j)).is_some_and(|q| q.kind.values()[k as usize].0 == Unit::Degrees);
+        let at = if turns { (v.now + 180.0).rem_euclid(360.0) - 180.0 } else { v.now };
+        let f = (((at - lo) / (hi - lo).max(1e-9)).clamp(0.0, 1.0)) as f32;
+        let zero = ((-lo / (hi - lo).max(1e-9)) as f32).clamp(0.0, 1.0);
+        let firm = v.drive.is_some();
+        let e = draw(move |b, w| {
+            let (x0, x1, y) = (w.r.x + 7.0, w.r.right() - 7.0, w.r.mid().y);
+            let x = x0 + (x1 - x0) * f;
+            let z = x0 + (x1 - x0) * zero;
+            b.fill(rect(x0, y - 1.5, x1 - x0, 3.0), 1.5, t.line);
+            b.fill(rect(x.min(z), y - 1.5, (x - z).abs(), 3.0), 1.5, if firm { t.ink3 } else { t.blue });
+            b.fill(rect(z - 0.5, y - 4.0, 1.0, 8.0), 0.0, t.ink3);
+            let r = if w.hover { 7.0 } else { 6.0 };
+            b.panel(rect(x - r, y - r, 2.0 * r, 2.0 * r), r, t.field, 1.5, if firm { t.ink3 } else { t.blue });
+        }).id(("joint-slider", j.number(), k)).h(24.0).grow(1.0);
+        if firm { e.tip("It is held here", "", "Let go of it on the right to move it") } else { e.cursor(Cursor::Slide).drag(move |d| Some(act(move |a| a.joint_slide(j, k, d)))) }
+    }
+    fn joint_slide(&mut self, j: JointId, k: u8, d: Drag) {
+        match d.phase {
+            Phase::Start => { self.stop_typing(); self.asm_halt(); self.live = None; }
+            Phase::Move => {
+                let Some((lo, hi)) = reach(self, j, k) else { return };
+                let f = f64::from((d.at.x - d.r.x - 7.0) / (d.r.w - 14.0).max(1.0)).clamp(0.0, 1.0);
+                let Some(v) = self.mech().and_then(|m| m.joint(j)).and_then(|q| q.values().get(k as usize).cloned()) else { return };
+                let mut to = lo + (hi - lo) * f;
+                let unit = self.mech().and_then(|m| m.joint(j)).map(|q| q.kind.values()[k as usize].0);
+                let step = if unit == Some(Unit::Degrees) { 1.0 } else if hi - lo > 40.0 { 0.5 } else { 0.1 };
+                if f > 0.0 && f < 1.0 { to = (to / step).round() * step; }
+                // a wheel that has gone round stays in the turn it is in
+                if v.lo.is_none() && v.hi.is_none() && unit == Some(Unit::Degrees) { to += ((v.now + 180.0) / 360.0).floor() * 360.0; }
+                // it goes as far as other joints let it
+                self.asm_toward(ANum::Now(j.number(), k), v.now, to);
+            }
+            Phase::End => self.settle(),
+            Phase::Stop => self.asm_back(),
+        }
+    }
+    /// Sets a number, or as much of the way there as there is.
+    pub fn asm_toward(&mut self, q: ANum, from: f64, to: f64) {
+        if self.asm_set(q, to).is_ok() { return; }
+        let ANum::Now(j, k) = q else { return };
+        let Some(r) = self.mech().and_then(|m| m.range(JointId::new(j).val(k)).ok()) else { return };
+        let to = to.clamp(r.lo.unwrap_or(f64::NEG_INFINITY), r.hi.unwrap_or(f64::INFINITY));
+        if (to - from).abs() > 1e-9 { self.asm_set(q, to).ok(); }
+    }
+    pub fn anum(&self, q: ANum, at: &'static str) -> El { self.num(n(q), at, How::Plain) }
+}

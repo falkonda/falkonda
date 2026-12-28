@@ -33,7 +33,7 @@ impl Maker for Shop {
     fn takes(&self, _: &Path) -> bool { false }
     fn ends(&self) -> Vec<String> { vec![] }
     fn make(&mut self, _: Option<&Path>, _: bool, _: Arc<dyn Fn() + Send + Sync>) -> Box<dyn Guest> { unreachable!() }
-    fn recent(&self) -> Vec<Old> { vec![] }
+    fn recent(&self) -> Box<dyn FnOnce() -> Vec<Old> + Send> { Box::new(Vec::new) }
     fn forget(&mut self, _: &Path) {}
     fn renewal(&mut self, alone: bool, _: Arc<dyn Fn() + Send + Sync>) -> Option<Box<dyn Renewal>> { self.0.borrow_mut().alone = alone; Some(Box::new(Fake(self.0.clone()))) }
 }

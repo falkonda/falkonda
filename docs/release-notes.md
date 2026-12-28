@@ -11,11 +11,13 @@ If you have 0.2.9 or 0.3.0, it finds this one by itself.
 
 ## New since 0.3.0
 
-- **Workshop drawings** of 3D parts, with sizes and tolerances, as PDF or DXF.
+- **Assemblies:** put parts and circuit boards together with joints, move them, and see what bumps into what.
+- **Workshop drawings** of parts and assemblies, with sizes and tolerances, as PDF or DXF.
 - **Product videos** with several scenes, words and moving cameras, in the window or from a script, and more surfaces to choose from.
 - **A repaired 3D kernel:** all rounds and corners we know of that came out with a slightly wrong volume are right now.
 - **Rules of a board** set by hand: widths, gaps, vias and net classes.
 - **Parts to buy:** prices, stock and order lists.
+- The first page opens at once, however many projects you have.
 - **Smaller boards**, also with parts on both sides, offered beside the others.
 - A clear sign at the top when a new version is ready, from the next update on.
 - The simulation tells which parts run beyond their limits, and how far voltages can be off.

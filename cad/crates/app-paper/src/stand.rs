@@ -97,6 +97,8 @@ pub(crate) struct Stand {
     /// Around the paper, as far again as it is long. What is further away is not drawn.
     pub area: Rect,
     pub trouble: Option<String>,
+    /// The parts are pulled apart in it.
+    pub apart: bool,
 }
 
 impl Stand {
@@ -154,6 +156,8 @@ impl Sheet {
 
     fn stand(&self, all: &Solids, no: usize, v: &View, of: Option<&Stand>) -> Stand {
         let scale = self.scale_of(v.id);
+        let apart = v.apart || of.is_some_and(|p| p.apart);
+        let all = all.at(apart);
         let how = How { hidden: v.hidden, crumb: CRUMB / scale };
         let (mut trouble, mut round, mut plan, mut at) = (None, None, None, v.at);
         let (look, flat) = match (&v.what, of) {
@@ -162,7 +166,7 @@ impl Sheet {
                 let (l, lost) = self.plan(all, p, *from, cut);
                 if lost { trouble = Some(format!("What section {} cuts through is gone. It stays where it was.", section_name(&v.name))); }
                 let along = Vec2::new(l.side.x, l.side.y);
-                let flat = all.section(&look, along, &l.runs, how);
+                let flat = all.section_but(&look, along, &l.runs, &v.turned, how);
                 plan = Some(l);
                 (look, flat)
             }
@@ -172,7 +176,7 @@ impl Sheet {
                 if all.find(at).is_none() { trouble = Some(format!("What detail {} shows is gone. It stays where it was.", v.name)); }
                 round = Some((place, r.abs().max(1e-9)));
                 // the lines of the view it is taken from, but judged for its own size
-                let flat = match &p.plan { Some(l) => all.section(&p.look, l.side, &l.runs, how), None => all.view(&p.look, how) };
+                let flat = match &p.plan { Some(l) => all.section_but(&p.look, l.side, &l.runs, self.view(p.id).map_or(&[], |v| &v.turned), how), None => all.view(&p.look, how) };
                 (p.look, flat)
             }
             (What::From(l), _) => (*l, all.view(l, how)),
@@ -198,7 +202,7 @@ impl Sheet {
             (None, Some(b)) => Rect::of([fold.on(b.min), fold.on(b.max)]),
             _ => Rect::of([at]),
         };
-        Stand { id: v.id, no, look, flat, fold, round, plan, on, area: around(self.size()), trouble }
+        Stand { id: v.id, no, look, flat, fold, round, plan, on, area: around(self.size()), trouble, apart }
     }
 
     /// The pieces of a section, in the view it is taken from. Tells as well whether something it needs is gone.

@@ -109,6 +109,10 @@ pub fn right(v: &mut V<'_>, w: &Work) -> El {
         let e = e.kid(surfaces(v, now, if p.whole { "As its material" } else { "Like the rest" }));
         return frame(t, "pic-face", vec![title(t, None, &name, Some(para(say, body(), t.ink2))), e], Some(row().kid(btn(t, None, "Done", Look::Main, act(|a| a.pick_at(None, false))).grow(1.0))));
     }
+    if let Some((name, say, pick)) = crate::asm::film::body(v) {
+        let e = section(t, true).maybe(pick).kid(surfaces(v, now, "As its material").margin(8.0, 0.0, 0.0, 0.0));
+        return frame(t, "pic-face", vec![title(t, None, &name, Some(para(say, body(), t.ink2))), e], Some(row().kid(btn(t, None, "Done", Look::Main, act(|a| { a.pic_let_go(); })).grow(1.0))));
+    }
     let light = LIGHTS.iter().find(|l| l.0 == pic.light).map_or("", |l| l.2);
     let ground = GROUNDS.iter().find(|l| l.0 == pic.ground).map_or("", |l| l.2);
     let mut l = vec![title(t, None, &pic.coat.map_or("As the part is".into(), full_name), Some(para(format!("{} in {light}, {ground}", w.part.name), body(), t.ink2)))];
@@ -130,7 +134,7 @@ pub fn right(v: &mut V<'_>, w: &Work) -> El {
     let mut e = section(t, false).kid(head(t, "Surface")).kid(surfaces(v, now, "As the part is"));
     if pic.coat.is_some_and(|c| c.skin.bath()) || pic.bodies.values().any(|c| c.skin.bath()) { let on = pic.bare; e = e.kid(switch(t, "Keep the bores bare", on, act(move |a| a.pic_set(|p| p.bare = !on))).margin(6.0, 0.0, 0.0, 0.0).tip("Keep the bores bare", "", "Bearings and screws need the exact size, so a workshop covers these places before the bath")); }
     if !pic.faces.is_empty() || !pic.bodies.is_empty() { let n = pic.faces.len() + pic.bodies.len(); e = e.kid(row().min_h(30.0).gap(8.0).justify(Put::Between).margin(4.0, 0.0, 0.0, 0.0).kid(line(count(n, "place has its own", "places have their own"), size(14.0), t.ink3)).kid(link(t, "Clear", act(|a| a.pic_set(|p| { p.faces.clear(); p.bodies.clear(); }))))); }
-    l.push(e.kid(para("Click a face to give it its own.", size(14.0), t.ink3).margin(5.0, 0.0, 0.0, 0.0)));
+    l.push(e.kid(para(if w.asm.is_some() { "Click a part to give it its own." } else { "Click a face to give it its own." }, size(14.0), t.ink3).margin(5.0, 0.0, 0.0, 0.0)));
     l.push(section(t, false).kid(head(t, "Ground")).kid(choose(t, "ground", &GROUNDS.map(|l| (l.0, l.1)), pic.ground, |p, k| p.ground = k)));
     let near = |k: f64| { let v = p.size * k; if v < 10.0 { v.round().max(1.0) } else { (v / 5.0).round() * 5.0 } };
     let (little, strong) = (near(0.36), near(0.11));
@@ -190,11 +194,11 @@ fn about(a: &App, pic: &Pic) -> Option<String> {
 // ---- the strip and the stage ----
 pub fn strip(v: &V<'_>, r: El, tool: &dyn Fn(&'static str, String, bool, Act) -> El, rule: &dyn Fn() -> El) -> El {
     let Some(p) = v.a.page() else { return r };
-    r.kid(tool("left", "Back to the part".into(), false, act(|a| a.close_picture())).id("pic-back").tip("Back to the part", "Esc", "Everything stays as you chose it")).kid(rule())
+    r.kid(tool("left", (if v.a.asm().is_some() { "Back to the assembly" } else { "Back to the part" }).into(), false, act(|a| a.close_picture())).id("pic-back").tip("Back", "Esc", "Everything stays as you chose it")).kid(rule())
         .kid(tool(if p.paused { "play" } else { "pause" }, if p.paused { "Go on" } else { "Pause" }.into(), p.paused, act(|a| a.pic_pause())).tip(if p.paused { "Go on" } else { "Pause" }, "P", "The picture gets finer by itself for as long as nothing changes")).kid(rule())
         .kid(tool("sun", "Place the shine".into(), p.hand == Some(Hand::Shine), act(|a| a.pic_hand(Hand::Shine))).tip("Place the shine", "L", "Click where the light should shine on the part, the lamp goes to the right place"))
         .kid(tool("concentric", "Sharp point".into(), p.hand == Some(Hand::Sharp), act(|a| a.pic_hand(Hand::Sharp))).tip("Sharp point", "B", "Click what should be sharp, the rest gets softer")).kid(rule())
-        .kid(tool("script", "Script".into(), p.script, act(|a| { let on = a.as_script(); a.show_script(!on); })).tip("Script", "", "What you chose here as text. A line typed there changes it, too."))
+        .maybe(v.a.asm().is_none().then(|| tool("script", "Script".into(), p.script, act(|a| { let on = a.as_script(); a.show_script(!on); })).tip("Script", "", "What you chose here as text. A line typed there changes it, too.")))
         .kid(tool("info", "How to".into(), p.guide.is_some(), act(|a| a.pic_guide(None))).tip("How to", "", "Make a picture or a product video, step by step"))
 }
 
@@ -214,7 +218,8 @@ pub fn stage(v: &mut V<'_>, w: &Work) -> El {
     let line_of = |body: usize, face: usize| -> Vec<Vec<app_ui::geom::Pt>> { w.shown.get(body).map_or(vec![], |s| s.seen.mesh.edges.iter().filter(|e| e.faces.contains(&(face as u32))).map(|e| e.pts.iter().map(|q| { let q = w.seen_at(*q); app_ui::geom::pt(q.x - f.x, q.y - f.y) }).collect()).collect()) };
     let parted = p.parted();
     let hot = if parted || w.flight.is_some() || a.grab.is_some_and(|g| g.moved) { vec![] } else { w.hot.as_ref().and_then(|h| Some(line_of(h.body, h.face?))).unwrap_or_default() };
-    let on = a.pic_face().and_then(|(q, _)| w.find_face(&q)).map(|(b, i)| line_of(b, i)).unwrap_or_default();
+    let around = || if parted { vec![] } else { crate::asm::film::rim(w).into_iter().map(|l| l.into_iter().map(|q| app_ui::geom::pt(q.x - f.x, q.y - f.y)).collect()).collect() };
+    let on = a.pic_face().and_then(|(q, _)| w.find_face(&q)).map_or_else(around, |(b, i)| line_of(b, i));
     e = e.kid(at(stack().clip().kid(draw(move |b, n| { for (l, k, c) in [(&hot, 1.5, t.blue.fade(0.55)), (&on, 2.0, t.blue)] { for q in l { let q: Vec<_> = q.iter().map(|p| *p + app_ui::geom::pt(n.r.x, n.r.y)).collect(); b.lines(&q, k, c); } } }).cover()), f).through());
     let (pw, ph) = if pic.film > 0 { app_picture::film::size(pic).0 } else { pic.points() };
     e = e.kid(text(format!("{pw} × {ph}"), body().even()).ink(t.ink2).abs(Some(f.x - room.x + 1.0), Some(f.y - room.y - 25.0), None, None).through());
@@ -242,6 +247,7 @@ pub fn hint(a: &App) -> String {
         Some(Hand::Shine) => "**Click** where the light should shine, or **drag** it over the part. **Esc** leaves it".into(),
         Some(Hand::Sharp) => "**Click** what should be sharp. **Esc** leaves it".into(),
         None if a.pic_face().is_some() => "**Click** a surface on the right, **click** another face to go on there".into(),
+        None if a.asm().is_some() => "**Drag** to turn, **wheel** to zoom, **click** a part to give it its own surface".into(),
         None => "**Drag** to turn, **wheel** to zoom, **click** a face to give it its own surface".into(),
     }
 }

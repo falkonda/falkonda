@@ -8,7 +8,7 @@ Falkonda is two programs in one window:
 - **Circuit boards:** schematic, automatic placement and routing, 3D, simulation, factory files. It opens and saves KiCad's own files.
   Everything it can do, with measured numbers: [falkonda-ecad](https://github.com/falkonda/falkonda-ecad).
 - **3D parts:** sketches with rules, extrude, revolve, sweep, loft, holes, threads, rounds, shells, patterns, sections, a script for each
-  part, workshop drawings, realistic pictures and product videos. It opens STEP, Fusion 360 and SolidWorks files. [How it is built](cad/docs/APP.md).
+  part, assemblies with joints, workshop drawings, realistic pictures and product videos. It opens STEP, Fusion 360 and SolidWorks files. [How it is built](cad/docs/APP.md).
 
 ![The case that Falkonda made around a weather station: its lid lifted, holes for the screws, the plug, the lights and a button](docs/pictures/board-and-case.webp)
 
@@ -61,7 +61,7 @@ If the graphics card makes trouble, Falkonda tries other ways to draw by itself 
 ## What is missing
 
 - **Windows** was hardly tried on real computers so far. **macOS** has never been tried.
-- **3D parts:** assemblies and strength simulation are not there yet. Some rounds fail where many edges meet;
+- **3D parts:** strength simulation is not there yet. Some rounds fail where many edges meet;
   Falkonda says so then. A ball cut by a rod that just touches its pole can come out empty or whole without a warning.
 - **Pictures on the graphics card** need an NVIDIA card from 2018 or later. Without one the processor does it.
 

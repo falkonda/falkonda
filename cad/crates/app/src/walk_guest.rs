@@ -40,8 +40,20 @@ impl Maker for Shop {
     fn ends(&self) -> Vec<String> { vec!["kicad_pcb".into()] }
     fn make(&mut self, p: Option<&Path>, _: bool, _: Arc<dyn Fn() + Send + Sync>) -> Box<dyn Guest> { Box::new(Fake { bye: false, path: p.map(Path::to_path_buf), n: self.n.clone() }) }
     fn starts(&self) -> Vec<(&'static str, &'static str)> { vec![("play", "Build your first board")] }
-    fn recent(&self) -> Vec<Old> { self.list.clone() }
+    fn recent(&self) -> Box<dyn FnOnce() -> Vec<Old> + Send> { let l = self.list.clone(); Box::new(|| l) }
     fn forget(&mut self, p: &Path) { self.list.retain(|o| o.path != p); }
+}
+/// One whose files lie on a disk that takes its time.
+pub struct Far;
+impl Maker for Far {
+    fn what(&self) -> &'static str { "circuit board" }
+    fn takes(&self, _: &Path) -> bool { false }
+    fn ends(&self) -> Vec<String> { vec![] }
+    fn make(&mut self, _: Option<&Path>, _: bool, _: Arc<dyn Fn() + Send + Sync>) -> Box<dyn Guest> { unreachable!() }
+    fn recent(&self) -> Box<dyn FnOnce() -> Vec<Old> + Send> {
+        Box::new(|| { std::thread::sleep(std::time::Duration::from_millis(1500)); vec![Old { path: "/none/slow.kicad_pcb".into(), name: "Slow board".into(), when: 1, guest: true }] })
+    }
+    fn forget(&mut self, _: &Path) {}
 }
 fn with(name: &str) -> (Desk, Rc<RefCell<Notes>>) {
     let mut d = Desk::new(name);

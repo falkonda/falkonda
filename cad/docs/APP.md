@@ -61,6 +61,7 @@ that made them, so a selection survives a rebuild.
 - The window, its tabs and the page with all projects stay ours: Ctrl Tab, Ctrl W and Ctrl Q never reach a guest. The search in the bar is the guest's own while it is in front.
 - A guest that would lose something asks inside its own room. Closing the window asks those first and closes nothing before they agreed.
 - Boards stand on the page with all projects beside the parts. A `.kicad_pcb` opened from a part still gets its case there; anywhere else it opens as a board, if there is a maker.
+- **The page with all projects is there at once** (28 December, `view/home.rs`). `look_at_shelf` reads the disk on a thread and waits 40 ms for it at most; the page says "Looking for your projects" until it is done. Only cards in sight ask for their picture (`Pics::missed`, then `fetch_pictures`, three at once, one board at a time), so files of a project are never opened for it. The graphics card keeps 24 of them (`app_ui::scene::ROOM`, 3 MB each). Before that all were loaded at every start: 200 projects took 1.8 s and 660 MB there, and more than 256 ended the program, as a texture has no more layers. Now 300 take 0.2 s (software drawing, 4 cores). `Maker::recent` gives back what finds the files, as it runs on that thread.
 - `app` is a library with a small program (`main.rs`). `Who` is the name, the version and what the desktop knows the window by.
 - **The case leads** (`app-case/src/order.rs`). "Give it another size" and the places in an opened plug (`Case::wide`, `deep`, `high`, `Own::wall`, `along`) are wishes for the board. The case itself stays around the board as it is, so nothing is shown that does not fit yet. `order` says what the board has to change, or which number would work. "Change the board" gives that to the guest (`Guest::fit`); once the board is saved and fits, the case takes it over by itself (`has_followed`). Any other change of the board is offered as before. Without a guest the list stays, for doing it by hand. Such files are version 5.
 - **Other ways to begin** (`Maker::starts`) stand at the left of the page with all projects, such as the lessons for a first board. `Maker::shown` hears of the first picture, and `app::run` gives a mistake back, for a program that watches over its window itself.
@@ -98,7 +99,8 @@ Everything of the table "In the app" works and has tests that use the program li
 | Pictures | real light, 16 surfaces, 5 ready looks, a face with its own surface, blur, see-through and A4 files, videos with scenes, words and parts that come apart, also from a script, on an NVIDIA card if there is one | Intel and AMD cards, more surfaces, own labels, several lamps put by hand, sound |
 | Files | own `.cad`, STEP in and out, STL, 3MF, pictures, Fusion 360 and SolidWorks (`docs/EXCHANGE.md`) | |
 | Program | home, search, all tools, keys that can be moved, light and dark, processor or graphics card, number of cores, catching of mistakes | updates, server for teams |
-| Other areas | | assembly, drawing, test, print, mill, sheet metal, gears, scan, board |
+| Assemblies | parts, boards and sub-assemblies, eight joints, dragging, contact, overlaps, poses, pulled apart, parts list (`docs/ASSEMBLY.md`) | gears that turn each other, joints of other programs |
+| Other areas | | test, print, mill, sheet metal, gears, scan, board |
 
 **Package:** `dist/`, made by `packaging/linux/package.sh` from the program that passed the tests. It holds both programs. It needs
 glibc 2.43, so an older Linux needs a build on an older system. Before it goes to anybody else: the licence text of the
@@ -136,7 +138,7 @@ on the NVIDIA and 15.2 ms on the Intel card. Start: 0.18 to 0.36 s, and 2 s when
 
 ### What takes time
 
-- **The guides in the window** (`manual.rs`): `F1`, the book in the bar, "Guides" on the first page and the search open them, and `F1` picks the one for
+- **The guides in the window** (`manual.rs`): `F1`, the book in the bar, "Guides" on the first page and the search open them, and `F1` picks the one for A test holds each tool and its key against the guides `tools.md` and `sketches.md`: a new tool needs its row there.
   what is being done. Their words are the files in `docs/guide`, so GitHub shows the same. The program around this one adds its own
   (`Maker::guides`). What stands in bold in a guide has to be the name of a button; a test looks for it in the source. What only makes sense
   on the web stands between `<!-- web -->` and `<!-- window -->`. When a button gets another name, change the guide with it.
@@ -200,7 +202,7 @@ Not there yet: graphics cards of Intel and AMD, text or labels on a part.
 
 ### Workshop drawings
 
-- `crates/app-paper` makes them (its README says how), `crates/app/src/paper.rs` is the page, `view/paper.rs` what one sees, `walk_paper.rs` tests it. PartScript is to use the same engine later.
+- `crates/app-paper` makes them (its README says how), `crates/app/src/paper.rs` is the page, `view/paper.rs` what one sees, `walk_paper.rs` tests it. PartScript keeps its own simple drawings; nothing of this engine goes there.
 - **Sheets lie in the part** (`Part.sheets`), so undo, saving and versions come for free. In the file they are rows of text, `(drawing "...")`, from file version 9 on. A part without a sheet keeps its older number.
 - **Faces are found again by their names** (`Face::number`, a hash that must never change, `numbers_of_names_stay` holds it), and by the nearest place where a name fits several.
 - One job at a time runs beside the window: it takes the newest part, does what was clicked, draws, and looks for sizes that are missing. While something is pulled the search for missing ones waits.
@@ -209,6 +211,12 @@ Not there yet: graphics cards of Intel and AMD, text or labels on a part.
 - **What does not fit makes the paper larger** (`Sheet::roomy`): two sizes up at most, and the window says so. A sheet is also full when a size gets hard to read.
 - A click inside a hole means the hole; the same cut is never made twice.
 - The paper stays white in the dark window, because it is what will be printed.
+- **Drawings of assemblies** use the same page. The sheets lie in `Assembly.sheets`. `App::paper_asm` gives every body with its place, the row of its part in the parts list of the window, and a number of its own that stays the same while the component, the part, the body and its turn stay the same. Copies of a part are worked out once and put to their places.
+  - `Body.whole` says whether a section leaves a body whole: `Some(true)` for names such as screw, pin, nut or shaft (`never_cut`), else its shape decides (turned, no bore along the axis, longer than 2.4 radii). `View.turned` holds the bodies somebody decided otherwise about.
+  - `Sheet::propose` cuts an assembly along the line with the most holes and shafts on it. Only the overall sizes and parts that no view shows are looked for.
+  - **Pulled apart**: `Body.apart` tells how far a body moves, from `Asm::plan_apart`, as in the window. `Solids` then keeps a second set of moved bodies, and a view with `View.apart` (or made from such a view) uses that one: ask `Sheet::solids_of` for the right set before looking anything up. No size goes from one part to another there.
+  - `Sheet::propose_all` makes all sheets: the views, one pulled apart from 3 different parts on, and the list on sheets of its own (`Sheet.list`) from 17 rows on. `keep_lists` adds and removes such pages when the assembly changes. From 26 different parts on numbers stand only on the sheet that is pulled apart.
+  - Shading leaves out triangles nobody sees before it sorts (`shade::shown`). With 2.3 million triangles that took it from 73 s to under 3 s. An assembly of more than 20 parts is also cut into coarser triangles for the drawing.
 - `paper name.pdf` (or `.dxf`, `.svg`) in the script of `--do` writes the drawing that is open.
 
 ### Different from the concept on purpose
@@ -228,8 +236,7 @@ Not there yet: graphics cards of Intel and AMD, text or labels on a part.
 
 1. Read the real screens with a critical eye: use, access for everybody, wording. Repair what is found.
 2. The board: a tab for it, then the case shapes the board. Ribs, removing a face, axis.
-3. Assembly: `parked/app-joint` (components, joints, movement), and then drawings of assemblies with numbers and a parts list, which `crates/app-paper` can already draw
-   `app-joint` lies outside the build and is not tested to the end.
+3. Assemblies: what is missing stands in `docs/ASSEMBLY.md`.
 4. Safe updates.
 5. Smaller things: `cargo run --release -p app-engine --example sample -- crates/app-doc/assets/upper-link.cad` writes the shapes into the sample
    (139,226.8 mm³ and 99 faces must stay); the speed table of the sketch solver on a calm computer.

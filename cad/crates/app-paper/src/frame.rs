@@ -17,6 +17,8 @@ pub enum Cell { Title, Number, Revision, Material, Mass, Scale, By, Date, Tolera
 
 const W: f64 = 180.0;
 const H: f64 = 43.0;
+/// How high a row of a table is.
+const ROW: f64 = 7.0;
 
 impl Cell {
     pub const ALL: [Cell; 13] = [Cell::Title, Cell::Number, Cell::Revision, Cell::Material, Cell::Mass, Cell::Scale, Cell::By, Cell::Date, Cell::Tolerances, Cell::Surfaces, Cell::Edges, Cell::Page, Cell::Angle];
@@ -60,11 +62,12 @@ impl Sheet {
         let t = &self.title;
         let own = |s: &str, more: &dyn Fn() -> String| if s.is_empty() { more() } else { s.to_string() };
         match c {
-            Cell::Title => own(&t.title, &|| match &all.all[..] { [one] => one.name.clone(), _ => String::new() }),
+            Cell::Title => own(&t.title, &|| match &all.all[..] { _ if !all.name.is_empty() => all.name.clone(), [one] => one.name.clone(), _ => String::new() }),
             Cell::Number => t.number.clone(),
             Cell::Revision => t.revision.clone(),
             Cell::Material => own(&t.material, &|| match all.all.first() { Some(f) if all.all.iter().all(|s| s.material == f.material) => f.material.clone(), Some(_) => "See list of parts".into(), None => String::new() }),
             Cell::Mass => own(&t.mass, &|| { let m: Option<f64> = all.all.iter().map(|s| s.mass).sum(); m.filter(|m| *m > 0.0).map_or(String::new(), mass) }),
+            Cell::Scale if self.list > 0 => String::new(),
             Cell::Scale => {
                 let own = crate::stand::sane(self.scale);
                 let mut more: Vec<f64> = self.views.iter().map(|v| self.scale_of(v.id)).filter(|s| (s / own - 1.0).abs() > 1e-9).collect();
@@ -110,6 +113,8 @@ impl Sheet {
         }
         for (a, b) in [(Vec2::new(m.x, 5.0), Vec2::new(m.x, 15.0)), (Vec2::new(m.x, s.y - 15.0), Vec2::new(m.x, s.y - 5.0)), (Vec2::new(15.0, m.y), Vec2::new(25.0, m.y)), (Vec2::new(s.x - 15.0, m.y), Vec2::new(s.x - 5.0, m.y))] {
             // where the title block or a table begins there, the mark ends at the frame
+            // a list reaches up to the frame, so there they end at it
+            let (a, b) = if self.list == 0 { (a, b) } else if a.y == b.y { if a.x < m.x { (a, Vec2::new(inner.min.x, a.y)) } else { (Vec2::new(inner.max.x, a.y), b) } } else if a.y < m.y { (a, Vec2::new(a.x, inner.min.y)) } else { (a, b) };
             let b = if b.y > a.y && a.y > m.y { (Vec2::new(m.x, if m.x > self.block().min.x { inner.max.y } else { a.y }), b) } else { (a, b) };
             p.line(Tag::Frame, b.0, b.1, thick);
         }
@@ -117,7 +122,7 @@ impl Sheet {
         let mut keep = vec![block];
         self.title(all, &mut p, &block, thick);
         let mut top = block.min.y;
-        if self.parts { let r = self.list(all, &mut p, &block); top = r.min.y; keep.push(r); }
+        if self.list > 0 { keep.push(self.list_page(all, &mut p)); } else if self.parts { let r = self.list(all, &mut p, &block); top = r.min.y; keep.push(r); }
         if self.fits { keep.extend(self.table(values, &mut p, &block, top)); }
         keep
     }
@@ -161,33 +166,67 @@ impl Sheet {
     /// The parts, one row for all copies of one: the number, which counts from the bottom, its name, material, mass and how many.
     pub(crate) fn rows(all: &Solids) -> Vec<(u64, usize)> {
         let mut l: Vec<(u64, usize)> = vec![];
-        for s in &all.all { match l.iter_mut().find(|x| x.0 == s.part) { Some(x) => x.1 += 1, None => l.push((s.part, 1)) } }
+        let mut seen = std::collections::HashSet::new();
+        for s in &all.all { let more = usize::from(s.piece.is_none_or(|p| seen.insert((s.part, p)))); match l.iter_mut().find(|x| x.0 == s.part) { Some(x) => x.1 += more, None => l.push((s.part, more)) } }
         l
     }
+    /// How many rows stand above each other over the title block, and how many columns of them fit.
+    fn list_shape(&self) -> (usize, usize) {
+        let (r, b) = (self.inner(), self.block());
+        let air = if self.list > 0 { 6.0 } else { 0.0 };
+        ((((b.min.y - r.min.y - air) / ROW).floor() as usize).saturating_sub(1).max(1), ((r.w() / W + 1e-6) as usize).max(1))
+    }
+    /// How many parts have room in the list on this sheet.
+    pub(crate) fn list_room(&self) -> usize { let (n, m) = self.list_shape(); n * m }
+    /// How many sheets like this one a parts list takes that has sheets of its own.
+    pub fn list_pages(&self, all: &Solids) -> u32 { let s = Self { list: 1, ..Self::new(self.paper, self.upright) }; Self::rows(all).len().div_ceil(s.list_room()).max(1) as u32 }
+    /// How many rows the parts list has.
+    pub fn list_rows(all: &Solids) -> usize { Self::rows(all).len() }
+
+    /// The list above the title block, counted upwards; a second column of rows where one is not enough.
     fn list(&self, all: &Solids, p: &mut Pen, b: &Rect) -> Rect {
         let rows = Self::rows(all);
-        const X: [f64; 6] = [0.0, 12.0, 84.0, 134.0, 160.0, 180.0];
-        let room = ((b.min.y - self.inner().min.y) / 7.0).floor() as usize;
-        // a second column of rows where one is not enough
-        let per = rows.len().min(room.saturating_sub(1)).max(1);
+        let (most, columns) = self.list_shape();
+        let per = rows.len().min(most).max(1);
         let mut whole = Rect::EMPTY;
-        for (c, part) in rows.chunks(per).enumerate() {
-            let left = b.min.x - c as f64 * W;
-            if left < self.inner().min.x - 0.1 { break; }
-            let r = Rect::new(left, b.min.y - 7.0 * (part.len() + 1) as f64, W, 7.0 * (part.len() + 1) as f64);
+        for (c, part) in rows.chunks(per).enumerate().take(columns) {
+            let r = Rect::new(b.min.x - c as f64 * W, b.min.y - ROW * (part.len() + 1) as f64, W, ROW * (part.len() + 1) as f64);
+            self.column(all, p, &r, part, c * per, true);
             whole = whole.with(&r);
-            for i in 0..=part.len() { let y = b.min.y - 7.0 * i as f64; p.line(Tag::Frame, Vec2::new(left, y), Vec2::new(left + W, y), if i < 2 { 0.5 * self.k() } else { p.thin }); }
-            p.line(Tag::Frame, r.min, Vec2::new(r.max.x, r.min.y), 0.5 * self.k());
-            for x in &X[..5] { p.line(Tag::Frame, Vec2::new(left + x, r.min.y), Vec2::new(left + x, b.min.y), if *x == 0.0 { 0.5 * self.k() } else { p.thin }); }
-            for (i, t) in ["No.", "Part", "Material", "Mass", "Count"].into_iter().enumerate() { p.text(Tag::Frame, Vec2::new(left + X[i] + 2.0, b.min.y - 2.3), t, 2.5); }
-            for (i, (id, n)) in part.iter().enumerate() {
-                let Some(s) = all.all.iter().find(|s| s.part == *id) else { continue };
-                let (no, y) = (c * per + i, b.min.y - 7.0 * (i + 1) as f64 - 1.9);
-                let cells = [(no + 1).to_string(), if s.name.is_empty() { format!("Part {}", no + 1) } else { s.name.clone() }, s.material.clone(), s.mass.map_or(String::new(), mass), n.to_string()];
-                for (j, t) in cells.iter().enumerate() { p.fitted(Tag::Part(no as u32), Vec2::new(left + X[j] + 2.0, y), t, 3.5, X[j + 1] - X[j] - 4.0); }
-            }
         }
         whole
+    }
+    /// A page of the list that has nothing else on it. It is read from above, as every table.
+    fn list_page(&self, all: &Solids, p: &mut Pen) -> Rect {
+        let rows = Self::rows(all);
+        let (per, columns) = self.list_shape();
+        let (inner, from) = (self.inner(), (self.list.max(1) as usize - 1) * per * columns);
+        let mut whole = Rect::EMPTY;
+        for (c, part) in rows.get(from..).unwrap_or(&[]).chunks(per).enumerate().take(columns) {
+            let r = Rect::new(inner.min.x + c as f64 * W, inner.min.y, W, ROW * (part.len() + 1) as f64);
+            self.column(all, p, &r, part, from + c * per, false);
+            whole = whole.with(&r);
+        }
+        whole
+    }
+    /// Rows of the list in a box, with what stands in them at its lower end or its upper one.
+    fn column(&self, all: &Solids, p: &mut Pen, r: &Rect, part: &[(u64, usize)], first: usize, up: bool) {
+        const X: [f64; 6] = [0.0, 12.0, 84.0, 134.0, 160.0, 180.0];
+        let (thick, left) = (0.5 * self.k(), r.min.x);
+        // the lower line of a row, counted from the one with the headings
+        let low = |i: usize| if up { r.max.y - ROW * i as f64 } else { r.min.y + ROW * (i + 1) as f64 };
+        for i in 0..=part.len() + 1 { let y = r.min.y + ROW * i as f64; let head = if up { i >= part.len() } else { i < 2 }; p.line(Tag::Frame, Vec2::new(left, y), Vec2::new(left + W, y), if head || i == 0 || i == part.len() + 1 { thick } else { p.thin }); }
+        for x in X { p.line(Tag::Frame, Vec2::new(left + x, r.min.y), Vec2::new(left + x, r.max.y), if x == 0.0 || x == W { thick } else { p.thin }); }
+        for (i, t) in ["No.", "Part", "Material", "Mass", "Count"].into_iter().enumerate() { p.text(Tag::Frame, Vec2::new(left + X[i] + 2.0, low(0) - 2.3), t, 2.5); }
+        for (i, (id, n)) in part.iter().enumerate() {
+            let Some(s) = all.all.iter().find(|s| s.part == *id) else { continue };
+            // of one piece, which may have several bodies
+            let own: Vec<_> = all.all.iter().filter(|q| q.part == *id && (std::ptr::eq(*q, s) || (q.piece.is_some() && q.piece == s.piece))).collect();
+            let kind = if own.iter().all(|q| q.material == s.material) { s.material.clone() } else { "Several".into() };
+            let (no, y) = (first + i, low(i + 1) - 1.9);
+            let cells = [(no + 1).to_string(), if s.name.is_empty() { format!("Part {}", no + 1) } else { s.name.clone() }, kind, own.iter().map(|q| q.mass).sum::<Option<f64>>().map_or(String::new(), mass), n.to_string()];
+            for (j, t) in cells.iter().enumerate() { p.fitted(Tag::Part(no as u32), Vec2::new(left + X[j] + 2.0, y), t, 3.5, X[j + 1] - X[j] - 4.0); }
+        }
     }
 
     /// What the fits on this sheet mean.

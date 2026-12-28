@@ -45,6 +45,15 @@ record! {
     }
 }
 record! {
+    /// A number of a joint goes to a value between two times of the scene, and everything that hangs on it follows. For assemblies.
+    #[derive(Copy)]
+    pub struct Drive {
+        /** The joint by its number, and which of its numbers. */ pub joint: u32 = 0, pub value: u32 = 0,
+        /** In degrees or mm. */ pub to: f64 = 0.0,
+        /** In seconds from the beginning of the scene. The same twice: all of the scene. */ pub from: f64 = 0.0, pub until: f64 = 0.0,
+    }
+}
+record! {
     pub struct Scene {
         /** In seconds. */ pub long: f64 = 3.0,
         pub from: Eye = Eye::default(), pub to: Eye = Eye::default(), pub pace: Pace = Pace::Soft,
@@ -52,7 +61,7 @@ record! {
         /** How far the bodies are apart at the beginning and at the end, 0 to 1. */ pub apart: [f64; 2] = [0.0; 2],
         pub title: String = String::new(), pub say: String = String::new(),
         pub cut: Cut = Cut::Hard,
-        pub moves: Vec<Move> = vec![], pub hide: Vec<Body> = vec![],
+        pub moves: Vec<Move> = vec![], pub drives: Vec<Drive> = vec![], pub hide: Vec<Body> = vec![],
     }
 }
 record! {

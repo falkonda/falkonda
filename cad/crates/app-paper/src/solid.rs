@@ -74,6 +74,9 @@ pub struct Body {
     pub id: u64,
     /// Bodies with the same number are copies of one part: they share a row of the parts list.
     pub part: u64,
+    /// Bodies of one part with the same number here are one piece of it, such as the two halves of a bearing. Without one each counts by itself.
+    pub piece: Option<u64>,
+    /// In the parts list stands the name of the first body of a part.
     pub name: String,
     pub material: String,
     /// In grams, if it is known.
@@ -88,8 +91,11 @@ pub struct Body {
     pub edges: Vec<Edge>,
     /// Where it stands, if not where its points say.
     pub place: Option<Transform>,
-    /// Stays whole when a section runs through it, as screws, pins and shafts do.
-    pub whole: bool,
+    /// Stays whole when a section runs along it, as screws, pins and shafts do. Without a word it is judged by its shape: long, round and
+    /// solid.
+    pub whole: Option<bool>,
+    /// How far it moves when everything is pulled apart, for views that show it so.
+    pub apart: Option<Vec3>,
 }
 
 impl Curve {
@@ -153,6 +159,10 @@ impl Sits {
     }
 
 
+    /// How far a round shape reaches in a direction, where it does not go on for ever.
+    pub(crate) fn reach(&self, d: Vec3) -> Option<f64> {
+        match *self { Sits::Cylinder { o, axis, r } if axis.dot(d).abs() < 1e-6 => Some(o.dot(d) + r), Sits::Sphere { o, r } => Some(o.dot(d) + r), Sits::Torus { o, axis, major, minor } => Some(o.dot(d) + major * axis.cross(d).norm() + minor), _ => None }
+    }
     pub(crate) fn is_plane(&self) -> bool { matches!(self, Sits::Plane { .. }) }
     pub(crate) fn known(&self) -> bool { !matches!(self, Sits::Other) }
 

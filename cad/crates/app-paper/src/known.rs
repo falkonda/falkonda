@@ -59,14 +59,21 @@ pub(crate) struct Line {
     pub mid: Vec3,
 }
 
+impl Solid {
+    /// Whether a section seen from there leaves it whole.
+    pub(crate) fn stays(&self, l: &crate::space::Look) -> bool { self.whole == Some(true) && self.axis.is_none_or(|a| a.cross(l.to).norm() > 1e-6) }
+}
 /// A body made ready.
 pub(crate) struct Solid {
     pub id: u64,
     pub part: u64,
+    pub piece: Option<u64>,
     pub name: String,
     pub material: String,
     pub mass: Option<f64>,
-    pub whole: bool,
+    pub whole: Option<bool>,
+    /// It is not cut along this axis, but across it is.
+    pub axis: Option<Vec3>,
     pub at: Vec<Vec3>,
     pub tri: Vec<Tri>,
     pub rims: Vec<Rim>,
@@ -312,6 +319,6 @@ impl Solid {
             for (k, f) in l.faces.iter().enumerate() { if (*f as usize) < faces.len() && (k == 0 || l.faces[0] != *f) { faces[*f as usize].edges.push(i as u32); } }
             edges.push(l);
         }
-        Solid { id: b.id, part: b.part, name: b.name.clone(), material: b.material.clone(), mass: b.mass.filter(|m| m.is_finite()), whole: b.whole, at: weld.at, tri, rims, faces, edges, bounds, open }
+        Solid { id: b.id, part: b.part, piece: b.piece, name: b.name.clone(), material: b.material.clone(), mass: b.mass.filter(|m| m.is_finite()), whole: b.whole, axis: None, at: weld.at, tri, rims, faces, edges, bounds, open }
     }
 }

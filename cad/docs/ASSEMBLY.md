@@ -1,0 +1,38 @@
+# Assemblies
+
+Parts, sub-assemblies and circuit boards, held together by joints. For whoever uses it: [guide/assemblies.md](guide/assemblies.md). This page is for whoever changes it.
+
+## Where what is
+
+| | |
+|---|---|
+| `crates/app-joint` | the engine: components, places, joints, the solver, dragging, movement. Knows no shape and no screen |
+| `crates/app-doc/src/assembly.rs` | what the file holds of an assembly: which part each component shows, colours, poses, what may overlap |
+| `crates/app-doc/src/circuit.rs`, `app-engine/src/run/circuit.rs` | a circuit board as a part: its true outline and holes, a box for each part on it |
+| `crates/app-doc/src/stepfile.rs` | names and colours of the solids in a STEP file, in the order in which the kernel reads them |
+| `crates/app-stage/src/touch.rs` | whether two bodies run into each other, how deep, and how near they are |
+| `crates/app-film/src/joints.rs`, `save.rs`, `same.rs` | the same from a PartScript: `join`, `drive`, `couple`, `clearance`, `assembly`; which bodies are the same shape |
+| `crates/app-picture/src/motion.rs` | joints that move in a video |
+| `crates/app/src/asm/` | the window. `mod.rs` holds [`Asm`], `act.rs` what the mouse does, `joining.rs` a new joint, `check.rs` the checks, `bodies.rs` bodies become parts, `apart.rs` pulls apart, `list.rs` the parts list |
+
+## Decisions
+
+- **A component shows a part of the project, it never holds a copy.** Change the part and it changes everywhere. A tab with an assembly is a `Work` with an empty part and `asm`.
+- **A joint sits on two places**, each a frame on a named face. When the part changes, the place is found again by the name of the face; when the face is gone, the joint stays where it was and says so.
+- **The kind of a joint is guessed** from the two places (a hole and a shaft of the same width turn), and the reason is shown. All eight kinds can be chosen by hand.
+- **Something always stands on the ground**, the first part unless told otherwise. Otherwise a drag moves everything and nothing is learned.
+- **A drag keeps every joint exactly closed**, also in closed chains, and picks the nearest place that is possible. Ends of joints, and with "Stop at contact" other parts, hold it back; the tag at the pointer says which.
+- **Overlaps are judged on the true surfaces**, not on triangles: a shaft of 8 in a hole of 8 touches, and is no fault. Free-form faces are judged by how far their triangles really bulge.
+- **Four or more equal bodies become a group** that is folded and moves as one piece: 84 magnets are one line. The parts list still counts them.
+- **A board goes into the case that was made around it** by itself, and follows its file. A box stands for each electronic part in checks; what is drawn is the real board.
+- File version 8. A project without an assembly keeps its older number.
+
+## Measured
+
+The actuator of 120 Nm (260 parts, 31 different ones): opened as an assembly in 9.7 s. The check found 1.36 mm of overlap between two printed parts, balls that stood 0.28 mm in their races, and bolts that were too long; `overlap` of PartScript confirmed each.
+
+## Not there yet
+
+- Joints of Fusion 360 and SolidWorks files.
+- Gears and belts that turn each other.
+- Screws, slots and circles of holes as places that a joint knows by themselves.

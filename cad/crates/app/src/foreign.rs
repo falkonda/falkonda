@@ -189,6 +189,8 @@ impl App {
         self.tell(&format!("{} was not opened", c.name), None);
     }
     fn arrived(&mut self, q: Project, came: Came) {
+        // opened in an assembly its parts go into that
+        if self.asm().is_some() { for i in q.items { if let What::Part(p) = i.what { let id = self.add_work(p); self.insert(id); } } self.file.touch(self.clock); self.tell(&came.short.clone(), None); self.came = Some(came); return; }
         self.take_project(q, None);
         self.file.touch(self.clock);
         let (grave, more) = (came.grave(), came.steps.iter().any(|s| s.0 != Fate::Same) || !came.notes.is_empty());

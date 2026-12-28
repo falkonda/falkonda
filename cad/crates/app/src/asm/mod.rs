@@ -1,0 +1,244 @@
+//! An assembly that is open. It shares its tab, view, undo and saving with a part (see `Work`), but on its stage stand the bodies of other
+//! parts, each where the joints hold it. The parts are built beside, once for all places where they are used.
+pub mod act;
+pub mod apart;
+pub mod bodies;
+pub mod check;
+pub mod film;
+pub mod insert;
+pub mod joining;
+pub mod left;
+pub mod list;
+pub mod nums;
+pub mod right;
+pub mod stage;
+
+use crate::theme::T;
+use crate::work::{Work, coat};
+use crate::worker::Shown;
+use app_doc::app_joint::{CompId, JointId, Place};
+use app_doc::assembly::{Assembly};
+use app_doc::tables::material;
+use app_doc::Part;
+use app_stage::touch::{Skin, Under};
+use app_stage::{Item, Look, Surface};
+use kern_math::{Aabb3, Transform, Vec3};
+use std::collections::{BTreeSet, HashMap};
+use std::sync::Arc;
+
+/// What of an assembly can be picked.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum On { Comp(CompId), Joint(JointId) }
+
+/// One body of a part, ready to stand anywhere.
+pub struct Form { pub shown: Shown, pub skin: Skin, pub surface: Surface, pub name: String, pub material: String, pub color: Option<[u8; 3]>, pub volume: f64, pub grams: f64, pub middle: Vec3, pub hide: bool, /** Threads that are only drawn. */ pub threads: Vec<app_engine::thread::Winding> }
+/// What a part came to, and of which state of it.
+#[derive(Clone)]
+pub struct Shape { pub no: u64, pub forms: Arc<Vec<Form>>, pub bad: bool }
+/// A part in one of its sizes.
+pub type Which = (u32, Option<usize>);
+
+/// One body on the stage of an assembly.
+#[derive(Clone)]
+pub struct Piece { pub comp: CompId, /** Where it is in its component. */ pub local: Transform, pub which: Which, /** Only this body of the part stands there. */ pub only: Option<app_doc::Body>, pub body: usize, pub form: Arc<Vec<Form>> }
+impl Piece { pub fn is(&self) -> &Form { &self.form[self.body] } }
+
+/// Components on their way from where they were to where a new joint wants them.
+pub struct Glide { pub from: HashMap<CompId, Place>, pub since: f64 }
+
+pub struct Asm {
+    pub doc: Assembly,
+    pub pieces: Vec<Piece>,
+    pub sel: Vec<On>, pub hot: Option<On>,
+    /// Groups whose content is folded away in the list.
+    pub folded: BTreeSet<u32>,
+    /// The joint that is being made.
+    pub joining: Option<joining::Joining>,
+    /// A component in the hand.
+    pub pull: Option<act::Pull>,
+    pub glide: Option<Glide>,
+    /// How far everything is pulled apart, from 0 to 1, and whether the slider for it shows.
+    pub apart: f64, pub explode: bool, /** Where that is going by itself. */ pub apart_to: f64,
+    /// Which way each piece goes when it is pulled apart.
+    pub ways: Vec<Vec3>,
+    pub check: check::Checking,
+    /// Parts that run into each other do not go on.
+    pub stop: bool,
+    /// The parts list covers the stage.
+    pub list: bool,
+    pub play: Option<act::Playing>,
+    /// Parts that are not there any more, or that come to nothing solid.
+    pub missing: usize,
+    /// Which state of its parts the joints were put to last.
+    pub seen: HashMap<Which, u64>,
+    /// Joints whose face is not there any more.
+    pub lost: BTreeSet<u32>,
+    /// Components that were just put in and wait for their shape, to stand beside the others.
+    pub fresh: Vec<CompId>,
+    /// The body that is picked on the page for pictures.
+    pub shot: Option<usize>,
+}
+
+impl Asm {
+    pub fn new(doc: Assembly) -> Self { Self { doc, pieces: vec![], sel: vec![], hot: None, folded: BTreeSet::new(), joining: None, pull: None, glide: None, apart: 0.0, explode: false, apart_to: 0.0, ways: vec![], check: Default::default(), stop: false, list: false, play: None, missing: 0, seen: HashMap::new(), lost: BTreeSet::new(), fresh: vec![], shot: None } }
+    /// The same out of a file. In a long list the groups are folded, so that it begins with an overview.
+    pub fn opened(doc: Assembly) -> Self {
+        let many = doc.mech.components().len() > 20;
+        let folded = doc.mech.components().iter().filter(|c| many && doc.mech.held(Some(c.id)).count() > 3).map(|c| c.id.number()).collect();
+        Self { folded, ..Self::new(doc) }
+    }
+    pub fn comp(&self) -> Option<CompId> { if let [On::Comp(c)] = self.sel[..] { Some(c) } else { None } }
+    pub fn comps(&self) -> Vec<CompId> { self.sel.iter().filter_map(|s| if let On::Comp(c) = s { Some(*c) } else { None }).collect() }
+    pub fn joint(&self) -> Option<JointId> { if let [On::Joint(j)] = self.sel[..] { Some(j) } else { None } }
+    pub fn name(&self, c: CompId) -> String { self.doc.mech.component(c).map_or_else(|| "The ground".into(), |c| c.name.clone()) }
+    pub fn joint_name(&self, j: JointId) -> String { self.doc.mech.joint(j).map_or_else(String::new, |j| if j.name.is_empty() { kind_name(&j.kind).into() } else { j.name.clone() }) }
+    /// What moves as one piece with this component: its outermost holder that is firm, or itself.
+    pub fn unit(&self, c: CompId) -> CompId { let m = &self.doc.mech; let (mut out, mut at) = (c, m.component(c).and_then(|q| q.holder)); while let Some(q) = at.and_then(|h| m.component(h)) { if !q.flexible { out = q.id; } at = q.holder; } out }
+    /// The outermost component that holds this one.
+    pub fn top(&self, c: CompId) -> CompId { let mut c = c; while let Some(h) = self.doc.mech.component(c).and_then(|c| c.holder) { c = h; } c }
+    /// Volume in mm³, mass in grams, and the centre of mass, of everything or of one component with what it holds.
+    pub fn mass(&self, of: Option<CompId>) -> (f64, f64, Vec3) {
+        let (mut v, mut g, mut c) = (0.0, 0.0, Vec3::ZERO);
+        for p in self.pieces.iter().filter(|p| of.is_none_or(|o| self.doc.mech.is_in(p.comp, o))) {
+            let f = p.is();
+            (v, g) = (v + f.volume, g + f.grams);
+            c += p.local.then(&self.doc.mech.world(p.comp).transform()).point(f.middle) * f.grams;
+        }
+        (v, g, if g > 0.0 { c / g } else { Vec3::ZERO })
+    }
+    /// As it is saved: without a movement that only shows something.
+    pub fn kept(&self) -> Assembly { let mut d = self.doc.clone(); if let Some(p) = &self.play { d.mech = p.before().clone(); } d }
+    /// The box around a component as it stands, or around all of them.
+    pub fn bounds(&self, of: Option<CompId>) -> Aabb3 {
+        self.pieces.iter().filter(|p| !p.is().hide && !self.doc.hidden(p.comp) && of.is_none_or(|o| self.doc.mech.is_in(p.comp, o))).fold(Aabb3::EMPTY, |b, p| b.union(boxed(p.is().shown.seen.mesh.bounds, &p.local.then(&self.doc.mech.world(p.comp).transform()))))
+    }
+}
+fn boxed(b: Aabb3, t: &Transform) -> Aabb3 { if b.is_empty() { b } else { Aabb3::from_points(app_stage::corners(b).map(|p| t.point(p))) } }
+
+pub fn kind_name(k: &app_doc::app_joint::Kind) -> &'static str { use app_doc::app_joint::Kind::*; match k { Rigid => "Fixed", Turning => "Turns", Sliding => "Slides", Cylinder => "Turns and slides", Flat => "Lies flat", Ball => "Ball", Screw { .. } => "Screw", Slot => "Pin in a slot" } }
+
+/// The true surfaces of a body, for the check whether things run into each other.
+pub fn skin(s: &Shown) -> Skin {
+    use kern_occt::show::Sits;
+    let under = s.seen.faces.iter().map(|f| (match f.sits {
+        Sits::Plane { .. } => Under::Flat,
+        Sits::Cylinder { o, axis, r } => Under::Cylinder { o, axis, r },
+        Sits::Cone { tip, axis, half } => Under::Cone { tip, axis, half },
+        Sits::Sphere { o, r } => Under::Ball { o, r },
+        Sits::Torus { o, axis, major, minor } => Under::Ring { o, axis, major, minor },
+        Sits::Other => Under::Free,
+    }, f.hollow)).collect();
+    let b = s.seen.mesh.bounds.size();
+    Skin { mesh: s.seen.mesh.clone(), under: Arc::new(under), chord: app_engine::fine_for(b.x.max(b.y).max(b.z).max(1.0)).chord }
+}
+pub fn forms(part: &Part, built: &app_engine::Built, shown: Vec<Shown>) -> Vec<Form> {
+    let threads = crate::coils::threads_of(part, built);
+    shown.into_iter().map(|s| {
+        let (id, m) = (s.solid.id, s.solid.body.mass().ok());
+        let (l, kind) = (part.look(id), part.material_of(id));
+        let volume = m.as_ref().map_or(0.0, |m| m.volume);
+        Form { skin: skin(&s), surface: coat(part, id), name: if l.name.is_empty() { part.circuit(id).map_or(String::new(), |c| c.name(id.piece)) } else { l.name.clone() }, material: kind.to_string(), color: l.rgb(), volume, grams: material(kind).grams(volume), middle: m.map_or(Vec3::ZERO, |m| m.center), hide: l.hide, threads: threads.iter().filter(|t| t.body == id).copied().collect(), shown: s }
+    }).collect()
+}
+
+impl Work {
+    /// Everything on the stage again, with colours and places.
+    pub fn dress_asm(&mut self, t: T) {
+        let Some(a) = &self.asm else { return };
+        let mut old = std::mem::take(&mut self.scene.items);
+        for p in &a.pieces {
+            let f = p.is();
+            let i = old.iter().position(|i| i.mesh.id == f.shown.seen.mesh.id);
+            let mut i = i.map_or_else(|| Item::new(f.shown.seen.mesh.clone()), |i| old.swap_remove(i));
+            let own = a.doc.comp(p.comp);
+            i.surface = match rgb(&own.color) { Some(c) => Surface { color: c, metal: 0.0, rough: f.surface.rough.max(0.45) }, None => f.surface };
+            i.visible = !f.hide && !a.doc.hidden(p.comp);
+            (i.alpha, i.alpha_goal, i.ghost, i.edge_alpha) = (1.0, 1.0, false, 1.0);
+            self.scene.items.push(i);
+        }
+        self.scene.look = if t.dark { Look::DARK } else { Look::LIGHT };
+        self.put_boards();
+        self.stand();
+    }
+    /// Puts every piece where its component is now.
+    pub fn stand(&mut self) {
+        let Some(a) = &self.asm else { return };
+        let mut at: HashMap<CompId, Transform> = HashMap::new();
+        for (i, p) in a.pieces.iter().enumerate() {
+            let w = *at.entry(p.comp).or_insert_with(|| match a.glide.as_ref().and_then(|g| g.from.get(&p.comp).map(|f| (g.since, *f))) {
+                Some((since, from)) => between(from, a.doc.mech.world(p.comp), smooth((self.clock - since) / GLIDE)).transform(),
+                None => a.doc.mech.world(p.comp).transform(),
+            });
+            let mut w = p.local.then(&w);
+            if a.apart > 0.0 && let Some(v) = a.ways.get(i) { w = w.then(&Transform::translation(*v * a.apart)); }
+            if let Some(q) = self.scene.items.get_mut(i) { q.place = w; }
+        }
+        // a cut stays where it is while the parts go through it
+        if self.cut.open { self.show_cut(); } else { self.boards_along(); }
+        self.moved = true;
+    }
+    /// Blue is what is picked, teal what goes along with a joint, orange what runs into something.
+    pub fn paint_asm(&mut self, t: T, at_once: bool) {
+        let Some(a) = &self.asm else { return };
+        let mech = &a.doc.mech;
+        let goes: BTreeSet<CompId> = a.sel.iter().chain(&a.hot).filter_map(|s| if let On::Joint(j) = s { mech.joint(*j) } else { None }).flat_map(|j| a.behind(j.b.on)).collect();
+        let bad = if a.apart > 0.0 || a.explode { BTreeSet::new() } else { a.check.pieces() };
+        for (i, p) in a.pieces.iter().enumerate() {
+            let is = |s: &On| matches!(s, On::Comp(c) if mech.is_in(p.comp, *c));
+            let c = if bad.contains(&i) { Some((t.orange, 0.5)) } else if a.sel.iter().any(is) { Some((t.blue, 0.42)) } else if a.hot.iter().any(is) { Some((t.blue, 0.2)) } else if goes.contains(&p.comp) { Some((t.teal, 0.38)) } else { None };
+            let Some(q) = self.scene.items.get_mut(i) else { continue };
+            let (f, e) = (q.mesh.faces, q.mesh.edges.len());
+            let c4 = |a: f32| c.map(|(c, k)| [c.0[0], c.0[1], c.0[2], if a > 0.0 { a } else { k }]);
+            q.faces.set((0..f).filter_map(|i| c4(0.0).map(|c| (i, c))), at_once);
+            q.edges.set((0..e).filter_map(|i| c4(0.8).map(|c| (i, c))), at_once);
+        }
+        self.paint_circuits();
+        self.moved = true;
+    }
+    /// The component under a place of the window.
+    pub fn comp_under(&self, p: app_ui::geom::Pt) -> Option<(CompId, Vec3, usize)> {
+        let a = self.asm.as_ref()?;
+        let (x, y) = self.local(p);
+        let f = self.scene.face(&self.eye(), x, y)?;
+        Some((a.pieces.get(f.item)?.comp, f.p, f.item))
+    }
+}
+/// So long a component takes to its new place, in ms.
+pub const GLIDE: f64 = 320.0;
+fn smooth(t: f64) -> f64 { let t = t.clamp(0.0, 1.0); t * t * (3.0 - 2.0 * t) }
+/// A place on the way from one to another.
+pub fn between(a: Place, b: Place, t: f64) -> Place {
+    let near: f64 = a.turn.iter().zip(&b.turn).map(|(x, y)| x * y).sum();
+    let s = if near < 0.0 { -1.0 } else { 1.0 };
+    let q: [f64; 4] = std::array::from_fn(|i| a.turn[i] * (1.0 - t) + b.turn[i] * s * t);
+    let l = q.iter().map(|v| v * v).sum::<f64>().sqrt().max(1e-12);
+    Place { turn: q.map(|v| v / l), at: a.at.lerp(b.at, t) }
+}
+pub fn rgb(c: &str) -> Option<[f32; 3]> { let n = u32::from_str_radix(c.strip_prefix('#')?, 16).ok().filter(|_| c.len() == 7)?; Some([16, 8, 0].map(|s| (n >> s & 255) as f32 / 255.0)) }
+
+impl Asm {
+    /// What moves with a component when the joints before it move: itself and everything that hangs on it, away from the ground.
+    pub fn behind(&self, c: CompId) -> BTreeSet<CompId> {
+        let m = &self.doc.mech;
+        // how far each one is from the ground, over the joints
+        let mut far: HashMap<CompId, u32> = m.components().iter().filter(|c| c.ground).map(|c| (c.id, 0)).collect();
+        if far.is_empty() && let Some(f) = m.components().first() { far.insert(f.id, 0); }
+        let mut edge: Vec<CompId> = far.keys().copied().collect();
+        let mut d = 0;
+        while !edge.is_empty() {
+            d += 1;
+            let mut next = vec![];
+            for j in m.joints().iter().filter(|j| j.on) { for (a, b) in [(j.a.on, j.b.on), (j.b.on, j.a.on)] { if edge.contains(&a) && !far.contains_key(&b) { far.insert(b, d); next.push(b); } } }
+            edge = next;
+        }
+        let mut out = BTreeSet::from([c]);
+        let mut open = vec![c];
+        while let Some(c) = open.pop() {
+            let me = far.get(&c).copied().unwrap_or(u32::MAX);
+            for j in m.joints().iter().filter(|j| j.on) { for (a, b) in [(j.a.on, j.b.on), (j.b.on, j.a.on)] { if a == c && far.get(&b).copied().unwrap_or(u32::MAX) > me && out.insert(b) { open.push(b); } } }
+        }
+        let held: Vec<CompId> = m.components().iter().map(|q| q.id).filter(|q| out.iter().any(|o| m.is_in(*q, *o))).collect();
+        out.extend(held);
+        out
+    }
+}

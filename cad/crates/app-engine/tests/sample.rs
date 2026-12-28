@@ -7,7 +7,7 @@ mod common;
 #[test]
 fn the_sample_keeps_its_shape() {
     let all = Project::read(include_str!("../../app-doc/assets/upper-link.cad")).unwrap();
-    let What::Part(p) = &all.items[0].what;
+    let What::Part(p) = &all.items[0].what else { panic!("a part") };
     let eng = Engine::default();
     let build = |p: &Part| {
         let b = eng.build(p, &Order::default()).unwrap();

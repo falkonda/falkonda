@@ -12,7 +12,7 @@ use app_draw::{Behind, Draw, Size};
 use app_ui::el::{Cursor, Mods};
 use app_ui::font::Fonts;
 use app_ui::geom::{Pt, Rect, pt};
-use app_ui::scene::{Icons, PIC, Quad, Studio};
+use app_ui::scene::{Icons, PIC, Pic, Quad, Studio};
 use app_ui::ui::{Clipboard, Key, Look, Ui};
 use std::path::PathBuf;
 use std::time::Instant;
@@ -254,14 +254,21 @@ impl Front {
     pub fn wants(&mut self) -> Vec<Want> { std::mem::take(&mut self.app.wants) }
 
     // ---- drawing ----
-    /// Everything that has to be ready before a frame: the quads, new pictures, flat shapes in the scene.
-    fn ready(&mut self) -> Option<(Size, bool)> {
-        for (id, px) in std::mem::take(&mut self.app.shelf.fresh) { self.ui.studio.atlas.pics.put(id, px); }
+    /// The quads of the next frame, with the pictures that came. Those that are missing are fetched.
+    fn flat(&mut self) {
+        for (id, p) in std::mem::take(&mut self.app.shelf.fresh) { self.ui.studio.atlas.pics.lend(id, p); }
         if let Some(p) = &mut self.app.page {
-            for (id, px) in std::mem::take(&mut p.sheets) { self.ui.studio.atlas.pics.put(id, px); }
+            for (id, px) in std::mem::take(&mut p.sheets) { if let Some(p) = Pic::new(px) { self.ui.studio.atlas.pics.put(id, p); } }
             if std::mem::take(&mut p.fresh) { self.ui.studio.atlas.pics.set_photo(p.photo.clone()); }
         }
         self.ui.paint(&mut self.quads);
+        self.app.fetch_pictures(self.ui.studio.atlas.pics.missed());
+    }
+    /// For pictures without a window: whether some of the page are still on their way.
+    pub fn waits(&mut self) -> bool { self.flat(); self.app.shelf.waits() }
+    /// Everything that has to be ready before a frame: the quads, new pictures, flat shapes in the scene.
+    fn ready(&mut self) -> Option<(Size, bool)> {
+        self.flat();
         let (t, k) = (self.app.t, self.ui.scale);
         let here = self.app.here;
         let w = self.app.work_mut()?;

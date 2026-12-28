@@ -18,7 +18,7 @@ use std::rc::Rc;
 pub struct Menu { pub to: To, pub side: Side, pub list: Vec<Entry>, /** What it was opened from is shown pressed. */ pub of: u64 }
 pub struct Say { pub text: String, pub act: Option<(&'static str, Act)>, pub until: f64, /** What it offers has no sense any more. */ pub over: Option<Rc<dyn Fn(&App) -> bool>> }
 #[derive(Clone, PartialEq, Eq, Debug)]
-pub enum Named { Part, Step(u32), Body(names::Body), Param(String), Variant(usize), /** A project on the shelf; none for a new one that waits for its name. */ Project(Option<PathBuf>) }
+pub enum Named { Part, /** Of an assembly, by number. */ Comp(u32), Joint(u32), Pose(usize), Step(u32), Body(names::Body), Param(String), Variant(usize), /** A project on the shelf; none for a new one that waits for its name. */ Project(Option<PathBuf>) }
 /// A name that is being typed where it stands.
 pub struct Naming { pub what: Named, pub first: String, pub now: String, /** A new number, whose value is asked for next. */ pub fresh: bool }
 pub enum Sheet { Settings(&'static str), /** The guides, step by step. */ Guide, Keys, Tools, Export, /** How far a file of another program is. */ Coming, /** What became of its steps. */ Came, /** A new version of the program is ready. It hangs from the sign in the bar. */ Ready, /** A question that has to be answered. */ Ask(Ask) }
@@ -71,6 +71,8 @@ pub struct App {
     /// The keys that are held down while something is clicked.
     pub mods: Mods,
     pub step_drag: Option<crate::view::left::StepDrag>,
+    /// A component that is dragged in the list of an assembly, and the shapes that assemblies are made of.
+    pub comp_drag: Option<crate::asm::left::CompDrag>, pub shapes: crate::asm::act::Shapes,
     /// Where the pointer is, wherever that is.
     pub pointer: Pt,
     /// What is typed above the list of all tools.
@@ -124,7 +126,7 @@ impl App {
         let moved = [false, true].map(|s| crate::keys::Moved::of(&set.keys, s));
         Self {
             t, set, homes, size: pt(1600.0, 940.0), clock: 0.0, works: vec![], tabs: vec![], here: None, file: Default::default(), guests: Default::default(), renews: Default::default(), live: None, typing: None, naming: None, menu: None, sheet: None, say: None, find: None, tip: None, ring: None,
-            nums: Default::default(), left: true, right: true, film_end: None, debut: false, grab: None, at: None, worker: Worker::new(), boards: Default::default(), going: Default::default(), manual: Default::default(), dirty: true, still: false, focus: None, insert: None, wants: vec![], card: String::new(), pace: None, full: false, active: true, desk: Default::default(), room: 1.0, framed: false, last: Default::default(), held: None, habits: Default::default(), mods: Mods::default(), paper: None, page: None, saving: None, dots: 1.0, pic_most: 1024, pic_rough: false, step_drag: None, pointer: pt(-1.0, -1.0), filter: String::new(), keys: KeyPage::default(), moved, used: vec!["hole", "round", "measure"], refill: false, reveal: None, clip: None, shelf: Default::default(), export: None, unseen: false, asking: false, script: false, typed: Default::default(), helper: crate::foreign::program(), coming: None, came: None, first: false,
+            nums: Default::default(), left: true, right: true, film_end: None, debut: false, grab: None, at: None, worker: Worker::new(), boards: Default::default(), going: Default::default(), manual: Default::default(), dirty: true, still: false, focus: None, insert: None, wants: vec![], card: String::new(), pace: None, full: false, active: true, desk: Default::default(), room: 1.0, framed: false, last: Default::default(), held: None, habits: Default::default(), mods: Mods::default(), paper: None, page: None, saving: None, dots: 1.0, pic_most: 1024, pic_rough: false, step_drag: None, comp_drag: None, shapes: Default::default(), pointer: pt(-1.0, -1.0), filter: String::new(), keys: KeyPage::default(), moved, used: vec!["hole", "round", "measure"], refill: false, reveal: None, clip: None, shelf: Default::default(), export: None, unseen: false, asking: false, script: false, typed: Default::default(), helper: crate::foreign::program(), coming: None, came: None, first: false,
         }
     }
 
@@ -183,7 +185,7 @@ impl App {
         if let Some(w) = self.work_mut() && w.step(now, ms) { busy = true; self.dirty = true; }
         // the list follows the film
         if let Some(id) = filmed(self).filter(|id| was != Some(*id)) { self.reveal = Some(app_ui::el::key(("step", id))); }
-        if self.sketch_tick() | self.pace_tick(ms) { busy = true; }
+        if self.sketch_tick() | self.pace_tick(ms) | self.asm_tick(ms) { busy = true; }
         if self.pic_tick() { busy = true; }
         self.paper_tick();
         self.table_tick();
@@ -233,6 +235,7 @@ impl App {
     /// Orders a build of what is on the screen.
     pub fn ask(&mut self, quick: bool) {
         let Some(w) = self.work_mut() else { return };
+        if w.asm.is_some() { (w.asked, w.have, w.asked_quick) = (w.no, w.no, false); return; }
         (w.asked, w.asked_quick) = (w.no, quick);
         let job = Job { no: w.no, work: w.id, part: w.part.clone(), quick, hand: w.hand, upto: w.upto() };
         self.worker.build(job);
@@ -270,6 +273,7 @@ impl App {
     pub fn alter(&mut self, f: impl FnOnce(&mut Part)) { self.edit(|p| { f(p); Ok(()) }).ok(); }
 
     pub fn undo(&mut self) {
+        if self.asm_halt() { return; }
         // what is only typed so far goes first
         if self.typing.as_ref().is_some_and(|t| t.was.is_some()) { self.stop_typing(); return; }
         if self.session().is_some() { self.sketch_undo(true); return; }
@@ -283,7 +287,8 @@ impl App {
         let Some(w) = self.work_mut() else { return };
         let now = w.mark();
         let Some(s) = (if back { w.past.undo(&now) } else { w.past.redo(&now) }) else { return };
-        (w.part, w.sel) = (s.part, s.sel);
+        w.back_to(s);
+        if w.asm.is_some() { self.file.touch(clock); self.asm_again(true); return; }
         w.changed();
         self.file.touch(clock);
         self.ask(false);
@@ -320,6 +325,7 @@ impl App {
     // ---- the stage ----
     pub fn on_stage(&mut self, r: Raw) {
         if self.pic_on_stage(&r) || self.paper_on_stage(&r) { return; }
+        if self.asm_on_stage(&r) { return; }
         match r {
             Raw::Move(p, m) => self.hover(p, m),
             Raw::Leave => { self.at = None; if self.session().is_some() { self.sketch_leave_stage(); } else { self.cool(); } }
@@ -510,6 +516,7 @@ impl App {
         if self.given_key(&came) { return true; }
         let k = &came[..];
         if self.tool_key(k) { return true; }
+        if let Some(done) = self.asm_key(k) { return done; }
         match k {
             "Enter" => if let Some(id) = self.work().and_then(|w| w.step_picked()) { self.edit_step(id); return true; },
             "Del" | "Backspace" => { self.delete_picked(); return true; }
@@ -547,6 +554,7 @@ impl App {
         if self.session().is_some() { self.sketch_escape(); return true; }
         if self.work().is_some_and(|w| w.tool.is_some()) { self.leave_tool(false); return true; }
         if self.pic_escape() || self.paper_escape() { return true; }
+        if self.asm_escape() { return true; }
         if self.work().is_some_and(|w| !w.sel.is_empty()) { self.pick_at(None, false); return true; }
         if self.work().is_some_and(|w| w.table.open) { self.show_table(false); return true; }
         false
@@ -642,7 +650,8 @@ impl App {
     // ---- names ----
     pub fn name_of(&self, n: &Named) -> String {
         let Some(w) = self.work() else { return String::new() };
-        match n { Named::Part => w.part.name.clone(), Named::Step(id) => w.part.step(*id).map_or(String::new(), |s| s.name.clone()), Named::Body(b) => w.body_name(*b), Named::Param(p) => p.clone(), Named::Variant(i) => w.part.variants.get(*i).map_or(String::new(), |v| v.name.clone()), Named::Project(_) => String::new() }
+        if let Some(a) = &w.asm { let m = &a.doc.mech; match n { Named::Comp(c) => return a.name(app_doc::app_joint::CompId::new(*c)), Named::Joint(j) => return a.joint_name(app_doc::app_joint::JointId::new(*j)), Named::Pose(i) => return a.doc.poses.get(*i).map_or(String::new(), |p| p.name.clone()), _ => { let _ = m; } } }
+        match n { Named::Part => w.part.name.clone(), Named::Step(id) => w.part.step(*id).map_or(String::new(), |s| s.name.clone()), Named::Body(b) => w.body_name(*b), Named::Param(p) => p.clone(), Named::Variant(i) => w.part.variants.get(*i).map_or(String::new(), |v| v.name.clone()), Named::Project(_) | Named::Comp(_) | Named::Joint(_) | Named::Pose(_) => String::new() }
     }
     pub fn rename(&mut self, n: Named) { let first = if let Named::Project(Some(p)) = &n { p.file_stem().map_or(String::new(), |s| s.to_string_lossy().into_owned()) } else { self.name_of(&n) }; self.focus = Some(app_ui::el::key("naming")); self.naming = Some(Naming { what: n, now: first.clone(), first, fresh: false }); }
     pub fn rename_picked(&mut self) {
@@ -665,6 +674,9 @@ impl App {
         let r = match n.what {
             Named::Project(p) => { if let Some(p) = p { self.rename_project(&p, &v); } return; }
             Named::Part => self.edit(|p| { p.name.clone_from(&v); Ok(()) }),
+            Named::Comp(c) => { self.asm_edit(|d| d.mech.rename(app_doc::app_joint::CompId::new(c), v.clone()).map_err(|e| e.why)); return; }
+            Named::Joint(j) => { self.asm_edit(|d| d.mech.edit(app_doc::app_joint::JointId::new(j), |j| j.name.clone_from(&v)).map_err(|e| e.why)); return; }
+            Named::Pose(i) => { self.asm_edit(|d| { if let Some(p) = d.poses.get_mut(i) { p.name.clone_from(&v); } Ok(()) }); return; }
             Named::Step(id) => self.edit(|p| { if let Some(s) = p.step_mut(id) { s.name.clone_from(&v); } Ok(()) }),
             Named::Body(b) => self.edit(|p| { let mut l = p.look(b); l.name.clone_from(&v); p.set_look(b, l); Ok(()) }),
             Named::Param(old) => { let v: String = v.chars().map(|c| if c.is_alphanumeric() || c == '_' { c } else { '_' }).collect(); self.edit(|p| p.rename_param(&old, &v)) }
@@ -683,12 +695,16 @@ impl App {
         if let Some(id) = id && !self.tabs.contains(&id) { self.tabs.push(id); }
         self.sized();
         if self.work().is_some_and(|w| w.asked != w.no) { self.ask(false); }
+        // a part it shows may have changed meanwhile
+        if self.asm().is_some() { self.asm_again(true); }
     }
     /// Before something else comes in front.
     pub fn leave_here(&mut self) {
         if self.work().is_some_and(|w| w.holds()) { self.leave_tool(true); }
         self.close_picture();
         self.close_paper();
+        self.asm_halt();
+        if let Some(a) = self.asm_mut() { (a.joining, a.pull) = (None, None); }
         (self.live, self.typing, self.menu, self.ring, self.naming) = (None, None, None, None, None);
     }
     pub fn close_tab(&mut self, id: Option<u32>) {

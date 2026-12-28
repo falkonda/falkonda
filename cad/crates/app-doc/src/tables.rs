@@ -50,7 +50,7 @@ pub fn screw(name: &str) -> Option<&'static Screw> { SCREWS.iter().find(|s| s.na
 
 /// How a material looks on the screen.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Finish { Aluminium, Steel, White, Graphite }
+pub enum Finish { Aluminium, Steel, White, Graphite, Green }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Material {
@@ -73,16 +73,20 @@ impl Material {
     pub fn grams(&self, volume: f64) -> f64 { volume * self.density / 1000.0 }
 }
 
-pub const MATERIALS: [Material; 6] = [
+pub const MATERIALS: [Material; 7] = [
     Material { id: "al6061", name: "Aluminium 6061-T6", density: 2.70, stiffness: 69e3, poisson: 0.33, yields: 276.0, finish: Finish::Aluminium, plastic: false },
     Material { id: "al7075", name: "Aluminium 7075-T6", density: 2.81, stiffness: 71.7e3, poisson: 0.33, yields: 503.0, finish: Finish::Aluminium, plastic: false },
     Material { id: "steel", name: "Steel S355", density: 7.85, stiffness: 210e3, poisson: 0.3, yields: 355.0, finish: Finish::Steel, plastic: false },
     Material { id: "inox", name: "Stainless 304", density: 8.0, stiffness: 193e3, poisson: 0.29, yields: 215.0, finish: Finish::Steel, plastic: false },
     Material { id: "petg", name: "PETG, printed", density: 1.27, stiffness: 2100.0, poisson: 0.38, yields: 47.0, finish: Finish::White, plastic: true },
     Material { id: "pa12", name: "Nylon PA12, printed", density: 1.01, stiffness: 1700.0, poisson: 0.39, yields: 48.0, finish: Finish::Graphite, plastic: true },
+    Material { id: "fr4", name: "Circuit board, FR4", density: 1.9, stiffness: 22e3, poisson: 0.17, yields: 300.0, finish: Finish::Green, plastic: true },
 ];
+/// Chips, sockets and all else on a board, taken together. Nobody chooses it for a part.
+const ELECTRONICS: Material = Material { id: "electronics", name: "Electronics", density: 1.8, stiffness: 15e3, poisson: 0.3, yields: 60.0, finish: Finish::Graphite, plastic: true };
+
 /// The first one for a name that is not known.
-pub fn material(id: &str) -> &'static Material { MATERIALS.iter().find(|m| m.id == id).unwrap_or(&MATERIALS[0]) }
+pub fn material(id: &str) -> &'static Material { if id == ELECTRONICS.id { &ELECTRONICS } else { MATERIALS.iter().find(|m| m.id == id).unwrap_or(&MATERIALS[0]) } }
 
 #[cfg(test)]
 mod tests {

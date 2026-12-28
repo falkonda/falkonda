@@ -120,7 +120,7 @@ pub use once::{Ink, Kind, Of};
 pub use pdf::pdf;
 pub use propose::Wish;
 pub use refs::{Part, Ref};
-pub use see::{Flat, Patch};
+pub use see::{Flat, Patch, Stays};
 pub use sheet::{Break, Cutting, Half, Paper, Pass, SCALES, Sheet, SizeId, Title, View, ViewId, What, scale_name};
 pub use size::{Along, Form, Machined, Measure, Size, Tolerance};
 pub use solid::{Bend, Body, Curve, Edge, Face, Sits, Thread};

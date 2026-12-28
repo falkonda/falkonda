@@ -94,8 +94,8 @@ pub trait Maker {
     fn starts(&self) -> Vec<(&'static str, &'static str)> { vec![] }
     /// Begins in the way with this number.
     fn start(&mut self, _: usize, ring: Arc<dyn Fn() + Send + Sync>) -> Box<dyn Guest> { self.make(None, false, ring) }
-    /// The ones worked on last, for the page with all projects.
-    fn recent(&self) -> Vec<Old>;
+    /// Finds the ones worked on last, for the page with all projects. It runs on a thread of its own, as a disk can be slow.
+    fn recent(&self) -> Box<dyn FnOnce() -> Vec<Old> + Send>;
     /// Takes one off that list. The files stay.
     fn forget(&mut self, p: &Path);
     /// Guides of its own, for the page with all guides.

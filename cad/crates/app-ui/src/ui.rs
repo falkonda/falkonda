@@ -474,6 +474,7 @@ impl<M: Clone> Ui<M> {
     pub fn paint(&mut self, out: &mut Vec<Quad>) {
         for _ in 0..2 {
             out.clear();
+            self.studio.atlas.pics.begin();
             let mut b = Brush::new(out, &mut self.studio, self.scale);
             let p = Painter { tree: &self.tree, scrolls: &self.scrolls, hot: if self.here || self.press.is_some() { &self.hot } else { &[] }, lit: self.lit, press: self.press.as_ref().map(|p| p.key), focus: self.focus.filter(|_| self.by_key), edit: self.edit.as_ref(), look: self.look, at: self.at, moving: self.moving.map(|m| m.0).or(self.bar.map(|b| b.0)), late: RefCell::default() };
             if !self.tree.n.is_empty() { p.node(0, self.look.ink, &mut b); }

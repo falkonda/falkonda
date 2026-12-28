@@ -25,7 +25,7 @@ impl Sheet {
 
     /// The size that one line asks for: everything about a hole, the diameter of a circle, the radius of an arc, the length of an edge.
     pub fn guess(&self, all: &Solids, view: ViewId, of: &Ref) -> Result<Measure, String> {
-        let of = *of;
+        let (of, all) = (*of, self.solids_of(all, view));
         let Some(f) = all.find(&of) else { return Err("This is not there any more.".into()) };
         let full = match f { Found::Edge(b, e) => { let e = &all.all[b].edges[e]; !matches!(e.curve, Curve::Circle { .. }) || e.space.is_closed() } _ => true };
         let hole = hole_of(all, f).filter(|_| full).map(|_| Measure::Hole { of });
@@ -42,7 +42,7 @@ impl Sheet {
     /// above or below it is measured level, beside it upright.
     pub fn between(&self, all: &Solids, view: ViewId, a: &Ref, b: &Ref, to: Option<Vec2>) -> Result<Measure, String> {
         if a == b { return self.guess(all, view, a); }
-        let (a, b) = (*a, *b);
+        let (a, b, all) = (*a, *b, self.solids_of(all, view));
         let far = |along| Measure::Distance { a, b, along };
         let angle = Measure::Angle { a, b };
         let straight = self.why_not(all, view, &far(Along::Straight));
@@ -138,9 +138,10 @@ impl Sheet {
     pub fn cut_at(&mut self, all: &Solids, of: ViewId, at: Vec2, hole: Option<Ref>) -> Result<(ViewId, bool), String> {
         let stands = self.stands(all);
         let Some(s) = stands.iter().find(|s| s.id == of) else { return Err("This view is gone.".into()) };
-        let near = all.bounds().center().dot(s.look.to);
-        let hole = hole.filter(|r| all.find(r).and_then(|f| hole_of(all, f)).is_some());
-        let hole = hole.or_else(|| hole_around(all, &s.look, at));
+        let own = all.at(s.apart);
+        let near = own.bounds().center().dot(s.look.to);
+        let hole = hole.filter(|r| own.find(r).and_then(|f| hole_of(own, f)).is_some());
+        let hole = hole.or_else(|| hole_around(own, &s.look, at));
         let at = hole.unwrap_or_else(|| Ref::place(s.look.space(at, near)));
         let mut first = None;
         // along the longer side of the view if there is room for that
@@ -165,13 +166,14 @@ impl Sheet {
     /// The same sheet with another paper, scale or angle. A sheet nobody has worked on is laid out anew; on any other everything keeps
     /// its place as well as it can.
     pub fn change(&mut self, all: &Solids, paper: Paper, upright: bool, scale: Option<f64>, third: bool) {
+        if self.list > 0 { (self.paper, self.upright, self.third) = (paper, upright, third); return; }
         let bare = |s: &Sheet| (s.views.clone(), s.sizes.clone());
-        let was = Self::propose(all, &Wish { paper: Some(self.paper), upright: Some(self.upright), scale: Some(self.scale), third: self.third, flat: false });
-        let own = Self::propose(all, &Wish { third: self.third, ..Wish::default() });
+        let was = self.again(all, &Wish { paper: Some(self.paper), upright: Some(self.upright), scale: Some(self.scale), third: self.third, flat: false });
+        let own = self.again(all, &Wish { third: self.third, ..Wish::default() });
         let mut plain = self.clone();
         plain.follow(all);
         if [&was, &own].iter().any(|w| { let mut w = (*w).clone(); w.follow(all); w.scale == plain.scale && bare(&w) == bare(&plain) }) {
-            let new = Self::propose(all, &Wish { paper: Some(paper), upright: Some(upright), scale, third, flat: false });
+            let new = self.again(all, &Wish { paper: Some(paper), upright: Some(upright), scale, third, flat: false });
             (self.paper, self.upright, self.scale, self.third, self.views, self.sizes, self.last) = (new.paper, new.upright, new.scale, new.third, new.views, new.sizes, new.last);
             return;
         }

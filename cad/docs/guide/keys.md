@@ -32,7 +32,7 @@ another key.
 | `P`, `Shift M` | pattern, mirror |
 | `Q`, `M` | pull a face, move a body |
 | `I`, `X` | measure, cut the view open |
-| `A`, `V` | material, hide |
+| `A`, `V` | material, hide a body or the planes |
 | `S`, `Space` | small search, ring of tools |
 | `Shift A` | all tools |
 | `Shift` + click | pick more |

@@ -90,6 +90,45 @@ film([housing,lid,screws],"lamp.mp4")
 `animate(body,...)` belongs to the scene before it. `x=`, `y=` and `z=` move by so many mm, `deg=` turns around `axis=` through `at=`, and
 `start=` and `end=` are seconds of that scene. The body stays there afterwards. `hide(body)` leaves something out of that scene.
 
+## Joints that move
+
+A script can say how its bodies are held, and move them the way the real thing will.
+
+```python
+base=box(70,70,10).at(z=-10)-cylinder(5,30).at(z=-20)
+pin=cylinder(4.9,24).at(z=-9)
+arm=box(90,18,8).at(x=35,z=2)-cylinder(5,20).at(z=-3)
+hinge=join([arm,pin],base,"turns",min=-90,max=90)
+scene(2,view="corner")
+animate(hinge,to=60)
+film([base,pin,arm],"arm.mp4")
+```
+
+`join(what moves, what stays, kind)` moves nothing by itself: the bodies already stand where they belong, and that is 0. Several bodies in a list are held together.
+
+| Kind | |
+|---|---|
+| `"fixed"` | nothing moves; this one if nothing is said |
+| `"turns"` | a hinge or a wheel, in degrees |
+| `"slides"` | a drawer, in mm |
+| `"turns and slides"` | a rod in a hole: `[mm,degrees]` |
+| `"flat"` | on a face: `[x,y,degrees]` |
+| `"ball"` | every way about a point: `[tilt about x,tilt about y,twist]` |
+| `"screw"` | turning drives it along, with `pitch=` in mm for each turn |
+| `"slot"` | a pin in a long hole: `[mm,degrees]` |
+
+- Where it turns is found by itself, where a round face sits in a hole. Otherwise say it: `at=[x,y,z]` and `axis=Z`.
+- `min=` and `max=` are its two ends.
+- `drive(hinge,30)` puts it somewhere else for every picture and video after it.
+- `animate(hinge,to=60,start=0,end=1)` moves it in a scene. It stays there afterwards.
+- `couple(sun,planet,-0.5)` lets the second joint follow the first: here half as far, the other way round.
+- `hold(base)` says what never moves. Without it, it is what stays in the first joint.
+- A video with `style=`, or without scenes, shows by itself how the joints move between their two ends.
+
+`clearance(hinge,to=90)` goes the whole way and lists what comes nearest, and what runs into what. With `gap=0.5` the script stops with a mistake when anything comes nearer than half a millimetre. `what=[...]` says which bodies to look at.
+
+`assembly([base,pin,arm],"arm.cad")` writes a project. Open it in Falkonda to drag its parts, change joints and see the parts list, see [Put parts together](assemblies.md).
+
 ## Size and quality
 
 `film` and `picture` take `size="screen"`, `"phone"`, `"square"`, `"a4"` or `[width,height]`, and `quality="draft"`, `"good"` or `"best"`.

@@ -56,6 +56,7 @@ pub fn scene(v: &V<'_>) -> Option<El> {
         .kid(row().min_h(34.0).gap(10.0).justify(Put::Between).kid(line("Takes", body(), t.ink2)).kid(row().gap(5.0).kid(a.num(N::Own("pic scene long"), "panel", How::Plain)).kid(text("s", body()).ink(t.ink3))))
         .kid(label(t, "The part"))
         .kid(choose(t, "does", &list, does, |s, k| { s.turn = if k == Does::Turns { 360.0 } else { 0.0 }; s.apart = match k { Does::Apart => [0.0, 1.0], Does::Back => [1.0, 0.0], _ => if s.apart[0] == s.apart[1] { s.apart } else { [0.0; 2] } }; }));
+    if let Some(j) = crate::asm::film::joints(v, s, i) { e = e.kid(j); }
     if does == Some(Does::Turns) { e = e.kid(row().min_h(34.0).gap(10.0).justify(Put::Between).margin(4.0, 0.0, 0.0, 0.0).kid(line("Turns by", body(), t.ink2)).kid(a.num(N::Own("pic scene turn"), "panel", How::Plain))); }
     e = e.kid(label(t, "The camera"))
         .kid(row().gap(8.0).kid(btn(t, None, "Begin here", Look::Plain, act(|a| a.reel_here(false))).even().tip("Begin here", "", "Turn the part and zoom, then this scene begins with what you see")).kid(btn(t, None, "End here", Look::Plain, act(|a| a.reel_here(true))).even().tip("End here", "", "Turn the part and zoom, then this scene ends with what you see")))

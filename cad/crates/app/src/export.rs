@@ -102,7 +102,7 @@ fn rests(at: &[Vec3], tri: &[[u32; 3]], face: &[u32], sits: &[Option<(Vec3, Vec3
 }
 
 /// A body that goes out.
-struct Goes { name: String, material: String, color: Option<[u8; 3]>, body: kern_occt::Body }
+struct Goes { name: String, material: String, color: Option<[u8; 3]>, body: kern_occt::Body, /** Where it still has to be moved to. */ place: Option<kern_math::Transform> }
 
 fn skins(bodies: &[Goes], chord: f64, turn: f64) -> Result<Vec<Skin>, String> {
     bodies.iter().map(|g| {
@@ -193,6 +193,8 @@ pub fn sheet(v: &mut V<'_>) -> Vec<El> {
     let (Some(w), Some(e)) = (a.work(), &a.export) else { return vec![] };
     let mut list = col().grow(1.0).gap(2.0).margin(0.0, 0.0, 0.0, -12.0);
     for (i, q) in WAYS.iter().enumerate() {
+        // other programs get a whole assembly as STEP
+        if w.asm.is_some() && crate::foreign::other(q.end).is_some() { continue; }
         let on = i == e.way;
         let r = row().id(("way", q.id)).pad(12.0, 6.0).gap(13.0).round(9.0).cursor(Cursor::Hand).click(act(move |a| { if let Some(e) = &mut a.export { e.way = i; } a.prepare_export(); }))
             .kid(icon(q.icon, 25.0).ink(if on { t.blue_ink } else { t.ink2 })).kid(col().grow(1.0).kid(para(q.name, bold(), t.ink)).kid(para(q.say, size(14.0), t.ink2))).kid(text(q.label, if on { bold() } else { body() }).ink(if on { t.blue_ink } else { t.ink2 }));
@@ -204,7 +206,7 @@ pub fn sheet(v: &mut V<'_>) -> Vec<El> {
     if tri {
         side = side.kid(row().h(30.0).kid(line("Fineness", body(), t.ink2))).kid(seg(t, "fineness", true, FINE.iter().enumerate().map(|(i, f)| (None, f.0.to_string(), i == e.fine, act(move |a| { if let Some(e) = &mut a.export { e.fine = i; } a.prepare_export(); }))).collect()));
         let on = e.lay;
-        let apart = a.work().is_some_and(|w| w.cases().next().is_some());
+        let apart = a.work().is_some_and(|w| w.cases().next().is_some() || w.asm.is_some());
         side = side.kid(switch(t, if apart { "Laid out for printing" } else { "Put it on its best side" }, on, act(move |a| { if let Some(e) = &mut a.export { e.lay = !on; } a.dirty = true; })).min_h(38.0)).kid(row().h(1.0).fill(t.line2).margin(8.0, 0.0, 8.0, 0.0));
         side = match &e.skins {
             Some(Ok(s)) => side.kid(kv(t, "Triangles", value(t, wide(s.iter().map(|s| s.tri.len()).sum::<usize>() as f64)))),
@@ -213,19 +215,39 @@ pub fn sheet(v: &mut V<'_>) -> Vec<El> {
         };
         side = side.kid(kv(t, "Off by at most", value(t, format!("{} mm", fmt(FINE[e.fine].1, 3)))));
     }
-    if way.id != "picture" && way.id != "text" { let n = bodies(w).len(); if n > 1 { side = side.kid(kv(t, "Bodies", value(t, n.to_string()))); } let s = w.bounds().size(); side = side.kid(kv(t, "Size", value(t, format!("{} × {} × {}", fmt(s.x, 1), fmt(s.y, 1), fmt(s.z, 1))))); }
+    if way.id != "picture" && way.id != "text" { let n = w.asm.as_ref().map_or_else(|| bodies(w).len(), |a| a.pieces.len()); if n > 1 { side = side.kid(kv(t, "Bodies", value(t, n.to_string()))); } let s = w.bounds().size(); side = side.kid(kv(t, "Size", value(t, format!("{} × {} × {}", fmt(s.x, 1), fmt(s.y, 1), fmt(s.z, 1))))); }
     if let Some(o) = crate::foreign::other(way.end) { side = side.kid(row().h(1.0).fill(t.line2).margin(8.0, 0.0, 10.0, 0.0)).kid(para(o.keeps(), size(14.0), t.ink2)).kid(note(t, Mood::Warn, &o.untried(), vec![]).margin(12.0, 0.0, 0.0, 0.0)); }
     if way.id == "picture" { side = side.kid(para("For a page or a shop, with real light and real surfaces:", size(14.0), t.ink2).margin(0.0, 0.0, 10.0, 0.0)).kid(btn(t, Some("sun"), "Make a real picture", Look::Plain, act(|a| a.open_picture()))); }
-    if way.id == "drawing" { side = side.kid(para(if w.part.sheets.is_empty() { "It is laid out by itself, and you can change everything on it before you save it." } else { "This part has one already. It follows the part." }, size(14.0), t.ink2).margin(10.0, 0.0, 0.0, 0.0)); }
+    if way.id == "drawing" { side = side.kid(para(if w.sheets().is_empty() { "It is laid out by itself, and you can change everything on it before you save it." } else { if w.asm.is_some() { "This assembly has one already. It follows its parts." } else { "This part has one already. It follows the part." } }, size(14.0), t.ink2).margin(10.0, 0.0, 0.0, 0.0)); }
     if way.id == "text" { side = side.kid(kv(t, "Parts", value(t, a.works.len().to_string()))); }
     let ready = !tri || matches!(e.skins, Some(Ok(_)));
     let foot = row().pads(12.0, 24.0, 16.0, 24.0).gap(10.0).line_top(t.line2).kid(off(btn(t, Some(if way.id == "drawing" { "drawing" } else { "export" }), if way.id == "drawing" { "Open the drawing" } else { "Save file" }, Look::Main, act(|a| a.ask_export())), !ready)).kid(line("The next export starts with this choice", size(14.0), t.ink3));
     over(v, 760.0, &format!("Export {}", w.part.name), col().shrink(1.0).kid(para("What is it for?", body(), t.ink2).margin(-6.0, 24.0, 10.0, 24.0)).kid(row().align(Put::Start).gap(20.0).pads(4.0, 24.0, 14.0, 24.0).scroll().kid(list).kid(side)).kid(foot.shrink(0.0)))
 }
 
+/// Moves every body to its place. That takes a while for a large assembly, so it is not done where the window waits for it.
+fn settle(list: &[Goes]) -> Result<Vec<Goes>, String> {
+    let cx = Ctx::new(0, Cancel::default());
+    list.iter().map(|g| {
+        let body = match &g.place {
+            Some(t) if *t != kern_math::Transform::IDENTITY => {
+                // every feature keeps its number
+                let mut same: Vec<(u32, u32)> = g.body.face_tags.iter().chain(&g.body.edge_tags).flatten().map(|f| (*f, *f)).collect();
+                same.sort_unstable();
+                same.dedup();
+                Occt.transform(&cx, &g.body, t, &same).map_err(|e| format!("{}: {}", g.name, e.message))?
+            }
+            _ => g.body.clone(),
+        };
+        Ok(Goes { name: g.name.clone(), material: g.material.clone(), color: g.color, body, place: None })
+    }).collect()
+}
 fn bodies(w: &crate::work::Work) -> Vec<Goes> {
+    if let Some(a) = &w.asm {
+        return a.placed().into_iter().map(|p| Goes { body: p.body, place: Some(p.place), name: p.name, material: p.material, color: p.color }).collect();
+    }
     let all = w.shown.iter().filter(|s| !w.part.look(s.solid.id).hide).count();
-    w.shown.iter().filter(|s| !w.part.look(s.solid.id).hide).map(|s| Goes { name: if all == 1 { w.part.name.clone() } else { w.body_name(s.solid.id) }, material: w.part.material_of(s.solid.id).to_string(), color: w.part.look(s.solid.id).rgb(), body: s.solid.body.clone() }).collect()
+    w.shown.iter().filter(|s| !w.part.look(s.solid.id).hide).map(|s| Goes { name: if all == 1 { w.part.name.clone() } else { w.body_name(s.solid.id) }, material: w.part.material_of(s.solid.id).to_string(), color: w.part.look(s.solid.id).rgb(), body: s.solid.body.clone(), place: None }).collect()
 }
 
 impl App {
@@ -233,8 +255,8 @@ impl App {
         if self.work().is_some_and(|w| w.sketch.is_some()) { self.leave_sketch(true); }
         if self.tool().is_some() { self.leave_tool(true); }
         let Some(w) = self.work() else { self.tell("Open a part first", None); return };
-        if bodies(w).is_empty() { self.tell("There is nothing solid to export yet", None); return; }
-        let way = WAYS.iter().position(|q| q.id == self.set.export).unwrap_or(0);
+        if w.bounds().is_empty() { self.tell("There is nothing solid to export yet", None); return; }
+        let way = WAYS.iter().position(|q| q.id == self.set.export && !(w.asm.is_some() && crate::foreign::other(q.end).is_some())).unwrap_or(0);
         self.export = Some(Export { way, fine: (self.set.fine as usize).min(FINE.len() - 1), lay: self.set.lay, asked: None, skins: None });
         self.sheet = Some(Sheet::Export);
         self.prepare_export();
@@ -248,7 +270,7 @@ impl App {
         if !matches!(WAYS[e.way].id, "print" | "stl") || e.asked == Some(now) { return; }
         let (list, fine) = (bodies(w), FINE[e.fine]);
         if let Some(e) = &mut self.export { (e.asked, e.skins) = (Some(now), None); }
-        self.worker.later(move |_| { let r = skins(&list, fine.1, fine.2).map(Arc::new); move |a: &mut App| if let Some(e) = &mut a.export && e.asked == Some(now) { e.skins = Some(r); a.dirty = true; } });
+        self.worker.later(move |_| { let r = settle(&list).and_then(|l| skins(&l, fine.1, fine.2)).map(Arc::new); move |a: &mut App| if let Some(e) = &mut a.export && e.asked == Some(now) { e.skins = Some(r); a.dirty = true; } });
     }
     pub fn ask_export(&mut self) {
         let (Some(w), Some(e)) = (self.work(), &self.export) else { return };
@@ -265,7 +287,7 @@ impl App {
         let (Some(w), Some(e)) = (self.work(), &self.export) else { return };
         let way = &WAYS[e.way];
         let p = if p.extension().is_some() { p } else { p.with_extension(way.end) };
-        let (list, title, lay, apart) = (bodies(w), w.part.name.clone(), e.lay, w.cases().next().is_some());
+        let (list, title, lay, apart) = (bodies(w), w.part.name.clone(), e.lay, w.cases().next().is_some() || w.asm.is_some());
         let tri = match &e.skins { Some(Ok(s)) => Some(s.clone()), _ => None };
         let text = (way.id == "text").then(|| self.project());
         let id = way.id;
@@ -280,7 +302,7 @@ impl App {
                 ("print", Some(s), _) => Ok(three_mf(&title, &s, &places(&s, lay, apart))),
                 ("stl", Some(s), _) => Ok(stl(&s, &places(&s, lay, apart))),
                 ("text", _, Some(t)) => Ok(t.write().into_bytes()),
-                ("step", ..) => { let parts: Vec<Named<'_, kern_occt::Body>> = list.iter().map(|b| Named { name: &b.name, bodies: std::slice::from_ref(&b.body) }).collect(); Occt.write(&Ctx::new(0, Cancel::default()), Format::Step, &parts).map_err(|e| e.message) }
+                ("step", ..) => settle(&list).and_then(|list| { let parts: Vec<Named<'_, kern_occt::Body>> = list.iter().map(|b| Named { name: &b.name, bodies: std::slice::from_ref(&b.body) }).collect(); Occt.write(&Ctx::new(0, Cancel::default()), Format::Step, &parts).map_err(|e| e.message) }),
                 _ => Err("the triangles are not ready".into()),
             };
             let r = bytes.and_then(|b| app_doc::file::replace(&p, &b));

@@ -137,6 +137,7 @@ dependencies = [
 name = "app-doc"
 version = "0.0.1"
 dependencies = [
+ "app-joint",
  "app-paper",
  "app-sketch",
  "kern-math",
@@ -199,10 +200,18 @@ version = "0.0.1"
 dependencies = [
  "app-doc",
  "app-picture",
+ "app-stage",
  "kern-math",
  "kern-occt",
  "kern-script",
  "png",
+]
+
+[[package]]
+name = "app-joint"
+version = "0.0.1"
+dependencies = [
+ "kern-math",
 ]
 
 [[package]]

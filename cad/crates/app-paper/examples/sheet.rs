@@ -38,18 +38,22 @@ fn main() {
     let mut whole = vec![base];
     for (i, x) in [20.0, 60.0].into_iter().enumerate() { let mut p = placed(rod(5.0, 35.0), 2 + i as u64, Transform::translation(v3(x, 20.0, 0.0))); (p.part, p.name, p.material, p.mass) = (2, "Dowel pin 10 × 35".into(), "Steel".into(), Some(21.6)); whole.push(p); }
     list.push(("assembly", whole));
+    list.push(("unit", unit()));
+    // many of them in a row, to see how long a large one takes
+    list.push(("row", (0..40_u64).flat_map(|i| unit().into_iter().map(move |b| { let t = kern_math::Transform::translation(kern_math::Vec3::new(70.0 * (i % 8) as f64, 70.0 * (i / 8) as f64, 0.0)); Body { id: b.id + 100 * i, piece: Some(b.piece.unwrap_or(b.id + 10) + 100 * i), place: Some(b.place.map_or(t, |p| p.then(&t))), ..b } })).collect()));
     for (name, mut bodies) in list {
         if !names.is_empty() && !names.iter().any(|n| n == name) { continue; }
-        let mass = volume(&bodies[0]) * 2.7e-3;
-        let body = &mut bodies[0];
-        (body.name, body.material, body.mass) = (title(name).into(), "Aluminium 6082".into(), Some(mass));
-        let all = Solids::new(&bodies);
+        if !matches!(name, "unit" | "row") {
+            let mass = volume(&bodies[0]) * 2.7e-3;
+            let body = &mut bodies[0];
+            (body.name, body.material, body.mass) = (title(name).into(), "Aluminium 6082".into(), Some(mass));
+        }
+        let all = Solids::new(&bodies).called(match name { "assembly" => "Plate with pins", "unit" => "Bearing unit", _ => "" });
         let start = std::time::Instant::now();
         // everything a plate can say needs a larger sheet
         let mut sheet = Sheet::propose(&all, &Wish { paper: (name == "dressed").then_some(Paper::A3), ..Wish::default() });
         if name == "dressed" { dress(&mut sheet, &all, &bodies[0]); }
         (sheet.title.number, sheet.title.revision, sheet.title.date) = (format!("P-{:03}", name.len() * 7), "A".into(), "2026-12-25".into());
-        if name == "assembly" { sheet.title.title = "Plate with pins".into(); }
         let took = start.elapsed();
         let start = std::time::Instant::now();
         let d = sheet.draw(&all);

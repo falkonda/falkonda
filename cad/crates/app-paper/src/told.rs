@@ -117,6 +117,8 @@ impl Sheet {
     /// A size with its words and what it holds on to, or why it cannot be drawn.
     pub(crate) fn ready(&self, all: &Solids, s: &Stand, marks: &[Mark], q: &Size) -> Result<Ready, String> {
         let k = self.k();
+        let all = all.at(s.apart);
+        if s.apart && let [a, b] = q.what.refs()[..] && a.body != b.body { return Err("These are two parts that are pulled apart here. Measure them in a view where they are together.".into()); }
         let (shape, rows, value, tie) = self.told(all, s, marks, q)?;
         let words = Block::new(&rows, self.letters());
         Ok(Ready { id: q.id, view: q.view, shape, words, under: Block::default(), datum: Block::default(), tie, value, k })

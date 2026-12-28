@@ -17,7 +17,8 @@ impl Desk {
     pub fn new(name: &str) -> Self {
         let home = std::env::temp_dir().join(format!("cad-walk-{}-{name}", std::process::id()));
         let homes = Homes { config: home.join("config"), data: home.join("data") };
-        let f = Front::new(Settings::default(), homes, Box::new(Pocket::default())).unwrap();
+        let mut f = Front::new(Settings::default(), homes, Box::new(Pocket::default())).unwrap();
+        f.app.look_at_shelf();
         let mut d = Self { s: Script::new(f, Size { w: 1600, h: 940 }, 1.0, Power::Thrifty), home };
         d.s.rest().unwrap();
         d

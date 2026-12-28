@@ -41,21 +41,28 @@ fn item(t: T, k: impl std::hash::Hash, ic: &'static str, name: String, on: bool,
 fn view_icon(s: &Sheet, v: &View) -> &'static str { match v.what { What::Section { .. } => "secview", What::Detail { .. } => "detail", _ => if view_name(s, v) == "3D view" { "cube" } else { "view" } } }
 fn size_icon(m: &Measure) -> &'static str { match m { Measure::Frame { .. } | Measure::Datum { .. } => "tolerance", Measure::Finish { .. } => "finish", Measure::Note { .. } => "note", Measure::Hole { .. } => "hole", _ => "size" } }
 
+/// `Sheet 2`, or what is on it if that is one thing.
+fn sheet_name(l: &[std::sync::Arc<Sheet>], i: usize) -> String {
+    let (s, n) = (&l[i], i + 1);
+    if s.list > 0 { if l.iter().filter(|s| s.list > 0).count() > 1 { format!("Sheet {n}, parts list {}", s.list) } else { format!("Sheet {n}, parts list") } } else if !s.views.is_empty() && s.views.iter().all(|v| s.is_apart(v.id)) { format!("Sheet {n}, pulled apart") } else { format!("Sheet {n}") }
+}
+
 pub fn left(v: &mut V<'_>) -> El {
     let (a, t) = (v.a, v.t);
     let (Some(p), Some(w)) = (a.paper(), a.work()) else { return row() };
     let all = col().id("left").scroll().pads(0.0, 0.0, 16.0, 0.0);
     let Some(s) = a.sheet_now() else { return all.kid(para("The drawing is being made", body(), t.ink3).margin(10.0, 16.0, 0.0, 16.0)) };
     let mut e = all;
-    let n = w.part.sheets.len();
+    let n = w.sheets().len();
     e = e.kid(row().min_h(40.0).pads(6.0, 10.0, 2.0, 16.0).kid(line(if n > 1 { "Sheets" } else { "Drawing" }, size(16.0).weight(600), t.ink).grow(1.0)).kid(ib_small(t, "plus", false, act(|a| a.paper_new())).id("new-sheet").tip("New sheet", "", "One more page of the same drawing")));
     if n > 1 {
         e = e.kid(col().pad(8.0, 0.0).kids((0..n).map(|i| {
-            let q = &w.part.sheets[i];
+            let q = &w.sheets()[i];
             let more = ib_small(t, "trash", false, act(move |a| a.paper_drop(i))).tip("Delete this sheet", "", "");
-            item(t, ("sheet", i), "drawing", format!("Sheet {}", i + 1), i == p.at, act(move |a| a.paper_go(i)), Some(row().gap(4.0).kid(text(q.paper.name(), small()).ink(t.ink3)).kid(more)))
+            item(t, ("sheet", i), "drawing", sheet_name(w.sheets(), i), i == p.at, act(move |a| a.paper_go(i)), Some(row().gap(4.0).kid(text(q.paper.name(), small()).ink(t.ink3)).kid(more)))
         })));
     }
+    if s.list > 0 { return e.kid(para("This sheet holds the parts list. It gets longer or shorter with the assembly.", body(), t.ink3).margin(8.0, 16.0, 0.0, 16.0)); }
     e = e.kid(row().min_h(36.0).pads(6.0, 10.0, 2.0, 16.0).kid(line("Views", size(14.0).weight(600), t.ink2).grow(1.0)).kid(ib_small(t, "plus", false, act(|a| a.view_menu(key("add-view")))).id("add-view").tip("Add a view", "", "From any side, or in 3D")));
     e = e.kid(col().pad(8.0, 0.0).kids(s.views.iter().map(|q| {
         let id = q.id;
@@ -85,6 +92,9 @@ fn check_list(v: &V<'_>) -> El {
     for q in troubles.iter().take(6) {
         let on = q.size.map(On::Size).or(q.view.map(On::View));
         e = e.kid(check(t, Mood::Warn, q.why.clone(), on.map(|o| link(t, "Show", act(move |a| a.paper_select(Some(o)))))));
+    }
+    if a.asm().is_none() && a.work().is_some_and(|w| w.shown.len() > 2 && w.cases().next().is_none()) {
+        e = e.kid(note(t, Mood::Plain, "This part has several bodies. As an assembly its drawing also shows them pulled apart, and equal ones share a row of the parts list.", vec![chip(t, None, "Make an assembly of it", act(|a| { a.close_paper(); a.assembly_of_bodies(); }))]).margin(0.0, 0.0, 6.0, 0.0));
     }
     let Some(l) = &p.lacks else { return e.kid(para("Looking for what is missing", body(), t.ink3)) };
     if l.is_empty() { return if troubles.is_empty() { e.kid(check(t, Mood::Good, "Everything has its size", None)) } else { e }; }
@@ -121,11 +131,12 @@ pub fn meaning(g: General) -> String { let l = |d: f64| g.length(d).map_or(Strin
 fn sheet_panel(v: &V<'_>, s: &Sheet) -> Vec<El> {
     let (a, t) = (v.a, v.t);
     let all = a.paper().and_then(|p| p.solids.clone());
-    let says = format!("{}, {}, {} angle", s.paper.name(), scale_name(s.scale), if s.third { "third" } else { "first" });
+    let says = if s.list > 0 { format!("{}, parts list", s.paper.name()) } else { String::new() };
+    let says = if s.list > 0 { says } else { format!("{}, {}, {} angle", s.paper.name(), scale_name(s.scale), if s.third { "third" } else { "first" }) };
     let shape = section(t, true)
         .kid(label(t, "Paper")).kid(choices(t, "paper-size", &Paper::ALL.map(|p| (p, p.name())), s.paper, |a, p| a.paper_shape(Some(p), None, None, None)))
         .kid(choices(t, "paper-way", &[(false, "Lying"), (true, "Standing")], s.upright, |a, u| a.paper_shape(None, Some(u), None, None)).margin(6.0, 0.0, 0.0, 0.0))
-        .kid(label(t, "Scale")).kid(select(t, "paper-scale", None, &scale_name(s.scale), 32.0, |a, k| a.scale_menu(k, None)))
+        .maybe((s.list == 0).then(|| col().kid(label(t, "Scale")).kid(select(t, "paper-scale", None, &scale_name(s.scale), 32.0, |a, k| a.scale_menu(k, None)))))
         .kid(label(t, "Projection")).kid(choices(t, "paper-angle", &[(false, "First angle"), (true, "Third angle")], s.third, |a, u| a.paper_shape(None, None, None, Some(u))))
         .kid(para(if s.third { "As in America: the view from the right stands at the right." } else { "As in Europe and India: the view from the left stands at the right." }, small(), t.ink3).margin(6.0, 0.0, 0.0, 0.0));
     let line_of = |(c, name): &(Cell, &str)| {
@@ -140,7 +151,7 @@ fn sheet_panel(v: &V<'_>, s: &Sheet) -> Vec<El> {
         .kid(para(meaning(s.general), small(), t.ink3).margin(6.0, 0.0, 6.0, 0.0)).kids(SIGNS.iter().map(line_of));
     let more = section(t, false).kid(head(t, "On the sheet"))
         .kid(switch(t, "Table of fits", s.fits, act(|a| a.paper_set(|s| s.fits = !s.fits))).id("paper-fits"))
-        .kid(switch(t, "Parts list", s.parts, act(|a| a.parts_list())).id("paper-parts"))
+        .kid(switch(t, "Parts list", s.parts || a.work().is_some_and(|w| w.sheets().iter().any(|s| s.list > 0)), act(|a| a.paper_parts())).id("paper-parts"))
         .kid(row().gap(6.0).margin(8.0, 0.0, 0.0, 0.0).kid(btn(t, None, "Sort the sizes", Look::Plain, act(|a| a.paper_do(|s, all| { s.arrange(all, app_paper::Arrange::All); Ok(Default::default()) }))).even().tip("Sort the sizes", "", "Every size you did not place yourself gets a free place")).kid(btn(t, None, "Start again", Look::Plain, act(|a| a.paper_again())).even().tip("Start again", "", "Lays out the whole sheet anew. The title block stays.")));
     vec![title(t, None, "Sheet", Some(para(says, body(), t.ink2))), shape, block, rest, more]
 }
@@ -158,8 +169,15 @@ fn view_panel(v: &V<'_>, s: &Sheet, id: ViewId) -> Vec<El> {
     }
     let flip = |name: &str, on: bool, f: fn(&mut View)| switch(t, name, on, act(move |a| a.view_set(id, f)));
     let mut m = section(t, false).kid(head(t, "Shows")).kid(flip("Hidden lines", q.hidden, |v| v.hidden = !v.hidden)).kid(flip("Centre lines", q.marks, |v| v.marks = !v.marks)).kid(flip("Soft edges", q.smooth, |v| v.smooth = !v.smooth)).kid(flip("Shaded", q.shade, |v| v.shade = !v.shade)).kid(flip("Numbers of the parts", q.numbers, |v| v.numbers = !v.numbers));
+    if matches!(q.what, What::From(_)) && v.a.paper().and_then(|p| p.solids.as_ref()).is_some_and(|s| s.opens()) { m = m.kid(flip("Pulled apart", q.apart, |v| v.apart = !v.apart)); }
     if matches!(q.what, What::Section { .. } | What::Beside { .. }) { m = m.kid(flip("Stay in line", !q.loose, |v| v.loose = !v.loose)); }
-    vec![title(t, None, &view_name(s, q), of.map(|o| para(o, body(), t.ink2))), e, m]
+    if q.numbers { m = m.kid(para("Each part has its number once: in a section if one shows it, else in the first view with numbers.", small(), t.ink3).margin(4.0, 0.0, 0.0, 0.0)); }
+    let mut l = vec![title(t, None, &view_name(s, q), of.map(|o| para(o, body(), t.ink2))), e, m];
+    // which parts a section opens
+    if let Some((_, cuts)) = v.a.paper().and_then(|p| p.drawn.as_ref()?.cuts.iter().find(|c| c.0 == id)) && cuts.len() > 1 {
+        l.push(section(t, false).kid(head(t, "Cut open")).kids(cuts.iter().map(|(no, name, whole)| { let (no, whole) = (*no, *whole); switch(t, name, !whole, act(move |a| a.paper_do(move |s, all| { s.leave_whole(all, id, no, !whole); s.arrange(all, app_paper::Arrange::New); Ok(Default::default()) }))).id(("cut", no)) })).kid(para("Screws, pins and shafts are left whole by themselves, as it is usual: there is nothing to see in them.", small(), t.ink3).margin(4.0, 0.0, 0.0, 0.0)));
+    }
+    l
 }
 
 /// What a tolerance of form or place asks for, in plain words.
@@ -192,7 +210,7 @@ fn size_panel(v: &V<'_>, q: &Size) -> Vec<El> {
                 let from = a.info(&n).map(|i| i.name).unwrap_or_default();
                 e = e.kid(row().min_h(40.0).gap(6.0).kid(line("Size", body(), t.ink2).grow(1.0)).kid(a.num(n, "paper", How::Big))).kid(para(format!("{from} of the part. Change it here and the part changes too."), small(), t.ink3));
             }
-            None => e = e.kid(kv(t, "Size", value_text(t, &reads(&Size { tolerance: Tolerance::None, ..q.clone() }, x)))).kid(para("It follows from the shape of the part.", small(), t.ink3)),
+            None => e = e.kid(kv(t, "Size", value_text(t, &reads(&Size { tolerance: Tolerance::None, ..q.clone() }, x)))).kid(para(if a.asm().is_some() { "It follows from the parts and how they are joined." } else { "It follows from the shape of the part." }, small(), t.ink3)),
         }
     } else if number_like { e = e.kid(note(t, Mood::Warn, "What it was taken from is gone. Delete it, or undo the change of the part.", vec![])); }
     match &q.what {
@@ -288,7 +306,9 @@ impl App {
     }
     pub fn view_menu(&mut self, k: u64) {
         const WAYS: [(&str, Way); 6] = [("From the front", Way::FRONT), ("From above", Way::ABOVE), ("From the right", Way::RIGHT), ("From the left", Way::LEFT), ("From below", Way::BELOW), ("From the back", Way::BACK)];
-        let mut l = vec![entry(Some("cube"), "3D view", act(|a| a.paper_view(What::From(Way::iso())))), divider()];
+        let mut l = vec![entry(Some("cube"), "3D view", act(|a| a.paper_view(What::From(Way::iso()))))];
+        if self.paper().and_then(|p| p.solids.as_ref()).is_some_and(|s| s.opens()) { l.push(entry(Some("explode"), "Pulled apart", act(|a| a.paper_apart())).hint("Every part by itself, with its number, on a new sheet")); }
+        l.push(divider());
         l.extend(WAYS.map(|(n, w)| entry(Some("view"), n, act(move |a| a.paper_view(What::From(w))))));
         // beside the view that is picked, or the first one
         if let Some(s) = self.sheet_now() {
@@ -306,17 +326,16 @@ impl App {
         l.extend([Form::Position, Form::Flat, Form::Parallel, Form::Square, Form::Coaxial, Form::Runout, Form::FullRunout, Form::Round, Form::Cylinder, Form::Straight, Form::Symmetric, Form::Angle, Form::Line, Form::Surface].map(|f| entry(None, f.name(), act(move |a| a.paper_hand(Hand::Form(f)))).value(f.sign().to_string())));
         self.open_menu(To::Key(k), Side::Below, l);
     }
-    /// The table with all parts, and their numbers beside the first view.
-    fn parts_list(&mut self) { self.paper_do(|s, all| { s.parts = !s.parts; let on = s.parts; if let Some(v) = s.views.first_mut() { v.numbers = on; } s.arrange(all, app_paper::Arrange::New); Ok(Default::default()) }); }
 }
 
 // ---- the strip and the stage ----
 pub fn strip(v: &V<'_>, r: El, tool: &dyn Fn(&'static str, String, bool, Act) -> El, rule: &dyn Fn() -> El) -> El {
     let Some(p) = v.a.paper() else { return r };
     let hand = |ic: &'static str, name: &str, k: &str, say: &str, h: Hand| tool(ic, name.into(), p.hand == Some(h), act(move |a| a.paper_hand(h))).id(("paper-tool", name)).tip(name, k, say);
+    let (back, stays, turn) = if v.a.asm().is_some() { ("Back to the assembly", "The drawing stays with the assembly", "The assembly from another side, or in 3D") } else { ("Back to the part", "The drawing stays with the part", "The part from another side, or in 3D") };
     let tol = matches!(p.hand, Some(Hand::Datum | Hand::Form(_)));
-    r.kid(tool("left", "Back to the part".into(), false, act(|a| a.close_paper())).id("paper-back").tip("Back to the part", "Esc", "The drawing stays with the part")).kid(rule())
-        .kid(tool("view", "View".into(), false, act(|a| a.view_menu(key("paper-view")))).id("paper-view").tip("View", "", "The part from another side, or in 3D"))
+    r.kid(tool("left", back.into(), false, act(|a| a.close_paper())).id("paper-back").tip(back, "Esc", stays)).kid(rule())
+        .kid(tool("view", "View".into(), false, act(|a| a.view_menu(key("paper-view")))).id("paper-view").tip("View", "", turn))
         .kid(hand("secview", "Section", "X", "Click a hole or a place in a view: it is cut open there", Hand::Section)).kid(hand("detail", "Detail", "", "Click what is to be shown larger", Hand::Detail)).kid(rule())
         .kid(hand("size", "Size", "D", "Click a line, then where the size goes. Or click two lines for the distance between them", Hand::Size))
         .kid(tool("tolerance", "Tolerance".into(), tol, act(|a| a.tolerance_menu(key("paper-tolerance")))).id("paper-tolerance").tip("Tolerance", "", "Position, flatness and the like. How exact a size is stands in its own panel: click the size"))

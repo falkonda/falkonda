@@ -1,0 +1,212 @@
+//! An assembly: parts of the project put together. Where everything stands and what holds it is worked out by `app-joint`; here is what
+//! the document knows beyond that: which part a component shows, and which faces its joints take hold of.
+//!
+//! A component does not keep a copy of its part. It names the part, so a change of the part is a change of the assembly.
+use crate::file::{Item, What};
+use crate::names::Body;
+use crate::steps::Pick;
+use crate::{choice, record};
+use app_joint::{CompId, JointId, Place};
+use std::collections::{BTreeMap, BTreeSet};
+
+choice! {
+    /// What a component shows.
+    pub enum Of { /** Nothing of its own: it holds others. */ Group = "group", /** A part of this project, by its number. */ Part(u32) = "part", /** Another assembly of this project, as one piece. */ Assembly(u32) = "assembly" }
+}
+record! {
+    pub struct Comp {
+        pub of: Of = Of::Group,
+        /// Which row of the table of variants; none for the part as it stands.
+        pub row: Option<usize> = None,
+        /// Only this one of the bodies of the part, for a part that holds many things.
+        pub only: Option<Body> = None,
+        pub hide: bool = false,
+        /// `#rrggbb`, or nothing for the colours of the part.
+        pub color: String = String::new(),
+    }
+}
+record! {
+    /// What one side of a joint was taken from, so that it is found again when the part changes.
+    pub struct Grip { pub body: Option<Body> = None, pub on: Option<Pick> = None, /** Which place of it: 0 the middle, then its ends. */ pub spot: u32 = 0 }
+}
+record! {
+    /// Where all joints stand, with a name. Played one after the other they are a movement.
+    pub struct Pose { pub name: String = String::new(), /** How long the way there takes, in seconds. */ pub secs: f64 = 1.0, /** By joint and which of its numbers. */ pub at: BTreeMap<(u32, u32), f64> = BTreeMap::new() }
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Assembly {
+    pub name: String,
+    pub mech: app_joint::Assembly,
+    /// By the number of the component. Whoever is not in here only holds others.
+    pub comps: BTreeMap<u32, Comp>,
+    pub grips: BTreeMap<u32, [Grip; 2]>,
+    pub poses: Vec<Pose>,
+    /// Pairs of components that may overlap, such as a pin pressed into its hole.
+    pub meant: BTreeSet<(u32, u32)>,
+    /// Its workshop drawing, sheet after sheet.
+    pub sheets: Vec<std::sync::Arc<app_paper::Sheet>>,
+    /// What is chosen for its pictures and its film. A body is called by its component and which one of the part it is.
+    pub pic: crate::pic::Pic,
+}
+impl Default for Assembly { fn default() -> Self { Self::new("Assembly") } }
+
+/// One line of the parts list.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Line { pub of: u32, pub row: Option<usize>, pub only: Option<Body>, pub count: usize }
+
+impl Assembly {
+    pub fn new(name: &str) -> Self { Self { name: name.into(), mech: app_joint::Assembly::new(), comps: BTreeMap::new(), grips: BTreeMap::new(), poses: vec![], meant: BTreeSet::new(), sheets: vec![], pic: Default::default() } }
+
+    pub fn comp(&self, id: CompId) -> Comp { self.comps.get(&id.number()).cloned().unwrap_or_default() }
+    pub fn of(&self, id: CompId) -> &Of { self.comps.get(&id.number()).map_or(&Of::Group, |c| &c.of) }
+    /// `Arm`, then `Arm 2`.
+    pub fn free_name(&self, base: &str) -> String {
+        let taken = |n: &str| self.mech.components().iter().any(|c| c.name == n);
+        if !taken(base) { return base.into(); }
+        (2..).map(|i| format!("{base} {i}")).find(|n| !taken(n)).unwrap_or_default()
+    }
+    /// A joint is called after its kind until somebody gives it a name.
+    pub fn free_joint(&self, base: &str) -> String {
+        let taken = |n: &str| self.mech.joints().iter().any(|j| j.name == n);
+        if !taken(base) { return base.into(); }
+        (2..).map(|i| format!("{base} {i}")).find(|n| !taken(n)).unwrap_or_default()
+    }
+
+    /// Puts something in. The very first one stands on the ground, because everything else is told from it.
+    pub fn insert(&mut self, name: &str, comp: Comp, at: Place) -> CompId {
+        let first = self.mech.components().is_empty();
+        let id = self.mech.part(self.free_name(name));
+        self.mech.set_place(id, at).ok();
+        if first { self.mech.set_ground(id, true).ok(); }
+        if comp.of == Of::Group { self.mech.set_hollow(id, true).ok(); }
+        self.comps.insert(id.number(), comp);
+        id
+    }
+    /// The same thing once more, with all it holds. Joints between what is copied come along, those to others do not.
+    pub fn copy(&mut self, id: CompId, by: app_joint::Vec3) -> Option<CompId> {
+        let inside: Vec<CompId> = self.mech.components().iter().map(|c| c.id).filter(|c| self.mech.is_in(*c, id)).collect();
+        let mut new: BTreeMap<CompId, CompId> = BTreeMap::new();
+        // who holds others comes before what it holds
+        let mut left = inside;
+        while !left.is_empty() {
+            let i = left.iter().position(|c| *c == id || self.mech.component(*c).and_then(|c| c.holder).is_some_and(|h| new.contains_key(&h)))?;
+            let old = self.mech.component(left.remove(i))?.clone();
+            let name = self.free_name(plain_name(&old.name));
+            let is = match old.holder.filter(|_| old.id != id) { Some(h) => self.mech.part_in(new[&h], name).ok()?, None => { let n = self.mech.part(name); self.mech.nest(n, old.holder).ok()?; n } };
+            let place = if old.id == id { Place { at: old.place.at + by, ..old.place } } else { old.place };
+            self.mech.set_place(is, place).ok()?;
+            self.mech.set_flexible(is, old.flexible).ok()?;
+            self.mech.set_hollow(is, old.hollow).ok()?;
+            if old.id != id { self.mech.set_ground(is, old.ground).ok()?; }
+            let c = self.comp(old.id);
+            self.comps.insert(is.number(), c);
+            new.insert(old.id, is);
+        }
+        let joints: Vec<app_joint::Joint> = self.mech.joints().iter().filter(|j| new.contains_key(&j.a.on) && new.contains_key(&j.b.on)).cloned().collect();
+        for j in joints {
+            let (mut a, mut b) = (j.a, j.b);
+            (a.on, b.on) = (new[&a.on], new[&b.on]);
+            let name = self.free_joint(plain_name(&j.name));
+            let mut ask = j.kind.between(a, b).name(name).flip(j.flip).offset(j.offset).start(j.start);
+            for (k, v) in j.values().iter().enumerate() { ask.values[k] = *v; }
+            if let Ok(n) = self.mech.tie(ask) { if !j.on { self.mech.set_on(n, false).ok(); } if let Some(g) = self.grips.get(&j.id.number()).cloned() { self.grips.insert(n.number(), g); } }
+        }
+        new.get(&id).copied()
+    }
+    /// Takes components away, with the joints that need them. Gives how many joints went.
+    pub fn remove(&mut self, ids: &[CompId]) -> usize { let n = ids.iter().map(|id| self.mech.remove(*id).len()).sum(); self.sweep(); n }
+    pub fn remove_joint(&mut self, id: JointId) { self.mech.remove_joint(id); self.sweep(); }
+    /// Forgets what was known about things that are gone.
+    pub fn sweep(&mut self) {
+        let mech = &self.mech;
+        self.comps.retain(|c, _| mech.component(CompId::new(*c)).is_some());
+        self.grips.retain(|j, _| mech.joint(JointId::new(*j)).is_some());
+        self.meant.retain(|(a, b)| [a, b].iter().all(|c| mech.component(CompId::new(**c)).is_some()));
+        for p in &mut self.poses { p.at.retain(|(j, k), _| mech.joint(JointId::new(*j)).is_some_and(|j| (*k as usize) < j.values().len())); }
+    }
+
+    /// The numbers of all parts and assemblies in it, straight ones only.
+    pub fn uses(&self) -> BTreeSet<u32> { self.comps.values().filter_map(|c| match c.of { Of::Part(i) | Of::Assembly(i) => Some(i), Of::Group => None }).collect() }
+    /// Hidden itself, or in something hidden.
+    pub fn hidden(&self, id: CompId) -> bool {
+        let mut at = Some(id);
+        while let Some(c) = at { if self.comps.get(&c.number()).is_some_and(|c| c.hide) { return true; } at = self.mech.component(c).and_then(|c| c.holder); }
+        false
+    }
+    /// Where all joints stand now.
+    pub fn pose(&self, name: &str) -> Pose { Pose { name: name.into(), at: self.mech.joints().iter().flat_map(|j| j.values().iter().enumerate().map(|(k, v)| ((j.id.number(), k as u32), v.now))).collect(), ..Pose::default() } }
+
+    /// How often every part is in it. Assemblies in it are counted through.
+    pub fn parts(&self, all: &[Item]) -> Vec<Line> {
+        fn go(a: &Assembly, all: &[Item], deep: usize, out: &mut Vec<Line>) {
+            if deep > 32 { return; }
+            for c in a.comps.values() {
+                match c.of {
+                    Of::Part(of) => match out.iter_mut().find(|l| l.of == of && l.row == c.row && l.only == c.only) { Some(l) => l.count += 1, None => out.push(Line { of, row: c.row, only: c.only, count: 1 }) },
+                    Of::Assembly(id) => if let Some(What::Assembly(b)) = all.iter().find(|i| i.id == id).map(|i| &i.what) { go(b, all, deep + 1, out); },
+                    Of::Group => {}
+                }
+            }
+        }
+        let mut out = vec![];
+        go(self, all, 0, &mut out);
+        out
+    }
+}
+
+/// `Arm` for `Arm 2`.
+pub fn plain_name(n: &str) -> &str { match n.rsplit_once(' ') { Some((a, b)) if !a.is_empty() && b.parse::<u32>().is_ok() => a, _ => n } }
+
+/// Whether an assembly would hold itself if this one went into it.
+pub fn holds(all: &[Item], outer: u32, inner: u32) -> bool {
+    let (mut seen, mut left) = (BTreeSet::new(), vec![outer]);
+    while let Some(i) = left.pop() {
+        if i == inner { return true; }
+        if seen.insert(i) && let Some(What::Assembly(a)) = all.iter().find(|q| q.id == i).map(|q| &q.what) { left.extend(a.comps.values().filter_map(|c| if let Of::Assembly(k) = c.of { Some(k) } else { None })); }
+    }
+    false
+}
+
+#[cfg(test)]
+pub(crate) mod tests {
+    use super::*;
+    use app_joint::{Connector, Kind, Vec3};
+
+    /// A base with an arm that turns on it.
+    pub(crate) fn arm(base: u32, arm: u32) -> Assembly {
+        let mut a = Assembly::new("Robot \"arm\"");
+        let b = a.insert("Base", Comp { of: Of::Part(base), ..Comp::default() }, Place::HOME);
+        let c = a.insert("Arm", Comp { of: Of::Part(arm), color: "#c8372d".into(), ..Comp::default() }, Place::shift(100.0, 0.0, 0.0));
+        let up = |c, z| Connector::along(c, Vec3::new(0.0, 0.0, z), Vec3::Z);
+        let j = a.mech.add(Kind::Turning.between(up(b, 20.0), up(c, 0.0)).name("Shoulder").limits(-90.0, 90.0)).unwrap().id;
+        a.grips.insert(j.number(), [Grip { spot: 2, ..Grip::default() }, Grip::default()]);
+        a.mech.go(j, 30.0).unwrap();
+        a.poses.push(a.pose("Start"));
+        a.meant.insert((b.number(), c.number()));
+        a
+    }
+
+    #[test]
+    fn a_copy_takes_its_joints_along() {
+        let mut a = arm(1, 2);
+        let group = a.insert("Pair", Comp::default(), Place::HOME);
+        for c in a.mech.components().iter().map(|c| c.id).filter(|c| *c != group).collect::<Vec<_>>() { a.mech.nest(c, Some(group)).unwrap(); }
+        let n = a.copy(group, Vec3::new(0.0, 50.0, 0.0)).unwrap();
+        assert_eq!((a.mech.components().len(), a.mech.joints().len(), a.grips.len()), (6, 2, 2));
+        assert_eq!(a.mech.component(n).unwrap().name, "Pair 2");
+        assert_eq!(a.mech.joints()[1].name, "Shoulder 2");
+        assert_eq!(a.parts(&[]), [Line { of: 1, row: None, only: None, count: 2 }, Line { of: 2, row: None, only: None, count: 2 }]);
+        // and what goes takes its joints with it
+        assert_eq!(a.remove(&[n]), 1);
+        assert_eq!((a.comps.len(), a.grips.len()), (3, 1));
+    }
+
+    #[test]
+    fn nothing_holds_itself() {
+        let mut a = Assembly::new("Outer");
+        a.insert("Inner", Comp { of: Of::Assembly(2), ..Comp::default() }, Place::HOME);
+        let all = [Item { id: 1, what: What::Assembly(a) }, Item { id: 2, what: What::Assembly(Assembly::new("Inner")) }];
+        assert!(holds(&all, 1, 2) && holds(&all, 1, 1) && !holds(&all, 2, 1));
+    }
+}
