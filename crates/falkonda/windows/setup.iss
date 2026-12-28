@@ -48,6 +48,11 @@ Source: "{#Folder}\bin\ecad.exe"; DestDir: "{app}\bin"; Flags: ignoreversion
 Source: "{#Folder}\licences\*"; DestDir: "{app}\licences"; Flags: ignoreversion recursesubdirs
 
 [InstallDelete]
+; What the board app alone has fetched or kept to renew itself is of no use to this one, and must not be offered as a version of it.
+Type: filesandordirs; Name: "{app}\next"; Check: WasBoardApp
+Type: filesandordirs; Name: "{app}\before"; Check: WasBoardApp
+Type: files; Name: "{app}\news.json"; Check: WasBoardApp
+Type: files; Name: "{app}\renewal*"; Check: WasBoardApp
 ; The texts of the board app alone, which this one takes the place of.
 Type: files; Name: "{app}\LICENSE.txt"
 Type: files; Name: "{app}\NOTICES.txt"
@@ -97,6 +102,12 @@ const
 
 var
   IsDone: Boolean;
+
+{ Only the app for circuit boards alone puts its licence there. That file is the last one to go, so this holds for all of [InstallDelete]. }
+function WasBoardApp: Boolean;
+begin
+  Result := FileExists(ExpandConstant('{app}\LICENSE.txt'));
+end;
 
 function Reopens: Boolean;
 begin

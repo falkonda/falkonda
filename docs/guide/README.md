@@ -32,6 +32,7 @@ or [your first part](../../cad/docs/guide/first-part.md). You need no experience
 | Know what each tool does | [Tools for parts](../../cad/docs/guide/tools.md) |
 | Have one part in several sizes | [Numbers and variants](../../cad/docs/guide/numbers-and-variants.md) |
 | Write a part as text | [PartScript](../../cad/docs/guide/partscript.md) |
+| Give it to a workshop | [Workshop drawings](../../cad/docs/guide/drawings.md) |
 | Show it to somebody | [Pictures and product videos](../../cad/docs/guide/pictures-and-videos.md) |
 | Make them from a script | [Pictures and videos from a script](../../cad/docs/guide/videos-from-a-script.md) |
 | Print it, or open a file from another program | [Files, printing and saving](../../cad/docs/guide/files.md) |
