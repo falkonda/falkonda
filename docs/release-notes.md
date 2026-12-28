@@ -7,20 +7,14 @@ Circuit boards and the parts around them are in one window now: draw a schematic
 - **Windows 10 or 11:** start `Falkonda-Setup.exe`. Windows warns, because the file is not signed yet: click "More info", then "Run anyway".
 - **Linux, 64 bit:** unpack `falkonda-linux.tar.xz` and double-click "Install Falkonda" in it.
 
-If you have 0.2.9 or 0.3.0, it finds this one by itself.
+An older version finds this one by itself.
 
-## New since 0.3.0
+## New since 0.4.0
 
-- **Assemblies:** put parts and circuit boards together with joints, move them, and see what bumps into what.
-- **Workshop drawings** of parts and assemblies, with sizes and tolerances, as PDF or DXF.
-- **Product videos** with several scenes, words and moving cameras, in the window or from a script, and more surfaces to choose from.
-- **A repaired 3D kernel:** all rounds and corners we know of that came out with a slightly wrong volume are right now.
-- **Rules of a board** set by hand: widths, gaps, vias and net classes.
-- **Parts to buy:** prices, stock and order lists.
-- The first page opens at once, however many projects you have.
-- **Smaller boards**, also with parts on both sides, offered beside the others.
-- A clear sign at the top when a new version is ready, from the next update on.
-- The simulation tells which parts run beyond their limits, and how far voltages can be off.
+- **Strength and heat of parts:** does it hold, how far does it bend, how hot does it get. An estimate, in colours on the part.
+- **Symbols for parts** drawn by hand, and a public collection of parts.
+- Capacitors stand at the supply pin they belong to, and names at their own part.
+- Falkonda warns before an update while the autorouter works.
 
 ## Known mistakes
 

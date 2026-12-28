@@ -2,6 +2,7 @@
 use crate::braces;
 use crate::names::{Body, Edge};
 use crate::pic::Pic;
+use crate::trial::Trial;
 use crate::record;
 use crate::steps::*;
 use crate::sums::{evaluate, good_name, names_in, number, plain, rename, shift};
@@ -41,9 +42,11 @@ pub struct Part {
     pub pic: Pic,
     /// Its workshop drawing, sheet after sheet.
     pub sheets: Vec<Arc<app_paper::Sheet>>,
+    /// What it has to stand.
+    pub trial: Trial,
 }
 impl Default for Part {
-    fn default() -> Self { Self { name: "Part".into(), material: "al6061".into(), params: vec![], steps: vec![], now: 0, last: 0, bodies: BTreeMap::new(), variants: vec![], variant: None, pic: Pic::default(), sheets: vec![] } }
+    fn default() -> Self { Self { name: "Part".into(), material: "al6061".into(), params: vec![], steps: vec![], now: 0, last: 0, bodies: BTreeMap::new(), variants: vec![], variant: None, pic: Pic::default(), trial: Trial::default(), sheets: vec![] } }
 }
 
 /// A number in a part.

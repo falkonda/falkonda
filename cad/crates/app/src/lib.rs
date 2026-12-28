@@ -26,6 +26,7 @@ mod pace;
 mod paper;
 mod picture;
 mod reel;
+mod trial;
 mod play;
 mod script;
 pub mod set;
@@ -72,6 +73,8 @@ mod walk_renew;
 #[cfg(test)]
 mod walk_text;
 #[cfg(test)]
+mod walk_trial;
+#[cfg(test)]
 mod walk_asm;
 mod window;
 mod words;
@@ -103,6 +106,7 @@ Pictures and videos from a PartScript, without a window (film --help says more):
 Without a window, for checking:
   --do \"commands\"    click x y, click words, key Ctrl K, type text, drag x y dx dy, shot name.png, words, time
   --shot name.png    one picture of what is open
+  --test             whether the part holds and how warm it gets, for the holds, loads and heat saved in the file
   --size 1600x940    --scale 1.5    --dark    --thrifty (the card that uses less power)    --sample
 
 With a window:
@@ -117,7 +121,7 @@ pub fn main(me: Who, maker: Option<Box<dyn guest::Maker>>) {
     let Err(e) = run(me, maker, std::env::args().skip(1).collect()) else { return };
     eprintln!("{e}");
     // started from a menu nobody sees that line
-    if std::env::args().nth(1).is_none_or(|a| a != "film") && std::env::args().all(|a| a != "--do" && a != "--shot") { desktop::message(&format!("{} could not go on", who().name), &e); }
+    if std::env::args().nth(1).is_none_or(|a| a != "film") && std::env::args().all(|a| a != "--do" && a != "--shot" && a != "--test") { desktop::message(&format!("{} could not go on", who().name), &e); }
     std::process::exit(1);
 }
 /// The same with other words after the command, for a program that says itself what went wrong.
@@ -134,6 +138,7 @@ pub fn run(me: Who, maker: Option<Box<dyn guest::Maker>>, words: Vec<String>) ->
             "--version" => { println!("{} {}", who().name, who().version); return Ok(()); }
             "--do" => { let s = want()?; script = Some(script.map_or(s.clone(), |q| format!("{q};{s}"))); }
             "--shot" => { let s = want()?; script = Some(script.map_or(String::new(), |q| q + ";") + "shot " + &s); }
+            "--test" => { script = Some(script.map_or(String::new(), |q| q + ";") + "stands"); }
             "--size" => size = shot::size_of(&want()?).ok_or("--size wants 1600x940")?,
             "--scale" => scale = want()?.parse().map_err(|_| "--scale wants a number")?,
             "--times" => { let _ = BEGAN.set(std::time::Instant::now()); }

@@ -9,5 +9,5 @@ pub mod touch;
 
 pub use cam::{Cam, DEEP, Eye, FLAT, corners};
 pub use mesh::{CAP, Cut, EdgeLine, Hit, Mesh, Ray, corner};
-pub use scene::{Item, Look, Mode, Paint, Picked, PickedEdge, Scene, Surface, Tris};
+pub use scene::{Bent, Item, Look, Mode, Paint, Picked, PickedEdge, Scene, Surface, Tris};
 pub use slice::{Ring, filled};

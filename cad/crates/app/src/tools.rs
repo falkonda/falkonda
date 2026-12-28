@@ -380,6 +380,7 @@ impl App {
         if self.here.is_none() { self.new_part(); }
         self.close_picture();
         self.close_paper();
+        if id != "section" { self.close_trial(); }
         if self.work().is_some_and(|w| w.sketch.is_some()) { self.leave_sketch(true); }
         if let Some(t) = self.tool() { let same = t.id == id && !t.edit; self.leave_tool(!same); if same { return; } }
         self.note_used(id);

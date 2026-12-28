@@ -218,6 +218,7 @@ impl App {
         if self.work().is_some_and(|w| w.sketch.is_some()) { self.leave_sketch(true); }
         if self.tool().is_some() { self.leave_tool(true); }
         self.close_picture();
+        self.close_trial();
         (self.menu, self.ring, self.find, self.sheet, self.export) = (None, None, None, None, None);
         self.dirty = true;
         if self.work().is_none() { self.tell("Open a part first", None); return; }

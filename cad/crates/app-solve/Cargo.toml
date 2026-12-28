@@ -1,0 +1,14 @@
+# Strength and heat: how a body bends, where it breaks, how warm it gets. Knows no kernel, no document and no screen,
+# only closed surfaces made of triangles, materials, and what holds, pushes, heats and cools them.
+[package]
+name = "app-solve"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+rayon = "1"

@@ -9,6 +9,7 @@ pub mod menus;
 pub mod paper;
 pub mod picture;
 pub mod reel;
+pub mod trial;
 pub mod right;
 pub mod script;
 pub mod sheets;

@@ -42,9 +42,10 @@ Name: files; Description: "Open KiCad files and STEP files with {#Name} on a dou
 
 [Files]
 ; The folder is laid out by `cargo xtask windows`.
+; The small one first: what the next one shares with it then lies near enough to be packed only once.
+Source: "{#Folder}\bin\ecad.exe"; DestDir: "{app}\bin"; Flags: ignoreversion
 Source: "{#Folder}\Falkonda.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#Folder}\cad-exchange.exe"; DestDir: "{app}"; Flags: ignoreversion
-Source: "{#Folder}\bin\ecad.exe"; DestDir: "{app}\bin"; Flags: ignoreversion
 Source: "{#Folder}\licences\*"; DestDir: "{app}\licences"; Flags: ignoreversion recursesubdirs
 
 [InstallDelete]

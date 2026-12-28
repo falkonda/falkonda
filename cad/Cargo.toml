@@ -2,7 +2,7 @@
 resolver = "3"
 members = ["crates/*"]
 # All but app-exchange: compiling it takes more than 5 GB of memory. `cargo build -p app-exchange` builds it when it is needed.
-default-members = ["crates/app", "crates/app-board", "crates/app-case", "crates/app-doc", "crates/app-draw", "crates/app-engine", "crates/app-film", "crates/app-joint", "crates/app-paper", "crates/app-picture", "crates/app-sketch", "crates/app-stage", "crates/app-ui"]
+default-members = ["crates/app", "crates/app-board", "crates/app-case", "crates/app-doc", "crates/app-draw", "crates/app-engine", "crates/app-film", "crates/app-joint", "crates/app-paper", "crates/app-picture", "crates/app-sketch", "crates/app-solve", "crates/app-stage", "crates/app-trial", "crates/app-ui"]
 exclude = [".kernel", "tools", "renderer"]
 
 # The name of the command and of the package. What people read is `NAME` in crates/app/src/lib.rs.

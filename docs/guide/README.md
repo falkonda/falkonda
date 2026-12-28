@@ -34,6 +34,7 @@ or [your first part](../../cad/docs/guide/first-part.md). You need no experience
 | Have one part in several sizes | [Numbers and variants](../../cad/docs/guide/numbers-and-variants.md) |
 | Write a part as text | [PartScript](../../cad/docs/guide/partscript.md) |
 | Put parts together and move them | [Assemblies](../../cad/docs/guide/assemblies.md) |
+| Know if it holds and how hot it gets | [Strength and heat](../../cad/docs/guide/strength-and-heat.md) |
 | Give it to a workshop | [Workshop drawings](../../cad/docs/guide/drawings.md) |
 | Show it to somebody | [Pictures and product videos](../../cad/docs/guide/pictures-and-videos.md) |
 | Make them from a script | [Pictures and videos from a script](../../cad/docs/guide/videos-from-a-script.md) |

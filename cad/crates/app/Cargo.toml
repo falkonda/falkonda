@@ -16,6 +16,7 @@ app-paper = { path = "../app-paper" }
 app-picture = { path = "../app-picture" }
 app-sketch = { path = "../app-sketch" }
 app-stage = { path = "../app-stage" }
+app-trial = { path = "../app-trial" }
 app-ui = { path = "../app-ui" }
 kern-math.workspace = true
 kern-occt.workspace = true

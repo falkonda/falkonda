@@ -13,12 +13,12 @@ const SHADOW: Size = Size { w: 256, h: 256 };
 /// A mesh on the graphics card.
 struct Solid { v: Buffer, i: Buffer, count: u32, e: Buffer, edges: u32 }
 /// What an item needs besides its mesh.
-struct Slot { faces: Option<Buffer>, edges: Option<Buffer>, turn: (u64, u64, u64), group: Option<BindGroup>, data: Buffer }
+struct Slot { faces: Option<Buffer>, edges: Option<Buffer>, bent: Option<Buffer>, turn: (u64, u64, u64, u64), group: Option<BindGroup>, data: Buffer }
 struct Views { size: Size, color: TextureView, depth: TextureView, out: TextureView, normal: TextureView, deep: TextureView, a: TextureView, b: TextureView, dark: BindGroup, blur_a: BindGroup, blur_b: BindGroup, mesh: BindGroup }
 struct Pipes { deep: RenderPipeline, dark: RenderPipeline, blur_x: RenderPipeline, blur_y: RenderPipeline, low: RenderPipeline, spread_x: RenderPipeline, spread_y: RenderPipeline, back: RenderPipeline, floor: RenderPipeline, solid: RenderPipeline, skin: RenderPipeline, cap: RenderPipeline, wipe: RenderPipeline, edge: RenderPipeline, hidden: RenderPipeline, glass_back: RenderPipeline, glass_front: RenderPipeline, only_depth: RenderPipeline, free: RenderPipeline, free_top: RenderPipeline }
 
 pub struct Stage {
-    p: Pipes, item_l: BindGroupLayout, pic_l: BindGroupLayout, sampler: Sampler, frame: Buffer, frame_g: BindGroup, still: Buffer,
+    p: Pipes, item_l: BindGroupLayout, pic_l: BindGroupLayout, sampler: Sampler, frame: Buffer, frame_g: BindGroup,
     solids: HashMap<u64, Solid>, slots: Vec<Slot>, views: Option<Views>, free: Option<Buffer>,
     shadow: [TextureView; 2], shadow_g: [BindGroup; 2], shadow_depth: TextureView, shadow_of: Vec<(u64, [f32; 16], bool)>,
 }
@@ -30,7 +30,7 @@ impl Stage {
         let buffer = |binding, ty| BindGroupLayoutEntry { binding, visibility: ShaderStages::VERTEX_FRAGMENT, ty: BindingType::Buffer { ty, has_dynamic_offset: false, min_binding_size: None }, count: None };
         let read = BufferBindingType::Storage { read_only: true };
         let frame_l = d.create_bind_group_layout(&BindGroupLayoutDescriptor { label: Some("frame"), entries: &[buffer(0, BufferBindingType::Uniform), BindGroupLayoutEntry { binding: 1, visibility: ShaderStages::FRAGMENT, ty: BindingType::Sampler(SamplerBindingType::Filtering), count: None }] });
-        let item_l = d.create_bind_group_layout(&BindGroupLayoutDescriptor { label: Some("item"), entries: &[buffer(0, BufferBindingType::Uniform), buffer(1, read), buffer(2, read)] });
+        let item_l = d.create_bind_group_layout(&BindGroupLayoutDescriptor { label: Some("item"), entries: &[buffer(0, BufferBindingType::Uniform), buffer(1, read), buffer(2, read), buffer(3, read)] });
         let tex = |binding, sample_type| BindGroupLayoutEntry { binding, visibility: ShaderStages::FRAGMENT, ty: BindingType::Texture { sample_type, view_dimension: TextureViewDimension::D2, multisampled: false }, count: None };
         let float = TextureSampleType::Float { filterable: true };
         let pic_l = d.create_bind_group_layout(&BindGroupLayoutDescriptor { label: Some("pictures"), entries: &[tex(0, float), tex(1, if plain { float } else { TextureSampleType::Depth }), tex(2, float)] });
@@ -44,13 +44,12 @@ impl Stage {
         let uniform = |label, size| d.create_buffer(&BufferDescriptor { label: Some(label), size, usage: BufferUsages::UNIFORM | BufferUsages::COPY_DST, mapped_at_creation: false });
         let frame = uniform("frame", FRAME as u64 * 4);
         let frame_g = d.create_bind_group(&BindGroupDescriptor { label: Some("frame"), layout: &frame_l, entries: &[BindGroupEntry { binding: 0, resource: frame.as_entire_binding() }, BindGroupEntry { binding: 1, resource: BindingResource::Sampler(&sampler) }] });
-        let still = d.create_buffer(&BufferDescriptor { label: Some("no shift"), size: 16, usage: BufferUsages::VERTEX | BufferUsages::COPY_DST, mapped_at_creation: false });
         let both = TextureUsages::RENDER_ATTACHMENT | TextureUsages::TEXTURE_BINDING;
         let shadow = [0, 1].map(|_| g.texture("shadow", SHADOW, 1, COLOR, both).create_view(&Default::default()));
         let shadow_depth = g.texture("shadow depth", SHADOW, 1, DEEP, both).create_view(&Default::default());
         let one = g.texture("one", Size { w: 1, h: 1 }, 1, DEEP, both).create_view(&Default::default());
         let shadow_g = [0, 1].map(|i| pictures(g, &pic_l, &shadow[i], &one, &shadow[i]));
-        Self { p, item_l, pic_l, sampler, frame, frame_g, still, solids: HashMap::new(), slots: vec![], views: None, free: None, shadow, shadow_g, shadow_depth, shadow_of: vec![] }
+        Self { p, item_l, pic_l, sampler, frame, frame_g, solids: HashMap::new(), slots: vec![], views: None, free: None, shadow, shadow_g, shadow_depth, shadow_of: vec![] }
     }
 
     pub fn picture(&self) -> Option<&TextureView> { self.views.as_ref().map(|v| &v.out) }
@@ -75,7 +74,9 @@ impl Stage {
         let m = &i.mesh;
         if self.solids.contains_key(&m.id) { return; }
         let make = |label, usage, data: &[u8]| { let mut b = None; g.fill(&mut b, label, usage, data); b };
-        let mut segs: Vec<[f32; 15]> = vec![];
+        let mut segs: Vec<[f32; 19]> = vec![];
+        // the number of the first place of this line among those of all lines
+        let mut first = 0;
         for (n, e) in m.edges.iter().enumerate() {
             let mut run = 0.0;
             let k = e.pts.len();
@@ -85,10 +86,12 @@ impl Stage {
                 let (a, b) = (w[0], w[1]);
                 let before = if i > 0 { e.pts[i - 1] } else if ring { e.pts[k - 2] } else { a };
                 let after = if i + 2 < k { e.pts[i + 2] } else if ring { e.pts[1] } else { b };
+                let no = [i, i + 1, if i > 0 { i - 1 } else if ring { k - 2 } else { i }, if i + 2 < k { i + 2 } else if ring { 1 } else { i + 1 }].map(|n| f32::from_bits((first + n) as u32));
                 let ([a0, a1, a2], [b0, b1, b2], [c0, c1, c2], [d0, d1, d2]) = (f3(a), f3(b), f3(before), f3(after));
-                segs.push([a0, a1, a2, b0, b1, b2, f32::from_bits(n as u32), if e.sharp { 1.0 } else { 0.0 }, run, c0, c1, c2, d0, d1, d2]);
+                segs.push([a0, a1, a2, b0, b1, b2, f32::from_bits(n as u32), if e.sharp { 1.0 } else { 0.0 }, run, c0, c1, c2, d0, d1, d2, no[0], no[1], no[2], no[3]]);
                 run += a.dist(b) as f32;
             }
+            first += k;
         }
         if let (Some(v), Some(i), Some(e)) = (make("corners", BufferUsages::VERTEX, bytemuck::cast_slice(&m.v)), make("triangles", BufferUsages::INDEX, bytemuck::cast_slice(&m.tri)), make("edges", BufferUsages::VERTEX, bytemuck::cast_slice(&segs))) {
             self.solids.insert(m.id, Solid { v, i, count: m.tri.len() as u32 * 3, e, edges: segs.len() as u32 });
@@ -97,15 +100,17 @@ impl Stage {
 
     /// Brings one item's numbers to the card.
     fn slot(&mut self, g: &Gpu, n: usize, i: &Item, s: &Scene, cuts: usize) {
-        if self.slots.len() <= n { self.slots.push(Slot { faces: None, edges: None, turn: (0, 0, 0), group: None, data: g.device.create_buffer(&BufferDescriptor { label: Some("item"), size: ITEM as u64 * 4, usage: BufferUsages::UNIFORM | BufferUsages::COPY_DST, mapped_at_creation: false }) }); }
+        if self.slots.len() <= n { self.slots.push(Slot { faces: None, edges: None, bent: None, turn: (0, 0, 0, 0), group: None, data: g.device.create_buffer(&BufferDescriptor { label: Some("item"), size: ITEM as u64 * 4, usage: BufferUsages::UNIFORM | BufferUsages::COPY_DST, mapped_at_creation: false }) }); }
         let slot = &mut self.slots[n];
-        let turn = (i.mesh.id, i.faces.turn, i.edges.turn);
+        let turn = (i.mesh.id, i.faces.turn, i.edges.turn, i.bent.as_ref().map_or(0, |b| b.id));
         if slot.turn != turn || slot.group.is_none() {
             let a = g.fill(&mut slot.faces, "face colours", BufferUsages::STORAGE, bytemuck::cast_slice(&i.faces.now));
             let b = g.fill(&mut slot.edges, "edge colours", BufferUsages::STORAGE, bytemuck::cast_slice(&i.edges.now));
+            let c = slot.bent.is_none() || slot.turn.3 != turn.3;
+            let c = c && { let l = i.bent.as_ref().map_or(vec![[0.0; 4]], |b| b.v.iter().chain(&b.lines).copied().collect()); g.fill(&mut slot.bent, "bending", BufferUsages::STORAGE, bytemuck::cast_slice(&l)) };
             slot.turn = turn;
-            if (a || b || slot.group.is_none()) && let (Some(f), Some(e)) = (&slot.faces, &slot.edges) {
-                slot.group = Some(g.device.create_bind_group(&BindGroupDescriptor { label: Some("item"), layout: &self.item_l, entries: &[BindGroupEntry { binding: 0, resource: slot.data.as_entire_binding() }, BindGroupEntry { binding: 1, resource: f.as_entire_binding() }, BindGroupEntry { binding: 2, resource: e.as_entire_binding() }] }));
+            if (a || b || c || slot.group.is_none()) && let (Some(f), Some(e), Some(s)) = (&slot.faces, &slot.edges, &slot.bent) {
+                slot.group = Some(g.device.create_bind_group(&BindGroupDescriptor { label: Some("item"), layout: &self.item_l, entries: &[BindGroupEntry { binding: 0, resource: slot.data.as_entire_binding() }, BindGroupEntry { binding: 1, resource: f.as_entire_binding() }, BindGroupEntry { binding: 2, resource: e.as_entire_binding() }, BindGroupEntry { binding: 3, resource: s.as_entire_binding() }] }));
             }
         }
         let (c, look) = (i.surface, &s.look);
@@ -124,6 +129,7 @@ impl Stage {
         o.extend(ink);
         o.extend([look.cap[0], look.cap[1], look.cap[2], hidden * i.edge_alpha * glass]);
         o.extend([look.cap_line[0], look.cap_line[1], look.cap_line[2], (6.5 + (cuts % 3) as f32 * 1.5) * s.scale as f32 * if cuts % 2 == 1 { -1.0 } else { 1.0 }]);
+        o.extend([i.swell, i.mesh.v.len() as f32, 1.0 / (i.top - i.low).max(1e-12), i.low]);
         g.queue.write_buffer(&slot.data, 0, bytemuck::cast_slice(&o));
     }
 
@@ -246,7 +252,6 @@ impl Stage {
         let (Some(s), Some(slot)) = (self.solids.get(&i.mesh.id), self.slots.get(n)) else { return };
         p.set_bind_group(1, &slot.group, &[]);
         p.set_vertex_buffer(0, s.v.slice(..));
-        p.set_vertex_buffer(1, self.still.slice(..));
         p.set_index_buffer(s.i.slice(..), IndexFormat::Uint32);
         p.draw_indexed(0..s.count, 0, 0..1);
     }
@@ -267,7 +272,7 @@ impl Stage {
 }
 
 const FRAME: usize = 16 * 2 + 4 * 19;
-const ITEM: usize = 16 + 4 * 8;
+const ITEM: usize = 16 + 4 * 9;
 
 /// Column by column, as the card takes it.
 fn matrix(i: &Item) -> [f32; 16] {
@@ -294,11 +299,10 @@ fn f3(p: Point3) -> [f32; 3] { [p.x as f32, p.y as f32, p.z as f32] }
 
 fn pipes(d: &Device, m: &ShaderModule, layouts: &[PipelineLayout; 4]) -> Pipes {
     let corner = vertex_attr_array![0 => Float32x3, 1 => Float32x3, 2 => Uint32];
-    let shift = vertex_attr_array![3 => Float32x4];
-    let line = vertex_attr_array![0 => Float32x3, 1 => Float32x3, 2 => Uint32, 3 => Float32, 4 => Float32, 5 => Float32x3, 6 => Float32x3];
+    let line = vertex_attr_array![0 => Float32x3, 1 => Float32x3, 2 => Uint32, 3 => Float32, 4 => Float32, 5 => Float32x3, 6 => Float32x3, 7 => Uint32x4];
     let loose = vertex_attr_array![0 => Float32x3, 1 => Float32x4];
-    let mesh = [Some(VertexBufferLayout { array_stride: 28, step_mode: VertexStepMode::Vertex, attributes: &corner }), Some(VertexBufferLayout { array_stride: 0, step_mode: VertexStepMode::Vertex, attributes: &shift })];
-    let edge = [Some(VertexBufferLayout { array_stride: 60, step_mode: VertexStepMode::Instance, attributes: &line })];
+    let mesh = [Some(VertexBufferLayout { array_stride: 28, step_mode: VertexStepMode::Vertex, attributes: &corner })];
+    let edge = [Some(VertexBufferLayout { array_stride: 76, step_mode: VertexStepMode::Instance, attributes: &line })];
     let free = [Some(VertexBufferLayout { array_stride: 28, step_mode: VertexStepMode::Vertex, attributes: &loose })];
     let over = Some(BlendState::PREMULTIPLIED_ALPHA_BLENDING);
     let main = |write, compare| DepthStencilState { format: DEPTH, depth_write_enabled: Some(write), depth_compare: Some(compare), stencil: Default::default(), bias: Default::default() };

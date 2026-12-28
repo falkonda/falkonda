@@ -57,6 +57,8 @@ const COMMANDS: &[Command] = &[
     ("info", "About", "Version, licences, kernel", "", |a| a.sheet = Some(Sheet::Settings("about"))),
     ("export", "Export", "STEP, STL, 3MF, 3D print, save as", "Ctrl E", |a| a.open_export()),
     ("drawing", "Drawing", "Workshop drawing, technical drawing, blueprint, sheet, draft, 2D, dimensions, sizes, tolerances, GD&T, title block, views, section, projection, print, PDF, DXF", "", |a| a.open_paper()),
+    ("load", "Strength", "Simulation, simulate, FEA, FEM, finite elements, stress, stress analysis, strain, load, force, does it hold, will it break, bending, deflection, von Mises, safety factor, test", "", |a| a.open_trial(Some(app_doc::trial::Asks::Strength))),
+    ("sun", "Heat", "Simulation, thermal, temperature, how hot, warm, cooling, heat sink, thermal analysis", "", |a| a.open_trial(Some(app_doc::trial::Asks::Heat))),
     ("image", "Picture", "Render, rendering, photo, realistic, Cycles, studio light, catalogue, product picture, image, film, video, turntable, animation, MP4", "", |a| a.open_picture()),
     ("image", "How to make a picture", "Guide, help, tutorial, manual, rendering, documentation", "", |a| a.pic_guide(Some(0))),
     ("image", "How to make a product video", "Guide, help, tutorial, manual, product film, turntable, animation, MP4, documentation", "", |a| a.pic_guide(Some(1))),

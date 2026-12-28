@@ -70,6 +70,8 @@ pub struct Work {
     pub pale: bool,
     pub dull: Option<String>,
     pub sel: Vec<Picked>,
+    /// Colours that a page lays under everything else: what, how much on the face and on its edges.
+    pub marks: Vec<(Sel, Color, f32, f32)>,
     pub hot: Option<Under>,
     pub hot_step: Option<u32>,
     /// A plane of the list the pointer is over.
@@ -136,7 +138,7 @@ impl Work {
         scene.cam = Cam { yaw: -62f64.to_radians(), pitch: if empty { 28f64 } else { 38.0 }.to_radians(), ..Cam::default() };
         Self {
             id, asm: None, clock: 0.0, vals: part.values(), part, past: History::default(), no: 1, asked: 0, have: 0, quick: false, asked_quick: false, built: None, shown: vec![], before: vec![], hand: 0, touched: 0.0, took: 0.0, mends: BTreeMap::new(), mends_of: 0, pale: false, dull: None,
-            sel: vec![], hot: None, hot_step: None, hot_plane: None, tool: None, film: None, drawn: vec![], boards: vec![], point: None, open: false, lift: 0.0, code: Default::default(), cut: Cutting::default(), sliced: None, table: Table::default(), coils: vec![], sketch: None, scene, moved: true, flight: None, own_view: true, room: Rect::default(), planes: if empty { vec![On::Top, On::Front, On::Right] } else { vec![] }, heart: false, checks: None,
+            sel: vec![], marks: vec![], hot: None, hot_step: None, hot_plane: None, tool: None, film: None, drawn: vec![], boards: vec![], point: None, open: false, lift: 0.0, code: Default::default(), cut: Cutting::default(), sliced: None, table: Table::default(), coils: vec![], sketch: None, scene, moved: true, flight: None, own_view: true, room: Rect::default(), planes: if empty { vec![On::Top, On::Front, On::Right] } else { vec![] }, heart: false, checks: None,
         }
     }
 
@@ -359,6 +361,7 @@ impl Work {
             }
             Sel::Plane(_) | Sel::Shape(..) | Sel::Line(..) => {}
         };
+        for (s, c, a, b) in &self.marks { lay(self, s, *c, *a, *b); }
         // what the case has for the part that is pointed at
         if let Some(no) = self.point { for f in self.shown.iter().flat_map(|s| s.solid.faces.iter()) { if f.copy >= 64 && f.copy / 64 == no && self.case_of(f.step).is_some() { lay(self, &Sel::Face(*f), t.blue, 0.55, 1.0); } } }
         for p in &self.sel { lay(self, &p.what, t.blue, 0.42, 1.0); }

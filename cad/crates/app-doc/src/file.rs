@@ -5,6 +5,7 @@ use crate::assembly::{Assembly, Comp, Pose};
 use crate::part::{BodyLook, Param, Part, Variant};
 use crate::names::Body;
 use crate::pic::Pic;
+use crate::trial::Trial;
 use crate::steps::{Does, Step};
 use crate::tree::{Bad, Node, Read, Save, bad, word};
 use std::io::Write;
@@ -14,8 +15,8 @@ use std::sync::Arc;
 /// Rises when an older program could not read the file any more. A file says 1 as long as nothing newer is in it:
 /// 2 came with the case around a board, 3 with pictures, 4 with smooth rounds, 5 with a case
 /// that its board has to follow, 6 with a photo as light, 7 with the scenes of a film, 8 with assemblies,
-/// 9 with workshop drawings.
-const VERSION: u32 = 9;
+/// 9 with workshop drawings, 10 with what a part has to stand.
+const VERSION: u32 = 10;
 const HEAD: &str = "cad-project";
 
 /// One thing in a project: what a tab shows.
@@ -41,7 +42,7 @@ impl Project {
 
     pub fn write(&self) -> String {
         // the oldest that can hold what is in it
-        let part = |p: &Part| p.steps.iter().map(|s| match &s.does { Does::Round(r) if r.smooth => 4, Does::Case(c) if c.leads() => 5, Does::Case(_) => 2, Does::Circuit(_) => 8, _ => 1 }).max().unwrap_or(1).max(if p.pic.reel != crate::reel::Reel::default() || p.pic.newer() { 7 } else if p.pic.photo.is_some() { 6 } else if p.pic != Pic::default() { 3 } else { 1 }).max(if p.sheets.is_empty() { 1 } else { 9 });
+        let part = |p: &Part| p.steps.iter().map(|s| match &s.does { Does::Round(r) if r.smooth => 4, Does::Case(c) if c.leads() => 5, Does::Case(_) => 2, Does::Circuit(_) => 8, _ => 1 }).max().unwrap_or(1).max(if p.trial != Trial::default() { 10 } else if p.pic.reel != crate::reel::Reel::default() || p.pic.newer() { 7 } else if p.pic.photo.is_some() { 6 } else if p.pic != Pic::default() { 3 } else { 1 }).max(if p.sheets.is_empty() { 1 } else { 9 });
         let version = self.items.iter().map(|i| match &i.what { What::Part(p) => part(p), What::Assembly(a) => if a.sheets.is_empty() { 8 } else { 9 } }).max().unwrap_or(1);
         let mut out = format!("({HEAD} {version} ");
         self.name.save().write(&mut out);
@@ -75,6 +76,7 @@ impl Project {
             if let Some(v) = p.variant { line("  ", "use", vec![v.save()]); }
             if p.pic != Pic::default() { line("  ", "picture", vec![p.pic.save()]); }
             for s in &p.sheets { for t in s.to_text().lines() { line("  ", "drawing", vec![t.to_string().save()]); } }
+            if p.trial != Trial::default() { line("  ", "trial", vec![p.trial.save()]); }
         }
         out
     }
@@ -154,6 +156,7 @@ impl Project {
             ("variant", [v]) => p.variants.push(Variant::load(v)?),
             ("drawing", [t]) => drawn(rows, t.str()?, &mut p.sheets)?,
             ("picture", [v]) => p.pic = Pic::load(v)?,
+            ("trial", [v]) => p.trial = Trial::load(v)?,
             ("use", [v]) => p.variant = Some(usize::load(v)?),
             (w, _) => return bad(format!("\"{w}\" is not known here")),
         }
@@ -240,6 +243,12 @@ mod tests {
         let q = Project::read(&t).unwrap();
         assert_eq!(q, p);
         assert_eq!(q.write(), t);
+        // what one of its parts has to stand is newer than assemblies
+        let mut both = p.clone();
+        both.items[0].part_mut().unwrap().trial.case_mut().weight = true;
+        let u = both.write();
+        assert!(u.starts_with("(cad-project 10 "), "{u}");
+        assert_eq!(Project::read(&u).unwrap(), both);
         // cut off in the middle, or with a number twice, it says so instead of losing something
         let cut = t.lines().take_while(|l| !l.contains("\"end\"")).collect::<Vec<_>>().join("\n");
         assert_eq!(Project::read(&cut).unwrap_err(), "The file ends in the middle of an assembly");
@@ -292,6 +301,10 @@ mod tests {
         assert_eq!(Project::read(&t).unwrap(), p, "{t}");
         let cut = t.lines().filter(|l| !l.contains("\"end\"") && !l.contains("drawing end")).collect::<Vec<_>>().join("\n");
         assert!(Project::read(&cut).unwrap_err().contains("end of"), "{cut}");
+        p.items[1].part_mut().unwrap().trial.case_mut().weight = true;
+        let t = p.write();
+        assert!(t.starts_with("(cad-project 10 "));
+        assert_eq!(Project::read(&t).unwrap(), p, "{t}");
     }
 
     #[test]

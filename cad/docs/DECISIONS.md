@@ -18,7 +18,8 @@ Made from 22 to 27 December 2026.
 | **The app is open, under the GPL** | Version 3 or later, chosen on 27 December 2026. Reason: Falkonda, the program for circuit boards, becomes part of the app, and it began as a port of KiCad. See `LICENCES.md`. |
 | **The name is Falkonda** | This program alone is Falkonda CAD, the one for circuit boards Falkonda eCAD, both together Falkonda. Only the logo of Falkonda is used, one per window; its orange stone colour is used for nothing else. The command `cad-app`, the crates and the files keep their names. |
 | **Boards come in through a case** | The first thing the app does with a circuit board is a case around it, with the real parts inside. The app uses the crates of Falkonda; Falkonda knows nothing of the app. |
+| **Strength and heat are our own** | One part, or bodies that touch, at rest: strength, bending, warmth, and warmth that bends. No mesh to make and no other program. Every answer says how far it can be trusted, and none says that a part is safe. Not yet: buckling, vibration, wear by loads that come and go, parts that slide on each other. |
 
 ## Still open
 
-- Which kinds of simulation and which mesh tools.
+- Which mesh tools.

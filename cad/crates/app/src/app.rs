@@ -18,7 +18,7 @@ use std::rc::Rc;
 pub struct Menu { pub to: To, pub side: Side, pub list: Vec<Entry>, /** What it was opened from is shown pressed. */ pub of: u64 }
 pub struct Say { pub text: String, pub act: Option<(&'static str, Act)>, pub until: f64, /** What it offers has no sense any more. */ pub over: Option<Rc<dyn Fn(&App) -> bool>> }
 #[derive(Clone, PartialEq, Eq, Debug)]
-pub enum Named { Part, /** Of an assembly, by number. */ Comp(u32), Joint(u32), Pose(usize), Step(u32), Body(names::Body), Param(String), Variant(usize), /** A project on the shelf; none for a new one that waits for its name. */ Project(Option<PathBuf>) }
+pub enum Named { Part, /** Of an assembly, by number. */ Comp(u32), Joint(u32), Pose(usize), /** A load case. */ Case(u32), Step(u32), Body(names::Body), Param(String), Variant(usize), /** A project on the shelf; none for a new one that waits for its name. */ Project(Option<PathBuf>) }
 /// A name that is being typed where it stands.
 pub struct Naming { pub what: Named, pub first: String, pub now: String, /** A new number, whose value is asked for next. */ pub fresh: bool }
 pub enum Sheet { Settings(&'static str), /** The guides, step by step. */ Guide, Keys, Tools, Export, /** How far a file of another program is. */ Coming, /** What became of its steps. */ Came, /** A new version of the program is ready. It hangs from the sign in the bar. */ Ready, /** A question that has to be answered. */ Ask(Ask) }
@@ -105,7 +105,7 @@ pub struct App {
     /// The steps show as a script, and what is typed below it.
     pub script: bool, pub typed: crate::script::Typed,
     /// The page for pictures, and a picture on its way into a file.
-    pub page: Option<crate::picture::Page>, pub saving: Option<crate::picture::Saving>,
+    /** The page that asks what a part stands. */ pub test: Option<crate::trial::Page>, pub page: Option<crate::picture::Page>, pub saving: Option<crate::picture::Saving>,
     /// The page for workshop drawings.
     pub paper: Option<crate::paper::Page>,
     /// Pixels of the screen for one unit of the window, and how fine a picture gets by itself.
@@ -126,7 +126,7 @@ impl App {
         let moved = [false, true].map(|s| crate::keys::Moved::of(&set.keys, s));
         Self {
             t, set, homes, size: pt(1600.0, 940.0), clock: 0.0, works: vec![], tabs: vec![], here: None, file: Default::default(), guests: Default::default(), renews: Default::default(), live: None, typing: None, naming: None, menu: None, sheet: None, say: None, find: None, tip: None, ring: None,
-            nums: Default::default(), left: true, right: true, film_end: None, debut: false, grab: None, at: None, worker: Worker::new(), boards: Default::default(), going: Default::default(), manual: Default::default(), dirty: true, still: false, focus: None, insert: None, wants: vec![], card: String::new(), pace: None, full: false, active: true, desk: Default::default(), room: 1.0, framed: false, last: Default::default(), held: None, habits: Default::default(), mods: Mods::default(), paper: None, page: None, saving: None, dots: 1.0, pic_most: 1024, pic_rough: false, step_drag: None, comp_drag: None, shapes: Default::default(), pointer: pt(-1.0, -1.0), filter: String::new(), keys: KeyPage::default(), moved, used: vec!["hole", "round", "measure"], refill: false, reveal: None, clip: None, shelf: Default::default(), export: None, unseen: false, asking: false, script: false, typed: Default::default(), helper: crate::foreign::program(), coming: None, came: None, first: false,
+            nums: Default::default(), left: true, right: true, film_end: None, debut: false, grab: None, at: None, worker: Worker::new(), boards: Default::default(), going: Default::default(), manual: Default::default(), dirty: true, still: false, focus: None, insert: None, wants: vec![], card: String::new(), pace: None, full: false, active: true, desk: Default::default(), room: 1.0, framed: false, last: Default::default(), held: None, habits: Default::default(), mods: Mods::default(), paper: None, page: None, test: None, saving: None, dots: 1.0, pic_most: 1024, pic_rough: false, step_drag: None, comp_drag: None, shapes: Default::default(), pointer: pt(-1.0, -1.0), filter: String::new(), keys: KeyPage::default(), moved, used: vec!["hole", "round", "measure"], refill: false, reveal: None, clip: None, shelf: Default::default(), export: None, unseen: false, asking: false, script: false, typed: Default::default(), helper: crate::foreign::program(), coming: None, came: None, first: false,
         }
     }
 
@@ -188,6 +188,7 @@ impl App {
         if self.sketch_tick() | self.pace_tick(ms) | self.asm_tick(ms) { busy = true; }
         if self.pic_tick() { busy = true; }
         self.paper_tick();
+        if self.trial_tick() { busy = true; self.dirty = true; }
         self.table_tick();
         self.boards_tick();
         if self.guests_tick(now) { busy = true; }
@@ -206,7 +207,7 @@ impl App {
     /// The next time something has to happen by itself.
     pub fn wake(&self) -> Option<f64> {
         let rest = self.work().filter(|w| w.asked_quick).map(|w| (w.touched + 151.0).max(self.clock + 10.0));
-        [self.say.as_ref().map(|s| s.until), rest, self.file.at, self.live.as_ref().and_then(|l| l.until), self.typed_wake(), self.sketch_wake(), self.table_wake(), self.boards_wake(), self.guests_wake(), self.going_wake()].into_iter().flatten().reduce(f64::min)
+        [self.say.as_ref().map(|s| s.until), rest, self.file.at, self.live.as_ref().and_then(|l| l.until), self.typed_wake(), self.sketch_wake(), self.table_wake(), self.boards_wake(), self.guests_wake(), self.going_wake(), self.trial_wake()].into_iter().flatten().reduce(f64::min)
     }
     pub fn drain(&mut self) {
         while let Some(o) = self.worker.take() { self.got(o); }
@@ -324,7 +325,7 @@ impl App {
 
     // ---- the stage ----
     pub fn on_stage(&mut self, r: Raw) {
-        if self.pic_on_stage(&r) || self.paper_on_stage(&r) { return; }
+        if self.pic_on_stage(&r) || self.paper_on_stage(&r) || self.trial_on_stage(&r) { return; }
         if self.asm_on_stage(&r) { return; }
         match r {
             Raw::Move(p, m) => self.hover(p, m),
@@ -512,6 +513,7 @@ impl App {
         if self.here.is_none() { return self.home_key(k); }
         // from here on a key is called as it came, wherever it is now
         if let Some(done) = self.pic_key(k).or_else(|| self.paper_key(k)) { return done; }
+        if let Some(done) = self.trial_key(k) { return done; }
         let came = self.moved().came(k).to_string();
         if self.given_key(&came) { return true; }
         let k = &came[..];
@@ -553,7 +555,7 @@ impl App {
         if self.session().is_some_and(|s| s.naming.is_some()) { self.size_named(false); return true; }
         if self.session().is_some() { self.sketch_escape(); return true; }
         if self.work().is_some_and(|w| w.tool.is_some()) { self.leave_tool(false); return true; }
-        if self.pic_escape() || self.paper_escape() { return true; }
+        if self.pic_escape() || self.paper_escape() || self.trial_escape() { return true; }
         if self.asm_escape() { return true; }
         if self.work().is_some_and(|w| !w.sel.is_empty()) { self.pick_at(None, false); return true; }
         if self.work().is_some_and(|w| w.table.open) { self.show_table(false); return true; }
@@ -651,7 +653,7 @@ impl App {
     pub fn name_of(&self, n: &Named) -> String {
         let Some(w) = self.work() else { return String::new() };
         if let Some(a) = &w.asm { let m = &a.doc.mech; match n { Named::Comp(c) => return a.name(app_doc::app_joint::CompId::new(*c)), Named::Joint(j) => return a.joint_name(app_doc::app_joint::JointId::new(*j)), Named::Pose(i) => return a.doc.poses.get(*i).map_or(String::new(), |p| p.name.clone()), _ => { let _ = m; } } }
-        match n { Named::Part => w.part.name.clone(), Named::Step(id) => w.part.step(*id).map_or(String::new(), |s| s.name.clone()), Named::Body(b) => w.body_name(*b), Named::Param(p) => p.clone(), Named::Variant(i) => w.part.variants.get(*i).map_or(String::new(), |v| v.name.clone()), Named::Project(_) | Named::Comp(_) | Named::Joint(_) | Named::Pose(_) => String::new() }
+        match n { Named::Part => w.part.name.clone(), Named::Case(id) => w.part.trial.cases.iter().find(|c| c.id == *id).map_or(String::new(), |c| c.name.clone()), Named::Step(id) => w.part.step(*id).map_or(String::new(), |s| s.name.clone()), Named::Body(b) => w.body_name(*b), Named::Param(p) => p.clone(), Named::Variant(i) => w.part.variants.get(*i).map_or(String::new(), |v| v.name.clone()), Named::Project(_) | Named::Comp(_) | Named::Joint(_) | Named::Pose(_) => String::new() }
     }
     pub fn rename(&mut self, n: Named) { let first = if let Named::Project(Some(p)) = &n { p.file_stem().map_or(String::new(), |s| s.to_string_lossy().into_owned()) } else { self.name_of(&n) }; self.focus = Some(app_ui::el::key("naming")); self.naming = Some(Naming { what: n, now: first.clone(), first, fresh: false }); }
     pub fn rename_picked(&mut self) {
@@ -674,6 +676,7 @@ impl App {
         let r = match n.what {
             Named::Project(p) => { if let Some(p) = p { self.rename_project(&p, &v); } return; }
             Named::Part => self.edit(|p| { p.name.clone_from(&v); Ok(()) }),
+            Named::Case(id) => { self.trial_set(|t| if let Some(c) = t.cases.iter_mut().find(|c| c.id == id) { c.name.clone_from(&v); }); Ok(()) }
             Named::Comp(c) => { self.asm_edit(|d| d.mech.rename(app_doc::app_joint::CompId::new(c), v.clone()).map_err(|e| e.why)); return; }
             Named::Joint(j) => { self.asm_edit(|d| d.mech.edit(app_doc::app_joint::JointId::new(j), |j| j.name.clone_from(&v)).map_err(|e| e.why)); return; }
             Named::Pose(i) => { self.asm_edit(|d| { if let Some(p) = d.poses.get_mut(i) { p.name.clone_from(&v); } Ok(()) }); return; }
@@ -703,6 +706,7 @@ impl App {
         if self.work().is_some_and(|w| w.holds()) { self.leave_tool(true); }
         self.close_picture();
         self.close_paper();
+        self.close_trial();
         self.asm_halt();
         if let Some(a) = self.asm_mut() { (a.joining, a.pull) = (None, None); }
         (self.live, self.typing, self.menu, self.ring, self.naming) = (None, None, None, None, None);

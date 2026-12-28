@@ -43,17 +43,16 @@ pub fn stage(v: &mut V<'_>) -> (El, Vec<El>) {
     } else if w.sketch.is_some() {
         over.extend(crate::sketch::view::overlay(v, &mut plate));
     } else {
-        planes(v, &mut plate);
-        drawn(v, &mut plate);
+        let test = a.test().is_some();
+        if !test { planes(v, &mut plate); drawn(v, &mut plate); }
         let moving = w.flight.is_some();
-        if !moving { let grips = crate::tools::grips(a); for g in &grips { plate.grip(v, g); } }
-        let list = marks(v);
-        plate.marks(v, list);
+        if !moving && (!test || w.tool.is_some()) { let grips = crate::tools::grips(a); for g in &grips { plate.grip(v, g); } }
+        if !test { let list = marks(v); plate.marks(v, list); }
         trouble(v, &mut plate);
         measure(v, &mut plate);
         opened(v, &mut plate);
         names_beside(v, &mut plate);
-        if let Some(m) = pick_menu(v, &plate) { over.push(m); }
+        if test { super::trial::over(v, &mut plate); } else if let Some(m) = pick_menu(v, &plate) { over.push(m); }
     }
     e = e.kid(plate.strokes(t)).kids(std::mem::take(&mut plate.els));
     if w.asm.is_some() { e = e.maybe(crate::asm::stage::bars(v)); } else if w.part.steps.is_empty() && w.tool.is_none() && w.sketch.is_none() { e = e.maybe(begin(v)); }
@@ -73,6 +72,7 @@ fn cursor(a: &App) -> Cursor {
     let Some(w) = a.work() else { return Cursor::Arrow };
     if w.sketch.is_some() { return a.sketch_cursor(); }
     if let Some(p) = a.page() { return if p.hand.is_some() { Cursor::Cross } else if w.hot.is_some() { Cursor::Hand } else { Cursor::Arrow }; }
+    if let Some(p) = a.test().filter(|_| w.tool.is_none()) { return if p.hand.is_some() { Cursor::Cross } else if w.hot.is_some() { Cursor::Hand } else { Cursor::Arrow }; }
     if let Some(q) = w.asm.as_ref().filter(|_| w.tool.is_none()) { return if q.pull.as_ref().is_some_and(|p| p.moved) { Cursor::Grabbing } else if q.joining.is_some() { Cursor::Cross } else if q.hot.is_some() { Cursor::Hand } else { Cursor::Arrow }; }
     match w.tool.as_ref().map(|t| (t.id, t.step, t.spot)) { Some(("hole" | "text3d", _, Some(_))) => Cursor::Grab, Some(("hole" | "text3d", ..) | ("extrude", None, _)) => Cursor::Cross, _ => if w.hot.is_some() || w.hot_plane.is_some() || w.table.hot.is_some() { Cursor::Hand } else { Cursor::Arrow } }
 }
@@ -467,7 +467,8 @@ fn view_tools(v: &mut V<'_>) -> El {
         .kid(b("look", odd, act(|a| a.looks_menu(app_ui::el::key("looks")))).id("looks").tip("How it looks", "", "See through, stripes, edges, shadow"))
         .kid(b("section", w.cut.open, act(|a| a.start("section"))).tip("Section", "X", "Cut the view open"))
         .maybe((w.tool.is_none() && w.sketch.is_none() && !(w.shown.is_empty() && w.asm.as_ref().is_none_or(|a| a.pieces.is_empty()))).then(|| b("drawing", false, act(|a| a.open_paper())).id("view-drawing").tip("Drawing", "", "On paper for a workshop, with sizes and tolerances")))
-        .maybe((w.tool.is_none() && w.sketch.is_none() && (!w.shown.is_empty() || w.asm.as_ref().is_some_and(|a| !a.pieces.is_empty()))).then(|| b("image", false, act(|a| a.open_picture())).id("view-picture").tip("Picture", "", "A real picture or a turning video, for a page or a shop")))
+        .maybe((w.tool.is_none() && w.sketch.is_none() && w.asm.is_none() && !w.shown.is_empty()).then(|| b("load", a.test().is_some(), act(|a| if a.test().is_some() { a.close_trial(); } else { a.open_trial(None); })).id("view-trial").tip("Strength and heat", "", "Does it hold, how far does it bend, how hot does it get?")))
+        .maybe((w.tool.is_none() && w.sketch.is_none() && !w.shown.is_empty()).then(|| b("image", false, act(|a| a.open_picture())).id("view-picture").tip("Picture", "", "A real picture or a turning video, for a page or a shop")))
 }
 impl App {
     pub fn looks_menu(&mut self, k: u64) {
