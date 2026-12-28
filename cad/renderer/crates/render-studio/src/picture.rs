@@ -7,6 +7,7 @@ use std::sync::Arc;
 
 use crate::error::{Error, Result, within};
 use crate::look::{Developer, Look};
+use crate::steady::Seen;
 
 /// A picture, rows from the top. A copy of it is free.
 #[derive(Clone)]
@@ -23,6 +24,8 @@ pub struct Picture {
     pub(crate) clean: Option<Arc<Vec<[f32; 4]>>>,
     pub(crate) strength: f64,
     pub(crate) srgb: Arc<Vec<u8>>,
+    /// Only for a film.
+    pub(crate) seen: Option<Arc<Seen>>,
 }
 
 /// What a picture is made of.

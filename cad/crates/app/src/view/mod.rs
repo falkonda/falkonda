@@ -6,6 +6,7 @@ pub mod home;
 pub mod left;
 pub mod marks;
 pub mod menus;
+pub mod paper;
 pub mod picture;
 pub mod reel;
 pub mod right;

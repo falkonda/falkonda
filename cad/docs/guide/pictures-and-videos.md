@@ -37,5 +37,5 @@ In the program, **How to** on the page **Picture** shows these steps beside your
 - **Several parts:** with more than one body there is also the video **Comes apart**. The program finds out by itself which way each part comes out.
 - **A quick look first:** choose the quality **Draft**, and make the real one with **Good** or **Best**.
 - **Sound:** the video has none yet. Put the MP4 into any video program to add it.
-- **From a script:** one PartScript can make the part and its video, see [Videos from a script](videos-from-a-script.md).
+- **From a script:** click **Script** above the part to see your choices as text, and to change them by typing. One PartScript can make the part and its video, see [Videos from a script](videos-from-a-script.md).
 - **Faster:** with an NVIDIA graphics card, look at the settings under **Speed**.

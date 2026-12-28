@@ -3,8 +3,8 @@
 use crate::app::App;
 use crate::kit::{count, fmt, grams};
 use crate::picture::Page;
-use app_doc::pic::{Ground, Light, Pic};
-use app_doc::reel::{Cut, Reel, Scene, Style};
+use app_doc::pic::{Ground, Light, Pic, Spot};
+use app_doc::reel::{Cut, Eye, Reel, Scene, Style};
 use app_doc::tables::material;
 use app_picture::film;
 use app_picture::letters::Pen;
@@ -185,6 +185,69 @@ impl App {
     }
     /// `12 s, 6 scenes`
     pub fn reel_long(&self) -> Option<String> { let p = self.page()?.reel.plan.as_ref()?; Some(format!("{} s, {}", fmt(p.long(), 1), count(p.scenes().len(), "scene", "scenes"))) }
+}
+
+// ---- the same as a script ----
+impl App {
+    /// Opens the page with its script, for a line that belongs there.
+    pub fn film_page(&mut self) -> bool {
+        self.open_picture();
+        if self.page().is_none() { return false; }
+        if !self.as_script() { self.show_script(true); }
+        self.focus = Some(app_ui::el::key("cmd"));
+        true
+    }
+    pub fn bodies_seen(&self) -> Vec<app_doc::Body> { self.work().map_or_else(Vec::new, |w| w.shown.iter().map(|s| s.solid.id).filter(|b| !w.part.look(*b).hide).collect()) }
+    /// The scenes that the film has now, also while the page shows a picture. None as long as nobody has thought of a film.
+    pub fn reel_scenes(&self) -> Vec<Scene> {
+        let (Some(p), Some(pic)) = (self.page(), self.pic()) else { return vec![] };
+        if pic.film == 0 && pic.reel == Reel::default() || p.things.is_empty() { return vec![]; }
+        let pic = Pic { film: pic.film.max(6), ..pic.clone() };
+        Plan::new(&p.things, &pic, &self.reel_facts(), film::size(&pic).0).scenes().to_vec()
+    }
+    /// A film that stands still, for what a picture shows.
+    fn still(&self, e: Eye) -> Option<Plan> {
+        let (p, pic) = (self.page()?, self.pic()?);
+        let reel = Reel { scenes: vec![Scene { from: e, to: e, ..Scene::default() }], out: false, ..Reel::default() };
+        (!p.things.is_empty()).then(|| Plan::new(&p.things, &Pic { reel, ..pic.clone() }, &self.reel_facts(), pic.points()))
+    }
+    /// What a typed line has made of the pictures and the film.
+    pub fn film_said(&mut self, c: app_film::Change) {
+        let n = c.pic.reel.scenes.len();
+        self.pic_set(|p| *p = c.pic);
+        if self.pic().is_some_and(|p| p.film > 0) {
+            if !c.scene && let Some(p) = &mut self.page { p.reel.playing = None; }
+            self.reel_tick();
+            if c.scene { self.reel_scene(n.saturating_sub(1)); }
+        }
+        if let Some(f) = c.eye.and_then(|e| self.still(e)).map(|p| p.at(0.0)) { self.pic_go(&Spot { yaw: f.yaw, pitch: f.pitch, h: f.h, t: [f.target.x, f.target.y, f.target.z] }, false); }
+    }
+    /// From where the picture is taken, said against the part. Worked out once it stands still.
+    pub fn film_tick(&mut self) {
+        if !self.page().is_some_and(|p| p.script) || self.pic().is_none_or(|p| p.film > 0) { return; }
+        let (Some(w), Some(k)) = (self.work(), self.here.and_then(|h| self.pic_scale(h))) else { return };
+        if w.flight.is_some() { return; }
+        let c = w.scene.cam;
+        let key = format!("{:?} {:?}", (c.yaw, c.pitch, c.h / k, c.t), self.page().map(|p| p.things.iter().map(|t| t.id).collect::<Vec<_>>()));
+        if self.page().and_then(|p| p.eye.as_ref()).is_some_and(|e| e.0 == key) { return; }
+        let Some(e) = self.still(Eye::default()).map(|p| p.eye(0, false, (c.yaw, c.pitch), c.h / k, c.t)) else { return };
+        if let Some(p) = &mut self.page { p.eye = Some((key, e)); }
+        self.dirty = true;
+    }
+    /// The page in the words of a script.
+    pub fn film_lines(&self) -> Vec<app_film::Line> {
+        let (Some(w), Some(p), Some(pic)) = (self.work(), self.page(), self.pic()) else { return vec![] };
+        let Some(s) = &w.code.text else { return vec![] };
+        let scenes = p.reel.plan.as_ref().map_or(&pic.reel.scenes[..], |p| p.scenes());
+        let file: String = w.part.name.to_lowercase().chars().map(|c| if c.is_alphanumeric() { c } else { '_' }).collect();
+        app_film::said(pic, scenes, p.eye.as_ref().map(|e| e.1), &s.holds, &self.bodies_seen(), if file.is_empty() { "part" } else { &file }, &|b| match crate::picture::stuff(w, b) { app_picture::Stuff::Coat(c) => Some(c), _ => None })
+    }
+    pub fn film_copy(&mut self) {
+        let Some(s) = self.work().and_then(|w| w.code.text.as_ref()).map(|s| s.text()) else { return };
+        let more: String = self.film_lines().iter().map(|l| format!("{}\n", l.text)).collect();
+        self.clip = Some(format!("{}\n\n{more}", s.trim_end()));
+        self.tell("The script of the part and its pictures is copied", None);
+    }
 }
 /// The middle of the first scene that shows all of the part, where its words are there.
 fn best(p: &Plan) -> f64 { let l = p.scenes(); let i = l.iter().position(|s| s.from.zoom <= 1.3 && !s.title.is_empty()).or_else(|| l.iter().position(|s| s.from.zoom <= 1.3)).unwrap_or(0); p.begins(i) + l.get(i).map_or(0.0, Scene::long) * 0.55 }

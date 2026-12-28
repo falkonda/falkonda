@@ -100,7 +100,7 @@ pub struct Work {
 }
 
 /// Room at the right that the view cube and its buttons take.
-pub const TOOLS: Pt = pt(116.0, 214.0);
+pub const TOOLS: Pt = pt(116.0, 272.0);
 
 pub fn surface(m: &str) -> Surface {
     match material(m).finish {

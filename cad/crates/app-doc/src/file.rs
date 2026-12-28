@@ -12,8 +12,9 @@ use std::sync::Arc;
 
 /// Rises when an older program could not read the file any more. A file says 1 as long as nothing newer is in it:
 /// 2 came with the case around a board, 3 with pictures, 4 with smooth rounds, 5 with a case
-/// that its board has to follow, 6 with a photo as light, 7 with the scenes of a film.
-const VERSION: u32 = 7;
+/// that its board has to follow, 6 with a photo as light, 7 with the scenes of a film,
+/// 9 with workshop drawings.
+const VERSION: u32 = 9;
 const HEAD: &str = "cad-project";
 
 /// One thing in a project: what a tab shows.
@@ -38,7 +39,7 @@ impl Project {
 
     pub fn write(&self) -> String {
         // the oldest that can hold what is in it
-        let part = |p: &Part| p.steps.iter().map(|s| match &s.does { Does::Round(r) if r.smooth => 4, Does::Case(c) if c.leads() => 5, Does::Case(_) => 2, _ => 1 }).max().unwrap_or(1).max(if p.pic.reel != crate::reel::Reel::default() { 7 } else if p.pic.photo.is_some() { 6 } else if p.pic != Pic::default() { 3 } else { 1 });
+        let part = |p: &Part| p.steps.iter().map(|s| match &s.does { Does::Round(r) if r.smooth => 4, Does::Case(c) if c.leads() => 5, Does::Case(_) => 2, _ => 1 }).max().unwrap_or(1).max(if p.pic.reel != crate::reel::Reel::default() || p.pic.newer() { 7 } else if p.pic.photo.is_some() { 6 } else if p.pic != Pic::default() { 3 } else { 1 }).max(if p.sheets.is_empty() { 1 } else { 9 });
         let version = self.items.iter().filter_map(Item::part).map(part).max().unwrap_or(1);
         let mut out = format!("({HEAD} {version} ");
         self.name.save().write(&mut out);
@@ -57,6 +58,7 @@ impl Project {
             for v in &p.variants { line("  ", "variant", vec![v.save()]); }
             if let Some(v) = p.variant { line("  ", "use", vec![v.save()]); }
             if p.pic != Pic::default() { line("  ", "picture", vec![p.pic.save()]); }
+            for s in &p.sheets { for t in s.to_text().lines() { line("  ", "drawing", vec![t.to_string().save()]); } }
         }
         out
     }
@@ -73,13 +75,16 @@ impl Project {
             }
             _ => return Err("This is not a project of this program".into()),
         };
-        for (l, n) in it { p.take(n).map_err(|e| format!("Line {l}: {e}"))?; }
+        let mut rows = String::new();
+        for (l, n) in it { p.take(n, &mut rows).map_err(|e| format!("Line {l}: {e}"))?; }
+        if !rows.is_empty() { return Err("The end of a drawing is missing".into()); }
         p.last = p.items.iter().map(|i| i.id).max().unwrap_or(0).max(p.last);
         Ok(p)
     }
 
-    fn take(&mut self, n: &Node) -> Read<()> {
+    fn take(&mut self, n: &Node, rows: &mut String) -> Read<()> {
         let [w, rest @ ..] = n.list()? else { return bad("an empty line") };
+        if !rows.is_empty() && w.str()? != "drawing" { return bad("the end of a drawing is missing before it"); }
         if w.str()? == "part" {
             let [id, name, more @ ..] = rest else { return bad("a part has a number and a name") };
             let mut p = Part::new(name.str()?);
@@ -103,6 +108,13 @@ impl Project {
             }
             ("body", [b, l]) => { p.bodies.insert(Body::load(b)?, BodyLook::load(l)?); }
             ("variant", [v]) => p.variants.push(Variant::load(v)?),
+            // a sheet has many lines, and "end" is the last one of each
+            ("drawing", [t]) => {
+                let t = t.str()?;
+                rows.push_str(t);
+                rows.push('\n');
+                if t == "end" { p.sheets.push(Arc::new(app_paper::Sheet::from_text(rows).or_else(bad)?)); rows.clear(); }
+            }
             ("picture", [v]) => p.pic = Pic::load(v)?,
             ("use", [v]) => p.variant = Some(usize::load(v)?),
             (w, _) => return bad(format!("\"{w}\" is not known here")),
@@ -206,6 +218,17 @@ mod tests {
         assert_eq!(Project::read(&t).unwrap(), p, "{t}");
         c.follow();
         assert!(!c.leads() && c.own(5).is_some_and(|o| o.room.is_some()), "only what the board follows goes");
+        let What::Part(q) = &mut p.items[1].what;
+        let mut s = app_paper::Sheet::new(app_paper::Paper::A4, true);
+        let v = s.add(app_paper::What::From(app_paper::Look::ABOVE), kern_math::Vec2::new(100.0, 90.5));
+        s.measure(v, app_paper::Measure::Note { of: Some(app_paper::Ref { body: 1 << 32, part: app_paper::Part::Face, id: face.number(), near: kern_math::Vec3::X }), text: "Say \"when\" (or 30°)".into() });
+        s.title.title = "Gehäuse \\ \"links\"".into();
+        q.sheets = vec![Arc::new(s), Arc::default()];
+        let t = p.write();
+        assert!(t.starts_with("(cad-project 9 "));
+        assert_eq!(Project::read(&t).unwrap(), p, "{t}");
+        let cut = t.lines().filter(|l| !l.contains("\"end\"") && !l.contains("drawing end")).collect::<Vec<_>>().join("\n");
+        assert!(Project::read(&cut).unwrap_err().contains("end of"), "{cut}");
     }
 
     #[test]

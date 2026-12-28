@@ -24,6 +24,7 @@ Linux (X11 and Wayland) and Windows first; nothing may shut out the Mac.
 | `app-case` | works out a case around a board: posts, openings, lid, screws; checks it and says what repairs it; lists what is different on a newer board | kernel, screen |
 | `app-picture` | turns bodies, surfaces, light and camera into a scene for the renderer in `renderer/` | screen, kernel |
 | `app-film` | the words of a script for pictures and videos, and the command that makes their files | screen |
+| `app-paper` | from bodies to a workshop drawing: views with hidden lines, sections, sizes, tolerances, frame; PDF, DXF, SVG | screen, kernel, the document |
 | `app-exchange` | a small program of its own, `cad-exchange`: opens and writes files of Fusion 360 and SolidWorks (`docs/EXCHANGE.md`) | the window |
 | `app` | the program: window, keys, mouse, views, commands; a library too, for the combined program | |
 
@@ -179,10 +180,15 @@ with", the export "A picture" and the search. What is chosen there is `Pic` in `
   In the window: `crates/app/src/reel.rs`, `view/reel.rs`. As soon as the part is turned by hand the stage leaves the film, and the scene can begin or end there.
 - **From a script** (`crates/app-film`): the words `film`, `scene`, `look` and others are those of a host of PartScript (`World`), so the language knows nothing of the renderer.
   `cad-app film part.kern` runs a script and makes its files; `cargo run --release -p app-film --example film` is the same without the window and quick to build. The words are in
-  [guide/videos-from-a-script.md](guide/videos-from-a-script.md). The typed line and the script beside the stage do not know them yet.
+  [guide/videos-from-a-script.md](guide/videos-from-a-script.md).
+  The line below the script knows them too (`Studio::over`, `App::run_line`): it opens the page for pictures and changes what is chosen there, as one step to undo.
+  `said.rs` is the way back, from what is chosen to the lines; a test runs the lines again and wants the same `Pic`. Colours of single faces, a colour of one's own
+  and a photo as light have no words, so the script says that in a remark.
+- **A cut in a video**: `Steady` begins anew at each cut, or the scene before would shine through. A scene that goes on with the camera (`Cut::On`) is no cut.
 - **The file of a video** (`app_picture::film`) is an MP4 with H.264, 24 pictures a second. The light turns with the camera, so it is the part that
   turns, and floor and shadow stand still. A part that is seen whole at the beginning stays in the frame all the way round (`picture::around`). Each picture is rendered
-  like a file, with fewer passes and points (`film::size`). At 640 x 360 with 32 passes the floor flickered by 0.2 of 255 from picture to picture, so nobody sees it.
+  like a file, with fewer passes and points (`film::size`). `render_studio::Steady` takes the flicker out between the pictures, so half the passes are enough:
+  72 pictures at 640 x 360 took 335 s on four cores, before 545 s, and look the same side by side.
   A film cannot be see-through: it lies on white paper then. The file is written by us, the pictures are packed by `rusty_h264-encoder` (Rust only, no `unsafe`, BSD).
   It is a young crate, so its version is pinned, and a test plays a film back and compares it.
 - **Bores stay bare** when a part is anodised: round hollows, seats and holes. A switch turns it off.
@@ -191,6 +197,19 @@ with", the export "A picture" and the search. What is chosen there is `Pic` in `
 - The balls for the surfaces are a picture, `crates/app/assets/balls.png`. After a change of a surface make it anew: `cargo run --release -p app-picture --example balls`.
 
 Not there yet: graphics cards of Intel and AMD, text or labels on a part.
+
+### Workshop drawings
+
+- `crates/app-paper` makes them (its README says how), `crates/app/src/paper.rs` is the page, `view/paper.rs` what one sees, `walk_paper.rs` tests it. PartScript is to use the same engine later.
+- **Sheets lie in the part** (`Part.sheets`), so undo, saving and versions come for free. In the file they are rows of text, `(drawing "...")`, from file version 9 on. A part without a sheet keeps its older number.
+- **Faces are found again by their names** (`Face::number`, a hash that must never change, `numbers_of_names_stay` holds it), and by the nearest place where a name fits several.
+- One job at a time runs beside the window: it takes the newest part, does what was clicked, draws, and looks for sizes that are missing. While something is pulled the search for missing ones waits.
+- The first layout is no step of its own in undo.
+- **A number on paper is the number of the part** where exactly one fits (`size_drive`). Several that hang on one parameter lead to that parameter. Else the size is only shown.
+- **What does not fit makes the paper larger** (`Sheet::roomy`): two sizes up at most, and the window says so. A sheet is also full when a size gets hard to read.
+- A click inside a hole means the hole; the same cut is never made twice.
+- The paper stays white in the dark window, because it is what will be printed.
+- `paper name.pdf` (or `.dxf`, `.svg`) in the script of `--do` writes the drawing that is open.
 
 ### Different from the concept on purpose
 
@@ -209,8 +228,8 @@ Not there yet: graphics cards of Intel and AMD, text or labels on a part.
 
 1. Read the real screens with a critical eye: use, access for everybody, wording. Repair what is found.
 2. The board: a tab for it, then the case shapes the board. Ribs, removing a face, axis.
-3. Assembly and drawing. `parked/app-joint` (components, joints, movement) and `parked/app-paper` (views with hidden lines, sizes, PDF, DXF)
-   lie there, outside the build; neither is tested to the end.
+3. Assembly: `parked/app-joint` (components, joints, movement), and then drawings of assemblies with numbers and a parts list, which `crates/app-paper` can already draw
+   `app-joint` lies outside the build and is not tested to the end.
 4. Safe updates.
 5. Smaller things: `cargo run --release -p app-engine --example sample -- crates/app-doc/assets/upper-link.cad` writes the shapes into the sample
    (139,226.8 mm³ and 99 faces must stay); the speed table of the sketch solver on a calm computer.

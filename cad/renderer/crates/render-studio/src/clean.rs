@@ -47,6 +47,7 @@ fn with_rim(drawn: &Drawn, guides: &Guides) -> Drawn {
         samples: drawn.samples,
         linear: std::sync::Arc::new(all().map(|i| drawn.linear[i]).collect()),
         guides: Some(Guides { albedo: three(&guides.albedo), normal: three(&guides.normal) }),
+        places: None,
     }
 }
 
@@ -138,12 +139,16 @@ pub fn cleaning_time(width: u32, height: u32) -> Option<Duration> {
 /// The networks for one purpose, made when they are needed first.
 pub(crate) struct Cleaner {
     last: bool,
+    /// Smaller networks for all but the light.
+    film: bool,
     threads: usize,
     filters: Option<Filters>,
 }
 
 struct Filters {
     color: Filter,
+    /// For the shadows on a clear backdrop, if it is another one.
+    shadow: Option<Filter>,
     /// Clean the guides first. Only for the last picture: it takes twice as long again.
     guides: Option<(Filter, Filter)>,
 }
@@ -156,11 +161,25 @@ impl Cleaner {
     /// `last`: as good as can be, for a picture that is finished; otherwise quick. 0 threads: all.
     pub fn new(last: bool, threads: usize) -> Self {
         let threads = if threads == 0 { std::thread::available_parallelism().map_or(1, |n| n.get()) } else { threads };
-        Cleaner { last, threads, filters: None }
+        Cleaner { last, film: false, threads, filters: None }
+    }
+
+    /// For the pictures of a film: with smaller networks for the guides and for shadows on a clear backdrop, which takes about 0.6
+    /// times as long. The difference is smaller than the noise that is left.
+    pub fn film(threads: usize) -> Self {
+        Cleaner { film: true, ..Cleaner::new(true, threads) }
     }
 
     fn filter(&self, main: Main, guides: bool, clean_guides: bool) -> Result<Filter> {
-        let quality = if self.last { Quality::High } else { Quality::Fast };
+        let quality = match main {
+            _ if !self.last => Quality::Fast,
+            Main::Albedo | Main::Normal if self.film => Quality::Balanced,
+            _ => Quality::High,
+        };
+        self.filter_of(quality, main, guides, clean_guides)
+    }
+
+    fn filter_of(&self, quality: Quality, main: Main, guides: bool, clean_guides: bool) -> Result<Filter> {
         let mut filter = Filter::new(main, guides, guides, clean_guides, quality).map_err(fault)?;
         filter.threads = self.threads;
         filter.max_memory = Some(MEMORY);
@@ -194,7 +213,12 @@ impl Cleaner {
                 true => Some((self.filter(Main::Albedo, false, false)?, self.filter(Main::Normal, false, false)?)),
                 false => None,
             };
-            self.filters = Some(Filters { color: self.filter(Main::Color, true, self.last)?, guides });
+            let color = self.filter(Main::Color, true, self.last)?;
+            let shadow = match self.film {
+                true => Some(self.filter_of(Quality::Balanced, Main::Color, true, true)?),
+                false => None,
+            };
+            self.filters = Some(Filters { color, shadow, guides });
         }
         let filters = self.filters.as_ref().expect("made above");
         let run = |filter: &Filter, images: &Images| -> Result<Option<Vec<f32>>> {
@@ -237,7 +261,7 @@ impl Cleaner {
             None
         } else if drawn.linear.iter().any(|pixel| HALF_CLEAR.contains(&pixel[3])) {
             let input: Vec<f32> = drawn.linear.iter().flat_map(|pixel| [1.0 - pixel[3]; 3]).collect();
-            let Some(light) = run(&filters.color, &Images { main: Image::new(&input, width, height), ..images })? else {
+            let Some(light) = run(filters.shadow.as_ref().unwrap_or(&filters.color), &Images { main: Image::new(&input, width, height), ..images })? else {
                 return Ok(None);
             };
             Some(light)
@@ -298,7 +322,7 @@ mod tests {
         for _ in 0..3 {
             let linear = (0..width * height).map(|_| [0.2 + 0.4 * chance(); 3]).map(|[r, g, b]| [r, g, b, 1.0]).collect();
             let guides = Guides { albedo: vec![0.5; 3 * width * height], normal: [0.0, 0.0, 1.0].repeat(width * height) };
-            let drawn = Drawn { width, height, samples: 4, coarse: false, linear: std::sync::Arc::new(linear), guides: Some(guides) };
+            let drawn = Drawn { width, height, samples: 4, coarse: false, linear: std::sync::Arc::new(linear), guides: Some(guides), places: None };
             let clean = Cleaner::new(true, 0).clean(&drawn, &|| true).unwrap().unwrap();
             assert_eq!(clean.len(), width * height);
             for (i, pixel) in clean.iter().enumerate() {

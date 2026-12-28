@@ -23,6 +23,7 @@ mod run;
 mod scene;
 mod shaders;
 mod shape;
+mod steady;
 mod studio;
 mod view;
 
@@ -38,6 +39,7 @@ pub use place::{Bounds, Place, Vec3};
 pub use render::{Bench, Render, Settings, render, render_with, write_cycles_xml};
 pub use scene::{Body, BodyId, LampId, MaterialId, Scene, Unit};
 pub use shape::Shape;
+pub use steady::Steady;
 pub use view::{Activity, Progress, View, ViewOptions};
 
 #[cfg(test)]

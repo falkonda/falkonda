@@ -1,6 +1,7 @@
 //! Pictures and films from a PartScript, without a window: [`run`] works a script out and says which files it wants, and
 //! [`Job::begin`] makes one of them. The language itself knows nothing of this: the words are those of a host.
 pub mod command;
+pub mod said;
 pub mod words;
 
 use app_doc::pic::{Coat, Pic, Skin};
@@ -16,7 +17,8 @@ use kern_script::{Options, Report, Runner};
 use std::collections::BTreeMap;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
-pub use words::{Job, Studio};
+pub use said::{Line, said};
+pub use words::{Change, Job, Studio, is_word};
 
 /// The letters of films, the same as in the window.
 pub const LETTERS: (&[&[u8]], &[&str]) = (&[include_bytes!("../../app/assets/fonts/UbuntuSans.ttf")], &["Ubuntu Sans"]);
@@ -123,7 +125,9 @@ fn usual(name: Option<&str>) -> Coat {
 }
 /// The material in one word, and grams in a cubic centimetre where the surface tells it.
 fn metal(s: Skin) -> (&'static str, Option<f64>) {
-    match s { Skin::Steel | Skin::Oxide => ("Steel", Some(7.85)), Skin::Brass => ("Brass", Some(8.5)), Skin::Copper => ("Copper", Some(8.96)), s if s.plastic() => ("Plastic", None), _ => ("Aluminium", Some(2.7)) }
+    match s { Skin::Steel | Skin::Oxide | Skin::Zinc => ("Steel", Some(7.85)), Skin::Iron => ("Cast iron", Some(7.2)), Skin::Bronze => ("Bronze", Some(8.8)), Skin::Titanium => ("Titanium", Some(4.5)), Skin::Glass | Skin::Frosted => ("Glass", Some(2.5)), Skin::Rubber => ("Rubber", None), Skin::Oak => ("Oak", None), Skin::Walnut => ("Walnut", None),
+        // these lie on something else
+        Skin::Paint | Skin::Powder | Skin::Chrome | Skin::Gold => ("", None), Skin::Brass => ("Brass", Some(8.5)), Skin::Copper => ("Copper", Some(8.96)), s if s.plastic() => ("Plastic", None), _ => ("Aluminium", Some(2.7)) }
 }
 fn short(v: f64) -> String { let v = (v * 10.0).round() / 10.0; if v >= 100.0 { format!("{v:.0}") } else { format!("{v}") } }
 fn weight(g: f64) -> String { if g < 10.0 { format!("{g:.1} g") } else if g < 1000.0 { format!("{g:.0} g") } else { format!("{:.2} kg", g / 1000.0) } }

@@ -5,7 +5,7 @@ pub mod pick;
 mod read;
 mod write;
 
-pub use read::{Fact, Said, ask, checked, read};
+pub use read::{Fact, Said, ask, ask_in, checked, read};
 pub use write::{write, write_named};
 
 use app_doc::At;
@@ -58,7 +58,7 @@ impl Script {
 }
 
 /// A mistake and what helps, in sentences without the signs that a terminal needs.
-pub(crate) fn sentence(why: &str, fix: Option<&str>) -> String {
+pub fn sentence(why: &str, fix: Option<&str>) -> String {
     let one = |s: &str| { let s = crate::fault::sentence(s.replace('`', "").trim()); if s.ends_with(['.', '?', '!']) { s } else { s + "." } };
     match fix { Some(f) if !f.trim().is_empty() => format!("{} {}", one(why), one(f)), _ => crate::fault::sentence(why.replace('`', "").trim()) }
 }

@@ -39,9 +39,11 @@ pub struct Part {
     pub variant: Option<usize>,
     /// What was chosen for a picture of it.
     pub pic: Pic,
+    /// Its workshop drawing, sheet after sheet.
+    pub sheets: Vec<Arc<app_paper::Sheet>>,
 }
 impl Default for Part {
-    fn default() -> Self { Self { name: "Part".into(), material: "al6061".into(), params: vec![], steps: vec![], now: 0, last: 0, bodies: BTreeMap::new(), variants: vec![], variant: None, pic: Pic::default() } }
+    fn default() -> Self { Self { name: "Part".into(), material: "al6061".into(), params: vec![], steps: vec![], now: 0, last: 0, bodies: BTreeMap::new(), variants: vec![], variant: None, pic: Pic::default(), sheets: vec![] } }
 }
 
 /// A number in a part.

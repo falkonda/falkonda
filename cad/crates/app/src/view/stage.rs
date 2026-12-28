@@ -23,6 +23,7 @@ pub fn stage(v: &mut V<'_>) -> (El, Vec<El>) {
     let (a, t) = (v.a, v.t);
     let room = a.stage();
     let Some(w) = a.work() else { return (stack(), vec![]) };
+    if a.paper().is_some() { return super::paper::stage(v); }
     let mut over = vec![];
     let page = a.page().is_some();
     // the picture; the frame around it lies above
@@ -31,7 +32,7 @@ pub fn stage(v: &mut V<'_>) -> (El, Vec<El>) {
         .kid(under)
         .kid(row().cover().id("stage").cursor(cursor(a)).raw(|r, _| Some(act(move |a| a.on_stage(r)))));
     // numbers first take the place of the view tools into account
-    let cube = rect(room.right() - 116.0, room.y, 116.0, 214.0);
+    let cube = rect(room.right() - 116.0, room.y, 116.0, 272.0);
     let mut plate = Plate::new(room, &[cube]);
     if page {
     } else if let Some(f) = &w.film {
@@ -461,6 +462,7 @@ fn view_tools(v: &mut V<'_>) -> El {
         .kid(b("fit", false, act(|a| a.see_all())).tip("Fit to window", "F6", ""))
         .kid(b("look", odd, act(|a| a.looks_menu(app_ui::el::key("looks")))).id("looks").tip("How it looks", "", "See through, stripes, edges, shadow"))
         .kid(b("section", w.cut.open, act(|a| a.start("section"))).tip("Section", "X", "Cut the view open"))
+        .maybe((w.tool.is_none() && w.sketch.is_none() && !w.shown.is_empty()).then(|| b("drawing", false, act(|a| a.open_paper())).id("view-drawing").tip("Drawing", "", "On paper for a workshop, with sizes and tolerances")))
         .maybe((w.tool.is_none() && w.sketch.is_none() && !w.shown.is_empty()).then(|| b("image", false, act(|a| a.open_picture())).id("view-picture").tip("Picture", "", "A real picture or a turning video, for a page or a shop")))
 }
 impl App {

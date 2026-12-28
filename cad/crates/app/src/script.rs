@@ -3,10 +3,13 @@ use crate::app::App;
 use crate::kit::*;
 use crate::num::N;
 use crate::work::{Picked, Sel, Work};
+use app_doc::pic::Pic;
+use app_doc::reel::Scene;
 use app_doc::steps::Pick;
 use app_doc::{Part, sums};
-use app_engine::script::{Bit, Fact, Of, Said, Script, ask, checked, read, write};
+use app_engine::script::{Bit, Fact, Of, Said, Script, ask, ask_in, checked, read, sentence, write, write_named};
 use app_engine::{Engine, Order};
+use app_film::{Change, Studio, is_word};
 use app_ui::el::key;
 use kern_math::Vec2;
 use kern_occt::Occt;
@@ -70,10 +73,21 @@ pub fn answer(f: Fact) -> String {
 }
 
 /// What a line does to a part, worked out beside the window.
-enum Got { Part { part: Box<Part>, made: Vec<u32>, say: String }, Picks { on: Vec<Pick>, say: String }, Words(String) }
-fn work_out(eng: &Engine, part: &Part, line: &str, run: &Mutex<Option<Runner<Occt>>>) -> Result<Got, String> {
+enum Got { Part { part: Box<Part>, made: Vec<u32>, say: String }, Picks { on: Vec<Pick>, say: String }, /** Pictures and films; what they were before comes with it. */ Pics { was: Box<Pic>, now: Box<Change> }, Words(String) }
+/// What a line needs to know about the page for pictures: the scenes of the film, and the bodies that can be seen.
+struct Stage { scenes: Vec<Scene>, shown: Vec<app_doc::Body> }
+fn work_out(eng: &Engine, part: &Part, line: &str, run: &Mutex<Option<Runner<Occt>>>, stage: Option<Stage>) -> Result<Got, String> {
     let how = Order::default();
     let built = eng.build(part, &how).ok_or("It was stopped")?;
+    let broken = "The last question went wrong. Start the app again to ask another one.";
+    if let Some(g) = stage {
+        let s = write_named(eng, part, &built);
+        let mut said = Studio::over(&part.pic, &g.scenes);
+        let mut r = run.lock().map_err(|_| broken)?;
+        ask_in(r.get_or_insert_with(|| Runner::with_cache(Occt, 256 << 20)), Some(&mut said), &s, line, &Options::default())?;
+        let now = said.change(&s.holds, &g.shown).map_err(|e| sentence(&e.0, Some(&e.1)))?;
+        return Ok(Got::Pics { was: Box::new(part.pic.clone()), now: Box::new(now) });
+    }
     Ok(match read(eng, part, &built, &write(eng, part, &built), line)? {
         Said::Part { part: new, made, on, mut say } => {
             let others = checked(eng, &new, &made, &on, &how).ok_or("It was stopped")??;
@@ -84,7 +98,7 @@ fn work_out(eng: &Engine, part: &Part, line: &str, run: &Mutex<Option<Runner<Occ
         }
         Said::Picks { on, say } => Got::Picks { on, say },
         Said::Fact(f) => Got::Words(answer(f)),
-        Said::Ask => { let mut r = run.lock().map_err(|_| "The last question went wrong. Start the app again to ask another one.")?; Got::Words(ask(r.get_or_insert_with(|| Runner::with_cache(Occt, 256 << 20)), eng, part, &built, line, &Options::default())?) }
+        Said::Ask => { let mut r = run.lock().map_err(|_| broken)?; Got::Words(ask(r.get_or_insert_with(|| Runner::with_cache(Occt, 256 << 20)), eng, part, &built, line, &Options::default())?) }
     })
 }
 fn name_of(part: &Part, b: app_doc::Body) -> String { let l = part.look(b).name; if l.is_empty() { part.step(b.step).map_or("another body".into(), |s| s.name.clone()) } else { l } }
@@ -100,7 +114,7 @@ fn end_of(line: &str) -> (usize, bool) {
 
 impl Work {
     /// What the script calls the body that is meant first.
-    fn main_body(&self) -> &str { self.code.text.as_ref().and_then(|s| s.out.first()).map_or("b", String::as_str) }
+    pub fn main_body(&self) -> &str { self.code.text.as_ref().and_then(|s| s.out.first()).map_or("b", String::as_str) }
     /// A small hole through a free place on top of the part, at whole millimetres, or what else can be done to it.
     fn example(&self) -> String {
         let Some(b) = self.code.text.as_ref().and_then(|s| s.out.first()) else { return "b=box(40,30,10)".into() };
@@ -126,11 +140,12 @@ impl Work {
 }
 
 impl App {
-    /// The list of steps shows as a script.
-    pub fn as_script(&self) -> bool { self.script && self.page().is_none() && self.work().is_some_and(|w| w.sketch.is_none()) }
+    /// The list of steps shows as a script, or on the page for pictures what is chosen there.
+    pub fn as_script(&self) -> bool { self.page().map_or(self.script && self.paper().is_none(), |p| p.script) && self.work().is_some_and(|w| w.sketch.is_none()) }
     /// How wide the panel on the left is.
     pub fn left_wide(&self) -> f32 { if !self.as_script() { crate::app::LEFT } else if self.size.x < 1290.0 { 372.0 } else { 452.0 } }
     pub fn show_script(&mut self, on: bool) {
+        if let Some(p) = self.here.and_then(|h| self.page.as_mut().filter(|p| p.work == h)) { p.script = on; if on { p.guide = None; self.left = true; } self.sized(); return; }
         (self.script, self.left) = (on, true);
         if self.here.is_none() { self.script = false; self.tell("Open a part first", None); return; }
         if on && self.session().is_some() { self.leave_sketch(true); }
@@ -176,6 +191,10 @@ impl App {
         if self.work().is_some_and(|w| w.holds()) { self.leave_tool(true); }
         if self.typed.past.last() != Some(&q) { self.typed.past.push(q.clone()); }
         self.typed.at = self.typed.past.len();
+        // a word for pictures and films belongs on their page
+        let film = is_word(&q);
+        if film && self.work().is_some() && !self.film_page() { return; }
+        let stage = film.then(|| Stage { scenes: self.reel_scenes(), shown: self.bodies_seen() });
         let run = self.typed.run.clone();
         let Some(w) = self.work_mut() else { return };
         w.code.count += 1;
@@ -183,7 +202,7 @@ impl App {
         w.code.told.push(Told { ask: q.clone(), is: Answer::Wait, no: n });
         let many = w.code.told.len();
         if many > 40 { w.code.told.drain(..many - 40); }
-        self.worker.later(move |eng| { let got = work_out(eng, &part, &q, &run); move |a: &mut App| a.line_done(id, no, n, &q, got) });
+        self.worker.later(move |eng| { let got = work_out(eng, &part, &q, &run, stage); move |a: &mut App| a.line_done(id, no, n, &q, got) });
     }
     fn line_done(&mut self, id: u32, no: u64, n: u64, line: &str, got: Result<Got, String>) {
         self.dirty = true;
@@ -197,6 +216,8 @@ impl App {
                 w.paint(t, false);
                 Answer::Good(say)
             }
+            Ok(Got::Pics { was, .. }) if w.part.pic != *was || !here => Answer::Bad("The picture has changed meanwhile. Press Enter once more.".into()),
+            Ok(Got::Pics { now, .. }) => { let say = now.say.clone(); self.film_said(*now); Answer::Good(say) }
             Ok(Got::Part { .. }) if w.no != no || !here => Answer::Bad("The part has changed meanwhile. Press Enter once more.".into()),
             Ok(Got::Part { part, made, say }) => {
                 let r = self.edit(|p| { *p = *part; Ok(()) });
@@ -246,11 +267,15 @@ impl App {
             if !out.is_empty() { out.truncate(5); return out; }
         }
         let head = v.split('(').next().unwrap_or_default().to_string();
+        let films = || app_film::words::HELP.iter().filter(|h| if v.contains('(') { h.0 == head && !v.ends_with(')') } else { h.0.starts_with(&v) })
+            .map(|h| Next { line: if v.contains('(') { line.clone() } else { format!("{}(", h.0) }, word: format!("{}(", h.0), say: if b == "b" { h.1.into() } else { h.1.strip_prefix('b').map_or(h.1.into(), |r| format!("{b}{r}")) } });
+        if self.page().is_some() { out.extend(films()); }
         for (c, open, say) in CALLS {
             let c = if b == "b" { c.to_string() } else { c.replacen('b', b, 1).replace("=b.", &format!("={b}.")) };
             // once the call is open only that one is explained
             if if v.contains('(') { c == head && !v.ends_with(')') } else { c.starts_with(&v) } { out.push(Next { line: if v.contains('(') { line.clone() } else { format!("{c}{open}") }, word: format!("{c}{open}"), say: say.into() }); }
         }
+        if self.page().is_none() { out.extend(films()); }
         // numbers with a name
         if out.is_empty() && !word.is_empty() { for n in w.vals.names.keys() { if n.starts_with(word) && n != word { out.push(Next { line: format!("{}{n}", &line[..from]), word: n.clone(), say: w.vals.get(n).map_or(String::new(), |v| fmt(v, 3)) }); } } }
         out.truncate(5);

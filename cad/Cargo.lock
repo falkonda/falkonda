@@ -92,6 +92,7 @@ dependencies = [
  "app-draw",
  "app-engine",
  "app-film",
+ "app-paper",
  "app-picture",
  "app-sketch",
  "app-stage",
@@ -136,7 +137,9 @@ dependencies = [
 name = "app-doc"
 version = "0.0.1"
 dependencies = [
+ "app-paper",
  "app-sketch",
+ "kern-math",
 ]
 
 [[package]]
@@ -200,6 +203,14 @@ dependencies = [
  "kern-occt",
  "kern-script",
  "png",
+]
+
+[[package]]
+name = "app-paper"
+version = "0.0.1"
+dependencies = [
+ "kern-math",
+ "miniz_oxide 0.9.1",
 ]
 
 [[package]]

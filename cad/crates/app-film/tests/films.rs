@@ -51,7 +51,11 @@ fn surfaces_have_their_usual_names() {
     assert_eq!(c("black anodized", None).unwrap().0, Skin::Black);
     assert_eq!(c("glossy plastic", Some("red")), Ok((Skin::Glossy, Tint::Red)));
     assert_eq!(c("red glossy plastic", None), Ok((Skin::Glossy, Tint::Red)));
-    assert!(c("steel", Some("red")).unwrap_err().contains("own colour") && c("wood", None).unwrap_err().contains("no surface"));
+    assert_eq!((c("zinc-plated steel", None).unwrap().0, c("titanium", None).unwrap().0, c("clear", None).unwrap().0), (Skin::Zinc, Skin::Titanium, Skin::Clear));
+    assert_eq!((c("red paint", None), c("powder coat", Some("green"))), (Ok((Skin::Paint, Tint::Red)), Ok((Skin::Powder, Tint::Green))));
+    // every surface is known by the name that the window writes
+    for s in Skin::ALL { assert_eq!(c(s.says(), None).unwrap().0, s); }
+    assert!(c("steel", Some("red")).unwrap_err().contains("own colour") && c("marble", None).unwrap_err().contains("no surface"));
     // a body that was changed after it got its surface keeps it, by its name
     let r = good("look(b,\"brass\")\nb=b.at(x=5)\nfilm([b,lid],\"x.mp4\")");
     assert_eq!(r.jobs[0].pic.bodies.values().map(|c| c.skin).collect::<Vec<_>>(), [Skin::Brass]);
@@ -59,7 +63,7 @@ fn surfaces_have_their_usual_names() {
 
 #[test]
 fn mistakes_are_told_at_their_line() {
-    wrong("look(b,\"wood\")", "there is no surface \"wood\"");
+    wrong("look(b,\"marble\")", "there is no surface \"marble\"");
     wrong("film(b,\"x.avi\")", "is not a name for this file");
     wrong("film(b,\"../x.mp4\")", "is not a name for this file");
     wrong("animate(lid,z=20)", "there is no scene yet");
@@ -111,4 +115,55 @@ fn a_part_that_is_seen_whole_is_seen_whole() {
             t += 0.2;
         }
     }
+}
+
+fn all_of(r: &app_film::Ran) -> Vec<(String, Vec<app_doc::Body>)> { r.jobs[0].bodies.iter().enumerate().map(|(i, g)| (g.name.as_ref().unwrap().to_string(), vec![app_doc::Body { step: i as u32 + 1, piece: 0 }])).collect() }
+
+/// What the window writes down of a film is the same film when it is run.
+#[test]
+fn a_film_can_be_said_again() {
+    for more in [
+        "look([b,lid],\"black anodised\")\nlook(lid,\"glossy plastic\",\"red\")\nlight(\"own\",turn=20,up=30,wide=2,warm=4000,power=80)\nground(\"grey\")\nlens(85,deep=12.5)\nscene(2.5,view=\"near\",to=[-20,30,2],start=\"fade\")\nscene(apart=1,title=\"Two parts\",say=\"and more\")\nscene(4,view=\"front\",turn=360,start=\"mix\")\nanimate(lid,z=20,start=1,end=2)\nanimate(b,deg=90,axis=X,at=[1,2,3])\nhide(b)\nscene(view=[10,20,3,1,2,3],blur=[0,0.4],apart=[0.5,1],start=\"on\",even=True)\nfilm([b,lid],\"part.mp4\",size=\"phone\",quality=\"best\")",
+        "film([b,lid],\"part.mp4\",style=\"catalogue\",size=[800,600])", "film(b,\"part.mp4\",size=\"square\",quality=\"draft\")",
+    ] {
+        let r = good(more);
+        let (pic, holds) = (&r.jobs[0].pic, all_of(&r));
+        let shown: Vec<_> = holds.iter().map(|h| h.1[0]).collect();
+        let l = app_film::said(pic, &pic.reel.scenes, None, &holds, &shown, "part", &|_| Some(Skin::Blasted.into()));
+        let text = l.iter().map(|l| l.text.clone()).collect::<Vec<_>>().join("\n");
+        assert_eq!(&good(&text).jobs[0].pic, pic, "{text}");
+    }
+    let r = good("picture([b,lid],\"part.png\",view=\"low\")");
+    let holds = all_of(&r);
+    let l = app_film::said(&r.jobs[0].pic, &[], r.jobs[0].view, &holds, &[holds[0].1[0], holds[1].1[0]], "part", &|_| Some(Skin::Blasted.into()));
+    assert_eq!(l.iter().map(|l| &*l.text).collect::<Vec<_>>(), ["light(\"box\")", "ground(\"white\")", "picture([b,lid],\"part.png\",view=\"low\")"]);
+}
+
+/// The same words change a part that is open in the window.
+#[test]
+fn words_change_an_open_part() {
+    use app_doc::pic::Pic;
+    let holds = [("b", 1), ("lid", 4)].map(|(n, s)| (n.to_string(), vec![app_doc::Body { step: s, piece: 0 }]));
+    let shown = [holds[0].1[0], holds[1].1[0]];
+    let say = |pic: &Pic, line: &str| {
+        let mut s = app_film::Studio::over(pic, &pic.reel.scenes);
+        let r = Runner::new(kern_occt::Occt).run_in(&mut s, &format!("{BOX}{line}"), &Options::default());
+        if !r.ok() { return Err(r.errors[0].msg.clone()); }
+        s.change(&holds, &shown).map_err(|e| e.0)
+    };
+    let a = say(&Pic::default(), "look(lid,\"brass\")").unwrap();
+    assert_eq!((a.pic.bodies.get(&shown[1]).map(|c| c.skin), a.pic.film, a.scene, &*a.say), (Some(Skin::Brass), 0, false, "lid: brass"));
+    let b = say(&a.pic, "scene(2,view=\"low\")").unwrap();
+    let c = say(&b.pic, "scene(3,apart=1)").unwrap();
+    let d = say(&c.pic, "animate(lid,z=20)").unwrap();
+    assert_eq!((d.pic.reel.scenes.len(), d.pic.reel.scenes[1].moves[0].body, d.pic.film, &*d.say), (2, shown[1], 6, "It moves in scene 2"));
+    assert_eq!((c.pic.reel.scenes[1].cut, c.pic.reel.scenes[1].from), (Cut::On, b.pic.reel.scenes[0].to));
+    // bodies and a file may be said, but need not be
+    assert_eq!(say(&d.pic, "film([b,lid],\"x.mp4\")").unwrap().pic.reel, d.pic.reel);
+    assert_eq!(say(&d.pic, "film(style=\"catalogue\")").unwrap().pic.reel.style, Some(Style::Catalogue));
+    let p = say(&d.pic, "picture(view=\"low\")").unwrap();
+    assert_eq!((p.pic.film, p.eye.map(|e| e.tilt)), (0, Some(7.0)));
+    assert!(say(&d.pic, "film(b)").unwrap_err().contains("every body"));
+    assert!(say(&d.pic, "look(screws,\"brass\")").unwrap_err().contains("not a body"));
+    assert!(say(&d.pic, "look(b,\"marble\")").unwrap_err().contains("no surface"));
 }

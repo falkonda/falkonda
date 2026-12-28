@@ -104,6 +104,8 @@ pub struct App {
     pub script: bool, pub typed: crate::script::Typed,
     /// The page for pictures, and a picture on its way into a file.
     pub page: Option<crate::picture::Page>, pub saving: Option<crate::picture::Saving>,
+    /// The page for workshop drawings.
+    pub paper: Option<crate::paper::Page>,
     /// Pixels of the screen for one unit of the window, and how fine a picture gets by itself.
     pub dots: f32, pub pic_most: u32, /** For tests: a picture with few points, and no small ones. */ pub pic_rough: bool,
 }
@@ -122,7 +124,7 @@ impl App {
         let moved = [false, true].map(|s| crate::keys::Moved::of(&set.keys, s));
         Self {
             t, set, homes, size: pt(1600.0, 940.0), clock: 0.0, works: vec![], tabs: vec![], here: None, file: Default::default(), guests: Default::default(), renews: Default::default(), live: None, typing: None, naming: None, menu: None, sheet: None, say: None, find: None, tip: None, ring: None,
-            nums: Default::default(), left: true, right: true, film_end: None, debut: false, grab: None, at: None, worker: Worker::new(), boards: Default::default(), going: Default::default(), manual: Default::default(), dirty: true, still: false, focus: None, insert: None, wants: vec![], card: String::new(), pace: None, full: false, active: true, desk: Default::default(), room: 1.0, framed: false, last: Default::default(), held: None, habits: Default::default(), mods: Mods::default(), page: None, saving: None, dots: 1.0, pic_most: 1024, pic_rough: false, step_drag: None, pointer: pt(-1.0, -1.0), filter: String::new(), keys: KeyPage::default(), moved, used: vec!["hole", "round", "measure"], refill: false, reveal: None, clip: None, shelf: Default::default(), export: None, unseen: false, asking: false, script: false, typed: Default::default(), helper: crate::foreign::program(), coming: None, came: None, first: false,
+            nums: Default::default(), left: true, right: true, film_end: None, debut: false, grab: None, at: None, worker: Worker::new(), boards: Default::default(), going: Default::default(), manual: Default::default(), dirty: true, still: false, focus: None, insert: None, wants: vec![], card: String::new(), pace: None, full: false, active: true, desk: Default::default(), room: 1.0, framed: false, last: Default::default(), held: None, habits: Default::default(), mods: Mods::default(), paper: None, page: None, saving: None, dots: 1.0, pic_most: 1024, pic_rough: false, step_drag: None, pointer: pt(-1.0, -1.0), filter: String::new(), keys: KeyPage::default(), moved, used: vec!["hole", "round", "measure"], refill: false, reveal: None, clip: None, shelf: Default::default(), export: None, unseen: false, asking: false, script: false, typed: Default::default(), helper: crate::foreign::program(), coming: None, came: None, first: false,
         }
     }
 
@@ -183,11 +185,13 @@ impl App {
         if let Some(id) = filmed(self).filter(|id| was != Some(*id)) { self.reveal = Some(app_ui::el::key(("step", id))); }
         if self.sketch_tick() | self.pace_tick(ms) { busy = true; }
         if self.pic_tick() { busy = true; }
+        self.paper_tick();
         self.table_tick();
         self.boards_tick();
         if self.guests_tick(now) { busy = true; }
         self.renews_tick();
         self.script_tick();
+        self.film_tick();
         self.going_tick();
         // the stage gives room to the table and takes it back
         if self.work().is_some_and(|w| w.room != self.stage()) { self.sized(); self.dirty = true; }
@@ -315,7 +319,7 @@ impl App {
 
     // ---- the stage ----
     pub fn on_stage(&mut self, r: Raw) {
-        if self.pic_on_stage(&r) { return; }
+        if self.pic_on_stage(&r) || self.paper_on_stage(&r) { return; }
         match r {
             Raw::Move(p, m) => self.hover(p, m),
             Raw::Leave => { self.at = None; if self.session().is_some() { self.sketch_leave_stage(); } else { self.cool(); } }
@@ -442,6 +446,7 @@ impl App {
         self.shade();
     }
     pub fn see_all(&mut self) {
+        if self.paper().is_some() { self.paper_fit(); return; }
         if self.page().is_some() { let Some(c) = self.work().map(|w| w.flight_end()) else { return }; self.pic_look(c.yaw, c.pitch, false); return; }
         if self.session().is_some() { self.sketch_fit(320.0); return; }
         let (now, ms) = (self.clock, self.flight());
@@ -453,6 +458,7 @@ impl App {
     }
     /// Looks along a direction: straight for one axis, a little opened for all others.
     pub fn look_along(&mut self, d: Vec3) {
+        if self.paper().is_some() { return; }
         if self.page().is_some() { let Some((yaw, pitch)) = self.work().map(|w| w.scene.cam.facing(d)) else { return }; self.pic_look(yaw, pitch, false); return; }
         let (now, ms) = (self.clock, self.flight());
         let Some(w) = self.work_mut() else { return };
@@ -498,7 +504,7 @@ impl App {
         if self.sheet.is_some() { return false; }
         if self.here.is_none() { return self.home_key(k); }
         // from here on a key is called as it came, wherever it is now
-        if let Some(done) = self.pic_key(k) { return done; }
+        if let Some(done) = self.pic_key(k).or_else(|| self.paper_key(k)) { return done; }
         let came = self.moved().came(k).to_string();
         if self.given_key(&came) { return true; }
         let k = &came[..];
@@ -539,7 +545,7 @@ impl App {
         if self.session().is_some_and(|s| s.naming.is_some()) { self.size_named(false); return true; }
         if self.session().is_some() { self.sketch_escape(); return true; }
         if self.work().is_some_and(|w| w.tool.is_some()) { self.leave_tool(false); return true; }
-        if self.pic_escape() { return true; }
+        if self.pic_escape() || self.paper_escape() { return true; }
         if self.work().is_some_and(|w| !w.sel.is_empty()) { self.pick_at(None, false); return true; }
         if self.work().is_some_and(|w| w.table.open) { self.show_table(false); return true; }
         false
@@ -681,6 +687,7 @@ impl App {
     pub fn leave_here(&mut self) {
         if self.work().is_some_and(|w| w.holds()) { self.leave_tool(true); }
         self.close_picture();
+        self.close_paper();
         (self.live, self.typing, self.menu, self.ring, self.naming) = (None, None, None, None, None);
     }
     pub fn close_tab(&mut self, id: Option<u32>) {

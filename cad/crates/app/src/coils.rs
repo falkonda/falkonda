@@ -11,7 +11,7 @@ pub struct Coil { of: Winding, mesh: Arc<Mesh> }
 
 impl Work {
     /// The threads that nothing was cut for, each only once.
-    fn drawn_threads(&self) -> Vec<Winding> {
+    pub fn drawn_threads(&self) -> Vec<Winding> {
         let mut out: Vec<Winding> = vec![];
         let Some(b) = self.built.as_ref().filter(|_| !self.pale) else { return out };
         for d in b.steps.iter().filter(|d| d.is == Is::Fine) {

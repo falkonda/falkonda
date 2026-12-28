@@ -24,7 +24,8 @@ pub fn panel(v: &mut V<'_>) -> El {
     let (a, t) = (v.a, v.t);
     let Some(w) = a.work() else { return row() };
     if let Some(s) = &w.sketch { return crate::sketch::panel::left(v, w, s); }
-    if a.page().is_some() { return super::picture::left(v); }
+    if let Some(p) = a.page() { return if p.script { super::script::films(v, w) } else { super::picture::left(v) }; }
+    if a.paper().is_some() { return super::paper::left(v); }
     if a.script { return super::script::panel(v, w); }
     let mut e = col().id("left").scroll().pads(0.0, 0.0, 16.0, 0.0);
     e = e.kid(row().min_h(40.0).pads(6.0, 10.0, 6.0, 16.0).gap(2.0).kid(line("Steps", size(16.0).weight(600), t.ink).grow(1.0))

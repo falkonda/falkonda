@@ -17,6 +17,7 @@ use kern_occt::Occt;
 use kern_script::ast::{Arg, BinOp, Expr, Kind as Ex, StmtKind};
 use kern_script::kernel::{Bend, FaceKind, KResult, Kernel, Profile, Seg2};
 use kern_script::select::{Ids, Sel, Topo, What, Word, list, pick};
+use kern_script::world::World;
 use kern_script::{Options, Runner};
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -72,12 +73,14 @@ pub fn checked(eng: &Engine, part: &Part, made: &[u32], on: &[Name], how: &Order
 }
 
 /// Asks the language itself, behind the whole script of the part. Gives what it prints.
-pub fn ask(run: &mut Runner<Occt>, eng: &Engine, part: &Part, built: &Built, line: &str, opt: &Options) -> Say<String> {
-    let s = write_named(eng, part, built);
+pub fn ask(run: &mut Runner<Occt>, eng: &Engine, part: &Part, built: &Built, line: &str, opt: &Options) -> Say<String> { ask_in(run, None, &write_named(eng, part, built), line, opt) }
+/// The same in a world with words of its own, behind a script that was written before.
+pub fn ask_in(run: &mut Runner<Occt>, world: Option<&mut dyn World>, s: &Script, line: &str, opt: &Options) -> Say<String> {
     let text = s.text();
     let n = text.lines().count() as u32;
     let inputs = s.files.iter().map(|(n, d)| (n.clone(), d.as_bytes().into())).collect();
-    let r = run.run(&format!("{text}{line}\n"), &Options { inputs, limits: opt.limits.clone(), cancel: opt.cancel.clone(), export_dir: None, pool: opt.pool.clone() });
+    let (src, opt) = (format!("{text}{line}\n"), Options { inputs, limits: opt.limits.clone(), cancel: opt.cancel.clone(), export_dir: None, pool: opt.pool.clone() });
+    let r = match world { Some(w) => run.run_in(w, &src, &opt), None => run.run(&src, &opt) };
     if let Some(e) = r.errors.iter().find(|e| e.line > n) { return Err(sentence(&e.msg, e.fix.as_deref())); }
     if !r.errors.is_empty() { return Err("The script of this part does not run, so it cannot be asked".into()); }
     if !r.exports.is_empty() { return Err("Files are written with Export, which shows what goes into them".into()); }

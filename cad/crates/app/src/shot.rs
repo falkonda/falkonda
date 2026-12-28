@@ -43,7 +43,7 @@ impl Script {
             moves = self.f.tick();
             // what can move in a sketch goes to and fro for as long as it is pointed at
             if moves && self.f.app.session().is_some_and(|s| s.ways.shown().is_some()) { swung += 1; moves = swung < 20; }
-            if self.f.app.worker.busy() || self.f.app.pic_busy() || self.f.app.reads_boards() || self.f.app.guests_busy() || moves || self.f.app.table_wake().is_some() { still = 0; if let Some(o) = self.f.app.worker.wait(if moves { 0 } else { 20 }) { self.f.app.got(o); } } else { still += 1; }
+            if self.f.app.worker.busy() || self.f.app.pic_busy() || self.f.app.paper_busy() || self.f.app.reads_boards() || self.f.app.guests_busy() || moves || self.f.app.table_wake().is_some() { still = 0; if let Some(o) = self.f.app.worker.wait(if moves { 0 } else { 20 }) { self.f.app.got(o); } } else { still += 1; }
         }
         Ok(())
     }
@@ -113,6 +113,7 @@ impl Script {
             "copy" => { self.rest()?; let [a, b] = w[..] else { return Err("copy wants two files".into()) }; std::fs::copy(a, b).map_err(|e| format!("{b}: {e}"))?; }
             "write" => { self.rest()?; self.f.app.write_export(PathBuf::from(w.join(" "))); }
             "photo" => { self.rest()?; self.f.app.pic_write(PathBuf::from(w.join(" "))); }
+            "paper" => { self.rest()?; self.f.app.paper_write(PathBuf::from(w.join(" "))); }
             "fine" => self.f.app.pic_most = w.first().and_then(|x| x.parse().ok()).ok_or("fine wants a number")?,
             "open" => { self.rest()?; let p = PathBuf::from(w.join(" ")); self.f.app.open_path(std::path::absolute(&p).unwrap_or(p)); }
             "board" => { self.rest()?; self.f.app.bring_board_to(PathBuf::from(w.join(" ")), true); }

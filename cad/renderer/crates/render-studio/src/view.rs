@@ -589,6 +589,7 @@ fn develop(shared: &Shared, threads: usize, on_news: &(impl Fn() + Send)) {
                 clean: None,
                 strength,
                 srgb: Default::default(),
+                seen: None,
             };
             let picture = picture.lit(Light { noisy, clean, strength }, developer, threads);
             let mut state = shared.lock();

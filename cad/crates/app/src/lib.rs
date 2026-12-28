@@ -22,6 +22,7 @@ pub mod manual;
 mod measure;
 mod num;
 mod pace;
+mod paper;
 mod picture;
 mod reel;
 mod play;
@@ -45,6 +46,8 @@ mod walk_tools;
 mod walk_case;
 #[cfg(test)]
 mod walk_picture;
+#[cfg(test)]
+mod walk_paper;
 #[cfg(test)]
 mod walk_variants;
 #[cfg(all(test, unix))]

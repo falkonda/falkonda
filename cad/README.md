@@ -46,6 +46,7 @@ To keep build output on another disk, write `target-dir` under `[build]` in
 | `crates/app-board`, `crates/app-case` | a circuit board of KiCad and the case around it |
 | `crates/app` | the program: window, panels, tools, files |
 | `crates/app-ui`, `app-draw`, `app-stage` | the interface, drawing on the graphics card, the 3D stage |
+| `crates/app-paper` | workshop drawings: views, sizes, tolerances, PDF and DXF |
 | `crates/app-doc`, `app-engine`, `app-sketch` | what a project holds, how its steps become a body, the sketch solver |
 | `packaging/` | what makes a package to install |
 | `kernel/` | changes to the kernel that are not public yet, and the script that applies them |

@@ -5,6 +5,7 @@ use crate::going::Phase;
 use crate::num::Info;
 use crate::work::{Picked, Sel, Work, vec};
 use app_doc::pic::{Coat, Ground, Light, Pic, Size, Skin, Spot, Tint};
+use app_doc::reel::Eye;
 use app_doc::steps::Kind;
 use app_doc::tables::{Finish, material};
 use app_doc::{Body as Name, Face, Side};
@@ -100,6 +101,8 @@ pub struct Page {
     pub why: Option<String>,
     /// The chapter of the guide that stands on the left.
     pub guide: Option<usize>,
+    /// What is chosen shows as a script. `eye` is from where the picture is taken, in its words, and what it was worked out from.
+    pub script: bool, pub eye: Option<(String, Eye)>,
     /// The video, if one is made.
     pub reel: crate::reel::Stands, /** Where the bodies stood in the picture that was told last. */ posed: Vec<(Transform, bool)>,
     /// The balls and the small pictures are not with the graphics card.
@@ -129,7 +132,7 @@ impl Saving {
 }
 
 /// What a body is made of in a picture, as long as nothing else is chosen.
-fn stuff(w: &Work, b: Name) -> Stuff {
+pub fn stuff(w: &Work, b: Name) -> Stuff {
     if let Some(c) = w.part.look(b).rgb() { return Stuff::Paint(c.map(|v| f32::from(v) / 255.0)); }
     let c = |skin, tint| Stuff::Coat(Coat { skin, tint });
     match material(w.part.material_of(b)).finish { Finish::Aluminium => c(Skin::Blasted, Tint::Orange), Finish::Steel => c(Skin::Steel, Tint::Orange), Finish::White => c(Skin::Printed, Tint::White), Finish::Graphite => c(Skin::Matte, Tint::Grey) }
@@ -181,7 +184,7 @@ fn balls() -> Option<Vec<u8>> {
     Some(px)
 }
 /// Which piece of the sheet shows this surface.
-pub fn ball(c: Coat) -> Rect { let i = app_picture::skin::ball(c); rect((i % 10 * 96) as f32, (i / 10 * 96) as f32, 96.0, 96.0) }
+pub fn ball(c: Coat) -> Rect { let i = app_picture::skin::ball(c); rect((i % 12 * 80) as f32, (i / 12 * 80) as f32, 80.0, 80.0) }
 pub fn cell(i: usize) -> Rect { rect((i % ROW * CELL.0) as f32, (i / ROW * CELL.1) as f32, CELL.0 as f32, CELL.1 as f32) }
 
 impl App {
@@ -209,7 +212,7 @@ impl App {
         let was = (w.flight_end(), w.own_view);
         (w.flight, w.own_view) = (None, false);
         let page = Page {
-            work: w.id, was, auto: was.0, whole_part: false, shape: (0.0, 0.0), set: Set::default(), things: vec![], of: vec![], size: 1.0, points: vec![], view: None, told: None, no: 0, seen: None, photo: None, fresh: false, progress: None, bench: Bench::default(), speed: Speed::default(), paused: false, hand: None, whole: false, why: None, guide: None, reel: Default::default(), posed: vec![],
+            work: w.id, was, auto: was.0, whole_part: false, shape: (0.0, 0.0), set: Set::default(), things: vec![], of: vec![], size: 1.0, points: vec![], view: None, told: None, no: 0, seen: None, photo: None, fresh: false, progress: None, bench: Bench::default(), speed: Speed::default(), paused: false, hand: None, whole: false, why: None, guide: None, script: false, eye: None, reel: Default::default(), posed: vec![],
             sheets: balls().map(|b| (BALLS, b)).into_iter().collect(), small: vec![0; PIC.0 * PIC.1 * 4], cells: vec![None; READY.len() + VIEWS.len() + KEPT], at_work: None, few: false, turns: Arc::default(),
         };
         self.page = Some(page);
@@ -224,6 +227,7 @@ impl App {
         let film = self.pic().is_some_and(|p| p.film > 0);
         let Some(p) = &mut self.page else { return };
         p.guide = match (chapter, p.guide) { (None, Some(_)) => None, (None, None) => Some(film as usize), (i, _) => i };
+        if p.guide.is_some() { p.script = false; }
         self.left = true;
         self.dirty = true;
         self.sized();
@@ -295,7 +299,7 @@ impl App {
     }
 
     // ---- the view ----
-    fn pic_go(&mut self, s: &Spot, at_once: bool) {
+    pub fn pic_go(&mut self, s: &Spot, at_once: bool) {
         let (now, ms) = (self.clock, if at_once || self.calm() { 0.0 } else { 420.0 });
         let (Some(k), Some(lens)) = (self.here.and_then(|h| self.pic_scale(h)), self.pic().map(|p| p.lens)) else { return };
         let mut c = cam(s, lens);

@@ -39,7 +39,7 @@ macro_rules! archive {
     }};
 }
 
-/* `extra`: `render-studio` does not ask for them, and a program that only uses that is 12 MB smaller without. */
+/* `extra`: `render-studio` does not ask for them, and a program that only uses that is 7 MB smaller without. */
 weights! {
     Hdr "rt_hdr" extra,
     HdrSmall "rt_hdr_small" extra,
@@ -47,12 +47,12 @@ weights! {
     HdrAlbSmall "rt_hdr_alb_small" extra,
     HdrAlbNrm "rt_hdr_alb_nrm" extra,
     HdrAlbNrmSmall "rt_hdr_alb_nrm_small",
-    HdrCalbCnrm "rt_hdr_calb_cnrm" extra,
+    HdrCalbCnrm "rt_hdr_calb_cnrm",
     HdrCalbCnrmSmall "rt_hdr_calb_cnrm_small" extra,
     HdrCalbCnrmLarge "rt_hdr_calb_cnrm_large",
-    Alb "rt_alb" extra,
+    Alb "rt_alb",
     AlbLarge "rt_alb_large",
-    Nrm "rt_nrm" extra,
+    Nrm "rt_nrm",
     NrmLarge "rt_nrm_large",
 }
 

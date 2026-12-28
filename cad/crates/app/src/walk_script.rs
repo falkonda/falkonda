@@ -140,3 +140,46 @@ fn the_numbers_in_the_script_are_those_of_the_part() {
     d.go("click script");
     assert!(!d.app().script && d.says("Parameters"));
 }
+
+/// The page for pictures stands there as a script too, and the lines typed below it change it.
+#[test]
+fn a_video_made_of_typed_lines() {
+    use app_doc::pic::{Ground, Light, Skin};
+    use app_doc::reel::Style;
+    let mut d = Desk::new("film-lines");
+    (d.s.f.app.pic_most, d.s.f.app.pic_rough) = (3, true);
+    d.go("sample; wait 1500");
+    d.s.f.app.show_script(true);
+    d.go("wait 500").into_line();
+    // typed below the part, it leads to the page where it belongs
+    d.good("film(style=\"launch\")", "The video is set. Save video makes the file");
+    let pic = |d: &Desk| d.app().work().unwrap().part.pic.clone();
+    let lines = |d: &Desk| d.app().film_lines().iter().map(|l| l.text.clone()).collect::<Vec<_>>();
+    assert!(d.app().page().is_some() && d.says("Video as a script"));
+    assert_eq!((pic(&d).reel.style, pic(&d).light, pic(&d).ground), (Some(Style::Launch), Light::Studio, Ground::Dark));
+    d.go("wait 300");
+    assert!(lines(&d).last().unwrap().ends_with("style=\"launch\")"), "{:?}", lines(&d));
+    d.good("look(b,\"brass\")", "b: brass").good("light(\"evening\")", "The light is set");
+    assert_eq!((pic(&d).bodies.values().next().unwrap().skin, pic(&d).light), (Skin::Brass, Light::Evening));
+    // a scene more, behind those of the ready video, which are now its own
+    let n = d.app().page().unwrap().reel.plan.as_ref().unwrap().scenes().len();
+    d.good("scene(2,view=\"top\",title=\"From above\")", &format!("Scene {} is there", n + 1));
+    assert_eq!((pic(&d).reel.style, pic(&d).reel.scenes.len(), d.app().page().unwrap().scene()), (None, n + 1, Some(n)));
+    assert!(lines(&d).contains(&"scene(2,view=\"top\",title=\"From above\")".to_string()), "{:?}", lines(&d));
+    // a mistake changes nothing, and says what would be right
+    let was = pic(&d);
+    d.bad("look(b,\"marble\")", "blasted aluminium").bad("animate(lid,z=3)", "lid");
+    assert_eq!(pic(&d), was);
+    d.good("picture(view=\"low\")", "The picture is set. Save picture makes the file");
+    d.go("wait 1500");
+    assert!(pic(&d).film == 0 && lines(&d).last().unwrap().contains("view=\"low\""), "{:?}", lines(&d));
+    // one step back, and the button leads to the ready looks
+    d.go("key Esc; key Ctrl Z");
+    assert_eq!((pic(&d).film, pic(&d).reel), (was.film, was.reel));
+    // the words stand there for whoever does not know them
+    d.go("click ground");
+    assert_eq!(d.app().typed.now, "ground(");
+    d.go("key Esc; key Esc");
+    d.go("click Script");
+    assert!(d.says("Ready looks"));
+}

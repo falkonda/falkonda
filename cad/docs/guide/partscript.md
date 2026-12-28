@@ -34,6 +34,17 @@ While you type, Falkonda suggests what can follow. If a line is wrong, it says w
 - Save the text with **Export**, **Backup or Git**. It can be read in ten years, and Git shows what changed.
 - The size and place of what you draw in a sketch are in the text. The rules between its lines are only in the sketch.
 
+## Pictures and videos
+
+The same field makes them too. Type this line in a part with a body `b`:
+
+```
+film(style="launch")
+```
+
+The page **Picture** opens with a finished video of your part. More lines change it, such as `look(b,"black anodised")` or
+`scene(3,view="low",title="New")`. All words are in [Videos from a script](videos-from-a-script.md).
+
 ## The whole language
 
 [PartScript](https://github.com/falkonda/PartScript) is open and works without Falkonda too. Its

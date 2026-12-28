@@ -56,6 +56,7 @@ round edges and the holes follow. The small handle under the steps goes back in 
 
 - [Sketches](sketches.md): draw any shape and pull it up.
 - [Tools for parts](tools.md): what each one does.
+- [Workshop drawings](drawings.md): have it made by a workshop.
 - [Pictures and product videos](pictures-and-videos.md): show it to somebody.
 - [A case for a circuit board](case.md).
 

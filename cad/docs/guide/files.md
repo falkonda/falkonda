@@ -25,6 +25,7 @@ Click **Export**, or press `Ctrl E`, and choose what it is for:
 | **Another CAD program or a machine shop** | STEP, exact |
 | **Fusion 360** | F3D |
 | **SolidWorks** | SLDPRT |
+| **A workshop drawing** | PDF or DXF, with sizes and tolerances: [Workshop drawings](drawings.md) |
 | **A picture** | PNG of what you see; better ones are made on the page [Picture](pictures-and-videos.md) |
 | **Backup or Git** | the steps as text |
 
@@ -39,8 +40,8 @@ Measure a printed part before you print ten: every printer is off by a little.
 
 ## Order a part
 
-Give a machine shop the STEP file, and tell them the material and which holes get a thread. Falkonda does not make workshop drawings yet, so write down the sizes that
-matter most and how exact they have to be.
+Give a machine shop the STEP file and a [workshop drawing](drawings.md) as PDF. The drawing says what the STEP file cannot: the material, which holes get a thread, and
+which sizes have to be exact.
 
 ## Saving
 

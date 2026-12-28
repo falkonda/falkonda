@@ -9,6 +9,15 @@ cad-app film lamp.kern --look   # first only small pictures of each scene, on on
 
 A script without any of the words below gets a video of everything in it.
 
+## In the window
+
+1. Open the page **Picture** and click **Script** above the part. What you chose there stands on the left as a script.
+2. Type a line below it, such as `light("evening")` or `scene(3,view="low")`, and press `Enter`. The picture changes at once, and `Ctrl Z` takes it back.
+3. Click a line of a scene to see that scene. A right click puts a line into the field below, to change it and send it again as a new one.
+4. The button with two sheets at the top copies everything: the part and its video, as one script.
+
+In the window `film` and `picture` need no bodies and no file name: `film(style="catalogue")` is enough, and **Save video** makes the file.
+
 ## The shortest way
 
 ```python
@@ -41,7 +50,7 @@ ground("dark")
 lens(85)
 ```
 
-- **Surfaces:** raw, blasted, brushed or polished aluminium; black, blue, orange or natural anodised; steel, blackened steel, brass, copper; matte, glossy, printed or clear plastic. Plastic takes a colour: white, grey, black, red, orange, yellow, green or blue.
+- **Surfaces:** raw, blasted, brushed or polished aluminium; black, blue, orange or natural anodised; steel, blackened steel, zinc-plated steel, cast iron; brass, copper, bronze, titanium, gold, chrome; rubber, glass, frosted glass, oak, walnut; matte, glossy, printed or clear plastic, glossy paint, powder coat. Plastic and paint take a colour: white, grey, black, red, orange, yellow, green or blue.
 - If no `look` names it, a body is blasted aluminium, and what is called a screw, bolt, nut, washer, pin, bearing, spring or shaft is steel.
 - **Light:** `"studio"`, `"box"`, `"window"`, `"evening"`, or `"own"` with `turn=`, `up=`, `wide=` and `warm=`. `power=` is its brightness in percent.
 - **Ground:** `"white"`, `"grey"`, `"dark"` or `"none"`.
@@ -53,7 +62,7 @@ lens(85)
 picture([housing,lid],"lamp.png",view="low")
 ```
 
-Views have names: `"corner"`, `"low"`, `"high"`, `"front"`, `"back"`, `"left"`, `"right"`, `"top"` and `"near"`. Or say it in degrees: `view=[-58,24]` is turned and tilted, and a third number brings it nearer, so `2` is twice as near.
+Views have names: `"corner"`, `"low"`, `"high"`, `"front"`, `"back"`, `"left"`, `"right"`, `"top"` and `"near"`. Or say it in degrees: `view=[-58,24]` is turned and tilted, and a third number brings it nearer, so `2` is twice as near. Three more numbers say which point is in the middle.
 
 ## Your own scenes
 
@@ -75,7 +84,7 @@ film([housing,lid,screws],"lamp.mp4")
 | `apart=` | how far the bodies are apart at the end, 0 to 1, or `[beginning,end]` |
 | `turn=360` | the part turns, in degrees |
 | `start=` | `"cut"`, `"mix"`, `"fade"` or `"on"` |
-| `blur=` | how soft it gets behind, 0 to 1 |
+| `blur=` | how soft it gets behind, 0 to 1, or `[beginning,end]` |
 | `even=True` | the camera moves evenly instead of starting gently |
 
 `animate(body,...)` belongs to the scene before it. `x=`, `y=` and `z=` move by so many mm, `deg=` turns around `axis=` through `at=`, and

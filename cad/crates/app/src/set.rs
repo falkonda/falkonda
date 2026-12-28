@@ -34,6 +34,9 @@ record! {
         pub fine: u32 = 1,
         pub lay: bool = true,
         pub folder: String = String::new(),
+        /// What new drawings begin with: who draws, and third angle as in America.
+        pub drawn_by: String = String::new(),
+        pub third: bool = false,
         /// Pictures and films: how much longer they took the last time than was thought, for each kind.
         pub paces: Vec<(String, f64)> = vec![],
         /// Files opened lately, the newest first.

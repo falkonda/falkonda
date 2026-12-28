@@ -29,6 +29,7 @@ pub fn panel(v: &mut V<'_>) -> El {
     if let Some(s) = &w.sketch { return crate::sketch::panel::right(v, w, s); }
     if w.tool.is_some() { return super::tool::card(v, w); }
     if a.page().is_some() { return super::picture::right(v, w); }
+    if a.paper().is_some() { return super::paper::right(v); }
     let (list, foot): (Vec<El>, Option<El>) = match &w.sel[..] {
         [] if w.part.steps.is_empty() => (empty(t, w), None),
         [] => (part(v, w), None),
@@ -121,7 +122,7 @@ fn part(v: &mut V<'_>, w: &Work) -> Vec<El> {
     }
     l.push(checks(t, w));
     if !w.shown.is_empty() {
-        l.push(section(t, false).kid(head(t, "Go on with")).kid(go(t, "export", "Export it", "For a printer, a workshop or another program", "Ctrl E", act(|a| a.open_export()))).kid(go(t, "image", "Picture", "A real picture or a turning video, for a page or a shop", "", act(|a| a.open_picture())).id("go-picture")).kid(go(t, "section", "Look inside", "Cut the view open, the part stays whole", "X", act(|a| a.start("section")))).kid(go(t, "measure", "Measure", "Point at one thing, then another", "I", act(|a| a.start("measure")))));
+        l.push(section(t, false).kid(head(t, "Go on with")).kid(go(t, "export", "Export it", "For a printer, a workshop or another program", "Ctrl E", act(|a| a.open_export()))).kid(go(t, "drawing", "Drawing", "On paper for a workshop, with sizes and tolerances", "", act(|a| a.open_paper())).id("go-drawing")).kid(go(t, "image", "Picture", "A real picture or a turning video, for a page or a shop", "", act(|a| a.open_picture())).id("go-picture")).kid(go(t, "section", "Look inside", "Cut the view open, the part stays whole", "X", act(|a| a.start("section")))).kid(go(t, "measure", "Measure", "Point at one thing, then another", "I", act(|a| a.start("measure")))));
     }
     l
 }

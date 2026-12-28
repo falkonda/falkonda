@@ -1,7 +1,7 @@
 //! Surfaces: what is chosen in words, as materials of the renderer.
 use crate::{Stuff, Thing};
 use app_doc::pic::{Coat, Skin, Tint};
-use render_studio::{Material, srgb};
+use render_studio::{Material, Wood, srgb};
 
 /// The dye of anodised aluminium, and colours of plastic: amounts of light, not of the screen.
 fn dye(s: Skin) -> [f64; 3] {
@@ -40,12 +40,25 @@ impl Look {
             Skin::Oxide => Material::steel_black(),
             Skin::Brass => Material::brass(),
             Skin::Copper => Material::copper(),
+            Skin::Bronze => Material::bronze(),
+            Skin::Titanium => Material::titanium(),
+            Skin::Gold => Material::gold(),
+            Skin::Chrome => Material::chrome(),
+            Skin::Zinc => Material::zinc(),
+            Skin::Iron => Material::cast_iron(),
+            Skin::Rubber => Material::rubber(),
+            Skin::Glass => Material::glass(),
+            Skin::Frosted => Material::glass_frosted(),
+            // the grain runs along the part, as a carpenter would lay it
+            s @ (Skin::Oak | Skin::Walnut) => { let m = if s == Skin::Oak { Material::oak() } else { Material::walnut() }; Material { wood: m.wood.map(|w| Wood { along: self.along, ..w }), ..m } }
+            Skin::Paint => Material::paint(color),
+            Skin::Powder => Material::powder_coat(color),
             Skin::Matte => Material::plastic_textured(color),
             Skin::Glossy => Material::plastic_glossy(color),
             Skin::Printed => Material::plastic_printed(color),
             Skin::Clear => Material::acrylic(clear(c.tint)),
         }
-        .with_rounded_edges(if c.skin == Skin::Clear { 0.0 } else { self.edge })
+        .with_rounded_edges(if matches!(c.skin, Skin::Clear | Skin::Glass | Skin::Frosted) { 0.0 } else { self.edge })
     }
 
     /// What comes to light where the bath was kept away.
@@ -69,20 +82,21 @@ fn clear(t: Tint) -> [f64; 3] {
     }
 }
 
+const BALL: usize = Skin::OWN + (Skin::ALL.len() - Skin::OWN) * 8;
 /// The surfaces that have a ball in the sheet of the window, in its order: `examples/balls.rs` draws it.
-pub static BALLS: [Coat; 44] = {
-    let mut l = [Coat { skin: Skin::Raw, tint: Tint::Orange }; 44];
+pub static BALLS: [Coat; BALL] = {
+    let mut l = [Coat { skin: Skin::Raw, tint: Tint::Orange }; BALL];
     let mut i = 0;
-    while i < 12 { l[i].skin = Skin::ALL[i]; i += 1; }
-    while i < 44 { l[i] = Coat { skin: Skin::ALL[12 + (i - 12) / 8], tint: Tint::ALL[(i - 12) % 8] }; i += 1; }
+    while i < Skin::OWN { l[i].skin = Skin::ALL[i]; i += 1; }
+    while i < BALL { l[i] = Coat { skin: Skin::ALL[Skin::OWN + (i - Skin::OWN) / 8], tint: Tint::ALL[(i - Skin::OWN) % 8] }; i += 1; }
     l
 };
 /// Which ball stands for a surface.
-pub fn ball(c: Coat) -> usize { let s = Skin::ALL.iter().position(|s| *s == c.skin).unwrap_or(0); if s < 12 { s } else { 12 + (s - 12) * 8 + Tint::ALL.iter().position(|t| *t == c.tint).unwrap_or(0) } }
+pub fn ball(c: Coat) -> usize { let s = Skin::ALL.iter().position(|s| *s == c.skin).unwrap_or(0); if s < Skin::OWN { s } else { Skin::OWN + (s - Skin::OWN) * 8 + Tint::ALL.iter().position(|t| *t == c.tint).unwrap_or(0) } }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     #[test]
-    fn every_ball_stands_for_its_surface() { for (i, c) in BALLS.iter().enumerate() { assert_eq!(ball(*c), i, "{c:?}"); } }
+    fn every_ball_stands_for_its_surface() { for (i, c) in BALLS.iter().enumerate() { assert_eq!(ball(*c), i, "{c:?}"); assert_eq!(c.skin.tinted(), i >= Skin::OWN, "{c:?}"); } }
 }

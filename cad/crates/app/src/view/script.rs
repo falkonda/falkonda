@@ -30,6 +30,37 @@ pub fn panel(v: &mut V<'_>, w: &Work) -> El {
     col().kid(head).kid(l).kid(typing(v, w))
 }
 
+/// What is chosen for the picture or the film, as text.
+pub fn films(v: &mut V<'_>, w: &Work) -> El {
+    let (a, t) = (v.a, v.t);
+    let lines = a.film_lines();
+    let now = a.page().filter(|_| a.pic().is_some_and(|p| p.film > 0)).and_then(crate::picture::Page::scene);
+    let head = row().min_h(40.0).shrink(0.0).pads(6.0, 10.0, 6.0, 16.0).gap(2.0).kid(line(if now.is_some() { "Video as a script" } else { "Picture as a script" }, size(16.0).weight(600), t.ink).grow(1.0))
+        .kid(ib_small(t, "copy", false, act(|a| a.film_copy())).id("film-copy").tip("Copy the whole script", "", "The part, and everything here"))
+        .kid(ib_small(t, "script", true, act(|a| a.show_script(false))).id("flip").tip("Back to the ready looks", "", ""));
+    let mut l = col().id("script").scroll().grow(1.0).pads(2.0, 0.0, 14.0, 0.0);
+    for (i, q) in lines.iter().enumerate() {
+        let mut pieces = vec![];
+        paint(&q.text, t, false, &mut pieces);
+        let mut e = row().id(("fl", i)).align(Put::Start).pads(1.0, 12.0, 1.0, 0.0)
+            .kid(row().w(SIDE).h(HIGH).shrink(0.0).justify(Put::End).pads(0.0, 12.0, 0.0, 0.0).kid(text((i + 1).to_string(), Type::code(12.5)).ink(t.ink3.fade(0.8))))
+            .kid(flow(pieces).grow(1.0));
+        if let Some(s) = q.scene {
+            e = e.cursor(Cursor::Hand).no_focus().click(act(move |a| a.reel_scene(s)));
+            e.on.focus = false;
+        }
+        // a line can be taken down, changed and sent again
+        let (one, two) = (q.text.clone(), q.text.clone());
+        if !one.starts_with('#') { e = e.menu(act(move |a| { let (one, two) = (one.clone(), two.clone()); a.open_here(vec![entry(Some("edit"), "Put it into the line below", act(move |a| a.take_next(&one))), entry(Some("copy"), "Copy this line", act(move |a| { a.clip = Some(two.clone()); a.tell("The line is copied", None); }))]); })); }
+        let on = q.scene.is_some() && q.scene == now;
+        l = l.kid(if on { e.fill(t.blue_soft).kid(row().abs(Some(0.0), Some(0.0), None, Some(0.0)).w(3.0).fill(t.blue).through()) } else if q.scene.is_some() { e.hover(t.hover) } else { e });
+    }
+    // nobody has to know the words
+    let words = app_film::words::HELP.iter().map(|h| { let w = h.0; chip(t, None, w, act(move |a| a.take_next(&format!("{w}(")))).tip(w, "", &format!("{w}({}", h.1)) });
+    l = l.kid(col().pads(18.0, 16.0, 0.0, 16.0).gap(8.0).kid(para("Click a word to begin a new line with it:", size(14.0), t.ink3)).kid(row().wrap().gap(5.0).kids(words)));
+    col().kid(head).kid(l).kid(typing(v, w))
+}
+
 /// A piece of a line: letters, or a number that can be slid.
 enum Piece { Text(Span), El(El) }
 
@@ -161,7 +192,7 @@ fn typing(v: &mut V<'_>, w: &Work) -> El {
     }
     let focus = key("cmd");
     let f = field(Field {
-        text: a.typed.now.clone(), hint: hint(w), ty: Type::code(FS), color: t.ink, hint_color: t.ink3, mark: t.blue_soft, put: Put::Start,
+        text: a.typed.now.clone(), hint: if a.page().is_some() { format!("Type a line, like look({},\"black anodised\")", w.main_body()) } else { hint(w) }, ty: Type::code(FS), color: t.ink, hint_color: t.ink3, mark: t.blue_soft, put: Put::Start,
         change: Some(Rc::new(|s| act(move |a| { a.typed.now.clone_from(&s); a.dirty = true; }))), enter: Some(Rc::new(|s| act(move |a| a.run_line(&s)))), leave: None, cancel: Some(act(|a| a.line_escape())),
     }).id("cmd").h(34.0).grow(1.0);
     e.kid(stack().kid(row().h(36.0).pads(0.0, 10.0, 0.0, 6.0).gap(6.0).round(R2).fill(t.field).ring(0.5, t.line).cursor(Cursor::Text).click(act(move |a| { a.focus = Some(focus); a.dirty = true; })).no_focus().kid(icon("right", 18.0).ink(t.ink3)).kid(f)))

@@ -15,10 +15,11 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 struct Way { id: &'static str, icon: &'static str, name: &'static str, say: &'static str, label: &'static str, end: &'static str }
-const WAYS: [Way; 7] = [
+const WAYS: [Way; 8] = [
     Way { id: "print", icon: "printer", name: "3D printing", say: "Units, names and colours travel along", label: "3MF", end: "3mf" },
     Way { id: "stl", icon: "mesh", name: "An older slicer", say: "Only the triangles", label: "STL", end: "stl" },
     Way { id: "step", icon: "export", name: "Another CAD program or a machine shop", say: "Exact faces, no steps", label: "STEP", end: "step" },
+    Way { id: "drawing", icon: "drawing", name: "A workshop drawing", say: "Views, sizes and tolerances on paper", label: "PDF", end: "pdf" },
     Way { id: "fusion", icon: "export", name: "Fusion 360", say: "Exact faces, with parameters and sketches", label: "F3D", end: "f3d" },
     Way { id: "solidworks", icon: "export", name: "SolidWorks", say: "Exact faces, with parameters and sketches", label: "SLDPRT", end: "sldprt" },
     Way { id: "picture", icon: "image", name: "A picture", say: "The view as it is now, twice as large", label: "PNG", end: "png" },
@@ -193,7 +194,7 @@ pub fn sheet(v: &mut V<'_>) -> Vec<El> {
     let mut list = col().grow(1.0).gap(2.0).margin(0.0, 0.0, 0.0, -12.0);
     for (i, q) in WAYS.iter().enumerate() {
         let on = i == e.way;
-        let r = row().id(("way", q.id)).pad(12.0, 9.0).gap(13.0).round(9.0).cursor(Cursor::Hand).click(act(move |a| { if let Some(e) = &mut a.export { e.way = i; } a.prepare_export(); }))
+        let r = row().id(("way", q.id)).pad(12.0, 6.0).gap(13.0).round(9.0).cursor(Cursor::Hand).click(act(move |a| { if let Some(e) = &mut a.export { e.way = i; } a.prepare_export(); }))
             .kid(icon(q.icon, 25.0).ink(if on { t.blue_ink } else { t.ink2 })).kid(col().grow(1.0).kid(para(q.name, bold(), t.ink)).kid(para(q.say, size(14.0), t.ink2))).kid(text(q.label, if on { bold() } else { body() }).ink(if on { t.blue_ink } else { t.ink2 }));
         list = list.kid(if on { r.fill(t.blue_soft).ring(1.5, t.blue) } else { r.hover(t.hover) });
     }
@@ -215,9 +216,10 @@ pub fn sheet(v: &mut V<'_>) -> Vec<El> {
     if way.id != "picture" && way.id != "text" { let n = bodies(w).len(); if n > 1 { side = side.kid(kv(t, "Bodies", value(t, n.to_string()))); } let s = w.bounds().size(); side = side.kid(kv(t, "Size", value(t, format!("{} × {} × {}", fmt(s.x, 1), fmt(s.y, 1), fmt(s.z, 1))))); }
     if let Some(o) = crate::foreign::other(way.end) { side = side.kid(row().h(1.0).fill(t.line2).margin(8.0, 0.0, 10.0, 0.0)).kid(para(o.keeps(), size(14.0), t.ink2)).kid(note(t, Mood::Warn, &o.untried(), vec![]).margin(12.0, 0.0, 0.0, 0.0)); }
     if way.id == "picture" { side = side.kid(para("For a page or a shop, with real light and real surfaces:", size(14.0), t.ink2).margin(0.0, 0.0, 10.0, 0.0)).kid(btn(t, Some("sun"), "Make a real picture", Look::Plain, act(|a| a.open_picture()))); }
+    if way.id == "drawing" { side = side.kid(para(if w.part.sheets.is_empty() { "It is laid out by itself, and you can change everything on it before you save it." } else { "This part has one already. It follows the part." }, size(14.0), t.ink2).margin(10.0, 0.0, 0.0, 0.0)); }
     if way.id == "text" { side = side.kid(kv(t, "Parts", value(t, a.works.len().to_string()))); }
     let ready = !tri || matches!(e.skins, Some(Ok(_)));
-    let foot = row().pads(12.0, 24.0, 16.0, 24.0).gap(10.0).line_top(t.line2).kid(off(btn(t, Some("export"), "Save file", Look::Main, act(|a| a.ask_export())), !ready)).kid(line("The next export starts with this choice", size(14.0), t.ink3));
+    let foot = row().pads(12.0, 24.0, 16.0, 24.0).gap(10.0).line_top(t.line2).kid(off(btn(t, Some(if way.id == "drawing" { "drawing" } else { "export" }), if way.id == "drawing" { "Open the drawing" } else { "Save file" }, Look::Main, act(|a| a.ask_export())), !ready)).kid(line("The next export starts with this choice", size(14.0), t.ink3));
     over(v, 760.0, &format!("Export {}", w.part.name), col().shrink(1.0).kid(para("What is it for?", body(), t.ink2).margin(-6.0, 24.0, 10.0, 24.0)).kid(row().align(Put::Start).gap(20.0).pads(4.0, 24.0, 14.0, 24.0).scroll().kid(list).kid(side)).kid(foot.shrink(0.0)))
 }
 
@@ -253,6 +255,7 @@ impl App {
         let way = &WAYS[e.way];
         // the triangles are still being made
         if matches!(way.id, "print" | "stl") && !matches!(e.skins, Some(Ok(_))) { return; }
+        if way.id == "drawing" { self.set.export = way.id.into(); self.keep_settings(); self.open_paper(); return; }
         let name = format!("{}.{}", crate::files::safe(if way.id == "text" && !self.file.name.is_empty() { &self.file.name } else { &w.part.name }), way.end);
         (self.set.export, self.set.fine, self.set.lay) = (way.id.into(), e.fine as u32, e.lay);
         self.keep_settings();

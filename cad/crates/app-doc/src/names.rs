@@ -27,6 +27,9 @@ pub enum Side {
     Piece(u32),
 }
 
+/// Numbers for others who know nothing of names, for example a workshop drawing. They are written to files, so they must never change.
+fn number(of: &[u32]) -> u64 { of.iter().flat_map(|n| n.to_le_bytes()).fold(0xcbf2_9ce4_8422_2325, |h, b| (h ^ u64::from(b)).wrapping_mul(0x0100_0000_01b3)) }
+
 impl Side {
     const WORDS: [&str; 13] = ["start", "end", "wall", "bore", "tip", "seat", "floor", "sink", "edge", "corner", "inside", "cut", "piece"];
     fn code(self) -> (usize, Option<u32>) {
@@ -62,7 +65,11 @@ pub struct Face {
     /// A point on it when it was last built.
     pub near: Pos,
 }
-impl Face { fn key(&self) -> (u32, Side, u32) { (self.step, self.side, self.copy) } }
+impl Face {
+    fn key(&self) -> (u32, Side, u32) { (self.step, self.side, self.copy) }
+    /// The same for the same name, today and in ten years.
+    pub fn number(&self) -> u64 { let (k, n) = self.side.code(); number(&[self.step, k as u32, n.map_or(0, |n| n.wrapping_add(1)), self.copy]) }
+}
 impl PartialEq for Face { fn eq(&self, o: &Self) -> bool { self.key() == o.key() } }
 impl Eq for Face {}
 impl std::hash::Hash for Face { fn hash<H: std::hash::Hasher>(&self, h: &mut H) { self.key().hash(h) } }
@@ -78,7 +85,10 @@ fn near(p: Pos) -> Node { p.map(|x| (x * 1e3).round() / 1e3).save() }
 /// An edge lies between two faces. The smaller name comes first.
 #[derive(Clone, Copy, Debug)]
 pub struct Edge { pub a: Face, pub b: Face, pub near: Pos }
-impl Edge { pub fn new(a: Face, b: Face, near: Pos) -> Self { let (a, b) = if b < a { (b, a) } else { (a, b) }; Self { a, b, near } } }
+impl Edge { pub fn new(a: Face, b: Face, near: Pos) -> Self { let (a, b) = if b < a { (b, a) } else { (a, b) }; Self { a, b, near } }
+    /// The same for all edges between the same two faces.
+    pub fn number(&self) -> u64 { let (a, b) = (self.a.number(), self.b.number()); number(&[a as u32, (a >> 32) as u32, b as u32, (b >> 32) as u32]) }
+}
 /// Two faces can meet along several edges, for example a wall and the ends of a slot, so the place counts, roughly.
 impl PartialEq for Edge { fn eq(&self, o: &Self) -> bool { self.a == o.a && self.b == o.b && (0..3).all(|i| (self.near[i] - o.near[i]).abs() < 1e-3) } }
 impl Save for Edge {
@@ -89,6 +99,7 @@ impl Save for Edge {
 /// A body by the step that made it and, where the step made several, by a place inside.
 #[derive(Clone, Copy, Debug)]
 pub struct Body { pub step: u32, pub piece: u32 }
+impl Body { pub fn number(&self) -> u64 { u64::from(self.step) << 32 | u64::from(self.piece) } }
 impl PartialEq for Body { fn eq(&self, o: &Self) -> bool { (self.step, self.piece) == (o.step, o.piece) } }
 impl Eq for Body {}
 impl std::hash::Hash for Body { fn hash<H: std::hash::Hasher>(&self, h: &mut H) { (self.step, self.piece).hash(h) } }
@@ -112,6 +123,16 @@ mod tests {
         let e = Edge::new(f(5, Side::Bore, [0.0; 3]), f(2, Side::End(0), [0.0; 3]), [1.0, 2.0, 3.0]);
         assert_eq!(e.a.step, 2);
         assert_eq!(e, Edge::new(e.b, e.a, e.near));
+    }
+
+    #[test]
+    fn numbers_of_names_stay() {
+        // these stand in files
+        let w = f(2, Side::Wall(7), [0.0; 3]);
+        assert_eq!((w.number(), f(2, Side::Bore, [0.0; 3]).number()), (0x336b7c512907748d, 0x4651c06876beead4));
+        assert_eq!(w.number(), f(2, Side::Wall(7), [9.0; 3]).number());
+        let all: Vec<u64> = (0..9).flat_map(|s| (0..9).flat_map(move |n| [Side::Wall(n), Side::Start(n), Side::Bore].map(|k| (s, n, k)))).map(|(s, n, k)| Face { step: s, side: k, copy: if k == Side::Bore { n } else { 0 }, near: [0.0; 3] }.number()).collect();
+        assert_eq!(all.iter().collect::<std::collections::HashSet<_>>().len(), all.len());
     }
 
     #[test]

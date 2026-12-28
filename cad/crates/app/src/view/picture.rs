@@ -50,16 +50,17 @@ pub fn left(v: &mut V<'_>) -> El {
 // ---- right ----
 const LIGHTS: [(Light, &str, &str); 6] = [(Light::Box, "Box", "soft box light"), (Light::Studio, "Studio", "studio light"), (Light::Window, "Window", "light from a window"), (Light::Evening, "Sun", "low evening sun"), (Light::Own, "Own", "your own light"), (Light::Photo, "Photo", "the light of a photo")];
 const GROUNDS: [(Ground, &str, &str); 4] = [(Ground::White, "White", "on white"), (Ground::Grey, "Grey", "on grey"), (Ground::Dark, "Dark", "on dark"), (Ground::None, "None", "without a ground")];
-const GROUPS: [(&str, [Skin; 4]); 4] = [("Aluminium", [Skin::Raw, Skin::Blasted, Skin::Brushed, Skin::Polished]), ("Anodised aluminium", [Skin::Black, Skin::Blue, Skin::Orange, Skin::Natural]), ("Steel, brass, copper", [Skin::Steel, Skin::Oxide, Skin::Brass, Skin::Copper]), ("Plastic", [Skin::Matte, Skin::Glossy, Skin::Printed, Skin::Clear])];
+const GROUPS: [(&str, &[Skin]); 6] = [("Aluminium", &[Skin::Raw, Skin::Blasted, Skin::Brushed, Skin::Polished]), ("Anodised aluminium", &[Skin::Black, Skin::Blue, Skin::Orange, Skin::Natural]), ("Steel and iron", &[Skin::Steel, Skin::Oxide, Skin::Zinc, Skin::Iron]), ("Other metals", &[Skin::Brass, Skin::Copper, Skin::Bronze, Skin::Titanium, Skin::Gold, Skin::Chrome]), ("Plastic and paint", &[Skin::Matte, Skin::Glossy, Skin::Printed, Skin::Clear, Skin::Paint, Skin::Powder]), ("Rubber, glass, wood", &[Skin::Rubber, Skin::Glass, Skin::Frosted, Skin::Oak, Skin::Walnut])];
 
 /// Below its ball.
 fn called(s: Skin) -> &'static str {
     match s {
         Skin::Raw => "Raw", Skin::Blasted => "Blasted", Skin::Brushed => "Brushed", Skin::Polished => "Polished", Skin::Black => "Black", Skin::Blue => "Blue", Skin::Orange => "Orange", Skin::Natural => "Natural",
         Skin::Steel => "Steel", Skin::Oxide => "Blackened", Skin::Brass => "Brass", Skin::Copper => "Copper", Skin::Matte => "Matte", Skin::Glossy => "Glossy", Skin::Printed => "Printed", Skin::Clear => "Clear",
+        Skin::Bronze => "Bronze", Skin::Titanium => "Titanium", Skin::Gold => "Gold", Skin::Chrome => "Chrome", Skin::Zinc => "Zinc", Skin::Iron => "Cast iron", Skin::Rubber => "Rubber", Skin::Glass => "Glass", Skin::Frosted => "Frosted", Skin::Oak => "Oak", Skin::Walnut => "Walnut", Skin::Paint => "Paint", Skin::Powder => "Powder",
     }
 }
-fn full_name(c: Coat) -> String { crate::about::up(&if c.skin.plastic() { format!("{} {}", c.tint.called(), c.skin.says()) } else { c.skin.says().into() }) }
+fn full_name(c: Coat) -> String { crate::about::up(&if c.skin.tinted() { format!("{} {}", c.tint.called(), c.skin.says()) } else { c.skin.says().into() }) }
 
 fn choose<K: PartialEq + Copy + 'static>(t: T, id: &'static str, list: &[(K, &str)], now: K, set: impl Fn(&mut Pic, K) + Copy + 'static) -> El {
     seg_words(t, id, list.iter().map(|(k, n)| { let k = *k; (None, (*n).to_string(), k == now, act(move |a| a.pic_set(|p| set(p, k)))) }).collect())
@@ -73,16 +74,16 @@ fn surfaces(v: &V<'_>, now: Option<Coat>, plain: &str) -> El {
     let tint = now.map_or(Tint::Orange, |c| c.tint);
     for (name, list) in GROUPS {
         e = e.kid(label(t, name));
-        let mut r = row().margin(0.0, -6.0, 0.0, -6.0);
-        for s in list {
+        let mut r = row().wrap().margin(0.0, -6.0, 0.0, -6.0);
+        for s in list.iter().copied() {
             let (c, on) = (Coat { skin: s, tint }, now.is_some_and(|c| c.skin == s));
-            let b = col().id(("skin", s)).even().align(Put::Center).pads(6.0, 0.0, 4.0, 0.0).gap(4.0).round(R2).cursor(Cursor::Hand).click(act(move |a| a.pic_coat(Some(c))))
+            let b = col().id(("skin", s)).w((RIGHT - 32.0 + 12.0) / 4.0 - 0.1).align(Put::Center).pads(6.0, 0.0, 4.0, 0.0).gap(4.0).round(R2).cursor(Cursor::Hand).click(act(move |a| a.pic_coat(Some(c))))
                 .kid(draw(move |b, n| { b.shadow(rect(n.r.x + 5.0, n.r.y + 28.0, 28.0, 10.0), 5.0, app_ui::geom::pt(0.0, 2.0), 5.0, rgba(0, 0, 0, if t.dark { 0.5 } else { 0.22 })); b.cell(n.r, 0.0, BALLS, ball(c)); }).size(38.0, 38.0)).kid(text(called(s), small()).ink(if on { t.blue_ink } else { t.ink2 }));
             r = r.kid(if on { b.fill(t.blue_soft) } else { b.hover(t.hover).press(t.press) });
         }
         e = e.kid(r);
     }
-    if let Some(c) = now.filter(|c| c.skin.plastic()) {
+    if let Some(c) = now.filter(|c| c.skin.tinted()) {
         let mut r = row().justify(Put::Between).margin(8.0, 0.0, 2.0, 0.0);
         for q in Tint::ALL {
             let on = q == c.tint;
@@ -193,6 +194,7 @@ pub fn strip(v: &V<'_>, r: El, tool: &dyn Fn(&'static str, String, bool, Act) ->
         .kid(tool(if p.paused { "play" } else { "pause" }, if p.paused { "Go on" } else { "Pause" }.into(), p.paused, act(|a| a.pic_pause())).tip(if p.paused { "Go on" } else { "Pause" }, "P", "The picture gets finer by itself for as long as nothing changes")).kid(rule())
         .kid(tool("sun", "Place the shine".into(), p.hand == Some(Hand::Shine), act(|a| a.pic_hand(Hand::Shine))).tip("Place the shine", "L", "Click where the light should shine on the part, the lamp goes to the right place"))
         .kid(tool("concentric", "Sharp point".into(), p.hand == Some(Hand::Sharp), act(|a| a.pic_hand(Hand::Sharp))).tip("Sharp point", "B", "Click what should be sharp, the rest gets softer")).kid(rule())
+        .kid(tool("script", "Script".into(), p.script, act(|a| { let on = a.as_script(); a.show_script(!on); })).tip("Script", "", "What you chose here as text. A line typed there changes it, too."))
         .kid(tool("info", "How to".into(), p.guide.is_some(), act(|a| a.pic_guide(None))).tip("How to", "", "Make a picture or a product video, step by step"))
 }
 

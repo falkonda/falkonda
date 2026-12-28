@@ -49,6 +49,7 @@ pub(crate) struct Engine {
 /// Names of the passes.
 pub(crate) const ALBEDO: &str = "albedo";
 pub(crate) const NORMAL: &str = "normal";
+pub(crate) const PLACES: &str = "places";
 
 /// All lamps have the same shader.
 const LAMP: Owner = Owner::Lamp(LampId(0));
@@ -94,6 +95,15 @@ impl Engine {
             geometry: HashMap::new(),
             objects: HashMap::new(),
         }
+    }
+
+    /// From now on also where the points of the parts are that one sees.
+    pub fn add_places(&mut self) {
+        self.scene.create_pass(Pass::new(PASS_POSITION, PLACES));
+    }
+
+    pub fn camera(&self) -> Option<CameraPlan> {
+        self.plan.as_ref().map(|plan| plan.camera)
     }
 
     pub fn update(&mut self, plan: Plan, quality: Quality) -> Result<()> {

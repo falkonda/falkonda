@@ -36,7 +36,7 @@ pub fn guard<R>(what: &str, f: impl FnOnce() -> R) -> Result<R, Option<PathBuf>>
 }
 
 /// Seconds since 1970 as a date and a time, in Greenwich.
-fn stamp(s: u64) -> String {
+pub fn stamp(s: u64) -> String {
     let (d, s) = ((s / 86400) as i64 + 719468, s % 86400);
     let era = d / 146097;
     let e = d - era * 146097;

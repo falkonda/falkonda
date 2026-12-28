@@ -19,6 +19,7 @@ use crate::picture::{Light, Picture, check_size, save};
 use crate::plan::Plan;
 use crate::run::{Drawn, Run, Step};
 use crate::scene::Scene;
+use crate::steady::Seen;
 use crate::view::{Activity, NOTHING_YET, Progress, panic_text, time_left};
 
 /// What a final picture should be like.
@@ -36,6 +37,9 @@ pub struct Settings {
     pub clean: f64,
     /// Take the noise out as quickly as in a view, and a little less well. For small pictures that somebody waits for.
     pub quick: bool,
+    /// One picture of a film: it can be given to [`Steady`](crate::Steady), and what is done to take the noise out is done a bit
+    /// quicker. Without `clean` only the first.
+    pub film: bool,
     pub look: Look,
     /// 0 for all.
     pub threads: usize,
@@ -43,7 +47,7 @@ pub struct Settings {
 
 impl Default for Settings {
     fn default() -> Self {
-        Settings { width: 1920, height: 1080, samples: 2048, noise: 0.01, clean: 1.0, quick: false, look: Look::default(), threads: 0 }
+        Settings { width: 1920, height: 1080, samples: 2048, noise: 0.01, clean: 1.0, quick: false, film: false, look: Look::default(), threads: 0 }
     }
 }
 
@@ -99,6 +103,7 @@ struct Tools {
     cleaners: [Cleaner; 2],
     /// What they were made for.
     clean: bool,
+    film: bool,
     threads: usize,
 }
 
@@ -143,9 +148,9 @@ fn begin(scene: &Scene, settings: &Settings, bench: Bench, on_news: impl Fn() + 
     });
     let clear = scene.surroundings().backdrop == crate::Backdrop::Clear;
     let (mine, scene, look, threads) = (shared.clone(), scene.clone(), settings.look, settings.threads);
-    let (strength, quick) = (settings.clean, settings.quick);
+    let (strength, quick, film) = (settings.clean, settings.quick, settings.film);
     let work = move || {
-        let work = || work(&mine, &bench, &scene, quality, look, strength, quick, threads, &on_news);
+        let work = || work(&mine, &bench, &scene, quality, look, strength, quick, film, threads, &on_news);
         let result = catch_unwind(AssertUnwindSafe(work)).unwrap_or_else(|panic| Err(Error::Internal(panic_text(panic))));
         let mut state = mine.lock();
         state.cancel = None;
@@ -190,6 +195,7 @@ fn develop(
         clean: None,
         strength,
         srgb: Default::default(),
+        seen: None,
     };
     picture.lit(Light { noisy: light.linear.clone(), clean, strength }, &Developer::new(&look), threads)
 }
@@ -203,14 +209,16 @@ fn work(
     look: Look,
     strength: f64,
     quick: bool,
+    film: bool,
     threads: usize,
     on_news: &(impl Fn() + Send),
 ) -> Result<Picture> {
-    let left = bench.lock().take().filter(|left| left.clean == (strength > 0.0) && left.threads == threads);
+    let left = bench.lock().take().filter(|left| (left.clean, left.film) == (strength > 0.0, film) && left.threads == threads);
     let Tools { mut run, mut cleaners, .. } = left.unwrap_or_else(|| Tools {
-        run: Run::new(false, strength > 0.0, threads),
-        cleaners: [true, false].map(|thorough| Cleaner::new(thorough, threads)),
+        run: if film { Run::film(strength > 0.0, threads) } else { Run::new(false, strength > 0.0, threads) },
+        cleaners: [if film { Cleaner::film(threads) } else { Cleaner::new(true, threads) }, Cleaner::new(false, threads)],
         clean: strength > 0.0,
+        film,
         threads,
     });
     {
@@ -264,9 +272,11 @@ fn work(
         let go_on = || shared.order.load(Ordering::Relaxed) != CANCEL;
         clean = Some(Arc::new(cleaners[quick as usize].clean(&light, &go_on)?.ok_or(Error::Cancelled)?));
     }
+    let seen = light.places.as_ref().zip(run.engine().camera());
+    let seen = seen.map(|(places, camera)| Arc::new(Seen { places: places.clone(), camera }));
     /* Only after a picture that went well: a run that was cancelled or failed is of no more use. */
-    *bench.lock() = Some(Tools { run, cleaners, clean: strength > 0.0, threads });
-    Ok(develop(&light, clean, strength, look, clear, threads))
+    *bench.lock() = Some(Tools { run, cleaners, clean: strength > 0.0, film, threads });
+    Ok(Picture { seen, ..develop(&light, clean, strength, look, clear, threads) })
 }
 
 impl Render {

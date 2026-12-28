@@ -3,7 +3,8 @@ use crate::letters::Pen;
 use crate::reel::{Frame, Plan, posed, tuned};
 use crate::{Set, Settings, Thing, finished, noise, studio};
 use app_doc::pic::{Ground, Pic};
-use render_studio::{Bench, Render};
+use app_doc::reel::Cut;
+use render_studio::{Bench, Render, Steady};
 use rusty_h264_common::YuvFrame;
 use rusty_h264_encoder::{Encoder, EncoderConfig, Preset};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
@@ -126,7 +127,7 @@ fn mp4(stream: &[u8], (w, h): (usize, usize), pictures: usize) -> Result<Vec<u8>
 
 /// How large a film gets, and how many paths of light each point of a picture. It has the shape of the picture.
 pub fn size(pic: &Pic) -> ((u32, u32), u32) {
-    let (long, samples) = if pic.samples > 256 { (1920.0, 64) } else if pic.samples > 64 { (1280.0, 32) } else { (640.0, 16) };
+    let (long, samples) = if pic.samples > 256 { (1920.0, 32) } else if pic.samples > 64 { (1280.0, 16) } else { (640.0, 8) };
     let (w, h) = pic.points();
     let k = (long / f64::from(w.max(h))).min(1.0);
     let even = |v: u32| ((f64::from(v) * k / 2.0).round() as u32 * 2).max(16);
@@ -191,35 +192,40 @@ fn film(o: &Order, state: &Mutex<State>, news: &(impl Fn() + Send + Clone + 'sta
     let mut film = Film::new(w, h)?;
     let mut pen = Pen::new(o.letters.0, o.letters.1);
     // from one picture to the next only a few things change: the rest stays ready
-    let (mut set, bench) = (Set::default(), Bench::default());
-    let look = Settings { width: o.size.0, height: o.size.1, samples: o.samples, noise: noise(o.samples), clean: if pic.clean { 1.0 } else { 0.0 }, look: studio::look(&pic), ..Settings::default() };
-    // the last picture as it was rendered, and the last one of the scene before
-    let (mut was, mut old): (Option<(Frame, Vec<u8>)>, Vec<u8>) = (None, vec![]);
+    let (mut set, bench, mut steady) = (Set::default(), Bench::default(), Steady::default());
+    let look = Settings { width: o.size.0, height: o.size.1, samples: o.samples, noise: noise(o.samples), clean: if pic.clean { 1.0 } else { 0.0 }, film: true, look: studio::look(&pic), ..Settings::default() };
+    // `steady` gives a picture back when the next one comes. Until then these moments of the film wait for it.
+    let mut wait: Vec<Frame> = vec![];
+    // the last picture before the last cut
+    let mut old: Vec<u8> = vec![];
+    let mut lay = |px: &[u8], l: &[Frame], old: &[u8]| -> Result<(), String> { for f in l { let mut px = px.to_vec(); over(&mut px, (w, h), f, old, &mut pen, pic.ground); film.add(&px)?; } Ok(()) };
     for i in 0..o.plan.pictures().min(o.most.max(1)) {
         let f = o.plan.at(i as f64 / f64::from(RATE));
-        let mut px = match was.take() {
-            // nothing has moved
-            Some((q, px)) if (q.stand, &q.places, q.sharp, q.turn) == (f.stand, &f.places, f.sharp, f.turn) => px,
-            before => {
-                if let Some((q, px)) = before && q.scene != f.scene { old = px; }
-                set.turn = f.turn;
-                let scene = set.update(&posed(&o.things, &f), &tuned(&pic, &f), f.stand).map_err(|e| e.to_string())?;
-                let ((tell, told), other) = (std::sync::mpsc::channel(), news.clone());
-                let render = Arc::new(bench.render(scene, &look, move || { let _ = tell.send(()); other(); }).map_err(|e| e.to_string())?);
-                { let mut s = lock(state); if s.stop { render.cancel(); return Err("stopped".into()); } s.render = Some(render.clone()); }
-                while !render.is_finished() { let _ = told.recv_timeout(Duration::from_millis(200)); }
-                finished(&render.picture().ok_or_else(|| render.progress().error.map_or("a picture is missing".into(), |e| e.to_string()))?, &pic)
-            }
-        };
-        was = Some((f.clone(), px.clone()));
-        over(&mut px, (w, h), &f, &old, &mut pen, pic.ground);
-        film.add(&px)?;
+        // behind a cut nothing is where it was
+        if wait.last().is_some_and(|q| q.scene != f.scene) && o.plan.scenes()[f.scene].cut != Cut::On && let Some(px) = std::mem::take(&mut steady).end() {
+            lay(&px, &wait, &old)?;
+            (old, wait) = (px, vec![]);
+        }
+        // the same picture again if nothing has moved
+        if !wait.last().is_some_and(|q| (q.stand, &q.places, q.sharp, q.turn) == (f.stand, &f.places, f.sharp, f.turn)) {
+            set.turn = f.turn;
+            let scene = set.update(&posed(&o.things, &f), &tuned(&pic, &f), f.stand).map_err(|e| e.to_string())?;
+            let ((tell, told), other) = (std::sync::mpsc::channel(), news.clone());
+            let render = Arc::new(bench.render(scene, &look, move || { let _ = tell.send(()); other(); }).map_err(|e| e.to_string())?);
+            { let mut s = lock(state); if s.stop { render.cancel(); return Err("stopped".into()); } s.render = Some(render.clone()); }
+            while !render.is_finished() { let _ = told.recv_timeout(Duration::from_millis(200)); }
+            let picture = render.picture().ok_or_else(|| render.progress().error.map_or("a picture is missing".into(), |e| e.to_string()))?;
+            if let Some(px) = steady.add(&picture, &finished(&picture, &pic)).map_err(|e| e.to_string())? { lay(&px, &wait, &old)?; }
+            wait.clear();
+        }
+        wait.push(f);
         let mut s = lock(state);
         if s.stop { return Err("stopped".into()); }
         (s.render, s.done) = (None, s.done + 1);
         drop(s);
         news();
     }
+    if let Some(px) = steady.end() { lay(&px, &wait, &old)?; }
     film.file()
 }
 /// What lies over a rendered picture: the scene before, the words, and the colour of the ground.
@@ -280,9 +286,9 @@ mod tests {
     fn a_film_has_the_shape_of_the_picture() {
         use app_doc::pic::Size;
         let p = |size, upright, samples| super::size(&Pic { size, upright, samples, ..Pic::default() });
-        assert_eq!(p(Size::Screen, false, 256), ((1280, 720), 32));
-        assert_eq!(p(Size::Screen, true, 1024), ((1080, 1920), 64));
-        assert_eq!(p(Size::Square, false, 64), ((640, 640), 16));
+        assert_eq!(p(Size::Screen, false, 256), ((1280, 720), 16));
+        assert_eq!(p(Size::Screen, true, 1024), ((1080, 1920), 32));
+        assert_eq!(p(Size::Square, false, 64), ((640, 640), 8));
         let ((w, h), _) = p(Size::A4, false, 256);
         assert!(w == 1280 && h % 2 == 0 && (f64::from(w) / f64::from(h) - 3508.0 / 2480.0).abs() < 0.01);
     }

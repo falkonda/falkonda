@@ -10,4 +10,8 @@ description = "The document: parts made of steps, numbers as sums, names of face
 workspace = true
 
 [dependencies]
+app-paper = { path = "../app-paper" }
 app-sketch = { path = "../app-sketch" }
+
+[dev-dependencies]
+kern-math.workspace = true

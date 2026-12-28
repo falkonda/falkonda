@@ -378,6 +378,7 @@ impl App {
         if id == "case" { self.board_dialog(); return; }
         if self.here.is_none() { self.new_part(); }
         self.close_picture();
+        self.close_paper();
         if self.work().is_some_and(|w| w.sketch.is_some()) { self.leave_sketch(true); }
         if let Some(t) = self.tool() { let same = t.id == id && !t.edit; self.leave_tool(!same); if same { return; } }
         self.note_used(id);
@@ -761,6 +762,7 @@ impl App {
     pub fn set_cut(&mut self, f: impl FnOnce(&mut Cutting, kern_math::Aabb3)) { let Some(w) = self.work_mut() else { return }; let b = w.bounds(); f(&mut w.cut, b); w.show_cut(); self.dirty = true; }
     pub fn own_info(&self, k: &str) -> Option<Info> {
         if k.starts_with("pic ") { return self.pic_info(k); }
+        if k.starts_with("paper ") { return self.paper_info(k); }
         let w = self.work()?;
         let b = w.bounds();
         let l = &self.last.letters;
@@ -781,6 +783,7 @@ impl App {
     }
     pub fn own_set(&mut self, k: &str, v: f64) {
         if k.starts_with("pic ") { self.pic_number(k, v); return; }
+        if k.starts_with("paper ") { self.paper_number(k, v); return; }
         match k { "cut" => self.set_cut(|c, _| c.at = v), "tall" => self.write(|l| l.tall = whole(v)), "deep" => self.write(|l| l.h = whole(v)),
             "hole d" => self.last.hole.d = whole(v), "hole seat" => self.last.hole.seat = whole(v), "hole deep" => self.last.hole.deep = whole(v), "hole h" => self.last.hole.h = Some(whole(v)), _ => {}
         }

@@ -195,7 +195,7 @@ impl App {
         }
     }
     /// What was typed stays.
-    fn settle_typed(&mut self, t: &Typing, v: f64) { match &t.n { N::Doc(_) if plain(&t.now) && v >= 0.0 => self.finish_number(&t.n, v), N::Doc(_) => self.settle(), N::Own(k) => if k.starts_with("pic ") { self.settle(); } } }
+    fn settle_typed(&mut self, t: &Typing, v: f64) { match &t.n { N::Doc(_) if plain(&t.now) && v >= 0.0 => self.finish_number(&t.n, v), N::Doc(_) => self.settle(), N::Own(k) => if k.starts_with("pic ") || k.starts_with("paper ") { self.settle(); } } }
 
     /// Typing is over. Unless it was called off, what stands there is taken if it works.
     pub fn typed(&mut self, keep: bool, enter: bool, text: Option<String>) {

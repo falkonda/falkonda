@@ -9,28 +9,42 @@ use app_doc::reel::{Cut, Eye, Move, Pace, Reel, Scene, Style};
 use kern_script::world::{Call, Datum, Given, Refusal, Thing, Words, World};
 use std::sync::LazyLock;
 
-static WORDS: LazyLock<Words> = LazyLock::new(|| Words::new(&[], "
+const SHARED: &str = "
 look(what:body|list,surface:str,color:str=) +none
 light(name:str,power:num=,turn:num=,up:num=,wide:num=,warm:num=) +none
 ground(name:str) +none
 lens(mm:num,deep:num=) +none
-scene(long:num=,view:str|list=,to:str|list=,title:str=,say:str=,apart:num|list=,turn:num=,start:str=,blur:num=,even:bool=) +none
+scene(long:num=,view:str|list=,to:str|list=,title:str=,say:str=,apart:num|list=,turn:num=,start:str=,blur:num|list=,even:bool=) +none
 animate(what:body|list,x:num=,y:num=,z:num=,deg:num=,axis:list=,at:list=,start:num=,end:num=) +none
 hide(*what:body|list) +none
+";
+static WORDS: LazyLock<Words> = LazyLock::new(|| Words::new(&[], Box::leak(format!("{SHARED}
 film(what:body|list,file:str,style:str=,name:str=,size:str|list=,quality:str=) +none
 picture(what:body|list,file:str,view:str|list=,size:str|list=,quality:str=) +none
-"));
+").into_boxed_str())));
+/// In the window the part is there already, and a button makes the file.
+static HERE: LazyLock<Words> = LazyLock::new(|| Words::new(&[], Box::leak(format!("{SHARED}
+film(what:body|list=,file:str=,style:str=,name:str=,size:str|list=,quality:str=) +none
+picture(what:body|list=,file:str=,view:str|list=,size:str|list=,quality:str=) +none
+").into_boxed_str())));
+/// What the words want, for whoever types them.
+pub const HELP: [(&str, &str); 9] = [
+    ("look", "b,\"black anodised\"  a surface"), ("light", "\"studio\"  or box, window, evening, own"), ("ground", "\"dark\"  or white, grey, none"), ("lens", "mm, deep=  how much is sharp"),
+    ("scene", "seconds, view=, to=, apart=, turn=, title=, say="), ("animate", "b, z=20, deg=90, start=, end="), ("hide", "b  in this scene"), ("film", "style=\"launch\"  a ready video"), ("picture", "view=\"low\""),
+];
+/// Whether a line uses one of these words.
+pub fn is_word(line: &str) -> bool { line.trim_start().split_once('(').is_some_and(|(w, _)| HELP.iter().any(|h| h.0 == w.trim_end())) }
 
 /// The views that have a name: turned, tilted, how near, and how soft it gets behind.
 pub const VIEWS: [(&str, [f64; 4]); 9] = [
     ("corner", [-58.0, 24.0, 1.0, 0.0]), ("low", [-52.0, 7.0, 1.0, 0.0]), ("high", [-58.0, 52.0, 1.0, 0.0]), ("front", [-90.0, 6.0, 1.0, 0.0]), ("back", [122.0, 24.0, 1.0, 0.0]),
     ("left", [180.0, 6.0, 1.0, 0.0]), ("right", [0.0, 6.0, 1.0, 0.0]), ("top", [-90.0, 90.0, 1.0, 0.0]), ("near", [-58.0, 20.0, 2.6, 0.5]),
 ];
-const LIGHTS: [(&str, Light); 5] = [("studio", Light::Studio), ("box", Light::Box), ("window", Light::Window), ("evening", Light::Evening), ("own", Light::Own)];
-const GROUNDS: [(&str, Ground); 4] = [("white", Ground::White), ("grey", Ground::Grey), ("dark", Ground::Dark), ("none", Ground::None)];
-const STARTS: [(&str, Cut); 4] = [("cut", Cut::Hard), ("mix", Cut::Mix), ("fade", Cut::Fade), ("on", Cut::On)];
+pub(crate) const LIGHTS: [(&str, Light); 5] = [("studio", Light::Studio), ("box", Light::Box), ("window", Light::Window), ("evening", Light::Evening), ("own", Light::Own)];
+pub(crate) const GROUNDS: [(&str, Ground); 4] = [("white", Ground::White), ("grey", Ground::Grey), ("dark", Ground::Dark), ("none", Ground::None)];
+pub(crate) const STARTS: [(&str, Cut); 4] = [("cut", Cut::Hard), ("mix", Cut::Mix), ("fade", Cut::Fade), ("on", Cut::On)];
 /// Paths of light for each point. A film gets its size by them, too.
-const QUALITIES: [(&str, u32); 3] = [("draft", 64), ("good", 256), ("best", 1024)];
+pub(crate) const QUALITIES: [(&str, u32); 3] = [("draft", 64), ("good", 256), ("best", 1024)];
 
 /// A file that a script wants.
 #[derive(Clone, Debug)]
@@ -47,7 +61,13 @@ pub struct Job {
 
 /// What a script has said so far.
 #[derive(Default)]
-pub struct Studio { pic: Pic, /** Whether the script has chosen the light, and the ground. */ lit: [bool; 2], looks: Vec<(Given, Coat)>, scenes: Vec<Shot>, pub jobs: Vec<Job> }
+pub struct Studio { pic: Pic, /** Whether the script has chosen the light, and the ground. */ lit: [bool; 2], looks: Vec<(Given, Coat)>, scenes: Vec<Shot>, pub jobs: Vec<Job>, /** The words change an open part. */ here: Option<Here> }
+/// What was said to an open part.
+#[derive(Default)]
+struct Here { /** So many scenes were there before. */ old: usize, cast: Option<Vec<Given>>, film: Option<bool>, eye: Option<Eye>, say: String }
+/// What a line makes of the pictures and the film of an open part.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Change { pub pic: Pic, /** A picture from here. */ pub eye: Option<Eye>, /** The scenes are new or different. */ pub scene: bool, pub say: String }
 struct Shot { scene: Scene, moves: Vec<(Given, Move)>, hide: Vec<Given> }
 
 type Said<T> = Result<T, Refusal>;
@@ -83,18 +103,31 @@ pub fn coat(surface: &str, color: Option<&str>) -> Said<Coat> {
     let (want, tints) = (plain(surface), Tint::ALL.map(|t| (t.called(), t)));
     // `red glossy plastic`: the colour may stand in front
     let (first, rest) = want.split_once(' ').map_or((None, &*want), |(a, b)| Tint::ALL.into_iter().find(|t| t.called() == a).map_or((None, &*want), |t| (Some(t), b)));
-    let of = |w: &str| Skin::ALL.into_iter().find(|s| s.says() == w || s.says().split(' ').next() == Some(w) || w == "plastic" && *s == Skin::Matte || w == "aluminium" && *s == Skin::Blasted);
-    let (skin, first) = match (of(&want), of(rest)) { (Some(s), _) => (s, None), (_, Some(s)) if s.plastic() => (s, first), _ => return no(format!("there is no surface \"{surface}\""), format!("use {}", Skin::ALL.map(|s| format!("\"{}\"", s.says())).join(", "))) };
+    let of = |w: &str| Skin::ALL.into_iter().find(|s| plain(s.says()) == w || plain(s.says()).split(' ').next() == Some(w) || w == "plastic" && *s == Skin::Matte || w == "aluminium" && *s == Skin::Blasted || w == "paint" && *s == Skin::Paint || w == "zinc" && *s == Skin::Zinc || w == "wood" && *s == Skin::Oak);
+    let (skin, first) = match (of(&want), of(rest)) { (Some(s), _) => (s, None), (_, Some(s)) if s.tinted() => (s, first), _ => return no(format!("there is no surface \"{surface}\""), format!("use {}", Skin::ALL.map(|s| format!("\"{}\"", s.says())).join(", "))) };
     let tint = match color { Some(c) => Some(one(&tints, "colour", &plain(c))?), None => first };
-    if color.is_some() && !skin.plastic() { return no(format!("{} has its own colour", skin.says()), "only plastic takes color="); }
+    if color.is_some() && !skin.tinted() { return no(format!("{} has its own colour", skin.says()), "only plastic and paint take color="); }
     Ok(Coat { skin, tint: tint.unwrap_or(if skin == Skin::Clear { Tint::White } else { Tint::Orange }) })
 }
 fn eye(d: &Datum, k: &str) -> Said<Eye> {
     let of = |v: [f64; 4]| Eye { turn: v[0], tilt: v[1], zoom: v[2], blur: v[3], look: None };
     if let Datum::Text(s) = d { return one(&VIEWS, "view", s).map(of); }
     let bad = || (format!("{k} is not a view"), format!("{k}=\"corner\" or {k}=[turned,tilted] in degrees, a third number brings it nearer"));
-    let l = nums(d).filter(|l| l.len() == 2 || l.len() == 3).ok_or_else(bad)?;
-    Ok(of([l[0], within(l[1], "tilted", -89.0, 90.0)?, l.get(2).map_or(Ok(1.0), |z| within(*z, "nearer", 0.2, 40.0))?, 0.0]))
+    let l = nums(d).filter(|l| matches!(l.len(), 2 | 3 | 6)).ok_or_else(bad)?;
+    let e = of([l[0], within(l[1], "tilted", -89.0, 90.0)?, l.get(2).map_or(Ok(1.0), |z| within(*z, "nearer", 0.2, 40.0))?, 0.0]);
+    // three more: what is in the middle
+    Ok(Eye { look: l.get(3..6).map(|p| [p[0], p[1], p[2]]), ..e })
+}
+
+/// The size and the quality that a line asks for.
+fn format(c: &mut Call, pic: &mut Pic) -> Said<()> {
+    match c.take("size") {
+        None => {}
+        Some(Datum::Text(s)) => (pic.size, pic.upright) = one(&[("screen", (Size::Screen, false)), ("phone", (Size::Screen, true)), ("square", (Size::Square, false)), ("a4", (Size::A4, false))], "size", &s)?,
+        Some(d) => { let Some([w, h]) = nums(&d).and_then(|l| <[f64; 2]>::try_from(l).ok()) else { return no("size is no size", "size=\"screen\", \"phone\", \"square\", \"a4\" or [width,height]") }; (pic.size, pic.w, pic.h) = (Size::Own, within(w, "width", 16.0, 8192.0)? as u32, within(h, "height", 16.0, 8192.0)? as u32); }
+    }
+    if let Some(q) = text(c, "quality") { pic.samples = one(&QUALITIES, "quality", &q)?; }
+    Ok(())
 }
 
 impl Studio {
@@ -102,18 +135,74 @@ impl Studio {
     /// There are scenes that no film shows.
     pub fn left(&self) -> bool { !self.scenes.is_empty() }
 
+    /// For an open part: the words change `pic`, and `scenes` are those that its film has now.
+    pub fn over(pic: &Pic, scenes: &[Scene]) -> Self {
+        let scenes: Vec<Shot> = scenes.iter().map(|s| Shot { scene: s.clone(), moves: vec![], hide: vec![] }).collect();
+        Self { pic: pic.clone(), here: Some(Here { old: scenes.len(), ..Here::default() }), scenes, ..Self::default() }
+    }
+    fn told(&mut self, say: impl FnOnce() -> String) { if let Some(h) = &mut self.here { h.say = say(); } }
+    /// What came of it. `holds` are the bodies of each variable, `shown` those that can be seen.
+    pub fn change(self, holds: &[(String, Vec<Name>)], shown: &[Name]) -> Said<Change> {
+        let Self { mut pic, looks, scenes, here, .. } = self;
+        let Here { old, cast, film, eye, say } = here.unwrap_or_default();
+        let of = |g: &Given| {
+            let n = g.name.as_deref().unwrap_or_default();
+            holds.iter().find(|h| h.0 == n).map(|h| h.1.clone()).ok_or_else(|| ("this is not a body of the part as it stands".to_string(), format!("name one of {}", holds.iter().map(|h| &*h.0).collect::<Vec<_>>().join(", "))))
+        };
+        for (g, coat) in &looks { for b in of(g)? { pic.bodies.insert(b, *coat); } }
+        if let Some(l) = cast {
+            let l = l.iter().map(of).collect::<Said<Vec<_>>>()?.concat();
+            if shown.iter().any(|b| !l.contains(b)) { return no("here every body that can be seen is in it", "hide the others in the part first, or leave the bodies out of the line"); }
+        }
+        let touched = scenes.len() != old || scenes.iter().any(|s| !s.moves.is_empty() || !s.hide.is_empty());
+        if touched {
+            let mut l = vec![];
+            for s in scenes {
+                let mut n = s.scene;
+                for (g, m) in &s.moves { n.moves.extend(of(g)?.into_iter().map(|body| Move { body, ..*m })); }
+                for g in &s.hide { for b in of(g)? { if !n.hide.contains(&b) { n.hide.push(b); } } }
+                l.push(n);
+            }
+            pic.reel = Reel { style: None, scenes: l, ..pic.reel };
+        }
+        if touched || film == Some(true) { if pic.film == 0 { pic.film = 6; } } else if film == Some(false) { pic.film = 0; }
+        Ok(Change { pic, eye, scene: touched, say })
+    }
+    /// `film` and `picture` for an open part.
+    fn set_up(&mut self, c: &mut Call, film: bool) -> Said<()> {
+        let mut cast = vec![];
+        if let Some(d) = c.take("what") { bodies(d, &mut cast); }
+        if text(c, "name").is_some() { return no("the video takes its name from the part", "give the part another name, or say title= in a scene"); }
+        let style = text(c, "style").map(|s| one(&Style::ALL.map(|s| (s.called(), s)), "style", &s)).transpose()?;
+        if film && let Some(s) = style.or((self.pic.reel == Reel::default()).then_some(Style::Launch)) {
+            self.pic.reel = Reel { style: Some(s), ..Reel::default() };
+            if style.is_some() { self.pic.upright = s == Style::Short; }
+            // light that nobody has chosen gives way to the one that goes with the film
+            if s == Style::Launch && (self.pic.light, self.pic.ground) == (Light::Box, Ground::White) { (self.pic.light, self.pic.ground) = (Light::Studio, Ground::Dark); }
+        }
+        format(c, &mut self.pic)?;
+        let view = c.take("view").map(|d| eye(&d, "view")).transpose()?;
+        if let Some(h) = &mut self.here { (h.film, h.eye) = (Some(film), view); if !cast.is_empty() { h.cast = Some(cast); } }
+        Ok(())
+    }
+
     fn scene(&mut self, c: &mut Call) -> Said<()> {
         let old = self.scenes.last().map(|s| s.scene.to);
         let long = num(c, "long").map_or(Ok(3.0), |v| within(v, "long", 0.25, 120.0))?;
         let view = c.take("view").map(|d| eye(&d, "view")).transpose()?;
         let to = c.take("to").map(|d| eye(&d, "to")).transpose()?;
-        let blur = num(c, "blur").map(|v| within(v, "blur", 0.0, 1.0)).transpose()?;
+        let blur: Option<[f64; 2]> = match c.take("blur") {
+            None => None,
+            Some(Datum::Num(b)) => Some([b, b]),
+            Some(d) => Some(nums(&d).and_then(|l| l.try_into().ok()).ok_or(("blur is one number or two".to_string(), "blur=0.5, or blur=[0,0.5] for the beginning and the end".to_string()))?),
+        };
+        for b in blur.iter().flatten() { within(*b, "blur", 0.0, 1.0)?; }
         let start = text(c, "start").map(|s| one(&STARTS, "start", &s)).transpose()?;
         let first = self.scenes.is_empty();
         if first && start == Some(Cut::On) { return no("the first scene has nothing to go on from", "leave start= out"); }
         let mut from = view.or(old).unwrap_or_default();
         let mut to = to.unwrap_or(from);
-        if let Some(b) = blur { (from.blur, to.blur) = (b, b); }
+        if let Some(b) = blur { [from.blur, to.blur] = b; }
         // without a view of its own it is the same shot
         let cut = start.unwrap_or(if view.is_none() && !first { Cut::On } else { Cut::Hard });
         let apart = match c.take("apart") {
@@ -154,12 +243,7 @@ impl Studio {
         if !plain || !file.to_lowercase().ends_with(&format!(".{end}")) { return no(format!("\"{file}\" is not a name for this file"), format!("such as \"part.{end}\", without a folder")); }
         if self.jobs.iter().any(|j| j.file.eq_ignore_ascii_case(&file)) { return no(format!("{file} is made twice"), "give each file its own name"); }
         let mut pic = self.pic.clone();
-        match c.take("size") {
-            None => {}
-            Some(Datum::Text(s)) => (pic.size, pic.upright) = one(&[("screen", (Size::Screen, false)), ("phone", (Size::Screen, true)), ("square", (Size::Square, false)), ("a4", (Size::A4, false))], "size", &s)?,
-            Some(d) => { let Some([w, h]) = nums(&d).and_then(|l| <[f64; 2]>::try_from(l).ok()) else { return no("size is no size", "size=\"screen\", \"phone\", \"square\", \"a4\" or [width,height]") }; (pic.size, pic.w, pic.h) = (Size::Own, within(w, "width", 16.0, 8192.0)? as u32, within(h, "height", 16.0, 8192.0)? as u32); }
-        }
-        if let Some(q) = text(c, "quality") { pic.samples = one(&QUALITIES, "quality", &q)?; }
+        format(c, &mut pic)?;
         for (g, coat) in &self.looks { if let Some(i) = place(g, &bodies) { pic.bodies.insert(name(i), *coat); } }
         let name = { let s = file[..file.len() - end.len() - 1].replace(['_', '-'], " "); let mut l = s.chars(); l.next().map(|f| f.to_uppercase().chain(l).collect()).unwrap_or_default() };
         Ok(Job { file, bodies, pic, name, view: None })
@@ -195,12 +279,15 @@ impl Studio {
 }
 
 impl World for Studio {
-    fn words(&self) -> &'static Words { &WORDS }
+    fn words(&self) -> &'static Words { if self.here.is_some() { &HERE } else { &WORDS } }
     fn call(&mut self, mut c: Call) -> Result<Datum, Refusal> {
-        match c.word() {
+        let word = c.word();
+        match word {
             "look" => {
                 let (l, surface, color) = (what(&mut c)?, text(&mut c, "surface").unwrap_or_default(), text(&mut c, "color"));
                 let coat = coat(&surface, color.as_deref())?;
+                let says = if coat.skin.tinted() { format!("{} {}", coat.tint.called(), coat.skin.says()) } else { coat.skin.says().into() };
+                self.told(|| format!("{}: {says}", l.iter().map(|g| g.name.as_deref().unwrap_or("it")).collect::<Vec<_>>().join(", ")));
                 self.looks.extend(l.into_iter().map(|g| (g, coat)));
             }
             "light" => {
@@ -225,8 +312,17 @@ impl World for Studio {
                 let Some(s) = self.scenes.last_mut() else { return no("there is no scene yet", "put scene(...) before it") };
                 s.hide.extend(l);
             }
+            "film" | "picture" if self.here.is_some() => self.set_up(&mut c, word == "film")?,
             "film" => self.film(&mut c)?,
             _ => self.picture(&mut c)?,
+        }
+        let n = self.scenes.len();
+        if word != "look" {
+            self.told(|| match word {
+                "light" => "The light is set".into(), "ground" => "The ground is set".into(), "lens" => "The lens is set".into(),
+                "scene" => format!("Scene {n} is there"), "animate" => format!("It moves in scene {n}"), "hide" => format!("Hidden in scene {n}"),
+                "film" => "The video is set. Save video makes the file".into(), _ => "The picture is set. Save picture makes the file".into(),
+            });
         }
         Ok(Datum::None)
     }

@@ -84,6 +84,7 @@ pub fn strip(v: &mut V<'_>) -> El {
     let mut r = row().pad(8.0, 0.0).gap(1.0).kid(name_block(v, w));
     if let Some(s) = &w.sketch { return crate::sketch::view::strip(v, s, r, &tool, &rule); }
     if a.page().is_some() { return super::picture::strip(v, r, &tool, &rule); }
+    if a.paper().is_some() { return super::paper::strip(v, r, &tool, &rule); }
     let open = w.tool.as_ref().map(|t| t.id);
     // what fits, from the most used tool to the least used
     let wide = |v: &mut V<'_>, id: &str| (v.wide(table::tool(id).name, size(13.0)) + 12.0).max(52.0) + 1.0;
@@ -143,13 +144,14 @@ pub fn foot(v: &mut V<'_>) -> El {
         else if let Some(b) = &w.built { text(if w.part.steps.is_empty() { String::new() } else { format!("Rebuilt in {} ms", fmt(b.ms, if b.ms < 100.0 { 1 } else { 0 })) }, small().even()).ink(t.ink3) } else { row() };
     let e = row().pad(14.0, 0.0).gap(16.0).kid(marked(&crate::keys::said(&hint), small(), t.ink3, t.ink2).shrink(1.0));
     // the first page is only about trying the mouse
-    if a.first { e } else { e.kid(gap()).kid(state).kid(text("mm", small()).ink(t.ink3)) }
+    if a.first { e } else { e.kid(gap()).kid(state).maybe(super::paper::foot(a).filter(|_| a.paper().is_some()).map(|s| text(s, small()).ink(t.ink3))).kid(text("mm", small()).ink(t.ink3)) }
 }
 fn hint_line(a: &App, w: &Work) -> String {
     use crate::set::Steer;
     if let Some(s) = w.film.as_ref().and_then(|f| f.step()).and_then(|id| w.part.step(id)) { return format!("**{}**. Click or press a key to stop", s.name); }
     if let Some(s) = &w.sketch { return crate::sketch::view::hint(a, w, s); }
     if a.page().is_some() && a.live.is_none() { return super::picture::hint(a); }
+    if a.paper().is_some() && a.live.is_none() { return super::paper::hint(a); }
     if let Some(l) = &a.live { return if l.moving { "**Pull away** for finer steps, **Esc** puts it back".into() } else { "**Up and down** one step, **Shift** ten, **Alt** a tenth".into() }; }
     if a.held.is_some() { return "**Move away** from the line for finer steps, **Esc** puts it back".into(); }
     if let Some(t) = &w.tool { return match t.id { "case" => "**Point** at a line in the card to see where it is, **click** an opening to give it its own room, **Enter** when done".into(), "hole" => "**Click** where the hole should be, **drag** one to move it, **Alt** for free places, **Enter** when done".into(), "measure" => "**Point** at one thing, then another".into(), "section" => "**Drag the arrow** to move the cut. You can pick, measure and edit inside it".into(), "extrude" if t.step.is_none() => "**Click** a drawn shape, or **press and drag** on a flat face".into(), "sketch" => "**Click** a plane or a flat face, or press **1**, **2**, **3**".into(), _ => format!("{}, **Enter** when done, **Esc** to leave", crate::tools::wants(t.slot)) }; }

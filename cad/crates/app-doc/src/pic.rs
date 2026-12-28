@@ -21,11 +21,13 @@ choice! {
         Raw = "raw", Blasted = "blasted", Brushed = "brushed", Polished = "polished",
         Black = "black", Blue = "blue", Orange = "orange", Natural = "natural",
         Steel = "steel", Oxide = "oxide", Brass = "brass", Copper = "copper",
-        Matte = "matte", Glossy = "glossy", Printed = "printed", Clear = "clear",
+        Bronze = "bronze", Titanium = "titanium", Gold = "gold", Chrome = "chrome", Zinc = "zinc", Iron = "iron",
+        Rubber = "rubber", Glass = "glass", Frosted = "frosted", Oak = "oak", Walnut = "walnut",
+        Matte = "matte", Glossy = "glossy", Printed = "printed", Clear = "clear", /** Under clear lacquer. */ Paint = "paint", Powder = "powder",
     }
 }
 choice! {
-    /// The colour of plastic.
+    /// The colour of plastic and paint.
     #[derive(Copy, Eq, Hash, PartialOrd, Ord)]
     pub enum Tint { White = "white", Grey = "grey", Black = "black", Red = "red", Orange = "orange", Yellow = "yellow", Green = "green", Blue = "blue" }
 }
@@ -35,17 +37,26 @@ choice! {
 }
 
 impl Skin {
-    pub const ALL: [Skin; 16] = [Skin::Raw, Skin::Blasted, Skin::Brushed, Skin::Polished, Skin::Black, Skin::Blue, Skin::Orange, Skin::Natural, Skin::Steel, Skin::Oxide, Skin::Brass, Skin::Copper, Skin::Matte, Skin::Glossy, Skin::Printed, Skin::Clear];
+    pub const ALL: [Skin; 29] = [Skin::Raw, Skin::Blasted, Skin::Brushed, Skin::Polished, Skin::Black, Skin::Blue, Skin::Orange, Skin::Natural, Skin::Steel, Skin::Oxide, Skin::Brass, Skin::Copper, Skin::Bronze, Skin::Titanium, Skin::Gold, Skin::Chrome, Skin::Zinc, Skin::Iron, Skin::Rubber, Skin::Glass, Skin::Frosted, Skin::Oak, Skin::Walnut, Skin::Matte, Skin::Glossy, Skin::Printed, Skin::Clear, Skin::Paint, Skin::Powder];
+    /// The first so many of [`Skin::ALL`] have a colour of their own, all others take one.
+    pub const OWN: usize = 23;
     /// In a sentence, and for a script.
     pub fn says(self) -> &'static str {
         match self {
             Skin::Raw => "raw aluminium", Skin::Blasted => "blasted aluminium", Skin::Brushed => "brushed aluminium", Skin::Polished => "polished aluminium",
             Skin::Black => "black anodised", Skin::Blue => "blue anodised", Skin::Orange => "orange anodised", Skin::Natural => "natural anodised",
             Skin::Steel => "steel", Skin::Oxide => "blackened steel", Skin::Brass => "brass", Skin::Copper => "copper",
+            Skin::Bronze => "bronze", Skin::Titanium => "titanium", Skin::Gold => "gold", Skin::Chrome => "chrome", Skin::Zinc => "zinc-plated steel", Skin::Iron => "cast iron",
+            Skin::Rubber => "rubber", Skin::Glass => "glass", Skin::Frosted => "frosted glass", Skin::Oak => "oak", Skin::Walnut => "walnut",
+            Skin::Paint => "glossy paint", Skin::Powder => "powder coat",
             Skin::Matte => "matte plastic", Skin::Glossy => "glossy plastic", Skin::Printed => "printed plastic", Skin::Clear => "clear plastic",
         }
     }
     pub fn plastic(self) -> bool { matches!(self, Skin::Matte | Skin::Glossy | Skin::Printed | Skin::Clear) }
+    /// It comes in colours.
+    pub fn tinted(self) -> bool { self.plastic() || matches!(self, Skin::Paint | Skin::Powder) }
+    /// Not in the files of the first versions.
+    pub fn newer(self) -> bool { matches!(self, Skin::Bronze | Skin::Titanium | Skin::Gold | Skin::Chrome | Skin::Zinc | Skin::Iron | Skin::Rubber | Skin::Glass | Skin::Frosted | Skin::Oak | Skin::Walnut | Skin::Paint | Skin::Powder) }
     /// It comes out of a bath after milling, and a workshop can keep places out of it.
     pub fn bath(self) -> bool { matches!(self, Skin::Black | Skin::Blue | Skin::Orange | Skin::Natural | Skin::Oxide) }
 }
@@ -98,6 +109,8 @@ record! {
 }
 
 impl Pic {
+    /// Whether a surface is in it that the first versions do not know.
+    pub fn newer(&self) -> bool { self.coat.iter().chain(self.bodies.values()).chain(self.faces.values()).any(|c| c.skin.newer()) }
     /// Width and height in points.
     pub fn points(&self) -> (u32, u32) {
         let (w, h) = match self.size { Size::Screen => (1920, 1080), Size::Square => (1080, 1080), Size::A4 => (3508, 2480), Size::Own => return (self.w.clamp(16, 8192), self.h.clamp(16, 8192)) };

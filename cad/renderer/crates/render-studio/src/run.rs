@@ -13,7 +13,7 @@ use render_session::path_trace::PathTrace;
 use render_session::path_trace_work_cpu::Cancel;
 use render_session::render_scheduler::{RenderScheduler, SchedulerParams};
 
-use crate::engine::{ALBEDO, Engine, NORMAL, Quality};
+use crate::engine::{ALBEDO, Engine, NORMAL, PLACES, Quality};
 use crate::error::{Error, Result};
 use crate::plan::Plan;
 use crate::scene::Scene;
@@ -25,6 +25,7 @@ pub(crate) struct Run {
     /// When the first sample at full size began, less the pauses.
     began: Option<Instant>,
     guides: bool,
+    places: bool,
     /// How coarse the first picture is, if somebody takes the noise out of it.
     clean_coarse: Option<i32>,
 }
@@ -39,6 +40,8 @@ pub(crate) struct Drawn {
     pub coarse: bool,
     /// Only for somebody who takes the noise out.
     pub guides: Option<Guides>,
+    /// Only for a film.
+    pub places: Option<Vec<[f32; 3]>>,
 }
 
 /// Of the surface that each pixel shows, three numbers each. They have noise too.
@@ -65,8 +68,17 @@ impl Run {
             quality: Quality { width: 1, height: 1, samples: 1, noise: 0.0, interactive },
             began: None,
             guides,
+            places: false,
             clean_coarse: None,
         }
+    }
+
+    /// One that also tells where the points of the parts are that one sees. It changes nothing in the pictures.
+    pub fn film(guides: bool, threads: usize) -> Self {
+        let mut run = Run::new(false, guides, threads);
+        run.engine.add_places();
+        run.places = true;
+        run
     }
 
     /// From the next `begin` on, the first picture has one pixel for so many in each direction, one sample, and guides: for
@@ -135,7 +147,8 @@ impl Run {
         let mut light = None;
         let coarse = work.resolution_divider != 1;
         let guides = self.guides && (!coarse || self.clean_coarse.is_some());
-        self.path_trace.render(&kg, work, |path_trace, _| light = Some(read(path_trace, coarse, guides)));
+        let places = self.places;
+        self.path_trace.render(&kg, work, |path_trace, _| light = Some(read(path_trace, coarse, guides, places)));
         Ok(Step::Did(light.transpose()?))
     }
 
@@ -164,7 +177,7 @@ impl Run {
     }
 }
 
-fn read(path_trace: &PathTrace, coarse: bool, guides: bool) -> Result<Drawn> {
+fn read(path_trace: &PathTrace, coarse: bool, guides: bool, places: bool) -> Result<Drawn> {
     let params = path_trace.effective_params();
     let (width, height) = (params.width as usize, params.height as usize);
     let pass = |name: &str, channels: usize| -> Result<Vec<f32>> {
@@ -183,6 +196,7 @@ fn read(path_trace: &PathTrace, coarse: bool, guides: bool) -> Result<Drawn> {
     debug_assert!(params.find_pass_by_name("combined").is_some_and(|pass| pass.type_ == PASS_COMBINED));
     let linear = pass("combined", 4)?.as_chunks::<4>().0.to_vec();
     let guides = if guides { Some(Guides { albedo: pass(ALBEDO, 3)?, normal: pass(NORMAL, 3)? }) } else { None };
+    let places = if places { Some(pass(PLACES, 3)?.as_chunks::<3>().0.to_vec()) } else { None };
     let samples = path_trace.get_num_samples_in_buffer().max(0) as u32;
-    Ok(Drawn { width, height, samples, linear: Arc::new(linear), coarse, guides })
+    Ok(Drawn { width, height, samples, linear: Arc::new(linear), coarse, guides, places })
 }
