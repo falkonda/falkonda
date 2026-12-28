@@ -1,0 +1,14 @@
+outer=box(90,60,35)
+outer.fillet(5,Z)
+cav=box(86,56,40)
+cav.fillet(3,Z)
+cav=cav.at(0,0,2)
+b=outer-cav
+posts=cylinder(3.5,20).at(grid(2,2,72,42),z=2)
+b+=posts
+holes=cylinder(1.4,16).at(grid(2,2,72,42),z=7)
+b-=holes
+cable=box([42,-6,13],[47,6,21])
+b-=cable
+export(b,"part.step")
+b

@@ -1,0 +1,4 @@
+f=poly([6,0],[6,25],[40,60],[38.5,60],[4.5,25],[4.5,0]).revolve()
+print(f.size, f.valid)
+f
+export(f,"part.step")

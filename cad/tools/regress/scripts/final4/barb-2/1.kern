@@ -1,0 +1,9 @@
+hexa=ngon(6,across=14).extrude(8)
+stem=cylinder(4,14).at(z=8)
+body=hexa+stem
+for i in range(3):
+ body+=cone(5,4,6).at(z=22+6*i)
+body-=cylinder(2.5,60).at(z=-10)
+body
+print(body.size, body.box, body.valid)
+export(body,"part.step")

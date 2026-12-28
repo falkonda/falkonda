@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=Falkonda CAD
+GenericName=CAD program
+Comment=Design parts and get them ready to print or make
+Exec=cad-app %f
+Icon=cad-app
+Terminal=false
+StartupNotify=true
+StartupWMClass=cad-app
+Categories=Graphics;Engineering;3DGraphics;
+Keywords=Falkonda;CAD;3D;model;part;sketch;extrude;STEP;Fusion;F3D;F3Z;SolidWorks;SLDPRT;SLDASM;STL;3MF;print;
+MimeType=application/x-cad-app;model/step;application/step;application/x-fusion360-design;application/x-solidworks-part;application/x-solidworks-assembly;

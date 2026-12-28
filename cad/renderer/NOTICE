@@ -1,0 +1,14 @@
+This program is a port of the Cycles renderer to Rust.
+
+Cycles: Copyright 2011-2026 Blender Foundation and the Cycles authors, Apache License 2.0
+https://projects.blender.org/blender/cycles, taken at commit 7c48cb71e997a022595910549ab6c5a8bb6c0e8d
+
+Parts of Cycles come from other authors under BSD-3-Clause, MIT and Zlib licences. Every ported file keeps the
+copyright lines of the file it was ported from and says that it was changed. This project is not made or endorsed by
+the Blender Foundation.
+
+Open Image Denoise 2.5: Copyright Intel Corporation, Apache License 2.0
+https://github.com/RenderKit/oidn
+The files crates/render-denoise/weights/*.tza (the numbers of its trained networks) are taken unchanged from its library
+libOpenImageDenoise_core.so. The program that uses them in crates/render-denoise is written new; how the library
+calculates was taken from what it answers and from its machine code. This project is not made or endorsed by Intel.

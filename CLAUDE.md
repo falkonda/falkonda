@@ -1,0 +1,43 @@
+# Falkonda, both apps in one
+
+One window: circuit boards (the app `falkonda-ecad`) stand as tabs in the CAD app (`falkonda-cad`), so that a board and its
+case shape each other. This repository is public: no personal details in commits, pull requests or files.
+
+## What lies where
+
+| | |
+| --- | --- |
+| `cad/` | An exact copy of the repository falkonda-cad, without `concept/`, `parked/` and `.github/`. **Change nothing in it.** Changes are made there and come in with `cargo xtask cad`. |
+| `ecad-*` | Crates of the public repository falkonda-ecad, by git. `Cargo.lock` says which commit; `cargo xtask ecad` takes the newest. |
+| `NOTICES.txt` | Everybody whose work is in the download. `cargo xtask notices` writes it, `cargo xtask check` says if it is old. |
+| `crates/falkonda` | What joins them. `board.rs`: a board in a tab (`Guest` of the CAD app, on the board app's `Desk`). |
+
+The direction is always board app, CAD app, this one. The CAD app knows only that there can be guests, the board app only
+that it can be inside of something. What both need belongs into one of them, never as a copy into this repository.
+
+## Rules
+
+- What comes in with `cargo xtask cad` becomes public here. Read `git diff --cached cad` for names, folders and private links before you commit it.
+- Rust for everything, scripts too.
+- Nothing that works in one of the two apps may be lost here.
+- A beginner has to find every feature on the screen.
+- `cad/kernel/setup.sh` once after cloning, as for the CAD app itself.
+- Everything that is not about both at once is fixed in the app it belongs to.
+
+## Trying and shipping it
+
+- `falkonda --do "open board.kicad_pcb; click Make a case; wait 500; shot case.png; words"` uses it without a window
+  (`--help` lists the words). `CAD_HOME`, `XDG_STATE_HOME`, `XDG_DATA_HOME` and `XDG_CONFIG_HOME` keep it away from your own settings.
+- The real window works on a screen without a monitor too: Xvfb with a window manager such as openbox, and xdotool for hands and
+  keys. Mistakes with focus, keys, OpenGL and a crash show only there.
+- Started from a menu, one process watches over the one with the window and tries other ways to draw (`ecad_app::start`). In a
+  terminal there is no watching.
+- `cargo xtask package` makes the download, for glibc 2.28 and newer; it needs `zig` and `cargo-zigbuild`. A tag such as v0.3.0 makes
+  GitHub do it and put it into a draft of a release (`release.yml`). `cad-exchange` takes an hour of it; it can be given to the command if nothing it is
+  built from has changed: the kernel, `app-exchange`, `app-engine`, `app-doc`, `app-case`, `app-sketch`, `app-stage`.
+- New versions (`renew.rs`): the releases of this repository, checked, put in place by the installer, and
+  taken back if no window ever shows. The engine is `ecad-renew`, its note is docs/notes/renewing.md in falkonda-ecad; the page is
+  `app::renew` of the CAD app. A release needs the tag `v` and the version of `Cargo.toml`, and the file as `cargo xtask package` names it.
+  To try it: `ECAD_RENEW_FROM` and the example `pretend` there.
+- The installer (`install.rs`) needs no password. It hides the menu entries of the two apps from before and `--remove` brings
+  them back. Settings and projects are those of the two apps, in their own places.

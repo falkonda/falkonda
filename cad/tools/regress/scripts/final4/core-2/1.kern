@@ -1,0 +1,4 @@
+core=box(100,60,20)
+core.draft(5,front or back or left or right)
+core
+export(core,"part.step")

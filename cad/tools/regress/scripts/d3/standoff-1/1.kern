@@ -1,0 +1,6 @@
+h=ngon(6,across=8).extrude(25)
+h-=cylinder(1.6,30).at(z=-2)
+h-=cone(3.5,1.6,1.9).at(z=-1)
+h-=cone(1.6,3.5,1.9).at(z=24.1)
+h
+export(h,"part.step")

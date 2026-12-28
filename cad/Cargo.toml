@@ -1,0 +1,79 @@
+[workspace]
+resolver = "3"
+members = ["crates/*"]
+# All but app-exchange: compiling it takes more than 5 GB of memory. `cargo build -p app-exchange` builds it when it is needed.
+default-members = ["crates/app", "crates/app-board", "crates/app-case", "crates/app-doc", "crates/app-draw", "crates/app-engine", "crates/app-picture", "crates/app-sketch", "crates/app-stage", "crates/app-ui"]
+exclude = [".kernel", "tools", "parked", "renderer"]
+
+# The name of the command and of the package. What people read is `NAME` in crates/app/src/lib.rs.
+[workspace.metadata.app]
+name = "cad-app"
+
+[workspace.package]
+version = "0.0.1"
+edition = "2024"
+license = "GPL-3.0-or-later"
+
+[workspace.lints.rust]
+unsafe_code = "deny"
+
+# The kernel: a library of its own. app-exchange names one crate of it; the others come with PartScript.
+[workspace.dependencies]
+occt-io = { git = "https://github.com/Thrivima-Labs/OCCT-Rust", rev = "9e779b6895b8eb35c9d972f129321c8e85eb113f" }
+
+# PartScript: the language, what connects it to the kernel, and vectors. One revision for all of it. It has to pin the same revision of
+# the kernel as this file, with the same patches: `kernel/README.md`.
+kern-math = { git = "https://github.com/falkonda/PartScript", rev = "2896df5b149a1cdbff88f49415d9eb3095020e7d" }
+kern-occt = { git = "https://github.com/falkonda/PartScript", rev = "2896df5b149a1cdbff88f49415d9eb3095020e7d" }
+kern-script = { git = "https://github.com/falkonda/PartScript", rev = "2896df5b149a1cdbff88f49415d9eb3095020e7d" }
+
+# Falkonda, our program for circuit boards. Only app-board uses it, to read boards and their parts. Its commit stands in Cargo.lock, one for all of it: `cargo update -p ecad-board` takes the newest.
+ecad-board = { git = "https://github.com/falkonda/falkonda-ecad" }
+ecad-compute = { git = "https://github.com/falkonda/falkonda-ecad" }
+ecad-geom = { git = "https://github.com/falkonda/falkonda-ecad" }
+ecad-isolation = { git = "https://github.com/falkonda/falkonda-ecad" }
+ecad-library = { git = "https://github.com/falkonda/falkonda-ecad" }
+ecad-roles = { git = "https://github.com/falkonda/falkonda-ecad" }
+ecad-space = { git = "https://github.com/falkonda/falkonda-ecad" }
+
+# The same revision with changes that are not public yet, put there by kernel/setup.sh.
+# Goes away once the kernel itself has them: see kernel/README.md.
+[patch."https://github.com/Thrivima-Labs/OCCT-Rust"]
+occt-approx = { path = ".kernel/crates/occt-approx" }
+occt-bop = { path = ".kernel/crates/occt-bop" }
+occt-brepbuilder = { path = ".kernel/crates/occt-brepbuilder" }
+occt-brepbuilder2 = { path = ".kernel/crates/occt-brepbuilder2" }
+occt-brepfill = { path = ".kernel/crates/occt-brepfill" }
+occt-check = { path = ".kernel/crates/occt-check" }
+occt-classify = { path = ".kernel/crates/occt-classify" }
+occt-extrema2 = { path = ".kernel/crates/occt-extrema2" }
+occt-fillet = { path = ".kernel/crates/occt-fillet" }
+occt-geom = { path = ".kernel/crates/occt-geom" }
+occt-gp = { path = ".kernel/crates/occt-gp" }
+occt-gprop = { path = ".kernel/crates/occt-gprop" }
+occt-io = { path = ".kernel/crates/occt-io" }
+occt-mesh = { path = ".kernel/crates/occt-mesh" }
+occt-offset = { path = ".kernel/crates/occt-offset" }
+occt-parallel = { path = ".kernel/crates/occt-parallel" }
+occt-prim = { path = ".kernel/crates/occt-prim" }
+occt-topo = { path = ".kernel/crates/occt-topo" }
+
+[profile.release]
+debug = 1
+
+[profile.test]
+opt-level = 2
+
+# The renderer is far too slow without this.
+[profile.dev.package.render-math]
+opt-level = 3
+[profile.dev.package.render-kernel]
+opt-level = 3
+[profile.dev.package.render-scene]
+opt-level = 3
+[profile.dev.package.render-session]
+opt-level = 3
+[profile.dev.package.render-denoise]
+opt-level = 3
+[profile.dev.package.render-studio]
+opt-level = 3

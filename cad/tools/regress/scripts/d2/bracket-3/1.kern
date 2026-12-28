@@ -1,0 +1,8 @@
+base=box([0,-20,0],[60,20,5])
+upright=box([0,-20,0],[5,20,50])
+b=base+upright
+b.fillet(6,Y and concave)
+b.hole(5.5,at=[[25,0,5],[45,0,5]])
+b.hole(5.5,on=left,at=[[0,0,20],[0,0,40]])
+b
+export(b,"part.step")

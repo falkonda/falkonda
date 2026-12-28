@@ -1,0 +1,6 @@
+plate=box(100,60,15)
+pocket=rect(70,35,r=6).extrude(20).at(0,0,5)
+plate-=pocket
+plate.fillet(2,z=5,concave)
+plate
+export(plate,"part.step")

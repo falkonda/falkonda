@@ -1,0 +1,27 @@
+# Upper link
+reach=150  # shoulder to elbow
+thick=20  # plate thickness
+wall=5  # wall around the pockets
+
+def link(l,r1,r2,r):
+ a=r+r1;b=r+r2;x=(a*a-b*b+l*l)/(2*l);y=sqrt(a*a-x*x)
+ p=[x*r1/a,y*r1/a];q=[l+(x-l)*r2/b,y*r2/b]
+ return poly(p,arc([-r1,0],[p[0],-p[1]]),arc([q[0],-q[1]],r=-r),arc([l+r2,0],q),arc(p,r=-r))
+def web(l,r1,r2,r,w,rib,c,h):
+ k=link(l,r1-w,r2-w,r+w).extrude(h)-cylinder(r1+2,h)-cylinder(r2+2,h).at(l)
+ a=r+r1;b=r+r2;x=(a*a-b*b+l*l)/(2*l);y=sqrt(a*a-x*x)-r-w
+ d=l-r1-r2-4
+ for s,e in [[.37,.22],[.63,.78]]:
+  k-=box(rib,99,h).rotate(Z,atan2(d*(s-e),2*y+1)).at(r1+2+d*(s+e)/2,.5)
+ k.fillet(c,Z)
+ return k
+
+o=link(reach,72/2,48/2,300)
+b=o.extrude(thick)
+c=web(reach,72/2,48/2,300,wall,rib=5,c=5,h=16)
+b-=c.at(z=thick-16)
+b.hole(30,at=[0,0],cbore=[35,10],name="shoulder")
+b.hole(18,at=[reach,0],cbore=[22,7],name="elbow")
+b.hole(4.5,at=ring(6,54/2),cbore=[8,4.4],name="bolts")  # M4
+b.fillet(3,c,bottom)
+print(round(b.volume,3),round(b.area,3),b.faces().count if False else len(b.faces()),b.valid)

@@ -1,0 +1,20 @@
+[package]
+name = "app-draw"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+description = "Draws the interface and the 3D stage with the graphics card."
+
+[lints]
+workspace = true
+
+[dependencies]
+app-ui = { path = "../app-ui" }
+bytemuck = "1.25"
+kern-math.workspace = true
+app-stage = { path = "../app-stage" }
+wgpu = { version = "31", default-features = false, features = ["std", "wgsl", "vulkan", "dx12", "metal", "gles"] }
+
+[dev-dependencies]
+png = "0.18"

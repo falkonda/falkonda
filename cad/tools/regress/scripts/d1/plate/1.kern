@@ -1,0 +1,6 @@
+p=rect(120,80,r=10).extrude(8)
+p.chamfer(1,top)
+p.hole(6.6,at=grid(2,2,100,60),cbore=[11,4])
+p-=cylinder(20,10).at(z=-1)
+p
+export(p,"part.step")

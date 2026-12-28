@@ -1,0 +1,142 @@
+//! The part as a script, at the desk: its lines, a number slid in them, and lines typed below that become steps.
+use crate::num::{N, place};
+use crate::script::Answer;
+use crate::walk::Desk;
+use crate::work::Sel;
+use app_doc::At;
+use app_ui::el::key;
+
+impl Desk {
+    /// The text of the script as it stands there.
+    fn script(&self) -> String { self.app().work().unwrap().code.text.as_ref().map_or(String::new(), |s| s.text()) }
+    /// Types a line below the script and gives what it came to.
+    fn line(&mut self, l: &str) -> Answer {
+        assert_eq!(self.s.f.ui.focused(), Some(key("cmd")), "the line has lost the keyboard before {l}");
+        self.go(&format!("type {l}; key Enter"));
+        self.app().work().unwrap().code.told.last().unwrap().is.clone()
+    }
+    /// Clicks into the line.
+    fn into_line(&mut self) -> &mut Self { let m = self.s.f.ui.rect(key("cmd")).expect("the line is there").mid(); self.go(&format!("click {} {}", m.x, m.y)) }
+    #[track_caller]
+    fn good(&mut self, l: &str, says: &str) -> &mut Self { let a = self.line(l); assert_eq!(a, Answer::Good(says.into()), "{l}"); self }
+    #[track_caller]
+    fn bad(&mut self, l: &str, says: &str) -> &mut Self { match self.line(l) { Answer::Bad(e) => assert!(e.contains(says), "{l}: {e}"), a => panic!("{l}: {a:?}") } self }
+}
+
+#[test]
+fn a_part_made_of_typed_lines() {
+    let mut d = Desk::empty("typed");
+    d.go("key Ctrl K; type script; key Enter");
+    assert!(d.app().script && d.says("Script"), "the search does not find it");
+    d.into_line();
+    d.good("b=box(60,40,10)", "New body, b");
+    d.holds(24000.0);
+    assert!(d.script().contains("b=box(60,40,10)"), "{}", d.script());
+    d.good("b.fillet(5,Z)", "4 edges rounded").good("b+=cylinder(d=20,h=8).at(0,0,10)", "Added").good("b.hole(6,at=[0,0],name=\"bore\")", "1 hole").good("wall=3", "New: wall is 3");
+    assert_eq!(d.steps(), ["Block", "Round", "Cylinder", "Bore"]);
+    // the step it made is picked, and its line shines
+    assert!(matches!(d.app().work().unwrap().sel[0].what, Sel::Step(_)));
+    // questions change nothing
+    d.good("b.size", "[60, 40, 18]").good("b.edges(\"bore\",top).count", "1").good("wall*2+1", "7");
+    d.good("b.edges(\"bore\")", "2 edges: 2 circle r 3");
+    assert_eq!(d.app().work().unwrap().sel.len(), 2, "the edges are picked");
+    d.good("dist(b,b)", "0");
+    assert_eq!(d.steps().len(), 4);
+
+    // a mistake says what is wrong, and the line comes back to be put right
+    let v = d.volume();
+    d.bad("b.fillet(40,\"bore\",top)", "does not fit");
+    assert_eq!((d.volume(), d.app().typed.now.as_str()), (v, "b.fillet(40,\"bore\",top)"));
+    // it is picked as a whole, so the next letter replaces it
+    d.good("b.chamfer(1,\"bore\",top)", "1 edge chamfered");
+    d.go("key Up; key Up");
+    assert_eq!(d.app().typed.now, "b.fillet(40,\"bore\",top)");
+    d.go("key Down; key Down");
+    assert_eq!(d.app().typed.now, "");
+    // one step back takes the line away again
+    d.go("key Esc; key Esc; key Ctrl Z");
+    assert_eq!(d.steps().len(), 4);
+}
+
+/// The example in the empty line can be typed as it stands, whatever the part looks like.
+#[test]
+fn the_example_works() {
+    let mut d = Desk::new("example");
+    d.go("sample; wait 1500");
+    d.s.f.app.show_script(true);
+    d.go("wait 500").into_line();
+    let like = |d: &Desk| d.app().work().unwrap().code.like.clone();
+    let (first, v) = (like(&d), d.volume());
+    assert!(first.starts_with("b.hole(3,at=[") && d.says(&format!("Type a line, like {first}")), "{first}");
+    d.good(&first, "1 hole");
+    assert!(d.volume() < v - 10.0);
+    // a small part has no room for the hole, a ball has not even an edge
+    for (part, like_this, says) in [("b=box(4,4,20)", "b.fillet(0.5,top)", "4 edges rounded"), ("b=sphere(d=10)", "b.size", "[10, 10, 10]")] {
+        let mut d = Desk::empty("small");
+        d.s.f.app.show_script(true);
+        d.go("wait 300").into_line();
+        assert_eq!(like(&d), "b=box(40,30,10)");
+        assert!(matches!(d.line(part), Answer::Good(_)));
+        d.go("wait 500");
+        assert_eq!(like(&d), like_this);
+        d.good(like_this, says);
+    }
+}
+
+#[test]
+fn a_line_is_finished_for_you() {
+    let mut d = Desk::new("finish");
+    d.go("sample; wait 1500");
+    d.s.f.app.show_script(true);
+    d.go("wait 500").into_line().go("type b.fi");
+    let next = |d: &Desk| d.app().line_next().iter().map(|n| n.word.clone()).collect::<Vec<_>>();
+    assert_eq!(next(&d), ["b.fillet("]);
+    d.go("key Tab; type 1");
+    assert_eq!(d.app().typed.now, "b.fillet(1");
+    assert!(d.says("radius, which edges"));
+    // the names of the steps are proposed as well
+    d.go("type ,\"elb");
+    assert_eq!(next(&d), ["\"elbow bearing seat\""]);
+    d.go("key Tab; type ,bo");
+    assert_eq!(next(&d), ["bottom", "\"bolt circle\"", "\"chamfer bores\""]);
+    d.go("key Tab");
+    assert_eq!(d.app().typed.now, "b.fillet(1,\"elbow bearing seat\",bottom");
+    // Escape empties the line, and then leaves it
+    d.go("key Esc");
+    assert_eq!((d.app().typed.now.as_str(), d.s.f.ui.typing()), ("", true));
+    d.go("key Esc");
+    assert!(!d.s.f.ui.typing());
+}
+
+#[test]
+fn the_numbers_in_the_script_are_those_of_the_part() {
+    let mut d = Desk::new("slide");
+    d.go("sample; wait 1500");
+    let v = d.volume();
+    d.go("click script; wait 1500");
+    assert!(d.app().script);
+    let s = d.script();
+    for l in ["reach=150", "b=outline.extrude(thick)", "b.hole(30,at=[0,0],cbore=[35,10]"] { assert!(s.contains(l), "{l} is missing in\n{s}"); }
+    // slide the thickness at the top: the part follows, and so does every line that uses it
+    let k = place("code", &N::Doc(At::Param("thick".into())));
+    let m = d.s.f.ui.rect(k).expect("the number is there").mid();
+    d.go(&format!("drag {} {} 39 0; wait 1500", m.x, m.y));
+    assert_eq!(d.param("thick"), 23.0);
+    assert!(d.volume() > v * 1.05 && d.script().contains("thick=23"), "{}", d.script());
+    // a click on a line picks its step, a double click opens it
+    let i = d.app().work().unwrap().code.text.as_ref().unwrap().lines.iter().position(|l| l.text().starts_with("b.hole(18")).unwrap();
+    let r = d.s.f.ui.rect(key(("ln", i))).unwrap();
+    d.go(&format!("click {} {}", r.x + 12.0, r.mid().y));
+    assert_eq!(d.app().work().unwrap().step_picked().map(|id| d.app().work().unwrap().part.step(id).unwrap().name.clone()).as_deref(), Some("Elbow bearing seat"));
+    d.go(&format!("double {} {}", r.x + 12.0, r.mid().y));
+    assert!(d.app().tool().is_some_and(|t| t.id == "hole" && t.edit));
+    d.go("key Esc; key Esc");
+    // a lot of points is folded until it is wanted
+    let (i, l) = d.app().work().unwrap().code.text.as_ref().unwrap().lines.iter().enumerate().find_map(|(i, l)| l.bits.iter().position(|b| matches!(b, app_engine::script::Bit::Long(_))).map(|k| (i, k))).expect("something long");
+    assert!(!d.says("34.32152817"));
+    let m = d.s.f.ui.rect(key(("fold", i, l))).expect("it is folded").mid();
+    d.go(&format!("click {} {}", m.x, m.y));
+    assert!(d.app().work().unwrap().code.wide.contains(&(i, l)));
+    d.go("click script");
+    assert!(!d.app().script && d.says("Parameters"));
+}

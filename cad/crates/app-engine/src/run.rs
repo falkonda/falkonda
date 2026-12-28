@@ -1,0 +1,851 @@
+//! Goes through the steps one after the other. Each takes the bodies as they are, changes them, and leaves behind what
+//! later steps may want to know: its sketch, its plane, the shapes it added or took away.
+mod case;
+
+use crate::fault::{Do, Fault, Mend, Stop, most, no, sentence};
+use crate::knows::{Caps, Knows, Lines, mark};
+use crate::place::{flat, pos};
+use crate::shape::{Shape, chain, chosen, remember, way};
+use crate::store::{Got, Key, Mix};
+use crate::{Built, Did, Done, Engine, Flat, Is, Order, Plan, Solid, Tool};
+use app_doc::names::{Body as Name, Edge, Face};
+use app_doc::steps::{Array, Blend, Chamfer, Combine, Does, Draft, Extrude, File, Fit, Grid, Head, Hole, Key as Which, Loft, Mirror, Move, Num, Outline, Pattern, Plane, Revolve, Ring, Round, Round3, Shell, Simple, Solid as Lump, Split, Sweep, To};
+use app_doc::tables::{SCREWS, USUAL, screw};
+use app_doc::{At, Part, Step, Values};
+use app_sketch::{Piece, Point2, Region};
+use kern_math::{Aabb3, Frame, Transform, Vec3};
+use kern_occt::show::{Sits, faced, features, lies, trace};
+use kern_occt::{Body, Occt};
+use kern_script::Kernel;
+use kern_script::kernel::{BoolOp, Chamfer as Bevel, Ctx, EdgeKind, KResult, Path, Profile, Seg2, Seg3};
+use rayon::prelude::*;
+use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::f64::consts::TAU;
+use std::sync::atomic::Ordering;
+use std::sync::{Arc, Mutex};
+use std::time::Instant;
+
+/// A body that an operation gave.
+#[derive(Clone)]
+pub struct Made { pub body: Body, pub key: Key }
+
+/// What was found under a name, and where it is now.
+#[derive(Clone, Debug)]
+pub enum Found { Face(Face, Face), Edge(Edge, Edge) }
+
+pub struct Run<'a> {
+    pub(crate) eng: &'a Engine,
+    pub(crate) part: &'a Part,
+    how: &'a Order,
+    pub(crate) v: Values,
+    pub bodies: Vec<Solid>,
+    flats: BTreeMap<u32, Arc<Flat>>,
+    pub planes: BTreeMap<u32, Frame>,
+    tools: BTreeMap<u32, Vec<Tool>>,
+    knows: HashMap<u32, Arc<Knows>>,
+    remarks: Mutex<Vec<Fault>>,
+    found: Mutex<Vec<Found>>,
+    pub(crate) did: Did,
+    /// The step in work is left out if it is not at hand already.
+    only_kept: bool,
+}
+
+pub(crate) fn at(id: u32, k: &'static str) -> At { At::Step(id, Which::new(k)) }
+/// A size as it is written: whole numbers without a point.
+pub(crate) fn mm(v: f64) -> String { format!("{} mm", app_doc::sums::number(v)) }
+pub(crate) fn number(n: usize) -> u32 { u32::try_from(n).unwrap_or(u32::MAX) }
+
+impl<'a> Run<'a> {
+    pub fn new(eng: &'a Engine, part: &'a Part, how: &'a Order) -> Self {
+        Self { eng, part, how, v: part.values(), bodies: vec![], flats: BTreeMap::new(), planes: BTreeMap::new(), tools: BTreeMap::new(), knows: HashMap::new(), remarks: Mutex::default(), found: Mutex::default(), did: Did::default(), only_kept: false }
+    }
+
+    /// `None` when it was stopped.
+    pub fn all(mut self) -> Option<Built> {
+        let start = Instant::now();
+        let (mut steps, mut bad) = (vec![], BTreeSet::new());
+        let upto = self.how.upto.unwrap_or(self.part.now).min(self.part.steps.len());
+        for (i, s) in self.part.steps.iter().enumerate() {
+            let t = Instant::now();
+            let is = if i >= upto { Is::Later } else if s.off { Is::Off } else if let Some(w) = s.uses().into_iter().find(|u| bad.contains(u)) { Is::Waits(w) }
+            else {
+                self.how.at.store(s.id, Ordering::Relaxed);
+                self.only_kept = self.how.quick && self.how.hand != s.id && matches!(s.does, Does::Round(_) | Does::Chamfer(_) | Does::Thread(_) | Does::Letters(_));
+                let before = self.bodies.clone();
+                match self.step(s) {
+                    Ok(()) => Is::Fine,
+                    Err(Stop::Cancelled) => return None,
+                    Err(Stop::New) => { self.bodies = before; Is::Skipped }
+                    Err(Stop::Fault(f)) => { self.bodies = before; Is::Fails(*f) }
+                }
+            };
+            if !matches!(is, Is::Fine) { bad.insert(s.id); }
+            let remarks = self.remarks.get_mut().map(std::mem::take).unwrap_or_default();
+            let found = self.found.get_mut().map(std::mem::take).unwrap_or_default();
+            steps.push(Done { id: s.id, is, ms: t.elapsed().as_secs_f64() * 1e3, remarks, bodies: self.bodies.clone(), found, did: std::mem::take(&mut self.did) });
+        }
+        self.how.at.store(0, Ordering::Relaxed);
+        Some(Built { steps, bodies: self.bodies, flats: self.flats, planes: self.planes, tools: self.tools, values: self.v, ms: start.elapsed().as_secs_f64() * 1e3 })
+    }
+
+    // ---- small helpers ----
+    pub fn remark(&self, f: Fault) { if let Ok(mut r) = self.remarks.lock() { r.push(f); } }
+    pub fn found(&self, asked: &Face, is: Face) { if let Ok(mut r) = self.found.lock() { r.push(Found::Face(*asked, is)); } }
+    pub fn found_edge(&self, asked: &Edge, is: Edge) { if let Ok(mut r) = self.found.lock() { r.push(Found::Edge(*asked, is)); } }
+    pub fn flat(&self, s: u32) -> Do<Arc<Flat>> { self.flats.get(&s).cloned().ok_or_else(|| Fault::new("Its sketch is gone").into()) }
+    pub(crate) fn num(&self, n: &Num) -> Do<f64> { self.v.num(n).map_err(|e| Fault::new(e).into()) }
+    /// A size that has to be more than nothing.
+    pub(crate) fn size(&self, id: u32, k: &'static str, n: &Num, usual: f64) -> Do<f64> {
+        let v = self.num(n)?;
+        if v > 1e-6 { return Ok(v); }
+        Err(Fault::new("The size has to be more than zero").fix(format!("Use {}", mm(usual)), Mend::Set(at(id, k), usual)).into())
+    }
+    fn count(&self, id: u32, k: &'static str, n: &Num, least: u32, usual: u32) -> Do<u32> {
+        let v = self.num(n)?.round();
+        if v >= least as f64 && v <= 400.0 { return Ok(v as u32); }
+        Err(Fault::new(format!("The count has to be between {least} and 400")).fix(format!("Use {usual}"), Mend::Set(at(id, k), usual as f64)).into())
+    }
+    pub(crate) fn know(&mut self, f: u32, k: Knows) { self.knows.insert(f, Arc::new(k)); }
+
+    /// Work of the kernel, unless it was done before.
+    pub(crate) fn op(&self, key: Key, f: u32, work: impl FnOnce(&Ctx) -> KResult<Vec<Body>>) -> Do<Vec<Made>> {
+        if self.how.cancel.is_cancelled() { return Err(Stop::Cancelled); }
+        if self.only_kept && !self.eng.store.has(key) { return Err(Stop::New); }
+        let got = self.eng.store.made(key, || {
+            let cx = Ctx::new(f, self.how.cancel.clone());
+            let bodies = work(&cx)?;
+            Ok(Got { bodies, remarks: cx.remarks() })
+        })?;
+        for (r, _) in &got.remarks { self.remark(Fault::new(sentence(r))); }
+        Ok(got.bodies.into_iter().enumerate().map(|(i, body)| Made { body, key: Mix::new("of").key(key).int(number(i)).done() }).collect())
+    }
+    pub(crate) fn one(&self, key: Key, f: u32, work: impl FnOnce(&Ctx) -> KResult<Body>) -> Do<Made> {
+        self.op(key, f, |cx| work(cx).map(|b| vec![b]))?.into_iter().next().ok_or_else(|| Fault::new("Nothing solid comes out of it. Try other numbers").into())
+    }
+    fn solid(&self, id: Name, m: Made) -> Do<Solid> {
+        let faces = self.eng.store.named(m.key, || Ok(lies(&m.body)?.iter().map(|l| {
+            let f = l.from.first().copied().unwrap_or(0);
+            let (step, copy) = self.eng.name(f);
+            Face { step, copy, side: self.knows.get(&f).map_or(app_doc::Side::Piece(0), |k| k.side(l)), near: pos(crate::knows::middle(l)) }
+        }).collect()))?;
+        Ok(Solid { id, body: m.body, key: m.key, faces })
+    }
+    fn bounds(b: &Body) -> Do<Aabb3> { Ok(b.bounds()?) }
+
+    /// How far all bodies reach from a flat place in a direction. In steps, so that a cut through everything stays the
+    /// same when the part only grows a little.
+    fn far(&self, frame: &Frame, dir: Vec3) -> Do<f64> {
+        let mut far = f64::NEG_INFINITY;
+        for s in &self.bodies {
+            let b = Self::bounds(&s.body)?;
+            for i in 0..8 { let p = Vec3::new(if i & 1 == 0 { b.min.x } else { b.max.x }, if i & 2 == 0 { b.min.y } else { b.max.y }, if i & 4 == 0 { b.min.z } else { b.max.z }); far = far.max((p - frame.origin()).dot(dir)); }
+        }
+        Ok(if far < 1e-6 { 0.0 } else { ((far + 1.0) / 10.0).ceil() * 10.0 })
+    }
+
+    // ---- the steps ----
+    fn step(&mut self, s: &Step) -> Do<()> {
+        match &s.does {
+            Does::Sketch(q) => {
+                let frame = self.frame(&q.on)?;
+                let plan = self.eng.plan(&q.draw.0, &self.v)?;
+                let plan = if q.ties.is_empty() { plan } else { self.follow(s.id, &q.ties, &frame, plan)? };
+                self.flats.insert(s.id, Arc::new(Flat { frame, plan }));
+                Ok(())
+            }
+            Does::Plane(p) => self.plane(s, p),
+            Does::Extrude(e) => self.extrude(s, e),
+            Does::Revolve(e) => self.revolve(s, e),
+            Does::Sweep(e) => self.sweep(s, e),
+            Does::Loft(e) => self.loft(s, e),
+            Does::Simple(e) => self.simple(s, e),
+            Does::Solid(e) => self.lump(s, e),
+            Does::Letters(e) => self.write(s, e),
+            Does::Hole(h) => self.hole(s, h),
+            Does::Round(Round { at, r, smooth }) => { let r = self.size(s.id, "r", r, 1.0)?; self.blend_edges(s, at, r, None, *smooth) }
+            Does::Chamfer(Chamfer { at, r, other }) => { let r = self.size(s.id, "r", r, 1.0)?; let o = other.as_ref().map(|o| self.size(s.id, "r2", o, 1.0)).transpose()?; self.blend_edges(s, at, r, Some(o.unwrap_or(r)), false) }
+            Does::Shell(q) => self.shell(s, q),
+            Does::Draft(q) => self.draft(s, q),
+            Does::Thread(q) => self.thread(s, q),
+            Does::Pattern(p) => self.pattern(s, p),
+            Does::Mirror(m) => self.mirror(s, m),
+            Does::Combine(c) => self.combine(s, c),
+            Does::Split(q) => self.split(s, q),
+            Does::Move(m) => self.shift(s, m),
+            Does::File(q) => self.file(s, q),
+            Does::Case(c) => self.case(s, c),
+        }
+    }
+
+    /// The shapes of a sketch that a step works on.
+    fn shapes(&self, id: u32, plan: &Plan, wanted: &[app_doc::steps::Region]) -> Do<Vec<Shape>> {
+        if plan.lines.is_empty() { return no("Its sketch is empty"); }
+        if plan.regions.list.is_empty() { return no(if plan.regions.gaps.is_empty() { "Its sketch has no closed shape" } else { "Its sketch has no closed shape: there is a gap in the outline" }); }
+        let found: Vec<Region> = chosen(&plan.regions, wanted).filter(|f| !f.is_empty()).ok_or_else(|| Fault::new("The shape it was made from is gone").fix("Use the largest shape", Mend::Shapes(id, vec![remember(&plan.regions.list[0])])))?;
+        Ok(found.iter().map(Shape::of).collect())
+    }
+
+    /// From where to where along the normal of `frame` something is pulled.
+    fn reach(&self, id: u32, frame: &Frame, h: &Num, to: &To, flip: bool, how: &Blend) -> Do<(f64, f64)> {
+        let cut = *how == Blend::Cut;
+        if self.bodies.is_empty() && matches!(how, Blend::Cut | Blend::Common) { return Err(Fault::new(if cut { "There is nothing to cut yet" } else { "There is nothing to overlap with yet" }).fix("Raise it", Mend::Result(id, Blend::Join)).into()); }
+        // A cut goes into the material below, everything else rises.
+        let dir = if cut != flip { -1.0 } else { 1.0 };
+        let far = |to: &To| -> Do<(f64, f64)> { Ok(match to {
+            To::Through => { let f = self.far(frame, frame.z() * dir)?; if f == 0.0 { return Err(self.beside(id, cut)); } (0.0, f * dir) }
+            To::Face(f) => {
+                let (b, i) = self.face(f)?;
+                let Sits::Plane { o, n } = lies(&self.bodies[b].body)?[i].sits else { return no("It can only go up to a flat face") };
+                if n.cross(frame.z()).norm() > 1e-6 { return no("The face it goes up to is not parallel to where it starts"); }
+                let z = frame.to_local(o).z;
+                if z.abs() < 1e-6 { return no("It starts on the face it should go up to"); }
+                (0.0, z)
+            }
+            _ => {
+                let v = self.num(h)?;
+                // A height below nothing goes the other way.
+                if v.abs() < 1e-4 { return Err(Fault::new("It has no height yet").fix("Use 5 mm", Mend::Set(at(id, "h"), 5.0)).into()); }
+                match to { To::Both => (-0.5 * v.abs() * dir, 0.5 * v.abs() * dir), To::Two(n) => (-self.num(n)? * dir, v * dir), _ => (0.0, v * dir) }
+            }
+        }) };
+        let (lo, hi) = far(to)?;
+        if (hi - lo).abs() < 1e-4 { return Err(Fault::new("It has no height").fix("Use 5 mm", Mend::Set(at(id, "h"), 5.0)).into()); }
+        Ok((lo, hi))
+    }
+    fn beside(&self, id: u32, cut: bool) -> Stop { Fault::new(if cut { "It cuts nothing: the shape lies beside the part" } else { "There is nothing on this side" }).fix("Other way", Mend::Flip(id)).into() }
+
+    pub(crate) fn caps(shapes: &[Shape]) -> (Lines, Caps) {
+        let mut lines: Vec<(u32, Piece)> = vec![];
+        for (n, p) in shapes.iter().flat_map(Shape::all) { if !lines.iter().any(|l| l == &(*n, *p)) { lines.push((*n, *p)); } }
+        (Arc::new(lines), Arc::new(shapes.iter().map(|s| (s.number(), s.all().map(|p| p.1).collect())).collect()))
+    }
+
+    fn pull(&mut self, s: &Step, frame: &Frame, shapes: &[Shape], (lo, hi): (f64, f64), taper: f64) -> Do<Vec<Made>> {
+        let f = self.eng.own(s.id, 0);
+        let (lines, caps) = Self::caps(shapes);
+        self.know(f, Knows::Pull { frame: *frame, lines, caps, lo, hi });
+        let base = frame.with_origin(frame.origin() + frame.z() * lo);
+        let dir = frame.z() * (hi - lo);
+        shapes.par_iter().map(|q| {
+            let m = self.one(q.mix(Mix::new("pull").frame(&base).vec(dir).int(f)).done(), f, |cx| Occt.extrude(cx, &q.profile(base), dir))?;
+            if taper.abs() < 1e-9 { return Ok(m); }
+            let up = if hi > 0.0 { frame.z() } else { -frame.z() };
+            let Some(rest) = Frame::new(frame.origin(), up, frame.x()) else { return Ok(m) };
+            self.sized(Mix::new("taper").key(m.key).num(taper).done(), f, s.id, "taper", |_| None, |cx| {
+                let walls: Vec<usize> = lies(&m.body)?.iter().enumerate().filter(|(_, l)| !matches!(l.sits, Sits::Plane { n, .. } if n.cross(up).norm() < 1e-6)).map(|l| l.0).collect();
+                Occt.draft(cx, &m.body, &walls, &rest, taper.to_radians())
+            })
+        }).collect()
+    }
+
+    fn extrude(&mut self, s: &Step, e: &Extrude) -> Do<()> {
+        let flat = self.flat(e.of)?;
+        let shapes = self.shapes(s.id, &flat.plan, &e.shapes)?;
+        let span = self.reach(s.id, &flat.frame, &e.h, &e.to, e.flip, &e.result)?;
+        let taper = self.num(&e.taper)?;
+        if taper.abs() > 60.0 { return Err(Fault::new("The draft has to be between -60° and 60°").fix("Use 2°", Mend::Set(at(s.id, "taper"), 2.0)).into()); }
+        let tools = self.pull(s, &flat.frame, &shapes, span, taper)?;
+        self.did = Did { frame: Some(flat.frame), shapes, span: Some(span), ..Did::default() };
+        self.blend(s, tools, &e.result)
+    }
+
+    fn simple(&mut self, s: &Step, e: &Simple) -> Do<()> {
+        let frame = self.frame(&e.on)?;
+        let m = Point2::new(self.num(&e.x)?, self.num(&e.y)?);
+        let shape = match e.shape {
+            Outline::Rect => Shape::rect(m, self.size(s.id, "w", &e.w, 20.0)?, self.size(s.id, "l", &e.l, 12.0)?, self.num(&e.r)?.max(0.0)),
+            Outline::Circle => Shape::circle(m, self.size(s.id, "d", &e.d, 14.0)?),
+            Outline::Slot => Shape::slot(m, self.num(&e.l)?.max(0.0), self.size(s.id, "d", &e.d, 8.0)?),
+        };
+        let span = self.reach(s.id, &frame, &e.h, &e.to, e.flip, &e.result)?;
+        let shapes = vec![shape];
+        let tools = self.pull(s, &frame, &shapes, span, 0.0)?;
+        self.did = Did { frame: Some(frame), shapes, span: Some(span), ..Did::default() };
+        self.blend(s, tools, &e.result)
+    }
+
+    fn revolve(&mut self, s: &Step, e: &Revolve) -> Do<()> {
+        let flat = self.flat(e.of)?;
+        let shapes = self.shapes(s.id, &flat.plan, &e.shapes)?;
+        let z = flat.frame.z();
+        let (o, d) = self.axis(&e.axis, flat.frame.origin())?;
+        if d.dot(z).abs() > 1e-7 || (o - flat.frame.origin()).dot(z).abs() > 1e-5 { return no("The axis has to lie in the sketch"); }
+        let (a, u) = (flat.frame.to_local(o), flat.frame.dir_to_local(d));
+        let side = |p: Point2| u.x * (p.y - a.y) - u.y * (p.x - a.x);
+        let (mut lo, mut hi) = (0.0f64, 0.0f64);
+        for (_, p) in shapes.iter().flat_map(Shape::all) { for q in p.trace(0.0, 1.0) { lo = lo.min(side(q)); hi = hi.max(side(q)); } }
+        if lo < -1e-5 && hi > 1e-5 { return no("The shape crosses the axis it turns around"); }
+        let angle = self.num(&e.angle)?;
+        if angle.abs() < 1e-6 || angle.abs() > 360.0 + 1e-9 { return Err(Fault::new("The angle has to be between 0° and 360°").fix("Use 360°", Mend::Set(at(s.id, "angle"), 360.0)).into()); }
+        self.did = Did { frame: Some(flat.frame), shapes: shapes.clone(), axes: vec![(o, d)], ..Did::default() };
+        let d = if (angle < 0.0) != e.flip { -d } else { d };
+        let w = if angle.abs() > 360.0 - 1e-9 { TAU } else { angle.abs().to_radians() };
+        let f = self.eng.own(s.id, 0);
+        let (lines, caps) = Self::caps(&shapes);
+        self.know(f, Knows::Turn { frame: flat.frame, lines, caps, o, axis: d });
+        let tools = shapes.par_iter().map(|q| self.one(q.mix(Mix::new("turn").frame(&flat.frame).vec(o).vec(d).num(w).int(f)).done(), f, |cx| Occt.revolve(cx, &q.profile(flat.frame), o, d, w))).collect::<Do<Vec<_>>>()?;
+        self.blend(s, tools, &e.result)
+    }
+
+    fn sweep(&mut self, s: &Step, e: &Sweep) -> Do<()> {
+        let flat = self.flat(e.of)?;
+        let shapes = self.shapes(s.id, &flat.plan, &e.shapes)?;
+        let frame = flat.frame;
+        let off = |p: Vec3| frame.to_local(p).z.abs();
+        let path = if e.edges.is_empty() {
+            let by = self.flat(e.along)?;
+            let up = |p: Point2| by.frame.to_world(Vec3::new(p.x, p.y, 0.0));
+            let all: Vec<Piece> = by.plan.lines.iter().filter(|l| e.lines.is_empty() || e.lines.contains(&l.0)).map(|l| l.1).collect();
+            if all.is_empty() { return no("There is no line to go along"); }
+            let Some(row) = chain(&all, |p| off(up(p))) else { return no("The lines it goes along do not form one way") };
+            way(&by.frame, &row)
+        } else {
+            let mut segs = vec![];
+            for q in &e.edges {
+                let (b, i) = self.edge(q)?;
+                let body = &self.bodies[b].body;
+                let p = trace(body, i);
+                let (Some(&a), Some(&z)) = (p.first(), p.last()) else { return no("This edge is gone") };
+                segs.push(match body.edges()?[i].kind { EdgeKind::Line { .. } => Seg3::Line { a, b: z }, EdgeKind::Circle { .. } if a.dist(z) > 1e-6 => Seg3::Arc { a, mid: p[p.len() / 2], b: z }, _ => Seg3::Spline(p) });
+            }
+            // Each goes on where the one before ended.
+            let ends = |s: &Seg3| match s { Seg3::Line { a, b } | Seg3::Arc { a, b, .. } => (*a, *b), Seg3::Spline(p) => (p[0], p[p.len() - 1]), Seg3::Helix { frame, .. } => (frame.origin(), frame.origin()) };
+            let turn = |s: Seg3| match s { Seg3::Line { a, b } => Seg3::Line { a: b, b: a }, Seg3::Arc { a, mid, b } => Seg3::Arc { a: b, mid, b: a }, Seg3::Spline(mut p) => { p.reverse(); Seg3::Spline(p) } h => h };
+            let mut row: Vec<Seg3> = vec![];
+            let mut at: Option<Vec3> = None;
+            while !segs.is_empty() {
+                let d = |s: &Seg3| { let (a, b) = ends(s); match at { Some(p) => (a.dist(p), b.dist(p)), None => (off(a), off(b)) } };
+                let i = (0..segs.len()).min_by(|x, y| { let (p, q) = (d(&segs[*x]), d(&segs[*y])); p.0.min(p.1).total_cmp(&q.0.min(q.1)) }).unwrap_or(0);
+                let (p, q) = d(&segs[i]);
+                if at.is_some() && p.min(q) > 1e-5 { return no("The edges it goes along do not form one way"); }
+                let g = segs.remove(i);
+                let g = if q < p { turn(g) } else { g };
+                at = Some(ends(&g).1);
+                row.push(g);
+            }
+            Path { segs: row }
+        };
+        let (start, dir) = path_end(&path, false);
+        if off(start) > 1e-4 || dir.cross(frame.z()).norm() > 1e-4 { return Err(Fault::new("The way has to begin on the shape and leave it at a right angle").at(start).into()); }
+        let (end, out) = path_end(&path, true);
+        let f = self.eng.own(s.id, 0);
+        let (lines, _) = Self::caps(&shapes);
+        self.know(f, Knows::Way { from: frame, lines, to: (end.dist(start) > 1e-6).then(|| Frame::from_z(end, out)).flatten() });
+        let mix = path.segs.iter().fold(Mix::new("sweep").frame(&frame).int(f), |m, s| match s {
+            Seg3::Line { a, b } => m.text("line").vec(*a).vec(*b), Seg3::Arc { a, mid, b } => m.text("arc").vec(*a).vec(*mid).vec(*b),
+            Seg3::Spline(p) => p.iter().fold(m.text("spline"), |m, p| m.vec(*p)), Seg3::Helix { frame, r, pitch, turns } => m.text("helix").frame(frame).nums([*r, *pitch, *turns]),
+        });
+        let tools = shapes.par_iter().map(|q| self.one(q.mix(mix.clone()).done(), f, |cx| Occt.sweep(cx, &q.profile(frame), &path))).collect::<Do<Vec<_>>>()?;
+        self.did = Did { frame: Some(frame), shapes, way: Some(path), ..Did::default() };
+        self.blend(s, tools, &e.result)
+    }
+
+    fn loft(&mut self, s: &Step, e: &Loft) -> Do<()> {
+        if e.through.len() < 2 { return no("It needs at least two sketches"); }
+        let mut rows = vec![];
+        for id in &e.through {
+            let flat = self.flat(*id)?;
+            let shape = self.shapes(s.id, &flat.plan, &[])?.into_iter().next().ok_or_else(|| Fault::new("Its sketch has no closed shape"))?;
+            rows.push((flat.frame, shape));
+        }
+        let f = self.eng.own(s.id, 0);
+        let (lines, _) = Self::caps(std::slice::from_ref(&rows[0].1));
+        self.know(f, Knows::Way { from: rows[0].0, lines, to: rows.last().map(|r| r.0) });
+        let key = rows.iter().fold(Mix::new("loft").int(e.ruled as u32).int(f), |m, (fr, q)| q.mix(m.frame(fr))).done();
+        let m = self.one(key, f, |cx| Occt.loft(cx, &rows.iter().map(|(fr, q)| q.profile(*fr)).collect::<Vec<_>>(), e.ruled))?;
+        self.did.shapes = rows.into_iter().map(|r| r.1).collect();
+        self.blend(s, vec![m], &e.result)
+    }
+
+    /// Balls, cones and rings.
+    fn lump(&mut self, s: &Step, e: &Lump) -> Do<()> {
+        let frame = self.frame(&e.on)?;
+        self.did.frame = Some(frame);
+        let frame = frame.with_origin(frame.to_world(Vec3::new(self.num(&e.x)?, self.num(&e.y)?, self.num(&e.z)?)));
+        if self.bodies.is_empty() && matches!(e.result, Blend::Cut | Blend::Common) { return Err(Fault::new("There is nothing to cut yet").fix("Raise it", Mend::Result(s.id, Blend::Join)).into()); }
+        let f = self.eng.own(s.id, 0);
+        let d = self.size(s.id, "d", &e.d, 20.0)?;
+        let mix = Mix::new("lump").frame(&frame).num(d).int(f);
+        let m = match e.shape {
+            Round3::Ball => self.one(mix.text("ball").done(), f, |cx| Occt.sphere(cx, &frame, d / 2.0))?,
+            Round3::Cone => {
+                let (d2, h) = (self.num(&e.d2)?.max(0.0), self.size(s.id, "h", &e.h, 20.0)?);
+                if (d - d2).abs() < 1e-6 { self.one(mix.text("cylinder").num(h).done(), f, |cx| Occt.cylinder(cx, &frame, d / 2.0, h))? } else { self.one(mix.text("cone").nums([d2, h]).done(), f, |cx| Occt.cone(cx, &frame, d / 2.0, d2 / 2.0, h))? }
+            }
+            Round3::Ring => {
+                let d2 = self.size(s.id, "d2", &e.d2, 4.0)?;
+                if d2 >= d - 1e-6 { return Err(Fault::new("The ring is thicker than it is wide").fix(format!("Use {}", mm(d / 4.0)), Mend::Set(at(s.id, "d2"), d / 4.0)).into()); }
+                self.one(mix.text("ring").num(d2).done(), f, |cx| Occt.torus(cx, &frame, d / 2.0, d2 / 2.0))?
+            }
+        };
+        self.know_pieces(f, std::slice::from_ref(&m))?;
+        self.blend(s, vec![m], &e.result)
+    }
+    fn know_pieces(&mut self, f: u32, all: &[Made]) -> Do<()> {
+        let mut v = vec![];
+        for m in all { v.extend(lies(&m.body)?.iter().map(|l| (l.sits, crate::knows::middle(l)))); }
+        self.know(f, Knows::Pieces(Arc::new(v)));
+        Ok(())
+    }
+
+    // ---- what becomes of a new shape ----
+    pub(crate) fn blend(&mut self, s: &Step, tools: Vec<Made>, how: &Blend) -> Do<()> {
+        self.tools.entry(s.id).or_default().extend(tools.iter().map(|t| Tool { body: t.body.clone(), key: t.key, how: how.clone() }));
+        if tools.is_empty() { return Ok(()); }
+        let f = self.eng.own(s.id, 0);
+        let boxes = tools.iter().map(|t| Self::bounds(&t.body)).collect::<Do<Vec<_>>>()?;
+        let mut touched = vec![];
+        for (i, b) in self.bodies.iter().enumerate() { let q = Self::bounds(&b.body)?.inflate(1e-6); if boxes.iter().any(|b| q.intersects(b)) { touched.push(i); } }
+        self.did.met.push((how.clone(), touched.iter().map(|i| self.bodies[*i].id).collect()));
+        let mix = |what: &str, m: Mix| tools.iter().fold(m.text(what), |m, t| m.key(t.key)).int(f).done();
+        let news: Vec<&Body> = tools.iter().map(|t| &t.body).collect();
+        match how {
+            Blend::New => { let new = tools.clone(); self.settle(s.id, vec![], new) }
+            Blend::Join => {
+                let old: Vec<&Body> = touched.iter().map(|i| &self.bodies[*i].body).collect();
+                let out = if old.is_empty() && news.len() == 1 { tools.clone() } else {
+                    let key = mix("join", touched.iter().fold(Mix::new("blend"), |m, i| m.key(self.bodies[*i].key)));
+                    self.op(key, f, |cx| if old.is_empty() { Occt.boolean(cx, BoolOp::Union, &news[..1], &news[1..]) } else { Occt.boolean(cx, BoolOp::Union, &old, &news) })?
+                };
+                // Every old body is wholly in one of the new ones, which keeps its name.
+                let (mut left, mut change) = (out.into_iter().map(Some).collect::<Vec<_>>(), vec![]);
+                for i in &touched {
+                    let p = lies(&self.bodies[*i].body)?.iter().find_map(|l| l.rim.first().copied());
+                    let alone = left.len() == 1;
+                    let hit = left.iter().position(|m| m.as_ref().is_some_and(|m| alone || p.is_some_and(|p| Occt.contains(&m.body, p).unwrap_or(false))));
+                    change.push((*i, hit.and_then(|h| left[h].take()).into_iter().collect::<Vec<_>>()));
+                }
+                let new: Vec<Made> = left.into_iter().flatten().collect();
+                if new.is_empty() && !self.changed(&change)? { self.remark(Fault::new("It adds nothing: the shape lies inside the part")); }
+                self.settle(s.id, change, new)
+            }
+            Blend::Cut | Blend::Common => {
+                let op = if *how == Blend::Cut { BoolOp::Difference } else { BoolOp::Intersection };
+                let change = touched.par_iter().map(|i| {
+                    let b = &self.bodies[*i];
+                    let key = mix(if *how == Blend::Cut { "cut" } else { "common" }, Mix::new("blend").key(b.key));
+                    Ok((*i, self.op(key, f, |cx| Occt.boolean(cx, op, &[&b.body], &news))?))
+                }).collect::<Do<Vec<_>>>()?;
+                if change.iter().all(|c| c.1.is_empty()) && !change.is_empty() { return no(if *how == Blend::Cut { "It would cut everything away" } else { "Nothing would be left: they do not overlap" }); }
+                self.check_cut(s, &tools, &change)?;
+                self.settle(s.id, change, vec![])
+            }
+        }
+    }
+
+    /// Whether there is more or less of the bodies than before.
+    fn changed(&self, change: &[(usize, Vec<Made>)]) -> Do<bool> {
+        for (i, out) in change {
+            let was = self.bodies[*i].body.mass()?.volume;
+            let is = out.iter().map(|m| Ok(m.body.mass()?.volume)).sum::<Do<f64>>()?;
+            if (was - is).abs() > 1e-9 * was { return Ok(true); }
+        }
+        Ok(false)
+    }
+
+    /// Whether every tool has cut something, and whether one stopped just before it was through.
+    fn check_cut(&mut self, s: &Step, tools: &[Made], change: &[(usize, Vec<Made>)]) -> Do<()> {
+        // A body that is gone may have taken the marks of a tool with it.
+        if change.iter().any(|c| c.1.is_empty()) { return Ok(()); }
+        let left: BTreeSet<u32> = change.iter().flat_map(|c| &c.1).flat_map(|m| faced(&m.body)).collect();
+        let lost: Vec<usize> = tools.iter().enumerate().filter(|(_, t)| !faced(&t.body).iter().any(|f| left.contains(f))).map(|t| t.0).collect();
+        if lost.len() == tools.len() || !self.changed(change)? { return Err(match s.does { Does::Hole(_) => Fault::new(if tools.len() == 1 { "The hole is beside the part" } else { "The holes are beside the part" }).into(), Does::Letters(_) => Fault::new("The letters lie beside the part").into(), _ => self.beside(s.id, true) }); }
+        let out: Vec<Body> = change.iter().flat_map(|c| &c.1).map(|m| m.body.clone()).collect();
+        let skin = || Occt.skin(&out, &tools.iter().map(|t| &t.body).collect::<Vec<_>>());
+        if let Does::Letters(_) = s.does {
+            // it has said already which ones lie beside the part
+            if change.iter().any(|c| c.1.len() > 1) { self.remark(Fault::new("The letters go right through, and pieces of the part come loose")); } else if let Some((_, t)) = skin() { self.remark(Fault::new(format!("Under the letters the part is only {t} thick"))); }
+            return Ok(());
+        }
+        if let [one] = lost[..] { self.remark(Fault::new(format!("Number {} of {} cuts nothing", one + 1, tools.len()))); } else if !lost.is_empty() { self.remark(Fault::new(format!("{} of {} cut nothing", lost.len(), tools.len()))); }
+        if let Some((_, t)) = skin() { self.remark(Fault::new(format!("It stops {t} before it is through")).fix("Cut all the way", Mend::To(s.id, To::Through))); }
+        Ok(())
+    }
+
+    /// Puts changed bodies in place. The largest piece of a body keeps its name; the others and all new ones are called
+    /// after the step.
+    pub(crate) fn settle(&mut self, id: u32, change: Vec<(usize, Vec<Made>)>, new: Vec<Made>) -> Do<()> {
+        let (mut gone, mut extra) = (vec![], new);
+        for (i, mut out) in change {
+            if out.len() > 1 {
+                let v = out.iter().map(|m| Ok(m.body.mass()?.volume)).collect::<Do<Vec<f64>>>()?;
+                let mut order: Vec<usize> = (0..out.len()).collect();
+                order.sort_by(|a, b| v[*b].total_cmp(&v[*a]));
+                let mut all: Vec<Option<Made>> = out.into_iter().map(Some).collect();
+                out = order.into_iter().filter_map(|i| all[i].take()).collect();
+            }
+            let mut out = out.into_iter();
+            match out.next() { Some(m) => self.bodies[i] = self.solid(self.bodies[i].id, m)?, None => gone.push(i) }
+            extra.extend(out);
+        }
+        let mut n = self.bodies.iter().filter(|b| b.id.step == id).map(|b| b.id.piece + 1).max().unwrap_or(0);
+        for m in extra { let b = self.solid(Name { step: id, piece: n }, m)?; self.bodies.push(b); n += 1; }
+        let mut i = 0..;
+        self.bodies.retain(|_| !gone.contains(&i.next().unwrap_or(0)));
+        Ok(())
+    }
+
+    // ---- holes ----
+    fn hole(&mut self, s: &Step, h: &Hole) -> Do<()> {
+        let frame = self.frame(&h.on)?;
+        self.did.frame = Some(frame);
+        if self.bodies.is_empty() { return no("There is nothing to drill yet"); }
+        if h.spots.is_empty() { return no("Click where the hole should be"); }
+        let known = screw(&h.screw);
+        if known.is_none() && h.fit != Fit::Plain { return no(format!("There is no screw {} in the table, only {}", h.screw, SCREWS.map(|s| s.name).join(", "))); }
+        let Some(q) = known.or_else(|| screw(USUAL)) else { return no("The table of screws is empty") };
+        let d = match h.fit {
+            Fit::Plain => self.size(s.id, "d", &h.d, 8.0)?, Fit::Clear => q.clear, Fit::Thread => q.tap,
+            Fit::Insert => match q.insert { Some(i) => i.0, None => return no(format!("There is no melt-in insert for {} in the table", q.name)) },
+        };
+        let seat = match (&h.head, &h.fit) {
+            // what holds the thread has no head in it
+            (Head::None, _) | (_, Fit::Thread | Fit::Insert) => None,
+            (Head::Sunk, Fit::Plain) => Some((self.num(&h.seat)?, self.size(s.id, "deep", &h.deep, 5.0)?)),
+            (Head::Cone, Fit::Plain) => { let w = self.num(&h.seat)?; Some((w, (w - d) / 2.0)) }
+            (Head::Sunk, _) => Some(q.sunk),
+            (Head::Cone, _) => Some((q.cone, (q.cone - d) / 2.0)),
+        };
+        if let Some((w, _)) = seat && w <= d + 1e-6 { return Err(Fault::new("The seat is not wider than the bore").fix(format!("Bore {}", mm((w * 0.6 * 2.0).round() / 2.0)), Mend::Set(at(s.id, "d"), (w * 0.6 * 2.0).round() / 2.0)).into()); }
+        let deep = match &h.h { Some(n) => self.size(s.id, "h", n, 10.0)?, None => self.far(&frame, -frame.z())? };
+        if deep == 0.0 { return no("The hole is beside the part"); }
+        if let (Fit::Insert, Some((_, least))) = (&h.fit, q.insert) && h.h.is_some() && deep < least - 1e-6 { self.remark(Fault::new(format!("The insert for {} needs a depth of {}", q.name, mm(least))).fix(format!("Use {}", mm(least)), Mend::Set(at(s.id, "h"), least))); }
+        if let Some((_, t)) = seat && t >= deep - 1e-6 { return Err(Fault::new("The seat is deeper than the hole").fix("Drill all the way", Mend::To(s.id, To::Through)).into()); }
+        let mut spots = vec![];
+        for p in &h.spots {
+            let m = Point2::new(self.num(&p.x)?, self.num(&p.y)?);
+            match &h.circle {
+                None => spots.push(m),
+                Some(c) => {
+                    let (n, r, a) = (self.count(s.id, "n", &c.n, 1, 6)?, self.size(s.id, "circle", &c.d, 50.0)? / 2.0, self.num(&c.turn)?.to_radians());
+                    let w = seat.map_or(d, |s| s.0);
+                    if n > 1 && 2.0 * r * (std::f64::consts::PI / n as f64).sin() < w { self.remark(Fault::new(format!("{n} heads do not fit next to each other on ⌀{}", app_doc::sums::number(2.0 * r)))); }
+                    spots.extend((0..n).map(|i| { let t = a + TAU * i as f64 / n as f64; Point2::new(m.x + r * t.cos(), m.y + r * t.sin()) }));
+                }
+            }
+        }
+        let into = -frame.z();
+        let place = |p: Point2| Frame::new(frame.to_world(Vec3::new(p.x, p.y, 0.0)), into, frame.x()).unwrap_or(frame);
+        for (i, p) in spots.iter().enumerate() {
+            let f = self.eng.own(s.id, number(i));
+            self.know(f, Knows::Hole { frame: place(*p), seat: seat.filter(|_| h.head == Head::Sunk), sink: seat.filter(|_| h.head == Head::Cone).map(|s| s.1) });
+        }
+        // Half of the hole, seen from the side: x leads outwards, y into the material.
+        let (r, blind) = (d / 2.0, h.h.is_some());
+        let mut row = vec![(0.0, 0.0)];
+        match (seat, &h.head) { (Some((w, t)), Head::Sunk) => row.extend([(w / 2.0, 0.0), (w / 2.0, t), (r, t)]), (Some((w, t)), _) => row.extend([(w / 2.0, 0.0), (r, t)]), _ => row.push((r, 0.0)) }
+        row.push((r, deep));
+        // A drill has a tip of 118 degrees.
+        row.push((0.0, if blind { deep + r / 59f64.to_radians().tan() } else { deep }));
+        let row: Vec<Point2> = row.into_iter().map(|(x, y)| Point2::new(x, y)).collect();
+        let first = self.eng.own(s.id, 0);
+        let o = place(spots[0]).origin();
+        // its wall is sewn together where the language does it too: a thread that can be cut here can be cut there
+        let x = into.any_perp().unwrap_or(frame.x());
+        let side = Frame::new(o, x.cross(into), x).unwrap_or(frame);
+        let key = Mix::new("hole").frame(&side).nums(row.iter().flat_map(|p| [p.x, p.y])).int(first).done();
+        let one = self.one(key, first, |cx| Occt.revolve(cx, &Profile { frame: side, outer: (0..row.len()).map(|i| Seg2::Line { a: row[i], b: row[(i + 1) % row.len()] }).collect(), holes: vec![] }, o, into, TAU))?;
+        let tools = spots.par_iter().enumerate().map(|(i, p)| {
+            if i == 0 { return Ok(one.clone()); }
+            let (f, by) = (self.eng.own(s.id, number(i)), place(*p).origin() - o);
+            self.one(Mix::new("shift").key(one.key).vec(by).int(f).done(), f, |cx| Occt.transform(cx, &one.body, &Transform::translation(by), &[(first, f)]))
+        }).collect::<Do<Vec<_>>>()?;
+        self.blend(s, tools, &Blend::Cut)?;
+        if h.fit == Fit::Thread { self.did.threads = self.tapped(s, q.name); }
+        Ok(())
+    }
+
+    // ---- edges and walls ----
+    /// Like [`Self::one`], for work whose size may be too large: the kernel then knows what would still work.
+    fn sized(&self, key: Key, f: u32, id: u32, k: &'static str, why: impl Fn(&str) -> Option<String>, work: impl FnOnce(&Ctx) -> KResult<Body>) -> Do<Made> {
+        self.one(key, f, work).map_err(|e| {
+            let Stop::Fault(mut f) = e else { return e };
+            if let Some(e) = self.eng.store.why(key) {
+                if let Some(w) = why(&e.message) { f.why = w; }
+                if let Some(m) = most(&e) { *f = f.clone().fix(format!("Use {}", if matches!(k, "angle" | "taper") { format!("{}°", app_doc::sums::number(m)) } else { mm(m) }), Mend::Set(at(id, k), m)); }
+            }
+            Stop::Fault(f)
+        })
+    }
+
+    fn blend_edges(&mut self, s: &Step, picks: &[app_doc::steps::Pick], r: f64, bevel: Option<f64>, smooth: bool) -> Do<()> {
+        if self.bodies.is_empty() { return no("There is nothing solid yet"); }
+        let found = self.edges(s.id, picks)?;
+        let f = self.eng.own(s.id, 0);
+        let mut marks = vec![];
+        for b in found.keys() {
+            let b = &self.bodies[*b];
+            for (i, e) in b.body.edges()?.iter().enumerate() { let mut n = [&b.faces[e.faces[0]], &b.faces[e.faces[1]]]; n.sort(); marks.push((mark(&n), trace(&b.body, i))); }
+        }
+        self.know(f, Knows::Blend(marks));
+        // With two sizes it counts which side is which: the first is measured on the picked face, else on the one whose name comes first.
+        let two = bevel.is_some_and(|o| o != r);
+        let mine: Vec<(usize, usize)> = if two { picks.iter().filter_map(|p| match p { app_doc::steps::Pick::Face(f) => self.face(f).ok(), _ => None }).collect() } else { vec![] };
+        let side = |b: usize, e: usize| -> KResult<Option<usize>> {
+            if !two { return Ok(None); }
+            let (q, [i, k]) = (&self.bodies[b], self.bodies[b].body.edges()?[e].faces);
+            Ok(Some(match (mine.contains(&(b, i)), mine.contains(&(b, k))) { (true, false) => i, (false, true) => k, _ => if q.faces[k] < q.faces[i] { k } else { i } }))
+        };
+        self.did.on = found.iter().map(|(b, e)| (self.bodies[*b].id, e.clone())).collect();
+        if two { self.did.sides = found.iter().map(|(b, e)| Ok((self.bodies[*b].id, e.iter().filter_map(|e| side(*b, *e).transpose()).collect::<KResult<Vec<_>>>()?))).collect::<KResult<Vec<_>>>()?; }
+        let what = if bevel.is_some() { "chamfer" } else if smooth { "smooth round" } else { "radius" };
+        let change = found.par_iter().map(|(b, edges)| {
+            let q = &self.bodies[*b];
+            let sides = edges.iter().map(|e| side(*b, *e)).collect::<KResult<Vec<_>>>()?;
+            let key = edges.iter().zip(&sides).fold(Mix::new(what).key(q.key).num(r).num(bevel.unwrap_or(0.0)).int(f), |m, (e, s)| { let m = m.int(number(*e)); if let Some(s) = s { m.int(number(*s)) } else { m } }).done();
+            let why = |m: &str| -> Option<String> {
+                if m.contains("already runs along") { return Some(if edges.len() == 1 { "This edge is already rounded by another step".into() } else { "These edges are already rounded by another step".into() }); }
+                if m.contains("does not fit") { return Some(format!("A {what} of {} does not fit here", mm(r))); }
+                None
+            };
+            let m = self.sized(key, f, s.id, "r", why, |cx| match bevel {
+                None => { let e: Vec<(usize, f64)> = edges.iter().map(|e| (*e, r)).collect(); if smooth { Occt.smooth(cx, &q.body, &e) } else { Occt.fillet(cx, &q.body, &e) } }
+                Some(o) => Occt.chamfer(cx, &q.body, &edges.iter().zip(&sides).map(|(e, s)| (*e, Bevel { d1: r, d2: o, face: *s })).collect::<Vec<_>>()),
+            })?;
+            Ok((*b, vec![m]))
+        }).collect::<Do<Vec<_>>>()?;
+        self.settle(s.id, change, vec![])
+    }
+
+    fn shell(&mut self, s: &Step, q: &Shell) -> Do<()> {
+        if self.bodies.is_empty() { return no("There is nothing solid yet"); }
+        let t = self.size(s.id, "t", &q.t, 2.0)?;
+        let mut found = self.faces(s.id, &q.open)?;
+        if q.open.is_empty() { if self.bodies.len() > 1 { return no("Pick a face of the body that should be hollow"); } found.insert(0, vec![]); }
+        let f = self.eng.own(s.id, 0);
+        let mut of = vec![];
+        for b in found.keys() { let b = &self.bodies[*b]; for (l, n) in lies(&b.body)?.iter().zip(b.faces.iter()) { of.push((mark(&[n]), l.clone())); } }
+        self.know(f, Knows::Inside { of: Arc::new(of), t });
+        self.did.on = found.iter().map(|(b, e)| (self.bodies[*b].id, e.clone())).collect();
+        let change = found.par_iter().map(|(b, open)| {
+            let q = &self.bodies[*b];
+            let key = open.iter().fold(Mix::new("shell").key(q.key).num(t).int(f), |m, i| m.int(number(*i))).done();
+            let m = self.sized(key, f, s.id, "t", |m| (m.contains("does not fit") || m.contains("too thick")).then(|| format!("A wall of {} does not fit in here", mm(t))), |cx| Occt.shell(cx, &q.body, open, t))?;
+            Ok((*b, vec![m]))
+        }).collect::<Do<Vec<_>>>()?;
+        self.settle(s.id, change, vec![])
+    }
+
+    fn draft(&mut self, s: &Step, q: &Draft) -> Do<()> {
+        if q.faces.is_empty() { return no("Pick the faces first"); }
+        let angle = self.num(&q.angle)?;
+        if angle.abs() < 1e-9 || angle.abs() > 60.0 { return Err(Fault::new("The angle has to be between 0° and 60°").fix("Use 2°", Mend::Set(at(s.id, "angle"), 2.0)).into()); }
+        let rest = self.frame(&q.from)?;
+        let found = self.faces(s.id, &q.faces)?;
+        self.did = Did { frame: Some(rest), on: found.iter().map(|(b, e)| (self.bodies[*b].id, e.clone())).collect(), ..Did::default() };
+        let f = self.eng.own(s.id, 0);
+        let change = found.par_iter().map(|(b, faces)| {
+            let q = &self.bodies[*b];
+            let key = faces.iter().fold(Mix::new("draft").key(q.key).frame(&rest).num(angle).int(f), |m, i| m.int(number(*i))).done();
+            let m = self.sized(key, f, s.id, "angle", |_| None, |cx| Occt.draft(cx, &q.body, faces, &rest, angle.to_radians()))?;
+            Ok((*b, vec![m]))
+        }).collect::<Do<Vec<_>>>()?;
+        self.settle(s.id, change, vec![])
+    }
+
+    // ---- again and again ----
+    /// Where the copies go; the first one stays where it is.
+    fn places(&self, s: &Step, how: &Array) -> Do<Vec<Transform>> {
+        match how {
+            Array::Ring(Ring { axis, n, turn }) => {
+                let (o, d) = self.axis(axis, Vec3::ZERO)?;
+                let (n, turn) = (self.count(s.id, "n", n, 2, 4)?, self.num(turn)?);
+                if turn.abs() < 1e-6 { return Err(Fault::new("The angle has to be more than zero").fix("Use 360°", Mend::Set(at(s.id, "turn"), 360.0)).into()); }
+                let step = if turn.abs() > 360.0 - 1e-6 { 360f64.copysign(turn) / n as f64 } else { turn / (n - 1) as f64 };
+                (1..n).map(|i| Transform::rotation(o, d, (step * i as f64).to_radians()).ok_or_else(|| Fault::new("There is no axis to turn around").into())).collect()
+            }
+            Array::Grid(Grid { a, n, gap, b, m, gap2 }) => {
+                let (u, v) = (self.axis(a, Vec3::ZERO)?.1, self.axis(b, Vec3::ZERO)?.1);
+                let (n, m) = (self.count(s.id, "n", n, 1, 3)?, self.count(s.id, "m", m, 1, 1)?);
+                let (g, k) = (self.num(gap)?, self.num(gap2)?);
+                if n * m < 2 { return Err(Fault::new("The count has to be at least 2").fix("Use 3", Mend::Set(at(s.id, "n"), 3.0)).into()); }
+                if n > 1 && g.abs() < 1e-6 || m > 1 && k.abs() < 1e-6 { return Err(Fault::new("The copies need some space between them").fix("Use 20 mm", Mend::Set(at(s.id, if n > 1 && g.abs() < 1e-6 { "gap" } else { "gap2" }), 20.0)).into()); }
+                Ok((0..m).flat_map(|j| (0..n).map(move |i| (i, j))).skip(1).map(|(i, j)| Transform::translation(u * (g * i as f64) + v * (k * j as f64))).collect())
+            }
+        }
+    }
+
+    /// Copies of shapes at other places, with names of their own. `from` counts what this step has copied so far.
+    fn copies(&mut self, id: u32, of: &[Made], places: &[Transform], from: &mut u32) -> Do<Vec<Vec<Made>>> {
+        let src: Vec<u32> = of.iter().flat_map(|m| features(&m.body)).collect::<BTreeSet<_>>().into_iter().collect();
+        let mut out = vec![];
+        for t in places {
+            let map: Vec<(u32, u32)> = src.iter().map(|f| { *from += 1; (*f, self.eng.own(id, *from)) }).collect();
+            for (a, b) in &map { if let Some(k) = self.knows.get(a).cloned() { self.know(*b, Knows::Copy { of: k, back: t.inverse() }); } }
+            self.did.copies.extend(map.iter().map(|(a, b)| (*b, *a)));
+            out.push((*t, map));
+        }
+        out.par_iter().map(|(t, map)| of.par_iter().map(|m| {
+            let has = features(&m.body);
+            let map: Vec<(u32, u32)> = map.iter().filter(|p| has.binary_search(&p.0).is_ok()).copied().collect();
+            self.moved(m, t, &map)
+        }).collect()).collect()
+    }
+    fn moved(&self, m: &Made, t: &Transform, map: &[(u32, u32)]) -> Do<Made> {
+        let key = map.iter().fold(Mix::new("move").key(m.key).vec(t.point(Vec3::ZERO)).vec(t.vector(Vec3::X)).vec(t.vector(Vec3::Y)).vec(t.vector(Vec3::Z)), |k, (a, b)| k.int(*a).int(*b)).done();
+        self.one(key, map.first().map_or(0, |p| p.1), |cx| Occt.transform(cx, &m.body, t, map))
+    }
+
+    /// The bodies with these names.
+    fn named(&self, all: &[Name]) -> Do<Vec<usize>> {
+        let mut v = vec![];
+        for b in all { match self.bodies.iter().position(|s| s.id == *b) { Some(i) => if !v.contains(&i) { v.push(i) }, None => return no("The body it works on is gone") } }
+        Ok(v)
+    }
+
+    fn repeat(&mut self, s: &Step, what: &[u32], bodies: &[Name], places: &[Transform], join: bool) -> Do<()> {
+        if what.is_empty() && bodies.is_empty() { return no("Pick what to repeat first"); }
+        let which = self.named(bodies)?;
+        let mut from = 0;
+        for id in what {
+            let Some(tools) = self.tools.get(id).cloned().filter(|t| !t.is_empty()) else { let n = self.part.step(*id).map_or("This step", |s| &s.name); return no(format!("{n} cannot be repeated on its own, only shapes and holes can")) };
+            // In the order they were made, the same kind together.
+            for group in tools.chunk_by(|a, b| a.how == b.how) {
+                let of: Vec<Made> = group.iter().map(|t| Made { body: t.body.clone(), key: t.key }).collect();
+                let all = self.copies(s.id, &of, places, &mut from)?.into_iter().flatten().collect();
+                self.blend(s, all, &group[0].how)?;
+            }
+        }
+        for i in which {
+            let of = Made { body: self.bodies[i].body.clone(), key: self.bodies[i].key };
+            let all: Vec<Made> = self.copies(s.id, std::slice::from_ref(&of), places, &mut from)?.into_iter().flatten().collect();
+            if join {
+                let f = self.eng.own(s.id, 0);
+                let key = all.iter().fold(Mix::new("grow").key(of.key), |m, t| m.key(t.key)).int(f).done();
+                let out = self.op(key, f, |cx| Occt.boolean(cx, BoolOp::Union, &[&of.body], &all.iter().map(|m| &m.body).collect::<Vec<_>>()))?;
+                self.settle(s.id, vec![(i, out)], vec![])?;
+            } else { self.settle(s.id, vec![], all)?; }
+        }
+        Ok(())
+    }
+    fn pattern(&mut self, s: &Step, p: &Pattern) -> Do<()> {
+        let places = self.places(s, &p.how)?;
+        self.did.axes = match &p.how { Array::Ring(r) => vec![self.axis(&r.axis, Vec3::ZERO)?], Array::Grid(g) => vec![self.axis(&g.a, Vec3::ZERO)?, self.axis(&g.b, Vec3::ZERO)?] };
+        self.repeat(s, &p.what, &p.bodies, &places, false)
+    }
+    fn mirror(&mut self, s: &Step, m: &Mirror) -> Do<()> {
+        let f = self.frame(&m.about)?;
+        self.did.frame = Some(f);
+        let t = Transform::mirror(f.origin(), f.z()).ok_or_else(|| Fault::new("There is no plane to mirror at"))?;
+        self.repeat(s, &m.what, &m.bodies, &[t], m.join)
+    }
+
+    // ---- whole bodies ----
+    fn combine(&mut self, s: &Step, c: &Combine) -> Do<()> {
+        let (to, with) = (self.named(&c.to)?, self.named(&c.with)?);
+        let with: Vec<usize> = with.into_iter().filter(|i| !to.contains(i)).collect();
+        if to.is_empty() || with.is_empty() { return no("It needs two bodies"); }
+        let f = self.eng.own(s.id, 0);
+        let op = match c.result { Blend::Cut => BoolOp::Difference, Blend::Common => BoolOp::Intersection, _ => BoolOp::Union };
+        let key = to.iter().chain(&with).fold(Mix::new("combine").text(match op { BoolOp::Union => "join", BoolOp::Difference => "cut", BoolOp::Intersection => "common" }).int(number(to.len())).int(f), |m, i| m.key(self.bodies[*i].key)).done();
+        let (a, b): (Vec<&Body>, Vec<&Body>) = (to.iter().map(|i| &self.bodies[*i].body).collect(), with.iter().map(|i| &self.bodies[*i].body).collect());
+        let out = self.op(key, f, |cx| Occt.boolean(cx, op, &a, &b))?;
+        if out.is_empty() { return no("Nothing would be left"); }
+        let mut change = vec![(to[0], out)];
+        change.extend(to[1..].iter().map(|i| (*i, vec![])));
+        if !c.keep { change.extend(with.iter().map(|i| (*i, vec![]))); }
+        self.settle(s.id, change, vec![])
+    }
+
+    fn split(&mut self, s: &Step, q: &Split) -> Do<()> {
+        let which = if q.bodies.is_empty() { (0..self.bodies.len()).collect() } else { self.named(&q.bodies)? };
+        if which.is_empty() { return no("There is nothing solid yet"); }
+        let by = self.frame(&q.by)?;
+        self.did.frame = Some(by);
+        let f = self.eng.own(s.id, 0);
+        self.know(f, Knows::Slice { n: by.z() });
+        let all = which.par_iter().map(|i| {
+            let b = &self.bodies[*i];
+            let q = Self::bounds(&b.body)?;
+            // A block that covers everything on the upper side.
+            let l = ((q.size().norm() + q.center().dist(by.origin())) * 1.2 / 10.0).ceil() * 10.0 + 10.0;
+            let block = self.one(Mix::new("side").frame(&by).num(l).int(f).done(), f, |cx| Occt.cuboid(cx, &by.with_origin(by.origin() - by.x() * l - by.y() * l), Vec3::new(2.0 * l, 2.0 * l, 2.0 * l)))?;
+            let half = |op: BoolOp, n: &str| self.op(Mix::new(n).key(b.key).key(block.key).int(f).done(), f, |cx| Occt.boolean(cx, op, &[&b.body], &[&block.body]));
+            let (up, down) = rayon::join(|| half(BoolOp::Intersection, "above"), || half(BoolOp::Difference, "below"));
+            Ok((*i, up?, down?))
+        }).collect::<Do<Vec<_>>>()?;
+        if all.iter().all(|a| a.1.is_empty() || a.2.is_empty()) { return no("The plane does not meet the part"); }
+        let change = all.into_iter().filter(|a| q.one || !a.1.is_empty() && !a.2.is_empty()).map(|(i, up, down)| (i, if q.one { if q.flip { down } else { up } } else { up.into_iter().chain(down).collect() })).collect();
+        self.settle(s.id, change, vec![])
+    }
+
+    fn shift(&mut self, s: &Step, m: &Move) -> Do<()> {
+        let which = self.named(&m.bodies)?;
+        if which.is_empty() { return no("Pick a body first"); }
+        let turn = self.num(&m.turn)?;
+        let (o, d) = self.axis(&m.axis, Vec3::ZERO)?;
+        self.did.axes = vec![(o, d)];
+        let t = if turn.abs() > 1e-9 { Transform::rotation(o, d, turn.to_radians()).unwrap_or(Transform::IDENTITY) } else { Transform::IDENTITY };
+        let t = t.then(&Transform::translation(Vec3::new(self.num(&m.x)?, self.num(&m.y)?, self.num(&m.z)?)));
+        if t == Transform::IDENTITY && !m.copy { return Ok(()); }
+        let mut from = 0;
+        let (mut change, mut new) = (vec![], vec![]);
+        for i in which {
+            let of = Made { body: self.bodies[i].body.clone(), key: self.bodies[i].key };
+            if m.copy { new.extend(self.copies(s.id, &[of], &[t], &mut from)?.into_iter().flatten()); continue; }
+            // Its faces are still called after the steps that made them.
+            let map: Vec<(u32, u32)> = features(&of.body).into_iter().map(|f| (f, self.eng.moved(s.id, f))).collect();
+            for (a, b) in &map { if let Some(k) = self.knows.get(a).cloned() { self.know(*b, Knows::Copy { of: k, back: t.inverse() }); } }
+            change.push((i, vec![self.moved(&of, &t, &map)?]));
+        }
+        self.settle(s.id, change, new)
+    }
+
+    fn plane(&mut self, s: &Step, p: &Plane) -> Do<()> {
+        let f = self.frame(&p.from)?;
+        let f = f.with_origin(f.origin() + f.z() * self.num(&p.d)?);
+        let w = self.num(&p.angle)?;
+        let f = if w.abs() < 1e-9 { f } else {
+            let (o, d) = self.axis(&p.about, f.origin())?;
+            let t = Transform::rotation(o, d, w.to_radians()).unwrap_or(Transform::IDENTITY);
+            flat(t.point(f.origin()), t.direction(f.z()))
+        };
+        self.planes.insert(s.id, f);
+        Ok(())
+    }
+
+    fn file(&mut self, s: &Step, q: &File) -> Do<()> {
+        let f = self.eng.own(s.id, 0);
+        let all = self.op(Mix::new("file").text(&q.data).int(f).done(), f, |cx| Occt.read(cx, q.data.as_bytes())).map_err(|e| match e { Stop::Fault(f) => Fault { why: format!("{} cannot be read: {}", q.name, f.why), ..*f }.into(), e => e })?;
+        if all.is_empty() { return no(format!("There is no solid in {}", q.name)); }
+        self.know_pieces(f, &all)?;
+        self.tools.insert(s.id, all.iter().map(|t| Tool { body: t.body.clone(), key: t.key, how: Blend::New }).collect());
+        self.settle(s.id, vec![], all)
+    }
+}
+
+/// Where a way begins or ends, and its direction there.
+fn path_end(p: &Path, last: bool) -> (Vec3, Vec3) {
+    let Some(s) = (if last { p.segs.last() } else { p.segs.first() }) else { return (Vec3::ZERO, Vec3::Z) };
+    let dir = |a: Vec3, b: Vec3| (b - a).normalized().unwrap_or(Vec3::Z);
+    match s {
+        Seg3::Line { a, b } => (if last { *b } else { *a }, dir(*a, *b)),
+        Seg3::Arc { a, mid, b } => {
+            // The tangent stands on the line to the middle of the circle.
+            let (u, v) = (*mid - *a, *b - *a);
+            let n = u.cross(v);
+            let c = *a + (v.cross(n) * u.norm2() + n.cross(u) * v.norm2()) / (-2.0 * n.norm2()).min(-1e-300) * -1.0;
+            let p = if last { *b } else { *a };
+            (p, n.cross(p - c).normalized().unwrap_or(Vec3::Z))
+        }
+        Seg3::Spline(p) => if last { (p[p.len() - 1], dir(p[p.len() - 2], p[p.len() - 1])) } else { (p[0], dir(p[0], p[1])) },
+        Seg3::Helix { frame, .. } => (frame.origin(), frame.z()),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_way_knows_its_ends() {
+        let r = std::f64::consts::FRAC_1_SQRT_2 * 10.0;
+        let arc = Path { segs: vec![Seg3::Arc { a: Vec3::new(10.0, 0.0, 3.0), mid: Vec3::new(r, r, 3.0), b: Vec3::new(0.0, 10.0, 3.0) }] };
+        assert!(path_end(&arc, false).1.dist(Vec3::Y) < 1e-9, "{:?}", path_end(&arc, false));
+        assert!(path_end(&arc, true).1.dist(-Vec3::X) < 1e-9);
+        assert_eq!(path_end(&arc, true).0, Vec3::new(0.0, 10.0, 3.0));
+    }
+
+    #[test]
+    fn sizes_are_written_short() { assert_eq!((mm(5.0), mm(5.25)), ("5 mm".into(), "5.25 mm".into())); }
+}

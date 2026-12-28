@@ -1,0 +1,111 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: setup <setup@localhost>
+Date: Sun, 27 Dec 2026 16:22:08 +0000
+Subject: [PATCH 26/26] Use occt-libm in the newest blends too
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ crates/occt-fillet/src/chfi3d/sphere_grid.rs |  8 ++++----
+ crates/occt-fillet/src/chfi3d/turned_edge.rs | 14 +++++++-------
+ 2 files changed, 11 insertions(+), 11 deletions(-)
+
+diff --git a/crates/occt-fillet/src/chfi3d/sphere_grid.rs b/crates/occt-fillet/src/chfi3d/sphere_grid.rs
+index ebba58e..ac3643d 100644
+--- a/crates/occt-fillet/src/chfi3d/sphere_grid.rs
++++ b/crates/occt-fillet/src/chfi3d/sphere_grid.rs
+@@ -347,12 +347,12 @@ fn best_grid(pieces: &[Face], centre: &Pnt, radius: f64, outline: &[Vec3]) -> Re
+     const AXES: usize = 200;
+     const TURNS: usize = 24;
+     let clear = |v: &Vec3| outline.iter().map(|o| o.dot(v)).fold(f64::NEG_INFINITY, f64::max).clamp(-1., 1.).acos();
+-    let seam = |z: &Vec3, x: &Vec3| -> Vec<Vec3> { (0..=24).map(|i| (-FRAC_PI_2 + PI * i as f64 / 24.).sin_cos()).map(|(s, c)| z.scaled(s).added(&x.scaled(c))).collect() };
++    let seam = |z: &Vec3, x: &Vec3| -> Vec<Vec3> { (0..=24).map(|i| occt_libm::sin_cos(-FRAC_PI_2 + PI * i as f64 / 24.)).map(|(s, c)| z.scaled(s).added(&x.scaled(c))).collect() };
+     let mut found: Vec<(f64, Vec3, Vec3)> = vec![];
+     for i in 0..AXES {
+         // Evenly over half the sphere.
+         let (h, a) = ((i as f64 + 0.5) / AXES as f64, i as f64 * PI * (3. - 5f64.sqrt()));
+-        let z = Vec3::new((1. - h * h).sqrt() * a.cos(), (1. - h * h).sqrt() * a.sin(), h);
++        let z = Vec3::new((1. - h * h).sqrt() * occt_libm::cos(a), (1. - h * h).sqrt() * occt_libm::sin(a), h);
+         let far = clear(&z).min(clear(&z.reversed()));
+         if far < 0.05 {
+             continue;
+@@ -361,7 +361,7 @@ fn best_grid(pieces: &[Face], centre: &Pnt, radius: f64, outline: &[Vec3]) -> Re
+         let x0 = z.crossed(&aside).normalized()?;
+         let y0 = z.crossed(&x0);
+         for k in 0..TURNS {
+-            let (s, c) = (TAU * k as f64 / TURNS as f64).sin_cos();
++            let (s, c) = occt_libm::sin_cos(TAU * k as f64 / TURNS as f64);
+             let x = x0.scaled(c).added(&y0.scaled(s));
+             found.push((seam(&z, &x).iter().map(clear).fold(far, f64::min), z, x));
+         }
+@@ -448,7 +448,7 @@ pub(crate) fn on_grid(edge: &Edge, frame: &Ax3) -> Result<Arc<Curve2d>> {
+                     let q = g * g * (1. + 2. * f) * p0[k] + f * f * (3. - 2. * f) * p1[k] + h * f * g * (g * d0[k] - f * d1[k]);
+                     (q - p[k]).abs()
+                 };
+-                Ok(worst.max(off(0) * p[1].cos()).max(off(1)))
++                Ok(worst.max(off(0) * occt_libm::cos(p[1])).max(off(1)))
+             })?;
+             // Beside a pole the angle turns within a stretch too short for the samples to notice.
+             if stray > FIT || (e[1].0[0] - e[0].0[0]).abs() > 0.35 {
+diff --git a/crates/occt-fillet/src/chfi3d/turned_edge.rs b/crates/occt-fillet/src/chfi3d/turned_edge.rs
+index 0c2deca..68c50a6 100644
+--- a/crates/occt-fillet/src/chfi3d/turned_edge.rs
++++ b/crates/occt-fillet/src/chfi3d/turned_edge.rs
+@@ -82,7 +82,7 @@ impl Profile {
+                 }
+                 let turn = 2. * half.asin();
+                 let v = [e[0] - x, e[1]];
+-                let turned = |a: f64| [x + v[0] * a.cos() - v[1] * a.sin(), v[0] * a.sin() + v[1] * a.cos()];
++                let turned = |a: f64| [x + v[0] * occt_libm::cos(a) - v[1] * occt_libm::sin(a), v[0] * occt_libm::sin(a) + v[1] * occt_libm::cos(a)];
+                 let (p, q) = (turned(turn), turned(-turn));
+                 Ok(if dot(sub(p, e), w) > 0. { p } else { q })
+             }
+@@ -167,7 +167,7 @@ impl Section {
+         }
+         if let Some((c, r)) = self.round {
+             let [a, b] = self.angles();
+-            let (s, k) = (a + t * (b - a)).sin_cos();
++            let (s, k) = occt_libm::sin_cos(a + t * (b - a));
+             return ([c[0] + r * s, c[1] + r * k], [r * k * (b - a), -r * s * (b - a)]);
+         }
+         let w = 2. * self.weight;
+@@ -224,7 +224,7 @@ struct Frame {
+ 
+ impl Frame {
+     fn point(&self, p: P2, angle: f64) -> Pnt {
+-        let (s, c) = angle.sin_cos();
++        let (s, c) = occt_libm::sin_cos(angle);
+         self.centre.translated(&self.n.scaled(p[0])).translated(&self.x.scaled(p[1] * c)).translated(&self.y.scaled(p[1] * s))
+     }
+ 
+@@ -365,7 +365,7 @@ fn build(input: &Shape, edges: &[&Edge], ask: impl Fn(&Face, &Face) -> Result<As
+         span = [start.0, stop.1];
+         ends = [Some(start.2.clone()), Some(stop.3.clone())];
+         if round == 0 {
+-            let (s, c) = (0.5 * (span[0] + span[1])).sin_cos();
++            let (s, c) = occt_libm::sin_cos(0.5 * (span[0] + span[1]));
+             middle = frame.x.scaled(c).added(&frame.y.scaled(s));
+         }
+     }
+@@ -455,8 +455,8 @@ fn build(input: &Shape, edges: &[&Edge], ask: impl Fn(&Face, &Face) -> Result<As
+             }
+             start = false;
+             near = best;
+-            let along = size * (best - phase).cos();
+-            let across = -size * (best - phase).sin();
++            let along = size * occt_libm::cos(best - phase);
++            let across = -size * occt_libm::sin(best - phase);
+             if across.abs() < 1e-9 * size {
+                 return Err(no("the blend only touches the face at its end"));
+             }
+@@ -466,7 +466,7 @@ fn build(input: &Shape, edges: &[&Edge], ask: impl Fn(&Face, &Face) -> Result<As
+         let (mut points, mut speeds, mut on, mut on_speed) = (vec![], vec![], vec![], vec![]);
+         for (t, [angle, turn]) in steps.iter().zip(&cut) {
+             let (p, d) = section.at(*t);
+-            let (s, c) = angle.sin_cos();
++            let (s, c) = occt_libm::sin_cos(*angle);
+             let (radial, around) = (frame.x.scaled(c).added(&frame.y.scaled(s)), frame.y.scaled(c).subtracted(&frame.x.scaled(s)));
+             points.push(frame.point(p, *angle));
+             speeds.push(n.scaled(d[0]).added(&radial.scaled(d[1])).added(&around.scaled(p[1] * turn)));
+-- 
+2.43.0
+

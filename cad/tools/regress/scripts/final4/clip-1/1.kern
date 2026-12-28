@@ -1,0 +1,5 @@
+ring_body=(circle(10)-circle(7)).extrude(10)
+gap=poly([0,0],[30,-30],[30,30]).extrude(20).at(z=-5)
+clip=ring_body-gap
+export(clip,"part.step")
+clip

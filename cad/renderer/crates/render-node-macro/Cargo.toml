@@ -1,0 +1,10 @@
+[package]
+name = "render-node-macro"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "node_define!: takes the place of the C++ macros NODE_DEFINE, SOCKET_* and NODE_SOCKET_API of Cycles."
+
+[lib]
+proc-macro = true

@@ -1,0 +1,5 @@
+k=cylinder(20,15)
+k-=cylinder(3,25).at(ring(12,20),z=-5)
+k-=cylinder(3,11).at(0,0,-1)-box([-5,2,-2],[5,5,12])
+k
+export(k,"part.step")

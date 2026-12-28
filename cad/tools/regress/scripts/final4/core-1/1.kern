@@ -1,0 +1,4 @@
+b=box(100,60,20)
+b.draft(5,not top and not bottom)
+b
+export(b,"part.step")

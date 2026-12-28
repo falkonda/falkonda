@@ -1,0 +1,15 @@
+outer=box(90,60,35)
+outer.fillet(5,Z)
+inner=box([-43,-28,2],[43,28,40])
+inner.fillet(3,Z)
+body=outer-inner
+
+def post():
+ p=cylinder(3.5,20)
+ p.hole(2.8,depth=15)
+ return p
+
+body+=post().at(grid(2,2,72,42),z=2)
+body-=box([40,-6,13],[50,6,21])
+export(body,"part.step")
+body

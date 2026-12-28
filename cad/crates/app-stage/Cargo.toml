@@ -1,0 +1,13 @@
+[package]
+name = "app-stage"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+description = "What stands on the 3D stage: shapes made of triangles, the camera, and finding what lies under the pointer."
+
+[lints]
+workspace = true
+
+[dependencies]
+kern-math.workspace = true

@@ -1,0 +1,34 @@
+[workspace]
+resolver = "3"
+members = [
+  "crates/render-math",
+  "crates/render-kernel",
+  "crates/render-node-macro",
+  "crates/render-scene",
+  "crates/render-denoise",
+  "crates/render-session",
+  "crates/render-cuda",
+  "crates/render-studio",
+]
+
+# For the graphics card: another compiler and another target, see tools/cuda.sh.
+exclude = ["crates/render-cuda-kernel"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+publish = false
+
+[workspace.dependencies]
+render-math = { path = "crates/render-math" }
+render-kernel = { path = "crates/render-kernel" }
+render-node-macro = { path = "crates/render-node-macro" }
+render-scene = { path = "crates/render-scene" }
+render-denoise = { path = "crates/render-denoise", default-features = false }
+render-cuda = { path = "crates/render-cuda" }
+render-session = { path = "crates/render-session" }
+
+[profile.release]
+opt-level = 3
+debug = 1

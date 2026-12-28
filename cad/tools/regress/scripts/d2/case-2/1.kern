@@ -1,0 +1,13 @@
+outer=box(90,60,35).fillet(5,Z)
+inner=box(86,56,34).fillet(3,Z).at(0,0,2)
+case=outer-inner
+
+def post():
+ p=cylinder(3.5,20)
+ p.hole(2.8,depth=15)
+ return p
+
+case+=post().at(grid(2,2,72,42),z=2)
+case-=box([41,-6,13],[50,6,21])
+case
+export(case,"part.step")

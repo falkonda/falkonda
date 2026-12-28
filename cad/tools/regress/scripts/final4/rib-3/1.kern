@@ -1,0 +1,8 @@
+plate=box([-40,-6,0],[40,0,60])
+shelf=box([-40,-50,0],[40,0,6])
+tri=poly([0,0],[-30,0],[0,30]).extrude(5).rotate(Z,90).rotate(Y,90)
+r1=tri.at(25,-6,6)
+r2=tri.at(-30,-6,6)
+b=plate+shelf+r1+r2
+b
+export(b,"part.step")

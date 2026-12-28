@@ -1,0 +1,3 @@
+w=cylinder(d=24,h=2.5)-cylinder(d=13,h=2.5)
+w
+export(w,"part.step")

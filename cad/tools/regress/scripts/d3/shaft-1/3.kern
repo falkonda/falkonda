@@ -1,0 +1,3 @@
+key=slot(24,8).extrude(20).rotate(Y,90)
+key
+key.box

@@ -1,0 +1,9 @@
+a=cylinder(10,30)
+b=cylinder(14,40).at(z=30)
+c=cylinder(10,25).at(z=70)
+s=a+b+c
+s.chamfer(1,top or bottom,outer)
+key=slot(24,8).extrude(10,center=True).rotate(Y,90).at(15,0,50)
+s-=key
+s
+export(s,"part.step")

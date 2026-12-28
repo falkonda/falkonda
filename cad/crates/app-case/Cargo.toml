@@ -1,0 +1,13 @@
+# The sums of a case around a circuit board: how high it is, where its posts stand, which openings the plugs need, what
+# does not fit and what would help. Knows no kernel, no screen and no KiCad.
+[package]
+name = "app-case"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+app-doc = { path = "../app-doc" }

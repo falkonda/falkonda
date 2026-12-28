@@ -1,0 +1,7 @@
+s=cylinder(10,30)+cylinder(14,40).at(z=30)+cylinder(10,25).at(z=70)
+s.chamfer(1,bottom)
+s.chamfer(1,top)
+key=slot(24,8).extrude(10).rotate(X,90).at(0,20,50)
+print(s.volume, key.box, (s-key).volume)
+s-=key
+s

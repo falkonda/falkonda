@@ -1,0 +1,13 @@
+def link(l,r1,r2,r):
+ a=r+r1;b=r+r2;x=(a*a-b*b+l*l)/(2*l);y=sqrt(a*a-x*x)
+ p=[x*r1/a,y*r1/a];q=[l+(x-l)*r2/b,y*r2/b]
+ return poly(p,arc([-r1,0],[p[0],-p[1]]),arc([q[0],-q[1]],r=-r),arc([l+r2,0],q),arc(p,r=-r))
+k=link(150,31,19,305).extrude(16)-cylinder(38,16)-cylinder(26,16).at(150)
+a=336;b=324;x=(a*a-b*b+150*150)/300;y=sqrt(a*a-x*x)-305
+d=150-36-24-4
+for s,e in [[.37,.22],[.63,.78]]:
+ k-=box(5,99,16).rotate(Z,atan2(d*(s-e),2*y+1)).at(38+d*(s+e)/2,.5)
+print(k.edges(Z).count,k.faces(flat).count,k.faces(round).count,k.faces().count)
+k.fillet(5,Z)
+print(k.edges(Z).count,k.faces(flat).count,k.faces(round).count,k.faces().count)
+export(k,"k.step")

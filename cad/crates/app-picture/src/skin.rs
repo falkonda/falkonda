@@ -1,0 +1,88 @@
+//! Surfaces: what is chosen in words, as materials of the renderer.
+use crate::{Stuff, Thing};
+use app_doc::pic::{Coat, Skin, Tint};
+use render_studio::{Material, srgb};
+
+/// The dye of anodised aluminium, and colours of plastic: amounts of light, not of the screen.
+fn dye(s: Skin) -> [f64; 3] {
+    match s { Skin::Black => [0.016, 0.016, 0.018], Skin::Blue => [0.014, 0.085, 0.42], Skin::Orange => [0.80, 0.17, 0.012], _ => [0.66, 0.665, 0.67] }
+}
+pub fn tint(t: Tint) -> [f64; 3] {
+    match t {
+        Tint::White => [0.80, 0.80, 0.78], Tint::Grey => [0.24, 0.25, 0.26], Tint::Black => [0.018, 0.018, 0.02], Tint::Red => [0.52, 0.022, 0.018],
+        Tint::Orange => [0.82, 0.17, 0.012], Tint::Yellow => [0.80, 0.50, 0.015], Tint::Green => [0.028, 0.27, 0.10], Tint::Blue => [0.018, 0.085, 0.44],
+    }
+}
+
+/// What depends on the shape of a body: which way it is brushed, and how much its edges are broken.
+pub struct Look { along: [f64; 3], edge: f64 }
+
+impl Look {
+    pub fn of(t: &Thing) -> Self {
+        let b = t.shape.bounds();
+        let s = [0, 1, 2].map(|i| b.max[i] - b.min[i]);
+        let long = (0..3).fold(0, |a, i| if s[i] > s[a] * 1.001 { i } else { a });
+        let mut along = [0.0; 3];
+        along[long] = 1.0;
+        // a workshop breaks every edge; more than a glint would show on small parts
+        Self { along, edge: if t.name.is_some() { (b.radius() * 0.004).clamp(0.01, 0.25) } else { 0.0 } }
+    }
+
+    pub fn coat(&self, c: Coat) -> Material {
+        let color = tint(c.tint);
+        match c.skin {
+            Skin::Raw => Material::aluminium(),
+            Skin::Blasted => Material::aluminium_blasted(),
+            Skin::Brushed => Material::aluminium().brushed_along(self.along),
+            Skin::Polished => Material { roughness: 0.045, brushed: None, ..Material::aluminium() },
+            s @ (Skin::Black | Skin::Blue | Skin::Orange | Skin::Natural) => Material::aluminium_anodised(dye(s)),
+            Skin::Steel => Material::steel(),
+            Skin::Oxide => Material::steel_black(),
+            Skin::Brass => Material::brass(),
+            Skin::Copper => Material::copper(),
+            Skin::Matte => Material::plastic_textured(color),
+            Skin::Glossy => Material::plastic_glossy(color),
+            Skin::Printed => Material::plastic_printed(color),
+            Skin::Clear => Material::acrylic(clear(c.tint)),
+        }
+        .with_rounded_edges(if c.skin == Skin::Clear { 0.0 } else { self.edge })
+    }
+
+    /// What comes to light where the bath was kept away.
+    pub fn under(&self, c: Coat) -> Material { self.coat(if c.skin == Skin::Oxide { Skin::Steel } else { Skin::Raw }.into()) }
+
+    pub fn stuff(&self, s: Stuff) -> Material {
+        let light = |c: [f32; 3]| { let [r, g, b] = c.map(|v| (v.clamp(0.0, 1.0) * 255.0).round() as u8); srgb(r, g, b) };
+        match s {
+            Stuff::Coat(c) => self.coat(c),
+            Stuff::Paint(c) => Material::plastic_textured(light(c)).with_rounded_edges(self.edge),
+            Stuff::Plain(c, metal, rough) => Material { color: light(c), metal: f64::from(metal), roughness: f64::from(rough), ..Material::default() },
+        }
+    }
+}
+
+/// Clear plastic lets most of the light through, so its colour is a weaker one.
+fn clear(t: Tint) -> [f64; 3] {
+    match t {
+        Tint::White => [0.97, 0.98, 0.98], Tint::Grey => [0.60, 0.61, 0.62], Tint::Black => [0.16, 0.16, 0.17], Tint::Red => [0.86, 0.12, 0.10],
+        Tint::Orange => [0.95, 0.42, 0.07], Tint::Yellow => [0.96, 0.80, 0.13], Tint::Green => [0.18, 0.74, 0.38], Tint::Blue => [0.14, 0.38, 0.88],
+    }
+}
+
+/// The surfaces that have a ball in the sheet of the window, in its order: `examples/balls.rs` draws it.
+pub static BALLS: [Coat; 44] = {
+    let mut l = [Coat { skin: Skin::Raw, tint: Tint::Orange }; 44];
+    let mut i = 0;
+    while i < 12 { l[i].skin = Skin::ALL[i]; i += 1; }
+    while i < 44 { l[i] = Coat { skin: Skin::ALL[12 + (i - 12) / 8], tint: Tint::ALL[(i - 12) % 8] }; i += 1; }
+    l
+};
+/// Which ball stands for a surface.
+pub fn ball(c: Coat) -> usize { let s = Skin::ALL.iter().position(|s| *s == c.skin).unwrap_or(0); if s < 12 { s } else { 12 + (s - 12) * 8 + Tint::ALL.iter().position(|t| *t == c.tint).unwrap_or(0) } }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn every_ball_stands_for_its_surface() { for (i, c) in BALLS.iter().enumerate() { assert_eq!(ball(*c), i, "{c:?}"); } }
+}

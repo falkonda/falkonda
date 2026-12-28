@@ -1,0 +1,3 @@
+pulley=poly([7,0],[30,0],[30,3],[20,7],[20,13],[30,17],[30,20],[7,20],[6,19],[6,1]).revolve()
+pulley
+export(pulley,"part.step")

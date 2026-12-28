@@ -1,0 +1,7 @@
+body=ngon(6,across=8).extrude(25)
+bore=cylinder(1.6,25)
+body-=bore
+body-=cone(3.0,1.6,1.4).at(0,0,-0.5)
+body-=cone(1.6,3.0,1.4).at(0,0,23.6)
+export(body,"part.step")
+body

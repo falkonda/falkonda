@@ -1,0 +1,320 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: setup <setup@localhost>
+Date: Sun, 27 Dec 2026 10:22:26 +0000
+Subject: [PATCH 18/26] Use occt-libm in the code of 27 December too
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ .../occt-bop/src/bopalgo/remove_features.rs   |  6 ++--
+ .../occt-fillet/src/chfi3d/axisym_fillet.rs   |  2 +-
+ .../occt-fillet/src/chfi3d/general_builder.rs | 14 +++++-----
+ .../src/chfi3d/polyhedron_fillet.rs           |  2 +-
+ crates/occt-fillet/src/chfi3d/rolling_ball.rs | 14 +++++-----
+ .../occt-fillet/src/chfi3d/spline_blends.rs   | 28 +++++++++----------
+ crates/occt-inttools/src/bean_face.rs         |  2 +-
+ crates/occt-mesh/src/range_splitter.rs        |  6 ++--
+ 8 files changed, 37 insertions(+), 37 deletions(-)
+
+diff --git a/crates/occt-bop/src/bopalgo/remove_features.rs b/crates/occt-bop/src/bopalgo/remove_features.rs
+index 956fc9e..07012e0 100644
+--- a/crates/occt-bop/src/bopalgo/remove_features.rs
++++ b/crates/occt-bop/src/bopalgo/remove_features.rs
+@@ -763,7 +763,7 @@ fn canonize_conic_curve(c: &Curve) -> Option<Curve> {
+     let e2_sq = e2.square_magnitude();
+     let e12 = e1.dot(&e2);
+     let phi = 0.5 * (2.0 * e12).atan2(e1_sq - e2_sq);
+-    let (sp, cp) = phi.sin_cos();
++    let (sp, cp) = occt_libm::sin_cos(phi);
+     let mut a_vec = e1.multiplied(cp).added(&e2.multiplied(sp));
+     let mut b_vec = e1.multiplied(-sp).added(&e2.multiplied(cp));
+     let mut major_r = a_vec.magnitude();
+@@ -1027,7 +1027,7 @@ fn surface_dist_and_normal(surf: &Surface, orient_sign: f64, p: Pnt) -> Option<(
+             let py = v.dot(&yd);
+             let mut t = (py / b).atan2(px / a);
+             for _ in 0..8 {
+-                let (st, ct) = t.sin_cos();
++                let (st, ct) = occt_libm::sin_cos(t);
+                 let dx = a * ct - px;
+                 let dy = b * st - py;
+                 let fp = -a * st * dx + b * ct * dy;
+@@ -1041,7 +1041,7 @@ fn surface_dist_and_normal(surf: &Surface, orient_sign: f64, p: Pnt) -> Option<(
+                     break;
+                 }
+             }
+-            let (st, ct) = t.sin_cos();
++            let (st, ct) = occt_libm::sin_cos(t);
+             let ex = a * ct;
+             let ey = b * st;
+             let mut n2 = xd.multiplied(ct / a).added(&yd.multiplied(st / b));
+diff --git a/crates/occt-fillet/src/chfi3d/axisym_fillet.rs b/crates/occt-fillet/src/chfi3d/axisym_fillet.rs
+index f882a10..3daae5d 100644
+--- a/crates/occt-fillet/src/chfi3d/axisym_fillet.rs
++++ b/crates/occt-fillet/src/chfi3d/axisym_fillet.rs
+@@ -361,7 +361,7 @@ impl Piece {
+         let (t0, dt) = (a.1.atan2(a.0), cross(a, b).atan2(dot2(a, b)));
+         // The integral of (c + r cos t)² r cos t dt.
+         let f = |t: f64| {
+-            let (s, k) = t.sin_cos();
++            let (s, k) = occt_libm::sin_cos(t);
+             r * (c.0 * c.0 * s + 2.0 * c.0 * r * (t + s * k) / 2.0 + r * r * (s - s * s * s / 3.0))
+         };
+         f(t0 + dt) - f(t0)
+diff --git a/crates/occt-fillet/src/chfi3d/general_builder.rs b/crates/occt-fillet/src/chfi3d/general_builder.rs
+index 5a63807..3446ed5 100644
+--- a/crates/occt-fillet/src/chfi3d/general_builder.rs
++++ b/crates/occt-fillet/src/chfi3d/general_builder.rs
+@@ -1146,7 +1146,7 @@ fn detect_axisym_earlier_round(
+     let c_sign = if is_convex { -1.0 } else { 1.0 };
+     let c_new_rz = sub2(add2(corner_rz, scale2(w_s_rz, d_s)), scale2(n_s_rz, r));
+     let pnt_rz = |ang: f64, rz: (f64, f64)| -> Pnt {
+-        let rh = x_v.scaled(ang.cos()).added(&y_v.scaled(ang.sin()));
++        let rh = x_v.scaled(occt_libm::cos(ang)).added(&y_v.scaled(occt_libm::sin(ang)));
+         center.translated(&rh.scaled(rz.0)).translated(&z_v.scaled(rz.1))
+     };
+ 
+@@ -1337,7 +1337,7 @@ fn try_build_planar_oblique_cyl_roll_tool(
+     let ue_v = Vec3::from_dir(u_e);
+     let ndot = n1.dot(n2).clamp(-1.0 + 1e-9, 1.0 - 1e-9);
+     let theta = PI - ndot.acos();
+-    let sin_h = (0.5 * theta).sin();
++    let sin_h = occt_libm::sin(0.5 * theta);
+     if sin_h < 1e-6 {
+         return Ok(None);
+     }
+@@ -2703,7 +2703,7 @@ fn try_build_axisym_curved_rim_riding_tool(
+         }
+         0.5 * (end_0 + start_1)
+     };
+-    let rh_chk = x_v.scaled(mid_gap_phi.cos()).added(&y_v.scaled(mid_gap_phi.sin()));
++    let rh_chk = x_v.scaled(occt_libm::cos(mid_gap_phi)).added(&y_v.scaled(occt_libm::sin(mid_gap_phi)));
+     let n_w_chk = rh_chk.scaled(n_r_sign);
+     let e_chk = center.translated(&rh_chk.scaled(radius));
+     for _ in 0..8 {
+@@ -2723,7 +2723,7 @@ fn try_build_axisym_curved_rim_riding_tool(
+     }
+ 
+     let make_plain_station = |phi: f64| -> RimRideStation {
+-        let rh = x_v.scaled(phi.cos()).added(&y_v.scaled(phi.sin()));
++        let rh = x_v.scaled(occt_libm::cos(phi)).added(&y_v.scaled(occt_libm::sin(phi)));
+         let n_w = rh.scaled(n_r_sign);
+         let e_pt = center.translated(&rh.scaled(radius));
+         let p_keep = e_pt.translated(&rh.scaled(w_k_r * d1));
+@@ -2759,7 +2759,7 @@ fn try_build_axisym_curved_rim_riding_tool(
+                 return Ok(None);
+             };
+             let phi_m = phi_of(&q);
+-            let rh_m = x_v.scaled(phi_m.cos()).added(&y_v.scaled(phi_m.sin()));
++            let rh_m = x_v.scaled(occt_libm::cos(phi_m)).added(&y_v.scaled(occt_libm::sin(phi_m)));
+             let e_m = center.translated(&rh_m.scaled(radius));
+             let b_keep = p_keep.translated(&n_k.scaled(s_in * m));
+             let b_e = e_m
+@@ -2792,7 +2792,7 @@ fn try_build_axisym_curved_rim_riding_tool(
+     let z_c = c_sign * n_k_z * r;
+     let v_pk = (-c_sign * n_k_z).atan2(0.0);
+     let v_qs_cand = v_pk + std::f64::consts::FRAC_PI_2;
+-    let v_qs = if (v_qs_cand.cos() - (-w_k_r)).abs() < 0.5 {
++    let v_qs = if (occt_libm::cos(v_qs_cand) - (-w_k_r)).abs() < 0.5 {
+         v_qs_cand
+     } else {
+         v_pk - std::f64::consts::FRAC_PI_2
+@@ -10779,7 +10779,7 @@ fn try_apply_crease_terminal_sphere_fillets(
+         let u_up = Vec3::from_points(&p_far, &p_junc).normalized()?;
+         let ndot = n1.dot(&n2).clamp(-1.0 + 1e-9, 1.0 - 1e-9);
+         let theta = PI - ndot.acos();
+-        let sin_h = (0.5 * theta).sin();
++        let sin_h = occt_libm::sin(0.5 * theta);
+         if sin_h < 1e-4 {
+             break;
+         }
+diff --git a/crates/occt-fillet/src/chfi3d/polyhedron_fillet.rs b/crates/occt-fillet/src/chfi3d/polyhedron_fillet.rs
+index f4fb9a9..dec9597 100644
+--- a/crates/occt-fillet/src/chfi3d/polyhedron_fillet.rs
++++ b/crates/occt-fillet/src/chfi3d/polyhedron_fillet.rs
+@@ -970,7 +970,7 @@ fn try_build_type_a_nonconvex_drafted_polyhedron(
+         let mut c_mid = Pnt::new(0.0, 0.0, 0.0);
+         for i in 0..=n_spans {
+             let theta = beta * (i as f64 / n_spans as f64);
+-            let u = e_x.scaled(theta.cos()).added(&e_y.scaled(theta.sin()));
++            let u = e_x.scaled(occt_libm::cos(theta)).added(&e_y.scaled(occt_libm::sin(theta)));
+             let s = -rc * u.dot(&n_cap) / denom;
+             let c = o_int.translated(&u.scaled(rc)).translated(&a_k.scaled(s));
+             let p_cap = c.translated(&n_cap.scaled(r));
+diff --git a/crates/occt-fillet/src/chfi3d/rolling_ball.rs b/crates/occt-fillet/src/chfi3d/rolling_ball.rs
+index 3bab004..1169bc9 100644
+--- a/crates/occt-fillet/src/chfi3d/rolling_ball.rs
++++ b/crates/occt-fillet/src/chfi3d/rolling_ball.rs
+@@ -10526,7 +10526,7 @@ pub(crate) fn build_axisym_hybrid_rim_riding_tool(
+     let dr_cone = r_be - r_qs;
+     let dz_cone = z_m - z_qs;
+     let cone_ang = (dr_cone / dz_cone).atan();
+-    let v_be_cone = dz_cone / cone_ang.cos();
++    let v_be_cone = dz_cone / occt_libm::cos(cone_ang);
+     let cone_ax3 = Ax3::new(center.translated(&z_v.scaled(z_qs)), *z_dir, *x_dir)?;
+     let cone_surf = Arc::new(Surface::Cone(ConicalSurface::new(cone_ax3, cone_ang, r_qs)?));
+ 
+@@ -10632,8 +10632,8 @@ pub(crate) fn build_axisym_hybrid_rim_riding_tool(
+         let e_be_p = make_curve_edge(c3_be.clone(), &v_be_j[ja], &v_be_j[jb], phi0, phi1)?;
+         let e_bk_p = make_curve_edge(c3_bk.clone(), &v_bk_j[ja], &v_bk_j[jb], phi0, phi1)?;
+ 
+-        let rh0 = x_v.scaled(phi0.cos()).added(&y_v.scaled(phi0.sin()));
+-        let rh1 = x_v.scaled(phi1.cos()).added(&y_v.scaled(phi1.sin()));
++        let rh0 = x_v.scaled(occt_libm::cos(phi0)).added(&y_v.scaled(occt_libm::sin(phi0)));
++        let rh1 = x_v.scaled(occt_libm::cos(phi1)).added(&y_v.scaled(occt_libm::sin(phi1)));
+         let pc_arc_a =
+             torus_meridian_pcurve(&c_arc_j[ja], &c_torus, &rh0, &z_v, r_keep, phi0, v_pk, v_qs)?;
+         let pc_arc_b =
+@@ -10704,15 +10704,15 @@ pub(crate) fn build_axisym_hybrid_rim_riding_tool(
+             &bb,
+             &e_be_bk_j[ja],
+             &f_bk2_raw,
+-            Pnt2d::new(r_be * phi0.cos(), r_be * phi0.sin()),
+-            Pnt2d::new(r_keep * phi0.cos(), r_keep * phi0.sin()),
++            Pnt2d::new(r_be * occt_libm::cos(phi0), r_be * occt_libm::sin(phi0)),
++            Pnt2d::new(r_keep * occt_libm::cos(phi0), r_keep * occt_libm::sin(phi0)),
+         )?;
+         attach_uv_line_pcurve(
+             &bb,
+             &e_be_bk_j[jb],
+             &f_bk2_raw,
+-            Pnt2d::new(r_be * phi1.cos(), r_be * phi1.sin()),
+-            Pnt2d::new(r_keep * phi1.cos(), r_keep * phi1.sin()),
++            Pnt2d::new(r_be * occt_libm::cos(phi1), r_be * occt_libm::sin(phi1)),
++            Pnt2d::new(r_keep * occt_libm::cos(phi1), r_keep * occt_libm::sin(phi1)),
+         )?;
+         let f_bk2_p = if r_keep > r_be {
+             to_face(&f_bk2_raw.as_shape().reversed())?
+diff --git a/crates/occt-fillet/src/chfi3d/spline_blends.rs b/crates/occt-fillet/src/chfi3d/spline_blends.rs
+index 287abb5..bd70bf8 100644
+--- a/crates/occt-fillet/src/chfi3d/spline_blends.rs
++++ b/crates/occt-fillet/src/chfi3d/spline_blends.rs
+@@ -3648,8 +3648,8 @@ fn try_plane_sphere_open_chamfer(
+     }
+     let z1 = h;
+     let r1 = rho - d_pl;
+-    let z2 = r_sph * theta_2.cos();
+-    let r2 = r_sph * theta_2.sin();
++    let z2 = r_sph * occt_libm::cos(theta_2);
++    let r2 = r_sph * occt_libm::sin(theta_2);
+ 
+     // Verify convex rim: midpoint of (P1, P2) at `pm`'s meridian must be INSIDE solid!
+     let pt_check = o_s
+@@ -3769,7 +3769,7 @@ fn reparam_sphere_face_in_solid(
+     let mut best_clear = -1.0f64;
+     for k in 0..24 {
+         let ang = PI * (k as f64 / 24.0);
+-        let zc = b1.scaled(ang.cos()).added(&b2.scaled(ang.sin()));
++        let zc = b1.scaled(occt_libm::cos(ang)).added(&b2.scaled(occt_libm::sin(ang)));
+         let yc = zc.crossed(&best_x);
+         let mut min_c = f64::INFINITY;
+         for u in &unit_pts {
+@@ -3948,7 +3948,7 @@ fn build_plane_sphere_cone_chamfer(
+     let phi_start = ang_a - pad;
+     let sweep = (span + 2.0 * pad).min(TAU - 0.05);
+ 
+-    let r_dir = ex.scaled(phi_start.cos()).added(&ey.scaled(phi_start.sin()));
++    let r_dir = ex.scaled(occt_libm::cos(phi_start)).added(&ey.scaled(occt_libm::sin(phi_start)));
+     let n_merid = axis.crossed(&r_dir).normalized()?;
+     let pt_zr = |z: f64, r: f64| -> Pnt { o_s.translated(&axis.scaled(z)).translated(&r_dir.scaled(r)) };
+ 
+@@ -3957,7 +3957,7 @@ fn build_plane_sphere_cone_chamfer(
+     let ext = (r_sph * 0.2).max(1.0);
+     let q1 = pt_zr(p1_zr.0, p1_zr.1);
+     let q2 = pt_zr(p2_zr.0, p2_zr.1);
+-    let b2 = pt_zr((r_sph + ext) * theta_2.cos(), (r_sph + ext) * theta_2.sin());
++    let b2 = pt_zr((r_sph + ext) * occt_libm::cos(theta_2), (r_sph + ext) * occt_libm::sin(theta_2));
+     let b0 = pt_zr(h + ext, rho + ext);
+     let b1 = pt_zr(h + ext, p1_zr.1);
+ 
+@@ -5099,8 +5099,8 @@ fn solve_exact_chord_any_surface(
+             }
+             let alpha = 2.0 * (dist / (2.0 * r_c)).asin();
+             Ok(c_c
+-                .translated(&u_rad.scaled(r_c * alpha.cos()))
+-                .translated(&u_tan.scaled(r_c * alpha.sin())))
++                .translated(&u_rad.scaled(r_c * occt_libm::cos(alpha)))
++                .translated(&u_tan.scaled(r_c * occt_libm::sin(alpha))))
+         }
+         Surface::Cylinder(cyl) => {
+             // Plane ∩ Cylinder ∩ Sphere(e_pt, dist):
+@@ -5121,16 +5121,16 @@ fn solve_exact_chord_any_surface(
+             let e_phi = ax.crossed(&e_rad).normalized()?;
+ 
+             let pt_at_beta = |beta: f64| -> Option<(Pnt, f64)> {
+-                let chord_xy = dist * beta.cos();
++                let chord_xy = dist * occt_libm::cos(beta);
+                 let ratio = chord_xy / (2.0 * r);
+                 if ratio.abs() > 1.0 - 1e-15 {
+                     return None;
+                 }
+                 let d_phi = 2.0 * ratio.asin();
+-                let dz = dist * beta.sin();
++                let dz = dist * occt_libm::sin(beta);
+                 let delta_r = e_rad
+-                    .scaled(r * (d_phi.cos() - 1.0))
+-                    .added(&e_phi.scaled(r * d_phi.sin()));
++                    .scaled(r * (occt_libm::cos(d_phi) - 1.0))
++                    .added(&e_phi.scaled(r * occt_libm::sin(d_phi)));
+                 let g = dz * nz + delta_r.dot(&n_perp);
+                 let q = e_pt.translated(&delta_r).translated(&ax.scaled(dz));
+                 Some((q, g))
+@@ -7626,7 +7626,7 @@ fn build_closed_loop_direct_blend(
+                 let b2 = xc.crossed(&b1).normalized()?;
+                 for k in 0..16 {
+                     let ang = PI * (k as f64 / 16.0);
+-                    let zc = b1.scaled(ang.cos()).added(&b2.scaled(ang.sin()));
++                    let zc = b1.scaled(occt_libm::cos(ang)).added(&b2.scaled(occt_libm::sin(ang)));
+                     let yc = zc.crossed(xc);
+                     let mut min_c = f64::INFINITY;
+                     for u in &unit_pts {
+@@ -7842,8 +7842,8 @@ fn build_closed_loop_direct_blend(
+             let p00 = hs_tor.d0(0.0, v_seam)?;
+             let v00 = MakeVertex::new(&p00);
+             // Major seam circle at v = v_seam (u in [0, 2pi])
+-            let c_v0_center = o.translated(&z_v.scaled(r_min * v_seam.sin()));
+-            let r_v0 = r_maj + r_min * v_seam.cos();
++            let c_v0_center = o.translated(&z_v.scaled(r_min * occt_libm::sin(v_seam)));
++            let r_v0 = r_maj + r_min * occt_libm::cos(v_seam);
+             let c_v0 = Arc::new(Curve::Circle(Circle::from_circ(&Circ::new(
+                 Ax2::new(c_v0_center, z_dir, x_dir)?,
+                 r_v0,
+diff --git a/crates/occt-inttools/src/bean_face.rs b/crates/occt-inttools/src/bean_face.rs
+index fc9366f..3eb3289 100644
+--- a/crates/occt-inttools/src/bean_face.rs
++++ b/crates/occt-inttools/src/bean_face.rs
+@@ -75,7 +75,7 @@ fn gap_round_axis(circ: &Circ, sa: &SurfaceAdaptor) -> Result<Option<f64>> {
+         }
+         SurfaceType::Cone => {
+             let cone = sa.cone()?;
+-            let (radius, (sin, cos)) = (cone.ref_radius(), cone.semi_angle().sin_cos());
++            let (radius, (sin, cos)) = (cone.ref_radius(), occt_libm::sin_cos(cone.semi_angle()));
+             (*cone.axis(), Box::new(move |rho, z| (rho - radius) * cos - z * sin))
+         }
+         _ => return Ok(None),
+diff --git a/crates/occt-mesh/src/range_splitter.rs b/crates/occt-mesh/src/range_splitter.rs
+index ba58531..ab76743 100644
+--- a/crates/occt-mesh/src/range_splitter.rs
++++ b/crates/occt-mesh/src/range_splitter.rs
+@@ -406,9 +406,9 @@ impl RangeSplitter {
+             let mut dv_step = arc_step;
+             // Average cos(v) over [range_v.0, range_v.1]: (sin(v1) - sin(v0)) / diff_v.
+             let avg_cos = if diff_v > 1e-9 {
+-                ((self.range_v.1.sin() - self.range_v.0.sin()).abs() / diff_v).clamp(0.1, 1.0)
++                ((occt_libm::sin(self.range_v.1) - occt_libm::sin(self.range_v.0)).abs() / diff_v).clamp(0.1, 1.0)
+             } else {
+-                self.range_v.0.cos().abs().clamp(0.1, 1.0)
++                occt_libm::cos(self.range_v.0).abs().clamp(0.1, 1.0)
+             };
+             let est_nodes = (diff_u * diff_v * avg_cos) / (dv_step * dv_step);
+             if est_nodes > MAX_LARGE_SPHERE_NODES {
+@@ -422,7 +422,7 @@ impl RangeSplitter {
+             let mut nodes = Vec::new();
+             let mut pas_v = self.range_v.0 + dv;
+             while pas_v < v_max {
+-                let cos_v = pas_v.cos().abs().max(0.05);
++                let cos_v = occt_libm::cos(pas_v).abs().max(0.05);
+                 let du_target = (dv_step / cos_v).min(diff_u * 0.25);
+                 let nb_u = ((diff_u / du_target) as i32).max(1);
+                 let du = diff_u / (nb_u + 1) as f64;
+-- 
+2.43.0
+

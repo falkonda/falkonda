@@ -1,0 +1,6 @@
+ring=circle(10)-circle(7)
+body=ring.extrude(10)
+wedge=poly([0,0],[30,-30],[30,30]).extrude(30).at(z=-10)
+clip=body-wedge
+clip
+export(clip,"part.step")

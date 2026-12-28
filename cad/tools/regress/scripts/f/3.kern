@@ -1,0 +1,3 @@
+b=sphere(20)+cylinder(5,40).at(z=-40)
+b.chamfer(1,z=-40)
+b

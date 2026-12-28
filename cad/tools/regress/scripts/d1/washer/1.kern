@@ -1,0 +1,3 @@
+w=(circle(12)-circle(6.5)).extrude(2.5)
+w
+export(w,"part.step")

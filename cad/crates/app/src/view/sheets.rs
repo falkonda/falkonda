@@ -1,0 +1,364 @@
+//! Windows inside the window: settings, all tools, the keyboard, and questions.
+use super::V;
+use crate::app::*;
+use crate::keys::shown;
+use crate::kit::*;
+use crate::pace::{Pace, SHOWN};
+use crate::set::{Card, Shade, Steer};
+use crate::table::{GROUPS, TOOLS};
+use crate::theme::*;
+use app_picture::CardState;
+use app_ui::el::{Cursor, Field, Put, Raw, Side, To, col, draw, field, icon, key, row, stack, text};
+
+use app_ui::geom::{Color, Edges, Rect, pt, rect, rgb, rgba};
+use app_ui::scene::{Brush, Inks};
+use std::rc::Rc;
+
+pub fn sheet(v: &mut V<'_>) -> Vec<El> {
+    match &v.a.sheet {
+        None => vec![],
+        Some(Sheet::Settings(p)) => settings(v, p),
+        Some(Sheet::Keys) => keyboard(v),
+        Some(Sheet::Tools) => all_tools(v),
+        Some(Sheet::Export) => crate::export::sheet(v),
+        Some(Sheet::Coming) => crate::foreign::coming(v),
+        Some(Sheet::Came) => crate::foreign::came(v),
+        Some(Sheet::Ask(q)) => ask(v, q),
+    }
+}
+/// The box in the middle, with the rest of the window dimmed behind it.
+pub fn over(v: &V<'_>, w: f32, name: &str, body: El) -> Vec<El> {
+    let (a, t) = (v.a, v.t);
+    let close = || act(|a| { a.sheet = None; a.dirty = true; });
+    let c = close();
+    let cover = row().cover().round(if a.framed { super::CORNER } else { 0.0 }).fill(rgba(14, 18, 22, 0.26)).solid().raw(move |r, _| matches!(r, Raw::Down(_)).then(|| c.clone()));
+    let head = row().pads(17.0, 16.0, 10.0, 24.0).kid(line(name, size(21.0).weight(600), t.ink).grow(1.0)).kid(ib(t, "close", false, close()).tip("Close", "Esc", ""));
+    let e = col().w(w.min(a.size.x - 32.0)).max_h(a.size.y - 48.0).round(14.0).floats(t).fill(t.case).solid().clip().kid(head).kid(body);
+    vec![cover, row().cover().align(Put::Center).justify(Put::Center).through().kid(e)]
+}
+
+fn ask(v: &V<'_>, q: &Ask) -> Vec<El> {
+    let t = v.t;
+    let n = q.ways.len();
+    let ways = q.ways.iter().map(|(name, look, does)| { let d = does.clone(); btn(t, None, name, *look, act(move |a| { a.sheet = None; (d.0)(a); })).when(*look == Look::Main && n > 0, |e| e.min_w(96.0)) });
+    over(v, 440.0, &q.title, col().pads(0.0, 24.0, 20.0, 24.0).gap(20.0).kid(para(q.text.clone(), body(), t.ink2)).kid(row().justify(Put::End).gap(8.0).kids(ways)))
+}
+
+// ---- settings ----
+
+const PAGES: [(&str, &str, &str); 6] = [("look", "Look", "sun"), ("mouse", "Mouse and keys", "mouse"), ("speed", "Speed", "cpu"), ("files", "Files", "folder"), ("new", "New versions", "history"), ("about", "About", "info")];
+
+fn settings(v: &V<'_>, page: &'static str) -> Vec<El> {
+    let t = v.t;
+    let pages = PAGES.into_iter().filter(|p| p.0 != "new" || v.a.renews.from.is_some());
+    let nav = col().w(186.0).shrink(0.0).pads(4.0, 8.0, 14.0, 14.0).gap(1.0).kids(pages.map(|(id, name, ic)| {
+        let on = page == id;
+        let e = row().id(("page", id)).h(34.0).pad(10.0, 0.0).gap(9.0).round(R2).cursor(Cursor::Hand).click(act(move |a| a.sheet = Some(Sheet::Settings(id)))).kid(icon(ic, 19.0)).kid(line(name, if on { mid() } else { body() }, t.ink));
+        if on { e.sits(t).ink(t.ink2) } else { e.ink(t.ink2).hover(t.hover).press(t.press) }
+    }));
+    let body = match page { "mouse" => mouse(v), "speed" => speed(v), "files" => files(v), "new" => new(v), "about" => about(v), _ => look(v) };
+    over(v, 768.0, "Settings", row().h(500.0).align(Put::Fill).kid(nav).kid(col().id(("settings", page)).grow(1.0).scroll().pads(2.0, 24.0, 20.0, 14.0).kid(body)))
+}
+fn group(t: T, name: &str) -> El { text(name, bold()).ink(t.ink).margin(14.0, 0.0, 8.0, 0.0) }
+fn change(f: impl Fn(&mut App) + 'static) -> Act { act(move |a| { f(a); a.keep_settings(); }) }
+fn setting(t: T, name: &str, say: &str, e: El) -> El { row().min_h(44.0).gap(18.0).justify(Put::Between).kid(col().grow(1.0).kid(line(name, body(), t.ink)).maybe((!say.is_empty()).then(|| para(say, small(), t.ink3)))).kid(e) }
+
+/// A small window in the colours of a look. With `slant` only what lies to the right of a leaning line is drawn.
+fn mini(b: &mut Brush<'_>, r: Rect, dark: bool, slant: bool) {
+    let (case, side, mid, rim) = if dark { (rgb(0x27292c), rgb(0x45494e), rgb(0x5b6067), rgb(0x303438)) } else { (rgb(0xe4e5e5), rgb(0xffffff), rgb(0xf7f7f6), rgb(0xcfd2d4)) };
+    let q = r.inset(Edges::all(5.0));
+    let low = rect(q.x + 29.0, q.y + 16.0, q.w - 60.0, q.h - 16.0);
+    let cells = [(r, R2, case), (rect(q.x, q.y, q.w, 13.0), 3.0, side.mix(case, 0.3)), (rect(q.x, low.y, 26.0, low.h), 3.0, side), (low, 3.0, mid.mix(rim, 0.45)), (rect(q.right() - 28.0, low.y, 28.0, low.h), 3.0, side.mix(case, 0.3))];
+    if !slant {
+        for (r, k, c) in cells { b.fill(r, k, c); }
+        // light falls on the middle of the stage
+        b.cut(low, 3.0);
+        for i in 0..7 { b.disc(low.mid(), low.w * (0.62 - 0.08 * i as f32), mid.fade(0.16), 0.0, Color::NONE); }
+        b.back();
+        return;
+    }
+    let one = 1.0 / b.scale();
+    let edge = |y: f32| r.mid().x + (r.mid().y - y) * 0.268;
+    b.cut(r, R2);
+    for (c, _, ink) in cells {
+        let (mut y, end) = ((c.y / one).round() * one, c.bottom() - one * 0.5);
+        while y < end { let x = edge(y + one / 2.0).max(c.x); let whole = (x / one - 0.001).ceil() * one;
+            // the pixel that the slanted edge goes through is painted by as much as lies behind it
+            if whole > x && whole <= c.right() { b.fill(rect(whole - one, y, one, one), 0.0, ink.fade((whole - x) / one)); }
+            if whole < c.right() { b.fill(rect(whole, y, c.right() - whole, one), 0.0, ink); }
+            y += one; }
+    }
+    b.back();
+}
+pub fn look_cards(v: &V<'_>) -> El {
+    let (a, t) = (v.a, v.t);
+    let card = |name: &'static str, s: Shade| {
+        let on = a.set.shade == s;
+        let pic = draw(move |b, n| { mini(b, n.r, s == Shade::Dark, false); if s == Shade::Auto { mini(b, n.r, true, true); } b.ring(n.r, R2, if on { 2.0 } else if n.hover { 1.0 } else { 0.5 }, if on { t.blue } else { t.line }); }).h(84.0);
+        col().id(("shade", name)).even().max_w(142.0).cursor(Cursor::Hand).click(change(move |a| { a.set.shade = s; a.shade(); })).kid(pic).kid(line(name, body(), t.ink).margin(7.0, 0.0, 0.0, 0.0))
+    };
+    row().gap(12.0).kid(card("Light", Shade::Light)).kid(card("Dark", Shade::Dark)).kid(card("Like the computer", Shade::Auto))
+}
+fn look(v: &V<'_>) -> El {
+    let (a, t) = (v.a, v.t);
+    let sizes = [(0.9, "90 %"), (1.0, "100 %"), (1.15, "115 %"), (1.3, "130 %"), (1.5, "150 %"), (1.75, "175 %"), (2.0, "200 %")];
+    let (hints, room) = (a.set.hints, a.room.max(1.0));
+    // what the desktop asks for holds here, too, and there is nothing to switch then
+    let both = |name: &str, say: &str, asked: bool, on: bool, set: fn(&mut App)| {
+        let e = setting(t, name, if asked { "This computer is set that way" } else { say }, off(knob(t, on || asked), asked));
+        if asked { e } else { e.cursor(Cursor::Hand).click(change(move |a| set(a))) }
+    };
+    col().kid(group(t, "Colours")).kid(look_cards(v))
+        .kid(group(t, "Size of everything")).kid(seg(t, "scale", true, sizes.into_iter().map(|(k, name)| (None, name.to_string(), (a.set.scale - k).abs() < 0.01, change(move |a| { a.set.scale = k; a.wants.push(Want::Again); }))).collect()))
+        .maybe((a.set.scale > room + 0.005).then(|| para(format!("This window has room for {} %. A larger one shows {} %.", (room * 100.0).floor(), (a.set.scale * 100.0).round()), small(), t.ink2).margin(7.0, 0.0, 0.0, 0.0)))
+        .kid(col().h(10.0)).kid(setting(t, "Names of the buttons", "Shown when the pointer rests on one", knob(t, hints)).cursor(Cursor::Hand).click(change(move |a| a.set.hints = !hints)))
+        .kid(both("More contrast", "Darker words, and lines that stand out", a.desk.clear, a.set.clear, |a| { a.set.clear = !a.set.clear; a.shade(); }))
+        .kid(both("Less motion", "The view jumps instead of gliding", a.desk.calm, a.set.calm, |a| a.set.calm = !a.set.calm))
+}
+
+/// Every program as a card: which button turns, and which one moves.
+pub fn steer_cards(v: &V<'_>, tall: bool) -> El {
+    let (a, t) = (v.a, v.t);
+    let card = |s: Steer| {
+        let on = a.set.steer == s;
+        let (turn, go) = s.says();
+        let one = |says: &'static str, what: &str| {
+            let w = says.to_lowercase();
+            let ic = if w.contains("middle") && !w.contains("left") { "mousem" } else if w.contains("right") { "mouser" } else { "mousel" };
+            let with = says.split_once(" + ").map_or(String::new(), |(k, _)| format!("{k} + "));
+            row().gap(if tall { 7.0 } else { 8.0 }).kid(icon(ic, 32.0).thick(1.0).inks(Inks { ink: t.ink3, new: t.blue, gone: t.ink3 }).margin(0.0, -4.5, 0.0, -4.5)).kid(if tall { line(&format!("{with}{what}"), size(13.0), t.ink2) } else { para(format!("{with}{what}"), size(13.0), t.ink2).high(1.2).max_w(48.0) })
+        };
+        let e = col().id(("steer", s.name())).even().round(R3).pads(11.0, if tall { 8.0 } else { 13.0 }, 10.0, if tall { 12.0 } else { 13.0 }).gap(7.0).fill(t.field).cursor(Cursor::Hand).click(change(move |a| a.set.steer = s)).kid(line(s.name(), bold(), t.ink)).kid(if tall { col().gap(5.0) } else { row().gap(12.0) }.kid(one(turn, "turn")).kid(one(go, "move")));
+        if on { e.ring(2.0, t.blue) } else { e.ring(0.5, t.line).hover_ring(1.0, t.blue_line) }
+    };
+    let all = Steer::ALL;
+    col().gap(8.0).kid(row().gap(8.0).align(Put::Fill).kids(all[..3].iter().map(|s| card(*s)))).kid(row().gap(8.0).align(Put::Fill).kids(all[3..].iter().map(|s| card(*s))))
+}
+fn mouse(v: &V<'_>) -> El {
+    let (a, t) = (v.a, v.t);
+    col().kid(group(t, "Steer like")).kid(steer_cards(v, false))
+        .kid(para("Dragging with the left button on the empty stage always turns the view, and the wheel zooms.", small(), t.ink3).margin(10.0, 0.0, 4.0, 0.0))
+        .kid(group(t, "Keys")).kid(setting(t, if a.set.keys.is_empty() { "Letters as in Fusion 360" } else { "Letters as in Fusion 360, some moved" }, &format!("{} extrudes, {} makes a hole, {} rounds an edge", shown("E"), shown("H"), shown("F")), btn(t, Some("keyboard"), "See them all", Look::Plain, act(|a| a.open_keys()))))
+}
+
+/// What renders the realistic pictures just now.
+fn rendered_by() -> String {
+    match app_picture::card_state() {
+        CardState::Off => "The processor renders them. The graphics card joins in while the page for pictures is open, if there is one that can.".into(),
+        CardState::Preparing => "The graphics card is getting ready, which takes up to a few minutes the first time. Until then the processor renders.".into(),
+        CardState::Ready(name) => format!("Now rendered by {name}."),
+        CardState::Missing => "The processor renders them: this computer has no card for it. It takes one from NVIDIA, from 2018 or later.".into(),
+        CardState::Failed(why) => format!("The processor renders them, because the graphics card failed: {why}."),
+    }
+}
+
+fn speed(v: &V<'_>) -> El {
+    let (a, t) = (v.a, v.t);
+    let all = std::thread::available_parallelism().map_or(4, |n| n.get());
+    let n = a.set.threads();
+    let mut cells = row().gap(4.0);
+    for i in 1..=all { let on = i <= n; let e = row().id(("core", i)).even().h(24.0).round(4.0).cursor(Cursor::Hand).tip(if i == all { "All of them".into() } else { count(i, "core", "cores") }, "", "").click(change(move |a| { a.set.cores = if i == all { 0 } else { i as u32 }; kern_occt::set_threads(i); })); cells = cells.kid(if on { e.fill(t.blue) } else { e.fill(t.well).hover(t.hover) }); }
+    let card = a.set.card;
+    let last = a.work().and_then(|w| w.built.as_ref().map(|b| b.ms));
+    col().kid(group(t, "Drawing this window")).kid(seg(t, "card", true, vec![(None, "Automatic".into(), card == Card::Auto, change(|a| { a.set.card = Card::Auto; a.wants.push(Want::Again); })), (None, "The fast card".into(), card == Card::Fast, change(|a| { a.set.card = Card::Fast; a.wants.push(Want::Again); })), (None, "The one that saves power".into(), card == Card::Thrifty, change(|a| { a.set.card = Card::Thrifty; a.wants.push(Want::Again); }))]))
+        .kid(para(format!("Now drawn by {}. Automatic takes the fast card, but does not wake it when it sleeps, since that takes two seconds.", a.card), small(), t.ink3).margin(7.0, 0.0, 0.0, 0.0))
+        .kid(group(t, "Realistic pictures")).kid(switch(t, "Render on the graphics card", a.set.shiny, change(|a| { a.set.shiny = !a.set.shiny; a.pic_card(); })))
+        .kid(para(rendered_by(), small(), t.ink3).margin(7.0, 0.0, 0.0, 0.0))
+        .kid(group(t, "Building shapes")).kid(row().min_h(30.0).justify(Put::Between).kid(line("Processor cores", body(), t.ink)).kid(text(format!("{n} of {all}"), mid().even()).ink(t.ink))).kid(cells)
+        .kid(para("The screen always comes first, so it stays smooth while the cores work.", small(), t.ink3).margin(7.0, 0.0, 0.0, 0.0))
+        .maybe(last.map(|ms| row().margin(16.0, 0.0, 0.0, 0.0).min_h(36.0).justify(Put::Between).kid(line(format!("The part was last built in {} ms", fmt(ms, if ms < 100.0 { 1 } else { 0 })), body(), t.ink2)).kid(btn(t, None, "Build it anew", Look::Plain, act(|a| a.build_anew())))))
+        .maybe(a.pace.as_ref().map(|p| pace(t, p)))
+}
+
+/// The time each of the last pictures took, beside the time the screen gives them.
+fn pace(t: T, p: &Pace) -> El {
+    let (every, list): (f64, Vec<f64>) = (p.every, p.took().collect());
+    let bars = draw(move |b, n| {
+        let (r, one) = (n.r, n.r.w / SHOWN as f32);
+        let k = r.h * 0.5 / every as f32;
+        for (i, ms) in list.iter().enumerate() { let h = (*ms as f32 * k).clamp(1.0, r.h); b.fill(rect(r.x + i as f32 * one, r.bottom() - h, one - 2.4, h), 1.0, t.ink3.fade(0.75)); }
+        let y = r.bottom() - r.h * 0.5;
+        b.line(pt(r.x, y), pt(r.right(), y), 1.5, t.blue);
+    }).h(76.0).margin(4.0, 0.0, 0.0, 0.0);
+    col().kid(group(t, "This window, right now"))
+        .kid(row().min_h(30.0).justify(Put::Between).kid(line("Pictures per second", body(), t.ink)).kid(text(p.rate().map_or("–".into(), |r| fmt(r, 0)), mid().even()).ink(t.ink)))
+        .kid(bars)
+        .kid(para(format!("Each bar is the work for one picture. As long as it stays below the blue line, {} ms, this screen shows all of its {} pictures per second.", fmt(every, 1), fmt(1e3 / every, 0)), small(), t.ink3).margin(7.0, 0.0, 0.0, 0.0))
+}
+
+fn files(v: &V<'_>) -> El {
+    let (a, t) = (v.a, v.t);
+    let place = a.homes.projects();
+    let shown = crate::files::short(&place);
+    let now = a.file.path.as_ref().map(|p| crate::files::short(p));
+    col().kid(group(t, "Where projects are kept")).kid(setting(t, &shown, "Everything stays on this computer", btn(t, Some("folder"), "Open the folder", Look::Plain, act(move |a| a.open_folder(&place)))))
+        .maybe(now.map(|p| setting(t, "This project", &p, btn(t, None, "Save it elsewhere", Look::Plain, act(|a| { a.sheet = None; a.save_as(); })))))
+        .kid(group(t, "Saving")).kid(para("Every change is saved a moment after you make it. The last 30 versions of a project are kept beside it, so you can always go back.", body(), t.ink2))
+}
+
+/// New versions of the program: what there is, what is new in it, and how to go back.
+fn new(v: &V<'_>) -> El {
+    use crate::renew::{Step, ago};
+    let (a, t) = (v.a, v.t);
+    let (me, own, n) = (crate::who().name, crate::who().version, &a.renews.now);
+    let looked = |never: &str| n.looked.map_or(never.to_string(), |s| format!("Looked for a new one {}.", ago(s)));
+    let look = |name: &str| Some(btn(t, None, name, Look::Main, act(|a| a.renew(|r| r.look()))));
+    let page = a.renews.from.as_ref().map(|r| r.page());
+    let (says, more, main) = match &n.step {
+        Step::Quiet => (format!("This is {me} {own}"), n.left.as_ref().map_or_else(|| looked("Nobody has looked for a new one yet."), |v| format!("You are back from {v}, so that one only comes when you look for it.")), look("Look now")),
+        Step::Looking => (format!("This is {me} {own}"), "Looking for a new one…".into(), None),
+        Step::Newest => (format!("{me} {own} is the newest version"), looked(""), look("Look again")),
+        Step::Found(new) => (format!("{me} {new} is out"), format!("You have {own}. The new one is {} MB.", n.size), Some(btn(t, None, "Get it", Look::Main, act(|a| a.renew(|r| r.fetch()))))),
+        Step::Coming(new, share) => (format!("{me} {new} is on its way"), format!("{:.0} % of {} MB is here. You can go on with your work.", share * 100.0, n.size), None),
+        Step::Ready(new) => (format!("{me} {new} is ready"), format!("You have {own}. Restarting takes a moment, and your project opens again."), Some(btn(t, None, &format!("Restart into {new}"), Look::Main, act(|a| a.restart(false))))),
+        Step::Failed(why) => (format!("This is {me} {own}"), if why.ends_with('?') { why.clone() } else { format!("{why}.") }, look("Try again")),
+    };
+    let bad = matches!(n.step, Step::Failed(_));
+    let bar = if let Step::Coming(_, s) = n.step { Some(draw(move |b, k| { b.fill(k.r, 2.0, t.well); b.fill(rect(k.r.x, k.r.y, k.r.w * s.clamp(0.0, 1.0), k.r.h), 2.0, t.blue); }).h(4.0).margin(8.0, 0.0, 0.0, 0.0)) } else { None };
+    // what is new in the one that waits, or else in the one of now. Without that, what will happen
+    let (head, lines) = n.notes.clone().filter(|l| !l.1.is_empty()).map_or_else(|| ("When there is a new one".to_string(), HOW.map(String::from).to_vec()), |(v, l)| (format!("What is new in {v}"), l));
+    let on = a.set.renew;
+    col().kid(group(t, &says)).kid(if bad { note(t, Mood::Warn, &more, vec![]) } else { para(more, body(), t.ink2) }).maybe(bar)
+        .kid(row().margin(12.0, 0.0, 0.0, 0.0).gap(8.0).wrap().maybe(main).maybe(n.before.as_ref().map(|b| btn(t, None, &format!("Go back to {b}"), Look::Plain, act(|a| a.restart(true))))).maybe(page.filter(|_| bad).map(|p| btn(t, None, "Get it by hand", Look::Plain, act(move |a| a.open_folder(std::path::Path::new(p)))))))
+        .kid(group(t, &head)).kids(lines.iter().filter(|l| !l.is_empty()).map(|l| para(l.clone(), body(), t.ink2).margin(0.0, 0.0, 4.0, 0.0)))
+        .kid(group(t, "By itself")).kid(switch(t, "Get new versions automatically", on, change(move |a| { a.set.renew = !on; a.renew(|r| r.alone(!on)); })))
+        .kid(para("Once a day it asks GitHub for the newest version, and tells nothing about you or your projects. You decide when to restart.", small(), t.ink3).margin(7.0, 0.0, 0.0, 0.0))
+}
+const HOW: [&str; 3] = ["• It is fetched while you work, and nothing changes until you restart.", "• Your projects and settings stay. You are asked about a board that is not saved.", "• This version is kept. If the new one does not open, this one comes back."];
+
+fn about(v: &V<'_>) -> El {
+    let t = v.t;
+    let row_of = |name: &str, law: &str, say: &str| col().pad(0.0, 8.0).line_top(t.line2).kid(row().gap(10.0).justify(Put::Between).kid(line(name, bold(), t.ink)).kid(text(law, small()).ink(t.ink3))).kid(para(say, size(14.0), t.ink2));
+    // no logo here: the one in the bar stays in sight, and one is enough
+    col().kid(row().margin(8.0, 0.0, 14.0, 0.0).kid(col().kid(text(crate::who().name, size(20.0).weight(600)).ink(t.ink)).kid(text(format!("Version {}", crate::who().version), body()).ink(t.ink2))))
+        .kid(group(t, "What it is made of"))
+        .kid(row_of("OCCT-Rust", "LGPL 2.1 with exception", "The kernel. It builds the exact shapes and reads and writes STEP. A project of its own, by Thrivima-Labs: any program can use it."))
+        .kid(row_of("Everything around it", "GPL 3 or later", "The window, the drawing of parts, the sketches and the steps."))
+        .kid(row_of("Falkonda eCAD", "GPL 3 or later", "Reads circuit boards for the case around them. It began as a port of KiCad."))
+        .kid(row_of("Falkonda-render", "Apache 2.0", "Makes the realistic pictures. A port of Blender's Cycles, with the networks of Intel's Open Image Denoise against noise."))
+        .kid(row_of("cadmpeg", "Apache 2.0", "Takes the files of Fusion 360 and SolidWorks apart, and puts new ones together. It runs beside this program."))
+        .kid(row_of("winit, wgpu, harfrust, skrifa", "MIT, Apache 2.0", "Open the window, speak to the graphics card, and set the type."))
+        .kid(row_of("Ubuntu Sans", "Ubuntu Font Licence 1.0", "The letters, by Canonical and Dalton Maag."))
+}
+
+/// Every tool on one sheet, right below the button that opens it. The part stays in sight.
+fn all_tools(v: &V<'_>) -> Vec<El> {
+    let (a, t) = (v.a, v.t);
+    let close = act(|a| { a.sheet = None; a.dirty = true; });
+    let cover = row().cover().solid().raw({ let c = close.clone(); move |r, _| matches!(r, Raw::Down(_)).then(|| c.clone()) });
+    let find = field(Field { text: a.filter.clone(), hint: "Filter, or a word from another program".into(), ty: body(), color: t.ink, hint_color: t.ink3, mark: t.blue_soft, put: Put::Start, change: Some(Rc::new(|s| act(move |a| { a.filter = s.clone(); a.dirty = true; }))), enter: Some(Rc::new(|_| act(|a| if let Some(q) = meant(&a.filter) { a.start(q.id); }))), leave: None, cancel: Some(close) })
+        .id("filter").h(46.0).grow(1.0);
+    let head = row().h(46.0).shrink(0.0).pad(18.0, 0.0).gap(12.0).kid(icon("search", 20.0).ink(t.ink2)).kid(find);
+    let list: Vec<_> = GROUPS.iter().map(|g| (*g, of_group(g, &a.filter))).filter(|g| !g.1.is_empty()).collect();
+    let put = spread(&list.iter().map(|g| g.1.len() + 2).collect::<Vec<_>>());
+    let first = meant(&a.filter).map(|q| q.id);
+    let cols = (0..4).map(|c| col().even().kids(list.iter().zip(&put).filter(|x| *x.1 == c).map(|((name, l), _)| {
+        col().pad(0.0, 6.0).kid(text(*name, size(13.5).weight(500)).ink(t.ink3).margin(2.0, 0.0, 4.0, 8.0)).kids(l.iter().map(|q| {
+            let id = q.id;
+            let e = row().id(("all", id)).h(34.0).pad(8.0, 0.0).gap(9.0).round(R2).cursor(Cursor::Hand).press(t.press);
+            // what Enter takes
+            let e = if first == Some(id) { e.fill(t.blue_soft) } else { e.hover(t.hover) };
+            e.click(act(move |a| a.start(id))).kid(icon(q.icon, 22.0).ink(t.ink2)).kid(line(q.name, body(), t.ink).grow(1.0)).kid(keys(t, &q.key()))
+                .tip(q.say, "", if q.also.is_empty() { String::new() } else { format!("Also known as {}", q.also) })
+        }))
+    })));
+    let inside = if list.is_empty() { row().h(90.0).justify(Put::Center).kid(text("No tool matches", body()).ink(t.ink3)) } else { row().align(Put::Start).gap(8.0).kids(cols) };
+    let e = col().w(720.0).round(R3).floats(t).solid().clip().kid(head).kid(col().id("tools").scroll().shrink(1.0).line_top(t.line2).pads(8.0, 10.0, 14.0, 10.0).kid(inside));
+    vec![cover, e.hang(To::Key(key(("tool", "all"))), Side::BelowEnd, 4.0)]
+}
+fn of_group(g: &str, filter: &str) -> Vec<&'static crate::table::Tool> { TOOLS.iter().filter(|q| q.group == g && fits(q, filter)).collect() }
+fn fits(q: &crate::table::Tool, s: &str) -> bool { s.trim().is_empty() || crate::find::of_tool(s, q) > 0.0 }
+/// The tool that fits best to what is typed.
+fn meant(s: &str) -> Option<&'static crate::table::Tool> { if s.trim().is_empty() { return None; } TOOLS.iter().map(|q| (crate::find::of_tool(s, q), q)).filter(|x| x.0 > 0.0).reduce(|a, b| if b.0 > a.0 { b } else { a }).map(|x| x.1) }
+/// Which of four columns each group stands in: in their order, and the longest column as short as it can be.
+fn spread(high: &[usize]) -> Vec<usize> {
+    let mut best = ((usize::MAX, usize::MAX), vec![]);
+    // every way to go on to the next column before some of the groups
+    for steps in 0u32..1 << high.len().saturating_sub(1).min(16) {
+        if steps.count_ones() > 3 { continue; }
+        let (mut at, mut sum, mut c) = (vec![], [0usize; 4], 0);
+        for (i, h) in high.iter().enumerate() {
+            if i > 0 && steps >> (i - 1) & 1 == 1 { c += 1; }
+            at.push(c);
+            sum[c] += h;
+        }
+        let k = (sum.iter().copied().max().unwrap_or(0), sum.iter().map(|s| s * s).sum());
+        if k < best.0 { best = (k, at); }
+    }
+    best.1
+}
+
+// ---- the keyboard ----
+
+/// Every key on one page. The real keyboard drives the drawn one, and every letter can be moved to another tool.
+fn keyboard(v: &V<'_>) -> Vec<El> {
+    let (a, t) = (v.a, v.t);
+    let p = &a.keys;
+    let shift = p.shift || a.mods.shift;
+    let (now, moving) = (&a.moved[p.sketch as usize], p.moving.is_some());
+    // while a tool looks for a key, all of them offer themselves
+    let near = if moving { (2.0, t.blue) } else { (1.5, t.blue_line) };
+    let look = |e: El, has: bool, on: bool| if on { e.fill(t.blue_soft).ring(2.0, t.blue) } else if has { e.sits(t).hover_ring(near.0, near.1) } else { if moving { e.ring(1.5, t.blue_line) } else { e.ring(1.0, t.line) }.hover_ring(near.0, near.1) };
+    let hand = |e: El, k: String| {
+        let (k1, k2) = (k.clone(), k.clone());
+        e.id(("cap", k.clone())).round(8.0).cursor(Cursor::Hand).click(act(move |a| { a.key_hit(k.clone()); })).enter(act(move |a| a.keys.over = Some(k1.clone()))).leave(act(move |a| if a.keys.over.as_ref() == Some(&k2) { a.keys.over = None; }))
+    };
+    let cap = |c: char| {
+        let k = if shift { format!("Shift {c}") } else { c.to_string() };
+        let has = now.on(p.sketch, &k);
+        let on = match &p.moving { Some(m) => m.1 == k, None => p.cur.as_ref() == Some(&k) };
+        let e = stack().size(75.0, 62.0).kid(text(c.to_string(), size(14.0).weight(600)).ink(if has.is_some() { t.ink } else { t.ink3 }).abs(Some(8.0), Some(4.0), None, None))
+            .maybe(has.map(|h| icon(h.1, 22.0).ink(t.ink2).abs(None, Some(6.0), Some(7.0), None))).maybe(has.map(|h| para(h.2, size(13.0), t.ink2).high(1.05).abs(Some(8.0), None, Some(4.0), Some(6.0))));
+        look(hand(e, k), has.is_some(), on)
+    };
+    let flip = { let e = row().id("cap-shift").size(64.0, 62.0).align(Put::Start).pads(4.0, 0.0, 0.0, 8.0).round(8.0).cursor(Cursor::Hand).kid(text("Shift", size(13.0).weight(600)).ink(if shift { t.ink } else { t.ink3 })).click(act(|a| { a.keys.shift = !a.keys.shift; (a.keys.cur, a.keys.news) = (None, None); })); if shift { e.fill(t.blue_soft).ring(2.0, t.blue) } else { e.ring(1.0, t.line).hover_ring(1.5, t.blue_line) } };
+    let space = { let e = row().size(380.0, 44.0).margin(0.0, 0.0, 0.0, 130.0).own(Put::Start).pad(8.0, 0.0).gap(12.0).kid(text("Space", size(14.0).weight(600)).ink(t.ink)).kid(line("Ring of tools", size(13.0), t.ink2)); look(hand(e, "Space".into()), true, !moving && p.cur.as_deref() == Some("Space")) };
+    let board = col().gap(6.0).kid(row().gap(6.0).kids("QWERTYUIOP".chars().map(cap))).kid(row().gap(6.0).pads(0.0, 0.0, 0.0, 26.0).kids("ASDFGHJKL".chars().map(cap))).kid(row().gap(6.0).kid(flip).kids("ZXCVBNM".chars().map(cap))).kid(space);
+    // the key under the pointer, or the one that was pressed
+    let says = |ic: Option<&'static str>, s: &str| row().grow(1.0).gap(13.0).maybe(ic.map(|i| icon(i, 26.0).ink(t.ink))).kid(marked(s, body(), t.ink2, t.ink).wrap().grow(1.0));
+    let tell = match (p.over.as_ref().or(p.cur.as_ref()), &p.moving, &p.news) {
+        (_, Some((name, from)), _) => says(now.on(p.sketch, from).map(|q| q.1), &format!("Press the key you want for **{name}**. If it is taken, the two trade places.")).kid(btn(t, None, "Cancel", Look::Plain, act(|a| a.keys.moving = None))),
+        (_, None, Some(n)) if p.over.is_none() => says(Some("check"), n).maybe((!a.set.keys.is_empty()).then(|| btn(t, None, "Undo", Look::Plain, act(|a| a.old_keys(false))))),
+        (None, ..) => says(None, "Press a key, or point at one, to see what it does."),
+        (Some(k), ..) if k == "Space" => says(None, "**Space**   Common tools in a ring around the pointer. The right button opens it too."),
+        (Some(k), ..) => {
+            let (held, bare) = (p.cur.as_ref() == Some(k), now.bare(p.sketch));
+            let k1 = k.clone();
+            match now.on(p.sketch, k) {
+                Some(h) => says(Some(h.1), &format!("**{k}   {}**   {}", h.2, h.3)).maybe(held.then(|| btn(t, None, "Use another key", Look::Plain, act(move |a| a.keys.moving = Some((h.2.into(), k1.clone())))))),
+                None => says(None, &format!("**{k}**   Free here")).maybe((held && !bare.is_empty()).then(|| btn(t, None, "Give it to a tool", Look::Plain, act(move |a| {
+                    let l = bare.iter().map(|q| { let (name, k) = (q.2, k1.clone()); entry(Some(q.1), name, act(move |a| a.new_rule(name, &k, None))) }).collect();
+                    a.open_menu(To::Key(key("give")), Side::BelowEnd, l);
+                })).id("give"))),
+            }
+        }
+    };
+    let place = |s: bool| act(move |a| a.keys = KeyPage { sketch: s, ..Default::default() });
+    let list = |wide: f32, l: &[(&str, &str)]| col().gap(0.0).kids(l.iter().map(|(k, s)| row().min_h(28.0).gap(10.0).kid(text(*k, size(14.0).weight(600)).ink(t.ink).w(wide)).kid(line(*s, body(), t.ink2))).collect::<Vec<_>>());
+    let more = row().align(Put::Start).gap(22.0).line_top(t.line2).pads(12.0, 24.0, 20.0, 24.0)
+        .kid(list(50.0, &[("Enter", "Accept"), ("Esc", "Back out, step by step"), ("Ctrl Z", "Undo"), ("Ctrl Y", "Redo"), ("Del", "Delete what is picked")]).even())
+        .kid(list(112.0, &[("Shift + click", "Pick more"), ("Digits", "Change the main number"), ("Up, Down", "Change a number by one"), ("Tab", "Next number, or hide panels"), ("F6", "Fit to window")]).w(326.0))
+        .kid(list(50.0, &[("Ctrl K", "Find or do anything"), ("Ctrl E", "Export"), ("Ctrl H", "Versions"), ("Ctrl O", "Open a file"), ("?", "This page")]).even());
+    let e = col().pads(0.0, 24.0, 0.0, 24.0).kid(para("Where Fusion 360 has a letter for a tool, it is the same one here.", body(), t.ink2).margin(0.0, 0.0, 14.0, 0.0))
+        .kid(row().margin(0.0, 0.0, 14.0, 0.0).justify(Put::Between).kid(seg(t, "keys-of", false, vec![(None, "Part".into(), !p.sketch, place(false)), (None, "Sketch".into(), p.sketch, place(true))])).maybe((!a.set.keys.is_empty()).then(|| link(t, "Back to the Fusion keys", act(|a| a.old_keys(true)))))).kid(board).kid(row().min_h(64.0).kid(tell));
+    over(v, 860.0, "Shortcuts", col().id("keys").scroll().shrink(1.0).kid(e).kid(more))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_groups_fill_four_columns_in_their_order() {
+        // shape, ready shapes | holes, edges | copies, bodies | direct edits, helpers, look and check
+        assert_eq!(spread(&[7, 7, 3, 6, 4, 5, 3, 3, 4]), [0, 0, 1, 1, 2, 2, 3, 3, 3]);
+        assert_eq!(spread(&[3, 4]), [0, 1]);
+        assert!(spread(&[]).is_empty());
+        let now: Vec<usize> = GROUPS.iter().map(|g| of_group(g, "").len() + 2).collect();
+        let put = spread(&now);
+        assert!(put.windows(2).all(|w| w[1] == w[0] || w[1] == w[0] + 1) && put[0] == 0 && put.last() == Some(&3), "{put:?}");
+        // a word another program uses finds the tool
+        assert!(GROUPS.iter().flat_map(|g| of_group(g, "fillet")).any(|q| q.id == "round"));
+    }
+
+}

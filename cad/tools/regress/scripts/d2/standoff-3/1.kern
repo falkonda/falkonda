@@ -1,0 +1,5 @@
+hexbody=ngon(6,across=8).extrude(25)
+cutter=poly([0,-1],[3.5,-1],[1.6,0.9],[1.6,24.1],[3.5,26],[0,26]).revolve()
+hexbody-=cutter.at(0,0,0)&cylinder(10,30).at(0,0,-2)
+hexbody
+export(hexbody,"part.step")

@@ -1,0 +1,4 @@
+b=box(50,40,20)
+b.fillet(3,edges=all)
+b
+export(b,"part.step")

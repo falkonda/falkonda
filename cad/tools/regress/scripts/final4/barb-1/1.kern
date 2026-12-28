@@ -1,0 +1,8 @@
+body=ngon(6,across=14).extrude(8)
+body+=cylinder(4,14).at(0,0,8)
+for z in [22,28,34]
+    body+=cone(5,4,6).at(0,0,z)
+body-=cylinder(2.5,60).at(0,0,-5)
+print(body.box, body.valid)
+body
+export(body,"part.step")

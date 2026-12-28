@@ -1,0 +1,230 @@
+//! The page for pictures, at the desk: from the part to a file, and back.
+use crate::walk::Desk;
+use crate::work::Sel;
+use app_doc::pic::{Ground, Light, Pic, Size, Skin};
+
+impl Desk {
+    fn at_page(name: &str) -> Self {
+        let mut d = Self::new(name);
+        (d.s.f.app.pic_most, d.s.f.app.pic_rough) = (3, true);
+        d.go("sample; wait 100; click Picture; wait 100");
+        assert!(d.app().page().is_some(), "{}", d.told());
+        d
+    }
+    #[track_caller]
+    fn pic(&self) -> &Pic { &self.app().work().unwrap().part.pic }
+    /// Red, green, blue and alpha at a place of the picture, counted from 0 to 1.
+    fn color(&self, x: f32, y: f32) -> [u8; 4] { let p = self.app().page().unwrap().photo.as_ref().unwrap(); let i = ((y * p.h as f32) as usize * p.w as usize + (x * p.w as f32) as usize) * 4; p.px[i..i + 4].try_into().unwrap() }
+    fn file(&self) -> std::path::PathBuf { std::env::temp_dir().join(format!("cad-picture-{}-{:p}.png", std::process::id(), self)) }
+}
+
+#[test]
+fn a_part_becomes_a_picture() {
+    let mut d = Desk::at_page("picture");
+    // it lies on white paper, and nothing had to be set
+    assert_eq!(d.pic(), &Pic::default());
+    for (x, y) in [(0.02, 0.03), (0.98, 0.03), (0.5, 0.05)] { assert!(d.color(x, y)[0] > 244, "{:?} at {x} {y} is not white", d.color(x, y)); }
+    assert!(d.color(0.45, 0.5)[0] < 230);
+    // the frame has the shape of the file, and the part stands in it
+    let f = d.app().pic_frame().unwrap();
+    assert!((f.w / f.h - 16.0 / 9.0).abs() < 0.01);
+    for (x, y, z) in [(-36.0, 0.0, 0.0), (174.0, 0.0, 0.0), (0.0, 36.0, 20.0)] { assert!(f.has(d.on(x, y, z)), "{x} {y} {z}: {:?} {f:?}", d.on(x, y, z)); }
+    // also when it gets another shape
+    for (size, upright) in [(Size::A4, true), (Size::Square, false), (Size::Screen, false)] {
+        d.s.f.app.pic_set(|p| (p.size, p.upright) = (size, upright));
+        d.go("wait 50");
+        let f = d.app().pic_frame().unwrap();
+        for (x, y, z) in [(-36.0, 0.0, 0.0), (174.0, 0.0, 0.0)] { assert!(f.has(d.on(x, y, z)), "{size:?} {x}: {:?} {f:?}", d.on(x, y, z)); }
+    }
+    d.go("key Ctrl Z; key Ctrl Z; key Ctrl Z; wait 50");
+    assert_eq!(d.pic(), &Pic::default());
+    // one click, and one step back
+    d.go("click Catalogue; wait 500");
+    assert_eq!(d.pic().coat.map(|c| c.skin), Some(Skin::Blue));
+    let c = d.color(0.45, 0.55);
+    assert!(c[2] > c[0].saturating_add(30), "{c:?} is not blue");
+    d.go("key Ctrl Z; wait 100");
+    assert_eq!(d.pic().coat, None);
+    // the small pictures are all there
+    d.s.f.app.pic_rough = false;
+    d.go("wait 100");
+    let p = d.app().page().unwrap();
+    assert!((0..9).all(|i| p.has(i)));
+    // one that is being made makes room when the part is turned, and comes again
+    d.s.f.app.pic_set(|p| p.coat = Some(crate::picture::READY[0].coat.unwrap()));
+    let from = std::time::Instant::now();
+    while d.app().page().unwrap().makes().is_none() { assert!(from.elapsed().as_secs() < 300); d.s.f.ahead += 40.0; let _ = d.s.f.tick(); if let Some(o) = d.s.f.app.worker.wait(5) { d.s.f.app.got(o); } }
+    let one = d.app().page().unwrap().makes().unwrap();
+    d.s.f.app.pic_look(1.0, 0.5, true);
+    let _ = d.s.f.tick();
+    while d.app().page().unwrap().makes() == Some(one) { assert!(from.elapsed().as_secs() < 300); if let Some(o) = d.s.f.app.worker.wait(5) { d.s.f.app.got(o); } }
+    d.go("wait 100");
+    assert!((0..9).all(|i| d.app().pic_fresh(i)));
+    assert_eq!(d.s.cut(), Vec::<String>::new());
+}
+
+#[test]
+fn a_face_gets_its_own_surface() {
+    let mut d = Desk::at_page("picture-face");
+    let p = d.on(150.0, 17.0, 20.0);
+    d.go(&format!("click {} {}; wait 100", p.x, p.y));
+    assert!(matches!(d.app().work().unwrap().one().map(|o| &o.what), Some(Sel::Face(_))), "nothing is picked");
+    d.go("click Orange; wait 100");
+    assert_eq!((d.pic().faces.len(), d.pic().coat), (1, None));
+    assert!(d.says("Has a surface of its own"));
+    d.go("click Like the rest");
+    assert!(d.pic().faces.is_empty());
+    d.go("click Done; wait 100");
+    assert!(d.app().work().unwrap().sel.is_empty() && d.app().page().is_some());
+}
+
+#[test]
+fn the_lamp_and_the_sharp_place_go_where_one_clicks() {
+    let mut d = Desk::at_page("picture-lamp");
+    let top = d.on(150.0, 17.0, 20.0);
+    d.go(&format!("click Place the shine; click {} {}; wait 100", top.x, top.y));
+    let p = d.pic().clone();
+    // the top reflects what is on the other side, as high as the camera looks down
+    assert!(p.light == Light::Own && (15.0..45.0).contains(&p.up) && (90.0..150.0).contains(&p.turn), "{} {}", p.turn, p.up);
+    assert!(d.app().page().unwrap().hand.is_none());
+    d.go(&format!("key B; click {} {}; wait 100", top.x, top.y));
+    let s = d.pic().sharp.unwrap();
+    assert!((s[2] - 20.0).abs() < 0.01 && (s[0] - 150.0).abs() < 1.0 && d.pic().deep > 0.0, "{s:?}");
+    d.go("key Ctrl Z; key Ctrl Z");
+    assert_eq!(d.pic(), &Pic::default());
+}
+
+#[test]
+fn views_are_kept_and_the_way_back_leads_to_the_part() {
+    let mut d = Desk::new("picture-views");
+    (d.s.f.app.pic_most, d.s.f.app.pic_rough) = (2, true);
+    d.go("sample; wait 500");
+    let was = d.app().work().unwrap().scene.cam;
+    d.go("click Picture; click From above; wait 600; click Keep this view; wait 100");
+    assert_eq!(d.pic().kept.len(), 1);
+    assert!((d.pic().kept[0].pitch - std::f64::consts::FRAC_PI_2).abs() < 0.01);
+    let f = d.app().pic_frame().unwrap().mid();
+    d.go(&format!("move {} {}; drag {} {} 60 -90; wheel 100; wait 500", f.x, f.y, f.x, f.y));
+    let turned = d.app().work().unwrap().scene.cam;
+    assert!(turned.pitch < 1.5, "{}", turned.pitch);
+    d.go("click Kept 1; wait 600");
+    assert!((d.app().work().unwrap().scene.cam.pitch - std::f64::consts::FRAC_PI_2).abs() < 0.01);
+    d.go(&format!("drag {} {} 60 -90; wait 300; key Esc; wait 100", f.x, f.y));
+    let now = d.app().work().unwrap().scene.cam;
+    assert!(d.app().page().is_none() && now.yaw == was.yaw && now.h == was.h && now.fov == was.fov);
+    // turned by hand it comes back like that, although this is nothing to undo
+    let kept = d.pic().view.expect("the view is gone");
+    d.go("click Picture; wait 100");
+    let c = d.app().work().unwrap().scene.cam;
+    assert!((c.yaw - kept.yaw).abs() < 1e-3 && (c.pitch - kept.pitch).abs() < 1e-3);
+    // a tool leads back to the part as well
+    d.go("click Back to the part; key E");
+    assert!(d.app().page().is_none());
+}
+
+#[test]
+fn a_file_has_the_size_that_was_chosen() {
+    let mut d = Desk::at_page("picture-file");
+    let to = d.file();
+    let read = |to: &std::path::Path| { let mut r = png::Decoder::new(std::io::BufReader::new(std::fs::File::open(to).unwrap())).read_info().unwrap(); let mut px = vec![0; r.output_buffer_size().unwrap()]; let i = r.next_frame(&mut px).unwrap(); (i.width, i.height, i.color_type, px) };
+    d.s.f.app.pic_set(|p| (p.size, p.w, p.h, p.samples) = (Size::Own, 160, 120, 4));
+    d.go(&format!("photo {}; wait 10", to.display()));
+    let (w, h, kind, px) = read(&to);
+    assert_eq!((w, h, kind), (160, 120, png::ColorType::Rgb));
+    assert!(px[0] > 235);
+    // without anything behind it one can see through the file, but not through the part
+    d.s.f.app.pic_set(|p| p.clear = true);
+    d.go(&format!("photo {}; wait 10", to.display()));
+    let (_, _, kind, px) = read(&to);
+    assert_eq!(kind, png::ColorType::Rgba);
+    assert!(px[3] < 20);
+    assert!(px.chunks_exact(4).filter(|q| q[3] == 255).count() > 1500);
+    // stopped, nothing is written
+    let _ = std::fs::remove_file(&to);
+    d.s.f.app.pic_most = 1024;
+    d.s.f.app.pic_set(|p| (p.w, p.h, p.samples, p.ground) = (3000, 3000, 1024, Ground::Grey));
+    d.s.f.app.pic_write(to.clone());
+    d.s.f.app.pic_stop_saving();
+    d.s.f.app.pic_most = 1;
+    d.s.f.app.close_picture();
+    d.s.rest().unwrap();
+    assert!(!to.exists() && d.app().saving.is_none());
+}
+
+#[test]
+fn numbers_are_typed_and_wrong_ones_cannot_be() {
+    let mut d = Desk::at_page("picture-numbers");
+    let p = d.s.place("100", 0).unwrap().mid();
+    d.go(&format!("click {} {}; key Ctrl A; type 200; key Enter; wait 50", p.x, p.y));
+    assert_eq!(d.pic().power, 200.0, "{}", d.told());
+    d.go("key Ctrl Z; wait 50");
+    assert_eq!(d.pic().power, 100.0);
+    // paper stays white in any light
+    assert!(d.color(0.02, 0.03)[0] > 244);
+}
+
+#[test]
+fn a_photo_lights_the_part() {
+    let mut d = Desk::at_page("picture-photo");
+    // a green room with a bright window
+    let from = std::env::temp_dir().join(format!("room{}.png", std::process::id()));
+    let px: Vec<u8> = (0..64 * 48).flat_map(|i| if i % 64 < 12 { [235, 255, 235, 255] } else { [20, 120, 20, 255] }).collect();
+    std::fs::write(&from, crate::front::png(&px, 64, 48).unwrap()).unwrap();
+    d.go(&format!("open {}; wait 100", from.display()));
+    assert!(d.pic().light == Light::Photo && d.pic().photo.is_some(), "{}", d.told());
+    let c = d.color(0.45, 0.55);
+    assert!(c[1] > c[0].saturating_add(8), "{c:?} is not in green light");
+    assert!(d.says("Choose another"));
+    assert_eq!(d.s.cut(), Vec::<String>::new());
+    // it is in the project, so the file is not needed any more
+    std::fs::remove_file(&from).unwrap();
+    let (kept, mut p) = (d.pic().clone(), app_doc::Project::new("p"));
+    p.add(app_doc::What::Part(d.app().work().unwrap().part.clone()));
+    let text = p.write();
+    assert!(text.starts_with("(cad-project 6 "));
+    assert_eq!(app_doc::Project::read(&text).unwrap().items[0].part().unwrap().pic, kept);
+    // another light, and back without asking
+    d.go("click Box; wait 50");
+    assert_eq!(d.pic().light, Light::Box);
+    d.go("click Photo; wait 50");
+    assert_eq!(d.pic().light, Light::Photo);
+    // what is no photo changes nothing
+    std::fs::write(&from, b"not a photo").unwrap();
+    d.go(&format!("open {}; wait 100", from.display()));
+    let _ = std::fs::remove_file(&from);
+    assert!(d.told().contains("cannot be used") && *d.pic() == kept, "{}", d.told());
+}
+
+#[test]
+fn a_part_turns_in_a_film() {
+    let mut d = Desk::at_page("picture-film");
+    let to = d.file().with_extension("mp4");
+    d.s.f.app.pic_set(|p| (p.samples, p.ground) = (64, Ground::Grey));
+    d.go("click Turning film; wait 100");
+    assert_eq!(d.pic().film, 6);
+    assert!(d.says("Save film"));
+    d.go(&format!("photo {}; wait 10", to.display()));
+    let file = std::fs::read(&to).unwrap();
+    assert_eq!(&file[4..12], b"ftypisom");
+    assert!(d.app().saving.is_none());
+    // how long it took is known the next time, and the better the more there were
+    let (pic, begun) = (d.pic().clone(), std::time::Instant::now() - std::time::Duration::from_secs(30));
+    let pace = |d: &Desk| d.app().set.paces.iter().find(|k| k.0 == "processor film 64").map(|k| k.1);
+    d.s.f.app.pic_took(&pic, begun, None);
+    assert_eq!(pace(&d), None);
+    d.s.f.app.pic_took(&pic, begun, Some(10.0));
+    assert!((pace(&d).unwrap() - 3.0).abs() < 0.2);
+    d.s.f.app.pic_took(&pic, begun, Some(60.0));
+    assert!((pace(&d).unwrap() - 2.12).abs() < 0.2);
+    // stopped, nothing is written
+    let _ = std::fs::remove_file(&to);
+    d.s.f.app.pic_most = 100;
+    d.s.f.app.pic_write(to.clone());
+    d.s.f.app.pic_stop_saving();
+    d.s.f.app.pic_most = 1;
+    d.s.rest().unwrap();
+    assert!(!to.exists() && d.app().saving.is_none());
+    d.s.f.app.pic_set(|p| p.film = 0);
+    d.go("wait 50");
+    assert!(d.says("Save picture"));
+}

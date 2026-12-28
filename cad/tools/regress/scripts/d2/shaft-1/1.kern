@@ -1,0 +1,13 @@
+a=cylinder(10,30)
+b=cylinder(14,40).at(z=30)
+c=cylinder(10,25).at(z=70)
+s=a+b+c
+s.chamfer(1,bottom)
+s.chamfer(1,top)
+def cutter(z0):
+ r=cylinder(4,6).rotate(Y,90).at(10,0,z0)
+ return r
+key=cutter(42)+cutter(58)+box([10,-4,42],[16,4,58])
+s-=key
+s
+export(s,"part.step")

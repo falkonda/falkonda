@@ -1,0 +1,5 @@
+b=box(60,40,30)
+b-=cylinder(5,80).rotate(Y,90).at(-40,0,15)
+b.hole(8,at=[[-20,0,30],[0,0,30],[20,0,30]],depth=15)
+b
+export(b,"part.step")

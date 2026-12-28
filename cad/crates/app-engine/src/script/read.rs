@@ -1,0 +1,1170 @@
+//! A line that is typed below the script: it changes a number, becomes steps of the part, or asks something.
+//!
+//! What a line makes is an ordinary step. Sums in it stay sums, and where the part has a flat face at the right place the
+//! step stands on that face, so it follows the part as if it had been made with a tool.
+use super::pencil::shapes;
+use super::pick::topo;
+use super::write::{copies, marks, write_named};
+use super::{Script, num, sentence};
+use crate::{Built, Engine, Is, Order, Solid, fine_for, flat, pick_edge};
+use app_doc::names::{Body as Name, Face};
+use app_doc::steps::*;
+use app_doc::{Param, Part, sums};
+use app_sketch::{ConKind, Entity, PointId, Sketch as Paper, Span};
+use app_stage::mesh::Ray;
+use kern_math::{Aabb3, Frame, Point2, Transform, Vec3};
+use kern_occt::Occt;
+use kern_script::ast::{Arg, BinOp, Expr, Kind as Ex, StmtKind};
+use kern_script::kernel::{Bend, FaceKind, KResult, Kernel, Profile, Seg2};
+use kern_script::select::{Ids, Sel, Topo, What, Word, list, pick};
+use kern_script::{Options, Runner};
+use std::collections::BTreeMap;
+use std::sync::Arc;
+
+/// Why a line does not work, as a sentence.
+type Say<T> = Result<T, String>;
+
+/// What a typed line comes to.
+#[derive(Clone, Debug)]
+pub enum Said {
+    /// The part with the line in it, the steps that it made, the bodies they are meant for, and what happened in a few words.
+    Part { part: Box<Part>, made: Vec<u32>, on: Vec<Name>, say: String },
+    Fact(Fact),
+    /// Edges or faces that the words fit, to be picked, and what they are.
+    Picks { on: Vec<Pick>, say: String },
+    /// Only the language itself can answer this; see [`ask`].
+    Ask,
+}
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Fact { Volume(f64), Area(f64), Center(Vec3), Size(Vec3), Box(Aabb3), Solids(usize), Valid(bool), Number(f64) }
+
+/// Reads a line that stands below the script of a part.
+pub fn read(eng: &Engine, part: &Part, built: &Built, script: &Script, line: &str) -> Say<Said> {
+    let p = kern_script::parse(line);
+    if let Some(e) = p.errors.first() { return Err(sentence(&e.msg, e.fix.as_deref())); }
+    let [s] = &p.stmts[..] else { return Err(if p.stmts.is_empty() { "There is nothing in this line" } else { "Type one thing at a time" }.into()) };
+    let r = Reader { eng, part, built, script, src: line, copied: copies(eng, built), next: part.clone(), made: vec![], on: vec![], name: None };
+    match &s.kind {
+        StmtKind::Assign { vars, value } if vars.len() == 1 => r.assign(&vars[0], value),
+        StmtKind::Aug { var, op, value } => r.change(var, *op, value),
+        StmtKind::Expr(e) => r.call(e),
+        StmtKind::For { .. } | StmtKind::While { .. } => Err("A loop has no step of its own. ring(6,20) and grid(3,2,10,10) give many places at once, and Pattern repeats a step.".into()),
+        StmtKind::If { .. } | StmtKind::Def(_) | StmtKind::Return(_) | StmtKind::Assert(_) => Err("This works in a script of its own, but a part has no step for it".into()),
+        _ => Err("A part has no step for this".into()),
+    }
+}
+
+/// Builds the part with the line in it. Gives the first thing that is wrong with one of the new steps as a sentence, and
+/// otherwise the bodies that it changed although they were not meant. `None` when it was stopped.
+pub fn checked(eng: &Engine, part: &Part, made: &[u32], on: &[Name], how: &Order) -> Option<Say<Vec<Name>>> {
+    let b = eng.build(part, how)?;
+    let mut others = vec![];
+    for id in made {
+        let Some(d) = b.step(*id) else { continue };
+        match &d.is {
+            Is::Fails(f) => return Some(Err(match f.fixes.first() { Some(x) => sentence(&f.why, Some(&x.say)), None => f.why.clone() })),
+            Is::Waits(_) => return Some(Err("It needs a step that does not work".into())),
+            _ => {}
+        }
+        for n in d.did.met.iter().flat_map(|m| &m.1) { if !on.is_empty() && !on.contains(n) && !made.contains(&n.step) && !others.contains(n) { others.push(*n); } }
+    }
+    Some(Ok(others))
+}
+
+/// Asks the language itself, behind the whole script of the part. Gives what it prints.
+pub fn ask(run: &mut Runner<Occt>, eng: &Engine, part: &Part, built: &Built, line: &str, opt: &Options) -> Say<String> {
+    let s = write_named(eng, part, built);
+    let text = s.text();
+    let n = text.lines().count() as u32;
+    let inputs = s.files.iter().map(|(n, d)| (n.clone(), d.as_bytes().into())).collect();
+    let r = run.run(&format!("{text}{line}\n"), &Options { inputs, limits: opt.limits.clone(), cancel: opt.cancel.clone(), export_dir: None, pool: opt.pool.clone() });
+    if let Some(e) = r.errors.iter().find(|e| e.line > n) { return Err(sentence(&e.msg, e.fix.as_deref())); }
+    if !r.errors.is_empty() { return Err("The script of this part does not run, so it cannot be asked".into()); }
+    if !r.exports.is_empty() { return Err("Files are written with Export, which shows what goes into them".into()); }
+    let said: Vec<&str> = r.output.iter().filter(|o| o.0 > n).map(|o| o.1.as_str()).collect();
+    // it repeats the question where that is one expression
+    let (own, q) = (said.join(", "), line.trim());
+    Ok(own.strip_prefix(q).and_then(|s| s.strip_prefix(" = ").or(s.strip_prefix(": "))).map_or(own.clone(), str::to_string))
+}
+
+struct Reader<'a> {
+    eng: &'a Engine, part: &'a Part, built: &'a Built, script: &'a Script, src: &'a str,
+    copied: std::collections::HashMap<(u32, u32), u32>,
+    /// The part with what the line has made so far.
+    next: Part, made: Vec<u32>, on: Vec<Name>,
+    /// How the new step is called.
+    name: Option<String>,
+}
+
+/// The arguments of a call: those with a name, and the others in their order.
+struct Args<'e> { by: BTreeMap<&'e str, &'e Expr>, rest: Vec<&'e Expr> }
+
+/// The faces and edges of a few bodies, and what a selection can speak of on them.
+struct Look<'b> { of: Vec<&'b Solid>, topo: Topo, marks: BTreeMap<u32, Vec<u32>>, passing: Arc<[u32]> }
+
+/// A body that a line describes, before it has become a step.
+#[derive(Clone, Debug)]
+struct Lump { form: Form, /** How far it goes along `n`. */ h: Num, /** Half of it to each side. */ both: bool, /** Its own x and z in the space, and its middle. */ u: Vec3, n: Vec3, at: [Num; 3], more: Option<More> }
+#[derive(Clone, Debug)]
+enum Form { Rect { w: Num, l: Num, r: Num }, Circle { d: Num }, Slot { l: Num, d: Num }, /** Anything else that is flat, where it lies in the space. */ Drawn(Vec<Profile>), Ball { d: Num }, Cone { d: Num, d2: Num }, Ring { d: Num, d2: Num } }
+/// Where more of the same stand.
+#[derive(Clone, Debug)]
+enum More { Around { axis: Axis, n: Num, turn: Num }, Grid { n: Num, gap: Num, m: Num, gap2: Num }, At(Vec<Vec3>) }
+/// The places of a hole.
+enum Spots { Ring { n: Num, r: Num, start: Num }, At(Vec<[Option<Num>; 3]>) }
+
+fn odd(e: kern_script::KernelError) -> String { sentence(&e.message, e.hint.as_deref()) }
+fn axis_of(k: usize) -> Vec3 { [Vec3::X, Vec3::Y, Vec3::Z][k] }
+fn part_of(v: Vec3, k: usize) -> f64 { [v.x, v.y, v.z][k] }
+/// The axis that a direction runs along, and which way.
+fn main(d: Vec3) -> Option<(usize, bool)> { (0..3).find(|k| part_of(d, *k).abs() > 1.0 - 1e-9).map(|k| (k, part_of(d, k) > 0.0)) }
+
+// ---- numbers that stay sums ----
+fn exact(v: f64) -> Num { Num(num(v)) }
+fn zero() -> Num { Num::from(0.0) }
+fn plain(n: &Num) -> Option<f64> { if sums::plain(&n.0) { sums::evaluate(&n.0, &|_| None).ok() } else { None } }
+fn nothing(n: &Num) -> bool { plain(n) == Some(0.0) }
+fn one_word(t: &str) -> bool { t.chars().all(|c| c.is_alphanumeric() || c == '_') }
+fn neg(n: &Num) -> Num { match plain(n) { Some(v) => exact(-v + 0.0), None if one_word(&n.0) => Num(format!("-{}", n.0)), None => match n.0.strip_prefix('-').filter(|r| one_word(r)) { Some(r) => Num(r.into()), None => Num(format!("-({})", n.0)) } } }
+fn add(a: &Num, b: &Num) -> Num {
+    match (plain(a), plain(b)) {
+        (Some(x), Some(y)) => exact(x + y),
+        (Some(0.0), _) => b.clone(),
+        (_, Some(0.0)) => a.clone(),
+        _ => Num(match b.0.trim().strip_prefix('-') { Some(r) => format!("{} - {r}", a.0), None => format!("{} + {}", a.0, b.0) }),
+    }
+}
+fn times(n: &Num, k: f64) -> Num {
+    match plain(n) {
+        Some(v) => exact(v * k),
+        None if k == 1.0 => n.clone(),
+        None if k == -1.0 => neg(n),
+        None => { let t = if one_word(&n.0) { n.0.clone() } else { format!("({})", n.0) }; Num(if k == 0.5 { format!("{t}/2") } else { format!("{t}*{}", num(k)) }) }
+    }
+}
+
+impl<'e> Args<'e> {
+    fn new(args: &'e [Arg]) -> Self {
+        let other = |n: &'e str| match n { "radius" => "r", "diameter" | "dia" => "d", "height" => "h", n => n };
+        Self { by: args.iter().filter_map(|a| Some((other(a.name.as_deref()?), &a.value))).collect(), rest: args.iter().filter(|a| a.name.is_none()).map(|a| &a.value).collect() }
+    }
+    fn take(&mut self, n: &str) -> Option<&'e Expr> { self.by.remove(n) }
+    /// The one with this name, else the next of the others.
+    fn next(&mut self, n: &str) -> Option<&'e Expr> { self.take(n).or_else(|| if self.rest.is_empty() { None } else { Some(self.rest.remove(0)) }) }
+    /// Nothing may be left over.
+    fn end(&self, of: &str) -> Say<()> {
+        if let Some(n) = self.by.keys().next() { return Err(format!("{of} has no {n}= here")); }
+        if self.rest.is_empty() { Ok(()) } else { Err(format!("{of} takes fewer numbers")) }
+    }
+}
+
+impl<'a> Reader<'a> {
+    fn text(&self, e: &Expr) -> &'a str { self.src.get(e.span.0..e.span.1).unwrap_or_default() }
+    fn ready(self, say: impl Into<String>) -> Said { Said::Part { part: Box::new(self.next), made: self.made, on: self.on, say: say.into() } }
+    /// What a number comes to.
+    fn v(&self, n: &Num) -> f64 { self.built.values.num(n).unwrap_or(0.0) }
+
+    // ---- names ----
+    /// What a number of the script is called in the part.
+    fn own(&self, word: &str) -> String { self.script.names.iter().find(|n| n.1 == word).map_or_else(|| word.to_string(), |n| n.0.clone()) }
+    /// The bodies of a variable. With a single one, `b` always means that.
+    fn body(&self, word: &str) -> Option<Vec<Name>> {
+        let l = &self.script.holds;
+        l.iter().find(|v| v.0 == word).or(if word == "b" && l.len() == 1 { l.first() } else { None }).map(|v| v.1.clone())
+    }
+    fn bodies(&self, e: &Expr) -> Option<Vec<Name>> {
+        match &e.kind { Ex::Name(n) => self.body(n), Ex::List(l) if !l.is_empty() => { let mut v = vec![]; for e in l { v.extend(self.bodies(e)?); } Some(v) } _ => None }
+    }
+    fn solids(&self, of: &[Name]) -> Vec<&'a Solid> { of.iter().filter_map(|n| self.built.body(*n)).collect() }
+    /// A step by the name it has in the script or in the list of steps.
+    fn step(&self, name: &str) -> Option<u32> {
+        let quoted = format!("\"{name}\"");
+        self.script.calls.iter().find(|c| *c.1 == quoted || *c.1 == name).map(|c| *c.0).or_else(|| self.part.steps.iter().find(|s| s.name.to_lowercase() == name.to_lowercase()).map(|s| s.id))
+    }
+
+    // ---- numbers ----
+    fn value(&self, e: &Expr) -> Say<f64> {
+        let odd = || format!("{} is not a number", self.text(e));
+        Ok(match &e.kind {
+            Ex::Num(v) => *v,
+            Ex::Neg(a) => -self.value(a)?,
+            Ex::Name(n) if &**n == "pi" => std::f64::consts::PI,
+            Ex::Name(n) => self.built.values.get(&self.own(n)).ok_or_else(|| if self.body(n).is_some() { format!("{n} is a body, not a number") } else { format!("Nothing is called {n}") })?,
+            Ex::Bin(op, a, b) => {
+                let (x, y) = (self.value(a)?, self.value(b)?);
+                if y == 0.0 && matches!(op, BinOp::Div | BinOp::FloorDiv | BinOp::Mod) { return Err("Cannot divide by zero".into()); }
+                match op { BinOp::Add => x + y, BinOp::Sub => x - y, BinOp::Mul => x * y, BinOp::Div => x / y, BinOp::FloorDiv => (x / y).floor(), BinOp::Mod => x - y * (x / y).floor(), BinOp::Pow => x.powf(y), BinOp::And => return Err(odd()) }
+            }
+            Ex::Call { name, args } => {
+                let v = args.iter().map(|a| self.value(&a.value)).collect::<Say<Vec<_>>>()?;
+                match (&**name, &v[..]) {
+                    ("sqrt", [x]) if *x >= 0.0 => x.sqrt(), ("abs", [x]) => x.abs(), ("floor" | "int", [x]) => x.floor(), ("ceil", [x]) => x.ceil(), ("round", [x]) => x.round(), ("round", [x, n]) => { let k = 10f64.powf(*n); (x * k).round() / k }
+                    ("sin", [x]) => x.to_radians().sin(), ("cos", [x]) => x.to_radians().cos(), ("tan", [x]) => x.to_radians().tan(), ("asin", [x]) => x.asin().to_degrees(), ("acos", [x]) => x.acos().to_degrees(), ("atan", [x]) => x.atan().to_degrees(), ("atan2", [y, x]) => y.atan2(*x).to_degrees(), ("hypot", [x, y]) => x.hypot(*y),
+                    ("min", l) if !l.is_empty() => l.iter().copied().fold(f64::INFINITY, f64::min), ("max", l) if !l.is_empty() => l.iter().copied().fold(f64::NEG_INFINITY, f64::max),
+                    _ => return Err(odd()),
+                }
+            }
+            Ex::Index(l, i) => { let (l, i) = (self.row(l)?, self.value(i)?); let i = if i < 0.0 { i + l.len() as f64 } else { i }; *l.get(i as usize).ok_or_else(|| format!("{} has no such number", self.text(e)))? }
+            Ex::Method { .. } => match self.fact(e) { Some(Fact::Volume(v) | Fact::Area(v)) => v, Some(Fact::Solids(n)) => n as f64, _ => return Err(odd()) },
+            _ => return Err(odd()),
+        })
+    }
+    /// A row of numbers, such as a point.
+    fn row(&self, e: &Expr) -> Say<Vec<f64>> {
+        match &e.kind {
+            Ex::List(l) => l.iter().map(|e| self.value(e)).collect(),
+            _ => match self.fact(e) { Some(Fact::Center(p) | Fact::Size(p)) => Ok(vec![p.x, p.y, p.z]), _ => Err(format!("{} is not a point", self.text(e))) },
+        }
+    }
+    /// A number as the part keeps it: a sum stays one if the part can work it out as well.
+    fn num(&self, e: &Expr) -> Say<Num> {
+        let v = self.value(e)?;
+        if !v.is_finite() { return Err(format!("{} is not a number", self.text(e))); }
+        let mut t = sums::from_code(self.text(e));
+        for (own, word) in self.script.names.iter().filter(|n| n.0 != n.1) { t = sums::rename(&t, word, own); }
+        let same = self.built.values.of(&t).is_ok_and(|x| (x - v).abs() <= 1e-9 * v.abs().max(1.0));
+        Ok(if sums::plain(&t) || !same { exact(v) } else { Num(t) })
+    }
+    fn is_number(&self, e: &Expr) -> bool { self.value(e).is_ok() }
+    fn more(&self, e: Option<&Expr>, what: &str) -> Say<Num> { let n = self.num(e.ok_or_else(|| what.to_string())?)?; if self.v(&n) > 1e-9 { Ok(n) } else { Err(format!("{} has to be more than zero", self.text(e.unwrap_or_else(|| unreachable!())))) } }
+    fn yes(&self, e: Option<&Expr>) -> Say<bool> { match e.map(|e| &e.kind) { None => Ok(false), Some(Ex::Bool(b)) => Ok(*b), _ => Err("This is said with True or False".into()) } }
+    fn dir(&self, e: &Expr) -> Say<Vec3> {
+        let v = match &e.kind {
+            Ex::Name(n) if &**n == "X" => Vec3::X, Ex::Name(n) if &**n == "Y" => Vec3::Y, Ex::Name(n) if &**n == "Z" => Vec3::Z,
+            Ex::Neg(a) => -self.dir(a)?,
+            Ex::List(_) => match self.row(e)?[..] { [x, y, z] => Vec3::new(x, y, z), _ => return Err("A direction is X, Y, Z or three numbers".into()) },
+            _ => return Err(format!("{} is not a direction. Use X, Y, Z or -X, -Y, -Z.", self.text(e))),
+        };
+        v.normalized().ok_or_else(|| "This direction is zero".into())
+    }
+    /// Lines that give everything with a name its value, for the language itself.
+    fn before(&self) -> String { self.script.names.iter().filter_map(|(own, word)| Some(format!("{word}={}\n", num(self.built.values.get(own)?)))).collect() }
+
+    // ---- questions ----
+    /// Something that is known about a body without asking the language.
+    fn fact(&self, e: &Expr) -> Option<Fact> {
+        let Ex::Method { recv, name, args } = &e.kind else { return None };
+        let Ex::Name(b) = &recv.kind else { return None };
+        if args.as_ref().is_some_and(|a| !a.is_empty()) { return None; }
+        let of = self.solids(&self.body(b)?);
+        let all = || of.iter().map(|s| Occt.bounds(&s.body)).collect::<KResult<Vec<_>>>().ok().map(|l| l.into_iter().fold(Aabb3::EMPTY, |a, b| a.union(b)));
+        let mass = || of.iter().map(|s| s.body.mass()).collect::<KResult<Vec<_>>>().ok();
+        Some(match &**name {
+            "volume" => Fact::Volume(mass()?.iter().map(|m| m.volume).sum()),
+            "area" => Fact::Area(mass()?.iter().map(|m| m.area).sum()),
+            "center" => { let l = mass()?; let v: f64 = l.iter().map(|m| m.volume).sum(); Fact::Center(l.iter().fold(Vec3::ZERO, |p, m| p + m.center * (m.volume / v))) }
+            "size" => Fact::Size(all()?.size()),
+            "box" => Fact::Box(all()?),
+            "solids" => Fact::Solids(of.len()),
+            "valid" => Fact::Valid(of.iter().all(|s| Occt.check(&s.body).is_ok_and(|l| l.is_empty()))),
+            _ => return None,
+        })
+    }
+
+    // ---- lines ----
+    fn assign(mut self, word: &str, e: &Expr) -> Say<Said> {
+        let own = self.own(word);
+        // `b=b.fillet(2,Z)` is the same as the call alone
+        if self.body(word).is_some() {
+            let mut at = e;
+            while let Ex::Method { recv, .. } = &at.kind { at = recv; }
+            if !matches!(&at.kind, Ex::Name(n) if &**n == word) { return Err(format!("{word} is a body already. Give the new one another name.")); }
+            return self.call(e);
+        }
+        if let Some(at) = self.part.named(&own) {
+            let n = self.num(e)?;
+            self.next.set_text(&at, &n.0)?;
+            let v = num(self.next.values().get(&own).unwrap_or(0.0));
+            return Ok(self.ready(format!("{own} is {v} now")));
+        }
+        if self.is_number(e) {
+            sums::good_name(word)?;
+            if self.script.calls.values().any(|c| c == word) || kern_script::vocabulary().iter().any(|w| w == word) { return Err(format!("{word} has a meaning already. Give the number another name.")); }
+            let n = self.num(e)?;
+            let v = num(self.v(&n));
+            self.next.params.push(Param { id: word.into(), v: n, ..Param::default() });
+            return Ok(self.ready(format!("New: {word} is {v}")));
+        }
+        self.name = (word != "b").then(|| word.replace('_', " "));
+        // a copy of a body that is moved
+        if let Ex::Method { recv, name, args } = &e.kind && let Some(of) = self.bodies(recv) && matches!(&**name, "at" | "rotate") { return self.moved(of, name, args.as_deref().unwrap_or(&[]), Some(word)); }
+        if self.bodies(e).is_some() { return Err(format!("{} and {word} would be the same body. Move the copy: {word}={}.at(50,0,0)", self.text(e), self.text(e))); }
+        let l = self.lump(e)?;
+        self.set(l, Blend::New, &[])?;
+        self.christen(word);
+        Ok(self.ready(format!("New body, {word}")))
+    }
+    /// The new body gets the name of its variable as well, unless that is the usual one.
+    fn christen(&mut self, word: &str) {
+        if word == "b" { return; }
+        let Some(id) = self.made.iter().copied().find(|id| self.next.step(*id).is_some_and(|s| !matches!(s.does, Does::Sketch(_) | Does::Plane(_)))) else { return };
+        let b = Name { step: id, piece: 0 };
+        let look = app_doc::BodyLook { name: sentence(&word.replace('_', " "), None), ..self.next.look(b) };
+        self.next.set_look(b, look);
+    }
+
+    fn change(mut self, word: &str, op: BinOp, e: &Expr) -> Say<Said> {
+        let own = self.own(word);
+        let Some(of) = self.body(word) else {
+            let at = self.part.named(&own).ok_or_else(|| format!("Nothing is called {word}"))?;
+            let (was, n) = (Num(self.part.text(&at).unwrap_or_default()), self.num(e)?);
+            let k = |n: &Num| if plain(n).is_some_and(|v| v >= 0.0) || one_word(&n.0) { n.0.clone() } else { format!("({})", n.0) };
+            let new = match (op, plain(&n)) {
+                (BinOp::Add, Some(v)) => sums::shift(&was.0, v), (BinOp::Sub, Some(v)) => sums::shift(&was.0, -v),
+                (BinOp::Add, _) => add(&was, &n).0, (BinOp::Sub, _) => add(&was, &neg(&n)).0,
+                (BinOp::Mul, _) => match (plain(&was), plain(&n)) { (Some(a), Some(b)) => num(a * b), _ => format!("{}*{}", k(&was), k(&n)) },
+                (BinOp::Div, _) => match (plain(&was), plain(&n)) { (Some(a), Some(b)) if b != 0.0 => num(a / b), _ => format!("{}/{}", k(&was), k(&n)) },
+                _ => return Err(format!("{}= does not work on a number here", op.text())),
+            };
+            self.next.set_text(&at, &new)?;
+            let v = num(self.next.values().get(&own).unwrap_or(0.0));
+            return Ok(self.ready(format!("{own} is {v} now")));
+        };
+        let (how, done) = match op { BinOp::Add => (Blend::Join, "Added"), BinOp::Sub => (Blend::Cut, "Cut away"), BinOp::And => (Blend::Common, "Only the common part is left"), _ => return Err(format!("{}= does not work on a body. Use +=, -= or &=.", op.text())) };
+        self.on = of.clone();
+        if let Some(with) = self.bodies(e) {
+            if with.iter().any(|b| of.contains(b)) { return Err("These are the same body".into()); }
+            self.on.extend(&with);
+            self.make(Does::Combine(Combine { to: of, with, result: how, keep: false }));
+            return Ok(self.ready(done));
+        }
+        // the part and its mirror image
+        if let Ex::Method { recv, name, args } = &e.kind && &**name == "mirror" && let Some(b) = self.bodies(recv) {
+            if b != of || how != Blend::Join { return Err(format!("This works as {word}+={word}.mirror(X)")); }
+            let mut a = Args::new(args.as_deref().unwrap_or(&[]));
+            let n = self.dir(a.next("normal").ok_or("Which way? For example b.mirror(X)")?)?;
+            let at = a.next("at").map(|e| self.point(e)).transpose()?;
+            a.end("mirror")?;
+            let (k, _) = main(n).ok_or("The mirror has to stand along X, Y or Z")?;
+            let about = self.plane(k, &at.map_or_else(zero, |p| p[k].clone())).0;
+            self.make(Does::Mirror(Mirror { what: vec![], bodies: of, about, join: true }));
+            return Ok(self.ready("Mirrored and joined"));
+        }
+        let l = self.lump(e)?;
+        self.set(l, how, &of)?;
+        Ok(self.ready(done))
+    }
+
+    fn call(mut self, e: &Expr) -> Say<Said> {
+        if let Some(f) = self.fact(e) { return Ok(Said::Fact(f)); }
+        if let Ex::Method { recv, name, args } = &e.kind {
+            let args = args.as_deref().unwrap_or(&[]);
+            // `b.edges(top).fillet(2)`: what is chosen first, then what is done
+            let (of, first): (Option<Vec<Name>>, Option<(&str, &[Arg])>) = match &recv.kind {
+                Ex::Name(n) => (self.body(n), None),
+                Ex::Method { recv, name, args } if matches!(&**name, "edges" | "faces") => (self.bodies(recv), Some((&**name, args.as_deref().unwrap_or(&[])))),
+                _ => (None, None),
+            };
+            if let Some(of) = of {
+                self.on = of.clone();
+                let what = if first.map_or(&**name, |f| f.0) == "faces" { What::Faces } else { What::Edges };
+                return match (&**name, first) {
+                    ("edges" | "faces", None) => self.chosen(&of, what, args),
+                    ("count", Some((_, l))) => match self.chosen(&of, what, l) { Ok(Said::Picks { on, .. }) => Ok(Said::Fact(Fact::Number(on.len() as f64))), Ok(s) => Ok(s), Err(_) => Ok(Said::Ask) },
+                    ("fillet" | "chamfer", _) => self.blended(&of, &**name == "fillet", args, first.map(|f| f.1)),
+                    ("shell" | "draft", _) => self.walls(&of, &**name == "shell", args, first.map(|f| f.1)),
+                    ("hole", _) => self.hole(&of, args, first.map(|f| f.1)),
+                    ("at" | "rotate", None) => self.moved(of, name, args, None),
+                    ("mirror", None) => Err(format!("To keep both halves write {}+={}", self.text(recv), self.text(e))),
+                    ("offset" | "scale" | "section" | "cut" | "union" | "intersect" | "around" | "on", _) => Err(match &**name { "cut" => "Write b-=… to cut something away".into(), "union" => "Write b+=… to add something".into(), "intersect" => "Write b&=… to keep the common part".into(), n => format!("A part has no step for .{n} yet") }),
+                    _ => Ok(Said::Ask),
+                };
+            }
+        }
+        if let Ok(v) = self.value(e) { return Ok(Said::Fact(Fact::Number(v))); }
+        if matches!(&e.kind, Ex::Call { name, .. } if &**name == "export") { return Err("Files are written with Export, which shows what goes into them".into()); }
+        if let Ex::Name(n) = &e.kind && self.body(n).is_none() { return Err(format!("Nothing is called {n}")); }
+        // a shape that is neither added nor stored
+        if self.lump(e).is_ok() { return Err(if self.script.holds.is_empty() { format!("Give it a name: b={}", self.text(e)) } else { format!("Add it or cut it away: b+={0} or b-={0}", self.text(e)) }); }
+        Ok(Said::Ask)
+    }
+
+    /// Adds a step, with the name that was typed for it.
+    fn make(&mut self, does: Does) -> u32 {
+        let id = self.next.add(does);
+        if let Some(n) = self.name.take().filter(|n| !n.trim().is_empty()) { let n = self.next.free_name(&sentence(n.trim(), None)); if let Some(s) = self.next.step_mut(id) { s.name = n; } }
+        self.made.push(id);
+        id
+    }
+    fn called(&mut self, a: &mut Args<'_>) -> Say<()> { if let Some(e) = a.take("name") { let Ex::Str(s) = &e.kind else { return Err("name= takes a name in quotes".into()) }; self.name = Some(s.to_string()); } Ok(()) }
+}
+
+// ---- which edges, which faces ----
+fn word(n: &str) -> Option<Sel<Ids>> {
+    Some(match n {
+        "top" => Sel::Side(2, true), "bottom" => Sel::Side(2, false), "right" => Sel::Side(0, true), "left" => Sel::Side(0, false), "back" => Sel::Side(1, true), "front" => Sel::Side(1, false),
+        "all" | "edges" | "faces" => Sel::Word(Word::All), "line" => Sel::Word(Word::Line), "circle" => Sel::Word(Word::Circle), "curve" => Sel::Word(Word::Curve), "flat" => Sel::Word(Word::Flat), "round" => Sel::Word(Word::Round),
+        "cone" => Sel::Word(Word::Cone), "sphere" => Sel::Word(Word::Sphere), "torus" => Sel::Word(Word::Torus), "convex" => Sel::Word(Word::Convex), "concave" => Sel::Word(Word::Concave), "smooth" => Sel::Word(Word::Smooth),
+        "outer" => Sel::Word(Word::Outer), "inner" => Sel::Word(Word::Inner), "X" => Sel::Along(Vec3::X), "Y" => Sel::Along(Vec3::Y), "Z" => Sel::Along(Vec3::Z),
+        _ => return None,
+    })
+}
+/// Words of one kind stand for each other, and the kinds narrow, as in the language.
+fn together(all: Vec<Sel<Ids>>) -> Sel<Ids> {
+    let kind = |s: &Sel<Ids>| match s {
+        Sel::Side(..) => 1, Sel::Along(_) | Sel::Facing(_) => 2, Sel::Word(Word::Convex | Word::Concave | Word::Smooth) => 3, Sel::Word(Word::Outer | Word::Inner) => 4,
+        Sel::Word(Word::Line | Word::Circle | Word::Curve | Word::Flat | Word::Round | Word::Cone | Word::Sphere | Word::Torus) => 5, Sel::Feature(_) => 6, Sel::Near(_) => 7, _ => 0,
+    };
+    let mut groups: Vec<(u8, Vec<Sel<Ids>>)> = vec![];
+    for s in all { let k = kind(&s); match groups.iter_mut().find(|g| k != 0 && g.0 == k) { Some(g) => g.1.push(s), None => groups.push((k, vec![s])) } }
+    Sel::And(groups.into_iter().map(|(_, mut v)| if v.len() == 1 { v.swap_remove(0) } else { Sel::Or(v) }).collect())
+}
+/// A place that is named only by a step means the top of it.
+fn upward(s: Sel<Ids>) -> Sel<Ids> { let bare = match &s { Sel::Feature(_) => true, Sel::And(v) => v.iter().all(|s| matches!(s, Sel::Feature(_))), _ => false }; if bare { Sel::And(vec![s, Sel::Side(2, true)]) } else { s } }
+
+impl<'a> Reader<'a> {
+    fn look(&self, of: &[Name]) -> Say<Look<'a>> {
+        let of = self.solids(of);
+        let (marks, passing) = marks(self.eng, self.part, &self.copied, &of);
+        Ok(Look { topo: topo(&of).map_err(odd)?, of, marks, passing: passing.into() })
+    }
+    fn of_step(&self, l: &Look<'_>, id: u32, said: &str) -> Say<Sel<Ids>> { l.marks.get(&id).map(|m| Sel::Feature(Ids { of: m.clone().into(), passing: l.passing.clone() })).ok_or_else(|| format!("Nothing of {said} is left on this body")) }
+    fn sel(&self, l: &Look<'_>, e: &Expr) -> Say<Sel<Ids>> {
+        let all = |v: &[Expr]| v.iter().map(|e| self.sel(l, e)).collect::<Say<Vec<_>>>();
+        Ok(match &e.kind {
+            Ex::Str(s) => self.of_step(l, self.step(s).ok_or_else(|| self.no_name(s))?, self.text(e))?,
+            Ex::Name(n) if &**n == "new" => { let id = self.part.steps.iter().zip(&self.built.steps).rev().find(|(_, d)| d.is == Is::Fine && l.marks.contains_key(&d.id)).ok_or("There is no step yet")?.1.id; self.of_step(l, id, "the last step")? }
+            Ex::Name(n) => match (word(n), self.script.calls.iter().find(|c| c.1.as_str() == &**n), self.body(n)) {
+                (Some(s), ..) => s,
+                (_, Some((id, _)), _) => self.of_step(l, *id, n)?,
+                (_, _, Some(b)) => { let (m, _) = marks(self.eng, self.part, &self.copied, &self.solids(&b)); let mut m: Vec<u32> = m.into_values().flatten().collect(); m.sort_unstable(); m.dedup(); Sel::Feature(Ids { of: m.into(), passing: l.passing.clone() }) }
+                _ => return Err(format!("{n} chooses nothing. Use top, bottom, left, right, front, back, X, Y, Z, circle, convex, or the name of a step in quotes.")),
+            },
+            Ex::And(v) => Sel::And(all(v)?),
+            Ex::Or(v) => Sel::Or(all(v)?),
+            Ex::Bin(BinOp::And, a, b) => Sel::And(vec![self.sel(l, a)?, self.sel(l, b)?]),
+            Ex::Not(a) => Sel::Not(Box::new(self.sel(l, a)?)),
+            Ex::Filter(n, v) => self.filter(n, v)?,
+            Ex::Neg(_) => Sel::Along(self.dir(e)?),
+            Ex::List(v) if v.len() == 3 && v.iter().all(|e| self.is_number(e)) => Sel::Along(self.dir(e)?),
+            Ex::List(v) => Sel::Or(all(v)?),
+            Ex::Call { name, args } => match (&**name, args.first()) {
+                ("facing", Some(a)) => Sel::Facing(self.dir(&a.value)?),
+                ("along", Some(a)) => Sel::Along(self.dir(&a.value)?),
+                ("near", Some(a)) => {
+                    let mut p = if self.is_number(&a.value) { args.iter().map(|a| self.value(&a.value)).collect::<Say<Vec<_>>>()? } else { self.row(&a.value)? };
+                    if p.len() < 2 || p.len() > 3 { return Err("near takes a place, such as near(10,0,5)".into()); }
+                    p.resize(3, 0.0);
+                    Sel::Near(Vec3::new(p[0], p[1], p[2]))
+                }
+                _ => return Err(format!("{} chooses nothing", self.text(e))),
+            },
+            _ => return Err(format!("{} chooses nothing", self.text(e))),
+        })
+    }
+    fn no_name(&self, s: &str) -> String {
+        let l: Vec<String> = self.script.calls.values().map(|c| if c.starts_with('"') { c.clone() } else { format!("\"{c}\"") }).take(6).collect();
+        if l.is_empty() { format!("No step is called {s}") } else { format!("No step is called {s}. There are {}.", l.join(", ")) }
+    }
+    fn filter(&self, n: &str, e: &Expr) -> Say<Sel<Ids>> {
+        if n == "n" { let v = self.value(e)?; return if v >= 1.0 && v.fract() == 0.0 { Ok(Sel::Count(v as usize)) } else { Err("n= is how many there should be".into()) }; }
+        let (lo, hi) = match self.value(e) { Ok(v) => (v, v), Err(_) => match self.row(e)?[..] { [a, b] if a <= b => (a, b), _ => return Err(format!("{n}= takes a number, or two for a range such as {n}=[2,8]")) } };
+        Ok(match n { "r" => Sel::R(lo, hi), "d" => Sel::R(lo / 2.0, hi / 2.0), "len" => Sel::Len(lo, hi), "area" => Sel::Area(lo, hi), "x" => Sel::Within(0, lo, hi), "y" => Sel::Within(1, lo, hi), "z" => Sel::Within(2, lo, hi), _ => return Err(format!("There is no {n}= here")) })
+    }
+    /// All that is said about what is meant, as one selection. `None` if nothing is.
+    fn said(&self, l: &Look<'_>, a: &Args<'_>) -> Say<Option<Sel<Ids>>> {
+        let mut all = a.rest.iter().map(|e| self.sel(l, e)).collect::<Say<Vec<_>>>()?;
+        for (n, e) in &a.by { all.push(self.filter(n, e)?); }
+        Ok((!all.is_empty()).then(|| together(all)))
+    }
+    fn fits(&self, l: &Look<'_>, s: &Sel<Ids>, what: What) -> Say<Vec<usize>> {
+        if let Some((_, f)) = s.misuse(what) { return Err(sentence(&format!("that does not choose {}", what.word(2)), Some(f))); }
+        pick(s, &l.topo, what).map_err(|e| sentence(&e.message.replace("{sel}", "this"), Some(&e.fix)))
+    }
+    /// Which body it is on, and its number there.
+    fn there(l: &Look<'_>, what: What, i: usize) -> (usize, usize) { let at = |p: &(usize, usize)| if what == What::Faces { p.0 } else { p.1 }; let b = l.topo.parts.iter().rposition(|p| at(p) <= i).unwrap_or(0); (b, i - at(&l.topo.parts[b])) }
+    fn face_of(l: &Look<'_>, i: usize) -> Option<Face> { let (b, k) = Self::there(l, What::Faces, i); l.of[b].faces.get(k).copied() }
+
+    /// `b.edges(top)` alone in a line: what it is, and it is picked.
+    fn chosen(&self, of: &[Name], what: What, args: &[Arg]) -> Say<Said> {
+        let l = self.look(of)?;
+        let s = self.said(&l, &Args::new(args))?.unwrap_or(Sel::Word(Word::All));
+        let hit = self.fits(&l, &s, what)?;
+        let on = hit.iter().filter_map(|i| if what == What::Faces { Self::face_of(&l, *i).map(Pick::Face) } else { let (b, k) = Self::there(&l, what, *i); pick_edge(l.of[b], k) }).collect();
+        Ok(Said::Picks { on, say: format!("{} {}: {}", hit.len(), what.word(hit.len()), list(&l.topo, what, &hit)) })
+    }
+
+    /// The edges with a corner that are meant, as picks: a face stands for all around it.
+    fn corners(l: &Look<'_>, hit: &[usize]) -> Vec<Pick> {
+        let real: Vec<usize> = hit.iter().copied().filter(|i| l.topo.edges[*i].bend != Bend::Smooth && l.topo.edges[*i].faces[0] != l.topo.edges[*i].faces[1]).collect();
+        let mut around: Vec<Vec<usize>> = vec![vec![]; l.topo.faces.len()];
+        for (i, e) in l.topo.edges.iter().enumerate() { if e.bend != Bend::Smooth && e.faces[0] != e.faces[1] { for f in e.faces { around[f].push(i); } } }
+        let mut faces: Vec<usize> = (0..around.len()).filter(|f| around[*f].len() > 1 && around[*f].iter().all(|e| real.contains(e))).collect();
+        faces.sort_by_key(|f| std::cmp::Reverse(around[*f].len()));
+        let (mut left, mut out) = (real, vec![]);
+        for f in faces {
+            if around[f].iter().filter(|e| left.contains(e)).count() < 2 { continue; }
+            let Some(p) = Self::face_of(l, f) else { continue };
+            left.retain(|e| !around[f].contains(e));
+            out.push(Pick::Face(p));
+        }
+        out.extend(left.into_iter().filter_map(|i| { let (b, k) = Self::there(l, What::Edges, i); pick_edge(l.of[b], k) }));
+        out
+    }
+
+    fn blended(mut self, of: &[Name], round: bool, args: &[Arg], first: Option<&[Arg]>) -> Say<Said> {
+        let what = if round { "fillet" } else { "chamfer" };
+        let mut a = Args::new(args);
+        self.called(&mut a)?;
+        let size = if round { "r" } else { "d" };
+        let own = a.rest.iter().position(|e| self.is_number(e)).map(|i| a.rest.remove(i));
+        let r = match (own, a.take(size)) { (Some(_), Some(_)) => return Err(format!("The size is there twice. For edges of one size write: all and {size}=…")), (a, b) => self.more(a.or(b), &format!("How big? For example b.{what}(1,top)"))? };
+        let smooth = round && self.yes(a.take("smooth"))?;
+        let (d2, on) = (a.take("d2").filter(|_| !round), a.take("on").filter(|_| !round));
+        let l = self.look(of)?;
+        let first = first.map(|f| self.said(&l, &Args::new(f))).transpose()?.flatten();
+        let s = match (self.said(&l, &a)?, first) { (Some(a), Some(b)) => Sel::And(vec![b, a]), (a, b) => a.or(b).unwrap_or(Sel::Word(Word::All)) };
+        let hit = self.fits(&l, &s, What::Edges)?;
+        let at = Self::corners(&l, &hit);
+        if at.is_empty() { return Err("There is no corner here: the faces already meet smoothly".into()); }
+        let n = hit.iter().filter(|i| l.topo.edges[**i].bend != Bend::Smooth).count();
+        let say = format!("{n} {} {}", if n == 1 { "edge" } else { "edges" }, if smooth { "smoothly rounded" } else if round { "rounded" } else { "chamfered" });
+        if round { self.make(Does::Round(Round { at, r, smooth })); return Ok(self.ready(say)); }
+        let Some(d2) = d2 else { self.make(Does::Chamfer(Chamfer { at, r, other: None })); return Ok(self.ready(say)) };
+        // two sizes: it counts which side is which
+        let other = self.more(Some(d2), "")?;
+        if (self.v(&other) - self.v(&r)).abs() < 1e-12 { self.make(Does::Chamfer(Chamfer { at, r, other: None })); return Ok(self.ready(say)); }
+        let on = on.ok_or("With two sizes it has to be said where the first one is measured, such as on=top")?;
+        let s = self.sel(&l, on)?;
+        let sides = self.fits(&l, &s, What::Faces)?;
+        let (mut mine, mut turned) = (vec![], vec![]);
+        for i in hit.iter().filter(|i| l.topo.edges[**i].bend != Bend::Smooth) {
+            let f = l.topo.edges[*i].faces;
+            let side = match (sides.contains(&f[0]), sides.contains(&f[1])) { (true, false) => f[0], (false, true) => f[1], _ => return Err("Not every one of these edges has just one side on that face".into()) };
+            let (b, k) = Self::there(&l, What::Edges, *i);
+            let Some(p) = pick_edge(l.of[b], k) else { continue };
+            // without a picked face the app measures the first size on the side whose name comes first
+            let lead = if Self::face_of(&l, f[1]) < Self::face_of(&l, f[0]) { f[1] } else { f[0] };
+            if side == lead { mine.push(p); } else { turned.push(p); }
+        }
+        if !mine.is_empty() { self.make(Does::Chamfer(Chamfer { at: mine, r: r.clone(), other: Some(other.clone()) })); }
+        if !turned.is_empty() { self.make(Does::Chamfer(Chamfer { at: turned, r: other, other: Some(r) })); }
+        Ok(self.ready(say))
+    }
+
+    fn walls(mut self, of: &[Name], shell: bool, args: &[Arg], first: Option<&[Arg]>) -> Say<Said> {
+        let mut a = Args::new(args);
+        self.called(&mut a)?;
+        let own = a.rest.iter().position(|e| self.is_number(e)).map(|i| a.rest.remove(i)).or(a.take(if shell { "t" } else { "deg" }));
+        let (pull, at) = (a.take("pull").filter(|_| !shell), a.take("at").filter(|_| !shell));
+        let l = self.look(of)?;
+        let first = first.map(|f| self.said(&l, &Args::new(f))).transpose()?.flatten();
+        let s = match (self.said(&l, &a)?, first) { (Some(a), Some(b)) => Some(Sel::And(vec![b, a])), (a, b) => a.or(b) };
+        let faces = |hit: &[usize]| hit.iter().filter_map(|i| Self::face_of(&l, *i)).collect::<Vec<_>>();
+        if shell {
+            let t = self.more(own, "How thick? For example b.shell(2,top)")?;
+            let open = match &s { Some(s) => self.fits(&l, s, What::Faces)?, None => vec![] };
+            if open.is_empty() && self.built.bodies.len() > 1 { return Err("With several bodies one of its faces has to be open, such as b.shell(2,top)".into()); }
+            self.make(Does::Shell(Shell { open: faces(&open), t }));
+            return Ok(self.ready(match open.len() { 0 => "Hollow and closed".into(), 1 => "Hollow, open at 1 face".into(), n => format!("Hollow, open at {n} faces") }));
+        }
+        let deg = self.num(own.ok_or("How many degrees? For example b.draft(3,left,right)")?)?;
+        let pull = pull.map_or(Ok(Vec3::Z), |e| self.dir(e))?;
+        let (k, up) = main(pull).ok_or("The walls can only be drawn along X, Y or Z")?;
+        let hit = match &s {
+            Some(s) => self.fits(&l, s, What::Faces)?,
+            None => (0..l.topo.faces.len()).filter(|i| match l.topo.faces[*i].kind { FaceKind::Flat { normal } => normal.dot(pull).abs() < 1e-9, FaceKind::Cylinder { axis, .. } => axis.cross(pull).norm() < 1e-9, _ => false }).collect(),
+        };
+        if hit.is_empty() { return Err("No wall stands along this direction".into()); }
+        let level = at.map(|e| self.point(e)).transpose()?.map_or_else(zero, |p| p[k].clone());
+        let (from, way) = self.plane(k, &level);
+        self.make(Does::Draft(Draft { faces: faces(&hit), from, angle: if way == up { deg } else { neg(&deg) } }));
+        Ok(self.ready(format!("{} {} tilted", hit.len(), if hit.len() == 1 { "face" } else { "faces" })))
+    }
+
+    /// Moves bodies, or with a name for it a copy of them.
+    fn moved(mut self, of: Vec<Name>, what: &str, args: &[Arg], word: Option<&str>) -> Say<Said> {
+        let copy = word.is_some();
+        let mut a = Args::new(args);
+        self.called(&mut a)?;
+        let mut m = Move { bodies: of.clone(), copy, ..Move::default() };
+        if what == "at" {
+            let p = self.offset(&mut a)?;
+            [m.x, m.y, m.z] = p;
+        } else {
+            let d = self.dir(a.next("axis").ok_or("Around what? For example b.rotate(Z,90)")?)?;
+            let (k, up) = main(d).ok_or("It turns around X, Y or Z")?;
+            let turn = self.num(a.next("deg").ok_or("How far? For example b.rotate(Z,90)")?)?;
+            let turn = if up { turn } else { neg(&turn) };
+            let at = a.next("at").map(|e| self.point(e)).transpose()?.map_or(Vec3::ZERO, |p| Vec3::new(self.v(&p[0]), self.v(&p[1]), self.v(&p[2])));
+            a.end("rotate")?;
+            // a body turns around its middle, so it is moved back to where the turn is meant to be
+            let l = self.solids(&of);
+            let all = l.iter().map(|s| Occt.bounds(&s.body)).collect::<KResult<Vec<_>>>().map_err(odd)?.into_iter().fold(Aabb3::EMPTY, |a, b| a.union(b));
+            let c = all.center();
+            let t = Transform::rotation(at, axis_of(k), self.v(&turn).to_radians()).ok_or("There is no axis to turn around")?;
+            let by = t.point(c) - c;
+            m.axis = [Axis::X, Axis::Y, Axis::Z][k].clone();
+            m.turn = turn;
+            let tidy = |v: f64| exact(if v.abs() < 1e-10 { 0.0 } else { v });
+            [m.x, m.y, m.z] = [tidy(by.x), tidy(by.y), tidy(by.z)];
+        }
+        self.make(Does::Move(m));
+        if let Some(w) = word { self.christen(w); }
+        Ok(self.ready(word.map_or("Moved".into(), |w| format!("New body, {w}"))))
+    }
+}
+
+// ---- shapes that are added or cut away ----
+impl Reader<'_> {
+    /// A point with sums in it; what is missing is zero.
+    fn point(&self, e: &Expr) -> Say<[Num; 3]> {
+        let l: Vec<Num> = match &e.kind { Ex::List(l) => l.iter().map(|e| self.num(e)).collect::<Say<_>>()?, _ => self.row(e)?.into_iter().map(exact).collect() };
+        if l.len() < 2 || l.len() > 3 { return Err(format!("{} is not a point. A point is [x,y] or [x,y,z].", self.text(e))); }
+        let mut l = l.into_iter();
+        Ok(std::array::from_fn(|_| l.next().unwrap_or_else(zero)))
+    }
+    /// How far `.at(..)` moves something.
+    fn offset(&self, a: &mut Args<'_>) -> Say<[Num; 3]> {
+        let mut p = [zero(), zero(), zero()];
+        if a.rest.first().is_some_and(|e| !self.is_number(e)) { let e = a.rest.remove(0); p = self.point(e)?; } else { for (i, e) in std::mem::take(&mut a.rest).into_iter().enumerate() { *p.get_mut(i).ok_or("at takes three numbers at most")? = self.num(e)?; } }
+        for (i, n) in ["x", "y", "z"].into_iter().enumerate() { if let Some(e) = a.take(n) { p[i] = add(&p[i], &self.num(e)?); } }
+        a.end("at")?;
+        Ok(p)
+    }
+    /// Any list of points, worked out by the language itself.
+    fn points(&self, e: &Expr) -> Say<Vec<Vec3>> {
+        let l = shapes(&self.before(), &format!("[circle(1).at(p_) for p_ in ({})]", self.text(e)))?;
+        Ok(l.iter().filter_map(|p| match p.outer[..] { [Seg2::Circle { center, .. }] => Some(p.frame.to_world(Vec3::new(center.x, center.y, 0.0))), _ => None }).collect())
+    }
+
+    fn lump(&mut self, e: &Expr) -> Say<Lump> {
+        let new = |form: Form, h: Num| Lump { form, h, both: false, u: Vec3::X, n: Vec3::Z, at: [zero(), zero(), zero()], more: None };
+        match &e.kind {
+            Ex::Call { name, args } => {
+                let mut a = Args::new(args);
+                self.called(&mut a)?;
+                let need = |s: &Self, a: &mut Args<'_>, n: &str| { let e = a.next(n); s.more(e, &format!("{name} needs {n}")) };
+                // a radius, or a diameter
+                let wide = |s: &Self, a: &mut Args<'_>| -> Say<Num> { if let Some(e) = a.take("d") { return s.more(Some(e), ""); } let e = a.next("r"); s.more(e, &format!("How big is the {name}? For example {name}(d=10)")).map(|r| times(&r, 2.0)) };
+                let mut l = match &**name {
+                    "box" if a.rest.first().is_some_and(|e| !self.is_number(e)) => {
+                        let (p, q) = (self.point(a.rest.remove(0))?, self.point(a.next("d").ok_or("A box needs two corners, or a width, a depth and a height")?)?);
+                        let s: Vec<(Num, Num)> = (0..3).map(|k| { let (lo, hi) = if self.v(&p[k]) <= self.v(&q[k]) { (&p[k], &q[k]) } else { (&q[k], &p[k]) }; (lo.clone(), add(hi, &neg(lo))) }).collect();
+                        if s.iter().any(|s| self.v(&s.1) < 1e-9) { return Err("The two corners of a box have to differ in all three directions".into()); }
+                        let mid = |k: usize| times(&add(&p[k], &q[k]), 0.5);
+                        Lump { at: [mid(0), mid(1), s[2].0.clone()], ..new(Form::Rect { w: s[0].1.clone(), l: s[1].1.clone(), r: zero() }, s[2].1.clone()) }
+                    }
+                    "box" => { let (w, l, h) = (need(self, &mut a, "w")?, need(self, &mut a, "d")?, need(self, &mut a, "h")?); new(Form::Rect { w, l, r: zero() }, h) }
+                    "cylinder" => { let d = wide(self, &mut a)?; let h = need(self, &mut a, "h")?; new(Form::Circle { d }, h) }
+                    "cone" => {
+                        let mut r = |n: &str| -> Say<Num> { let v = self.num(a.next(n).ok_or("A cone needs two radii and a height, such as cone(10,5,20)")?)?; if self.v(&v) < 0.0 { return Err("A radius cannot be less than zero".into()); } Ok(times(&v, 2.0)) };
+                        let (d, d2) = (r("r1")?, r("r2")?);
+                        let h = need(self, &mut a, "h")?;
+                        new(Form::Cone { d, d2 }, h)
+                    }
+                    "sphere" => new(Form::Ball { d: wide(self, &mut a)? }, zero()),
+                    "torus" => { let (r1, r2) = (need(self, &mut a, "r1")?, need(self, &mut a, "r2")?); new(Form::Ring { d: times(&r1, 2.0), d2: times(&r2, 2.0) }, zero()) }
+                    "loft" | "union" | "load" => return Err(format!("{name} has no line here yet. {}", match &**name { "loft" => "Use the Loft tool.", "union" => "Add the shapes one after the other.", _ => "Open the file instead." })),
+                    n if kern_script::vocabulary().iter().any(|w| w == n) => return Err(format!("{} is flat. Pull it up with .extrude(h).", self.text(e))),
+                    n => return Err(format!("There is no function {n}")),
+                };
+                if matches!(&**name, "box" | "cylinder" | "cone") { l.both = self.yes(a.take("center"))?; }
+                if let Some(d) = a.take("axis") { let d = self.dir(d)?; let f = Frame::new(Vec3::ZERO, d, if d.z.abs() > 1.0 - 1e-9 { Vec3::X } else { Vec3::Z.cross(d) }).ok_or("This axis is zero")?; (l.u, l.n) = (f.x(), f.z()); }
+                a.end(name)?;
+                Ok(l)
+            }
+            Ex::Method { recv, name, args } => {
+                let args = args.as_deref().unwrap_or(&[]);
+                let mut a = Args::new(args);
+                self.called(&mut a)?;
+                if &**name == "extrude" {
+                    let h = a.next("h").ok_or("How high? For example rect(20,10).extrude(5)")?;
+                    if !self.is_number(h) { return Err("A slanted pull has no step yet".into()); }
+                    let (h, both) = (self.num(h)?, self.yes(a.take("center"))?);
+                    a.end("extrude")?;
+                    if self.v(&h).abs() < 1e-9 { return Err("It has no height".into()); }
+                    let (form, at, u, n) = self.flat(recv)?;
+                    return Ok(Lump { form, h, both, u, n, at, more: None });
+                }
+                if matches!(&**name, "revolve" | "sweep") { return Err(format!("Draw it in a sketch and use the {} tool", if &**name == "revolve" { "Revolve" } else { "Sweep" })); }
+                let mut l = self.lump(recv)?;
+                match &**name {
+                    "at" => {
+                        if a.rest.first().is_some_and(|e| self.many(e)) { return self.spread(l, a); }
+                        let p = self.offset(&mut a)?;
+                        l.shift(&p);
+                    }
+                    "rotate" => {
+                        let d = self.dir(a.next("axis").ok_or("Around what? For example .rotate(X,90)")?)?;
+                        let deg = self.value(a.next("deg").ok_or("How far? For example .rotate(X,90)")?)?;
+                        let at = a.next("at").map(|e| self.point(e)).transpose()?;
+                        a.end("rotate")?;
+                        if let Some(p) = &at { l.shift(&p.clone().map(|n| neg(&n))); }
+                        self.turn(&mut l, d, deg)?;
+                        if let Some(p) = &at { l.shift(p); }
+                    }
+                    "on" => {
+                        let place = a.next("place").ok_or("On what? For example .on(b,right)")?;
+                        let f = match &place.kind {
+                            Ex::Name(n) if matches!(&**n, "XY" | "XZ" | "YZ") => flat(Vec3::ZERO, match &**n { "XY" => Vec3::Z, "XZ" => -Vec3::Y, _ => Vec3::X }),
+                            _ => { let of = self.bodies(place).ok_or_else(|| format!("{} is neither a body nor a plane", self.text(place)))?; self.middle(&of, &a)? }
+                        };
+                        l.stand(&f)?;
+                    }
+                    "around" => {
+                        let n = self.more(a.next("n"), "How many? For example .around(6)")?;
+                        let d = a.next("axis").map_or(Ok(Vec3::Z), |e| self.dir(e))?;
+                        let turn = a.next("deg").map_or(Ok(Num::from(360.0)), |e| self.num(e))?;
+                        if a.take("at").is_some() { return Err("Copies stand around the middle of the space here. Pattern can take any axis.".into()); }
+                        a.end("around")?;
+                        let (k, up) = main(d).ok_or("Copies stand around X, Y or Z")?;
+                        l.more = Some(More::Around { axis: [Axis::X, Axis::Y, Axis::Z][k].clone(), n, turn: if up { turn } else { neg(&turn) } });
+                    }
+                    n => return Err(format!("Write this in two lines: first the shape, then .{n} on the body")),
+                }
+                Ok(l)
+            }
+            Ex::Bin(..) | Ex::List(_) | Ex::Comp { .. } => Err("Type one shape at a time. at=ring(..) and grid(..) give many places.".into()),
+            Ex::Name(n) => Err(if self.built.values.get(&self.own(n)).is_some() { format!("{n} is a number, not a body") } else { format!("Nothing is called {n}") }),
+            _ => Err(format!("{} is not a body", self.text(e))),
+        }
+    }
+    /// Whether something is a list of places, and not one place.
+    fn many(&self, e: &Expr) -> bool { match &e.kind { Ex::List(l) => l.first().is_some_and(|e| matches!(e.kind, Ex::List(_))), Ex::Call { name, .. } => matches!(&**name, "ring" | "grid"), Ex::Comp { .. } | Ex::Bin(..) => !self.is_number(e), _ => false } }
+
+    /// A flat shape: what it is, where it lies, and its own x and z.
+    fn flat(&self, e: &Expr) -> Say<(Form, [Num; 3], Vec3, Vec3)> {
+        let still = |f: Form| Ok((f, [zero(), zero(), zero()], Vec3::X, Vec3::Z));
+        match &e.kind {
+            Ex::Call { name, args } if !args.iter().any(|a| matches!(a.value.kind, Ex::List(_))) => {
+                let mut a = Args::new(args);
+                match &**name {
+                    "rect" => { let (w, l) = (self.more(a.next("w"), "rect needs a width and a height")?, self.more(a.next("h"), "rect needs a width and a height")?); let r = a.next("r").map_or(Ok(zero()), |e| self.num(e))?; a.end(name)?; return still(Form::Rect { w, l, r }); }
+                    "circle" => { let d = match a.take("d") { Some(d) => self.more(Some(d), "")?, None => times(&self.more(a.next("r"), "How big is the circle? For example circle(d=10)")?, 2.0) }; a.end(name)?; return still(Form::Circle { d }); }
+                    "slot" => { let (w, h) = (self.more(a.next("w"), "slot needs a length and a width")?, self.more(a.next("h"), "slot needs a length and a width")?); a.end(name)?; if self.v(&w) > self.v(&h) + 1e-9 { return still(Form::Slot { l: add(&w, &neg(&h)), d: h }); } }
+                    _ => {}
+                }
+            }
+            Ex::Method { recv, name, args } if &**name == "at" && !args.as_deref().unwrap_or(&[]).first().is_some_and(|a| self.many(&a.value)) => {
+                let (f, at, u, n) = self.flat(recv)?;
+                if !matches!(f, Form::Drawn(_)) { let p = self.offset(&mut Args::new(args.as_deref().unwrap_or(&[])))?; return Ok((f, std::array::from_fn(|k| add(&at[k], &p[k])), u, n)); }
+            }
+            _ => {}
+        }
+        let l = shapes(&self.before(), self.text(e))?;
+        let f = l.first().ok_or_else(|| format!("{} is empty", self.text(e)))?.frame;
+        if l.iter().any(|p| p.frame.z().cross(f.z()).norm() > 1e-9 || (p.frame.origin() - f.origin()).dot(f.z()).abs() > 1e-7) { return Err("These shapes lie in different planes".into()); }
+        Ok((Form::Drawn(l), [zero(), zero(), zero()], f.x(), f.z()))
+    }
+
+    /// `.at(list)`: more of the same at several places.
+    fn spread(&self, mut l: Lump, mut a: Args<'_>) -> Say<Lump> {
+        let list = a.rest.remove(0);
+        let up = self.offset(&mut a)?;
+        l.shift(&up);
+        let still = nothing(&l.at[0]) && nothing(&l.at[1]) && l.more.is_none() && !matches!(l.form, Form::Drawn(_));
+        if let Ex::Call { name, args } = &list.kind && still {
+            let mut b = Args::new(args);
+            if &**name == "ring" {
+                let (n, r) = (self.more(b.next("n"), "ring needs a number and a radius")?, self.more(b.next("r"), "ring needs a number and a radius")?);
+                let start = b.next("start").map_or(Ok(zero()), |e| self.num(e))?;
+                b.end("ring")?;
+                let (s, c) = self.v(&start).to_radians().sin_cos();
+                let p = if nothing(&start) { [r, zero(), zero()] } else { [exact(self.v(&r) * c), exact(self.v(&r) * s), zero()] };
+                l.shift(&p);
+                l.more = Some(More::Around { axis: Axis::Z, n, turn: Num::from(360.0) });
+                return Ok(l);
+            }
+            if &**name == "grid" {
+                let need = "grid needs two numbers and a distance, such as grid(3,2,20)";
+                let (n, m, gap) = (self.more(b.next("nx"), need)?, self.more(b.next("ny"), need)?, self.num(b.next("dx").ok_or(need)?)?);
+                let gap2 = b.next("dy").map_or(Ok(gap.clone()), |e| self.num(e))?;
+                b.end("grid")?;
+                l.shift(&[times(&gap, -(self.v(&n) - 1.0) / 2.0), times(&gap2, -(self.v(&m) - 1.0) / 2.0), zero()]);
+                if self.v(&n) * self.v(&m) > 1.5 { l.more = Some(More::Grid { n, gap, m, gap2 }); }
+                return Ok(l);
+            }
+        }
+        if l.more.is_some() { return Err("Copies of copies: make the first ones, then use Pattern".into()); }
+        l.more = Some(More::At(self.points(list)?));
+        Ok(l)
+    }
+
+    /// Turns a shape about a line through the middle of the space.
+    fn turn(&self, l: &mut Lump, d: Vec3, deg: f64) -> Say<()> {
+        let quarter = deg / 90.0;
+        let t = Transform::rotation(Vec3::ZERO, d, deg.to_radians()).ok_or("There is no axis to turn around")?;
+        if main(d).is_some() && quarter == quarter.round() {
+            // whole quarters only swap the numbers, so they stay sums
+            let r = |v: Vec3| { let v = t.direction(v); Vec3::new(v.x.round(), v.y.round(), v.z.round()) };
+            let from: Vec<Vec3> = (0..3).map(|k| r(axis_of(k))).collect();
+            let at = l.at.clone();
+            l.at = std::array::from_fn(|k| (0..3).find(|j| part_of(from[*j], k).abs() > 0.5).map_or_else(zero, |j| if part_of(from[j], k) > 0.0 { at[j].clone() } else { neg(&at[j]) }));
+            let ends = |v: Vec3| if main(v).is_some() { r(v) } else { t.direction(v) };
+            (l.u, l.n) = (ends(l.u), ends(l.n));
+        } else {
+            let p = t.point(Vec3::new(self.v(&l.at[0]), self.v(&l.at[1]), self.v(&l.at[2])));
+            l.at = [exact(p.x), exact(p.y), exact(p.z)];
+            (l.u, l.n) = (t.direction(l.u), t.direction(l.n));
+        }
+        l.redraw(&t)
+    }
+
+    /// The middle of a face, with the way out of it as z.
+    fn middle(&self, of: &[Name], a: &Args<'_>) -> Say<Frame> {
+        let l = self.look(of)?;
+        let s = upward(self.said(&l, a)?.unwrap_or(Sel::Side(2, true)));
+        let (p, n) = self.one_plane(&l, &s, true)?;
+        Frame::new(p, n, flat(p, n).x()).ok_or_else(|| "This face has no direction".into())
+    }
+    /// The middle and the outward direction of the plane that these faces share. `single` wants only one middle.
+    fn one_plane(&self, l: &Look<'_>, s: &Sel<Ids>, single: bool) -> Say<(Vec3, Vec3)> {
+        let hit = self.fits(l, s, What::Faces)?;
+        let mut plane: Option<(Vec3, Vec3)> = None;
+        for i in &hit {
+            let f = &l.topo.faces[*i];
+            let FaceKind::Flat { normal } = f.kind else { return Err("This needs a flat face. Add flat, or choose another one.".into()) };
+            match plane {
+                Some((p, n)) if n.cross(normal).norm() > 1e-9 || n.dot(normal) < 0.0 || (f.mid - p).dot(n).abs() > 1e-6 => return Err(format!("This fits {} faces that do not lie in one plane. Say more about the one you mean.", hit.len())),
+                Some(_) => {}
+                None => plane = Some((f.mid, normal)),
+            }
+        }
+        let (p, n) = plane.ok_or("There is no such face")?;
+        if single && hit.iter().any(|i| (l.topo.faces[*i].mid - p).norm() > 1e-6) { return Err(format!("This fits {} faces. Say which one with near(x,y,z), or give the place with at=.", hit.len())); }
+        Ok((p, n))
+    }
+
+    /// A plane square to an axis at this level: one that is there already, or a new one. Also whether it looks along the axis.
+    fn plane(&mut self, k: usize, level: &Num) -> (On, bool) {
+        let (base, up) = [(On::Right, true), (On::Front, false), (On::Top, true)][k].clone();
+        let v = self.v(level);
+        if v.abs() < 1e-9 { return (base, up); }
+        let out = axis_of(k) * if up { 1.0 } else { -1.0 };
+        if let Some((id, _)) = self.built.planes.iter().find(|(_, f)| (f.z() - out).norm() < 1e-9 && (part_of(f.origin(), k) - v).abs() < 1e-9) { return (On::Plane(*id), up); }
+        let name = self.name.take();
+        let id = self.make(Does::Plane(Plane { from: base, d: if up { level.clone() } else { neg(level) }, ..Plane::default() }));
+        self.name = name;
+        (On::Plane(id), up)
+    }
+
+    /// A flat face at this level that looks along the axis, or against it, and has material right behind one of the points.
+    fn face(&self, of: &[Name], k: usize, up: bool, level: f64, at: &[Vec3]) -> Say<Option<Face>> {
+        let n = axis_of(k) * if up { 1.0 } else { -1.0 };
+        for p in at {
+            let p = *p + axis_of(k) * (level - part_of(*p, k));
+            for s in self.solids(of) {
+                for (i, f) in s.body.faces().map_err(odd)?.iter().enumerate() {
+                    if !matches!(f.kind, FaceKind::Flat { normal } if normal.dot(n) > 1.0 - 1e-9) || (part_of(f.mid, k) - level).abs() > 1e-6 || !f.bounds.inflate(1e-6).contains(p) { continue; }
+                    if Occt.contains(&s.body, p - n * 1e-4).map_err(odd)? && !Occt.contains(&s.body, p + n * 1e-4).map_err(odd)? { return Ok(s.faces.get(i).copied()); }
+                }
+            }
+        }
+        Ok(None)
+    }
+
+    /// How far bodies reach along an axis at these places, from the lowest to the highest.
+    fn reaches(&self, of: &[Name], k: usize, at: &[Vec3]) -> Say<(f64, f64)> {
+        let (mut lo, mut hi) = (f64::INFINITY, f64::NEG_INFINITY);
+        for s in self.solids(of) {
+            let b = Occt.bounds(&s.body).map_err(odd)?;
+            let (from, to, d) = (part_of(b.min, k) - 1.0, part_of(b.max, k) + 1.0, axis_of(k));
+            let mesh = &self.eng.seen(s, fine_for(b.size().norm())).map_err(odd)?.mesh;
+            // the triangles are a little off, the flat faces are not
+            let level = |z: f64| s.body.faces().ok().and_then(|l| l.iter().filter(|f| matches!(f.kind, FaceKind::Flat { normal } if normal.dot(d).abs() > 1.0 - 1e-9)).map(|f| part_of(f.mid, k)).find(|m| (m - z).abs() < 1e-2)).unwrap_or(z);
+            for p in at {
+                let base = *p - d * part_of(*p, k);
+                if let Some(h) = mesh.ray(Ray { o: base + d * to, d: -d }, None) { hi = hi.max(level(part_of(h.p, k))); }
+                if let Some(h) = mesh.ray(Ray { o: base + d * from, d }, None) { lo = lo.min(level(part_of(h.p, k))); }
+            }
+        }
+        Ok((lo, hi))
+    }
+
+    /// Makes the steps for a shape.
+    fn set(&mut self, mut l: Lump, how: Blend, of: &[Name]) -> Say<()> {
+        let (k, along) = main(l.n).ok_or("This shape is tilted. Make a plane with the Plane tool and draw on that.")?;
+        if let Some(More::At(p)) = l.more.take_if(|m| matches!(m, More::At(_))) {
+            // several places: all of them in one sketch, or one step for each
+            if p.is_empty() { return Err("There is no place in this list".into()); }
+            if matches!(l.form, Form::Ball { .. } | Form::Cone { .. } | Form::Ring { .. }) || p.iter().any(|q| (part_of(*q - p[0], k)).abs() > 1e-9) {
+                if p.len() > 24 { return Err("These are more than 24 steps. Pattern does it with one.".into()); }
+                let name = self.name.clone();
+                for q in p { let mut one = l.clone(); one.shift(&[exact(q.x), exact(q.y), exact(q.z)]); self.name.clone_from(&name); self.set(one, how.clone(), of)?; }
+                return Ok(());
+            }
+            let base = self.outline(&l)?;
+            let all = p.iter().flat_map(|q| base.iter().map(|f| Profile { frame: f.frame.with_origin(f.frame.origin() + *q), ..f.clone() })).collect();
+            l = Lump { form: Form::Drawn(all), at: [zero(), zero(), zero()], ..l };
+        }
+        let c = Vec3::new(self.v(&l.at[0]), self.v(&l.at[1]), self.v(&l.at[2]));
+        let more = l.more.take();
+        let id = match &l.form {
+            Form::Ball { .. } | Form::Cone { .. } | Form::Ring { .. } => {
+                let mut at = l.at.clone();
+                let (shape, mut d, mut d2, h) = match &l.form { Form::Ball { d } => (Round3::Ball, d.clone(), zero(), Num::from(20.0)), Form::Cone { d, d2 } => (Round3::Cone, d.clone(), d2.clone(), l.h.clone()), Form::Ring { d, d2 } => (Round3::Ring, d.clone(), d2.clone(), Num::from(20.0)), _ => unreachable!() };
+                if l.both { at[k] = add(&at[k], &times(&h, if along { -0.5 } else { 0.5 })); }
+                // on a face that is there, else at its height above one of the three planes
+                let level = self.v(&at[k]);
+                let face = self.face(of, k, along, level, &[c])?.filter(|_| how != Blend::New);
+                let (on, up, z) = match face { Some(f) => (On::Face(f), along, zero()), None => { let (on, up) = [(On::Right, true), (On::Front, false), (On::Top, true)][k].clone(); (on, up, if up { at[k].clone() } else { neg(&at[k]) }) } };
+                // a cone that hangs down stands on its other end
+                let z = if shape == Round3::Cone && up != along { std::mem::swap(&mut d, &mut d2); add(&z, &neg(&h)) } else { z };
+                let f = flat(Vec3::ZERO, axis_of(k) * if up { 1.0 } else { -1.0 });
+                let (x, y) = l.local(&f);
+                self.make(Does::Solid(app_doc::steps::Solid { on, shape, x, y, z, d, d2, h, result: how }))
+            }
+            _ => self.pull(&l, how, of, k, along, c)?,
+        };
+        match more {
+            Some(More::Around { axis, n, turn }) => { self.make(Does::Pattern(Pattern { what: vec![id], bodies: vec![], how: Array::Ring(app_doc::steps::Ring { axis, n, turn }) })); }
+            Some(More::Grid { n, gap, m, gap2 }) => { self.make(Does::Pattern(Pattern { what: vec![id], bodies: vec![], how: Array::Grid(Grid { a: Axis::X, n, gap, b: Axis::Y, m, gap2 }) })); }
+            _ => {}
+        }
+        Ok(())
+    }
+
+    /// The outline of a shape where it lies in the space.
+    fn outline(&self, l: &Lump) -> Say<Vec<Profile>> {
+        let v = |n: &Num| num(self.v(n));
+        let words = match &l.form { Form::Drawn(p) => return Ok(p.clone()), Form::Rect { w, l, r } => format!("rect({},{},r={})", v(w), v(l), v(r)), Form::Circle { d } => format!("circle(d={})", v(d)), Form::Slot { l, d } => format!("slot({},{})", num(self.v(l) + self.v(d)), v(d)), _ => return Err("This shape is not flat".into()) };
+        let words = words.replace(",r=0)", ")");
+        let f = Frame::new(Vec3::new(self.v(&l.at[0]), self.v(&l.at[1]), self.v(&l.at[2])), l.n, l.u).ok_or("This shape has no direction")?;
+        Ok(shapes("", &words)?.into_iter().map(|p| Profile { frame: f, ..p }).collect())
+    }
+
+    /// A straight pull: on a face of the part where there is one, else on a plane.
+    fn pull(&mut self, l: &Lump, how: Blend, of: &[Name], k: usize, along: bool, c: Vec3) -> Say<u32> {
+        let cut = how == Blend::Cut;
+        let s = if along { 1.0 } else { -1.0 };
+        // where it lies, and a few points of it
+        let drawn = if let Form::Drawn(p) = &l.form { Some(p) } else { None };
+        let mut at: Vec<Vec3> = vec![c];
+        let v = l.n.cross(l.u);
+        match &l.form {
+            Form::Rect { w, l: q, .. } => { let (a, b) = (self.v(w) * 0.49, self.v(q) * 0.49); at.extend([(1.0, 0.0), (-1.0, 0.0), (0.0, 1.0), (0.0, -1.0), (0.97, 0.97), (-0.97, 0.97), (0.97, -0.97), (-0.97, -0.97)].map(|(x, y)| c + l.u * (x * a) + v * (y * b))); }
+            Form::Circle { d } => { let r = self.v(d) * 0.49; at.extend((0..8).map(|i| { let (y, x) = (i as f64 * std::f64::consts::FRAC_PI_4).sin_cos(); c + l.u * (x * r) + v * (y * r) })); }
+            Form::Slot { l: q, d } => { let (a, r) = (self.v(q) / 2.0, self.v(d) * 0.49); at.extend([(a, 0.0), (-a, 0.0), (a + r, 0.0), (-a - r, 0.0), (0.0, r), (0.0, -r)].map(|(x, y)| c + l.u * x + v * y)); }
+            _ => {
+                at.clear();
+                for p in drawn.into_iter().flatten() {
+                    let pts: Vec<Vec3> = p.outer.iter().flat_map(|s| match s { Seg2::Line { a, b } => vec![*a, (*a + *b) * 0.5], Seg2::Arc { a, .. } => vec![*a], Seg2::Circle { center, r, .. } => vec![*center, *center + kern_math::Vec2::new(*r, 0.0), *center - kern_math::Vec2::new(*r, 0.0)], Seg2::Ellipse { center, .. } => vec![*center], Seg2::Spline(p) => p.clone() }).map(|q| p.frame.to_world(Vec3::new(q.x, q.y, 0.0)) + c).collect();
+                    let m = pts.iter().fold(Vec3::ZERO, |a, b| a + *b) * (1.0 / pts.len().max(1) as f64);
+                    at.push(m);
+                    at.extend(pts.iter().map(|q| q.lerp(m, 0.01)));
+                }
+                at.truncate(80);
+            }
+        }
+        // from where to where along the axis
+        let base = match drawn { Some(p) => add(&exact(part_of(p[0].frame.origin(), k)), &l.at[k]), None => l.at[k].clone() };
+        let base = if l.both { add(&base, &times(&l.h, -s / 2.0)) } else { base };
+        let tip = add(&base, &times(&l.h, s));
+        let tall = if self.v(&l.h) < 0.0 { neg(&l.h) } else { l.h.clone() };
+        let (lo, hi) = if self.v(&base) < self.v(&tip) { (base.clone(), tip.clone()) } else { (tip.clone(), base.clone()) };
+        let (p, q) = (self.v(&lo), self.v(&hi));
+        // how far the material reaches right where it goes in
+        let (bottom, top) = if cut { self.reaches(of, k, &at)? } else { (f64::INFINITY, f64::NEG_INFINITY) };
+        // `up`: which way the place looks; `go`: which way the pull goes
+        let (on, up, go, h, to) = if cut {
+            let through = p <= bottom + 1e-6 && q >= top - 1e-6;
+            let above = if q >= top - 1e-6 { self.face(of, k, true, top, &at)? } else { self.face(of, k, true, q, &at)? };
+            let below = if above.is_some() { None } else if p <= bottom + 1e-6 { self.face(of, k, false, bottom, &at)? } else { self.face(of, k, false, p, &at)? };
+            match (above, below) {
+                (Some(f), _) => (On::Face(f), true, false, if q >= top + 1e-9 { exact(top - p) } else { tall }, if through { To::Through } else { To::Far }),
+                (_, Some(f)) => (On::Face(f), false, true, if p <= bottom - 1e-9 { exact(q - bottom) } else { tall }, if through { To::Through } else { To::Far }),
+                // nothing flat to start from: from above where it goes in, from a plane at its own end
+                _ => { let (on, up) = self.plane(k, &hi); (on, up, false, tall, To::Far) }
+            }
+        } else {
+            let foot = if how == Blend::Join { self.face(of, k, true, p, &at)? } else { None };
+            let hang = if how == Blend::Join && foot.is_none() { self.face(of, k, false, q, &at)? } else { None };
+            match (foot, hang) {
+                (Some(f), _) => (On::Face(f), true, true, tall, To::Far),
+                (_, Some(f)) => (On::Face(f), false, false, tall, To::Far),
+                // from the end that it was drawn on
+                _ => { let own = if l.both { &lo } else { &base }; let (on, up) = self.plane(k, own); let go = l.both || self.v(&tip) > self.v(&base); if l.both && nothing(&add(&lo, &times(&tall, 0.5))) { let (on, up) = [(On::Right, true), (On::Front, false), (On::Top, true)][k].clone(); (on, up, true, tall, To::Both) } else { (on, up, go, tall, To::Far) } }
+            }
+        };
+        // a cut goes into the material by itself, everything else rises
+        let flip = if cut { go == up } else { go != up } && to != To::Both;
+        let f = flat(Vec3::ZERO, axis_of(k) * if up { 1.0 } else { -1.0 });
+        let turned = main(l.u).is_none();
+        let across = !turned && l.u.dot(f.x()).abs() < 0.5;
+        let (x, y) = l.local(&f);
+        let simple = match &l.form {
+            Form::Rect { w, l: q, r } if !turned => { let (w, q) = if across { (q, w) } else { (w, q) }; Some(Simple { shape: Outline::Rect, w: w.clone(), l: q.clone(), r: r.clone(), ..Simple::default() }) }
+            Form::Circle { d } => Some(Simple { shape: Outline::Circle, d: d.clone(), ..Simple::default() }),
+            Form::Slot { l: q, d } if !turned && !across => Some(Simple { shape: Outline::Slot, l: q.clone(), d: d.clone(), ..Simple::default() }),
+            _ => None,
+        };
+        if let Some(b) = simple { return Ok(self.make(Does::Simple(Simple { on, x, y, h, to, flip, result: how, ..b }))); }
+        let list = self.outline(l)?;
+        let shift = if drawn.is_some() { c } else { Vec3::ZERO };
+        let paper = draw(&list, &f, shift)?;
+        let name = self.name.take();
+        self.name = name.as_ref().map(|n| format!("{n} outline"));
+        let of = self.make(Does::Sketch(app_doc::steps::Sketch { on, draw: Drawing(paper), ..Default::default() }));
+        self.name = name;
+        Ok(self.make(Does::Extrude(Extrude { of, h, to, flip, result: how, ..Extrude::default() })))
+    }
+}
+
+impl Lump {
+    fn shift(&mut self, by: &[Num; 3]) { self.at = std::array::from_fn(|k| add(&self.at[k], &by[k])); }
+    /// A drawn shape carries its place with it.
+    fn redraw(&mut self, t: &Transform) -> Say<()> { if let Form::Drawn(l) = &mut self.form { for p in l { p.frame = Frame::new(t.point(p.frame.origin()), t.direction(p.frame.z()), t.direction(p.frame.x())).ok_or("This shape has no direction")?; } } Ok(()) }
+    /// Puts its z = 0 into a flat place.
+    fn stand(&mut self, f: &Frame) -> Say<()> {
+        let row = [f.x(), f.y(), f.z()];
+        if row.iter().any(|d| main(*d).is_none()) { return Err("This face is tilted. Pick it and use a tool there.".into()); }
+        let at = self.at.clone();
+        let o = f.origin();
+        self.at = std::array::from_fn(|k| { let j = (0..3).find(|j| part_of(row[*j], k).abs() > 0.5).unwrap_or(k); add(&exact(part_of(o, k)), &if part_of(row[j], k) > 0.0 { at[j].clone() } else { neg(&at[j]) }) });
+        (self.u, self.n) = (f.dir_to_world(self.u), f.dir_to_world(self.n));
+        self.redraw(&Transform::from_frame(f))
+    }
+    /// Its middle in the two numbers of a flat place that is square to an axis.
+    fn local(&self, f: &Frame) -> (Num, Num) { let of = |d: Vec3| main(d).map_or_else(zero, |(k, up)| if up { self.at[k].clone() } else { neg(&self.at[k]) }); (of(f.x()), of(f.y())) }
+}
+
+/// Draws shapes on a flat place. Straight lines along the axes are held that way, and what goes on smoothly stays smooth.
+fn draw(list: &[Profile], f: &Frame, shift: Vec3) -> Say<Paper> {
+    let mut s = Paper::new();
+    let no = |e: app_sketch::Refusal| e.why;
+    let tidy = |v: f64| { let r = (v * 1e9).round() / 1e9; r + 0.0 };
+    for p in list {
+        let at = |q: Point2| { let q = f.to_local(p.frame.to_world(Vec3::new(q.x, q.y, 0.0)) + shift); Point2::new(tidy(q.x), tidy(q.y)) };
+        let same = p.frame.z().dot(f.z()) > 0.0;
+        for ring in std::iter::once(&p.outer).chain(&p.holes) {
+            if let [Seg2::Circle { center, r, .. }] = ring[..] { s.circle(at(center), r).map_err(no)?; continue; }
+            let (mut first, mut last): (Option<PointId>, Option<PointId>) = (None, None);
+            let mut made = vec![];
+            for (i, g) in ring.iter().enumerate() {
+                let closes = i + 1 == ring.len();
+                let (a, b) = match g { Seg2::Line { a, b } | Seg2::Arc { a, b, .. } => (*a, *b), _ => return Err("A sketch has lines, circles and arcs, but no splines and no ellipses yet".into()) };
+                let from = match last { Some(p) => p, None => s.add_point(at(a)).map_err(no)? };
+                first.get_or_insert(from);
+                let to = match first.filter(|_| closes) { Some(p) => p, None => s.add_point(at(b)).map_err(no)? };
+                last = Some(to);
+                let e = match g { Seg2::Arc { center, ccw, .. } => if *ccw == same { s.arc(at(*center), from, to) } else { s.arc(at(*center), to, from) }, _ => s.line(from, to) }.map_err(no)?;
+                made.push(e);
+                if let Some(Entity::Line { a, b }) = s.entity(e) && let (Some(a), Some(b)) = (s.point(a), s.point(b)) {
+                    let rule = if (a.y - b.y).abs() < 1e-9 { Some(ConKind::Level(Span::Line(e))) } else if (a.x - b.x).abs() < 1e-9 { Some(ConKind::Upright(Span::Line(e))) } else { None };
+                    if let Some(r) = rule { s.tie(r).map_err(no)?; }
+                }
+            }
+            for i in 0..made.len() {
+                let j = (i + 1) % made.len();
+                if i != j && smooth(&ring[i], &ring[j]) { s.tie(ConKind::Tangent(made[i], made[j])).map_err(no)?; }
+            }
+        }
+    }
+    Ok(s)
+}
+/// Whether one piece goes on into the next without a corner, and one of them is round.
+fn smooth(a: &Seg2, b: &Seg2) -> bool {
+    let way = |s: &Seg2, end: bool| match s { Seg2::Line { a, b } => Some(*b - *a), Seg2::Arc { a, b, center, ccw } => { let r = if end { *b } else { *a } - *center; Some(if *ccw { r.perp() } else { -r.perp() }) } _ => None };
+    if matches!((a, b), (Seg2::Line { .. }, Seg2::Line { .. })) { return false; }
+    matches!((way(a, true).and_then(|v| v.normalized()), way(b, false).and_then(|v| v.normalized())), (Some(p), Some(q)) if p.dist(q) < 1e-6)
+}
+
+// ---- holes ----
+impl Reader<'_> {
+    /// Where the holes are: `k` is the axis that is drilled along.
+    fn spots(&self, e: &Expr, k: usize) -> Say<Spots> {
+        let two = |l: [Num; 2]| { let [a, b] = l; let mut p = [None, None, None]; let (i, j) = [(1, 2), (0, 2), (0, 1)][k]; (p[i], p[j]) = (Some(a), Some(b)); p };
+        let one = |e: &Expr| -> Say<[Option<Num>; 3]> {
+            let l: Vec<Num> = match &e.kind { Ex::List(l) => l.iter().map(|e| self.num(e)).collect::<Say<_>>()?, _ => self.row(e)?.into_iter().map(exact).collect() };
+            match <[Num; 2]>::try_from(l) { Ok(l) => Ok(two(l)), Err(l) if l.len() == 3 => { let mut l = l.into_iter(); Ok(std::array::from_fn(|_| l.next())) } Err(_) => Err("A point is [x,y] or [x,y,z]".into()) }
+        };
+        if let Ex::Call { name, args } = &e.kind && &**name == "ring" {
+            let mut b = Args::new(args);
+            let (n, r) = (self.more(b.next("n"), "ring needs a number and a radius")?, self.more(b.next("r"), "ring needs a number and a radius")?);
+            let start = b.next("start").map_or(Ok(zero()), |e| self.num(e))?;
+            b.end("ring")?;
+            return Ok(Spots::Ring { n, r, start });
+        }
+        if let Ex::List(l) = &e.kind && l.iter().all(|e| matches!(e.kind, Ex::List(_))) { return Ok(Spots::At(l.iter().map(one).collect::<Say<_>>()?)); }
+        if !self.many(e) { return Ok(Spots::At(vec![one(e)?])); }
+        // points in the plane of the drawing: their two numbers are those that vary over the face
+        Ok(Spots::At(self.points(e)?.into_iter().map(|p| two([exact(p.x), exact(p.y)])).collect()))
+    }
+
+    fn hole(mut self, of: &[Name], args: &[Arg], first: Option<&[Arg]>) -> Say<Said> {
+        let mut a = Args::new(args);
+        self.called(&mut a)?;
+        let d = self.more(a.next("d"), "How wide? For example b.hole(5,at=[10,0])")?;
+        let deep = a.take("depth").map(|e| self.more(Some(e), "")).transpose()?;
+        let pair = |s: &Self, e: Option<&Expr>, what: &str| -> Say<Option<(Num, Num)>> {
+            let Some(e) = e else { return Ok(None) };
+            let Ex::List(l) = &e.kind else { return Err(format!("{what} takes two numbers")) };
+            let [w, x] = &l[..] else { return Err(format!("{what} takes two numbers")) };
+            let (w, x) = (s.more(Some(w), "")?, s.more(Some(x), "")?);
+            if s.v(&w) <= s.v(&d) { return Err(format!("{what} begins with the wide diameter, which has to be more than the {} of the hole", num(s.v(&d)))); }
+            Ok(Some((w, x)))
+        };
+        let (cbore, csink) = (pair(&self, a.take("cbore"), "cbore")?, pair(&self, a.take("csink"), "csink")?);
+        let (at, on) = (a.take("at"), a.take("on"));
+        a.end("hole")?;
+        if cbore.is_some() && csink.is_some() { return Err("A hole has either a pocket for the head or a cone".into()); }
+        if csink.as_ref().is_some_and(|c| (self.v(&c.1) - 90.0).abs() > 1e-9) { return Err("Cones have 90° here".into()); }
+        let l = self.look(of)?;
+        let from = match (first, on) {
+            (Some(f), _) => self.said(&l, &Args::new(f))?.unwrap_or(Sel::Side(2, true)),
+            (_, Some(e)) => match upward(self.sel(&l, e)?) { Sel::Along(d) => main(d).map_or(Sel::Facing(d), |(k, up)| Sel::Side(k, up)), s => s },
+            _ => Sel::Side(2, true),
+        };
+        let mut all = Aabb3::EMPTY;
+        for b in &l.of { all = all.union(Occt.bounds(&b.body).map_err(odd)?); }
+        // the way out of the material, and the level of a face if one is meant
+        let (n, own) = match (&from, at) { (Sel::Side(k, up), Some(_)) => (axis_of(*k) * if *up { 1.0 } else { -1.0 }, None), (s, at) => { let (p, n) = self.one_plane(&l, s, at.is_none())?; (n, Some(p)) } };
+        let (k, up) = main(n).ok_or("This face is tilted. Pick it and use the Hole tool there.")?;
+        let spots = match at { Some(e) => self.spots(e, k)?, None => { let p = own.unwrap_or(Vec3::ZERO); Spots::At(vec![[Some(exact(p.x)), Some(exact(p.y)), Some(exact(p.z))]]) } };
+        let outside = part_of(if up { all.max } else { all.min }, k);
+        // where a drill at this place meets the first flat face
+        let start = |p: Vec3| -> Say<(f64, Option<Face>)> {
+            if let Some(q) = own { return Ok((part_of(q, k), self.face(of, k, up, part_of(q, k), &[p])?)); }
+            let near = (0..3).all(|i| i == k || part_of(p, i) >= part_of(all.min, i) - 1e-6 && part_of(p, i) <= part_of(all.max, i) + 1e-6);
+            if !near { let c: Vec<String> = (0..3).filter(|i| *i != k).map(|i| num(part_of(p, i))).collect(); return Err(format!("The hole at [{}] is beside the part", c.join(","))); }
+            let mut levels: Vec<f64> = l.topo.faces.iter().filter(|f| matches!(f.kind, FaceKind::Flat { normal } if normal.dot(n) > 1.0 - 1e-9)).map(|f| part_of(f.mid, k)).collect();
+            levels.sort_by(|a, b| if up { b.total_cmp(a) } else { a.total_cmp(b) });
+            levels.dedup_by(|a, b| (*a - *b).abs() < 1e-7);
+            for z in &levels { if let Some(f) = self.face(of, k, up, *z, &[p])? { return Ok((*z, Some(f))); } }
+            Ok((outside, None))
+        };
+        let space = |p: &[Option<Num>; 3]| Vec3::new(p[0].as_ref().map_or(0.0, |n| self.v(n)), p[1].as_ref().map_or(0.0, |n| self.v(n)), p[2].as_ref().map_or(0.0, |n| self.v(n)));
+        let f = flat(Vec3::ZERO, n);
+        let local = |p: &[Option<Num>; 3]| { let of = |d: Vec3| main(d).map_or_else(zero, |(k, up)| { let n = p[k].clone().unwrap_or_else(zero); if up { n } else { neg(&n) } }); Spot { x: of(f.x()), y: of(f.y()) } };
+        // holes that start on different faces are different steps
+        let mut groups: Vec<(f64, Option<Face>, Vec<Spot>, Option<Circle>)> = vec![];
+        let mut many = 0;
+        match spots {
+            Spots::Ring { n: count, r, start: turn } => {
+                let m = self.v(&count).round().max(1.0) as usize;
+                many = m;
+                let (i, j) = [(1, 2), (0, 2), (0, 1)][k];
+                let at: Vec<Vec3> = (0..m).map(|q| { let a = (self.v(&turn) + 360.0 * q as f64 / m as f64).to_radians(); axis_of(i) * (self.v(&r) * a.cos()) + axis_of(j) * (self.v(&r) * a.sin()) }).collect();
+                let l = at.iter().map(|p| start(*p)).collect::<Say<Vec<_>>>()?;
+                // on a face that is drawn the other way round the first hole and the turn go the other way too
+                let straight = main(f.x()).is_some_and(|x| x == (i, true)) && main(f.y()).is_some_and(|y| y == (j, true));
+                if l.iter().all(|q| (q.0 - l[0].0).abs() < 1e-7) && straight {
+                    groups.push((l[0].0, l.iter().find_map(|q| q.1), vec![Spot { x: zero(), y: zero() }], Some(Circle { d: times(&r, 2.0), n: count, turn })));
+                } else {
+                    for (p, (z, face)) in at.iter().zip(l) { let p = [Some(exact(p.x)), Some(exact(p.y)), Some(exact(p.z))]; add_spot(&mut groups, z, face, local(&p)); }
+                }
+            }
+            Spots::At(v) => for p in &v { many += 1; let (z, face) = start(space(p))?; add_spot(&mut groups, z, face, local(p)); },
+        }
+        let name = self.name.take();
+        for (z, face, spots, circle) in groups {
+            let on = match face {
+                Some(f) => On::Face(f),
+                // a round face, as across a shaft: right through from outside
+                None if deep.is_none() && cbore.is_none() && csink.is_none() => self.straight(k, up, z)?,
+                None => return Err("The hole begins on a face that is not flat, so its depth has no start. Leave out depth, cbore and csink.".into()),
+            };
+            let (head, seat, dip) = match (&cbore, &csink) { (Some((w, x)), _) => (Head::Sunk, w.clone(), x.clone()), (_, Some((w, _))) => (Head::Cone, w.clone(), Num::from(5.0)), _ => (Head::None, Num::from(14.0), Num::from(5.0)) };
+            self.name.clone_from(&name);
+            self.make(Does::Hole(Hole { on, spots, circle, fit: Fit::Plain, head, d: d.clone(), seat, deep: dip, h: deep.clone(), ..Hole::default() }));
+        }
+        Ok(self.ready(format!("{many} {}{}", if many == 1 { "hole" } else { "holes" }, if deep.is_some() { ", with the tip of a drill" } else { "" })))
+    }
+    /// A plane outside of the part that looks the same way as the drill comes from.
+    fn straight(&mut self, k: usize, up: bool, z: f64) -> Say<On> {
+        let (on, way) = self.plane(k, &exact(z));
+        if way == up { Ok(on) } else { Err("From this side a hole can only begin on a flat face. Drill it from the other side.".into()) }
+    }
+}
+fn add_spot(groups: &mut Vec<(f64, Option<Face>, Vec<Spot>, Option<Circle>)>, z: f64, face: Option<Face>, s: Spot) { match groups.iter_mut().find(|g| (g.0 - z).abs() < 1e-7 && g.1.is_some() == face.is_some()) { Some(g) => g.2.push(s), None => groups.push((z, face, vec![s], None)) } }

@@ -1,0 +1,2 @@
+b=rect(200,200).extrude(5)-cylinder(3,5).at(grid(12,12,15,15))
+b

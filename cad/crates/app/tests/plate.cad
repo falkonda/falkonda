@@ -1,0 +1,15 @@
+(cad-project 1 "Plate")
+
+(part 1 "Plate" material "al6061" now 2 last 2)
+  (step (id 1 name "Outline" does (sketch (draw "sketch 1 last 4
+p1 0 0
+p2 50 0
+p3 50 20
+p4 0 20
+e1 line p1 p2
+e2 line p2 p3
+e3 line p3 p4
+e4 line p4 p1
+end
+"))))
+  (step (id 2 name "Plate" does (extrude (of 1 shapes ((lines (1 2 3 4))) h 5 result new))))

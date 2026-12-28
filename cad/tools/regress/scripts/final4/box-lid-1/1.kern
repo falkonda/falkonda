@@ -1,0 +1,8 @@
+case=box(80,50,30)
+case.shell(2,top)
+plate=box(80,50,2).at(0,0,40)
+rim=(rect(75.6,45.6)-rect(72.6,42.6)).extrude(3).at(0,0,37)
+lid=plate+rim
+print(case.volume,lid.volume,case.valid,lid.valid)
+export([case,lid],"part.step")
+lid

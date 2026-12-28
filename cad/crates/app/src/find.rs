@@ -1,0 +1,266 @@
+//! One field for everything: tools, steps, numbers, sums, and the words of other programs.
+use crate::app::*;
+use crate::kit::*;
+use crate::table::{TOOLS, tool};
+use crate::theme::*;
+use crate::view::V;
+use crate::work::Sel;
+use app_doc::At;
+use app_doc::tables::SCREWS;
+use app_ui::el::{Cursor, Field, Put, Raw, col, field, icon, key, row};
+use app_ui::geom::{Pt, rgba};
+use std::rc::Rc;
+
+pub struct Find { pub text: String, /** The answer Enter takes. */ pub at: usize, /** Small and beside the pointer. */ pub near: Option<Pt> }
+
+struct Hit { s: f64, icon: &'static str, name: String, hint: String, key: String, go: Act }
+
+fn plain_letters(s: &str) -> String {
+    s.chars().flat_map(|c| c.to_lowercase()).map(|c| match c { 'à'..='å' => 'a', 'ç' => 'c', 'è'..='ë' => 'e', 'ì'..='ï' => 'i', 'ñ' => 'n', 'ò'..='ö' | 'ø' => 'o', 'ù'..='ü' => 'u', 'ý' | 'ÿ' => 'y', c => c }).collect()
+}
+/// How well a text answers a question. Every word must begin a word of the text, longer ones may also sit inside.
+pub fn score(ask: &str, text: &str) -> f64 {
+    let (q, t) = (plain_letters(ask), plain_letters(text));
+    let mut s = 0.0;
+    for w in q.split_whitespace() {
+        let begins = |i: usize| i == 0 || !t[..i].ends_with(|c: char| c.is_alphanumeric());
+        let i = if w.chars().count() < 4 { t.match_indices(w).map(|m| m.0).find(|i| begins(*i)) } else { t.match_indices(w).map(|m| m.0).find(|i| begins(*i)).or_else(|| t.find(w)) };
+        let Some(i) = i else { return 0.0 };
+        s += if i == 0 { 6.0 } else if begins(i) { 4.0 } else { 1.0 };
+        if t.len() == w.len() { s += 6.0; }
+    }
+    s / (1.0 + t.chars().count() as f64 * 0.01)
+}
+/// How well a word fits to a list of names with commas between them: the best of them counts, however long the list is.
+pub fn score_of(ask: &str, list: &str) -> f64 { list.split(", ").map(|w| score(ask, w)).fold(score(ask, list) * 0.5, f64::max) }
+/// How well the names fit that a tool has in other programs. What the part itself is made of comes before them.
+fn elsewhere(ask: &str, t: &crate::table::Tool) -> f64 { OTHER.iter().filter(|o| o.1 == t.id).map(|o| score_of(ask, o.0)).fold(score_of(ask, t.also), f64::max) * 1.1 }
+/// How well a tool fits: its own name first, then what other programs call it, then what it does.
+pub fn of_tool(ask: &str, t: &crate::table::Tool) -> f64 { (score(ask, t.name) * 3.0).max(elsewhere(ask, t)).max(score(ask, t.say) * 0.7).max(score(ask, &format!("{}, {}, {}", t.name, t.also, t.say)) * 0.5) }
+/// The word of a list that fits, with a capital letter.
+fn known(ask: &str, list: &str) -> String { list.split(", ").find(|w| score(ask, w) > 0.0).or(list.split(", ").next()).unwrap_or_default().to_string() }
+
+/// What other programs call it, where the table of tools does not say so.
+const OTHER: &[(&str, &str)] = &[("Workplane, datum plane, offset plane, construct", "plane"), ("Press pull, push pull", "pull"), ("Circular pattern, polar array, rectangular pattern", "pattern"), ("Countersink, counterbore", "hole"), ("Section analysis", "section"), ("Inspect", "measure")];
+
+type Command = (&'static str, &'static str, &'static str, &'static str, fn(&mut App));
+const COMMANDS: &[Command] = &[
+    ("sun", "Light look", "Colours, light mode, theme", "", |a| { a.set.shade = crate::set::Shade::Light; a.shade(); a.keep_settings(); }),
+    ("moon", "Dark look", "Colours, dark mode, night, theme", "", |a| { a.set.shade = crate::set::Shade::Dark; a.shade(); a.keep_settings(); }),
+    ("look", "More contrast", "High contrast, darker words, stronger lines, easier to read, accessibility", "", |a| { a.set.clear = !a.set.clear; a.shade(); a.keep_settings(); }),
+    ("pause", "Less motion", "Reduce animation, no gliding, accessibility", "", |a| { a.set.calm = !a.set.calm; a.keep_settings(); let s = if a.calm() { "The view jumps from now on" } else { "The view glides again" }; a.tell(s, None); }),
+    ("settings", "Settings", "Options, preferences, size of everything, larger text", "Ctrl ,", |a| a.sheet = Some(Sheet::Settings("look"))),
+    ("cpu", "Speed", "Cores, processor, graphics card", "", |a| a.sheet = Some(Sheet::Settings("speed"))),
+    ("mouse", "Mouse like another program", "Fusion, SolidWorks, Onshape, Blender, FreeCAD, navigation", "", |a| a.sheet = Some(Sheet::Settings("mouse"))),
+    ("keyboard", "Shortcuts", "Keys, hotkeys", "?", |a| a.open_keys()),
+    ("info", "About", "Version, licences, kernel", "", |a| a.sheet = Some(Sheet::Settings("about"))),
+    ("export", "Export", "STEP, STL, 3MF, 3D print, save as", "Ctrl E", |a| a.open_export()),
+    ("image", "Picture", "Render, rendering, photo, realistic, Cycles, studio light, catalogue, product picture, image, film, video, turntable, animation, MP4", "", |a| a.open_picture()),
+    ("import", "Open a file", "Import, STEP, Fusion 360, F3D, SolidWorks, SLDPRT, KiCad board, PCB", "Ctrl O", |a| a.open_dialog()),
+    ("import", "What became of the opened file", "Report, import, Fusion 360, SolidWorks, missing steps", "", |a| a.show_came()),
+    ("plus", "New part", "Empty part, new component", "Ctrl N", |a| a.new_part()),
+    ("history", "Versions", "History, earlier state, backup", "Ctrl H", |a| a.show_versions()),
+    ("undo", "Undo", "Back, step back", "Ctrl Z", |a| a.undo()),
+    ("redo", "Redo", "Forward again", "Ctrl Y", |a| a.redo()),
+    ("fit", "Fit to window", "Zoom to fit, zoom all, see everything", "F6", |a| a.see_all()),
+    ("straight", "Look at it", "Normal to, straight, view from above", "N", |a| a.look_at_it()),
+    ("material", "Material", "Appearance, density, aluminium, steel, plastic", "A", |a| { a.pick_at(None, false); a.right = true; a.sized(); a.material_menu(key("material"), None); }),
+    ("eyeoff", "Switch a step off", "Suppress, unsuppress, switch on", "", |a| match a.work().and_then(|w| w.step_picked()) { Some(id) => a.switch_step(id), None => a.tell("Pick a step first, then switch it off or on", None) }),
+    ("params", "New parameter", "User parameters, change parameters, variables, equations", "", |a| { a.left = true; a.sized(); a.new_param(None); }),
+    ("table", "Table of variants", "Variants, sizes, configurations, design table, family of parts, size table", "", |a| a.show_table(true)),
+    ("part", "Mass", "Weight, volume, size, centre of mass", "", |a| { a.right = true; a.sized(); a.pick_at(None, false); }),
+    ("steps", "Steps", "Timeline, feature tree, history, rollback", "", |a| { a.left = true; a.script = false; a.sized(); }),
+    ("script", "Script", "Code, text, program, command line, console, PartScript, macro", "", |a| a.show_script(true)),
+    ("folder", "Save it elsewhere", "Save as", "Ctrl Shift S", |a| a.save_as()),
+];
+
+fn answers(a: &App, raw: &str) -> Vec<Hit> {
+    let raw = raw.trim();
+    let mut out: Vec<Hit> = vec![];
+    let mut add = |s: f64, icon: &'static str, name: String, hint: String, key: &str, go: Act| if s > 0.0 { out.push(Hit { s, icon, name, hint, key: key.into(), go }) };
+    let of = |s: &str| match a.work() { Some(w) => w.vals.of(s), None => app_doc::sums::evaluate(s, &|_| None) };
+    let words: Vec<&str> = raw.split_whitespace().collect();
+    let copy = |s: String| { let t = s.clone(); act(move |a| { a.clip = Some(t.clone()); a.tell(&format!("{t} is copied"), None); }) };
+    // units and sums
+    const UNIT: [(&str, f64); 7] = [("mm", 1.0), ("cm", 10.0), ("m", 1000.0), ("in", 25.4), ("inch", 25.4), ("inches", 25.4), ("ft", 304.8)];
+    if let [first @ .., link, u] = &words[..] && !first.is_empty() && matches!(*link, "in" | "to" | "as") && let Some((_, k)) = UNIT.iter().find(|x| x.0 == *u) && let Ok(v) = of(&first.join(" ")) {
+        let s = format!("{} {u}", fmt(v / k, 4));
+        add(60.0, "ask", s.clone(), raw.into(), "Copy", copy(s));
+    } else if raw.contains(|c: char| c.is_ascii_digit()) && (raw.contains(['+', '-', '*', '/', '^', '×', '÷', '(']) || raw.ends_with(|c: char| c.is_alphabetic()) && raw.starts_with(|c: char| c.is_ascii_digit())) && let Ok(v) = of(raw) {
+        let s = fmt(v, 4);
+        add(58.0, "ask", format!("= {s}"), raw.into(), "Copy", copy(s));
+    }
+    // m4: the sizes of a screw
+    if let Some(s) = words.iter().find_map(|w| SCREWS.iter().find(|s| s.name.eq_ignore_ascii_case(w))) {
+        use app_doc::steps::Fit;
+        let name = s.name;
+        let says = |l: &[&str]| words.iter().any(|w| l.contains(w));
+        let (fit, title) = if let (true, Some((w, _))) = (says(&["insert", "inserts", "heatset", "melt"]), s.insert) { (Fit::Insert, format!("{name} insert: ⌀{}", fmt(w, 2))) }
+            else if says(&["thread", "threaded", "tap", "tapped"]) { (Fit::Thread, format!("{name} thread: drill ⌀{}", fmt(s.tap, 2))) }
+            else { (Fit::Clear, format!("{name} hole: ⌀{}", fmt(s.clear, 2))) };
+        add(50.0, "hole", title, format!("Head pocket ⌀{} × {}, cone ⌀{}, thread drill ⌀{}, key {}, washer ⌀{}, nut {} × {}", fmt(s.sunk.0, 1), fmt(s.sunk.1, 1), fmt(s.cone, 2), fmt(s.tap, 2), fmt(s.key, 1), fmt(s.washer.0, 1), fmt(s.nut.0, 1), fmt(s.nut.1, 1)), "Place it", act(move |a| { a.last.hole.screw = name.into(); a.last.hole.fit = fit.clone(); a.start("hole"); }));
+    }
+    if let [first, rest @ ..] = &words[..] && !rest.is_empty() {
+        let v = of(rest.join(" ").trim_start_matches('='));
+        // round 3
+        if let (Some(id), Ok(v)) = (match plain_letters(first).as_str() { "round" | "fillet" => Some("round"), "chamfer" | "bevel" => Some("chamfer"), _ => None }, &v) && *v > 0.0 {
+            let v = *v;
+            add(62.0, tool(id).icon, format!("{} with {} mm", tool(id).name, fmt(v, 3)), "Then click the edges".into(), "Enter", act(move |a| { if id == "round" { a.last.r = v; } else { a.last.bevel = v; } a.start(id); }));
+        }
+        // reach 180
+        if let (Some(w), Ok(v)) = (a.work(), &v) && let Some(p) = w.part.params.iter().find(|p| plain_letters(&p.id).starts_with(&plain_letters(first))) {
+            let (id, text) = (p.id.clone(), rest.join(" ").trim_start_matches('=').trim().to_string());
+            add(64.0, "params", format!("Set {id} to {}", fmt(*v, 3)), format!("Now {}", w.vals.of(&id).map_or(String::new(), |v| fmt(v, 3))), "Enter", act(move |a| { let (id, t) = (id.clone(), text.clone()); if let Err(e) = a.edit(|p| p.set_text(&At::Param(id), &t)) { a.tell(&e, None); } }));
+        }
+    }
+    // two tools have the same name in a sketch and in the part: the one that works right here is meant
+    let here = a.work().is_some_and(|w| w.sketch.is_some());
+    for t in TOOLS.iter().filter(|t| !here || crate::sketch::DRAW.iter().all(|d| d.name != t.name)) {
+        let id = t.id;
+        let other = [t.also].into_iter().chain(OTHER.iter().filter(|o| o.1 == id).map(|o| o.0)).find(|l| score(raw, l) > 0.0);
+        add(of_tool(raw, t), t.icon, t.name.into(), match other { Some(l) if score(raw, t.name) == 0.0 => format!("Known elsewhere as {}", known(raw, l)), _ => t.say.into() }, &t.key(), act(move |a| a.start(id)));
+    }
+    for t in crate::sketch::DRAW.iter().filter(|t| here || TOOLS.iter().all(|q| q.name != t.name)) {
+        let (n, al) = (score(raw, t.name), score_of(raw, t.also));
+        let s = (n * if here { 3.0 } else { 2.0 }).max(al * if here { 1.1 } else { 0.9 }).max(score(raw, t.say) * 0.5);
+        let id = t.id;
+        let say = if n == 0.0 && al > 0.0 { format!("Known elsewhere as {}", known(raw, t.also)) } else { t.say.to_string() };
+        add(s, t.icon, t.name.into(), if here { say } else { format!("In a sketch. {say}") }, &if here { t.key() } else { String::new() }, act(move |a| a.draw_with(id)));
+    }
+    if let Some(w) = a.work() {
+        for s in &w.part.steps { let id = s.id; add(score(raw, &s.name) * 2.4, s.icon(), s.name.clone(), format!("Step in {}", w.part.name), "", act(move |a| { a.left = true; a.sized(); a.pick(Sel::Step(id), false); })); }
+        for p in &w.part.params { let id = p.id.clone(); add(score(raw, &format!("{} {}", p.id, p.note)) * 2.2, "params", format!("{} = {}", p.id, w.vals.of(&p.id).map_or(String::new(), |v| fmt(v, 3))), if p.note.is_empty() { "Parameter".into() } else { p.note.clone() }, "", act(move |a| { a.left = true; a.sized(); let n = crate::num::param(&id); let k = crate::num::place("param", &n); a.type_into(n, k, None); })); }
+        for b in w.bodies() { let n = w.body_name(b); if w.bodies().len() > 1 { add(score(raw, &n) * 2.2, "part", n, "Body".into(), "", act(move |a| a.pick(Sel::Body(b), false))); } }
+    }
+    for w in &a.works { let id = w.id; if Some(id) != a.here { add(score(raw, &w.part.name) * 2.3, "part", w.part.name.clone(), if a.tabs.contains(&id) { "Open tab".into() } else { "Part of this project".into() }, "", act(move |a| a.go(Some(id)))); } }
+    if let Some(m) = &a.guests.maker {
+        let name = format!("New {}", m.what());
+        add(score(raw, &name) * 2.2, m.icon(), name, "Schematic, PCB, KiCad".into(), "", act(|a| a.open_guest(None, true)));
+        for s in &a.guests.seats { let id = s.id; add(score(raw, &s.guest.name()) * 2.3, m.icon(), s.guest.name(), "Open tab".into(), "", act(move |a| a.go_guest(id))); }
+        for o in a.shelf.list.iter().filter(|o| o.guest) { let p = o.path.clone(); add(score(raw, &o.name) * 2.0, m.icon(), o.name.clone(), format!("A {} of yours", m.what()), "", act(move |a| a.open_guest(Some(&p), false))); }
+    }
+    if a.renews.from.is_some() {
+        let (name, also) = ("New versions", "Update, upgrade, look for a new version, what is new, release notes, go back to the version before");
+        add((score(raw, name) * 2.1).max(score_of(raw, also) * 0.95), "history", name.into(), a.waits().map_or("Look for one, or go back".into(), |v| format!("{v} is ready")), "", act(|a| a.show_new()));
+    }
+    for (ic, name, also, k, f) in COMMANDS {
+        let s = (score(raw, name) * 2.1).max(score(raw, also) * 0.9).max(score(raw, &format!("{name}, {also}")) * 0.8);
+        let f = *f;
+        add(s, ic, (*name).into(), (*also).into(), k, act(f));
+    }
+    out.sort_by(|a, b| b.s.total_cmp(&a.s));
+    out.truncate(9);
+    out
+}
+
+/// What stands there before anything is typed: first the tools used last, then examples that work.
+fn begin(a: &App, near: bool) -> Vec<(Option<&'static str>, Vec<Hit>)> {
+    let hit = |icon: &'static str, name: &str, hint: &str, key: &str, go: Act| Hit { s: 1.0, icon, name: name.into(), hint: hint.into(), key: key.into(), go };
+    let write = |s: String| act(move |a| { if let Some(f) = &mut a.find { f.text.clone_from(&s); f.at = 0; } a.refill = true; a.focus = Some(key("finder")); });
+    let used = a.used.iter().map(|id| { let t = tool(id); let id = t.id; hit(t.icon, t.name, t.say, &t.key(), act(move |a| a.start(id))) }).collect();
+    let mut l = vec![(Some("Used lately"), used)];
+    if near { return l; }
+    let mut tries = vec![hit("round", "round 3", "Rounds the edges you click with 3 mm", "", write("round 3".into()))];
+    if let Some(w) = a.work() && let Some(p) = w.part.params.first() { let v = w.vals.of(&p.id).unwrap_or(10.0); let s = format!("{} {}", p.id, fmt((v * 1.2).round(), 0)); tries.push(hit("params", &s.clone(), "Changes a parameter", "", write(s))); }
+    tries.push(hit("hole", "m4 hole", "Drill sizes, and places it", "", write("m4 hole".into())));
+    tries.push(hit("ask", "5/8 in to mm", "Sums and units", "", write("5/8 in to mm".into())));
+    tries.push(hit("search", "pocket", "Words from other CAD programs work too", "", write("pocket".into())));
+    l.push((Some("Try typing"), tries));
+    l
+}
+
+fn lists(a: &App) -> Vec<(Option<&'static str>, Vec<Hit>)> {
+    let Some(f) = &a.find else { return vec![] };
+    if f.text.trim().is_empty() { begin(a, f.near.is_some()) } else { vec![(None, answers(a, &f.text))] }
+}
+
+pub fn panel(v: &mut V<'_>) -> Vec<El> {
+    let (a, t) = (v.a, v.t);
+    let Some(f) = &a.find else { return vec![] };
+    let close = || act(|a| { a.find = None; a.dirty = true; });
+    let c = close();
+    let mut cover = row().cover().solid().raw(move |r, _| matches!(r, Raw::Down(_)).then(|| c.clone()));
+    if f.near.is_none() { cover = cover.round(if a.framed { crate::view::CORNER } else { 0.0 }).fill(rgba(14, 18, 22, 0.16)); }
+    let input = field(Field { text: f.text.clone(), hint: if f.near.is_some() { "Tool, number or sum".into() } else { "Find or do anything".into() }, ty: size(if f.near.is_some() { 15.0 } else { 17.0 }), color: t.ink, hint_color: t.ink3, mark: t.blue_soft, put: Put::Start, change: Some(Rc::new(|s| act(move |a| { if let Some(f) = &mut a.find { f.text.clone_from(&s); f.at = 0; } a.dirty = true; }))), enter: Some(Rc::new(|_| act(|a| a.find_go(None)))), leave: None, cancel: Some(close()) }).id("finder").grow(1.0).h(40.0);
+    let head = row().h(if f.near.is_some() { 44.0 } else { 50.0 }).pads(0.0, 14.0, 0.0, 16.0).gap(11.0).kid(icon("search", 19.0).ink(t.ink3)).kid(input).kid(keys(t, "Esc"));
+    let mut list = col().id("answers").scroll().max_h(430.0).pad(6.0, 6.0).line_top(t.line2);
+    let all = lists(a);
+    let mut i = 0;
+    for (name, hits) in all {
+        if hits.is_empty() { continue; }
+        if let Some(n) = name { list = list.kid(row().h(28.0).pads(4.0, 0.0, 0.0, 11.0).kid(line(n, small(), t.ink3))); }
+        for h in hits {
+            let (k, on) = (i, i == f.at);
+            let e = row().id(("answer", i)).min_h(40.0).pad(11.0, 5.0).gap(11.0).round(8.0).cursor(Cursor::Hand).no_focus().click(act(move |a| a.find_go(Some(k)))).enter(act(move |a| if let Some(f) = &mut a.find && f.at != k { f.at = k; a.dirty = true; }))
+                .kid(icon(h.icon, 21.0).ink(if on { t.blue_ink } else { t.ink2 })).kid(line(h.name, mid(), t.ink).shrink(0.0).max_w(300.0)).kid(line(h.hint, size(14.0), t.ink3).grow(1.0)).maybe((!h.key.is_empty()).then(|| keys(t, &h.key)));
+            list = list.kid(if on { e.fill(t.blue_soft) } else { e });
+            i += 1;
+        }
+    }
+    if i == 0 { list = list.kid(para("Nothing called that. Try a tool, a step, a sum like 25.4*3, or a size like “m4 hole”.", body(), t.ink2).pad(14.0, 16.0)); }
+    let mut e = col().round(13.0).floats(t).solid().clip();
+    match f.near {
+        None => {
+            e = e.kid(head).kid(list);
+            let w = 640f32.min(a.size.x - 24.0);
+            vec![cover, e.abs(Some(((a.size.x - w) / 2.0).round()), Some(54.0), None, None).w(w)]
+        }
+        Some(p) => {
+            // the tools of every day in one row, right beside the hand
+            let b = |id: &'static str| { let q = tool(id); ib_of(t, q.icon, 40.0, 22.0, false, act(move |a| a.start(id))).id(("quick", id)).even().tip(q.name, q.key(), "") };
+            e = e.kid(row().pads(6.0, 6.0, 4.0, 6.0).gap(1.0).kids(["sketch", "extrude", "hole", "round", "pull", "pattern", "measure", "section"].map(b))).kid(head.line_top(t.line2)).kid(list);
+            let w = 430f32.min(a.size.x - 24.0);
+            let x = (p.x - 60.0).clamp(12.0, a.size.x - w - 12.0);
+            let y = (p.y + 10.0).clamp(12.0, (a.size.y - 380.0).max(12.0));
+            vec![cover, e.abs(Some(x.round()), Some(y.round()), None, None).w(w)]
+        }
+    }
+}
+
+impl App {
+    pub fn open_find(&mut self) { (self.menu, self.ring, self.sheet) = (None, None, None); self.find = Some(Find { text: String::new(), at: 0, near: None }); self.focus = Some(key("finder")); self.dirty = true; }
+    /// Key S: the same field, small and where the hand is.
+    pub fn open_quick(&mut self) { let p = self.at.unwrap_or(self.stage().mid()); self.open_find(); if let Some(f) = &mut self.find { f.near = Some(p); } }
+    pub fn find_go(&mut self, i: Option<usize>) {
+        let Some(at) = self.find.as_ref().map(|f| f.at) else { return };
+        let hit = lists(self).into_iter().flat_map(|l| l.1).nth(i.unwrap_or(at));
+        let Some(h) = hit else { self.focus = Some(key("finder")); return };
+        self.dirty = true;
+        (h.go.0)(self);
+        // an example only writes itself into the field
+        if !std::mem::take(&mut self.refill) { self.find = None; }
+    }
+    pub fn find_key(&mut self, k: &str) -> bool {
+        let n = lists(self).iter().map(|l| l.1.len()).sum::<usize>();
+        let Some(f) = &mut self.find else { return false };
+        match k {
+            "Down" | "Up" if n > 0 => { f.at = (f.at + if k == "Down" { 1 } else { n - 1 }) % n; self.reveal = Some(key(("answer", f.at))); self.dirty = true; true }
+            "Ctrl K" => { self.find = None; true }
+            "Esc" => self.escape(),
+            _ => false,
+        }
+    }
+    pub fn note_used(&mut self, id: &'static str) { self.used.retain(|u| *u != id); self.used.insert(0, id); self.used.truncate(3); }
+    pub fn show_versions(&mut self) { if self.here.is_none() { self.tell("Open a part first", None); } else if self.versions().is_empty() { self.tell("No versions yet. The first one is kept with the next change.", None); } else { self.versions_menu(key("doc")); } }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn words_are_found_where_they_begin() {
+        assert!(score("round", "Round") > score("round", "Round off edges or whole faces"));
+        assert!(score("po", "Pocket") > 0.0 && score("ck", "Pocket") == 0.0 && score("cket", "Pocket") > 0.0);
+        assert_eq!(score("round hole", "Round"), 0.0);
+        assert!(score("Fläche", "flache") > 0.0);
+    }
+    #[test]
+    fn the_first_answer_is_the_one_that_was_meant() {
+        let mut a = App::new(crate::set::Settings::default(), crate::set::Homes { config: std::env::temp_dir(), data: std::env::temp_dir() });
+        let p = app_doc::file::Project::read(include_str!("../../app-doc/assets/upper-link.cad")).unwrap();
+        a.take_project(p, None);
+        let first = |a: &App, s: &str| answers(a, s).first().map(|h| h.name.clone()).unwrap_or_default();
+        for (ask, is) in [("fillet", "Round"), ("round 3", "Round with 3 mm"), ("bevel 1.5", "Chamfer with 1.5 mm"), ("5/8 in to mm", "15.875 mm"), ("25.4*3", "= 76.2"), ("m4 hole", "M4 hole: ⌀4.5"), ("pocket", "Pockets"), ("boss", "Extrude"), ("dark", "Dark look"), ("hollow", "Shell"), ("torus", "Ring"), ("weight", "Mass"), ("export", "Export"), ("press pull", "Pull"), ("reach 180", "Set reach to 180")] { assert_eq!(first(&a, ask), is, "{ask}"); }
+        assert!(answers(&a, "qqxz").is_empty());
+    }
+}

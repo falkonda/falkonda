@@ -1,0 +1,5 @@
+b=box([-20,-15,0],[20,15,35])+cylinder(15,40).at(0,0,-20).rotate(Y,90).at(0,0,35)
+b-=box([-8,-40,20],[8,40,60])
+b-=cylinder(5,60).at(0,0,-30).rotate(Y,90).at(0,0,35)
+export(b,"part.step")
+b

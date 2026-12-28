@@ -1,0 +1,6 @@
+k=cylinder(20,15)
+k-=cylinder(3,20).at(20,0,-2.5).around(12)
+d=circle(3)-rect([-5,2],[5,5])
+k-=d.extrude(11).at(0,0,-1)
+export(k,"part.step")
+k

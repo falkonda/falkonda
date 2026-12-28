@@ -1,0 +1,15 @@
+shapes=[rect(20,10)+rect(8,20).at(-6,5),circle(10)-rect([-20,-20],[20,0]),rect(20,10)+circle(7).at(10,0),rect(30,20)-rect(10,8)-circle(4).at(12,8),ngon(5,r=9)+circle(6)]
+for i,s in enumerate(shapes):
+ a=s.fillet(1).extrude(5)
+ b=s.extrude(5).fillet(1,Z)
+ print(i,"round",a.volume,(a.volume-b.volume)*1e6,(a.area-b.area)*1e6,a.valid,b.valid)
+ a=s.offset(-1).extrude(3)
+ b=s.extrude(5).at(z=-1).offset(-1)
+ print(i,"in",a.volume,(a.volume-b.volume)*1e6,(a.area-b.area)*1e6,a.valid,b.valid)
+ a=s.offset(1).extrude(7)
+ b=s.extrude(5).offset(1)
+ print(i,"out",a.volume,(a.volume-b.volume)*1e6,(a.area-b.area)*1e6,a.valid,b.valid)
+for s in [shapes[0],rect(30,20)-rect(10,8),ngon(5,r=9)]:
+ a=s.chamfer(1).extrude(5)
+ b=s.extrude(5).chamfer(1,Z)
+ print("bevel",a.volume,(a.volume-b.volume)*1e6,(a.area-b.area)*1e6,a.valid,b.valid)

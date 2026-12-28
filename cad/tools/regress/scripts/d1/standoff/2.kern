@@ -1,0 +1,6 @@
+s=ngon(6,r=8/1.7320508)
+b=s.extrude(25)
+b.hole(3.2,csink=[5,90])
+b-=cone(3.5,1.6,1.9).at(0,0,-1)
+b
+export(b,"part.step")

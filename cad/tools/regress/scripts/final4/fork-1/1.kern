@@ -1,0 +1,7 @@
+base=box(40,30,35)
+crown=cylinder(15,40).rotate(Y,90).at(-20,0,35)
+fork=base+crown
+fork-=box([-8,-20,20],[8,20,60])
+fork-=cylinder(5,60).rotate(Y,90).at(-30,0,35)
+fork
+export(fork,"part.step")

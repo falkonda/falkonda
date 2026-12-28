@@ -1,0 +1,264 @@
+//! The project that is open: where it lies, and when it is written. Nobody has to think of saving: a change is
+//! on the disk a second later, and the state from before a session is kept as a version.
+use crate::app::{App, Ask, Sheet};
+use crate::kit::*;
+use crate::set::Homes;
+use app_doc::file::{Item, Project, What, replace};
+use app_doc::steps::{Does, File};
+use app_doc::Part;
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::time::{SystemTime, UNIX_EPOCH};
+
+/// How the files of this program end.
+/// What a photo may be, for the light on the page for pictures.
+pub const PHOTOS: [&str; 5] = ["jpg", "jpeg", "png", "hdr", "exr"];
+pub const END: &str = "cad";
+/// Milliseconds from the last change until it is written.
+const REST: f64 = 1200.0;
+/// How many versions of one file are kept.
+const VERSIONS: usize = 30;
+
+#[derive(Default)]
+pub struct Kept {
+    /// The newest number a part got.
+    pub last: u32,
+    pub name: String,
+    pub path: Option<PathBuf>,
+    /// When to write next.
+    pub at: Option<f64>,
+    pub busy: bool,
+    pub failed: Option<String>,
+    /// The state from before this session has been put aside.
+    copied: bool,
+}
+impl Kept {
+    pub fn touch(&mut self, clock: f64) { self.at = Some(clock + REST); }
+    pub fn due(&self, now: f64) -> bool { !self.busy && self.at.is_some_and(|t| t <= now) }
+}
+
+/// Something that can be opened again.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Old { pub path: PathBuf, pub name: String, /** Seconds since 1970. */ pub when: u64, /** Another program draws it, see `guest.rs`. */ pub guest: bool }
+
+fn seconds(t: SystemTime) -> u64 { t.duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs()) }
+fn stem(p: &Path) -> String { p.file_stem().map_or_else(|| "Project".into(), |s| s.to_string_lossy().into_owned()) }
+/// Letters that every system allows in a file name.
+pub fn safe(s: &str) -> String { let t: String = s.trim().chars().map(|c| if "/\\:*?\"<>|".contains(c) || c.is_control() { '-' } else { c }).collect(); let t = t.trim_matches('.').trim(); if t.is_empty() { "Project".into() } else { t.into() } }
+
+/// How long ago something was, in words.
+pub fn ago(when: u64) -> String {
+    let s = seconds(SystemTime::now()).saturating_sub(when);
+    match s { 0..60 => "just now".into(), 60..3600 => format!("{} min ago", s / 60), 3600..86400 => { let h = s / 3600; format!("{h} {} ago", if h == 1 { "hour" } else { "hours" }) } 86400..172800 => "yesterday".into(), _ => format!("{} days ago", s / 86400) }
+}
+
+/// A short name for a place on the disk.
+fn mark(p: &Path) -> String { let mut h = 0xcbf2_9ce4_8422_2325u64; for b in p.to_string_lossy().bytes() { h = (h ^ b as u64).wrapping_mul(0x100_0000_01b3); } format!("{h:016x}") }
+
+impl Homes {
+    pub fn projects(&self) -> PathBuf { self.data.join("projects") }
+    /// Versions of a file lie in a folder named after where it is.
+    pub fn versions(&self, p: &Path) -> PathBuf { self.data.join("versions").join(mark(p)) }
+    /// The small picture of a project for the light or the dark look.
+    pub fn picture(&self, p: &Path, dark: bool) -> PathBuf { self.data.join("pictures").join(format!("{}-{}.png", mark(p), if dark { "d" } else { "l" })) }
+    /// Where deleted projects wait.
+    pub fn gone(&self) -> PathBuf { self.data.join("deleted") }
+}
+
+impl App {
+    /// All parts as they are now, without what a tool that is still open has done.
+    pub fn project(&self) -> Project {
+        let items = self.works.iter().map(|w| Item { id: w.id, what: What::Part(if w.holds() { w.past.before().map_or_else(|| w.part.clone(), |s| s.part.clone()) } else { w.part.clone() }) }).collect();
+        Project { name: self.file.name.clone(), items, last: self.file.last }
+    }
+
+    /// Writes next to the window. A new project gets its place in the program's own folder first.
+    pub fn save_soon(&mut self) {
+        self.file.at = None;
+        let p = self.project();
+        let path = match &self.file.path { Some(p) => p.clone(), None => {
+            let dir = self.homes.projects();
+            let name = safe(if self.file.name.is_empty() { self.works.first().map_or("Project", |w| &w.part.name) } else { &self.file.name });
+            let free = (1..).map(|i| dir.join(if i == 1 { format!("{name}.{END}") } else { format!("{name} {i}.{END}") })).find(|p| !p.exists()).unwrap_or_else(|| dir.join(format!("{name}.{END}")));
+            self.file.name = stem(&free);
+            self.file.path = Some(free.clone());
+            self.remember(&free);
+            free
+        } };
+        let old = (!std::mem::replace(&mut self.file.copied, true)).then(|| self.homes.versions(&path));
+        self.file.busy = true;
+        self.worker.later(move |_| {
+            let r = write(&path, &p, old);
+            move |a: &mut App| { a.file.busy = false; let was = std::mem::replace(&mut a.file.failed, r.err()); if let Some(e) = a.file.failed.clone() && was.is_none() { a.tell(&format!("It could not be saved: {e}"), Some(("Save it elsewhere", act(|a| a.save_as())))); a.file.touch(a.clock + 8000.0); } if a.here.is_none() { a.look_at_shelf(); } }
+        });
+    }
+    /// A tool whose card is still open has made something that can stay. Whoever saves or closes the window means what they see.
+    fn tool_kept(&self) -> bool { self.work().is_some_and(|w| w.holds()) && self.tool_ready() }
+    /// Ctrl S: at once.
+    pub fn save_now(&mut self) { if self.works.is_empty() { return; } if self.tool_kept() { self.leave_tool(true); } self.save_soon(); if let Some(p) = &self.file.path { let s = format!("Saved in {}", short(p)); self.tell(&s, Some(("Save it elsewhere", act(|a| a.save_as())))); } }
+    /// Waits until everything is on the disk, before the window closes.
+    pub fn save_all(&mut self) {
+        if self.work().is_some_and(|w| w.holds()) { let kept = self.tool_kept(); self.leave_tool(kept); }
+        if self.file.at.is_some() && !self.works.is_empty() { self.save_soon(); }
+        for _ in 0..600 { if !self.file.busy { break; } if let Some(o) = self.worker.wait(20) { self.got(o); } }
+        self.set.keep(&self.homes).ok();
+    }
+    fn remember(&mut self, p: &Path) { self.set.opened(&p.to_string_lossy()); self.keep_settings(); }
+    /// Writes the settings down. Whatever hangs on them is made anew where they are changed.
+    pub fn keep_settings(&mut self) { if let Err(e) = self.set.keep(&self.homes) { self.tell(&format!("The settings could not be saved: {e}"), None); } }
+
+    pub fn save_to(&mut self, p: PathBuf) {
+        let p = if p.extension().is_some() { p } else { p.with_extension(END) };
+        self.file.name = stem(&p);
+        self.remember(&p);
+        (self.file.path, self.file.copied) = (Some(p), true);
+        self.save_now();
+    }
+
+    // ---- opening ----
+    pub fn open_path(&mut self, p: PathBuf) {
+        let end = p.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
+        match end.as_str() {
+            "step" | "stp" | "p21" => self.bring(p),
+            // a board dropped on a part gets its case there; anywhere else it opens as what it is
+            _ if self.here.is_none() && self.guests.takes(&p) => self.open_guest(Some(&p), false),
+            app_board::END => self.bring_board(p),
+            e if crate::foreign::other(e).is_some() => self.bring_foreign(p),
+            e if PHOTOS.contains(&e) => self.pic_photo(p),
+            _ if self.file.path.as_deref() == Some(&p) => { let first = self.works.first().map(|w| w.id); self.go(self.tabs.first().copied().or(first)); }
+            _ => {
+                let shown = short(&p);
+                self.worker.later(move |_| {
+                    let r = std::fs::read_to_string(&p).map_err(|e| e.to_string()).and_then(|t| Project::read(&t));
+                    move |a: &mut App| match r { Ok(q) => a.take_project(q, Some(p)), Err(e) => { a.set.recent.retain(|r| *r != p.to_string_lossy()); a.tell(&format!("{shown} cannot be opened: {e}"), None); } }
+                });
+            }
+        }
+    }
+    /// Shows a project instead of the one that is open, which is written first.
+    pub fn take_project(&mut self, q: Project, path: Option<PathBuf>) {
+        if self.file.at.is_some() && !self.works.is_empty() { self.save_soon(); }
+        self.go(None);
+        self.works.clear();
+        self.tabs.clear();
+        let name = path.as_ref().map_or_else(|| q.name.clone(), |p| stem(p));
+        // a file that was renamed takes its only part along, when both had the same name
+        let along = q.items.len() == 1 && q.name != name;
+        self.file = Kept { last: q.last, name: name.clone(), path: path.clone(), ..Kept::default() };
+        for i in q.items { let What::Part(mut p) = i.what; if along && p.name == q.name { p.name.clone_from(&name); } let mut w = crate::work::Work::new(i.id, p); w.dress(self.t); self.works.push(w); }
+        if let Some(p) = path { self.remember(&p); }
+        let first = self.works.first().map(|w| w.id);
+        if first.is_some() { self.go(first); }
+        self.dirty = true;
+    }
+    /// A STEP file becomes a step: of the open part if that is still empty, else of a new one.
+    pub fn bring(&mut self, p: PathBuf) {
+        let name = p.file_name().map_or(String::new(), |s| s.to_string_lossy().into_owned());
+        self.tell(&format!("Reading {name}"), None);
+        self.worker.later(move |_| {
+            let r = std::fs::read(&p).map_err(|e| e.to_string()).map(|b| String::from_utf8(b).unwrap_or_else(|e| e.into_bytes().iter().map(|c| *c as char).collect()));
+            move |a: &mut App| match r {
+                Ok(t) => {
+                    a.say = None;
+                    let does = Does::File(File { name: name.clone(), data: Arc::new(t) });
+                    if a.work().is_none_or(|w| !w.part.steps.is_empty()) { a.new_part(); let n = stem(Path::new(&name)); if let Some(w) = a.work_mut() { w.part.name = n; } }
+                    if a.edit(|p| Ok(p.add(does))).is_ok() && let Some(w) = a.work_mut() { w.planes.clear(); w.own_view = true; }
+                }
+                Err(e) => a.tell(&format!("{name} cannot be read: {e}"), None),
+            }
+        });
+    }
+
+    /// Files opened lately and those in the program's own folder, the newest first.
+    pub fn old_files(&self) -> Vec<Old> {
+        let mut v: Vec<PathBuf> = self.set.recent.iter().map(PathBuf::from).collect();
+        if let Ok(d) = std::fs::read_dir(self.homes.projects()) { for e in d.flatten() { let p = e.path(); if p.extension().is_some_and(|x| x == END) && !v.contains(&p) { v.push(p); } } }
+        let mut v: Vec<Old> = v.into_iter().filter_map(|p| { let m = std::fs::metadata(&p).ok()?; Some(Old { name: stem(&p), when: m.modified().map_or(0, seconds), path: p, guest: false }) }).collect();
+        v.sort_by_key(|o| std::cmp::Reverse(o.when));
+        v
+    }
+    pub fn versions(&self) -> Vec<Old> {
+        let Some(p) = &self.file.path else { return vec![] };
+        let mut v: Vec<Old> = std::fs::read_dir(self.homes.versions(p)).into_iter().flatten().flatten().filter_map(|e| { let p = e.path(); let when = stem(&p).parse().ok()?; Some(Old { name: stem(&p), when, path: p, guest: false }) }).collect();
+        v.sort_by_key(|o| std::cmp::Reverse(o.when));
+        v
+    }
+    /// Opens a version as a project of its own, so that nothing is lost.
+    pub fn open_version(&mut self, o: &Old) {
+        let name = format!("{} from {}", self.file.name, ago(o.when));
+        match std::fs::read_to_string(&o.path).map_err(|e| e.to_string()).and_then(|t| Project::read(&t)) { Ok(mut q) => { q.name = name; self.sheet = None; self.take_project(q, None); self.file.touch(self.clock); } Err(e) => self.tell(&format!("This version cannot be opened: {e}"), None) }
+    }
+    /// A copy of the open part, in a tab of its own.
+    pub fn copy_part(&mut self) {
+        let Some(w) = self.work() else { return };
+        let mut p: Part = w.part.clone();
+        let base = p.name.clone();
+        p.name = (2..).map(|i| format!("{base} {i}")).find(|n| !self.works.iter().any(|w| w.part.name == *n)).unwrap_or(base);
+        let id = self.add_work(p);
+        self.go(Some(id));
+        self.file.touch(self.clock);
+    }
+    pub fn delete_part(&mut self, id: u32) {
+        let Some(name) = self.works.iter().find(|w| w.id == id).map(|w| w.part.name.clone()) else { return };
+        self.sheet = Some(Sheet::Ask(Ask { title: format!("Delete {name}?"), text: "It leaves this project. Older versions of the project still have it.".into(), ways: vec![("Keep it".into(), Look::Plain, act(|a| a.sheet = None)), ("Delete it".into(), Look::Main, act(move |a| { a.sheet = None; a.close_tab(Some(id)); a.works.retain(|w| w.id != id); a.file.touch(a.clock); }))] }));
+    }
+
+    /// Closing asks nothing, because everything is saved. Only a disk that refuses is a reason to stop.
+    pub fn close(&mut self) { self.stay(); self.go_close(); }
+    /// The same, also for a restart.
+    pub fn go_close(&mut self) {
+        self.close_picture();
+        if !self.guests_agree() { return; }
+        self.save_all();
+        if let Some(e) = self.file.failed.clone() {
+            self.sheet = Some(Sheet::Ask(Ask { title: "The last changes are not saved".into(), text: format!("The disk says: {e}."), ways: vec![("Close anyway".into(), Look::Plain, act(|a| a.closes())), ("Save it elsewhere".into(), Look::Main, act(|a| { a.sheet = None; a.save_as(); }))] }));
+        } else { self.closes(); }
+    }
+}
+
+/// A path as people say it.
+pub fn short(p: &Path) -> String {
+    let s = p.to_string_lossy().into_owned();
+    if let Some(h) = std::env::var_os("HOME").map(|h| h.to_string_lossy().into_owned()).filter(|h| h.len() > 1) && let Some(r) = s.strip_prefix(&h) { return format!("~{r}"); }
+    s
+}
+
+fn write(path: &Path, p: &Project, old: Option<PathBuf>) -> Result<(), String> {
+    if let Some(d) = path.parent() { std::fs::create_dir_all(d).map_err(|e| e.to_string())?; }
+    let text = p.write();
+    if let Some(dir) = old && let Ok(m) = std::fs::metadata(path) {
+        // the state from before this session; without it the change is still saved
+        let when = m.modified().map_or(0, seconds);
+        if std::fs::create_dir_all(&dir).is_ok() {
+            std::fs::copy(path, dir.join(format!("{when}.{END}"))).ok();
+            let mut all: Vec<PathBuf> = std::fs::read_dir(&dir).into_iter().flatten().flatten().map(|e| e.path()).collect();
+            all.sort_by_key(|p| stem(p).parse::<u64>().unwrap_or(0));
+            for p in all.iter().rev().skip(VERSIONS) { std::fs::remove_file(p).ok(); }
+        }
+    }
+    replace(path, text.as_bytes())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn names_that_every_disk_takes() {
+        assert_eq!((safe("Arm: left/right"), safe("  "), safe("..a.")), ("Arm- left-right".into(), "Project".into(), "a".into()));
+        let now = seconds(SystemTime::now());
+        assert_eq!((ago(now), ago(now - 120), ago(now - 7300), ago(now - 90000), ago(now - 400000)), ("just now".into(), "2 min ago".into(), "2 hours ago".into(), "yesterday".into(), "4 days ago".into()));
+    }
+    #[test]
+    fn a_change_keeps_the_state_from_before() {
+        let dir = std::env::temp_dir().join(format!("cad-app-test-{}", std::process::id()));
+        let (file, old) = (dir.join("a.cad"), dir.join("old"));
+        let mut p = Project::new("a");
+        write(&file, &p, Some(old.clone())).unwrap();
+        assert!(!old.exists());
+        p.add(What::Part(Part::new("Arm")));
+        write(&file, &p, Some(old.clone())).unwrap();
+        assert_eq!(std::fs::read_dir(&old).unwrap().count(), 1);
+        assert_eq!(Project::read(&std::fs::read_to_string(&file).unwrap()).unwrap(), p);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+}

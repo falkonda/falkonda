@@ -1,0 +1,153 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Roskuttan <roskuttan@users.noreply.github.com>
+Date: Sun, 27 Dec 2026 10:18:37 +0000
+Subject: [PATCH 16/26] offset: draft and hollow solids with left-handed frames
+
+DraftAngle and the builder of thick prisms took the axis of a plane for its normal. On a mirrored solid it is the
+opposite, so that a draft was not built and distances from a face had the wrong sign.
+
+Test: crates/occt-offset/tests/draft_angle.rs drafts mirrored solids like the plain ones. It failed before.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ crates/occt-offset/src/api/draft_angle.rs |  6 ++--
+ crates/occt-offset/src/shell_builders.rs  | 24 ++++++++++++--
+ crates/occt-offset/tests/draft_angle.rs   | 38 ++++++++++++++++++++++-
+ 3 files changed, 61 insertions(+), 7 deletions(-)
+
+diff --git a/crates/occt-offset/src/api/draft_angle.rs b/crates/occt-offset/src/api/draft_angle.rs
+index 40c7054..c2978d7 100644
+--- a/crates/occt-offset/src/api/draft_angle.rs
++++ b/crates/occt-offset/src/api/draft_angle.rs
+@@ -35,7 +35,7 @@ use crate::offset2d::{
+ use crate::shape_maps::reversed_clone;
+ use crate::shell_builders::{
+     self, build_convex_polyhedron_from_halfspaces, face_outward_plane, is_convex_polyhedron,
+-    is_shell_closed_manifold, is_valid_positive_solid,
++    is_shell_closed_manifold, is_valid_positive_solid, surface_hand,
+ };
+ 
+ /// Port of `Draft_ErrorStatus`.
+@@ -1433,7 +1433,7 @@ fn outward_normal_at_point(face: &Face, p: Pnt) -> Option<Vec3> {
+         1.0
+     };
+     let mut n = match unwrap_surface(surf.as_ref()) {
+-        Surface::Plane(pl) => Vec3::from_dir(pl.position().direction()),
++        s @ Surface::Plane(pl) => Vec3::from_dir(pl.position().direction()).multiplied(surface_hand(s)),
+         Surface::Cylinder(cyl) => {
+             let v = Vec3::from_points(cyl.location(), &p);
+             let ax = Vec3::from_dir(cyl.position().direction());
+@@ -1915,7 +1915,7 @@ fn signed_dist_surface(p: Pnt, surf: &Arc<Surface>, ori: Orientation) -> Option<
+         }
+         _ => return None,
+     };
+-    Some(d * sign)
++    Some(d * sign * surface_hand(unwrap_surface(surf.as_ref())))
+ }
+ 
+ fn sample_interior_point(solid: &Shape, tol: f64) -> Option<Pnt> {
+diff --git a/crates/occt-offset/src/shell_builders.rs b/crates/occt-offset/src/shell_builders.rs
+index 23c903e..9e31906 100644
+--- a/crates/occt-offset/src/shell_builders.rs
++++ b/crates/occt-offset/src/shell_builders.rs
+@@ -122,6 +122,24 @@ fn face_uv_bounds(f: &Face) -> (f64, f64, f64, f64) {
+     }
+ }
+ 
++/// -1 for an elementary surface in a left-handed frame, which a mirrored face has, else 1. The normal
++/// `dS/du x dS/dv` of such a plane runs against its axis, and that of the others inwards.
++pub(crate) fn surface_hand(s: &Surface) -> f64 {
++    let pos = match s {
++        Surface::Plane(x) => x.position(),
++        Surface::Cylinder(x) => x.position(),
++        Surface::Cone(x) => x.position(),
++        Surface::Sphere(x) => x.position(),
++        Surface::Torus(x) => x.position(),
++        _ => return 1.0,
++    };
++    if pos.direct() {
++        1.0
++    } else {
++        -1.0
++    }
++}
++
+ pub(crate) fn face_outward_plane(f: &Face) -> Option<(Vec3, Pnt)> {
+     let surf = bt::surface_transformed(f).ok().flatten()?;
+     match unwrap_surface(surf.as_ref()) {
+@@ -390,8 +408,8 @@ pub(crate) fn detect_prism_all(shape: &Shape, tol: f64) -> Vec<PrismInfo> {
+                 break;
+             };
+             match unwrap_surface(surf.as_ref()) {
+-                Surface::Plane(pl) => {
+-                    let mut n = Vec3::from_dir(pl.position().direction());
++                s @ Surface::Plane(pl) => {
++                    let mut n = Vec3::from_dir(pl.position().direction()).multiplied(surface_hand(s));
+                     if f.orientation() == Orientation::Reversed {
+                         n.reverse();
+                     }
+@@ -3323,7 +3341,7 @@ fn signed_dist_analytic_face(p: Pnt, orig_face: &Face) -> Option<f64> {
+         }
+         _ => return None,
+     };
+-    Some(d * sign)
++    Some(d * sign * surface_hand(unwrap_surface(surf.as_ref())))
+ }
+ 
+ /// Find a sample point strictly inside a candidate solid cell.
+diff --git a/crates/occt-offset/tests/draft_angle.rs b/crates/occt-offset/tests/draft_angle.rs
+index fedb1cb..b0aaec2 100644
+--- a/crates/occt-offset/tests/draft_angle.rs
++++ b/crates/occt-offset/tests/draft_angle.rs
+@@ -13,7 +13,7 @@ use occt_brepbuilder::{MakeEdge, MakeFace, MakeWire};
+ use occt_check::analyzer::Analyzer as BRepCheckAnalyzer;
+ use occt_classify::brep_class::FaceClassifier;
+ use occt_geom::{Circle, Curve, Plane, Surface};
+-use occt_gp::{Ax2, Ax3, Dir, Pln, Pnt, Vec3};
++use occt_gp::{Ax2, Ax3, Dir, Pln, Pnt, Trsf, Vec3};
+ use occt_gprop::brep_gprop;
+ use occt_offset::DraftAngle;
+ use occt_prim::api::{MakeBox, MakeOneAxis};
+@@ -503,3 +503,39 @@ fn every_wall_with_its_own_angle_and_neutral_plane() {
+     let hole = between(5.0, 15.0, |z| (24.0 - (z - 5.0) * (tan(4.0) + tan(2.0))) * (14.0 - (z - 5.0) * (tan(4.0) + tan(2.0))));
+     check_draft("pocket, walls leaning in", &r, 40.0 * 30.0 * 15.0 - hole, 1e-6);
+ }
++
++/// The faces of a mirrored solid have left-handed frames.
++#[test]
++fn a_mirrored_solid_is_drafted_like_the_plain_one() {
++    let across = Trsf::mirror_ax2(&Ax2::new(Pnt::default(), Dir::DX, Dir::DY).unwrap());
++    let mirrored = |s: &Shape| occt_brepbuilder2::modifier::Transform::new(s, &across, true).unwrap().shape().unwrap().clone();
++    let o = |x: f64, y: f64, z: f64| Pnt::new(-x, y, z);
++
++    // One side and four sides of a box.
++    let bx = mirrored(&MakeBox::new(20.0, 12.0, 10.0).solid().unwrap().into_shape());
++    let side = face_through(&bx, o(20.0, 6.0, 5.0));
++    let inset = 10.0 * 10.0_f64.to_radians().tan();
++    check_draft("one side", &drafted(&bx, &[side], 10.0, Pnt::default(), Dir::DZ), (20.0 - 0.5 * inset) * 1200.0 / 10.0, 1e-6);
++    let sides = [o(20.0, 6.0, 5.0), o(0.0, 6.0, 5.0), o(10.0, 0.0, 5.0), o(10.0, 12.0, 5.0)].map(|p| face_through(&bx, p));
++    let d = 10.0 * 5.0_f64.to_radians().tan();
++    let (a0, a1) = (240.0, (20.0 - 2.0 * d) * (12.0 - 2.0 * d));
++    let v = (10.0 / 6.0) * (a0 + a1 + 4.0 * (20.0 - d) * (12.0 - d));
++    check_draft("four sides", &drafted(&bx, &sides, 5.0, Pnt::default(), Dir::DZ), v, 1e-6);
++
++    // All sides of an L.
++    let pts = [(0.0, 0.0), (40.0, 0.0), (40.0, 12.0), (12.0, 12.0), (12.0, 30.0), (0.0, 30.0)];
++    let plain = make_extruded_poly(&pts, 15.0);
++    let walls = |s: &Shape, sign: f64| {
++        let mid = |i: usize| (0.5 * (pts[i].0 + pts[(i + 1) % 6].0), 0.5 * (pts[i].1 + pts[(i + 1) % 6].1));
++        (0..6).map(|i| face_through(s, Pnt::new(sign * mid(i).0, mid(i).1, 7.0))).collect::<Vec<_>>()
++    };
++    let (want, _) = vol_area(&drafted(&plain, &walls(&plain, 1.0), 3.0, Pnt::default(), Dir::DZ));
++    let l = mirrored(&plain);
++    check_draft("an L", &drafted(&l, &walls(&l, -1.0), 3.0, Pnt::default(), Dir::DZ), want, 1e-6);
++
++    // A cylinder: its wall has a left-handed frame, too.
++    let rod = MakeOneAxis::cylinder(8.0, 12.0).solid().unwrap().into_shape();
++    let (want, _) = vol_area(&drafted(&rod, &[face_through(&rod, Pnt::new(8.0, 0.0, 6.0))], 4.0, Pnt::default(), Dir::DZ));
++    let m = mirrored(&rod);
++    check_draft("a rod", &drafted(&m, &[face_through(&m, Pnt::new(-8.0, 0.0, 6.0))], 4.0, Pnt::default(), Dir::DZ), want, 1e-6);
++}
+-- 
+2.43.0
+

@@ -1,0 +1,10 @@
+b=box([-45,-30,0],[45,30,35])
+b.fillet(5,Z)
+b.shell(2,top)
+p=cylinder(3.5,20)
+p.hole(2.8,depth=15)
+b+=p.at(grid(2,2,72,42),z=2)
+b-=box([40,-6,13],[50,6,21])
+print(b.box,b.valid)
+b
+export(b,"part.step")

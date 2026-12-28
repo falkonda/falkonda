@@ -1,0 +1,2 @@
+b=(rect(200,200)-circle(3).at(grid(12,12,15,15))).extrude(5)
+b

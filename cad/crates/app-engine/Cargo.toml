@@ -1,0 +1,21 @@
+# Builds a part: runs its steps on the kernel, keeps what is still right, and says what does not work and why.
+[package]
+name = "app-engine"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+app-case = { path = "../app-case" }
+app-doc = { path = "../app-doc" }
+app-sketch = { path = "../app-sketch" }
+app-stage = { path = "../app-stage" }
+harfrust = "0.7"
+kern-math.workspace = true
+kern-occt.workspace = true
+kern-script.workspace = true
+rayon = "1"
+skrifa = "0.42"

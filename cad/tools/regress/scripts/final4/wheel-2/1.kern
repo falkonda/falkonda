@@ -1,0 +1,8 @@
+w=cylinder(50,16)
+w-=(circle(42)-circle(20)).extrude(5).at(z=11)
+w-=(circle(42)-circle(20)).extrude(5)
+w-=cylinder(7.5,20).at(z=-2)
+w-=box([-2.5,0,-2],[2.5,9.8,18])
+w-=cylinder(8,20).at(ring(6,31),z=-2)
+w
+export(w,"part.step")

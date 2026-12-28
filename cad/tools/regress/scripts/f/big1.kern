@@ -1,0 +1,2 @@
+s=rect(1600,1600)-circle(3).at(grid(100,100,15,15))
+print(s.area)

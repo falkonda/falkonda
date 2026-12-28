@@ -1,0 +1,3 @@
+b=cylinder(20,30)+sphere(20).at(z=30)
+b.fillet(2,z=0)
+b

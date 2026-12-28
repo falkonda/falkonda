@@ -1,0 +1,3 @@
+b=cylinder(30,30)-sphere(12)
+b.chamfer(1,circle and z=0)
+b

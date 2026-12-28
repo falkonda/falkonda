@@ -1,0 +1,22 @@
+# Reads a circuit board of KiCad for the case around it: what is where on it, and how it looks with its real parts.
+# The only crate that knows Falkonda, the program for circuit boards. Falkonda knows nothing of this one.
+[package]
+name = "app-board"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+app-doc = { path = "../app-doc" }
+app-stage = { path = "../app-stage" }
+ecad-board = { workspace = true }
+ecad-compute = { workspace = true }
+ecad-geom = { workspace = true }
+ecad-isolation = { workspace = true }
+ecad-library = { workspace = true }
+ecad-roles = { workspace = true }
+ecad-space = { workspace = true }
+kern-math.workspace = true

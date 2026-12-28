@@ -1,0 +1,57 @@
+# Licences: what is under which, and what a copy that is passed on needs
+
+This is a summary, not legal advice. The duties begin when a copy goes to somebody else, not while the
+program is only used at home.
+
+| Part | Licence | Text |
+|---|---|---|
+| The app: all crates `app*` | GPL, version 3 or any later version | `LICENSE` |
+| `kern-*`, from PartScript | Apache License 2.0 | the same text as `crates/app-exchange/LICENCE-cadmpeg.txt` |
+| Falkonda's crates, which read circuit boards | GPL, version 3 or any later version | `LICENSE` |
+| The kernel, OCCT-Rust | `LGPL-2.1-only WITH OCCT-exception-1.0` | `kernel/LICENSE-LGPL-2.1.txt`, `kernel/OCCT_LGPL_EXCEPTION.txt` |
+| The renderer in `renderer/`, a port of Blender's Cycles, with networks of Open Image Denoise | Apache License 2.0; parts under BSD, MIT and Zlib | `renderer/LICENSE`, `renderer/NOTICE`, `renderer/LICENCES-OTHERS.md` |
+| `cadmpeg`, which reads Fusion 360 and SolidWorks files | Apache License 2.0 | `crates/app-exchange/LICENCE-cadmpeg.txt` |
+
+The GPL was chosen on 27 December 2026, because Falkonda, which began as a port of KiCad, becomes part of
+the app. It has to be version 3 or later: the Apache License 2.0 does not go together with version 2.
+
+## The app and Falkonda: GPL
+
+- Every copy comes with the text of the licence, and with the full source of exactly this version or an offer of it from the
+  same place. The source includes the scripts that build it.
+- Whoever gets a copy may use, change and pass it on under the same licence.
+
+## The kernel: LGPL
+
+Read from the texts in OCCT-Rust at revision 9e779b6: `LICENSE-LGPL-2.1.txt`, `OCCT_LGPL_EXCEPTION.txt` and `NOTICE`.
+
+- **Every copy needs** a clear notice that it uses the kernel (OCCT-Rust, based on Open CASCADE Technology), the text
+  of the LGPL, and the kernel's copyright line wherever the app shows its own.
+- **Rust builds the kernel into the program.** So the source that comes with a copy includes the kernel with our
+  changes (`kernel/patches`).
+- The Open CASCADE exception only speaks of material from header files. Rust has none, so nothing here relies on it.
+- With the changes in `kernel/patches`, the kernel has a crate `occt-libm`, translated from glibc:
+  `LGPL-2.1-or-later`, without the exception. The duties are the same.
+
+## The renderer: Apache 2.0
+
+Every copy needs its three texts from `renderer/`: the licence, `NOTICE` and the licences of the parts by other authors. They go into the package.
+"Blender" and "Cycles" are names of others: say what it is a port of, not that they made it.
+
+## Letters
+
+The program has two typefaces built in, unchanged: Ubuntu Sans and Ubuntu Sans Mono (`crates/app/assets/fonts`), under the
+Ubuntu Font Licence 1.0. It allows bundling them with any program, also a closed one. Each copy passed on needs the copyright
+line and the text of the licence: `LICENCE-ubuntu-fonts.txt`, which goes into the package.
+
+## Reading Fusion 360 and SolidWorks files
+
+`crates/app-exchange` uses the `cadmpeg` crates, version 0.7.15, under the Apache License 2.0. The text goes into the
+package. The sample files in `crates/app-exchange/tests/data` come from the same project and are in the public domain
+(CC0-1.0).
+
+## Packages from crates.io
+
+`NOTICES.txt` of Falkonda, the program that holds this one and the board app, names every package in it with its notices. Its
+`cargo xtask notices` writes that file, and the download carries it. The package of the CAD app alone does not have it yet, so do not
+hand that one out.

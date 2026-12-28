@@ -1,0 +1,102 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: setup <setup@localhost>
+Date: Sun, 27 Dec 2026 12:21:58 +0000
+Subject: [PATCH 22/26] fillet: refuse blends with a section of their own that
+ overlap on a face
+
+Two curvature-continuous blends of setback 5.5 on the edges of a face 10 wide were both made, with a
+ridge between them. Such a section leaves its face so flatly that the probes just below the contact
+do not notice the other blend, so the setbacks are now compared with the width of the face.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ .../occt-fillet/src/chfi3d/general_builder.rs | 36 +++++++++++++++++++
+ crates/occt-fillet/tests/section_blends.rs    | 21 +++++++++++
+ 2 files changed, 57 insertions(+)
+
+diff --git a/crates/occt-fillet/src/chfi3d/general_builder.rs b/crates/occt-fillet/src/chfi3d/general_builder.rs
+index 95b6d8a..c3d6663 100644
+--- a/crates/occt-fillet/src/chfi3d/general_builder.rs
++++ b/crates/occt-fillet/src/chfi3d/general_builder.rs
+@@ -11077,6 +11077,41 @@ fn try_apply_crease_terminal_sphere_fillets(
+     Ok(())
+ }
+ 
++/// Refuse section blends on two parallel edges of a face that is too narrow for both. A curvature-continuous
++/// section leaves its face so flatly that the probes just below the contact do not notice the other one.
++fn check_opposite_sections(prepared: &[PreparedSpec]) -> Result<()> {
++    struct Side<'a> { face: &'a FaceFingerprint, p0: Pnt, u: Vec3, len: f64, d: f64 }
++    let mut sides: Vec<Side<'_>> = Vec::new();
++    for sp in prepared {
++        let (PreparedGeom::PlanarPlanar { p0, u_e, len, f1_fp, f2_fp, .. }, OpParams::Chamfer { section: Some(_), d1, d2, ref_face_fp, .. }) =
++            (&sp.geom, &sp.op)
++        else {
++            continue;
++        };
++        let on_2 = ref_face_fp.as_ref().is_some_and(|rf| rf.matches(f2_fp) && !rf.matches(f1_fp));
++        let (da, db) = if on_2 { (*d2, *d1) } else { (*d1, *d2) };
++        for (face, d) in [(f1_fp, da), (f2_fp, db)] {
++            sides.push(Side { face, p0: *p0, u: Vec3::from_dir(u_e), len: *len, d });
++        }
++    }
++    for (i, a) in sides.iter().enumerate() {
++        for b in &sides[i + 1..] {
++            if a.u.dot(&b.u).abs() < 1.0 - 1e-9 || !a.face.matches(b.face) {
++                continue;
++            }
++            let v = Vec3::from_points(&a.p0, &b.p0);
++            let along = v.dot(&a.u);
++            let end = along + b.len * a.u.dot(&b.u).signum();
++            let beside = along.min(end) < a.len - 1e-7 && along.max(end) > 1e-7;
++            let apart = v.subtracted(&a.u.scaled(along)).magnitude();
++            if beside && apart > 1e-7 && a.d + b.d > apart + 1e-7 {
++                return Err(Error::RadiusTooBig("blends on opposite edges of a face overlap"));
++            }
++        }
++    }
++    Ok(())
++}
++
+ /// Core sequential analytical & rolling-ball solid fillet/chamfer engine.
+ fn run_general_ops(
+     input: &Shape,
+@@ -11109,6 +11144,7 @@ fn run_general_ops(
+             }
+         }
+     }
++    check_opposite_sections(&prepared)?;
+     merge_swallowed_tiny_face_specs(&mut prepared);
+     // Reject unsupported 3+ convex planar-planar fillet edges meeting at a vertex in the general
+     // sequential builder (which lacks 3-edge spherical corner balls on arbitrary polyhedra, so
+diff --git a/crates/occt-fillet/tests/section_blends.rs b/crates/occt-fillet/tests/section_blends.rs
+index 4efd0d6..6fa442b 100644
+--- a/crates/occt-fillet/tests/section_blends.rs
++++ b/crates/occt-fillet/tests/section_blends.rs
+@@ -450,3 +450,24 @@ fn a_blend_goes_all_around_the_floor_of_a_pocket() {
+     let v = vol_area(&s).0 + G2_AREA * (2.0 * (14.0 + 4.0) + 2.0 * PI * (3.0 - G2_CENTROID));
+     assert_close("floor volume", vol_area(&r).0, v, 1e-9);
+ }
++
++#[test]
++fn blends_on_opposite_edges_do_not_overlap() {
++    // The ends of the block are 10 wide, so two blends fit there up to a setback of 5.
++    let b = block();
++    let up = |d: f64| {
++        let mut mk = MakeFillet::new(b.clone());
++        for (x, y) in [(20.0, 0.0), (20.0, 10.0)] {
++            mk.add_section(BlendSection::Curvature, d, d, &edge_at(&b, Pnt::new(x, y, 5.0)), None).unwrap();
++        }
++        mk.build();
++        mk
++    };
++    let r = up(5.0);
++    assert!(r.is_done(), "{:?}", r.last_error());
++    assert_valid("touching", r.shape().unwrap());
++    assert_close("touching volume", vol_area(r.shape().unwrap()).0, 2000.0 - 2.0 * G2_AREA * 25.0 * 10.0, 1e-9);
++    for d in [5.001, 5.5, 8.0] {
++        assert!(!up(d).is_done(), "a setback of {d} overlaps");
++    }
++}
+-- 
+2.43.0
+

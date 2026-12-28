@@ -1,0 +1,196 @@
+# The app: how it is built, and where it stands
+
+The app follows a clickable concept of 82 screens, approved on 24 December 2026. It lies in `concept/` of the CAD app's own repository;
+the copy inside Falkonda leaves it out. This file says how the real program is made after its model. Rules of the look and the behaviour: `concept/DESIGN.md`. Its words, sizes and colours are the
+measure: when the app differs from the concept, the app is wrong, unless this file says why.
+
+## What it is
+
+One native program in Rust, drawn by the graphics card with `wgpu`, in a window made by `winit`. No browser engine, no
+ready-made interface toolkit: an own small one gives exact control over look, speed and text. The kernel sits inside.
+Linux (X11 and Wayland) and Windows first; nothing may shut out the Mac.
+
+## The parts
+
+| Crate | Does | Knows nothing of |
+|---|---|---|
+| `app-ui` | tree of elements, layout (rows, columns, scroll, layers), text shaping and glyphs, icons, hit test, focus, animation; result: a flat list of things to draw | the graphics card, CAD |
+| `app-draw` | puts that list and the 3D stage on the screen with `wgpu`; can also draw into a picture without a window, for tests | what the things mean |
+| `app-doc` | the document: parts, steps, parameters, selections by name; undo; reading and writing files | screen, kernel calls |
+| `app-stage` | the 3D stage as data: camera, triangles, edges, colours, what is under the pointer, filling flat outlines | the graphics card |
+| `app-engine` | builds a document with the kernel on worker threads, reuses what has not changed, turns solids into triangles and lines | screen |
+| `app-sketch` | the sketch solver | everything else |
+| `app-board` | reads a circuit board of KiCad: size, holes, plugs, lights, buttons, heights, the real parts, whether it carries the mains. The only crate that uses Falkonda | screen, cases |
+| `app-case` | works out a case around a board: posts, openings, lid, screws; checks it and says what repairs it; lists what is different on a newer board | kernel, screen |
+| `app-picture` | turns bodies, surfaces, light and camera into a scene for the renderer in `renderer/` | screen, kernel |
+| `app-exchange` | a small program of its own, `cad-exchange`: opens and writes files of Fusion 360 and SolidWorks (`docs/EXCHANGE.md`) | the window |
+| `app` | the program: window, keys, mouse, views, commands; a library too, for the combined program | |
+
+`kern-script::Kernel` with `kern-occt::Occt` is the only door to the kernel. It already names faces and edges after the step
+that made them, so a selection survives a rebuild.
+
+## Rules
+
+1. **The window never waits.** Everything that can take more than 2 ms runs on worker threads. A newer change ends older work.
+   While a number is dragged, the last finished shape stays visible and new ones appear as they are ready.
+2. **State, then picture.** `view(state)` makes the tree of elements; what an element does when it is used is a small function
+   that changes the state (`Act` in `kit.rs`). No element keeps CAD data. The tree is made again only when something changed; nothing is drawn while nothing changes.
+3. **One truth.** The document is the list of steps with their numbers. Script, step list, numbers on the part and the
+   panel on the right all show and change the same thing.
+4. **An error is an answer.** It names the step, says why in plain words and offers a number that works.
+5. **Every button does what it says**, or it is not there yet. What a version cannot do is left out, never faked.
+6. **Tests can see.** `app --shot name.png --size 1600x940 [--dark] [--do "..."]` draws a state without a window.
+
+## Order of work
+
+1. Frame of the program: window, look (light and dark), bar, tabs, tool strip, step list, right side, status line.
+2. Stage: camera with Fusion's mouse, shading as in the concept, edges, picking, view cube, section, shadow.
+3. Document and engine: the sample part from the real kernel, every number live, undo, saving and opening, STEP in and out.
+4. Tools of the part: extrude, hole, round, chamfer, shell, pattern, mirror, move, bodies; then the sketch with its solver.
+5. First version to install on Linux, then on Windows.
+6. Assembly, drawing, script, export. Then test, print, mill, sheet metal, gears, scan, board, picture (Cycles), server.
+
+## State
+
+27 December 2026: the work of 24 and 25 December (text on faces, mirrored bodies, everything by keyboard, letter size, contrast, wording) and the case around a board are one program. It is under the GPL, with one kernel and one PartScript in the whole build. The branch `language` (848198c) is in it too, by way of PartScript.
+
+**Tabs that another program draws** (27 December). `guest.rs`: a `Maker` makes tabs for files this program does not know, a `Guest` is one of them. Falkonda (the combined program, `falkonda/falkonda`) puts circuit boards in there; this program itself has no maker, and then nothing of it shows.
+- The guest gets the room below the bar, and hands, keys and time in its own pixels. It draws into a texture, which stands in the place of the 3D picture (`Behind::Ready` in `app-draw`).
+- The window, its tabs and the page with all projects stay ours: Ctrl Tab, Ctrl W and Ctrl Q never reach a guest. The search in the bar is the guest's own while it is in front.
+- A guest that would lose something asks inside its own room. Closing the window asks those first and closes nothing before they agreed.
+- Boards stand on the page with all projects beside the parts. A `.kicad_pcb` opened from a part still gets its case there; anywhere else it opens as a board, if there is a maker.
+- `app` is a library with a small program (`main.rs`). `Who` is the name, the version and what the desktop knows the window by.
+- **The case leads** (`app-case/src/order.rs`). "Give it another size" and the places in an opened plug (`Case::wide`, `deep`, `high`, `Own::wall`, `along`) are wishes for the board. The case itself stays around the board as it is, so nothing is shown that does not fit yet. `order` says what the board has to change, or which number would work. "Change the board" gives that to the guest (`Guest::fit`); once the board is saved and fits, the case takes it over by itself (`has_followed`). Any other change of the board is offered as before. Without a guest the list stays, for doing it by hand. Such files are version 5.
+- **Other ways to begin** (`Maker::starts`) stand at the left of the page with all projects, such as the lessons for a first board. `Maker::shown` hears of the first picture, and `app::run` gives a mistake back, for a program that watches over its window itself.
+- **OpenGL** (`WGPU_BACKEND=gl`) is for computers where nothing else draws. It cannot read depths, so inner corners are not darkened there (`Gpu::plain`).
+- Tests: `walk_guest.rs`, with a guest that only writes down what it is told.
+- New versions of the whole program (`renew.rs`, since 28 December): a `Maker` can bring a `Renewal`, which finds and installs them. This program shows "0.3.0 is ready" in the bar and the page Settings, New versions, and restarts: everything closes as usual (`go_close`), and only then the other version is put in place, so a board that is not saved is asked about first. Without a `Renewal` nothing of it shows. Tests: `walk_renew.rs`.
+
+**Smooth rounds** (27 December). The card of Round has the choice "Round, Smooth" (`Round::smooth`, in the script `.fillet(r,sel,smooth=True)`). Smooth ones start without a jump in curvature; their number is how far they reach from the edge into each face, not a radius. Files with one are version 4 (3 came with pictures).
+- They run along lines and arcs, on blocks, pockets, bosses and cones. They also go all around a flat face with upright free-form walls (kernel patch `0025`): the rim of a block with smooth upright edges or of an ellipse, the floor of such a pocket, the foot of such a boss. How far they reach is limited by the tightest bend of the outline. Not yet: along other free-form walls and where two pipes cross; the step then says that it does not work.
+- Where three of them meet they end on one smooth piece, at square corners (kernel patch `0024`) and at any others, also with unequal sizes (`0026`). Where outside and inside edges meet in one corner there are fine lines, and the card says so.
+
+**A case around a circuit board** (27 December). Open a `.kicad_pcb`, or "Case for a circuit board" on the home page, which is there with and without projects. From that button the case gets a project of its own; an opened or dropped file goes into the open project. The step is `Does::Case` (`app-doc/src/case.rs`); files with one are version 2, all others stay version 1.
+- Case, lid and printed buttons are bodies of one step (`app-engine/src/run/case.rs`). Each piece is numbered after the hole or part it belongs to, so work on its faces survives a changed board.
+- `Fit` (`app-case`) counts from the middle of the case; `Fit::off` says where the middle of the board is. A side where a part stands out over the edge gets more room, the others stay close.
+- The pillars of the lid keep 0.6 mm away from its holes (`keep_clear`). One without a screw moves to the nearest free place in its corner of the board, also away from parts, and goes only if there is none. One with a screw never moves: it gets thinner, and if that is not enough the card says so.
+- The app looks at the file every 2.5 seconds. A newer board waits for "Take it over"; what changes nothing about the case is only drawn. A missing or broken file does no harm: the case keeps the board it knows, and boxes stand for the parts if the models are not at hand (`app/src/cases.rs`).
+- Export for a printer lays each body on its best side, next to each other.
+- On a board with the mains (told by `ecad-isolation`) nothing opens above live screws, light holes begin switched off, and the first note says what is dangerous. We never say that a case is safe.
+- Tried on eight boards. Never printed yet: the fits (0.4 mm around plugs, 0.2 mm at the lid, the bores for inserts) are from tables, not from a printer.
+- The grips of USB-C and the round power plug come from the concept. Those of the other plugs are what cables usually have; every opening can get its own room.
+- In the script a case stands as `load("….step")`: its form is finished, its numbers are changed on its card. There is no export yet that hands the script and this file on together.
+- Left out on purpose: slots for air, clear rods over the lights, moving a plug on the board from here. A board that is not a rectangle gets a box around it, and the card says so.
+- What the foot of the stage offers ends with its reason (`tell_until` and `tell_done` in `app.rs`): "Undo" goes with the next change of the part, "The board file changed" once the card is open. The sketch still uses plain `tell` for its "Undo".
+- To look at a board without the app: `cargo run -p app-board --example facts -- board.kicad_pcb`. The script of `--do` can `copy` one file over another, `write` an export and make a case in a project of its own with `board`.
+
+Everything of the table "In the app" works and has tests that use the program like a hand at the desk.
+
+| Area | In the app | From the concept, not there yet |
+|---|---|---|
+| Part | extrude, revolve, sweep, loft, block, cylinder, cone, ball, ring, hole (12 screws, inserts, sunk, on a circle), thread, round, chamfer, shell, draft, pull, pattern, mirror, move, combine, split, plane, text on faces, several bodies | rib, remove a face, axis, thicken, patch, sew |
+| Sketch | lines, rectangles, circles, arcs, slots, trim, offset, mirror, rules, sizes with sums, edges of the part (P), regions | splines, text, snapping to corners of the part while drawing |
+| Numbers | parameters, sums, dragging and typing everywhere, the shape follows while typing, table of variants | |
+| Script | the part as text, typed lines and questions | rules of a sketch have no words in the language, their sizes stand in a remark |
+| Looking | section with hatch, sizes and thinnest wall; measuring; checks; "Watch it being built" | measuring while Alt is held |
+| Pictures | real light, 16 surfaces, 5 ready looks, a face with its own surface, blur, see-through and A4 files, a film of the part turning, on an NVIDIA card if there is one | Intel and AMD cards, own light pictures |
+| Files | own `.cad`, STEP in and out, STL, 3MF, pictures, Fusion 360 and SolidWorks (`docs/EXCHANGE.md`) | |
+| Program | home, search, all tools, keys that can be moved, light and dark, processor or graphics card, number of cores, catching of mistakes | updates, server for teams |
+| Other areas | | assembly, drawing, test, print, mill, sheet metal, gears, scan, board |
+
+**Package:** `dist/`, made by `packaging/linux/package.sh` from the program that passed the tests. It holds both programs. It needs
+glibc 2.43, so an older Linux needs a build on an older system. Before it goes to anybody else: the licence text of the
+kernel and an offer of its source, safe updates (`concept/DESIGN.md`, section Updates), a name, a maintainer's address.
+
+**Tried in the real window** (24 December, test desktop, NVIDIA and Intel; first picture 0.8 to 0.9 s after the start): home page, projects,
+the sample, picking a face and typing over its number, parameters, undo, holes by click, extruding, a sketch on a side face,
+typing with the part following, the film to its end, the section, the export with the desktop's own file dialog, light and dark,
+moving, resizing and maximising the window. Everything newer was only used without a window (`--do`, `--shot` and the walks).
+
+**Tried on real cards** (27 December, by script, without a window, on an RTX 3050 and an Intel UHD, 1920 × 1080): the pictures are practically the same on both. A picture of the stage takes 6.6 ms
+on the NVIDIA and 15.2 ms on the Intel card. Start: 0.18 to 0.36 s, and 2 s when the NVIDIA card slept (see "Which graphics card"). No use of the processor while nothing moves.
+
+### How the newer things work
+
+- **Letters** (`app-ui/src/font.rs`, `crates/app/assets/fonts/`): Ubuntu Sans and Ubuntu Sans Mono lie in the program, so it looks the same on every
+  computer. The concept uses Sofia Sans; it may take their place later.
+- **Script** (`app-engine/src/script/`, `crates/app/src/script.rs`): `write` turns steps into lines with their live numbers, `read` turns a typed line
+  into a step or answers a question. `pick.rs` finds words for edges and faces. Every test of `app-engine` also runs the script it gets
+  and compares volume and surface of every body (`tests/common/mod.rs`; `SCRIPTS=1` prints them). A typed blind hole
+  gets the tip of a drill, which the language does not have. `.offset`, `.scale` and `.section` have no step.
+- **Edges of the part in a sketch** (`app-engine/src/ties.rs`, `crates/app/src/sketch/edges.rs`): a tied line is worked out anew from its edge before the
+  sketch is solved. It lets go with "Let go of the edge".
+- **Threads** (`app-engine/src/thread.rs`, `crates/app/src/coils.rs`): normally only drawn, as a thin line on the crest. "Cut the real thread" cuts a groove
+  with the profile of ISO 68-1. The kernel can only cut a groove out of a plain shaft if it leaves the end at certain angles from the seam
+  of the round face (`examples/turns.rs` measures which). So good angles come first and others follow; if none works, the step says so and offers to only draw it.
+- **Section** (`cutting.rs`, `app-stage/src/slice.rs`): it opens through the middle and always takes away the half before the eye. "See the other side" takes the
+  other half and goes round to it. A circuit board in its case is cut as well (`Stand::opened` in `cases.rs`): its cut faces have the colour of the thing and a line
+  around them, without hatch (`Item::cap`), because hatch stands for what is made here. The skins of a board have gaps between colours, so they are cut
+  together as one (`Read::loose`). Moving the cut takes about 3 ms with a full board (up to 10 ms for a level cut). `Cutting::cut` keeps 0.0002 mm
+  more than is told, so that a floor exactly at that height is seen as a floor instead of flickering against the cut.
+- **Variants** (`variants.rs`).
+- **Which graphics card** (`set.rs`, `sleeper.rs`): "Automatic" takes the fast card unless it sleeps while another one is awake (Linux, NVIDIA). Waking it, or only asking
+  it for its name, took 2 seconds at every start, so its driver is then hidden from the program. Programs that we open do not inherit that.
+
+### Pictures
+
+The page "Picture" shows the part in real light (`crates/app/src/picture.rs`, `view/picture.rs`). Ways to it: the button beside the cube, "Go on
+with", the export "A picture" and the search. What is chosen there is `Pic` in `app-doc`: it belongs to the part and is saved and undone with it.
+
+- **The renderer** is [Falkonda-render](https://github.com/falkonda/Falkonda-render), taken in as source in `renderer/`, so that the app builds from one repository. `app-picture` turns bodies, `Pic` and the camera into its scene. It runs on its own threads.
+- **The graphics card** (NVIDIA, from 2018) renders if there is one, switched under Settings, Speed. The renderer makes it ready in the background, which takes up to a
+  few minutes the first time, and the processor renders until then. Then both work together, and the card also takes the noise out. It is held only while the page is open or a file is being made (`App::pic_card`), for a card that is held cannot sleep.
+  More about it: `docs/CARD.md` in the renderer.
+- **White paper is laid below at the end** (`app_picture::finished`), as if the see-through picture lay on a white page. A lit floor never gets that white,
+  and `Floor::Shadow` with a coloured backdrop shows a bright band where the floor fades out. That is a flaw in the renderer: mending it needs the
+  recorded pictures of the original Cycles made anew (`tools/studio-reference.sh` there).
+- **A photo as light** (`app_picture::photo`; the light "Photo", or a photo dropped on the page): JPEG, PNG, HDR or EXR. It is made 512 x 256 and just as bright as the
+  other lights, and lies packed in the project (0.3 to 0.5 MB, file version 6). One that is not twice as wide as high is half of the room, and its mirror picture the other half.
+  What is white in a JPEG or PNG gets up to 8 times as bright, for a photo cuts off lamps and windows. The renderer reads it from a file in the temporary folder.
+- **Brightness** is only how the picture is developed, so it changes at once.
+- **The stage and the picture have one camera.** The picture lies in the middle of the stage, and the opening of the stage's camera is worked out so that both
+  show the same there. So picking, the cube and turning work as everywhere. Views are kept for the picture (`Spot::h`), not for the window.
+- **Changes are quick** because `Set::update` only tells the renderer what is different. Small pictures are made one after the other when the large one can be
+  looked at, and not at all above 600,000 triangles.
+- **Files**: 64, 256 or 1024 passes at most. Places where no noise can be seen any more get less (`app_picture::noise`): measured, a third of the time.
+- **How long a file takes** (`App::pic_takes`) comes from the last passes on the screen, numbers measured on one laptop (`thought`), and how it went the last time for the same quality
+  on the same kind of device (`paces` in the settings).
+- **While a part is turned** the renderer makes coarse pictures and takes their noise out, as fine as the machine can do about ten times in a second. How fast that is:
+  `cargo run --release -p app-picture --example drag -- <mesh> <folder> 1140 641 [card]`.
+- **The turning film** (`app_picture::film`, chosen under File) is an MP4 with H.264, 24 pictures a second. The light turns with the camera, so it is the part that
+  turns, and floor and shadow stand still. A part that is seen whole at the beginning stays in the frame all the way round (`picture::around`). Each picture is rendered
+  like a file, with fewer passes and points (`film::size`). At 640 x 360 with 32 passes the floor flickered by 0.2 of 255 from picture to picture, so nobody sees it.
+  A film cannot be see-through: it lies on white paper then. The file is written by us, the pictures are packed by `rusty_h264-encoder` (Rust only, no `unsafe`, BSD).
+  It is a young crate, so its version is pinned, and a test plays a film back and compares it.
+- **Bores stay bare** when a part is anodised: round hollows, seats and holes. A switch turns it off.
+- Threads that are only drawn, and names on boards, are not in the picture.
+- Tests use few points and passes (`App::pic_rough`, `pic_most`); `--do` takes 24 passes, and `fine 200` changes that. `photo name.png` writes a file.
+- The balls for the surfaces are a picture, `crates/app/assets/balls.png`. After a change of a surface make it anew: `cargo run --release -p app-picture --example balls`.
+
+Not there yet: graphics cards of Intel and AMD, text or labels on a part.
+
+### Different from the concept on purpose
+
+- Buttons for things that do not exist yet are left out.
+- The delete button of a size stands before the number. V shows and hides the rules. The panel of a finished sketch is headed "Everything is held".
+- Shift S always begins a new sketch; an old one opens with a double click or Enter. A tool that is kept writes its shapes down, so later drawing changes nothing.
+- A typed number shows on the part before Enter, once the fingers rest for 220 ms. Escape puts everything back.
+- The base planes are at most seven tenths as large as what is there, and go away with the first step.
+- Variants: the size stands as three numbers, the last variant can be deleted, the first "Add a variant" makes two rows, many parameters get a pager, the
+  other sizes stand beside the part with equal gaps, values stay pale while they are worked out again.
+- Hole: "Goes through", "The head lies", "It goes" instead of single nouns. The ready shapes (block, cylinder, cone, ball, ring) are a group of their own.
+- The search field of the quick tools says "Tool, number or sum".
+- On Wayland files cannot be dropped on the window (winit does not support it yet).
+
+### Next
+
+1. Read the real screens with a critical eye: use, access for everybody, wording. Repair what is found.
+2. The board: a tab for it, then the case shapes the board. Ribs, removing a face, axis.
+3. Assembly and drawing. `parked/app-joint` (components, joints, movement) and `parked/app-paper` (views with hidden lines, sizes, PDF, DXF)
+   lie there, outside the build; neither is tested to the end.
+4. Safe updates.
+5. Smaller things: `cargo run --release -p app-engine --example sample -- crates/app-doc/assets/upper-link.cad` writes the shapes into the sample
+   (139,226.8 mm³ and 99 faces must stay); the speed table of the sketch solver on a calm computer.
+
+
+Build tests with `--release`, so that the kernel need not be compiled a second time.

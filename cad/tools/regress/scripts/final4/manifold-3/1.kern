@@ -1,0 +1,6 @@
+b=box([-30,-20,0],[30,20,30])
+b-=cylinder(5,80).rotate(Y,90).at(-40,0,15)
+for x in [-20,0,20]:
+ b-=cylinder(4,20).at(x,0,15)
+b
+export(b,"part.step")

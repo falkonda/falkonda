@@ -1,0 +1,170 @@
+//! The top of the window: what is open, the search, the tools. And the line at its foot.
+use super::V;
+use crate::about;
+use crate::app::*;
+use crate::guest::Seat;
+use crate::kit::*;
+use crate::table;
+use crate::theme::*;
+use crate::work::{Sel, Work};
+use app_ui::el::{Cursor, Phase, Put, Side, To, col, icon, key, row, text};
+
+pub fn bar(v: &mut V<'_>) -> El {
+    let (a, t) = (v.a, v.t);
+    let home = a.at_home();
+    let mark = row().id("home").size(32.0, 32.0).shrink(0.0).justify(Put::Center).round(R2).cursor(Cursor::Hand).click(act(|a| a.go(None))).kid(icon("mark", 22.0).ink(t.ink)).tip("Home", "", "All parts and files");
+    let mark = if home { mark.fill(t.field).ring(0.5, t.line) } else { mark.hover(t.hover).press(t.press) };
+    let part = a.here.is_some();
+    // the search stands in the middle for as long as the tabs leave it there
+    let names: Vec<String> = a.tabs.iter().filter_map(|id| a.works.iter().find(|w| w.id == *id)).map(|w| w.part.name.clone()).chain(a.guests.seats.iter().map(|s| s.guest.name())).collect();
+    let need = 76.0 + names.iter().map(|n| (v.wide(n, bold()) + 64.0).min(230.0) + 4.0).sum::<f32>();
+    let mut left = row().even().min_w(need.min(a.size.x - 344.0 - if part || a.guests.here.is_some() { 236.0 } else { 136.0 } - if a.waits().is_some() { 136.0 } else { 0.0 }).max(0.0)).gap(4.0).kid(mark);
+    let mut tabs = row().gap(4.0).shrink(1.0).clip().pads(2.0, 1.0, 2.0, 1.0);
+    for id in &a.tabs { if let Some(w) = a.works.iter().find(|w| w.id == *id) { tabs = tabs.kid(tab(v, w)); } }
+    for s in &a.guests.seats { tabs = tabs.kid(guest_tab(v, s)); }
+    left = left.kid(tabs).kid(ib(t, "plus", false, act(|a| a.new_part())).tip("New part", "Ctrl N", ""));
+    let find = row().id("find").w(300.0).h(32.0).shrink(1.0).pads(0.0, 9.0, 0.0, 10.0).gap(8.0).round(R2).fill(t.well).hover_ring(0.5, t.line).cursor(Cursor::Text).click(act(|a| a.find_here()))
+        .kid(icon("search", 17.0).ink(t.ink3)).kid(line("Find or do anything", body(), t.ink3).grow(1.0)).kid(keys(t, "Ctrl K"));
+    let mut right = row().even().gap(6.0).justify(Put::End);
+    if part { right = right.kid(btn(t, Some("export"), "Export", Look::Plain, act(|a| a.open_export())).tip("Export", "Ctrl E", "For a printer, a workshop or another program")); }
+    if let Some(p) = a.guests.here().and_then(|s| s.guest.board()) {
+        let has = a.case_around(&p).is_some();
+        right = right.kid(btn(t, Some("case"), if has { "Its case" } else { "Make a case" }, Look::Plain, act(move |a| a.go_case(&p))).id("its case").tip(if has { "The case around this board" } else { "Make a case for this board" }, "", "Openings for its plugs, posts for its screws, and a lid. It follows the board when that changes"));
+    }
+    if let Some(v) = a.waits() { right = right.kid(btn(t, Some("import"), &format!("{v} is ready"), Look::Plain, act(|a| a.show_new())).id("new version").tip(format!("Falkonda {v} is ready"), "", "See what is new, and restart when it suits you")); }
+    right = right.kid(ib(t, "settings", matches!(a.sheet, Some(Sheet::Settings(_))), act(|a| a.sheet = Some(Sheet::Settings("look")))).tip("Settings", "Ctrl ,", ""));
+    right = right.kid(window_buttons(v));
+    carried(row().pad(8.0, 0.0).gap(14.0).kid(left).kid(find).kid(right))
+}
+/// The window has no other frame, so its buttons are here.
+pub fn window_buttons(v: &V<'_>) -> El {
+    let (a, t) = (v.a, v.t);
+    let b = |ic: &'static str, name: &'static str, w: Want| ib_of(t, ic, 30.0, 17.0, false, act(move |a| a.wants.push(w.clone()))).tip(name, "", "");
+    row().gap(1.0).shrink(0.0).margin(0.0, 0.0, 0.0, 4.0).kid(b("low", "Minimise", Want::Small)).kid(b(if a.full { "unfull" } else { "full" }, if a.full { "Restore" } else { "Maximise" }, Want::Large)).kid(ib_of(t, "close", 30.0, 18.0, false, act(|a| a.close())).tip("Close", "Ctrl Q", ""))
+}
+/// Dragging it carries the window, two clicks let it fill the screen.
+pub fn carried(e: El) -> El {
+    e.solid().drag(|d| (d.phase == Phase::Start && d.button == 0).then(|| act(|a| { a.still = true; a.wants.push(Want::Carry); }))).double(act(|a| a.wants.push(Want::Large))).menu_at_once(act(|a| { a.still = true; a.wants.push(Want::Offer); }))
+}
+
+fn tab(v: &V<'_>, w: &Work) -> El {
+    let (a, t) = (v.a, v.t);
+    let on = a.here == Some(w.id);
+    let id = w.id;
+    let ink = if on { t.ink } else { t.ink2 };
+    let e = row().id(("tab", id)).h(32.0).min_w(40.0).max_w(230.0).shrink(1.0).pads(0.0, 30.0, 0.0, 9.0).gap(7.0).round(R2).cursor(Cursor::Hand).ink(ink).click(act(move |a| a.go(Some(id))))
+        .kid(icon("part", 18.0)).kid(text(w.part.name.clone(), if on { bold() } else { body() }).shrink(1.0))
+        .kid(ib_of(t, "close", 24.0, 14.0, false, act(move |a| a.close_tab(Some(id)))).abs(None, Some(4.0), Some(3.0), None).tip("Close", if on { "Ctrl W" } else { "" }, "It stays in the project"));
+    if on { e.fill(t.field).ring(0.5, t.line) } else { e.hover(t.hover).press(t.press) }
+}
+
+fn guest_tab(v: &V<'_>, s: &Seat) -> El {
+    let (a, t) = (v.a, v.t);
+    let on = a.guests.here == Some(s.id);
+    let id = s.id;
+    let sign = a.guests.maker.as_ref().map_or("board", |m| m.icon());
+    let e = row().id(("guest", id)).h(32.0).min_w(40.0).max_w(230.0).shrink(1.0).pads(0.0, 30.0, 0.0, 9.0).gap(7.0).round(R2).cursor(Cursor::Hand).ink(if on { t.ink } else { t.ink2 }).click(act(move |a| a.go_guest(id)))
+        .kid(icon(sign, 18.0)).kid(text(s.guest.name(), if on { bold() } else { body() }).shrink(1.0)).maybe(s.guest.unsaved().then(|| row().size(7.0, 7.0).shrink(0.0).round(3.5).fill(t.orange).tip("Not saved yet", "Ctrl S", "")))
+        .kid(ib_of(t, "close", 24.0, 14.0, false, act(move |a| a.close_guest(id))).abs(None, Some(4.0), Some(3.0), None).tip("Close", if on { "Ctrl W" } else { "" }, ""));
+    if on { e.fill(t.field).ring(0.5, t.line) } else { e.hover(t.hover).press(t.press) }
+}
+
+/// Tools that step aside first when there is little room. They are still in "All tools".
+const ASIDE: &[&str] = &["split", "combine", "loft", "draft", "move", "sweep", "mirror", "section", "shell", "measure", "revolve", "pattern", "chamfer", "thread", "round", "hole", "extrude"];
+
+pub fn strip(v: &mut V<'_>) -> El {
+    let (a, t) = (v.a, v.t);
+    let Some(w) = a.work() else { return row() };
+    let tool = |ic: &'static str, name: String, on: bool, does: Act| {
+        let e = col().h(50.0).min_w(52.0).pads(2.0, 6.0, 0.0, 6.0).round(R2).shrink(0.0).align(Put::Center).justify(Put::Center).cursor(Cursor::Hand).click(does).kid(icon(ic, 23.0)).kid(steady(name, 13.0, on));
+        if on { e.fill(t.blue_soft).ink(t.blue_ink) } else { e.ink(t.ink2).hover(t.hover).hover_ink(t.ink).press(t.press) }
+    };
+    let rule = || row().size(1.0, 34.0).shrink(0.0).margin(0.0, 5.0, 0.0, 6.0).fill(t.line2);
+    let mut r = row().pad(8.0, 0.0).gap(1.0).kid(name_block(v, w));
+    if let Some(s) = &w.sketch { return crate::sketch::view::strip(v, s, r, &tool, &rule); }
+    if a.page().is_some() { return super::picture::strip(v, r, &tool, &rule); }
+    let open = w.tool.as_ref().map(|t| t.id);
+    // what fits, from the most used tool to the least used
+    let wide = |v: &mut V<'_>, id: &str| (v.wide(table::tool(id).name, size(13.0)) + 12.0).max(52.0) + 1.0;
+    let mut all: Vec<Vec<&'static str>> = table::STRIP.iter().map(|g| g.to_vec()).collect();
+    let mut need: f32 = all.iter().flatten().copied().collect::<Vec<_>>().iter().map(|id| wide(v, id)).sum::<f32>() + all.len() as f32 * 13.0 + 74.0;
+    let room = a.size.x - LEFT - 16.0;
+    for id in ASIDE { if need <= room { break; } if Some(*id) == open { continue; } for g in &mut all { if let Some(i) = g.iter().position(|x| x == id) { g.remove(i); need -= wide(v, id) + if g.is_empty() { 13.0 } else { 0.0 }; } } }
+    for (i, g) in all.iter().filter(|g| !g.is_empty()).enumerate() {
+        if i > 0 { r = r.kid(rule()); }
+        for id in g { let q = table::tool(id); let id = q.id; r = r.kid(tool(q.icon, q.name.into(), open == Some(id), act(move |a| a.start(id))).id(("tool", id)).tip(q.name, q.key(), if q.also.is_empty() { q.say.to_string() } else { format!("{}\nAlso known as {}", q.say, q.also) })); }
+    }
+    r.kid(rule()).kid(tool("all", "All tools".into(), matches!(a.sheet, Some(Sheet::Tools)), act(|a| a.open_tools())).id(("tool", "all")).tip("All tools", "Shift A", ""))
+}
+
+/// The name of the part and what is saved, with undo and redo beside it.
+pub fn name_block(v: &V<'_>, w: &Work) -> El {
+    let (a, t) = (v.a, v.t);
+    let state = if a.file.failed.is_some() { ("Not saved", t.red) } else if a.file.at.is_some() || a.file.busy { ("Saving", t.ink3) } else if a.file.path.is_some() { ("Saved on this computer", t.ink3) } else { ("Nothing to save yet", t.ink3) };
+    let name = if matches!(a.naming.as_ref().map(|n| &n.what), Some(Named::Part)) { super::left::naming(v).w(170.0) } else {
+        col().id("doc").shrink(1.0).pads(4.0, 8.0, 4.0, 8.0).round(R2).hover(t.hover).press(t.press).cursor(Cursor::Hand).click(act(|a| a.part_menu(key("doc")))).kid(row().gap(4.0).kid(text(w.part.name.clone(), size(16.5).weight(600)).high(1.2).shrink(1.0)).kid(icon("down", 15.0).ink(t.ink3))).kid(line(state.0, size(13.0), state.1))
+    };
+    let holds = w.holds();
+    // a sketch goes back step by step, but never past the point where it was opened
+    let (back, on) = if w.sketch.is_some() { (a.sketch_can_undo(), a.sketch_can_redo()) } else { (holds || w.past.can_undo(), !holds && w.past.can_redo()) };
+    row().w(LEFT - 16.0).shrink(0.0).gap(2.0).kid(row().grow(1.0).kid(name))
+        .kid(off(ib(t, "undo", false, act(|a| a.undo())), !back).tip(if holds { "Leave the tool" } else { "Undo" }, "Ctrl Z", "")).kid(off(ib(t, "redo", false, act(|a| a.redo())), !on).tip("Redo", "Ctrl Y", ""))
+}
+
+impl App {
+    pub fn part_menu(&mut self, k: u64) {
+        let Some(w) = self.work() else { return };
+        let id = w.id;
+        let mut l = vec![entry(Some("text"), "Rename", act(|a| a.rename(Named::Part))).key("F2"), entry(Some("copy"), "Make a copy", act(|a| a.copy_part())), entry(Some("import"), "Bring a file into this part", act(|a| a.open_dialog())).key("Ctrl O"), divider(),
+            entry(Some("folder"), "Save it elsewhere", act(|a| a.save_as())).key("Ctrl Shift S")];
+        let old = self.versions();
+        l.push(entry(Some("history"), "Versions", act(move |a| a.versions_menu(k))).off(old.is_empty()).hint(if old.is_empty() { "None yet" } else { "" }));
+        if self.works.len() > 1 { l.push(divider()); l.push(entry(Some("trash"), "Delete this part", act(move |a| a.delete_part(id)))); }
+        self.open_menu(To::Key(k), Side::Below, l);
+    }
+    pub fn versions_menu(&mut self, k: u64) {
+        let l = self.versions().into_iter().take(12).map(|o| { let q = o.clone(); entry(Some("history"), crate::files::ago(o.when), act(move |a| a.open_version(&q))) }).collect();
+        self.open_menu(To::Key(k), Side::Below, l);
+    }
+}
+
+pub fn foot(v: &mut V<'_>) -> El {
+    let (a, t) = (v.a, v.t);
+    let Some(w) = a.work() else { return row() };
+    let hint = if a.first { super::first::hint(a) } else { hint_line(a, w) };
+    // what the pointer is over, or how long the last build took
+    let over = w.hot.as_ref().map(|h| { let n = about::name(w, &h.what); match w.made_by(&h.what).and_then(|id| w.part.step(id)) { Some(s) if !matches!(h.what, Sel::Step(_) | Sel::Shape(..) | Sel::Line(..)) && s.name != n => format!("{n}, from {}", s.name), _ => n } });
+    let over = over.or_else(|| crate::sketch::view::hovered(w.sketch.as_ref()?));
+    let bad = w.failed();
+    let state = if let Some(o) = over { text(o, small()).ink(t.ink2) }
+        else if bad > 0 && w.have == w.no { row().gap(5.0).kid(icon("warn", 16.0).ink(t.red)).kid(text(if bad == 1 { "One step does not fit".to_string() } else { format!("{bad} steps do not fit") }, small()).ink(t.red)).cursor(Cursor::Hand).click(act(|a| a.show_trouble())) }
+        else if a.worker.building() && a.clock - w.touched > 250.0 { text("Building", small()).ink(t.ink3) }
+        else if let Some(b) = &w.built { text(if w.part.steps.is_empty() { String::new() } else { format!("Rebuilt in {} ms", fmt(b.ms, if b.ms < 100.0 { 1 } else { 0 })) }, small().even()).ink(t.ink3) } else { row() };
+    let e = row().pad(14.0, 0.0).gap(16.0).kid(marked(&crate::keys::said(&hint), small(), t.ink3, t.ink2).shrink(1.0));
+    // the first page is only about trying the mouse
+    if a.first { e } else { e.kid(gap()).kid(state).kid(text("mm", small()).ink(t.ink3)) }
+}
+fn hint_line(a: &App, w: &Work) -> String {
+    use crate::set::Steer;
+    if let Some(s) = w.film.as_ref().and_then(|f| f.step()).and_then(|id| w.part.step(id)) { return format!("**{}**. Click or press a key to stop", s.name); }
+    if let Some(s) = &w.sketch { return crate::sketch::view::hint(a, w, s); }
+    if a.page().is_some() && a.live.is_none() { return super::picture::hint(a); }
+    if let Some(l) = &a.live { return if l.moving { "**Pull away** for finer steps, **Esc** puts it back".into() } else { "**Up and down** one step, **Shift** ten, **Alt** a tenth".into() }; }
+    if a.held.is_some() { return "**Move away** from the line for finer steps, **Esc** puts it back".into(); }
+    if let Some(t) = &w.tool { return match t.id { "case" => "**Point** at a line in the card to see where it is, **click** an opening to give it its own room, **Enter** when done".into(), "hole" => "**Click** where the hole should be, **drag** one to move it, **Alt** for free places, **Enter** when done".into(), "measure" => "**Point** at one thing, then another".into(), "section" => "**Drag the arrow** to move the cut. You can pick, measure and edit inside it".into(), "extrude" if t.step.is_none() => "**Click** a drawn shape, or **press and drag** on a flat face".into(), "sketch" => "**Click** a plane or a flat face, or press **1**, **2**, **3**".into(), _ => format!("{}, **Enter** when done, **Esc** to leave", crate::tools::wants(t.slot)) }; }
+    match w.one().map(|p| &p.what) {
+        Some(Sel::Face(_) | Sel::Edge(_)) => format!("{}**Shift + click** to pick more, **right-click** for tools", if a.big().is_some() { "**Drag the arrow** to change it, " } else { "" }),
+        Some(Sel::Body(_)) => "**V** hides it, **F2** renames it".into(), Some(Sel::Plane(_)) => "**Shift S** draws on it, **N** looks at it, **V** hides it".into(),
+        Some(Sel::Step(_)) => "**Enter** opens it, **F2** renames it, **Del** deletes it, **V** switches it off".into(),
+        _ if w.part.steps.is_empty() => "**Shift S** begins a sketch, **click** a plane to draw on it".into(),
+        _ => match a.set.steer { Steer::Own => "**Click** a face or an edge, **drag** to turn, **right** to move, **wheel** to zoom".into(), s => { let (turn, go) = s.says(); format!("**Click** a face or an edge, **drag** or **{}** to turn, **{}** to move, **wheel** to zoom", turn.to_lowercase(), go.to_lowercase()) } },
+    }
+}
+
+impl App {
+    /// Picks the first step that does not work.
+    pub fn show_trouble(&mut self) {
+        let id = self.work().and_then(|w| w.built.as_ref()?.steps.iter().find(|s| matches!(s.is, app_engine::Is::Fails(_))).map(|s| s.id));
+        if let Some(id) = id { self.left = true; self.sized(); self.pick(Sel::Step(id), false); }
+    }
+}

@@ -1,0 +1,18 @@
+# Build output
+target/
+
+# The kernel, made by kernel/setup.sh
+/.kernel/
+/.kernel.new/
+
+# Only valid on one computer, for example a build folder on a faster disk
+/.cargo/config.toml
+
+# Signing keys never belong here, nor on a build machine: the owner signs on their own computer
+*.key
+*.pem
+*.p12
+*.pfx
+
+# Finished packages, made by packaging/
+/dist/

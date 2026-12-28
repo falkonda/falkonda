@@ -1,0 +1,304 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: setup <setup@localhost>
+Date: Sun, 27 Dec 2026 12:08:45 +0000
+Subject: [PATCH 21/26] fillet: a blend with a section of its own follows a
+ tangent run as one tool
+
+MakeFillet::add_section took a run of lines and arcs edge by edge. Each arc's tool went on past its
+ends, for lack of a wall there, and cut into the solid beside the run: 1.17 of a 20 x 10 x 10 block for
+one end of a setback of 1, in a result that the B-rep check calls valid. All around a rounded block it
+failed with an open edge. Such blends now go through the tool for tangent chains, as rounds and
+chamfers do, with their own profile.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ .../occt-fillet/src/chfi3d/blend_section.rs   | 13 ++++
+ .../occt-fillet/src/chfi3d/general_builder.rs | 58 +++++++++++++---
+ crates/occt-fillet/tests/section_blends.rs    | 69 +++++++++++++++++++
+ 3 files changed, 131 insertions(+), 9 deletions(-)
+
+diff --git a/crates/occt-fillet/src/chfi3d/blend_section.rs b/crates/occt-fillet/src/chfi3d/blend_section.rs
+index f8288db..bbf598a 100644
+--- a/crates/occt-fillet/src/chfi3d/blend_section.rs
++++ b/crates/occt-fillet/src/chfi3d/blend_section.rs
+@@ -56,6 +56,19 @@ impl SectionNet {
+             weights: self.weights.as_ref().map(|w| w.iter().rev().copied().collect()),
+         }
+     }
++
++    /// Whether both are the same section but for rounding, so that one tool can have it all along.
++    pub(crate) fn close_to(&self, other: &SectionNet) -> bool {
++        const EPS: f64 = 1e-9;
++        let near = |a: &f64, b: &f64| (a - b).abs() <= EPS;
++        self.poles.len() == other.poles.len()
++            && self.poles.iter().zip(&other.poles).all(|(p, q)| near(&p.0, &q.0) && near(&p.1, &q.1))
++            && match (&self.weights, &other.weights) {
++                (None, None) => true,
++                (Some(v), Some(w)) => v.len() == w.len() && v.iter().zip(w).all(|(a, b)| near(a, b)),
++                _ => false,
++            }
++    }
+ }
+ 
+ impl BlendSection {
+diff --git a/crates/occt-fillet/src/chfi3d/general_builder.rs b/crates/occt-fillet/src/chfi3d/general_builder.rs
+index f98245b..95b6d8a 100644
+--- a/crates/occt-fillet/src/chfi3d/general_builder.rs
++++ b/crates/occt-fillet/src/chfi3d/general_builder.rs
+@@ -3420,6 +3420,29 @@ fn build_section_profile_face(
+     Ok((face, e_sec))
+ }
+ 
++/// The profile of one segment of a tangent chain: a section blend's own section, or else a round's or chamfer's.
++#[allow(clippy::too_many_arguments)]
++fn chain_profile_face(
++    section: Option<&SectionNet>,
++    pos: &Ax3,
++    corner_uv: (f64, f64),
++    n1_uv: (f64, f64),
++    n2_uv: (f64, f64),
++    is_convex: bool,
++    is_fillet: bool,
++    r_or_d1: f64,
++    d2: f64,
++    margin: f64,
++    chord_ext: f64,
++) -> Result<(Face, Edge)> {
++    match section {
++        Some(net) => build_section_profile_face(pos, corner_uv, n1_uv, n2_uv, is_convex, r_or_d1, d2, margin, net),
++        None => build_profile_face(
++            pos, corner_uv, n1_uv, n2_uv, is_convex, is_fillet, r_or_d1, d2, margin, chord_ext,
++        ),
++    }
++}
++
+ /// The section of a section-blend op in the prepared spec's own face order (`d1` on face 1),
+ /// for faces meeting at interior angle `theta`.
+ fn section_net_for(op: &OpParams, f1_fp: &FaceFingerprint, f2_fp: &FaceFingerprint, theta: f64) -> Result<Option<SectionNet>> {
+@@ -8050,6 +8073,8 @@ struct PlanarChainCandidate {
+     is_fillet: bool,
+     d_plane: f64,
+     d_wall: f64,
++    /// A section blend's section, from the plane to the wall.
++    section: Option<SectionNet>,
+     seg: TangentChainSeg,
+ }
+ 
+@@ -8060,11 +8085,8 @@ fn extract_planar_chain_candidate(
+     sp: &PreparedSpec,
+     plane_choice: usize,
+ ) -> Option<PlanarChainCandidate> {
+-    // A section blend, or a ball envelope, is built edge by edge with its own surface.
+-    if matches!(
+-        sp.op,
+-        OpParams::Chamfer { section: Some(_), .. } | OpParams::Fillet { variable: true, envelope: true, .. }
+-    ) {
++    // A ball envelope is built edge by edge with its own surface.
++    if matches!(sp.op, OpParams::Fillet { variable: true, envelope: true, .. }) {
+         return None;
+     }
+     match &sp.geom {
+@@ -8116,6 +8138,7 @@ fn extract_planar_chain_candidate(
+                     (false, dp, dw, dp, dp)
+                 }
+             };
++            let section = section_net_for(&sp.op, plane_fp, wall_fp, theta).ok()?;
+             let ue_v = Vec3::from_dir(u_e);
+             Some(PlanarChainCandidate {
+                 plane_fp: plane_fp.clone(),
+@@ -8125,6 +8148,7 @@ fn extract_planar_chain_candidate(
+                 is_fillet,
+                 d_plane,
+                 d_wall,
++                section,
+                 seg: TangentChainSeg {
+                     spec_idx,
+                     p_start: *p0,
+@@ -8193,6 +8217,7 @@ fn extract_planar_chain_candidate(
+                     (false, dp, dw)
+                 }
+             };
++            let section = section_net_for(&sp.op, f1_fp, f2_fp, theta).ok()?;
+             let z_v = Vec3::from_dir(z_dir);
+             let x_v = Vec3::from_dir(x_dir);
+             let y_v = Vec3::from_dir(y_dir);
+@@ -8219,6 +8244,7 @@ fn extract_planar_chain_candidate(
+                 is_fillet,
+                 d_plane,
+                 d_wall,
++                section,
+                 seg: TangentChainSeg {
+                     spec_idx,
+                     p_start,
+@@ -8266,6 +8292,7 @@ enum ExecutionStep {
+         is_fillet: bool,
+         d_plane: f64,
+         d_wall: f64,
++        section: Option<SectionNet>,
+         is_closed: bool,
+         segs: Vec<TangentChainSeg>,
+     },
+@@ -8313,6 +8340,11 @@ fn plan_execution_steps(prepared: &[PreparedSpec]) -> Vec<ExecutionStep> {
+                         !cand.is_fillet
+                             && (cand.d_plane - seed.d_plane).abs() < 1e-6
+                             && (cand.d_wall - seed.d_wall).abs() < 1e-6
++                            && match (&cand.section, &seed.section) {
++                                (None, None) => true,
++                                (Some(a), Some(b)) => a.close_to(b),
++                                _ => false,
++                            }
+                     };
+                     if cand.plane_fp.matches(&seed.plane_fp)
+                         && cand.n_p.dot(&seed.n_p) > 1.0 - 1e-3
+@@ -8394,6 +8426,7 @@ fn plan_execution_steps(prepared: &[PreparedSpec]) -> Vec<ExecutionStep> {
+                 is_fillet: seed.is_fillet,
+                 d_plane: seed.d_plane,
+                 d_wall: seed.d_wall,
++                section: seed.section,
+                 is_closed,
+                 segs: chain,
+             });
+@@ -9018,6 +9051,7 @@ fn build_tangent_chain_tool(
+     is_fillet: bool,
+     d_plane: f64,
+     d_wall: f64,
++    section: Option<&SectionNet>,
+     is_closed: bool,
+     segs: &[TangentChainSeg],
+     concave_ext: (f64, f64),
+@@ -9553,7 +9587,8 @@ fn build_tangent_chain_tool(
+                     let y_v = Vec3::from_dir(pos.y_direction());
+                     let n1_uv = (0.0, n_p.dot(&y_v));
+                     let n2_uv = (n_w.dot(&x_v), n_w.dot(&y_v));
+-                    let (face, blend_edge) = build_profile_face(
++                    let (face, blend_edge) = chain_profile_face(
++                        section,
+                         &pos,
+                         (0.0, 0.0),
+                         n1_uv,
+@@ -9649,7 +9684,8 @@ fn build_tangent_chain_tool(
+                     let n2_uv = (n2_rz.0, n2_rz.1 * y_sign);
+                     let seg_d_plane = if is_fillet { seg.r_start } else { d_plane };
+                     let seg_d_wall = if is_fillet { seg.r_start } else { d_wall };
+-                    let (face, blend_edge) = build_profile_face(
++                    let (face, blend_edge) = chain_profile_face(
++                        section,
+                         &pos,
+                         (*radius, 0.0),
+                         n1_uv,
+@@ -9847,7 +9883,8 @@ fn build_tangent_chain_tool(
+                         margin,
+                     )?
+                 } else {
+-                    build_profile_face(
++                    chain_profile_face(
++                        section,
+                         &pos,
+                         (0.0, 0.0),
+                         n1_uv,
+@@ -9979,7 +10016,8 @@ fn build_tangent_chain_tool(
+                         margin,
+                     )?
+                 } else {
+-                    build_profile_face(
++                    chain_profile_face(
++                        section,
+                         &pos,
+                         (*radius, 0.0),
+                         n1_uv,
+@@ -11384,6 +11422,7 @@ fn run_general_ops(
+                 is_fillet,
+                 d_plane,
+                 d_wall,
++                section,
+                 is_closed,
+                 segs,
+             } => {
+@@ -11405,6 +11444,7 @@ fn run_general_ops(
+                     *is_fillet,
+                     *d_plane,
+                     *d_wall,
++                    section.as_ref(),
+                     *is_closed,
+                     segs,
+                     (
+diff --git a/crates/occt-fillet/tests/section_blends.rs b/crates/occt-fillet/tests/section_blends.rs
+index f3785c2..4efd0d6 100644
+--- a/crates/occt-fillet/tests/section_blends.rs
++++ b/crates/occt-fillet/tests/section_blends.rs
+@@ -381,3 +381,72 @@ fn fillet_shape_modes_are_occts_circle() {
+         assert_close("mode area", a, 983.261_056_745_001, 1e-11);
+     }
+ }
++
++/// A 20 × 10 × 10 block whose upright edges are rounded with radius 3, on all corners or on one.
++fn rounded_block(corners: usize) -> Shape {
++    let b = block();
++    let mut mk = MakeFillet::new(b.clone());
++    let at = [(20.0, 10.0), (0.0, 10.0), (0.0, 0.0), (20.0, 0.0)];
++    for (x, y) in &at[..corners] {
++        mk.add_radius(3.0, &edge_at(&b, Pnt::new(*x, *y, 5.0)));
++    }
++    mk.build();
++    assert!(mk.is_done(), "{:?}", mk.last_error());
++    mk.shape().unwrap().clone()
++}
++
++/// What a curvature-continuous blend of setback 1 takes from a square edge: the area, and how far its
++/// centroid is from either face.
++const G2_AREA: f64 = 0.1;
++const G2_CENTROID: f64 = 10.0 / 63.0;
++
++#[test]
++fn a_run_of_lines_and_arcs_is_one_blend() {
++    // Whichever of its edges are named, the run around the rounded corner is the same.
++    let s = rounded_block(1);
++    let run = [Pnt::new(20.0, 3.5, 10.0), Pnt::new(17.0 + 4.5f64.sqrt(), 7.0 + 4.5f64.sqrt(), 10.0), Pnt::new(8.5, 10.0, 10.0)];
++    let v0 = vol_area(&s).0;
++    let blend = |named: usize, sec: Option<BlendSection>| {
++        let mut mk = MakeFillet::new(s.clone());
++        for (_, p) in run.iter().enumerate().filter(|(i, _)| named >> i & 1 == 1) {
++            let e = edge_at(&s, *p);
++            match &sec {
++                Some(c) => mk.add_section(c.clone(), 1.0, 1.0, &e, None).unwrap(),
++                None => mk.add_radius(1.0, &e),
++            }
++        }
++        mk.build();
++        assert!(mk.is_done(), "edges {named:03b}: {:?}", mk.last_error());
++        assert_valid("run", mk.shape().unwrap());
++        vol_area(mk.shape().unwrap())
++    };
++    let round = blend(0b111, None);
++    let smooth = v0 - G2_AREA * (7.0 + 17.0 + 0.5 * PI * (3.0 - G2_CENTROID));
++    for named in 1..8 {
++        let (v, a) = blend(named, Some(BlendSection::Elliptic));
++        assert_close("elliptic run volume", v, round.0, 1e-9);
++        assert_close("elliptic run area", a, round.1, 1e-9);
++        assert_close("g2 run volume", blend(named, Some(BlendSection::Curvature)).0, smooth, 1e-9);
++    }
++}
++
++#[test]
++fn a_blend_goes_all_around_a_rounded_block() {
++    let s = rounded_block(4);
++    let r = section_blend(&s, &edge_at(&s, Pnt::new(10.0, 0.0, 10.0)), BlendSection::Curvature, 1.0, 1.0, None);
++    assert_valid("around", &r);
++    let v = vol_area(&s).0 - G2_AREA * (2.0 * (14.0 + 4.0) + 2.0 * PI * (3.0 - G2_CENTROID));
++    assert_close("around volume", vol_area(&r).0, v, 1e-9);
++}
++
++#[test]
++fn a_blend_goes_all_around_the_floor_of_a_pocket() {
++    // The rounded block sunk 6 deep into a larger one: along the floor the blend adds material.
++    let tool = rounded_block(4);
++    let big = MakeBox::from_corners(&Pnt::new(-5.0, -5.0, -5.0), &Pnt::new(25.0, 15.0, 6.0)).solid().unwrap().as_shape().clone();
++    let s = Cut::new(big, tool).shape().clone();
++    let r = section_blend(&s, &edge_at(&s, Pnt::new(10.0, 0.0, 0.0)), BlendSection::Curvature, 1.0, 1.0, None);
++    assert_valid("floor", &r);
++    let v = vol_area(&s).0 + G2_AREA * (2.0 * (14.0 + 4.0) + 2.0 * PI * (3.0 - G2_CENTROID));
++    assert_close("floor volume", vol_area(&r).0, v, 1e-9);
++}
+-- 
+2.43.0
+

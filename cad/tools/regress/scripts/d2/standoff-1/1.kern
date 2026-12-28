@@ -1,0 +1,7 @@
+hexb=ngon(6,across=8).extrude(25)
+hole=cylinder(1.6,30).at(z=-2.5)
+top=cone(1.6,3.5,1.9).at(z=24.1)
+bot=cone(3.5,1.6,1.9).at(z=-1)
+hexb-=[hole,top,bot]
+hexb
+export(hexb,"part.step")

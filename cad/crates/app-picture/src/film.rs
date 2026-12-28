@@ -1,0 +1,259 @@
+//! A film of the part turning once: many pictures, packed as H.264 into an MP4 file, which every phone and every browser plays.
+use crate::{Set, Settings, Stand, Thing, finished, noise, studio};
+use app_doc::pic::{Ground, Pic};
+use render_studio::{Bench, Render};
+use rusty_h264_common::YuvFrame;
+use rusty_h264_encoder::{Encoder, EncoderConfig, Preset};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::time::{Duration, Instant};
+
+/// Pictures in a second.
+pub const RATE: u32 = 24;
+
+/// Pictures one after the other, as they become a file.
+pub struct Film { size: (usize, usize), encoder: Encoder, pictures: usize, stream: Vec<u8> }
+
+impl Film {
+    /// Width and height have to be even.
+    pub fn new(width: usize, height: usize) -> Result<Self, String> {
+        // finer than 16 looks the same: what is left comes from keeping one colour for four points
+        let config = EncoderConfig { qp: 16, framerate: RATE as f32, gop_size: RATE * 2, bframes: 0, preset: Preset::Quality, ..EncoderConfig::new(width, height) };
+        let encoder = Encoder::new(config).map_err(|e| format!("{e:?}"))?;
+        Ok(Self { size: (width, height), encoder, pictures: 0, stream: vec![] })
+    }
+    /// Red, green, blue and alpha, from the top.
+    pub fn add(&mut self, rgba: &[u8]) -> Result<(), String> {
+        let f = to_yuv(rgba, self.size.0, self.size.1);
+        self.stream.extend(self.encoder.try_encode(&f).map_err(|e| format!("{e:?}"))?);
+        self.pictures += 1;
+        Ok(())
+    }
+    pub fn file(mut self) -> Result<Vec<u8>, String> {
+        self.stream.extend(self.encoder.try_flush().map_err(|e| format!("{e:?}"))?);
+        mp4(&self.stream, self.size, self.pictures)
+    }
+}
+
+/// Brightness for each point, colour for every four: how films keep them (BT.709, 16 to 235).
+fn to_yuv(rgba: &[u8], w: usize, h: usize) -> YuvFrame {
+    let at = |x: usize, y: usize| { let i = (y * w + x) * 4; [f32::from(rgba[i]), f32::from(rgba[i + 1]), f32::from(rgba[i + 2])] };
+    let bright = |c: [f32; 3]| 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+    let whole = |v: f32| (v + 0.5) as u8;
+    let y = (0..w * h).map(|i| whole(16.0 + bright(at(i % w, i / w)) * 219.0 / 255.0)).collect();
+    let (mut u, mut v) = (Vec::with_capacity(w * h / 4), Vec::with_capacity(w * h / 4));
+    for y in (0..h).step_by(2) {
+        for x in (0..w).step_by(2) {
+            let four = [at(x, y), at(x + 1, y), at(x, y + 1), at(x + 1, y + 1)];
+            let c = [0, 1, 2].map(|k| four.iter().map(|p| p[k]).sum::<f32>() / 4.0);
+            u.push(whole(128.0 + (c[2] - bright(c)) / 1.8556 * 224.0 / 255.0));
+            v.push(whole(128.0 + (c[0] - bright(c)) / 1.5748 * 224.0 / 255.0));
+        }
+    }
+    YuvFrame { width: w, height: h, y, u, v }
+}
+
+/// The pieces of the stream, without the marks between them.
+fn pieces(stream: &[u8]) -> Vec<&[u8]> {
+    let mut starts = vec![];
+    let mut i = 0;
+    while i + 3 <= stream.len() { if stream[i..i + 3] == [0, 0, 1] { starts.push(i + 3); i += 3; } else { i += 1; } }
+    starts.iter().enumerate().map(|(k, s)| {
+        let mut end = starts.get(k + 1).map_or(stream.len(), |n| n - 3);
+        while end > *s && stream[end - 1] == 0 { end -= 1; }
+        &stream[*s..end]
+    }).filter(|p| !p.is_empty()).collect()
+}
+
+fn b(name: &[u8; 4], inside: &[&[u8]]) -> Vec<u8> {
+    let mut out = (8 + inside.iter().map(|p| p.len() as u32).sum::<u32>()).to_be_bytes().to_vec();
+    out.extend(name);
+    for p in inside { out.extend(*p); }
+    out
+}
+fn n(list: &[u32]) -> Vec<u8> { list.iter().flat_map(|v| v.to_be_bytes()).collect() }
+
+/// The file around the stream (ISO/IEC 14496-12, -14 and -15).
+fn mp4(stream: &[u8], (w, h): (usize, usize), pictures: usize) -> Result<Vec<u8>, String> {
+    let (mut settings, mut more): (Option<&[u8]>, Option<&[u8]>) = (None, None);
+    let (mut data, mut sizes, mut whole) = (vec![], vec![], vec![]);
+    for p in pieces(stream) {
+        match p[0] & 31 {
+            7 => settings = Some(p),
+            8 => more = Some(p),
+            kind @ (1 | 5) => {
+                // a slice whose first block is block 0 begins a picture
+                if p.get(1).is_some_and(|v| v & 0x80 != 0) { sizes.push(0u32); if kind == 5 { whole.push(sizes.len() as u32); } }
+                let size = sizes.last_mut().ok_or("a film without a beginning")?;
+                *size += 4 + p.len() as u32;
+                data.extend((p.len() as u32).to_be_bytes());
+                data.extend(p);
+            }
+            _ => {}
+        }
+    }
+    let (s, q) = (settings.ok_or("a film without settings")?, more.ok_or("a film without settings")?);
+    if sizes.len() != pictures || s.len() < 4 { return Err(format!("{} of {pictures} pictures are in the film", sizes.len())); }
+    let long = pictures as u32;
+    let flat = n(&[0x10000, 0, 0, 0, 0x10000, 0, 0, 0, 0x4000_0000]);
+    let mut config = vec![1, s[1], s[2], s[3], 0xff, 0xe1];
+    config.extend((s.len() as u16).to_be_bytes()); config.extend(s);
+    config.push(1); config.extend((q.len() as u16).to_be_bytes()); config.extend(q);
+    // the high profiles say more: 4:2:0 with 8 bits
+    if s[1] >= 100 { config.extend([0xfd, 0xf8, 0xf8, 0]); }
+    let wide = ((w as u32) << 16) | h as u32;
+    let sample = b(b"avc1", &[&n(&[0, 1, 0, 0, 0, 0, wide, 0x48_0000, 0x48_0000, 0, 0x1_0000]), &[0; 30], &[0, 0x18, 0xff, 0xff], &b(b"avcC", &[&config]), &b(b"colr", &[b"nclx", &[0, 1, 0, 1, 0, 1, 0]])]);
+    let table = |offset: u32| b(b"stbl", &[
+        &b(b"stsd", &[&n(&[0, 1]), &sample]), &b(b"stts", &[&n(&[0, 1, long, 1])]), &b(b"stss", &[&n(&[0, whole.len() as u32]), &n(&whole)]),
+        &b(b"stsc", &[&n(&[0, 1, 1, long, 1])]), &b(b"stsz", &[&n(&[0, 0, long]), &n(&sizes)]), &b(b"stco", &[&n(&[0, 1, offset])]),
+    ]);
+    let info = |offset: u32| b(b"moov", &[
+        &b(b"mvhd", &[&n(&[0, 0, 0, RATE, long, 0x10000, 0x0100_0000, 0, 0]), &flat, &[0; 24], &n(&[2])]),
+        &b(b"trak", &[
+            &b(b"tkhd", &[&n(&[3, 0, 0, 1, 0, long, 0, 0, 0, 0]), &flat, &n(&[(w as u32) << 16, (h as u32) << 16])]),
+            &b(b"mdia", &[
+                &b(b"mdhd", &[&n(&[0, 0, 0, RATE, long, 0x55c4_0000])]), &b(b"hdlr", &[&n(&[0, 0]), b"vide", &[0; 12], b"Film\0"]),
+                &b(b"minf", &[&b(b"vmhd", &[&n(&[1, 0, 0])]), &b(b"dinf", &[&b(b"dref", &[&n(&[0, 1]), &b(b"url ", &[&n(&[1])])])]), &table(offset)]),
+            ]),
+        ]),
+    ]);
+    // what the film is stands before it, so that a browser can begin while it still loads
+    let kind = b(b"ftyp", &[b"isom", &n(&[0x200]), b"isomiso2avc1mp41"]);
+    let offset = (kind.len() + info(0).len() + 8) as u32;
+    Ok([kind, info(offset), b(b"mdat", &[&data])].concat())
+}
+
+/// How large a film gets, and how many paths of light each point of a picture. It has the shape of the picture.
+pub fn size(pic: &Pic) -> ((u32, u32), u32) {
+    let (long, samples) = if pic.samples > 256 { (1920.0, 64) } else if pic.samples > 64 { (1280.0, 32) } else { (640.0, 16) };
+    let (w, h) = pic.points();
+    let k = (long / f64::from(w.max(h))).min(1.0);
+    let even = |v: u32| ((f64::from(v) * k / 2.0).round() as u32 * 2).max(16);
+    ((even(w), even(h)), samples)
+}
+
+/// What is needed to turn a part once.
+pub struct Order {
+    pub things: Vec<Thing>, pub pic: Pic,
+    /// One place of the camera for each picture, and how far it has gone around the part, in radians. The light goes with it: so it is the part that turns.
+    pub stands: Vec<(Stand, f64)>,
+    pub size: (u32, u32), pub samples: u32,
+}
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Far { pub done: usize, pub of: usize, /** Of everything, 0 to 1. */ pub share: f32, pub left: Option<Duration> }
+#[derive(Default)]
+struct State { render: Option<Arc<Render>>, stop: bool, done: usize, file: Option<Result<Vec<u8>, String>> }
+
+/// A film that is being made on its own thread.
+pub struct Turning { state: Arc<Mutex<State>>, of: usize, begin: Instant }
+
+fn lock(s: &Mutex<State>) -> MutexGuard<'_, State> { s.lock().unwrap_or_else(PoisonError::into_inner) }
+
+/// A film has no see-through places: they become white paper.
+pub fn on_paper(pic: &Pic) -> Pic { let mut p = pic.clone(); p.clear = false; if p.ground == Ground::None { p.ground = Ground::White; } p }
+
+impl Turning {
+    /// `news` is called when there is something new, on the thread of the film.
+    pub fn start(order: Order, news: impl Fn() + Send + Clone + 'static) -> Self {
+        let state = Arc::new(Mutex::new(State::default()));
+        let (mine, of) = (state.clone(), order.stands.len());
+        std::thread::spawn(move || {
+            let made = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| film(&order, &mine, &news))).unwrap_or_else(|_| Err("the film broke off".into()));
+            let mut s = lock(&mine);
+            (s.render, s.file) = (None, Some(made));
+            drop(s);
+            news();
+        });
+        Self { state, of, begin: Instant::now() }
+    }
+    pub fn far(&self) -> Far {
+        let s = lock(&self.state);
+        let now = s.render.as_ref().map_or(0.0, |r| { let g = r.progress(); g.samples as f32 / g.of.max(1) as f32 });
+        let share = ((s.done as f32 + now.min(1.0)) / self.of.max(1) as f32).min(1.0);
+        // the first picture takes longer, as everything gets ready in it
+        let left = (s.done > 0).then(|| self.begin.elapsed().mul_f64(f64::from((1.0 - share) / share)));
+        Far { done: s.done, of: self.of, share, left }
+    }
+    pub fn cancel(&self) { let mut s = lock(&self.state); s.stop = true; if let Some(r) = &s.render { r.cancel(); } }
+    /// The file, once.
+    pub fn file(&self) -> Option<Result<Vec<u8>, String>> { lock(&self.state).file.take() }
+}
+impl Drop for Turning { fn drop(&mut self) { self.cancel(); } }
+
+fn film(o: &Order, state: &Mutex<State>, news: &(impl Fn() + Send + Clone + 'static)) -> Result<Vec<u8>, String> {
+    let pic = on_paper(&o.pic);
+    let mut film = Film::new(o.size.0 as usize, o.size.1 as usize)?;
+    // from one picture to the next only the light and the camera change: the rest stays ready
+    let (mut set, bench) = (Set::default(), Bench::default());
+    let look = Settings { width: o.size.0, height: o.size.1, samples: o.samples, noise: noise(o.samples), clean: if pic.clean { 1.0 } else { 0.0 }, look: studio::look(&pic), ..Settings::default() };
+    for (stand, turn) in &o.stands {
+        set.turn = *turn;
+        let scene = set.update(&o.things, &pic, *stand).map_err(|e| e.to_string())?;
+        let ((tell, told), other) = (std::sync::mpsc::channel(), news.clone());
+        let render = Arc::new(bench.render(scene, &look, move || { let _ = tell.send(()); other(); }).map_err(|e| e.to_string())?);
+        { let mut s = lock(state); if s.stop { render.cancel(); return Err("stopped".into()); } s.render = Some(render.clone()); }
+        while !render.is_finished() { let _ = told.recv_timeout(Duration::from_millis(200)); }
+        let picture = render.picture().ok_or_else(|| render.progress().error.map_or("a picture is missing".into(), |e| e.to_string()))?;
+        film.add(&finished(&picture, &pic))?;
+        let mut s = lock(state);
+        (s.render, s.done) = (None, s.done + 1);
+        drop(s);
+        news();
+    }
+    film.file()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_film_can_be_played() {
+        let (w, h, pictures) = (150usize, 90usize, 7);
+        // a red field that moves over a soft grey
+        let picture = |i: usize| -> Vec<u8> { (0..w * h).flat_map(|k| { let (x, y) = (k % w, k / w); if (20 + i * 4..60 + i * 4).contains(&x) && (20..60).contains(&y) { [200, 30, 40, 255] } else { let g = 90 + (x / 2) as u8; [g, g, g, 255] } }).collect() };
+        let mut f = Film::new(w, h).unwrap();
+        for i in 0..pictures { f.add(&picture(i)).unwrap(); }
+        let file = f.file().unwrap();
+        // the boxes fill the file, and what the film is comes before the pictures
+        let (mut at, mut names) = (0, vec![]);
+        while at < file.len() { let n = u32::from_be_bytes(file[at..at + 4].try_into().unwrap()) as usize; names.push(String::from_utf8_lossy(&file[at + 4..at + 8]).into_owned()); at += n; }
+        assert_eq!((at, names), (file.len(), vec!["ftyp".to_string(), "moov".into(), "mdat".into()]));
+        let find = |name: &[u8]| file.windows(4).position(|q| q == name).unwrap() + 4;
+        let long = |i: usize| u32::from_be_bytes(file[i..i + 4].try_into().unwrap()) as usize;
+        let (sizes, start) = (find(b"stsz"), long(find(b"stco") + 8));
+        assert_eq!((long(sizes + 8), start), (pictures, find(b"mdat")));
+        // taken out again as a player does it: the settings, then picture by picture
+        let c = find(b"avcC");
+        let s = usize::from(file[c + 6]) << 8 | usize::from(file[c + 7]);
+        let q = usize::from(file[c + 9 + s]) << 8 | usize::from(file[c + 10 + s]);
+        let mut stream = [&[0, 0, 0, 1], &file[c + 8..c + 8 + s], &[0, 0, 0, 1], &file[c + 11 + s..c + 11 + s + q]].concat();
+        let mut at = start;
+        for i in 0..pictures {
+            let end = at + long(sizes + 12 + 4 * i);
+            while at < end { let n = long(at); stream.extend([0, 0, 0, 1]); stream.extend(&file[at + 4..at + 4 + n]); at += 4 + n; }
+            assert_eq!(at, end);
+        }
+        assert_eq!(at, file.len());
+        let seen = rusty_h264_decoder::Decoder::new().decode_stream(&stream).unwrap();
+        assert_eq!(seen.len(), pictures);
+        for (i, f) in seen.iter().enumerate() {
+            let want = to_yuv(&picture(i), w, h);
+            assert_eq!((f.width, f.height), (w, h));
+            for (a, b, name) in [(&f.y, &want.y, "bright"), (&f.u, &want.u, "blue"), (&f.v, &want.v, "red")] {
+                let off = a.iter().zip(b).map(|(a, b)| f64::from(a.abs_diff(*b))).sum::<f64>() / b.len() as f64;
+                assert!(a.len() == b.len() && off < 1.5, "picture {i}, {name}: {off}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_film_has_the_shape_of_the_picture() {
+        use app_doc::pic::Size;
+        let p = |size, upright, samples| super::size(&Pic { size, upright, samples, ..Pic::default() });
+        assert_eq!(p(Size::Screen, false, 256), ((1280, 720), 32));
+        assert_eq!(p(Size::Screen, true, 1024), ((1080, 1920), 64));
+        assert_eq!(p(Size::Square, false, 64), ((640, 640), 16));
+        let ((w, h), _) = p(Size::A4, false, 256);
+        assert!(w == 1280 && h % 2 == 0 && (f64::from(w) / f64::from(h) - 3508.0 / 2480.0).abs() < 0.01);
+    }
+}

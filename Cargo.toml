@@ -1,0 +1,55 @@
+[workspace]
+resolver = "3"
+members = ["crates/*"]
+exclude = ["cad"]
+
+[workspace.package]
+version = "0.2.9"
+edition = "2024"
+license = "GPL-3.0-or-later"
+publish = false
+
+[workspace.lints.rust]
+unsafe_code = "deny"
+
+# The kernel of the CAD app, as `cad/kernel/setup.sh` makes it. Patches only count in the root of a build, so
+# they stand here as they do in cad/Cargo.toml.
+[patch."https://github.com/Thrivima-Labs/OCCT-Rust"]
+occt-approx = { path = "cad/.kernel/crates/occt-approx" }
+occt-bop = { path = "cad/.kernel/crates/occt-bop" }
+occt-brepbuilder = { path = "cad/.kernel/crates/occt-brepbuilder" }
+occt-brepbuilder2 = { path = "cad/.kernel/crates/occt-brepbuilder2" }
+occt-brepfill = { path = "cad/.kernel/crates/occt-brepfill" }
+occt-check = { path = "cad/.kernel/crates/occt-check" }
+occt-classify = { path = "cad/.kernel/crates/occt-classify" }
+occt-extrema2 = { path = "cad/.kernel/crates/occt-extrema2" }
+occt-fillet = { path = "cad/.kernel/crates/occt-fillet" }
+occt-geom = { path = "cad/.kernel/crates/occt-geom" }
+occt-gp = { path = "cad/.kernel/crates/occt-gp" }
+occt-gprop = { path = "cad/.kernel/crates/occt-gprop" }
+occt-io = { path = "cad/.kernel/crates/occt-io" }
+occt-mesh = { path = "cad/.kernel/crates/occt-mesh" }
+occt-offset = { path = "cad/.kernel/crates/occt-offset" }
+occt-parallel = { path = "cad/.kernel/crates/occt-parallel" }
+occt-prim = { path = "cad/.kernel/crates/occt-prim" }
+occt-topo = { path = "cad/.kernel/crates/occt-topo" }
+
+[profile.release]
+debug = 1
+
+[profile.test]
+opt-level = 2
+
+# The renderer is far too slow without this.
+[profile.dev.package.render-math]
+opt-level = 3
+[profile.dev.package.render-kernel]
+opt-level = 3
+[profile.dev.package.render-scene]
+opt-level = 3
+[profile.dev.package.render-session]
+opt-level = 3
+[profile.dev.package.render-denoise]
+opt-level = 3
+[profile.dev.package.render-studio]
+opt-level = 3

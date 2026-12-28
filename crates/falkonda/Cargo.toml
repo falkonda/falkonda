@@ -1,0 +1,26 @@
+[package]
+name = "falkonda"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+app = { path = "../../cad/crates/app" }
+app-board = { path = "../../cad/crates/app-board" }
+app-case = { path = "../../cad/crates/app-case" }
+app-doc = { path = "../../cad/crates/app-doc" }
+app-draw = { path = "../../cad/crates/app-draw" }
+app-ui = { path = "../../cad/crates/app-ui" }
+ecad-app = { git = "https://github.com/falkonda/falkonda-ecad" }
+ecad-cli = { git = "https://github.com/falkonda/falkonda-ecad" }
+ecad-renew = { git = "https://github.com/falkonda/falkonda-ecad" }
+ecad-formats = { git = "https://github.com/falkonda/falkonda-ecad" }
+wgpu = { version = "31", default-features = false }
+winit = { version = "0.30.13", default-features = false }
+
+[build-dependencies]
+winresource = "0.1"
+
+[lints]
+workspace = true

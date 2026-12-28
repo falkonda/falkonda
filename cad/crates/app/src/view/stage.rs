@@ -1,0 +1,520 @@
+//! The lit stage with the part on it, and everything that floats above it.
+use super::V;
+use super::marks::{Ink, Mark, Plate, of_step};
+use crate::about;
+use crate::app::App;
+use crate::kit::*;
+use crate::num::{How, N};
+use crate::theme::*;
+use crate::work::{Picked, Sel, Work};
+use app_doc::steps::{Does, On};
+use app_engine::Is;
+use app_stage::cam::DEEP;
+use app_stage::{Mode, Tris};
+use app_ui::el::{Cursor, Put, Side, To, col, draw, row, stack, text};
+use app_ui::geom::{Color, Pt, Rect, pt, rect, rgba};
+use kern_math::{Frame, Vec2, Vec3};
+
+
+/// The stage itself, and what hangs beside things on it.
+pub fn stage(v: &mut V<'_>) -> (El, Vec<El>) {
+    let (a, t) = (v.a, v.t);
+    let room = a.stage();
+    let Some(w) = a.work() else { return (stack(), vec![]) };
+    let mut over = vec![];
+    let page = a.page().is_some();
+    // the picture; the frame around it lies above
+    let under = if page { super::picture::stage(v, w).cover().through() } else { draw(|b, n| b.stage(n.r, R3)).cover().through() };
+    let mut e = stack().round(R3).clip()
+        .kid(under)
+        .kid(row().cover().id("stage").cursor(cursor(a)).raw(|r, _| Some(act(move |a| a.on_stage(r)))));
+    // numbers first take the place of the view tools into account
+    let cube = rect(room.right() - 116.0, room.y, 116.0, 214.0);
+    let mut plate = Plate::new(room, &[cube]);
+    if page {
+    } else if let Some(f) = &w.film {
+        let list = f.lines().into_iter().map(|pts| Mark::Path { pts, dash: false, c: t.blue, w: 2.0 }).collect();
+        plate.marks(v, list);
+    } else if w.sketch.is_some() {
+        over.extend(crate::sketch::view::overlay(v, &mut plate));
+    } else {
+        planes(v, &mut plate);
+        drawn(v, &mut plate);
+        let moving = w.flight.is_some();
+        if !moving { let grips = crate::tools::grips(a); for g in &grips { plate.grip(v, g); } }
+        let list = marks(v);
+        plate.marks(v, list);
+        trouble(v, &mut plate);
+        measure(v, &mut plate);
+        opened(v, &mut plate);
+        names_beside(v, &mut plate);
+        if let Some(m) = pick_menu(v, &plate) { over.push(m); }
+    }
+    e = e.kid(plate.strokes(t)).kids(std::mem::take(&mut plate.els));
+    if w.part.steps.is_empty() && w.tool.is_none() && w.sketch.is_none() { e = e.maybe(begin(v)); }
+    e = e.kid(cube_box(v)).maybe((!page).then(|| view_tools(v)));
+    if a.worker.building() && a.clock - w.touched > 400.0 && !w.quick { e = e.maybe(building(v)); }
+    // the edge of the stage: a hair line and a soft shadow at the top, as if it were let into the case
+    e = e.kid(draw(move |b, n| {
+        let c = if t.dark { rgba(0, 0, 0, 0.32) } else { rgba(10, 14, 18, 0.13) };
+        for i in 0..4 { b.part(rect(n.r.x, n.r.y + i as f32 * 0.75, n.r.w, 0.75), 0.0, 0, c.fade(0.55 - 0.14 * i as f32)); }
+    }).cover().through()).kid(row().cover().round(R3).rim(0.5, t.line).through());
+    (e, over)
+}
+
+fn cursor(a: &App) -> Cursor {
+    if a.grab.is_some_and(|g| g.moved && !(g.tool && a.session().is_some())) { return if a.grab.is_some_and(|g| g.tool) { Cursor::Cross } else { Cursor::Grabbing }; }
+    let Some(w) = a.work() else { return Cursor::Arrow };
+    if w.sketch.is_some() { return a.sketch_cursor(); }
+    if let Some(p) = a.page() { return if p.hand.is_some() { Cursor::Cross } else if w.hot.is_some() { Cursor::Hand } else { Cursor::Arrow }; }
+    match w.tool.as_ref().map(|t| (t.id, t.step, t.spot)) { Some(("hole" | "text3d", _, Some(_))) => Cursor::Grab, Some(("hole" | "text3d", ..) | ("extrude", None, _)) => Cursor::Cross, _ => if w.hot.is_some() || w.hot_plane.is_some() || w.table.hot.is_some() { Cursor::Hand } else { Cursor::Arrow } }
+}
+
+/// Which numbers stand on the part right now.
+fn marks(v: &V<'_>) -> Vec<Mark> {
+    let Some(w) = v.a.work() else { return vec![] };
+    if let Some(t) = &w.tool { return t.step.map(|id| of_step(v, id)).unwrap_or_default(); }
+    let Some(p) = w.one() else { return vec![] };
+    match &p.what {
+        Sel::Step(id) => of_step(v, *id),
+        Sel::Shape(id, _) | Sel::Line(id, _) => of_step(v, *id),
+        // of a face only the number that moves it
+        Sel::Face(f) => {
+            let Some(d) = about::drive(w, f) else { return vec![] };
+            let N::Doc(app_doc::At::Step(id, _)) = &d.n else { return vec![] };
+            of_step(v, *id).into_iter().filter(|m| match m { Mark::Dim { n, .. } | Mark::Round { n, .. } => *n == d.n, Mark::Label { words, .. } => words.iter().any(|x| matches!(x, super::marks::Word::Num(n) | super::marks::Word::Told(n, _) if *n == d.n)), Mark::Either(two) => matches!(&two[0], Mark::Dim { n, .. } if *n == d.n), Mark::Path { .. } | Mark::Told { .. } => false }).collect()
+        }
+        _ => vec![],
+    }
+}
+
+// ---- planes and sketches ----
+
+fn corners(w: &Work, on: &On) -> Option<(Frame, [Vec3; 4])> {
+    let f = w.frame(on)?;
+    let (h, c) = (w.plane_half(), w.plane_middle(on, &f));
+    Some((f, [(-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)].map(|(x, y)| f.to_world(Vec3::new(c.x + x * h, c.y + y * h, 0.0)))))
+}
+fn shown_planes(w: &Work) -> Vec<On> {
+    let mut l = w.planes.clone();
+    let mut add = |o: On| if !l.contains(&o) { l.push(o); };
+    if w.wants_plane() { [On::Top, On::Front, On::Right].into_iter().for_each(&mut add); }
+    if let Some(b) = &w.built { for id in b.planes.keys() { let near = w.wants_plane() || w.step_picked() == Some(*id) || w.hot_step == Some(*id) || w.tool.as_ref().and_then(|t| t.step) == Some(*id); if near || w.part.users(*id).is_empty() { add(On::Plane(*id)); } } }
+    for p in &w.sel { if let Sel::Plane(o) = &p.what { add(o.clone()); } }
+    if let Some(o) = &w.hot_plane { add(o.clone()); }
+    l
+}
+fn is_on(w: &Work, o: &On) -> bool { w.sel.iter().any(|p| matches!(&p.what, Sel::Plane(q) if q == o) || matches!((&p.what, o), (Sel::Step(a), On::Plane(b)) if a == b)) || w.tool.as_ref().and_then(|t| t.step).and_then(|id| w.part.step(id)).is_some_and(|s| match &s.does { Does::Mirror(m) => m.about == *o, Does::Split(m) => m.by == *o, Does::Plane(m) => m.from == *o, Does::Simple(m) => m.on == *o, Does::Solid(m) => m.on == *o, Does::Letters(m) => m.on == *o, _ => false }) }
+fn planes(v: &mut V<'_>, plate: &mut Plate) {
+    let (a, t) = (v.a, v.t);
+    let Some(w) = a.work() else { return };
+    for o in shown_planes(w) {
+        let Some((_, c)) = corners(w, &o) else { continue };
+        let on = is_on(w, &o) || w.hot_plane.as_ref() == Some(&o);
+        let ink = if on { t.blue } else { t.ink3 };
+        let p: Vec<Pt> = c.iter().chain([&c[0]]).map(|q| w.seen_at(*q)).collect();
+        plate.line(p.clone(), if on { 1.5 } else { 1.0 }, ink.fade(if on { 1.0 } else { 0.7 }), false);
+        // the name stands in the corner that is highest on the screen, turned to nobody
+        let i = (0..4).min_by(|a, b| p[*a].y.total_cmp(&p[*b].y)).unwrap_or(0);
+        let m = (p[0] + p[2]) * 0.5;
+        let q = m + (p[i] - m) * 0.8;
+        let name = about::plane_name(w, &o);
+        let k = v.wide(&name, small());
+        let r = plate.room;
+        let does = o.clone();
+        // a name that is half out of the view comes in whole; one that is all the way out stays there
+        let whole = |at: f32, long: f32, room: f32| if at + long > 0.0 && at < room { at.clamp(4.0, (room - long - 4.0).max(4.0)) } else { at };
+        let (x, y) = (whole(q.x - k / 2.0 - 7.0 - r.x, k + 14.0, r.w), whole(q.y - 11.0 - r.y, 22.0, r.h));
+        plate.els.push(row().abs(Some(x), Some(y), None, None).h(22.0).pad(7.0, 0.0).round(R1).fill(t.float.fade(0.86)).cursor(Cursor::Hand).click(act(move |a| a.on_plane(does.clone()))).kid(text(name, small()).ink(if on { t.blue_ink } else { t.ink2 })));
+    }
+}
+
+/// Lines of the sketches that show, and the shape that is being drawn on a face.
+fn drawn(v: &mut V<'_>, plate: &mut Plate) {
+    let (a, t) = (v.a, v.t);
+    let Some(w) = a.work() else { return };
+    let Some(b) = &w.built else { return };
+    for id in w.sketches() {
+        let Some(f) = b.flats.get(&id) else { continue };
+        let near = w.step_picked() == Some(id) || w.hot_step == Some(id);
+        let hot = w.hot.as_ref().map(|h| &h.what);
+        for (n, g) in &f.plan.every {
+            if app_doc::app_sketch::EntityId::new(*n).axis().is_some() { if !matches!(w.tool.as_ref().and_then(|t| t.slot), Some(crate::tools::Slot::Line)) { continue; } }
+            let help = !f.plan.lines.iter().any(|l| l.0 == *n);
+            let on = matches!(hot, Some(Sel::Line(k, l)) if *k == id && l == n);
+            let axis = w.tool.as_ref().and_then(|t| t.step).and_then(|s| w.part.step(s)).is_some_and(|s| matches!(&s.does, Does::Revolve(r) if r.axis == app_doc::steps::Axis::Line((id, *n))));
+            let pts: Vec<Pt> = if app_doc::app_sketch::EntityId::new(*n).axis().is_some() { let r = w.reach(); let (o, d) = g.at(0.0); vec![o - d * r, o + d * r] } else { g.trace(0.0, 1.0) }.iter().map(|p| w.seen_at(f.frame.to_world(Vec3::new(p.x, p.y, 0.0)))).collect();
+            let c = if axis || on && matches!(w.tool.as_ref().and_then(|t| t.slot), Some(crate::tools::Slot::Line | crate::tools::Slot::Way)) { t.orange } else if near || on { t.blue } else { t.ink };
+            plate.line(pts, if near || on || axis { 2.0 } else { 1.5 }, if help && !axis { c.fade(0.6) } else { c }, help);
+        }
+    }
+    let Some(tool) = &w.tool else { return };
+    if let Some(d) = &tool.drawn {
+        let at = |x: f64, y: f64| w.seen_at(d.frame.to_world(Vec3::new(x, y, 0.0)));
+        let (lo, hi) = (Vec2::new(d.a.x.min(d.b.x), d.a.y.min(d.b.y)), Vec2::new(d.a.x.max(d.b.x), d.a.y.max(d.b.y)));
+        let round = |c: Vec2, r: f64, from: f64, till: f64| -> Vec<Pt> { (0..=48).map(|i| { let a = from + (till - from) * i as f64 / 48.0; at(c.x + r * a.cos(), c.y + r * a.sin()) }).collect() };
+        use app_doc::steps::Outline::*;
+        use std::f64::consts::{FRAC_PI_2, PI};
+        let (pts, say) = match tool.shape {
+            Rect => (vec![at(lo.x, lo.y), at(hi.x, lo.y), at(hi.x, hi.y), at(lo.x, hi.y), at(lo.x, lo.y)], format!("{} × {}", fmt(hi.x - lo.x, 1), fmt(hi.y - lo.y, 1))),
+            Circle => { let r = d.a.dist(d.b); (round(d.a, r, 0.0, 2.0 * PI), format!("⌀{}", fmt(2.0 * r, 1))) }
+            Slot => { let (l, k) = (hi.x - lo.x, hi.y - lo.y); let r = l.min(k) / 2.0; let c = (lo + hi) * 0.5; let e = (l.max(k) / 2.0 - r).max(0.0); let mut p = round(Vec2::new(c.x + e, c.y), r, -FRAC_PI_2, FRAC_PI_2); p.extend(round(Vec2::new(c.x - e, c.y), r, FRAC_PI_2, 1.5 * PI)); let f = p[0]; p.push(f); (p, format!("{} × {}", fmt(l.max(k), 1), fmt(l.min(k), 1))) }
+        };
+        plate.line(pts, 2.0, t.blue, false);
+        if d.a.dist(d.b) > 1e-6 { tag(v, plate, a.at.unwrap_or(plate.room.mid()) + pt(18.0, 22.0), &say); }
+    }
+    for g in &tool.guides { plate.line(g.iter().map(|p| w.seen_at(*p)).collect(), 1.0, t.teal, true); }
+    if tool.id == "text3d" && let Some((on, q)) = &tool.ghost && let Some(f) = w.sheet_of(on).and_then(|s| s.frame(*q)) {
+        // below the letters, so that it hides none of them, but never far from the pointer
+        let p = w.seen_at(f.origin());
+        let foot = tool.ghost_ink.iter().flat_map(|i| i.iter().flatten()).map(|q| w.seen_at(*q)).filter(|q| (q.x - p.x).abs() < 60.0).map(|q| q.y - p.y).fold(10.0, f32::max);
+        tag(v, plate, p + pt(20.0, foot.min(110.0) + 14.0), &format!("{}, {}", fmt(q.x, 2), fmt(q.y, 2)));
+    }
+    if tool.id == "hole" {
+        if let Some((on, q)) = &tool.ghost && let Some(f) = w.frame(on) {
+            let last = a.tool_step().and_then(|s| if let Does::Hole(h) = &s.does { Some(h.clone()) } else { None }).unwrap_or_else(|| a.last.hole.clone());
+            let d = if last.fit == app_doc::steps::Fit::Plain { w.vals.num(&last.d).unwrap_or(8.0) } else { app_doc::tables::screw(&last.screw).map_or(4.5, |s| match last.fit { app_doc::steps::Fit::Thread => s.tap, app_doc::steps::Fit::Insert => s.insert.map_or(s.tap, |i| i.0), _ => s.clear }) };
+            let c = f.to_world(Vec3::new(q.x, q.y, 0.0));
+            let pts = (0..=40).map(|i| { let a = i as f64 / 40.0 * std::f64::consts::TAU; w.seen_at(c + f.x() * (d / 2.0 * a.cos()) + f.y() * (d / 2.0 * a.sin())) }).collect();
+            plate.line(pts, 1.5, t.orange, false);
+            tag(v, plate, w.seen_at(c) + pt(20.0, 24.0), &format!("{}, {}", fmt(q.x, 2), fmt(q.y, 2)));
+        }
+    }
+    // the edges a round or a chamfer has used up
+    if tool.step.is_some() { let c = t.blue; for l in w.picked_lines() { let p = l.iter().map(|q| w.seen_at(*q)).collect(); plate.line(p, 2.0, c, false); } }
+}
+
+/// Where several sizes stand beside each other, each has its name at a corner. The one in use is blue.
+fn names_beside(v: &mut V<'_>, plate: &mut Plate) {
+    let (a, t) = (v.a, v.t);
+    let Some(w) = a.work() else { return };
+    let Some(now) = w.part.variant.filter(|_| !w.table.beside.is_empty()) else { return };
+    let all: Vec<_> = w.boxes_beside().chain([(now, w.bounds())]).filter(|b| !b.1.is_empty()).collect();
+    for (i, b) in all {
+        let Some(name) = w.part.variants.get(i).map(|q| q.name.clone()) else { continue };
+        let p = w.seen_at(Vec3::new(b.max.x, (b.min.y + b.max.y) / 2.0, b.max.z));
+        let (k, r) = (v.wide(&name, small().weight(500)) + 16.0, plate.room);
+        let q = pt((p.x + 26.0).min(r.right() - k - 8.0).max(r.x + 8.0), (p.y - 26.0).min(r.bottom() - 34.0).max(r.y + 8.0));
+        plate.line(vec![p, q], 1.0, t.ink3, false);
+        let (fill, ink) = if i == now { (t.blue, if t.dark { t.main_ink } else { rgba(255, 255, 255, 1.0) }) } else { (t.main, t.main_ink) };
+        let e = row().abs(Some(q.x - r.x), Some(q.y - 25.0 - r.y), None, None).h(25.0).pad(8.0, 0.0).round(R1).fill(fill).kid(text(name, small().weight(500)).ink(ink));
+        plate.els.push(if i == now { e.through() } else { e.when(w.table.hot == Some(i), |e| e.ring(2.0, t.blue)).cursor(Cursor::Hand).click(act(move |a| a.use_variant(i))) });
+    }
+}
+
+/// A small dark label that says one thing.
+pub fn tag(v: &mut V<'_>, plate: &mut Plate, p: Pt, s: &str) {
+    let t = v.t;
+    let k = v.wide(s, small()) + 16.0;
+    let r = plate.room;
+    let (x, y) = (p.x.min(r.right() - k - 8.0).max(r.x + 8.0), p.y.min(r.bottom() - 34.0).max(r.y + 8.0));
+    plate.els.push(row().abs(Some(x - r.x), Some(y - r.y), None, None).h(26.0).pad(8.0, 0.0).round(R2).fill(t.main).through().kid(text(s, small().even()).ink(t.main_ink)));
+}
+
+impl App {
+    /// A click on the name of a plane.
+    pub fn on_plane(&mut self, o: On) {
+        if self.tool().is_some_and(|t| t.id == "sketch") { self.draw_on(o); }
+        else if self.tool().is_some_and(|t| t.id == "text3d" && t.step.is_none()) { self.write_on(o, Vec2::ZERO); }
+        else if self.tool().is_some() { self.give(&Sel::Plane(o)); }
+        else if let On::Plane(id) = o { self.pick(Sel::Step(id), false); }
+        else { self.pick(Sel::Plane(o), false); }
+    }
+}
+
+/// Flat shapes on the stage: planes, closed sketches, cuts. Called before the picture is made, since it lies in the scene.
+pub fn fills(w: &mut Work, t: T) {
+    let mut v: Vec<[f32; 7]> = vec![];
+    let mut top: Vec<[f32; 7]> = vec![];
+    let eye = w.eye();
+    let put = |out: &mut Vec<[f32; 7]>, p: Vec3, c: Color| { // a little towards the eye, so that it does not fight with the face it lies on
+        let q = p + (eye.at - p).normalized().unwrap_or(eye.z) * (eye.pixel(p) * 1.5);
+        out.push([q.x as f32, q.y as f32, q.z as f32, c.0[0], c.0[1], c.0[2], c.0[3]]);
+    };
+    for o in shown_planes(w) {
+        let Some((_, c)) = corners(w, &o) else { continue };
+        let hot = w.hot_plane.as_ref() == Some(&o);
+        let ink = t.blue.fade(if hot { 0.2 } else if is_on(w, &o) { 0.15 } else { 0.055 });
+        for i in [0, 1, 2, 0, 2, 3] { put(&mut v, c[i], ink); }
+    }
+    if let (Some(b), None) = (&w.built, &w.sketch) {
+        let hot = w.hot.as_ref().map(|h| h.what.clone());
+        let own = w.tool.as_ref().and_then(|x| x.step).and_then(|id| w.part.step(id)).and_then(|s| match &s.does { Does::Extrude(e) => Some((e.of, e.shapes.clone())), Does::Revolve(e) => Some((e.of, e.shapes.clone())), Does::Sweep(e) => Some((e.of, e.shapes.clone())), _ => None });
+        for id in w.sketches() {
+            let Some(f) = b.flats.get(&id) else { continue };
+            let taken: Vec<Vec<u32>> = match &own { Some((of, l)) if *of == id => if l.is_empty() { app_engine::shape::usual(&f.plan.regions).iter().map(|r| app_engine::shape::remember(r).lines).collect() } else { l.iter().map(|r| r.lines.clone()).collect() }, _ => vec![] };
+            for r in &f.plan.regions.list {
+                let me = app_engine::shape::remember(r).lines;
+                let on = taken.contains(&me);
+                let hover = matches!(&hot, Some(Sel::Shape(k, q)) if *k == id && q.lines == me) || matches!(&hot, Some(Sel::Step(k)) if *k == id);
+                let picked = w.step_picked() == Some(id) || w.hot_step == Some(id) || w.sel.iter().any(|p| matches!(&p.what, Sel::Shape(k, q) if *k == id && q.lines == me));
+                let c = t.blue.fade(if hover { 0.3 } else if on || picked { 0.2 } else { 0.09 });
+                let ring = |o: &app_doc::app_sketch::Outline| -> Vec<Vec2> { o.sides.iter().flat_map(|s| { let mut p = s.piece.trace(0.0, 1.0); p.pop(); p }).collect() };
+                let holes: Vec<Vec<Vec2>> = r.holes.iter().map(ring).collect();
+                for tri in app_stage::fill::triangles(&ring(&r.outline), &holes) { for q in tri { put(&mut v, f.frame.to_world(Vec3::new(q.x, q.y, 0.0)), c); } }
+            }
+        }
+    }
+    if let Some(s) = &w.sketch { crate::sketch::view::fills(w, s, t, &mut |p, c| put(&mut top, p, c)); }
+    // letters that are not in the part yet, as far as their side of the face is seen
+    for (l, c) in w.inks(t) { for k in l.iter().filter(|k| (k[1] - k[0]).cross(k[2] - k[0]).dot(eye.at - k[0]) > 0.0) { for p in k { put(&mut top, *p, c); } } }
+    w.scene.tris = vec![Tris { v, top: false }, Tris { v: top, top: true }];
+}
+
+// ---- what goes wrong, right where it happens ----
+
+fn trouble(v: &mut V<'_>, plate: &mut Plate) {
+    let (a, t) = (v.a, v.t);
+    let Some(w) = a.work() else { return };
+    if w.have != w.no || a.live.is_some() || a.held.is_some() { return; }
+    let Some(b) = &w.built else { return };
+    let own = w.tool.as_ref().and_then(|t| t.step);
+    let one = if let Some(id) = own { b.step(id) } else if let Some(id) = w.step_picked() { b.step(id) } else { b.steps.iter().find(|s| matches!(s.is, Is::Fails(_))) };
+    let Some(one) = one else { return };
+    let Is::Fails(f) = &one.is else { return };
+    if own.is_some() && w.part.step(one.id).is_some_and(|s| crate::tools::blank(&s.does)) { return; }
+    let Some(at) = f.at else { return };
+    let p = w.seen_at(at);
+    if !plate.room.has(p) { return; }
+    let name = w.part.step(one.id).map_or(String::new(), |s| s.name.clone());
+    let fixes = w.mends.get(&one.id).cloned().unwrap_or_default();
+    let q = p + pt(40.0, -44.0);
+    let r = plate.room;
+    let k = 300.0f32;
+    let x = q.x.min(r.right() - k - 130.0).max(r.x + 12.0);
+    plate.inks.push(Ink::Dot(p, 4.0, t.red));
+    plate.line(vec![p, pt(x.max(p.x.min(x + k)), q.y)], 1.25, t.red, false);
+    let id = one.id;
+    let e = col().abs(Some(x - r.x), None, None, Some(r.bottom() - q.y - 8.0)).max_w(k).pad(12.0, 9.0).gap(8.0).round(R2).floats(t).ring(1.0, t.red.fade(0.6)).solid()
+        .kid(marked(&format!("**{name}:** {}", f.why), size(14.0), t.ink, t.red))
+        .maybe((!fixes.is_empty()).then(|| row().wrap().gap(6.0).kids(fixes.iter().take(3).map(|f| { let g = f.clone(); chip(t, None, &f.say, act(move |a| a.mend(&g))) }))));
+    let e = if own.is_none() { e.click(act(move |a| a.pick(Sel::Step(id), false))).no_focus() } else { e };
+    plate.els.push(e);
+}
+
+fn measure(v: &mut V<'_>, plate: &mut Plate) {
+    let (a, t) = (v.a, v.t);
+    let Some(w) = a.work() else { return };
+    let Some(r) = a.reading() else { return };
+    if r.a.dist(r.b) > 1e-6 { let (p, q) = (w.seen_at(r.a), w.seen_at(r.b)); plate.line(vec![p, q], 1.5, t.orange, false); plate.inks.push(Ink::Dot(p, 3.0, t.blue)); plate.inks.push(Ink::Dot(q, 3.0, t.orange)); }
+    let m = (w.seen_at(r.a) + w.seen_at(r.b)) * 0.5;
+    tag(v, plate, m + pt(12.0, 10.0), &format!("{} {}", fmt(r.value, 3), r.unit).replace(" °", "°"));
+}
+
+/// The frame of an open cut, and the thinnest place in it.
+fn opened(v: &mut V<'_>, plate: &mut Plate) {
+    let t = v.t;
+    let Some(w) = v.a.work() else { return };
+    if !w.cut.open || w.tool.as_ref().is_none_or(|t| t.id != "section") { return; }
+    let (c, _) = w.cut_frame();
+    plate.line([c[0], c[1], c[2], c[3], c[0]].map(|p| w.seen_at(p)).to_vec(), 1.25, t.blue, true);
+    if let Some(thin) = w.sliced.as_ref().and_then(|s| s.thin) { plate.marks(v, vec![Mark::Told { a: thin.a, b: thin.b, words: fmt(thin.t, 2) }]); }
+}
+
+// ---- the small menu beside a click ----
+
+fn pick_menu(v: &mut V<'_>, plate: &Plate) -> Option<El> {
+    let (a, t) = (v.a, v.t);
+    let w = a.work()?;
+    if w.tool.is_some() || w.flight.is_some() || a.grab.is_some_and(|g| g.moved) || a.held.is_some() || a.live.is_some() || a.ring.is_some() { return None; }
+    let Picked { what, at } = w.one()?;
+    let at = (*at)?;
+    let tool = |id: &'static str| { let q = crate::table::tool(id); ib_of(t, q.icon, 32.0, 20.0, false, act(move |a| a.start(id))).tip(q.name, q.key(), q.say) };
+    let n = a.big();
+    let mut head = row().gap(6.0).pads(0.0, 4.0, 0.0, 8.0);
+    let mut wide = 0.0;
+    match what {
+        Sel::Face(f) => { let d = about::drive(w, f)?; let name = d.say.clone(); wide += v.wide(&name, small()) + 76.0; let (n, _) = n.clone()?; head = head.kid(text(name, small()).ink(t.ink2)).kid(a.num(n, "menu", How::Plain)); }
+        Sel::Edge(e) => { let l = about::edge_info(w, e)?.len; let s = format!("{} mm long", fmt(l, 2)); wide += v.wide(&s, small()) + 20.0; head = head.kid(text(s, small()).ink(t.ink2)); }
+        _ => return None,
+    }
+    let list: Vec<El> = match what {
+        Sel::Face(f) => if w.is_flat(f) { vec![tool("sketch"), tool("extrude"), tool("hole"), tool("round")] } else if w.round_of(f).is_some() { vec![tool("thread"), tool("round"), tool("chamfer"), tool("measure")] } else { vec![tool("round"), tool("chamfer"), tool("measure")] },
+        _ => vec![tool("round"), tool("chamfer"), tool("measure")],
+    };
+    wide += list.len() as f32 * 34.0 + 34.0 + 22.0;
+    let p = w.seen_at(at);
+    let r = plate.room;
+    if !r.has(p) { return None; }
+    let b = beside(r, p, wide, n.is_some(), plate.boxes());
+    Some(row().abs(Some(b.x), Some(b.y), None, None).h(b.h).pad(3.0, 3.0).gap(2.0).round(10.0).floats(t).solid().kid(head).kid(row().size(1.0, 22.0).margin(0.0, 3.0, 0.0, 3.0).fill(t.line)).kids(list)
+        .kid(ib_of(t, "more", 32.0, 20.0, false, act(|a| { let p = a.at.unwrap_or(a.stage().mid()); a.ring = Some(p); })).tip("More tools", "Space", "")))
+}
+
+/// Where the small menu stands: to the right of the click and below it, or to the left if there is no room.
+/// Never over a number: below it, or above if that would leave the stage.
+fn beside(room: Rect, p: Pt, wide: f32, arrow: bool, taken: &[Rect]) -> Rect {
+    const HIGH: f32 = 38.0;
+    let (lo, up) = (room.x + 8.0, room.y + 8.0);
+    let (hi, low) = ((room.right() - wide - 8.0).max(lo), (room.bottom() - HIGH - 8.0).max(up));
+    let (right, left) = (p.x + if arrow { 48.0 } else { 30.0 }, p.x - 30.0 - wide);
+    let x = if right > hi && left >= lo { left } else { right.clamp(lo, hi) };
+    let first = (p.y + 40.0).clamp(up, low);
+    let mut near: Vec<(f32, f32)> = taken.iter().filter(|b| b.right() > x - 4.0 && b.x < x + wide + 4.0).map(|b| (b.y, b.bottom())).collect();
+    near.sort_by(|a, b| a.0.total_cmp(&b.0));
+    let over = |y: f32, b: &(f32, f32)| y < b.1 + 6.0 && y + HIGH > b.0 - 6.0;
+    let mut y = first;
+    for b in &near { if over(y, b) { y = b.1 + 8.0; } }
+    if y > low {
+        y = first;
+        for b in near.iter().rev() { if over(y, b) { y = b.0 - 8.0 - HIGH; } }
+    }
+    rect(x, y.clamp(up, low), wide, HIGH)
+}
+
+// ---- the view cube ----
+
+const FACES: [(&str, Vec3, Vec3, Vec3); 6] = {
+    const fn v(x: f64, y: f64, z: f64) -> Vec3 { Vec3 { x, y, z } }
+    [("Top", v(0.0, 0.0, 1.0), v(1.0, 0.0, 0.0), v(0.0, 1.0, 0.0)), ("Bottom", v(0.0, 0.0, -1.0), v(1.0, 0.0, 0.0), v(0.0, -1.0, 0.0)), ("Front", v(0.0, -1.0, 0.0), v(1.0, 0.0, 0.0), v(0.0, 0.0, 1.0)), ("Back", v(0.0, 1.0, 0.0), v(-1.0, 0.0, 0.0), v(0.0, 0.0, 1.0)), ("Right", v(1.0, 0.0, 0.0), v(0.0, 1.0, 0.0), v(0.0, 0.0, 1.0)), ("Left", v(-1.0, 0.0, 0.0), v(0.0, -1.0, 0.0), v(0.0, 0.0, 1.0))]
+};
+/// The field of the cube at a place: which face and where on it, from −1 to 1.
+fn field_at(w: &Work, m: Pt, p: Pt) -> Option<(usize, i32, i32)> {
+    let e = w.eye();
+    let q = p - m;
+    let (sx, sy) = (q.x as f64 / 25.0, -q.y as f64 / 25.0);
+    FACES.iter().enumerate().filter(|(_, f)| f.1.dot(e.z) > 0.02).find_map(|(i, f)| {
+        // the ray through the place meets the face
+        let k = (1.0 - (e.x * sx + e.y * sy).dot(f.1)) / e.z.dot(f.1);
+        let h = e.x * sx + e.y * sy + e.z * k;
+        let (a, b) = (h.dot(f.2), h.dot(f.3));
+        let cell = |v: f64| if v < -0.64 { -1 } else if v > 0.64 { 1 } else { 0 };
+        (a.abs() <= 1.0 && b.abs() <= 1.0).then(|| (i, cell(a), cell(b)))
+    })
+}
+fn along((i, a, b): (usize, i32, i32)) -> Vec3 { let f = &FACES[i]; f.1 + f.2 * a as f64 + f.3 * b as f64 }
+
+fn cube_box(v: &mut V<'_>) -> El {
+    let (a, t) = (v.a, v.t);
+    let Some(w) = a.work() else { return row() };
+    let e = w.eye();
+    let (x, y, z) = (e.x, e.y, e.z);
+    let r = a.stage();
+    let m = pt(r.right() - 12.0 - 46.0, r.y + 10.0 + 46.0);
+    let hot = a.at.filter(|p| rect(m.x - 46.0, m.y - 46.0, 92.0, 92.0).has(*p)).and_then(|p| field_at(w, m, p)).filter(|_| a.grab.is_none());
+    let letters = crate::letter::all();
+    let paint = draw(move |b, n| {
+        let c = n.r.mid();
+        let see = |p: Vec3| pt(c.x + (p.dot(x) * 25.0) as f32, c.y - (p.dot(y) * 25.0) as f32);
+        // the shadow it stands in
+        b.shadow(rect(c.x - 24.0, c.y + 14.0, 48.0, 16.0), 8.0, pt(0.0, 6.0), 16.0, rgba(0, 0, 0, if t.dark { 0.4 } else { 0.14 }));
+        for (i, (name, n3, u, up)) in FACES.iter().enumerate() {
+            let facing = n3.dot(z);
+            if facing <= 0.02 { continue; }
+            let bright = 0.86 + 0.14 * (0.5 * n3.z + 0.5 * facing).max(0.0) as f32;
+            let base = if t.dark { 0.30 } else { 1.0 };
+            let k = if t.dark { base * (0.7 + 0.55 * (bright - 0.86) / 0.14) } else { bright };
+            let col = Color([k, k, k * if t.dark { 1.04 } else { 0.998 }, 1.0]);
+            let at = |s: f64, r: f64| see(*n3 + *u * s + *up * r);
+            b.slab(at(-1.0, -1.0), at(1.0, -1.0), at(-1.0, 1.0), col);
+            if let Some((j, p, q)) = hot && j == i {
+                let span = |k: i32| match k { -1 => (-1.0, -0.64), 1 => (0.64, 1.0), _ => (-0.64, 0.64) };
+                let ((s0, s1), (r0, r1)) = (span(p), span(q));
+                b.slab(at(s0, r0), at(s1, r0), at(s0, r1), t.blue.fade(0.34));
+            }
+            let edge = [at(-1.0, -1.0), at(1.0, -1.0), at(1.0, 1.0), at(-1.0, 1.0), at(-1.0, -1.0)];
+            b.lines(&edge, 1.0, t.line);
+            // the name lies on the face and turns with it
+            let set = |s: &str| { let (rows, wide) = letters.lines(s); (rows, wide, 0.044 * (8.6 / wide.max(8.6) * 4.6).min(1.0) as f64) };
+            let (mut rows, mut wide, mut k) = set(name);
+            // on a side seen from its edge the letters are set wider and with thinner strokes, or they run into each other.
+            // Where even that leaves no room for them the first one stands for all
+            let (a, h) = ((u.dot(x), u.dot(y)), (up.dot(x), up.dot(y)));
+            let tall = h.0.hypot(h.1).max(0.05);
+            let broad = (a.0 * h.1 - a.1 * h.0).abs() / tall;
+            let slim = broad / tall;
+            let room = |k: f64, wide: f32| (1.0 / slim.max(0.05)).min(1.6 / (k * wide as f64)).max(1.0);
+            let mut apart = room(k, wide);
+            if broad * 25.0 * k * wide as f64 * apart * (b.scale() as f64) < 4.7 * name.len() as f64 { (rows, wide, k) = set(&name[..1]); apart = room(k, wide).min(1.8); }
+            let thick = (slim * apart * 1.25).clamp(0.72, 1.0) as f32 * 1.2;
+            for l in rows { let pts: Vec<Pt> = l.iter().map(|p| at((p[0] - wide / 2.0) as f64 * k * apart, (5.0 - p[1]) as f64 * k)).collect(); b.lines(&pts, thick, t.ink2.fade((facing as f32 * 2.4).min(1.0))); }
+        }
+    }).cover().through();
+    let say = hot.map(|h| { let d = along(h); let n = [d.x, d.y, d.z].iter().filter(|v| v.abs() > 0.5).count(); if n == 1 { format!("Look at the {}", FACES[h.0].0.to_lowercase()) } else if n == 2 { "Look along this edge".into() } else { "Look from this corner".to_string() } }).unwrap_or_else(|| "Drag to turn, click a side to look at it".into());
+    row().abs(Some(m.x - 46.0 - r.x), Some(m.y - 46.0 - r.y), None, None).size(92.0, 92.0).id("cube").cursor(if hot.is_some() { Cursor::Hand } else { Cursor::Grab }).kid(paint).tip(say, "", "")
+        .raw(move |q, _| Some(act(move |a| a.on_cube(q, m))))
+}
+
+impl App {
+    pub fn on_cube(&mut self, r: app_ui::el::Raw, m: Pt) {
+        use app_ui::el::Raw;
+        match r {
+            Raw::Move(p, _) => self.at = Some(p),
+            Raw::Leave => self.at = None,
+            Raw::Drag(d) if d.moved => { let Some(w) = self.work_mut() else { return }; let c = w.scene.cam.t; w.flight = None; w.scene.cam.orbit(d.by.x as f64 * 1.5, d.by.y as f64 * 1.5, c); w.own_view = false; w.moved = true; }
+            Raw::Up(d) if !d.moved => { let Some(h) = self.work().and_then(|w| field_at(w, m, d.at)) else { return }; self.look_along(along(h)); }
+            Raw::Wheel(..) => self.on_stage(r),
+            _ => self.still = true,
+        }
+    }
+}
+
+/// Whole part, looks, section: below the cube.
+fn view_tools(v: &mut V<'_>) -> El {
+    let (a, t) = (v.a, v.t);
+    let Some(w) = a.work() else { return row() };
+    let b = |ic: &'static str, on: bool, does: Act| ib_of(t, ic, 32.0, 19.0, on, does).h(31.0);
+    let odd = w.scene.mode != Mode::Normal || !w.scene.edges || !w.scene.floor;
+    col().abs(None, Some(110.0), Some(39.0), None).pad(3.0, 3.0).round(9.0).fill(t.float.fade(0.78)).ring(0.5, t.line).solid()
+        .kid(b("fit", false, act(|a| a.see_all())).tip("Fit to window", "F6", ""))
+        .kid(b("look", odd, act(|a| a.looks_menu(app_ui::el::key("looks")))).id("looks").tip("How it looks", "", "See through, stripes, edges, shadow"))
+        .kid(b("section", w.cut.open, act(|a| a.start("section"))).tip("Section", "X", "Cut the view open"))
+        .maybe((w.tool.is_none() && w.sketch.is_none() && !w.shown.is_empty()).then(|| b("image", false, act(|a| a.open_picture())).id("view-picture").tip("Picture", "", "Real light and real surfaces, for a page or a shop")))
+}
+impl App {
+    pub fn looks_menu(&mut self, k: u64) {
+        let Some(w) = self.work() else { return };
+        let (m, e, f, deep) = (w.scene.mode, w.scene.edges, w.scene.floor, w.scene.cam.fov > DEEP * 0.5);
+        let mode = |name: &str, q: Mode| entry(None, name, act(move |a| if let Some(w) = a.work_mut() { w.scene.mode = q; w.moved = true; })).on(m == q);
+        let l = vec![mode("Solid", Mode::Normal), mode("See through", Mode::Glass), mode("Zebra stripes", Mode::Stripes).hint("Show whether faces join smoothly"), mode("Draft angle", Mode::Draft).hint("Which faces come out of a mould"), divider(),
+            entry(None, "Edges", act(|a| if let Some(w) = a.work_mut() { w.scene.edges = !w.scene.edges; w.moved = true; })).on(e), entry(None, "Ground shadow", act(|a| if let Some(w) = a.work_mut() { w.scene.floor = !w.scene.floor; w.moved = true; })).on(f),
+            entry(None, "Perspective", act(move |a| { let (now, ms) = (a.clock, if a.calm() { 0.0 } else { 420.0 }); if let Some(w) = a.work_mut() { let c = w.scene.cam; let to = w.best(c.yaw, c.pitch, if deep { app_stage::cam::FLAT } else { DEEP }); w.fly(to, now, ms); } })).on(deep)];
+        self.open_menu(To::Key(k), Side::Before, l);
+    }
+}
+
+// ---- when there is nothing yet, and when it takes longer ----
+
+fn begin(v: &mut V<'_>) -> Option<El> {
+    let (a, t) = (v.a, v.t);
+    let w = a.work()?;
+    if w.planes.is_empty() { return None; }
+    Some(row().abs(Some(0.0), None, Some(0.0), Some(58.0)).justify(Put::Center).through().kid(text("Click a plane to draw on it", body()).ink(t.ink2)))
+}
+fn building(v: &mut V<'_>) -> Option<El> {
+    let (a, t) = (v.a, v.t);
+    let w = a.work()?;
+    let id = a.worker.at();
+    let i = w.part.index(id)?;
+    let n = w.part.now.max(1);
+    let share = (i as f32 / n as f32).clamp(0.0, 1.0);
+    let name = w.part.step(id)?.name.clone();
+    Some(col().abs(Some(16.0), None, None, Some(16.0)).w(240.0).pad(12.0, 9.0).gap(7.0).round(R2).floats(t).through()
+        .kid(row().justify(Put::Between).gap(10.0).kid(line(format!("Building {name}"), size(14.0), t.ink)).kid(text(format!("{} of {n}", i + 1), size(14.0).even()).ink(t.ink3)))
+        .kid(draw(move |b, k| { b.fill(k.r, 2.0, t.well); b.fill(rect(k.r.x, k.r.y, (k.r.w * share).max(4.0), k.r.h), 2.0, t.blue); }).h(4.0)))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_small_menu_hides_no_number() {
+        let room = rect(272.0, 102.0, 1000.0, 800.0);
+        let at = |p: Pt, taken: &[Rect]| beside(room, p, 280.0, true, taken);
+        // free: to the right and below
+        assert_eq!(at(pt(600.0, 400.0), &[]), rect(648.0, 440.0, 280.0, 38.0));
+        // no room at the right: to the left
+        assert_eq!(at(pt(1100.0, 400.0), &[]).x, 1100.0 - 30.0 - 280.0);
+        // a number is in the way: below it
+        let n = rect(700.0, 450.0, 40.0, 22.0);
+        assert_eq!(at(pt(600.0, 400.0), &[n]).y, n.bottom() + 8.0);
+        // and above it at the lower end of the stage
+        let n = rect(700.0, 850.0, 40.0, 22.0);
+        let b = at(pt(600.0, 830.0), &[n]);
+        assert!(b.bottom() < n.y && b.y > room.y);
+        // two of them, one below the other
+        let two = [rect(700.0, 480.0, 40.0, 22.0), rect(700.0, 445.0, 40.0, 22.0)];
+        assert_eq!(at(pt(600.0, 400.0), &two).y, 510.0);
+    }
+}

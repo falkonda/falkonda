@@ -1,0 +1,25 @@
+[package]
+name = "app-picture"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+description = "A part in real light: what can be chosen for a picture, and the scene that the renderer gets for it."
+
+[lints]
+workspace = true
+
+[dependencies]
+app-doc = { path = "../app-doc" }
+kern-math.workspace = true
+# writes films: Rust only, without `unsafe` (its feature `asm` stays off)
+rusty_h264-encoder = { version = "=1.0.0", default-features = false, features = ["std"] }
+rusty_h264-common = { version = "=1.0.0", default-features = false }
+miniz_oxide = "0.8"
+# reads photos
+render-scene = { path = "../../renderer/crates/render-scene" }
+render-studio = { path = "../../renderer/crates/render-studio" }
+
+[dev-dependencies]
+rusty_h264-decoder = { version = "=1.0.0", default-features = false, features = ["std"] }
+png = "0.18"

@@ -1,0 +1,659 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: setup <setup@localhost>
+Date: Sun, 27 Dec 2026 15:38:37 +0000
+Subject: [PATCH 25/26] fillet: blends without curvature at their contacts meet
+ in one patch at any angles and sizes
+
+Where the contact lines of three blends do not cross at one distance along each edge, the blends end
+on curves that run along each other's contact lines, and a polynomial patch goes on from all three up
+to second order.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ crates/occt-fillet/src/chfi3d/mod.rs          |   1 +
+ crates/occt-fillet/src/chfi3d/section_body.rs |  52 ++--
+ .../occt-fillet/src/chfi3d/section_corner.rs  |  61 +++--
+ .../occt-fillet/src/chfi3d/section_uneven.rs  | 244 ++++++++++++++++++
+ crates/occt-fillet/tests/section_blends.rs    | 109 +++++++-
+ docs/STATUS.md                                |   6 +-
+ 6 files changed, 433 insertions(+), 40 deletions(-)
+ create mode 100644 crates/occt-fillet/src/chfi3d/section_uneven.rs
+
+diff --git a/crates/occt-fillet/src/chfi3d/mod.rs b/crates/occt-fillet/src/chfi3d/mod.rs
+index 99ae4f3..ed70d92 100644
+--- a/crates/occt-fillet/src/chfi3d/mod.rs
++++ b/crates/occt-fillet/src/chfi3d/mod.rs
+@@ -32,6 +32,7 @@ pub(crate) mod rolling_ball;
+ pub(crate) mod section_body;
+ pub(crate) mod section_corner;
+ pub(crate) mod section_rim;
++mod section_uneven;
+ pub mod solid_builder;
+ pub(crate) mod sphere_grid;
+ pub(crate) mod spline_blends;
+diff --git a/crates/occt-fillet/src/chfi3d/section_body.rs b/crates/occt-fillet/src/chfi3d/section_body.rs
+index 0c86c24..703fcd9 100644
+--- a/crates/occt-fillet/src/chfi3d/section_body.rs
++++ b/crates/occt-fillet/src/chfi3d/section_body.rs
+@@ -29,6 +29,7 @@ use occt_topo::{
+ 
+ use super::blend_section::SectionNet;
+ use super::corner_network::check_loops;
++use super::section_uneven::{self, Way};
+ use super::section_corner::{
+     all, edge_on, exchange, line2, on_strip, patch, section_curve, Arm, Frame,
+ };
+@@ -324,8 +325,7 @@ pub(crate) fn build(shape: &Shape, blends: &[Blend]) -> Result<Option<Built>> {
+     }
+     let mut patches = Vec::new();
+     for c in corners {
+-        let net = placed[c.arms[0]].net;
+-        let f = patch(&c.frame, net, &c.sections, &c.tip)?;
++        let f = patch(c.surface, &c.sections, &c.tip)?;
+         // The patch goes along its side at the first blend backward, so the blend has to go forward.
+         let p = &placed[c.arms[0]];
+         let Some(fwd) = goes_forward(p, &c.sections[0]) else {
+@@ -474,7 +474,7 @@ fn end_on_face(solid: &Solid, p: &mut Placed, v: &Vertex, made: &mut Made) -> Re
+ 
+ struct Corner {
+     v: Vertex,
+-    frame: Frame,
++    surface: Surface,
+     arms: [usize; 3],
+     sections: [Edge; 3],
+     tip: Vertex,
+@@ -491,12 +491,14 @@ fn end_in_corner(
+     let bb = BRepBuilder;
+     let net = placed[arms[0]].net.clone();
+     let mut three = Vec::with_capacity(3);
++    let mut even = true;
+     for i in arms {
+         let p = &placed[i];
+         let (a, b) = (p.reach[0].magnitude(), p.reach[1].magnitude());
+-        if (a - b).abs() > TOL || !p.net.close_to(&net) {
++        if !p.net.close_to(&net) {
+             return Ok(None);
+         }
++        even &= (a - b).abs() <= TOL;
+         let Some(along) = solid.away(p.side, v) else {
+             return Ok(None);
+         };
+@@ -512,8 +514,31 @@ fn end_in_corner(
+     let Ok(three) = <[Arm; 3]>::try_from(three) else {
+         return Ok(None);
+     };
+-    let Some(frame) = Frame::new(brep_tool::pnt(v), &three) else {
+-        return Ok(None);
++    let at = brep_tool::pnt(v);
++    // Where the contact lines cross at one distance along each edge, the ends are flat.
++    let (points, curves, surface) = if let Some(fr) = Frame::new(at, &three).filter(|_| even) {
++        let mut curves = Vec::with_capacity(3);
++        for (i, j, k, _, _) in super::section_corner::SIDES {
++            curves.push(section_curve(&net, &fr.v.translated(&fr.e[i]), &fr.e[j], &fr.e[k])?);
++        }
++        let points = [0, 1, 2].map(|k| fr.at([0, 1, 2].map(|n| if n == k { 0.0 } else { 1.0 })));
++        (points, curves, super::section_corner::even(&fr, &net)?)
++    } else {
++        let mut ways = Vec::with_capacity(3);
++        for i in 0..3 {
++            let p = &placed[arms[i]];
++            let mut reach = [Vec3::new(0.0, 0.0, 0.0); 3];
++            for j in (0..3).filter(|j| *j != i) {
++                let Some(n) = p.faces.iter().position(|f| placed[arms[j]].faces.contains(f)) else {
++                    return Ok(None);
++                };
++                reach[j] = p.reach[n];
++            }
++            ways.push(Way { along: three[i].along, reach });
++        }
++        let Ok(ways) = <[Way; 3]>::try_from(ways) else { return Ok(None) };
++        let Some(c) = section_uneven::corner(at, &ways, &net)? else { return Ok(None) };
++        (c.contact, c.ends.to_vec(), c.patch)
+     };
+     // The contact point on the face without edge k.
+     let mut contact = Vec::with_capacity(3);
+@@ -529,21 +554,12 @@ fn end_in_corner(
+         if !inner(p, &three[j].along) || !inner(q, &three[i].along) {
+             return Ok(None);
+         }
+-        let at = bb.make_vertex(
+-            &frame.at([0, 1, 2].map(|n| if n == k { 0.0 } else { 1.0 })),
+-            TOL,
+-        );
++        let at = bb.make_vertex(&points[k], TOL);
+         made.contact.push((v.clone(), *f, at.clone()));
+         contact.push(at);
+     }
+     let mut sections = Vec::with_capacity(3);
+-    for (i, j, k, from, to) in super::section_corner::SIDES {
+-        let c = section_curve(
+-            &net,
+-            &frame.v.translated(&frame.e[i]),
+-            &frame.e[j],
+-            &frame.e[k],
+-        )?;
++    for ((i, _, _, from, to), c) in super::section_corner::SIDES.into_iter().zip(curves) {
+         let e = edge_on(Curve::Bezier(c), (0.0, 1.0), &contact[from], &contact[to])?;
+         let p = &mut placed[arms[i]];
+         let starts = made
+@@ -558,7 +574,7 @@ fn end_in_corner(
+     };
+     Ok(Some(Corner {
+         v: v.clone(),
+-        frame,
++        surface,
+         arms,
+         sections,
+         tip: contact[2].clone(),
+diff --git a/crates/occt-fillet/src/chfi3d/section_corner.rs b/crates/occt-fillet/src/chfi3d/section_corner.rs
+index 4d20ff9..4640321 100644
+--- a/crates/occt-fillet/src/chfi3d/section_corner.rs
++++ b/crates/occt-fillet/src/chfi3d/section_corner.rs
+@@ -26,7 +26,8 @@
+ //!
+ //! The map from `X` to space is affine, so the edges need not be square to each other, but on each
+ //! face the contact lines of its two edges have to cross at one distance `a` along each edge.
+-//! Corners that do not allow that, and all with something else in the way, keep their creases.
++//! Where they do not, [`super::section_uneven`] does it for sections without curvature at their contacts.
++//! Other corners, and all with something else in the way, keep their creases.
+ 
+ use std::sync::Arc;
+ 
+@@ -170,7 +171,7 @@ pub(crate) fn round(shape: &Shape, v: Pnt, arms: &[Arm; 3]) -> Result<Option<Rou
+         _ => return Err(Error::NotDone("a corner's blends do not lie around it")),
+     };
+     let ends: [Edge; 3] = ends.try_into().map_err(|_| Error::NotDone("three ends"))?;
+-    let patch = patch(&fr, net, &ends, vertex(2))?.as_shape().oriented(out);
++    let patch = patch(even(&fr, net)?, &ends, vertex(2))?.as_shape().oriented(out);
+ 
+     let more = [(patch.clone(), changed[0].0.clone())];
+     let Some(shape) = exchange(shape, &changed, &more)? else {
+@@ -183,16 +184,8 @@ pub(crate) fn round(shape: &Shape, v: Pnt, arms: &[Arm; 3]) -> Result<Option<Rou
+     }))
+ }
+ 
+-/// The patch itself, forward. `ends` are the sections at the ends of the three blends: on edge 0 and
+-/// on edge 1 from the contact point `tip` on the face without edge 2, on edge 2 from the one on the
+-/// face without edge 1.
+-pub(super) fn patch(
+-    fr: &Frame,
+-    net: &SectionNet,
+-    ends: &[Edge; 3],
+-    at_tip: &Vertex,
+-) -> Result<Face> {
+-    let bb = BRepBuilder;
++/// The surface of the patch at an even corner.
++pub(super) fn even(fr: &Frame, net: &SectionNet) -> Result<Surface> {
+     let n = net.poles.len();
+     let mut poles = Vec::with_capacity(n * n);
+     let mut weights = Vec::with_capacity(n * n);
+@@ -204,11 +197,22 @@ pub(super) fn patch(
+             weights.push(net.weights.as_ref().map_or(1.0, |w| w[i] * w[j]));
+         }
+     }
+-    let surf = match net.weights {
++    Ok(Surface::Bezier(match net.weights {
+         Some(_) => BezierSurface::new_rational(&poles, &weights, n)?,
+         None => BezierSurface::new(&poles, n)?,
+-    };
+-    let patch = bb.make_face(Some(Arc::new(Surface::Bezier(surf))), TOL);
++    }))
++}
++
++/// The patch itself, forward. `ends` are the sections at the ends of the three blends: on edge 0 and
++/// on edge 1 from the contact point `tip` on the face without edge 2, on edge 2 from the one on the
++/// face without edge 1.
++pub(super) fn patch(
++    surf: Surface,
++    ends: &[Edge; 3],
++    at_tip: &Vertex,
++) -> Result<Face> {
++    let bb = BRepBuilder;
++    let patch = bb.make_face(Some(Arc::new(surf)), TOL);
+     // Where `v = 0` the side is one point.
+     let tip = bb.make_edge(None, TOL);
+     bb.degenerated(&tip, true)?;
+@@ -401,10 +405,13 @@ pub(super) fn on_strip(c: &BezierCurve, f: &Face) -> Result<Option<HCurve2d>> {
+         return Ok(None);
+     };
+     let n = c.poles().len();
+-    if !loc.is_identity() || q.poles().len() != n {
++    if !loc.is_identity() {
+         return Ok(None);
+     }
+     let d = Vec3::from_dir(ex.direction());
++    if q.poles().len() != n {
++        return bent_on_strip(c, &s, q, &d);
++    }
+     for turned in [false, true] {
+         let own = |m: usize| if turned { n - 1 - m } else { m };
+         let gap = |m: usize| Vec3::from_points(&q.poles()[own(m)], &c.poles()[m]);
+@@ -432,6 +439,28 @@ pub(super) fn on_strip(c: &BezierCurve, f: &Face) -> Result<Option<HCurve2d>> {
+     Ok(None)
+ }
+ 
++/// The same for an end that is not flat, with the section's parameter.
++fn bent_on_strip(c: &BezierCurve, s: &Surface, section: &BezierCurve, d: &Vec3) -> Result<Option<HCurve2d>> {
++    let n = c.poles().len();
++    // The section lies square to the direction, so any of its points will do.
++    let v = |p: &Pnt| Vec3::from_points(&section.poles()[0], p).dot(d);
++    for turned in [false, true] {
++        let u = |m: usize| (if turned { n - 1 - m } else { m }) as f64 / (n - 1) as f64;
++        let poles = c.poles().iter().enumerate().map(|(m, p)| Pnt2d::new(u(m), v(p))).collect();
++        let pc = Curve2d::Bezier(BezierCurve2d::new(poles)?);
++        let mut off = 0.0f64;
++        for i in 0..=32 {
++            let t = f64::from(i) / 32.0;
++            let uv = pc.value(t)?;
++            off = off.max(s.value(uv.x(), uv.y())?.distance(&c.value(t)?));
++        }
++        if off <= TOL {
++            return Ok(Some(Arc::new(pc)));
++        }
++    }
++    Ok(None)
++}
++
+ /// The blend's face with its end section `new`, which starts at `from`, in place of the two creases,
+ /// and whether the face goes along it forward, seen in the solid.
+ fn shorten(
+diff --git a/crates/occt-fillet/src/chfi3d/section_uneven.rs b/crates/occt-fillet/src/chfi3d/section_uneven.rs
+new file mode 100644
+index 0000000..64d433a
+--- /dev/null
++++ b/crates/occt-fillet/src/chfi3d/section_uneven.rs
+@@ -0,0 +1,244 @@
++// Copyright (c) 2026 occt-rs contributors
++//
++// This file is part of occt-rs.
++//
++// SPDX-License-Identifier: LGPL-2.1-only WITH OCCT-exception-1.0
++
++//! The patch where three blends with a section of their own meet at any angles and in any sizes.
++//!
++//! [`super::section_corner`] needs contact lines that cross at one distance along each edge. Here each
++//! blend ends on a curve instead that is not flat: with the section `(a, b)`, its blend on edge `i` is
++//!
++//! ```text
++//! B(s, o) = V + o·e + a(s)·x + b(s)·y
++//! ```
++//!
++//! and it ends at `o = o(s)`. Near each of its two contact points the end runs along the contact line
++//! of the blend it meets there, to third order. So near a contact point all is as at an even corner:
++//! both blends leave the flat face with the third power of the distance, and what one side asks of the
++//! patch up to second order does not contradict what the other does.
++//!
++//! Each blend goes on into the corner as `B(s, o(s) − r)`, where `r` grows the way the end of the blend
++//! beside it goes. The patch agrees with all three up to second order: the ones at `u = 0` and `u = 1`
++//! are mixed with weights that are flat at both sides, and Hermite polynomials correct the result along
++//! `v = 1`. Everything is a polynomial, so nothing is fitted. At `v = 0` the patch is one point, where
++//! it leaves the face with the third power of the distance too.
++//!
++//! This is for sections without curvature at their contacts, such as `BlendSection::Curvature`.
++
++use occt_geom::{BezierCurve, BezierSurface, GeomSurface, Surface};
++use occt_gp::{Pnt, Vec3};
++
++use super::blend_section::SectionNet;
++use super::section_corner::SIDES;
++use crate::error::Result;
++
++/// One of the three blends.
++pub(super) struct Way {
++    /// From the corner along the edge, of length 1.
++    pub along: Vec3,
++    /// Into the faces with each of the other two edges, square to the edge and as long as the setback.
++    pub reach: [Vec3; 3],
++}
++
++pub(super) struct Uneven {
++    /// The contact point on the face without each edge.
++    pub contact: [Pnt; 3],
++    /// The ends of the blends, as in [`SIDES`].
++    pub ends: [BezierCurve; 3],
++    pub patch: Surface,
++}
++
++/// A polynomial by its coefficients, the constant first.
++#[derive(Clone, Debug)]
++struct Poly(Vec<f64>);
++
++impl Poly {
++    fn from_bernstein(p: &[f64]) -> Poly {
++        let n = p.len() - 1;
++        let mut d = p.to_vec();
++        let mut c = Vec::with_capacity(n + 1);
++        for k in 0..=n {
++            c.push(choose(n, k) * d[0]);
++            for i in 0..n - k {
++                d[i] = d[i + 1] - d[i];
++            }
++        }
++        Poly(c)
++    }
++
++    fn at(&self, t: f64) -> f64 {
++        self.0.iter().rev().fold(0.0, |s, c| s * t + c)
++    }
++
++    fn plus(&self, o: &Poly) -> Poly {
++        let get = |p: &Poly, i: usize| p.0.get(i).copied().unwrap_or(0.0);
++        Poly((0..self.0.len().max(o.0.len())).map(|i| get(self, i) + get(o, i)).collect())
++    }
++
++    fn by(&self, k: f64) -> Poly {
++        Poly(self.0.iter().map(|c| c * k).collect())
++    }
++
++    fn times(&self, o: &Poly) -> Poly {
++        let mut c = vec![0.0; self.0.len() + o.0.len() - 1];
++        for (i, a) in self.0.iter().enumerate() {
++            for (j, b) in o.0.iter().enumerate() {
++                c[i + j] += a * b;
++            }
++        }
++        Poly(c)
++    }
++
++    fn slope(&self) -> Poly {
++        Poly((1..self.0.len().max(2)).map(|i| i as f64 * self.0.get(i).copied().unwrap_or(0.0)).collect())
++    }
++
++    /// `1 − p`.
++    fn rest(&self) -> Poly {
++        Poly(vec![1.0]).plus(&self.by(-1.0))
++    }
++}
++
++fn choose(n: usize, k: usize) -> f64 {
++    (0..k).fold(1.0, |c, i| c * (n - i) as f64 / (i + 1) as f64)
++}
++
++/// `Σ p(u)·q(v)·w` over its terms.
++#[derive(Clone, Default)]
++struct Sum(Vec<(Poly, Poly, Vec3)>);
++
++impl Sum {
++    fn add(&mut self, p: Poly, q: Poly, w: Vec3) {
++        self.0.push((p, q, w));
++    }
++
++    fn poles(&self) -> Vec<Vec<Vec3>> {
++        let n = self.0.iter().map(|t| t.0 .0.len().max(t.1 .0.len())).max().unwrap_or(1) - 1;
++        // The Bernstein coefficients of a polynomial of degree n.
++        let up = |p: &Poly| -> Vec<f64> {
++            (0..=n).map(|i| (0..=i.min(p.0.len() - 1)).map(|k| choose(i, k) / choose(n, k) * p.0[k]).sum()).collect()
++        };
++        let mut out = vec![vec![Vec3::new(0.0, 0.0, 0.0); n + 1]; n + 1];
++        for (p, q, w) in &self.0 {
++            let (p, q) = (up(p), up(q));
++            for i in 0..=n {
++                for j in 0..=n {
++                    out[i][j] = out[i][j].added(&w.scaled(p[i] * q[j]));
++                }
++            }
++        }
++        out
++    }
++}
++
++/// A blend that goes on into the corner: its own frame and what moves along it.
++struct Strip {
++    e: Vec3,
++    x: Vec3,
++    y: Vec3,
++    /// Where it ends, along the edge.
++    end: Poly,
++    /// How far the corner reaches along the edge at each contact point.
++    far: [f64; 2],
++}
++
++/// The corner `v` with its three blends. `None` for a section of another kind, or where the patch would
++/// fold.
++pub(super) fn corner(v: Pnt, ways: &[Way; 3], net: &SectionNet) -> Result<Option<Uneven>> {
++    let n = net.poles.len();
++    if net.weights.is_some() || n < 5 || !net.close_to(&net.swapped()) || net.poles[..3].iter().any(|p| p.1.abs() > 1e-12) {
++        return Ok(None);
++    }
++    let a = Poly::from_bernstein(&net.poles.iter().map(|p| p.0).collect::<Vec<_>>());
++    let b = Poly::from_bernstein(&net.poles.iter().map(|p| p.1).collect::<Vec<_>>());
++    // From 0 to 1, flat to second order at both ends.
++    let step = Poly(vec![0.0, 0.0, 0.0, 10.0, -15.0, 6.0]);
++
++    // How far the contact point on the face without edge k is along the edges i and j.
++    let across = |i: usize, j: usize| {
++        let (r, e) = (&ways[j].reach[i], &ways[i].along);
++        r.dot(r) / e.dot(r)
++    };
++    let mut contact = [v; 3];
++    for (k, c) in contact.iter_mut().enumerate() {
++        let (i, j) = ((k + 1) % 3, (k + 2) % 3);
++        let (p, q) = (across(i, j), across(j, i));
++        if !(p > 1e-6 && q > 1e-6 && p < 1e6 && q < 1e6) {
++            return Ok(None);
++        }
++        *c = v.translated(&ways[i].along.scaled(p).added(&ways[j].along.scaled(q)));
++    }
++
++    let strips = SIDES.map(|(i, j, k, _, _)| {
++        // From the contact point on the face with edge j to the one on the face with edge k.
++        let e = ways[i].along;
++        let (x, y) = (ways[i].reach[j], ways[i].reach[k]);
++        let far = [across(i, j), across(i, k)];
++        let lean = [across(j, i) * ways[j].along.dot(&e), across(k, i) * ways[k].along.dot(&e)];
++        let start = Poly(vec![far[0]]).plus(&a.by(lean[0]));
++        let stop = Poly(vec![far[1]]).plus(&b.by(lean[1]));
++        Strip { e, x, y, end: step.rest().times(&start).plus(&step.times(&stop)), far }
++    });
++    let one = Poly(vec![1.0]);
++    let mut ends = Vec::with_capacity(3);
++    for s in &strips {
++        let mut c = Sum::default();
++        c.add(s.end.clone(), one.clone(), s.e);
++        c.add(a.clone(), one.clone(), s.x);
++        c.add(b.clone(), one.clone(), s.y);
++        ends.push(BezierCurve::new(c.poles().iter().map(|p| v.translated(&p[0])).collect())?);
++    }
++
++    // Along v at u = 0 and at u = 1. At v = 0 they shrink to the contact point there.
++    let mut mixed = Sum::default();
++    for (s, weight, off) in [(&strips[0], step.rest(), a.rest()), (&strips[1], step.clone(), b.rest())] {
++        let far = step.rest().times(&a.rest()).by(s.far[0]).plus(&step.by(s.far[1]));
++        mixed.add(weight.clone(), s.end.clone(), s.e);
++        mixed.add(weight.times(&off).by(-1.0), far, s.e);
++        mixed.add(weight.clone(), a.clone(), s.x);
++        mixed.add(weight, b.clone(), s.y);
++    }
++    // Along u at v = 1.
++    let s = &strips[2];
++    let mut third = Sum::default();
++    let far = step.rest().by(s.far[0]).plus(&step.by(s.far[1]));
++    third.add(s.end.clone(), one.clone(), s.e);
++    third.add(far.by(-1.0), b.rest(), s.e);
++    third.add(a.clone(), one.clone(), s.x);
++    third.add(b.clone(), one, s.y);
++
++    let hermite = [step, Poly(vec![0.0, 0.0, 0.0, -4.0, 7.0, -3.0]), Poly(vec![0.0, 0.0, 0.0, 0.5, -1.0, 0.5])];
++    let mut all = mixed.clone();
++    for (sum, sign) in [(&third, 1.0), (&mixed, -1.0)] {
++        for (p, q, w) in &sum.0 {
++            let mut q = q.clone();
++            for h in &hermite {
++                all.add(p.by(sign * q.at(1.0)), h.clone(), *w);
++                q = q.slope();
++            }
++        }
++    }
++    let poles = all.poles();
++    let m = poles.len();
++    let flat: Vec<Pnt> = poles.iter().flatten().map(|p| v.translated(p)).collect();
++    let patch = Surface::Bezier(BezierSurface::new(&flat, m)?);
++
++    // Its normal stays on the side where the three contacts see the corner.
++    let out = Vec3::from_points(&contact[0], &contact[1]).crossed(&Vec3::from_points(&contact[0], &contact[2]));
++    let mut side = 0.0;
++    for i in 0..=24 {
++        for j in 1..=24 {
++            let d = patch.d1(f64::from(i) / 24.0, f64::from(j) / 24.0)?;
++            let k = d.d1u.crossed(&d.d1v).dot(&out);
++            if side == 0.0 {
++                side = k.signum();
++            }
++            if k * side <= 0.0 {
++                return Ok(None);
++            }
++        }
++    }
++    let Ok(ends) = <[BezierCurve; 3]>::try_from(ends) else { return Ok(None) };
++    Ok(Some(Uneven { contact, ends, patch }))
++}
+diff --git a/crates/occt-fillet/tests/section_blends.rs b/crates/occt-fillet/tests/section_blends.rs
+index af99ffb..b2db1e9 100644
+--- a/crates/occt-fillet/tests/section_blends.rs
++++ b/crates/occt-fillet/tests/section_blends.rs
+@@ -683,8 +683,105 @@ fn a_hole_in_the_way_is_not_covered() {
+     }
+ }
+ 
++/// Each patch meets its blends without a turn and without a jump in curvature: along the direction of
++/// the blend beside a side, the patch does not bend there, whatever it is measured against.
++fn assert_goes_on(label: &str, r: &Shape, dirs: &[Vec3], want: usize) {
++    use occt_geom::GeomSurface;
++    let mut patches = 0;
++    for f in faces(r) {
++        let s = bt::surface(&f).0.unwrap();
++        if !matches!(&*s, Surface::Bezier(_)) {
++            continue;
++        }
++        patches += 1;
++        let mut worst = [[0.0f64; 2]; 3];
++        for (side, w) in worst.iter_mut().enumerate() {
++            // The blend that suits the whole side.
++            let mut best = [f64::INFINITY; 2];
++            for e in dirs {
++                let mut off = [0.0f64; 2];
++                for i in 1..=20 {
++                    let t = i as f64 / 20.0;
++                    let (u, v) = [(t, 1.0), (0.0, t), (1.0, t)][side];
++                    let d = s.d2(u, v).unwrap();
++                    let n = d.d1u.crossed(&d.d1v).normalized().unwrap();
++                    let (g11, g12, g22) = (d.d1u.dot(&d.d1u), d.d1u.dot(&d.d1v), d.d1v.dot(&d.d1v));
++                    let (l, m, k) = (d.d2u.dot(&n), d.d2uv.dot(&n), d.d2v.dot(&n));
++                    let (a, b) = (e.dot(&d.d1u), e.dot(&d.d1v));
++                    let det = g11 * g22 - g12 * g12;
++                    let (x, y) = ((a * g22 - b * g12) / det, (b * g11 - a * g12) / det);
++                    let bend = ((x * l + y * m) / g11.sqrt()).hypot((x * m + y * k) / g22.sqrt());
++                    off = [off[0].max(n.dot(e).abs()), off[1].max(bend)];
++                }
++                if off[0] < best[0] {
++                    best = off;
++                }
++            }
++            *w = best;
++        }
++        assert!(worst.iter().all(|w| w[0] < 1e-9 && w[1] < 1e-8), "{label}: {worst:?}");
++    }
++    assert_eq!(patches, want, "{label}");
++}
++
++fn directions(s: &Shape) -> Vec<Vec3> {
++    edges(s)
++        .iter()
++        .map(|e| {
++            let (p, q) = top_exp::vertices(e, false);
++            Vec3::from_points(&bt::pnt(&p), &bt::pnt(&q)).normalized().unwrap()
++        })
++        .collect()
++}
++
++fn ngon(n: usize, r: f64) -> Vec<(f64, f64)> {
++    (0..n).map(|i| (2.0 * PI / n as f64 * i as f64).sin_cos()).map(|(s, c)| (r * c, r * s)).collect()
++}
++
++#[test]
++fn blends_meet_in_one_patch_at_any_angles() {
++    let shapes = [
++        ("six sides", prism_xy(&ngon(6, 10.0), 8.0)),
++        ("three sides", prism_xy(&ngon(3, 10.0), 8.0)),
++        ("twelve sides", prism_xy(&ngon(12, 20.0), 8.0)),
++        ("uneven", prism_xy(&[(0.0, 0.0), (20.0, 0.0), (15.0, 12.0), (3.0, 9.0)], 8.0)),
++    ];
++    for (label, s) in &shapes {
++        let (n, corners) = (edges(s).len(), edges(s).len() / 3 * 2);
++        for d in [0.2, 1.0, 1.8] {
++            let mk = blend_all(s, &edges(s), &BlendSection::Curvature, d);
++            let r = mk.shape().unwrap();
++            assert_valid(label, r);
++            assert_eq!(faces(r).len(), faces(s).len() + n + corners, "{label} {d}");
++            assert_goes_on(label, r, &directions(s), corners);
++            // All but what the corners take is known, and they take little.
++            let (v, whole) = (vol_area(r).0, vol_area(s).0);
++            assert!(v < whole && v > whole - 0.5 * d * d * directions(s).len() as f64 * 25.0, "{label} {d}: {v} of {whole}");
++        }
++    }
++}
++
+ #[test]
+-fn a_corner_with_unlike_angles_keeps_its_creases() {
++fn blends_of_unlike_sizes_meet_in_one_patch() {
++    let b = block();
++    let near = |e: &Edge| {
++        let (p, q) = top_exp::vertices(e, false);
++        [p, q].iter().any(|v| bt::pnt(v).distance(&Pnt::new(0.0, 0.0, 0.0)) < 1e-6)
++    };
++    let at: Vec<Edge> = edges(&b).into_iter().filter(near).collect();
++    let mut mk = MakeFillet::new(b.clone());
++    for (e, d) in at.iter().zip([1.0, 1.5, 2.5]) {
++        mk.add_section(BlendSection::Curvature, d, d, e, None).unwrap();
++    }
++    mk.build();
++    let r = mk.shape().unwrap();
++    assert_valid("sizes", r);
++    assert_eq!(faces(r).len(), 6 + 3 + 1);
++    assert_goes_on("sizes", r, &directions(&b), 1);
++}
++
++#[test]
++fn a_corner_with_unlike_angles_and_what_came_of_it() {
+     // A six-sided prism: 120° between the walls, 90° at the top.
+     let pts: Vec<(f64, f64)> = (0..6).map(|i| (PI / 3.0 * i as f64).sin_cos()).map(|(s, c)| (10.0 * c, 10.0 * s)).collect();
+     let s = prism_xy(&pts, 8.0);
+@@ -696,11 +793,15 @@ fn a_corner_with_unlike_angles_keeps_its_creases() {
+         })
+         .collect();
+     assert_eq!(at.len(), 3);
+-    let mk = blend_all(&s, &at, &BlendSection::Curvature, 1.0);
+-    assert_valid("prism", mk.shape().unwrap());
+     let mut map = IndexedMapOfShape::new();
+     top_exp::map_shapes(&s, ShapeEnum::Vertex, &mut map);
+-    assert!((1..=map.extent()).all(|i| mk.generated(map.find_key(i)).is_empty()));
++    // Circular sections have curvature where they touch the faces: there the creases stay.
++    for (sec, want) in [(BlendSection::Curvature, 1), (BlendSection::Elliptic, 0)] {
++        let mk = blend_all(&s, &at, &sec, 1.0);
++        assert_valid("prism", mk.shape().unwrap());
++        let n: usize = (1..=map.extent()).map(|i| mk.generated(map.find_key(i)).len()).sum();
++        assert_eq!(n, want);
++    }
+     let b = block();
+     let mk = blend_all(&b, &edges(&b), &BlendSection::Curvature, 1.0);
+     let mut map = IndexedMapOfShape::new();
+diff --git a/docs/STATUS.md b/docs/STATUS.md
+index 281a047..ac8d334 100644
+--- a/docs/STATUS.md
++++ b/docs/STATUS.md
+@@ -601,8 +601,10 @@ refused. The fillet and chamfer builders work on such a copy when their input is
+   earlier blends leave a face with no curvature. Three alike blends end on one patch
+   `X = (f(v)·f(u), f(v)·g(u), g(v))` (`chfi3d/section_corner.rs`), which goes on in tangent, and for
+   `BlendSection::Curvature` in curvature, on all three; the circular section at a square corner gives the ball. It
+-  needs contact lines that cross at one distance along each edge, as at square corners. Others keep the three creases,
+-  and `MakeFillet::generated` of the corner's vertex is empty there.
++  needs contact lines that cross at one distance along each edge, as at square corners. At other angles, or with
++  unlike setbacks, sections without curvature at their contacts meet in a polynomial patch that agrees with the three
++  blends up to second order (`chfi3d/section_uneven.rs`). Others keep the three creases, and `MakeFillet::generated` of
++  the corner's vertex is empty there.
+ - fillet (`MakeFillet::add_section`): a blend with one setback all around a flat face whose walls are upright and go on
+   into each other smoothly is built directly too, when at least one of its edges is free-form
+   (`chfi3d/section_rim.rs`): `S(t, s) = (1 - a(s))·P(t) + a(s)·O(t) + b(s)·d·h` with the outline `P`, the outline `O`
+-- 
+2.43.0
+

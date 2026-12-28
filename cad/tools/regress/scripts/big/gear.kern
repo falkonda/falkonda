@@ -1,0 +1,9 @@
+def gear(n):
+ p=[]
+ for i in range(4*n):
+  r=53 if i%4<2 else 50
+  p.append([r*cos(90*i/n),r*sin(90*i/n)])
+ return poly(p)
+g=gear(NN)
+CALL
+print(g.area)

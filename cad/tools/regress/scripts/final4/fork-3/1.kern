@@ -1,0 +1,7 @@
+body=box([-20,-15,0],[20,15,35])+cylinder(15,40).rotate(Y,90).at(-20,0,35)
+slot_cut=box([-8,-20,20],[8,20,60])
+pin=cylinder(5,60).rotate(Y,90).at(-30,0,35)
+body-=slot_cut
+body-=pin
+body
+export(body,"part.step")

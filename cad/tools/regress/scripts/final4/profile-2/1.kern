@@ -1,0 +1,10 @@
+body=rect(20,20).extrude(100)
+c=rect([-3,-11],[3,-8.5])+rect([-4,-8.5],[4,-5])
+cut=c.extrude(102).at(0,0,-1)
+body-=cut
+body-=cut.rotate(Z,90)
+body-=cut.rotate(Z,180)
+body-=cut.rotate(Z,270)
+body-=cylinder(2.5,102).at(0,0,-1)
+body
+export(body,"part.step")

@@ -1,0 +1,4 @@
+# The same line ends everywhere: bash cannot run a script with those of Windows. What lies in cad/ has rules of its own.
+* text=auto eol=lf
+*.png binary
+*.webp binary

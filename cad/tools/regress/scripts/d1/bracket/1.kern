@@ -1,0 +1,10 @@
+base=box([0,-20,0],[60,20,5])
+upright=box([0,-20,0],[5,20,50])
+b=base+upright
+b.fillet(6,Y and concave)
+b-=cylinder(2.75,20).at(25,0,-5)
+b-=cylinder(2.75,20).at(45,0,-5)
+b-=cylinder(2.75,10).rotate(Y,90).at(-1,0,20)
+b-=cylinder(2.75,10).rotate(Y,90).at(-1,0,40)
+export(b,"part.step")
+b

@@ -1,0 +1,3 @@
+hexs=ngon(6,across=8).extrude(25)
+print(hexs.size)
+hexs

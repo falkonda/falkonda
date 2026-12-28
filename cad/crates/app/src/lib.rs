@@ -1,0 +1,145 @@
+//! A CAD program: one window, one part made of steps, everything on this computer.
+mod about;
+pub mod app;
+mod cases;
+mod check;
+mod coils;
+mod cutting;
+mod desktop;
+mod dialog;
+mod export;
+mod fault;
+pub mod files;
+mod find;
+mod foreign;
+pub mod front;
+pub mod guest;
+mod keys;
+mod kit;
+mod measure;
+mod num;
+mod pace;
+mod picture;
+mod play;
+mod script;
+pub mod set;
+pub mod renew;
+pub mod shot;
+mod sleeper;
+mod letter;
+mod sketch;
+mod table;
+pub mod theme;
+mod tools;
+mod variants;
+mod view;
+#[cfg(test)]
+mod walk;
+#[cfg(test)]
+mod walk_tools;
+#[cfg(test)]
+mod walk_case;
+#[cfg(test)]
+mod walk_picture;
+#[cfg(test)]
+mod walk_variants;
+#[cfg(all(test, unix))]
+mod walk_foreign;
+#[cfg(test)]
+mod walk_guest;
+#[cfg(test)]
+mod walk_pages;
+#[cfg(test)]
+mod walk_script;
+#[cfg(test)]
+mod walk_cards;
+#[cfg(test)]
+mod walk_edges;
+#[cfg(test)]
+mod walk_thread;
+#[cfg(test)]
+mod walk_renew;
+#[cfg(test)]
+mod walk_text;
+mod window;
+mod words;
+mod work;
+mod worker;
+
+/// Who the program is where people see it. The command, the crates and the files keep `cad-app`. Everything that shows
+/// the name takes it from here. A program that has this one in it has a name of its own.
+#[derive(Clone, Copy, Debug)]
+pub struct Who {
+    pub name: &'static str, pub version: &'static str,
+    /// What the desktop knows the window by, to find its icon and its entry in the menu.
+    pub id: &'static str,
+}
+pub const CAD: Who = Who { name: "Falkonda CAD", version: env!("CARGO_PKG_VERSION"), id: "cad-app" };
+static WHO: std::sync::OnceLock<Who> = std::sync::OnceLock::new();
+pub fn who() -> Who { WHO.get().copied().unwrap_or(CAD) }
+
+use app_draw::Power;
+use front::Front;
+use std::path::PathBuf;
+
+const HELP: &str = "Opens a project (.cad), a STEP file, or a part or assembly of Fusion 360 (.f3d, .f3z) or SolidWorks (.sldprt, .sldasm):
+  cad-app [file]
+
+Without a window, for checking:
+  --do \"commands\"    click x y, click words, key Ctrl K, type text, drag x y dx dy, shot name.png, words, time
+  --shot name.png    one picture of what is open
+  --size 1600x940    --scale 1.5    --dark    --thrifty (the card that uses less power)    --sample
+
+With a window:
+  --times            says when each step of the start is done";
+
+/// When the program began, if it was asked to say how long its start takes.
+static BEGAN: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
+pub fn done(what: &str) { if let Some(t) = BEGAN.get() { eprintln!("{:6.0} ms  {what}", t.elapsed().as_secs_f64() * 1e3); } }
+
+/// The whole program, from the words after its command to its end. `maker` makes tabs that another program draws.
+pub fn main(me: Who, maker: Option<Box<dyn guest::Maker>>) {
+    let Err(e) = run(me, maker, std::env::args().skip(1).collect()) else { return };
+    eprintln!("{e}");
+    // started from a menu nobody sees that line
+    if std::env::args().all(|a| a != "--do" && a != "--shot") { desktop::message(&format!("{} could not go on", who().name), &e); }
+    std::process::exit(1);
+}
+/// The same with other words after the command, for a program that says itself what went wrong.
+pub fn run(me: Who, maker: Option<Box<dyn guest::Maker>>, words: Vec<String>) -> Result<(), String> {
+    let _ = WHO.set(me);
+    let mut it = words.into_iter();
+    let (mut file, mut script, mut size, mut scale, mut dark, mut power, mut sample) = (None, None::<String>, app_draw::Size { w: 1600, h: 940 }, 1.0, false, None, false);
+    while let Some(a) = it.next() {
+        let mut want = || it.next().ok_or(format!("{a} wants something after it"));
+        match a.as_str() {
+            "--help" | "-h" => { println!("{HELP}"); return Ok(()); }
+            "--version" => { println!("{} {}", who().name, who().version); return Ok(()); }
+            "--do" => { let s = want()?; script = Some(script.map_or(s.clone(), |q| format!("{q};{s}"))); }
+            "--shot" => { let s = want()?; script = Some(script.map_or(String::new(), |q| q + ";") + "shot " + &s); }
+            "--size" => size = shot::size_of(&want()?).ok_or("--size wants 1600x940")?,
+            "--scale" => scale = want()?.parse().map_err(|_| "--scale wants a number")?,
+            "--times" => { let _ = BEGAN.set(std::time::Instant::now()); }
+            "--dark" => dark = true, "--thrifty" => power = Some(Power::Thrifty), "--sample" => sample = true,
+            _ if a.starts_with("--") => return Err(format!("{a} is not known. {HELP}")),
+            // the same file is the same project, however it was named in a terminal
+            _ => file = Some(std::path::absolute(&a).unwrap_or_else(|_| PathBuf::from(a))),
+        }
+    }
+    let homes = set::Homes::find();
+    fault::watch(homes.data.join("reports"));
+    let set = set::Settings::find(&homes);
+    // the first start asks a few things, but not somebody who opens a file
+    let first = script.is_none() && !sample && file.is_none() && set::Settings::none(&homes);
+    // whoever asks for the fast card always gets it, also if it has to be woken
+    if power == Some(Power::Thrifty) || set.card != set::Card::Fast { sleeper::let_sleep(); }
+    let power = power.unwrap_or(set.card.power());
+    let ready: Box<window::Ready> = Box::new(move |mut f, stands| { let real = stands.is_some(); if let Some(mut m) = maker { if let Some((w, i)) = stands { m.window(w, i); } f.app.guests.maker = Some(m); f.app.look_at_shelf(); if !first { f.app.guests_lost(); } } if first { f.app.begin(); } if sample { f.app.open_sample(); } if let Some(p) = &file { f.app.open_path(p.clone()); } if real { f.app.renews(); } if fault::ended() { f.app.tell("The program had to end by itself last time. Your work was saved before.", None); } f });
+    if let Some(s) = script {
+        let mut f = Front::new(set, homes, Box::new(shot::Pocket::default()))?;
+        if dark { f.app.set.shade = set::Shade::Dark; f.app.shade(); }
+        f.app.look_at_shelf();
+        return shot::play(ready(f, None), size, scale, power, &s);
+    }
+    window::open(set, homes, power, ready)
+}

@@ -1,0 +1,7 @@
+p=rect(120,80,r=10).extrude(8)
+p.hole(6.6,at=grid(2,2,100,60),cbore=[11,4])
+p.hole(40)
+p.edges(top and outer)
+p.chamfer(1,top and outer)
+export(p,"part.step")
+p

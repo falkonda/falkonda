@@ -1,0 +1,8 @@
+b=poly([0,0],[60,0],[60,5],[5,5],[5,50],[0,50]).extrude(40,center=True).rotate(X,90)
+b.fillet(6,Y and near(5,0,5))
+b-=cylinder(2.75,20).at(25,0,-5)
+b-=cylinder(2.75,20).at(45,0,-5)
+b-=cylinder(2.75,20).rotate(Y,90).at(-5,0,20)
+b-=cylinder(2.75,20).rotate(Y,90).at(-5,0,40)
+export(b,"part.step")
+b

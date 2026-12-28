@@ -1,0 +1,5 @@
+b=box(50,40,20)
+b.fillet(3,edges=all) if False else None
+b.fillet(3)
+b
+export(b,"part.step")

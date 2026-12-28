@@ -1,0 +1,34 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: setup <setup@localhost>
+Date: Sun, 27 Dec 2026 11:00:16 +0000
+Subject: [PATCH 19/26] bop: boundary_normals knows planes with a left-handed
+ frame
+
+Their normal is x cross y, against the axis. A smooth border between such a plane and a round
+looked like a sharp edge.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ crates/occt-bop/src/interference.rs | 6 +++++-
+ 1 file changed, 5 insertions(+), 1 deletion(-)
+
+diff --git a/crates/occt-bop/src/interference.rs b/crates/occt-bop/src/interference.rs
+index 0954a08..ff4b042 100644
+--- a/crates/occt-bop/src/interference.rs
++++ b/crates/occt-bop/src/interference.rs
+@@ -229,7 +229,11 @@ fn face_outward_normal_at(
+     let flip = (face.orientation() == Orientation::Reversed) ^ tr.is_negative();
+ 
+     let mut n = match surf.as_ref() {
+-        Surface::Plane(pl) => *pl.axis().direction(),
++        Surface::Plane(pl) => {
++            // The normal of a plane is x cross y, which a mirrored frame turns against its axis.
++            let d = *pl.axis().direction();
++            if pl.position().direct() { d } else { d.reversed() }
++        }
+         Surface::Sphere(sp) => {
+             let v = GpVec::from_points(sp.location(), &pt_local);
+             let mut d = Dir::from_xyz(v.xyz()).ok()?;
+-- 
+2.43.0
+

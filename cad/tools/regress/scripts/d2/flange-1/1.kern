@@ -1,0 +1,9 @@
+disc=cylinder(60,12)
+hub=cylinder(30,40)
+b=disc+hub
+b.fillet(4,concave and circle and z=12)
+b.chamfer(1,circle and z=40 and r=30)
+b.hole(40)
+b.hole(9,at=ring(8,47.5))
+b
+export(b,"part.step")

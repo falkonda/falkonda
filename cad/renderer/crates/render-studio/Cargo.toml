@@ -1,0 +1,17 @@
+[package]
+name = "render-studio"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "One simple call for a CAD program: bodies, materials, lamps, ready studios, a camera, and pictures of them, rendered on threads of their own."
+
+[dependencies]
+render-math.workspace = true
+render-kernel.workspace = true
+render-scene.workspace = true
+render-session.workspace = true
+render-denoise.workspace = true
+render-cuda.workspace = true
+
+[dev-dependencies]

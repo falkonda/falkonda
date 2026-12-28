@@ -1,0 +1,5 @@
+b=box(60,40,4)
+for i in range(9):
+ b+=box(2,40,20).at(-29+i*7.25,0,4)
+export(b,"part.step")
+b

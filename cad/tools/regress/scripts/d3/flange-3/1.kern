@@ -1,0 +1,8 @@
+b=cylinder(60,12)
+b+=cylinder(30,28).at(0,0,12)
+b-=cylinder(20,60).at(0,0,-10)
+b.fillet(4,circle and concave and z=12)
+b.hole(9,at=ring(8,47.5))
+b.chamfer(1,circle and z=40 and r=30)
+b
+export(b,"part.step")

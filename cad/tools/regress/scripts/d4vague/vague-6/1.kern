@@ -1,0 +1,4 @@
+b=box(40,40,5)
+b.hole(5,at=[(-11.3,7.6,2.5)])
+b
+export(b,"part.step")

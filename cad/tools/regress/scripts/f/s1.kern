@@ -1,0 +1,2 @@
+s=rect(10,20)-circle(2)
+s

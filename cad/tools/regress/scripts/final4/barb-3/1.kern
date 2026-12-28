@@ -1,0 +1,9 @@
+hexb=ngon(6,across=14).extrude(8)
+hexb.size
+stem=cylinder(4,14).at(z=8)
+b=hexb+stem
+for i in range(3):
+ b+=cone(5,4,6).at(z=22+6*i)
+b.hole(5)
+b
+export(b,"part.step")

@@ -1,0 +1,8 @@
+base=box([-40,-15,0],[40,15,10])
+arm=box([-20,-15,10],[20,15,35])
+top=cylinder(20,30).rotate(X,90).at(0,15,35)
+b=base+arm+top
+b-=cylinder(10,60).rotate(X,90).at(0,30,35)
+b-=slot(14,9).extrude(12).at([[-30,0],[30,0]],z=-1)
+b
+export(b,"part.step")

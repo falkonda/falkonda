@@ -1,0 +1,10 @@
+base=box([-40,-15,0],[40,15,10])
+for sx in [-30,30]:
+ base-=slot(14,9).extrude(12).at(sx,0,-1)
+body=box([-20,-15,10],[20,15,35])+cylinder(20,30).rotate(X,90).at(0,15,35)
+b=base+body
+bore=cylinder(10,60).rotate(X,90).at(0,30,35)
+b-=bore
+print(b.box,b.valid)
+b
+export(b,"part.step")

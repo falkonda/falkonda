@@ -1,0 +1,15 @@
+[package]
+name = "render-math"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Maths, transforms, colour, hashes and small number formats of Cycles (src/util), ported to Rust."
+
+[dependencies]
+
+# Only on the graphics card, where there is no C library.
+[target.'cfg(target_arch = "nvptx64")'.dependencies]
+libm = { version = "0.2", default-features = false }
+
+[dev-dependencies]

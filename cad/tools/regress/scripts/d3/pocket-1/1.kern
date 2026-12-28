@@ -1,0 +1,6 @@
+b=box(100,60,15)
+pk=rect(70,35,r=6).extrude(12).at(0,0,5)
+pk.fillet(2,bottom)
+b-=pk
+b
+export(b,"part.step")

@@ -1,0 +1,9 @@
+b=box([-45,-30,0],[45,30,35])
+b.fillet(5,Z)
+b.shell(2,top)
+posts=cylinder(3.5,20).at(grid(2,2,72,42),z=2)
+b+=posts
+b-=cylinder(1.4,16).at(grid(2,2,72,42),z=7)
+b-=box([40,-6,13],[50,6,21])
+b
+export(b,"part.step")

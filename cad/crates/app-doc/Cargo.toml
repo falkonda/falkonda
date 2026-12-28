@@ -1,0 +1,13 @@
+[package]
+name = "app-doc"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+description = "The document: parts made of steps, numbers as sums, names of faces and edges, undo, and the file format."
+
+[lints]
+workspace = true
+
+[dependencies]
+app-sketch = { path = "../app-sketch" }

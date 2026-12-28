@@ -1,0 +1,6 @@
+knob=cylinder(20,15)
+knob-=cylinder(3,30).at(ring(12,20),z=-7.5)
+dshape=circle(3)-rect([2,-5],[5,5])
+knob-=dshape.extrude(11).at(z=-1)
+knob
+export(knob,"part.step")

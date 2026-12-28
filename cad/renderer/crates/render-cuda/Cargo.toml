@@ -1,0 +1,11 @@
+[package]
+name = "render-cuda"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Runs the kernel on graphics cards of NVIDIA, through the driver that is on the computer."
+
+[dependencies]
+render-denoise.workspace = true
+render-kernel.workspace = true

@@ -1,0 +1,4 @@
+b=load("part.step")
+c=b.center
+x=b.box
+print(b.volume,b.area,sorted([abs(c[i]-(x[0][i]+x[1][i])/2) for i in range(3)]),b.size,b.faces().count,b.edges().count)

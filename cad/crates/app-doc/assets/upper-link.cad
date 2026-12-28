@@ -1,0 +1,200 @@
+(cad-project 1 "Upper link")
+
+(part 1 "Upper link" material "al6061" now 10 last 10)
+  (param (id "reach" v 150 note "Shoulder to elbow"))
+  (param (id "thick" v 20 note "Plate thickness"))
+  (param (id "wall" v 5 note "Wall around the pockets"))
+  (step (id 1 name "Outline" does (sketch (draw "sketch 1 last 14
+p1 150 0
+p2 101.4 320.33426291922007
+p3 101.4 -320.33426291922007
+p4 10.864285714285716 34.321528169916434
+p5 10.864285714285716 -34.321528169916434
+p6 146.4 23.72846391994223
+p7 146.4 -23.72846391994223
+e1 arc p0 p4 p5
+e2 arc p3 p7 p5
+e3 arc p1 p7 p6
+e4 arc p2 p4 p6
+k5 on p1 X
+k6 dist p0 p1 = 150 sum \"reach\"
+k7 dia e1 = 72 name \"shoulder\"
+k8 dia e3 = 48 name \"elbow\"
+k9 rad e2 = 300 name \"waist\"
+k10 equal e2 e4
+k11 tangent e1 e2 side 0
+k12 tangent e2 e3 side 0
+k13 tangent e3 e4 side 0
+k14 tangent e4 e1 side 0
+end
+"))))
+  (step (id 2 name "Extrude" does (extrude (of 1 h "thick"))))
+  (step (id 3 name "Pocket outline" does (sketch (on (face (2 (end 1) 0 (73.512 0 20))) draw "sketch 1 last 100
+p1 150 0
+p2 101.4 320.33426291922007
+p3 101.4 -320.33426291922
+p4 10.864285714285716 34.321528169916434
+p5 10.86428571428572 -34.32152816991644
+p6 146.4 23.72846391994223
+p7 146.4 -23.72846391994223
+p8 29.52314079838769 -23.924551352085906
+p9 67.24000000000001 -17.25325988537762
+p10 54.34 18.98669548254731
+p11 29.523140798387647 23.924551352085956
+p12 72.35755500844988 -16.72013876009468
+p13 89.6 -15.56261069414844
+p14 102.5 15.336246532227786
+p15 59.93968627009026 18.16536580137066
+p16 95.08630127582353 -15.399618760147245
+p17 130.0587133877213 -16.68367729989267
+p18 130.05871338772135 16.683677299892757
+p19 107.94676277964406 15.404533477981277
+p20 40.687793369622945 -21.437913048448934
+p21 35.07710300374229 -14.614952783532118
+p22 39.69251129371474 -16.5379728866311
+p23 61.09806726739377 -18.008686399441444
+p24 65.14785059232572 -11.37578692745929
+p25 60.43737984554777 -13.052529407313925
+p26 55.33267854596679 16.197964769327694
+p27 51.44120444758901 19.453690686727043
+p28 50.62220779918883 14.521222289473059
+p29 40.687793369622966 21.437913048448934
+p30 35.077103003742295 14.614952783532091
+p31 39.69251129371475 16.53797288663107
+p32 76.18295740692706 -16.37850830539611
+p33 71.05909251927905 -13.0723695620733
+p34 75.769563266057 -11.395627082218667
+p35 86.45406650760353 -15.700681264076707
+p36 90.82308405056023 -12.63300608530204
+p37 86.2090512044495 -10.706688122189169
+p38 99.63489997053189 8.473586319063347
+p39 95.12375636434984 15.39884555051566
+p40 95.02086712442116 10.39990428217622
+p41 67.91651033088444 17.177775408927346
+p42 62.65712991739966 10.531254445297499
+p43 67.36760066417763 12.207996925152136
+p44 102.59864678345963 -15.336618262923537
+p45 98.00426388461872 -8.410338912002516
+p46 102.61829673072945 -10.336656875115386
+p47 120.68388815492848 -15.944493614093403
+p48 125.67743400621116 -9.18764297727043
+p49 121.00001746894371 -10.95449739597642
+p50 125.67743400621117 9.187642977270478
+p51 120.6838881549285 15.94449361409346
+p52 121.00001746894372 10.954497395976476
+p53 111.1545197624178 15.490287508511642
+p54 106.7003970763467 12.419163251776856
+p55 111.31442992245744 10.492845288663984
+e1 arc p0 p4 p5 help
+e2 arc p3 p7 p5 help
+e3 arc p1 p7 p6 help
+e4 arc p2 p4 p6 help
+e15 arc p3 p23 p20
+e16 line p24 p26
+e17 arc p2 p29 p27
+e18 arc p0 p21 p30
+e22 arc p3 p35 p32
+e23 line p36 p38
+e24 arc p2 p41 p39
+e25 line p42 p33
+e28 arc p3 p47 p44
+e29 arc p1 p50 p48
+e31 arc p2 p53 p51
+e32 line p54 p45
+e41 arc p22 p21 p20
+e47 dot p9 help
+e48 arc p25 p23 p24
+e54 dot p10 help
+e55 arc p28 p26 p27
+e59 arc p31 p29 p30
+e63 arc p34 p33 p32
+e69 dot p13 help
+e70 arc p37 p35 p36
+e76 dot p14 help
+e77 arc p40 p38 p39
+e81 arc p43 p41 p42
+e85 arc p46 p45 p44
+e89 arc p49 p47 p48
+e93 arc p52 p50 p51
+e97 arc p55 p53 p54
+k5 on p1 X
+k6 dist p0 p1 = 150 sum \"reach\"
+k7 dia e1 = 72 sum \"shoulder\"
+k8 dia e3 = 48 sum \"elbow\"
+k9 rad e2 = 300 sum \"waist\"
+k10 equal e2 e4
+k11 tangent e1 e2 side 0
+k12 tangent e2 e3 side 0
+k13 tangent e3 e4 side 0
+k14 tangent e4 e1 side 0
+k19 apart e1 e18 = 2 side 1
+k20 apart e2 e15 = 5 sum \"wall\" side 1
+k21 equal e15 e17 quiet
+k26 equal e15 e22 quiet
+k27 equal e15 e24 quiet
+k30 apart e3 e29 = 2 side 1
+k33 equal e15 e28 quiet
+k34 equal e15 e31 quiet
+k35 width p0 p10 = 54.34 sum \"shoulder/2 + 2 + (reach - shoulder/2 - elbow/2 - 4)*0.19\" side 1
+k36 width p0 p9 = 67.24000000000001 sum \"shoulder/2 + 2 + (reach - shoulder/2 - elbow/2 - 4)*0.34\" side 1
+k37 width p0 p13 = 89.6 sum \"shoulder/2 + 2 + (reach - shoulder/2 - elbow/2 - 4)*0.6\" side 1
+k38 width p0 p14 = 102.5 sum \"shoulder/2 + 2 + (reach - shoulder/2 - elbow/2 - 4)*0.75\" side 1
+k39 apart e16 e25 = 5 name \"rib\" side -1
+k40 apart e23 e32 = 5 sum \"rib\" side -1
+k42 tangent e15 e41 side 0
+k43 tangent e41 e18 side 0
+k44 rad e41 = 5 name \"corner\"
+k45 on p9 e15
+k46 on p9 e16
+k49 tangent e15 e48 side 0
+k50 tangent e48 e16 side 1
+k51 equal e41 e48
+k52 on p10 e16
+k53 on p10 e17
+k56 tangent e16 e55 side 1
+k57 tangent e55 e17 side 0
+k58 equal e41 e55
+k60 tangent e17 e59 side 0
+k61 tangent e59 e18 side 0
+k62 equal e41 e59
+k64 tangent e22 e63 side 0
+k65 tangent e63 e25 side 1
+k66 equal e41 e63
+k67 on p13 e22
+k68 on p13 e23
+k71 tangent e22 e70 side 0
+k72 tangent e70 e23 side 1
+k73 equal e41 e70
+k74 on p14 e23
+k75 on p14 e24
+k78 tangent e23 e77 side 1
+k79 tangent e77 e24 side 0
+k80 equal e41 e77
+k82 tangent e24 e81 side 0
+k83 tangent e81 e25 side 1
+k84 equal e41 e81
+k86 tangent e28 e85 side 0
+k87 tangent e85 e32 side 1
+k88 equal e41 e85
+k90 tangent e28 e89 side 0
+k91 tangent e89 e29 side 0
+k92 equal e41 e89
+k94 tangent e29 e93 side 0
+k95 tangent e93 e31 side 0
+k96 equal e41 e93
+k98 tangent e31 e97 side 0
+k99 tangent e97 e32 side 1
+k100 equal e41 e97
+end
+"))))
+  (step (id 4 name "Pockets" does (extrude (of 3 h 16 result cut))))
+  (step (id 5 name "Shoulder bearing seat" does (hole (on (face (2 (end 1) 0 (80 0.154 20))) spots (()) fit plain d 30 seat 35 deep 10))))
+  (step (id 6 name "Elbow bearing seat" does (hole (on (face (2 (end 1) 0 (76.638 0.149 20))) spots ((x "reach")) fit plain d 18 seat 22 deep 7))))
+  (step (id 7 name "Bolt circle" does (hole (on (face (2 (end 1) 0 (78.716 0.144 20))) spots (()) circle ((d 54))))))
+  (step (id 8 name "Round pocket floors" does (round (at ((face (4 (end 15) 0 (48.17 0.745 4))) (face (4 (end 22) 0 (81.213 -0.665 4))) (face (4 (end 28) 0 (113.861 0.461 4)))) r 3))))
+  (step (id 9 name "Round outer edges" does (round (at ((edge ((2 (end 1) 0 (64.93 0.12 20)) (2 (wall 1) 0 (-12.568 0 10)) (-36 0 20))) (edge ((2 (start 1) 0 (33.879 0 0)) (2 (wall 1) 0 (-12.568 0 10)) (-36 0 0)))) r 2))))
+  (step (id 10 name "Chamfer bores" does (chamfer (at ((edge ((2 (end 1) 0 (64.922 0.12 20)) (5 seat 0 (-17.5 0 15)) (0 0 20))) (edge ((2 (start 1) 0 (33.853 0 0)) (5 bore 0 (-15 0 5)) (0 0 0))) (edge ((2 (end 1) 0 (64.922 0.12 20)) (6 seat 0 (139 0 16.5)) (150 0 20))) (edge ((2 (start 1) 0 (33.853 0 0)) (6 bore 0 (141 0 6.5)) (150 0 0))) (edge ((2 (end 1) 0 (64.922 0.12 20)) (7 seat 5 (9.5 -23.383 17.8)) (13.5 -23.383 20))) (edge ((2 (end 1) 0 (64.922 0.12 20)) (7 seat 4 (-17.5 -23.383 17.8)) (-13.5 -23.383 20))) (edge ((2 (end 1) 0 (64.922 0.12 20)) (7 seat 3 (-31 0 17.8)) (-27 0 20))) (edge ((2 (end 1) 0 (64.922 0.12 20)) (7 seat 1 (9.5 23.383 17.8)) (13.5 23.383 20))) (edge ((2 (end 1) 0 (64.922 0.12 20)) (7 seat 2 (-17.5 23.383 17.8)) (-13.5 23.383 20))) (edge ((2 (end 1) 0 (64.922 0.12 20)) (7 seat 0 (23 0 17.8)) (27 0 20)))) r 0.6))))
+  (variant (name "Short" v ("reach" 120)))
+  (variant (name "Standard" v ("reach" 150)))
+  (variant (name "Long" v ("reach" 180)))
+  (use 1)

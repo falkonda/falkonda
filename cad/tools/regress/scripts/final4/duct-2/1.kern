@@ -1,0 +1,5 @@
+outer=loft(rect(60,40).at(0,0,0),rect(40,40).at(0,0,50),ruled=True)
+inner=loft(rect(56.4,36).at(0,0,-1),rect(35.6,36).at(0,0,51),ruled=True)
+duct=outer-inner
+duct
+export(duct,"part.step")

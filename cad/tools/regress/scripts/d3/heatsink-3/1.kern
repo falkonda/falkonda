@@ -1,0 +1,7 @@
+base=box(60,40,4)
+h=base
+for i in range(9):
+ x=-29+i*7.25
+ h+=box([x-1,-20,4],[x+1,20,24])
+h
+export(h,"part.step")

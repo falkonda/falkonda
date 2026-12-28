@@ -1,0 +1,8 @@
+wheel=cylinder(50,16)
+wheel-=(circle(42)-circle(20)).extrude(6).at(z=11)
+wheel-=(circle(42)-circle(20)).extrude(6).at(z=-1)
+wheel.hole(16,at=ring(6,31))
+wheel-=cylinder(7.5,40).at(0,0,-10)
+wheel-=box([-2.5,5,-1],[2.5,9.8,17])
+wheel
+export(wheel,"part.step")

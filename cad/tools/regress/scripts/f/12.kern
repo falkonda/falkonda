@@ -1,0 +1,3 @@
+b=box(60,60,10)+cone(15,0,20).at(z=10)
+b.chamfer(1,Z)
+b

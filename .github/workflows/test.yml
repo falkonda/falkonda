@@ -1,0 +1,80 @@
+# Builds and tests the program on Linux and Windows, and the CAD app in it with its own tests.
+name: test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: test-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  RUST: 1.100.1
+  CARGO_INCREMENTAL: 0
+  CARGO_PROFILE_DEV_DEBUG: 0
+  CARGO_PROFILE_TEST_DEBUG: 0
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  test:
+    name: ${{ matrix.part }}, ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2025]
+        part: [both, cad]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 150 # the first time nothing is kept yet
+    env:
+      # The CAD app is a workspace of its own.
+      WHAT: ${{ matrix.part == 'cad' && '--manifest-path cad/Cargo.toml --target-dir target' || '--workspace' }}
+    steps:
+      # Fixed commits, so that nobody can change under us what runs here.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Rust
+        run: rustup toolchain install $RUST --profile minimal --no-self-update && rustup default $RUST
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: built
+        with:
+          path: |
+            cad/.kernel
+            target
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git
+          key: ${{ matrix.os }}-${{ matrix.part }}-${{ env.RUST }}-${{ hashFiles('Cargo.toml', 'Cargo.lock', 'cad/Cargo.lock', 'cad/kernel/**', '.github/workflows/test.yml') }}
+      - name: Get the kernel
+        run: ./cad/kernel/setup.sh
+      # Pictures are drawn without a graphics card.
+      - name: Install fonts and a software renderer
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libasound2-dev fonts-ubuntu fonts-noto-core mesa-vulkan-drivers
+      - name: Is cad/ an exact copy, and does NOTICES.txt name everybody
+        if: runner.os == 'Linux' && matrix.part == 'both'
+        run: cargo xtask check
+      - name: Build
+        run: cargo test --locked $WHAT --no-run
+      - name: Keep the build
+        if: steps.built.outputs.cache-hit != 'true' && github.event_name != 'pull_request'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            cad/.kernel
+            target
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git
+          key: ${{ steps.built.outputs.cache-primary-key }}
+      - name: Test
+        run: cargo test --locked $WHAT --no-fail-fast

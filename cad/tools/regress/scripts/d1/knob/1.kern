@@ -1,0 +1,7 @@
+knob=cylinder(20,15)
+g=cylinder(3,17).at(20,0,-1).around(12)
+knob-=g
+d=cylinder(3,11).at(0,0,-1)&box([-4,-4,-1],[2,4,10])
+knob-=d
+knob
+export(knob,"part.step")

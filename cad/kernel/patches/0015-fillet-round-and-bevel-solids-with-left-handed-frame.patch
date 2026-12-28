@@ -1,0 +1,583 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Roskuttan <roskuttan@users.noreply.github.com>
+Date: Sun, 27 Dec 2026 10:18:27 +0000
+Subject: [PATCH 15/26] fillet: round and bevel solids with left-handed frames
+
+The wall of a disc that was extruded along its normal has a left-handed frame, and so have the faces of a mirrored
+solid. The normal dS/du x dS/dv of such a plane runs against its axis, and that of such a cylinder, cone, sphere or
+torus inwards. The rims of an extruded disc could not be rounded or bevelled at all, and edges of a mirrored solid
+were rounded towards the wrong side or not built. The normals now consider the hand of the frame.
+
+Test: crates/occt-fillet/tests/cylinder_rim_chamfer.rs has a cylinder made in six ways, and mirrored.rs an L, a wedge
+and half a cylinder mirrored in three directions. Both failed before.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+---
+ .../occt-fillet/src/chfi3d/axisym_fillet.rs   |   2 +-
+ crates/occt-fillet/src/chfi3d/chain.rs        |   2 +-
+ .../occt-fillet/src/chfi3d/general_builder.rs |   3 +-
+ crates/occt-fillet/src/chfi3d/mod.rs          |  12 ++
+ .../src/chfi3d/polyhedron_fillet.rs           |   3 +-
+ crates/occt-fillet/src/chfi3d/rolling_ball.rs |   7 +-
+ .../occt-fillet/src/chfi3d/solid_builder.rs   |  10 +-
+ .../occt-fillet/tests/cylinder_rim_chamfer.rs | 190 ++++++++++++++++++
+ crates/occt-fillet/tests/mirrored.rs          | 108 ++++++++++
+ crates/occt-fillet/tests/tight_rim_fillet.rs  |  62 ++++++
+ 10 files changed, 390 insertions(+), 9 deletions(-)
+ create mode 100644 crates/occt-fillet/tests/cylinder_rim_chamfer.rs
+ create mode 100644 crates/occt-fillet/tests/mirrored.rs
+ create mode 100644 crates/occt-fillet/tests/tight_rim_fillet.rs
+
+diff --git a/crates/occt-fillet/src/chfi3d/axisym_fillet.rs b/crates/occt-fillet/src/chfi3d/axisym_fillet.rs
+index 16ffaba..f882a10 100644
+--- a/crates/occt-fillet/src/chfi3d/axisym_fillet.rs
++++ b/crates/occt-fillet/src/chfi3d/axisym_fillet.rs
+@@ -229,7 +229,7 @@ fn sides(input: &Shape, ring: &Ring) -> Option<([Side; 2], bool)> {
+     let mut clf = SolidClassifier::new(input).ok()?;
+     let eps = (0.02 * ring.circle_radius.min(ring.radius)).clamp(1e-4, 0.05);
+     [0.7_f64, 1.9, 3.3, 5.1].iter().find_map(|t| {
+-        let r = ring.start.scaled(occt_libm::cos(t)).added(&y.scaled(occt_libm::sin(t)));
++        let r = ring.start.scaled(occt_libm::cos(*t)).added(&y.scaled(occt_libm::sin(*t)));
+         let to_3d = |v: Rz| r.scaled(v.0).added(&z.scaled(v.1));
+         let at = ring.center.translated(&r.scaled(ring.circle_radius));
+         let (convex, a, b) = classify_4_sectors(&mut clf, &[at], to_3d(n1), to_3d(n2), eps)?;
+diff --git a/crates/occt-fillet/src/chfi3d/chain.rs b/crates/occt-fillet/src/chfi3d/chain.rs
+index c45fe35..fff539f 100644
+--- a/crates/occt-fillet/src/chfi3d/chain.rs
++++ b/crates/occt-fillet/src/chfi3d/chain.rs
+@@ -53,7 +53,7 @@ fn face_outward_normal_at_edge(face: &Face, edge: &Edge, t: f64) -> Option<Vec3>
+     let flip = (face.orientation() == Orientation::Reversed) ^ tr.is_negative();
+     let mut n = match surf.as_ref() {
+         Surface::Plane(pln) => {
+-            let mut d = *pln.axis().direction();
++            let mut d = crate::chfi3d::plane_normal(pln.position());
+             d.transform(tr);
+             Vec3::from_dir(&d)
+         }
+diff --git a/crates/occt-fillet/src/chfi3d/general_builder.rs b/crates/occt-fillet/src/chfi3d/general_builder.rs
+index 0e44fb6..5a63807 100644
+--- a/crates/occt-fillet/src/chfi3d/general_builder.rs
++++ b/crates/occt-fillet/src/chfi3d/general_builder.rs
+@@ -71,6 +71,7 @@ use crate::chfi3d::solid_builder::{
+ // `SectionShape` is the public non-circular section of `MakeFillet::add_section`; `BlendSection`
+ // (from rolling_ball) is the straight-or-arc section of the variable-radius tools.
+ use crate::chfi3d::blend_section::{BlendSection as SectionShape, SectionNet, CornerStyle, VariableSection};
++use crate::chfi3d::plane_normal;
+ use crate::error::{Error, Result};
+ 
+ const TOL: f64 = precision::confusion();
+@@ -3613,7 +3614,7 @@ fn prepare_specs(
+                     }
+ 
+                     let pln = bas_p.plane()?;
+-                    let mut n_p = Vec3::from_dir(pln.axis().direction()).scaled(
++                    let mut n_p = Vec3::from_dir(&plane_normal(pln.position())).scaled(
+                         s_vol * if fp_ori == Orientation::Reversed { -1.0 } else { 1.0 },
+                     );
+                     n_p = n_p.subtracted(&ue_v.scaled(n_p.dot(&ue_v))).normalized()?;
+diff --git a/crates/occt-fillet/src/chfi3d/mod.rs b/crates/occt-fillet/src/chfi3d/mod.rs
+index 80ab338..42d3e1d 100644
+--- a/crates/occt-fillet/src/chfi3d/mod.rs
++++ b/crates/occt-fillet/src/chfi3d/mod.rs
+@@ -34,6 +34,18 @@ pub(crate) mod sphere_grid;
+ pub(crate) mod spline_blends;
+ pub(crate) mod turned_edge;
+ 
++use occt_gp::{Ax3, Dir};
++
++/// The normal `dS/du x dS/dv` of a plane in the frame `pos`. That of a mirrored face is left-handed, and its
++/// normal runs against the axis.
++pub(crate) fn plane_normal(pos: &Ax3) -> Dir {
++    if pos.direct() {
++        *pos.direction()
++    } else {
++        pos.direction().reversed()
++    }
++}
++
+ pub use blend_section::{BlendSection, SectionBlend, CornerStyle, VariableSection};
+ pub use builder::{search_sing, ChFi3dBuilder, FilletShape};
+ pub use ch_builder::ChFi3dChBuilder;
+diff --git a/crates/occt-fillet/src/chfi3d/polyhedron_fillet.rs b/crates/occt-fillet/src/chfi3d/polyhedron_fillet.rs
+index a2873d7..f4fb9a9 100644
+--- a/crates/occt-fillet/src/chfi3d/polyhedron_fillet.rs
++++ b/crates/occt-fillet/src/chfi3d/polyhedron_fillet.rs
+@@ -41,6 +41,7 @@ use crate::chfi3d::solid_builder::{
+     attach_exact_pcurve, attach_line_pcurve, faces_to_solid, make_planar_face_from_edges, rev_edge,
+     FilletEdgeSpec, FilletHistory, MeshBRep,
+ };
++use crate::chfi3d::plane_normal;
+ use crate::error::{Error, Result};
+ 
+ const TOL: f64 = 1e-7;
+@@ -235,7 +236,7 @@ fn extract_face_plane(face: &Face, s_vol: f64) -> Option<(Pnt, Vec3)> {
+     match hs.as_ref() {
+         Surface::Plane(pln) => {
+             let mut p = *pln.location();
+-            let mut n_dir = *pln.axis().direction();
++            let mut n_dir = plane_normal(pln.position());
+             p.transform(trsf);
+             n_dir.transform(trsf);
+             Some((p, Vec3::from_dir(&n_dir).scaled(sign)))
+diff --git a/crates/occt-fillet/src/chfi3d/rolling_ball.rs b/crates/occt-fillet/src/chfi3d/rolling_ball.rs
+index 4476d29..3bab004 100644
+--- a/crates/occt-fillet/src/chfi3d/rolling_ball.rs
++++ b/crates/occt-fillet/src/chfi3d/rolling_ball.rs
+@@ -46,6 +46,7 @@ use occt_topo::{
+ 
+ use crate::chfi3d::closed_skin::{closed_skin, Run, Section, Skin};
+ use crate::chfi3d::solid_builder::{eval_radius_law, RadiusLaw};
++use crate::chfi3d::plane_normal;
+ use crate::error::{Error, Result};
+ 
+ const TOL: f64 = precision::confusion();
+@@ -3824,7 +3825,7 @@ pub(crate) fn apply_var_rad_planar_direct(
+     let face_plane_normal = |f: &Face| -> Option<Vec3> {
+         let (Some(s), _) = brep_tool::surface(f) else { return None };
+         let Surface::Plane(pln) = s.as_ref() else { return None };
+-        let mut n = Vec3::from_dir(pln.axis().direction());
++        let mut n = Vec3::from_dir(&plane_normal(pln.position()));
+         if f.as_shape().orientation() == Orientation::Reversed {
+             n = n.reversed();
+         }
+@@ -4978,7 +4979,7 @@ fn apply_closed_extruded_wall_on_surface_direct(
+         let mut seg_secs: Vec<CrossSection> = Vec::new();
+         match s2_arc.as_ref() {
+             Surface::Plane(pln) => {
+-                let n_raw = Vec3::from_dir(pln.axis().direction()).scaled(seg.s2_out);
++                let n_raw = Vec3::from_dir(&plane_normal(pln.position())).scaled(seg.s2_out);
+                 let n2_2d_raw = (n_raw.dot(&x_ax), n_raw.dot(&y_ax));
+                 let nl = n2_2d_raw.0.hypot(n2_2d_raw.1);
+                 if nl < 1e-6 {
+@@ -5644,7 +5645,7 @@ pub(crate) fn apply_concave_crease_into_rounds_direct(
+     let plane_out_normal = |f: &Face| -> Option<Vec3> {
+         let (Some(s), _) = brep_tool::surface(f) else { return None };
+         let Surface::Plane(pln) = s.as_ref() else { return None };
+-        let n = Vec3::from_dir(pln.axis().direction());
++        let n = Vec3::from_dir(&plane_normal(pln.position()));
+         Some(if f.as_shape().orientation() == Orientation::Reversed {
+             n.reversed()
+         } else {
+diff --git a/crates/occt-fillet/src/chfi3d/solid_builder.rs b/crates/occt-fillet/src/chfi3d/solid_builder.rs
+index edd2d2b..dfb8862 100644
+--- a/crates/occt-fillet/src/chfi3d/solid_builder.rs
++++ b/crates/occt-fillet/src/chfi3d/solid_builder.rs
+@@ -35,6 +35,7 @@ use occt_topo::{
+ };
+ 
+ use crate::chfi3d::blend_section::{SectionBlend, CornerStyle, VariableSection};
++use crate::chfi3d::plane_normal;
+ use crate::error::{Error, Result};
+ 
+ const TOL: f64 = 1e-7;
+@@ -274,7 +275,7 @@ fn face_outward_normal(f: &Face) -> Option<(Pnt, Dir)> {
+     let loc = f.as_shape().location().transformation();
+     if let Surface::Plane(pln) = hs.as_ref() {
+         let mut p = *pln.location();
+-        let mut n = *pln.axis().direction();
++        let mut n = plane_normal(pln.position());
+         p.transform(loc);
+         n.transform(loc);
+         if f.as_shape().orientation() == Orientation::Reversed {
+@@ -2945,6 +2946,11 @@ fn detect_cylinder(s: &Shape) -> Option<CylGeom> {
+             Surface::Cylinder(c) => {
+                 let mut ax = *c.position();
+                 ax.transform(loc);
++                // The wall of an extruded disc or of a mirrored cylinder can have a left-handed frame. The rims are
++                // built on circles about this axis, and those are right-handed.
++                if !ax.direct() {
++                    ax.y_reverse();
++                }
+                 cyl = Some((ax, c.radius()));
+             }
+             Surface::Plane(p) => {
+@@ -4614,7 +4620,7 @@ fn try_build_odd_first_mixed_fillet(
+             let flip = (f.orientation() == Orientation::Reversed) ^ tr.is_negative();
+             let mut n = match surf.as_ref() {
+                 Surface::Plane(pln) => {
+-                    let mut d = *pln.axis().direction();
++                    let mut d = plane_normal(pln.position());
+                     d.transform(tr);
+                     Vec3::from_dir(&d)
+                 }
+diff --git a/crates/occt-fillet/tests/cylinder_rim_chamfer.rs b/crates/occt-fillet/tests/cylinder_rim_chamfer.rs
+new file mode 100644
+index 0000000..ea51a98
+--- /dev/null
++++ b/crates/occt-fillet/tests/cylinder_rim_chamfer.rs
+@@ -0,0 +1,190 @@
++// Copyright (c) 1999-2026 Open CASCADE SAS
++//
++// This file is part of occt-rs, a port of Open CASCADE Technology (OCCT) 8.0.2.
++//
++// SPDX-License-Identifier: LGPL-2.1-only WITH OCCT-exception-1.0
++
++//! Chamfers and fillets of the rims of a plain cylinder: top, bottom and both, with one and two
++//! distances, and up to a point. The same for the ways a cylinder can come about: turned, extruded along and
++//! against the normal of its disc, and mirrored. The frame of the wall is left-handed for some of them.
++
++use std::f64::consts::PI;
++use std::sync::Arc;
++
++use occt_brepadaptor::{BRepAdaptorCurve, BRepAdaptorSurface};
++use occt_brepbuilder::{MakeEdge, MakeFace, MakeWire};
++use occt_brepbuilder2::modifier::Transform;
++use occt_check::Analyzer;
++use occt_fillet::{MakeChamfer, MakeFillet};
++use occt_geom::{Circle, Curve, CurveType, Plane, Surface, SurfaceType};
++use occt_gp::{Ax2, Ax3, Dir, Pnt, Trsf, Vec3};
++use occt_gprop::brep_gprop;
++use occt_prim::api::MakeOneAxis;
++use occt_prim::prism::MakePrism;
++use occt_topo::topods::{edge as to_edge, face as to_face};
++use occt_topo::{Edge, Explorer, Face, Shape, ShapeEnum};
++
++const R: f64 = 9.8;
++const H: f64 = 8.0;
++
++/// Cylinder about an axis that is not a main axis.
++fn cylinder() -> (Shape, Ax2) {
++    let ax = Ax2::new(Pnt::new(1.0, -2.0, 3.0), Dir::new(0.0, 0.6, 0.8).unwrap(), Dir::new(1.0, 0.0, 0.0).unwrap()).unwrap();
++    (MakeOneAxis::cylinder_axes(ax, R, H).solid().unwrap().as_shape().clone(), ax)
++}
++
++/// The same cylinder in other ways, and whether the frame of its wall is right-handed.
++fn ways() -> Vec<(&'static str, Shape, bool)> {
++    let (turned, ax) = cylinder();
++    let up = Vec3::from_dir(ax.direction()).scaled(H);
++    let disc = |c: Pnt| {
++        let at = Ax2::new(c, *ax.direction(), *ax.x_direction()).unwrap();
++        let circle = Curve::Circle(Circle::new(at, R).unwrap());
++        let plane = Arc::new(Surface::Plane(Plane::new(Ax3::from_ax2(&at))));
++        let mut wire = MakeWire::new();
++        wire.add_edge(MakeEdge::curve(&Arc::new(circle)).unwrap().edge().unwrap()).unwrap();
++        MakeFace::surface_wire(&plane, wire.wire().unwrap(), true).unwrap().face_result().unwrap().as_shape().clone()
++    };
++    let pulled = |c: Pnt, v: &Vec3| MakePrism::new(&disc(c), v, false, true).unwrap().shape.clone();
++    let along = pulled(*ax.location(), &up);
++    let against = pulled(ax.location().translated(&up), &up.reversed());
++    // A plane through the axis, and one across it at half the height.
++    let through = Trsf::mirror_ax2(&Ax2::new(*ax.location(), *ax.x_direction(), *ax.direction()).unwrap());
++    let across = Trsf::mirror_ax2(&Ax2::new(ax.location().translated(&up.scaled(0.5)), *ax.direction(), *ax.x_direction()).unwrap());
++    let mirrored = |s: &Shape, t: &Trsf| Transform::new(s, t, true).unwrap().shape().unwrap().clone();
++    [
++        ("mirrored through its axis", mirrored(&turned, &through)),
++        ("mirrored across its axis", mirrored(&turned, &across)),
++        ("extruded and mirrored", mirrored(&along, &through)),
++        ("turned", turned),
++        ("extruded along the normal", along),
++        ("extruded against the normal", against),
++    ]
++    .map(|(name, s)| {
++        let mut ex = Explorer::find(&s, ShapeEnum::Face);
++        while BRepAdaptorSurface::new(&to_face(ex.current()).unwrap(), true).unwrap().get_type() != SurfaceType::Cylinder {
++            ex.next();
++        }
++        let wall = BRepAdaptorSurface::new(&to_face(ex.current()).unwrap(), true).unwrap().cylinder().unwrap();
++        let right = wall.direct();
++        (name, s, right)
++    })
++    .into()
++}
++
++/// The rim at the start or the end of the axis.
++fn rim(s: &Shape, ax: &Ax2, top: bool) -> Edge {
++    let mut ex = Explorer::find(s, ShapeEnum::Edge);
++    while ex.more() {
++        let e = to_edge(ex.current()).unwrap();
++        let c = BRepAdaptorCurve::new(&e).unwrap();
++        if c.get_type() == CurveType::Circle && (c.circle().unwrap().location().distance(ax.location()) > H / 2.0) == top {
++            return e;
++        }
++        ex.next();
++    }
++    panic!("the cylinder has no such rim");
++}
++
++fn disk(s: &Shape, e: &Edge) -> Face {
++    let mut ex = Explorer::find(s, ShapeEnum::Face);
++    while ex.more() {
++        let f = to_face(ex.current()).unwrap();
++        let mut edges = Explorer::find(f.as_shape(), ShapeEnum::Edge);
++        let mut has = false;
++        while edges.more() {
++            has |= edges.current().is_same(e.as_shape());
++            edges.next();
++        }
++        if has && BRepAdaptorSurface::new(&f, true).unwrap().get_type() == SurfaceType::Plane {
++            return f;
++        }
++        ex.next();
++    }
++    panic!("the rim has no disk");
++}
++
++fn check(label: &str, s: &Shape, volume: f64) {
++    assert!(Analyzer::new(s, true).unwrap().is_valid_shape().unwrap(), "{label}: the solid is not valid");
++    let got = brep_gprop::volume_properties(s, false, false).unwrap().mass();
++    assert!((got - volume).abs() < 1e-6 * volume, "{label}: volume {got}, expected {volume}");
++}
++
++/// What a chamfer takes away that is `a` wide on the disk and `h` high on the wall.
++fn cut(a: f64, h: f64) -> f64 {
++    let r = R - a;
++    PI * h * (R * R - (R * R + R * r + r * r) / 3.0)
++}
++
++#[test]
++fn chamfers_of_both_rims_are_valid_and_exact() {
++    let (s, ax) = cylinder();
++    let full = PI * R * R * H;
++    for (rims, name) in [(&[true][..], "top"), (&[false][..], "bottom"), (&[true, false][..], "both")] {
++        for d in [0.1, 1.0, 3.9] {
++            let mut mk = MakeChamfer::new(s.clone());
++            for top in rims {
++                mk.add_sym(d, &rim(&s, &ax, *top));
++            }
++            mk.build();
++            check(&format!("{name}, {d}"), mk.shape().unwrap(), full - rims.len() as f64 * cut(d, d));
++        }
++        // Two distances, and the whole disk used up.
++        for (a, h) in [(1.0, 2.0), (3.0, 0.5), (R, 3.0)] {
++            let mut mk = MakeChamfer::new(s.clone());
++            for top in rims {
++                let e = rim(&s, &ax, *top);
++                mk.add_two_dist(a, h, &e, &disk(&s, &e));
++            }
++            mk.build();
++            check(&format!("{name}, {a} and {h}"), mk.shape().unwrap(), full - rims.len() as f64 * cut(a, h));
++        }
++    }
++}
++
++#[test]
++fn fillets_of_both_rims_are_valid() {
++    let (s, ax) = cylinder();
++    let full = PI * R * R * H;
++    // Pappus: the corner between the square and the quarter circle, turned about the axis.
++    let r = 1.5f64;
++    let away = 2.0 * PI * ((R - r) * r * r * (1.0 - PI / 4.0) + r * r * r / 6.0);
++    for rims in [&[true][..], &[false], &[true, false]] {
++        let mut mk = MakeFillet::new(s.clone());
++        for top in rims {
++            mk.add_radius(r, &rim(&s, &ax, *top));
++        }
++        mk.build();
++        check(&format!("{rims:?}"), mk.shape().unwrap(), full - rims.len() as f64 * away);
++    }
++}
++
++#[test]
++fn it_does_not_matter_how_the_cylinder_was_made() {
++    let (_, ax) = cylinder();
++    let full = PI * R * R * H;
++    let away = |r: f64| 2.0 * PI * ((R - r) * r * r * (1.0 - PI / 4.0) + r * r * r / 6.0);
++    let ways = ways();
++    assert!(ways.iter().any(|w| w.2) && ways.iter().any(|w| !w.2), "both kinds of frames are to be tried");
++    for (name, s, _) in &ways {
++        check(name, s, full);
++        for rims in [&[true][..], &[false], &[true, false]] {
++            for r in [0.1, 1.5, 3.9] {
++                let mut mk = MakeFillet::new(s.clone());
++                for top in rims {
++                    mk.add_radius(r, &rim(s, &ax, *top));
++                }
++                mk.build();
++                assert!(mk.is_done(), "{name}, {rims:?}, radius {r}: not built");
++                check(&format!("{name}, {rims:?}, radius {r}"), mk.shape().unwrap(), full - rims.len() as f64 * away(r));
++                let mut mk = MakeChamfer::new(s.clone());
++                for top in rims {
++                    mk.add_sym(r, &rim(s, &ax, *top));
++                }
++                mk.build();
++                assert!(mk.is_done(), "{name}, {rims:?}, bevel {r}: not built");
++                check(&format!("{name}, {rims:?}, bevel {r}"), mk.shape().unwrap(), full - rims.len() as f64 * cut(r, r));
++            }
++        }
++    }
++}
+diff --git a/crates/occt-fillet/tests/mirrored.rs b/crates/occt-fillet/tests/mirrored.rs
+new file mode 100644
+index 0000000..e63ef2c
+--- /dev/null
++++ b/crates/occt-fillet/tests/mirrored.rs
+@@ -0,0 +1,108 @@
++// Copyright (c) 1999-2026 Open CASCADE SAS
++//
++// This file is part of occt-rs, a port of Open CASCADE Technology (OCCT) 8.0.2.
++//
++// SPDX-License-Identifier: LGPL-2.1-only WITH OCCT-exception-1.0
++
++//! A mirrored solid is rounded and bevelled like the plain one. Its faces have left-handed frames, so the normals of
++//! its planes run against their axes, and those of its cylinders inwards.
++
++use std::f64::consts::PI;
++use std::sync::Arc;
++
++use occt_brepbuilder::{MakeEdge, MakeFace, MakeWire};
++use occt_brepbuilder2::modifier::Transform;
++use occt_check::Analyzer;
++use occt_fillet::{MakeChamfer, MakeFillet};
++use occt_geom::{Circle, Curve, Plane, Surface};
++use occt_gp::{Ax2, Ax3, Dir, Pnt, Trsf, Vec3};
++use occt_gprop::brep_gprop;
++use occt_prim::prism::MakePrism;
++use occt_topo::topods::edge as to_edge;
++use occt_topo::{top_exp, Edge, IndexedMapOfShape, Shape, ShapeEnum};
++
++fn ax(z: Dir, x: Dir) -> Ax2 {
++    Ax2::new(Pnt::default(), z, x).unwrap()
++}
++
++fn prism(edges: &[Edge], h: f64) -> Shape {
++    let mut wire = MakeWire::new();
++    for e in edges {
++        wire.add_edge(e).unwrap();
++    }
++    let plane = Arc::new(Surface::Plane(Plane::new(Ax3::from_ax2(&ax(Dir::DZ, Dir::DX)))));
++    let face = MakeFace::surface_wire(&plane, wire.wire().unwrap(), true).unwrap().face_result().unwrap().clone();
++    MakePrism::new(face.as_shape(), &Vec3::new(0.0, 0.0, h), false, true).unwrap().shape.clone()
++}
++
++fn line(a: (f64, f64), b: (f64, f64)) -> Edge {
++    MakeEdge::from_points(&Pnt::new(a.0, a.1, 0.0), &Pnt::new(b.0, b.1, 0.0)).unwrap().edge().unwrap().clone()
++}
++
++fn polygon(pts: &[(f64, f64)], h: f64) -> Shape {
++    prism(&(0..pts.len()).map(|i| line(pts[i], pts[(i + 1) % pts.len()])).collect::<Vec<_>>(), h)
++}
++
++/// The half of a rod of radius 10 on the side of +X.
++fn half_rod() -> Shape {
++    let c = Arc::new(Curve::Circle(Circle::new(ax(Dir::DZ, Dir::DX), 10.0).unwrap()));
++    let arc = MakeEdge::curve_params(&c, -0.5 * PI, 0.5 * PI).unwrap().edge().unwrap().clone();
++    prism(&[arc, line((0.0, 10.0), (0.0, -10.0))], 30.0)
++}
++
++fn volume(s: &Shape) -> f64 {
++    brep_gprop::volume_properties(s, false, false).unwrap().mass()
++}
++
++fn edges(s: &Shape, up: bool) -> Vec<Edge> {
++    let mut m = IndexedMapOfShape::new();
++    top_exp::map_shapes(s, ShapeEnum::Edge, &mut m);
++    let all = (1..=m.extent()).map(|i| to_edge(m.find_key(i)).unwrap());
++    all.filter(|e| {
++        let (a, b) = top_exp::vertices(e, false);
++        let v = Vec3::from_points(&occt_topo::brep::tool::pnt(&a), &occt_topo::brep::tool::pnt(&b));
++        !up || v.x().hypot(v.y()) < 1e-9 && v.z().abs() > 1.0
++    })
++    .collect()
++}
++
++fn rounded(name: &str, s: &Shape, up: bool, r: f64, round: bool) -> f64 {
++    let what = format!("{name}, {} {r}, {} edges", if round { "round" } else { "bevel" }, if up { "upright" } else { "all" });
++    let out = if round {
++        let mut mk = MakeFillet::new(s.clone());
++        edges(s, up).iter().for_each(|e| mk.add_radius(r, e));
++        mk.build();
++        assert!(mk.is_done(), "{what}: not built");
++        mk.shape().unwrap().clone()
++    } else {
++        let mut mk = MakeChamfer::new(s.clone());
++        edges(s, up).iter().for_each(|e| mk.add_sym(r, e));
++        mk.build();
++        assert!(mk.is_done(), "{what}: not built");
++        mk.shape().unwrap().clone()
++    };
++    assert!(Analyzer::new(&out, true).unwrap().is_valid_shape().unwrap(), "{what}: the solid is not valid");
++    volume(&out)
++}
++
++#[test]
++fn a_mirrored_solid_is_like_the_plain_one() {
++    let bodies = [
++        ("L", polygon(&[(0.0, 0.0), (40.0, 0.0), (40.0, 12.0), (12.0, 12.0), (12.0, 30.0), (0.0, 30.0)], 15.0)),
++        ("wedge", polygon(&[(0.0, 0.0), (40.0, 0.0), (30.0, 20.0), (5.0, 20.0)], 12.0)),
++        ("half a rod", half_rod()),
++    ];
++    let planes = [("x", ax(Dir::DX, Dir::DY)), ("y", ax(Dir::DY, Dir::DX)), ("z", ax(Dir::DZ, Dir::DX))];
++    for (name, s) in &bodies {
++        for (up, round) in [(true, true), (true, false), (false, true), (false, false)] {
++            let plain = rounded(name, s, up, 1.0, round);
++            assert!((plain - volume(s)).abs() > 1.0);
++            for (across, plane) in &planes {
++                let m = Transform::new(s, &Trsf::mirror_ax2(plane), true).unwrap().shape().unwrap().clone();
++                assert!((volume(&m) - volume(s)).abs() < 1e-6 * volume(s));
++                let got = rounded(&format!("{name} mirrored across {across}"), &m, up, 1.0, round);
++                assert!((got - plain).abs() < 1e-6 * plain, "{name} mirrored across {across}: {got} instead of {plain}");
++            }
++        }
++    }
++}
+diff --git a/crates/occt-fillet/tests/tight_rim_fillet.rs b/crates/occt-fillet/tests/tight_rim_fillet.rs
+new file mode 100644
+index 0000000..673fdf9
+--- /dev/null
++++ b/crates/occt-fillet/tests/tight_rim_fillet.rs
+@@ -0,0 +1,62 @@
++// Licensed under LGPL-2.1-only WITH OCCT-exception-1.0
++
++//! Rims of a block rounded with the radius of its upright edges, so that every corner becomes an eighth of a ball.
++
++use occt_brepadaptor::BRepAdaptorCurve;
++use occt_check::Analyzer;
++use occt_fillet::MakeFillet;
++use occt_gprop::brep_gprop;
++use occt_prim::api::MakeBox;
++use occt_topo::topods::edge as to_edge;
++use occt_topo::{Edge, Explorer, Shape, ShapeEnum};
++use std::f64::consts::PI;
++
++const SIZE: [f64; 3] = [30., 20., 10.];
++
++/// The edges from height `lo` to height `hi`, without repeats.
++fn edges(s: &Shape, lo: f64, hi: f64) -> Vec<Edge> {
++    let mut found: Vec<Edge> = Vec::new();
++    let mut ex = Explorer::find(s, ShapeEnum::Edge);
++    while ex.more() {
++        let e = to_edge(ex.current()).unwrap();
++        ex.next();
++        let c = BRepAdaptorCurve::new(&e).unwrap();
++        let (a, b) = (c.d0(c.first_parameter()).unwrap().z(), c.d0(c.last_parameter()).unwrap().z());
++        let here = (a.min(b) - lo).abs() < 1e-9 && (a.max(b) - hi).abs() < 1e-9;
++        if here && !found.iter().any(|f| f.as_shape().is_same(e.as_shape())) {
++            found.push(e);
++        }
++    }
++    found
++}
++
++fn rounded(s: &Shape, r: f64, edges: &[Edge]) -> Shape {
++    let mut op = MakeFillet::new(s.clone());
++    for e in edges {
++        op.add_radius(r, e);
++    }
++    op.build();
++    op.shape().expect("rounded").clone()
++}
++
++#[test]
++fn rims_as_tight_as_the_corners() {
++    let [a, b, c] = SIZE;
++    for r in [0.5, 3., 4.9] {
++        let block = MakeBox::new(a, b, c).solid().unwrap().into_shape();
++        let upright = edges(&block, 0., c);
++        assert_eq!(upright.len(), 4);
++        let block = rounded(&block, r, &upright);
++        let layer = (a - 2. * r) * (b - 2. * r) * r + (a + b - 4. * r) * PI * r * r / 2. + 2. / 3. * PI * r * r * r;
++        for rims in [&[c][..], &[0.], &[0., c]] {
++            let rim: Vec<Edge> = rims.iter().flat_map(|z| edges(&block, *z, *z)).collect();
++            assert_eq!(rim.len(), 8 * rims.len());
++            let s = rounded(&block, r, &rim);
++            let n = rims.len() as f64;
++            let volume = (a * b - (4. - PI) * r * r) * (c - n * r) + n * layer;
++            assert!(Analyzer::new(&s, true).unwrap().is_valid(&s).unwrap(), "r={r}, rims {rims:?}: not valid");
++            let got = brep_gprop::volume_properties(&s, false, false).unwrap().mass();
++            assert!((got - volume).abs() < 1e-6 * volume, "r={r}, rims {rims:?}: volume {got}, not {volume}");
++        }
++    }
++}
+-- 
+2.43.0
+

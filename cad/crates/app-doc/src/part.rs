@@ -1,0 +1,529 @@
+//! A part: its steps in order, its parameters, and every change that can be made to it.
+use crate::braces;
+use crate::names::{Body, Edge};
+use crate::pic::Pic;
+use crate::record;
+use crate::steps::*;
+use crate::sums::{evaluate, good_name, names_in, number, plain, rename, shift};
+use app_sketch::{ConId, Refusal};
+use std::collections::{BTreeMap, BTreeSet};
+use std::sync::Arc;
+
+record! { pub struct Param { pub id: String = String::new(), pub v: Num = Num::from(10.0), pub note: String = String::new() } }
+record! {
+    /// What is known about a body beyond its shape.
+    pub struct BodyLook { pub name: String = String::new(), pub material: String = String::new(), /** `#rrggbb`, or nothing for the colour of the material. */ pub color: String = String::new(), pub hide: bool = false }
+}
+impl BodyLook {
+    /// Its own colour: red, green, blue. None if it has none, or if that cannot be read.
+    pub fn rgb(&self) -> Option<[u8; 3]> {
+        let h = self.color.strip_prefix('#').filter(|h| h.len() == 6 && h.bytes().all(|b| b.is_ascii_hexdigit()))?;
+        let n = u32::from_str_radix(h, 16).ok()?;
+        Some([(n >> 16) as u8, (n >> 8) as u8, n as u8])
+    }
+}
+record! { pub struct Variant { pub name: String = String::new(), pub v: BTreeMap<String, Num> = BTreeMap::new() } }
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Part {
+    pub name: String,
+    pub material: String,
+    pub params: Vec<Param>,
+    pub steps: Vec<Arc<Step>>,
+    /// How many of the steps count: where the bar in the list stands.
+    pub now: usize,
+    /// The number the newest step got.
+    pub last: u32,
+    pub bodies: BTreeMap<Body, BodyLook>,
+    pub variants: Vec<Variant>,
+    pub variant: Option<usize>,
+    /// What was chosen for a picture of it.
+    pub pic: Pic,
+}
+impl Default for Part {
+    fn default() -> Self { Self { name: "Part".into(), material: "al6061".into(), params: vec![], steps: vec![], now: 0, last: 0, bodies: BTreeMap::new(), variants: vec![], variant: None, pic: Pic::default() } }
+}
+
+/// A number in a part.
+#[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub enum At { Param(String), Step(u32, Key), /** What a parameter is in one row of the table of variants. */ Row(usize, String) }
+
+/// All names worked out: the parameters and the sizes in sketches that have a name. One that cannot be has 0 and a reason.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Values { pub names: BTreeMap<String, f64>, pub bad: BTreeMap<String, String> }
+impl Values {
+    pub fn get(&self, n: &str) -> Option<f64> { self.names.get(n).copied() }
+    pub fn of(&self, text: &str) -> Result<f64, String> { evaluate(text, &|n| self.get(n)) }
+    pub fn num(&self, n: &Num) -> Result<f64, String> { self.of(&n.0) }
+}
+
+/// What a deletion took along.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Gone { pub asked: usize, pub more: usize }
+
+impl Part {
+    pub fn new(name: &str) -> Self { Self { name: name.into(), ..Self::default() } }
+
+    // ---- looking ----
+    pub fn index(&self, id: u32) -> Option<usize> { self.steps.iter().position(|s| s.id == id) }
+    pub fn step(&self, id: u32) -> Option<&Arc<Step>> { self.steps.iter().find(|s| s.id == id) }
+    pub fn step_mut(&mut self, id: u32) -> Option<&mut Step> { self.steps.iter_mut().find(|s| s.id == id).map(Arc::make_mut) }
+    /// The steps that need this one directly.
+    pub fn users(&self, id: u32) -> Vec<u32> { self.steps.iter().filter(|s| s.uses().contains(&id)).map(|s| s.id).collect() }
+
+    /// Where a name in a sum leads: to a parameter, or to a size in a sketch that was given this name.
+    pub fn named(&self, name: &str) -> Option<At> {
+        if self.params.iter().any(|p| p.id == name) { return Some(At::Param(name.into())); }
+        self.steps.iter().find_map(|s| s.sketch()?.constraints().iter().find(|c| !c.driven && c.name.as_deref() == Some(name)).map(|c| At::Step(s.id, Key("size", c.id.number()))))
+    }
+    /// Every name with what was typed for it. Parameters come first.
+    fn typed(&self) -> BTreeMap<String, String> {
+        let sizes = self.steps.iter().filter_map(|s| s.sketch()).flat_map(|k| k.constraints()).filter(|c| !c.driven).filter_map(|c| Some((c.name.clone()?, c.text.clone().unwrap_or_else(|| number(c.value)))));
+        let mut all: BTreeMap<String, String> = BTreeMap::new();
+        for (k, v) in self.params.iter().map(|p| (p.id.clone(), p.v.0.clone())).chain(sizes) { all.entry(k).or_insert(v); }
+        all
+    }
+    pub fn values(&self) -> Values {
+        let (mut v, all) = (Values::default(), self.typed());
+        // whether a name hangs on another one, straight or by way of others
+        fn leads(all: &BTreeMap<String, String>, from: &str, to: &str) -> bool {
+            let (mut seen, mut left) = (BTreeSet::new(), vec![from.to_string()]);
+            while let Some(n) = left.pop() { if n == to { return true; } if seen.insert(n.clone()) { left.extend(all.get(&n).into_iter().flat_map(|t| names_in(t))); } }
+            false
+        }
+        fn work(all: &BTreeMap<String, String>, id: &str, open: &mut Vec<String>, v: &mut Values) {
+            if v.names.contains_key(id) || open.iter().any(|o| o == id) { return; }
+            let Some(text) = all.get(id) else { return };
+            open.push(id.into());
+            let mut why = None;
+            for n in names_in(text) {
+                work(all, &n, open, v);
+                if n == id { why = Some("This number uses itself".into()); } else if v.bad.contains_key(&n) || open.contains(&n) { why = Some(if leads(all, &n, id) { format!("This number and {n} need each other") } else { format!("{n} cannot be worked out") }); }
+            }
+            open.pop();
+            match why.map_or_else(|| v.of(text), Err) { Ok(x) => { v.names.insert(id.into(), x); } Err(e) => { v.names.insert(id.into(), 0.0); v.bad.insert(id.into(), e); } }
+        }
+        for id in self.params.iter().map(|q| &q.id).chain(all.keys()) { work(&all, id, &mut vec![], &mut v); }
+        v
+    }
+
+    /// What letters read: `{width}` is what the parameter is now, `{part}` and `{variant}` are the names of both.
+    pub fn say(&self, v: &Values, words: &str) -> Result<String, String> {
+        braces::fill(words, |s| match s {
+            "part" if v.get(s).is_none() => Ok(self.name.clone()),
+            "variant" if v.get(s).is_none() => self.variant.and_then(|i| self.variants.get(i)).map(|q| q.name.clone()).ok_or_else(|| "This part has no variants".into()),
+            // nobody wants to read four digits on a part
+            s => v.of(s).map(|x| number((x * 100.0).round() / 100.0)),
+        })
+    }
+
+    /// What was typed for a number.
+    pub fn text(&self, at: &At) -> Option<String> {
+        match at {
+            At::Param(id) => self.params.iter().find(|p| p.id == *id).map(|p| p.v.0.clone()),
+            At::Row(i, id) => match self.variants.get(*i)?.v.get(id) { Some(n) => Some(n.0.clone()), None => self.text(&At::Param(id.clone())) },
+            At::Step(id, Key("size", c)) => { let k = self.step(*id)?.sketch()?.constraint(ConId::new(*c))?; Some(k.text.clone().unwrap_or_else(|| number(k.value))) }
+            At::Step(id, k) => self.step(*id)?.numbers().into_iter().find(|n| n.0 == *k).map(|n| n.1.0.clone()),
+        }
+    }
+    /// The name a number is, if it is nothing else, and where that leads.
+    pub fn driver(&self, at: &At) -> Option<(String, At)> { if let At::Param(_) | At::Row(..) = at { return None; } let t = self.text(at)?; let t = t.trim(); Some((t.into(), self.named(t).filter(|a| a != at)?)) }
+    pub fn tied(&self, at: &At) -> bool { self.text(at).is_some_and(|t| !plain(&t)) }
+    /// The steps with a number that uses this parameter, also by way of others.
+    pub fn users_of(&self, param: &str) -> Vec<u32> {
+        let mut all = BTreeSet::from([param.to_string()]);
+        let typed = self.typed();
+        while let Some((n, _)) = typed.iter().find(|(n, t)| !all.contains(*n) && names_in(t).iter().any(|n| all.contains(n))) { all.insert(n.clone()); }
+        let hit = |t: &str| names_in(t).iter().any(|n| all.contains(n));
+        self.steps.iter().filter(|s| s.numbers().iter().any(|n| hit(&n.1.0)) || s.words().is_some_and(|t| braces::names(t).iter().any(|n| all.contains(n))) || s.sketch().is_some_and(|k| k.constraints().iter().any(|c| c.text.as_deref().is_some_and(hit)))).map(|s| s.id).collect()
+    }
+
+    /// Between which places in the list a step can stand, and what is in the way on both sides.
+    pub fn span(&self, id: u32) -> (usize, usize, Option<u32>, Option<u32>) {
+        let Some(s) = self.step(id) else { return (0, 0, None, None) };
+        let before = s.uses().iter().filter_map(|u| self.index(*u)).max();
+        let after = self.steps.iter().position(|q| q.uses().contains(&id));
+        (before.map_or(0, |i| i + 1), after.unwrap_or(self.steps.len()), before.map(|i| self.steps[i].id), after.map(|i| self.steps[i].id))
+    }
+
+    // ---- changing ----
+    /// Puts a step where the bar is and gives its number.
+    pub fn add(&mut self, does: Does) -> u32 {
+        self.last += 1;
+        let mut s = Step { id: self.last, does, ..Default::default() };
+        s.name = self.free_name(s.usual_name());
+        self.now = self.now.min(self.steps.len());
+        self.steps.insert(self.now, Arc::new(s));
+        self.now += 1;
+        self.last
+    }
+    /// A step that still has the name it got by itself is named after what it is now. `was` was its usual name before.
+    pub fn name_anew(&mut self, id: u32, was: &str) {
+        let Some(s) = self.step(id) else { return };
+        let now = s.usual_name();
+        let given = s.name != was && s.name.strip_prefix(was).and_then(|r| r.strip_prefix(' ')).is_none_or(|n| n.parse::<u32>().is_err());
+        if given || now == was { return; }
+        let name = self.free_name(now);
+        if let Some(s) = self.step_mut(id) { s.name = name; }
+    }
+    /// `Sketch`, then `Sketch 2`.
+    pub fn free_name(&self, base: &str) -> String {
+        let taken = |n: &str| self.steps.iter().any(|s| s.name == n);
+        if !taken(base) { return base.into(); }
+        (2..).map(|i| format!("{base} {i}")).find(|n| !taken(n)).unwrap_or_default()
+    }
+
+    /// Deletes steps and what cannot be without them. A round only loses the edges that go.
+    pub fn remove(&mut self, ids: &[u32]) -> Gone {
+        let asked: BTreeSet<u32> = ids.iter().copied().filter(|i| self.step(*i).is_some()).collect();
+        let mut gone = asked.clone();
+        for i in 0..self.steps.len() {
+            if gone.contains(&self.steps[i].id) || self.steps[i].uses().is_disjoint(&gone) { continue; }
+            let s = Arc::make_mut(&mut self.steps[i]);
+            let left = |e: &Edge| !gone.contains(&e.a.step) && !gone.contains(&e.b.step);
+            let stays = match &mut s.does {
+                Does::Round(Round { at, .. }) | Does::Chamfer(Chamfer { at, .. }) => { at.retain(|p| match p { Pick::Edge(e) => left(e), Pick::Face(f) => !gone.contains(&f.step) }); !at.is_empty() }
+                Does::Sketch(q) => { q.ties.retain(|t| left(&t.1)); true }
+                Does::Shell(q) => { q.open.retain(|f| !gone.contains(&f.step)); true }
+                Does::Draft(q) => { q.faces.retain(|f| !gone.contains(&f.step)); !q.faces.is_empty() }
+                Does::Thread(q) => { q.on.retain(|f| !gone.contains(&f.step)); !q.on.is_empty() }
+                Does::Pattern(Pattern { what, bodies, .. }) | Does::Mirror(Mirror { what, bodies, .. }) => { what.retain(|w| !gone.contains(w)); bodies.retain(|b| !gone.contains(&b.step)); !what.is_empty() || !bodies.is_empty() }
+                Does::Loft(q) => { q.through.retain(|w| !gone.contains(w)); q.through.len() > 1 }
+                _ => false,
+            } && s.uses().is_disjoint(&gone);
+            if !stays { gone.insert(s.id); }
+        }
+        self.now -= self.steps[..self.now.min(self.steps.len())].iter().filter(|s| gone.contains(&s.id)).count();
+        self.steps.retain(|s| !gone.contains(&s.id));
+        self.bodies.retain(|b, _| !gone.contains(&b.step));
+        Gone { asked: asked.len(), more: gone.len() - asked.len() }
+    }
+
+    /// Moves a step so that it stands before the one that is now at `to`.
+    pub fn move_step(&mut self, id: u32, to: usize) -> bool {
+        let Some(i) = self.index(id) else { return false };
+        let (lo, hi, ..) = self.span(id);
+        let to = to.clamp(lo, hi.max(lo));
+        if to == i || to == i + 1 { return false; }
+        let (was, s) = (i < self.now, self.steps.remove(i));
+        let to = if to > i { to - 1 } else { to };
+        self.steps.insert(to, s);
+        let is = to < self.now - usize::from(was);
+        self.now = self.now - usize::from(was) + usize::from(is || was && to == self.now - 1);
+        true
+    }
+
+    /// Writes a sum into a number. A size of a sketch may be refused, then nothing changes.
+    pub fn set_text(&mut self, at: &At, text: &str) -> Result<(), String> {
+        let t = text.trim();
+        if let At::Row(i, id) = at { return self.set_row(*i, id, t); }
+        let mut v = self.values();
+        if let At::Param(id) = at { v.names.remove(id); }
+        let x = v.of(t)?;
+        match at {
+            At::Param(id) | At::Row(_, id) => {
+                let p = self.params.iter_mut().find(|p| p.id == *id).ok_or("This parameter is not there any more")?;
+                let old = std::mem::replace(&mut p.v, t.into());
+                if let Some(why) = self.values().bad.get(id) { let why = why.clone(); if let Some(p) = self.params.iter_mut().find(|p| p.id == *id) { p.v = old; } return Err(why); }
+                self.keep_row();
+                Ok(())
+            }
+            At::Step(id, Key("size", c)) => {
+                let k = self.step_mut(*id).and_then(Step::sketch_mut).ok_or("This sketch is not there any more")?;
+                k.set(ConId::new(*c), x).map_err(|e: Refusal| e.why)?;
+                k.set_text(ConId::new(*c), (!plain(t)).then(|| t.to_string()));
+                Ok(())
+            }
+            At::Step(id, key) => {
+                let s = self.step_mut(*id).ok_or("This step is not there any more")?;
+                let n = s.numbers_mut().into_iter().find(|n| n.0 == *key).ok_or("This number is not there any more")?;
+                n.1.0 = if plain(t) { number(x) } else { t.into() };
+                Ok(())
+            }
+        }
+    }
+
+    /// Changes a number by hand. Where it is a parameter, the parameter changes; its name comes back.
+    /// Where it is a sum, only the loose end does.
+    pub fn set_value(&mut self, at: &At, v: f64) -> Result<Option<String>, String> {
+        let (told, at) = self.driver(at).map_or_else(|| (None, at.clone()), |(n, a)| (Some(n), a));
+        let t = self.text(&at).ok_or("This number is not there any more")?;
+        let now = self.values_at(&at).of(&t).unwrap_or(0.0);
+        self.set_text(&at, &if plain(&t) { number(v) } else { shift(&t, v - now) })?;
+        Ok(told)
+    }
+
+    // ---- parameters and variants ----
+    pub fn add_param(&mut self) -> String {
+        let id = (1..).map(|i| format!("size{i}")).find(|n| !self.params.iter().any(|p| p.id == *n)).unwrap_or_default();
+        self.params.push(Param { id: id.clone(), ..Default::default() });
+        id
+    }
+    /// Gives a parameter or a size in a sketch another name, everywhere.
+    pub fn rename_param(&mut self, from: &str, to: &str) -> Result<(), String> {
+        if from == to { return Ok(()); }
+        good_name(to)?;
+        if let Some(a) = self.named(to) { return Err(if matches!(a, At::Param(_)) { format!("There is a parameter called {to} already") } else { format!("A size in a sketch is called {to} already") }); }
+        for p in &mut self.params { if p.id == from { p.id = to.into(); } p.v.0 = rename(&p.v.0, from, to); }
+        for s in &mut self.steps {
+            if !s.numbers().iter().any(|n| names_in(&n.1.0).contains(from)) && !s.words().is_some_and(|t| braces::names(t).contains(from)) && !s.sketch().is_some_and(|k| k.constraints().iter().any(|c| c.name.as_deref() == Some(from) || c.text.as_deref().is_some_and(|t| names_in(t).contains(from)))) { continue; }
+            let s = Arc::make_mut(s);
+            for (_, n) in s.numbers_mut() { n.0 = rename(&n.0, from, to); }
+            if let Some(t) = s.words_mut() { *t = braces::renamed(t, from, to); }
+            if let Some(k) = s.sketch_mut() { for (id, t) in k.constraints().iter().filter_map(|c| Some((c.id, rename(c.text.as_deref()?, from, to)))).collect::<Vec<_>>() { k.set_text(id, Some(t)); } for id in k.constraints().iter().filter(|c| c.name.as_deref() == Some(from)).map(|c| c.id).collect::<Vec<_>>() { k.set_name(id, Some(to.into())); } }
+        }
+        for q in &mut self.variants { if let Some(x) = q.v.remove(from) { q.v.insert(to.into(), x); } for n in q.v.values_mut() { n.0 = rename(&n.0, from, to); } }
+        Ok(())
+    }
+    pub fn remove_param(&mut self, id: &str) -> Result<(), String> {
+        let n = self.users_of(id).len();
+        if n > 0 { return Err(format!("{n} {} it", if n == 1 { "step uses" } else { "steps use" })); }
+        if let Some(p) = self.params.iter().find(|p| p.id != id && names_in(&p.v.0).contains(id)) { return Err(format!("{} uses it", p.id)); }
+        if let Some(q) = self.variants.iter().find(|q| q.v.iter().any(|(k, n)| k != id && names_in(&n.0).contains(id))) { return Err(format!("{} uses it", q.name)); }
+        self.params.retain(|p| p.id != id);
+        for q in &mut self.variants { q.v.remove(id); }
+        Ok(())
+    }
+    /// The part in one of its sizes.
+    pub fn row(&self, i: usize) -> Option<Part> { self.variants.get(i)?; let mut p = self.clone(); p.set_variant(i); Some(p) }
+    /// What the names in a number stand for: in a row of the table they have the values of that row.
+    pub fn values_at(&self, at: &At) -> Values { match at { At::Row(i, _) => self.row(*i).map(|p| p.values()).unwrap_or_default(), _ => self.values() } }
+    /// Whether the variants differ in this parameter. What none of them says for itself they share.
+    pub fn differs(&self, param: &str) -> bool { self.variants.iter().any(|q| q.v.contains_key(param)) }
+    /// A number that all of them shared becomes the row's own, and the others keep what they had.
+    fn set_row(&mut self, i: usize, id: &str, text: &str) -> Result<(), String> {
+        let at = At::Param(id.into());
+        let was = self.text(&at).ok_or("This parameter is not there any more")?;
+        // it is checked with the numbers of its own row
+        let mut p = self.row(i).ok_or("This variant is not there any more")?;
+        p.set_text(&at, text)?;
+        let new = p.text(&at).unwrap_or_default();
+        for q in &mut self.variants { q.v.entry(id.into()).or_insert_with(|| Num(was.clone())); }
+        self.variants[i].v.insert(id.into(), Num(new));
+        if self.variant == Some(i) { self.set_variant(i); }
+        Ok(())
+    }
+    /// All of them have the same number again, the one of row `i`.
+    pub fn share(&mut self, i: usize, id: &str) -> Result<(), String> {
+        let was = self.clone();
+        let v = self.text(&At::Row(i, id.into())).ok_or("This variant is not there any more")?;
+        for q in &mut self.variants { q.v.remove(id); }
+        if let Some(p) = self.params.iter_mut().find(|p| p.id == id) { p.v = Num(v); }
+        let bad = (0..self.variants.len()).filter_map(|k| self.row(k)).find_map(|p| p.values().bad.get(id).map(|why| format!("Not in {}: {why}", p.variant.map_or("", |k| &p.variants[k].name))));
+        if let Some(why) = bad { *self = was; return Err(why); }
+        Ok(())
+    }
+    /// A further row with the numbers of row `like`, or of the part as it is. The first one says what the part is now. Gives its place.
+    pub fn add_variant(&mut self, like: Option<usize>) -> usize {
+        if self.variants.is_empty() { self.variants.push(Variant { name: "Standard".into(), ..Variant::default() }); self.variant = Some(0); }
+        let v = match like.or(self.variant).and_then(|i| self.variants.get(i)) { Some(q) => q.v.clone(), None => self.params.iter().filter(|p| self.differs(&p.id)).map(|p| (p.id.clone(), p.v.clone())).collect() };
+        let name = (self.variants.len() + 1..).map(|n| format!("Variant {n}")).find(|n| !self.variants.iter().any(|q| q.name == *n)).unwrap_or_default();
+        self.variants.push(Variant { name, v });
+        self.variants.len() - 1
+    }
+    /// Takes a row away. If it was in use, the one before it is.
+    pub fn remove_variant(&mut self, i: usize) {
+        if i >= self.variants.len() { return; }
+        self.variants.remove(i);
+        match self.variant { _ if self.variants.is_empty() => self.variant = None, Some(n) if n == i => self.set_variant(i.saturating_sub(1)), Some(n) if n > i => self.variant = Some(n - 1), _ => {} }
+    }
+    pub fn set_variant(&mut self, i: usize) {
+        let Some(q) = self.variants.get(i).cloned() else { return };
+        self.variant = Some(i);
+        for (k, v) in q.v { if let Some(p) = self.params.iter_mut().find(|p| p.id == k) { p.v = v; } }
+    }
+    /// The row in use follows the numbers.
+    fn keep_row(&mut self) {
+        let Some(q) = self.variant.and_then(|i| self.variants.get_mut(i)) else { return };
+        for (k, v) in &mut q.v { if let Some(p) = self.params.iter().find(|p| p.id == *k) { *v = p.v.clone(); } }
+    }
+
+    // ---- bodies ----
+    pub fn look(&self, b: Body) -> BodyLook { self.bodies.get(&b).cloned().unwrap_or_default() }
+    pub fn set_look(&mut self, b: Body, l: BodyLook) { if l == BodyLook::default() { self.bodies.remove(&b); } else { self.bodies.insert(b, l); } }
+    pub fn material_of(&self, b: Body) -> &str { self.bodies.get(&b).filter(|l| !l.material.is_empty()).map_or(&self.material, |l| &l.material) }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::names::{Face, Side};
+
+    fn face(step: u32, side: Side) -> Face { Face { step, side, copy: 0, near: [0.0; 3] } }
+    fn block() -> Part {
+        let mut p = Part::new("Test");
+        for (id, v) in [("reach", "150"), ("thick", "20"), ("half", "reach / 2")] { p.params.push(Param { id: id.into(), v: v.into(), ..Default::default() }); }
+        let a = p.add(Does::Simple(Simple { w: "reach".into(), h: "thick".into(), ..Default::default() }));
+        let b = p.add(Does::Hole(Hole { on: On::Face(face(a, Side::End(0))), spots: vec![Spot { x: "half - 4".into(), y: 0.0.into() }], ..Default::default() }));
+        p.add(Does::Round(Round { at: vec![Pick::Face(face(a, Side::End(0))), Pick::Face(face(b, Side::Seat))], r: 2.0.into(), ..Default::default() }));
+        p.add(Does::Chamfer(Chamfer { at: vec![Pick::Face(face(b, Side::Seat))], ..Default::default() }));
+        p
+    }
+
+    #[test]
+    fn parameters_find_their_order() {
+        let mut p = block();
+        assert_eq!(p.values().get("half"), Some(75.0));
+        p.params.swap(0, 2);
+        assert_eq!(p.values().get("half"), Some(75.0));
+        p.params.push(Param { id: "a".into(), v: "b + 1".into(), ..Default::default() });
+        p.params.push(Param { id: "b".into(), v: "a".into(), ..Default::default() });
+        let v = p.values();
+        assert_eq!((v.bad["a"].as_str(), v.bad["b"].as_str()), ("This number and b need each other", "This number and a need each other"));
+        assert_eq!(v.get("thick"), Some(20.0));
+        assert_eq!(p.set_text(&At::Param("reach".into()), "half * 2").unwrap_err(), "This number and half need each other");
+        assert_eq!(p.text(&At::Param("reach".into())).unwrap(), "150");
+    }
+
+    #[test]
+    fn a_number_that_is_a_parameter_changes_the_parameter() {
+        let mut p = block();
+        let w = At::Step(1, Key::new("w"));
+        assert_eq!(p.set_value(&w, 160.0).unwrap().as_deref(), Some("reach"));
+        assert_eq!((p.values().get("reach"), p.text(&w).unwrap().as_str()), (Some(160.0), "reach"));
+        let x = At::Step(2, Key("x", 0));
+        assert_eq!(p.set_value(&x, 78.0).unwrap(), None);
+        assert_eq!(p.text(&x).unwrap(), "half - 2");
+        assert_eq!(p.users_of("reach"), [1, 2]);
+        assert_eq!(p.users_of("thick"), [1]);
+        assert_eq!(p.set_text(&x, "foo").unwrap_err(), "No parameter is called foo");
+    }
+
+    #[test]
+    fn a_size_with_a_name_works_like_a_parameter() {
+        let mut p = block();
+        let mut k = app_sketch::Sketch::new();
+        let c = k.circle([0.0, 0.0], 36.0).unwrap();
+        let d = k.tie(app_sketch::Ask::from(app_sketch::ConKind::Dia(c)).sum(72.0, "thick * 3 + 12").name("shoulder")).unwrap();
+        let s = p.add(Does::Sketch(Sketch { on: On::Top, draw: Drawing(k), ..Default::default() }));
+        let e = p.add(Does::Extrude(Extrude { of: s, h: "shoulder".into(), ..Default::default() }));
+        assert_eq!(p.values().get("shoulder"), Some(72.0));
+        assert_eq!(p.users_of("shoulder"), [e]);
+        assert_eq!(p.users_of("thick"), [1, s, e]);
+        let h = At::Step(e, Key::new("h"));
+        assert_eq!(p.set_value(&h, 75.0).unwrap().as_deref(), Some("shoulder"));
+        assert_eq!(p.text(&At::Step(s, Key("size", d.number()))).unwrap(), "thick * 3 + 15");
+        assert!(p.rename_param("reach", "shoulder").is_err());
+        p.rename_param("shoulder", "big").unwrap();
+        assert_eq!((p.text(&h).unwrap().as_str(), p.values().get("big")), ("big", Some(75.0)));
+    }
+
+    #[test]
+    fn letters_say_what_a_parameter_is() {
+        let mut p = block();
+        let t = p.add(Does::Letters(Letters { on: On::Face(face(1, Side::End(0))), words: "{part} {reach / 7} × {thick}".into(), ..Default::default() }));
+        let say = |p: &Part| p.say(&p.values(), p.step(t).unwrap().words().unwrap());
+        assert_eq!(say(&p).unwrap(), "Test 21.43 × 20");
+        assert_eq!((p.users_of("thick"), p.users_of("reach").contains(&t)), (vec![1, t], true));
+        p.rename_param("thick", "wall").unwrap();
+        assert_eq!(p.step(t).unwrap().words(), Some("{part} {reach / 7} × {wall}"));
+        assert!(p.remove_param("wall").is_err());
+        // a parameter with one of the two names comes first
+        p.params.push(Param { id: "part".into(), v: "7".into(), ..Default::default() });
+        assert_eq!(say(&p).unwrap(), "7 21.43 × 20");
+        if let Some(w) = p.step_mut(t).unwrap().words_mut() { *w = "{variant}".into(); }
+        assert_eq!(say(&p).unwrap_err(), "This part has no variants");
+        p.add_variant(None);
+        assert_eq!(say(&p).unwrap(), "Standard");
+        // it goes with the face it stands on
+        assert!(p.remove(&[1]).more >= 1 && p.step(t).is_none());
+    }
+
+    #[test]
+    fn deleting_takes_along_only_what_must_go() {
+        let mut p = block();
+        assert_eq!(p.clone().remove(&[2]), Gone { asked: 1, more: 1 });
+        p.now = 3;
+        p.remove(&[2]);
+        assert_eq!(p.steps.iter().map(|s| s.id).collect::<Vec<_>>(), [1, 3]);
+        assert_eq!(p.now, 2);
+        assert_eq!(p.remove(&[1]), Gone { asked: 1, more: 1 });
+        assert_eq!(p.add(Does::Plane(Plane::default())), 5);
+    }
+
+    #[test]
+    fn a_step_moves_only_as_far_as_its_needs_allow() {
+        let mut p = block();
+        assert_eq!(p.span(2), (1, 2, Some(1), Some(3)));
+        assert_eq!(p.span(4), (2, 4, Some(2), None));
+        assert!(!p.move_step(2, 0));
+        assert!(p.move_step(4, 0));
+        assert_eq!(p.steps.iter().map(|s| s.id).collect::<Vec<_>>(), [1, 2, 4, 3]);
+        assert_eq!(p.now, 4);
+        p.now = 2;
+        assert!(p.move_step(3, 2));
+        assert_eq!((p.now, p.steps[2].id), (2, 3));
+    }
+
+    #[test]
+    fn a_new_name_reaches_every_sum() {
+        let mut p = block();
+        p.variants.push(Variant { name: "Long".into(), v: [("reach".to_string(), Num::from(180.0))].into() });
+        p.rename_param("reach", "arm").unwrap();
+        assert_eq!(p.text(&At::Step(1, Key::new("w"))).unwrap(), "arm");
+        assert_eq!(p.params[2].v.0, "arm / 2");
+        p.set_variant(0);
+        assert_eq!(p.values().get("half"), Some(90.0));
+        p.set_text(&At::Param("arm".into()), "185").unwrap();
+        assert_eq!(p.variants[0].v["arm"], Num::from(185.0));
+        assert!(p.rename_param("arm", "thick").is_err());
+        // also inside a row
+        p.set_text(&At::Row(0, "thick".into()), "arm / 10").unwrap();
+        p.rename_param("arm", "reach").unwrap();
+        assert_eq!(p.variants[0].v["thick"], Num::from("reach / 10"));
+        // the block straight, the hole by way of `half`
+        assert_eq!(p.remove_param("reach").unwrap_err(), "2 steps use it");
+        p.rename_param("reach", "arm").unwrap();
+        assert_eq!(p.remove_param("thick").unwrap_err(), "1 step uses it");
+        assert_eq!(p.free_name("Round"), "Round 2");
+    }
+
+    #[test]
+    fn a_table_of_sizes() {
+        let mut p = block();
+        let at = |i: usize, n: &str| At::Row(i, n.into());
+        let of = |p: &Part, i: usize, n: &str| p.values_at(&at(i, n)).get(n).unwrap();
+        // the first row says what the part is, the second is like it
+        assert_eq!((p.add_variant(None), p.variant), (1, Some(0)));
+        assert_eq!(p.variants.iter().map(|q| q.name.as_str()).collect::<Vec<_>>(), ["Standard", "Variant 2"]);
+        assert!(!p.differs("reach"));
+        let was = p.values().get("reach").unwrap();
+        // one number of its own: the others keep theirs, and so does the part
+        p.set_text(&at(1, "reach"), "200").unwrap();
+        assert!(p.differs("reach") && !p.differs("thick"));
+        assert_eq!((of(&p, 0, "reach"), of(&p, 1, "reach"), p.values().get("reach")), (was, 200.0, Some(was)));
+        // what hangs on it follows in its own row
+        assert_eq!((of(&p, 0, "half"), of(&p, 1, "half")), (was / 2.0, 100.0));
+        // a shared one still counts for all of them
+        p.set_text(&At::Param("thick".into()), "12").unwrap();
+        assert_eq!((of(&p, 0, "thick"), of(&p, 1, "thick")), (12.0, 12.0));
+        // the row in use follows the part, and the part follows the row in use
+        p.set_value(&At::Param("reach".into()), 160.0).unwrap();
+        assert_eq!((of(&p, 0, "reach"), of(&p, 1, "reach")), (160.0, 200.0));
+        p.set_value(&at(0, "reach"), 170.0).unwrap();
+        assert_eq!(p.values().get("reach"), Some(170.0));
+        // sums are worked out and checked with the numbers of their row
+        p.set_text(&at(1, "thick"), "reach / 10").unwrap();
+        assert_eq!((of(&p, 0, "thick"), of(&p, 1, "thick")), (12.0, 20.0));
+        p.set_value(&at(1, "thick"), 21.0).unwrap();
+        assert_eq!(p.text(&at(1, "thick")).unwrap(), "reach / 10 + 1");
+        assert_eq!(p.set_text(&at(1, "reach"), "thick * 2").unwrap_err(), "This number and thick need each other");
+        assert_eq!(p.text(&at(1, "reach")).unwrap(), "200");
+        // the same for all again
+        p.share(1, "reach").unwrap();
+        assert!(!p.differs("reach") && p.values().get("reach") == Some(200.0) && of(&p, 0, "reach") == 200.0);
+        // a copy takes the row it is made of, and names stay apart
+        assert_eq!(p.add_variant(Some(1)), 2);
+        assert_eq!((p.variants[2].name.as_str(), of(&p, 2, "thick")), ("Variant 3", 21.0));
+        // the one in use goes: the one before it takes its place
+        p.set_variant(1);
+        assert_eq!(p.values().get("thick"), Some(21.0));
+        p.remove_variant(1);
+        assert_eq!((p.variant, p.values().get("thick")), (Some(0), Some(12.0)));
+        p.set_variant(1);
+        p.remove_variant(0);
+        assert_eq!((p.variant, p.variants.len(), p.values().get("thick")), (Some(0), 1, Some(21.0)));
+        p.remove_variant(0);
+        assert_eq!((p.variant, p.variants.len(), p.values().get("thick")), (None, 0, Some(21.0)));
+    }
+}

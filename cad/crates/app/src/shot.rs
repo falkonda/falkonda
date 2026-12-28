@@ -1,0 +1,177 @@
+//! Runs the program without a window: clicks and keys from a line of text, pictures into files. It uses the same code
+//! as the window, so this is how everything that shows is checked.
+use crate::front::{Front, png};
+use crate::work::Sel;
+use app_draw::{Draw, Gpu, Power, Size};
+use app_ui::el::{Kind, Mods};
+use app_ui::geom::{Pt, Rect, pt};
+use app_ui::ui::{Clipboard, Key};
+use std::path::PathBuf;
+use std::time::{Duration, Instant};
+
+/// Keeps what is copied to itself.
+#[derive(Default)]
+pub struct Pocket(Option<String>);
+impl Clipboard for Pocket { fn get(&mut self) -> Option<String> { self.0.clone() } fn set(&mut self, t: String) { self.0 = Some(t); } }
+
+pub struct Script { pub f: Front, draw: Option<Draw>, pub size: Size, scale: f64, power: Power }
+
+/// "Ctrl Shift Z" as a key and what is held down with it.
+pub fn key_of(s: &str) -> Option<(Key, Mods, String)> {
+    let mut m = Mods::default();
+    let mut r = s.trim();
+    loop { if let Some(q) = r.strip_prefix("Ctrl ") { (m.ctrl, r) = (true, q); } else if let Some(q) = r.strip_prefix("Shift ") { (m.shift, r) = (true, q); } else if let Some(q) = r.strip_prefix("Alt ") { (m.alt, r) = (true, q); } else { break; } }
+    let k = match r { "Enter" => Key::Enter, "Esc" => Key::Escape, "Tab" => Key::Tab, "Left" => Key::Left, "Right" => Key::Right, "Up" => Key::Up, "Down" => Key::Down, "Home" => Key::Home, "End" => Key::End, "Del" => Key::Delete, "Backspace" => Key::Backspace, "Space" => Key::Space, _ => Key::Char(r.chars().next()?.to_ascii_lowercase()) };
+    let t = match k { Key::Char(c) => if m.shift { c.to_uppercase().collect() } else { c.to_string() }, Key::Space => " ".into(), _ => String::new() };
+    Some((k, m, if m.ctrl { String::new() } else { t }))
+}
+
+impl Script {
+    pub fn new(app: Front, size: Size, scale: f64, power: Power) -> Self { let mut s = Self { f: app, draw: None, size, scale, power }; s.f.app.pic_most = 24; s.f.resize(size, scale); s }
+
+    /// Waits until everything that was begun is finished, and lets all movements run to their end.
+    pub fn rest(&mut self) -> Result<(), String> {
+        let from = Instant::now();
+        let (mut still, mut swung) = (0, 0);
+        while still < 3 {
+            // long, because a computer that is busy with other things can take its time
+            if from.elapsed() > Duration::from_secs(600) { return Err("it never comes to rest".into()); }
+            self.f.ahead += 40.0;
+            let mut moves = self.f.tick();
+            // what can move in a sketch goes to and fro for as long as it is pointed at
+            if moves && self.f.app.session().is_some_and(|s| s.ways.shown().is_some()) { swung += 1; moves = swung < 20; }
+            if self.f.app.worker.busy() || self.f.app.pic_busy() || self.f.app.reads_boards() || self.f.app.guests_busy() || moves || self.f.app.table_wake().is_some() { still = 0; if let Some(o) = self.f.app.worker.wait(if moves { 0 } else { 20 }) { self.f.app.got(o); } } else { still += 1; }
+        }
+        Ok(())
+    }
+
+    /// Where a thing with these words is, the smallest first. `n` picks one of several.
+    pub fn place(&self, words: &str, n: usize) -> Option<Rect> { self.places(words, |_| true, n) }
+    /// The same for a hand, which cannot reach what lies behind something else.
+    pub fn reach(&self, words: &str, n: usize) -> Option<Rect> { self.places(words, |i| self.f.ui.in_front(i), n).or_else(|| self.place(words, n)) }
+    fn places(&self, words: &str, well: impl Fn(usize) -> bool, n: usize) -> Option<Rect> {
+        let t = &self.f.ui.tree;
+        let mut l: Vec<Rect> = t.n.iter().enumerate().filter(|(i, e)| !e.r.meet(e.seen).is_empty() && e.s.alpha > 0.0 && well(*i)).map(|e| e.1).filter(|e| match &e.kind { Kind::Text(q) => q.spans.iter().map(|s| s.text.as_str()).collect::<String>() == words, Kind::Icon { name, .. } => *name == words, Kind::Field(q) => q.text == words || q.hint == words, _ => false }).map(|e| e.r).collect();
+        if n >= l.len() { return None; }
+        Some(l.swap_remove(n))
+    }
+    /// The words that cannot be read whole: shortened with dots, or half behind an edge. In what can be scrolled the last
+    /// line may well be half hidden.
+    pub fn cut(&self) -> Vec<String> {
+        let low = self.size.h as f32 / self.scale as f32;
+        self.f.ui.tree.n.iter().filter(|e| !e.r.meet(e.seen).is_empty()).filter_map(|e| {
+            let Kind::Text(q) = &e.kind else { return None };
+            let mut up = e.up;
+            let mut more = false;
+            while let Some(p) = self.f.ui.tree.n.get(up) { more |= p.s.scroll && p.inside > p.r.h + 0.5; up = p.up; }
+            let over = e.seen.y - e.r.y > 1.0 || e.seen.x - e.r.x > 1.0 || e.r.right() - e.seen.right() > 1.0 || !more && (e.r.bottom() > low + 1.0 || e.r.bottom() - e.seen.bottom() > 1.0);
+            (over || e.set.as_ref().is_some_and(|s| s.cut)).then(|| q.spans.iter().map(|s| s.text.as_str()).collect())
+        }).collect()
+    }
+    fn spot(&self, w: &[&str]) -> Result<Pt, String> {
+        if let [x, y, ..] = w && let (Ok(x), Ok(y)) = (x.parse(), y.parse()) { return Ok(pt(x, y)); }
+        let s = w.join(" ");
+        let (words, n) = s.rsplit_once('#').and_then(|(a, b)| Some((a, b.parse().ok()?))).unwrap_or((&s, 0));
+        self.reach(words.trim(), n).map(|r| r.mid()).ok_or_else(|| format!("nothing says \"{s}\""))
+    }
+    fn click(&mut self, p: Pt, button: u8, twice: bool) { self.f.moved(p); let _ = self.f.tick(); let was = self.f.ui.twice; for i in 0..1 + twice as u32 { self.f.ui.twice = std::time::Duration::from_secs(60) * i; self.f.down(button); self.f.release(button); let _ = self.f.tick(); } self.f.ui.twice = was; }
+
+    /// One command.
+    pub fn run(&mut self, line: &str) -> Result<(), String> {
+        let mut w: Vec<&str> = line.split_whitespace().collect();
+        if w.is_empty() { return Ok(()); }
+        let what = w.remove(0);
+        let mut m = Mods::default();
+        while let Some(l) = w.last() { match *l { "+shift" => m.shift = true, "+ctrl" => m.ctrl = true, "+alt" => m.alt = true, _ => break } w.pop(); }
+        self.f.mods(m);
+        match what {
+            "click" => { let p = self.spot(&w)?; self.click(p, 0, false); }
+            "double" => { let p = self.spot(&w)?; self.click(p, 0, true); }
+            "right" => { let p = self.spot(&w)?; self.click(p, 2, false); }
+            "move" => { let p = self.spot(&w)?; self.f.moved(p); }
+            "down" => self.f.down(0), "up" => self.f.release(0),
+            "drag" | "pull" | "turn" => {
+                let v: Vec<f32> = w.iter().filter_map(|x| x.parse().ok()).collect();
+                let [x, y, dx, dy] = v[..] else { return Err("drag wants x y and how far".into()) };
+                let b = if what == "turn" { 1 } else { 0 };
+                self.f.moved(pt(x, y));
+                self.f.down(b);
+                for i in 1..=12 { self.f.moved(pt(x + dx * i as f32 / 12.0, y + dy * i as f32 / 12.0)); self.f.ahead += 16.0; let _ = self.f.tick(); }
+                // "pull" keeps holding on
+                if what != "pull" { self.f.release(b); }
+            }
+            "wheel" => self.f.wheel(w.first().and_then(|x| x.parse().ok()).ok_or("wheel wants a number")?),
+            "key" => { let (k, m, t) = key_of(&w.join(" ")).ok_or("no such key")?; self.f.mods(m); self.f.key(Some(k), Some(&t).filter(|t| !t.is_empty()).map(|t| t.as_str())); self.f.mods(Mods::default()); }
+            "type" => { let t = line.trim_start().strip_prefix("type").unwrap_or("").trim(); for c in t.chars() { let mut b = [0; 4]; let k = if c == ' ' { Key::Space } else { Key::Char(c.to_ascii_lowercase()) }; self.f.key(Some(k), Some(c.encode_utf8(&mut b))); let _ = self.f.tick(); } }
+            "wait" => { self.f.ahead += w.first().and_then(|x| x.parse().ok()).unwrap_or(500.0); }
+            "step" | "face" | "body" => { let n = w.join(" "); let s = self.f.app.work().and_then(|q| q.part.steps.iter().find(|s| s.name == n).map(|s| s.id)).ok_or_else(|| format!("no step {n}"))?; self.f.app.pick(Sel::Step(s), false); }
+            "copy" => { self.rest()?; let [a, b] = w[..] else { return Err("copy wants two files".into()) }; std::fs::copy(a, b).map_err(|e| format!("{b}: {e}"))?; }
+            "write" => { self.rest()?; self.f.app.write_export(PathBuf::from(w.join(" "))); }
+            "photo" => { self.rest()?; self.f.app.pic_write(PathBuf::from(w.join(" "))); }
+            "fine" => self.f.app.pic_most = w.first().and_then(|x| x.parse().ok()).ok_or("fine wants a number")?,
+            "open" => { self.rest()?; let p = PathBuf::from(w.join(" ")); self.f.app.open_path(std::path::absolute(&p).unwrap_or(p)); }
+            "board" => { self.rest()?; self.f.app.bring_board_to(PathBuf::from(w.join(" ")), true); }
+            "sample" => self.f.app.open_sample(),
+            "home" => self.f.app.go(None),
+            "first" => self.f.app.begin(),
+            "dark" => { self.f.app.set.shade = crate::set::Shade::Dark; self.f.app.shade(); }
+            "light" => { self.f.app.set.shade = crate::set::Shade::Light; self.f.app.shade(); }
+            "size" => { let s = size_of(w.first().unwrap_or(&"")).ok_or("size wants 1600x940")?; self.size = s; self.f.resize(s, self.scale); }
+            "words" => { self.rest()?; for e in &self.f.ui.tree.n { if let Kind::Text(q) = &e.kind && !e.r.meet(e.seen).is_empty() { println!("{:5.0} {:5.0} {:5.0} {:4.0}  {}", e.r.x, e.r.y, e.r.w, e.r.h, q.spans.iter().map(|s| s.text.as_str()).collect::<String>()); } } }
+            "cut" => { self.rest()?; for w in self.cut() { println!("cut off: {w}"); } }
+            "say" => println!("{}", self.f.app.say.as_ref().map_or("nothing is said", |s| &s.text)),
+            "portrait" => { self.rest()?; let d = card(&mut self.draw, self.power)?; self.f.portrait(d); }
+            "shot" => { self.rest()?; self.shot(&PathBuf::from(w.join(" ")))?; }
+            "time" => { self.rest()?; self.times()?; }
+            _ => return Err(format!("no command \"{what}\"")),
+        }
+        self.f.mods(Mods::default());
+        self.rest()?;
+        let mut again = false;
+        for q in self.f.wants() {
+            match q {
+                crate::app::Want::Picture(p) => { let d = card(&mut self.draw, self.power)?; let (s, px) = self.f.stage_picture(d)?; std::fs::write(&p, png(&px, s.w, s.h).ok_or("no picture")?).map_err(|e| e.to_string())?; self.f.app.exported(&p, Ok(())); }
+                crate::app::Want::Again => again = true,
+                _ => {}
+            }
+        }
+        if again { self.f.resize(self.size, self.scale); self.f.app.dirty = true; self.rest()?; }
+        Ok(())
+    }
+    pub fn shot(&mut self, to: &std::path::Path) -> Result<(), String> {
+        let size = self.size;
+        let name = crate::window::card_name(card(&mut self.draw, self.power)?);
+        if self.f.app.card != name { self.f.app.card = name; self.f.app.dirty = true; self.rest()?; }
+        let d = card(&mut self.draw, self.power)?;
+        let px = self.f.picture(d, size)?;
+        std::fs::write(to, png(&px, size.w, size.h).ok_or("no picture")?).map_err(|e| format!("{}: {e}", to.display()))
+    }
+    /// How long a frame takes: the view, its quads, and with the 3D picture made anew.
+    fn times(&mut self) -> Result<(), String> {
+        let size = self.size;
+        let d = card(&mut self.draw, self.power)?;
+        let mid = |mut v: Vec<f64>| { v.sort_by(f64::total_cmp); v[v.len() / 2] };
+        let ms = |t: Instant| t.elapsed().as_secs_f64() * 1e3;
+        self.f.picture(d, size)?;
+        let view = mid((0..60).map(|_| { let t = Instant::now(); self.f.view(); ms(t) }).collect());
+        let flat = mid((0..30).map(|_| { let t = Instant::now(); let _ = self.f.picture(d, size); ms(t) }).collect());
+        let full = mid((0..30).map(|_| { if let Some(w) = self.f.app.work_mut() { w.moved = true; } let t = Instant::now(); let _ = self.f.picture(d, size); ms(t) }).collect());
+        println!("on {}: view {view:.2} ms, frame with reading back {flat:.2} ms, with the 3D picture {full:.2} ms", d.gpu.card.name);
+        Ok(())
+    }
+}
+fn card(d: &mut Option<Draw>, p: Power) -> Result<&mut Draw, String> {
+    if d.is_none() { *d = Some(Draw::new(Gpu::new(&Gpu::instance(), None, p)?, wgpu::TextureFormat::Rgba8Unorm)); }
+    d.as_mut().ok_or_else(|| "no graphics card".into())
+}
+pub fn size_of(s: &str) -> Option<Size> { let (w, h) = s.split_once('x')?; Some(Size { w: w.parse().ok()?, h: h.parse().ok()? }) }
+
+/// Everything in one go, for the command line.
+pub fn play(app: Front, size: Size, scale: f64, power: Power, script: &str) -> Result<(), String> {
+    let mut s = Script::new(app, size, scale, power);
+    s.rest()?;
+    for l in script.split([';', '\n']) { s.run(l.trim()).map_err(|e| format!("{}: {e}", l.trim()))?; }
+    s.f.app.save_all();
+    Ok(())
+}
+

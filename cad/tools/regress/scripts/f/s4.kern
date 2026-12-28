@@ -1,0 +1,3 @@
+b=box(9,9,9)
+b.fillet(1,all)
+b

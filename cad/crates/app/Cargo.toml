@@ -1,0 +1,35 @@
+[package]
+name = "app"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[dependencies]
+app-board = { path = "../app-board" }
+app-case = { path = "../app-case" }
+app-doc = { path = "../app-doc" }
+app-draw = { path = "../app-draw" }
+app-engine = { path = "../app-engine" }
+app-picture = { path = "../app-picture" }
+app-sketch = { path = "../app-sketch" }
+app-stage = { path = "../app-stage" }
+app-ui = { path = "../app-ui" }
+kern-math.workspace = true
+kern-occt.workspace = true
+kern-script.workspace = true
+arboard = { version = "3.7", default-features = false }
+miniz_oxide = "0.8"
+png = "0.18"
+wgpu = { version = "31", default-features = false, features = ["std", "wgsl", "vulkan", "dx12", "metal"] }
+winit = { version = "0.30.13", default-features = false, features = ["rwh_06", "x11", "wayland", "wayland-dlopen"] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+zbus = { version = "5.19", default-features = false, features = ["async-io", "blocking-api"] }
+smithay-clipboard = "0.7.3"
+
+[target.'cfg(windows)'.dependencies]
+rfd = { version = "0.18", default-features = false }
+
+[lints]
+workspace = true

@@ -1,0 +1,8 @@
+body=box(80,50,30)
+body.shell(2,top)
+body
+lid=box([-40,-25,40],[40,25,42])
+rim=box([-37.8,-22.8,37],[37.8,22.8,40])-box([-36.3,-21.3,36],[36.3,21.3,41])
+lid+=rim
+lid
+export([body,lid],"part.step")

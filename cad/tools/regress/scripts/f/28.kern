@@ -1,0 +1,4 @@
+b=sphere(20)+cylinder(5,80).at(z=-40)
+b.hole(4)
+b.chamfer(1,convex and r=5)
+b

@@ -1,0 +1,7 @@
+def tslot():
+ return rect([-3,-11],[3,-8.5]) + rect([-4,-8.5],[4,-5])
+
+p = rect(20,20) - tslot() - tslot().rotate(Z,90) - tslot().rotate(Z,180) - tslot().rotate(Z,270) - circle(2.5)
+body = p.extrude(100)
+export(body,"part.step")
+body

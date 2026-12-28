@@ -1,0 +1,16 @@
+[package]
+name = "render-denoise"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Noise removal: the networks and weights of Open Image Denoise 2.5, computed in Rust."
+
+[features]
+default = ["all-weights"]
+# The networks that render-studio does not use. A program with only those that it uses is 12 MB smaller.
+all-weights = []
+
+[dependencies]
+
+[dev-dependencies]

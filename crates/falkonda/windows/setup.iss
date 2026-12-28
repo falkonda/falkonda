@@ -1,0 +1,198 @@
+; The installer for Windows, made by `cargo xtask windows` with Inno Setup 6. It began as the one of the board app.
+; For one user, without a password. Designs and settings stay when it is taken away.
+
+#define Name "Falkonda"
+#define Home "https://github.com/falkonda/falkonda"
+
+[Setup]
+; Never change this: by it an older version is found and replaced. The board app alone has the same, so this one takes its place.
+AppId={{B6B0C3E4-52D7-4C0B-9C6E-6F1E3F0A7D21}
+AppName={#Name}
+AppVersion={#Version}
+AppVerName={#Name} ({#Build})
+AppPublisher={#Name}
+AppPublisherURL={#Home}
+AppSupportURL={#Home}/issues
+VersionInfoVersion={#Version}
+PrivilegesRequired=lowest
+DefaultDirName={autopf}\{#Name}
+DisableProgramGroupPage=yes
+DisableDirPage=auto
+LicenseFile={#Folder}\licences\LICENSE
+SetupIconFile=falkonda.ico
+UninstallDisplayIcon={app}\Falkonda.exe
+UninstallDisplayName={#Name}
+OutputBaseFilename=Falkonda-Setup
+ArchitecturesAllowed=x64compatible
+ArchitecturesInstallIn64BitMode=x64compatible
+MinVersion=10.0
+Compression=lzma2/max
+SolidCompression=yes
+; Both programs hold the same libraries. With room for a whole one, these are packed only once.
+LZMADictionarySize=262144
+LZMAUseSeparateProcess=yes
+WizardStyle=modern
+ChangesAssociations=yes
+ChangesEnvironment=yes
+CloseApplications=yes
+
+[Tasks]
+Name: desktop; Description: "Put an icon on the desktop"; Flags: unchecked
+Name: files; Description: "Open KiCad files and STEP files with {#Name} on a double click"; Flags: unchecked
+
+[Files]
+; The folder is laid out by `cargo xtask windows`.
+Source: "{#Folder}\Falkonda.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#Folder}\cad-exchange.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#Folder}\bin\ecad.exe"; DestDir: "{app}\bin"; Flags: ignoreversion
+Source: "{#Folder}\licences\*"; DestDir: "{app}\licences"; Flags: ignoreversion recursesubdirs
+
+[InstallDelete]
+; The texts of the board app alone, which this one takes the place of.
+Type: files; Name: "{app}\LICENSE.txt"
+Type: files; Name: "{app}\NOTICES.txt"
+
+[Icons]
+Name: "{autoprograms}\{#Name}"; Filename: "{app}\Falkonda.exe"; Comment: "Design circuit boards, the cases around them and any other part"
+Name: "{autodesktop}\{#Name}"; Filename: "{app}\Falkonda.exe"; Tasks: desktop
+
+; In the list "Open with" always. KiCad keeps its files unless the user chose otherwise.
+#define Kind(Ending, Words) \
+  'Root: HKA; Subkey: "Software\Classes\Falkonda.' + Ending + '"; ValueType: string; ValueData: "' + Words + '"; Flags: uninsdeletekey' + NewLine + \
+  'Root: HKA; Subkey: "Software\Classes\Falkonda.' + Ending + '\DefaultIcon"; ValueType: string; ValueData: "{app}\Falkonda.exe,0"' + NewLine + \
+  'Root: HKA; Subkey: "Software\Classes\Falkonda.' + Ending + '\shell\open\command"; ValueType: string; ValueData: """{app}\Falkonda.exe"" ""%1"""' + NewLine + \
+  'Root: HKA; Subkey: "Software\Classes\.' + Ending + '\OpenWithProgids"; ValueType: string; ValueName: "Falkonda.' + Ending + '"; ValueData: ""; Flags: uninsdeletevalue' + NewLine + \
+  'Root: HKA; Subkey: "Software\Classes\.' + Ending + '"; ValueType: string; ValueData: "Falkonda.' + Ending + '"; Tasks: files; Flags: uninsclearvalue'
+
+[Registry]
+#emit Kind("kicad_pro", "KiCad project")
+#emit Kind("kicad_sch", "KiCad schematic")
+#emit Kind("kicad_pcb", "KiCad board")
+#emit Kind("cad", "Falkonda part")
+#emit Kind("step", "STEP model")
+#emit Kind("stp", "STEP model")
+
+[UninstallDelete]
+; What the program keeps here to renew itself, see `ecad-renew`.
+Type: filesandordirs; Name: "{app}\next"
+Type: filesandordirs; Name: "{app}\before"
+Type: filesandordirs; Name: "{app}\before.new"
+Type: files; Name: "{app}\renewal*"
+Type: files; Name: "{app}\news.json"
+Type: files; Name: "{app}\*.old"
+Type: files; Name: "{app}\bin\*.old"
+
+[Run]
+Filename: "{app}\Falkonda.exe"; Description: "Open {#Name}"; Flags: nowait postinstall skipifsilent
+; The program has started this to renew itself, and wants to be opened again.
+Filename: "{app}\Falkonda.exe"; Parameters: "{code:Design}"; Flags: nowait; Check: Reopens
+
+[Code]
+{ The command `ecad` works in every terminal once its folder is in the PATH of the user. }
+
+const
+  Settings = 'Environment';
+  { So long the program has to end, in quarters of a second. }
+  Patience = 120;
+
+var
+  IsDone: Boolean;
+
+function Reopens: Boolean;
+begin
+  Result := ExpandConstant('{param:REOPEN|0}') = '1';
+end;
+
+{ The design that was open, as an argument. }
+function Design(Param: String): String;
+begin
+  Result := ExpandConstant('{param:OPEN|}');
+  if Result <> '' then
+    Result := '"' + Result + '"';
+end;
+
+{ A program that runs cannot be written to. }
+function IsFree(Path: String): Boolean;
+var
+  Stream: TFileStream;
+begin
+  Result := True;
+  if not FileExists(Path) then
+    exit;
+  try
+    Stream := TFileStream.Create(Path, fmOpenReadWrite or fmShareExclusive);
+    Stream.Free;
+  except
+    Result := False;
+  end;
+end;
+
+{ The program and the command that asked for this are still about to end. }
+function InitializeSetup: Boolean;
+var
+  Own: String;
+  I: Integer;
+begin
+  Result := True;
+  Own := ExpandConstant('{param:RENEW|}');
+  if Own = '' then
+    exit;
+  for I := 1 to Patience do
+  begin
+    if IsFree(Own) and IsFree(ExtractFilePath(Own) + 'bin\ecad.exe') then
+      exit;
+    Sleep(250);
+  end;
+end;
+
+{ Nobody should stand without the program because a new version could not be put in place. }
+procedure DeinitializeSetup;
+var
+  Own: String;
+  Code: Integer;
+begin
+  Own := ExpandConstant('{param:RENEW|}');
+  if (Own <> '') and Reopens and not IsDone and FileExists(Own) then
+    Exec(Own, Design(''), '', SW_SHOW, ewNoWait, Code);
+end;
+
+function Folder: String;
+begin
+  Result := ExpandConstant('{app}\bin');
+end;
+
+procedure CurStepChanged(Step: TSetupStep);
+var
+  Path: String;
+begin
+  if Step = ssDone then
+    IsDone := True;
+  if Step <> ssPostInstall then
+    exit;
+  if not RegQueryStringValue(HKCU, Settings, 'Path', Path) then
+    Path := '';
+  if Pos(';' + Lowercase(Folder) + ';', ';' + Lowercase(Path) + ';') > 0 then
+    exit;
+  if (Path <> '') and (Path[Length(Path)] <> ';') then
+    Path := Path + ';';
+  RegWriteExpandStringValue(HKCU, Settings, 'Path', Path + Folder);
+end;
+
+procedure CurUninstallStepChanged(Step: TUninstallStep);
+var
+  Path: String;
+  At: Integer;
+begin
+  if Step <> usUninstall then
+    exit;
+  if not RegQueryStringValue(HKCU, Settings, 'Path', Path) then
+    exit;
+  At := Pos(';' + Lowercase(Folder) + ';', ';' + Lowercase(Path) + ';');
+  if At = 0 then
+    exit;
+  Delete(Path, At, Length(Folder) + 1);
+  { It was the last one. }
+  if (At > 1) and (At > Length(Path)) then
+    Delete(Path, Length(Path), 1);
+  RegWriteExpandStringValue(HKCU, Settings, 'Path', Path);
+end;

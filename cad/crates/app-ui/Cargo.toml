@@ -1,0 +1,16 @@
+[package]
+name = "app-ui"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+description = "Small interface library: elements, layout, text, icons, input. Knows neither the graphics card nor CAD."
+
+[lints]
+workspace = true
+
+[dependencies]
+fontdb = { version = "0.23", default-features = false, features = ["std", "fs", "memmap", "fontconfig"] }
+harfrust = "0.7"
+skrifa = "0.42"
+unicode-segmentation = "1.13"

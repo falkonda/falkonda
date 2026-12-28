@@ -1,0 +1,11 @@
+b=box([-45,-30,0],[45,30,35])
+b.fillet(5,Z)
+b.shell(2,top)
+posts=cylinder(3.5,20.5).at(grid(2,2,72,42),z=1.5)
+holes=cylinder(1.4,16).at(grid(2,2,72,42),z=7)
+b+=posts
+b-=holes
+cable=box([43,-6,13],[47,6,21])
+b-=cable
+b
+export(b,"part.step")
