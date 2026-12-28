@@ -20,10 +20,11 @@ function Wait-For($what, $test) {
     for ($i = 0; $i -lt 240; $i++) { if (& $test) { echo "yes: $what"; return }; Start-Sleep 1 }
     Picture "waited-in-vain"
     Get-ChildItem -Recurse $folder -Exclude *.patch | Select-Object FullName, Length | Format-Table -AutoSize | Out-String -Width 200
-    Get-Content "$folder\next\setup.log" -Tail 30 -ErrorAction SilentlyContinue
+    Get-Content "$folder\next\setup.log" -Tail 60 -ErrorAction SilentlyContinue
     throw "waited in vain: $what"
 }
-function Hash($file) { (Get-FileHash $file).Hash }
+# Only its date: whoever reads the file while the setup replaces it stops the setup.
+function Made { (Get-Item $program -ErrorAction SilentlyContinue).LastWriteTimeUtc }
 
 Set-DisplayResolution -Width 1920 -Height 1080 -Force
 $end = Start-Process old\Falkonda-Setup.exe "/VERYSILENT /SUPPRESSMSGBOXES" -Wait -PassThru
@@ -36,7 +37,7 @@ $new = $Matches[1]; $old = $Matches[2]
 curl.exe -sSfLO https://raw.githubusercontent.com/falkonda/falkonda-ecad/main/examples/blinker.kern
 & $ecad new blinker/blinker; & $ecad script blinker/blinker.kicad_sch blinker.kern | Out-Null; & $ecad make blinker/blinker.kicad_sch | Out-Null
 $board = (Get-Item blinker\blinker.kicad_pcb).FullName
-$before = Hash $program
+$before = Made
 
 $window = Start-Process $program "`"$board`"" -PassThru
 Wait-For "it fetches $new by itself" { Test-Path "$folder\next\Falkonda-Setup.exe" }
@@ -46,7 +47,7 @@ Picture "1-ready"
 Click 1703 22
 Picture "2-what-is-new"
 Click 848 388
-Wait-For "$old ended" { (Test-Path "$folder\before\version") -and (Hash $program -ErrorAction SilentlyContinue) -ne $before }
+Wait-For "$old ended" { (Test-Path "$folder\before\version") -and (Made) -and (Made) -ne $before }
 Wait-For "$new opened the board again" { Get-CimInstance Win32_Process -Filter "Name = 'Falkonda.exe'" | Where-Object { $_.CommandLine -like "*blinker.kicad_pcb*" } }
 Start-Sleep 75
 Picture "3-after"
