@@ -23,7 +23,7 @@ the app. It has to be version 3 or later: the Apache License 2.0 does not go tog
 
 ## The kernel: LGPL
 
-Read from the texts in OCCT-Rust at revision 9e779b6: `LICENSE-LGPL-2.1.txt`, `OCCT_LGPL_EXCEPTION.txt` and `NOTICE`.
+Read from the texts in OCCT-Rust at revision bace758: `LICENSE-LGPL-2.1.txt`, `OCCT_LGPL_EXCEPTION.txt` and `NOTICE`.
 
 - **Every copy needs** a clear notice that it uses the kernel (OCCT-Rust, based on Open CASCADE Technology), the text
   of the LGPL, and the kernel's copyright line wherever the app shows its own.

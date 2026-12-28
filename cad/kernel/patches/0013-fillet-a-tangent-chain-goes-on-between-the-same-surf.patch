@@ -1,7 +1,7 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: setup <setup@localhost>
 Date: Sun, 27 Dec 2026 11:00:16 +0000
-Subject: [PATCH 20/26] fillet: a tangent chain goes on between the same
+Subject: [PATCH 13/20] fillet: a tangent chain goes on between the same
  surfaces
 
 Where a round hole touches a straight edge, the rim of the hole and the rest of the edge both go on
@@ -99,10 +99,10 @@ index fff539f..197cd9d 100644
              t_start.reversed(),
              &v_end,
 diff --git a/crates/occt-fillet/src/chfi3d/general_builder.rs b/crates/occt-fillet/src/chfi3d/general_builder.rs
-index 3446ed5..f98245b 100644
+index 46b856e..1290716 100644
 --- a/crates/occt-fillet/src/chfi3d/general_builder.rs
 +++ b/crates/occt-fillet/src/chfi3d/general_builder.rs
-@@ -79,7 +79,7 @@ const TOL: f64 = precision::confusion();
+@@ -80,7 +80,7 @@ const TOL: f64 = precision::confusion();
  /// Geometric fingerprint of a face so we can identify `ref_face` or adjacent faces
  /// across sequential BOP rebuilds.
  #[derive(Clone, Debug)]
@@ -111,7 +111,7 @@ index 3446ed5..f98245b 100644
      Plane {
          origin: Pnt,
          normal: Dir,
-@@ -107,7 +107,7 @@ enum FaceFingerprint {
+@@ -108,7 +108,7 @@ enum FaceFingerprint {
  }
  
  impl FaceFingerprint {
@@ -120,7 +120,7 @@ index 3446ed5..f98245b 100644
          if let Ok(bas) = BRepAdaptorSurface::new(f, false) {
              match bas.get_type() {
                  SurfaceType::Plane => {
-@@ -161,7 +161,7 @@ impl FaceFingerprint {
+@@ -162,7 +162,7 @@ impl FaceFingerprint {
          Self::Other(f.as_shape().tshape_addr())
      }
  

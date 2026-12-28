@@ -1,7 +1,7 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: setup <setup@localhost>
 Date: Sun, 27 Dec 2026 15:38:37 +0000
-Subject: [PATCH 25/26] fillet: blends without curvature at their contacts meet
+Subject: [PATCH 18/20] fillet: blends without curvature at their contacts meet
  in one patch at any angles and sizes
 
 Where the contact lines of three blends do not cross at one distance along each edge, the blends end
@@ -20,10 +20,10 @@ Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
  create mode 100644 crates/occt-fillet/src/chfi3d/section_uneven.rs
 
 diff --git a/crates/occt-fillet/src/chfi3d/mod.rs b/crates/occt-fillet/src/chfi3d/mod.rs
-index 99ae4f3..ed70d92 100644
+index 85339d6..82f08a4 100644
 --- a/crates/occt-fillet/src/chfi3d/mod.rs
 +++ b/crates/occt-fillet/src/chfi3d/mod.rs
-@@ -32,6 +32,7 @@ pub(crate) mod rolling_ball;
+@@ -33,6 +33,7 @@ pub(crate) mod rolling_ball;
  pub(crate) mod section_body;
  pub(crate) mod section_corner;
  pub(crate) mod section_rim;
@@ -638,10 +638,10 @@ index af99ffb..b2db1e9 100644
      let mk = blend_all(&b, &edges(&b), &BlendSection::Curvature, 1.0);
      let mut map = IndexedMapOfShape::new();
 diff --git a/docs/STATUS.md b/docs/STATUS.md
-index 281a047..ac8d334 100644
+index 5aeafec..f59b7f8 100644
 --- a/docs/STATUS.md
 +++ b/docs/STATUS.md
-@@ -601,8 +601,10 @@ refused. The fillet and chamfer builders work on such a copy when their input is
+@@ -629,8 +629,10 @@ refused. The fillet and chamfer builders work on such a copy when their input is
    earlier blends leave a face with no curvature. Three alike blends end on one patch
    `X = (f(v)·f(u), f(v)·g(u), g(v))` (`chfi3d/section_corner.rs`), which goes on in tangent, and for
    `BlendSection::Curvature` in curvature, on all three; the circular section at a square corner gives the ball. It

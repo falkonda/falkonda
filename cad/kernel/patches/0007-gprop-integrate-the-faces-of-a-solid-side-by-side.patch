@@ -1,7 +1,7 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Roskuttan <roskuttan@users.noreply.github.com>
 Date: Sun, 27 Dec 2026 10:14:36 +0000
-Subject: [PATCH 14/26] gprop: integrate the faces of a solid side by side
+Subject: [PATCH 07/20] gprop: integrate the faces of a solid side by side
 
 What a face adds to a volume does not depend on the other faces, so the
 faces are shared out to the cores and their parts added in the old order.
@@ -48,7 +48,7 @@ index 6bcf742..5d5a87b 100644
  [dev-dependencies]
  occt-testkit = { path = "../occt-testkit" }
 diff --git a/crates/occt-gprop/src/brep_gprop.rs b/crates/occt-gprop/src/brep_gprop.rs
-index 9f7537b..4e35a0b 100644
+index 2e2301a..50cf5f6 100644
 --- a/crates/occt-gprop/src/brep_gprop.rs
 +++ b/crates/occt-gprop/src/brep_gprop.rs
 @@ -155,6 +155,32 @@ fn faces_of(s: &Shape, avoid: Option<ShapeEnum>) -> Vec<Face> {

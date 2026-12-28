@@ -1,7 +1,7 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: setup <setup@localhost>
 Date: Sun, 27 Dec 2026 12:21:58 +0000
-Subject: [PATCH 22/26] fillet: refuse blends with a section of their own that
+Subject: [PATCH 15/20] fillet: refuse blends with a section of their own that
  overlap on a face
 
 Two curvature-continuous blends of setback 5.5 on the edges of a face 10 wide were both made, with a
@@ -15,10 +15,10 @@ Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
  2 files changed, 57 insertions(+)
 
 diff --git a/crates/occt-fillet/src/chfi3d/general_builder.rs b/crates/occt-fillet/src/chfi3d/general_builder.rs
-index 95b6d8a..c3d6663 100644
+index 049f0d6..d401d42 100644
 --- a/crates/occt-fillet/src/chfi3d/general_builder.rs
 +++ b/crates/occt-fillet/src/chfi3d/general_builder.rs
-@@ -11077,6 +11077,41 @@ fn try_apply_crease_terminal_sphere_fillets(
+@@ -11605,6 +11605,41 @@ fn try_apply_torus_bridge_terminal_sphere_fillets(
      Ok(())
  }
  
@@ -60,7 +60,7 @@ index 95b6d8a..c3d6663 100644
  /// Core sequential analytical & rolling-ball solid fillet/chamfer engine.
  fn run_general_ops(
      input: &Shape,
-@@ -11109,6 +11144,7 @@ fn run_general_ops(
+@@ -11637,6 +11672,7 @@ fn run_general_ops(
              }
          }
      }

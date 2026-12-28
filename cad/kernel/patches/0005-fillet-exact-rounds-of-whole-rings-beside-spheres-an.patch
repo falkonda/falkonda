@@ -1,7 +1,7 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Roskuttan <roskuttan@users.noreply.github.com>
 Date: Sun, 27 Dec 2026 10:14:06 +0000
-Subject: [PATCH 12/26] fillet: exact rounds of whole rings beside spheres and
+Subject: [PATCH 05/20] fillet: exact rounds of whole rings beside spheres and
  toruses
 
 Where a turned face meets a sphere or torus, the round of the ring between them mostly
@@ -22,12 +22,12 @@ Six of the nine tests in ring_fillets.rs failed before.
 Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
 ---
  .../occt-fillet/src/chfi3d/axisym_fillet.rs   | 540 ++++++++++++++++++
- .../occt-fillet/src/chfi3d/general_builder.rs |  37 +-
+ .../occt-fillet/src/chfi3d/general_builder.rs |  35 +-
  crates/occt-fillet/src/chfi3d/mod.rs          |   1 +
  .../occt-fillet/src/chfi3d/solid_builder.rs   |  16 +-
  crates/occt-fillet/tests/ring_fillets.rs      | 273 +++++++++
  docs/occt-fillet.md                           |   1 +
- 6 files changed, 852 insertions(+), 16 deletions(-)
+ 6 files changed, 851 insertions(+), 15 deletions(-)
  create mode 100644 crates/occt-fillet/src/chfi3d/axisym_fillet.rs
  create mode 100644 crates/occt-fillet/tests/ring_fillets.rs
 
@@ -578,19 +578,10 @@ index 0000000..16ffaba
 +    Ok(finish(current, generated, modified).ok())
 +}
 diff --git a/crates/occt-fillet/src/chfi3d/general_builder.rs b/crates/occt-fillet/src/chfi3d/general_builder.rs
-index 1f4a8b9..0e44fb6 100644
+index 6e19fbd..181a5fb 100644
 --- a/crates/occt-fillet/src/chfi3d/general_builder.rs
 +++ b/crates/occt-fillet/src/chfi3d/general_builder.rs
-@@ -366,7 +366,7 @@ impl Drop for VolumesInScope {
- 
- /// The signed volume of a closed shape, its faces integrated about the origin (`VolumeMemo`):
- /// the same number with or without a memo in scope.
--fn shape_volume(s: &Shape) -> f64 {
-+pub(crate) fn shape_volume(s: &Shape) -> f64 {
-     VOLUMES
-         .with(|m| match m.borrow_mut().as_mut() {
-             Some(memo) => memo.volume(s),
-@@ -400,7 +400,7 @@ fn volume_between(before: &Shape, after: &Shape) -> Result<f64> {
+@@ -402,7 +402,7 @@ fn volume_between(before: &Shape, after: &Shape) -> Result<f64> {
  }
  
  /// Unwrap a single-solid Compound returned by `occt_bop` into its Solid.
@@ -599,7 +590,7 @@ index 1f4a8b9..0e44fb6 100644
      if s.is_null() {
          return Err(Error::NotDone("boolean operation returned null shape"));
      }
-@@ -438,7 +438,7 @@ fn classify_pnt(clf: &mut SolidClassifier, p: &Pnt) -> State {
+@@ -440,7 +440,7 @@ fn classify_pnt(clf: &mut SolidClassifier, p: &Pnt) -> State {
  /// Determines with certainty:
  /// - `is_convex`: `true` if 1 sector is `In` & 3 are `Out`; `false` if 3 are `In` & 1 is `Out`.
  /// - `(n_a, n_b)`: exact outward unit normals (with signs fixed from the probe).
@@ -608,7 +599,7 @@ index 1f4a8b9..0e44fb6 100644
      clf: &mut SolidClassifier,
      anchors: &[Pnt],
      u_a: Vec3,
-@@ -502,32 +502,32 @@ fn classify_4_sectors(
+@@ -504,32 +504,32 @@ fn classify_4_sectors(
  
  /// Map a 2D `(u, v)` coordinate back to 3D on `(origin, x_dir, y_dir)`.
  #[inline]
@@ -647,7 +638,7 @@ index 1f4a8b9..0e44fb6 100644
      let m = a.0.hypot(a.1);
      if m < 1e-12 {
          return Err(Error::Construction("zero 2D vector"));
-@@ -536,7 +536,7 @@ fn normalize2(a: (f64, f64)) -> Result<(f64, f64)> {
+@@ -538,7 +538,7 @@ fn normalize2(a: (f64, f64)) -> Result<(f64, f64)> {
  }
  
  /// Signed area of a 2D polygon (positive for CCW).
@@ -656,7 +647,7 @@ index 1f4a8b9..0e44fb6 100644
      let mut sum = 0.0;
      let n = pts.len();
      for i in 0..n {
-@@ -547,7 +547,7 @@ fn polygon_signed_area(pts: &[(f64, f64)]) -> f64 {
+@@ -549,7 +549,7 @@ fn polygon_signed_area(pts: &[(f64, f64)]) -> f64 {
  }
  
  /// Create a straight line edge between two existing vertices with exact 3D Line curve and 2D pcurve on `face`.
@@ -665,7 +656,7 @@ index 1f4a8b9..0e44fb6 100644
      bb: &BRepBuilder,
      v1: &Vertex,
      v2: &Vertex,
-@@ -589,7 +589,7 @@ fn make_line_edge_on_plane(
+@@ -591,7 +591,7 @@ fn make_line_edge_on_plane(
  ///
  /// Always builds a positively-oriented (CCW) 3D `Circle` and 2D `Circle2d`, returning the edge
  /// oriented `Forward` (if arc goes CCW from `v_start` to `v_end`) or `Reversed` (if CW).
@@ -674,7 +665,7 @@ index 1f4a8b9..0e44fb6 100644
      bb: &BRepBuilder,
      v_start: &Vertex,
      v_end: &Vertex,
-@@ -7702,7 +7702,7 @@ fn build_step_tool(
+@@ -7704,7 +7704,7 @@ fn build_step_tool(
  }
  
  /// Update tracked history faces across a Boolean operation (Cut or Fuse).
@@ -683,7 +674,7 @@ index 1f4a8b9..0e44fb6 100644
      tracked: &mut Vec<Shape>,
      modified_fn: impl Fn(&Shape) -> Vec<Shape>,
      is_deleted_fn: impl Fn(&Shape) -> bool,
-@@ -7730,7 +7730,7 @@ fn without_placements(s: &Shape) -> Result<Unplaced> {
+@@ -7732,7 +7732,7 @@ fn without_placements(s: &Shape) -> Result<Unplaced> {
  /// The solid to work on: its locations baked in, and edges that are not marked as running along their curves on
  /// the faces at the same parameters (a prism's over a B-spline are not) made to. The Booleans do that to their
  /// arguments; a round that needs none keeps the edges beside it as they are.
@@ -692,7 +683,7 @@ index 1f4a8b9..0e44fb6 100644
      let unmarked = |s: &Shape| -> Result<Vec<Edge>> {
          let mut m = IndexedMapOfShape::new();
          top_exp::map_shapes(s, ShapeEnum::Edge, &mut m);
-@@ -11680,6 +11680,15 @@ fn run_general_ops(
+@@ -12215,6 +12215,15 @@ fn run_general_ops(
          }
      }
  
@@ -709,7 +700,7 @@ index 1f4a8b9..0e44fb6 100644
      // Note: `occt_check` returns `NotImplemented` for `Geom2dInt` self-intersection checks on
      // free-form BSpline pcurves when `geom_controls = true`; in that case fall back to
 diff --git a/crates/occt-fillet/src/chfi3d/mod.rs b/crates/occt-fillet/src/chfi3d/mod.rs
-index 3b58ea4..80ab338 100644
+index 18b2ec5..3917db9 100644
 --- a/crates/occt-fillet/src/chfi3d/mod.rs
 +++ b/crates/occt-fillet/src/chfi3d/mod.rs
 @@ -15,6 +15,7 @@
@@ -1041,7 +1032,7 @@ index 0000000..a76d3e1
 +    rounds(&s, [5., 1.], [Profile::Cylinder(5.), Profile::Arc([5., 0.], 1.)], [-1., 1.], -1., &[0.1, 0.3]);
 +}
 diff --git a/docs/occt-fillet.md b/docs/occt-fillet.md
-index ac8dbe2..86b78c6 100644
+index 5ab8e08..89aa33a 100644
 --- a/docs/occt-fillet.md
 +++ b/docs/occt-fillet.md
 @@ -98,6 +98,7 @@ Single-threaded, identical inputs, best of 5 runs (`oracle/fillet_bench.cpp` at

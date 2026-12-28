@@ -1,7 +1,7 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: setup <setup@localhost>
 Date: Sun, 27 Dec 2026 14:51:41 +0000
-Subject: [PATCH 24/26] fillet: a blend with a section of its own goes all
+Subject: [PATCH 17/20] fillet: a blend with a section of its own goes all
  around a flat face with free-form walls
 
 The rim of an extruded outline, on top or at the floor of a pocket, gets its blend directly, with no
@@ -23,10 +23,10 @@ Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
  create mode 100644 crates/occt-fillet/src/chfi3d/section_rim.rs
 
 diff --git a/crates/occt-fillet/src/chfi3d/corner_network/mod.rs b/crates/occt-fillet/src/chfi3d/corner_network/mod.rs
-index d546c4b..9433f50 100644
+index d728226..2055521 100644
 --- a/crates/occt-fillet/src/chfi3d/corner_network/mod.rs
 +++ b/crates/occt-fillet/src/chfi3d/corner_network/mod.rs
-@@ -2820,11 +2820,13 @@ fn loops(f: &Face, n: usize) -> Result<Vec<Loop>> {
+@@ -2883,11 +2883,13 @@ fn loops(f: &Face, n: usize) -> Result<Vec<Loop>> {
              continue;
          }
          // A wire need not list its edges in the order they follow each other.
@@ -42,10 +42,10 @@ index d546c4b..9433f50 100644
          let mut poly: Loop = Vec::new();
          let mut now: Option<((f64, f64), Vertex)> = None;
 diff --git a/crates/occt-fillet/src/chfi3d/general_builder.rs b/crates/occt-fillet/src/chfi3d/general_builder.rs
-index 2793ec1..5910398 100644
+index 168f91f..cc42148 100644
 --- a/crates/occt-fillet/src/chfi3d/general_builder.rs
 +++ b/crates/occt-fillet/src/chfi3d/general_builder.rs
-@@ -11118,6 +11118,9 @@ fn run_general_ops(
+@@ -11646,6 +11646,9 @@ fn run_general_ops(
      raw_specs: Vec<(Edge, OpParams)>,
  ) -> Result<(Shape, FilletHistory)> {
      let _volumes = VolumesInScope::enter();
@@ -55,7 +55,7 @@ index 2793ec1..5910398 100644
      let mut prepared = prepare_specs(input, raw_specs)?;
      for sp in &prepared {
          if matches!(sp.op, OpParams::Chamfer { section: Some(_), .. })
-@@ -11765,6 +11768,43 @@ fn run_general_ops(
+@@ -12300,6 +12303,43 @@ fn run_general_ops(
      finish(current, gen_tracks, mod_tracks)
  }
  
@@ -100,10 +100,10 @@ index 2793ec1..5910398 100644
  /// own and a straight edge between flat faces.
  #[allow(clippy::type_complexity)]
 diff --git a/crates/occt-fillet/src/chfi3d/mod.rs b/crates/occt-fillet/src/chfi3d/mod.rs
-index fb45492..99ae4f3 100644
+index a6bf295..85339d6 100644
 --- a/crates/occt-fillet/src/chfi3d/mod.rs
 +++ b/crates/occt-fillet/src/chfi3d/mod.rs
-@@ -31,6 +31,7 @@ pub(crate) mod rim_loop;
+@@ -32,6 +32,7 @@ pub(crate) mod rim_loop;
  pub(crate) mod rolling_ball;
  pub(crate) mod section_body;
  pub(crate) mod section_corner;
@@ -945,10 +945,10 @@ index 5f7c3c5..af99ffb 100644
 +    }
 +}
 diff --git a/docs/STATUS.md b/docs/STATUS.md
-index 2cdb793..281a047 100644
+index dffc86b..5aeafec 100644
 --- a/docs/STATUS.md
 +++ b/docs/STATUS.md
-@@ -603,6 +603,13 @@ refused. The fillet and chamfer builders work on such a copy when their input is
+@@ -631,6 +631,13 @@ refused. The fillet and chamfer builders work on such a copy when their input is
    `BlendSection::Curvature` in curvature, on all three; the circular section at a square corner gives the ball. It
    needs contact lines that cross at one distance along each edge, as at square corners. Others keep the three creases,
    and `MakeFillet::generated` of the corner's vertex is empty there.

@@ -19,13 +19,13 @@ unsafe_code = "deny"
 
 # The kernel: a library of its own. app-exchange names one crate of it; the others come with PartScript.
 [workspace.dependencies]
-occt-io = { git = "https://github.com/Thrivima-Labs/OCCT-Rust", rev = "9e779b6895b8eb35c9d972f129321c8e85eb113f" }
+occt-io = { git = "https://github.com/Thrivima-Labs/OCCT-Rust", rev = "bace75842f5acea5ee09ae27833c7d2ebf47e5a0" }
 
 # PartScript: the language, what connects it to the kernel, and vectors. One revision for all of it. It has to pin the same revision of
 # the kernel as this file, with the same patches: `kernel/README.md`.
-kern-math = { git = "https://github.com/falkonda/PartScript", rev = "48aca8d50c3029b4dcc51d7af96f581055bffeca" }
-kern-occt = { git = "https://github.com/falkonda/PartScript", rev = "48aca8d50c3029b4dcc51d7af96f581055bffeca" }
-kern-script = { git = "https://github.com/falkonda/PartScript", rev = "48aca8d50c3029b4dcc51d7af96f581055bffeca" }
+kern-math = { git = "https://github.com/falkonda/PartScript", rev = "79822da1cfd37531d704b8df8e6ce6fc27e4a69d" }
+kern-occt = { git = "https://github.com/falkonda/PartScript", rev = "79822da1cfd37531d704b8df8e6ce6fc27e4a69d" }
+kern-script = { git = "https://github.com/falkonda/PartScript", rev = "79822da1cfd37531d704b8df8e6ce6fc27e4a69d" }
 
 # Falkonda, our program for circuit boards. Only app-board uses it, to read boards and their parts. Its commit stands in Cargo.lock, one for all of it: `cargo update -p ecad-board` takes the newest.
 ecad-board = { git = "https://github.com/falkonda/falkonda-ecad" }

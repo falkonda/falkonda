@@ -1,7 +1,7 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Roskuttan <roskuttan@users.noreply.github.com>
 Date: Thu, 24 Dec 2026 17:38:38 +0530
-Subject: [PATCH 10/26] fix(occt-io): the outer bound of a face is told by its
+Subject: [PATCH 03/20] fix(occt-io): the outer bound of a face is told by its
  extent
 
 After a Boolean the edges of a wire are in no order, so the sign of the area that they enclose one after the other could mark a small hole as FACE_OUTER_BOUND. BRepTools::OuterWire is used now, as TopoDSToStep_MakeStepFace does.

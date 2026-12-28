@@ -1,7 +1,7 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: setup <setup@localhost>
 Date: Sun, 27 Dec 2026 10:22:26 +0000
-Subject: [PATCH 18/26] Use occt-libm in the code of 27 December too
+Subject: [PATCH 11/20] Use occt-libm in the code of 27 December too
 
 Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
 ---
@@ -60,10 +60,10 @@ index f882a10..3daae5d 100644
          };
          f(t0 + dt) - f(t0)
 diff --git a/crates/occt-fillet/src/chfi3d/general_builder.rs b/crates/occt-fillet/src/chfi3d/general_builder.rs
-index 5a63807..3446ed5 100644
+index c3c39c1..46b856e 100644
 --- a/crates/occt-fillet/src/chfi3d/general_builder.rs
 +++ b/crates/occt-fillet/src/chfi3d/general_builder.rs
-@@ -1146,7 +1146,7 @@ fn detect_axisym_earlier_round(
+@@ -1148,7 +1148,7 @@ fn detect_axisym_earlier_round(
      let c_sign = if is_convex { -1.0 } else { 1.0 };
      let c_new_rz = sub2(add2(corner_rz, scale2(w_s_rz, d_s)), scale2(n_s_rz, r));
      let pnt_rz = |ang: f64, rz: (f64, f64)| -> Pnt {
@@ -72,7 +72,7 @@ index 5a63807..3446ed5 100644
          center.translated(&rh.scaled(rz.0)).translated(&z_v.scaled(rz.1))
      };
  
-@@ -1337,7 +1337,7 @@ fn try_build_planar_oblique_cyl_roll_tool(
+@@ -1339,7 +1339,7 @@ fn try_build_planar_oblique_cyl_roll_tool(
      let ue_v = Vec3::from_dir(u_e);
      let ndot = n1.dot(n2).clamp(-1.0 + 1e-9, 1.0 - 1e-9);
      let theta = PI - ndot.acos();
@@ -81,7 +81,7 @@ index 5a63807..3446ed5 100644
      if sin_h < 1e-6 {
          return Ok(None);
      }
-@@ -2703,7 +2703,7 @@ fn try_build_axisym_curved_rim_riding_tool(
+@@ -2705,7 +2705,7 @@ fn try_build_axisym_curved_rim_riding_tool(
          }
          0.5 * (end_0 + start_1)
      };
@@ -90,7 +90,7 @@ index 5a63807..3446ed5 100644
      let n_w_chk = rh_chk.scaled(n_r_sign);
      let e_chk = center.translated(&rh_chk.scaled(radius));
      for _ in 0..8 {
-@@ -2723,7 +2723,7 @@ fn try_build_axisym_curved_rim_riding_tool(
+@@ -2725,7 +2725,7 @@ fn try_build_axisym_curved_rim_riding_tool(
      }
  
      let make_plain_station = |phi: f64| -> RimRideStation {
@@ -99,7 +99,7 @@ index 5a63807..3446ed5 100644
          let n_w = rh.scaled(n_r_sign);
          let e_pt = center.translated(&rh.scaled(radius));
          let p_keep = e_pt.translated(&rh.scaled(w_k_r * d1));
-@@ -2759,7 +2759,7 @@ fn try_build_axisym_curved_rim_riding_tool(
+@@ -2761,7 +2761,7 @@ fn try_build_axisym_curved_rim_riding_tool(
                  return Ok(None);
              };
              let phi_m = phi_of(&q);
@@ -108,7 +108,7 @@ index 5a63807..3446ed5 100644
              let e_m = center.translated(&rh_m.scaled(radius));
              let b_keep = p_keep.translated(&n_k.scaled(s_in * m));
              let b_e = e_m
-@@ -2792,7 +2792,7 @@ fn try_build_axisym_curved_rim_riding_tool(
+@@ -2794,7 +2794,7 @@ fn try_build_axisym_curved_rim_riding_tool(
      let z_c = c_sign * n_k_z * r;
      let v_pk = (-c_sign * n_k_z).atan2(0.0);
      let v_qs_cand = v_pk + std::f64::consts::FRAC_PI_2;
@@ -117,7 +117,7 @@ index 5a63807..3446ed5 100644
          v_qs_cand
      } else {
          v_pk - std::f64::consts::FRAC_PI_2
-@@ -10779,7 +10779,7 @@ fn try_apply_crease_terminal_sphere_fillets(
+@@ -10784,7 +10784,7 @@ fn try_apply_crease_terminal_sphere_fillets(
          let u_up = Vec3::from_points(&p_far, &p_junc).normalized()?;
          let ndot = n1.dot(&n2).clamp(-1.0 + 1e-9, 1.0 - 1e-9);
          let theta = PI - ndot.acos();
@@ -140,10 +140,10 @@ index f4fb9a9..dec9597 100644
              let c = o_int.translated(&u.scaled(rc)).translated(&a_k.scaled(s));
              let p_cap = c.translated(&n_cap.scaled(r));
 diff --git a/crates/occt-fillet/src/chfi3d/rolling_ball.rs b/crates/occt-fillet/src/chfi3d/rolling_ball.rs
-index 3bab004..1169bc9 100644
+index 14cbe1f..15f82b6 100644
 --- a/crates/occt-fillet/src/chfi3d/rolling_ball.rs
 +++ b/crates/occt-fillet/src/chfi3d/rolling_ball.rs
-@@ -10526,7 +10526,7 @@ pub(crate) fn build_axisym_hybrid_rim_riding_tool(
+@@ -10633,7 +10633,7 @@ pub(crate) fn build_axisym_hybrid_rim_riding_tool(
      let dr_cone = r_be - r_qs;
      let dz_cone = z_m - z_qs;
      let cone_ang = (dr_cone / dz_cone).atan();
@@ -152,7 +152,7 @@ index 3bab004..1169bc9 100644
      let cone_ax3 = Ax3::new(center.translated(&z_v.scaled(z_qs)), *z_dir, *x_dir)?;
      let cone_surf = Arc::new(Surface::Cone(ConicalSurface::new(cone_ax3, cone_ang, r_qs)?));
  
-@@ -10632,8 +10632,8 @@ pub(crate) fn build_axisym_hybrid_rim_riding_tool(
+@@ -10739,8 +10739,8 @@ pub(crate) fn build_axisym_hybrid_rim_riding_tool(
          let e_be_p = make_curve_edge(c3_be.clone(), &v_be_j[ja], &v_be_j[jb], phi0, phi1)?;
          let e_bk_p = make_curve_edge(c3_bk.clone(), &v_bk_j[ja], &v_bk_j[jb], phi0, phi1)?;
  
@@ -163,7 +163,7 @@ index 3bab004..1169bc9 100644
          let pc_arc_a =
              torus_meridian_pcurve(&c_arc_j[ja], &c_torus, &rh0, &z_v, r_keep, phi0, v_pk, v_qs)?;
          let pc_arc_b =
-@@ -10704,15 +10704,15 @@ pub(crate) fn build_axisym_hybrid_rim_riding_tool(
+@@ -10811,15 +10811,15 @@ pub(crate) fn build_axisym_hybrid_rim_riding_tool(
              &bb,
              &e_be_bk_j[ja],
              &f_bk2_raw,
@@ -184,10 +184,10 @@ index 3bab004..1169bc9 100644
          let f_bk2_p = if r_keep > r_be {
              to_face(&f_bk2_raw.as_shape().reversed())?
 diff --git a/crates/occt-fillet/src/chfi3d/spline_blends.rs b/crates/occt-fillet/src/chfi3d/spline_blends.rs
-index 287abb5..bd70bf8 100644
+index 03b27b0..929a483 100644
 --- a/crates/occt-fillet/src/chfi3d/spline_blends.rs
 +++ b/crates/occt-fillet/src/chfi3d/spline_blends.rs
-@@ -3648,8 +3648,8 @@ fn try_plane_sphere_open_chamfer(
+@@ -3652,8 +3652,8 @@ fn try_plane_sphere_open_chamfer(
      }
      let z1 = h;
      let r1 = rho - d_pl;
@@ -198,7 +198,7 @@ index 287abb5..bd70bf8 100644
  
      // Verify convex rim: midpoint of (P1, P2) at `pm`'s meridian must be INSIDE solid!
      let pt_check = o_s
-@@ -3769,7 +3769,7 @@ fn reparam_sphere_face_in_solid(
+@@ -3773,7 +3773,7 @@ fn reparam_sphere_face_in_solid(
      let mut best_clear = -1.0f64;
      for k in 0..24 {
          let ang = PI * (k as f64 / 24.0);
@@ -207,7 +207,7 @@ index 287abb5..bd70bf8 100644
          let yc = zc.crossed(&best_x);
          let mut min_c = f64::INFINITY;
          for u in &unit_pts {
-@@ -3948,7 +3948,7 @@ fn build_plane_sphere_cone_chamfer(
+@@ -3952,7 +3952,7 @@ fn build_plane_sphere_cone_chamfer(
      let phi_start = ang_a - pad;
      let sweep = (span + 2.0 * pad).min(TAU - 0.05);
  
@@ -216,7 +216,7 @@ index 287abb5..bd70bf8 100644
      let n_merid = axis.crossed(&r_dir).normalized()?;
      let pt_zr = |z: f64, r: f64| -> Pnt { o_s.translated(&axis.scaled(z)).translated(&r_dir.scaled(r)) };
  
-@@ -3957,7 +3957,7 @@ fn build_plane_sphere_cone_chamfer(
+@@ -3961,7 +3961,7 @@ fn build_plane_sphere_cone_chamfer(
      let ext = (r_sph * 0.2).max(1.0);
      let q1 = pt_zr(p1_zr.0, p1_zr.1);
      let q2 = pt_zr(p2_zr.0, p2_zr.1);
@@ -225,7 +225,7 @@ index 287abb5..bd70bf8 100644
      let b0 = pt_zr(h + ext, rho + ext);
      let b1 = pt_zr(h + ext, p1_zr.1);
  
-@@ -5099,8 +5099,8 @@ fn solve_exact_chord_any_surface(
+@@ -5103,8 +5103,8 @@ fn solve_exact_chord_any_surface(
              }
              let alpha = 2.0 * (dist / (2.0 * r_c)).asin();
              Ok(c_c
@@ -236,7 +236,7 @@ index 287abb5..bd70bf8 100644
          }
          Surface::Cylinder(cyl) => {
              // Plane ∩ Cylinder ∩ Sphere(e_pt, dist):
-@@ -5121,16 +5121,16 @@ fn solve_exact_chord_any_surface(
+@@ -5125,16 +5125,16 @@ fn solve_exact_chord_any_surface(
              let e_phi = ax.crossed(&e_rad).normalized()?;
  
              let pt_at_beta = |beta: f64| -> Option<(Pnt, f64)> {
@@ -257,7 +257,7 @@ index 287abb5..bd70bf8 100644
                  let g = dz * nz + delta_r.dot(&n_perp);
                  let q = e_pt.translated(&delta_r).translated(&ax.scaled(dz));
                  Some((q, g))
-@@ -7626,7 +7626,7 @@ fn build_closed_loop_direct_blend(
+@@ -7630,7 +7630,7 @@ fn build_closed_loop_direct_blend(
                  let b2 = xc.crossed(&b1).normalized()?;
                  for k in 0..16 {
                      let ang = PI * (k as f64 / 16.0);
@@ -266,7 +266,7 @@ index 287abb5..bd70bf8 100644
                      let yc = zc.crossed(xc);
                      let mut min_c = f64::INFINITY;
                      for u in &unit_pts {
-@@ -7842,8 +7842,8 @@ fn build_closed_loop_direct_blend(
+@@ -7846,8 +7846,8 @@ fn build_closed_loop_direct_blend(
              let p00 = hs_tor.d0(0.0, v_seam)?;
              let v00 = MakeVertex::new(&p00);
              // Major seam circle at v = v_seam (u in [0, 2pi])
@@ -278,10 +278,10 @@ index 287abb5..bd70bf8 100644
                  Ax2::new(c_v0_center, z_dir, x_dir)?,
                  r_v0,
 diff --git a/crates/occt-inttools/src/bean_face.rs b/crates/occt-inttools/src/bean_face.rs
-index fc9366f..3eb3289 100644
+index 1506ce2..cc4a705 100644
 --- a/crates/occt-inttools/src/bean_face.rs
 +++ b/crates/occt-inttools/src/bean_face.rs
-@@ -75,7 +75,7 @@ fn gap_round_axis(circ: &Circ, sa: &SurfaceAdaptor) -> Result<Option<f64>> {
+@@ -77,7 +77,7 @@ fn gap_round_axis(circ: &Circ, sa: &SurfaceAdaptor) -> Result<Option<f64>> {
          }
          SurfaceType::Cone => {
              let cone = sa.cone()?;

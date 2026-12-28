@@ -1,7 +1,7 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Roskuttan <roskuttan@users.noreply.github.com>
 Date: Fri, 25 Dec 2026 22:50:29 +0530
-Subject: [PATCH 17/26] bop: a shell of mirrored planes is not a hole
+Subject: [PATCH 10/20] bop: a shell of mirrored planes is not a hole
 
 The fast check whether a closed shell is the outside of a solid or a hollow in it took the axis of a plane for its
 normal. The outer shell of a mirrored solid was then taken for a hollow and the hollow for a solid: a cut that leaves

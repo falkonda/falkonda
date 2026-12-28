@@ -1,7 +1,7 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: setup <setup@localhost>
 Date: Sun, 27 Dec 2026 12:08:45 +0000
-Subject: [PATCH 21/26] fillet: a blend with a section of its own follows a
+Subject: [PATCH 14/20] fillet: a blend with a section of its own follows a
  tangent run as one tool
 
 MakeFillet::add_section took a run of lines and arcs edge by edge. Each arc's tool went on past its
@@ -42,10 +42,10 @@ index f8288db..bbf598a 100644
  
  impl BlendSection {
 diff --git a/crates/occt-fillet/src/chfi3d/general_builder.rs b/crates/occt-fillet/src/chfi3d/general_builder.rs
-index f98245b..95b6d8a 100644
+index 1290716..049f0d6 100644
 --- a/crates/occt-fillet/src/chfi3d/general_builder.rs
 +++ b/crates/occt-fillet/src/chfi3d/general_builder.rs
-@@ -3420,6 +3420,29 @@ fn build_section_profile_face(
+@@ -3422,6 +3422,29 @@ fn build_section_profile_face(
      Ok((face, e_sec))
  }
  
@@ -75,7 +75,7 @@ index f98245b..95b6d8a 100644
  /// The section of a section-blend op in the prepared spec's own face order (`d1` on face 1),
  /// for faces meeting at interior angle `theta`.
  fn section_net_for(op: &OpParams, f1_fp: &FaceFingerprint, f2_fp: &FaceFingerprint, theta: f64) -> Result<Option<SectionNet>> {
-@@ -8050,6 +8073,8 @@ struct PlanarChainCandidate {
+@@ -8052,6 +8075,8 @@ struct PlanarChainCandidate {
      is_fillet: bool,
      d_plane: f64,
      d_wall: f64,
@@ -84,7 +84,7 @@ index f98245b..95b6d8a 100644
      seg: TangentChainSeg,
  }
  
-@@ -8060,11 +8085,8 @@ fn extract_planar_chain_candidate(
+@@ -8062,11 +8087,8 @@ fn extract_planar_chain_candidate(
      sp: &PreparedSpec,
      plane_choice: usize,
  ) -> Option<PlanarChainCandidate> {
@@ -98,7 +98,7 @@ index f98245b..95b6d8a 100644
          return None;
      }
      match &sp.geom {
-@@ -8116,6 +8138,7 @@ fn extract_planar_chain_candidate(
+@@ -8118,6 +8140,7 @@ fn extract_planar_chain_candidate(
                      (false, dp, dw, dp, dp)
                  }
              };
@@ -106,7 +106,7 @@ index f98245b..95b6d8a 100644
              let ue_v = Vec3::from_dir(u_e);
              Some(PlanarChainCandidate {
                  plane_fp: plane_fp.clone(),
-@@ -8125,6 +8148,7 @@ fn extract_planar_chain_candidate(
+@@ -8127,6 +8150,7 @@ fn extract_planar_chain_candidate(
                  is_fillet,
                  d_plane,
                  d_wall,
@@ -114,7 +114,7 @@ index f98245b..95b6d8a 100644
                  seg: TangentChainSeg {
                      spec_idx,
                      p_start: *p0,
-@@ -8193,6 +8217,7 @@ fn extract_planar_chain_candidate(
+@@ -8195,6 +8219,7 @@ fn extract_planar_chain_candidate(
                      (false, dp, dw)
                  }
              };
@@ -122,7 +122,7 @@ index f98245b..95b6d8a 100644
              let z_v = Vec3::from_dir(z_dir);
              let x_v = Vec3::from_dir(x_dir);
              let y_v = Vec3::from_dir(y_dir);
-@@ -8219,6 +8244,7 @@ fn extract_planar_chain_candidate(
+@@ -8221,6 +8246,7 @@ fn extract_planar_chain_candidate(
                  is_fillet,
                  d_plane,
                  d_wall,
@@ -130,7 +130,7 @@ index f98245b..95b6d8a 100644
                  seg: TangentChainSeg {
                      spec_idx,
                      p_start,
-@@ -8266,6 +8292,7 @@ enum ExecutionStep {
+@@ -8268,6 +8294,7 @@ enum ExecutionStep {
          is_fillet: bool,
          d_plane: f64,
          d_wall: f64,
@@ -138,7 +138,7 @@ index f98245b..95b6d8a 100644
          is_closed: bool,
          segs: Vec<TangentChainSeg>,
      },
-@@ -8313,6 +8340,11 @@ fn plan_execution_steps(prepared: &[PreparedSpec]) -> Vec<ExecutionStep> {
+@@ -8315,6 +8342,11 @@ fn plan_execution_steps(prepared: &[PreparedSpec]) -> Vec<ExecutionStep> {
                          !cand.is_fillet
                              && (cand.d_plane - seed.d_plane).abs() < 1e-6
                              && (cand.d_wall - seed.d_wall).abs() < 1e-6
@@ -150,7 +150,7 @@ index f98245b..95b6d8a 100644
                      };
                      if cand.plane_fp.matches(&seed.plane_fp)
                          && cand.n_p.dot(&seed.n_p) > 1.0 - 1e-3
-@@ -8394,6 +8426,7 @@ fn plan_execution_steps(prepared: &[PreparedSpec]) -> Vec<ExecutionStep> {
+@@ -8396,6 +8428,7 @@ fn plan_execution_steps(prepared: &[PreparedSpec]) -> Vec<ExecutionStep> {
                  is_fillet: seed.is_fillet,
                  d_plane: seed.d_plane,
                  d_wall: seed.d_wall,
@@ -158,7 +158,7 @@ index f98245b..95b6d8a 100644
                  is_closed,
                  segs: chain,
              });
-@@ -9018,6 +9051,7 @@ fn build_tangent_chain_tool(
+@@ -9020,6 +9053,7 @@ fn build_tangent_chain_tool(
      is_fillet: bool,
      d_plane: f64,
      d_wall: f64,
@@ -166,7 +166,7 @@ index f98245b..95b6d8a 100644
      is_closed: bool,
      segs: &[TangentChainSeg],
      concave_ext: (f64, f64),
-@@ -9553,7 +9587,8 @@ fn build_tangent_chain_tool(
+@@ -9555,7 +9589,8 @@ fn build_tangent_chain_tool(
                      let y_v = Vec3::from_dir(pos.y_direction());
                      let n1_uv = (0.0, n_p.dot(&y_v));
                      let n2_uv = (n_w.dot(&x_v), n_w.dot(&y_v));
@@ -176,7 +176,7 @@ index f98245b..95b6d8a 100644
                          &pos,
                          (0.0, 0.0),
                          n1_uv,
-@@ -9649,7 +9684,8 @@ fn build_tangent_chain_tool(
+@@ -9651,7 +9686,8 @@ fn build_tangent_chain_tool(
                      let n2_uv = (n2_rz.0, n2_rz.1 * y_sign);
                      let seg_d_plane = if is_fillet { seg.r_start } else { d_plane };
                      let seg_d_wall = if is_fillet { seg.r_start } else { d_wall };
@@ -186,7 +186,7 @@ index f98245b..95b6d8a 100644
                          &pos,
                          (*radius, 0.0),
                          n1_uv,
-@@ -9847,7 +9883,8 @@ fn build_tangent_chain_tool(
+@@ -9849,7 +9885,8 @@ fn build_tangent_chain_tool(
                          margin,
                      )?
                  } else {
@@ -196,7 +196,7 @@ index f98245b..95b6d8a 100644
                          &pos,
                          (0.0, 0.0),
                          n1_uv,
-@@ -9979,7 +10016,8 @@ fn build_tangent_chain_tool(
+@@ -9981,7 +10018,8 @@ fn build_tangent_chain_tool(
                          margin,
                      )?
                  } else {
@@ -206,7 +206,7 @@ index f98245b..95b6d8a 100644
                          &pos,
                          (*radius, 0.0),
                          n1_uv,
-@@ -11384,6 +11422,7 @@ fn run_general_ops(
+@@ -11919,6 +11957,7 @@ fn run_general_ops(
                  is_fillet,
                  d_plane,
                  d_wall,
@@ -214,7 +214,7 @@ index f98245b..95b6d8a 100644
                  is_closed,
                  segs,
              } => {
-@@ -11405,6 +11444,7 @@ fn run_general_ops(
+@@ -11940,6 +11979,7 @@ fn run_general_ops(
                      *is_fillet,
                      *d_plane,
                      *d_wall,

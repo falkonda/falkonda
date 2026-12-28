@@ -1,7 +1,7 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Roskuttan <roskuttan@users.noreply.github.com>
 Date: Sun, 27 Dec 2026 10:18:37 +0000
-Subject: [PATCH 16/26] offset: draft and hollow solids with left-handed frames
+Subject: [PATCH 09/20] offset: draft and hollow solids with left-handed frames
 
 DraftAngle and the builder of thick prisms took the axis of a plane for its normal. On a mirrored solid it is the
 opposite, so that a draft was not built and distances from a face had the wrong sign.

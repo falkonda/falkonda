@@ -1,7 +1,7 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: setup <setup@localhost>
 Date: Sun, 27 Dec 2026 13:57:32 +0000
-Subject: [PATCH 23/26] fillet: three blends with a section of their own meet
+Subject: [PATCH 16/20] fillet: three blends with a section of their own meet
  in one patch
 
 Blends on straight edges between flat faces are built directly, without
@@ -22,10 +22,10 @@ Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
  create mode 100644 crates/occt-fillet/src/chfi3d/section_corner.rs
 
 diff --git a/crates/occt-fillet/src/chfi3d/corner_network/mod.rs b/crates/occt-fillet/src/chfi3d/corner_network/mod.rs
-index dfb2258..d546c4b 100644
+index 7001136..d728226 100644
 --- a/crates/occt-fillet/src/chfi3d/corner_network/mod.rs
 +++ b/crates/occt-fillet/src/chfi3d/corner_network/mod.rs
-@@ -2951,7 +2951,7 @@ fn uncrossed(f: &Face) -> Result<(Vec<Loop>, usize)> {
+@@ -3014,7 +3014,7 @@ fn uncrossed(f: &Face) -> Result<(Vec<Loop>, usize)> {
  }
  
  /// A changed face's loops close, do not cross, and lie in and out of each other as they did.
@@ -35,10 +35,10 @@ index dfb2258..d546c4b 100644
      if new.as_shape().is_same(old.as_shape()) {
          return Ok(());
 diff --git a/crates/occt-fillet/src/chfi3d/general_builder.rs b/crates/occt-fillet/src/chfi3d/general_builder.rs
-index c3d6663..2793ec1 100644
+index d401d42..168f91f 100644
 --- a/crates/occt-fillet/src/chfi3d/general_builder.rs
 +++ b/crates/occt-fillet/src/chfi3d/general_builder.rs
-@@ -11197,6 +11197,10 @@ fn run_general_ops(
+@@ -11725,6 +11725,10 @@ fn run_general_ops(
          }
      }
  
@@ -49,7 +49,7 @@ index c3d6663..2793ec1 100644
      // The volume of `current`, when a step has just measured it as its result: the next step starts from the
      // same solid, so it takes the number instead of integrating the volume again.
      let mut current_vol: Option<f64> =
-@@ -11755,11 +11759,117 @@ fn run_general_ops(
+@@ -12290,11 +12294,117 @@ fn run_general_ops(
          if let Some(filled) = apply_concave_3edge_fillet_corner_caps(&current, &prepared)? {
              current = filled;
          }
@@ -168,10 +168,10 @@ index c3d6663..2793ec1 100644
  pub(crate) fn finish(
      current: Shape,
 diff --git a/crates/occt-fillet/src/chfi3d/mod.rs b/crates/occt-fillet/src/chfi3d/mod.rs
-index 42d3e1d..fb45492 100644
+index 07d9c6f..a6bf295 100644
 --- a/crates/occt-fillet/src/chfi3d/mod.rs
 +++ b/crates/occt-fillet/src/chfi3d/mod.rs
-@@ -29,6 +29,8 @@ pub(crate) mod mitre_chamfer;
+@@ -30,6 +30,8 @@ pub(crate) mod mitre_chamfer;
  pub(crate) mod polyhedron_fillet;
  pub(crate) mod rim_loop;
  pub(crate) mod rolling_ball;
@@ -1673,13 +1673,13 @@ index 6fa442b..5f7c3c5 100644
 +    assert!(faces(&b).iter().all(|f| mk.modified(f.as_shape()).len() == 1));
 +}
 diff --git a/docs/STATUS.md b/docs/STATUS.md
-index dfe2913..2cdb793 100644
+index 11ddfbd..dffc86b 100644
 --- a/docs/STATUS.md
 +++ b/docs/STATUS.md
-@@ -594,6 +594,15 @@ refused. The fillet and chamfer builders work on such a copy when their input is
- 
- ## Deliberate departures from OCCT 8.0.2 (results differ from OCCT on purpose)
- 
+@@ -622,6 +622,15 @@ refused. The fillet and chamfer builders work on such a copy when their input is
+   or a vertex wider than 1e-6; before, 3,129 of 4,582 at 5e-8 to 1e-4 rad.
+   Left: a block with a hole, or a prism, hinged on one of its own edges at 1e-7 to 5e-7 rad. There rounding puts a
+   crossing just outside the face it belongs to, and it goes to the pave filler.
 +- fillet (`MakeFillet::add_section`): blends with a section of the caller's own on straight edges between flat faces are
 +  built directly where each ends on a flat face or three meet at a corner (`chfi3d/section_body.rs`): contact lines and
 +  end sections are known in closed form, and no Boolean takes part. Cut one after the other, twelve
