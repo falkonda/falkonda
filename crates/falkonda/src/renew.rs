@@ -12,7 +12,7 @@ use std::process::{Command, Stdio};
 use std::sync::Arc;
 
 pub const PAGE: &str = "https://github.com/falkonda/falkonda/releases/latest";
-pub const FROM: Source = Source { server: GITHUB, repository: "falkonda/falkonda", file: if cfg!(windows) { ("Falkonda-Setup", ".exe") } else { ("falkonda-", "-linux.tar.xz") }, key: Some(key), signers: ecad_renew::signed::SIGNERS };
+pub const FROM: Source = Source { server: GITHUB, repository: "falkonda/falkonda", file: if cfg!(windows) { ("Falkonda-Setup", ".exe") } else { ("falkonda-linux", ".tar.xz") }, key: Some(key), signers: ecad_renew::signed::SIGNERS };
 /// What of its folder makes up a version. All of it changes together.
 const PARTS: [&str; 3] = [crate::install::PROGRAM, crate::install::BESIDE, crate::install::LICENCES];
 

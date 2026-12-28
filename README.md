@@ -10,27 +10,65 @@ Falkonda is two programs in one window:
 - **3D parts:** sketches with rules, extrude, revolve, sweep, loft, holes, threads, rounds, shells, patterns, sections, a script for each
   part, realistic pictures, and a turning film. It opens STEP, Fusion 360 and SolidWorks files. [How it is built](cad/docs/APP.md).
 
+![The case that Falkonda made around a weather station: its lid lifted, holes for the screws, the plug, the lights and a button](docs/pictures/board-and-case.webp)
+
+<p align="center"><i>A board and the case made around it. The plug, the button, the lights and the screws have their openings already.</i></p>
+
 > [!WARNING]
-> This is an early version that is still being tested, and there is no download yet. Look through every design before you order or
-> print it, and measure a part that has to fit. A board with mains voltage must be checked by someone qualified, whatever Falkonda says.
+> This is an early test version. Look through every design before you order or print it, and measure a part that has to fit. A board
+> with mains voltage must be checked by someone qualified, whatever Falkonda says.
 
-## Use it
+## Get it
 
-Build it as described [below](#build-it). `ecad help` shows the commands for circuit boards.
+| | Download | Then |
+| --- | --- | --- |
+| **Windows** 10 or 11 | [**Falkonda-Setup.exe**](https://github.com/falkonda/falkonda/releases/latest/download/Falkonda-Setup.exe) | Start it. It needs no administrator. |
+| **Linux**, 64 bit, from 2018 on | [**falkonda-linux.tar.xz**](https://github.com/falkonda/falkonda/releases/latest/download/falkonda-linux.tar.xz) | Unpack it and double-click "Install Falkonda" in it. It needs no password. |
+
+**Windows shows a blue warning**, "Windows protected your PC", because the file is not signed yet. Click "More info", then "Run anyway".
+To be sure that a file is the one built here, compare it with `SHA256SUMS` on the [release](https://github.com/falkonda/falkonda/releases/latest),
+or ask GitHub: `gh attestation verify Falkonda-Setup.exe -R falkonda/falkonda`.
+
+**New versions come by themselves.** Falkonda looks for one once a day, tells you what is new, and puts it in when you say so. If the new one does
+not start, the old one comes back. You can switch that off under Settings.
+
+## First steps
 
 - **A new board**: "New circuit board" on the first page. "Build your first board" there leads through one step by step.
 - **Its case**: "Make a case" at the top while a board is open.
 - **The case decides**: "Give it another size" in the card of the case, or a plug's place along its wall, then "Change the board".
 - **The board decides**: change it and save it. The case follows.
+- **A picture or a turning video** of a part: the page "Picture". [How to](cad/docs/guide/pictures-and-videos.md).
+- **In a terminal**: `ecad help` shows the commands for circuit boards.
 
 If the graphics card makes trouble, Falkonda tries other ways to draw by itself and says what went wrong.
+
+## What it looks like
+
+![From the schematic of a weather station, Falkonda places the parts, makes the board smaller, lays its tracks, shows it in 3D and switches it on](docs/pictures/schematic-to-board.gif)
+
+<p align="center"><i>From the schematic to the board: parts placed, tracks laid, shown in 3D, switched on.</i></p>
+
+![The weather station running in Falkonda: its display shows the time and the weather, a blue lamp glows, and sliders set what the sensors feel](docs/pictures/station-runs.webp)
+
+<p align="center"><i>The board runs its real program before it is built. The sliders are the weather.</i></p>
+
+![The page Picture with a robot's arm in blue anodised aluminium, and other surfaces to choose from](cad/docs/guide/images/picture.png)
+
+<p align="center"><i>A realistic picture of a part, in the surface you choose.</i></p>
 
 ## What is missing
 
 - **Windows** was hardly tried on real computers so far. **macOS** has never been tried.
 - **3D parts:** assemblies, workshop drawings and strength simulation are not there yet. Some rounds fail where many edges meet, and at
-  some the volume comes out slightly wrong without a warning.
+  some, and in some corners, the volume comes out slightly wrong without a warning, by about 0.1 % in the cases we know. A newer kernel that repairs
+  this is being tested.
 - **Pictures on the graphics card** need an NVIDIA card from 2018 or later. Without one the processor does it.
+
+## Something is wrong?
+
+[Tell us](https://github.com/falkonda/falkonda/issues/new) what you did, what you expected and what happened, and whether you use Windows or
+Linux. Things that were hard to find count too. Everybody can read it, so only attach designs that may be seen.
 
 ## Build it
 

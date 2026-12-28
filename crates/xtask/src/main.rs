@@ -114,8 +114,9 @@ fn package(reader: Option<&Path>) -> Result<(), String> {
         run("strip", &["--strip-debug", &file.to_string_lossy()])?;
     }
     licences(&root, &to.join("licences"))?;
-    let packed = format!("dist/{name}.tar.xz");
-    run("tar", &["-C", "dist", "--owner=0", "--group=0", "-cJf", &packed, &name])?;
+    // without the version, so that a link to the newest one stays right
+    let packed = "dist/falkonda-linux.tar.xz";
+    run("tar", &["-C", "dist", "--owner=0", "--group=0", "-cJf", packed, &name])?;
     println!("{packed}");
     Ok(())
 }
