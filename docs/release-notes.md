@@ -17,6 +17,7 @@ If you have 0.2.9 or 0.3.0, it finds this one by itself.
 - **Rules of a board** set by hand: widths, gaps, vias and net classes.
 - **Parts to buy:** prices, stock and order lists.
 - **Smaller boards**, also with parts on both sides, offered beside the others.
+- A clear sign at the top when a new version is ready, from the next update on.
 - The simulation tells which parts run beyond their limits, and how far voltages can be off.
 
 ## Known mistakes

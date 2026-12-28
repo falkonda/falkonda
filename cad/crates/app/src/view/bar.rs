@@ -9,6 +9,9 @@ use crate::theme::*;
 use crate::work::{Sel, Work};
 use app_ui::el::{Cursor, Phase, Put, Side, To, col, icon, key, row, text};
 
+/// What the sign of a new version says.
+fn words(version: &str) -> String { format!("New version {version}") }
+
 pub fn bar(v: &mut V<'_>) -> El {
     let (a, t) = (v.a, v.t);
     let home = a.at_home();
@@ -18,20 +21,28 @@ pub fn bar(v: &mut V<'_>) -> El {
     // the search stands in the middle for as long as the tabs leave it there
     let names: Vec<String> = a.tabs.iter().filter_map(|id| a.works.iter().find(|w| w.id == *id)).map(|w| w.part.name.clone()).chain(a.guests.seats.iter().map(|s| s.guest.name())).collect();
     let need = 76.0 + names.iter().map(|n| (v.wide(n, bold()) + 64.0).min(230.0) + 4.0).sum::<f32>();
-    let mut left = row().even().min_w(need.min(a.size.x - 344.0 - if part || a.guests.here.is_some() { 274.0 } else { 174.0 } - if a.waits().is_some() { 136.0 } else { 0.0 }).max(0.0)).gap(4.0).kid(mark);
+    // It stands at the left end of the buttons, so that only the search gives room when it comes.
+    let new = a.sign_of_new().map(|(n, small)| (n.to_string(), small || a.size.x < 1180.0));
+    let sign = new.as_ref().map_or(0.0, |(n, small)| if *small { 38.0 } else { v.wide(&words(n), mid()) + 60.0 });
+    let new = new.map(|(n, small)| {
+        let on = matches!(a.sheet, Some(Sheet::Ready));
+        let e = row().id("new version").h(32.0).shrink(0.0).gap(7.0).round(R2).justify(Put::Center).ink(t.ink).cursor(Cursor::Hand).kid(icon("newer", 19.0)).click(act(|a| a.show_ready())).sits(t).hover_ring(1.0, t.line).press(t.hover);
+        let e = if small { e.w(32.0).tip(format!("{} {n} is ready", crate::who().name), "", "") } else { e.pads(0.0, 13.0, 0.0, 10.0).kid(text(words(&n), mid())) };
+        if on { e.fill(t.hover) } else { e }
+    });
+    let mut left = row().even().min_w(need.min(a.size.x - 344.0 - if part || a.guests.here.is_some() { 274.0 } else { 174.0 } - sign).max(0.0)).gap(4.0).kid(mark);
     let mut tabs = row().gap(4.0).shrink(1.0).clip().pads(2.0, 1.0, 2.0, 1.0);
     for id in &a.tabs { if let Some(w) = a.works.iter().find(|w| w.id == *id) { tabs = tabs.kid(tab(v, w)); } }
     for s in &a.guests.seats { tabs = tabs.kid(guest_tab(v, s)); }
     left = left.kid(tabs).kid(ib(t, "plus", false, act(|a| a.new_part())).tip("New part", "Ctrl N", ""));
     let find = row().id("find").w(300.0).h(32.0).shrink(1.0).pads(0.0, 9.0, 0.0, 10.0).gap(8.0).round(R2).fill(t.well).hover_ring(0.5, t.line).cursor(Cursor::Text).click(act(|a| a.find_here()))
         .kid(icon("search", 17.0).ink(t.ink3)).kid(line("Find or do anything", body(), t.ink3).grow(1.0)).kid(keys(t, "Ctrl K"));
-    let mut right = row().even().gap(6.0).justify(Put::End);
+    let mut right = row().even().gap(6.0).justify(Put::End).maybe(new);
     if part { right = right.kid(btn(t, Some("export"), "Export", Look::Plain, act(|a| a.open_export())).tip("Export", "Ctrl E", "For a printer, a workshop or another program")); }
     if let Some(p) = a.guests.here().and_then(|s| s.guest.board()) {
         let has = a.case_around(&p).is_some();
         right = right.kid(btn(t, Some("case"), if has { "Its case" } else { "Make a case" }, Look::Plain, act(move |a| a.go_case(&p))).id("its case").tip(if has { "The case around this board" } else { "Make a case for this board" }, "", "Openings for its plugs, posts for its screws, and a lid. It follows the board when that changes"));
     }
-    if let Some(v) = a.waits() { right = right.kid(btn(t, Some("import"), &format!("{v} is ready"), Look::Plain, act(|a| a.show_new())).id("new version").tip(format!("Falkonda {v} is ready"), "", "See what is new, and restart when it suits you")); }
     right = right.kid(ib(t, "book", matches!(a.sheet, Some(Sheet::Guide)), act(|a| a.open_manual())).tip("Guides", "F1", "Every function, step by step"));
     right = right.kid(ib(t, "settings", matches!(a.sheet, Some(Sheet::Settings(_))), act(|a| a.sheet = Some(Sheet::Settings("look")))).tip("Settings", "Ctrl ,", ""));
     right = right.kid(window_buttons(v));

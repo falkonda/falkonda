@@ -21,7 +21,7 @@ pub struct Say { pub text: String, pub act: Option<(&'static str, Act)>, pub unt
 pub enum Named { Part, Step(u32), Body(names::Body), Param(String), Variant(usize), /** A project on the shelf; none for a new one that waits for its name. */ Project(Option<PathBuf>) }
 /// A name that is being typed where it stands.
 pub struct Naming { pub what: Named, pub first: String, pub now: String, /** A new number, whose value is asked for next. */ pub fresh: bool }
-pub enum Sheet { Settings(&'static str), /** The guides, step by step. */ Guide, Keys, Tools, Export, /** How far a file of another program is. */ Coming, /** What became of its steps. */ Came, /** A question that has to be answered. */ Ask(Ask) }
+pub enum Sheet { Settings(&'static str), /** The guides, step by step. */ Guide, Keys, Tools, Export, /** How far a file of another program is. */ Coming, /** What became of its steps. */ Came, /** A new version of the program is ready. It hangs from the sign in the bar. */ Ready, /** A question that has to be answered. */ Ask(Ask) }
 /// What the page with the keys shows: the keys of the part or of a sketch, those with Shift, the key that was pressed, and the one under the pointer.
 #[derive(Clone, Debug, Default)]
 pub struct KeyPage {
@@ -501,6 +501,7 @@ impl App {
         }
         if matches!(self.sheet, Some(Sheet::Keys)) { return self.key_seen(k); }
         if matches!(self.sheet, Some(Sheet::Export)) && k == "Enter" { self.ask_export(); return true; }
+        if matches!(self.sheet, Some(Sheet::Ready)) && k == "Enter" { self.restart(false); return true; }
         if self.sheet.is_some() { return false; }
         if self.here.is_none() { return self.home_key(k); }
         // from here on a key is called as it came, wherever it is now

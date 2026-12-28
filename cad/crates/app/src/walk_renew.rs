@@ -75,9 +75,9 @@ fn a_new_version_comes_and_opens() {
     assert!(!d.says("0.3.0 is ready"));
     n.borrow_mut().now.notes = Some(("0.3.0".into(), vec!["• Faster".into()]));
     is(&mut d, &n, Step::Ready("0.3.0".into()));
-    // nothing opens by itself, only a button is there
+    // nothing opens by itself, only a sign is there
     assert!(d.app().sheet.is_none());
-    d.go("click 0.3.0 is ready");
+    d.go("click New version 0.3.0; click All that is new");
     assert!(d.says("What is new in 0.3.0") && d.says("• Faster"));
     d.go("click Restart into 0.3.0");
     assert_eq!(n.borrow().did[1..], ["fetch", "install nothing"]);
@@ -116,4 +116,64 @@ fn it_can_be_switched_off() {
     assert!(n.borrow().alone);
     d.go("key Ctrl ,; click New versions; click Get new versions automatically");
     assert!(!n.borrow().alone && !d.app().set.renew);
+}
+
+/// Version 0.4.0 is ready, and the pointer is away from the bar.
+fn ready(name: &str) -> (Desk, Rc<RefCell<Notes>>) {
+    let (mut d, n) = with(name);
+    let l = ["An early version.", "", "Get it", "", "• Windows: start it", "", "New since 0.3.0", "", "• Faster autorouter", "• Pictures with a studio", "", "Known mistakes", "", "• One"];
+    n.borrow_mut().now.notes = Some(("0.4.0".into(), l.map(String::from).to_vec()));
+    d.go("move 800 600");
+    is(&mut d, &n, Step::Ready("0.4.0".into()));
+    (d, n)
+}
+
+#[test]
+fn a_sign_in_the_bar_says_it_and_waits() {
+    let (mut d, n) = ready("renew-sign");
+    d.go("click New version 0.4.0");
+    assert!(d.says(&format!("{} 0.4.0 is ready", crate::who().name)));
+    assert!(d.says("Faster autorouter") && d.says("Pictures with a studio") && !d.says("Windows: start it") && !d.says("One"));
+    d.go("key Esc");
+    assert!(d.app().sheet.is_none() && d.says("New version 0.4.0"));
+    d.go("click New version 0.4.0; click Later");
+    // only the icon stays, and it still opens
+    assert!(d.app().sheet.is_none() && !d.says("New version 0.4.0") && d.says("newer"));
+    d.go("click newer; click Restart and update");
+    assert_eq!(n.borrow().did, ["install nothing"]);
+}
+
+#[test]
+fn the_sign_waits_for_a_calm_moment() {
+    let (mut d, n) = with("renew-calm");
+    d.go("move 800 20");
+    is(&mut d, &n, Step::Ready("0.4.0".into()));
+    assert!(!d.says("New version 0.4.0"));
+    d.go("move 800 600; wait 50");
+    assert!(d.says("New version 0.4.0"));
+    d.go("size 900x600");
+    assert!(!d.says("New version 0.4.0") && d.says("newer"));
+    // gone when there is nothing new any more
+    is(&mut d, &n, Step::Newest);
+    assert!(!d.says("newer"));
+}
+
+/// Takes pictures of it into the folder `SIGN_SHOTS`, on a computer that can draw.
+#[test]
+fn pictures_of_the_sign() {
+    let Some(to) = std::env::var_os("SIGN_SHOTS").map(std::path::PathBuf::from) else { return };
+    let (mut d, _) = ready("renew-pictures");
+    let shot = |d: &mut Desk, name: &str| { d.go(&format!("shot {}", to.join(name).display())); };
+    d.go("sample; wait 3000");
+    for shade in ["light", "dark"] {
+        d.go(&format!("{shade}; move 800 600"));
+        shot(&mut d, &format!("cad-{shade}-1.png"));
+        d.go("click New version 0.4.0; move 800 600");
+        shot(&mut d, &format!("cad-{shade}-2.png"));
+        d.go("key Esc");
+    }
+    d.go("size 900x600; move 500 400");
+    shot(&mut d, "cad-small-1.png");
+    d.go("click newer; move 300 500");
+    shot(&mut d, "cad-small-2.png");
 }

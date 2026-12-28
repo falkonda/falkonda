@@ -61,6 +61,8 @@ pub trait Guest {
     fn wake(&self) -> Option<f64>;
     /// Work goes on in the background, for tests that wait for it.
     fn busy(&self) -> bool { false }
+    /// Work that ends when the window closes, in a sentence: "The autorouter is still at work. A restart ends that."
+    fn at_work(&self) -> Option<String> { None }
     fn wishes(&mut self) -> Vec<Wish>;
     /// Draws into a picture of the size of its room, in `Rgba8Unorm`.
     fn draw(&mut self, g: &Gpu, to: &wgpu::TextureView);

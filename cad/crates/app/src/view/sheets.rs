@@ -22,6 +22,7 @@ pub fn sheet(v: &mut V<'_>) -> Vec<El> {
         Some(Sheet::Keys) => keyboard(v),
         Some(Sheet::Guide) => crate::manual::sheet(v),
         Some(Sheet::Tools) => all_tools(v),
+        Some(Sheet::Ready) => ready(v),
         Some(Sheet::Export) => crate::export::sheet(v),
         Some(Sheet::Coming) => crate::foreign::coming(v),
         Some(Sheet::Came) => crate::foreign::came(v),
@@ -198,6 +199,23 @@ fn files(v: &V<'_>) -> El {
         .kid(group(t, "Saving")).kid(para("Every change is saved a moment after you make it. The last 30 versions of a project are kept beside it, so you can always go back.", body(), t.ink2))
 }
 
+/// A new version is ready: what it brings in a few words, and when to restart. It hangs from its sign in the bar.
+fn ready(v: &V<'_>) -> Vec<El> {
+    let (a, t) = (v.a, v.t);
+    let Some((new, _)) = a.sign_of_new() else { return vec![] };
+    let cover = row().cover().solid().raw(|r, _| matches!(r, Raw::Down(_)).then(|| act(|a| { a.sheet = None; a.dirty = true; })));
+    let news = a.renews.now.notes.as_ref().map(|n| crate::renew::points(&n.1)).unwrap_or_default();
+    let all = if news.is_empty() { "What is new" } else { "All that is new" };
+    let list = (!news.is_empty()).then(|| col().gap(5.0).margin(10.0, 0.0, 0.0, 0.0).kids(news.into_iter().map(|l| row().align(Put::Start).gap(9.0).kid(text("•", body()).ink(t.ink3)).kid(para(l, body(), t.ink).grow(1.0)))));
+    let busy = a.at_work();
+    let fate = match &busy { Some(w) => para(w.clone(), small(), t.amber), None => para("Your project opens again. You are asked first about a board that is not saved.", small(), t.ink2) };
+    let e = col().w(360.0_f32.min(a.size.x - 16.0)).pads(16.0, 18.0, 16.0, 18.0).round(R3).floats(t).solid()
+        .kid(text(format!("{} {new} is ready", crate::who().name), size(17.0).weight(600)).ink(t.ink)).maybe(list)
+        .kid(row().margin(12.0, 0.0, 0.0, 0.0).kid(link(t, all, act(|a| a.show_new())))).kid(fate.margin(14.0, 0.0, 0.0, 0.0))
+        .kid(row().margin(16.0, 0.0, 0.0, 0.0).gap(8.0).justify(Put::End).kid(btn(t, None, "Later", Look::Plain, act(|a| a.restart_later()))).kid(btn(t, None, "Restart and update", Look::Main, act(|a| a.restart(false)))));
+    vec![cover, e.hang(To::Key(key("new version")), Side::Below, 6.0)]
+}
+
 /// New versions of the program: what there is, what is new in it, and how to go back.
 fn new(v: &V<'_>) -> El {
     use crate::renew::{Step, ago};
@@ -225,7 +243,7 @@ fn new(v: &V<'_>) -> El {
         .kid(row().margin(12.0, 0.0, 0.0, 0.0).gap(8.0).wrap().maybe(main).maybe(n.before.as_ref().map(|b| btn(t, None, &format!("Go back to {b}"), Look::Plain, act(|a| a.restart(true))))).maybe(page.filter(|_| bad).map(|p| btn(t, None, "Get it by hand", Look::Plain, act(move |a| a.open_folder(std::path::Path::new(p)))))))
         .kid(group(t, &head)).kids(lines.iter().filter(|l| !l.is_empty()).map(|l| para(l.clone(), body(), t.ink2).margin(0.0, 0.0, 4.0, 0.0)))
         .kid(group(t, "By itself")).kid(switch(t, "Get new versions automatically", on, change(move |a| { a.set.renew = !on; a.renew(|r| r.alone(!on)); })))
-        .kid(para("Once a day it asks GitHub for the newest version, and tells nothing about you or your projects. You decide when to restart.", small(), t.ink3).margin(7.0, 0.0, 0.0, 0.0))
+        .kid(para("Every few hours it asks GitHub for the newest version, and tells nothing about you or your projects. You decide when to restart.", small(), t.ink3).margin(7.0, 0.0, 0.0, 0.0))
 }
 const HOW: [&str; 3] = ["• It is fetched while you work, and nothing changes until you restart.", "• Your projects and settings stay. You are asked about a board that is not saved.", "• This version is kept. If the new one does not open, this one comes back."];
 
