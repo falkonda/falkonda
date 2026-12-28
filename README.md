@@ -61,9 +61,8 @@ If the graphics card makes trouble, Falkonda tries other ways to draw by itself 
 ## What is missing
 
 - **Windows** was hardly tried on real computers so far. **macOS** has never been tried.
-- **3D parts:** assemblies and strength simulation are not there yet. Some rounds fail where many edges meet, and at
-  some, and in some corners, the volume comes out slightly wrong without a warning, by about 0.1 % in the cases we know. A newer kernel that repairs
-  this is being tested.
+- **3D parts:** assemblies and strength simulation are not there yet. Some rounds fail where many edges meet;
+  Falkonda says so then. A ball cut by a rod that just touches its pole can come out empty or whole without a warning.
 - **Pictures on the graphics card** need an NVIDIA card from 2018 or later. Without one the processor does it.
 
 ## Something is wrong?

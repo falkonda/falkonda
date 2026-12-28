@@ -7,19 +7,21 @@ Circuit boards and the parts around them are in one window now: draw a schematic
 - **Windows 10 or 11:** start `Falkonda-Setup.exe`. Windows warns, because the file is not signed yet: click "More info", then "Run anyway".
 - **Linux, 64 bit:** unpack `falkonda-linux.tar.xz` and double-click "Install Falkonda" in it.
 
-If you have the test version 0.2.9, it finds this one by itself.
+If you have 0.2.9 or 0.3.0, it finds this one by itself.
 
-## New since the test version 0.2.9
+## New since 0.3.0
 
-- Guides for every function, inside the program: press F1.
-- A bar is full only when the work is done, also while Falkonda searches for a better board.
-- Parts that carry weak signals keep further away from coils.
-- A chip beside a regulator runs from it if the voltage fits.
-- Large boards: the autorouter finds room for the last connections.
+- **Workshop drawings** of 3D parts, with sizes and tolerances, as PDF or DXF.
+- **Product videos** with several scenes, words and moving cameras, in the window or from a script, and more surfaces to choose from.
+- **A repaired 3D kernel:** all rounds and corners we know of that came out with a slightly wrong volume are right now.
+- **Rules of a board** set by hand: widths, gaps, vias and net classes.
+- **Parts to buy:** prices, stock and order lists.
+- **Smaller boards**, also with parts on both sides, offered beside the others.
+- The simulation tells which parts run beyond their limits, and how far voltages can be off.
 
 ## Known mistakes
 
-- At some rounds and corners of 3D parts the volume comes out wrong by about 0.1 % without a warning, and some rounds fail where many edges meet. Measure a part that has to fit. A newer kernel that repairs this is being tested.
+- Some rounds still fail where many edges meet; Falkonda says so then. A ball cut by a rod that just touches its pole, within about 0.0001 mm, can come out empty or whole without a warning. Measure a part that has to fit.
 - It was tried on real Windows only by automatic tests, not on many different computers yet.
 - Pictures on the graphics card need an NVIDIA card from 2018 or later. Without one the processor does it.
 - macOS has never been tried.
