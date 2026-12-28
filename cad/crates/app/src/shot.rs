@@ -104,6 +104,8 @@ impl Script {
                 if what != "pull" { self.f.release(b); }
             }
             "wheel" => self.f.wheel(w.first().and_then(|x| x.parse().ok()).ok_or("wheel wants a number")?),
+            // these go the way of the window, past the fields
+            "key" if matches!(w.last(), Some(&("F1" | "F2" | "F6"))) => self.f.plain(&w.join(" ")),
             "key" => { let (k, m, t) = key_of(&w.join(" ")).ok_or("no such key")?; self.f.mods(m); self.f.key(Some(k), Some(&t).filter(|t| !t.is_empty()).map(|t| t.as_str())); self.f.mods(Mods::default()); }
             "type" => { let t = line.trim_start().strip_prefix("type").unwrap_or("").trim(); for c in t.chars() { let mut b = [0; 4]; let k = if c == ' ' { Key::Space } else { Key::Char(c.to_ascii_lowercase()) }; self.f.key(Some(k), Some(c.encode_utf8(&mut b))); let _ = self.f.tick(); } }
             "wait" => { self.f.ahead += w.first().and_then(|x| x.parse().ok()).unwrap_or(500.0); }

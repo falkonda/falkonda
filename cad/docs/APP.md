@@ -134,6 +134,10 @@ on the NVIDIA and 15.2 ms on the Intel card. Start: 0.18 to 0.36 s, and 2 s when
 
 ### What takes time
 
+- **The guides in the window** (`manual.rs`): `F1`, the book in the bar, "Guides" on the first page and the search open them, and `F1` picks the one for
+  what is being done. Their words are the files in `docs/guide`, so GitHub shows the same. The program around this one adds its own
+  (`Maker::guides`). What stands in bold in a guide has to be the name of a button; a test looks for it in the source. What only makes sense
+  on the web stands between `<!-- web -->` and `<!-- window -->`. When a button gets another name, change the guide with it.
 - **A bar is full only when the work is finished** (`going.rs`). If nobody knows how much is left, a line moves, with what is done now and for how long. Where the share is
   known but one step may take long (building, files of other programs), the line moves in what is left.
 - `App::long("Reading …")` says something for as long as its answer is held, so a message no longer goes away before the work does, and a crash ends it too.

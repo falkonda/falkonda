@@ -37,9 +37,10 @@ not start, the old one comes back. You can switch that off under Settings.
 - **A new board**: "New circuit board" on the first page. "Build your first board" there leads through one step by step.
 - **Its case**: "Make a case" at the top while a board is open.
 - **The case decides**: "Give it another size" in the card of the case, or a plug's place along its wall, then "Change the board".
-- **The board decides**: change it and save it. The case follows.
+- **The board decides**: change it and save it. The case says so and shows what is different, and follows when you click "Take it over".
 - **A picture or a turning video** of a part: the page "Picture". [How to](cad/docs/guide/pictures-and-videos.md).
 - **In a terminal**: `ecad help` shows the commands for circuit boards.
+- **Everything else**: [all guides](docs/guide/README.md). In Falkonda, press <kbd>F1</kbd>.
 
 If the graphics card makes trouble, Falkonda tries other ways to draw by itself and says what went wrong.
 

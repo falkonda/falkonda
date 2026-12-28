@@ -18,6 +18,7 @@ pub mod guest;
 mod guide;
 mod keys;
 mod kit;
+pub mod manual;
 mod measure;
 mod num;
 mod pace;

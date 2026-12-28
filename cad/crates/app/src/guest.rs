@@ -96,6 +96,8 @@ pub trait Maker {
     fn recent(&self) -> Vec<Old>;
     /// Takes one off that list. The files stay.
     fn forget(&mut self, p: &Path);
+    /// Guides of its own, for the page with all guides.
+    fn guides(&self) -> Vec<crate::manual::Page> { vec![] }
     /// A picture for the page with all projects, `PIC` large. Runs on a thread of its own.
     fn portrait(&self) -> Option<Portrait> { None }
     /// The window they stand in.

@@ -53,6 +53,7 @@ const COMMANDS: &[Command] = &[
     ("cpu", "Speed", "Cores, processor, graphics card", "", |a| a.sheet = Some(Sheet::Settings("speed"))),
     ("mouse", "Mouse like another program", "Fusion, SolidWorks, Onshape, Blender, FreeCAD, navigation", "", |a| a.sheet = Some(Sheet::Settings("mouse"))),
     ("keyboard", "Shortcuts", "Keys, hotkeys", "?", |a| a.open_keys()),
+    ("book", "Guides", "Help, how to, manual, tutorial, documentation, step by step, learn, beginner", "F1", |a| a.open_manual()),
     ("info", "About", "Version, licences, kernel", "", |a| a.sheet = Some(Sheet::Settings("about"))),
     ("export", "Export", "STEP, STL, 3MF, 3D print, save as", "Ctrl E", |a| a.open_export()),
     ("image", "Picture", "Render, rendering, photo, realistic, Cycles, studio light, catalogue, product picture, image, film, video, turntable, animation, MP4", "", |a| a.open_picture()),
@@ -144,6 +145,10 @@ fn answers(a: &App, raw: &str) -> Vec<Hit> {
     if a.renews.from.is_some() {
         let (name, also) = ("New versions", "Update, upgrade, look for a new version, what is new, release notes, go back to the version before");
         add((score(raw, name) * 2.1).max(score_of(raw, also) * 0.95), "history", name.into(), a.waits().map_or("Look for one, or go back".into(), |v| format!("{v} is ready")), "", act(|a| a.show_new()));
+    }
+    for p in a.guides() {
+        let s = (score(raw, p.title()) * 1.2).max(score_of(raw, &p.heads()) * 0.6);
+        add(s, "book", format!("Guide: {}", p.title()), "Step by step".into(), "", act(move |a| a.open_guide(p.id)));
     }
     for (ic, name, also, k, f) in COMMANDS {
         let s = (score(raw, name) * 2.1).max(score(raw, also) * 0.9).max(score(raw, &format!("{name}, {also}")) * 0.8);

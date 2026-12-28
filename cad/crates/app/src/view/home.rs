@@ -46,7 +46,7 @@ fn places(v: &V<'_>) -> El {
         if on { e.sits(t) } else { e.hover(t.hover).press(t.press) }
     };
     let mut e = col().kid(row().h(40.0).pad(16.0, 0.0).kid(text("Places", size(16.0).weight(600)).ink(t.ink)))
-        .kid(col().pads(0.0, 6.0, 14.0, 6.0).gap(1.0).kid(go("here", "computer", "This computer", s.list.len(), !s.bin, false)).kid(go("bin", "trash", "Deleted", s.gone.len(), s.bin, true)));
+        .kid(col().pads(0.0, 6.0, 14.0, 6.0).gap(1.0).kid(go("here", "computer", "This computer", s.list.len(), !s.bin, false)).kid(go("bin", "trash", "Deleted", s.gone.len(), s.bin, true)).kid(crate::manual::entry(t)));
     let starts = a.guests.maker.as_ref().map_or_else(Vec::new, |m| m.starts());
     if !starts.is_empty() {
         let one = |(i, (ic, name)): (usize, (&'static str, &'static str))| row().id(("start", i)).h(34.0).pad(10.0, 0.0).gap(10.0).round(R2).cursor(Cursor::Hand).hover(t.hover).press(t.press).click(act(move |a| a.start_guest(i))).kid(icon(ic, 20.0).ink(t.ink2)).kid(line(name, body(), t.ink).grow(1.0));
@@ -162,7 +162,7 @@ impl App {
         self.shelf.bin = false;
         let name = (1..).map(|i| format!("Project {i}")).find(|n| !self.homes.projects().join(format!("{n}.{END}")).exists()).unwrap_or_default();
         self.focus = Some(key("naming"));
-        self.naming = Some(Naming { what: Named::Project(None), first: name.clone(), now: name });
+        self.naming = Some(Naming { what: Named::Project(None), first: name.clone(), now: name, fresh: false });
     }
     /// Its first part carries the same name: in most projects they are one and the same thing.
     pub fn new_project(&mut self, name: &str) {
@@ -262,7 +262,7 @@ impl App {
     pub fn sweep(&mut self) { for o in self.gone_files() { if o.when > 0 && days(o.when) > KEPT { self.away(&o.path); } } }
 
     pub fn home_key(&mut self, k: &str) -> bool {
-        match k { "?" | "F1" => { self.open_keys(); true } _ => false }
+        match k { "?" => { self.open_keys(); true } _ => false }
     }
 }
 

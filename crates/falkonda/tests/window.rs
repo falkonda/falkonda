@@ -83,3 +83,16 @@ fn a_mistake_at_the_start_is_told() {
     let o = h.call(&["--size", "nonsense", "--do", "words"]);
     assert!(!o.status.success() && String::from_utf8_lossy(&o.stderr).contains("--size wants"), "{o:?}");
 }
+
+#[test]
+fn every_guide_opens_and_leads_on() {
+    let mut all = falkonda::board::guides();
+    all.extend(app::manual::OWN);
+    assert_eq!(app::manual::faults(&all), Vec::<String>::new());
+    // all of them stand in the list, so a guide is found from there too
+    let list = all.iter().find(|p| p.id == "README.md").unwrap().text;
+    for p in &all { let name = p.id.rsplit('/').next().unwrap(); assert!(p.id == "README.md" || list.contains(&format!("/{name})")) || list.contains(&format!("({name})")), "{} is not in the list", p.id); }
+    let h = Home::new("guides");
+    let out = h.go("key F1; click Files for the factory; words");
+    assert!(says(&out, "Make the files") && says(&out, "Commands and scripts") && says(&out, "Tools for parts"), "{out}");
+}

@@ -1,6 +1,7 @@
 //! A circuit board in a tab: the board app, given the hands, the keys and the time of the CAD window.
 use app::files::Old;
 use app::guest::{Dress, Guest, Input, Maker, Portrait, Press, Wish};
+use app::manual::Page;
 use app_draw::{Gpu, Size};
 use app_ui::el::Cursor;
 use app_ui::scene::PIC;
@@ -15,7 +16,7 @@ use ecad_app::looking::Looking;
 use ecad_app::question::Next;
 use ecad_app::theme::Shade;
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
+use std::sync::{Arc, LazyLock};
 use std::sync::mpsc::{Receiver, channel};
 use std::time::UNIX_EPOCH;
 
@@ -66,7 +67,25 @@ impl Maker for Boards {
     }
     fn renewal(&mut self, alone: bool, ring: Arc<dyn Fn() + Send + Sync>) -> Option<Box<dyn app::renew::Renewal>> { Some(Box::new(crate::renew::Renews::begin(alone, ring)?)) }
     fn lost(&self) -> bool { desk::has_lost_work() }
+    fn guides(&self) -> Vec<Page> { guides() }
 }
+
+/// The guides of both at once, and those of the board app. The CAD app adds its own.
+pub fn guides() -> Vec<Page> { ALL.clone() }
+static ALL: LazyLock<Vec<Page>> = LazyLock::new(|| {
+    let own = |id, group, text| Page { id, group, text };
+    let mut l = vec![
+        own("README.md", "Start", include_str!("../../../docs/guide/README.md")),
+        own("install.md", "Start", include_str!("../../../docs/guide/install.md")),
+        own("board-and-case.md", "Start", include_str!("../../../docs/guide/board-and-case.md")),
+    ];
+    l.extend(ecad_app::manual::PAGES.iter().map(|&(name, text)| Page {
+        id: String::leak(format!("boards/{name}")),
+        group: if name == "keys.md" { "Look up" } else { "Circuit boards" },
+        text,
+    }));
+    l
+});
 
 fn stem(p: &Path) -> String { p.file_stem().map_or_else(String::new, |s| s.to_string_lossy().into_owned()) }
 /// When the board or its schematic was changed last, in seconds since 1970.

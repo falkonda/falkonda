@@ -20,8 +20,8 @@ pub struct Say { pub text: String, pub act: Option<(&'static str, Act)>, pub unt
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum Named { Part, Step(u32), Body(names::Body), Param(String), Variant(usize), /** A project on the shelf; none for a new one that waits for its name. */ Project(Option<PathBuf>) }
 /// A name that is being typed where it stands.
-pub struct Naming { pub what: Named, pub first: String, pub now: String }
-pub enum Sheet { Settings(&'static str), Keys, Tools, Export, /** How far a file of another program is. */ Coming, /** What became of its steps. */ Came, /** A question that has to be answered. */ Ask(Ask) }
+pub struct Naming { pub what: Named, pub first: String, pub now: String, /** A new number, whose value is asked for next. */ pub fresh: bool }
+pub enum Sheet { Settings(&'static str), /** The guides, step by step. */ Guide, Keys, Tools, Export, /** How far a file of another program is. */ Coming, /** What became of its steps. */ Came, /** A question that has to be answered. */ Ask(Ask) }
 /// What the page with the keys shows: the keys of the part or of a sketch, those with Shift, the key that was pressed, and the one under the pointer.
 #[derive(Clone, Debug, Default)]
 pub struct KeyPage {
@@ -93,7 +93,7 @@ pub struct App {
     /// What stands on the shelf of the home page, and what is chosen for an export.
     pub shelf: crate::view::home::Shelf, pub export: Option<crate::export::Export>,
     /// The program that reads files of other programs, one of them on its way, and what became of the last one.
-    pub helper: Option<PathBuf>, pub coming: Option<crate::foreign::Coming>, pub came: Option<crate::foreign::Came>, pub going: crate::going::Going,
+    pub helper: Option<PathBuf>, pub coming: Option<crate::foreign::Coming>, pub came: Option<crate::foreign::Came>, pub going: crate::going::Going, pub manual: crate::manual::Manual,
     /// The circuit boards that stand in cases.
     pub boards: crate::cases::Boards,
     /// Nobody sees a window, as in a script and in the tests: nothing may wait for an answer from the desktop.
@@ -122,7 +122,7 @@ impl App {
         let moved = [false, true].map(|s| crate::keys::Moved::of(&set.keys, s));
         Self {
             t, set, homes, size: pt(1600.0, 940.0), clock: 0.0, works: vec![], tabs: vec![], here: None, file: Default::default(), guests: Default::default(), renews: Default::default(), live: None, typing: None, naming: None, menu: None, sheet: None, say: None, find: None, tip: None, ring: None,
-            nums: Default::default(), left: true, right: true, film_end: None, debut: false, grab: None, at: None, worker: Worker::new(), boards: Default::default(), going: Default::default(), dirty: true, still: false, focus: None, insert: None, wants: vec![], card: String::new(), pace: None, full: false, active: true, desk: Default::default(), room: 1.0, framed: false, last: Default::default(), held: None, habits: Default::default(), mods: Mods::default(), page: None, saving: None, dots: 1.0, pic_most: 1024, pic_rough: false, step_drag: None, pointer: pt(-1.0, -1.0), filter: String::new(), keys: KeyPage::default(), moved, used: vec!["hole", "round", "measure"], refill: false, reveal: None, clip: None, shelf: Default::default(), export: None, unseen: false, asking: false, script: false, typed: Default::default(), helper: crate::foreign::program(), coming: None, came: None, first: false,
+            nums: Default::default(), left: true, right: true, film_end: None, debut: false, grab: None, at: None, worker: Worker::new(), boards: Default::default(), going: Default::default(), manual: Default::default(), dirty: true, still: false, focus: None, insert: None, wants: vec![], card: String::new(), pace: None, full: false, active: true, desk: Default::default(), room: 1.0, framed: false, last: Default::default(), held: None, habits: Default::default(), mods: Mods::default(), page: None, saving: None, dots: 1.0, pic_most: 1024, pic_rough: false, step_drag: None, pointer: pt(-1.0, -1.0), filter: String::new(), keys: KeyPage::default(), moved, used: vec!["hole", "round", "measure"], refill: false, reveal: None, clip: None, shelf: Default::default(), export: None, unseen: false, asking: false, script: false, typed: Default::default(), helper: crate::foreign::program(), coming: None, came: None, first: false,
         }
     }
 
@@ -484,6 +484,7 @@ impl App {
         if self.nudge(k) { return true; }
         if self.find.is_some() { return self.find_key(k); }
         if k == "Esc" { return self.escape(); }
+        if k == "F1" { if matches!(self.sheet, Some(Sheet::Guide)) { self.sheet = None; } else { self.open_manual(); } return true; }
         if let Some(d) = k.strip_prefix("Ctrl ") {
             match d {
                 "Z" => self.undo(), "Y" | "Shift Z" => self.redo(), "K" | "F" => self.open_find(), "S" => self.save_now(), "Shift S" => self.save_as(), "O" => self.open_dialog(), "N" => self.new_part(),
@@ -514,7 +515,7 @@ impl App {
             "Home" | "0" if k == "Home" || !self.has_big() => { self.see_all(); return true; }
             "V" => { self.flip_seen(); return true; }
             "Shift A" => { self.open_tools(); return true; }
-            "?" | "F1" => { self.open_keys(); return true; }
+            "?" => { self.open_keys(); return true; }
             "Tab" => { let both = self.left || self.right; (self.left, self.right) = (!both, !both); self.sized(); return true; }
             "Space" => { self.ring = self.at.or(Some(self.stage().mid())); return true; }
             _ => {}
@@ -628,7 +629,7 @@ impl App {
     }
     pub fn new_param(&mut self, of: Option<(At, f64)>) {
         let r = self.edit(|p| { let n = p.add_param(); if let Some((at, v)) = &of { p.set_text(&At::Param(n.clone()), &app_doc::sums::number(*v))?; p.set_text(at, &n)?; } Ok(n) });
-        match r { Ok(n) => { self.left = true; self.rename(Named::Param(n)); } Err(e) => self.tell(&e, None) }
+        match r { Ok(n) => { self.left = true; self.rename(Named::Param(n)); if let Some(q) = &mut self.naming { q.fresh = of.is_none(); } } Err(e) => self.tell(&e, None) }
     }
 
     // ---- names ----
@@ -636,11 +637,18 @@ impl App {
         let Some(w) = self.work() else { return String::new() };
         match n { Named::Part => w.part.name.clone(), Named::Step(id) => w.part.step(*id).map_or(String::new(), |s| s.name.clone()), Named::Body(b) => w.body_name(*b), Named::Param(p) => p.clone(), Named::Variant(i) => w.part.variants.get(*i).map_or(String::new(), |v| v.name.clone()), Named::Project(_) => String::new() }
     }
-    pub fn rename(&mut self, n: Named) { let first = if let Named::Project(Some(p)) = &n { p.file_stem().map_or(String::new(), |s| s.to_string_lossy().into_owned()) } else { self.name_of(&n) }; self.focus = Some(app_ui::el::key("naming")); self.naming = Some(Naming { what: n, now: first.clone(), first }); }
+    pub fn rename(&mut self, n: Named) { let first = if let Named::Project(Some(p)) = &n { p.file_stem().map_or(String::new(), |s| s.to_string_lossy().into_owned()) } else { self.name_of(&n) }; self.focus = Some(app_ui::el::key("naming")); self.naming = Some(Naming { what: n, now: first.clone(), first, fresh: false }); }
     pub fn rename_picked(&mut self) {
         let n = match self.work().and_then(|w| w.one()).map(|p| p.what.clone()) { Some(Sel::Step(id)) => Named::Step(id), Some(Sel::Body(b)) => Named::Body(b), None => Named::Part, _ => return };
         self.left = true;
         self.rename(n);
+    }
+    /// Enter in the field of a name. A number that was just made is asked for its value then.
+    pub fn named_by_enter(&mut self, text: String) {
+        let fresh = matches!(&self.naming, Some(Naming { what: Named::Param(_), fresh: true, .. }));
+        let n = self.work().map_or(0, |w| w.part.params.len());
+        self.named(true, Some(text));
+        if let Some(p) = self.work().and_then(|w| w.part.params.last()).filter(|_| fresh && n > 0) { let n = crate::num::param(&p.id); let at = crate::num::place("param", &n); self.type_into(n, at, None); }
     }
     pub fn named(&mut self, keep: bool, text: Option<String>) {
         let Some(n) = self.naming.take() else { return };

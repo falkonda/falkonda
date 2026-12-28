@@ -18,7 +18,7 @@ pub fn bar(v: &mut V<'_>) -> El {
     // the search stands in the middle for as long as the tabs leave it there
     let names: Vec<String> = a.tabs.iter().filter_map(|id| a.works.iter().find(|w| w.id == *id)).map(|w| w.part.name.clone()).chain(a.guests.seats.iter().map(|s| s.guest.name())).collect();
     let need = 76.0 + names.iter().map(|n| (v.wide(n, bold()) + 64.0).min(230.0) + 4.0).sum::<f32>();
-    let mut left = row().even().min_w(need.min(a.size.x - 344.0 - if part || a.guests.here.is_some() { 236.0 } else { 136.0 } - if a.waits().is_some() { 136.0 } else { 0.0 }).max(0.0)).gap(4.0).kid(mark);
+    let mut left = row().even().min_w(need.min(a.size.x - 344.0 - if part || a.guests.here.is_some() { 274.0 } else { 174.0 } - if a.waits().is_some() { 136.0 } else { 0.0 }).max(0.0)).gap(4.0).kid(mark);
     let mut tabs = row().gap(4.0).shrink(1.0).clip().pads(2.0, 1.0, 2.0, 1.0);
     for id in &a.tabs { if let Some(w) = a.works.iter().find(|w| w.id == *id) { tabs = tabs.kid(tab(v, w)); } }
     for s in &a.guests.seats { tabs = tabs.kid(guest_tab(v, s)); }
@@ -32,6 +32,7 @@ pub fn bar(v: &mut V<'_>) -> El {
         right = right.kid(btn(t, Some("case"), if has { "Its case" } else { "Make a case" }, Look::Plain, act(move |a| a.go_case(&p))).id("its case").tip(if has { "The case around this board" } else { "Make a case for this board" }, "", "Openings for its plugs, posts for its screws, and a lid. It follows the board when that changes"));
     }
     if let Some(v) = a.waits() { right = right.kid(btn(t, Some("import"), &format!("{v} is ready"), Look::Plain, act(|a| a.show_new())).id("new version").tip(format!("Falkonda {v} is ready"), "", "See what is new, and restart when it suits you")); }
+    right = right.kid(ib(t, "book", matches!(a.sheet, Some(Sheet::Guide)), act(|a| a.open_manual())).tip("Guides", "F1", "Every function, step by step"));
     right = right.kid(ib(t, "settings", matches!(a.sheet, Some(Sheet::Settings(_))), act(|a| a.sheet = Some(Sheet::Settings("look")))).tip("Settings", "Ctrl ,", ""));
     right = right.kid(window_buttons(v));
     carried(row().pad(8.0, 0.0).gap(14.0).kid(left).kid(find).kid(right))

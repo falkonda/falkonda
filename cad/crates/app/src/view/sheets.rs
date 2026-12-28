@@ -20,6 +20,7 @@ pub fn sheet(v: &mut V<'_>) -> Vec<El> {
         None => vec![],
         Some(Sheet::Settings(p)) => settings(v, p),
         Some(Sheet::Keys) => keyboard(v),
+        Some(Sheet::Guide) => crate::manual::sheet(v),
         Some(Sheet::Tools) => all_tools(v),
         Some(Sheet::Export) => crate::export::sheet(v),
         Some(Sheet::Coming) => crate::foreign::coming(v),

@@ -114,3 +114,12 @@ fn the_sample_in_its_sizes() {
     let k = app_doc::tables::material("al6061").density / 1000.0;
     for (g, v) in is.iter().zip([131_432.1, 139_226.8, 145_643.3]) { assert!((g - v * k).abs() < 0.01, "{is:?}"); }
 }
+#[test]
+fn a_new_number_is_asked_for_its_name_and_then_its_value() {
+    let mut d = Desk::block("fresh", 60.0, 40.0, 12.0);
+    d.go("key Ctrl K; type New parameter; key Enter; type wall; key Enter; type 3; key Enter");
+    assert_eq!((d.part().params[0].id.as_str(), d.param("wall")), ("wall", 3.0));
+    // a name given later leaves the value alone
+    d.go("double wall; type rim; key Enter; key Esc");
+    assert_eq!((d.part().params[0].id.as_str(), d.param("rim")), ("rim", 3.0));
+}

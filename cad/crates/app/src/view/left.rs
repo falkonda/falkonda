@@ -52,7 +52,7 @@ pub fn flip(v: &V<'_>) -> El {
 pub fn naming(v: &V<'_>) -> El {
     let t = v.t;
     let Some(n) = &v.a.naming else { return row() };
-    field(Field { text: n.first.clone(), hint: String::new(), ty: body(), color: t.ink, hint_color: t.ink3, mark: t.blue_soft, put: Put::Start, change: Some(Rc::new(|s| act(move |a| { if let Some(n) = &mut a.naming { n.now = s.clone(); } a.still = true; }))), enter: Some(Rc::new(|s| act(move |a| a.named(true, Some(s.clone()))))), leave: Some(Rc::new(|s| act(move |a| { let new = a.naming.as_ref().is_some_and(|n| n.what == Named::Project(None)); a.named(!new, Some(s.clone())); }))), cancel: Some(act(|a| a.named(false, None))) })
+    field(Field { text: n.first.clone(), hint: String::new(), ty: body(), color: t.ink, hint_color: t.ink3, mark: t.blue_soft, put: Put::Start, change: Some(Rc::new(|s| act(move |a| { if let Some(n) = &mut a.naming { n.now = s.clone(); } a.still = true; }))), enter: Some(Rc::new(|s| act(move |a| a.named_by_enter(s.clone())))), leave: Some(Rc::new(|s| act(move |a| { let new = a.naming.as_ref().is_some_and(|n| n.what == Named::Project(None)); a.named(!new, Some(s.clone())); }))), cancel: Some(act(|a| a.named(false, None))) })
         .id("naming").h(26.0).pad(7.0, 0.0).round(R1).fill(t.field).ring(1.5, t.blue).grow(1.0)
 }
 
