@@ -1,0 +1,76 @@
+# Does an older version, installed on a real Windows, find the newest public release, put it in place and open the design again?
+# Runs by itself when a release is published, from the release before. By hand: from any tag, or from a commit that is built first.
+name: update
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      from:
+        description: A tag such as v0.3.0, or a commit
+        required: true
+
+permissions:
+  contents: read
+
+env:
+  RUST: 1.100.1
+  CARGO_INCREMENTAL: 0
+  CARGO_PROFILE_RELEASE_DEBUG: 0
+
+jobs:
+  old:
+    runs-on: windows-2025
+    timeout-minutes: 150
+    steps:
+      - name: Which one is the old version
+        id: old
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FROM: ${{ inputs.from }}
+        run: |
+          [ -n "$FROM" ] || FROM=$(gh api "repos/$GITHUB_REPOSITORY/releases" --jq '[.[]|select(.draft|not)][1].tag_name // empty')
+          [ -n "$FROM" ] || { echo "there is no release before this one"; exit 1; }
+          echo "from=$FROM" >> "$GITHUB_OUTPUT"
+          mkdir -p dist
+          case "$FROM" in v*) gh release download "$FROM" -R "$GITHUB_REPOSITORY" -p Falkonda-Setup.exe -D dist && echo "have=yes" >> "$GITHUB_OUTPUT";; esac
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.old.outputs.have != 'yes'
+        with:
+          ref: ${{ steps.old.outputs.from }}
+          persist-credentials: false
+      # The program that opens Fusion 360 and SolidWorks takes an hour to build and has no part in this: another one stands in for it.
+      - name: Build it
+        if: steps.old.outputs.have != 'yes'
+        shell: bash
+        run: |
+          rustup toolchain install $RUST --profile minimal --no-self-update && rustup default $RUST
+          [ -f "/c/Program Files (x86)/Inno Setup 6/ISCC.exe" ] || choco install innosetup -y --no-progress
+          ./cad/kernel/setup.sh
+          cargo xtask windows "C:\\Windows\\System32\\where.exe"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: old
+          path: dist/Falkonda-Setup.exe
+          if-no-files-found: error
+
+  update:
+    needs: old
+    runs-on: windows-2025
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: old
+          path: old
+      - run: .github/update.ps1
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: pictures
+          path: "*.png"
