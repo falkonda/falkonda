@@ -1,6 +1,8 @@
 //! Every tool, used the way somebody at the desk would, with a check of what comes out of it.
 use crate::walk::Desk;
+use crate::work::Sel;
 use app_doc::steps::Does;
+use app_ui::el::key;
 use kern_math::Vec3;
 use std::f64::consts::{PI, TAU};
 
@@ -161,6 +163,49 @@ fn bodies_are_split_moved_and_joined() {
     d.holds(16000.0);
     let b = d.app().work().unwrap().bounds();
     assert!((b.min.x + 5.0).abs() < 1e-6 && (b.max.x - 35.0).abs() < 1e-6, "{b:?}");
+}
+
+/// Of many bodies with names like "Pull up 7" nobody knows which one they clicked on, unless the list shows it.
+#[test]
+fn the_list_shows_the_body_that_was_clicked() {
+    const MANY: usize = 24;
+    let mut d = Desk::new("body-list");
+    // blocks beside each other, six in a row, each a body of its own
+    let at = |i: usize| ((i % 6) as f64 * 15.0, (i / 6) as f64 * 15.0);
+    let steps: String = (0..MANY).map(|i| {
+        let ((x, y), id) = (at(i), i * 2 + 1);
+        let (r, b) = (x + 10.0, y + 10.0);
+        format!("\n  (step (id {id} name \"Outline {id}\" does (sketch (draw \"sketch 1 last 4\np1 {x} {y}\np2 {r} {y}\np3 {r} {b}\np4 {x} {b}\ne1 line p1 p2\ne2 line p2 p3\ne3 line p3 p4\ne4 line p4 p1\nend\n\"))))\n  (step (id {} name \"Block {id}\" does (extrude (of {id} shapes ((lines (1 2 3 4))) h 5 result new))))", id + 1)
+    }).collect();
+    let dir = d.app().homes.data.clone();
+    std::fs::create_dir_all(&dir).unwrap();
+    let p = dir.join("blocks.cad");
+    std::fs::write(&p, format!("(cad-project 1 \"Blocks\")\n\n(part 1 \"Blocks\" material \"al6061\" now {0} last {0}){steps}\n", MANY * 2)).unwrap();
+    d.go(&format!("open {}; key F6", p.display()));
+    d.holds(500.0 * MANY as f64);
+    let all = d.app().work().unwrap().bodies();
+    assert_eq!(all.len(), MANY);
+    let row = |d: &Desk, i: usize| { let t = &d.s.f.ui.tree; t.find(key(("body", all[i]))).map(|n| &t.n[n]).map(|n| (n.s.paint.ring.is_some() || n.s.paint.fill.is_some(), n.r.bottom() <= n.seen.bottom() + 0.5 && n.r.y >= n.seen.y - 0.5)).expect("no row for a body") };
+    let lit = |d: &Desk| (0..MANY).filter(|i| row(d, *i).0).collect::<Vec<_>>();
+    let top = |i: usize| (at(i).0 + 5.0, at(i).1 + 5.0, 5.0);
+    assert!(lit(&d).is_empty() && !row(&d, MANY - 1).1, "the list has to be longer than the window here");
+    // from the last to the first and back: each time the list goes there
+    for i in [MANY - 1, 0, MANY - 1] {
+        let (x, y, z) = top(i);
+        d.hit(x, y, z);
+        assert!(matches!(d.app().work().unwrap().one().map(|p| &p.what), Some(Sel::Face(_))), "no face was clicked");
+        assert_eq!(lit(&d), [i]);
+        assert!(row(&d, i).1, "the row of body {i} is out of sight");
+    }
+    // an edge says the same as a face, and with Shift there are two
+    d.hit(at(0).0 + 5.0, at(0).1, 5.0);
+    assert!(matches!(d.app().work().unwrap().one().map(|p| &p.what), Some(Sel::Edge(_))), "no edge was clicked");
+    assert_eq!(lit(&d), [0]);
+    let p = d.on(top(8).0, top(8).1, 5.0);
+    d.go(&format!("click {} {} +shift", p.x, p.y));
+    assert_eq!(lit(&d), [0, 8]);
+    d.go("key Esc");
+    assert!(lit(&d).is_empty());
 }
 
 #[test]
