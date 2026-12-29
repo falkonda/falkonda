@@ -31,6 +31,21 @@ fn small_files_open_exactly() { for n in &ALL[1..] { assert!(!volumes(n).is_empt
 #[ignore = "a real part with 76 steps, some minutes without optimisation"]
 fn a_real_part_opens_exactly() { assert!(!volumes(ALL[0]).is_empty()); }
 
+/// The ways to say a step are tried on all cores at once. Which one is taken must not depend on which core is done first.
+#[test]
+fn many_cores_find_what_one_finds() {
+    let on = |cores: usize, n: &str| {
+        let f = file(n);
+        let pool = rayon::ThreadPoolBuilder::new().num_threads(cores).stack_size(256 << 20).build().unwrap();
+        pool.install(|| open(&f, n)).map(|o| (o.part, o.report)).unwrap_or_else(|e| panic!("{n}: {e}"))
+    };
+    for n in ALL[1..].iter().chain(&["coil_face_cut"]) {
+        let ((p, r), (q, s)) = (on(1, n), on(8, n));
+        assert_eq!(r, s, "{n}");
+        assert!(p == q, "{n}: the parts differ although the reports agree");
+    }
+}
+
 #[test]
 fn nothing_changed_is_the_same_file() { for n in ALL { let f = file(n); assert!(change(&f, &BTreeMap::new()).unwrap() == f, "{n}"); } }
 
