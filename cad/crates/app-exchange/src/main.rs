@@ -73,7 +73,8 @@ fn main() {
         ["save", kind, from, to] => write(kind, from, to),
         _ => Err(HELP.into()),
     };
-    // Deep trees of shapes need more room than a program gets by itself.
+    // Deep trees of shapes need more room than a program gets by itself, and so do the threads that help.
+    let _ = rayon::ThreadPoolBuilder::new().stack_size(256 << 20).build_global();
     let r = std::thread::Builder::new().stack_size(256 << 20).spawn(run).map_err(|e| e.to_string()).and_then(|t| t.join().unwrap_or_else(|_| Err("Something in this file is not understood.".into())));
     OVER.store(true, Ordering::Relaxed);
     if let Err(e) = r { eprintln!("{e}"); std::process::exit(1); }

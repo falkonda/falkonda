@@ -82,6 +82,22 @@ const NO_PLANE: &str = "Its plane is not known.";
 /// Stands for the body that the step before in the same way has made.
 const BEFORE: u32 = u32::MAX;
 
+/// The part with one way to say a step added to it, the numbers of its new steps, and what comes of it.
+fn tried(engine: &Engine, part: &Part, w: &Way, name: &str) -> Option<(Part, Vec<u32>, Arc<Built>)> {
+    let mut p = part.clone();
+    let mut ids: Vec<u32> = vec![];
+    for d in w {
+        let mut d = d.clone();
+        if let (Does::Combine(c), Some(last)) = (&mut d, ids.last()) { for b in &mut c.with { if b.step == BEFORE { b.step = *last; } } }
+        ids.push(p.add(d));
+    }
+    for (i, id) in ids.iter().enumerate() { let label = p.free_name(&if i > 0 { format!("{name} {}", i + 1) } else { name.to_string() }); if let Some(s) = p.step_mut(*id) { s.name = label; } }
+    let b = Arc::new(engine.build(&p, &Order::default())?);
+    // The bodies keep their measures. Taken here, the comparison does not have to wait for them.
+    for s in &b.bodies { let _ = Measure::of(&s.body); }
+    Some((p, ids, b))
+}
+
 /// The steps of a design in their order, up to the marker.
 fn order<'a>(ir: &'a CadIr, scope: &DesignScope) -> (Vec<&'a Feature>, usize) {
     fn walk(ir: &CadIr, c: &ContainerId, out: &mut Vec<FeatureId>, stop: &mut Option<usize>, deep: usize) {
@@ -352,16 +368,20 @@ impl Maker<'_> {
         ways.retain(|w| { let new = !seen.contains(w); if new { seen.push(w.clone()); } new });
         ways.truncate(WAYS);
         let (mut worst, mut best) = (None, None);
-        for w in ways {
-            let mut p = self.part.clone();
-            let n = w.len();
-            let mut ids: Vec<u32> = vec![];
-            for mut d in w {
-                if let (Does::Combine(c), Some(last)) = (&mut d, ids.last()) { for b in &mut c.with { if b.step == BEFORE { b.step = *last; } } }
-                ids.push(p.add(d));
+        // The first way is right most of the time. The others are guesses that know nothing of each other: every core takes one.
+        // They are looked at in their order all the same, so it is always the first one that fits which counts.
+        let mut left = &ways[..];
+        let mut made = vec![];
+        loop {
+            if made.is_empty() {
+                if left.is_empty() { break; }
+                let (now, later) = left.split_at(if left.len() == ways.len() { 1 } else { rayon::current_num_threads().clamp(1, left.len()) });
+                left = later;
+                let (engine, part) = (&self.engine, &self.part);
+                made = now.par_iter().map(|w| tried(engine, part, w, name)).collect();
+                made.reverse();
             }
-            for (i, id) in ids.iter().enumerate() { let label = p.free_name(&if n > 1 && i > 0 { format!("{name} {}", i + 1) } else { name.to_string() }); if let Some(s) = p.step_mut(*id) { s.name = label; } }
-            let Some(b) = self.build(&p) else { continue };
+            let Some(Some((p, ids, b))) = made.pop() else { continue };
             if let Some(why) = ids.iter().find_map(|i| match &b.step(*i)?.is { Is::Fails(f) => Some(f.why.clone()), Is::Fine => None, _ => Some("It needs a step that is not there".into()) }) { if std::env::var_os("EXCHANGE_LOUD").is_some() { eprintln!("{name}: {why}"); } worst.get_or_insert(why); continue; }
             let fits = match want { None => Some(vec![]), Some(w) if self.same(&b, w) => Some(vec![]), Some(w) => self.eaten(&b, w) };
             if let Some(gone) = fits { self.spent.extend(gone); self.take(p, b); return Ok(ids); }
