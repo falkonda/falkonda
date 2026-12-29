@@ -138,6 +138,18 @@ fn an_assembly_of_solidworks_finds_its_parts() {
     assert!(o.parts.iter().all(|p| p.1.exact && p.0.steps.iter().any(|s| matches!(s.does, Does::Extrude(_) | Does::Revolve(_)) && !s.off)));
 }
 
+/// The files of an assembly are read on all cores at once. What comes out must not depend on which is done first.
+#[test]
+fn many_cores_put_together_what_one_does() {
+    let on = |cores: usize| {
+        let pool = rayon::ThreadPoolBuilder::new().num_threads(cores).stack_size(256 << 20).build().unwrap();
+        pool.install(|| open_with(&assembly(), "Top", &beside, &|_, _, _| ())).map(|o| (o.part, o.report, o.parts)).unwrap()
+    };
+    let (one, many) = (on(1), on(8));
+    assert_eq!(one.1, many.1);
+    assert!(one == many, "the parts differ although the reports agree");
+}
+
 #[test]
 fn an_assembly_without_its_files_says_so() {
     let e = open(&assembly(), "Top").err().expect("nothing to show").0;
