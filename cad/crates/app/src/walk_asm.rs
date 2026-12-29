@@ -220,6 +220,34 @@ fn a_part_with_many_bodies_becomes_an_assembly() {
     assert!(far.iter().all(|w| *w == far[0]) && ways.iter().any(|w| w.norm() > 1.0), "{ways:?}");
 }
 
+/// In a long list nobody should have to look for the part they have just clicked.
+#[test]
+fn the_list_goes_to_the_part_that_was_clicked() {
+    const MANY: usize = 40;
+    let mut d = Desk::empty("asm-list");
+    // pins in rows of eight, each a little longer, so that none are alike and share a line
+    let at = |i: usize| ((i % 8) as f64 * 15.0, (i / 8) as f64 * 15.0, 5.0 + i as f64 * 0.1);
+    d.s.f.app.edit(|p| {
+        use app_doc::steps::{Blend, Does, On as Plane, Outline, Simple};
+        for i in 0..MANY { let (x, y, h) = at(i); p.add(Does::Simple(Simple { on: Plane::Top, shape: Outline::Circle, x: x.into(), y: y.into(), d: 10.0.into(), h: h.into(), result: Blend::New, ..Default::default() })); }
+        Ok(())
+    }).unwrap();
+    d.go("wait 1500; key Esc; click Make an assembly of it; wait 2500; key F6; wait 1500");
+    assert_eq!(d.a().pieces.len(), MANY, "{}", d.told());
+    let row = |d: &Desk, c: CompId| { let t = &d.s.f.ui.tree; let n = &t.n[t.find(app_ui::el::key(("comp", c.number()))).expect("no row for a part")]; n.r.y >= n.seen.y - 0.5 && n.r.bottom() <= n.seen.bottom() + 0.5 };
+    let all: Vec<CompId> = d.a().pieces.iter().map(|p| p.comp).collect();
+    assert!(all.iter().any(|c| !row(&d, *c)), "the list has to be longer than the window here");
+    // there and back, with both buttons
+    for (i, how) in [(MANY - 1, "click"), (0, "click"), (MANY - 1, "right"), (0, "right")] {
+        let (x, y, h) = at(i);
+        let p = d.on(x, y, h);
+        d.go(&format!("{how} {} {}; wait 300", p.x, p.y));
+        let [On::Comp(c)] = d.a().sel[..] else { panic!("{how} on part {i} picked {:?}", d.a().sel) };
+        assert!(row(&d, c), "after {how} the row of part {i} is out of sight");
+        d.go("key Esc; key Esc");
+    }
+}
+
 #[test]
 fn an_opened_step_file_keeps_the_names_of_its_parts() {
     let (mut d, _) = Desk::pin_and_plate("asm-names");

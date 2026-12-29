@@ -376,12 +376,18 @@ impl App {
     fn asm_click(&mut self, p: Pt, m: Mods) {
         if self.joining_click(p) { return; }
         let hit = self.work().and_then(|w| w.comp_under(p)).and_then(|(c, ..)| Some(On::Comp(self.asm()?.shown_as(c))));
-        self.asm_pick(hit, m.shift || m.ctrl);
+        self.asm_pick_on_stage(hit, m.shift || m.ctrl);
+    }
+    /// Picks what was clicked in the view, and brings its row into sight: the list can be much longer than the window.
+    /// Only from here, or the list would move under a click on one of its own rows.
+    fn asm_pick_on_stage(&mut self, what: Option<On>, add: bool) {
+        self.asm_pick(what, add);
+        if let Some(On::Comp(c)) = self.asm().and_then(|a| a.sel.last()) { self.reveal = Some(app_ui::el::key(("comp", c.number()))); }
     }
     fn asm_double(&mut self, p: Pt) { if let Some((c, ..)) = self.work().and_then(|w| w.comp_under(p)) { self.open_comp(c); } }
     fn asm_right(&mut self, p: Pt) {
         let hit = self.work().and_then(|w| w.comp_under(p)).and_then(|(c, ..)| Some(On::Comp(self.asm()?.shown_as(c))));
-        match hit { Some(On::Comp(c)) => { if !self.asm().is_some_and(|a| a.sel.contains(&On::Comp(c))) { self.asm_pick(Some(On::Comp(c)), false); } self.comp_menu(c); } _ => { self.asm_pick(None, false); let l = self.asm_menu(); self.menu_at(p, l); } }
+        match hit { Some(On::Comp(c)) => { if !self.asm().is_some_and(|a| a.sel.contains(&On::Comp(c))) { self.asm_pick_on_stage(Some(On::Comp(c)), false); } self.comp_menu(c); } _ => { self.asm_pick(None, false); let l = self.asm_menu(); self.menu_at(p, l); } }
     }
     pub fn asm_pick(&mut self, what: Option<On>, add: bool) {
         let t = self.t;
