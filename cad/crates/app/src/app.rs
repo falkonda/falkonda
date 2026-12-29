@@ -422,7 +422,14 @@ impl App {
         // another size that stands beside the part
         if let Some(i) = w.size_under(p).filter(|_| w.under(p, true, false).is_none()) { self.use_variant(i); return; }
         let what = w.under(p, true, false).map(|u| Picked { what: u.what, at: Some(u.at) }).or_else(|| w.plane_under(p).map(|o| Picked { what: Sel::Plane(o), at: None }));
-        self.pick_at(what, m.shift || m.ctrl);
+        self.pick_on_stage(what, m.shift || m.ctrl);
+    }
+    /// Picks what was clicked on the part, and brings its body into view in the list, which can be longer than the window.
+    /// Only from here: a list that moved under a click on one of its rows would let a double click hit another one.
+    fn pick_on_stage(&mut self, p: Option<Picked>, add: bool) {
+        self.pick_at(p, add);
+        let body = self.work().filter(|w| w.shown.len() > 1).and_then(|w| w.body_of(&w.sel.last()?.what));
+        if let Some(b) = body { self.reveal = Some(app_ui::el::key(("body", b))); }
     }
     /// A double click picks the step that made the face, or opens the sketch.
     fn double_on_stage(&mut self, p: Pt, m: Mods) {
@@ -434,7 +441,7 @@ impl App {
     fn right_pick(&mut self, p: Pt) {
         let Some(w) = self.work() else { return };
         if w.tool.is_some() { return; }
-        if let Some(u) = w.under(p, true, false) && !w.sel.iter().any(|s| w.same(&s.what, &u.what)) { self.pick_at(Some(Picked { what: u.what, at: Some(u.at) }), false); }
+        if let Some(u) = w.under(p, true, false) && !w.sel.iter().any(|s| w.same(&s.what, &u.what)) { self.pick_on_stage(Some(Picked { what: u.what, at: Some(u.at) }), false); }
     }
 
     // ---- looking ----

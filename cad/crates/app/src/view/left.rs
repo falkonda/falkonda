@@ -182,16 +182,19 @@ fn now_bar(t: T, now: usize, n: usize) -> El {
 fn bodies(v: &mut V<'_>, w: &Work) -> El {
     let (a, t) = (v.a, v.t);
     let mut e = section(t, false).pads(4.0, 8.0, 12.0, 8.0).kid(head(t, "Bodies").pads(8.0, 0.0, 4.0, 8.0));
+    // a click on the part picks a face or an edge: the body it belongs to shines, as the step it comes from does
+    let from: Vec<_> = w.sel.iter().filter(|p| !matches!(p.what, Sel::Body(_))).filter_map(|p| w.body_of(&p.what)).collect();
     // the parts on a board are told in its step, hundreds of lines help nobody here
     for s in w.shown.iter().filter(|s| s.solid.id.piece == 0 || w.part.circuit(s.solid.id).is_none()) {
         let b = s.solid.id;
         let l = w.part.look(b);
         let on = w.sel.iter().any(|p| matches!(p.what, Sel::Body(q) if q == b));
-        let name = if matches!(a.naming.as_ref().map(|n| &n.what), Some(Named::Body(k)) if *k == b) { naming(v) } else { line(w.body_name(b), if on { bold() } else { body() }, if on { t.blue_ink } else if l.hide { t.ink3 } else { t.ink }).grow(1.0) };
+        let lit = on || from.contains(&b);
+        let name = if matches!(a.naming.as_ref().map(|n| &n.what), Some(Named::Body(k)) if *k == b) { naming(v) } else { line(w.body_name(b), if lit { bold() } else { body() }, if lit { t.blue_ink } else if l.hide { t.ink3 } else { t.ink }).grow(1.0) };
         let r = row().id(("body", b)).min_h(ROW).pads(0.0, 5.0, 0.0, 8.0).gap(9.0).round(R2).cursor(Cursor::Hand).kid(row().size(22.0, 22.0).justify(Put::Center).kid(row().size(13.0, 13.0).round(6.5).fill(swatch_of(&w.part, b)).rim(1.0, app_ui::geom::rgba(0, 0, 0, 0.22)))).kid(name)
             .kid(ib_small(t, if l.hide { "eyeoff" } else { "eye" }, false, act(move |a| a.show_body(b))).tip(if l.hide { "Show" } else { "Hide" }, "V", ""))
             .click(act(move |a| a.pick(Sel::Body(b), false))).double(act(move |a| { a.pick(Sel::Body(b), false); a.rename(Named::Body(b)); })).menu(act(move |a| a.body_menu(b)));
-        e = e.kid(if on { r.fill(t.blue_soft) } else { r.hover(t.hover) });
+        e = e.kid(if on { r.fill(t.blue_soft) } else if lit { r.ring(1.5, t.blue_line).hover(t.hover) } else { r.hover(t.hover) });
     }
     e
 }
