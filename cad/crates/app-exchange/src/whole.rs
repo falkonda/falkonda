@@ -13,13 +13,15 @@ use cadmpeg_ir::CadIr;
 use cadmpeg_ir::design::feature::FeatureOperation as Op;
 use cadmpeg_ir::ids::{BodyId, ProductDefinitionId};
 use cadmpeg_ir::products::{ProductDefinition, Storage};
+use rayon::prelude::*;
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 /// Finds a file that an assembly names.
-pub type Find<'a> = &'a dyn Fn(&str) -> Option<Vec<u8>>;
+pub type Find<'a> = &'a (dyn Fn(&str) -> Option<Vec<u8>> + Sync);
 /// Hears which step it is at, of how many, and its name.
-pub type Tell<'a> = &'a dyn Fn(usize, usize, &str);
+pub type Tell<'a> = &'a (dyn Fn(usize, usize, &str) + Sync);
 
 /// The last piece of a path, with either kind of stroke.
 pub fn last(path: &str) -> &str { path.rsplit(['/', '\\']).next().unwrap_or(path) }
@@ -61,6 +63,26 @@ fn or_rebuilt(r: Ready, built: Bodies) -> Ready {
     match r { Err(why) if !built.is_empty() => Ok((built, Some(format!("This is how it was after an earlier step. The last solid in its file cannot be read: {}", why.split_once(": ").map_or(&*why, |w| w.1))))), r => r }
 }
 
+/// A design as a part of its own, if it has steps, and what it came to here if that is needed. `tell` hears the name of every step.
+fn by_itself(ir: &CadIr, name: &str, need: bool, tell: &dyn Fn(&str)) -> Res<(Bodies, Option<(Part, Report)>)> {
+    let (part, report) = crate::steps::part(ir, crate::main_scope(ir)?, name, &|_, _, s| tell(s));
+    let b = if need { rebuilt(&part) } else { vec![] };
+    Ok((b, part.steps.iter().any(|s| !s.off).then_some((part, report))))
+}
+
+/// What a file beside the assembly holds: its solids, the configuration they are in, and the design as a part of its own.
+struct Brought { ready: Ready, form: Option<String>, own: Option<(Part, Report)> }
+fn bring(p: &str, name: &str, find: Find<'_>, tell: &dyn Fn(&str)) -> Brought {
+    let read = || -> Result<Brought, String> {
+        let b = find(p).ok_or_else(|| format!("{} was not found beside the assembly.", if p.is_empty() { name } else { last(p) }))?;
+        let (_, d) = decode(&b).map_err(|e| e.0)?;
+        let (r, form) = solids_of(d.ir()).map_err(|e| e.0)?;
+        let (built, own) = by_itself(d.ir(), name, r.is_err(), tell).map_err(|e| e.0)?;
+        Ok(Brought { ready: or_rebuilt(r, built), form, own })
+    };
+    read().unwrap_or_else(|e| Brought { ready: Err(e), form: None, own: None })
+}
+
 pub fn open(bytes: &[u8], kind: Kind, ir: &CadIr, name: &str, find: Find<'_>, tell: Tell<'_>) -> Res<Opened> {
     let top = top(ir).ok_or_else(|| bad("There is no design in this file."))?;
     let all = stands(ir, &top.id);
@@ -72,20 +94,28 @@ pub fn open(bytes: &[u8], kind: Kind, ir: &CadIr, name: &str, find: Find<'_>, te
     let mut parts: Vec<(Part, Report)> = vec![];
     let mut ready: HashMap<&ProductDefinitionId, Ready> = HashMap::new();
     let (looks, solids) = (Looks::new(ir), Solids::default());
-    let mut read: HashMap<String, (Ready, Option<String>)> = HashMap::new();
     let (mut odd, mut alas): (Vec<String>, Vec<String>) = (vec![], vec![]);
     let count = kinds.iter().filter(|d| path(d).is_some()).count();
-    let mut at = 0;
+    let (mut at, mut own) = (0, vec![]);
     let inside = if kind == Kind::Fusion { Some(raw::linked(bytes)?) } else { None };
     let mut alone = |bytes: &[u8], name: &str, at: usize, need: bool| -> Res<Bodies> {
-        let (_, d) = decode(bytes)?;
-        let (part, report) = crate::steps::part(d.ir(), crate::main_scope(d.ir())?, name, &|_, _, s| tell(at + 1, count.max(at + 1), &format!("{name}: {s}")));
-        let b = if need { rebuilt(&part) } else { vec![] };
-        if part.steps.iter().any(|s| !s.off) { parts.push((part, report)); }
+        let (b, own) = by_itself(decode(bytes)?.1.ir(), name, need, &|s| tell(at + 1, count.max(at + 1), &format!("{name}: {s}")))?;
+        parts.extend(own);
         Ok(b)
     };
     // Steps that the assembly has of its own.
     if let Some(l) = &inside && !top.bodies.is_empty() && let Some(own) = &l.root && let Err(e) = alone(own, name, 0, false) { alas.push(format!("The steps of the assembly itself could not be read: {}", e.0)); }
+    // The files beside the assembly know nothing of each other: every core takes one. Each is read once, however often it is named.
+    let mut files: Vec<(String, &str, String)> = vec![];
+    for d in &kinds { if let Some((p, true)) = path(d) { let k = p.to_lowercase(); if !files.iter().any(|f| f.0 == k) { files.push((k, p, called(d))); } } }
+    let over = AtomicUsize::new(0);
+    let mut brought: HashMap<String, Brought> = files.into_par_iter().map(|(k, p, name)| {
+        let now = |s: &str| tell((over.load(Ordering::Relaxed) + 1).min(count), count, s);
+        now(&name);
+        let b = bring(p, &name, find, &|s| now(&format!("{name}: {s}")));
+        over.fetch_add(1, Ordering::Relaxed);
+        (k, b)
+    }).collect();
     for d in &kinds {
         let mut made: Ready = if d.bodies.is_empty() { Ok((vec![], None)) } else {
             let (good, lost, _) = solids.read(&ir.geometry, &d.bodies);
@@ -93,21 +123,17 @@ pub fn open(bytes: &[u8], kind: Kind, ir: &CadIr, name: &str, find: Find<'_>, te
         };
         if let Some((p, outside)) = path(d) {
             let name = called(d);
-            tell(at + 1, count, &name);
             if outside {
-                let mut fetch = || -> Result<(Ready, Option<String>), String> {
-                    let b = find(p).ok_or_else(|| format!("{} was not found beside the assembly.", if p.is_empty() { &name } else { last(p) }))?;
-                    let (r, form) = solids_of(&b).map_err(|e| e.0)?;
-                    let built = alone(&b, &name, at, r.is_err()).map_err(|e| e.0)?;
-                    Ok((or_rebuilt(r, built), form))
-                };
-                let (r, has) = read.entry(p.to_lowercase()).or_insert_with(|| fetch().unwrap_or_else(|e| (Err(e), None)));
-                made = r.clone();
+                let Some(b) = brought.get_mut(&p.to_lowercase()) else { continue };
+                // Taken here, so that the parts stand in the order of the assembly, whichever was done first.
+                own.extend(b.own.take());
+                made = b.ready.clone();
                 // A part file holds the solid of one configuration, the one it was saved in.
-                if let (Storage::External(e), Some(has), Ok(_)) = (&d.storage, has, &made) && let Some(want) = e.object.as_ref().map(|o| o.as_str()) && !want.eq_ignore_ascii_case(has) {
+                if let (Storage::External(e), Some(has), Ok(_)) = (&d.storage, &b.form, &made) && let Some(want) = e.object.as_ref().map(|o| o.as_str()) && !want.eq_ignore_ascii_case(has) {
                     odd.push(format!("{name} stands in the assembly as \"{want}\". Its file was saved as \"{has}\", and that is what is shown."));
                 }
             } else if let Some(b) = inside.as_ref().and_then(|l| l.files.get(last(p))) {
+                tell(at + 1, count, &name);
                 match alone(b, &name, at, made.is_err()) { Ok(b) => made = or_rebuilt(made, b), Err(e) => alas.push(format!("The steps of {name} could not be read: {}", e.0)) }
             }
             at += 1;
@@ -115,6 +141,7 @@ pub fn open(bytes: &[u8], kind: Kind, ir: &CadIr, name: &str, find: Find<'_>, te
         ready.insert(&d.id, made);
     }
 
+    parts.extend(own);
     let (part, mut report) = put(ir, &all, &of, &ready, name, &parts)?;
     report.notes.extend(alas);
     if !odd.is_empty() { report.exact = false; report.notes.splice(0..0, odd); }
@@ -122,9 +149,7 @@ pub fn open(bytes: &[u8], kind: Kind, ir: &CadIr, name: &str, find: Find<'_>, te
 }
 
 /// The solids of a file as they are now, and the name of the configuration they are in.
-fn solids_of(bytes: &[u8]) -> Res<(Ready, Option<String>)> {
-    let (_, d) = decode(bytes)?;
-    let ir = d.ir();
+fn solids_of(ir: &CadIr) -> Res<(Ready, Option<String>)> {
     let scope = crate::main_scope(ir)?;
     let solids = Solids::default();
     let (now, lost, _) = crate::solid::Past::new(ir, scope, &solids).now();
