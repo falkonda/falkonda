@@ -17,6 +17,7 @@ An older version finds this one by itself.
 - **Free curves:** splines, ellipses and conics in sketches, and springs and pipes in space.
 - **Materials and colours:** 50 materials and your own, real finishes, and a colour for each face. A picture shows exactly what you set.
 - Click a body or component in the list on the left, and the view goes to it.
+- Parts of some STEP assemblies, also from SolidWorks, lay scattered. They stand in their place now.
 - **Boards, finished layouts again:** lay out one channel, and the equal ones follow. Blocks keep their layout for the next project.
 - **Compare two versions** of a board or schematic, bring single changes back, and put the work of two people together.
 - **The circuit in plots,** before there is a board: voltages over time and at each frequency.

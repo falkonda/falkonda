@@ -1,0 +1,112 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Wed, 30 Dec 2026 17:56:37 +0000
+Subject: [PATCH] occt-io: parts of a STEP file stand in their place where the
+ assembly is named first
+
+A relation between two shapes brings the item of the first onto that of the second. SolidWorks can name the assembly first, so
+the relation leads from the assembly to the part, and the part stands where its inverse puts it. It was used as it
+is, and the parts lay scattered. The two items alone the other way round are found by their representations, as
+STEPControl_ActorRead does.
+---
+ crates/occt-io/src/step_read.rs      | 21 ++++++++++++++++++---
+ crates/occt-io/tests/io_roundtrip.rs | 23 +++++++++++++++++++++++
+ 2 files changed, 41 insertions(+), 3 deletions(-)
+
+diff --git a/crates/occt-io/src/step_read.rs b/crates/occt-io/src/step_read.rs
+index 7f17dd6..ef75617 100644
+--- a/crates/occt-io/src/step_read.rs
++++ b/crates/occt-io/src/step_read.rs
+@@ -5249,7 +5249,7 @@ fn collect_representation_graph(ctx: &mut StepContext<'_>) -> RepGraph {
+                 }
+             }
+             if let Some((parent_rep, child_rep, trsf)) =
+-                extract_rep_rel_with_trsf(ctx, rr_id, nauo_pair, &rep_to_pd)
++                extract_rep_rel_with_trsf(ctx, rr_id, nauo_pair, &rep_to_pd, &rep_items)
+             {
+                 handled_rr.insert(rr_id);
+                 rep_children
+@@ -5268,7 +5268,7 @@ fn collect_representation_graph(ctx: &mut StepContext<'_>) -> RepGraph {
+         let ent = &ctx.entities[&id];
+         if ent.has_component("REPRESENTATION_RELATIONSHIP_WITH_TRANSFORMATION") {
+             if let Some((parent_rep, child_rep, trsf)) =
+-                extract_rep_rel_with_trsf(ctx, id, None, &rep_to_pd)
++                extract_rep_rel_with_trsf(ctx, id, None, &rep_to_pd, &rep_items)
+             {
+                 rep_children
+                     .entry(parent_rep)
+@@ -5341,6 +5341,7 @@ fn extract_rep_rel_with_trsf(
+     rr_id: u64,
+     nauo_pair: Option<(u64, u64)>,
+     rep_to_pd: &HashMap<u64, u64>,
++    rep_items: &HashMap<u64, Vec<u64>>,
+ ) -> Option<(u64, u64, Trsf)> {
+     let ent = ctx.entities.get(&rr_id)?;
+     let rr_args = ent.component("REPRESENTATION_RELATIONSHIP")?;
+@@ -5350,7 +5351,7 @@ fn extract_rep_rel_with_trsf(
+         .component("REPRESENTATION_RELATIONSHIP_WITH_TRANSFORMATION")?
+         .first()
+         .and_then(StepVal::as_ref)?;
+-    let trsf = ctx.item_defined_transform(trsf_id).ok()?;
++    let mut trsf = ctx.item_defined_transform(trsf_id).ok()?;
+ 
+     // Determine which of (r1, r2) is parent and which is child using NAUO if available.
+     // Standard AP214: rep_1 = child (related), rep_2 = parent (relating), transform maps item1(child) -> item2(parent).
+@@ -5364,6 +5365,20 @@ fn extract_rep_rel_with_trsf(
+         // Default AP214 order: rep_1 = child, rep_2 = parent.
+         (r2, r1)
+     };
++
++    // The transform brings item 1, which belongs to rep_1, onto item 2 of rep_2. Where the assembly is named first
++    // it leads from the assembly to the part, so the part stands where its inverse puts it. Some files have only the
++    // two items the other way round (`STEPControl_ActorRead::ComputeTransformation` looks for the same).
++    let has = |rep: u64, item: u64| rep_items.get(&rep).is_some_and(|items| items.contains(&item));
++    let swapped = ctx.entities.get(&trsf_id).and_then(|e| e.component("ITEM_DEFINED_TRANSFORMATION")).is_some_and(|args| {
++        match (args.get(2).and_then(StepVal::as_ref), args.get(3).and_then(StepVal::as_ref)) {
++            (Some(i1), Some(i2)) => has(r2, i1) && has(r1, i2) && !has(r1, i1) && !has(r2, i2),
++            _ => false,
++        }
++    });
++    if (parent_rep == r1) != swapped {
++        trsf.invert().ok()?;
++    }
+     Some((parent_rep, child_rep, trsf))
+ }
+ 
+diff --git a/crates/occt-io/tests/io_roundtrip.rs b/crates/occt-io/tests/io_roundtrip.rs
+index f54611a..6b8f5ed 100644
+--- a/crates/occt-io/tests/io_roundtrip.rs
++++ b/crates/occt-io/tests/io_roundtrip.rs
+@@ -428,6 +428,29 @@ fn step_roundtrip_multi_solid_compound_and_inch_units_and_assembly() {
+     assert_close(axmin, 50.0, 1e-4, "assembly translated xmin");
+     assert_close(axmax, 60.0, 1e-4, "assembly translated xmax");
+     assert_close(shape_volume(&imp_asm.shape), 1000.0, 1e-5, "assembly solid volume");
++
++    // SolidWorks names the assembly first, with its own item first too: the part stands in the same place.
++    let rel = format!("REPRESENTATION_RELATIONSHIP('','',{rep_id_str},#8009)");
++    let first = format!("REPRESENTATION_RELATIONSHIP('','',#8009,{rep_id_str})");
++    let trsf = "ITEM_DEFINED_TRANSFORMATION('trsf','',#8008,#8012)";
++    let turned = "ITEM_DEFINED_TRANSFORMATION('trsf','',#8012,#8008)";
++    // The same, with only the two items the other way round, which their representations tell.
++    let items = asm_step.replace("SHAPE_REPRESENTATION('asm',(#8008),#13)", "SHAPE_REPRESENTATION('asm',(#8012),#13)");
++    let part_list = items.lines().find(|l| l.contains("ADVANCED_BREP_SHAPE_REPRESENTATION")).unwrap().to_string();
++    let items = items.replace(&part_list, &part_list.replacen(",(", ",(#8008,", 1));
++    for (what, text) in [
++        ("assembly first", asm_step.replace(&rel, &first).replace(trsf, turned)),
++        ("items swapped", items.replace(trsf, turned)),
++        ("assembly first, items swapped", items.replace(&rel, &first)),
++    ] {
++        assert_ne!(text, asm_step);
++        let imp = read_step(text.as_bytes()).expect(what);
++        let mut b = BndBox::new();
++        brep_bnd_lib::add(&imp.shape, &mut b, true).unwrap();
++        let (x0, _, _, x1, _, _) = b.get().unwrap();
++        assert_close(x0, 50.0, 1e-4, what);
++        assert_close(x1, 60.0, 1e-4, what);
++    }
+ }
+ 
+ #[test]
+-- 
+2.43.0
+
