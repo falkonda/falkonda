@@ -43,7 +43,7 @@ impl Script {
             moves = self.f.tick();
             // what can move in a sketch goes to and fro for as long as it is pointed at
             if moves && self.f.app.session().is_some_and(|s| s.ways.shown().is_some()) { swung += 1; moves = swung < 20; }
-            if self.f.app.worker.busy() || self.f.app.pic_busy() || self.f.app.paper_busy() || self.f.app.reads_boards() || self.f.app.guests_busy() || moves || self.f.app.table_wake().is_some() { still = 0; if let Some(o) = self.f.app.worker.wait(if moves { 0 } else { 20 }) { self.f.app.got(o); } } else { still += 1; }
+            if self.f.app.worker.busy() || self.f.app.pic_busy() || self.f.app.paper_busy() || self.f.app.trial_busy() || self.f.app.reads_boards() || self.f.app.guests_busy() || moves || self.f.app.table_wake().is_some() { still = 0; if let Some(o) = self.f.app.worker.wait(if moves { 0 } else { 20 }) { self.f.app.got(o); } } else { still += 1; }
         }
         Ok(())
     }
@@ -125,6 +125,7 @@ impl Script {
             "size" => { let s = size_of(w.first().unwrap_or(&"")).ok_or("size wants 1600x940")?; self.size = s; self.f.resize(s, self.scale); }
             "words" => { self.rest()?; for e in &self.f.ui.tree.n { if let Kind::Text(q) = &e.kind && !e.r.meet(e.seen).is_empty() { println!("{:5.0} {:5.0} {:5.0} {:4.0}  {}", e.r.x, e.r.y, e.r.w, e.r.h, q.spans.iter().map(|s| s.text.as_str()).collect::<String>()); } } }
             "cut" => { self.rest()?; for w in self.cut() { println!("cut off: {w}"); } }
+            "stands" => { self.rest()?; println!("{}", crate::trial::report(self.f.app.work().ok_or("no part is open")?)); }
             "say" => println!("{}", self.f.app.say.as_ref().map_or("nothing is said", |s| &s.text)),
             "portrait" => { self.rest()?; let d = card(&mut self.draw, self.power)?; self.f.portrait(d); }
             "shot" => { self.rest()?; self.shot(&PathBuf::from(w.join(" ")))?; }

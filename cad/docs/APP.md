@@ -22,6 +22,8 @@ Linux (X11 and Wayland) and Windows first; nothing may shut out the Mac.
 | `app-sketch` | the sketch solver | everything else |
 | `app-board` | reads a circuit board of KiCad: size, holes, plugs, lights, buttons, heights, the real parts, whether it carries the mains. The only crate that uses Falkonda | screen, cases |
 | `app-case` | works out a case around a board: posts, openings, lid, screws; checks it and says what repairs it; lists what is different on a newer board | kernel, screen |
+| `app-solve` | strength and heat of bodies: quadratic cells on a grid that the surface cuts, so no mesh is made; checked against published answers (`tests/known.rs`) | everything else |
+| `app-trial` | turns what a part is asked (holds, loads, heat) into a sum and the sum into an answer: weakest place, how far to trust it, colours | screen, kernel |
 | `app-picture` | turns bodies, surfaces, light and camera into a scene for the renderer in `renderer/` | screen, kernel |
 | `app-film` | the words of a script for pictures and videos, and the command that makes their files | screen |
 | `app-paper` | from bodies to a workshop drawing: views with hidden lines, sections, sizes, tolerances, frame; PDF, DXF, SVG | screen, kernel, the document |
@@ -218,6 +220,16 @@ Not there yet: graphics cards of Intel and AMD, text or labels on a part.
   - `Sheet::propose_all` makes all sheets: the views, one pulled apart from 3 different parts on, and the list on sheets of its own (`Sheet.list`) from 17 rows on. `keep_lists` adds and removes such pages when the assembly changes. From 26 different parts on numbers stand only on the sheet that is pulled apart.
   - Shading leaves out triangles nobody sees before it sorts (`shade::shown`). With 2.3 million triangles that took it from 73 s to under 3 s. An assembly of more than 20 parts is also cut into coarser triangles for the drawing.
 - `paper name.pdf` (or `.dxf`, `.svg`) in the script of `--do` writes the drawing that is open.
+
+### Strength and heat (`trial.rs`, `view/trial.rs`)
+
+- What is asked (`app_doc::trial::Trial`) belongs to the part: saved, undone, and answered again when the part changes.
+- One load alone is worked out for the size 1 and multiplied, so another number needs no new sum.
+- A rough answer comes first, then the fine one, then the other load cases. A newer question stops the older sum.
+- The words (`verdict`, `rows`, `trust`, `missing`) are free functions: the page and `--test` say the same.
+- Closer than one cell to a held face the stress does not count: where a hold ends, it is endless in the sum and not in reality.
+- The guide is `docs/guide/strength-and-heat.md`: change it together with the buttons.
+- Not there yet: buckling, vibration, wear, sliding contact, trying a change beside the old answer, a report as a file.
 
 ### Different from the concept on purpose
 

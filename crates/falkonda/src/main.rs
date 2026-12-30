@@ -40,7 +40,7 @@ fn window() -> Result<(), String> {
     app::run(WHO, Some(Box::new(Boards::new(words.len() < all))), words)
 }
 /// Words after the command that end without a window.
-const NO_WINDOW: [&str; 5] = ["--do", "--shot", "--help", "-h", "--version"];
+const NO_WINDOW: [&str; 6] = ["--do", "--shot", "--test", "--help", "-h", "--version"];
 fn put(open: bool) -> Result<(), String> {
     let p = install::install()?;
     println!("Falkonda is in the menu now. `ecad help` shows the commands for circuit boards.");

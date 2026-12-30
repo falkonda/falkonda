@@ -519,6 +519,7 @@ impl App {
         let sum = !plain(text);
         match n {
             N::Own(k) => { self.sk_own_set(k, v, sum.then_some(text), true)?; }
+            N::Trial(..) => {}
             N::Asm(_) => {}
             N::Doc(_) => if let Some(id) = self.sk_num(n) { if sum { self.sk_sum(id, text)?; } else { self.sk_set(id, v, true)?; self.finish_number(n, v); } },
         }

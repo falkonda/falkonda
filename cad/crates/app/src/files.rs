@@ -222,6 +222,7 @@ impl App {
     pub fn go_close(&mut self) {
         self.close_picture();
         self.close_paper();
+        self.close_trial();
         if !self.guests_agree() { return; }
         self.save_all();
         if let Some(e) = self.file.failed.clone() {

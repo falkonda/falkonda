@@ -1,0 +1,18 @@
+# Asks app-solve what the document wants to know about a part: does it hold, how warm does it get. Turns what is held and
+# pushed into loads, looks closer at the hardest place, says how far the answer can be trusted, and colours the part.
+[package]
+name = "app-trial"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+app-doc = { path = "../app-doc" }
+app-solve = { path = "../app-solve" }
+app-stage = { path = "../app-stage" }
+kern-math.workspace = true
+rayon = "1"

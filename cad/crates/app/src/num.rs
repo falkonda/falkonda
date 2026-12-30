@@ -14,7 +14,7 @@ use std::rc::Rc;
 
 /// Which number: one of the document, or one that belongs to a tool or a setting.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
-pub enum N { Doc(At), Own(&'static str), /** One of an assembly. */ Asm(crate::asm::nums::ANum) }
+pub enum N { Doc(At), Own(&'static str), /** One of an assembly. */ Asm(crate::asm::nums::ANum), /** Of what a part is asked: whose, and which one. */ Trial(u32, &'static str) }
 
 #[derive(Clone, Debug)]
 pub struct Info { pub value: f64, pub sign: &'static str, pub kind: Kind, pub min: f64, pub max: f64, /** A sum, if it is one. */ pub sum: Option<String>, /** The parameter behind it. */ pub drives: Option<String>, pub name: String }
@@ -48,10 +48,12 @@ pub fn shown(i: &Info) -> (String, &'static str) { (format!("{}{}", i.sign, fmt(
 pub fn place(at: &'static str, n: &N) -> u64 { key(("num", at, n)) }
 
 impl App {
+    /// One division of the scale of a number.
+    fn division(&self, n: &N, i: &Info) -> f64 { if let N::Trial(id, k) = n && let Some(s) = self.trial_step(*id, k, i.value) { s } else { division(i.kind, i.value) } }
     pub fn info(&self, n: &N) -> Option<Info> {
         // the open sketch knows its own numbers, also those that are only tried out so far
         if let Some(id) = self.sk_num(n) { return self.sk_info(id); }
-        let at = match n { N::Asm(q) => return self.asm_info(*q), N::Doc(at) => at, N::Own(k) if k.starts_with("sk ") => return self.sk_own_info(k), N::Own(k) => return self.own_info(k) };
+        let at = match n { N::Asm(q) => return self.asm_info(*q), N::Doc(at) => at, N::Own(k) if k.starts_with("sk ") => return self.sk_own_info(k), N::Own(k) => return self.own_info(k), N::Trial(id, k) => return self.trial_info(*id, k) };
         let w = self.work()?;
         let value = self.vals_of(n)?.of(&w.part.text(at)?).unwrap_or(0.0);
         let sum = w.part.text(at).filter(|t| !plain(t));
@@ -76,6 +78,7 @@ impl App {
         match n {
             N::Own(k) if k.starts_with("sk ") => self.sk_own_set(k, v, None, done),
             N::Own(k) => { self.own_set(k, v); Ok(None) }
+            N::Trial(id, k) => { self.trial_number(*id, k, v); Ok(None) }
             N::Asm(q) => { let r = self.asm_set(*q, v); if done { self.settle(); } r.map(|()| None) }
             N::Doc(at) => {
                 let at = at.clone();
@@ -93,7 +96,7 @@ impl App {
                 self.stop_typing();
                 let Some(i) = self.info(&n) else { return };
                 let was = self.work().map(|w| w.part.clone());
-                self.live = Some(Live { step: division(i.kind, i.value), raw: i.value, value: i.value, at: i.value, n, place: at, r: d.r, until: None, moving: true, bad: None, first: i.value, was });
+                self.live = Some(Live { step: self.division(&n, &i), raw: i.value, value: i.value, at: i.value, n, place: at, r: d.r, until: None, moving: true, bad: None, first: i.value, was });
             }
             Phase::Move => {
                 let Some(mut l) = self.live.take() else { return };
@@ -112,7 +115,7 @@ impl App {
                 if self.sk_is(&l.n) && let Err(e) = self.set_num(&l.n, l.value, true) { self.tell(&e, None); }
                 self.finish_number(&l.n, l.value);
             }
-            Phase::Stop => { if let Some(l) = self.live.take() { match l.n { N::Asm(_) => self.asm_back(), N::Own(k) if !k.starts_with("sk ") => { self.own_set(k, l.first); self.settle(); } _ => if let Some(p) = l.was { self.give_back(p); } } } }
+            Phase::Stop => { if let Some(l) = self.live.take() { match l.n { N::Asm(_) => self.asm_back(), N::Own(k) if !k.starts_with("sk ") => { self.own_set(k, l.first); self.settle(); } N::Trial(id, k) => { self.trial_number(id, k, l.first); self.settle(); } _ => if let Some(p) = l.was { self.give_back(p); } } } }
         }
     }
     /// The hand let go. A parameter that others use as well is told.
@@ -134,7 +137,7 @@ impl App {
         if !matches!(up, "Up" | "Down") { return false; }
         let Some(i) = self.info(&q.n) else { return false };
         let now = self.typed_value().and_then(|v| v.ok()).unwrap_or(i.value);
-        let step = division(i.kind, now) * if with.contains("Shift") { 10.0 } else if with.contains("Alt") && i.kind != Kind::Count { 0.1 } else { 1.0 };
+        let step = self.division(&q.n, &Info { value: now, ..i.clone() }) * if with.contains("Shift") { 10.0 } else if with.contains("Alt") && i.kind != Kind::Count { 0.1 } else { 1.0 };
         let v = app_doc::sums::round4(((now / step).round() + if up == "Up" { 1.0 } else { -1.0 }) * step).clamp(i.min, i.max);
         if let Some(q) = &mut self.typing { q.now = number(v); }
         self.refill = true;
@@ -158,7 +161,7 @@ impl App {
     pub fn typed_value(&self) -> Option<Result<f64, String>> {
         let t = self.typing.as_ref()?;
         let i = self.info(&t.n)?;
-        let v = match &t.n { N::Own(k) if !k.starts_with("sk ") => app_doc::sums::evaluate(&t.now, &|_| None), n => self.vals_of(n)?.of(&t.now) };
+        let v = match &t.n { N::Trial(..) => app_doc::sums::evaluate(&t.now, &|_| None), N::Own(k) if !k.starts_with("sk ") => app_doc::sums::evaluate(&t.now, &|_| None), n => self.vals_of(n)?.of(&t.now) };
         let low = if self.turns(&t.n) { -i.max } else { i.min };
         Some(v.and_then(|v| if v < low - 1e-9 { Err(format!("Use {} or more", fmt(i.min, 3))) } else if v > i.max + 1e-9 { Err(format!("Use {} at most", fmt(i.max, 3))) } else { Ok(v) }))
     }
@@ -190,6 +193,7 @@ impl App {
     fn put_typed(&mut self, n: &N, v: f64, text: &str) -> Result<(), String> {
         match n {
             N::Own(k) => { self.own_set(k, v); Ok(()) }
+            N::Trial(id, k) => { self.trial_number(*id, k, v); Ok(()) }
             N::Asm(q) => self.asm_set(*q, v),
             N::Doc(at) if v < 0.0 && self.turns(n) => { let at = at.clone(); self.push_in(&at, v, text) }
             // a parameter stays behind the number when a plain number is typed
@@ -197,7 +201,7 @@ impl App {
         }
     }
     /// What was typed stays.
-    fn settle_typed(&mut self, t: &Typing, v: f64) { match &t.n { N::Doc(_) if plain(&t.now) && v >= 0.0 => self.finish_number(&t.n, v), N::Doc(_) | N::Asm(_) => self.settle(), N::Own(k) => if k.starts_with("pic ") || k.starts_with("paper ") { self.settle(); } } }
+    fn settle_typed(&mut self, t: &Typing, v: f64) { match &t.n { N::Doc(_) if plain(&t.now) && v >= 0.0 => self.finish_number(&t.n, v), N::Doc(_) | N::Asm(_) => self.settle(), N::Trial(..) => self.settle(), N::Own(k) => if k.starts_with("pic ") || k.starts_with("paper ") { self.settle(); } } }
 
     /// Typing is over. Unless it was called off, what stands there is taken if it works.
     pub fn typed(&mut self, keep: bool, enter: bool, text: Option<String>) {

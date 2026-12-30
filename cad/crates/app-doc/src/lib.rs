@@ -14,6 +14,7 @@ pub mod steps;
 pub mod sums;
 pub mod tables;
 pub mod tree;
+pub mod trial;
 pub mod undo;
 
 pub use app_joint;
@@ -24,5 +25,6 @@ pub use file::{Item, Project, What};
 pub use names::{Body, Edge, Face, Pos, Side};
 pub use part::{At, BodyLook, Gone, Param, Part, Values, Variant};
 pub use pic::Pic;
+pub use trial::Trial;
 pub use steps::{Does, Key, Kind, Num, Step};
 pub use undo::History;

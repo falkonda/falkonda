@@ -26,6 +26,7 @@ pub fn panel(v: &mut V<'_>) -> El {
     if let Some(s) = &w.sketch { return crate::sketch::panel::left(v, w, s); }
     if let Some(p) = a.page() { return if p.script { super::script::films(v, w) } else { super::picture::left(v) }; }
     if a.paper().is_some() { return super::paper::left(v); }
+    if a.test().is_some() { return super::trial::left(v); }
     if let Some(q) = &w.asm { return crate::asm::left::panel(v, q); }
     if a.script { return super::script::panel(v, w); }
     let mut e = col().id("left").scroll().pads(0.0, 0.0, 16.0, 0.0);
