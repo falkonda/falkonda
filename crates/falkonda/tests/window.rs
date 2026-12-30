@@ -21,7 +21,8 @@ impl Home {
     fn call(&self, args: &[&str]) -> std::process::Output { self.command(args).output().unwrap() }
     fn command(&self, args: &[&str]) -> Command {
         let mut c = Command::new(env!("CARGO_BIN_EXE_falkonda"));
-        c.args(args).env("CAD_HOME", self.0.join("cad")).env("HOME", &self.0).env("XDG_STATE_HOME", self.0.join("state")).env("XDG_DATA_HOME", self.0.join("data")).env("XDG_CONFIG_HOME", self.0.join("config"));
+        // APPDATA is where it is kept on Windows: tests that run at once would write into the same list
+        c.args(args).env("APPDATA", self.0.join("appdata")).env("CAD_HOME", self.0.join("cad")).env("HOME", &self.0).env("XDG_STATE_HOME", self.0.join("state")).env("XDG_DATA_HOME", self.0.join("data")).env("XDG_CONFIG_HOME", self.0.join("config"));
         c
     }
     /// What the program prints on its way.
