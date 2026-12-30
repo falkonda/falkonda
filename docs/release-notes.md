@@ -11,12 +11,12 @@ An older version finds this one by itself.
 
 ## New since 0.4.0
 
-- **Click a part and the list on the left goes to it**, also in long lists. In an assembly a second click opens a closed group.
-- **Project** (`P`): brings edges, faces and other sketches into a sketch and follows them. `Shift P` puts a sketch onto a face, as lines, engraved or raised.
-- **Ready looks** for pictures and videos, sorted by product. Components keep their own colours.
+- **Click a part and the list on the left goes to it**, in long lists too. In an assembly a second click opens a closed group.
+- **A fault in background work no longer closes Falkonda.**
+- **Project** (`P`) brings edges and faces into a sketch and follows them. `Shift P` puts a sketch onto a face.
+- **Ready looks** for pictures, sorted by product. Components keep their own colours.
 - **More for product videos:** your own lamps, logos, parts that move, and music.
 - **Strength and heat of parts:** does it hold, how far does it bend, how hot does it get. An estimate, in colours on the part.
-- **A fault in background work no longer closes Falkonda.**
 - **Boards:** lay tracks along a line you draw, try the first switch-on before you build it, run programs for the RP2040, draw your own symbols.
 - Capacitors stand at the supply pin they belong to, and names at their own part.
 - Fusion 360 and SolidWorks files are read with several cores at once.
