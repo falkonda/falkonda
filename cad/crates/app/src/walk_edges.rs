@@ -4,7 +4,7 @@ use app_doc::app_sketch::{Entity, Point2};
 use app_doc::{At, Key};
 
 impl Desk {
-    fn at(&self, x: f64, y: f64) -> String { let p = self.app().flat().unwrap().px(Point2::new(x, y)); format!("{} {}", p.x, p.y) }
+    pub fn at(&self, x: f64, y: f64) -> String { let p = self.app().flat().unwrap().px(Point2::new(x, y)); format!("{} {}", p.x, p.y) }
     fn drawn(&self) -> usize { self.app().session().unwrap().base().entities().len() }
     fn ties(&self) -> usize { self.app().session().unwrap().ties.len() }
 }

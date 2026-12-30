@@ -9,20 +9,21 @@ Circuit boards and the parts around them are in one window now: draw a schematic
 
 An older version finds this one by itself.
 
-## New since 0.4.0
+## New since 0.5.0
 
-- **Click a part and the list on the left goes to it**, in long lists too. In an assembly a second click opens a closed group.
-- **A fault in background work no longer closes Falkonda.**
-- **Project** (`P`) brings edges and faces into a sketch and follows them. `Shift P` puts a sketch onto a face.
-- **Ready looks** for pictures, sorted by product. Components keep their own colours.
-- **More for product videos:** your own lamps, logos, parts that move, and music.
-- **Strength and heat of parts:** does it hold, how far does it bend, how hot does it get. An estimate, in colours on the part.
-- **Boards:** lay tracks along a line you draw, try the first switch-on before you build it, run programs for the RP2040, draw your own symbols.
-- Two pin headers for one module, such as an ESP32 board, stay as far apart as the module needs.
-- **An AI on your computer can work on a board while you watch**, if you let it in: the star at the top right of a board. Falkonda needs none.
-- Capacitors stand at the supply pin they belong to, and names at their own part.
-- Fusion 360 and SolidWorks files are read with several cores at once.
-- Falkonda warns before an update while the autorouter works.
+- **Large STEP files open in seconds.** The first parts show while the rest is still read, and all cores help.
+- **SolidWorks and Fusion 360 files come in far better:** whole assemblies with their joints, and most steps can still be changed.
+- **Standard parts:** click a hole, and the screw that fits goes in with its nut. Also bearings, pins, inserts and profiles.
+- **Free curves:** splines, ellipses and conics in sketches, and springs and pipes in space.
+- **Materials and colours:** 50 materials and your own, real finishes, and a colour for each face. A picture shows exactly what you set.
+- Click a body or component in the list on the left, and the view goes to it.
+- Parts of some STEP assemblies, also from SolidWorks, lay scattered. They stand in their place now.
+- **Boards, finished layouts again:** lay out one channel, and the equal ones follow. Blocks keep their layout for the next project.
+- **Compare two versions** of a board or schematic, bring single changes back, and put the work of two people together.
+- **The circuit in plots,** before there is a board: voltages over time and at each frequency.
+- **Draw your own footprints**, line parts up, find and replace names, and change all parts in one table.
+- Sizes and notes on boards, rows of vias, and areas that stay free.
+- The autorouter is quicker on large boards, and takes laser vias where a board is too full without them.
 
 ## Known mistakes
 

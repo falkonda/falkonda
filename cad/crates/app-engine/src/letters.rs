@@ -103,7 +103,7 @@ impl Pen {
         let near = |p: Point2| l.windows(2).map(|w| Piece::Line { a: w[0], b: w[1] }.distance(p)).fold(f64::INFINITY, f64::min);
         if ![(&g, 0.5), (&g, 1.0), (&h, 0.5)].iter().all(|(g, t)| near(g.at(*t).0) < self.off * 2.0) { return None; }
         // often they are one
-        if let (Piece::Arc { c, r, left, .. }, Piece::Arc { c: o, r: s, left: l, .. }) = (g, h) && left == l && c.dist(o) < self.off * 0.1 && (r - s).abs() < self.off * 0.1 && let Some(one) = arc(a, u, b) { return Some(vec![one]); }
+        if let (Piece::Arc { c, r, left, .. }, Piece::Arc { c: o, r: s, left: l, .. }) = (&g, &h) && left == l && c.dist(*o) < self.off * 0.1 && (r - s).abs() < self.off * 0.1 && let Some(one) = arc(a, u, b) { return Some(vec![one]); }
         Some(vec![g, h])
     }
 }
@@ -159,7 +159,7 @@ fn enclosed(runs: &[Vec<Piece>]) -> Result<Vec<Shape>, String> {
         let mut last: PointId = first;
         for (i, g) in r.iter().enumerate() {
             let to = if i + 1 == r.len() { first } else { sk.add_point(g.end()).map_err(no)? };
-            match *g { Piece::Line { .. } => sk.line(last, to), Piece::Arc { c, left: true, .. } => sk.arc(c, last, to), Piece::Arc { c, .. } => sk.arc(c, to, last) }.map_err(no)?;
+            match *g { Piece::Line { .. } => sk.line(last, to), Piece::Arc { c, left: true, .. } => sk.arc(c, last, to), Piece::Arc { c, .. } => sk.arc(c, to, last), Piece::Free(ref f) => sk.free_piece(&f.exact(), last, to).map(|m| m.ents[0]) }.map_err(no)?;
             last = to;
         }
     }

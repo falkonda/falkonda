@@ -95,7 +95,7 @@ impl Winding {
         let round = |l: [Point2; 4]| (0..4).map(|i| Seg2::Line { a: l[i], b: l[(i + 1) % 4] }).collect::<Vec<_>>();
         let area = (0..4).map(|i| { let (a, b) = (p[i], p[(i + 1) % 4]); a.x * b.y - b.x * a.y }).sum::<f64>();
         let outer = if area > 0.0 { round(p) } else { round([p[3], p[2], p[1], p[0]]) };
-        let path = Path { segs: vec![Seg3::Helix { frame: f, r, pitch: if self.left { -self.pitch } else { self.pitch }, turns: long / self.pitch }] };
+        let path = Path { segs: vec![Seg3::Helix { frame: f, r, pitch: if self.left { -self.pitch } else { self.pitch }, turns: long / self.pitch, grow: 0.0 }] };
         Some((Profile { frame: flat, outer, holes: vec![] }, path))
     }
     /// The line of its crest, for showing it without cutting anything: `parts` places in every turn.
@@ -142,7 +142,7 @@ impl Run<'_> {
     }
 
     /// Cuts the grooves out of a body, and says where each begins now.
-    fn wind(&self, id: u32, f: u32, b: usize, l: &[(Winding, Vec<f64>)]) -> Do<(Made, Vec<Winding>)> {
+    pub(crate) fn wind(&self, id: u32, f: u32, b: usize, l: &[(Winding, Vec<f64>)]) -> Do<(Made, Vec<Winding>)> {
         let mut now = Made { body: self.bodies[b].body.clone(), key: self.bodies[b].key };
         let first: Vec<Winding> = l.iter().map(|w| w.0).collect();
         match self.grooves(f, &now, &first) { Err(Stop::Fault(_)) => {} done => return Ok((done?, first)) }
@@ -176,7 +176,7 @@ impl Run<'_> {
     }
 
     /// Works out where the thread runs on one face, and where else it may begin.
-    fn winding(&self, s: &Step, q: &Thread, b: usize, i: usize, pitch: Option<f64>, len: Option<f64>) -> Do<(Winding, Vec<f64>)> {
+    pub(crate) fn winding(&self, s: &Step, q: &Thread, b: usize, i: usize, pitch: Option<f64>, len: Option<f64>) -> Do<(Winding, Vec<f64>)> {
         let body = &self.bodies[b];
         let lie = &lies(&body.body)?[i];
         let Sits::Cylinder { o, axis, r } = lie.sits else { return no("A thread needs a round face, such as a bore or a shaft") };

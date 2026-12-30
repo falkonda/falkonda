@@ -39,6 +39,8 @@ impl Sketch {
         if kind.entities().any(|id| e(id).is_none()) { return Some(crate::model::GONE); }
         let line = |id| e(id).is_some_and(|e| e.is_line());
         let round = |id| e(id).is_some_and(|e| e.is_round());
+        let curve = |id| e(id).is_some_and(|e| e.is_curve());
+        let centred = |id| e(id).is_some_and(|e| e.centre().is_some());
         let axis = |id: EntityId| id.axis().is_some();
         let point = |p: PointId| (p.0 as usize) < self.pts.len();
         let two = |p, q| point(p) && point(q) && p != q;
@@ -48,19 +50,23 @@ impl Sketch {
             K::Level(Span::Points(p, q)) | K::Upright(Span::Points(p, q)) => no(!two(p, q), "Pick a line or two points."),
             K::Together(p, q) => no(!two(p, q), TWO_POINTS),
             K::Fix(p) => no(!point(p), "Pick a point."),
+            K::On(p, l) if curve(l) => if !point(p) { Some("Pick a point and a line or a circle.") } else { no(e(l).is_some_and(|e| e.points().any(|q| q == p)), "That point belongs to the curve already.") },
             K::On(p, l) => if point(p) { no(e(l).and_then(|e| e.centre()) == Some(p), "The centre of a circle cannot lie on the circle.") } else { Some("Pick a point and a line or a circle.") },
+            K::Middle(_, l) if curve(l) => Some("Pick a point and a line."),
             K::Middle(p, l) => if !point(p) || axis(l) { Some("Pick a point and a line.") } else {
                 no(e(l).is_some_and(|e| !matches!(e, Entity::Circle { .. }) && e.points().any(|q| q == p)), "An end of a line cannot be its middle.")
             },
             K::Parallel(a, b) | K::Square(a, b) | K::Inline(a, b) => if line(a) && line(b) && a != b { no(axis(a) && axis(b), AXES_STAY) } else { Some("Pick two lines.") },
+            K::Tangent(a, b) if a != b && (curve(a) && (curve(b) || round(b) || line(b)) || curve(b) && (round(a) || line(a))) => None,
             K::Tangent(a, b) => if a != b && (round(a) && (round(b) || line(b)) || line(a) && round(b)) { None } else {
                 Some(if line(a) && line(b) && a != b { "Two lines can only be in a row. Tangent needs a circle or an arc." } else { "Pick a circle or an arc, and a line or another circle." })
             },
             K::Equal(a, b) => no(a == b || !(line(a) && line(b) && !axis(a) && !axis(b) || round(a) && round(b)), "Pick two lines, or two circles."),
-            K::Concentric(a, b) => no(a == b || !round(a) || !round(b), "Pick two circles or arcs."),
+            K::Concentric(a, b) => no(a == b || !centred(a) || !centred(b), "Pick two circles or arcs."),
             K::Alike(p, q, l) => no(!two(p, q) || !line(l), "Pick two points and the line between them."),
             K::Len(l) => no(!line(l) || axis(l), "Pick a line."),
             K::Dist { p, q, .. } => no(!two(p, q), TWO_POINTS),
+            K::Gap(p, l) if curve(l) => no(!point(p) || e(l).is_some_and(|e| e.points().any(|q| q == p)), "Pick a point and a line, or two lines."),
             K::Gap(p, l) => no(!point(p) || !line(l), "Pick a point and a line, or two lines."),
             K::Apart(a, b) => no(a == b || !(line(a) && line(b) || round(a) && round(b)), "Pick a point and a line, or two lines."),
             K::Dia(l) | K::Rad(l) => no(!round(l), "Pick a circle or an arc."),
@@ -120,7 +126,9 @@ impl Sketch {
     ///
     /// A size that the others give already is added as one that follows. What cannot hold is refused, with who is in the way.
     pub fn add(&mut self, ask: impl Into<Ask>) -> Result<Added, Refusal> {
+        let ask = ask.into();
         let mut t = self.clone();
+        t.ready_for(&ask.kind);
         let id = t.tie(ask)?;
         let i = t.cons.len() - 1;
         let (kind, size) = (t.cons[i].kind, t.cons[i].kind.is_size());
@@ -150,6 +158,20 @@ impl Sketch {
         let (t, moved) = t.reach(i, None).map_err(|flat| t.no(flat, i, None))?;
         *self = t;
         Ok(Added::Holds { id, moved })
+    }
+
+    /// A spline that is to be tangent to something at one of its points gets a handle there: then only that turns, and no point has to give way.
+    fn ready_for(&mut self, kind: &K) {
+        let K::Tangent(a, b) = *kind else { return };
+        for (one, other) in [(a, b), (b, a)] {
+            let (Some(Entity::Spline(s)), Some(o)) = (self.entity(one), self.entity(other)) else { continue };
+            if !s.is_through() { continue; }
+            // the points of the other thing: its ends, those a spline runs through, and what is held on it
+            let mut on: Vec<PointId> = match &o { Entity::Spline(o) if o.is_through() => o.pts[..o.count()].to_vec(), o => o.tips().collect() };
+            on.extend(self.cons.iter().filter_map(|c| match c.kind { K::On(p, e) if e == other => Some(p), _ => None }));
+            let on: Vec<PointId> = on.into_iter().flat_map(|p| self.joined(p)).collect();
+            if let Some(&p) = s.pts[..s.count()].iter().find(|p| on.contains(p)) { let _ = self.set_handle(one, p, true); }
+        }
     }
 
     fn known(&self, i: usize) -> Known {

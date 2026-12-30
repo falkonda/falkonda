@@ -107,7 +107,7 @@ fn drawn_shapes_become_sketches() {
     let b = t.built();
     let s = &b.flats[&t.part.steps[0].id].plan.sketch;
     assert!(s.constraints().len() > 12, "level and upright lines and smooth corners are held: {}", s.constraints().len());
-    assert!(t.say("b+=ellipse(5,3).extrude(2)").unwrap_err().contains("no ellipses"));
+    t.both("b+=ellipse(5,3).extrude(2).at(20,20,0)");
 }
 
 #[test]

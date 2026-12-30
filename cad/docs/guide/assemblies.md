@@ -24,6 +24,22 @@ The part jumps into its place. Falkonda looks at both places and picks the joint
 
 Is it the wrong way round? **Turn over**, or **Quarter** for a quarter turn. **Distance** leaves a gap between the two places.
 
+## Screws, bearings and profiles
+
+Click **Standard parts** in the bar, type what you need, such as `M5 x 20`, `6204` or `2020`, and press `Enter`. Then click a hole.
+
+- **Screws** take their size from how wide the hole is, and their length from how thick everything under it is. Where the hole goes right through, a nut comes along. Where there is a thread, it ends in it. A hole made for a brass insert gets the insert too.
+- **Bearings** and the rings that hold them fit a bore or a shaft. **Pins** fill their hole.
+- Before you click, thin blue lines show what would go in, and its name stands beside the pointer.
+- Are there more holes like it? The button at the foot of the panel fills them all.
+- Profiles, tubes and bars are cut to any length: type it, then **Put it in**.
+
+A size or length that you choose yourself switches **Size and length from the hole** off. Switch it on again when the hole should decide.
+
+To change one later, double-click it. Another size, length or kind goes to all equal ones, or only to this one. In the **Parts list** each size is counted under its norm, ready to be ordered.
+
+Threads are only drawn, which is fast. **Cut the real thread** makes them for a 3D printer.
+
 ## Move it
 
 - **Drag** a part. Everything that is joined to it comes along, also when the parts form a closed chain.
@@ -47,6 +63,7 @@ Look at **Checks** at the right, with nothing picked.
 ## Many parts
 
 - Click a part and the list at the left goes to it. In a closed group the first click takes the group, the next one opens it and takes the part.
+- Click a part in the list and the view goes to it. What covers it turns see-through, and a hidden part shows as long as it is picked. `Esc`, or the arrow beside **Fit to window**, goes back to the view before.
 - **Group** puts what is picked together. A group can be moved, hidden and folded away as one thing.
 - An assembly can be put into another assembly.
 - Change a part once, and it changes everywhere it is used. Double-click a part to open it.
@@ -57,9 +74,13 @@ Look at **Checks** at the right, with nothing picked.
 
 **Insert**, **A circuit board** puts a KiCad board in with all its parts. If a [case](case.md) made around that board is there too, the board goes to its place in it by itself. When the board changes, the assembly follows.
 
+## Colours and surfaces
+
+Click a component and open **Appearance** at the right. It is only for this component: its part, and others of the same part, stay as they are. **As its part** takes it away again. In a component of several bodies, those with a colour of their own keep it, until you click **Replace**.
+
 ## Pictures and videos
 
-Click **Picture** in the bar. Every ready video shows by itself how the joints move: from pose to pose, or a single joint between its two ends. In a scene, **The joints** at the right says what moves: **Stand still**, **Show how it moves**, or go to one of your poses. Click a part to give it a surface, for all equal parts or for **Only this one**. More is in [Pictures and videos](pictures-and-videos.md).
+Click **Picture** in the bar. Every ready video shows by itself how the joints move: from pose to pose, or a single joint between its two ends. In a scene, **The joints** at the right says what moves: **Stand still**, **Show how it moves**, or go to one of your poses. Click a part to give it a surface, for all equal parts or for **Only this one**. They have it outside of the picture too. More is in [Pictures and videos](pictures-and-videos.md).
 
 ## From a script
 
@@ -67,6 +88,11 @@ A PartScript can make the parts and join them, move them in a video, and list th
 
 ## Files of other programs
 
-Open a STEP file with several bodies and click **Make an assembly of it**. The bodies keep their names and colours, stand where they stood, and equal ones are counted together. The joints of Fusion 360 and SolidWorks are not taken over yet: join the parts that should move here.
+Open a STEP file with several bodies and click **Make an assembly of it**. The bodies keep their names and colours, stand where they stood, and equal ones are counted together.
+
+An assembly from Fusion 360 or SolidWorks opens as one right away. Each design is a part you can change, and a change shows on every copy. Hidden parts stay hidden.
+
+- **Fusion 360**: the joints come along, with their ends. Drag a part and it moves. Joints that Falkonda does not know, such as gears that turn each other, are left out, and the message after opening names them.
+- **SolidWorks**: every part stands in its place, and its mates become joints. Mates that are not clear are named: join these parts here. If part files are missing, the message after opening names them, and the rest is shown.
 
 **Export** saves the assembly with every part in its place.

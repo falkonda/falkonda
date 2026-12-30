@@ -46,7 +46,7 @@ line and the text of the licence: `LICENCE-ubuntu-fonts.txt`, which goes into th
 
 ## Reading Fusion 360 and SolidWorks files
 
-`crates/app-exchange` uses the `cadmpeg` crates, version 0.7.15, under the Apache License 2.0. The text goes into the
+`crates/app-exchange` uses the `cadmpeg` crates, version 0.7.19, under the Apache License 2.0. The text goes into the
 package. The sample files in `crates/app-exchange/tests/data` come from the same project and are in the public domain
 (CC0-1.0).
 

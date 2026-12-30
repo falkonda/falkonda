@@ -124,7 +124,7 @@ impl Film {
         let (was, now) = (if i == 0 { none } else { of(&self.takes[i - 1]) }, of(t));
         let item = |s: &Solid, seen: &Arc<Seen>, tint: bool| {
             let mut e = Item::new(seen.mesh.clone());
-            e.surface = crate::work::coat(&w.part, s.id);
+            crate::work::put_on(&mut e, &w.part, s);
             e.visible = !w.part.look(s.id).hide;
             e.ghost = true;
             if tint {
@@ -258,7 +258,7 @@ impl App {
         let (no, solids) = (f.no, f.takes[i].solids.clone());
         let full = fine_for(w.bounds().size().norm());
         // they pass in a moment, so they need not be fine
-        let fine = Fine { chord: full.chord * 3.0, turn: 0.25 };
+        let fine = Fine { chord: full.chord * 3.0, turn: 0.25, small: full.small * 3.0 };
         self.worker.later(move |e| {
             let seen = solids.iter().map(|s| e.seen(s, fine)).collect::<Result<Vec<_>, _>>();
             move |a: &mut App| {

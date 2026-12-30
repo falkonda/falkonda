@@ -73,6 +73,7 @@ impl Run<'_> {
                 match *p {
                     app_sketch::Piece::Line { a, b } => (up(a), (up(b) - up(a)).normalized().ok_or_else(|| Fault::new("The line it goes by has no length"))?),
                     app_sketch::Piece::Arc { c, .. } => (up(c), flat.frame.z()),
+                    app_sketch::Piece::Free(ref f) => match f.exact() { app_sketch::Exact::Ellipse { c, .. } => (up(c), flat.frame.z()), app_sketch::Exact::Spline { .. } => return no("A spline has no middle to turn around") },
                 }
             }
         })

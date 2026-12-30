@@ -92,8 +92,7 @@ pub fn left(v: &mut V<'_>) -> El {
     for b in w.shown.iter().filter(|b| !w.part.look(b.solid.id).hide) {
         let (id, m) = (b.solid.id, w.part.material_of(b.solid.id));
         let k = ("trial-material", id);
-        let key = app_ui::el::key(k);
-        let pick = row().id(k).min_h(32.0).pad(9.0, 0.0).gap(8.0).round(R2).fill(t.field).ring(0.5, t.line).cursor(Cursor::Hand).hover_ring(1.0, t.blue_line).click(act(move |a| a.material_menu(key, if one.is_some() { None } else { Some(id) })))
+        let pick = row().id(k).min_h(32.0).pad(9.0, 0.0).gap(8.0).round(R2).fill(t.field).ring(0.5, t.line).cursor(Cursor::Hand).hover_ring(1.0, t.blue_line).click(act(move |a| a.open_stock(if one.is_some() { None } else { Some(id) })))
             .kid(row().size(13.0, 13.0).shrink(0.0).round(6.5).fill(swatch(m))).kid(line(material(m).name, body(), t.ink).grow(1.0)).kid(icon("down", 15.0).ink(t.ink3));
         s = s.maybe(one.is_none().then(|| label(t, &w.body_name(id)))).kid(pick);
     }

@@ -10,12 +10,12 @@ use crate::{Built, Engine, Is, Order, Solid, fine_for, flat, pick_edge};
 use app_doc::names::{Body as Name, Face};
 use app_doc::steps::*;
 use app_doc::{Param, Part, sums};
-use app_sketch::{ConKind, Entity, PointId, Sketch as Paper, Span};
+use app_sketch::{ConKind, Entity, Exact, PointId, Sketch as Paper, Span};
 use app_stage::mesh::Ray;
 use kern_math::{Aabb3, Frame, Point2, Transform, Vec3};
 use kern_occt::Occt;
 use kern_script::ast::{Arg, BinOp, Expr, Kind as Ex, StmtKind};
-use kern_script::kernel::{Bend, FaceKind, KResult, Kernel, Profile, Seg2};
+use kern_script::kernel::{Bend, FaceKind, KResult, Kernel, Nurbs, Profile, Seg2};
 use kern_script::select::{Ids, Sel, Topo, What, Word, list, pick};
 use kern_script::world::World;
 use kern_script::{Options, Runner};
@@ -300,7 +300,7 @@ impl<'a> Reader<'a> {
     /// The new body gets the name of its variable as well, unless that is the usual one.
     fn christen(&mut self, word: &str) {
         if word == "b" { return; }
-        let Some(id) = self.made.iter().copied().find(|id| self.next.step(*id).is_some_and(|s| !matches!(s.does, Does::Sketch(_) | Does::Plane(_)))) else { return };
+        let Some(id) = self.made.iter().copied().find(|id| self.next.step(*id).is_some_and(|s| !matches!(s.does, Does::Sketch(_) | Does::Plane(_) | Does::Curve(_)))) else { return };
         let b = Name { step: id, piece: 0 };
         let look = app_doc::BodyLook { name: sentence(&word.replace('_', " "), None), ..self.next.look(b) };
         self.next.set_look(b, look);
@@ -942,7 +942,7 @@ impl Reader<'_> {
             _ => {
                 at.clear();
                 for p in drawn.into_iter().flatten() {
-                    let pts: Vec<Vec3> = p.outer.iter().flat_map(|s| match s { Seg2::Line { a, b } => vec![*a, (*a + *b) * 0.5], Seg2::Arc { a, .. } => vec![*a], Seg2::Circle { center, r, .. } => vec![*center, *center + kern_math::Vec2::new(*r, 0.0), *center - kern_math::Vec2::new(*r, 0.0)], Seg2::Ellipse { center, .. } => vec![*center], Seg2::Spline(p) => p.clone() }).map(|q| p.frame.to_world(Vec3::new(q.x, q.y, 0.0)) + c).collect();
+                    let pts: Vec<Vec3> = p.outer.iter().flat_map(|s| match s { Seg2::Line { a, b } => vec![*a, (*a + *b) * 0.5], Seg2::Arc { a, .. } => vec![*a], Seg2::Circle { center, r, .. } => vec![*center, *center + kern_math::Vec2::new(*r, 0.0), *center - kern_math::Vec2::new(*r, 0.0)], Seg2::Ellipse { center, .. } => vec![*center], Seg2::EllipseArc { a, b, .. } => vec![*a, (*a + *b) * 0.5], Seg2::Spline(p) => p.clone(), Seg2::Nurbs(c) => { let mut l = c.points(4); l.pop(); l } }).map(|q| p.frame.to_world(Vec3::new(q.x, q.y, 0.0)) + c).collect();
                     let m = pts.iter().fold(Vec3::ZERO, |a, b| a + *b) * (1.0 / pts.len().max(1) as f64);
                     at.push(m);
                     at.extend(pts.iter().map(|q| q.lerp(m, 0.01)));
@@ -1032,16 +1032,29 @@ fn draw(list: &[Profile], f: &Frame, shift: Vec3) -> Say<Paper> {
         let same = p.frame.z().dot(f.z()) > 0.0;
         for ring in std::iter::once(&p.outer).chain(&p.holes) {
             if let [Seg2::Circle { center, r, .. }] = ring[..] { s.circle(at(center), r).map_err(no)?; continue; }
+            if let [Seg2::Ellipse { center, a, b }] = ring[..] { s.ellipse(at(center), at(center + a), b.norm()).map_err(no)?; continue; }
             let (mut first, mut last): (Option<PointId>, Option<PointId>) = (None, None);
             let mut made = vec![];
             for (i, g) in ring.iter().enumerate() {
                 let closes = i + 1 == ring.len();
-                let (a, b) = match g { Seg2::Line { a, b } | Seg2::Arc { a, b, .. } => (*a, *b), _ => return Err("A sketch has lines, circles and arcs, but no splines and no ellipses yet".into()) };
+                let (a, b) = match g {
+                    Seg2::Line { a, b } | Seg2::Arc { a, b, .. } | Seg2::EllipseArc { a, b, .. } => (*a, *b),
+                    Seg2::Nurbs(c) => c.ends(),
+                    Seg2::Spline(p) => (p[0], p[p.len() - 1]),
+                    Seg2::Circle { .. } | Seg2::Ellipse { .. } => return Err("A circle or an ellipse stands in a row of other lines".into()),
+                };
                 let from = match last { Some(p) => p, None => s.add_point(at(a)).map_err(no)? };
                 first.get_or_insert(from);
                 let to = match first.filter(|_| closes) { Some(p) => p, None => s.add_point(at(b)).map_err(no)? };
                 last = Some(to);
-                let e = match g { Seg2::Arc { center, ccw, .. } => if *ccw == same { s.arc(at(*center), from, to) } else { s.arc(at(*center), to, from) }, _ => s.line(from, to) }.map_err(no)?;
+                let free = |s: &mut Paper, c: &Nurbs<Point2>| { let c = c.map(at); let e = Exact::Spline { degree: c.degree, knots: c.knots, poles: c.poles, weights: c.weights }; s.free_piece(&e, from, to).map(|m| m.ents[0]) };
+                let e = match g {
+                    Seg2::Arc { center, ccw, .. } => if *ccw == same { s.arc(at(*center), from, to) } else { s.arc(at(*center), to, from) },
+                    Seg2::EllipseArc { center, u, v, .. } => { let (p, q) = if (u.cross(*v) > 0.0) == same { (from, to) } else { (to, from) }; s.ellipse_arc(at(*center), at(*center + *u), v.norm(), p, q).map(|m| m.ents[0]) }
+                    Seg2::Nurbs(c) => free(&mut s, c),
+                    Seg2::Spline(p) => free(&mut s, &kern_occt::through(&p.iter().map(|p| Vec3::new(p.x, p.y, 0.0)).collect::<Vec<_>>()).map_err(|e| e.message)?.map(|p| Point2::new(p.x, p.y))),
+                    _ => s.line(from, to),
+                }.map_err(no)?;
                 made.push(e);
                 if let Some(Entity::Line { a, b }) = s.entity(e) && let (Some(a), Some(b)) = (s.point(a), s.point(b)) {
                     let rule = if (a.y - b.y).abs() < 1e-9 { Some(ConKind::Level(Span::Line(e))) } else if (a.x - b.x).abs() < 1e-9 { Some(ConKind::Upright(Span::Line(e))) } else { None };
@@ -1050,15 +1063,23 @@ fn draw(list: &[Profile], f: &Frame, shift: Vec3) -> Say<Paper> {
             }
             for i in 0..made.len() {
                 let j = (i + 1) % made.len();
-                if i != j && smooth(&ring[i], &ring[j]) { s.tie(ConKind::Tangent(made[i], made[j])).map_err(no)?; }
+                if i != j && smooth(&ring[i], &ring[j]) {
+                    let tied = s.tie(ConKind::Tangent(made[i], made[j]));
+                    // free curves lie as they are given, with or without that rule
+                    if !free_side(&ring[i]) && !free_side(&ring[j]) { tied.map_err(no)?; }
+                }
             }
         }
     }
     Ok(s)
 }
+fn free_side(s: &Seg2) -> bool { matches!(s, Seg2::Spline(_) | Seg2::Nurbs(_) | Seg2::EllipseArc { .. }) }
 /// Whether one piece goes on into the next without a corner, and one of them is round.
 fn smooth(a: &Seg2, b: &Seg2) -> bool {
-    let way = |s: &Seg2, end: bool| match s { Seg2::Line { a, b } => Some(*b - *a), Seg2::Arc { a, b, center, ccw } => { let r = if end { *b } else { *a } - *center; Some(if *ccw { r.perp() } else { -r.perp() }) } _ => None };
+    let way = |s: &Seg2, end: bool| match s { Seg2::Line { a, b } => Some(*b - *a), Seg2::Arc { a, b, center, ccw } => { let r = if end { *b } else { *a } - *center; Some(if *ccw { r.perp() } else { -r.perp() }) }
+        Seg2::EllipseArc { a, b, center, u, v } => { let r = if end { *b } else { *a } - *center; Some(*v * (r.dot(*u) / u.norm2()) - *u * (r.dot(*v) / v.norm2())) }
+        Seg2::Nurbs(c) => Some(if end { let r = c.reversed(); r.poles[0] - r.ahead() } else { c.ahead() - c.poles[0] }),
+        _ => None };
     if matches!((a, b), (Seg2::Line { .. }, Seg2::Line { .. })) { return false; }
     matches!((way(a, true).and_then(|v| v.normalized()), way(b, false).and_then(|v| v.normalized())), (Some(p), Some(q)) if p.dist(q) < 1e-6)
 }

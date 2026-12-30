@@ -1,0 +1,2179 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Mon, 28 Dec 2026 12:03:43 +0000
+Subject: [PATCH 21/27] Read STEP files side by side, and each shape once
+
+---
+ Cargo.lock                      |    1 +
+ crates/occt-io/Cargo.toml       |    1 +
+ crates/occt-io/src/error.rs     |    3 +
+ crates/occt-io/src/lib.rs       |    3 +-
+ crates/occt-io/src/step_read.rs | 1171 ++++++++++++-------------------
+ crates/occt-io/src/step_text.rs |  530 ++++++++++++++
+ 6 files changed, 988 insertions(+), 721 deletions(-)
+ create mode 100644 crates/occt-io/src/step_text.rs
+
+diff --git a/Cargo.lock b/Cargo.lock
+index 0b14f57..cad1fd5 100644
+--- a/Cargo.lock
++++ b/Cargo.lock
+@@ -607,6 +607,7 @@ dependencies = [
+  "occt-gprop",
+  "occt-mesh",
+  "occt-offset",
++ "occt-parallel",
+  "occt-prim",
+  "occt-sewing",
+  "occt-shapeanalysis",
+diff --git a/crates/occt-io/Cargo.toml b/crates/occt-io/Cargo.toml
+index 59ea4b7..8098bdc 100644
+--- a/crates/occt-io/Cargo.toml
++++ b/crates/occt-io/Cargo.toml
+@@ -16,6 +16,7 @@ occt-sewing = { path = "../occt-sewing" }
+ occt-mesh = { path = "../occt-mesh" }
+ occt-gprop = { path = "../occt-gprop" }
+ occt-extrema = { path = "../occt-extrema" }
++occt-parallel = { path = "../occt-parallel" }
+ occt-shapeanalysis = { path = "../occt-shapeanalysis" }
+ occt-shapefix = { path = "../occt-shapefix" }
+ 
+diff --git a/crates/occt-io/src/error.rs b/crates/occt-io/src/error.rs
+index 83298db..3c39916 100644
+--- a/crates/occt-io/src/error.rs
++++ b/crates/occt-io/src/error.rs
+@@ -33,6 +33,8 @@ pub enum IoError {
+     GProp(String),
+     /// Error from `occt-extrema`.
+     Extrema(String),
++    /// The caller asked to stop.
++    Stopped,
+     /// Invalid UTF-8 encountered in a text format.
+     Utf8(String),
+ }
+@@ -52,6 +54,7 @@ impl fmt::Display for IoError {
+             IoError::Sewing(msg) => write!(f, "sewing error: {msg}"),
+             IoError::GProp(msg) => write!(f, "gprop error: {msg}"),
+             IoError::Extrema(msg) => write!(f, "extrema error: {msg}"),
++            IoError::Stopped => write!(f, "stopped"),
+             IoError::Utf8(msg) => write!(f, "utf8 error: {msg}"),
+         }
+     }
+diff --git a/crates/occt-io/src/lib.rs b/crates/occt-io/src/lib.rs
+index 03dab2d..ab34c1a 100644
+--- a/crates/occt-io/src/lib.rs
++++ b/crates/occt-io/src/lib.rs
+@@ -8,10 +8,11 @@
+ 
+ pub mod error;
+ pub mod step_read;
++mod step_text;
+ pub mod step_write;
+ pub mod stl;
+ 
+ pub use error::{IoError, Result};
+-pub use step_read::{read_step, StepImport};
++pub use step_read::{read_step, read_step_with, StepImport, StepLost, StepPiece, StepWatch};
+ pub use step_write::write_step;
+ pub use stl::{read_stl, stl_to_shape, write_stl_ascii, write_stl_binary, StlMesh, StlTriangle};
+diff --git a/crates/occt-io/src/step_read.rs b/crates/occt-io/src/step_read.rs
+index 360dc01..11734af 100644
+--- a/crates/occt-io/src/step_read.rs
++++ b/crates/occt-io/src/step_read.rs
+@@ -6,6 +6,8 @@
+ 
+ use std::collections::{HashMap, HashSet, VecDeque};
+ use std::f64::consts::PI;
++use std::panic::{catch_unwind, AssertUnwindSafe};
++use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering::Relaxed};
+ use std::sync::Arc;
+ 
+ use occt_brepbuilder::{MakeEdge, MakeFace, MakeSolid};
+@@ -30,6 +32,7 @@ use occt_topo::{
+ };
+ 
+ use crate::error::{IoError, Result};
++use crate::step_text::{parse, Entities, StepEntity, StepVal};
+ 
+ /// Result of importing a STEP AP214/AP242 file.
+ #[derive(Clone, Debug)]
+@@ -42,507 +45,38 @@ pub struct StepImport {
+     pub unit_scale_mm: f64,
+     /// Number of `#id = ...;` entity instances parsed from the `DATA;` section.
+     pub entity_count: usize,
++    /// Every solid and every surface, in the order of the file.
++    pub pieces: Vec<StepPiece>,
++    /// What is missing.
++    pub lost: Vec<StepLost>,
+     /// Non-fatal diagnostics encountered during import.
+     pub warnings: Vec<String>,
+ }
+ 
+-// ============================================================================
+-// Part-21 Lexer & AST
+-// ============================================================================
+-
++/// A solid or a surface of the file, where it stands.
+ #[derive(Clone, Debug)]
+-enum StepVal {
+-    Ref(u64),
+-    Int(i64),
+-    Real(f64),
+-    Str(String),
+-    Enum(String),
+-    List(Vec<StepVal>),
+-    Typed(String, Box<StepVal>),
+-    Null,
+-    Derived,
+-}
+-
+-impl StepVal {
+-    fn as_ref(&self) -> Option<u64> {
+-        match self {
+-            StepVal::Ref(id) => Some(*id),
+-            StepVal::Typed(_, inner) => StepVal::as_ref(inner),
+-            _ => None,
+-        }
+-    }
+-
+-    fn as_real(&self) -> Option<f64> {
+-        match self {
+-            StepVal::Real(r) => Some(*r),
+-            StepVal::Int(i) => Some(*i as f64),
+-            StepVal::Typed(_, inner) => inner.as_real(),
+-            _ => None,
+-        }
+-    }
+-
+-    fn as_int(&self) -> Option<i64> {
+-        match self {
+-            StepVal::Int(i) => Some(*i),
+-            StepVal::Typed(_, inner) => inner.as_int(),
+-            _ => None,
+-        }
+-    }
+-
+-    fn as_bool(&self) -> Option<bool> {
+-        match self {
+-            StepVal::Enum(s) if s == "T" => Some(true),
+-            StepVal::Enum(s) if s == "F" => Some(false),
+-            StepVal::Typed(_, inner) => inner.as_bool(),
+-            _ => None,
+-        }
+-    }
+-
+-    fn as_str(&self) -> Option<&str> {
+-        match self {
+-            StepVal::Str(s) => Some(s.as_str()),
+-            StepVal::Typed(_, inner) => inner.as_str(),
+-            _ => None,
+-        }
+-    }
+-
+-    fn as_enum(&self) -> Option<&str> {
+-        match self {
+-            StepVal::Enum(s) => Some(s.as_str()),
+-            StepVal::Typed(_, inner) => inner.as_enum(),
+-            _ => None,
+-        }
+-    }
+-
+-    fn as_list(&self) -> Option<&[StepVal]> {
+-        match self {
+-            StepVal::List(v) => Some(v.as_slice()),
+-            _ => None,
+-        }
+-    }
+-
+-    fn is_null(&self) -> bool {
+-        matches!(self, StepVal::Null)
+-    }
++pub struct StepPiece {
++    /// The entity it comes from. Pieces of the same entity are the same shape in several places.
++    pub id: u64,
++    /// The how manieth solid or surface model of the file it is, counting those that were lost and every place of one that
++    /// stands in several. A surface model may give several pieces.
++    pub nth: usize,
++    /// It is a solid; else a surface without a volume.
++    pub solid: bool,
++    pub shape: Shape,
+ }
+ 
++/// A solid or surface model that did not come over, or not all of it.
+ #[derive(Clone, Debug)]
+-enum StepEntity {
+-    Simple {
+-        name: String,
+-        args: Vec<StepVal>,
+-    },
+-    Complex(Vec<(String, Vec<StepVal>)>),
+-}
+-
+-impl StepEntity {
+-    fn simple_args(&self, expected: &str) -> Option<&[StepVal]> {
+-        match self {
+-            StepEntity::Simple { name, args } if name == expected => Some(args.as_slice()),
+-            _ => None,
+-        }
+-    }
+-
+-    fn component(&self, target: &str) -> Option<&[StepVal]> {
+-        match self {
+-            StepEntity::Simple { name, args } if name == target => Some(args.as_slice()),
+-            StepEntity::Complex(parts) => parts
+-                .iter()
+-                .find(|(n, _)| n == target)
+-                .map(|(_, a)| a.as_slice()),
+-            _ => None,
+-        }
+-    }
+-
+-    fn has_component(&self, target: &str) -> bool {
+-        self.component(target).is_some()
+-    }
+-
+-    fn primary_name(&self) -> &str {
+-        match self {
+-            StepEntity::Simple { name, .. } => name.as_str(),
+-            StepEntity::Complex(parts) => parts
+-                .first()
+-                .map(|(n, _)| n.as_str())
+-                .unwrap_or("COMPLEX"),
+-        }
+-    }
+-}
+-
+-#[derive(Clone, Debug, PartialEq)]
+-enum Tok {
+-    Hash(u64),
+-    Ident(String),
+-    Str(String),
+-    Enum(String),
+-    Int(i64),
+-    Real(f64),
+-    LParen,
+-    RParen,
+-    Comma,
+-    Semi,
+-    Eq,
+-    Dollar,
+-    Star,
+-}
+-
+-fn tokenize_data(src: &str) -> Result<Vec<Tok>> {
+-    let bytes = src.as_bytes();
+-    let n = bytes.len();
+-    let mut i = 0usize;
+-    let mut tokens = Vec::with_capacity(n / 4);
+-
+-    while i < n {
+-        let b = bytes[i];
+-        // Whitespace
+-        if b.is_ascii_whitespace() {
+-            i += 1;
+-            continue;
+-        }
+-        // Block comment /* ... */
+-        if b == b'/' && i + 1 < n && bytes[i + 1] == b'*' {
+-            i += 2;
+-            while i + 1 < n && !(bytes[i] == b'*' && bytes[i + 1] == b'/') {
+-                i += 1;
+-            }
+-            if i + 1 < n {
+-                i += 2;
+-            } else {
+-                i = n;
+-            }
+-            continue;
+-        }
+-        match b {
+-            b'(' => {
+-                tokens.push(Tok::LParen);
+-                i += 1;
+-            }
+-            b')' => {
+-                tokens.push(Tok::RParen);
+-                i += 1;
+-            }
+-            b',' => {
+-                tokens.push(Tok::Comma);
+-                i += 1;
+-            }
+-            b';' => {
+-                tokens.push(Tok::Semi);
+-                i += 1;
+-            }
+-            b'=' => {
+-                tokens.push(Tok::Eq);
+-                i += 1;
+-            }
+-            b'$' => {
+-                tokens.push(Tok::Dollar);
+-                i += 1;
+-            }
+-            b'*' => {
+-                tokens.push(Tok::Star);
+-                i += 1;
+-            }
+-            b'#' => {
+-                i += 1;
+-                let start = i;
+-                while i < n && bytes[i].is_ascii_digit() {
+-                    i += 1;
+-                }
+-                if start == i {
+-                    return Err(IoError::ParseError(format!(
+-                        "expected entity id after '#' at byte {start}"
+-                    )));
+-                }
+-                let id = src[start..i].parse::<u64>().map_err(|_| {
+-                    IoError::ParseError(format!("invalid entity id '{}'", &src[start..i]))
+-                })?;
+-                tokens.push(Tok::Hash(id));
+-            }
+-            b'\'' => {
+-                i += 1;
+-                let mut s = String::new();
+-                loop {
+-                    if i >= n {
+-                        return Err(IoError::ParseError("unterminated STEP string literal".into()));
+-                    }
+-                    if bytes[i] == b'\'' {
+-                        if i + 1 < n && bytes[i + 1] == b'\'' {
+-                            s.push('\'');
+-                            i += 2;
+-                        } else {
+-                            i += 1;
+-                            break;
+-                        }
+-                    } else {
+-                        let ch = src[i..].chars().next().unwrap();
+-                        s.push(ch);
+-                        i += ch.len_utf8();
+-                    }
+-                }
+-                tokens.push(Tok::Str(s));
+-            }
+-            b'.' => {
+-                // Could be an enum (.T., .MILLI.) or a real starting with '.' (.5)
+-                if i + 1 < n && (bytes[i + 1].is_ascii_alphabetic() || bytes[i + 1] == b'_') {
+-                    i += 1;
+-                    let start = i;
+-                    while i < n && bytes[i] != b'.' {
+-                        i += 1;
+-                    }
+-                    if i >= n {
+-                        return Err(IoError::ParseError("unterminated STEP enum literal".into()));
+-                    }
+-                    let e = src[start..i].to_ascii_uppercase();
+-                    i += 1;
+-                    tokens.push(Tok::Enum(e));
+-                } else {
+-                    let (tok, next_i) = lex_number(src, i)?;
+-                    tokens.push(tok);
+-                    i = next_i;
+-                }
+-            }
+-            b'+' | b'-' | b'0'..=b'9' => {
+-                let (tok, next_i) = lex_number(src, i)?;
+-                tokens.push(tok);
+-                i = next_i;
+-            }
+-            b'A'..=b'Z' | b'a'..=b'z' | b'_' => {
+-                let start = i;
+-                while i < n
+-                    && (bytes[i].is_ascii_alphanumeric() || bytes[i] == b'_' || bytes[i] == b'-')
+-                {
+-                    i += 1;
+-                }
+-                tokens.push(Tok::Ident(src[start..i].to_ascii_uppercase()));
+-            }
+-            _ => {
+-                return Err(IoError::ParseError(format!(
+-                    "unexpected character '{}' at byte {i}",
+-                    b as char
+-                )));
+-            }
+-        }
+-    }
+-    Ok(tokens)
+-}
+-
+-fn lex_number(src: &str, start: usize) -> Result<(Tok, usize)> {
+-    let bytes = src.as_bytes();
+-    let n = bytes.len();
+-    let mut i = start;
+-    let mut is_real = false;
+-
+-    if i < n && (bytes[i] == b'+' || bytes[i] == b'-') {
+-        i += 1;
+-    }
+-    while i < n && bytes[i].is_ascii_digit() {
+-        i += 1;
+-    }
+-    if i < n && bytes[i] == b'.' {
+-        is_real = true;
+-        i += 1;
+-        while i < n && bytes[i].is_ascii_digit() {
+-            i += 1;
+-        }
+-    }
+-    if i < n && (bytes[i] == b'E' || bytes[i] == b'e') {
+-        is_real = true;
+-        i += 1;
+-        if i < n && (bytes[i] == b'+' || bytes[i] == b'-') {
+-            i += 1;
+-        }
+-        while i < n && bytes[i].is_ascii_digit() {
+-            i += 1;
+-        }
+-    }
+-    let slice = &src[start..i];
+-    if is_real {
+-        let val = slice.parse::<f64>().map_err(|_| {
+-            IoError::ParseError(format!("invalid STEP real literal '{slice}'"))
+-        })?;
+-        Ok((Tok::Real(val), i))
+-    } else {
+-        let val = slice.parse::<i64>().map_err(|_| {
+-            IoError::ParseError(format!("invalid STEP integer literal '{slice}'"))
+-        })?;
+-        Ok((Tok::Int(val), i))
+-    }
+-}
+-
+-struct Parser<'a> {
+-    toks: &'a [Tok],
+-    pos: usize,
+-}
+-
+-impl<'a> Parser<'a> {
+-    fn peek(&self) -> Option<&'a Tok> {
+-        self.toks.get(self.pos)
+-    }
+-
+-    fn next(&mut self) -> Option<&'a Tok> {
+-        let t = self.toks.get(self.pos)?;
+-        self.pos += 1;
+-        Some(t)
+-    }
+-
+-    fn expect(&mut self, expected: &Tok) -> Result<()> {
+-        match self.next() {
+-            Some(t) if t == expected => Ok(()),
+-            other => Err(IoError::ParseError(format!(
+-                "expected {expected:?}, got {other:?}"
+-            ))),
+-        }
+-    }
+-
+-    fn parse_data_section(&mut self) -> Result<HashMap<u64, StepEntity>> {
+-        // Advance past HEADER; ... ENDSEC; to DATA; (if present).
+-        let mut found_data = false;
+-        while let Some(t) = self.peek() {
+-            if matches!(t, Tok::Ident(s) if s == "DATA") {
+-                self.next();
+-                // Optional parameters on DATA(...) in Part-21 ed.3
+-                if matches!(self.peek(), Some(Tok::LParen)) {
+-                    let _ = self.parse_val_list()?;
+-                }
+-                if matches!(self.peek(), Some(Tok::Semi)) {
+-                    self.next();
+-                }
+-                found_data = true;
+-                break;
+-            }
+-            if matches!(t, Tok::Hash(_)) {
+-                // Allow headerless DATA snippets
+-                found_data = true;
+-                break;
+-            }
+-            self.next();
+-        }
+-        if !found_data {
+-            return Err(IoError::InvalidFormat(
+-                "STEP file does not contain a DATA section".into(),
+-            ));
+-        }
+-
+-        let mut entities = HashMap::new();
+-        while let Some(t) = self.peek() {
+-            match t {
+-                Tok::Ident(s) if s == "ENDSEC" || s == "END-ISO-10303-21" => break,
+-                Tok::Hash(id) => {
+-                    let id = *id;
+-                    self.next();
+-                    self.expect(&Tok::Eq)?;
+-                    let ent = self.parse_entity()?;
+-                    self.expect(&Tok::Semi)?;
+-                    entities.insert(id, ent);
+-                }
+-                Tok::Semi => {
+-                    self.next();
+-                }
+-                other => {
+-                    return Err(IoError::ParseError(format!(
+-                        "unexpected token {other:?} in STEP DATA section"
+-                    )));
+-                }
+-            }
+-        }
+-        Ok(entities)
+-    }
+-
+-    fn parse_entity(&mut self) -> Result<StepEntity> {
+-        match self.peek() {
+-            Some(Tok::Ident(name)) => {
+-                let name = name.clone();
+-                self.next();
+-                let args = self.parse_val_list()?;
+-                Ok(StepEntity::Simple { name, args })
+-            }
+-            Some(Tok::LParen) => {
+-                self.next();
+-                let mut parts = Vec::new();
+-                while let Some(t) = self.peek() {
+-                    if matches!(t, Tok::RParen) {
+-                        self.next();
+-                        break;
+-                    }
+-                    let name = match self.next() {
+-                        Some(Tok::Ident(s)) => s.clone(),
+-                        other => {
+-                            return Err(IoError::ParseError(format!(
+-                                "expected entity name in complex entity, got {other:?}"
+-                            )));
+-                        }
+-                    };
+-                    let args = self.parse_val_list()?;
+-                    parts.push((name, args));
+-                }
+-                Ok(StepEntity::Complex(parts))
+-            }
+-            other => Err(IoError::ParseError(format!(
+-                "expected entity definition, got {other:?}"
+-            ))),
+-        }
+-    }
+-
+-    fn parse_val_list(&mut self) -> Result<Vec<StepVal>> {
+-        self.expect(&Tok::LParen)?;
+-        let mut vals = Vec::new();
+-        if matches!(self.peek(), Some(Tok::RParen)) {
+-            self.next();
+-            return Ok(vals);
+-        }
+-        loop {
+-            vals.push(self.parse_val()?);
+-            match self.peek() {
+-                Some(Tok::Comma) => {
+-                    self.next();
+-                }
+-                Some(Tok::RParen) => {
+-                    self.next();
+-                    break;
+-                }
+-                other => {
+-                    return Err(IoError::ParseError(format!(
+-                        "expected ',' or ')' in argument list, got {other:?}"
+-                    )));
+-                }
+-            }
+-        }
+-        Ok(vals)
+-    }
+-
+-    fn parse_val(&mut self) -> Result<StepVal> {
+-        match self.next() {
+-            Some(Tok::Hash(id)) => Ok(StepVal::Ref(*id)),
+-            Some(Tok::Int(i)) => Ok(StepVal::Int(*i)),
+-            Some(Tok::Real(r)) => Ok(StepVal::Real(*r)),
+-            Some(Tok::Str(s)) => Ok(StepVal::Str(s.clone())),
+-            Some(Tok::Enum(e)) => Ok(StepVal::Enum(e.clone())),
+-            Some(Tok::Dollar) => Ok(StepVal::Null),
+-            Some(Tok::Star) => Ok(StepVal::Derived),
+-            Some(Tok::LParen) => {
+-                self.pos -= 1;
+-                Ok(StepVal::List(self.parse_val_list()?))
+-            }
+-            Some(Tok::Ident(name)) => {
+-                let name = name.clone();
+-                if matches!(self.peek(), Some(Tok::LParen)) {
+-                    let mut list = self.parse_val_list()?;
+-                    let inner = if list.len() == 1 {
+-                        list.pop().unwrap()
+-                    } else {
+-                        StepVal::List(list)
+-                    };
+-                    Ok(StepVal::Typed(name, Box::new(inner)))
+-                } else {
+-                    Ok(StepVal::Enum(name))
+-                }
+-            }
+-            other => Err(IoError::ParseError(format!(
+-                "unexpected token {other:?} while parsing STEP value"
+-            ))),
+-        }
+-    }
++pub struct StepLost {
++    pub id: u64,
++    /// See [`StepPiece::nth`].
++    pub nth: usize,
++    /// So many of its faces are missing.
++    pub faces: usize,
++    /// Why nothing at all of it could be built.
++    pub why: Option<String>,
+ }
+-
+ // ============================================================================
+ // Unit Detection
+ // ============================================================================
+@@ -561,7 +95,7 @@ fn si_prefix_to_mm(prefix: Option<&str>) -> f64 {
+ }
+ 
+ /// The largest length uncertainty the file assigns (UNCERTAINTY_MEASURE_WITH_UNIT, in mm), or 0.
+-fn file_uncertainty_mm(entities: &HashMap<u64, StepEntity>) -> f64 {
++fn file_uncertainty_mm(entities: &Entities<'_>) -> f64 {
+     let mut u = 0.0f64;
+     for ent in entities.values() {
+         let Some(args) = ent.component("UNCERTAINTY_MEASURE_WITH_UNIT") else {
+@@ -582,7 +116,7 @@ fn file_uncertainty_mm(entities: &HashMap<u64, StepEntity>) -> f64 {
+     u
+ }
+ 
+-fn eval_length_unit_mm(entities: &HashMap<u64, StepEntity>, id: u64, depth: usize) -> Option<f64> {
++fn eval_length_unit_mm(entities: &Entities<'_>, id: u64, depth: usize) -> Option<f64> {
+     if depth > 8 {
+         return None;
+     }
+@@ -636,7 +170,7 @@ fn eval_length_unit_mm(entities: &HashMap<u64, StepEntity>, id: u64, depth: usiz
+     None
+ }
+ 
+-fn eval_angle_unit_rad(entities: &HashMap<u64, StepEntity>, id: u64) -> Option<f64> {
++fn eval_angle_unit_rad(entities: &Entities<'_>, id: u64) -> Option<f64> {
+     let ent = entities.get(&id)?;
+     if !ent.has_component("PLANE_ANGLE_UNIT") {
+         return None;
+@@ -667,7 +201,7 @@ fn eval_angle_unit_rad(entities: &HashMap<u64, StepEntity>, id: u64) -> Option<f
+     None
+ }
+ 
+-fn detect_units(entities: &HashMap<u64, StepEntity>) -> (f64, f64) {
++fn detect_units(entities: &Entities<'_>) -> (f64, f64) {
+     let mut len_mm: Option<f64> = None;
+     let mut ang_rad: Option<f64> = None;
+ 
+@@ -740,21 +274,22 @@ fn detect_units(entities: &HashMap<u64, StepEntity>) -> (f64, f64) {
+ // ============================================================================
+ 
+ struct StepContext<'a> {
+-    entities: &'a HashMap<u64, StepEntity>,
++    entities: &'a Entities<'a>,
+     scale: f64,
+     angle_scale: f64,
+     file_uncertainty: f64,
+     vertex_cache: HashMap<u64, Vertex>,
+     edge_cache: HashMap<u64, Edge>,
+     coords_cache: HashMap<u64, Vec<Pnt>>,
+-    zero_len_edges: HashSet<u64>,
+-    vertex_alias: HashMap<u64, u64>,
++    zero_len_edges: Arc<HashSet<u64>>,
++    vertex_alias: Arc<HashMap<u64, u64>>,
++    faces_lost: usize,
+     warnings: Vec<String>,
+ }
+ 
+ impl<'a> StepContext<'a> {
+     fn new(
+-        entities: &'a HashMap<u64, StepEntity>,
++        entities: &'a Entities<'a>,
+         scale: f64,
+         angle_scale: f64,
+         file_uncertainty: f64,
+@@ -767,8 +302,9 @@ impl<'a> StepContext<'a> {
+             vertex_cache: HashMap::new(),
+             edge_cache: HashMap::new(),
+             coords_cache: HashMap::new(),
+-            zero_len_edges: HashSet::new(),
+-            vertex_alias: HashMap::new(),
++            zero_len_edges: Arc::default(),
++            vertex_alias: Arc::default(),
++            faces_lost: 0,
+             warnings: Vec::new(),
+         };
+         ctx.precompute_zero_length_edges();
+@@ -828,7 +364,7 @@ impl<'a> StepContext<'a> {
+                 .and_then(|pid| self.point(pid).ok());
+             if let (Some(a), Some(b)) = (p1, p2) {
+                 if a.distance(&b) <= precision::confusion() {
+-                    self.zero_len_edges.insert(id);
++                    Arc::make_mut(&mut self.zero_len_edges).insert(id);
+                     if v1_id != v2_id {
+                         pairs.push((v1_id, v2_id));
+                     }
+@@ -840,12 +376,12 @@ impl<'a> StepContext<'a> {
+             let rb = self.resolve_vertex_id(b);
+             if ra != rb {
+                 let (lo, hi) = if ra < rb { (ra, rb) } else { (rb, ra) };
+-                self.vertex_alias.insert(hi, lo);
++                Arc::make_mut(&mut self.vertex_alias).insert(hi, lo);
+             }
+         }
+     }
+ 
+-    fn get(&self, id: u64) -> Result<&'a StepEntity> {
++    fn get(&self, id: u64) -> Result<&'a StepEntity<'a>> {
+         self.entities.get(&id).ok_or(IoError::MissingEntity(id))
+     }
+ 
+@@ -1128,7 +664,7 @@ impl<'a> StepContext<'a> {
+         param_val.ok_or_else(|| IoError::ParseError("TRIMMED_CURVE could not resolve trim parameter".into()))
+     }
+ 
+-    fn build_bspline_curve(&self, id: u64, ent: &StepEntity) -> Result<BSplineCurve> {
++    fn build_bspline_curve(&self, id: u64, ent: &StepEntity<'_>) -> Result<BSplineCurve> {
+         let (deg, poles_val, mults_opt, knots_opt, weights_opt) = match ent {
+             StepEntity::Simple { name, args } if name == "B_SPLINE_CURVE_WITH_KNOTS" => {
+                 // (name, degree, control_points_list, curve_form, closed_curve, self_intersect, knot_mults, knots, knot_spec)
+@@ -1144,7 +680,7 @@ impl<'a> StepContext<'a> {
+             }
+             StepEntity::Simple { name, args }
+                 if matches!(
+-                    name.as_str(),
++                    &**name,
+                     "BEZIER_CURVE" | "UNIFORM_CURVE" | "QUASI_UNIFORM_CURVE"
+                 ) =>
+             {
+@@ -1386,7 +922,7 @@ impl<'a> StepContext<'a> {
+         )))
+     }
+ 
+-    fn build_bspline_surface(&self, id: u64, ent: &StepEntity) -> Result<BSplineSurface> {
++    fn build_bspline_surface(&self, id: u64, ent: &StepEntity<'_>) -> Result<BSplineSurface> {
+         let (u_deg, v_deg, rows_val, um_opt, vm_opt, uk_opt, vk_opt, w_opt) = match ent {
+             StepEntity::Simple { name, args } if name == "B_SPLINE_SURFACE_WITH_KNOTS" => {
+                 // (name, u_deg, v_deg, poles_grid, form, u_closed, v_closed, self_int, u_mults, v_mults, u_knots, v_knots, knot_spec)
+@@ -1412,7 +948,7 @@ impl<'a> StepContext<'a> {
+             }
+             StepEntity::Simple { name, args }
+                 if matches!(
+-                    name.as_str(),
++                    &**name,
+                     "BEZIER_SURFACE" | "UNIFORM_SURFACE" | "QUASI_UNIFORM_SURFACE"
+                 ) =>
+             {
+@@ -2065,6 +1601,7 @@ impl<'a> StepContext<'a> {
+                     Builder.add(shell.as_shape(), face.as_shape())?;
+                 }
+                 Err(e) => {
++                    self.faces_lost += 1;
+                     self.warn(format!("skipped face #{fid} in shell #{id}: {e}"));
+                 }
+             }
+@@ -2091,8 +1628,12 @@ impl<'a> StepContext<'a> {
+             if let Some(voids) = args.get(2).and_then(StepVal::as_list) {
+                 for vv in voids {
+                     if let Some(vid) = vv.as_ref() {
+-                        if let Ok((vsh, _)) = self.build_shell(vid) {
+-                            shells.push(vsh);
++                        match self.build_shell(vid) {
++                            Ok((vsh, _)) => shells.push(vsh),
++                            Err(e) => {
++                                self.faces_lost += 1;
++                                self.warn(format!("skipped hollow #{vid} in solid #{id}: {e}"));
++                            }
+                         }
+                     }
+                 }
+@@ -2506,8 +2047,13 @@ impl<'a> StepContext<'a> {
+         let mut out = Vec::new();
+         for sv in sbsm_list {
+             if let Some(sid) = sv.as_ref() {
+-                let (sh, _) = self.build_shell(sid)?;
+-                out.push(sh.into_shape());
++                match self.build_shell(sid) {
++                    Ok((sh, _)) => out.push(sh.into_shape()),
++                    Err(e) => {
++                        self.faces_lost += 1;
++                        self.warn(format!("skipped shell #{sid} in surface model #{id}: {e}"));
++                    }
++                }
+             }
+         }
+         Ok(out)
+@@ -2550,7 +2096,7 @@ fn nb_v_checked(nb_v: usize) -> Result<usize> {
+ /// Construct knot and multiplicity vectors for implicit STEP B-spline subtypes
+ /// (`BEZIER_CURVE`/`BEZIER_SURFACE`, `UNIFORM_CURVE`/`UNIFORM_SURFACE`,
+ /// `QUASI_UNIFORM_CURVE`/`QUASI_UNIFORM_SURFACE`).
+-fn make_subtype_knots(n_poles: usize, deg: i32, ent: &StepEntity) -> (Vec<f64>, Vec<i32>) {
++fn make_subtype_knots(n_poles: usize, deg: i32, ent: &StepEntity<'_>) -> (Vec<f64>, Vec<i32>) {
+     let d = deg.max(1) as usize;
+     let is_bezier = ent.has_component("BEZIER_SURFACE") || ent.has_component("BEZIER_CURVE");
+     let is_uniform = ent.has_component("UNIFORM_SURFACE") || ent.has_component("UNIFORM_CURVE");
+@@ -2773,28 +2319,62 @@ fn unwrap_periodic_delta(delta: f64, period: f64) -> f64 {
+     d
+ }
+ 
+-/// Project a 3D point onto a surface, reusing a `ShapeAnalysisSurface` for non-elementary surfaces
+-/// and tracking from `prev_uv` when available.
+-fn project_point_on_surface_tracked(
+-    surf: &HSurface,
+-    sas: &mut Option<ShapeAnalysisSurface>,
+-    prev_uv: Option<Pnt2d>,
+-    p: &Pnt,
+-) -> Pnt2d {
+-    match &**surf {
+-        Surface::Plane(_)
+-        | Surface::Cylinder(_)
+-        | Surface::Cone(_)
+-        | Surface::Sphere(_)
+-        | Surface::Torus(_) => project_point_on_surface(surf, p),
+-        _ => {
+-            let s = sas.get_or_insert_with(|| ShapeAnalysisSurface::new(surf.clone()));
+-            if let Some(prev) = prev_uv {
+-                s.next_value_of_uv(prev, *p, precision::confusion(), 1e-4)
+-            } else {
+-                s.value_of_uv(*p, precision::confusion())
++/// Finds where points along a curve lie on a surface, each from where the one before it was.
++#[derive(Default)]
++struct Tracker {
++    sas: Option<ShapeAnalysisSurface>,
++    /// The surface has a sharp crease somewhere, where a search from the last point may stop.
++    creased: bool,
++    /// The farthest that a point lay from the surface since this was set to 0.
++    worst: f64,
++    /// How far the last point lay from the surface.
++    gap: f64,
++}
++
++impl Tracker {
++    /// `prev_uv` is where the last point was found.
++    fn find(&mut self, surf: &HSurface, prev_uv: Option<Pnt2d>, p: &Pnt) -> Pnt2d {
++        let uv = self.foot(surf, prev_uv, p);
++        self.worst = self.worst.max(self.gap);
++        uv
++    }
++
++    fn foot(&mut self, surf: &HSurface, prev_uv: Option<Pnt2d>, p: &Pnt) -> Pnt2d {
++        if matches!(
++            &**surf,
++            Surface::Plane(_) | Surface::Cylinder(_) | Surface::Cone(_) | Surface::Sphere(_) | Surface::Torus(_)
++        ) {
++            let uv = project_point_on_surface(surf, p);
++            self.gap = surf.d0(uv.x(), uv.y()).map_or(0.0, |q| q.distance(p));
++            return uv;
++        }
++        if self.sas.is_none() {
++            let s = ShapeAnalysisSurface::new(surf.clone());
++            let c0 = |c: Option<occt_geom::Shape>| c == Some(occt_geom::Shape::C0);
++            self.creased = matches!(&**surf, Surface::BSpline(_))
++                && (c0(s.adaptor3d().u_continuity().ok()) || c0(s.adaptor3d().v_continuity().ok()));
++            self.sas = Some(s);
++        }
++        let Some(s) = &mut self.sas else { return Pnt2d::new(0.0, 0.0) };
++        if let Some(prev) = prev_uv {
++            // Where the file is coarse, its curves run beside the surface. A foot that is no farther away than the last
++            // one is the foot; looking for a nearer one on lines all over the surface takes hundreds of times as long.
++            if !self.creased {
++                if let Some((_, uv)) = s.surface_newton(prev, *p, precision::confusion()) {
++                    let gap = p.distance(&s.value(uv.x(), uv.y()));
++                    if gap <= (1.5 * self.gap).max(1e-6) {
++                        self.gap = gap;
++                        return uv;
++                    }
++                }
+             }
++            let uv = s.next_value_of_uv(prev, *p, precision::confusion(), 1e-4);
++            self.gap = p.distance(&s.value(uv.x(), uv.y()));
++            return uv;
+         }
++        let uv = s.value_of_uv(*p, precision::confusion());
++        self.gap = p.distance(&s.value(uv.x(), uv.y()));
++        uv
+     }
+ }
+ 
+@@ -2803,6 +2383,7 @@ fn project_point_on_surface_tracked(
+ /// when the 3D edge is an iso-U, iso-V, or linear-UV curve.
+ fn try_analytic_iso_pcurve(
+     surf: &HSurface,
++    tracker: &mut Tracker,
+     c3d: &HCurve,
+     first: f64,
+     last: f64,
+@@ -2817,6 +2398,7 @@ fn try_analytic_iso_pcurve(
+         return None;
+     }
+     let samples = 9usize;
++    tracker.worst = 0.0;
+     let u_per = surf.is_u_periodic();
+     let v_per = surf.is_v_periodic();
+     let (uf, ul, vf, vl) = surf.bounds();
+@@ -2835,13 +2417,16 @@ fn try_analytic_iso_pcurve(
+     // and avoiding ambiguous coincident seam endpoints on non-periodic closed B-spline surfaces).
+     let mut ts = Vec::with_capacity(samples);
+     let mut uvs: Vec<Pnt2d> = Vec::with_capacity(samples);
+-    let mut sas: Option<ShapeAnalysisSurface> = None;
+     for k in 0..samples {
+         let frac = (k as f64 + 0.5) / (samples as f64);
+         let t = first + frac * dt;
+         let p = c3d.d0(t).ok()?;
+         let prev_opt = uvs.last().copied();
+-        let mut uv = project_point_on_surface_tracked(surf, &mut sas, prev_opt, &p);
++        let mut uv = tracker.find(surf, prev_opt, &p);
++        // Checked below on the line itself, which cannot come nearer.
++        if tracker.gap > 1.1e-5 {
++            return None;
++        }
+         if let Some(prev) = prev_opt {
+             if u_closed && u_span > 0.0 {
+                 let du = unwrap_periodic_delta(uv.x() - prev.x(), u_span);
+@@ -2986,6 +2571,7 @@ fn pcurve_max_error_3d(
+ /// geometrically closed-ends jumps (`u_closed` / `v_closed`).
+ fn project_same_parameter_pcurve(
+     surf: &HSurface,
++    tracker: &mut Tracker,
+     c3d: &HCurve,
+     first: f64,
+     last: f64,
+@@ -3015,16 +2601,16 @@ fn project_same_parameter_pcurve(
+         .map(|k| first + dt * (k as f64) / ((N_INIT - 1) as f64))
+         .collect();
+     let mut uvs = vec![Pnt2d::new(0.0, 0.0); N_INIT];
+-    let mut sas: Option<ShapeAnalysisSurface> = None;
+ 
+     // Project midpoint first (guaranteed interior, away from coincident seam endpoints and poles).
+     let mid = N_INIT / 2;
+     let p_mid = c3d.d0(params[mid]).ok()?;
+-    uvs[mid] = project_point_on_surface_tracked(surf, &mut sas, None, &p_mid);
++    tracker.worst = 0.0;
++    uvs[mid] = tracker.find(surf, None, &p_mid);
+ 
+-    let step_project = |sas: &mut Option<ShapeAnalysisSurface>, prev: Pnt2d, t: f64| -> Option<Pnt2d> {
++    let step_project = |tracker: &mut Tracker, prev: Pnt2d, t: f64| -> Option<Pnt2d> {
+         let p = c3d.d0(t).ok()?;
+-        let mut uv = project_point_on_surface_tracked(surf, sas, Some(prev), &p);
++        let mut uv = tracker.find(surf, Some(prev), &p);
+         if u_closed && u_span > 0.0 {
+             let du = unwrap_periodic_delta(uv.x() - prev.x(), u_span);
+             uv.set_x(prev.x() + du);
+@@ -3037,12 +2623,16 @@ fn project_same_parameter_pcurve(
+     };
+ 
+     for k in (mid + 1)..N_INIT {
+-        uvs[k] = step_project(&mut sas, uvs[k - 1], params[k])?;
++        uvs[k] = step_project(tracker, uvs[k - 1], params[k])?;
+     }
+     for k in (0..mid).rev() {
+-        uvs[k] = step_project(&mut sas, uvs[k + 1], params[k])?;
++        uvs[k] = step_project(tracker, uvs[k + 1], params[k])?;
+     }
+ 
++    // No curve on the surface comes nearer to the edge than the surface itself does.
++    let off = tracker.worst;
++    let near = if off > 1e-6 { 1.1 * off + 1e-6 } else { 1e-6 };
++
+     // Helper: not-a-knot cubic B-spline interpolation parameterized identically to `params`.
+     let build_interp = |params: &[f64], uvs: &[Pnt2d]| -> Option<HCurve2d> {
+         let n = params.len();
+@@ -3128,7 +2718,7 @@ fn project_same_parameter_pcurve(
+                             0.5 * (uvs[i].x() + uvs[i + 1].x()),
+                             0.5 * (uvs[i].y() + uvs[i + 1].y()),
+                         );
+-                        let uvm = project_point_on_surface_tracked(surf, &mut sas, Some(hint), &pm);
++                        let uvm = tracker.find(surf, Some(hint), &pm);
+                         next_params.push(tm);
+                         next_uvs.push(uvm);
+                         inserted += 1;
+@@ -3179,9 +2769,9 @@ fn project_same_parameter_pcurve(
+     let mut err = pcurve_max_error_3d(surf, c3d, &pc, first, last)?;
+ 
+     // Adaptive error-driven refinement if the interpolated pcurve still deviates from c3d on surf.
+-    if !is_spindle_torus && err > 1e-6 {
++    if !is_spindle_torus && err > near {
+         for _ in 0..8 {
+-            if params.len() >= MAX_SAMPLES || err <= 1e-6 {
++            if params.len() >= MAX_SAMPLES || err <= near {
+                 break;
+             }
+             let mut next_params = Vec::with_capacity(params.len() * 2);
+@@ -3202,13 +2792,13 @@ fn project_same_parameter_pcurve(
+                     Some(ps.distance(&p3))
+                 })()
+                 .unwrap_or(0.0);
+-                if span_err > 1e-6 {
++                if span_err > near {
+                     if let Ok(pm) = c3d.d0(tm) {
+                         let hint = Pnt2d::new(
+                             0.5 * (uvs[i].x() + uvs[i + 1].x()),
+                             0.5 * (uvs[i].y() + uvs[i + 1].y()),
+                         );
+-                        let uvm = project_point_on_surface_tracked(surf, &mut sas, Some(hint), &pm);
++                        let uvm = tracker.find(surf, Some(hint), &pm);
+                         next_params.push(tm);
+                         next_uvs.push(uvm);
+                         inserted += 1;
+@@ -3239,7 +2829,7 @@ fn project_same_parameter_pcurve(
+         }
+     }
+ 
+-    if err < 1e-3 {
++    if err < 1e-3 || err <= near && off < 0.05 {
+         Some((pc, err))
+     } else {
+         None
+@@ -3557,6 +3147,7 @@ fn build_wire_and_pcurves(
+     // (`v1 != v2`, turning vertex not at a U-singular pole) in a wire with >2 edges: it goes out
+     // and retracts along the SAME UV curve (stored as a closed pcurve pair `(pc, pc)` with zero
+     // period shift, rather than shifted by `2*PI`).
++    let mut tracker = Tracker::default();
+     let mut counts: HashMap<usize, usize> = HashMap::new();
+     for e in edges {
+         *counts.entry(e.tshape_addr()).or_insert(0) += 1;
+@@ -3576,8 +3167,7 @@ fn build_wire_and_pcurves(
+                 if !v1.is_null() && !v2.is_null() && !v1.is_same(v2.as_shape()) {
+                     let turn_is_singular = if !v_turn.is_null() && u_closed {
+                         let p_turn = bt::pnt(&v_turn);
+-                        let mut sas_tmp = None;
+-                        let uv_t = project_point_on_surface_tracked(surf, &mut sas_tmp, None, &p_turn);
++                        let uv_t = tracker.find(surf, None, &p_turn);
+                         is_u_singular(surf, uv_t.x(), uv_t.y(), sing_tol)
+                     } else {
+                         false
+@@ -3608,7 +3198,7 @@ fn build_wire_and_pcurves(
+                 let (c3d_opt, _, first, last) = bt::curve(&e_fwd);
+                 if let Some(c3d) = c3d_opt {
+                     if let Some(mut pc) =
+-                        try_analytic_iso_pcurve(surf, &c3d, first, last, u_closed, v_closed)
++                        try_analytic_iso_pcurve(surf, &mut tracker, &c3d, first, last, u_closed, v_closed)
+                     {
+                         let mid = pc.d0(0.5 * (first + last)).unwrap_or(Pnt2d::new(0.0, 0.0));
+                         // Normalize strictly outside [uf, ul] using floor() (not round() at 0.5,
+@@ -3633,6 +3223,29 @@ fn build_wire_and_pcurves(
+                         );
+                         let _ = Builder.range_face(&e_fwd, face_fwd, first, last);
+                     } else {
++                        // Where the edge runs beside the surface by more than its tolerance, no curve on the surface
++                        // can meet it, and the exact way below always ends in the second one.
++                        let cur_tol = bt::tolerance_edge(&e_fwd).max(precision::confusion());
++                        let mut fitted = None;
++                        if tracker.worst > cur_tol {
++                            fitted = project_same_parameter_pcurve(
++                                surf, &mut tracker, &c3d, first, last, u_closed, v_closed,
++                            );
++                            if let Some((pc, err)) = &fitted {
++                                if *err <= 1.2 * tracker.worst + 1e-6 {
++                                    let tol = cur_tol.max(err * 1.1 + 1e-7);
++                                    let _ = Builder.update_edge_pcurve_face(
++                                        &e_fwd,
++                                        Some(pc.clone()),
++                                        face_fwd,
++                                        tol,
++                                    );
++                                    let _ = Builder.range_face(&e_fwd, face_fwd, first, last);
++                                    sfe.fix_same_parameter_face(&e_fwd, face_fwd, 0.0);
++                                    continue;
++                                }
++                            }
++                        }
+                         sfe.fix_add_pcurve_face(&e_fwd, face_fwd, false, precision::confusion());
+                         let existing_err = {
+                             let (pc_opt, pf, pl, _) = bt::curve_on_surface(&e_fwd, face_fwd);
+@@ -3646,9 +3259,9 @@ fn build_wire_and_pcurves(
+                         };
+                         let cur_tol = bt::tolerance_edge(&e_fwd).max(precision::confusion());
+                         if existing_err.is_none_or(|err| err > cur_tol) {
+-                            if let Some((pc, err)) = project_same_parameter_pcurve(
+-                                surf, &c3d, first, last, u_closed, v_closed,
+-                            ) {
++                            if let Some((pc, err)) = fitted.or_else(|| project_same_parameter_pcurve(
++                                surf, &mut tracker, &c3d, first, last, u_closed, v_closed,
++                            )) {
+                                 if existing_err.is_none_or(|e0| err < e0) {
+                                     let tol = cur_tol.max(err * 1.1 + 1e-7);
+                                     let _ = Builder.update_edge_pcurve_face(
+@@ -3685,7 +3298,7 @@ fn build_wire_and_pcurves(
+             }
+             let (c3d_opt, _, first, last) = bt::curve(&e_fwd);
+             let Some(c3d) = c3d_opt else { continue };
+-            let base_pc = try_analytic_iso_pcurve(surf, &c3d, first, last, u_closed, v_closed)
++            let base_pc = try_analytic_iso_pcurve(surf, &mut tracker, &c3d, first, last, u_closed, v_closed)
+                 .or_else(|| {
+                     sfe.projector_mut()
+                         .init_surface(surf.clone(), precision::confusion());
+@@ -4946,7 +4559,7 @@ fn collect_representation_graph(ctx: &mut StepContext<'_>) -> RepGraph {
+     }
+ }
+ 
+-fn rep_has_direct_geom(entities: &HashMap<u64, StepEntity>, items: &[u64]) -> bool {
++fn rep_has_direct_geom(entities: &Entities<'_>, items: &[u64]) -> bool {
+     items.iter().any(|iid| {
+         entities.get(iid).is_some_and(|e| {
+             e.has_component("MANIFOLD_SOLID_BREP")
+@@ -4988,100 +4601,240 @@ fn extract_rep_rel_with_trsf(
+     Some((parent_rep, child_rep, trsf))
+ }
+ 
+-#[allow(clippy::too_many_arguments)]
++/// Something with a shape, where it stands in the whole.
++struct Stands {
++    id: u64,
++    at: Location,
++}
++
++/// Every solid and every surface model below `rep_id`, in the order of the file. Nothing is built yet.
+ fn traverse_rep(
+-    ctx: &mut StepContext<'_>,
++    entities: &Entities<'_>,
+     rep_id: u64,
+     loc: &Location,
+-    rep_items: &HashMap<u64, Vec<u64>>,
+-    rep_children: &HashMap<u64, Vec<RepEdge>>,
++    graph: &RepGraph,
+     visited: &mut HashSet<u64>,
+-    all_shapes: &mut Vec<Shape>,
+-    solids: &mut Vec<Shape>,
++    out: &mut Vec<Stands>,
+ ) {
+     if !visited.insert(rep_id) {
+         return;
+     }
++    for &id in graph.items.get(&rep_id).into_iter().flatten() {
++        if entities.get(&id).is_some_and(|e| is_solid(e) || e.has_component("SHELL_BASED_SURFACE_MODEL")) {
++            out.push(Stands { id, at: loc.clone() });
++        }
++    }
++    for edge in graph.children.get(&rep_id).into_iter().flatten() {
++        let child_loc = if edge.trsf.form() == occt_gp::TrsfForm::Identity {
++            loc.clone()
++        } else {
++            loc.multiplied(&Location::new(&edge.trsf))
++        };
++        traverse_rep(entities, edge.child_rep, &child_loc, graph, visited, out);
++    }
++    visited.remove(&rep_id);
++}
+ 
+-    if let Some(items) = rep_items.get(&rep_id) {
+-        for &iid in items {
+-            let Some(ent) = ctx.entities.get(&iid) else {
++fn is_solid(e: &StepEntity<'_>) -> bool {
++    ["MANIFOLD_SOLID_BREP", "BREP_WITH_VOIDS", "TESSELLATED_SOLID"].iter().any(|k| e.has_component(k))
++}
++
++// ============================================================================
++// Building every shape once, side by side
++// ============================================================================
++
++/// What the edges of a shape are made of, on the way from the shape to them.
++const ON_THE_WAY: [&str; 13] = [
++    "MANIFOLD_SOLID_BREP", "BREP_WITH_VOIDS", "SHELL_BASED_SURFACE_MODEL", "CLOSED_SHELL", "OPEN_SHELL",
++    "ORIENTED_CLOSED_SHELL", "ADVANCED_FACE", "FACE_SURFACE", "FACE_BOUND", "FACE_OUTER_BOUND", "EDGE_LOOP",
++    "ORIENTED_EDGE", "VERTEX_LOOP",
++];
++
++/// Shapes that share an edge or a corner have to be built one after the other, so that they share it here too. The groups
++/// come with their size, the largest first, and hold the places in `ids`.
++fn groups(ctx: &StepContext<'_>, ids: &[u64]) -> Vec<(usize, Vec<usize>)> {
++    fn top(of: &mut [usize], mut i: usize) -> usize {
++        while of[i] != i {
++            of[i] = of[of[i]];
++            i = of[i];
++        }
++        i
++    }
++    let mut of: Vec<usize> = (0..ids.len()).collect();
++    let mut size = vec![1usize; ids.len()];
++    let mut met: HashMap<u64, usize> = HashMap::new();
++    for (i, id) in ids.iter().enumerate() {
++        let (mut open, mut seen) = (vec![*id], HashSet::new());
++        while let Some(id) = open.pop() {
++            let Some(e) = ctx.entities.get(&id) else { continue };
++            let shared = e.has_component("EDGE_CURVE") || e.has_component("VERTEX_POINT");
++            if !shared && !ON_THE_WAY.contains(&e.primary_name()) || !seen.insert(id) {
+                 continue;
+-            };
+-            if ent.has_component("MANIFOLD_SOLID_BREP") || ent.has_component("BREP_WITH_VOIDS") {
+-                match ctx.build_solid(iid) {
+-                    Ok(mut s) => {
+-                        if !loc.is_identity() {
+-                            s.move_(loc);
+-                        }
+-                        solids.push(s.clone());
+-                        all_shapes.push(s);
+-                    }
+-                    Err(e) => ctx.warn(format!("failed to build solid #{iid}: {e}")),
+-                }
+-            } else if ent.has_component("TESSELLATED_SOLID") {
+-                match ctx.build_tessellated_solid(iid) {
+-                    Ok(mut s) => {
+-                        if !loc.is_identity() {
+-                            s.move_(loc);
+-                        }
+-                        solids.push(s.clone());
+-                        all_shapes.push(s);
+-                    }
+-                    Err(e) => ctx.warn(format!("failed to build tessellated solid #{iid}: {e}")),
+-                }
+-            } else if ent.has_component("SHELL_BASED_SURFACE_MODEL") {
+-                match ctx.build_surface_model(iid) {
+-                    Ok(shells) => {
+-                        for mut sh in shells {
+-                            if !loc.is_identity() {
+-                                sh.move_(loc);
+-                            }
+-                            all_shapes.push(sh);
+-                        }
+-                    }
+-                    Err(e) => ctx.warn(format!("failed to build surface model #{iid}: {e}")),
++            }
++            if shared {
++                let id = ctx.resolve_vertex_id(id);
++                if let Some(other) = met.insert(id, i) {
++                    let (a, b) = (top(&mut of, other), top(&mut of, i));
++                    of[a.max(b)] = a.min(b);
+                 }
+             }
++            let args = match e {
++                StepEntity::Simple { args, .. } => args.as_slice(),
++                StepEntity::Complex(_) => &[],
++            };
++            // Of an edge only its ends matter here, not its curve.
++            let args = if e.has_component("EDGE_CURVE") { args.get(1..3).unwrap_or(&[]) } else if shared { &[] } else { args };
++            args.iter().for_each(|a| a.each_ref(&mut |r| open.push(r)));
+         }
++        size[i] = seen.len();
+     }
++    let mut all: HashMap<usize, (usize, Vec<usize>)> = HashMap::new();
++    for i in 0..ids.len() {
++        let g = all.entry(top(&mut of, i)).or_default();
++        g.0 += size[i];
++        g.1.push(i);
++    }
++    let mut all: Vec<(usize, Vec<usize>)> = all.into_values().collect();
++    all.sort_unstable_by_key(|g| (std::cmp::Reverse(g.0), g.1[0]));
++    all
++}
+ 
+-    if let Some(children) = rep_children.get(&rep_id) {
+-        for edge in children {
+-            let child_loc = if edge.trsf.form() == occt_gp::TrsfForm::Identity {
+-                loc.clone()
+-            } else {
+-                loc.multiplied(&Location::new(&edge.trsf))
+-            };
+-            traverse_rep(
+-                ctx,
+-                edge.child_rep,
+-                &child_loc,
+-                rep_items,
+-                rep_children,
+-                visited,
+-                all_shapes,
+-                solids,
+-            );
++/// A shape where the file defines it, before it is put anywhere.
++#[derive(Default)]
++struct Raw {
++    shapes: Vec<Shape>,
++    solid: bool,
++    warnings: Vec<String>,
++    faces_lost: usize,
++    why: Option<String>,
++}
++
++impl StepContext<'_> {
++    /// Another one for the same file, with nothing built yet.
++    fn fresh(&self) -> Self {
++        Self {
++            entities: self.entities,
++            scale: self.scale,
++            angle_scale: self.angle_scale,
++            file_uncertainty: self.file_uncertainty,
++            vertex_cache: HashMap::new(),
++            edge_cache: HashMap::new(),
++            coords_cache: HashMap::new(),
++            zero_len_edges: self.zero_len_edges.clone(),
++            vertex_alias: self.vertex_alias.clone(),
++            faces_lost: 0,
++            warnings: Vec::new(),
+         }
+     }
+ 
+-    visited.remove(&rep_id);
++    fn raw(&mut self, id: u64) -> Raw {
++        let entities = self.entities;
++        let Some(ent) = entities.get(&id) else { return Raw::default() };
++        (self.faces_lost, self.warnings) = (0, Vec::new());
++        let solid = is_solid(ent);
++        let (what, made) = if ent.has_component("TESSELLATED_SOLID") {
++            ("tessellated solid", self.build_tessellated_solid(id).map(|s| vec![s]))
++        } else if solid {
++            ("solid", self.build_solid(id).map(|s| vec![s]))
++        } else {
++            ("surface model", self.build_surface_model(id))
++        };
++        let (shapes, why) = match made {
++            Ok(l) => (l, None),
++            Err(e) => {
++                self.warn(format!("failed to build {what} #{id}: {e}"));
++                (vec![], Some(e.to_string()))
++            }
++        };
++        shapes.iter().for_each(|s| self.loosen(s));
++        Raw { shapes, solid, warnings: std::mem::take(&mut self.warnings), faces_lost: self.faces_lost, why }
++    }
++
++    /// The file's global uncertainty is the precision its geometry was written to (STEP carries no
++    /// tolerance per vertex or edge): vertices and edges start from it, as OCCT's reader does, so
++    /// that two curves the writer knew to meet within it are read as meeting.
++    fn loosen(&self, shape: &Shape) {
++        let uncertainty = self.file_uncertainty;
++        if !(uncertainty > precision::confusion() && uncertainty < 1.0) {
++            return;
++        }
++        let mut vx = Explorer::find(shape, ShapeEnum::Vertex);
++        while vx.more() {
++            let v = Vertex::from_shape_unchecked(vx.current().clone());
++            vx.next();
++            if bt::tolerance_vertex(&v) < uncertainty {
++                let _ = Builder.update_vertex_tol(&v, uncertainty);
++            }
++        }
++        let mut ex = Explorer::find(shape, ShapeEnum::Edge);
++        while ex.more() {
++            let e = Edge::from_shape_unchecked(ex.current().clone());
++            ex.next();
++            if bt::tolerance_edge(&e) < uncertainty {
++                let _ = Builder.update_edge_tol(&e, uncertainty);
++            }
++        }
++    }
++}
++
++/// Builds every one of `ids` once, on all cores. A shape that breaks the kernel is lost alone.
++fn build_all(ctx: &StepContext<'_>, ids: &[u64], watch: &StepWatch<'_>) -> Result<Vec<Raw>> {
++    let mut all = groups(ctx, ids);
++    let (done, stopped) = (AtomicUsize::new(0), AtomicBool::new(false));
++    if !watch(0, ids.len()) {
++        return Err(IoError::Stopped);
++    }
++    let made = occt_parallel::map_mut(true, true, &mut all, &mut (), || (), |_, _, (_, group)| {
++        let mut own = ctx.fresh();
++        let mut out = Vec::with_capacity(group.len());
++        for &i in group.iter() {
++            if stopped.load(Relaxed) {
++                break;
++            }
++            let raw = catch_unwind(AssertUnwindSafe(|| own.raw(ids[i]))).unwrap_or_else(|_| {
++                // What was half made may be left over.
++                own = ctx.fresh();
++                let why = "it breaks the reader".to_string();
++                Raw { solid: ctx.entities.get(&ids[i]).is_some_and(is_solid), warnings: vec![format!("failed to build #{}: {why}", ids[i])], why: Some(why), ..Raw::default() }
++            });
++            out.push((i, raw));
++            if !watch(done.fetch_add(1, Relaxed) + 1, ids.len()) {
++                stopped.store(true, Relaxed);
++            }
++        }
++        out
++    });
++    if stopped.load(Relaxed) {
++        return Err(IoError::Stopped);
++    }
++    let mut out: Vec<Raw> = (0..ids.len()).map(|_| Raw::default()).collect();
++    made.into_iter().flatten().for_each(|(i, r)| out[i] = r);
++    Ok(out)
+ }
+ 
+ // ============================================================================
+ // Public Entry Point
+ // ============================================================================
+ 
++/// Hears how many shapes are built, and of how many, from any thread. `false` stops the reading.
++pub type StepWatch<'a> = dyn Fn(usize, usize) -> bool + Sync + 'a;
++
+ /// Read an ISO 10303-21 STEP AP214/AP242 file from raw bytes and reconstruct its B-Rep `Shape`.
+ ///
+ /// Automatically detects length units (`SI_UNIT` / `CONVERSION_BASED_UNIT` such as inches) and
+ /// scales all imported geometry into millimeters.
++///
++/// A shape that stands in an assembly many times is built once: its copies share their faces and differ in their
++/// locations. Different shapes are built side by side on all cores; the result does not depend on how many there are.
+ pub fn read_step(bytes: &[u8]) -> Result<StepImport> {
++    read_step_with(bytes, &|_, _| true)
++}
++
++/// [`read_step`] for large files: `watch` hears how far it is and may stop it.
++pub fn read_step_with(bytes: &[u8], watch: &StepWatch<'_>) -> Result<StepImport> {
+     let text = std::str::from_utf8(bytes)?;
+-    let toks = tokenize_data(text)?;
+-    let mut parser = Parser { toks: &toks, pos: 0 };
+-    let entities = parser.parse_data_section()?;
++    let mut warnings = Vec::new();
++    let entities = parse(text, &mut warnings)?;
+     let entity_count = entities.len();
+ 
+     if entities.is_empty() {
+@@ -5091,144 +4844,122 @@ pub fn read_step(bytes: &[u8]) -> Result<StepImport> {
+     let (unit_scale_mm, angle_scale_rad) = detect_units(&entities);
+     let uncertainty = file_uncertainty_mm(&entities);
+     let mut ctx = StepContext::new(&entities, unit_scale_mm, angle_scale_rad, uncertainty);
++    let graph = collect_representation_graph(&mut ctx);
++    warnings.append(&mut ctx.warnings);
+ 
+-    let RepGraph {
+-        items: rep_items,
+-        children: rep_children,
+-        is_child,
+-    } = collect_representation_graph(&mut ctx);
+-
+-    let mut all_shapes: Vec<Shape> = Vec::new();
+-    let mut solids: Vec<Shape> = Vec::new();
+-
+-    if !rep_items.is_empty() {
+-        let mut root_reps: Vec<u64> = rep_items
+-            .keys()
+-            .copied()
+-            .filter(|id| !is_child.contains(id))
+-            .collect();
++    let mut stands: Vec<Stands> = Vec::new();
++    if !graph.items.is_empty() {
++        let mut root_reps: Vec<u64> = graph.items.keys().copied().filter(|id| !graph.is_child.contains(id)).collect();
+         root_reps.sort_unstable();
+ 
+         // Fallback if cyclic or all reps were marked as children
+         if root_reps.is_empty() {
+-            root_reps = rep_items.keys().copied().collect();
++            root_reps = graph.items.keys().copied().collect();
+             root_reps.sort_unstable();
+         }
+ 
+         let mut visited = HashSet::new();
+-        let identity = Location::default();
+         for rid in root_reps {
+-            traverse_rep(
+-                &mut ctx,
+-                rid,
+-                &identity,
+-                &rep_items,
+-                &rep_children,
+-                &mut visited,
+-                &mut all_shapes,
+-                &mut solids,
+-            );
++            traverse_rep(&entities, rid, &Location::default(), &graph, &mut visited, &mut stands);
++        }
++    }
++
++    let (mut pieces, mut lost) = (Vec::new(), Vec::new());
++    let mut place = |stands: Vec<Stands>, warnings: &mut Vec<String>| -> Result<()> {
++        let mut at: HashMap<u64, usize> = HashMap::new();
++        let mut ids: Vec<u64> = Vec::new();
++        for s in &stands {
++            at.entry(s.id).or_insert_with(|| {
++                ids.push(s.id);
++                ids.len() - 1
++            });
++        }
++        let mut made = build_all(&ctx, &ids, watch)?;
++        made.iter_mut().for_each(|r| warnings.append(&mut r.warnings));
++        for (nth, s) in stands.into_iter().enumerate() {
++            let raw = &made[at[&s.id]];
++            if raw.why.is_some() || raw.faces_lost > 0 {
++                lost.push(StepLost { id: s.id, nth, faces: raw.faces_lost, why: raw.why.clone() });
++            }
++            for shape in &raw.shapes {
++                let mut shape = shape.clone();
++                if !s.at.is_identity() {
++                    shape.move_(&s.at);
++                }
++                pieces.push(StepPiece { id: s.id, nth, solid: raw.solid, shape });
++            }
+         }
+-    }
++        Ok(())
++    };
++    place(stands, &mut warnings)?;
+ 
+     // Fallback for minimal STEP snippets without SHAPE_REPRESENTATION wrappers:
+     // directly import all MANIFOLD_SOLID_BREP, BREP_WITH_VOIDS, SHELL_BASED_SURFACE_MODEL, or standalone shells.
+-    if all_shapes.is_empty() {
++    if pieces.is_empty() {
+         let mut ids: Vec<u64> = entities.keys().copied().collect();
+         ids.sort_unstable();
+-        let mut used_shells: HashSet<u64> = HashSet::new();
+-        for &id in &ids {
+-            let ent = &entities[&id];
+-            if ent.has_component("MANIFOLD_SOLID_BREP") || ent.has_component("BREP_WITH_VOIDS") {
+-                if let Some(sid) = ent
+-                    .component("MANIFOLD_SOLID_BREP")
+-                    .or_else(|| ent.component("BREP_WITH_VOIDS"))
+-                    .and_then(|a| a.get(1))
+-                    .and_then(StepVal::as_ref)
+-                {
+-                    used_shells.insert(sid);
+-                }
+-                match ctx.build_solid(id) {
+-                    Ok(s) => {
+-                        solids.push(s.clone());
+-                        all_shapes.push(s);
+-                    }
+-                    Err(e) => ctx.warn(format!("failed to build solid #{id}: {e}")),
+-                }
+-            } else if ent.has_component("TESSELLATED_SOLID") {
+-                match ctx.build_tessellated_solid(id) {
+-                    Ok(s) => {
+-                        solids.push(s.clone());
+-                        all_shapes.push(s);
+-                    }
+-                    Err(e) => ctx.warn(format!("failed to build tessellated solid #{id}: {e}")),
+-                }
+-            } else if ent.has_component("SHELL_BASED_SURFACE_MODEL") {
+-                match ctx.build_surface_model(id) {
+-                    Ok(shs) => all_shapes.extend(shs),
+-                    Err(e) => ctx.warn(format!("failed to build surface model #{id}: {e}")),
++        let mut place = |stands: Vec<Stands>, warnings: &mut Vec<String>| -> Result<()> {
++            let ids: Vec<u64> = stands.iter().map(|s| s.id).collect();
++            for (nth, mut raw) in build_all(&ctx, &ids, watch)?.into_iter().enumerate() {
++                let id = ids[nth];
++                warnings.append(&mut raw.warnings);
++                if (raw.why.is_some() || raw.faces_lost > 0) && !lost.iter().any(|l: &StepLost| l.id == id) {
++                    lost.push(StepLost { id, nth, faces: raw.faces_lost, why: raw.why });
+                 }
++                pieces.extend(raw.shapes.into_iter().map(|shape| StepPiece { id, nth, solid: raw.solid, shape }));
+             }
+-        }
+-        if all_shapes.is_empty() {
+-            for &id in &ids {
+-                if used_shells.contains(&id) {
+-                    continue;
+-                }
+-                let ent = &entities[&id];
+-                if ent.has_component("CLOSED_SHELL") || ent.has_component("OPEN_SHELL") {
+-                    match ctx.build_shell(id) {
+-                        Ok((sh, _)) => all_shapes.push(sh.into_shape()),
+-                        Err(e) => ctx.warn(format!("failed to build shell #{id}: {e}")),
++            Ok(())
++        };
++        let loose = ids.iter().filter(|id| is_solid(&entities[id]) || entities[id].has_component("SHELL_BASED_SURFACE_MODEL"));
++        place(loose.map(|&id| Stands { id, at: Location::default() }).collect(), &mut warnings)?;
++    }
++    if pieces.is_empty() {
++        let mut ids: Vec<u64> = entities.keys().copied().collect();
++        ids.sort_unstable();
++        let used: HashSet<u64> = ids
++            .iter()
++            .filter_map(|id| entities[id].component("MANIFOLD_SOLID_BREP").or_else(|| entities[id].component("BREP_WITH_VOIDS")))
++            .filter_map(|a| a.get(1).and_then(StepVal::as_ref))
++            .collect();
++        for &id in ids.iter().filter(|id| !used.contains(id)) {
++            let ent = &entities[&id];
++            if ent.has_component("CLOSED_SHELL") || ent.has_component("OPEN_SHELL") {
++                match ctx.build_shell(id) {
++                    Ok((sh, _)) => {
++                        let shape = sh.into_shape();
++                        ctx.loosen(&shape);
++                        pieces.push(StepPiece { id, nth: pieces.len(), solid: false, shape });
+                     }
++                    Err(e) => ctx.warn(format!("failed to build shell #{id}: {e}")),
+                 }
+             }
+         }
++        warnings.append(&mut ctx.warnings);
+     }
+ 
+-    if all_shapes.is_empty() {
++    if pieces.is_empty() {
+         return Err(IoError::EmptyShape(
+             "no solids or shells could be reconstructed from STEP file",
+         ));
+     }
+ 
+-    let shape = if all_shapes.len() == 1 {
+-        all_shapes.pop().unwrap()
++    let shape = if let [one] = &pieces[..] {
++        one.shape.clone()
+     } else {
+         let comp = Builder.make_compound();
+-        for s in &all_shapes {
+-            Builder.add(comp.as_shape(), s)?;
++        for p in &pieces {
++            Builder.add(comp.as_shape(), &p.shape)?;
+         }
+         comp.into_shape()
+     };
+ 
+-    // The file's global uncertainty is the precision its geometry was written to (STEP carries no
+-    // tolerance per vertex or edge): vertices and edges start from it, as OCCT's reader does, so
+-    // that two curves the writer knew to meet within it are read as meeting.
+-    if uncertainty > precision::confusion() && uncertainty < 1.0 {
+-        let mut vx = Explorer::find(&shape, ShapeEnum::Vertex);
+-        while vx.more() {
+-            let v = Vertex::from_shape_unchecked(vx.current().clone());
+-            vx.next();
+-            if bt::tolerance_vertex(&v) < uncertainty {
+-                let _ = Builder.update_vertex_tol(&v, uncertainty);
+-            }
+-        }
+-        let mut ex = Explorer::find(&shape, ShapeEnum::Edge);
+-        while ex.more() {
+-            let e = Edge::from_shape_unchecked(ex.current().clone());
+-            ex.next();
+-            if bt::tolerance_edge(&e) < uncertainty {
+-                let _ = Builder.update_edge_tol(&e, uncertainty);
+-            }
+-        }
+-    }
+-
+     Ok(StepImport {
+         shape,
+-        solids,
++        solids: pieces.iter().filter(|p| p.solid).map(|p| p.shape.clone()).collect(),
++        pieces,
++        lost,
+         unit_scale_mm,
+         entity_count,
+-        warnings: ctx.warnings,
++        warnings,
+     })
+ }
+diff --git a/crates/occt-io/src/step_text.rs b/crates/occt-io/src/step_text.rs
+new file mode 100644
+index 0000000..0117dc0
+--- /dev/null
++++ b/crates/occt-io/src/step_text.rs
+@@ -0,0 +1,530 @@
++// SPDX-License-Identifier: LGPL-2.1-only WITH OCCT-exception-1.0
++//
++// Pure-Rust CAD file I/O (STEP AP214/AP242 and STL) for occt-rs.
++
++//! The text of an ISO 10303-21 file as entities.
++//!
++//! The text is first cut into statements, which is quick, and the statements are then parsed side by side. Names and strings
++//! are borrowed from the text.
++
++use std::borrow::Cow;
++use std::collections::HashMap;
++use std::hash::{BuildHasherDefault, Hasher};
++
++use crate::error::{IoError, Result};
++
++/// The value of an argument.
++#[derive(Clone, Debug)]
++pub(crate) enum StepVal<'a> {
++    Ref(u64),
++    Int(i64),
++    Real(f64),
++    Str(Cow<'a, str>),
++    Enum(Cow<'a, str>),
++    List(Vec<StepVal<'a>>),
++    Typed(Cow<'a, str>, Box<StepVal<'a>>),
++    Null,
++    Derived,
++}
++
++impl<'a> StepVal<'a> {
++    pub(crate) fn as_ref(&self) -> Option<u64> {
++        match self {
++            StepVal::Ref(id) => Some(*id),
++            StepVal::Typed(_, inner) => StepVal::as_ref(inner),
++            _ => None,
++        }
++    }
++
++    pub(crate) fn as_real(&self) -> Option<f64> {
++        match self {
++            StepVal::Real(r) => Some(*r),
++            StepVal::Int(i) => Some(*i as f64),
++            StepVal::Typed(_, inner) => inner.as_real(),
++            _ => None,
++        }
++    }
++
++    pub(crate) fn as_int(&self) -> Option<i64> {
++        match self {
++            StepVal::Int(i) => Some(*i),
++            StepVal::Typed(_, inner) => inner.as_int(),
++            _ => None,
++        }
++    }
++
++    pub(crate) fn as_bool(&self) -> Option<bool> {
++        match self {
++            StepVal::Enum(s) if s == "T" => Some(true),
++            StepVal::Enum(s) if s == "F" => Some(false),
++            StepVal::Typed(_, inner) => inner.as_bool(),
++            _ => None,
++        }
++    }
++
++    pub(crate) fn as_str(&self) -> Option<&str> {
++        match self {
++            StepVal::Str(s) => Some(s),
++            StepVal::Typed(_, inner) => inner.as_str(),
++            _ => None,
++        }
++    }
++
++    pub(crate) fn as_enum(&self) -> Option<&str> {
++        match self {
++            StepVal::Enum(s) => Some(s),
++            StepVal::Typed(_, inner) => inner.as_enum(),
++            _ => None,
++        }
++    }
++
++    pub(crate) fn as_list(&self) -> Option<&[StepVal<'a>]> {
++        match self {
++            StepVal::List(v) => Some(v.as_slice()),
++            _ => None,
++        }
++    }
++
++    pub(crate) fn is_null(&self) -> bool {
++        matches!(self, StepVal::Null)
++    }
++
++    /// Calls `f` for every entity that this value refers to.
++    pub(crate) fn each_ref(&self, f: &mut impl FnMut(u64)) {
++        match self {
++            StepVal::Ref(id) => f(*id),
++            StepVal::Typed(_, inner) => inner.each_ref(f),
++            StepVal::List(v) => v.iter().for_each(|v| v.each_ref(f)),
++            _ => {}
++        }
++    }
++}
++
++#[derive(Clone, Debug)]
++pub(crate) enum StepEntity<'a> {
++    Simple {
++        name: Cow<'a, str>,
++        args: Vec<StepVal<'a>>,
++    },
++    Complex(Vec<(Cow<'a, str>, Vec<StepVal<'a>>)>),
++}
++
++impl<'a> StepEntity<'a> {
++    pub(crate) fn simple_args(&self, expected: &str) -> Option<&[StepVal<'a>]> {
++        match self {
++            StepEntity::Simple { name, args } if name == expected => Some(args.as_slice()),
++            _ => None,
++        }
++    }
++
++    pub(crate) fn component(&self, target: &str) -> Option<&[StepVal<'a>]> {
++        match self {
++            StepEntity::Simple { name, args } if name == target => Some(args.as_slice()),
++            StepEntity::Complex(parts) => parts
++                .iter()
++                .find(|(n, _)| n == target)
++                .map(|(_, a)| a.as_slice()),
++            _ => None,
++        }
++    }
++
++    pub(crate) fn has_component(&self, target: &str) -> bool {
++        self.component(target).is_some()
++    }
++
++    pub(crate) fn primary_name(&self) -> &str {
++        match self {
++            StepEntity::Simple { name, .. } => name,
++            StepEntity::Complex(parts) => parts.first().map(|(n, _)| &**n).unwrap_or("COMPLEX"),
++        }
++    }
++}
++
++/// Numbers of entities are spread well by one multiplication.
++#[derive(Default)]
++pub(crate) struct IdHasher(u64);
++impl Hasher for IdHasher {
++    fn finish(&self) -> u64 {
++        self.0
++    }
++    fn write(&mut self, bytes: &[u8]) {
++        for b in bytes {
++            self.write_u64(u64::from(*b));
++        }
++    }
++    fn write_u64(&mut self, v: u64) {
++        self.0 = (self.0 ^ v).wrapping_mul(0x9e37_79b9_7f4a_7c15).rotate_left(26);
++    }
++}
++
++/// The entities of the `DATA` section by their numbers.
++#[derive(Default)]
++pub(crate) struct Entities<'a> {
++    list: Vec<(u64, StepEntity<'a>)>,
++    at: HashMap<u64, u32, BuildHasherDefault<IdHasher>>,
++}
++
++impl<'a> Entities<'a> {
++    pub(crate) fn get(&self, id: &u64) -> Option<&StepEntity<'a>> {
++        self.at.get(id).map(|i| &self.list[*i as usize].1)
++    }
++    pub(crate) fn contains_key(&self, id: &u64) -> bool {
++        self.at.contains_key(id)
++    }
++    pub(crate) fn keys(&self) -> impl Iterator<Item = &u64> {
++        self.list.iter().map(|e| &e.0)
++    }
++    pub(crate) fn values(&self) -> impl Iterator<Item = &StepEntity<'a>> {
++        self.list.iter().map(|e| &e.1)
++    }
++    pub(crate) fn len(&self) -> usize {
++        self.list.len()
++    }
++    pub(crate) fn is_empty(&self) -> bool {
++        self.list.is_empty()
++    }
++    /// The later one of two with the same number counts.
++    fn put(&mut self, id: u64, e: StepEntity<'a>) {
++        match self.at.entry(id) {
++            std::collections::hash_map::Entry::Occupied(o) => self.list[*o.get() as usize].1 = e,
++            std::collections::hash_map::Entry::Vacant(v) => {
++                v.insert(self.list.len() as u32);
++                self.list.push((id, e));
++            }
++        }
++    }
++}
++
++impl<'a> std::ops::Index<&u64> for Entities<'a> {
++    type Output = StepEntity<'a>;
++    fn index(&self, id: &u64) -> &StepEntity<'a> {
++        self.get(id).expect("an entity of the file")
++    }
++}
++
++/// The next place that is not white space and in no comment.
++fn skip(b: &[u8], mut i: usize) -> usize {
++    loop {
++        while i < b.len() && b[i].is_ascii_whitespace() {
++            i += 1;
++        }
++        if b[i..].starts_with(b"/*") {
++            i += 2;
++            while i < b.len() && !b[i..].starts_with(b"*/") {
++                i += 1;
++            }
++            i = (i + 2).min(b.len());
++            continue;
++        }
++        return i;
++    }
++}
++
++/// Where the next statement begins and where its `;` stands. The end of the text if it has none.
++fn statement(b: &[u8], from: usize) -> (usize, usize) {
++    let from = skip(b, from);
++    let mut i = from;
++    while i < b.len() {
++        match b[i] {
++            b';' => break,
++            // A quote inside a string is written twice, which reads as two strings here.
++            b'\'' => {
++                i += 1;
++                while i < b.len() && b[i] != b'\'' {
++                    i += 1;
++                }
++            }
++            b'/' if b[i..].starts_with(b"/*") => {
++                i = skip(b, i);
++                continue;
++            }
++            _ => {}
++        }
++        i += 1;
++    }
++    (from, i.min(b.len()))
++}
++
++fn begins(b: &[u8], word: &[u8]) -> bool {
++    b.len() >= word.len()
++        && b[..word.len()].eq_ignore_ascii_case(word)
++        && b.get(word.len()).is_none_or(|c| !c.is_ascii_alphanumeric() && *c != b'_')
++}
++
++/// Every entity of the `DATA` section. What is not understood is left out and told in `alas`: one broken line does not
++/// make the others worthless.
++pub(crate) fn parse<'a>(text: &'a str, alas: &mut Vec<String>) -> Result<Entities<'a>> {
++    let b = text.as_bytes();
++    // Past the header; text without one may begin with an entity.
++    let mut at = 0;
++    loop {
++        let (from, end) = statement(b, at);
++        if from >= b.len() {
++            return Err(IoError::InvalidFormat("STEP file does not contain a DATA section".into()));
++        }
++        if b[from] == b'#' {
++            at = from;
++            break;
++        }
++        at = end + 1;
++        if begins(&b[from..end], b"DATA") {
++            break;
++        }
++    }
++    let mut row: Vec<(usize, usize)> = Vec::with_capacity(b.len() / 60);
++    loop {
++        let (from, end) = statement(b, at);
++        if from >= b.len() || begins(&b[from..end], b"ENDSEC") || begins(&b[from..end], b"END-ISO-10303-21") {
++            break;
++        }
++        if end >= b.len() {
++            alas.push("the file ends in the middle of a line: it may not be complete".into());
++            break;
++        }
++        if end > from {
++            row.push((from, end));
++        }
++        at = end + 1;
++    }
++    let mut parts: Vec<&[(usize, usize)]> = row.chunks(4096).collect();
++    let read = occt_parallel::map_mut(true, true, &mut parts, &mut (), || (), |_, _, l| {
++        l.iter().map(|&(from, end)| Reader { text: &text[..end], at: from }.entity()).collect::<Vec<_>>()
++    });
++    let mut out = Entities { list: Vec::with_capacity(row.len()), at: HashMap::with_capacity_and_hasher(row.len(), Default::default()) };
++    let mut bad = 0;
++    for e in read.into_iter().flatten() {
++        match e {
++            Ok((id, e)) => out.put(id, e),
++            Err(e) => {
++                bad += 1;
++                if bad <= 20 {
++                    alas.push(format!("skipped a line: {e}"));
++                }
++            }
++        }
++    }
++    if bad > 20 {
++        alas.push(format!("skipped {} more lines", bad - 20));
++    }
++    Ok(out)
++}
++
++/// Reads one statement.
++struct Reader<'a> {
++    text: &'a str,
++    at: usize,
++}
++
++impl<'a> Reader<'a> {
++    fn peek(&mut self) -> Option<u8> {
++        self.at = skip(self.text.as_bytes(), self.at);
++        self.text.as_bytes().get(self.at).copied()
++    }
++    fn bad<T>(&self, what: &str) -> Result<T> {
++        Err(IoError::ParseError(format!("expected {what} at byte {}", self.at)))
++    }
++    fn expect(&mut self, c: u8) -> Result<()> {
++        if self.peek() == Some(c) {
++            self.at += 1;
++            return Ok(());
++        }
++        self.bad(&format!("'{}'", c as char))
++    }
++    /// What lies ahead as long as `f` says so.
++    fn run(&mut self, f: impl Fn(u8) -> bool) -> &'a str {
++        let from = self.at;
++        let b = self.text.as_bytes();
++        while self.at < b.len() && f(b[self.at]) {
++            self.at += 1;
++        }
++        &self.text[from..self.at]
++    }
++    fn number(&mut self) -> Result<u64> {
++        self.at += 1;
++        match self.run(|c| c.is_ascii_digit()).parse() {
++            Ok(n) => Ok(n),
++            Err(_) => self.bad("the number of an entity"),
++        }
++    }
++    fn name(&mut self) -> Result<Cow<'a, str>> {
++        self.peek();
++        let s = self.run(|c| c.is_ascii_alphanumeric() || c == b'_' || c == b'-');
++        if s.is_empty() || !s.starts_with(|c: char| c.is_ascii_alphabetic() || c == '_') {
++            return self.bad("a name");
++        }
++        Ok(upper(s))
++    }
++
++    fn entity(mut self) -> Result<(u64, StepEntity<'a>)> {
++        if self.peek() != Some(b'#') {
++            return self.bad("an entity");
++        }
++        let id = self.number()?;
++        self.expect(b'=')?;
++        let e = if self.peek() == Some(b'(') {
++            self.at += 1;
++            let mut parts = Vec::new();
++            loop {
++                match self.peek() {
++                    Some(b')') => break self.at += 1,
++                    Some(_) => parts.push((self.name()?, self.list()?)),
++                    None => return self.bad("')'"),
++                }
++            }
++            StepEntity::Complex(parts)
++        } else {
++            StepEntity::Simple { name: self.name()?, args: self.list()? }
++        };
++        if self.peek().is_some() {
++            return self.bad("';'");
++        }
++        Ok((id, e))
++    }
++
++    fn list(&mut self) -> Result<Vec<StepVal<'a>>> {
++        self.expect(b'(')?;
++        let mut v = Vec::new();
++        if self.peek() == Some(b')') {
++            self.at += 1;
++            return Ok(v);
++        }
++        loop {
++            v.push(self.value()?);
++            match self.peek() {
++                Some(b',') => self.at += 1,
++                Some(b')') => {
++                    self.at += 1;
++                    v.shrink_to_fit();
++                    return Ok(v);
++                }
++                _ => return self.bad("',' or ')'"),
++            }
++        }
++    }
++
++    fn value(&mut self) -> Result<StepVal<'a>> {
++        let Some(c) = self.peek() else { return self.bad("a value") };
++        let next = self.text.as_bytes().get(self.at + 1).copied().unwrap_or(0);
++        match c {
++            b'#' => Ok(StepVal::Ref(self.number()?)),
++            b'(' => Ok(StepVal::List(self.list()?)),
++            b'$' | b'*' => {
++                self.at += 1;
++                Ok(if c == b'$' { StepVal::Null } else { StepVal::Derived })
++            }
++            b'\'' => {
++                let from = self.at + 1;
++                let b = self.text.as_bytes();
++                let (mut i, mut twice) = (from, false);
++                loop {
++                    while i < b.len() && b[i] != b'\'' {
++                        i += 1;
++                    }
++                    if i >= b.len() {
++                        return self.bad("the end of a string");
++                    }
++                    if b.get(i + 1) != Some(&b'\'') {
++                        break;
++                    }
++                    twice = true;
++                    i += 2;
++                }
++                self.at = i + 1;
++                let s = &self.text[from..i];
++                Ok(StepVal::Str(if twice { Cow::Owned(s.replace("''", "'")) } else { Cow::Borrowed(s) }))
++            }
++            b'.' if next.is_ascii_alphabetic() || next == b'_' => {
++                self.at += 1;
++                let s = self.run(|c| c != b'.');
++                self.at += 1;
++                if self.at > self.text.len() {
++                    return self.bad("the end of an enumeration");
++                }
++                Ok(StepVal::Enum(upper(s)))
++            }
++            b'.' | b'+' | b'-' | b'0'..=b'9' => self.amount(),
++            b'"' => {
++                // Bits, which nothing here has a use for.
++                self.at += 1;
++                self.run(|c| c != b'"');
++                self.at += 1;
++                Ok(StepVal::Null)
++            }
++            _ => {
++                let name = self.name()?;
++                if self.peek() != Some(b'(') {
++                    return Ok(StepVal::Enum(name));
++                }
++                let mut l = self.list()?;
++                let inner = if l.len() == 1 { l.remove(0) } else { StepVal::List(l) };
++                Ok(StepVal::Typed(name, Box::new(inner)))
++            }
++        }
++    }
++
++    fn amount(&mut self) -> Result<StepVal<'a>> {
++        let from = self.at;
++        let digits = |c: u8| c.is_ascii_digit();
++        let sign = |r: &mut Self| {
++            if matches!(r.text.as_bytes().get(r.at), Some(b'+' | b'-')) {
++                r.at += 1;
++            }
++        };
++        sign(self);
++        self.run(digits);
++        let mut real = false;
++        if self.text.as_bytes().get(self.at) == Some(&b'.') {
++            real = true;
++            self.at += 1;
++            self.run(digits);
++        }
++        if matches!(self.text.as_bytes().get(self.at), Some(b'E' | b'e')) {
++            real = true;
++            self.at += 1;
++            sign(self);
++            self.run(digits);
++        }
++        let s = &self.text[from..self.at];
++        let v = if real { s.parse().ok().map(StepVal::Real) } else { s.parse().ok().map(StepVal::Int) };
++        v.ok_or_else(|| IoError::ParseError(format!("invalid STEP number '{s}'")))
++    }
++}
++
++fn upper(s: &str) -> Cow<'_, str> {
++    if s.bytes().any(|c| c.is_ascii_lowercase()) { Cow::Owned(s.to_ascii_uppercase()) } else { Cow::Borrowed(s) }
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++
++    fn read(t: &str) -> (Entities<'_>, Vec<String>) {
++        let mut alas = vec![];
++        (parse(t, &mut alas).unwrap(), alas)
++    }
++
++    #[test]
++    fn every_kind_of_value() {
++        let (e, alas) = read(
++            "ISO-10303-21;\nHEADER;\nFILE_NAME('a;DATA;b',$);\nENDSEC;\n/* DATA; */ DATA;\n#1 = point('it''s; #2=',(1.,-2,.5E1,+3e-2), #7,$,*,.t.);\n\
++             #2=(A(.MILLI.)B()C(LENGTH_MEASURE(2.5),/* ; ' */X));\nENDSEC;\nEND-ISO-10303-21;\n",
++        );
++        assert!(alas.is_empty() && e.len() == 2, "{alas:?}");
++        let a = e[&1].component("POINT").unwrap();
++        assert_eq!(a[0].as_str(), Some("it's; #2="));
++        assert_eq!(a[1].as_list().unwrap().iter().filter_map(StepVal::as_real).collect::<Vec<_>>(), [1.0, -2.0, 5.0, 0.03]);
++        assert_eq!((a[2].as_ref(), a[3].is_null(), a[5].as_bool()), (Some(7), true, Some(true)));
++        assert_eq!(e[&2].component("A").unwrap()[0].as_enum(), Some("MILLI"));
++        assert_eq!(e[&2].component("C").unwrap()[0].as_real(), Some(2.5));
++        assert!(e[&2].component("B").unwrap().is_empty());
++    }
++
++    #[test]
++    fn one_broken_line_is_left_out() {
++        let (e, alas) = read("DATA;#1=A(1);#2=B((1);#x=C();#3=D(2);#3=E(3);#4=F('ab");
++        assert_eq!(e.keys().copied().collect::<Vec<_>>(), [1, 3]);
++        assert!(e[&3].has_component("E"), "the later one counts");
++        assert_eq!(alas.len(), 3, "{alas:?}");
++        assert!(parse("HEADER;ENDSEC;", &mut vec![]).is_err());
++    }
++}
+-- 
+2.43.0
+

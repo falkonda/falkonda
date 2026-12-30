@@ -44,7 +44,7 @@ fn rod(p: &mut Part, d: f64, h: f64) -> u32 { p.add(Does::Simple(Simple { shape:
 fn say(on: On, words: &str) -> Letters { Letters { on, words: words.into(), ..Default::default() } }
 
 /// The area between straight and round lines, exactly.
-fn loop_area(r: &[(u32, Piece)]) -> f64 { r.iter().map(|(_, p)| match *p { Piece::Line { a, b } => a.cross(b) / 2.0, Piece::Arc { a, b, r, .. } => { let w = p.sweep(); a.cross(b) / 2.0 + r * r * (w - w.sin()) / 2.0 } }).sum::<f64>().abs() }
+fn loop_area(r: &[(u32, Piece)]) -> f64 { r.iter().map(|(_, p)| match *p { Piece::Free(_) => p.trace(0.0, 1.0).windows(2).map(|w| w[0].cross(w[1]) / 2.0).sum(), Piece::Line { a, b } => a.cross(b) / 2.0, Piece::Arc { a, b, r, .. } => { let w = p.sweep(); a.cross(b) / 2.0 + r * r * (w - w.sin()) / 2.0 } }).sum::<f64>().abs() }
 fn area(s: &Shape) -> f64 { loop_area(&s.outer) - s.holes.iter().map(|h| loop_area(h)).sum::<f64>() }
 fn letters(l: &Letters) -> Vec<Letter> { set(&l.words, l.tall.0.parse().unwrap(), &l.stroke, &l.stand, Point2::ZERO, 0.0).unwrap() }
 fn ink(l: &Letters) -> f64 { letters(l).iter().flat_map(|l| &l.shapes).map(area).sum() }

@@ -27,7 +27,7 @@ pub enum On { View(ViewId), Size(SizeId), Cell(u8) }
 
 /// What a solid of the drawing was made of. The same again gives the same drawing.
 #[derive(Clone, PartialEq)]
-struct Of { mesh: u64, id: u64, /** Copies of a part have the same. */ part: u64, /** Bodies that are one piece have the same. */ piece: Option<u64>, name: String, material: String, threads: Vec<Winding>, /** Where an assembly has it. */ place: Option<Transform>, /** Never cut, whatever its shape is. */ whole: Option<bool>, /** How far it moves when everything is pulled apart. */ apart: Option<Vec3> }
+struct Of { mesh: u64, id: u64, /** Copies of a part have the same. */ part: u64, /** Bodies that are one piece have the same. */ piece: Option<u64>, name: String, material: String, /** What it was given on top of its material. */ wear: Option<app_doc::Wear>, threads: Vec<Winding>, /** Where an assembly has it. */ place: Option<Transform>, /** Never cut, whatever its shape is. */ whole: Option<bool>, /** How far it moves when everything is pulled apart. */ apart: Option<Vec3> }
 /// All of them, and what they are called together.
 #[derive(Clone, Default, PartialEq)]
 struct Made { name: String, list: Vec<Of> }
@@ -92,7 +92,7 @@ fn body(s: &app_engine::Solid, of: &Of, many: bool) -> Result<Body, String> {
     fn e(e: impl std::fmt::Display) -> String { e.to_string() }
     let b = &s.body;
     let size = b.bounds().map_err(e)?.size().norm();
-    let m = kern_occt::show::show(b, { let f = app_engine::shown::fine_for(size); if many { app_engine::shown::Fine { chord: f.chord * 8.0, turn: 0.25 } } else { f } }).map_err(e)?;
+    let m = kern_occt::show::show(b, { let f = app_engine::shown::fine_for(size); if many { app_engine::shown::Fine { chord: f.chord * 8.0, small: 0.0, turn: 0.25 } } else { f } }).map_err(e)?;
     let info = b.edges().map_err(e)?;
     let no: Vec<u64> = s.faces.iter().map(Face::number).collect();
     let along = |f: usize, w: &Winding| m.face.iter().zip(&m.at).filter(|(g, _)| **g as usize == f).map(|(_, p)| (*p - w.o).dot(w.d)).fold((f64::MAX, f64::MIN), |a, x| (a.0.min(x), a.1.max(x)));
@@ -111,7 +111,7 @@ fn body(s: &app_engine::Solid, of: &Of, many: bool) -> Result<Body, String> {
         app_paper::Edge { id, pts: l.pts.clone(), curve, faces: l.faces, bend: if l.sharp { Bend::Sharp } else { Bend::Smooth } }
     }).collect();
     let mass = b.mass().ok().map(|m| material(&of.material).grams(m.volume));
-    Ok(Body { id: of.id, part: of.part, name: of.name.clone(), material: material(&of.material).name.to_string(), mass, at: m.at, out: m.out, face: m.face, tri: m.tri, faces, edges, place: of.place, whole: of.whole, piece: of.piece, apart: of.apart })
+    Ok(Body { id: of.id, part: of.part, name: of.name.clone(), material: material(&of.material).finished(of.wear), mass, at: m.at, out: m.out, face: m.face, tri: m.tri, faces, edges, place: of.place, whole: of.whole, piece: of.piece, apart: of.apart })
 }
 /// The same for all of them. Copies of a part are worked out once, several parts at the same time.
 fn all_bodies(list: &[app_engine::Solid], of: &[Of], why: &mut Option<String>) -> Vec<Body> {
@@ -124,13 +124,13 @@ fn all_bodies(list: &[app_engine::Solid], of: &[Of], why: &mut Option<String>) -
     let made: Vec<(usize, Result<Body, String>)> = std::thread::scope(|s| { let l: Vec<_> = (1..many).map(|_| s.spawn(run)).collect(); let mut own = run(); for t in l { match t.join() { Ok(l) => own.extend(l), Err(e) => std::panic::resume_unwind(e) } } own });
     let mut done: Vec<Option<Body>> = vec![None; first.len()];
     for (i, b) in made { match b { Ok(b) => done[i] = Some(b), Err(e) => *why = Some(e) } }
-    of.iter().zip(which).filter_map(|(o, i)| Some(Body { id: o.id, part: o.part, piece: o.piece, name: o.name.clone(), place: o.place, whole: o.whole, apart: o.apart, ..done[i].clone()? })).collect()
+    of.iter().zip(which).filter_map(|(o, i)| Some(Body { id: o.id, part: o.part, piece: o.piece, name: o.name.clone(), material: material(&o.material).finished(o.wear), place: o.place, whole: o.whole, apart: o.apart, ..done[i].clone()? })).collect()
 }
 /// Screws, pins and the like are never cut along, whatever their heads look like. A pin holder is none.
 fn never_cut(name: &str) -> bool {
     let first = name.split([',', '(']).next().unwrap_or("").to_lowercase();
     let words: Vec<&str> = first.split(|c: char| !c.is_alphabetic()).filter(|w| w.len() > 2 && !matches!(*w, "iso" | "din" | "ansi")).collect();
-    words.last().is_some_and(|w| ["screw", "bolt", "pin", "nut", "washer", "rivet", "stud", "shaft", "axle", "dowel"].iter().any(|k| w.strip_suffix('s').unwrap_or(w) == *k))
+    first.starts_with("ring for a ") || words.last().is_some_and(|w| ["screw", "bolt", "pin", "nut", "washer", "rivet", "stud", "shaft", "axle", "dowel", "key", "rod", "insert"].iter().any(|k| w.strip_suffix('s').unwrap_or(w) == *k))
 }
 /// A number that stays the same as long as these do.
 fn stable(l: &[u64]) -> u64 { l.iter().flat_map(|x| x.to_le_bytes()).fold(0xcbf2_9ce4_8422_2325, |h, b| (h ^ u64::from(b)).wrapping_mul(0x0100_0000_01b3)) }
@@ -255,7 +255,7 @@ impl App {
         if w.quick || w.pale || w.have != w.no || w.asked != w.no { return None; }
         let threads = w.drawn_threads();
         let shown = || w.shown.iter().filter(|s| !w.part.look(s.solid.id).hide);
-        let list = shown().map(|s| { let id = s.solid.id; Of { mesh: s.seen.mesh.id, id: id.number(), part: id.number(), piece: None, name: if w.shown.len() == 1 { w.part.name.clone() } else { w.body_name(id) }, material: w.part.material_of(id).to_string(), threads: threads.iter().filter(|t| t.body == id).copied().collect(), place: None, whole: None, apart: None } }).collect();
+        let list = shown().map(|s| { let id = s.solid.id; Of { mesh: s.seen.mesh.id, id: id.number(), part: id.number(), piece: None, name: if w.shown.len() == 1 { w.part.name.clone() } else { w.body_name(id) }, material: w.part.material_of(id).to_string(), wear: w.part.look(id).wear(), threads: threads.iter().filter(|t| t.body == id).copied().collect(), place: None, whole: None, apart: None } }).collect();
         Some((Made { name: w.part.name.clone(), list }, shown().map(|s| s.solid.clone()).collect()))
     }
     /// The same of an assembly: every body where the joints hold it. The numbers are those of the parts list in the window.
@@ -273,7 +273,7 @@ impl App {
             let name = told.get(no).map_or_else(|| a.name(p.comp), |t| t.name.clone());
             let whole = never_cut(&name).then_some(true);
             let place = p.local.then(&a.doc.mech.world(p.comp).transform());
-            (Of { mesh: f.shown.seen.mesh.id, id: stable(&[one[0], one[1], one[2], one[3], body]), part: no as u64 + 1, piece: Some(stable(&[one[0], one[1], one[2], one[3], p.only.map_or(0, |b| b.number())])), name, material: f.material.clone(), threads: f.threads.clone(), place: Some(place), whole, apart: a.ways.get(i).map(|w| *w * crate::asm::apart::FREE) }, f.shown.solid.clone())
+            (Of { mesh: f.shown.seen.mesh.id, id: stable(&[one[0], one[1], one[2], one[3], body]), part: no as u64 + 1, piece: Some(stable(&[one[0], one[1], one[2], one[3], p.only.map_or(0, |b| b.number())])), name, material: f.material.clone(), wear: f.wear, threads: f.threads.clone(), place: Some(place), whole, apart: a.ways.get(i).map(|w| *w * crate::asm::apart::FREE) }, f.shown.solid.clone())
         }).collect();
         l.sort_by_key(|x| x.0.part);
         let (list, solids) = l.into_iter().unzip();

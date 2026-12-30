@@ -11,21 +11,23 @@ use kern_math::{Frame, Vec3};
 const LOOP: u32 = 100_000;
 const PEGS: u32 = 50_000_000;
 
-fn pieces(r: &Rim, from: u32) -> Vec<(u32, Piece)> {
+pub(super) fn pieces(r: &Rim, from: u32) -> Vec<(u32, Piece)> {
     let p = |i: usize| { let q = r.at[i % r.at.len()]; Point2::new(q[0], q[1]) };
     if let [a, b] = r.at[..] && a[2].abs() == 1.0 && a[2] == b[2] { let (a, b) = (p(0), p(1)); return vec![(from, Piece::circle(a.lerp(b, 0.5), a.dist(b) / 2.0))]; }
     (0..r.at.len()).filter(|i| p(*i).dist(p(i + 1)) > 1e-6).map(|i| {
-        let (a, b, k) = (p(i), p(i + 1), r.at[i][2]);
-        (from + i as u32, if k == 0.0 { Piece::Line { a, b } } else {
-            // the middle lies beside the middle of the straight way, the farther the less it turns
-            let (d, half) = (b - a, 2.0 * k.atan());
-            let c = a + d * 0.5 + d.perp() * (0.5 / half.tan());
-            Piece::Arc { a, b, c, r: c.dist(a), left: k > 0.0, full: false }
-        })
+        (from + i as u32, bow(p(i), p(i + 1), r.at[i][2]))
     }).collect()
 }
+/// A line, or an arc where `k` is not zero: the tangent of a quarter of the angle it turns by, above zero to the left.
+pub(super) fn bow(a: Point2, b: Point2, k: f64) -> Piece {
+    if k == 0.0 { return Piece::Line { a, b }; }
+    // the middle lies beside the middle of the straight way, the farther the less it turns
+    let (d, half) = (b - a, 2.0 * k.atan());
+    let c = a + d * 0.5 + d.perp() * (0.5 / half.tan());
+    Piece::Arc { a, b, c, r: c.dist(a), left: k > 0.0, full: false }
+}
 /// The same line the way round that is wanted: the kernel takes what is round about to the left, and holes to the right.
-fn round(l: Vec<(u32, Piece)>, left: bool) -> Vec<(u32, Piece)> {
+pub(super) fn round(l: Vec<(u32, Piece)>, left: bool) -> Vec<(u32, Piece)> {
     // twice the area, with the round ends of the arcs
     let area: f64 = l.iter().map(|(_, p)| match *p {
         Piece::Line { a, b } => a.cross(b),
@@ -36,9 +38,10 @@ fn round(l: Vec<(u32, Piece)>, left: bool) -> Vec<(u32, Piece)> {
             let w = match (left, w < 0.0) { (true, true) => w + std::f64::consts::TAU, (false, false) => w - std::f64::consts::TAU, _ => w };
             c.cross(b - a) + r * r * w
         }
+        Piece::Free(_) => p.trace(0.0, 1.0).windows(2).map(|w| w[0].cross(w[1])).sum(),
     }).sum();
     if (area > 0.0) == left { return l; }
-    l.into_iter().rev().map(|(n, p)| (n, match p { Piece::Line { a, b } => Piece::Line { a: b, b: a }, Piece::Arc { a, b, c, r, left, full } => Piece::Arc { a: b, b: a, c, r, left: !left, full } })).collect()
+    l.into_iter().rev().map(|(n, p)| (n, p.flip())).collect()
 }
 /// How far a point is from the nearest corner or side, roughly for arcs, and whether it is inside.
 fn stands(r: &Rim, x: f64, y: f64) -> (f64, bool) {
@@ -46,6 +49,7 @@ fn stands(r: &Rim, x: f64, y: f64) -> (f64, bool) {
     let mut row: Vec<[f64; 2]> = vec![];
     for (_, p) in pieces(r, 0) {
         match p {
+            Piece::Free(_) => { let l = p.trace(0.0, 1.0); row.extend(l[..l.len() - 1].iter().map(|q| [q.x, q.y])); }
             Piece::Line { a, .. } => row.push([a.x, a.y]),
             Piece::Arc { a, b, c, r, left, full } => {
                 let (from, to) = ((a.y - c.y).atan2(a.x - c.x), (b.y - c.y).atan2(b.x - c.x));

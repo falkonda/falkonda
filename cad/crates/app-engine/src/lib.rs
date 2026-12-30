@@ -19,7 +19,9 @@ pub use knows::{Lines, mark};
 pub use place::flat;
 pub use run::Found;
 pub use run::project::{Trail, smooth};
-pub use shown::{Fine, Seen, fine_for};
+pub use run::curve::length;
+pub use shown::{Fine, Seen, fine_for, fine_for_all, rough};
+use shown::MANY;
 pub use store::Key;
 
 use app_doc::names::{Body as Name, Face, Pos};
@@ -30,7 +32,7 @@ use kern_math::{Frame, Vec3};
 use kern_occt::Body;
 use kern_script::kernel::{Cancel, KernelError, Path};
 use std::collections::{BTreeMap, HashMap};
-use std::sync::atomic::AtomicU32;
+use std::sync::atomic::{AtomicU32, AtomicU64};
 use std::sync::{Arc, Mutex};
 use store::{Mix, Store};
 
@@ -173,6 +175,23 @@ pub struct Order {
     pub cancel: Cancel,
     /// The step in work, for showing how far it is.
     pub at: Arc<AtomicU32>,
+    /// How much of a long step is done, and of how much: see [`Order::told`].
+    pub far: Arc<AtomicU64>,
+    /// Is shown what is ready of a large file while the rest of it is still being read, from any thread.
+    pub eyes: Option<Arc<dyn Fn(Glimpse) + Send + Sync>>,
+}
+
+/// Something of a large file that is still being read.
+pub enum Glimpse {
+    /// Comes first: about where all of it will be.
+    All(kern_math::Aabb3),
+    /// A body as fine as it will be in the end, and everywhere it stands.
+    Body(Arc<Seen>, Vec<(Name, kern_math::Transform)>),
+}
+impl Order {
+    pub fn tell(&self, done: usize, of: usize) { self.far.store((done as u64) << 32 | of as u64 & 0xffff_ffff, std::sync::atomic::Ordering::Relaxed); }
+    /// Reads back what [`Order::tell`] wrote. Nothing when there is nothing to tell.
+    pub fn told(far: &AtomicU64) -> Option<(u32, u32)> { let n = far.load(std::sync::atomic::Ordering::Relaxed); (n as u32 > 0).then_some(((n >> 32) as u32, n as u32)) }
 }
 
 /// Numbers for the kernel to mark faces with. They stay the same as long as the program runs, because bodies made
@@ -185,14 +204,77 @@ pub struct Engine {
     pub store: Store,
     tags: Mutex<Tags>,
     plans: Mutex<HashMap<Key, Result<Arc<Plan>, Fault>>>,
+    /// The keys of large texts, so that a file of 200 MB is not gone through again for every change.
+    texts: Mutex<Vec<(std::sync::Weak<String>, Key)>>,
+    /// How finely large things were shown, the last one at the end.
+    fines: Mutex<Vec<Fine>>,
 }
 
 impl Engine {
     /// `None` when it was stopped by `how.cancel`.
     pub fn build(&self, part: &Part, how: &Order) -> Option<Built> { run::Run::new(self, part, how).all() }
 
+    pub(crate) fn text(&self, t: &Arc<String>) -> Key {
+        let Ok(mut l) = self.texts.lock() else { return Mix::new("text").text(t).done() };
+        l.retain(|e| e.0.strong_count() > 0);
+        if let Some(e) = l.iter().find(|e| e.0.as_ptr() == Arc::as_ptr(t)) { return e.1; }
+        // (a large file in stretches, on all cores)
+        let parts: Vec<Key> = { use rayon::prelude::*; t.as_bytes().par_chunks(4 << 20).map(|c| Mix::new("stretch").bytes(c).done()).collect() };
+        let k = parts.into_iter().fold(Mix::new("text").int(t.len() as u64), Mix::key).done();
+        l.push((Arc::downgrade(t), k));
+        k
+    }
+
+    /// How many faces each solid of a STEP file has, by its place in the file, if the file was read already.
+    pub fn faces_in(&self, step: u32, data: &Arc<String>) -> Option<Vec<usize>> {
+        let got = self.store.kept(run::file_key(self, step, data))?.unwrap_or_else(|_| store::Got { bodies: vec![], remarks: vec![], nos: None });
+        let mut out = vec![];
+        for (b, n) in got.bodies.iter().zip(got.nos.unwrap_or_default()) { let n = n as usize; if out.len() <= n { out.resize(n + 1, 0); } out[n] = b.parts.faces.len(); }
+        Some(out)
+    }
+
+    /// Many bodies at once, on all cores and equal ones only once. `heard` is told how many are done; `false` stops it, and then
+    /// there is nothing.
+    pub fn seen_all(&self, l: &[Solid], fine: Fine, heard: &(dyn Fn(usize) -> bool + Sync)) -> Option<Vec<Result<Arc<Seen>, KernelError>>> {
+        use rayon::prelude::*;
+        let done = std::sync::atomic::AtomicUsize::new(0);
+        let step = || heard(done.fetch_add(1, std::sync::atomic::Ordering::Relaxed) + 1);
+        let mut first: HashMap<u64, &Body> = HashMap::new();
+        for s in l { let b = s.body.kin().map_or(&s.body, |k| k.0); first.entry(b.id()).or_insert(b); }
+        // the largest first, so that no core is left alone with it at the end
+        let mut first: Vec<&Body> = first.into_values().collect();
+        first.sort_by_key(|b| (std::cmp::Reverse(b.parts.faces.len()), b.id()));
+        let first: HashMap<u64, Result<Arc<Seen>, KernelError>> = first.into_par_iter().with_max_len(1).map(|b| step().then(|| (b.id(), self.seen_of(b, fine)))).collect::<Option<_>>()?;
+        l.par_iter().map(|s| {
+            let Some((k, t)) = s.body.kin() else { return Some(first[&s.body.id()].clone()) };
+            step().then(|| first[&k.id()].clone().and_then(|f| self.store.seen(Mix::new("seen").key(s.key).nums([fine.chord, fine.turn, fine.small]).done(), || Ok(Arc::new(f.moved(&s.body, t))))))
+        }).collect()
+    }
+
+    /// How finely to show something of this size with so many faces. As before if that was about right too: one more hole in a whole
+    /// machine, or a size that was only guessed before it was read, is no reason to divide all of its faces again.
+    pub fn fine(&self, size: f64, faces: usize) -> Fine {
+        let want = fine_for_all(size, faces);
+        if faces <= MANY { return want; }
+        let Ok(mut l) = self.fines.lock() else { return want };
+        let near = |a: f64, b: f64| (0.6..=1.15).contains(&(a / b));
+        if let Some(f) = l.iter().rev().find(|f| near(f.chord, want.chord) && near(f.turn, want.turn)) { return *f; }
+        if l.len() > 7 { l.remove(0); }
+        l.push(want);
+        want
+    }
+    /// A body that belongs to something larger, as [`Engine::seen_all`] shows it.
+    pub(crate) fn seen_of(&self, b: &Body, fine: Fine) -> Result<Arc<Seen>, KernelError> { self.store.seen(Self::seen_key(b, fine), || Seen::new(b, fine).map(Arc::new)) }
+
+    fn seen_key(b: &Body, fine: Fine) -> Key { Mix::new("seen of").int(b.id()).nums([fine.chord, fine.turn, fine.small]).done() }
+    /// How many faces [`Engine::seen_all`] would have to work out anew.
+    pub fn unseen(&self, l: &[Solid], fine: Fine) -> usize {
+        let mut had = std::collections::HashSet::new();
+        l.iter().map(|s| s.body.kin().map_or(&s.body, |k| k.0)).filter(|b| had.insert(b.id()) && !self.store.has(Self::seen_key(b, fine))).map(|b| b.parts.faces.len()).sum()
+    }
+
     pub fn seen(&self, s: &Solid, fine: Fine) -> Result<Arc<Seen>, KernelError> { self.shape(&s.body, s.key, fine) }
-    pub fn shape(&self, b: &Body, key: Key, fine: Fine) -> Result<Arc<Seen>, KernelError> { self.store.seen(Mix::new("seen").key(key).nums([fine.chord, fine.turn]).done(), || Seen::new(b, fine).map(Arc::new)) }
+    pub fn shape(&self, b: &Body, key: Key, fine: Fine) -> Result<Arc<Seen>, KernelError> { self.store.seen(Mix::new("seen").key(key).nums([fine.chord, fine.turn, fine.small]).done(), || Seen::new(b, fine).map(Arc::new)) }
 
     /// Whether a change makes a step work without breaking another.
     pub fn helps(&self, part: &Part, step: u32, fix: &Fix, how: &Order) -> bool {

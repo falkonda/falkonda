@@ -54,7 +54,7 @@ fn cover(want: &BTreeSet<Cell>, once: bool) -> Option<(Vec<Piece>, Vec<Cell>)> {
 
 impl Maker<'_> {
     /// Numbers that belong to a step, for when the step itself does not say what they are for.
-    fn own(&self, f: &FeatureId) -> (Vec<Said>, Vec<Said>, Vec<Said>) {
+    pub(super) fn own(&self, f: &FeatureId) -> (Vec<Said>, Vec<Said>, Vec<Said>) {
         let (mut counts, mut lengths, mut angles) = (vec![], vec![], vec![]);
         let mut all: Vec<_> = self.ir.design.parameters.iter().filter(|p| matches!(&p.owner, Some(ParameterOwner::Feature(o)) if o == f)).collect();
         all.sort_by_key(|p| p.position);
@@ -123,7 +123,7 @@ impl Maker<'_> {
         let (what, bodies, join) = match &p.seeds {
             PatternSeeds::Features { features, .. } if target(features).iter().all(|q| !matches!(q.target, PickTarget::Feature(_) | PickTarget::FeatureResult(_))) => {
                 // It does not say which step: the last one that changed the solid is the likeliest.
-                let last = self.part.steps.iter().rev().find(|s| !s.off && !matches!(s.does, Does::Sketch(_) | Does::Plane(_)) && self.made.values().flatten().any(|m| *m == s.id)).map(|s| s.id);
+                let last = self.part.steps.iter().rev().find(|s| !s.off && !matches!(s.does, Does::Sketch(_) | Does::Plane(_) | Does::Curve(_)) && self.made.values().flatten().any(|m| *m == s.id)).map(|s| s.id);
                 let Some(last) = last else { return vec![] };
                 (self.made.values().find(|m| m.contains(&last)).cloned().unwrap_or_default(), vec![], None)
             }
@@ -145,6 +145,24 @@ impl Maker<'_> {
         let gone: Vec<Vec<i32>> = match &p.instances { PatternInstances::Implicit(l) => l.iter().filter(|o| matches!(o.change, InstanceChange::Skipped)).map(|o| o.index.0.clone()).collect(), PatternInstances::Members(_) => vec![] };
         sets.into_iter().flat_map(|b| self.spread(p, id, &what, &b, join, &gone)).collect()
     }
+    /// Where a mirror may stand when the file does not say it: the planes that every part has, those drawn, and then flat faces.
+    fn mirrors(&self) -> Vec<(Vec3, Vec3)> {
+        let mut v = vec![];
+        let mut put = |o: Vec3, n: Vec3| if !v.iter().any(|q: &(Vec3, Vec3)| q.1.cross(n).norm() < 1e-7 && (q.0 - o).dot(n).abs() < 1e-6) { v.push((o, n)); };
+        for p in self.planes.values() { put(p.1, p.2); }
+        for n in [Vec3::X, Vec3::Y, Vec3::Z] { put(Vec3::ZERO, n); }
+        for b in &self.built.bodies { for l in lies(&b.body).unwrap_or_default() { if let Sits::Plane { o, n } = l.sits { put(o, n); } } }
+        v.truncate(24);
+        v
+    }
+    pub(super) fn mirrored(&mut self) -> Vec<Way> {
+        let all: Vec<Name> = self.bodies().iter().map(|b| b.id).collect();
+        let sets: Vec<Vec<Name>> = if all.len() > 1 && all.len() <= 3 { std::iter::once(all.clone()).chain(all.iter().map(|b| vec![*b])).collect() } else { vec![all] };
+        let abouts: Vec<On> = self.mirrors().into_iter().take(12).filter_map(|(o, n)| self.on(o, n)).map(|a| a.0).collect();
+        let mut ways = vec![];
+        for bodies in sets { for join in [true, false] { for about in &abouts { ways.push(vec![Does::Mirror(st::Mirror { what: vec![], bodies: bodies.clone(), about: about.clone(), join })]); } } }
+        ways
+    }
     fn spread(&mut self, p: &Pattern, id: &FeatureId, what: &[u32], bodies: &[Name], join: Option<bool>, gone: &[Vec<i32>]) -> Vec<Way> {
         let once = !bodies.is_empty();
         let make = |how: Array| Does::Pattern(st::Pattern { what: what.to_vec(), bodies: bodies.to_vec(), how });
@@ -153,9 +171,9 @@ impl Maker<'_> {
         let one = Row { at: vec![0], gap: Said::plain(20.0), whole: None };
         match &p.layout {
             PatternLayout::Mirror(m) => {
-                let Some((o, n)) = self.flat_of(&m.plane) else { return vec![] };
-                let Some((about, _)) = self.on(o, n) else { return vec![] };
-                [join.unwrap_or(true), !join.unwrap_or(true)].into_iter().map(|join| vec![Does::Mirror(st::Mirror { what: what.to_vec(), bodies: bodies.to_vec(), about: about.clone(), join })]).collect()
+                let all: Vec<(Vec3, Vec3)> = match self.flat_of(&m.plane) { Some(l) => vec![l], None => self.mirrors() };
+                let abouts: Vec<On> = all.into_iter().filter_map(|(o, n)| self.on(o, n)).map(|a| a.0).collect();
+                [join.unwrap_or(true), !join.unwrap_or(true)].into_iter().flat_map(|join| abouts.iter().map(move |about| vec![Does::Mirror(st::Mirror { what: what.to_vec(), bodies: bodies.to_vec(), about: about.clone(), join })])).collect()
             }
             PatternLayout::Circular(c) => {
                 let lines = match self.axis_of(&c.axis) { Some(l) => vec![l], None => self.axes.values().copied().chain(self.turners()).collect() };

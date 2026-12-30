@@ -4,6 +4,7 @@
 //! The drawing lives in its step of the document. What is on the screen is a copy of it: a tool can try something out
 //! there, and it becomes part of the document only when it is kept.
 pub mod alter;
+pub mod curves;
 pub mod draw;
 pub mod edges;
 pub mod flat;
@@ -42,6 +43,9 @@ pub const DRAW: &[Pencil] = &[
     p("rect", "rect", "Rectangle", "R", "Corner to corner, or from the middle", "square, box"),
     p("slot", "slot", "Slot", "", "A long hole: its two ends, then its width", "centre to centre slot, oblong"),
     p("polygon", "polygon", "Polygon", "", "Equal sides, for nuts and knobs", "hexagon, hex"),
+    p("ellipse", "ellipse", "Ellipse", "", "Centre, half its length, half its width. A part of one too.", "elliptical arc, oval, partial ellipse"),
+    p("spline", "spline", "Spline", "B", "A smooth curve through points, or pulled by them. A click on the first point closes it.", "free curve, bezier, NURBS, control point spline, fit point spline"),
+    p("conic", "conic", "Conic", "", "A curve that leans into a corner: ellipse, parabola or hyperbola", "conic curve, parabola, hyperbola, rho"),
     p("round", "round", "Round", "F", "Rounds corners", "sketch fillet"),
     p("trim", "trim", "Trim", "T", "Cuts a line off where it crosses others", "break, power trim"),
     p("offset", "offset", "Offset", "O", "A copy at the same distance all around", "offset curve, offset entities"),
@@ -578,8 +582,8 @@ impl App {
             "Del" | "Backspace" => if has { self.sketch_undo(true); } else if self.session().is_some_and(|s| !s.sel.is_empty()) { self.wipe(None); },
             "X" => self.flip_helper(),
             "E" => self.pull_up(),
-            "L" | "A" | "C" | "R" | "F" | "T" | "O" | "D" | "P" => {
-                let to = match k { "L" => "line", "A" => "arc", "C" => "circle", "R" => "rect", "F" => "round", "T" => "trim", "O" => "offset", "P" => "edges", _ => "size" };
+            "L" | "A" | "C" | "R" | "B" | "F" | "T" | "O" | "D" | "P" => {
+                let to = match k { "L" => "line", "A" => "arc", "C" => "circle", "R" => "rect", "B" => "spline", "F" => "round", "T" => "trim", "O" => "offset", "P" => "edges", _ => "size" };
                 let idle = self.session().and_then(|s| s.tool.as_ref()).is_some_and(|t| if let Tool::Draw(d) = t { !d.begun() } else { true });
                 // the same key again puts it down, except for lines, where it is pressed out of habit
                 if id == Some(to) { if idle && to != "line" { self.pencil(None); } } else { self.pencil(Some(to)); }
@@ -598,7 +602,7 @@ impl App {
         let Some(s) = self.session() else { return };
         let [one] = &s.sel[..] else { return };
         let own = match one { Thing::Con(id) => s.con(*id).filter(|c| is_size(c)).map(|c| c.id), Thing::Ent(e) => rules::size_of(&s.sk, *e).map(|c| c.id), _ => None };
-        match own { Some(id) => self.type_size(id, c), None => if let Thing::Ent(e) = one && rules::as_size(&s.sk, *e).is_some() { self.type_own("sk loose", "bar", c); } }
+        match own { Some(id) => self.type_size(id, c), None => if let Thing::Ent(e) = one && s.sk.entity(*e).is_some_and(|e| e.is_curve()) { self.type_curve(c); } else if let Thing::Ent(e) = one && rules::as_size(&s.sk, *e).is_some() { self.type_own("sk loose", "bar", c); } }
     }
 
     // ---- from the drawing to the solid ----

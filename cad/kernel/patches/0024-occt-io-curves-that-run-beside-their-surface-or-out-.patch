@@ -1,0 +1,252 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Mon, 28 Dec 2026 13:03:12 +0000
+Subject: [PATCH 24/27] occt-io: curves that run beside their surface, or out
+ over its end, get their pcurves at once
+
+---
+ crates/occt-io/src/step_read.rs | 112 ++++++++++++++++++++++++++------
+ 1 file changed, 92 insertions(+), 20 deletions(-)
+
+diff --git a/crates/occt-io/src/step_read.rs b/crates/occt-io/src/step_read.rs
+index f1ec6ac..77fd7a4 100644
+--- a/crates/occt-io/src/step_read.rs
++++ b/crates/occt-io/src/step_read.rs
+@@ -2319,6 +2319,39 @@ fn unwrap_periodic_delta(delta: f64, period: f64) -> f64 {
+     d
+ }
+ 
++/// The foot of `p` found from `uv` without leaving the surface: at its border the search goes on along it, where a
++/// curve that ends a hair outside has its foot. Also whether it is held back there.
++fn foot_inside(s: &ShapeAnalysisSurface, uv: Pnt2d, p: &Pnt) -> Option<(Pnt2d, bool)> {
++    let (uf, ul, vf, vl) = s.bounds();
++    let (mut u, mut v) = (uv.x().clamp(uf, ul), uv.y().clamp(vf, vl));
++    for _ in 0..30 {
++        let d = s.adaptor3d().d1(u, v).ok()?;
++        let r = Vec3::from_xyz(p.xyz().subtracted(d.p.xyz()));
++        let (a, b, c) = (d.d1u.square_magnitude(), d.d1u.dot(&d.d1v), d.d1v.square_magnitude());
++        let (ru, rv) = (r.dot(&d.d1u), r.dot(&d.d1v));
++        // (at the border, and pulled over it)
++        let held_u = u <= uf && ru < 0.0 || u >= ul && ru > 0.0;
++        let held_v = v <= vf && rv < 0.0 || v >= vl && rv > 0.0;
++        let det = a * c - b * b;
++        let (du, dv) = match (held_u, held_v) {
++            (true, true) => (0.0, 0.0),
++            (true, false) => (0.0, rv / c),
++            (false, true) => (ru / a, 0.0),
++            _ if det > 1e-12 * a * c => ((ru * c - rv * b) / det, (rv * a - ru * b) / det),
++            _ => return None,
++        };
++        if !(du.is_finite() && dv.is_finite()) {
++            return None;
++        }
++        let was = (u, v);
++        (u, v) = ((u + du).clamp(uf, ul), (v + dv).clamp(vf, vl));
++        if (u - was.0).abs() * a.sqrt() + (v - was.1).abs() * c.sqrt() < 1e-10 {
++            return Some((Pnt2d::new(u, v), held_u || held_v));
++        }
++    }
++    None
++}
++
+ /// Finds where points along a curve lie on a surface, each from where the one before it was.
+ #[derive(Default)]
+ struct Tracker {
+@@ -2329,6 +2362,7 @@ struct Tracker {
+     worst: f64,
+     /// How far the last point lay from the surface.
+     gap: f64,
++    last: Option<Pnt>,
+ }
+ 
+ impl Tracker {
+@@ -2336,6 +2370,7 @@ impl Tracker {
+     fn find(&mut self, surf: &HSurface, prev_uv: Option<Pnt2d>, p: &Pnt) -> Pnt2d {
+         let uv = self.foot(surf, prev_uv, p);
+         self.worst = self.worst.max(self.gap);
++        self.last = Some(*p);
+         uv
+     }
+ 
+@@ -2360,9 +2395,14 @@ impl Tracker {
+             // Where the file is coarse, its curves run beside the surface. A foot that is no farther away than the last
+             // one is the foot; looking for a nearer one on lines all over the surface takes hundreds of times as long.
+             if !self.creased {
+-                if let Some((_, uv)) = s.surface_newton(prev, *p, precision::confusion()) {
++                // (leaving the surface by less than one part in a hundred of the way is still running along it)
++                let along = self.last.map_or(0.0, |l| 0.01 * l.distance(p));
++                let near = (1.5 * self.gap).max(1e-6).max(along);
++                let newton = s.surface_newton(prev, *p, precision::confusion()).map(|x| (x.1, false));
++                for (uv, held) in [newton, foot_inside(s, prev, p)].into_iter().flatten() {
+                     let gap = p.distance(&s.value(uv.x(), uv.y()));
+-                    if gap <= (1.5 * self.gap).max(1e-6) {
++                    // (past the end of the surface the way to it grows with every step)
++                    if gap <= near || held && gap <= self.gap + self.last.map_or(0.0, |l| l.distance(p)) {
+                         self.gap = gap;
+                         return uv;
+                     }
+@@ -2566,6 +2606,20 @@ fn pcurve_max_error_3d(
+     Some(max_err)
+ }
+ 
++/// The same, looking also into every span of the pcurve: a curve that turns many times can meet the few places above and
++/// be far off between them.
++fn spans_max_error_3d(surf: &HSurface, c3d: &HCurve, pc: &HCurve2d, first: f64, last: f64) -> Option<f64> {
++    let mut worst = pcurve_max_error_3d(surf, c3d, pc, first, last)?;
++    if let Curve2d::BSpline(b) = &**pc {
++        for k in b.knots().windows(2).filter(|k| k[1] > k[0]) {
++            let t = 0.5 * (k[0] + k[1]);
++            let uv = pc.d0(t).ok()?;
++            worst = worst.max(c3d.d0(t).ok()?.distance(&surf.d0(uv.x(), uv.y()).ok()?));
++        }
++    }
++    Some(worst)
++}
++
+ /// Build an exact `SameParameter` cubic `BSplineCurve2d` on `[first, last]` by projecting `c3d`
+ /// outward from its midpoint (avoiding ambiguous seam/pole endpoints) and unwrapping periodic or
+ /// geometrically closed-ends jumps (`u_closed` / `v_closed`).
+@@ -2596,14 +2650,19 @@ fn project_same_parameter_pcurve(
+         0.0
+     };
+ 
+-    const N_INIT: usize = 65;
+-    let mut params: Vec<f64> = (0..N_INIT)
+-        .map(|k| first + dt * (k as f64) / ((N_INIT - 1) as f64))
++    // (a long curve, such as the edge of a thread, takes as many as its shape has pieces)
++    let pieces = match &**c3d {
++        Curve::BSpline(b) => b.knots().iter().filter(|k| **k > first && **k < last).count() + 1,
++        _ => 1,
++    };
++    let n_init = (4 * pieces).clamp(64, 4096) + 1;
++    let mut params: Vec<f64> = (0..n_init)
++        .map(|k| first + dt * (k as f64) / ((n_init - 1) as f64))
+         .collect();
+-    let mut uvs = vec![Pnt2d::new(0.0, 0.0); N_INIT];
++    let mut uvs = vec![Pnt2d::new(0.0, 0.0); n_init];
+ 
+     // Project midpoint first (guaranteed interior, away from coincident seam endpoints and poles).
+-    let mid = N_INIT / 2;
++    let mid = n_init / 2;
+     let p_mid = c3d.d0(params[mid]).ok()?;
+     tracker.worst = 0.0;
+     uvs[mid] = tracker.find(surf, None, &p_mid);
+@@ -2622,7 +2681,7 @@ fn project_same_parameter_pcurve(
+         Some(uv)
+     };
+ 
+-    for k in (mid + 1)..N_INIT {
++    for k in (mid + 1)..n_init {
+         uvs[k] = step_project(tracker, uvs[k - 1], params[k])?;
+     }
+     for k in (0..mid).rev() {
+@@ -2631,7 +2690,7 @@ fn project_same_parameter_pcurve(
+ 
+     // No curve on the surface comes nearer to the edge than the surface itself does.
+     let off = tracker.worst;
+-    let near = if off > 1e-6 { 1.1 * off + 1e-6 } else { 1e-6 };
++    let near = if off > 1e-6 { 1.1 * off + 1e-6 } else { 1e-7 };
+ 
+     // Helper: not-a-knot cubic B-spline interpolation parameterized identically to `params`.
+     let build_interp = |params: &[f64], uvs: &[Pnt2d]| -> Option<HCurve2d> {
+@@ -2688,7 +2747,7 @@ fn project_same_parameter_pcurve(
+         }
+     };
+ 
+-    const MAX_SAMPLES: usize = 513;
++    let max_samples = (2 * n_init).max(513);
+     let is_spindle_torus = matches!(
+         &**surf,
+         Surface::Torus(tor) if tor.major_radius() <= tor.minor_radius() + precision::confusion()
+@@ -2696,7 +2755,7 @@ fn project_same_parameter_pcurve(
+     if !is_spindle_torus {
+         // First refine sharp UV turns (near sphere poles / cone apices) so unwrapping never crosses PI in one step.
+         for _ in 0..10 {
+-            if params.len() >= MAX_SAMPLES {
++            if params.len() >= max_samples {
+                 break;
+             }
+             let mut next_params = Vec::with_capacity(params.len() * 2);
+@@ -2710,7 +2769,7 @@ fn project_same_parameter_pcurve(
+                 let span_dt = (params[i + 1] - params[i]).abs();
+                 let need_split = ((u_closed && du > 0.35) || (v_closed && dv > 0.35))
+                     && span_dt > 1e-10 * dt.abs()
+-                    && params.len() + inserted < MAX_SAMPLES;
++                    && params.len() + inserted < max_samples;
+                 if need_split {
+                     let tm = 0.5 * (params[i] + params[i + 1]);
+                     if let Ok(pm) = c3d.d0(tm) {
+@@ -2766,12 +2825,12 @@ fn project_same_parameter_pcurve(
+     normalize_non_periodic(&mut uvs);
+ 
+     let mut pc = build_interp(&params, &uvs)?;
+-    let mut err = pcurve_max_error_3d(surf, c3d, &pc, first, last)?;
++    let mut err = spans_max_error_3d(surf, c3d, &pc, first, last).or((off > 1e-6).then_some(f64::INFINITY))?;
+ 
+     // Adaptive error-driven refinement if the interpolated pcurve still deviates from c3d on surf.
+-    if !is_spindle_torus && err > near {
++    if !is_spindle_torus && err > near && err.is_finite() {
+         for _ in 0..8 {
+-            if params.len() >= MAX_SAMPLES || err <= near {
++            if params.len() >= max_samples || err <= near {
+                 break;
+             }
+             let mut next_params = Vec::with_capacity(params.len() * 2);
+@@ -2781,7 +2840,7 @@ fn project_same_parameter_pcurve(
+                 next_params.push(params[i]);
+                 next_uvs.push(uvs[i]);
+                 let span_dt = (params[i + 1] - params[i]).abs();
+-                if span_dt <= 1e-10 * dt.abs() || params.len() + inserted >= MAX_SAMPLES {
++                if span_dt <= 1e-10 * dt.abs() || params.len() + inserted >= max_samples {
+                     continue;
+                 }
+                 let tm = 0.5 * (params[i] + params[i + 1]);
+@@ -2813,7 +2872,7 @@ fn project_same_parameter_pcurve(
+             unwrap_all(&mut next_uvs);
+             normalize_non_periodic(&mut next_uvs);
+             if let Some(cand_pc) = build_interp(&next_params, &next_uvs) {
+-                if let Some(cand_err) = pcurve_max_error_3d(surf, c3d, &cand_pc, first, last) {
++                if let Some(cand_err) = spans_max_error_3d(surf, c3d, &cand_pc, first, last) {
+                     params = next_params;
+                     uvs = next_uvs;
+                     if cand_err < err {
+@@ -2829,7 +2888,19 @@ fn project_same_parameter_pcurve(
+         }
+     }
+ 
+-    if err < 1e-3 || err <= near && off < 0.05 {
++    if err >= 1e-3 && err > near && off > 1e-6 {
++        // Where the edge runs out over the end of the surface its foot stands still there, and a smooth curve swings
++        // past that corner. Straight pieces do not.
++        let mut mults = vec![1i32; params.len()];
++        (mults[0], mults[params.len() - 1]) = (2, 2);
++        if let Ok(bs) = BSplineCurve2d::new(uvs, params, mults, 1, false) {
++            let straight: HCurve2d = Arc::new(Curve2d::BSpline(bs));
++            if let Some(e) = spans_max_error_3d(surf, c3d, &straight, first, last).filter(|e| *e < err) {
++                (pc, err) = (straight, e);
++            }
++        }
++    }
++    if err < 1e-3 || err <= near {
+         Some((pc, err))
+     } else {
+         None
+@@ -3269,12 +3340,13 @@ fn build_wire_and_pcurves(
+                         // can meet it, and the exact way below always ends in the second one.
+                         let cur_tol = bt::tolerance_edge(&e_fwd).max(precision::confusion());
+                         let mut fitted = None;
+-                        if tracker.worst > cur_tol {
++                        let free = matches!(&**surf, Surface::BSpline(_) | Surface::Bezier(_));
++                        if free || tracker.worst > cur_tol {
+                             fitted = project_same_parameter_pcurve(
+                                 surf, &mut tracker, &c3d, first, last, u_closed, v_closed,
+                             );
+                             if let Some((pc, err)) = &fitted {
+-                                if *err <= 1.2 * tracker.worst + 1e-6 {
++                                if *err <= cur_tol || tracker.worst > cur_tol && *err <= 1.2 * tracker.worst + 1e-6 {
+                                     let tol = cur_tol.max(err * 1.1 + 1e-7);
+                                     let _ = Builder.update_edge_pcurve_face(
+                                         &e_fwd,
+-- 
+2.43.0
+

@@ -11,6 +11,8 @@ pub enum How {
     Partly(String),
     /// The exact solid stands in for it.
     Solid(String),
+    /// What it changed is there as an exact piece. The steps before it can be edited.
+    Piece(String),
     /// It is there, but an exact solid after it holds the shape: a change to it is not seen.
     Behind,
     /// Not taken over, because it changes nothing here.
@@ -41,10 +43,12 @@ impl Report {
         if let Some(n) = self.designs { return self.of_whole(n); }
         let same = self.count(|h| matches!(h, How::Same | How::Unsure | How::Partly(_)));
         let behind = self.count(|h| *h == How::Behind);
+        let piece = self.count(|h| matches!(h, How::Piece(_)));
         let (unsure, solid, lost) = (self.count(|h| *h == How::Unsure), self.count(|h| matches!(h, How::Solid(_))), self.count(|h| matches!(h, How::Lost(_))));
         let s = |n: usize, one: &str| if n == 1 { format!("1 {one}") } else { format!("{n} {one}s") };
-        let mut steps = format!("{}{} can be edited", if solid + lost + behind == 0 && same > 0 { "All " } else { "" }, if same == 0 { "No step".into() } else { s(same, "step") });
+        let mut steps = format!("{}{} can be edited", if solid + piece + lost + behind == 0 && same > 0 { "All " } else { "" }, if same == 0 { "No step".into() } else { s(same, "step") });
         if unsure > 0 { steps += &format!(" ({unsure} of them could not be checked)"); }
+        if piece > 0 { steps += &format!(", {piece} came over as {}", if piece == 1 { "an exact piece" } else { "exact pieces" }); }
         if solid > 0 { steps += &format!(", {solid} came over as {}", if solid == 1 { "an exact solid" } else { "exact solids" }); }
         if behind > 0 { steps += &format!(", {behind} {} only to look at, because an exact solid took over after {}", if behind == 1 { "is" } else { "are" }, if behind == 1 { "it" } else { "them" }); }
         if lost > 0 { steps += &format!(", {lost} {} missing", if lost == 1 { "is" } else { "are" }); }
@@ -66,7 +70,7 @@ impl fmt::Display for Report {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         writeln!(f, "{}", self.short())?;
         for l in &self.steps {
-            let (mark, why) = match &l.how { How::Same => ("same", ""), How::Unsure => ("not checked", ""), How::Partly(w) => ("partly", &**w), How::Solid(w) => ("as a solid", &**w), How::Behind => ("behind a solid", ""), How::Left(w) => ("left out", &**w), How::Lost(w) => ("missing", &**w) };
+            let (mark, why) = match &l.how { How::Same => ("same", ""), How::Unsure => ("not checked", ""), How::Partly(w) => ("partly", &**w), How::Solid(w) => ("as a solid", &**w), How::Piece(w) => ("as a piece", &**w), How::Behind => ("behind a solid", ""), How::Left(w) => ("left out", &**w), How::Lost(w) => ("missing", &**w) };
             let name = l.part.as_ref().map_or_else(|| l.name.clone(), |p| format!("{p}: {}", l.name));
             writeln!(f, "  {name:<24} {mark:<12} {why}")?;
         }

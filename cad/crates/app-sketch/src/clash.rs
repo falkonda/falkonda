@@ -47,12 +47,12 @@ fn starts(sk: &Sketch, s: &System, new: usize, last: bool) -> Vec<Vec<f64>> {
     let at = |p: u32| s.at(p);
     let fixed = |p: u32| p as usize >= s.np || sk.is_fixed(PointId(p)) || sk.cons.iter().any(|c| !c.driven && c.kind == K::Fix(PointId(p)));
     let thing = |e: EntityId| sk.index(e).unwrap_or(if e == EntityId::Y { s.ne + 1 } else { s.ne });
-    let of = |i: usize| s.things[i].points().collect::<Vec<u32>>();
+    let of = |i: usize| s.points_of(i).collect::<Vec<u32>>();
     let dir = |i: usize| match s.things[i] { Thing::Line { a, b } | Thing::Arc { a, b, .. } => { let v = at(b) - at(a); v.y.atan2(v.x) } _ => 0.0 };
     let half = |w: f64| w - PI * round(w / PI);
     let side = |none: i8| f64::from(s.side[new].filter(|&s| s != 0).unwrap_or(none));
     // how many things use a point; a fixed one counts as many more
-    let uses = |p: u32| s.things[..s.ne].iter().filter(|t| t.points().any(|q| q == p)).count() + if fixed(p) { 9 } else { 0 };
+    let uses = |p: u32| (0..s.ne).filter(|&i| s.points_of(i).any(|q| q == p)).count() + if fixed(p) { 9 } else { 0 };
     let shift = |l: &[u32], d: Point2| {
         let mut y = s.x.clone();
         for &p in l { if !fixed(p) { y[2 * p as usize] += d.x; y[2 * p as usize + 1] += d.y; } }

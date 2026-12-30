@@ -11,7 +11,7 @@ impl Rnd {
     pub fn between(&mut self, a: f64, b: f64) -> f64 { a + (b - a) * self.next() }
     /// A whole number below `n`.
     pub fn below(&mut self, n: usize) -> usize { (self.next() * n as f64) as usize }
-    pub fn pick<T: Copy>(&mut self, l: &[T]) -> Option<T> { let i = self.below(l.len()); l.get(i).copied() }
+    pub fn pick<T: Clone>(&mut self, l: &[T]) -> Option<T> { let i = self.below(l.len()); l.get(i).cloned() }
     pub fn place(&mut self, r: f64) -> Point2 { let x = self.between(-r, r); Point2::new(x, self.between(-r, r)) }
 }
 

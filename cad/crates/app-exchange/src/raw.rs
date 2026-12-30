@@ -56,6 +56,11 @@ pub struct Linked { pub files: HashMap<String, Vec<u8>>, /** The one that the ot
 pub fn is_linked(bytes: &[u8]) -> bool {
     ZipArchive::new(Cursor::new(bytes)).is_ok_and(|z| z.index_for_name("Manifest.dat").is_none() && z.file_names().any(|n| n.is_ok_and(|n| n.to_ascii_lowercase().ends_with(".f3d"))))
 }
+/// How many bytes the solids of a design take, with those of earlier steps.
+pub fn solid_bytes(bytes: &[u8]) -> u64 {
+    let Ok(mut z) = ZipArchive::new(Cursor::new(bytes)) else { return 0 };
+    (0..z.len()).filter_map(|i| { let e = z.by_index_raw(i).ok()?; let solid = e.name().is_ok_and(|n| n.contains("/Breps.BlobParts/")); solid.then(|| e.size()) }).sum()
+}
 pub fn linked(bytes: &[u8]) -> Res<Linked> {
     let mut zip = ZipArchive::new(Cursor::new(bytes.to_vec()))?;
     need(zip.len() <= 10_000, "the archive has too many members")?;

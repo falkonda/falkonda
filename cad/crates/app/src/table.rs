@@ -12,6 +12,7 @@ pub const TOOLS: &[Tool] = &[
     t("extrude", "extrude", "Extrude", "E", "Shape", "Pull a shape up, or push it in to cut", "pad, boss, cut, pocket"),
     t("revolve", "revolve", "Revolve", "", "Shape", "Turn a shape around a line", "lathe, groove"),
     t("sweep", "sweep", "Sweep", "W", "Shape", "Pull a shape along a path", "pipe, swept boss"),
+    t("curve", "curve", "Curve", "Shift W", "Shape", "A helix, a spiral, or a line through points in space", "helix, coil, spring, spiral, 3D sketch, 3D curve, 3D spline, route, wire"),
     t("loft", "loft", "Loft", "", "Shape", "Blend from one shape to the next", "blend, multi-section"),
     t("text3d", "text3d", "Text", "", "Shape", "Raised or engraved letters on any face", "emboss, engrave, letters, words, label, wrap"),
     t("project", "project", "Project", "Shift P", "Shape", "Put a sketch onto a face of any form: as lines, engraved or raised", "project to surface, projected curve, split line, emboss, deboss, engrave, wrap, imprint"),
@@ -20,6 +21,7 @@ pub const TOOLS: &[Tool] = &[
     t("cone", "cone", "Cone", "", "Ready shapes", "Pointed, or cut off flat", "frustum"),
     t("ball", "ball", "Ball", "", "Ready shapes", "A sphere anywhere in space", "sphere"),
     t("ring", "ring", "Ring", "", "Ready shapes", "A round tube closed to a circle", "torus, donut"),
+    t("norm", "norm", "Standard part", "", "Ready shapes", "Screws, nuts, bearings and profiles in the sizes of the shop", "Toolbox, Content Center, McMaster-Carr, fastener, hardware, screw, bolt, nut, washer, bearing, dowel pin, heat-set insert, extrusion, profile, tube"),
     t("case", "case", "Case", "", "Ready shapes", "A case around a circuit board of KiCad, with openings for its plugs", "enclosure, housing, box, PCB, KiCad"),
     t("hole", "hole", "Hole", "H", "Holes", "Click anywhere on a face. No sketch needed.", "drill, hole wizard, counterbore, tap"),
     t("thread", "thread", "Thread", "T", "Holes", "In a bore or on a shaft. Drawn, or cut for a 3D printer.", "screw thread, external thread, helix, screw, nut"),
@@ -39,7 +41,7 @@ pub const TOOLS: &[Tool] = &[
 ];
 
 /// The strip above the stage, in groups. The first two are always there.
-pub const STRIP: &[&[&str]] = &[&["sketch"], &["extrude", "revolve", "sweep", "loft", "project"], &["hole", "thread"], &["round", "chamfer", "shell", "draft"], &["pattern", "mirror"], &["combine", "split", "move"], &["measure", "section"]];
+pub const STRIP: &[&[&str]] = &[&["sketch"], &["extrude", "revolve", "sweep", "loft", "curve", "project"], &["hole", "thread"], &["round", "chamfer", "shell", "draft"], &["pattern", "mirror"], &["combine", "split", "move"], &["measure", "section"]];
 pub const GROUPS: &[&str] = &["Shape", "Ready shapes", "Holes", "Edges", "Copies", "Bodies", "Direct edits", "Helpers", "Look and check"];
 
 pub fn tool(id: &str) -> &'static Tool { TOOLS.iter().find(|t| t.id == id).unwrap_or(&TOOLS[0]) }

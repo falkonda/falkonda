@@ -5,6 +5,7 @@ use crate::equations::{Job, NONE, System};
 use crate::geom::{DEG, Piece, left_of, rank, round};
 use crate::model::{ConKind as K, Drawn, Entity, EntityId, PointId, Sketch, Span};
 use crate::state::Analysis;
+use crate::wide::filled;
 use kern_math::Vec2;
 use std::time::Duration;
 
@@ -110,8 +111,8 @@ impl GuessJob {
             s.look_one(q, true);
             f.fill(0.0);
             let mut l = 0.0;
-            for (v, g) in s.eqs[q].of.into_iter().zip(s.g[q]) {
-                if v == NONE || a.id[v as usize] == NONE { continue; }
+            for (v, g) in filled(s.of(q), s.slopes(q)) {
+                if a.id[v as usize] == NONE { continue; }
                 let c = a.id[v as usize];
                 l += g * g;
                 match a.row_of(c) { None => f[a.free_id[c as usize] as usize] += g, Some(r) => for &(k, w) in &r.free { f[k as usize] += g * w; } }
@@ -157,7 +158,7 @@ fn ideas(t: &Sketch, fresh: &[EntityId], near: f64) -> Vec<Idea> {
                 let d = q.dist(at);
                 if d < best - if to.is_some() { 1e-9 } else { 0.0 } && h.within(q, 0.0) { (best, to) = (d, Some(f)); }
             }
-            if let Some(f) = to { idea(0.1, best / near, best, match f.what.word() { "circle" => "On the circle", "arc" => "On the arc", _ => "On the line" }, K::On(p, f.id)); }
+            if let Some(f) = to { idea(0.1, best / near, best, match f.what.word() { "circle" => "On the circle", "arc" => "On the arc", "ellipse" => "On the ellipse", "spline" | "conic" => "On the curve", _ => "On the line" }, K::On(p, f.id)); }
         }
         let r = len(e, g);
         if let Piece::Line { a, b } = *g {
@@ -172,8 +173,8 @@ fn ideas(t: &Sketch, fresh: &[EntityId], near: f64) -> Vec<Idea> {
             let (big, small, d) = (r.max(s), r.min(s), (r - s).abs());
             let (a, b) = (f.id, e.id);
             let bend = t0.map(|(p, q)| angle(away(e, g, p), away(f, h, q)));
-            match ((e.what.centre(), *g), (f.what.centre(), *h)) {
-                ((None, Piece::Line { a: e0, b: e1 }), (None, Piece::Line { a: f0, b: f1 })) => match bend {
+            match ((e.what.centre(), g), (f.what.centre(), h)) {
+                ((None, &Piece::Line { a: e0, b: e1 }), (None, &Piece::Line { a: f0, b: f1 })) => match bend {
                     Some(w) => {
                         let w = (90.0 - w).abs();
                         idea(3.0, w / 3.0, small * w / DEG, "Square", K::Square(a, b));
@@ -185,6 +186,10 @@ fn ideas(t: &Sketch, fresh: &[EntityId], near: f64) -> Vec<Idea> {
                         idea(6.0, w / 2.0, small * w / DEG, "Parallel", K::Parallel(a, b));
                     },
                 },
+                ((_, Piece::Free(_)), _) | (_, (_, Piece::Free(_))) => {
+                    if let Some(w) = bend { let w = 180.0 - w; idea(2.0, w / 6.0, small * w / DEG, "Tangent", K::Tangent(a, b)); }
+                    if let (Some(c), Some(m)) = (e.what.centre(), f.what.centre()) && c != m { let apart = t.pt(c).dist(t.pt(m)); idea(4.0, apart / near, apart, "Same centre", K::Concentric(a, b)); }
+                }
                 (one, other) => {
                     if let Some(w) = bend { let w = 180.0 - w; idea(2.0, w / 6.0, small * w / DEG, "Tangent", K::Tangent(a, b)); }
                     let whole = t0.is_none() && [e, f].iter().any(|e| matches!(e.what, Entity::Circle { .. }));
@@ -195,8 +200,8 @@ fn ideas(t: &Sketch, fresh: &[EntityId], near: f64) -> Vec<Idea> {
                             if apart > near || t0.is_some() { idea(5.0, d / (0.03 * big), d, "Same size", K::Equal(a, b)); }
                             (apart >= near).then(|| (apart - r - s).abs().min((apart - d).abs()))
                         }
-                        ((Some(c), _), (_, Piece::Line { a, b })) if h.within(h.foot(t.pt(c)), 0.0) => Some((left_of(t.pt(c), a, b).abs() - r).abs()),
-                        ((_, Piece::Line { a, b }), (Some(c), _)) if g.within(g.foot(t.pt(c)), 0.0) => Some((left_of(t.pt(c), a, b).abs() - s).abs()),
+                        ((Some(c), _), (_, &Piece::Line { a, b })) if h.within(h.foot(t.pt(c)), 0.0) => Some((left_of(t.pt(c), a, b).abs() - r).abs()),
+                        ((_, &Piece::Line { a, b }), (Some(c), _)) if g.within(g.foot(t.pt(c)), 0.0) => Some((left_of(t.pt(c), a, b).abs() - s).abs()),
                         _ => None,
                     };
                     if let Some(gap) = gap.filter(|_| whole) { idea(2.5, gap / near, gap, "Tangent", K::Tangent(a, b)); }

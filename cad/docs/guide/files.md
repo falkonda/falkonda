@@ -8,11 +8,11 @@
 | --- | --- |
 | Falkonda | `.cad` |
 | Any CAD program | STEP: `.step`, `.stp` |
-| Fusion 360 | `.f3d` |
-| SolidWorks | `.sldprt` |
+| Fusion 360 | `.f3d`, and `.f3z` for an assembly with linked designs |
+| SolidWorks | `.sldprt`, and `.sldasm` for an assembly: keep its part files beside it |
 | A circuit board | `.kicad_pcb`, gets [a case](case.md) |
 
-A STEP file has exact faces, but no steps. From Fusion 360 and SolidWorks, Falkonda also takes over what it understands of the steps. What it cannot take over it says.
+A STEP file has exact faces, but no steps. From Fusion 360 and SolidWorks, Falkonda also takes over what it understands of the steps. What it cannot take over it says, and shows as an exact piece or the exact solid of the file, or as a surface if the file has no closed solid. A SolidWorks part that is only a mesh of triangles becomes a solid with flat faces. The shapes show first; the steps follow by themselves, and you can look around or change something until then. An assembly opens [as an assembly](assemblies.md#files-of-other-programs).
 
 ## Export a part
 
@@ -40,7 +40,7 @@ Measure a printed part before you print ten: every printer is off by a little.
 
 ## Order a part
 
-Give a machine shop the STEP file and a [workshop drawing](drawings.md) as PDF. The drawing says what the STEP file cannot: the material, which holes get a thread, and
+Give a machine shop the STEP file and a [workshop drawing](drawings.md) as PDF. The STEP file has the colours of bodies and faces. The drawing says what it cannot: the material and its finish, which holes get a thread, and
 which sizes have to be exact.
 
 ## Saving

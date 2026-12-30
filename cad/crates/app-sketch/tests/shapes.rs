@@ -117,7 +117,7 @@ fn refused_shapes() {
         (s.mirror(&[], X), "Pick what to mirror."),
         (s.mirror(&[X], EntityId::new(99)), "Pick a line to mirror about."),
     ] { assert_eq!(r.unwrap_err().why, why); }
-    for (r, why) in [(s.trim(X, at(0.0, 0.0)), "Pick a line, a circle or an arc to cut."), (s.trim(EntityId::new(99), at(0.0, 0.0)), "Pick a line, a circle or an arc to cut.")] { assert_eq!(r.unwrap_err().why, why); }
+    for (r, why) in [(s.trim(X, at(0.0, 0.0)), "Pick a line, a circle, an arc or a curve to cut."), (s.trim(EntityId::new(99), at(0.0, 0.0)), "Pick a line, a circle, an arc or a curve to cut.")] { assert_eq!(r.unwrap_err().why, why); }
     assert_eq!(s, before);
 }
 
@@ -171,7 +171,7 @@ fn cutting() {
         let mut s = clutter(&mut r, n);
         for _ in 0..6 {
             if s.entities().is_empty() { break; }
-            let l: Vec<Drawn> = s.entities().iter().filter(|e| !matches!(e.what, Entity::Dot { .. })).copied().collect();
+            let l: Vec<Drawn> = s.entities().iter().filter(|e| !matches!(e.what, Entity::Dot { .. })).cloned().collect();
             let Some(e) = r.pick(&l) else { break };
             let (g, u) = (s.piece(e.id).unwrap(), r.next());
             let side = g.at(u).0 + at(r.between(-0.4, 0.4), r.between(-0.4, 0.4));

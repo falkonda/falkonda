@@ -16,7 +16,7 @@ impl App {
         let Some(w) = self.work() else { return };
         if w.asm.is_some() || w.shown.len() < 2 || w.pale { return; }
         let id = w.id;
-        let list: Vec<(app_doc::names::Body, String, Shown, String)> = w.shown.iter().filter(|s| !w.part.look(s.solid.id).hide).map(|s| (s.solid.id, w.body_name(s.solid.id), s.clone(), w.part.look(s.solid.id).color)).collect();
+        let list: Vec<(app_doc::names::Body, String, Shown, Option<app_doc::Wear>)> = w.shown.iter().filter(|s| !w.part.look(s.solid.id).hide).map(|s| (s.solid.id, w.body_name(s.solid.id), s.clone(), w.part.look(s.solid.id).wear())).collect();
         let base = format!("{} assembly", w.part.name);
         let name = (1..).map(|i| if i == 1 { base.clone() } else { format!("{base} {i}") }).find(|n| !self.works.iter().any(|w| w.part.name == *n)).unwrap_or_default();
         let hold = self.long(format!("Looking at {}", count(list.len(), "body", "bodies")));
@@ -43,8 +43,9 @@ impl App {
                     doc.mech.set_ground(g, true).ok();
                     g
                 }));
-                let own = if list[i].3 == *color { String::new() } else { list[i].3.clone() };
-                let c = doc.insert(called, Comp { of: Of::Part(id), only: Some(first.solid.id), color: own, ..Comp::default() }, *at);
+                let mut comp = Comp { of: Of::Part(id), only: Some(first.solid.id), ..Comp::default() };
+                if list[i].3 != *color { comp.set_wear(list[i].3); }
+                let c = doc.insert(called, comp, *at);
                 // everything is where it belongs already, so nothing may slip
                 doc.mech.set_ground(c, group.is_none()).ok();
                 if let Some(g) = group { doc.mech.nest(c, Some(g)).ok(); }

@@ -112,7 +112,7 @@ fn holds(w: &Work, d: &Does, s: Slot) -> Option<String> {
         (Slot::To, Does::Combine(e)) => body_names(w, &e.to), (Slot::With, Does::Combine(e)) => body_names(w, &e.with),
         (Slot::Bodies, Does::Split(Split { bodies, .. })) => body_names(w, bodies).or(Some("Everything".into())), (Slot::Bodies, Does::Move(Move { bodies, .. })) => body_names(w, bodies),
         (Slot::By, Does::Split(e)) => Some(up(&about::plane_name(w, &e.by))), (Slot::From, Does::Plane(e)) => Some(up(&about::plane_name(w, &e.from))),
-        (Slot::On, Does::Simple(Simple { on, .. }) | Does::Solid(Solid { on, .. })) => Some(up(&about::plane_name(w, on))),
+        (Slot::On, Does::Simple(Simple { on, .. }) | Does::Solid(Solid { on, .. }) | Does::Norm(app_doc::norms::Norm { on, .. }) | Does::Curve(Curve { on, .. })) => Some(up(&about::plane_name(w, on))),
         (Slot::Write, Does::Letters(l)) => Some(up(&about::plane_name(w, &l.on))),
         (Slot::Until, Does::Extrude(Extrude { to: To::Face(f), .. }) | Does::Simple(Simple { to: To::Face(f), .. })) => Some(up(&about::face_name(w, f))),
         _ => None,
@@ -171,7 +171,16 @@ fn fields(v: &mut V<'_>, w: &Work, s: &Step) -> El {
     match d {
         Does::Extrude(x) => { e = e.kid(slot(v, w, d, Slot::Shapes, "Shapes")).kid(col().margin(8.0, 0.0, 0.0, 0.0).kid(far(v, w, s, &x.to, s.cuts()))); e = e.kid(num("taper").margin(8.0, 0.0, 0.0, 0.0)).maybe(result(v, w, &x.result)); }
         Does::Revolve(x) => { let flip = ib(t, "flip", false, set(|d| if let Some(f) = d.flip_mut() { *f = !*f; })).tip("Other way", "", ""); e = e.kid(slot(v, w, d, Slot::Shapes, "Shapes")).kid(slot(v, w, d, Slot::Line, "Axis")).kid(main("angle", (w.vals.num(&x.angle).unwrap_or(360.0) < 360.0).then_some(flip))).maybe(result(v, w, &x.result)); }
-        Does::Sweep(x) => e = e.kid(slot(v, w, d, Slot::Shapes, "Shape")).kid(slot(v, w, d, Slot::Way, "Path")).maybe(result(v, w, &x.result)),
+        Does::Sweep(x) => {
+            let (wire, tube) = (x.wire.is_some(), x.wall.is_some());
+            let b = |name: &str, on: bool, q: (bool, bool)| (None, name.to_string(), on, act(move |a: &mut App| a.sweep_what(q.0, q.1)));
+            e = e.kid(seg(t, "what", true, vec![b("Sketch", !wire, (false, false)), b("Wire", wire && !tube, (true, false)), b("Tube", tube, (true, true))]).margin(8.0, 0.0, 0.0, 0.0));
+            if wire { e = e.kid(main("d", None)); if tube { e = e.kid(num("t")); } } else { e = e.kid(slot(v, w, d, Slot::Shapes, "Shape")); }
+            e = e.kid(slot(v, w, d, Slot::Way, "Path"));
+            if !wire { let on = x.put; e = e.kid(switch(t, "Put it at the start of the path", on, set(move |d| if let Does::Sweep(x) = d { x.put = !on; })).margin(8.0, 0.0, 0.0, 0.0)); }
+            e = e.maybe(result(v, w, &x.result));
+        }
+        Does::Curve(c) => e = curve(v, w, s, c),
         Does::Project(x) => {
             let b = |name: &str, q: Print| { let on = x.how == q; (None, name.to_string(), on, set(move |d| if let Does::Project(x) = d { x.how = q.clone(); })) };
             let flip = ib(t, "flip", false, set(|d| if let Some(f) = d.flip_mut() { *f = !*f; })).tip("Other way", "", "");
@@ -231,9 +240,10 @@ fn fields(v: &mut V<'_>, w: &Work, s: &Step) -> El {
             e = e.kid(slot(v, w, d, Slot::Bodies, "Body")).kid(slot(v, w, d, Slot::By, "Cut with")).kid(label(t, "Keep")).kid(seg(t, "keep", true, vec![(None, "Both".into(), !one, set(|d| if let Does::Split(x) = d { x.one = false; })), (None, "One side".into(), one, set(|d| if let Does::Split(x) = d { x.one = true; }))]));
             if one { e = e.kid(row().margin(8.0, 0.0, 0.0, 0.0).kid(chip(t, Some("flip"), "The other side", set(|d| if let Does::Split(x) = d { x.flip = !x.flip; })))); }
         }
-        Does::Move(m) => { let on = m.copy; e = e.kid(slot(v, w, d, Slot::Bodies, "Bodies")).kid(col().h(8.0)).kid(num("x")).kid(num("y")).kid(num("z")).kid(slot(v, w, d, Slot::Dir, "Axis")).kid(num("turn").margin(6.0, 0.0, 0.0, 0.0)).kid(switch(t, "Leave a copy", on, set(move |d| if let Does::Move(m) = d { m.copy = !on; }))); }
+        Does::Move(m) => { let on = m.copy; e = e.kid(slot(v, w, d, Slot::Bodies, "Bodies")).kid(col().h(8.0)).kid(num("x")).kid(num("y")).kid(num("z")).kid(slot(v, w, d, Slot::Dir, "Axis")).kid(num("turn").margin(6.0, 0.0, 0.0, 0.0)).kid(num("scale")).kid(switch(t, "Leave a copy", on, set(move |d| if let Does::Move(m) = d { m.copy = !on; }))); }
         Does::Plane(_) => e = e.kid(slot(v, w, d, Slot::From, "From")).kid(main("d", None)).kid(slot(v, w, d, Slot::Dir, "Axis")).kid(num("angle").margin(6.0, 0.0, 0.0, 0.0)),
         Does::Case(c) => e = super::case::fields(v, w, s, c),
+        Does::Norm(n) => { let len = w.vals.num(&n.len).unwrap_or(0.0); e = crate::norms::fields(v, s, n, len, slot(v, w, d, Slot::On, "On")); }
         Does::Sketch(_) | Does::File(_) | Does::Circuit(_) => {}
     }
     e
@@ -241,6 +251,51 @@ fn fields(v: &mut V<'_>, w: &Work, s: &Step) -> El {
 
 /// A button that stays in the background.
 fn low(t: T, name: &str, does: Act) -> El { row().h(28.0).pad(8.0, 0.0).round(R2).kid(text(name, size(14.0).weight(500))).ink(t.ink2).hover(t.hover).hover_ink(t.ink).press(t.press).cursor(Cursor::Hand).click(does) }
+
+// ---- curves in space ----
+
+fn curve(v: &V<'_>, w: &Work, s: &Step, c: &Curve) -> El {
+    let (a, t) = (v.a, v.t);
+    let n = |k: &'static str| doc(s.id, Key::new(k));
+    let num = |k: &'static str| small_num(v, s.about(Key::new(k)).0, n(k));
+    let to = |f: fn(&mut Curve)| set(move |d| if let Does::Curve(c) = d { f(c) });
+    let kind = |name: &str, how: Bow| { let on = c.how == how; (None, name.to_string(), on, act(move |a: &mut App| a.bend_as(how.clone()))) };
+    let mut e = section(t, true).kid(seg(t, "bow", true, vec![kind("Helix", Bow::Helix), kind("Spiral", Bow::Spiral), kind("Points", Bow::Through)]).margin(4.0, 0.0, 0.0, 0.0)).kid(slot(v, w, &s.does, Slot::On, if c.how == Bow::Through { "Measured from" } else { "Around the middle of" }));
+    // how long it is, once it is there
+    let long = w.built.as_ref().filter(|_| w.have == w.no).and_then(|b| b.step(s.id)).filter(|d| d.is == Is::Fine).and_then(|d| d.did.way.as_ref()).map(app_engine::length);
+    let long = long.map(|l| kv(t, "Length", value(t, format!("{} mm", fmt(l, 2)))));
+    if c.how == Bow::Through {
+        e = e.kid(label(t, "Between them")).kid(seg(t, "straight", true, vec![(None, "Smooth".into(), !c.straight, to(|c| c.straight = false)), (None, "Straight".into(), c.straight, to(|c| c.straight = true))]));
+        if c.straight { e = e.kid(num("r").margin(4.0, 0.0, 0.0, 0.0)); }
+        let on = c.closed;
+        e = e.kid(switch(t, "Closed", on, if on { to(|c| c.closed = false) } else { to(|c| c.closed = true) })).kid(label(t, "Points: X, Y, Z"));
+        let now = w.tool.as_ref().and_then(|t| t.spot);
+        for i in 0..c.stops.len() {
+            let k = |x: &'static str| doc(s.id, Key(x, i as u32));
+            let r = row().id(("stop", i)).min_h(32.0).pads(0.0, 0.0, 0.0, 6.0).margin(0.0, -6.0, 0.0, -6.0).gap(4.0).round(R2).cursor(Cursor::Hand).click(act(move |a| if let Some(t) = a.work_mut().and_then(|w| w.tool.as_mut()) { t.spot = Some(i); }))
+                .kid(text((i + 1).to_string(), small().even()).ink(t.ink3).w(16.0)).kids(["x", "y", "z"].map(|x| a.num(k(x), "tool", How::Plain).grow(1.0)))
+                .kid(ib_small(t, "close", false, act(move |a| { a.alter_tool(|d| if let Does::Curve(c) = d && i < c.stops.len() { c.stops.remove(i); }); if let Some(t) = a.work_mut().and_then(|w| w.tool.as_mut()) { t.spot = None; } })).tip("Take it out", "Del", ""));
+            e = e.kid(if now == Some(i) { r.fill(t.blue_soft) } else { r.hover(t.hover) });
+        }
+        if c.stops.len() < 2 { e = e.kid(para("Click where it goes: in the empty space, on the part, or on a corner. Drag a point to move it, and use its arrows for the height.", body(), t.ink3).margin(6.0, 0.0, 0.0, 0.0)); }
+        return e.kid(row().margin(6.0, 0.0, 2.0, 0.0).kid(chip(t, None, "One more point", act(|a: &mut App| a.stop_more())))).maybe(long);
+    }
+    let flip = ib(t, "flip", false, to(|c| c.flip = !c.flip)).tip("Other way", "", "");
+    e = e.kid(big(v, s.about(Key::new("d")).0, n("d"), None).margin(8.0, 0.0, 0.0, 0.0));
+    if c.how == Bow::Helix {
+        if c.d2.is_some() { e = e.kid(num("d2")); }
+        e = e.kid(row().gap(6.0).kid(num("h").grow(1.0)).kid(flip));
+        e = e.kid(label(t, "Wound by")).kid(seg(t, "counted", true, vec![(None, "Pitch".into(), !c.counted, to(|c| c.counted = false)), (None, "Turns".into(), c.counted, to(|c| c.counted = true))]));
+        e = e.kid(num(if c.counted { "n" } else { "pitch" }).margin(4.0, 0.0, 0.0, 0.0));
+        let on = c.d2.is_some();
+        // half as wide, so that it is one at once
+        let half = w.vals.num(&c.d).map_or_else(|_| c.d.clone(), |v| crate::tools::whole(v / 2.0));
+        e = e.kid(switch(t, "Cone", on, set(move |d| if let Does::Curve(c) = d { c.d2 = if on { None } else { Some(half.clone()) }; })));
+    } else { e = e.kid(num("pitch")).kid(num("n")); }
+    let on = c.left;
+    e = e.kid(switch(t, "Winds to the left", on, if on { to(|c| c.left = false) } else { to(|c| c.left = true) })).kid(num("turn"));
+    e.kid(label(t, "Middle")).kid(row().gap(8.0).kids(["x", "y"].map(|k| row().even().gap(6.0).kid(text(k.to_uppercase(), size(14.0)).ink(t.ink3)).kid(a.num(n(k), "tool", How::Plain).grow(1.0))))).maybe(long)
+}
 
 // ---- holes ----
 

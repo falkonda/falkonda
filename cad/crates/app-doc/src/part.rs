@@ -1,7 +1,7 @@
 //! A part: its steps in order, its parameters, and every change that can be made to it.
 use crate::braces;
-use crate::names::{Body, Edge};
-use crate::pic::Pic;
+use crate::names::{Body, Edge, Face, Side};
+use crate::pic::{Coat, Pic, Wear};
 use crate::trial::Trial;
 use crate::record;
 use crate::steps::*;
@@ -13,15 +13,14 @@ use std::sync::Arc;
 record! { pub struct Param { pub id: String = String::new(), pub v: Num = Num::from(10.0), pub note: String = String::new() } }
 record! {
     /// What is known about a body beyond its shape.
-    pub struct BodyLook { pub name: String = String::new(), pub material: String = String::new(), /** `#rrggbb`, or nothing for the colour of the material. */ pub color: String = String::new(), pub hide: bool = false }
+    pub struct BodyLook { pub name: String = String::new(), pub material: String = String::new(), /** `#rrggbb`, or nothing for the colour of the material. */ pub color: String = String::new(), /** A surface, instead of a colour. */ pub coat: Option<Coat> = None, pub hide: bool = false }
 }
 impl BodyLook {
     /// Its own colour: red, green, blue. None if it has none, or if that cannot be read.
-    pub fn rgb(&self) -> Option<[u8; 3]> {
-        let h = self.color.strip_prefix('#').filter(|h| h.len() == 6 && h.bytes().all(|b| b.is_ascii_hexdigit()))?;
-        let n = u32::from_str_radix(h, 16).ok()?;
-        Some([(n >> 16) as u8, (n >> 8) as u8, n as u8])
-    }
+    pub fn rgb(&self) -> Option<[u8; 3]> { self.wear().map(Wear::rgb) }
+    /// Its own appearance. None if it looks like its material.
+    pub fn wear(&self) -> Option<Wear> { Wear::of(self.coat, &self.color) }
+    pub fn set_wear(&mut self, w: Option<Wear>) { (self.coat, self.color) = Wear::split(w); }
 }
 record! { pub struct Variant { pub name: String = String::new(), pub v: BTreeMap<String, Num> = BTreeMap::new() } }
 
@@ -36,6 +35,8 @@ pub struct Part {
     /// The number the newest step got.
     pub last: u32,
     pub bodies: BTreeMap<Body, BodyLook>,
+    /// Faces that look different from their body.
+    pub faces: BTreeMap<Face, Wear>,
     pub variants: Vec<Variant>,
     pub variant: Option<usize>,
     /// What was chosen for a picture of it.
@@ -46,7 +47,7 @@ pub struct Part {
     pub trial: Trial,
 }
 impl Default for Part {
-    fn default() -> Self { Self { name: "Part".into(), material: "al6061".into(), params: vec![], steps: vec![], now: 0, last: 0, bodies: BTreeMap::new(), variants: vec![], variant: None, pic: Pic::default(), trial: Trial::default(), sheets: vec![] } }
+    fn default() -> Self { Self { name: "Part".into(), material: "al6061".into(), params: vec![], steps: vec![], now: 0, last: 0, bodies: BTreeMap::new(), faces: BTreeMap::new(), variants: vec![], variant: None, pic: Pic::default(), trial: Trial::default(), sheets: vec![] } }
 }
 
 /// A number in a part.
@@ -202,6 +203,7 @@ impl Part {
         self.now -= self.steps[..self.now.min(self.steps.len())].iter().filter(|s| gone.contains(&s.id)).count();
         self.steps.retain(|s| !gone.contains(&s.id));
         self.bodies.retain(|b, _| !gone.contains(&b.step));
+        self.faces.retain(|f, _| !gone.contains(&f.step));
         Gone { asked: asked.len(), more: gone.len() - asked.len() }
     }
 
@@ -347,15 +349,30 @@ impl Part {
     // ---- bodies ----
     pub fn look(&self, b: Body) -> BodyLook { self.bodies.get(&b).cloned().unwrap_or_default() }
     pub fn set_look(&mut self, b: Body, l: BodyLook) { if l == BodyLook::default() { self.bodies.remove(&b); } else { self.bodies.insert(b, l); } }
-    /// Gives the solids of an opened file the names and colours that the file has for them. One body alone is called like its part anyway.
+    pub fn set_wear(&mut self, b: Body, w: Option<Wear>) { let mut l = self.look(b); l.set_wear(w); self.set_look(b, l); }
+    pub fn set_face(&mut self, f: Face, w: Option<Wear>) { self.faces.remove(&f); if let Some(w) = w { self.faces.insert(f, w); } }
+    /// Gives the solids of an opened file the names and colours that the file has for them. One body alone is called like its part anyway,
+    /// and what somebody has chosen for a body already stays.
     pub fn name_solids(&mut self, step: u32, said: &[crate::stepfile::Said]) {
+        self.color_faces(step, said);
         for (i, s) in said.iter().enumerate() {
+            if self.bodies.contains_key(&Body { step, piece: i as u32 }) { continue; }
             let name = if said.len() > 1 { s.name.clone() } else { String::new() };
             self.set_look(Body { step, piece: i as u32 }, BodyLook { name, color: s.color.map_or(String::new(), |[r, g, b]| format!("#{r:02x}{g:02x}{b:02x}")), ..BodyLook::default() });
         }
     }
+    /// Gives the faces of an opened file the colours that the file has for them, except where somebody has chosen one already.
+    pub fn color_faces(&mut self, step: u32, said: &[crate::stepfile::Said]) {
+        // faces of a file are counted through all of its solids
+        let mut from = 0;
+        for s in said {
+            for (k, c) in &s.faces { self.faces.entry(Face { step, side: Side::Piece((from + k) as u32), copy: 0, near: [0.0; 3] }).or_insert(Wear::Paint(*c)); }
+            from += s.count;
+        }
+    }
     pub fn material_of(&self, b: Body) -> &str {
         if let Some(l) = self.bodies.get(&b).filter(|l| !l.material.is_empty()) { return &l.material; }
+        if let Some(m) = self.norm_material(b) { return m; }
         if self.circuit(b).is_some() { return if b.piece == 0 { crate::circuit::PLATE } else { crate::circuit::PARTS }; }
         &self.material
     }

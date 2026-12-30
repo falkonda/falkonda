@@ -153,7 +153,7 @@ fn many_cores_put_together_what_one_does() {
 #[test]
 fn an_assembly_without_its_files_says_so() {
     let e = open(&assembly(), "Top").err().expect("nothing to show").0;
-    assert!(e.contains("Plate.SLDPRT was not found beside the assembly"), "{e}");
+    assert_eq!(e, "Its part files were not found beside the assembly: Gone.SLDPRT, Plate.SLDPRT, Turned.SLDPRT.");
 }
 
 #[test]
@@ -209,4 +209,135 @@ fn a_material_is_found_by_its_weight() {
     let o = open(&data("f3d/box_edited.f3d"), "Box").unwrap();
     assert_eq!(o.part.material, "steel");
     assert!(o.part.bodies.values().all(|b| b.color.is_empty()));
+}
+
+// ---- as an assembly of ours ----
+
+use app_doc::assembly::{Assembly, Of};
+use app_doc::file::{Project, What};
+use app_exchange::parts::project;
+
+/// The project of a file, written and read again, and its assembly.
+fn as_ours(n: &str, o: Opened) -> (Project, Assembly, app_exchange::Report) {
+    let (p, r) = project(n, o).unwrap_or_else(|e| panic!("{n}: {e}"));
+    let p = Project::read(&p.write()).expect("it can be read again");
+    let a = p.items.iter().find_map(|i| if let What::Assembly(a) = &i.what { Some(a.clone()) } else { None }).expect("an assembly");
+    (p, a, r)
+}
+/// Every solid that the assembly shows: its middle, its volume and whether it is hidden.
+fn shown(p: &Project, a: &Assembly) -> Vec<(Vec3, f64, bool)> {
+    let mut parts = std::collections::HashMap::new();
+    let mut out = vec![];
+    for c in a.mech.components() {
+        let comp = a.comp(c.id);
+        let Of::Part(of) = comp.of else { continue };
+        let built = parts.entry(of).or_insert_with(|| { let Some(What::Part(q)) = p.items.iter().find(|i| i.id == of).map(|i| &i.what) else { panic!("part {of}") }; Engine::default().build(q, &Order::default()).expect("it is built").bodies.iter().map(|b| (b.id, Occt.mass(&b.body).unwrap())).collect::<Vec<_>>() });
+        let at = a.mech.world(c.id);
+        for (id, m) in built.iter() { if comp.only.is_none_or(|o| o == *id) { out.push((at.point(m.center), m.volume, comp.hide)); } }
+    }
+    out
+}
+/// The same solids as in the part where every copy was put in its place.
+#[track_caller]
+fn same_as_fixed(n: &str, p: &Project, a: &Assembly) {
+    let fixed = fusion(n).part;
+    let b = Engine::default().build(&fixed, &Order::default()).unwrap();
+    let mut left = shown(p, a);
+    assert_eq!(left.len(), b.bodies.len(), "{n}");
+    for s in &b.bodies {
+        let (m, hide) = (Occt.mass(&s.body).unwrap(), fixed.look(s.id).hide);
+        let i = left.iter().position(|l| l.0.dist(m.center) < 1e-4 && (l.1 - m.volume).abs() < 1e-3 && l.2 == hide).unwrap_or_else(|| panic!("{n}: {:?} is not in {left:?}", m.center));
+        left.swap_remove(i);
+    }
+}
+
+#[test]
+fn designs_become_parts_and_copies_components() {
+    for n in ["F30a", "F30b", "hidden_part_in_linked_design", "component_insert_moved_by_joint"] {
+        let (p, a, r) = as_ours(n, fusion(n));
+        assert!(r.exact, "{n}: {r}");
+        same_as_fixed(n, &p, &a);
+        let used: std::collections::BTreeSet<u32> = a.comps.values().filter_map(|c| if let Of::Part(i) = c.of { Some(i) } else { None }).collect();
+        assert!(used.len() < a.comps.len(), "{n}: a design that stands there twice is one part");
+    }
+}
+
+#[test]
+fn the_joints_of_fusion_come_along() {
+    let n = "component_insert_moved_by_joint";
+    let (_, a, r) = as_ours(n, fusion(n));
+    assert_eq!(a.mech.joints().len(), 4, "{r}");
+    assert!(r.notes.iter().any(|n| n == "4 joints came along.") && !r.notes.iter().any(|n| n.contains("left out")), "{r}");
+    assert!(a.mech.clone().solve().ok);
+}
+
+#[test]
+fn a_single_file_with_joints_keeps_its_steps() {
+    let n = "as_built_rigid_joint";
+    let o = open(&data(&format!("f3d/{n}.f3d")), n).unwrap();
+    let steps = o.part.steps.len();
+    let volume: f64 = there(&o.part).iter().map(|b| b.volume).sum();
+    let (p, a, r) = as_ours(n, o);
+    assert_eq!(p.items.len(), 2);
+    let Some(What::Part(q)) = p.items.iter().find(|i| matches!(i.what, What::Part(_))).map(|i| &i.what) else { panic!() };
+    assert_eq!(q.steps.len(), steps);
+    assert_eq!(a.mech.joints().len(), 1, "{r}");
+    assert!((shown(&p, &a).iter().map(|s| s.1).sum::<f64>() - volume).abs() < 1e-3);
+}
+
+#[test]
+fn a_hinge_of_fusion_turns() {
+    use cadmpeg_ir::design::construction::FrameAxis;
+    use cadmpeg_ir::design::feature::FeatureOperation as Op;
+    use cadmpeg_ir::design::ops::shared::{JointKind, JointMotion};
+    // no fixture has a joint that moves, so a rigid one of the program itself is made one
+    let bytes = data("f3z/component_insert_moved_by_joint.f3z");
+    let (_, d) = app_exchange::decode(&bytes).unwrap();
+    let mut ir = d.ir().clone();
+    for f in &mut ir.design.features { if let Op::Joint(j) = &mut f.definition.operation && let JointKind::Motion { motion, .. } = &mut j.kind { *motion = JointMotion::Revolute { axis: FrameAxis::Z }; } }
+    let mut o = fusion("component_insert_moved_by_joint");
+    o.whole.as_mut().unwrap().joins = app_exchange::joints::read(&ir);
+    let (_, mut a, r) = as_ours("Hinges", o);
+    assert_eq!(a.mech.joints().len(), 4, "{r}");
+    // the frames of the program agree at 0, also where the axes point against each other
+    for j in a.mech.joints() { assert!(j.now().abs() < 1e-6, "{}: {}", j.name, j.now()); }
+    assert!(r.notes.iter().any(|n| n == "4 joints came along: drag a part to move it."), "{r}");
+    let j = a.mech.joints()[0].id;
+    let s = a.mech.go(j, 40.0).unwrap();
+    assert!(s.ok && (a.mech.joint(j).unwrap().now() - 40.0).abs() < 1e-6);
+}
+
+/// What is shown before the steps are there must be what stands there afterwards, with the same numbers.
+#[test]
+fn the_first_look_shows_the_same() {
+    let mut files: Vec<(String, Vec<u8>)> = vec![("Assembly".into(), assembly())];
+    for d in ["f3d", "f3z", "sldprt"] {
+        for e in std::fs::read_dir(format!("{}/tests/data/{d}", env!("CARGO_MANIFEST_DIR"))).unwrap().flatten() {
+            let n = e.file_name().to_string_lossy().into_owned();
+            if !n.ends_with(".STEP") { files.push((n.clone(), data(&format!("{d}/{n}")))); }
+        }
+    }
+    let sum = |p: &Project| p.items.iter().filter_map(|i| if let What::Part(p) = &i.what { Some(there(p).iter().map(|b| b.volume).sum::<f64>()) } else { None }).collect::<Vec<_>>();
+    let mut seen = 0;
+    for (n, bytes) in files {
+        let apart = app_exchange::Apart::default();
+        let first = app_exchange::glance(&bytes, &n, &beside, &apart);
+        let whole = app_exchange::open_after(&bytes, &n, &beside, &|_, _, _| (), &apart).unwrap();
+        let first = match first { Ok(f) => f, Err(e) => { println!("{n}: no first look: {e}"); continue } };
+        let (a, _) = app_exchange::parts::project(&n, first).unwrap();
+        let (b, r) = app_exchange::parts::project(&n, whole).unwrap();
+        if !r.exact { continue; }
+        let doc = |p: &Project| p.items.iter().find_map(|i| if let What::Assembly(d) = &i.what { Some(d.clone()) } else { None });
+        if let (Some(x), Some(y)) = (doc(&a), doc(&b)) {
+            let (x, mut y) = (shown(&a, &x), shown(&b, &y));
+            assert_eq!(x.len(), y.len(), "{n}");
+            for x in x { let i = y.iter().position(|y| x.0.dist(y.0) < 1e-3 && (x.1 - y.1).abs() < 1e-3 * y.1 && x.2 == y.2).unwrap_or_else(|| panic!("{n}: {x:?} is not in {y:?}")); y.swap_remove(i); }
+        } else {
+            assert_eq!(a.items.len(), b.items.len(), "{n}");
+            for (x, y) in sum(&a).iter().zip(sum(&b)) { assert!((x - y).abs() < 1e-4 * y.max(1.0), "{n}: {x} is not {y}"); }
+        }
+        seen += 1;
+    }
+    println!("{seen} files show the same at once");
+    assert!(seen >= 18, "only {seen}");
 }

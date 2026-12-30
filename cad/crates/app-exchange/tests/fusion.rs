@@ -82,13 +82,22 @@ fn opened_files_can_be_written_again() {
     }
 }
 
-/// A step before an exact solid can be seen, but its numbers change nothing: it must not count as one to edit.
+/// An extrude that starts on a leaning face has no match here, but the steps before it stay ones to edit.
 #[test]
-fn what_stands_before_an_exact_solid_is_not_called_editable() {
+fn an_extrude_from_a_leaning_face_is_an_exact_piece() {
+    use app_exchange::How;
+    let o = open(&file("extrude_from_inclined_face_plus2"), "inclined").unwrap();
+    let how = |n: &str| &o.report.steps.iter().find(|l| l.name == n).unwrap_or_else(|| panic!("{n} is not in {}", o.report)).how;
+    assert!(o.report.exact && matches!(how("Extrude2"), How::Piece(_)), "{}", o.report);
+    for n in ["WS", "Extrude1"] { assert_eq!(*how(n), How::Same, "{n}: {}", o.report); }
+    assert!(o.report.short().starts_with("3 steps can be edited, 1 came over as an exact piece"), "{}", o.report.short());
+}
+/// There is no step for a coil, but what it cut away comes along, and the steps before it can still be edited.
+#[test]
+fn a_coil_is_an_exact_piece() {
     use app_exchange::How;
     let o = open(&file("coil_face_cut"), "coil").unwrap();
     let how = |n: &str| &o.report.steps.iter().find(|l| l.name == n).unwrap_or_else(|| panic!("{n} is not in {}", o.report)).how;
-    assert!(o.report.exact && matches!(how("CoilPrimitive1"), How::Solid(_)), "{}", o.report);
-    for n in ["Sketch1", "Extrude1", "CentreMark"] { assert_eq!(*how(n), How::Behind, "{n}: {}", o.report); }
-    assert!(o.report.short().starts_with("No step can be edited, 1 came over as an exact solid, 3 are only to look at"), "{}", o.report.short());
+    assert!(o.report.exact && matches!(how("CoilPrimitive1"), How::Piece(_)), "{}", o.report);
+    for n in ["Sketch1", "Extrude1", "CentreMark"] { assert_eq!(*how(n), How::Same, "{n}: {}", o.report); }
 }

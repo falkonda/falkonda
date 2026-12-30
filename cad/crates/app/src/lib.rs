@@ -5,6 +5,7 @@ mod asm;
 mod cases;
 mod check;
 mod coils;
+mod curve;
 mod cutting;
 mod desktop;
 mod dialog;
@@ -26,12 +27,15 @@ mod pace;
 mod paper;
 mod picture;
 mod reel;
+mod norms;
+mod stock;
 mod trial;
 mod play;
 mod script;
 pub mod set;
 pub mod renew;
 pub mod shot;
+mod sight;
 mod sleeper;
 mod letter;
 mod sketch;
@@ -69,6 +73,10 @@ mod walk_cards;
 #[cfg(test)]
 mod walk_edges;
 #[cfg(test)]
+mod walk_curves;
+#[cfg(test)]
+mod walk_space;
+#[cfg(test)]
 mod walk_thread;
 #[cfg(test)]
 mod walk_renew;
@@ -78,6 +86,11 @@ mod walk_text;
 mod walk_trial;
 #[cfg(test)]
 mod walk_asm;
+#[cfg(test)]
+mod walk_stock;
+#[cfg(test)]
+mod walk_norms;
+mod wear;
 mod window;
 mod words;
 mod work;

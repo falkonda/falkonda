@@ -1,0 +1,250 @@
+//! Lines in space: around an axis, flat and wider with every turn, or through places. They are kept as they are, exactly, so that what is
+//! led along them is exact as well.
+use super::{Fault, Mend, Run, at, mm, no};
+use crate::Did;
+use crate::fault::Do;
+use app_doc::Step;
+use app_doc::steps::{Bow, Curve};
+use kern_math::{Frame, Vec3};
+use kern_script::kernel::{Nurbs, Path, Seg3, wound};
+use std::f64::consts::TAU;
+use std::sync::Arc;
+
+/// A line in space, and how a shape stands at its beginning.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Way {
+    pub path: Path,
+    /// What is up for a shape that is put at the beginning.
+    pub up: Vec3,
+    /// What is to the right there, where that is not to the right of the way.
+    pub out: Option<Vec3>,
+}
+
+/// More turns than this take too long.
+const MOST: f64 = 400.0;
+
+impl Way {
+    /// A flat place at the beginning, square to the way: as somebody sees it who looks along the way, or away from the axis of a helix.
+    pub fn square(&self) -> Option<Frame> {
+        let (o, d) = super::path_end(&self.path, false);
+        let up = if self.up.cross(d).norm() > 1e-3 { self.up } else if d.cross(Vec3::Y).norm() > 1e-3 { Vec3::Y } else { Vec3::X };
+        let y = (up - d * up.dot(d)).normalized()?;
+        let x = d.cross(y);
+        let x = if self.out.is_some_and(|o| o.dot(x) < 0.0) { -x } else { x };
+        Frame::new(o, x.cross(y), x)
+    }
+}
+
+/// How long a way is.
+pub fn length(p: &Path) -> f64 {
+    // straight from place to place it is too short, and by a quarter of that with twice as many places
+    let sum = |k: usize| p.segs.iter().map(|s| places(s, k).windows(2).map(|p| p[0].dist(p[1])).sum::<f64>()).sum::<f64>();
+    let (a, b) = (sum(4), sum(8));
+    b + (b - a) / 3.0
+}
+
+/// Places along a way, close enough for the eye.
+pub fn seen(p: &Path) -> Vec<Vec3> {
+    let mut out: Vec<Vec3> = vec![];
+    for s in &p.segs {
+        let more = places(s, 1);
+        let skip = usize::from(out.last().zip(more.first()).is_some_and(|(a, b)| a.dist(*b) < 1e-6));
+        out.extend(&more[skip..]);
+    }
+    out
+}
+/// Places along one piece, `m` times as many as the eye needs.
+fn places(s: &Seg3, m: usize) -> Vec<Vec3> {
+    match s {
+        Seg3::Line { a, b } => vec![*a, *b],
+        Seg3::Arc { a, mid, b } => {
+            let (u, v) = (*mid - *a, *b - *a);
+            let n = u.cross(v);
+            let c = *a + (n.cross(u) * v.norm2() + v.cross(n) * u.norm2()) / (2.0 * n.norm2());
+            let k = n.normalized().unwrap_or(Vec3::Z);
+            let (x, r) = (*a - c, a.dist(c));
+            let y = k.cross(x);
+            let w = y.dot(*b - c).atan2(x.dot(*b - c)).rem_euclid(TAU);
+            let n = (w / TAU * 48.0).ceil().max(2.0) as usize * m;
+            if r > 1e6 { vec![*a, *mid, *b] } else { (0..=n).map(|i| { let (s, k) = (w * i as f64 / n as f64).sin_cos(); c + x * k + y * s }).collect() }
+        }
+        Seg3::Spline(p) => p.clone(),
+        Seg3::Nurbs(c) => c.points(12 * m),
+        Seg3::Helix { frame, r, pitch, turns, grow } => { let n = (turns * 32.0).ceil().max(2.0) as usize * m; (0..=n).map(|i| frame.to_world(wound(*r, *pitch, *grow, TAU * turns * i as f64 / n as f64)[0])).collect() }
+    }
+}
+
+/// The speeds at the places of the smoothest line through them, where each span takes as long as it is straight.
+fn speeds(p: &[Vec3], h: &[f64], closed: bool) -> Vec<Vec3> {
+    let n = p.len();
+    let mut d = vec![Vec3::ZERO; n];
+    // Each place counts more for itself than its neighbours do together, so going over them again and again soon ends.
+    for _ in 0..200 {
+        let mut most: f64 = 0.0;
+        for i in 0..n {
+            let (mut sum, mut own) = (Vec3::ZERO, 0.0);
+            if i + 1 < n || closed { let (j, l) = ((i + 1) % n, h[i]); sum = sum + (p[j] - p[i]) * (3.0 / (l * l)) - d[j] / l; own += 2.0 / l; }
+            if i > 0 || closed { let k = (i + n - 1) % n; let l = h[k]; sum = sum + (p[i] - p[k]) * (3.0 / (l * l)) - d[k] / l; own += 2.0 / l; }
+            let new = sum / own;
+            most = most.max(new.dist(d[i]));
+            d[i] = new;
+        }
+        if most < 1e-15 { break; }
+    }
+    d
+}
+
+/// Some spans of that line as one curve. Its bend goes on over every place, so each of them is a single knot.
+fn curve(p: &[Vec3], h: &[f64], d: &[Vec3], from: usize, to: usize) -> Nurbs<Vec3> {
+    let n = p.len();
+    let mut ends = vec![0.0];
+    for i in from..to { ends.push(ends[i - from] + h[i]); }
+    let knots: Vec<f64> = [ends[0]; 3].into_iter().chain(ends.iter().copied()).chain([ends[to - from]; 3]).collect();
+    let poles = (0..to - from + 3).map(|k| {
+        // a pole is what a span near it makes of the three knots that follow
+        let s = k.saturating_sub(1).min(to - from - 1);
+        let (i, j) = (from + s, (from + s + 1) % n);
+        let mut q = [p[i], p[i] + d[i] * (h[i] / 3.0), p[j] - d[j] * (h[i] / 3.0), p[j]];
+        for (m, t) in knots[k + 1..k + 4].iter().enumerate() { let t = (t - ends[s]) / h[i]; for a in 0..3 - m { q[a] = q[a] * (1.0 - t) + q[a + 1] * t; } }
+        q[0]
+    }).collect();
+    Nurbs { degree: 3, knots, poles, weights: vec![] }
+}
+
+/// The smoothest line through places. One that closes is of two halves.
+fn through(p: &[Vec3], closed: bool) -> Path {
+    if let [a, b] = *p { return Path { segs: vec![Seg3::Line { a, b }] }; }
+    let n = p.len();
+    let spans = if closed { n } else { n - 1 };
+    let h: Vec<f64> = (0..spans).map(|i| p[i].dist(p[(i + 1) % n])).collect();
+    let d = speeds(p, &h, closed);
+    Path { segs: if closed { vec![Seg3::Nurbs(curve(p, &h, &d, 0, n / 2)), Seg3::Nurbs(curve(p, &h, &d, n / 2, n))] } else { vec![Seg3::Nurbs(curve(p, &h, &d, 0, spans))] } }
+}
+
+/// How wide the corners between straight pieces can be at most, and the pieces with corners of this radius.
+fn straight(p: &[Vec3], closed: bool, r: f64) -> Result<Path, f64> {
+    let n = p.len();
+    let legs = if closed { n } else { n - 1 };
+    let dir = |i: usize| (p[(i + 1) % n] - p[i]).normalized().unwrap_or(Vec3::Z);
+    // how much of both neighbours a corner of radius one takes
+    let take: Vec<f64> = (0..n).map(|i| if !closed && (i == 0 || i + 1 == n) { 0.0 } else { (dir((i + n - 1) % n).angle(dir(i)) / 2.0).tan().max(0.0) }).collect();
+    if r > 0.0 {
+        let most = (0..legs).map(|i| p[i].dist(p[(i + 1) % n]) / (take[i] + take[(i + 1) % n]).max(1e-12)).fold(f64::INFINITY, f64::min);
+        if r > most + 1e-9 { return Err(most); }
+    }
+    let line = |v: &mut Vec<Seg3>, a: Vec3, b: Vec3| if a.dist(b) > 1e-7 { v.push(Seg3::Line { a, b }); };
+    let mut v = vec![];
+    // a closed one with round corners begins in the middle of a piece
+    let (o, mut last) = if closed && r > 0.0 { let m = p[0] + dir(0) * (p[0].dist(p[1]) / 2.0 + r * (take[0] - take[1]) / 2.0); (Some(m), m) } else { (None, p[0]) };
+    for k in 1..=legs {
+        let i = k % n;
+        let t = if r > 0.0 { r * take[i] } else { 0.0 };
+        if t < 1e-7 { line(&mut v, last, p[i]); last = p[i]; continue; }
+        let (u, w) = (dir((i + n - 1) % n), dir(i));
+        let (a, b) = (p[i] - u * t, p[i] + w * t);
+        line(&mut v, last, a);
+        // from the corner to the centre, and to the arc
+        let half = u.angle(w) / 2.0;
+        let mid = p[i] + (w - u).normalized().unwrap_or(Vec3::ZERO) * (r / half.cos() - r);
+        v.push(Seg3::Arc { a, mid, b });
+        last = b;
+    }
+    if let Some(m) = o { line(&mut v, last, m); }
+    Ok(Path { segs: v })
+}
+
+impl Run<'_> {
+    pub(super) fn curve(&mut self, s: &Step, c: &Curve) -> Do<()> {
+        let on = self.frame(&c.on)?;
+        let way = match c.how {
+            Bow::Helix | Bow::Spiral => {
+                let flat = c.how == Bow::Spiral;
+                let d = self.size(s.id, "d", &c.d, 20.0)?;
+                let (pitch, turns, grow) = if flat {
+                    let gap = self.size(s.id, "pitch", &c.pitch, 5.0)?;
+                    (0.0, self.size(s.id, "n", &c.n, 4.0)?, gap)
+                } else {
+                    let h = self.size(s.id, "h", &c.h, 30.0)?;
+                    let (pitch, n) = if c.counted { let n = self.size(s.id, "n", &c.n, 4.0)?; (h / n, n) } else { let p = self.size(s.id, "pitch", &c.pitch, 5.0)?; (p, h / p) };
+                    let d2 = match &c.d2 { Some(x) => self.size(s.id, "d2", x, d)?, None => d };
+                    (pitch, n, (d2 - d) / 2.0 / n)
+                };
+                if turns > MOST {
+                    let f = Fault::new(format!("It would go round {turns:.0} times. {MOST:.0} is the most"));
+                    return Err(if flat || c.counted { f.fix("Use 20 turns", Mend::Set(at(s.id, "n"), 20.0)) } else { let p = pitch * turns / 20.0; f.fix(format!("Use {} for one turn", mm(p)), Mend::Set(at(s.id, "pitch"), p)) }.into());
+                }
+                let up = if c.flip { -on.z() } else { on.z() };
+                let (sin, cos) = self.num(&c.turn)?.to_radians().sin_cos();
+                let x = on.x() * cos + on.y() * sin;
+                let o = on.to_world(Vec3::new(self.num(&c.x)?, self.num(&c.y)?, 0.0));
+                // a winding to the left goes against its own axis
+                let (z, pitch) = if c.left { (-up, -pitch) } else { (up, pitch) };
+                let frame = Frame::new(o, z, x).ok_or_else(|| Fault::new("It has no axis"))?;
+                Way { path: Path { segs: vec![Seg3::Helix { frame, r: d / 2.0, pitch, turns, grow }] }, up: on.z(), out: Some(x) }
+            }
+            Bow::Through => {
+                let p = c.stops.iter().map(|q| Ok(on.to_world(Vec3::new(self.num(&q.x)?, self.num(&q.y)?, self.num(&q.z)?)))).collect::<Do<Vec<_>>>()?;
+                let least = if c.closed { 3 } else { 2 };
+                if p.len() < least { return no(format!("It needs at least {least} points")); }
+                for i in 0..if c.closed { p.len() } else { p.len() - 1 } {
+                    let j = (i + 1) % p.len();
+                    if p[i].dist(p[j]) < 1e-5 { return Err(Fault::new(format!("Points {} and {} are at the same place", i + 1, j + 1)).at(p[i]).into()); }
+                }
+                let path = if c.straight {
+                    let r = self.num(&c.r)?.max(0.0);
+                    straight(&p, c.closed, r).map_err(|most| { let k = (most * 100.0 + 1e-6).floor() / 100.0; let f = Fault::new("The corners are too round for the pieces between them"); if k > 0.0 { f.fix(format!("Use {}", mm(k)), Mend::Set(at(s.id, "r"), k)) } else { f } })?
+                } else { through(&p, c.closed) };
+                Way { path, up: on.z(), out: None }
+            }
+        };
+        self.did = Did { frame: Some(on), way: Some(way.path.clone()), ..Did::default() };
+        self.trails.insert(s.id, Arc::new(vec![(0, seen(&way.path))]));
+        self.ways.insert(s.id, Arc::new(way));
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_line_through_places_is_smooth_and_meets_them() {
+        let p = [Vec3::ZERO, Vec3::new(10.0, 3.0, 5.0), Vec3::new(12.0, 20.0, -4.0), Vec3::new(-5.0, 8.0, 9.0)];
+        for closed in [false, true] {
+            let w = through(&p, closed);
+            let all: Vec<&Nurbs<Vec3>> = w.segs.iter().map(|s| if let Seg3::Nurbs(c) = s { c } else { panic!() }).collect();
+            assert!(all.iter().all(|c| c.wrong().is_none()));
+            let mut on = vec![];
+            // the bend is the same before and after each place
+            let e = 1e-4;
+            for c in &all {
+                let mut k = c.knots.clone();
+                k.dedup();
+                on.extend(k.iter().map(|k| c.at(*k)));
+                for t in &k[1..k.len() - 1] {
+                    let bend = |a: f64| (c.at(a + e) - c.at(a) * 2.0 + c.at(a - e)) / (e * e);
+                    assert!(bend(t - 2.0 * e).dist(bend(t + 2.0 * e)) < 1e-2, "{closed} {t}");
+                }
+            }
+            assert!(p.iter().all(|p| on.iter().any(|q| p.dist(*q) < 1e-9)));
+            if closed { let (a, b) = (all[0], all[1]); assert!((a.ahead() - a.poles[0]).normalized().unwrap().dist((b.poles[b.poles.len() - 1] - b.poles[b.poles.len() - 2]).normalized().unwrap()) < 1e-9); }
+        }
+    }
+
+    #[test]
+    fn round_corners_take_what_they_need() {
+        let p = [Vec3::ZERO, Vec3::new(10.0, 0.0, 0.0), Vec3::new(10.0, 0.0, 20.0), Vec3::new(10.0, 30.0, 20.0)];
+        let w = straight(&p, false, 4.0).unwrap();
+        assert_eq!(w.segs.len(), 5);
+        assert_eq!(straight(&p, false, 0.0).unwrap().segs.len(), 3);
+        assert!((straight(&p, false, 10.5).unwrap_err() - 10.0).abs() < 1e-9);
+        let l = length(&w);
+        assert!((l - (60.0 - 16.0 + 4.0 * std::f64::consts::PI)).abs() < 1e-6, "{l}");
+        let coil = Path { segs: vec![Seg3::Helix { frame: Frame::WORLD, r: 10.0, pitch: 5.0, turns: 3.5, grow: 0.0 }] };
+        assert!((length(&coil) - 3.5 * (20.0 * std::f64::consts::PI).hypot(5.0)).abs() < 1e-6);
+        let ring = straight(&p, true, 2.0).unwrap();
+        let s = seen(&ring);
+        assert!(s[0].dist(s[s.len() - 1]) < 1e-9 && ring.segs.len() == 9);
+    }
+}

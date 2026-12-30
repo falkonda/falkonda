@@ -37,6 +37,8 @@ that made them, so a selection survives a rebuild.
 
 1. **The window never waits.** Everything that can take more than 2 ms runs on worker threads. A newer change ends older work.
    While a number is dragged, the last finished shape stays visible and new ones appear as they are ready.
+   A file with more than 3,000 faces is shown while it is read: each body gets its triangles on the core that read it (`Order::eyes`, `Glimpse`), as finely as it
+   stays, and stands on the stage without being picked (`Work::glimpse`) until the whole is there. Names and colours of large files come beside it (`App::name_later`).
 2. **State, then picture.** `view(state)` makes the tree of elements; what an element does when it is used is a small function
    that changes the state (`Act` in `kit.rs`). No element keeps CAD data. The tree is made again only when something changed; nothing is drawn while nothing changes.
 3. **One truth.** The document is the list of steps with their numbers. Script, step list, numbers on the part and the
@@ -71,6 +73,8 @@ that made them, so a selection survives a rebuild.
 - Tests: `walk_guest.rs`, with a guest that only writes down what it is told.
 - New versions of the whole program (`renew.rs`, since 28 December): a `Maker` can bring a `Renewal`, which finds and installs them. This program shows a sign in the bar, "New version 0.3.0", which comes only while nobody points up there, and gives way to its icon after "Later" or in a narrow window. What hangs from it (`Sheet::Ready`) tells up to four points of what is new, those under a heading that begins with "New" or "What", and restarts. Everything is on the page Settings, New versions. `Guest::at_work` can say what a restart would end. To restart, everything closes as usual (`go_close`), and only then the other version is put in place, so a board that is not saved is asked about first. Without a `Renewal` nothing of it shows. Tests: `walk_renew.rs`.
 
+**Standard parts** (30 December, file version 21). `app-doc/src/norms.rs` holds 28 families with the sizes of their norms (`FAMILIES`, `Family::make` gives all measures of a size), `app-engine/src/run/norm.rs` builds them. Each is a step, `Does::Norm`, whose origin is where it bears: heads look up from it, shanks go down. In an assembly each size is one part of the project that is used many times, so the parts list counts it; such a part is `Work::spare` and shows in no list, and is not written when nothing uses it. `app/src/asm/fitting.rs` reads a hole: all round faces on one axis, cut into stretches from the top down (`hole`), then `fit` gives a `Plan` with screw, washer, nut or insert, or says why nothing fits. `app/src/norms.rs` is the sheet, the preview and the change of a size later, which only swaps what a component shows, so joints and undo stay as they are. Sizes were checked against the norms; where makers differ (melt-in inserts, linear bearings, slot profiles) the usual ones are taken.
+
 **Smooth rounds** (27 December). The card of Round has the choice "Round, Smooth" (`Round::smooth`, in the script `.fillet(r,sel,smooth=True)`). Smooth ones start without a jump in curvature; their number is how far they reach from the edge into each face, not a radius. Files with one are version 4 (3 came with pictures).
 - They run along lines and arcs, on blocks, pockets, bosses and cones. They also go all around a flat face with upright free-form walls (kernel patch `0025`): the rim of a block with smooth upright edges or of an ellipse, the floor of such a pocket, the foot of such a boss. How far they reach is limited by the tightest bend of the outline. Not yet: along other free-form walls and where two pipes cross; the step then says that it does not work.
 - Where three of them meet they end on one smooth piece, at square corners (kernel patch `0024`) and at any others, also with unequal sizes (`0026`). Where outside and inside edges meet in one corner there are fine lines, and the card says so.
@@ -94,7 +98,7 @@ Everything of the table "In the app" works and has tests that use the program li
 | Area | In the app | From the concept, not there yet |
 |---|---|---|
 | Part | extrude, revolve, sweep, loft, project a sketch onto any face (lines, engraved, raised), block, cylinder, cone, ball, ring, hole (12 screws, inserts, sunk, on a circle), thread, round, chamfer, shell, draft, pull, pattern, mirror, move, combine, split, plane, text on faces, several bodies | rib, remove a face, axis, thicken, patch, sew |
-| Sketch | lines, rectangles, circles, arcs, slots, trim, offset, mirror, rules, sizes with sums, projecting edges, faces and other sketches (P), regions | splines, text, snapping to corners of the part while drawing |
+| Sketch | lines, rectangles, circles, arcs, slots, ellipses, splines, conics, trim, offset, mirror, rules, sizes with sums, projecting edges, faces and other sketches (P), regions | offsets of free curves, text, snapping to corners of the part while drawing |
 | Numbers | parameters, sums, dragging and typing everywhere, the shape follows while typing, table of variants | |
 | Script | the part as text, typed lines and questions | rules of a sketch have no words in the language, their sizes stand in a remark |
 | Looking | section with hatch, sizes and thinnest wall; measuring; checks; "Watch it being built" | measuring while Alt is held |
@@ -130,6 +134,13 @@ on the NVIDIA and 15.2 ms on the Intel card. Start: 0.18 to 0.36 s, and 2 s when
   stands before get one. A floor of an engraved or raised shape is the part itself, moved along the way of projecting, so its form is that of the face.
   It goes to the side the sketch is drawn on if the part is there. A sweep can follow projected lines. Limits: the lines do not divide a face, and with "Onto"
   a shape goes on over the edge of the chosen face. `coils.rs` draws the lines, `smooth` rounds them for the eye only.
+- **Curves in space** (`app-engine/src/run/curve.rs`, `crates/app/src/curve.rs`, Shift W): one step that is only a way (`Way`: the path, which side is up,
+  and which way is out). A helix and a spiral are exact in the kernel, also on a cone. A line through points is one cubic spline whose bend goes on over
+  every point, with spans as long as the points are apart; straight ones may have round corners. Numbers are measured from the plane or face it stands on.
+  A sweep follows it with a wire, a tube or a sketch. `put` moves the sketch: its zero goes to the start of the way, its x points outwards (helix)
+  or lies level. Closed ways out of plane turn an outline that is not round; the kernel spreads that evenly, but only where no corner is sharp.
+  SolidWorks and Fusion files get what was swept as an exact solid. Limits: no rules between points, no curve along a formula, on a face or
+  from two sketches yet.
 - **Threads** (`app-engine/src/thread.rs`, `crates/app/src/coils.rs`): normally only drawn, as a thin line on the crest. "Cut the real thread" cuts a groove
   with the profile of ISO 68-1. The kernel can only cut a groove out of a plain shaft if it leaves the end at certain angles from the seam
   of the round face (`examples/turns.rs` measures which). So good angles come first and others follow; if none works, the step says so and offers to only draw it.
@@ -202,7 +213,14 @@ with", the export "A picture" and the search. What is chosen there is `Pic` in `
 - **Bores stay bare** when a part is anodised: round hollows, seats and holes. A switch turns it off.
 - Threads that are only drawn, and names on boards, are not in the picture.
 - Tests use few points and passes (`App::pic_rough`, `pic_most`); `--do` takes 24 passes, and `fine 200` changes that. `photo name.png` writes a file.
-- **Which surface a body has in a picture:** that of the face, then of the body (`Pic::faces`, `bodies`), then its own colour or material (`Thing::own`), then that of everything (`Pic::coat`). `Pic::keep` says so; without it `coat` covers own colours too, as in files from before it, and the page offers to give them back. `Pic::on` is the only place that decides. A ready look sets its surface on what is picked (`Goes`), and light, ground and lens for all.
+- **One appearance for a face, a body and a component** (`app_doc::Wear`: a plain colour or a `Coat`): `Part.faces`, `BodyLook`, and `Comp` with its `bodies`. A face goes before its body, a body before the component (`Comp::on`, and `Asm::worn` with the assemblies inside). `crates/app/src/wear.rs` chooses it (`wear_on` is the only place that writes it) and puts it on the stage; the picture gets it as `Thing.stuff` and `Thing.skins`. File version 13, and only for files that have more than a colour on a body.
+- `Coat::seen` says how a surface looks without the renderer; a test in `app-picture` holds it against the renderer's materials. On the stage each face can have its own (`Item.skins`, beside the marks in the shader).
+- What is picked on the page for pictures gets the appearance in the design (`pic_design`). Only where one surface covers everything, for a body of an assembly inside another, and from a typed `look()` it is said for the picture alone (`Pic::faces`, `bodies`).
+- **Material and appearance are two things.** A material (`app_doc::materials`) belongs to a body, brings numbers and a natural look (`Material.look`). An appearance lies on top, on a face, a body or a component, and changes no number. The closest one wins: face, body, component, then the look of the material. `crates/app/src/stock.rs` is the sheet of materials; it says when an appearance hides the material's look.
+  - `Material::fits` lists the finishes a workshop really puts on it: they stand first in the sheet of appearances. `Material::finished` is the name for drawings and parts lists ("Aluminium 6061-T6, black anodised"). A plain colour never gets there.
+  - One of the user's own has all its numbers in its id (`~name|...`), so a file needs nothing else. The list is `Settings.materials`. A change writes a new id into the open part and the list; other parts keep theirs. Files with materials that programs before version 13 don't know say 13.
+  - Sources of the numbers stand above `MATERIALS`. `care` puts a warning below the answer of a test (prints, brittle, fibres, rubber).
+- **Which surface a body has in a picture:** that of the picture alone for the face, then for the body (`Pic::faces`, `bodies`), then its own appearance or material (`Thing::own`), then that of everything (`Pic::coat`). Only with **Replace all colours** (`Pic::keep` off) `coat` covers own ones, and the page offers to give them back. In files before version 13 nobody was asked, so `keep` is switched on when they are read. `Thing::shows` is the only place that decides. `no_ready_look_covers_what_the_design_says` and `no_ready_look_covers_a_component` go through every ready look and every style of film. A ready look sets its surface on what is picked (`Goes`), and light, ground and lens for all.
 - The balls for the surfaces are a picture, `crates/app/assets/balls.png`. After a change of a surface make it anew: `cargo run --release -p app-picture --example balls`.
 
 Not there yet: graphics cards of Intel and AMD, text or labels on a part.

@@ -48,9 +48,10 @@ pub struct Reduced {
     /// Where the entries of each row begin, and their columns.
     pub rs: Vec<u32>,
     pub rcol: Vec<u32>,
-    /// For each slot of an equation the entry it adds to, and by which factor.
-    pub pos: Vec<[u32; 8]>,
-    pub sg: Vec<[f64; 8]>,
+    /// For each slot of an equation the entry it adds to, and by which factor: those of row `i` are `ps[i]..ps[i + 1]`.
+    pub ps: Vec<u32>,
+    pub pos: Vec<u32>,
+    pub sg: Vec<f64>,
     /// The same entries column by column: where each column begins, the row and the entry.
     pub cp: Vec<u32>,
     pub crow: Vec<u32>,
@@ -96,9 +97,11 @@ struct Room {
     todo: Vec<u32>,
     next: Vec<u32>,
     num: Vec<u32>,
-    cols: Vec<[u32; 8]>,
-    len: Vec<u8>,
-    slot: Vec<[u8; 8]>,
+    /// Where the slots of each equation begin in the lists `cols` and `slot`, and how many columns it has.
+    from: Vec<u32>,
+    cols: Vec<u32>,
+    len: Vec<u32>,
+    slot: Vec<u32>,
     start: Vec<u32>,
     rows: Vec<u32>,
     at: Vec<u32>,
@@ -128,7 +131,8 @@ impl System {
     /// Takes the linear equations out and gets everything ready to solve the rest.
     pub fn reduce(&mut self, heavy: Option<&[f64]>) {
         let (nv, r0, n0) = (self.x.len(), self.r0, self.n0);
-        let (x, eqs, red) = (&mut self.x, &self.eqs, &mut self.red);
+        let (x, eqs, wide, red) = (&mut self.x, &self.eqs, &self.wide, &mut self.red);
+        let slots = |i: u32| -> &[u32] { let e = &eqs[i as usize]; if e.form == Form::Curve { &wide[e.of[0] as usize].of } else { &e.of } };
         let t = &mut red.tmp;
         fill(&mut t.up, nv, NONE);
         fill(&mut t.us, nv, 0.0);
@@ -193,24 +197,29 @@ impl System {
 
         // which columns each remaining equation touches
         let m = t.todo.len();
-        fill(&mut t.cols, m, [0; 8]);
+        t.from.clear();
+        t.from.push(0);
+        for &i in &t.todo { t.from.push(t.from[t.from.len() - 1] + slots(i).len() as u32); }
+        let all = t.from[m] as usize;
+        fill(&mut t.cols, all, 0);
         fill(&mut t.len, m, 0);
-        fill(&mut t.slot, m, [u8::MAX; 8]);
+        fill(&mut t.slot, all, NONE);
         fill(&mut t.start, nc + 1, 0);
         for i in 0..m {
-            let (of, cols, mut k) = (&eqs[t.todo[i] as usize].of, &mut t.cols[i], 0);
-            for j in 0..8 {
+            let (of, from, mut k) = (slots(t.todo[i]), t.from[i] as usize, 0);
+            let cols = &mut t.cols[from..from + of.len()];
+            for j in 0..of.len() {
                 if of[j] == NONE || red.col[of[j] as usize] == NONE { continue; }
                 let c = red.col[of[j] as usize];
                 let u = cols[..k].iter().position(|&q| q == c).unwrap_or_else(|| { cols[k] = c; t.start[c as usize + 1] += 1; k += 1; k - 1 });
-                t.slot[i][j] = u as u8;
+                t.slot[from + j] = u as u32;
             }
-            t.len[i] = k as u8;
+            t.len[i] = k as u32;
         }
         for c in 0..nc { t.start[c + 1] += t.start[c]; }
         fill(&mut t.rows, t.start[nc] as usize, 0);
         t.at.clone_from(&t.start);
-        for i in 0..m { for &c in &t.cols[i][..t.len[i] as usize] { let at = &mut t.at[c as usize]; t.rows[*at as usize] = i as u32; *at += 1; } }
+        for i in 0..m { for &c in &t.cols[t.from[i] as usize..][..t.len[i] as usize] { let at = &mut t.at[c as usize]; t.rows[*at as usize] = i as u32; *at += 1; } }
 
         // walk from a far end through what hangs together: that order keeps the matrix narrow
         fill(&mut t.seen_row, m, 0);
@@ -232,7 +241,7 @@ impl System {
                 while head < tail {
                     let i = t.order[head] as usize;
                     head += 1;
-                    for &c in &t.cols[i][..t.len[i] as usize] {
+                    for &c in &t.cols[t.from[i] as usize..][..t.len[i] as usize] {
                         let c = c as usize;
                         if std::mem::replace(&mut t.seen_col[c], stamp) == stamp { continue; }
                         for &j in &t.rows[t.start[c] as usize..t.start[c + 1] as usize] {
@@ -246,7 +255,7 @@ impl System {
             let ca = cc;
             for &j in &t.order[a..done] {
                 t.placed[j as usize] = true;
-                for &c in &t.cols[j as usize][..t.len[j as usize] as usize] { if t.new_col[c as usize] == NONE { t.new_col[c as usize] = cc; cc += 1; } }
+                for &c in &t.cols[t.from[j as usize] as usize..][..t.len[j as usize] as usize] { if t.new_col[c as usize] == NONE { t.new_col[c as usize] = cc; cc += 1; } }
             }
             red.parts.push(Part { a, b: done, ca: ca as usize, cb: cc as usize, ..Part::default() });
         }
@@ -257,8 +266,9 @@ impl System {
         red.eq.clear();
         red.rs.clear();
         red.rs.push(0);
-        fill(&mut red.pos, rows, [NONE; 8]);
-        fill(&mut red.sg, rows, [0.0; 8]);
+        for l in [&mut red.ps, &mut red.pos] { l.clear(); }
+        red.ps.push(0);
+        red.sg.clear();
         red.rcol.clear();
         red.low.clear();
         red.ptr.clear();
@@ -269,12 +279,12 @@ impl System {
             let j = t.order[i] as usize;
             let (e, start) = (t.todo[j], red.rcol.len() as u32);
             red.eq.push(e);
-            for u in 0..8 {
-                let k = t.slot[j][u];
-                if k != u8::MAX { red.pos[i][u] = start + u32::from(k); red.sg[i][u] = red.cs[eqs[e as usize].of[u] as usize]; }
+            for (&v, &k) in slots(e).iter().zip(&t.slot[t.from[j] as usize..]) {
+                if k == NONE { red.pos.push(NONE); red.sg.push(0.0); } else { red.pos.push(start + k); red.sg.push(red.cs[v as usize]); }
             }
+            red.ps.push(red.pos.len() as u32);
             let mut low = i as u32;
-            for &c in &t.cols[j][..t.len[j] as usize] {
+            for &c in &t.cols[t.from[j] as usize..][..t.len[j] as usize] {
                 let c = t.new_col[c as usize];
                 red.rcol.push(c);
                 red.cp[c as usize + 1] += 1;
@@ -359,11 +369,12 @@ impl System {
 
     /// Slopes to rows, and the matrix that says how much the rows have to do with each other.
     pub fn load(&mut self, p: Part) {
-        let (g, r) = (&self.g, &mut self.red);
+        let (plain, eqs, wide, r) = (&self.g, &self.eqs, &self.wide, &mut self.red);
         r.m[r.rs[p.a] as usize..r.rs[p.b] as usize].fill(0.0);
         for i in p.a..p.b {
-            let (g, pos, sg) = (&g[r.eq[i] as usize], &r.pos[i], &r.sg[i]);
-            for j in 0..8 { if pos[j] != NONE { r.m[pos[j] as usize] += g[j] * sg[j]; } }
+            let (e, at) = (r.eq[i] as usize, r.ps[i] as usize..r.ps[i + 1] as usize);
+            let g: &[f64] = if eqs[e].form == Form::Curve { &wide[eqs[e].of[0] as usize].g } else { &plain[e] };
+            for ((&k, s), g) in r.pos[at.clone()].iter().zip(&r.sg[at]).zip(g) { if k != NONE { r.m[k as usize] += g * s; } }
         }
         r.a[r.ptr[p.a] + r.low[p.a] as usize..r.ptr[p.b - 1] + p.b].fill(0.0);
         for c in p.ca..p.cb {

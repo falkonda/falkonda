@@ -4,6 +4,7 @@
 use crate::assembly::{Assembly, Comp, Pose};
 use crate::part::{BodyLook, Param, Part, Variant};
 use crate::names::Body;
+use crate::materials::long_known;
 use crate::pic::Pic;
 use crate::steps::{Does, Source, Step};
 use crate::trial::Trial;
@@ -16,8 +17,10 @@ use std::sync::Arc;
 /// 2 came with the case around a board, 3 with pictures, 4 with smooth rounds, 5 with a case
 /// that its board has to follow, 6 with a photo as light, 7 with the scenes of a film, 8 with assemblies,
 /// 9 with workshop drawings, 10 with what a part has to stand, 11 with lamps, logos, music and coloured grounds in pictures, and surfaces that spare own colours,
-/// 12 with what is projected into or from a sketch, other than plain edges.
-const VERSION: u32 = 12;
+/// 12 with what is projected into or from a sketch, other than plain edges, 14 with ellipses, splines and conics in sketches.
+/// 13 came with surfaces of faces, bodies and components, and with more materials. 15 with curves in space, and wires and tubes along them.
+/// 21 came with standard parts; 16 to 20 are kept for what is still on its way.
+const VERSION: u32 = 21;
 const HEAD: &str = "cad-project";
 
 /// One thing in a project: what a tab shows.
@@ -43,8 +46,9 @@ impl Project {
 
     pub fn write(&self) -> String {
         // the oldest that can hold what is in it
-        let part = |p: &Part| p.steps.iter().map(|s| match &s.does { Does::Round(r) if r.smooth => 4, Does::Case(c) if c.leads() => 5, Does::Case(_) => 2, Does::Circuit(_) => 8, Does::Project(_) => 12, Does::Sketch(k) if k.ties.iter().any(|t| matches!(t.1, Source::Cast(_))) => 12, _ => 1 }).max().unwrap_or(1).max(if p.pic.newest() { 11 } else if p.trial != Trial::default() { 10 } else if p.pic.reel != crate::reel::Reel::default() || p.pic.newer() { 7 } else if p.pic.photo.is_some() { 6 } else if p.pic != Pic::default() { 3 } else { 1 }).max(if p.sheets.is_empty() { 1 } else { 9 });
-        let version = self.items.iter().map(|i| match &i.what { What::Part(p) => part(p), What::Assembly(a) => if a.pic.newest() { 11 } else if a.sheets.is_empty() { 8 } else { 9 } }).max().unwrap_or(1);
+        let worn = |p: &Part| !p.faces.is_empty() || p.pic.covers() || !long_known(&p.material) || p.bodies.values().any(|l| l.coat.is_some() || !long_known(&l.material));
+        let part = |p: &Part| p.steps.iter().map(|s| match &s.does { Does::Round(r) if r.smooth => 4, Does::Case(c) if c.leads() => 5, Does::Case(_) => 2, Does::Circuit(_) => 8, Does::Norm(_) => 21, Does::Project(_) => 12, Does::Curve(_) => 15, Does::Sweep(e) if e.wire.is_some() || e.put => 15, Does::Sketch(k) if k.draw.0.entities().iter().any(|e| e.what.is_curve()) => 14, Does::Sketch(k) if k.ties.iter().any(|t| matches!(t.1, Source::Cast(_))) => 12, _ => 1 }).max().unwrap_or(1).max(if p.pic.newest() { 11 } else if p.trial != Trial::default() { 10 } else if p.pic.reel != crate::reel::Reel::default() || p.pic.newer() { 7 } else if p.pic.photo.is_some() { 6 } else if p.pic != Pic::default() { 3 } else { 1 }).max(if p.sheets.is_empty() { 1 } else { 9 }).max(if worn(p) { 13 } else { 1 });
+        let version = self.items.iter().map(|i| match &i.what { What::Part(p) => part(p), What::Assembly(a) => if a.comps.values().any(Comp::newest) || a.pic.covers() { 13 } else if a.pic.newest() { 11 } else if a.sheets.is_empty() { 8 } else { 9 } }).max().unwrap_or(1);
         let mut out = format!("({HEAD} {version} ");
         self.name.save().write(&mut out);
         out.push_str(")\n");
@@ -73,6 +77,7 @@ impl Project {
             for q in &p.params { line("  ", "param", vec![q.save()]); }
             for s in &p.steps { line("  ", "step", vec![s.save()]); }
             for (b, l) in &p.bodies { line("  ", "body", vec![b.save(), l.save()]); }
+            for (f, w) in &p.faces { line("  ", "face", vec![f.save(), w.save()]); }
             for v in &p.variants { line("  ", "variant", vec![v.save()]); }
             if let Some(v) = p.variant { line("  ", "use", vec![v.save()]); }
             if p.pic != Pic::default() { line("  ", "picture", vec![p.pic.save()]); }
@@ -86,10 +91,12 @@ impl Project {
     pub fn read(text: &str) -> Result<Self, String> {
         let nodes = Node::read(text).map_err(|(l, e)| format!("Line {l}: {e}"))?;
         let mut it = nodes.iter();
+        let old;
         let mut p = match it.next().and_then(|(_, n)| n.list().ok()) {
             Some([h, v, n]) if h.str().is_ok_and(|h| h == HEAD) => {
                 let v = u32::load(v).map_err(|e| format!("Line 1: {e}"))?;
                 if v > VERSION { return Err("This file was made by a newer version of the program".into()); }
+                old = v < 13;
                 Project::new(n.str().map_err(|e| format!("Line 1: {e}"))?)
             }
             _ => return Err("This is not a project of this program".into()),
@@ -99,6 +106,8 @@ impl Project {
         if !mech.is_empty() { return Err("The file ends in the middle of an assembly".into()); }
         if !rows.is_empty() { return Err("The end of a drawing is missing".into()); }
         for i in &mut p.items { if let What::Assembly(a) = &mut i.what { a.sweep(); } }
+        // before, a ready look lay over the colours of the design without anybody asking for that
+        if old { for i in &mut p.items { let q = match &mut i.what { What::Part(p) => &mut p.pic, What::Assembly(a) => &mut a.pic }; q.keep |= q.coat.is_some(); } }
         p.last = p.items.iter().map(|i| i.id).max().unwrap_or(0).max(p.last);
         Ok(p)
     }
@@ -154,6 +163,7 @@ impl Project {
                 p.steps.push(Arc::new(s));
             }
             ("body", [b, l]) => { p.bodies.insert(Body::load(b)?, BodyLook::load(l)?); }
+            ("face", [f, w]) => { p.faces.insert(Save::load(f)?, Save::load(w)?); }
             ("variant", [v]) => p.variants.push(Variant::load(v)?),
             ("drawing", [t]) => drawn(rows, t.str()?, &mut p.sheets)?,
             ("picture", [v]) => p.pic = Pic::load(v)?,
@@ -271,7 +281,7 @@ mod tests {
         assert_eq!(Project::read(&t).unwrap(), p, "{t}");
         let face = Face { step: 1, side: Side::Bore, copy: 2, near: [1.0, 2.5, -3.0] };
         let pic = &mut p.items[1].part_mut().unwrap().pic;
-        *pic = Pic { light: crate::pic::Light::Own, coat: Some(crate::pic::Skin::Blue.into()), lens: 100.0, view: Some(Default::default()), ..Pic::default() };
+        *pic = Pic { light: crate::pic::Light::Own, lens: 100.0, view: Some(Default::default()), ..Pic::default() };
         pic.faces.insert(face, crate::pic::Skin::Glossy.into());
         pic.bodies.insert(Body { step: 1, piece: 0 }, crate::pic::Skin::Brass.into());
         let t = p.write();
@@ -297,11 +307,15 @@ mod tests {
         let t = p.write();
         assert!(t.starts_with("(cad-project 11 "));
         assert_eq!(Project::read(&t).unwrap(), p, "{t}");
-        // a surface that spares own colours is new, one that covers them is as old as pictures
+        // a surface that covers own colours has to be asked for: in an older file nobody was asked, and it spares them from now on
         let mut q = Project::new("Box");
         let id = q.add(What::Part(Part::default()));
         let pic = |q: &mut Project, keep: bool| { let i = q.items.iter().position(|i| i.id == id).unwrap(); q.items[i].part_mut().unwrap().pic = Pic { coat: Some(crate::pic::Skin::Blue.into()), keep, ..Pic::default() }; };
-        for (keep, v) in [(false, "(cad-project 3 "), (true, "(cad-project 11 ")] { pic(&mut q, keep); let t = q.write(); assert!(t.starts_with(v)); assert_eq!(Project::read(&t).unwrap(), q, "{t}"); }
+        for (keep, v) in [(false, "(cad-project 13 "), (true, "(cad-project 11 ")] { pic(&mut q, keep); let t = q.write(); assert!(t.starts_with(v)); assert_eq!(Project::read(&t).unwrap(), q, "{t}"); }
+        pic(&mut q, false);
+        let old = Project::read(&q.write().replacen("cad-project 13", "cad-project 3", 1)).unwrap();
+        pic(&mut q, true);
+        assert_eq!(old, q);
         c.follow();
         assert!(!c.leads() && c.own(5).is_some_and(|o| o.room.is_some()), "only what the board follows goes");
         let What::Part(q) = &mut p.items[1].what else { panic!("a part") };
@@ -321,6 +335,70 @@ mod tests {
         let mut plain = p.clone();
         for i in &mut plain.items { if let Some(p) = i.part_mut() { p.pic = Pic::default(); } }
         assert!(plain.write().starts_with("(cad-project 10 "));
+        assert_eq!(Project::read(&t).unwrap(), p, "{t}");
+    }
+
+    /// What a face, a body and a component look like is kept, and only a file with something of that in it is new.
+    #[test]
+    fn appearances_come_back() {
+        use crate::pic::{Coat, Skin, Tint, Wear};
+        let (brass, red) = (Wear::Coat(Skin::Brass.into()), Wear::Paint([200, 55, 45]));
+        let glossy = Wear::Coat(Coat { skin: Skin::Glossy, tint: Tint::Blue });
+        let body = Body { step: 1, piece: 0 };
+        let face = Face { step: 1, side: Side::Bore, copy: 2, near: [1.0, 2.5, -3.0] };
+        let same = |p: &Project, v: u32| { let t = p.write(); assert!(t.starts_with(&format!("(cad-project {v} ")), "{t}"); assert_eq!(Project::read(&t).unwrap(), *p, "{t}"); };
+        let mut p = project();
+        let part = |p: &mut Project, f: &dyn Fn(&mut Part)| f(p.items[0].part_mut().unwrap());
+        // a plain colour is as old as bodies are
+        part(&mut p, &|q| q.set_wear(body, Some(red)));
+        same(&p, 1);
+        part(&mut p, &|q| q.set_wear(body, Some(brass)));
+        assert_eq!((p.items[0].part().unwrap().look(body).wear(), p.items[0].part().unwrap().look(body).color.as_str()), (Some(brass), ""));
+        same(&p, 13);
+        part(&mut p, &|q| { q.set_wear(body, None); q.set_face(face, Some(red)); q.set_face(Face { copy: 3, ..face }, Some(glossy)); });
+        assert_eq!(p.items[0].part().unwrap().look(body).name, "Arm");
+        same(&p, 13);
+        assert!(Project::read(&p.write().replace("#c8372d", "#c837")).unwrap_err().contains("is not a colour"));
+        // a face goes with its step
+        part(&mut p, &|q| { q.remove(&[1]); assert!(q.faces.is_empty()); });
+        let mut p = project();
+        p.add(What::Assembly(crate::assembly::tests::arm(1, 2)));
+        same(&p, 8);
+        let What::Assembly(a) = &mut p.items[2].what else { panic!() };
+        let c = a.comps.values_mut().next().unwrap();
+        c.set_wear(Some(brass));
+        assert_eq!([(None, false), (Some(red), true)].map(|(w, m)| c.on(body, w, m)), [Some(brass); 2]);
+        c.keep = true;
+        assert_eq!([(None, false), (Some(red), true), (None, true)].map(|(w, m)| c.on(body, w, m)), [Some(brass), Some(red), None]);
+        c.bodies.insert(body, glossy);
+        assert_eq!(c.on(body, Some(red), true), Some(glossy));
+        same(&p, 13);
+    }
+
+    #[test]
+    fn free_curves_come_back_as_they_were() {
+        let mut p = project();
+        let mut s = app_sketch::Sketch::new();
+        let l: Vec<app_sketch::Place> = [[0.0, 0.0], [9.7, -4.1], [20.3, 6.0], [8.0, 15.0]].map(Into::into).to_vec();
+        s.ellipse_arc([40.0, 0.0], [51.0, 3.0], 6.0, [51.0, 3.0], [30.0, 0.0]).unwrap();
+        s.conic([0.0, 40.0], [20.0, 40.0], [20.0, 60.0], 0.3).unwrap();
+        s.spline_pulled(&l, 3, false).unwrap();
+        let m = s.spline(&l, true).unwrap();
+        s.set_handle(m.ents[0], m.pts[1], true).unwrap();
+        p.items[1].part_mut().unwrap().add(Does::Sketch(crate::steps::Sketch { draw: Drawing(s), ..Default::default() }));
+        let t = p.write();
+        assert!(t.starts_with("(cad-project 14 "), "older programs could not");
+        assert_eq!(Project::read(&t).unwrap(), p, "{t}");
+    }
+
+    #[test]
+    fn curves_in_space_come_back_as_they_were() {
+        let mut p = project();
+        let mut c = crate::steps::Curve::default();
+        c.stops = [["0", "0", "0"], ["10", "4", "-2"], ["w * 2", "0", "7.5"]].iter().map(|[x, y, z]| crate::steps::Stop { x: Num(x.to_string()), y: Num(y.to_string()), z: Num(z.to_string()) }).collect();
+        for how in [crate::steps::Bow::Helix, crate::steps::Bow::Spiral, crate::steps::Bow::Through] { c.how = how; p.items[1].part_mut().unwrap().add(Does::Curve(c.clone())); }
+        let t = p.write();
+        assert!(t.starts_with("(cad-project 15 "), "older programs could not");
         assert_eq!(Project::read(&t).unwrap(), p, "{t}");
     }
 

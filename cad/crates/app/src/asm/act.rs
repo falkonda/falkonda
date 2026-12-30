@@ -23,7 +23,7 @@ pub struct Playing { pub track: Track, pub at: f64, pub stay: bool, was: joint::
 impl Playing { /** Where everything stood before. */ pub fn before(&self) -> &joint::Assembly { &self.was } }
 
 /// Builds that run side by side at most.
-const BUILDS: usize = 3;
+fn builds() -> usize { std::thread::available_parallelism().map_or(3, |n| n.get().max(3)) }
 #[derive(Default)]
 pub struct Shapes { pub done: std::collections::HashMap<Which, Shape>, busy: Vec<(Which, u64, Cancel)> }
 
@@ -78,14 +78,15 @@ impl App {
 
     // ---- the parts in it ----
     /// All parts an assembly shows, each with its component and where it is in that.
-    fn all_in(&self, doc: &Assembly, deep: usize) -> Vec<(CompId, Transform, Which, Option<Body>)> {
+    #[allow(clippy::type_complexity)]
+    fn all_in(&self, doc: &Assembly, deep: usize) -> Vec<(CompId, Transform, Which, Option<Body>, Vec<Comp>)> {
         let mut out = vec![];
         for c in doc.mech.components() {
             let own = doc.comp(c.id);
             match own.of {
-                Of::Part(p) => out.push((c.id, Transform::IDENTITY, (p, own.row), own.only)),
+                Of::Part(p) => out.push((c.id, Transform::IDENTITY, (p, own.row), own.only, vec![])),
                 Of::Assembly(p) if deep < 24 => if let Some(a) = self.works.iter().find(|w| w.id == p).and_then(|w| w.asm.as_ref()) {
-                    out.extend(self.all_in(&a.doc, deep + 1).into_iter().filter(|q| !a.doc.hidden(q.0)).map(|(k, at, which, only)| (c.id, at.then(&a.doc.mech.world(k).transform()), which, only)));
+                    out.extend(self.all_in(&a.doc, deep + 1).into_iter().filter(|q| !a.doc.hidden(q.0)).map(|(k, at, which, only, mut looks)| { looks.push(a.doc.comp(k)); (c.id, at.then(&a.doc.mech.world(k).transform()), which, only, looks) }));
                 },
                 _ => {}
             }
@@ -107,7 +108,7 @@ impl App {
         need.sort_unstable();
         need.dedup();
         for which in need {
-            if self.shapes.busy.len() >= BUILDS { return; }
+            if self.shapes.busy.len() >= builds() { return; }
             let Some(no) = self.works.iter().find(|q| q.id == which.0).map(|q| q.no) else { continue };
             if self.shapes.done.get(&which).is_some_and(|s| s.no == no) || self.shapes.busy.iter().any(|b| b.0 == which && b.1 == no) { continue; }
             let Some((no, part)) = self.wanted(which) else { continue };
@@ -125,7 +126,7 @@ impl App {
     }
     /// Whether the open assembly shows all its parts as they are now.
     pub fn shapes_ready(&self) -> bool {
-        self.asm().is_some_and(|a| self.shapes.busy.is_empty() && self.all_in(&a.doc, 0).iter().all(|(_, _, which, _)| self.works.iter().find(|q| q.id == which.0 && q.asm.is_none()).is_none_or(|q| self.shapes.done.get(which).is_some_and(|s| s.no == q.no))))
+        self.asm().is_some_and(|a| self.shapes.busy.is_empty() && self.all_in(&a.doc, 0).iter().all(|(_, _, which, ..)| self.works.iter().find(|q| q.id == which.0 && q.asm.is_none()).is_none_or(|q| self.shapes.done.get(which).is_some_and(|s| s.no == q.no))))
     }
     pub fn shapes_busy(&self) -> usize { self.shapes.busy.len() }
     /// Puts the pieces of an assembly together from the parts as they are now, and the joints back on their faces.
@@ -133,12 +134,12 @@ impl App {
         let Some(a) = self.works.iter().find(|w| w.id == id).and_then(|w| w.asm.as_ref()) else { return };
         let flat = self.all_in(&a.doc, 0);
         let (t, mut pieces, mut missing) = (self.t, Vec::<Piece>::new(), 0);
-        for (comp, local, which, only) in flat {
+        for (comp, local, which, only, looks) in flat {
             let was = pieces.len();
-            if let Some(s) = self.shapes.done.get(&which) { pieces.extend(s.forms.iter().enumerate().filter(|(_, f)| only.is_none_or(|o| o == f.shown.solid.id)).map(|(body, _)| Piece { comp, local, which, only, body, form: s.forms.clone() })); }
+            if let Some(s) = self.shapes.done.get(&which) { pieces.extend(s.forms.iter().enumerate().filter(|(_, f)| only.is_none_or(|o| o == f.shown.solid.id)).map(|(body, _)| Piece { comp, local, which, only, looks: looks.clone(), body, form: s.forms.clone() })); }
             if pieces.len() == was { missing += 1; }
         }
-        let same = pieces.len() == a.pieces.len() && pieces.iter().zip(&a.pieces).all(|(a, b)| a.comp == b.comp && a.local == b.local && a.which == b.which && a.only == b.only && a.body == b.body && Arc::ptr_eq(&a.form, &b.form));
+        let same = pieces.len() == a.pieces.len() && pieces.iter().zip(&a.pieces).all(|(a, b)| a.comp == b.comp && a.local == b.local && a.which == b.which && a.only == b.only && a.looks == b.looks && a.body == b.body && Arc::ptr_eq(&a.form, &b.form));
         let news: Vec<(Which, u64)> = self.shapes.done.iter().map(|(w, s)| (*w, s.no)).collect();
         let Some(w) = self.works.iter_mut().find(|w| w.id == id) else { return };
         let was = w.asm.as_ref().map_or(0, |a| a.pieces.len());
@@ -276,7 +277,7 @@ impl App {
         if self.asm().is_none() || self.page().is_some() || self.tool().is_some() { return false; }
         match r {
             Raw::Move(p, m) => { self.at = Some(*p); self.asm_hover(*p, *m); true }
-            Raw::Leave => { let t = self.t; self.at = None; if let Some(w) = self.work_mut() { if let Some(a) = &mut w.asm { a.hot = None; if let Some(j) = &mut a.joining { j.hot = None; } } w.paint_asm(t, false); } true }
+            Raw::Leave => { let t = self.t; self.norms_leave(); self.at = None; if let Some(w) = self.work_mut() { if let Some(a) = &mut w.asm { a.hot = None; if let Some(j) = &mut a.joining { j.hot = None; } } w.paint_asm(t, false); } true }
             Raw::Down(d) if d.button == 0 => { self.menu = None; self.live = None; self.asm_take(d.at) }
             Raw::Drag(d) if self.asm().is_some_and(|a| a.pull.is_some()) => {
                 if !d.moved { return true; }
@@ -312,7 +313,7 @@ impl App {
         let _ = m;
         self.still = true;
         let t = self.t;
-        if self.joining_hover(p) { self.still = false; return; }
+        if self.joining_hover(p) || self.norms_hover(p) { self.still = false; return; }
         let Some(w) = self.work_mut() else { return };
         if w.flight.is_some() { return; }
         let hot = w.comp_under(p).and_then(|(c, ..)| Some(On::Comp(w.asm.as_ref()?.shown_as(c))));
@@ -324,6 +325,7 @@ impl App {
     }
     /// Takes hold of what can move. What stands still lets the view turn instead.
     fn asm_take(&mut self, p: Pt) -> bool {
+        if self.norms_aims() { return false; }
         let Some(w) = self.work() else { return false };
         let Some(a) = &w.asm else { return false };
         if a.joining.is_some() || a.apart > 0.0 || a.play.is_some() { return false; }
@@ -374,7 +376,7 @@ impl App {
         self.dirty = true;
     }
     fn asm_click(&mut self, p: Pt, m: Mods) {
-        if self.joining_click(p) { return; }
+        if self.joining_click(p) || self.norms_click(p) { return; }
         let under = self.work().and_then(|w| w.comp_under(p)).map(|u| u.0);
         if let (Some(c), false, Some(a)) = (under, m.shift || m.ctrl, self.asm_mut()) { a.step_into(c); }
         let hit = self.work().and_then(|w| w.comp_under(p)).and_then(|(c, ..)| Some(On::Comp(self.asm()?.shown_as(c))));
@@ -386,7 +388,11 @@ impl App {
         self.asm_pick(what, add);
         if let Some(On::Comp(c)) = self.asm().and_then(|a| a.sel.last()) { self.reveal = Some(app_ui::el::key(("comp", c.number()))); }
     }
-    fn asm_double(&mut self, p: Pt) { if let Some((c, ..)) = self.work().and_then(|w| w.comp_under(p)) { self.open_comp(c); } }
+    fn asm_double(&mut self, p: Pt) {
+        if self.norms_aims() { return; }
+        // a standard part is not opened, it gets another size
+        if let Some((c, ..)) = self.work().and_then(|w| w.comp_under(p)) { if self.norm_of(c).is_some() { self.norms_edit(c); } else { self.open_comp(c); } }
+    }
     fn asm_right(&mut self, p: Pt) {
         let hit = self.work().and_then(|w| w.comp_under(p)).and_then(|(c, ..)| Some(On::Comp(self.asm()?.shown_as(c))));
         match hit { Some(On::Comp(c)) => { if !self.asm().is_some_and(|a| a.sel.contains(&On::Comp(c))) { self.asm_pick_on_stage(Some(On::Comp(c)), false); } self.comp_menu(c); } _ => { self.asm_pick(None, false); let l = self.asm_menu(); self.menu_at(p, l); } }
@@ -449,7 +455,7 @@ impl App {
             Of::Group => { let n = c.number(); if let Some(a) = self.asm_mut() && !a.folded.remove(&n) { a.folded.insert(n); } }
         }
     }
-    pub fn show_comp(&mut self, c: CompId) { self.asm_edit(|d| { if let Some(q) = d.comps.get_mut(&c.number()) { q.hide = !q.hide; } Ok(()) }); }
+    pub fn show_comp(&mut self, c: CompId) { self.sight_off(); self.asm_edit(|d| { if let Some(q) = d.comps.get_mut(&c.number()) { q.hide = !q.hide; } Ok(()) }); }
     /// Hides all others, or shows all again when they are hidden.
     pub fn only_comp(&mut self, c: CompId) {
         self.asm_edit(|d| {
@@ -460,7 +466,7 @@ impl App {
         });
     }
     pub fn show_all_comps(&mut self) { self.asm_edit(|d| { for q in d.comps.values_mut() { q.hide = false; } Ok(()) }); }
-    pub fn color_comp(&mut self, c: CompId, color: &str) { self.asm_edit(|d| { if let Some(q) = d.comps.get_mut(&c.number()) { q.color = color.into(); } Ok(()) }); }
+
     pub fn fix_comp(&mut self, c: CompId, on: bool) { self.asm_edit(|d| d.mech.set_ground(c, on).map_err(|e| e.why)); }
     pub fn copy_comp(&mut self, c: CompId) {
         let Some(by) = self.asm().map(|a| { let s = a.bounds(Some(c)).size(); if s.x <= s.y { Vec3::new(s.x * 1.25 + 5.0, 0.0, 0.0) } else { Vec3::new(0.0, -s.y * 1.25 - 5.0, 0.0) } }) else { return };

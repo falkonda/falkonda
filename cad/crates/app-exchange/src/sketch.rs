@@ -4,17 +4,19 @@
 //! Other programs let a sketch look in any direction; a sketch of the part always stands upright in its plane. So everything is
 //! turned, and mirrored where the two look at the plane from opposite sides.
 use crate::sums::{Said, Sums};
-use app_sketch::{Added, Ask, Axis, ConId, ConKind as K, EntityId, Point2, PointId, Sketch, Span};
+use app_sketch::{Added, Ask, Axis, ConId, ConKind as K, EntityId, Exact, Piece, Point2, PointId, Sketch, Span};
 use cadmpeg_ir::CadIr;
 use cadmpeg_ir::design::construction::FrameValue;
 use cadmpeg_ir::design::ids::{SketchEntityId, SketchId};
 use cadmpeg_ir::design::ops::sketch::{AngleOperands, DefiningRole, DistanceAxis, EntityDefinition, EntityForm, Operand, PlanarCurve, RadialMeasure, SketchRelation};
 use cadmpeg_ir::design::selection::PrincipalEntity;
 use kern_math::{Frame, Vec3};
+use kern_script::kernel::Nurbs;
 use std::collections::HashMap;
+use std::f64::consts::TAU;
 
 pub fn vec3(p: &cadmpeg_ir::math::Vector3) -> Vec3 { Vec3::new(p.x, p.y, p.z) }
-pub fn point3(p: cadmpeg_ir::units::FinitePoint3) -> Vec3 { let p = p.get(); Vec3::new(p.x, p.y, p.z) }
+pub fn point3(p: cadmpeg_ir::scalar::FinitePoint3) -> Vec3 { let p = p.get(); Vec3::new(p.x, p.y, p.z) }
 
 /// From the plane of a sketch in the file to the plane of the part.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -82,9 +84,18 @@ pub fn draw(ir: &CadIr, id: &SketchId, turn: Turn, sums: &Sums) -> Drawn {
                 if pen.turn.mirrors() { pen.s.arc(c, b, a) } else { pen.s.arc(c, a, b) }
             }
             PlanarCurve::InfiniteLine { .. } => { missing.push("a line without ends"); continue }
-            PlanarCurve::Ellipse { .. } => { missing.push("an ellipse"); continue }
-            PlanarCurve::Nurbs(_) => { missing.push("a spline"); continue }
-            PlanarCurve::Parabola { .. } | PlanarCurve::Hyperbola { .. } => { missing.push("a conic"); continue }
+            c @ (PlanarCurve::Ellipse { .. } | PlanarCurve::Nurbs(_) | PlanarCurve::Parabola { .. } | PlanarCurve::Hyperbola { .. }) => match free(c, &pen.turn) {
+                Some(g) => {
+                    let Piece::Free(f) = g.piece() else { continue };
+                    let made = if f.full && f.is_ellipse() { pen.s.free_piece(&g, f.a, f.b) } else {
+                        let Some(a) = pen.end(&e.id, [0, 1], f.a) else { continue };
+                        let b = if f.full { a } else { let Some(b) = pen.end(&e.id, [1, 0], f.b) else { continue }; b };
+                        pen.s.free_piece(&g, a, b)
+                    };
+                    made.map(|m| m.ents[0])
+                }
+                None => { missing.push(if matches!(c, PlanarCurve::Nurbs(_)) { "a spline" } else { "a conic without ends" }); continue }
+            },
             PlanarCurve::Spatial(_) => { missing.push("a curve in space"); continue }
         };
         match made {
@@ -94,9 +105,10 @@ pub fn draw(ir: &CadIr, id: &SketchId, turn: Turn, sums: &Sums) -> Drawn {
                 if let EntityDefinition::Defined { form, .. } = &e.definition && matches!(**form, EntityForm::Derived(_)) { for p in pen.s.entity(n).into_iter().flat_map(|e| e.points()).collect::<Vec<_>>() { pen.s.set_fixed(p, true); } }
                 pen.lines.insert(e.id.clone(), n);
             }
-            Err(_) => missing.push("a line without length"),
+            Err(_) => missing.push(if matches!(c, PlanarCurve::Line { .. } | PlanarCurve::Circle { .. } | PlanarCurve::Arc { .. }) { "a line without length" } else { "a curve that is only a point" }),
         }
     }
+    pen.ellipses(&all);
     // Rules first, so that a size never has to hold what a rule says anyway.
     let (mut left, mut kept) = (0, 0);
     let rules: Vec<_> = ir.design.sketch_constraints.iter().filter(|c| c.sketch == *id && c.active.as_ref().is_none_or(|a| sums.is(a))).collect();
@@ -120,12 +132,75 @@ pub fn draw(ir: &CadIr, id: &SketchId, turn: Turn, sums: &Sums) -> Drawn {
 
 fn curve(d: &EntityDefinition<cadmpeg_ir::design::ops::sketch::Planar>) -> Option<&PlanarCurve> { match d { EntityDefinition::Free(c) => Some(c), EntityDefinition::Defined { solved, .. } => solved.as_ref() } }
 
+/// A free curve of the file in the plane of the part.
+fn free(c: &PlanarCurve, turn: &Turn) -> Option<Exact> {
+    // a direction, and a place `x` along it and `y` along the one to its left
+    let on = |o: cadmpeg_ir::math::Point2, [u, v]: [f64; 2], x: f64, y: f64| turn.at(o.u + u * x - v * y, o.v + v * x + u * y);
+    let three = |p: [Point2; 3], weights: Vec<f64>| (p[0].dist(p[2]) > 0.0).then(|| Exact::Spline { degree: 2, knots: vec![0.0, 0.0, 0.0, 1.0, 1.0, 1.0], poles: p.to_vec(), weights });
+    match c {
+        PlanarCurve::Ellipse { center, major, radii, range } => {
+            let (o, d, [a, b]) = (center.get(), major.get(), radii.map(|r| r.get()));
+            let c = turn.at(o.u, o.v);
+            let [from, to] = range.map_or([0.0, TAU], |r| r.map(|w| w.get()));
+            Some(Exact::Ellipse { c, u: on(o, d, a, 0.0) - c, v: on(o, d, 0.0, b) - c, from, to: from + if range.is_none() || (to - from).abs() > TAU - 1e-9 { TAU } else { (to - from).rem_euclid(TAU) } })
+        }
+        PlanarCurve::Parabola { vertex, axis, focal, range } => {
+            let ([s, e], f) = (range.as_ref()?.map(|t| t.get()), focal.get());
+            let at = |x: f64, y: f64| on(vertex.get(), axis.get(), x / (4.0 * f), y);
+            three([at(s * s, s), at(s * e, (s + e) / 2.0), at(e * e, e)], vec![])
+        }
+        PlanarCurve::Hyperbola { center, major, radii, range } => {
+            let ([s, e], [a, b]) = (range.as_ref()?.map(|t| t.get()), radii.map(|r| r.get()));
+            let (m, w) = ((s + e) / 2.0, ((e - s) / 2.0).cosh());
+            let at = |t: f64, w: f64| on(center.get(), major.get(), a * t.cosh() / w, b * t.sinh() / w);
+            three([at(s, 1.0), at(m, w), at(e, 1.0)], vec![1.0, w, 1.0])
+        }
+        PlanarCurve::Nurbs(c) => {
+            let weights: Vec<f64> = c.weights().map_or(vec![], |w| w.iter().map(|w| w.get()).collect());
+            let c = Nurbs { degree: c.degree() as usize, knots: c.knots().iter().map(|k| f64::from(*k)).collect(), poles: c.control_points().iter().map(|p| { let p = p.get(); turn.at(p.u, p.v) }).collect::<Vec<_>>(), weights };
+            let c = held(held(c)?.reversed())?.reversed();
+            c.wrong().is_none().then(|| Exact::Spline { degree: c.degree, knots: c.knots, poles: c.poles, weights: c.weights })
+        }
+        _ => None,
+    }
+}
+/// A curve whose first knots hold it at a pole. Other programs let one that closes run on beyond its ends.
+fn held(c: Nurbs<Point2>) -> Option<Nurbs<Point2>> {
+    let (d, n) = (c.degree, c.poles.len());
+    if d == 0 || n <= d || c.knots.len() != n + d + 1 { return None; }
+    Some(if c.knots[d] > c.knots[0] { c.split(c.knots[d]).1 } else { c })
+}
+
 /// What a rule speaks about.
 #[derive(Clone, Copy)]
 enum Thing { P(PointId), E(EntityId) }
 
 impl Pen<'_> {
     fn at(&self, p: cadmpeg_ir::math::Point2) -> Point2 { self.turn.at(p.u, p.v) }
+    /// SolidWorks keeps five points with a whole ellipse, its centre and then its four tips, and only these come out of the file.
+    /// Whether the guess is right shows later: a solid that is not the one of the file is not taken.
+    fn ellipses(&mut self, all: &[&cadmpeg_ir::design::ops::sketch::SketchEntity<cadmpeg_ir::design::ops::sketch::Planar>]) {
+        let lone: Vec<(&SketchEntityId, PointId, Point2)> = all.iter().filter(|e| e.roles.is_empty() && matches!(e.definition, EntityDefinition::Free(PlanarCurve::Point(_)))).filter_map(|e| { let p = *self.points.get(&e.id)?; Some((&e.id, p, self.s.point(p)?)) }).collect();
+        let mut i = 0;
+        while i + 4 <= lone.len() {
+            let [a, b, a2, b2] = [0, 1, 2, 3].map(|k| lone[i + k].2);
+            let c = (a + a2) * 0.5;
+            let (u, v) = (a - c, b - c);
+            let (l, w) = (u.norm(), v.norm());
+            let is = c.dist((b + b2) * 0.5) < SAME && l > SAME && w > SAME && (l - w).abs() > SAME && u.dot(v).abs() < SAME * l.max(w);
+            let Some(mid) = lone[..i].iter().find(|p| is && p.2.dist(c) < SAME) else { i += 1; continue };
+            let Ok(made) = self.s.free_piece(&Exact::Ellipse { c, u, v, from: 0.0, to: TAU }, a, a) else { i += 1; continue };
+            // the points were only there for it: its own take their place
+            let gone: Vec<PointId> = lone[i..i + 4].iter().map(|p| p.1).chain([mid.1]).filter(|p| *p != PointId::ORIGIN).collect();
+            let dots: Vec<EntityId> = self.s.entities().iter().filter(|e| matches!(e.what, app_sketch::Entity::Dot { p } if gone.contains(&p))).map(|e| e.id).collect();
+            self.s.remove(&dots, &[]);
+            if let Some(app_sketch::Entity::Ellipse { c, a, b, .. }) = self.s.entity(made.ents[0]) {
+                for (id, p) in [(mid.0, c), (lone[i].0, a), (lone[i + 1].0, b)] { self.points.insert(id.clone(), p); }
+                for p in &lone[i + 2..i + 4] { self.points.remove(p.0); }
+            }
+            i += 4;
+        }
+    }
     fn point(&mut self, q: Point2) -> Option<PointId> {
         // The middle of the drawing is there already, and it stays.
         if q.norm() < 1e-9 { return Some(PointId::ORIGIN); }
@@ -280,5 +355,60 @@ impl Pen<'_> {
         let (b0, b1) = if over(self.s.point(a0)?).dist(self.s.point(b0)?) < SAME { (b0, b1) } else { (b1, b0) };
         for (p, q) in [(a0, b0), (a1, b1)] { if p != q { out.push(K::Alike(p, q, l)); } }
         Some(out)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use cadmpeg_ir::geometry::pcurve::{PcurveNurbs, PcurveNurbsPoles, WeightedPole2};
+    use cadmpeg_ir::math::Point2 as Raw;
+    use cadmpeg_ir::scalar::{Angle, FinitePoint2, FiniteReal, NonZeroReal, PositiveLength, UnitVector2};
+
+    /// A curve that came in is the same as the one of the file: `at` gives that one between `from` and `to`, worked out another way.
+    fn same(c: &PlanarCurve, [from, to]: [f64; 2], at: impl Fn(f64) -> (f64, f64)) {
+        for t in [Turn { o: [0.0, 0.0], x: [1.0, 0.0], y: [0.0, 1.0] }, Turn { o: [3.0, -2.0], x: [0.6, 0.8], y: [0.8, -0.6] }] {
+            let g = free(c, &t).expect("the app has this curve").piece();
+            let p = |s: f64| { let (x, y) = at(from + (to - from) * s); t.at(x, y) };
+            assert!(g.start().dist(p(0.0)) < 1e-9 && g.end().dist(p(1.0)) < 1e-9, "{:?} {:?}", g.start(), p(0.0));
+            let mut last = -1e-9;
+            for i in 0..=40 { let q = p(f64::from(i) / 40.0); assert!(g.foot(q).dist(q) < 1e-7, "{c:?}: {q:?}"); if i % 40 > 0 { let l = g.nearest(q); assert!(l > last); last = l; } }
+            // and it can be drawn
+            let mut s = Sketch::new();
+            assert!(s.free_piece(&free(c, &t).unwrap(), g.start(), g.end()).is_ok());
+        }
+    }
+    fn weight(k: &[f64], i: usize, d: usize, t: f64) -> f64 {
+        if d == 0 { return f64::from(u8::from(k[i] <= t && t < k[i + 1])); }
+        let part = |a: f64, b: f64, w: f64| if b > a { (t - a) / (b - a) * w } else { 0.0 };
+        part(k[i], k[i + d], weight(k, i, d - 1, t)) + part(k[i + d + 1], k[i + 1], 0.0) + if k[i + d + 1] > k[i + 1] { (k[i + d + 1] - t) / (k[i + d + 1] - k[i + 1]) * weight(k, i + 1, d - 1, t) } else { 0.0 }
+    }
+
+    #[test]
+    fn free_curves_of_a_file() {
+        let at = |x: f64, y: f64| FinitePoint2::new(Raw { u: x, v: y }).unwrap();
+        let way = |x: f64, y: f64| UnitVector2::new([x, y]).unwrap();
+        let long = |v: f64| PositiveLength::new(v).unwrap();
+        let (turned, upright) = (|x: f64, y: f64| (1.0 + 0.8 * x - 0.6 * y, 2.0 + 0.6 * x + 0.8 * y), way(0.8, 0.6));
+        for r in [[0.0, TAU - 0.5], [-1.0, 1.5], [2.0, 7.0]] {
+            let range = Some(r.map(|w| Angle::new(w).unwrap()));
+            same(&PlanarCurve::Ellipse { center: at(1.0, 2.0), major: upright, radii: [long(9.0), long(4.0)], range }, r, |w| turned(9.0 * w.cos(), 4.0 * w.sin()));
+        }
+        let some = |r: [f64; 2]| Some(r.map(|w| FiniteReal::new(w).unwrap()));
+        for r in [[-6.0, 9.0], [2.0, 5.0]] { same(&PlanarCurve::Parabola { vertex: at(1.0, 2.0), axis: upright, focal: long(2.0), range: some(r) }, r, |t| turned(t * t / 8.0, t)); }
+        for r in [[-1.0, 1.4], [0.3, 2.0]] { same(&PlanarCurve::Hyperbola { center: at(1.0, 2.0), major: upright, radii: [long(5.0), long(3.0)], range: some(r) }, r, |t| turned(5.0 * t.cosh(), 3.0 * t.sinh())); }
+
+        // splines: held at their ends, running on beyond them, and with weights
+        let l = [(0.0, 0.0), (4.0, 9.0), (11.0, 8.0), (15.0, -2.0), (22.0, 1.0), (27.0, 9.0)];
+        for (knots, w) in [(vec![0.0, 0.0, 0.0, 0.0, 1.0, 2.5, 4.0, 4.0, 4.0, 4.0], [1.0; 6]), ((0..10).map(f64::from).collect(), [1.0; 6]), ((0..10).map(f64::from).collect(), [1.0, 2.0, 0.5, 1.0, 3.0, 1.0])] {
+            let points: Vec<Raw> = l.iter().map(|p| Raw { u: p.0, v: p.1 }).collect();
+            let poles = if w == [1.0; 6] { PcurveNurbsPoles::Polynomial { points } } else { PcurveNurbsPoles::Rational { points: points.into_iter().zip(w).map(|(point, w)| WeightedPole2 { point, weight: NonZeroReal::new(w).unwrap() }).collect() } };
+            let c = PlanarCurve::Nurbs(PcurveNurbs::new(3, knots.clone(), poles, false).unwrap());
+            same(&c, [knots[3], knots[6] - 1e-12], |t| {
+                let k: Vec<f64> = (0..6).map(|i| weight(&knots, i, 3, t) * w[i]).collect();
+                let all: f64 = k.iter().sum();
+                (k.iter().zip(l).map(|(k, p)| k * p.0).sum::<f64>() / all, k.iter().zip(l).map(|(k, p)| k * p.1).sum::<f64>() / all)
+            });
+        }
     }
 }

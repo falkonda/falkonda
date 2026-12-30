@@ -1,0 +1,850 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Wed, 30 Dec 2026 09:17:46 +0000
+Subject: [PATCH] occt-io: large STEP files in a third of the time, and faces
+ that end in a point
+
+- The text is read in stretches on all cores, and everything that looks at all entities does so on all cores too.
+- Whether a loop runs around a closed surface follows the loop from point to point. It looked for each point all over a
+  free-form surface.
+- An edge is laid on a free-form surface a thousand times closer than the file says it is exact, not to 0.1 nm. Every edge
+  gets that much room in the end anyway.
+- Where an edge ends on a side of a surface that is a single point, it ends where it was heading. Before, it ended at any
+  place of that side, and the face covered too much or too little.
+- An edge shorter than the file is exact, whose ends lie beside its curve, is all of its curve. Its faces were lost.
+- Whether a solid is inside out is told by two quick looks that have to agree. All of it was measured where the faces cancel
+  out in part.
+---
+ crates/occt-gprop/src/brep_gprop.rs           |  54 ++--
+ crates/occt-io/src/step_read.rs               | 184 +++++++-------
+ crates/occt-io/src/step_text.rs               | 230 +++++++++++++-----
+ crates/occt-io/tests/small_faces_and_edges.rs |  40 +++
+ 4 files changed, 343 insertions(+), 165 deletions(-)
+
+diff --git a/crates/occt-gprop/src/brep_gprop.rs b/crates/occt-gprop/src/brep_gprop.rs
+index d281cb3..a572cac 100644
+--- a/crates/occt-gprop/src/brep_gprop.rs
++++ b/crates/occt-gprop/src/brep_gprop.rs
+@@ -159,10 +159,13 @@ fn faces_of(s: &Shape, avoid: Option<ShapeEnum>) -> Vec<Face> {
+ /// they get going.
+ const WORTH_THREADS: usize = 12;
+ 
+-/// The most points in one direction where only the sign of a volume is asked, and how much of a face measured like that
+-/// may be wrong.
+-const ROUGH: i32 = 12;
+-const DOUBT: f64 = 0.25;
++/// The most points in one direction where only the sign of a volume is asked, in a first look and in a second one that tells
++/// how wrong the first was, and how many times that much may have been missed. The next pair is for what the one before it
++/// leaves open.
++const LOOKS: [(i32, i32); 2] = [(6, 4), (12, 8)];
++const MISSED: f64 = 16.0;
++/// Where the faces cancel out to less than this part of what they add up to, both looks may be wrong alike.
++const FAINT: f64 = 0.12;
+ 
+ /// The part of every face, seen from `ref_pnt`, without an error estimate. The faces do not depend on each other, so
+ /// they run side by side; the parts come back in the order of the faces.
+@@ -387,30 +390,31 @@ pub fn is_inside_out(s: &Shape) -> Result<bool> {
+     let all = faces_of(s, None);
+     let mut todo: Vec<&Face> = all.iter().filter(|f| has_side(f)).collect();
+     let at = rough_bary_center(s);
+-    let init = || (Vinert::new(at), GFace::rough(ROUGH), Domain::default());
+     // (a reader asks this for one very large solid while others are read)
+-    let parts = occt_parallel::map_inside(todo.len() >= WORTH_THREADS, &mut todo, &mut init(), init, |(g, bf, bd), _, f| {
+-        bf.load_face(f)?;
+-        bf.was_cut();
+-        if f.nb_children() == 0 {
+-            g.perform_natural(bf, None)?;
+-        } else {
+-            bd.init_face(f);
+-            g.perform_domain(bf, bd, None)?;
+-        }
+-        Ok((g.props.mass(), bf.was_cut()))
+-    });
+-    let (mut sum, mut doubt) = (0.0, 0.0);
+-    for p in parts {
+-        let (v, cut): (f64, bool) = p?;
+-        sum += v;
+-        if cut {
+-            doubt += v.abs();
++    let measure = |todo: &mut [&Face], most: i32| {
++        let init = || (Vinert::new(at), GFace::rough(most), Domain::default());
++        occt_parallel::map_inside(todo.len() >= WORTH_THREADS, todo, &mut init(), init, |(g, bf, bd), _, f| {
++            bf.load_face(f)?;
++            bf.was_cut();
++            if f.nb_children() == 0 {
++                g.perform_natural(bf, None)?;
++            } else {
++                bd.init_face(f);
++                g.perform_domain(bf, bd, None)?;
++            }
++            Ok((g.props.mass(), bf.was_cut()))
++        }).into_iter().collect::<Result<Vec<(f64, bool)>>>()
++    };
++    for (most, fewer) in LOOKS {
++        let first = measure(&mut todo, most)?;
++        let sum: f64 = first.iter().map(|p| p.0).sum();
++        // Faces far from the middle of a hollow or branching part are large against its volume and still measured well.
++        let (mut cut, was): (Vec<&Face>, Vec<f64>) = todo.iter().zip(&first).filter(|(_, p)| p.1).map(|(f, p)| (*f, p.0)).unzip();
++        let wrong: f64 = measure(&mut cut, fewer)?.iter().zip(&was).map(|(a, w)| (a.0 - w).abs()).sum();
++        if sum.abs() > (MISSED * wrong).max(FAINT * was.iter().map(|w| w.abs()).sum::<f64>()) {
++            return Ok(sum < -1e-9);
+         }
+     }
+-    if sum.abs() > DOUBT * doubt {
+-        return Ok(sum < -1e-9);
+-    }
+     Ok(volume_properties(s, false, false)?.mass() < -1e-9)
+ }
+ 
+diff --git a/crates/occt-io/src/step_read.rs b/crates/occt-io/src/step_read.rs
+index 4d7eb12..e6668ee 100644
+--- a/crates/occt-io/src/step_read.rs
++++ b/crates/occt-io/src/step_read.rs
+@@ -6,6 +6,7 @@
+ 
+ use std::collections::{HashMap, HashSet, VecDeque};
+ use std::f64::consts::PI;
++use std::hash::BuildHasherDefault;
+ use std::panic::{catch_unwind, AssertUnwindSafe};
+ use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering::Relaxed};
+ use std::sync::Arc;
+@@ -32,7 +33,7 @@ use occt_topo::{
+ };
+ 
+ use crate::error::{IoError, Result};
+-use crate::step_text::{parse, Entities, StepEntity, StepVal};
++use crate::step_text::{parse, Entities, IdHasher, StepEntity, StepVal};
+ 
+ /// Result of importing a STEP AP214/AP242 file.
+ #[derive(Clone, Debug)]
+@@ -99,8 +100,8 @@ fn si_prefix_to_mm(prefix: Option<&str>) -> f64 {
+ /// The largest length uncertainty the file assigns (UNCERTAINTY_MEASURE_WITH_UNIT, in mm), or 0.
+ fn file_uncertainty_mm(entities: &Entities<'_>) -> f64 {
+     let mut u = 0.0f64;
+-    for ent in entities.values() {
+-        let Some(args) = ent.component("UNCERTAINTY_MEASURE_WITH_UNIT") else {
++    for id in entities.ids_with(|n| n == "UNCERTAINTY_MEASURE_WITH_UNIT") {
++        let Some(args) = entities[&id].component("UNCERTAINTY_MEASURE_WITH_UNIT") else {
+             continue;
+         };
+         let (Some(val), Some(unit)) = (
+@@ -239,19 +240,16 @@ fn mixed_units(entities: &Entities<'_>) -> Option<(Units, HashMap<u64, Units>)>
+     }
+ 
+     // which representation is in which units: `(name, items, context)`
+-    let mut of: Vec<(u64, Units, &[StepVal<'_>])> = Vec::new();
+-    for id in entities.keys() {
+-        let said = |a: &'_ [StepVal<'_>]| a.get(2).and_then(StepVal::as_ref).and_then(|c| contexts.get(&c)).copied();
+-        let part = match &entities[id] {
++    let of: Vec<(u64, Units, Vec<u64>)> = entities.gather(|id, e| {
++        let said = |a: &[StepVal<'_>]| a.get(2).and_then(StepVal::as_ref).and_then(|c| contexts.get(&c)).copied();
++        let a = match e {
+             StepEntity::Simple { args, .. } => Some(&args[..]).filter(|a| said(a).is_some()),
+             StepEntity::Complex(parts) => parts.iter().map(|p| &p.1[..]).find(|a| said(a).is_some()),
+-        };
+-        if let Some(a) = part {
+-            if let (Some(u), Some(items)) = (said(a), a.get(1).and_then(StepVal::as_list)) {
+-                of.push((*id, u, items));
+-            }
+-        }
+-    }
++        }?;
++        let mut items = Vec::new();
++        a.get(1).and_then(StepVal::as_list)?.iter().for_each(|v| refs(v, &mut items));
++        Some((id, said(a)?, items))
++    });
+     let mut many: Vec<(Units, usize)> = Vec::new();
+     for (_, u, _) in &of {
+         match many.iter_mut().find(|m| m.0 == *u) {
+@@ -271,16 +269,14 @@ fn mixed_units(entities: &Entities<'_>) -> Option<(Units, HashMap<u64, Units>)>
+         }
+     }
+     let mut odd: HashMap<u64, Units> = HashMap::new();
+-    for (_, u, items) in of.iter().filter(|r| r.1 != usual) {
+-        let mut next = Vec::new();
+-        items.iter().for_each(|v| refs(v, &mut next));
++    for (_, u, mut next) in of.into_iter().filter(|r| r.1 != usual) {
+         while let Some(i) = next.pop() {
+             // another representation has units of its own
+             if borders.contains(&i) || odd.contains_key(&i) {
+                 continue;
+             }
+             let Some(e) = entities.get(&i) else { continue };
+-            odd.insert(i, *u);
++            odd.insert(i, u);
+             match e {
+                 StepEntity::Simple { args, .. } => args.iter().for_each(|v| refs(v, &mut next)),
+                 StepEntity::Complex(parts) => parts.iter().flat_map(|p| &p.1).for_each(|v| refs(v, &mut next)),
+@@ -439,46 +435,25 @@ impl<'a> StepContext<'a> {
+     fn precompute_zero_length_edges(&mut self) {
+         let mut ids = self.entities.ids_with(|n| n == "EDGE_CURVE");
+         ids.sort_unstable();
+-        let mut pairs: Vec<(u64, u64)> = Vec::new();
+-        for &id in &ids {
+-            let ent = &self.entities[&id];
+-            let Some(args) = ent.component("EDGE_CURVE") else {
+-                continue;
+-            };
+-            let (Some(v1_id), Some(v2_id), Some(curve_id)) = (
+-                args.get(1).and_then(StepVal::as_ref),
+-                args.get(2).and_then(StepVal::as_ref),
+-                args.get(3).and_then(StepVal::as_ref),
+-            ) else {
+-                continue;
+-            };
+-            let Some(cent) = self.entities.get(&curve_id) else {
+-                continue;
+-            };
+-            if !cent.has_component("LINE") {
+-                continue;
++        let me = &*self;
++        let ends = |id: u64| -> Option<(u64, u64)> {
++            let args = me.entities[&id].component("EDGE_CURVE")?;
++            let [v1_id, v2_id, curve_id] = [1, 2, 3].map(|i| args.get(i).and_then(StepVal::as_ref));
++            if !me.entities.get(&curve_id?)?.has_component("LINE") {
++                return None;
+             }
+-            let p1 = self
+-                .entities
+-                .get(&v1_id)
+-                .and_then(|e| e.component("VERTEX_POINT"))
+-                .and_then(|a| a.get(1))
+-                .and_then(StepVal::as_ref)
+-                .and_then(|pid| self.point(pid).ok());
+-            let p2 = self
+-                .entities
+-                .get(&v2_id)
+-                .and_then(|e| e.component("VERTEX_POINT"))
+-                .and_then(|a| a.get(1))
+-                .and_then(StepVal::as_ref)
+-                .and_then(|pid| self.point(pid).ok());
+-            if let (Some(a), Some(b)) = (p1, p2) {
+-                if a.distance(&b) <= precision::confusion() {
+-                    Arc::make_mut(&mut self.zero_len_edges).insert(id);
+-                    if v1_id != v2_id {
+-                        pairs.push((v1_id, v2_id));
+-                    }
+-                }
++            let point = |v: u64| me.point(me.entities.get(&v)?.component("VERTEX_POINT")?.get(1)?.as_ref()?).ok();
++            (point(v1_id?)?.distance(&point(v2_id?)?) <= precision::confusion()).then_some((v1_id?, v2_id?))
++        };
++        let mut some: Vec<&[u64]> = ids.chunks(4096).collect();
++        let found = occt_parallel::map_mut(true, false, &mut some, &mut (), || (), |_, _, ids| {
++            ids.iter().filter_map(|id| Some((*id, ends(*id)?))).collect::<Vec<_>>()
++        });
++        let mut pairs: Vec<(u64, u64)> = Vec::new();
++        for (id, (v1_id, v2_id)) in found.into_iter().flatten() {
++            Arc::make_mut(&mut self.zero_len_edges).insert(id);
++            if v1_id != v2_id {
++                pairs.push((v1_id, v2_id));
+             }
+         }
+         for (a, b) in pairs {
+@@ -1308,6 +1283,14 @@ impl<'a> StepContext<'a> {
+                         }
+                     }
+                 }
++                if (u2 - u1).abs() <= 1e-9 && p1_3d.distance(&p2_3d) <= self.file_uncertainty {
++                    // An edge shorter than the file is exact, beside whose curve both ends lie: all of the curve is meant.
++                    let (f, l) = (curve.first_parameter(), curve.last_parameter());
++                    let meets = |u: f64, p: &Pnt| curve.d0(u).is_ok_and(|q| q.distance(p) <= self.file_uncertainty);
++                    if f.is_finite() && l.is_finite() && meets(f, &p1_3d) && meets(l, &p2_3d) {
++                        (u1, u2) = (f, l);
++                    }
++                }
+                 if u2 < u1 - 1e-9 {
+                     // Curve parameterization ran opposite to v1->v2; flip curve and re-project.
+                     curve = Arc::new(curve.reversed());
+@@ -1502,7 +1485,7 @@ impl<'a> StepContext<'a> {
+             if edge_loops.len() == 1
+                 && edge_loops[0].1.len() == 1
+                 && vertex_loops.is_empty()
+-                && loop_wraps_period(&surf, &edge_loops[0].1, true).abs() > 0.5
++                && loop_wraps_period(&surf, &mut Tracker::new(self.near()), &edge_loops[0].1, true).abs() > 0.5
+             {
+                 let v_apex = Builder.make_vertex(&cone.apex(), precision::confusion());
+                 vertex_loops.push(v_apex);
+@@ -1552,7 +1535,7 @@ impl<'a> StepContext<'a> {
+         };
+ 
+         for (wi, (_, edges)) in edge_loops.into_iter().enumerate() {
+-            let wire = build_wire_and_pcurves(&face_fwd, &surf, &edges, sing_tol, &runs)?;
++            let wire = build_wire_and_pcurves(&face_fwd, &surf, &edges, sing_tol, self.near(), &runs)?;
+             if wi == 0 {
+                 outer_uv_bounds = wire_uv_bounds(&wire, &face_fwd);
+             } else if let (Some((ou0, ou1, ov0, ov1)), Some((wu0, wu1, wv0, wv1))) =
+@@ -1771,11 +1754,11 @@ impl<'a> StepContext<'a> {
+         if todo.iter().map(|t| t.2.len()).sum::<usize>() < WORTH {
+             return;
+         }
+-        let me = &*self;
++        let (me, near) = (&*self, self.near());
+         let done = occt_parallel::map_inside(true, &mut todo, &mut (), || (), |_, _, (id, surf, edges)| {
+             let surf = me.build_surface(*surf).ok()?;
+             let ends = (is_u_seam_closed(&surf), is_v_seam_closed(&surf));
+-            let mut tracker = Tracker::default();
++            let mut tracker = Tracker::new(near);
+             let runs = edges.iter().filter_map(|e| Some((e.tshape_addr(), Run::find(&surf, &mut tracker, e, ends)?))).collect();
+             Some((*id, Ahead { surf, runs }))
+         });
+@@ -2660,8 +2643,9 @@ impl Net {
+ }
+ 
+ /// Finds where points along a curve lie on a surface, each from where the one before it was.
+-#[derive(Default)]
+ struct Tracker {
++    /// How near a curve that is laid through such points has to come to the edge.
++    near: f64,
+     sas: Option<ShapeAnalysisSurface>,
+     /// Made when it is needed for the first time.
+     net: Option<Option<Net>>,
+@@ -2675,6 +2659,10 @@ struct Tracker {
+ }
+ 
+ impl Tracker {
++    fn new(near: f64) -> Self {
++        Self { near, sas: None, net: None, creased: false, worst: 0.0, gap: 0.0, last: None }
++    }
++
+     /// `prev_uv` is where the last point was found.
+     fn find(&mut self, surf: &HSurface, prev_uv: Option<Pnt2d>, p: &Pnt) -> Pnt2d {
+         let uv = self.foot(surf, prev_uv, p);
+@@ -3151,6 +3139,7 @@ fn project_same_parameter_pcurve(
+         Curve::BSpline(b) => b.knots().iter().filter(|k| **k > first && **k < last).count() + 1,
+         _ => 1,
+     };
++
+     let n_init = (4 * pieces).clamp(64, 4096) + 1;
+     let mut params: Vec<f64> = (0..n_init)
+         .map(|k| first + dt * (k as f64) / ((n_init - 1) as f64))
+@@ -3184,9 +3173,21 @@ fn project_same_parameter_pcurve(
+         uvs[k] = step_project(tracker, uvs[k + 1], params[k])?;
+     }
+ 
++    // Where the edges of a face meet, and whether a side of its surface is a single point, is seen at their ends.
++    for (k, a, b) in [(0, 1, 2), (n_init - 1, n_init - 2, n_init - 3)] {
++        let p = c3d.d0(params[k]).ok()?;
++        let uv = exact_foot(surf, uvs[k], &p);
++        let far = |uv: Pnt2d| surf.d0(uv.x(), uv.y()).map_or(f64::INFINITY, |q| q.distance(&p));
++        // Along a side that is a single point every place is the foot. The right one is where the edge was heading.
++        let (x, y) = ((2.0 * uvs[a].x() - uvs[b].x()).clamp(uf, ul), (2.0 * uvs[a].y() - uvs[b].y()).clamp(vf, vl));
++        let fits = far(uv) + precision::confusion();
++        uvs[k] = [Pnt2d::new(uv.x(), y), Pnt2d::new(x, uv.y())].into_iter().find(|c| is_free(surf) && fits < 1e-3 && far(*c) <= fits).unwrap_or(uv);
++    }
++
+     // No curve on the surface comes nearer to the edge than the surface itself does.
+     let off = tracker.worst;
+-    let near = if off > 1e-6 { 1.1 * off + 1e-6 } else { 1e-7 };
++    // (beside the pole of a sphere the smallest distance is a large angle)
++    let near = if off > 1e-6 { 1.1 * off + 1e-6 } else { precision::confusion() }.max(if is_free(surf) { tracker.near } else { 0.0 });
+ 
+     // Helper: not-a-knot cubic B-spline interpolation parameterized identically to `params`.
+     let build_interp = |params: &[f64], uvs: &[Pnt2d]| -> Option<HCurve2d> {
+@@ -3825,6 +3826,7 @@ fn build_wire_and_pcurves(
+     surf: &HSurface,
+     raw_edges: &[Edge],
+     sing_tol: f64,
++    near: f64,
+     ahead: &HashMap<usize, Run>,
+ ) -> Result<Wire> {
+     let ordered = order_edges_head_to_tail(raw_edges);
+@@ -3851,7 +3853,7 @@ fn build_wire_and_pcurves(
+     // (`v1 != v2`, turning vertex not at a U-singular pole) in a wire with >2 edges: it goes out
+     // and retracts along the SAME UV curve (stored as a closed pcurve pair `(pc, pc)` with zero
+     // period shift, rather than shifted by `2*PI`).
+-    let mut tracker = Tracker::default();
++    let mut tracker = Tracker::new(near);
+     let mut counts: HashMap<usize, usize> = HashMap::new();
+     for e in edges {
+         *counts.entry(e.tshape_addr()).or_insert(0) += 1;
+@@ -3968,7 +3970,7 @@ fn build_wire_and_pcurves(
+                                 worst = tracker.worst;
+                             }
+                             if let Some((pc, err)) = &fitted {
+-                                if *err <= cur_tol || worst > cur_tol && *err <= 1.2 * worst + 1e-6 {
++                                if *err <= cur_tol.max(near) || worst > cur_tol && *err <= 1.5 * worst + 1e-6 {
+                                     let tol = cur_tol.max(err * 1.1 + 1e-7);
+                                     let _ = Builder.update_edge_pcurve_face(
+                                         &e_fwd,
+@@ -4646,7 +4648,7 @@ fn reorient_sphere_for_circle_cap(
+ 
+ /// Estimate how many full periods (`+1`, `-1`, or `0`) a closed 3D edge loop wraps around the
+ /// U (`in_u == true`) or V (`in_u == false`) periodic parameter of `surf`.
+-fn loop_wraps_period(surf: &HSurface, raw_edges: &[Edge], in_u: bool) -> f64 {
++fn loop_wraps_period(surf: &HSurface, tracker: &mut Tracker, raw_edges: &[Edge], in_u: bool) -> f64 {
+     let (uf, ul, vf, vl) = surf.bounds();
+     let span = if in_u { ul - uf } else { vl - vf };
+     if !span.is_finite() || span <= 1e-9 {
+@@ -4659,7 +4661,7 @@ fn loop_wraps_period(surf: &HSurface, raw_edges: &[Edge], in_u: bool) -> f64 {
+         let Some(c3d) = c3d_opt else { continue };
+         let rev = e.orientation() == Orientation::Reversed;
+         let samples = 16usize;
+-        let mut prev_p: Option<f64> = None;
++        let mut prev_p: Option<Pnt2d> = None;
+         for k in 0..=samples {
+             let frac = k as f64 / samples as f64;
+             let t = if rev {
+@@ -4668,12 +4670,12 @@ fn loop_wraps_period(surf: &HSurface, raw_edges: &[Edge], in_u: bool) -> f64 {
+                 first + frac * (last - first)
+             };
+             let Ok(pt) = c3d.d0(t) else { continue };
+-            let uv = project_point_on_surface(surf, &pt);
+-            let cur = if in_u { uv.x() } else { uv.y() };
++            // (from one point to the next, since looking for each all over a free-form surface takes hundreds of times as long)
++            let uv = tracker.find(surf, prev_p, &pt);
+             if let Some(p) = prev_p {
+-                total_delta += unwrap_periodic_delta(cur - p, span);
++                total_delta += unwrap_periodic_delta(if in_u { uv.x() - p.x() } else { uv.y() - p.y() }, span);
+             }
+-            prev_p = Some(cur);
++            prev_p = Some(uv);
+         }
+     }
+     total_delta / span
+@@ -4888,11 +4890,12 @@ fn merge_wrapping_loops_with_seam(
+     // Determine whether loops wrap in U or in V.
+     let mut wrap_dir: Option<bool> = None; // Some(true) = U, Some(false) = V
+     let mut wraps: Vec<i32> = Vec::with_capacity(edge_loops.len());
++    let mut tracker = Tracker::new(precision::confusion());
+     if u_span > 1e-9 {
+         let uw: Vec<i32> = edge_loops
+             .iter()
+             .map(|(_, es)| {
+-                let w = loop_wraps_period(surf, es, true);
++                let w = loop_wraps_period(surf, &mut tracker, es, true);
+                 if w > 0.5 {
+                     1
+                 } else if w < -0.5 {
+@@ -4911,7 +4914,7 @@ fn merge_wrapping_loops_with_seam(
+         let vw: Vec<i32> = edge_loops
+             .iter()
+             .map(|(_, es)| {
+-                let w = loop_wraps_period(surf, es, false);
++                let w = loop_wraps_period(surf, &mut tracker, es, false);
+                 if w > 0.5 {
+                     1
+                 } else if w < -0.5 {
+@@ -5421,9 +5424,10 @@ fn groups(ctx: &StepContext<'_>, ids: &[u64]) -> Vec<(usize, Vec<usize>)> {
+     }
+     let mut of: Vec<usize> = (0..ids.len()).collect();
+     let mut size = vec![1usize; ids.len()];
+-    let mut met: HashMap<u64, usize> = HashMap::new();
+-    for (i, id) in ids.iter().enumerate() {
+-        let (mut open, mut seen) = (vec![*id], HashSet::new());
++    let mut todo = ids.to_vec();
++    let walked = occt_parallel::map_mut(true, true, &mut todo, &mut (), || (), |_, _, id| {
++        let (mut open, mut seen) = (vec![*id], HashSet::<u64, BuildHasherDefault<IdHasher>>::default());
++        let mut held = Vec::new();
+         while let Some(id) = open.pop() {
+             let Some(e) = ctx.entities.get(&id) else { continue };
+             let shared = e.has_component("EDGE_CURVE") || e.has_component("VERTEX_POINT");
+@@ -5431,11 +5435,7 @@ fn groups(ctx: &StepContext<'_>, ids: &[u64]) -> Vec<(usize, Vec<usize>)> {
+                 continue;
+             }
+             if shared {
+-                let id = ctx.resolve_vertex_id(id);
+-                if let Some(other) = met.insert(id, i) {
+-                    let (a, b) = (top(&mut of, other), top(&mut of, i));
+-                    of[a.max(b)] = a.min(b);
+-                }
++                held.push(ctx.resolve_vertex_id(id));
+             }
+             let args = match e {
+                 StepEntity::Simple { args, .. } => args.as_slice(),
+@@ -5445,7 +5445,17 @@ fn groups(ctx: &StepContext<'_>, ids: &[u64]) -> Vec<(usize, Vec<usize>)> {
+             let args = if e.has_component("EDGE_CURVE") { args.get(1..3).unwrap_or(&[]) } else if shared { &[] } else { args };
+             args.iter().for_each(|a| a.each_ref(&mut |r| open.push(r)));
+         }
+-        size[i] = seen.len();
++        (seen.len(), held)
++    });
++    let mut met: HashMap<u64, usize, BuildHasherDefault<IdHasher>> = HashMap::default();
++    for (i, (many, held)) in walked.into_iter().enumerate() {
++        size[i] = many;
++        for id in held {
++            if let Some(other) = met.insert(id, i) {
++                let (a, b) = (top(&mut of, other), top(&mut of, i));
++                of[a.max(b)] = a.min(b);
++            }
++        }
+     }
+     let mut all: HashMap<usize, (usize, Vec<usize>)> = HashMap::new();
+     for i in 0..ids.len() {
+@@ -5511,6 +5521,12 @@ impl StepContext<'_> {
+         Raw { shapes, solid, warnings: std::mem::take(&mut self.warnings), faces_lost: self.faces_lost, why }
+     }
+ 
++    /// How near the curve of an edge on a surface has to come to the edge itself: a thousandth of what the file says its
++    /// geometry is exact to, since [`loosen`](Self::loosen) gives every edge that much room in the end.
++    fn near(&self) -> f64 {
++        (1e-3 * self.file_uncertainty).clamp(precision::confusion(), 1e-5)
++    }
++
+     /// The file's global uncertainty is the precision its geometry was written to (STEP carries no
+     /// tolerance per vertex or edge): vertices and edges start from it, as OCCT's reader does, so
+     /// that two curves the writer knew to meet within it are read as meeting.
+@@ -5663,7 +5679,7 @@ pub fn read_step_with(bytes: &[u8], watch: &StepWatch<'_>) -> Result<StepImport>
+     // Fallback for minimal STEP snippets without SHAPE_REPRESENTATION wrappers:
+     // directly import all MANIFOLD_SOLID_BREP, BREP_WITH_VOIDS, SHELL_BASED_SURFACE_MODEL, or standalone shells.
+     if pieces.is_empty() {
+-        let mut ids: Vec<u64> = entities.keys().copied().collect();
++        let mut ids = entities.ids();
+         ids.sort_unstable();
+         let mut place = |stands: Vec<Stands>, warnings: &mut Vec<String>| -> Result<()> {
+             let ids: Vec<u64> = stands.iter().map(|s| s.id).collect();
+@@ -5681,7 +5697,7 @@ pub fn read_step_with(bytes: &[u8], watch: &StepWatch<'_>) -> Result<StepImport>
+         place(loose.map(|&id| Stands { id, at: Location::default() }).collect(), &mut warnings)?;
+     }
+     if pieces.is_empty() {
+-        let mut ids: Vec<u64> = entities.keys().copied().collect();
++        let mut ids = entities.ids();
+         ids.sort_unstable();
+         let used: HashSet<u64> = ids
+             .iter()
+diff --git a/crates/occt-io/src/step_text.rs b/crates/occt-io/src/step_text.rs
+index d18d197..da181fe 100644
+--- a/crates/occt-io/src/step_text.rs
++++ b/crates/occt-io/src/step_text.rs
+@@ -4,8 +4,8 @@
+ 
+ //! The text of an ISO 10303-21 file as entities.
+ //!
+-//! The text is first cut into statements, which is quick, and the statements are then parsed side by side. Names and strings
+-//! are borrowed from the text.
++//! Stretches of the text are read side by side, each from the beginning of a line that looks like an entity to that of the next
++//! stretch. Names and strings are borrowed from the text.
+ 
+ use std::borrow::Cow;
+ use std::collections::HashMap;
+@@ -157,49 +157,97 @@ impl Hasher for IdHasher {
+     }
+ }
+ 
++/// Where an entity is: in which stretch of the file, and the how-manieth there.
++type Spot = (u32, u32);
++const NOWHERE: Spot = (u32::MAX, u32::MAX);
++
++/// Finds an entity by its number.
++enum At {
++    /// Numbers that lie close together, as nearly every program writes them, need no search.
++    Close(Vec<Spot>),
++    Wide(HashMap<u64, Spot, BuildHasherDefault<IdHasher>>),
++}
++
+ /// The entities of the `DATA` section by their numbers.
+-#[derive(Default)]
+ pub(crate) struct Entities<'a> {
+-    list: Vec<(u64, StepEntity<'a>)>,
+-    at: HashMap<u64, u32, BuildHasherDefault<IdHasher>>,
++    /// The stretches of the file. `None` where a later one has the same number: it stands where the first one was.
++    parts: Vec<Vec<(u64, Option<StepEntity<'a>>)>>,
++    at: At,
++    len: usize,
+ }
+ 
+ impl<'a> Entities<'a> {
++    fn new(parts: Vec<Vec<(u64, Option<StepEntity<'a>>)>>) -> Self {
++        let all: usize = parts.iter().map(Vec::len).sum();
++        let top = parts.iter().flatten().map(|e| e.0).max().unwrap_or(0);
++        let at = if top < 8 * all as u64 + 1024 { At::Close(vec![NOWHERE; top as usize + 1]) } else { At::Wide(HashMap::with_capacity_and_hasher(all, Default::default())) };
++        let mut me = Self { parts, at, len: all };
++        for p in 0..me.parts.len() {
++            for i in 0..me.parts[p].len() {
++                let (id, here) = (me.parts[p][i].0, (p as u32, i as u32));
++                let spot = match &mut me.at {
++                    At::Close(v) => &mut v[id as usize],
++                    At::Wide(m) => m.entry(id).or_insert(NOWHERE),
++                };
++                if *spot == NOWHERE {
++                    *spot = here;
++                } else {
++                    let first = *spot;
++                    let later = me.parts[p][i].1.take();
++                    me.parts[first.0 as usize][first.1 as usize].1 = later;
++                    me.len -= 1;
++                }
++            }
++        }
++        me
++    }
+     pub(crate) fn get(&self, id: &u64) -> Option<&StepEntity<'a>> {
+-        self.at.get(id).map(|i| &self.list[*i as usize].1)
++        let spot = match &self.at {
++            At::Close(v) => *v.get(usize::try_from(*id).ok()?)?,
++            At::Wide(m) => *m.get(id)?,
++        };
++        if spot == NOWHERE {
++            return None;
++        }
++        self.parts[spot.0 as usize][spot.1 as usize].1.as_ref()
+     }
+     pub(crate) fn contains_key(&self, id: &u64) -> bool {
+-        self.at.contains_key(id)
++        self.get(id).is_some()
+     }
+-    pub(crate) fn keys(&self) -> impl Iterator<Item = &u64> {
+-        self.list.iter().map(|e| &e.0)
++    /// What `f` finds in each entity, in the order of the file.
++    pub(crate) fn gather<T: Send>(&self, f: impl Fn(u64, &StepEntity<'a>) -> Option<T> + Sync) -> Vec<T> {
++        let mut parts: Vec<_> = self.parts.iter().collect();
++        let found = occt_parallel::map_mut(true, false, &mut parts, &mut (), || (), |_, _, p| {
++            p.iter().filter_map(|(id, e)| f(*id, e.as_ref()?)).collect::<Vec<T>>()
++        });
++        found.into_iter().flatten().collect()
+     }
+-    pub(crate) fn values(&self) -> impl Iterator<Item = &StepEntity<'a>> {
+-        self.list.iter().map(|e| &e.1)
++    /// The numbers of all, in the order of the file.
++    pub(crate) fn ids(&self) -> Vec<u64> {
++        self.gather(|id, _| Some(id))
+     }
+     /// The numbers of all that have a part whose name fits, in the order of the file.
+-    pub(crate) fn ids_with(&self, fits: impl Fn(&str) -> bool) -> Vec<u64> {
+-        let has = |e: &StepEntity<'_>| match e {
+-            StepEntity::Simple { name, .. } => fits(name),
+-            StepEntity::Complex(parts) => parts.iter().any(|(n, _)| fits(n)),
+-        };
+-        self.list.iter().filter(|(_, e)| has(e)).map(|(id, _)| *id).collect()
++    pub(crate) fn ids_with(&self, fits: impl Fn(&str) -> bool + Sync) -> Vec<u64> {
++        self.gather(|id, e| {
++            let has = match e {
++                StepEntity::Simple { name, .. } => fits(name),
++                StepEntity::Complex(parts) => parts.iter().any(|(n, _)| fits(n)),
++            };
++            has.then_some(id)
++        })
+     }
+     pub(crate) fn len(&self) -> usize {
+-        self.list.len()
++        self.len
+     }
+     pub(crate) fn is_empty(&self) -> bool {
+-        self.list.is_empty()
+-    }
+-    /// The later one of two with the same number counts.
+-    fn put(&mut self, id: u64, e: StepEntity<'a>) {
+-        match self.at.entry(id) {
+-            std::collections::hash_map::Entry::Occupied(o) => self.list[*o.get() as usize].1 = e,
+-            std::collections::hash_map::Entry::Vacant(v) => {
+-                v.insert(self.list.len() as u32);
+-                self.list.push((id, e));
+-            }
+-        }
++        self.len == 0
++    }
++}
++
++/// Giving back the memory of millions of small lists takes a while too.
++impl Drop for Entities<'_> {
++    fn drop(&mut self) {
++        occt_parallel::map_mut(true, false, &mut self.parts, &mut (), || (), |_, _, p| drop(std::mem::take(p)));
+     }
+ }
+ 
+@@ -259,9 +307,63 @@ fn begins(b: &[u8], word: &[u8]) -> bool {
+         && b.get(word.len()).is_none_or(|c| !c.is_ascii_alphanumeric() && *c != b'_')
+ }
+ 
++/// What stands in a stretch of the text.
++struct Stretch<'a> {
++    found: Vec<(u64, Option<StepEntity<'a>>)>,
++    bad: Vec<IoError>,
++    /// Where the first statement past the stretch begins. `None` after the last one of the section.
++    next: Option<usize>,
++    /// The file ends in the middle of a statement.
++    torn: bool,
++}
++
++/// Reads the statements that begin at `from` or later and before `to`.
++fn stretch(text: &str, from: usize, to: usize) -> Stretch<'_> {
++    let b = text.as_bytes();
++    let mut out = Stretch { found: Vec::with_capacity((to - from) / 60), bad: Vec::new(), next: None, torn: false };
++    let mut at = from;
++    loop {
++        let (from, end) = statement(b, at);
++        if from >= b.len() || begins(&b[from..end], b"ENDSEC") || begins(&b[from..end], b"END-ISO-10303-21") {
++            return out;
++        }
++        if from >= to {
++            out.next = Some(from);
++            return out;
++        }
++        if end >= b.len() {
++            out.torn = true;
++            return out;
++        }
++        if end > from {
++            match (Reader { text: &text[..end], at: from }).entity() {
++                Ok((id, e)) => out.found.push((id, Some(e))),
++                Err(e) => out.bad.push(e),
++            }
++        }
++        at = end + 1;
++    }
++}
++
++/// The first place from `at` on where a line begins with `#` after one that ended with `;`. It may lie in a comment.
++fn line(b: &[u8], mut at: usize) -> Option<usize> {
++    loop {
++        at += b.get(at..)?.iter().position(|c| *c == b';')? + 1;
++        let on = at + b[at..].iter().take_while(|c| c.is_ascii_whitespace()).count();
++        if b[at..on].contains(&b'\n') && b.get(on) == Some(&b'#') {
++            return Some(on);
++        }
++    }
++}
++
+ /// Every entity of the `DATA` section. What is not understood is left out and told in `alas`: one broken line does not
+ /// make the others worthless.
+ pub(crate) fn parse<'a>(text: &'a str, alas: &mut Vec<String>) -> Result<Entities<'a>> {
++    parse_by(text, 1 << 20, alas)
++}
++
++/// [`parse`] with stretches of about `size` bytes.
++fn parse_by<'a>(text: &'a str, size: usize, alas: &mut Vec<String>) -> Result<Entities<'a>> {
+     let b = text.as_bytes();
+     // Past the header; text without one may begin with an entity.
+     let mut at = 0;
+@@ -279,38 +381,37 @@ pub(crate) fn parse<'a>(text: &'a str, alas: &mut Vec<String>) -> Result<Entitie
+             break;
+         }
+     }
+-    let mut row: Vec<(usize, usize)> = Vec::with_capacity(b.len() / 60);
+-    loop {
+-        let (from, end) = statement(b, at);
+-        if from >= b.len() || begins(&b[from..end], b"ENDSEC") || begins(&b[from..end], b"END-ISO-10303-21") {
+-            break;
++    let mut from = vec![at];
++    while let Some(n) = line(b, from[from.len() - 1] + size) {
++        from.push(n);
++    }
++    let mut todo: Vec<(usize, usize)> = from.iter().enumerate().map(|(i, f)| (*f, from.get(i + 1).map_or(b.len(), |n| *n))).collect();
++    let read = occt_parallel::map_mut(true, true, &mut todo, &mut (), || (), |_, _, (from, to)| stretch(text, *from, *to));
++    let (mut parts, mut bad, mut due) = (Vec::with_capacity(read.len()), 0, Some(at));
++    let mut take = |s: Stretch<'a>| {
++        parts.push(s.found);
++        for e in s.bad {
++            bad += 1;
++            if bad <= 20 {
++                alas.push(format!("skipped a line: {e}"));
++            }
+         }
+-        if end >= b.len() {
++        if s.torn {
+             alas.push("the file ends in the middle of a line: it may not be complete".into());
+-            break;
+         }
+-        if end > from {
+-            row.push((from, end));
++        s.next
++    };
++    for (s, (from, _)) in read.into_iter().zip(&todo) {
++        match due {
++            Some(d) if d == *from => due = take(s),
++            // The section was over before, or that line stood in a comment.
++            _ => break,
+         }
+-        at = end + 1;
+     }
+-    let mut parts: Vec<&[(usize, usize)]> = row.chunks(4096).collect();
+-    let read = occt_parallel::map_mut(true, true, &mut parts, &mut (), || (), |_, _, l| {
+-        l.iter().map(|&(from, end)| Reader { text: &text[..end], at: from }.entity()).collect::<Vec<_>>()
+-    });
+-    let mut out = Entities { list: Vec::with_capacity(row.len()), at: HashMap::with_capacity_and_hasher(row.len(), Default::default()) };
+-    let mut bad = 0;
+-    for e in read.into_iter().flatten() {
+-        match e {
+-            Ok((id, e)) => out.put(id, e),
+-            Err(e) => {
+-                bad += 1;
+-                if bad <= 20 {
+-                    alas.push(format!("skipped a line: {e}"));
+-                }
+-            }
+-        }
++    if let Some(d) = due {
++        take(stretch(text, d, b.len()));
+     }
++    let out = Entities::new(parts);
+     if bad > 20 {
+         alas.push(format!("skipped {} more lines", bad - 20));
+     }
+@@ -530,9 +631,26 @@ mod tests {
+     #[test]
+     fn one_broken_line_is_left_out() {
+         let (e, alas) = read("DATA;#1=A(1);#2=B((1);#x=C();#3=D(2);#3=E(3);#4=F('ab");
+-        assert_eq!(e.keys().copied().collect::<Vec<_>>(), [1, 3]);
++        assert_eq!(e.ids(), [1, 3]);
+         assert!(e[&3].has_component("E"), "the later one counts");
+         assert_eq!(alas.len(), 3, "{alas:?}");
+         assert!(parse("HEADER;ENDSEC;", &mut vec![]).is_err());
+     }
++
++    #[test]
++    fn stretches_change_nothing() {
++        let tricky = "DATA;\n#1=A(1);\r\n#2=B('x;\n#3=C(3);\n');/* ;\n#4=D(4);\n#5=E(';*/#6=F(#1,\n #2);\n#6=G(6);\n#9000000=H(#7);\n#x=C();\n#7=I();\nENDSEC;\n#8=J();\nDATA;\n#10=K();\n";
++        let show = |size: usize, t: &str| {
++            let mut alas = vec![];
++            let e = parse_by(t, size, &mut alas).unwrap();
++            (e.ids().iter().map(|i| format!("{i} {:?}", e[i])).collect::<Vec<_>>(), e.len(), alas)
++        };
++        let whole = show(1 << 20, tricky);
++        assert_eq!((whole.1, whole.2.len()), (5, 1), "{whole:?}");
++        assert!(whole.0[2].contains("\"G\""), "the later one stands where the first one was");
++        for size in 0..tricky.len() {
++            assert_eq!(show(size, tricky), whole, "in stretches of {size}");
++            assert_eq!(show(size, &tricky[..90]), show(1 << 20, &tricky[..90]), "a torn one in stretches of {size}");
++        }
++    }
+ }
+diff --git a/crates/occt-io/tests/small_faces_and_edges.rs b/crates/occt-io/tests/small_faces_and_edges.rs
+index f8fbc33..ed4748c 100644
+--- a/crates/occt-io/tests/small_faces_and_edges.rs
++++ b/crates/occt-io/tests/small_faces_and_edges.rs
+@@ -71,3 +71,43 @@ fn a_short_edge_beside_a_seam() {
+         there_and_back(&format!("cut {past} past the seam"), &half);
+     }
+ }
++
++/// Some programs write edges shorter than the file is exact, whose ends lie beside their curve.
++#[test]
++fn an_edge_shorter_than_the_file_is_exact() {
++    let line = |a: Pnt, b: Pnt| MakeEdge::from_points(&a, &b).unwrap().edge().unwrap().clone();
++    let (a, b) = (Pnt::new(10., 5., 0.), Pnt::new(10., 5.00002, 0.));
++    let on = |t: f64| Pnt::new(10., 5. + 0.00002 * t, 0.);
++    let tiny = BSplineCurve::new(vec![a, on(0.3), on(0.7), b], vec![0., 1.], vec![4, 4], 3, false).unwrap();
++    let tiny: HCurve = Arc::new(Curve::BSpline(tiny));
++    let (o, x, y) = (Pnt::new(0., 0., 0.), Pnt::new(10., 0., 0.), Pnt::new(0., 5., 0.));
++    let edges = [line(o, x), line(x, a), MakeEdge::curve(&tiny).unwrap().edge().unwrap().clone(), line(b, y), line(y, o)];
++    let wire = MakeWire::from_edges(&edges).unwrap().wire().unwrap().clone();
++    let plane: HSurface = Arc::new(Surface::Plane(Plane::from_pnt_dir(o, Dir::DZ)));
++    let face = MakeFace::surface_wire(&plane, &wire, true).unwrap().face_result().unwrap().clone();
++    let prism = MakePrism::new(face.as_shape(), &Vec3::new(0., 0., 4.), false, true).unwrap().shape;
++    let text = write_step(&prism, "part").unwrap();
++
++    // every corner beside the tiny edges a little farther out, past the end that both are nearest to
++    let (mut moved, mut more, mut at) = (text.clone(), String::new(), 900_000);
++    let point = |id: &str| text.lines().find(|l| l.starts_with(&format!("{id}=")) || l.starts_with(&format!("{id} ="))).unwrap().to_string();
++    for l in text.lines().filter(|l| l.contains("VERTEX_POINT(")) {
++        let id = l.rsplit('#').next().unwrap().trim_end_matches([')', ';', ' ']);
++        let p = point(&format!("#{id}"));
++        let xyz: Vec<f64> = p.rsplit('(').next().unwrap().trim_end_matches([')', ';', ' ']).split(',').map(|x| x.trim().parse().unwrap()).collect();
++        if xyz[0] == 10. && xyz[1] > 4.9 {
++            moved = moved.replace(l, &l.replace(&format!("#{id})"), &format!("#{at})")));
++            more += &format!("#{at}=CARTESIAN_POINT('',(10.,{:?},{:?}));\n", xyz[1] + 1e-4, xyz[2]);
++            at += 1;
++        }
++    }
++    assert_eq!(at, 900_004);
++    let end = moved.rfind("ENDSEC;").unwrap();
++    moved.insert_str(end, &more);
++    let u = moved.find("UNCERTAINTY_MEASURE_WITH_UNIT(LENGTH_MEASURE(").unwrap() + 45;
++    let to = u + moved[u..].find(')').unwrap();
++    moved.replace_range(u..to, "0.01");
++    let back = read_step(moved.as_bytes()).unwrap();
++    assert!(back.warnings.is_empty() && back.lost.is_empty(), "{:?}", back.warnings);
++    assert_eq!(faces(&back.shape), faces(&prism));
++}
+-- 
+2.43.0
+

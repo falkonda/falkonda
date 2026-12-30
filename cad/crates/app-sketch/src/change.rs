@@ -1,11 +1,13 @@
 //! Changing what is drawn: rounds, cuts, copies at a distance and mirror images. Each is tried on a copy first.
 
-use crate::geom::{Piece, area, left_of, meet, meets, wrap};
-use crate::model::{ConId, ConKind as K, Entity, EntityId, LEAST, NO_NUMBER, PointId, Sketch, TOO_SMALL};
+use crate::curve::Recipe;
+use crate::geom::{Exact, Piece, area, left_of, meet, meets, wrap};
+use crate::model::{ConId, ConKind as K, Constraint, Entity, EntityId, LEAST, NO_NUMBER, PointId, Sketch, Spline, TOO_SMALL};
 use crate::shapes::{Made, check_way, led};
 use crate::words::{Refusal, num, say};
 use kern_math::{Point2, Vec2};
 use std::f64::consts::TAU;
+use std::sync::Arc;
 
 /// What a cut has done.
 #[derive(Clone, Debug, PartialEq)]
@@ -114,6 +116,19 @@ impl Sketch {
         Ok(made)
     }
 
+    /// Makes a curve end somewhere else: only its part from `t0` to `t1` is left, exactly as it lies there. `ends` are the points where it then
+    /// begins and stops. A spline gets new points between them that pull it; a part of an ellipse keeps those of the ellipse.
+    fn keep_part(&mut self, i: usize, [t0, t1]: [f64; 2], ends: [PointId; 2]) { self.ents[i].what = self.part_of(i, [t0, t1], ends); }
+    fn part_of(&mut self, i: usize, [t0, t1]: [f64; 2], [p, q]: [PointId; 2]) -> Entity {
+        let old = self.ents[i].what.clone();
+        if let Entity::Ellipse { c, a, b, .. } = old { return Entity::Ellipse { c, a, b, ends: Some([p, q]) }; }
+        let Some(Piece::Free(f)) = self.piece_of(&old).map(|g| g.part(t0, t1, self.pt(p), self.pt(q))) else { return old };
+        let Exact::Spline { degree, knots, poles, weights } = f.exact() else { return old };
+        let n = poles.len();
+        let pts = (0..n).map(|k| if k == 0 { p } else if k + 1 == n { q } else { self.push(poles[k]) }).collect();
+        Entity::Spline(Arc::new(Spline { pts, recipe: Recipe::Pulled { degree, knots, weights, closed: false } }))
+    }
+
     /// Lets the two things at a corner end where the round begins. Lengths, middles and equal lengths that meant a whole line go
     /// on meaning it up to the sharp corner. Gives the point that was the corner, and whether anything was measured to it.
     fn shorten(&mut self, two: [(usize, bool); 2], new: [PointId; 2]) -> (PointId, bool) {
@@ -121,12 +136,17 @@ impl Sketch {
         let mut lines = [None; 2];
         for (k, (i, begins)) in two.into_iter().enumerate() {
             let (id, is_line) = (self.ents[i].id, self.ents[i].what.is_line());
-            if let Entity::Line { a, b } | Entity::Arc { a, b, .. } = &mut self.ents[i].what {
-                let (near, far) = if begins { (a, b) } else { (b, a) };
-                if k == 0 { corner = *near; }
-                *near = new[k];
-                if is_line { lines[k] = Some((id, *far)); }
-            }
+            let Some([a, b]) = self.ents[i].what.ends() else { continue };
+            let (near, far) = if begins { (a, b) } else { (b, a) };
+            if k == 0 { corner = near; }
+            if let Entity::Spline(_) = self.ents[i].what {
+                let t = self.piece(id).map_or(0.0, |g| g.nearest(self.pt(new[k])));
+                let old = self.help_of(&self.ents[i].what);
+                if begins { self.keep_part(i, [t, 1.0], [new[k], b]); } else { self.keep_part(i, [0.0, t], [a, new[k]]); }
+                self.remove(&old, &[]);
+                // the helper lines were drawn before this one: it may have moved up in the list
+            } else { self.ents[i].what.set_end(begins, new[k]); }
+            if is_line { lines[k] = Some((id, far)); }
         }
         let mut sharp = false;
         for (e, far) in lines.into_iter().flatten() {
@@ -155,7 +175,7 @@ impl Sketch {
 
     /// The piece under a place, and the cuts it lies between.
     fn cut_at(&self, id: EntityId, at: Point2) -> Result<Taken, Refusal> {
-        let Some(g) = self.piece(id) else { return Err(say("Pick a line, a circle or an arc to cut.")) };
+        let Some(g) = self.piece(id) else { return Err(say("Pick a line, a circle, an arc or a curve to cut.")) };
         self.check(at)?;
         let (tol, len, s, full) = (1e-6 * self.size(), g.length(), g.nearest(at), g.is_full());
         let mut cuts: Vec<Cut> = vec![];
@@ -165,6 +185,8 @@ impl Sketch {
             if h.is_full() { continue; }
             for p in [h.start(), h.end()] { if g.foot(p).dist(p) < tol && g.within(p, -tol) { cuts.push(Cut { t: g.nearest(p), p, by: o.id }); } }
         }
+        // where a curve crosses itself
+        for (s, e, p) in g.crosses_itself(tol) { cuts.extend([s, e].map(|t| Cut { t, p, by: id })); }
         cuts.retain(|c| full || c.t * len > 2.0 * tol && (1.0 - c.t) * len > 2.0 * tol);
         cuts.sort_by(|a, b| a.t.total_cmp(&b.t));
         let far: Vec<bool> = (0..cuts.len()).map(|i| i == 0 || (cuts[i].t - cuts[i - 1].t) * len > 2.0 * tol).collect();
@@ -191,23 +213,25 @@ impl Sketch {
         }
         let no = || say("The rest of the sketch does not allow this cut.");
         let (Some(i), tol) = (t.index(id), 1e-6 * self.size()) else { return Err(no()) };
-        let old = t.ents[i].what;
+        let old = t.ents[i].what.clone();
         let mut pts = vec![];
         let mut place = |t: &mut Self, c: Cut| {
             let ends = t.entity(c.by).into_iter().flat_map(|e| e.tips());
             if let Some(p) = ends.into_iter().find(|&p| t.pt(p).dist(c.p) < 4.0 * tol) { return p; }
             let p = t.push(c.p);
             pts.push(p);
-            t.bind(K::On(p, c.by));
+            if c.by != id { t.bind(K::On(p, c.by)); }
             p
         };
         // where the rest begins again, and where it stops
         let (begin, stop) = (hi.map(|c| place(&mut t, c)), lo.map(|c| place(&mut t, c)));
+        let (from, to) = (hi.map_or(0.0, |c| c.t), lo.map_or(1.0, |c| c.t));
+        let handles = if let Entity::Spline(_) = old { t.help_of(&old) } else { vec![] };
         if !matches!(old, Entity::Circle { .. }) {
             let gone: Vec<ConId> = t.cons.iter().filter(|c| match c.kind { K::Len(e) | K::Middle(_, e) => e == id, K::Equal(a, b) => old.is_line() && (a == id || b == id), _ => false }).map(|c| c.id).collect();
             t.remove(&[], &gone);
         }
-        match (old, stop, begin) {
+        match (old.clone(), stop, begin) {
             (Entity::Circle { c, .. }, Some(b), Some(a)) => {
                 // the middle of a circle is its centre, that of an arc is not
                 let own: Vec<ConId> = t.cons.iter().filter(|k| k.kind == K::Middle(c, id)).map(|k| k.id).collect();
@@ -215,25 +239,36 @@ impl Sketch {
                 for k in &mut t.cons { if let K::Middle(p, e) = k.kind && e == id { k.kind = K::Together(p, c); } }
                 t.ents[i].what = Entity::Arc { c, a, b };
             }
+            // a closed curve opens
+            (Entity::Ellipse { ends: None, .. } | Entity::Spline(_), Some(b), Some(a)) if old.ends().is_none() => t.keep_part(i, [from, to], [a, b]),
+            (Entity::Ellipse { .. } | Entity::Spline(_), Some(stop), Some(begin)) => {
+                let Some([a, b]) = old.ends() else { return Err(no()) };
+                let help = t.ents[i].help;
+                let one = t.part_of(i, [0.0, to], [a, stop]);
+                let other = t.part_of(i, [from, 1.0], [begin, b]);
+                t.ents[i].what = one;
+                let two = t.put(other, help);
+                t.hand_on(id, two, b);
+            }
+            (Entity::Ellipse { .. } | Entity::Spline(_), stop, begin) => {
+                let Some([a, b]) = old.ends() else { return Err(no()) };
+                t.keep_part(i, [from, to], [begin.unwrap_or(a), stop.unwrap_or(b)]);
+            }
             // cut out of the middle: the far piece is a new one in the same row
             (Entity::Line { a, b } | Entity::Arc { a, b, .. }, Some(stop), Some(begin)) => {
                 let help = t.ents[i].help;
                 let (one, other) = if let Entity::Arc { c, .. } = old { (Entity::Arc { c, a, b: stop }, Entity::Arc { c, a: begin, b }) } else { (Entity::Line { a, b: stop }, Entity::Line { a: begin, b }) };
                 t.ents[i].what = one;
                 let two = t.put(other, help);
-                let near = t.joined(b);
-                for k in 0..t.cons.len() {
-                    let K::Tangent(e, f) = t.cons[k].kind else { continue };
-                    if e != id && f != id { continue; }
-                    let by = t.entity(if e == id { f } else { e });
-                    if by.is_some_and(|o| o.tips().any(|q| near.contains(&q))) { t.cons[k].kind = if e == id { K::Tangent(two, f) } else { K::Tangent(e, two) }; }
-                }
+                t.hand_on(id, two, b);
                 t.bind(if old.is_line() { K::Inline(id, two) } else { K::Equal(id, two) });
             }
             (_, stop, begin) => if let Entity::Line { a, b } | Entity::Arc { a, b, .. } = &mut t.ents[i].what {
                 if let Some(p) = begin { *a = p; } else if let Some(p) = stop { *b = p; }
             },
         }
+        t.remove(&handles, &[]);
+        if old.is_curve() { let two = t.ents.iter().rfind(|e| e.id.0 > self.n && e.what.is_curve()).map(|e| e.id); t.sort_out(id, two); }
         // nothing may be left that begins where it ends
         if t.ents.iter().filter(|e| e.id == id || e.id.0 > self.n).any(|e| e.what.ends().is_some_and(|[a, b]| a == b)) { return Err(no()); }
         t.remove(&[], &[]);
@@ -242,6 +277,37 @@ impl Sketch {
         let dropped = dropped(&t);
         *self = t;
         Ok(Trimmed { piece, ents: std::iter::once(id).chain(made.ents).chain(made.help).collect(), pts: made.pts, cons: made.cons, dropped })
+    }
+
+    /// Tangents at the end `b` of something that was cut in two belong to the second part now.
+    fn hand_on(&mut self, id: EntityId, two: EntityId, b: PointId) {
+        let near = self.joined(b);
+        for k in 0..self.cons.len() {
+            let K::Tangent(e, f) = self.cons[k].kind else { continue };
+            if e != id && f != id { continue; }
+            let by = self.entity(if e == id { f } else { e });
+            if by.is_some_and(|o| o.tips().any(|q| near.contains(&q))) { self.cons[k].kind = if e == id { K::Tangent(two, f) } else { K::Tangent(e, two) }; }
+        }
+    }
+
+    /// What was held on a curve before it was cut goes to the part it is on, `id` or `two`, or goes away with the piece.
+    fn sort_out(&mut self, id: EntityId, two: Option<EntityId>) {
+        let (parts, near) = ([Some(id), two], 1e-6 * self.size());
+        let cons = std::mem::take(&mut self.cons);
+        let mut kept = Vec::with_capacity(cons.len());
+        for c in cons {
+            let swap = |e: EntityId, to: EntityId| if parts.contains(&Some(e)) { to } else { e };
+            let on = |to: EntityId| match c.kind { K::On(p, e) => K::On(p, swap(e, to)), K::Gap(p, e) => K::Gap(p, swap(e, to)), K::Tangent(a, b) => K::Tangent(swap(a, to), swap(b, to)), k => k };
+            if !matches!(c.kind, K::On(..) | K::Gap(..) | K::Tangent(..)) || on(id) == c.kind && !c.kind.entities().any(|e| parts.contains(&Some(e))) { kept.push(c); continue; }
+            for e in parts.into_iter().flatten() {
+                let one = Constraint { kind: on(e), ..c.clone() };
+                // its own end is on it anyway
+                if self.refuse(&one.kind, Some(one.value)).is_some() { continue; }
+                self.cons = vec![one];
+                if self.off() < near { kept.append(&mut self.cons); break; }
+            }
+        }
+        self.cons = kept;
     }
 
     /// Lines and arcs in a row, end to end: each with whether it is walked backwards, and whether the row closes.
@@ -282,6 +348,7 @@ impl Sketch {
         // so close nobody could tell the copy from the first one, and the lines between their corners would have no direction
         if d.abs() < 1e-6 * self.size() { return Err(say(TOO_SMALL)); }
         if let Some(at) = toward { self.check(at)?; }
+        if ids.iter().any(|&i| self.entity(i).is_some_and(|e| e.is_curve())) { return Err(say("A free curve cannot be copied at a distance yet. Pick lines, arcs and circles.")); }
         let mut t = self.clone();
         if let [id] = ids && let Some(Entity::Circle { c, r }) = t.entity(*id) {
             let d = match toward { Some(at) if at.dist(t.pt(c)) < r => -d.abs(), Some(_) => d.abs(), None => d };
@@ -330,13 +397,13 @@ impl Sketch {
         let pts: Vec<PointId> = c[..if closed { n } else { n + 1 }].iter().map(|&p| t.push(p)).collect();
         let made: Vec<EntityId> = row.iter().enumerate().map(|(i, &(k, back))| {
             let (from, to) = (pts[i], pts[if closed { (i + 1) % n } else { i + 1 }]);
-            let (a, b, e) = if back { (to, from, t.ents[k]) } else { (from, to, t.ents[k]) };
+            let (a, b, e) = if back { (to, from, t.ents[k].clone()) } else { (from, to, t.ents[k].clone()) };
             t.put(if let Entity::Arc { c, .. } = e.what { Entity::Arc { c, a, b } } else { Entity::Line { a, b } }, e.help)
         }).collect();
         // the first and every one after a sharp corner keep the distance, the others follow smoothly
         let mut lead = None;
         for i in 0..n {
-            let e = t.ents[row[i].0];
+            let e = t.ents[row[i].0].clone();
             if i == 0 || !smooth[i - 1] {
                 let k = t.bind(led(K::Apart(e.id, made[i]), d.abs(), lead));
                 lead = lead.or(Some(k));
@@ -345,7 +412,7 @@ impl Sketch {
             }
             if !smooth[i] { continue; }
             // Where the way only runs on, a tangent says nothing. A help line to the new corner keeps it right beside the old one.
-            let (f, new) = (t.ents[row[(i + 1) % n].0], pts[(i + 1) % pts.len()]);
+            let (f, new) = (t.ents[row[(i + 1) % n].0].clone(), pts[(i + 1) % pts.len()]);
             match (e.what, f.what) {
                 (Entity::Line { a, b }, Entity::Line { .. }) => {
                     let (far, corner) = if row[i].1 { (b, a) } else { (a, b) };
@@ -368,7 +435,7 @@ impl Sketch {
         // the ends stay level with the old ones
         if !closed {
             for (k, last) in [(0, false), (n - 1, true)] {
-                let e = t.ents[row[k].0];
+                let e = t.ents[row[k].0].clone();
                 let Some([a, b]) = e.what.ends() else { continue };
                 let from = if row[k].1 == last { a } else { b };
                 let h = t.put(Entity::Line { a: from, b: pts[if last { n } else { 0 }] }, true);
@@ -381,7 +448,7 @@ impl Sketch {
     /// Mirror images of things about a line or an axis. They follow the originals. `pts` are the new points.
     pub fn mirror(&mut self, ids: &[EntityId], axis: EntityId) -> Result<Made, Refusal> {
         let mut t = self.clone();
-        let Some((line, [a, b])) = t.entity(axis).and_then(|e| Some((e, t.line_of(&e)?))) else { return Err(say("Pick a line to mirror about.")) };
+        let Some((line, [a, b])) = t.entity(axis).and_then(|e| t.line_of(&e).map(|l| (e, l))) else { return Err(say("Pick a line to mirror about.")) };
         if ids.iter().all(|&i| i == axis) { return Err(say("Pick what to mirror.")); }
         let w = 2.0 * (b.y - a.y).atan2(b.x - a.x);
         let (turn, tol) = (Vec2::new(w.cos(), w.sin()), 1e-7 * t.size());
@@ -400,7 +467,7 @@ impl Sketch {
             q
         });
         for (k, &id) in ids.iter().enumerate() {
-            let Some(e) = t.drawn(id).copied().filter(|_| id != axis && !ids[..k].contains(&id)) else { continue };
+            let Some(e) = t.drawn(id).cloned().filter(|_| id != axis && !ids[..k].contains(&id)) else { continue };
             // a half circle that ends on the mirror line has its image on the other side
             let same = match e.what { Entity::Dot { .. } => false, Entity::Arc { a, b, .. } if a != b => false, _ => e.what.points().all(|p| on(&t, p)) };
             if same { continue; }
@@ -409,9 +476,13 @@ impl Sketch {
                 Entity::Circle { c, r } => Entity::Circle { c: image(&mut t, c), r },
                 Entity::Arc { c, a, b } => Entity::Arc { c: image(&mut t, c), a: image(&mut t, b), b: image(&mut t, a) },
                 Entity::Dot { p } => Entity::Dot { p: image(&mut t, p) },
+                // counter-clockwise in the mirror is the other way round
+                Entity::Ellipse { c, a, b, ends } => Entity::Ellipse { c: image(&mut t, c), a: image(&mut t, a), b: image(&mut t, b), ends: ends.map(|[p, q]| [image(&mut t, q), image(&mut t, p)]) },
+                Entity::Spline(ref s) => Entity::Spline(Arc::new(s.map(|p| image(&mut t, p)))),
                 Entity::Axis(_) => continue,
             };
             let f = t.put(new, e.help);
+            t.dress(f);
             if let Entity::Circle { .. } = e.what { t.hush(K::Equal(id, f)); }
         }
         self.become_copy(t, pts, None)

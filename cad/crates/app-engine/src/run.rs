@@ -2,14 +2,17 @@
 //! later steps may want to know: its sketch, its plane, the shapes it added or took away.
 mod case;
 mod circuit;
+pub mod curve;
+mod norm;
 pub mod project;
 
 use crate::fault::{Do, Fault, Mend, Stop, most, no, sentence};
-use crate::knows::{Caps, Knows, Lines, mark};
+use crate::knows::{Caps, Knows, Lines, Pieces, mark};
 use crate::place::{flat, pos};
 use crate::shape::{Shape, chain, chosen, remember, way};
 use crate::store::{Got, Key, Mix};
-use crate::{Built, Did, Done, Engine, Flat, Is, Order, Plan, Solid, Tool};
+use crate::shown::{Fine, MANY};
+use crate::{Built, Did, Done, Engine, Flat, Glimpse, Is, Order, Plan, Solid, Tool};
 use app_doc::names::{Body as Name, Edge, Face};
 use app_doc::steps::{Array, Blend, Chamfer, Combine, Does, Draft, Extrude, File, Fit, Grid, Head, Hole, Key as Which, Loft, Mirror, Move, Num, Outline, Pattern, Plane, Revolve, Ring, Round, Round3, Shell, Simple, Solid as Lump, Split, Sweep, To};
 use app_doc::tables::{SCREWS, USUAL, screw};
@@ -19,12 +22,12 @@ use kern_math::{Aabb3, Frame, Transform, Vec3};
 use kern_occt::show::{Sits, faced, features, lies, trace};
 use kern_occt::{Body, Occt};
 use kern_script::Kernel;
-use kern_script::kernel::{BoolOp, Chamfer as Bevel, Ctx, EdgeKind, KResult, Path, Profile, Seg2, Seg3};
+use kern_script::kernel::{BoolOp, Chamfer as Bevel, Ctx, EdgeKind, KResult, Path, Profile, Seg2, Seg3, wound};
 use rayon::prelude::*;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
-use std::f64::consts::TAU;
+use std::f64::consts::{PI, TAU};
 use std::sync::atomic::Ordering;
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Instant;
 
 /// A body that an operation gave.
@@ -44,6 +47,7 @@ pub struct Run<'a> {
     flats: BTreeMap<u32, Arc<Flat>>,
     pub planes: BTreeMap<u32, Frame>,
     trails: BTreeMap<u32, Arc<Vec<project::Trail>>>,
+    ways: BTreeMap<u32, Arc<curve::Way>>,
     tools: BTreeMap<u32, Vec<Tool>>,
     knows: HashMap<u32, Arc<Knows>>,
     remarks: Mutex<Vec<Fault>>,
@@ -60,7 +64,7 @@ pub(crate) fn number(n: usize) -> u32 { u32::try_from(n).unwrap_or(u32::MAX) }
 
 impl<'a> Run<'a> {
     pub fn new(eng: &'a Engine, part: &'a Part, how: &'a Order) -> Self {
-        Self { eng, part, how, v: part.values(), bodies: vec![], flats: BTreeMap::new(), planes: BTreeMap::new(), trails: BTreeMap::new(), tools: BTreeMap::new(), knows: HashMap::new(), remarks: Mutex::default(), found: Mutex::default(), did: Did::default(), only_kept: false }
+        Self { eng, part, how, v: part.values(), bodies: vec![], flats: BTreeMap::new(), planes: BTreeMap::new(), trails: BTreeMap::new(), ways: BTreeMap::new(), tools: BTreeMap::new(), knows: HashMap::new(), remarks: Mutex::default(), found: Mutex::default(), did: Did::default(), only_kept: false }
     }
 
     /// `None` when it was stopped.
@@ -116,8 +120,9 @@ impl<'a> Run<'a> {
         if self.only_kept && !self.eng.store.has(key) { return Err(Stop::New); }
         let got = self.eng.store.made(key, || {
             let cx = Ctx::new(f, self.how.cancel.clone());
-            let bodies = work(&cx)?;
-            Ok(Got { bodies, remarks: cx.remarks() })
+            // whatever it says: what was given up did not fail
+            let bodies = work(&cx).map_err(|e| if self.how.cancel.is_cancelled() { kern_script::KernelError::cancelled() } else { e })?;
+            Ok(Got { bodies, remarks: cx.remarks(), nos: None })
         })?;
         for (r, _) in &got.remarks { self.remark(Fault::new(sentence(r))); }
         Ok(got.bodies.into_iter().enumerate().map(|(i, body)| Made { body, key: Mix::new("of").key(key).int(number(i)).done() }).collect())
@@ -157,6 +162,7 @@ impl<'a> Run<'a> {
                 Ok(())
             }
             Does::Plane(p) => self.plane(s, p),
+            Does::Curve(c) => self.curve(s, c),
             Does::Extrude(e) => self.extrude(s, e),
             Does::Revolve(e) => self.revolve(s, e),
             Does::Sweep(e) => self.sweep(s, e),
@@ -179,6 +185,7 @@ impl<'a> Run<'a> {
             Does::File(q) => self.file(s, q),
             Does::Case(c) => self.case(s, c),
             Does::Circuit(q) => self.circuit(s, q),
+            Does::Norm(q) => self.norm(s, q),
         }
     }
 
@@ -221,8 +228,8 @@ impl<'a> Run<'a> {
 
     pub(crate) fn caps(shapes: &[Shape]) -> (Lines, Caps) {
         let mut lines: Vec<(u32, Piece)> = vec![];
-        for (n, p) in shapes.iter().flat_map(Shape::all) { if !lines.iter().any(|l| l == &(*n, *p)) { lines.push((*n, *p)); } }
-        (Arc::new(lines), Arc::new(shapes.iter().map(|s| (s.number(), s.all().map(|p| p.1).collect())).collect()))
+        for (n, p) in shapes.iter().flat_map(Shape::all) { if !lines.iter().any(|l| l.0 == *n && l.1 == *p) { lines.push((*n, p.clone())); } }
+        (Arc::new(lines), Arc::new(shapes.iter().map(|s| (s.number(), s.all().map(|p| p.1.clone()).collect())).collect()))
     }
 
     fn pull(&mut self, s: &Step, frame: &Frame, shapes: &[Shape], (lo, hi): (f64, f64), taper: f64) -> Do<Vec<Made>> {
@@ -293,18 +300,25 @@ impl<'a> Run<'a> {
     }
 
     fn sweep(&mut self, s: &Step, e: &Sweep) -> Do<()> {
-        let flat = self.flat(e.of)?;
-        let shapes = self.shapes(s.id, &flat.plan, &e.shapes)?;
-        let frame = flat.frame;
-        let off = |p: Vec3| frame.to_local(p).z.abs();
+        // a wire needs no sketch, and a sketch that is put there may lie anywhere
+        let there = e.put || e.wire.is_some();
+        let (mut frame, shapes) = if let Some(d) = &e.wire { (Frame::WORLD, vec![self.wire(s.id, d, e.wall.as_ref())?]) } else {
+            let flat = self.flat(e.of)?;
+            (flat.frame, self.shapes(s.id, &flat.plan, &e.shapes)?)
+        };
+        let off = |p: Vec3| if there { 0.0 } else { frame.to_local(p).z.abs() };
+        let bow = if e.edges.is_empty() { self.ways.get(&e.along).cloned() } else { None };
         // lines that were projected onto the part are a way like its edges
         let trails = if e.edges.is_empty() { self.trails.get(&e.along).cloned() } else { None };
-        let path = if e.edges.is_empty() && trails.is_none() {
+        let mut top = Vec3::Z;
+        let path = if let Some(w) = &bow { w.path.clone() } else if e.edges.is_empty() && trails.is_none() {
             let by = self.flat(e.along)?;
+            let z = by.frame.z();
             let up = |p: Point2| by.frame.to_world(Vec3::new(p.x, p.y, 0.0));
-            let all: Vec<Piece> = by.plan.lines.iter().filter(|l| e.lines.is_empty() || e.lines.contains(&l.0)).map(|l| l.1).collect();
+            let all: Vec<Piece> = by.plan.lines.iter().filter(|l| e.lines.is_empty() || e.lines.contains(&l.0)).map(|l| l.1.clone()).collect();
             if all.is_empty() { return no("There is no line to go along"); }
             let Some(row) = chain(&all, |p| off(up(p))) else { return no("The lines it goes along do not form one way") };
+            top = z;
             way(&by.frame, &row)
         } else {
             let mut segs = vec![];
@@ -317,8 +331,8 @@ impl<'a> Run<'a> {
             }
             for (_, p) in trails.iter().flat_map(|t| t.iter()) { segs.push(if let [a, b] = p[..] { Seg3::Line { a, b } } else { Seg3::Spline(p.clone()) }); }
             // Each goes on where the one before ended.
-            let ends = |s: &Seg3| match s { Seg3::Line { a, b } | Seg3::Arc { a, b, .. } => (*a, *b), Seg3::Spline(p) => (p[0], p[p.len() - 1]), Seg3::Helix { frame, .. } => (frame.origin(), frame.origin()) };
-            let turn = |s: Seg3| match s { Seg3::Line { a, b } => Seg3::Line { a: b, b: a }, Seg3::Arc { a, mid, b } => Seg3::Arc { a: b, mid, b: a }, Seg3::Spline(mut p) => { p.reverse(); Seg3::Spline(p) } h => h };
+            let ends = |s: &Seg3| match s { Seg3::Line { a, b } | Seg3::Arc { a, b, .. } => (*a, *b), Seg3::Spline(p) => (p[0], p[p.len() - 1]), Seg3::Nurbs(c) => c.ends(), h @ Seg3::Helix { .. } => { let p = Path { segs: vec![h.clone()] }; (path_end(&p, false).0, path_end(&p, true).0) } };
+            let turn = |s: Seg3| match s { Seg3::Line { a, b } => Seg3::Line { a: b, b: a }, Seg3::Arc { a, mid, b } => Seg3::Arc { a: b, mid, b: a }, Seg3::Spline(mut p) => { p.reverse(); Seg3::Spline(p) } Seg3::Nurbs(c) => Seg3::Nurbs(c.reversed()), h => h };
             let mut row: Vec<Seg3> = vec![];
             let mut at: Option<Vec3> = None;
             while !segs.is_empty() {
@@ -334,18 +348,49 @@ impl<'a> Run<'a> {
             Path { segs: row }
         };
         let (start, dir) = path_end(&path, false);
-        if off(start) > 1e-4 || dir.cross(frame.z()).norm() > 1e-4 { return Err(Fault::new("The way has to begin on the shape and leave it at a right angle").at(start).into()); }
+        if there {
+            let w = curve::Way { path: path.clone(), up: bow.as_ref().map_or(top, |w| w.up), out: bow.as_ref().and_then(|w| w.out) };
+            frame = w.square().ok_or_else(|| Fault::new("The way has no direction where it begins"))?;
+        }
+        let lean = frame.z().angle(dir);
+        let lean = lean.min(PI - lean);
+        // A sketch that goes through the axis of a helix leans as much as the helix climbs.
+        let helix = matches!(path.segs[..], [Seg3::Helix { .. }]);
+        if frame.to_local(start).z.abs() > 1e-4 || lean > if helix { 0.6 } else { 1e-4 } {
+            return Err(Fault::new("The way has to begin on the shape and leave it at a right angle").at(start).fix("Put the shape there", Mend::Put(s.id)).into());
+        }
+        if lean > 1e-4 {
+            let to = if frame.z().dot(dir) < 0.0 { -dir } else { dir };
+            if let Some(t) = frame.z().cross(to).normalized().and_then(|a| Transform::rotation(start, a, frame.z().angle(to))) { frame = Frame::new(t.point(frame.origin()), to, t.direction(frame.x())).unwrap_or(frame); }
+            self.remark(Fault::new(format!("The shape was turned by {:.1}° to stand square to the way", lean.to_degrees())));
+        }
         let (end, out) = path_end(&path, true);
         let f = self.eng.own(s.id, 0);
         let (lines, _) = Self::caps(&shapes);
         self.know(f, Knows::Way { from: frame, lines, to: (end.dist(start) > 1e-6).then(|| Frame::from_z(end, out)).flatten() });
         let mix = path.segs.iter().fold(Mix::new("sweep").frame(&frame).int(f), |m, s| match s {
             Seg3::Line { a, b } => m.text("line").vec(*a).vec(*b), Seg3::Arc { a, mid, b } => m.text("arc").vec(*a).vec(*mid).vec(*b),
-            Seg3::Spline(p) => p.iter().fold(m.text("spline"), |m, p| m.vec(*p)), Seg3::Helix { frame, r, pitch, turns } => m.text("helix").frame(frame).nums([*r, *pitch, *turns]),
+            Seg3::Spline(p) => p.iter().fold(m.text("spline"), |m, p| m.vec(*p)), Seg3::Nurbs(c) => c.poles.iter().fold(m.text("nurbs").int(c.degree as u32), |m, p| m.vec(*p)).nums(c.knots.iter().copied()).nums(c.weights.iter().copied()), Seg3::Helix { frame, r, pitch, turns, grow } => m.text("helix").frame(frame).nums([*r, *pitch, *turns, *grow]),
         });
-        let tools = shapes.par_iter().map(|q| self.one(q.mix(mix.clone()).done(), f, |cx| Occt.sweep(cx, &q.profile(frame), &path))).collect::<Do<Vec<_>>>()?;
+        let tools = shapes.par_iter().map(|q| self.one(q.mix(mix.clone()).done(), f, |cx| Occt.sweep(cx, &q.profile(frame), &path))).collect::<Do<Vec<_>>>().map_err(|x| match (x, &e.wire) {
+            // a wire that is too thick anywhere: how thick it may be
+            (Stop::Fault(f), Some(d)) => { let to = self.num(d).ok().and_then(|d| thinner(&f.why, d, &path)); Stop::Fault(Box::new(match to { Some(v) => f.fix(format!("Use {}", mm(v)), Mend::Set(at(s.id, "d"), v)), None => *f })) }
+            (x, _) => x,
+        })?;
         self.did = Did { frame: Some(frame), shapes, way: Some(path), ..Did::default() };
         self.blend(s, tools, &e.result)
+    }
+
+    /// What a wire or a tube looks like where it is cut through.
+    fn wire(&self, id: u32, d: &Num, wall: Option<&Num>) -> Do<Shape> {
+        let d = self.size(id, "d", d, 2.0)?;
+        let ring = |n: u32, r: f64, left: bool| { let a = Point2::new(r, 0.0); (n, Piece::Arc { a, b: a, c: Point2::ZERO, r, left, full: true }) };
+        let holes = if let Some(t) = wall {
+            let t = self.size(id, "t", t, d / 8.0)?;
+            if t > d / 2.0 - 1e-3 { return Err(Fault::new(format!("A wall of {} leaves no room in a tube of {}", mm(t), mm(d))).fix(format!("Use {}", mm(d / 8.0)), Mend::Set(at(id, "t"), d / 8.0)).into()); }
+            vec![vec![ring(2, d / 2.0 - t, false)]]
+        } else { vec![] };
+        Ok(Shape { outer: vec![ring(1, d / 2.0, true)], holes })
     }
 
     fn loft(&mut self, s: &Step, e: &Loft) -> Do<()> {
@@ -390,9 +435,8 @@ impl<'a> Run<'a> {
         self.blend(s, vec![m], &e.result)
     }
     fn know_pieces(&mut self, f: u32, all: &[Made]) -> Do<()> {
-        let mut v = vec![];
-        for m in all { v.extend(lies(&m.body)?.iter().map(|l| (l.sits, crate::knows::middle(l)))); }
-        self.know(f, Knows::Pieces(Arc::new(v)));
+        let v = all.par_iter().map(|m| Ok(lies(&m.body)?.iter().map(|l| (l.sits, crate::knows::middle(l))).collect())).collect::<Do<Vec<Vec<_>>>>()?;
+        self.know(f, Knows::Pieces(Arc::new(Pieces::new(v.concat()))));
         Ok(())
     }
 
@@ -784,7 +828,15 @@ impl<'a> Run<'a> {
         let turn = self.num(&m.turn)?;
         let (o, d) = self.axis(&m.axis, Vec3::ZERO)?;
         self.did.axes = vec![(o, d)];
-        let t = if turn.abs() > 1e-9 { Transform::rotation(o, d, turn.to_radians()).unwrap_or(Transform::IDENTITY) } else { Transform::IDENTITY };
+        let size = self.num(&m.size)? / 100.0;
+        if size <= 0.0 { return no("The size has to be more than 0 percent"); }
+        let grow = if (size - 1.0).abs() < 1e-12 { Transform::IDENTITY } else {
+            // Together they have one middle, so that they still fit each other afterwards.
+            let (mut at, mut all) = (Vec3::ZERO, 0.0);
+            for i in &which { let k = self.bodies[*i].body.mass()?; let much = if k.volume > 0.0 { k.volume } else { k.area }; at = at + k.center * much; all += much; }
+            Transform::scaling(at / all, size).unwrap_or(Transform::IDENTITY)
+        };
+        let t = if turn.abs() > 1e-9 { grow.then(&Transform::rotation(o, d, turn.to_radians()).unwrap_or(Transform::IDENTITY)) } else { grow };
         let t = t.then(&Transform::translation(Vec3::new(self.num(&m.x)?, self.num(&m.y)?, self.num(&m.z)?)));
         if t == Transform::IDENTITY && !m.copy { return Ok(()); }
         let mut from = 0;
@@ -815,16 +867,54 @@ impl<'a> Run<'a> {
 
     fn file(&mut self, s: &Step, q: &File) -> Do<()> {
         let f = self.eng.own(s.id, 0);
-        let all = self.op(Mix::new("file").text(&q.data).int(f).done(), f, |cx| Occt.read(cx, q.data.as_bytes())).map_err(|e| match e { Stop::Fault(f) => Fault { why: format!("{} cannot be read: {}", q.name, f.why), ..*f }.into(), e => e })?;
-        if all.is_empty() { return no(format!("There is no solid in {}", q.name)); }
+        let key = file_key(self.eng, s.id, &q.data);
+        if self.only_kept && !self.eng.store.has(key) { return Err(Stop::New); }
+        let got = self.eng.store.made(key, || {
+            let cx = Ctx::new(f, self.how.cancel.clone());
+            // Surfaces without a volume are bodies too: they are seen and can be measured, but nothing is cut or joined with them.
+            let all = kern_occt::file::read(&cx, q.data.as_bytes(), &Look { eng: self.eng, how: self.how, step: s.id, fine: OnceLock::new() })?;
+            for (whole, says) in [(true, "cannot be read and are missing"), (false, "are shown without some faces")] {
+                let n = all.lost.iter().filter(|l| l.faces.is_none() == whole).count();
+                if n > 0 { cx.remark(format!("{n} of the shapes in the STEP file {}", if n == 1 { says.replacen("are ", "is ", 1) } else { says.into() }), "write the file again, as AP214 or AP242"); }
+            }
+            let (nos, bodies) = all.pieces.into_iter().map(|p| (number(p.nth), p.body)).unzip();
+            Ok(Got { bodies, remarks: cx.remarks(), nos: Some(nos) })
+        }).map_err(|e| match Stop::from(e) { Stop::Fault(f) => Fault { why: format!("{} cannot be read: {}", q.name, f.why), ..*f }.into(), e => e })?;
+        self.how.tell(0, 0);
+        for (r, _) in &got.remarks { self.remark(Fault::new(sentence(r))); }
+        let nos = got.nos.unwrap_or_default();
+        let all: Vec<Made> = got.bodies.into_iter().zip(&nos).map(|(body, i)| Made { body, key: Mix::new("of").key(key).int(*i).done() }).collect();
+        if all.is_empty() { return no(format!("There is no shape in {}", q.name)); }
         self.know_pieces(f, &all)?;
         self.tools.insert(s.id, all.iter().map(|t| Tool { body: t.body.clone(), key: t.key, how: Blend::New }).collect());
-        self.settle(s.id, vec![], all)
+        // Each is called after its place in the file, also where one before it could not be read: its name and colour go by that.
+        let new = all.into_par_iter().zip(&nos).map(|(m, i)| self.solid(Name { step: s.id, piece: *i }, m)).collect::<Do<Vec<Solid>>>()?;
+        self.bodies.extend(new);
+        Ok(())
+    }
+}
+
+/// What a file that was read is found by.
+pub(crate) fn file_key(eng: &Engine, step: u32, data: &Arc<String>) -> Key { Mix::new("file").key(eng.text(data)).int(eng.own(step, 0)).done() }
+
+/// Shows the bodies of a large file as soon as they are there. They are made ready for the stage right where they were read, so that
+/// no core waits for the last one.
+struct Look<'a> { eng: &'a Engine, how: &'a Order, step: u32, fine: OnceLock<Fine> }
+impl kern_occt::file::Eyes for Look<'_> {
+    fn heard(&self, done: usize, of: usize) { self.how.tell(done, of); }
+    fn begins(&self, reach: Aabb3, faces: usize) {
+        let Some(eyes) = self.how.eyes.as_ref().filter(|_| faces > MANY && !reach.is_empty()) else { return };
+        let size = reach.size();
+        if self.fine.set(self.eng.fine(size.x.max(size.y).max(size.z).max(1.0), faces)).is_ok() { eyes(Glimpse::All(reach)); }
+    }
+    fn ready(&self, body: &Body, places: &[(usize, Transform)]) {
+        let (Some(eyes), Some(fine)) = (&self.how.eyes, self.fine.get()) else { return };
+        if let Ok(seen) = self.eng.seen_of(body, *fine) { eyes(Glimpse::Body(seen, places.iter().map(|(nth, t)| (Name { step: self.step, piece: number(*nth) }, *t)).collect())); }
     }
 }
 
 /// Where a way begins or ends, and its direction there.
-fn path_end(p: &Path, last: bool) -> (Vec3, Vec3) {
+pub(crate) fn path_end(p: &Path, last: bool) -> (Vec3, Vec3) {
     let Some(s) = (if last { p.segs.last() } else { p.segs.first() }) else { return (Vec3::ZERO, Vec3::Z) };
     let dir = |a: Vec3, b: Vec3| (b - a).normalized().unwrap_or(Vec3::Z);
     match s {
@@ -838,7 +928,8 @@ fn path_end(p: &Path, last: bool) -> (Vec3, Vec3) {
             (p, n.cross(p - c).normalized().unwrap_or(Vec3::Z))
         }
         Seg3::Spline(p) => if last { (p[p.len() - 1], dir(p[p.len() - 2], p[p.len() - 1])) } else { (p[0], dir(p[0], p[1])) },
-        Seg3::Helix { frame, .. } => (frame.origin(), frame.z()),
+        Seg3::Nurbs(c) => { let (a, b) = c.ends(); if last { (b, dir(c.reversed().ahead(), b)) } else { (a, dir(a, c.ahead())) } }
+        Seg3::Helix { frame, r, pitch, turns, grow } => { let w = wound(*r, *pitch, *grow, if last { TAU * turns } else { 0.0 }); (frame.to_world(w[0]), frame.dir_to_world(w[1]).normalized().unwrap_or(Vec3::Z)) }
     }
 }
 
@@ -857,4 +948,15 @@ mod tests {
 
     #[test]
     fn sizes_are_written_short() { assert_eq!((mm(5.0), mm(5.25)), ("5 mm".into(), "5.25 mm".into())); }
+}
+
+/// The thickest wire that stays clear of itself, a little thinner than it could just be, by what the kernel said about one of `d`.
+fn thinner(why: &str, d: f64, path: &Path) -> Option<f64> {
+    let after = |w: &str| why.split_once(w)?.1.split_whitespace().next()?.trim_end_matches([',', '.']).parse::<f64>().ok();
+    let most = if let Some(have) = after("the shape is ") { d * after("the pitch is ").or_else(|| after("the turns are "))? / have }
+        else if let (true, [Seg3::Helix { r, turns, grow, .. }]) = (why.contains("the axis of the helix"), &path.segs[..]) { 2.0 * r.min(r + grow * turns) }
+        else { 2.0 * after("with radius ")? };
+    let v = most * 0.95;
+    let step = if v > 1.0 { 10.0 } else { 100.0 };
+    Some((v * step + 1e-6).floor() / step).filter(|v| *v > 0.0 && *v < d)
 }

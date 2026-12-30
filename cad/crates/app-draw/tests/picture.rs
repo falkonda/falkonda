@@ -172,3 +172,76 @@ fn boxes_letters_and_the_stage() {
         assert!(c.iter().all(|v| *v > 90) && c[0].abs_diff(c[2]) < 24, "bare metal: {c:?}");
     }
 }
+
+/// A field of `n` by `n` washers, each made anew or all the same one in other places.
+fn field(n: u32, same: bool) -> Scene {
+    let mut s = Scene::default();
+    let one = washer(4.0, 1.8, 2.0, 41);
+    for k in 0..n * n {
+        let t = kern_math::Transform::rotation(Point3::ZERO, Vec3::Z, k as f64).unwrap().then(&kern_math::Transform::translation(Vec3::new((k % n) as f64 * 10.0, (k / n) as f64 * 10.0, 0.0)));
+        let m = one.moved(&t);
+        let m = if same { m } else { Mesh::new(m.v.clone(), m.tri.clone(), m.faces, m.edges.clone()) };
+        s.items.push(Item::new(Arc::new(m)));
+    }
+    s.items[1].faces.set([(0, [0.9, 0.1, 0.1, 1.0])], true);
+    s.items[1].edges.set([(0, [0.1, 0.1, 0.9, 1.0])], true);
+    s.cam = s.cam.fit(s.bounds(), 640.0, 480.0, [0.0; 4], 1.28);
+    s
+}
+fn stage_of(d: &mut Draw, st: &mut Studio, scene: &Scene) -> Vec<u8> {
+    let (s, mut q) = (Size { w: 640, h: 480 }, vec![]);
+    Brush::new(&mut q, st, 1.0).stage(rect(0.0, 0.0, 640.0, 480.0), 0.0);
+    d.picture(s, &q, &mut st.atlas, Behind::Scene(scene, s, true)).unwrap()
+}
+fn far(a: &[u8], b: &[u8]) -> usize { a.chunks(4).zip(b.chunks(4)).filter(|(a, b)| (0..3).any(|k| a[k].abs_diff(b[k]) > 24)).count() }
+
+/// Equal parts are on the card once, and look as if each were there by itself.
+#[test]
+fn equal_parts_take_room_once() {
+    let Some(mut d) = card() else { return };
+    let mut st = studio();
+    let apart = stage_of(&mut d, &mut st, &field(14, false));
+    let much = d.held();
+    d.forget(&Default::default());
+    assert!(d.held() <= 2 << 20, "what is not needed goes, up to a block");
+    let same = stage_of(&mut d, &mut st, &field(14, true));
+    keep("field-apart", Size { w: 640, h: 480 }, &apart);
+    keep("field-same", Size { w: 640, h: 480 }, &same);
+    assert!(far(&apart, &same) < 60, "{} spots differ", far(&apart, &same));
+    // a few large pages, not a page for each part
+    assert!(d.held() <= 3 << 20 && much <= 8 << 20, "{} and {much}", d.held());
+}
+
+/// A card without room for everything ends in a simpler picture, never in the end of the program, and everything comes
+/// back as soon as there is room again.
+#[test]
+fn a_full_card_draws_what_fits() {
+    let Some(d) = card() else { return };
+    let mut st = studio();
+    let Draw { gpu, .. } = d;
+    let mut d = Draw::new(gpu.at_most(6 << 20), wgpu::TextureFormat::Rgba8Unorm);
+    let small = field(6, false);
+    let good = stage_of(&mut d, &mut st, &small);
+    assert_eq!(d.short(), 0);
+    let full = stage_of(&mut d, &mut st, &field(40, false));
+    keep("full", Size { w: 640, h: 480 }, &full);
+    assert!(d.short() > 100, "{} things are drawn simpler", d.short());
+    assert!(d.held() <= 6 << 20);
+    let empty = stage_of(&mut d, &mut st, &Scene { cam: field(40, false).cam, ..Scene::default() });
+    assert!(far(&full, &empty) > 60_000, "every part shows, if only as a block: {}", far(&full, &empty));
+    d.forget(&small.items.iter().map(|i| i.mesh.kin.0).collect());
+    let again = stage_of(&mut d, &mut st, &small);
+    assert_eq!((d.short(), far(&good, &again)), (0, 0));
+}
+
+/// The card itself says that it is full: that is an answer, not a crash. A card made of software promises everything; `prlimit --as=8000000000` helps.
+#[test]
+fn more_than_there_is_can_be_asked_for() {
+    let Some(d) = card() else { return };
+    let much = wgpu::BufferDescriptor { label: None, size: d.gpu.device.limits().max_buffer_size & !3, usage: wgpu::BufferUsages::COPY_DST, mapped_at_creation: false };
+    let all: Vec<_> = (0..4096).map_while(|_| d.gpu.buffer(&much)).collect();
+    if all.len() == 4096 { eprintln!("not checked: this card promises more than there is"); return; }
+    assert!(!d.gpu.was_full(), "whoever asks this way is told at once");
+    let _ = d.gpu.device.create_buffer(&much);
+    assert!(d.gpu.was_full() && !d.gpu.was_full() && !d.gpu.lost());
+}

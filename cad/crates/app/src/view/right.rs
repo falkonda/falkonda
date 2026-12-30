@@ -6,13 +6,13 @@ use crate::kit::*;
 use crate::num::{How, N, doc};
 use crate::table;
 use crate::theme::*;
-use crate::work::{Sel, Work, swatch, swatch_of};
+use crate::work::{Sel, Work, swatch};
 use app_doc::names::{self, Edge, Face};
 use app_doc::steps::*;
-use app_doc::tables::{MATERIALS, material};
+use app_doc::tables::material;
 use app_doc::{At, Step};
 use app_engine::Is;
-use app_ui::geom::Color;
+
 use app_ui::el::{Cursor, Put, Side, To, col, icon, rich, row, span, text};
 
 /// The number that says most about what is in hand: digits on the keyboard go there.
@@ -28,10 +28,13 @@ pub fn panel(v: &mut V<'_>) -> El {
     let (a, t) = (v.a, v.t);
     let Some(w) = a.work() else { return row() };
     if let Some(s) = &w.sketch { return crate::sketch::panel::right(v, w, s); }
+    if let Some(e) = crate::norms::sheet(v) { return e; }
     if w.tool.is_some() { return super::tool::card(v, w); }
     if a.page().is_some() { return super::picture::right(v, w); }
     if a.paper().is_some() { return super::paper::right(v); }
+    if let Some(e) = crate::stock::sheet(v) { return e; }
     if a.test().is_some() { return super::trial::right(v); }
+    if let Some(e) = crate::wear::sheet(v) { return e; }
     if let Some(q) = &w.asm { return crate::asm::right::panel(v, w, q); }
     let (list, foot): (Vec<El>, Option<El>) = match &w.sel[..] {
         [] if w.part.steps.is_empty() => (empty(t, w), None),
@@ -79,34 +82,34 @@ fn empty(t: T, w: &Work) -> Vec<El> {
 /// Mass and size of what shows, or of one body.
 fn body_facts(t: T, w: &Work, b: Option<names::Body>) -> Vec<El> {
     let s = b.and_then(|b| w.shown.iter().find(|s| s.solid.id == b));
+    let mm = |x: f64| fmt(x, if x.abs() < 10.0 { 2 } else { 1 });
+    let size = |size3: kern_math::Vec3| kv(t, "Size", value(t, format!("{} × {} × {}", mm(size3.x), mm(size3.y), mm(size3.z))));
+    if w.asm.is_none() && !crate::work::light(s.map_or(&w.shown[..], std::slice::from_ref)) {
+        return vec![kv(t, "Mass", value(t, "is worked out …")), size(s.map_or_else(|| w.bounds().size(), |s| s.seen.mesh.bounds.size()))];
+    }
     let (mass, size3) = match (b, s) {
         (Some(b), Some(s)) => (s.solid.body.mass().ok().map(|m| (m.volume, material(w.part.material_of(b)).grams(m.volume), m.center)), s.seen.mesh.bounds.size()),
         _ => (w.mass(), w.bounds().size()),
     };
     let Some((vol, g, c)) = mass else { return vec![] };
-    let mm = |x: f64| fmt(x, if x.abs() < 10.0 { 2 } else { 1 });
-    let mut l = vec![kv(t, "Mass", value(t, grams(g))), kv(t, "Size", value(t, format!("{} × {} × {}", mm(size3.x), mm(size3.y), mm(size3.z)))), kv(t, "Volume", value(t, if vol < 1000.0 { format!("{} mm³", wide(vol)) } else { format!("{} cm³", wide(vol / 1000.0)) }))];
+    let mut l = vec![kv(t, "Mass", value(t, grams(g))), size(size3), kv(t, "Volume", value(t, if vol < 1000.0 { format!("{} mm³", wide(vol)) } else { format!("{} cm³", wide(vol / 1000.0)) }))];
     if b.is_none() {
         l.push(kv(t, "Centre of mass", row().gap(2.0).margin(0.0, -5.0, 0.0, 0.0).kid(value(t, format!("{}, {}, {}", fmt(c.x, 1), fmt(c.y, 1), fmt(c.z, 1)))).kid(ib_small(t, if w.heart { "eye" } else { "eyeoff" }, false, act(|a| if let Some(w) = a.work_mut() { w.heart = !w.heart; w.moved = true; })).tip(if w.heart { "Hide it" } else { "Show it on the part" }, "", ""))));
     }
     l
 }
 fn material_row(t: T, key: &'static str, m: &str, b: Option<names::Body>) -> El {
-    row().min_h(36.0).gap(8.0).justify(Put::Between).kid(line("Material", body(), t.ink2)).kid(select(t, key, Some(swatch(m)), material(m).name, 30.0, move |a, k| a.material_menu(k, b)).max_w(196.0))
+    row().min_h(36.0).gap(8.0).justify(Put::Between).kid(line("Material", body(), t.ink2)).kid(select(t, key, Some(swatch(m)), material(m).name, 30.0, move |a, _| a.open_stock(b)).max_w(196.0))
 }
 
 /// Colours a body can have instead of the one of its material.
 pub const COLORS: [(&str, &str); 10] = [("White", "#f2f2f0"), ("Grey", "#8b9097"), ("Black", "#26282c"), ("Red", "#c8372d"), ("Orange", "#e07b28"), ("Yellow", "#e5bd35"), ("Green", "#3f9b57"), ("Teal", "#2f97a0"), ("Blue", "#2f67c4"), ("Violet", "#7a58b8")];
-pub fn color_name(c: &str) -> String { if c.is_empty() { "As the material".into() } else { COLORS.iter().find(|k| k.1 == c).map_or_else(|| c.to_uppercase(), |k| k.0.into()) } }
-fn color_row(t: T, w: &Work, b: names::Body) -> El {
-    row().min_h(36.0).gap(8.0).justify(Put::Between).kid(line("Colour", body(), t.ink2)).kid(select(t, "color-body", Some(swatch_of(&w.part, b)), &color_name(&w.part.look(b).color), 30.0, move |a, k| a.color_menu(k, b)).max_w(196.0))
-}
+
 
 fn part(v: &mut V<'_>, w: &Work) -> Vec<El> {
     let t = v.t;
     // a single body is not in a list of its own where it could be picked
-    let only = if let [s] = &w.shown[..] { Some(s.solid.id) } else { None };
-    let mut l = vec![title(t, None, &w.part.name, None), section(t, true).kid(material_row(t, "material", &w.part.material, None)).maybe(only.map(|b| color_row(t, w, b))).kids(body_facts(t, w, None))];
+    let mut l = vec![title(t, None, &w.part.name, None), section(t, true).kid(material_row(t, "material", &w.part.material, None)).maybe(crate::wear::line_now(v)).kids(body_facts(t, w, None))];
     if !w.part.variants.is_empty() {
         let now = w.part.variant;
         let names: Vec<(usize, String)> = w.part.variants.iter().enumerate().map(|(i, q)| (i, q.name.clone())).collect();
@@ -150,7 +153,7 @@ fn checks(t: T, w: &Work) -> El {
     let Some(c) = &w.checks else { return e };
     if let Some(ok) = c.closed { e = e.kid(check(t, if ok { Mood::Good } else { Mood::Bad }, if ok { "Closed solid, no gaps" } else { "The skin has gaps" }, None)); }
     if let Some((wall, ..)) = &c.thin {
-        let least = if material(&w.part.material).plastic { 0.8 } else { 1.0 };
+        let least = if material(&w.part.material).plastic() { 0.8 } else { 1.0 };
         e = e.kid(check(t, if *wall < least { Mood::Warn } else { Mood::Good }, format!("Thinnest wall {} mm", fmt(*wall, 2)), Some(link(t, "Show", act(|a| a.show_thin())))));
     }
     e
@@ -174,6 +177,7 @@ fn face(v: &mut V<'_>, w: &Work, f: &Face) -> Vec<El> {
     let moved = about::drive(w, f).map(|d| drive(v, w, &d.say, &d.n));
     let mut e = section(t, moved.is_none());
     for (k, s) in crate::measure::alone(w, &Sel::Face(*f)) { e = e.kid(kv(t, k, value(t, s))); }
+    e = e.maybe(crate::wear::line_now(v));
     l.extend(moved);
     l.push(e);
     let mut e = list(t);
@@ -278,7 +282,7 @@ fn several(v: &mut V<'_>, w: &Work) -> Vec<El> {
         let p2 = p.clone();
         e = e.kid(row().id(("picked", i)).min_h(30.0).gap(8.0).kid(line(up(&about::name(w, &p.what)), body(), t.ink).grow(1.0)).kid(ib_small(t, "close", false, act(move |a| a.pick_at(Some(p2.clone()), true))).tip("Take it out", "", "")));
     }
-    l.push(e);
+    l.push(e.maybe(crate::wear::line_now(v)));
     if let [a, b] = &w.sel[..] && let Some(r) = crate::measure::between(w, a, b) {
         let mut e = section(t, false).kid(row().min_h(36.0).gap(10.0).justify(Put::Between).kid(line(up(&r.say), mid(), t.ink)).kid(text(if r.unit == "°" { format!("{}°", fmt(r.value, 3)) } else { format!("{} {}", fmt(r.value, 3), r.unit) }, size(20.0).weight(600).even()).ink(t.ink)));
         for (k, s) in r.rows { e = e.kid(kv(t, k, value(t, s))); }
@@ -302,7 +306,7 @@ fn body_panel(v: &mut V<'_>, w: &Work, b: names::Body) -> Vec<El> {
     let mut e = list(t);
     if w.shown.len() > 1 { e = e.kid(does(t, "combine", "Join it with another")); }
     e = e.kid(does(t, "move", "Move or turn it")).kid(action(t, if hide { "eye" } else { "eyeoff" }, if hide { "Show it" } else { "Hide it" }, "V", act(move |a| a.show_body(b)))).kid(action(t, "text", "Rename it", "F2", act(move |a| a.rename(Named::Body(b)))));
-    vec![title(t, None, &w.body_name(b), made(t, w.part.step(b.step).map(|s| &**s))), section(t, true).kid(material_row(t, "material-body", w.part.material_of(b), Some(b))).kid(color_row(t, w, b)).kids(body_facts(t, w, Some(b))), e]
+    vec![title(t, None, &w.body_name(b), made(t, w.part.step(b.step).map(|s| &**s))), section(t, true).kid(material_row(t, "material-body", w.part.material_of(b), Some(b))).maybe(crate::wear::line_now(v)).kids(body_facts(t, w, Some(b))), e]
 }
 
 fn plane(t: T, w: &Work, o: &On) -> Vec<El> {
@@ -317,23 +321,6 @@ fn shape(t: T, w: &Work, id: u32, closed: bool) -> Vec<El> {
 }
 
 impl App {
-    pub fn material_menu(&mut self, k: u64, b: Option<names::Body>) {
-        let Some(w) = self.work() else { return };
-        let now = b.map_or(w.part.material.clone(), |b| w.part.material_of(b).to_string());
-        let l = MATERIALS.iter().map(|m| { let id = m.id; entry(None, m.name, act(move |a| a.set_material(b, id))).swatch(swatch(id)).hint(format!("{} g/cm³, yields at {} MPa", fmt(m.density, 2), fmt(m.yields, 0))).on(now == id) }).collect();
-        self.open_menu(To::Key(k), Side::BelowEnd, l);
-    }
-    pub fn color_menu(&mut self, k: u64, b: names::Body) {
-        let Some(w) = self.work() else { return };
-        let now = w.part.look(b).color;
-        let of = |c: &str| { let c = c.to_string(); act(move |a: &mut App| a.set_color(b, &c)) };
-        let mut l = vec![entry(None, color_name(""), of("")).swatch(swatch(w.part.material_of(b))).on(now.is_empty())];
-        // one that came with a file is not lost by looking at the others
-        if !now.is_empty() && !COLORS.iter().any(|c| c.1 == now) { l.push(entry(None, color_name(&now), of(&now)).swatch(swatch_of(&w.part, b)).on(true)); }
-        l.push(divider());
-        l.extend(COLORS.iter().map(|(n, c)| { let look = app_doc::BodyLook { color: (*c).into(), ..Default::default() }; let q = look.rgb().unwrap_or_default().map(|v| f32::from(v) / 255.0); entry(None, *n, of(c)).swatch(Color([q[0], q[1], q[2], 1.0])).on(now == *c) }));
-        self.open_menu(To::Key(k), Side::BelowEnd, l);
-    }
     /// The sizes of the part to choose from.
     pub fn variants_menu(&mut self, k: u64) {
         let Some(w) = self.work() else { return };

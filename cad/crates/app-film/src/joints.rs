@@ -123,7 +123,7 @@ impl Joints {
     }
 }
 
-fn fine(b: &Body) -> Result<Fine, String> { let s = b.bounds().map_err(|e| e.message)?.size().norm(); Ok(Fine { chord: (s / 4000.0).clamp(0.002, 0.2), turn: 0.1 }) }
+fn fine(b: &Body) -> Result<Fine, String> { let s = b.bounds().map_err(|e| e.message)?.size().norm(); Ok(Fine { chord: (s / 4000.0).clamp(0.002, 0.2), turn: 0.1, small: 0.0 }) }
 fn seen(g: &Given, built: &Built) -> Result<Vec<Shown>, String> {
     built.get(&g.id).ok_or_else(|| format!("{} was not built", called(g)))?.iter().map(|b| show(b, fine(b)?).map_err(|e| e.message)).collect()
 }

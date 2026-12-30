@@ -1,6 +1,7 @@
 //! What is chosen for a picture of a part: light, surfaces, ground, lens and size. Kept in the project, so that the same
 //! picture can be made again after the part has changed.
 use crate::names::{Body, Face};
+use crate::tree::{Node, Read, Save, bad};
 use crate::{choice, record};
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -72,6 +73,50 @@ record! {
     pub struct Coat { pub skin: Skin = Skin::Raw, pub tint: Tint = Tint::Orange }
 }
 impl From<Skin> for Coat { fn from(skin: Skin) -> Self { Self { skin, ..Self::default() } } }
+impl Coat {
+    /// Its colour on a screen, how much of a metal it is, and how rough: what the renderer makes of it, for the stage, for files and for the
+    /// dot beside its name. A test of `app-picture` holds both together.
+    pub fn seen(self) -> ([u8; 3], f32, f32) {
+        let of = |l: [u32; 8]| { let n = l[Tint::ALL.iter().position(|t| *t == self.tint).unwrap_or(0)]; [(n >> 16) as u8, (n >> 8) as u8, n as u8] };
+        let paint = || of([0xe7e7e5, 0x86898b, 0x242427, 0xbf2924, 0xea731d, 0xe7bc21, 0x2f8e59, 0x2452b1]);
+        match self.skin {
+            Skin::Raw | Skin::Brushed => ([0xed, 0xee, 0xef], 1.0, 0.27), Skin::Blasted => ([0xdd, 0xdd, 0xdf], 1.0, 0.42), Skin::Polished => ([0xed, 0xee, 0xef], 1.0, 0.04),
+            Skin::Black => ([0x22, 0x22, 0x24], 1.0, 0.38), Skin::Blue => ([0x1f, 0x52, 0xad], 1.0, 0.38), Skin::Orange => ([0xe7, 0x73, 0x1d], 1.0, 0.38), Skin::Natural => ([0xd4, 0xd5, 0xd6], 1.0, 0.38),
+            Skin::Steel => ([0xc5, 0xc7, 0xc8], 1.0, 0.28), Skin::Oxide => ([0x2f, 0x30, 0x32], 0.6, 0.36), Skin::Brass => ([0xf2, 0xd6, 0x97], 1.0, 0.20), Skin::Copper => ([0xf7, 0xc0, 0xa6], 1.0, 0.20),
+            Skin::Bronze => ([0xdb, 0xb8, 0x8e], 1.0, 0.30), Skin::Titanium => ([0xc2, 0xbc, 0xb5], 1.0, 0.33), Skin::Gold => ([0xff, 0xe3, 0x9e], 1.0, 0.12), Skin::Chrome => ([0xd3, 0xd8, 0xda], 1.0, 0.03),
+            Skin::Zinc => ([0xce, 0xd1, 0xd6], 1.0, 0.34), Skin::Iron => ([0x73, 0x73, 0x74], 0.85, 0.55), Skin::Rubber => ([0x28, 0x28, 0x29], 0.0, 0.62), Skin::Glass => ([0xfd, 0xfe, 0xfe], 0.0, 0.0), Skin::Frosted => ([0xfd, 0xfe, 0xfe], 0.0, 0.32),
+            Skin::Oak => ([0xb1, 0x8e, 0x65], 0.0, 0.42), Skin::Walnut => ([0x5f, 0x45, 0x31], 0.0, 0.38), Skin::Carbon => ([0x3a, 0x3a, 0x3d], 0.85, 0.30),
+            Skin::Leather => (of([0xcec8bc, 0x6a6c6e, 0x1b1b1d, 0x981e1b, 0x7c4a2b, 0xb89518, 0x237045, 0x1b408c]), 0.0, 0.46), Skin::Fabric => (of([0xc5c5c3, 0x727476, 0x1d1d1f, 0xa3211d, 0xc76117, 0xc5a01a, 0x26784b, 0x1d4597]), 0.0, 0.90),
+            Skin::Clear => (of([0xfcfdfd, 0xcbcdce, 0x6f6f73, 0xef6159, 0xf9ad4b, 0xfae765, 0x76dfa6, 0x69a6f1]), 0.0, 0.0),
+            Skin::Matte => (paint(), 0.0, 0.45), Skin::Glossy => (paint(), 0.0, 0.08), Skin::Printed => (paint(), 0.0, 0.38), Skin::Paint => (paint(), 0.0, 0.40), Skin::Powder => (paint(), 0.0, 0.42),
+        }
+    }
+}
+
+/// `#rrggbb` as red, green, blue. None if it cannot be read.
+pub fn rgb(c: &str) -> Option<[u8; 3]> {
+    let n = u32::from_str_radix(c.strip_prefix('#').filter(|h| h.len() == 6 && h.bytes().all(|b| b.is_ascii_hexdigit()))?, 16).ok()?;
+    Some([(n >> 16) as u8, (n >> 8) as u8, n as u8])
+}
+pub fn hex([r, g, b]: [u8; 3]) -> String { format!("#{r:02x}{g:02x}{b:02x}") }
+
+/// The appearance of a face, a body or a component, whatever it is made of. The same on the stage, in a picture and in a file for others.
+/// What is said of a face counts before what is said of its body, and that before what is said of the component.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Wear { /** Painted in a colour. */ Paint([u8; 3]), Coat(Coat) }
+impl Wear {
+    /// Its colour on a screen.
+    pub fn rgb(self) -> [u8; 3] { match self { Wear::Paint(c) => c, Wear::Coat(c) => c.seen().0 } }
+    /// One looks through it.
+    pub fn clear(self) -> bool { matches!(self, Wear::Coat(Coat { skin: Skin::Glass | Skin::Frosted | Skin::Clear, .. })) }
+    /// What stands in two fields: a surface, or else a colour.
+    pub(crate) fn of(coat: Option<Coat>, color: &str) -> Option<Self> { coat.map(Wear::Coat).or_else(|| rgb(color).map(Wear::Paint)) }
+    pub(crate) fn split(w: Option<Self>) -> (Option<Coat>, String) { match w { Some(Wear::Coat(c)) => (Some(c), String::new()), Some(Wear::Paint(c)) => (None, hex(c)), None => (None, String::new()) } }
+}
+impl Save for Wear {
+    fn save(&self) -> Node { match self { Wear::Paint(c) => Node::Text(hex(*c)), Wear::Coat(c) => c.save() } }
+    fn load(n: &Node) -> Read<Self> { if let Ok(s) = n.str() { return rgb(s).map_or_else(|| bad(format!("{s} is not a colour")), |c| Ok(Wear::Paint(c))); } Coat::load(n).map(Wear::Coat) }
+}
 
 record! {
     /// From where the picture is taken: turned and tilted in radians, half the height of what is seen, and what is in the middle.
@@ -189,6 +234,8 @@ impl Pic {
     }
     /// What is chosen for a body. Nothing: it looks as it is. `own` says that it has a colour or a material of its own.
     pub fn on(&self, b: &Body, own: bool) -> Option<Coat> { self.bodies.get(b).copied().or(self.coat.filter(|_| !(own && self.keep))) }
+    /// The surface of everything lies over what each thing looks like by itself.
+    pub fn covers(&self) -> bool { self.coat.is_some() && !self.keep }
     fn coats(&self) -> impl Iterator<Item = &Coat> { self.coat.iter().chain(self.bodies.values()).chain(self.faces.values()) }
     /// Width and height in points.
     pub fn points(&self) -> (u32, u32) {

@@ -15,20 +15,20 @@ use app_ui::el::{Cursor, Put, col, icon, row, text};
 pub struct Told { pub of: u32, pub row: Option<usize>, pub only: Option<Body>, pub name: String, pub material: String, pub count: usize, /** Of one, in grams. */ pub grams: Option<f64> }
 
 /// One body of a part that stands in the assembly. Copies of a part have the same `of` and `row`.
-pub struct Placed { pub comp: CompId, pub of: u32, pub row: Option<usize>, /** Its own among all, for other programs. */ pub name: String, pub material: String, pub color: Option<[u8; 3]>, pub place: kern_math::Transform, /** As its part has it, not yet moved to the place. */ pub body: kern_occt::Body }
+pub struct Placed { pub comp: CompId, pub of: u32, pub row: Option<usize>, /** Its own among all, for other programs. */ pub name: String, pub material: String, pub color: Option<[u8; 3]>, /** Faces that look different, and how many there are. */ pub faces: Vec<(usize, [u8; 3])>, pub count: usize, pub place: kern_math::Transform, /** As its part has it, not yet moved to the place. */ pub body: kern_occt::Body }
 
 impl Asm {
     pub fn placed(&self) -> Vec<Placed> {
         let mut names = std::collections::HashSet::new();
         self.pieces.iter().filter(|p| !p.is().hide && !self.doc.hidden(p.comp)).map(|p| {
             let (f, c) = (p.is(), self.doc.comp(p.comp));
-            let color = u32::from_str_radix(c.color.trim_start_matches('#'), 16).ok().filter(|_| c.color.len() == 7).map(|c| [(c >> 16) as u8, (c >> 8) as u8, c as u8]).or(f.color);
+            let color = self.worn(p).0.map(app_doc::Wear::rgb);
             let own = self.name(p.comp);
             let base = if p.form.len() == 1 || c.only.is_some() { own } else if f.name.is_empty() { format!("{own}, body {}", p.body + 1) } else { format!("{own}, {}", f.name) };
             // names that are alike would become one thing in other programs
             let name = (1..).map(|i| if i == 1 { base.clone() } else { format!("{base} {i}") }).find(|n| names.insert(n.clone())).unwrap_or_default();
             let (of, row) = match c.of { Of::Part(i) => (i, c.row), _ => (0, None) };
-            Placed { comp: p.comp, of, row, name, material: f.material.clone(), color, place: p.local.then(&self.doc.mech.world(p.comp).transform()), body: f.shown.solid.body.clone() }
+            Placed { comp: p.comp, of, row, name, material: f.material.clone(), color, faces: crate::export::painted(&f.faces), count: f.shown.solid.faces.len(), place: p.local.then(&self.doc.mech.world(p.comp).transform()), body: f.shown.solid.body.clone() }
         }).collect()
     }
 }
@@ -48,10 +48,10 @@ impl App {
             let w = self.works.iter().find(|w| w.id == l.of)?;
             let shape = self.shapes.done.get(&(l.of, l.row));
             let own: Vec<&super::Form> = shape.map_or(vec![], |s| s.forms.iter().filter(|f| l.only.is_none_or(|o| o == f.shown.solid.id)).collect());
-            let mut kinds: Vec<&str> = own.iter().map(|f| f.material.as_str()).collect();
+            let mut kinds: Vec<String> = own.iter().map(|f| material(&f.material).finished(f.wear)).collect();
             kinds.sort_unstable();
             kinds.dedup();
-            let kind = match kinds[..] { [] => material(&w.part.material).name.to_string(), [one] => material(one).name.into(), _ => "Several".into() };
+            let kind = match &kinds[..] { [] => material(&w.part.material).name.to_string(), [one] => one.clone(), _ => "Several".into() };
             let size = l.row.and_then(|r| w.part.variants.get(r)).map_or(String::new(), |v| format!(", {}", v.name));
             let name = l.only.map_or_else(|| w.part.name.clone(), |o| { let n = w.body_name(o); if l.count > 1 { app_film::same::one_of_many(&n).into() } else { plain_name(&n).to_string() } });
             Some(Told { of: l.of, row: l.row, only: l.only, name: format!("{name}{size}"), material: kind, count: l.count, grams: shape.map(|_| own.iter().map(|f| f.grams).sum()) })

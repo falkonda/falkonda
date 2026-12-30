@@ -102,11 +102,11 @@ fn rests(at: &[Vec3], tri: &[[u32; 3]], face: &[u32], sits: &[Option<(Vec3, Vec3
 }
 
 /// A body that goes out.
-struct Goes { name: String, material: String, color: Option<[u8; 3]>, body: kern_occt::Body, /** Where it still has to be moved to. */ place: Option<kern_math::Transform> }
+struct Goes { name: String, material: String, color: Option<[u8; 3]>, /** Faces that look different, and how many there are. */ faces: Vec<(usize, [u8; 3])>, count: usize, body: kern_occt::Body, /** Where it still has to be moved to. */ place: Option<kern_math::Transform> }
 
 fn skins(bodies: &[Goes], chord: f64, turn: f64) -> Result<Vec<Skin>, String> {
     bodies.iter().map(|g| {
-        let s = show(&g.body, Fine { chord, turn }).map_err(|e| e.message)?;
+        let s = show(&g.body, Fine { chord, turn, small: 0.0 }).map_err(|e| e.message)?;
         let sits: Vec<Option<(Vec3, Vec3)>> = s.faces.iter().map(|f| if let kern_occt::show::Sits::Plane { o, n } = f.sits { Some((o, n)) } else { None }).collect();
         let r = rests(&s.at, &s.tri, &s.face, &sits);
         let (at, tri) = join(&s.at, &s.tri);
@@ -239,15 +239,24 @@ fn settle(list: &[Goes]) -> Result<Vec<Goes>, String> {
             }
             _ => g.body.clone(),
         };
-        Ok(Goes { name: g.name.clone(), material: g.material.clone(), color: g.color, body, place: None })
+        Ok(Goes { name: g.name.clone(), material: g.material.clone(), color: g.color, faces: g.faces.clone(), count: g.count, body, place: None })
     }).collect()
+}
+pub fn painted(l: &[(u32, app_doc::Wear)]) -> Vec<(usize, [u8; 3])> { l.iter().map(|(f, w)| (*f as usize, w.rgb())).collect() }
+/// Exact shapes with their names, and what they look like. A material shows by its colour, unless nobody has chosen one.
+fn step(list: &[Goes]) -> Result<Vec<u8>, String> {
+    let list = settle(list)?;
+    let parts: Vec<Named<'_, kern_occt::Body>> = list.iter().map(|b| Named { name: &b.name, bodies: std::slice::from_ref(&b.body) }).collect();
+    let bytes = Occt.write(&Ctx::new(0, Cancel::default()), Format::Step, &parts).map_err(|e| e.message)?;
+    let looks: Vec<_> = list.iter().map(|g| app_doc::stepfile::Paint { color: g.color.or_else(|| crate::picture::chosen(&g.material).then(|| material(&g.material).look.rgb())), faces: g.faces.clone(), count: g.count }).collect();
+    Ok(match String::from_utf8(bytes) { Ok(t) => app_doc::stepfile::paint(&t, &looks).into_bytes(), Err(e) => e.into_bytes() })
 }
 fn bodies(w: &crate::work::Work) -> Vec<Goes> {
     if let Some(a) = &w.asm {
-        return a.placed().into_iter().map(|p| Goes { body: p.body, place: Some(p.place), name: p.name, material: p.material, color: p.color }).collect();
+        return a.placed().into_iter().map(|p| Goes { body: p.body, place: Some(p.place), name: p.name, material: p.material, color: p.color, count: p.count, faces: p.faces }).collect();
     }
     let all = w.shown.iter().filter(|s| !w.part.look(s.solid.id).hide).count();
-    w.shown.iter().filter(|s| !w.part.look(s.solid.id).hide).map(|s| Goes { name: if all == 1 { w.part.name.clone() } else { w.body_name(s.solid.id) }, material: w.part.material_of(s.solid.id).to_string(), color: w.part.look(s.solid.id).rgb(), body: s.solid.body.clone(), place: None }).collect()
+    w.shown.iter().filter(|s| !w.part.look(s.solid.id).hide).map(|s| Goes { name: if all == 1 { w.part.name.clone() } else { w.body_name(s.solid.id) }, material: w.part.material_of(s.solid.id).to_string(), color: w.part.look(s.solid.id).rgb(), faces: painted(&crate::wear::faces_of(&w.part, &s.solid)), count: s.solid.faces.len(), body: s.solid.body.clone(), place: None }).collect()
 }
 
 impl App {
@@ -302,7 +311,7 @@ impl App {
                 ("print", Some(s), _) => Ok(three_mf(&title, &s, &places(&s, lay, apart))),
                 ("stl", Some(s), _) => Ok(stl(&s, &places(&s, lay, apart))),
                 ("text", _, Some(t)) => Ok(t.write().into_bytes()),
-                ("step", ..) => settle(&list).and_then(|list| { let parts: Vec<Named<'_, kern_occt::Body>> = list.iter().map(|b| Named { name: &b.name, bodies: std::slice::from_ref(&b.body) }).collect(); Occt.write(&Ctx::new(0, Cancel::default()), Format::Step, &parts).map_err(|e| e.message) }),
+                ("step", ..) => step(&list),
                 _ => Err("the triangles are not ready".into()),
             };
             let r = bytes.and_then(|b| app_doc::file::replace(&p, &b));

@@ -100,7 +100,7 @@ pub fn spot(s: &Sketch, k: &Constraint, mid: Vec2) -> Option<Spot> {
             let r = s.radius(e)?;
             let dia = matches!(k.kind, ConKind::Dia(_));
             // an arc is read in its middle, a circle away from the middle of the sketch
-            let turn = match s.piece(e)? { app_doc::app_sketch::Piece::Arc { full: false, .. } => { let m = s.piece(e)?.at(0.5).0 - c; m.y.atan2(m.x) } _ => { let m = c - mid; if m.norm() > r * 0.2 { m.y.atan2(m.x) + 0.5 } else { 0.66 } } };
+            let turn = match s.piece(e)? { g if !g.is_full() => { let m = g.at(0.5).0 - c; m.y.atan2(m.x) } _ => { let m = c - mid; if m.norm() > r * 0.2 { m.y.atan2(m.x) + 0.5 } else { 0.66 } } };
             Some(Spot::Round { c, r, dia, turn })
         }
         ConKind::Angle(a, b) => {
@@ -277,6 +277,17 @@ pub fn of_step(v: &V<'_>, id: u32) -> Vec<Mark> {
             let word = |n: &'static str| Word::Told(num(n), |v| format!("{}×", fmt(v, 0)));
             match &p.how { Array::Ring(_) => out.push(Mark::Label { p: nearest_own(w, id).unwrap_or(q), d: pt(-46.0, 40.0), words: vec![word("n")], cut: false }), Array::Grid(_) => out.push(Mark::Label { p: nearest_own(w, id).unwrap_or(q), d: pt(44.0, -40.0), words: vec![word("n"), Word::Num(num("gap"))], cut: false }) }
         },
+        Does::Curve(e) if e.how != Bow::Through => if let Some(f) = w.frame(&e.on) {
+            let c = f.to_world(Vec3::new(val(&e.x), val(&e.y), 0.0));
+            out.push(Mark::Round { n: num("d"), c, z: f.z(), r: val(&e.d) / 2.0, dia: true, turn: 3.9, px: 34.0, cut: false });
+            if e.how == Bow::Helix {
+                let up = f.z() * if e.flip { -val(&e.h) } else { val(&e.h) };
+                let r = val(&e.d).max(e.d2.as_ref().map_or(0.0, &val)) / 2.0;
+                out.push(Mark::Dim { n: num("h"), a: c + f.x() * r, b: c + f.x() * r + up, out: f.x(), px: 34.0, cut: false });
+                if let Some(d) = &e.d2 { out.push(Mark::Round { n: num("d2"), c: c + up, z: f.z(), r: val(d) / 2.0, dia: true, turn: 2.2, px: 30.0, cut: false }); }
+            }
+        },
+        Does::Sweep(e) if e.wire.is_some() => if let Some(p) = own_spot(w, id) { out.push(Mark::Label { p, d: pt(44.0, -40.0), words: vec![Word::Num(num("d"))], cut }); },
         Does::Plane(e) => if let Some(f) = w.frame(&e.from) { let c = w.plane_middle(&On::Plane(id), &f); let r = w.plane_half() * 0.8; let b = f.to_world(Vec3::new(c.x + r, c.y - r, 0.0)); out.push(Mark::Dim { n: num("d"), a: b, b: b + f.z() * val(&e.d), out: f.x(), px: 22.0, cut: false }); },
         _ => {}
     }

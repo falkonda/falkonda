@@ -79,7 +79,7 @@ pub fn holds_for(sk: &Sketch, w: &Way) -> Vec<ConKind> {
     let goes = |p: PointId| w.pts.contains(&p);
     let way = |e: EntityId| ends(e).map_or(Point2::ZERO, |[a, b]| ahead(at(a), at(b)));
     let is_line = |e: EntityId| matches!(sk.entity(e), Some(Entity::Line { .. }));
-    let near = |e: EntityId| match sk.entity(e) { Some(Entity::Line { a, b }) => mid(at(a), at(b)).dist(w.at), Some(o) => o.centre().map_or(f64::MAX, |c| at(c).dist(w.at)), None => f64::MAX };
+    let near = |e: EntityId| match sk.entity(e) { Some(Entity::Line { a, b }) => mid(at(a), at(b)).dist(w.at), Some(o) => o.centre().map(at).or_else(|| sk.piece(e).map(|g| g.at(0.5).0)).map_or(f64::MAX, |c| c.dist(w.at)), None => f64::MAX };
     let mut real: Vec<EntityId> = w.ents.iter().copied().filter(|e| sk.drawn(*e).is_some_and(|d| !d.help && !matches!(d.what, Entity::Dot { .. }))).collect();
     real.sort_by(|a, b| near(*a).total_cmp(&near(*b)));
     let lines: Vec<EntityId> = sk.entities().iter().filter(|e| !e.help && e.what.is_line()).map(|e| e.id).collect();
@@ -105,7 +105,7 @@ pub fn holds_for(sk: &Sketch, w: &Way) -> Vec<ConKind> {
                 out.extend(zero(a));
             }
             let centre = |e: EntityId| sk.entity(e).and_then(|e| e.centre());
-            let c = real.first().and_then(|e| centre(*e)).or_else(|| real.iter().filter_map(|e| centre(*e)).find(|c| goes(*c))).or_else(|| w.pts.iter().copied().find(|p| sk.entities().iter().any(|e| match e.what { Entity::Dot { p: q } => q == *p, o => o.ends().is_some_and(|l| l.contains(p)) })));
+            let c = real.first().and_then(|e| centre(*e)).or_else(|| real.iter().filter_map(|e| centre(*e)).find(|c| goes(*c))).or_else(|| w.pts.iter().copied().find(|p| sk.entities().iter().any(|e| match &e.what { Entity::Dot { p: q } => q == p, o => o.ends().is_some_and(|l| l.contains(p)) })));
             if let Some(c) = c {
                 out.extend(far(at(c), None).into_iter().map(|e| ConKind::Gap(c, e)));
                 out.extend(zero(c));

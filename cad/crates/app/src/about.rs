@@ -52,7 +52,7 @@ pub fn main_size(w: &Work, k: &Sketch) -> Option<ConId> {
 }
 
 /// The sketch a step pulls its shape from.
-pub fn sketch_of(d: &Does) -> Option<u32> { match d { Does::Extrude(e) => Some(e.of), Does::Revolve(e) => Some(e.of), Does::Sweep(e) => Some(e.of), Does::Project(e) => Some(e.of), Does::Loft(l) => l.through.first().copied(), _ => None } }
+pub fn sketch_of(d: &Does) -> Option<u32> { match d { Does::Extrude(e) => Some(e.of), Does::Revolve(e) => Some(e.of), Does::Sweep(e) => (e.of != 0).then_some(e.of), Does::Project(e) => Some(e.of), Does::Loft(l) => l.through.first().copied(), _ => None } }
 
 pub fn drive(w: &Work, f: &Face) -> Option<Drive> {
     let s = w.part.step(f.step)?;
@@ -69,6 +69,7 @@ pub fn drive(w: &Work, f: &Face) -> Option<Drive> {
         (Does::Simple(e), Side::Wall(_)) => match e.shape { Outline::Circle => own("d", 2.0), Outline::Rect => { let q = w.frame(&e.on)?; let n = w.find_face(f).map(|(b, i)| w.shown[b].seen.faces[i].out)?; if n.dot(q.x()).abs() > 0.99 { own("w", 2.0) } else if n.dot(q.y()).abs() > 0.99 { own("l", 2.0) } else { own("r", 0.0) } } Outline::Slot => own("d", 2.0) },
         (Does::Extrude(_) | Does::Revolve(_), Side::Wall(l)) => { let of = sketch_of(&s.does)?; size_of_line(w, of, l).map(|(k, gain, say)| Drive { n: N::Doc(At::Step(of, k)), gain, say: up(&say) }) }
         (Does::Solid(_), _) => own("d", 2.0),
+        (Does::Sweep(e), Side::Wall(1)) if e.wire.is_some() => own("d", 2.0),
         (Does::Hole(h), Side::Bore) if h.fit == Fit::Plain => own("d", -2.0),
         (Does::Hole(h), Side::Seat) if h.fit == Fit::Plain => own("seat", -2.0),
         (Does::Hole(h), Side::SeatFloor) if h.fit == Fit::Plain && h.head == Head::Sunk => own("deep", -1.0),

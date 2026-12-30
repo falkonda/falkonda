@@ -11,21 +11,25 @@ use app_doc::app_sketch::{Axis, ConId, ConKind, Draw, Entity, EntityId, Hold, Na
 use app_doc::steps::Put;
 use app_ui::geom::{Pt, pt};
 use kern_math::Vec2;
-use std::f64::consts::PI;
+use std::f64::consts::{FRAC_PI_2, PI};
+
+mod free;
+pub use free::{FULL, FULL_FROM, FULL_TO};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum What { Line, Arc, Circle, Rect, Slot, Polygon }
+pub enum What { Line, Arc, Circle, Rect, Slot, Polygon, Ellipse, Spline, Conic }
 impl What {
-    pub const ALL: [What; 6] = [What::Line, What::Arc, What::Circle, What::Rect, What::Slot, What::Polygon];
-    pub fn id(self) -> &'static str { match self { Self::Line => "line", Self::Arc => "arc", Self::Circle => "circle", Self::Rect => "rect", Self::Slot => "slot", Self::Polygon => "polygon" } }
+    pub const ALL: [What; 9] = [What::Line, What::Arc, What::Circle, What::Rect, What::Slot, What::Polygon, What::Ellipse, What::Spline, What::Conic];
+    pub fn id(self) -> &'static str { match self { Self::Line => "line", Self::Arc => "arc", Self::Circle => "circle", Self::Rect => "rect", Self::Slot => "slot", Self::Polygon => "polygon", Self::Ellipse => "ellipse", Self::Spline => "spline", Self::Conic => "conic" } }
     /// Its first place can be given by the distances to the nearest edges.
-    fn edges(self) -> bool { !matches!(self, Self::Line | Self::Arc) }
+    fn edges(self) -> bool { !matches!(self, Self::Line | Self::Arc | Self::Spline | Self::Conic) }
+    fn is_free(self) -> bool { matches!(self, Self::Ellipse | Self::Spline | Self::Conic) }
 }
 
 /// What was chosen the last time and is the same again.
 #[derive(Clone, Debug)]
-pub struct Habits { pub middle: bool, pub flats: bool, pub sides: u32, pub radius: f64, pub apart: f64, /** A click on an edge of the part takes the whole outline. */ pub whole: bool }
-impl Default for Habits { fn default() -> Self { Self { middle: false, flats: true, sides: 6, radius: 5.0, apart: 5.0, whole: true } } }
+pub struct Habits { pub middle: bool, pub flats: bool, pub sides: u32, pub radius: f64, pub apart: f64, /** A click on an edge of the part takes the whole outline. */ pub whole: bool, /** Points pull a spline, and it does not run through them. */ pub pulled: bool, /** Only a part of an ellipse. */ pub part: bool }
+impl Default for Habits { fn default() -> Self { Self { middle: false, flats: true, sides: 6, radius: 5.0, apart: 5.0, whole: true, pulled: false, part: false } } }
 
 /// What a tool may look at.
 pub struct Ctx<'a> { pub sk: &'a Sketch, pub names: &'a Names, pub f: &'a Flat, pub h: &'a Habits, /** What is drawn becomes helper lines. */ pub help: bool, /** The number that is being typed. */ pub typing: Option<usize> }
@@ -41,7 +45,7 @@ pub type Lock = (f64, Option<String>);
 struct Post { s: Snap, p: Point2, /** The point of the drawing that is there already. */ n: Option<PointId>, /** The one line that ends there. */ prev: Option<EntityId>, lock: Option<Lock>, sizes: Vec<(EntityId, Lock)> }
 
 /// An arc that is being pulled: its centre, whether it turns left from its first end, and its highest place.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Debug)]
 pub struct Bulge { c: Point2, r: f64, left: bool, top: Point2, g: Piece }
 
 /// Where the next place would be, and what comes of it.
@@ -63,6 +67,8 @@ pub struct Drawer {
     same: Option<EntityId>, away: bool, p0: Pt,
     /// The edges that are measured to, and the place where these numbers rest after something was finished.
     refs: Option<[(EntityId, f64); 2]>, rest: Option<Pt>,
+    /// A part of an ellipse: where the hand was last, and how far round it has gone since the beginning.
+    turned: (f64, f64),
 }
 
 // ---- where the pointer means to be ----
@@ -172,7 +178,7 @@ fn make_help(sk: &mut Sketch, l: &[EntityId], help: bool) { if help { for e in l
 
 impl Drawer {
     pub fn new(what: What, h: &Habits) -> Self {
-        let mut d = Self { what, fields: vec![], turn: 0, cur: None, pts: vec![], last: None, first: false, bend: false, out: false, trail: vec![], ahead: vec![], same: None, away: false, p0: pt(0.0, 0.0), refs: None, rest: None };
+        let mut d = Self { what, fields: vec![], turn: 0, cur: None, pts: vec![], last: None, first: false, bend: false, out: false, trail: vec![], ahead: vec![], same: None, away: false, p0: pt(0.0, 0.0), refs: None, rest: None, turned: (0.0, 0.0) };
         d.stage(h);
         d
     }
@@ -195,7 +201,9 @@ impl Drawer {
             (What::Rect, _) => vec![f("Width", ""), f("Height", "")],
             (What::Slot, 1) => vec![f("Length", "")], (What::Slot, _) => vec![f("Width", "")],
             (What::Polygon, _) => vec![f(if h.flats { "Across the flats" } else { "Across the corners" }, "⌀")],
-            (What::Arc, 1) => vec![f("Distance", "")], (What::Arc, _) => vec![f("Radius", "R")],
+            (What::Arc | What::Conic, 1) => vec![f("Distance", "")], (What::Arc, _) => vec![f("Radius", "R")],
+            (What::Ellipse, 1) => vec![f("Half length", "")], (What::Ellipse, 2) => vec![f("Half width", "")], (What::Conic, 3) => vec![f(FULL, "")],
+            (What::Ellipse | What::Spline | What::Conic, _) => vec![],
         };
     }
 
@@ -213,6 +221,9 @@ impl Drawer {
             What::Slot => self.look_slot(c, p, alt, a.p),
             What::Polygon => self.look_polygon(c, p, alt, a.p),
             What::Arc => self.look_arc(c, p, alt, &a),
+            What::Ellipse => self.look_ellipse(c, p, alt, a.p),
+            What::Spline => self.look_spline(c, p, alt),
+            What::Conic => self.look_conic(c, p, alt, &a),
         }
     }
     /// After a shape is finished its numbers rest until the pointer has left, or until one is typed.
@@ -285,7 +296,8 @@ impl Drawer {
         let n = d.perp() * side;
         let m = from + n * r;
         let b = bulge(from, m + spin(-n, w.to_radians()) * r, m, r, a.left);
-        Cur { arc: Some(b), end, ..Cur::from(Snap { say: format!("Arc, {}°", fmt(w.abs(), 0)), ..bare(b.g.end()) }) }
+        let at = bare(b.g.end());
+        Cur { arc: Some(b), end, ..Cur::from(Snap { say: format!("Arc, {}°", fmt(w.abs(), 0)), ..at }) }
     }
 
     fn look_circle(&mut self, c: &Ctx<'_>, p: Pt, alt: bool, m: Point2) -> Cur {
@@ -375,7 +387,7 @@ impl Drawer {
                 else if let Some(z) = high(a.p, b.p, h).filter(|z| z.r < 1e4) { h = with(h, c.round(z.r)); }
             }
         }
-        match high(a.p, b.p, h) { Some(z) => Cur { arc: Some(z), rule, half, ..Cur::from(Snap { say: say.into(), ..bare(z.top) }) }, None => Snap { say: "Pull it to a side".into(), ..bare(at) }.into() }
+        match high(a.p, b.p, h) { Some(z) => { let at = bare(z.top); Cur { arc: Some(z), rule, half, ..Cur::from(Snap { say: say.into(), ..at }) } }, None => Snap { say: "Pull it to a side".into(), ..bare(at) }.into() }
     }
 
     // ---- taking a place ----
@@ -395,7 +407,7 @@ impl Drawer {
         self.first = false;
         r
     }
-    pub fn enter(&mut self, c: &Ctx<'_>) -> Taken { self.again(c); self.first = false; if self.ready() { self.take(c, false) } else { Taken::On } }
+    pub fn enter(&mut self, c: &Ctx<'_>) -> Taken { self.again(c); self.first = false; if self.grows() { self.finish(c, false) } else if self.ready() { self.take(c, false) } else { Taken::On } }
     /// Too close to the last place to be meant: a click there ends it.
     fn too_near(&mut self, h: &Habits) -> Taken { if !self.first { self.clear(h); } Taken::On }
 
@@ -413,6 +425,7 @@ impl Drawer {
     }
     /// The drawing went a step back or forth while a row of lines was being drawn.
     pub fn undone(&mut self, c: &Ctx<'_>, back: bool) {
+        if self.grows() { for p in &mut self.pts { if p.n.is_some_and(|n| !c.sk.used().contains(&n)) { (p.n, p.prev) = (None, None); p.s = bare(p.p); } } self.again(c); return; }
         if self.what != What::Line || self.pts.is_empty() || if back { &self.trail } else { &self.ahead }.is_empty() { self.clear(c.h); self.again(c); return; }
         let Some(now) = self.pts.pop() else { return };
         let old = if back { self.ahead.push(now); self.trail.pop() } else { self.trail.push(now); self.ahead.pop() };
@@ -451,6 +464,7 @@ impl Drawer {
             return Taken::On;
         };
         let made = match self.what {
+            What::Ellipse | What::Spline | What::Conic => return self.take_free(c, &cur),
             What::Line => { if a.p.dist(cur.s.p) < 2.5 * u { return self.too_near(h); } return self.take_line(c, &a, &cur, pulled); }
             What::Circle => { if cur.r <= 1.5 * u { return self.too_near(h); } self.take_circle(c, &a, &cur) }
             What::Rect => {
@@ -466,7 +480,7 @@ impl Drawer {
             }
             What::Slot => { if cur.r <= u { return Taken::On; } self.take_slot(c, &a, &cur) }
             What::Polygon => { if cur.r <= 2.0 * u { return self.too_near(h); } self.take_polygon(c, &a, &cur) }
-            What::Arc => { let Some(z) = cur.arc else { return Taken::On }; self.take_arc(c, &a, &cur, &z) }
+            What::Arc => { let Some(z) = &cur.arc else { return Taken::On }; self.take_arc(c, &a, &cur, z) }
         };
         match made { Ok((sk, fresh, say)) => { self.clear(h); Taken::Made { sk, fresh, say } } Err(r) => Taken::No(r.why) }
     }
@@ -598,7 +612,7 @@ impl Drawer {
         if let Some(v) = self.lock(i) { return v; }
         let Some(q) = &self.cur else { return 0.0 };
         let far = self.pts.first().map_or(0.0, |a| a.p.dist(q.s.p));
-        let arc = q.arc.map_or(0.0, |a| a.r);
+        let arc = q.arc.as_ref().map_or(0.0, |a| a.r);
         match (self.what, self.pts.len()) {
             (_, 0) => self.refs.map_or(0.0, |r| (if i == 0 { q.s.p.x } else { q.s.p.y } - r[i.min(1)].1).abs()),
             (What::Line, _) => if self.bend { arc } else if i == 0 { far } else { self.turn(c.sk).map_or(0.0, |w| w.abs().to_degrees()) },
@@ -607,6 +621,8 @@ impl Drawer {
             (What::Slot, 1) | (What::Arc, 1) => far,
             (What::Slot, _) => 2.0 * q.r,
             (What::Arc, _) => arc,
+            (What::Ellipse | What::Conic, 1) => far,
+            (What::Ellipse | What::Spline | What::Conic, _) => q.r,
         }
     }
     /// How a number stands at what is being drawn. None where it would say nothing.
@@ -646,6 +662,7 @@ impl Drawer {
                 sizes::straight(&Span { a: x, b: y, a2: x + d * o, b2: y + d * o, n: d, ea: x, eb: y }, false, wide, f)
             }
             (What::Arc, _) => q.arc.as_ref().map(bent),
+            (What::Ellipse | What::Spline | What::Conic, _) => { let [a, b] = self.span_free()?; sizes::straight(&beside(a, b, u), false, wide, f) }
         }
     }
 
@@ -660,6 +677,7 @@ impl Drawer {
         let Some(a) = self.pts.first() else { guides(&q.s, out); spot(&q.s, out); return };
         let p = q.s.p;
         match self.what {
+            What::Ellipse | What::Spline | What::Conic => self.paint_free(c, t, out),
             What::Line => {
                 real(match &q.arc { Some(z) if self.bend => f.run(&z.g), _ => row(&[a.p, p]) }, c.help, out);
                 taken(a.p, out);
@@ -733,6 +751,7 @@ impl Drawer {
     // ---- words ----
     pub fn how(&self, h: &Habits) -> &'static str {
         match (self.what, self.pts.len()) {
+            (w, _) if w.is_free() => self.how_free(h),
             (What::Line, 0) => "**Click** where the line begins",
             (What::Line, _) => if self.bend { "**Click** where the arc ends, **type** a radius, **A** back to lines" } else { "**Click** the next point, **type** a length, **Tab** for the angle, **A** for an arc, **Esc** ends it" },
             (What::Arc, 0) => "**Click** where the arc begins", (What::Arc, 1) => "**Click** where it ends", (What::Arc, _) => "**Click** how far it bulges, or **type** the radius",
@@ -742,10 +761,12 @@ impl Drawer {
             (What::Rect, _) => "**Click** the opposite corner, or **type** the width, **Tab**, the height",
             (What::Slot, 0) => "**Click** the middle of one round end, or **type** how far it is from the edges", (What::Slot, 1) => "**Click** the middle of the other end, or **type** how far", (What::Slot, _) => "**Click** or **type** how wide it is",
             (What::Polygon, 0) => "**Click** the middle, or **type** how far it is from the edges", (What::Polygon, _) => "**Click** or **type** the size, **up and down** for more or fewer sides",
+            (What::Ellipse | What::Spline | What::Conic, _) => "",
         }
     }
     pub fn hints(&self) -> &'static [(&'static str, &'static str)] {
         match self.what {
+            What::Ellipse | What::Spline | What::Conic => self.hints_free(),
             What::Line => &[("A", "The next piece is a smooth arc"), ("Tab", "From the length to the angle"), ("X", "Helper lines"), ("Alt", "Place it freely"), ("Esc", "Ends the chain")],
             What::Arc => &[("0–9", "Type the radius"), ("X", "Helper lines"), ("Alt", "Place it freely")],
             What::Circle => &[("0–9", "Type any number you see"), ("Tab", "To the next number"), ("Enter", "The last size again"), ("X", "Helper lines"), ("Alt", "Place it freely")],

@@ -101,7 +101,7 @@ fn found(forms: &[Form], g: &Grip) -> Option<(usize, What)> {
 }
 
 impl Asm {
-    fn held(&self, piece: usize, what: What, p: &Place) -> Option<Held> {
+    pub(crate) fn held(&self, piece: usize, what: What, p: &Place) -> Option<Held> {
         let q = self.pieces.get(piece)?;
         let at = Connector::new(q.comp, q.local.point(p.at), q.local.vector(p.z), q.local.vector(p.x)).from(p.from);
         let own = matches!(self.doc.of(q.comp), app_doc::assembly::Of::Part(_));

@@ -58,11 +58,19 @@ impl Paint {
 pub struct Bent { /** Different for every one ever made. */ pub id: u64, pub v: Vec<[f32; 4]>, pub lines: Vec<[f32; 4]> }
 impl Bent { pub fn new(v: Vec<[f32; 4]>, lines: Vec<[f32; 4]>) -> Self { Self { id: fresh(), v, lines } } }
 
+/// Surfaces of single faces, those that are not like the rest of the thing.
+#[derive(Debug)]
+pub struct Skins { /** Different for every one ever made. */ pub id: u64, /** By the number of the face. */ pub of: Vec<Option<Surface>> }
+impl Skins {
+    /// None if all faces are like the rest.
+    pub fn new(of: Vec<Option<Surface>>) -> Option<Arc<Self>> { of.iter().any(Option::is_some).then(|| Arc::new(Self { id: fresh(), of })) }
+}
+
 /// One thing on the stage.
 #[derive(Clone, Debug)]
 pub struct Item {
-    pub mesh: Arc<Mesh>, pub place: Transform, pub surface: Surface, pub mode: Mode,
-    pub alpha: f32, /** Where `alpha` goes to. */ pub alpha_goal: f32,
+    pub mesh: Arc<Mesh>, pub place: Transform, pub surface: Surface, pub skins: Option<Arc<Skins>>, pub mode: Mode,
+    pub alpha: f32, /** Where `alpha` goes to. */ pub alpha_goal: f32, /** Steps back behind something else for a while: see-through, and the pointer takes others first. */ pub faint: bool,
     pub tint: [f32; 4], pub faces: Paint, pub edges: Paint,
     /// Colour of the edge lines instead of the usual one, and their width in logical pixels.
     pub ink: Option<[f32; 4]>, pub width: f32, pub edge_alpha: f32,
@@ -76,11 +84,13 @@ pub struct Item {
 impl Item {
     pub fn new(mesh: Arc<Mesh>) -> Self {
         let (f, e) = (Paint::sized(mesh.faces), Paint::sized(mesh.edges.len()));
-        Self { mesh, place: Transform::IDENTITY, surface: Surface::default(), mode: Mode::Normal, alpha: 1.0, alpha_goal: 1.0, tint: [0.0; 4], faces: f, edges: e, ink: None, width: 1.25, edge_alpha: 1.0, show_edges: true, visible: true, cut: true, cap: true, shadow: true, ghost: false, veil: false, hidden: 0.0, bent: None, swell: 0.0, low: 0.0, top: 1.0 }
+        Self { mesh, place: Transform::IDENTITY, surface: Surface::default(), skins: None, mode: Mode::Normal, alpha: 1.0, alpha_goal: 1.0, faint: false, tint: [0.0; 4], faces: f, edges: e, ink: None, width: 1.25, edge_alpha: 1.0, show_edges: true, visible: true, cut: true, cap: true, shadow: true, ghost: false, veil: false, hidden: 0.0, bent: None, swell: 0.0, low: 0.0, top: 1.0 }
     }
     /// Another shape in the same place; its faces start without colours.
-    pub fn set_mesh(&mut self, mesh: Arc<Mesh>) { (self.faces, self.edges) = (Paint::sized(mesh.faces), Paint::sized(mesh.edges.len())); self.bent = None; self.mesh = mesh; }
+    pub fn set_mesh(&mut self, mesh: Arc<Mesh>) { (self.faces, self.edges) = (Paint::sized(mesh.faces), Paint::sized(mesh.edges.len())); (self.bent, self.skins) = (None, None); self.mesh = mesh; }
     pub fn bounds(&self) -> Aabb3 { if self.mesh.bounds.is_empty() || self.place == Transform::IDENTITY { self.mesh.bounds } else { Aabb3::from_points(corners(self.mesh.bounds).map(|p| self.place.point(p))) } }
+    /// How much of it shows once nothing fades any more.
+    pub fn goal(&self) -> f32 { if self.faint { self.alpha_goal * 0.16 } else { self.alpha_goal } }
     pub fn solid(&self, all: Mode) -> bool { self.alpha >= 1.0 && self.mode != Mode::Glass && all != Mode::Glass }
 }
 
@@ -115,8 +125,9 @@ impl Scene {
         let mut busy = false;
         for i in &mut self.items {
             busy |= i.faces.step(ms) | i.edges.step(ms);
-            let d = i.alpha_goal - i.alpha;
-            if d.abs() > 0.004 { i.alpha += d * (1.0 - (-ms / 45.0).exp()); busy = true; } else { i.alpha = i.alpha_goal; }
+            let goal = i.goal();
+            let d = goal - i.alpha;
+            if d.abs() > 0.004 { i.alpha += d * (1.0 - (-ms / 45.0).exp()); busy = true; } else { i.alpha = goal; }
         }
         busy
     }
@@ -133,14 +144,14 @@ impl Scene {
     /// What is there first under a pixel, a face or the cut itself.
     pub fn touch(&self, eye: &Eye, x: f64, y: f64) -> Option<Picked> {
         let r = eye.ray(x, y);
-        self.items.iter().enumerate().filter(|(_, i)| i.visible && !i.ghost && i.alpha_goal > 0.0).filter_map(|(n, i)| self.cast(r, i).map(|h| Picked { item: n, face: h.face, p: h.p, t: h.t })).min_by(|a, b| a.t.total_cmp(&b.t))
+        self.items.iter().enumerate().filter(|(_, i)| i.visible && !i.ghost && i.alpha_goal > 0.0).filter_map(|(n, i)| self.cast(r, i).map(|h| Picked { item: n, face: h.face, p: h.p, t: h.t })).min_by(|a, b| self.items[a.item].faint.cmp(&self.items[b.item].faint).then(a.t.total_cmp(&b.t)))
     }
 
     /// The nearest edge line no farther than `near` pixels that is not hidden behind something.
     pub fn edge(&self, eye: &Eye, x: f64, y: f64, near: f64, smooth: bool) -> Option<PickedEdge> {
         let seen = self.touch(eye, x, y).map_or(f64::INFINITY, |f| f.t);
         let (mut best, mut out) = (near, None);
-        for (n, i) in self.items.iter().enumerate().filter(|(_, i)| i.visible && !i.ghost && i.show_edges) {
+        for (n, i) in self.items.iter().enumerate().filter(|(_, i)| i.visible && !i.ghost && !i.faint && i.show_edges) {
             for (k, e) in i.mesh.edges.iter().enumerate().filter(|(_, e)| e.sharp || smooth) {
                 let mut last: Option<(Point3, (f64, f64, f64))> = None;
                 for p in &e.pts {
@@ -169,6 +180,12 @@ impl Scene {
         let far = p.dist(eye.at);
         let r = Ray { o: eye.at, d: (p - eye.at) / far.max(1e-9) };
         !self.items.iter().filter(|i| i.visible && !i.ghost && i.alpha > 0.9).any(|i| self.cast(r, i).is_some_and(|h| h.t < far - (far * 2e-4).max(0.05)))
+    }
+    /// Something else than the things in `own` stands between the eye and a place, see-through or not.
+    pub fn covered(&self, eye: &Eye, p: Point3, own: impl Fn(usize) -> bool) -> bool {
+        let far = p.dist(eye.at);
+        let r = Ray { o: eye.at, d: (p - eye.at) / far.max(1e-9) };
+        self.items.iter().enumerate().filter(|(n, i)| i.visible && !i.ghost && !own(*n)).any(|(_, i)| self.cast(r, i).is_some_and(|h| h.t < far - (far * 2e-4).max(0.05)))
     }
     /// Whether anything of the picture lies on a ray.
     pub fn anything(&self, r: Ray) -> bool { self.items.iter().filter(|i| i.visible).any(|i| self.cast(r, i).is_some()) }

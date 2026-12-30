@@ -72,7 +72,7 @@ fn places(v: &V<'_>) -> El {
     }
     if !a.works.is_empty() {
         let mut q = col().line_top(t.line2).pads(6.0, 6.0, 14.0, 6.0).kid(row().h(32.0).pad(10.0, 0.0).kid(line(if a.file.name.is_empty() { "This project".to_string() } else { format!("In {}", a.file.name) }, size(14.0).weight(600), t.ink2).grow(1.0)).kid(ib_small(t, "plus", false, act(|a| a.new_part())).tip("New part", "Ctrl N", "")));
-        for w in &a.works { let id = w.id; q = q.kid(row().id(("part-of", id)).h(32.0).pad(10.0, 0.0).gap(10.0).round(R2).cursor(Cursor::Hand).hover(t.hover).press(t.press).click(act(move |a| a.go(Some(id)))).kid(icon(w.sign(), 19.0).ink(t.ink2)).kid(line(w.part.name.clone(), body(), t.ink).grow(1.0)).kid(text(w.asm.as_ref().map_or_else(|| count(w.part.steps.len(), "step", "steps"), |a| count(a.doc.comps.len(), "component", "components")), small()).ink(t.ink3))); }
+        for w in a.works.iter().filter(|w| !w.spare) { let id = w.id; q = q.kid(row().id(("part-of", id)).h(32.0).pad(10.0, 0.0).gap(10.0).round(R2).cursor(Cursor::Hand).hover(t.hover).press(t.press).click(act(move |a| a.go(Some(id)))).kid(icon(w.sign(), 19.0).ink(t.ink2)).kid(line(w.part.name.clone(), body(), t.ink).grow(1.0)).kid(text(w.asm.as_ref().map_or_else(|| count(w.part.steps.len(), "step", "steps"), |a| count(a.doc.comps.len(), "component", "components")), small()).ink(t.ink3))); }
         e = e.kid(q);
     }
     e
@@ -400,8 +400,8 @@ impl Work {
         let mut s = app_stage::Scene { items: vec![], look: if t.dark { app_stage::Look::DARK } else { app_stage::Look::LIGHT }, ..Default::default() };
         let c = arr(t.shelf);
         (s.look.mid, s.look.rim) = (c, c);
-        if let Some(a) = &self.asm { for p in &a.pieces { if p.is().hide || a.doc.hidden(p.comp) { continue; } let mut i = app_stage::Item::new(p.is().shown.seen.mesh.clone()); i.surface = match crate::asm::rgb(&a.doc.comp(p.comp).color) { Some(c) => app_stage::Surface { color: c, metal: 0.0, rough: 0.5 }, None => p.is().surface }; i.place = p.local.then(&a.doc.mech.world(p.comp).transform()); s.items.push(i); } }
-        for b in &self.shown { if self.part.look(b.solid.id).hide { continue; } let mut i = app_stage::Item::new(b.seen.mesh.clone()); i.surface = crate::work::coat(&self.part, b.solid.id); s.items.push(i); }
+        if let Some(a) = &self.asm { for p in &a.pieces { if p.is().hide || a.doc.hidden(p.comp) { continue; } let mut i = app_stage::Item::new(p.is().shown.seen.mesh.clone()); let (f, worn) = (p.is(), a.worn(p).0); i.surface = worn.map_or(f.surface, |w| crate::wear::on_stage(w, f.surface)); i.skins.clone_from(&f.skins); crate::wear::see_through(&mut i, a.seen_as(p), false); i.place = p.local.then(&a.doc.mech.world(p.comp).transform()); s.items.push(i); } }
+        for b in &self.shown { if self.part.look(b.solid.id).hide { continue; } let mut i = app_stage::Item::new(b.seen.mesh.clone()); crate::work::put_on(&mut i, &self.part, &b.solid); crate::wear::see_through(&mut i, crate::work::shows(&self.part, b.solid.id), false); s.items.push(i); }
         s.cam = app_stage::Cam { yaw: -62f64.to_radians(), pitch: 34f64.to_radians(), fov: app_stage::DEEP, ..Default::default() }.fit(self.asm.as_ref().map_or_else(|| self.bounds(), |a| a.bounds(None)), PIC.0 as f64, PIC.1 as f64, [0.0; 4], 1.22);
         s
     }

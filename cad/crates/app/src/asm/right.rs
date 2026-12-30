@@ -1,18 +1,17 @@
 //! What is picked of an assembly and what can be done with it. With nothing picked: how it stands as a whole.
 use super::left::{all_kinds, joint_icon, joint_say, kind_say};
 use super::nums::{ANum, n};
-use super::{Asm, On, kind_name, rgb};
+use super::{Asm, On, kind_name};
 use crate::app::*;
 use crate::kit::*;
 use crate::num::How;
 use crate::theme::*;
 use crate::view::V;
-use crate::view::right::{COLORS, color_name, frame, go, title};
+use crate::view::right::{frame, go, title};
 use crate::work::Work;
 use app_doc::app_joint::{CompId, JointId, Kind, Unit};
 use app_doc::assembly::Of;
 use app_ui::el::{Put, Side, To, col, key, row, text};
-use app_ui::geom::Color;
 
 pub fn panel(v: &mut V<'_>, w: &Work, a: &Asm) -> El {
     let t = v.t;
@@ -42,7 +41,7 @@ fn empty(v: &V<'_>, w: &Work) -> Vec<El> {
         }
         l.push(e);
     }
-    l.push(section(t, l.len() == 1).kid(head(t, if l.len() == 1 { "Begin with" } else { "Or with something new" })).kid(go(t, "plus", "A new part", "You make it here, and it shows here", "", act(|a| a.insert_new()))).kid(go(t, "import", "A file", "STEP, Fusion 360 or SolidWorks", "Ctrl O", act(|a| a.open_dialog()))).kid(go(t, "board", "A circuit board", "KiCad, with all its parts", "", act(|a| a.ask_board(|a, p| a.bring_circuit(p))))));
+    l.push(section(t, l.len() == 1).kid(head(t, if l.len() == 1 { "Begin with" } else { "Or with something new" })).kid(go(t, "plus", "A new part", "You make it here, and it shows here", "", act(|a| a.insert_new()))).kid(go(t, "norm", "A standard part", "Screws, bearings, profiles", "", act(|a| a.open_norms()))).kid(go(t, "import", "A file", "STEP, Fusion 360 or SolidWorks", "Ctrl O", act(|a| a.open_dialog()))).kid(go(t, "board", "A circuit board", "KiCad, with all its parts", "", act(|a| a.ask_board(|a, p| a.bring_circuit(p))))));
     l
 }
 
@@ -62,7 +61,7 @@ fn whole(v: &mut V<'_>, w: &Work, a: &Asm) -> Vec<El> {
     l.push(checks(v, a));
     let mut e = section(t, false).kid(head(t, "Go on with"));
     if a.doc.mech.joints().is_empty() && a.doc.mech.components().len() > 1 { e = e.kid(go(t, "joint", "Join two parts", "Click a place on one, then a place on the other", "J", act(|a| a.join_start())).id("go-join")); }
-    e = e.kid(go(t, "insert", "Insert a part", "Of this project, a new one, or a file", "I", act(|a| a.insert_menu(To::Key(key("go-insert")), Side::Before))).id("go-insert"));
+    e = e.kid(go(t, "insert", "Insert a part", "Of this project, a new one, or a file", "I", act(|a| a.insert_menu(To::Key(key("go-insert")), Side::Before))).id("go-insert")).kid(go(t, "norm", "Standard parts", "Click a hole, and the right screw is in it", "", act(|a| a.open_norms())).id("go-norm"));
     if all > 1 { e = e.kid(go(t, "explode", "Pull it apart", "Shows how it goes together", "", act(|a| a.explode()))).kid(go(t, "list", "Parts list", "How many of each, with their mass", "", act(|a| a.show_list(true)))); }
     if all > 0 { e = e.kid(go(t, "export", "Export it", "Every part in its place", "Ctrl E", act(|a| a.open_export()))).kid(go(t, "drawing", "Drawing", "On paper, with a parts list and a number at each part", "", act(|a| a.open_paper())).id("go-drawing")).kid(go(t, "image", "Picture", "A real picture, or a video in which it moves", "", act(|a| a.open_picture())).id("go-picture")).kid(go(t, "section", "Look inside", "Cut the view open, the parts stay whole", "X", act(|a| a.start("section")))); }
     l.push(e);
@@ -131,25 +130,18 @@ fn joining(v: &V<'_>, a: &Asm) -> El {
         Some(row().kid(btn(t, None, "Cancel", Look::Plain, act(|a| { a.asm_escape(); })).even())))
 }
 
-fn color_select(t: T, c: CompId, now: &str) -> El {
-    let sw = rgb(now).map(|c| Color([c[0], c[1], c[2], 1.0]));
-    row().min_h(36.0).gap(8.0).justify(Put::Between).kid(line("Colour", body(), t.ink2)).kid(select(t, "color-comp", sw, &if now.is_empty() { "As its part".into() } else { color_name(now) }, 30.0, move |a, k| {
-        let is = a.asm().map_or(String::new(), |a| a.doc.comp(c).color);
-        let mut l = vec![entry(None, "As its part", act(move |a| a.color_comp(c, ""))).on(is.is_empty()), divider()];
-        l.extend(COLORS.iter().map(|(n, k)| { let q = rgb(k).unwrap_or_default(); entry(None, *n, act(move |a| a.color_comp(c, k))).swatch(Color([q[0], q[1], q[2], 1.0])).on(is == *k) }));
-        a.open_menu(To::Key(k), Side::BelowEnd, l);
-    }).max_w(196.0))
-}
 
 fn comp(v: &mut V<'_>, a: &Asm, c: CompId) -> (Vec<El>, Option<El>) {
     let (t, app) = (v.t, v.a);
     let Some(q) = a.doc.mech.component(c) else { return (vec![], None) };
     let own = a.doc.comp(c);
     let of = match own.of { Of::Part(p) | Of::Assembly(p) => app.works.iter().find(|w| w.id == p), Of::Group => None };
-    let under = match (&own.of, of) { (Of::Group, _) => says(t, format!("A group of {}", count(a.pieces_in(c), "part", "parts"))), (_, Some(w)) => Some(row().gap(5.0).kid(text("Shows", body()).ink(t.ink2)).kid(link(t, &w.part.name, act(move |a| a.open_comp(c))).shrink(1.0))), _ => says(t, "Its part is not in this project any more") };
+    let norm = app.norm_of(c).and_then(|n| n.family());
+    let under = match (&own.of, of) { _ if norm.is_some() => norm.filter(|f| !f.norm.is_empty()).and_then(|f| says(t, f.norm)), (Of::Group, _) => says(t, format!("A group of {}", count(a.pieces_in(c), "part", "parts"))), (_, Some(w)) => Some(row().gap(5.0).kid(text("Shows", body()).ink(t.ink2)).kid(link(t, &w.part.name, act(move |a| a.open_comp(c))).shrink(1.0))), _ => says(t, "Its part is not in this project any more") };
     let sign = match own.of { Of::Group => "group", Of::Part(p) | Of::Assembly(p) => v.a.sign_of(p) };
     let ground = q.ground;
     let mut l = vec![title(t, Some(sign), &q.name, under)];
+    if norm.is_some() { l.push(section(t, true).kid(btn(t, None, "Change size or kind", Look::Plain, act(move |a| a.norms_edit(c))).margin(0.0, 0.0, 4.0, 0.0))); }
     let mut e = section(t, true).kid(switch(t, "Stands on the ground", ground, act(move |a| a.fix_comp(c, !ground))).id("ground"));
     if own.of == Of::Group { let firm = !q.flexible; e = e.kid(switch(t, "Moves as one piece", firm, act(move |a| { a.asm_edit(|d| d.mech.set_flexible(c, firm).map_err(|e| e.why)); }))); }
     if let (Of::Part(_), Some(w)) = (&own.of, of) && !w.part.variants.is_empty() {
@@ -163,7 +155,7 @@ fn comp(v: &mut V<'_>, a: &Asm, c: CompId) -> (Vec<El>, Option<El>) {
             a.open_menu(To::Key(k), Side::BelowEnd, l);
         }).max_w(196.0)));
     }
-    if own.of != Of::Group { e = e.kid(color_select(t, c, &own.color)); }
+    e = e.maybe(crate::wear::line_now(v));
     let facts = facts(t, a, Some(c));
     e = if facts.is_empty() && own.of != Of::Group { e.kid(note(t, Mood::Plain, if v.a.shapes_busy() > 0 { "It is being built" } else { "There is nothing solid in it yet" }, vec![])) } else { e.kids(facts) };
     l.push(e);
@@ -186,10 +178,11 @@ fn several(v: &V<'_>, a: &Asm) -> Vec<El> {
     let t = v.t;
     let ids = a.comps();
     let mut l = vec![title(t, None, &count(ids.len(), "component", "components"), None)];
+    l.extend(crate::wear::line_now(v).map(|e| section(t, true).kid(e)));
     if let [x, y] = ids[..] {
         let hit = a.check.hits.iter().find(|h| { let (p, q) = (a.pieces[h.a].comp, a.pieces[h.b].comp); (a.doc.mech.is_in(p, x) && a.doc.mech.is_in(q, y)) || (a.doc.mech.is_in(p, y) && a.doc.mech.is_in(q, x)) });
         let meant = a.doc.meant.contains(&(x.number().min(y.number()), x.number().max(y.number())));
-        let mut e = section(t, true);
+        let mut e = section(t, false);
         e = match (hit, &a.check.gap) { (Some(h), _) => e.kid(check(t, Mood::Bad, format!("They run {} mm into each other", fmt(h.depth, 2)), None)), (None, Some(g)) => e.kid(kv(t, "Nearest", value(t, if g.mm < 1e-3 { "They touch".into() } else { format!("{} mm", fmt(g.mm, 2)) }))), _ => e.kid(kv(t, "Nearest", value(t, "…"))) };
         l.push(e.kid(switch(t, "They may overlap", meant, act(move |a| a.allow(x, y)))));
     }

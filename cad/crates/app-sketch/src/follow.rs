@@ -62,7 +62,7 @@ impl Follow {
         for p in &parts { moves[p.ca..p.cb].fill(true); }
         let vars: Vec<u32> = r.vars.iter().copied().filter(|&v| moves[r.col[v as usize] as usize]).collect();
         let is_moved = |v: usize| r.col[v] != NONE && moves[r.col[v] as usize];
-        let things = (0..s.ne).filter(|&i| is_moved(s.r0 + i) || s.things[i].points().any(|p| is_moved(2 * p as usize) || is_moved(2 * p as usize + 1))).map(|i| i as u32).collect();
+        let things = (0..s.ne).filter(|&i| is_moved(s.r0 + i) || s.points_of(i).any(|p| is_moved(2 * p as usize) || is_moved(2 * p as usize + 1))).map(|i| i as u32).collect();
         let about = if let Motion::Turn { about } = way.kind { Some(about) } else { None };
         let pts: Vec<PointId> = way.pts.iter().copied().filter(|p| (p.0 as usize) < np).collect();
         let wide = about.map_or(0.0, |c| pts.iter().map(|p| s.at(p.0).dist(c)).fold(0.0, f64::max));

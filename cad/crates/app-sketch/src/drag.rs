@@ -1,5 +1,6 @@
 //! Following the pointer: a drag is a strong but soft pull along whatever the constraints leave free.
 
+use crate::curve::Recipe;
 use crate::equations::{Form, Job, Limit, NONE, Stop, System, Thing, fill};
 use crate::geom::{left_of, through};
 use crate::model::{ConKind, Entity, EntityId, FAR, PointId, Sketch};
@@ -46,7 +47,7 @@ enum Hold { Along(f64), Rim(Vec2) }
 impl Drag {
     /// Takes hold of a point.
     pub fn point(p: PointId) -> Self { Self::new(Grip::Point(p)) }
-    /// Takes hold of a line, a circle or an arc at the place `from`.
+    /// Takes hold of a line, a circle, an arc or a free curve at the place `from`.
     ///
     /// A line travels as a whole. A rim changes its radius, or takes the whole thing along if the radius is set. An arc that is
     /// free bends to go through the pointer, and pulled through its own chord it bends the other way: its ends then change places.
@@ -71,7 +72,7 @@ impl Drag {
         let n = match self.grip {
             Grip::Point(p) => 2 + 4 * sk.point(p).map_or(0, |at| s.arcs.iter().filter(|&&i| s.things[i as usize].round().is_some_and(|c| s.at(c).dist(at) < 1e-6)).count()),
             Grip::Entity { .. } => 8,
-        };
+        } + 2 * s.bows.iter().map(|b| b.pts.len()).max().unwrap_or(0);
         for s in [&mut self.now, &mut self.other] {
             for stops in [&all, &rows] { // without limits on the radii there are more unknowns
                 s.compile(sk, &Job { stops, ..Job::default() });
@@ -116,7 +117,7 @@ impl Drag {
         let as_is = Job { only, calm: !self.base.is_empty(), ..Job::default() };
         if only.is_some() && !self.now.ready(sk, &as_is) { return None; }
         let held = if let Grip::Entity { id, .. } = self.grip { sk.index(id) } else { None };
-        let was = held.map(|i| sk.ents[i].what);
+        let was = held.map(|i| sk.ents[i].what.clone());
         self.pull(sk, only, to);
         if !self.now.is_whole(sk) { // no way to go there: stay
             if let (Some(i), Some(was)) = (held, was) { sk.ents[i].what = was; }
@@ -153,6 +154,12 @@ impl Drag {
                 self.run(sk, only, to, Goal::Line { a, b, h });
             }
             Thing::Circle { .. } | Thing::Arc { .. } => self.pull_rim(sk, only, to, thing, from),
+            // a free curve comes along as it is; its shape is changed at its points
+            Thing::Curve { k, .. } => {
+                let p = self.now.bows[k as usize].pts[0];
+                let was = Point2::new(self.base[2 * p as usize], self.base[2 * p as usize + 1]);
+                self.run(sk, only, was + (to - from), Goal::Body { p, k });
+            }
         }
     }
 
@@ -276,6 +283,8 @@ fn turn_round(sk: &mut Sketch, i: usize) { if let Entity::Arc { a, b, .. } = &mu
 enum Goal {
     /// A point at the pointer.
     Point { p: u32 },
+    /// All of free curve `k`, by its first point.
+    Body { p: u32, k: u32 },
     /// The spot `h` of the way along a line at the pointer.
     Line { a: u32, b: u32, h: f64 },
     /// The rim at the pointer, by its radius.
@@ -322,6 +331,16 @@ impl Pull {
                     let same = c == p || (col[o] == col[q] && col[o + 1] == col[q + 1] && col[q] != NONE && (x[o] - x[q]).abs() + (x[o + 1] - x[q + 1]).abs() < 1e-9);
                     if same { for e in [a, b] { if !self.along.contains(&e) { self.along.push(e); } } }
                 }
+                // the handle of a point of a curve, and all of an ellipse about its centre
+                for b in &s.bows {
+                    if b.recipe == Recipe::Ellipse && b.pts[0] == p { for &e in &b.pts[1..] { if !self.along.contains(&e) { self.along.push(e); } } }
+                    if let Recipe::Through { n, handle, .. } = &b.recipe && let Some(i) = b.pts[..*n].iter().position(|&q| q == p) && let Some(h) = handle[i].map(|h| b.pts[h]) && !self.along.contains(&h) { self.along.push(h); }
+                }
+                for o in 0..2 { row([2 * p + o, NONE, NONE], [1.0, 0.0, 0.0]); }
+                to - was(p)
+            }
+            Goal::Body { p, k } => {
+                for &q in &s.bows[k as usize].pts { if q != p && !self.along.contains(&q) { self.along.push(q); } }
                 for o in 0..2 { row([2 * p + o, NONE, NONE], [1.0, 0.0, 0.0]); }
                 to - was(p)
             }
@@ -359,7 +378,7 @@ impl Pull {
                 self.rest[2 * q as usize + o] += d;
             }
         }
-        if let Goal::Point { p } = goal { (self.rest[2 * p as usize], self.rest[2 * p as usize + 1]) = (to.x, to.y); }
+        if let Goal::Point { p } | Goal::Body { p, .. } = goal { (self.rest[2 * p as usize], self.rest[2 * p as usize + 1]) = (to.x, to.y); }
         fill(&mut self.d, self.of.len(), 0.0);
         self.k0.clone_from(&self.k);
     }
@@ -368,7 +387,7 @@ impl Pull {
     fn aim(&mut self, x: &[f64]) {
         let (at, to) = (|p: u32| Point2::new(x[2 * p as usize], x[2 * p as usize + 1]), self.to);
         let d = match self.goal {
-            Some(Goal::Point { p }) => to - at(p),
+            Some(Goal::Point { p } | Goal::Body { p, .. }) => to - at(p),
             Some(Goal::Line { a, b, h }) => to - at(a) * (1.0 - h) - at(b) * h,
             Some(Goal::Whole { c, r, h, .. }) => to - at(c) - h * x[r],
             Some(Goal::Rim { c, r, .. }) => {
@@ -437,7 +456,7 @@ impl System {
                     add(Limit::Round, i, k / 2.0);
                     if !closed(self.sweep_of(i as u32, &self.x)) { add(Limit::Thin, i, 0.04); add(Limit::Full, i, 0.04); }
                 }
-                Thing::Dot { .. } => {}
+                Thing::Dot { .. } | Thing::Curve { .. } => {}
             }
         }
         self.limits.list = list;
@@ -496,6 +515,11 @@ impl System {
                 Form::Length => line(e.of[0], e.of[2]),
                 Form::Left => line(e.of[2], e.of[4]),
                 Form::MidLeft | Form::Across => line(e.of[4], e.of[6]),
+                Form::Curve => {
+                    // from point to point
+                    let of = &self.wide[e.of[0] as usize].of;
+                    for w in of.chunks_exact(2).collect::<Vec<_>>().windows(2) { line(w[0][0], w[1][0]); }
+                }
                 Form::Angle | Form::Equal => { line(e.of[0], e.of[2]); line(e.of[4], e.of[6]); }
             }
         }
@@ -613,8 +637,8 @@ impl Field<'_> {
             for i in p.a..p.b {
                 let t = nu[i];
                 if t == 0.0 { continue; }
-                let (g, pos, sg) = (&s.g[r.eq[i] as usize], &r.pos[i], &r.sg[i]);
-                for j in 0..8 { if pos[j] != NONE { out[r.rcol[pos[j] as usize] as usize] -= t * g[j] * sg[j]; } }
+                let at = r.ps[i] as usize..r.ps[i + 1] as usize;
+                for ((&k, sg), g) in r.pos[at.clone()].iter().zip(&r.sg[at]).zip(s.slopes(r.eq[i] as usize)) { if k != NONE { out[r.rcol[k as usize] as usize] -= t * g * sg; } }
             }
         }
     }

@@ -1,16 +1,16 @@
 //! What the assembly is made of: its components, one in the other, the joints between them, and the poses that were kept.
 use super::nums::{ANum, n, reach};
-use super::{Asm, On, kind_name, rgb};
+use super::{Asm, On, kind_name};
 use crate::app::*;
 use crate::kit::*;
 use crate::num::How;
+use crate::sight::Goal;
 use crate::theme::*;
 use crate::view::V;
 use crate::view::left::naming;
 use app_doc::app_joint::{CompId, JointId, Kind};
 use app_doc::assembly::Of;
 use app_ui::el::{Cursor, Drag, Phase, Put, Side, To, col, icon, key, row, text};
-use app_ui::geom::Color;
 
 const ROW: f32 = 32.0;
 
@@ -56,13 +56,13 @@ fn comp_row(v: &mut V<'_>, a: &Asm, id: CompId, deep: usize, i: usize) -> El {
     let sign = match own.of { Of::Group => "group", Of::Part(p) | Of::Assembly(p) => v.a.sign_of(p) };
     let mut e = row().id(("comp", id.number())).min_h(ROW).pads(0.0, 5.0, 0.0, 8.0 + deep as f32 * 16.0).gap(7.0).round(R2).cursor(Cursor::Hand);
     if holds > 0 { let folded = a.folded.contains(&id.number()); e = e.kid(ib_of(t, if folded { "right" } else { "down" }, 18.0, 13.0, false, act(move |a| if let Some(a) = a.asm_mut() && !a.folded.remove(&id.number()) { a.folded.insert(id.number()); })).margin(0.0, -3.0, 0.0, -5.0)); }
-    e = e.kid(row().size(22.0, 22.0).justify(Put::Center).kid(icon(sign, 19.0).ink(match rgb(&own.color) { Some(c) => Color([c[0], c[1], c[2], 1.0]), None => if hidden { t.ink3 } else { t.ink2 } }))).kid(name);
+    e = e.kid(row().size(22.0, 22.0).justify(Put::Center).kid(icon(sign, 19.0).ink(match own.wear().filter(|c| !c.clear() && c.rgb().iter().any(|v| *v < 215)) { Some(c) => crate::wear::dot(c), None => if hidden { t.ink3 } else { t.ink2 } }))).kid(name);
     if holds > 0 { e = e.kid(text(a.pieces_in(id).to_string(), small().even()).ink(t.ink3)); }
     if gone { e = e.kid(icon("stop", 16.0).ink(t.red).tip("Its part is not in this project any more", "", "")); }
     if c.ground { e = e.kid(icon("pin", 16.0).ink(t.ink3).tip("Stands on the ground", "", "It never moves. Others are joined to it.")); }
     if a.check.hits.iter().any(|h| [h.a, h.b].iter().any(|p| a.pieces.get(*p).is_some_and(|p| a.doc.mech.is_in(p.comp, id)))) { e = e.kid(row().size(8.0, 8.0).round(4.0).fill(t.orange).tip("It runs into another part", "", "")); }
     e = e.kid(ib_small(t, if own.hide { "eyeoff" } else { "eye" }, false, act(move |a| a.show_comp(id))).alpha(if own.hide || on || hot { 1.0 } else { 0.35 }).tip(if own.hide { "Show" } else { "Hide" }, "V", ""));
-    e = e.click(act(move |a| { let add = a.mods.shift || a.mods.ctrl; a.asm_pick(Some(On::Comp(id)), add); })).double(act(move |a| a.open_comp(id))).menu(act(move |a| { if !a.asm().is_some_and(|q| q.sel.contains(&On::Comp(id))) { a.asm_pick(Some(On::Comp(id)), false); } a.comp_menu(id); }))
+    e = e.click(act(move |a| { let add = a.mods.shift || a.mods.ctrl; a.asm_pick(Some(On::Comp(id)), add); if !add { a.find_on_stage(Goal::Comp(id)); } })).double(act(move |a| a.open_comp(id))).menu(act(move |a| { if !a.asm().is_some_and(|q| q.sel.contains(&On::Comp(id))) { a.asm_pick(Some(On::Comp(id)), false); } a.comp_menu(id); }))
         .enter(act(move |a| a.asm_point(Some(On::Comp(id))))).leave(act(|a| a.asm_point(None))).drag(move |d| Some(act(move |a| a.drag_comp(id, i, d))));
     let into = v.a.comp_drag.is_some_and(|d| d.to == Some(Some(id)));
     if v.a.comp_drag.is_some_and(|d| d.id == id) { e = e.alpha(0.5); }
@@ -158,6 +158,7 @@ impl App {
         l.push(entry(Some("text"), "Rename", act(move |a| { a.left = true; a.sized(); a.rename(Named::Comp(c.number())); })).key("F2"));
         l.push(divider());
         l.push(entry(Some(if own.hide { "eye" } else { "eyeoff" }), if own.hide { "Show" } else { "Hide" }, act(move |a| a.show_comp(c))).key("V"));
+        if self.wears().is_some() { l.push(entry(Some("material"), "Appearance", act(App::open_wear))); }
         l.push(entry(Some("eye"), "Only this one", act(move |a| a.only_comp(c))).hint("Again shows all"));
         l.push(entry(Some("trash"), "Delete", act(|a| a.asm_delete())).key("Del").hint("The part itself stays"));
         let at = self.pointer;

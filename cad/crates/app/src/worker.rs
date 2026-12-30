@@ -4,11 +4,12 @@
 use crate::app::App;
 use crate::fault::guard;
 use app_doc::Part;
-use app_engine::{Built, Engine, Fine, Key, Order, Seen, Solid, fine_for};
+use app_engine::{Built, Engine, Fine, Glimpse, Key, Order, Seen, Solid, rough};
 use kern_math::Aabb3;
 use kern_script::kernel::Cancel;
+use rayon::prelude::*;
 use std::collections::HashMap;
-use std::sync::atomic::{AtomicU32, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicU32, AtomicU64, AtomicUsize, Ordering};
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Condvar, Mutex};
 use std::time::{Duration, Instant};
@@ -26,17 +27,21 @@ pub struct Reply {
     pub dull: Option<String>,
     /// How long all of it took.
     pub ms: f64,
+    /// A first look at something large. The same comes again soon, finer.
+    pub more: bool,
 }
 /// Every step is built, now the bodies are made ready for the stage.
 pub const SHOWING: u32 = u32::MAX;
 /// Something worked out elsewhere, brought back to the window's thread.
 pub type Later = Box<dyn FnOnce(&mut App) + Send>;
-pub enum Out { Built(Reply), Later(Later), /** Something looked at by the way: the view stays as it is unless it says so itself. */ Quiet(Later) }
+/// Parts of a large file that is still being read, for the build that was ordered as `no`.
+pub struct Early { pub no: u64, pub work: u32, pub all: Vec<Glimpse> }
+pub enum Out { Built(Reply), Early(Early), Later(Later), /** Something looked at by the way: the view stays as it is unless it says so itself. */ Quiet(Later) }
 
 #[derive(Default)]
 struct Slot { job: Option<Job>, running: Option<(Cancel, bool)>, quit: bool }
 #[derive(Default)]
-struct Shared { slot: Mutex<Slot>, bell: Condvar, wake: Mutex<Option<Box<dyn Fn() + Send>>>, at: Arc<AtomicU32>, busy: AtomicUsize }
+struct Shared { slot: Mutex<Slot>, bell: Condvar, wake: Mutex<Option<Box<dyn Fn() + Send>>>, at: Arc<AtomicU32>, far: Arc<AtomicU64>, busy: AtomicUsize }
 impl Shared { fn ring(&self) { if let Ok(w) = self.wake.lock() && let Some(w) = &*w { w(); } } }
 
 pub struct Worker { pub engine: Arc<Engine>, shared: Arc<Shared>, out: Receiver<Out>, send: Sender<Out> }
@@ -58,7 +63,7 @@ impl Worker {
                         s = n;
                     }
                 };
-                let done = guard("while a part was built", || build(&engine, job, cancel, shared.at.clone(), &mut chains));
+                let done = guard("while a part was built", || build(&engine, job, cancel, shared.at.clone(), shared.far.clone(), &mut chains, &(Arc::new({ let (send, shared) = (send.clone(), shared.clone()); move |o| { let _ = send.send(o); shared.ring(); } }) as Tell)));
                 if let Ok(mut s) = shared.slot.lock() { s.running = None; }
                 match done { Ok(Some(r)) => { let _ = send.send(Out::Built(r)); } Ok(None) => {} Err(p) => { let _ = send.send(Out::Later(Box::new(move |a| a.stumbled(p)))); } }
                 shared.ring();
@@ -103,42 +108,77 @@ impl Worker {
     pub fn busy(&self) -> bool { self.shared.busy.load(Ordering::SeqCst) > 0 || self.building() }
     /// The step in work, 0 before the first one, or [`SHOWING`].
     pub fn at(&self) -> u32 { self.shared.at.load(Ordering::Relaxed) }
+    /// How many of its parts a long step has done, and of how many.
+    pub fn far(&self) -> Option<(u32, u32)> { Order::told(&self.shared.far) }
 }
 impl Drop for Worker { fn drop(&mut self) { if let Ok(mut s) = self.shared.slot.lock() { s.quit = true; if let Some((c, _)) = &s.running { c.cancel(); } } self.shared.bell.notify_all(); } }
 
-fn build(engine: &Engine, job: Job, cancel: Cancel, at: Arc<AtomicU32>, chains: &mut HashMap<Key, Arc<Vec<u32>>>) -> Option<Reply> {
+type Tell = Arc<dyn Fn(Out) + Send + Sync>;
+
+/// Gathers what comes in quick succession, so that the window draws once for all of it.
+fn gather(no: u64, work: u32, tell: Tell) -> impl Fn(Glimpse) + Send + Sync {
+    let kept: Mutex<(Vec<Glimpse>, Option<Instant>)> = Mutex::default();
+    move |g| {
+        let Ok(mut k) = kept.lock() else { return };
+        k.0.push(g);
+        if k.1.is_some_and(|t| t.elapsed() < Duration::from_millis(90)) { return; }
+        k.1 = Some(Instant::now());
+        tell(Out::Early(Early { no, work, all: std::mem::take(&mut k.0) }));
+    }
+}
+
+fn build(engine: &Engine, job: Job, cancel: Cancel, at: Arc<AtomicU32>, far: Arc<AtomicU64>, chains: &mut HashMap<Key, Arc<Vec<u32>>>, tell: &Tell) -> Option<Reply> {
     let start = Instant::now();
     at.store(0, Ordering::Relaxed);
-    let built = engine.build(&job.part, &Order { upto: job.upto, quick: job.quick, hand: job.hand, cancel: cancel.clone(), at: at.clone() })?;
+    let built = engine.build(&job.part, &Order { upto: job.upto, quick: job.quick, hand: job.hand, cancel: cancel.clone(), at: at.clone(), far: far.clone(), eyes: (!job.quick).then(|| Arc::new(gather(job.no, job.work, tell.clone())) as _) })?;
     at.store(SHOWING, Ordering::Relaxed);
-    let mut dull = None;
-    let all = shown(engine, &built.bodies, job.quick, &cancel, chains, &mut dull)?;
+    let how = Order { cancel, far, ..Order::default() };
+    let (mut dull, built) = (None, Arc::new(built));
+    // Of something large a rough picture comes first: it is there in a third of the time.
+    let fine = fine_of(engine, &built.bodies);
+    if !job.quick && job.hand == 0 && engine.unseen(&built.bodies, fine) > 6000 {
+        let shown = shown_as(engine, &built.bodies, rough(fine), &how, chains, &mut None)?;
+        tell(Out::Built(Reply { no: job.no, work: job.work, quick: false, built: built.clone(), shown, before: vec![], dull: None, ms: start.elapsed().as_secs_f64() * 1e3, more: true }));
+    }
+    let all = shown(engine, &built.bodies, job.quick, &how, chains, &mut dull)?;
     let i = built.steps.iter().position(|s| s.id == job.hand).unwrap_or(0);
-    let before = if i > 0 { shown(engine, &built.steps[i - 1].bodies, false, &cancel, chains, &mut None)? } else { vec![] };
-    Some(Reply { no: job.no, work: job.work, quick: job.quick, built: Arc::new(built), shown: all, before, dull, ms: start.elapsed().as_secs_f64() * 1e3 })
+    let before = if i > 0 { shown(engine, &built.steps[i - 1].bodies, false, &how, chains, &mut None)? } else { vec![] };
+    Some(Reply { no: job.no, work: job.work, quick: job.quick, built, shown: all, before, dull, ms: start.elapsed().as_secs_f64() * 1e3, more: false })
 }
 
 /// A whole part beside the one that shows, such as another size of it. `None` when it was stopped.
 pub fn whole(engine: &Engine, part: &Part, stop: &Cancel) -> Option<(Built, Vec<Shown>)> {
-    let built = engine.build(part, &Order { upto: None, quick: false, hand: 0, cancel: stop.clone(), at: Arc::default() })?;
-    let all = shown(engine, &built.bodies, false, stop, &mut HashMap::new(), &mut None)?;
+    let how = Order { cancel: stop.clone(), ..Order::default() };
+    let built = engine.build(part, &how)?;
+    let all = shown(engine, &built.bodies, false, &how, &mut HashMap::new(), &mut None)?;
     Some((built, all))
 }
 
 /// Bodies made ready for the stage. `None` when it was stopped.
-fn shown(engine: &Engine, bodies: &[Solid], quick: bool, cancel: &Cancel, chains: &mut HashMap<Key, Arc<Vec<u32>>>, dull: &mut Option<String>) -> Option<Vec<Shown>> {
-    let size = bodies.iter().filter_map(|b| b.body.bounds().ok()).fold(Aabb3::EMPTY, |a, b| a.union(b)).size();
-    let mut fine = fine_for(size.x.max(size.y).max(size.z).max(1.0));
+fn shown(engine: &Engine, bodies: &[Solid], quick: bool, how: &Order, chains: &mut HashMap<Key, Arc<Vec<u32>>>, dull: &mut Option<String>) -> Option<Vec<Shown>> {
+    let mut fine = fine_of(engine, bodies);
     // a moving hand wants speed; the fine ones follow as soon as it rests
-    if quick { fine = Fine { chord: fine.chord * 3.0, turn: 0.25 }; }
-    if chains.len() > 400 { chains.clear(); }
+    if quick { fine = Fine { chord: fine.chord * 3.0, turn: fine.turn.max(0.25), small: fine.small * 3.0 }; }
+    shown_as(engine, bodies, fine, how, chains, dull)
+}
+fn fine_of(engine: &Engine, bodies: &[Solid]) -> Fine {
+    let size = bodies.par_iter().map(|b| b.body.reach()).reduce(|| Aabb3::EMPTY, |a, b| a.union(b)).size();
+    engine.fine(size.x.max(size.y).max(size.z).max(1.0), bodies.iter().map(|b| b.faces.len()).sum())
+}
+fn shown_as(engine: &Engine, bodies: &[Solid], fine: Fine, how: &Order, chains: &mut HashMap<Key, Arc<Vec<u32>>>, dull: &mut Option<String>) -> Option<Vec<Shown>> {
+    if chains.len() > 400.max(2 * bodies.len()) { chains.clear(); }
+    let seen = engine.seen_all(bodies, fine, &|done| { how.tell(done, bodies.len()); !how.cancel.is_cancelled() })?;
+    how.tell(0, 0);
+    // equal bodies have equal chains
+    let root = |b: &Solid| b.body.kin().map_or(b.body.id(), |k| k.0.id());
+    let mut new: HashMap<u64, &Solid> = HashMap::new();
+    for b in bodies { if !chains.contains_key(&b.key) { new.entry(root(b)).or_insert(b); } }
+    let new: HashMap<u64, Arc<Vec<u32>>> = new.into_par_iter().map(|(k, b)| (k, Arc::new(kern_occt::show::chains(&b.body)))).collect();
+    for b in bodies { if let Some(c) = new.get(&root(b)) { chains.entry(b.key).or_insert_with(|| c.clone()); } }
+    if how.cancel.is_cancelled() { return None; }
     let mut out = vec![];
-    for b in bodies {
-        if cancel.is_cancelled() { return None; }
-        match engine.seen(b, fine) {
-            Ok(seen) => out.push(Shown { chains: chains.entry(b.key).or_insert_with(|| Arc::new(kern_occt::show::chains(&b.body))).clone(), solid: b.clone(), seen }),
-            Err(e) => *dull = Some(e.message),
-        }
+    for (b, s) in bodies.iter().zip(seen) {
+        match s { Ok(seen) => out.push(Shown { chains: chains.get(&b.key).cloned().unwrap_or_default(), solid: b.clone(), seen }), Err(e) => *dull = Some(e.message) }
     }
     Some(out)
 }

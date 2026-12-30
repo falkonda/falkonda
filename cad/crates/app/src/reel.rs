@@ -324,7 +324,9 @@ impl App {
         let Some(s) = &w.code.text else { return vec![] };
         let scenes = p.reel.plan.as_ref().map_or(&pic.reel.scenes[..], |p| p.scenes());
         let file: String = w.part.name.to_lowercase().chars().map(|c| if c.is_alphanumeric() { c } else { '_' }).collect();
-        app_film::said(pic, scenes, p.eye.as_ref().map(|e| e.1), &s.holds, &self.bodies_seen(), if file.is_empty() { "part" } else { &file }, &|b| (match crate::picture::stuff(w, b) { app_picture::Stuff::Coat(c) => Some(c), _ => None }, crate::picture::own(w, b)))
+        // so that it says that faces of their own are not in it
+        let faces = w.part.faces.keys().map(|f| (*f, Default::default())).chain(pic.faces.iter().map(|f| (*f.0, *f.1))).collect();
+        app_film::said(&Pic { faces, ..pic.clone() }, scenes, p.eye.as_ref().map(|e| e.1), &s.holds, &self.bodies_seen(), if file.is_empty() { "part" } else { &file }, &|b| (match crate::picture::stuff(w, b) { app_picture::Stuff::Coat(c) => Some(c), _ => None }, crate::picture::own(w, b)))
     }
     pub fn film_copy(&mut self) {
         let Some(s) = self.work().and_then(|w| w.code.text.as_ref()).map(|s| s.text()) else { return };

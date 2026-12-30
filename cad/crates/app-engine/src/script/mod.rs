@@ -65,6 +65,15 @@ pub fn sentence(why: &str, fix: Option<&str>) -> String {
 
 /// A plain number with all its digits, but without the last bits of rounding.
 pub fn num(v: f64) -> String { let r = (v * 1e9).round() / 1e9 + 0.0; format!("{}", if (r - v).abs() < 2e-9 { r } else { v }) }
+/// A free curve that goes on from its first pole. Its knots and weights stand there to the last digit: they have no unit.
+pub fn nurbs<P: Copy>(c: &kern_script::kernel::Nurbs<P>, say: impl Fn(P) -> String) -> String {
+    let row = |l: &[f64]| l.iter().map(|x| format!("{x}")).collect::<Vec<_>>().join(",");
+    let mut t = format!("nurbs({}", c.poles[1..].iter().map(|p| say(*p)).collect::<Vec<_>>().join(","));
+    if c.degree != 3 { t += &format!(",degree={}", c.degree); }
+    t += &format!(",knots=[{}]", row(&c.knots));
+    if !c.weights.is_empty() { t += &format!(",weights=[{}]", row(&c.weights)); }
+    t + ")"
+}
 
 /// Words in a row.
 #[derive(Clone, Debug, Default, PartialEq)]

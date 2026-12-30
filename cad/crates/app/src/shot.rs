@@ -116,6 +116,9 @@ impl Script {
             "paper" => { self.rest()?; self.f.app.paper_write(PathBuf::from(w.join(" "))); }
             "fine" => self.f.app.pic_most = w.first().and_then(|x| x.parse().ok()).ok_or("fine wants a number")?,
             "open" => { self.rest()?; let p = PathBuf::from(w.join(" ")); self.f.app.open_path(std::path::absolute(&p).unwrap_or(p)); }
+            "opens" => { self.rest()?; self.opens(PathBuf::from(w.join(" ")), None)?; }
+            // a picture every second while it is being opened: along FOLDER FILE
+            "along" => { self.rest()?; let Some((to, p)) = w.split_first() else { return Err("along wants a folder and a file".into()) }; self.opens(PathBuf::from(p.join(" ")), Some(std::path::Path::new(to)))?; }
             "board" => { self.rest()?; self.f.app.bring_board_to(PathBuf::from(w.join(" ")), true); }
             "sample" => self.f.app.open_sample(),
             "home" => self.f.app.go(None),
@@ -155,6 +158,41 @@ impl Script {
         std::fs::write(to, png(&px, size.w, size.h).ok_or("no picture")?).map_err(|e| format!("{}: {e}", to.display()))
     }
     /// How long a frame takes: the view, its quads, and with the 3D picture made anew.
+    /// Opens a file and says when there is something to see, when all of it is done, and how long the window stood still at most.
+    fn opens(&mut self, p: PathBuf, along: Option<&std::path::Path>) -> Result<(), String> {
+        let (from, had) = (Instant::now(), self.f.app.works.len());
+        let ms = |t: Instant| t.elapsed().as_secs_f64() * 1e3;
+        let (mut part, mut first, mut shape, mut worst, mut still) = (None, None, None, (0.0, 0.0), 0);
+        let mut pictures = 0;
+        self.f.app.open_path(std::path::absolute(&p).unwrap_or(p));
+        worst = if ms(from) > worst.0 { (ms(from), 0.0) } else { worst };
+        while still < 3 {
+            if from.elapsed() > Duration::from_secs(600) { return Err("it is never done".into()); }
+            let (got, t) = (self.f.app.worker.wait(5), Instant::now());
+            if let Some(o) = got { self.f.app.got(o); }
+            self.f.ahead += 5.0;
+            let moves = self.f.tick();
+            self.f.view();
+            if ms(t) > worst.0 { worst = (ms(t), ms(from)); }
+            if self.f.app.works.len() > had && let Some(w) = self.f.app.work() {
+                let seen = if let Some(a) = &w.asm { !a.pieces.is_empty() } else { !w.shown.is_empty() };
+                if part.is_none() && (seen || w.early.as_ref().is_some_and(|e| !e.items.is_empty())) { part = Some(ms(from)); }
+                if seen && first.is_none() { first = Some(ms(from)); }
+                if seen && !self.f.app.worker.building() && shape.is_none() { shape = Some(ms(from)); }
+            }
+            if let Some(to) = along && ms(from) > 1e3 * f64::from(pictures + 1) {
+                let (size, d) = (self.size, card(&mut self.draw, self.power)?);
+                let px = self.f.picture(d, size)?;
+                std::fs::write(to.join(format!("{pictures:02}.png")), png(&px, size.w, size.h).ok_or("no picture")?).map_err(|e| format!("{}: {e}", to.display()))?;
+                pictures += 1;
+            }
+            if self.f.app.worker.busy() || self.f.app.coming.is_some() || moves { still = 0; } else { still += 1; }
+        }
+        let say = |t: Option<f64>| t.map_or("never".into(), |t| format!("{:.1} s", t / 1e3));
+        println!("first part {}, all shapes {}, fine {}, all done {:.1} s (with every step, where a file has them); the window stood still for {:.0} ms at most, {:.1} s after the start", say(part), say(first), say(shape), ms(from) / 1e3, worst.0, worst.1 / 1e3);
+        Ok(())
+    }
+
     fn times(&mut self) -> Result<(), String> {
         let size = self.size;
         let d = card(&mut self.draw, self.power)?;

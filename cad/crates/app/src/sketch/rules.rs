@@ -3,7 +3,7 @@ use super::Thing;
 use super::flat::{ahead, curve, is_dot, is_line};
 use super::sizes::{is_size, kind_name, value, words};
 use crate::kit::fmt;
-use app_doc::app_sketch::{Added, Ask, Axis, ConId, ConKind, Constraint, Entity, EntityId, Names, Point2, PointId, Refusal, Region, Sketch, Span};
+use app_doc::app_sketch::{Added, Ask, Axis, ConId, ConKind, Constraint, Entity, EntityId, Names, Piece, Point2, PointId, Refusal, Region, Sketch, Span};
 use kern_math::Vec2;
 
 /// Everything two or three things can be to each other, in the order it is asked for most.
@@ -151,14 +151,30 @@ fn wish(rule: Rule, l: Vec<ConKind>) -> Wish { Wish { rule, cons: l.into_iter().
 /// The rules that make sense for these things, in the order they are asked for most.
 pub fn asks(sk: &Sketch, sel: &[Thing]) -> Vec<Wish> {
     let (mut l, mut r, mut p, mut out): (Vec<EntityId>, Vec<(EntityId, PointId)>, Vec<PointId>, Vec<Wish>) = (vec![], vec![], vec![], vec![]);
+    let mut free: Vec<(EntityId, Entity)> = vec![];
     for q in sel {
         match q {
             Thing::Point(q) => p.push(*q),
-            Thing::Ent(id) => match sk.entity(*id) { Some(e) if e.is_line() => l.push(*id), Some(e) => match e.centre().filter(|_| e.is_round()) { Some(c) => r.push((*id, c)), None => return out }, None => return out },
+            Thing::Ent(id) => match sk.entity(*id) { Some(e) if e.is_line() => l.push(*id), Some(e) if e.is_curve() => free.push((*id, e)), Some(e) => match e.centre().filter(|_| e.is_round()) { Some(c) => r.push((*id, c)), None => return out }, None => return out },
             _ => return out,
         }
     }
     let real = l.iter().all(|e| e.axis().is_none());
+    if let Some((f, e)) = free.first() {
+        let smooth = |o: EntityId| wish(Rule::Tangent, vec![ConKind::Tangent(o, *f)]);
+        let same = |o: EntityId| wish(Rule::Same, vec![ConKind::Concentric(o, *f)]);
+        match (&p[..], &l[..], &r[..], &free[1..]) {
+            ([a], [], [], []) if !e.points().any(|q| q == *a) => {
+                out.push(wish(Rule::On, vec![ConKind::On(*a, *f)]));
+                if let Some(c) = e.centre() { out.push(Wish { name: "At its centre", ..wish(Rule::Together, vec![ConKind::Together(*a, c)]) }); }
+            }
+            ([], [o], [], []) => { out.push(smooth(*o)); if let Some(c) = e.centre() { out.push(Wish { name: "Centre on it", ..wish(Rule::On, vec![ConKind::On(c, *o)]) }); } }
+            ([], [], [(o, _)], []) => { out.push(smooth(*o)); if e.centre().is_some() { out.push(same(*o)); } }
+            ([], [], [], [(o, w)]) => { out.push(smooth(*o)); if e.centre().is_some() && w.centre().is_some() { out.push(same(*o)); } }
+            _ => {}
+        }
+        return out;
+    }
     // the first one stays the model for all others
     let each = |v: &[EntityId], f: fn(EntityId, EntityId) -> ConKind| -> Vec<ConKind> { v[1..].iter().map(|b| f(v[0], *b)).collect() };
     match (&p[..], &l[..], &r[..]) {
@@ -322,6 +338,15 @@ pub enum Spot { Ent(EntityId), Point(PointId), Joint(PointId), Touch(ConId) }
 /// A place, and the way out from it. Up is positive.
 #[derive(Clone, Copy, Debug)]
 pub struct Anchor { pub key: Spot, pub at: Point2, pub n: Vec2 }
+/// Where two curves come nearest to each other.
+fn touch(g: &Piece, h: &Piece) -> Point2 {
+    let (g, h) = if g.is_free() { (g, h) } else { (h, g) };
+    let far = |t: f64| h.distance(g.at(t).0);
+    let mut t = (0..=96).map(|i| i as f64 / 96.0).min_by(|a, b| far(*a).total_cmp(&far(*b))).unwrap_or(0.0);
+    let mut w = 1.0 / 96.0;
+    while w > 1e-7 { let l = [(t - w).max(0.0), t, (t + w).min(1.0)]; t = l.into_iter().min_by(|a, b| far(*a).total_cmp(&far(*b))).unwrap_or(t); w *= 0.6; }
+    g.at(t).0
+}
 /// At the middle of a line, beside a point, or at the corner a rule is about. `side` tells on which side of a line there is room.
 pub fn anchors(sk: &Sketch, c: &Constraint, side: &dyn Fn(EntityId) -> f64) -> Vec<Anchor> {
     const BESIDE: Vec2 = Vec2 { x: 0.74, y: 0.67 };
@@ -329,6 +354,7 @@ pub fn anchors(sk: &Sketch, c: &Constraint, side: &dyn Fn(EntityId) -> f64) -> V
         if id.axis().is_some() { return None; }
         let g = sk.piece(id)?;
         if g.is_line() { return Some(Anchor { key: Spot::Ent(id), at: (g.start() + g.end()) * 0.5, n: ahead(g.start(), g.end()).perp() * side(id) }); }
+        if g.is_free() { let (at, d) = g.at(0.5); return Some(Anchor { key: Spot::Ent(id), at, n: d.perp() }); }
         let c = sk.point(sk.entity(id)?.centre()?)?;
         let at = if g.is_full() { c + Vec2::new(-0.707, 0.707) * sk.radius(id)? } else { g.at(0.5).0 };
         Some(Anchor { key: Spot::Ent(id), at, n: ahead(at, c) })
@@ -347,11 +373,12 @@ pub fn anchors(sk: &Sketch, c: &Constraint, side: &dyn Fn(EntityId) -> f64) -> V
             let joint = x.ends().and_then(|l| l.into_iter().find(|p| y.ends().is_some_and(|m| m.contains(p))));
             if let Some(p) = joint && let Some(z) = sk.point(p) {
                 let away = |e: &Entity| e.ends().and_then(|[a, b]| sk.point(if a == p { b } else { a })).map_or(Vec2::ZERO, |q| ahead(z, q));
-                let bow = if smooth { [x, y].iter().find_map(|e| e.centre()).and_then(|c| sk.point(c)) } else { None };
+                let bow = if smooth { [&x, &y].iter().find_map(|e| e.centre()).and_then(|c| sk.point(c)) } else { None };
                 let n = match bow { Some(m) => ahead(z, m), None => (away(&x) + away(&y)).normalized().unwrap_or(BESIDE) };
                 return vec![Anchor { key: Spot::Joint(p), at: z, n }];
             }
             if !smooth { return many(&[on(a), on(b)]); }
+            if (x.is_curve() || y.is_curve()) && let (Some(g), Some(h)) = (curve(sk, a), curve(sk, b)) { return vec![Anchor { key: Spot::Touch(c.id), at: touch(&g, &h), n: BESIDE }]; }
             // where a line touches a circle, or two circles each other
             let (l, r) = if x.is_line() { (a, b) } else { (b, a) };
             let (Some(f), Some(m)) = (curve(sk, l), sk.entity(r).and_then(|e| e.centre()).and_then(|p| sk.point(p))) else { return vec![] };

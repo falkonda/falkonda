@@ -35,7 +35,7 @@ fn spot(p: Point2) -> Spot { ((p.x * 1e4).round() as i64, (p.y * 1e4).round() as
 /// The corners of a drawing that can be rounded.
 pub fn corners(sk: &Sketch) -> Vec<Corner> {
     let mut m: Vec<(Spot, PointId, Vec<EntityId>)> = vec![];
-    for e in sk.entities().iter().filter(|e| !e.help && matches!(e.what, Entity::Line { .. } | Entity::Arc { .. })) {
+    for e in sk.entities().iter().filter(|e| !e.help) {
         for p in e.what.ends().into_iter().flatten() {
             let Some(k) = sk.point(p).map(spot) else { continue };
             if let Some(q) = m.iter_mut().find(|q| q.0 == k) { q.2.push(e.id); } else { m.push((k, p, vec![e.id])); }
@@ -59,7 +59,7 @@ pub fn run_of(sk: &Sketch, id: EntityId) -> Vec<EntityId> {
     let Some(e) = sk.drawn(id) else { return vec![] };
     if e.what.ends().is_none() { return vec![id]; }
     let ends = |w: &Entity| w.ends().into_iter().flatten().filter_map(|p| sk.point(p).map(spot)).collect::<Vec<_>>();
-    let all: Vec<(EntityId, Vec<Spot>)> = sk.entities().iter().filter(|o| o.help == e.help && matches!(o.what, Entity::Line { .. } | Entity::Arc { .. })).map(|o| (o.id, ends(&o.what))).collect();
+    let all: Vec<(EntityId, Vec<Spot>)> = sk.entities().iter().filter(|o| o.help == e.help && o.what.ends().is_some()).map(|o| (o.id, ends(&o.what))).collect();
     let (mut out, mut i) = (vec![id], 0);
     while let Some(now) = out.get(i).copied() {
         for k in all.iter().find(|o| o.0 == now).map(|o| o.1.clone()).unwrap_or_default() {
@@ -69,6 +69,12 @@ pub fn run_of(sk: &Sketch, id: EntityId) -> Vec<EntityId> {
         i += 1;
     }
     out
+}
+/// The helper lines along both half axes of an ellipse. They carry its sizes.
+pub fn half_axes(sk: &Sketch, id: EntityId) -> Option<[EntityId; 2]> {
+    let Entity::Ellipse { c, a, b, .. } = sk.entity(id)? else { return None };
+    let line = |p: PointId| sk.entities().iter().find(|e| e.what == Entity::Line { a: c, b: p }).map(|e| e.id);
+    Some([line(a)?, line(b)?])
 }
 /// What size goes with these things. For two points it depends on where the pointer is: beside them, above them, or between.
 pub fn size_for(sk: &Sketch, l: &[Thing], at: Option<Point2>, u: f64) -> Option<ConKind> {
@@ -83,9 +89,16 @@ pub fn size_for(sk: &Sketch, l: &[Thing], at: Option<Point2>, u: f64) -> Option<
         Some(match (out(at.x, x.x, y.x), out(at.y, x.y, y.y)) { (false, true) => ConKind::Dist { p: a, q: b, along: Some(Axis::X) }, (true, false) => ConKind::Dist { p: a, q: b, along: Some(Axis::Y) }, _ => k })
     };
     let centre = |e: EntityId| sk.entity(e)?.centre();
+    let round = |e: EntityId| sk.entity(e).is_some_and(|e| e.is_round());
+    let own = |p: PointId, e: EntityId| sk.entity(e).is_some_and(|e| e.points().any(|q| q == p));
     let flat = |a: EntityId, b: EntityId| { let (Some(u), Some(v)) = (curve(sk, a), curve(sk, b)) else { return false }; ahead(u.start(), u.end()).cross(ahead(v.start(), v.end())).abs() < 2e-4 };
     match (&p[..], &e[..]) {
-        ([], [a]) => if a.axis().is_some() { None } else { rules::as_size(sk, *a) },
+        ([], [a]) => if a.axis().is_some() { None } else if let Some(l) = half_axes(sk, *a) {
+            // the half axis that the pointer is nearer to
+            let across = at.is_some_and(|at| { let off = |e: EntityId| curve(sk, e).map_or(0.0, |g| (at - g.start()).dot(ahead(g.start(), g.end())).abs()); off(l[1]) > off(l[0]) });
+            Some(ConKind::Len(l[usize::from(across)]))
+        } else { rules::as_size(sk, *a) },
+        ([a], [b]) if sk.entity(*b).is_some_and(|e| e.is_curve()) => if own(*a, *b) { None } else { Some(ConKind::Gap(*a, *b)) },
         ([a, b], []) => two(*a, *b),
         ([a], [b]) => if is_line(sk, *b) { Some(ConKind::Gap(*a, *b)) } else { two(*a, centre(*b)?) },
         ([], [a, b]) => match (is_line(sk, *a), is_line(sk, *b)) {
@@ -97,7 +110,7 @@ pub fn size_for(sk: &Sketch, l: &[Thing], at: Option<Point2>, u: f64) -> Option<
             }
             (true, false) => Some(ConKind::Gap(centre(*b)?, *a)),
             (false, true) => Some(ConKind::Gap(centre(*a)?, *b)),
-            (false, false) => { let (x, y) = (centre(*a)?, centre(*b)?); if sk.point(x)?.dist(sk.point(y)?) < 1e-6 { Some(ConKind::Apart(*a, *b)) } else { two(x, y) } }
+            (false, false) => { let (x, y) = (centre(*a)?, centre(*b)?); if sk.point(x)?.dist(sk.point(y)?) < 1e-6 { (round(*a) && round(*b)).then_some(ConKind::Apart(*a, *b)) } else { two(x, y) } }
         },
         _ => None,
     }
@@ -333,7 +346,7 @@ impl Changer {
                 let Some(s) = a.session() else { return };
                 let b = s.base();
                 let near = b.entities().iter().filter(|e| !matches!(e.what, Entity::Dot { .. })).filter_map(|e| Some((e.id, b.piece(e.id)?.distance(at) / f.u))).filter(|q| q.1 < 46.0).min_by(|a, b| a.1.total_cmp(&b.1)).map(|q| q.0).or(o.pre.filter(|e| b.drawn(*e).is_some()));
-                let side = near.and_then(|e| { let g = b.piece(e)?; Some((e, if g.is_line() { g.left_of(at) > 0.0 } else { at.dist(b.point(b.entity(e)?.centre()?)?) > b.radius(e)? })) });
+                let side = near.and_then(|e| { let g = b.piece(e)?; Some((e, if g.is_line() || g.is_free() { g.left_of(at) > 0.0 } else { at.dist(b.point(b.entity(e)?.centre()?)?) > b.radius(e)? })) });
                 if side == o.side { return; }
                 o.side = side;
                 let Some((e, _)) = side else { o.row.clear(); o.res = None; a.untry(); hush(a); return };

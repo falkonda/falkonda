@@ -1,13 +1,15 @@
 //! What a STEP file says about its solids besides their shape: how the parts are called and which colour they have. The kernel reads
-//! the shapes; this walks through the same tree in the same order, so the first name belongs to the first solid.
+//! the shapes; this walks through the same tree in the same order, so the first name belongs to the first solid. It also writes colours
+//! into a file, for the kernel writes none.
 use std::collections::{BTreeMap, HashMap, HashSet};
 
-/// The name and the colour of one solid, as far as the file gives them.
+/// The name and the colour of one solid, as far as the file gives them. `faces` are those that look different, by their place among all
+/// `count` of them.
 #[derive(Clone, Debug, Default, PartialEq)]
-pub struct Said { pub name: String, pub color: Option<[u8; 3]> }
+pub struct Said { pub name: String, pub color: Option<[u8; 3]>, pub faces: Vec<(usize, [u8; 3])>, pub count: usize }
 
 /// Only these matter here. The thousands of points and curves are passed over.
-const KNOWN: [&str; 24] = ["PRODUCT", "PRODUCT_DEFINITION", "PRODUCT_DEFINITION_FORMATION", "PRODUCT_DEFINITION_FORMATION_WITH_SPECIFIED_SOURCE", "PRODUCT_DEFINITION_SHAPE", "SHAPE_DEFINITION_REPRESENTATION",
+const KNOWN: [&str; 27] = ["CLOSED_SHELL", "OPEN_SHELL", "ORIENTED_CLOSED_SHELL","PRODUCT", "PRODUCT_DEFINITION", "PRODUCT_DEFINITION_FORMATION", "PRODUCT_DEFINITION_FORMATION_WITH_SPECIFIED_SOURCE", "PRODUCT_DEFINITION_SHAPE", "SHAPE_DEFINITION_REPRESENTATION",
     "ADVANCED_BREP_SHAPE_REPRESENTATION", "MANIFOLD_SURFACE_SHAPE_REPRESENTATION", "FACETED_BREP_SHAPE_REPRESENTATION", "TESSELLATED_SHAPE_REPRESENTATION", "SHAPE_REPRESENTATION", "MAPPED_ITEM", "REPRESENTATION_MAP",
     "NEXT_ASSEMBLY_USAGE_OCCURRENCE", "CONTEXT_DEPENDENT_SHAPE_REPRESENTATION", "REPRESENTATION_RELATIONSHIP", "SHAPE_REPRESENTATION_RELATIONSHIP", "REPRESENTATION_RELATIONSHIP_WITH_TRANSFORMATION",
     "MANIFOLD_SOLID_BREP", "BREP_WITH_VOIDS", "TESSELLATED_SOLID", "SHELL_BASED_SURFACE_MODEL", "STYLED_ITEM", "OVER_RIDING_STYLED_ITEM"];
@@ -97,8 +99,11 @@ fn entities(t: &str) -> BTreeMap<u64, Entity<'_>> {
 }
 
 /// The solids of the file one after the other. Nothing at all if the file is not understood.
-pub fn solids(text: &str) -> Vec<Said> {
-    let all = entities(text);
+pub fn solids(text: &str) -> Vec<Said> { read(&entities(text)).into_iter().map(|f| f.said).collect() }
+
+/// A solid in the file: what is said of it, its number, that of the shape it is in, and those of its faces.
+struct Found { said: Said, id: u64, within: u64, faces: Vec<u64> }
+fn read(all: &BTreeMap<u64, Entity<'_>>) -> Vec<Found> {
     let part = |i: u64, k: &str| all.get(&i).and_then(|e| e.iter().find(|q| q.0 == k)).map(|q| args(q.1));
     let nth = |a: &[&str], n: usize| a.get(n).and_then(|s| id(s));
     let is_solid = |i: u64| all.get(&i).is_some_and(|e| e.iter().any(|q| matches!(q.0, "MANIFOLD_SOLID_BREP" | "BREP_WITH_VOIDS" | "TESSELLATED_SOLID")));
@@ -159,7 +164,6 @@ pub fn solids(text: &str) -> Vec<Said> {
     for e in all.values() {
         let Some(a) = e.iter().find(|k| k.0 == "STYLED_ITEM").or_else(|| e.iter().find(|k| k.0 == "OVER_RIDING_STYLED_ITEM")).map(|k| args(k.1)) else { continue };
         let (Some(styles), Some(on)) = (a.get(1), nth(&a, 2)) else { continue };
-        if !is_shape(on) { continue; }
         let (mut row, mut seen) = (refs(styles), HashSet::new());
         while let Some(i) = row.pop() {
             if !seen.insert(i) || seen.len() > 200 { continue; }
@@ -184,12 +188,72 @@ pub fn solids(text: &str) -> Vec<Said> {
     let found = w.out;
     let mut many: HashMap<u64, usize> = HashMap::new();
     for (r, i) in &found { if items[r].iter().filter(|q| is_solid(**q)).count() > 1 { *many.entry(*i).or_default() += 1; } }
+    let shell = |i: u64| part(i, "CLOSED_SHELL").or_else(|| part(i, "OPEN_SHELL")).and_then(|a| Some(refs(a.get(1)?))).unwrap_or_default();
+    // the outer skin first, then those of the hollows
+    let faces_of = |i: u64| -> Vec<u64> {
+        let Some(a) = part(i, "MANIFOLD_SOLID_BREP").filter(|a| a.len() > 1).or_else(|| part(i, "BREP_WITH_VOIDS")) else { return vec![] };
+        a.iter().skip(1).flat_map(|s| refs(s)).flat_map(|s| part(s, "ORIENTED_CLOSED_SHELL").map_or_else(|| shell(s), |o| o.get(2).and_then(|s| id(s)).map_or(vec![], shell))).collect()
+    };
     found.into_iter().map(|(r, i)| {
+        let faces = faces_of(i);
+        let own_of: Vec<Option<[u8; 3]>> = faces.iter().map(|f| color.get(f).copied()).collect();
+        // some programs colour every face and not the solid: then the colour that most faces have is that of the solid
+        let mut times: BTreeMap<[u8; 3], usize> = BTreeMap::new();
+        if own_of.iter().all(Option::is_some) { for c in own_of.iter().flatten() { *times.entry(*c).or_default() += 1; } }
+        let whole_color = times.into_iter().max_by_key(|t| t.1).map(|t| t.0).or_else(|| color.get(&i).copied());
+        let spots = own_of.iter().enumerate().filter_map(|(k, c)| Some((k, (*c)?))).filter(|c| Some(c.1) != whole_color).collect();
         let whole = owner.get(&r).or_else(|| owner.get(same.get(&r)?)).and_then(|d| called(*d)).unwrap_or_default();
         // several solids in one part: each may have a name of its own
         let own = all[&i].iter().filter_map(|k| args(k.1).first().map(|s| words(s))).find(|s| !s.is_empty() && !matches!(s.to_ascii_lowercase().as_str(), "none" | "null" | "solid" | "brep")).unwrap_or_default();
-        Said { name: if whole.is_empty() || many.contains_key(&i) && !own.is_empty() { own } else { whole }, color: color.get(&i).copied() }
+        let said = Said { name: if whole.is_empty() || many.contains_key(&i) && !own.is_empty() { own } else { whole }, color: whole_color, faces: spots, count: faces.len() };
+        Found { said, id: i, within: r, faces }
     }).collect()
+}
+
+/// The colours of a solid that goes out, in the order of the solids: its own, those of single faces, and how many faces it has.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Paint { pub color: Option<[u8; 3]>, pub faces: Vec<(usize, [u8; 3])>, pub count: usize }
+
+/// The file with colours in it. Where it is not clear which solid or face is meant, they stay without.
+pub fn paint(text: &str, looks: &[Paint]) -> String {
+    use std::fmt::Write;
+    let all = entities(text);
+    let found = read(&all);
+    let end = text.rfind("ENDSEC;");
+    let (Some(end), true, true) = (end, found.len() == looks.len(), looks.iter().any(|l| l.color.is_some() || !l.faces.is_empty())) else { return text.into() };
+    // numbers go on behind the largest one
+    let (b, mut last, mut i) = (text.as_bytes(), 0u64, 0);
+    while i < b.len() { if b[i] == b'#' { let mut n = 0u64; while i + 1 < b.len() && b[i + 1].is_ascii_digit() { i += 1; n = n.saturating_mul(10).saturating_add(u64::from(b[i] - b'0')); } last = last.max(n.min(1 << 40)); } i += 1; }
+    let mut out = String::new();
+    let mut add = |s: &str| { last += 1; let _ = writeln!(out, "#{last}={s};"); last };
+    let mut styles: HashMap<[u8; 3], u64> = HashMap::new();
+    let mut within: BTreeMap<u64, Vec<u64>> = BTreeMap::new();
+    for (f, l) in found.iter().zip(looks) {
+        let mut style = |c: [u8; 3], add: &mut dyn FnMut(&str) -> u64| *styles.entry(c).or_insert_with(|| {
+            let [r, g, b] = c.map(|v| format!("{:?}", (f64::from(v) / 255.0 * 1e6).round() / 1e6));
+            let c = add(&format!("COLOUR_RGB('',{r},{g},{b})"));
+            let c = add(&format!("FILL_AREA_STYLE_COLOUR('',#{c})"));
+            let c = add(&format!("FILL_AREA_STYLE('',(#{c}))"));
+            let c = add(&format!("SURFACE_STYLE_FILL_AREA(#{c})"));
+            let c = add(&format!("SURFACE_SIDE_STYLE('',(#{c}))"));
+            let c = add(&format!("SURFACE_STYLE_USAGE(.BOTH.,#{c})"));
+            add(&format!("PRESENTATION_STYLE_ASSIGNMENT((#{c}))"))
+        });
+        let whole = l.color.map(|c| { let s = style(c, &mut add); add(&format!("STYLED_ITEM('color',(#{s}),#{})", f.id)) });
+        within.entry(f.within).or_default().extend(whole);
+        if f.faces.len() != l.count { continue; }
+        for (k, c) in &l.faces {
+            let Some(face) = f.faces.get(*k) else { continue };
+            let s = style(*c, &mut add);
+            let n = match whole { Some(w) => add(&format!("OVER_RIDING_STYLED_ITEM('overriding color',(#{s}),#{face},#{w})")), None => add(&format!("STYLED_ITEM('color',(#{s}),#{face})")) };
+            within.entry(f.within).or_default().push(n);
+        }
+    }
+    for (r, l) in within.iter().filter(|w| !w.1.is_empty()) {
+        let Some(room) = all.get(r).and_then(|e| e.iter().find(|k| k.0.ends_with("SHAPE_REPRESENTATION"))).and_then(|k| args(k.1).get(2).and_then(|s| id(s))) else { return text.into() };
+        add(&format!("MECHANICAL_DESIGN_GEOMETRIC_PRESENTATION_REPRESENTATION('',({}),#{room})", l.iter().map(|i| format!("#{i}")).collect::<Vec<_>>().join(",")));
+    }
+    format!("{}{out}{}", &text[..end], &text[end..])
 }
 
 #[cfg(test)]
@@ -202,7 +266,29 @@ mod tests {
 
     #[test]
     fn names_and_colours() {
-        assert_eq!(solids(TWO), [Said { name: "Cover; big".into(), color: None }, Said { name: "Tür".into(), color: Some([255, 128, 0]) }]);
+        assert_eq!(solids(TWO), [Said { name: "Cover; big".into(), ..Said::default() }, Said { name: "Tür".into(), color: Some([255, 128, 0]), ..Said::default() }]);
+    }
+
+    /// What goes out comes back: the colour of a solid and those of its faces, also of one with a hollow.
+    #[test]
+    fn colours_go_out() {
+        let t = TWO.replace("ENDSEC;\nEND-ISO", "#94=CLOSED_SHELL('',(#101,#102,#103));\n#95=CLOSED_SHELL('',(#104,#105));\nENDSEC;\nEND-ISO");
+        let red = [200, 55, 45];
+        let l = [Paint { color: Some(red), faces: vec![(1, [1, 2, 3])], count: 3 }, Paint { color: None, faces: vec![(0, red)], count: 2 }];
+        let p = paint(&t, &l);
+        let s = solids(&p);
+        assert_eq!((s[0].color, &s[0].faces, s[0].count), (Some(red), &l[0].faces, 3));
+        assert_eq!((s[1].color, &s[1].faces, s[1].count), (Some([255, 128, 0]), &l[1].faces, 2));
+        assert_eq!(p.matches("COLOUR_RGB").count(), 3, "each colour once, and the one from before");
+        assert!(p.ends_with("ENDSEC;\nEND-ISO-10303-21;\n") && p.starts_with(&t[..t.len() - 30]));
+        // another number of faces or solids: better none than on a wrong one
+        assert!(solids(&paint(&t, &[Paint { count: 4, ..l[0].clone() }, l[1].clone()]))[0].faces.is_empty());
+        assert_eq!(paint(&t, &l[..1]), t);
+        // every face has one and the solid has none: most of them count
+        let q = paint(&t, &[Paint { color: None, faces: vec![(0, red), (1, red), (2, [9, 9, 9])], count: 3 }, Paint::default()]);
+        assert_eq!((solids(&q)[0].color, &solids(&q)[0].faces), (Some(red), &vec![(2, [9, 9, 9])]));
+        let hollow = t.replace("#8=MANIFOLD_SOLID_BREP('',#94)", "#8=BREP_WITH_VOIDS('',#94,(#96));\n#96=ORIENTED_CLOSED_SHELL('',*,#95,.F.)");
+        assert_eq!(solids(&hollow)[0].count, 5);
     }
 
     /// One part that stands in an assembly twice comes out twice.

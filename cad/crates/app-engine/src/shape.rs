@@ -1,9 +1,9 @@
 //! Closed flat shapes: from a sketch, or drawn by a step itself.
 use crate::store::Mix;
 use app_doc::steps::Region as Wanted;
-use app_sketch::{Piece, Point2, Region, Regions};
+use app_sketch::{Exact, Free, Piece, Point2, Region, Regions};
 use kern_math::{Frame, Vec2, Vec3};
-use kern_script::kernel::{Path, Profile, Seg2, Seg3};
+use kern_script::kernel::{Nurbs, Path, Profile, Seg2, Seg3};
 use std::collections::BTreeSet;
 use std::f64::consts::FRAC_PI_2;
 
@@ -16,12 +16,34 @@ fn seg(p: &Piece) -> Seg2 {
         Piece::Line { a, b } => Seg2::Line { a, b },
         Piece::Arc { c, r, left, full: true, .. } => Seg2::Circle { center: c, r, ccw: left },
         Piece::Arc { a, b, c, left, .. } => Seg2::Arc { a, b, center: c, ccw: left },
+        Piece::Free(ref f) => match f.exact() {
+            Exact::Ellipse { c, u, v, .. } => if f.full { Seg2::Ellipse { center: c, a: u, b: v } } else { Seg2::EllipseArc { a: f.a, b: f.b, center: c, u, v } },
+            Exact::Spline { degree, knots, poles, weights } => Seg2::Nurbs(Nurbs { degree, knots, poles, weights }),
+        },
+    }
+}
+/// A free curve by its poles, also a part of an ellipse.
+fn nurbs(f: &Free) -> Nurbs<Point2> {
+    let mut c = match f.exact() {
+        Exact::Ellipse { c, u, v, from, to } => Nurbs::oval(c, u, v, from, to - from),
+        Exact::Spline { degree, knots, poles, weights } => Nurbs { degree, knots, poles, weights },
+    };
+    let l = c.poles.len() - 1;
+    (c.poles[0], c.poles[l]) = (f.a, f.b);
+    c
+}
+/// All that makes a piece what it is.
+fn mix(p: &Piece, m: Mix) -> Mix {
+    match *p {
+        Piece::Line { a, b } => m.nums([a.x, a.y, b.x, b.y]),
+        Piece::Arc { a, b, c, r, left, full } => m.nums([a.x, a.y, b.x, b.y, c.x, c.y, r]).int(left as u32 + 2 * full as u32),
+        Piece::Free(ref f) => { let c = nurbs(f); c.poles.iter().fold(m.text("free").int(c.degree as u32).int(c.poles.len() as u32), |m, p| m.nums([p.x, p.y])).nums(c.knots).nums(c.weights) }
     }
 }
 
 impl Shape {
     pub fn of(r: &Region) -> Self {
-        let row = |o: &app_sketch::Outline| o.sides.iter().map(|s| (s.from.number(), s.piece)).collect();
+        let row = |o: &app_sketch::Outline| o.sides.iter().map(|s| (s.from.number(), s.piece.clone())).collect();
         Self { outer: row(&r.outline), holes: r.holes.iter().map(row).collect() }
     }
     pub fn all(&self) -> impl Iterator<Item = &(u32, Piece)> { self.outer.iter().chain(self.holes.iter().flatten()) }
@@ -30,14 +52,13 @@ impl Shape {
     pub fn profile(&self, frame: Frame) -> Profile { Profile { frame, outer: self.outer.iter().map(|p| seg(&p.1)).collect(), holes: self.holes.iter().map(|h| h.iter().map(|p| seg(&p.1)).collect()).collect() } }
     pub fn mix(&self, m: Mix) -> Mix {
         [&self.outer].into_iter().chain(&self.holes).fold(m, |m, row| row.iter().fold(m.int(row.len() as u32), |m, (n, p)| {
-            let m = m.int(*n);
-            match *p { Piece::Line { a, b } => m.nums([a.x, a.y, b.x, b.y]), Piece::Arc { a, b, c, r, left, full } => m.nums([a.x, a.y, b.x, b.y, c.x, c.y, r]).int(left as u32 + 2 * full as u32) }
+            mix(p, m.int(*n))
         }))
     }
 
     /// The same shape in another place, turned as it may be, and `k` times as large. `to` says where each point goes.
     pub fn moved(&self, k: f64, to: impl Fn(Point2) -> Point2) -> Self {
-        let row = |r: &Vec<(u32, Piece)>| -> Vec<(u32, Piece)> { r.iter().map(|(n, p)| (*n, match *p { Piece::Line { a, b } => Piece::Line { a: to(a), b: to(b) }, Piece::Arc { a, b, c, r, left, full } => Piece::Arc { a: to(a), b: to(b), c: to(c), r: r * k, left, full } })).collect() };
+        let row = |r: &Vec<(u32, Piece)>| -> Vec<(u32, Piece)> { r.iter().map(|(n, p)| (*n, p.moved(k, &to))).collect() };
         Self { outer: row(&self.outer), holes: self.holes.iter().map(row).collect() }
     }
 
@@ -67,11 +88,12 @@ impl Shape {
     }
 }
 
-/// The box around flat shapes, exact for straight and round sides.
+/// The box around flat shapes, exact.
 pub fn extent(all: &[Shape]) -> (Point2, Point2) {
     let mut lo = Point2::new(f64::INFINITY, f64::INFINITY);
     let mut hi = -lo;
     for (_, p) in all.iter().flat_map(|s| &s.outer) {
+        if p.is_free() { let (a, b) = p.bounds(); lo = lo.min(a); hi = hi.max(b); }
         for q in [p.start(), p.end()] { lo = lo.min(q); hi = hi.max(q); }
         if let Piece::Arc { c, r, .. } = p { for k in 0..4 { let w = k as f64 * FRAC_PI_2; let q = Point2::new(c.x + r * w.cos(), c.y + r * w.sin()); if p.distance(q) < 1e-9 * r.max(1.0) { lo = lo.min(q); hi = hi.max(q); } } }
     }
@@ -119,7 +141,7 @@ pub fn remember(r: &Region) -> Wanted { let p = r.point_inside(); Wanted { lines
 /// Puts pieces in a row, the first one at an open end, or at the piece nearest to `from`. `None` where they do not form one way.
 pub fn chain(pieces: &[Piece], from: impl Fn(Point2) -> f64) -> Option<Vec<Piece>> {
     let near = |p: Point2, q: Point2| p.dist(q) < 1e-6;
-    if let [p] = pieces { return Some(vec![if !p.is_full() && from(p.end()) < from(p.start()) { p.flip() } else { *p }]); }
+    if let [p] = pieces { return Some(vec![if !p.is_full() && from(p.end()) < from(p.start()) { p.flip() } else { p.clone() }]); }
     let ends = |p: Point2| pieces.iter().map(|q| usize::from(near(q.start(), p)) + usize::from(near(q.end(), p))).sum::<usize>();
     if pieces.iter().any(|p| p.is_full() || ends(p.start()) > 2 || ends(p.end()) > 2) { return None; }
     let open: Vec<Point2> = pieces.iter().flat_map(|p| [p.start(), p.end()]).filter(|p| ends(*p) == 1).collect();
@@ -141,6 +163,12 @@ pub fn way(frame: &Frame, row: &[Piece]) -> Path {
     let up = |p: Point2| frame.to_world(Vec3::new(p.x, p.y, 0.0));
     Path { segs: row.iter().flat_map(|p| match p {
         Piece::Line { a, b } => vec![Seg3::Line { a: up(*a), b: up(*b) }],
+        Piece::Free(f) => {
+            let mut l = nurbs(f).smooth_parts();
+            // all the way round in two halves, like a circle
+            if let [c] = &l[..] && f.full { let (a, b) = c.domain(); let (a, b) = c.split((a + b) / 2.0); l = vec![a, b]; }
+            l.into_iter().map(|c| Seg3::Nurbs(c.map(up))).collect()
+        }
         p if p.is_full() => vec![Seg3::Arc { a: up(p.start()), mid: up(p.at(0.25).0), b: up(p.at(0.5).0) }, Seg3::Arc { a: up(p.at(0.5).0), mid: up(p.at(0.75).0), b: up(p.start()) }],
         p => vec![Seg3::Arc { a: up(p.start()), mid: up(p.at(0.5).0), b: up(p.end()) }],
     }).collect() }

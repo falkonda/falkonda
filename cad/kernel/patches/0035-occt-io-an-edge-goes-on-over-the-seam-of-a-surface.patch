@@ -1,0 +1,87 @@
+From 15d046e6fc3fc0776fc2f135dd33a41a7a5e7415 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Wed, 30 Dec 2026 14:42:48 +0000
+Subject: [PATCH] occt-io: an edge goes on over the seam of a surface
+
+The search for the next point of an edge stopped at the seam of a wall that closes, as it does at the border of one that
+ends, and took the place there as good enough. The curve on the surface then swung to and fro beside the seam. A wall over
+half an ellipse was off by some millionths in its volume.
+---
+ crates/occt-io/src/step_read.rs | 18 +++++++++++-------
+ 1 file changed, 11 insertions(+), 7 deletions(-)
+
+diff --git a/crates/occt-io/src/step_read.rs b/crates/occt-io/src/step_read.rs
+index 5d21715..7f17dd6 100644
+--- a/crates/occt-io/src/step_read.rs
++++ b/crates/occt-io/src/step_read.rs
+@@ -2476,7 +2476,7 @@ fn unwrap_periodic_delta(delta: f64, period: f64) -> f64 {
+ 
+ /// The foot of `p` found from `uv` without leaving the surface: at its border the search goes on along it, where a
+ /// curve that ends a hair outside has its foot. Also whether it is held back there.
+-fn foot_inside(s: &ShapeAnalysisSurface, uv: Pnt2d, p: &Pnt) -> Option<(Pnt2d, bool)> {
++fn foot_inside(s: &ShapeAnalysisSurface, uv: Pnt2d, p: &Pnt, closed: (bool, bool)) -> Option<(Pnt2d, bool)> {
+     let (uf, ul, vf, vl) = s.bounds();
+     let (mut u, mut v) = (uv.x().clamp(uf, ul), uv.y().clamp(vf, vl));
+     for _ in 0..30 {
+@@ -2484,9 +2484,9 @@ fn foot_inside(s: &ShapeAnalysisSurface, uv: Pnt2d, p: &Pnt) -> Option<(Pnt2d, b
+         let r = Vec3::from_xyz(p.xyz().subtracted(d.p.xyz()));
+         let (a, b, c) = (d.d1u.square_magnitude(), d.d1u.dot(&d.d1v), d.d1v.square_magnitude());
+         let (ru, rv) = (r.dot(&d.d1u), r.dot(&d.d1v));
+-        // (at the border, and pulled over it)
+-        let held_u = u <= uf && ru < 0.0 || u >= ul && ru > 0.0;
+-        let held_v = v <= vf && rv < 0.0 || v >= vl && rv > 0.0;
++        // (at the border, and pulled over it; a seam is no border, the surface goes on at its other side)
++        let held_u = !closed.0 && (u <= uf && ru < 0.0 || u >= ul && ru > 0.0);
++        let held_v = !closed.1 && (v <= vf && rv < 0.0 || v >= vl && rv > 0.0);
+         let det = a * c - b * b;
+         let (du, dv) = match (held_u, held_v) {
+             (true, true) => (0.0, 0.0),
+@@ -2498,8 +2498,9 @@ fn foot_inside(s: &ShapeAnalysisSurface, uv: Pnt2d, p: &Pnt) -> Option<(Pnt2d, b
+         if !(du.is_finite() && dv.is_finite()) {
+             return None;
+         }
++        let within = |x: f64, a: f64, b: f64, closed: bool| if closed && !(a..=b).contains(&x) { a + (x - a).rem_euclid(b - a) } else { x.clamp(a, b) };
+         let was = (u, v);
+-        (u, v) = ((u + du).clamp(uf, ul), (v + dv).clamp(vf, vl));
++        (u, v) = (within(u + du, uf, ul, closed.0), within(v + dv, vf, vl, closed.1));
+         if (u - was.0).abs() * a.sqrt() + (v - was.1).abs() * c.sqrt() < 1e-10 {
+             return Some((Pnt2d::new(u, v), held_u || held_v));
+         }
+@@ -2651,6 +2652,8 @@ struct Tracker {
+     net: Option<Option<Net>>,
+     /// The surface has a sharp crease somewhere, where a search from the last point may stop.
+     creased: bool,
++    /// It ends where it begins, along u and along v.
++    closed: (bool, bool),
+     /// The farthest that a point lay from the surface since this was set to 0.
+     worst: f64,
+     /// How far the last point lay from the surface.
+@@ -2660,7 +2663,7 @@ struct Tracker {
+ 
+ impl Tracker {
+     fn new(near: f64) -> Self {
+-        Self { near, sas: None, net: None, creased: false, worst: 0.0, gap: 0.0, last: None }
++        Self { near, sas: None, net: None, creased: false, closed: (false, false), worst: 0.0, gap: 0.0, last: None }
+     }
+ 
+     /// `prev_uv` is where the last point was found.
+@@ -2685,6 +2688,7 @@ impl Tracker {
+             let c0 = |c: Option<occt_geom::Shape>| c == Some(occt_geom::Shape::C0);
+             self.creased = matches!(&**surf, Surface::BSpline(_))
+                 && (c0(s.adaptor3d().u_continuity().ok()) || c0(s.adaptor3d().v_continuity().ok()));
++            self.closed = (is_u_seam_closed(surf), is_v_seam_closed(surf));
+             self.sas = Some(s);
+         }
+         let Some(s) = &mut self.sas else { return Pnt2d::new(0.0, 0.0) };
+@@ -2702,7 +2706,7 @@ impl Tracker {
+                 }
+             } else {
+                 let newton = s.surface_newton(prev, *p, precision::confusion()).map(|x| (x.1, false));
+-                for (uv, held) in [newton, foot_inside(s, prev, p)].into_iter().flatten() {
++                for (uv, held) in [newton, foot_inside(s, prev, p, self.closed)].into_iter().flatten() {
+                     let gap = p.distance(&s.value(uv.x(), uv.y()));
+                     // (past the end of the surface the way to it grows with every step)
+                     if gap <= near || held && gap <= self.gap + self.last.map_or(0.0, |l| l.distance(p)) {
+-- 
+2.43.0
+

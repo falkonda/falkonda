@@ -21,12 +21,23 @@ repairs. On that revision [brep-conformance](https://github.com/springcraft-ai/b
 | `0007` | volumes on every processor core |
 | `0008` | round and bevel solids with left-handed frames: the ends of an extruded circle, edges of mirrored bodies |
 | `0009`, `0010`, `0012`, `0020` | draft and hollow such solids, keep the hollow inside them, and tell which way their flat faces look; a test that says so |
+| `0021`, `0025`, `0027`, `0028` | read large STEP files side by side and each shape once, name what is lost, and work the curves on free-form faces out ahead; tests for large files |
+| `0022` to `0024`, `0026` | seams and rims of cones and other round faces in files of other programs |
 | `0011`, `0019` | sines and cosines computed in Rust in our own changes too, so that results depend less on the computer |
 | `0013` | a round or chamfer along an edge that a hole touches goes on along the edge, not round the hole |
 | `0014`, `0015` | smooth rounds run along lines and arcs without cutting into the solid beside them, and do not overlap on a narrow face |
 | `0016` | three smooth rounds end on one smooth piece at a square corner; smooth rounds on straight edges are built without cutting, so all edges of a block work at any size |
 | `0017` | smooth rounds go all around a flat face with upright free-form walls, such as the rim of a block with smooth upright edges, an ellipse, or the foot of a boss |
 | `0018` | the same at corners with any angles and with unequal sizes, as on a six-sided part; the older way, by cutting, failed there on some sizes and differed between Windows and Linux |
+| `0029` | edges of rough files get the tolerance that their curves need, and a closed curve begins at its vertex: such solids were called broken before |
+| `0030` | read each part of a STEP file in the units that it names: one screw in inches made a whole engine 25.4 times too large |
+| `0031` | read large STEP files in a third of the time, end edges rightly where a side of a surface is a single point, and keep faces with an edge shorter than the file is exact |
+| `0032` | join and cut two solids that share a round hole: its seam got one of its two curves twice, and the result was wrong or none |
+| `0033` | triangles for large assemblies in two thirds of the time, the same to the last bit |
+| `0034` | hand out every shape of a STEP file as soon as it is built, so that it can be shown while the rest is being read |
+| `0035` | follow an edge over the seam of a wall that closes, such as one over an ellipse: the search stopped there, and the wall was off by a hair |
+| `0036` | tell a face about the holes that are added to it while it is cut: two equal pieces were taken for different ones by chance, and a cut or the removal of a face failed now and then |
+| `0037` | parts of a STEP file stand in their place where the relation names the assembly first, as SolidWorks can write it: they lay scattered |
 
 `setup.sh` fetches the public revision into `.kernel` (about 30 MB), applies the patches in order and
 compares the result with `expected-tree`, the git tree that was tested. `[patch]` in `Cargo.toml`

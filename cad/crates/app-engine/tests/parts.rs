@@ -8,6 +8,7 @@ use kern_math::Vec3;
 use kern_occt::Occt;
 use kern_script::Kernel;
 use std::f64::consts::PI;
+use std::sync::Arc;
 
 mod common;
 
@@ -430,4 +431,66 @@ fn what_is_still_right_is_kept() {
     assert_eq!(s.mesh.faces, b.bodies[0].faces.len());
     assert!(matches!(pick_face(&b.bodies[0], 0), Some(Pick::Face(_))));
     let _ = Edge::new(b.bodies[0].faces[0], b.bodies[0].faces[1], [0.0; 3]);
+}
+
+#[test]
+fn bodies_grow_around_their_middle() {
+    let mut p = Part::new("t");
+    let a = block(&mut p, 40.0, 30.0, 10.0);
+    p.add(Does::Move(Move { bodies: vec![Body { step: a, piece: 0 }], size: 150.0.into(), ..Default::default() }));
+    let was = { let mut q = p.clone(); q.now = 2; Occt.bounds(&build(&Engine::default(), &q).bodies[0].body).unwrap() };
+    let b = build(&Engine::default(), &p);
+    assert!(b.steps.iter().all(|s| s.is == Is::Fine), "{:?}", b.steps.iter().map(|s| &s.is).collect::<Vec<_>>());
+    near(volume(&b), 12000.0 * 1.5f64.powi(3));
+    let now = Occt.bounds(&b.bodies[0].body).unwrap();
+    assert!(((now.min + now.max) - (was.min + was.max)).norm() < 1e-6, "{was:?} {now:?}");
+    // Nothing is left of a body without a size.
+    if let Does::Move(m) = &mut Arc::make_mut(p.steps.last_mut().unwrap()).does { m.size = 0.0.into(); }
+    assert!(matches!(build(&Engine::default(), &p).steps.last().unwrap().is, Is::Fails(_)));
+}
+
+#[test]
+fn a_file_with_only_a_surface_is_shown() {
+    let text = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../app-exchange/tests/data/sldprt/plane_front_blind.STEP")).unwrap();
+    let mut open = text.replace("CLOSED_SHELL", "OPEN_SHELL");
+    let i = open.find("MANIFOLD_SOLID_BREP").unwrap();
+    let j = i + open[i..].find(';').unwrap();
+    let shell = open[i..j].rsplit('#').next().unwrap().trim_end_matches([' ', ')']).to_string();
+    open.replace_range(i..j, &format!("SHELL_BASED_SURFACE_MODEL ( 'S', ( #{shell} ) )"));
+    let mut p = Part::new("t");
+    p.add(Does::File(File { name: "skin.step".into(), data: Arc::new(open) }));
+    let b = build(&Engine::default(), &p);
+    assert_eq!((b.steps[0].is.clone(), b.bodies.len()), (Is::Fine, 1));
+}
+
+/// Its bodies are shown while it is being read, as finely as they stay, and none of them is divided a second time for the end.
+#[test]
+fn a_large_file_is_seen_while_it_is_read() {
+    use app_engine::Glimpse;
+    use kern_math::Transform;
+    let boxes: Vec<String> = (0..520).map(|i| format!("box(1,1,{}).at({},{},0)", 1 + i % 3, 2 * (i % 25), 2 * (i / 25))).collect();
+    let r = kern_script::Runner::new(Occt).run(&format!("export([{}],\"b.step\")", boxes.join(",")), &kern_script::Options::default());
+    assert!(r.ok(), "{r}");
+    let mut p = Part::new("t");
+    let f = p.add(Does::File(File { name: "b.step".into(), data: Arc::new(String::from_utf8(r.exports[0].bytes.clone()).unwrap()) }));
+    let met: Arc<std::sync::Mutex<Vec<Glimpse>>> = Arc::default();
+    let e = Engine::default();
+    let b = e.build(&p, &Order { eyes: Some(Arc::new({ let met = met.clone(); move |g| met.lock().unwrap().push(g) })), ..Order::default() }).unwrap();
+    let met = std::mem::take(&mut *met.lock().unwrap());
+    let Glimpse::All(all) = &met[0] else { panic!("the room it takes comes first") };
+    assert!((all.size() - Vec3::new(49.0, 41.0, 3.0)).norm() < 1e-9, "{all:?}");
+    let mut names = vec![];
+    for g in &met[1..] {
+        let Glimpse::Body(seen, places) = g else { panic!("it comes once") };
+        for (n, at) in places {
+            let own = b.bodies.iter().find(|s| s.id == *n).unwrap();
+            assert!(*at == Transform::IDENTITY && (seen.mesh.bounds.min - own.body.reach().min).norm() < 1e-6);
+            names.push(n.piece);
+        }
+    }
+    names.sort_unstable();
+    assert!(names == (0..520).collect::<Vec<_>>() && b.bodies.iter().all(|s| s.id.step == f));
+    assert_eq!(e.unseen(&b.bodies, e.fine(49.0, 3120)), 0);
+    // much smaller or larger things are shown in their own way
+    assert_ne!(e.fine(490.0, 3120), e.fine(49.0, 3120));
 }

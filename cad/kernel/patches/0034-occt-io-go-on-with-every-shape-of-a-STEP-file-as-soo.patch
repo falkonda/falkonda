@@ -1,0 +1,307 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Wed, 30 Dec 2026 10:17:06 +0000
+Subject: [PATCH] occt-io: go on with every shape of a STEP file as soon as it
+ is built
+
+`read_step_seen` tells whoever looks on where all of the file will stand and how many faces it has before any shape is
+built, and hands out every shape with all its places on the thread that built it. A viewer can show a large assembly part by
+part, and divide its faces while the rest is still being read.
+---
+ crates/occt-io/src/lib.rs           |   2 +-
+ crates/occt-io/src/step_read.rs     | 142 +++++++++++++++++++++++++---
+ crates/occt-io/tests/large_files.rs |  25 ++++-
+ 3 files changed, 153 insertions(+), 16 deletions(-)
+
+diff --git a/crates/occt-io/src/lib.rs b/crates/occt-io/src/lib.rs
+index ab34c1a..0681ef0 100644
+--- a/crates/occt-io/src/lib.rs
++++ b/crates/occt-io/src/lib.rs
+@@ -13,6 +13,6 @@ pub mod step_write;
+ pub mod stl;
+ 
+ pub use error::{IoError, Result};
+-pub use step_read::{read_step, read_step_with, StepImport, StepLost, StepPiece, StepWatch};
++pub use step_read::{read_step, read_step_seen, read_step_with, StepEyes, StepImport, StepLost, StepOutlook, StepPiece, StepPlace, StepWatch};
+ pub use step_write::write_step;
+ pub use stl::{read_stl, stl_to_shape, write_stl_ascii, write_stl_binary, StlMesh, StlTriangle};
+diff --git a/crates/occt-io/src/step_read.rs b/crates/occt-io/src/step_read.rs
+index e6668ee..5d21715 100644
+--- a/crates/occt-io/src/step_read.rs
++++ b/crates/occt-io/src/step_read.rs
+@@ -5414,7 +5414,9 @@ const ON_THE_WAY: [&str; 13] = [
+ 
+ /// Shapes that share an edge or a corner have to be built one after the other, so that they share it here too. The groups
+ /// come with their size, the largest first, and hold the places in `ids`.
+-fn groups(ctx: &StepContext<'_>, ids: &[u64]) -> Vec<(usize, Vec<usize>)> {
++///
++/// And for each of `ids` the box around its corners and how many faces it has.
++fn groups(ctx: &StepContext<'_>, ids: &[u64]) -> (Vec<(usize, Vec<usize>)>, Vec<(Reach, usize)>) {
+     fn top(of: &mut [usize], mut i: usize) -> usize {
+         while of[i] != i {
+             of[i] = of[of[i]];
+@@ -5427,7 +5429,7 @@ fn groups(ctx: &StepContext<'_>, ids: &[u64]) -> Vec<(usize, Vec<usize>)> {
+     let mut todo = ids.to_vec();
+     let walked = occt_parallel::map_mut(true, true, &mut todo, &mut (), || (), |_, _, id| {
+         let (mut open, mut seen) = (vec![*id], HashSet::<u64, BuildHasherDefault<IdHasher>>::default());
+-        let mut held = Vec::new();
++        let (mut held, mut reach, mut faces) = (Vec::new(), None, 0);
+         while let Some(id) = open.pop() {
+             let Some(e) = ctx.entities.get(&id) else { continue };
+             let shared = e.has_component("EDGE_CURVE") || e.has_component("VERTEX_POINT");
+@@ -5436,6 +5438,11 @@ fn groups(ctx: &StepContext<'_>, ids: &[u64]) -> Vec<(usize, Vec<usize>)> {
+             }
+             if shared {
+                 held.push(ctx.resolve_vertex_id(id));
++                let at = e.component("VERTEX_POINT").and_then(|a| a.get(1)?.as_ref()).and_then(|p| ctx.point(p).ok());
++                at.iter().for_each(|p| include(&mut reach, p));
++                ctx.round(e).into_iter().flatten().for_each(|p| include(&mut reach, &p));
++            } else if matches!(e.primary_name(), "ADVANCED_FACE" | "FACE_SURFACE") {
++                faces += 1;
+             }
+             let args = match e {
+                 StepEntity::Simple { args, .. } => args.as_slice(),
+@@ -5445,11 +5452,13 @@ fn groups(ctx: &StepContext<'_>, ids: &[u64]) -> Vec<(usize, Vec<usize>)> {
+             let args = if e.has_component("EDGE_CURVE") { args.get(1..3).unwrap_or(&[]) } else if shared { &[] } else { args };
+             args.iter().for_each(|a| a.each_ref(&mut |r| open.push(r)));
+         }
+-        (seen.len(), held)
++        (seen.len(), held, (reach, faces))
+     });
+     let mut met: HashMap<u64, usize, BuildHasherDefault<IdHasher>> = HashMap::default();
+-    for (i, (many, held)) in walked.into_iter().enumerate() {
++    let mut views = Vec::with_capacity(ids.len());
++    for (i, (many, held, view)) in walked.into_iter().enumerate() {
+         size[i] = many;
++        views.push(view);
+         for id in held {
+             if let Some(other) = met.insert(id, i) {
+                 let (a, b) = (top(&mut of, other), top(&mut of, i));
+@@ -5465,7 +5474,57 @@ fn groups(ctx: &StepContext<'_>, ids: &[u64]) -> Vec<(usize, Vec<usize>)> {
+     }
+     let mut all: Vec<(usize, Vec<usize>)> = all.into_values().collect();
+     all.sort_unstable_by_key(|g| (std::cmp::Reverse(g.0), g.1[0]));
+-    all
++    (all, views)
++}
++
++/// The lowest and the highest corner of a box around some points, if there are any.
++type Reach = Option<[Pnt; 2]>;
++
++fn include(to: &mut Reach, p: &Pnt) {
++    let [lo, hi] = to.get_or_insert([*p, *p]);
++    *lo = Pnt::new(lo.x().min(p.x()), lo.y().min(p.y()), lo.z().min(p.z()));
++    *hi = Pnt::new(hi.x().max(p.x()), hi.y().max(p.y()), hi.z().max(p.z()));
++}
++
++impl StepContext<'_> {
++    /// The corners of a box around an edge that is half a circle or more. The ends of other edges say enough about them.
++    fn round(&self, edge: &StepEntity<'_>) -> Option<[Pnt; 2]> {
++        let a = edge.component("EDGE_CURVE")?;
++        let end = |i: usize| self.point(self.entities.get(&self.resolve_vertex_id(a.get(i)?.as_ref()?))?.component("VERTEX_POINT")?.get(1)?.as_ref()?).ok();
++        let (from, to) = (end(1)?, end(2)?);
++        let mut id = a.get(3)?.as_ref()?;
++        if let Some(on) = ["SURFACE_CURVE", "SEAM_CURVE"].iter().find_map(|k| self.entities.get(&id)?.component(k)) {
++            id = on.get(1)?.as_ref()?;
++        }
++        let c = self.entities.get(&id)?.component("CIRCLE")?;
++        let r = c.get(2)?.as_real()? * self.unit(id);
++        let far = from.distance(&to);
++        if !(far < 1e-6 * r || far > 1.9 * r) {
++            return None;
++        }
++        let at = self.entities.get(&c.get(1)?.as_ref()?)?.component("AXIS2_PLACEMENT_3D")?;
++        let o = self.point(at.get(1)?.as_ref()?).ok()?;
++        let n = at.get(2).and_then(StepVal::as_ref).and_then(|d| self.direction(d).ok()).map_or([0.0, 0.0, 1.0], |d| [d.x(), d.y(), d.z()]);
++        let [x, y, z] = n.map(|n| r * (1.0 - n * n).max(0.0).sqrt());
++        Some([Pnt::new(o.x() - x, o.y() - y, o.z() - z), Pnt::new(o.x() + x, o.y() + y, o.z() + z)])
++    }
++}
++
++/// What stands in `places` before any of it is built.
++fn outlook(views: &[(Reach, usize)], places: &[Vec<StepPlace>]) -> StepOutlook {
++    let (mut reach, mut faces) = (None, 0);
++    for ((own, many), places) in views.iter().zip(places) {
++        faces += many * places.len();
++        let Some([a, b]) = own else { continue };
++        for at in places {
++            let t = at.at.transformation();
++            for i in 0..8 {
++                let pick = |k: i32, a: f64, b: f64| if i >> k & 1 == 0 { a } else { b };
++                include(&mut reach, &Pnt::new(pick(0, a.x(), b.x()), pick(1, a.y(), b.y()), pick(2, a.z(), b.z())).transformed(&t));
++            }
++        }
++    }
++    StepOutlook { reach, faces, solid: Vec::new() }
+ }
+ 
+ /// A shape where the file defines it, before it is put anywhere.
+@@ -5555,12 +5614,17 @@ impl StepContext<'_> {
+ }
+ 
+ /// Builds every one of `ids` once, on all cores. A shape that breaks the kernel is lost alone.
+-fn build_all(ctx: &StepContext<'_>, ids: &[u64], watch: &StepWatch<'_>) -> Result<Vec<Raw>> {
+-    let mut all = groups(ctx, ids);
++///
++/// `places` says where each of them stands, for those who look on.
++fn build_all(ctx: &StepContext<'_>, ids: &[u64], places: &[Vec<StepPlace>], eyes: &dyn StepEyes) -> Result<Vec<Raw>> {
++    let (mut all, views) = groups(ctx, ids);
+     let (done, stopped) = (AtomicUsize::new(0), AtomicBool::new(false));
+-    if !watch(0, ids.len()) {
++    if !eyes.heard(0, ids.len()) {
+         return Err(IoError::Stopped);
+     }
++    let mut kinds: Vec<(usize, bool)> = ids.iter().zip(places).flat_map(|(id, l)| l.iter().map(|p| (p.nth, ctx.entities.get(id).is_some_and(is_solid)))).collect();
++    kinds.sort_unstable();
++    eyes.begins(&StepOutlook { solid: kinds.into_iter().map(|k| k.1).collect(), ..outlook(&views, places) });
+     let made = occt_parallel::map_mut(true, true, &mut all, &mut (), || (), |_, _, (_, group)| {
+         let mut own = ctx.fresh();
+         let mut out = Vec::with_capacity(group.len());
+@@ -5574,8 +5638,11 @@ fn build_all(ctx: &StepContext<'_>, ids: &[u64], watch: &StepWatch<'_>) -> Resul
+                 let why = "it breaks the reader".to_string();
+                 Raw { solid: ctx.entities.get(&ids[i]).is_some_and(is_solid), warnings: vec![format!("failed to build #{}: {why}", ids[i])], why: Some(why), ..Raw::default() }
+             });
++            if let (false, Some(places)) = (raw.shapes.is_empty(), places.get(i)) {
++                eyes.ready(&raw.shapes, places);
++            }
+             out.push((i, raw));
+-            if !watch(done.fetch_add(1, Relaxed) + 1, ids.len()) {
++            if !eyes.heard(done.fetch_add(1, Relaxed) + 1, ids.len()) {
+                 stopped.store(true, Relaxed);
+             }
+         }
+@@ -5596,6 +5663,45 @@ fn build_all(ctx: &StepContext<'_>, ids: &[u64], watch: &StepWatch<'_>) -> Resul
+ /// Hears how many shapes are built, and of how many, from any thread. `false` stops the reading.
+ pub type StepWatch<'a> = dyn Fn(usize, usize) -> bool + Sync + 'a;
+ 
++/// Where one shape of a file stands.
++#[derive(Clone, Debug)]
++pub struct StepPlace {
++    /// See [`StepPiece::nth`].
++    pub nth: usize,
++    pub at: Location,
++}
++
++/// What is known of a file before any of its shapes is built.
++#[derive(Clone, Debug)]
++pub struct StepOutlook {
++    /// The lowest and the highest corner of a box around the corners of all shapes where they stand.
++    pub reach: Option<[Pnt; 2]>,
++    /// How many faces they have, counting every place of a shape that stands in several.
++    pub faces: usize,
++    /// For each [`StepPiece::nth`] whether it should be a solid.
++    pub solid: Vec<bool>,
++}
++
++/// Looks on while a large file is read, from any thread.
++pub trait StepEyes: Sync {
++    /// So many shapes are built, of so many. `false` stops the reading.
++    fn heard(&self, _done: usize, _of: usize) -> bool {
++        true
++    }
++    /// Comes once, before the first shape is built.
++    fn begins(&self, _all: &StepOutlook) {}
++    /// A shape is built. Its pieces come as the file defines them, not yet moved to any of `places`, of which there is at
++    /// least one, in rising order. The thread that built it waits, so this is the place to go on with it.
++    fn ready(&self, _shapes: &[Shape], _places: &[StepPlace]) {}
++}
++
++struct Watch<'a>(&'a StepWatch<'a>);
++impl StepEyes for Watch<'_> {
++    fn heard(&self, done: usize, of: usize) -> bool {
++        (self.0)(done, of)
++    }
++}
++
+ /// Read an ISO 10303-21 STEP AP214/AP242 file from raw bytes and reconstruct its B-Rep `Shape`.
+ ///
+ /// Automatically detects length units (`SI_UNIT` / `CONVERSION_BASED_UNIT` such as inches) and
+@@ -5609,6 +5715,11 @@ pub fn read_step(bytes: &[u8]) -> Result<StepImport> {
+ 
+ /// [`read_step`] for large files: `watch` hears how far it is and may stop it.
+ pub fn read_step_with(bytes: &[u8], watch: &StepWatch<'_>) -> Result<StepImport> {
++    read_step_seen(bytes, &Watch(watch))
++}
++
++/// [`read_step`] for those who want to go on with every shape as soon as it is there.
++pub fn read_step_seen(bytes: &[u8], eyes: &dyn StepEyes) -> Result<StepImport> {
+     let text = std::str::from_utf8(bytes)?;
+     let mut warnings = Vec::new();
+     let entities = parse(text, &mut warnings)?;
+@@ -5650,14 +5761,16 @@ pub fn read_step_with(bytes: &[u8], watch: &StepWatch<'_>) -> Result<StepImport>
+     let (mut pieces, mut lost) = (Vec::new(), Vec::new());
+     let mut place = |stands: Vec<Stands>, warnings: &mut Vec<String>| -> Result<()> {
+         let mut at: HashMap<u64, usize> = HashMap::new();
+-        let mut ids: Vec<u64> = Vec::new();
+-        for s in &stands {
+-            at.entry(s.id).or_insert_with(|| {
++        let (mut ids, mut places): (Vec<u64>, Vec<Vec<StepPlace>>) = (Vec::new(), Vec::new());
++        for (nth, s) in stands.iter().enumerate() {
++            let i = *at.entry(s.id).or_insert_with(|| {
+                 ids.push(s.id);
++                places.push(Vec::new());
+                 ids.len() - 1
+             });
++            places[i].push(StepPlace { nth, at: s.at.clone() });
+         }
+-        let mut made = build_all(&ctx, &ids, watch)?;
++        let mut made = build_all(&ctx, &ids, &places, eyes)?;
+         made.iter_mut().for_each(|r| warnings.append(&mut r.warnings));
+         for (nth, s) in stands.into_iter().enumerate() {
+             let raw = &made[at[&s.id]];
+@@ -5683,7 +5796,8 @@ pub fn read_step_with(bytes: &[u8], watch: &StepWatch<'_>) -> Result<StepImport>
+         ids.sort_unstable();
+         let mut place = |stands: Vec<Stands>, warnings: &mut Vec<String>| -> Result<()> {
+             let ids: Vec<u64> = stands.iter().map(|s| s.id).collect();
+-            for (nth, mut raw) in build_all(&ctx, &ids, watch)?.into_iter().enumerate() {
++            let places: Vec<Vec<StepPlace>> = stands.into_iter().enumerate().map(|(nth, s)| vec![StepPlace { nth, at: s.at }]).collect();
++            for (nth, mut raw) in build_all(&ctx, &ids, &places, eyes)?.into_iter().enumerate() {
+                 let id = ids[nth];
+                 warnings.append(&mut raw.warnings);
+                 if (raw.why.is_some() || raw.faces_lost > 0) && !lost.iter().any(|l: &StepLost| l.id == id) {
+diff --git a/crates/occt-io/tests/large_files.rs b/crates/occt-io/tests/large_files.rs
+index 638b736..cfed0f7 100644
+--- a/crates/occt-io/tests/large_files.rs
++++ b/crates/occt-io/tests/large_files.rs
+@@ -7,7 +7,7 @@ use occt_bop::Cut;
+ use occt_geom::geom2d::{Curve2d, Line2d};
+ use occt_gp::{Ax2, Ax2d, Dir, Dir2d, Pnt, Pnt2d};
+ use occt_gprop::{surface_properties, volume_properties};
+-use occt_io::{read_step, read_step_with, write_step, IoError};
++use occt_io::{read_step, read_step_seen, read_step_with, write_step, IoError, StepEyes, StepOutlook, StepPlace};
+ use occt_mesh::{IncrementalMesh, Parameters};
+ use occt_prim::api::{MakeBox, MakeOneAxis};
+ use occt_topo::brep::tool as bt;
+@@ -73,6 +73,29 @@ fn reading_can_be_watched_and_stopped() {
+     assert!(matches!(read_step_with(text.as_bytes(), &|_, _| false), Err(IoError::Stopped)));
+ }
+ 
++#[test]
++fn every_shape_can_be_seen_as_soon_as_it_is_there() {
++    #[derive(Default)]
++    struct Eyes(std::sync::Mutex<(Vec<StepOutlook>, Vec<(usize, usize)>)>);
++    impl StepEyes for Eyes {
++        fn begins(&self, all: &StepOutlook) {
++            self.0.lock().unwrap().0.push(all.clone());
++        }
++        fn ready(&self, shapes: &[Shape], places: &[StepPlace]) {
++            places.iter().for_each(|p| self.0.lock().unwrap().1.push((p.nth, shapes[0].tshape_addr())));
++        }
++    }
++    let text = two(&block([0., 0., 0.], [1., 2., 3.]), &block([5., 0., 0.], [6., 1., 1.]));
++    let eyes = Eyes::default();
++    let r = read_step_seen(text.as_bytes(), &eyes).unwrap();
++    let (all, mut seen) = eyes.0.into_inner().unwrap();
++    let [lo, hi] = all[0].reach.unwrap();
++    assert_eq!((all.len(), all[0].faces, &all[0].solid[..]), (1, 12, &[true, true][..]));
++    assert!(lo.distance(&Pnt::new(0., 0., 0.)) < 1e-9 && hi.distance(&Pnt::new(6., 2., 3.)) < 1e-9);
++    seen.sort_unstable();
++    assert_eq!(seen, r.pieces.iter().map(|p| (p.nth, p.shape.tshape_addr())).collect::<Vec<_>>());
++}
++
+ /// The same file with every loop beginning `by` edges later, as another program may have written it.
+ fn begun_elsewhere(text: &str, by: usize) -> String {
+     let mut parts = text.split("EDGE_LOOP(");
+-- 
+2.43.0
+

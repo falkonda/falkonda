@@ -5,6 +5,7 @@ pub mod apart;
 pub mod bodies;
 pub mod check;
 pub mod film;
+pub mod fitting;
 pub mod insert;
 pub mod joining;
 pub mod left;
@@ -14,14 +15,14 @@ pub mod right;
 pub mod stage;
 
 use crate::theme::T;
-use crate::work::{Work, coat};
+use crate::work::{Work, surface};
 use crate::worker::Shown;
 use app_doc::app_joint::{CompId, JointId, Place};
 use app_doc::assembly::{Assembly};
 use app_doc::tables::material;
-use app_doc::Part;
+use app_doc::{Part, Wear};
 use app_stage::touch::{Skin, Under};
-use app_stage::{Item, Look, Surface};
+use app_stage::{Item, Look, Skins, Surface};
 use kern_math::{Aabb3, Transform, Vec3};
 use std::collections::{BTreeSet, HashMap};
 use std::sync::Arc;
@@ -31,7 +32,7 @@ use std::sync::Arc;
 pub enum On { Comp(CompId), Joint(JointId) }
 
 /// One body of a part, ready to stand anywhere.
-pub struct Form { pub shown: Shown, pub skin: Skin, pub surface: Surface, pub name: String, pub material: String, pub color: Option<[u8; 3]>, pub volume: f64, pub grams: f64, pub middle: Vec3, pub hide: bool, /** Threads that are only drawn. */ pub threads: Vec<app_engine::thread::Winding> }
+pub struct Form { pub shown: Shown, pub skin: Skin, /** Of its material. */ pub surface: Surface, /** Its appearance in its part, and those of its faces. */ pub wear: Option<Wear>, pub faces: Arc<Vec<(u32, Wear)>>, pub skins: Option<Arc<Skins>>, pub name: String, pub material: String, pub volume: f64, pub grams: f64, pub middle: Vec3, pub hide: bool, /** Threads that are only drawn. */ pub threads: Vec<app_engine::thread::Winding> }
 /// What a part came to, and of which state of it.
 #[derive(Clone)]
 pub struct Shape { pub no: u64, pub forms: Arc<Vec<Form>>, pub bad: bool }
@@ -40,7 +41,7 @@ pub type Which = (u32, Option<usize>);
 
 /// One body on the stage of an assembly.
 #[derive(Clone)]
-pub struct Piece { pub comp: CompId, /** Where it is in its component. */ pub local: Transform, pub which: Which, /** Only this body of the part stands there. */ pub only: Option<app_doc::Body>, pub body: usize, pub form: Arc<Vec<Form>> }
+pub struct Piece { pub comp: CompId, /** Where it is in its component. */ pub local: Transform, pub which: Which, /** Only this body of the part stands there. */ pub only: Option<app_doc::Body>, /** What the assemblies inside say about how it looks, the innermost first. */ pub looks: Vec<app_doc::assembly::Comp>, pub body: usize, pub form: Arc<Vec<Form>> }
 impl Piece { pub fn is(&self) -> &Form { &self.form[self.body] } }
 
 /// Components on their way from where they were to where a new joint wants them.
@@ -87,6 +88,18 @@ impl Asm {
         let folded = doc.mech.components().iter().filter(|c| many && doc.mech.held(Some(c.id)).count() > 3).map(|c| c.id.number()).collect();
         Self { folded, ..Self::new(doc) }
     }
+    /// How a body looks as it stands here, and whether that is its own: of a material that somebody chose, or an appearance.
+    pub fn worn(&self, p: &Piece) -> (Option<Wear>, bool) {
+        let c = self.doc.comp(p.comp);
+        let (b, w, own) = (p.is().shown.solid.id, self.inner(p), self.own(p));
+        let to = c.on(b, w, own);
+        (to, own || c.wear().is_some() || c.bodies.contains_key(&b))
+    }
+    /// The same, with the look of its material where nobody has said anything.
+    pub fn seen_as(&self, p: &Piece) -> Wear { self.worn(p).0.unwrap_or_else(|| material(&p.is().material).look) }
+    fn inner(&self, p: &Piece) -> Option<Wear> { let f = p.is(); p.looks.iter().fold(f.wear, |w, c| c.on(f.shown.solid.id, w, w.is_some() || crate::picture::chosen(&f.material))) }
+    /// Whether it has something of its own before the component says anything.
+    pub fn own(&self, p: &Piece) -> bool { self.inner(p).is_some() || crate::picture::chosen(&p.is().material) }
     pub fn comp(&self) -> Option<CompId> { if let [On::Comp(c)] = self.sel[..] { Some(c) } else { None } }
     pub fn comps(&self) -> Vec<CompId> { self.sel.iter().filter_map(|s| if let On::Comp(c) = s { Some(*c) } else { None }).collect() }
     pub fn joint(&self) -> Option<JointId> { if let [On::Joint(j)] = self.sel[..] { Some(j) } else { None } }
@@ -137,7 +150,9 @@ pub fn forms(part: &Part, built: &app_engine::Built, shown: Vec<Shown>) -> Vec<F
         let (id, m) = (s.solid.id, s.solid.body.mass().ok());
         let (l, kind) = (part.look(id), part.material_of(id));
         let volume = m.as_ref().map_or(0.0, |m| m.volume);
-        Form { skin: skin(&s), surface: coat(part, id), name: if l.name.is_empty() { part.circuit(id).map_or(String::new(), |c| c.name(id.piece)) } else { l.name.clone() }, material: kind.to_string(), color: l.rgb(), volume, grams: material(kind).grams(volume), middle: m.map_or(Vec3::ZERO, |m| m.center), hide: l.hide, threads: threads.iter().filter(|t| t.body == id).copied().collect(), shown: s }
+        let faces = crate::wear::faces_of(part, &s.solid);
+        let under = surface(kind);
+        Form { skin: skin(&s), surface: under, wear: l.wear(), skins: crate::wear::skins(&faces, under), faces: Arc::new(faces), name: if l.name.is_empty() { part.circuit(id).map(|c| c.name(id.piece)).or_else(|| part.norm_name(id)).unwrap_or_default() } else { l.name.clone() }, material: kind.to_string(), volume, grams: material(kind).grams(volume), middle: m.map_or(Vec3::ZERO, |m| m.center), hide: l.hide, threads: threads.iter().filter(|t| t.body == id).copied().collect(), shown: s }
     }).collect()
 }
 
@@ -150,8 +165,10 @@ impl Work {
             let f = p.is();
             let i = old.iter().position(|i| i.mesh.id == f.shown.seen.mesh.id);
             let mut i = i.map_or_else(|| Item::new(f.shown.seen.mesh.clone()), |i| old.swap_remove(i));
-            let own = a.doc.comp(p.comp);
-            i.surface = match rgb(&own.color) { Some(c) => Surface { color: c, metal: 0.0, rough: f.surface.rough.max(0.45) }, None => f.surface };
+            let worn = a.worn(p).0;
+            i.surface = worn.map_or(f.surface, |w| crate::wear::on_stage(w, f.surface));
+            i.skins.clone_from(&f.skins);
+            crate::wear::see_through(&mut i, a.seen_as(p), self.cut.open);
             i.visible = !f.hide && !a.doc.hidden(p.comp);
             (i.alpha, i.alpha_goal, i.ghost, i.edge_alpha) = (1.0, 1.0, false, 1.0);
             self.scene.items.push(i);
@@ -185,14 +202,16 @@ impl Work {
         let bad = if a.apart > 0.0 || a.explode { BTreeSet::new() } else { a.check.pieces() };
         for (i, p) in a.pieces.iter().enumerate() {
             let is = |s: &On| matches!(s, On::Comp(c) if mech.is_in(p.comp, *c));
-            let c = if bad.contains(&i) { Some((t.orange, 0.5)) } else if a.sel.iter().any(is) { Some((t.blue, 0.42)) } else if a.hot.iter().any(is) { Some((t.blue, 0.2)) } else if goes.contains(&p.comp) { Some((t.teal, 0.38)) } else { None };
+            let c = if bad.contains(&i) && !self.is_found(p.comp) { Some((t.orange, 0.5)) } else if a.sel.iter().any(is) { Some((t.blue, 0.42)) } else if a.hot.iter().any(is) { Some((t.blue, 0.2)) } else if goes.contains(&p.comp) { Some((t.teal, 0.38)) } else { None };
             let Some(q) = self.scene.items.get_mut(i) else { continue };
             let (f, e) = (q.mesh.faces, q.mesh.edges.len());
             let c4 = |a: f32| c.map(|(c, k)| [c.0[0], c.0[1], c.0[2], if a > 0.0 { a } else { k }]);
-            q.faces.set((0..f).filter_map(|i| c4(0.0).map(|c| (i, c))), at_once);
+            let plain = self.bare && a.sel.iter().any(is);
+            q.faces.set((0..if plain { 0 } else { f }).filter_map(|i| c4(0.0).map(|c| (i, c))), at_once);
             q.edges.set((0..e).filter_map(|i| c4(0.8).map(|c| (i, c))), at_once);
         }
         self.paint_circuits();
+        self.sight_paint(at_once);
         self.moved = true;
     }
     /// The component under a place of the window.
@@ -214,7 +233,7 @@ pub fn between(a: Place, b: Place, t: f64) -> Place {
     let l = q.iter().map(|v| v * v).sum::<f64>().sqrt().max(1e-12);
     Place { turn: q.map(|v| v / l), at: a.at.lerp(b.at, t) }
 }
-pub fn rgb(c: &str) -> Option<[f32; 3]> { let n = u32::from_str_radix(c.strip_prefix('#')?, 16).ok().filter(|_| c.len() == 7)?; Some([16, 8, 0].map(|s| (n >> s & 255) as f32 / 255.0)) }
+
 
 impl Asm {
     /// What moves with a component when the joints before it move: itself and everything that hangs on it, away from the ground.

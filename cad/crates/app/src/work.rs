@@ -7,12 +7,14 @@ use crate::variants::Table;
 use crate::worker::{Reply, Shown};
 use app_doc::names::{Body as Name, Edge, Face};
 use app_doc::steps::{Does, On, Pick, Region};
-use app_doc::tables::{Finish, material};
+use app_doc::pic::{Coat, Skin, Tint, Wear};
+use app_doc::tables::material;
 use app_doc::{Body, History, Part, Values};
-use app_engine::{Built, Fix};
-use app_stage::{Cam, Item, Look, Paint, Scene, Surface};
+use app_engine::{Built, Fix, Glimpse};
+use app_stage::{Cam, Item, Look, Mesh, Paint, Scene, Surface};
 use app_ui::geom::{Color, Pt, Rect, pt};
-use kern_math::{Aabb3, Frame, Point3, Vec3};
+use kern_math::{Aabb3, Frame, Point3, Transform, Vec3};
+use rayon::prelude::*;
 use std::collections::{BTreeMap, HashSet};
 use std::sync::Arc;
 
@@ -40,7 +42,10 @@ pub struct Under { pub what: Sel, pub at: Vec3, pub body: usize, pub face: Optio
 pub struct Checks { pub closed: Option<bool>, pub thin: Option<(f64, Face, Vec3)> }
 
 pub struct Flight { from: Cam, to: Cam, since: f64, ms: f64 }
-impl Flight { /** Everything has been moved: it goes on in the same way there. */ pub fn shift(&mut self, by: Vec3) { (self.from.t, self.to.t) = (self.from.t + by, self.to.t + by); } }
+impl Flight { pub fn end(&self) -> Cam { self.to } /** Everything has been moved: it goes on in the same way there. */ pub fn shift(&mut self, by: Vec3) { (self.from.t, self.to.t) = (self.from.t + by, self.to.t + by); } }
+
+/// Where all of a file will be, and its bodies so far with their places.
+pub struct Early { pub reach: Aabb3, pub items: Vec<(Name, Arc<Mesh>, Transform)> }
 
 pub struct Work {
     pub id: u32,
@@ -50,6 +55,7 @@ pub struct Work {
     pub asm: Option<Box<crate::asm::Asm>>,
     /// The time as the window last told it.
     pub clock: f64,
+    /** Made for an assembly by itself, like a screw: it shows in no list and goes when nothing uses it. */ pub spare: bool,
     pub vals: Values,
     pub past: History<Snap>,
     /// Counts the changes of the document, and which of them was ordered and built last.
@@ -58,6 +64,8 @@ pub struct Work {
     pub quick: bool, pub asked_quick: bool,
     pub built: Option<Arc<Built>>,
     pub shown: Vec<Shown>,
+    /// What is there of a large file that is still being read. It is only looked at.
+    pub early: Option<Early>,
     /// The bodies without the step in hand, to pick from.
     pub before: Vec<Shown>,
     /// The step in hand, which is built even when there is no time for others. 0 for none.
@@ -68,6 +76,8 @@ pub struct Work {
     pub mends: BTreeMap<u32, Vec<Fix>>, pub mends_of: u64,
     /// Nothing solid came out: what stands there is the last shape that did.
     pub pale: bool,
+    /// What is picked shows only by its edges, so that one sees its colour.
+    pub bare: bool,
     pub dull: Option<String>,
     pub sel: Vec<Picked>,
     /// Colours that a page lays under everything else: what, how much on the face and on its edges.
@@ -91,11 +101,15 @@ pub struct Work {
     pub flight: Option<Flight>,
     /// The view is still the one the app chose, so it may follow the part.
     pub own_view: bool,
+    /// What was found from the list at the left, and the way back.
+    pub sight: crate::sight::Sight,
     pub room: Rect,
     /// Planes that show, and the centre of mass.
     pub planes: Vec<On>, pub heart: bool,
 
     pub checks: Option<Checks>,
+    /// Held while the bodies are weighed beside the window. That stops when it is gone.
+    pub weighing: Option<Arc<()>>,
     /// Circuit boards in their cases, and the part of one that is pointed at in a list.
     /** What is drawn for boards that are parts: the body it is for, and which things on the stage. */ pub drawn: Vec<(usize, std::ops::Range<usize>)>,
     pub boards: Vec<crate::cases::Stand>, pub point: Option<u32>,
@@ -110,22 +124,30 @@ pub struct Work {
 /// Room at the right that the view cube and its buttons take.
 pub const TOOLS: Pt = pt(116.0, 272.0);
 
+/// What a material shows on the stage. The usual ones are tuned for it by hand.
 pub fn surface(m: &str) -> Surface {
-    match material(m).finish {
-        Finish::Aluminium => Surface { color: [0.80, 0.815, 0.838], metal: 0.58, rough: 0.40 },
-        Finish::Steel => Surface { color: [0.66, 0.68, 0.71], metal: 0.72, rough: 0.34 },
-        Finish::White => Surface { color: [0.93, 0.93, 0.92], metal: 0.0, rough: 0.62 },
-        Finish::Graphite => Surface { color: [0.30, 0.31, 0.335], metal: 0.0, rough: 0.78 },
-        Finish::Green => Surface { color: [0.10, 0.34, 0.23], metal: 0.0, rough: 0.55 },
+    let m = material(m);
+    match m.look {
+        Wear::Coat(Coat { skin: Skin::Blasted, .. }) => Surface { color: [0.80, 0.815, 0.838], metal: 0.58, rough: 0.40 },
+        Wear::Coat(Coat { skin: Skin::Steel, .. }) => Surface { color: [0.66, 0.68, 0.71], metal: 0.72, rough: 0.34 },
+        Wear::Coat(Coat { skin: Skin::Printed, tint: Tint::White }) => Surface { color: [0.93, 0.93, 0.92], metal: 0.0, rough: 0.62 },
+        Wear::Coat(Coat { skin: Skin::Matte, tint: Tint::Grey }) => Surface { color: [0.30, 0.31, 0.335], metal: 0.0, rough: 0.78 },
+        _ if m.id == "fr4" => Surface { color: [0.10, 0.34, 0.23], metal: 0.0, rough: 0.55 },
+        w => crate::wear::on_stage(w, Surface { color: [0.0; 3], metal: 0.0, rough: 0.5 }),
     }
 }
-/// How a body looks: like its material, or painted where it has a colour of its own.
-pub fn coat(p: &Part, b: Name) -> Surface {
-    let s = surface(p.material_of(b));
-    match p.look(b).rgb() { Some(c) => Surface { color: c.map(|v| f32::from(v) / 255.0), metal: 0.0, rough: s.rough.max(0.45) }, None => s }
+/// What a body shows: what was chosen for it, or else the look of its material.
+pub fn shows(p: &Part, b: Name) -> Wear { p.look(b).wear().unwrap_or_else(|| material(p.material_of(b)).look) }
+/// How a body looks: like its material, or as was chosen for it.
+pub fn coat(p: &Part, b: Name) -> Surface { let s = surface(p.material_of(b)); p.look(b).wear().map_or(s, |w| crate::wear::on_stage(w, s)) }
+/// The same on a thing of the stage, with the faces that look different.
+pub fn put_on(i: &mut Item, p: &Part, s: &app_engine::Solid) {
+    i.surface = coat(p, s.id);
+    i.skins = crate::wear::skins(&crate::wear::faces_of(p, s), surface(p.material_of(s.id)));
 }
+fn glimpsed(p: &Part, n: Name, m: &Arc<Mesh>, at: Transform) -> Item { Item { place: at, surface: coat(p, n), visible: !p.look(n).hide, ghost: true, ..Item::new(m.clone()) } }
 /// The little disc that stands for a body.
-pub fn swatch_of(p: &Part, b: Name) -> Color { p.look(b).rgb().map_or_else(|| swatch(p.material_of(b)), |c| Color([f32::from(c[0]) / 255.0, f32::from(c[1]) / 255.0, f32::from(c[2]) / 255.0, 1.0])) }
+pub fn swatch_of(p: &Part, b: Name) -> Color { p.look(b).wear().map_or_else(|| swatch(p.material_of(b)), crate::wear::dot) }
 /// The little disc that stands for a material.
 pub fn swatch(m: &str) -> Color { let c = surface(m).color; Color([c[0] * 0.92, c[1] * 0.92, c[2] * 0.92, 1.0]) }
 
@@ -137,8 +159,8 @@ impl Work {
         let mut scene = Scene::default();
         scene.cam = Cam { yaw: -62f64.to_radians(), pitch: if empty { 28f64 } else { 38.0 }.to_radians(), ..Cam::default() };
         Self {
-            id, asm: None, clock: 0.0, vals: part.values(), part, past: History::default(), no: 1, asked: 0, have: 0, quick: false, asked_quick: false, built: None, shown: vec![], before: vec![], hand: 0, touched: 0.0, took: 0.0, mends: BTreeMap::new(), mends_of: 0, pale: false, dull: None,
-            sel: vec![], marks: vec![], hot: None, hot_step: None, hot_plane: None, tool: None, film: None, drawn: vec![], boards: vec![], point: None, open: false, lift: 0.0, code: Default::default(), cut: Cutting::default(), sliced: None, table: Table::default(), coils: vec![], sketch: None, scene, moved: true, flight: None, own_view: true, room: Rect::default(), planes: if empty { vec![On::Top, On::Front, On::Right] } else { vec![] }, heart: false, checks: None,
+            id, asm: None, clock: 0.0, spare: false, vals: part.values(), part, past: History::default(), no: 1, asked: 0, have: 0, quick: false, asked_quick: false, built: None, shown: vec![], early: None, before: vec![], hand: 0, touched: 0.0, took: 0.0, mends: BTreeMap::new(), mends_of: 0, pale: false, bare: false, dull: None,
+            sel: vec![], marks: vec![], hot: None, hot_step: None, hot_plane: None, tool: None, film: None, drawn: vec![], boards: vec![], point: None, open: false, lift: 0.0, code: Default::default(), cut: Cutting::default(), sliced: None, table: Table::default(), coils: vec![], sketch: None, scene, moved: true, flight: None, own_view: true, sight: Default::default(), room: Rect::default(), planes: if empty { vec![On::Top, On::Front, On::Right] } else { vec![] }, heart: false, checks: None, weighing: None,
         }
     }
 
@@ -153,6 +175,7 @@ impl Work {
     pub fn whole(&self) -> Aabb3 {
         let mut b = self.bounds();
         if let Some(q) = &self.built { for f in q.flats.values() { for l in f.plan.lines.iter() { for p in l.1.trace(0.0, 1.0) { b = b.include(f.frame.to_world(Vec3::new(p.x, p.y, 0.0))); } } } }
+        if let Some(e) = &self.early { b = b.union(e.reach); }
         if b.is_empty() { Aabb3 { min: Vec3::new(-70.0, -70.0, -30.0), max: Vec3::new(70.0, 70.0, 40.0) } } else { b }
     }
 
@@ -170,6 +193,7 @@ impl Work {
 
     /// Takes a finished build. `false` if the document has gone on since.
     pub fn take(&mut self, r: Reply, t: T) -> bool {
+        let looked = self.early.take().is_some();
         self.have = r.no;
         self.quick = r.quick && r.built.steps.iter().any(|s| s.is == app_engine::Is::Skipped);
         let fresh = r.no == self.no;
@@ -196,8 +220,30 @@ impl Work {
         }
         self.hot = None;
         self.paint(t, true);
-        if self.own_view && self.room.w > 0.0 { self.fit(first || was == 0); }
+        if self.own_view && self.room.w > 0.0 {
+            // the room was only about right while the file was read: the view goes over without a jump
+            if looked { let c = self.scene.cam; self.fly(self.best(c.yaw, c.pitch, c.fov), self.clock, 300.0); } else { self.fit(first || was == 0); }
+        }
         fresh
+    }
+
+    /// Shows what is ready of a large file while the rest is being read. The view shows all the room that it will take from the start.
+    pub fn glimpse(&mut self, all: Vec<Glimpse>, t: T) {
+        if !self.shown.is_empty() || self.asm.is_some() || self.film.is_some() { return; }
+        for g in all {
+            match g {
+                Glimpse::All(reach) => { self.early = Some(Early { reach, items: vec![] }); if self.own_view && self.room.w > 0.0 { self.fit(true); } }
+                Glimpse::Body(seen, places) => {
+                    let Some(e) = &mut self.early else { continue };
+                    let from = e.items.len();
+                    e.items.extend(places.into_iter().map(|(n, at)| (n, seen.mesh.clone(), at)));
+                    let new: Vec<Item> = e.items[from..].iter().map(|(n, m, at)| glimpsed(&self.part, *n, m, *at)).collect();
+                    self.scene.items.extend(new);
+                }
+            }
+        }
+        self.scene.look = if t.dark { Look::DARK } else { Look::LIGHT };
+        self.moved = true;
     }
 
     /// The bodies on the stage, with their materials. Colours laid over them stay where the shape is the same.
@@ -209,10 +255,11 @@ impl Work {
             let i = old.iter().position(|i| i.mesh.id == s.seen.mesh.id);
             let mut i = i.map_or_else(|| Item::new(s.seen.mesh.clone()), |i| old.swap_remove(i));
             (i.place, i.veil) = (kern_math::Transform::IDENTITY, false);
-            i.surface = coat(&self.part, s.solid.id);
+            put_on(&mut i, &self.part, &s.solid);
+            crate::wear::see_through(&mut i, shows(&self.part, s.solid.id), self.cut.open);
             i.visible = !self.part.look(s.solid.id).hide;
             (i.alpha, i.alpha_goal, i.ghost) = if self.pale { (0.26, 0.26, true) } else { (1.0, 1.0, false) };
-            if self.pale { i.surface = Surface { color: [0.62, 0.65, 0.70], metal: 0.0, rough: 0.9 }; }
+            if self.pale { (i.surface, i.skins) = (Surface { color: [0.62, 0.65, 0.70], metal: 0.0, rough: 0.9 }, None); }
             // behind a drawing the finished part steps back
             i.edge_alpha = if self.sketch.is_some() { 0.55 } else { 1.0 };
             self.scene.items.push(i);
@@ -223,6 +270,8 @@ impl Work {
         self.put_boards();
         self.wind();
         if self.cut.open { self.show_cut(); }
+        // at the end, where nothing counts on them
+        if let Some(e) = &self.early { let new: Vec<Item> = e.items.iter().map(|(n, m, at)| glimpsed(&self.part, *n, m, *at)).collect(); self.scene.items.extend(new); }
     }
 
     // ---- finding ----
@@ -300,9 +349,10 @@ impl Work {
         // nothing of the part may lie behind the cube and its buttons
         for _ in 0..4 {
             let eye = cam.eye(w, h, b);
-            let mut over = 0.0f64;
-            let mut look = |p: Vec3| { let (x, y, _) = eye.project(p); if y < TOOLS.y as f64 { over = over.max(x - (w - TOOLS.x as f64)); } };
-            for s in &self.shown { for e in &s.seen.mesh.edges { for p in &e.pts { look(*p); } } }
+            let past = |p: Vec3| { let (x, y, _) = eye.project(p); if y < TOOLS.y as f64 { x - (w - TOOLS.x as f64) } else { 0.0 } };
+            // (a whole machine has millions of these points)
+            let mut over = self.shown.par_iter().map(|s| s.seen.mesh.edges.iter().flat_map(|e| &e.pts).fold(0.0, |m: f64, p| m.max(past(*p)))).reduce(|| 0.0, f64::max);
+            let mut look = |p: Vec3| over = over.max(past(p));
             if self.asm.is_some() { for i in self.scene.items.iter().filter(|i| i.visible && !i.ghost) { for e in &i.mesh.edges { for p in &e.pts { look(i.place.point(*p)); } } } }
             for (_, b) in self.boxes_beside() { for i in 0..8 { let f = |k: usize, a: f64, b: f64| if i >> k & 1 == 0 { a } else { b }; look(Vec3::new(f(0, b.min.x, b.max.x), f(1, b.min.y, b.max.y), f(2, b.min.z, b.max.z))); } }
             if over <= 0.0 { break; }
@@ -345,7 +395,7 @@ impl Work {
             Sel::Face(f) => if let Some((k, i)) = w.find_face(f) {
                 put(&mut faces[k][i], c, a);
                 // the edges it got from its own step; those that others cut into it belong to them
-                let own = |q: &u32| w.shown[k].solid.faces.get(*q as usize).is_some_and(|g| g.step == f.step);
+                let own = |q: &u32| w.shown[k].solid.faces.get(*q as usize).is_some_and(|g| w.bare || g.step == f.step);
                 for (j, e) in w.shown[k].seen.mesh.edges.iter().enumerate() { if e.sharp && e.faces.contains(&(i as u32)) && e.faces.iter().all(own) { put(&mut edges[k][j], c, b); } }
             },
             Sel::Edge(e) => if let Some((k, i)) = w.find_edge(e) { for j in w.chain(k, i) { put(&mut edges[k][j], c, 1.0f32.min(b * 1.34)); } },
@@ -364,7 +414,7 @@ impl Work {
         for (s, c, a, b) in &self.marks { lay(self, s, *c, *a, *b); }
         // what the case has for the part that is pointed at
         if let Some(no) = self.point { for f in self.shown.iter().flat_map(|s| s.solid.faces.iter()) { if f.copy >= 64 && f.copy / 64 == no && self.case_of(f.step).is_some() { lay(self, &Sel::Face(*f), t.blue, 0.55, 1.0); } } }
-        for p in &self.sel { lay(self, &p.what, t.blue, 0.42, 1.0); }
+        for p in &self.sel { lay(self, &p.what, t.blue, if self.bare { 0.0 } else { 0.42 }, 1.0); }
         if let Some(id) = self.hot_step { lay(self, &Sel::Step(id), t.blue, 0.30, 0.7); }
         let dot = self.tool.as_ref().and_then(|x| x.dot(t)).unwrap_or(t.blue);
         if let Some(h) = &self.hot { lay(self, &h.what, dot, 0.22, 0.75); }
@@ -378,6 +428,7 @@ impl Work {
         let from = self.shown.len() + self.table.items.len();
         for (i, c) in self.scene.items.iter_mut().skip(from).zip(ink) { i.ink = c; }
         self.paint_circuits();
+        self.sight_paint(at_once);
         self.moved = true;
     }
 
@@ -398,6 +449,7 @@ impl Work {
         if !l.name.is_empty() { return l.name; }
         if self.case_of(b.step).is_some() { return match b.piece { 0 => "Case".into(), 1 => "Lid".into(), n => self.fit_of(b.step).and_then(|(_, f)| Some(self.case_of(b.step)?.board.thing(f.pins.get(n as usize - 2)?.no)?.id.clone())).map_or("Button".into(), |id| format!("Button {id}")) }; }
         if let Some(c) = self.part.circuit(b) { return c.name(b.piece); }
+        if let Some(n) = self.part.norm_name(b) { return n; }
         let i = self.shown.iter().position(|s| s.solid.id == b).unwrap_or(0);
         if i == 0 { return "Body 1".into(); }
         let n = self.part.step(b.step).map_or("Body".to_string(), |s| s.name.clone());
@@ -405,6 +457,15 @@ impl Work {
     }
     /// Volume in mm³, mass in grams and centre of mass of everything that shows.
     pub fn mass(&self) -> Option<(f64, f64, Vec3)> { if let Some(a) = &self.asm { return Some(a.mass(None)).filter(|m| m.1 > 0.0); } mass_of(&self.part, &self.shown) }
+}
+/// Whether the bodies can be weighed while somebody waits. Free-form faces of a file take seconds each.
+pub fn light(l: &[Shown]) -> bool {
+    let mut faces = 0;
+    for s in l.iter().filter(|s| !s.solid.body.is_weighed()) {
+        if s.seen.faces.iter().any(|f| matches!(f.sits, kern_occt::show::Sits::Other)) { return false; }
+        faces += s.seen.faces.len();
+    }
+    faces < 1500
 }
 /// Volume in mm³, mass in grams and centre of mass of the bodies of a part.
 pub fn mass_of(part: &Part, shown: &[Shown]) -> Option<(f64, f64, Vec3)> {

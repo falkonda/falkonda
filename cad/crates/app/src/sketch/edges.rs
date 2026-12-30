@@ -126,7 +126,7 @@ impl Edges {
             let mut new = false;
             for (g, from) in &self.all[*i].lines {
                 // a helper line can still become a real one
-                if let Some(t) = ties.iter().find(|t| t.1 == *from) && let Some(d) = sk.drawn(EntityId::new(t.0)).copied() { if d.help && !help { sk.set_help(d.id, false); new = true; } continue; }
+                if let Some(t) = ties.iter().find(|t| t.1 == *from) && let Some(d) = sk.drawn(EntityId::new(t.0)).cloned() { if d.help && !help { sk.set_help(d.id, false); new = true; } continue; }
                 match take(&mut sk, g, help) { Ok(id) => { ties.push((id.number(), from.clone())); new = true; } Err(r) => { a.tell(&r.why, None); return; } }
             }
             n += usize::from(new);

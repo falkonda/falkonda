@@ -38,7 +38,7 @@ fn no_words_are_cut(d: &mut Desk, place: &str, button: &str) {
 }
 fn alive(pid: &Path) -> bool { std::fs::read_to_string(pid).is_ok_and(|p| Path::new("/proc").join(p.trim()).join("cwd").symlink_metadata().is_ok()) }
 
-const REPORT: &str = r#"say 'step\tsame\tPlate\t'; say 'step\tsolid\tCoil1\tCoils have no match here.'; say 'step\tsolid\tCoil2\tCoils have no match here.'; say 'step\tleft\tPoint1\tPoints for construction are not needed here.'; say 'note\t1 surface without a volume was left out.'; say 'done\tyes\t1 step can be edited, 2 came over as exact solids. The solid is the same as in the file.'"#;
+const REPORT: &str = r#"say 'step\tsame\tPlate\t'; say 'step\tsolid\tCoil1\tCoils have no match here.'; say 'step\tsolid\tCoil2\tCoils have no match here.'; say 'step\tpiece\tRib1\tRibs have no match here.'; say 'step\tleft\tPoint1\tPoints for construction are not needed here.'; say 'note\t1 surface without a volume was left out.'; say 'done\tyes\t1 step can be edited, 1 came over as an exact piece, 2 came over as exact solids. The solid is the same as in the file.'"#;
 
 #[test]
 fn a_file_shows_how_far_it_is_and_what_became_of_it() {
@@ -52,6 +52,7 @@ fn a_file_shows_how_far_it_is_and_what_became_of_it() {
     until(&mut d, "the report", |d| matches!(d.app().sheet, Some(Sheet::Came)));
     d.s.rest().unwrap();
     assert!(d.says("What became of Part.f3d") && d.says("Coil1, Coil2") && d.says("Coils have no match here."));
+    assert!(d.says("Rib1") && d.says("Came as a finished piece: the steps before it can still be edited"));
     no_words_are_cut(&mut d, "report", "Good");
     d.go("click Good");
     assert!(d.app().sheet.is_none() && (d.volume() - 5000.0).abs() < 1e-3, "{}", d.volume());
@@ -143,6 +144,38 @@ fn assemblies_go_the_same_way() {
     no_words_are_cut(&mut d, "report of an assembly", "Good");
 }
 
+/// An assembly of Fusion that is opened while an assembly is open stands in it as one piece, and its parts are parts of the project.
+#[test]
+fn an_assembly_goes_into_the_open_one() {
+    use app_doc::assembly::{Assembly, Comp, Of};
+    use app_doc::file::{Project, What};
+    let (mut d, dir) = desk("foreign-into", "cp \"$here/whole.cad\" \"$3\"\nsay 'done\\tyes\\tBoth components stand in their places.'");
+    let mut q = Project::read(PLATE).unwrap();
+    let plate = q.items[0].id;
+    let mut whole = Assembly::new("Whole");
+    for x in [0.0, 200.0] { whole.insert("Plate", Comp { of: Of::Part(plate), ..Comp::default() }, app_doc::app_joint::Place::shift(x, 0.0, 0.0)); }
+    q.add(What::Assembly(whole));
+    std::fs::write(dir.join("whole.cad"), q.write()).unwrap();
+    // by itself it opens as the assembly
+    let from = dir.join("Part.f3z");
+    std::fs::write(&from, "not looked at").unwrap();
+    d.s.f.app.open_path(from.clone());
+    until(&mut d, "the assembly by itself", |d| d.app().asm().is_some_and(|a| a.doc.mech.components().len() == 2));
+    d.s.rest().unwrap();
+    // and into another one
+    d.s.f.app.new_assembly(None);
+    d.s.rest().unwrap();
+    let before = d.app().works.len();
+    d.s.f.app.open_path(from);
+    until(&mut d, "the assembly in the other one", |d| d.app().asm().is_some_and(|a| a.doc.mech.components().len() == 1));
+    d.s.rest().unwrap();
+    assert_eq!(d.app().works.len(), before + 2);
+    let Some(Of::Assembly(id)) = d.app().asm().and_then(|a| a.doc.comps.values().next()).map(|c| c.of.clone()) else { panic!("it is one piece") };
+    let w = d.app().works.iter().find(|w| w.id == id).unwrap();
+    let parts: Vec<u32> = w.asm.as_ref().unwrap().doc.comps.values().filter_map(|c| if let Of::Part(p) = c.of { Some(p) } else { None }).collect();
+    assert!(parts.len() == 2 && parts[0] == parts[1] && parts[0] != plate && d.app().works.iter().any(|w| w.id == parts[0]), "{parts:?}");
+}
+
 /// A body is painted, goes back with one step, and is like its material again on request.
 #[test]
 fn a_body_has_a_colour_of_its_own() {
@@ -151,28 +184,31 @@ fn a_body_has_a_colour_of_its_own() {
     let b = d.app().work().unwrap().shown[0].solid.id;
     // the only body of a part shows its colour without being picked
     d.go("wait 200");
-    assert!(d.app().work().unwrap().sel.is_empty() && d.says("Colour"));
+    assert!(d.app().work().unwrap().sel.is_empty() && d.says("Appearance"));
     let color = |d: &Desk| d.app().work().unwrap().part.look(b).color;
     let coat = |d: &Desk| crate::work::coat(&d.app().work().unwrap().part, b);
     let plain = coat(&d);
-    assert!(d.says("Colour") && d.says("As the material") && color(&d).is_empty());
+    assert!(d.says("As the material") && color(&d).is_empty());
     d.go("click As the material; wait 200");
-    // a menu may reach down to the edge of the window, over the line at its foot
+    assert!(d.says("Colour") && d.says("Anodised aluminium") && d.says("Done"));
     for s in ["1280x720", "960x600", "1600x940"] {
         let z = crate::shot::size_of(s).unwrap();
         d.s.f.resize(z, 1.0);
         d.s.f.tick();
         d.s.f.view();
         assert!(d.s.cut().is_empty(), "{s}: {:?}", d.s.cut());
-        for c in ["White", "Violet"] { let r = d.s.place(c, 0).unwrap_or_else(|| panic!("{s}: no {c}")); assert!(r.y >= 6.0 && r.bottom() + 6.0 <= z.h as f32, "{c} is cut off in {s}"); }
+        let r = d.s.place("Done", 0).unwrap_or_else(|| panic!("{s}: no Done"));
+        assert!(r.bottom() + 6.0 <= z.h as f32, "Done is cut off in {s}");
     }
-    d.go("click Red; wait 200");
+    let red = app_doc::Wear::Paint([0xc8, 0x37, 0x2d]);
+    d.s.f.app.wear(Some(red));
+    d.go("wait 200; click Done; wait 200");
     assert_eq!(color(&d), "#c8372d");
-    assert!(d.says("Red") && coat(&d) != plain && d.app().work().unwrap().scene.items.iter().any(|i| i.surface == coat(&d)));
+    assert!(d.says("Red") && !d.says("Done") && coat(&d) != plain && d.app().work().unwrap().scene.items.iter().any(|i| i.surface == coat(&d)));
     d.go("key Ctrl Z; wait 200");
     assert!(color(&d).is_empty() && coat(&d) == plain);
     // one that came with a file is not in the list, and is shown all the same
-    d.s.f.app.set_color(b, "#12ab56");
+    d.s.f.app.wear(Some(app_doc::Wear::Paint([0x12, 0xab, 0x56])));
     d.go("wait 200");
     assert!(d.says("#12AB56"));
     d.go("click #12AB56; wait 200; click As the material; wait 200");
@@ -199,4 +235,59 @@ fn it_works_with_the_real_one() {
         assert!((d.volume() - was).abs() < 1e-6 * was, "{way}: {} after {was}", d.volume());
         assert!(d.app().file.name == "Out" && d.app().came.as_ref().is_some_and(|c| c.exact), "{way}: {}", d.told());
     }
+}
+
+/// The shapes alone come first, and the steps when somebody lets them.
+const TWICE: &str = "sed 's/Plate/Shape/g' \"$here/plate.cad\" > \"$3.first\"; say \"first\\t$3.first\"\nwhile [ ! -e \"$here/go\" ]; do say alive; sleep 0.05; done\ncp \"$here/plate.cad\" \"$3\"; say 'step\\tsame\\tPlate\\t'; say 'done\\tyes\\tAll 1 step can be edited.'";
+fn early(name: &str, does: &str) -> (Desk, PathBuf) {
+    let (mut d, dir) = desk(name, does);
+    d.s.f.app.open_path(dir.join("Part.f3d"));
+    until(&mut d, "the shapes", |d| d.app().file.glance.is_some() && d.app().work().is_some_and(|w| !w.shown.is_empty()));
+    assert!(d.app().sheet.is_none() && d.app().file.path.is_none());
+    (d, dir)
+}
+#[test]
+fn the_shapes_show_before_the_steps_are_there() {
+    let (mut d, dir) = early("foreign-early", &TWICE.replace("s/Plate/Shape/g", "s/Outline/Solid/g"));
+    d.s.f.app.work_mut().unwrap().scene.cam.yaw = 0.25;
+    d.s.f.app.work_mut().unwrap().own_view = false;
+    until(&mut d, "words about the wait", |d| d.app().longest().is_some_and(|l| l.0 == "Working out the steps of Part.f3d"));
+    std::fs::write(dir.join("go"), "").unwrap();
+    until(&mut d, "the steps", |d| d.app().file.glance.is_none() && d.app().came.is_some());
+    d.go("wait 5000");
+    assert!((d.volume() - 5000.0).abs() < 1e-3 && d.app().sheet.is_none() && d.app().coming.is_none());
+    assert_eq!(d.app().work().unwrap().scene.cam.yaw, 0.25, "the view was turned back");
+    assert!(d.app().file.path.is_some(), "it was never saved");
+    assert_eq!(std::fs::read_dir(d.app().homes.data.join("between")).unwrap().count(), 0);
+}
+#[test]
+fn steps_never_replace_what_somebody_changed() {
+    for keep in [true, false] {
+        let (mut d, dir) = early(if keep { "foreign-mine" } else { "foreign-theirs" }, TWICE);
+        d.s.f.app.alter(|p| p.material = "steel".into());
+        std::fs::write(dir.join("go"), "").unwrap();
+        until(&mut d, "the question", |d| matches!(d.app().sheet, Some(Sheet::Ask(_))));
+        d.s.rest().unwrap();
+        assert!(d.says("The steps of Part.f3d are ready"));
+        d.go(if keep { "click Keep mine" } else { "click Open with steps" });
+        assert_eq!(d.app().work().unwrap().part.material == "steel", keep);
+        d.go("wait 5000");
+        assert_eq!(std::fs::read_dir(d.app().homes.projects()).unwrap().count(), if keep { 1 } else { 2 });
+    }
+}
+#[test]
+fn shapes_stay_when_the_steps_cannot_be_read() {
+    let (mut d, dir) = early("foreign-half", "cp \"$here/plate.cad\" \"$3.first\"; say \"first\\t$3.first\"\nwhile [ ! -e \"$here/go\" ]; do say alive; sleep 0.05; done\necho 'It broke.' >&2; exit 1");
+    std::fs::write(dir.join("go"), "").unwrap();
+    until(&mut d, "the end", |d| d.told().contains("Its steps cannot be read: It broke"));
+    assert!((d.volume() - 5000.0).abs() < 1e-3 && d.app().coming.is_none());
+}
+#[test]
+fn another_project_ends_the_wait_for_the_steps() {
+    let (mut d, dir) = early("foreign-other", TWICE);
+    d.s.f.app.open_path(dir.join("plate.cad"));
+    until(&mut d, "the end", |d| d.app().coming.is_none());
+    std::fs::write(dir.join("go"), "").unwrap();
+    d.go("wait 2000");
+    assert!(d.app().came.is_none() && d.app().sheet.is_none());
 }

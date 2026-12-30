@@ -19,3 +19,6 @@ kern-occt.workspace = true
 kern-script.workspace = true
 rayon = "1"
 skrifa = "0.42"
+
+[dev-dependencies]
+occt-io.workspace = true

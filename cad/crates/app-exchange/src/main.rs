@@ -5,13 +5,17 @@
 //! cad-exchange open part.f3d part.cad
 //! cad-exchange save fusion|solidworks part.cad part.f3d
 //! ```
-//! What it says while it works are lines with tabs between their words: `at` (step, of how many, its name), `step` (what became
+//! What it says while it works are lines with tabs between their words: `first` (the shapes alone are in this file already), `at` (step, of how many, its name), `step` (what became
 //! of it, its name, why), `note`, and at the end `done` (the solids are those of the file: yes or no, and one sentence). An
 //! error goes to the other output, and the program ends with 1.
 use app_doc::file::{Project, What, replace};
-use app_exchange::{How, Kind, open_with, save};
+use app_exchange::near::Near;
+use app_exchange::parts::project;
+use app_exchange::{How, Kind, glance, open_after, save};
+use std::collections::{BTreeMap, BTreeSet};
 use std::io::Write;
 use std::path::Path;
+use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
@@ -24,30 +28,35 @@ fn say(words: &[&str]) {
     if writeln!(o, "{line}").and_then(|()| o.flush()).is_err() { std::process::exit(2); }
 }
 
-/// A file that an assembly names, on this computer: SolidWorks writes down where it was on the other one. The nearest folder
-/// counts first, then the same folders below the one of the assembly.
-fn beside(dir: &Path, named: &str) -> Option<Vec<u8>> {
-    let l: Vec<&str> = named.split(['/', '\\']).filter(|p| !p.is_empty() && *p != "." && *p != "..").collect();
-    // Windows does not tell large letters from small ones.
-    let step = |d: &Path, n: &str| std::fs::read_dir(d).ok()?.flatten().find(|e| e.file_name().to_string_lossy().to_lowercase() == n.to_lowercase()).map(|e| e.path());
-    (1..=l.len()).find_map(|n| l[l.len() - n..].iter().try_fold(dir.to_path_buf(), |d, p| step(&d, p)).filter(|p| p.is_file())).and_then(|p| std::fs::read(p).ok())
-}
-
 fn read(from: &str, to: &str) -> Result<(), String> {
+    let early = format!("{to}.first");
+    let r = read_both(from, to, &early);
+    let _ = std::fs::remove_file(early);
+    r
+}
+fn read_both(from: &str, to: &str, early: &str) -> Result<(), String> {
     let bytes = std::fs::read(from).map_err(|e| e.to_string())?;
     let name = Path::new(from).file_stem().map_or("Part".into(), |s| s.to_string_lossy().into_owned());
-    let dir = Path::new(from).parent().unwrap_or(Path::new(".")).to_path_buf();
-    let o = open_with(&bytes, &name, &|p| beside(&dir, p), &|i, n, step| say(&["at", &i.to_string(), &n.to_string(), step])).map_err(|e| e.to_string())?;
-    let mut p = Project::new(&name);
-    p.add(What::Part(o.part));
-    for (q, _) in o.parts { p.add(What::Part(q)); }
+    let (near, far) = (Near::new(Path::new(from)), Mutex::new(BTreeMap::<String, BTreeSet<String>>::new()));
+    let find = |p: &str| {
+        let at = near.find(p)?;
+        if let (Some(d), Some(n), Ok(mut l)) = (near.from_elsewhere(&at), at.file_name(), far.lock()) { l.entry(d).or_default().insert(n.to_string_lossy().into_owned()); }
+        std::fs::read(at).ok()
+    };
+    // Somebody who opens a file wants to see it. How it was made may take a while longer.
+    let apart = app_exchange::Apart::default();
+    if let Ok((p, _)) = glance(&bytes, &name, &find, &apart).and_then(|o| project(&name, o)) && replace(Path::new(early), p.write().as_bytes()).is_ok() { say(&["first", early]); }
+    let o = open_after(&bytes, &name, &find, &|i, n, step| say(&["at", &i.to_string(), &n.to_string(), step]), &apart).map_err(|e| e.to_string())?;
+    let (p, report) = project(&name, o).map_err(|e| e.to_string())?;
     replace(Path::new(to), p.write().as_bytes())?;
-    for l in &o.report.steps {
-        let (what, why) = match &l.how { How::Same => ("same", ""), How::Unsure => ("unsure", ""), How::Partly(w) => ("partly", &**w), How::Solid(w) => ("solid", &**w), How::Behind => ("behind", ""), How::Left(w) => ("left", &**w), How::Lost(w) => ("lost", &**w) };
+    for l in &report.steps {
+        let (what, why) = match &l.how { How::Same => ("same", ""), How::Unsure => ("unsure", ""), How::Partly(w) => ("partly", &**w), How::Solid(w) => ("solid", &**w), How::Piece(w) => ("piece", &**w), How::Behind => ("behind", ""), How::Left(w) => ("left", &**w), How::Lost(w) => ("lost", &**w) };
         match &l.part { Some(p) => say(&["step", what, &l.name, why, p]), None => say(&["step", what, &l.name, why]) }
     }
-    for n in &o.report.notes { say(&["note", n]); }
-    say(&["done", if o.report.exact { "yes" } else { "no" }, &o.report.short()]);
+    for n in &report.notes { say(&["note", n]); }
+    // The same name in another folder may be another part, so it is said.
+    for (d, l) in far.into_inner().unwrap_or_default() { say(&["note", &match l.len() { 1 => format!("{} was taken from the folder \"{d}\".", l.iter().next().map_or("", |n| n)), n => format!("{n} files were taken from the folder \"{d}\".") }]); }
+    say(&["done", if report.exact { "yes" } else { "no" }, &report.short()]);
     Ok(())
 }
 

@@ -202,6 +202,7 @@ impl Work {
     pub fn show_cut(&mut self) { self.cut_lines(); self.put_boards(); }
     fn cut_lines(&mut self) {
         self.scene.cut = self.cut.open.then(|| self.cut.cut());
+        self.clear_ones();
         self.scene.items.truncate(self.asm.as_ref().map_or(self.shown.len() + self.table.items.len() + self.coils.len(), |a| a.pieces.len()));
         self.sliced = None;
         self.moved = true;
@@ -266,7 +267,7 @@ mod tests {
     use kern_script::kernel::{BoolOp, Ctx, Kernel};
 
     fn cut(b: &kern_occt::Body, n: Vec3, d: f64) -> Sliced {
-        let s = Seen::new(b, Fine { chord: 0.05, turn: 0.15 }).unwrap();
+        let s = Seen::new(b, Fine { chord: 0.05, turn: 0.15, small: 0.0 }).unwrap();
         let c = Cut { n, d };
         measure(&s.mesh, &s.faces, c, &s.mesh.slice(c))
     }
@@ -277,7 +278,7 @@ mod tests {
     fn a_hole_near_a_side_is_measured_exactly() {
         let (k, cx) = (kern_occt::Occt, Ctx::new(1, Default::default()));
         let plate = k.cuboid(&cx, &at(0.0, 0.0, 0.0), Vec3::new(60.0, 40.0, 12.0)).unwrap();
-        let lo = Seen::new(&plate, Fine { chord: 0.05, turn: 0.15 }).unwrap().mesh.bounds.min;
+        let lo = Seen::new(&plate, Fine { chord: 0.05, turn: 0.15, small: 0.0 }).unwrap().mesh.bounds.min;
         // its rim comes to 3.7 mm from the side in the front
         let bore = k.cylinder(&cx, &at(lo.x + 22.0, lo.y + 12.2, lo.z - 1.0), 8.5, 14.0).unwrap();
         let b = k.boolean(&cx, BoolOp::Difference, &[&plate], &[&bore]).unwrap().remove(0);

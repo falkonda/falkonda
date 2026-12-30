@@ -6,6 +6,7 @@ license.workspace = true
 publish = false
 
 [dependencies]
+rayon = "1"
 app-board = { path = "../app-board" }
 app-case = { path = "../app-case" }
 app-doc = { path = "../app-doc" }

@@ -26,7 +26,7 @@ pub fn writes(c: Cell) -> bool { FIELDS.iter().chain(&SIGNS).any(|f| f.0 == c) }
 fn own(s: &Sheet, c: Cell) -> &str { let t = &s.title; match c { Cell::Title => &t.title, Cell::Number => &t.number, Cell::Revision => &t.revision, Cell::Material => &t.material, Cell::Mass => &t.mass, Cell::By => &t.by, Cell::Date => &t.date, Cell::Surfaces => &t.surfaces, Cell::Edges => &t.edges, _ => "" } }
 
 /// A field for words. `put` gets them when the field is left.
-fn write_in(t: T, k: impl std::hash::Hash, now: &str, hint: &str, side: Put, put: impl Fn(&mut App, String) + 'static) -> El {
+pub fn write_in(t: T, k: impl std::hash::Hash, now: &str, hint: &str, side: Put, put: impl Fn(&mut App, String) + 'static) -> El {
     let put = Rc::new(put);
     let (p, q, was, old) = (put.clone(), put, now.to_string(), now.to_string());
     field(Field { text: now.into(), hint: hint.into(), ty: mid(), color: t.ink, hint_color: t.ink3, mark: t.blue_soft, put: side, change: None, enter: Some(Rc::new(move |s| { let (p, same) = (p.clone(), s == was); act(move |a| if !same { p(a, s.clone()); }) })), leave: Some(Rc::new(move |s| { let (q, same) = (q.clone(), s == old); act(move |a| if !same { q(a, s.clone()); }) })), cancel: None })
