@@ -18,6 +18,7 @@ pub use fault::{Fault, Fix, Mend};
 pub use knows::{Lines, mark};
 pub use place::flat;
 pub use run::Found;
+pub use run::project::{Trail, smooth};
 pub use shown::{Fine, Seen, fine_for};
 pub use store::Key;
 
@@ -131,6 +132,8 @@ pub struct Built {
     pub bodies: Vec<Solid>,
     pub flats: BTreeMap<u32, Arc<Flat>>,
     pub planes: BTreeMap<u32, Frame>,
+    /// Lines of drawings that were projected onto the part.
+    pub trails: BTreeMap<u32, Arc<Vec<Trail>>>,
     pub tools: BTreeMap<u32, Vec<Tool>>,
     pub values: Values,
     pub ms: f64,

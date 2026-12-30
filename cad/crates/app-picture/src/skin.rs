@@ -51,6 +51,9 @@ impl Look {
             Skin::Frosted => Material::glass_frosted(),
             // the grain runs along the part, as a carpenter would lay it
             s @ (Skin::Oak | Skin::Walnut) => { let m = if s == Skin::Oak { Material::oak() } else { Material::walnut() }; Material { wood: m.wood.map(|w| Wood { along: self.along, ..w }), ..m } }
+            Skin::Carbon => Material::carbon_fibre(),
+            Skin::Leather => Material::leather(hide(c.tint)),
+            Skin::Fabric => Material::fabric(color.map(|v| v * 0.7)),
             Skin::Paint => Material::paint(color),
             Skin::Powder => Material::powder_coat(color),
             Skin::Matte => Material::plastic_textured(color),
@@ -73,6 +76,9 @@ impl Look {
         }
     }
 }
+
+/// Leather is dyed darker than plastic, and its orange is the brown of a saddle.
+fn hide(t: Tint) -> [f64; 3] { match t { Tint::White => [0.62, 0.58, 0.50], Tint::Orange => [0.20, 0.068, 0.024], _ => tint(t).map(|v| v * 0.6) } }
 
 /// Clear plastic lets most of the light through, so its colour is a weaker one.
 fn clear(t: Tint) -> [f64; 3] {

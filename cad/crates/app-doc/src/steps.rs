@@ -66,13 +66,41 @@ record! {
     /// Where the hand has put a size of a sketch: pixels from what it measures, and the angle on a rim.
     pub struct Put { pub size: u32 = 0, pub off: Option<f64> = None, pub ang: Option<f64> = None, pub out: Option<f64> = None, pub flip: bool = false }
 }
+choice! {
+    /// What a line of a drawing comes from when it is not a plain edge. A curve lies there as a row of arcs: the two numbers say which
+    /// one of them the line is, and how many there are.
+    pub enum Cast {
+        /// One piece of a curved edge.
+        Bit((Edge, (u32, u32))) = "bit",
+        /// A line of another sketch: its step and its number.
+        Line(((u32, u32), (u32, u32))) = "line",
+        /// Where a round face ends for the eye that looks straight at the drawing.
+        Rim((Face, (u32, u32))) = "rim",
+    }
+}
+/// What a line of a drawing follows.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Source { Edge(Edge), Cast(Cast) }
+impl From<Edge> for Source { fn from(e: Edge) -> Self { Self::Edge(e) } }
+impl From<Cast> for Source { fn from(c: Cast) -> Self { Self::Cast(c) } }
+impl Source {
+    /// Whether it needs none of these steps.
+    pub fn without(&self, gone: &BTreeSet<u32>) -> bool {
+        match self { Self::Edge(e) | Self::Cast(Cast::Bit((e, _))) => !gone.contains(&e.a.step) && !gone.contains(&e.b.step), Self::Cast(Cast::Line(((s, _), _))) => !gone.contains(s), Self::Cast(Cast::Rim((f, _))) => !gone.contains(&f.step) }
+    }
+}
+/// A plain edge is written as in the first version of the files: it has three parts, everything else has two.
+impl Save for Source {
+    fn save(&self) -> Node { match self { Self::Edge(e) => e.save(), Self::Cast(c) => c.save() } }
+    fn load(n: &Node) -> Read<Self> { if n.list()?.len() == 3 { Edge::load(n).map(Self::Edge) } else { Cast::load(n).map(Self::Cast) } }
+}
 record! {
     pub struct Sketch {
         pub on: On = On::Top,
         pub draw: Drawing = Drawing::default(),
         pub puts: Vec<Put> = vec![],
-        /// Lines that are edges of the part, by their numbers: they go where the edge goes.
-        pub ties: Vec<(u32, Edge)> = vec![],
+        /// Lines that were projected from the part or from another sketch, by their numbers: they go where that goes.
+        pub ties: Vec<(u32, Source)> = vec![],
     }
 }
 record! {
@@ -85,6 +113,24 @@ record! {
         pub flip: bool = false,
         pub taper: Num = Num::from(0.0),
         pub result: Blend = Blend::Join,
+    }
+}
+choice! {
+    /// What a drawing leaves where it is projected onto a face.
+    pub enum Print { /** Only its lines. */ Lines = "lines", /** A floor that follows the face, below it. */ In = "in", /** The same above it. */ Out = "out" }
+}
+record! {
+    /// A drawing cast straight onto the part, whatever form the faces there have.
+    pub struct Project {
+        pub of: u32 = 0,
+        /// None means all of it.
+        pub shapes: Vec<Region> = vec![],
+        /// Only these faces take it. None means what it meets first.
+        pub onto: Vec<Face> = vec![],
+        pub how: Print = Print::Lines,
+        /// How far in or out, measured the way it is projected.
+        pub h: Num = Num::from(0.5),
+        pub flip: bool = false,
     }
 }
 record! {
@@ -252,7 +298,7 @@ record! { pub struct File { pub name: String = String::new(), pub data: Arc<Stri
 choice! {
     pub enum Does {
         Sketch(Sketch) = "sketch", Extrude(Extrude) = "extrude", Revolve(Revolve) = "revolve", Sweep(Sweep) = "sweep", Loft(Loft) = "loft",
-        Simple(Simple) = "simple", Solid(Solid) = "solid", Letters(Letters) = "letters", Hole(Hole) = "hole",
+        Simple(Simple) = "simple", Solid(Solid) = "solid", Letters(Letters) = "letters", Project(Project) = "project", Hole(Hole) = "hole",
         Round(Round) = "round", Chamfer(Chamfer) = "chamfer", Shell(Shell) = "shell", Draft(Draft) = "draft", Thread(Thread) = "thread",
         Pattern(Pattern) = "pattern", Mirror(Mirror) = "mirror",
         Combine(Combine) = "combine", Split(Split) = "split", Move(Move) = "move",
@@ -262,7 +308,7 @@ choice! {
 impl Does {
     /// What becomes of the shape it makes, where that can be chosen.
     pub fn blend_mut(&mut self) -> Option<&mut Blend> { match self { Does::Extrude(x) => Some(&mut x.result), Does::Revolve(x) => Some(&mut x.result), Does::Sweep(x) => Some(&mut x.result), Does::Loft(x) => Some(&mut x.result), Does::Simple(x) => Some(&mut x.result), Does::Solid(x) => Some(&mut x.result), Does::Letters(x) => Some(&mut x.result), Does::Combine(x) => Some(&mut x.result), _ => None } }
-    pub fn flip_mut(&mut self) -> Option<&mut bool> { match self { Does::Extrude(x) => Some(&mut x.flip), Does::Revolve(x) => Some(&mut x.flip), Does::Simple(x) => Some(&mut x.flip), Does::Split(x) => Some(&mut x.flip), _ => None } }
+    pub fn flip_mut(&mut self) -> Option<&mut bool> { match self { Does::Extrude(x) => Some(&mut x.flip), Does::Revolve(x) => Some(&mut x.flip), Does::Simple(x) => Some(&mut x.flip), Does::Project(x) => Some(&mut x.flip), Does::Split(x) => Some(&mut x.flip), _ => None } }
     /// Whether a pull goes down from its plane: a cut goes into the material by itself, everything else rises, and `flip` turns both round.
     pub fn down(&self) -> bool { match self { Does::Extrude(Extrude { result, flip, .. }) | Does::Simple(Simple { result, flip, .. }) => (*result == Blend::Cut) != *flip, _ => false } }
     pub fn to_mut(&mut self) -> Option<&mut To> { match self { Does::Extrude(x) => Some(&mut x.to), Does::Simple(x) => Some(&mut x.to), _ => None } }
@@ -311,6 +357,7 @@ macro_rules! numbers_of {
                 put!("x", x); put!("y", y); put!("z", z);
             }
             Does::Letters(Letters { tall, h, x, y, turn, .. }) => { put!("tall", tall); put!("h", h); put!("x", x); put!("y", y); put!("turn", turn); }
+            Does::Project(Project { how, h, .. }) => if !matches!(how, Print::Lines) { put!("h", h) },
             Does::Hole(Hole { spots, circle, fit, head, d, seat, deep, h, .. }) => {
                 if let Fit::Plain = fit { put!("d", d); match head { Head::None => {} Head::Sunk => { put!("seat", seat); put!("deep", deep); } Head::Cone => put!("seat", seat) } }
                 if let Some(h) = h { put!("h", h); }
@@ -344,11 +391,12 @@ macro_rules! refs_of {
         macro_rules! to { ($o:expr) => { if let To::Face(f) = $o { $v.push($R::Face(f)); } }; }
         macro_rules! picks { ($o:expr) => { for p in $o { match p { Pick::Edge(e) => $v.push($R::Edge(e)), Pick::Face(f) => $v.push($R::Face(f)) } } }; }
         match $does {
-            Does::Sketch(Sketch { on, ties, .. }) => { on!(on); for (_, e) in ties { $v.push($R::Edge(e)); } }
+            Does::Sketch(Sketch { on, ties, .. }) => { on!(on); for (_, e) in ties { match e { Source::Edge(e) | Source::Cast(Cast::Bit((e, _))) => $v.push($R::Edge(e)), Source::Cast(Cast::Line(((s, _), _))) => $v.push($R::Step(s)), Source::Cast(Cast::Rim((f, _))) => $v.push($R::Face(f)) } } }
             Does::Extrude(Extrude { of, to, .. }) => { $v.push($R::Step(of)); to!(to); }
             Does::Revolve(Revolve { of, axis, .. }) => { $v.push($R::Step(of)); axis!(axis); }
             Does::Sweep(Sweep { of, along, edges, .. }) => { $v.push($R::Step(of)); if *along != 0 { $v.push($R::Step(along)); } for e in edges { $v.push($R::Edge(e)); } }
             Does::Loft(Loft { through, .. }) => for s in through { $v.push($R::Step(s)); },
+            Does::Project(Project { of, onto, .. }) => { $v.push($R::Step(of)); for f in onto { $v.push($R::Face(f)); } }
             Does::Simple(Simple { on, to, .. }) => { on!(on); to!(to); }
             Does::Solid(Solid { on, .. }) | Does::Letters(Letters { on, .. }) | Does::Hole(Hole { on, .. }) => on!(on),
             Does::Round(Round { at, .. }) | Does::Chamfer(Chamfer { at, .. }) => picks!(at),
@@ -398,14 +446,14 @@ impl Step {
             Does::Simple(e) => Some(&e.result), Does::Solid(e) => Some(&e.result), Does::Letters(e) => Some(&e.result), Does::Combine(e) => Some(&e.result), _ => None,
         }
     }
-    pub fn cuts(&self) -> bool { matches!(self.does, Does::Hole(_)) || matches!(self.result(), Some(Blend::Cut | Blend::Common)) }
+    pub fn cuts(&self) -> bool { matches!(self.does, Does::Hole(_) | Does::Project(Project { how: Print::In, .. })) || matches!(self.result(), Some(Blend::Cut | Blend::Common)) }
 
     /// What a new step of this kind is called.
     pub fn usual_name(&self) -> &'static str {
         match &self.does {
             Does::Sketch(_) => "Sketch", Does::Extrude(_) => if self.cuts() { "Cut" } else { "Extrude" }, Does::Revolve(_) => "Revolve", Does::Sweep(_) => "Sweep", Does::Loft(_) => "Loft",
             Does::Simple(s) => match (self.cuts(), &s.shape) { (true, _) => "Cut", (_, Outline::Rect) => "Block", (_, Outline::Circle) => "Cylinder", _ => "Slot" },
-            Does::Solid(s) => match s.shape { Round3::Ball => "Ball", Round3::Cone => "Cone", Round3::Ring => "Ring" }, Does::Letters(_) => "Text",
+            Does::Solid(s) => match s.shape { Round3::Ball => "Ball", Round3::Cone => "Cone", Round3::Ring => "Ring" }, Does::Letters(_) => "Text", Does::Project(p) => match p.how { Print::Lines => "Projected lines", Print::In => "Engraving", Print::Out => "Raised shape" },
             Does::Hole(h) => match (&h.circle, &h.fit) { (Some(_), _) => "Bolt circle", (_, Fit::Thread) => "Threaded hole", (_, Fit::Insert) => "Hole for an insert", (_, Fit::Clear) => "Screw hole", _ => "Hole" },
             Does::Round(_) => "Round", Does::Chamfer(_) => "Chamfer", Does::Shell(_) => "Shell", Does::Draft(_) => "Draft", Does::Thread(_) => "Thread", Does::Pattern(_) => "Pattern", Does::Mirror(_) => "Mirror",
             Does::Combine(c) => match c.result { Blend::Cut => "Subtract", Blend::Common => "Overlap", _ => "Join" }, Does::Split(_) => "Split", Does::Move(_) => "Move", Does::Plane(_) => "Plane", Does::File(_) => "File", Does::Case(_) => "Case", Does::Circuit(_) => "Circuit board",
@@ -415,7 +463,7 @@ impl Step {
     pub fn icon(&self) -> &'static str {
         match &self.does {
             Does::Sketch(_) => "sketch", Does::Extrude(_) | Does::Simple(_) => if self.cuts() { "pocket" } else { "extrude" }, Does::Revolve(_) => "revolve", Does::Sweep(_) => "sweep", Does::Loft(_) => "loft",
-            Does::Solid(s) => match s.shape { Round3::Ball => "ball", Round3::Cone => "cone", Round3::Ring => "ring" }, Does::Letters(_) => "text3d", Does::Hole(h) => if h.circle.is_some() { "circlepattern" } else { "hole" },
+            Does::Solid(s) => match s.shape { Round3::Ball => "ball", Round3::Cone => "cone", Round3::Ring => "ring" }, Does::Letters(_) => "text3d", Does::Project(_) => "project", Does::Hole(h) => if h.circle.is_some() { "circlepattern" } else { "hole" },
             Does::Round(_) => "round", Does::Chamfer(_) => "chamfer", Does::Shell(_) => "shell", Does::Draft(_) => "draft", Does::Thread(_) => "thread", Does::Pattern(p) => if matches!(p.how, Array::Ring(_)) { "circlepattern" } else { "pattern" },
             Does::Mirror(_) => "mirror", Does::Combine(_) => "combine", Does::Split(_) => "split", Does::Move(_) => "move", Does::Plane(_) => "plane", Does::File(_) => "import", Does::Case(_) => "case", Does::Circuit(_) => "board",
         }
@@ -424,7 +472,7 @@ impl Step {
     pub fn main(&self) -> Option<Key> {
         let k = match &self.does {
             Does::Extrude(e) => if matches!(e.to, To::Through | To::Face(_)) { return None } else { "h" }, Does::Simple(e) => if matches!(e.to, To::Through | To::Face(_)) { "d" } else { "h" },
-            Does::Revolve(_) | Does::Draft(_) => "angle", Does::Solid(_) => "d", Does::Letters(_) => "tall", Does::Hole(h) => match (&h.circle, &h.fit, &h.head) { (Some(_), ..) => "n", (_, Fit::Plain, Head::Sunk) => "seat", (_, Fit::Plain, _) => "d", _ => return None },
+            Does::Revolve(_) | Does::Draft(_) => "angle", Does::Solid(_) => "d", Does::Letters(_) => "tall", Does::Project(_) => "h", Does::Hole(h) => match (&h.circle, &h.fit, &h.head) { (Some(_), ..) => "n", (_, Fit::Plain, Head::Sunk) => "seat", (_, Fit::Plain, _) => "d", _ => return None },
             Does::Round(_) | Does::Chamfer(_) => "r", Does::Shell(_) => "t", Does::Thread(_) => "len", Does::Pattern(_) => "n", Does::Plane(_) => "d", Does::Case(_) => "wall", _ => return None,
         };
         self.numbers().iter().map(|n| n.0).find(|n| n.0 == k)
@@ -437,7 +485,7 @@ impl Step {
         match (&self.does, k.0) {
             (Does::Case(_), k) => (match k { "wall" => "Walls", "floor" => "Floor", "lid" => "Lid", "gap" => "Gap around the board", "below" => "Room below the board", "above" => "Air over the tallest part", "corner" => "Corners", "room" => "Room around the plugs", "post" => "Posts", "light" => "Holes over the lights", "wide" => "Width outside", "deep" => "Depth outside", "high" => "Height outside", "along" => "From the left end of the wall", _ => "Room" }, match k { "corner" => "R", "post" | "light" => "⌀", _ => "" }, Length),
             (Does::Extrude(_) | Does::Simple(_), "h") => (if cut { "Depth" } else { "Height" }, "", Length),
-            (Does::Letters(_), "h") => (if cut { "Depth" } else { "Height" }, "", Length),
+            (Does::Letters(_) | Does::Project(_), "h") => (if cut { "Depth" } else { "Height" }, "", Length),
             (_, "tall") => ("Letter height", "", Length),
             (_, "h2") => ("Other side", "", Length),
             (Does::Hole(_), "h") => ("Depth", "", Length),
@@ -515,6 +563,7 @@ mod tests {
             Does::Pattern(Pattern { what: vec![3], how: Array::Grid(Grid { a: Axis::Edge(e), ..Default::default() }), ..Default::default() }), Does::Mirror(Mirror { bodies: vec![b], about: On::Plane(3), ..Default::default() }),
             Does::Combine(Combine { to: vec![b], with: vec![b], result: Blend::Common, keep: true }), Does::Split(Split { bodies: vec![b], by: On::Front, one: true, flip: true }), Does::Move(Move { bodies: vec![b], copy: true, ..Default::default() }),
             Does::Letters(Letters { on: On::Face(f), words: "M6 \"left\"\n{thick} mm".into(), stand: Stand::Right, stroke: Stroke::Bold, result: Blend::Join, ..Default::default() }),
+            Does::Project(Project { of: 1, onto: vec![f], how: Print::Out, flip: true, ..Default::default() }), Does::Project(Project { of: 1, ..Default::default() }),
             Does::Plane(Plane { from: On::Face(f), about: Axis::Face(f), ..Default::default() }), Does::File(File { name: "a.step".into(), data: Arc::new("ISO-10303-21;\nDATA;\n".into()) }), Does::Case(crate::case::tests::case()), Does::Circuit(crate::circuit::tests::circuit()),
         ];
         for d in all {

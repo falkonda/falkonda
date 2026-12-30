@@ -46,11 +46,13 @@ fn comp_row(v: &mut V<'_>, a: &Asm, id: CompId, deep: usize, i: usize) -> El {
     let Some(c) = a.doc.mech.component(id) else { return row() };
     let own = a.doc.comp(id);
     let (on, hot) = (a.sel.contains(&On::Comp(id)), a.hot == Some(On::Comp(id)));
+    // what is picked may lie in here while this is folded: then this row stands for it
+    let has = !on && a.folded.contains(&id.number()) && a.sel.iter().any(|s| matches!(s, On::Comp(c) if a.doc.mech.is_in(*c, id)));
     let gone = match own.of { Of::Part(p) | Of::Assembly(p) => !v.a.works.iter().any(|w| w.id == p), Of::Group => false };
     let hidden = a.doc.hidden(id);
-    let ink = if gone { t.red } else if on { t.blue_ink } else if hidden { t.ink3 } else { t.ink };
+    let ink = if gone { t.red } else if on || has { t.blue_ink } else if hidden { t.ink3 } else { t.ink };
     let holds = a.doc.mech.held(Some(id)).count();
-    let name = if matches!(v.a.naming.as_ref().map(|n| &n.what), Some(Named::Comp(k)) if *k == id.number()) { naming(v) } else { text(c.name.clone(), if on { bold() } else { body() }).ink(ink).grow(1.0) };
+    let name = if matches!(v.a.naming.as_ref().map(|n| &n.what), Some(Named::Comp(k)) if *k == id.number()) { naming(v) } else { text(c.name.clone(), if on || has { bold() } else { body() }).ink(ink).grow(1.0) };
     let sign = match own.of { Of::Group => "group", Of::Part(p) | Of::Assembly(p) => v.a.sign_of(p) };
     let mut e = row().id(("comp", id.number())).min_h(ROW).pads(0.0, 5.0, 0.0, 8.0 + deep as f32 * 16.0).gap(7.0).round(R2).cursor(Cursor::Hand);
     if holds > 0 { let folded = a.folded.contains(&id.number()); e = e.kid(ib_of(t, if folded { "right" } else { "down" }, 18.0, 13.0, false, act(move |a| if let Some(a) = a.asm_mut() && !a.folded.remove(&id.number()) { a.folded.insert(id.number()); })).margin(0.0, -3.0, 0.0, -5.0)); }
@@ -64,7 +66,7 @@ fn comp_row(v: &mut V<'_>, a: &Asm, id: CompId, deep: usize, i: usize) -> El {
         .enter(act(move |a| a.asm_point(Some(On::Comp(id))))).leave(act(|a| a.asm_point(None))).drag(move |d| Some(act(move |a| a.drag_comp(id, i, d))));
     let into = v.a.comp_drag.is_some_and(|d| d.to == Some(Some(id)));
     if v.a.comp_drag.is_some_and(|d| d.id == id) { e = e.alpha(0.5); }
-    if into { e.fill(t.blue_soft).ring(1.5, t.blue) } else if on { e.fill(t.blue_soft) } else if hot { e.fill(t.hover) } else { e.hover(t.hover) }
+    if into { e.fill(t.blue_soft).ring(1.5, t.blue) } else if on { e.fill(t.blue_soft) } else if has { e.ring(1.5, t.blue_line).hover(t.hover) } else if hot { e.fill(t.hover) } else { e.hover(t.hover) }
 }
 
 fn joints(v: &mut V<'_>, a: &Asm) -> El {

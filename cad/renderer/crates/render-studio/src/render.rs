@@ -334,6 +334,9 @@ impl Drop for Render {
 /// of `docs/SCENES.md`). Rendered with the same number of samples it gives the same picture there.
 pub fn write_cycles_xml(scene: &Scene, settings: &Settings, file: impl AsRef<Path>) -> Result<()> {
     let quality = settings.check()?;
+    if scene.bodies().any(|(_, body)| body.visible && !body.labels.is_empty()) {
+        return Err(Error::Unsupported("labels, whose pictures are not files".into()));
+    }
     let mut engine = Engine::new(false, false);
     engine.apply(Plan::new(scene, quality.width, quality.height)?, quality);
     let file = file.as_ref();

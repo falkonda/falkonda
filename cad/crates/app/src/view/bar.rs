@@ -82,7 +82,7 @@ fn guest_tab(v: &V<'_>, s: &Seat) -> El {
 }
 
 /// Tools that step aside first when there is little room. They are still in "All tools".
-const ASIDE: &[&str] = &["split", "combine", "loft", "draft", "move", "sweep", "mirror", "section", "shell", "measure", "revolve", "pattern", "chamfer", "thread", "round", "hole", "extrude"];
+const ASIDE: &[&str] = &["split", "combine", "project", "loft", "draft", "move", "sweep", "mirror", "section", "shell", "measure", "revolve", "pattern", "chamfer", "thread", "round", "hole", "extrude"];
 
 pub fn strip(v: &mut V<'_>) -> El {
     let (a, t) = (v.a, v.t);
@@ -96,6 +96,7 @@ pub fn strip(v: &mut V<'_>) -> El {
     if let Some(s) = &w.sketch { return crate::sketch::view::strip(v, s, r, &tool, &rule); }
     if a.page().is_some() { return super::picture::strip(v, r, &tool, &rule); }
     if a.paper().is_some() { return super::paper::strip(v, r, &tool, &rule); }
+    if a.test().is_some() { return super::trial::strip(v, r, &tool, &rule); }
     if w.asm.is_some() { return crate::asm::stage::strip(v, r, &tool, &rule); }
     let open = w.tool.as_ref().map(|t| t.id);
     // what fits, from the most used tool to the least used
@@ -164,6 +165,7 @@ fn hint_line(a: &App, w: &Work) -> String {
     if let Some(s) = &w.sketch { return crate::sketch::view::hint(a, w, s); }
     if a.page().is_some() && a.live.is_none() { return super::picture::hint(a); }
     if a.paper().is_some() && a.live.is_none() { return super::paper::hint(a); }
+    if a.test().is_some() && a.live.is_none() && w.tool.is_none() { return super::trial::hint(a); }
     if w.asm.is_some() && w.tool.is_none() && a.live.is_none() { return crate::asm::stage::hint(a); }
     if let Some(l) = &a.live { return if l.moving { "**Pull away** for finer steps, **Esc** puts it back".into() } else { "**Up and down** one step, **Shift** ten, **Alt** a tenth".into() }; }
     if a.held.is_some() { return "**Move away** from the line for finer steps, **Esc** puts it back".into(); }

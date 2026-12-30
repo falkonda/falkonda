@@ -102,7 +102,7 @@ fn paint(a: &App, s: &Session, f: &Flat, lit: &Lit, fields: &[(usize, Option<Ite
     // what the tool in the hand is about to make
     if let Some(Tool::Alter(c)) = &s.tool && let Job::Trim(q) = &c.job { for l in q.gone.iter().chain([&q.piece]).filter(|l| l.len() > 1) { o.line(vec![l.iter().map(|p| f.px(*p)).collect()], 4.0, t.orange); } }
     if let Some(Tool::Alter(c)) = &s.tool && let Job::Edges(q) = &c.job {
-        let way = |i: usize| vec![q.all[i].g.trace(0.0, 1.0).iter().map(|p| f.px(*p)).collect::<Vec<_>>()];
+        let way = |i: usize| q.all[i].lines.iter().map(|l| l.0.trace(0.0, 1.0).iter().map(|p| f.px(*p)).collect::<Vec<_>>()).collect::<Vec<_>>();
         for i in 0..q.all.len() { if !q.hot.contains(&i) { o.line(way(i), 1.4, t.blue.fade(0.42)); } }
         for i in &q.hot { o.line(way(*i), 3.4, t.blue); }
     }

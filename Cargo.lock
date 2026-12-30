@@ -143,6 +143,7 @@ dependencies = [
  "app-picture",
  "app-sketch",
  "app-stage",
+ "app-trial",
  "app-ui",
  "arboard",
  "kern-math 0.2.0",
@@ -266,10 +267,28 @@ dependencies = [
 ]
 
 [[package]]
+name = "app-solve"
+version = "0.0.1"
+dependencies = [
+ "rayon",
+]
+
+[[package]]
 name = "app-stage"
 version = "0.0.1"
 dependencies = [
  "kern-math 0.2.0",
+]
+
+[[package]]
+name = "app-trial"
+version = "0.0.1"
+dependencies = [
+ "app-doc",
+ "app-solve",
+ "app-stage",
+ "kern-math 0.2.0",
+ "rayon",
 ]
 
 [[package]]
@@ -1209,8 +1228,8 @@ dependencies = [
 
 [[package]]
 name = "ecad-advice"
-version = "0.1.1"
-source = "git+https://github.com/falkonda/falkonda-ecad#5fa390a24771f5bb83777f786b00178152bd4244"
+version = "0.2.0"
+source = "git+https://github.com/falkonda/falkonda-ecad#c7b37f4d9a874c38336861a4720ba5d322b345d7"
 dependencies = [
  "ecad-arrange",
  "ecad-board",
@@ -1231,8 +1250,8 @@ dependencies = [
 
 [[package]]
 name = "ecad-air"
-version = "0.1.1"
-source = "git+https://github.com/falkonda/falkonda-ecad#5fa390a24771f5bb83777f786b00178152bd4244"
+version = "0.2.0"
+source = "git+https://github.com/falkonda/falkonda-ecad#c7b37f4d9a874c38336861a4720ba5d322b345d7"
 dependencies = [
  "aes",
  "ecad-mcu",
@@ -1242,8 +1261,8 @@ dependencies = [
 
 [[package]]
 name = "ecad-altium"
-version = "0.1.1"
-source = "git+https://github.com/falkonda/falkonda-ecad#5fa390a24771f5bb83777f786b00178152bd4244"
+version = "0.2.0"
+source = "git+https://github.com/falkonda/falkonda-ecad#c7b37f4d9a874c38336861a4720ba5d322b345d7"
 dependencies = [
  "ecad-geom",
  "ecad-import",
@@ -1255,8 +1274,8 @@ dependencies = [
 
 [[package]]
 name = "ecad-antenna"
-version = "0.1.1"
-source = "git+https://github.com/falkonda/falkonda-ecad#5fa390a24771f5bb83777f786b00178152bd4244"
+version = "0.2.0"
+source = "git+https://github.com/falkonda/falkonda-ecad#c7b37f4d9a874c38336861a4720ba5d322b345d7"
 dependencies = [
  "ecad-advice",
  "ecad-board",
@@ -1274,8 +1293,8 @@ dependencies = [
 
 [[package]]
 name = "ecad-app"
-version = "0.1.1"
-source = "git+https://github.com/falkonda/falkonda-ecad#5fa390a24771f5bb83777f786b00178152bd4244"
+version = "0.2.0"
+source = "git+https://github.com/falkonda/falkonda-ecad#c7b37f4d9a874c38336861a4720ba5d322b345d7"
 dependencies = [
  "arboard",
  "bytemuck",
@@ -1292,9 +1311,11 @@ dependencies = [
  "ecad-channel",
  "ecad-classes",
  "ecad-cli",
+ "ecad-collection",
  "ecad-compute",
  "ecad-connect",
  "ecad-datasheet",
+ "ecad-draft",
  "ecad-drc",
  "ecad-earlier",
  "ecad-edit",
@@ -1312,14 +1333,17 @@ dependencies = [
  "ecad-intent",
  "ecad-isolation",
  "ecad-library",
+ "ecad-link",
  "ecad-mend",
  "ecad-migrate",
  "ecad-neat",
  "ecad-noise",
  "ecad-outline",
  "ecad-package",
+ "ecad-panel",
  "ecad-paper",
  "ecad-parts",
+ "ecad-pins",
  "ecad-player",
  "ecad-poly",
  "ecad-project",
@@ -1357,8 +1381,8 @@ dependencies = [
 
 [[package]]
 name = "ecad-arrange"
-version = "0.1.1"
-source = "git+https://github.com/falkonda/falkonda-ecad#5fa390a24771f5bb83777f786b00178152bd4244"
+version = "0.2.0"
+source = "git+https://github.com/falkonda/falkonda-ecad#c7b37f4d9a874c38336861a4720ba5d322b345d7"
 dependencies = [
  "ecad-autoroute",
  "ecad-bench",
@@ -1384,8 +1408,8 @@ dependencies = [
 
 [[package]]
 name = "ecad-autoroute"
-version = "0.1.1"
-source = "git+https://github.com/falkonda/falkonda-ecad#5fa390a24771f5bb83777f786b00178152bd4244"
+version = "0.2.0"
+source = "git+https://github.com/falkonda/falkonda-ecad#c7b37f4d9a874c38336861a4720ba5d322b345d7"
 dependencies = [
  "ecad-board",
  "ecad-compute",
@@ -1406,8 +1430,8 @@ dependencies = [
 
 [[package]]
 name = "ecad-barcode"
-version = "0.1.1"
-source = "git+https://github.com/falkonda/falkonda-ecad#5fa390a24771f5bb83777f786b00178152bd4244"
+version = "0.2.0"
+source = "git+https://github.com/falkonda/falkonda-ecad#c7b37f4d9a874c38336861a4720ba5d322b345d7"
 dependencies = [
  "datamatrix",
  "qrcode",
@@ -1415,8 +1439,8 @@ dependencies = [
 
 [[package]]
 name = "ecad-bench"
-version = "0.1.1"
-source = "git+https://github.com/falkonda/falkonda-ecad#5fa390a24771f5bb83777f786b00178152bd4244"
+version = "0.2.0"
+source = "git+https://github.com/falkonda/falkonda-ecad#c7b37f4d9a874c38336861a4720ba5d322b345d7"
 dependencies = [
  "ecad-air",
  "ecad-board",
@@ -1439,8 +1463,8 @@ dependencies = [
 
 [[package]]
 name = "ecad-blocks"
-version = "0.1.1"
-source = "git+https://github.com/falkonda/falkonda-ecad#5fa390a24771f5bb83777f786b00178152bd4244"
+version = "0.2.0"
+source = "git+https://github.com/falkonda/falkonda-ecad#c7b37f4d9a874c38336861a4720ba5d322b345d7"
 dependencies = [
  "dunce",
  "ecad-edit",
@@ -1456,8 +1480,8 @@ dependencies = [
 
 [[package]]
 name = "ecad-board"
-version = "0.1.1"
-source = "git+https://github.com/falkonda/falkonda-ecad#5fa390a24771f5bb83777f786b00178152bd4244"
+version = "0.2.0"
+source = "git+https://github.com/falkonda/falkonda-ecad#c7b37f4d9a874c38336861a4720ba5d322b345d7"
 dependencies = [
  "ecad-barcode",
  "ecad-edit",
@@ -1468,8 +1492,8 @@ dependencies = [
 
 [[package]]
 name = "ecad-cadence"
-version = "0.1.1"
-source = "git+https://github.com/falkonda/falkonda-ecad#5fa390a24771f5bb83777f786b00178152bd4244"
+version = "0.2.0"
+source = "git+https://github.com/falkonda/falkonda-ecad#c7b37f4d9a874c38336861a4720ba5d322b345d7"
 dependencies = [
  "ecad-geom",
  "ecad-import",
@@ -1482,8 +1506,8 @@ dependencies = [
 
 [[package]]
 name = "ecad-casing"
-version = "0.1.1"
-source = "git+https://github.com/falkonda/falkonda-ecad#5fa390a24771f5bb83777f786b00178152bd4244"
+version = "0.2.0"
+source = "git+https://github.com/falkonda/falkonda-ecad#c7b37f4d9a874c38336861a4720ba5d322b345d7"
 dependencies = [
  "earcut",
  "ecad-barcode",
@@ -1495,14 +1519,15 @@ dependencies = [
 
 [[package]]
 name = "ecad-channel"
-version = "0.1.1"
-source = "git+https://github.com/falkonda/falkonda-ecad#5fa390a24771f5bb83777f786b00178152bd4244"
+version = "0.2.0"
+source = "git+https://github.com/falkonda/falkonda-ecad#c7b37f4d9a874c38336861a4720ba5d322b345d7"
 dependencies = [
  "ecad-advice",
  "ecad-board",
  "ecad-geom",
  "ecad-intent",
  "ecad-roles",
+ "ecad-schematic",
  "ecad-shape",
  "ecad-signal",
  "ecad-wave",
@@ -1511,13 +1536,13 @@ dependencies = [
 
 [[package]]
 name = "ecad-chips"
-version = "0.1.1"
-source = "git+https://github.com/falkonda/falkonda-ecad#5fa390a24771f5bb83777f786b00178152bd4244"
+version = "0.2.0"
+source = "git+https://github.com/falkonda/falkonda-ecad#c7b37f4d9a874c38336861a4720ba5d322b345d7"
 
 [[package]]
 name = "ecad-classes"
-version = "0.1.1"
-source = "git+https://github.com/falkonda/falkonda-ecad#5fa390a24771f5bb83777f786b00178152bd4244"
+version = "0.2.0"
+source = "git+https://github.com/falkonda/falkonda-ecad#c7b37f4d9a874c38336861a4720ba5d322b345d7"
 dependencies = [
  "ecad-advice",
  "ecad-board",
@@ -1535,8 +1560,8 @@ dependencies = [
 
 [[package]]
 name = "ecad-cli"
-version = "0.1.1"
-source = "git+https://github.com/falkonda/falkonda-ecad#5fa390a24771f5bb83777f786b00178152bd4244"
+version = "0.2.0"
+source = "git+https://github.com/falkonda/falkonda-ecad#c7b37f4d9a874c38336861a4720ba5d322b345d7"
 dependencies = [
  "ecad-advice",
  "ecad-antenna",
@@ -1548,9 +1573,11 @@ dependencies = [
  "ecad-casing",
  "ecad-channel",
  "ecad-classes",
+ "ecad-collection",
  "ecad-compute",
  "ecad-connect",
  "ecad-datasheet",
+ "ecad-draft",
  "ecad-drawing",
  "ecad-drc",
  "ecad-earlier",
@@ -1568,14 +1595,17 @@ dependencies = [
  "ecad-intent",
  "ecad-isolation",
  "ecad-library",
+ "ecad-link",
  "ecad-mend",
  "ecad-migrate",
  "ecad-neat",
  "ecad-noise",
  "ecad-outline",
  "ecad-package",
+ "ecad-panel",
  "ecad-paper",
  "ecad-parts",
+ "ecad-pins",
  "ecad-project",
  "ecad-render",
  "ecad-renew",
@@ -1605,25 +1635,37 @@ dependencies = [
 ]
 
 [[package]]
+name = "ecad-collection"
+version = "0.2.0"
+source = "git+https://github.com/falkonda/falkonda-ecad#c7b37f4d9a874c38336861a4720ba5d322b345d7"
+dependencies = [
+ "ecad-library",
+ "ecad-parts",
+ "ecad-schematic",
+ "ecad-sexpr",
+ "sha2 0.10.9",
+]
+
+[[package]]
 name = "ecad-compute"
-version = "0.1.1"
-source = "git+https://github.com/falkonda/falkonda-ecad#5fa390a24771f5bb83777f786b00178152bd4244"
+version = "0.2.0"
+source = "git+https://github.com/falkonda/falkonda-ecad#c7b37f4d9a874c38336861a4720ba5d322b345d7"
 dependencies = [
  "rayon",
 ]
 
 [[package]]
 name = "ecad-congest"
-version = "0.1.1"
-source = "git+https://github.com/falkonda/falkonda-ecad#5fa390a24771f5bb83777f786b00178152bd4244"
+version = "0.2.0"
+source = "git+https://github.com/falkonda/falkonda-ecad#c7b37f4d9a874c38336861a4720ba5d322b345d7"
 dependencies = [
  "ecad-geom",
 ]
 
 [[package]]
 name = "ecad-connect"
-version = "0.1.1"
-source = "git+https://github.com/falkonda/falkonda-ecad#5fa390a24771f5bb83777f786b00178152bd4244"
+version = "0.2.0"
+source = "git+https://github.com/falkonda/falkonda-ecad#c7b37f4d9a874c38336861a4720ba5d322b345d7"
 dependencies = [
  "ecad-board",
  "ecad-geom",
@@ -1636,8 +1678,8 @@ dependencies = [
 
 [[package]]
 name = "ecad-copper"
-version = "0.1.1"
-source = "git+https://github.com/falkonda/falkonda-ecad#5fa390a24771f5bb83777f786b00178152bd4244"
+version = "0.2.0"
+source = "git+https://github.com/falkonda/falkonda-ecad#c7b37f4d9a874c38336861a4720ba5d322b345d7"
 dependencies = [
  "ecad-board",
  "ecad-geom",
@@ -1652,8 +1694,8 @@ dependencies = [
 
 [[package]]
 name = "ecad-datasheet"
-version = "0.1.1"
-source = "git+https://github.com/falkonda/falkonda-ecad#5fa390a24771f5bb83777f786b00178152bd4244"
+version = "0.2.0"
+source = "git+https://github.com/falkonda/falkonda-ecad#c7b37f4d9a874c38336861a4720ba5d322b345d7"
 dependencies = [
  "ecad-casing",
  "ecad-package",
@@ -1664,9 +1706,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "ecad-draft"
+version = "0.2.0"
+source = "git+https://github.com/falkonda/falkonda-ecad#c7b37f4d9a874c38336861a4720ba5d322b345d7"
+dependencies = [
+ "ecad-geom",
+ "ecad-package",
+ "ecad-sexpr",
+]
+
+[[package]]
 name = "ecad-drawing"
-version = "0.1.1"
-source = "git+https://github.com/falkonda/falkonda-ecad#5fa390a24771f5bb83777f786b00178152bd4244"
+version = "0.2.0"
+source = "git+https://github.com/falkonda/falkonda-ecad#c7b37f4d9a874c38336861a4720ba5d322b345d7"
 dependencies = [
  "ecad-board",
  "ecad-fab",
@@ -1679,8 +1731,8 @@ dependencies = [
 
 [[package]]
 name = "ecad-drc"
-version = "0.1.1"
-source = "git+https://github.com/falkonda/falkonda-ecad#5fa390a24771f5bb83777f786b00178152bd4244"
+version = "0.2.0"
+source = "git+https://github.com/falkonda/falkonda-ecad#c7b37f4d9a874c38336861a4720ba5d322b345d7"
 dependencies = [
  "ecad-board",
  "ecad-connect",
@@ -1700,8 +1752,8 @@ dependencies = [
 
 [[package]]
 name = "ecad-eagle"
-version = "0.1.1"
-source = "git+https://github.com/falkonda/falkonda-ecad#5fa390a24771f5bb83777f786b00178152bd4244"
+version = "0.2.0"
+source = "git+https://github.com/falkonda/falkonda-ecad#c7b37f4d9a874c38336861a4720ba5d322b345d7"
 dependencies = [
  "ecad-geom",
  "ecad-import",
@@ -1713,8 +1765,8 @@ dependencies = [
 
 [[package]]
 name = "ecad-earlier"
-version = "0.1.1"
-source = "git+https://github.com/falkonda/falkonda-ecad#5fa390a24771f5bb83777f786b00178152bd4244"
+version = "0.2.0"
+source = "git+https://github.com/falkonda/falkonda-ecad#c7b37f4d9a874c38336861a4720ba5d322b345d7"
 dependencies = [
  "dunce",
  "flate2",
@@ -1722,8 +1774,8 @@ dependencies = [
 
 [[package]]
 name = "ecad-easyeda"
-version = "0.1.1"
-source = "git+https://github.com/falkonda/falkonda-ecad#5fa390a24771f5bb83777f786b00178152bd4244"
+version = "0.2.0"
+source = "git+https://github.com/falkonda/falkonda-ecad#c7b37f4d9a874c38336861a4720ba5d322b345d7"
 dependencies = [
  "ecad-geom",
  "ecad-import",
@@ -1737,8 +1789,8 @@ dependencies = [
 
 [[package]]
 name = "ecad-edit"
-version = "0.1.1"
-source = "git+https://github.com/falkonda/falkonda-ecad#5fa390a24771f5bb83777f786b00178152bd4244"
+version = "0.2.0"
+source = "git+https://github.com/falkonda/falkonda-ecad#c7b37f4d9a874c38336861a4720ba5d322b345d7"
 dependencies = [
  "ecad-geom",
  "ecad-sexpr",
@@ -1747,8 +1799,8 @@ dependencies = [
 
 [[package]]
 name = "ecad-erc"
-version = "0.1.1"
-source = "git+https://github.com/falkonda/falkonda-ecad#5fa390a24771f5bb83777f786b00178152bd4244"
+version = "0.2.0"
+source = "git+https://github.com/falkonda/falkonda-ecad#c7b37f4d9a874c38336861a4720ba5d322b345d7"
 dependencies = [
  "ecad-finding",
  "ecad-geom",
@@ -1762,8 +1814,8 @@ dependencies = [
 
 [[package]]
 name = "ecad-exchange"
-version = "0.1.1"
-source = "git+https://github.com/falkonda/falkonda-ecad#5fa390a24771f5bb83777f786b00178152bd4244"
+version = "0.2.0"
+source = "git+https://github.com/falkonda/falkonda-ecad#c7b37f4d9a874c38336861a4720ba5d322b345d7"
 dependencies = [
  "ecad-board",
  "ecad-fab",
@@ -1778,8 +1830,8 @@ dependencies = [
 
 [[package]]
 name = "ecad-fab"
-version = "0.1.1"
-source = "git+https://github.com/falkonda/falkonda-ecad#5fa390a24771f5bb83777f786b00178152bd4244"
+version = "0.2.0"
+source = "git+https://github.com/falkonda/falkonda-ecad#c7b37f4d9a874c38336861a4720ba5d322b345d7"
 dependencies = [
  "ecad-barcode",
  "ecad-board",
@@ -1799,8 +1851,8 @@ dependencies = [
 
 [[package]]
 name = "ecad-fields"
-version = "0.1.1"
-source = "git+https://github.com/falkonda/falkonda-ecad#5fa390a24771f5bb83777f786b00178152bd4244"
+version = "0.2.0"
+source = "git+https://github.com/falkonda/falkonda-ecad#c7b37f4d9a874c38336861a4720ba5d322b345d7"
 dependencies = [
  "ecad-sim",
  "rayon",
@@ -1808,8 +1860,8 @@ dependencies = [
 
 [[package]]
 name = "ecad-fill"
-version = "0.1.1"
-source = "git+https://github.com/falkonda/falkonda-ecad#5fa390a24771f5bb83777f786b00178152bd4244"
+version = "0.2.0"
+source = "git+https://github.com/falkonda/falkonda-ecad#c7b37f4d9a874c38336861a4720ba5d322b345d7"
 dependencies = [
  "ecad-board",
  "ecad-connect",
@@ -1824,8 +1876,8 @@ dependencies = [
 
 [[package]]
 name = "ecad-finding"
-version = "0.1.1"
-source = "git+https://github.com/falkonda/falkonda-ecad#5fa390a24771f5bb83777f786b00178152bd4244"
+version = "0.2.0"
+source = "git+https://github.com/falkonda/falkonda-ecad#c7b37f4d9a874c38336861a4720ba5d322b345d7"
 dependencies = [
  "ecad-geom",
  "ecad-sexpr",
@@ -1833,8 +1885,8 @@ dependencies = [
 
 [[package]]
 name = "ecad-finish"
-version = "0.1.1"
-source = "git+https://github.com/falkonda/falkonda-ecad#5fa390a24771f5bb83777f786b00178152bd4244"
+version = "0.2.0"
+source = "git+https://github.com/falkonda/falkonda-ecad#c7b37f4d9a874c38336861a4720ba5d322b345d7"
 dependencies = [
  "ecad-advice",
  "ecad-arrange",
@@ -1856,6 +1908,7 @@ dependencies = [
  "ecad-intent",
  "ecad-isolation",
  "ecad-library",
+ "ecad-panel",
  "ecad-paper",
  "ecad-poly",
  "ecad-project",
@@ -1873,8 +1926,8 @@ dependencies = [
 
 [[package]]
 name = "ecad-formats"
-version = "0.1.1"
-source = "git+https://github.com/falkonda/falkonda-ecad#5fa390a24771f5bb83777f786b00178152bd4244"
+version = "0.2.0"
+source = "git+https://github.com/falkonda/falkonda-ecad#c7b37f4d9a874c38336861a4720ba5d322b345d7"
 dependencies = [
  "dunce",
  "ecad-altium",
@@ -1892,13 +1945,13 @@ dependencies = [
 
 [[package]]
 name = "ecad-geom"
-version = "0.1.1"
-source = "git+https://github.com/falkonda/falkonda-ecad#5fa390a24771f5bb83777f786b00178152bd4244"
+version = "0.2.0"
+source = "git+https://github.com/falkonda/falkonda-ecad#c7b37f4d9a874c38336861a4720ba5d322b345d7"
 
 [[package]]
 name = "ecad-guide"
-version = "0.1.1"
-source = "git+https://github.com/falkonda/falkonda-ecad#5fa390a24771f5bb83777f786b00178152bd4244"
+version = "0.2.0"
+source = "git+https://github.com/falkonda/falkonda-ecad#c7b37f4d9a874c38336861a4720ba5d322b345d7"
 dependencies = [
  "ecad-board",
  "ecad-connect",
@@ -1913,8 +1966,8 @@ dependencies = [
 
 [[package]]
 name = "ecad-heat"
-version = "0.1.1"
-source = "git+https://github.com/falkonda/falkonda-ecad#5fa390a24771f5bb83777f786b00178152bd4244"
+version = "0.2.0"
+source = "git+https://github.com/falkonda/falkonda-ecad#c7b37f4d9a874c38336861a4720ba5d322b345d7"
 dependencies = [
  "ecad-board",
  "ecad-copper",
@@ -1930,8 +1983,8 @@ dependencies = [
 
 [[package]]
 name = "ecad-helper"
-version = "0.1.1"
-source = "git+https://github.com/falkonda/falkonda-ecad#5fa390a24771f5bb83777f786b00178152bd4244"
+version = "0.2.0"
+source = "git+https://github.com/falkonda/falkonda-ecad#c7b37f4d9a874c38336861a4720ba5d322b345d7"
 dependencies = [
  "ecad-edit",
  "ecad-finding",
@@ -1947,8 +2000,8 @@ dependencies = [
 
 [[package]]
 name = "ecad-import"
-version = "0.1.1"
-source = "git+https://github.com/falkonda/falkonda-ecad#5fa390a24771f5bb83777f786b00178152bd4244"
+version = "0.2.0"
+source = "git+https://github.com/falkonda/falkonda-ecad#c7b37f4d9a874c38336861a4720ba5d322b345d7"
 dependencies = [
  "ecad-board",
  "ecad-geom",
@@ -1963,8 +2016,8 @@ dependencies = [
 
 [[package]]
 name = "ecad-instead"
-version = "0.1.1"
-source = "git+https://github.com/falkonda/falkonda-ecad#5fa390a24771f5bb83777f786b00178152bd4244"
+version = "0.2.0"
+source = "git+https://github.com/falkonda/falkonda-ecad#c7b37f4d9a874c38336861a4720ba5d322b345d7"
 dependencies = [
  "ecad-library",
  "ecad-schematic",
@@ -1974,8 +2027,8 @@ dependencies = [
 
 [[package]]
 name = "ecad-intent"
-version = "0.1.1"
-source = "git+https://github.com/falkonda/falkonda-ecad#5fa390a24771f5bb83777f786b00178152bd4244"
+version = "0.2.0"
+source = "git+https://github.com/falkonda/falkonda-ecad#c7b37f4d9a874c38336861a4720ba5d322b345d7"
 dependencies = [
  "ecad-board",
  "ecad-edit",
@@ -1988,8 +2041,8 @@ dependencies = [
 
 [[package]]
 name = "ecad-isolation"
-version = "0.1.1"
-source = "git+https://github.com/falkonda/falkonda-ecad#5fa390a24771f5bb83777f786b00178152bd4244"
+version = "0.2.0"
+source = "git+https://github.com/falkonda/falkonda-ecad#c7b37f4d9a874c38336861a4720ba5d322b345d7"
 dependencies = [
  "ecad-advice",
  "ecad-bench",
@@ -2011,8 +2064,8 @@ dependencies = [
 
 [[package]]
 name = "ecad-legacy"
-version = "0.1.1"
-source = "git+https://github.com/falkonda/falkonda-ecad#5fa390a24771f5bb83777f786b00178152bd4244"
+version = "0.2.0"
+source = "git+https://github.com/falkonda/falkonda-ecad#c7b37f4d9a874c38336861a4720ba5d322b345d7"
 dependencies = [
  "dunce",
  "ecad-project",
@@ -2021,8 +2074,8 @@ dependencies = [
 
 [[package]]
 name = "ecad-library"
-version = "0.1.1"
-source = "git+https://github.com/falkonda/falkonda-ecad#5fa390a24771f5bb83777f786b00178152bd4244"
+version = "0.2.0"
+source = "git+https://github.com/falkonda/falkonda-ecad#c7b37f4d9a874c38336861a4720ba5d322b345d7"
 dependencies = [
  "ecad-legacy",
  "ecad-project",
@@ -2035,9 +2088,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "ecad-link"
+version = "0.2.0"
+source = "git+https://github.com/falkonda/falkonda-ecad#c7b37f4d9a874c38336861a4720ba5d322b345d7"
+dependencies = [
+ "dunce",
+ "serde_json",
+ "uuid",
+]
+
+[[package]]
 name = "ecad-mcu"
-version = "0.1.1"
-source = "git+https://github.com/falkonda/falkonda-ecad#5fa390a24771f5bb83777f786b00178152bd4244"
+version = "0.2.0"
+source = "git+https://github.com/falkonda/falkonda-ecad#c7b37f4d9a874c38336861a4720ba5d322b345d7"
 dependencies = [
  "aes",
  "flate2",
@@ -2049,8 +2112,8 @@ dependencies = [
 
 [[package]]
 name = "ecad-mend"
-version = "0.1.1"
-source = "git+https://github.com/falkonda/falkonda-ecad#5fa390a24771f5bb83777f786b00178152bd4244"
+version = "0.2.0"
+source = "git+https://github.com/falkonda/falkonda-ecad#c7b37f4d9a874c38336861a4720ba5d322b345d7"
 dependencies = [
  "ecad-autoroute",
  "ecad-board",
@@ -2067,8 +2130,8 @@ dependencies = [
 
 [[package]]
 name = "ecad-migrate"
-version = "0.1.1"
-source = "git+https://github.com/falkonda/falkonda-ecad#5fa390a24771f5bb83777f786b00178152bd4244"
+version = "0.2.0"
+source = "git+https://github.com/falkonda/falkonda-ecad#c7b37f4d9a874c38336861a4720ba5d322b345d7"
 dependencies = [
  "dunce",
  "ecad-formats",
@@ -2081,8 +2144,8 @@ dependencies = [
 
 [[package]]
 name = "ecad-models"
-version = "0.1.1"
-source = "git+https://github.com/falkonda/falkonda-ecad#5fa390a24771f5bb83777f786b00178152bd4244"
+version = "0.2.0"
+source = "git+https://github.com/falkonda/falkonda-ecad#c7b37f4d9a874c38336861a4720ba5d322b345d7"
 dependencies = [
  "ecad-solid",
  "ruzstd",
@@ -2090,8 +2153,8 @@ dependencies = [
 
 [[package]]
 name = "ecad-neat"
-version = "0.1.1"
-source = "git+https://github.com/falkonda/falkonda-ecad#5fa390a24771f5bb83777f786b00178152bd4244"
+version = "0.2.0"
+source = "git+https://github.com/falkonda/falkonda-ecad#c7b37f4d9a874c38336861a4720ba5d322b345d7"
 dependencies = [
  "ecad-edit",
  "ecad-geom",
@@ -2103,8 +2166,8 @@ dependencies = [
 
 [[package]]
 name = "ecad-noise"
-version = "0.1.1"
-source = "git+https://github.com/falkonda/falkonda-ecad#5fa390a24771f5bb83777f786b00178152bd4244"
+version = "0.2.0"
+source = "git+https://github.com/falkonda/falkonda-ecad#c7b37f4d9a874c38336861a4720ba5d322b345d7"
 dependencies = [
  "ecad-advice",
  "ecad-board",
@@ -2124,8 +2187,8 @@ dependencies = [
 
 [[package]]
 name = "ecad-outline"
-version = "0.1.1"
-source = "git+https://github.com/falkonda/falkonda-ecad#5fa390a24771f5bb83777f786b00178152bd4244"
+version = "0.2.0"
+source = "git+https://github.com/falkonda/falkonda-ecad#c7b37f4d9a874c38336861a4720ba5d322b345d7"
 dependencies = [
  "ecad-board",
  "ecad-geom",
@@ -2136,16 +2199,16 @@ dependencies = [
 
 [[package]]
 name = "ecad-package"
-version = "0.1.1"
-source = "git+https://github.com/falkonda/falkonda-ecad#5fa390a24771f5bb83777f786b00178152bd4244"
+version = "0.2.0"
+source = "git+https://github.com/falkonda/falkonda-ecad#c7b37f4d9a874c38336861a4720ba5d322b345d7"
 dependencies = [
  "ecad-sexpr",
 ]
 
 [[package]]
 name = "ecad-pads"
-version = "0.1.1"
-source = "git+https://github.com/falkonda/falkonda-ecad#5fa390a24771f5bb83777f786b00178152bd4244"
+version = "0.2.0"
+source = "git+https://github.com/falkonda/falkonda-ecad#c7b37f4d9a874c38336861a4720ba5d322b345d7"
 dependencies = [
  "ecad-geom",
  "ecad-import",
@@ -2156,9 +2219,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "ecad-panel"
+version = "0.2.0"
+source = "git+https://github.com/falkonda/falkonda-ecad#c7b37f4d9a874c38336861a4720ba5d322b345d7"
+dependencies = [
+ "ecad-board",
+ "ecad-edit",
+ "ecad-geom",
+ "ecad-poly",
+ "ecad-sexpr",
+ "ecad-shape",
+ "serde_json",
+]
+
+[[package]]
 name = "ecad-paper"
-version = "0.1.1"
-source = "git+https://github.com/falkonda/falkonda-ecad#5fa390a24771f5bb83777f786b00178152bd4244"
+version = "0.2.0"
+source = "git+https://github.com/falkonda/falkonda-ecad#c7b37f4d9a874c38336861a4720ba5d322b345d7"
 dependencies = [
  "ecad-board",
  "ecad-fab",
@@ -2171,8 +2248,8 @@ dependencies = [
 
 [[package]]
 name = "ecad-parts"
-version = "0.1.1"
-source = "git+https://github.com/falkonda/falkonda-ecad#5fa390a24771f5bb83777f786b00178152bd4244"
+version = "0.2.0"
+source = "git+https://github.com/falkonda/falkonda-ecad#c7b37f4d9a874c38336861a4720ba5d322b345d7"
 dependencies = [
  "ecad-formats",
  "ecad-library",
@@ -2183,9 +2260,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "ecad-pins"
+version = "0.2.0"
+source = "git+https://github.com/falkonda/falkonda-ecad#c7b37f4d9a874c38336861a4720ba5d322b345d7"
+dependencies = [
+ "ecad-board",
+ "ecad-edit",
+ "ecad-geom",
+ "ecad-helper",
+ "ecad-intent",
+ "ecad-roles",
+ "ecad-schematic",
+ "ecad-sexpr",
+]
+
+[[package]]
 name = "ecad-player"
-version = "0.1.1"
-source = "git+https://github.com/falkonda/falkonda-ecad#5fa390a24771f5bb83777f786b00178152bd4244"
+version = "0.2.0"
+source = "git+https://github.com/falkonda/falkonda-ecad#c7b37f4d9a874c38336861a4720ba5d322b345d7"
 dependencies = [
  "cpal",
  "pollster 0.4.0",
@@ -2194,8 +2286,8 @@ dependencies = [
 
 [[package]]
 name = "ecad-poly"
-version = "0.1.1"
-source = "git+https://github.com/falkonda/falkonda-ecad#5fa390a24771f5bb83777f786b00178152bd4244"
+version = "0.2.0"
+source = "git+https://github.com/falkonda/falkonda-ecad#c7b37f4d9a874c38336861a4720ba5d322b345d7"
 dependencies = [
  "clipper2-rust",
  "ecad-geom",
@@ -2203,8 +2295,8 @@ dependencies = [
 
 [[package]]
 name = "ecad-project"
-version = "0.1.1"
-source = "git+https://github.com/falkonda/falkonda-ecad#5fa390a24771f5bb83777f786b00178152bd4244"
+version = "0.2.0"
+source = "git+https://github.com/falkonda/falkonda-ecad#c7b37f4d9a874c38336861a4720ba5d322b345d7"
 dependencies = [
  "dunce",
  "ecad-geom",
@@ -2219,8 +2311,8 @@ dependencies = [
 
 [[package]]
 name = "ecad-render"
-version = "0.1.1"
-source = "git+https://github.com/falkonda/falkonda-ecad#5fa390a24771f5bb83777f786b00178152bd4244"
+version = "0.2.0"
+source = "git+https://github.com/falkonda/falkonda-ecad#c7b37f4d9a874c38336861a4720ba5d322b345d7"
 dependencies = [
  "bytemuck",
  "ecad-board",
@@ -2235,8 +2327,8 @@ dependencies = [
 
 [[package]]
 name = "ecad-render3d"
-version = "0.1.1"
-source = "git+https://github.com/falkonda/falkonda-ecad#5fa390a24771f5bb83777f786b00178152bd4244"
+version = "0.2.0"
+source = "git+https://github.com/falkonda/falkonda-ecad#c7b37f4d9a874c38336861a4720ba5d322b345d7"
 dependencies = [
  "bytemuck",
  "ecad-board",
@@ -2252,8 +2344,8 @@ dependencies = [
 
 [[package]]
 name = "ecad-renew"
-version = "0.1.1"
-source = "git+https://github.com/falkonda/falkonda-ecad#5fa390a24771f5bb83777f786b00178152bd4244"
+version = "0.2.0"
+source = "git+https://github.com/falkonda/falkonda-ecad#c7b37f4d9a874c38336861a4720ba5d322b345d7"
 dependencies = [
  "aws-lc-rs",
  "base64",
@@ -2266,8 +2358,8 @@ dependencies = [
 
 [[package]]
 name = "ecad-roles"
-version = "0.1.1"
-source = "git+https://github.com/falkonda/falkonda-ecad#5fa390a24771f5bb83777f786b00178152bd4244"
+version = "0.2.0"
+source = "git+https://github.com/falkonda/falkonda-ecad#c7b37f4d9a874c38336861a4720ba5d322b345d7"
 dependencies = [
  "ecad-board",
  "ecad-geom",
@@ -2277,8 +2369,8 @@ dependencies = [
 
 [[package]]
 name = "ecad-route"
-version = "0.1.1"
-source = "git+https://github.com/falkonda/falkonda-ecad#5fa390a24771f5bb83777f786b00178152bd4244"
+version = "0.2.0"
+source = "git+https://github.com/falkonda/falkonda-ecad#c7b37f4d9a874c38336861a4720ba5d322b345d7"
 dependencies = [
  "earcut",
  "ecad-board",
@@ -2290,12 +2382,13 @@ dependencies = [
  "ecad-scene",
  "ecad-sexpr",
  "ecad-shape",
+ "rayon",
 ]
 
 [[package]]
 name = "ecad-rules"
-version = "0.1.1"
-source = "git+https://github.com/falkonda/falkonda-ecad#5fa390a24771f5bb83777f786b00178152bd4244"
+version = "0.2.0"
+source = "git+https://github.com/falkonda/falkonda-ecad#c7b37f4d9a874c38336861a4720ba5d322b345d7"
 dependencies = [
  "ecad-board",
  "ecad-geom",
@@ -2307,8 +2400,8 @@ dependencies = [
 
 [[package]]
 name = "ecad-scene"
-version = "0.1.1"
-source = "git+https://github.com/falkonda/falkonda-ecad#5fa390a24771f5bb83777f786b00178152bd4244"
+version = "0.2.0"
+source = "git+https://github.com/falkonda/falkonda-ecad#c7b37f4d9a874c38336861a4720ba5d322b345d7"
 dependencies = [
  "earcut",
  "ecad-barcode",
@@ -2326,8 +2419,8 @@ dependencies = [
 
 [[package]]
 name = "ecad-schematic"
-version = "0.1.1"
-source = "git+https://github.com/falkonda/falkonda-ecad#5fa390a24771f5bb83777f786b00178152bd4244"
+version = "0.2.0"
+source = "git+https://github.com/falkonda/falkonda-ecad#c7b37f4d9a874c38336861a4720ba5d322b345d7"
 dependencies = [
  "dunce",
  "ecad-edit",
@@ -2340,8 +2433,8 @@ dependencies = [
 
 [[package]]
 name = "ecad-script"
-version = "0.1.1"
-source = "git+https://github.com/falkonda/falkonda-ecad#5fa390a24771f5bb83777f786b00178152bd4244"
+version = "0.2.0"
+source = "git+https://github.com/falkonda/falkonda-ecad#c7b37f4d9a874c38336861a4720ba5d322b345d7"
 dependencies = [
  "ecad-board",
  "ecad-connect",
@@ -2360,16 +2453,16 @@ dependencies = [
 
 [[package]]
 name = "ecad-sexpr"
-version = "0.1.1"
-source = "git+https://github.com/falkonda/falkonda-ecad#5fa390a24771f5bb83777f786b00178152bd4244"
+version = "0.2.0"
+source = "git+https://github.com/falkonda/falkonda-ecad#c7b37f4d9a874c38336861a4720ba5d322b345d7"
 dependencies = [
  "memchr",
 ]
 
 [[package]]
 name = "ecad-shape"
-version = "0.1.1"
-source = "git+https://github.com/falkonda/falkonda-ecad#5fa390a24771f5bb83777f786b00178152bd4244"
+version = "0.2.0"
+source = "git+https://github.com/falkonda/falkonda-ecad#c7b37f4d9a874c38336861a4720ba5d322b345d7"
 dependencies = [
  "ecad-board",
  "ecad-geom",
@@ -2383,8 +2476,8 @@ dependencies = [
 
 [[package]]
 name = "ecad-shops"
-version = "0.1.1"
-source = "git+https://github.com/falkonda/falkonda-ecad#5fa390a24771f5bb83777f786b00178152bd4244"
+version = "0.2.0"
+source = "git+https://github.com/falkonda/falkonda-ecad#c7b37f4d9a874c38336861a4720ba5d322b345d7"
 dependencies = [
  "calamine",
  "ecad-board",
@@ -2398,8 +2491,8 @@ dependencies = [
 
 [[package]]
 name = "ecad-signal"
-version = "0.1.1"
-source = "git+https://github.com/falkonda/falkonda-ecad#5fa390a24771f5bb83777f786b00178152bd4244"
+version = "0.2.0"
+source = "git+https://github.com/falkonda/falkonda-ecad#c7b37f4d9a874c38336861a4720ba5d322b345d7"
 dependencies = [
  "ecad-board",
  "ecad-geom",
@@ -2408,16 +2501,16 @@ dependencies = [
 
 [[package]]
 name = "ecad-sim"
-version = "0.1.1"
-source = "git+https://github.com/falkonda/falkonda-ecad#5fa390a24771f5bb83777f786b00178152bd4244"
+version = "0.2.0"
+source = "git+https://github.com/falkonda/falkonda-ecad#c7b37f4d9a874c38336861a4720ba5d322b345d7"
 dependencies = [
  "ecad-spice",
 ]
 
 [[package]]
 name = "ecad-simulate"
-version = "0.1.1"
-source = "git+https://github.com/falkonda/falkonda-ecad#5fa390a24771f5bb83777f786b00178152bd4244"
+version = "0.2.0"
+source = "git+https://github.com/falkonda/falkonda-ecad#c7b37f4d9a874c38336861a4720ba5d322b345d7"
 dependencies = [
  "ecad-library",
  "ecad-project",
@@ -2430,8 +2523,8 @@ dependencies = [
 
 [[package]]
 name = "ecad-solid"
-version = "0.1.1"
-source = "git+https://github.com/falkonda/falkonda-ecad#5fa390a24771f5bb83777f786b00178152bd4244"
+version = "0.2.0"
+source = "git+https://github.com/falkonda/falkonda-ecad#c7b37f4d9a874c38336861a4720ba5d322b345d7"
 dependencies = [
  "earcut",
  "flate2",
@@ -2444,8 +2537,8 @@ dependencies = [
 
 [[package]]
 name = "ecad-space"
-version = "0.1.1"
-source = "git+https://github.com/falkonda/falkonda-ecad#5fa390a24771f5bb83777f786b00178152bd4244"
+version = "0.2.0"
+source = "git+https://github.com/falkonda/falkonda-ecad#c7b37f4d9a874c38336861a4720ba5d322b345d7"
 dependencies = [
  "bytemuck",
  "earcut",
@@ -2464,13 +2557,13 @@ dependencies = [
 
 [[package]]
 name = "ecad-spice"
-version = "0.1.1"
-source = "git+https://github.com/falkonda/falkonda-ecad#5fa390a24771f5bb83777f786b00178152bd4244"
+version = "0.2.0"
+source = "git+https://github.com/falkonda/falkonda-ecad#c7b37f4d9a874c38336861a4720ba5d322b345d7"
 
 [[package]]
 name = "ecad-stackup"
-version = "0.1.1"
-source = "git+https://github.com/falkonda/falkonda-ecad#5fa390a24771f5bb83777f786b00178152bd4244"
+version = "0.2.0"
+source = "git+https://github.com/falkonda/falkonda-ecad#c7b37f4d9a874c38336861a4720ba5d322b345d7"
 dependencies = [
  "ecad-board",
  "ecad-geom",
@@ -2484,8 +2577,8 @@ dependencies = [
 
 [[package]]
 name = "ecad-step"
-version = "0.1.1"
-source = "git+https://github.com/falkonda/falkonda-ecad#5fa390a24771f5bb83777f786b00178152bd4244"
+version = "0.2.0"
+source = "git+https://github.com/falkonda/falkonda-ecad#c7b37f4d9a874c38336861a4720ba5d322b345d7"
 dependencies = [
  "ecad-board",
  "ecad-geom",
@@ -2499,8 +2592,8 @@ dependencies = [
 
 [[package]]
 name = "ecad-teardrop"
-version = "0.1.1"
-source = "git+https://github.com/falkonda/falkonda-ecad#5fa390a24771f5bb83777f786b00178152bd4244"
+version = "0.2.0"
+source = "git+https://github.com/falkonda/falkonda-ecad#c7b37f4d9a874c38336861a4720ba5d322b345d7"
 dependencies = [
  "ecad-board",
  "ecad-connect",
@@ -2514,8 +2607,8 @@ dependencies = [
 
 [[package]]
 name = "ecad-text"
-version = "0.1.1"
-source = "git+https://github.com/falkonda/falkonda-ecad#5fa390a24771f5bb83777f786b00178152bd4244"
+version = "0.2.0"
+source = "git+https://github.com/falkonda/falkonda-ecad#c7b37f4d9a874c38336861a4720ba5d322b345d7"
 dependencies = [
  "ecad-geom",
  "memchr",
@@ -2523,8 +2616,8 @@ dependencies = [
 
 [[package]]
 name = "ecad-trace"
-version = "0.1.1"
-source = "git+https://github.com/falkonda/falkonda-ecad#5fa390a24771f5bb83777f786b00178152bd4244"
+version = "0.2.0"
+source = "git+https://github.com/falkonda/falkonda-ecad#c7b37f4d9a874c38336861a4720ba5d322b345d7"
 dependencies = [
  "ecad-geom",
  "ecad-roles",
@@ -2534,8 +2627,8 @@ dependencies = [
 
 [[package]]
 name = "ecad-tune"
-version = "0.1.1"
-source = "git+https://github.com/falkonda/falkonda-ecad#5fa390a24771f5bb83777f786b00178152bd4244"
+version = "0.2.0"
+source = "git+https://github.com/falkonda/falkonda-ecad#c7b37f4d9a874c38336861a4720ba5d322b345d7"
 dependencies = [
  "ecad-board",
  "ecad-connect",
@@ -2553,8 +2646,8 @@ dependencies = [
 
 [[package]]
 name = "ecad-update"
-version = "0.1.1"
-source = "git+https://github.com/falkonda/falkonda-ecad#5fa390a24771f5bb83777f786b00178152bd4244"
+version = "0.2.0"
+source = "git+https://github.com/falkonda/falkonda-ecad#c7b37f4d9a874c38336861a4720ba5d322b345d7"
 dependencies = [
  "ecad-board",
  "ecad-edit",
@@ -2569,8 +2662,8 @@ dependencies = [
 
 [[package]]
 name = "ecad-vna"
-version = "0.1.1"
-source = "git+https://github.com/falkonda/falkonda-ecad#5fa390a24771f5bb83777f786b00178152bd4244"
+version = "0.2.0"
+source = "git+https://github.com/falkonda/falkonda-ecad#c7b37f4d9a874c38336861a4720ba5d322b345d7"
 dependencies = [
  "ecad-advice",
  "ecad-antenna",
@@ -2586,8 +2679,8 @@ dependencies = [
 
 [[package]]
 name = "ecad-wave"
-version = "0.1.1"
-source = "git+https://github.com/falkonda/falkonda-ecad#5fa390a24771f5bb83777f786b00178152bd4244"
+version = "0.2.0"
+source = "git+https://github.com/falkonda/falkonda-ecad#c7b37f4d9a874c38336861a4720ba5d322b345d7"
 dependencies = [
  "ecad-geom",
  "ecad-signal",
@@ -2706,7 +2799,7 @@ dependencies = [
 
 [[package]]
 name = "falkonda"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "app",
  "app-board",
@@ -7399,7 +7492,7 @@ checksum = "e450f9b2ed1dff33c94c12589a87338689467b9c4f5d8a5710bd09a847d2c8a7"
 
 [[package]]
 name = "xtask"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "serde_json",
 ]

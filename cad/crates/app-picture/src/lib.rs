@@ -2,19 +2,22 @@
 //! Knows neither the window nor the kernel.
 pub mod apart;
 pub mod film;
+pub mod label;
 pub mod letters;
+pub mod looks;
 pub mod motion;
 pub mod photo;
 pub mod reel;
 pub mod skin;
+pub mod sound;
 pub mod studio;
 
 pub use render_studio::{self as studio_render, Activity, Bench, CardState, card_state, cleaning_time, use_card, Error, Look, Picture, Progress, Render, Settings, View, ViewOptions, render_with};
 
-use app_doc::pic::{Coat, Pic};
+use app_doc::pic::{Art, Coat, Label, Pic};
 use app_doc::{Body as Name, Face};
 use kern_math::{Point3, Transform, Vec3};
-use render_studio::{Body, BodyId, Camera, Focus, LampId, Lens, MaterialId, Material, Place, Scene, Shape, Unit};
+use render_studio::{Body, BodyId, Camera, Focus, LabelPicture, LampId, Lens, MaterialId, Material, Place, Scene, Shape, Unit};
 use std::sync::Arc;
 
 /// What a body is made of, as long as nothing else is chosen.
@@ -31,6 +34,8 @@ pub struct Thing {
     /// None for what is no body of the part, a circuit board for example: it keeps its look.
     pub name: Option<Name>,
     pub stuff: Stuff,
+    /// Somebody gave it this colour or material, or the file it came from did.
+    pub own: bool,
     /// The names of its faces, in their order.
     pub faces: Arc<Vec<Face>>,
     /// Faces that a workshop keeps out of the bath: bores and seats.
@@ -76,12 +81,12 @@ fn place(t: &Transform) -> Place {
 
 /// One body in the scene, and the materials that belong to it: they stay, only what they are changes. That is what makes a
 /// new surface quick.
-struct Slot { thing: u64, id: BodyId, skin: MaterialId, bare: MaterialId, own: Vec<(u32, MaterialId)> }
+struct Slot { thing: u64, id: BodyId, skin: MaterialId, bare: MaterialId, own: Vec<(u32, MaterialId)>, /** What lies on it. */ labels: Vec<Label> }
 
 /// The scene as it goes to the renderer. Kept, so that only what has changed is done again.
-pub struct Set { scene: Scene, slots: Vec<Slot>, lamps: Vec<LampId>, /** How far the light has gone around the part, in radians. */ pub turn: f64 }
+pub struct Set { /** How high the floor lies, unless something reaches below it. Nothing: under the lowest body. */ pub floor: Option<f64>, scene: Scene, slots: Vec<Slot>, lamps: Vec<LampId>, /** The pictures of labels, unpacked: a new one counts as a change. */ arts: Vec<(Arc<Art>, Arc<LabelPicture>)>, /** How far the light has gone around the part, in radians. */ pub turn: f64 }
 
-impl Default for Set { fn default() -> Self { Self { scene: Scene::new(Unit::Millimetre).expect("the unit is right"), slots: vec![], lamps: vec![], turn: 0.0 } } }
+impl Default for Set { fn default() -> Self { Self { scene: Scene::new(Unit::Millimetre).expect("the unit is right"), slots: vec![], lamps: vec![], arts: vec![], turn: 0.0, floor: None } } }
 
 impl Set {
     pub fn scene(&self) -> &Scene { &self.scene }
@@ -97,12 +102,12 @@ impl Set {
                 let (skin, bare) = (self.scene.add_material(Material::default())?, self.scene.add_material(Material::default())?);
                 let mut body = Body::new(t.shape.clone(), skin);
                 body.faces = t.bare.iter().map(|f| (*f, bare)).collect();
-                self.slots.push(Slot { thing: t.id, id: self.scene.add(body)?, skin, bare, own: vec![] });
+                self.slots.push(Slot { thing: t.id, id: self.scene.add(body)?, skin, bare, own: vec![], labels: vec![] });
             }
         }
         for (s, t) in self.slots.iter_mut().zip(things) {
             let look = skin::Look::of(t);
-            let coat = t.name.filter(|_| !matches!(t.stuff, Stuff::Plain(..))).and_then(|n| pic.bodies.get(&n).copied().or(pic.coat));
+            let coat = t.name.filter(|_| !matches!(t.stuff, Stuff::Plain(..))).and_then(|n| pic.on(&n, t.own));
             let main = coat.map_or_else(|| look.stuff(t.stuff), |c| look.coat(c));
             let bath = coat.is_some_and(|c| c.skin.bath()) && pic.bare;
             self.scene.set_material(s.bare, if bath { look.under(coat.unwrap_or_default()) } else { main.clone() })?;
@@ -117,11 +122,22 @@ impl Set {
                 for (_, m) in old { self.scene.remove_material(m)?; }
             }
             for ((_, m), (_, c)) in s.own.iter().zip(&own) { self.scene.set_material(*m, look.coat(*c))?; }
+            let mine: Vec<Label> = pic.labels.iter().filter(|l| t.name == Some(l.body)).cloned().collect();
+            if s.labels != mine {
+                body.labels.clear();
+                for l in &mine {
+                    let known = self.arts.iter().find(|a| a.0 == l.art).map(|a| a.1.clone());
+                    let art = match known { Some(a) => a, None => { let a = label::picture(&l.art).map_err(Error::File)?; self.arts.push((l.art.clone(), a.clone())); a } };
+                    body.labels.push(label::lay(l, t, art));
+                }
+                self.scene.set_body(s.id, body.clone())?;
+                s.labels = mine;
+            }
             let p = place(&t.place);
             if body.place != p { self.scene.set_place(s.id, p)?; }
             if body.visible == t.hide { self.scene.set_visible(s.id, !t.hide)?; }
         }
-        studio::light(&mut self.scene, &mut self.lamps, pic, self.turn)?;
+        studio::light(&mut self.scene, &mut self.lamps, pic, self.turn, self.floor)?;
         self.scene.set_camera(camera(pic, stand))?;
         Ok(&self.scene)
     }

@@ -3,8 +3,8 @@
 One PartScript can make a part, its pictures and its video. Change a size, run it again, and all of them are new.
 
 ```sh
-cad-app film lamp.kern          # makes every picture and video in the script
-cad-app film lamp.kern --look   # first only small pictures of each scene, on one sheet
+ecad film lamp.kern          # makes every picture and video in the script
+ecad film lamp.kern --look   # first only small pictures of each scene, on one sheet
 ```
 
 A script without any of the words below gets a video of everything in it.
@@ -42,6 +42,8 @@ Several bodies go in as a list: `film([housing,lid,screws],"lamp.mp4")`. The pro
 
 These hold for every picture and video after them.
 
+The quickest way is a ready look: `ready_look("Neon")` sets the light, the ground and the lens in one go. The names are those on the **Picture** page, under **Ready looks**. `turn=20` turns its lamps around the part. The few looks with a surface, such as `"Catalogue"`, leave alone what has a `look` of its own, and steel screws and shafts. Or say each thing yourself:
+
 ```python
 look(housing,"black anodised")
 look(knob,"glossy plastic","red")
@@ -50,10 +52,13 @@ ground("dark")
 lens(85)
 ```
 
-- **Surfaces:** raw, blasted, brushed or polished aluminium; black, blue, orange or natural anodised; steel, blackened steel, zinc-plated steel, cast iron; brass, copper, bronze, titanium, gold, chrome; rubber, glass, frosted glass, oak, walnut; matte, glossy, printed or clear plastic, glossy paint, powder coat. Plastic and paint take a colour: white, grey, black, red, orange, yellow, green or blue.
+- **Surfaces:** raw, blasted, brushed or polished aluminium; black, blue, orange or natural anodised; steel, blackened steel, zinc-plated steel, cast iron; brass, copper, bronze, titanium, gold, chrome; rubber, glass, frosted glass, oak, walnut, carbon fibre; matte, glossy, printed or clear plastic, glossy paint, powder coat, leather, fabric. Plastic, paint, leather and fabric take a colour: white, grey, black, red, orange, yellow, green or blue.
 - If no `look` names it, a body is blasted aluminium, and what is called a screw, bolt, nut, washer, pin, bearing, spring or shaft is steel.
-- **Light:** `"studio"`, `"box"`, `"window"`, `"evening"`, or `"own"` with `turn=`, `up=`, `wide=` and `warm=`. `power=` is its brightness in percent.
-- **Ground:** `"white"`, `"grey"`, `"dark"` or `"none"`.
+- **Logos:** `label(housing,"logo.png","top",wide=30)` puts a picture on a body. The file lies in the folder of the script, and in the window in the folder of the project. The sides are top, bottom, front, back, left and right; without `at=[x,y,z]` it stands in the middle. `turn=` turns it, `finish="glossy"` or `"foil"` makes it shine.
+- **Music:** `music("song.mp3",loud=60)` puts your own MP3 under the film. It lies in the same folder, and it fades out at the end.
+- **Light:** `"studio"`, `"box"`, `"window"`, `"evening"`, or lamps of your own: `"one lamp"`, `"three lamps"`, `"edges"`, `"above"`. `power=` is the brightness in percent.
+- **Lamps:** `light("own",turn=-140,up=48)` puts one lamp, and each `lamp(30,25,power=80)` after it adds another: how far around the part, how high, both in degrees, and how strong against the first. `wide=` makes the shadows softer, `tall=5` makes the lamp a strip, `warm=3400` is warm light, `color="magenta"` a coloured one. `fill=` in `light` is the light from everywhere.
+- **Ground:** `"white"`, `"grey"`, `"dark"`, `"none"`, or a colour such as `"sand"`, `"teal"` or `"#c25a30"`. `shine=60` lets it mirror the part, from 0 to 100.
 - **Lens:** `lens(mm)`. With `deep=` only so many mm around the middle are sharp.
 
 ## Pictures

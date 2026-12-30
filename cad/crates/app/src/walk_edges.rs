@@ -17,18 +17,18 @@ fn a_drawing_with_edges_of_the_part() {
     d.hit(-20.0, 5.0, 10.0).go("key Shift S");
     assert!(d.app().session().is_some(), "no sketch is open: {}", d.told());
     d.go("key P");
-    assert!(d.says("One click takes") && d.says("They follow when the part changes."));
+    assert!(d.says("One click takes") && d.says("They follow when the part or the other sketch changes."));
     let p = d.at(30.0, 4.0);
     d.go(&format!("move {p}"));
     assert_eq!(d.app().pointer_word().map(|w| w.0).as_deref(), Some("Edge of Block"));
     d.go(&format!("click {p}"));
-    assert_eq!((d.drawn(), d.ties(), d.told()), (4, 4, "4 edges taken over. They follow the part."));
+    assert_eq!((d.drawn(), d.ties(), d.told()), (4, 4, "4 lines projected. They follow when that changes."));
     d.go(&format!("click {p}"));
     assert_eq!((d.drawn(), d.told()), (4, "This is in the sketch already"));
     // one step back takes all four away, and only one of them comes when that is asked for
     d.go("key Ctrl Z");
     assert_eq!((d.drawn(), d.ties()), (0, 0));
-    d.go("click One edge").go(&format!("click {p}"));
+    d.go("click One line").go(&format!("click {p}"));
     assert_eq!((d.drawn(), d.ties()), (1, 1));
     // the rest as well, then the drawing is held all around, and a copy of it further in follows too
     d.go("click The whole outline").go(&format!("click {p}"));
@@ -51,8 +51,8 @@ fn a_drawing_with_edges_of_the_part() {
     d.s.f.app.open_sketch(sk);
     let q = d.at(40.0, 4.0);
     d.go(&format!("click {q}"));
-    assert!(d.says("An edge of the part. It goes where the edge goes."));
-    d.go("click Let go of the edge");
+    assert!(d.says("Projected. It goes where the original goes."));
+    d.go("click Let go of the original");
     assert_eq!(d.ties(), 3);
     let k = d.app().session().unwrap().base();
     assert!(k.entities().iter().any(|e| matches!(e.what, Entity::Line { a, b } if (k.point(a).unwrap().x - 40.0).abs() < 1e-6 && (k.point(b).unwrap().x - 40.0).abs() < 1e-6)));

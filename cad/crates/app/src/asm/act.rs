@@ -375,6 +375,8 @@ impl App {
     }
     fn asm_click(&mut self, p: Pt, m: Mods) {
         if self.joining_click(p) { return; }
+        let under = self.work().and_then(|w| w.comp_under(p)).map(|u| u.0);
+        if let (Some(c), false, Some(a)) = (under, m.shift || m.ctrl, self.asm_mut()) { a.step_into(c); }
         let hit = self.work().and_then(|w| w.comp_under(p)).and_then(|(c, ..)| Some(On::Comp(self.asm()?.shown_as(c))));
         self.asm_pick_on_stage(hit, m.shift || m.ctrl);
     }
@@ -523,6 +525,11 @@ impl Asm {
         let (mut at, mut out) = (Some(c), c);
         while let Some(q) = at { if self.folded.contains(&q.number()) { out = q; } at = self.doc.mech.component(q).and_then(|q| q.holder); }
         out
+    }
+    /// A click on a folded group takes the group. The next one goes a level deeper: the group opens and shows what was clicked in it.
+    fn step_into(&mut self, c: CompId) {
+        let s = self.shown_as(c);
+        if s != c && self.sel == [On::Comp(s)] { self.folded.remove(&s.number()); }
     }
 }
 impl Work {

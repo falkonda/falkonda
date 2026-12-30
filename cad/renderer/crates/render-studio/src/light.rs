@@ -85,6 +85,9 @@ pub struct Surroundings {
     pub turn: f64,
     pub backdrop: Backdrop,
     pub floor: Floor,
+    /// How high the floor lies, in the unit of the scene. `None`: right under the lowest part, wherever that is. With a height it
+    /// stays there while parts are lifted off it; it only goes further down for a part that would reach through it.
+    pub floor_height: Option<f64>,
 }
 
 /// Where the light comes from besides the lamps. The studios fit themselves to the size and the place of the parts, so that
@@ -116,7 +119,7 @@ pub enum Backdrop {
     Clear,
 }
 
-/// What the parts stand on: a level under the lowest of them.
+/// What the parts stand on: a level under the lowest of them, or where [`Surroundings::floor_height`] says.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Floor {
     None,
@@ -137,7 +140,7 @@ impl Default for Surroundings {
 impl Surroundings {
     /// One of the studios, with its own floor and backdrop.
     pub fn studio(light: Light) -> Self {
-        Surroundings { light, strength: 1.0, turn: 0.0, backdrop: Backdrop::Own, floor: Floor::Own }
+        Surroundings { light, strength: 1.0, turn: 0.0, backdrop: Backdrop::Own, floor: Floor::Own, floor_height: None }
     }
 
     /// Only the shadow of the parts, on nothing: for pictures that are laid over something else.
@@ -148,6 +151,7 @@ impl Surroundings {
     pub(crate) fn check(&self) -> Result<()> {
         within("the strength of the surroundings", self.strength, 0.0, 1e6)?;
         finite("the turn of the surroundings", &[self.turn])?;
+        finite("the height of the floor", &[self.floor_height.unwrap_or(0.0)])?;
         match &self.light {
             Light::Color(light) => color("the colour of the surroundings", *light, 1e6)?,
             Light::Sky { height, haze, .. } => {

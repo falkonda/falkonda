@@ -85,7 +85,7 @@ fn pod<T: Pod>(values: &[T]) -> &[u8] {
 /// A number for bytes: other bytes have another one, but for a chance of about one in 2^64.
 fn fingerprint(bytes: &[u8]) -> u64 {
     let mix = |state: u64, word: u64| {
-        let product = u128::from(state ^ word) * 0x9e37_79b9_7f4a_7c15_f39c_c060_5ced_c835;
+        let product = u128::from(state ^ word).wrapping_mul(0x9e37_79b9_7f4a_7c15_f39c_c060_5ced_c835);
         (product ^ (product >> 64)) as u64
     };
     let (words, rest) = bytes.as_chunks::<8>();

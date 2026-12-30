@@ -75,14 +75,14 @@ pub fn answer(f: Fact) -> String {
 /// What a line does to a part, worked out beside the window.
 enum Got { Part { part: Box<Part>, made: Vec<u32>, say: String }, Picks { on: Vec<Pick>, say: String }, /** Pictures and films; what they were before comes with it. */ Pics { was: Box<Pic>, now: Box<Change> }, Words(String) }
 /// What a line needs to know about the page for pictures: the scenes of the film, and the bodies that can be seen.
-struct Stage { scenes: Vec<Scene>, shown: Vec<app_doc::Body> }
+struct Stage { scenes: Vec<Scene>, shown: Vec<app_doc::Body>, /** Of the project, for pictures of labels. */ folder: Option<std::path::PathBuf> }
 fn work_out(eng: &Engine, part: &Part, line: &str, run: &Mutex<Option<Runner<Occt>>>, stage: Option<Stage>) -> Result<Got, String> {
     let how = Order::default();
     let built = eng.build(part, &how).ok_or("It was stopped")?;
     let broken = "The last question went wrong. Start the app again to ask another one.";
     if let Some(g) = stage {
         let s = write_named(eng, part, &built);
-        let mut said = Studio::over(&part.pic, &g.scenes);
+        let mut said = Studio::over(&part.pic, &g.scenes).beside(g.folder.as_deref());
         let mut r = run.lock().map_err(|_| broken)?;
         ask_in(r.get_or_insert_with(|| Runner::with_cache(Occt, 256 << 20)), Some(&mut said), &s, line, &Options::default())?;
         let now = said.change(&s.holds, &g.shown).map_err(|e| sentence(&e.0, Some(&e.1)))?;
@@ -195,7 +195,7 @@ impl App {
         // a word for pictures and films belongs on their page
         let film = is_word(&q);
         if film && self.work().is_some() && !self.film_page() { return; }
-        let stage = film.then(|| Stage { scenes: self.reel_scenes(), shown: self.bodies_seen() });
+        let stage = film.then(|| Stage { scenes: self.reel_scenes(), shown: self.bodies_seen(), folder: self.file.path.as_ref().and_then(|p| p.parent()).map(Into::into) });
         let run = self.typed.run.clone();
         let Some(w) = self.work_mut() else { return };
         w.code.count += 1;

@@ -25,7 +25,7 @@ fn main() {
     let c = Point3::new((b.min[0] + b.max[0]) / 2.0, (b.min[1] + b.max[1]) / 2.0, (b.min[2] + b.max[2]) / 2.0);
     let pic = Pic::default();
     let far = b.radius() * 0.66 / (opening(pic.lens) / 2.0).tan();
-    let t = Thing { id: 1, shape, place: Transform::IDENTITY, name: None, stuff: Stuff::Coat(app_doc::pic::Skin::Blasted.into()), faces: Arc::new(vec![]), bare: Arc::new(vec![]), rough: Arc::default(), hide: false };
+    let t = Thing { id: 1, shape, place: Transform::IDENTITY, name: None, stuff: Stuff::Coat(app_doc::pic::Skin::Blasted.into()), own: false, faces: Arc::new(vec![]), bare: Arc::new(vec![]), rough: Arc::default(), hide: false };
     let mut set = Set::default();
     let view = View::new(ViewOptions { samples: 64, ..ViewOptions::default() }, || ()).unwrap();
     let mut took = vec![];

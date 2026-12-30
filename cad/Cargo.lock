@@ -96,6 +96,7 @@ dependencies = [
  "app-picture",
  "app-sketch",
  "app-stage",
+ "app-trial",
  "app-ui",
  "arboard",
  "kern-math",
@@ -246,10 +247,28 @@ dependencies = [
 ]
 
 [[package]]
+name = "app-solve"
+version = "0.0.1"
+dependencies = [
+ "rayon",
+]
+
+[[package]]
 name = "app-stage"
 version = "0.0.1"
 dependencies = [
  "kern-math",
+]
+
+[[package]]
+name = "app-trial"
+version = "0.0.1"
+dependencies = [
+ "app-doc",
+ "app-solve",
+ "app-stage",
+ "kern-math",
+ "rayon",
 ]
 
 [[package]]

@@ -1,0 +1,650 @@
+//! The page that asks what a part stands: what holds it, what pushes, pulls and warms it, and the answer. What is asked belongs to
+//! the part, so it is saved and undone like everything else. A quick answer comes at once, the fine one right after it.
+use crate::about::{face_name, up};
+use crate::app::App;
+use crate::kit::{fmt, wide};
+use crate::num::{Info, N};
+use crate::work::{Picked, Sel, Work, vec};
+use app_doc::Face;
+use app_doc::steps::Kind;
+use app_doc::tables::{MATERIALS, Material, material};
+use app_doc::trial::{Asks, Grip, Hold, Load, Push, Trial, Warm, Warmth, Way};
+use app_stage::Mode;
+use app_trial::{Answer, Ask, Body, Lack, Round, Seat, Trust};
+use app_ui::el::{Drag, Phase, Raw};
+use app_ui::geom::{Color, Pt, pt};
+use kern_math::Vec3;
+use kern_occt::show::Sits;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
+
+/// What can be added with a click on a face.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Add { Hold, Force, Pressure, Twist, Heats, Kept, Covered }
+/// What the next click on the part does.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Hand { Add(Add), /** Adds faces to this one, or takes them out. */ Faces(u32) }
+
+impl Add {
+    /// Icon, name, key, and what to click.
+    pub fn about(self) -> (&'static str, &'static str, &'static str, &'static str) {
+        match self {
+            Add::Hold => ("hold", "Hold", "H", "every face that is screwed down, glued or sits in a bearing"),
+            Add::Force => ("load", "Force", "F", "the face it pulls or pushes on"),
+            Add::Pressure => ("pressure", "Pressure", "P", "the face it presses on"),
+            Add::Twist => ("redo", "Twist", "T", "the face it turns"),
+            Add::Heats => ("sun", "Heat source", "H", "the face that gets warm: under a chip, a motor, a heater"),
+            Add::Kept => ("tag", "Kept at", "K", "the face that is kept at a temperature"),
+            Add::Covered => ("shield", "Covered", "C", "the faces no air gets to"),
+        }
+    }
+    pub const STRENGTH: [Add; 4] = [Add::Hold, Add::Force, Add::Pressure, Add::Twist];
+    pub const HEAT: [Add; 3] = [Add::Heats, Add::Kept, Add::Covered];
+}
+pub fn push_name(p: Push) -> &'static str { match p { Push::Force => "Force", Push::Pressure => "Pressure", Push::Twist => "Twist" } }
+pub fn grip_name(g: Grip) -> (&'static str, &'static str) {
+    match g {
+        Grip::Fixed => ("Fixed", "Cannot move at all: screwed tight, welded, glued"),
+        Grip::Slides => ("Slides", "Slides along the face but not into it: a bearing seat, a stop"),
+        Grip::Turns => ("Turns", "Turns around its axis and nothing else: a pin in a hole"),
+    }
+}
+/// A number of the size that is known: not more digits than it is worth.
+pub fn about3(v: f64) -> f64 { if v.abs() < 1e-12 { return 0.0; } let k = 10f64.powi(2 - v.abs().log10().floor() as i32); (v * k).round() / k }
+pub fn newton(v: f64) -> String { format!("{} N", wide(about3(v))) }
+pub fn sized(p: Push, v: f64) -> String { let v = about3(v); match p { Push::Force => format!("{} N", wide(v)), Push::Pressure => format!("{} MPa", fmt(v, 3)), Push::Twist => format!("{} Nm", fmt(v, 3)) } }
+pub fn mpa(v: f64) -> String { format!("{} MPa", fmt(v, if v >= 99.95 { 0 } else { 1 })) }
+pub fn mm(v: f64) -> String { if v < 0.0005 { "under 0.001 mm".into() } else { format!("{} mm", fmt(v, if v < 0.1 { 3 } else if v < 10.0 { 2 } else { 1 })) } }
+pub fn degrees(v: f64) -> String { format!("{} °C", fmt(v, if v.abs() < 99.95 { 1 } else { 0 })) }
+fn times(v: f64) -> String { if v >= 1000.0 || !v.is_finite() { "over 1000".into() } else { fmt(v, if v < 2.0 { 2 } else if v < 100.0 { 1 } else { 0 }) } }
+fn lasts(s: f64) -> String { if s < 90.0 { format!("{} s", fmt(s, 0)) } else if s < 5400.0 { format!("{} min", fmt(s / 60.0, 0)) } else { format!("{} h", fmt(s / 3600.0, 1)) } }
+/// The next round number above.
+pub fn nice_up(v: f64) -> f64 { if v <= 0.0 { return 1.0; } let e = 10f64.powf(v.log10().floor()); [1.0, 1.5, 2.0, 2.5, 3.0, 4.0, 5.0, 6.0, 8.0, 10.0].into_iter().find(|x| *x >= v / e - 1e-6).unwrap_or(10.0) * e }
+fn nice_near(v: f64) -> f64 { let e = 10f64.powf(v.log10().floor()); let q = v / e; [1.0, 1.5, 2.0, 3.0, 5.0, 7.0, 10.0].into_iter().min_by(|a: &f64, b: &f64| (a / q).ln().abs().total_cmp(&(b / q).ln().abs())).unwrap_or(1.0) * e }
+
+/// What was asked, worked out for the part as it is now.
+struct Asked { trial: Trial, of: Vec<(u64, &'static str, bool)>, cases: Vec<Question>, seats: Vec<(u32, Seat, Vec3, Vec<(Vec3, Vec3)>)> }
+/// One load case, or the heat.
+#[derive(Clone)]
+pub struct Question { pub case: u32, pub ask: Arc<Ask>, pub key: String, pub lack: Option<Lack> }
+struct Run { key: String, rough: bool, stop: Arc<AtomicBool>, share: Arc<AtomicU32> }
+
+pub struct Page {
+    pub work: u32,
+    /// What is looked at, and what the next click does.
+    pub pick: Option<u32>, pub hand: Option<Hand>,
+    /// How many times larger the bending is shown, if that was chosen; whether it swings.
+    pub swell: Option<f64>, pub swing: bool,
+    asked: Option<Asked>, kept: Vec<Arc<Answer>>, lacks: Vec<(String, Lack)>, run: Option<Run>,
+    /// What the stage shows, how many times, and whether it answers the question as it is now.
+    pub on: Option<(Arc<Answer>, f64, bool)>,
+    /// Which bodies of the part the question is about.
+    which: Vec<usize>,
+    pub low: f64, pub top: f64, pub bend: f64, goal: f64,
+    /// When the bending began to show.
+    since: f64,
+    /// The value under the pointer.
+    pub read: Option<f64>,
+}
+impl Page {
+    /// How far the work for what shows is: 0 to 1, or nothing if it is done.
+    pub fn share(&self) -> Option<f32> { let r = self.run.as_ref()?; let q = f32::from_bits(r.share.load(Ordering::Relaxed)); Some(if r.rough { q * 0.2 } else { 0.2 + 0.8 * q }) }
+    pub fn seat(&self, id: u32) -> Option<&Seat> { self.asked.as_ref()?.seats.iter().find(|s| s.0 == id).map(|s| &s.1) }
+    /// Where a load goes, and some places on its faces with the way out of them.
+    pub fn way(&self, id: u32) -> Option<(Vec3, &[(Vec3, Vec3)])> { self.asked.as_ref()?.seats.iter().find(|s| s.0 == id).map(|s| (s.2, &s.3[..])) }
+    pub fn questions(&self) -> &[Question] { self.asked.as_ref().map_or(&[], |a| &a.cases) }
+    pub fn question(&self) -> Option<&Question> { let a = self.asked.as_ref()?; let now = a.trial.case().map(|c| c.id); a.cases.iter().find(|q| a.trial.asks == Asks::Heat || Some(q.case) == now).or(a.cases.first()) }
+    pub fn answer_to(&self, q: &Question) -> Option<&Arc<Answer>> { self.kept.iter().filter(|a| a.key == q.key).min_by_key(|a| a.rough) }
+    pub fn lack_of(&self, q: &Question) -> Option<Lack> { q.lack.clone().or_else(|| self.lacks.iter().find(|l| l.0 == q.key).map(|l| l.1.clone())) }
+    /// The body on the stage that some faces are on.
+    pub fn which_of(&self, w: &Work, l: &[Face]) -> usize { l.iter().find_map(|f| w.find_face(f)).map_or(0, |b| b.0) }
+    /// Which body on the stage a body of the answer is.
+    pub fn body(&self, i: usize) -> usize { self.which.get(i).copied().unwrap_or(i) }
+    /// How a place moves in the picture.
+    pub fn moved(&self, body: usize, at: Vec3) -> Vec3 {
+        let Some((a, k, _)) = &self.on else { return at };
+        let Some(d) = self.which.iter().position(|w| *w == body).and_then(|i| a.drawn.get(i)?.as_ref()) else { return at };
+        let Some(i) = nearest(d, at, None) else { return at };
+        let v = d.bent.v[i];
+        at + Vec3::new(v[1] as f64, v[2] as f64, v[3] as f64) * (*k * self.bend)
+    }
+}
+fn nearest(d: &app_trial::Drawn, at: Vec3, face: Option<u32>) -> Option<usize> {
+    let far = |c: &[f32; 7]| (c[0] as f64 - at.x).powi(2) + (c[1] as f64 - at.y).powi(2) + (c[2] as f64 - at.z).powi(2);
+    d.mesh.v.iter().enumerate().filter(|(_, c)| face.is_none_or(|f| c[6].to_bits() == f)).min_by(|a, b| far(a.1).total_cmp(&far(b.1))).map(|a| a.0)
+}
+
+/// The bodies of a part, as the question needs them, and which ones they are.
+pub fn bodies(w: &Work) -> (Vec<Body>, Vec<usize>) {
+    let mut which = vec![];
+    let l = w.shown.iter().enumerate().filter(|(_, s)| !w.part.look(s.solid.id).hide).map(|(i, s)| {
+        which.push(i);
+        let p = |v: Vec3| [v.x, v.y, v.z];
+        let rounds = s.seen.faces.iter().map(|f| if let Sits::Cylinder { o, axis, r } = f.sits { Some(Round { o: p(o), axis: p(axis), r, hollow: f.hollow }) } else { None }).collect();
+        Body { id: s.solid.id, mesh: s.seen.mesh.clone(), faces: s.solid.faces.to_vec(), rounds, material: material(w.part.material_of(s.solid.id)) }
+    }).collect();
+    (l, which)
+}
+/// All that a part is asked: one question for each load case, or the heat.
+pub fn questions(part: &Trial, bodies: &[Body]) -> Vec<Question> {
+    let one = |case: u32, trial: Trial| { let ask = Arc::new(Ask { bodies: bodies.to_vec(), trial }); let (key, lack) = (ask.key(), ask.lacks()); Question { case, ask, key, lack } };
+    if part.asks == Asks::Heat || part.cases.is_empty() { return vec![one(0, part.clone())]; }
+    part.cases.iter().map(|c| one(c.id, Trial { now: c.id, ..part.clone() })).collect()
+}
+
+// ---- words ----
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Mood { None, Good, Warn, Bad }
+/// The answer in two short sentences.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Verdict { pub mood: Mood, pub head: String, pub text: String }
+
+pub fn verdict(q: &Question, a: &Answer) -> Verdict {
+    let t = &q.ask.trial;
+    let ab = if a.rough { "about " } else { "" };
+    if let (Asks::Heat, Some(h)) = (t.asks, &a.warmed) {
+        let (most, weak) = (h.most.1, h.weak);
+        let head = format!("Gets {ab}{} warm.", degrees(most));
+        if weak.1 > weak.2 { return Verdict { mood: Mood::Bad, head, text: format!("Too hot: {} gets noticeably weaker from {} on.", q.ask.bodies.get(weak.0).map_or("it", |b| b.material.name), degrees(weak.2)) }; }
+        if most > 50.0 { return Verdict { mood: Mood::Warn, head, text: "The material stands it, but it is too hot to hold in the hand.".into() }; }
+        return Verdict { mood: Mood::Good, head, text: "The material stands that easily.".into() };
+    }
+    let Some(s) = &a.strain else { return Verdict { mood: Mood::None, head: "No answer".into(), text: String::new() } };
+    let r = s.holds / q.ask.times();
+    let warm = t.both && !t.warms.is_empty();
+    let one = t.case().and_then(|c| if let ([l], false, false) = (&c.loads[..], c.weight, t.both && !t.warms.is_empty()) { Some((l.push, l.size)) } else { None });
+    if r < 1.0 && warm { return Verdict { mood: Mood::Bad, head: "Does not hold.".into(), text: format!("The stress is {ab}{} times what the material stands.", times(1.0 / r)) }; }
+    if r < 1.0 {
+        let text = match one { Some((p, v)) => format!("It gives way at {ab}{}. The load is {}.", sized(p, v * r), sized(p, v)), None => format!("It gives way at {ab}{} % of this load.", fmt(r * 100.0, 0)) };
+        return Verdict { mood: Mood::Bad, head: "Does not hold.".into(), text };
+    }
+    let text = up(&format!("{ab}{} times stronger than needed.", times(r)));
+    if r < t.want { Verdict { mood: Mood::Warn, head: "Holds, but only just.".into(), text: format!("{text} You want {}.", fmt(t.want, 1)) } } else { Verdict { mood: Mood::Good, head: "Holds.".into(), text } }
+}
+
+/// What is missing, why, and what to do about it.
+pub fn missing(l: &Lack, heat: bool) -> (&'static str, &'static str, Option<(&'static str, Add)>) {
+    match l {
+        Lack::Empty => ("There is nothing solid yet", "Build a part first, then come back.", None),
+        Lack::NoHold => ("Nothing holds it yet", "Pick the faces that are screwed down or sit in a bearing. Without them any push would just move the part away.", Some(("Add a hold", Add::Hold))),
+        Lack::NoLoad => ("Nothing pulls on it yet", "Add what the part has to carry: a force, a pressure or a twist.", Some(("Add a force", Add::Force))),
+        Lack::GoneHold => ("The held faces are gone", "The part was changed and no longer has them. Pick the faces that hold it now.", Some(("Pick new faces", Add::Hold))),
+        Lack::GoneLoad => ("The loaded face is gone", "The part was changed and no longer has it. Pick the face that is pulled now.", Some(("Pick a new face", Add::Force))),
+        Lack::Same => ("It pulls on a held face", "That face cannot move, so the push goes straight into the hold and nothing bends. Pick another face for it.", Some(("Pick another face", Add::Force))),
+        Lack::Loose { .. } => ("It can still move", "The holds leave a way to slide or turn, or a body touches nothing that is held. It would drift away under the load.", Some(("Hold one more face", Add::Hold))),
+        Lack::NoHeat => ("Nothing warms it yet", "Pick the face where the heat goes in, and say how many watts.", Some(("Add a heat source", Add::Heats))),
+        Lack::NoCool => ("The heat cannot get out", "All faces are covered, so it would get warmer for ever. Leave some to the air, or keep one at a temperature.", Some(("Keep a face at a temperature", Add::Kept))),
+        Lack::Stopped => ("It was stopped", "Change anything and it begins again.", None),
+        Lack::Unsure => if heat { ("No answer that can be trusted", "The numbers did not settle. Try it finer, or check whether the part is one closed solid.", None) } else { ("No answer that can be trusted", "The numbers did not settle. Try it finer, or hold more of the part.", None) },
+    }
+}
+/// How far the number can be trusted, in words.
+pub fn trust(q: &Question, a: &Answer) -> Vec<String> {
+    if a.rough { return vec!["A rough first answer. The fine one is on its way.".into()]; }
+    let mut l = vec![format!("An estimate, worked out on {} small cubes of {} mm.", wide(a.cells as f64), fmt(a.size, 2))];
+    if q.ask.trial.asks == Asks::Heat { l.push("The air is the least certain part: expect the warmth above the air to be up to a fifth more or less.".into()); }
+    if let Some(s) = &a.strain {
+        match s.peak.trust {
+            Trust::Settled(g) if g < 0.02 => l.push("Looking closer at the hardest place did not change it.".into()),
+            Trust::Settled(g) => l.push(format!("Looking closer at the hardest place still changed it by {} %.", fmt(g * 100.0, 0))),
+            Trust::Sharp => l.push(format!("The hardest place is a sharp inside corner. It was taken as rounded by {} mm; a larger round there helps most.", fmt(app_trial::ROUND, 1))),
+            Trust::Rough => {}
+        }
+        l.push(format!("Closer than {} mm to a held face nothing counts, look at your screws there yourself.", fmt(s.beside, 1)));
+        if q.ask.bodies.len() > 1 { l.push("Bodies that touch count as glued together.".into()); }
+        if q.ask.bodies.iter().any(|b| matches!(b.material.finish, app_doc::tables::Finish::White | app_doc::tables::Finish::Graphite)) { l.push("Prints give way earlier between their layers, so keep more in reserve.".into()); }
+        l.push("Thin walls that buckle and loads that come and go many times are not looked at.".into());
+    }
+    l.push("It is no promise that a part is safe. Where people depend on it, a real test has the last word.".into());
+    l
+}
+/// Materials with which it would be as strong as asked, the lightest first: name, times, grams. Only where the stress does not depend on it.
+pub fn stronger(q: &Question, a: &Answer) -> Vec<(&'static Material, f64, f64)> {
+    let (Some(s), [b]) = (&a.strain, &q.ask.bodies[..]) else { return vec![] };
+    let t = &q.ask.trial;
+    if a.rough || t.both && !t.warms.is_empty() || t.case().is_none_or(|c| c.weight) { return vec![]; }
+    let stress = s.peak.stress * q.ask.times();
+    let mut l: Vec<_> = MATERIALS.iter().filter(|m| m.id != b.material.id && m.yields / stress >= t.want).map(|m| (m, m.yields / stress, a.grams / b.material.density * m.density)).collect();
+    l.sort_by(|a, b| a.2.total_cmp(&b.2));
+    l.truncate(2);
+    l
+}
+/// Everything the answer says, as rows of a name and a value.
+pub fn rows(q: &Question, a: &Answer) -> Vec<(String, String)> {
+    let (t, k) = (&q.ask.trial, q.ask.times());
+    let mut l = vec![];
+    if let (Asks::Heat, Some(h)) = (t.asks, &a.warmed) {
+        l.push(("Warmest".into(), degrees(h.most.1)));
+        l.push(("Coolest".into(), degrees(h.least.1)));
+        l.push(("Goes into the air".into(), format!("{} W", fmt(h.air, 2))));
+        for (id, w) in &h.into { if t.warm(*id).is_some_and(|w| w.kind == Warmth::Kept) { l.push((if *w >= 0.0 { "The kept face gives" } else { "The kept face takes" }.into(), format!("{} W", fmt(w.abs(), 2)))); } }
+        if let Some(s) = h.until { l.push(("Warm after".into(), lasts(s))); }
+        l.push(("Gets weaker from".into(), degrees(h.weak.2)));
+        return l;
+    }
+    let Some(s) = &a.strain else { return l };
+    l.push(("Highest stress".into(), mpa(s.peak.stress * k)));
+    l.push(("Moves at most".into(), mm(s.far.1 * k)));
+    if let Some(h) = &a.warmed { l.push(("Gets warm".into(), degrees(h.most.1))); }
+    let r = s.holds / k;
+    if let Some([l1]) = t.case().filter(|c| !c.weight).map(|c| &c.loads[..]) && k == l1.size {
+        l.push(("Gives way at".into(), sized(l1.push, l1.size * r)));
+        l.push((format!("Good up to, with {} × in reserve", fmt(t.want, 1)), sized(l1.push, l1.size * r / t.want)));
+    } else if a.warmed.is_some() { l.push(("Strength used".into(), format!("{} %", fmt(100.0 / r, 0)))); } else { l.push(("Gives way at".into(), format!("{} × this load", times(r)))); }
+    l
+}
+/// Everything the page says, as text: for each load case and for the warmth, whatever the part is asked.
+pub fn report(w: &Work) -> String {
+    let (l, _) = bodies(w);
+    let t = &w.part.trial;
+    let mut out = vec![];
+    let both = [Asks::Strength, Asks::Heat].into_iter().filter(|k| match k { Asks::Heat => !t.warms.is_empty(), Asks::Strength => !t.holds.is_empty() || !t.cases.is_empty() || t.warms.is_empty() });
+    for asks in both {
+        for q in questions(&Trial { asks, ..t.clone() }, &l) {
+            let name = if asks == Asks::Heat { "Heat".into() } else { t.cases.iter().find(|c| c.id == q.case).map(|c| c.name.clone()).filter(|n| !n.is_empty()).unwrap_or("Strength".into()) };
+            out.push(match q.ask.answer(false, &mut |_| true) {
+                Err(l) => { let (head, say, _) = missing(&l, asks == Asks::Heat); format!("{name}: {head}. {say}") }
+                Ok(a) => {
+                    let v = verdict(&q, &a);
+                    let at = if asks == Asks::Heat { a.warmed.as_ref().map(|h| h.most.0.at) } else { a.strain.as_ref().map(|s| s.peak.place.at) };
+                    let mut r = rows(&q, &a);
+                    if let Some(p) = at { r.push((if asks == Asks::Heat { "Warmest at" } else { "Weakest at" }.into(), format!("{}, {}, {} mm", fmt(p[0], 1), fmt(p[1], 1), fmt(p[2], 1)))); }
+                    format!("{name}: {} {}\n{}\n  {}", v.head, v.text, r.iter().map(|(k, s)| format!("  {k}: {s}")).collect::<Vec<_>>().join("\n"), trust(&q, &a).join("\n  "))
+                }
+            });
+        }
+    }
+    out.join("\n\n")
+}
+/// Inside a line: small, unless it begins with a name such as M4.
+fn low(s: &str) -> String { if s.chars().nth(1).is_some_and(|c| c.is_ascii_digit()) { s.into() } else { s.to_lowercase() } }
+/// What some faces are called together.
+pub fn faces_name(w: &Work, l: &[Face]) -> String {
+    let there: Vec<String> = l.iter().filter(|f| w.find_face(f).is_some()).map(|f| up(&face_name(w, f))).collect();
+    if l.is_empty() { return "No face yet".into(); }
+    let Some(first) = there.first() else { return "A face that is gone".into() };
+    if there.len() == 1 { return first.clone(); }
+    if there.iter().all(|n| n == first) { format!("{} × {}", there.len(), low(first)) } else { format!("{first} and {} more", there.len() - 1) }
+}
+
+impl App {
+    /// The page, if it is open for the part that shows.
+    pub fn test(&self) -> Option<&Page> { self.test.as_ref().filter(|p| self.here == Some(p.work)) }
+    pub fn trial_doc(&self) -> Option<&Trial> { self.test()?; Some(&self.work()?.part.trial) }
+
+    pub fn open_trial(&mut self, asks: Option<Asks>) {
+        if self.test().is_none() {
+            if self.work().is_some_and(|w| w.sketch.is_some()) { self.leave_sketch(true); }
+            if self.tool().is_some() { self.leave_tool(true); }
+            (self.menu, self.ring, self.find, self.sheet, self.export) = (None, None, None, None, None);
+            self.dirty = true;
+            if self.work().is_none() { self.tell("Open a part first", None); return; }
+            if self.work().is_some_and(|w| w.asm.is_some()) { self.tell("Open one of its parts first: this looks at one part at a time", None); return; }
+            self.show_table(false);
+            self.close_picture();
+            self.close_paper();
+            self.close_trial();
+            let clock = self.clock;
+            let t = self.t;
+            let Some(w) = self.work_mut() else { return };
+            if w.shown.iter().all(|s| w.part.look(s.solid.id).hide) { self.tell("There is nothing solid to test yet", None); return; }
+            w.film = None;
+            w.sel.clear();
+            w.scene.mode = Mode::Normal;
+            w.paint(t, true);
+            self.test = Some(Page { work: w.id, pick: None, hand: None, swell: None, swing: false, asked: None, kept: vec![], lacks: vec![], run: None, on: None, which: vec![], low: 0.0, top: 1.0, bend: 0.0, goal: 0.0, since: clock, read: None });
+            (self.left, self.right) = (true, true);
+            self.sized();
+        }
+        if let Some(k) = asks && self.trial_doc().is_some_and(|t| t.asks != k) { self.trial_asks(k); }
+    }
+    pub fn close_trial(&mut self) {
+        let Some(p) = self.test.take() else { return };
+        if let Some(r) = &p.run { r.stop.store(true, Ordering::Relaxed); }
+        self.dirty = true;
+        let t = self.t;
+        if let Some(w) = self.works.iter_mut().find(|w| w.id == p.work) { w.sel.clear(); w.marks.clear(); w.dress(t); w.paint(t, true); w.moved = true; }
+    }
+
+    // ---- changing ----
+    /// A change that belongs to the gesture that goes on, until `settle`. The shape of the part stays, so nothing is built.
+    pub fn trial_change<R>(&mut self, f: impl FnOnce(&mut Trial) -> R) -> Option<R> { let w = self.work_mut()?; w.past.begin(&w.mark()); let r = f(&mut w.part.trial); self.dirty = true; Some(r) }
+    pub fn trial_set<R>(&mut self, f: impl FnOnce(&mut Trial) -> R) -> Option<R> { let r = self.trial_change(f); self.settle(); r }
+    pub fn trial_asks(&mut self, k: Asks) { if let Some(p) = &mut self.test { (p.pick, p.hand) = (None, None); } self.trial_set(|t| t.asks = k); }
+    pub fn trial_look(&mut self, id: Option<u32>) { let t = self.t; if let Some(p) = &mut self.test { (p.pick, p.hand) = (id, None); } if let Some(w) = self.work_mut() { w.sel.clear(); w.paint(t, false); } self.right = true; self.sized(); self.dirty = true; }
+    /// The next click on a face adds this. With a face picked it goes there at once.
+    pub fn trial_add(&mut self, k: Add) {
+        let t = self.t;
+        let picked: Vec<Face> = self.work().map_or(vec![], |w| w.sel.iter().filter_map(|p| if let Sel::Face(f) = p.what { Some(f) } else { None }).collect());
+        let Some(p) = &mut self.test else { return };
+        if p.hand == Some(Hand::Add(k)) { p.hand = None; self.dirty = true; return; }
+        (p.pick, p.hand) = (None, Some(Hand::Add(k)));
+        if let Some(w) = self.work_mut() { w.sel.clear(); w.paint(t, false); }
+        self.right = true;
+        self.sized();
+        if !picked.is_empty() { self.trial_put(k, picked); }
+        self.dirty = true;
+    }
+    fn trial_put(&mut self, k: Add, faces: Vec<Face>) {
+        let gone: Vec<u32> = { let Some(w) = self.work() else { return }; let t = &w.part.trial; let lost = |f: &Vec<Face>| f.iter().all(|f| w.find_face(f).is_none()); t.holds.iter().filter(|h| k == Add::Hold && lost(&h.faces)).map(|h| h.id).chain(t.case().into_iter().flat_map(|c| &c.loads).filter(|l| k != Add::Hold && lost(&l.faces)).map(|l| l.id)).collect() };
+        let id = self.trial_set(|t| {
+            for g in gone { t.remove(g); }
+            let id = t.id();
+            let load = |push, size| Load { id, faces: faces.clone(), push, size, way: Way::Into, even: false };
+            let warm = |kind, size| Warm { id, faces: faces.clone(), kind, size };
+            match k {
+                Add::Hold => t.holds.push(Hold { id, faces: faces.clone(), grip: Grip::Fixed }),
+                Add::Force => t.case_mut().loads.push(load(Push::Force, 100.0)), Add::Pressure => t.case_mut().loads.push(load(Push::Pressure, 0.5)), Add::Twist => t.case_mut().loads.push(load(Push::Twist, 10.0)),
+                Add::Heats => t.warms.push(warm(Warmth::Heats, 5.0)), Add::Kept => t.warms.push(warm(Warmth::Kept, 60.0)), Add::Covered => t.warms.push(warm(Warmth::Covered, 0.0)),
+            }
+            id
+        });
+        // what holds a part is seldom one face alone
+        if let Some(p) = &mut self.test { p.pick = id; p.hand = id.filter(|_| matches!(k, Add::Hold | Add::Covered)).map(Hand::Faces); }
+        self.dirty = true;
+    }
+    pub fn trial_remove(&mut self, id: u32) { self.trial_look(None); self.trial_set(|t| t.remove(id)); self.tell_done("Taken away"); }
+    /// The faces that were made alike by the same step, such as all holes of a ring.
+    pub fn trial_alike(&self, id: u32) -> Vec<Face> {
+        let Some(w) = self.work() else { return vec![] };
+        let Some(l) = w.part.trial.faces_of(id) else { return vec![] };
+        let [f] = &l[..] else { return vec![] };
+        w.shown.iter().flat_map(|s| s.solid.faces.iter()).filter(|g| g.step == f.step && g.side == f.side && *g != f).copied().collect()
+    }
+
+    // ---- the pointer and the keys ----
+    /// Clicks on the part. True if nothing else may happen with it.
+    pub fn trial_on_stage(&mut self, r: &Raw) -> bool {
+        if self.test().is_none() || self.tool().is_some() { return false; }
+        match r {
+            Raw::Move(p, _) => { self.trial_hover(*p); true }
+            Raw::Up(d) if d.phase != Phase::Stop && self.grab.is_some_and(|g| !g.moved && !g.tool) => {
+                self.grab = None;
+                if d.button != 0 { self.still = true; return true; }
+                self.trial_click(d.at, d.mods.shift || d.mods.ctrl);
+                true
+            }
+            _ => false,
+        }
+    }
+    fn trial_hover(&mut self, p: Pt) {
+        self.at = Some(p);
+        self.still = true;
+        let t = self.t;
+        let Some(w) = self.work_mut() else { return };
+        if w.flight.is_some() { return; }
+        let now = w.under(p, false, false);
+        let key = |u: &Option<crate::work::Under>| u.as_ref().map(|u| (u.body, u.face));
+        let other = key(&w.hot) != key(&now);
+        let spot = now.as_ref().and_then(|u| Some((u.body, u.at, u.face? as u32)));
+        w.hot = now;
+        if other { w.paint(t, false); }
+        let Some(g) = &mut self.test else { return };
+        let read = spot.and_then(|(b, at, f)| { let (a, k, _) = g.on.as_ref()?; let d = a.drawn.get(g.which.iter().position(|w| *w == b)?)?.as_ref()?; Some(d.bent.v[nearest(d, at, Some(f))?][0] as f64 * k) });
+        if other || read != g.read { g.read = read; self.still = false; }
+    }
+    fn trial_click(&mut self, at: Pt, more: bool) {
+        let t = self.t;
+        let Some(p) = self.test() else { return };
+        let (hand, pick) = (p.hand, p.pick);
+        let Some(w) = self.work() else { return };
+        let on = w.under(at, false, false);
+        let face = on.as_ref().and_then(|u| if let Sel::Face(f) = u.what { Some(f) } else { None });
+        match (hand, face) {
+            (Some(Hand::Add(k)), Some(f)) => self.trial_put(k, vec![f]),
+            (Some(Hand::Faces(id)), Some(f)) => self.trial_face(id, f),
+            (Some(_), None) => {}
+            (None, Some(f)) => {
+                if let Some(id) = pick.filter(|_| more) { self.trial_face(id, f); return; }
+                // a click on what has something on it shows that
+                let of = |l: &Vec<Face>| l.iter().any(|g| w.same(&Sel::Face(*g), &Sel::Face(f)));
+                let t2 = &w.part.trial;
+                let id = if t2.asks == Asks::Heat { t2.warms.iter().find(|h| of(&h.faces)).map(|h| h.id) } else { t2.case().and_then(|c| c.loads.iter().find(|l| of(&l.faces)).map(|l| l.id)).or_else(|| t2.holds.iter().find(|h| of(&h.faces)).map(|h| h.id)) };
+                if id.is_some() && !more { let id = id.filter(|_| pick != id); self.trial_look(id); return; }
+                let new = Picked { what: Sel::Face(f), at: on.map(|u| u.at) };
+                if let Some(p) = &mut self.test { p.pick = None; }
+                if let Some(w) = self.work_mut() { let new = if !more && w.one().is_some_and(|o| w.same(&o.what, &new.what)) { None } else { Some(new) }; w.pick(new, more); w.paint(t, true); }
+                self.right = true;
+                self.sized();
+            }
+            (None, None) => self.trial_look(None),
+        }
+        self.dirty = true;
+    }
+    fn trial_face(&mut self, id: u32, f: Face) {
+        let Some(w) = self.work() else { return };
+        let had = w.part.trial.faces_of(id).and_then(|l| l.iter().position(|g| w.same(&Sel::Face(*g), &Sel::Face(f))));
+        self.trial_set(|t| if let Some(l) = t.faces_mut(id) { match had { Some(i) => if l.len() > 1 { l.remove(i); }, None => l.push(f) } });
+    }
+    /// Keys on this page. `None`: it is a key as everywhere.
+    pub fn trial_key(&mut self, k: &str) -> Option<bool> {
+        let (pick, hand, heat) = { let p = self.test()?; (p.pick, p.hand, self.trial_doc()?.asks == Asks::Heat) };
+        if self.tool().is_some() { return None; }
+        let list: &[Add] = if heat { &Add::HEAT } else { &Add::STRENGTH };
+        if let Some(a) = list.iter().find(|a| a.about().2 == k) { self.trial_add(*a); return Some(true); }
+        Some(match k {
+            "W" => { self.trial_weakest(); true }
+            "X" => { self.start("section"); true }
+            "Enter" if hand.is_some() => { if let Some(p) = &mut self.test { p.hand = None; } self.dirty = true; true }
+            "Del" | "Backspace" => { if let Some(id) = pick { self.trial_remove(id); } pick.is_some() }
+            "F6" | "Home" | "0" | "?" | "F1" | "Tab" | "N" => return None,
+            _ => {
+                if k.len() == 1 && k.chars().all(|c| c.is_ascii_digit()) && let Some(id) = pick.filter(|id| self.info(&N::Trial(*id, "size")).is_some()) { let n = N::Trial(id, "size"); let at = crate::num::place("panel", &n); self.type_into(n, at, Some(k.into())); return Some(true); }
+                false
+            }
+        })
+    }
+    /// Lets go of one thing after another, at last of the page.
+    pub fn trial_escape(&mut self) -> bool {
+        if self.test().is_none() || self.tool().is_some() { return false; }
+        if self.test.as_mut().is_some_and(|p| p.hand.take().is_some()) { self.dirty = true; return true; }
+        if self.test().is_some_and(|p| p.pick.is_some()) || self.work().is_some_and(|w| !w.sel.is_empty()) { self.trial_look(None); return true; }
+        self.close_trial();
+        true
+    }
+    /// Flies to the hardest or the warmest place.
+    pub fn trial_weakest(&mut self) {
+        let Some((at, out)) = self.trial_peak().map(|p| (vec(p.at), vec(p.out))) else { self.tell("The answer is not here yet", None); return };
+        let (now, ms) = (self.clock, self.flight());
+        let Some(w) = self.work_mut() else { return };
+        // from where it can be seen, a little from the side
+        let c = w.scene.cam;
+        let d = (out + c.eye(1.0, 1.0, w.bounds()).z * 0.6 + Vec3::Z * 0.15).normalized().unwrap_or(out);
+        let (yaw, pitch) = c.facing(d);
+        let mut to = w.best(yaw, pitch, c.fov);
+        (to.t, to.h) = (at, to.h * 0.3);
+        w.fly(to, now, ms);
+        w.own_view = false;
+        if let Some(p) = &mut self.test { p.read = None; }
+        self.dirty = true;
+    }
+    pub fn trial_peak(&self) -> Option<app_trial::Place> { let (a, _, _) = self.test()?.on.as_ref()?; Some(if self.trial_doc()?.asks == Asks::Heat { a.warmed.as_ref()?.most.0 } else { a.strain.as_ref()?.peak.place }) }
+    /// The knob at the end of an arrow turns the load. It catches on the face and on the axes; with Alt it goes anywhere.
+    pub fn trial_turn(&mut self, id: u32, base: Vec3, flip: bool, long: f64, d: Drag) {
+        match d.phase {
+            Phase::Start => {}
+            Phase::Move => {
+                let Some(w) = self.work() else { return };
+                let Some((was, out)) = self.test().and_then(|p| Some((p.way(id)?.0, vec(p.seat(id)?.out)))) else { return };
+                let (e, p) = (w.eye(), w.seen_at(base));
+                let q = (d.at - p) * (1.0 / long as f32);
+                let (mut x, mut y) = (q.x as f64, -q.y as f64);
+                let r = x.hypot(y);
+                if r > 1.0 { (x, y) = (x / r, y / r); }
+                let was = if flip { -was } else { was };
+                let deep = (1.0 - (x * x + y * y).min(1.0)).sqrt() * if was.dot(e.z) < 0.0 { -1.0 } else { 1.0 };
+                let mut v = e.x * x + e.y * y + e.z * deep;
+                if !d.mods.alt && let Some(c) = [out, -out, Vec3::X, -Vec3::X, Vec3::Y, -Vec3::Y, Vec3::Z, -Vec3::Z].into_iter().find(|c| c.dot(v) > 0.992) { v = c; }
+                if flip { v = -v; }
+                self.trial_change(|t| if let Some(l) = t.push_mut(id) { l.way = Way::of([v.x, v.y, v.z]); });
+            }
+            Phase::End => self.settle(),
+            Phase::Stop => { if let Some(w) = self.work_mut() && let Some(s) = w.past.cancel() { (w.part, w.sel) = (s.part, s.sel); } self.dirty = true; }
+        }
+    }
+
+    // ---- numbers ----
+    pub fn trial_info(&self, id: u32, k: &str) -> Option<Info> {
+        let t = &self.work()?.part.trial;
+        let i = |value: f64, kind, min, max, name: &str| Some(Info { value, sign: "", kind, min, max, sum: None, drives: None, name: name.into() });
+        match k {
+            "size" => if let Some(l) = t.push(id) { match l.push { Push::Force => i(l.size, Kind::Length, 0.0, 1e7, "Force"), Push::Pressure => i(l.size, Kind::Length, 0.0, 1e4, "Pressure"), Push::Twist => i(l.size, Kind::Length, 0.0, 1e6, "Twist") } }
+                else { let w = t.warm(id)?; match w.kind { Warmth::Heats => i(w.size, Kind::Length, -1e5, 1e5, "Heat"), Warmth::Kept => i(w.size, Kind::Length, -200.0, 2000.0, "Temperature"), Warmth::Covered => None } },
+            "turn" | "tilt" => { let d = self.test()?.way(id)?.0; let Way::To([a, b]) = Way::of([d.x, d.y, d.z]) else { return None }; if k == "turn" { i(a, Kind::Angle, -180.0, 180.0, "Turned") } else { i(b, Kind::Angle, -90.0, 90.0, "Tilted up") } }
+            "air" => i(t.air, Kind::Length, -100.0, 500.0, "Air"), "wind" => i(t.wind, Kind::Length, 0.0, 60.0, "Wind"),
+            "want" => i(t.want, Kind::Length, 1.0, 50.0, "Stronger than needed"),
+            "swell" => i(self.test()?.goal, Kind::Length, 0.0, 1e5, "Bending shown"),
+            _ => None,
+        }
+    }
+    /// One division of the scale for such a number.
+    pub fn trial_step(&self, id: u32, k: &str, v: f64) -> Option<f64> {
+        let v = v.abs();
+        let t = &self.work()?.part.trial;
+        match k {
+            "size" => Some(match t.push(id).map(|l| l.push) { Some(Push::Force) => if v < 50.0 { 1.0 } else if v < 500.0 { 5.0 } else if v < 5000.0 { 50.0 } else { 500.0 }, Some(Push::Pressure) => if v < 1.0 { 0.02 } else if v < 10.0 { 0.1 } else { 1.0 }, Some(Push::Twist) => if v < 5.0 { 0.1 } else if v < 100.0 { 0.5 } else { 5.0 }, None => if t.warm(id).is_some_and(|w| w.kind == Warmth::Kept) || v >= 50.0 { 1.0 } else if v < 5.0 { 0.1 } else { 0.5 } }),
+            "air" => Some(1.0), "wind" | "want" => Some(0.1), "swell" => Some(if v < 10.0 { 0.5 } else if v < 100.0 { 5.0 } else { 50.0 }),
+            _ => None,
+        }
+    }
+    pub fn trial_number(&mut self, id: u32, k: &str, v: f64) {
+        if k == "swell" { if let Some(p) = &mut self.test { p.swell = Some(v); } self.dirty = true; return; }
+        let now = self.test().and_then(|p| p.way(id)).map(|w| w.0);
+        self.trial_change(|t| match k {
+            "size" => { if let Some(l) = t.push_mut(id) { l.size = v; } else if let Some(w) = t.warm_mut(id) { w.size = v; } }
+            "turn" | "tilt" => if let (Some(l), Some(d)) = (t.push_mut(id), now) { let Way::To(mut q) = Way::of([d.x, d.y, d.z]) else { return }; q[(k == "tilt") as usize] = v; l.way = Way::To(q); },
+            "air" => t.air = v, "wind" => t.wind = v, "want" => t.want = v, _ => {}
+        });
+    }
+
+    // ---- the work ----
+    /// Asks what is not known yet and puts what is known on the stage. True while something moves.
+    pub fn trial_tick(&mut self) -> bool {
+        if self.test().is_none() { return false; }
+        let (t, clock, calm) = (self.t, self.clock, self.calm());
+        let hand = self.live.as_ref().is_some_and(|l| l.moving) || self.work().is_some_and(|w| w.past.is_open());
+        let ready = self.work().is_some_and(|w| w.have == w.no && !w.quick && !w.pale) && !self.worker.building();
+        let (Some(w), Some(p)) = (self.here.and_then(|id| self.works.iter_mut().find(|w| w.id == id)), self.test.as_mut()) else { return false };
+        if ready {
+            let of: Vec<(u64, &'static str, bool)> = w.shown.iter().map(|s| (s.seen.mesh.id, material(w.part.material_of(s.solid.id)).id, w.part.look(s.solid.id).hide)).collect();
+            if p.asked.as_ref().is_none_or(|a| a.of != of || a.trial != w.part.trial) {
+                let (l, which) = bodies(w);
+                let cases = questions(&w.part.trial, &l);
+                let tr = &w.part.trial;
+                let ask = &cases[0].ask;
+                let mut seats = vec![];
+                for (id, f) in tr.holds.iter().map(|h| (h.id, &h.faces)).chain(tr.warms.iter().map(|h| (h.id, &h.faces))) { if let Some(s) = ask.seat(f) { seats.push((id, s, vec(s.out), vec![])); } }
+                for l in tr.cases.iter().flat_map(|c| &c.loads) { if let Some(s) = ask.seat(&l.faces) { let d = vec(ask.way(l)); let spots = if l.push == Push::Pressure { spots(w, &l.faces, s.area) } else { vec![] }; seats.push((l.id, s, d, spots)); } }
+                p.which = which;
+                p.asked = Some(Asked { trial: tr.clone(), of, cases, seats });
+                w.marks = marks(tr, t);
+                w.paint(t, true);
+                self.dirty = true;
+            }
+            // what is missing: for the case that shows first a quick answer, then the fine one, then the others
+            let a = p.asked.as_ref();
+            let now = p.question().map(|q| q.key.clone());
+            let mut want: Vec<(String, bool, Arc<Ask>)> = vec![];
+            if let (Some(a), Some(now)) = (a, &now) {
+                let open = |q: &&Question| p.lack_of(q).is_none();
+                let has = |q: &Question, rough: bool| p.kept.iter().any(|a| a.key == q.key && (rough || !a.rough));
+                for mine in [true, false] { if hand && !mine { continue; } for rough in [true, false] { if hand && !rough { continue; } for q in a.cases.iter().filter(open).filter(|q| (q.key == *now) == mine) { if !has(q, rough) { want.push((q.key.clone(), rough, q.ask.clone())); } } } }
+            }
+            if let Some(r) = &p.run && want.first().is_none_or(|f| (&f.0, f.1) != (&r.key, r.rough)) { r.stop.store(true, Ordering::Relaxed); p.run = None; }
+            if p.run.is_none() && let Some((key, rough, ask)) = want.into_iter().next() {
+                let (stop, share) = (Arc::new(AtomicBool::new(false)), Arc::new(AtomicU32::new(0)));
+                p.run = Some(Run { key: key.clone(), rough, stop: stop.clone(), share: share.clone() });
+                let work = p.work;
+                self.worker.quiet(move || {
+                    let r = ask.answer(rough, &mut |s| { share.store((s as f32).to_bits(), Ordering::Relaxed); !stop.load(Ordering::Relaxed) });
+                    move |a: &mut App| a.trial_got(work, key, rough, &stop, r)
+                });
+            }
+        } else if let Some(r) = p.run.take() { r.stop.store(true, Ordering::Relaxed); }
+        self.trial_show(hand, clock, calm)
+    }
+    fn trial_got(&mut self, work: u32, key: String, rough: bool, stop: &Arc<AtomicBool>, r: Result<Answer, Lack>) {
+        let Some(p) = self.test.as_mut().filter(|p| p.work == work) else { return };
+        if p.run.as_ref().is_some_and(|q| Arc::ptr_eq(&q.stop, stop)) { p.run = None; }
+        self.dirty = true;
+        match r {
+            Ok(a) => {
+                if !rough { p.kept.retain(|a| a.key != key); }
+                p.kept.push(Arc::new(a));
+                // answers for directions passed on the way are let go again
+                let used: Vec<String> = p.questions().iter().map(|q| q.key.clone()).collect();
+                while p.kept.len() > 24 { let i = p.kept.iter().position(|a| !used.contains(&a.key)).unwrap_or(0); p.kept.remove(i); }
+            }
+            Err(Lack::Stopped) => {}
+            Err(l) => { p.lacks.retain(|q| q.0 != key); p.lacks.push((key, l)); if p.lacks.len() > 24 { p.lacks.remove(0); } }
+        }
+    }
+    /// Colours and bending for the answer that shows. While a new one is worked out, the one before stays.
+    fn trial_show(&mut self, hand: bool, clock: f64, calm: bool) -> bool {
+        let t = self.t;
+        let (Some(w), Some(p)) = (self.here.and_then(|id| self.works.iter_mut().find(|w| w.id == id)), self.test.as_mut()) else { return false };
+        let found = p.question().and_then(|q| if p.lack_of(q).is_some() { None } else { Some((p.answer_to(q).cloned(), q.ask.times())) });
+        // it can only be shown on the shape it was worked out for
+        let fits = |a: &Answer, which: &[usize]| a.drawn.iter().enumerate().all(|(i, d)| d.as_ref().is_none_or(|d| which.get(i).and_then(|b| w.shown.get(*b)).is_some_and(|s| { let (a, b) = (&s.seen.mesh, &d.mesh); a.faces == b.faces && a.edges.len() == b.edges.len() && a.bounds.min.dist(b.bounds.min) + a.bounds.max.dist(b.bounds.max) < 1e-3 })));
+        let on = match found { None => None, Some((Some(a), k)) => Some((a, k, true)), Some((None, _)) => p.on.take().map(|o| (o.0, o.1, false)) }.filter(|o| fits(&o.0, &p.which));
+        let new = match (&p.on, &on) { (Some(a), Some(b)) => !Arc::ptr_eq(&a.0, &b.0), (a, b) => a.is_some() != b.is_some() };
+        if p.on.is_none() && on.is_some() && new { p.since = clock; }
+        p.on = on;
+        if let Some((a, k, _)) = &p.on {
+            if let (Asks::Heat, Some(h)) = (w.part.trial.asks, &a.warmed) { (p.low, p.top, p.bend) = (h.least.1, h.most.1.max(h.least.1 + 2.0), 0.0); }
+            else if let Some(s) = &a.strain {
+                let (most, far) = (s.peak.stress * k, s.far.1 * k);
+                // under the hand the colours keep still
+                let top = if hand && most <= p.top && most > p.top * 0.5 { p.top } else { let n = nice_up(most); if n > s.limit * 0.7 && most < s.limit * 1.6 { s.limit.max(1e-9) } else { n } };
+                let size = w.bounds().size().norm();
+                let goal = p.swell.unwrap_or_else(|| if far > 0.0 { nice_near(0.07 * size / far).clamp(1.0, 5000.0) } else { 0.0 });
+                let grow = if calm { 1.0 } else { let q = ((clock - p.since) / 500.0).clamp(0.0, 1.0); q * q * (3.0 - 2.0 * q) };
+                let sway = if p.swing && !calm { 0.5 - 0.5 * ((clock - p.since) / 1400.0 * std::f64::consts::PI).cos() } else { grow };
+                (p.low, p.top, p.goal) = (0.0, top, goal);
+                p.bend = if w.cut.open { 0.0 } else { goal * sway };
+            }
+        }
+        let mut again = false;
+        for b in 0..w.shown.len().min(w.scene.items.len()) {
+            let d = p.on.as_ref().and_then(|o| o.0.drawn.get(p.which.iter().position(|w| *w == b)?)?.as_ref());
+            let mesh = d.map_or(&w.shown[b].seen.mesh, |d| &d.mesh).clone();
+            let i = &mut w.scene.items[b];
+            if i.mesh.id != mesh.id { i.set_mesh(mesh); again = true; }
+            let k = p.on.as_ref().map_or(1.0, |o| o.1);
+            let to = d.map_or((Mode::Normal, 0.0, 0.0, 1.0), |_| (Mode::Values, (p.bend * k) as f32, (p.low / k) as f32, (p.top / k) as f32));
+            if i.bent.as_ref().map(|b| b.id) != d.map(|d| d.bent.id) || (i.mode, i.swell, i.low, i.top) != to { i.bent = d.map(|d| d.bent.clone()); (i.mode, i.swell, i.low, i.top) = to; w.moved = true; self.dirty = true; }
+        }
+        if again { w.paint(t, true); }
+        let moves = p.on.is_some() && w.part.trial.asks == Asks::Strength && !calm && (p.swing && !w.cut.open || clock - p.since < 500.0);
+        if p.run.is_some() { self.dirty = true; }
+        moves
+    }
+    /// The next look while something is worked out: the bar goes on.
+    pub fn trial_wake(&self) -> Option<f64> { self.test()?.run.as_ref().map(|_| self.clock + 60.0) }
+    /// Whether the last answer is still to come.
+    pub fn trial_busy(&self) -> bool { self.test().is_some_and(|p| p.run.is_some() || p.asked.as_ref().is_none_or(|a| self.work().is_some_and(|w| a.trial != w.part.trial))) }
+}
+/// Some places all over faces, for the arrows of a pressure.
+fn spots(w: &Work, l: &[Face], area: f64) -> Vec<(Vec3, Vec3)> {
+    let mut out: Vec<(Vec3, Vec3)> = vec![];
+    let apart = (area / 8.0).sqrt();
+    for (b, f) in l.iter().filter_map(|f| w.find_face(f)) {
+        let m = &w.shown[b].seen.mesh;
+        for t in (0..m.tri.len()).filter(|t| m.face_of(*t) as usize == f) {
+            let c = m.tri[t].map(|i| { let v = m.v[i as usize]; (Vec3::new(v[0] as f64, v[1] as f64, v[2] as f64), Vec3::new(v[3] as f64, v[4] as f64, v[5] as f64)) });
+            for (x, y) in [(1.0 / 3.0, 1.0 / 3.0), (0.6, 0.2), (0.2, 0.6), (0.2, 0.2)] { let mix = |g: fn(&(Vec3, Vec3)) -> Vec3| g(&c[0]) * (1.0 - x - y) + g(&c[1]) * x + g(&c[2]) * y; let q = mix(|c| c.0); if out.len() < 14 && out.iter().all(|o| o.0.dist(q) > apart) { out.push((q, mix(|c| c.1).normalized().unwrap_or(Vec3::Z))); } }
+        }
+    }
+    out
+}
+/// Teal is what holds, orange is where something pushes or warms.
+fn marks(tr: &Trial, t: crate::theme::T) -> Vec<(Sel, Color, f32, f32)> {
+    let mut l = vec![];
+    if tr.asks == Asks::Heat { for h in &tr.warms { for f in &h.faces { l.push((Sel::Face(*f), if h.kind == Warmth::Covered { t.ink3 } else { t.orange }, if h.kind == Warmth::Covered { 0.6 } else { 0.0 }, 1.0)); } } return l; }
+    for h in &tr.holds { for f in &h.faces { l.push((Sel::Face(*f), t.teal, 0.9, 1.0)); } }
+    for h in tr.case().into_iter().flat_map(|c| &c.loads) { for f in &h.faces { l.push((Sel::Face(*f), t.orange, 0.0, 1.0)); } }
+    l
+}
+/// Where the words beside an arrow stand.
+pub fn beside(d: Pt) -> Pt { pt(if d.x < 0.0 { -26.0 } else { 26.0 }, if d.y > 0.0 { 22.0 } else { -22.0 }) }

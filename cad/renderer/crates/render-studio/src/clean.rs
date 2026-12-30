@@ -17,6 +17,9 @@ const MEMORY: usize = 1 << 30;
 /// Alpha between nothing and a solid part: an edge or a shadow.
 const HALF_CLEAR: std::ops::Range<f32> = 1e-4..0.9999;
 
+/// With this much alpha in the clean picture, a pixel that had all of it in every sample is one of a solid part.
+const SOLID: f32 = 0.9;
+
 /// Less alpha than this cannot be seen, and is nothing.
 const VEIL: f32 = 1.0 / 256.0;
 
@@ -269,6 +272,7 @@ impl Cleaner {
             None
         };
 
+        let glass = alpha.as_ref().map(|light| glass(width, height, |i| drawn.linear[i][3], |i| 1.0 - light[3 * i]));
         let pixels = color.as_chunks::<3>().0.iter().zip(drawn.linear.iter()).enumerate();
         let clean = pixels.map(|(i, ([r, g, b], old))| {
             if let Some(alpha) = floor.as_ref().and_then(|floor| floor[i]) {
@@ -278,8 +282,9 @@ impl Cleaner {
                 None => old[3],
                 Some(light) => {
                     let alpha = 1.0 - light[3 * i];
-                    /* All of a part is there. In a shadow a pixel can have all or nothing by chance. */
-                    if old[3] >= HALF_CLEAR.end && alpha > 0.9 { old[3] } else { alpha.min(1.0) }
+                    /* All of a part is there. In a shadow and in glass a pixel can have all or nothing by chance. */
+                    let solid = old[3] >= HALF_CLEAR.end && alpha > SOLID && !glass.as_ref().is_some_and(|glass| glass[i]);
+                    if solid { old[3] } else { alpha.min(1.0) }
                 }
             };
             /* No light from the edge of a part beside it, and no veil over the whole backdrop. */
@@ -287,6 +292,24 @@ impl Cleaner {
         });
         Ok(Some(clean.collect()))
     }
+}
+
+/// Where the backdrop shines through a part. There some samples hit it and others do not, so that pixels in the middle of the part
+/// lack some alpha, and those beside them have all of it only by chance. `old` and `clean` are the alpha with and without noise.
+fn glass(width: usize, height: usize, old: impl Fn(usize) -> f32, clean: impl Fn(usize) -> f32) -> Vec<bool> {
+    let around = |i: usize, far: usize| {
+        let (x, y) = (i % width, i / width);
+        let columns = x.saturating_sub(far)..(x + far + 1).min(width);
+        (y.saturating_sub(far)..(y + far + 1).min(height)).flat_map(move |y| columns.clone().map(move |x| y * width + x))
+    };
+    let mut glass = vec![false; width * height];
+    for i in 0..width * height {
+        /* At the edge of a solid part a pixel lacks some as well, but there it ends. */
+        if HALF_CLEAR.contains(&old(i)) && clean(i) > SOLID && around(i, 1).all(|i| clean(i) > 0.8) {
+            around(i, 3).for_each(|i| glass[i] = true);
+        }
+    }
+    glass
 }
 
 /// `strength` of the clean picture and the rest of the one with noise.
@@ -299,6 +322,28 @@ pub(crate) fn mix(noisy: &[[f32; 4]], clean: &[[f32; 4]], strength: f64) -> Vec<
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Left a solid part, right one that lets a twentieth of the backdrop through, and nothing around them.
+    #[test]
+    fn glass_is_told_from_solid_parts() {
+        let (width, height) = (60, 30);
+        let part = |i: usize| match (i % width, i / width) {
+            (_, 0..5 | 25..) | (0..5 | 55.., _) => 0.0,
+            (5, _) => 0.93,
+            (6..30, _) => 1.0,
+            _ => 0.95,
+        };
+        /* Two of five pixels got all by chance. */
+        let old = |i: usize| if part(i) == 0.95 { [1.0, 0.9, 0.93, 1.0, 0.92][(i % width + 2 * (i / width)) % 5] } else { part(i) };
+        let glass = glass(width, height, old, part);
+        for i in 0..width * height {
+            match (i % width, i / width) {
+                (6..27, 5..25) => assert!(!glass[i], "solid at {i}"),
+                (31..54, 6..24) => assert!(glass[i], "glass at {i}"),
+                _ => {}
+            }
+        }
+    }
 
     #[test]
     fn the_rim_is_a_mirror() {

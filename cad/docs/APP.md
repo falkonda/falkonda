@@ -22,6 +22,8 @@ Linux (X11 and Wayland) and Windows first; nothing may shut out the Mac.
 | `app-sketch` | the sketch solver | everything else |
 | `app-board` | reads a circuit board of KiCad: size, holes, plugs, lights, buttons, heights, the real parts, whether it carries the mains. The only crate that uses Falkonda | screen, cases |
 | `app-case` | works out a case around a board: posts, openings, lid, screws; checks it and says what repairs it; lists what is different on a newer board | kernel, screen |
+| `app-solve` | strength and heat of bodies: quadratic cells on a grid that the surface cuts, so no mesh is made; checked against published answers (`tests/known.rs`) | everything else |
+| `app-trial` | turns what a part is asked (holds, loads, heat) into a sum and the sum into an answer: weakest place, how far to trust it, colours | screen, kernel |
 | `app-picture` | turns bodies, surfaces, light and camera into a scene for the renderer in `renderer/` | screen, kernel |
 | `app-film` | the words of a script for pictures and videos, and the command that makes their files | screen |
 | `app-paper` | from bodies to a workshop drawing: views with hidden lines, sections, sizes, tolerances, frame; PDF, DXF, SVG | screen, kernel, the document |
@@ -91,8 +93,8 @@ Everything of the table "In the app" works and has tests that use the program li
 
 | Area | In the app | From the concept, not there yet |
 |---|---|---|
-| Part | extrude, revolve, sweep, loft, block, cylinder, cone, ball, ring, hole (12 screws, inserts, sunk, on a circle), thread, round, chamfer, shell, draft, pull, pattern, mirror, move, combine, split, plane, text on faces, several bodies | rib, remove a face, axis, thicken, patch, sew |
-| Sketch | lines, rectangles, circles, arcs, slots, trim, offset, mirror, rules, sizes with sums, edges of the part (P), regions | splines, text, snapping to corners of the part while drawing |
+| Part | extrude, revolve, sweep, loft, project a sketch onto any face (lines, engraved, raised), block, cylinder, cone, ball, ring, hole (12 screws, inserts, sunk, on a circle), thread, round, chamfer, shell, draft, pull, pattern, mirror, move, combine, split, plane, text on faces, several bodies | rib, remove a face, axis, thicken, patch, sew |
+| Sketch | lines, rectangles, circles, arcs, slots, trim, offset, mirror, rules, sizes with sums, projecting edges, faces and other sketches (P), regions | splines, text, snapping to corners of the part while drawing |
 | Numbers | parameters, sums, dragging and typing everywhere, the shape follows while typing, table of variants | |
 | Script | the part as text, typed lines and questions | rules of a sketch have no words in the language, their sizes stand in a remark |
 | Looking | section with hatch, sizes and thinnest wall; measuring; checks; "Watch it being built" | measuring while Alt is held |
@@ -123,7 +125,11 @@ on the NVIDIA and 15.2 ms on the Intel card. Start: 0.18 to 0.36 s, and 2 s when
   and compares volume and surface of every body (`tests/common/mod.rs`; `SCRIPTS=1` prints them). A typed blind hole
   gets the tip of a drill, which the language does not have. `.offset`, `.scale` and `.section` have no step.
 - **Edges of the part in a sketch** (`app-engine/src/ties.rs`, `crates/app/src/sketch/edges.rs`): a tied line is worked out anew from its edge before the
-  sketch is solved. It lets go with "Let go of the edge".
+  sketch is solved. It lets go with "Let go of the original".
+- **Project** (`app-engine/src/run/project.rs`, Shift P): a line is found exactly, by cutting a thin wall that stands on it out of the part; only the faces that nothing
+  stands before get one. A floor of an engraved or raised shape is the part itself, moved along the way of projecting, so its form is that of the face.
+  It goes to the side the sketch is drawn on if the part is there. A sweep can follow projected lines. Limits: the lines do not divide a face, and with "Onto"
+  a shape goes on over the edge of the chosen face. `coils.rs` draws the lines, `smooth` rounds them for the eye only.
 - **Threads** (`app-engine/src/thread.rs`, `crates/app/src/coils.rs`): normally only drawn, as a thin line on the crest. "Cut the real thread" cuts a groove
   with the profile of ISO 68-1. The kernel can only cut a groove out of a plain shaft if it leaves the end at certain angles from the seam
   of the round face (`examples/turns.rs` measures which). So good angles come first and others follow; if none works, the step says so and offers to only draw it.
@@ -196,6 +202,7 @@ with", the export "A picture" and the search. What is chosen there is `Pic` in `
 - **Bores stay bare** when a part is anodised: round hollows, seats and holes. A switch turns it off.
 - Threads that are only drawn, and names on boards, are not in the picture.
 - Tests use few points and passes (`App::pic_rough`, `pic_most`); `--do` takes 24 passes, and `fine 200` changes that. `photo name.png` writes a file.
+- **Which surface a body has in a picture:** that of the face, then of the body (`Pic::faces`, `bodies`), then its own colour or material (`Thing::own`), then that of everything (`Pic::coat`). `Pic::keep` says so; without it `coat` covers own colours too, as in files from before it, and the page offers to give them back. `Pic::on` is the only place that decides. A ready look sets its surface on what is picked (`Goes`), and light, ground and lens for all.
 - The balls for the surfaces are a picture, `crates/app/assets/balls.png`. After a change of a surface make it anew: `cargo run --release -p app-picture --example balls`.
 
 Not there yet: graphics cards of Intel and AMD, text or labels on a part.
@@ -218,6 +225,16 @@ Not there yet: graphics cards of Intel and AMD, text or labels on a part.
   - `Sheet::propose_all` makes all sheets: the views, one pulled apart from 3 different parts on, and the list on sheets of its own (`Sheet.list`) from 17 rows on. `keep_lists` adds and removes such pages when the assembly changes. From 26 different parts on numbers stand only on the sheet that is pulled apart.
   - Shading leaves out triangles nobody sees before it sorts (`shade::shown`). With 2.3 million triangles that took it from 73 s to under 3 s. An assembly of more than 20 parts is also cut into coarser triangles for the drawing.
 - `paper name.pdf` (or `.dxf`, `.svg`) in the script of `--do` writes the drawing that is open.
+
+### Strength and heat (`trial.rs`, `view/trial.rs`)
+
+- What is asked (`app_doc::trial::Trial`) belongs to the part: saved, undone, and answered again when the part changes.
+- One load alone is worked out for the size 1 and multiplied, so another number needs no new sum.
+- A rough answer comes first, then the fine one, then the other load cases. A newer question stops the older sum.
+- The words (`verdict`, `rows`, `trust`, `missing`) are free functions: the page and `--test` say the same.
+- Closer than one cell to a held face the stress does not count: where a hold ends, it is endless in the sum and not in reality.
+- The guide is `docs/guide/strength-and-heat.md`: change it together with the buttons.
+- Not there yet: buckling, vibration, wear, sliding contact, trying a change beside the old answer, a report as a file.
 
 ### Different from the concept on purpose
 

@@ -14,6 +14,7 @@ pub const TOOLS: &[Tool] = &[
     t("sweep", "sweep", "Sweep", "W", "Shape", "Pull a shape along a path", "pipe, swept boss"),
     t("loft", "loft", "Loft", "", "Shape", "Blend from one shape to the next", "blend, multi-section"),
     t("text3d", "text3d", "Text", "", "Shape", "Raised or engraved letters on any face", "emboss, engrave, letters, words, label, wrap"),
+    t("project", "project", "Project", "Shift P", "Shape", "Put a sketch onto a face of any form: as lines, engraved or raised", "project to surface, projected curve, split line, emboss, deboss, engrave, wrap, imprint"),
     t("block", "block", "Block", "", "Ready shapes", "A box on a plane or a face", "box, cube, cuboid"),
     t("cylinder", "cylinder", "Cylinder", "", "Ready shapes", "A round post on a plane or a face", "rod, disc"),
     t("cone", "cone", "Cone", "", "Ready shapes", "Pointed, or cut off flat", "frustum"),
@@ -38,7 +39,7 @@ pub const TOOLS: &[Tool] = &[
 ];
 
 /// The strip above the stage, in groups. The first two are always there.
-pub const STRIP: &[&[&str]] = &[&["sketch"], &["extrude", "revolve", "sweep", "loft"], &["hole", "thread"], &["round", "chamfer", "shell", "draft"], &["pattern", "mirror"], &["combine", "split", "move"], &["measure", "section"]];
+pub const STRIP: &[&[&str]] = &[&["sketch"], &["extrude", "revolve", "sweep", "loft", "project"], &["hole", "thread"], &["round", "chamfer", "shell", "draft"], &["pattern", "mirror"], &["combine", "split", "move"], &["measure", "section"]];
 pub const GROUPS: &[&str] = &["Shape", "Ready shapes", "Holes", "Edges", "Copies", "Bodies", "Direct edits", "Helpers", "Look and check"];
 
 pub fn tool(id: &str) -> &'static Tool { TOOLS.iter().find(|t| t.id == id).unwrap_or(&TOOLS[0]) }

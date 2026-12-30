@@ -11,7 +11,8 @@
 //! An image is held by those who use it ([`ImageHandle`]) and by the [`ImageManager`]; when the manager is the only one
 //! left, the image goes with the next update.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 
 use render_kernel::types_image::*;
@@ -52,6 +53,41 @@ impl Default for ImageParams {
             colorspace: U_COLORSPACE_SCENE_LINEAR.into(),
             frame: 0.0,
         }
+    }
+}
+
+/// A file that is only in memory. Wherever the name of an image file is asked for, `name` can stand, as long as this lives.
+/// (Not in the original, where Blender has loaders of its own for such images.)
+#[derive(Debug)]
+pub struct MemoryFile {
+    name: String,
+}
+
+type MemoryFiles = Mutex<BTreeMap<String, Arc<Vec<u8>>>>;
+
+static MEMORY_FILES: MemoryFiles = Mutex::new(BTreeMap::new());
+
+fn memory_files() -> MutexGuard<'static, BTreeMap<String, Arc<Vec<u8>>>> {
+    MEMORY_FILES.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
+impl MemoryFile {
+    pub fn new(bytes: Vec<u8>) -> Self {
+        static NEXT: AtomicU64 = AtomicU64::new(1);
+        /* No path can have a zero in it, so it is never a real file. */
+        let name = format!("memory\0{}", NEXT.fetch_add(1, Ordering::Relaxed));
+        memory_files().insert(name.clone(), Arc::new(bytes));
+        MemoryFile { name }
+    }
+
+    pub fn name(&self) -> &str {
+        &self.name
+    }
+}
+
+impl Drop for MemoryFile {
+    fn drop(&mut self) {
+        memory_files().remove(&self.name);
     }
 }
 
@@ -233,6 +269,10 @@ impl Failure {
 }
 
 fn read_file(path: &str) -> Result<Vec<u8>, String> {
+    let in_memory = memory_files().get(path).cloned();
+    if let Some(bytes) = in_memory {
+        return Ok(bytes.to_vec());
+    }
     if path.is_empty() {
         return Err("an image without a file name".into());
     }

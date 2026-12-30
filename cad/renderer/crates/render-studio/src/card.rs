@@ -4,6 +4,7 @@
 //! in.
 
 use std::cell::Cell;
+use std::panic::catch_unwind;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
@@ -16,6 +17,8 @@ use render_denoise::weights::Weights;
 use render_kernel::svm::svm::card_cannot;
 use render_scene::util::image_io::inflate_zlib;
 use render_session::path_trace_work_cpu::RenderSamples;
+
+use crate::view::panic_text;
 
 fn read(path: &Path) -> Result<String, String> {
     std::fs::read_to_string(path).map_err(|error| format!("{}: {error}", path.display()))
@@ -118,7 +121,9 @@ fn prepare() {
             };
             Card::open(&program, keep().as_deref()).transpose()
         };
-        let state = match open() {
+        /* Nobody may wait for ever for a card whose thread is gone. */
+        let opened = catch_unwind(open).unwrap_or_else(|panic| Err(panic_text(panic)));
+        let state = match opened {
             Ok(Some(card)) => {
                 let name = card.name.clone();
                 let mut ready = lock(&READY);

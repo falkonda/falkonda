@@ -89,7 +89,7 @@ fn tool_card(v: &mut V<'_>, s: &Session) -> Vec<El> {
         }
         "edges" => {
             let none = matches!(tool, Tool::Alter(c) if matches!(&c.job, super::alter::Job::Edges(q) if q.all.is_empty()));
-            if none { e.push(small_para(t, "There is nothing solid before this sketch yet.")); } else { e.push(label(t, "One click takes")); e.push(pick("takes", [("The whole outline", a.habits.whole, |a| a.habits.whole = true), ("One edge", !a.habits.whole, |a| a.habits.whole = false)])); }
+            if none { e.push(small_para(t, "There is nothing solid and no other sketch before this one yet.")); } else { e.push(label(t, "One click takes")); e.push(pick("takes", [("The whole outline", a.habits.whole, |a| a.habits.whole = true), ("One line", !a.habits.whole, |a| a.habits.whole = false)])); }
         }
         _ => {}
     }
@@ -253,7 +253,7 @@ fn picked(v: &mut V<'_>, s: &Session) -> Vec<El> {
                 let round = d.what.is_round();
                 let ic = if d.help { "helper" } else { match d.what { Entity::Dot { .. } => "fix", Entity::Circle { .. } => "circle", Entity::Arc { .. } => "arc", _ => "line" } };
                 let tied = s.is_tied(*e);
-                out.push(title(t, Some(ic), &thing(n, *e), says(t, format!("{}{}", if d.help { "Helper line. " } else { "" }, if tied { "An edge of the part. It goes where the edge goes." } else { state(st.loose.contains(e)) }))));
+                out.push(title(t, Some(ic), &thing(n, *e), says(t, format!("{}{}", if d.help { "Helper line. " } else { "" }, if tied { "Projected. It goes where the original goes." } else { state(st.loose.contains(e)) }))));
                 let mut l: Vec<El> = vec![];
                 let own = rules::size_of(&s.sk, *e).map(|c| c.id);
                 if let Some(k) = rules::as_size(&s.sk, *e) { l.push(kv(t, kind_name(&k), sized(k, "sk loose"))); }
@@ -265,7 +265,7 @@ fn picked(v: &mut V<'_>, s: &Session) -> Vec<El> {
                 out.extend(parts(v, q, own, "Other sizes"));
                 acts = vec![action(t, "helper", if d.help { "Make it a real line" } else { "Make it a helper line" }, "X", act(|a| a.flip_helper())), tool("Copy at a distance", "offset"), tool("Mirror", "mirror"), bin("Delete")];
                 if matches!(d.what, Entity::Dot { .. }) { acts.drain(0..2); }
-                if tied { acts.insert(0, action(t, "takeover", "Let go of the edge", "", act(|a| a.untie()))); }
+                if tied { acts.insert(0, action(t, "takeover", "Let go of the original", "", act(|a| a.untie()))); }
             }
         }
         [q @ Thing::Point(p)] => {

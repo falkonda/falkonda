@@ -5,12 +5,13 @@ use crate::going::Phase;
 use crate::num::Info;
 use crate::work::{Picked, Sel, Work, vec};
 use crate::worker::Shown;
-use app_doc::pic::{Coat, Ground, Light, Pic, Size, Skin, Spot, Tint};
+use app_doc::pic::{Coat, Light, Pic, Size, Skin, Spot, Tint};
 use app_doc::reel::Eye;
 use app_doc::steps::Kind;
 use app_doc::tables::{Finish, material};
 use app_doc::{Body as Name, Face, Side};
 use app_picture::apart::Rough;
+use app_picture::looks::{KINDS, Look, nice};
 use app_picture::film::{self, Far, Turning};
 use app_picture::reel::{posed, tuned};
 use app_picture::{Activity, Bench, Picture, Progress, Render, Set, Settings, Stand, Stuff, Thing, View, ViewOptions};
@@ -28,6 +29,16 @@ use std::time::Duration;
 /// Names of the two sheets with small pictures.
 pub const BALLS: u64 = u64::MAX - 7;
 pub const SMALL: u64 = u64::MAX - 8;
+/// All small pictures: every ready look, the views, and the views kept by hand. They fill several sheets, called `SMALL`, `SMALL - 1` and so on.
+pub const VIEW_CELLS: usize = 60;
+/// The one that shows how everything looks in the chosen surface.
+pub const ALL_CELL: usize = VIEW_CELLS + VIEWS.len() + KEPT;
+const CELLS: usize = ALL_CELL + 1;
+/// How many lie on one sheet, and where one lies.
+const ON_SHEET: usize = ROW * (PIC.1 / CELL.1);
+pub fn sheet_of(i: usize) -> u64 { SMALL - (i / ON_SHEET) as u64 }
+/// The small picture of a look: its category, and which one in it.
+pub fn look_cell(kind: usize, i: usize) -> usize { KINDS[..kind].iter().map(|k| k.looks.len()).sum::<usize>() + i }
 /// How large a small picture is, and how many lie beside each other.
 pub const CELL: (usize, usize) = (240, 160);
 const ROW: usize = PIC.0 / CELL.0;
@@ -36,33 +47,15 @@ pub const KEPT: usize = 7;
 
 /// What the next click on the part does.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Hand { /** Puts the lamp where its light shines from this place. */ Shine, /** This place is sharp. */ Sharp }
+pub enum Hand { /** The logo that is open goes here. */ Label, /** Puts the lamp where its light shines from this place. */ Shine, /** This place is sharp. */ Sharp }
 
-/// A complete look, chosen with one click.
-pub struct Ready { pub name: &'static str, pub say: &'static str, pub coat: Option<Coat>, light: Light, ground: Ground, lens: f64, close: bool }
-const fn coat(skin: Skin) -> Option<Coat> { Some(Coat { skin, tint: Tint::Orange }) }
-pub const READY: [Ready; 5] = [
-    Ready { name: "Catalogue", say: "Blue anodised on white", coat: coat(Skin::Blue), light: Light::Box, ground: Ground::White, lens: 50.0, close: false },
-    Ready { name: "Workshop window", say: "Raw metal on grey", coat: coat(Skin::Raw), light: Light::Window, ground: Ground::Grey, lens: 50.0, close: false },
-    Ready { name: "Evening", say: "Black anodised, low sun", coat: coat(Skin::Black), light: Light::Evening, ground: Ground::Dark, lens: 50.0, close: false },
-    Ready { name: "Close up", say: "Blasted, soft behind", coat: coat(Skin::Blasted), light: Light::Box, ground: Ground::White, lens: 100.0, close: true },
-    Ready { name: "Prototype", say: "Plastic in one colour", coat: coat(Skin::Matte), light: Light::Box, ground: Ground::White, lens: 50.0, close: false },
-];
-impl Ready {
-    /// `size` is that of the part, half from corner to corner.
-    fn put(&self, p: &mut Pic, size: f64) { (p.coat, p.light, p.ground, p.lens, p.power, p.deep, p.sharp) = (self.coat, self.light, self.ground, self.lens, 100.0, if self.close { nice(size * 0.36) } else { 0.0 }, None); }
-    pub fn is(&self, p: &Pic) -> bool { p.coat == self.coat && p.light == self.light && p.ground == self.ground && p.lens == self.lens && (p.deep > 0.0) == self.close && p.power == 100.0 }
-}
 /// From where the part can be seen with one click: name, turned and tilted in degrees.
 pub const VIEWS: [(&str, f64, f64); 4] = [("Three quarter", -58.0, 30.0), ("Low", -52.0, 7.0), ("From above", -90.0, 90.0), ("From the back", 122.0, 30.0)];
 
-/// A number that is easy to read.
 /// Seconds for one picture of a file: `light` as fast as on the screen, `clean` for its noise. `spared`: empty places get less
 /// work. Measured with one part: a processor of 16 threads, and an RTX 3050 for laptops, which does more at a time when it
 /// need not show each pass, but takes a while for each picture.
 fn thought(light: f64, clean: f64, spared: bool, card: bool) -> f64 { let light = if spared { light * 0.3 } else { light }; clean + if card { 2.0 + light * 0.5 } else { light } }
-
-fn nice(v: f64) -> f64 { if v < 10.0 { v.round().max(1.0) } else { (v / 5.0).round() * 5.0 } }
 
 /// How fast the renderer is now. Not since the start: then a graphics card was still being made ready.
 #[derive(Default)]
@@ -99,7 +92,7 @@ pub struct Page {
     seen: Option<(u64, u32, bool, (bool, bool), u64)>,
     pub photo: Option<Photo>, pub fresh: bool,
     pub progress: Option<Progress>, pub speed: Speed,
-    pub paused: bool, pub hand: Option<Hand>, /** The surface goes on the whole body, not on the face. */ pub whole: bool,
+    pub paused: bool, pub hand: Option<Hand>, /** The lamp put by hand that the panel is about. */ pub lamp: usize, /** The logo that the panel is about. */ pub label: Option<usize>, /** The surface goes on the whole body, not on the face. */ pub whole: bool,
     pub why: Option<String>,
     /// The chapter of the guide that stands on the left.
     pub guide: Option<usize>,
@@ -109,7 +102,7 @@ pub struct Page {
     pub reel: crate::reel::Stands, /** Where the bodies stood in the picture that was told last. */ posed: Vec<(Transform, bool)>,
     /// The balls and the small pictures are not with the graphics card.
     pub sheets: Vec<(u64, Vec<u8>)>,
-    small: Vec<u8>, /** What they show, and whether they are more than a first rough one. */ cells: Vec<Option<(u64, bool)>>, /** The one that is being made. */ at_work: Option<usize>, few: bool,
+    small: Vec<Vec<u8>>, /** The category of ready looks that is open. */ pub kind: Option<usize>, /** What they show, and whether they are more than a first rough one. */ cells: Vec<Option<(u64, bool)>>, /** The one that is being made. */ at_work: Option<usize>, few: bool,
     /** Keeps the renderer ready from one small picture to the next. */ bench: Bench,
     /// Counts what the large picture was told: a small one that is being made then makes room for it, and comes again later.
     turns: Arc<AtomicU64>,
@@ -134,16 +127,33 @@ impl Saving {
 }
 
 /// A body that can stand in a picture.
-pub struct Model<'a> { pub shown: &'a Shown, pub name: Name, pub place: Transform, pub hide: bool, pub stuff: Stuff }
+pub struct Model<'a> { pub shown: &'a Shown, pub name: Name, pub place: Transform, pub hide: bool, pub stuff: Stuff, /** See [`Thing::own`]. */ pub own: bool }
+/// What a surface goes on.
+pub enum Goes { Face(Face), Body(Name, Face), These(Vec<Name>), /** Nothing is picked. */ All }
+impl Goes {
+    fn put(&self, p: &mut Pic, c: Option<Coat>) {
+        let on = |p: &mut Pic, b: Name| match c { Some(c) => { p.bodies.insert(b, c); } None => { p.bodies.remove(&b); } };
+        match self {
+            Goes::Face(f) => { p.faces.remove(f); if let Some(c) = c { p.faces.insert(*f, c); } }
+            Goes::Body(b, f) => { p.faces.retain(|k, _| k.step != b.step || k != f); on(p, *b); }
+            Goes::These(l) => for b in l { on(p, *b); },
+            Goes::All => p.coat = c,
+        }
+    }
+}
 impl Work {
     /// Everything solid that is open: the bodies of a part, or all of them in an assembly.
     pub fn models(&self) -> Vec<Model<'_>> {
         if self.asm.is_some() { return self.models_asm(); }
-        self.shown.iter().enumerate().map(|(i, s)| Model { shown: s, name: s.solid.id, place: self.scene.items.get(i).map_or(Transform::IDENTITY, |q| q.place), hide: self.part.look(s.solid.id).hide, stuff: stuff(self, s.solid.id) }).collect()
+        self.shown.iter().enumerate().map(|(i, s)| Model { shown: s, name: s.solid.id, place: self.scene.items.get(i).map_or(Transform::IDENTITY, |q| q.place), hide: self.part.look(s.solid.id).hide, stuff: stuff(self, s.solid.id), own: own(self, s.solid.id) }).collect()
     }
 }
 /// What a body is made of in a picture, as long as nothing else is chosen.
 pub fn stuff(w: &Work, b: Name) -> Stuff { made_of(w.part.look(b).rgb(), w.part.material_of(b)) }
+/// Whether a body has a colour or a material of its own. With one body alone the material says nothing: it is that of everything.
+pub fn own(w: &Work, b: Name) -> bool { w.part.look(b).rgb().is_some() || w.shown.len() > 1 && (!w.part.look(b).material.is_empty() || w.part.circuit(b).is_some() || chosen(&w.part.material)) }
+/// Not what every new part is made of.
+pub fn chosen(material: &str) -> bool { material != app_doc::Part::default().material }
 pub fn made_of(color: Option<[u8; 3]>, kind: &str) -> Stuff {
     if let Some(c) = color { return Stuff::Paint(c.map(|v| f32::from(v) / 255.0)); }
     let c = |skin, tint| Stuff::Coat(Coat { skin, tint });
@@ -196,7 +206,13 @@ fn balls() -> Option<Vec<u8>> {
 }
 /// Which piece of the sheet shows this surface.
 pub fn ball(c: Coat) -> Rect { let i = app_picture::skin::ball(c); rect((i % 12 * 80) as f32, (i / 12 * 80) as f32, 80.0, 80.0) }
-pub fn cell(i: usize) -> Rect { rect((i % ROW * CELL.0) as f32, (i / ROW * CELL.1) as f32, CELL.0 as f32, CELL.1 as f32) }
+pub fn cell(i: usize) -> Rect { let i = i % ON_SHEET; rect((i % ROW * CELL.0) as f32, (i / ROW * CELL.1) as f32, CELL.0 as f32, CELL.1 as f32) }
+
+/// A ready look: its surface goes on what is picked, its light and ground are for all.
+fn dress(r: &Look, goes: &Goes, p: &mut Pic, size: f64, yaw: f64) {
+    match goes { Goes::All => r.put(p, size, yaw), _ => { if r.coat.is_some() { goes.put(p, r.coat); } r.scene(p, size, yaw); } }
+}
+fn replaced(p: &mut Pic) { p.keep = false; p.bodies.clear(); p.faces.clear(); }
 
 impl App {
     /// The page, if it is open for the part that shows.
@@ -213,6 +229,7 @@ impl App {
         self.asm_settle();
         self.show_table(false);
         self.close_picture();
+        self.close_trial();
         let t = self.t;
         let Some(w) = self.work_mut() else { return };
         if w.models().iter().all(|m| m.hide) { self.tell("There is nothing solid to take a picture of yet", None); return; }
@@ -224,8 +241,8 @@ impl App {
         let was = (w.flight_end(), w.own_view);
         (w.flight, w.own_view) = (None, false);
         let page = Page {
-            work: w.id, was, auto: was.0, whole_part: false, shape: (0.0, 0.0), set: Set::default(), things: vec![], of: vec![], size: 1.0, points: vec![], view: None, told: None, no: 0, seen: None, photo: None, fresh: false, progress: None, bench: Bench::default(), speed: Speed::default(), paused: false, hand: None, whole: false, why: None, guide: None, script: false, eye: None, reel: Default::default(), posed: vec![],
-            sheets: balls().map(|b| (BALLS, b)).into_iter().collect(), small: vec![0; PIC.0 * PIC.1 * 4], cells: vec![None; READY.len() + VIEWS.len() + KEPT], at_work: None, few: false, turns: Arc::default(),
+            work: w.id, was, auto: was.0, whole_part: false, shape: (0.0, 0.0), set: Set::default(), things: vec![], of: vec![], size: 1.0, points: vec![], view: None, told: None, no: 0, seen: None, photo: None, fresh: false, progress: None, bench: Bench::default(), speed: Speed::default(), paused: false, hand: None, lamp: 0, label: None, whole: false, why: None, guide: None, script: false, eye: None, reel: Default::default(), posed: vec![],
+            sheets: balls().map(|b| (BALLS, b)).into_iter().collect(), small: vec![vec![]; CELLS.div_ceil(ON_SHEET)], kind: None, cells: vec![None; CELLS], at_work: None, few: false, turns: Arc::default(),
         };
         self.page = Some(page);
         self.pic_card();
@@ -284,29 +301,66 @@ impl App {
     pub fn pic_set(&mut self, f: impl FnOnce(&mut Pic)) { self.pic_change(f); self.settle(); }
     pub fn pic_ready(&mut self, i: usize) {
         let Some(size) = self.page().map(|p| p.size) else { return };
-        let r = &READY[i];
-        self.pic_set(|p| r.put(p, size));
+        let Some((_, _, r)) = Look::all().nth(i) else { return };
+        // the lamps stand around the part as somebody sees it now
+        let yaw = self.work().map_or(Look::YAW, |w| w.flight_end().yaw.to_degrees());
+        let goes = self.pic_goes();
+        self.pic_set(|p| dress(r, &goes, p, size, yaw));
         if r.close { self.pic_close_up(); }
+        let n = self.pic_keepers();
+        if r.coat.is_some() && n > 0 && matches!(goes, Goes::All) { self.tell_done(&format!("{} own colour", crate::kit::count(n, "body keeps its", "bodies keep their"))); }
+    }
+    pub fn pic_kind_open(&mut self, k: Option<usize>) { if let Some(p) = &mut self.page { p.kind = k; } self.dirty = true; }
+    /// From the search: the page opens, with the look on it and its category beside.
+    pub fn pic_look_named(&mut self, kind: usize, i: usize) {
+        self.open_picture();
+        if self.page().is_none() { return; }
+        self.left = true;
+        self.pic_kind_open(Some(kind));
+        self.pic_ready(look_cell(kind, i));
+        self.sized();
     }
     /// The surface of what is picked, or of everything.
     pub fn pic_coat(&mut self, c: Option<Coat>) {
-        let Some(p) = self.page() else { return };
-        let whole = p.whole;
+        if self.page().is_none() { return; }
+        let goes = self.pic_goes();
+        // one body alone is the whole design; among several each keeps what is its own, until somebody replaces all
+        let several = self.pic_several();
+        self.pic_set(|p| {
+            if matches!(goes, Goes::All) { p.keep = c.is_some() && if p.coat.is_none() { several } else { p.keep }; }
+            goes.put(p, c);
+        });
+    }
+    /// What a surface goes on: what is picked, or everything.
+    fn pic_goes(&self) -> Goes {
         match self.pic_face() {
-            Some((f, b)) if whole => self.pic_set(|p| { p.faces.retain(|k, _| k.step != b.step || *k != f); match c { Some(c) => { p.bodies.insert(b, c); } None => { p.bodies.remove(&b); } } }),
-            Some((f, _)) => self.pic_set(|p| match c { Some(c) => { p.faces.remove(&f); p.faces.insert(f, c); } None => { p.faces.remove(&f); } }),
-            None => if !self.pic_these_on(c) { self.pic_set(|p| p.coat = c); },
+            Some((f, b)) if self.page().is_some_and(|p| p.whole) => Goes::Body(b, f),
+            Some((f, _)) => Goes::Face(f),
+            None => self.pic_these().map_or(Goes::All, Goes::These),
         }
     }
+    fn pic_several(&self) -> bool { self.page().is_some_and(|p| p.things.iter().filter(|t| t.name.is_some()).count() > 1) }
+    fn pic_own(&self, b: &Name) -> bool { self.page().is_some_and(|p| p.things.iter().any(|t| t.name == Some(*b) && t.own)) }
+    /// Bodies that could take the surface of everything and have one of their own. A circuit board never takes it.
+    fn pic_owners(&self) -> usize { self.page().map_or(0, |p| p.things.iter().filter(|t| t.name.is_some() && t.own && !matches!(t.stuff, Stuff::Plain(..))).count()) }
+    /// How many of them keep it.
+    pub fn pic_keepers(&self) -> usize { if self.pic().is_some_and(|p| p.keep && p.coat.is_some()) { self.pic_owners() } else { 0 } }
+    /// Something does not have the surface of everything.
+    pub fn pic_mixed(&self) -> bool { self.pic().is_some_and(|p| p.coat.is_some() && (!p.bodies.is_empty() || !p.faces.is_empty())) || self.pic_keepers() > 0 }
+    /// Own colours lie under the surface of everything.
+    pub fn pic_covers(&self) -> bool { self.pic().is_some_and(|p| p.coat.is_some() && !p.keep) && self.pic_owners() > 0 }
+    /// The chosen surface on everything, whatever it had.
+    pub fn pic_replace(&mut self) { self.pic_set(replaced); self.tell_done("All colours are replaced"); }
+    pub fn pic_give_back(&mut self) { self.pic_set(|p| p.keep = true); }
     /// The face that is picked, and its body.
     pub fn pic_face(&self) -> Option<(Face, Name)> { let w = self.work()?; let Sel::Face(f) = w.one()?.what else { return None }; Some((f, w.shown.get(w.find_face(&f)?.0)?.solid.id)) }
     /// What the picked face has on now, or everything if none is picked.
     pub fn pic_coat_now(&self) -> Option<Coat> {
         let p = self.pic()?;
         match self.pic_face() {
-            Some((_, b)) if self.page()?.whole => p.bodies.get(&b).copied().or(p.coat),
-            Some((f, b)) => p.faces.get(&f).copied().or_else(|| p.bodies.get(&b).copied()).or(p.coat),
-            None => self.pic_these().and_then(|l| p.bodies.get(l.first()?).copied()).or(p.coat),
+            Some((_, b)) if self.page()?.whole => p.on(&b, self.pic_own(&b)),
+            Some((f, b)) => p.faces.get(&f).copied().or_else(|| p.on(&b, self.pic_own(&b))),
+            None => match self.pic_these() { Some(l) => l.first().and_then(|b| p.on(b, self.pic_own(b))), None => p.coat },
         }
     }
 
@@ -382,21 +436,81 @@ impl App {
     fn pic_place(&mut self, at: Pt) -> bool {
         let Some(hand) = self.page().and_then(|p| p.hand) else { return false };
         let Some(w) = self.work() else { return false };
-        let Some(u) = w.under(at, false, false) else { return false };
+        let Some(u) = w.pic_spot(at) else { return false };
         let (e, size) = (w.eye(), self.page().map_or(1.0, |p| p.size));
         match hand {
             Hand::Sharp => self.pic_change(|p| { p.sharp = Some([u.at.x, u.at.y, u.at.z].map(app_doc::sums::round4)); if p.deep <= 0.0 { p.deep = nice(size * 0.36); } }),
+            Hand::Label => {
+                let (Some(n), Some(i)) = (u.n, self.pic_label()) else { return false };
+                // a logo goes where its body goes, so its place is said as the body has it
+                let (back, body) = (u.place.inverse(), u.body);
+                let (n, p, up) = (back.direction(n), back.point(u.at), back.direction(e.y));
+                let r = app_doc::sums::round4;
+                let front = [r(n.x), r(n.y), r(n.z)];
+                let at = Some([r(p.x), r(p.y), r(p.z)]);
+                // on a level face it is read from where one looks now, by quarters
+                let turn = if n.z.abs() < 0.9 { 0.0 } else { let [x, y, _] = app_picture::label::axes(front, 0.0); let u = up; ((-u.dot(x)).atan2(u.dot(y)).to_degrees() / 90.0).round() * 90.0 + 0.0 };
+                self.pic_change(|p| if let Some(l) = p.labels.get_mut(i) { if l.body != body || l.at.is_none() || l.front != front { l.turn = turn; } (l.body, l.at, l.front) = (body, at, front); });
+            }
             Hand::Shine => {
-                let Some(n) = u.face.and_then(|f| w.skin_at(u.body, f, u.at)) else { return false };
+                let Some(n) = u.n else { return false };
                 let see = (e.at - u.at).normalized().unwrap_or(e.z);
                 let l = n * (2.0 * n.dot(see)) - see;
                 if l.z < 0.06 { self.tell("The lamp would be below the ground. Click a place that looks further up.", None); return false; }
                 let (turn, up) = (l.y.atan2(l.x).to_degrees().round(), l.z.clamp(-1.0, 1.0).asin().to_degrees().round().clamp(4.0, 89.0));
-                self.pic_change(|p| (p.light, p.turn, p.up) = (Light::Own, turn, up));
+                let i = self.pic_lamp();
+                self.pic_change(|p| { p.light = Light::Own; p.alter_lamp(i, |l| (l.turn, l.up) = (turn, up)); });
             }
         }
         true
     }
+    /// The logo that is open.
+    pub fn pic_label(&self) -> Option<usize> { let n = self.pic()?.labels.len(); self.page()?.label.filter(|i| *i < n) }
+    pub fn pic_label_open(&mut self, i: Option<usize>) { if let Some(p) = &mut self.page { p.label = i; if p.hand == Some(Hand::Label) { p.hand = None; } } self.dirty = true; }
+    pub fn pic_label_dialog(&mut self) { crate::dialog::photo(self, |a, p| a.pic_label_new(p)); }
+    /// A picture becomes a logo on the side that one looks at. The next click on the part says where it belongs.
+    pub fn pic_label_new(&mut self, from: PathBuf) {
+        let Some(id) = self.page().map(|p| p.work) else { return };
+        self.worker.later(move |_| {
+            let r = app_picture::label::read(&from);
+            move |a: &mut App| match r {
+                Ok(art) => {
+                    if a.page().is_none_or(|p| p.work != id) { return; }
+                    // on the part that is picked, or on the first
+                    let one = a.pic_these().and_then(|l| l.first().copied());
+                    let Some((z, body, size)) = a.work().map(|w| w.eye().z).zip(a.page()).and_then(|(z, p)| {
+                        let t = p.things.iter().filter(|t| !t.hide && t.name.is_some()).min_by_key(|t| t.name != one)?;
+                        Some((t.place.inverse().direction(z), t.name?, p.size))
+                    }) else { return };
+                    let v = [z.x, z.y, z.z];
+                    let k = (0..3).fold(0, |a, i| if v[i].abs() > v[a].abs() + 0.05 { i } else { a });
+                    let mut front = [0.0; 3];
+                    front[k] = v[k].signum();
+                    a.pic_set(|p| p.labels.push(app_doc::pic::Label { wide: nice(size * 0.3), art: Arc::new(art), body, front, ..Default::default() }));
+                    let n = a.pic().map_or(0, |p| p.labels.len());
+                    if let Some(p) = &mut a.page { (p.label, p.hand) = (n.checked_sub(1), Some(Hand::Label)); }
+                    a.tell("Click the place on the part where it belongs, or drag it there", None);
+                }
+                Err(e) => a.tell(&format!("This picture cannot be used: {e}"), None),
+            }
+        });
+    }
+    pub fn pic_label_set(&mut self, f: impl FnOnce(&mut app_doc::pic::Label)) { if let Some(i) = self.pic_label() { self.pic_set(|p| f(&mut p.labels[i])); } }
+    pub fn pic_label_drop(&mut self) { if let Some(i) = self.pic_label() { self.pic_set(|p| { p.labels.remove(i); }); self.pic_label_open(None); } }
+    /// The lamp put by hand that is chosen. Any other light has only the first.
+    pub fn pic_lamp(&self) -> usize { self.page().zip(self.pic()).filter(|(_, p)| p.light == Light::Own).map_or(0, |(g, p)| g.lamp.min(p.lamps.len())) }
+    pub fn pic_lamp_new(&mut self) {
+        let i = self.pic_lamp();
+        // the new one comes from the other side
+        self.pic_set(|p| { let l = p.lamp(i); p.lamps.push(app_doc::pic::Lamp { turn: (l.turn + 330.0).rem_euclid(360.0) - 180.0, up: 30.0, power: 60.0, ..Default::default() }); });
+        if let Some(n) = self.pic().map(|p| p.lamps.len()) && let Some(p) = &mut self.page { p.lamp = n; }
+    }
+    pub fn pic_lamp_drop(&mut self) {
+        let Some(k) = self.pic_lamp().checked_sub(1) else { return };
+        self.pic_set(|p| { p.lamps.remove(k); });
+        if let Some(p) = &mut self.page { p.lamp = k; }
+    }
+    pub fn pic_lamps(&mut self, setup: usize) { self.pic_set(|p| p.set_up(setup)); if let Some(p) = &mut self.page { p.lamp = 0; } }
     pub fn pic_hand(&mut self, h: Hand) { if let Some(p) = &mut self.page { p.hand = if p.hand == Some(h) { None } else { Some(h) }; } self.dirty = true; }
     pub fn pic_pause(&mut self) { if let Some(p) = &mut self.page { p.paused = !p.paused; let on = p.paused; if let Some(v) = &p.view { v.set_paused(on); } } self.dirty = true; }
 
@@ -429,21 +543,39 @@ impl App {
         let i = |value: f64, kind, min, max, name: &str| Some(Info { value, sign: "", kind, min, max, sum: None, drives: None, name: name.into() });
         match k {
             "pic power" => i(p.power, Kind::Count, 5.0, 800.0, "Brightness"),
-            "pic turn" => i(p.turn, Kind::Angle, -180.0, 180.0, "Around the part"),
-            "pic up" => i(p.up, Kind::Angle, 4.0, 89.0, "Height"),
+            "pic turn" => i(p.lamp(self.pic_lamp()).turn, Kind::Angle, -180.0, 180.0, "Around the part"),
+            "pic up" => i(p.lamp(self.pic_lamp()).up, Kind::Angle, 4.0, 89.0, "Height"),
+            "pic strong" => i(p.lamp(self.pic_lamp()).power, Kind::Count, 1.0, 1000.0, "Strength"),
             "pic lens" => i(p.lens, Kind::Count, 16.0, 300.0, "Focal length"),
             "pic deep" => i(p.deep, Kind::Length, 0.1, 10000.0, "Stays sharp"),
             "pic scene long" => i(self.reel_now()?.long(), Kind::Length, 0.5, 120.0, "Length of the scene"),
             "pic scene turn" => i(self.reel_now()?.turn, Kind::Angle, -3600.0, 3600.0, "Turns by"),
+            "pic part x" | "pic part y" | "pic part z" => { let q = self.reel_now()?.moves.get(self.reel_part()?)?; let k = usize::from(k.as_bytes()[9] - b'x'); i(q.by[k], Kind::Length, -10000.0, 10000.0, ["Along X", "Along Y", "Along Z"][k]) }
+            "pic part turn" => i(self.reel_now()?.moves.get(self.reel_part()?)?.turn, Kind::Angle, -36000.0, 36000.0, "Turns by"),
+            "pic part from" => i(self.reel_now()?.moves.get(self.reel_part()?)?.from, Kind::Length, 0.0, 120.0, "Begins after"),
+            "pic part to" => { let s = self.reel_now()?; let m = s.moves.get(self.reel_part()?)?; i(if m.to > m.from { m.to } else { s.long() }, Kind::Length, 0.1, 120.0, "Is there after") }
+            "pic loud" => i(p.loud, Kind::Count, 0.0, 100.0, "Loudness"),
+            "pic label wide" => i(p.labels.get(self.pic_label()?)?.wide, Kind::Length, 0.0, 10000.0, "Width"),
+            "pic label turn" => i(p.labels.get(self.pic_label()?)?.turn, Kind::Angle, -360.0, 360.0, "Turned by"),
             "pic w" => i(f64::from(p.w), Kind::Count, 16.0, 8192.0, "Width"),
             "pic h" => i(f64::from(p.h), Kind::Count, 16.0, 8192.0, "Height"),
             _ => None,
         }
     }
     pub fn pic_number(&mut self, k: &str, v: f64) {
+        if let Some(k) = k.strip_prefix("pic part ") {
+            let long = self.reel_now().map_or(120.0, |s| s.long());
+            self.reel_part_say(|m| {
+                if m.to <= m.from { m.to = long; }
+                match k { "turn" => m.turn = v, "from" => m.from = v.min(m.to - 0.1).max(0.0), "to" => m.to = v.min(long).max(m.from + 0.1), "x" => m.by[0] = v, "y" => m.by[1] = v, _ => m.by[2] = v }
+            });
+            return;
+        }
         if let Some(k) = k.strip_prefix("pic scene ") { self.reel_say(|s| if k == "long" { s.long = v } else { s.turn = v }); return; }
+        let (i, label) = (self.pic_lamp(), self.pic_label());
         self.pic_change(|p| match k {
-            "pic power" => p.power = v, "pic turn" => p.turn = v, "pic up" => p.up = v, "pic lens" => p.lens = v, "pic deep" => p.deep = v, "pic w" => p.w = v as u32, "pic h" => p.h = v as u32, _ => {}
+            "pic label wide" | "pic label turn" => if let Some(l) = label.and_then(|i| p.labels.get_mut(i)) { if k == "pic label wide" { l.wide = v } else { l.turn = v } },
+            "pic loud" => p.loud = v, "pic power" => p.power = v, "pic turn" => p.alter_lamp(i, |l| l.turn = v), "pic up" => p.alter_lamp(i, |l| l.up = v), "pic strong" => p.alter_lamp(i, |l| l.power = v), "pic lens" => p.lens = v, "pic deep" => p.deep = v, "pic w" => p.w = v as u32, "pic h" => p.h = v as u32, _ => {}
         });
     }
 
@@ -456,17 +588,17 @@ impl App {
         let models = w.models();
         let of: Vec<(u64, Transform, bool)> = models.iter().map(|m| (m.shown.seen.mesh.id, m.place, m.hide)).chain(boards.iter().map(|b| (b.0.id, b.1, false))).collect();
         let same = p.of == of;
-        if same && p.things.iter().zip(models.iter().filter(|m| !m.hide)).all(|(t, m)| t.stuff == m.stuff) { return; }
+        if same && p.things.iter().zip(models.iter().filter(|m| !m.hide)).all(|(t, m)| (t.stuff, t.own) == (m.stuff, m.own)) { return; }
         // what is there already is only put somewhere else; equal parts share their shape
         let mut old: HashMap<u64, Thing> = p.things.iter().map(|t| (t.id, t.clone())).collect();
         let mut things = vec![];
         for m in models.iter().filter(|m| !m.hide) {
             let (mesh, solid) = (&m.shown.seen.mesh, &m.shown.solid);
             let t = match old.get(&mesh.id) {
-                Some(t) => Thing { place: m.place, stuff: m.stuff, name: Some(m.name), ..t.clone() },
+                Some(t) => Thing { place: m.place, stuff: m.stuff, own: m.own, name: Some(m.name), ..t.clone() },
                 None => {
                     let Some(shape) = app_picture::shape(&mesh.v, &mesh.tri) else { continue };
-                    let t = Thing { id: mesh.id, shape, place: m.place, name: Some(m.name), stuff: m.stuff, faces: solid.faces.clone(), bare: Arc::new(bare(m.shown)), rough: Arc::new(Rough::of(&mesh.v, &mesh.tri)), hide: false };
+                    let t = Thing { id: mesh.id, shape, place: m.place, name: Some(m.name), stuff: m.stuff, own: m.own, faces: solid.faces.clone(), bare: Arc::new(bare(m.shown)), rough: Arc::new(Rough::of(&mesh.v, &mesh.tri)), hide: false };
                     old.insert(mesh.id, t.clone());
                     t
                 }
@@ -476,7 +608,7 @@ impl App {
         for (m, place, q, name) in &boards {
             let stuff = Stuff::Plain(q.color, q.metal, q.rough);
             if let Some(t) = old.get(&m.id) { things.push(Thing { place: *place, stuff, name: *name, ..t.clone() }); continue; }
-            if let Some(shape) = app_picture::shape(&m.v, &m.tri) { things.push(Thing { id: m.id, shape, place: *place, name: *name, stuff, faces: Arc::default(), bare: Arc::default(), rough: Arc::new(Rough::of(&m.v, &m.tri)), hide: false }); }
+            if let Some(shape) = app_picture::shape(&m.v, &m.tri) { things.push(Thing { id: m.id, shape, place: *place, name: *name, stuff, own: true, faces: Arc::default(), bare: Arc::default(), rough: Arc::new(Rough::of(&m.v, &m.tri)), hide: false }); }
         }
         let mut points = vec![];
         let each = 12_000 * models.len().min(4) / models.len().max(1);
@@ -531,6 +663,7 @@ impl App {
         let film = p.reel.frame.clone().filter(|_| pic.film > 0);
         // the light goes round and it is sharp where the film says, unless somebody looks around
         let (pic, turn) = match &film { Some(f) if p.reel.on => (tuned(&film::on_paper(&pic), f), f.turn), Some(_) => (film::on_paper(&pic), 0.0), None => (pic, 0.0) };
+        let floor = film.as_ref().and_then(|f| f.floor);
         let look = app_picture::studio::look(&pic);
         let clean = if pic.clean { 1.0 } else { 0.0 };
         if p.view.is_none() && p.why.is_none() {
@@ -542,8 +675,8 @@ impl App {
         if old.is_none_or(|o| o.0.clean != pic.clean) && let Err(e) = v.set_clean(clean) { p.why = Some(e.to_string()); }
         let new = (pic, st, size);
         let places = film.as_ref().map_or(vec![], |f| f.places.clone());
-        if p.told.as_ref() != Some(&new) || p.posed != places || p.set.turn != turn {
-            p.set.turn = turn;
+        if p.told.as_ref() != Some(&new) || p.posed != places || p.set.turn != turn || p.set.floor != floor {
+            (p.set.turn, p.set.floor) = (turn, floor);
             let parts = film.as_ref().map(|f| posed(&p.things, f));
             p.posed = places;
             match p.set.update(parts.as_ref().unwrap_or(&p.things), &new.0, st).and_then(|s| v.show(s, size.0, size.1)) { Ok(n) => { p.no = n; p.why = None; } Err(e) => p.why = Some(e.to_string()) }
@@ -560,9 +693,9 @@ impl App {
             let said = film.as_ref().filter(|_| p.reel.on).map_or(0, |f| ((f.said.clear * 200.0) as u64) << 32 | ((f.said.rise * 200.0) as u64) << 16 | (f.there * 200.0) as u64 | (f.scene as u64) << 48);
             let key = (q.scene(), q.samples(), q.cleaned() > 0.0, kind, q.srgb().as_ptr() as u64 ^ said.rotate_left(7));
             if p.seen != Some(key) {
-                let ground = shown.ground;
+                let over = shown.clone();
                 let mut photo = Photo { w: q.width() as u32, h: q.height() as u32, px: Arc::new(soaked(&q, shown)) };
-                if film.is_some() { App::reel_over(p, &mut photo, ground); }
+                if film.is_some() { App::reel_over(p, &mut photo, &over); }
                 p.photo = Some(photo);
                 (p.seen, p.fresh) = (Some(key), true);
                 self.dirty = true;
@@ -577,19 +710,25 @@ impl App {
 
     // ---- small pictures ----
     /// What a small picture shows, and a number that changes with it.
-    fn pic_cell(&self, i: usize) -> Option<(Pic, Cam, u64)> {
+    pub fn pic_cell(&self, i: usize) -> Option<(Pic, Cam, u64)> {
         use std::hash::{Hash, Hasher};
         let (p, pic) = (self.page()?, self.pic()?);
         let aspect = CELL.0 as f64 / CELL.1 as f64;
-        let mut q = Pic { coat: pic.coat, bodies: pic.bodies.clone(), faces: pic.faces.clone(), bare: pic.bare, ..Pic::default() };
+        let mut q = Pic { coat: pic.coat, keep: pic.keep, bodies: pic.bodies.clone(), faces: pic.faces.clone(), labels: pic.labels.clone(), bare: pic.bare, ..Pic::default() };
         let view = |(_, yaw, pitch): (&str, f64, f64)| framed(&p.points, yaw.to_radians(), pitch.to_radians(), 50.0, aspect);
-        let c = if let Some(r) = READY.get(i) {
-            r.put(&mut q, p.size);
+        let c = if i == ALL_CELL {
+            if !self.pic_mixed() { return None; }
+            replaced(&mut q);
+            view(VIEWS[0])
+        } else if let Some((k, n, r)) = Look::all().nth(i) {
+            // only what one sees: a picture of each category, or those of the open one
+            if p.kind.map_or(n > 0, |o| o != k) { return None; }
+            dress(r, &self.pic_goes(), &mut q, p.size, VIEWS[0].1);
             if r.close { let mut c = framed(&p.points, -46f64.to_radians(), 24f64.to_radians(), r.lens, aspect); c.h *= 0.52; c } else { view(VIEWS[0]) }
-        } else if let Some(v) = VIEWS.get(i - READY.len()) { view(*v) } else { cam(pic.kept.get(i - READY.len() - VIEWS.len())?, pic.lens) };
+        } else { let i = i.checked_sub(VIEW_CELLS)?; if let Some(v) = VIEWS.get(i) { view(*v) } else { cam(pic.kept.get(i - VIEWS.len())?, pic.lens) } };
         let mut h = std::hash::DefaultHasher::new();
         format!("{q:?} {c:?}").hash(&mut h);
-        for t in &p.things { (t.id, format!("{:?}", t.stuff)).hash(&mut h); }
+        for t in &p.things { (t.id, format!("{:?} {}", t.stuff, t.own)).hash(&mut h); }
         Some((q, c, h.finish()))
     }
     /// This small picture shows what it should, with all its light.
@@ -633,17 +772,20 @@ impl App {
                 if again { return; }
                 p.cells[i] = Some((key, fine));
                 if let Ok(px) = px {
-                    let (x, y) = (i % ROW * CELL.0, i / ROW * CELL.1);
-                    for r in 0..CELL.1 { p.small[((y + r) * PIC.0 + x) * 4..][..CELL.0 * 4].copy_from_slice(&px[r * CELL.0 * 4..][..CELL.0 * 4]); }
-                    p.sheets.retain(|s| s.0 != SMALL);
-                    p.sheets.push((SMALL, p.small.clone()));
+                    let at = i % ON_SHEET;
+                    let (x, y) = (at % ROW * CELL.0, at / ROW * CELL.1);
+                    let (small, sheet) = (&mut p.small[i / ON_SHEET], sheet_of(i));
+                    if small.is_empty() { small.resize(PIC.0 * PIC.1 * 4, 0); }
+                    for r in 0..CELL.1 { small[((y + r) * PIC.0 + x) * 4..][..CELL.0 * 4].copy_from_slice(&px[r * CELL.0 * 4..][..CELL.0 * 4]); }
+                    p.sheets.retain(|s| s.0 != sheet);
+                    p.sheets.push((sheet, small.clone()));
                 }
                 a.dirty = true;
             }
         });
     }
     /// Another graphics card has nothing of it yet.
-    pub fn pic_again(&mut self) { if let Some(p) = &mut self.page { p.sheets = balls().map(|b| (BALLS, b)).into_iter().chain([(SMALL, p.small.clone())]).collect(); p.fresh = true; } }
+    pub fn pic_again(&mut self) { if let Some(p) = &mut self.page { p.sheets = balls().map(|b| (BALLS, b)).into_iter().chain(p.small.iter().enumerate().filter(|s| !s.1.is_empty()).map(|(i, s)| (SMALL - i as u64, s.clone()))).collect(); p.fresh = true; } }
 
     // ---- a file ----
     /// A photo becomes the light: chosen, or dropped on the window.
@@ -659,6 +801,19 @@ impl App {
         });
     }
     pub fn pic_photo_dialog(&mut self) { crate::dialog::photo(self, |a, p| a.pic_photo(p)); }
+    /// An MP3 goes under the video: chosen, or dropped on the window.
+    pub fn pic_music(&mut self, from: PathBuf) {
+        let Some(id) = self.page().filter(|_| self.pic().is_some_and(|p| p.film > 0)).map(|p| p.work) else { self.tell("Music belongs to a video: open Picture and choose Video first, then drop it there", None); return };
+        self.worker.later(move |_| {
+            let r = app_picture::sound::read(&from);
+            move |a: &mut App| match r {
+                Ok(s) if a.page().is_some_and(|p| p.work == id) => a.pic_set(|p| p.music = Some(Arc::new(s))),
+                Ok(_) => {}
+                Err(e) => a.tell(&format!("This music cannot be used: {e}"), None),
+            }
+        });
+    }
+    pub fn pic_music_dialog(&mut self) { crate::dialog::music(self, |a, p| a.pic_music(p)); }
     /// What pictures of one kind have in common that says how long they take.
     fn pic_kind(pic: &Pic) -> String { format!("{} {} {}", if matches!(app_picture::card_state(), app_picture::CardState::Ready(_)) { "card" } else { "processor" }, if pic.film > 0 { "film" } else { "picture" }, pic.samples) }
     /// Seconds that the file will take: from how fast the picture on the screen gets better, and from how it went the last time.
@@ -773,26 +928,42 @@ fn frame_in(r: Rect, (w, h): (u32, u32)) -> Rect {
 /// How long something takes, as people say it.
 pub fn lasts(d: Duration) -> String { let s = d.as_secs_f64(); if s < 1.5 { "1 s".into() } else if s < 90.0 { format!("{} s", s.round()) } else if s < 5400.0 { format!("{} min", (s / 60.0).round()) } else { format!("{} h", (s / 360.0).round() / 10.0) } }
 
+/// A place on a body that is seen, and which way its skin looks there.
+struct Place { at: Vec3, n: Option<Vec3>, body: Name, /** Where the body stands. */ place: Transform }
+
 impl Work {
-    /// Which way the skin of the part looks at a place on a face: outwards.
-    fn skin_at(&self, body: usize, face: usize, p: Vec3) -> Option<Vec3> {
-        let m = &self.shown.get(body)?.seen.mesh;
-        let v = |i: u32| { let c = m.v[i as usize]; (Vec3::new(f64::from(c[0]), f64::from(c[1]), f64::from(c[2])), Vec3::new(f64::from(c[3]), f64::from(c[4]), f64::from(c[5]))) };
-        let mut best = (f64::MAX, None);
-        for t in m.tri.iter().filter(|t| m.v[t[0] as usize][6].to_bits() as usize == face) {
-            let [a, b, c] = t.map(v);
-            let n = (b.0 - a.0).cross(c.0 - a.0);
-            let l = n.dot(n);
-            if l < 1e-18 { continue; }
-            // the shares of the three corners, held inside the triangle
-            let s = [(b.0 - p).cross(c.0 - p).dot(n) / l, (c.0 - p).cross(a.0 - p).dot(n) / l, (a.0 - p).cross(b.0 - p).dot(n) / l].map(|v| v.clamp(0.0, 1.0));
-            let sum = s[0] + s[1] + s[2];
-            let q = (a.0 * s[0] + b.0 * s[1] + c.0 * s[2]) * (1.0 / sum);
-            let d = q.dist(p);
-            if d < best.0 { best = (d, (a.1 * s[0] + b.1 * s[1] + c.1 * s[2]).normalized()); }
+    /// What of a part or an assembly is under a place of the window.
+    fn pic_spot(&self, p: Pt) -> Option<Place> {
+        if self.asm.is_none() {
+            let u = self.under(p, false, false)?;
+            let s = self.shown.get(u.body)?;
+            return Some(Place { at: u.at, n: u.face.and_then(|f| skin_at(s, f, u.at)), body: s.solid.id, place: Transform::IDENTITY });
         }
-        best.1
+        let (x, y) = self.local(p);
+        let f = self.scene.face(&self.eye(), x, y)?;
+        let m = self.models().into_iter().nth(f.item)?;
+        let back = m.place.inverse();
+        Some(Place { at: f.p, n: skin_at(m.shown, f.face as usize, back.point(f.p)).map(|n| m.place.direction(n)), body: m.name, place: m.place })
     }
+}
+/// Which way the skin of a body looks at a place on a face: outwards.
+fn skin_at(shown: &Shown, face: usize, p: Vec3) -> Option<Vec3> {
+    let m = &shown.seen.mesh;
+    let v = |i: u32| { let c = m.v[i as usize]; (Vec3::new(f64::from(c[0]), f64::from(c[1]), f64::from(c[2])), Vec3::new(f64::from(c[3]), f64::from(c[4]), f64::from(c[5]))) };
+    let mut best = (f64::MAX, None);
+    for t in m.tri.iter().filter(|t| m.v[t[0] as usize][6].to_bits() as usize == face) {
+        let [a, b, c] = t.map(v);
+        let n = (b.0 - a.0).cross(c.0 - a.0);
+        let l = n.dot(n);
+        if l < 1e-18 { continue; }
+        // the shares of the three corners, held inside the triangle
+        let s = [(b.0 - p).cross(c.0 - p).dot(n) / l, (c.0 - p).cross(a.0 - p).dot(n) / l, (a.0 - p).cross(b.0 - p).dot(n) / l].map(|v| v.clamp(0.0, 1.0));
+        let sum = s[0] + s[1] + s[2];
+        let q = (a.0 * s[0] + b.0 * s[1] + c.0 * s[2]) * (1.0 / sum);
+        let d = q.dist(p);
+        if d < best.0 { best = (d, (a.1 * s[0] + b.1 * s[1] + c.1 * s[2]).normalized()); }
+    }
+    best.1
 }
 
 

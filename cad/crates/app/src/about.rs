@@ -52,7 +52,7 @@ pub fn main_size(w: &Work, k: &Sketch) -> Option<ConId> {
 }
 
 /// The sketch a step pulls its shape from.
-pub fn sketch_of(d: &Does) -> Option<u32> { match d { Does::Extrude(e) => Some(e.of), Does::Revolve(e) => Some(e.of), Does::Sweep(e) => Some(e.of), Does::Loft(l) => l.through.first().copied(), _ => None } }
+pub fn sketch_of(d: &Does) -> Option<u32> { match d { Does::Extrude(e) => Some(e.of), Does::Revolve(e) => Some(e.of), Does::Sweep(e) => Some(e.of), Does::Project(e) => Some(e.of), Does::Loft(l) => l.through.first().copied(), _ => None } }
 
 pub fn drive(w: &Work, f: &Face) -> Option<Drive> {
     let s = w.part.step(f.step)?;
@@ -74,6 +74,7 @@ pub fn drive(w: &Work, f: &Face) -> Option<Drive> {
         (Does::Hole(h), Side::SeatFloor) if h.fit == Fit::Plain && h.head == Head::Sunk => own("deep", -1.0),
         (Does::Hole(h), Side::Tip) if h.h.is_some() => own("h", 0.0),
         (Does::Letters(_), Side::End(_)) => own("h", deep),
+        (Does::Project(_), _) if f.copy != 0 => own("h", deep),
         (Does::Round(_) | Does::Chamfer(_), _) => own("r", 0.0),
         (Does::Shell(_), Side::Inside(_)) => own("t", 1.0),
         (Does::Draft(_), _) => own("angle", 0.0),
@@ -124,6 +125,7 @@ pub fn face_name(w: &Work, f: &Face) -> String {
         (Does::Case(c), q) => case_face(c, f.copy, q).unwrap_or_else(|| round(hollow)),
         (Does::Round(_), _) => "Round".into(), (Does::Chamfer(_), _) => "Chamfer".into(),
         (Does::Letters(_), Side::End(_)) => if cut { "Floor of a letter" } else { "Top of a letter" }.into(), (Does::Letters(_), _) => "Side of a letter".into(),
+        (Does::Project(_), _) if f.copy != 0 => if cut { "Engraved floor" } else { "Raised face" }.into(), (Does::Project(_), _) => "Side of the shape".into(),
         (_, Side::End(_)) if cut => "Pocket floor".into(), (_, Side::Wall(_)) if cut && matches!(sits, Sits::Plane { .. }) => "Pocket wall".into(),
         (Does::Shell(_), Side::Inside(_)) => "Inner wall".into(), (Does::Split(_), _) => "Cut face".into(),
         _ => round(hollow),

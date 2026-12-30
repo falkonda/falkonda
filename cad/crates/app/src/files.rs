@@ -137,6 +137,7 @@ impl App {
             app_board::END => self.bring_board(p),
             e if crate::foreign::other(e).is_some() => self.bring_foreign(p),
             e if PHOTOS.contains(&e) => self.pic_photo(p),
+            "mp3" => self.pic_music(p),
             _ if self.file.path.as_deref() == Some(&p) => { let first = self.works.first().map(|w| w.id); self.go(self.tabs.first().copied().or(first)); }
             _ => {
                 let shown = short(&p);
@@ -222,6 +223,7 @@ impl App {
     pub fn go_close(&mut self) {
         self.close_picture();
         self.close_paper();
+        self.close_trial();
         if !self.guests_agree() { return; }
         self.save_all();
         if let Some(e) = self.file.failed.clone() {

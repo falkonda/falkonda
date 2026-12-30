@@ -303,7 +303,8 @@ impl Engine {
 
     /// The shaders of a mesh, and which of them each triangle has.
     fn materials(&self, mesh: &MeshPlan) -> (Vec<NodeId<Shader>>, Vec<i32>) {
-        let shader = |material| self.shaders[&Owner::Material(material)];
+        let owner = |material| mesh.labelled.map_or(Owner::Material(material), |body| Owner::Labelled(body, material));
+        let shader = |material| self.shaders[&owner(material)];
         let mut used = vec![shader(mesh.material)];
         let mut of_face = HashMap::new();
         for (face, material) in &mesh.faces {

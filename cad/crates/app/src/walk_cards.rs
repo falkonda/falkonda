@@ -25,6 +25,9 @@ fn drawn(d: &mut Desk) {
 fn hole(d: &mut Desk) { block(d); d.go("key H").hit(12.0, 4.0, 12.0).go("wait 300"); }
 fn four(d: &mut Desk) { block(d); d.go("key H").hit(20.0, 4.0, 12.0).go("key Enter; step Screw hole; key P; wait 300"); }
 
+/// A sketch in the middle of a lying shaft, on its way onto the shaft.
+fn round(d: &mut Desk) { new(d); d.go("key Shift S; key 2; key C").click(0.0, 0.0).go("type 40; key Enter; key Esc; key E; click Both; type 60; key Enter; key Shift S; key 1; key R").click(-12.0, -20.0).go("type 24; key Tab; type 34; key Enter; key Esc; key C").click(0.0, 0.0).go("type 12; key Enter; key Esc; key Enter; key Shift P; wait 400"); }
+
 const CARDS: &[(&str, Setup)] = &[
     ("extrude 1", |d| { block(d); d.tool("extrude"); }),
     ("extrude 2", drawn),
@@ -42,6 +45,7 @@ const CARDS: &[(&str, Setup)] = &[
         let plane = d.app().work().unwrap().part.steps[1].name.clone();
         d.go(&format!("step {plane}; key Shift S; key C")).click(0.0, 0.0).go("type 14; key Enter; key Esc; key Enter").tool("loft").go("wait 300");
     }),
+    ("project 1", round), ("project 2", |d| { round(d); d.go("click Engraved; wait 400"); }), ("project 3", |d| { round(d); d.go("click Raised; type 3; wait 400"); }),
     ("block", |d| { new(d); d.tool("block"); }),
     ("cylinder", |d| { new(d); d.tool("cylinder"); }),
     ("cone", |d| { new(d); d.tool("cone"); }),

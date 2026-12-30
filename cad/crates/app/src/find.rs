@@ -57,9 +57,15 @@ const COMMANDS: &[Command] = &[
     ("info", "About", "Version, licences, kernel", "", |a| a.sheet = Some(Sheet::Settings("about"))),
     ("export", "Export", "STEP, STL, 3MF, 3D print, save as", "Ctrl E", |a| a.open_export()),
     ("drawing", "Drawing", "Workshop drawing, technical drawing, blueprint, sheet, draft, 2D, dimensions, sizes, tolerances, GD&T, title block, views, section, projection, print, PDF, DXF", "", |a| a.open_paper()),
+    ("load", "Strength", "Simulation, simulate, FEA, FEM, finite elements, stress, stress analysis, strain, load, force, does it hold, will it break, bending, deflection, von Mises, safety factor, test", "", |a| a.open_trial(Some(app_doc::trial::Asks::Strength))),
+    ("sun", "Heat", "Simulation, thermal, temperature, how hot, warm, cooling, heat sink, thermal analysis", "", |a| a.open_trial(Some(app_doc::trial::Asks::Heat))),
     ("image", "Picture", "Render, rendering, photo, realistic, Cycles, studio light, catalogue, product picture, image, film, video, turntable, animation, MP4", "", |a| a.open_picture()),
     ("image", "How to make a picture", "Guide, help, tutorial, manual, rendering, documentation", "", |a| a.pic_guide(Some(0))),
     ("image", "How to make a product video", "Guide, help, tutorial, manual, product film, turntable, animation, MP4, documentation", "", |a| a.pic_guide(Some(1))),
+    ("image", "Logo on a part", "Label, sticker, decal, brand, print, own picture", "", |a| a.open_picture()),
+    ("image", "Lamps for a picture", "Light setup, three-point lighting, studio light, softbox, own light", "", |a| a.open_picture()),
+    ("image", "Moving parts in a video", "Animation, timeline, keyframes, exploded view, assembly video", "", |a| a.open_picture()),
+    ("image", "Music for a video", "Sound, song, audio, MP3, soundtrack", "", |a| a.open_picture()),
     ("import", "Open a file", "Import, STEP, Fusion 360, F3D, SolidWorks, SLDPRT, KiCad board, PCB", "Ctrl O", |a| a.open_dialog()),
     ("import", "What became of the opened file", "Report, import, Fusion 360, SolidWorks, missing steps", "", |a| a.show_came()),
     ("plus", "New part", "Empty part, new component", "Ctrl N", |a| a.new_part()),
@@ -144,6 +150,13 @@ fn answers(a: &App, raw: &str) -> Vec<Hit> {
         for b in w.bodies() { let n = w.body_name(b); if w.bodies().len() > 1 { add(score(raw, &n) * 2.2, "part", n, "Body".into(), "", act(move |a| a.pick(Sel::Body(b), false))); } }
     }
     for w in &a.works { let id = w.id; if Some(id) != a.here { add(score(raw, &w.part.name) * 2.3, "part", w.part.name.clone(), if a.tabs.contains(&id) { "Open tab".into() } else { "Part of this project".into() }, "", act(move |a| a.go(Some(id)))); } }
+    if a.work().is_some() {
+        for (k, i, l) in app_picture::looks::Look::all() {
+            // whatever makes or changes the part comes before how it looks in a picture
+            let s = (score(raw, l.name) * 1.2).max(score_of(raw, l.also) * 0.6);
+            add(s, "image", format!("Ready look: {}", l.name), format!("{}. {}", app_picture::looks::KINDS[k].name, l.say), "", act(move |a| a.pic_look_named(k, i)));
+        }
+    }
     if let Some(m) = &a.guests.maker {
         let name = format!("New {}", m.what());
         add(score(raw, &name) * 2.2, m.icon(), name, "Schematic, PCB, KiCad".into(), "", act(|a| a.open_guest(None, true)));

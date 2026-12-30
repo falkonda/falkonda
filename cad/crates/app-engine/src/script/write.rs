@@ -520,6 +520,16 @@ impl<'a> Writer<'a> {
                 self.out.files.insert(name.clone(), q.data.clone());
                 self.blend(now, Text::of(format!("load(\"{name}\")")), false, &Blend::New, &[], &mut notes)?
             }
+            // nor for what follows a face: that is what was cut away or added, as a finished shape
+            Does::Project(e) if matches!(e.how, app_doc::steps::Print::Lines) => { self.note(s, " draws lines on the part, for which the language has no word"); self.settle(now, &[]); return Ok(()); }
+            Does::Project(e) => {
+                let made: Vec<kern_occt::Body> = self.built.tools.get(&s.id).ok_or("its shape is gone")?.iter().map(|t| t.body.clone()).collect();
+                let data = Occt.write(&Ctx::new(0, Cancel::default()), Format::Step, &[Named { name: &s.name, bodies: &made }]).map_err(odd)?;
+                let name = format!("{}.step", self.words[&s.id]);
+                self.out.files.insert(name.clone(), Arc::new(String::from_utf8(data).map_err(|_| "its shape cannot be written")?));
+                notes.push("a finished shape, its numbers are in its card".into());
+                self.blended(now, Text::of(format!("load(\"{name}\")")), made.len() > 1, if matches!(e.how, app_doc::steps::Print::In) { &Blend::Cut } else { &Blend::Join }, &mut notes)?
+            }
             // the language has no word for a case or a board, so their pieces come along as finished shapes
             Does::Case(_) | Does::Circuit(_) => {
                 let made: Vec<kern_occt::Body> = now.after.iter().filter(|b| b.id.step == s.id).map(|b| b.body.clone()).collect();

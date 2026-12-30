@@ -2,13 +2,13 @@
 use super::{Asm, rgb};
 use crate::app::App;
 use crate::kit::*;
-use crate::picture::{Model, made_of};
+use crate::picture::{Model, chosen, made_of};
 use crate::theme::*;
 use crate::view::V;
 use crate::work::Work;
 use app_doc::Body as Name;
 use app_doc::app_joint::{CompId, Unit};
-use app_doc::pic::{Coat, Pic};
+use app_doc::pic::Pic;
 use app_doc::reel::{Drive, Scene};
 use app_picture::Stuff;
 use app_picture::motion::Motion;
@@ -25,10 +25,12 @@ fn name(c: CompId, body: usize) -> Name { Name { step: c.number(), piece: body a
 impl Work {
     pub(crate) fn models_asm(&self) -> Vec<Model<'_>> {
         let Some(a) = &self.asm else { return vec![] };
+        let several = a.pieces.len() > 1;
         a.pieces.iter().enumerate().map(|(i, p)| {
             let (f, q) = (p.is(), self.scene.items.get(i));
             let stuff = match rgb(&a.doc.comp(p.comp).color) { Some(c) => Stuff::Paint(c), None => made_of(f.color, &f.material) };
-            Model { shown: &f.shown, name: name(p.comp, p.body), place: q.map_or(Transform::IDENTITY, |q| q.place), hide: f.hide || a.doc.hidden(p.comp) || q.is_some_and(|q| q.veil), stuff }
+            let own = !a.doc.comp(p.comp).color.is_empty() || f.color.is_some() || several && chosen(&f.material);
+            Model { own, shown: &f.shown, name: name(p.comp, p.body), place: q.map_or(Transform::IDENTITY, |q| q.place), hide: f.hide || a.doc.hidden(p.comp) || q.is_some_and(|q| q.veil), stuff }
         }).collect()
     }
     /// The boards that are parts, as they really look.
@@ -103,11 +105,6 @@ impl App {
         let (a, p) = (self.asm()?, self.page()?);
         let i = a.shot.filter(|i| *i < a.pieces.len())?;
         Some(if p.whole { vec![name(a.pieces[i].comp, a.pieces[i].body)] } else { a.alike(i) })
-    }
-    pub fn pic_these_on(&mut self, c: Option<Coat>) -> bool {
-        let Some(l) = self.pic_these() else { return false };
-        self.pic_set(|p| for b in l { match c { Some(c) => { p.bodies.insert(b, c); } None => { p.bodies.remove(&b); } } });
-        true
     }
     pub fn pic_let_go(&mut self) -> bool { self.dirty = true; self.asm_mut().is_some_and(|a| a.shot.take().is_some()) }
     fn scene_moves(&mut self, l: Vec<Drive>, long: Option<f64>) { self.reel_set(|s| { s.drives = l; if let Some(l) = long { s.long = l; } }); }

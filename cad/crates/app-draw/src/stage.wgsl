@@ -11,14 +11,15 @@ struct Frame {
   half: vec4f, // how wide and high the picture opens
   right: vec4f, up: vec4f, cap_o: vec4f, cap_u: vec4f, cap_v: vec4f,
 }
-struct Item { m: mat4x4f, color: vec4f, look: vec4f, tint: vec4f, more: vec4f, edge: vec4f, ink: vec4f, cap: vec4f, line: vec4f }
-// color: rgb, metal | look: rough, alpha, back, flat | more: mode, corners on, cut on, dash | edge: width, thin, fade, scale of the shift
+struct Item { m: mat4x4f, color: vec4f, look: vec4f, tint: vec4f, more: vec4f, edge: vec4f, ink: vec4f, cap: vec4f, line: vec4f, bend: vec4f }
+// color: rgb, metal | look: rough, alpha, back, flat | more: mode, corners on, cut on, dash | edge: width, thin, fade | bend: how much larger bending is shown, where the lines begin in `shifts`, one through how far the colours reach, the value where they begin
 
 @group(0) @binding(0) var<uniform> f: Frame;
 @group(0) @binding(1) var smooth_: sampler;
 @group(1) @binding(0) var<uniform> it: Item;
 @group(1) @binding(1) var<storage, read> face_paint: array<vec4f>;
 @group(1) @binding(2) var<storage, read> edge_paint: array<vec4f>;
+@group(1) @binding(3) var<storage, read> shifts: array<vec4f>; // value and movement: of the corners, then of the places of the lines
 @group(2) @binding(0) var pic: texture_2d<f32>;
 @group(2) @binding(1) var deep: texture_depth_2d;
 @group(2) @binding(2) var normals: texture_2d<f32>;
@@ -55,11 +56,12 @@ fn away(z: f32) -> f32 { return f.depth.x * f.depth.y / (f.depth.y - z * (f.dept
 // ---- the faces ----
 struct MeshOut { @builtin(position) at: vec4f, @location(0) p: vec3f, @location(1) n: vec3f, @location(2) @interpolate(flat) face: u32, @location(3) value: f32 }
 
-fn moved(p: vec3f, extra: vec4f) -> vec4f { return it.m * vec4f(p + extra.yzw * it.edge.w, 1.0); }
+fn shift(i: u32) -> vec4f { return shifts[min(i, arrayLength(&shifts) - 1u)]; }
+fn moved(p: vec3f, i: u32) -> vec4f { return it.m * vec4f(p + shift(i).yzw * it.bend.x, 1.0); }
 
-@vertex fn mesh_vs(@location(0) p: vec3f, @location(1) n: vec3f, @location(2) face: u32, @location(3) extra: vec4f) -> MeshOut {
-  let w = moved(p, extra);
-  return MeshOut(f.vp * w, w.xyz, (it.m * vec4f(n, 0.0)).xyz, face, extra.x);
+@vertex fn mesh_vs(@builtin(vertex_index) i: u32, @location(0) p: vec3f, @location(1) n: vec3f, @location(2) face: u32) -> MeshOut {
+  let w = moved(p, i);
+  return MeshOut(f.vp * w, w.xyz, (it.m * vec4f(n, 0.0)).xyz, face, (shift(i).x - it.bend.w) * it.bend.z);
 }
 
 fn corners_dark(at: vec4f) -> f32 {
@@ -168,7 +170,7 @@ fn blur(at: vec2f, step: vec2f) -> vec4f {
   let n = fract(sin(dot(v.at.xy, vec2f(12.9898, 78.233))) * 43758.5453);
   return vec4f(c + (n - 0.5) / 255.0, 1.0);
 }
-@vertex fn low_vs(@location(0) p: vec3f, @location(1) n: vec3f, @location(2) face: u32, @location(3) extra: vec4f) -> MeshOut { let w = moved(p, extra); return MeshOut(f.flat_vp * w, w.xyz, n, face, 0.0); }
+@vertex fn low_vs(@builtin(vertex_index) i: u32, @location(0) p: vec3f, @location(1) n: vec3f, @location(2) face: u32) -> MeshOut { let w = moved(p, i); return MeshOut(f.flat_vp * w, w.xyz, n, face, 0.0); }
 @fragment fn low_fs(v: MeshOut) -> @location(0) vec4f {
   if (it.more.z > 0.5 && dot(v.p, f.clip.xyz) > f.clip.w) { discard; }
   let h = max(0.0, v.p.z - f.low.x);
@@ -193,7 +195,8 @@ fn spread(uv: vec2f, step: vec2f) -> vec4f {
 struct EdgeOut { @builtin(position) at: vec4f, @location(0) c: vec4f, @location(1) d: f32, @location(2) @interpolate(flat) w: f32, @location(3) p: vec3f, @location(4) run: f32 }
 fn way(a: vec4f, b: vec4f) -> vec2f { let d = (b.xy / b.w - a.xy / a.w) * f.size.xy * 0.5; let l = length(d); return select(vec2f(0.0), d / max(l, 1e-6), l > 1e-4); }
 // Two pieces of a line share the corners where they meet, so nothing between them is painted twice or left out.
-@vertex fn edge_vs(@builtin(vertex_index) i: u32, @location(0) a0: vec3f, @location(1) b0: vec3f, @location(2) id: u32, @location(3) sharp: f32, @location(4) run: f32, @location(5) before: vec3f, @location(6) after: vec3f) -> EdgeOut {
+@vertex fn edge_vs(@builtin(vertex_index) i: u32, @location(0) a1: vec3f, @location(1) b1: vec3f, @location(2) id: u32, @location(3) sharp: f32, @location(4) run: f32, @location(5) before1: vec3f, @location(6) after1: vec3f, @location(7) no: vec4u) -> EdgeOut {
+  let k = u32(it.bend.y); let a0 = a1 + shift(k + no.x).yzw * it.bend.x; let b0 = b1 + shift(k + no.y).yzw * it.bend.x; let before = before1 + shift(k + no.z).yzw * it.bend.x; let after = after1 + shift(k + no.w).yzw * it.bend.x;
   let st = edge_paint[min(id, arrayLength(&edge_paint) - 1u)];
   let wa = it.m * vec4f(a0, 1.0); let wb = it.m * vec4f(b0, 1.0); let A = f.vp * wa; let B = f.vp * wb;
   var t = way(A, B); if (dot(t, t) < 0.5) { t = vec2f(1.0, 0.0); }

@@ -7,20 +7,22 @@ Circuit boards and the parts around them are in one window now: draw a schematic
 - **Windows 10 or 11:** start `Falkonda-Setup.exe`. Windows warns, because the file is not signed yet: click "More info", then "Run anyway".
 - **Linux, 64 bit:** unpack `falkonda-linux.tar.xz` and double-click "Install Falkonda" in it.
 
-If you have 0.2.9 or 0.3.0, it finds this one by itself.
+An older version finds this one by itself.
 
-## New since 0.3.0
+## New since 0.4.0
 
-- **Assemblies:** put parts and circuit boards together with joints, move them, and see what bumps into what.
-- **Workshop drawings** of parts and assemblies, with sizes and tolerances, as PDF or DXF.
-- **Product videos** with several scenes, words and moving cameras, in the window or from a script, and more surfaces to choose from.
-- **A repaired 3D kernel:** all rounds and corners we know of that came out with a slightly wrong volume are right now.
-- **Rules of a board** set by hand: widths, gaps, vias and net classes.
-- **Parts to buy:** prices, stock and order lists.
-- The first page opens at once, however many projects you have.
-- **Smaller boards**, also with parts on both sides, offered beside the others.
-- A clear sign at the top when a new version is ready, from the next update on.
-- The simulation tells which parts run beyond their limits, and how far voltages can be off.
+- **Click a part and the list on the left goes to it**, in long lists too. In an assembly a second click opens a closed group.
+- **A fault in background work no longer closes Falkonda.**
+- **Project** (`P`) brings edges and faces into a sketch and follows them. `Shift P` puts a sketch onto a face.
+- **Ready looks** for pictures, sorted by product. Components keep their own colours.
+- **More for product videos:** your own lamps, logos, parts that move, and music.
+- **Strength and heat of parts:** does it hold, how far does it bend, how hot does it get. An estimate, in colours on the part.
+- **Boards:** lay tracks along a line you draw, try the first switch-on before you build it, run programs for the RP2040, draw your own symbols.
+- Two pin headers for one module, such as an ESP32 board, stay as far apart as the module needs.
+- **An AI on your computer can work on a board while you watch**, if you let it in: the star at the top right of a board. Falkonda needs none.
+- Capacitors stand at the supply pin they belong to, and names at their own part.
+- Fusion 360 and SolidWorks files are read with several cores at once.
+- Falkonda warns before an update while the autorouter works.
 
 ## Known mistakes
 

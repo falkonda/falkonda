@@ -5,7 +5,8 @@ use crate::assembly::{Assembly, Comp, Pose};
 use crate::part::{BodyLook, Param, Part, Variant};
 use crate::names::Body;
 use crate::pic::Pic;
-use crate::steps::{Does, Step};
+use crate::steps::{Does, Source, Step};
+use crate::trial::Trial;
 use crate::tree::{Bad, Node, Read, Save, bad, word};
 use std::io::Write;
 use std::path::Path;
@@ -14,8 +15,9 @@ use std::sync::Arc;
 /// Rises when an older program could not read the file any more. A file says 1 as long as nothing newer is in it:
 /// 2 came with the case around a board, 3 with pictures, 4 with smooth rounds, 5 with a case
 /// that its board has to follow, 6 with a photo as light, 7 with the scenes of a film, 8 with assemblies,
-/// 9 with workshop drawings.
-const VERSION: u32 = 9;
+/// 9 with workshop drawings, 10 with what a part has to stand, 11 with lamps, logos, music and coloured grounds in pictures, and surfaces that spare own colours,
+/// 12 with what is projected into or from a sketch, other than plain edges.
+const VERSION: u32 = 12;
 const HEAD: &str = "cad-project";
 
 /// One thing in a project: what a tab shows.
@@ -41,8 +43,8 @@ impl Project {
 
     pub fn write(&self) -> String {
         // the oldest that can hold what is in it
-        let part = |p: &Part| p.steps.iter().map(|s| match &s.does { Does::Round(r) if r.smooth => 4, Does::Case(c) if c.leads() => 5, Does::Case(_) => 2, Does::Circuit(_) => 8, _ => 1 }).max().unwrap_or(1).max(if p.pic.reel != crate::reel::Reel::default() || p.pic.newer() { 7 } else if p.pic.photo.is_some() { 6 } else if p.pic != Pic::default() { 3 } else { 1 }).max(if p.sheets.is_empty() { 1 } else { 9 });
-        let version = self.items.iter().map(|i| match &i.what { What::Part(p) => part(p), What::Assembly(a) => if a.sheets.is_empty() { 8 } else { 9 } }).max().unwrap_or(1);
+        let part = |p: &Part| p.steps.iter().map(|s| match &s.does { Does::Round(r) if r.smooth => 4, Does::Case(c) if c.leads() => 5, Does::Case(_) => 2, Does::Circuit(_) => 8, Does::Project(_) => 12, Does::Sketch(k) if k.ties.iter().any(|t| matches!(t.1, Source::Cast(_))) => 12, _ => 1 }).max().unwrap_or(1).max(if p.pic.newest() { 11 } else if p.trial != Trial::default() { 10 } else if p.pic.reel != crate::reel::Reel::default() || p.pic.newer() { 7 } else if p.pic.photo.is_some() { 6 } else if p.pic != Pic::default() { 3 } else { 1 }).max(if p.sheets.is_empty() { 1 } else { 9 });
+        let version = self.items.iter().map(|i| match &i.what { What::Part(p) => part(p), What::Assembly(a) => if a.pic.newest() { 11 } else if a.sheets.is_empty() { 8 } else { 9 } }).max().unwrap_or(1);
         let mut out = format!("({HEAD} {version} ");
         self.name.save().write(&mut out);
         out.push_str(")\n");
@@ -75,6 +77,7 @@ impl Project {
             if let Some(v) = p.variant { line("  ", "use", vec![v.save()]); }
             if p.pic != Pic::default() { line("  ", "picture", vec![p.pic.save()]); }
             for s in &p.sheets { for t in s.to_text().lines() { line("  ", "drawing", vec![t.to_string().save()]); } }
+            if p.trial != Trial::default() { line("  ", "trial", vec![p.trial.save()]); }
         }
         out
     }
@@ -154,6 +157,7 @@ impl Project {
             ("variant", [v]) => p.variants.push(Variant::load(v)?),
             ("drawing", [t]) => drawn(rows, t.str()?, &mut p.sheets)?,
             ("picture", [v]) => p.pic = Pic::load(v)?,
+            ("trial", [v]) => p.trial = Trial::load(v)?,
             ("use", [v]) => p.variant = Some(usize::load(v)?),
             (w, _) => return bad(format!("\"{w}\" is not known here")),
         }
@@ -210,6 +214,7 @@ fn why(e: &std::io::Error) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use super::Project;
     use crate::names::{Face, Side};
     use crate::steps::*;
 
@@ -240,6 +245,12 @@ mod tests {
         let q = Project::read(&t).unwrap();
         assert_eq!(q, p);
         assert_eq!(q.write(), t);
+        // what one of its parts has to stand is newer than assemblies
+        let mut both = p.clone();
+        both.items[0].part_mut().unwrap().trial.case_mut().weight = true;
+        let u = both.write();
+        assert!(u.starts_with("(cad-project 10 "), "{u}");
+        assert_eq!(Project::read(&u).unwrap(), both);
         // cut off in the middle, or with a number twice, it says so instead of losing something
         let cut = t.lines().take_while(|l| !l.contains("\"end\"")).collect::<Vec<_>>().join("\n");
         assert_eq!(Project::read(&cut).unwrap_err(), "The file ends in the middle of an assembly");
@@ -279,6 +290,18 @@ mod tests {
         let t = p.write();
         assert!(t.starts_with("(cad-project 5 "));
         assert_eq!(Project::read(&t).unwrap(), p, "{t}");
+        let pic = &mut p.items[1].part_mut().unwrap().pic;
+        for i in 0..Pic::SETUPS.len() { pic.set_up(i); assert_eq!(pic.setup(), Some(i)); }
+        pic.alter_lamp(2, |l| (l.turn, l.tall) = (12.0, 4.8));
+        assert!(pic.setup().is_none() && pic.lamp(2).turn == 12.0 && pic.lamp_count() == 3);
+        let t = p.write();
+        assert!(t.starts_with("(cad-project 11 "));
+        assert_eq!(Project::read(&t).unwrap(), p, "{t}");
+        // a surface that spares own colours is new, one that covers them is as old as pictures
+        let mut q = Project::new("Box");
+        let id = q.add(What::Part(Part::default()));
+        let pic = |q: &mut Project, keep: bool| { let i = q.items.iter().position(|i| i.id == id).unwrap(); q.items[i].part_mut().unwrap().pic = Pic { coat: Some(crate::pic::Skin::Blue.into()), keep, ..Pic::default() }; };
+        for (keep, v) in [(false, "(cad-project 3 "), (true, "(cad-project 11 ")] { pic(&mut q, keep); let t = q.write(); assert!(t.starts_with(v)); assert_eq!(Project::read(&t).unwrap(), q, "{t}"); }
         c.follow();
         assert!(!c.leads() && c.own(5).is_some_and(|o| o.room.is_some()), "only what the board follows goes");
         let What::Part(q) = &mut p.items[1].what else { panic!("a part") };
@@ -288,10 +311,17 @@ mod tests {
         s.title.title = "Gehäuse \\ \"links\"".into();
         q.sheets = vec![Arc::new(s), Arc::default()];
         let t = p.write();
-        assert!(t.starts_with("(cad-project 9 "));
+        assert!(t.starts_with("(cad-project 11 "));
         assert_eq!(Project::read(&t).unwrap(), p, "{t}");
         let cut = t.lines().filter(|l| !l.contains("\"end\"") && !l.contains("drawing end")).collect::<Vec<_>>().join("\n");
         assert!(Project::read(&cut).unwrap_err().contains("end of"), "{cut}");
+        p.items[1].part_mut().unwrap().trial.case_mut().weight = true;
+        let t = p.write();
+        assert!(t.starts_with("(cad-project 11 "));
+        let mut plain = p.clone();
+        for i in &mut plain.items { if let Some(p) = i.part_mut() { p.pic = Pic::default(); } }
+        assert!(plain.write().starts_with("(cad-project 10 "));
+        assert_eq!(Project::read(&t).unwrap(), p, "{t}");
     }
 
     #[test]

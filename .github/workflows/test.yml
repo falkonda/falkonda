@@ -32,11 +32,15 @@ jobs:
       matrix:
         os: [ubuntu-24.04, windows-2025]
         part: [both, cad]
+        include:
+          # Reads files of Fusion 360 and SolidWorks. The CAD app leaves it out of a plain build (`default-members`), so it has
+          # a run of its own. Its tests are the same on both systems, one is enough.
+          - { os: ubuntu-24.04, part: importer }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 150 # the first time nothing is kept yet
     env:
-      # The CAD app is a workspace of its own.
-      WHAT: ${{ matrix.part == 'cad' && '--manifest-path cad/Cargo.toml --target-dir target' || '--workspace' }}
+      # The CAD app is a workspace of its own. Two at a time for the importer: one of its packages takes 8 GB of memory to compile.
+      WHAT: ${{ matrix.part == 'both' && '--workspace' || format('--manifest-path cad/Cargo.toml --target-dir target{0}', matrix.part == 'importer' && ' -p app-exchange -j 2' || '') }}
     steps:
       # Fixed commits, so that nobody can change under us what runs here.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

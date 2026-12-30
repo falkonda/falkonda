@@ -106,7 +106,7 @@ fn rgbe(c: [f32; 3]) -> [u8; 4] {
 }
 
 const SIGNS: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-fn to_text(d: &[u8]) -> String {
+pub(crate) fn to_text(d: &[u8]) -> String {
     let mut s = String::with_capacity(d.len().div_ceil(3) * 4);
     for c in d.chunks(3) {
         let v = c.iter().enumerate().fold(0u32, |v, (i, b)| v | u32::from(*b) << (16 - 8 * i));
@@ -114,7 +114,7 @@ fn to_text(d: &[u8]) -> String {
     }
     s
 }
-fn from_text(s: &str) -> Option<Vec<u8>> {
+pub(crate) fn from_text(s: &str) -> Option<Vec<u8>> {
     let mut out = Vec::with_capacity(s.len() / 4 * 3 + 2);
     for c in s.as_bytes().chunks(4) {
         let mut v = 0u32;

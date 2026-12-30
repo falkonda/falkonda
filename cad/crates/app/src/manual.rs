@@ -25,7 +25,7 @@ const GROUPS: [&str; 4] = [START, "Circuit boards", PARTS, LOOK_UP];
 macro_rules! page { ($name:literal, $group:expr) => { Page { id: concat!("parts/", $name), group: $group, text: include_str!(concat!("../../../docs/guide/", $name)) } } }
 pub const OWN: &[Page] = &[
     page!("first-part.md", START), page!("case.md", START),
-    page!("sketches.md", PARTS), page!("tools.md", PARTS), page!("assemblies.md", PARTS), page!("numbers-and-variants.md", PARTS), page!("partscript.md", PARTS), page!("drawings.md", PARTS), page!("pictures-and-videos.md", PARTS), page!("videos-from-a-script.md", PARTS), page!("files.md", PARTS),
+    page!("sketches.md", PARTS), page!("tools.md", PARTS), page!("assemblies.md", PARTS), page!("numbers-and-variants.md", PARTS), page!("partscript.md", PARTS), page!("strength-and-heat.md", PARTS), page!("drawings.md", PARTS), page!("pictures-and-videos.md", PARTS), page!("videos-from-a-script.md", PARTS), page!("files.md", PARTS),
     page!("keys.md", LOOK_UP), page!("settings.md", LOOK_UP), page!("trouble.md", LOOK_UP),
 ];
 
@@ -114,7 +114,7 @@ impl App {
     }
     /// The guide for what is being done just now.
     pub fn open_manual(&mut self) {
-        let id = if self.paper.is_some() { "parts/drawings.md" } else if self.page().is_some() { "parts/pictures-and-videos.md" } else if self.guests.here().is_some() { "boards/first-board.md" } else if self.session().is_some() { "parts/sketches.md" }
+        let id = if self.test().is_some() { "parts/strength-and-heat.md" } else if self.paper.is_some() { "parts/drawings.md" } else if self.page().is_some() { "parts/pictures-and-videos.md" } else if self.guests.here().is_some() { "boards/first-board.md" } else if self.session().is_some() { "parts/sketches.md" }
             else if self.tool().is_some_and(|t| t.id == "case") { "parts/case.md" } else if self.tool().is_some() { "parts/tools.md" } else if self.asm().is_some() { "parts/assemblies.md" } else if self.as_script() { "parts/partscript.md" } else if self.here.is_some() { "parts/first-part.md" } else { "README.md" };
         self.open_guide(id);
     }
@@ -242,7 +242,7 @@ mod tests {
         }
         let mut code = String::new();
         read(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src"), &mut code);
-        let own = |s: &str| code.contains(&format!("\"{s}")) || code.contains(&format!("{s}\""));
+        let own = |s: &str| code.contains(&format!("\"{s}")) || code.contains(&format!("{s}\"")) || app_picture::looks::KINDS.iter().any(|k| k.name == s);
         let mut lost = vec![];
         for p in OWN {
             let mut look = |s: &str| for b in bits(s) { if let Bit::Strong(w) = b && !["</>", "How long it takes"].contains(&w.as_str()) && !w.ends_with(['.', ':', '?', ',']) && !own(&w) { lost.push(format!("{}: {w}", p.id)); } };

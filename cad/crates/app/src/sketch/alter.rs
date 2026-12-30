@@ -517,7 +517,7 @@ impl Changer {
             Job::Offset(_) => if self.got.is_some() { "**Type** the distance, **Enter**" } else { "**Click** a line on the side where the copy should be, or **pull** it away" }.into(),
             Job::Mirror(m) => { let any = !mirrored(sel).is_empty(); if m.ready && any { "**Click** the line to mirror about, or an axis" } else if any { "**Click** more, then **Enter**. Or click an axis at once" } else { "**Click** what should be mirrored" }.into() }
             Job::Size(m) => if self.got.is_some() { if m.placed { "**Type** the size, **Enter**".into() } else { format!("**Type** the size, or **click** where it should stand{}", if m.list.len() < 2 { ", or a second thing for the distance" } else { "" }) } } else if m.list.is_empty() { "**Click** a line, a circle or a point".into() } else { "**Click** the second thing".into() },
-            Job::Edges(e) => if e.all.is_empty() { "There is no edge to draw with yet" } else { "**Click** an edge of the part to draw with it" }.into(),
+            Job::Edges(e) => if e.all.is_empty() { "There is nothing to project yet" } else { "**Click** an edge, a line of another sketch, or inside a face for all of its edges" }.into(),
             Job::Ask(r) => if sel.is_empty() { format!("**Click** {}", match (needs(*r), r) { (1, Rule::Fix) => "a point", (1, _) => "a line or two points", (_, Rule::Alike) => "two alike things, then the line between them", _ => "the first one, then the second" }) } else { "**Click** the next one".into() },
         }
     }
@@ -528,14 +528,14 @@ impl Changer {
             Job::Offset(_) => &[("Click", "A copy of the whole outline"), ("Pull", "Set the distance by hand"), ("0–9", "Type the distance"), ("Enter", "Keep it")],
             Job::Mirror(_) => &[("Click", "What to mirror, then the line"), ("Enter", "That is all, now the line")],
             Job::Size(_) => &[("Click", "A line, a circle or an arc"), ("Two", "Distance or angle between them"), ("0–9", "Type the size"), ("Enter", "Keep it")],
-            Job::Edges(_) => &[("Click", "Take this edge"), ("X", "As helper lines"), ("Esc", "Put it down")],
+            Job::Edges(_) => &[("Click", "Project this"), ("X", "As helper lines"), ("Esc", "Put it down")],
             Job::Ask(_) => &[],
         }
     }
     pub fn about(&self) -> &'static str {
         match self.job {
             Job::Round(_) => "Corners you click one after the other keep the same radius.", Job::Offset(_) => "One number keeps the whole copy at this distance.", Job::Mirror(_) => "The copy follows the original when it changes.",
-            Job::Size(_) => "Where you point decides if two points get a width, a height or the straight distance.", Job::Edges(_) => "They follow when the part changes.",
+            Job::Size(_) => "Where you point decides if two points get a width, a height or the straight distance.", Job::Edges(_) => "They follow when the part or the other sketch changes.",
             Job::Ask(Rule::Together) => "Two points become one.", Job::Ask(Rule::On) => "A point stays on a line or a circle.", Job::Ask(Rule::Middle) => "A point stays in the middle of a line.", _ => "",
         }
     }

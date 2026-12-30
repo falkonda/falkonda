@@ -2,6 +2,7 @@
 use crate::braces;
 use crate::names::{Body, Edge};
 use crate::pic::Pic;
+use crate::trial::Trial;
 use crate::record;
 use crate::steps::*;
 use crate::sums::{evaluate, good_name, names_in, number, plain, rename, shift};
@@ -41,9 +42,11 @@ pub struct Part {
     pub pic: Pic,
     /// Its workshop drawing, sheet after sheet.
     pub sheets: Vec<Arc<app_paper::Sheet>>,
+    /// What it has to stand.
+    pub trial: Trial,
 }
 impl Default for Part {
-    fn default() -> Self { Self { name: "Part".into(), material: "al6061".into(), params: vec![], steps: vec![], now: 0, last: 0, bodies: BTreeMap::new(), variants: vec![], variant: None, pic: Pic::default(), sheets: vec![] } }
+    fn default() -> Self { Self { name: "Part".into(), material: "al6061".into(), params: vec![], steps: vec![], now: 0, last: 0, bodies: BTreeMap::new(), variants: vec![], variant: None, pic: Pic::default(), trial: Trial::default(), sheets: vec![] } }
 }
 
 /// A number in a part.
@@ -185,9 +188,10 @@ impl Part {
             let left = |e: &Edge| !gone.contains(&e.a.step) && !gone.contains(&e.b.step);
             let stays = match &mut s.does {
                 Does::Round(Round { at, .. }) | Does::Chamfer(Chamfer { at, .. }) => { at.retain(|p| match p { Pick::Edge(e) => left(e), Pick::Face(f) => !gone.contains(&f.step) }); !at.is_empty() }
-                Does::Sketch(q) => { q.ties.retain(|t| left(&t.1)); true }
+                Does::Sketch(q) => { q.ties.retain(|t| t.1.without(&gone)); true }
                 Does::Shell(q) => { q.open.retain(|f| !gone.contains(&f.step)); true }
                 Does::Draft(q) => { q.faces.retain(|f| !gone.contains(&f.step)); !q.faces.is_empty() }
+                Does::Project(q) => { q.onto.retain(|f| !gone.contains(&f.step)); true }
                 Does::Thread(q) => { q.on.retain(|f| !gone.contains(&f.step)); !q.on.is_empty() }
                 Does::Pattern(Pattern { what, bodies, .. }) | Does::Mirror(Mirror { what, bodies, .. }) => { what.retain(|w| !gone.contains(w)); bodies.retain(|b| !gone.contains(&b.step)); !what.is_empty() || !bodies.is_empty() }
                 Does::Loft(q) => { q.through.retain(|w| !gone.contains(w)); q.through.len() > 1 }

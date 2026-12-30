@@ -53,6 +53,11 @@ impl Paint {
     }
 }
 
+/// How a thing bends: a value and a movement, x, y, z, for each corner of its mesh, and the same for the places of all its lines, one after another.
+#[derive(Debug)]
+pub struct Bent { /** Different for every one ever made. */ pub id: u64, pub v: Vec<[f32; 4]>, pub lines: Vec<[f32; 4]> }
+impl Bent { pub fn new(v: Vec<[f32; 4]>, lines: Vec<[f32; 4]>) -> Self { Self { id: fresh(), v, lines } } }
+
 /// One thing on the stage.
 #[derive(Clone, Debug)]
 pub struct Item {
@@ -64,15 +69,17 @@ pub struct Item {
     pub show_edges: bool, pub visible: bool, /** Cut by the section plane. */ pub cut: bool, /** What is cut is hatched. */ pub cap: bool, pub shadow: bool,
     /// Cannot be picked.
     pub ghost: bool, /** Can be picked, but something else shows what is there. */ pub veil: bool, /** Hidden edges shine through this much. */ pub hidden: f32,
+    /// How it bends, how many times larger that is shown, and the values where the colours begin and end.
+    pub bent: Option<Arc<Bent>>, pub swell: f32, pub low: f32, pub top: f32,
 }
 
 impl Item {
     pub fn new(mesh: Arc<Mesh>) -> Self {
         let (f, e) = (Paint::sized(mesh.faces), Paint::sized(mesh.edges.len()));
-        Self { mesh, place: Transform::IDENTITY, surface: Surface::default(), mode: Mode::Normal, alpha: 1.0, alpha_goal: 1.0, tint: [0.0; 4], faces: f, edges: e, ink: None, width: 1.25, edge_alpha: 1.0, show_edges: true, visible: true, cut: true, cap: true, shadow: true, ghost: false, veil: false, hidden: 0.0 }
+        Self { mesh, place: Transform::IDENTITY, surface: Surface::default(), mode: Mode::Normal, alpha: 1.0, alpha_goal: 1.0, tint: [0.0; 4], faces: f, edges: e, ink: None, width: 1.25, edge_alpha: 1.0, show_edges: true, visible: true, cut: true, cap: true, shadow: true, ghost: false, veil: false, hidden: 0.0, bent: None, swell: 0.0, low: 0.0, top: 1.0 }
     }
     /// Another shape in the same place; its faces start without colours.
-    pub fn set_mesh(&mut self, mesh: Arc<Mesh>) { (self.faces, self.edges) = (Paint::sized(mesh.faces), Paint::sized(mesh.edges.len())); self.mesh = mesh; }
+    pub fn set_mesh(&mut self, mesh: Arc<Mesh>) { (self.faces, self.edges) = (Paint::sized(mesh.faces), Paint::sized(mesh.edges.len())); self.bent = None; self.mesh = mesh; }
     pub fn bounds(&self) -> Aabb3 { if self.mesh.bounds.is_empty() || self.place == Transform::IDENTITY { self.mesh.bounds } else { Aabb3::from_points(corners(self.mesh.bounds).map(|p| self.place.point(p))) } }
     pub fn solid(&self, all: Mode) -> bool { self.alpha >= 1.0 && self.mode != Mode::Glass && all != Mode::Glass }
 }

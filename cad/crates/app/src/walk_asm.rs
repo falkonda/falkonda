@@ -248,6 +248,47 @@ fn the_list_goes_to_the_part_that_was_clicked() {
     }
 }
 
+/// A click takes the closed group that a part is in, and each further one goes a level deeper, down to the part itself.
+#[test]
+fn a_further_click_goes_into_a_closed_group() {
+    let mut d = Desk::empty("asm-deeper");
+    // many different pins, so that the list is longer than the window, and behind them four that are alike
+    let at = |i: usize| ((i % 8) as f64 * 15.0, (i / 8) as f64 * 15.0, if i < 40 { 5.0 + i as f64 * 0.1 } else { 30.0 });
+    d.s.f.app.edit(|p| {
+        use app_doc::steps::{Blend, Does, On as Plane, Outline, Simple};
+        for i in 0..44 { let (x, y, h) = at(i); p.add(Does::Simple(Simple { on: Plane::Top, shape: Outline::Circle, x: x.into(), y: y.into(), d: 10.0.into(), h: h.into(), result: Blend::New, ..Default::default() })); }
+        Ok(())
+    }).unwrap();
+    d.go("wait 1500; key Esc; click Make an assembly of it; wait 2500");
+    let g = d.a().doc.mech.components().iter().find(|c| c.name.ends_with("(4)")).unwrap_or_else(|| panic!("no group among {:?}", d.comps())).id;
+    // the group in another one, which is closed too
+    let mut outer = None;
+    d.s.f.app.asm_edit(|a| { let o = a.insert("Outer", app_doc::assembly::Comp::default(), app_doc::app_joint::Place::HOME); a.mech.set_ground(o, true).ok(); a.mech.nest(g, Some(o)).map_err(|e| e.why)?; outer = Some(o); Ok(()) });
+    let outer = outer.expect("the group was not put into another one");
+    d.s.f.app.asm_mut().unwrap().folded.insert(outer.number());
+    d.go("key F6; wait 1500");
+    let row = |d: &Desk, c: CompId| { let t = &d.s.f.ui.tree; t.find(app_ui::el::key(("comp", c.number()))).map(|n| { let n = &t.n[n]; (n.s.paint.ring.is_some() || n.s.paint.fill.is_some(), n.r.y >= n.seen.y - 0.5 && n.r.bottom() <= n.seen.bottom() + 0.5) }) };
+    let (x, y, h) = at(42);
+    let p = d.on(x, y, h);
+    let click = format!("click {} {}; wait 1500", p.x, p.y);
+    for c in [outer, g] {
+        d.go(&click);
+        assert_eq!(d.a().sel, [On::Comp(c)]);
+        assert_eq!(row(&d, c), Some((true, true)), "its row is not marked or out of sight");
+    }
+    d.go(&click);
+    let [On::Comp(c)] = d.a().sel[..] else { panic!("{:?} is picked", d.a().sel) };
+    assert!(d.a().doc.mech.held(Some(g)).any(|q| q.id == c), "it is none of the four");
+    assert_eq!(row(&d, c), Some((true, true)));
+    // it stays the one that is picked, and a group that is closed over it says that it is in there
+    d.go(&click);
+    assert_eq!(d.a().sel, [On::Comp(c)]);
+    d.s.f.app.asm_mut().unwrap().folded.insert(outer.number());
+    d.s.f.app.dirty = true;
+    d.go("wait 300");
+    assert_eq!((row(&d, c), row(&d, outer).map(|r| r.0)), (None, Some(true)));
+}
+
 #[test]
 fn an_opened_step_file_keeps_the_names_of_its_parts() {
     let (mut d, _) = Desk::pin_and_plate("asm-names");
@@ -387,4 +428,79 @@ fn its_joints_move_in_a_video() {
     d.go("key Esc; key Esc; wait 500");
     assert!(d.app().page().is_none());
     assert_eq!(d.a().doc.mech.to_text(), old);
+}
+
+#[test]
+fn a_logo_and_a_ready_look_go_on_an_assembly() {
+    let (mut d, _) = Desk::pin_and_plate("asm-logo");
+    d.go("key Esc; key Esc");
+    d.s.f.app.pic_most = 1;
+    d.s.f.app.pic_rough = true;
+    d.go("size 1600x3000; wait 50; click Picture; wait 500; click Electronics; click Neon; wait 500");
+    let pic = |d: &Desk| d.app().pic().unwrap().clone();
+    assert_eq!(app_picture::looks::Look::all().filter(|l| l.2.of(&pic(&d)).is_some()).map(|l| l.2.name).collect::<Vec<_>>(), ["Neon"]);
+    let file = std::env::temp_dir().join(format!("walk-asm-logo-{}.png", std::process::id()));
+    let mut e = png::Encoder::new(std::fs::File::create(&file).unwrap(), 40, 20);
+    e.set_color(png::ColorType::Rgb);
+    e.write_header().unwrap().write_image_data(&[20, 40, 160].repeat(800)).unwrap();
+    // on each of the two parts, where that part has the place, wherever it stands
+    for (name, at) in [("Project 1", [-20.0, 0.0, 12.0]), ("Part 2", [0.0, 0.0, 30.0])] {
+        d.s.f.app.pic_label_new(file.clone());
+        d.go("wait 100");
+        assert!(d.says("Click the part now"), "{:?}", d.told());
+        let p = d.px_of(name, at);
+        d.go(&format!("click {p}; wait 300"));
+        let l = pic(&d).labels.last().unwrap().clone();
+        assert_eq!((l.body.step, l.front), (d.comp(name).number(), [0.0, 0.0, 1.0]), "{name}: {l:?}");
+        assert!(l.at.unwrap().iter().zip(at).all(|(a, b)| (a - b).abs() < 1.0), "{name}: {l:?}");
+        assert!(d.app().page().unwrap().why.is_none() && d.app().page().unwrap().hand.is_none());
+    }
+    std::fs::remove_file(file).unwrap();
+    // lamps, logos and colours stay with the assembly in the file
+    let kept = d.app().project();
+    let text = kept.write();
+    assert!(text.starts_with("(cad-project 11 "));
+    assert_eq!(app_doc::Project::read(&text).unwrap(), kept);
+}
+
+/// A look with a surface of its own does not paint over what has a colour, only over what has none; more only when somebody says so.
+#[test]
+fn a_ready_look_keeps_the_colours_of_the_parts() {
+    use app_doc::pic::{Coat, Pic, Skin};
+    let (mut d, _) = Desk::pin_and_plate("asm-keeps");
+    let red = d.comp("Part 2");
+    d.s.f.app.color_comp(red, "#c01818");
+    d.go("key Esc; key Esc");
+    (d.s.f.app.pic_most, d.s.f.app.pic_rough) = (1, true);
+    d.go("size 1600x3000; wait 50; click Picture; wait 500");
+    let pic = |d: &Desk| d.app().pic().unwrap().clone();
+    // what each of the two wears: the plate, and the red pin
+    let wears = |d: &Desk| -> [Option<Skin>; 2] { let (p, red) = (pic(d), d.comp("Part 2").number()); [false, true].map(|r| { let t = d.app().page().unwrap().things.iter().find(|t| (t.name.unwrap().step == red) == r).unwrap(); p.on(&t.name.unwrap(), t.own).map(|c: Coat| c.skin) }) };
+    d.go("click Online shop; click Catalogue; wait 300");
+    assert_eq!(wears(&d), [Some(Skin::Blue), None]);
+    assert!(d.says("1 body keeps its own colour or material."), "{:?}", d.told());
+    let after = pic(&d);
+    // the small picture shows it before it happens, and one step takes it back
+    assert!(d.app().pic_cell(crate::picture::ALL_CELL).is_some_and(|c| !c.0.keep && c.0.coat == after.coat));
+    d.go("click Replace all colours; wait 300");
+    assert_eq!(wears(&d), [Some(Skin::Blue); 2]);
+    assert!(d.says("Bring their own colours back") && !d.says("Replace all colours"));
+    d.go("key Ctrl Z; wait 100");
+    assert_eq!(pic(&d), after);
+    // a file from before, in which the surface covers everything, looks the same and can be repaired
+    d.s.f.app.pic_set(|p| *p = Pic { coat: Some(Skin::Blue.into()), ..Pic::default() });
+    d.go("wait 100");
+    assert_eq!(wears(&d), [Some(Skin::Blue); 2]);
+    d.go("click Bring their own colours back; wait 100");
+    assert_eq!(wears(&d), [Some(Skin::Blue), None]);
+    // on what is picked, and on nothing else
+    d.s.f.app.pic_set(|p| *p = Pic::default());
+    let p = d.px_of("Part 2", [0.0, 0.0, 30.0]);
+    d.go(&format!("click {p}; wait 100; click Catalogue; wait 300"));
+    assert_eq!(wears(&d), [None, Some(Skin::Blue)]);
+    assert!(pic(&d).coat.is_none());
+    // and it stays so in the file
+    let kept = d.app().project();
+    assert_eq!(app_doc::Project::read(&kept.write()).unwrap(), kept);
+    assert_eq!(d.s.cut(), Vec::<String>::new());
 }

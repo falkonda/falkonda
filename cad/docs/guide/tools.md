@@ -15,6 +15,9 @@ Tools without a place in the bar are under **All tools** (`Shift A`). Point at a
 | **Sweep** | `W` | pulls a shape along a path, for pipes and grips |
 | **Loft** | | blends from one shape to the next |
 | **Text** | | raised or engraved letters on any face |
+| **Project** | `Shift P` | puts a sketch onto a face of any form: as lines, engraved, or raised |
+
+With **Project** everything goes straight onto the part, seen from the sketch. It takes the first face it meets, or those you click.
 
 ## Ready shapes
 

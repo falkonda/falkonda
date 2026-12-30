@@ -87,12 +87,16 @@ pub fn axis_name(w: &Work, x: &Axis) -> String {
     }
 }
 fn body_names(w: &Work, l: &[names::Body]) -> Option<String> { match l { [] => None, l if l.len() < 3 => Some(l.iter().map(|b| w.body_name(*b)).collect::<Vec<_>>().join(", ")), l => Some(format!("{} bodies", l.len())) } }
+/// Where a drawing goes when no face was picked for it.
+const FIRST: &str = "What it meets first";
 /// What stands in a field, if anything does.
 fn holds(w: &Work, d: &Does, s: Slot) -> Option<String> {
     let step = |k: u32| w.part.step(k).map(|s| s.name.clone());
     let faces = |n: usize| (n > 0).then(|| count(n, "face", "faces"));
     match (s, d) {
         (Slot::Shapes, Does::Extrude(Extrude { of, shapes, .. }) | Does::Revolve(Revolve { of, shapes, .. }) | Does::Sweep(Sweep { of, shapes, .. })) => { let n = step(*of)?; Some(if shapes.is_empty() { format!("All of {n}") } else { format!("{} of {n}", count(shapes.len(), "shape", "shapes")) }) }
+        (Slot::Drawing, Does::Project(Project { of, shapes, .. })) => { let n = step(*of)?; Some(if shapes.is_empty() { format!("All of {n}") } else { format!("{} of {n}", count(shapes.len(), "shape", "shapes")) }) }
+        (Slot::Faces, Does::Project(e)) => faces(e.onto.len()).or(Some(FIRST.into())),
         (Slot::Line, Does::Revolve(e)) => Some(axis_name(w, &e.axis)),
         (Slot::Way, Does::Sweep(e)) => if e.along != 0 { step(e.along) } else { (!e.edges.is_empty()).then(|| count(e.edges.len(), "edge", "edges")) },
         (Slot::Through, Does::Loft(e)) => (!e.through.is_empty()).then(|| e.through.iter().filter_map(|k| step(*k)).collect::<Vec<_>>().join(", ")),
@@ -120,8 +124,8 @@ fn slot(v: &V<'_>, w: &Work, d: &Does, s: Slot, name: &str) -> El {
     let has = holds(w, d, s);
     let on = w.tool.as_ref().and_then(|t| t.slot) == Some(s);
     // only lists can be emptied, a field for one thing is simply filled anew
-    let list = matches!(s, Slot::Shapes | Slot::Way | Slot::Through | Slot::Edges | Slot::Open | Slot::Faces | Slot::Rounds | Slot::What | Slot::To | Slot::With | Slot::Bodies);
-    let clear = (list && has.is_some() && has.as_deref() != Some("Everything")).then(|| act(move |a| a.clear_slot(s)));
+    let list = matches!(s, Slot::Shapes | Slot::Drawing | Slot::Way | Slot::Through | Slot::Edges | Slot::Open | Slot::Faces | Slot::Rounds | Slot::What | Slot::To | Slot::With | Slot::Bodies);
+    let clear = (list && has.is_some() && !matches!(has.as_deref(), Some("Everything" | FIRST)) && !(s == Slot::Drawing && has.as_deref().is_some_and(|h| h.starts_with("All of")))).then(|| act(move |a| a.clear_slot(s)));
     let empty = has.is_none();
     col().kid(label(t, name)).kid(pick_field(t, ("slot", s), ink_of(t, Some(s)), has.as_deref().unwrap_or(wants(Some(s))), empty, on, act(move |a| a.set_slot(s)), clear))
 }
@@ -168,6 +172,13 @@ fn fields(v: &mut V<'_>, w: &Work, s: &Step) -> El {
         Does::Extrude(x) => { e = e.kid(slot(v, w, d, Slot::Shapes, "Shapes")).kid(col().margin(8.0, 0.0, 0.0, 0.0).kid(far(v, w, s, &x.to, s.cuts()))); e = e.kid(num("taper").margin(8.0, 0.0, 0.0, 0.0)).maybe(result(v, w, &x.result)); }
         Does::Revolve(x) => { let flip = ib(t, "flip", false, set(|d| if let Some(f) = d.flip_mut() { *f = !*f; })).tip("Other way", "", ""); e = e.kid(slot(v, w, d, Slot::Shapes, "Shapes")).kid(slot(v, w, d, Slot::Line, "Axis")).kid(main("angle", (w.vals.num(&x.angle).unwrap_or(360.0) < 360.0).then_some(flip))).maybe(result(v, w, &x.result)); }
         Does::Sweep(x) => e = e.kid(slot(v, w, d, Slot::Shapes, "Shape")).kid(slot(v, w, d, Slot::Way, "Path")).maybe(result(v, w, &x.result)),
+        Does::Project(x) => {
+            let b = |name: &str, q: Print| { let on = x.how == q; (None, name.to_string(), on, set(move |d| if let Does::Project(x) = d { x.how = q.clone(); })) };
+            let flip = ib(t, "flip", false, set(|d| if let Some(f) = d.flip_mut() { *f = !*f; })).tip("Other way", "", "");
+            e = e.kid(slot(v, w, d, Slot::Drawing, "Sketch")).kid(row().gap(8.0).align(Put::End).kid(slot(v, w, d, Slot::Faces, "Onto").grow(1.0)).kid(flip));
+            e = e.kid(label(t, "Leaves")).kid(seg(t, "print", true, vec![b("Lines", Print::Lines), b("Engraved", Print::In), b("Raised", Print::Out)]));
+            if x.how != Print::Lines { e = e.kid(main("h", None)); }
+        }
         Does::Loft(x) => { let on = x.ruled; e = e.kid(slot(v, w, d, Slot::Through, "Shapes in order")).kid(switch(t, "Straight walls", on, set(move |d| if let Does::Loft(l) = d { l.ruled = !on; })).margin(8.0, 0.0, 0.0, 0.0)).maybe(result(v, w, &x.result)); }
         Does::Simple(x) => {
             e = e.kid(slot(v, w, d, Slot::On, "Placed on")).kid(col().margin(8.0, 0.0, 0.0, 0.0).kid(far(v, w, s, &x.to, s.cuts())));

@@ -1,13 +1,21 @@
-//! Threads that are only drawn: a fine line along the crest, on the wall of the bore or around the shaft.
+//! What is only drawn on the part: a thread as a fine line along the crest, on the wall of the bore or around the shaft, and the
+//! lines of a sketch that was projected onto it.
 use crate::work::Work;
 use app_doc::steps::Does;
 use app_engine::Is;
+use app_engine::Trail;
 use app_engine::thread::Winding;
 use app_stage::{EdgeLine, Item, Mesh};
 use std::sync::Arc;
 
-/// The line of one thread. It is made once and stays while the thread is the same.
-pub struct Coil { of: Winding, mesh: Arc<Mesh> }
+#[derive(PartialEq)]
+enum Of { Thread(Winding), Trail(u32, Arc<Vec<Trail>>) }
+/// The line of one thread, or the projected lines of one step. It is made once and stays while that is the same.
+pub struct Coil { of: Of, mesh: Arc<Mesh> }
+impl Coil {
+    /// The step whose projected lines these are.
+    pub fn trail(&self) -> Option<u32> { if let Of::Trail(id, _) = self.of { Some(id) } else { None } }
+}
 
 /// The threads of a part that nothing was cut for, each only once.
 pub fn threads_of(part: &app_doc::Part, b: &app_engine::Built) -> Vec<Winding> {
@@ -31,12 +39,20 @@ impl Work {
     /// Puts their lines behind everything else on the stage.
     pub fn wind(&mut self) {
         let mut old = std::mem::take(&mut self.coils);
-        for w in self.drawn_threads() {
-            let i = old.iter().position(|c| c.of == w);
-            let c = i.map_or_else(|| Coil { of: w, mesh: Arc::new(Mesh::new(vec![], vec![], 0, vec![EdgeLine { pts: w.line(w.face * if w.hollow { 0.998 } else { 1.002 }, 30), sharp: true, faces: [0, 0] }])) }, |i| old.swap_remove(i));
+        let trails = self.built.iter().filter(|_| !self.pale).flat_map(|b| b.trails.iter().map(|(id, l)| (Of::Trail(*id, l.clone()), true))).collect::<Vec<_>>();
+        let threads = self.drawn_threads().into_iter().map(|w| { let on = !self.part.look(w.body).hide; (Of::Thread(w), on) }).collect::<Vec<_>>();
+        for (of, on) in threads.into_iter().chain(trails) {
+            let i = old.iter().position(|c| c.of == of);
+            let line = |pts: Vec<_>| EdgeLine { pts, sharp: true, faces: [0, 0] };
+            let c = i.map_or_else(|| {
+                let l = match &of { Of::Thread(w) => vec![line(w.line(w.face * if w.hollow { 0.998 } else { 1.002 }, 30))], Of::Trail(_, l) => l.iter().map(|l| line(app_engine::smooth(&l.1))).collect() };
+                Coil { of, mesh: Arc::new(Mesh::new(vec![], vec![], 0, l)) }
+            }, |i| old.swap_remove(i));
             let mut i = Item::new(c.mesh.clone());
-            (i.ghost, i.shadow, i.visible) = (true, false, !self.part.look(w.body).hide);
-            i.edge_alpha = if self.sketch.is_some() { 0.25 } else { 0.55 };
+            (i.ghost, i.shadow, i.visible) = (true, false, on);
+            let trail = c.trail().is_some();
+            if trail { i.width = 2.0; }
+            i.edge_alpha = match (self.sketch.is_some(), trail) { (true, _) => 0.25, (_, false) => 0.55, _ => 1.0 };
             self.scene.items.push(i);
             self.coils.push(c);
         }

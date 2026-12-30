@@ -8,6 +8,7 @@ use std::sync::{Arc, OnceLock};
 
 use crate::camera::Camera;
 use crate::error::{Error, Result, within};
+use crate::label::Label;
 use crate::light::{Lamp, Surroundings};
 use crate::material::Material;
 use crate::place::{Bounds, Place, Vec3};
@@ -59,17 +60,24 @@ pub struct Body {
     pub material: MaterialId,
     /// Faces of another material than the rest: the number of the face, and what it is made of.
     pub faces: Vec<(u32, MaterialId)>,
+    /// Pictures on it, a later one over an earlier one.
+    pub labels: Vec<Label>,
     pub place: Place,
     pub visible: bool,
 }
 
 impl Body {
     pub fn new(shape: Shape, material: MaterialId) -> Self {
-        Body { shape, material, faces: Vec::new(), place: Place::ORIGIN, visible: true }
+        Body { shape, material, faces: Vec::new(), labels: Vec::new(), place: Place::ORIGIN, visible: true }
     }
 
     pub fn at(self, place: Place) -> Self {
         Body { place, ..self }
+    }
+
+    pub fn with_label(mut self, label: Label) -> Self {
+        self.labels.push(label);
+        self
     }
 
     pub fn with_face(mut self, face: u32, material: MaterialId) -> Self {
@@ -173,6 +181,7 @@ impl Scene {
 
     fn check_body(&self, body: &Body) -> Result<()> {
         body.place.check()?;
+        body.labels.iter().try_for_each(Label::check)?;
         let mut materials = body.faces.iter().map(|(_, material)| *material).chain([body.material]);
         match materials.all(|material| self.materials.contains_key(&material)) {
             true => Ok(()),

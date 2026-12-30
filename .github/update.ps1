@@ -41,12 +41,15 @@ $before = Made
 
 $window = Start-Process $program "`"$board`"" -PassThru
 Wait-For "it fetches $new by itself" { Test-Path "$folder\next\Falkonda-Setup.exe" }
+# the sign comes only while nobody points at the bar
+[Windows.Forms.Cursor]::Position = New-Object Drawing.Point 900, 700
 Start-Sleep 15
 Picture "1-ready"
-# "… is ready" at the top right, then "Restart into …" on the page that opens in the middle of the window
-Click 1703 22
+# "New version …" at the top right, then "Restart and update" in the panel below it. Its height goes by the first four points of
+# docs/release-notes.md; `pretend` of ecad-renew shows it on Linux before a release.
+Click 1525 22
 Picture "2-what-is-new"
-Click 848 388
+Click 1689 422
 Wait-For "$old ended" { (Test-Path "$folder\before\version") -and (Made) -and (Made) -ne $before }
 Wait-For "$new opened the board again" { Get-CimInstance Win32_Process -Filter "Name = 'Falkonda.exe'" | Where-Object { $_.CommandLine -like "*blinker.kicad_pcb*" } }
 Start-Sleep 75
