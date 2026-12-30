@@ -111,6 +111,8 @@ impl Board {
         let mail: Mail = Arc::new(move |c| if send.send(c).is_ok() { ring() });
         let mut desk = Desk::new([1200, 800], 1.0, around, mail);
         desk.app.inside = true;
+        // so that `ecad show FILE` knows when it is there
+        desk.open_house();
         if look { desk.app.looking = Looking::Chosen; }
         match p {
             Some(p) if p.is_dir() => desk.push(Event::File(p.to_path_buf())),

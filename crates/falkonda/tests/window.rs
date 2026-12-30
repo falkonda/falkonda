@@ -18,8 +18,11 @@ impl Home {
         std::fs::copy(Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/boards").join(from).with_extension("kicad_pcb"), &p).unwrap();
         p
     }
-    fn call(&self, args: &[&str]) -> std::process::Output {
-        Command::new(env!("CARGO_BIN_EXE_falkonda")).args(args).env("CAD_HOME", self.0.join("cad")).env("HOME", &self.0).env("XDG_STATE_HOME", self.0.join("state")).env("XDG_DATA_HOME", self.0.join("data")).env("XDG_CONFIG_HOME", self.0.join("config")).output().unwrap()
+    fn call(&self, args: &[&str]) -> std::process::Output { self.command(args).output().unwrap() }
+    fn command(&self, args: &[&str]) -> Command {
+        let mut c = Command::new(env!("CARGO_BIN_EXE_falkonda"));
+        c.args(args).env("CAD_HOME", self.0.join("cad")).env("HOME", &self.0).env("XDG_STATE_HOME", self.0.join("state")).env("XDG_DATA_HOME", self.0.join("data")).env("XDG_CONFIG_HOME", self.0.join("config"));
+        c
     }
     /// What the program prints on its way.
     fn go(&self, script: &str) -> String {
@@ -95,4 +98,15 @@ fn every_guide_opens_and_leads_on() {
     let h = Home::new("guides");
     let out = h.go("key F1; click Files for the factory; words");
     assert!(says(&out, "Make the files") && says(&out, "Commands and scripts") && says(&out, "Tools for parts"), "{out}");
+}
+
+/// An AI program that was connected in the window starts this one with a single word, and speaks with it.
+#[test]
+fn an_ai_program_gets_an_answer() {
+    use std::io::Write;
+    let h = Home::new("serve");
+    let mut p = h.command(&["serve"]).stdin(std::process::Stdio::piped()).stdout(std::process::Stdio::piped()).stderr(std::process::Stdio::piped()).spawn().unwrap();
+    p.stdin.take().unwrap().write_all(b"{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\",\"params\":{\"protocolVersion\":\"2025-06-18\",\"capabilities\":{},\"clientInfo\":{\"name\":\"test\",\"version\":\"1\"}}}\n").unwrap();
+    let o = p.wait_with_output().unwrap();
+    assert!(String::from_utf8_lossy(&o.stdout).contains("serverInfo"), "{o:?}");
 }

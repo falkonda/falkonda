@@ -21,6 +21,7 @@ or [your first part](../../cad/docs/guide/first-part.md). You need no experience
 | Try it before I order it | [Run your board](https://github.com/falkonda/falkonda-ecad/blob/main/docs/guide/run.md) |
 | Order it | [Files for the factory](https://github.com/falkonda/falkonda-ecad/blob/main/docs/guide/make.md) |
 | Bring a design from another program | [Other programs](https://github.com/falkonda/falkonda-ecad/blob/main/docs/guide/import.md) |
+| Let an AI work while I watch | [Work with an AI](https://github.com/falkonda/falkonda-ecad/blob/main/docs/guide/work-with-an-ai.md) |
 | Work without a window | [Commands and scripts](https://github.com/falkonda/falkonda-ecad/blob/main/docs/guide/commands.md) |
 
 ## 3D parts

@@ -18,6 +18,8 @@ An older version finds this one by itself.
 - **More for product videos:** your own lamps, logos, parts that move, and music.
 - **Strength and heat of parts:** does it hold, how far does it bend, how hot does it get. An estimate, in colours on the part.
 - **Boards:** lay tracks along a line you draw, try the first switch-on before you build it, run programs for the RP2040, draw your own symbols.
+- Two pin headers for one module, such as an ESP32 board, stay as far apart as the module needs.
+- **An AI on your computer can work on a board while you watch**, if you let it in: the star at the top right of a board. Falkonda needs none.
 - Capacitors stand at the supply pin they belong to, and names at their own part.
 - Fusion 360 and SolidWorks files are read with several cores at once.
 - Falkonda warns before an update while the autorouter works.

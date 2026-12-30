@@ -19,6 +19,8 @@ fn main() -> ExitCode {
     let by_name = first.is_none() && std::env::current_exe().is_ok_and(|p| install::is_installer(&p));
     let done = match first.as_deref() {
         Some("--install") => put(false),
+        // AI programs that were connected in the window start it so, as `aide::server` of the board app says
+        Some("serve") => return falkonda::command(std::env::args_os().skip(1).map(|a| a.to_string_lossy().into_owned()).collect()),
         None if by_name => put(true),
         Some("--remove") => install::remove().map(|()| println!("Falkonda is gone from the menu. If other programs of ours were there before, they are back. Projects and settings stay.")),
         _ => window(),
