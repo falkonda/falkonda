@@ -40,6 +40,12 @@ pub fn photo(a: &mut App, then: impl FnOnce(&mut App, PathBuf) + Send + 'static)
     ask(a, Ask { title: "Choose a photo".into(), name: None, kinds: vec![("Photos".into(), crate::files::PHOTOS.map(String::from).to_vec())], folder: (!folder.is_empty()).then(|| folder.into()) }, then);
 }
 
+/// Asks for music.
+pub fn music(a: &mut App, then: impl FnOnce(&mut App, PathBuf) + Send + 'static) {
+    let folder = a.set.folder.clone();
+    ask(a, Ask { title: "Choose your music".into(), name: None, kinds: vec![("Music".into(), vec!["mp3".into()])], folder: (!folder.is_empty()).then(|| folder.into()) }, then);
+}
+
 fn home() -> PathBuf {
     let h = std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" }).map_or_else(std::env::temp_dir, PathBuf::from);
     let d = h.join("Documents");

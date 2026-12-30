@@ -1,5 +1,6 @@
 //! A film of the part: many pictures, packed as H.264 into an MP4 file, which every phone and every browser plays.
 use crate::letters::Pen;
+use crate::sound::Track;
 use crate::reel::{Frame, Plan, posed, tuned};
 use crate::{Set, Settings, Thing, finished, noise, studio};
 use app_doc::pic::{Ground, Pic};
@@ -31,9 +32,11 @@ impl Film {
         self.pictures += 1;
         Ok(())
     }
-    pub fn file(mut self) -> Result<Vec<u8>, String> {
+    pub fn file(self) -> Result<Vec<u8>, String> { self.with(None) }
+    /// The file with music in it.
+    pub fn with(mut self, sound: Option<&Track>) -> Result<Vec<u8>, String> {
         self.stream.extend(self.encoder.try_flush().map_err(|e| format!("{e:?}"))?);
-        mp4(&self.stream, self.size, self.pictures)
+        mp4(&self.stream, self.size, self.pictures, sound.filter(|s| !s.units.is_empty()))
     }
 }
 
@@ -75,8 +78,36 @@ fn b(name: &[u8; 4], inside: &[&[u8]]) -> Vec<u8> {
 }
 fn n(list: &[u32]) -> Vec<u8> { list.iter().flat_map(|v| v.to_be_bytes()).collect() }
 
+/// How many lie next to each other in the file, `per` each time but the last, and the same as the file says it.
+fn runs(all: usize, per: usize) -> (Vec<usize>, Vec<u8>) {
+    let l: Vec<usize> = (0..all.div_ceil(per)).map(|i| per.min(all - i * per)).collect();
+    let mut say = vec![[1, l[0] as u32, 1]];
+    if l.len() > 1 && l[l.len() - 1] != l[0] { say.push([l.len() as u32, l[l.len() - 1] as u32, 1]); }
+    (l, [n(&[0, say.len() as u32]), n(&say.concat())].concat())
+}
+/// What the music is, for a player. `long` is counted in pictures.
+fn heard(t: &Track, long: u32, table: &[u8], at: &[u32]) -> Vec<u8> {
+    let d = |tag: u8, inside: &[&[u8]]| -> Vec<u8> { let v = inside.concat(); [&[tag, v.len() as u8][..], &v].concat() };
+    let (units, sizes) = (t.units.len() as u32, t.units.iter().map(|u| u.len() as u32).collect::<Vec<_>>());
+    let bits = (sizes.iter().map(|s| f64::from(*s)).sum::<f64>() * 8.0 * f64::from(t.rate) / (f64::from(units) * f64::from(t.per))) as u32;
+    let kind = d(4, &[&[if t.first { 0x6b } else { 0x69 }, 0x15, 0, 0x18, 0], &n(&[bits, bits])]);
+    let esds = b(b"esds", &[&n(&[0]), &d(3, &[&[0, 0, 0], &kind, &d(6, &[&[2]])])]);
+    let sample = b(b"mp4a", &[&n(&[0, 1, 0, 0, if t.one { 0x1_0010 } else { 0x2_0010 }, 0, t.rate << 16]), &esds]);
+    b(b"trak", &[
+        &b(b"tkhd", &[&n(&[3, 0, 0, 2, 0, long, 0, 0, 0, 0x100_0000, 0x10000, 0, 0, 0, 0x10000, 0, 0, 0, 0x4000_0000, 0, 0])]),
+        // encoders put a little silence first, which nobody should hear
+        &b(b"edts", &[&b(b"elst", &[&n(&[0, 1, long, t.early, 0x10000])])]),
+        &b(b"mdia", &[
+            &b(b"mdhd", &[&n(&[0, 0, 0, t.rate, units * t.per, 0x55c4_0000])]), &b(b"hdlr", &[&n(&[0, 0]), b"soun", &[0; 12], b"Music\0"]),
+            &b(b"minf", &[&b(b"smhd", &[&n(&[0, 0])]), &b(b"dinf", &[&b(b"dref", &[&n(&[0, 1]), &b(b"url ", &[&n(&[1])])])]), &b(b"stbl", &[
+                &b(b"stsd", &[&n(&[0, 1]), &sample]), &b(b"stts", &[&n(&[0, 1, units, t.per])]), &b(b"stsc", &[table]), &b(b"stsz", &[&n(&[0, 0, units]), &n(&sizes)]), &b(b"stco", &[&n(&[0, at.len() as u32]), &n(at)]),
+            ])]),
+        ]),
+    ])
+}
+
 /// The file around the stream (ISO/IEC 14496-12, -14 and -15).
-fn mp4(stream: &[u8], (w, h): (usize, usize), pictures: usize) -> Result<Vec<u8>, String> {
+fn mp4(stream: &[u8], (w, h): (usize, usize), pictures: usize, sound: Option<&Track>) -> Result<Vec<u8>, String> {
     let (mut settings, mut more): (Option<&[u8]>, Option<&[u8]>) = (None, None);
     let (mut data, mut sizes, mut whole) = (vec![], vec![], vec![]);
     for p in pieces(stream) {
@@ -105,12 +136,22 @@ fn mp4(stream: &[u8], (w, h): (usize, usize), pictures: usize) -> Result<Vec<u8>
     if s[1] >= 100 { config.extend([0xfd, 0xf8, 0xf8, 0]); }
     let wide = ((w as u32) << 16) | h as u32;
     let sample = b(b"avc1", &[&n(&[0, 1, 0, 0, 0, 0, wide, 0x48_0000, 0x48_0000, 0, 0x1_0000]), &[0; 30], &[0, 0x18, 0xff, 0xff], &b(b"avcC", &[&config]), &b(b"colr", &[b"nclx", &[0, 1, 0, 1, 0, 1, 0]])]);
+    // with music a second of pictures and a second of sound take turns, so that a player has both at hand
+    let (seen, seen_say) = runs(pictures, if sound.is_some() { RATE as usize } else { pictures });
+    let (hear, hear_say) = sound.map_or((vec![], vec![]), |s| runs(s.units.len(), s.rate.div_ceil(s.per) as usize));
+    let (mut all, mut seen_at, mut hear_at) = (Vec::with_capacity(data.len()), vec![], vec![]);
+    let (mut p, mut u, mut from) = (0, 0, 0);
+    for i in 0..seen.len().max(hear.len()) {
+        if let Some(k) = seen.get(i) { let end = from + sizes[p..p + k].iter().map(|s| *s as usize).sum::<usize>(); seen_at.push(all.len() as u32); all.extend(&data[from..end]); (p, from) = (p + k, end); }
+        if let (Some(k), Some(s)) = (hear.get(i), sound) { hear_at.push(all.len() as u32); for v in &s.units[u..u + k] { all.extend(v); } u += k; }
+    }
+    let moved = |at: &[u32], by: u32| at.iter().map(|a| a + by).collect::<Vec<_>>();
     let table = |offset: u32| b(b"stbl", &[
         &b(b"stsd", &[&n(&[0, 1]), &sample]), &b(b"stts", &[&n(&[0, 1, long, 1])]), &b(b"stss", &[&n(&[0, whole.len() as u32]), &n(&whole)]),
-        &b(b"stsc", &[&n(&[0, 1, 1, long, 1])]), &b(b"stsz", &[&n(&[0, 0, long]), &n(&sizes)]), &b(b"stco", &[&n(&[0, 1, offset])]),
+        &b(b"stsc", &[&seen_say]), &b(b"stsz", &[&n(&[0, 0, long]), &n(&sizes)]), &b(b"stco", &[&n(&[0, seen_at.len() as u32]), &n(&moved(&seen_at, offset))]),
     ]);
     let info = |offset: u32| b(b"moov", &[
-        &b(b"mvhd", &[&n(&[0, 0, 0, RATE, long, 0x10000, 0x0100_0000, 0, 0]), &flat, &[0; 24], &n(&[2])]),
+        &b(b"mvhd", &[&n(&[0, 0, 0, RATE, long, 0x10000, 0x0100_0000, 0, 0]), &flat, &[0; 24], &n(&[if sound.is_some() { 3 } else { 2 }])]),
         &b(b"trak", &[
             &b(b"tkhd", &[&n(&[3, 0, 0, 1, 0, long, 0, 0, 0, 0]), &flat, &n(&[(w as u32) << 16, (h as u32) << 16])]),
             &b(b"mdia", &[
@@ -118,16 +159,18 @@ fn mp4(stream: &[u8], (w, h): (usize, usize), pictures: usize) -> Result<Vec<u8>
                 &b(b"minf", &[&b(b"vmhd", &[&n(&[1, 0, 0])]), &b(b"dinf", &[&b(b"dref", &[&n(&[0, 1]), &b(b"url ", &[&n(&[1])])])]), &table(offset)]),
             ]),
         ]),
+        &sound.map_or(vec![], |s| heard(s, long, &hear_say, &moved(&hear_at, offset))),
     ]);
     // what the film is stands before it, so that a browser can begin while it still loads
     let kind = b(b"ftyp", &[b"isom", &n(&[0x200]), b"isomiso2avc1mp41"]);
     let offset = (kind.len() + info(0).len() + 8) as u32;
-    Ok([kind, info(offset), b(b"mdat", &[&data])].concat())
+    Ok([kind, info(offset), b(b"mdat", &[&all])].concat())
 }
 
 /// How large a film gets, and how many paths of light each point of a picture. It has the shape of the picture.
 pub fn size(pic: &Pic) -> ((u32, u32), u32) {
-    let (long, samples) = if pic.samples > 256 { (1920.0, 32) } else if pic.samples > 64 { (1280.0, 16) } else { (640.0, 8) };
+    // measured: at full size more light than this can't be seen
+    let (long, samples) = if pic.samples > 256 { (1920.0, 16) } else if pic.samples > 64 { (1280.0, 16) } else { (640.0, 8) };
     let (w, h) = pic.points();
     let k = (long / f64::from(w.max(h))).min(1.0);
     let even = |v: u32| ((f64::from(v) * k / 2.0).round() as u32 * 2).max(16);
@@ -190,6 +233,9 @@ fn film(o: &Order, state: &Mutex<State>, news: &(impl Fn() + Send + Clone + 'sta
     let pic = on_paper(&o.pic);
     let (w, h) = (o.size.0 as usize, o.size.1 as usize);
     let mut film = Film::new(w, h)?;
+    // first, so that a mistake in it does not come after an hour of work
+    let pictures = o.plan.pictures().min(o.most.max(1));
+    let music = pic.music.as_ref().filter(|_| pic.loud > 0.0).map(|m| crate::sound::track(m, pic.loud, pictures as f64 / f64::from(RATE))).transpose()?;
     let mut pen = Pen::new(o.letters.0, o.letters.1);
     // from one picture to the next only a few things change: the rest stays ready
     let (mut set, bench, mut steady) = (Set::default(), Bench::default(), Steady::default());
@@ -198,8 +244,8 @@ fn film(o: &Order, state: &Mutex<State>, news: &(impl Fn() + Send + Clone + 'sta
     let mut wait: Vec<Frame> = vec![];
     // the last picture before the last cut
     let mut old: Vec<u8> = vec![];
-    let mut lay = |px: &[u8], l: &[Frame], old: &[u8]| -> Result<(), String> { for f in l { let mut px = px.to_vec(); over(&mut px, (w, h), f, old, &mut pen, pic.ground); film.add(&px)?; } Ok(()) };
-    for i in 0..o.plan.pictures().min(o.most.max(1)) {
+    let mut lay = |px: &[u8], l: &[Frame], old: &[u8]| -> Result<(), String> { for f in l { let mut px = px.to_vec(); over(&mut px, (w, h), f, old, &mut pen, &pic); film.add(&px)?; } Ok(()) };
+    for i in 0..pictures {
         let f = o.plan.at(i as f64 / f64::from(RATE));
         // behind a cut nothing is where it was
         if wait.last().is_some_and(|q| q.scene != f.scene) && o.plan.scenes()[f.scene].cut != Cut::On && let Some(px) = std::mem::take(&mut steady).end() {
@@ -208,7 +254,7 @@ fn film(o: &Order, state: &Mutex<State>, news: &(impl Fn() + Send + Clone + 'sta
         }
         // the same picture again if nothing has moved
         if !wait.last().is_some_and(|q| (q.stand, &q.places, q.sharp, q.turn) == (f.stand, &f.places, f.sharp, f.turn)) {
-            set.turn = f.turn;
+            (set.turn, set.floor) = (f.turn, f.floor);
             let scene = set.update(&posed(&o.things, &f), &tuned(&pic, &f), f.stand).map_err(|e| e.to_string())?;
             let ((tell, told), other) = (std::sync::mpsc::channel(), news.clone());
             let render = Arc::new(bench.render(scene, &look, move || { let _ = tell.send(()); other(); }).map_err(|e| e.to_string())?);
@@ -226,15 +272,15 @@ fn film(o: &Order, state: &Mutex<State>, news: &(impl Fn() + Send + Clone + 'sta
         news();
     }
     if let Some(px) = steady.end() { lay(&px, &wait, &old)?; }
-    film.file()
+    film.with(music.as_ref())
 }
 /// What lies over a rendered picture: the scene before, the words, and the colour of the ground.
-pub fn over(px: &mut [u8], (w, h): (usize, usize), f: &Frame, old: &[u8], pen: &mut Pen, ground: Ground) {
+pub fn over(px: &mut [u8], (w, h): (usize, usize), f: &Frame, old: &[u8], pen: &mut Pen, pic: &Pic) {
     let lay = |px: &mut [u8], k: f64, of: &dyn Fn(usize) -> u8| { let k = (k.clamp(0.0, 1.0) * 256.0) as u32; for (i, p) in px.iter_mut().enumerate() { *p = ((u32::from(*p) * (256 - k) + u32::from(of(i)) * k + 128) >> 8) as u8; } };
     if f.before > 0.0 && old.len() == px.len() { lay(px, f.before, &|i| old[i]); }
     // what is empty at the upper edge
     let far: Vec<u8> = (0..4).map(|c| { let l: Vec<u32> = (0..w).step_by((w / 64).max(1)).map(|x| u32::from(px[x * 4 + c])).collect(); (l.iter().sum::<u32>() / l.len().max(1) as u32) as u8 }).collect();
-    pen.say(px, (w, h), &f.said, ground);
+    pen.say(px, (w, h), &f.said, pic);
     if f.there < 1.0 { lay(px, 1.0 - f.there, &|i| far[i % 4]); }
 }
 
@@ -283,11 +329,37 @@ mod tests {
     }
 
     #[test]
+    fn a_film_can_be_heard() {
+        let (w, h, pictures) = (32usize, 32usize, 60);
+        // `FILM_MUSIC` and `FILM_TO` try it with real music and a real player
+        let song = std::env::var_os("FILM_MUSIC").map(std::path::PathBuf::from);
+        let at = song.clone().unwrap_or_else(|| { let p = std::env::temp_dir().join(format!("film-heard-{}.mp3", std::process::id())); std::fs::write(&p, crate::sound::tests::silent(30, false)).unwrap(); p });
+        let s = crate::sound::read(&at).unwrap();
+        if song.is_none() { std::fs::remove_file(&at).unwrap(); }
+        let t = crate::sound::track(&s, 50.0, pictures as f64 / f64::from(RATE)).unwrap();
+        let mut f = Film::new(w, h).unwrap();
+        for i in 0..pictures { f.add(&[i as u8 * 4, 90, 30, 255].repeat(w * h)).unwrap(); }
+        let file = f.with(Some(&t)).unwrap();
+        if let Some(to) = std::env::var_os("FILM_TO") { std::fs::write(to, &file).unwrap(); }
+        // both tracks say where their seconds lie, and there they are
+        let all = |name: &[u8]| -> Vec<usize> { (0..file.len() - 4).filter(|i| file[*i..i + 4] == *name).map(|i| i + 4).collect() };
+        let num = |i: usize| u32::from_be_bytes(file[i..i + 4].try_into().unwrap()) as usize;
+        let at = all(b"stco");
+        assert_eq!((at.len(), num(at[0] + 4)), (2, 3));
+        for i in 0..3 { let p = num(at[0] + 8 + 4 * i); assert!(num(p) < 20_000 && matches!(file[p + 4] & 31, 1 | 5), "{i}"); }
+        for i in 0..num(at[1] + 4) { let p = num(at[1] + 8 + 4 * i); assert_eq!((file[p], file[p + 1] & 0xe0), (0xff, 0xe0), "{i}"); }
+        let last = num(at[1] + 4 + 4 * num(at[1] + 4));
+        let sizes = all(b"stsz")[1] + 12;
+        let per = t.rate.div_ceil(t.per) as usize;
+        assert_eq!(last + (t.units.len().div_ceil(per) * per - per..t.units.len()).map(|i| num(sizes + 4 * i)).sum::<usize>(), file.len());
+    }
+
+    #[test]
     fn a_film_has_the_shape_of_the_picture() {
         use app_doc::pic::Size;
         let p = |size, upright, samples| super::size(&Pic { size, upright, samples, ..Pic::default() });
         assert_eq!(p(Size::Screen, false, 256), ((1280, 720), 16));
-        assert_eq!(p(Size::Screen, true, 1024), ((1080, 1920), 32));
+        assert_eq!(p(Size::Screen, true, 1024), ((1080, 1920), 16));
         assert_eq!(p(Size::Square, false, 64), ((640, 640), 8));
         let ((w, h), _) = p(Size::A4, false, 256);
         assert!(w == 1280 && h % 2 == 0 && (f64::from(w) / f64::from(h) - 3508.0 / 2480.0).abs() < 0.01);

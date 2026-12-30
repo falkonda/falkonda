@@ -32,9 +32,11 @@ pub const LETTERS: (&[&[u8]], &[&str]) = (&[include_bytes!("../../app/assets/fon
 pub struct Ran { pub report: Report<Body>, pub jobs: Vec<Job>, /** Assemblies to keep, each with its file. */ pub saves: Vec<(String, app_doc::Project)>, /** It asked for distances. */ pub checked: bool }
 
 /// Runs a script that may use the words for films and joints. The files are not made yet.
-pub fn run(runner: &mut Runner<Occt>, src: &str, opt: &Options) -> Ran {
+pub fn run(runner: &mut Runner<Occt>, src: &str, opt: &Options) -> Ran { run_beside(runner, src, opt, None) }
+/// The same for a script that lies in a folder: pictures for labels are looked for there.
+pub fn run_beside(runner: &mut Runner<Occt>, src: &str, opt: &Options, folder: Option<&std::path::Path>) -> Ran {
     use kern_script::Diag;
-    let mut s = Studio::new();
+    let mut s = Studio::new().beside(folder);
     let mut report = runner.run_in(&mut s, src, opt);
     if report.ok() && s.left() { report.warnings.push(Diag::new(0, "no film shows the last scenes").fix("end with film([...],\"part.mp4\")")); }
     let (mut jobs, mut saves) = (vec![], vec![]);
@@ -77,7 +79,7 @@ impl Job {
                 all = all.union(size);
                 // as fine as the window shows it
                 let s = show(b, Fine { chord: (size.size().norm() / 4000.0).clamp(0.002, 0.2), turn: 0.1 }).map_err(e)?;
-                things.push(thing(&s, name, coat).ok_or_else(|| format!("{} is empty", called()))?);
+                things.push(thing(&s, name, coat, self.bodies.len() > 1 && usual(g.name.as_deref()).skin == Skin::Steel).ok_or_else(|| format!("{} is empty", called()))?);
                 let (what, density) = metal(coat.skin);
                 if !made.contains(&what) { made.push(what); }
                 grams = match (grams, density) { (Some(g), Some(d)) => Some(g + b.mass().map_err(e)?.volume * d / 1000.0), _ => None };
@@ -175,16 +177,17 @@ fn usual(name: Option<&str>) -> Coat {
 fn metal(s: Skin) -> (&'static str, Option<f64>) {
     match s { Skin::Steel | Skin::Oxide | Skin::Zinc => ("Steel", Some(7.85)), Skin::Iron => ("Cast iron", Some(7.2)), Skin::Bronze => ("Bronze", Some(8.8)), Skin::Titanium => ("Titanium", Some(4.5)), Skin::Glass | Skin::Frosted => ("Glass", Some(2.5)), Skin::Rubber => ("Rubber", None), Skin::Oak => ("Oak", None), Skin::Walnut => ("Walnut", None),
         // these lie on something else
+        Skin::Carbon => ("Carbon fibre", Some(1.55)), Skin::Leather => ("Leather", None), Skin::Fabric => ("Fabric", None),
         Skin::Paint | Skin::Powder | Skin::Chrome | Skin::Gold => ("", None), Skin::Brass => ("Brass", Some(8.5)), Skin::Copper => ("Copper", Some(8.96)), s if s.plastic() => ("Plastic", None), _ => ("Aluminium", Some(2.7)) }
 }
 fn short(v: f64) -> String { let v = (v * 10.0).round() / 10.0; if v >= 100.0 { format!("{v:.0}") } else { format!("{v}") } }
 fn weight(g: f64) -> String { if g < 10.0 { format!("{g:.1} g") } else if g < 1000.0 { format!("{g:.0} g") } else { format!("{:.2} kg", g / 1000.0) } }
 
-fn thing(s: &Shown, name: Name, coat: Coat) -> Option<Thing> {
+fn thing(s: &Shown, name: Name, coat: Coat, own: bool) -> Option<Thing> {
     static NEXT: AtomicU64 = AtomicU64::new(1);
     let v: Vec<[f32; 7]> = (0..s.at.len()).map(|i| { let (p, n) = (s.at[i], s.out[i]); [p.x as f32, p.y as f32, p.z as f32, n.x as f32, n.y as f32, n.z as f32, f32::from_bits(s.face[i])] }).collect();
     let bare = (0..s.faces.len()).filter(|i| s.faces[*i].hollow && bore(s, *i)).map(|i| i as u32).collect();
-    Some(Thing { id: NEXT.fetch_add(1, Ordering::Relaxed), shape: app_picture::shape(&v, &s.tri)?, place: Transform::IDENTITY, name: Some(name), stuff: Stuff::Coat(coat), faces: Arc::default(), bare: Arc::new(bare), rough: Arc::new(app_picture::apart::Rough::of(&v, &s.tri)), hide: false })
+    Some(Thing { id: NEXT.fetch_add(1, Ordering::Relaxed), shape: app_picture::shape(&v, &s.tri)?, place: Transform::IDENTITY, name: Some(name), stuff: Stuff::Coat(coat), own, faces: Arc::default(), bare: Arc::new(bare), rough: Arc::new(app_picture::apart::Rough::of(&v, &s.tri)), hide: false })
 }
 /// The wall of a round hole, all around: a workshop keeps it out of the bath.
 fn bore(s: &Shown, i: usize) -> bool {
@@ -209,12 +212,12 @@ impl Job {
         let mut pen = app_picture::letters::Pen::new(LETTERS.0, LETTERS.1);
         for t in if at.is_empty() { &spread } else { at } {
             let f = plan.at(*t);
-            set.turn = f.turn;
+            (set.turn, set.floor) = (f.turn, f.floor);
             let scene = set.update(&posed(&things, &f), &tuned(&pic, &f), f.stand).map_err(|e| e.to_string())?;
             let look = Settings { width: size.0, height: size.1, samples, noise: 0.0, clean: if pic.clean { 1.0 } else { 0.0 }, look: app_picture::studio::look(&pic), ..Settings::default() };
             let p = bench.render(scene, &look, || {}).map_err(|e| e.to_string())?.wait().map_err(|e| e.to_string())?;
             let mut px = app_picture::finished(&p, &pic);
-            film::over(&mut px, (size.0 as usize, size.1 as usize), &f, &[], &mut pen, pic.ground);
+            film::over(&mut px, (size.0 as usize, size.1 as usize), &f, &[], &mut pen, &pic);
             each(*t, px);
         }
         Ok(())

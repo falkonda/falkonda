@@ -108,7 +108,7 @@ impl Pen {
     }
 }
 /// The arc from `a` in direction `d` to `b`.
-fn arc(a: Point2, d: Vec2, b: Point2) -> Option<Piece> {
+pub(crate) fn arc(a: Point2, d: Vec2, b: Point2) -> Option<Piece> {
     let (n, w) = (d.normalized()?.perp(), b - a);
     let h = w.dot(n);
     if h.abs() < 1e-9 { return None; }
@@ -116,7 +116,7 @@ fn arc(a: Point2, d: Vec2, b: Point2) -> Option<Piece> {
     Some(Piece::Arc { a, b, c: a + n * r, r: r.abs(), left: r > 0.0, full: false })
 }
 /// The arc from `a` to `b` that arrives in direction `d`.
-fn arc_back(a: Point2, b: Point2, d: Vec2) -> Option<Piece> { let Piece::Arc { c, r, left, .. } = arc(b, -d, a)? else { return None }; Some(Piece::Arc { a, b, c, r, left: !left, full: false }) }
+pub(crate) fn arc_back(a: Point2, b: Point2, d: Vec2) -> Option<Piece> { let Piece::Arc { c, r, left, .. } = arc(b, -d, a)? else { return None }; Some(Piece::Arc { a, b, c, r, left: !left, full: false }) }
 
 impl OutlinePen for Pen {
     fn move_to(&mut self, x: f32, y: f32) { self.close(); self.at = pt(x, y); self.first = self.at; }

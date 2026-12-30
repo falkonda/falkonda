@@ -1,5 +1,5 @@
 //! The words of a film, laid over its pictures.
-use app_doc::pic::Ground;
+use app_doc::pic::{Ground, Pic};
 use app_ui::font::{Fonts, Type};
 
 /// What is said in one picture, and how clearly it is there, 0 to 1.
@@ -47,9 +47,13 @@ impl Pen {
         }
     }
     /// Puts them at the bottom left.
-    pub fn say(&mut self, px: &mut [u8], (w, h): (usize, usize), s: &Said, ground: Ground) {
+    pub fn say(&mut self, px: &mut [u8], (w, h): (usize, usize), s: &Said, pic: &Pic) {
         if s.clear <= 0.0 || s.title.is_empty() && s.say.is_empty() { return; }
-        let (big, small, back) = if ground == Ground::Dark { ([244.0, 243.0, 240.0], [188.0, 190.0, 195.0], [6.0, 6.0, 8.0]) } else { ([22.0, 23.0, 26.0], [84.0, 87.0, 93.0], [252.0; 3]) };
+        let (big, small, back) = if pic.ground == Ground::Color {
+            // the veil has the colour of the ground, so that one does not see it
+            let c = pic.paint.map(|v| v as f32 * 255.0);
+            if pic.dark() { ([248.0, 247.0, 245.0], c.map(|v| 205.0 + v * 0.15), c.map(|v| v * 0.55)) } else { ([22.0, 23.0, 26.0], c.map(|v| 40.0 + v * 0.12), c.map(|v| 255.0 - (255.0 - v) * 0.7)) }
+        } else if pic.ground == Ground::Dark { ([244.0, 243.0, 240.0], [188.0, 190.0, 195.0], [6.0, 6.0, 8.0]) } else { ([22.0, 23.0, 26.0], [84.0, 87.0, 93.0], [252.0; 3]) };
         let (unit, clear) = (w.min(h) as f32, s.clear as f32);
         let (x, wide) = (w as f32 * 0.054, w as f32 * 0.892);
         let (title, ts) = self.set(&s.title, unit * 0.072, 620, wide.min(unit * 1.15));
@@ -58,7 +62,8 @@ impl Pen {
         let tall = say.len() as f32 * ss * 1.32 + title.len() as f32 * ts * 1.1;
         // how far what lies behind them is from the ground they are made for: a shadow on white, a lit floor on dark
         let behind = { let (x0, x1, y0, y1) = (x as usize, ((x + unit * 0.7) as usize).min(w), (foot - tall).max(0.0) as usize, (foot as usize).min(h)); let l: Vec<f32> = (y0..y1).step_by(4).flat_map(|y| (x0..x1).step_by(4).map(move |x| (y * w + x) * 4)).map(|i| (f32::from(px[i]) + f32::from(px[i + 1]) + f32::from(px[i + 2])) / 3.0).collect(); l.iter().sum::<f32>() / l.len().max(1) as f32 };
-        let need = if ground == Ground::Dark { (behind - 40.0) / 90.0 } else { (238.0 - behind) / 110.0 }.clamp(0.0, 1.0);
+        let own = pic.paint_light() as f32 * 255.0;
+        let need = match pic.ground { Ground::Color if pic.dark() => (behind - own.max(40.0)) / 90.0, Ground::Color => (own.min(238.0) - behind) / 110.0, Ground::Dark => (behind - 40.0) / 90.0, _ => (238.0 - behind) / 110.0 }.clamp(0.0, 1.0);
         let veil = need.max(if s.over { 0.85 } else { 0.0 });
         if veil > 0.0 {
             // a soft veil, so that they can be read over it

@@ -2,6 +2,7 @@
 //! later steps may want to know: its sketch, its plane, the shapes it added or took away.
 mod case;
 mod circuit;
+pub mod project;
 
 use crate::fault::{Do, Fault, Mend, Stop, most, no, sentence};
 use crate::knows::{Caps, Knows, Lines, mark};
@@ -42,6 +43,7 @@ pub struct Run<'a> {
     pub bodies: Vec<Solid>,
     flats: BTreeMap<u32, Arc<Flat>>,
     pub planes: BTreeMap<u32, Frame>,
+    trails: BTreeMap<u32, Arc<Vec<project::Trail>>>,
     tools: BTreeMap<u32, Vec<Tool>>,
     knows: HashMap<u32, Arc<Knows>>,
     remarks: Mutex<Vec<Fault>>,
@@ -58,7 +60,7 @@ pub(crate) fn number(n: usize) -> u32 { u32::try_from(n).unwrap_or(u32::MAX) }
 
 impl<'a> Run<'a> {
     pub fn new(eng: &'a Engine, part: &'a Part, how: &'a Order) -> Self {
-        Self { eng, part, how, v: part.values(), bodies: vec![], flats: BTreeMap::new(), planes: BTreeMap::new(), tools: BTreeMap::new(), knows: HashMap::new(), remarks: Mutex::default(), found: Mutex::default(), did: Did::default(), only_kept: false }
+        Self { eng, part, how, v: part.values(), bodies: vec![], flats: BTreeMap::new(), planes: BTreeMap::new(), trails: BTreeMap::new(), tools: BTreeMap::new(), knows: HashMap::new(), remarks: Mutex::default(), found: Mutex::default(), did: Did::default(), only_kept: false }
     }
 
     /// `None` when it was stopped.
@@ -86,7 +88,7 @@ impl<'a> Run<'a> {
             steps.push(Done { id: s.id, is, ms: t.elapsed().as_secs_f64() * 1e3, remarks, bodies: self.bodies.clone(), found, did: std::mem::take(&mut self.did) });
         }
         self.how.at.store(0, Ordering::Relaxed);
-        Some(Built { steps, bodies: self.bodies, flats: self.flats, planes: self.planes, tools: self.tools, values: self.v, ms: start.elapsed().as_secs_f64() * 1e3 })
+        Some(Built { steps, bodies: self.bodies, flats: self.flats, planes: self.planes, trails: self.trails, tools: self.tools, values: self.v, ms: start.elapsed().as_secs_f64() * 1e3 })
     }
 
     // ---- small helpers ----
@@ -162,6 +164,7 @@ impl<'a> Run<'a> {
             Does::Simple(e) => self.simple(s, e),
             Does::Solid(e) => self.lump(s, e),
             Does::Letters(e) => self.write(s, e),
+            Does::Project(e) => self.project(s, e),
             Does::Hole(h) => self.hole(s, h),
             Does::Round(Round { at, r, smooth }) => { let r = self.size(s.id, "r", r, 1.0)?; self.blend_edges(s, at, r, None, *smooth) }
             Does::Chamfer(Chamfer { at, r, other }) => { let r = self.size(s.id, "r", r, 1.0)?; let o = other.as_ref().map(|o| self.size(s.id, "r2", o, 1.0)).transpose()?; self.blend_edges(s, at, r, Some(o.unwrap_or(r)), false) }
@@ -294,7 +297,9 @@ impl<'a> Run<'a> {
         let shapes = self.shapes(s.id, &flat.plan, &e.shapes)?;
         let frame = flat.frame;
         let off = |p: Vec3| frame.to_local(p).z.abs();
-        let path = if e.edges.is_empty() {
+        // lines that were projected onto the part are a way like its edges
+        let trails = if e.edges.is_empty() { self.trails.get(&e.along).cloned() } else { None };
+        let path = if e.edges.is_empty() && trails.is_none() {
             let by = self.flat(e.along)?;
             let up = |p: Point2| by.frame.to_world(Vec3::new(p.x, p.y, 0.0));
             let all: Vec<Piece> = by.plan.lines.iter().filter(|l| e.lines.is_empty() || e.lines.contains(&l.0)).map(|l| l.1).collect();
@@ -310,6 +315,7 @@ impl<'a> Run<'a> {
                 let (Some(&a), Some(&z)) = (p.first(), p.last()) else { return no("This edge is gone") };
                 segs.push(match body.edges()?[i].kind { EdgeKind::Line { .. } => Seg3::Line { a, b: z }, EdgeKind::Circle { .. } if a.dist(z) > 1e-6 => Seg3::Arc { a, mid: p[p.len() / 2], b: z }, _ => Seg3::Spline(p) });
             }
+            for (_, p) in trails.iter().flat_map(|t| t.iter()) { segs.push(if let [a, b] = p[..] { Seg3::Line { a, b } } else { Seg3::Spline(p.clone()) }); }
             // Each goes on where the one before ended.
             let ends = |s: &Seg3| match s { Seg3::Line { a, b } | Seg3::Arc { a, b, .. } => (*a, *b), Seg3::Spline(p) => (p[0], p[p.len() - 1]), Seg3::Helix { frame, .. } => (frame.origin(), frame.origin()) };
             let turn = |s: Seg3| match s { Seg3::Line { a, b } => Seg3::Line { a: b, b: a }, Seg3::Arc { a, mid, b } => Seg3::Arc { a: b, mid, b: a }, Seg3::Spline(mut p) => { p.reverse(); Seg3::Spline(p) } h => h };
@@ -454,9 +460,10 @@ impl<'a> Run<'a> {
         if lost.len() == tools.len() || !self.changed(change)? { return Err(match s.does { Does::Hole(_) => Fault::new(if tools.len() == 1 { "The hole is beside the part" } else { "The holes are beside the part" }).into(), Does::Letters(_) => Fault::new("The letters lie beside the part").into(), _ => self.beside(s.id, true) }); }
         let out: Vec<Body> = change.iter().flat_map(|c| &c.1).map(|m| m.body.clone()).collect();
         let skin = || Occt.skin(&out, &tools.iter().map(|t| &t.body).collect::<Vec<_>>());
-        if let Does::Letters(_) = s.does {
+        if let Does::Letters(_) | Does::Project(_) = s.does {
             // it has said already which ones lie beside the part
-            if change.iter().any(|c| c.1.len() > 1) { self.remark(Fault::new("The letters go right through, and pieces of the part come loose")); } else if let Some((_, t)) = skin() { self.remark(Fault::new(format!("Under the letters the part is only {t} thick"))); }
+            let what = if let Does::Letters(_) = s.does { ("The letters go", "the letters") } else { ("The shape goes", "it") };
+            if change.iter().any(|c| c.1.len() > 1) { self.remark(Fault::new(format!("{} right through, and pieces of the part come loose", what.0))); } else if let Some((_, t)) = skin() { self.remark(Fault::new(format!("Under {} the part is only {t} thick", what.1))); }
             return Ok(());
         }
         if let [one] = lost[..] { self.remark(Fault::new(format!("Number {} of {} cuts nothing", one + 1, tools.len()))); } else if !lost.is_empty() { self.remark(Fault::new(format!("{} of {} cut nothing", lost.len(), tools.len()))); }

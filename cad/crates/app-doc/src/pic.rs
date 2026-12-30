@@ -12,7 +12,7 @@ choice! {
 }
 choice! {
     #[derive(Copy, Eq)]
-    pub enum Ground { White = "white", Grey = "grey", Dark = "dark", /** Nothing but the shadow. */ None = "none" }
+    pub enum Ground { White = "white", Grey = "grey", Dark = "dark", /** The one in `Pic::paint`. */ Color = "color", /** Nothing but the shadow. */ None = "none" }
 }
 choice! {
     /// How a surface was finished.
@@ -22,7 +22,7 @@ choice! {
         Black = "black", Blue = "blue", Orange = "orange", Natural = "natural",
         Steel = "steel", Oxide = "oxide", Brass = "brass", Copper = "copper",
         Bronze = "bronze", Titanium = "titanium", Gold = "gold", Chrome = "chrome", Zinc = "zinc", Iron = "iron",
-        Rubber = "rubber", Glass = "glass", Frosted = "frosted", Oak = "oak", Walnut = "walnut",
+        Rubber = "rubber", Glass = "glass", Frosted = "frosted", Oak = "oak", Walnut = "walnut", /** Woven, under clear lacquer. */ Carbon = "carbon", Leather = "leather", Fabric = "fabric",
         Matte = "matte", Glossy = "glossy", Printed = "printed", Clear = "clear", /** Under clear lacquer. */ Paint = "paint", Powder = "powder",
     }
 }
@@ -37,9 +37,9 @@ choice! {
 }
 
 impl Skin {
-    pub const ALL: [Skin; 29] = [Skin::Raw, Skin::Blasted, Skin::Brushed, Skin::Polished, Skin::Black, Skin::Blue, Skin::Orange, Skin::Natural, Skin::Steel, Skin::Oxide, Skin::Brass, Skin::Copper, Skin::Bronze, Skin::Titanium, Skin::Gold, Skin::Chrome, Skin::Zinc, Skin::Iron, Skin::Rubber, Skin::Glass, Skin::Frosted, Skin::Oak, Skin::Walnut, Skin::Matte, Skin::Glossy, Skin::Printed, Skin::Clear, Skin::Paint, Skin::Powder];
+    pub const ALL: [Skin; 32] = [Skin::Raw, Skin::Blasted, Skin::Brushed, Skin::Polished, Skin::Black, Skin::Blue, Skin::Orange, Skin::Natural, Skin::Steel, Skin::Oxide, Skin::Brass, Skin::Copper, Skin::Bronze, Skin::Titanium, Skin::Gold, Skin::Chrome, Skin::Zinc, Skin::Iron, Skin::Rubber, Skin::Glass, Skin::Frosted, Skin::Oak, Skin::Walnut, Skin::Carbon, Skin::Matte, Skin::Glossy, Skin::Printed, Skin::Clear, Skin::Paint, Skin::Powder, Skin::Leather, Skin::Fabric];
     /// The first so many of [`Skin::ALL`] have a colour of their own, all others take one.
-    pub const OWN: usize = 23;
+    pub const OWN: usize = 24;
     /// In a sentence, and for a script.
     pub fn says(self) -> &'static str {
         match self {
@@ -48,15 +48,16 @@ impl Skin {
             Skin::Steel => "steel", Skin::Oxide => "blackened steel", Skin::Brass => "brass", Skin::Copper => "copper",
             Skin::Bronze => "bronze", Skin::Titanium => "titanium", Skin::Gold => "gold", Skin::Chrome => "chrome", Skin::Zinc => "zinc-plated steel", Skin::Iron => "cast iron",
             Skin::Rubber => "rubber", Skin::Glass => "glass", Skin::Frosted => "frosted glass", Skin::Oak => "oak", Skin::Walnut => "walnut",
+            Skin::Carbon => "carbon fibre", Skin::Leather => "leather", Skin::Fabric => "fabric",
             Skin::Paint => "glossy paint", Skin::Powder => "powder coat",
             Skin::Matte => "matte plastic", Skin::Glossy => "glossy plastic", Skin::Printed => "printed plastic", Skin::Clear => "clear plastic",
         }
     }
     pub fn plastic(self) -> bool { matches!(self, Skin::Matte | Skin::Glossy | Skin::Printed | Skin::Clear) }
     /// It comes in colours.
-    pub fn tinted(self) -> bool { self.plastic() || matches!(self, Skin::Paint | Skin::Powder) }
+    pub fn tinted(self) -> bool { self.plastic() || matches!(self, Skin::Paint | Skin::Powder | Skin::Leather | Skin::Fabric) }
     /// Not in the files of the first versions.
-    pub fn newer(self) -> bool { matches!(self, Skin::Bronze | Skin::Titanium | Skin::Gold | Skin::Chrome | Skin::Zinc | Skin::Iron | Skin::Rubber | Skin::Glass | Skin::Frosted | Skin::Oak | Skin::Walnut | Skin::Paint | Skin::Powder) }
+    pub fn newer(self) -> bool { matches!(self, Skin::Bronze | Skin::Titanium | Skin::Gold | Skin::Chrome | Skin::Zinc | Skin::Iron | Skin::Rubber | Skin::Glass | Skin::Frosted | Skin::Oak | Skin::Walnut | Skin::Paint | Skin::Powder | Skin::Carbon | Skin::Leather | Skin::Fabric) }
     /// It comes out of a bath after milling, and a workshop can keep places out of it.
     pub fn bath(self) -> bool { matches!(self, Skin::Black | Skin::Blue | Skin::Orange | Skin::Natural | Skin::Oxide) }
 }
@@ -86,16 +87,57 @@ record! {
 }
 
 record! {
+    /// A lamp put by hand, always turned to the middle of the part.
+    #[derive(Copy)]
+    pub struct Lamp {
+        /** Around the part and up, in degrees. */ pub turn: f64 = -140.0, pub up: f64 = 48.0,
+        /** How wide against the part. */ pub wide: f64 = 1.0, /** So many times as high as wide, with the same area. */ pub tall: f64 = 1.0,
+        /** In kelvin. */ pub warm: f64 = 5600.0, /** A colour of the screen, 0 to 1, instead of its warmth. */ pub tone: Option<[f64; 3]> = None,
+        /** In percent of the first lamp. */ pub power: f64 = 100.0,
+    }
+}
+
+record! {
+    /// The picture of a logo or a label. It is in the project, so that it is there on every computer. `px` is packed; `app_picture::label` knows how.
+    #[derive(Eq)]
+    pub struct Art { /** Of the file it came from. */ pub name: String = String::new(), pub w: u32 = 0, pub h: u32 = 0, pub px: String = String::new() }
+}
+record! {
+    /// Music for a film. It is in the project, so that it is there on every computer; `app_picture::sound` knows how it is packed.
+    #[derive(Eq)]
+    pub struct Sound { /** Of the file it came from. */ pub name: String = String::new(), /** In thousandths of a second. */ pub ms: u32 = 0, pub px: String = String::new() }
+}
+choice! {
+    /// What a label is made of.
+    #[derive(Copy, Eq)]
+    pub enum Ink { Print = "print", Gloss = "gloss", Foil = "foil" }
+}
+record! {
+    /// A picture that lies on a body and moves with it.
+    pub struct Label {
+        pub art: Arc<Art> = Arc::new(Art::default()), pub body: Body = Body { step: 0, piece: 0 },
+        /** Its middle. Nothing: in the middle of the side that it looks from. */ pub at: Option<[f64; 3]> = None,
+        /** The way it looks. */ pub front: [f64; 3] = [0.0, 0.0, 1.0], /** Against the clock, in degrees. */ pub turn: f64 = 0.0,
+        /** In mm. 0: as large as it fits well. */ pub wide: f64 = 0.0, pub ink: Ink = Ink::Print,
+    }
+}
+
+record! {
     pub struct Pic {
         pub light: Light = Light::Box,
         /** Brightness in percent. */ pub power: f64 = 100.0,
-        /** The lamp put by hand: turned around the part and up, in degrees, how wide against the part, and its warmth in kelvin. */
-        pub turn: f64 = -140.0, pub up: f64 = 48.0, pub wide: f64 = 1.0, pub warm: f64 = 5600.0,
+        /** The first lamp put by hand, see [`Lamp`]. */
+        pub turn: f64 = -140.0, pub up: f64 = 48.0, pub wide: f64 = 1.0, pub warm: f64 = 5600.0, pub tone: Option<[f64; 3]> = None, pub tall: f64 = 1.0,
+        /** The others. */ pub lamps: Vec<Lamp> = vec![], /** Light from everywhere beside them, in percent. */ pub fill: f64 = 20.0,
         /** Stays when another light is chosen. `turn` turns it, too. */ pub photo: Option<Arc<Photo>> = None,
         /** The surface of everything. Nothing: each body as its material says. */ pub coat: Option<Coat> = None,
+        /** Bodies with a colour or a material of their own keep it, and `coat` is for the others. Without it `coat` covers them too, as in files from before. */ pub keep: bool = false,
         pub bodies: BTreeMap<Body, Coat> = BTreeMap::new(), pub faces: BTreeMap<Face, Coat> = BTreeMap::new(),
+        /** Logos and labels. */ pub labels: Vec<Label> = vec![],
+        /** Under a film, and how loud it is, in percent. */ pub music: Option<Arc<Sound>> = None, pub loud: f64 = 80.0,
         /** Bores stay as they were milled when the part is anodised. */ pub bare: bool = true,
-        pub ground: Ground = Ground::White,
+        pub ground: Ground = Ground::White, /** For [`Ground::Color`], as on the screen, 0 to 1. */ pub paint: [f64; 3] = [0.557, 0.71, 0.82],
+        /** How much the ground mirrors, in percent. Nothing: as is usual for it. */ pub shine: Option<f64> = None,
         /** Focal length in mm, on film of the usual size. */ pub lens: f64 = 50.0,
         /** How much stays sharp in front and behind, in mm. 0: everything. */ pub deep: f64 = 0.0,
         pub sharp: Option<[f64; 3]> = None,
@@ -109,8 +151,45 @@ record! {
 }
 
 impl Pic {
-    /// Whether a surface is in it that the first versions do not know.
-    pub fn newer(&self) -> bool { self.coat.iter().chain(self.bodies.values()).chain(self.faces.values()).any(|c| c.skin.newer()) }
+    /// More lamps than this only cost time.
+    pub const LAMPS: usize = 8;
+    /// Lamps to begin with, as a script calls them.
+    pub const SETUPS: [&str; 4] = ["one lamp", "three lamps", "edges", "above"];
+    pub fn lamp(&self, i: usize) -> Lamp {
+        i.checked_sub(1).and_then(|k| self.lamps.get(k).copied()).unwrap_or(Lamp { turn: self.turn, up: self.up, wide: self.wide, tall: self.tall, warm: self.warm, tone: self.tone, power: 100.0 })
+    }
+    pub fn lamp_count(&self) -> usize { self.lamps.len() + 1 }
+    pub fn alter_lamp(&mut self, i: usize, f: impl FnOnce(&mut Lamp)) {
+        let mut l = self.lamp(i);
+        f(&mut l);
+        match i.checked_sub(1).and_then(|k| self.lamps.get_mut(k)) { Some(k) => *k = l, None => (self.turn, self.up, self.wide, self.tall, self.warm, self.tone) = (l.turn, l.up, l.wide, l.tall, l.warm, l.tone) }
+    }
+    /// The lamps of [`Pic::SETUPS`].
+    pub fn set_up(&mut self, i: usize) {
+        let lamp = |turn: f64, up: f64, wide: f64, tall: f64, warm: f64, power: f64| Lamp { turn, up, wide, tall, warm, tone: None, power };
+        let (first, more, fill) = match i {
+            1 => (Lamp::default(), vec![lamp(-20.0, 25.0, 1.6, 1.0, 5600.0, 35.0), lamp(75.0, 40.0, 0.8, 1.0, 5600.0, 110.0)], 8.0),
+            2 => (lamp(-140.0, 62.0, 1.3, 1.0, 5600.0, 100.0), vec![lamp(28.0, 24.0, 0.8, 4.8, 6800.0, 125.0), lamp(164.0, 30.0, 0.8, 4.8, 4300.0, 150.0)], 4.0),
+            3 => (lamp(-90.0, 85.0, 2.2, 1.0, 5600.0, 100.0), vec![lamp(180.0, 25.0, 1.4, 1.0, 5600.0, 40.0), lamp(0.0, 25.0, 1.4, 1.0, 5600.0, 40.0)], 10.0),
+            _ => (Lamp::default(), vec![], 20.0),
+        };
+        self.light = Light::Own;
+        self.alter_lamp(0, |l| *l = first);
+        (self.lamps, self.fill) = (more, fill);
+    }
+    /// Whether the lamps are still those of one of [`Pic::SETUPS`].
+    pub fn setup(&self) -> Option<usize> { (0..Self::SETUPS.len()).find(|i| { let mut p = Self::default(); p.set_up(*i); self.light == Light::Own && (&p.lamps, p.fill, p.lamp(0)) == (&self.lamps, self.fill, self.lamp(0)) }) }
+
+    /// Whether something is in it that the first versions do not know: a surface, or more than the one lamp.
+    pub fn newer(&self) -> bool { self.coats().any(|c| c.skin.newer()) }
+    /// It holds something that came after the first videos: lamps, logos, music, colours of the ground, woven surfaces.
+    pub fn newest(&self) -> bool {
+        self.music.is_some() || !self.labels.is_empty() || !self.lamps.is_empty() || self.tall != 1.0 || self.fill != 20.0 || self.tone.is_some() || self.shine.is_some() || self.keep || self.ground == Ground::Color
+            || self.coats().any(|c| matches!(c.skin, Skin::Carbon | Skin::Leather | Skin::Fabric))
+    }
+    /// What is chosen for a body. Nothing: it looks as it is. `own` says that it has a colour or a material of its own.
+    pub fn on(&self, b: &Body, own: bool) -> Option<Coat> { self.bodies.get(b).copied().or(self.coat.filter(|_| !(own && self.keep))) }
+    fn coats(&self) -> impl Iterator<Item = &Coat> { self.coat.iter().chain(self.bodies.values()).chain(self.faces.values()) }
     /// Width and height in points.
     pub fn points(&self) -> (u32, u32) {
         let (w, h) = match self.size { Size::Screen => (1920, 1080), Size::Square => (1080, 1080), Size::A4 => (3508, 2480), Size::Own => return (self.w.clamp(16, 8192), self.h.clamp(16, 8192)) };
@@ -118,6 +197,10 @@ impl Pic {
     }
     /// What is behind the part is left out of the file.
     pub fn see_through(&self) -> bool { self.clear || self.ground == Ground::None }
+    /// Whether light words are read best on its ground.
+    pub fn dark(&self) -> bool { match self.ground { Ground::Dark => true, Ground::Color => self.paint_light() < 0.52, _ => false } }
+    /// How bright the ground of its own colour is, 0 to 1.
+    pub fn paint_light(&self) -> f64 { 0.2126 * self.paint[0] + 0.7152 * self.paint[1] + 0.0722 * self.paint[2] }
     /// The part and its shadow lie on white paper. In the evening white is a floor that catches the light.
     pub fn paper(&self) -> bool { self.ground == Ground::White && self.light != Light::Evening && !self.clear }
 }

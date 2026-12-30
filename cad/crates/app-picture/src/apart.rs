@@ -8,6 +8,22 @@ pub struct Rough { pub v: Vec<[f32; 3]>, pub tri: Vec<[u32; 3]> }
 impl Rough {
     pub fn of(corners: &[[f32; 7]], triangles: &[[u32; 3]]) -> Self { Self { v: corners.iter().map(|c| [c[0], c[1], c[2]]).collect(), tri: triangles.to_vec() } }
     fn at(&self, i: u32, t: &Transform) -> Vec3 { let c = self.v[i as usize]; t.point(Vec3::new(f64::from(c[0]), f64::from(c[1]), f64::from(c[2]))) }
+    /// How far along a line its triangles are, `way` being one long.
+    pub fn hits(&self, from: Vec3, way: Vec3) -> Vec<f64> {
+        self.tri.iter().filter_map(|t| {
+            let [a, b, c] = t.map(|i| self.at(i, &Transform::IDENTITY));
+            let (e, f) = (b - a, c - a);
+            let p = way.cross(f);
+            let det = e.dot(p);
+            if det.abs() < 1e-14 { return None; }
+            let s = from - a;
+            let u = s.dot(p) / det;
+            let q = s.cross(e);
+            let v = way.dot(q) / det;
+            let d = f.dot(q) / det;
+            (u >= -1e-9 && v >= -1e-9 && u + v <= 1.0 + 1e-9 && d > 0.0).then_some(d)
+        }).collect()
+    }
     /// About so many of its corners, evenly taken: where there is much detail there are many. The outermost are always among them.
     pub fn dots(&self, most: usize, t: &Transform) -> Vec<Vec3> {
         let n = self.v.len();

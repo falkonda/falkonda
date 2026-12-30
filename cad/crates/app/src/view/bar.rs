@@ -82,7 +82,7 @@ fn guest_tab(v: &V<'_>, s: &Seat) -> El {
 }
 
 /// Tools that step aside first when there is little room. They are still in "All tools".
-const ASIDE: &[&str] = &["split", "combine", "loft", "draft", "move", "sweep", "mirror", "section", "shell", "measure", "revolve", "pattern", "chamfer", "thread", "round", "hole", "extrude"];
+const ASIDE: &[&str] = &["split", "combine", "project", "loft", "draft", "move", "sweep", "mirror", "section", "shell", "measure", "revolve", "pattern", "chamfer", "thread", "round", "hole", "extrude"];
 
 pub fn strip(v: &mut V<'_>) -> El {
     let (a, t) = (v.a, v.t);

@@ -52,6 +52,7 @@ fn surfaces_have_their_usual_names() {
     assert_eq!(c("glossy plastic", Some("red")), Ok((Skin::Glossy, Tint::Red)));
     assert_eq!(c("red glossy plastic", None), Ok((Skin::Glossy, Tint::Red)));
     assert_eq!((c("zinc-plated steel", None).unwrap().0, c("titanium", None).unwrap().0, c("clear", None).unwrap().0), (Skin::Zinc, Skin::Titanium, Skin::Clear));
+    assert_eq!((c("carbon", None).map(|c| c.0), c("black leather", None), c("fabric", None)), (Ok(Skin::Carbon), Ok((Skin::Leather, Tint::Black)), Ok((Skin::Fabric, Tint::Grey))));
     assert_eq!((c("red paint", None), c("powder coat", Some("green"))), (Ok((Skin::Paint, Tint::Red)), Ok((Skin::Powder, Tint::Green))));
     // every surface is known by the name that the window writes
     for s in Skin::ALL { assert_eq!(c(s.says(), None).unwrap().0, s); }
@@ -70,6 +71,10 @@ fn mistakes_are_told_at_their_line() {
     wrong("scene(2)\nanimate(lid)", "it goes nowhere");
     wrong("scene(2,view=\"sideways\")", "there is no view \"sideways\"");
     wrong("light(\"box\",up=30)", "only your own light can be moved");
+    wrong("light(\"studio\")\nlamp(30,25)", "only beside your own light");
+    wrong("light(\"own\")\nlamp(30,95)", "up=95 is not possible");
+    let r = ran(&format!("light(\"own\"){}", "\nlamp(30,25)".repeat(8)));
+    assert!(!r.report.ok() && r.report.to_string().contains("there are 8 lamps already"), "{}", r.report);
     wrong("film(b,\"x.mp4\")\nfilm(lid,\"x.mp4\")", "is made twice");
     let r = ran("scene(2)\nanimate(lid,z=9)\nfilm(b,\"x.mp4\")");
     assert!(r.report.to_string().contains("lid moves, but is not in the film"), "{}", r.report);
@@ -124,19 +129,86 @@ fn all_of(r: &app_film::Ran) -> Vec<(String, Vec<app_doc::Body>)> { r.jobs[0].bo
 fn a_film_can_be_said_again() {
     for more in [
         "look([b,lid],\"black anodised\")\nlook(lid,\"glossy plastic\",\"red\")\nlight(\"own\",turn=20,up=30,wide=2,warm=4000,power=80)\nground(\"grey\")\nlens(85,deep=12.5)\nscene(2.5,view=\"near\",to=[-20,30,2],start=\"fade\")\nscene(apart=1,title=\"Two parts\",say=\"and more\")\nscene(4,view=\"front\",turn=360,start=\"mix\")\nanimate(lid,z=20,start=1,end=2)\nanimate(b,deg=90,axis=X,at=[1,2,3])\nhide(b)\nscene(view=[10,20,3,1,2,3],blur=[0,0.4],apart=[0.5,1],start=\"on\",even=True)\nfilm([b,lid],\"part.mp4\",size=\"phone\",quality=\"best\")",
+        "light(\"edges\",power=90)\nlamp(100,12,power=40,wide=0.5,warm=3000,tall=0.2)\nfilm([b,lid],\"part.mp4\")", "light(\"own\",tall=3,fill=0)\nfilm([b,lid],\"part.mp4\")",
+        "ready_look(\"rose\")\nfilm([b,lid],\"part.mp4\")", "ready_look(\"Neon\",turn=20)\nfilm([b,lid],\"part.mp4\")", "ready_look(\"Champagne\")\nlens(100,deep=30)\nfilm([b,lid],\"part.mp4\")",
+        "light(\"own\",color=\"cyan\")\nlamp(100,12,color=\"#12ab9f\")\nground(\"sand\",shine=70)\nfilm([b,lid],\"part.mp4\")", "ground(\"#c25a31\")\nfilm([b,lid],\"part.mp4\")",
         "film([b,lid],\"part.mp4\",style=\"catalogue\",size=[800,600])", "film(b,\"part.mp4\",size=\"square\",quality=\"draft\")",
     ] {
         let r = good(more);
         let (pic, holds) = (&r.jobs[0].pic, all_of(&r));
         let shown: Vec<_> = holds.iter().map(|h| h.1[0]).collect();
-        let l = app_film::said(pic, &pic.reel.scenes, None, &holds, &shown, "part", &|_| Some(Skin::Blasted.into()));
+        let l = app_film::said(pic, &pic.reel.scenes, None, &holds, &shown, "part", &|_| (Some(Skin::Blasted.into()), false));
         let text = l.iter().map(|l| l.text.clone()).collect::<Vec<_>>().join("\n");
         assert_eq!(&good(&text).jobs[0].pic, pic, "{text}");
     }
     let r = good("picture([b,lid],\"part.png\",view=\"low\")");
     let holds = all_of(&r);
-    let l = app_film::said(&r.jobs[0].pic, &[], r.jobs[0].view, &holds, &[holds[0].1[0], holds[1].1[0]], "part", &|_| Some(Skin::Blasted.into()));
+    let l = app_film::said(&r.jobs[0].pic, &[], r.jobs[0].view, &holds, &[holds[0].1[0], holds[1].1[0]], "part", &|_| (Some(Skin::Blasted.into()), false));
     assert_eq!(l.iter().map(|l| &*l.text).collect::<Vec<_>>(), ["light(\"box\")", "ground(\"white\")", "picture([b,lid],\"part.png\",view=\"low\")"]);
+}
+
+/// A logo beside the script is on the part, and lies on what one sees from its side.
+#[test]
+fn a_logo_is_put_on_a_part() {
+    let d = std::env::temp_dir().join(format!("film-logo-{}", std::process::id()));
+    std::fs::create_dir_all(&d).unwrap();
+    let mut out = vec![];
+    let mut e = png::Encoder::new(&mut out, 20, 10);
+    e.set_color(png::ColorType::Rgb);
+    e.write_header().unwrap().write_image_data(&[200, 10, 10].repeat(200)).unwrap();
+    std::fs::write(d.join("logo.png"), out).unwrap();
+    let run = |s: &str| app_film::run_beside(&mut Runner::new(kern_occt::Occt), &format!("{BOX}{s}"), &Options::default(), Some(&d));
+    let r = run("label(b,\"logo.png\",\"front\",wide=12,turn=90,finish=\"foil\")\nlabel([b,lid],\"logo.png\")\nfilm([b,lid],\"x.mp4\",size=[64,48])");
+    assert!(r.report.ok(), "{}", r.report);
+    let pic = &r.jobs[0].pic;
+    assert_eq!(pic.labels.iter().map(|l| (l.body.step, l.front, l.wide)).collect::<Vec<_>>(), [(1, [0.0, -1.0, 0.0], 12.0), (1, [0.0, 0.0, 1.0], 0.0), (2, [0.0, 0.0, 1.0], 0.0)]);
+    // what the window writes down of it is the same again
+    let holds = all_of(&r);
+    let shown: Vec<_> = holds.iter().map(|h| h.1[0]).collect();
+    let text = app_film::said(pic, &pic.reel.scenes, None, &holds, &shown, "x", &|_| (None, false)).iter().map(|l| l.text.clone()).collect::<Vec<_>>().join("\n");
+    assert_eq!(run(&text).jobs[0].pic.labels, pic.labels, "{text}");
+    let mut n = 0;
+    r.jobs[0].moments(&r.report.given, &[1.0], (64, 48), 1, |_, _| n += 1).unwrap();
+    assert_eq!(n, 1);
+    for (l, says) in [("label(b,\"other.png\")", "there is no other.png"), ("label(b,\"../logo.png\")", "is not a name of a picture"), ("label(b,\"logo.png\",\"inside\")", "there is no side")] { let t = run(l).report.to_string(); assert!(t.contains(says), "{t}"); }
+    std::fs::remove_dir_all(d).unwrap();
+}
+
+/// Music beside the script is under the film, and stays there when its lines are written anew.
+#[test]
+fn music_is_put_under_a_film() {
+    let d = std::env::temp_dir().join(format!("film-music-{}", std::process::id()));
+    std::fs::create_dir_all(&d).unwrap();
+    // a second of silence
+    let mut f = vec![0u8; 417];
+    f[..4].copy_from_slice(&[0xff, 0xfb, 0x90, 0x04]);
+    std::fs::write(d.join("song.mp3"), f.repeat(39)).unwrap();
+    std::fs::write(d.join("song.wav"), b"RIFF1234WAVE").unwrap();
+    let run = |s: &str| app_film::run_beside(&mut Runner::new(kern_occt::Occt), &format!("{BOX}{s}"), &Options::default(), Some(&d));
+    let r = run("music(\"song.mp3\",loud=60)\nfilm([b,lid],\"x.mp4\",style=\"catalogue\")");
+    assert!(r.report.ok(), "{}", r.report);
+    let pic = &r.jobs[0].pic;
+    let m = pic.music.as_ref().unwrap();
+    assert_eq!((m.name.as_str(), m.ms, pic.loud), ("song.mp3", 1019, 60.0));
+    let holds = all_of(&r);
+    let shown: Vec<_> = holds.iter().map(|h| h.1[0]).collect();
+    let text = app_film::said(pic, &pic.reel.scenes, None, &holds, &shown, "x", &|_| (None, false)).iter().map(|l| l.text.clone()).collect::<Vec<_>>().join("\n");
+    assert!(text.contains("music(\"song.mp3\",loud=60)"), "{text}");
+    for (l, says) in [("music(\"no.mp3\")", "there is no no.mp3"), ("music(\"song.wav\")", "it is not an MP3"), ("music(\"../song.mp3\")", "is not a name of a file"), ("music(\"song.mp3\",loud=200)", "loud")] { let t = run(l).report.to_string(); assert!(t.contains(says), "{t}"); }
+    std::fs::remove_dir_all(d).unwrap();
+}
+
+/// What is lifted leaves the floor, and the floor is under what one sees.
+#[test]
+fn the_floor_stays_when_a_part_is_lifted() {
+    let floors = |s: &str| {
+        let r = good(s);
+        let (things, facts) = r.jobs[0].things(&r.report.given).unwrap();
+        let plan = app_picture::reel::Plan::new(&things, &r.jobs[0].pic, &facts, (640, 360));
+        [0.0, 1.9].map(|t| plan.at(t).floor.unwrap())
+    };
+    assert_eq!(floors("scene(2)\nanimate([b,lid],z=30)\nfilm([b,lid],\"x.mp4\")"), [0.0, 0.0]);
+    assert_eq!(floors("scene(2)\nhide(b)\nfilm([b,lid],\"x.mp4\")"), [10.0, 10.0]);
 }
 
 /// The same words change a part that is open in the window.

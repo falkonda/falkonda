@@ -46,13 +46,13 @@ pub const DRAW: &[Pencil] = &[
     p("trim", "trim", "Trim", "T", "Cuts a line off where it crosses others", "break, power trim"),
     p("offset", "offset", "Offset", "O", "A copy at the same distance all around", "offset curve, offset entities"),
     p("mirror", "mirror", "Mirror", "", "A copy that follows the original", "symmetry, mirror entities"),
-    p("edges", "takeover", "Part edges", "P", "Draws with the edges of the part. They follow when it changes.", "project geometry, convert entities, use edges, include geometry, intersect"),
+    p("edges", "takeover", "Project", "P", "Brings edges, faces and other sketches into this one. They follow when those change.", "part edges, project geometry, convert entities, use edges, include geometry, intersect"),
     p("size", "size", "Size", "D", "Lengths, distances, diameters and angles", "dimension, smart dimension, sketch dimension"),
     p("helper", "helper", "Helper line", "X", "Dashed lines that guide others and never become part of a shape. Turns picked lines into helper lines and back.", "construction, centerline, centre line"),
 ];
 pub fn pencil(id: &str) -> &'static Pencil { DRAW.iter().find(|p| p.id == id).unwrap_or(&DRAW[0]) }
 
-fn ties_of(s: &Step) -> Vec<(u32, app_doc::Edge)> { if let Does::Sketch(k) = &s.does { k.ties.clone() } else { vec![] } }
+fn ties_of(s: &Step) -> Vec<(u32, app_doc::steps::Source)> { if let Does::Sketch(k) = &s.does { k.ties.clone() } else { vec![] } }
 
 /// Something on the drawing that can be picked or pointed at.
 #[derive(Clone, Debug)]
@@ -125,8 +125,8 @@ pub struct Session {
     pub sk: Sketch,
     /// Sizes the hand has put somewhere, those of the document and those of what is tried out.
     pub puts: Vec<Put>,
-    /// Lines that are edges of the part.
-    pub ties: Vec<(u32, app_doc::Edge)>,
+    /// Lines that were projected.
+    pub ties: Vec<(u32, app_doc::steps::Source)>,
     pub frame: Frame,
     /// Counts every change of what is on the screen.
     pub rev: u64,
@@ -182,7 +182,7 @@ impl Session {
     pub fn put_of(&self, id: ConId) -> Put { self.puts.iter().find(|p| p.size == id.number()).or_else(|| self.places.put.get(&id)).cloned().unwrap_or_default() }
     /// The step is another one in the document now.
     fn reread(&mut self, of: Arc<Step>) { self.of = of; self.puts = self.doc_puts().to_vec(); self.ties = ties_of(&self.of); }
-    /// Whether a line is an edge of the part.
+    /// Whether a line was projected and follows something.
     pub fn is_tied(&self, id: EntityId) -> bool { self.ties.iter().any(|t| t.0 == id.number()) }
     /// What is drawn right now: moved along a way while one is shown.
     pub fn posed(&self) -> Option<&Sketch> { self.ways.posed() }

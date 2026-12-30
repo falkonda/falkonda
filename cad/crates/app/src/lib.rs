@@ -49,6 +49,8 @@ mod walk_case;
 #[cfg(test)]
 mod walk_picture;
 #[cfg(test)]
+mod walk_project;
+#[cfg(test)]
 mod walk_paper;
 #[cfg(test)]
 mod walk_variants;

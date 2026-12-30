@@ -38,6 +38,10 @@ pub struct Material {
     pub bump: Option<Bump>,
     /// Rings and fibres of wood. The colour of the material is that of the early wood, the light part of a ring.
     pub wood: Option<Wood>,
+    /// Woven of strands, each as wide as `size`: cloth, or the fibres under the lacquer of a carbon part.
+    pub weave: Option<Weave>,
+    /// Fine hairs that shimmer at grazing angles, as cloth has: 0 none, 1 much.
+    pub fuzz: f64,
     /// Sharp edges are drawn as if they had this radius, as every real one has. 0: sharp. Takes more time.
     pub rounded_edges: f64,
 }
@@ -78,6 +82,27 @@ pub enum BumpKind {
     Waves,
     /// Layers on top of each other along this direction, as from a 3D printer.
     Layers(Vec3),
+    /// Pads with creases between them, which are darker too.
+    Leather,
+}
+
+/// It is laid onto a shape from the three main directions, from wherever a surface looks most, for cloth is flat. So flat faces
+/// have it as it is; where a round one turns from one direction to the next, there is a seam.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Weave {
+    pub kind: WeaveKind,
+    /// Width of a strand in millimetres.
+    pub size: f64,
+    /// How much the strands draw out reflections, as bundles of straight smooth fibres do: 0 not at all, 1 most.
+    pub shine: f64,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum WeaveKind {
+    /// Over one, under one.
+    Plain,
+    /// Over two, under two, each strand one further than its neighbour: slanting lines.
+    Twill,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -116,6 +141,8 @@ impl Default for Material {
             brushed: None,
             bump: None,
             wood: None,
+            weave: None,
+            fuzz: 0.0,
             rounded_edges: 0.0,
         }
     }
@@ -257,6 +284,22 @@ impl Material {
         Material { color: [0.115, 0.059, 0.031], roughness: 0.38, wood: Some(wood), ..Default::default() }
     }
 
+    /// Carbon fibre under clear lacquer: strands of 2 mm, two over and two under.
+    pub fn carbon_fibre() -> Self {
+        let weave = Weave { kind: WeaveKind::Twill, size: 2.0, shine: 0.8 };
+        let weave = Some(weave);
+        Material { color: [0.042, 0.043, 0.046], metal: 0.85, roughness: 0.3, coat: 1.0, coat_roughness: 0.015, weave, ..Default::default() }
+    }
+    pub fn leather(color: [f64; 3]) -> Self {
+        let bump = Bump { kind: BumpKind::Leather, size: 0.9, height: 0.06 };
+        Material { color, roughness: 0.46, bump: Some(bump), ..Default::default() }
+    }
+    /// Woven cloth with threads of 0.6 mm.
+    pub fn fabric(color: [f64; 3]) -> Self {
+        let weave = Weave { kind: WeaveKind::Plain, size: 0.6, shine: 0.0 };
+        Material { color, roughness: 0.9, fuzz: 0.35, weave: Some(weave), ..Default::default() }
+    }
+
     /// The same, with edges rounded by this radius in millimetres.
     pub fn with_rounded_edges(self, radius: f64) -> Self {
         Material { rounded_edges: radius, ..self }
@@ -298,6 +341,9 @@ impl Material {
             ("Acrylic", Self::acrylic([0.95, 0.35, 0.10])),
             ("Oak", Self::oak()),
             ("Walnut", Self::walnut()),
+            ("Carbon fibre", Self::carbon_fibre()),
+            ("Leather", Self::leather([0.16, 0.055, 0.022])),
+            ("Fabric", Self::fabric([0.055, 0.085, 0.14])),
         ]
     }
 
@@ -310,6 +356,7 @@ impl Material {
             ("clear coat", self.coat),
             ("roughness of the clear coat", self.coat_roughness),
             ("glass", self.glass),
+            ("fuzz", self.fuzz),
         ] {
             within(what, value, 0.0, 1.0)?;
         }
@@ -333,6 +380,10 @@ impl Material {
             if let BumpKind::Layers(direction) = bump.kind {
                 check_direction("the layers", direction)?;
             }
+        }
+        if let Some(weave) = &self.weave {
+            within("width of a strand", weave.size, 1e-3, 1e6)?;
+            within("shine of the strands", weave.shine, 0.0, 1.0)?;
         }
         if let Some(wood) = &self.wood {
             color("the dark colour of wood", wood.dark, 1.0)?;
@@ -386,6 +437,8 @@ mod tests {
             ok.clone().brushed_along([0.0; 3]),
             ok.clone().turned_around([f64::NAN; 3], Z),
             ok.clone().with_rounded_edges(-1.0),
+            Material { fuzz: 1.5, ..ok.clone() },
+            Material { weave: Some(Weave { kind: WeaveKind::Plain, size: 0.0, shine: 0.0 }), ..ok.clone() },
         ];
         for material in wrong {
             assert!(material.check().is_err(), "{material:?}");

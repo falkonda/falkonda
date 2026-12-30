@@ -242,7 +242,7 @@ mod tests {
         }
         let mut code = String::new();
         read(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src"), &mut code);
-        let own = |s: &str| code.contains(&format!("\"{s}")) || code.contains(&format!("{s}\""));
+        let own = |s: &str| code.contains(&format!("\"{s}")) || code.contains(&format!("{s}\"")) || app_picture::looks::KINDS.iter().any(|k| k.name == s);
         let mut lost = vec![];
         for p in OWN {
             let mut look = |s: &str| for b in bits(s) { if let Bit::Strong(w) = b && !["</>", "How long it takes"].contains(&w.as_str()) && !w.ends_with(['.', ':', '?', ',']) && !own(&w) { lost.push(format!("{}: {w}", p.id)); } };

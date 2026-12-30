@@ -371,6 +371,12 @@ impl Work {
         if let Some(tool) = &self.tool { for (s, c, a, b) in tool.paint(self, t) { lay(self, &s, c, a, b); } }
         let set = |p: &mut Paint, v: Vec<[f32; 4]>| p.set(v.into_iter().enumerate().filter(|c| c.1[3] > 0.0), at_once);
         for (i, (f, e)) in faces.into_iter().zip(edges).enumerate().take(n) { set(&mut self.scene.items[i].faces, f); set(&mut self.scene.items[i].edges, e); }
+        // projected lines that are picked, pointed at or in hand
+        let hand = self.tool.as_ref().and_then(|x| x.step);
+        let hot = |id: u32| hand == Some(id) || self.hot_step == Some(id) || self.sel.iter().map(|p| &p.what).chain(self.hot.iter().map(|h| &h.what)).any(|s| matches!(s, Sel::Step(k) if *k == id));
+        let ink: Vec<Option<[f32; 4]>> = self.coils.iter().map(|c| c.trail().filter(|id| hot(*id)).map(|_| [t.blue.0[0], t.blue.0[1], t.blue.0[2], 1.0])).collect();
+        let from = self.shown.len() + self.table.items.len();
+        for (i, c) in self.scene.items.iter_mut().skip(from).zip(ink) { i.ink = c; }
         self.paint_circuits();
         self.moved = true;
     }

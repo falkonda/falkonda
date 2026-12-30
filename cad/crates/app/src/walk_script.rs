@@ -183,3 +183,46 @@ fn a_video_made_of_typed_lines() {
     d.go("click Script");
     assert!(d.says("Ready looks"));
 }
+
+/// Which part moves, and when, is chosen and pulled along on the page.
+#[test]
+fn parts_move_on_a_timeline() {
+    let mut d = Desk::empty("timeline");
+    (d.s.f.app.pic_most, d.s.f.app.pic_rough) = (2, true);
+    d.go("key Ctrl K; type script; key Enter");
+    d.into_line();
+    d.line("b=box(60,40,10)");
+    d.line("lid=box(60,40,4).at(0,0,7)");
+    assert_eq!(d.app().work().unwrap().shown.len(), 2);
+    d.s.f.app.open_picture();
+    d.go("wait 100; click Video; wait 100; click One turn; wait 100; click Add a movement; wait 50");
+    assert!(d.says("Which part moves?"));
+    let lid = d.app().reel_bodies()[1].clone();
+    d.go(&format!("click {}; wait 100", lid.1));
+    let moved = |d: &Desk| d.app().work().unwrap().part.pic.reel.scenes[0].moves.clone();
+    let m = moved(&d)[0];
+    // it lies on top, so it goes up
+    assert!(m.body == lid.0 && m.by[2] > 1.0 && m.by[0] == 0.0 && m.by[1] == 0.0, "{m:?}");
+    let long = d.app().reel_now().unwrap().long();
+    assert_eq!((m.from, m.to), (0.0, long));
+    // the frame shows where it ends
+    assert!(d.app().page().unwrap().parted());
+    d.go("click And back again; wait 100");
+    let l = moved(&d);
+    assert_eq!((l.len(), l[0].to, l[1].from, l[1].by[2]), (2, long / 2.0, long / 2.0, -m.by[2]));
+    // pulled in the strip: later, and then no further than the scene is long
+    let a = &mut d.s.f.app;
+    a.reel_pull((0, 0), crate::reel::Grip::From, app_ui::el::Phase::Start, 0.0);
+    a.reel_pull((0, 0), crate::reel::Grip::From, app_ui::el::Phase::Move, 1.04);
+    a.reel_pull((0, 0), crate::reel::Grip::From, app_ui::el::Phase::End, 1.04);
+    assert_eq!((moved(&d)[0].from, moved(&d)[0].to), (1.0, long / 2.0));
+    let a = &mut d.s.f.app;
+    a.reel_pull((0, 1), crate::reel::Grip::All, app_ui::el::Phase::Start, 0.0);
+    a.reel_pull((0, 1), crate::reel::Grip::All, app_ui::el::Phase::Move, 99.0);
+    a.reel_pull((0, 1), crate::reel::Grip::All, app_ui::el::Phase::Stop, 99.0);
+    assert_eq!(moved(&d)[1], l[1], "Escape puts it back");
+    d.go("wait 50; click Delete it; wait 50");
+    assert_eq!(moved(&d).len(), 1);
+    d.go("key Ctrl Z; wait 50");
+    assert_eq!(moved(&d).len(), 2);
+}

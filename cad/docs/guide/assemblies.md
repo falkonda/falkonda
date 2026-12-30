@@ -46,6 +46,7 @@ Look at **Checks** at the right, with nothing picked.
 
 ## Many parts
 
+- Click a part and the list at the left goes to it. In a closed group the first click takes the group, the next one opens it and takes the part.
 - **Group** puts what is picked together. A group can be moved, hidden and folded away as one thing.
 - An assembly can be put into another assembly.
 - Change a part once, and it changes everywhere it is used. Double-click a part to open it.

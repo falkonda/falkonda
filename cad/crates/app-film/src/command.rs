@@ -1,5 +1,5 @@
 //! `film part.kern`: runs a script and makes its pictures and films.
-use crate::{run, sheet};
+use crate::{run_beside, sheet};
 use kern_script::{Cancel, Limits, Options, Runner};
 use std::collections::BTreeMap;
 use std::io::{IsTerminal, Write};
@@ -42,14 +42,14 @@ pub fn command(args: impl Iterator<Item = String>) -> Result<bool, String> {
     let made = std::thread::Builder::new().stack_size(64 << 20).spawn(move || {
         let opt = Options { limits: Limits::default(), cancel: Cancel::new(), export_dir: Some(out.clone()), inputs: inputs(&beside, &src), ..Options::default() };
         let mut runner = Runner::new(kern_occt::Occt);
-        let mut ran = run(&mut runner, &src, &opt);
+        let mut ran = run_beside(&mut runner, &src, &opt, Some(&beside));
         if ran.report.ok() && ran.jobs.is_empty() && ran.saves.is_empty() && !ran.checked {
             let all: Vec<&str> = ran.report.bodies.iter().map(|b| b.0.as_str()).collect();
             if all.is_empty() { print!("{}", ran.report); return Err("there is no body in the script to film".into()); }
             let stem = file.file_stem().map_or("part".into(), |s| s.to_string_lossy().into_owned());
             let more = format!("{}\nfilm([{}],\"{stem}.mp4\")\n", src.trim_end(), all.join(","));
             println!("There is no film(...) in it, so this one is made: film([{}],\"{stem}.mp4\")", all.join(","));
-            ran = run(&mut runner, &more, &Options { export_dir: None, ..opt.clone() });
+            ran = run_beside(&mut runner, &more, &Options { export_dir: None, ..opt.clone() }, Some(&beside));
         }
         let text = ran.report.to_string();
         if text != "ok\n" { print!("{text}"); }

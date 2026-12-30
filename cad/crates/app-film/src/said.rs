@@ -1,8 +1,9 @@
 //! The other way round: the pictures and the film of a part in the words of a script, so that both can be read, copied and
 //! typed on. Typed again, the lines make the same picture; what has no words is told as a remark.
-use crate::words::{GROUNDS, LIGHTS, QUALITIES, STARTS, VIEWS};
+use crate::words::{GROUNDS, INKS, LIGHTS, QUALITIES, SIDES, STARTS, VIEWS};
 use app_doc::Body as Name;
-use app_doc::pic::{Coat, Light, Pic, Size};
+use app_picture::looks::{Look, color_name};
+use app_doc::pic::{Coat, Ground, Ink, Light, Pic, Size};
 use app_doc::reel::{Cut, Eye, Pace, Scene};
 
 /// A line, and the scene that it belongs to.
@@ -26,8 +27,8 @@ fn eye(e: &Eye) -> String {
 fn usual_blur(e: &Eye) -> f64 { if e.look.is_some() { return 0.0; } VIEWS.iter().find(|v| v.1[..3] == [e.turn, e.tilt, e.zoom]).map_or(0.0, |v| v.1[3]) }
 
 /// `holds` are the bodies of each variable of the script, `shown` those that can be seen, `scenes` those made by hand, and
-/// `from` is where a picture is taken from. `plain` is the surface of a body that nobody has chosen one for; nothing: it has no words.
-pub fn said(pic: &Pic, scenes: &[Scene], from: Option<Eye>, holds: &[(String, Vec<Name>)], shown: &[Name], file: &str, plain: &dyn Fn(Name) -> Option<Coat>) -> Vec<Line> {
+/// `from` is where a picture is taken from. `plain` is the surface of a body that nobody has chosen one for, nothing if it has no words, and whether it is its own.
+pub fn said(pic: &Pic, scenes: &[Scene], from: Option<Eye>, holds: &[(String, Vec<Name>)], shown: &[Name], file: &str, plain: &dyn Fn(Name) -> (Option<Coat>, bool)) -> Vec<Line> {
     let mut out: Vec<Line> = vec![];
     let put = |out: &mut Vec<Line>, text: String| out.push(Line { text, scene: None });
     let vars: Vec<&(String, Vec<Name>)> = holds.iter().filter(|h| h.1.iter().any(|b| shown.contains(b))).collect();
@@ -38,9 +39,9 @@ pub fn said(pic: &Pic, scenes: &[Scene], from: Option<Eye>, holds: &[(String, Ve
     let mut coats: Vec<(Coat, Vec<&str>)> = vec![];
     let mut lost = 0;
     for h in &vars {
-        let of = |b: &Name| pic.bodies.get(b).copied().or(pic.coat);
-        let c = h.1.first().and_then(|b| of(b).or_else(|| plain(*b)));
-        lost += h.1.iter().filter(|b| { let q = of(b).or_else(|| plain(**b)); q.is_none() || q != c }).count();
+        let of = |b: &Name| pic.on(b, plain(*b).1);
+        let c = h.1.first().and_then(|b| of(b).or_else(|| plain(*b).0));
+        lost += h.1.iter().filter(|b| { let q = of(b).or_else(|| plain(**b).0); q.is_none() || q != c }).count();
         // what a script takes by itself needs no line
         let chosen = h.1.iter().any(|b| of(b).is_some());
         if let Some(c) = c.filter(|c| chosen || *c != crate::usual(Some(&h.0))) { match coats.iter_mut().find(|k| k.0 == c) { Some(k) => k.1.push(&h.0), None => coats.push((c, vec![&h.0])) } }
@@ -48,14 +49,36 @@ pub fn said(pic: &Pic, scenes: &[Scene], from: Option<Eye>, holds: &[(String, Ve
     for (c, l) in &coats { put(&mut out, format!("look({},\"{}\"{})", all(l), c.skin.says(), if c.skin.tinted() { format!(",\"{}\"", c.tint.called()) } else { String::new() })); }
     if lost + pic.faces.len() > 0 { put(&mut out, "# Own colours, and surfaces of single faces, are only in the window".into()); }
 
-    if pic.light == Light::Photo { put(&mut out, "# The photo that gives the light is only in the window".into()); } else {
+    for l in &pic.labels {
+        let Some(h) = vars.iter().find(|h| h.1.contains(&l.body)) else { continue };
+        let mut a = vec![h.0.clone(), quoted(&l.art.name), match word(&SIDES, &l.front) { "" => row(&l.front), s => format!("\"{s}\"") }];
+        if l.wide > 0.0 { a.push(format!("wide={}", n(l.wide))); }
+        if l.turn != 0.0 { a.push(format!("turn={}", n(l.turn))); }
+        if let Some(p) = &l.at { a.push(format!("at={}", row(p))); }
+        if l.ink != Ink::Print { a.push(format!("finish=\"{}\"", word(&INKS, &l.ink))); }
+        put(&mut out, format!("label({})", a.join(",")));
+    }
+
+    let ready = Look::all().find_map(|(_, _, l)| Some((l, l.of(pic)?)));
+    if let Some((l, yaw)) = ready {
+        put(&mut out, format!("ready_look(\"{}\"{})", l.name, if yaw == Look::YAW { String::new() } else { format!(",turn={}", n(yaw)) }));
+    } else if pic.light == Light::Photo { put(&mut out, "# The photo that gives the light is only in the window".into()); } else {
         let mut l = format!("light(\"{}\"", word(&LIGHTS, &pic.light));
         if pic.power != 100.0 { l += &format!(",power={}", n(pic.power)); }
-        if pic.light == Light::Own { l += &format!(",turn={},up={},wide={},warm={}", n(pic.turn), n(pic.up), n(pic.wide), n(pic.warm)); }
+        let tone = |c: Option<[f64; 3]>| c.map_or(String::new(), |c| format!(",color=\"{}\"", color_name(c)));
+        let tall = |v: f64| if v == 1.0 { String::new() } else { format!(",tall={}", n(v)) };
+        if pic.light == Light::Own {
+            l += &format!(",turn={},up={},wide={},warm={}{}{}", n(pic.turn), n(pic.up), n(pic.wide), n(pic.warm), tall(pic.tall), tone(pic.tone));
+            if pic.fill != 20.0 { l += &format!(",fill={}", n(pic.fill)); }
+        }
         put(&mut out, l + ")");
+        if pic.light == Light::Own { for k in &pic.lamps { put(&mut out, format!("lamp({},{},power={},wide={},warm={}{}{})", n(k.turn), n(k.up), n(k.power), n(k.wide), n(k.warm), tall(k.tall), tone(k.tone))); } }
     }
-    put(&mut out, format!("ground(\"{}\")", word(&GROUNDS, &pic.ground)));
-    if pic.lens != 50.0 || pic.deep > 0.0 { put(&mut out, format!("lens({}{})", n(pic.lens), if pic.deep > 0.0 { format!(",deep={}", n(pic.deep)) } else { String::new() })); }
+    if ready.is_none() {
+        let name = if pic.ground == Ground::Color { color_name(pic.paint) } else { word(&GROUNDS, &pic.ground).to_string() };
+        put(&mut out, format!("ground(\"{name}\"{})", pic.shine.map_or(String::new(), |v| format!(",shine={}", n(v)))));
+    }
+    if ready.is_none() && pic.lens != 50.0 || pic.deep > 0.0 { put(&mut out, format!("lens({}{})", n(pic.lens), if pic.deep > 0.0 { format!(",deep={}", n(pic.deep)) } else { String::new() })); }
 
     let (w, h) = pic.points();
     let size = match pic.size { Size::Screen if pic.upright => ",size=\"phone\"".into(), Size::Screen => String::new(), Size::Square => ",size=\"square\"".into(), Size::A4 if !pic.upright => ",size=\"a4\"".into(), _ => format!(",size=[{w},{h}]") };
@@ -64,6 +87,7 @@ pub fn said(pic: &Pic, scenes: &[Scene], from: Option<Eye>, holds: &[(String, Ve
         put(&mut out, format!("picture({every},\"{file}.png\"{}{size}{quality})", from.map_or(String::new(), |e| format!(",view={}", eye(&e)))));
         return out;
     }
+    if let Some(m) = &pic.music { put(&mut out, format!("music({}{})", quoted(&m.name), if pic.loud != 80.0 { format!(",loud={}", n(pic.loud)) } else { String::new() })); }
     let style = pic.reel.style.filter(|_| pic.reel.scenes.is_empty());
     if style.is_none() { for (i, s) in scenes.iter().enumerate() { let old = i.checked_sub(1).map(|k| &scenes[k]); out.extend(scene(s, old, holds).into_iter().map(|text| Line { text, scene: Some(i) })); } }
     put(&mut out, format!("film({every},\"{file}.mp4\"{}{size}{quality})", style.map_or(String::new(), |s| format!(",style=\"{}\"", s.called()))));

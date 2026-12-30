@@ -93,8 +93,8 @@ Everything of the table "In the app" works and has tests that use the program li
 
 | Area | In the app | From the concept, not there yet |
 |---|---|---|
-| Part | extrude, revolve, sweep, loft, block, cylinder, cone, ball, ring, hole (12 screws, inserts, sunk, on a circle), thread, round, chamfer, shell, draft, pull, pattern, mirror, move, combine, split, plane, text on faces, several bodies | rib, remove a face, axis, thicken, patch, sew |
-| Sketch | lines, rectangles, circles, arcs, slots, trim, offset, mirror, rules, sizes with sums, edges of the part (P), regions | splines, text, snapping to corners of the part while drawing |
+| Part | extrude, revolve, sweep, loft, project a sketch onto any face (lines, engraved, raised), block, cylinder, cone, ball, ring, hole (12 screws, inserts, sunk, on a circle), thread, round, chamfer, shell, draft, pull, pattern, mirror, move, combine, split, plane, text on faces, several bodies | rib, remove a face, axis, thicken, patch, sew |
+| Sketch | lines, rectangles, circles, arcs, slots, trim, offset, mirror, rules, sizes with sums, projecting edges, faces and other sketches (P), regions | splines, text, snapping to corners of the part while drawing |
 | Numbers | parameters, sums, dragging and typing everywhere, the shape follows while typing, table of variants | |
 | Script | the part as text, typed lines and questions | rules of a sketch have no words in the language, their sizes stand in a remark |
 | Looking | section with hatch, sizes and thinnest wall; measuring; checks; "Watch it being built" | measuring while Alt is held |
@@ -125,7 +125,11 @@ on the NVIDIA and 15.2 ms on the Intel card. Start: 0.18 to 0.36 s, and 2 s when
   and compares volume and surface of every body (`tests/common/mod.rs`; `SCRIPTS=1` prints them). A typed blind hole
   gets the tip of a drill, which the language does not have. `.offset`, `.scale` and `.section` have no step.
 - **Edges of the part in a sketch** (`app-engine/src/ties.rs`, `crates/app/src/sketch/edges.rs`): a tied line is worked out anew from its edge before the
-  sketch is solved. It lets go with "Let go of the edge".
+  sketch is solved. It lets go with "Let go of the original".
+- **Project** (`app-engine/src/run/project.rs`, Shift P): a line is found exactly, by cutting a thin wall that stands on it out of the part; only the faces that nothing
+  stands before get one. A floor of an engraved or raised shape is the part itself, moved along the way of projecting, so its form is that of the face.
+  It goes to the side the sketch is drawn on if the part is there. A sweep can follow projected lines. Limits: the lines do not divide a face, and with "Onto"
+  a shape goes on over the edge of the chosen face. `coils.rs` draws the lines, `smooth` rounds them for the eye only.
 - **Threads** (`app-engine/src/thread.rs`, `crates/app/src/coils.rs`): normally only drawn, as a thin line on the crest. "Cut the real thread" cuts a groove
   with the profile of ISO 68-1. The kernel can only cut a groove out of a plain shaft if it leaves the end at certain angles from the seam
   of the round face (`examples/turns.rs` measures which). So good angles come first and others follow; if none works, the step says so and offers to only draw it.
@@ -198,6 +202,7 @@ with", the export "A picture" and the search. What is chosen there is `Pic` in `
 - **Bores stay bare** when a part is anodised: round hollows, seats and holes. A switch turns it off.
 - Threads that are only drawn, and names on boards, are not in the picture.
 - Tests use few points and passes (`App::pic_rough`, `pic_most`); `--do` takes 24 passes, and `fine 200` changes that. `photo name.png` writes a file.
+- **Which surface a body has in a picture:** that of the face, then of the body (`Pic::faces`, `bodies`), then its own colour or material (`Thing::own`), then that of everything (`Pic::coat`). `Pic::keep` says so; without it `coat` covers own colours too, as in files from before it, and the page offers to give them back. `Pic::on` is the only place that decides. A ready look sets its surface on what is picked (`Goes`), and light, ground and lens for all.
 - The balls for the surfaces are a picture, `crates/app/assets/balls.png`. After a change of a surface make it anew: `cargo run --release -p app-picture --example balls`.
 
 Not there yet: graphics cards of Intel and AMD, text or labels on a part.

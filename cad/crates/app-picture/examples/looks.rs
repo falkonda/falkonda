@@ -23,7 +23,7 @@ fn main() {
     }).collect();
     let shape = shape(&v, &tri).unwrap();
     let b = shape.bounds();
-    let t = Thing { id: 1, shape, place: Transform::IDENTITY, name: Some(Name { step: 1, piece: 0 }), stuff: Stuff::Coat(Skin::Blasted.into()), faces: Arc::new(vec![]), bare: Arc::new(bare), rough: Arc::default(), hide: false };
+    let t = Thing { id: 1, shape, place: Transform::IDENTITY, name: Some(Name { step: 1, piece: 0 }), stuff: Stuff::Coat(Skin::Blasted.into()), own: false, faces: Arc::new(vec![]), bare: Arc::new(bare), rough: Arc::default(), hide: false };
     let coat = |skin, tint| Some(Coat { skin, tint });
     let mut all: Vec<(String, Pic)> = vec![
         ("catalogue".into(), Pic { coat: coat(Skin::Blue, Tint::Orange), ..Pic::default() }),

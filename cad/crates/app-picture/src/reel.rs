@@ -33,6 +33,8 @@ pub struct Frame {
     pub h: f64, pub yaw: f64, pub pitch: f64, pub target: Vec3,
     /// How far the light has gone around the part, as the camera does it when the part turns.
     pub turn: f64,
+    /// How high the floor lies: under what is there, as it stands before anything moves. So one sees that a part is lifted.
+    pub floor: Option<f64>,
     /// Where each of the things is, and whether it is there.
     pub places: Vec<(Transform, bool)>,
     /// Sharp around this place, by so many mm. Nothing: everywhere.
@@ -54,6 +56,17 @@ fn swing(x: f64) -> f64 { let x = x.clamp(0.0, 1.0); x * x * x * (x * (6.0 * x -
 fn mix(a: f64, b: f64, k: f64) -> f64 { a + (b - a) * k }
 fn axes(yaw: f64, pitch: f64) -> [Vec3; 3] { let ((sy, cy), (sp, cp)) = (yaw.sin_cos(), pitch.sin_cos()); let (z, x) = (Vec3::new(cp * cy, cp * sy, sp), Vec3::new(-sy, cy, 0.0)); [x, z.cross(x), z] }
 fn round_z(p: Vec3, about: Vec3, a: f64) -> Vec3 { let ((s, c), d) = (a.sin_cos(), p - about); about + Vec3::new(d.x * c - d.y * s, d.x * s + d.y * c, d.z) }
+
+/// The way a body comes out of the others, in whole mm. What lies lowest goes up, for there is the ground below it.
+pub fn way_out(things: &[Thing], name: Name) -> [f64; 3] {
+    let mut names: Vec<Option<Name>> = vec![];
+    for t in things { if !names.contains(&t.name) { names.push(t.name); } }
+    let of: Vec<Vec<(&Rough, Transform)>> = names.iter().map(|n| things.iter().filter(|t| t.name == *n).map(|t| (&*t.rough, t.place)).collect()).collect();
+    let w = names.iter().position(|n| *n == Some(name)).map_or(Vec3::ZERO, |i| ways(&of)[i].by);
+    if w.norm() >= 1.0 { return [w.x, w.y, w.z].map(f64::round); }
+    let b = Aabb3::from_points(things.iter().filter(|t| t.name == Some(name)).flat_map(|t| t.rough.dots(200, &t.place)));
+    [0.0, 0.0, if b.is_empty() { 10.0 } else { (b.size().norm() * 0.6).round().max(1.0) }]
+}
 
 /// The scenes that are shown: those made by hand, those of a ready film, or one turn.
 pub fn scenes(pic: &Pic, facts: &Facts) -> Vec<Scene> {
@@ -274,7 +287,7 @@ impl Plan {
 
     pub fn at(&self, t: f64) -> Frame {
         let (i, t) = self.scene_at(t);
-        let Some(s) = self.scenes.get(i) else { return Frame { scene: 0, stand: Stand { at: Vec3::Z, target: Vec3::ZERO, up: Vec3::Y }, h: 1.0, yaw: 0.0, pitch: 0.0, target: Vec3::ZERO, turn: 0.0, places: self.places.iter().map(|p| (*p, true)).collect(), sharp: None, said: Said::default(), there: 1.0, before: 0.0 } };
+        let Some(s) = self.scenes.get(i) else { return Frame { scene: 0, stand: Stand { at: Vec3::Z, target: Vec3::ZERO, up: Vec3::Y }, h: 1.0, yaw: 0.0, pitch: 0.0, target: Vec3::ZERO, turn: 0.0, floor: None, places: self.places.iter().map(|p| (*p, true)).collect(), sharp: None, said: Said::default(), there: 1.0, before: 0.0 } };
         let (long, x) = (s.long(), t / s.long());
         let (a, b, bulge) = &self.aims[i];
         let mut q = self.between(a, b, self.pace(i, x), *bulge);
@@ -287,7 +300,8 @@ impl Plan {
         let stand = Stand { at: target + ez * (q.h / (opening(self.lens) / 2.0).tan()), target, up: ey };
         let sharp = (q.blur > 0.004).then(|| (target + ez * q.sharp, self.size * 1.6 * 0.045f64.powf(q.blur) / q.near.sqrt()));
         let mut places = vec![(Transform::IDENTITY, true); self.places.len()];
-        for (g, (p, seen)) in self.groups.iter().zip(self.state(i, t)) { for n in &g.things { places[*n] = (self.places[*n].then(&p), seen); } }
+        let mut floor: Option<f64> = None;
+        for (g, (p, seen)) in self.groups.iter().zip(self.state(i, t)) { if seen { floor = g.dots.iter().map(|d| d.z).chain(floor).reduce(f64::min); } for n in &g.things { places[*n] = (self.places[*n].then(&p), seen); } }
         // the same words in the next scene stay
         let same = |o: Option<&Scene>| o.is_some_and(|o| o.title == s.title && o.say == s.say);
         let (early, late) = (i.checked_sub(1).is_some_and(|i| same(self.scenes.get(i))), same(self.scenes.get(i + 1)));
@@ -298,7 +312,7 @@ impl Plan {
         let mut there = if s.cut == Cut::Fade { soft(t / FADE.min(long)) } else { 1.0 };
         if self.out && i + 1 == self.scenes.len() { there = there.min(soft((long - t) / FADE.min(long))); }
         let before = if s.cut == Cut::Mix && i > 0 { 1.0 - soft((t + 1.0 / f64::from(RATE)) / MIX.min(long)) } else { 0.0 };
-        Frame { scene: i, stand, h: q.h, yaw: q.yaw, pitch: q.pitch, target, turn, places, sharp, said, there, before }
+        Frame { scene: i, stand, h: q.h, yaw: q.yaw, pitch: q.pitch, target, turn, floor, places, sharp, said, there, before }
     }
 }
 /// The part as it stands in one picture of the film.

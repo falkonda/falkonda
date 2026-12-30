@@ -27,6 +27,7 @@ another key.
 | --- | --- |
 | `Shift S` | sketch |
 | `E`, `W` | extrude, sweep |
+| `Shift P` | project a sketch onto a face |
 | `H`, `T` | hole, thread |
 | `F`, `Shift F` | round, chamfer |
 | `P`, `Shift M` | pattern, mirror |

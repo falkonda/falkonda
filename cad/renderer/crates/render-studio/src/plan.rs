@@ -10,6 +10,7 @@ use render_scene::scene::shader_graph::ShaderGraph;
 
 use crate::camera::{Lens, SENSOR};
 use crate::error::{Error, Result};
+use crate::label::Label;
 use crate::light::*;
 use crate::material::Material;
 use crate::place::*;
@@ -22,6 +23,8 @@ use crate::studio::studio;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub(crate) enum Owner {
     Material(MaterialId),
+    /// A material under the labels of this body.
+    Labelled(BodyId, MaterialId),
     Body(BodyId),
     Floor,
     Lamp(LampId),
@@ -31,7 +34,7 @@ pub(crate) enum Owner {
 
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum ShaderPlan {
-    Material { material: Arc<Material>, metres: f64 },
+    Material { material: Arc<Material>, labels: Vec<Label>, metres: f64 },
     Floor { color: [f64; 3], roughness: f64, reflect: f64, middle: Vec3, fade: (f64, f64) },
     Lamp,
     Surroundings { light: Around, strength: f64, seen: Option<[f64; 3]> },
@@ -40,7 +43,7 @@ pub(crate) enum ShaderPlan {
 impl ShaderPlan {
     pub fn graph(&self) -> ShaderGraph {
         match self {
-            ShaderPlan::Material { material, metres } => shaders::material(material, *metres),
+            ShaderPlan::Material { material, labels, metres } => shaders::material(material, labels, *metres),
             ShaderPlan::Floor { color, roughness, reflect, middle, fade } => {
                 shaders::floor(*color, *roughness, *reflect, *middle, *fade)
             }
@@ -54,6 +57,8 @@ impl ShaderPlan {
 #[derive(Clone, Debug)]
 pub(crate) struct MeshPlan {
     pub shape: Shape,
+    /// The body, if it has labels: it has shaders of its own then.
+    pub labelled: Option<BodyId>,
     pub material: MaterialId,
     /// In the order of the faces, each once, and only those of another material than the rest.
     pub faces: Vec<(u32, MaterialId)>,
@@ -62,7 +67,7 @@ pub(crate) struct MeshPlan {
 /// To find it again.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub(crate) enum GeometryKey {
-    Mesh(u64, MaterialId, Vec<(u32, MaterialId)>),
+    Mesh(u64, Option<BodyId>, MaterialId, Vec<(u32, MaterialId)>),
     Floor,
     Lamp(Owner),
 }
@@ -146,17 +151,20 @@ impl Plan {
 
         /* Bodies. */
         let mut found = std::collections::HashMap::new();
-        let mut used = std::collections::BTreeSet::new();
+        let mut used = std::collections::BTreeMap::new();
         for (id, entry) in scene.bodies.iter().filter(|(_, entry)| entry.body.visible) {
             let body = &entry.body;
             let mut faces: Vec<_> = body.faces.iter().copied().filter(|(_, material)| *material != body.material).collect();
             faces.sort_unstable();
             faces.dedup_by_key(|(face, _)| *face);
-            used.insert(body.material);
-            used.extend(faces.iter().map(|(_, material)| *material));
-            let key = GeometryKey::Mesh(body.shape.data().id, body.material, faces.clone());
+            let labelled = (!body.labels.is_empty()).then_some(*id);
+            let owner = |material| labelled.map_or(Owner::Material(material), |body| Owner::Labelled(body, material));
+            for material in faces.iter().map(|(_, material)| *material).chain([body.material]) {
+                used.insert(owner(material), (material, &body.labels));
+            }
+            let key = GeometryKey::Mesh(body.shape.data().id, labelled, body.material, faces.clone());
             let geometry = *found.entry(key.clone()).or_insert_with(|| {
-                let mesh = MeshPlan { shape: body.shape.clone(), material: body.material, faces };
+                let mesh = MeshPlan { shape: body.shape.clone(), labelled, material: body.material, faces };
                 geometry.push((key, GeometryPlan::Mesh(mesh)));
                 geometry.len() - 1
             });
@@ -169,16 +177,16 @@ impl Plan {
                 only_shadow: false,
             });
         }
-        for id in used {
+        for (owner, (id, labels)) in used {
             let material = scene.materials.get(&id).ok_or(Error::Unknown("material"))?.clone();
-            shaders.push((Owner::Material(id), ShaderPlan::Material { material, metres }));
+            shaders.push((owner, ShaderPlan::Material { material, labels: labels.clone(), metres }));
         }
 
         /* The ball around the parts, in metres. */
         let bounds = scene.bounds().unwrap_or(Bounds { min: [-0.1 / metres; 3], max: [0.1 / metres; 3] });
         let middle = scale(bounds.center(), metres);
         let radius = (bounds.radius() * metres).max(1e-6);
-        let ground = bounds.min[2] * metres;
+        let ground = scene.surroundings.floor_height.map_or(bounds.min[2], |height| height.min(bounds.min[2])) * metres;
 
         /* Surroundings. */
         let around = &*scene.surroundings;

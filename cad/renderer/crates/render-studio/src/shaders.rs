@@ -3,13 +3,16 @@
 //! Materials, lamps and surroundings as shader graphs of Cycles.
 
 use render_kernel::svm::types::*;
+use render_kernel::types_image::EXTENSION_CLIP;
 use render_math::*;
 use render_scene::graph::UString;
 use render_scene::scene::shader_graph::{ShaderGraph, ShaderNodeClass};
 use render_scene::scene::shader_nodes::*;
+use render_scene::util::colorspace::U_COLORSPACE_SRGB;
 
+use crate::label::Label;
 use crate::material::*;
-use crate::place::{Vec3, across, cross, scale, unit};
+use crate::place::{Vec3, across, cross, dot, scale, unit};
 
 pub(crate) fn float3(v: Vec3) -> Float3 {
     make_float3(v[0] as f32, v[1] as f32, v[2] as f32)
@@ -37,6 +40,16 @@ impl Graph {
 
     pub fn surface(&mut self, from: Out) {
         self.link(from, ShaderGraph::OUTPUT, "Surface");
+    }
+
+    /// What goes into `input` of `node` goes into another input now, if it comes from a node.
+    fn instead(&mut self, node: usize, input: &str, other: usize, other_input: &str) {
+        let input = self.0.input(node, input);
+        if let Some(from) = self.0.link(input) {
+            self.0.disconnect(input);
+            let to = self.0.input(other, other_input);
+            self.0.connect(from, to);
+        }
     }
 
     fn math(&mut self, math_type: NodeMathType, a: Out, b: f64) -> Out {
@@ -101,7 +114,7 @@ fn axes(direction: Vec3) -> [Vec3; 3] {
 }
 
 /// `unit`: metres in a unit of the shape.
-pub(crate) fn material(m: &Material, metres: f64) -> ShaderGraph {
+pub(crate) fn material(m: &Material, labels: &[Label], metres: f64) -> ShaderGraph {
     let mut g = Graph::new();
     let bsdf = g.node(PrincipledBsdfNode {
         base_color: float3(m.color),
@@ -113,6 +126,7 @@ pub(crate) fn material(m: &Material, metres: f64) -> ShaderGraph {
         coat_roughness: m.coat_roughness as f32,
         emission_color: float3(m.glow),
         emission_strength: m.glow_strength as f32,
+        sheen_weight: m.fuzz as f32,
         ..Default::default()
     });
     g.surface(Out(bsdf, "BSDF"));
@@ -163,18 +177,7 @@ pub(crate) fn material(m: &Material, metres: f64) -> ShaderGraph {
         g.link(rough, bsdf, "Roughness");
 
         if brushed.strength > 0.0 {
-            let turn = g.node(VectorTransformNode {
-                transform_type: NODE_VECTOR_TRANSFORM_TYPE_VECTOR,
-                convert_from: NODE_VECTOR_TRANSFORM_CONVERT_SPACE_OBJECT,
-                convert_to: NODE_VECTOR_TRANSFORM_CONVERT_SPACE_WORLD,
-                ..Default::default()
-            });
-            g.link(direction, turn, "Vector");
-            let node = g.0.get_mut::<PrincipledBsdfNode>(bsdf);
-            node.anisotropic = brushed.strength as f32;
-            /* Reflections are drawn out across the scratches, a quarter turn from them. */
-            node.anisotropic_rotation = 0.25;
-            g.link(Out(turn, "Vector"), bsdf, "Tangent");
+            draw_out(&mut g, bsdf, direction, brushed.strength);
         }
         normal = Some(bump(&mut g, noise, brushed.size * 0.035 * brushed.strength, normal));
     }
@@ -223,6 +226,11 @@ pub(crate) fn material(m: &Material, metres: f64) -> ShaderGraph {
         normal = Some(bump(&mut g, fibres, 0.02, normal));
     }
 
+    if let Some(weave) = &m.weave {
+        let p = point(&mut g);
+        normal = Some(woven(&mut g, bsdf, p, m, weave, normal));
+    }
+
     if let Some(uneven) = &m.bump
         && uneven.height > 0.0
     {
@@ -232,6 +240,34 @@ pub(crate) fn material(m: &Material, metres: f64) -> ShaderGraph {
                 let point = Out(g.vector(NODE_VECTOR_MATH_SCALE, p, [0.0; 3]), "Vector");
                 g.0.get_mut::<VectorMathNode>(point.0).scale = (1.0 / uneven.size) as f32;
                 g.noise(point, 3, if uneven.kind == BumpKind::Grain { 3.0 } else { 0.0 })
+            }
+            BumpKind::Leather => {
+                /* A lattice of cubes that stands askew, so that every flat cut through it shows cells with three to six
+                 * sides, and then bent, so that no two are alike. */
+                let near = [[0.48, 0.60, 0.64], [-0.80, 0.0, 0.60], [0.36, -0.80, 0.48]].map(|direction| {
+                    let shift = direction.map(|v| v * 40.0);
+                    let point = Out(g.vector(NODE_VECTOR_MATH_SCALE, p, [0.0; 3]), "Vector");
+                    g.0.get_mut::<VectorMathNode>(point.0).scale = (0.5 / uneven.size) as f32;
+                    let point = Out(g.vector(NODE_VECTOR_MATH_ADD, point, shift), "Vector");
+                    let bend = g.noise(point, 3, 0.0);
+                    let bend = g.math(NODE_MATH_MULTIPLY, bend, 2.4);
+                    let at = g.along(p, scale(direction, 0.8 / uneven.size));
+                    let at = g.math2(NODE_MATH_ADD, at, bend);
+                    let part = g.math(NODE_MATH_FRACTION, at, 0.0);
+                    let off = g.math(NODE_MATH_SUBTRACT, part, 0.5);
+                    g.math(NODE_MATH_ABSOLUTE, off, 0.0)
+                });
+                let near = {
+                    let two = g.math2(NODE_MATH_MAXIMUM, near[0], near[1]);
+                    g.math2(NODE_MATH_MAXIMUM, two, near[2])
+                };
+                /* 0 in the creases, 1 on the pads. */
+                let pad = g.range(near, (0.5, 0.2), (0.0, 1.0));
+                let pad = g.math(NODE_MATH_POWER, pad, 0.5);
+                let color = g.node(MixColorNode { a: float3(scale(m.color, 0.6)), b: float3(m.color), ..Default::default() });
+                g.link(pad, color, "Factor");
+                g.link(Out(color, "Result"), bsdf, "Base Color");
+                pad
             }
             BumpKind::Layers(direction) => {
                 let up = unit(direction).expect("materials are checked");
@@ -251,11 +287,208 @@ pub(crate) fn material(m: &Material, metres: f64) -> ShaderGraph {
 
     if let Some(normal) = normal {
         g.link(normal, bsdf, "Normal");
-        if m.coat > 0.0 {
+        /* Lacquer lies smooth over fibres. */
+        if m.coat > 0.0 && m.weave.is_none() {
             g.link(normal, bsdf, "Coat Normal");
         }
     }
+    for label in labels {
+        let p = point(&mut g);
+        let there = lay_on(&mut g, bsdf, p, label, metres * 1000.0);
+        if m.weave.is_some() {
+            /* Strands are below it, and it is as smooth as the lacquer. Other bumps are the surface itself. */
+            let place = g.node(GeometryNode::default());
+            let mix = g.node(MixVectorNode::default());
+            g.link(there, mix, "Factor");
+            g.instead(bsdf, "Normal", mix, "A");
+            g.link(Out(place, "Normal"), mix, "B");
+            let whole = g.vector(NODE_VECTOR_MATH_NORMALIZE, Out(mix, "Result"), [0.0; 3]);
+            g.link(Out(whole, "Vector"), bsdf, "Normal");
+        }
+    }
     g.0
+}
+
+/// A picture over what `bsdf` is so far. `size`: millimetres in a unit of the shape. Gives back where it is, from 0 to 1.
+fn lay_on(g: &mut Graph, bsdf: usize, p: Out, label: &Label, size: f64) -> Out {
+    let front = label.front().expect("bodies are checked");
+    let from_middle = Out(g.vector(NODE_VECTOR_MATH_SUBTRACT, p, scale(label.at, size)), "Vector");
+    /* From -0.5 to 0.5 over the picture, also if its sides do not stand at a right angle. */
+    let part = |side: Vec3, other: Vec3| {
+        let across = cross(other, front);
+        scale(across, 1.0 / (dot(across, side) * size))
+    };
+    let u = g.along(from_middle, part(label.right, label.up));
+    let v = g.along(from_middle, part(label.up, label.right));
+    let (u, v) = (g.math(NODE_MATH_ADD, u, 0.5), g.math(NODE_MATH_ADD, v, 0.5));
+    let place = g.combine([Some(u), Some(v), None]);
+    let picture = g.node(ImageTextureNode {
+        filename: UString::from(label.picture.file.name()),
+        colorspace: U_COLORSPACE_SRGB.into(),
+        extension: EXTENSION_CLIP,
+        ..Default::default()
+    });
+    g.link(place, picture, "Vector");
+
+    let coordinate = g.node(TextureCoordinateNode::default());
+    let facing = g.along(Out(coordinate, "Normal"), front);
+    let facing = g.math(NODE_MATH_GREATER_THAN, facing, 0.0);
+    let far = g.along(from_middle, front);
+    let far = g.math(NODE_MATH_ABSOLUTE, far, 0.0);
+    let near = g.math(NODE_MATH_LESS_THAN, far, label.depth * size + 1e-6);
+    let there = g.math2(NODE_MATH_MULTIPLY, facing, near);
+    let there = g.math2(NODE_MATH_MULTIPLY, there, Out(picture, "Alpha"));
+
+    let input = g.0.input(bsdf, "Base Color");
+    let mix = g.node(MixColorNode { a: g.0.get_float3(input), ..Default::default() });
+    g.link(there, mix, "Factor");
+    g.instead(bsdf, "Base Color", mix, "A");
+    g.link(Out(picture, "Color"), mix, "B");
+    g.link(Out(mix, "Result"), bsdf, "Base Color");
+    /* It lies on the lacquer, and hides what the material does. */
+    for (name, value) in [
+        ("Roughness", label.roughness),
+        ("Metallic", label.metal),
+        ("Coat Weight", 0.0),
+        ("Sheen Weight", 0.0),
+        ("Anisotropic", 0.0),
+        ("Transmission Weight", 0.0),
+        ("Emission Strength", 0.0),
+    ] {
+        let input = g.0.input(bsdf, name);
+        let old = g.0.get_float(input);
+        if g.0.link(input).is_none() && old == value as f32 {
+            continue;
+        }
+        let mix = g.node(MapRangeNode { to_min: old, to_max: value as f32, clamp: false, ..Default::default() });
+        g.link(there, mix, "Value");
+        g.instead(bsdf, name, mix, "To Min");
+        g.link(Out(mix, "Result"), bsdf, name);
+    }
+    there
+}
+
+/// Reflections are drawn out across `direction`, a vector in the shape.
+fn draw_out(g: &mut Graph, bsdf: usize, direction: Out, strength: f64) {
+    let turn = g.node(VectorTransformNode {
+        transform_type: NODE_VECTOR_TRANSFORM_TYPE_VECTOR,
+        convert_from: NODE_VECTOR_TRANSFORM_CONVERT_SPACE_OBJECT,
+        convert_to: NODE_VECTOR_TRANSFORM_CONVERT_SPACE_WORLD,
+        ..Default::default()
+    });
+    g.link(direction, turn, "Vector");
+    let node = g.0.get_mut::<PrincipledBsdfNode>(bsdf);
+    node.anisotropic = strength as f32;
+    /* A quarter turn from the direction. */
+    node.anisotropic_rotation = 0.25;
+    g.link(Out(turn, "Vector"), bsdf, "Tangent");
+}
+
+/// Strands over and under each other. Gives back the normal.
+fn woven(g: &mut Graph, bsdf: usize, p: Out, m: &Material, weave: &Weave, normal: Option<Out>) -> Out {
+    /* From which of the three main directions the cloth is laid on here: 1 for yes. */
+    let looks = {
+        let coordinate = g.node(TextureCoordinateNode::default());
+        let flat = g.vector(NODE_VECTOR_MATH_ABSOLUTE, Out(coordinate, "Normal"), [0.0; 3]);
+        let parts = g.node(SeparateXYZNode::default());
+        g.link(Out(flat, "Vector"), parts, "Vector");
+        ["X", "Y", "Z"].map(|name| Out(parts, name))
+    };
+    let side = g.math2(NODE_MATH_MAXIMUM, looks[0], looks[1]);
+    let from_z = g.math2(NODE_MATH_GREATER_THAN, looks[2], side);
+    let x_most = g.math2(NODE_MATH_GREATER_THAN, looks[0], looks[1]);
+    let not_z = {
+        let node = g.math(NODE_MATH_SUBTRACT, from_z, 1.0);
+        g.math(NODE_MATH_ABSOLUTE, node, 0.0)
+    };
+    let from_x = g.math2(NODE_MATH_MULTIPLY, x_most, not_z);
+    let choose = |g: &mut Graph, which: Out, no: Out, yes: Out| {
+        let step = g.math2(NODE_MATH_SUBTRACT, yes, no);
+        let step = g.math2(NODE_MATH_MULTIPLY, step, which);
+        g.math2(NODE_MATH_ADD, no, step)
+    };
+
+    /* A place on the cloth, counted in strands. */
+    let [x, y, z] = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]].map(|axis| g.along(p, scale(axis, 1.0 / weave.size)));
+    let (u, v) = (choose(g, from_x, x, y), choose(g, from_z, z, y));
+    /* How often a strand goes over others before it goes below as many. */
+    let over = match weave.kind {
+        WeaveKind::Plain => 1.0,
+        WeaveKind::Twill => 2.0,
+    };
+    /* For the strands along v and those along u: how far one is along the way over and under, from 0 to 1, over in the first half. */
+    let way = |g: &mut Graph, across: Out, along: Out, start: f64| {
+        let number = g.math(NODE_MATH_FLOOR, across, 0.0);
+        let at = g.math2(NODE_MATH_ADD, along, number);
+        let at = g.math(NODE_MATH_ADD, at, start);
+        let at = g.math(NODE_MATH_DIVIDE, at, 2.0 * over);
+        g.math(NODE_MATH_FRACTION, at, 0.0)
+    };
+    let (up, right) = (way(g, u, v, 0.0), way(g, v, u, over));
+    /* Which one is on top is the same for a whole square, so it is asked at its middle. */
+    let square = {
+        let (i, j) = (g.math(NODE_MATH_FLOOR, u, 0.0), g.math(NODE_MATH_FLOOR, v, 0.0));
+        let sum = g.math2(NODE_MATH_ADD, i, j);
+        let sum = g.math(NODE_MATH_ADD, sum, 0.5);
+        let part = g.math(NODE_MATH_DIVIDE, sum, 2.0 * over);
+        let part = g.math(NODE_MATH_FRACTION, part, 0.0);
+        g.math(NODE_MATH_LESS_THAN, part, 0.5)
+    };
+
+    /* A strand is round across, and bends down at the ends of its way over the others. */
+    let hill = |g: &mut Graph, across: Out, way: Out| {
+        let part = g.math(NODE_MATH_FRACTION, across, 0.0);
+        let off = g.math(NODE_MATH_SUBTRACT, part, 0.5);
+        let off = g.math2(NODE_MATH_MULTIPLY, off, off);
+        /* Bundles of fibres lie flat, threads are round. */
+        let off = if weave.shine > 0.0 { g.math2(NODE_MATH_MULTIPLY, off, off) } else { off };
+        let round = g.math(NODE_MATH_MULTIPLY, off, if weave.shine > 0.0 { -14.0 } else { -3.6 });
+        let round = g.math(NODE_MATH_ADD, round, 1.0);
+        let bend = g.math(NODE_MATH_MULTIPLY, way, std::f64::consts::TAU);
+        let bend = g.math(NODE_MATH_SINE, bend, 0.0);
+        let bend = g.math(NODE_MATH_ABSOLUTE, bend, 0.0);
+        let bend = g.math(NODE_MATH_POWER, bend, if weave.shine > 0.0 { 0.25 } else { 0.5 });
+        g.math2(NODE_MATH_MULTIPLY, round, bend)
+    };
+    let (along_v, along_u) = (hill(g, u, up), hill(g, v, right));
+    let height = choose(g, square, along_u, along_v);
+
+    /* Fine fibres along the strand, and no strand quite like the other. */
+    let fibres = {
+        let fine = |g: &mut Graph, across: Out, along: Out, other: f64| {
+            let (across, along) = (g.math(NODE_MATH_MULTIPLY, across, 14.0), g.math(NODE_MATH_MULTIPLY, along, 0.9));
+            let other = g.math(NODE_MATH_ADD, along, other);
+            let point = g.combine([Some(across), Some(other), None]);
+            g.noise(point, 2, 1.0)
+        };
+        let (a, b) = (fine(g, u, v, 0.0), fine(g, v, u, 77.0));
+        choose(g, square, b, a)
+    };
+    /* Less light comes out of the gaps. */
+    let deep = g.range(height, (0.0, 0.55), (0.25, 1.0));
+    let tone = g.range(fibres, (0.25, 0.75), (0.72, 1.0));
+    let light = g.math2(NODE_MATH_MULTIPLY, deep, tone);
+    let color = g.node(MixColorNode { a: zero_float3(), b: float3(m.color), use_clamp: true, ..Default::default() });
+    g.link(light, color, "Factor");
+    g.link(Out(color, "Result"), bsdf, "Base Color");
+
+    if weave.shine > 0.0 {
+        /* Along the strand that lies on top. */
+        let flip = g.math(NODE_MATH_SUBTRACT, square, 1.0);
+        let below = g.math(NODE_MATH_ABSOLUTE, flip, 0.0);
+        let not_x = {
+            let node = g.math(NODE_MATH_SUBTRACT, from_x, 1.0);
+            g.math(NODE_MATH_ABSOLUTE, node, 0.0)
+        };
+        let (ux, uy) = (g.math2(NODE_MATH_MULTIPLY, below, not_x), g.math2(NODE_MATH_MULTIPLY, below, from_x));
+        let (vy, vz) = (g.math2(NODE_MATH_MULTIPLY, square, from_z), g.math2(NODE_MATH_MULTIPLY, square, not_z));
+        let y = g.math2(NODE_MATH_ADD, uy, vy);
+        let direction = g.combine([Some(ux), Some(y), Some(vz)]);
+        draw_out(g, bsdf, direction, weave.shine);
+    }
+    let uneven = g.math(NODE_MATH_MULTIPLY, fibres, 0.12);
+    let height = g.math2(NODE_MATH_ADD, height, uneven);
+    bump(g, height, weave.size * if weave.shine > 0.0 { 0.05 } else { 0.3 }, normal)
 }
 
 /// `height` goes from 0 to 1, `size` is in millimetres.

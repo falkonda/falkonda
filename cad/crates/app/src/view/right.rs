@@ -268,7 +268,7 @@ fn step(v: &mut V<'_>, w: &Work, id: u32) -> (Vec<El>, Option<El>) {
     (l, Some(foot))
 }
 /// Only shapes and holes can be repeated on their own.
-fn is_new_param(s: &Step) -> Option<u32> { matches!(s.does, Does::Extrude(_) | Does::Simple(_) | Does::Solid(_) | Does::Hole(_) | Does::Letters(_)).then_some(s.id) }
+fn is_new_param(s: &Step) -> Option<u32> { crate::tools::repeatable(&s.does).then_some(s.id) }
 
 fn several(v: &mut V<'_>, w: &Work) -> Vec<El> {
     let t = v.t;

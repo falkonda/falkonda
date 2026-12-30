@@ -27,7 +27,7 @@ To change it later, double-click the sketch in the list of steps.
 | **Trim** | `T` | cuts a line off where it crosses others |
 | **Offset** | `O` | a copy at the same distance all around |
 | **Mirror** | | a copy that follows the original |
-| **Part edges** | `P` | draws with the edges of the part, and follows them |
+| **Project** | `P` | brings edges, whole faces, round outlines and other sketches into the drawing, and follows them |
 | **Size** | `D` | lengths, distances, diameters and angles |
 | **Helper line** | `X` | dashed lines that guide others and never become part of a shape |
 

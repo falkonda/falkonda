@@ -79,10 +79,11 @@ impl Film {
                 takes.push(Take { step: s.id, weight: 0.55, how: How::Draw, lines, solids: was.clone(), seen: None });
                 continue;
             }
+            if let Some(l) = b.trails.get(&s.id) { takes.push(Take { step: s.id, weight: 0.55, how: How::Draw, lines: l.iter().map(|l| app_engine::smooth(&l.1)).collect(), solids: was.clone(), seen: None }); continue; }
             // planes and the like leave every shape as it is
             if d.bodies.len() == was.len() && d.bodies.iter().zip(&was).all(|(a, b)| a.key == b.key) { continue; }
             let frame = match &s.does {
-                Does::Extrude(e) => b.flats.get(&e.of).map(|f| f.frame), Does::Simple(e) => w.frame(&e.on), Does::Hole(h) => w.frame(&h.on),
+                Does::Extrude(app_doc::steps::Extrude { of, .. }) | Does::Project(app_doc::steps::Project { of, .. }) => b.flats.get(of).map(|f| f.frame), Does::Simple(e) => w.frame(&e.on), Does::Hole(h) => w.frame(&h.on),
                 Does::Letters(l) => w.sheet_of(&l.on).and_then(|s| if let app_engine::sheet::Sheet::Flat(f) = s { Some(f) } else { None }), _ => None,
             };
             let weight = if was.is_empty() { 1.5 } else if matches!(s.does, Does::Round(_) | Does::Chamfer(_) | Does::Letters(_)) { 0.6 } else { 1.0 };

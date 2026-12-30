@@ -246,7 +246,7 @@ pub fn fills(w: &mut Work, t: T) {
     }
     if let (Some(b), None) = (&w.built, &w.sketch) {
         let hot = w.hot.as_ref().map(|h| h.what.clone());
-        let own = w.tool.as_ref().and_then(|x| x.step).and_then(|id| w.part.step(id)).and_then(|s| match &s.does { Does::Extrude(e) => Some((e.of, e.shapes.clone())), Does::Revolve(e) => Some((e.of, e.shapes.clone())), Does::Sweep(e) => Some((e.of, e.shapes.clone())), _ => None });
+        let own = w.tool.as_ref().and_then(|x| x.step).and_then(|id| w.part.step(id)).and_then(|s| match &s.does { Does::Extrude(e) => Some((e.of, e.shapes.clone())), Does::Revolve(e) => Some((e.of, e.shapes.clone())), Does::Sweep(e) => Some((e.of, e.shapes.clone())), Does::Project(e) => Some((e.of, e.shapes.clone())), _ => None });
         for id in w.sketches() {
             let Some(f) = b.flats.get(&id) else { continue };
             let taken: Vec<Vec<u32>> = match &own { Some((of, l)) if *of == id => if l.is_empty() { app_engine::shape::usual(&f.plan.regions).iter().map(|r| app_engine::shape::remember(r).lines).collect() } else { l.iter().map(|r| r.lines.clone()).collect() }, _ => vec![] };

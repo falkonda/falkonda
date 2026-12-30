@@ -40,19 +40,26 @@ fn a_part_becomes_a_picture() {
     d.go("key Ctrl Z; key Ctrl Z; key Ctrl Z; wait 50");
     assert_eq!(d.pic(), &Pic::default());
     // one click, and one step back
-    d.go("click Catalogue; wait 500");
+    d.go("click Online shop; click Catalogue; wait 500");
     assert_eq!(d.pic().coat.map(|c| c.skin), Some(Skin::Blue));
     let c = d.color(0.45, 0.55);
     assert!(c[2] > c[0].saturating_add(30), "{c:?} is not blue");
     d.go("key Ctrl Z; wait 100");
     assert_eq!(d.pic().coat, None);
-    // the small pictures are all there
+    // the small pictures are all there: the open category, and then one of each category
+    let all = app_picture::looks::Look::all().count();
+    let shown = |d: &Desk| -> Vec<usize> { (0..all + 4).map(|i| if i < all { i } else { crate::picture::VIEW_CELLS + i - all }).filter(|i| d.app().pic_cell(*i).is_some()).collect() };
     d.s.f.app.pic_rough = false;
     d.go("wait 100");
-    let p = d.app().page().unwrap();
-    assert!((0..9).all(|i| p.has(i)));
+    let l = shown(&d);
+    assert_eq!(l.len(), app_picture::looks::KINDS[0].looks.len() + 4);
+    assert!(l.iter().all(|i| d.app().page().unwrap().has(*i)));
+    d.go("click All categories; wait 100");
+    let l = shown(&d);
+    assert_eq!(l.len(), app_picture::looks::KINDS.len() + 4);
+    assert!(l.iter().all(|i| d.app().page().unwrap().has(*i)));
     // one that is being made makes room when the part is turned, and comes again
-    d.s.f.app.pic_set(|p| p.coat = Some(crate::picture::READY[0].coat.unwrap()));
+    d.s.f.app.pic_set(|p| p.coat = Some(Skin::Blue.into()));
     let from = std::time::Instant::now();
     while d.app().page().unwrap().makes().is_none() { assert!(from.elapsed().as_secs() < 300); d.s.f.ahead += 40.0; let _ = d.s.f.tick(); if let Some(o) = d.s.f.app.worker.wait(5) { d.s.f.app.got(o); } }
     let one = d.app().page().unwrap().makes().unwrap();
@@ -60,7 +67,45 @@ fn a_part_becomes_a_picture() {
     let _ = d.s.f.tick();
     while d.app().page().unwrap().makes() == Some(one) { assert!(from.elapsed().as_secs() < 300); if let Some(o) = d.s.f.app.worker.wait(5) { d.s.f.app.got(o); } }
     d.go("wait 100");
-    assert!((0..9).all(|i| d.app().pic_fresh(i)));
+    assert!(l.iter().all(|i| d.app().pic_fresh(*i)));
+    assert_eq!(d.s.cut(), Vec::<String>::new());
+}
+
+/// Whoever knows nothing of lamps says what the part is, and takes one of the looks for it.
+#[test]
+fn a_ready_look_is_found_by_its_kind() {
+    use app_picture::looks::{KINDS, Look};
+    let mut d = Desk::at_page("picture-looks");
+    d.go("size 1500x2600; wait 50");
+    d.s.f.app.pic_rough = true;
+    for k in &KINDS { assert!(d.says(k.name), "{}", k.name); }
+    let before = d.app().work().unwrap().flight_end();
+    // every look of every category can be reached, none is cut off, and it is marked when it is chosen
+    for k in &KINDS {
+        d.go(&format!("click {}; wait 20", k.name));
+        for l in k.looks { assert!(d.says(l.name), "{} in {}", l.name, k.name); }
+        assert_eq!(d.s.cut(), Vec::<String>::new());
+        d.go("click All categories; wait 20");
+    }
+    d.go("click Electronics; click Neon; wait 100");
+    let on = |d: &Desk| Look::all().filter(|l| l.2.of(d.pic()).is_some()).map(|l| l.2.name).collect::<Vec<_>>();
+    assert_eq!(on(&d), ["Neon"]);
+    assert_eq!((d.pic().light, d.pic().ground, d.pic().lamp_count()), (Light::Own, Ground::Color, 3));
+    // the view and the surface stay
+    assert!(d.pic().coat.is_none() && d.app().work().unwrap().flight_end().yaw == before.yaw);
+    // the colours can be changed by hand after it, and it is not the ready look any more
+    d.go("click A little; wait 20");
+    assert_eq!((d.pic().shine, on(&d).len()), (Some(60.0), 0));
+    // a video keeps the light that was chosen
+    d.go("key Ctrl Z; click Video; wait 50; click Catalogue film; wait 50");
+    assert_eq!(on(&d), ["Neon"]);
+    // the search knows them by what they are good for, too, from the part itself
+    d.go("click Picture; click Back to the part; wait 50; key Ctrl K; type perfume; wait 50");
+    assert!(d.says("Ready look: Champagne"));
+    d.go("key Enter; wait 100");
+    assert!(d.app().page().is_some());
+    let name = on(&d);
+    assert!(name.len() == 1 && name != ["Neon"] && d.says("All categories"), "{name:?}");
     assert_eq!(d.s.cut(), Vec::<String>::new());
 }
 
@@ -96,10 +141,80 @@ fn the_lamp_and_the_sharp_place_go_where_one_clicks() {
 }
 
 #[test]
+fn a_logo_is_put_where_one_clicks() {
+    let mut d = Desk::at_page("picture-logo");
+    // so high that nothing has to be scrolled
+    d.go("size 1600x3000; wait 50");
+    let file = std::env::temp_dir().join(format!("walk-logo-{}.png", std::process::id()));
+    let mut e = png::Encoder::new(std::fs::File::create(&file).unwrap(), 40, 20);
+    e.set_color(png::ColorType::Rgb);
+    e.write_header().unwrap().write_image_data(&[20, 40, 160].repeat(800)).unwrap();
+    d.s.f.app.pic_label_new(file.clone());
+    d.go("wait 100");
+    assert_eq!(d.pic().labels.len(), 1, "{:?}", d.told());
+    assert!(d.says("Click the part now"));
+    let top = d.on(150.0, 17.0, 20.0);
+    d.go(&format!("click {} {}; wait 100", top.x, top.y));
+    let l = d.pic().labels[0].clone();
+    let at = l.at.unwrap();
+    assert!((at[0] - 150.0).abs() < 1.0 && (at[2] - 20.0).abs() < 0.01 && l.front == [0.0, 0.0, 1.0] && l.turn % 90.0 == 0.0, "{l:?}");
+    assert!(d.app().page().unwrap().hand.is_none() && d.app().page().unwrap().why.is_none());
+    d.go("click Metal foil; wait 50");
+    assert_eq!(d.pic().labels[0].ink, app_doc::pic::Ink::Foil);
+    d.go("click Delete this logo; wait 50");
+    assert!(d.pic().labels.is_empty());
+    std::fs::remove_file(file).unwrap();
+}
+
+#[test]
+fn music_goes_under_a_video() {
+    let mut d = Desk::at_page("picture-music");
+    d.go("size 1600x3000; wait 50");
+    let file = std::env::temp_dir().join(format!("walk-song-{}.mp3", std::process::id()));
+    let mut f = vec![0u8; 417];
+    f[..4].copy_from_slice(&[0xff, 0xfb, 0x90, 0x04]);
+    std::fs::write(&file, f.repeat(230)).unwrap();
+    // a picture has no sound
+    assert!(!d.says("Add your music"));
+    d.s.f.app.open_path(file.clone());
+    d.go("wait 100");
+    assert!(d.pic().music.is_none());
+    d.go("click Video; wait 100");
+    assert!(d.says("Add your music"));
+    d.s.f.app.open_path(file.clone());
+    d.go("wait 100");
+    assert_eq!(d.pic().music.as_ref().map(|m| m.ms), Some(6008), "{:?}", d.told());
+    assert!(d.says("0:06") && d.says("Loudness") && d.pic().newest());
+    d.go("click Take the music out; wait 50");
+    assert!(d.pic().music.is_none() && d.says("Add your music"));
+    std::fs::remove_file(file).unwrap();
+}
+
+#[test]
+fn lamps_are_placed_by_hand() {
+    let mut d = Desk::at_page("picture-lamps");
+    d.go("click Own; click Three; wait 100");
+    assert_eq!((d.pic().setup(), d.pic().lamp_count()), (Some(1), 3));
+    d.go("click Lamp 2; wait 100");
+    let top = d.on(150.0, 17.0, 20.0);
+    let was = d.pic().clone();
+    d.go(&format!("click Place the shine; click {} {}; wait 100", top.x, top.y));
+    let p = d.pic().clone();
+    assert!(p.lamp(1) != was.lamp(1) && (p.lamp(0), p.lamp(2)) == (was.lamp(0), was.lamp(2)), "only the chosen lamp moves");
+    d.go("click Upright; click Add a lamp; wait 100");
+    assert_eq!((d.pic().lamp_count(), d.pic().lamp(1).tall, d.app().pic_lamp()), (4, 4.8, 3));
+    d.go("click Delete this lamp; wait 100; key Ctrl Z; key Ctrl Z; wait 100");
+    assert_eq!((d.pic().lamp_count(), d.app().pic_lamp()), (3, 2));
+    d.go("click One; wait 100");
+    assert!(!d.says("Delete this lamp") && d.says("Add a lamp"));
+    assert_eq!(*d.pic(), Pic { light: Light::Own, ..Pic::default() });
+}
+
+#[test]
 fn views_are_kept_and_the_way_back_leads_to_the_part() {
     let mut d = Desk::new("picture-views");
     (d.s.f.app.pic_most, d.s.f.app.pic_rough) = (2, true);
-    d.go("sample; wait 500");
+    d.go("size 1500x1300; sample; wait 500");
     let was = d.app().work().unwrap().scene.cam;
     d.go("click Picture; click From above; wait 600; click Keep this view; wait 100");
     assert_eq!(d.pic().kept.len(), 1);
@@ -291,11 +406,34 @@ fn the_guide_names_what_is_there() {
     assert!(!d.says("Product video"));
     // so high that nothing has to be scrolled
     d.s.f.app.pic_rough = true;
-    d.go("size 1600x3000; wait 100");
+    d.go("size 1600x4000; wait 100");
     let names = crate::guide::names();
     assert!(names.len() > 15, "{names:?}");
     let mut seen: Vec<&str> = names.iter().copied().filter(|n| d.says(n)).collect();
+    d.go("click Electronics; wait 50");
+    seen.extend(names.iter().copied().filter(|n| d.says(n)));
+    // what only lamps of one's own have
+    d.go("click Own; click Three; wait 100; click Lamp 2; wait 100");
+    seen.extend(names.iter().copied().filter(|n| d.says(n)));
+    // and a logo
+    let l = app_doc::pic::Label { art: std::sync::Arc::new(app_doc::pic::Art { name: "a".into(), w: 1, h: 1, px: String::new() }), ..Default::default() };
+    d.s.f.app.pic_set(|p| p.labels.push(l));
+    d.s.f.app.pic_label_open(Some(0));
+    d.go("wait 50");
+    seen.extend(names.iter().copied().filter(|n| d.says(n)));
+    d.s.f.app.pic_label_drop();
     d.go("click Video; wait 100");
+    seen.extend(names.iter().copied().filter(|n| d.says(n)));
+    // with music
+    d.s.f.app.pic_set(|p| p.music = Some(Default::default()));
+    d.go("wait 50");
+    seen.extend(names.iter().copied().filter(|n| d.says(n)));
+    d.go("click Take the music out; wait 50");
+    // and only a part that moves
+    d.go("click Add a movement; wait 50");
+    let body = d.app().reel_bodies()[0].0;
+    d.s.f.app.reel_part_new(body);
+    d.go("wait 100");
     seen.extend(names.iter().copied().filter(|n| d.says(n)));
     // the page is called like the button before it
     let missing: Vec<_> = names.iter().filter(|n| !seen.contains(n)).collect();

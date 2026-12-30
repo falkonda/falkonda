@@ -49,12 +49,12 @@ impl Fix {
             Mend::To(id, to) => { match &mut p.step_mut(*id).ok_or_else(gone)?.does { Does::Extrude(e) => e.to = to.clone(), Does::Simple(e) => e.to = to.clone(), Does::Hole(h) => h.h = None, _ => {} } Ok(()) }
             Mend::Size(id, name) => { match &mut p.step_mut(*id).ok_or_else(gone)?.does { Does::Thread(q) => { q.size.clone_from(name); q.pitch = None; } Does::Hole(h) => h.screw.clone_from(name), _ => {} } Ok(()) }
             Mend::Draw(id) => { if let Does::Thread(q) = &mut p.step_mut(*id).ok_or_else(gone)?.does { q.real = false; } Ok(()) }
-            Mend::Flip(id) => { match &mut p.step_mut(*id).ok_or_else(gone)?.does { Does::Extrude(e) => e.flip = !e.flip, Does::Simple(e) => e.flip = !e.flip, Does::Revolve(e) => e.flip = !e.flip, _ => {} } Ok(()) }
-            Mend::Shapes(id, v) => { match &mut p.step_mut(*id).ok_or_else(gone)?.does { Does::Extrude(e) => e.shapes = v.clone(), Does::Revolve(e) => e.shapes = v.clone(), Does::Sweep(e) => e.shapes = v.clone(), _ => {} } Ok(()) }
+            Mend::Flip(id) => { match &mut p.step_mut(*id).ok_or_else(gone)?.does { Does::Extrude(e) => e.flip = !e.flip, Does::Simple(e) => e.flip = !e.flip, Does::Revolve(e) => e.flip = !e.flip, Does::Project(e) => e.flip = !e.flip, _ => {} } Ok(()) }
+            Mend::Shapes(id, v) => { match &mut p.step_mut(*id).ok_or_else(gone)?.does { Does::Extrude(e) => e.shapes = v.clone(), Does::Revolve(e) => e.shapes = v.clone(), Does::Sweep(e) => e.shapes = v.clone(), Does::Project(e) => e.shapes = v.clone(), _ => {} } Ok(()) }
             Mend::Drop(id, out) => {
                 let mut i = 0..;
                 let mut keep = || !out.contains(&i.next().unwrap_or(0));
-                match &mut p.step_mut(*id).ok_or_else(gone)?.does { Does::Round(r) => r.at.retain(|_| keep()), Does::Chamfer(r) => r.at.retain(|_| keep()), Does::Shell(q) => q.open.retain(|_| keep()), Does::Draft(q) => q.faces.retain(|_| keep()), Does::Sketch(q) => q.ties.retain(|_| keep()), Does::Thread(q) => q.on.retain(|_| keep()), _ => {} }
+                match &mut p.step_mut(*id).ok_or_else(gone)?.does { Does::Round(r) => r.at.retain(|_| keep()), Does::Chamfer(r) => r.at.retain(|_| keep()), Does::Shell(q) => q.open.retain(|_| keep()), Does::Draft(q) => q.faces.retain(|_| keep()), Does::Project(q) => q.onto.retain(|_| keep()), Does::Sketch(q) => q.ties.retain(|_| keep()), Does::Thread(q) => q.on.retain(|_| keep()), _ => {} }
                 Ok(())
             }
         }
