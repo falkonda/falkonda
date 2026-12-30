@@ -1,6 +1,5 @@
 //! How warm does it get?
 use crate::{Answer, Drawn, Job, Lack, Place};
-use app_doc::tables::Finish;
 use app_doc::trial::Warmth;
 use app_solve::heat::{self as solve, Air, Source, Task};
 use app_solve::strength::Faces;
@@ -41,7 +40,7 @@ fn sources(job: &Job) -> (Vec<Source>, Vec<u32>) {
         let mut faces: Vec<u32> = s.skin.face.iter().copied().filter(|f| !shut(b, *f)).collect();
         faces.sort_unstable();
         faces.dedup();
-        let shines = if t.dull { 0.85 } else { match job.ask.bodies[job.which[b]].material.finish { Finish::Aluminium => 0.1, Finish::Steel => 0.3, Finish::White | Finish::Graphite | Finish::Green => 0.9 } };
+        let shines = if t.dull { 0.85 } else { job.ask.bodies[job.which[b]].material.shines };
         if !faces.is_empty() { l.push(Source::Cools { on: vec![Faces { body: b, faces }], air, at: t.air, shines }); of.push(0); }
     }
     (l, of)

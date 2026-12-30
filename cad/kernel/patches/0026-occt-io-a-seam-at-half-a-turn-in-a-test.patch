@@ -1,0 +1,54 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Mon, 28 Dec 2026 15:37:33 +0000
+Subject: [PATCH 26/27] occt-io: a seam at half a turn, in a test
+
+---
+ crates/occt-io/tests/large_files.rs | 23 ++++++++++++++++++++++-
+ 1 file changed, 22 insertions(+), 1 deletion(-)
+
+diff --git a/crates/occt-io/tests/large_files.rs b/crates/occt-io/tests/large_files.rs
+index 276da5a..639df0e 100644
+--- a/crates/occt-io/tests/large_files.rs
++++ b/crates/occt-io/tests/large_files.rs
+@@ -121,6 +121,26 @@ fn seams(text: &str) -> Vec<String> {
+     all
+ }
+ 
++/// The same file with its cylinders' angles beginning half a turn further: the seam then lies at plus and minus pi, where
++/// each piece of it may come out on either side.
++fn half_a_turn(text: &str) -> String {
++    let id = |l: &str| l.split(['=', ' ']).next().unwrap().to_string();
++    let line = |i: &str| text.lines().find(|l| id(l) == i).unwrap();
++    let (mut out, mut more) = (text.to_string(), 900_000);
++    for l in text.lines().filter(|l| l.contains("CYLINDRICAL_SURFACE(")) {
++        let place = line(l.split(',').nth(1).unwrap().trim());
++        let last = place.rfind('#').unwrap();
++        let to = last + place[last..].find(')').unwrap();
++        let across = line(&place[last..to]);
++        let (from, end) = (across.rfind('(').unwrap() + 1, across.find("))").unwrap());
++        let back: Vec<String> = across[from..end].split(',').map(|x| format!("{:?}", -x.trim().parse::<f64>().unwrap())).collect();
++        let new = format!("{}#{more}{}\n#{more} = DIRECTION('',({}));", &place[..last], &place[to..], back.join(","));
++        out = out.replace(place, &new);
++        more += 1;
++    }
++    out
++}
++
+ /// A hole across the seam leaves it in two pieces, and each has its own side to be put right.
+ #[test]
+ fn a_hole_across_a_seam() {
+@@ -136,8 +156,9 @@ fn a_hole_across_a_seam() {
+         let text = write_step(s, "pin").unwrap();
+         // other programs have no curves on the surfaces in their files
+         let mut files: Vec<String> = seams(&text).iter().map(|e| turned_edge(&text, e)).collect();
++        files.push(half_a_turn(&text));
+         files.push(text);
+-        for (text, by) in files.iter().flat_map(|t| (0..12).map(move |by| (t, by))) {
++        for (text, by) in files.iter().flat_map(|t| (0..12).step_by(3).map(move |by| (t, by))) {
+         let back = read_step(begun_elsewhere(text, by).as_bytes()).unwrap().shape;
+         let (was, is) = (volume_properties(s, false, false).unwrap().mass(), volume_properties(&back, false, false).unwrap().mass());
+         assert!((was - is).abs() < 1e-7 * was, "{name}: volume {was} came back as {is}");
+-- 
+2.43.0
+

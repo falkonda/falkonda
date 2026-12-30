@@ -49,7 +49,7 @@ pub fn shapes(before: &str, words: &str) -> Result<Vec<Profile>, String> {
     drop(r);
     let mut l = run.kernel().seen.lock().map(|mut l| std::mem::take(&mut *l)).unwrap_or_default();
     // they are worked out side by side, so their order says nothing
-    let at = |p: &Profile| { let o = p.outer.first().map(|s| match s { kern_script::kernel::Seg2::Line { a, .. } | kern_script::kernel::Seg2::Arc { a, .. } => *a, kern_script::kernel::Seg2::Circle { center, .. } | kern_script::kernel::Seg2::Ellipse { center, .. } => *center, kern_script::kernel::Seg2::Spline(p) => p[0] }).unwrap_or(kern_math::Vec2::new(0.0, 0.0)); p.frame.to_world(Vec3::new(o.x, o.y, 0.0)) };
+    let at = |p: &Profile| { let o = p.outer.first().map(|s| match s { kern_script::kernel::Seg2::Line { a, .. } | kern_script::kernel::Seg2::Arc { a, .. } | kern_script::kernel::Seg2::EllipseArc { a, .. } => *a, kern_script::kernel::Seg2::Nurbs(c) => c.poles[0], kern_script::kernel::Seg2::Circle { center, .. } | kern_script::kernel::Seg2::Ellipse { center, .. } => *center, kern_script::kernel::Seg2::Spline(p) => p[0] }).unwrap_or(kern_math::Vec2::new(0.0, 0.0)); p.frame.to_world(Vec3::new(o.x, o.y, 0.0)) };
     l.sort_by(|a, b| { let (a, b) = (at(a), at(b)); a.x.total_cmp(&b.x).then(a.y.total_cmp(&b.y)).then(a.z.total_cmp(&b.z)) });
     Ok(l)
 }

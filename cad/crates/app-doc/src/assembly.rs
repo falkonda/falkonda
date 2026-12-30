@@ -4,6 +4,7 @@
 //! A component does not keep a copy of its part. It names the part, so a change of the part is a change of the assembly.
 use crate::file::{Item, What};
 use crate::names::Body;
+use crate::pic::{Coat, Wear};
 use crate::steps::Pick;
 use crate::{choice, record};
 use app_joint::{CompId, JointId, Place};
@@ -23,7 +24,21 @@ record! {
         pub hide: bool = false,
         /// `#rrggbb`, or nothing for the colours of the part.
         pub color: String = String::new(),
+        /// A surface, instead of a colour.
+        pub coat: Option<Coat> = None,
+        /// Bodies with a colour, a surface or a material of their own keep it. Without it they are covered too, as in files from before.
+        pub keep: bool = false,
+        /// Single bodies of it that look different here than in their part.
+        pub bodies: BTreeMap<Body, Wear> = BTreeMap::new(),
     }
+}
+impl Comp {
+    /// The appearance of the whole component. None if it looks like its part.
+    pub fn wear(&self) -> Option<Wear> { Wear::of(self.coat, &self.color) }
+    pub fn set_wear(&mut self, w: Option<Wear>) { (self.coat, self.color) = Wear::split(w); }
+    /// How a body looks in it. `own` is its appearance in its part, `mine` says that it has one there, or a material of its own.
+    pub fn on(&self, b: Body, own: Option<Wear>, mine: bool) -> Option<Wear> { self.bodies.get(&b).copied().or_else(|| self.wear().filter(|_| !(mine && self.keep))).or(own) }
+    pub(crate) fn newest(&self) -> bool { self.coat.is_some() || self.keep || !self.bodies.is_empty() }
 }
 record! {
     /// What one side of a joint was taken from, so that it is found again when the part changes.
@@ -92,7 +107,9 @@ impl Assembly {
         while !left.is_empty() {
             let i = left.iter().position(|c| *c == id || self.mech.component(*c).and_then(|c| c.holder).is_some_and(|h| new.contains_key(&h)))?;
             let old = self.mech.component(left.remove(i))?.clone();
-            let name = self.free_name(plain_name(&old.name));
+            // "Arm 2" is one more of "Arm". The number in "Ring for a shaft 10" is its size, as long as there is nothing called without it
+            let plain = plain_name(&old.name);
+            let name = self.free_name(if self.mech.components().iter().any(|c| c.name == plain) { plain } else { &old.name });
             let is = match old.holder.filter(|_| old.id != id) { Some(h) => self.mech.part_in(new[&h], name).ok()?, None => { let n = self.mech.part(name); self.mech.nest(n, old.holder).ok()?; n } };
             let place = if old.id == id { Place { at: old.place.at + by, ..old.place } } else { old.place };
             self.mech.set_place(is, place).ok()?;

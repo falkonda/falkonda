@@ -66,18 +66,34 @@ fn spread(q: &Shape) -> Vec<Point2> {
 /// A thin shape with a line as one of its sides.
 fn thin(p: &Piece, left: bool) -> Shape {
     let line = |a, b| Piece::Line { a, b };
+    // beside a free curve one through places next to it, and not so far that it would fold
+    let beside = |p: &Piece| {
+        const N: usize = 48;
+        let bend = (0..=4 * N).map(|i| p.bend(i as f64 / (4 * N) as f64) * if left { 1.0 } else { -1.0 }).fold(0.0, f64::max);
+        let w = WALL.min(0.5 / bend.max(1e-9)) * if left { 1.0 } else { -1.0 };
+        let l: Vec<Point2> = (0..if p.is_full() { N } else { N + 1 }).map(|i| { let (q, u) = p.at(i as f64 / N as f64); q + u.perp() * w }).collect();
+        Piece::through(&l, p.is_full())
+    };
     let outer = match *p {
-        Piece::Line { a, b } => { let n = (b - a).normalized().map_or(Point2::ZERO, |d| d.perp()) * if left { WALL } else { -WALL }; vec![*p, line(b, b + n), line(b + n, a + n), line(a + n, a)] }
-        Piece::Arc { full: true, .. } => vec![*p],
+        Piece::Free(ref f) if f.full => vec![p.clone()],
+        Piece::Free(ref f) => { let q = beside(p).flip(); vec![p.clone(), line(f.b, q.start()), q.clone(), line(q.end(), f.a)] }
+        Piece::Line { a, b } => { let n = (b - a).normalized().map_or(Point2::ZERO, |d| d.perp()) * if left { WALL } else { -WALL }; vec![p.clone(), line(b, b + n), line(b + n, a + n), line(a + n, a)] }
+        Piece::Arc { full: true, .. } => vec![p.clone()],
         Piece::Arc { a, b, c, r, left: ccw, .. } => {
             let k = if left { (r + WALL) / r } else { (r - WALL.min(r / 2.0)) / r };
             let (x, y) = (c + (a - c) * k, c + (b - c) * k);
-            vec![*p, line(b, y), Piece::Arc { a: y, b: x, c, r: r * k, left: !ccw, full: false }, line(x, a)]
+            vec![p.clone(), line(b, y), Piece::Arc { a: y, b: x, c, r: r * k, left: !ccw, full: false }, line(x, a)]
         }
     };
     let ring = outer.into_iter().zip(1..).map(|(p, n)| (n, p)).collect();
     // a full circle stands in a larger one the second time
-    match *p { Piece::Arc { c, r, full: true, .. } if !left => Shape { outer: vec![(2, Piece::circle(c, r + WALL))], holes: vec![ring] }, _ => Shape { outer: ring, holes: vec![] } }
+    match *p {
+        Piece::Free(ref f) if f.full => {
+            let (q, inside) = (beside(p), (p.sweep() > 0.0) == left);
+            let holds = |a: Piece, b: Vec<(u32, Piece)>| Shape { outer: vec![(2, a)], holes: vec![b] };
+            if inside { Shape { outer: ring, holes: vec![] } } else { holds(q, ring) }
+        }
+        Piece::Arc { c, r, full: true, .. } if !left => Shape { outer: vec![(2, Piece::circle(c, r + WALL))], holes: vec![ring] }, _ => Shape { outer: ring, holes: vec![] } }
 }
 
 impl Run<'_> {

@@ -257,6 +257,7 @@ impl Front {
     /// The quads of the next frame, with the pictures that came. Those that are missing are fetched.
     fn flat(&mut self) {
         for (id, p) in std::mem::take(&mut self.app.shelf.fresh) { self.ui.studio.atlas.pics.lend(id, p); }
+        if (self.app.wearing.is_some() || self.app.stock.is_some()) && !std::mem::replace(&mut self.app.balls, true) && let Some(p) = crate::picture::balls().and_then(Pic::new) { self.ui.studio.atlas.pics.put(crate::picture::BALLS, p); }
         if let Some(p) = &mut self.app.page {
             for (id, px) in std::mem::take(&mut p.sheets) { if let Some(p) = Pic::new(px) { self.ui.studio.atlas.pics.put(id, p); } }
             if std::mem::take(&mut p.fresh) { self.ui.studio.atlas.pics.set_photo(p.photo.clone()); }
@@ -296,7 +297,7 @@ impl Front {
     }
     fn done(&mut self, d: &mut Draw) {
         self.stale = false;
-        let keep: Vec<u64> = self.app.works.iter().flat_map(|w| w.scene.items.iter().map(|i| i.mesh.id)).collect();
+        let keep: std::collections::HashSet<u64> = self.app.works.iter().flat_map(|w| w.scene.items.iter().map(|i| i.mesh.kin.0)).collect();
         d.forget(&keep);
     }
 
@@ -334,7 +335,7 @@ impl Front {
         Ok((s, px?))
     }
     /// Another card draws from now on: it has none of the letters and pictures yet.
-    pub fn fresh_card(&mut self) { self.guest_fresh_card(); self.ui.studio.atlas.again(); self.app.shelf.again(); self.app.pic_again(); self.app.look_at_shelf(); self.drawn = Default::default(); self.stale = true; }
+    pub fn fresh_card(&mut self) { self.guest_fresh_card(); self.ui.studio.atlas.again(); self.app.balls = false; self.app.shelf.again(); self.app.pic_again(); self.app.look_at_shelf(); self.drawn = Default::default(); self.stale = true; }
 
 }
 

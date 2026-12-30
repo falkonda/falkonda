@@ -174,7 +174,7 @@ impl<'a> Sheet<'a> {
     fn new(kind: Kind, part: &'a Part, built: &Built, steps: bool) -> Res<Self> {
         let live: Vec<_> = part.steps.iter().take(part.now).filter(|s| !s.off).collect();
         let fresh = |s: &app_doc::Step, first: bool| match &s.does { Does::Extrude(e) => (e.result == Blend::New || first) && matches!(e.to, To::Far) && built.values.num(&e.taper).is_ok_and(|t| t.abs() < 1e-9), _ => false };
-        let solid: Vec<_> = live.iter().filter(|s| !matches!(s.does, Does::Sketch(_) | Does::Plane(_))).collect();
+        let solid: Vec<_> = live.iter().filter(|s| !matches!(s.does, Does::Sketch(_) | Does::Plane(_) | Does::Curve(_))).collect();
         if steps && !solid.iter().enumerate().all(|(i, s)| fresh(s, i == 0)) { return Err(bad("Not all steps have a match in a new file.")); }
         // SolidWorks files made here hold one pulled body at most.
         if steps && kind == Kind::SolidWorks && solid.len() != 1 { return Err(bad("Only a single extrude can be a step in a new SolidWorks file.")); }
@@ -186,6 +186,7 @@ impl<'a> Sheet<'a> {
         let d = cadmpeg_codec_step::StepCodec::default().decode(&mut std::io::Cursor::new(text(&list)?.into_bytes()), &DecodeOptions::default()).map_err(|e| Bad(format!("The solids could not be handed over: {e}")))?;
         let mut ir = CadIr::empty();
         ir.geometry = d.ir().geometry.clone();
+        crate::mend::ends(&mut ir.geometry);
         ir.tolerances = d.ir().tolerances;
         if ir.geometry.bodies.len() != list.len() { return Err(bad("Not every solid could be handed over.")); }
         for (b, s) in ir.geometry.bodies.iter_mut().zip(&built.bodies) { b.color = part.bodies.get(&s.id).and_then(app_doc::BodyLook::rgb).and_then(crate::look::said); }
@@ -248,6 +249,7 @@ impl<'a> Sheet<'a> {
         let s = &flat.plan.sketch;
         // the library drops a sketch without a single curve, and says nothing
         if s.entities().iter().all(|e| matches!(e.what, Entity::Dot { .. })) { return Err(bad("it has no lines, only points.")); }
+        if s.entities().iter().any(|e| e.what.is_curve() && !e.help) { return Err(bad("it has a free curve, which a new file cannot have yet.")); }
         let (sid, fid) = (sketch_id(q.id)?, feature_id(q.id)?);
         let (plane, frame, turn) = seat(&flat.frame).ok_or_else(|| bad("it lies on a leaning plane, which a new file cannot have yet."))?;
         let at = |p: PointId| -> Res<_> { let p = s.point(p).ok_or_else(|| bad("a point is gone."))?; point2(turn.0[0] * p.x + turn.1[0] * p.y, turn.0[1] * p.x + turn.1[1] * p.y) };
@@ -356,7 +358,7 @@ impl<'a> Sheet<'a> {
         let at = Position::After(last);
         // Every step before the last one has fewer bodies.
         for (f, n) in states.iter().rev().skip(1) {
-            let keep = cadmpeg_ir::design::edit::ExtentIndex::new(&self.ir.geometry).and_then(|i| i.records(&bodies[..*n])).map_err(|e| Bad(e.to_string()))?;
+            let keep = cadmpeg_ir::queries::ExtentIndex::new(&self.ir.geometry).and_then(|i| i.records(&bodies[..*n])).map_err(|e| Bad(e.to_string()))?;
             self.ir.design.evaluations.push(Evaluation { id: id(EvaluationId::mint(format!("{KIND}:evaluation#{}", self.ir.design.evaluations.len())).ok())?, scope: root()?, configuration: None, of: Evaluated::State(Position::After(Member::Feature(f.clone()))), status: EvaluationStatus::Current, content: Some(StateContent { base: StateBase::Empty, delta: StateDelta { records: keep, ..Default::default() } }), native_ref: None });
         }
         self.ir.design.scopes.push(DesignScope { definition: root()?, roots: vec![line], active_configuration: None, active_arrangements: BTreeSet::new(), occurrences: BTreeMap::new(), current: vec![CurrentState { at, bodies, poses: BTreeMap::new(), status: EvaluationStatus::Current, native_ref: None }], unproduced: BTreeSet::new(), unstated: None });
@@ -379,7 +381,7 @@ impl<'a> Sheet<'a> {
 }
 
 fn cadmpeg_label(n: &str) -> Option<String> { (!n.trim().is_empty()).then(|| n.to_string()) }
-fn point2(u: f64, v: f64) -> Res<cadmpeg_ir::units::FinitePoint2> { cadmpeg_ir::units::FinitePoint2::new(cadmpeg_ir::math::Point2 { u: u + 0.0, v: v + 0.0 }).ok_or_else(|| bad("a point is out of range.")) }
+fn point2(u: f64, v: f64) -> Res<cadmpeg_ir::scalar::FinitePoint2> { cadmpeg_ir::scalar::FinitePoint2::new(cadmpeg_ir::math::Point2 { u: u + 0.0, v: v + 0.0 }).ok_or_else(|| bad("a point is out of range.")) }
 fn distance(a: Operand<Planar>, b: Operand<Planar>, along: DistanceAxis<Planar>, v: ParameterId) -> SketchRelation<Planar> { SketchRelation::Distance { a, b, along: Some(along), doubled: None, value: Dimension::Parameter(v) } }
 fn entity(id: SketchEntityId, sketch: &SketchId, c: PlanarCurve, roles: Vec<EntityRole<Planar>>, help: bool) -> SketchEntity<Planar> { SketchEntity { id, sketch: sketch.clone(), definition: EntityDefinition::Free(c), roles, construction: help.then_some(true), centerline: None, native: None, native_options: NativeOptions::new(), source_settings: NativeOptions::new(), native_ref: None } }
 fn plain(id: FeatureId, name: &str, operation: Op) -> Feature { Feature { id, name: Some(name.to_string()), suppressed: None, definition: FeatureDefinition { operation, assembly: None, refine: None, fuzzy_tolerance: None }, placement: None, component: None, driven_by: None, unstated: None, native_ref: None } }
@@ -398,8 +400,8 @@ fn seat(f: &Frame) -> Option<(PrincipalEntity, FrameValue, Bend)> {
         let z = x.cross(y);
         if z.cross(f.z()).norm() > 1e-9 { continue; }
         let o = z * f.origin().dot(z);
-        let u = |v: Vec3| cadmpeg_ir::units::UnitVector3::new(cadmpeg_ir::math::Vector3 { x: v.x + 0.0, y: v.y + 0.0, z: v.z + 0.0 });
-        let frame = FrameValue { origin: cadmpeg_ir::units::FinitePoint3::new(cadmpeg_ir::math::Point3 { x: o.x + 0.0, y: o.y + 0.0, z: o.z + 0.0 })?, x_axis: u(x)?, y_axis: u(y)?, z_axis: u(z)? };
+        let u = |v: Vec3| cadmpeg_ir::scalar::UnitVector3::new(cadmpeg_ir::math::Vector3 { x: v.x + 0.0, y: v.y + 0.0, z: v.z + 0.0 });
+        let frame = FrameValue { origin: cadmpeg_ir::scalar::FinitePoint3::new(cadmpeg_ir::math::Point3 { x: o.x + 0.0, y: o.y + 0.0, z: o.z + 0.0 })?, x_axis: u(x)?, y_axis: u(y)?, z_axis: u(z)? };
         return Some((p, frame, ([f.x().dot(x), f.x().dot(y)], [f.y().dot(x), f.y().dot(y)])));
     }
     None

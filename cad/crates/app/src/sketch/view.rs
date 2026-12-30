@@ -15,7 +15,7 @@ use crate::view::V;
 use crate::view::marks::Plate;
 use crate::view::menus::Slice;
 use crate::work::Work;
-use app_doc::app_sketch::{ConId, ConKind, Constraint, EntityId, Outline, Point2, PointId, Region, Sketch};
+use app_doc::app_sketch::{ConId, ConKind, Constraint, Entity, EntityId, Outline, Point2, PointId, Region, Sketch};
 use app_ui::el::{Cursor, Field, Put, Side, To, col, draw, field, icon, key, row, text};
 use app_ui::geom::{Color, Pt, Rect, pt, rect, rgba};
 use app_ui::scene::Inks as Tint;
@@ -131,6 +131,7 @@ fn moved(a: &Sketch, b: &Sketch, id: EntityId, u: f64) -> Option<bool> {
     let Some(x) = a.piece(id) else { return Some(false) };
     let y = b.piece(id)?;
     if x.start().dist(y.start()) > far || x.end().dist(y.end()) > far { return Some(true); }
+    if x.is_free() { return Some((1..8).any(|i| { let t = i as f64 / 8.0; x.at(t).0.dist(y.at(t).0) > far })); }
     let (Some(r), Some(q)) = (a.radius(id), b.radius(id)) else { return Some(false) };
     let at = |k: &Sketch| k.entity(id).and_then(|e| e.centre()).and_then(|p| k.point(p));
     // the centre of a very flat arc runs far away for next to nothing
@@ -154,6 +155,18 @@ fn dots(s: &Session, sk: &Sketch, f: &Flat, lit: &Lit, t: T, o: &mut Inks) {
             _ => continue,
         };
         if let Some(q) = sk.point(p) { o.plus(f.px(q), r, 1.3, if st.loose_points.contains(&p) { t.teal } else { t.ink }); }
+    }
+    // the points of a free curve, and the lines between those that only pull it
+    for d in sk.entities() {
+        let Entity::Spline(q) = &d.what else { continue };
+        let meant = lit.hot.ent(d.id) || lit.sel.ent(d.id) || st.loose.contains(&d.id) || q.pts.iter().any(|p| lit.hot.point(*p) || lit.sel.point(*p));
+        if !q.is_through() {
+            if !meant { continue; }
+            let mut l: Vec<Pt> = q.pts.iter().filter_map(|p| Some(f.px(sk.point(*p)?))).collect();
+            if q.is_closed() { l.extend(l.first().copied()); }
+            o.dash(vec![l], 1.0, [3.0, 4.0], t.ink3);
+        }
+        for p in &q.pts { if let Some(z) = sk.point(*p) { o.eye(f.px(z), 2.6, t.halo, 1.4, if st.loose_points.contains(p) { t.teal } else { t.ink }); } }
     }
     let mut seen: HashSet<(i64, i64)> = HashSet::new();
     let (mut open, mut loose) = (vec![], vec![]);
@@ -470,13 +483,13 @@ fn name_box(v: &mut V<'_>, s: &Session) -> Vec<El> {
 // ---- around the stage ----
 
 /// The tools in the bar while something is drawn, in groups.
-const GROUPS: [&[&str]; 3] = [&["line", "arc", "circle", "rect", "slot", "polygon"], &["round", "trim", "offset", "mirror", "edges"], &["size", "helper"]];
+const GROUPS: [&[&str]; 3] = [&["line", "arc", "circle", "rect", "slot", "polygon", "ellipse", "spline", "conic"], &["round", "trim", "offset", "mirror", "edges"], &["size", "helper"]];
 /// The tools of a drawing stand where the tools of the part stood.
 pub fn strip(v: &mut V<'_>, s: &Session, mut r: El, tool: &dyn Fn(&'static str, String, bool, Act) -> El, rule: &dyn Fn() -> El) -> El {
     let (a, t) = (v.a, v.t);
     let on = s.tool.as_ref().map(Tool::id);
     // in a small window the pictures have to do
-    let slim = a.size.x < 1240.0;
+    let slim = a.size.x < 1300.0;
     for (i, g) in GROUPS.iter().enumerate() {
         if i > 0 { r = r.kid(rule()); }
         for id in g.iter() {

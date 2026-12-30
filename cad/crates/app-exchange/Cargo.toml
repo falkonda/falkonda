@@ -22,12 +22,14 @@ kern-math.workspace = true
 kern-occt.workspace = true
 kern-script.workspace = true
 occt-io.workspace = true
+occt-shapefix.workspace = true
+occt-topo.workspace = true
 # What is known about the formats, found out and tested by the cadmpeg project (Apache-2.0).
-cadmpeg-core = "=0.7.15"
-cadmpeg-codec-f3d = "=0.7.15"
-cadmpeg-codec-sldprt = "=0.7.15"
-cadmpeg-codec-step = "=0.7.15"
-cadmpeg-ir = "=0.7.15"
+cadmpeg-core = "=0.7.19"
+cadmpeg-codec-f3d = "=0.7.19"
+cadmpeg-codec-sldprt = "=0.7.19"
+cadmpeg-codec-step = "=0.7.19"
+cadmpeg-ir = "=0.7.19"
 # The archive of Fusion files.
 zip = { version = "9", default-features = false, features = ["deflate-flate2"] }
 flate2 = "1"

@@ -5,11 +5,12 @@ use crate::going::Phase;
 use crate::num::Info;
 use crate::work::{Picked, Sel, Work, vec};
 use crate::worker::Shown;
-use app_doc::pic::{Coat, Light, Pic, Size, Skin, Spot, Tint};
+use app_doc::pic::{Coat, Light, Pic, Size, Spot};
 use app_doc::reel::Eye;
 use app_doc::steps::Kind;
-use app_doc::tables::{Finish, material};
-use app_doc::{Body as Name, Face, Side};
+use app_doc::tables::material;
+use crate::wear::On;
+use app_doc::{Body as Name, Face, Side, Wear};
 use app_picture::apart::Rough;
 use app_picture::looks::{KINDS, Look, nice};
 use app_picture::film::{self, Far, Turning};
@@ -127,7 +128,7 @@ impl Saving {
 }
 
 /// A body that can stand in a picture.
-pub struct Model<'a> { pub shown: &'a Shown, pub name: Name, pub place: Transform, pub hide: bool, pub stuff: Stuff, /** See [`Thing::own`]. */ pub own: bool }
+pub struct Model<'a> { pub shown: &'a Shown, pub name: Name, pub place: Transform, pub hide: bool, pub stuff: Stuff, /** See [`Thing::own`]. */ pub own: bool, /** Faces that look different. */ pub skins: Arc<Vec<(u32, Wear)>> }
 /// What a surface goes on.
 pub enum Goes { Face(Face), Body(Name, Face), These(Vec<Name>), /** Nothing is picked. */ All }
 impl Goes {
@@ -145,19 +146,18 @@ impl Work {
     /// Everything solid that is open: the bodies of a part, or all of them in an assembly.
     pub fn models(&self) -> Vec<Model<'_>> {
         if self.asm.is_some() { return self.models_asm(); }
-        self.shown.iter().enumerate().map(|(i, s)| Model { shown: s, name: s.solid.id, place: self.scene.items.get(i).map_or(Transform::IDENTITY, |q| q.place), hide: self.part.look(s.solid.id).hide, stuff: stuff(self, s.solid.id), own: own(self, s.solid.id) }).collect()
+        self.shown.iter().enumerate().map(|(i, s)| Model { shown: s, name: s.solid.id, place: self.scene.items.get(i).map_or(Transform::IDENTITY, |q| q.place), hide: self.part.look(s.solid.id).hide, stuff: stuff(self, s.solid.id), own: own(self, s.solid.id), skins: Arc::new(crate::wear::faces_of(&self.part, &s.solid)) }).collect()
     }
 }
 /// What a body is made of in a picture, as long as nothing else is chosen.
-pub fn stuff(w: &Work, b: Name) -> Stuff { made_of(w.part.look(b).rgb(), w.part.material_of(b)) }
-/// Whether a body has a colour or a material of its own. With one body alone the material says nothing: it is that of everything.
-pub fn own(w: &Work, b: Name) -> bool { w.part.look(b).rgb().is_some() || w.shown.len() > 1 && (!w.part.look(b).material.is_empty() || w.part.circuit(b).is_some() || chosen(&w.part.material)) }
+pub fn stuff(w: &Work, b: Name) -> Stuff { made_of(w.part.look(b).wear(), w.part.material_of(b)) }
+/// Whether somebody said what a body looks like, by an appearance or a material: no ready look takes that away.
+pub fn own(w: &Work, b: Name) -> bool { let l = w.part.look(b); l.wear().is_some() || !l.material.is_empty() || w.part.circuit(b).is_some() || chosen(&w.part.material) }
 /// Not what every new part is made of.
 pub fn chosen(material: &str) -> bool { material != app_doc::Part::default().material }
-pub fn made_of(color: Option<[u8; 3]>, kind: &str) -> Stuff {
-    if let Some(c) = color { return Stuff::Paint(c.map(|v| f32::from(v) / 255.0)); }
-    let c = |skin, tint| Stuff::Coat(Coat { skin, tint });
-    match material(kind).finish { Finish::Aluminium => c(Skin::Blasted, Tint::Orange), Finish::Steel => c(Skin::Steel, Tint::Orange), Finish::White => c(Skin::Printed, Tint::White), Finish::Graphite => c(Skin::Matte, Tint::Grey), Finish::Green => Stuff::Paint([0.10, 0.34, 0.23]) }
+pub fn made_of(wear: Option<Wear>, kind: &str) -> Stuff {
+    if let Some(w) = wear { return w.into(); }
+    material(kind).look.into()
 }
 /// Bores, seats and what a drill made: kept free when the part is anodised.
 fn bare(s: &Shown) -> Vec<u32> {
@@ -195,7 +195,7 @@ fn soaked(p: &Picture, pic: &Pic) -> Vec<u8> {
     px
 }
 /// The sheet with the balls that stand for the surfaces.
-fn balls() -> Option<Vec<u8>> {
+pub(crate) fn balls() -> Option<Vec<u8>> {
     let mut r = png::Decoder::new(std::io::Cursor::new(&include_bytes!("../assets/balls.png")[..])).read_info().ok()?;
     let mut px = vec![0; r.output_buffer_size()?];
     let i = r.next_frame(&mut px).ok()?;
@@ -305,7 +305,10 @@ impl App {
         // the lamps stand around the part as somebody sees it now
         let yaw = self.work().map_or(Look::YAW, |w| w.flight_end().yaw.to_degrees());
         let goes = self.pic_goes();
-        self.pic_set(|p| dress(r, &goes, p, size, yaw));
+        match (r.coat, &goes) {
+            (Some(c), Goes::Face(_) | Goes::Body(..) | Goes::These(_)) => { self.pic_change(|p| r.scene(p, size, yaw)); self.pic_put(&goes, Some(Wear::Coat(c))); }
+            _ => self.pic_set(|p| dress(r, &goes, p, size, yaw)),
+        }
         if r.close { self.pic_close_up(); }
         let n = self.pic_keepers();
         if r.coat.is_some() && n > 0 && matches!(goes, Goes::All) { self.tell_done(&format!("{} own colour", crate::kit::count(n, "body keeps its", "bodies keep their"))); }
@@ -320,15 +323,44 @@ impl App {
         self.pic_ready(look_cell(kind, i));
         self.sized();
     }
+    /// What the design itself says about it: that is where the surface of something picked belongs, so that it looks the same
+    /// everywhere. `None`: it is said for this picture alone, because one surface lies over everything, or because a component inside
+    /// of a component has no place for it.
+    fn pic_design(&self, goes: &Goes) -> Option<On> {
+        if self.pic()?.covers() { return None; }
+        match goes {
+            Goes::Face(f) => Some(On::Faces(vec![*f])),
+            Goes::Body(b, _) => Some(On::Bodies(vec![*b])),
+            Goes::These(l) => { let a = self.asm()?; l.iter().map(|n| a.one_of(n).filter(|p| p.looks.is_empty() || a.pieces.iter().filter(|q| q.comp == p.comp).count() == 1).map(|p| (p.comp, p.is().shown.solid.id))).collect::<Option<Vec<_>>>().map(On::In) }
+            // one body alone is everything there is: its surface is that of the design
+            Goes::All => { let w = self.work().filter(|w| w.asm.is_none())?; if let [s] = &w.shown[..] { Some(On::Bodies(vec![s.solid.id])) } else { None } }
+        }
+    }
+    /// A plain colour can be chosen too: it belongs to the design.
+    pub fn pic_paints(&self) -> bool { self.pic_design(&self.pic_goes()).is_some() }
+    fn pic_put(&mut self, goes: &Goes, to: Option<Wear>) {
+        let Some(on) = self.pic_design(goes) else {
+            let c = match to { Some(Wear::Coat(c)) => Some(c), None => None, Some(Wear::Paint(_)) => return };
+            self.pic_set(|p| goes.put(p, c));
+            return;
+        };
+        // "as it is" also means without what a ready look put on it
+        if let (Goes::All, None, Some(w)) = (goes, to, self.work_mut()) { w.past.begin(&w.mark()); w.part.pic.coat = None; w.part.pic.keep = false; }
+        // all of a body: the face that was picked goes with it
+        if let (Goes::Body(_, f), Some(w)) = (goes, self.work_mut()) { w.past.begin(&w.mark()); w.part.faces.remove(f); w.part.pic.faces.remove(f); }
+        self.wear_on(&on, to);
+    }
     /// The surface of what is picked, or of everything.
-    pub fn pic_coat(&mut self, c: Option<Coat>) {
+    pub fn pic_coat(&mut self, c: Option<Coat>) { self.pic_wear(c.map(Wear::Coat)); }
+    pub fn pic_wear(&mut self, to: Option<Wear>) {
         if self.page().is_none() { return; }
         let goes = self.pic_goes();
-        // one body alone is the whole design; among several each keeps what is its own, until somebody replaces all
-        let several = self.pic_several();
+        if !matches!(goes, Goes::All) || self.pic_design(&goes).is_some() { self.pic_put(&goes, to); return; }
+        let c = match to { Some(Wear::Coat(c)) => Some(c), None => None, Some(Wear::Paint(_)) => return };
+        // each keeps what is its own, until somebody replaces all
         self.pic_set(|p| {
-            if matches!(goes, Goes::All) { p.keep = c.is_some() && if p.coat.is_none() { several } else { p.keep }; }
-            goes.put(p, c);
+            p.keep = c.is_some() && (p.coat.is_none() || p.keep);
+            p.coat = c;
         });
     }
     /// What a surface goes on: what is picked, or everything.
@@ -339,10 +371,10 @@ impl App {
             None => self.pic_these().map_or(Goes::All, Goes::These),
         }
     }
-    fn pic_several(&self) -> bool { self.page().is_some_and(|p| p.things.iter().filter(|t| t.name.is_some()).count() > 1) }
+
     fn pic_own(&self, b: &Name) -> bool { self.page().is_some_and(|p| p.things.iter().any(|t| t.name == Some(*b) && t.own)) }
     /// Bodies that could take the surface of everything and have one of their own. A circuit board never takes it.
-    fn pic_owners(&self) -> usize { self.page().map_or(0, |p| p.things.iter().filter(|t| t.name.is_some() && t.own && !matches!(t.stuff, Stuff::Plain(..))).count()) }
+    fn pic_owners(&self) -> usize { self.page().map_or(0, |p| p.things.iter().filter(|t| t.name.is_some() && (t.own || !t.skins.is_empty()) && !matches!(t.stuff, Stuff::Plain(..))).count()) }
     /// How many of them keep it.
     pub fn pic_keepers(&self) -> usize { if self.pic().is_some_and(|p| p.keep && p.coat.is_some()) { self.pic_owners() } else { 0 } }
     /// Something does not have the surface of everything.
@@ -355,12 +387,13 @@ impl App {
     /// The face that is picked, and its body.
     pub fn pic_face(&self) -> Option<(Face, Name)> { let w = self.work()?; let Sel::Face(f) = w.one()?.what else { return None }; Some((f, w.shown.get(w.find_face(&f)?.0)?.solid.id)) }
     /// What the picked face has on now, or everything if none is picked.
-    pub fn pic_coat_now(&self) -> Option<Coat> {
-        let p = self.pic()?;
+    pub fn pic_wear_now(&self) -> Option<Wear> {
+        let (p, w) = (self.pic()?, self.work()?);
+        let body = |b: &Name| p.on(b, self.pic_own(b)).map(Wear::Coat).or_else(|| match &w.asm { Some(a) => a.one_of(b).and_then(|q| a.worn(q).0), None => w.part.look(*b).wear() });
         match self.pic_face() {
-            Some((_, b)) if self.page()?.whole => p.on(&b, self.pic_own(&b)),
-            Some((f, b)) => p.faces.get(&f).copied().or_else(|| p.on(&b, self.pic_own(&b))),
-            None => match self.pic_these() { Some(l) => l.first().and_then(|b| p.on(b, self.pic_own(b))), None => p.coat },
+            Some((f, b)) if !self.page()?.whole => p.faces.get(&f).copied().map(Wear::Coat).or_else(|| w.part.faces.get(&f).copied().filter(|_| !p.covers())).or_else(|| body(&b)),
+            Some((_, b)) => body(&b),
+            None => match self.pic_these() { Some(l) => l.first().and_then(body), None => match (self.pic_design(&Goes::All), &w.shown[..]) { (Some(_), [s]) => body(&s.solid.id), _ => p.coat.map(Wear::Coat) } },
         }
     }
 
@@ -588,17 +621,17 @@ impl App {
         let models = w.models();
         let of: Vec<(u64, Transform, bool)> = models.iter().map(|m| (m.shown.seen.mesh.id, m.place, m.hide)).chain(boards.iter().map(|b| (b.0.id, b.1, false))).collect();
         let same = p.of == of;
-        if same && p.things.iter().zip(models.iter().filter(|m| !m.hide)).all(|(t, m)| (t.stuff, t.own) == (m.stuff, m.own)) { return; }
+        if same && p.things.iter().zip(models.iter().filter(|m| !m.hide)).all(|(t, m)| (t.stuff, t.own) == (m.stuff, m.own) && t.skins == m.skins) { return; }
         // what is there already is only put somewhere else; equal parts share their shape
         let mut old: HashMap<u64, Thing> = p.things.iter().map(|t| (t.id, t.clone())).collect();
         let mut things = vec![];
         for m in models.iter().filter(|m| !m.hide) {
             let (mesh, solid) = (&m.shown.seen.mesh, &m.shown.solid);
             let t = match old.get(&mesh.id) {
-                Some(t) => Thing { place: m.place, stuff: m.stuff, own: m.own, name: Some(m.name), ..t.clone() },
+                Some(t) => Thing { place: m.place, stuff: m.stuff, own: m.own, skins: m.skins.clone(), name: Some(m.name), ..t.clone() },
                 None => {
                     let Some(shape) = app_picture::shape(&mesh.v, &mesh.tri) else { continue };
-                    let t = Thing { id: mesh.id, shape, place: m.place, name: Some(m.name), stuff: m.stuff, own: m.own, faces: solid.faces.clone(), bare: Arc::new(bare(m.shown)), rough: Arc::new(Rough::of(&mesh.v, &mesh.tri)), hide: false };
+                    let t = Thing { id: mesh.id, shape, place: m.place, name: Some(m.name), stuff: m.stuff, own: m.own, skins: m.skins.clone(), faces: solid.faces.clone(), bare: Arc::new(bare(m.shown)), rough: Arc::new(Rough::of(&mesh.v, &mesh.tri)), hide: false };
                     old.insert(mesh.id, t.clone());
                     t
                 }
@@ -608,7 +641,7 @@ impl App {
         for (m, place, q, name) in &boards {
             let stuff = Stuff::Plain(q.color, q.metal, q.rough);
             if let Some(t) = old.get(&m.id) { things.push(Thing { place: *place, stuff, name: *name, ..t.clone() }); continue; }
-            if let Some(shape) = app_picture::shape(&m.v, &m.tri) { things.push(Thing { id: m.id, shape, place: *place, name: *name, stuff, own: true, faces: Arc::default(), bare: Arc::default(), rough: Arc::new(Rough::of(&m.v, &m.tri)), hide: false }); }
+            if let Some(shape) = app_picture::shape(&m.v, &m.tri) { things.push(Thing { id: m.id, shape, place: *place, name: *name, stuff, own: true, skins: Arc::default(), faces: Arc::default(), bare: Arc::default(), rough: Arc::new(Rough::of(&m.v, &m.tri)), hide: false }); }
         }
         let mut points = vec![];
         let each = 12_000 * models.len().min(4) / models.len().max(1);
@@ -728,7 +761,7 @@ impl App {
         } else { let i = i.checked_sub(VIEW_CELLS)?; if let Some(v) = VIEWS.get(i) { view(*v) } else { cam(pic.kept.get(i - VIEWS.len())?, pic.lens) } };
         let mut h = std::hash::DefaultHasher::new();
         format!("{q:?} {c:?}").hash(&mut h);
-        for t in &p.things { (t.id, format!("{:?} {}", t.stuff, t.own)).hash(&mut h); }
+        for t in &p.things { (t.id, format!("{:?} {} {:?}", t.stuff, t.own, t.skins)).hash(&mut h); }
         Some((q, c, h.finish()))
     }
     /// This small picture shows what it should, with all its light.

@@ -51,7 +51,13 @@ pub fn hit(s: &Session, f: &Flat, p: Pt, o: Look4) -> Option<Thing> {
         // of an arc only the ends, unless it is meant or loose: its centre is often far away from it
         let mut shown = vec![PointId::ORIGIN];
         for e in sk.entities() {
-            if let Entity::Arc { a, b, .. } = e.what && s.hot != Some(Thing::Ent(e.id)) && !s.is_picked(&Thing::Ent(e.id)) && !s.know.state.loose.contains(&e.id) { shown.extend([a, b]); } else { shown.extend(e.what.points()); }
+            let meant = s.hot == Some(Thing::Ent(e.id)) || s.is_picked(&Thing::Ent(e.id)) || s.know.state.loose.contains(&e.id);
+            match &e.what {
+                Entity::Arc { a, b, .. } if !meant => shown.extend([*a, *b]),
+                // points that only pull a curve are not on it
+                Entity::Spline(q) if !meant && !q.is_through() => shown.extend(e.what.ends().into_iter().flatten()),
+                w => shown.extend(w.points()),
+            }
         }
         let best = shown.into_iter().filter_map(|q| Some((q, far(sk.point(q)?) + if q == PointId::ORIGIN && !s.empty() { 2.0 } else { 0.0 }))).filter(|q| q.1 < TOL).min_by(|a, b| a.1.total_cmp(&b.1));
         if let Some((q, _)) = best { return Some(Thing::Point(q)); }
@@ -75,6 +81,7 @@ pub fn centre(s: &Session, q: &Thing) -> Option<Point2> {
         Thing::Point(p) => sk.point(*p),
         Thing::Ent(e) if e.axis().is_some() => Some(Point2::ZERO),
         Thing::Ent(e) => match sk.piece(*e) {
+            Some(g) if g.is_full() && g.is_free() => Some(g.at(0.875).0),
             Some(g) if g.is_full() => { let c = sk.point(sk.entity(*e)?.centre()?)?; Some(c + Vec2::new(0.707, -0.707) * sk.radius(*e)?) }
             Some(g) => Some(g.at(0.5).0),
             None => sk.entity(*e)?.points().next().and_then(|p| sk.point(p)),
@@ -95,8 +102,8 @@ pub fn step_for(px: f64, least: f64) -> f64 { [0.1, 0.2, 0.5, 1.0, 2.0, 5.0, 10.
 /// A line that ends up the other way round is no answer to a changed number, even if every rule still holds.
 fn turned(was: &Sketch, now: &Sketch, n: &Names, c: &Constraint) -> Option<Refusal> {
     let e = was.entities().iter().find(|e| {
-        let (Entity::Line { a, b }, Some(Entity::Line { a: x, b: y })) = (e.what, now.entity(e.id)) else { return false };
-        let (Some(a), Some(b), Some(x), Some(y)) = (was.point(a), was.point(b), now.point(x), now.point(y)) else { return false };
+        let (Entity::Line { a, b }, Some(Entity::Line { a: x, b: y })) = (&e.what, now.entity(e.id)) else { return false };
+        let (Some(a), Some(b), Some(x), Some(y)) = (was.point(*a), was.point(*b), now.point(x), now.point(y)) else { return false };
         a.dist(b) > 1e-6 && ahead(a, b).dot(ahead(x, y)) < -0.2
     })?;
     let name = n.of(e.id);
@@ -200,7 +207,7 @@ impl App {
             Hand::Free | Hand::Idle => {}
             Hand::Tool => self.pen_up(d.at, d.mods, d.moved),
             Hand::Press { at, what, add } => {
-                if d.double && self.open_number(what.as_ref()) { return; }
+                if d.double && self.open_number(what.as_ref(), at) { return; }
                 // a click on nothing closes a refusal and leaves the rest as it was
                 if what.is_none() && let Some(s) = self.session_mut() && s.fight.take().is_some() { return; }
                 self.pick_thing(what, add, Some(at));
@@ -233,12 +240,13 @@ impl App {
         false
     }
     /// A double click opens the number of a size, or the one a line or a circle has.
-    fn open_number(&mut self, q: Option<&Thing>) -> bool {
+    fn open_number(&mut self, q: Option<&Thing>, at: Point2) -> bool {
         let Some(s) = self.session() else { return false };
         match q {
             Some(Thing::Con(id)) if s.con(*id).is_some_and(is_size) => { self.type_size(*id, None); true }
             Some(Thing::Ent(e)) if e.axis().is_none() && !is_dot(&s.sk, *e) => {
                 let (e, own) = (*e, rules::size_of(&s.sk, *e).map(|c| c.id));
+                if s.sk.entity(e).is_some_and(|e| e.is_curve()) { self.pick_thing(Some(Thing::Ent(e)), false, Some(at)); self.type_curve(None); return true; }
                 if let Some(id) = own { self.type_size(id, None); } else { self.pick_thing(Some(Thing::Ent(e)), false, None); self.type_own("sk loose", "bar", None); }
                 true
             }
@@ -331,7 +339,7 @@ impl App {
         if *q == Thing::Point(PointId::ORIGIN) { return none(""); }
         let piece = |sk: &Sketch| q.ent().and_then(|e| curve(sk, e));
         let foot = |sk: &Sketch| piece(sk).map(|g| g.foot(from));
-        let n = match piece(sk) { Some(g) if g.is_line() => ahead(g.start(), g.end()).perp(), Some(g) => { let c = q.ent().and_then(|e| sk.entity(e)?.centre()).and_then(|p| sk.point(p)).unwrap_or(Point2::ZERO); ahead(c, g.foot(from)) } None => ahead(from, to) };
+        let n = match piece(sk) { Some(g) if g.is_line() => ahead(g.start(), g.end()).perp(), Some(g) if g.is_free() => g.at(g.nearest(from)).1.perp(), Some(g) => { let c = q.ent().and_then(|e| sk.entity(e)?.centre()).and_then(|p| sk.point(p)).unwrap_or(Point2::ZERO); ahead(c, g.foot(from)) } None => ahead(from, to) };
         let mut best: Option<(f64, ConId, f64, f64)> = None;
         for c in sizes::sizes(sk).filter(|c| !c.driven && !(is_angle(&c.kind) && q.ent().is_none())) {
             let w0 = (c.value.abs() * 0.01).max(0.4);
@@ -459,6 +467,12 @@ impl App {
     /// Opens a number that no size holds yet.
     pub fn type_own(&mut self, k: &'static str, at: &'static str, first: Option<char>) { let n = N::Own(k); let p = crate::num::place(at, &n); self.type_into(n, p, first.map(String::from)); }
 
+    /// Opens the number that tells most about the picked curve. A spline has none.
+    pub fn type_curve(&mut self, first: Option<char>) {
+        let k = if self.half_kind(super::curves::HALF[0]).is_some() { super::curves::HALF[0] } else if self.full_info().is_some() { super::curves::FULLNESS } else { return };
+        self.type_own(k, "right", first);
+    }
+
     /// Adds a size. If the others give it already it only measures, and if it cannot be it says why.
     pub fn hold(&mut self, k: ConKind, v: Option<f64>, text: Option<&str>, done: bool) -> Option<ConId> {
         let s = self.session()?;
@@ -492,11 +506,13 @@ impl App {
             "sk loose" => rules::as_size(&s.sk, one?.ent()?),
             "sk level" => Some(ConKind::Angle(EntityId::X, one?.ent()?)),
             "sk x" => along(app_doc::app_sketch::Axis::X), "sk y" => along(app_doc::app_sketch::Axis::Y),
+            _ if k.starts_with("sk half") => self.half_kind(k),
             _ => s.ways.held(k),
         }
     }
     pub fn sk_own_info(&self, k: &str) -> Option<Info> {
         if let Some(i) = self.field_info(k) { return Some(i); }
+        if k == super::curves::FULLNESS { return self.full_info(); }
         let s = self.session()?;
         let kind = self.loose_kind(k)?;
         if let Some(c) = rules::there(&s.sk, &kind).filter(|c| is_size(c)) { return self.sk_info(c.id); }
@@ -507,6 +523,7 @@ impl App {
     /// The first change makes a size of it, every other changes that one.
     pub fn sk_own_set(&mut self, k: &str, v: f64, text: Option<&str>, done: bool) -> Result<Option<String>, String> {
         if self.field_set(k, v, text, done) { return Ok(None); }
+        if k == super::curves::FULLNESS { return self.full_set(v, done).map(|()| None); }
         let Some(kind) = self.loose_kind(k) else { return Err("This is not there any more".into()) };
         let there = self.session().and_then(|s| rules::there(&s.sk, &kind)).filter(|c| is_size(c)).map(|c| c.id);
         if let Some(id) = there { return if let Some(t) = text { self.sk_sum(id, t).map(|()| None) } else { self.sk_set(id, v, done) }; }
@@ -535,6 +552,8 @@ impl App {
             None => (s.sel.iter().filter_map(Thing::ent).filter(|e| e.axis().is_none()).collect(), s.sel.iter().filter_map(Thing::con).collect()),
         };
         if ents.is_empty() && cons.is_empty() {
+            if self.drop_curve_points() { return; }
+            let Some(s) = self.session() else { return };
             if s.sel.iter().any(|q| q.shape().is_some()) { self.tell("Pick the lines around the shape to delete them", None); } else if !s.sel.is_empty() { self.tell("Points go with their lines", None); }
             return;
         }

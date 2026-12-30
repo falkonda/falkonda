@@ -69,7 +69,8 @@ It fades out at the end. Music that is shorter than the video begins again. It i
 - **A photo as light:** choose **Photo** under **Light**, or drop a photo on the page. The part then reflects that place.
 - **See-through pictures:** switch **Nothing behind it** on, to lay the part on a page of any colour. A video always has a ground.
 - **Several parts:** with more than one body there is also the video **Comes apart**. The program finds out by itself which way each part comes out.
-- **Your colours stay:** some looks bring a surface, such as **Catalogue** with blue anodised. With a face or a part picked, it goes only there. With nothing picked, it goes on what has no colour or material of its own. To cover those too, click **Replace all colours** under **Surface**: the small picture shows it before you click, and `Ctrl Z` takes it back.
+- **The same everywhere:** the appearance of a face or a part shows here and while you design. It does not matter where you choose it. The surface under **Surface**, with nothing picked, is for the picture alone.
+- **Your colours stay:** some looks bring a surface, such as **Catalogue** with blue anodised. With a face or a part picked, it goes only there. With nothing picked, it only goes on what you gave no colour and no material. That is so in every ready look, picture and video. To cover those too, click **Replace all colours** under **Surface**: the small picture shows it before you click, and `Ctrl Z` takes it back.
 - **A quick look first:** choose the quality **Draft**, and make the real one with **Good** or **Best**.
 - **Other sound files:** the music has to be an MP3. Any music program can save a WAV or an M4A as one.
 - **From a script:** click **Script** above the part to see your choices as text, and to change them by typing. One PartScript can make the part and its video, see [Videos from a script](videos-from-a-script.md).

@@ -34,6 +34,8 @@ impl<T: Clone + PartialEq> History<T> {
 
     pub fn undo(&mut self, now: &T) -> Option<T> { let old = self.past.pop()?; self.future.push(now.clone()); self.open = None; Some(old) }
     pub fn redo(&mut self, now: &T) -> Option<T> { let new = self.future.pop()?; self.past.push(now.clone()); self.open = None; Some(new) }
+    /// Every state that is kept, for what is only found out later and belongs to all of them.
+    pub fn each(&mut self, f: impl FnMut(&mut T)) { self.past.iter_mut().chain(&mut self.future).chain(&mut self.open).for_each(f); }
     pub fn can_undo(&self) -> bool { !self.past.is_empty() }
     pub fn can_redo(&self) -> bool { !self.future.is_empty() }
     /// How many steps were taken in all. Whoever remembers the number knows later how far back it may go.

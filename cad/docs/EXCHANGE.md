@@ -10,6 +10,12 @@ makes a new project out of them. The file itself is never written to. If it take
 the step it is at and can stop it. Steps that did not come over as steps are listed at the end; the list
 comes back with "What became of the opened file" in the search.
 
+The shapes show first. `glance` in `lib.rs` takes only the stored solids, each in its place, which needs a fraction of the time that
+building and comparing every step does. The program writes them to `OUT.first` and says `first`; the app shows them after 0.4 s
+if the steps are not there yet (`App::glance` in `foreign.rs`). When they are, `refine` puts them in the place of the shapes, part by part: tabs and view
+stay, and a part shows its old shape until the new one is built. If somebody has changed or saved the project meanwhile, it asks.
+There is no first look if the file goes into an open assembly, and none for a design of Fusion 360 with joints in itself.
+
 **Export** (`Ctrl E`) has Fusion 360 and SolidWorks beside the other ways. The working file stays the app's
 own `.cad`: only it keeps every step.
 
@@ -44,11 +50,18 @@ Both programs keep the solid that every step left behind. That is what makes thi
 3. The result is held against the stored solid: volume, area, centre and outer size. Only if they agree
    does the step count as the same and stay editable. If a file is unclear (which side, which edge, which
    axis), several readings are tried, and the stored solid decides.
-4. If nothing agrees, the exact solid from the file takes over, and editing goes on from there. The steps before
+4. If an extrusion fits in no reading, its reach is measured on the solid (`steps/measured.rs`), and the report names it.
+   It may also be a body of its own where the file says nothing about that, or a thin wall. Bodies that were moved are found
+   again by their flat faces (`steps/went.rs`).
+5. If nothing agrees, what the step added or took away comes over as an exact piece (`steps/piece.rs`): the solid before it and the
+   one after it are cut from each other. The piece stays where it is, and the steps before it can still be edited. A piece can also split a
+   body, add one or take one away. The kernel often gives up on two large solids that are nearly equal. Then only the places where their edges
+   differ are compared (`steps/apart.rs`), and if that fails too, a whole block there is taken out and the one from the file put in.
+6. If that fails too, the exact solid from the file takes over, and editing goes on from there. The steps before
    it stay to be looked at, switched off.
 
-So a wrong reading cannot slip through quietly: the report says for each step whether it can be edited,
-came over as a solid, stands behind such a solid, or is missing, and whether the final solids are those of the file.
+So a wrong reading cannot slip through quietly: the report says for each step whether it can be edited, came over as a piece or
+as a solid, stands behind such a solid, or is missing, and whether the final solids are those of the file.
 
 ## Materials and colours
 
@@ -56,21 +69,41 @@ came over as a solid, stands behind such a solid, or is missing, and whether the
 a plastic like the one in the file and is as heavy, within 1.5 %. What most bodies are made of becomes the material of the
 part. If nothing fits, the nearest of its kind stands in, and the report gives both.
 
-A body gets a colour of its own only if the file has one that is not simply the look of its material (`BodyLook.color`).
+A body gets a colour of its own only if the file has one that is not simply the look of its material (`BodyLook.color`). A surface chosen in the app goes out as its colour (`Coat::seen`). In these files colours of single faces are neither read nor written yet.
+
+**STEP** (`app_doc::stepfile`): the kernel writes no colours, so `paint` adds them to the finished text, for bodies and for single faces, and
+`solids` reads both. Solids and faces are matched by their order. Where the numbers of them differ, the colours of faces are left out, never put on
+a wrong face. A body with a chosen material goes out in its colour. If every face of a foreign file has a colour, the most common one is that of the body.
 SolidWorks paints faces: the colour that most faces have counts, and its standard colour counts as none. The app has
 one colour for a body, so faces painted differently are counted in the report. SolidWorks files do not name a material
 that can be relied on. Colours, not materials, also go into written files.
 
 ## Assemblies
 
-`whole.rs`. It does not make a real [assembly](ASSEMBLY.md) yet. An assembly becomes a project of several parts:
+`whole.rs` reads the designs and where their copies stand, `parts.rs` makes a real [assembly](ASSEMBLY.md) of them, `joints.rs`
+puts the joints in. A file with linked designs becomes a project of several parts and the assembly:
 
-- the first is the whole assembly. Every component stands in its place as one step with an exact solid, with its
-  name, colour and material; hidden copies are hidden, and what is suppressed is left out;
-- every design it is made of follows as a part of its own, with its steps. The parts are listed on the Home page.
+- every design is a part, with its steps if they lead to the solids of the file. If not, the part holds the exact solids, and
+  what came of the steps lies beside it as "Name (steps)";
+- every copy is a component in its place, a copy that holds others is a group. Hidden copies are hidden, and what is suppressed
+  is left out. A mirrored or stretched copy is left out and named, because a component can only be moved.
 
-The two are not tied together: a change in a design does not reach the assembly. Joints are left out, and the
-components stand where the file has them. The report says so.
+A single `.f3d` with its components in itself and joints between them stays one part with all steps. The assembly beside it shows
+the bodies of that part, so nothing is lost and a change of the part reaches the assembly. The same goes for a linked design whose
+bodies were moved into components after its steps (`moved_out`).
+
+Joints of Fusion: rigid, revolute, slider, cylindrical, planar, ball, pin in a slot, and rigid groups, with limits and rest. A
+joint inside a linked design is there for each copy. The file has a frame for each side, in the coordinates of the design it
+holds. The parts already stand where Fusion's joints put them, so putting a joint in moves nothing: all that the frames leave
+between them and the joint does not let move goes into the second side. If both axes are not in line, if the joint would stand
+outside of its own limits, or if it does not close together with the others, it is left out and named. Parts with joints come off
+the ground, except the first of each piece that hangs together. Not read: joints with an axis of their own (`axes`), limits of
+ball joints, and couplings of two joints. The fixtures only have rigid joints from Fusion itself; the other kinds are tested with a
+file changed for that and with made-up frames.
+
+Mates of SolidWorks (`mates.rs`): all mates between two parts together become one joint, which lets move what they leave open. Many
+files name the faces only by numbers that nothing explains, so the holes and faces that lie together now are taken as the ones that
+are meant. Where that is not clear, the mates are left out and named.
 
 A `.f3z` holds all its designs. A `.sldasm` only names its part files, so they have to lie beside it. SolidWorks writes down
 the full path of the other computer; the nearest folder counts first, then the same folders below that of the assembly.
@@ -80,55 +113,83 @@ earlier step, and the report says that too.
 
 ## What was measured
 
-On 25 December 2026, with the fast build and the public samples of the cadmpeg project:
+On 30 December 2026 with `cadmpeg` 0.7.19 and kernel patches up to 0034, with files from public repositories (robots, a gripper, electronics,
+and the samples of the cadmpeg project). They are not in this repository.
 
-| | Files | Final solids all the same | Steps to edit, proven the same |
-| --- | --- | --- | --- |
-| Fusion 360, test parts | 226 | 217 | 798 |
-| SolidWorks, test parts and two parts of NIST | 23 | 22 | 67 |
-| Fusion 360, assemblies | 5 | 5 | 29 |
+| | Files | Final solids all the same | Not the same | Do not open |
+| --- | --- | --- | --- | --- |
+| SolidWorks, parts | 412 | 412 | 0 | 0 |
+| Fusion 360, designs and assemblies | 315 | 314 | 1 | 0 |
+| SolidWorks, assemblies | 41 | 17 | 15 | 9 |
 
-Another 110 Fusion steps and 75 SolidWorks steps (39 and 33 of them in the two NIST parts) came over, but an exact solid after them
-took their place. They can be looked at, and changing them does nothing. The report counts them apart. 13 more SolidWorks steps can
-be edited, but something of them is missing, and the report says what.
+An assembly only counts as the same if every one of its part files is there and right. Of the 9 that do not open, 8 have
+none of their part files beside them, and in one `cadmpeg` finds no components. Of the 15 that are not the same, 14 miss part files and one holds a
+screw in another size than its file was saved in. The Fusion file that is not the same is a sample of `cadmpeg` with a thickened form (a T-spline).
 
-Half of the files are open within 0.4 seconds, 95 of 100 within 1.6, on a computer that was busy with other work. `nist_ftc_08` needs about 40 seconds of computing, `1WireRGBWController` 18 seconds.
+The same solid does not mean that every step can be edited. In the SolidWorks parts 3,291 steps come over as steps that give the solid of
+the file, 9 could not be checked, 290 came as exact pieces and 146 as exact solids, and 438 stand behind such a solid, only to look at. Most of the
+last are in eleven large parts of a robot arm and a gripper that run out of time. In the Fusion files it is 1,274 steps, 76 pieces, 70 solids and 61 behind them,
+without the largest design: a robot with 742 solids and 44 MB, of which 96 steps can be edited. It takes about three and a half minutes on 4 cores.
+The time limits below make these counts differ a little from run to run.
 
-The five assemblies have 2 to 8 components. Their places and the hidden copies agree with what the notes to the samples say that
-Fusion shows. **No assembly from SolidWorks itself was at hand**: that way was tested with one put together in
-`tests/whole.rs` around two real part files, with a sub-assembly, a hidden, a suppressed and a missing component.
+`1WireRGBWController` (Fusion, 76 steps) and the parts of NIST are still the measure for hard single files. The ten SolidWorks samples in
+`tests/data` were also held against the STEP files that SolidWorks itself wrote of them: all ten agree.
 
-No file crashed it. The ten SolidWorks samples in `tests/data` were also held against the STEP files that
-SolidWorks itself wrote of them: all ten agree.
+Run it again with `cad-exchange open part.f3d out.cad`: every step comes with what became of it, and the last line says whether the
+solids are those of the file. `EXCHANGE_LOUD=1` shows the measures of every way that was tried.
 
-Two large parts show the limits:
+## Rough files
 
-- `1WireRGBWController` (Fusion, 76 steps, not in the table): 6 steps can be edited, 58 stand behind a solid that
-  took over, 1 came over as a solid and 11 are missing. Two of its solids cannot be read by the kernel, so the
-  end does not agree.
-- `nist_ftc_06` (SolidWorks): after `Boss-Extrude2` a stored solid cannot be read, so the later steps are not
-  checked, and the final solid does not agree. `nist_ftc_08`, just as large, ends in the right solid, but
-  mostly as a solid: 6 steps can be edited, 39 stand behind the solid that took over.
+- **Edges.** SolidWorks stores many edges only roughly. The kernel (patch 0029) gives an edge the tolerance that its curves really need.
+  Two solids still count as the same if they differ by no more than their edges are rough.
+- **Missing faces.** Of some rolling-ball rounds only the rule is stored. Where it is no ring and no cylinder, `mend::fill` spans such a face between its edges.
+  A face with more than one border is not filled. Pulled and turned curves, coils and offsets are rules too, but exact ones: they stay as
+  they are, and are only spanned if the kernel cannot use them.
+- **Seams.** Both formats leave out where a round face meets itself. The kernel puts seams back, but not always, and then the face is
+  damaged or the volume wrong. `mend.rs`, `slit.rs` and `turn.rs` see to it before: rims that begin on different sides (a rim gets a
+  corner where it needs one), caps and zones of balls, tips of cones, lens-shaped rings, coils, tubes whose spline begins on another side, closed curves that were pulled,
+  bevels around a closed border, and cylinders with a hole where the seam would run. `spline.rs` lets a closed spline begin elsewhere without changing its shape.
+- **Rounds as they are.** A ball that rolls around a circle leaves a ring, and one that rolls straight on leaves a cylinder. A straight line that was
+  turned around an axis is a cylinder, a cone or a plane, also where the file keeps it as a spline. `mend.rs` makes them that, so that nothing is guessed.
+- **Edges on faces.** An edge that only says where it runs on a face gets a curve of its own.
+- **Arcs between rounds.** Where two rounds meet, SolidWorks may only say that the edge is on both. Straight across a ring or a cylinder it is an arc.
+- **Leftovers.** SolidWorks leaves heads of older blocks between the new ones. `unread.rs` does not let them cover a block that is in use.
+- **Circles in disguise.** SolidWorks keeps where two surfaces meet as points in a row, and balls as turned arcs. Where these are circles and
+  balls they become that.
+- **Surfaces.** What has no volume, and what is left of a solid that cannot be closed, is shown as a last step "Surfaces", and the
+  report says so.
+- **Small flaws.** A solid that the kernel finds fault with is shown all the same, with a note.
 
-In large SolidWorks parts many sketch rules get lost, because `cadmpeg` cannot tell what they refer to. The
-shape of the sketch is right all the same.
+## Parts of triangles
 
-Run it again with the example `open`, which prints the report of any file:
+SolidWorks parts and Fusion designs may hold a mesh, such as an STL file that was brought in. `cadmpeg` does not read those of SolidWorks, `mesh.rs` does. Triangles that
+lie in one plane (within 0.0001 mm) become one flat face, and all together a closed solid that can be cut, joined and measured. Gaps with
+up to 16 sides are closed. With more than 2,500 faces the mesh is made coarser in steps from 0.005 to 0.05 mm, until there
+are fewer or the last step is reached. The report names the gaps and the distance. Round faces stay many flat ones.
 
-```bash
-cargo run -p app-exchange --example open -- part.f3d
-```
+## Splines in SolidWorks sketches
+
+`cadmpeg` does not know the head of splines that were pulled by hand through a list of points. `unread.rs` changes one word of it
+before the file is read. `change` works on the file as it is.
+
+## Limits
+
+- **Time.** One step has 6 seconds, a part 90, and a part of an assembly 20. Pieces that fail may take 24 of these seconds. After that the exact solid of the file stands in.
+  A way of saying a step that takes longer goes on in its thread until the program ends, because the kernel cannot be stopped in the middle.
+- **Memory.** Fusion keeps the solids of every step. With more than 24 MB of them only the last ones are read (`LARGE` in `lib.rs`):
+  a design of 14 MB took over 13 GB before and takes 6 GB now.
+- **One bad file** in an assembly is reported, and the others are shown. Missing part files are named.
 
 ## What cannot be edited after opening
 
-The app has no such steps, so they come over as exact solids: coil, rib and web, flange and fold, thicken,
-boundary fill, fitted surfaces, meshes, patterns along a bent path, drafts from a parting line, ellipses
-and parabolas in sketches. Surfaces without a volume are left out, and the report says so.
+The app has no such steps, so they come over as exact pieces or solids: coil, rib and web, flange and fold, thicken,
+boundary fill, fitted surfaces, patterns along a bent path and drafts from a parting line.
+Surfaces without a volume are shown, but not as steps of their own.
 
-Nine of the Fusion samples do not end in the right solid: six coils, two thin extrudes and a thickened
-form. The kernel cannot read the solid that is stored in them, and the report says so each time.
+Ellipses, parabolas, hyperbolas and splines in sketches come over exactly and can be edited.
+SolidWorks keeps a whole ellipse as five points, and only these come out of the file: the ellipse is put back from them.
 
-Not taken over at all: splines in sketches (the solid is right all the same), colours of single faces, and joints.
+Not taken over at all: colours of single faces, and what "Assemblies" names.
 
 ## What a written file keeps
 
@@ -137,6 +198,7 @@ Not taken over at all: splines in sketches (the solid is right all the same), co
 | Other numbers in an opened file | yes, all else stays byte for byte | yes, all else stays |
 | New file: parameters and sketches | yes | sketches on the three main planes |
 | New file: steps | sketch and extrude (new body, one side) | one extrude |
+| New file: a sketch with an ellipse, a spline or a conic | one exact solid | one exact solid |
 | New file: anything else | one exact solid | one exact solid |
 
 Every written file is read back and compared before it is handed out. **None has been opened in Fusion 360
@@ -155,7 +217,7 @@ SolidWorks counts its sizes anew in every step, so a name that is there twice ne
 
 ## Building
 
-The knowledge about the two formats comes from the `cadmpeg` crates, version 0.7.15, fixed on purpose.
+The knowledge about the two formats comes from the `cadmpeg` crates, version 0.7.19, fixed on purpose.
 Building `cadmpeg-ir` takes more than 5 GB of memory, once; after that it stays built. With `-j 1` it stays under 7 GB, and took two
 hours on a busy computer. After a change in the app only the small crates are built again, in two minutes, if the
 target folder is kept.
@@ -168,11 +230,16 @@ target folder is kept.
 | `lib.rs` | tells the formats apart, `open` |
 | `sums.rs` | parameters and their sums |
 | `sketch.rs` | sketches and their rules |
-| `solid.rs`, `mend.rs` | the stored solids, and where components stand; puts back seams that the formats leave out, also across round edges between two circles, where the kernel took the wrong part of the ring |
+| `solid.rs`, `mend.rs` | the stored solids, and where components stand; fills faces that are missing, puts back seams that the formats leave out |
+| `slit.rs`, `turn.rs`, `spline.rs` | draws a seam across a round face; turns a closed spline until it begins at the seam |
 | `look.rs` | materials and colours |
 | `whole.rs` | assemblies |
 | `steps.rs` | tries the steps and compares |
 | `steps/places.rs`, `again.rs`, `thin.rs` | planes and axes by name; patterns and copies; thin walls |
+| `steps/measured.rs`, `went.rs` | extrusions measured on the solid; how bodies were turned and moved |
+| `steps/piece.rs`, `apart.rs` | steps without a match as an exact piece; where two nearly equal solids differ |
+| `mates.rs`, `joints.rs`, `parts.rs` | mates of SolidWorks, joints of Fusion, and the assembly they go into |
+| `mesh.rs`, `unread.rs` | bodies of triangles as solids, from both formats; the blocks of a SolidWorks file, and splines that `cadmpeg` does not know |
 | `steps/seek.rs` | finds planes and holes in the solid where a SolidWorks file does not name them |
 | `write.rs` | `change`, `save` |
 | `raw.rs` | the archive of a Fusion file, for changes without touching the rest |

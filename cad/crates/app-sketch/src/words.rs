@@ -52,6 +52,7 @@ impl Sketch {
             K::Fix(_) => ["a fixed point", "fixed points"],
             K::On(_, e) => match self.entity(e) {
                 Some(Entity::Axis(_)) => ["a point on an axis", "points on an axis"],
+                Some(Entity::Ellipse { .. } | Entity::Spline(_)) => ["a point on a curve", "points on curves"],
                 Some(Entity::Circle { .. } | Entity::Arc { .. }) => ["a point on a circle", "points on circles"],
                 Some(Entity::Dot { .. }) => ["two joined points", "joined points"],
                 Some(Entity::Line { .. }) | None => ["a point on a line", "points on lines"],

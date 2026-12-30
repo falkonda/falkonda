@@ -105,4 +105,15 @@ mod tests {
     use super::*;
     #[test]
     fn every_ball_stands_for_its_surface() { for (i, c) in BALLS.iter().enumerate() { assert_eq!(ball(*c), i, "{c:?}"); assert_eq!(c.skin.tinted(), i >= Skin::OWN, "{c:?}"); } }
+    /// The table of colours for the stage and for files says what the renderer does.
+    #[test]
+    fn the_stage_shows_what_the_renderer_does() {
+        let l = Look { along: [1.0, 0.0, 0.0], edge: 0.0 };
+        for c in BALLS.iter().copied() {
+            let (m, (rgb, metal, rough)) = (l.coat(c), c.seen());
+            let is = m.color.map(|v| 255.0 * if v <= 0.003_130_8 { v * 12.92 } else { 1.055 * v.powf(1.0 / 2.4) - 0.055 });
+            assert!(is.iter().zip(rgb).all(|(a, b)| (a - f64::from(b)).abs() < 3.0), "{c:?}: {is:?}, not {rgb:?}");
+            assert!((m.metal - f64::from(metal)).abs() < 0.02 && (m.roughness - f64::from(rough)).abs() < 0.02, "{c:?}: {} {}, not {metal} {rough}", m.metal, m.roughness);
+        }
+    }
 }

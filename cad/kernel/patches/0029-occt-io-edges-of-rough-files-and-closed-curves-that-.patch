@@ -1,0 +1,470 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Wed, 30 Dec 2026 06:28:40 +0000
+Subject: [PATCH] occt-io: edges of rough files, and closed curves that begin
+ elsewhere than their vertex
+
+An edge gets the tolerance that its curves really need: the distance between the curve in space and the one on the face is
+measured along the whole edge, and the same way whether the curves were worked out ahead or face by face. Where the foot of
+a point on a free-form face is not exact, it is found again from there. A closed curve whose only vertex lies elsewhere on
+the loop is made to begin at that vertex.
+---
+ crates/occt-io/src/step_read.rs | 331 ++++++++++++++++++++++++++++++--
+ 1 file changed, 317 insertions(+), 14 deletions(-)
+
+diff --git a/crates/occt-io/src/step_read.rs b/crates/occt-io/src/step_read.rs
+index 5488081..4f70747 100644
+--- a/crates/occt-io/src/step_read.rs
++++ b/crates/occt-io/src/step_read.rs
+@@ -1144,6 +1144,13 @@ impl<'a> StepContext<'a> {
+         let p2_3d = bt::pnt(&v2);
+         let same_vert = v1_id == v2_id || v1.is_same(v2.as_shape());
+ 
++        // A loop whose only vertex lies somewhere else than where its curve begins: the curve has to begin there.
++        if same_vert && trim_range.is_none() && !curve.is_periodic() {
++            if let Some(moved) = begun_at(&curve, &p1_3d) {
++                curve = moved;
++            }
++        }
++
+         let (u1, u2) = if same_vert {
+             if curve.is_periodic() {
+                 let u = project_point_on_curve(&p1_3d, &curve)?;
+@@ -2823,20 +2830,190 @@ fn pcurve_max_error_3d(
+     Some(max_err)
+ }
+ 
+-/// The same, looking also into every span of the pcurve: a curve that turns many times can meet the few places above and
+-/// be far off between them.
++/// The same, looking also into every span of the pcurve and between the few places above: a curve that turns many times,
++/// or one that was laid through those very places, can meet them and be far off between them.
+ fn spans_max_error_3d(surf: &HSurface, c3d: &HCurve, pc: &HCurve2d, first: f64, last: f64) -> Option<f64> {
+     let mut worst = pcurve_max_error_3d(surf, c3d, pc, first, last)?;
++    let mut look = |t: f64| -> Option<()> {
++        let uv = pc.d0(t).ok()?;
++        worst = worst.max(c3d.d0(t).ok()?.distance(&surf.d0(uv.x(), uv.y()).ok()?));
++        Some(())
++    };
+     if let Curve2d::BSpline(b) = &**pc {
+         for k in b.knots().windows(2).filter(|k| k[1] > k[0]) {
+-            let t = 0.5 * (k[0] + k[1]);
+-            let uv = pc.d0(t).ok()?;
+-            worst = worst.max(c3d.d0(t).ok()?.distance(&surf.d0(uv.x(), uv.y()).ok()?));
++            look(0.5 * (k[0] + k[1]))?;
++        }
++    }
++    if let Curve::BSpline(b) = &**c3d {
++        for k in b.knots().windows(2).filter(|k| k[1] > first && k[0] < last && k[1] > k[0]) {
++            for part in [0.07, 0.31, 0.5, 0.77] {
++                look((k[0] + part * (k[1] - k[0])).clamp(first, last))?;
++            }
+         }
+     }
+     Some(worst)
+ }
+ 
++/// How fast the foot of a curve runs over the surface at `t`, seen from the side of `toward`.
++fn foot_speed(surf: &HSurface, c3d: &HCurve, uv: Pnt2d, t: f64, toward: f64) -> Option<(f64, f64)> {
++    // (at a corner of the curve its two sides have directions of their own)
++    let d = c3d.d1(t + 1e-6 * (toward - t)).ok()?.d1;
++    let s = surf.d1(uv.x(), uv.y()).ok()?;
++    let (a, b, c) = (s.d1u.square_magnitude(), s.d1u.dot(&s.d1v), s.d1v.square_magnitude());
++    let (ru, rv) = (d.dot(&s.d1u), d.dot(&s.d1v));
++    let det = a * c - b * b;
++    (det > 1e-10 * a * c).then(|| ((ru * c - rv * b) / det, (rv * a - ru * b) / det))
++}
++
++/// Whether a place lies within the ends that a surface has.
++fn inside(surf: &HSurface, uv: Pnt2d) -> bool {
++    let (uf, ul, vf, vl) = surf.bounds();
++    (surf.is_u_periodic() || uv.x() > uf && uv.x() < ul) && (surf.is_v_periodic() || uv.y() > vf && uv.y() < vl)
++}
++
++/// The foot of `p` as exact as numbers are, from one that is nearly there. The search stops where it is near enough for the
++/// foot alone, which is too soon for a curve through many of them.
++fn exact_foot(surf: &HSurface, uv: Pnt2d, p: &Pnt) -> Pnt2d {
++    let far = |uv: Pnt2d| surf.d0(uv.x(), uv.y()).map_or(f64::INFINITY, |q| q.distance(p));
++    let (mut best, mut gap) = (uv, far(uv));
++    for _ in 0..4 {
++        let Ok(s) = surf.d1(best.x(), best.y()) else { break };
++        let r = Vec3::from_xyz(p.xyz().subtracted(s.p.xyz()));
++        let (a, b, c) = (s.d1u.square_magnitude(), s.d1u.dot(&s.d1v), s.d1v.square_magnitude());
++        let (ru, rv) = (r.dot(&s.d1u), r.dot(&s.d1v));
++        let det = a * c - b * b;
++        if det <= 1e-10 * a * c {
++            break;
++        }
++        let next = Pnt2d::new(best.x() + (ru * c - rv * b) / det, best.y() + (rv * a - ru * b) / det);
++        let now = far(next);
++        if now >= gap || !inside(surf, next) {
++            break;
++        }
++        (best, gap) = (next, now);
++    }
++    best
++}
++
++/// The pcurve of `c3d` through its feet `uvs` at `params`, with the speed that each foot has. Unlike a smooth curve through the
++/// feet alone it keeps to the edge where the edge itself is not smooth, as a circle of several rational arcs is not in its
++/// parameter: spans are halved until the curve is within `near`, and its error falls with the fourth power of their length.
++#[allow(clippy::too_many_arguments)]
++fn pcurve_with_speeds(
++    surf: &HSurface,
++    tracker: &mut Tracker,
++    c3d: &HCurve,
++    params: &[f64],
++    uvs: &[Pnt2d],
++    near: f64,
++    u_span: f64,
++    v_span: f64,
++) -> Option<(HCurve2d, f64)> {
++    #[derive(Clone, Copy)]
++    struct Foot { t: f64, uv: Pnt2d }
++    let (first, last) = (*params.first()?, *params.last()?);
++    let foot = |tracker: &mut Tracker, t: f64, hint: Pnt2d| -> Option<Foot> {
++        let p = c3d.d0(t).ok()?;
++        let mut uv = exact_foot(surf, tracker.find(surf, Some(hint), &p), &p);
++        if u_span > 0.0 {
++            uv.set_x(hint.x() + unwrap_periodic_delta(uv.x() - hint.x(), u_span));
++        }
++        if v_span > 0.0 {
++            uv.set_y(hint.y() + unwrap_periodic_delta(uv.y() - hint.y(), v_span));
++        }
++        Some(Foot { t, uv })
++    };
++    let mut feet: Vec<Foot> = Vec::with_capacity(params.len() + 16);
++    let breaks: Vec<f64> = match &**c3d {
++        Curve::BSpline(b) => b.knots().iter().copied().filter(|k| *k > first && *k < last).collect(),
++        _ => Vec::new(),
++    };
++    let mut next = 0;
++    let step = 1e-9 * (last - first);
++    for (i, (&t, &uv)) in params.iter().zip(uvs).enumerate() {
++        while next < breaks.len() && breaks[next] < t - step {
++            // Only where no foot is yet.
++            if let Some(l) = feet.last().copied().filter(|l| breaks[next] > l.t + step) {
++                let part = (breaks[next] - l.t) / (t - l.t);
++                let hint = Pnt2d::new(l.uv.x() + part * (uv.x() - l.uv.x()), l.uv.y() + part * (uv.y() - l.uv.y()));
++                feet.push(foot(tracker, breaks[next], hint)?);
++            }
++            next += 1;
++        }
++        // (a foot beside a corner of the curve gives way to the one at the corner)
++        if i > 0 && i + 1 < params.len() && next < breaks.len() && (breaks[next] - t).abs() <= step {
++            feet.push(foot(tracker, breaks[next], uv)?);
++            next += 1;
++        } else {
++            feet.push(Foot { t, uv: exact_foot(surf, uv, &c3d.d0(t).ok()?) });
++        }
++    }
++
++    // The two inner poles of a span.
++    let inner = |a: Foot, b: Foot| -> (Pnt2d, Pnt2d) {
++        let h = (b.t - a.t) / 3.0;
++        let chord = ((b.uv.x() - a.uv.x()) / (b.t - a.t), (b.uv.y() - a.uv.y()) / (b.t - a.t));
++        // At the end of the surface a foot may stand still or run along it, whatever the edge does.
++        let speed = |f: Foot, to: Foot| {
++            let s = foot_speed(surf, c3d, f.uv, f.t, to.t)?;
++            let ahead = Pnt2d::new(f.uv.x() + 1e-3 * s.0 * (to.t - f.t), f.uv.y() + 1e-3 * s.1 * (to.t - f.t));
++            inside(surf, ahead).then_some(s)
++        };
++        let (s, e) = (speed(a, b).unwrap_or(chord), speed(b, a).unwrap_or(chord));
++        (Pnt2d::new(a.uv.x() + h * s.0, a.uv.y() + h * s.1), Pnt2d::new(b.uv.x() - h * e.0, b.uv.y() - h * e.1))
++    };
++    let gap = |a: Foot, b: Foot, p: (Pnt2d, Pnt2d)| -> f64 {
++        [0.25, 0.5, 0.75].iter().map(|&w: &f64| {
++            let v = 1.0 - w;
++            let k = [v * v * v, 3.0 * v * v * w, 3.0 * v * w * w, w * w * w];
++            let at = |f: fn(&Pnt2d) -> f64| k[0] * f(&a.uv) + k[1] * f(&p.0) + k[2] * f(&p.1) + k[3] * f(&b.uv);
++            match (surf.d0(at(Pnt2d::x), at(Pnt2d::y)), c3d.d0(a.t + w * (b.t - a.t))) { (Ok(q), Ok(c)) => q.distance(&c), _ => f64::INFINITY }
++        }).fold(0.0, f64::max)
++    };
++    let mut done: Vec<(Foot, (Pnt2d, Pnt2d))> = Vec::with_capacity(feet.len());
++    let end = *feet.last()?;
++    let mut rest: Vec<(Foot, Foot, u8)> = feet.windows(2).rev().map(|w| (w[0], w[1], 0)).collect();
++    while let Some((a, b, deep)) = rest.pop() {
++        let p = inner(a, b);
++        let miss = if deep < 12 && done.len() + rest.len() < 8192 { gap(a, b, p) } else { 0.0 };
++        if miss > 0.5 * near {
++            let hint = Pnt2d::new(0.5 * (a.uv.x() + b.uv.x()), 0.5 * (a.uv.y() + b.uv.y()));
++            let m = foot(tracker, 0.5 * (a.t + b.t), hint)?;
++            // Where the edge itself runs beside the surface, no curve on it comes nearer than its foot.
++            let beside = surf.d0(m.uv.x(), m.uv.y()).ok()?.distance(&c3d.d0(m.t).ok()?);
++            if miss > 1.05 * beside + 0.5 * near {
++                rest.push((m, b, deep + 1));
++                rest.push((a, m, deep + 1));
++                continue;
++            }
++        }
++        done.push((a, p));
++    }
++
++    let (mut poles, mut knots, mut mults) = (vec![done.first()?.0.uv], vec![first], vec![4]);
++    for (i, (a, p)) in done.iter().enumerate() {
++        if i > 0 {
++            // Where both sides run alike the foot itself follows from the poles beside it.
++            let q = (done[i - 1].1).1;
++            let (l, r) = (a.t - done[i - 1].0.t, done.get(i + 1).map_or(end.t, |n| n.0.t) - a.t);
++            let mid = Pnt2d::new((q.x() * r + p.0.x() * l) / (l + r), (q.y() * r + p.0.y() * l) / (l + r));
++            let smooth = match (surf.d0(mid.x(), mid.y()), surf.d0(a.uv.x(), a.uv.y())) { (Ok(m), Ok(n)) => m.distance(&n) < 0.05 * near, _ => false };
++            knots.push(a.t);
++            mults.push(if smooth { 2 } else { 3 });
++            if !smooth {
++                poles.push(a.uv);
++            }
++        }
++        poles.extend([p.0, p.1]);
++    }
++    poles.push(end.uv);
++    knots.push(last);
++    mults.push(4);
++    let pc: HCurve2d = Arc::new(Curve2d::BSpline(BSplineCurve2d::new(poles, knots, mults, 3, false).ok()?));
++    let err = spans_max_error_3d(surf, c3d, &pc, first, last)?;
++    Some((pc, err))
++}
++
+ /// Build an exact `SameParameter` cubic `BSplineCurve2d` on `[first, last]` by projecting `c3d`
+ /// outward from its midpoint (avoiding ambiguous seam/pole endpoints) and unwrapping periodic or
+ /// geometrically closed-ends jumps (`u_closed` / `v_closed`).
+@@ -3044,6 +3221,17 @@ fn project_same_parameter_pcurve(
+     let mut pc = build_interp(&params, &uvs)?;
+     let mut err = spans_max_error_3d(surf, c3d, &pc, first, last).or((off > 1e-6).then_some(f64::INFINITY))?;
+ 
++    if err > near && err.is_finite() {
++        if let Some((p, e)) = pcurve_with_speeds(
++            surf, tracker, c3d, &params, &uvs, near,
++            if u_closed { u_span } else { 0.0 }, if v_closed { v_span } else { 0.0 },
++        ) {
++            if e < err {
++                (pc, err) = (p, e);
++            }
++        }
++    }
++
+     // Adaptive error-driven refinement if the interpolated pcurve still deviates from c3d on surf.
+     if !is_spindle_torus && err > near && err.is_finite() {
+         for _ in 0..8 {
+@@ -3448,11 +3636,26 @@ fn is_free(surf: &HSurface) -> bool {
+     matches!(&**surf, Surface::BSpline(_) | Surface::Bezier(_))
+ }
+ 
++/// The straight line of [`try_analytic_iso_pcurve`] and how far it is off, if nothing else would come much nearer.
++/// The tolerance of the edge has no say in it, since that depends on which of its faces is built first.
++fn straight_enough(
++    surf: &HSurface,
++    tracker: &mut Tracker,
++    c3d: &HCurve,
++    first: f64,
++    last: f64,
++    closed: (bool, bool),
++) -> Option<(HCurve2d, f64)> {
++    let pc = try_analytic_iso_pcurve(surf, tracker, c3d, first, last, closed.0, closed.1)?;
++    let err = spans_max_error_3d(surf, c3d, &pc, first, last).unwrap_or(0.0);
++    (err <= 1e-6 || err <= 1.5 * tracker.worst + 1e-7).then_some((pc, err))
++}
++
+ /// Where an edge runs on a surface that is not elementary.
+ #[derive(Clone)]
+ struct Run {
+-    /// Straight, as [`try_analytic_iso_pcurve`] finds it.
+-    exact: Option<HCurve2d>,
++    /// Straight, as [`straight_enough`] finds it, with how far it is off.
++    exact: Option<(HCurve2d, f64)>,
+     /// Else fitted to it on a free-form surface, with how far it is off.
+     fitted: Option<(HCurve2d, f64)>,
+     /// The farthest that the edge lies from the surface.
+@@ -3463,7 +3666,7 @@ impl Run {
+     fn find(surf: &HSurface, tracker: &mut Tracker, e: &Edge, closed: (bool, bool)) -> Option<Self> {
+         let (curve, _, first, last) = bt::curve(&e.oriented(Orientation::Forward));
+         let curve = curve?;
+-        let exact = try_analytic_iso_pcurve(surf, tracker, &curve, first, last, closed.0, closed.1);
++        let exact = straight_enough(surf, tracker, &curve, first, last, closed);
+         let worst = tracker.worst;
+         if exact.is_some() || !is_free(surf) {
+             return Some(Self { exact, fitted: None, worst });
+@@ -3479,6 +3682,39 @@ struct Ahead {
+     runs: HashMap<usize, Run>,
+ }
+ 
++/// A closed curve that begins and ends at `p` instead of where it does now. `None` if it does so already, is not closed,
++/// or does not come by there.
++fn begun_at(curve: &HCurve, p: &Pnt) -> Option<HCurve> {
++    let Curve::BSpline(b) = &**curve else { return None };
++    let (f, l) = (curve.first_parameter(), curve.last_parameter());
++    let (start, end) = (curve.d0(f).ok()?, curve.d0(l).ok()?);
++    if start.distance(&end) > 1e-5 || start.distance(p) <= 1e-5 {
++        return None;
++    }
++    let u = project_point_on_curve(p, curve).ok()?;
++    if u <= f || u >= l || curve.d0(u).ok()?.distance(p) > 1e-4 {
++        return None;
++    }
++    let mut b = b.clone();
++    b.set_periodic();
++    b.set_origin_param(u, 1e-12 * (l - f)).ok()?;
++    b.set_not_periodic();
++    let moved = Curve::BSpline(b);
++    let (a, z) = (moved.d0(moved.first_parameter()).ok()?, moved.d0(moved.last_parameter()).ok()?);
++    (a.distance(p) <= 1e-4 && z.distance(p) <= 1e-4).then(|| Arc::new(moved))
++}
++
++/// Gives an edge and its ends at least this tolerance.
++fn loosen(e: &Edge, tol: f64) {
++    let _ = Builder.update_edge_tol(e, tol);
++    let (v1, v2) = top_exp::vertices(e, false);
++    for v in [v1, v2] {
++        if !v.is_null() {
++            let _ = Builder.update_vertex_tol(&v, tol);
++        }
++    }
++}
++
+ /// Build a wire on `face_fwd` from `edges`, attaching exact 2D pcurves (including seam pcurves
+ /// with proper Forward/Reversed pairing, wire-level periodic / closed-end alignment, and
+ /// degenerated pole/apex edges where needed to close the UV loop).
+@@ -3549,6 +3785,24 @@ fn build_wire_and_pcurves(
+         .iter()
+         .any(|(addr, &c)| c >= 2 && !hairpin_addrs.contains(addr));
+ 
++    if let Surface::Plane(pl) = &**surf {
++        // An edge that a coarse file lets run beside the plane is as loose as it is far away.
++        let (at, n) = (pl.position().location(), pl.position().direction());
++        for e in edges {
++            let (Some(c), _, first, last) = bt::curve(e) else { continue };
++            if matches!(&*c, Curve::Line(_)) && bt::tolerance_edge(e) >= 1e-3 {
++                continue;
++            }
++            let mut ts: Vec<f64> = (0..=22).map(|i| first + (last - first) * f64::from(i) / 22.0).collect();
++            if let Curve::BSpline(b) = &*c {
++                ts.extend(b.knots().windows(2).map(|k| 0.5 * (k[0] + k[1])).filter(|t| *t > first && *t < last));
++            }
++            let far = ts.iter().filter_map(|t| c.d0(*t).ok()).map(|p| Vec3::from_xyz(p.xyz().subtracted(at.xyz())).dot(&Vec3::from_xyz(n.xyz())).abs()).fold(0.0, f64::max);
++            if far > bt::tolerance_edge(e) && far < 1e-2 {
++                loosen(e, far * 1.1 + 1e-7);
++            }
++        }
++    }
+     if !is_plane {
+         let mut sfe = ShapeFixEdge::new();
+ 
+@@ -3566,11 +3820,13 @@ fn build_wire_and_pcurves(
+                     let known = ahead.get(&addr).cloned();
+                     let was_known = known.is_some();
+                     let run = known.unwrap_or_else(|| Run {
+-                        exact: try_analytic_iso_pcurve(surf, &mut tracker, &c3d, first, last, u_closed, v_closed),
++                        exact: straight_enough(surf, &mut tracker, &c3d, first, last, (u_closed, v_closed)),
+                         fitted: None,
+                         worst: tracker.worst,
+                     });
+-                    if let Some(mut pc) = run.exact {
++                    if let Some((mut pc, err)) = run.exact {
++                        let had_tol = bt::tolerance_edge(&e_fwd).max(precision::confusion());
++                        let line_tol = if err > had_tol { err * 1.1 + 1e-7 } else { had_tol };
+                         let mid = pc.d0(0.5 * (first + last)).unwrap_or(Pnt2d::new(0.0, 0.0));
+                         // Normalize strictly outside [uf, ul] using floor() (not round() at 0.5,
+                         // which erroneously shifted u=0 to 2*PI — OCCT #1841 / #1861).
+@@ -3590,9 +3846,12 @@ fn build_wire_and_pcurves(
+                             &e_fwd,
+                             Some(pc),
+                             face_fwd,
+-                            precision::confusion(),
++                            line_tol,
+                         );
+                         let _ = Builder.range_face(&e_fwd, face_fwd, first, last);
++                        if line_tol > had_tol {
++                            loosen(&e_fwd, line_tol);
++                        }
+                     } else {
+                         // Where the edge runs beside the surface by more than its tolerance, no curve on the surface
+                         // can meet it, and the exact way below always ends in the second one.
+@@ -3626,7 +3885,7 @@ fn build_wire_and_pcurves(
+                             let (pc_opt, pf, pl, _) = bt::curve_on_surface(&e_fwd, face_fwd);
+                             pc_opt.and_then(|pc| {
+                                 if (pf - first).abs() < 1e-6 && (pl - last).abs() < 1e-6 {
+-                                    pcurve_max_error_3d(surf, &c3d, &pc, first, last)
++                                    spans_max_error_3d(surf, &c3d, &pc, first, last)
+                                 } else {
+                                     None
+                                 }
+@@ -3650,6 +3909,15 @@ fn build_wire_and_pcurves(
+                             }
+                             sfe.fix_same_parameter_face(&e_fwd, face_fwd, 0.0);
+                         }
++                        // What is left of the distance is the tolerance of the edge.
++                        let (pc, pf, pl, _) = bt::curve_on_surface(&e_fwd, face_fwd);
++                        if let Some(err) = pc.filter(|_| (pf - first).abs() < 1e-6 && (pl - last).abs() < 1e-6)
++                            .and_then(|pc| spans_max_error_3d(surf, &c3d, &pc, first, last))
++                            .filter(|e| *e > bt::tolerance_edge(&e_fwd) && *e < 1e-2)
++                        {
++                            let tol = err * 1.1 + 1e-7;
++                            loosen(&e_fwd, tol);
++                        }
+                     }
+                 }
+             }
+@@ -3673,13 +3941,23 @@ fn build_wire_and_pcurves(
+             }
+             let (c3d_opt, _, first, last) = bt::curve(&e_fwd);
+             let Some(c3d) = c3d_opt else { continue };
+-            let base_pc = try_analytic_iso_pcurve(surf, &mut tracker, &c3d, first, last, u_closed, v_closed)
++            let line = try_analytic_iso_pcurve(surf, &mut tracker, &c3d, first, last, u_closed, v_closed);
++            let worst = tracker.worst;
++            let had_tol = bt::tolerance_edge(&e_fwd).max(precision::confusion());
++            let off = |pc: &HCurve2d| spans_max_error_3d(surf, &c3d, pc, first, last);
++            let close = |pc: &HCurve2d| off(pc).is_none_or(|e| e <= had_tol || e <= 1.5 * worst + 1e-7);
++            let base_pc = line
++                .filter(close)
++                .or_else(|| project_same_parameter_pcurve(surf, &mut tracker, &c3d, first, last, u_closed, v_closed).map(|p| p.0))
+                 .or_else(|| {
+                     sfe.projector_mut()
+                         .init_surface(surf.clone(), precision::confusion());
+                     sfe.projector_mut().perform(&c3d, first, last, -1.0, -1.0)
+                 });
+             let Some(mut pc_low) = base_pc else { continue };
++            if let Some(err) = off(&pc_low).filter(|e| *e > had_tol && *e < 1e-2) {
++                loosen(&e_fwd, err * 1.1 + 1e-7);
++            }
+ 
+             let p_mid = pc_low
+                 .d0(0.5 * (first + last))
+@@ -4471,7 +4749,7 @@ fn make_seam_edge_between(
+     } else {
+         shift_pcurve(&pc_low, 0.0, span)
+     };
+-    let err = pcurve_max_error_3d(surf, &c3d, &pc_low, 0.0, len2d).unwrap_or(1e-7);
++    let err = spans_max_error_3d(surf, &c3d, &pc_low, 0.0, len2d).unwrap_or(1e-7);
+     let tol = precision::confusion().max(err * 1.1 + 1e-7);
+     let (pc1, pc2) = if pos_wire_uv_end_is_high {
+         (pc_high, pc_low)
+@@ -5343,3 +5621,28 @@ pub fn read_step_with(bytes: &[u8], watch: &StepWatch<'_>) -> Result<StepImport>
+         warnings,
+     })
+ }
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++
++    #[test]
++    fn a_closed_curve_begins_at_its_vertex() {
++        let poles = [(0.0, 0.0), (4.0, 0.0), (8.0, 5.0), (3.0, 9.0), (-4.0, 5.0), (-4.0, 0.0), (0.0, 0.0)];
++        let poles = poles.iter().map(|&(x, y)| Pnt::new(x, y, 1.0)).collect();
++        let b = BSplineCurve::new(poles, vec![0.0, 1.0, 2.0, 3.0, 4.0], vec![4, 1, 1, 1, 4], 3, false).unwrap();
++        let curve: HCurve = Arc::new(Curve::BSpline(b));
++        let p = curve.d0(1.7).unwrap();
++        let moved = begun_at(&curve, &p).unwrap();
++        let (f, l) = (moved.first_parameter(), moved.last_parameter());
++        assert!(moved.d0(f).unwrap().distance(&p) < 1e-6 && moved.d0(l).unwrap().distance(&p) < 1e-6);
++        assert!((l - f - 4.0).abs() < 1e-9);
++        for i in 0..40 {
++            let u = 1.7 + 0.1 * i as f64;
++            let old = curve.d0(if u > 4.0 { u - 4.0 } else { u }).unwrap();
++            assert!(moved.d0(f + 0.1 * i as f64).unwrap().distance(&old) < 1e-6);
++        }
++        assert!(begun_at(&curve, &curve.d0(0.0).unwrap()).is_none());
++        assert!(begun_at(&curve, &Pnt::new(3.0, 3.0, 1.0)).is_none());
++    }
++}
+-- 
+2.43.0
+

@@ -3,23 +3,26 @@
 use crate::{Bad, Res, bad};
 use cadmpeg_ir::CadIr;
 use cadmpeg_ir::codec::write::{EncodeInput, Encoder};
-use cadmpeg_ir::design::edit::ExtentIndex;
+use cadmpeg_ir::queries::ExtentIndex;
 use cadmpeg_ir::design::evaluation::Evaluation;
 use cadmpeg_ir::design::ids::FeatureId;
 use cadmpeg_ir::design::refs::{Evaluated, Member, Position};
 use cadmpeg_ir::design::scope::DesignScope;
-use cadmpeg_ir::document::Topology;
+use cadmpeg_ir::brep::Topology;
 use cadmpeg_ir::design::selection::{PathStep, StepRef};
 use cadmpeg_ir::ids::{BodyId, OccurrenceId, ProductDefinitionId};
-use cadmpeg_ir::products::{NestedOverride, Occurrence, ProductDefinition};
+use cadmpeg_ir::design::nested_override::NestedOverride;
+use cadmpeg_ir::products::{Occurrence, ProductDefinition};
 use cadmpeg_ir::topology::{Body as Told, BodyKind};
 use cadmpeg_ir::transform::Transform;
 use kern_math::Vec3;
 use kern_occt::{Body, Occt};
-use kern_script::{Kernel, kernel::Ctx};
+use kern_script::{Kernel, kernel::{Ctx, FaceKind}};
+use occt_shapefix::ShapeFixShape;
 use rayon::prelude::*;
-use std::collections::HashMap;
-use std::sync::Mutex;
+use std::collections::{HashMap, HashSet};
+use std::panic::AssertUnwindSafe;
+use std::sync::{Mutex, OnceLock};
 
 /// A solid of the file.
 #[derive(Clone)]
@@ -32,27 +35,32 @@ pub struct Solid {
 
 /// What sets one shape apart from another: close to nothing that is built differently has all of these the same.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Measure { pub volume: f64, pub area: f64, pub center: [f64; 3], pub low: [f64; 3], pub high: [f64; 3] }
+pub struct Measure { pub volume: f64, pub area: f64, pub center: [f64; 3], pub low: [f64; 3], pub high: [f64; 3], /** How far its edges may lie beside its faces, where that is more than usual. */ pub loose: f64, /** Whether it has free-form faces. How far these reach is only known roughly. */ pub free: bool }
 impl Measure {
     pub fn of(b: &Body) -> Res<Self> {
         let (m, x) = (b.mass().map_err(|e| Bad(e.message))?, b.bounds().map_err(|e| Bad(e.message))?);
         let a = |p: kern_math::Vec3| [p.x, p.y, p.z];
-        Ok(Self { volume: m.volume, area: m.area, center: a(m.center), low: a(x.min), high: a(x.max) })
+        Ok(Self { volume: m.volume, area: m.area, center: a(m.center), low: a(x.min), high: a(x.max), loose: loose(b), free: b.faces().is_ok_and(|f| f.iter().any(|f| matches!(f.kind, FaceKind::Other))) })
     }
     /// The same shape, as well as two kernels agree about numbers.
     pub fn same(&self, o: &Self) -> bool {
         let size = (0..3).map(|i| self.high[i] - self.low[i]).fold(0.0, f64::max).max(1e-3);
-        let near = |a: f64, b: f64, unit: f64| (a - b).abs() <= SAME * unit;
+        // In a coarse file nothing is known better than its edges are.
+        let loose = self.loose.max(o.loose);
+        let near = |a: f64, b: f64, unit: f64, loosely: f64| (a - b).abs() <= SAME * unit + 2.0 * loose * loosely;
         // A long thin part has little volume: what counts is how far its surface could have moved.
         let skin = self.area.max(o.area);
-        near(self.volume, o.volume, skin * size) && near(self.area, o.area, skin.max(size * size)) && (0..3).all(|i| near(self.center[i], o.center[i], 10.0 * size) && near(self.low[i], o.low[i], 10.0 * size) && near(self.high[i], o.high[i], 10.0 * size))
+        let spot = |a: f64, b: f64| near(a, b, 10.0 * size, 1.0);
+        let end = |a: f64, b: f64| spot(a, b) || self.free && o.free && (a - b).abs() <= 0.05 * size;
+        near(self.volume, o.volume, skin * size, skin) && near(self.area, o.area, skin.max(size * size), skin.max(size * size) / size) && (0..3).all(|i| spot(self.center[i], o.center[i]) && end(self.low[i], o.low[i]) && end(self.high[i], o.high[i]))
     }
 }
 const SAME: f64 = 1e-6;
+fn loose(b: &Body) -> f64 { let t = b.parts.edges.iter().map(|e| occt_topo::brep::tool::tolerance_edge(&e.edge)).fold(0.0, f64::max); if t > 1e-5 { t.min(1e-2) } else { 0.0 } }
 
 /// Solids that were read before, so that a body that a step left alone is not read again.
 #[derive(Default)]
-pub struct Solids { known: Mutex<HashMap<BodyId, Vec<(Topology, Result<Body, String>)>>> }
+pub struct Solids { known: Mutex<HashMap<BodyId, Vec<(Topology, Result<Body, String>)>>>, flawed: Mutex<HashSet<BodyId>>, meshes: OnceLock<Vec<crate::mesh::Body>> }
 
 /// A solid could not be read: which one, and why.
 pub type Lost = (String, String);
@@ -64,7 +72,7 @@ impl Solids {
     /// keeps for itself are left out.
     pub fn read(&self, of: &Topology, bodies: &[BodyId]) -> Shapes {
         let sheets = of.bodies.iter().filter(|b| bodies.contains(&b.id) && b.kind == BodyKind::Sheet).count();
-        let wanted: Vec<&Told> = of.bodies.iter().filter(|b| bodies.contains(&b.id) && b.kind == BodyKind::Solid).collect();
+        let wanted: Vec<&Told> = of.bodies.iter().filter(|b| bodies.contains(&b.id) && matches!(b.kind, BodyKind::Solid | BodyKind::General)).collect();
         let index = match ExtentIndex::new(of) { Ok(i) => i, Err(e) => return (vec![], vec![("all".into(), e.to_string())], sheets) };
         let made: Vec<Result<Solid, Lost>> = wanted.par_iter().map(|t| {
             let name = || t.name.clone().unwrap_or_else(|| "a body".into());
@@ -75,43 +83,100 @@ impl Solids {
         for m in made { match m { Ok(s) => good.push(s), Err(e) => lost.push(e) } }
         (good, lost, sheets)
     }
+    /// Those that are only a skin as one STEP text with their number: surfaces, and solids that `there` lacks since they could not be closed.
+    pub fn skins(of: &Topology, bodies: &[BodyId], there: &[Solid]) -> Option<(String, usize)> {
+        let l: Vec<BodyId> = of.bodies.iter().filter(|b| bodies.contains(&b.id) && b.visible != Some(false) && matches!(b.kind, BodyKind::Solid | BodyKind::General | BodyKind::Sheet) && !there.iter().any(|s| s.id == b.id)).map(|b| b.id.clone()).collect();
+        if l.is_empty() { return None; }
+        let index = ExtentIndex::new(of).ok()?;
+        let whole = index.records(&l).map_err(|e| e.to_string()).and_then(|t| step(&t)).ok()?;
+        Some((String::from_utf8(whole).ok()?, l.len()))
+    }
     fn one(&self, id: &BodyId, mut t: Topology) -> Result<Body, String> {
         // Names and colours do not change a shape.
         for b in &mut t.bodies { (b.name, b.color, b.visible) = (None, None, None); }
         for f in &mut t.faces { (f.name, f.color) = (None, None); }
         let lock = || self.known.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         if let Some(b) = lock().get(id).and_then(|l| l.iter().find(|k| k.0 == t)).map(|k| k.1.clone()) { return b; }
-        let made = solid(&t);
+        let made = solid(&t).map(|(b, fine)| { if !fine { self.flawed.lock().unwrap_or_else(std::sync::PoisonError::into_inner).insert(id.clone()); } b });
         lock().entry(id.clone()).or_default().push((t, made.clone()));
         made
     }
+    /// What is to be said about solids that have small flaws, if some of these do.
+    pub fn flaws(&self, l: &[Solid]) -> Option<String> {
+        let f = self.flawed.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        match l.iter().filter(|s| f.contains(&s.id)).count() { 0 => None, 1 => Some("A solid has small flaws in the file, at the edges of its faces. It is shown as it is, but later steps can fail there.".into()), n => Some(format!("{n} solids have small flaws in the file, at the edges of their faces. They are shown as they are, but later steps can fail there.")) }
+    }
 }
 
-/// One body as a solid of the kernel.
-fn solid(t: &Topology) -> Result<Body, String> {
-    let text = step(t)?;
+/// One body as a solid of the kernel, and whether it is quite sound.
+fn solid(t: &Topology) -> Result<(Body, bool), String> {
+    let made = shaped(t, false);
+    // Where the kernel cannot use the rule of a face, the face is spanned between its edges.
+    if matches!(made, Ok((_, true))) || !crate::mend::holes(t, true) { return made; }
+    match shaped(t, true) { Ok(b) if made.is_err() || b.1 => Ok(b), _ => made }
+}
+fn shaped(t: &Topology, every: bool) -> Result<(Body, bool), String> {
+    let text = written_as(t, every)?;
     let cx = Ctx::new(0, Default::default());
     let mut l = Occt.read(&cx, &text).map_err(|e| e.message)?;
     if l.len() != 1 { return Err(format!("it came out as {} bodies", l.len())); }
     let b = l.remove(0);
     let wrong = Occt.check(&b).map_err(|e| e.message)?;
-    if wrong.is_empty() { Ok(b) } else { Err(wrong.join(", ")) }
+    if wrong.is_empty() { return Ok((b, !crate::mend::holes(t, every))); }
+    // Coarse files let edges run a little beside their faces, or cross where they meet. That can be put right.
+    let healed = std::panic::catch_unwind(AssertUnwindSafe(|| {
+        let mut f = ShapeFixShape::new();
+        f.init(&b.shape);
+        f.set_precision(1e-6);
+        f.set_max_tolerance(1e-2);
+        f.perform();
+        f.shape().clone()
+    })).ok().filter(|s| s.shape_type() == b.shape.shape_type()).map(|s| Body::made(s, 0));
+    let near = |h: &Body| match (Measure::of(h), Measure::of(&b)) { (Ok(x), Ok(y)) => (x.volume - y.volume).abs() <= 1e-3 * y.volume.abs() && (x.area - y.area).abs() <= 1e-3 * y.area, _ => false };
+    if let Some(h) = healed.filter(near) && Occt.check(&h).is_ok_and(|w| w.is_empty()) { return Ok((h, true)); }
+    // A closed solid with small flaws is still the solid of the file. Leaving it out would be the greater mistake.
+    if sound_enough(&b) { Ok((b, false)) } else { Err(wrong.join(", ")) }
 }
+/// Whether a solid has a volume and no gaps, whatever its faces are like in the small.
+fn sound_enough(b: &Body) -> bool { !b.sheet && b.parts.open_edges() == 0 && b.mass().is_ok_and(|m| m.volume > 0.0 && m.volume.is_finite()) }
 
 /// The records of a state as a STEP file, exact in every number.
-pub fn step(t: &Topology) -> Result<Vec<u8>, String> {
+pub fn step(t: &Topology) -> Result<Vec<u8>, String> { written_as(t, false) }
+fn written_as(t: &Topology, every: bool) -> Result<Vec<u8>, String> {
     let mut ir = CadIr::empty();
     ir.geometry = t.clone();
+    crate::mend::arcs(&mut ir.geometry);
+    crate::mend::sided(&mut ir);
+    crate::mend::fill(&mut ir.geometry, every);
     crate::mend::seams(&mut ir.geometry);
+    crate::turn::edges(&mut ir.geometry);
+    crate::slit::lines(&mut ir.geometry);
+    crate::turn::seams(&mut ir.geometry);
     let mut out = vec![];
     cadmpeg_codec_step::StepCodec::default().plan(EncodeInput::new(&ir, None)).map_err(|e| e.to_string())?.write_to(&mut out).map_err(|e| e.to_string())?;
-    Ok(out)
+    Ok(plain(out))
+}
+
+/// The kernel does not know `SEAM_EDGE`, the word for the edge where a closed surface meets itself, and leaves the face out.
+/// `ORIENTED_EDGE` says the same without naming the curve on the surface, which the edge itself has too.
+fn plain(step: Vec<u8>) -> Vec<u8> {
+    const SEAM: &[u8] = b"SEAM_EDGE(";
+    if !step.windows(SEAM.len()).any(|w| w == SEAM) { return step; }
+    let mut out = Vec::with_capacity(step.len());
+    for line in step.split_inclusive(|b| *b == b'\n') {
+        let cut = line.windows(SEAM.len()).position(|w| w == SEAM).and_then(|at| Some((at, line.iter().rposition(|b| *b == b',')?)));
+        match cut {
+            Some((at, end)) => { out.extend_from_slice(&line[..at]); out.extend_from_slice(b"ORIENTED_EDGE("); out.extend_from_slice(&line[at + SEAM.len()..end]); out.extend_from_slice(b");\n"); }
+            None => out.extend_from_slice(line),
+        }
+    }
+    out
 }
 
 /// All solids of a state as one STEP text, as a step of the part keeps them.
-pub fn text(l: &[Solid]) -> Res<String> {
-    let bodies: Vec<Body> = l.iter().map(|s| s.body.clone()).collect();
-    let parts: Vec<kern_script::kernel::Part<Body>> = l.iter().zip(&bodies).map(|(s, b)| kern_script::kernel::Part { name: s.name.as_deref().unwrap_or("Body"), bodies: std::slice::from_ref(b) }).collect();
+pub fn text(l: &[Solid]) -> Res<String> { written(&l.iter().map(|s| (s.name.as_deref().unwrap_or("Body"), &s.body)).collect::<Vec<_>>()) }
+pub fn written(l: &[(&str, &Body)]) -> Res<String> {
+    let parts: Vec<kern_script::kernel::Part<Body>> = l.iter().map(|(n, b)| kern_script::kernel::Part { name: n, bodies: std::slice::from_ref(*b) }).collect();
     let bytes = Occt.write(&Ctx::new(0, Default::default()), kern_script::kernel::Format::Step, &parts).map_err(|e| Bad(e.message))?;
     String::from_utf8(bytes).map_err(|_| bad("The solids could not be written as text."))
 }
@@ -131,7 +196,17 @@ impl<'a> Past<'a> {
     /// The solids as they are now. `false` if the file does not say which they are; then these are all it has.
     pub fn now(&self) -> Shapes {
         let all: Vec<BodyId> = match self.scope.current.last() { Some(c) => c.bodies.clone(), None => self.ir.geometry.bodies.iter().map(|b| b.id.clone()).collect() };
-        self.solids.read(&self.ir.geometry, &all)
+        let (mut good, lost, sheets) = self.solids.read(&self.ir.geometry, &all);
+        good.extend(self.meshes().iter().flatten().flat_map(|m| &m.0).cloned());
+        (good, lost, sheets + self.meshes().iter().filter(|m| m.is_err()).count())
+    }
+    /// The bodies of the file that are only triangles, as solids with flat faces.
+    pub fn meshes(&self) -> &[crate::mesh::Body] { self.solids.meshes.get_or_init(|| crate::mesh::bodies(self.ir)) }
+    pub fn flaws(&self, l: &[Solid]) -> Option<String> { self.solids.flaws(l) }
+    /// What there is besides the solids at the end, see [`Solids::skins`].
+    pub fn skins(&self, there: &[Solid]) -> Option<(String, usize)> {
+        let all: Vec<BodyId> = match self.scope.current.last() { Some(c) => c.bodies.clone(), None => self.ir.geometry.bodies.iter().map(|b| b.id.clone()).collect() };
+        Solids::skins(&self.ir.geometry, &all, there).or_else(|| self.meshes().iter().find_map(|m| m.as_ref().err()).map(|m| (m.text.clone(), 1)))
     }
     /// The solids right after a step. `None` when the file does not keep them.
     pub fn after(&self, f: &FeatureId) -> Option<Shapes> {
@@ -146,17 +221,17 @@ impl<'a> Past<'a> {
 
 /// One copy of a component.
 #[derive(Clone, Debug)]
-pub struct Stand { pub of: ProductDefinitionId, pub at: Transform, /** The names of what it stands in, itself last. */ pub path: Vec<String>, pub hidden: bool }
+pub struct Stand { pub of: ProductDefinitionId, pub at: Transform, /** The names of what it stands in, itself last. */ pub path: Vec<String>, /** The same as the file calls them. */ pub way: Vec<OccurrenceId>, pub hidden: bool }
 
 /// Every place where a component stands, looking down from `top`. The first is `top` itself.
 pub fn stands(ir: &CadIr, top: &ProductDefinitionId) -> Vec<Stand> {
     /// Something that a component changes about one of the copies inside it: the way that is left to it.
     type Change<'a> = (&'a [PathStep], &'a NestedOverride);
-    struct Walk<'a> { defs: HashMap<&'a ProductDefinitionId, &'a ProductDefinition>, copies: HashMap<&'a OccurrenceId, &'a Occurrence>, path: Vec<String>, out: Vec<Stand> }
+    struct Walk<'a> { defs: HashMap<&'a ProductDefinitionId, &'a ProductDefinition>, copies: HashMap<&'a OccurrenceId, &'a Occurrence>, path: Vec<String>, way: Vec<OccurrenceId>, out: Vec<Stand> }
     fn go<'a>(w: &mut Walk<'a>, at: &ProductDefinitionId, here: Transform, hidden: bool, changes: &[Change<'a>]) {
         if w.path.len() > 64 || w.out.len() > 100_000 { return; }
         let Some(d) = w.defs.get(at).copied() else { return };
-        w.out.push(Stand { of: d.id.clone(), at: here, path: w.path.clone(), hidden });
+        w.out.push(Stand { of: d.id.clone(), at: here, path: w.path.clone(), way: w.way.clone(), hidden });
         for id in &d.occurrences {
             let Some(o) = w.copies.get(id).copied() else { continue };
             // What stands further out is asked first, and wins.
@@ -169,11 +244,13 @@ pub fn stands(ir: &CadIr, top: &ProductDefinitionId) -> Vec<Stand> {
             let shown = now.iter().find_map(|c| c.1.visible).or(o.visible);
             let name = |d: &ProductDefinition| d.label.clone().or_else(|| d.source_name.clone());
             w.path.push(o.name.clone().or_else(|| w.defs.get(&o.prototype).and_then(|d| name(d))).unwrap_or_else(|| "Component".into()));
+            w.way.push(id.clone());
             go(w, &o.prototype, there, hidden || shown == Some(false), &later);
             w.path.pop();
+            w.way.pop();
         }
     }
-    let mut w = Walk { defs: ir.model.product_definitions.iter().map(|d| (&d.id, d)).collect(), copies: ir.model.occurrences.iter().map(|o| (&o.id, o)).collect(), path: vec![], out: vec![] };
+    let mut w = Walk { defs: ir.model.product_definitions.iter().map(|d| (&d.id, d)).collect(), copies: ir.model.occurrences.iter().map(|o| (&o.id, o)).collect(), path: vec![], way: vec![], out: vec![] };
     go(&mut w, top, Transform::identity(), false, &[]);
     w.out
 }
@@ -184,12 +261,35 @@ pub fn places(ir: &CadIr, top: &ProductDefinitionId) -> Vec<(BodyId, Transform, 
     stands(ir, top).into_iter().flat_map(|s| of.get(&s.of).into_iter().flat_map(|l| l.iter()).map(move |b| (b.clone(), s.at, s.path.clone(), s.hidden)).collect::<Vec<_>>()).collect()
 }
 
-/// A placement as the kernel wants it.
+/// A placement as the kernel wants it: turned and shifted, and with it mirrored or in another size.
 pub fn rigid(t: &Transform) -> Option<kern_math::Transform> {
-    if !t.is_proper_rigid() { return None; }
-    let (turn, shift) = turned(t)?;
+    let (plain, change) = parted(t)?;
+    let (turn, shift) = turned(&plain)?;
     let m = match turn { Some((d, w)) => kern_math::Transform::rotation(Vec3::ZERO, d, w)?, None => kern_math::Transform::IDENTITY };
-    Some(m.then(&kern_math::Transform::translation(shift)))
+    let m = m.then(&kern_math::Transform::translation(shift));
+    Some(change.map_or(m, |c| c.then(&m)))
+}
+/// Takes a placement apart: how the shape itself is changed around its own middle, mirrored or made larger, and the plain move after
+/// it. `None` if it is stretched or sheared.
+pub fn parted(t: &Transform) -> Option<(Transform, Option<kern_math::Transform>)> {
+    if t.is_proper_rigid() { return Some((*t, None)); }
+    let r = t.affine_rows();
+    let c: [Vec3; 3] = std::array::from_fn(|c| Vec3::new(r[0][c], r[1][c], r[2][c]));
+    let size = c[0].norm();
+    // Single numbers of a file may be rounded.
+    let near = |a: f64| a.abs() <= 1e-6 * size * size;
+    if size < 1e-9 || !near(c[1].norm2() - size * size) || !near(c[2].norm2() - size * size) || !near(c[0].dot(c[1])) || !near(c[1].dot(c[2])) || !near(c[2].dot(c[0])) { return None; }
+    let x = c[0].normalized()?;
+    let y = (c[1] - x * c[1].dot(x)).normalized()?;
+    let turned_over = x.cross(y).dot(c[2]) < 0.0;
+    let z = x.cross(y);
+    let x = if turned_over { -x } else { x };
+    let z = if turned_over { -z } else { z };
+    let row = |i: usize, v: fn(Vec3) -> f64| [v(x), v(y), v(z), r[i][3]];
+    let plain = Transform::affine([row(0, |v| v.x), row(1, |v| v.y), row(2, |v| v.z)])?;
+    let mut change = if (size - 1.0).abs() > 1e-9 { kern_math::Transform::scaling(Vec3::ZERO, size)? } else { kern_math::Transform::IDENTITY };
+    if turned_over { change = change.then(&kern_math::Transform::mirror(Vec3::ZERO, Vec3::X)?); }
+    Some((plain, (change != kern_math::Transform::IDENTITY).then_some(change)))
 }
 /// A placement as a turn around a line through the middle, and a shift after it.
 pub fn turned(t: &Transform) -> Option<(Option<(Vec3, f64)>, Vec3)> {
@@ -203,9 +303,38 @@ pub fn turned(t: &Transform) -> Option<(Option<(Vec3, f64)>, Vec3)> {
     let d = v.normalized().filter(|_| v.norm() > 1e-6).or_else(|| (0..3).map(|c| Vec3::new(r[0][c] + f64::from(c == 0), r[1][c] + f64::from(c == 1), r[2][c] + f64::from(c == 2))).max_by(|a, b| a.norm().total_cmp(&b.norm())).and_then(|v| v.normalized()))?;
     Some((Some((d, angle)), shift))
 }
-/// A body where a component stands. `None` if the place is not a plain move.
+/// A body where a component stands. `None` if it is stretched there.
 pub fn placed(b: &Body, at: &Transform) -> Option<Body> {
     if *at == Transform::identity() { return Some(b.clone()); }
+    changed(b, &rigid(at)?)
+}
+/// A body moved, mirrored or in another size.
+pub fn changed(b: &Body, to: &kern_math::Transform) -> Option<Body> {
     let names = Occt.faces(b).map(|f| { let mut l: Vec<_> = f.iter().map(|f| (f.origin.feature, f.origin.feature)).collect(); l.sort_unstable(); l.dedup(); l }).unwrap_or_default();
-    Occt.transform(&Ctx::new(0, Default::default()), b, &rigid(at)?, &names).ok()
+    Occt.transform(&Ctx::new(0, Default::default()), b, to, &names).ok()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn a_placement_comes_apart() {
+        let put = |r: [[f64; 4]; 3]| Transform::affine(r).unwrap();
+        // Turned about z, mirrored, twice as large and shifted.
+        let t = put([[0.0, -2.0, 0.0, 5.0], [2.0, 0.0, 0.0, 6.0], [0.0, 0.0, -2.0, 7.0]]);
+        let m = rigid(&t).unwrap();
+        for p in [Vec3::X, Vec3::Y, Vec3::Z, Vec3::new(1.0, 2.0, 3.0)] {
+            let r = t.affine_rows();
+            let want = Vec3::new(r[0][0] * p.x + r[0][1] * p.y + r[0][2] * p.z + r[0][3], r[1][0] * p.x + r[1][1] * p.y + r[1][2] * p.z + r[1][3], r[2][0] * p.x + r[2][1] * p.y + r[2][2] * p.z + r[2][3]);
+            assert!(m.point(p).dist(want) < 1e-9, "{p:?}");
+        }
+        assert!(parted(&t).unwrap().0.is_proper_rigid() && m.is_mirrored());
+        assert!(parted(&put([[1.0, 0.0, 0.0, 0.0], [0.0, 2.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]])).is_none(), "stretched");
+        assert!(parted(&Transform::identity()).unwrap().1.is_none());
+    }
+    #[test]
+    fn the_seam_word_is_replaced() {
+        let is = b"#45 = SEAM_EDGE('',*,*,#28,.T.,#21);\n#49 = EDGE_LOOP('',(#45));\n".to_vec();
+        assert_eq!(String::from_utf8(plain(is)).unwrap(), "#45 = ORIENTED_EDGE('',*,*,#28,.T.);\n#49 = EDGE_LOOP('',(#45));\n");
+    }
 }

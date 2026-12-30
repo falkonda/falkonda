@@ -1,0 +1,379 @@
+//! A standard part finds its place by itself. Somebody points at a hole, and everything that lies on its axis is looked at: how wide the
+//! holes are, where they become narrower, where a thread begins and where the material ends. From that comes which size fits, how long it
+//! has to be, and whether it needs a nut.
+use super::joining::{What, places};
+use super::{Asm, Piece};
+use crate::work::Work;
+use app_doc::app_joint::CompId;
+use app_doc::norms::{Family, Long, Make, Norm, family};
+use app_doc::steps::Num;
+use app_doc::tables::Screw;
+use app_stage::Ray;
+use app_ui::geom::Pt;
+use kern_math::{Transform, Vec3};
+use kern_occt::show::Sits;
+use kern_script::kernel::EdgeKind;
+
+/// Parts that do not quite touch each other still belong together, in mm.
+const TOUCH: f64 = 0.05;
+
+/// What was chosen in the sheet.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Choice { pub norm: Norm, pub len: f64, /** Size and length come from the hole. */ pub auto: bool, pub washer: bool, /** The family of the nut, where it goes right through. */ pub nut: Option<&'static str> }
+
+/// The end of a round face: its place there looks out of the material.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct End { pub piece: usize, pub face: usize, pub spot: u32 }
+/// One part that goes in: held at an end, and so far above it. A negative number lies inside.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Item { pub norm: Norm, pub end: End, pub lift: f64 }
+/// What a click would do.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Plan { pub items: Vec<Item>, /** Which items lie in which others, or in which components: a thread in its thread. */ pub meant: Vec<(usize, In)>, pub say: String, /** How far its size is from the hole. */ off: f64 }
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum In { Item(usize), Comp(CompId) }
+
+/// A line in space. It looks towards whoever pointed at it.
+#[derive(Clone, Copy, Debug)]
+pub struct Axis { pub o: Vec3, pub z: Vec3 }
+/// A hole or a shaft that was pointed at.
+#[derive(Clone, Copy, Debug)]
+pub struct Aim { pub piece: usize, pub face: usize, pub axis: Axis }
+
+/// A round face on the axis: from where to where, and how wide it is there.
+#[derive(Clone, Copy, Debug)]
+struct Turned { piece: usize, face: usize, comp: CompId, hollow: bool, cone: bool, lo: f64, hi: f64, dlo: f64, dhi: f64, top: u32, foot: u32 }
+impl Turned {
+    fn up(&self) -> End { End { piece: self.piece, face: self.face, spot: self.top } }
+    fn down(&self) -> End { End { piece: self.piece, face: self.face, spot: self.foot } }
+}
+/// A stretch of the hole in which one face is the narrowest.
+#[derive(Clone, Copy, Debug)]
+struct Seg { hi: f64, lo: f64, d: f64, of: Turned }
+
+fn turned_d(s: &Sits, at: f64) -> f64 { match *s { Sits::Cylinder { r, .. } => 2.0 * r, Sits::Cone { half, .. } => 2.0 * at.abs() * half.tan(), _ => 0.0 } }
+
+impl Asm {
+    fn stands(&self, p: &Piece) -> Transform { p.local.then(&self.doc.mech.world(p.comp).transform()) }
+    fn seen(&self) -> impl Iterator<Item = (usize, &Piece)> { self.pieces.iter().enumerate().filter(|(_, p)| !p.is().hide && !self.doc.hidden(p.comp)) }
+    /// Everything round on an axis.
+    fn on_axis(&self, x: &Axis) -> Vec<Turned> {
+        let mut out = vec![];
+        for (piece, p) in self.seen() {
+            let t = self.stands(p);
+            for (face, s) in p.is().shown.seen.faces.iter().enumerate() {
+                let (o, axis, tip) = match s.sits { Sits::Cylinder { o, axis, .. } => (o, axis, None), Sits::Cone { tip, axis, .. } => (tip, axis, Some(tip)), _ => continue };
+                let (w, d) = (t.point(o), t.vector(axis));
+                if d.cross(x.z).norm() > 2e-4 { continue; }
+                let off = w - x.o;
+                if (off - x.z * off.dot(x.z)).norm() > TOUCH { continue; }
+                let l = places(p.is(), What::Face(face));
+                let [_, a, b] = l[..] else { continue };
+                let h = |q: Vec3| (t.point(q) - x.o).dot(x.z);
+                let wide = |q: Vec3| turned_d(&s.sits, tip.map_or(0.0, |tip| (q - tip).norm()));
+                let (a, b) = ((h(a.at), wide(a.at), a.n), (h(b.at), wide(b.at), b.n));
+                let (hi, lo) = if a.0 > b.0 { (a, b) } else { (b, a) };
+                out.push(Turned { piece, face, comp: p.comp, hollow: s.hollow, cone: tip.is_some(), lo: lo.0, hi: hi.0, dlo: lo.1, dhi: hi.1, top: hi.2, foot: lo.2 });
+            }
+        }
+        out
+    }
+    /// Whether there is material at a point.
+    fn filled(&self, at: Vec3) -> bool { self.seen().any(|(_, p)| { let q = self.stands(p).inverse().point(at); let b = p.is().shown.seen.mesh.bounds; !b.is_empty() && q.x >= b.min.x && q.y >= b.min.y && q.z >= b.min.z && q.x <= b.max.x && q.y <= b.max.y && q.z <= b.max.z && p.is().skin.inside(q) }) }
+
+    /// The hole through all parts that lie on each other, from the side that was pointed from down to its end.
+    fn hole(&self, aim: &Aim) -> Vec<Seg> {
+        let all: Vec<Turned> = self.on_axis(&aim.axis).into_iter().filter(|r| r.hollow && r.hi - r.lo > 1e-6).collect();
+        let Some(own) = all.iter().find(|r| r.piece == aim.piece && r.face == aim.face) else { return vec![] };
+        // up to where nothing lies on it any more
+        let mut top = own.hi;
+        while let Some(r) = all.iter().find(|r| r.hi > top + TOUCH && r.lo <= top + TOUCH) { top = r.hi; }
+        let mut cuts: Vec<f64> = all.iter().flat_map(|r| [r.lo, r.hi]).filter(|h| *h <= top + 1e-9).collect();
+        cuts.sort_by(|a, b| b.total_cmp(a));
+        cuts.dedup_by(|a, b| (*a - *b).abs() < 1e-6);
+        let mut out: Vec<Seg> = vec![];
+        for c in cuts.windows(2) {
+            let (hi, lo) = (c[0], c[1]);
+            let mid = (hi + lo) / 2.0;
+            let at = |r: &Turned| { let k = ((mid - r.lo) / (r.hi - r.lo)).clamp(0.0, 1.0); r.dlo + (r.dhi - r.dlo) * k };
+            let Some(r) = all.iter().filter(|r| r.lo < mid && r.hi > mid).min_by(|a, b| at(a).total_cmp(&at(b))) else {
+                // a gap between two parts is no end, as long as it is empty
+                if self.filled(aim.axis.o + aim.axis.z * mid) { break; }
+                continue;
+            };
+            match out.last_mut() { Some(s) if s.of.piece == r.piece && s.of.face == r.face && (s.lo - hi).abs() < 1e-6 => s.lo = lo, _ => out.push(Seg { hi, lo, d: at(r), of: *r }) }
+        }
+        out
+    }
+    /// Where what was pointed at has company of its own kind: other holes of the same width that begin at the same height in the same component.
+    pub fn holes_like(&self, aim: &Aim) -> Vec<Aim> {
+        let of = |piece: usize, face: usize| -> Option<(f64, f64, f64, Vec3, Vec3)> {
+            let p = self.pieces.get(piece)?;
+            let Sits::Cylinder { o, axis, r } = p.is().shown.seen.faces.get(face)?.sits else { return None };
+            let l = places(p.is(), What::Face(face));
+            let ([_, a, b], t) = (&l[..], self.stands(p)) else { return None };
+            let (a, b, z) = (t.point(a.at), t.point(b.at), aim.axis.z);
+            (t.vector(axis).cross(z).norm() < 2e-4).then(|| { let (h, k) = (a.dot(z), b.dot(z)); (r, h.max(k), h.min(k), t.point(o), z) })
+        };
+        let Some(own) = of(aim.piece, aim.face) else { return vec![] };
+        let comp = self.pieces[aim.piece].comp;
+        let mut out: Vec<Aim> = vec![];
+        for (piece, p) in self.seen().filter(|(_, p)| p.comp == comp) {
+            for (face, s) in p.is().shown.seen.faces.iter().enumerate() {
+                if !s.hollow { continue; }
+                let Some(q) = of(piece, face) else { continue };
+                if (q.0 - own.0).abs() > 1e-3 || (q.1 - own.1).abs() > 1e-3 || (q.2 - own.2).abs() > 1e-3 { continue; }
+                let far = |a: Vec3, b: Vec3| { let d = a - b; (d - own.4 * d.dot(own.4)).norm() };
+                if far(q.3, own.3) < 0.01 || out.iter().any(|o| far(o.axis.o, q.3) < 0.01) { continue; }
+                out.push(Aim { piece, face, axis: Axis { o: q.3, z: own.4 } });
+            }
+        }
+        out
+    }
+
+    /// The first round wall of a hole that was pointed at, in the same component.
+    pub fn wall_of(&self, aim: &Aim) -> Option<(usize, usize)> { let c = self.pieces.get(aim.piece)?.comp; if self.pieces[aim.piece].is().shown.seen.faces.get(aim.face).is_some_and(|s| matches!(s.sits, Sits::Cylinder { .. })) { return Some((aim.piece, aim.face)); } self.hole(aim).iter().find(|s| !s.of.cone && s.of.comp == c).map(|s| (s.of.piece, s.of.face)) }
+    /// Where a hole opens towards whoever looks.
+    pub fn mouth(&self, aim: &Aim) -> Option<Vec3> { let p = self.pieces.get(aim.piece)?; let t = self.stands(p); places(p.is(), What::Face(aim.face)).iter().skip(1).map(|q| t.point(q.at)).max_by(|a, b| a.dot(aim.axis.z).total_cmp(&b.dot(aim.axis.z))) }
+
+    /// What goes into a hole or onto a shaft, or why nothing does.
+    pub fn fit(&self, aim: &Aim, c: &Choice) -> Result<Plan, String> {
+        let f = c.norm.family().ok_or("There is no such part")?;
+        let site = Site { a: self, aim: *aim, rounds: self.on_axis(&aim.axis), segs: self.hole(aim) };
+        if !c.auto { return site.place(f, &c.norm.size, c); }
+        // the size that comes nearest. What is wrong with that one is said, not with the others.
+        let mut best: Option<(f64, Result<Plan, String>)> = None;
+        for s in f.sizes() {
+            let Some(off) = f.make(s).and_then(|m| site.off(&m)) else { continue };
+            if best.as_ref().is_none_or(|b| off < b.0 - 1e-9) { best = Some((off, site.place(f, s, c))); }
+        }
+        best.map_or_else(|| Err(site.none(f)), |b| b.1)
+    }
+}
+
+/// A place that is looked at.
+struct Site<'a> { a: &'a Asm, aim: Aim, rounds: Vec<Turned>, segs: Vec<Seg> }
+/// Where a shank goes after its head: where a thread takes it, and where the hole ends.
+struct Way { grips: Option<(f64, f64, Vec<CompId>)>, end: f64, blind: bool, /** Where a nut would sit. */ foot: Option<(End, f64, f64)>, last: Option<Seg> }
+
+/// How wide a head or a nut is that has to lie on something.
+fn rests(m: &Make) -> Option<f64> { Some(match *m { Make::Cap { q, .. } => q.head.0, Make::Button { w, .. } => w, Make::Hex { s, .. } | Make::Nut { s, .. } | Make::Lock { s, .. } | Make::Square { s, .. } | Make::Spacer { s, .. } => s, Make::Washer { w, .. } => w, _ => return None }) }
+/// The holes a screw goes through, tight and usual, and the one for its thread.
+fn holes(q: &Screw) -> [f64; 3] { [family("iso7089").and_then(|f| f.make(q.name)).map_or(q.clear, |m| if let Make::Washer { d, .. } = m { d } else { q.clear }), q.clear, q.tap] }
+fn near(d: f64, l: &[f64]) -> f64 { l.iter().map(|w| (w - d).abs()).fold(f64::INFINITY, f64::min) }
+/// So far a hole may be from what a size wants.
+fn slack(d: f64) -> f64 { 0.05 * d + 0.12 }
+
+impl Site<'_> {
+    fn none(&self, f: &Family) -> String {
+        let d = self.own().map_or(0.0, |r| r.dlo.min(r.dhi));
+        let what = if self.own().is_some_and(|r| r.hollow) { "a hole" } else { "a shaft" };
+        match f.make(f.usual) {
+            Some(Make::Ring { inner, .. }) => match self.own() { Some(r) if r.hollow == inner => "There is no ring for this. It needs a groove, so point at the floor of one.".into(), _ => format!("This ring sits in {}", if inner { "a bore. The other one is for shafts." } else { "the groove of a shaft. The other one is for bores." }) },
+            Some(Make::Ball { .. } | Make::Linear { .. }) => format!("No bearing of the list fits {what} of ⌀{}", crate::kit::fmt(d, 2)),
+            _ if !self.own().is_some_and(|r| r.hollow) => "Point at a hole".into(),
+            _ => format!("No size fits a hole of ⌀{}", crate::kit::fmt(d, 2)),
+        }
+    }
+    fn own(&self) -> Option<&Turned> { self.rounds.iter().find(|r| r.piece == self.aim.piece && r.face == self.aim.face) }
+    /// The first stretch that is narrower than this: what is so wide lies on it.
+    fn floor(&self, w: f64) -> Option<usize> { self.segs.iter().position(|s| (if s.of.cone { s.of.dlo.min(s.of.dhi) } else { s.d }) < w - 1e-6) }
+    /// The stretch a screw is measured by: the first one after its head that is no cone.
+    fn neck(&self, from: usize) -> Option<&Seg> { self.segs[from..].iter().find(|s| !s.of.cone) }
+
+    /// How far a size is from what is there. None if it does not go in at all.
+    fn off(&self, m: &Make) -> Option<f64> {
+        let round = |want: f64, hollow: bool| self.own().filter(|r| r.hollow == hollow && !r.cone).map(|r| (r.dhi - want).abs()).filter(|o| *o <= 0.02 + 0.004 * want);
+        match *m {
+            Make::Ball { d, w, .. } | Make::Linear { d, w, .. } => {
+                let wide = match *m { Make::Ball { b, .. } => b, Make::Linear { l, .. } => l, _ => 0.0 };
+                let r = self.own()?;
+                // of all that are so wide, the one that is as thick as its place is deep
+                Some(round(w, true).or_else(|| round(d, false))? + 1e-3 * (r.hi - r.lo - wide).abs().min(100.0) + if r.hi - r.lo < wide - 0.1 { 1e-3 } else { 0.0 })
+            }
+            Make::Ring { inner, g, .. } => round(g, inner),
+            Make::Pin { d, .. } => { let s = self.neck(0)?; Some((s.d - d).abs()).filter(|o| *o <= 0.04 * d + 0.03) }
+            Make::Insert { q, .. } => { let s = self.neck(0)?; Some((s.d - q.insert?.0).abs()).filter(|o| *o <= 0.12 * q.d).map(|o| o + 1e-3 / q.d) }
+            _ => {
+                let (q, _) = m.thread().or_else(|| match *m { Make::Washer { w, .. } => app_doc::tables::SCREWS.iter().find(|s| (s.washer.0 - w).abs() < 1e-6 || family("iso7093").and_then(|f| f.make(s.name)) == Some(*m)).map(|s| (s, true)), _ => None })?;
+                let from = match *m { Make::Sunk { sharp, .. } => self.floor(sharp)?, _ => rests(m).map_or(Some(0), |w| self.floor(w))? };
+                let s = self.neck(from)?;
+                let own = near(s.d, &holes(q)).min((s.d - q.d).abs() + 0.02);
+                // a hole that ends and is as wide as the brass for this thread is made for that
+                let brass = !matches!(m, Make::Set { .. } | Make::Rod { .. }) && m.thread().is_some_and(|t| !t.1) && q.insert.is_some_and(|i| (i.0 - s.d).abs() < 0.02) && self.way(from, self.segs[from].hi, q, 0.0).blind;
+                // M2.5 and M3 share a hole: the larger one is what people have
+                if brass { return Some(1e-3 / q.d); }
+                if own > slack(q.d) { return None; }
+                // a thread further down tells two sizes apart that both go through
+                let further: f64 = self.segs[from..].iter().filter(|k| !k.of.cone && k.d < q.d * 0.97 && k.d > q.d * 0.6).map(|k| (k.d - q.tap).abs()).fold(0.0, f64::max);
+                Some(own + further)
+            }
+        }
+    }
+
+    fn way(&self, from: usize, t0: f64, q: &Screw, nut: f64) -> Way {
+        let mut w = Way { grips: None, end: t0, blind: false, foot: None, last: None };
+        let mut closed = false;
+        let mut to = t0;
+        for s in &self.segs[from..] {
+            if s.of.cone { if s.of.dlo.min(s.of.dhi) < 0.5 * q.d { closed = true; break; } to = s.lo; continue; }
+            if s.d < 0.88 * q.tap { closed = true; break; }
+            if s.d < 0.97 * q.d { match &mut w.grips { Some(g) if (g.1 - s.hi).abs() < TOUCH => { g.1 = s.lo; g.2.push(s.of.comp); } Some(_) => {} None => w.grips = Some((s.hi, s.lo, vec![s.of.comp])) } }
+            to = s.lo;
+            w.last = Some(*s);
+            if s.d < nut { w.foot = Some((s.of.down(), s.lo, s.of.lo)); }
+        }
+        w.end = to;
+        w.blind = closed || self.a.filled(self.aim.axis.o + self.aim.axis.z * (to - 0.35 * q.d - 0.02)) || self.a.filled(self.aim.axis.o + self.aim.axis.z * (to - 0.03));
+        w
+    }
+    /// Something is in the hole already.
+    fn taken(&self, from: f64, to: f64) -> Option<String> { self.rounds.iter().find(|r| !r.hollow && r.hi.min(from) - r.lo.max(to) > 0.3).map(|r| format!("{} is in this hole already", self.a.name(self.a.top(r.comp)))) }
+
+    fn place(&self, f: &'static Family, size: &str, c: &Choice) -> Result<Plan, String> {
+        let m = f.make(size).ok_or("There is no such size")?;
+        let own = *self.own().ok_or("Point at a hole")?;
+        let norm = |f: &Family, size: &str, len: f64| Norm { of: f.id.into(), size: size.into(), len: Num::from(len), real: c.norm.real && f.winds(), open: c.norm.open && f.is_ball(), ..Norm::default() };
+        let off = self.off(&m);
+        let one = |n: Norm, end: End, lift: f64, len: f64, meant: Vec<(usize, In)>| { let say = n.short(Some(len)); Ok(Plan { items: vec![Item { norm: n, end, lift }], meant, say, off: off.unwrap_or(0.0) }) };
+        match m {
+            Make::Ball { b: wide, .. } | Make::Linear { l: wide, .. } => {
+                if off.is_none() { return Err(self.none(f)); }
+                // against a shoulder where there is one, and otherwise flush with the end
+                let side = self.aim.axis.z.any_perp().unwrap_or(Vec3::X) * (own.dlo / 2.0 + if own.hollow { -0.3 } else { 0.3 });
+                let wall = self.a.filled(self.aim.axis.o + side + self.aim.axis.z * (own.lo - 0.05));
+                let t = if wall { own.lo } else { own.hi - wide };
+                one(norm(f, size, c.len), own.up(), t - own.hi, c.len, vec![])
+            }
+            Make::Ring { h, .. } => { if off.is_none() { return Err(self.none(f)); } one(norm(f, size, c.len), own.up(), (own.lo + own.hi - h) / 2.0 - own.hi, c.len, vec![]) }
+            Make::Pin { d, .. } => {
+                let i = self.segs.iter().position(|s| !s.of.cone).ok_or_else(|| self.none(f))?;
+                let s = self.segs[i];
+                if s.d < d - 0.05 { return Err(format!("A pin of ⌀{size} does not go into ⌀{}", crate::kit::fmt(s.d, 2))); }
+                let end = self.segs[i..].iter().take_while(|k| !k.of.cone && (k.d - s.d).abs() < 0.05).last().map_or(s.lo, |k| k.lo);
+                if let Some(t) = self.taken(s.hi, end) { return Err(t); }
+                let len = if c.auto { let l = f.lengths(size); l.iter().rev().find(|l| **l <= s.hi - end + 1e-6).or(l.first()).copied().unwrap_or(c.len) } else { c.len };
+                one(norm(f, size, len), s.of.up(), s.hi - s.of.hi, len, vec![])
+            }
+            Make::Insert { .. } => {
+                let s = *self.neck(0).ok_or_else(|| self.none(f))?;
+                if let Some(t) = self.taken(s.hi, s.lo) { return Err(t); }
+                one(norm(f, size, c.len), s.of.up(), s.hi - s.of.hi, c.len, vec![(0, In::Comp(s.of.comp))])
+            }
+            Make::Washer { .. } | Make::Nut { .. } | Make::Lock { .. } | Make::Square { .. } | Make::Spacer { .. } => {
+                let s = self.floor(rests(&m).unwrap_or(0.0)).map(|i| self.segs[i]).ok_or_else(|| self.none(f))?;
+                // around a screw that sticks out of its hole it goes onto that
+                let meant = self.rounds.iter().filter(|r| !r.hollow && r.hi > s.hi + 0.1 && r.lo < s.hi).map(|r| (0, In::Comp(r.comp))).collect();
+                let len = if c.auto && f.long() == Long::Steps { f.usual_length(size) } else { c.len };
+                one(norm(f, size, len), s.of.up(), s.hi - s.of.hi, len, if m.thread().is_some() { meant } else { vec![] })
+            }
+            _ => self.screw(f, size, &m, c, off.unwrap_or(0.0), &norm),
+        }
+    }
+
+    fn screw(&self, f: &'static Family, size: &str, m: &Make, c: &Choice, off: f64, norm: &dyn Fn(&Family, &str, f64) -> Norm) -> Result<Plan, String> {
+        let Some((q, false)) = m.thread() else { return Err(format!("{} does not go into a hole. Put it in, then join it.", f.name)) };
+        let mm = |v: f64| crate::kit::fmt(v, 2);
+        let set = matches!(m, Make::Set { .. } | Make::Rod { .. });
+        let from = match *m { Make::Sunk { sharp, .. } => self.floor(sharp), _ => rests(m).map_or(Some(0), |w| self.floor(w)) }.ok_or_else(|| format!("The head of an {size} falls through this hole"))?;
+        let neck = *self.neck(from).ok_or_else(|| self.none(f))?;
+        if neck.d < 0.88 * q.tap { return Err(format!("An {size} does not go into a hole of ⌀{}", mm(neck.d))); }
+        if off == 0.0 && c.auto && self.off(m).is_none() { return Err(self.none(f)); }
+        // a washer lies on something flat, not in a cone
+        let washer = family("iso7089").filter(|_| c.washer && !set && !matches!(m, Make::Sunk { .. })).and_then(|f| Some((f, f.make(size)?))).and_then(|(f, w)| if let Make::Washer { h, .. } = w { Some((f, h)) } else { None });
+        let seat = match *m { Make::Sunk { sharp, .. } => neck.hi + (sharp - neck.d) / 2.0, _ => self.segs[from].hi };
+        let base = if matches!(m, Make::Sunk { .. }) { neck } else { self.segs[from] };
+        let thick = washer.map_or(0.0, |w| w.1);
+        let t0 = seat + thick;
+        let nut = c.nut.filter(|_| !set).and_then(family).and_then(|f| Some((f, f.make(size)?))).or_else(|| c.nut.filter(|_| !set).and_then(|_| { let f = family("iso4032")?; Some((f, f.make(size)?)) }));
+        let (across, high) = nut.map_or((q.nut.0, 0.0), |n| match n.1 { Make::Nut { s, h, .. } | Make::Lock { s, h, .. } | Make::Square { s, h, .. } => (s, h), _ => (q.nut.0, q.nut.1) });
+        let w = self.way(from, seat, q, across);
+        if let Some(t) = self.taken(seat, w.end) { return Err(t); }
+        // where a hole is made for a brass insert, that comes along
+        let brass = w.last.filter(|s| w.blind && w.grips.is_none() && !set && q.insert.is_some_and(|i| (i.0 - s.d).abs() < 0.12)).and_then(|s| { let g = family("insert")?; if let Make::Insert { h, .. } = g.make(size)? { (s.hi - s.lo >= h).then_some((g, h, s)) } else { None } });
+        let grips = w.grips.clone().or_else(|| brass.map(|b| (b.2.hi, b.2.hi - b.1, vec![])));
+        let through = grips.is_none() && !w.blind;
+        let nut = nut.filter(|_| through).zip(w.foot);
+        let need = match (&grips, &nut) {
+            (Some(g), _) => { let room = g.0 - g.1; t0 - g.0 + if room <= 1.5 * q.d && !w.blind { room + 2.0 * q.pitch } else { room.min(1.5 * q.d) } }
+            (None, Some((_, n))) => t0 - n.1 + thick + high + 2.0 * q.pitch,
+            (None, None) => if w.blind { t0 - w.end } else { t0 - w.end + q.d },
+        };
+        let most = if w.blind { t0 - w.end } else { f64::INFINITY };
+        let len = match f.long() {
+            _ if !c.auto => c.len,
+            Long::Steps if set => { let l = f.lengths(size); let room = grips.as_ref().map_or(t0 - w.end, |g| t0 - g.1); l.iter().rev().find(|l| **l <= room.min(2.0 * q.d.max(3.0)) + 1e-6).or(l.first()).copied().unwrap_or(c.len) }
+            Long::Steps => match f.length_from(size, need) {
+                Some(l) if l <= most + 1e-6 => l,
+                _ => { let least = if grips.is_some() { need - 0.6 * q.d } else { 0.0 }; f.lengths(size).into_iter().rev().find(|l| *l <= most + 1e-6 && *l >= least - 1e-6).ok_or_else(|| if w.blind { format!("This hole is too short for an {size}. It ends after {} mm.", mm(most)) } else { format!("No {size} is long enough. It would need {} mm.", mm(need)) })? }
+            },
+            _ => (t0 - w.end + 4.0 * q.d).round(),
+        };
+        let lift = |t: f64, s: &Seg| t - s.of.hi;
+        let t0 = if matches!(m, Make::Rod { .. }) { t0 + ((len - (t0 - w.end)) / 2.0).max(0.0) } else { t0 };
+        let mut p = Plan { items: vec![Item { norm: norm(f, size, len), end: base.of.up(), lift: lift(t0, &base) }], meant: vec![], say: norm(f, size, len).short(Some(len)), off };
+        if let Some(g) = &w.grips { for comp in &g.2 { if !p.meant.contains(&(0, In::Comp(*comp))) { p.meant.push((0, In::Comp(*comp))); } } }
+        let mut with = vec![];
+        if let Some((f, _)) = washer { p.items.push(Item { norm: norm(f, size, 0.0), end: base.of.up(), lift: lift(seat, &base) }); with.push(if nut.is_some() { "washers" } else { "washer" }.to_string()); }
+        if let Some(((g, _), (end, t, lo))) = nut {
+            if let Some((f, _)) = washer { p.items.push(Item { norm: norm(f, size, 0.0), end, lift: lo - t }); }
+            p.meant.push((0, In::Item(p.items.len())));
+            p.items.push(Item { norm: norm(g, size, 0.0), end, lift: lo - t + thick });
+            with.push(g.name.to_lowercase());
+        }
+        if let Some((g, _, s)) = brass { p.meant.extend([(0, In::Item(p.items.len())), (p.items.len(), In::Comp(s.of.comp))]); p.items.push(Item { norm: norm(g, size, 0.0), end: s.of.up(), lift: s.hi - s.of.hi }); with.push("melt-in insert".into()); }
+        if !with.is_empty() { p.say += &format!(", with {}", with.join(" and ")); }
+        Ok(p)
+    }
+}
+
+/// Whether a click with this family looks for a hole or a shaft.
+pub fn seeks(f: &Family) -> bool { !matches!(f.make(f.usual), None | Some(Make::Key { .. } | Make::Slots { .. } | Make::Box { .. } | Make::Round { .. } | Make::Flat { .. } | Make::Angle { .. } | Make::Beam { .. })) }
+/// The size of a family that goes with a hole of this width, for a part that stands alone.
+pub fn size_for(f: &Family, d: f64) -> Option<&'static str> {
+    let off = |m: Make| match m {
+        Make::Ball { w, .. } | Make::Linear { w, .. } => Some((w - d).abs()).filter(|o| *o < 0.1), Make::Ring { inner: true, g, .. } => Some((g - d).abs()).filter(|o| *o < 0.1), Make::Pin { d: w, .. } => Some((w - d).abs()).filter(|o| *o < 0.1),
+        Make::Insert { q, .. } => Some((q.insert?.0 - d).abs()).filter(|o| *o < 0.12 * q.d),
+        m => { let (q, _) = m.thread()?; Some(near(d, &holes(q)).min((d - q.d).abs() + 0.02)).filter(|o| *o <= slack(q.d)) }
+    };
+    f.sizes().into_iter().filter_map(|s| Some((s, off(f.make(s)?)?))).min_by(|a, b| a.1.total_cmp(&b.1)).map(|x| x.0)
+}
+
+/// The cylinders that show where it would be: from, to, how wide, along the way out of the end it is held at.
+pub fn ghost(n: &Norm) -> Vec<(f64, f64, f64)> {
+    let l = n.len.0.parse().unwrap_or(0.0);
+    let Some(m) = n.make() else { return vec![] };
+    match m {
+        Make::Cap { q, .. } => vec![(0.0, q.head.1, q.head.0), (-l, 0.0, q.d)], Make::Button { q, w, k, .. } => vec![(0.0, k, w), (-l, 0.0, q.d)], Make::Hex { q, s, k } => vec![(0.0, k, s), (-l, 0.0, q.d)],
+        Make::Sunk { q, w, .. } => vec![(-(w - q.d) / 2.0, 0.0, w), (-l, -(w - q.d) / 2.0, q.d)], Make::Set { q, .. } | Make::Rod { q } => vec![(-l, 0.0, q.d)], Make::Pin { d, .. } => vec![(-l, 0.0, d)],
+        Make::Nut { s, h, .. } | Make::Lock { s, h, .. } | Make::Square { s, h, .. } => vec![(0.0, h, s)], Make::Insert { w, h, .. } => vec![(-h, 0.0, w)], Make::Spacer { s, .. } => vec![(0.0, l, s)], Make::Washer { w, h, .. } => vec![(0.0, h, w)],
+        Make::Ring { g, h, .. } => vec![(0.0, h, g)], Make::Ball { d, w, b } => vec![(0.0, b, w), (0.0, b, d)], Make::Linear { d, w, l } => vec![(0.0, l, w), (0.0, l, d)],
+        _ => vec![],
+    }
+}
+
+impl Work {
+    /// The hole or the shaft that somebody points at. Near a hole in a flat face is enough.
+    pub fn aim(&self, p: Pt) -> Option<Aim> {
+        let a = self.asm.as_ref()?;
+        let ((x, y), eye) = (self.local(p), self.eye());
+        let r: Ray = eye.ray(x, y);
+        let round = |piece: usize, i: usize| { let s = a.pieces.get(piece)?.is().shown.seen.faces.get(i)?; matches!(s.sits, Sits::Cylinder { .. } | Sits::Cone { .. }).then_some((piece, i, s.hollow)) };
+        // the round face beside an edge, a hole before a shaft
+        let beside = |piece: usize, e: usize| { let f = a.pieces.get(piece)?.is(); let l = f.shown.solid.body.edges().ok()?; let e = l.get(e)?; if !matches!(e.kind, EdgeKind::Circle { .. }) { return None; } let mut l: Vec<_> = e.faces.iter().filter_map(|i| round(piece, *i)).collect(); l.sort_by_key(|s| !s.2); l.first().copied() };
+        let hit = self.scene.edge(&eye, x, y, 8.0, false).and_then(|e| beside(e.item, e.edge)).or_else(|| {
+            let h = self.scene.face(&eye, x, y)?;
+            if let Some(r) = round(h.item, h.face as usize) { return Some(r); }
+            // on a flat face the nearest hole in it, as far as its own width away
+            let q = a.pieces.get(h.item)?;
+            let t = a.stands(q);
+            let near = q.is().shown.solid.body.edges().ok()?.iter().enumerate().filter(|(_, e)| e.faces.contains(&(h.face as usize))).filter_map(|(i, e)| if let EdgeKind::Circle { center, r, .. } = e.kind { let d = t.point(center).dist(h.p); beside(h.item, i).filter(|b| b.2 && d < r * 2.2 + eye.pixel(h.p) * 12.0).map(|b| (d - r, b)) } else { None }).min_by(|a, b| a.0.total_cmp(&b.0));
+            near.map(|n| n.1)
+        })?;
+        let q = &a.pieces[hit.0];
+        let (o, axis) = match q.is().shown.seen.faces[hit.1].sits { Sits::Cylinder { o, axis, .. } => (o, axis), Sits::Cone { tip, axis, .. } => (tip, axis), _ => return None };
+        let t = a.stands(q);
+        let z = t.vector(axis).normalized()?;
+        Some(Aim { piece: hit.0, face: hit.1, axis: Axis { o: t.point(o), z: if z.dot(r.d) > 0.0 { -z } else { z } } })
+    }
+}

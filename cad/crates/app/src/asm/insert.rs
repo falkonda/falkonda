@@ -5,6 +5,7 @@ use crate::kit::*;
 use app_doc::app_joint::{CompId, Place};
 use app_doc::assembly::{Assembly, Comp, Of, holds};
 use app_doc::Part;
+use app_doc::file::What;
 use app_ui::el::{Side, To, key};
 
 impl App {
@@ -28,11 +29,25 @@ impl App {
         let Some(here) = self.here else { return vec![] };
         let nested = self.works.iter().any(|w| w.id != here && w.asm.is_some());
         let all = if nested { self.project().items } else { vec![] };
-        self.works.iter().filter(|w| w.id != here && !(w.asm.is_some() && holds(&all, w.id, here))).map(|w| (w.id, w.part.name.clone(), w.asm.is_some())).collect()
+        self.works.iter().filter(|w| w.id != here && !w.spare && !(w.asm.is_some() && holds(&all, w.id, here))).map(|w| (w.id, w.part.name.clone(), w.asm.is_some())).collect()
+    }
+    /// A whole project goes into the open assembly. Its parts and assemblies become some of this project, with numbers of their own.
+    pub fn arrive_in(&mut self, q: app_doc::file::Project) {
+        let (mut new, mut docs, mut loose) = (std::collections::BTreeMap::new(), vec![], vec![]);
+        for i in q.items { match i.what { What::Part(p) => { let id = self.add_work(p); new.insert(i.id, id); loose.push(id); } What::Assembly(d) => docs.push((i.id, d)) } }
+        // the numbers come first, because an assembly may show another one
+        let made: Vec<(u32, Assembly)> = docs.into_iter().map(|(old, d)| { let id = self.add_assembly(Assembly::new(&d.name)); new.insert(old, id); (id, d) }).collect();
+        let mut shown = std::collections::BTreeSet::new();
+        for (id, mut d) in made.clone() {
+            for c in d.comps.values_mut() { if let Of::Part(n) | Of::Assembly(n) = &mut c.of && let Some(to) = new.get(n) { *n = *to; shown.insert(*to); } }
+            if let Some(w) = self.works.iter_mut().find(|w| w.id == id) { w.part.pic = d.pic.clone(); w.asm = Some(Box::new(Asm::opened(d))); }
+        }
+        // what others show is there already
+        for id in if made.is_empty() { loose } else { made.iter().map(|m| m.0).filter(|id| !shown.contains(id)).collect() } { self.insert(id); }
     }
     /// Puts a part of the project in, beside what is there already.
     pub fn insert(&mut self, id: u32) {
-        let Some((name, asm)) = self.works.iter().find(|w| w.id == id).map(|w| (w.part.name.clone(), w.asm.is_some())) else { return };
+        let Some((name, asm)) = self.works.iter().find(|w| w.id == id).map(|w| (w.part.is_norm().map_or_else(|| w.part.name.clone(), |(_, n)| n.short(n.len.0.parse().ok())), w.asm.is_some())) else { return };
         let of = if asm { Of::Assembly(id) } else { Of::Part(id) };
         let first = self.asm().is_some_and(|a| a.doc.mech.components().is_empty());
         let Some(c) = self.asm_edit(|d| Ok(d.insert(&name, Comp { of, ..Comp::default() }, Place::HOME))) else { return };
@@ -75,6 +90,7 @@ impl App {
         let list = self.can_insert();
         let mut l: Vec<Entry> = list.into_iter().map(|(id, name, _)| entry(Some(self.sign_of(id)), name, act(move |a| a.insert(id)))).collect();
         if !l.is_empty() { l.push(divider()); }
+        l.push(entry(Some("norm"), "A standard part", act(|a| a.open_norms())).hint("Screws, bearings, profiles"));
         l.push(entry(Some("plus"), "A new part", act(|a| a.insert_new())).hint("Made for this assembly"));
         for (name, p) in self.case_boards() { l.push(entry(Some("board"), name, act(move |a| a.bring_circuit(p.clone()))).hint("The board of the case")); }
         l.push(entry(Some("board"), "A circuit board", act(|a| a.ask_board(|a, p| a.bring_circuit(p)))).hint("KiCad, with all its parts"));

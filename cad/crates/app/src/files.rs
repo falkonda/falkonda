@@ -4,6 +4,7 @@ use crate::app::{App, Ask, Sheet};
 use crate::kit::*;
 use crate::set::Homes;
 use app_doc::file::{Item, Project, What, replace};
+use app_doc::stepfile::Said;
 use app_doc::steps::{Does, File};
 use app_doc::Part;
 use std::path::{Path, PathBuf};
@@ -19,6 +20,10 @@ const REST: f64 = 1200.0;
 /// How many versions of one file are kept.
 const VERSIONS: usize = 30;
 
+/// What a large file says of its faces, until it is known whether the kernel found as many.
+pub struct Hues { work: u32, step: u32, data: Arc<String>, said: Vec<Said> }
+fn fits(said: &[Said], have: &[usize]) -> bool { said.iter().map(|s| s.count).eq(have.iter().copied()) }
+
 #[derive(Default)]
 pub struct Kept {
     /// The newest number a part got.
@@ -31,9 +36,13 @@ pub struct Kept {
     pub failed: Option<String>,
     /// The state from before this session has been put aside.
     copied: bool,
+    /// These are only the shapes of a file of another program. Its steps are still worked out, see `foreign.rs`.
+    pub glance: Option<u64>,
 }
 impl Kept {
     pub fn touch(&mut self, clock: f64) { self.at = Some(clock + REST); }
+    /// Whether nobody has changed or saved it since it was opened.
+    pub fn fresh(&self) -> bool { self.at.is_none() && self.path.is_none() && !self.busy }
     pub fn due(&self, now: f64) -> bool { !self.busy && self.at.is_some_and(|t| t <= now) }
 }
 
@@ -79,7 +88,7 @@ impl Homes {
 impl App {
     /// All parts as they are now, without what a tool that is still open has done.
     pub fn project(&self) -> Project {
-        let items = self.works.iter().map(|w| Item { id: w.id, what: match &w.asm { Some(a) => { let mut d = a.kept(); d.name.clone_from(&w.part.name); d.pic.clone_from(&w.part.pic); What::Assembly(d) } None => What::Part(if w.holds() { w.past.before().map_or_else(|| w.part.clone(), |s| s.part.clone()) } else { w.part.clone() }) } }).collect();
+        let items = self.works.iter().filter(|w| !self.spare(w)).map(|w| Item { id: w.id, what: match &w.asm { Some(a) => { let mut d = a.kept(); d.name.clone_from(&w.part.name); d.pic.clone_from(&w.part.pic); What::Assembly(d) } None => What::Part(if w.holds() { w.past.before().map_or_else(|| w.part.clone(), |s| s.part.clone()) } else { w.part.clone() }) } }).collect();
         Project { name: self.file.name.clone(), items, last: self.file.last }
     }
 
@@ -155,12 +164,17 @@ impl App {
         self.go(None);
         self.works.clear();
         self.tabs.clear();
+        // the numbers of its parts begin anew, so no shape of the project before may stay
+        self.shapes = Default::default();
         let name = path.as_ref().map_or_else(|| q.name.clone(), |p| stem(p));
         // a file that was renamed takes its only part along, when both had the same name
         let along = q.items.len() == 1 && q.name != name;
         self.file = Kept { last: q.last, name: name.clone(), path: path.clone(), ..Kept::default() };
         for i in q.items { let (mut p, asm) = match i.what { What::Part(p) => (p, None), What::Assembly(d) => (Part { pic: d.pic.clone(), ..Part::new(&d.name) }, Some(d)) }; if along && p.name == q.name { p.name.clone_from(&name); } let mut w = crate::work::Work::new(i.id, p); if let Some(d) = asm { w.asm = Some(Box::new(crate::asm::Asm::opened(d))); w.planes.clear(); } w.dress(self.t); self.works.push(w); }
         if let Some(p) = path { self.remember(&p); }
+        // screws that an assembly brought along stay out of the lists, as before
+        let used: Vec<u32> = self.works.iter().filter_map(|w| w.asm.as_ref()).flat_map(|a| a.doc.uses()).collect();
+        for w in &mut self.works { w.spare = w.asm.is_none() && used.contains(&w.id) && w.part.is_norm().is_some() && w.part.own_norm_name().as_deref() == Some(&w.part.name); }
         // what is put together shows the whole, so the largest assembly that stands in no other one opens first
         let held = |id: u32| self.works.iter().filter_map(|w| w.asm.as_ref()).any(|a| a.doc.comps.values().any(|c| c.of == app_doc::assembly::Of::Assembly(id)));
         let whole = self.works.iter().filter(|w| w.asm.as_ref().is_some_and(|a| !a.doc.comps.is_empty()) && !held(w.id)).max_by_key(|w| w.asm.as_ref().map_or(0, |a| a.doc.comps.len())).map(|w| w.id);
@@ -172,22 +186,71 @@ impl App {
     pub fn bring(&mut self, p: PathBuf) {
         let name = p.file_name().map_or(String::new(), |s| s.to_string_lossy().into_owned());
         let hold = self.long(format!("Reading {name}"));
-        self.worker.later(move |_| {
-            let r = std::fs::read(&p).map_err(|e| e.to_string()).map(|b| String::from_utf8(b).unwrap_or_else(|e| e.into_bytes().iter().map(|c| *c as char).collect()));
-            let said = r.as_ref().map_or(vec![], |t| app_doc::stepfile::solids(t));
+        self.worker.later(move |engine| {
+            let r = std::fs::read(&p).map_err(|e| e.to_string()).map(|b| Arc::new(String::from_utf8(b).unwrap_or_else(|e| e.into_bytes().iter().map(|c| *c as char).collect())));
+            // what the parts of a large file are called and their colours are looked for while it is already being read
+            let large = r.as_ref().is_ok_and(|t| t.len() > 8 << 20);
+            let mut said = r.as_ref().ok().filter(|_| !large).map_or(vec![], |t| app_doc::stepfile::solids(t));
+            // colours of faces only stay if the kernel has as many faces as the file, or they would land on wrong ones
+            if let Ok(t) = &r && said.iter().any(|s| !s.faces.is_empty()) {
+                let mut q = Part::default();
+                let step = q.add(Does::File(File { name: String::new(), data: t.clone() }));
+                engine.build(&q, &app_engine::Order::default());
+                if !engine.faces_in(step, t).is_some_and(|have| fits(&said, &have)) { for s in &mut said { s.faces.clear(); } }
+            }
             move |a: &mut App| match r {
                 Ok(t) => {
                     drop(hold);
                     // opened in an assembly it becomes a part of the project that stands in it
                     let into = a.asm().and(a.here);
-                    let does = Does::File(File { name: name.clone(), data: Arc::new(t) });
+                    let data = t;
+                    let does = Does::File(File { name: name.clone(), data: data.clone() });
                     if a.work().is_none_or(|w| !w.part.steps.is_empty() || w.asm.is_some()) { a.new_part(); let n = stem(Path::new(&name)); if let Some(w) = a.work_mut() { w.part.name = n; } }
-                    if a.edit(|p| { let step = p.add(does); p.name_solids(step, &said); Ok(()) }).is_ok() && let Some(w) = a.work_mut() { w.planes.clear(); w.own_view = true; }
+                    let step = a.edit(|p| { let step = p.add(does); p.name_solids(step, &said); Ok(step) });
+                    if let (Ok(step), Some(w)) = (step, a.work_mut()) { w.planes.clear(); w.own_view = true; let id = w.id; if large { a.name_later(id, step, data); } }
                     if let (Some(h), Some(id)) = (into, a.here) { a.go(Some(h)); a.insert(id); }
                 }
                 Err(e) => a.tell(&format!("{name} cannot be read: {e}"), None),
             }
         });
+    }
+
+    /// Finds out what the solids of a large file are called and which colours they have. It belongs to the step that brought them, so it is
+    /// no change of its own and nothing is built again for it.
+    fn name_later(&mut self, work: u32, step: u32, data: Arc<String>) {
+        self.worker.later(move |_| {
+            let mut said = app_doc::stepfile::solids(&data);
+            // the colours of the faces have to wait until it is known how many faces there are
+            let faces = said.clone();
+            for s in &mut said { s.faces.clear(); }
+            move |a: &mut App| {
+                let t = a.t;
+                let Some(w) = a.works.iter_mut().find(|w| w.id == work) else { return };
+                a.hues.push(Hues { work, step, data, said: faces });
+                // whoever took the step back in the meantime gets the names with it when it comes again
+                w.past.each(|s| if s.part.step(step).is_some() { s.part.name_solids(step, &said); });
+                if w.part.step(step).is_some() {
+                    w.part.name_solids(step, &said);
+                    w.dress(t);
+                    w.paint(t, true);
+                    a.file.touch(a.clock);
+                }
+                a.hue();
+            }
+        });
+    }
+    /// Colours the faces of large files that were read in the meantime, and lets assemblies see how the parts look.
+    pub(crate) fn hue(&mut self) {
+        for h in std::mem::take(&mut self.hues) {
+            let Some(have) = self.worker.engine.faces_in(h.step, &h.data) else { if self.works.iter().any(|w| w.id == h.work) { self.hues.push(h); } continue };
+            let t = self.t;
+            let Some(w) = self.works.iter_mut().find(|w| w.id == h.work) else { continue };
+            if h.said.iter().any(|s| !s.faces.is_empty()) && fits(&h.said, &have) {
+                w.past.each(|s| if s.part.step(h.step).is_some() { s.part.color_faces(h.step, &h.said); });
+                if w.part.step(h.step).is_some() { w.part.color_faces(h.step, &h.said); w.dress(t); w.paint(t, true); self.file.touch(self.clock); }
+            }
+            if self.here != Some(h.work) && self.asm().is_some() { if let Some(w) = self.works.iter_mut().find(|w| w.id == h.work) { w.changed(); } self.asm_again(true); }
+        }
     }
 
     pub fn versions(&self) -> Vec<Old> {

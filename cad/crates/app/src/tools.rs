@@ -24,7 +24,7 @@ use std::sync::Arc;
 
 /// Where a tool puts what is clicked.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Hash)]
-pub enum Slot { Shapes, Drawing, Line, Way, Through, Edges, Open, Faces, Rounds, Fixed, What, Dir, Dir2, About, To, With, Bodies, By, From, On, Until, Spots, Write, Second }
+pub enum Slot { Shapes, Drawing, Line, Way, Through, Edges, Open, Faces, Rounds, Fixed, What, Dir, Dir2, About, To, With, Bodies, By, From, On, Until, Spots, Write, Second, Stops }
 
 /// Letters as triangles in space.
 pub type Ink = Arc<Vec<[Vec3; 3]>>;
@@ -53,6 +53,10 @@ pub struct Tool {
     /// The hole or the text in hand, and where the next one would come.
     pub spot: Option<usize>,
     pub ghost: Option<(On, Vec2)>,
+    /// Where a click takes a curve next, in space.
+    pub next: Option<Vec3>,
+    /// The point that was chosen before the press.
+    pub was: Option<usize>,
     /// Lines that show what the pointer lines up with.
     pub guides: Vec<Vec<Vec3>>,
     /// Where a text was taken, seen from its place.
@@ -62,9 +66,9 @@ pub struct Tool {
     pub ghost_ink: Option<Ink>,
 }
 impl Tool {
-    fn new(id: &'static str) -> Self { static TURN: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0); Self { id, turn: TURN.fetch_add(1, std::sync::atomic::Ordering::Relaxed), step: None, edit: false, slot: None, ends: vec![], then: None, shape: Outline::Rect, drawn: None, spot: None, ghost: None, guides: vec![], hand: Vec2::ZERO, ink: None, ghost_ink: None } }
+    fn new(id: &'static str) -> Self { static TURN: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0); Self { id, turn: TURN.fetch_add(1, std::sync::atomic::Ordering::Relaxed), step: None, edit: false, slot: None, ends: vec![], then: None, shape: Outline::Rect, drawn: None, spot: None, ghost: None, next: None, was: None, guides: vec![], hand: Vec2::ZERO, ink: None, ghost_ink: None } }
     /// Drops what hangs at the pointer. True if there was something.
-    pub fn let_go(&mut self) -> bool { let was = self.ghost.is_some() || !self.guides.is_empty(); (self.ghost, self.ghost_ink) = (None, None); self.guides.clear(); was }
+    pub fn let_go(&mut self) -> bool { let was = self.ghost.is_some() || self.next.is_some() || !self.guides.is_empty(); (self.ghost, self.ghost_ink, self.next) = (None, None, None); self.guides.clear(); was }
     /// Whether it can use edges, and those between smooth faces as well.
     pub fn takes_edges(&self) -> (bool, bool) { (matches!(self.id, "round" | "chamfer" | "measure" | "revolve" | "sweep" | "pattern" | "move" | "plane" | "pull" | "section"), self.id == "measure") }
     /// The colour of what the pointer is over.
@@ -98,15 +102,15 @@ pub fn ink_of(t: T, s: Option<Slot>) -> Color { match s { Some(Slot::Line | Slot
 
 /// Settings of a tool that are the same again the next time.
 #[derive(Clone, Debug)]
-pub struct Last { pub r: f64, /** Rounds are smooth ones. */ pub smooth: bool, pub bevel: f64, pub wall: f64, pub hole: Hole, /** Threads are cut for real. */ pub real: bool, /** Whether the last sketch was projected as lines, let in or raised, and how far. */ pub project: Project, /** How the last text was written, with the words that were typed before there is a place for them. */ pub letters: Letters }
-impl Default for Last { fn default() -> Self { Self { r: 1.5, smooth: false, bevel: 1.0, wall: 2.0, hole: Hole::default(), real: false, project: Project::default(), letters: Letters::default() } } }
+pub struct Last { pub r: f64, /** Rounds are smooth ones. */ pub smooth: bool, pub bevel: f64, pub wall: f64, pub hole: Hole, /** Threads are cut for real. */ pub real: bool, /** Whether the last sketch was projected as lines, let in or raised, and how far. */ pub project: Project, /** How the last text was written, with the words that were typed before there is a place for them. */ pub letters: Letters, /** What the sheet of standard parts began with last. */ pub norms: crate::norms::Last }
+impl Default for Last { fn default() -> Self { Self { norms: crate::norms::Last::default(), r: 1.5, smooth: false, bevel: 1.0, wall: 2.0, hole: Hole::default(), real: false, project: Project::default(), letters: Letters::default() } } }
 
 /// The fields of a step that take something from the stage.
 pub fn slots(d: &Does) -> Vec<Slot> {
     use Slot::*;
     let mut v = match d {
-        Does::Extrude(_) => vec![Shapes], Does::Revolve(_) => vec![Shapes, Line], Does::Sweep(_) => vec![Shapes, Way], Does::Loft(_) => vec![Through], Does::Project(_) => vec![Drawing, Faces],
-        Does::Simple(_) | Does::Solid(_) => vec![On], Does::Hole(_) => vec![Spots], Does::Letters(_) => vec![Write],
+        Does::Extrude(_) => vec![Shapes], Does::Revolve(_) => vec![Shapes, Line], Does::Sweep(e) => if e.wire.is_some() { vec![Way] } else { vec![Shapes, Way] }, Does::Curve(c) => if c.how == Bow::Through { vec![Stops, On] } else { vec![On] }, Does::Loft(_) => vec![Through], Does::Project(_) => vec![Drawing, Faces],
+        Does::Simple(_) | Does::Solid(_) | Does::Norm(_) => vec![On], Does::Hole(_) => vec![Spots], Does::Letters(_) => vec![Write],
         Does::Round(_) | Does::Chamfer(_) => vec![Edges], Does::Shell(_) => vec![Open], Does::Draft(_) => vec![Faces, Fixed], Does::Thread(_) => vec![Rounds],
         Does::Pattern(p) => if matches!(p.how, Array::Ring(_)) { vec![What, Dir] } else { vec![What, Dir, Dir2] },
         Does::Mirror(_) => vec![What, About], Does::Combine(_) => vec![To, With], Does::Split(_) => vec![Bodies, By], Does::Move(_) => vec![Bodies, Dir], Does::Plane(_) => vec![From, Dir],
@@ -119,7 +123,7 @@ pub fn slots(d: &Does) -> Vec<Slot> {
 /// Nothing has been picked yet that it could work on.
 pub fn blank(d: &Does) -> bool {
     match d {
-        Does::Extrude(e) => e.of == 0, Does::Revolve(e) => e.of == 0, Does::Sweep(e) => e.of == 0 || e.along == 0 && e.edges.is_empty(), Does::Loft(e) => e.through.len() < 2, Does::Project(e) => e.of == 0,
+        Does::Extrude(e) => e.of == 0, Does::Revolve(e) => e.of == 0, Does::Curve(c) => c.how == Bow::Through && c.stops.len() < 2, Does::Sweep(e) => e.of == 0 && e.wire.is_none() || e.along == 0 && e.edges.is_empty(), Does::Loft(e) => e.through.len() < 2, Does::Project(e) => e.of == 0,
         Does::Hole(h) => h.spots.is_empty(), Does::Letters(l) => l.words.trim().is_empty(), Does::Round(Round { at, .. }) | Does::Chamfer(Chamfer { at, .. }) => at.is_empty(), Does::Draft(d) => d.faces.is_empty(), Does::Thread(d) => d.on.is_empty(),
         Does::Pattern(Pattern { what, bodies, .. }) | Does::Mirror(Mirror { what, bodies, .. }) => what.is_empty() && bodies.is_empty(),
         Does::Combine(c) => c.to.is_empty() || c.with.is_empty(), Does::Move(m) => m.bodies.is_empty(), _ => false,
@@ -139,7 +143,7 @@ pub fn tool_of(d: &Does) -> &'static str {
         Does::Sketch(_) => "sketch", Does::Extrude(_) => "extrude", Does::Revolve(_) => "revolve", Does::Sweep(_) => "sweep", Does::Loft(_) => "loft", Does::Project(_) => "project",
         Does::Simple(s) => if s.shape == Outline::Circle { "cylinder" } else { "block" }, Does::Solid(s) => match s.shape { Round3::Ball => "ball", Round3::Cone => "cone", Round3::Ring => "ring" },
         Does::Hole(_) => "hole", Does::Letters(_) => "text3d", Does::Round(_) => "round", Does::Chamfer(_) => "chamfer", Does::Shell(_) => "shell", Does::Draft(_) => "draft", Does::Thread(_) => "thread", Does::Pattern(_) => "pattern", Does::Mirror(_) => "mirror",
-        Does::Combine(_) => "combine", Does::Split(_) => "split", Does::Move(_) => "move", Does::Plane(_) => "plane", Does::File(_) => "file", Does::Case(_) => "case", Does::Circuit(_) => "circuit",
+        Does::Combine(_) => "combine", Does::Split(_) => "split", Does::Move(_) => "move", Does::Plane(_) => "plane", Does::Curve(_) => "curve", Does::File(_) => "file", Does::Case(_) => "case", Does::Circuit(_) => "circuit", Does::Norm(_) => "norm",
     }
 }
 
@@ -275,6 +279,7 @@ impl Work {
         match t.slot {
             Some(Slot::Shapes) | None if matches!(t.id, "extrude" | "revolve" | "sweep") => if let Some(u) = self.shape_under(p, &near) { return Some(u); },
             Some(Slot::Drawing) => { let mut open = self.free_sketches(false); if own != 0 { open.push(own); } if let Some(u) = self.shape_under(p, &near).or_else(|| self.line_under(p, &open)) { return Some(u); } }
+            Some(Slot::Stops) => return None,
             Some(Slot::Through) => if let Some(mut u) = self.shape_under(p, &self.free_sketches(true).into_iter().chain(if let Some(Does::Loft(l)) = does { l.through.clone() } else { vec![] }).collect::<Vec<_>>()) { if let Sel::Shape(id, _) = u.what { u.what = Sel::Step(id); } return Some(u); },
             Some(Slot::Line) => if let Some(u) = self.line_under(p, &near) { return Some(u); },
             Some(Slot::Way) => { let mut open = self.free_sketches(false); if let Some(Does::Sweep(e)) = does && e.along != 0 { open.push(e.along); } if let Some(u) = self.line_under(p, &open).or_else(|| self.trail_under(p, t.step)) { return Some(u); } }
@@ -350,7 +355,7 @@ impl Work {
             (Slot::Bodies, Does::Split(Split { bodies, .. }) | Does::Move(Move { bodies, .. })) => flip(bodies, self.body_of(s)?),
             (Slot::By, Does::Split(e)) => e.by = self.on_of(s)?,
             (Slot::From, Does::Plane(e)) => e.from = self.on_of(s)?,
-            (Slot::On, Does::Simple(Simple { on, .. }) | Does::Solid(Solid { on, .. })) => *on = self.on_of(s)?,
+            (Slot::On, Does::Simple(Simple { on, .. }) | Does::Solid(Solid { on, .. }) | Does::Norm(app_doc::norms::Norm { on, .. }) | Does::Curve(Curve { on, .. })) => *on = self.on_of(s)?,
             (Slot::Write, Does::Letters(e)) => { let on = self.writes_on(s)?; let m = self.middle_on(&on, &self.sheet_of(&on)?); (e.on, e.x, e.y) = (on, whole(m.x.round()), whole(m.y.round())); }
             (Slot::Until, Does::Extrude(Extrude { to, .. }) | Does::Simple(Simple { to, .. })) => *to = To::Face(if let Sel::Face(f) = s { *f } else { return None }),
             _ => return None,
@@ -400,6 +405,7 @@ impl App {
         (self.menu, self.ring, self.find, self.sheet) = (None, None, None, None);
         self.dirty = true;
         if id == "case" { self.board_dialog(); return; }
+        if id == "norm" { self.open_norms(); return; }
         if self.asm().is_some() && id != "section" { self.tell("This tool changes a part. Double-click the part to open it.", None); return; }
         if self.here.is_none() { self.new_part(); }
         self.close_picture();
@@ -444,7 +450,14 @@ impl App {
                 let (closed, open) = (w.free_sketches(true), w.free_sketches(false));
                 let one = |l: &[u32]| picked.filter(|k| l.contains(k)).or(l.first().copied());
                 let of = if shapes.is_empty() { one(&closed).or(picked.filter(|k| !open.contains(k))) } else { of };
-                Does::Sweep(Sweep { of: of.unwrap_or(0), shapes, along: one(&open).unwrap_or(0), result: join, ..Default::default() })
+                // a curve in space is a way as well; without a shape it becomes a wire
+                let bows = w.free_curves();
+                let bow = sel.iter().find_map(|p| if let Sel::Step(k) = &p.what { bows.contains(k).then_some(*k) } else { None });
+                let along = bow.or_else(|| picked.filter(|k| open.contains(k))).or_else(|| open.first().into_iter().chain(bows.first()).copied().max_by_key(|k| w.part.index(*k))).unwrap_or(0);
+                let wire = (of.is_none() && bows.contains(&along)).then(|| w.wire_for(along));
+                let mut e = Sweep { of: of.unwrap_or(0), shapes, along, wire, result: join, ..Default::default() };
+                e.put = w.lies_off(&e);
+                Does::Sweep(e)
             }
             "project" => {
                 let of = of.or_else(|| w.free_sketches(false).first().copied()).unwrap_or(0);
@@ -465,6 +478,7 @@ impl App {
             "combine" => { let all = w.bodies(); let v = if bodies.len() > 1 { bodies } else if all.len() == 2 { all } else { bodies }; Does::Combine(Combine { to: v.first().copied().into_iter().collect(), with: v.into_iter().skip(1).collect(), ..Default::default() }) }
             "split" => Does::Split(Split { bodies, by: on.unwrap_or(On::Right), ..Default::default() }),
             "move" => { let all = w.bodies(); Does::Move(Move { bodies: if bodies.is_empty() && all.len() == 1 { all } else { bodies }, ..Default::default() }) }
+            "curve" => { let on = on.unwrap_or(On::Top); let (x, y) = at(&on); Does::Curve(Curve { on, x, y, ..Default::default() }) }
             "plane" => Does::Plane(Plane { from: on.unwrap_or(On::Top), ..Default::default() }),
             _ => return,
         };
@@ -578,7 +592,7 @@ impl App {
         let Some(w) = self.work() else { return false };
         if w.sketch.is_some() { return true; }
         let Some(t) = &w.tool else { return false };
-        match t.id { "section" => return false, "hole" => { self.drill(p, m); return true; } "text3d" => { self.write_at(p, m); return true; } "measure" => { self.measure_click(p); return true; } _ => {} }
+        match t.id { "section" => return false, "hole" => { self.drill(p, m); return true; } "text3d" => { self.write_at(p, m); return true; } "norm" => { self.norm_click(p, m.alt); return true; } "curve" if t.slot == Some(Slot::Stops) => { self.stop_click(p, m); return true; } "measure" => { self.measure_click(p); return true; } _ => {} }
         let Some(u) = w.under_tool(p, t) else { return true };
         match (t.id, &u.what, t.step) {
             ("sketch", s, _) => match (w.on_of(s), s) { (Some(o), _) => self.draw_on(o), (_, Sel::Step(k)) => { let k = *k; self.draw_in(k); } _ => self.tell("A sketch needs a flat face or a plane", None) },
@@ -601,8 +615,10 @@ impl App {
         if let Some(t) = self.work_mut().and_then(|w| w.tool.as_mut()) { t.slot = next; }
     }
     /// Writes a changed step of the open tool.
-    pub fn set_does(&mut self, does: Does) {
+    pub fn set_does(&mut self, mut does: Does) {
         let Some(id) = self.tool().and_then(|t| t.step) else { return };
+        // a shape that does not lie on its way is put there, once a new way or shape is chosen
+        if let (Does::Sweep(e), Some(w)) = (&mut does, self.work()) && let Some(Does::Sweep(o)) = w.part.step(id).map(|s| &s.does) && (o.of, o.along, &o.edges) != (e.of, e.along, &e.edges) { e.put = w.lies_off(e); }
         self.change(false, move |p| { if let Some(s) = p.step_mut(id) { let was = s.usual_name(); s.does = does; p.name_anew(id, was); } Ok(()) }).ok();
         let t = self.t;
         if let Some(w) = self.work_mut() { w.paint(t, false); }
@@ -620,7 +636,7 @@ impl App {
             (Slot::What, Does::Pattern(Pattern { what, bodies, .. }) | Does::Mirror(Mirror { what, bodies, .. })) => { what.clear(); bodies.clear(); }
             (Slot::To, Does::Combine(e)) => e.to.clear(), (Slot::With, Does::Combine(e)) => e.with.clear(),
             (Slot::Bodies, Does::Split(Split { bodies, .. }) | Does::Move(Move { bodies, .. })) => bodies.clear(),
-            (Slot::Spots, Does::Hole(e)) => e.spots.clear(),
+            (Slot::Spots, Does::Hole(e)) => e.spots.clear(), (Slot::Stops, Does::Curve(e)) => e.stops.clear(),
             _ => {}
         });
         self.set_slot(s);
@@ -633,7 +649,7 @@ impl App {
         match k {
             "Enter" => { if self.tool_ready() { self.leave_tool(true); } else if id == "text3d" && self.tool_step().is_none_or(|s| blank(&s.does)) { let typed = self.tool_step().is_none() && !self.last.letters.words.trim().is_empty(); if !typed { self.focus = Some(line_key(0)); } self.tell(if typed { wants(slot) } else { "Type the words first" }, None); } else if let Some(s) = self.tool_step() && blank(&s.does) { self.tell(wants(slot), None); } else if self.tool_step().is_some() { self.tell("It does not work like this yet. The card says why.", None); } true }
             "Del" | "Backspace" if id == "text3d" => true,
-            "Del" | "Backspace" => { if let Some(i) = spot { self.alter_tool(|d| if let Does::Hole(h) = d && i < h.spots.len() { h.spots.remove(i); }); if let Some(t) = self.work_mut().and_then(|w| w.tool.as_mut()) { t.spot = None; } } else if let Some(s) = slot { self.clear_slot(s); } true }
+            "Del" | "Backspace" => { if let Some(i) = spot { self.alter_tool(|d| match d { Does::Hole(h) if i < h.spots.len() => { h.spots.remove(i); } Does::Curve(c) if i < c.stops.len() => { c.stops.remove(i); } _ => {} }); if let Some(t) = self.work_mut().and_then(|w| w.tool.as_mut()) { t.spot = None; } } else if let Some(s) = slot { self.clear_slot(s); } true }
             // where the tool has a number, digits are typed into it
             "1" | "2" | "3" if id == "sketch" || matches!(slot, Some(Slot::About | Slot::By | Slot::From)) && self.tool_step().is_some_and(|s| s.main().is_none()) => {
                 let o = match k { "1" => On::Top, "2" => On::Front, _ => On::Right };
@@ -666,6 +682,14 @@ impl App {
             w.moved = true;
             return true;
         }
+        if tool.id == "curve" && tool.slot == Some(Slot::Stops) {
+            let near = w.stop_near(p, tool.step);
+            w.tool = Some(tool);
+            let next = if near.is_none() { w.stop_at(p, m.alt, None) } else { None };
+            if let Some(x) = &mut w.tool { x.next = next; }
+            w.moved = true;
+            return true;
+        }
         if tool.id == "section" { w.tool = Some(tool); return false; }
         let now = w.under_tool(p, &tool);
         w.tool = Some(tool);
@@ -693,6 +717,7 @@ impl App {
                 true
             }
             ("hole", Some(id)) => { let i = w.spot_near(d.at, Some(id)); if let Some(t) = &mut w.tool { t.spot = i; } i.is_some() }
+            ("curve", Some(id)) => { let i = w.stop_near(d.at, Some(id)); if i.is_some() && let Some(t) = &mut w.tool { (t.was, t.spot, t.next) = (t.spot, i, None); } i.is_some() }
             ("text3d", Some(_)) => { let h = w.text_hold(d.at); if let Some(t) = &mut w.tool { t.spot = h.map(|_| 0); if let Some(h) = h { t.hand = h; } } h.is_some() }
             _ => false,
         }
@@ -713,6 +738,12 @@ impl App {
             self.change(true, |p| { if let Some(Does::Letters(l)) = p.step_mut(id).map(|s| &mut s.does) { (l.x, l.y) = (whole(x), whole(y)); } Ok(()) }).ok();
             return;
         }
+        if t.id == "curve" {
+            if !d.moved { return; }
+            let Some(q) = w.stop_at(d.at, d.mods.alt, Some(i)) else { return };
+            self.change(true, |p| { if let Some(Does::Curve(c)) = p.step_mut(id).map(|s| &mut s.does) && let Some(s) = c.stops.get_mut(i) { *s = crate::curve::stop(q); } Ok(()) }).ok();
+            return;
+        }
         let Some(Does::Hole(h)) = w.part.step(id).map(|s| &s.does) else { return };
         let Some(f) = w.frame(&h.on) else { return };
         let Some((p, _)) = w.on_flat(d.at, &f) else { return };
@@ -724,6 +755,8 @@ impl App {
         self.dirty = true;
         let Some(w) = self.work_mut() else { return };
         if w.sketch.is_some() { self.sketch_up(d); return; }
+        // a click on a point of a curve
+        if !d.moved && w.tool.as_ref().is_some_and(|t| t.id == "curve") { self.stop_click(d.at, d.mods); return; }
         let solid = !w.shown.is_empty();
         let Some(t) = &mut w.tool else { return };
         t.guides.clear();
@@ -793,6 +826,8 @@ impl App {
     pub fn own_info(&self, k: &str) -> Option<Info> {
         if k.starts_with("pic ") { return self.pic_info(k); }
         if k.starts_with("paper ") { return self.paper_info(k); }
+        if k.starts_with("mat ") { return self.stock_info(k); }
+        if k.starts_with("norm ") { return self.norms_info(k); }
         let w = self.work()?;
         let b = w.bounds();
         let l = &self.last.letters;
@@ -814,6 +849,8 @@ impl App {
     pub fn own_set(&mut self, k: &str, v: f64) {
         if k.starts_with("pic ") { self.pic_number(k, v); return; }
         if k.starts_with("paper ") { self.paper_number(k, v); return; }
+        if k.starts_with("mat ") { self.stock_number(k, v); return; }
+        if k.starts_with("norm ") { self.norms_number(k, v); return; }
         match k { "cut" => self.set_cut(|c, _| c.at = v), "tall" => self.write(|l| l.tall = whole(v)), "deep" => self.write(|l| l.h = whole(v)),
             "hole d" => self.last.hole.d = whole(v), "hole seat" => self.last.hole.seat = whole(v), "hole deep" => self.last.hole.deep = whole(v), "hole h" => self.last.hole.h = Some(whole(v)), _ => {}
         }
@@ -868,7 +905,7 @@ impl Work {
 /// The field that waits next: one that is still empty comes first.
 pub fn next_slot(d: &Does, now: Option<Slot>) -> Option<Slot> {
     let empty = |s: &Slot| match (s, d) {
-        (Slot::Shapes, Does::Extrude(e)) => e.of == 0, (Slot::Shapes, Does::Revolve(e)) => e.of == 0, (Slot::Shapes, Does::Sweep(e)) => e.of == 0, (Slot::Way, Does::Sweep(e)) => e.along == 0 && e.edges.is_empty(),
+        (Slot::Shapes, Does::Extrude(e)) => e.of == 0, (Slot::Shapes, Does::Revolve(e)) => e.of == 0, (Slot::Shapes, Does::Sweep(e)) => e.of == 0 && e.wire.is_none(), (Slot::Stops, Does::Curve(_)) => now == Some(Slot::On), (Slot::Way, Does::Sweep(e)) => e.along == 0 && e.edges.is_empty(),
         (Slot::Drawing, Does::Project(e)) => e.of == 0, (Slot::Through, Does::Loft(e)) => e.through.len() < 2, (Slot::To, Does::Combine(e)) => e.to.is_empty(), (Slot::With, Does::Combine(e)) => e.with.is_empty(), _ => false,
     };
     let all = slots(d);
@@ -882,7 +919,7 @@ pub fn wants(s: Option<Slot>) -> &'static str {
         Some(Slot::Edges) => "Click edges, or a face for all of its edges", Some(Slot::Open) => "Click the faces that should be open", Some(Slot::Faces) => "Click the faces", Some(Slot::Rounds) => "Click a bore or a shaft", Some(Slot::Fixed) => "Click the plane or the flat face that stays as it is",
         Some(Slot::What) => "Click a shape, a hole or a body to repeat", Some(Slot::Dir | Slot::Dir2) => "Click an edge or a round face", Some(Slot::About) => "Click a plane or a flat face",
         Some(Slot::To) => "Click the body to keep", Some(Slot::With) => "Click what to join or take away", Some(Slot::Bodies) => "Click a body", Some(Slot::By) => "Click a plane or a flat face to cut with", Some(Slot::From) => "Click a plane or a flat face to begin at",
-        Some(Slot::On) => "Click a plane or a flat face to stand on", Some(Slot::Until) => "Click the face it goes up to", Some(Slot::Spots) => "Click where the hole should be", Some(Slot::Write) => "Click a flat or a round face to write on", Some(Slot::Second) => "Point at the second one", None => "Click a face or an edge",
+        Some(Slot::On) => "Click a plane or a flat face to stand on", Some(Slot::Until) => "Click the face it goes up to", Some(Slot::Spots) => "Click where the hole should be", Some(Slot::Stops) => "Click where the curve goes", Some(Slot::Write) => "Click a flat or a round face to write on", Some(Slot::Second) => "Point at the second one", None => "Click a face or an edge",
     }
 }
 
@@ -929,6 +966,7 @@ pub fn grips(a: &App) -> Vec<Grip> {
             // the letters grow and shrink about their middle
             Does::Letters(_) => one(w.writing_of(id).and_then(|(_, q)| { let (lo, hi) = q.size()?; let (n, _) = val(id, "tall")?; let y = app_engine::letters::base(q.rows, 0, q.tall) + q.tall; let f = q.place(Vec2::new((lo.x + hi.x) * 0.5, y))?; Some(grip(n, f.origin(), f.y(), q.tall / y, None)) })),
             Does::Plane(e) => one(w.frame(&e.from).and_then(|f| { let c = w.plane_middle(&On::Plane(id), &f); let b = f.to_world(Vec3::new(c.x, c.y, 0.0)); let (n, v) = val(id, "d")?; Some(grip(n, b + f.z() * v, f.z(), 1.0, Some(b))) })),
+            Does::Curve(e) => w.curve_grips(id, e, t.spot).into_iter().filter_map(|(k, at, dir, gain, zero)| { let n = N::Doc(app_doc::At::Step(id, k)); a.info(&n)?; Some(grip(n, at, dir, gain, zero)) }).collect(),
             Does::Move(e) => {
                 let Some(c) = w.before.iter().filter(|s| e.bodies.contains(&s.solid.id)).map(|s| s.seen.mesh.bounds.center()).next() else { return vec![] };
                 let v = |x: &Num| w.vals.num(x).unwrap_or(0.0);

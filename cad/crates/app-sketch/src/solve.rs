@@ -165,6 +165,14 @@ impl System {
                 Entity::Line { a, b } => (self.at(a.0).dist(self.at(b.0)), sk.pt(a).dist(sk.pt(b)), "line"),
                 Entity::Circle { r: was, .. } => (r, was, "circle"),
                 Entity::Arc { .. } => (r, sk.radius_of(&e.what), "arc"),
+                Entity::Ellipse { c, a, b, .. } => {
+                    let (now, was) = ([a, b].map(|p| self.at(c.0).dist(self.at(p.0))), [a, b].map(|p| sk.pt(c).dist(sk.pt(p))));
+                    (now[0].min(now[1]), was[0].min(was[1]), "ellipse")
+                }
+                Entity::Spline(ref s) => {
+                    let l = s.pts[..s.count()].windows(2);
+                    (l.clone().map(|w| self.at(w[0].0).dist(self.at(w[1].0))).sum(), l.map(|w| sk.pt(w[0]).dist(sk.pt(w[1]))).sum(), "curve")
+                }
                 _ => return None,
             };
             (now < nothing && was > nothing).then_some(word)
@@ -180,6 +188,11 @@ impl System {
             }
         }
         self.off = self.leftover();
+        // the place on a curve that counts may be another one by now: a point can have come nearer to a part of it that was far away
+        if self.off > 1e-7 * self.size && !self.wide.is_empty() {
+            for i in 0..self.red.parts.len() { let p = self.red.parts[i]; self.look(p, false); if self.worst(p) > 1e-9 * self.size { self.settle(p, true, 80); } }
+            self.off = self.leftover();
+        }
         self.held = self.off <= 1e-7 * self.size;
         let (near, tiny) = (|now: f64, was: f64| now <= (10.0 * FAR).max(2.0 * was), 1e-9 * self.size);
         let far = |p: Point2| p.x.abs().max(p.y.abs());
@@ -226,6 +239,7 @@ impl System {
 
     /// How far the worst of all equations is off, also of those that were taken out before solving.
     pub fn leftover(&mut self) -> f64 {
+        for w in &mut self.wide { w.afresh(); }
         self.look_all(false);
         worst(self.c.iter().copied())
     }

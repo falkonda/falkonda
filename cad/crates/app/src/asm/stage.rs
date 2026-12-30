@@ -34,6 +34,7 @@ pub fn overlay(v: &mut V<'_>, plate: &mut Plate) {
         }
         return;
     }
+    if a.norms_aims() { crate::norms::overlay(v, w, q, plate); return; }
     // the axis of a joint that is picked or pointed at
     if let Some(On::Joint(id)) = q.hot.or(if let [s] = q.sel[..] { Some(s) } else { None }) && q.apart <= 0.0 && let Some(j) = mech.joint(id) && let Some((o, z)) = at(&j.a) {
         let far = size * 0.12;
@@ -72,34 +73,58 @@ pub fn bars(v: &mut V<'_>) -> Option<El> {
         return Some(bar(row().kid(line("Pulled apart", mid(), t.ink)).kid(e).kid(btn(t, None, "Together", Look::Quiet, act(|a| a.explode())))));
     }
     if q.joining.is_some() { return Some(row().abs(Some(0.0), None, Some(0.0), Some(16.0)).justify(Put::Center).through().kid(row().h(38.0).pad(14.0, 0.0).round(R3).floats(t).through().kid(line(if q.joining.as_ref().is_some_and(|j| j.first.is_some()) { "Now click where it belongs on the other part" } else { "Click a hole, a shaft, a face or an edge" }, mid(), t.ink)))); }
+    if a.norms_aims() && a.say.is_none() { return Some(row().abs(Some(0.0), None, Some(0.0), Some(16.0)).justify(Put::Center).through().kid(row().h(38.0).pad(14.0, 0.0).round(R3).floats(t).through().kid(line("Click the hole or the shaft it goes with", mid(), t.ink)))); }
     if q.doc.mech.components().is_empty() { return Some(row().cover().justify(Put::Center).align(Put::Center).through().kid(col().align(Put::Center).gap(10.0).through().kid(text("Put parts together here", size(20.0).weight(600)).ink(t.ink)).kid(text("Insert the first part. It stands on the ground, and all others are joined to it.", body()).ink(t.ink2)).kid(btn(t, Some("insert"), "Insert a part", Look::Main, act(|a| a.insert_menu(To::Key(key("first-insert")), Side::Below))).id("first-insert").margin(6.0, 0.0, 0.0, 0.0)))); }
     if a.shapes_busy() > 0 && q.missing > 0 { return Some(bar(row().kid(line("Building the parts", body(), t.ink2)))); }
     None
 }
 
+/// One button of the bar.
+struct Item { ic: &'static str, name: &'static str, key: &'static str, say: &'static str, on: bool, ok: bool, does: Act }
+/// A new group begins with these.
+const BREAKS: &[&str] = &["Joint", "Play", "Section"];
+/// Where there is little room these step aside first.
+const ASIDE: &[&str] = &["Ground", "Start pose", "Stop at contact", "Group", "Picture", "Section", "Play", "Drawing", "Pull apart", "Parts list"];
 type Tool<'a> = &'a dyn Fn(&'static str, String, bool, Act) -> El;
 pub fn strip(v: &mut V<'_>, mut r: El, tool: Tool<'_>, rule: &dyn Fn() -> El) -> El {
     let a = v.a;
     let Some(q) = a.asm() else { return r };
     let many = q.doc.mech.components().len() > 1;
     let runs = q.play.as_ref().is_some_and(|p| p.round);
-    let put = |r: El, ic: &'static str, name: &'static str, key: &'static str, say: &'static str, on: bool, ok: bool, does: Act| r.kid(off(tool(ic, name.into(), on, does), !ok).id(("tool", name)).tip(name, key, say));
-    r = put(r, "insert", "Insert", "I", "A part of this project, a new one, or a file\nAlso known as Component, Place", false, true, act(|a| a.insert_menu(To::Key(key(("tool", "Insert"))), Side::Below)));
-    r = r.kid(rule());
-    r = put(r, "joint", "Joint", "J", "Holds two parts together and says how they move\nAlso known as Mate, Constraint", q.joining.is_some(), many, act(|a| a.join_start()));
-    r = put(r, "group", "Group", "G", "Puts what is picked together\nAlso known as Subassembly", false, !q.comps().is_empty(), act(|a| a.group()));
-    r = put(r, "pin", "Ground", "", "What is picked never moves\nAlso known as Fix", q.comp().and_then(|c| q.doc.mech.component(c)).is_some_and(|c| c.ground), q.comp().is_some(), act(|a| if let Some(c) = a.asm().and_then(|q| q.comp()) { let on = a.mech().and_then(|m| m.component(c)).is_some_and(|c| c.ground); a.fix_comp(c, !on); }));
-    r = r.kid(rule());
+    let mut all: Vec<Item> = vec![];
+    let mut put = |ic: &'static str, name: &'static str, key: &'static str, say: &'static str, on: bool, ok: bool, does: Act| all.push(Item { ic, name, key, say, on, ok, does });
+    put("insert", "Insert", "I", "A part of this project, a new one, or a file\nAlso known as Component, Place", false, true, act(|a| a.insert_menu(To::Key(key(("tool", "Insert"))), Side::Below)));
+    put("norm", "Standard parts", "", "Screws, nuts, bearings and profiles. They find the hole and their size by themselves\nAlso known as Toolbox, Content Center", a.norms.is_some(), true, act(|a| if !a.close_norms() { a.open_norms(); }));
+    put("joint", "Joint", "J", "Holds two parts together and says how they move\nAlso known as Mate, Constraint", q.joining.is_some(), many, act(|a| a.join_start()));
+    put("group", "Group", "G", "Puts what is picked together\nAlso known as Subassembly", false, !q.comps().is_empty(), act(|a| a.group()));
+    put("pin", "Ground", "", "What is picked never moves\nAlso known as Fix", q.comp().and_then(|c| q.doc.mech.component(c)).is_some_and(|c| c.ground), q.comp().is_some(), act(|a| if let Some(c) = a.asm().and_then(|q| q.comp()) { let on = a.mech().and_then(|m| m.component(c)).is_some_and(|c| c.ground); a.fix_comp(c, !on); }));
     let joints = !q.doc.mech.joints().is_empty();
-    r = put(r, "play", "Play", "Space", "Goes from pose to pose. Keep some poses on the left first", runs, q.doc.poses.len() > 1 || runs, act(|a| a.play_poses()));
-    r = put(r, "onit", "Start pose", "", "All joints go back to where they begin", false, joints, act(|a| a.start_pose()));
-    r = put(r, "halt", "Stop at contact", "", "Parts you drag stop where they run into another", q.stop, many, act(|a| if let Some(q) = a.asm_mut() { q.stop = !q.stop; }));
-    r = r.kid(rule());
-    r = put(r, "section", "Section", "X", "Cut the view open", a.work().is_some_and(|w| w.cut.open), many || !q.pieces.is_empty(), act(|a| a.start("section")));
-    r = put(r, "explode", "Pull apart", "", "Shows how it goes together\nAlso known as Exploded view", q.explode, many, act(|a| a.explode()));
-    r = put(r, "list", "Parts list", "", "How many of each, with material and mass\nAlso known as Bill of materials, BOM", q.list, !q.doc.comps.is_empty(), act(|a| { let on = a.asm().is_some_and(|q| q.list); a.show_list(!on); }));
-    r = put(r, "drawing", "Drawing", "", "On paper, with a parts list and a number at each part\nAlso known as Assembly drawing, blueprint", false, !q.pieces.is_empty(), act(|a| a.open_paper()));
-    r = put(r, "image", "Picture", "", "A real picture, or a video in which the joints move\nAlso known as Rendering", false, !q.pieces.is_empty(), act(|a| a.open_picture()));
+    put("play", "Play", "Space", "Goes from pose to pose. Keep some poses on the left first", runs, q.doc.poses.len() > 1 || runs, act(|a| a.play_poses()));
+    put("onit", "Start pose", "", "All joints go back to where they begin", false, joints, act(|a| a.start_pose()));
+    put("halt", "Stop at contact", "", "Parts you drag stop where they run into another", q.stop, many, act(|a| if let Some(q) = a.asm_mut() { q.stop = !q.stop; }));
+    put("section", "Section", "X", "Cut the view open", a.work().is_some_and(|w| w.cut.open), many || !q.pieces.is_empty(), act(|a| a.start("section")));
+    put("explode", "Pull apart", "", "Shows how it goes together\nAlso known as Exploded view", q.explode, many, act(|a| a.explode()));
+    put("list", "Parts list", "", "How many of each, with material and mass\nAlso known as Bill of materials, BOM", q.list, !q.doc.comps.is_empty(), act(|a| { let on = a.asm().is_some_and(|q| q.list); a.show_list(!on); }));
+    put("drawing", "Drawing", "", "On paper, with a parts list and a number at each part\nAlso known as Assembly drawing, blueprint", false, !q.pieces.is_empty(), act(|a| a.open_paper()));
+    put("image", "Picture", "", "A real picture, or a video in which the joints move\nAlso known as Rendering", false, !q.pieces.is_empty(), act(|a| a.open_picture()));
+    // what does not fit goes into a menu, from the least used on
+    let wide: Vec<f32> = all.iter().map(|i| (v.wide(i.name, size(13.0)) + 12.0).max(52.0) + 1.0).collect();
+    let room = v.a.size.x - crate::app::LEFT - 16.0 - BREAKS.len() as f32 * 13.0;
+    let mut need: f32 = wide.iter().sum();
+    let mut aside: Vec<usize> = vec![];
+    if need > room { need += 58.0; for n in ASIDE { if need <= room { break; } if let Some(i) = all.iter().position(|i| i.name == *n && !i.on) { need -= wide[i]; aside.push(i); } } }
+    let mut first = true;
+    for (i, q) in all.iter().enumerate() {
+        if BREAKS.contains(&q.name) && !first { r = r.kid(rule()); first = true; }
+        if aside.contains(&i) { continue; }
+        first = false;
+        r = r.kid(off(tool(q.ic, q.name.into(), q.on, q.does.clone()), !q.ok).id(("tool", q.name)).tip(q.name, q.key, q.say));
+    }
+    if !aside.is_empty() {
+        aside.sort_unstable();
+        let l: Vec<(&'static str, &'static str, &'static str, Act)> = aside.iter().map(|i| &all[*i]).filter(|q| q.ok).map(|q| (q.ic, q.name, q.key, q.does.clone())).collect();
+        r = r.kid(rule()).kid(off(tool("more", "More".into(), false, act(move |a| { let l = l.iter().map(|(ic, n, k, f)| entry(Some(ic), *n, f.clone()).key(*k)).collect(); a.open_menu(To::Key(key(("tool", "More"))), Side::BelowEnd, l); })), aside.iter().all(|i| !all[*i].ok)).id(("tool", "More")).tip("More", "", "What does not fit into the bar here"));
+    }
     r
 }
 
@@ -107,6 +132,7 @@ pub fn hint(a: &App) -> String {
     let Some(q) = a.asm() else { return String::new() };
     if q.play.is_some() { return "**Esc** stops it".into(); }
     if let Some(j) = &q.joining { return if j.first.is_none() { "**Click** a place on one part, **Esc** to leave".into() } else { "**Click** the place on the other part, **Esc** to leave".into() }; }
+    if a.norms_aims() { return "**Click** a hole to fill it, **drag** to turn the view, **Esc** when done".into(); }
     if q.list { return "**Click** a line to see where its parts are, **Esc** closes the list".into(); }
     if q.doc.mech.components().is_empty() { return "**I** puts a part in".into(); }
     match q.sel[..] {

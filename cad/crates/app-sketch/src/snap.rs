@@ -124,8 +124,9 @@ impl Sketch {
             let close = match g {
                 Piece::Line { a, b } => a.x.min(b.x) <= at.x + w && a.x.max(b.x) >= at.x - w && a.y.min(b.y) <= at.y + w && a.y.max(b.y) >= at.y - w && a.dist(b) > eps,
                 Piece::Arc { c, r, .. } => (at.dist(c) - r).abs() <= w,
+                Piece::Free(_) => { let (lo, hi) = g.bounds(); at.x >= lo.x - w && at.x <= hi.x + w && at.y >= lo.y - w && at.y <= hi.y + w && g.distance(at) <= w }
             };
-            if close { near.push(Near { id: e.id, what: e.what, g }); }
+            if close { near.push(Near { id: e.id, what: e.what.clone(), g }); }
         }
         let begins = |p: Point2| from.is_some_and(|q| p.dist(q) < eps);
         let real: Vec<PointId> = (0..self.pts.len() as u32).map(PointId).filter(|&p| drawn[p.0 as usize] && !pen.skip_points.contains(&p) && !begins(self.pt(p))).collect();
@@ -199,9 +200,19 @@ impl Sketch {
         let q = g.foot(o.at);
         if g.within(q, 0.0) { o.offer(q, if axis { 0.85 } else { 0.8 }, |q| Snap::new(q, cap(&e.place()), vec![e.on()])); }
         if axis { return; }
-        if !g.is_full() { o.offer(g.at(0.5).0, 0.12, |q| Snap::new(q, "Middle", vec![K::Middle(Ref::New, Ref::There(e.id))])); }
-        match (*g, e.what.centre()) {
-            (Piece::Arc { c, r, .. }, Some(m)) => {
+        if !g.is_full() && !g.is_free() { o.offer(g.at(0.5).0, 0.12, |q| Snap::new(q, "Middle", vec![K::Middle(Ref::New, Ref::There(e.id))])); }
+        match (g, e.what.centre()) {
+            (Piece::Free(f), _) => {
+                // where it touches a line from there, and where such a line stands square on it
+                let Some(from) = line else { return };
+                for (say, touch) in [("Tangent", true), ("Square", false)] {
+                    for (q, _) in f.seen_from(from, touch) {
+                        if q.dist(from) <= tol { continue; }
+                        if touch { o.offer(q, 0.2, |q| Snap::new(q, say, vec![e.on(), K::Tangent(Ref::New, Ref::There(e.id))])); } else { o.offer(q, 0.3, |q| Snap::weak(q, say.into())); }
+                    }
+                }
+            }
+            (&Piece::Arc { c, r, .. }, Some(m)) => {
                 for (side, d) in [("Right", Vec2::new(r, 0.0)), ("Top", Vec2::new(0.0, r)), ("Left", Vec2::new(-r, 0.0)), ("Bottom", Vec2::new(0.0, -r))] {
                     if !g.within(c + d, eps) { continue; }
                     let span = Span::Points(Ref::New, Ref::There(m));
@@ -216,7 +227,7 @@ impl Sketch {
                     if g.within(q, eps) { o.offer(q, 0.2, |q| Snap::new(q, "Tangent", vec![e.on(), K::Tangent(Ref::New, Ref::There(e.id))]).guide(c, q)); }
                 }
             }
-            (Piece::Line { a, b }, _) => {
+            (&Piece::Line { a, b }, _) => {
                 let Some(from) = line else { return };
                 let (u, q) = (b - a, g.foot(from));
                 if u.x.abs().min(u.y.abs()) > 1e-6 * u.x.abs().max(u.y.abs()) && q.dist(from) > tol && g.within(q, eps) {

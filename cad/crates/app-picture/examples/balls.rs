@@ -24,7 +24,7 @@ fn main() {
     if !only.is_empty() { png::Decoder::new(std::io::BufReader::new(std::fs::File::open(std::env::args().nth(1).unwrap()).unwrap())).read_info().unwrap().next_frame(&mut out).unwrap(); }
     let z = Vec3::new(0.62, -0.62, 0.48).normalized().unwrap();
     for (k, c) in skin::BALLS.iter().enumerate().filter(|b| only.is_empty() || only.contains(&b.0)) {
-        let t = Thing { id: 1, shape: ball.clone(), place: Transform::IDENTITY, name: None, stuff: Stuff::Coat(*c), own: false, faces: Arc::new(vec![]), bare: Arc::new(vec![]), rough: Arc::default(), hide: false };
+        let t = Thing { id: 1, shape: ball.clone(), place: Transform::IDENTITY, name: None, stuff: Stuff::Coat(*c), own: false, skins: Arc::default(), faces: Arc::new(vec![]), bare: Arc::new(vec![]), rough: Arc::default(), hide: false };
         let pic = Pic { ground: Ground::None, lens: 100.0, ..Pic::default() };
         let mut set = Set::default();
         let far = 13.0 / (opening(100.0) / 2.0).tan();

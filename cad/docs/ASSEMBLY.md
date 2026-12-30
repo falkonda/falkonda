@@ -25,6 +25,7 @@ Parts, sub-assemblies and circuit boards, held together by joints. For whoever u
 - **Overlaps are judged on the true surfaces**, not on triangles: a shaft of 8 in a hole of 8 touches, and is no fault. Free-form faces are judged by how far their triangles really bulge.
 - **Four or more equal bodies become a group** that is folded and moves as one piece: 84 magnets are one line. The parts list still counts them.
 - **A click takes what the list shows**, and the list goes there: a closed group first, then with every further click one level deeper, down to the part. A closed group over something picked is marked too.
+- **A click in the list finds the part** (`crates/app/src/sight.rs`, also for the bodies of one part): the view goes there without turning, everything else fades if it covers the part, and `Esc` leads back. Nothing is opened or changed by it, and the view stays where it is if the part is seen well already.
 - **A board goes into the case that was made around it** by itself, and follows its file. A box stands for each electronic part in checks; what is drawn is the real board.
 - File version 8. A project without an assembly keeps its older number.
 
@@ -34,6 +35,6 @@ The actuator of 120 Nm (260 parts, 31 different ones): opened as an assembly in 
 
 ## Not there yet
 
-- Joints of Fusion 360 and SolidWorks files.
+- Mates of SolidWorks files, and joints of Fusion 360 that tie two others together, such as gears.
 - Gears and belts that turn each other.
 - Screws, slots and circles of holes as places that a joint knows by themselves.

@@ -440,6 +440,14 @@ impl<'a> Writer<'a> {
                 self.out.lines.push(Line { of: Of::Step(s.id), bits: t.0.into_iter().map(|b| if let Bit::Code(c) = b { Bit::Say(c) } else { b }).collect() });
                 return Ok(());
             }
+            // what is led along it says how it runs
+            Does::Curve(c) => {
+                let mut t = Text::default();
+                t.say(format!("# {}", s.name));
+                if c.how != Bow::Through { t.say(": ⌀").val(&self.n(s, "d"), 0); if c.d2.is_some() { t.say(" to ⌀").val(&self.n(s, "d2"), 0); } } else { t.say(format!(" through {} points", c.stops.len())); }
+                self.out.lines.push(Line { of: Of::Step(s.id), bits: t.0.into_iter().map(|b| if let Bit::Code(c) = b { Bit::Say(c) } else { b }).collect() });
+                return Ok(());
+            }
             Does::Extrude(e) => {
                 let frame = did.frame.ok_or("its sketch is gone")?;
 
@@ -495,6 +503,7 @@ impl<'a> Writer<'a> {
                 t.code(")");
                 self.blended(now, t, did.shapes.len() > 1, &e.result, &mut notes)?
             }
+            Does::Sweep(e) if self.is_put(s) => { let t = self.wound_up(s, e, did)?; self.blended(now, t, did.shapes.len() > 1, &e.result, &mut notes)? }
             Does::Sweep(e) => {
                 let mut t = Text::of(self.flat(e.of, &did.shapes)?);
                 let (path, f) = (did.way.as_ref().ok_or("its way is gone")?, did.frame.ok_or("its sketch is gone")?);
@@ -530,8 +539,8 @@ impl<'a> Writer<'a> {
                 notes.push("a finished shape, its numbers are in its card".into());
                 self.blended(now, Text::of(format!("load(\"{name}\")")), made.len() > 1, if matches!(e.how, app_doc::steps::Print::In) { &Blend::Cut } else { &Blend::Join }, &mut notes)?
             }
-            // the language has no word for a case or a board, so their pieces come along as finished shapes
-            Does::Case(_) | Does::Circuit(_) => {
+            // the language has no word for a case, a board or a standard part, so their pieces come along as finished shapes
+            Does::Case(_) | Does::Circuit(_) | Does::Norm(_) => {
                 let made: Vec<kern_occt::Body> = now.after.iter().filter(|b| b.id.step == s.id).map(|b| b.body.clone()).collect();
                 let data = Occt.write(&Ctx::new(0, Cancel::default()), Format::Step, &[Named { name: &s.name, bodies: &made }]).map_err(odd)?;
                 let name = format!("{}.step", self.words[&s.id]);
@@ -614,7 +623,7 @@ impl<'a> Writer<'a> {
         for (u, d) in self.part.steps.iter().zip(&self.built.steps).filter(|d| d.1.is == Is::Fine) {
             let mut add = |l: Vec<Shape>| if !l.is_empty() && !sets.contains(&l) { sets.push(l); };
             match &u.does {
-                Does::Extrude(Extrude { of, .. }) | Does::Revolve(Revolve { of, .. }) | Does::Sweep(Sweep { of, .. }) if *of == s.id => add(d.did.shapes.clone()),
+                Does::Extrude(Extrude { of, .. }) | Does::Revolve(Revolve { of, .. }) | Does::Sweep(Sweep { of, .. }) if *of == s.id && !self.is_put(u) => add(d.did.shapes.clone()),
                 Does::Loft(l) => for (id, q) in l.through.iter().zip(&d.did.shapes) { if *id == s.id { add(vec![q.clone()]); } },
                 _ => {}
             }
@@ -656,6 +665,67 @@ impl<'a> Writer<'a> {
             names.push((l, name));
         }
         self.flats.insert(s.id, names);
+        Ok(())
+    }
+
+    /// A sweep whose shape the language puts at the beginning of the way: one that lies anywhere, a wire, or one that goes around an axis.
+    fn is_put(&self, s: &Step) -> bool {
+        let Does::Sweep(e) = &s.does else { return false };
+        e.put || e.wire.is_some() || matches!(self.built.step(s.id).and_then(|d| d.did.way.as_ref()).map(|w| &w.segs[..]), Some([Seg3::Helix { .. }]))
+    }
+    fn wound_up(&self, s: &Step, e: &Sweep, did: &Did) -> Say<Text> {
+        let (path, f) = (did.way.as_ref().ok_or("its way is gone")?, did.frame.ok_or("its shape is gone")?);
+        let mut t = if e.wire.is_some() {
+            let d = self.n(s, "d");
+            let mut t = Text::default();
+            let ring = |t: &mut Text, d: &Val| { t.code("circle(d=").val(d, 0).code(")"); };
+            if e.wall.is_some() { t.code("("); ring(&mut t, &d); t.code("-"); ring(&mut t, &d.clone().minus(&self.n(s, "t").twice())); t.code(")"); } else { ring(&mut t, &d); }
+            t
+        } else {
+            let flat = self.built.flats.get(&e.of).ok_or("its sketch is gone")?;
+            let say = |c: &Constraint| self.size(e.of, c);
+            flat::shapes(&Sizes { sketch: Some(&flat.plan.sketch), say: &say, used: Default::default() }, &did.shapes)
+        };
+        // Everything is said as the helix sees it, and the whole is put in its place afterwards. The language winds only to the right, so
+        // a left one is the other half of it.
+        let (home, left, round) = if let [Seg3::Helix { frame, pitch, .. }] = path.segs[..] { (frame, pitch < 0.0, true) } else { (Frame::WORLD, false, false) };
+        let seen = |v: Vec3| { let v = home.dir_to_local(v); if left { Vec3::new(v.x, v.y, -v.z) } else { v } };
+        let (start, ahead) = crate::run::path_end(path, false);
+        let at = { let p = home.to_local(start); if left { Vec3::new(p.x, p.y, -p.z) } else { p } };
+        let lay = faced(at, seen(ahead)).ok_or("its way has no direction")?;
+        if e.wire.is_none() {
+            let (x, y) = (lay.dir_to_local(seen(f.x())), lay.dir_to_local(seen(f.y())));
+            if x.x * y.y - x.y * y.x < 0.0 { t.code(".rotate(X,180)"); }
+            let turn = x.y.atan2(x.x).to_degrees();
+            if turn.abs() > 1e-9 { t.code(format!(".rotate(Z,{})", num(turn))); }
+            let o = lay.dir_to_local(seen(f.origin() - start));
+            if o.x.hypot(o.y) > 1e-9 { flat::at(&mut t, &plain(o.x), &plain(o.y), &Val::zero()); }
+        }
+        if !round {
+            t.code(".sweep(path(");
+            let long = way(path)?;
+            if long.len() > 60 { t.0.push(Bit::Long(long)); } else { t.code(long); }
+            t.code("))");
+            return Ok(t);
+        }
+        t.code(".sweep(helix(");
+        self.helix(&mut t, e.along, path)?;
+        t.code("))");
+        if left { t.code(".mirror(Z)"); }
+        stands(&mut t, &home);
+        Ok(t)
+    }
+    /// The numbers of a helix, said with those of its step.
+    fn helix(&self, t: &mut Text, id: u32, path: &Path) -> Say<()> {
+        let Some(s) = self.part.step(id) else { return Err("its way is gone".into()) };
+        let (Does::Curve(c), [Seg3::Helix { grow, .. }]) = (&s.does, &path.segs[..]) else { return Err("its way is gone".into()) };
+        let n = |k| self.n(s, k);
+        t.val(&n("d").half(), 0).code(",");
+        if c.how == Bow::Spiral { t.code("0,").val(&n("n"), 0).code(",grow=").val(&n("pitch"), 0); return Ok(()); }
+        if c.counted { t.val(&n("h"), 1).code("/").val(&n("n"), 3).code(",").val(&n("n"), 0); } else { t.val(&n("pitch"), 0).code(",").val(&n("h"), 1).code("/").val(&n("pitch"), 3); }
+        if *grow == 0.0 { return Ok(()); }
+        t.code(",grow=").val(&n("d2").minus(&n("d")), 1).code("/2/");
+        if c.counted { t.val(&n("n"), 3); } else { t.val(&n("h"), 3).code("*").val(&n("pitch"), 3); }
         Ok(())
     }
 
@@ -930,7 +1000,7 @@ impl<'a> Writer<'a> {
         for (n, w) in of.iter().zip(&now.did.threads) {
             let name = self.holder(n).ok_or("its body is gone")?.name.clone();
             // the language winds only to the right, so a left one is the other half of it
-            let helix = |w: &crate::thread::Winding| w.groove().and_then(|(p, path)| if let [Seg3::Helix { frame, r, pitch, turns }] = path.segs[..] { Some((p, frame, r, pitch, turns)) } else { None }).ok_or("it is too short");
+            let helix = |w: &crate::thread::Winding| w.groove().and_then(|(p, path)| if let [Seg3::Helix { frame, r, pitch, turns, .. }] = path.segs[..] { Some((p, frame, r, pitch, turns)) } else { None }).ok_or("it is too short");
             let (frame, (p, _, r, pitch, turns)) = (helix(w)?.1, helix(&crate::thread::Winding { left: false, ..*w })?);
             // the language draws with x leading to the axis
             let l: Vec<String> = p.outer.iter().filter_map(|g| if let kern_script::kernel::Seg2::Line { a, .. } = g { Some(format!("[{},{}]", num(-a.x), num(-a.y))) } else { None }).collect();
@@ -1041,6 +1111,7 @@ impl<'a> Writer<'a> {
 
     fn moved(&mut self, now: Now<'_>, m: &Move) -> Say<Vec<String>> {
         let (s, mut by) = (now.s, vec![]);
+        if m.size.0.parse() != Ok(100.0_f64) { return Err("it changes the size of a body".into()); }
         let on: Vec<(Name, Vec<usize>)> = m.bodies.iter().map(|b| (*b, vec![])).collect();
         for var in self.vars_of(&on) {
             if var.holds.iter().any(|n| !m.bodies.contains(n)) { return Err("it moves only one of the bodies that are together here".into()); }
@@ -1150,6 +1221,12 @@ fn stands(t: &mut Text, f: &Frame) {
     flat::at(t, &plain(o.x), &plain(o.y), &plain(o.z));
 }
 
+/// How the language lays a shape square to a way.
+fn faced(o: Vec3, n: Vec3) -> Option<Frame> {
+    let n = n.normalized()?;
+    Frame::new(o, n, if n.z.abs() > 1.0 - 1e-9 { Vec3::X } else { Vec3::Z.cross(n) })
+}
+
 /// A way in the words of the language.
 fn way(p: &Path) -> Say<String> {
     let mut v = vec![];
@@ -1158,6 +1235,7 @@ fn way(p: &Path) -> Say<String> {
             Seg3::Line { a, b } => { if i == 0 { v.push(point(*a)); } v.push(point(*b)); }
             Seg3::Arc { a, mid, b } => { if i == 0 { v.push(point(*a)); } v.push(format!("arc({},{})", point(*mid), point(*b))); }
             Seg3::Spline(q) => { if i == 0 { v.push(point(q[0])); } v.push(format!("spline({})", q[1..].iter().map(|p| point(*p)).collect::<Vec<_>>().join(","))); }
+            Seg3::Nurbs(c) => { if i == 0 { v.push(point(c.poles[0])); } v.push(super::nurbs(c, point)); }
             Seg3::Helix { .. } => return Err("its way is a helix".into()),
         }
     }
@@ -1166,8 +1244,8 @@ fn way(p: &Path) -> Say<String> {
 /// The language puts a level shape at the start of the way and square to it. Here it lies there already, so it is moved back first.
 fn led(t: &mut Text, f: &Frame, shapes: &[Shape], path: &Path) -> Say<()> {
     if !is(f.z(), Vec3::Z) && !is(f.z(), -Vec3::Z) || f.origin().z.abs() > 1e-7 { return Ok(()); }
-    let at = match path.segs.first() { Some(Seg3::Line { a, .. } | Seg3::Arc { a, .. }) => *a, Some(Seg3::Spline(p)) => p[0], _ => return Err("its way is gone".into()) };
-    let next = match path.segs.first() { Some(Seg3::Line { b, .. }) => *b, Some(Seg3::Arc { mid, .. }) => *mid, Some(Seg3::Spline(p)) => p[1], _ => at };
+    let at = match path.segs.first() { Some(Seg3::Line { a, .. } | Seg3::Arc { a, .. }) => *a, Some(Seg3::Spline(p)) => p[0], Some(Seg3::Nurbs(c)) => c.poles[0], _ => return Err("its way is gone".into()) };
+    let next = match path.segs.first() { Some(Seg3::Line { b, .. }) => *b, Some(Seg3::Arc { mid, .. }) => *mid, Some(Seg3::Spline(p)) => p[1], Some(Seg3::Nurbs(c)) => c.ahead(), _ => at };
     let (lo, hi) = extent(shapes);
     let up = f.z().z;
     // the box around it in the space

@@ -82,7 +82,7 @@ impl Scene {
         }
         for (i, e) in self.sk.ents.iter().enumerate().filter(|(_, e)| ids.contains(&e.id) && !seen.contains(&e.id) && !e.help) {
             let (name, row) = (self.names.of(e.id).into(), self.names.row.get(&e.id).copied());
-            list.push(match (e.what, ends(&e.what)) {
+            list.push(match (&e.what, ends(&e.what)) {
                 (_, Some([a, b])) => {
                     // a line that slides sideways to itself shows it best
                     let l = a.dist(b);
@@ -91,7 +91,11 @@ impl Scene {
                     let held = if e.what.ends().is_some_and(|l| l.into_iter().any(pin)) { 50.0 } else { 1.0 };
                     Who { name, size: l * shows * held, at: a.lerp(b, 0.5), one: Some(i), row, whole: false }
                 }
-                (Entity::Circle { c, r }, _) => Who { name, size: 1.6 * r, at: self.place(c), one: Some(i), row, whole: true },
+                (&Entity::Circle { c, r }, _) => Who { name, size: 1.6 * r, at: self.place(c), one: Some(i), row, whole: true },
+                (Entity::Ellipse { .. } | Entity::Spline(_), _) => {
+                    let Some((lo, hi)) = self.sk.piece_of(&e.what).map(|g| g.bounds()) else { continue };
+                    Who { name, size: 0.8 * lo.dist(hi), at: lo.lerp(hi, 0.5), one: Some(i), row, whole: true }
+                }
                 _ => continue,
             });
         }
@@ -127,7 +131,7 @@ impl Scene {
                     let how = if dir.y.abs() < 1e-5 { "sideways".into() } else if dir.x.abs() < 1e-5 { "up and down".into() } else if slot.is_some() { "along its length".into() } else {
                         // along a line it stays on, or one it keeps touching
                         let meets = |e: &Drawn| ends(&e.what).is_some_and(|[a, b]| m.pts.iter().any(|&p| e.what.points().any(|q| q == p) || left_of(self.place(p), a, b).abs() < tiny));
-                        let round = main.and_then(|o| o.one).map(|i| self.sk.ents[i].what).and_then(|e| Some((self.place(e.centre()?), self.sk.radius_of(&e))));
+                        let round = main.and_then(|o| o.one).map(|i| self.sk.ents[i].what.clone()).and_then(|e| Some((self.place(e.centre()?), self.sk.radius_of(&e))));
                         let touches = |e: &Drawn| ends(&e.what).zip(round).is_some_and(|([a, b], (c, r))| (left_of(c, a, b).abs() - r).abs() < tiny);
                         lines().find(|e| along(&e.what) && !stiff(&e.what) && meets(e)).or_else(|| lines().find(|e| along(&e.what) && !hit.contains(&e.id) && touches(e)))
                             .map_or("at an angle".into(), |e| format!("along the {}", self.names.of(e.id)))
@@ -140,7 +144,7 @@ impl Scene {
                 let on_hub = |e: &&Drawn| e.what.centre().is_some_and(|c| hub.contains(&c));
                 let arc = |e: &&Drawn| on_hub(e) && matches!(e.what, Entity::Arc { .. });
                 let rim = self.sk.ents.iter().filter(arc).find(|e| e.what.ends().into_iter().flatten().any(|p| m.goes(p))).filter(|_| list.is_empty());
-                let own = main.and_then(|o| o.one).map(|i| self.sk.ents[i].what).filter(Entity::is_line).and_then(|e| e.ends()).and_then(|[a, b]| hub.iter().find_map(|&p| if p == a { Some([a, b]) } else if p == b { Some([b, a]) } else { None }));
+                let own = main.and_then(|o| o.one).map(|i| self.sk.ents[i].what.clone()).filter(Entity::is_line).and_then(|e| e.ends()).and_then(|[a, b]| hub.iter().find_map(|&p| if p == a { Some([a, b]) } else if p == b { Some([b, a]) } else { None }));
                 say = if let Some(e) = rim { format!("{who} can slide along the {}", self.names.of(e.id)) }
                 else if hub.contains(&PointId::ORIGIN) { format!("{who} can turn about the origin") }
                 else if let Some([a, b]) = own { format!("{who} can turn about its {}", end(self.place(a) - self.place(b))) }
@@ -211,7 +215,7 @@ impl Scene {
                 Thing::Line { .. } => &[Limit::Line],
                 Thing::Arc { a, b, .. } if a != b => &[Limit::Round, Limit::Thin, Limit::Full],
                 Thing::Circle { .. } | Thing::Arc { .. } => &[Limit::Round],
-                Thing::Dot { .. } => &[],
+                Thing::Dot { .. } | Thing::Curve { .. } => &[],
             };
             for &l in limits {
                 let r = self.s.rate(l, i as u32).abs();

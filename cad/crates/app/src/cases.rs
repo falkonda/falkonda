@@ -118,7 +118,7 @@ impl Work {
 
 /// Boards that are parts themselves: their bodies are there to be picked, joined and measured, what one sees is the real board.
 impl Work {
-    pub fn sign(&self) -> &'static str { if self.asm.is_some() { "asm" } else if self.part.circuits().next().is_some() { "board" } else { "part" } }
+    pub fn sign(&self) -> &'static str { if self.asm.is_some() { "asm" } else if self.part.circuits().next().is_some() { "board" } else { self.part.is_norm().and_then(|n| n.1.family()).map_or("part", crate::norms::sign) } }
     fn circuit_shows(&self, step: u32) -> bool { self.part.circuits().any(|c| c.0 == step) && !self.part.look(app_doc::Body { step, piece: 0 }).hide }
     /// The bodies on the stage: which part and which body of it.
     fn on_stage(&self) -> Vec<(u32, app_doc::Body)> { match &self.asm { Some(a) => a.pieces.iter().map(|p| (p.which.0, p.is().shown.solid.id)).collect(), None => self.shown.iter().map(|s| (self.id, s.solid.id)).collect() } }

@@ -3,6 +3,7 @@
 use crate::clash::view;
 use crate::equations::{NONE, Owner, System};
 use crate::linear::{dot, eigen};
+use crate::wide::filled;
 use crate::model::{ConId, EntityId, PointId, Sketch};
 use crate::words::Refusal;
 
@@ -102,8 +103,8 @@ impl Analysis {
         s.look_all(true);
         let (np, n) = (s.np, s.eqs.len());
         let mut used = vec![false; np + 3];
-        for p in s.things[..s.ne].iter().flat_map(|t| t.points()) { used[p as usize] = true; }
-        for v in s.eqs.iter().flat_map(|e| e.of) { if (v as usize) < 2 * np { used[v as usize / 2] = true; } }
+        for p in (0..s.ne).flat_map(|i| s.points_of(i)) { used[p as usize] = true; }
+        for &v in (0..n).flat_map(|i| s.of(i)) { if (v as usize) < 2 * np { used[v as usize / 2] = true; } }
         let mut id = vec![NONE; s.x.len()];
         let mut vars = vec![];
         for v in 0..s.x.len() { if !s.given[v] && (v >= s.r0 || used[v / 2]) { id[v] = vars.len() as u32; vars.push(v as u32); } }
@@ -114,8 +115,8 @@ impl Analysis {
         let (mut r, mut flag) = (Sparse::new(m), vec![false; n]);
         for i in order {
             let mut how = vec![];
-            for (v, g) in s.eqs[i].of.into_iter().zip(s.g[i]) {
-                if v == NONE || a.id[v as usize] == NONE { continue; }
+            for (v, g) in filled(s.of(i), s.slopes(i)) {
+                if a.id[v as usize] == NONE { continue; }
                 let c = a.id[v as usize];
                 if r.add(c, g) && a.given_by[c as usize] != NONE { flag[a.given_by[c as usize] as usize] = true; }
             }
@@ -195,7 +196,7 @@ impl Analysis {
             let eqs: Vec<(usize, f64)> = std::iter::once((q.eq as usize, 1.0 / q.l)).chain(q.mix.iter().map(|&(i, f)| (i as usize, -f))).collect();
             // the free directions these equations feel
             let mut dirs: Vec<u32> = vec![];
-            for v in eqs.iter().flat_map(|&(i, _)| s.eqs[i].of) {
+            for &v in eqs.iter().flat_map(|&(i, _)| s.of(i)) {
                 if v == NONE || self.id[v as usize] == NONE { continue; }
                 let c = self.id[v as usize];
                 let mut touch = |k: u32| if !dirs.contains(&k) { dirs.push(k); };
@@ -208,7 +209,7 @@ impl Analysis {
                 let mut o = vec![0.0; m];
                 for &(i, f) in &eqs {
                     s.look_one(i, true);
-                    for (v, g) in s.eqs[i].of.into_iter().zip(s.g[i]) { if v != NONE && self.id[v as usize] != NONE { o[self.id[v as usize] as usize] += f * g; } }
+                    for (v, g) in filled(s.of(i), s.slopes(i)) { if self.id[v as usize] != NONE { o[self.id[v as usize] as usize] += f * g; } }
                 }
                 o
             };

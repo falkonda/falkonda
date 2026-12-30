@@ -1,0 +1,226 @@
+//! What a body is made of, chosen from a list that can be searched, and materials of one's own. A material belongs to a body and has a look
+//! of its own. An appearance lies on top of that: where one hides the look of the material, the sheet says so.
+use crate::app::App;
+use crate::kit::*;
+use crate::num::{How, Info, N};
+use crate::theme::*;
+use crate::view::V;
+use crate::view::picture::{Sheet, surfaces};
+use crate::view::right::{frame, title};
+use crate::wear::On;
+use crate::work::{Sel, Work, swatch};
+use app_doc::pic::Wear;
+use app_doc::steps::Kind;
+use app_doc::tables::{Amount, Group, MATERIALS, Material, material};
+use app_doc::Body as Name;
+use app_ui::el::{Cursor, Field, Put, col, draw, field, icon, key, row, text};
+use app_ui::geom::rgba;
+use std::rc::Rc;
+
+/// The sheet of materials while it is open.
+pub struct Stock {
+    /// The tab it belongs to, and the body. Without one it is about the part.
+    work: u32,
+    pub body: Option<Name>,
+    find: String,
+    /// The numbers of an own material are open: how it stands in the list, so that a change finds it there.
+    edit: Option<String>,
+    /// Its look is being chosen.
+    looks: bool,
+}
+
+/// What each is called elsewhere: by its number, in other countries, and by the names of makers.
+const ALSO: [(&str, &str); 42] = [
+    ("al6061", "aluminum alu alloy 3.3211"), ("al7075", "aluminum alu alloy 3.4365 ergal zicral"), ("al6082", "aluminum alu alloy 3.2315"), ("al5083", "aluminum alu alloy 3.3547 marine"), ("al2024", "aluminum alu alloy dural 3.1355"), ("a380", "aluminum alu alloy adc10 casting"),
+    ("steel", "1.0577 a572 mild structural"), ("s235", "1.0038 a36 st37 mild structural"), ("c45", "1.0503 1045 carbon"), ("42crmo4", "1.7225 4140 alloy heat treated"), ("inox", "1.4301 v2a aisi"), ("316l", "1.4404 v4a aisi marine"), ("430", "1.4016 aisi magnetic"), ("17-4", "1.4542 630 hardened"),
+    ("iron", "gray grey gg25 class 35"), ("gjs400", "nodular spheroidal ggg40"), ("brass", "ms58 c36000 cuzn36pb3"), ("copper", "cu-etp c11000"), ("bronze", "phosphor c51000 cusn5"), ("ti2", "3.7035"), ("ti64", "3.7165 grade 5 tc4"), ("zamak", "zamac casting zp3"), ("in718", "nickel superalloy 2.4668"),
+    ("petg", "filament"), ("pla", "filament"), ("abs", "filament"), ("asa", "filament"), ("pc", "filament"), ("tpu", "filament flexible rubber"), ("pa12", "polyamide sls mjf powder"), ("resin", "sla photopolymer"),
+    ("pom", "delrin hostaform polyoxymethylene"), ("pa6", "polyamide"), ("pcm", "lexan makrolon pc clear"), ("pmma", "plexiglass plexiglas perspex pmma clear"), ("ptfe", "teflon"), ("hdpe", "pe"), ("silicone", "flexible seal"), ("glass", "window soda lime"), ("cfrp", "cfk fiber composite epoxy laminate"), ("plywood", "birch multiplex"), ("fr4", "pcb g10"),
+];
+/// Every word that was typed is somewhere in what is known of it.
+fn fits(m: &Material, find: &str) -> bool {
+    let all = format!("{} {} {}", m.name, m.group.name(), ALSO.iter().find(|a| a.0 == m.id).map_or("", |a| a.1)).to_lowercase();
+    find.to_lowercase().split_whitespace().all(|w| all.contains(w))
+}
+const NUMBERS: [&str; 8] = ["mat density", "mat strength", "mat stiffness", "mat thinning", "mat leads", "mat grows", "mat stores", "mat softens"];
+fn amount(k: &str) -> Option<Amount> { NUMBERS.iter().position(|n| *n == k).map(|i| Amount::ALL[i]) }
+
+impl App {
+    /// The sheet with all materials, for a body or for the part.
+    pub fn open_stock(&mut self, b: Option<Name>) {
+        (self.menu, self.ring, self.sheet) = (None, None, None);
+        self.dirty = true;
+        if self.asm().is_some() { self.tell("A material belongs to a part. Open the part to change it, or give the component an appearance here", Some(("Appearance", act(App::open_wear)))); return; }
+        self.close_wear();
+        let Some(work) = self.here else { return };
+        if self.work().is_none_or(|w| w.sketch.is_some() || w.tool.is_some()) { return; }
+        (self.stock, self.right) = (Some(Stock { work, body: b, find: String::new(), edit: None, looks: false }), true);
+        self.focus = Some(key("stock-find"));
+        self.sized();
+    }
+    pub fn close_stock(&mut self) -> bool { self.dirty = true; self.stock.take().is_some() }
+    /// One step back: from choosing the look to the numbers, from those to the list, from that out.
+    pub fn stock_escape(&mut self) -> bool {
+        self.dirty = true;
+        match &mut self.stock { None => false, Some(s) if s.looks => { s.looks = false; true } Some(s) if s.edit.is_some() => { s.edit = None; true } Some(s) if !s.find.is_empty() => { s.find.clear(); self.refill = true; true } Some(_) => self.close_stock() }
+    }
+    /// It follows what is picked, and goes when it could not be about anything any more.
+    pub fn stock_tick(&mut self) {
+        let Some(s) = &self.stock else { return };
+        let gone = self.work().is_none_or(|w| w.id != s.work || w.sketch.is_some() || w.tool.is_some() || w.asm.is_some());
+        if gone || self.page().is_some() || self.paper().is_some() { self.close_stock(); return; }
+        let (Some(w), Some(s)) = (self.work(), &self.stock) else { return };
+        // while a part is tested its bodies are chosen on that page
+        let body = if self.test().is_some() { s.body } else if w.shown.len() < 2 { None } else { match &w.sel[..] { [p] => match &p.what { Sel::Body(b) => Some(*b), Sel::Face(f) => w.find_face(f).map(|(b, _)| w.shown[b].solid.id), _ => s.body }, [] => None, _ => s.body } };
+        let m = made(w, body);
+        // the list has the numbers as they are now, also after Undo
+        let to = s.edit.as_ref().filter(|e| m.own() && **e != m.id).map(|e| (e.clone(), m.id.to_string()));
+        let (other, shut) = (body != s.body, s.edit.is_some() && !m.own());
+        if let Some((from, to)) = to.filter(|_| !other) {
+            for l in &mut self.set.materials { if *l == from { l.clone_from(&to); } }
+            if let Some(s) = &mut self.stock { s.edit = Some(to); }
+            self.keep_settings();
+            self.dirty = true;
+        }
+        if other || shut { if let Some(s) = &mut self.stock { (s.body, s.edit, s.looks) = (body, None, false); } self.dirty = true; }
+    }
+    fn stock_now(&self) -> Option<&'static Material> { let (w, s) = (self.work()?, self.stock.as_ref()?); Some(made(w, s.body)) }
+    fn stock_put(&mut self, m: &'static Material) {
+        let Some(s) = &mut self.stock else { return };
+        (s.edit, s.looks) = (None, false);
+        let b = s.body;
+        self.set_material(b, m.id);
+    }
+    /// A copy of the material that is on, with a name of its own, which then can be changed.
+    fn stock_own(&mut self) {
+        let Some(m) = self.stock_now() else { return };
+        let taken = |n: &str| self.set.materials.iter().any(|l| material(l).name == n);
+        let name = (1..).map(|i| if i == 1 { format!("My {}", m.name) } else { format!("My {} {i}", m.name) }).find(|n| !taken(n)).unwrap_or_default();
+        let Some(o) = m.called(&name) else { return };
+        self.set.materials.push(o.id.into());
+        self.keep_settings();
+        self.stock_put(o);
+        self.stock_edit();
+        self.focus = Some(key("mat-name"));
+    }
+    fn stock_edit(&mut self) {
+        let Some(m) = self.stock_now().filter(|m| m.own()) else { return };
+        // one that came with a file is in the list from now on
+        if !self.set.materials.iter().any(|l| l == m.id) { self.set.materials.push(m.id.into()); self.keep_settings(); }
+        if let Some(s) = &mut self.stock { (s.edit, s.looks) = (Some(m.id.into()), false); }
+        self.dirty = true;
+    }
+    /// Another version of an own material takes its place in the whole part.
+    fn stock_swap(&mut self, to: Option<&'static Material>) {
+        let (Some(from), Some(to)) = (self.stock_now(), to) else { return };
+        self.alter(|p| { if p.material == from.id { p.material = to.id.into(); } for l in p.bodies.values_mut() { if l.material == from.id { l.material = to.id.into(); } } });
+        let t = self.t;
+        if let Some(w) = self.work_mut() { w.dress(t); w.paint(t, true); }
+    }
+    pub fn stock_info(&self, k: &str) -> Option<Info> {
+        let (m, a) = (self.stock_now()?, amount(k)?);
+        let (min, max) = a.range();
+        Some(Info { value: a.of(m), sign: "", kind: if a == Amount::Softens { Kind::Count } else { Kind::Length }, min, max, sum: None, drives: None, name: a.says().0.into() })
+    }
+    pub fn stock_number(&mut self, k: &str, v: f64) { if let (Some(m), Some(a)) = (self.stock_now(), amount(k)) { self.stock_swap(m.with(a, v)); } }
+    fn stock_look(&mut self, to: Option<Wear>) { if let (Some(m), Some(w)) = (self.stock_now(), to) { self.stock_swap(m.looking(w)); } }
+    fn stock_drop(&mut self) {
+        let Some(m) = self.stock_now() else { return };
+        self.set.materials.retain(|l| l != m.id);
+        self.keep_settings();
+        if let Some(s) = &mut self.stock { (s.edit, s.looks) = (None, false); }
+        self.tell(&format!("{} is no longer in your list. This part keeps it", m.name), None);
+    }
+}
+fn made(w: &Work, b: Option<Name>) -> &'static Material { material(b.map_or(&w.part.material, |b| w.part.material_of(b))) }
+
+/// A ball that looks like the material, as everywhere where looks are chosen.
+fn ball(t: T, m: &'static Material, side: f32) -> El {
+    match m.look {
+        Wear::Coat(c) => draw(move |b, n| b.cell(n.r, 0.0, crate::picture::BALLS, crate::picture::ball(c))).size(side, side),
+        Wear::Paint(_) => row().size(side, side).justify(Put::Center).kid(row().size(side * 0.78, side * 0.78).round(side * 0.39).fill(swatch(m.id)).rim(1.0, rgba(0, 0, 0, if t.dark { 0.5 } else { 0.2 }))),
+    }
+}
+fn says(m: &Material) -> String { format!("{} g/cm³, {} {} MPa", fmt(m.density, 2), if m.care == app_doc::tables::Care::Brittle { "breaks at" } else { "holds" }, wide(m.yields)) }
+
+pub fn sheet(v: &V<'_>) -> Option<El> {
+    let (a, t) = (v.a, v.t);
+    let (w, s) = (a.work()?, a.stock.as_ref()?);
+    if s.work != w.id { return None; }
+    let m = made(w, s.body);
+    if s.edit.is_some() && m.own() { return Some(numbers(v, m, s.looks)); }
+    let what = s.body.map_or_else(|| w.part.name.clone(), |b| w.body_name(b));
+    // the one that is on
+    let mut e = section(t, true).kid(row().gap(11.0).pads(2.0, 0.0, 6.0, 0.0).kid(ball(t, m, 38.0)).kid(col().grow(1.0).kid(para(m.name, bold(), t.ink)).kid(para(says(m), small(), t.ink3))));
+    let bodies: Vec<Name> = w.shown.iter().map(|q| q.solid.id).filter(|b| s.body.is_none_or(|o| o == *b)).collect();
+    // an appearance lies on it: a real finish goes with it, anything else hides what it is made of
+    let worn: Vec<Wear> = bodies.iter().filter(|b| s.body.is_some() || w.part.look(**b).material.is_empty()).filter_map(|b| w.part.look(*b).wear()).collect();
+    if let Some(first) = worn.first().copied() {
+        let on = On::Bodies(bodies.clone());
+        let same = worn.iter().all(|w| *w == first);
+        let say = match m.finish(Some(first)) { Some(f) if same => format!("Finish: {f}"), _ if same => format!("Shows as {}", low(&crate::wear::name(first))), _ => "Shows as was chosen for its bodies".into() };
+        e = e.kid(row().min_h(30.0).gap(8.0).justify(Put::Between).kid(line(say, size(14.0), t.ink2)).kid(link(t, "Take it off", act(move |a| a.wear_on(&on, None))).tip("Take it off", "", "It looks like its material again")));
+    }
+    e = e.kid(row().min_h(30.0).gap(16.0).kid(if m.own() { link(t, "Change it", act(App::stock_edit)) } else { link(t, "Make your own", act(App::stock_own)).tip("Make your own", "", "A copy with a name, numbers and a look that you can change") })
+        .maybe((a.test().is_none() && !w.shown.is_empty()).then(|| { let b = s.body; link(t, "Finish or colour", act(move |a| { a.close_stock(); if let Some(b) = b { a.pick(Sel::Body(b), false); } else if a.wears().is_none() || !a.work().is_some_and(|w| w.sel.is_empty()) { a.pick_at(None, false); } a.open_wear(); })) })));
+    // the list
+    let first = found(a, w, &s.find).into_iter().flat_map(|g| g.1).next();
+    let find = field(Field { text: s.find.clone(), hint: "Search, like 304 or nylon".into(), ty: body(), color: t.ink, hint_color: t.ink3, mark: t.blue_soft, put: Put::Start, change: Some(Rc::new(|s| act(move |a| { if let Some(q) = &mut a.stock { q.find.clone_from(&s); } a.dirty = true; }))), enter: Some(Rc::new(move |_| act(move |a| if let Some(m) = first.filter(|_| a.stock.as_ref().is_some_and(|s| !s.find.is_empty())) { a.stock_put(m); if let Some(s) = &mut a.stock { s.find.clear(); a.focus = Some(key("stock-find")); } a.refill = true; }))), leave: None, cancel: Some(act(|a| { a.stock_escape(); if a.stock.is_some() { a.focus = Some(key("stock-find")); } })) })
+        .id("stock-find").h(34.0).grow(1.0);
+    let mut l = section(t, false).kid(row().pads(0.0, 9.0, 0.0, 9.0).margin(8.0, 0.0, 2.0, 0.0).gap(8.0).round(R2).fill(t.field).ring(0.5, t.line).kid(icon("search", 17.0).ink(t.ink3)).kid(find));
+    let groups = found(a, w, &s.find);
+    if groups.is_empty() { l = l.kid(para("Nothing in the list is called that. Take the one that is closest, then \"Make your own\".", size(14.0), t.ink3).margin(10.0, 0.0, 0.0, 0.0)); }
+    for (name, of) in groups {
+        l = l.kid(label(t, name));
+        for q in of {
+            let on = q.id == m.id;
+            let r = row().id((name, q.id)).min_h(42.0).pad(9.0, 3.0).margin(0.0, -9.0, 0.0, -9.0).gap(10.0).round(R2).cursor(Cursor::Hand).click(act(move |a| a.stock_put(q)))
+                .kid(ball(t, q, 26.0)).kid(col().grow(1.0).kid(line(q.name, if on { bold() } else { body() }, if on { t.blue_ink } else { t.ink })).kid(line(says(q), small(), t.ink3))).maybe(on.then(|| icon("check", 18.0).ink(t.blue_ink)));
+            l = l.kid(if on { r.fill(t.blue_soft) } else { r.hover(t.hover).press(t.press) });
+        }
+    }
+    Some(frame(t, ("stock", false), vec![title(t, None, "Material", Some(para(format!("What {what} is made of"), body(), t.ink2))), e, l], Some(done(t))))
+}
+fn done(t: T) -> El { row().kid(btn(t, None, "Done", Look::Main, act(|a| { a.close_stock(); })).grow(1.0)) }
+fn low(s: &str) -> String { let mut c = s.chars(); c.next().map_or(String::new(), |f| f.to_lowercase().chain(c).collect()) }
+
+/// The materials below their headings: those of this project and one's own first.
+fn found(a: &App, w: &Work, find: &str) -> Vec<(&'static str, Vec<&'static Material>)> {
+    let mut here: Vec<&'static Material> = vec![];
+    let mut add = |p: &app_doc::Part| for id in std::iter::once(&p.material).chain(p.bodies.values().map(|l| &l.material)).filter(|m| !m.is_empty()) { let m = material(id); if !here.iter().any(|h| h.id == m.id) { here.push(m); } };
+    add(&w.part);
+    for o in a.works.iter().filter(|o| o.asm.is_none()) { add(&o.part); }
+    let own: Vec<&'static Material> = a.set.materials.iter().map(|l| material(l)).filter(|m| m.own()).collect();
+    let mut l = vec![("In use", here), ("Your own", own)];
+    l.extend(Group::ALL.map(|g| (g.name(), MATERIALS.iter().filter(|m| m.group == g).collect())));
+    for g in &mut l { g.1.retain(|m| fits(m, find)); }
+    // one that is looked for stands there once
+    let now = a.stock.as_ref().map(|s| made(w, s.body).id);
+    if !find.trim().is_empty() || l[0].1.iter().all(|m| Some(m.id) == now) { l.remove(0); }
+    l.retain(|g| !g.1.is_empty());
+    // what is called like that stands before what only has to do with it: Copper before brass
+    let q = find.trim().to_lowercase();
+    if !q.is_empty() {
+        let far = |m: &&'static Material| { let n = m.name.to_lowercase(); if n.starts_with(&q) { 0 } else if n.contains(&q) { 1 } else { 2 } };
+        for g in &mut l { g.1.sort_by_key(far); }
+        l.sort_by_key(|g| far(&g.1[0]));
+    }
+    l
+}
+
+/// The numbers and the look of an own material.
+fn numbers(v: &V<'_>, m: &'static Material, looks: bool) -> El {
+    let (a, t) = (v.a, v.t);
+    let name = crate::view::paper::write_in(t, "mat-name", m.name, "Its name", Put::Start, |a, s| { let m = a.stock_now().and_then(|m| m.called(&s)); a.stock_swap(m); });
+    let e = section(t, true).kid(label(t, "Name")).kid(name);
+    let mut e = e.kid(row().min_h(36.0).margin(6.0, 0.0, 0.0, 0.0).gap(8.0).justify(Put::Between).kid(line("Looks like", body(), t.ink2)).kid(select(t, "mat-look", Some(crate::wear::dot(m.look)), &crate::wear::name(m.look), 30.0, move |a, _| { if let Some(s) = &mut a.stock { s.looks = !looks; } a.dirty = true; }).max_w(172.0)));
+    if looks { e = e.kid(surfaces(v, Some(m.look), &Sheet { plain: "", paints: true, fits: None, set: App::stock_look })); }
+    let mut n = section(t, false).kid(head(t, "Numbers"));
+    for (k, a_) in NUMBERS.iter().zip(Amount::ALL) {
+        let (name, unit, say) = a_.says();
+        n = n.kid(row().min_h(34.0).gap(10.0).justify(Put::Between).kid(line(name, body(), t.ink2)).kid(row().gap(5.0).kid(a.num(N::Own(k), "panel", How::Plain)).maybe((!unit.is_empty()).then(|| text(unit, body()).ink(t.ink3)))).tip(name, "", say));
+    }
+    let n = n.kid(para("A change goes into this part and into your list. Other parts keep the numbers they have.", size(14.0), t.ink3).margin(8.0, 0.0, 0.0, 0.0));
+    let more = section(t, false).kid(row().min_h(34.0).gap(16.0).kid(link(t, "Back to the list", act(|a| { if let Some(s) = &mut a.stock { (s.edit, s.looks) = (None, false); } a.dirty = true; }))).kid(link(t, "Take it off your list", act(App::stock_drop))));
+    frame(t, ("stock", true), vec![title(t, None, m.name, Some(para("A material of your own", body(), t.ink2))), e, n, more], Some(done(t)))
+}

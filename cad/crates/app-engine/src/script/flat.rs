@@ -1,7 +1,8 @@
 //! Flat shapes in the words of the language: circles, blocks and slots by name, everything else by its points.
-use super::{Text, Val, num};
+use super::{Text, Val, num, nurbs};
 use crate::shape::Shape;
-use app_sketch::{Axis, ConId, ConKind as K, Constraint, Entity, EntityId, Piece, Point2, PointId, Sketch};
+use app_sketch::{Axis, ConId, ConKind as K, Constraint, Entity, EntityId, Exact, Piece, Point2, PointId, Sketch};
+use kern_script::kernel::Nurbs;
 use std::cell::RefCell;
 use std::collections::BTreeSet;
 use std::f64::consts::{FRAC_PI_2, PI};
@@ -82,13 +83,21 @@ fn outline(z: &Sizes<'_>, row: &[(u32, Piece)]) -> Text {
     let ents: Vec<u32> = row.iter().map(|p| p.0).collect();
     let round = |t: &mut Text, e: u32, r: f64| { match z.dia(e, r) { Ok(d) => t.code("circle(d=").val(&d, 0), Err(r) => t.code("circle(").val(&r, 0) }.code(")"); };
     if let [(e, Piece::Arc { c, r, full: true, .. })] = row { round(&mut t, *e, *r); at(&mut t, &z.way(*c, Axis::X), &z.way(*c, Axis::Y), &Val::zero()); return t; }
+    // half axes along the axes need no turn
+    if let [(_, Piece::Free(f))] = row && f.full && let Exact::Ellipse { c, u, v, .. } = f.exact() {
+        let (a, b, turn) = if same(u.y, 0.0) { (u, v, 0.0) } else if same(u.x, 0.0) { (v, u, 0.0) } else { (u, v, u.y.atan2(u.x).to_degrees()) };
+        t.code(format!("ellipse({},{})", num(a.norm()), num(b.norm())));
+        if turn != 0.0 { t.code(format!(".rotate(Z,{})", num(turn))); }
+        at(&mut t, &z.way(c, Axis::X), &z.way(c, Axis::Y), &Val::zero());
+        return t;
+    }
     let lines: Vec<&(u32, Piece)> = row.iter().filter(|p| p.1.is_line()).collect();
     let arcs: Vec<&(u32, Piece)> = row.iter().filter(|p| !p.1.is_line()).collect();
     let radius = |p: &Piece| if let Piece::Arc { r, .. } = p { *r } else { 0.0 };
     // a block, with or without round corners
     let straight = lines.len() == 4 && lines.iter().all(|p| level(&p.1) || upright(&p.1)) && lines.iter().filter(|p| level(&p.1)).count() == 2;
     if straight && (arcs.is_empty() || arcs.len() == 4 && arcs.iter().all(|a| quarter(&a.1) && same(radius(&a.1), radius(&arcs[0].1)))) && row.windows(2).all(|w| arcs.is_empty() || w[0].1.is_line() != w[1].1.is_line()) {
-        let (lo, hi) = bounds(&lines.iter().map(|p| **p).collect::<Vec<_>>());
+        let (lo, hi) = bounds(&lines.iter().map(|p| (**p).clone()).collect::<Vec<_>>());
         let (w, h) = (z.long(&ents, hi.x - lo.x), z.long(&ents, hi.y - lo.y));
         let m = Point2::new((lo.x + hi.x) / 2.0, (lo.y + hi.y) / 2.0);
         let corner = close(lo, Point2::ZERO);
@@ -103,7 +112,7 @@ fn outline(z: &Sizes<'_>, row: &[(u32, Piece)]) -> Text {
         let r = radius(&p.1);
         let l = z.long(&[a.0, b.0], a.1.length());
         let d = match z.dia(p.0, r) { Ok(d) if !d.is_plain() => d, Err(r) => r.twice(), _ => match z.dia(q.0, r) { Ok(d) => d, Err(r) => r.twice() } };
-        let (lo, hi) = bounds(&[**a, **b]);
+        let (lo, hi) = bounds(&[(**a).clone(), (**b).clone()]);
         let m = Point2::new((lo.x + hi.x) / 2.0, (lo.y + hi.y) / 2.0);
         t.code("slot(").val(&l.plus(&d), 0).code(",").val(&d, 0).code(")");
         if upright(&a.1) { t.code(".rotate(Z,90)"); }
@@ -114,7 +123,14 @@ fn outline(z: &Sizes<'_>, row: &[(u32, Piece)]) -> Text {
     let mut l = vec![p(row[0].1.start())];
     for (i, (_, s)) in row.iter().enumerate() {
         let last = i + 1 == row.len();
-        match s { Piece::Line { b, .. } => if !last { l.push(p(*b)); }, s => l.push(format!("arc({},{})", p(s.at(0.5).0), p(if last { row[0].1.start() } else { s.end() }))) }
+        match s {
+            Piece::Line { b, .. } => if !last { l.push(p(*b)); },
+            Piece::Free(f) => l.push(match f.exact() {
+                Exact::Ellipse { c, u, v, .. } => format!("ellipse_arc({},{},{},{})", p(c), p(u), p(v), p(if last { row[0].1.start() } else { f.b })),
+                Exact::Spline { degree, knots, poles, weights } => { let mut c = Nurbs { degree, knots, poles, weights }; if last && let Some(e) = c.poles.last_mut() { *e = row[0].1.start(); } nurbs(&c, p) }
+            }),
+            s => l.push(format!("arc({},{})", p(s.at(0.5).0), p(if last { row[0].1.start() } else { s.end() }))),
+        }
     }
     let long = l.join(",");
     t.code("poly(");

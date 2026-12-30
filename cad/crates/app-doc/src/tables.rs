@@ -1,5 +1,7 @@
 //! Values to look up: screws and materials.
 
+pub use crate::materials::*;
+
 /// Everything about a metric screw that a hole for it needs, in millimetres.
 ///
 /// Looked up on 24 December 2026, each value in at least two places: threads ISO 262 and ISO 965, thread drills ISO 2306,
@@ -48,54 +50,6 @@ pub const SCREWS: [Screw; 12] = [
 pub const USUAL: &str = "M4";
 pub fn screw(name: &str) -> Option<&'static Screw> { SCREWS.iter().find(|s| s.name == name) }
 
-/// How a material looks on the screen.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Finish { Aluminium, Steel, White, Graphite, Green }
-
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Material {
-    pub id: &'static str,
-    pub name: &'static str,
-    /// Grams in a cubic centimetre.
-    pub density: f64,
-    /// Newtons on a square millimetre, for one times its length.
-    pub stiffness: f64,
-    /// How much thinner it gets when it is pulled longer.
-    pub poisson: f64,
-    /// Newtons on a square millimetre until it stays bent.
-    pub yields: f64,
-    /// How well it leads heat, W/(m K), and how much it grows, millionths of its length for one degree.
-    pub leads: f64,
-    pub grows: f64,
-    /// Joules that make a gram one degree warmer.
-    pub stores: f64,
-    /// From this temperature on, °C, it is noticeably weaker than when it is cold.
-    pub softens: f64,
-    pub finish: Finish,
-    /// Printed or moulded, so thinner walls hold.
-    pub plastic: bool,
-}
-impl Material {
-    /// Grams of a volume in cubic millimetres.
-    pub fn grams(&self, volume: f64) -> f64 { volume * self.density / 1000.0 }
-}
-
-/// Warmth looked up on 28 December 2026: MakeItFrom, EN 1993-1-2, the data sheets of Swiss Steel (1.4301), Nolte and Direct Plastics
-/// (PETG), Xometry and Formlabs (PA12). `softens` is a careful choice of ours, well below where the tables end.
-pub const MATERIALS: [Material; 7] = [
-    Material { id: "al6061", name: "Aluminium 6061-T6", density: 2.70, stiffness: 69e3, poisson: 0.33, yields: 276.0, leads: 167.0, grows: 23.6, stores: 0.896, softens: 100.0, finish: Finish::Aluminium, plastic: false },
-    Material { id: "al7075", name: "Aluminium 7075-T6", density: 2.81, stiffness: 71.7e3, poisson: 0.33, yields: 503.0, leads: 130.0, grows: 23.4, stores: 0.96, softens: 100.0, finish: Finish::Aluminium, plastic: false },
-    Material { id: "steel", name: "Steel S355", density: 7.85, stiffness: 210e3, poisson: 0.3, yields: 355.0, leads: 53.0, grows: 12.0, stores: 0.44, softens: 200.0, finish: Finish::Steel, plastic: false },
-    Material { id: "inox", name: "Stainless 304", density: 8.0, stiffness: 193e3, poisson: 0.29, yields: 215.0, leads: 15.0, grows: 16.0, stores: 0.5, softens: 60.0, finish: Finish::Steel, plastic: false },
-    Material { id: "petg", name: "PETG, printed", density: 1.27, stiffness: 2100.0, poisson: 0.38, yields: 47.0, leads: 0.2, grows: 68.0, stores: 1.2, softens: 60.0, finish: Finish::White, plastic: true },
-    Material { id: "pa12", name: "Nylon PA12, printed", density: 1.01, stiffness: 1700.0, poisson: 0.39, yields: 48.0, leads: 0.2, grows: 111.0, stores: 1.6, softens: 50.0, finish: Finish::Graphite, plastic: true },
-    Material { id: "fr4", name: "Circuit board, FR4", density: 1.9, stiffness: 22e3, poisson: 0.17, yields: 300.0, leads: 0.4, grows: 14.0, stores: 1.1, softens: 130.0, finish: Finish::Green, plastic: true },
-];
-/// Chips, sockets and all else on a board, taken together. Nobody chooses it for a part.
-const ELECTRONICS: Material = Material { id: "electronics", name: "Electronics", density: 1.8, stiffness: 15e3, poisson: 0.3, yields: 60.0, leads: 1.0, grows: 10.0, stores: 0.9, softens: 85.0, finish: Finish::Graphite, plastic: true };
-
-/// The first one for a name that is not known.
-pub fn material(id: &str) -> &'static Material { if id == ELECTRONICS.id { &ELECTRONICS } else { MATERIALS.iter().find(|m| m.id == id).unwrap_or(&MATERIALS[0]) } }
 
 #[cfg(test)]
 mod tests {
@@ -116,8 +70,5 @@ mod tests {
         assert!(SCREWS.windows(2).all(|p| p[0].d < p[1].d && p[0].clear < p[1].clear && p[0].sunk.0 < p[1].sunk.0 && p[0].cone < p[1].cone));
         assert!(screw(USUAL).is_some());
         assert_eq!(screw("M7"), None);
-        // A litre of water would weigh a kilogram; a cube of steel of 10 cm nearly eight.
-        assert!((material("steel").grams(1e6) - 7850.0).abs() < 1e-6);
-        assert_eq!(material("?").id, "al6061");
     }
 }

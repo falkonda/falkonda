@@ -1,0 +1,51 @@
+From 32074cc49287fc07d78be669f37a2c27a7a48342 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Wed, 30 Dec 2026 15:46:44 +0000
+Subject: [PATCH] occt-bop: a face knows the holes that were added to it
+
+A face that is cut gets its outer wire first and its holes after that. What was kept to tell whether a place lies in the face
+was made in between and stayed without the holes, as BOPAlgo_BuilderFace renews it there. So the middle of a hole could count
+as a place in the face, and two equal pieces were taken for different ones, by chance, depending on the order in memory.
+---
+ crates/occt-bop/src/bopalgo/builder_face.rs |  1 +
+ crates/occt-inttools/src/context.rs         | 12 ++++++++++++
+ 2 files changed, 13 insertions(+)
+
+diff --git a/crates/occt-bop/src/bopalgo/builder_face.rs b/crates/occt-bop/src/bopalgo/builder_face.rs
+index 23a9fee..e35059a 100644
+--- a/crates/occt-bop/src/bopalgo/builder_face.rs
++++ b/crates/occt-bop/src/bopalgo/builder_face.rs
+@@ -435,6 +435,7 @@ impl BuilderFace {
+                         let _ = bb.add(f.as_shape(), &w);
+                     }
+                 }
++                let _ = ctx.renew_fclass2d(&f);
+             }
+             self.base.areas.push(f.into_shape());
+         }
+diff --git a/crates/occt-inttools/src/context.rs b/crates/occt-inttools/src/context.rs
+index b81b37a..fdb8e7e 100644
+--- a/crates/occt-inttools/src/context.rs
++++ b/crates/occt-inttools/src/context.rs
+@@ -156,6 +156,18 @@ impl Context {
+         Ok(self.fclass2d_map.find_from_index(idx))
+     }
+ 
++    /// To call once a wire has been added to a face: what was kept of it knows only the wires it had before.
++    pub fn renew_fclass2d(&mut self, f: &Face) -> Result<()> {
++        let idx = self.fclass2d_map.find_index(f.as_shape());
++        if idx != 0 {
++            let mut ff = f.clone();
++            ff.set_orientation(Orientation::Forward);
++            let tol_f = bt::tolerance_face(&ff);
++            self.fclass2d_map.change_from_index(idx).init(&ff, tol_f)?;
++        }
++        Ok(())
++    }
++
+     pub fn surface_adaptor(&mut self, f: &Face) -> Result<&BRepAdaptorSurface> {
+         let idx = self.surf_adaptor_map.find_index(f.as_shape());
+         if idx == 0 {
+-- 
+2.43.0
+

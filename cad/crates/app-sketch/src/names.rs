@@ -82,8 +82,13 @@ impl Sketch {
                     let hole = n.rows.iter().any(|r| r.closed && inside(r.segs.iter(), self.pt(c)));
                     file(if hole { "hole" } else { "circle" }, self.pt(c), Of::Thing(e.id));
                 }
+                Entity::Ellipse { ends: None, .. } | Entity::Spline(_) if e.what.ends().is_none() && !e.help => {
+                    let mid = self.piece_of(&e.what).map_or(Point2::ZERO, |g| { let (lo, hi) = g.bounds(); lo.lerp(hi, 0.5) });
+                    let hole = n.rows.iter().any(|r| r.closed && inside(r.segs.iter(), mid));
+                    file(if hole { "hole" } else { e.what.word() }, mid, Of::Thing(e.id));
+                }
                 Entity::Circle { c, .. } => file("help circle", self.pt(c), Of::Thing(e.id)),
-                Entity::Line { .. } | Entity::Arc { .. } => if e.help || !n.rows[n.row[&e.id]].closed { file(&format!("{help}{}", e.what.word()), middle(e.id), Of::Thing(e.id)); },
+                Entity::Line { .. } | Entity::Arc { .. } | Entity::Ellipse { .. } | Entity::Spline(_) => if e.help || !n.rows[n.row[&e.id]].closed { file(&format!("{help}{}", e.what.word()), middle(e.id), Of::Thing(e.id)); },
                 Entity::Dot { p } if !e.help => file("point", self.pt(p), Of::Dot(e.id, n.root[p.0 as usize])),
                 _ => {}
             }
@@ -176,8 +181,8 @@ impl Sketch {
             let mut said: Vec<(String, Vec<(EntityId, f64)>)> = vec![];
             for (i, g) in s.iter().enumerate() {
                 let (f, before, after) = (face(g, 0.5), &s[(i + k - 1) % k], &s[(i + 1) % k]);
-                let round = !g.is_line() && before.is_line() && after.is_line() && soft(before, g) && soft(g, after) && r.kind != "slot";
-                let name = toward(if round && g.bend() * r.out < 0.0 { -f } else { f }).to_string() + if g.is_line() { " side" } else if round { " round" } else if r.kind == "slot" { " end" } else { " arc" };
+                let round = !g.is_line() && !g.is_free() && before.is_line() && after.is_line() && soft(before, g) && soft(g, after) && r.kind != "slot";
+                let name = toward(if round && g.bend(0.5) * r.out < 0.0 { -f } else { f }).to_string() + if g.is_line() { " side" } else if round { " round" } else if r.kind == "slot" { " end" } else if g.is_free() { " curve" } else { " arc" };
                 let one = (r.ids[i], g.at(0.5).0.dot(f));
                 match said.iter_mut().find(|o| o.0 == name) { Some(o) => o.1.push(one), None => said.push((name, vec![one])) }
             }
@@ -217,6 +222,7 @@ impl Sketch {
 
 /// What a closed row of pieces is called.
 fn shape(s: &[Piece]) -> &'static str {
+    if s.iter().any(Piece::is_free) { return "shape"; }
     let same = |v: &[f64], t: f64| v.iter().all(|x| (x - v[0]).abs() < t * v[0].abs());
     let lines: Vec<&Piece> = s.iter().filter(|g| g.is_line()).collect();
     let radii: Vec<f64> = s.iter().filter_map(|g| match *g { Piece::Arc { r, .. } => Some(r), _ => None }).collect();

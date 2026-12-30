@@ -1,9 +1,9 @@
-//! Closed areas: what the drawn lines, arcs and circles go round, and where an outline is still open.
+//! Closed areas: what the drawn lines, arcs and curves go round, and where an outline is still open.
 //!
 //! All of them cut each other into edges between nodes; helper lines stay out. Every edge is walked both ways, and always
 //! taking the next one to the left at a node goes round each closed area once.
 
-use crate::geom::{Piece, area, crossings, inside, level, meets, rank};
+use crate::geom::{Free, Piece, area, crossings, inside, level, meets, rank};
 use crate::model::{Entity, EntityId, PointId, Sketch};
 use kern_math::{Point2, Vec2};
 use std::cmp::Reverse;
@@ -80,7 +80,8 @@ impl Sketch {
             Entity::Line { a, b } => Some(Piece::Line { a: self.pt(a), b: self.pt(b) }),
             Entity::Circle { c, r } => Some(Piece::circle(self.pt(c), r)),
             Entity::Arc { c, a, b } => Some(Piece::Arc { a: self.pt(a), b: self.pt(b), c: self.pt(c), r: self.radius_of(e), left: true, full: a == b }),
-            _ => None,
+            Entity::Ellipse { .. } | Entity::Spline(_) => self.free_of(e).map(Piece::Free),
+            Entity::Dot { .. } | Entity::Axis(_) => None,
         }
     }
 
@@ -162,7 +163,11 @@ impl Region {
         for s in self.sides() {
             heights.push(s.piece.start().y);
             // only where the arc itself turns: a flat one belongs to a circle that reaches far beyond the area
-            if let Piece::Arc { c, r, .. } = s.piece { heights.extend([c.y - r, c.y + r].into_iter().filter(|y| s.piece.within(Point2::new(c.x, *y), 0.0))); }
+            match s.piece {
+                Piece::Arc { c, r, .. } => heights.extend([c.y - r, c.y + r].into_iter().filter(|y| s.piece.within(Point2::new(c.x, *y), 0.0))),
+                Piece::Free(ref f) => heights.extend(f.turns()),
+                Piece::Line { .. } => {}
+            }
         }
         heights.sort_by(f64::total_cmp);
         let mut bands: Vec<(f64, f64)> = heights.windows(2).map(|w| (w[1] - w[0], (w[0] + w[1]) / 2.0)).collect();
@@ -187,7 +192,7 @@ impl Region {
 }
 
 impl Outline {
-    /// Whether a place is inside. Exact for arcs too.
+    /// Whether a place is inside. Exact for arcs and free curves too.
     pub fn contains(&self, p: Point2) -> bool {
         inside(self.sides.iter().map(|s| &s.piece), p)
     }
@@ -247,8 +252,8 @@ struct Edge {
     live: bool,
 }
 
-/// One drawn thing, and those that are the same circle once more.
-struct Curve {
+/// One drawn thing, and those that are the same circle or closed curve once more.
+struct Strand {
     piece: Piece,
     ids: Vec<EntityId>,
     ends: Option<[u32; 2]>,
@@ -301,18 +306,22 @@ impl Net {
         let tol = 2e-7 * size;
         let mut net = Self { size, tol, ..Self::default() };
         let mut find = Finder { grid: HashMap::new(), cell: 4.0 * tol };
-        let mut curves: Vec<Curve> = vec![];
+        let mut curves: Vec<Strand> = vec![];
         for e in sk.ents.iter().filter(|e| !e.help) {
             let Some(g) = sk.piece_of(&e.what) else { continue };
             if !(g.length() >= 2.0 * tol) { continue; }
-            let (lo, hi) = match g { Piece::Line { a, b } => (a.min(b), a.max(b)), Piece::Arc { c, r, .. } => (c - Vec2::new(r, r), c + Vec2::new(r, r)) };
+            let (lo, hi) = g.bounds();
+            if let Piece::Free(f) = &g && f.full && let Some(twin) = curves.iter_mut().find(|h| f.is_same(&h.piece)) { twin.ids.push(e.id); continue; }
             if let Piece::Arc { c, r, full, .. } = g {
                 if !(r > tol) { continue; }
-                let same = |h: &&mut Curve| matches!(h.piece, Piece::Arc { c: o, r: s, full: true, .. } if o.dist(c) < tol && (s - r).abs() < tol);
+                let same = |h: &&mut Strand| matches!(h.piece, Piece::Arc { c: o, r: s, full: true, .. } if o.dist(c) < tol && (s - r).abs() < tol);
                 if full && let Some(twin) = curves.iter_mut().find(same) { twin.ids.push(e.id); continue; }
             }
             let ends = e.what.ends().filter(|_| !g.is_full()).map(|[a, b]| [find.node(&mut net.nodes, g.start(), Some(a)), find.node(&mut net.nodes, g.end(), Some(b))]);
-            curves.push(Curve { piece: g, ids: vec![e.id], ends, cuts: ends.map_or(vec![], |[a, b]| vec![(0.0, a), (1.0, b)]), lo, hi });
+            curves.push(Strand { piece: g, ids: vec![e.id], ends, cuts: ends.map_or(vec![], |[a, b]| vec![(0.0, a), (1.0, b)]), lo, hi });
+        }
+        for c in curves.iter_mut().filter(|c| c.piece.is_free()) {
+            for (t, s, p) in c.piece.crosses_itself(tol) { let n = find.node(&mut net.nodes, p, None); c.cuts.extend([(t, n), (s, n)]); }
         }
         for j in 1..curves.len() {
             let (before, rest) = curves.split_at_mut(j);
@@ -323,7 +332,7 @@ impl Net {
     }
 
     /// Cuts two curves where they meet.
-    fn cross(&mut self, find: &mut Finder, g: &mut Curve, h: &mut Curve) {
+    fn cross(&mut self, find: &mut Finder, g: &mut Strand, h: &mut Strand) {
         let tol = self.tol;
         if g.lo.x > h.hi.x + tol || h.lo.x > g.hi.x + tol || g.lo.y > h.hi.y + tol || h.lo.y > g.hi.y + tol { return; }
         // an end of one that lies on the other
@@ -342,8 +351,9 @@ impl Net {
         for p in meets(&g.piece, &h.piece, tol) {
             // where they run almost alongside, the place that comes out is loose: an end that is there already is meant
             if ends[0].is_some() {
-                let (u, v) = (g.piece.at(g.piece.nearest(p)).1, h.piece.at(h.piece.nearest(p)).1);
-                let (s, k) = (u.cross(v).abs(), (g.piece.bend() - h.piece.bend() * if u.dot(v) < 0.0 { -1.0 } else { 1.0 }).abs());
+                let (t, r) = (g.piece.nearest(p), h.piece.nearest(p));
+                let (u, v) = (g.piece.at(t).1, h.piece.at(r).1);
+                let (s, k) = (u.cross(v).abs(), (g.piece.bend(t) - h.piece.bend(r) * if u.dot(v) < 0.0 { -1.0 } else { 1.0 }).abs());
                 let near = (20.0 * tol / s.max(1e-6)).max(if k > 1e-9 { 4.0 * (2.0 * tol / k).sqrt() } else { 0.0 }).min(0.02 * self.size);
                 if ends.iter().flatten().any(|&q: &Point2| p.dist(q) < near) { continue; }
             }
@@ -353,7 +363,7 @@ impl Net {
     }
 
     /// Makes the edges between neighbouring cuts.
-    fn cut_up(&mut self, curves: &mut [Curve]) {
+    fn cut_up(&mut self, curves: &mut [Strand]) {
         let mut seen: HashMap<(u32, u32), Vec<u32>> = HashMap::new();
         for (i, c) in curves.iter_mut().enumerate() {
             let len = c.piece.length();
@@ -367,34 +377,40 @@ impl Net {
                     self.nodes.push(Node { p: c.piece.start(), pt: None, out: vec![] });
                 }
                 let one = l.len() == 1;
-                for k in 0..l.len() { self.edge(&mut seen, i, c, l[k].1, l[(k + 1) % l.len()].1, one); }
+                for k in 0..l.len() { self.edge(&mut seen, i, c, [l[k], l[(k + 1) % l.len()]], one); }
             } else {
-                for w in l.windows(2) { self.edge(&mut seen, i, c, w[0].1, w[1].1, false); }
+                for w in l.windows(2) { self.edge(&mut seen, i, c, [w[0], w[1]], false); }
             }
         }
         self.next = vec![0; 2 * self.edges.len()];
     }
 
     /// Adds an edge. Two on top of each other count once.
-    fn edge(&mut self, seen: &mut HashMap<(u32, u32), Vec<u32>>, src: usize, of: &Curve, a: u32, b: u32, full: bool) {
-        if a == b && !full { return; }
+    fn edge(&mut self, seen: &mut HashMap<(u32, u32), Vec<u32>>, src: usize, of: &Strand, [(t0, a), (t1, b)]: [(f64, u32); 2], full: bool) {
+        // a curve can come back to where it crosses itself
+        if a == b && !full && !of.piece.is_free() { return; }
         let (p, q) = (self.nodes[a as usize].p, self.nodes[b as usize].p);
-        let piece = match of.piece { Piece::Line { .. } => Piece::Line { a: p, b: q }, Piece::Arc { c, r, left, .. } => Piece::Arc { a: p, b: q, c, r, left, full } };
+        let piece = match of.piece { Piece::Line { .. } => Piece::Line { a: p, b: q }, Piece::Arc { c, r, left, .. } => Piece::Arc { a: p, b: q, c, r, left, full }, Piece::Free(_) => of.piece.part(t0, t1, p, q) };
+        let len = piece.length();
+        if a == b && !full && len < 20.0 * self.tol { return; }
         let mid = piece.at(0.5).0;
         let there = seen.entry((a.min(b), a.max(b))).or_default();
-        if let Some(&k) = there.iter().find(|&&k| self.edges[k as usize].mid.dist(mid) < 20.0 * self.tol) {
+        if let Some(&k) = there.iter().find(|&&k| {
+            let e = &self.edges[k as usize];
+            if piece.is_free() || e.piece.is_free() { piece.distance(e.mid).max(e.piece.distance(mid)) < 20.0 * self.tol } else { e.mid.dist(mid) < 20.0 * self.tol }
+        }) {
             let ids = &mut self.edges[k as usize].ids;
             for id in &of.ids { if !ids.contains(id) { ids.push(*id); } }
             return;
         }
         there.push(self.edges.len() as u32);
-        self.edges.push(Edge { a, b, piece, src: src as u32, ids: of.ids.clone(), mid, len: piece.length(), live: true });
+        self.edges.push(Edge { a, b, piece, src: src as u32, ids: of.ids.clone(), mid, len, live: true });
     }
 
     /// The node a half-edge leaves from.
     fn start(&self, h: u32) -> u32 { let e = &self.edges[h as usize / 2]; if h & 1 == 0 { e.a } else { e.b } }
     /// The piece the way a half-edge runs.
-    fn piece(&self, h: u32) -> Piece { let g = self.edges[h as usize / 2].piece; if h & 1 == 0 { g } else { g.flip() } }
+    fn piece(&self, h: u32) -> Piece { let g = &self.edges[h as usize / 2].piece; if h & 1 == 0 { g.clone() } else { g.flip() } }
 
     /// Writes down at every node which half-edges leave it.
     fn leave(&mut self) {
@@ -449,11 +465,12 @@ impl Net {
         for n in &mut self.nodes {
             if n.out.len() < 2 { continue; }
             // compared a small way out, so that curves which start alike still have an order
-            let rho = n.out.iter().fold(f64::INFINITY, |m, &h| { let e = &self.edges[h as usize / 2]; m.min(0.1 * e.len).min(if let Piece::Arc { r, .. } = e.piece { 0.1 * r } else { m }) });
+            let rho = n.out.iter().fold(f64::INFINITY, |m, &h| { let e = &self.edges[h as usize / 2]; m.min(0.1 * e.len).min(match e.piece { Piece::Arc { r, .. } => 0.1 * r, Piece::Free(_) => 0.1 / e.piece.bend(f64::from(h & 1)).abs(), Piece::Line { .. } => m }) });
             by.clear();
             for &h in &n.out {
                 let back = h & 1 == 1;
                 let w = match self.edges[h as usize / 2].piece {
+                    Piece::Free(ref f) => { let u = f.leaving(back, rho); u.y.atan2(u.x) }
                     Piece::Line { a, b } => { let u = if back { a - b } else { b - a }; u.y.atan2(u.x) }
                     Piece::Arc { c, r, .. } => { let turn = if back { -1.0 } else { 1.0 }; (n.p.y - c.y).atan2(n.p.x - c.x) + turn * FRAC_PI_2 + (turn / r * rho / 2.0).asin() }
                 };
@@ -481,7 +498,7 @@ impl Net {
     /// things that run on in one line, so that merged areas get no needless seams.
     fn outline(&self, walk: &[u32], joined: bool) -> Outline {
         let src = |h: u32| self.edges[h as usize / 2].src;
-        let same = |g: u32, h: u32| src(g) == src(h) && (g ^ h) & 1 == 0 || joined && runs_on(&self.piece(g), &self.piece(h), self.tol);
+        let same = |g: u32, h: u32| src(g) == src(h) && (g ^ h) & 1 == 0 && goes_on(&self.piece(g), &self.piece(h)) || joined && runs_on(&self.piece(g), &self.piece(h), self.tol);
         let n = walk.len();
         let first = (0..n).find(|&i| !same(walk[(i + n - 1) % n], walk[i]));
         let mut sides: Vec<Side> = vec![];
@@ -490,14 +507,14 @@ impl Net {
             let (g, ids) = (self.piece(h), &self.edges[h as usize / 2].ids);
             match sides.last_mut() {
                 Some(s) if same(walk[(first.unwrap_or(0) + k - 1) % n], h) => {
-                    match &mut s.piece { Piece::Line { b, .. } | Piece::Arc { b, .. } => *b = g.end() }
+                    s.piece.go_on(&g);
                     for id in ids { if *id != s.from && !s.also.contains(id) { s.also.push(*id); } }
                 }
                 _ => sides.push(Side { piece: g, from: ids[0], also: ids[1..].to_vec() }),
             }
         }
         // one circle all the way round
-        if first.is_none() && let [Side { piece: Piece::Arc { a, b, full, .. }, .. }] = &mut sides[..] { *b = *a; *full = true; }
+        if first.is_none() && let [Side { piece: Piece::Arc { a, b, full, .. } | Piece::Free(Free { a, b, full, .. }), .. }] = &mut sides[..] { *b = *a; *full = true; }
         let area = area(sides.iter().map(|s| &s.piece));
         Outline { sides, area }
     }
@@ -537,7 +554,7 @@ impl Net {
                     let d = q.dist(p);
                     // what it crosses already is no gap, unless it bends back and would be met once more
                     let again = |x: Point2| x.dist(p) < best && x.dist(place(e.far).p) > 10.0 * self.tol && g.piece.within(x, self.tol);
-                    if (g.a == e.far || g.b == e.far) && !crossings(&self.edges[e.k].piece, &g.piece, self.tol).into_iter().flatten().any(again) { continue; }
+                    if (g.a == e.far || g.b == e.far) && !crossings(&self.edges[e.k].piece, &g.piece, self.tol).any(again) { continue; }
                     if d < best { (best, to) = (d, Some((q, None))); ents.truncate(self.edges[e.k].ids.len()); ents.extend(&g.ids); }
                 },
             }
@@ -553,9 +570,12 @@ impl Net {
 
 /// Whether one piece goes straight on into another, so that there is no corner and no change of bend between them.
 fn runs_on(g: &Piece, h: &Piece, tol: f64) -> bool {
-    match (*g, *h) {
+    match (g, h) {
         (Piece::Line { .. }, Piece::Line { .. }) => { let (u, v) = (g.at(1.0).1, h.at(0.0).1); u.dot(v) > 0.0 && u.cross(v).abs() < 1e-7 }
-        (Piece::Arc { c, r, left, full: false, .. }, Piece::Arc { c: o, r: s, left: l, full: false, .. }) => left == l && c.dist(o) < 10.0 * tol && (r - s).abs() < 10.0 * tol,
+        (&Piece::Arc { c, r, left, full: false, .. }, &Piece::Arc { c: o, r: s, left: l, full: false, .. }) => left == l && c.dist(o) < 10.0 * tol && (r - s).abs() < 10.0 * tol,
         _ => false,
     }
 }
+
+/// Whether the second of two pieces of the same thing begins where the first one ends. A curve that crosses itself can also turn off there.
+fn goes_on(g: &Piece, h: &Piece) -> bool { match (g, h) { (Piece::Free(g), Piece::Free(h)) => g.goes_on(h), _ => true } }

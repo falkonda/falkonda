@@ -1,0 +1,43 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Mon, 28 Dec 2026 15:58:35 +0000
+Subject: [PATCH 27/27] occt-io: a lost piece tells whether it was a solid
+
+---
+ crates/occt-io/src/step_read.rs | 6 ++++--
+ 1 file changed, 4 insertions(+), 2 deletions(-)
+
+diff --git a/crates/occt-io/src/step_read.rs b/crates/occt-io/src/step_read.rs
+index 77fd7a4..f96cc64 100644
+--- a/crates/occt-io/src/step_read.rs
++++ b/crates/occt-io/src/step_read.rs
+@@ -72,6 +72,8 @@ pub struct StepLost {
+     pub id: u64,
+     /// See [`StepPiece::nth`].
+     pub nth: usize,
++    /// It should have been a solid; else a surface.
++    pub solid: bool,
+     /// So many of its faces are missing.
+     pub faces: usize,
+     /// Why nothing at all of it could be built.
+@@ -4997,7 +4999,7 @@ pub fn read_step_with(bytes: &[u8], watch: &StepWatch<'_>) -> Result<StepImport>
+         for (nth, s) in stands.into_iter().enumerate() {
+             let raw = &made[at[&s.id]];
+             if raw.why.is_some() || raw.faces_lost > 0 {
+-                lost.push(StepLost { id: s.id, nth, faces: raw.faces_lost, why: raw.why.clone() });
++                lost.push(StepLost { id: s.id, nth, solid: is_solid(&entities[&s.id]), faces: raw.faces_lost, why: raw.why.clone() });
+             }
+             for shape in &raw.shapes {
+                 let mut shape = shape.clone();
+@@ -5022,7 +5024,7 @@ pub fn read_step_with(bytes: &[u8], watch: &StepWatch<'_>) -> Result<StepImport>
+                 let id = ids[nth];
+                 warnings.append(&mut raw.warnings);
+                 if (raw.why.is_some() || raw.faces_lost > 0) && !lost.iter().any(|l: &StepLost| l.id == id) {
+-                    lost.push(StepLost { id, nth, faces: raw.faces_lost, why: raw.why });
++                    lost.push(StepLost { id, nth, solid: is_solid(&entities[&id]), faces: raw.faces_lost, why: raw.why });
+                 }
+                 pieces.extend(raw.shapes.into_iter().map(|shape| StepPiece { id, nth, solid: raw.solid, shape }));
+             }
+-- 
+2.43.0
+

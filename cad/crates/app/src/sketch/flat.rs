@@ -75,8 +75,30 @@ impl Flat {
                 if *full { l[n] = l[0]; }
                 l
             }
+            Piece::Free(q) => self.bent(g, q.full),
         };
         self.cut(&l)
+    }
+    /// A free curve, with points as close as its bends ask for at this size.
+    fn bent(&self, g: &Piece, full: bool) -> Vec<[f64; 2]> {
+        let at = |t: f64| self.at(g.at(t).0);
+        let r = self.room.grow(200.0);
+        let seen = |a: [f64; 2], b: [f64; 2]| { let far = |i: usize, lo: f64, hi: f64| a[i].min(b[i]) > hi || a[i].max(b[i]) < lo; !(far(0, r.x as f64, r.right() as f64) || far(1, r.y as f64, r.bottom() as f64)) };
+        let off = |a: [f64; 2], b: [f64; 2], p: [f64; 2]| { let (d, w) = ([b[0] - a[0], b[1] - a[1]], [p[0] - a[0], p[1] - a[1]]); let l = d[0].hypot(d[1]); if l < 1e-9 { w[0].hypot(w[1]) } else { (d[0] * w[1] - d[1] * w[0]).abs() / l } };
+        // every stretch between two knots is looked at, so that no bend is missed
+        let n = (g.trace(0.0, 1.0).len()).clamp(8, 400);
+        let mut out = vec![at(0.0)];
+        for i in 0..n {
+            let (t0, t1) = (i as f64 / n as f64, (i + 1) as f64 / n as f64);
+            let mut todo = vec![(t0, t1, at(t1), 0)];
+            while let Some((a, b, q, deep)) = todo.pop() {
+                let p = out[out.len() - 1];
+                let l = [0.3, 0.5, 0.7].map(|k| at(a + (b - a) * k));
+                if deep < 9 && seen(p, q) && l.iter().any(|m| off(p, q, *m) > 0.12) { let m = (a + b) / 2.0; todo.push((m, b, q, deep + 1)); todo.push((a, m, l[1], deep + 1)); } else { out.push(q); }
+            }
+        }
+        if full { let last = out.len() - 1; out[last] = out[0]; }
+        out
     }
     /// Leaves out what lies far outside, since such places are too far away for the numbers of the graphics card.
     fn cut(&self, l: &[[f64; 2]]) -> Vec<Vec<Pt>> {
@@ -141,6 +163,7 @@ pub fn bounds(sk: &Sketch) -> Option<[f64; 4]> {
             Some(Piece::Arc { c, r, full: true, .. }) => { put(c.x - r, c.y - r); put(c.x + r, c.y + r); }
             Some(g @ Piece::Arc { .. }) => for i in 0..=24 { let p = g.at(i as f64 / 24.0).0; put(p.x, p.y); },
             Some(Piece::Line { a, b }) => { put(a.x, a.y); put(b.x, b.y); }
+            Some(g @ Piece::Free(_)) => { let (a, b) = g.bounds(); put(a.x, a.y); put(b.x, b.y); }
             None => {}
         }
     }

@@ -1,6 +1,7 @@
 //! Draws with the graphics card: the 3D stage into a picture of its own, then everything flat above it in one call.
 mod gpu;
 mod quads;
+mod room;
 mod stage;
 
 pub use gpu::{Card, Gpu, Power};
@@ -46,5 +47,10 @@ impl Draw {
         Ok(px)
     }
 
-    pub fn forget(&mut self, keep: &[u64]) { self.stage.forget(keep); }
+    /// Only these shapes are still needed: the first numbers of `Mesh::kin`.
+    pub fn forget(&mut self, keep: &std::collections::HashSet<u64>) { self.stage.forget(keep); }
+    /// How many things the last picture shows simpler than they are, because the card is full.
+    pub fn short(&self) -> usize { self.stage.short() }
+    /// Bytes that shapes take on the card.
+    pub fn held(&self) -> u64 { self.stage.held() }
 }

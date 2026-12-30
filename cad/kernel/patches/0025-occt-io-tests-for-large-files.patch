@@ -1,0 +1,205 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Mon, 28 Dec 2026 15:35:10 +0000
+Subject: [PATCH 25/27] occt-io: tests for large files
+
+---
+ crates/occt-io/tests/large_files.rs | 186 ++++++++++++++++++++++++++++
+ 1 file changed, 186 insertions(+)
+ create mode 100644 crates/occt-io/tests/large_files.rs
+
+diff --git a/crates/occt-io/tests/large_files.rs b/crates/occt-io/tests/large_files.rs
+new file mode 100644
+index 0000000..276da5a
+--- /dev/null
++++ b/crates/occt-io/tests/large_files.rs
+@@ -0,0 +1,186 @@
++//! What large assemblies of other programs hold: shapes that stand in many places, shapes that cannot be read, and
++//! round faces whose seam is in several pieces or not quite straight in the parameters of its surface.
++
++use std::sync::Arc;
++
++use occt_bop::Cut;
++use occt_geom::geom2d::{Curve2d, Line2d};
++use occt_gp::{Ax2, Ax2d, Dir, Dir2d, Pnt, Pnt2d};
++use occt_gprop::{surface_properties, volume_properties};
++use occt_io::{read_step, read_step_with, write_step, IoError};
++use occt_mesh::{IncrementalMesh, Parameters};
++use occt_prim::api::{MakeBox, MakeOneAxis};
++use occt_topo::brep::tool as bt;
++use occt_topo::{Builder, Edge, Explorer, Face, Orientation, Shape, ShapeEnum};
++
++fn block(lo: [f64; 3], hi: [f64; 3]) -> Shape {
++    MakeBox::from_corners(&Pnt::new(lo[0], lo[1], lo[2]), &Pnt::new(hi[0], hi[1], hi[2])).solid().unwrap().clone().into_shape()
++}
++
++fn triangles(s: &Shape) -> usize {
++    let p = Parameters { deflection: 0.2, angle: 0.1, ..Parameters::default() };
++    let m = IncrementalMesh::with_parameters(s, p).into_result();
++    m.faces.iter().map(|f| f.1.as_ref().unwrap().triangles.len()).sum()
++}
++
++/// Two bodies in one file, by hand: the second one's numbers follow those of the first.
++fn two(a: &Shape, b: &Shape) -> String {
++    let (a, b) = (write_step(a, "a").unwrap(), write_step(b, "b").unwrap());
++    let body = |t: &str| {
++        let from = t.find("DATA;").unwrap() + 5;
++        t[from..].split("ENDSEC;").next().unwrap().to_string()
++    };
++    let mut moved = String::new();
++    let mut rest = body(&b).as_str().to_owned();
++    while let Some(i) = rest.find('#') {
++        moved.push_str(&rest[..=i]);
++        let n = rest[i + 1..].chars().take_while(char::is_ascii_digit).count();
++        moved.push_str(&(rest[i + 1..i + 1 + n].parse::<u64>().unwrap() + 100_000).to_string());
++        rest = rest[i + 1 + n..].to_owned();
++    }
++    moved.push_str(&rest);
++    let head = &a[..a.find("DATA;").unwrap() + 5];
++    format!("{head}{}{moved}ENDSEC;\nEND-ISO-10303-21;\n", body(&a))
++}
++
++#[test]
++fn what_is_lost_is_told_and_the_rest_comes() {
++    let text = two(&block([0., 0., 0.], [1., 2., 3.]), &block([5., 0., 0.], [6., 1., 1.]));
++    let r = read_step(text.as_bytes()).unwrap();
++    assert_eq!((r.pieces.len(), r.lost.len()), (2, 0));
++    assert!(r.pieces.iter().all(|p| p.solid) && r.pieces[0].nth == 0 && r.pieces[1].nth == 1);
++    // the plane under one face of the first one is gone
++    let at = text.find("PLANE(").unwrap();
++    let broken = format!("{}NOTHING({}", &text[..at], &text[at + 6..]);
++    let r = read_step(broken.as_bytes()).unwrap();
++    assert_eq!(r.lost.len(), 1);
++    assert_eq!((r.lost[0].nth, r.lost[0].faces), (0, 1));
++    let second = r.pieces.iter().find(|p| p.nth == 1).unwrap();
++    assert!((volume_properties(&second.shape, false, false).unwrap().mass() - 1.0).abs() < 1e-9);
++}
++
++#[test]
++fn reading_can_be_watched_and_stopped() {
++    let text = two(&block([0., 0., 0.], [1., 2., 3.]), &block([5., 0., 0.], [6., 1., 1.]));
++    let most = std::sync::atomic::AtomicUsize::new(0);
++    read_step_with(text.as_bytes(), &|done, of| {
++        assert_eq!(of, 2);
++        most.fetch_max(done, std::sync::atomic::Ordering::Relaxed);
++        true
++    })
++    .unwrap();
++    assert_eq!(most.into_inner(), 2);
++    assert!(matches!(read_step_with(text.as_bytes(), &|_, _| false), Err(IoError::Stopped)));
++}
++
++/// The same file with every loop beginning `by` edges later, as another program may have written it.
++fn begun_elsewhere(text: &str, by: usize) -> String {
++    let mut parts = text.split("EDGE_LOOP(");
++    let mut out = parts.next().unwrap().to_string();
++    for p in parts {
++        let (from, to) = (p.find('(').unwrap() + 1, p.find(')').unwrap());
++        let mut l: Vec<&str> = p[from..to].split(',').collect();
++        let n = l.len();
++        l.rotate_left(by % n);
++        out.push_str(&format!("EDGE_LOOP({}{}{}", &p[..from], l.join(","), &p[to..]));
++    }
++    out
++}
++
++/// The same file with one edge running the other way: its vertices and its sense swapped, and with them each use of it.
++fn turned_edge(text: &str, id: &str) -> String {
++    let other = |l: &str| if l.ends_with(".T.);") { l.replace(".T.);", ".F.);") } else { l.replace(".F.);", ".T.);") };
++    let mut out = String::new();
++    for l in text.lines() {
++        if l.starts_with(&format!("{id} ")) || l.starts_with(&format!("{id}=")) {
++            let refs: Vec<&str> = l.split(',').collect();
++            assert!(l.contains("EDGE_CURVE") && refs.len() == 5, "{l}");
++            out.push_str(&other(&[refs[0], refs[2], refs[1], refs[3], refs[4]].join(",")));
++        } else if l.contains("ORIENTED_EDGE") && l.contains(&format!(",{id},")) {
++            out.push_str(&other(l));
++        } else {
++            out.push_str(l);
++        }
++        out.push('\n');
++    }
++    out
++}
++
++/// The edges that one loop runs along twice.
++fn seams(text: &str) -> Vec<String> {
++    let edge_of = |used: &str| {
++        let l = text.lines().find(|l| l.starts_with(&format!("{used} ")) || l.starts_with(&format!("{used}="))).unwrap();
++        l.split(',').nth(3).unwrap().trim().to_string()
++    };
++    let mut all = Vec::new();
++    for l in text.lines().filter(|l| l.contains("EDGE_LOOP(")) {
++        let list = &l[l.rfind('(').unwrap() + 1..l.find(')').unwrap()];
++        let used: Vec<String> = list.split(',').map(|u| edge_of(u.trim())).collect();
++        all.extend(used.iter().enumerate().filter(|(i, e)| used[..*i].contains(e)).map(|(_, e)| e.clone()));
++    }
++    all
++}
++
++/// A hole across the seam leaves it in two pieces, and each has its own side to be put right.
++#[test]
++fn a_hole_across_a_seam() {
++    let frame = Ax2::new(Pnt::new(0., 0., 0.), Dir::DZ, Dir::DX).unwrap();
++    let pin = MakeOneAxis::cylinder_axes(frame, 10., 60.).solid().unwrap().clone().into_shape();
++    let one = Cut::new(pin.clone(), block([5., -2., 20.], [15., 2., 30.])).shape().clone();
++    let two = Cut::new(one.clone(), block([5., -3., 40.], [15., 1., 45.])).shape().clone();
++    let across = Ax2::new(Pnt::new(0., 0., 30.), Dir::DX, Dir::DZ).unwrap();
++    let round = |s: Shape, r: f64| Cut::new(s, MakeOneAxis::cylinder_axes(across, r, 20.).solid().unwrap().clone().into_shape()).shape().clone();
++    let drilled = round(pin.clone(), 4.);
++    let slot = Cut::new(drilled.clone(), block([5., -2., 20.], [15., 2., 30.])).shape().clone();
++    for (name, s) in [("one hole", &one), ("two holes", &two), ("drilled", &drilled), ("slot", &slot)] {
++        let text = write_step(s, "pin").unwrap();
++        // other programs have no curves on the surfaces in their files
++        let mut files: Vec<String> = seams(&text).iter().map(|e| turned_edge(&text, e)).collect();
++        files.push(text);
++        for (text, by) in files.iter().flat_map(|t| (0..12).map(move |by| (t, by))) {
++        let back = read_step(begun_elsewhere(text, by).as_bytes()).unwrap().shape;
++        let (was, is) = (volume_properties(s, false, false).unwrap().mass(), volume_properties(&back, false, false).unwrap().mass());
++        assert!((was - is).abs() < 1e-7 * was, "{name}: volume {was} came back as {is}");
++        let (was, is) = (surface_properties(s, false).unwrap().mass(), surface_properties(&back, false).unwrap().mass());
++        assert!((was - is).abs() < 1e-7 * was, "{name}: area {was} came back as {is}");
++        assert!(triangles(&back) < 3 * triangles(s), "{name}: {} triangles", triangles(&back));
++        }
++    }
++}
++
++/// The two lines of a cone's seam lean by one digit, as they do when they were worked out from points.
++#[test]
++fn a_cone_whose_seam_leans_by_a_digit() {
++    let frame = Ax2::new(Pnt::new(0., 0., 0.), Dir::DZ, Dir::DX).unwrap();
++    for (low, high, turned) in (0..4).flat_map(|k| [(17., 5., k), (5., 17., k)]) {
++    let cone = MakeOneAxis::cone_axes(frame, low, high, 12.).unwrap().solid().unwrap().clone().into_shape();
++    let text = begun_elsewhere(&write_step(&cone, "cone").unwrap(), turned);
++    let cone = read_step(text.as_bytes()).unwrap().shape;
++    let straight = triangles(&cone);
++    let mut faces = Explorer::find(&cone, ShapeEnum::Face);
++    while faces.more() {
++        let f = Face::from_shape_unchecked(faces.current().oriented(Orientation::Forward));
++        faces.next();
++        let mut edges = Explorer::find(f.as_shape(), ShapeEnum::Edge);
++        while edges.more() {
++            let e = Edge::from_shape_unchecked(edges.current().oriented(Orientation::Forward));
++            edges.next();
++            if !bt::is_closed_on_face(&e, &f) {
++                continue;
++            }
++            let lean = |e: &Edge, by: f64| {
++                let (c, first, last, _) = bt::curve_on_surface(e, &f);
++                let Some(Curve2d::Line(l)) = c.as_deref() else { panic!("the seam is a line") };
++                let p = l.location();
++                (Arc::new(Curve2d::Line(Line2d::new(Ax2d::new(Pnt2d::new(p.x(), p.y()), Dir2d::new(by, 1.0).unwrap())))), first, last)
++            };
++            let (a, first, last) = lean(&e, 1e-15);
++            let (b, ..) = lean(&Edge::from_shape_unchecked(e.as_shape().oriented(Orientation::Reversed)), -1e-15);
++            Builder.update_edge_pcurves_face(&e, Some(a), Some(b), &f, 1e-7).unwrap();
++            Builder.range_face(&e, &f, first, last).unwrap();
++        }
++    }
++    let leaning = triangles(&cone);
++    assert!(leaning <= 2 * straight, "{low} {high} {turned}: {leaning} triangles instead of {straight}");
++    }
++}
+-- 
+2.43.0
+

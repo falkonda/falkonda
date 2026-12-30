@@ -10,13 +10,13 @@ impl Desk {
     /// The text of the script as it stands there.
     fn script(&self) -> String { self.app().work().unwrap().code.text.as_ref().map_or(String::new(), |s| s.text()) }
     /// Types a line below the script and gives what it came to.
-    fn line(&mut self, l: &str) -> Answer {
+    pub fn line(&mut self, l: &str) -> Answer {
         assert_eq!(self.s.f.ui.focused(), Some(key("cmd")), "the line has lost the keyboard before {l}");
         self.go(&format!("type {l}; key Enter"));
         self.app().work().unwrap().code.told.last().unwrap().is.clone()
     }
     /// Clicks into the line.
-    fn into_line(&mut self) -> &mut Self { let m = self.s.f.ui.rect(key("cmd")).expect("the line is there").mid(); self.go(&format!("click {} {}", m.x, m.y)) }
+    pub fn into_line(&mut self) -> &mut Self { let m = self.s.f.ui.rect(key("cmd")).expect("the line is there").mid(); self.go(&format!("click {} {}", m.x, m.y)) }
     #[track_caller]
     fn good(&mut self, l: &str, says: &str) -> &mut Self { let a = self.line(l); assert_eq!(a, Answer::Good(says.into()), "{l}"); self }
     #[track_caller]

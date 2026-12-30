@@ -23,6 +23,9 @@ To change it later, double-click the sketch in the list of steps.
 | **Rectangle** | `R` | corner to corner, or from the middle |
 | **Slot** | | a long hole: its two ends, then its width |
 | **Polygon** | | equal sides, for nuts and knobs |
+| **Ellipse** | | centre, half its length, half its width; all of it or a part |
+| **Spline** | `B` | a smooth curve through points, or pulled by them |
+| **Conic** | | leans into a corner: part of an ellipse, parabola or hyperbola |
 | **Round** | `F` | rounds corners |
 | **Trim** | `T` | cuts a line off where it crosses others |
 | **Offset** | `O` | a copy at the same distance all around |
@@ -32,6 +35,18 @@ To change it later, double-click the sketch in the list of steps.
 | **Helper line** | `X` | dashed lines that guide others and never become part of a shape |
 
 In a small window the bar shows the pictures alone. Point at one to read its name.
+
+## Free curves
+
+- **Spline:** click point after point. `Enter` or a double-click ends the curve, a click on the first point closes it. On the right you
+  choose whether the curve **Runs through** the points or **Is pulled** by them.
+- Drag any point to bend the curve. Click the curve, then **Add a point here**. Click a point and press `Delete` to take it off again.
+- **Set the direction here** gives a point a handle: turn it for the direction, pull it for how straight the curve leaves. A handle is a
+  helper line, so rules and sizes hold it too.
+- **Ellipse:** its two dashed half axes carry the sizes. For an arc of an ellipse choose **A part**, then click both ends.
+- **Conic:** click both ends, then the corner it leans to, then how full it is. A **Fullness** of 0.5 is a parabola, less is a part of an
+  ellipse, more is a hyperbola.
+- Curves stay exact in the solid, in STEP and in scripts. They are not cut into little lines.
 
 ## Sizes and rules
 

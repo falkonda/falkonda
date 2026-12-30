@@ -3,6 +3,7 @@
 use crate::equations::{Job, NONE, System};
 use crate::model::Sketch;
 use crate::state::Analysis;
+use crate::wide::filled;
 
 /// The equations of a sketch as it stands.
 pub struct Equations(System);
@@ -21,8 +22,7 @@ impl Equations {
     pub fn look(&mut self, i: usize) -> (f64, Vec<(usize, f64)>) {
         self.0.look_one(i, true);
         let mut l: Vec<(usize, f64)> = vec![];
-        for (v, g) in self.0.eqs[i].of.into_iter().zip(self.0.g[i]) {
-            if v == NONE { continue; }
+        for (v, g) in filled(self.0.of(i), self.0.slopes(i)) {
             match l.iter_mut().find(|e| e.0 == v as usize) { Some(e) => e.1 += g, None => l.push((v as usize, g)) }
         }
         (self.0.c[i], l)
@@ -51,9 +51,9 @@ pub fn apart(sk: &Sketch) -> Option<Apart> {
     let mut s = System::new(sk, &Job::default());
     if !s.fit { return None; }
     let a = Analysis::new(&mut s, None);
-    let rows = s.eqs.iter().zip(&s.g).map(|(e, g)| {
+    let rows = (0..s.eqs.len()).map(|i| {
         let mut r = vec![0.0; a.vars.len()];
-        for (v, g) in e.of.into_iter().zip(g) { if v != NONE && a.id[v as usize] != NONE { r[a.id[v as usize] as usize] += g; } }
+        for (v, g) in filled(s.of(i), s.slopes(i)) { if a.id[v as usize] != NONE { r[a.id[v as usize] as usize] += g; } }
         r
     }).collect();
     Some(Apart {

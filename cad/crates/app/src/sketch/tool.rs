@@ -1,6 +1,6 @@
 //! What the tool in the hand gets from the pointer and the keys, and the numbers that stand at it.
 use super::alter::{Changer, Job, Measure, Mirror, Offset, Trim};
-use super::draw::{Ctx, Drawer, Taken, What};
+use super::draw::{Ctx, Drawer, FULL, FULL_FROM, FULL_TO, Taken, What};
 use super::hand::Hand;
 use super::rules::Rule;
 use super::{Thing, Tone, Tool};
@@ -26,6 +26,13 @@ impl App {
         self.session_mut()?.tool = Some(Tool::Draw(d));
         self.dirty = true;
         Some(r)
+    }
+    /// Ends a curve that was still growing and keeps it. False if there is none.
+    fn end_curve(&mut self) -> bool {
+        if self.see_drawer(|d, _| d.grows()) != Some(true) { return false; }
+        let r = self.with_drawer(|d, c| d.finish(c, false));
+        self.took(r);
+        true
     }
     /// Lets someone look at the drawing tool with everything it needs.
     pub fn see_drawer<R>(&self, f: impl FnOnce(&Drawer, &Ctx<'_>) -> R) -> Option<R> {
@@ -77,6 +84,7 @@ impl App {
         self.typing = None;
         self.dirty = true;
         self.with_changer(|c, a| c.keep(a));
+        self.end_curve();
         let Some(s) = self.session_mut() else { return };
         s.ways.stop();
         (s.tool, s.hot, s.fight, s.slip, s.ghost, s.word, s.naming) = (None, None, None, None, None, None, None);
@@ -93,7 +101,8 @@ impl App {
     }
     pub fn tool_away(&mut self) { self.with_drawer(|d, _| d.away()); self.with_changer(|c, a| c.away(a)); }
     pub fn pen_down(&mut self, p: Pt, m: Mods, double: bool) {
-        // the second click at the same place ends a row of lines
+        // the second click at the same place ends a free curve, and a row of lines
+        if double && self.end_curve() { if let Some(s) = self.session_mut() { s.hand = Hand::Idle; } return; }
         if double && self.session().and_then(|s| s.tool.as_ref()).is_some_and(|t| t.id() == "line" && if let Tool::Draw(d) = t { d.begun() } else { false }) {
             self.with_drawer(|d, c| { d.clear(c.h); d.look_at(c, p, m.alt); });
             if let Some(s) = self.session_mut() { s.hand = Hand::Idle; }
@@ -110,9 +119,10 @@ impl App {
         self.with_changer(|c, a| c.up(a, p, went));
     }
     /// The press was taken away in the middle of it.
-    pub fn tool_stop(&mut self) { self.with_drawer(|d, c| { d.clear(c.h); d.again(c); }); self.with_changer(|c, a| { c.escape(a); }); }
+    pub fn tool_stop(&mut self) { self.with_drawer(|d, c| { if !d.grows() { d.clear(c.h); } d.again(c); }); self.with_changer(|c, a| { c.escape(a); }); }
     /// The right button ends what is being drawn, or keeps what waits. True if that was all it was for.
     pub fn tool_right(&mut self) -> bool {
+        if self.end_curve() { return true; }
         if self.with_drawer(|d, c| { let on = d.begun(); if on { d.clear(c.h); d.again(c); } on }) == Some(true) { self.typing = None; return true; }
         self.with_changer(|c, a| { let on = c.got.is_some(); if on { c.keep(a); } on }) == Some(true)
     }
@@ -128,6 +138,7 @@ impl App {
     /// Drops the last thing that was begun. False if nothing was, so the tool itself can go.
     pub fn tool_escape(&mut self) -> bool {
         self.typing = None;
+        if self.end_curve() { return true; }
         if let Some(r) = self.with_drawer(|d, c| { let on = d.ready(); if on { d.clear(c.h); d.again(c); } on }) { return r; }
         self.with_changer(|c, a| c.escape(a)).unwrap_or(false)
     }
@@ -168,7 +179,7 @@ impl App {
         let i = |value: f64, sign, kind, min, max, sum, name: &str| Info { value, sign, kind, min, max, sum, drives: None, name: name.into() };
         if k == SIDES { return self.see_drawer(|d, c| (d.what == What::Polygon).then(|| i(c.h.sides as f64, "", Kind::Count, 3.0, 64.0, None, "Sides")))?; }
         let n = FIELDS.iter().position(|f| *f == k)?;
-        self.see_drawer(|d, c| { let f = d.fields.get(n)?; Some(i(d.value(c, n), f.sign, if f.angle { Kind::Angle } else { Kind::Length }, 0.0, if f.angle { 360.0 } else { 10000.0 }, f.lock.as_ref().and_then(|l| l.1.clone()), f.name)) })?
+        self.see_drawer(|d, c| { let f = d.fields.get(n)?; let (lo, hi) = if f.name == FULL { (FULL_FROM, FULL_TO) } else { (0.0, if f.angle { 360.0 } else { 10000.0 }) }; Some(i(d.value(c, n), f.sign, if f.angle { Kind::Angle } else { Kind::Length }, lo, hi, f.lock.as_ref().and_then(|l| l.1.clone()), f.name)) })?
     }
     /// Locks a number of the tool. False if it is not one of its numbers.
     pub fn field_set(&mut self, k: &str, v: f64, text: Option<&str>, _done: bool) -> bool {

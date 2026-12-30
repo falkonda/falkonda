@@ -12,6 +12,18 @@ fn picks<K: ConstructionKind>(c: &Construction<K>) -> impl Iterator<Item = &Pick
 /// One of the planes, axes or the middle that every part has.
 pub(super) fn given<K: ConstructionKind>(c: &Construction<K>) -> bool { c.resolved.is_none() && picks(c).next().is_some() && picks(c).all(|p| matches!(p.target, PickTarget::Principal { .. })) }
 
+/// Whether SolidWorks calls a step that nothing more is known of a plane, in the languages it was seen in.
+pub(super) fn a_plane(kind: &str) -> bool { matches!(kind.rsplit(':').next(), Some("基准面" | "Plane" | "Ebene" | "RefPlane")) }
+/// The three planes that every part of SolidWorks starts with, by the names they have there.
+pub(super) fn by_name(name: &str) -> Option<Line> {
+    named_plane(match name {
+        "Front Plane" | "Front" | "前视基准面" | "Ebene vorne" | "Vorne" => P::XyPlane,
+        "Top Plane" | "Top" | "上视基准面" | "Ebene oben" | "Oben" => P::XzPlane,
+        "Right Plane" | "Right" | "右视基准面" | "Ebene rechts" | "Rechts" => P::YzPlane,
+        _ => return None,
+    })
+}
+
 impl Maker<'_> {
     /// A flat place that a pick stands for: a point of it and where it looks.
     pub(super) fn flat_pick(&self, p: &Picked) -> Option<Line> {
@@ -79,7 +91,7 @@ impl Maker<'_> {
         s.set_help(l, true);
         for p in [p, q] { s.set_fixed(p, true); }
         let step = self.helper("Axis", Does::Sketch(st::Sketch { on, draw: st::Drawing(s), ..Default::default() }))?;
-        self.extra.insert(step);
+        self.spare(step);
         Some((Axis::Line((step, l.number())), 1.0))
     }
     /// All lines that something could turn around, for when a file does not say which one it was.

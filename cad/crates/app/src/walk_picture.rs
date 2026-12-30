@@ -116,12 +116,105 @@ fn a_face_gets_its_own_surface() {
     d.go(&format!("click {} {}; wait 100", p.x, p.y));
     assert!(matches!(d.app().work().unwrap().one().map(|o| &o.what), Some(Sel::Face(_))), "nothing is picked");
     d.go("click Orange; wait 100");
-    assert_eq!((d.pic().faces.len(), d.pic().coat), (1, None));
-    assert!(d.says("Has a surface of its own"));
-    d.go("click Like the rest");
-    assert!(d.pic().faces.is_empty());
+    // the face itself has it, not only this picture
+    let own = |d: &Desk| d.app().work().unwrap().part.faces.len();
+    assert_eq!((own(&d), d.pic().faces.len(), d.pic().coat), (1, 0, None));
+    assert!(d.says("Has a surface of its own") && d.app().page().unwrap().things.iter().any(|t| t.skins.len() == 1));
+    d.go("click Like its body");
+    assert_eq!(own(&d), 0);
     d.go("click Done; wait 100");
     assert!(d.app().work().unwrap().sel.is_empty() && d.app().page().is_some());
+}
+
+impl Desk {
+    /// What every body and every face of its own looks like in the picture that shows now.
+    pub fn looks_like(&self) -> Vec<(app_picture::Stuff, Vec<(u32, app_picture::Stuff)>)> { let p = self.app().pic().unwrap(); self.app().page().unwrap().things.iter().map(|t| t.shows(p)).collect() }
+    /// Every ready look, with nothing picked, and every ready film: nothing in the design changes its appearance. Gives back how many looks have a surface.
+    pub fn no_look_covers(&mut self) -> usize {
+        let was = self.looks_like();
+        let mut n = 0;
+        for (i, (_, _, l)) in app_picture::looks::Look::all().enumerate() {
+            self.s.f.app.pic_ready(i);
+            n += usize::from(l.coat.is_some());
+            assert_eq!(self.looks_like(), was, "{}", l.name);
+        }
+        self.s.f.app.reel_kind(true);
+        for s in [app_doc::reel::Style::Launch, app_doc::reel::Style::Catalogue, app_doc::reel::Style::Apart, app_doc::reel::Style::Turntable, app_doc::reel::Style::Short] {
+            self.s.f.app.reel_style(s);
+            assert_eq!(self.looks_like(), was, "{s:?}");
+        }
+        self.s.f.app.reel_kind(false);
+        n
+    }
+}
+
+/// What was set while the part was made is what the picture shows, whatever ready look or film is chosen.
+#[test]
+fn no_ready_look_covers_what_the_design_says() {
+    use app_doc::Wear;
+    let mut d = Desk::at_page("picture-covers");
+    d.go("size 1600x3000; wait 100");
+    let body = d.app().work().unwrap().shown[0].solid.id;
+    // the material alone
+    d.s.f.app.set_material(None, "steel");
+    d.go("wait 100");
+    assert_eq!(d.no_look_covers(), 5);
+    // red, and one face of it brass: also in the points that the renderer makes
+    let p = d.on(150.0, 17.0, 20.0);
+    d.s.f.app.wear_on(&crate::wear::On::Bodies(vec![body]), Some(Wear::Paint([192, 24, 24])));
+    d.go(&format!("click {} {}; wait 100; click Brass; click Done; wait 100", p.x, p.y));
+    assert_eq!(d.looks_like()[0].1.len(), 1);
+    d.no_look_covers();
+    // some looks come close: all of it again
+    d.s.f.app.pic_look(-46f64.to_radians(), 24f64.to_radians(), true);
+    d.go("click Online shop; click Catalogue; wait 500");
+    let of = |f: fn(&[u8]) -> bool| { let p = d.app().page().unwrap().photo.as_ref().unwrap(); p.px.chunks(4).filter(|c| f(c)).count() * 100 / (p.w * p.h) as usize };
+    let (red, blue) = (of(|c| c[0] > c[2].saturating_add(40)), of(|c| c[2] > c[0].saturating_add(40)));
+    assert!(red > 5 && blue == 0, "{red} % red, {blue} % blue");
+    // a surface chosen for all of it here is that of the design as well, and it can be taken off again
+    d.go("click Copper; wait 100");
+    let look = |d: &Desk| d.app().work().unwrap().part.look(body).wear();
+    assert_eq!(look(&d), Some(Wear::Coat(Skin::Copper.into())));
+    d.no_look_covers();
+    d.go("wait 100; click As the part is; wait 100");
+    assert_eq!((look(&d), d.pic().coat), (None, None));
+}
+
+/// One appearance for a face and its body, chosen while the part is made: the stage shows it, and so does the picture.
+#[test]
+fn a_face_looks_the_same_everywhere() {
+    use app_doc::{Wear, pic::Skin};
+    let mut d = Desk::new("wear-face");
+    (d.s.f.app.pic_most, d.s.f.app.pic_rough) = (3, true);
+    d.go("sample; wait 100; size 1600x1900");
+    let p = d.on(150.0, 17.0, 20.0);
+    let part = |d: &Desk| d.app().work().unwrap().part.clone();
+    let skins = |d: &Desk| d.app().work().unwrap().scene.items.iter().filter_map(|i| i.skins.as_ref()).map(|s| s.of.iter().flatten().count()).sum::<usize>();
+    let before = part(&d);
+    d.go(&format!("click {} {}; wait 200", p.x, p.y));
+    assert!(d.says("Like its body") && skins(&d) == 0, "{:?}", d.told());
+    d.go("click Like its body; wait 200; click Brass; wait 200");
+    assert_eq!(part(&d).faces.values().copied().collect::<Vec<_>>(), [Wear::Coat(Skin::Brass.into())]);
+    assert_eq!((skins(&d), d.s.cut()), (1, vec![]));
+    // it is one step
+    d.go("key Ctrl Z; wait 200");
+    assert!(part(&d) == before && skins(&d) == 0);
+    d.go("key Ctrl Y; wait 200; key Esc; wait 100");
+    assert!(d.app().wearing.is_none() && !d.app().work().unwrap().sel.is_empty() && skins(&d) == 1);
+    // the body, by the search, with nothing picked: the face stays as it is, and can be told to follow
+    d.go("key Esc; wait 100");
+    d.s.f.app.open_wear();
+    d.go("wait 200; click Copper; wait 200");
+    assert!(d.says("1 face has its own") && part(&d).bodies.values().any(|l| l.coat == Some(Skin::Copper.into())), "{:?}", d.told());
+    d.go("click Done; click Picture; wait 200");
+    let t = d.app().page().unwrap().things.iter().find(|t| !t.skins.is_empty()).unwrap().clone();
+    assert_eq!((t.stuff, t.skins[0].1), (app_picture::Stuff::Coat(Skin::Copper.into()), Wear::Coat(Skin::Brass.into())));
+    d.go("click Back to the part; wait 200");
+    d.s.f.app.open_wear();
+    d.go("wait 200; click Clear; wait 200");
+    assert!(part(&d).faces.is_empty() && skins(&d) == 0);
+    let kept = d.app().project();
+    assert_eq!(app_doc::Project::read(&kept.write()).unwrap(), kept);
 }
 
 #[test]

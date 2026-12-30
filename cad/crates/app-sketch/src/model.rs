@@ -1,9 +1,12 @@
 //! The sketch itself: its points, the things drawn with them, and the constraints that hold them.
 
+use crate::curve::{Curve, Recipe};
+use crate::geom::Free;
 use crate::words::{Refusal, say};
 use kern_math::Point2;
 use std::fmt;
 use std::str::FromStr;
+use std::sync::Arc;
 
 /// A point of a sketch. Its number never changes, also when other points are no longer in use.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -85,58 +88,138 @@ impl fmt::Display for EntityId {
 pub enum Axis { X, Y }
 
 /// What a drawn thing is. Its points are shared with whatever else uses them.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub enum Entity {
     Line { a: PointId, b: PointId },
     Circle { c: PointId, r: f64 },
     /// Runs counter-clockwise from `a` to `b`. With `a` = `b` it goes all the way round.
     Arc { c: PointId, a: PointId, b: PointId },
+    /// `a` and `b` are where its half axes end, square to each other. With `ends` it is only the part that runs counter-clockwise from the
+    /// first to the second.
+    Ellipse { c: PointId, a: PointId, b: PointId, ends: Option<[PointId; 2]> },
+    /// A free curve through points or pulled by them, also a conic.
+    Spline(Arc<Spline>),
     /// A single point that was drawn on purpose.
     Dot { p: PointId },
     /// One of the two axes: a line without ends.
     Axis(Axis),
 }
 
+/// A free curve: its points, and how they make it.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Spline {
+    /// Those it runs through or that pull it, in this order. After them the ends of its handles.
+    pub pts: Vec<PointId>,
+    pub recipe: Recipe,
+}
+
+impl Spline {
+    /// How many of the points it runs through, or is pulled by.
+    pub fn count(&self) -> usize { if let Recipe::Through { n, .. } = self.recipe { n } else { self.pts.len() } }
+    pub fn is_closed(&self) -> bool { matches!(self.recipe, Recipe::Through { closed: true, .. } | Recipe::Pulled { closed: true, .. }) }
+    /// Whether it runs through its points.
+    pub fn is_through(&self) -> bool { matches!(self.recipe, Recipe::Through { .. }) }
+    /// Three points and a weight: a part of an ellipse, a parabola or a hyperbola.
+    pub fn is_conic(&self) -> bool { matches!(&self.recipe, Recipe::Pulled { degree: 2, weights, closed: false, .. } if weights.len() == 3) }
+    /// The end of the handle at this point, if there is one.
+    pub fn handle(&self, p: PointId) -> Option<PointId> {
+        let Recipe::Through { n, handle, .. } = &self.recipe else { return None };
+        let i = self.pts[..*n].iter().position(|&q| q == p)?;
+        handle[i].map(|k| self.pts[k])
+    }
+    /// Each handle: the point it belongs to and where it ends.
+    pub fn handles(&self) -> impl Iterator<Item = [PointId; 2]> + '_ {
+        let l: &[Option<usize>] = if let Recipe::Through { handle, .. } = &self.recipe { handle } else { &[] };
+        l.iter().enumerate().filter_map(|(i, k)| k.map(|k| [self.pts[i], self.pts[k]]))
+    }
+    /// The same with other points.
+    pub fn map(&self, f: impl FnMut(PointId) -> PointId) -> Self { Self { pts: self.pts.iter().copied().map(f).collect(), recipe: self.recipe.clone() } }
+}
+
 impl Entity {
+    /// Takes the handle between these two points off a spline. Tells whether there was one.
+    pub(crate) fn let_go(&mut self, ends: [PointId; 2]) -> bool {
+        let Self::Spline(s) = self else { return false };
+        if !s.handles().any(|h| h == ends) { return false; }
+        let s = Arc::make_mut(s);
+        let Recipe::Through { n, handle, .. } = &mut s.recipe else { return false };
+        for i in 0..*n {
+            let Some(k) = handle[i].filter(|&k| s.pts[i] == ends[0] && s.pts[k] == ends[1]) else { continue };
+            handle[i] = None;
+            s.pts.remove(k);
+            for h in handle.iter_mut().flatten() { if *h > k { *h -= 1; } }
+        }
+        true
+    }
+
     /// A line, or an axis.
     pub fn is_line(&self) -> bool { matches!(self, Self::Line { .. } | Self::Axis(_)) }
     /// A circle or an arc.
     pub fn is_round(&self) -> bool { matches!(self, Self::Circle { .. } | Self::Arc { .. }) }
+    /// An ellipse, a part of one, or a spline.
+    pub fn is_curve(&self) -> bool { matches!(self, Self::Ellipse { .. } | Self::Spline(_)) }
 
     /// The points it is drawn with, the centre first.
     pub fn points(&self) -> impl Iterator<Item = PointId> + Clone + use<> {
         let l = match *self {
-            Self::Line { a, b } => [Some(a), Some(b), None],
-            Self::Circle { c, .. } => [Some(c), None, None],
-            Self::Arc { c, a, b } => [Some(c), Some(a), Some(b)],
-            Self::Dot { p } => [Some(p), None, None],
-            Self::Axis(_) => [None; 3],
+            Self::Line { a, b } => [Some(a), Some(b), None, None, None],
+            Self::Circle { c, .. } => [Some(c), None, None, None, None],
+            Self::Arc { c, a, b } => [Some(c), Some(a), Some(b), None, None],
+            Self::Ellipse { c, a, b, ends } => [Some(c), Some(a), Some(b), ends.map(|l| l[0]), ends.map(|l| l[1])],
+            Self::Dot { p } => [Some(p), None, None, None, None],
+            Self::Axis(_) | Self::Spline(_) => [None; 5],
         };
-        l.into_iter().flatten()
+        let free = if let Self::Spline(s) = self { Some(s.clone()) } else { None };
+        l.into_iter().flatten().chain((0..free.as_ref().map_or(0, |s| s.pts.len())).filter_map(move |i| free.as_ref().map(|s| s.pts[i])))
     }
 
-    /// Both ends of a line or an arc.
+    /// Both ends of a line, an arc or an open curve.
     pub fn ends(&self) -> Option<[PointId; 2]> {
-        match *self { Self::Line { a, b } | Self::Arc { a, b, .. } => Some([a, b]), _ => None }
+        match *self {
+            Self::Line { a, b } | Self::Arc { a, b, .. } => Some([a, b]),
+            Self::Ellipse { ends, .. } => ends,
+            Self::Spline(ref s) if !s.is_closed() => Some([s.pts[0], s.pts[s.count() - 1]]),
+            _ => None,
+        }
+    }
+    /// Lets one of its ends be another point: the first one with `begins`.
+    pub(crate) fn set_end(&mut self, begins: bool, p: PointId) {
+        match self {
+            Self::Line { a, b } | Self::Arc { a, b, .. } | Self::Ellipse { ends: Some([a, b]), .. } => *if begins { a } else { b } = p,
+            Self::Spline(s) if !s.is_closed() => { let i = if begins { 0 } else { s.count() - 1 }; Arc::make_mut(s).pts[i] = p; }
+            _ => {}
+        }
     }
 
-    /// The centre of a circle or an arc.
+    /// The centre of a circle, an arc or an ellipse.
     pub fn centre(&self) -> Option<PointId> {
-        match *self { Self::Circle { c, .. } | Self::Arc { c, .. } => Some(c), _ => None }
+        match *self { Self::Circle { c, .. } | Self::Arc { c, .. } | Self::Ellipse { c, .. } => Some(c), _ => None }
+    }
+    /// The same with other points in the place of its own.
+    pub fn map(&self, mut f: impl FnMut(PointId) -> PointId) -> Self {
+        match *self {
+            Self::Line { a, b } => Self::Line { a: f(a), b: f(b) },
+            Self::Circle { c, r } => Self::Circle { c: f(c), r },
+            Self::Arc { c, a, b } => Self::Arc { c: f(c), a: f(a), b: f(b) },
+            Self::Ellipse { c, a, b, ends } => Self::Ellipse { c: f(c), a: f(a), b: f(b), ends: ends.map(|l| l.map(f)) },
+            Self::Spline(ref s) => Self::Spline(Arc::new(s.map(f))),
+            Self::Dot { p } => Self::Dot { p: f(p) },
+            Self::Axis(a) => Self::Axis(a),
+        }
     }
 
     /// What it is in one word.
-    pub(crate) fn word(&self) -> &'static str { match self { Self::Line { .. } | Self::Axis(_) => "line", Self::Circle { .. } => "circle", Self::Arc { .. } => "arc", Self::Dot { .. } => "point" } }
+    pub(crate) fn word(&self) -> &'static str { match self { Self::Line { .. } | Self::Axis(_) => "line", Self::Circle { .. } => "circle", Self::Arc { .. } => "arc", Self::Ellipse { .. } => "ellipse", Self::Spline(s) => if s.is_conic() { "conic" } else { "spline" }, Self::Dot { .. } => "point" } }
 
-    /// The ends of a line or an arc, or the place of a dot.
+    /// The ends of a line, an arc or a curve, or the place of a dot.
     pub(crate) fn tips(&self) -> impl Iterator<Item = PointId> + Clone + use<> {
-        let l = match *self { Self::Line { a, b } | Self::Arc { a, b, .. } => [Some(a), Some(b)], Self::Dot { p } => [Some(p), None], _ => [None; 2] };
+        let l = match *self { Self::Dot { p } => [Some(p), None], _ => self.ends().map_or([None; 2], |[a, b]| [Some(a), Some(b)]) };
         l.into_iter().flatten()
     }
 }
 
 /// A drawn thing with its number.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Drawn {
     pub id: EntityId,
     pub what: Entity,
@@ -163,7 +246,7 @@ pub enum ConKind<P = PointId, E = EntityId> {
     Together(P, P),
     /// A point stays where it is.
     Fix(P),
-    /// A point lies on a line, a circle or an arc, or anywhere on how these go on.
+    /// A point lies on a line, a circle, an arc or a curve, or anywhere on how these go on.
     On(P, E),
     /// A point is in the middle of a line or an arc, or in the centre of a circle.
     Middle(P, E),
@@ -171,7 +254,7 @@ pub enum ConKind<P = PointId, E = EntityId> {
     Square(E, E),
     /// Two lines run in one line.
     Inline(E, E),
-    /// Two round things, or a line and a round thing, touch.
+    /// Two round things or curves touch, or a line and one of them.
     Tangent(E, E),
     /// Two lines are equally long, or two round things equally big.
     Equal(E, E),
@@ -182,7 +265,7 @@ pub enum ConKind<P = PointId, E = EntityId> {
     Len(E),
     /// How far two points are apart, straight or only along one axis.
     Dist { p: P, q: P, along: Option<Axis> },
-    /// How far a point is from a line.
+    /// How far a point is from a line or a curve.
     Gap(P, E),
     /// How far two lines are apart, which makes them parallel, or the wall between two round things.
     Apart(E, E),
@@ -360,7 +443,7 @@ impl Sketch {
     pub fn entities(&self) -> &[Drawn] { &self.ents }
     /// What this thing is, also for the axes.
     pub fn entity(&self, id: EntityId) -> Option<Entity> {
-        match id.axis() { Some(a) => Some(Entity::Axis(a)), None => self.drawn(id).map(|e| e.what) }
+        match id.axis() { Some(a) => Some(Entity::Axis(a)), None => self.drawn(id).map(|e| e.what.clone()) }
     }
     pub fn drawn(&self, id: EntityId) -> Option<&Drawn> { self.index(id).map(|i| &self.ents[i]) }
     pub fn constraints(&self) -> &[Constraint] { &self.cons }
@@ -393,6 +476,19 @@ impl Sketch {
             Entity::Arc { c, a, b } => (self.pt(a).dist(self.pt(c)) + self.pt(b).dist(self.pt(c))) / 2.0,
             _ => 0.0,
         }
+    }
+    /// An ellipse or a spline as it lies there.
+    pub(crate) fn curve_of(&self, e: &Entity) -> Option<Curve> {
+        Some(match e {
+            Entity::Ellipse { c, a, b, .. } => Recipe::Ellipse.curve(&[self.pt(*c), self.pt(*a), self.pt(*b)]),
+            Entity::Spline(s) => s.recipe.curve(&s.pts.iter().map(|&p| self.pt(p)).collect::<Vec<_>>()),
+            _ => return None,
+        })
+    }
+    pub(crate) fn free_of(&self, e: &Entity) -> Option<Free> {
+        let mut f = Free::whole(self.curve_of(e)?);
+        if let Entity::Ellipse { ends: Some([p, q]), .. } = *e { f.cut_round(self.pt(p), self.pt(q), p == q); }
+        Some(f)
     }
     /// Two places on a line or an axis, in the direction it runs.
     pub(crate) fn line_of(&self, e: &Entity) -> Option<[Point2; 2]> {
@@ -490,7 +586,16 @@ impl Sketch {
     }
 
     /// Takes away things and constraints, and every constraint that needs them. Gives the constraints that went.
+    ///
+    /// The helper lines that show the axes of an ellipse or the handles of a spline go with it. Without such a line a handle lets go: the curve
+    /// changes, and the sketch is solved again.
     pub fn remove(&mut self, ents: &[EntityId], cons: &[ConId]) -> Vec<ConId> {
+        let (mut ents, mut bent) = (ents.to_vec(), false);
+        for i in 0..ents.len() {
+            let Some(e) = self.entity(ents[i]) else { continue };
+            for id in self.help_of(&e) { if !ents.contains(&id) { ents.push(id); } }
+            if let Entity::Line { a, b } = e { for e in self.ents.iter_mut().filter(|e| !ents.contains(&e.id)) { bent |= e.what.let_go([a, b]); } }
+        }
         self.ents.retain(|e| !ents.contains(&e.id));
         let mut left = vec![false; self.pts.len()];
         for p in self.used().into_iter().chain(self.fixed.iter().copied()) { left[p.0 as usize] = true; }
@@ -507,11 +612,17 @@ impl Sketch {
                 out.push(c.id);
             }
             self.cons = kept;
-            if !more { return out; }
+            if !more { if bent && !self.cons.is_empty() { self.solve(); } return out; }
         }
     }
 
     // ---- inside ----
+
+    /// The helper lines along the axes of an ellipse and the handles of a spline.
+    pub(crate) fn help_of(&self, e: &Entity) -> Vec<EntityId> {
+        let l: Vec<[PointId; 2]> = match e { Entity::Ellipse { c, a, b, .. } => vec![[*c, *a], [*c, *b]], Entity::Spline(s) => s.handles().collect(), _ => return vec![] };
+        self.ents.iter().filter(|o| o.help && matches!(o.what, Entity::Line { a, b } if l.contains(&[a, b]))).map(|o| o.id).collect()
+    }
 
     fn size_mut(&mut self, id: ConId) -> Option<&mut Constraint> { self.con_index(id).map(|i| &mut self.cons[i]).filter(|c| c.kind.is_size()) }
 

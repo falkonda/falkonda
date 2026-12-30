@@ -11,8 +11,10 @@ use std::sync::Arc;
 #[derive(PartialEq)]
 enum Of { Thread(Winding), Trail(u32, Arc<Vec<Trail>>) }
 /// The line of one thread, or the projected lines of one step. It is made once and stays while that is the same.
-pub struct Coil { of: Of, mesh: Arc<Mesh> }
+pub struct Coil { of: Of, pub mesh: Arc<Mesh> }
 impl Coil {
+    /// Whether it is a thread of this body.
+    pub fn is_on(&self, b: app_doc::Body) -> bool { matches!(&self.of, Of::Thread(w) if w.body == b) }
     /// The step whose projected lines these are.
     pub fn trail(&self) -> Option<u32> { if let Of::Trail(id, _) = self.of { Some(id) } else { None } }
 }
@@ -39,7 +41,7 @@ impl Work {
     /// Puts their lines behind everything else on the stage.
     pub fn wind(&mut self) {
         let mut old = std::mem::take(&mut self.coils);
-        let trails = self.built.iter().filter(|_| !self.pale).flat_map(|b| b.trails.iter().map(|(id, l)| (Of::Trail(*id, l.clone()), true))).collect::<Vec<_>>();
+        let trails = self.built.iter().filter(|_| !self.pale).flat_map(|b| b.trails.iter().map(|(id, l)| (Of::Trail(*id, l.clone()), !matches!(self.part.step(*id).map(|s| &s.does), Some(Does::Curve(_))) || self.shows_curve(*id)))).collect::<Vec<_>>();
         let threads = self.drawn_threads().into_iter().map(|w| { let on = !self.part.look(w.body).hide; (Of::Thread(w), on) }).collect::<Vec<_>>();
         for (of, on) in threads.into_iter().chain(trails) {
             let i = old.iter().position(|c| c.of == of);

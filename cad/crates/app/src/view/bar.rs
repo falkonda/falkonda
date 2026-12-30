@@ -82,7 +82,7 @@ fn guest_tab(v: &V<'_>, s: &Seat) -> El {
 }
 
 /// Tools that step aside first when there is little room. They are still in "All tools".
-const ASIDE: &[&str] = &["split", "combine", "project", "loft", "draft", "move", "sweep", "mirror", "section", "shell", "measure", "revolve", "pattern", "chamfer", "thread", "round", "hole", "extrude"];
+const ASIDE: &[&str] = &["split", "combine", "project", "curve", "loft", "draft", "move", "sweep", "mirror", "section", "shell", "measure", "revolve", "pattern", "chamfer", "thread", "round", "hole", "extrude"];
 
 pub fn strip(v: &mut V<'_>) -> El {
     let (a, t) = (v.a, v.t);
@@ -169,7 +169,7 @@ fn hint_line(a: &App, w: &Work) -> String {
     if w.asm.is_some() && w.tool.is_none() && a.live.is_none() { return crate::asm::stage::hint(a); }
     if let Some(l) = &a.live { return if l.moving { "**Pull away** for finer steps, **Esc** puts it back".into() } else { "**Up and down** one step, **Shift** ten, **Alt** a tenth".into() }; }
     if a.held.is_some() { return "**Move away** from the line for finer steps, **Esc** puts it back".into(); }
-    if let Some(t) = &w.tool { return match t.id { "case" => "**Point** at a line in the card to see where it is, **click** an opening to give it its own room, **Enter** when done".into(), "hole" => "**Click** where the hole should be, **drag** one to move it, **Alt** for free places, **Enter** when done".into(), "measure" => "**Point** at one thing, then another".into(), "section" => "**Drag the arrow** to move the cut. You can pick, measure and edit inside it".into(), "extrude" if t.step.is_none() => "**Click** a drawn shape, or **press and drag** on a flat face".into(), "sketch" => "**Click** a plane or a flat face, or press **1**, **2**, **3**".into(), _ => format!("{}, **Enter** when done, **Esc** to leave", crate::tools::wants(t.slot)) }; }
+    if let Some(t) = &w.tool { return match t.id { "case" => "**Point** at a line in the card to see where it is, **click** an opening to give it its own room, **Enter** when done".into(), "norm" => "**Click** a face to put it there, or a hole to put it in, **Alt** for free places, **Enter** when done".into(), "hole" => "**Click** where the hole should be, **drag** one to move it, **Alt** for free places, **Enter** when done".into(), "measure" => "**Point** at one thing, then another".into(), "section" => "**Drag the arrow** to move the cut. You can pick, measure and edit inside it".into(), "extrude" if t.step.is_none() => "**Click** a drawn shape, or **press and drag** on a flat face".into(), "sketch" => "**Click** a plane or a flat face, or press **1**, **2**, **3**".into(), _ => format!("{}, **Enter** when done, **Esc** to leave", crate::tools::wants(t.slot)) }; }
     match w.one().map(|p| &p.what) {
         Some(Sel::Face(_) | Sel::Edge(_)) => format!("{}**Shift + click** to pick more, **right-click** for tools", if a.big().is_some() { "**Drag the arrow** to change it, " } else { "" }),
         Some(Sel::Body(_)) => "**V** hides it, **F2** renames it".into(), Some(Sel::Plane(_)) => "**Shift S** draws on it, **N** looks at it, **V** hides it".into(),

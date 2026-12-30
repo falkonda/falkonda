@@ -1,7 +1,7 @@
 //! The files from SolidWorks in `tests/data/sldprt`, held against the STEP files that SolidWorks itself wrote of the same parts.
 use app_doc::Does;
 use app_engine::{Engine, Is, Order};
-use app_exchange::{How, Kind, change, names, open, save, solid::Measure};
+use app_exchange::{Kind, change, names, open, save, solid::Measure};
 use kern_occt::{Body, Occt};
 use kern_script::{Kernel, kernel::Ctx};
 use std::collections::BTreeMap;
@@ -36,7 +36,7 @@ fn they_are_what_solidworks_exported() {
 
 #[test]
 fn their_steps_can_be_edited() {
-    for n in ALL.iter().filter(|n| **n != "sketch_ellipse") {
+    for n in ALL {
         let o = open(&file(n, "SLDPRT"), n).unwrap();
         assert!(!o.part.steps.iter().any(|s| matches!(s.does, Does::File(_)) && !s.off), "{n}: {}", o.report);
         assert!(o.part.steps.iter().any(|s| matches!(s.does, Does::Extrude(_) | Does::Revolve(_)) && !s.off), "{n}");
@@ -60,7 +60,7 @@ fn a_size_is_changed_in_place() {
     // The solid in the file is as SolidWorks left it. Opened here again, it wins over the new depth, and the report says so.
     let out = change(&f, &BTreeMap::from([(all[0].clone(), "12.5".to_string())])).unwrap();
     let o = open(&out, "changed").unwrap();
-    assert!(o.report.steps.iter().any(|l| l.name == "Boss-Extrude1" && matches!(l.how, How::Solid(_))), "{}", o.report);
+    assert!(o.report.exact && o.report.notes.iter().any(|n| n.starts_with("How far Boss-Extrude1 goes was measured")), "{}", o.report);
     same("changed", &built(&o.part), &built(&open(&f, "before").unwrap().part));
     // SolidWorks measured this one a second time, and only one of the two places can be written. Then there is no file at all.
     let e = change(&f, &BTreeMap::from([(all[2].clone(), "12.5".to_string())])).unwrap_err().to_string();

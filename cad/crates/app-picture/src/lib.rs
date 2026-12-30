@@ -14,7 +14,7 @@ pub mod studio;
 
 pub use render_studio::{self as studio_render, Activity, Bench, CardState, card_state, cleaning_time, use_card, Error, Look, Picture, Progress, Render, Settings, View, ViewOptions, render_with};
 
-use app_doc::pic::{Art, Coat, Label, Pic};
+use app_doc::pic::{Art, Coat, Label, Pic, Wear};
 use app_doc::{Body as Name, Face};
 use kern_math::{Point3, Transform, Vec3};
 use render_studio::{Body, BodyId, Camera, Focus, LabelPicture, LampId, Lens, MaterialId, Material, Place, Scene, Shape, Unit};
@@ -23,6 +23,8 @@ use std::sync::Arc;
 /// What a body is made of, as long as nothing else is chosen.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Stuff { Coat(Coat), /** Painted: a colour of the screen, 0 to 1. */ Paint([f32; 3]), /** As it stands on the stage: colour, metal, roughness. */ Plain([f32; 3], f32, f32) }
+
+impl From<Wear> for Stuff { fn from(w: Wear) -> Self { match w { Wear::Coat(c) => Stuff::Coat(c), Wear::Paint(c) => Stuff::Paint(c.map(|v| f32::from(v) / 255.0)) } } }
 
 /// A body that stands in the picture.
 #[derive(Clone)]
@@ -36,6 +38,8 @@ pub struct Thing {
     pub stuff: Stuff,
     /// Somebody gave it this colour or material, or the file it came from did.
     pub own: bool,
+    /// Faces that look different from the rest of it, by their numbers.
+    pub skins: Arc<Vec<(u32, Wear)>>,
     /// The names of its faces, in their order.
     pub faces: Arc<Vec<Face>>,
     /// Faces that a workshop keeps out of the bath: bores and seats.
@@ -88,6 +92,17 @@ pub struct Set { /** How high the floor lies, unless something reaches below it.
 
 impl Default for Set { fn default() -> Self { Self { scene: Scene::new(Unit::Millimetre).expect("the unit is right"), slots: vec![], lamps: vec![], arts: vec![], turn: 0.0, floor: None } } }
 
+impl Thing {
+    /// What it shows in this picture: all of it, and the faces that look different. What is chosen for this picture alone comes first, then
+    /// what the design says. One surface lies over that only where somebody asked for it.
+    pub fn shows(&self, pic: &Pic) -> (Stuff, Vec<(u32, Stuff)>) {
+        let coat = self.name.filter(|_| !matches!(self.stuff, Stuff::Plain(..))).and_then(|n| pic.on(&n, self.own));
+        let mut own: Vec<(u32, Stuff)> = if pic.faces.is_empty() || self.name.is_none() { vec![] } else { self.faces.iter().enumerate().filter_map(|(i, f)| Some((i as u32, Stuff::Coat(*pic.faces.get(f)?)))).collect() };
+        if !pic.covers() { let n = own.len(); own.extend(self.skins.iter().filter(|q| !own[..n].iter().any(|o| o.0 == q.0)).map(|q| (q.0, q.1.into())).collect::<Vec<_>>()); }
+        (coat.map_or(self.stuff, Stuff::Coat), own)
+    }
+}
+
 impl Set {
     pub fn scene(&self) -> &Scene { &self.scene }
 
@@ -107,12 +122,12 @@ impl Set {
         }
         for (s, t) in self.slots.iter_mut().zip(things) {
             let look = skin::Look::of(t);
-            let coat = t.name.filter(|_| !matches!(t.stuff, Stuff::Plain(..))).and_then(|n| pic.on(&n, t.own));
-            let main = coat.map_or_else(|| look.stuff(t.stuff), |c| look.coat(c));
-            let bath = coat.is_some_and(|c| c.skin.bath()) && pic.bare;
-            self.scene.set_material(s.bare, if bath { look.under(coat.unwrap_or_default()) } else { main.clone() })?;
+            let (stuff, own) = t.shows(pic);
+            let main = look.stuff(stuff);
+            let bath = if let Stuff::Coat(c) = stuff { Some(c) } else { None }.filter(|c| c.skin.bath() && pic.bare);
+            self.scene.set_material(s.bare, bath.map_or_else(|| main.clone(), |c| look.under(c)))?;
             self.scene.set_material(s.skin, main)?;
-            let own: Vec<(u32, Coat)> = if pic.faces.is_empty() || t.name.is_none() { vec![] } else { t.faces.iter().enumerate().filter_map(|(i, f)| Some((i as u32, *pic.faces.get(f)?))).collect() };
+
             let mut body = self.scene.body(s.id).ok_or(Error::Unknown("body"))?.clone();
             if !own.iter().map(|o| o.0).eq(s.own.iter().map(|o| o.0)) {
                 let old = std::mem::take(&mut s.own);
@@ -121,7 +136,7 @@ impl Set {
                 self.scene.set_body(s.id, body.clone())?;
                 for (_, m) in old { self.scene.remove_material(m)?; }
             }
-            for ((_, m), (_, c)) in s.own.iter().zip(&own) { self.scene.set_material(*m, look.coat(*c))?; }
+            for ((_, m), (_, c)) in s.own.iter().zip(&own) { self.scene.set_material(*m, look.stuff(*c))?; }
             let mine: Vec<Label> = pic.labels.iter().filter(|l| t.name == Some(l.body)).cloned().collect();
             if s.labels != mine {
                 body.labels.clear();

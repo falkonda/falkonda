@@ -1,0 +1,356 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Wed, 30 Dec 2026 08:29:53 +0000
+Subject: [PATCH] occt-io: every part of a STEP file has its own units
+
+An assembly may hold a part from elsewhere, in inches among millimetres. One unit was taken for the whole file, and inches
+won, so that everything came in 25.4 times too large. Now each representation is read in the units that its context names.
+What stands in others than most of the file is looked up once, and only if a file has several.
+---
+ crates/occt-io/src/step_read.rs     | 157 +++++++++++++++++++++++-----
+ crates/occt-io/tests/large_files.rs |  19 ++++
+ 2 files changed, 152 insertions(+), 24 deletions(-)
+
+diff --git a/crates/occt-io/src/step_read.rs b/crates/occt-io/src/step_read.rs
+index 4f70747..4d7eb12 100644
+--- a/crates/occt-io/src/step_read.rs
++++ b/crates/occt-io/src/step_read.rs
+@@ -203,6 +203,94 @@ fn eval_angle_unit_rad(entities: &Entities<'_>, id: u64) -> Option<f64> {
+     None
+ }
+ 
++/// Millimetres and radians for a length and an angle of 1.
++#[derive(Clone, Copy, PartialEq, Debug)]
++struct Units {
++    mm: f64,
++    rad: f64,
++}
++
++/// Every representation names the units it is written in. An assembly may hold a part from elsewhere, in inches among
++/// millimetres. Then this gives the units that most representations are in, and those of everything that is in others.
++/// `None` if the whole file is in the same units.
++fn mixed_units(entities: &Entities<'_>) -> Option<(Units, HashMap<u64, Units>)> {
++    let mut contexts: HashMap<u64, Units> = HashMap::new();
++    for id in entities.ids_with(|n| n == "GLOBAL_UNIT_ASSIGNED_CONTEXT") {
++        let list = entities[&id].component("GLOBAL_UNIT_ASSIGNED_CONTEXT").and_then(|a| a.first()).and_then(StepVal::as_list);
++        let units: Vec<u64> = list.into_iter().flatten().filter_map(StepVal::as_ref).filter(|u| entities.contains_key(u)).collect();
++        let lengths = units.iter().filter(|u| entities[u].has_component("LENGTH_UNIT") || entities[u].has_component("CONVERSION_BASED_UNIT"));
++        let mut mm = None;
++        for u in lengths {
++            if let Some(s) = eval_length_unit_mm(entities, *u, 0) {
++                if mm.is_none() || entities[u].has_component("CONVERSION_BASED_UNIT") {
++                    mm = Some(s);
++                }
++            }
++        }
++        // (a context of a drawing or of a mere name has no length)
++        if let Some(mm) = mm {
++            let rad = units.iter().find_map(|u| eval_angle_unit_rad(entities, *u)).unwrap_or(1.0);
++            contexts.insert(id, Units { mm, rad });
++        }
++    }
++    let first = *contexts.values().next()?;
++    if contexts.values().all(|u| *u == first) {
++        return None;
++    }
++
++    // which representation is in which units: `(name, items, context)`
++    let mut of: Vec<(u64, Units, &[StepVal<'_>])> = Vec::new();
++    for id in entities.keys() {
++        let said = |a: &'_ [StepVal<'_>]| a.get(2).and_then(StepVal::as_ref).and_then(|c| contexts.get(&c)).copied();
++        let part = match &entities[id] {
++            StepEntity::Simple { args, .. } => Some(&args[..]).filter(|a| said(a).is_some()),
++            StepEntity::Complex(parts) => parts.iter().map(|p| &p.1[..]).find(|a| said(a).is_some()),
++        };
++        if let Some(a) = part {
++            if let (Some(u), Some(items)) = (said(a), a.get(1).and_then(StepVal::as_list)) {
++                of.push((*id, u, items));
++            }
++        }
++    }
++    let mut many: Vec<(Units, usize)> = Vec::new();
++    for (_, u, _) in &of {
++        match many.iter_mut().find(|m| m.0 == *u) {
++            Some(m) => m.1 += 1,
++            None => many.push((*u, 1)),
++        }
++    }
++    let usual = many.iter().max_by(|a, b| a.1.cmp(&b.1).then(a.0.mm.total_cmp(&b.0.mm)))?.0;
++
++    let borders: HashSet<u64> = of.iter().map(|r| r.0).collect();
++    fn refs(v: &StepVal<'_>, to: &mut Vec<u64>) {
++        match v {
++            StepVal::Ref(i) => to.push(*i),
++            StepVal::List(l) => l.iter().for_each(|v| refs(v, to)),
++            StepVal::Typed(_, v) => refs(v, to),
++            _ => {}
++        }
++    }
++    let mut odd: HashMap<u64, Units> = HashMap::new();
++    for (_, u, items) in of.iter().filter(|r| r.1 != usual) {
++        let mut next = Vec::new();
++        items.iter().for_each(|v| refs(v, &mut next));
++        while let Some(i) = next.pop() {
++            // another representation has units of its own
++            if borders.contains(&i) || odd.contains_key(&i) {
++                continue;
++            }
++            let Some(e) = entities.get(&i) else { continue };
++            odd.insert(i, *u);
++            match e {
++                StepEntity::Simple { args, .. } => args.iter().for_each(|v| refs(v, &mut next)),
++                StepEntity::Complex(parts) => parts.iter().flat_map(|p| &p.1).for_each(|v| refs(v, &mut next)),
++            }
++        }
++    }
++    Some((usual, odd))
++}
++
++/// The units of the whole file.
+ fn detect_units(entities: &Entities<'_>) -> (f64, f64) {
+     let mut len_mm: Option<f64> = None;
+     let mut ang_rad: Option<f64> = None;
+@@ -282,6 +370,8 @@ struct StepContext<'a> {
+     entities: &'a Entities<'a>,
+     scale: f64,
+     angle_scale: f64,
++    /// What stands in other units than most of the file.
++    odd: Arc<HashMap<u64, Units>>,
+     file_uncertainty: f64,
+     vertex_cache: HashMap<u64, Vertex>,
+     edge_cache: HashMap<u64, Edge>,
+@@ -299,12 +389,14 @@ impl<'a> StepContext<'a> {
+         entities: &'a Entities<'a>,
+         scale: f64,
+         angle_scale: f64,
++        odd: HashMap<u64, Units>,
+         file_uncertainty: f64,
+     ) -> Self {
+         let mut ctx = Self {
+             entities,
+             scale,
+             angle_scale,
++            odd: Arc::new(odd),
+             file_uncertainty,
+             vertex_cache: HashMap::new(),
+             edge_cache: HashMap::new(),
+@@ -319,6 +411,16 @@ impl<'a> StepContext<'a> {
+         ctx
+     }
+ 
++    /// Millimetres for a length of 1 in this entity.
++    fn unit(&self, id: u64) -> f64 {
++        if self.odd.is_empty() { self.scale } else { self.odd.get(&id).map_or(self.scale, |u| u.mm) }
++    }
++
++    /// Radians for an angle of 1 in this entity.
++    fn angle_unit(&self, id: u64) -> f64 {
++        self.odd.get(&id).map_or(self.angle_scale, |u| u.rad)
++    }
++
+     fn resolve_vertex_id(&self, mut id: u64) -> u64 {
+         let mut hops = 0;
+         while let Some(&next) = self.vertex_alias.get(&id) {
+@@ -407,9 +509,9 @@ impl<'a> StepContext<'a> {
+         let coords = args.get(1).and_then(StepVal::as_list).ok_or_else(|| {
+             IoError::ParseError(format!("#{id} CARTESIAN_POINT missing coordinate list"))
+         })?;
+-        let x = coords.first().and_then(StepVal::as_real).unwrap_or(0.0) * self.scale;
+-        let y = coords.get(1).and_then(StepVal::as_real).unwrap_or(0.0) * self.scale;
+-        let z = coords.get(2).and_then(StepVal::as_real).unwrap_or(0.0) * self.scale;
++        let x = coords.first().and_then(StepVal::as_real).unwrap_or(0.0) * self.unit(id);
++        let y = coords.get(1).and_then(StepVal::as_real).unwrap_or(0.0) * self.unit(id);
++        let z = coords.get(2).and_then(StepVal::as_real).unwrap_or(0.0) * self.unit(id);
+         Ok(Pnt::new(x, y, z))
+     }
+ 
+@@ -435,7 +537,7 @@ impl<'a> StepContext<'a> {
+         let dir_id = args.get(1).and_then(StepVal::as_ref).ok_or_else(|| {
+             IoError::ParseError(format!("#{id} VECTOR missing direction ref"))
+         })?;
+-        let mag = args.get(2).and_then(StepVal::as_real).unwrap_or(1.0) * self.scale;
++        let mag = args.get(2).and_then(StepVal::as_real).unwrap_or(1.0) * self.unit(id);
+         let dir = self.direction(dir_id)?;
+         if mag < 0.0 {
+             Ok((dir.reversed(), -mag))
+@@ -530,7 +632,7 @@ impl<'a> StepContext<'a> {
+             })?;
+             let r = args.get(2).and_then(StepVal::as_real).ok_or_else(|| {
+                 IoError::ParseError(format!("#{id} CIRCLE missing radius"))
+-            })? * self.scale;
++            })? * self.unit(id);
+             let ax2 = self.axis2(ax_id)?;
+             return Ok((Arc::new(Curve::Circle(Circle::new(ax2, r)?)), 1.0));
+         }
+@@ -541,10 +643,10 @@ impl<'a> StepContext<'a> {
+             })?;
+             let r1 = args.get(2).and_then(StepVal::as_real).ok_or_else(|| {
+                 IoError::ParseError(format!("#{id} ELLIPSE missing semi_axis_1"))
+-            })? * self.scale;
++            })? * self.unit(id);
+             let r2 = args.get(3).and_then(StepVal::as_real).ok_or_else(|| {
+                 IoError::ParseError(format!("#{id} ELLIPSE missing semi_axis_2"))
+-            })? * self.scale;
++            })? * self.unit(id);
+             let mut ax2 = self.axis2(ax_id)?;
+             let (maj, min) = if r1 >= r2 {
+                 (r1, r2)
+@@ -562,7 +664,7 @@ impl<'a> StepContext<'a> {
+             })?;
+             let focal = args.get(2).and_then(StepVal::as_real).ok_or_else(|| {
+                 IoError::ParseError(format!("#{id} PARABOLA missing focal_dist"))
+-            })? * self.scale;
++            })? * self.unit(id);
+             let ax2 = self.axis2(ax_id)?;
+             // ISO 10303-42 PARABOLA parameter t relates to OCCT parameter u by u = 2 * focal * t.
+             let pscale = if focal > 0.0 { 2.0 * focal } else { 1.0 };
+@@ -575,10 +677,10 @@ impl<'a> StepContext<'a> {
+             })?;
+             let maj = args.get(2).and_then(StepVal::as_real).ok_or_else(|| {
+                 IoError::ParseError(format!("#{id} HYPERBOLA missing semi_axis"))
+-            })? * self.scale;
++            })? * self.unit(id);
+             let min = args.get(3).and_then(StepVal::as_real).ok_or_else(|| {
+                 IoError::ParseError(format!("#{id} HYPERBOLA missing semi_imag_axis"))
+-            })? * self.scale;
++            })? * self.unit(id);
+             let ax2 = self.axis2(ax_id)?;
+             return Ok((Arc::new(Curve::Hyperbola(Hyperbola::new(ax2, maj, min)?)), 1.0));
+         }
+@@ -782,7 +884,7 @@ impl<'a> StepContext<'a> {
+             })?;
+             let r = args.get(2).and_then(StepVal::as_real).ok_or_else(|| {
+                 IoError::ParseError(format!("#{id} CYLINDRICAL_SURFACE missing radius"))
+-            })? * self.scale;
++            })? * self.unit(id);
+             let ax2 = self.axis2(ax_id)?;
+             return Ok(Arc::new(Surface::Cylinder(CylindricalSurface::new(
+                 Ax3::from_ax2(&ax2),
+@@ -796,10 +898,10 @@ impl<'a> StepContext<'a> {
+             })?;
+             let r = args.get(2).and_then(StepVal::as_real).ok_or_else(|| {
+                 IoError::ParseError(format!("#{id} CONICAL_SURFACE missing radius"))
+-            })? * self.scale;
++            })? * self.unit(id);
+             let ang = args.get(3).and_then(StepVal::as_real).ok_or_else(|| {
+                 IoError::ParseError(format!("#{id} CONICAL_SURFACE missing semi_angle"))
+-            })? * self.angle_scale;
++            })? * self.angle_unit(id);
+             let ax2 = self.axis2(ax_id)?;
+             return Ok(Arc::new(Surface::Cone(ConicalSurface::new(
+                 Ax3::from_ax2(&ax2),
+@@ -814,7 +916,7 @@ impl<'a> StepContext<'a> {
+             })?;
+             let r = args.get(2).and_then(StepVal::as_real).ok_or_else(|| {
+                 IoError::ParseError(format!("#{id} SPHERICAL_SURFACE missing radius"))
+-            })? * self.scale;
++            })? * self.unit(id);
+             let ax2 = self.axis2(ax_id)?;
+             return Ok(Arc::new(Surface::Sphere(SphericalSurface::new(
+                 Ax3::from_ax2(&ax2),
+@@ -834,12 +936,12 @@ impl<'a> StepContext<'a> {
+                 IoError::ParseError(format!(
+                     "#{id} DEGENERATE_TOROIDAL_SURFACE missing major_radius"
+                 ))
+-            })? * self.scale;
++            })? * self.unit(id);
+             let minor_r = args.get(3).and_then(StepVal::as_real).ok_or_else(|| {
+                 IoError::ParseError(format!(
+                     "#{id} DEGENERATE_TOROIDAL_SURFACE missing minor_radius"
+                 ))
+-            })? * self.scale;
++            })? * self.unit(id);
+             let ax2 = self.axis2(ax_id)?;
+             return Ok(Arc::new(Surface::Torus(ToroidalSurface::new(
+                 Ax3::from_ax2(&ax2),
+@@ -854,10 +956,10 @@ impl<'a> StepContext<'a> {
+             })?;
+             let major_r = args.get(2).and_then(StepVal::as_real).ok_or_else(|| {
+                 IoError::ParseError(format!("#{id} TOROIDAL_SURFACE missing major_radius"))
+-            })? * self.scale;
++            })? * self.unit(id);
+             let minor_r = args.get(3).and_then(StepVal::as_real).ok_or_else(|| {
+                 IoError::ParseError(format!("#{id} TOROIDAL_SURFACE missing minor_radius"))
+-            })? * self.scale;
++            })? * self.unit(id);
+             let ax2 = self.axis2(ax_id)?;
+             return Ok(Arc::new(Surface::Torus(ToroidalSurface::new(
+                 Ax3::from_ax2(&ax2),
+@@ -902,7 +1004,7 @@ impl<'a> StepContext<'a> {
+                 IoError::ParseError(format!("#{id} OFFSET_SURFACE missing distance"))
+             })?;
+             let basis = self.build_surface(bid)?;
+-            let o = OffsetSurface::new(basis, d * self.scale, false)
++            let o = OffsetSurface::new(basis, d * self.unit(id), false)
+                 .map_err(|e| IoError::ParseError(format!("#{id} OFFSET_SURFACE: {e}")))?;
+             return Ok(Arc::new(Surface::Offset(o)));
+         }
+@@ -1736,9 +1838,9 @@ impl<'a> StepContext<'a> {
+             let coords = pv.as_list().ok_or_else(|| {
+                 IoError::ParseError(format!("#{id} COORDINATES_LIST entry is not a coordinate tuple"))
+             })?;
+-            let x = coords.first().and_then(StepVal::as_real).unwrap_or(0.0) * self.scale;
+-            let y = coords.get(1).and_then(StepVal::as_real).unwrap_or(0.0) * self.scale;
+-            let z = coords.get(2).and_then(StepVal::as_real).unwrap_or(0.0) * self.scale;
++            let x = coords.first().and_then(StepVal::as_real).unwrap_or(0.0) * self.unit(id);
++            let y = coords.get(1).and_then(StepVal::as_real).unwrap_or(0.0) * self.unit(id);
++            let z = coords.get(2).and_then(StepVal::as_real).unwrap_or(0.0) * self.unit(id);
+             pts.push(Pnt::new(x, y, z));
+         }
+         self.coords_cache.insert(id, pts.clone());
+@@ -5373,6 +5475,7 @@ impl StepContext<'_> {
+             entities: self.entities,
+             scale: self.scale,
+             angle_scale: self.angle_scale,
++            odd: self.odd.clone(),
+             file_uncertainty: self.file_uncertainty,
+             vertex_cache: HashMap::new(),
+             edge_cache: HashMap::new(),
+@@ -5499,9 +5602,15 @@ pub fn read_step_with(bytes: &[u8], watch: &StepWatch<'_>) -> Result<StepImport>
+         return Err(IoError::EmptyShape("STEP DATA section contains no entities"));
+     }
+ 
+-    let (unit_scale_mm, angle_scale_rad) = detect_units(&entities);
++    let (Units { mm: unit_scale_mm, rad: angle_scale_rad }, odd) = match mixed_units(&entities) {
++        Some(m) => m,
++        None => {
++            let (mm, rad) = detect_units(&entities);
++            (Units { mm, rad }, HashMap::new())
++        }
++    };
+     let uncertainty = file_uncertainty_mm(&entities);
+-    let mut ctx = StepContext::new(&entities, unit_scale_mm, angle_scale_rad, uncertainty);
++    let mut ctx = StepContext::new(&entities, unit_scale_mm, angle_scale_rad, odd, uncertainty);
+     let graph = collect_representation_graph(&mut ctx);
+     warnings.append(&mut ctx.warnings);
+ 
+diff --git a/crates/occt-io/tests/large_files.rs b/crates/occt-io/tests/large_files.rs
+index 639df0e..638b736 100644
+--- a/crates/occt-io/tests/large_files.rs
++++ b/crates/occt-io/tests/large_files.rs
+@@ -205,3 +205,22 @@ fn a_cone_whose_seam_leans_by_a_digit() {
+     assert!(leaning <= 2 * straight, "{low} {high} {turned}: {leaning} triangles instead of {straight}");
+     }
+ }
++
++/// A bought screw in inches among parts in millimetres: each has the size that its own representation says.
++#[test]
++fn every_part_has_its_own_units() {
++    let (plate, screw) = (block([0., 0., 0.], [100., 50., 5.]), block([1., 0., 0.], [2., 2., 3.]));
++    let mm = "( LENGTH_UNIT() NAMED_UNIT(*) SI_UNIT(.MILLI.,.METRE.) )";
++    let inch = "( CONVERSION_BASED_UNIT('INCH',#900001) LENGTH_UNIT() NAMED_UNIT(#900002) );\n#900001 = LENGTH_MEASURE_WITH_UNIT(LENGTH_MEASURE(25.4),#900003);\n#900002 = DIMENSIONAL_EXPONENTS(1.,0.,0.,0.,0.,0.,0.);\n#900003 = ( LENGTH_UNIT() NAMED_UNIT(*) SI_UNIT(.MILLI.,.METRE.) )";
++    let volume = |s: &Shape| volume_properties(s, false, false).unwrap().mass();
++    for swap in [false, true] {
++        let text = if swap { two(&screw, &plate) } else { two(&plate, &screw) };
++        let at = if swap { text.find(mm) } else { text.rfind(mm) }.unwrap();
++        let text = format!("{}{inch}{}", &text[..at], &text[at + mm.len()..]);
++        let r = read_step(text.as_bytes()).unwrap();
++        let mut v: Vec<f64> = r.solids.iter().map(volume).collect();
++        v.sort_by(f64::total_cmp);
++        assert_eq!((v.len(), r.lost.len()), (2, 0));
++        assert!((v[0] - 25_000.0).abs() < 1e-3 && (v[1] - 6.0 * 25.4f64.powi(3)).abs() < 1e-3, "{v:?}");
++    }
++}
+-- 
+2.43.0
+

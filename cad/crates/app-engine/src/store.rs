@@ -21,7 +21,8 @@ impl Mix {
         m.text(what)
     }
     fn put(mut self, v: u64) -> Self { self.0.write_u64(v); self.1.write_u64(v); self }
-    pub fn text(mut self, s: &str) -> Self { self.0.write(s.as_bytes()); self.1.write(s.as_bytes()); self.put(s.len() as u64) }
+    pub fn text(self, s: &str) -> Self { self.bytes(s.as_bytes()) }
+    pub fn bytes(mut self, s: &[u8]) -> Self { self.0.write(s); self.1.write(s); self.put(s.len() as u64) }
     /// 0 and -0 are the same.
     pub fn num(self, v: f64) -> Self { self.put((v + 0.0).to_bits()) }
     pub fn nums(self, v: impl IntoIterator<Item = f64>) -> Self { v.into_iter().fold(self, Self::num) }
@@ -34,7 +35,7 @@ impl Mix {
 
 /// What an operation gave.
 #[derive(Clone)]
-pub struct Got { pub bodies: Vec<Body>, pub remarks: Vec<(String, String)> }
+pub struct Got { pub bodies: Vec<Body>, pub remarks: Vec<(String, String)>, /** The number of each, where some of a row are missing. */ pub nos: Option<Vec<u32>> }
 #[derive(Clone)]
 enum Kept { Made(Result<Got, KernelError>), Seen(Arc<crate::shown::Seen>), Names(Arc<Vec<Face>>) }
 
@@ -44,7 +45,14 @@ struct Inner { slots: HashMap<Key, Slot>, size: usize, clock: u64 }
 
 /// Shared by everything that builds.
 pub struct Store { inner: Mutex<Inner>, most: usize }
-impl Default for Store { fn default() -> Self { Self::new(1 << 30) } }
+impl Default for Store { fn default() -> Self { Self::new(room()) } }
+
+/// A quarter of the memory of this computer, so that a large assembly does not push itself out and is not read again for every
+/// change; 1 GB at least, and 2 GB where nothing tells how much there is.
+fn room() -> usize {
+    let all = std::fs::read_to_string("/proc/meminfo").ok().and_then(|s| s.lines().find_map(|l| l.strip_prefix("MemTotal:")?.trim().strip_suffix("kB")?.trim().parse::<usize>().ok()));
+    all.map_or(2 << 30, |kb| (kb / 4 * 1024).clamp(1 << 30, 16 << 30))
+}
 
 impl Store {
     /// Keeps about this many bytes.
@@ -86,6 +94,8 @@ impl Store {
         self.put(k, Kept::Seen(s.clone()), s.size());
         Ok(s)
     }
+    /// What was made before, if anything was.
+    pub fn kept(&self, k: Key) -> Option<Result<Got, KernelError>> { match self.get(k)? { Kept::Made(r) => Some(r), _ => None } }
     /// Why something failed before, with the advice of the kernel.
     pub fn why(&self, k: Key) -> Option<KernelError> { match self.get(k)? { Kept::Made(Err(e)) => Some(e), _ => None } }
     /// Names of the faces of a body.

@@ -73,7 +73,7 @@ fn a_drawing_follows_the_part() {
     let b = build(&e, &q);
     b.refresh(&mut q);
     let k = q.step(s).unwrap().sketch().unwrap();
-    let Some(Entity::Circle { c, .. }) = k.entities().iter().filter(|d| matches!(d.what, Entity::Circle { .. })).next_back().map(|d| d.what) else { panic!() };
+    let Some(Entity::Circle { c, .. }) = k.entities().iter().filter(|d| matches!(d.what, Entity::Circle { .. })).next_back().map(|d| d.what.clone()) else { panic!() };
     assert!((k.point(c).unwrap().x - 32.0).abs() < 1e-6, "{:?}", k.point(c));
 
     // the hole goes: its line stays, and holds on to nothing
@@ -193,7 +193,7 @@ fn a_sketch_goes_into_another() {
     let tilted = p.add(Does::Plane(Plane { from: On::Top, d: 30.0.into(), about: Axis::X, angle: 45.0.into() }));
     let b = build(&e, &p);
     let flat = b.flats[&from].clone();
-    let (n, g) = flat.plan.lines[0];
+    let (n, g) = flat.plan.lines[0].clone();
     let mut made = vec![];
     for plane in [level, tilted] {
         let s = of_line(from, n, &g, &flat.frame, &b.planes[&plane]).unwrap();

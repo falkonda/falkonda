@@ -6,7 +6,7 @@ use crate::{Plan, Solid};
 use crate::letters::{arc, arc_back};
 use app_doc::names::{Edge, Face};
 use app_doc::steps::{Cast, Source};
-use app_sketch::{Ask, ConKind, Entity, EntityId, Piece, Point2, PointId, Refusal, Sketch};
+use app_sketch::{Ask, ConKind, Entity, EntityId, Exact, Piece, Point2, PointId, Refusal, Sketch};
 use kern_math::{Frame, Vec3};
 use kern_occt::show::{Sits, lies, trace};
 use kern_script::kernel::{EdgeKind, KResult};
@@ -20,7 +20,7 @@ const WORN: f64 = 0.05;
 const MOST: usize = 40;
 
 /// A line in space.
-enum Curve { Straight(Vec3, Vec3), /** `c + u cos + v sin`, from 0 on. */ Round { c: Vec3, u: Vec3, v: Vec3, sweep: f64 }, /** Places at even steps along it. */ Free(Vec<Vec3>) }
+enum Curve { Straight(Vec3, Vec3), /** `c + u cos + v sin`, from 0 on. An ellipse if these are not equally long. */ Round { c: Vec3, u: Vec3, v: Vec3, sweep: f64 }, /** Places at even steps along it. */ Free(Vec<Vec3>) }
 
 impl Curve {
     fn at(&self, t: f64) -> Vec3 {
@@ -54,7 +54,14 @@ impl Curve {
     /// A piece of a drawing on another flat place.
     fn of_piece(g: &Piece, f: &Frame) -> Self {
         let up = |p: Point2| f.to_world(Vec3::new(p.x, p.y, 0.0));
-        match *g { Piece::Line { a, b } => Self::Straight(up(a), up(b)), Piece::Arc { a, c, .. } => { let u = up(a) - up(c); Self::Round { c: up(c), u, v: f.z().cross(u), sweep: g.sweep() } } }
+        match *g {
+            Piece::Line { a, b } => Self::Straight(up(a), up(b)),
+            Piece::Arc { a, c, .. } => { let u = up(a) - up(c); Self::Round { c: up(c), u, v: f.z().cross(u), sweep: g.sweep() } }
+            Piece::Free(ref q) => match q.exact() {
+                Exact::Ellipse { c, u, v, from, to } => { let (s, k) = from.sin_cos(); let way = |d: Point2| f.dir_to_world(Vec3::new(d.x, d.y, 0.0)); Self::Round { c: up(c), u: way(u * k + v * s), v: way(v * k - u * s), sweep: to - from } }
+                Exact::Spline { knots, .. } => { let n = (knots.len() * 32).clamp(96, 4096); Self::Free((0..=n).map(|i| up(g.at(i as f64 / n as f64).0)).collect()) }
+            },
+        }
     }
 
     /// As it is seen straight from above on a flat place, and how far above it lies on average. `None` where nothing is left of it.
@@ -67,7 +74,7 @@ impl Curve {
         let one = |g: Piece| Some((vec![g], high));
         let (a, b) = (flat(0.0), flat(1.0));
         if let Self::Straight(..) = self { return (a.dist(b) > 1e-6).then_some((vec![Piece::Line { a, b }], high)); }
-        if let Self::Round { c, u, v, sweep } = self && let Some(n) = u.cross(*v).normalized() && n.cross(f.z()).norm() < 1e-7 {
+        if let Self::Round { c, u, v, sweep } = self && let Some(n) = u.cross(*v).normalized() && n.cross(f.z()).norm() < 1e-7 && (u.norm() - v.norm()).abs() < 1e-9 * u.norm() && u.dot(*v).abs() < 1e-9 * u.norm2() {
             let (c, r) = (f.to_local(*c), u.norm());
             let c = Point2::new(tidy(c.x), tidy(c.y));
             if sweep.abs() > TAU - 1e-7 / r.max(1.0) { return one(Piece::circle(c, r)); }
@@ -167,7 +174,7 @@ fn numbered(l: Vec<Piece>, of: impl Fn((u32, u32)) -> Source) -> Vec<(Piece, Sou
 /// An edge of any kind. One that stands upright on the paper leaves nothing there.
 pub fn of_edge(s: &Solid, edge: usize, name: Edge, f: &Frame) -> KResult<Option<Shadow>> {
     let Some((l, high)) = Curve::of_edge(s, edge)?.and_then(|c| c.on(f, None)) else { return Ok(None) };
-    Ok(Some((if l.len() == 1 { vec![(l[0], name.into())] } else { numbered(l, |n| Cast::Bit((name, n)).into()) }, high)))
+    Ok(Some((if l.len() == 1 { vec![(l[0].clone(), name.into())] } else { numbered(l, |n| Cast::Bit((name, n)).into()) }, high)))
 }
 /// The outline of a round wall that is seen from its side.
 pub fn of_rim(s: &Solid, face: usize, name: Face, f: &Frame) -> KResult<Option<Shadow>> {
@@ -186,7 +193,7 @@ pub fn of_line(step: u32, line: u32, g: &Piece, on: &Frame, f: &Frame) -> Option
 /// An edge as it is seen straight from above on a flat place, and how far above it lies on average. `None` for one that is
 /// neither straight nor round there.
 pub fn on_paper(s: &Solid, edge: usize, f: &Frame) -> KResult<Option<(Piece, f64)>> {
-    Ok(Curve::of_edge(s, edge)?.and_then(|c| c.on(f, Some(1))).filter(|l| l.0.len() == 1).map(|l| (l.0[0], l.1)))
+    Ok(Curve::of_edge(s, edge)?.and_then(|c| c.on(f, Some(1))).filter(|l| l.0.len() == 1).map(|mut l| (l.0.remove(0), l.1)))
 }
 
 /// Takes an edge into a drawing. Its ends stay where they are put, and move only when the edge does.
@@ -202,6 +209,12 @@ pub fn take(sk: &mut Sketch, g: &Piece, help: bool) -> Result<EntityId, Refusal>
         Piece::Line { a, b } => { let (a, b) = (at(sk, a)?, at(sk, b)?); sk.line(a, b)? }
         Piece::Arc { c, r, full: true, .. } => { let c = at(sk, c)?; let id = sk.circle(c, r)?; sk.tie(Ask::from(ConKind::Dia(id)).value(2.0 * r).quiet())?; id }
         Piece::Arc { a, b, c, left, .. } => { let (a, b) = if left { (a, b) } else { (b, a) }; let (c, a, b) = (at(sk, c)?, at(sk, a)?, at(sk, b)?); sk.arc(c, a, b)? }
+        Piece::Free(ref f) => {
+            let (a, b) = (at(sk, f.a)?, at(sk, f.b)?);
+            let made = sk.free_piece(&f.exact(), a, b)?;
+            for p in made.pts { sk.set_fixed(p, true); }
+            made.ents[0]
+        }
     };
     sk.set_help(id, help);
     Ok(id)
@@ -211,7 +224,7 @@ pub fn take(sk: &mut Sketch, g: &Piece, help: bool) -> Result<EntityId, Refusal>
 /// were cut off or drawn on are not those of the edge any more, and stay.
 fn lead(sk: &mut Sketch, e: EntityId, g: &Piece) -> Option<bool> {
     let go = |sk: &mut Sketch, p: PointId, to: Point2| p != PointId::ORIGIN && sk.fixed().contains(&p) && sk.point(p).is_some_and(|q| q.dist(to) > 1e-7) && sk.move_point(p, to).is_ok();
-    Some(match (sk.entity(e)?, *g) {
+    Some(match (sk.entity(e)?, g.clone()) {
         (Entity::Line { a, b }, Piece::Line { a: p, b: q }) => {
             // the same way round as before
             let (p, q) = if (sk.point(b)? - sk.point(a)?).dot(q - p) < 0.0 { (q, p) } else { (p, q) };
@@ -266,7 +279,7 @@ impl Run<'_> {
                 Source::Cast(Cast::Rim((f, (k, n)))) => (*k, Cast::Rim((*f, (0, *n))).into()),
             };
             if last.as_ref().is_none_or(|l| l.0 != whole) { let now = self.cast(&whole, f)?; last = Some((whole, now)); }
-            let now = last.as_ref().and_then(|l| l.1.as_ref()?.get(no as usize).copied());
+            let now = last.as_ref().and_then(|l| l.1.as_ref()?.get(no as usize).cloned());
             match now.and_then(|g| lead(&mut sk, e, &g)) { Some(m) => moved |= m, None => lost.push(i) }
         }
         if !lost.is_empty() { self.remark(Fault::new(if lost.len() == 1 { "What a projected line follows is gone".into() } else { format!("What {} projected lines follow is gone", lost.len()) }).fix(if lost.len() == 1 { "Keep the line as it is" } else { "Keep the lines as they are" }, Mend::Drop(id, lost))); }

@@ -1,0 +1,188 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Mon, 28 Dec 2026 12:32:05 +0000
+Subject: [PATCH 23/27] occt-io, occt-mesh: seams in several pieces, and rims
+ beside their surface, end in few triangles
+
+---
+ crates/occt-io/src/step_read.rs   | 46 +++++++++++++++++++++++
+ crates/occt-mesh/src/rim_cover.rs | 61 ++++++++++++++++++++++++-------
+ 2 files changed, 94 insertions(+), 13 deletions(-)
+
+diff --git a/crates/occt-io/src/step_read.rs b/crates/occt-io/src/step_read.rs
+index 11734af..f1ec6ac 100644
+--- a/crates/occt-io/src/step_read.rs
++++ b/crates/occt-io/src/step_read.rs
+@@ -3061,6 +3061,48 @@ fn shift_edge_pcurve_on_face(edge: &Edge, face_fwd: &Face, du: f64, dv: f64) {
+     }
+ }
+ 
++/// Moves the pcurves of a wire by whole periods until each edge starts where the one before it ends. Unlike a shift of
++/// the edge, both pcurves of a seam move on their own: where a hole lies across the seam it is left in several pieces,
++/// and each may have its sides the other way round. Nothing is moved if the loop does not close.
++fn unwind(edges: &[Edge], face_fwd: &Face, span: Pnt2d) {
++    let Some(ends) = edges.iter().map(|e| oriented_edge_uv_endpoints(e, face_fwd)).collect::<Option<Vec<_>>>() else { return };
++    let is_seam = |e: &Edge| bt::is_closed_on_face(&e.oriented(Orientation::Forward), face_fwd);
++    let Some(first) = edges.iter().position(|e| !is_seam(e)) else { return };
++    let whole = |gap: f64, span: f64| if span > 0.0 { (gap / span).round() * span } else { 0.0 };
++    let n = edges.len();
++    let mut by = vec![(0.0, 0.0); n];
++    let mut at = ends[first].1;
++    for i in (1..=n).map(|k| (first + k) % n) {
++        let (from, to) = ends[i];
++        let d = (whole(at.x() - from.x(), span.x()), whole(at.y() - from.y(), span.y()));
++        let start = Pnt2d::new(from.x() + d.0, from.y() + d.1);
++        if start.distance(&at) > 1e-2 || i == first && (d.0 != 0.0 || d.1 != 0.0) {
++            return;
++        }
++        by[i] = d;
++        at = Pnt2d::new(to.x() + d.0, to.y() + d.1);
++    }
++    for (i, e) in edges.iter().enumerate() {
++        if !is_seam(e) {
++            shift_edge_pcurve_on_face(e, face_fwd, by[i].0, by[i].1);
++            continue;
++        }
++        let Some(j) = (0..n).find(|&j| j != i && edges[j].tshape_addr() == e.tshape_addr()) else { continue };
++        if j < i {
++            continue;
++        }
++        let (fwd, rev) = if e.orientation() == Orientation::Reversed { (by[j], by[i]) } else { (by[i], by[j]) };
++        let e_fwd = e.oriented(Orientation::Forward);
++        let (c1, tol) = (bt::curve_on_surface(&e_fwd, face_fwd), bt::tolerance_edge(e).max(precision::confusion()));
++        let c2 = bt::curve_on_surface(&e.oriented(Orientation::Reversed), face_fwd).0;
++        if let ((Some(c1), f, l, _), Some(c2)) = (c1, c2) {
++            let (c1, c2) = (shift_pcurve(&c1, fwd.0, fwd.1), shift_pcurve(&c2, rev.0, rev.1));
++            let _ = Builder.update_edge_pcurves_face(&e_fwd, Some(c1), Some(c2), face_fwd, tol);
++            let _ = Builder.range_face(&e_fwd, face_fwd, f, l);
++        }
++    }
++}
++
+ /// Insert degenerated horizontal UV edges where consecutive edges in `edges` meet at a U-singular
+ /// pole/apex (`|dS/du| < sing_tol`) with a non-zero jump `du` in `(1e-6, u_span + 1e-3]`.
+ fn insert_degenerated_pole_edges(
+@@ -3762,6 +3804,10 @@ fn build_wire_and_pcurves(
+                 Builder.add(wire.as_shape(), e.as_shape())?;
+             }
+             wire.set_closed(true);
++            let left = max_uv_gap(&final_edges);
++            if final_edges.len() == edges.len() && (u_per && left > 0.5 * u_span || v_per && left > 0.5 * v_span) {
++                unwind(edges, face_fwd, Pnt2d::new(if u_per { u_span } else { 0.0 }, if v_per { v_span } else { 0.0 }));
++            }
+         }
+     }
+ 
+diff --git a/crates/occt-mesh/src/rim_cover.rs b/crates/occt-mesh/src/rim_cover.rs
+index 652c067..6f9bbff 100644
+--- a/crates/occt-mesh/src/rim_cover.rs
++++ b/crates/occt-mesh/src/rim_cover.rs
+@@ -18,7 +18,7 @@ use crate::data::{EdgeData, FaceData, Triangulation};
+ use crate::tidy::{key, merge_flat_triangles, Key};
+ 
+ /// Nodes added at most to a face triangulated from its rim.
+-const MOST_ADDED: usize = 20_000;
++const MOST_ADDED: usize = 4_000;
+ 
+ /// A point of a wire: in space, on the face, and which point of which pcurve it is.
+ struct RimPoint {
+@@ -286,34 +286,53 @@ impl Work {
+     }
+ 
+     /// Puts nodes on the surface where the triangles' inner sides are farther than `deflection` from it.
++    ///
++    /// The longest such side is cut first, so that the triangles get shorter evenly; taken in any other order the cuts
++    /// leave slivers with ever new long sides. A rim that runs beside the surface keeps its distance: a side between
++    /// two of its points can come no nearer than they are.
+     fn refine(&mut self, face: &FaceData, rim: &[Vec<usize>], deflection: f64) {
+         let Some(surf) = face.surface.as_ref() else { return };
+         let most = self.nodes.len() + MOST_ADDED;
+         let fixed: std::collections::HashSet<(usize, usize)> =
+             rim.iter().flat_map(|l| (0..l.len()).map(|i| (l[i].min(l[(i + 1) % l.len()]), l[i].max(l[(i + 1) % l.len()])))).collect();
++        let mut beside: Vec<f64> =
++            self.nodes.iter().zip(&self.uv).map(|(p, uv)| surf.d0(uv.x(), uv.y()).map_or(0.0, |q| q.distance(p))).collect();
+         let mut at: HashMap<(usize, usize), usize> = HashMap::new();
+         for (i, t) in self.triangles.iter().enumerate() {
+             for k in 0..3 {
+                 at.insert((t[k], t[(k + 1) % 3]), i);
+             }
+         }
+-        let mut todo: Vec<(usize, usize)> = at.keys().copied().filter(|&(a, b)| a < b).collect();
+-        todo.sort_unstable();
+-        todo.reverse();
+-        while let Some((a, b)) = todo.pop() {
+-            if self.nodes.len() >= most || fixed.contains(&(a.min(b), a.max(b))) {
+-                continue;
++        // where a side is to be cut, if it is
++        let cut = |w: &Work, beside: &[f64], a: usize, b: usize| -> Option<(Long, Pnt, Pnt2d)> {
++            let (a, b) = (a.min(b), a.max(b));
++            if fixed.contains(&(a, b)) {
++                return None;
+             }
+-            let (Some(&i), Some(&j)) = (at.get(&(a, b)), at.get(&(b, a))) else { continue };
+-            let (ua, ub) = (self.uv[a - 1], self.uv[b - 1]);
++            let (ua, ub, pa, pb) = (w.uv[a - 1], w.uv[b - 1], w.nodes[a - 1], w.nodes[b - 1]);
+             let uv = Pnt2d::new(0.5 * (ua.x() + ub.x()), 0.5 * (ua.y() + ub.y()));
+-            let Ok(p) = surf.d0(uv.x(), uv.y()) else { continue };
+-            let (pa, pb) = (self.nodes[a - 1], self.nodes[b - 1]);
++            let p = surf.d0(uv.x(), uv.y()).ok()?;
+             let mid = Pnt::new(0.5 * (pa.x() + pb.x()), 0.5 * (pa.y() + pb.y()), 0.5 * (pa.z() + pb.z()));
+-            if p.distance(&mid) <= deflection || p.distance(&pa) <= deflection || p.distance(&pb) <= deflection {
++            let near = deflection + beside[a - 1].max(beside[b - 1]);
++            let (da, db) = (p.distance(&pa), p.distance(&pb));
++            (p.distance(&mid) > near && da > near && db > near).then_some((Long(da + db, a, b), p, uv))
++        };
++        let mut todo: BinaryHeap<Long> =
++            at.keys().filter(|(a, b)| a < b).filter_map(|&(a, b)| cut(self, &beside, a, b)).map(|c| c.0).collect();
++        while let Some(Long(_, a, b)) = todo.pop() {
++            if self.nodes.len() >= most {
++                break;
++            }
++            let (Some(&i), Some(&j)) = (at.get(&(a, b)), at.get(&(b, a))) else { continue };
++            let Some((_, p, uv)) = cut(self, &beside, a, b) else { continue };
++            // A segment of the rim that itself lies farther off is never met: beside it the cuts would go on for ever,
++            // each closer to the corner across.
++            let across = |t: usize| self.triangles[t].into_iter().find(|&c| c != a && c != b);
++            if [i, j].into_iter().filter_map(across).any(|c| p.distance(&self.nodes[c - 1]) <= deflection) {
+                 continue;
+             }
+             let n = self.add(p, uv);
++            beside.push(0.0);
+             for (t, x, y) in [(i, a, b), (j, b, a)] {
+                 let old = self.triangles[t];
+                 let Some(c) = old.into_iter().find(|&c| c != a && c != b) else { continue };
+@@ -325,7 +344,7 @@ impl Work {
+                         at.insert((s[q], s[(q + 1) % 3]), k);
+                     }
+                 }
+-                todo.extend([(x, n), (n, c), (c, x), (y, c)]);
++                todo.extend([(x, n), (n, c)].into_iter().filter_map(|(a, b)| cut(self, &beside, a, b)).map(|c| c.0));
+             }
+             at.remove(&(a, b));
+             at.remove(&(b, a));
+@@ -333,6 +352,22 @@ impl Work {
+     }
+ }
+ 
++/// A side by its length and its ends, the longest first and among equal ones the one with the lower ends.
++#[derive(PartialEq)]
++struct Long(f64, usize, usize);
++
++impl Eq for Long {}
++impl PartialOrd for Long {
++    fn partial_cmp(&self, o: &Long) -> Option<std::cmp::Ordering> {
++        Some(self.cmp(o))
++    }
++}
++impl Ord for Long {
++    fn cmp(&self, o: &Long) -> std::cmp::Ordering {
++        self.0.total_cmp(&o.0).then((o.1, o.2).cmp(&(self.1, self.2)))
++    }
++}
++
+ /// Holds the triangles of `face` to its rim. The nodes of its pcurves are returned where they are not those the mesher
+ /// gave: per edge and pcurve, a node for each of its points.
+ pub(crate) fn cover_rim(face: &mut FaceData, edges: &[EdgeData], face_idx: usize) -> Option<Vec<(usize, usize, Vec<usize>)>> {
+-- 
+2.43.0
+

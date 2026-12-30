@@ -83,7 +83,8 @@ fn the_keyboard_stays_in_an_open_page() {
     d.go("key Esc");
     assert!(d.app().sheet.is_none());
     d.go("sample; click Upper link; wait 10");
-    if d.app().menu.is_none() { d.go("click down"); }
+    // the list below the name of the project
+    if d.app().menu.is_none() { d.go("click 62 64; wait 10"); }
     let n = d.app().menu.as_ref().expect("no list").list.iter().filter(|e| !e.line && !e.off).count();
     let mut seen = std::collections::HashSet::new();
     for _ in 0..n { d.go("key Down"); seen.insert(d.s.f.ui.focused().unwrap()); }

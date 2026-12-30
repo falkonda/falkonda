@@ -7,7 +7,7 @@ use crate::num::{Info, N};
 use crate::work::{Picked, Sel, Work, vec};
 use app_doc::Face;
 use app_doc::steps::Kind;
-use app_doc::tables::{MATERIALS, Material, material};
+use app_doc::tables::{Care, MATERIALS, Material, material};
 use app_doc::trial::{Asks, Grip, Hold, Load, Push, Trial, Warm, Warmth, Way};
 use app_stage::Mode;
 use app_trial::{Answer, Ask, Body, Lack, Round, Seat, Trust};
@@ -193,7 +193,11 @@ pub fn trust(q: &Question, a: &Answer) -> Vec<String> {
         }
         l.push(format!("Closer than {} mm to a held face nothing counts, look at your screws there yourself.", fmt(s.beside, 1)));
         if q.ask.bodies.len() > 1 { l.push("Bodies that touch count as glued together.".into()); }
-        if q.ask.bodies.iter().any(|b| matches!(b.material.finish, app_doc::tables::Finish::White | app_doc::tables::Finish::Graphite)) { l.push("Prints give way earlier between their layers, so keep more in reserve.".into()); }
+        let has = |c: Care| q.ask.bodies.iter().any(|b| b.material.care == c);
+        if has(Care::Prints) { l.push("Prints give way earlier between their layers, so keep more in reserve.".into()); }
+        if has(Care::Brittle) { l.push("It breaks at once instead of bending first, and a scratch makes it weaker. Keep much more in reserve.".into()); }
+        if has(Care::Grain) { l.push("It is taken as equally strong in all directions. Across its fibres it is far weaker.".into()); }
+        if has(Care::Soft) { l.push("Rubber gets stiffer the further it is pulled, which is not looked at: only small bends come out right.".into()); }
         l.push("Thin walls that buckle and loads that come and go many times are not looked at.".into());
     }
     l.push("It is no promise that a part is safe. Where people depend on it, a real test has the last word.".into());
@@ -205,7 +209,8 @@ pub fn stronger(q: &Question, a: &Answer) -> Vec<(&'static Material, f64, f64)> 
     let t = &q.ask.trial;
     if a.rough || t.both && !t.warms.is_empty() || t.case().is_none_or(|c| c.weight) { return vec![]; }
     let stress = s.peak.stress * q.ask.times();
-    let mut l: Vec<_> = MATERIALS.iter().filter(|m| m.id != b.material.id && m.yields / stress >= t.want).map(|m| (m, m.yields / stress, a.grams / b.material.density * m.density)).collect();
+    // what breaks without warning or is only strong one way is nothing to propose
+    let mut l: Vec<_> = MATERIALS.iter().filter(|m| m.id != b.material.id && !matches!(m.care, Care::Brittle | Care::Grain | Care::Soft) && m.yields / stress >= t.want).map(|m| (m, m.yields / stress, a.grams / b.material.density * m.density)).collect();
     l.sort_by(|a, b| a.2.total_cmp(&b.2));
     l.truncate(2);
     l

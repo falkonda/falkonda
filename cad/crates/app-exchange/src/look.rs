@@ -2,7 +2,7 @@
 //! how heavy it is and whether it is a metal, not by a name that is different in every language.
 use crate::solid::Solid;
 use app_doc::names::Body as Name;
-use app_doc::tables::{MATERIALS, material};
+use app_doc::tables::material;
 use app_doc::{BodyLook, Part};
 use cadmpeg_ir::CadIr;
 use cadmpeg_ir::appearance::{Appearance, AppearanceTarget};
@@ -39,7 +39,7 @@ pub fn said(c: [u8; 3]) -> Option<Color> {
 }
 
 /// Gives every face the colour of its body, and takes it off the body.
-pub fn paint(t: &mut cadmpeg_ir::document::Topology) {
+pub fn paint(t: &mut cadmpeg_ir::brep::Topology) {
     let bodies: HashMap<_, _> = t.bodies.iter_mut().filter_map(|b| Some((b.id.clone(), b.color.take()?))).collect();
     let regions: HashMap<_, _> = t.regions.iter().filter_map(|r| Some((r.id.clone(), *bodies.get(&r.body)?))).collect();
     let shells: HashMap<_, _> = t.shells.iter().filter_map(|s| Some((s.id.clone(), *regions.get(&s.region)?))).collect();
@@ -49,9 +49,11 @@ pub fn paint(t: &mut cadmpeg_ir::document::Topology) {
 /// The materials and colours of a file, ready to be looked up.
 pub struct Looks<'a> { ir: &'a CadIr, of: HashMap<&'a BodyId, &'a Appearance>, faces: HashMap<&'a BodyId, HashMap<[u8; 3], usize>> }
 
+/// The usual ones to choose from by weight. Many alloys weigh the same, so only one stands for each kind.
+const USUAL: [&str; 16] = ["al6061", "steel", "inox", "brass", "copper", "ti64", "zamak", "az31", "abs", "pa12", "petg", "pom", "pcm", "pp", "ptfe", "pmma"];
 /// The material that is as heavy, among the metals or among the plastics. If none is, the weight comes back too.
 fn nearest(d: f64, metal: bool) -> (Option<&'static str>, Option<f64>) {
-    let m = MATERIALS.iter().filter(|m| m.plastic != metal && m.id != "fr4").min_by(|a, b| (a.density - d).abs().total_cmp(&(b.density - d).abs()));
+    let m = USUAL.iter().map(|m| material(m)).filter(|m| m.group.metal() == metal).min_by(|a, b| (a.density - d).abs().total_cmp(&(b.density - d).abs()));
     (m.map(|m| m.id), if m.is_some_and(|m| (m.density - d).abs() < NEAR * m.density) { None } else { Some(d) })
 }
 
@@ -101,7 +103,7 @@ pub fn dress(part: &mut Part, bodies: &[(Name, &Solid, Look)], notes: &mut Vec<S
     if let Some((m, _)) = count.into_iter().max_by_key(|(m, n)| (*n, std::cmp::Reverse(*m))) { part.material = m.into(); }
     let mut other: Vec<(f64, &str, Vec<String>)> = vec![];
     for (i, (id, s, l)) in bodies.iter().enumerate() {
-        let look = BodyLook { name: s.name.clone().unwrap_or_default(), hide: s.hidden, material: l.material.filter(|m| *m != part.material).unwrap_or_default().into(), color: l.color.clone().unwrap_or_default() };
+        let look = BodyLook { name: s.name.clone().unwrap_or_default(), hide: s.hidden, material: l.material.filter(|m| *m != part.material).unwrap_or_default().into(), color: l.color.clone().unwrap_or_default(), ..BodyLook::default() };
         if look != BodyLook::default() { part.bodies.insert(*id, look); }
         if let (Some(d), Some(m)) = (l.other, l.material) {
             let n = s.name.clone().unwrap_or_else(|| if bodies.len() == 1 { "The body".into() } else { format!("Body {}", i + 1) });
@@ -122,9 +124,12 @@ mod tests {
     #[test]
     fn an_unknown_material_counts_as_the_nearest_of_its_kind() {
         assert_eq!(nearest(7.75, true), (Some("steel"), None));
-        assert_eq!(nearest(8.96, true), (Some("inox"), Some(8.96)));
+        assert_eq!(nearest(8.96, true), (Some("copper"), None));
+        assert_eq!(nearest(19.3, true), (Some("copper"), Some(19.3)));
         assert_eq!(nearest(2.7, true), (Some("al6061"), None));
-        assert_eq!(nearest(1.06, false), (Some("pa12"), Some(1.06)));
+        assert_eq!(nearest(1.04, false), (Some("abs"), None));
+        assert_eq!(nearest(1.06, false), (Some("abs"), Some(1.06)));
+        assert_eq!(nearest(3.0, false), (Some("ptfe"), Some(3.0)));
     }
     #[test]
     fn long_lists_are_cut() {

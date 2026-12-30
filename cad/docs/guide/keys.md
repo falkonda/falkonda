@@ -27,13 +27,14 @@ another key.
 | --- | --- |
 | `Shift S` | sketch |
 | `E`, `W` | extrude, sweep |
+| `Shift W` | curve in space |
 | `Shift P` | project a sketch onto a face |
 | `H`, `T` | hole, thread |
 | `F`, `Shift F` | round, chamfer |
 | `P`, `Shift M` | pattern, mirror |
 | `Q`, `M` | pull a face, move a body |
 | `I`, `X` | measure, cut the view open |
-| `A`, `V` | material, hide a body or the planes |
+| `A`, `V` | materials, hide a body or the planes |
 | `S`, `Space` | small search, ring of tools |
 | `Shift A` | all tools |
 | `Shift` + click | pick more |

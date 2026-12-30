@@ -66,3 +66,21 @@ fn what_has_no_match_becomes_one_exact_solid() {
 
 #[test]
 fn an_empty_part_is_refused() { assert!(save(&Part::new("Nothing"), Kind::Fusion).is_err()); }
+
+/// A spring, a cone and a pipe through points go out as exact bodies and come back with the same size.
+#[test]
+fn what_goes_along_a_curve_in_space_goes_out() {
+    let at = |p: &[[f64; 3]]| p.iter().map(|p| Stop { x: p[0].into(), y: p[1].into(), z: p[2].into() }).collect();
+    let pipe: Vec<Stop> = at(&[[0.0, 0.0, 0.0], [20.0, 0.0, 5.0], [30.0, 20.0, 15.0], [10.0, 40.0, 20.0]]);
+    for (c, wall) in [(Curve::default(), None), (Curve { d2: Some(12.0.into()), ..Default::default() }, None), (Curve { how: Bow::Through, stops: pipe[..3].to_vec(), ..Default::default() }, None), (Curve { how: Bow::Through, stops: pipe, ..Default::default() }, Some(0.5))] {
+        let mut p = Part::new("Led");
+        let along = p.add(Does::Curve(c));
+        p.add(Does::Sweep(Sweep { along, wire: Some(3.0.into()), wall: wall.map(Into::into), ..Default::default() }));
+        assert!(volume(&p) > 1.0);
+        for kind in [Kind::SolidWorks, Kind::Fusion] {
+            let w = save(&p, kind).unwrap();
+            assert!(!w.notes.is_empty());
+            same(&p, &open(&w.bytes, "Led").unwrap().part);
+        }
+    }
+}

@@ -20,6 +20,8 @@ pub enum Mend {
     Result(u32, Blend),
     To(u32, To),
     Flip(u32),
+    /// The shape of a sweep is put at the beginning of its way.
+    Put(u32),
     /// Another screw of the table.
     Size(u32, String),
     /// The thread is only drawn.
@@ -47,8 +49,9 @@ impl Fix {
                 Ok(())
             }
             Mend::To(id, to) => { match &mut p.step_mut(*id).ok_or_else(gone)?.does { Does::Extrude(e) => e.to = to.clone(), Does::Simple(e) => e.to = to.clone(), Does::Hole(h) => h.h = None, _ => {} } Ok(()) }
-            Mend::Size(id, name) => { match &mut p.step_mut(*id).ok_or_else(gone)?.does { Does::Thread(q) => { q.size.clone_from(name); q.pitch = None; } Does::Hole(h) => h.screw.clone_from(name), _ => {} } Ok(()) }
+            Mend::Size(id, name) => { match &mut p.step_mut(*id).ok_or_else(gone)?.does { Does::Thread(q) => { q.size.clone_from(name); q.pitch = None; } Does::Hole(h) => h.screw.clone_from(name), Does::Norm(n) => n.size.clone_from(name), _ => {} } Ok(()) }
             Mend::Draw(id) => { if let Does::Thread(q) = &mut p.step_mut(*id).ok_or_else(gone)?.does { q.real = false; } Ok(()) }
+            Mend::Put(id) => { if let Does::Sweep(e) = &mut p.step_mut(*id).ok_or_else(gone)?.does { e.put = true; } Ok(()) }
             Mend::Flip(id) => { match &mut p.step_mut(*id).ok_or_else(gone)?.does { Does::Extrude(e) => e.flip = !e.flip, Does::Simple(e) => e.flip = !e.flip, Does::Revolve(e) => e.flip = !e.flip, Does::Project(e) => e.flip = !e.flip, _ => {} } Ok(()) }
             Mend::Shapes(id, v) => { match &mut p.step_mut(*id).ok_or_else(gone)?.does { Does::Extrude(e) => e.shapes = v.clone(), Does::Revolve(e) => e.shapes = v.clone(), Does::Sweep(e) => e.shapes = v.clone(), Does::Project(e) => e.shapes = v.clone(), _ => {} } Ok(()) }
             Mend::Drop(id, out) => {

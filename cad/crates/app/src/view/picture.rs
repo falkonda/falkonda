@@ -1,6 +1,6 @@
 //! The page for pictures: ready looks and views on the left, light and surfaces on the right, the picture in the middle.
 use super::V;
-use super::right::{frame, title};
+use super::right::{COLORS, frame, title};
 use crate::app::*;
 use crate::going::{Phase, bar, line_of, open_end, so_far, took};
 use crate::kit::*;
@@ -8,7 +8,8 @@ use crate::num::{How, N};
 use crate::picture::{ALL_CELL, BALLS, CELL, Hand, VIEW_CELLS, VIEWS, ball, cell, lasts, look_cell, sheet_of};
 use crate::theme::*;
 use crate::work::Work;
-use app_doc::pic::{Coat, Ground, Ink, Light, Pic, Size, Skin, Tint};
+use app_doc::pic::{Coat, Ground, Ink, Light, Pic, Size, Skin, Tint, Wear};
+use app_doc::tables::Material;
 use app_picture::Activity;
 use app_picture::looks::{GLOWS, KINDS, PAINTS};
 use app_ui::el::{Cursor, Put, col, draw, icon, key, row, stack, text};
@@ -80,7 +81,7 @@ fn called(s: Skin) -> &'static str {
         Skin::Bronze => "Bronze", Skin::Titanium => "Titanium", Skin::Gold => "Gold", Skin::Chrome => "Chrome", Skin::Zinc => "Zinc", Skin::Iron => "Cast iron", Skin::Rubber => "Rubber", Skin::Glass => "Glass", Skin::Frosted => "Frosted", Skin::Oak => "Oak", Skin::Walnut => "Walnut", Skin::Paint => "Paint", Skin::Powder => "Powder", Skin::Carbon => "Carbon", Skin::Leather => "Leather", Skin::Fabric => "Fabric",
     }
 }
-fn full_name(c: Coat) -> String { crate::about::up(&if c.skin.tinted() { format!("{} {}", c.tint.called(), c.skin.says()) } else { c.skin.says().into() }) }
+pub fn full_name(c: Coat) -> String { crate::about::up(&if c.skin.tinted() { format!("{} {}", c.tint.called(), c.skin.says()) } else { c.skin.says().into() }) }
 
 fn choose<K: PartialEq + Copy + 'static>(t: T, id: &'static str, list: &[(K, &str)], now: K, set: impl Fn(&mut Pic, K) + Copy + 'static) -> El {
     seg_words(t, id, list.iter().map(|(k, n)| { let k = *k; (None, (*n).to_string(), k == now, act(move |a| a.pic_set(|p| set(p, k)))) }).collect())
@@ -97,31 +98,55 @@ fn dots(t: T, id: &'static str, list: &[(&'static str, u32)], now: Option<[f64; 
 }
 fn num(v: &V<'_>, name: &str, k: &'static str, unit: &str) -> El { row().min_h(34.0).gap(10.0).justify(Put::Between).kid(line(name, body(), v.t.ink2)).kid(row().gap(5.0).kid(v.a.num(N::Own(k), "panel", How::Plain)).maybe((!unit.is_empty()).then(|| text(unit, body()).ink(v.t.ink3)))) }
 
-fn surfaces(v: &V<'_>, now: Option<Coat>, plain: &str) -> El {
-    let t = v.t;
-    let as_is = row().id("as-is").min_h(34.0).pad(9.0, 0.0).margin(0.0, -9.0, 0.0, -9.0).gap(9.0).round(R2).cursor(Cursor::Hand).click(act(|a| a.pic_coat(None))).kid(icon("material", 19.0)).kid(text(plain, if now.is_none() { bold() } else { body() }).grow(1.0)).maybe(now.is_none().then(|| icon("check", 18.0)));
-    let mut e = col().kid(if now.is_none() { as_is.fill(t.blue_soft).ink(t.blue_ink) } else { as_is.hover(t.hover).ink(t.ink) });
+/// What a list of appearances is for: what it is called to have none, whether plain colours are among them, and what a click does.
+#[derive(Clone, Copy)]
+pub struct Sheet<'a> { pub plain: &'a str, pub paints: bool, /** The material below: the finishes that it really gets stand first. */ pub fits: Option<&'static Material>, pub set: fn(&mut App, Option<Wear>) }
+pub fn surfaces(v: &V<'_>, worn: Option<Wear>, s: &Sheet<'_>) -> El {
+    let (t, set, plain) = (v.t, s.set, s.plain);
+    let now = match worn { Some(Wear::Coat(c)) => Some(c), _ => None };
+    let as_is = row().id("as-is").min_h(34.0).pad(9.0, 0.0).margin(0.0, -9.0, 0.0, -9.0).gap(9.0).round(R2).cursor(Cursor::Hand).click(act(move |a| set(a, None))).kid(icon("material", 19.0)).kid(text(plain, if worn.is_none() { bold() } else { body() }).grow(1.0)).maybe(worn.is_none().then(|| icon("check", 18.0)));
+    let mut e = col().maybe((!plain.is_empty()).then(|| if worn.is_none() { as_is.fill(t.blue_soft).ink(t.blue_ink) } else { as_is.hover(t.hover).ink(t.ink) }));
+    // the colours of the surface that is on, or plain ones
+    let tints = |id: &'static str, c: Coat| {
+        let mut r = row().wrap().gap(8.0).margin(4.0, 0.0, 4.0, 0.0);
+        for q in Tint::ALL {
+            let [x, y, z] = app_picture::skin::tint(q).map(|v| (if v <= 0.003_130_8 { v * 12.92 } else { 1.055 * v.powf(1.0 / 2.4) - 0.055 }) as f32);
+            let b = row().id((id, q)).size(24.0, 24.0).round(12.0).fill(Color([x, y, z, 1.0])).rim(1.0, rgba(0, 0, 0, 0.2)).cursor(Cursor::Hand).click(act(move |a| set(a, Some(Wear::Coat(Coat { skin: c.skin, tint: q }))))).tip(&crate::about::up(q.called()), "", "");
+            r = r.kid(if q == c.tint { b.ring(2.0, t.blue) } else { b.hover_ring(1.5, t.line) });
+        }
+        r
+    };
+    let tinted = now.filter(|c| c.skin.tinted());
+    if let Some(c) = tinted.filter(|_| s.paints) { e = e.kid(label(t, "Colour")).kid(tints("tint-top", c)); }
+    else if s.paints {
+        // one that came with a file is not lost by looking at the others
+        let other = worn.filter(|w| matches!(w, Wear::Paint(c) if !COLORS.iter().any(|k| k.1 == app_doc::pic::hex(*c))));
+        let mut r = row().wrap().gap(8.0).margin(2.0, 0.0, 4.0, 0.0);
+        for (i, w) in COLORS.iter().filter_map(|k| app_doc::pic::rgb(k.1).map(Wear::Paint)).chain(other).enumerate() {
+            let b = row().id(("color", i)).size(24.0, 24.0).round(12.0).fill(crate::wear::dot(w)).rim(1.0, rgba(0, 0, 0, 0.2)).cursor(Cursor::Hand).click(act(move |a| set(a, Some(w)))).tip(&crate::wear::name(w), "", "");
+            r = r.kid(if worn == Some(w) { b.ring(2.0, t.blue) } else { b.hover_ring(1.5, t.line) });
+        }
+        e = e.kid(label(t, "Colour")).kid(r);
+    }
     let tint = now.map_or(Tint::Orange, |c| c.tint);
-    for (name, list) in GROUPS {
+    let real: &[Skin] = s.fits.map_or(&[], Material::fits);
+    let part = |yes: bool| GROUPS.iter().map(|(n, l)| (None, *n, l.iter().copied().filter(|s| real.contains(s) == yes).collect::<Vec<_>>())).filter(|g| !g.2.is_empty()).collect::<Vec<(Option<String>, &str, Vec<Skin>)>>();
+    let mut groups = part(true);
+    if let (Some(m), Some(g)) = (s.fits, groups.first_mut()) { g.0 = Some(format!("Finishes of {}", m.name)); }
+    let n = groups.len();
+    groups.extend(part(false));
+    if s.fits.is_some() && let Some(g) = groups.get_mut(n) { g.0 = Some("Only for the look".into()); }
+    for (over, name, list) in groups {
+        if let Some(o) = over { e = e.kid(line(o, size(14.0).weight(600), t.ink).margin(14.0, 0.0, 0.0, 0.0)); }
         e = e.kid(label(t, name));
         let mut r = row().wrap().margin(0.0, -6.0, 0.0, -6.0);
         for s in list.iter().copied() {
             let (c, on) = (Coat { skin: s, tint }, now.is_some_and(|c| c.skin == s));
-            let b = col().id(("skin", s)).w((RIGHT - 32.0 + 12.0) / 4.0 - 0.1).align(Put::Center).pads(6.0, 0.0, 4.0, 0.0).gap(4.0).round(R2).cursor(Cursor::Hand).click(act(move |a| a.pic_coat(Some(c))))
+            let b = col().id(("skin", s)).w((RIGHT - 32.0 + 12.0) / 4.0 - 0.1).align(Put::Center).pads(6.0, 0.0, 4.0, 0.0).gap(4.0).round(R2).cursor(Cursor::Hand).click(act(move |a| set(a, Some(Wear::Coat(c)))))
                 .kid(draw(move |b, n| { b.shadow(rect(n.r.x + 5.0, n.r.y + 28.0, 28.0, 10.0), 5.0, app_ui::geom::pt(0.0, 2.0), 5.0, rgba(0, 0, 0, if t.dark { 0.5 } else { 0.22 })); b.cell(n.r, 0.0, BALLS, ball(c)); }).size(38.0, 38.0)).kid(text(called(s), small()).ink(if on { t.blue_ink } else { t.ink2 }));
             r = r.kid(if on { b.fill(t.blue_soft) } else { b.hover(t.hover).press(t.press) });
         }
-        e = e.kid(r);
-    }
-    if let Some(c) = now.filter(|c| c.skin.tinted()) {
-        let mut r = row().justify(Put::Between).margin(8.0, 0.0, 2.0, 0.0);
-        for q in Tint::ALL {
-            let on = q == c.tint;
-            let [x, y, z] = app_picture::skin::tint(q).map(|v| (if v <= 0.003_130_8 { v * 12.92 } else { 1.055 * v.powf(1.0 / 2.4) - 0.055 }) as f32);
-            let b = row().id(("tint", q)).size(24.0, 24.0).round(12.0).fill(Color([x, y, z, 1.0])).rim(1.0, rgba(0, 0, 0, 0.2)).cursor(Cursor::Hand).click(act(move |a| a.pic_coat(Some(Coat { skin: c.skin, tint: q })))).tip(&crate::about::up(q.called()), "", "");
-            r = r.kid(if on { b.ring(2.0, t.blue) } else { b.hover_ring(1.5, t.line) });
-        }
-        e = e.kid(r);
+        e = e.kid(r).maybe(tinted.filter(|c| list.contains(&c.skin)).map(|c| tints("tint", c)));
     }
     e
 }
@@ -159,23 +184,24 @@ fn music(v: &V<'_>, pic: &Pic) -> El {
 pub fn right(v: &mut V<'_>, w: &Work) -> El {
     let (a, t) = (v.a, v.t);
     let (Some(p), Some(pic)) = (a.page(), a.pic()) else { return row() };
-    let now = a.pic_coat_now();
+    let now = a.pic_wear_now();
+    let sheet = |plain| Sheet { plain, paints: a.pic_paints(), fits: None, set: App::pic_wear };
     if let Some((f, b)) = a.pic_face() {
         let several = w.shown.len() > 1;
-        let say = if p.whole { "The surface goes on the whole body" } else if pic.faces.contains_key(&f) { "Has a surface of its own" } else { "The same surface as the rest" };
+        let say = if p.whole { "The surface goes on the whole body" } else if pic.faces.contains_key(&f) || !pic.covers() && w.part.faces.contains_key(&f) { "Has a surface of its own" } else { "The same surface as the rest" };
         let name = if p.whole { w.body_name(b) } else { crate::about::up(&crate::about::face_name(w, &f)) };
         let mut e = section(t, true);
         if several { let whole = p.whole; e = e.kid(seg(t, "whole", true, [("This face", false), ("Whole body", true)].into_iter().map(|(n, k)| (None, n.to_string(), whole == k, act(move |a| if let Some(p) = &mut a.page { p.whole = k; }))).collect()).margin(0.0, 0.0, 10.0, 0.0)); }
-        let e = e.kid(surfaces(v, now, if p.whole { "As its material" } else { "Like the rest" }));
+        let e = e.kid(surfaces(v, now, &sheet(if p.whole { "As the material" } else { "Like its body" })));
         return frame(t, "pic-face", vec![title(t, None, &name, Some(para(say, body(), t.ink2))), e], Some(row().kid(btn(t, None, "Done", Look::Main, act(|a| a.pick_at(None, false))).grow(1.0))));
     }
     if let Some((name, say, pick)) = crate::asm::film::body(v) {
-        let e = section(t, true).maybe(pick).kid(surfaces(v, now, "As its material").margin(8.0, 0.0, 0.0, 0.0));
+        let e = section(t, true).maybe(pick).kid(surfaces(v, now, &sheet("As its part")).margin(8.0, 0.0, 0.0, 0.0));
         return frame(t, "pic-face", vec![title(t, None, &name, Some(para(say, body(), t.ink2))), e], Some(row().kid(btn(t, None, "Done", Look::Main, act(|a| { a.pic_let_go(); })).grow(1.0))));
     }
     let light = LIGHTS.iter().find(|l| l.0 == pic.light).map_or("", |l| l.2);
     let ground = GROUNDS.iter().find(|l| l.0 == pic.ground).map_or("", |l| l.2);
-    let mut l = vec![title(t, None, &pic.coat.map_or("As the part is".into(), full_name), Some(para(format!("{} in {light}, {ground}", w.part.name), body(), t.ink2)))];
+    let mut l = vec![title(t, None, &now.map_or("As the part is".into(), crate::wear::name), Some(para(format!("{} in {light}, {ground}", w.part.name), body(), t.ink2)))];
     if pic.film > 0 { l.extend(super::reel::scene(v)); l.push(music(v, pic)); }
     let mut e = section(t, pic.film == 0).kid(head(t, "Light"))
         // a photo has to be there first
@@ -211,7 +237,7 @@ pub fn right(v: &mut V<'_>, w: &Work) -> El {
         let (w, h) = (96.0, 96.0 * CELL.1 as f32 / CELL.0 as f32);
         e = e.kid(row().id("replace-all").pad(8.0, 6.0).margin(0.0, -8.0, 6.0, -8.0).gap(12.0).round(R2).cursor(Cursor::Hand).hover(t.hover).press(t.press).click(act(App::pic_replace)).kid(small_picture(t, p.has(ALL_CELL), ALL_CELL).size(w, h)).kid(para("Replace all colours", body(), t.ink).grow(1.0)).tip("Replace all colours", "", "The surface goes on everything, as the small picture shows. Undo brings the colours back"));
     } else if a.pic_covers() { e = e.kid(row().min_h(34.0).kid(link(t, "Bring their own colours back", act(App::pic_give_back)))); }
-    e = e.kid(surfaces(v, now, "As the part is"));
+    e = e.kid(surfaces(v, now, &sheet("As the part is")));
     if pic.coat.is_some_and(|c| c.skin.bath()) || pic.bodies.values().any(|c| c.skin.bath()) { let on = pic.bare; e = e.kid(switch(t, "Keep the bores bare", on, act(move |a| a.pic_set(|p| p.bare = !on))).margin(6.0, 0.0, 0.0, 0.0).tip("Keep the bores bare", "", "Bearings and screws need the exact size, so a workshop covers these places before the bath")); }
     if !pic.faces.is_empty() || !pic.bodies.is_empty() { let n = pic.faces.len() + pic.bodies.len(); e = e.kid(row().min_h(30.0).gap(8.0).justify(Put::Between).margin(4.0, 0.0, 0.0, 0.0).kid(line(count(n, "place has its own", "places have their own"), size(14.0), t.ink3)).kid(link(t, "Clear", act(|a| a.pic_set(|p| { p.faces.clear(); p.bodies.clear(); }))))); }
     l.push(e.kid(para(if w.asm.is_some() { "Click a part to give it its own." } else { "Click a face to give it its own." }, size(14.0), t.ink3).margin(5.0, 0.0, 0.0, 0.0)));

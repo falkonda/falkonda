@@ -1,5 +1,5 @@
 //! A shape as triangles and edge lines. Every triangle knows its face, so that a face can be coloured and picked.
-use kern_math::{Aabb3, Point3, Vec3};
+use kern_math::{Aabb3, Point3, Transform, Vec3};
 use std::sync::atomic::{AtomicU64, Ordering};
 
 /// A corner as the graphics card takes it.
@@ -12,6 +12,8 @@ pub struct EdgeLine { pub pts: Vec<Point3>, /** Drawn strongly: the faces meet a
 pub struct Mesh {
     /// Different for every mesh ever made, so that a copy on the graphics card can be found again.
     pub id: u64,
+    /// The first mesh of this shape, and how that one is moved to come here. The graphics card keeps equal shapes once.
+    pub kin: (u64, Transform),
     /// Place, direction out of the material, and the number of the face written as bits.
     pub v: Vec<Corner>,
     pub tri: Vec<[u32; 3]>,
@@ -42,13 +44,23 @@ pub const CAP: u32 = u32::MAX;
 pub fn corner(p: Point3, n: Vec3, face: u32) -> Corner { [p.x as f32, p.y as f32, p.z as f32, n.x as f32, n.y as f32, n.z as f32, f32::from_bits(face)] }
 
 impl Mesh {
-    pub fn new(v: Vec<Corner>, tri: Vec<[u32; 3]>, faces: usize, edges: Vec<EdgeLine>) -> Self {
+    pub fn new(v: Vec<Corner>, tri: Vec<[u32; 3]>, faces: usize, edges: Vec<EdgeLine>) -> Self { let mut m = Self::bare(v, tri, faces, edges); m.grow(); m }
+    /// Without its search tree.
+    fn bare(v: Vec<Corner>, tri: Vec<[u32; 3]>, faces: usize, edges: Vec<EdgeLine>) -> Self {
         static NEXT: AtomicU64 = AtomicU64::new(1);
         let at = |c: &Corner| Point3::new(c[0] as f64, c[1] as f64, c[2] as f64);
         let mut bounds = Aabb3::from_points(v.iter().map(at));
         for e in &edges { bounds = bounds.union(Aabb3::from_points(e.pts.iter().copied())); }
-        let mut m = Self { id: NEXT.fetch_add(1, Ordering::Relaxed), v, tri, faces, edges, bounds, tree: vec![], order: vec![] };
-        m.grow();
+        let id = NEXT.fetch_add(1, Ordering::Relaxed);
+        Self { id, kin: (id, Transform::IDENTITY), v, tri, faces, edges, bounds, tree: vec![], order: vec![] }
+    }
+    /// The same shape in another place. `t` may turn and shift, nothing else.
+    pub fn moved(&self, t: &Transform) -> Self {
+        let p = |p: [f32; 3]| { let q = t.point(Point3::new(p[0] as f64, p[1] as f64, p[2] as f64)); [q.x as f32, q.y as f32, q.z as f32] };
+        let v = self.v.iter().map(|c| { let (p, n) = (p([c[0], c[1], c[2]]), t.direction(Vec3::new(c[3] as f64, c[4] as f64, c[5] as f64))); [p[0], p[1], p[2], n.x as f32, n.y as f32, n.z as f32, c[6]] }).collect();
+        let edges = self.edges.iter().map(|e| EdgeLine { pts: e.pts.iter().map(|p| t.point(*p)).collect(), ..*e }).collect();
+        let mut m = Self { kin: (self.kin.0, self.kin.1.then(t)), tree: self.tree.clone(), order: self.order.clone(), ..Self::bare(v, self.tri.clone(), self.faces, edges) };
+        m.fit();
         m
     }
     pub fn empty() -> Self { Self::new(vec![], vec![], 0, vec![]) }
@@ -84,6 +96,18 @@ impl Mesh {
             self.tree.push(Bough { lo, hi, at: (at + m) as u32, n: (count - m) as u32 });
             (self.tree[i].at, self.tree[i].n) = (kids as u32, 0);
             open.extend([kids, kids + 1]);
+        }
+    }
+
+    /// The boxes anew after all corners were moved, the inner ones first. They hold the same triangles as before.
+    fn fit(&mut self) {
+        for i in (0..self.tree.len()).rev() {
+            let b = self.tree[i];
+            let (mut lo, mut hi) = ([f32::MAX; 3], [f32::MIN; 3]);
+            let mut take = |p: [f32; 3], q: [f32; 3]| for k in 0..3 { lo[k] = lo[k].min(p[k]); hi[k] = hi[k].max(q[k]); };
+            if b.n == 0 { for k in [b.at, b.at + 1] { let k = &self.tree[k as usize]; take(k.lo, k.hi); } }
+            else { for t in &self.order[b.at as usize..(b.at + b.n) as usize] { for c in self.tri[*t as usize] { let c = &self.v[c as usize]; let p = [c[0], c[1], c[2]]; take(p, p); } } }
+            (self.tree[i].lo, self.tree[i].hi) = (lo, hi);
         }
     }
 
@@ -199,6 +223,23 @@ pub(crate) mod tests {
         let h = m.ray(Ray { o: Point3::new(3.0, 4.0, 50.0), d: -Vec3::Z }, Some(Cut { n: Vec3::Z, d: 2.0 })).unwrap();
         assert_eq!((h.face, h.p.z, h.t), (CAP, 2.0, 48.0), "inside the material the cut itself is in the way");
         assert!(m.ray(Ray { o: Point3::new(30.0, 4.0, 50.0), d: -Vec3::Z }, None).is_none());
+    }
+
+    #[test]
+    fn a_moved_shape_is_found_where_it_is() {
+        let t = Transform::rotation(Vec3::new(1.0, 2.0, 3.0), Vec3::new(0.3, 1.0, 0.2), 0.8).unwrap();
+        let (a, back) = (pipe(20.0, 12.0, 30.0, 48), t.inverse());
+        let b = a.moved(&t);
+        assert_eq!((b.kin.0, b.tri.len()), (a.id, a.tri.len()));
+        let mut hits = 0;
+        for k in 0..400 {
+            let (x, y) = (k as f64 * 0.37, k as f64 * 0.113);
+            let r = Ray { o: Vec3::new(x.sin() * y.cos(), x.sin() * y.sin(), x.cos()) * 90.0, d: Vec3::new(0.0, 0.0, 1.0) };
+            let r = Ray { d: (Vec3::new((k % 7) as f64 * 4.0 - 12.0, (k % 5) as f64 * 5.0 - 10.0, (k % 3) as f64 * 9.0) - r.o).normalized().unwrap(), ..r };
+            let (p, q) = (b.ray(r, None), a.ray(Ray { o: back.point(r.o), d: back.direction(r.d) }, None));
+            match (p, q) { (Some(p), Some(q)) => { hits += 1; assert!((p.t - q.t).abs() < 1e-3 && p.face == q.face); } (p, q) => assert_eq!(p.is_some(), q.is_some()) }
+        }
+        assert!(hits > 200, "{hits}");
     }
 
     #[test]

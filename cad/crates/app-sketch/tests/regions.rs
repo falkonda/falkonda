@@ -13,7 +13,7 @@ impl Flood {
         let all: Vec<Piece> = s.entities().iter().filter(|e| !e.help).filter_map(|e| s.piece(e.id)).collect();
         let (mut lo, mut hi) = (at(f64::INFINITY, f64::INFINITY), at(f64::NEG_INFINITY, f64::NEG_INFINITY));
         for g in &all {
-            let (a, b) = match *g { Piece::Line { a, b } => (a.min(b), a.max(b)), Piece::Arc { c, r, .. } => (c - at(r, r), c + at(r, r)) };
+            let (a, b) = match *g { Piece::Line { a, b } => (a.min(b), a.max(b)), Piece::Arc { c, r, .. } => (c - at(r, r), c + at(r, r)), Piece::Free(_) => g.bounds() };
             (lo, hi) = (lo.min(a), hi.max(b));
         }
         let h = (hi.x - lo.x).max(hi.y - lo.y) * 1.04 / n as f64;
@@ -34,6 +34,7 @@ impl Flood {
                         if k >= 0.0 && k < n as f64 - 1.0 { wall[usize::from(flip)][if flip { k as usize * n + j } else { j * n + k as usize }] = true; }
                     };
                     match *g {
+                        Piece::Free(_) => unreachable!("only lines and arcs are drawn here"),
                         Piece::Line { a, b } => {
                             let ((ap, aq), (bp, bq)) = if flip { ((a.x, a.y), (b.x, b.y)) } else { ((a.y, a.x), (b.y, b.x)) };
                             if (ap > v) != (bp > v) { hit(aq + (v - ap) * (bq - aq) / (bp - ap)); }

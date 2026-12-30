@@ -1,0 +1,649 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Wed, 30 Dec 2026 06:10:29 +0000
+Subject: [PATCH] occt-io: large STEP files in a fraction of the time
+
+What an entity number leads to is found once for the whole file, edges are looked up in flat tables, and the curves
+that lie on the free-form faces of a shell are worked out side by side before its faces are put together one by one,
+so the result is the same as before. Whether a solid is inside out is told from a few points of each face; it is
+measured exactly only when that leaves a doubt.
+---
+ crates/occt-gprop/src/brep_gprop.rs |  39 ++++
+ crates/occt-gprop/src/face.rs       |  29 ++-
+ crates/occt-gprop/src/lib.rs        |   1 +
+ crates/occt-io/src/step_read.rs     | 312 +++++++++++++++++++++++++---
+ crates/occt-io/src/step_text.rs     |   8 +
+ 5 files changed, 360 insertions(+), 29 deletions(-)
+
+diff --git a/crates/occt-gprop/src/brep_gprop.rs b/crates/occt-gprop/src/brep_gprop.rs
+index 50cf5f6..d281cb3 100644
+--- a/crates/occt-gprop/src/brep_gprop.rs
++++ b/crates/occt-gprop/src/brep_gprop.rs
+@@ -159,6 +159,11 @@ fn faces_of(s: &Shape, avoid: Option<ShapeEnum>) -> Vec<Face> {
+ /// they get going.
+ const WORTH_THREADS: usize = 12;
+ 
++/// The most points in one direction where only the sign of a volume is asked, and how much of a face measured like that
++/// may be wrong.
++const ROUGH: i32 = 12;
++const DOUBT: f64 = 0.25;
++
+ /// The part of every face, seen from `ref_pnt`, without an error estimate. The faces do not depend on each other, so
+ /// they run side by side; the parts come back in the order of the faces.
+ fn volume_parts(faces: &[&Face], ref_pnt: Pnt) -> Vec<Result<GProps>> {
+@@ -375,6 +380,40 @@ pub fn volume_properties(s: &Shape, only_closed: bool, skip_shared: bool) -> Res
+     Ok(props)
+ }
+ 
++/// Whether the faces of a solid look inwards, so that its volume is negative (not a port). Free-form faces are measured
++/// with a few points only, which is enough to tell unless their parts cancel out; then all of it is measured as
++/// [`volume_properties`] does.
++pub fn is_inside_out(s: &Shape) -> Result<bool> {
++    let all = faces_of(s, None);
++    let mut todo: Vec<&Face> = all.iter().filter(|f| has_side(f)).collect();
++    let at = rough_bary_center(s);
++    let init = || (Vinert::new(at), GFace::rough(ROUGH), Domain::default());
++    // (a reader asks this for one very large solid while others are read)
++    let parts = occt_parallel::map_inside(todo.len() >= WORTH_THREADS, &mut todo, &mut init(), init, |(g, bf, bd), _, f| {
++        bf.load_face(f)?;
++        bf.was_cut();
++        if f.nb_children() == 0 {
++            g.perform_natural(bf, None)?;
++        } else {
++            bd.init_face(f);
++            g.perform_domain(bf, bd, None)?;
++        }
++        Ok((g.props.mass(), bf.was_cut()))
++    });
++    let (mut sum, mut doubt) = (0.0, 0.0);
++    for p in parts {
++        let (v, cut): (f64, bool) = p?;
++        sum += v;
++        if cut {
++            doubt += v.abs();
++        }
++    }
++    if sum.abs() > DOUBT * doubt {
++        return Ok(sum < -1e-9);
++    }
++    Ok(volume_properties(s, false, false)?.mass() < -1e-9)
++}
++
+ /// What each face adds to the volume of its solid, seen from `at`. The faces of a closed solid add up to its volume,
+ /// whatever the point is, as long as it is the same for all of them.
+ pub fn face_volumes(faces: &[Face], at: Pnt) -> Result<Vec<f64>> {
+diff --git a/crates/occt-gprop/src/face.rs b/crates/occt-gprop/src/face.rs
+index 5c60210..2a434d3 100644
+--- a/crates/occt-gprop/src/face.rs
++++ b/crates/occt-gprop/src/face.rs
+@@ -38,6 +38,9 @@ pub struct GFace {
+     /// U and V are exchanged, see [`load_face_across`](GFace::load_face_across).
+     exchanged: bool,
+     curve: Option<Curve2dAdaptor>,
++    /// No order is higher than this, see [`rough`](GFace::rough).
++    most: i32,
++    cut: std::cell::Cell<bool>,
+ }
+ 
+ #[inline]
+@@ -230,9 +233,29 @@ impl GFace {
+             is_use_span,
+             exchanged: false,
+             curve: None,
++            most: i32::MAX,
++            cut: Default::default(),
+         }
+     }
+ 
++    /// Integrates with `most` points at most in each direction, which is quick and only roughly right for a face with
++    /// many knots. [`was_cut`](GFace::was_cut) tells for which it mattered. Not a port.
++    pub fn rough(most: i32) -> GFace {
++        GFace { most, ..GFace::new(false) }
++    }
++
++    /// Whether an integration since the last call had fewer points than it should have.
++    pub fn was_cut(&self) -> bool {
++        self.cut.take()
++    }
++
++    fn order(&self, n: i32) -> i32 {
++        if n > self.most {
++            self.cut.set(true);
++        }
++        n.min(self.most)
++    }
++
+     /// BRepGProp_Face(F, IsUseSpan)
+     pub fn with_face(f: &Face, is_use_span: bool) -> Result<GFace> {
+         let mut g = GFace::new(is_use_span);
+@@ -449,7 +472,7 @@ impl GFace {
+             }
+             _ => 9,
+         };
+-        8.max(2 * nu)
++        self.order(8.max(2 * nu))
+     }
+ 
+     /// VIntegrationOrder
+@@ -471,7 +494,7 @@ impl GFace {
+             }
+             _ => 9,
+         };
+-        8.max(2 * nv)
++        self.order(8.max(2 * nv))
+     }
+ 
+     /// IntegrationOrder: the Gauss order along the current curve.
+@@ -491,7 +514,7 @@ impl GFace {
+             },
+             _ => 9,
+         };
+-        4.max(2 * n)
++        self.order(4.max(2 * n))
+     }
+ 
+     /// SIntOrder(Eps)
+diff --git a/crates/occt-gprop/src/lib.rs b/crates/occt-gprop/src/lib.rs
+index fd2c338..83fa00a 100644
+--- a/crates/occt-gprop/src/lib.rs
++++ b/crates/occt-gprop/src/lib.rs
+@@ -31,6 +31,7 @@ pub mod vinert_gk;
+ pub mod volume_memo;
+ 
+ pub use brep_gprop::{
++    is_inside_out,
+     linear_properties, surface_properties, surface_properties_eps, surface_properties_full,
+     volume_properties, volume_properties_eps, volume_properties_full, volume_properties_gk,
+     volume_properties_gk_plane,
+diff --git a/crates/occt-io/src/step_read.rs b/crates/occt-io/src/step_read.rs
+index f96cc64..5488081 100644
+--- a/crates/occt-io/src/step_read.rs
++++ b/crates/occt-io/src/step_read.rs
+@@ -21,7 +21,7 @@ use occt_geom::{
+     Surface, SurfaceOfLinearExtrusion, SurfaceOfRevolution, ToroidalSurface, TrimmedCurve,
+ };
+ use occt_gp::{elclib, elslib, precision, Ax1, Ax2, Ax2d, Ax3, Dir, Dir2d, Pnt, Pnt2d, Trsf, Vec3};
+-use occt_gprop::volume_properties;
++use occt_gprop::is_inside_out;
+ use occt_shapeanalysis::shape_analysis::{tot_cross_2d, ShapeAnalysisSurface};
+ use occt_shapeanalysis::shape_extend::WireData;
+ use occt_shapefix::ShapeFixEdge;
+@@ -208,7 +208,7 @@ fn detect_units(entities: &Entities<'_>) -> (f64, f64) {
+     let mut ang_rad: Option<f64> = None;
+ 
+     // 1. Inspect GLOBAL_UNIT_ASSIGNED_CONTEXT first (canonical AP214/AP242 location).
+-    let mut ids: Vec<u64> = entities.keys().copied().collect();
++    let mut ids = entities.ids_with(|n| n == "GLOBAL_UNIT_ASSIGNED_CONTEXT");
+     ids.sort_unstable();
+     for &id in &ids {
+         let ent = &entities[&id];
+@@ -238,7 +238,10 @@ fn detect_units(entities: &Entities<'_>) -> (f64, f64) {
+     }
+ 
+     // 2. Fallback: scan all entities if no GLOBAL_UNIT_ASSIGNED_CONTEXT specified length unit.
++    let mut ids = Vec::new();
+     if len_mm.is_none() {
++        ids = entities.ids_with(|_| true);
++        ids.sort_unstable();
+         for &id in &ids {
+             let ent = &entities[&id];
+             if ent.has_component("CONVERSION_BASED_UNIT")
+@@ -283,6 +286,8 @@ struct StepContext<'a> {
+     vertex_cache: HashMap<u64, Vertex>,
+     edge_cache: HashMap<u64, Edge>,
+     coords_cache: HashMap<u64, Vec<Pnt>>,
++    /// The faces of the shell in work, see [`look_ahead`](Self::look_ahead).
++    ahead: HashMap<u64, Ahead>,
+     zero_len_edges: Arc<HashSet<u64>>,
+     vertex_alias: Arc<HashMap<u64, u64>>,
+     faces_lost: usize,
+@@ -304,6 +309,7 @@ impl<'a> StepContext<'a> {
+             vertex_cache: HashMap::new(),
+             edge_cache: HashMap::new(),
+             coords_cache: HashMap::new(),
++            ahead: HashMap::new(),
+             zero_len_edges: Arc::default(),
+             vertex_alias: Arc::default(),
+             faces_lost: 0,
+@@ -329,7 +335,7 @@ impl<'a> StepContext<'a> {
+     /// vertices on a LINE) and alias their end vertices together so skipping the degenerate edge
+     /// keeps the loop topologically connected.
+     fn precompute_zero_length_edges(&mut self) {
+-        let mut ids: Vec<u64> = self.entities.keys().copied().collect();
++        let mut ids = self.entities.ids_with(|n| n == "EDGE_CURVE");
+         ids.sort_unstable();
+         let mut pairs: Vec<(u64, u64)> = Vec::new();
+         for &id in &ids {
+@@ -1302,7 +1308,11 @@ impl<'a> StepContext<'a> {
+         })?;
+         let same_sense = args.get(3).and_then(StepVal::as_bool).unwrap_or(true);
+ 
+-        let mut surf = self.build_surface(surf_id)?;
++        let ahead = self.ahead.remove(&id);
++        let (mut surf, runs) = match ahead {
++            Some(a) => (a.surf, a.runs),
++            None => (self.build_surface(surf_id)?, HashMap::new()),
++        };
+ 
+         // Parse bounds (outer first, then inner).
+         let mut edge_loops: Vec<(bool, Vec<Edge>)> = Vec::new();
+@@ -1433,7 +1443,7 @@ impl<'a> StepContext<'a> {
+         };
+ 
+         for (wi, (_, edges)) in edge_loops.into_iter().enumerate() {
+-            let wire = build_wire_and_pcurves(&face_fwd, &surf, &edges, sing_tol)?;
++            let wire = build_wire_and_pcurves(&face_fwd, &surf, &edges, sing_tol, &runs)?;
+             if wi == 0 {
+                 outer_uv_bounds = wire_uv_bounds(&wire, &face_fwd);
+             } else if let (Some((ou0, ou1, ov0, ov1)), Some((wu0, wu1, wv0, wv1))) =
+@@ -1593,6 +1603,7 @@ impl<'a> StepContext<'a> {
+         let face_refs = args.get(1).and_then(StepVal::as_list).ok_or_else(|| {
+             IoError::ParseError(format!("#{id} SHELL missing cfs_faces list"))
+         })?;
++        self.look_ahead(face_refs);
+         let shell = Builder.make_shell();
+         for fv in face_refs {
+             let fid = fv.as_ref().ok_or_else(|| {
+@@ -1608,10 +1619,60 @@ impl<'a> StepContext<'a> {
+                 }
+             }
+         }
++        if !face_refs.is_empty() && shell.nb_children() == 0 {
++            return Err(IoError::EmptyShape("none of its faces can be read"));
++        }
+         shell.set_closed(is_closed);
+         Ok((shell, is_closed))
+     }
+ 
++    /// Finds where the edges of all these faces run on their free-form surfaces, side by side: nearly all the work of a
++    /// solid is there, and one edge does not depend on another. The faces themselves share edges and corners, and are put
++    /// together one after the other.
++    fn look_ahead(&mut self, faces: &[StepVal<'_>]) {
++        const WORTH: usize = 8;
++        self.ahead.clear();
++        let heard = self.warnings.len();
++        let mut todo: Vec<(u64, u64, Vec<Edge>)> = Vec::new();
++        for id in faces.iter().filter_map(StepVal::as_ref) {
++            let Some(ent) = self.entities.get(&id) else { continue };
++            let Some(args) = ent.component("ADVANCED_FACE").or_else(|| ent.component("FACE_SURFACE")) else { continue };
++            let (Some(bounds), Some(surf)) = (args.get(1).and_then(StepVal::as_list), args.get(2).and_then(StepVal::as_ref)) else { continue };
++            let plain = ["PLANE", "CYLINDRICAL_SURFACE", "CONICAL_SURFACE", "SPHERICAL_SURFACE", "TOROIDAL_SURFACE"];
++            if self.entities.get(&surf).is_none_or(|e| plain.iter().any(|p| e.has_component(p))) {
++                continue;
++            }
++            let mut edges: Vec<Edge> = Vec::new();
++            for b in bounds.iter().filter_map(StepVal::as_ref) {
++                let Some(bound) = self.entities.get(&b) else { continue };
++                let Some(args) = bound.component("FACE_OUTER_BOUND").or_else(|| bound.component("FACE_BOUND")) else { continue };
++                let Some(run) = args.get(1).and_then(StepVal::as_ref) else { continue };
++                if let Ok(ParsedLoop::Edges(l)) = self.build_loop(run) {
++                    edges.extend(l);
++                }
++            }
++            // An edge that comes twice is a seam, which is done in another way.
++            let mut times: HashMap<usize, usize> = HashMap::new();
++            edges.iter().for_each(|e| *times.entry(e.tshape_addr()).or_default() += 1);
++            edges.retain(|e| times[&e.tshape_addr()] == 1);
++            todo.push((id, surf, edges));
++        }
++        // (what is wrong with them is told when they are put together)
++        self.warnings.truncate(heard);
++        if todo.iter().map(|t| t.2.len()).sum::<usize>() < WORTH {
++            return;
++        }
++        let me = &*self;
++        let done = occt_parallel::map_inside(true, &mut todo, &mut (), || (), |_, _, (id, surf, edges)| {
++            let surf = me.build_surface(*surf).ok()?;
++            let ends = (is_u_seam_closed(&surf), is_v_seam_closed(&surf));
++            let mut tracker = Tracker::default();
++            let runs = edges.iter().filter_map(|e| Some((e.tshape_addr(), Run::find(&surf, &mut tracker, e, ends)?))).collect();
++            Some((*id, Ahead { surf, runs }))
++        });
++        self.ahead = done.into_iter().flatten().collect();
++    }
++
+     fn build_solid(&mut self, id: u64) -> Result<Shape> {
+         let ent = self.get(id)?;
+         if let Some(args) = ent.component("MANIFOLD_SOLID_BREP") {
+@@ -2354,10 +2415,147 @@ fn foot_inside(s: &ShapeAnalysisSurface, uv: Pnt2d, p: &Pnt) -> Option<(Pnt2d, b
+     None
+ }
+ 
++/// Goes down from `uv` to the nearest place of the surface, always closer to `p`, so that a crease on the way only slows
++/// it. Where it ends, and how far that is from `p`.
++fn go_down(s: &ShapeAnalysisSurface, uv: Pnt2d, p: &Pnt) -> Option<(Pnt2d, f64)> {
++    let (uf, ul, vf, vl) = s.bounds();
++    let (mut u, mut v) = (uv.x().clamp(uf, ul), uv.y().clamp(vf, vl));
++    let mut far = p.distance(&s.value(u, v));
++    for _ in 0..40 {
++        if far <= precision::confusion() {
++            break;
++        }
++        let d = s.adaptor3d().d1(u, v).ok()?;
++        let r = Vec3::from_xyz(p.xyz().subtracted(d.p.xyz()));
++        let (a, b, c) = (d.d1u.square_magnitude(), d.d1u.dot(&d.d1v), d.d1v.square_magnitude());
++        let (ru, rv) = (r.dot(&d.d1u), r.dot(&d.d1v));
++        let held_u = u <= uf && ru < 0.0 || u >= ul && ru > 0.0 || a <= 0.0;
++        let held_v = v <= vf && rv < 0.0 || v >= vl && rv > 0.0 || c <= 0.0;
++        let det = a * c - b * b;
++        let (du, dv) = match (held_u, held_v) {
++            (true, true) => break,
++            (true, false) => (0.0, rv / c),
++            (false, true) => (ru / a, 0.0),
++            _ if det > 1e-12 * a * c => ((ru * c - rv * b) / det, (rv * a - ru * b) / det),
++            _ => (0.5 * ru / a, 0.5 * rv / c),
++        };
++        if !(du.is_finite() && dv.is_finite()) {
++            return None;
++        }
++        let (mut part, mut moved) = (1.0, 0.0);
++        for _ in 0..12 {
++            let (x, y) = ((u + part * du).clamp(uf, ul), (v + part * dv).clamp(vf, vl));
++            let now = p.distance(&s.value(x, y));
++            if now < far {
++                moved = (x - u).abs() * a.sqrt() + (y - v).abs() * c.sqrt();
++                (u, v, far) = (x, y, now);
++                break;
++            }
++            part *= 0.5;
++        }
++        if moved < 1e-9 {
++            break;
++        }
++    }
++    Some((Pnt2d::new(u, v), far))
++}
++
++/// Places all over a surface, from which a search for the foot of any point can start.
++struct Net {
++    at: Vec<Pnt2d>,
++    /// The places themselves, one direction after the other, which the processor reads fastest.
++    xyz: [Vec<f64>; 3],
++    /// So many places in a row.
++    row: usize,
++    /// How far apart neighbours are at most.
++    mesh: f64,
++}
++
++impl Net {
++    /// `None` for a surface without an end.
++    fn new(s: &ShapeAnalysisSurface, surf: &Surface) -> Option<Self> {
++        let (uf, ul, vf, vl) = s.bounds();
++        if [uf, ul, vf, vl].into_iter().any(|x| !x.is_finite() || x.abs() > 1e50) {
++            return None;
++        }
++        let spans = |knots: &[f64]| (2 * knots.len().saturating_sub(1)).clamp(8, 4000);
++        let (mut nu, mut nv) = match surf {
++            Surface::BSpline(b) => (spans(b.u_knots()), spans(b.v_knots())),
++            _ => (24, 24),
++        };
++        // (the flank of a thread is long and narrow, and has to have every turn of it in here)
++        while nu * nv > 20_000 {
++            if nu > nv { nu = nu * 3 / 4 } else { nv = nv * 3 / 4 }
++        }
++        let mut at = Vec::with_capacity((nu + 1) * (nv + 1));
++        let mut place = Vec::with_capacity((nu + 1) * (nv + 1));
++        for i in 0..=nu {
++            for j in 0..=nv {
++                let (u, v) = (uf + (ul - uf) * i as f64 / nu as f64, vf + (vl - vf) * j as f64 / nv as f64);
++                at.push(Pnt2d::new(u, v));
++                place.push(s.value(u, v));
++            }
++        }
++        let (row, mut mesh) = (nv + 1, 0.0_f64);
++        for (k, p) in place.iter().enumerate() {
++            if k % row != nv {
++                mesh = mesh.max(p.distance(&place[k + 1]));
++            }
++            if let Some(q) = place.get(k + row) {
++                mesh = mesh.max(p.distance(q));
++            }
++        }
++        let xyz = [place.iter().map(Pnt::x).collect(), place.iter().map(Pnt::y).collect(), place.iter().map(Pnt::z).collect()];
++        Some(Self { at, xyz, row, mesh })
++    }
++
++    /// The foot of a point that lies on the surface or next to it, and how far away it is.
++    fn foot(&self, s: &ShapeAnalysisSurface, p: &Pnt) -> Option<(Pnt2d, f64)> {
++        let [x, y, z] = &self.xyz;
++        let (px, py, pz) = (p.x(), p.y(), p.z());
++        let square = |d: f64| d * d;
++        let far: Vec<f64> = x.iter().zip(y).zip(z).map(|((x, y), z)| square(x - px) + square(y - py) + square(z - pz)).collect();
++        let near = far.iter().fold(f64::INFINITY, |a, b| if *b < a { *b } else { a });
++        // No way down ends farther away than it begins, so none that begins farther than this can end nearest.
++        let reach = square(near.sqrt() + self.mesh);
++        // Every place that is nearer than those beside it is the start of a way down, also on another sheet of the surface.
++        let mut low: Vec<(f64, usize)> = Vec::new();
++        for (k, f) in far.iter().enumerate() {
++            if *f > reach {
++                continue;
++            }
++            let j = k % self.row;
++            let beside = [(j > 0).then(|| k - 1), (j + 1 < self.row).then(|| k + 1), k.checked_sub(self.row), Some(k + self.row)];
++            if beside.into_iter().flatten().all(|n| far.get(n).is_none_or(|g| f <= g)) {
++                low.push((*f, k));
++            }
++        }
++        low.sort_unstable_by(|a, b| a.0.total_cmp(&b.0));
++        let mut best: Option<(Pnt2d, f64)> = None;
++        for (f, k) in low.into_iter().take(24) {
++            // The foot is never farther from the nearest place than from one place to the next.
++            if best.is_some_and(|b| f.sqrt() > b.1 + self.mesh) {
++                break;
++            }
++            let Some((uv, gap)) = go_down(s, self.at[k], p) else { continue };
++            if best.is_none_or(|b| gap < b.1) {
++                best = Some((uv, gap));
++            }
++            if gap <= precision::confusion() {
++                break;
++            }
++        }
++        // (a point farther away than that does not belong to the surface, and is looked at with more care)
++        best.filter(|b| b.1 <= (0.1 * self.mesh).max(1e-5))
++    }
++}
++
+ /// Finds where points along a curve lie on a surface, each from where the one before it was.
+ #[derive(Default)]
+ struct Tracker {
+     sas: Option<ShapeAnalysisSurface>,
++    /// Made when it is needed for the first time.
++    net: Option<Option<Net>>,
+     /// The surface has a sharp crease somewhere, where a search from the last point may stop.
+     creased: bool,
+     /// The farthest that a point lay from the surface since this was set to 0.
+@@ -2396,10 +2594,16 @@ impl Tracker {
+         if let Some(prev) = prev_uv {
+             // Where the file is coarse, its curves run beside the surface. A foot that is no farther away than the last
+             // one is the foot; looking for a nearer one on lines all over the surface takes hundreds of times as long.
+-            if !self.creased {
+-                // (leaving the surface by less than one part in a hundred of the way is still running along it)
+-                let along = self.last.map_or(0.0, |l| 0.01 * l.distance(p));
+-                let near = (1.5 * self.gap).max(1e-6).max(along);
++            // (leaving the surface by less than one part in a hundred of the way is still running along it)
++            let along = self.last.map_or(0.0, |l| 0.01 * l.distance(p));
++            let near = (1.5 * self.gap).max(1e-6).max(along);
++            if self.creased {
++                // Going down may end in a crease, but not this near.
++                if let Some((uv, gap)) = go_down(s, prev, p).filter(|n| n.1 <= (1.5 * self.gap).max(1e-6)) {
++                    self.gap = gap;
++                    return uv;
++                }
++            } else {
+                 let newton = s.surface_newton(prev, *p, precision::confusion()).map(|x| (x.1, false));
+                 for (uv, held) in [newton, foot_inside(s, prev, p)].into_iter().flatten() {
+                     let gap = p.distance(&s.value(uv.x(), uv.y()));
+@@ -2410,10 +2614,21 @@ impl Tracker {
+                     }
+                 }
+             }
++            // The nearest of all, unless the way on from the last one leads just as near.
++            if let Some((uv, gap)) = self.net.get_or_insert_with(|| Net::new(s, surf)).as_ref().and_then(|n| n.foot(s, p)) {
++                let (uv, gap) = go_down(s, prev, p).filter(|n| n.1 <= gap + precision::confusion()).unwrap_or((uv, gap));
++                self.gap = gap;
++                return uv;
++            }
+             let uv = s.next_value_of_uv(prev, *p, precision::confusion(), 1e-4);
+             self.gap = p.distance(&s.value(uv.x(), uv.y()));
+             return uv;
+         }
++        // Looking on lines all over the surface, as below, takes hundreds of times as long.
++        if let Some((uv, gap)) = self.net.get_or_insert_with(|| Net::new(s, surf)).as_ref().and_then(|n| n.foot(s, p)) {
++            self.gap = gap;
++            return uv;
++        }
+         let uv = s.value_of_uv(*p, precision::confusion());
+         self.gap = p.distance(&s.value(uv.x(), uv.y()));
+         uv
+@@ -3229,6 +3444,41 @@ fn insert_degenerated_pole_edges(
+     Ok(final_edges)
+ }
+ 
++fn is_free(surf: &HSurface) -> bool {
++    matches!(&**surf, Surface::BSpline(_) | Surface::Bezier(_))
++}
++
++/// Where an edge runs on a surface that is not elementary.
++#[derive(Clone)]
++struct Run {
++    /// Straight, as [`try_analytic_iso_pcurve`] finds it.
++    exact: Option<HCurve2d>,
++    /// Else fitted to it on a free-form surface, with how far it is off.
++    fitted: Option<(HCurve2d, f64)>,
++    /// The farthest that the edge lies from the surface.
++    worst: f64,
++}
++
++impl Run {
++    fn find(surf: &HSurface, tracker: &mut Tracker, e: &Edge, closed: (bool, bool)) -> Option<Self> {
++        let (curve, _, first, last) = bt::curve(&e.oriented(Orientation::Forward));
++        let curve = curve?;
++        let exact = try_analytic_iso_pcurve(surf, tracker, &curve, first, last, closed.0, closed.1);
++        let worst = tracker.worst;
++        if exact.is_some() || !is_free(surf) {
++            return Some(Self { exact, fitted: None, worst });
++        }
++        let fitted = project_same_parameter_pcurve(surf, tracker, &curve, first, last, closed.0, closed.1);
++        Some(Self { exact, fitted, worst: tracker.worst })
++    }
++}
++
++/// What is known of a face before it is put together: its surface, and where its edges run on it, by their shapes.
++struct Ahead {
++    surf: HSurface,
++    runs: HashMap<usize, Run>,
++}
++
+ /// Build a wire on `face_fwd` from `edges`, attaching exact 2D pcurves (including seam pcurves
+ /// with proper Forward/Reversed pairing, wire-level periodic / closed-end alignment, and
+ /// degenerated pole/apex edges where needed to close the UV loop).
+@@ -3237,6 +3487,7 @@ fn build_wire_and_pcurves(
+     surf: &HSurface,
+     raw_edges: &[Edge],
+     sing_tol: f64,
++    ahead: &HashMap<usize, Run>,
+ ) -> Result<Wire> {
+     let ordered = order_edges_head_to_tail(raw_edges);
+     let edges = ordered.as_slice();
+@@ -3312,9 +3563,14 @@ fn build_wire_and_pcurves(
+             if !has_stored {
+                 let (c3d_opt, _, first, last) = bt::curve(&e_fwd);
+                 if let Some(c3d) = c3d_opt {
+-                    if let Some(mut pc) =
+-                        try_analytic_iso_pcurve(surf, &mut tracker, &c3d, first, last, u_closed, v_closed)
+-                    {
++                    let known = ahead.get(&addr).cloned();
++                    let was_known = known.is_some();
++                    let run = known.unwrap_or_else(|| Run {
++                        exact: try_analytic_iso_pcurve(surf, &mut tracker, &c3d, first, last, u_closed, v_closed),
++                        fitted: None,
++                        worst: tracker.worst,
++                    });
++                    if let Some(mut pc) = run.exact {
+                         let mid = pc.d0(0.5 * (first + last)).unwrap_or(Pnt2d::new(0.0, 0.0));
+                         // Normalize strictly outside [uf, ul] using floor() (not round() at 0.5,
+                         // which erroneously shifted u=0 to 2*PI — OCCT #1841 / #1861).
+@@ -3341,14 +3597,17 @@ fn build_wire_and_pcurves(
+                         // Where the edge runs beside the surface by more than its tolerance, no curve on the surface
+                         // can meet it, and the exact way below always ends in the second one.
+                         let cur_tol = bt::tolerance_edge(&e_fwd).max(precision::confusion());
+-                        let mut fitted = None;
+-                        let free = matches!(&**surf, Surface::BSpline(_) | Surface::Bezier(_));
+-                        if free || tracker.worst > cur_tol {
+-                            fitted = project_same_parameter_pcurve(
+-                                surf, &mut tracker, &c3d, first, last, u_closed, v_closed,
+-                            );
++                        let (mut fitted, mut worst) = (run.fitted, run.worst);
++                        let free = is_free(surf);
++                        if free || worst > cur_tol {
++                            if !(free && was_known) {
++                                fitted = project_same_parameter_pcurve(
++                                    surf, &mut tracker, &c3d, first, last, u_closed, v_closed,
++                                );
++                                worst = tracker.worst;
++                            }
+                             if let Some((pc, err)) = &fitted {
+-                                if *err <= cur_tol || tracker.worst > cur_tol && *err <= 1.2 * tracker.worst + 1e-6 {
++                                if *err <= cur_tol || worst > cur_tol && *err <= 1.2 * worst + 1e-6 {
+                                     let tol = cur_tol.max(err * 1.1 + 1e-7);
+                                     let _ = Builder.update_edge_pcurve_face(
+                                         &e_fwd,
+@@ -4448,12 +4707,10 @@ fn finalize_solid(shells: Vec<Shell>) -> Result<Shape> {
+     let mut solid_shape = ms.shape().clone();
+ 
+     // Validate positive volume via occt-gprop; flip outer shell if inverted.
+-    if let Ok(props) = volume_properties(&solid_shape, false, false) {
+-        if props.mass() < -1e-9 {
+-            let flipped: Vec<Shell> = shells.iter().map(Shell::reversed).collect();
+-            let ms_rev = MakeSolid::from_shells(&flipped)?;
+-            solid_shape = ms_rev.shape().clone();
+-        }
++    if is_inside_out(&solid_shape).unwrap_or(false) {
++        let flipped: Vec<Shell> = shells.iter().map(Shell::reversed).collect();
++        let ms_rev = MakeSolid::from_shells(&flipped)?;
++        solid_shape = ms_rev.shape().clone();
+     }
+ 
+     Ok(solid_shape)
+@@ -4484,7 +4741,9 @@ fn collect_representation_graph(ctx: &mut StepContext<'_>) -> RepGraph {
+     let mut pd_to_reps: HashMap<u64, Vec<u64>> = HashMap::new();
+     let mut rep_to_pd: HashMap<u64, u64> = HashMap::new();
+ 
+-    let mut ids: Vec<u64> = ctx.entities.keys().copied().collect();
++    // (almost all of a file are points and curves, which have no part in this)
++    let of_the_tree = |n: &str| n.contains("REPRESENTATION") || matches!(n, "PRODUCT_DEFINITION_SHAPE" | "NEXT_ASSEMBLY_USAGE_OCCURRENCE");
++    let mut ids = ctx.entities.ids_with(of_the_tree);
+     ids.sort_unstable();
+ 
+     for &id in &ids {
+@@ -4840,6 +5099,7 @@ impl StepContext<'_> {
+             vertex_cache: HashMap::new(),
+             edge_cache: HashMap::new(),
+             coords_cache: HashMap::new(),
++            ahead: HashMap::new(),
+             zero_len_edges: self.zero_len_edges.clone(),
+             vertex_alias: self.vertex_alias.clone(),
+             faces_lost: 0,
+diff --git a/crates/occt-io/src/step_text.rs b/crates/occt-io/src/step_text.rs
+index 0117dc0..d18d197 100644
+--- a/crates/occt-io/src/step_text.rs
++++ b/crates/occt-io/src/step_text.rs
+@@ -177,6 +177,14 @@ impl<'a> Entities<'a> {
+     pub(crate) fn values(&self) -> impl Iterator<Item = &StepEntity<'a>> {
+         self.list.iter().map(|e| &e.1)
+     }
++    /// The numbers of all that have a part whose name fits, in the order of the file.
++    pub(crate) fn ids_with(&self, fits: impl Fn(&str) -> bool) -> Vec<u64> {
++        let has = |e: &StepEntity<'_>| match e {
++            StepEntity::Simple { name, .. } => fits(name),
++            StepEntity::Complex(parts) => parts.iter().any(|(n, _)| fits(n)),
++        };
++        self.list.iter().filter(|(_, e)| has(e)).map(|(id, _)| *id).collect()
++    }
+     pub(crate) fn len(&self) -> usize {
+         self.list.len()
+     }
+-- 
+2.43.0
+

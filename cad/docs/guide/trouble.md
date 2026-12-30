@@ -25,6 +25,8 @@ See [Check and repair](https://github.com/falkonda/falkonda-ecad/blob/main/docs/
 
 ## The window
 
+**A large file looks rough at first.** It is drawn roughly so that you see it at once, and gets finer by itself within seconds.
+
 **It is slow, or stays black.** **Settings**, **Speed** lets you choose another graphics card. A new driver often helps too.
 
 **It closed by itself.** Open it again: parts are saved with every change, and a board that was not saved is offered to you again.

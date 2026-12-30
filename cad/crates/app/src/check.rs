@@ -7,6 +7,8 @@ use app_doc::steps::Does;
 use app_stage::Ray;
 use app_stage::mesh::Mesh;
 use kern_math::Vec3;
+use rayon::prelude::*;
+use std::collections::HashSet;
 use std::sync::Arc;
 
 /// A body: its triangles, the names of its faces, and which of them only round or break an edge.
@@ -55,10 +57,14 @@ impl App {
         let Some(w) = self.works.iter_mut().find(|w| w.id == id) else { return };
         if w.pale || w.shown.is_empty() { w.checks = None; return; }
         let no = w.no;
-        let skins: Vec<Skin> = w.shown.iter().map(|s| Skin { mesh: s.seen.mesh.clone(), names: s.solid.faces.clone(), trim: s.solid.faces.iter().map(|f| w.part.step(f.step).is_some_and(|q| matches!(q.does, Does::Round(_) | Does::Chamfer(_)))).collect() }).collect();
+        let trims: HashSet<u32> = w.part.steps.iter().filter(|s| matches!(s.does, Does::Round(_) | Does::Chamfer(_))).map(|s| s.id).collect();
+        // what is right for one screw is right for all that are like it
+        let mut had = HashSet::new();
+        let all: Vec<(Arc<Mesh>, Arc<Vec<Face>>)> = w.shown.iter().filter(|s| had.insert(s.seen.mesh.kin.0)).map(|s| (s.seen.mesh.clone(), s.solid.faces.clone())).collect();
         self.worker.later(move |_| {
-            let whole = skins.iter().all(|s| tight(&s.mesh));
-            let thin = skins.iter().filter_map(|s| { let (d, f, p) = thinnest(&s.mesh, &s.trim)?; Some((d, *s.names.get(f)?, p)) }).min_by(|a, b| a.0.total_cmp(&b.0));
+            let skins: Vec<Skin> = all.into_iter().map(|(mesh, names)| Skin { trim: names.iter().map(|f| trims.contains(&f.step)).collect(), mesh, names }).collect();
+            let whole = skins.par_iter().with_max_len(1).all(|s| tight(&s.mesh));
+            let thin = skins.par_iter().with_max_len(1).filter_map(|s| { let (d, f, p) = thinnest(&s.mesh, &s.trim)?; Some((d, *s.names.get(f)?, p)) }).collect::<Vec<_>>().into_iter().min_by(|a, b| a.0.total_cmp(&b.0));
             move |a: &mut App| if let Some(w) = a.works.iter_mut().find(|w| w.id == id) && w.no == no { w.checks = Some(Checks { closed: Some(whole), thin }); }
         });
     }

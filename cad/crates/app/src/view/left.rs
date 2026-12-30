@@ -4,6 +4,7 @@ use crate::about;
 use crate::app::*;
 use crate::kit::*;
 use crate::num::{How, N, param};
+use crate::sight::Goal;
 use crate::theme::*;
 use crate::work::{Sel, Work, swatch_of};
 use app_doc::steps::{Does, Fit, On};
@@ -194,7 +195,7 @@ fn bodies(v: &mut V<'_>, w: &Work) -> El {
         let name = if matches!(a.naming.as_ref().map(|n| &n.what), Some(Named::Body(k)) if *k == b) { naming(v) } else { line(w.body_name(b), if lit { bold() } else { body() }, if lit { t.blue_ink } else if l.hide { t.ink3 } else { t.ink }).grow(1.0) };
         let r = row().id(("body", b)).min_h(ROW).pads(0.0, 5.0, 0.0, 8.0).gap(9.0).round(R2).cursor(Cursor::Hand).kid(row().size(22.0, 22.0).justify(Put::Center).kid(row().size(13.0, 13.0).round(6.5).fill(swatch_of(&w.part, b)).rim(1.0, app_ui::geom::rgba(0, 0, 0, 0.22)))).kid(name)
             .kid(ib_small(t, if l.hide { "eyeoff" } else { "eye" }, false, act(move |a| a.show_body(b))).tip(if l.hide { "Show" } else { "Hide" }, "V", ""))
-            .click(act(move |a| a.pick(Sel::Body(b), false))).double(act(move |a| { a.pick(Sel::Body(b), false); a.rename(Named::Body(b)); })).menu(act(move |a| a.body_menu(b)));
+            .click(act(move |a| { a.pick(Sel::Body(b), false); a.find_on_stage(Goal::Body(b)); })).double(act(move |a| { a.pick(Sel::Body(b), false); a.rename(Named::Body(b)); })).menu(act(move |a| a.body_menu(b)));
         e = e.kid(if on { r.fill(t.blue_soft) } else if lit { r.ring(1.5, t.blue_line).hover(t.hover) } else { r.hover(t.hover) });
     }
     e
@@ -291,7 +292,7 @@ impl App {
         self.pick(Sel::Body(b), false);
         let hide = self.work().is_some_and(|w| w.part.look(b).hide);
         let step = b.step;
-        self.open_here(vec![entry(Some("text"), "Rename", act(move |a| a.rename(Named::Body(b)))).key("F2"), entry(Some(if hide { "eye" } else { "eyeoff" }), if hide { "Show" } else { "Hide" }, act(move |a| a.show_body(b))).key("V"), entry(Some("move"), "Move", act(|a| a.start("move"))).key("M"), entry(Some("steps"), "Pick the step that made it", act(move |a| a.pick(Sel::Step(step), false)))]);
+        self.open_here(vec![entry(Some("text"), "Rename", act(move |a| a.rename(Named::Body(b)))).key("F2"), entry(Some(if hide { "eye" } else { "eyeoff" }), if hide { "Show" } else { "Hide" }, act(move |a| a.show_body(b))).key("V"), entry(Some("material"), "Appearance", act(App::open_wear)), entry(Some("move"), "Move", act(|a| a.start("move"))).key("M"), entry(Some("steps"), "Pick the step that made it", act(move |a| a.pick(Sel::Step(step), false)))]);
     }
     pub fn param_menu(&mut self, p: &str) {
         let (n1, n2, n3) = (p.to_string(), p.to_string(), p.to_string());

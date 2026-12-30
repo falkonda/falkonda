@@ -18,6 +18,7 @@ or [your first part](../../cad/docs/guide/first-part.md). You need no experience
 | Turn a schematic into a board | [Place and route](https://github.com/falkonda/falkonda-ecad/blob/main/docs/guide/place-and-route.md) |
 | Set widths, gaps and vias by hand | [Routing rules](https://github.com/falkonda/falkonda-ecad/blob/main/docs/guide/routing-rules.md) |
 | Know if it is right | [Check and repair](https://github.com/falkonda/falkonda-ecad/blob/main/docs/guide/check.md) |
+| See what has changed, or join the work of two people | [Compare two versions](https://github.com/falkonda/falkonda-ecad/blob/main/docs/guide/compare.md) |
 | Try it before I order it | [Run your board](https://github.com/falkonda/falkonda-ecad/blob/main/docs/guide/run.md) |
 | Order it | [Files for the factory](https://github.com/falkonda/falkonda-ecad/blob/main/docs/guide/make.md) |
 | Bring a design from another program | [Other programs](https://github.com/falkonda/falkonda-ecad/blob/main/docs/guide/import.md) |

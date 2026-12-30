@@ -206,6 +206,24 @@ fn the_list_shows_the_body_that_was_clicked() {
     assert_eq!(lit(&d), [0, 8]);
     d.go("key Esc");
     assert!(lit(&d).is_empty());
+    // the other way round: a click in the list goes to the body, and the button beside the view tools leads back
+    let cam = |d: &Desk| d.app().work().unwrap().scene.cam;
+    let hit_row = |d: &mut Desk, i: usize| { let r = { let t = &d.s.f.ui.tree; t.n[t.find(key(("body", all[i]))).unwrap()].r }; d.go(&format!("click {} {}; wait 1500", r.x + r.w * 0.5, r.y + r.h * 0.5)); };
+    let middle = |d: &Desk, i: usize| { let p = d.on(top(i).0, top(i).1, 2.5); d.app().work().unwrap().room.mid().x - p.x };
+    d.go("key F6; wait 1500");
+    let before = cam(&d);
+    let p = d.on(0.0, 0.0, 5.0);
+    d.go(&format!("move {} {}; wheel -160; wheel -160; wheel -160; wheel -160; wheel -160; wait 200", p.x, p.y));
+    let close = cam(&d);
+    assert!(close != before);
+    let i = (0..MANY).filter(|i| row(&d, *i).1).max_by(|a, b| middle(&d, *a).abs().total_cmp(&middle(&d, *b).abs())).unwrap();
+    hit_row(&mut d, i);
+    assert!(matches!(d.app().work().unwrap().one().map(|p| &p.what), Some(Sel::Body(b)) if *b == all[i]));
+    assert!(cam(&d) != close && middle(&d, i).abs() < 40.0, "body {i} is {} beside the middle", middle(&d, i));
+    let r = { let t = &d.s.f.ui.tree; t.n[t.find(key("view-back")).expect("no way back")].r.mid() };
+    d.go(&format!("click {} {}; wait 1500", r.x, r.y));
+    assert_eq!(cam(&d), close);
+    assert!(lit(&d).is_empty() && d.s.f.ui.tree.find(key("view-back")).is_none());
 }
 
 #[test]

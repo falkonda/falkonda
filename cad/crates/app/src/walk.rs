@@ -416,3 +416,40 @@ fn every_page_has_its_icons() {
     let list = include_str!("../assets/icons.txt");
     assert!(seen.len() > 60, "only {} of {} icons were met", seen.len(), list.lines().count());
 }
+
+/// What is there of a large file is on the stage before the rest of it is read, and goes when the whole comes.
+#[test]
+fn a_file_shows_up_while_it_is_read() {
+    use crate::worker::{Early, Out, whole};
+    use app_engine::Glimpse;
+    use kern_math::{Transform, Vec3};
+    let mut d = Desk::new("early");
+    let plate = app_doc::Project::read(include_str!("../tests/plate.cad")).unwrap();
+    let (_, shown) = whole(&d.app().worker.engine, plate.items[0].part().unwrap(), &Default::default()).unwrap();
+    d.go("click New project; key Enter");
+    let (id, no) = { let w = d.app().work().unwrap(); (w.id, w.no) };
+    let had = d.app().work().unwrap().scene.items.len();
+    let reach = shown[0].seen.mesh.bounds;
+    let all = kern_math::Aabb3 { max: reach.max + Vec3::new(0.0, 0.0, 300.0), ..reach };
+    let name = |piece| app_doc::Body { step: 1, piece };
+    let bring = |no| Out::Early(Early { no, work: id, all: vec![Glimpse::All(all), Glimpse::Body(shown[0].seen.clone(), vec![(name(0), Transform::IDENTITY), (name(1), Transform::translation(Vec3::new(0.0, 0.0, 300.0)))])] });
+    // of a file that has been taken back meanwhile nothing shows
+    d.s.f.app.got(bring(no + 1));
+    assert_eq!(d.app().work().unwrap().scene.items.len(), had);
+    d.s.f.app.got(bring(no));
+    let seen = |d: &Desk| { let w = d.app().work().unwrap(); (w.scene.items.len() - had, w.scene.items[had..].iter().all(|i| i.ghost && i.visible), w.whole() == all.union(w.whole())) };
+    assert_eq!(seen(&d), (2, true, true));
+    // the names and colours come later, and so may another shade of the window
+    let t = d.app().t;
+    d.s.f.app.work_mut().unwrap().part.set_look(name(1), app_doc::BodyLook { color: "#ff0000".into(), ..Default::default() });
+    d.s.f.app.work_mut().unwrap().dress(t);
+    assert_eq!((seen(&d), d.app().work().unwrap().scene.items[had + 1].surface.color), ((2, true, true), [1.0, 0.0, 0.0]));
+    // the whole is there
+    d.s.f.app.edit(|p| { p.add(app_doc::steps::Does::Simple(Default::default())); Ok(()) }).unwrap();
+    d.s.rest().unwrap();
+    let w = d.app().work().unwrap();
+    assert!(w.early.is_none() && w.shown.len() == 1 && w.scene.items.len() == 1 && !w.scene.items[0].ghost);
+    // and the view has gone over to it
+    let (c, b) = (w.scene.cam, w.best(w.scene.cam.yaw, w.scene.cam.pitch, w.scene.cam.fov));
+    assert!((c.h - b.h).abs() < 1e-6 * b.h && c.t.dist(b.t) < 1e-6 * b.h, "{c:?} {b:?}");
+}

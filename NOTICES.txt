@@ -2906,7 +2906,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ====================================================================================================
-The 518 packages
+The 528 packages
 ====================================================================================================
 
 ab_glyph 0.2.33  Apache-2.0  https://github.com/alexheretic/ab-glyph
@@ -2955,16 +2955,20 @@ bytemuck_derive 1.12.1  Zlib OR Apache-2.0 OR MIT  https://github.com/Lokathor/b
 byteorder 1.5.1  Unlicense OR MIT  https://github.com/BurntSushi/byteorder
 byteorder-lite 0.1.0  Unlicense OR MIT  https://github.com/image-rs/byteorder-lite
 bytes 1.12.2  MIT  https://github.com/tokio-rs/bytes
-cadmpeg-asm 0.7.15  Apache-2.0  https://github.com/cadmpeg/cadmpeg
-cadmpeg-codec-f3d 0.7.15  Apache-2.0  https://github.com/cadmpeg/cadmpeg
-cadmpeg-codec-sldprt 0.7.15  Apache-2.0  https://github.com/cadmpeg/cadmpeg
-cadmpeg-codec-step 0.7.15  Apache-2.0  https://github.com/cadmpeg/cadmpeg
-cadmpeg-container 0.7.15  Apache-2.0  https://github.com/cadmpeg/cadmpeg
-cadmpeg-core 0.7.15  Apache-2.0  https://github.com/cadmpeg/cadmpeg
-cadmpeg-derive 0.7.15  Apache-2.0  https://github.com/cadmpeg/cadmpeg
-cadmpeg-ir 0.7.15  Apache-2.0  https://github.com/cadmpeg/cadmpeg
-cadmpeg-parasolid 0.7.15  Apache-2.0  https://github.com/cadmpeg/cadmpeg
-cadmpeg-protein 0.7.15  Apache-2.0  https://github.com/cadmpeg/cadmpeg
+cadmpeg-asm 0.7.19  Apache-2.0  https://github.com/cadmpeg/cadmpeg
+cadmpeg-check 0.7.19  Apache-2.0  https://github.com/cadmpeg/cadmpeg
+cadmpeg-codec-f3d 0.7.19  Apache-2.0  https://github.com/cadmpeg/cadmpeg
+cadmpeg-codec-sldprt 0.7.19  Apache-2.0  https://github.com/cadmpeg/cadmpeg
+cadmpeg-codec-step 0.7.19  Apache-2.0  https://github.com/cadmpeg/cadmpeg
+cadmpeg-container 0.7.19  Apache-2.0  https://github.com/cadmpeg/cadmpeg
+cadmpeg-core 0.7.19  Apache-2.0  https://github.com/cadmpeg/cadmpeg
+cadmpeg-derive 0.7.19  Apache-2.0  https://github.com/cadmpeg/cadmpeg
+cadmpeg-f3d-native 0.7.19  Apache-2.0  https://github.com/cadmpeg/cadmpeg
+cadmpeg-ir 0.7.19  Apache-2.0  https://github.com/cadmpeg/cadmpeg
+cadmpeg-lower 0.7.19  Apache-2.0  https://github.com/cadmpeg/cadmpeg
+cadmpeg-measure 0.7.19  Apache-2.0  https://github.com/cadmpeg/cadmpeg
+cadmpeg-parasolid 0.7.19  Apache-2.0  https://github.com/cadmpeg/cadmpeg
+cadmpeg-protein 0.7.19  Apache-2.0  https://github.com/cadmpeg/cadmpeg
 calamine 0.41.0  MIT  https://github.com/tafia/calamine
 calloop 0.13.0  MIT  https://github.com/Smithay/calloop
 calloop 0.14.5  MIT  https://github.com/Smithay/calloop
@@ -3010,98 +3014,104 @@ downcast-rs 1.2.1  MIT/Apache-2.0  https://github.com/marcianx/downcast-rs
 dpi 0.1.2  Apache-2.0 AND MIT  https://github.com/rust-windowing/winit
 dunce 1.0.5  CC0-1.0 OR MIT-0 OR Apache-2.0  https://gitlab.com/kornelski/dunce
 earcut 0.4.13  MIT OR Apache-2.0  https://github.com/georust/earcut
-ecad-advice 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad c7b37f4d9a874c38336861a4720ba5d322b345d7
-ecad-air 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad c7b37f4d9a874c38336861a4720ba5d322b345d7
-ecad-altium 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad c7b37f4d9a874c38336861a4720ba5d322b345d7
-ecad-antenna 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad c7b37f4d9a874c38336861a4720ba5d322b345d7
-ecad-app 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad c7b37f4d9a874c38336861a4720ba5d322b345d7
-ecad-arrange 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad c7b37f4d9a874c38336861a4720ba5d322b345d7
-ecad-autoroute 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad c7b37f4d9a874c38336861a4720ba5d322b345d7
-ecad-barcode 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad c7b37f4d9a874c38336861a4720ba5d322b345d7
-ecad-bench 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad c7b37f4d9a874c38336861a4720ba5d322b345d7
-ecad-blocks 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad c7b37f4d9a874c38336861a4720ba5d322b345d7
-ecad-board 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad c7b37f4d9a874c38336861a4720ba5d322b345d7
-ecad-cadence 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad c7b37f4d9a874c38336861a4720ba5d322b345d7
-ecad-casing 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad c7b37f4d9a874c38336861a4720ba5d322b345d7
-ecad-channel 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad c7b37f4d9a874c38336861a4720ba5d322b345d7
-ecad-chips 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad c7b37f4d9a874c38336861a4720ba5d322b345d7
-ecad-classes 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad c7b37f4d9a874c38336861a4720ba5d322b345d7
-ecad-cli 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad c7b37f4d9a874c38336861a4720ba5d322b345d7
-ecad-collection 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad c7b37f4d9a874c38336861a4720ba5d322b345d7
-ecad-compute 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad c7b37f4d9a874c38336861a4720ba5d322b345d7
-ecad-congest 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad c7b37f4d9a874c38336861a4720ba5d322b345d7
-ecad-connect 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad c7b37f4d9a874c38336861a4720ba5d322b345d7
-ecad-copper 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad c7b37f4d9a874c38336861a4720ba5d322b345d7
-ecad-datasheet 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad c7b37f4d9a874c38336861a4720ba5d322b345d7
-ecad-draft 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad c7b37f4d9a874c38336861a4720ba5d322b345d7
-ecad-drawing 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad c7b37f4d9a874c38336861a4720ba5d322b345d7
-ecad-drc 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad c7b37f4d9a874c38336861a4720ba5d322b345d7
-ecad-eagle 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad c7b37f4d9a874c38336861a4720ba5d322b345d7
-ecad-earlier 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad c7b37f4d9a874c38336861a4720ba5d322b345d7
-ecad-easyeda 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad c7b37f4d9a874c38336861a4720ba5d322b345d7
-ecad-edit 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad c7b37f4d9a874c38336861a4720ba5d322b345d7
-ecad-erc 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad c7b37f4d9a874c38336861a4720ba5d322b345d7
-ecad-exchange 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad c7b37f4d9a874c38336861a4720ba5d322b345d7
-ecad-fab 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad c7b37f4d9a874c38336861a4720ba5d322b345d7
-ecad-fields 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad c7b37f4d9a874c38336861a4720ba5d322b345d7
-ecad-fill 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad c7b37f4d9a874c38336861a4720ba5d322b345d7
-ecad-finding 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad c7b37f4d9a874c38336861a4720ba5d322b345d7
-ecad-finish 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad c7b37f4d9a874c38336861a4720ba5d322b345d7
-ecad-formats 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad c7b37f4d9a874c38336861a4720ba5d322b345d7
-ecad-geom 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad c7b37f4d9a874c38336861a4720ba5d322b345d7
-ecad-guide 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad c7b37f4d9a874c38336861a4720ba5d322b345d7
-ecad-heat 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad c7b37f4d9a874c38336861a4720ba5d322b345d7
-ecad-helper 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad c7b37f4d9a874c38336861a4720ba5d322b345d7
-ecad-import 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad c7b37f4d9a874c38336861a4720ba5d322b345d7
-ecad-instead 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad c7b37f4d9a874c38336861a4720ba5d322b345d7
-ecad-intent 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad c7b37f4d9a874c38336861a4720ba5d322b345d7
-ecad-isolation 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad c7b37f4d9a874c38336861a4720ba5d322b345d7
-ecad-legacy 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad c7b37f4d9a874c38336861a4720ba5d322b345d7
-ecad-library 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad c7b37f4d9a874c38336861a4720ba5d322b345d7
-ecad-link 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad c7b37f4d9a874c38336861a4720ba5d322b345d7
-ecad-mcu 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad c7b37f4d9a874c38336861a4720ba5d322b345d7
-ecad-mend 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad c7b37f4d9a874c38336861a4720ba5d322b345d7
-ecad-migrate 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad c7b37f4d9a874c38336861a4720ba5d322b345d7
-ecad-models 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad c7b37f4d9a874c38336861a4720ba5d322b345d7
-ecad-neat 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad c7b37f4d9a874c38336861a4720ba5d322b345d7
-ecad-noise 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad c7b37f4d9a874c38336861a4720ba5d322b345d7
-ecad-outline 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad c7b37f4d9a874c38336861a4720ba5d322b345d7
-ecad-package 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad c7b37f4d9a874c38336861a4720ba5d322b345d7
-ecad-pads 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad c7b37f4d9a874c38336861a4720ba5d322b345d7
-ecad-panel 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad c7b37f4d9a874c38336861a4720ba5d322b345d7
-ecad-paper 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad c7b37f4d9a874c38336861a4720ba5d322b345d7
-ecad-parts 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad c7b37f4d9a874c38336861a4720ba5d322b345d7
-ecad-pins 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad c7b37f4d9a874c38336861a4720ba5d322b345d7
-ecad-player 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad c7b37f4d9a874c38336861a4720ba5d322b345d7
-ecad-poly 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad c7b37f4d9a874c38336861a4720ba5d322b345d7
-ecad-project 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad c7b37f4d9a874c38336861a4720ba5d322b345d7
-ecad-render 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad c7b37f4d9a874c38336861a4720ba5d322b345d7
-ecad-render3d 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad c7b37f4d9a874c38336861a4720ba5d322b345d7
-ecad-renew 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad c7b37f4d9a874c38336861a4720ba5d322b345d7
-ecad-roles 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad c7b37f4d9a874c38336861a4720ba5d322b345d7
-ecad-route 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad c7b37f4d9a874c38336861a4720ba5d322b345d7
-ecad-rules 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad c7b37f4d9a874c38336861a4720ba5d322b345d7
-ecad-scene 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad c7b37f4d9a874c38336861a4720ba5d322b345d7
-ecad-schematic 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad c7b37f4d9a874c38336861a4720ba5d322b345d7
-ecad-script 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad c7b37f4d9a874c38336861a4720ba5d322b345d7
-ecad-sexpr 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad c7b37f4d9a874c38336861a4720ba5d322b345d7
-ecad-shape 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad c7b37f4d9a874c38336861a4720ba5d322b345d7
-ecad-shops 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad c7b37f4d9a874c38336861a4720ba5d322b345d7
-ecad-signal 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad c7b37f4d9a874c38336861a4720ba5d322b345d7
-ecad-sim 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad c7b37f4d9a874c38336861a4720ba5d322b345d7
-ecad-simulate 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad c7b37f4d9a874c38336861a4720ba5d322b345d7
-ecad-solid 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad c7b37f4d9a874c38336861a4720ba5d322b345d7
-ecad-space 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad c7b37f4d9a874c38336861a4720ba5d322b345d7
-ecad-spice 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad c7b37f4d9a874c38336861a4720ba5d322b345d7
-ecad-stackup 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad c7b37f4d9a874c38336861a4720ba5d322b345d7
-ecad-step 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad c7b37f4d9a874c38336861a4720ba5d322b345d7
-ecad-teardrop 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad c7b37f4d9a874c38336861a4720ba5d322b345d7
-ecad-text 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad c7b37f4d9a874c38336861a4720ba5d322b345d7
-ecad-trace 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad c7b37f4d9a874c38336861a4720ba5d322b345d7
-ecad-tune 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad c7b37f4d9a874c38336861a4720ba5d322b345d7
-ecad-update 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad c7b37f4d9a874c38336861a4720ba5d322b345d7
-ecad-vna 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad c7b37f4d9a874c38336861a4720ba5d322b345d7
-ecad-wave 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad c7b37f4d9a874c38336861a4720ba5d322b345d7
+ecad-advice 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad 9130981455d48a6a0556d0965f46584485e4dfd6
+ecad-air 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad 9130981455d48a6a0556d0965f46584485e4dfd6
+ecad-altium 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad 9130981455d48a6a0556d0965f46584485e4dfd6
+ecad-antenna 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad 9130981455d48a6a0556d0965f46584485e4dfd6
+ecad-app 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad 9130981455d48a6a0556d0965f46584485e4dfd6
+ecad-arrange 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad 9130981455d48a6a0556d0965f46584485e4dfd6
+ecad-autoroute 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad 9130981455d48a6a0556d0965f46584485e4dfd6
+ecad-barcode 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad 9130981455d48a6a0556d0965f46584485e4dfd6
+ecad-bench 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad 9130981455d48a6a0556d0965f46584485e4dfd6
+ecad-blocks 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad 9130981455d48a6a0556d0965f46584485e4dfd6
+ecad-board 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad 9130981455d48a6a0556d0965f46584485e4dfd6
+ecad-cadence 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad 9130981455d48a6a0556d0965f46584485e4dfd6
+ecad-casing 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad 9130981455d48a6a0556d0965f46584485e4dfd6
+ecad-channel 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad 9130981455d48a6a0556d0965f46584485e4dfd6
+ecad-chips 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad 9130981455d48a6a0556d0965f46584485e4dfd6
+ecad-classes 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad 9130981455d48a6a0556d0965f46584485e4dfd6
+ecad-cli 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad 9130981455d48a6a0556d0965f46584485e4dfd6
+ecad-collection 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad 9130981455d48a6a0556d0965f46584485e4dfd6
+ecad-compute 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad 9130981455d48a6a0556d0965f46584485e4dfd6
+ecad-congest 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad 9130981455d48a6a0556d0965f46584485e4dfd6
+ecad-connect 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad 9130981455d48a6a0556d0965f46584485e4dfd6
+ecad-copper 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad 9130981455d48a6a0556d0965f46584485e4dfd6
+ecad-datasheet 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad 9130981455d48a6a0556d0965f46584485e4dfd6
+ecad-diff 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad 9130981455d48a6a0556d0965f46584485e4dfd6
+ecad-draft 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad 9130981455d48a6a0556d0965f46584485e4dfd6
+ecad-drawing 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad 9130981455d48a6a0556d0965f46584485e4dfd6
+ecad-drc 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad 9130981455d48a6a0556d0965f46584485e4dfd6
+ecad-eagle 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad 9130981455d48a6a0556d0965f46584485e4dfd6
+ecad-earlier 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad 9130981455d48a6a0556d0965f46584485e4dfd6
+ecad-easyeda 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad 9130981455d48a6a0556d0965f46584485e4dfd6
+ecad-edit 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad 9130981455d48a6a0556d0965f46584485e4dfd6
+ecad-erc 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad 9130981455d48a6a0556d0965f46584485e4dfd6
+ecad-even 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad 9130981455d48a6a0556d0965f46584485e4dfd6
+ecad-exchange 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad 9130981455d48a6a0556d0965f46584485e4dfd6
+ecad-fab 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad 9130981455d48a6a0556d0965f46584485e4dfd6
+ecad-fields 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad 9130981455d48a6a0556d0965f46584485e4dfd6
+ecad-fill 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad 9130981455d48a6a0556d0965f46584485e4dfd6
+ecad-finding 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad 9130981455d48a6a0556d0965f46584485e4dfd6
+ecad-finish 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad 9130981455d48a6a0556d0965f46584485e4dfd6
+ecad-formats 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad 9130981455d48a6a0556d0965f46584485e4dfd6
+ecad-geom 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad 9130981455d48a6a0556d0965f46584485e4dfd6
+ecad-guide 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad 9130981455d48a6a0556d0965f46584485e4dfd6
+ecad-heat 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad 9130981455d48a6a0556d0965f46584485e4dfd6
+ecad-helper 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad 9130981455d48a6a0556d0965f46584485e4dfd6
+ecad-import 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad 9130981455d48a6a0556d0965f46584485e4dfd6
+ecad-instead 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad 9130981455d48a6a0556d0965f46584485e4dfd6
+ecad-intent 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad 9130981455d48a6a0556d0965f46584485e4dfd6
+ecad-isolation 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad 9130981455d48a6a0556d0965f46584485e4dfd6
+ecad-legacy 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad 9130981455d48a6a0556d0965f46584485e4dfd6
+ecad-library 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad 9130981455d48a6a0556d0965f46584485e4dfd6
+ecad-link 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad 9130981455d48a6a0556d0965f46584485e4dfd6
+ecad-mcu 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad 9130981455d48a6a0556d0965f46584485e4dfd6
+ecad-mend 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad 9130981455d48a6a0556d0965f46584485e4dfd6
+ecad-merge 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad 9130981455d48a6a0556d0965f46584485e4dfd6
+ecad-migrate 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad 9130981455d48a6a0556d0965f46584485e4dfd6
+ecad-models 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad 9130981455d48a6a0556d0965f46584485e4dfd6
+ecad-neat 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad 9130981455d48a6a0556d0965f46584485e4dfd6
+ecad-noise 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad 9130981455d48a6a0556d0965f46584485e4dfd6
+ecad-outline 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad 9130981455d48a6a0556d0965f46584485e4dfd6
+ecad-package 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad 9130981455d48a6a0556d0965f46584485e4dfd6
+ecad-pads 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad 9130981455d48a6a0556d0965f46584485e4dfd6
+ecad-panel 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad 9130981455d48a6a0556d0965f46584485e4dfd6
+ecad-paper 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad 9130981455d48a6a0556d0965f46584485e4dfd6
+ecad-parts 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad 9130981455d48a6a0556d0965f46584485e4dfd6
+ecad-pins 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad 9130981455d48a6a0556d0965f46584485e4dfd6
+ecad-player 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad 9130981455d48a6a0556d0965f46584485e4dfd6
+ecad-poly 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad 9130981455d48a6a0556d0965f46584485e4dfd6
+ecad-project 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad 9130981455d48a6a0556d0965f46584485e4dfd6
+ecad-render 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad 9130981455d48a6a0556d0965f46584485e4dfd6
+ecad-render3d 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad 9130981455d48a6a0556d0965f46584485e4dfd6
+ecad-renew 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad 9130981455d48a6a0556d0965f46584485e4dfd6
+ecad-repeat 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad 9130981455d48a6a0556d0965f46584485e4dfd6
+ecad-replace 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad 9130981455d48a6a0556d0965f46584485e4dfd6
+ecad-roles 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad 9130981455d48a6a0556d0965f46584485e4dfd6
+ecad-route 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad 9130981455d48a6a0556d0965f46584485e4dfd6
+ecad-rules 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad 9130981455d48a6a0556d0965f46584485e4dfd6
+ecad-scene 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad 9130981455d48a6a0556d0965f46584485e4dfd6
+ecad-schematic 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad 9130981455d48a6a0556d0965f46584485e4dfd6
+ecad-script 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad 9130981455d48a6a0556d0965f46584485e4dfd6
+ecad-sexpr 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad 9130981455d48a6a0556d0965f46584485e4dfd6
+ecad-shape 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad 9130981455d48a6a0556d0965f46584485e4dfd6
+ecad-shops 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad 9130981455d48a6a0556d0965f46584485e4dfd6
+ecad-signal 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad 9130981455d48a6a0556d0965f46584485e4dfd6
+ecad-sim 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad 9130981455d48a6a0556d0965f46584485e4dfd6
+ecad-simulate 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad 9130981455d48a6a0556d0965f46584485e4dfd6
+ecad-solid 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad 9130981455d48a6a0556d0965f46584485e4dfd6
+ecad-space 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad 9130981455d48a6a0556d0965f46584485e4dfd6
+ecad-spice 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad 9130981455d48a6a0556d0965f46584485e4dfd6
+ecad-stackup 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad 9130981455d48a6a0556d0965f46584485e4dfd6
+ecad-step 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad 9130981455d48a6a0556d0965f46584485e4dfd6
+ecad-table 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad 9130981455d48a6a0556d0965f46584485e4dfd6
+ecad-teardrop 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad 9130981455d48a6a0556d0965f46584485e4dfd6
+ecad-text 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad 9130981455d48a6a0556d0965f46584485e4dfd6
+ecad-trace 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad 9130981455d48a6a0556d0965f46584485e4dfd6
+ecad-tune 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad 9130981455d48a6a0556d0965f46584485e4dfd6
+ecad-update 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad 9130981455d48a6a0556d0965f46584485e4dfd6
+ecad-vna 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad 9130981455d48a6a0556d0965f46584485e4dfd6
+ecad-wave 0.2.0  GPL-3.0-or-later  https://github.com/falkonda/falkonda-ecad 9130981455d48a6a0556d0965f46584485e4dfd6
 either 1.19.0  MIT OR Apache-2.0  https://github.com/rayon-rs/either
 encoding_rs 0.8.44  (Apache-2.0 OR MIT) AND BSD-3-Clause  https://github.com/hsivonen/encoding_rs
 endi 1.1.1  MIT  https://github.com/zeenix/endi
@@ -3185,10 +3195,10 @@ jiff-static 0.2.46  Unlicense OR MIT  https://github.com/BurntSushi/jiff
 jiff-tzdb 0.1.10  Unlicense OR MIT  https://github.com/BurntSushi/jiff
 jiff-tzdb-platform 0.1.3  Unlicense OR MIT  https://github.com/BurntSushi/jiff
 kern-math 0.1.0  Apache-2.0  https://github.com/falkonda/PartScript 313e1607e4995c9f13b70fe4b592a983b02d83c7
-kern-math 0.2.0  Apache-2.0  https://github.com/falkonda/PartScript 79822da1cfd37531d704b8df8e6ce6fc27e4a69d
-kern-occt 0.2.0  Apache-2.0  https://github.com/falkonda/PartScript 79822da1cfd37531d704b8df8e6ce6fc27e4a69d
+kern-math 0.3.0  Apache-2.0  https://github.com/falkonda/PartScript 956697286ef70492aae23460410927f4f42c201c
+kern-occt 0.3.0  Apache-2.0  https://github.com/falkonda/PartScript 956697286ef70492aae23460410927f4f42c201c
 kern-script 0.1.0  Apache-2.0  https://github.com/falkonda/PartScript 313e1607e4995c9f13b70fe4b592a983b02d83c7
-kern-script 0.2.0  Apache-2.0  https://github.com/falkonda/PartScript 79822da1cfd37531d704b8df8e6ce6fc27e4a69d
+kern-script 0.3.0  Apache-2.0  https://github.com/falkonda/PartScript 956697286ef70492aae23460410927f4f42c201c
 khronos-egl 6.0.0  MIT/Apache-2.0  https://github.com/timothee-haudebourg/khronos-egl
 kurbo 0.13.2  Apache-2.0 OR MIT  https://github.com/linebender/kurbo
 libc 0.2.192  MIT OR Apache-2.0  https://github.com/rust-lang/libc
@@ -3886,7 +3896,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ----------------------------------------------------------------------------------------------------
-For aes 0.8.4, ahash 0.8.17, arrayvec 0.7.9, as-raw-xcb-connection 1.0.1, async-channel 2.5.0, async-executor 1.14.1, async-io 2.7.0, async-lock 3.5.0, async-process 2.6.0, async-recursion 1.2.0, async-signal 0.2.15, async-task 4.8.0, atomic-waker 1.1.2, base64 0.23.1, bit-set 0.11.1, bit-set 0.8.0, bit-vec 0.10.2, bit-vec 0.8.0, bitflags 1.3.2, bitflags 2.13.2, block-buffer 0.10.4, block-buffer 0.12.3, blocking 1.7.0, bumpalo 3.20.4, bytemuck 1.25.2, bytemuck_derive 1.12.1, cadmpeg-asm 0.7.15, cadmpeg-codec-f3d 0.7.15, cadmpeg-codec-sldprt 0.7.15, cadmpeg-codec-step 0.7.15, cadmpeg-container 0.7.15, cadmpeg-core 0.7.15, cadmpeg-derive 0.7.15, cadmpeg-ir 0.7.15, cadmpeg-parasolid 0.7.15, cadmpeg-protein 0.7.15, cfg-if 1.0.5, cipher 0.4.4, codepage 0.1.3, codespan-reporting 0.13.1, concurrent-queue 2.5.0, const-oid 0.10.3, core_detect 1.0.0, cpal 0.18.2, cpufeatures 0.2.17, cpufeatures 0.3.2, crossbeam-deque 0.8.8, crossbeam-epoch 0.9.21, crossbeam-utils 0.8.23, crypto-common 0.1.7, crypto-common 0.2.2, datamatrix 0.4.1, defmt 1.2.0, defmt-macros 1.2.0, defmt-parser 1.1.0, digest 0.10.7, digest 0.11.3, document-features 0.2.12, downcast-rs 1.2.1, ecad-mcu 0.2.0, either 1.19.0, encoding_rs 0.8.44, equivalent 1.0.3, errno 0.3.15, euclid 0.22.14, event-listener 5.4.2, event-listener-strategy 0.5.4, fastrand 2.5.0, filetime 0.2.30, fixedbitset 0.5.9, flagset 0.4.7, flate2 1.1.11, fnv 1.0.7, futures-lite 2.7.0, gethostname 1.1.0, gif 0.14.2, glow 0.18.0, hash32 0.3.1, hashbrown 0.15.5, hashbrown 0.16.1, hashbrown 0.17.2, heapless 0.9.4, httparse 1.10.1, hybrid-array 0.4.16, indexmap 2.15.0, inout 0.1.4, kern-math 0.1.0, kern-math 0.2.0, kern-occt 0.2.0, kern-script 0.1.0, khronos-egl 6.0.0, kurbo 0.13.2, linux-raw-sys 0.12.1, linux-raw-sys 0.4.15, lock_api 0.4.14, log 0.4.35, lzma-rust2 0.16.5, md-5 0.10.6, multiversion_no_op 1.0.0, num-bigint 0.4.8, num-integer 0.1.47, num-traits 0.2.19, once_cell 1.21.4, openssl-probe 0.2.2, ordered-stream 0.2.1, parking 2.2.1, parking_lot 0.12.5, parking_lot_core 0.9.12, percent-encoding 2.3.2, petgraph 0.8.3, piper 0.2.5, png 0.18.1, polling 3.12.0, pollster 0.4.0, pollster 1.0.3, polycool 0.4.0, presser 0.3.1, qrcode 0.15.0, rayon 1.12.0, rayon-core 1.13.0, regex 1.13.2, regex-automata 0.4.19, regex-syntax 0.8.12, renderdoc-sys 1.1.0, ring 0.17.14, roxmltree 0.21.3, rustc-hash 1.1.0, rustix 0.38.44, rustix 1.1.7, rustls 0.23.49, rustls-native-certs 0.8.5, rustls-platform-verifier 0.7.1, safe_arch 0.7.4, scoped-tls 1.0.1, scopeguard 1.2.0, self_cell 1.3.0, sha1 0.10.7, sha2 0.10.9, sha2 0.11.3, signal-hook-registry 1.4.9, siphasher 1.0.6, smallvec 1.16.7, smol_str 0.2.2, smol_str 0.3.7, spirv 0.4.0+sdk-1.4.341.0, stable_deref_trait 1.2.1, static_assertions 1.1.0, swash 0.2.11, sys-locale 0.3.2, tar 0.4.47, tinyvec 1.13.3, ttf-parser 0.25.1, unicode-bidi 0.3.18, unicode-linebreak 0.1.5, unicode-segmentation 1.14.0, unicode-width 0.2.3, ureq 3.6.1, ureq-proto 0.7.3, uuid 1.30.0, weezl 0.1.12, wl-clipboard-rs 0.9.5, x11rb 0.13.2, x11rb-protocol 0.13.2, xmlparser 0.13.6, yazi 0.2.2, zeno 0.3.3, zeroize 1.9.2, zeroize_derive 1.5.0, zune-core 0.5.6, zune-jpeg 0.5.19:
+For aes 0.8.4, ahash 0.8.17, arrayvec 0.7.9, as-raw-xcb-connection 1.0.1, async-channel 2.5.0, async-executor 1.14.1, async-io 2.7.0, async-lock 3.5.0, async-process 2.6.0, async-recursion 1.2.0, async-signal 0.2.15, async-task 4.8.0, atomic-waker 1.1.2, base64 0.23.1, bit-set 0.11.1, bit-set 0.8.0, bit-vec 0.10.2, bit-vec 0.8.0, bitflags 1.3.2, bitflags 2.13.2, block-buffer 0.10.4, block-buffer 0.12.3, blocking 1.7.0, bumpalo 3.20.4, bytemuck 1.25.2, bytemuck_derive 1.12.1, cadmpeg-asm 0.7.19, cadmpeg-check 0.7.19, cadmpeg-codec-f3d 0.7.19, cadmpeg-codec-sldprt 0.7.19, cadmpeg-codec-step 0.7.19, cadmpeg-container 0.7.19, cadmpeg-core 0.7.19, cadmpeg-derive 0.7.19, cadmpeg-f3d-native 0.7.19, cadmpeg-ir 0.7.19, cadmpeg-lower 0.7.19, cadmpeg-measure 0.7.19, cadmpeg-parasolid 0.7.19, cadmpeg-protein 0.7.19, cfg-if 1.0.5, cipher 0.4.4, codepage 0.1.3, codespan-reporting 0.13.1, concurrent-queue 2.5.0, const-oid 0.10.3, core_detect 1.0.0, cpal 0.18.2, cpufeatures 0.2.17, cpufeatures 0.3.2, crossbeam-deque 0.8.8, crossbeam-epoch 0.9.21, crossbeam-utils 0.8.23, crypto-common 0.1.7, crypto-common 0.2.2, datamatrix 0.4.1, defmt 1.2.0, defmt-macros 1.2.0, defmt-parser 1.1.0, digest 0.10.7, digest 0.11.3, document-features 0.2.12, downcast-rs 1.2.1, ecad-mcu 0.2.0, either 1.19.0, encoding_rs 0.8.44, equivalent 1.0.3, errno 0.3.15, euclid 0.22.14, event-listener 5.4.2, event-listener-strategy 0.5.4, fastrand 2.5.0, filetime 0.2.30, fixedbitset 0.5.9, flagset 0.4.7, flate2 1.1.11, fnv 1.0.7, futures-lite 2.7.0, gethostname 1.1.0, gif 0.14.2, glow 0.18.0, hash32 0.3.1, hashbrown 0.15.5, hashbrown 0.16.1, hashbrown 0.17.2, heapless 0.9.4, httparse 1.10.1, hybrid-array 0.4.16, indexmap 2.15.0, inout 0.1.4, kern-math 0.1.0, kern-math 0.3.0, kern-occt 0.3.0, kern-script 0.1.0, khronos-egl 6.0.0, kurbo 0.13.2, linux-raw-sys 0.12.1, linux-raw-sys 0.4.15, lock_api 0.4.14, log 0.4.35, lzma-rust2 0.16.5, md-5 0.10.6, multiversion_no_op 1.0.0, num-bigint 0.4.8, num-integer 0.1.47, num-traits 0.2.19, once_cell 1.21.4, openssl-probe 0.2.2, ordered-stream 0.2.1, parking 2.2.1, parking_lot 0.12.5, parking_lot_core 0.9.12, percent-encoding 2.3.2, petgraph 0.8.3, piper 0.2.5, png 0.18.1, polling 3.12.0, pollster 0.4.0, pollster 1.0.3, polycool 0.4.0, presser 0.3.1, qrcode 0.15.0, rayon 1.12.0, rayon-core 1.13.0, regex 1.13.2, regex-automata 0.4.19, regex-syntax 0.8.12, renderdoc-sys 1.1.0, ring 0.17.14, roxmltree 0.21.3, rustc-hash 1.1.0, rustix 0.38.44, rustix 1.1.7, rustls 0.23.49, rustls-native-certs 0.8.5, rustls-platform-verifier 0.7.1, safe_arch 0.7.4, scoped-tls 1.0.1, scopeguard 1.2.0, self_cell 1.3.0, sha1 0.10.7, sha2 0.10.9, sha2 0.11.3, signal-hook-registry 1.4.9, siphasher 1.0.6, smallvec 1.16.7, smol_str 0.2.2, smol_str 0.3.7, spirv 0.4.0+sdk-1.4.341.0, stable_deref_trait 1.2.1, static_assertions 1.1.0, swash 0.2.11, sys-locale 0.3.2, tar 0.4.47, tinyvec 1.13.3, ttf-parser 0.25.1, unicode-bidi 0.3.18, unicode-linebreak 0.1.5, unicode-segmentation 1.14.0, unicode-width 0.2.3, ureq 3.6.1, ureq-proto 0.7.3, uuid 1.30.0, weezl 0.1.12, wl-clipboard-rs 0.9.5, x11rb 0.13.2, x11rb-protocol 0.13.2, xmlparser 0.13.6, yazi 0.2.2, zeno 0.3.3, zeroize 1.9.2, zeroize_derive 1.5.0, zune-core 0.5.6, zune-jpeg 0.5.19:
 
                               Apache License
                         Version 2.0, January 2004
@@ -8274,7 +8284,7 @@ TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF
 THIS SOFTWARE.
 
 ----------------------------------------------------------------------------------------------------
-For ecad-advice 0.2.0, ecad-air 0.2.0, ecad-altium 0.2.0, ecad-antenna 0.2.0, ecad-arrange 0.2.0, ecad-autoroute 0.2.0, ecad-bench 0.2.0, ecad-blocks 0.2.0, ecad-board 0.2.0, ecad-cadence 0.2.0, ecad-casing 0.2.0, ecad-channel 0.2.0, ecad-chips 0.2.0, ecad-classes 0.2.0, ecad-cli 0.2.0, ecad-collection 0.2.0, ecad-compute 0.2.0, ecad-congest 0.2.0, ecad-copper 0.2.0, ecad-datasheet 0.2.0, ecad-draft 0.2.0, ecad-drawing 0.2.0, ecad-drc 0.2.0, ecad-eagle 0.2.0, ecad-earlier 0.2.0, ecad-easyeda 0.2.0, ecad-edit 0.2.0, ecad-erc 0.2.0, ecad-exchange 0.2.0, ecad-fab 0.2.0, ecad-fields 0.2.0, ecad-fill 0.2.0, ecad-finding 0.2.0, ecad-finish 0.2.0, ecad-formats 0.2.0, ecad-geom 0.2.0, ecad-guide 0.2.0, ecad-heat 0.2.0, ecad-helper 0.2.0, ecad-import 0.2.0, ecad-instead 0.2.0, ecad-intent 0.2.0, ecad-isolation 0.2.0, ecad-legacy 0.2.0, ecad-link 0.2.0, ecad-mend 0.2.0, ecad-migrate 0.2.0, ecad-neat 0.2.0, ecad-noise 0.2.0, ecad-outline 0.2.0, ecad-package 0.2.0, ecad-pads 0.2.0, ecad-panel 0.2.0, ecad-paper 0.2.0, ecad-parts 0.2.0, ecad-pins 0.2.0, ecad-player 0.2.0, ecad-poly 0.2.0, ecad-project 0.2.0, ecad-render 0.2.0, ecad-render3d 0.2.0, ecad-renew 0.2.0, ecad-roles 0.2.0, ecad-route 0.2.0, ecad-rules 0.2.0, ecad-scene 0.2.0, ecad-schematic 0.2.0, ecad-script 0.2.0, ecad-sexpr 0.2.0, ecad-shape 0.2.0, ecad-shops 0.2.0, ecad-signal 0.2.0, ecad-simulate 0.2.0, ecad-solid 0.2.0, ecad-space 0.2.0, ecad-spice 0.2.0, ecad-stackup 0.2.0, ecad-step 0.2.0, ecad-teardrop 0.2.0, ecad-trace 0.2.0, ecad-tune 0.2.0, ecad-update 0.2.0, ecad-vna 0.2.0, ecad-wave 0.2.0:
+For ecad-advice 0.2.0, ecad-air 0.2.0, ecad-altium 0.2.0, ecad-antenna 0.2.0, ecad-arrange 0.2.0, ecad-autoroute 0.2.0, ecad-bench 0.2.0, ecad-blocks 0.2.0, ecad-board 0.2.0, ecad-cadence 0.2.0, ecad-casing 0.2.0, ecad-channel 0.2.0, ecad-chips 0.2.0, ecad-classes 0.2.0, ecad-cli 0.2.0, ecad-collection 0.2.0, ecad-compute 0.2.0, ecad-congest 0.2.0, ecad-copper 0.2.0, ecad-datasheet 0.2.0, ecad-diff 0.2.0, ecad-draft 0.2.0, ecad-drawing 0.2.0, ecad-drc 0.2.0, ecad-eagle 0.2.0, ecad-earlier 0.2.0, ecad-easyeda 0.2.0, ecad-edit 0.2.0, ecad-erc 0.2.0, ecad-even 0.2.0, ecad-exchange 0.2.0, ecad-fab 0.2.0, ecad-fields 0.2.0, ecad-fill 0.2.0, ecad-finding 0.2.0, ecad-finish 0.2.0, ecad-formats 0.2.0, ecad-geom 0.2.0, ecad-guide 0.2.0, ecad-heat 0.2.0, ecad-helper 0.2.0, ecad-import 0.2.0, ecad-instead 0.2.0, ecad-intent 0.2.0, ecad-isolation 0.2.0, ecad-legacy 0.2.0, ecad-link 0.2.0, ecad-mend 0.2.0, ecad-merge 0.2.0, ecad-migrate 0.2.0, ecad-neat 0.2.0, ecad-noise 0.2.0, ecad-outline 0.2.0, ecad-package 0.2.0, ecad-pads 0.2.0, ecad-panel 0.2.0, ecad-paper 0.2.0, ecad-parts 0.2.0, ecad-pins 0.2.0, ecad-player 0.2.0, ecad-poly 0.2.0, ecad-project 0.2.0, ecad-render 0.2.0, ecad-render3d 0.2.0, ecad-renew 0.2.0, ecad-repeat 0.2.0, ecad-replace 0.2.0, ecad-roles 0.2.0, ecad-route 0.2.0, ecad-rules 0.2.0, ecad-scene 0.2.0, ecad-schematic 0.2.0, ecad-script 0.2.0, ecad-sexpr 0.2.0, ecad-shape 0.2.0, ecad-shops 0.2.0, ecad-signal 0.2.0, ecad-simulate 0.2.0, ecad-solid 0.2.0, ecad-space 0.2.0, ecad-spice 0.2.0, ecad-stackup 0.2.0, ecad-step 0.2.0, ecad-table 0.2.0, ecad-teardrop 0.2.0, ecad-trace 0.2.0, ecad-tune 0.2.0, ecad-update 0.2.0, ecad-vna 0.2.0, ecad-wave 0.2.0:
 
                     GNU GENERAL PUBLIC LICENSE
                        Version 3, 29 June 2007
@@ -12513,7 +12523,7 @@ source of the kernel, with the changes in kernel/patches, along with it or offer
 place, together with the text of that licence. This repository holds everything that is needed for it.
 
 ----------------------------------------------------------------------------------------------------
-For kern-math 0.2.0, kern-occt 0.2.0:
+For kern-math 0.3.0, kern-occt 0.3.0:
 
 PartScript
 Copyright 2026 Roskuttan and the PartScript contributors
@@ -12531,7 +12541,7 @@ source of the kernel, with the changes in kernel/patches, along with it or offer
 place, together with the text of that licence. This repository holds everything that is needed for it.
 
 ----------------------------------------------------------------------------------------------------
-For kern-script 0.2.0:
+For kern-script 0.3.0:
 
 DejaVu Sans Bold, from https://dejavu-fonts.github.io/, unchanged.
 

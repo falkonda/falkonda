@@ -287,6 +287,12 @@ fn a_further_click_goes_into_a_closed_group() {
     d.s.f.app.dirty = true;
     d.go("wait 300");
     assert_eq!((row(&d, c), row(&d, outer).map(|r| r.0)), (None, Some(true)));
+    // from the list the closed group is found as a whole, with the groups in it
+    let r = { let t = &d.s.f.ui.tree; t.n[t.find(app_ui::el::key(("comp", outer.number()))).unwrap()].r };
+    d.go("wheel -160; wheel -160; wheel -160; wheel -160").go(&format!("click {} {}; wait 1500", r.x + r.w * 0.5, r.y + r.h * 0.5));
+    let room = d.app().work().unwrap().room;
+    assert_eq!(d.a().sel, [On::Comp(outer)]);
+    for i in 40..44 { let (x, y, h) = at(i); assert!(room.has(d.on(x, y, h)), "pin {i} is out of sight"); }
 }
 
 #[test]
@@ -423,7 +429,9 @@ fn its_joints_move_in_a_video() {
     let kept = d.app().project();
     let q = app_doc::Project::read(&kept.write()).unwrap();
     assert_eq!(q, kept);
-    assert_eq!(q.items.iter().find_map(|i| i.assembly()).unwrap().pic.bodies.len(), 1);
+    // it is that of the component, not only of the picture
+    let a = q.items.iter().find_map(|i| i.assembly()).unwrap();
+    assert!(a.pic.bodies.is_empty() && a.comps[&plate].wear() == Some(app_doc::Wear::Coat(app_doc::pic::Skin::Blue.into())));
     // nothing of the assembly itself has changed
     d.go("key Esc; key Esc; wait 500");
     assert!(d.app().page().is_none());
@@ -463,19 +471,39 @@ fn a_logo_and_a_ready_look_go_on_an_assembly() {
     assert_eq!(app_doc::Project::read(&text).unwrap(), kept);
 }
 
+/// Two components, one with a colour and one with a material: no ready look and no film takes that away.
+#[test]
+fn no_ready_look_covers_a_component() {
+    let (mut d, _) = Desk::pin_and_plate("asm-covers");
+    let red = d.comp("Part 2");
+    d.s.f.app.wear_on(&crate::wear::On::Comps(vec![red]), Some(app_doc::Wear::Paint([192, 24, 24])));
+    // the plate is made of steel, in its own tab
+    let (asm, plate) = (d.app().here, d.app().works.iter().find(|w| w.asm.is_none() && w.part.name != "Part 2").unwrap().id);
+    d.s.f.app.here = Some(plate);
+    d.s.f.app.set_material(None, "steel");
+    d.s.f.app.here = asm;
+    d.go("wait 500; key Esc; key Esc; wait 100");
+    (d.s.f.app.pic_most, d.s.f.app.pic_rough) = (1, true);
+    d.go("size 1600x3000; wait 50; click Picture; wait 500");
+    let l = d.looks_like();
+    assert!(l.len() == 2 && l[0] != l[1], "{l:?}");
+    assert!(d.app().page().unwrap().things.iter().all(|t| t.own), "{l:?}");
+    assert_eq!(d.no_look_covers(), 5);
+}
+
 /// A look with a surface of its own does not paint over what has a colour, only over what has none; more only when somebody says so.
 #[test]
 fn a_ready_look_keeps_the_colours_of_the_parts() {
     use app_doc::pic::{Coat, Pic, Skin};
     let (mut d, _) = Desk::pin_and_plate("asm-keeps");
     let red = d.comp("Part 2");
-    d.s.f.app.color_comp(red, "#c01818");
+    d.s.f.app.wear_on(&crate::wear::On::Comps(vec![red]), Some(app_doc::Wear::Paint([192, 24, 24])));
     d.go("key Esc; key Esc");
     (d.s.f.app.pic_most, d.s.f.app.pic_rough) = (1, true);
     d.go("size 1600x3000; wait 50; click Picture; wait 500");
     let pic = |d: &Desk| d.app().pic().unwrap().clone();
     // what each of the two wears: the plate, and the red pin
-    let wears = |d: &Desk| -> [Option<Skin>; 2] { let (p, red) = (pic(d), d.comp("Part 2").number()); [false, true].map(|r| { let t = d.app().page().unwrap().things.iter().find(|t| (t.name.unwrap().step == red) == r).unwrap(); p.on(&t.name.unwrap(), t.own).map(|c: Coat| c.skin) }) };
+    let wears = |d: &Desk| -> [Option<Skin>; 2] { let (p, red) = (pic(d), d.comp("Part 2").number()); [false, true].map(|r| { let t = d.app().page().unwrap().things.iter().find(|t| (t.name.unwrap().step == red) == r).unwrap(); p.on(&t.name.unwrap(), t.own).or(if let app_picture::Stuff::Coat(c) = t.stuff { Some(c).filter(|_| t.own) } else { None }).map(|c: Coat| c.skin) }) };
     d.go("click Online shop; click Catalogue; wait 300");
     assert_eq!(wears(&d), [Some(Skin::Blue), None]);
     assert!(d.says("1 body keeps its own colour or material."), "{:?}", d.told());
@@ -503,4 +531,110 @@ fn a_ready_look_keeps_the_colours_of_the_parts() {
     let kept = d.app().project();
     assert_eq!(app_doc::Project::read(&kept.write()).unwrap(), kept);
     assert_eq!(d.s.cut(), Vec::<String>::new());
+}
+
+/// A click in the list goes to the part, through whatever is in the way, and one step leads back.
+#[test]
+fn a_click_in_the_list_finds_the_part() {
+    let mut d = Desk::empty("asm-find");
+    // a wide block, a pin that is all inside of a box, and one far away
+    d.s.f.app.edit(|p| {
+        use app_doc::steps::{Blend, Does, On as Plane, Outline, Simple};
+        for (x, d, h) in [(0.0, 60.0, 40.0), (400.0, 6.0, 5.0)] { p.add(Does::Simple(Simple { on: Plane::Top, shape: Outline::Circle, x: x.into(), d: f64::into(d), h: f64::into(h), result: Blend::New, ..Default::default() })); }
+        Ok(())
+    }).unwrap();
+    d.go("wait 1500; key Esc; click Make an assembly of it; wait 2500; key F6; wait 1500");
+    let ids: Vec<CompId> = d.a().doc.mech.components().iter().map(|c| c.id).collect();
+    let [big, small] = ids[..] else { panic!("{:?}", d.comps()) };
+    let row = |d: &Desk, c: CompId| { let t = &d.s.f.ui.tree; let r = t.n[t.find(app_ui::el::key(("comp", c.number()))).expect("no row")].r; format!("click {} {}; wait 1500", r.x + r.w * 0.5, r.y + r.h * 0.5) };
+    let cam = |d: &Desk| d.app().work().unwrap().scene.cam;
+    let faint = |d: &Desk| d.app().work().unwrap().scene.items.iter().map(|i| i.faint).collect::<Vec<_>>();
+    let before = cam(&d);
+    assert!(!d.app().work().unwrap().can_go_back());
+    // it is tiny in the view of everything: the view goes there and nothing is in the way
+    d.go(&row(&d, small));
+    let near = cam(&d);
+    assert_eq!(d.a().sel, [On::Comp(small)]);
+    assert!(near.h < before.h * 0.2 && (near.t - d.of(&d.a().name(small), [400.0, 0.0, 2.5])).norm() < 5.0, "{before:?} {near:?}");
+    assert_eq!(((near.yaw, near.pitch), faint(&d)), ((before.yaw, before.pitch), vec![false, false]), "it turned, or something stepped back");
+    // the large one, and back to where it all began, not to the stop on the way
+    d.go(&row(&d, big));
+    assert!(cam(&d).h > near.h * 2.0);
+    d.go("key Esc; wait 1500");
+    assert_eq!(cam(&d), before);
+    assert!(d.a().sel.is_empty() && !d.app().work().unwrap().can_go_back());
+    // now it stands inside of the large one: that turns see-through, and the pointer goes through it
+    d.s.f.app.asm_edit(|a| { let mut p = a.mech.component(small).unwrap().place; p.at = p.at + Vec3::new(-400.0, 0.0, 15.0); a.mech.set_ground(small, false).ok(); a.mech.set_place(small, p).map_err(|e| e.why) }).expect("it was not moved");
+    d.go("wait 500; key F6; wait 1500");
+    let q = |d: &Desk| { let p = d.of(&d.a().name(small), [400.0, 0.0, 2.5]); d.on(p.x, p.y, p.z) };
+    let under = |d: &Desk| d.app().work().unwrap().comp_under(q(d)).map(|c| c.0);
+    assert_eq!(under(&d), Some(big));
+    d.go(&row(&d, small));
+    let list: Vec<bool> = d.a().pieces.iter().map(|p| p.comp == big).collect();
+    assert_eq!((faint(&d), under(&d)), (list, Some(small)));
+    // hiding it makes the other solid again, and the view stays
+    let at = cam(&d);
+    d.go("key V; wait 500");
+    assert!(d.a().doc.hidden(small) && !d.app().work().unwrap().scene.items.iter().any(|i| i.faint), "V did not hide it");
+    // a hidden one shows as long as it is the one that was looked for
+    let seen = |d: &Desk| d.a().pieces.iter().zip(&d.app().work().unwrap().scene.items).any(|(p, i)| p.comp == small && i.visible);
+    assert!(!seen(&d));
+    d.go(&row(&d, small));
+    assert!(seen(&d) && cam(&d) == at);
+    d.go(&row(&d, big));
+    assert!(!seen(&d) && d.a().doc.hidden(small));
+}
+
+/// A component gets a surface. What is red in its part stays red, until somebody covers it, and an assembly in another looks as it does by itself.
+#[test]
+fn a_component_wears_what_was_chosen_for_it() {
+    use crate::wear::On as Wears;
+    use app_doc::{Wear, pic::Skin};
+    let mut d = Desk::empty("asm-wears");
+    d.go("key Ctrl K; type script; key Enter").into_line();
+    d.line("b=box(60,40,10)");
+    d.line("lid=box(30,20,4).at(0,0,7)");
+    let (red, brass) = (Wear::Paint([200, 30, 30]), Wear::Coat(Skin::Brass.into()));
+    let part = d.app().work().unwrap().part.name.clone();
+    let lid = d.app().work().unwrap().shown[1].solid.id;
+    d.s.f.app.wear_on(&Wears::Bodies(vec![lid]), Some(red));
+    d.s.f.app.script = false;
+    let id = d.app().work().unwrap().id;
+    d.s.f.app.new_assembly(Some(id));
+    d.go("wait 500; size 1400x1900; wait 300").look();
+    let worn = |d: &Desk| d.a().pieces.iter().map(|p| d.a().worn(p).0).collect::<Vec<_>>();
+    assert_eq!(worn(&d), [None, Some(red)]);
+    let comp = d.comp(&part);
+    d.s.f.app.asm_pick(Some(On::Comp(comp)), false);
+    d.go("wait 100; click As its part; wait 100; click Brass; wait 100");
+    assert_eq!(worn(&d), [Some(brass), Some(red)], "{}", d.told());
+    assert!(d.says("1 body keeps its own"));
+    // seen by its colour, not by the blue of what is picked
+    assert!(d.app().work().unwrap().bare);
+    d.go("click Replace; wait 100");
+    assert_eq!(worn(&d), [Some(brass); 2]);
+    d.go("click Bring back; wait 100; click Done; wait 100");
+    assert_eq!(worn(&d), [Some(brass), Some(red)]);
+    assert!(!d.app().work().unwrap().bare);
+    // the picture shows the same, and what is chosen there for one body stays with the component
+    (d.s.f.app.pic_most, d.s.f.app.pic_rough) = (1, true);
+    d.go("key Esc; click Picture; wait 300");
+    let stuff = |d: &Desk| d.app().page().unwrap().things.iter().map(|t| t.stuff).collect::<Vec<_>>();
+    assert_eq!(stuff(&d), [brass.into(), red.into()]);
+    let p = d.px_of(&part, [0.0, 0.0, 9.0]);
+    d.go(&format!("click {p}; wait 200; click Copper; wait 200"));
+    let copper = Wear::Coat(Skin::Copper.into());
+    assert_eq!((stuff(&d), worn(&d)), (vec![brass.into(), copper.into()], vec![Some(brass), Some(copper)]));
+    assert!(d.app().pic().unwrap().bodies.is_empty());
+    d.go("key Ctrl Z; wait 100");
+    assert_eq!(worn(&d), [Some(brass), Some(red)]);
+    d.go("key Esc; key Esc; wait 300");
+    // the same inside of another assembly
+    let id = d.app().work().unwrap().id;
+    d.s.f.app.new_assembly(None);
+    d.s.f.app.insert(id);
+    d.go("wait 500");
+    assert_eq!(worn(&d), [Some(brass), Some(red)], "{}", d.told());
+    let kept = d.app().project();
+    assert_eq!(app_doc::Project::read(&kept.write()).unwrap(), kept);
 }

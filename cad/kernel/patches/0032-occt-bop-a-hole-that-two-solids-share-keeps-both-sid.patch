@@ -1,0 +1,30 @@
+From 45ad7691ef73195dbe5773c71b40edbb429e614e Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Wed, 30 Dec 2026 09:41:31 +0000
+Subject: [PATCH] occt-bop: a hole that two solids share keeps both sides of
+ its seam
+
+Where the same round face, or its counterpart, is in both solids, the split seam got one curve on the face twice, because the
+points are counted from the other side there. The two solids could then not be joined or cut, or came out wrong without a word.
+The curves of the edge that was split are used where the split edge has none of its own.
+---
+ crates/occt-bop/src/bopalgo/builder.rs | 3 ++-
+ 1 file changed, 2 insertions(+), 1 deletion(-)
+
+diff --git a/crates/occt-bop/src/bopalgo/builder.rs b/crates/occt-bop/src/bopalgo/builder.rs
+index 28a0536..9deb8c2 100644
+--- a/crates/occt-bop/src/bopalgo/builder.rs
++++ b/crates/occt-bop/src/bopalgo/builder.rs
+@@ -2126,7 +2126,8 @@ fn build_draft_face(
+                 if is_closed {
+                     if let Some(sp_e) = sp.as_edge() {
+                         if !brep_tool::is_closed_on_face(&sp_e, face) {
+-                            let _ = AlgoTools3D::do_split_seam_on_face(&sp_e, face);
++                            let _ = AlgoTools3D::do_split_seam_on_face(&sp_e, face).unwrap_or(false)
++                                || tools::do_split_seam_on_face_origin(&e, &sp_e, face);
+                         }
+                     }
+                 }
+-- 
+2.43.0
+

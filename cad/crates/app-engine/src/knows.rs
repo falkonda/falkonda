@@ -5,6 +5,7 @@ use app_doc::names::{Face, Side};
 use app_sketch::Piece;
 use kern_math::{Frame, Point2, Transform, Vec3};
 use kern_occt::show::{Lie, Sits};
+use std::collections::HashMap;
 use std::sync::Arc;
 
 /// The lines of a drawing with their numbers.
@@ -30,10 +31,35 @@ pub enum Knows {
     Inside { of: Arc<Vec<(u32, Lie)>>, t: f64 },
     /// `n` leads to the side that comes first.
     Slice { n: Vec3 },
-    Pieces(Arc<Vec<(Sits, Vec3)>>),
+    Pieces(Arc<Pieces>),
     /// `back` leads to where the first one is.
     Copy { of: Arc<Knows>, back: Transform },
 }
+
+/// The faces of something that came as a whole, each with its middle.
+#[derive(Debug, Default)]
+pub struct Pieces { all: Vec<(Sits, Vec3)>, at: HashMap<[u64; 3], Vec<u32>> }
+
+impl Pieces {
+    pub fn new(all: Vec<(Sits, Vec3)>) -> Self {
+        let mut at: HashMap<_, Vec<u32>> = HashMap::with_capacity(all.len());
+        for (i, f) in all.iter().enumerate() { at.entry(spot(f.1)).or_default().push(i as u32); }
+        Self { all, at }
+    }
+    fn nearest(&self, l: &Lie) -> Option<u32> {
+        let m = middle(l);
+        let same = |s: &Sits| match (*s, l.sits) {
+            (Sits::Plane { o, n }, Sits::Plane { o: p, n: k }) => n.cross(k).norm() < 1e-6 && (p - o).dot(n).abs() < 1e-5,
+            (Sits::Cylinder { o, axis, r }, Sits::Cylinder { o: p, axis: b, r: q }) => axis.cross(b).norm() < 1e-6 && (r - q).abs() < 1e-6 && (p - o).cross(axis).norm() < 1e-5,
+            (a, b) => std::mem::discriminant(&a) == std::mem::discriminant(&b),
+        };
+        // A face that nothing has changed is where it was. Looking at all of them for each one takes minutes for a large file.
+        if let Some(i) = self.at.get(&spot(m)).into_iter().flatten().find(|i| same(&self.all[**i as usize].0)) { return Some(*i); }
+        let best = |any: bool| self.all.iter().enumerate().filter(|(_, f)| any || same(&f.0)).min_by(|a, b| a.1.1.dist(m).total_cmp(&b.1.1.dist(m))).map(|f| f.0 as u32);
+        best(false).or_else(|| best(true))
+    }
+}
+fn spot(p: Vec3) -> [u64; 3] { [p.x, p.y, p.z].map(|v| (v + 0.0).to_bits()) }
 
 /// A number for a name that stays the same for ever, as it is written into files.
 pub fn mark(faces: &[&Face]) -> u32 {
@@ -146,16 +172,7 @@ impl Knows {
                 of.iter().min_by(|a, b| off(&a.1).total_cmp(&off(&b.1))).map_or(Side::Inside(0), |f| Side::Inside(f.0))
             }
             Knows::Slice { n } => match l.sits { Sits::Plane { n: k, .. } => Side::Cut(u32::from(k.dot(*n) < 0.0)), _ => Side::Cut(0) },
-            Knows::Pieces(all) => {
-                let m = middle(l);
-                let same = |s: &Sits| match (*s, l.sits) {
-                    (Sits::Plane { o, n }, Sits::Plane { o: p, n: k }) => n.cross(k).norm() < 1e-6 && (p - o).dot(n).abs() < 1e-5,
-                    (Sits::Cylinder { o, axis, r }, Sits::Cylinder { o: p, axis: b, r: q }) => axis.cross(b).norm() < 1e-6 && (r - q).abs() < 1e-6 && (p - o).cross(axis).norm() < 1e-5,
-                    (a, b) => std::mem::discriminant(&a) == std::mem::discriminant(&b),
-                };
-                let best = |any: bool| all.iter().enumerate().filter(|(_, f)| any || same(&f.0)).min_by(|a, b| a.1.1.dist(m).total_cmp(&b.1.1.dist(m))).map(|f| f.0 as u32);
-                Side::Piece(best(false).or_else(|| best(true)).unwrap_or(0))
-            }
+            Knows::Pieces(all) => Side::Piece(all.nearest(l).unwrap_or(0)),
             Knows::Copy { of, back } => of.side(&moved(l, back)),
         }
     }
@@ -172,7 +189,7 @@ mod tests {
         let p = |x, y| Point2::new(x, y);
         // Two lines in one row with a gap between, and an arc.
         let lines: Lines = Arc::new(vec![(3, Piece::Line { a: p(0.0, 0.0), b: p(10.0, 0.0) }), (4, Piece::Line { a: p(20.0, 0.0), b: p(30.0, 0.0) }), (7, Piece::Arc { a: p(30.0, 0.0), b: p(30.0, 10.0), c: p(30.0, 5.0), r: 5.0, left: true, full: false })]);
-        let caps: Caps = Arc::new(vec![(3, vec![lines[0].1]), (4, vec![lines[1].1, lines[2].1])]);
+        let caps: Caps = Arc::new(vec![(3, vec![lines[0].1.clone()]), (4, vec![lines[1].1.clone(), lines[2].1.clone()])]);
         let k = Knows::Pull { frame: Frame::WORLD, lines, caps, lo: 0.0, hi: 8.0 };
         let wall = |x: f64| lie(Sits::Plane { o: Vec3::ZERO, n: -Vec3::Y }, &[[x, 0.0, 0.0], [x, 0.0, 8.0], [x - 5.0, 0.0, 4.0], [x + 5.0, 0.0, 4.0]]);
         assert_eq!((k.side(&wall(5.0)), k.side(&wall(25.0))), (Side::Wall(3), Side::Wall(4)));
@@ -183,6 +200,16 @@ mod tests {
         let t = Transform::rotation(Vec3::new(3.0, 4.0, 5.0), Vec3::new(1.0, 1.0, 0.0), 1.0).unwrap();
         let c = Knows::Copy { of: Arc::new(k), back: t.inverse() };
         assert_eq!(c.side(&moved(&wall(25.0), &t)), Side::Wall(4));
+    }
+
+    #[test]
+    fn faces_of_a_file_are_found_with_and_without_a_change() {
+        // the third has the middle of the second, but lies otherwise
+        let all: Vec<Lie> = [(0.0, Vec3::Z), (5.0, Vec3::Z), (5.0, Vec3::X), (9.0, Vec3::Z)].into_iter().map(|(x, n)| lie(Sits::Plane { o: Vec3::new(x, 0.0, x), n }, &[[x, -1.0, x], [x, 1.0, x]])).collect();
+        let k = Knows::Pieces(Arc::new(Pieces::new(all.iter().map(|l| (l.sits, middle(l))).collect())));
+        for (i, l) in all.iter().enumerate() { assert_eq!(k.side(l), Side::Piece(i as u32)); }
+        // cut in half, so that its middle is elsewhere
+        assert_eq!(k.side(&lie(all[3].sits, &[[4.9, 0.0, 9.0]])), Side::Piece(3));
     }
 
     #[test]

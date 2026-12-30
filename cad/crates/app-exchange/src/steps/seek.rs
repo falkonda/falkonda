@@ -13,7 +13,7 @@ fn rule(n: Vec3) -> (Vec3, Vec3) {
 fn place(o: Vec3, n: Vec3) -> Option<FrameValue> {
     let (x, y) = rule(n);
     let clean = |v: Vec3| Vec3::new(v.x + 0.0, v.y + 0.0, v.z + 0.0);
-    Some(FrameValue { origin: cadmpeg_ir::units::FinitePoint3::new(raw(clean(n * o.dot(n))))?, x_axis: unit(clean(x))?, y_axis: unit(clean(y))?, z_axis: unit(clean(n))? })
+    Some(FrameValue { origin: cadmpeg_ir::scalar::FinitePoint3::new(raw(clean(n * o.dot(n))))?, x_axis: unit(clean(x))?, y_axis: unit(clean(y))?, z_axis: unit(clean(n))? })
 }
 /// How far a point is from a line of points.
 fn away(p: Vec3, t: &[Vec3]) -> f64 { t.windows(2).map(|w| { let d = w[1] - w[0]; let k = if d.norm2() > 0.0 { ((p - w[0]).dot(d) / d.norm2()).clamp(0.0, 1.0) } else { 0.0 }; (w[0] + d * k).dist(p) }).fold(f64::INFINITY, f64::min) }
@@ -90,6 +90,10 @@ impl Maker<'_> {
             if old.iter().any(|k| k.same(&c)) { continue; }
             // The two halves of a round wall are one.
             match new.iter_mut().find(|k| k.same(&c)) { Some(k) => k.rim.extend(c.rim), None => new.push(c) }
+        }
+        if new.is_empty() && std::env::var_os("EXCHANGE_LOUD").is_some() {
+            let all = |b: &kern_occt::Body| { let mut l: Vec<i64> = lies(b).unwrap_or_default().iter().filter_map(|l| if let Sits::Cylinder { r, .. } = l.sits { Some((r * 2e4).round() as i64) } else { None }).collect(); l.sort(); l };
+            println!("no wall of {dia}: before {:?} after {:?}", self.built.bodies.iter().map(|b| all(&b.body)).collect::<Vec<_>>(), want.unwrap_or_default().iter().map(|w| all(&w.body)).collect::<Vec<_>>());
         }
         new
     }

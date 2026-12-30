@@ -78,7 +78,7 @@ impl Job {
                 let size = b.bounds().map_err(e)?;
                 all = all.union(size);
                 // as fine as the window shows it
-                let s = show(b, Fine { chord: (size.size().norm() / 4000.0).clamp(0.002, 0.2), turn: 0.1 }).map_err(e)?;
+                let s = show(b, Fine { chord: (size.size().norm() / 4000.0).clamp(0.002, 0.2), turn: 0.1, small: 0.0 }).map_err(e)?;
                 things.push(thing(&s, name, coat, self.bodies.len() > 1 && usual(g.name.as_deref()).skin == Skin::Steel).ok_or_else(|| format!("{} is empty", called()))?);
                 let (what, density) = metal(coat.skin);
                 if !made.contains(&what) { made.push(what); }
@@ -187,7 +187,7 @@ fn thing(s: &Shown, name: Name, coat: Coat, own: bool) -> Option<Thing> {
     static NEXT: AtomicU64 = AtomicU64::new(1);
     let v: Vec<[f32; 7]> = (0..s.at.len()).map(|i| { let (p, n) = (s.at[i], s.out[i]); [p.x as f32, p.y as f32, p.z as f32, n.x as f32, n.y as f32, n.z as f32, f32::from_bits(s.face[i])] }).collect();
     let bare = (0..s.faces.len()).filter(|i| s.faces[*i].hollow && bore(s, *i)).map(|i| i as u32).collect();
-    Some(Thing { id: NEXT.fetch_add(1, Ordering::Relaxed), shape: app_picture::shape(&v, &s.tri)?, place: Transform::IDENTITY, name: Some(name), stuff: Stuff::Coat(coat), own, faces: Arc::default(), bare: Arc::new(bare), rough: Arc::new(app_picture::apart::Rough::of(&v, &s.tri)), hide: false })
+    Some(Thing { id: NEXT.fetch_add(1, Ordering::Relaxed), shape: app_picture::shape(&v, &s.tri)?, place: Transform::IDENTITY, name: Some(name), stuff: Stuff::Coat(coat), own, skins: Arc::default(), faces: Arc::default(), bare: Arc::new(bare), rough: Arc::new(app_picture::apart::Rough::of(&v, &s.tri)), hide: false })
 }
 /// The wall of a round hole, all around: a workshop keeps it out of the bath.
 fn bore(s: &Shown, i: usize) -> bool {

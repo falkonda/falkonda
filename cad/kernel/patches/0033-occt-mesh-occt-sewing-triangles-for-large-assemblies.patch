@@ -1,0 +1,1039 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Wed, 30 Dec 2026 09:50:00 +0000
+Subject: [PATCH] occt-mesh, occt-sewing: triangles for large assemblies in two
+ thirds of the time
+
+The triangles are the same to the last bit.
+
+- The outline of a hole that a new point makes, the marks of what was visited and the links between points are kept in
+  lists that are used again, not in trees and tables that are made anew for every point.
+- Circles around the triangles stand in a grid of chains, and so do the cells that find points at the same place.
+---
+ crates/occt-mesh/src/circle_tool.rs    |  73 ++++++++++-
+ crates/occt-mesh/src/delaun.rs         |  73 ++++++-----
+ crates/occt-mesh/src/ds.rs             |  45 ++++---
+ crates/occt-mesh/src/face_discret.rs   |   7 +-
+ crates/occt-mesh/src/lib.rs            |   1 +
+ crates/occt-mesh/src/mesh_tool.rs      |   2 +-
+ crates/occt-mesh/src/quick.rs          | 167 +++++++++++++++++++++++++
+ crates/occt-mesh/src/range_splitter.rs |  11 +-
+ crates/occt-mesh/src/tidy.rs           |  21 +---
+ crates/occt-mesh/tests/mesh_tools.rs   |   2 +-
+ crates/occt-sewing/src/cell_filter.rs  |  63 ++++++----
+ 11 files changed, 357 insertions(+), 108 deletions(-)
+ create mode 100644 crates/occt-mesh/src/quick.rs
+
+diff --git a/crates/occt-mesh/src/circle_tool.rs b/crates/occt-mesh/src/circle_tool.rs
+index a1bb6b0..6f8017a 100644
+--- a/crates/occt-mesh/src/circle_tool.rs
++++ b/crates/occt-mesh/src/circle_tool.rs
+@@ -9,7 +9,7 @@
+ //! Port of `BRepMesh_Circle`, `BRepMesh_CircleInspector`, and `BRepMesh_CircleTool`.
+ 
+ use occt_gp::{gp, precision, XY};
+-use occt_sewing::cell_filter::{Action, CellFilter, Inspector};
++use occt_sewing::cell_filter::{Action, Inspector};
+ 
+ /// `BRepMesh_Circle`.
+ #[derive(Clone, Copy, Debug, Default)]
+@@ -116,9 +116,70 @@ impl Inspector for CircleInspector {
+     }
+ }
+ 
++/// What `NCollection_CellFilter` does for the circles, whose cells are all inside of the box of a face: the lists of the
++/// cells, one after the other, without a table to look them up in. Each is a chain, the latest circle first.
++struct Grid {
++    size: (f64, f64),
++    /// The lowest cell and how many there are, each way.
++    from: (i64, i64),
++    many: (i64, i64),
++    first: Vec<u32>,
++    chain: Vec<(u32, u32)>,
++}
++
++const NONE: u32 = u32::MAX;
++
++impl Grid {
++    fn new(size: (f64, f64), min: &XY, max: &XY) -> Self {
++        let mut g = Grid { size, from: (0, 0), many: (0, 0), first: Vec::new(), chain: Vec::new() };
++        let (a, b) = (g.cell(min), g.cell(max));
++        g.from = a;
++        g.many = ((b.0 - a.0 + 1).clamp(0, 256), (b.1 - a.1 + 1).clamp(0, 256));
++        g.first = vec![NONE; (g.many.0 * g.many.1) as usize];
++        g
++    }
++    fn cell(&self, p: &XY) -> (i64, i64) {
++        // (beyond the integers `as` stops at their ends)
++        let one = |x: f64, size: f64| i64::from((x / size) as i32);
++        (one(p.x(), self.size.0), one(p.y(), self.size.1))
++    }
++    /// The last cells also hold what is beyond a grid that would be too large.
++    fn within(&self, c: (i64, i64)) -> (i64, i64) {
++        ((c.0 - self.from.0).min(self.many.0 - 1), (c.1 - self.from.1).min(self.many.1 - 1))
++    }
++    fn add(&mut self, index: usize, min: &XY, max: &XY) {
++        let (a, b) = (self.within(self.cell(min)), self.within(self.cell(max)));
++        for y in a.1.max(0)..=b.1 {
++            for x in a.0.max(0)..=b.0 {
++                let first = &mut self.first[(y * self.many.0 + x) as usize];
++                self.chain.push((index as u32, *first));
++                *first = (self.chain.len() - 1) as u32;
++            }
++        }
++    }
++    fn inspect(&mut self, p: &XY, circles: &mut CircleInspector) {
++        let (x, y) = self.within(self.cell(p));
++        if x < 0 || y < 0 {
++            return;
++        }
++        let (mut before, mut at) = (NONE, self.first[(y * self.many.0 + x) as usize]);
++        while at != NONE {
++            let (index, next) = self.chain[at as usize];
++            if circles.inspect(&(index as usize)) == Action::Keep {
++                before = at;
++            } else if before == NONE {
++                self.first[(y * self.many.0 + x) as usize] = next;
++            } else {
++                self.chain[before as usize].1 = next;
++            }
++            at = next;
++        }
++    }
++}
++
+ /// `BRepMesh_CircleTool`.
+ pub struct CircleTool {
+-    cell_filter: CellFilter<CircleInspector>,
++    cell_filter: Grid,
+     selector: CircleInspector,
+     face_min: XY,
+     face_max: XY,
+@@ -132,7 +193,7 @@ impl CircleTool {
+     pub fn new(reserved_size: usize) -> Self {
+         let tol = precision::p_confusion();
+         CircleTool {
+-            cell_filter: CellFilter::new(10.0),
++            cell_filter: Grid::new((10.0, 10.0), &XY::new(0.0, 0.0), &XY::new(0.0, 0.0)),
+             selector: CircleInspector::new(tol, reserved_size.max(64)),
+             face_min: XY::new(0.0, 0.0),
+             face_max: XY::new(0.0, 0.0),
+@@ -148,7 +209,7 @@ impl CircleTool {
+ 
+     pub fn set_cell_size(&mut self, size_u: f64, size_v: f64) {
+         self.cell_size = (size_u, size_v);
+-        self.cell_filter.reset_sizes(&[size_u, size_v]);
++        self.cell_filter = Grid::new(self.cell_size, &self.face_min, &self.face_max);
+         self.huge_circles.clear();
+     }
+ 
+@@ -199,7 +260,7 @@ impl CircleTool {
+         } else {
+             let min_p = XY::new(min_x, min_y);
+             let max_p = XY::new(max_x, max_y);
+-            self.cell_filter.add_box(index, &min_p, &max_p);
++            self.cell_filter.add(index, &min_p, &max_p);
+         }
+     }
+ 
+@@ -236,7 +297,7 @@ impl CircleTool {
+         let su = dx / cells_u as f64;
+         let sv = dy / cells_v as f64;
+         self.cell_size = (su, sv);
+-        self.cell_filter.reset_sizes(&[su, sv]);
++        self.cell_filter = Grid::new(self.cell_size, &self.face_min, &self.face_max);
+         self.huge_circles.clear();
+         let circles: Vec<(usize, XY, f64)> = self
+             .selector
+diff --git a/crates/occt-mesh/src/delaun.rs b/crates/occt-mesh/src/delaun.rs
+index 1094a31..9e814fd 100644
+--- a/crates/occt-mesh/src/delaun.rs
++++ b/crates/occt-mesh/src/delaun.rs
+@@ -8,7 +8,7 @@
+ //! Port of `BRepMesh_Delaun` (Watson constrained Delaunay triangulation).
+ 
+ use std::cmp::Ordering;
+-use std::collections::{BTreeMap, BTreeSet, VecDeque};
++use std::collections::{BTreeSet, VecDeque};
+ use std::f64::consts::PI;
+ 
+ use occt_bnd::{BndB2d, BndBox2d};
+@@ -17,6 +17,7 @@ use occt_gp::{precision, Pnt2d, Vec2d, XY};
+ use crate::circle_tool::CircleTool;
+ use crate::ds::{DataStructureOfDelaun, MeshEdge, MeshTriangle};
+ use crate::geom_tool::{int_seg_seg, IntFlag};
++use crate::quick::{Fast, Rim};
+ use crate::vertex_tool::{DegreeOfFreedom, MeshVertex};
+ 
+ const ANG_DEV_1_DEG: f64 = PI / 180.0;
+@@ -118,6 +119,8 @@ pub struct Delaun {
+     sup_vert: Vec<usize>,
+     init_circles: bool,
+     sup_trian: MeshTriangle,
++    /// To be used again: they grow with the number of edges, and every vertex needs one.
++    rims: Vec<Rim>,
+ }
+ 
+ impl Delaun {
+@@ -136,6 +139,7 @@ impl Delaun {
+             sup_vert: Vec::with_capacity(3),
+             init_circles: false,
+             sup_trian: MeshTriangle::default(),
++            rims: Vec::new(),
+         };
+         if idxs.len() > 2 {
+             d.perform(&mut idxs, -1, -1);
+@@ -156,6 +160,7 @@ impl Delaun {
+             sup_vert: Vec::with_capacity(3),
+             init_circles: false,
+             sup_trian: MeshTriangle::default(),
++            rims: Vec::new(),
+         };
+         d.perform(vertex_indices, cells_u, cells_v);
+         d
+@@ -232,7 +237,13 @@ impl Delaun {
+         self.sup_vert.contains(&vid)
+     }
+ 
+-    fn delete_triangle(&mut self, index: usize, loop_edges: &mut BTreeMap<usize, bool>) {
++    fn rim(&mut self) -> Rim {
++        let mut rim = self.rims.pop().unwrap_or_default();
++        rim.clear();
++        rim
++    }
++
++    fn delete_triangle(&mut self, index: usize, loop_edges: &mut Rim) {
+         if self.init_circles {
+             self.circles.delete(index);
+         }
+@@ -241,17 +252,17 @@ impl Delaun {
+         for i in 0..3 {
+             let e = elem.edges[i];
+             let o = elem.orientations[i];
+-            if let std::collections::btree_map::Entry::Vacant(vac) = loop_edges.entry(e) {
+-                vac.insert(o);
++            if !loop_edges.contains(e) {
++                loop_edges.insert(e, o);
+             } else {
+-                loop_edges.remove(&e);
++                loop_edges.remove(e);
+                 self.mesh_data.remove_link(e, false);
+             }
+         }
+     }
+ 
+     fn compute(&mut self, vertex_indices: &[usize]) {
+-        let mut loop_edges = BTreeMap::new();
++        let mut loop_edges = self.rim();
+         for &e in &self.sup_trian.edges {
+             loop_edges.insert(e, true);
+         }
+@@ -263,7 +274,7 @@ impl Delaun {
+     }
+ 
+     pub fn remove_aux_elements(&mut self) {
+-        let mut loop_edges = BTreeMap::new();
++        let mut loop_edges = self.rim();
+         let mut free_tris = BTreeSet::new();
+         for &sv in &self.sup_vert {
+             self.mesh_data.neighbours_of_node(sv, &mut free_tris);
+@@ -271,7 +282,7 @@ impl Delaun {
+         for tid in free_tris {
+             self.delete_triangle(tid, &mut loop_edges);
+         }
+-        for &lid in loop_edges.keys() {
++        for (lid, _) in loop_edges.sorted() {
+             if self.mesh_data.elements_connected_to(lid).is_empty() {
+                 self.mesh_data.remove_link(lid, false);
+             }
+@@ -356,14 +367,13 @@ impl Delaun {
+         }
+     }
+ 
+-    fn create_triangles(&mut self, vertex_index: usize, poly: &mut BTreeMap<usize, bool>) {
++    fn create_triangles(&mut self, vertex_index: usize, poly: &mut Rim) {
+         let mut loop_edges: VecDeque<i32> = VecDeque::new();
+         let mut external_edges: VecDeque<usize> = VecDeque::new();
+         let vertex_coord = *self.mesh_data.get_node(vertex_index).coord();
+         let p = prec();
+ 
+-        let poly_snapshot: Vec<(usize, bool)> = poly.iter().map(|(&k, &v)| (k, v)).collect();
+-        for (edge_id, is_positive) in poly_snapshot {
++        for (edge_id, is_positive) in poly.sorted() {
+             let edge = *self.mesh_data.get_link(edge_id);
+             let nodes = if is_positive {
+                 [edge.first_node(), vertex_index, edge.last_node()]
+@@ -419,7 +429,7 @@ impl Delaun {
+             }
+         }
+ 
+-        for &eid in poly.keys() {
++        for (eid, _) in poly.sorted() {
+             if self.mesh_data.elements_connected_to(eid).is_empty() {
+                 self.mesh_data.remove_link(eid, false);
+             }
+@@ -443,7 +453,7 @@ impl Delaun {
+         let sq_tol = tol_u * tol_u + tol_v * tol_v;
+ 
+         for &vidx in vertex_indices {
+-            let mut loop_edges = BTreeMap::new();
++            let mut loop_edges = self.rim();
+             let vertex = *self.mesh_data.get_node(vidx);
+             let mut circles_list = self.circles.select(vertex.coord());
+ 
+@@ -484,9 +494,9 @@ impl Delaun {
+                             if elem.movability == DegreeOfFreedom::Deleted {
+                                 continue;
+                             }
+-                            if loop_edges.contains_key(&elem.edges[0])
+-                                || loop_edges.contains_key(&elem.edges[1])
+-                                || loop_edges.contains_key(&elem.edges[2])
++                            if loop_edges.contains(elem.edges[0])
++                                || loop_edges.contains(elem.edges[1])
++                                || loop_edges.contains(elem.edges[2])
+                             {
+                                 is_modify = true;
+                                 self.delete_triangle(cid, &mut loop_edges);
+@@ -501,7 +511,7 @@ impl Delaun {
+                 } else {
+                     // O(K) BFS connected-component cavity deletion (equivalent to the O(K^2) loop
+                     // above, avoiding quadratic blowup on co-circular / high-density boundaries).
+-                    let mut cand: std::collections::HashSet<usize> =
++                    let mut cand: std::collections::HashSet<usize, Fast> =
+                         circles_list.into_iter().collect();
+                     let first_edges = self.mesh_data.get_element(tri_id).edges;
+                     self.delete_triangle(tri_id, &mut loop_edges);
+@@ -525,19 +535,20 @@ impl Delaun {
+ 
+                 self.create_triangles(vidx, &mut loop_edges);
+             }
++            self.rims.push(loop_edges);
+         }
+     }
+ 
+-    fn get_edges_by_type(&self, edge_type: DegreeOfFreedom) -> BTreeSet<usize> {
+-        let mut res = BTreeSet::new();
+-        for &e in self.mesh_data.links_of_domain() {
++    fn get_edges_by_type(&self, edge_type: DegreeOfFreedom) -> Vec<usize> {
++        let mut res = Vec::new();
++        for e in self.mesh_data.links_of_domain().iter() {
+             let add = if edge_type == DegreeOfFreedom::Free {
+                 self.mesh_data.elements_connected_to(e).extent() <= 1
+             } else {
+                 self.mesh_data.get_link(e).movability() == edge_type
+             };
+             if add {
+-                res.insert(e);
++                res.push(e);
+             }
+         }
+         res
+@@ -602,7 +613,7 @@ impl Delaun {
+ 
+     fn cleanup_mesh(&mut self) {
+         loop {
+-            let mut loop_edges = BTreeMap::new();
++            let mut loop_edges = self.rim();
+             let mut del_tris = BTreeSet::new();
+             let free_edges = self.get_edges_by_type(DegreeOfFreedom::Free);
+             for free_eid in free_edges {
+@@ -667,11 +678,12 @@ impl Delaun {
+             for tid in del_tris {
+                 self.delete_triangle(tid, &mut loop_edges);
+             }
+-            for &lid in loop_edges.keys() {
++            for (lid, _) in loop_edges.sorted() {
+                 if self.mesh_data.elements_connected_to(lid).is_empty() {
+                     self.mesh_data.remove_link(lid, false);
+                 }
+             }
++            self.rims.push(loop_edges);
+             if deleted_nb == 0 {
+                 break;
+             }
+@@ -681,7 +693,7 @@ impl Delaun {
+     fn frontier_adjust(&mut self) {
+         let frontier = self.get_edges_by_type(DegreeOfFreedom::Frontier);
+         let mut failed_frontiers = Vec::new();
+-        let mut loop_edges = BTreeMap::new();
++        let mut loop_edges = self.rim();
+         let mut int_frontier_edges = BTreeSet::new();
+ 
+         for pass in 1..=2 {
+@@ -709,7 +721,7 @@ impl Delaun {
+                 }
+             }
+ 
+-            for &lid in loop_edges.keys() {
++            for (lid, _) in loop_edges.sorted() {
+                 if self.mesh_data.elements_connected_to(lid).is_empty() {
+                     self.mesh_data.remove_link(lid, false);
+                 }
+@@ -963,7 +975,7 @@ impl Delaun {
+         if polygon.len() < 3 {
+             return;
+         }
+-        let mut loop_edges = BTreeMap::new();
++        let mut loop_edges = self.rim();
+         let mut ignored_edges = BTreeSet::new();
+         let mut poly_verts_set = BTreeSet::new();
+         let mut poly_verts = Vec::new();
+@@ -1042,7 +1054,7 @@ impl Delaun {
+                 };
+             }
+         }
+-        for &lid in loop_edges.keys() {
++        for (lid, _) in loop_edges.sorted() {
+             if ignored_edges.contains(&lid) {
+                 continue;
+             }
+@@ -1050,6 +1062,7 @@ impl Delaun {
+                 self.mesh_data.remove_link(lid, false);
+             }
+         }
++        self.rims.push(loop_edges);
+     }
+ 
+     #[allow(clippy::too_many_arguments)]
+@@ -1061,7 +1074,7 @@ impl Delaun {
+         polygon: &[i32],
+         poly_boxes: &[BndB2d],
+         survived_links: &mut BTreeSet<usize>,
+-        loop_edges: &mut BTreeMap<usize, bool>,
++        loop_edges: &mut Rim,
+         victim_nodes: &mut Vec<usize>,
+     ) {
+         let neighbors: Vec<usize> = self.mesh_data.links_connected_to(zombie_node_id).to_vec();
+@@ -1141,7 +1154,7 @@ impl Delaun {
+         polygon: &[i32],
+         poly_boxes: &[BndB2d],
+         survived_links: &mut BTreeSet<usize>,
+-        loop_edges: &mut BTreeMap<usize, bool>,
++        loop_edges: &mut Rim,
+     ) {
+         if survived_links.contains(&link_id) {
+             return;
+@@ -1174,7 +1187,7 @@ impl Delaun {
+         }
+     }
+ 
+-    fn kill_link_triangles(&mut self, link_id: usize, loop_edges: &mut BTreeMap<usize, bool>) {
++    fn kill_link_triangles(&mut self, link_id: usize, loop_edges: &mut Rim) {
+         let nb = self.mesh_data.elements_connected_to(link_id).extent();
+         for _ in 0..nb {
+             let eid = self.mesh_data.elements_connected_to(link_id).first_index();
+diff --git a/crates/occt-mesh/src/ds.rs b/crates/occt-mesh/src/ds.rs
+index bfd5561..25b9383 100644
+--- a/crates/occt-mesh/src/ds.rs
++++ b/crates/occt-mesh/src/ds.rs
+@@ -11,6 +11,7 @@
+ 
+ use std::collections::{BTreeSet, HashMap, VecDeque};
+ 
++use crate::quick::{Fast, Marks};
+ use crate::vertex_tool::{DegreeOfFreedom, MeshVertex, VertexTool};
+ 
+ /// `BRepMesh_OrientedEdge` (hash/eq are orientation-preserving).
+@@ -177,15 +178,16 @@ impl PairOfIndex {
+ /// `BRepMesh_DataStructureOfDelaun`.
+ pub struct DataStructureOfDelaun {
+     nodes: VertexTool,
+-    node_links: HashMap<usize, Vec<usize>>,
++    /// By node, 1-based (slot 0 unused).
++    node_links: Vec<Vec<usize>>,
+     /// 1-based indexed links (slot 0 unused).
+     links: Vec<(MeshEdge, PairOfIndex)>,
+-    link_map: HashMap<(usize, usize), usize>,
++    link_map: HashMap<(usize, usize), usize, Fast>,
+     del_links: VecDeque<usize>,
+-    links_of_domain: BTreeSet<usize>,
++    links_of_domain: Marks,
+     /// 1-based indexed elements (slot 0 unused).
+     elements: Vec<MeshTriangle>,
+-    elements_of_domain: BTreeSet<usize>,
++    elements_of_domain: Marks,
+ }
+ 
+ impl DataStructureOfDelaun {
+@@ -196,13 +198,13 @@ impl DataStructureOfDelaun {
+         elements.push(MeshTriangle::default());
+         DataStructureOfDelaun {
+             nodes: VertexTool::new(),
+-            node_links: HashMap::with_capacity(reserved_nodes * 3),
++            node_links: Vec::with_capacity(reserved_nodes + 1),
+             links,
+-            link_map: HashMap::with_capacity(reserved_nodes * 3),
++            link_map: HashMap::with_capacity_and_hasher(reserved_nodes * 3, Fast::default()),
+             del_links: VecDeque::new(),
+-            links_of_domain: BTreeSet::new(),
++            links_of_domain: Marks::default(),
+             elements,
+-            elements_of_domain: BTreeSet::new(),
++            elements_of_domain: Marks::default(),
+         }
+     }
+ 
+@@ -220,24 +222,31 @@ impl DataStructureOfDelaun {
+ 
+     pub fn add_node(&mut self, node: MeshVertex, is_force_add: bool) -> usize {
+         let id = self.nodes.add(node, is_force_add);
+-        self.node_links.entry(id).or_default();
++        self.links_at(id);
+         id
+     }
+ 
++    fn links_at(&mut self, node: usize) -> &mut Vec<usize> {
++        if node >= self.node_links.len() {
++            self.node_links.resize_with(node + 1, Vec::new);
++        }
++        &mut self.node_links[node]
++    }
++
+     pub fn get_node(&self, index: usize) -> &MeshVertex {
+         self.nodes.find_key(index)
+     }
+ 
+     pub fn remove_node(&mut self, index: usize, is_force: bool) {
+         if is_force
+-            || self.node_links.get(&index).is_none_or(|v| v.is_empty())
++            || self.links_connected_to(index).is_empty()
+         {
+             self.nodes.delete_vertex(index);
+         }
+     }
+ 
+     pub fn links_connected_to(&self, node_id: usize) -> &[usize] {
+-        self.node_links.get(&node_id).map_or(&[], |v| v.as_slice())
++        self.node_links.get(node_id).map_or(&[], |v| v.as_slice())
+     }
+ 
+     pub fn nb_links(&self) -> usize {
+@@ -273,8 +282,8 @@ impl DataStructureOfDelaun {
+         };
+ 
+         self.link_map.insert(key, link_id);
+-        self.node_links.entry(link.first_node()).or_default().push(link_id);
+-        self.node_links.entry(link.last_node()).or_default().push(link_id);
++        self.links_at(link.first_node()).push(link_id);
++        self.links_at(link.last_node()).push(link_id);
+         self.links_of_domain.insert(link_id);
+         link_id as i32
+     }
+@@ -302,13 +311,13 @@ impl DataStructureOfDelaun {
+         self.clean_link(index, &link);
+         self.link_map.remove(&link.canonical_key());
+         self.links[index].0.set_movability(DegreeOfFreedom::Deleted);
+-        self.links_of_domain.remove(&index);
++        self.links_of_domain.remove(index);
+         self.del_links.push_back(index);
+     }
+ 
+     fn clean_link(&mut self, index: usize, link: &MeshEdge) {
+         for node_id in [link.first_node(), link.last_node()] {
+-            if let Some(list) = self.node_links.get_mut(&node_id) {
++            if let Some(list) = self.node_links.get_mut(node_id) {
+                 if let Some(pos) = list.iter().position(|&x| x == index) {
+                     list.remove(pos);
+                 }
+@@ -341,7 +350,7 @@ impl DataStructureOfDelaun {
+         }
+         self.clean_element(index, &elem);
+         self.elements[index].movability = DegreeOfFreedom::Deleted;
+-        self.elements_of_domain.remove(&index);
++        self.elements_of_domain.remove(index);
+     }
+ 
+     fn clean_element(&mut self, index: usize, elem: &MeshTriangle) {
+@@ -376,11 +385,11 @@ impl DataStructureOfDelaun {
+         [n0, n1, n2]
+     }
+ 
+-    pub fn links_of_domain(&self) -> &BTreeSet<usize> {
++    pub fn links_of_domain(&self) -> &Marks {
+         &self.links_of_domain
+     }
+ 
+-    pub fn elements_of_domain(&self) -> &BTreeSet<usize> {
++    pub fn elements_of_domain(&self) -> &Marks {
+         &self.elements_of_domain
+     }
+ 
+diff --git a/crates/occt-mesh/src/face_discret.rs b/crates/occt-mesh/src/face_discret.rs
+index 36125ef..67558de 100644
+--- a/crates/occt-mesh/src/face_discret.rs
++++ b/crates/occt-mesh/src/face_discret.rs
+@@ -29,6 +29,7 @@ use crate::delaun::Delaun;
+ use crate::ds::{DataStructureOfDelaun, MeshEdge, OrientedEdge};
+ use crate::geom_tool::{cells_count, square_deflection_of_segment};
+ use crate::mesh_tool::erase_free_links;
++use crate::quick::Fast;
+ use crate::rim_cover::cover_rim;
+ use crate::range_splitter::{RangeSplitter, SplitterKind};
+ use crate::vertex_tool::{DegreeOfFreedom, MeshVertex};
+@@ -380,7 +381,7 @@ impl FaceMesher {
+         };
+         let geom_surf = surf_adapt.geom_surface().cloned();
+ 
+-        let mut couples_map: HashSet<OrientedEdge> = HashSet::new();
++        let mut couples_map: HashSet<OrientedEdge, Fast> = HashSet::default();
+         let mut max_sq_defl = -1.0_f64;
+         let mut all_degen = false;
+         let mut inserted = true;
+@@ -403,7 +404,7 @@ impl FaceMesher {
+             max_sq_defl = -1.0;
+             all_degen = true;
+             let mut control_nodes: Vec<Pnt2d> = Vec::new();
+-            let tris: Vec<usize> = mesher.mesh_data.elements_of_domain().iter().copied().collect();
++            let tris: Vec<usize> = mesher.mesh_data.elements_of_domain().iter().collect();
+             if tris.is_empty() {
+                 break;
+             }
+@@ -625,7 +626,7 @@ impl FaceMesher {
+     }
+ 
+     fn commit_surface_triangulation(&mut self, face: &mut FaceData) {
+-        let tris_keys: Vec<usize> = self.ds.elements_of_domain().iter().copied().collect();
++        let tris_keys: Vec<usize> = self.ds.elements_of_domain().iter().collect();
+         if tris_keys.is_empty() {
+             face.set_status(STATUS_FAILURE);
+             return;
+diff --git a/crates/occt-mesh/src/lib.rs b/crates/occt-mesh/src/lib.rs
+index b9aeefb..4d9e82d 100644
+--- a/crates/occt-mesh/src/lib.rs
++++ b/crates/occt-mesh/src/lib.rs
+@@ -27,6 +27,7 @@ pub mod model_builder;
+ pub mod model_healer;
+ pub mod model_post_processor;
+ pub mod model_pre_processor;
++pub mod quick;
+ pub mod range_splitter;
+ mod rim_cover;
+ pub mod shape_tool;
+diff --git a/crates/occt-mesh/src/mesh_tool.rs b/crates/occt-mesh/src/mesh_tool.rs
+index 3392beb..e0ba6b6 100644
+--- a/crates/occt-mesh/src/mesh_tool.rs
++++ b/crates/occt-mesh/src/mesh_tool.rs
+@@ -135,7 +135,7 @@ pub fn get_edges_by_type(
+     edge_type: DegreeOfFreedom,
+ ) -> BTreeSet<usize> {
+     let mut res = BTreeSet::new();
+-    for &k in ds.links_of_domain() {
++    for k in ds.links_of_domain().iter() {
+         if ds.get_link(k).movability() == edge_type {
+             res.insert(k);
+         }
+diff --git a/crates/occt-mesh/src/quick.rs b/crates/occt-mesh/src/quick.rs
+new file mode 100644
+index 0000000..62ef238
+--- /dev/null
++++ b/crates/occt-mesh/src/quick.rs
+@@ -0,0 +1,167 @@
++// SPDX-License-Identifier: LGPL-2.1-only WITH OCCT-exception-1.0
++
++//! Sets and maps of small numbers for the triangulation, which looks into them millions of times for a large shape. They
++//! give their contents in the same order as the ordered ones of the standard library, so the triangles stay the same.
++
++use std::hash::{BuildHasherDefault, Hasher};
++
++/// A set of numbers counted from one: a bit for each.
++#[derive(Clone, Debug, Default)]
++pub struct Marks {
++    bits: Vec<u64>,
++    len: usize,
++}
++
++impl Marks {
++    pub fn insert(&mut self, i: usize) {
++        if i / 64 >= self.bits.len() {
++            self.bits.resize(i / 64 + 1, 0);
++        }
++        let (word, bit) = (&mut self.bits[i / 64], 1 << (i % 64));
++        self.len += usize::from(*word & bit == 0);
++        *word |= bit;
++    }
++    pub fn remove(&mut self, i: usize) {
++        if let Some(word) = self.bits.get_mut(i / 64) {
++            let bit = 1 << (i % 64);
++            self.len -= usize::from(*word & bit != 0);
++            *word &= !bit;
++        }
++    }
++    pub fn len(&self) -> usize {
++        self.len
++    }
++    pub fn is_empty(&self) -> bool {
++        self.len == 0
++    }
++    /// From the lowest up.
++    pub fn iter(&self) -> impl Iterator<Item = usize> + '_ {
++        self.bits.iter().enumerate().flat_map(|(k, word)| {
++            let mut left = *word;
++            std::iter::from_fn(move || {
++                let bit = left.trailing_zeros() as usize;
++                (left != 0).then(|| {
++                    left &= left - 1;
++                    k * 64 + bit
++                })
++            })
++        })
++    }
++}
++
++/// The edges round a hole in the triangles, each with the side that the hole is on. Clearing it costs nothing.
++#[derive(Clone, Debug, Default)]
++pub struct Rim {
++    /// For each edge the round it was put in last, and its side.
++    at: Vec<(u32, bool)>,
++    round: u32,
++    /// All that were put in this round, also those that are out again.
++    put: Vec<usize>,
++}
++
++impl Rim {
++    pub fn clear(&mut self) {
++        self.put.clear();
++        self.round += 1;
++        if self.round == u32::MAX {
++            self.at.clear();
++            self.round = 1;
++        }
++    }
++    pub fn contains(&self, edge: usize) -> bool {
++        self.round > 0 && self.at.get(edge).is_some_and(|a| a.0 == self.round)
++    }
++    pub fn insert(&mut self, edge: usize, side: bool) {
++        self.round = self.round.max(1);
++        if edge >= self.at.len() {
++            self.at.resize((edge + 1).max(2 * self.at.len()), (0, false));
++        }
++        if self.at[edge].0 != self.round {
++            self.put.push(edge);
++        }
++        self.at[edge] = (self.round, side);
++    }
++    pub fn remove(&mut self, edge: usize) {
++        if self.contains(edge) {
++            self.at[edge].0 = 0;
++        }
++    }
++    /// From the lowest edge up.
++    pub fn sorted(&mut self) -> Vec<(usize, bool)> {
++        let mut all: Vec<(usize, bool)> = self.put.iter().filter(|e| self.contains(**e)).map(|e| (*e, self.at[*e].1)).collect();
++        all.sort_unstable();
++        all.dedup();
++        all
++    }
++}
++
++/// Mixes a few numbers. They come from the shape itself, so nothing is gained by a hash that cannot be foreseen.
++#[derive(Default)]
++pub struct Mix(u64);
++
++impl Hasher for Mix {
++    fn write(&mut self, bytes: &[u8]) {
++        for part in bytes.chunks(8) {
++            let mut word = [0; 8];
++            word[..part.len()].copy_from_slice(part);
++            self.write_u64(u64::from_le_bytes(word));
++        }
++    }
++    fn write_u64(&mut self, n: u64) {
++        let wide = u128::from(self.0 ^ n ^ 0x9e37_79b9_7f4a_7c15) * 0xd6e8_feb8_6659_fd93;
++        self.0 = wide as u64 ^ (wide >> 64) as u64;
++    }
++    fn write_usize(&mut self, n: usize) {
++        self.write_u64(n as u64);
++    }
++    fn finish(&self) -> u64 {
++        self.0
++    }
++}
++
++pub type Fast = BuildHasherDefault<Mix>;
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++    use std::collections::{BTreeMap, BTreeSet};
++
++    #[test]
++    fn like_the_ordered_ones() {
++        let mut seed = 5u64;
++        let mut any = |n: u64| {
++            seed ^= seed << 13;
++            seed ^= seed >> 7;
++            seed ^= seed << 17;
++            seed % n
++        };
++        let (mut a, mut b, mut c, mut d) = (Marks::default(), BTreeSet::new(), Rim::default(), BTreeMap::new());
++        for _ in 0..20_000 {
++            let i = any(300) as usize;
++            match any(5) {
++                0 | 1 => {
++                    a.insert(i);
++                    b.insert(i);
++                    c.insert(i, i % 3 == 0);
++                    d.insert(i, i % 3 == 0);
++                }
++                2 | 3 => {
++                    a.remove(i);
++                    b.remove(&i);
++                    c.remove(i);
++                    d.remove(&i);
++                }
++                _ if i < 4 => {
++                    c.clear();
++                    d.clear();
++                }
++                _ => {}
++            }
++            assert_eq!((a.len(), a.is_empty(), c.contains(i)), (b.len(), b.is_empty(), d.contains_key(&i)));
++            if i < 30 {
++                assert!(a.iter().eq(b.iter().copied()));
++                assert_eq!(c.sorted(), d.iter().map(|(k, v)| (*k, *v)).collect::<Vec<_>>());
++            }
++        }
++    }
++}
+diff --git a/crates/occt-mesh/src/range_splitter.rs b/crates/occt-mesh/src/range_splitter.rs
+index ab76743..cff2cb3 100644
+--- a/crates/occt-mesh/src/range_splitter.rs
++++ b/crates/occt-mesh/src/range_splitter.rs
+@@ -8,7 +8,7 @@
+ //! Port of all `BRepMesh_*RangeSplitter` classes:
+ //! Default, Cylinder, Cone, Sphere, Torus, NURBS, BoundaryParams, Extrusion, Undefined.
+ 
+-use std::collections::BTreeSet;
++use std::collections::{BTreeSet, HashSet};
+ 
+ use occt_brepadaptor::BRepAdaptorSurface;
+ use occt_brepbuilder2::gcpnts::TangentialDeflection;
+@@ -18,6 +18,7 @@ use occt_topo::brep::tool as bt;
+ 
+ use crate::cslib::norm_estim;
+ use crate::data::{EdgeData, FaceData, Parameters};
++use crate::quick::Fast;
+ use crate::geom_tool::square_deflection_of_segment;
+ 
+ #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+@@ -33,7 +34,7 @@ pub enum SplitterKind {
+     Undefined,
+ }
+ 
+-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
++#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+ struct OrderedF64(u64);
+ 
+ impl OrderedF64 {
+@@ -47,7 +48,7 @@ impl OrderedF64 {
+ #[derive(Clone, Debug, Default)]
+ pub struct RealMap {
+     values: Vec<f64>,
+-    seen: BTreeSet<OrderedF64>,
++    seen: HashSet<OrderedF64, Fast>,
+ }
+ 
+ impl RealMap {
+@@ -962,15 +963,13 @@ impl RangeSplitter {
+             remove_v.remove(k);
+         }
+ 
++        params_v.retain(|v| !remove_v.contains(&OrderedF64::new(*v)));
+         let mut nodes = Vec::new();
+         for &u in &params_u {
+             if remove_u.contains(&OrderedF64::new(u)) {
+                 continue;
+             }
+             for &v in &params_v {
+-                if remove_v.contains(&OrderedF64::new(v)) {
+-                    continue;
+-                }
+                 nodes.push(Pnt2d::new(u, v));
+             }
+         }
+diff --git a/crates/occt-mesh/src/tidy.rs b/crates/occt-mesh/src/tidy.rs
+index 559e246..3688475 100644
+--- a/crates/occt-mesh/src/tidy.rs
++++ b/crates/occt-mesh/src/tidy.rs
+@@ -5,11 +5,11 @@
+ 
+ use std::collections::hash_map::Entry;
+ use std::collections::{HashMap, HashSet};
+-use std::hash::{BuildHasherDefault, Hasher};
+ 
+ use occt_gp::{Pnt, Pnt2d};
+ 
+ use crate::data::{EdgeData, ModelData, Triangulation};
++use crate::quick::Fast;
+ 
+ /// A corner nearer than this to the opposite side, as a part of its length, is on it: about what a coordinate written
+ /// in single precision keeps.
+@@ -103,25 +103,6 @@ pub fn merge_flat_triangles(nodes: &[Pnt], triangles: &mut [[usize; 3]]) {
+ /// A side in space, by its ends, the lower first.
+ type Side = (Key, Key);
+ 
+-/// Mixes the bits of coordinates. They come from the shape itself, so nothing is gained by a hash that cannot be foreseen.
+-#[derive(Default)]
+-struct KeyHasher(u64);
+-
+-impl Hasher for KeyHasher {
+-    fn write(&mut self, bytes: &[u8]) {
+-        bytes.iter().for_each(|b| self.write_u64(u64::from(*b)));
+-    }
+-    fn write_u64(&mut self, n: u64) {
+-        let wide = u128::from(self.0 ^ n ^ 0x9e37_79b9_7f4a_7c15) * 0xd6e8_feb8_6659_fd93;
+-        self.0 = wide as u64 ^ (wide >> 64) as u64;
+-    }
+-    fn finish(&self) -> u64 {
+-        self.0
+-    }
+-}
+-
+-type Fast = BuildHasherDefault<KeyHasher>;
+-
+ /// A side two triangles of a face share, as nodes in the order of [`Side`]: one pair, or two where it runs to a pole
+ /// and each triangle has its own node there.
+ struct Chord {
+diff --git a/crates/occt-mesh/tests/mesh_tools.rs b/crates/occt-mesh/tests/mesh_tools.rs
+index 8f13e3e..fe1d278 100644
+--- a/crates/occt-mesh/tests/mesh_tools.rs
++++ b/crates/occt-mesh/tests/mesh_tools.rs
+@@ -250,7 +250,7 @@ fn test_delaun_2d() {
+             .mesh_data
+             .elements_of_domain()
+             .iter()
+-            .map(|&tid| {
++            .map(|tid| {
+                 let e = d.mesh_data.get_element(tid);
+                 d.mesh_data.element_nodes(e)
+             })
+diff --git a/crates/occt-sewing/src/cell_filter.rs b/crates/occt-sewing/src/cell_filter.rs
+index b992c0f..35774a7 100644
+--- a/crates/occt-sewing/src/cell_filter.rs
++++ b/crates/occt-sewing/src/cell_filter.rs
+@@ -52,22 +52,28 @@ impl Hasher for CellHasher {
+     }
+ }
+ 
++/// The end of a chain.
++const NONE: usize = usize::MAX;
++
+ /// NCollection_CellFilter<Inspector>
+ pub struct CellFilter<I: Inspector> {
+     cell_size: Vec<f64>,
+-    /// Each cell's targets in insertion order (OCCT's list is the reverse).
+-    cells: HashMap<Cell, Vec<I::Target>, BuildHasherDefault<CellHasher>>,
++    /// Where the chain of each cell begins. Those of all cells lie in one list, which is much quicker than a list for each
++    /// where there are millions.
++    cells: HashMap<Cell, usize, BuildHasherDefault<CellHasher>>,
++    /// A target, and the one that was added to the cell before it.
++    chain: Vec<(I::Target, usize)>,
+ }
+ 
+ impl<I: Inspector> CellFilter<I> {
+     /// NCollection_CellFilter(theCellSize): the same size in every dimension.
+     pub fn new(cell_size: f64) -> Self {
+-        CellFilter { cell_size: vec![cell_size; I::DIMENSION], cells: HashMap::default() }
++        CellFilter { cell_size: vec![cell_size; I::DIMENSION], cells: HashMap::default(), chain: Vec::new() }
+     }
+     /// NCollection_CellFilter(theDim, theCellSize)
+     pub fn with_dim(dim: usize, cell_size: f64) -> Self {
+         assert!((1..=MAX_DIMENSION).contains(&dim), "a cell filter has 1 to {MAX_DIMENSION} dimensions");
+-        CellFilter { cell_size: vec![cell_size; dim], cells: HashMap::default() }
++        CellFilter { cell_size: vec![cell_size; dim], cells: HashMap::default(), chain: Vec::new() }
+     }
+     /// Reset(theCellSize)
+     pub fn reset(&mut self, cell_size: f64) {
+@@ -75,12 +81,14 @@ impl<I: Inspector> CellFilter<I> {
+             *c = cell_size;
+         }
+         self.cells.clear();
++        self.chain.clear();
+     }
+     /// Reset(theCellSize array)
+     pub fn reset_sizes(&mut self, sizes: &[f64]) {
+         assert!((1..=MAX_DIMENSION).contains(&sizes.len()), "a cell filter has 1 to {MAX_DIMENSION} dimensions");
+         self.cell_size = sizes.to_vec();
+         self.cells.clear();
++        self.chain.clear();
+     }
+ 
+     /// Cell(thePnt, theCellSize): the coordinate over the cell size, truncated to int (wrapped by fmod beyond the
+@@ -106,14 +114,38 @@ impl<I: Inspector> CellFilter<I> {
+     /// Add(theTarget, thePnt)
+     pub fn add(&mut self, target: I::Target, p: &I::Point) {
+         let c = self.cell(p);
+-        self.cells.entry(c).or_default().push(target);
++        self.put(&c, target);
++    }
++    fn put(&mut self, c: &Cell, target: I::Target) {
++        let first = self.cells.entry(*c).or_insert(NONE);
++        self.chain.push((target, *first));
++        *first = self.chain.len() - 1;
++    }
++    /// Takes those out of the chain of a cell for which `goes` says so, the latest first.
++    fn thin(&mut self, c: &Cell, mut goes: impl FnMut(&I::Target) -> bool) {
++        let Some(first) = self.cells.get_mut(c) else { return };
++        let (mut before, mut at) = (NONE, *first);
++        while at != NONE {
++            let next = self.chain[at].1;
++            if !goes(&self.chain[at].0) {
++                before = at;
++            } else if before == NONE {
++                *first = next;
++            } else {
++                self.chain[before].1 = next;
++            }
++            at = next;
++        }
++        if *first == NONE {
++            self.cells.remove(c);
++        }
+     }
+     /// Add(theTarget, thePntMin, thePntMax): to every cell of the box.
+     pub fn add_box(&mut self, target: I::Target, pmin: &I::Point, pmax: &I::Point) {
+         let cmin = self.cell(pmin);
+         let cmax = self.cell(pmax);
+         self.iterate(self.cell_size.len() - 1, cmin, &cmin, &cmax, &mut |s: &mut Self, ix: &Cell| {
+-            s.cells.entry(*ix).or_default().push(target.clone());
++            s.put(ix, target.clone());
+         });
+     }
+     /// Remove(theTarget, thePnt)
+@@ -128,12 +160,7 @@ impl<I: Inspector> CellFilter<I> {
+         self.iterate(self.cell_size.len() - 1, cmin, &cmin, &cmax, &mut |s: &mut Self, ix: &Cell| s.remove_in(ix, target));
+     }
+     fn remove_in(&mut self, c: &Cell, target: &I::Target) {
+-        if let Some(v) = self.cells.get_mut(c) {
+-            v.retain(|t| !I::is_equal(t, target));
+-            if v.is_empty() {
+-                self.cells.remove(c);
+-            }
+-        }
++        self.thin(c, |t| I::is_equal(t, target));
+     }
+ 
+     /// Inspect(thePnt, theInspector): the targets of the point's cell.
+@@ -148,18 +175,8 @@ impl<I: Inspector> CellFilter<I> {
+         self.iterate(self.cell_size.len() - 1, cmin, &cmin, &cmax, &mut |s: &mut Self, ix: &Cell| s.inspect_cell(ix, ins));
+     }
+     fn inspect_cell(&mut self, c: &Cell, ins: &mut I) {
+-        let Some(v) = self.cells.get_mut(c) else { return };
+         // Latest added first; a purged target leaves the list.
+-        let mut i = v.len();
+-        while i > 0 {
+-            i -= 1;
+-            if ins.inspect(&v[i]) == Action::Purge {
+-                v.remove(i);
+-            }
+-        }
+-        if v.is_empty() {
+-            self.cells.remove(c);
+-        }
++        self.thin(c, |t| ins.inspect(t) == Action::Purge);
+     }
+ 
+     /// iterateAdd / iterateRemove / iterateInspect: dimension `idim` outermost, recursing down to dimension 0.
+-- 
+2.43.0
+

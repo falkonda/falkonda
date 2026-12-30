@@ -81,7 +81,8 @@ const COMMANDS: &[Command] = &[
     ("redo", "Redo", "Forward again", "Ctrl Y", |a| a.redo()),
     ("fit", "Fit to window", "Zoom to fit, zoom all, see everything", "F6", |a| a.see_all()),
     ("straight", "Look at it", "Normal to, straight, view from above", "N", |a| a.look_at_it()),
-    ("material", "Material", "Appearance, density, aluminium, steel, plastic", "A", |a| { a.pick_at(None, false); a.right = true; a.sized(); a.material_menu(key("material"), None); }),
+    ("material", "Appearance", "Colour or surface of a face or a body (color, paint, finish)", "", |a| a.open_wear()),
+    ("material", "Material", "Density, strength, aluminium, steel, plastic, wood, your own", "A", |a| { a.pick_at(None, false); a.open_stock(None); }),
     ("eyeoff", "Switch a step off", "Suppress, unsuppress, switch on", "", |a| match a.work().and_then(|w| w.step_picked()) { Some(id) => a.switch_step(id), None => a.tell("Pick a step first, then switch it off or on", None) }),
     ("params", "New parameter", "User parameters, change parameters, variables, equations", "", |a| { a.left = true; a.sized(); a.new_param(None); }),
     ("table", "Table of variants", "Variants, sizes, configurations, design table, family of parts, size table", "", |a| a.show_table(true)),
@@ -149,7 +150,10 @@ fn answers(a: &App, raw: &str) -> Vec<Hit> {
         for p in &w.part.params { let id = p.id.clone(); add(score(raw, &format!("{} {}", p.id, p.note)) * 2.2, "params", format!("{} = {}", p.id, w.vals.of(&p.id).map_or(String::new(), |v| fmt(v, 3))), if p.note.is_empty() { "Parameter".into() } else { p.note.clone() }, "", act(move |a| { a.left = true; a.sized(); let n = crate::num::param(&id); let k = crate::num::place("param", &n); a.type_into(n, k, None); })); }
         for b in w.bodies() { let n = w.body_name(b); if w.bodies().len() > 1 { add(score(raw, &n) * 2.2, "part", n, "Body".into(), "", act(move |a| a.pick(Sel::Body(b), false))); } }
     }
-    for w in &a.works { let id = w.id; if Some(id) != a.here { add(score(raw, &w.part.name) * 2.3, "part", w.part.name.clone(), if a.tabs.contains(&id) { "Open tab".into() } else { "Part of this project".into() }, "", act(move |a| a.go(Some(id)))); } }
+    // "m5x20" can only be a screw, and "bearing" is found by its own name
+    if let Some(f) = crate::norms::best(raw).filter(|_| crate::norms::meant(raw)) { let ask = raw.to_string(); add(if a.asm().is_some() { 66.0 } else { 40.0 }, crate::norms::sign(f), format!("{}, {}", f.name, raw.trim()), "Standard part".into(), "Enter", act(move |a| a.open_norms_with(Some(f), &ask))); }
+    else { for f in &app_doc::norms::FAMILIES { let ask = raw.to_string(); add((score(raw, f.name) * 2.0).max(score(raw, f.norm) * 1.5), crate::norms::sign(f), f.name.into(), "Standard part".into(), "", act(move |a| a.open_norms_with(Some(f), &ask))); } }
+    for w in a.works.iter().filter(|w| !w.spare) { let id = w.id; if Some(id) != a.here { add(score(raw, &w.part.name) * 2.3, "part", w.part.name.clone(), if a.tabs.contains(&id) { "Open tab".into() } else { "Part of this project".into() }, "", act(move |a| a.go(Some(id)))); } }
     if a.work().is_some() {
         for (k, i, l) in app_picture::looks::Look::all() {
             // whatever makes or changes the part comes before how it looks in a picture

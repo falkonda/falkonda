@@ -1,8 +1,8 @@
 //! Pictures and films of an assembly: which bodies stand in them, what they are made of, and how the joints move.
-use super::{Asm, rgb};
+use super::Asm;
 use crate::app::App;
 use crate::kit::*;
-use crate::picture::{Model, chosen, made_of};
+use crate::picture::{Model, made_of};
 use crate::theme::*;
 use crate::view::V;
 use crate::work::Work;
@@ -10,7 +10,6 @@ use app_doc::Body as Name;
 use app_doc::app_joint::{CompId, Unit};
 use app_doc::pic::Pic;
 use app_doc::reel::{Drive, Scene};
-use app_picture::Stuff;
 use app_picture::motion::Motion;
 use app_picture::reel::{Facts, Plan, scenes};
 use app_stage::Surface;
@@ -25,12 +24,10 @@ fn name(c: CompId, body: usize) -> Name { Name { step: c.number(), piece: body a
 impl Work {
     pub(crate) fn models_asm(&self) -> Vec<Model<'_>> {
         let Some(a) = &self.asm else { return vec![] };
-        let several = a.pieces.len() > 1;
         a.pieces.iter().enumerate().map(|(i, p)| {
             let (f, q) = (p.is(), self.scene.items.get(i));
-            let stuff = match rgb(&a.doc.comp(p.comp).color) { Some(c) => Stuff::Paint(c), None => made_of(f.color, &f.material) };
-            let own = !a.doc.comp(p.comp).color.is_empty() || f.color.is_some() || several && chosen(&f.material);
-            Model { own, shown: &f.shown, name: name(p.comp, p.body), place: q.map_or(Transform::IDENTITY, |q| q.place), hide: f.hide || a.doc.hidden(p.comp) || q.is_some_and(|q| q.veil), stuff }
+            let (worn, own) = a.worn(p);
+            Model { own, skins: f.faces.clone(), shown: &f.shown, name: name(p.comp, p.body), place: q.map_or(Transform::IDENTITY, |q| q.place), hide: f.hide || a.doc.hidden(p.comp) || q.is_some_and(|q| q.veil), stuff: made_of(worn, &f.material) }
         }).collect()
     }
     /// The boards that are parts, as they really look.
@@ -41,6 +38,8 @@ impl Work {
 }
 
 impl Asm {
+    /// The body with this name in a picture.
+    pub fn one_of(&self, n: &Name) -> Option<&super::Piece> { self.pieces.iter().find(|p| name(p.comp, p.body) == *n) }
     /// All bodies that show the same thing as this one, itself too.
     fn alike(&self, i: usize) -> Vec<Name> {
         let Some(p) = self.pieces.get(i) else { return vec![] };

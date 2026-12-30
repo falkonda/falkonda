@@ -20,12 +20,14 @@ unsafe_code = "deny"
 # The kernel: a library of its own. app-exchange names one crate of it; the others come with PartScript.
 [workspace.dependencies]
 occt-io = { git = "https://github.com/Thrivima-Labs/OCCT-Rust", rev = "bace75842f5acea5ee09ae27833c7d2ebf47e5a0" }
+occt-shapefix = { git = "https://github.com/Thrivima-Labs/OCCT-Rust", rev = "bace75842f5acea5ee09ae27833c7d2ebf47e5a0" }
+occt-topo = { git = "https://github.com/Thrivima-Labs/OCCT-Rust", rev = "bace75842f5acea5ee09ae27833c7d2ebf47e5a0" }
 
 # PartScript: the language, what connects it to the kernel, and vectors. One revision for all of it. It has to pin the same revision of
 # the kernel as this file, with the same patches: `kernel/README.md`.
-kern-math = { git = "https://github.com/falkonda/PartScript", rev = "79822da1cfd37531d704b8df8e6ce6fc27e4a69d" }
-kern-occt = { git = "https://github.com/falkonda/PartScript", rev = "79822da1cfd37531d704b8df8e6ce6fc27e4a69d" }
-kern-script = { git = "https://github.com/falkonda/PartScript", rev = "79822da1cfd37531d704b8df8e6ce6fc27e4a69d" }
+kern-math = { git = "https://github.com/falkonda/PartScript", rev = "956697286ef70492aae23460410927f4f42c201c" }
+kern-occt = { git = "https://github.com/falkonda/PartScript", rev = "956697286ef70492aae23460410927f4f42c201c" }
+kern-script = { git = "https://github.com/falkonda/PartScript", rev = "956697286ef70492aae23460410927f4f42c201c" }
 
 # Falkonda, our program for circuit boards. Only app-board uses it, to read boards and their parts. Its commit stands in Cargo.lock, one for all of it: `cargo update -p ecad-board` takes the newest.
 ecad-board = { git = "https://github.com/falkonda/falkonda-ecad" }
@@ -56,6 +58,7 @@ occt-mesh = { path = ".kernel/crates/occt-mesh" }
 occt-offset = { path = ".kernel/crates/occt-offset" }
 occt-parallel = { path = ".kernel/crates/occt-parallel" }
 occt-prim = { path = ".kernel/crates/occt-prim" }
+occt-shapefix = { path = ".kernel/crates/occt-shapefix" }
 occt-topo = { path = ".kernel/crates/occt-topo" }
 
 [profile.release]
