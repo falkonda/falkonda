@@ -92,6 +92,16 @@ pub fn libraries() -> Vec<Library> {
             footprints: [header::headers_2_00(), strip::all(2.0, false)].concat(),
         },
         Library {
+            name: "Connector_PinSocket_1.00mm",
+            description: "Sockets for pin headers with a pitch of 1.00 mm",
+            footprints: strip::all(1.0, true),
+        },
+        Library {
+            name: "Connector_PinSocket_2.00mm",
+            description: "Sockets for pin headers with a pitch of 2.00 mm",
+            footprints: strip::all(2.0, true),
+        },
+        Library {
             name: "Connector_PinSocket_1.27mm",
             description: "Sockets for pin headers with a pitch of 1.27 mm",
             footprints: [header::sockets_1_27(), strip::all(1.27, true)].concat(),

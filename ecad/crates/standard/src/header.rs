@@ -5,7 +5,8 @@
 //! - 2.00 mm: pins of 0.5 mm, holes of 0.8 mm, plastic of 2 mm for each row: Adam Tech 2PH, Würth WR-PHD.
 //! - 1.27 mm, two rows: pins of 0.4 mm, holes of 0.65 mm, for sockets 0.7 mm: Harwin M50, whose sockets
 //!   are 0.5 mm longer than n times the pitch. Plastic 3.4 mm wide, sockets 3.0 mm: Würth 622 xxx 211 21
-//!   and 622 xxx 218 21. One row has plastic of 2.1 mm: Adam Tech HPH1.
+//!   and 622 xxx 218 21. One row has plastic of up to 2.5 mm: GCT BD020 and
+//!   Connfly; that of Adam Tech HPH1 is 2.1 mm.
 //! - 1.00 mm: pins of 0.3 mm, holes of 0.5 mm, plastic of 1.3 mm for one row and 2.3 mm for two: GCT BC020,
 //!   BC025 and BC035, Chip Quik HDR100MET40M.
 //! - 2.00 mm, angled: the plastic begins 1.5 mm after the last row, is 2 mm deep, and the pins stand out by
@@ -58,7 +59,7 @@ const SMALL: Grid = Grid {
     pin: 0.4,
     hole: [0.65, 0.7],
     pad: 1.0,
-    header: [Some(2.1), Some(3.4)],
+    header: [Some(2.5), Some(3.4)],
     socket: [None, Some(3.0)],
     end: 0.885,
     angled: [0.0; 3],
