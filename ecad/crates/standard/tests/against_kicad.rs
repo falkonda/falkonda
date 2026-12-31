@@ -49,7 +49,15 @@ fn is_via(p: &Pad) -> bool {
 }
 
 /// Of these, what only KiCad has is still KiCad's.
-const PARTLY: [&str; 52] = [
+const PARTLY: [&str; 60] = [
+    "Package_CSP",
+    "Buzzer_Beeper",
+    "Connector_USB",
+    "Battery",
+    "Potentiometer_THT",
+    "Relay_THT",
+    "Oscillator",
+    "Converter_DCDC",
     "Connector_Phoenix_SPT",
     "Connector_Dsub",
     "Connector_FFC-FPC",
@@ -136,6 +144,11 @@ fn pads_are_where_kicad_has_them() {
                 for p in all.iter_mut().filter(|p| name.contains("-1EP") && p.at == [0.0; 2]) {
                     p.layers.remove("F.Paste");
                 }
+                // Solder comes from above into the slots of all, at KiCad only of some.
+                let is_foot = |p: &Pad| p.number == "SH" && p.kind == "thru_hole";
+                for p in all.iter_mut().filter(|p| library.name == "Connector_USB" && is_foot(p)) {
+                    p.layers.remove("F.Paste");
+                }
                 if name.ends_with("_ThermalVias") {
                     // Ours to place, like the copper at the back that they lead to.
                     let has = |p: &Pad| p.kind == "thru_hole" || p.layers.iter().eq(["B.Cu"]);
@@ -174,8 +187,19 @@ fn pads_are_where_kicad_has_them() {
             } else if library.name == "Inductor_SMD" {
                 // KiCad has two that are nearer to each other, or narrower, than Vishay wants them.
                 0.16
-            } else if library.name == "Crystal" {
+            } else if ["Crystal", "Oscillator"].contains(&library.name) {
                 0.051
+            } else if library.name == "Connector_USB" {
+                // From the front of the board the sheets say 2.85 mm of a body of 6.9 mm: 0.0025 mm apart.
+                0.003
+            } else if name.starts_with("TO-218") {
+                // Vishay has the leads 0.2165 inches apart, KiCad 5.475 mm.
+                0.051
+            } else if name.starts_with("TO-264") {
+                0.011
+            } else if library.name == "Battery" {
+                // KiCad rounds the inches of the sheet to 0.1 mm.
+                0.061
             } else if is_chip {
                 0.13
             } else if name.starts_with("PinSocket_2x") && name.ends_with("P2.54mm_Vertical_SMD") {
@@ -262,10 +286,23 @@ fn pads_are_where_kicad_has_them() {
             let size_by = match library.name {
                 "Diode_SMD" => 0.41,
                 // Makers want pads from 0.2 to 0.35 mm for the same pitch of 0.5 mm.
-                "Package_BGA" => 0.101,
+                // KiCad has 0.52 mm at some of Micron, 0.45 at others with the same balls.
+                "Package_TO_SOT_THT" if name.starts_with("TO-264") => 0.201,
+                "Package_BGA" if name.contains("FBGA") => 0.171,
+                // KiCad has 0.2 to 0.26 mm for a pitch of 0.4 mm, NXP wants 0.22.
+                "Package_CSP" => 0.081,
+                "Package_BGA" => 0.111,
                 _ if name.starts_with("PinSocket_2x") && name.contains("P2.54mm_") => 0.81,
                 _ if library.name.starts_with("Connector_Pin") => 0.51,
                 "Fuse" => 0.38,
+                // The copper around the pins is ours: KiCad has it 6 mm long at some.
+                "Converter_DCDC" => 3.51,
+                "Connector_Samtec_HLE_THT" => 0.151,
+                "Relay_THT" => 0.61,
+                "Potentiometer_THT" => 0.31,
+                "Connector_USB" if name.contains("USB_B_") => 0.51,
+                // How large the bare pad under a cell is, is ours to say. The feet are by the table.
+                "Battery" => 2.01,
                 // As long as the sheet has them, KiCad's are those of the kind with legs bent inwards.
                 "Button_Switch_SMD" if name.contains("CHS-") => 0.34,
                 // The makers say 1.65 mm for contacts of 1.6 mm, and 2.1 for all that are 2 mm wide.
@@ -280,6 +317,8 @@ fn pads_are_where_kicad_has_them() {
             // Wires of 0.5 mm are tight in KiCad's holes of 0.6 mm, and so are the widest leads of TO-220
             // (1.01 by 0.61 mm) in 1.1 mm and of TO-247 in 1.5 mm.
             let wider = match library.name {
+                // Leads of up to 1.42 by 0.83 mm.
+                "Package_TO_SOT_THT" if name.starts_with("TO-264") => 0.301,
                 // Wires of up to 0.65, 0.85 and 1.05 mm do not go through KiCad's holes.
                 "Package_TO_SOT_THT" | "Varistor" => 0.201,
                 // The pins of these are as thick as KiCad's holes at most.
@@ -291,6 +330,16 @@ fn pads_are_where_kicad_has_them() {
                 // Leads of ceramic ones are up to 0.76 mm from corner to corner.
                 "Package_DIP" if name.contains("SideBrazed") => 0.151,
                 "Capacitor_THT" if ["D4.0", "D5.0"].iter().any(|d| name.contains(d)) => 0.101,
+                // Omron wants 1 mm, KiCad has 0.7 mm. Panasonic and Fujitsu want 1.3 mm.
+                "Battery" => 0.051,
+                // The makers of USB-B say 2.3 mm, KiCad 2.33 at one. Ours has the same copper all around.
+                "Connector_USB" => 0.051,
+                // Room for pins that come through the board: Samtec's drawing of it can't be read.
+                "Connector_Samtec_HLE_THT" => 0.151,
+                // Bourns has leads of 0.51 mm.
+                "Potentiometer_THT" if name.contains("3006") => 0.201,
+                "Relay_THT" if name.contains("G5V-2") => 0.301,
+                "Relay_THT" if ["JW", "FTR-F1"].iter().any(|n| name.contains(n)) => 0.201,
                 _ => 1e-6,
             };
             // Molex has the pegs of Micro-Fit at 2.15 mm, KiCad at 2.16 mm.
@@ -312,7 +361,21 @@ fn pads_are_where_kicad_has_them() {
                     && is_near(&a.drill, &b.drill, wider)
                     && match is_so {
                         // How much longer they are, and the copper under a can, is ours to say.
-                        _ if library.name == "Crystal" && name.ends_with("_HandSoldering") => {
+                        _ if ["Diode_SMD", "Package_TO_SOT_SMD"].contains(&library.name)
+                            && name.to_lowercase().ends_with("_handsoldering") =>
+                        {
+                            // The same leads lie on them: three quarters of the shorter one is shared.
+                            let ends = |p: &Pad| [-0.5, 0.5].map(|s| p.at[0].abs() + s * p.size[0]);
+                            let ([a_in, a_out], [b_in, b_out]) = (ends(a), ends(b));
+                            let shared = a_out.min(b_out) - a_in.max(b_in);
+                            a.at[0] * b.at[0] > 0.0
+                                && (a.at[1] - b.at[1]).abs() < 1e-6
+                                && (a.size[1] - b.size[1]).abs() < 0.41
+                                && shared > 0.75 * a.size[0].min(b.size[0])
+                        }
+                        _ if ["Crystal", "Oscillator"].contains(&library.name)
+                            && name.ends_with("_HandSoldering") =>
+                        {
                             (0..2).all(|i| {
                                 let inner = |p: &Pad| p.at[i].abs() - p.size[i] / 2.0;
                                 (inner(a) - inner(b)).abs() < 0.081 && a.at[i] * b.at[i] >= 0.0
