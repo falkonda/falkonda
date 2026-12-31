@@ -15,6 +15,15 @@ Everything the window does is also a command. `ecad help` lists all of them. The
 | `ecad curve BOARD` | makes the corners of tracks round, or sharp again with `--sharp`; `--curved` does it for new tracks |
 | `ecad vias BOARD beside NET` | a wall of vias beside tracks; also at the `edge`, `along` a line or all over an area (`in`) |
 | `ecad keep-out BOARD X,Y X,Y` | an area without tracks, vias and copper; without places it lists those there are |
+| `ecad keep-out BOARD --from User.1` | such areas out of all that is drawn on a layer |
+| `ecad slot BOARD X,Y X,Y` | a long hole; `--width`, and `--plated NET` for metal inside |
+| `ecad body BOARD FILE X,Y` | a 3D model that belongs to no part, such as a screw; `--rise`, `--turn`, `--angle`, `--back` |
+| `ecad pair SCHEMATIC PLUS MINUS NAME` | names two nets `NAME_P` and `NAME_N`, so that they are a differential pair |
+| `ecad tie SCHEMATIC NET NET` | a net tie: nets, such as grounds, that meet at one place; `--wide`, `--through` |
+| `ecad bus 'L[0..3]{+ -}'` | writes a short name of a bus out as KiCad reads it |
+| `ecad sheets SCHEMATIC` | the pages of a design; `in-order` numbers them 1, 2, 3, and `NAME PAGE` moves one |
+| `ecad push-aside BOARD PART` | parts that lie in the way of this one make room, with their tracks |
+| `ecad track-ends BOARD square NET` | tracks that end square instead of round, and `round` for the way back |
 | `ecad measure BOARD` | writes the sizes of the board on it, or how far any two places are apart |
 | `ecad erc SCHEMATIC`, `ecad drc BOARD` | check; `--json` for programs |
 | `ecad teardrops BOARD on` | tracks get wider at pads and vias; `off`, or only for some parts, pads or nets |
@@ -50,6 +59,7 @@ Everything the window does is also a command. `ecad help` lists all of them. The
 | `ecad pins BOARD` | better pins for the processor, so that tracks get short, and a file with them for the program |
 | `ecad swap BOARD` | swaps gates, lines of a buffer, resistors in one case and pins of an FPGA, so that tracks get short; `U3A U3C` for just these two |
 | `ecad line-up BOARD left R1 R2` | brings parts to one line, or spreads them evenly, with their tracks. Works for schematics too |
+| `ecad line-up BOARD grid all --grid 0.5` | brings each part to the next point of a grid |
 | `ecad repeat BOARD U1` | lays all equal circuits out like the finished one that `U1` is in, with their tracks |
 | `ecad replace SCHEMATIC SDA SCL` | find and replace on all sheets, or in the texts of a board |
 | `ecad table SCHEMATIC parts.csv` | all parts with their fields for a spreadsheet; `--from parts.csv --write` takes the changes back |

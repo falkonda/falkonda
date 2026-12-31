@@ -181,6 +181,7 @@ fn a_new_part_is_shown_together_with_the_board() {
     p.waits_until("it is made", |p| p.sees_board() && !p.app.is_making_whole());
     let board = p.doc().outline();
     p.presses(Key::Tab);
+    p.sees_the_page();
     p.clicks(50.8, 50.8);
     p.app.run(Command::Duplicate);
     p.wait(0.2);

@@ -90,7 +90,10 @@ impl Blocks {
 /// The blocks that can be put on the page and go with what is typed.
 pub(crate) fn to_use(pages: &Pages, mine: &[Kept], typed: &str) -> Vec<Deed> {
     let typed = typed.trim().to_lowercase();
-    let fits = |name: &str| name.to_lowercase().contains(&typed);
+    // "usb c" means "USB-C input".
+    let plain = |t: &str| t.to_lowercase().replace(['-', '_', ' '], "");
+    let wanted = plain(&typed);
+    let fits = |name: &str| plain(name).contains(&wanted);
     let mut out = Vec::new();
     let mut again: Vec<(usize, String, usize)> = Vec::new();
     for (i, s) in pages.design.sheets.iter().enumerate().skip(1) {
@@ -198,6 +201,18 @@ impl App {
     pub fn offered_blocks(&self) -> Vec<String> {
         let Some(b) = &self.blocks else { return Vec::new() };
         b.found.iter().map(|d| b.words(d).0).collect()
+    }
+
+    /// Draws a supply that makes one voltage out of another, for a usual current.
+    pub(crate) fn draw_supply(&mut self, from: f64, to: f64) {
+        let typed = format!("{from}V to {to}V");
+        let asked = ready::read(&typed).unwrap_or(Err(HINT.to_owned()));
+        let deed = match asked.and_then(|(ask, wish)| ready::offers(ask, wish)).map(|all| all.into_iter().next()) {
+            Ok(Some(best)) => Deed::Ready(Box::new(best.ready)),
+            Ok(None) => return,
+            Err(why) => Deed::Unready(why),
+        };
+        self.use_block(&deed, &typed, None);
     }
 
     /// Does one of them. Gives the list back if that did not work, and says why.
@@ -329,7 +344,7 @@ impl App {
         let new = doc.nodes_on_page(symbol.as_slice());
         let bounds = doc.bounds_of(&new);
         self.select(new);
-        if !bounds.is_empty() && !self.sees(bounds) {
+        if !bounds.is_empty() && !self.sees_whole(bounds) {
             self.zoom_to_selection();
         }
     }
@@ -463,7 +478,9 @@ impl App {
 
 fn placed(name: &str, put: Put) -> (Vec<usize>, Option<NodeId>, String) {
     let parts = count(put.parts.len(), "part");
-    (put.changed, Some(put.symbol), format!("Placed {name} with {parts}. Ctrl Z takes it back"))
+    let runs = ecad_helper::rail::words(&put.runs);
+    let runs = if runs.is_empty() { runs } else { format!("{runs}. ") };
+    (put.changed, Some(put.symbol), format!("Placed {name} with {parts}. {runs}Ctrl Z takes it back"))
 }
 
 impl Deed {

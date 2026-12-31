@@ -515,6 +515,9 @@ impl App {
             }
             Need::AreaSelected => (doc.is_some_and(|d| !d.chosen_areas().is_empty()), word!("Select a copper zone first. Click its edge")),
             Need::NetSelected => (picked(&|d, t| d.net_of(*t) != NetId::NONE), word!("Select something that is connected first")),
+            Need::TwoNets => {
+                (self.on_schematic() && self.chosen_nets().len() == 2, word!("Select a wire of each net first, the second one with Shift"))
+            }
             Need::Sheets => (pages.is_some_and(|p| p.design.sheets.len() > 1), word!("There is only one sheet")),
             Need::SheetSelected => (self.on_sheet_symbol().is_some(), word!("Select a sheet first")),
             // While something is drawn, it takes back its last step.

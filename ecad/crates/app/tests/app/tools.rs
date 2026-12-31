@@ -57,6 +57,72 @@ fn twenty_jobs_are_found_by_everyday_words() {
     assert!(wrong.is_empty(), "{wrong:?}");
 }
 
+/// What somebody types who has never made a board and knows neither the name nor the key.
+const FIRST_WORDS: &[(&str, Command)] = &[
+    ("try it out", Command::Live),
+    ("does it work", Command::Live),
+    ("turn it on", Command::Live),
+    ("how warm does it get", Command::Simulate),
+    ("too hot", Command::Simulate),
+    ("static", Command::Shocks),
+    ("lightning", Command::Shocks),
+    ("what if a part breaks", Command::Broken),
+    ("how long does it last", Command::Ages),
+    ("battery life", Command::Ages),
+    ("antenna", Command::Analyzer),
+    ("noise", Command::Conducted),
+    ("comment", Command::Remarks),
+    ("leave a note", Command::Remarks),
+    ("my board does not work", Command::FirstOn),
+    ("where do I measure", Command::FirstOn),
+    ("does it fit in the case", Command::Encase),
+    ("order", Command::Make),
+    ("send to the factory", Command::Make),
+    ("buy parts", Command::Buy),
+    ("price", Command::Buy),
+    ("what is wrong", Command::Check),
+    ("connect the parts", Command::Wire),
+    ("arrange the parts", Command::Arrange),
+    ("smaller board", Command::Compare),
+    ("go back to yesterday", Command::Earlier),
+    ("will it get hot", Command::Simulate),
+    ("is it ready to order", Command::Review),
+    ("let me play with it", Command::Live),
+    ("what does it cost", Command::Buy),
+    ("change the size of the board", Command::Outline),
+    ("make holes for screws", Command::Part),
+    ("add a battery", Command::Part),
+    ("lay the tracks for me", Command::Route),
+    ("see it from behind", Command::Flip),
+    ("show it in 3d", Command::Space),
+    ("somebody else shall look at it", Command::Review),
+    ("the lamp does not light up", Command::FirstOn),
+    ("what changed", Command::Differs),
+    ("does the radio reach far", Command::Analyzer),
+    ("repair everything", Command::Repair),
+    ("which way does the current go", Command::Returns),
+    ("print it on paper", Command::Print),
+    ("make several at once", Command::Many),
+    ("how old does it get", Command::Ages),
+    ("undo", Command::Undo),
+];
+
+#[test]
+fn a_beginner_finds_the_tools_by_plain_words() {
+    let (mut p, dir) = Person::with_schematic("first-words");
+    p.wait(0.1);
+    let mut wrong = Vec::new();
+    for &(query, wanted) in FIRST_WORDS {
+        let rank = rank(&p, query, wanted);
+        println!("{query:36} {rank:?}");
+        if rank.is_none_or(|r| r > 3) {
+            wrong.push((query, wanted, rank));
+        }
+    }
+    std::fs::remove_dir_all(dir).unwrap();
+    assert!(wrong.is_empty(), "{wrong:#?}");
+}
+
 /// Whoever knows another name for it, or the one it had here before, finds it.
 #[test]
 fn every_tool_is_found_by_its_name_and_first_by_it() {

@@ -323,19 +323,31 @@ pub fn rules(chip: &Chip, pin: &Pin) -> Vec<Rule> {
         out.push(rule(Capacitor, Ground, 1e-7, 0.6, "keeps the reference quiet"));
     }
     if [
-        "VCAP", "VCAP1", "VCAP2", "CAP", "VCORE", "VDDCORE", "VREGOUT", "REGOUT", "DCAP",
+        "VINT", "VCAP", "VCAP1", "VCAP2", "CAP", "VCORE", "VDDCORE", "VREGOUT", "REGOUT", "DCAP",
         "REGCAPA", "REGCAPD", "VREG", "3V3OUT", "V3", "UCAP", "VDD1V8", "INTVCC", "VCC_INT",
         "DECOUPL", "VUSB",
     ]
     .contains(&n)
     {
+        // Its maker asks for more than that of most others.
+        let farads = if chip.name.starts_with("DRV8833") { 2.2e-6 } else { 1e-6 };
         out.push(asks(
             Capacitor,
             Ground,
-            1e-6,
+            farads,
             0.85,
             "the regulator inside the chip needs it to be stable",
         ));
+    }
+    if ["VCP", "CPOUT"].contains(&n)
+        && let Some(o) = has(&["VM", "VMA", "VM1", "VMOT", "VBB", "VBB1", "PVDD", "VS", "VCC"])
+    {
+        // That of the DRV8833 is smaller than those of its relatives.
+        let farads = if chip.name.starts_with("DRV8833") { 1e-8 } else { 1e-7 };
+        out.push(asks(Capacitor, to(o), farads, 0.9, "holds the voltage for the upper switches, above that of the motor"));
+    }
+    if n == "DQ" && ["MAXIM", "SENSOR_TEMPERATURE"].iter().any(|l| chip.library.to_uppercase().contains(l)) {
+        out.push(rule(Resistor, Supply, 4.7e3, 0.9, "this line is only ever pulled down, so it needs one pull-up"));
     }
     if ["BYP", "BYPASS", "NR", "BP", "NR/SS", "NOISE"].contains(&n) {
         out.push(asks(

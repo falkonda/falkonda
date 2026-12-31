@@ -176,6 +176,7 @@ impl Document {
             target: Goal::There(pages.sheet, Source::Node(p.node)),
         }));
         let mut rows = vec![("File", s.file.clone())];
+        rows.extend(below.map(|sheet| ("Page", pages.design.sheets[sheet].number.clone())));
         rows.extend(s.dnp.then(|| ("Fitted", "no".to_owned())));
         rows.extend((!s.on_board).then(|| ("On the board", "no".to_owned())));
         Facts {

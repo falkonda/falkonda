@@ -1,6 +1,6 @@
 //! Someone who points, clicks and types.
 
-use ecad_app::app::App;
+use ecad_app::app::{App, Command};
 use ecad_app::document::Document;
 use ecad_app::input::{Button, Event, Key, Mods};
 use std::io::Write;
@@ -34,6 +34,12 @@ impl Person {
         let mut p = Person { app, now: 0.0 };
         p.wait(1.0);
         p
+    }
+
+    /// Looks at the whole page, as one with little on it opens close up.
+    pub fn sees_the_page(&mut self) {
+        self.app.run(Command::Fit);
+        self.wait(1.0);
     }
 
     pub fn does(&mut self, e: Event) {

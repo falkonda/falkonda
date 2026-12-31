@@ -11,6 +11,7 @@ State: 28 December 2026.
 - Each part goes on its own, those first whose new place is free. The router carries its tracks (`move_all`). It is one
   change to undo. `bumps` names parts that lie on another one only since then. The window does it and says so; the
   command refuses without `--anyway`.
+- `Way::Grid`: by the point a part is placed by (`anchor`), not by its box. On pages only multiples of 1.27 mm.
 - Trap: a board seen from the back has left and right the other way round.
 
 **Find and replace** (`crates/replace`, `crates/app/src/replace.rs`, `ecad replace`)

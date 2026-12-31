@@ -3,11 +3,13 @@
 
 use ecad_say::{Said, Say, say};
 use crate::app::{App, Request};
+use crate::catch::Catch;
 use crate::colors::Paints;
 use crate::facts::Unit;
 use crate::film::Films;
 use crate::input::Key;
 use crate::origin::Origin;
+use crate::own_keys::OwnKey;
 use crate::recent::own_file;
 use crate::theme::{self, Color, Shade};
 use crate::ui::{Area, Side, id, text};
@@ -24,6 +26,8 @@ const SIZES: [u32; 7] = [80, 90, 100, 110, 125, 150, 200];
 pub struct Prefs {
     /// The tool that one knows: its keys work here. Nobody was asked yet if there is none.
     pub origin: Option<Origin>,
+    /// Those that somebody chose themselves.
+    pub keys: Vec<OwnKey>,
     pub unit: Unit,
     /// Of the whole interface, in percent of what the system wants.
     pub size: u32,
@@ -33,7 +37,11 @@ pub struct Prefs {
     pub films: Option<Films>,
     /// The colours of the window, and of the design in it.
     pub shade: Shade,
+    /// Dark or light as the system is, and `shade` only if it doesn't say.
+    pub as_system: bool,
     pub paints: Paints,
+    /// What the pointer goes to.
+    pub catch: Catch,
     /// The parts that a project uses are copied into its folder when it is saved.
     pub keep_parts: bool,
     /// Whether new parts of the collection on GitHub are looked for.
@@ -59,12 +67,15 @@ impl Default for Prefs {
     fn default() -> Prefs {
         Prefs {
             origin: None,
+            keys: Vec::new(),
             unit: Unit::default(),
             size: 100,
             compute: Choice::default(),
             films: None,
             shade: Shade::default(),
+            as_system: false,
             paints: Paints::default(),
+            catch: Catch::default(),
             keep_parts: true,
             new_parts: true,
             volume: 80,
@@ -98,6 +109,7 @@ impl Prefs {
                     let unit = Unit::ALL.into_iter().find(|u| u.name() == value);
                     p.unit = unit.unwrap_or(p.unit);
                 }
+                "key" => p.keys.extend(OwnKey::read(value)),
                 "keys" => p.origin = Origin::ALL.into_iter().find(|o| o.code() == value),
                 "size" => p.size = value.parse().ok().filter(|s| SIZES.contains(s)).unwrap_or(100),
                 "cores" => p.compute.cores = value.parse().ok(),
@@ -108,6 +120,8 @@ impl Prefs {
                     let shade = Shade::ALL.into_iter().find(|s| s.code() == value);
                     p.shade = shade.unwrap_or_default();
                 }
+                "colors_of" => p.as_system = value == "system",
+                "catch" => p.catch = Catch::read(value),
                 "design" => p.paints = Paints::read(value),
                 "volume" => p.volume = value.parse().ok().filter(|v| *v <= 100).unwrap_or(p.volume),
                 "parts" => p.keep_parts = value != "elsewhere",
@@ -124,9 +138,12 @@ impl Prefs {
 
     pub fn write(&self) -> String {
         let cores = self.compute.cores.map_or("automatic".to_owned(), |n| n.to_string());
-        let keys = self.origin.map_or(String::new(), |o| format!("keys {}\n", o.code()));
+        let own: String = self.keys.iter().map(OwnKey::write).collect();
+        let keys = own + &self.origin.map_or(String::new(), |o| format!("keys {}\n", o.code()));
         let films = self.films.map_or(String::new(), |f| format!("pictures {}\n", f.name().english()));
-        let colors = format!("colors {}\n{}", self.shade.code(), self.paints.write());
+        let of = if self.as_system { "colors_of system\n" } else { "" };
+        let catch = self.catch.write();
+        let colors = format!("colors {}\n{of}{catch}{}", self.shade.code(), self.paints.write());
         let (unit, size) = (self.unit.name(), self.size);
         let parts = if self.keep_parts { "" } else { "parts elsewhere\n" };
         let collection = if self.new_parts { "" } else { "collection off\n" };
@@ -245,7 +262,9 @@ impl App {
         self.ui.text(row, Side::Left, say!("Colours"), body);
 
         rest.cut_top(16.0);
-        self.ui.text(rest.cut_top(20.0), Side::Left, say!("Keys as in"), head);
+        let mut row = rest.cut_top(20.0);
+        let own = self.ui.button("own keys", row.cut_right(130.0), say!("Choose your own…"), false);
+        self.ui.text(row, Side::Left, say!("Keys as in"), head);
         rest.cut_top(6.0);
         let names = Origin::ALL.map(|o| (o.name().to_owned(), o));
         let now = new.origin.unwrap_or(Origin::Here);
@@ -327,6 +346,9 @@ impl App {
         if languages {
             self.open_languages();
         }
+        if own {
+            self.open_keys();
+        }
     }
 
     /// Words next to each other, one of which is chosen.
@@ -370,11 +392,14 @@ mod tests {
             Prefs::default(),
             Prefs {
                 origin: Some(Origin::EasyEda),
+                keys: vec![crate::own_keys::OwnKey::new("G B", crate::own_keys::Press::Run(crate::app::Command::Flip))],
                 unit: Unit::Inch,
                 size: 125,
                 compute,
                 films: Some(Films::Still),
                 shade: Shade::Light,
+                as_system: true,
+                catch: Catch { step: Some(250_000), to_things: false, ..Catch::default() },
                 paints: Paints::File("/a b/c d.json".into()),
                 keep_parts: true,
                 new_parts: true,
@@ -388,6 +413,8 @@ mod tests {
             },
             Prefs {
                 shade: Shade::Strong,
+                as_system: true,
+                catch: Catch { step: Some(250_000), to_things: false, ..Catch::default() },
                 paints: Paints::KiCad,
                 keep_parts: false,
                 new_parts: false,

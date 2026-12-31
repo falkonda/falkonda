@@ -269,14 +269,15 @@ Part libraries
 ~ Bauteilbibliotheken
 
 Design blocks
-~ Schaltungsblöcke
-+ Design-Blöcke
+~ Designblöcke
++ Schaltungsblöcke
 
 Assembly variants
 ~ Bestückungsvarianten
 
 Replicate layout
 ~ Layout wiederholen
++ Layout replizieren
 
 Pin and gate swap
 ~ Pin- und Gattertausch
@@ -309,8 +310,8 @@ Bill of materials (BOM)
 ~ Stückliste (BOM)
 
 Pick and place file
-~ Bestückungsdaten
-+ Pick-and-Place
+~ Pick-and-Place-Datei
++ Bestückungsdaten
 
 Panelize
 ~ Nutzen erstellen
@@ -415,7 +416,7 @@ Mirror
 
 Combine
 ~ Kombinieren
-+ Boolesch
++ Boolesch, Vereinigen
 
 Split
 ~ Trennen
@@ -447,19 +448,19 @@ Thicken
 + Aufdicken
 
 Stitch
-~ Zusammenfügen
-+ Heften
+~ Heften
++ Zusammenfügen
 
 Extend
-~ Verlängern
-+ Dehnen
+~ Dehnen
++ Verlängern
 
 Trim
 ~ Trimmen
 
 Patch
-~ Füllfläche
-+ Füllen
+~ Füllen
++ Füllfläche, Flächenfüllung
 
 Ruled surface
 ~ Regelfläche
@@ -482,7 +483,8 @@ Sheet metal
 ~ Blech
 
 Base flange
-~ Basisblech
+~ Basis-Blech
++ Basisblech, Basislasche
 
 Flange
 ~ Flansch
@@ -490,7 +492,7 @@ Flange
 
 Hem
 ~ Saum
-+ Umschlag
++ Umschlag, Falz, Blechkantenrand
 
 Bend
 ~ Biegung
