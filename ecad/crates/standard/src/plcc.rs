@@ -128,13 +128,6 @@ fn pads(leads: [u32; 2], [inner, outer]: [f64; 2], more: f64, wide: f64) -> Stri
     text
 }
 
-fn model(name: &str) -> String {
-    format!(
-        "(model \"${{KICAD10_3DMODEL_DIR}}/Package_LCC.3dshapes/{name}.step\" \
-         (offset (xyz 0 0 0)) (scale (xyz 1 1 1)) (rotate (xyz 0 0 0)))"
-    )
-}
-
 /// The outline with the corner cut that tells how the chip lies.
 fn cut((cx, cy): Point, [x, y]: [f64; 2], cut: f64) -> [Point; 5] {
     [
@@ -175,7 +168,7 @@ impl Chip {
         let end = (sx - top).min(sy - left);
         page.line((end - sx, -sy), (-sx, end - sy), 0.12, "F.SilkS");
         mark(&mut page, (0.0, -outer - more - 0.2));
-        page.add(&(pads(self.leads, [inner, outer], more, wide) + &model(name)));
+        page.add(&pads(self.leads, [inner, outer], more, wide));
         (name.to_owned(), page.write())
     }
 }
@@ -211,7 +204,7 @@ fn flat((side, body, inner, outer): (u32, f64, f64, f64)) -> (String, String) {
     let ends = [-half - ROOM - 0.45, half + ROOM];
     let mut page = Page::flat(&name, &about, "PLCC socket", 1.0, ends);
     around(&mut page, (0.0, 0.0), [half, half], 0.0);
-    page.add(&(pads(leads, [inner / 2.0 - 0.35, outer / 2.0], 0.0, 0.7) + &model(&name)));
+    page.add(&pads(leads, [inner / 2.0 - 0.35, outer / 2.0], 0.0, 0.7));
     (name, page.write())
 }
 
@@ -256,6 +249,6 @@ fn drilled((leads, body): ([u32; 2], [f64; 2])) -> (String, String) {
             shape.1
         );
     }
-    page.add(&(text + &model(&name)));
+    page.add(&text);
     (name, page.write())
 }

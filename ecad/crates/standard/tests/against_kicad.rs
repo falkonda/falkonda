@@ -360,12 +360,26 @@ fn pads_are_where_kicad_has_them() {
                 }
             };
             // The ring of copper is ours too, so sizes may differ a little: most in the button head of M2.5.
+            let is_array = ["R_Array", "R_Cat16", "R_Shunt"].iter().any(|n| name.starts_with(n));
+            // By other makers than KiCad's: three quarters of the smaller pad lie on the other one.
+            let shares = |a: &Pad, b: &Pad| {
+                let along = |i: usize| {
+                    let end = |p: &Pad, side: f64| p.at[i] + side * p.size[i] / 2.0;
+                    end(a, 1.0).min(end(b, 1.0)) - end(a, -1.0).max(end(b, -1.0))
+                };
+                let area = |p: &Pad| p.size[0] * p.size[1];
+                along(0) > 0.0
+                    && along(1) > 0.0
+                    && along(0) * along(1) > 0.75 * area(a).min(area(b))
+                    && (a.at[1] - b.at[1]).abs() < 0.15
+            };
             let is_same = |(a, b): (&Pad, &Pad)| {
                 a.number == b.number
                     && a.kind == b.kind
                     && a.layers == b.layers
                     && is_near(&a.drill, &b.drill, wider)
                     && match is_so {
+                        _ if is_array => shares(a, b),
                         // How much longer they are, and the copper under a can, is ours to say.
                         _ if ["Diode_SMD", "Package_TO_SOT_SMD"].contains(&library.name)
                             && name.to_lowercase().ends_with("_handsoldering") =>

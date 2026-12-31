@@ -4,6 +4,7 @@
 //! pads are the same as there, so that designs find their parts. All else is our own: sizes come from
 //! the sources that each module names, and nothing is copied from KiCad's files.
 
+mod array;
 mod battery;
 mod bga;
 mod bite;
@@ -395,7 +396,7 @@ pub fn libraries() -> Vec<Library> {
         Library {
             name: "Resistor_SMD",
             description: "Resistors for the surface of the board",
-            footprints: chip::resistors(),
+            footprints: [chip::resistors(), array::all()].concat(),
         },
         Library {
             name: "TestPoint",

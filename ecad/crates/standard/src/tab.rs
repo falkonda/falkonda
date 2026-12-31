@@ -469,7 +469,7 @@ impl Staggered {
                 shape.1
             );
         }
-        if self.is_up && *leads == 5 {
+        if self.is_up && [5, 11].contains(leads) {
             let _ = write!(
                 text,
                 "(model \"${{KICAD10_3DMODEL_DIR}}/Package_TO_SOT_THT.3dshapes/{name}.step\" \
