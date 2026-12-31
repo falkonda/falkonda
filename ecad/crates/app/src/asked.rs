@@ -83,7 +83,7 @@ impl App {
         }
         if self.on_schematic() {
             let say = "Point at a part, a pin or a wire, then ask again.";
-            return self.tell(say.into(), false);
+            return self.tell(say, false);
         }
         let what = Explained { title: "This board".into(), says: Vec::new(), lesson: None };
         let (at, why) = (Place::Design(self.first_place()), self.begin_why(About::Board));
@@ -111,7 +111,7 @@ impl App {
             _ => false,
         };
         if is_edge {
-            what.says.push(self.why_so_large(&doc.board));
+            what.says.push(self.why_so_large(&doc.board).into());
         }
         let can_shrink = is_edge && self.halves().any(|d| d.is_schematic()) && !self.looks_only();
         Some((what, why, can_shrink.then_some(Command::Compare)))

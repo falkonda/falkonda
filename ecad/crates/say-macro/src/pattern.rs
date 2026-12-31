@@ -99,3 +99,9 @@ pub(crate) fn key(text: &str) -> Result<String, String> {
     }
     Ok(key)
 }
+
+/// The same for a text without places for values.
+#[allow(dead_code)]
+pub(crate) fn plain_key(text: &str) -> String {
+    text.replace('{', "{{").replace('}', "}}").replace('|', "||")
+}

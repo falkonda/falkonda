@@ -1,6 +1,7 @@
 //! The list beside a running board: how fast it runs, all that can be pressed or turned, what the
 //! probes saw, pins of chips without a program, and lights.
 
+use ecad_say::{Said, Say, say};
 use super::scope::{SPAN, Seen};
 use super::{Live, brightness, glows, name_of, pin_name, volts};
 use crate::app::{App, Request};
@@ -20,11 +21,11 @@ const FEW: usize = 6;
 /// What stands at the right of a row.
 const RIGHT: f32 = 124.0;
 /// How fast time goes.
-const PACES: [(f64, &str); 5] =
-    [(0.0, "Stop"), (1e-3, "1:1000"), (1e-2, "1:100"), (1e-1, "1:10"), (1.0, "1:1")];
+const PACES: [(f64, Said); 5] =
+    [(0.0, say!("Stop")), (1e-3, Said::same("1:1000")), (1e-2, Said::same("1:100")), (1e-1, Said::same("1:10")), (1.0, Said::same("1:1"))];
 /// How often a pin blinks, in hertz.
-const BLINKS: [(f64, &str); 4] =
-    [(1.0, "1 Hz"), (10.0, "10 Hz"), (100.0, "100 Hz"), (1e3, "1 kHz")];
+const BLINKS: [(f64, Said); 4] =
+    [(1.0, Said::same("1 Hz")), (10.0, Said::same("10 Hz")), (100.0, Said::same("100 Hz")), (1e3, Said::same("1 kHz"))];
 /// Below this speed it is told, as a part of what is wanted.
 pub(super) const SLOW: f64 = 0.8;
 /// The least that a screen shows from bottom to top, in volts.
@@ -57,14 +58,14 @@ fn per_cent(part: f64) -> String {
 }
 
 /// The head of a part of the list.
-pub(super) fn head(ui: &mut Ui, at: Area, y: &mut f32, words: &str) {
+pub(super) fn head(ui: &mut Ui, at: Area, y: &mut f32, words: impl Say) {
     *y += GAP;
     let row = Area::new(at.x, *y, at.w, theme::ROW).inset(14.0, 0.0);
     *y += theme::ROW;
     ui.text(row, Side::Left, words, text(theme::SMALL, theme::QUIET).medium());
 }
 
-pub(super) fn note(ui: &mut Ui, at: Area, y: &mut f32, words: &str) {
+pub(super) fn note(ui: &mut Ui, at: Area, y: &mut f32, words: impl Say) {
     let place = Area::new(at.x + 14.0, *y, at.w - 28.0, 1e4);
     *y += ui.paragraph(place, words, STEP, text(theme::SMALL, theme::QUIET)) + GAP;
 }
@@ -74,7 +75,7 @@ fn choice(
     ui: &mut Ui,
     area: Area,
     name: &str,
-    words: &[&str],
+    words: &[Said],
     lit: Option<usize>,
 ) -> Option<usize> {
     let mut row = area;
@@ -131,16 +132,16 @@ impl Live {
         if r.hovered {
             ui.fill(row, 0.0, theme::HOVER);
         }
-        let words = format!("{} more", all - few);
+        let words = say!("{} more", all - few);
         ui.text(row.inset(14.0, 0.0), Side::Left, &words, text(theme::SMALL, theme::QUIET));
         if r.clicked {
             self.whole.push(list);
         }
     }
 
-    pub(super) fn mark(&mut self, ui: &Ui, name: String, area: Area) {
+    pub(super) fn mark(&mut self, ui: &Ui, name: impl Into<String>, area: Area) {
         let middle = [area.x + area.w / 2.0, area.y + area.h / 2.0];
-        self.places.push((name, middle.map(|v| f64::from(v * ui.scale))));
+        self.places.push((name.into(), middle.map(|v| f64::from(v * ui.scale))));
     }
 
     fn show(&mut self, ui: &mut Ui, doc: &Document, area: Area) {
@@ -150,7 +151,7 @@ impl Live {
         let is_on = !self.shown.volts.is_empty();
         let clock = format!("{:.*} s", if self.pace < 0.05 { 5 } else { 1 }, self.shown.time);
         let clock = if is_on { clock.as_str() } else { "" };
-        if ui.closable(rest.cut_top(theme::HEAD_ROW), "Running board", clock, "close live") {
+        if ui.closable(rest.cut_top(theme::HEAD_ROW), say!("Running board"), clock, "close live") {
             self.open = false;
         }
         rest.cut_top(8.0);
@@ -164,7 +165,7 @@ impl Live {
             }
             if !is_on {
                 if self.shown.trouble.is_none() {
-                    note(ui, at, &mut y, "Plugging the board in. Large boards take some seconds.");
+                    note(ui, at, &mut y, say!("Plugging the board in. Large boards take some seconds."));
                 }
                 return y - at.y;
             }
@@ -192,7 +193,7 @@ impl Live {
         let words = PACES.map(|p| p.1);
         let w = row.w / PACES.len() as f32;
         for (i, words) in words.iter().enumerate() {
-            self.mark(ui, (*words).to_owned(), Area { x: row.x + w * i as f32, w, ..row });
+            self.mark(ui, words.clone(), Area { x: row.x + w * i as f32, w, ..row });
         }
         if let Some(i) = choice(ui, row, "pace", &words, lit) {
             // Stopped and pressed again, it goes on as before.
@@ -201,7 +202,7 @@ impl Live {
         }
         if self.pace > 0.0 && self.shown.speed < SLOW {
             *y += GAP;
-            let words = format!(
+            let words = say!(
                 "So much happens here that it only gets to {} of this speed.",
                 per_cent(self.shown.speed.max(0.01))
             );
@@ -214,7 +215,7 @@ impl Live {
         if hands.is_empty() {
             return;
         }
-        head(ui, at, y, "Press, switch, turn");
+        head(ui, at, y, say!("Press, switch, turn"));
         for (i, hand) in hands.iter().enumerate().take(self.few(List::Hands, hands.len())) {
             let mut row = Area::new(at.x, *y, at.w, theme::BUTTON + 4.0).inset(14.0, 2.0);
             *y += theme::BUTTON + 4.0;
@@ -225,7 +226,7 @@ impl Live {
                 row.cut_right(used + 8.0);
             }
             let name = name_of(doc, hand);
-            self.mark(ui, format!("press {name}"), place);
+            self.mark(ui, say!("press {name}"), place);
             let used = ui.text(row, Side::Left, &name, text(theme::BODY, theme::TEXT));
             row.cut_left(used + 8.0);
             let value = hand.part.map_or("", |p| doc.board.footprints[p as usize].value());
@@ -239,30 +240,30 @@ impl Live {
 
     fn hand(&mut self, ui: &mut Ui, doc: &Document, place: Area, i: usize, hand: &Hand) {
         let is_on = hand.value >= 0.5;
-        let name = format!("live hand {i}");
+        let name = say!("live hand {i}");
         let words = match hand.touch {
             Touch::Button => {
                 let r = ui.sense(id(&name), place);
                 let lit = if is_on || r.held { 1.0 } else { r.hovered as u8 as f32 * 0.5 };
                 ui.frame(place, theme::SMALL_RADIUS, theme::PRESSED.fade(lit), theme::CONTROL);
                 let style = text(theme::BODY, theme::TEXT).medium();
-                ui.text(place, Side::Center, "Press", style);
+                ui.text(place, Side::Center, say!("Press"), style);
                 return self.hold(doc, i, r.held, r.clicked);
             }
             Touch::Knob => {
                 let mut bar = place;
                 let value = per_cent(hand.value);
                 ui.text(bar.cut_right(40.0), Side::Right, &value, text(theme::SMALL, theme::TEXT));
-                if let Some(value) = ui.slider(&name, bar, hand.value as f32) {
+                if let Some(value) = ui.slider(name.english(), bar, hand.value as f32) {
                     self.set(doc, i, f64::from(value));
                 }
                 return;
             }
-            Touch::Switch => ["Open", "Closed"],
-            Touch::Choice => ["1", "2"],
-            Touch::Plug => ["Out", "In"],
+            Touch::Switch => [say!("Open"), say!("Closed")],
+            Touch::Choice => [Said::same("1"), Said::name("2")],
+            Touch::Plug => [say!("Out"), say!("In")],
         };
-        if let Some(new) = choice(ui, place, &name, &words, Some(usize::from(is_on))) {
+        if let Some(new) = choice(ui, place, name.english(), &words, Some(usize::from(is_on))) {
             // A click on what is lit switches as well, as a real one has only one place to press.
             let new = if new == usize::from(is_on) { 1 - new } else { new };
             self.set(doc, i, new as f64);
@@ -270,15 +271,15 @@ impl Live {
     }
 
     fn scopes(&mut self, ui: &mut Ui, doc: &Document, at: Area, y: &mut f32) {
-        head(ui, at, y, "Probes");
+        head(ui, at, y, say!("Probes"));
         if self.probes.is_empty() {
-            note(ui, at, y, "Click a track or a pad to see its voltage over time.");
+            note(ui, at, y, say!("Click a track or a pad to see its voltage over time."));
         }
         for probe in self.probes.clone() {
             let mut row = Area::new(at.x, *y, at.w, theme::ROW).inset(14.0, 0.0);
             *y += theme::ROW;
             let close = row.cut_right(24.0);
-            let name = format!("take off {}", probe.name);
+            let name = say!("take off {}", probe.name);
             if ui.icon_button(&name, close.inset(0.0, 1.0), Icon::Close, false) {
                 self.probe(doc, probe.net, None);
             }
@@ -305,7 +306,7 @@ impl Live {
             let (part, number) = pin_name(doc, pin);
             let label = Area { y: *y, h: STEP, ..at };
             *y += STEP;
-            let words = format!("{part} drives it from pin {number}");
+            let words = say!("{part} drives it from pin {number}");
             ui.text(label, Side::Left, &words, text(theme::SMALL, theme::QUIET));
             if pin.is_run {
                 *y += GAP;
@@ -313,11 +314,11 @@ impl Live {
             }
             let row = Area { y: *y, h: theme::BUTTON, ..at };
             *y += theme::BUTTON + GAP;
-            let words = ["Free", "Low", "High", "Blink"];
+            let words = [say!("Free"), say!("Low"), say!("High"), say!("Blink")];
             for (n, word) in words.iter().enumerate() {
                 let w = row.w / 4.0;
                 let place = Area { x: row.x + w * n as f32, w, ..row };
-                self.mark(ui, format!("{part}.{number} {word}"), place);
+                self.mark(ui, say!("{part}.{number} {word}"), place);
             }
             let (lit, blinks) = match pin.told {
                 Told::Is(Drive::Off) => (0, None),
@@ -325,8 +326,8 @@ impl Live {
                 Told::Is(Drive::High) => (2, None),
                 Told::Blinks { hertz, high } => (3, Some((hertz, high))),
             };
-            let name = format!("pin {i}");
-            if let Some(n) = choice(ui, row, &name, &words, Some(lit)) {
+            let name = say!("pin {i}");
+            if let Some(n) = choice(ui, row, name.english(), &words, Some(lit)) {
                 let blink = Told::Blinks { hertz: BLINKS[0].0, high: 0.5 };
                 let told =
                     [Told::Is(Drive::Off), Told::Is(Drive::Low), Told::Is(Drive::High), blink];
@@ -344,7 +345,7 @@ impl Live {
             let mut row = Area { y: *y, h: theme::BUTTON, ..at };
             *y += theme::BUTTON + GAP;
             let small = text(theme::SMALL, theme::QUIET);
-            ui.text(row.cut_left(36.0), Side::Left, "High", small);
+            ui.text(row.cut_left(36.0), Side::Left, say!("High"), small);
             ui.text(row.cut_right(40.0), Side::Right, &per_cent(high), small);
             if let Some(new) = ui.slider(&format!("high {i}"), row, high as f32) {
                 self.tell(doc, i, Told::Blinks { hertz, high: f64::from(new) });
@@ -358,22 +359,22 @@ impl Live {
         if pins.is_empty() {
             return;
         }
-        head(ui, at, y, "Pins that wait for a program");
+        head(ui, at, y, say!("Pins that wait for a program"));
         for pin in pins.iter().take(self.few(List::Pins, pins.len())) {
             let row = Area::new(at.x, *y, at.w, theme::ROW);
             *y += theme::ROW;
             let (part, number) = pin_name(doc, pin);
-            self.mark(ui, format!("pin {part}.{number}"), row);
+            self.mark(ui, say!("pin {part}.{number}"), row);
             let r = ui.sense(id(("live pin", &part, &number)), row);
             if r.hovered {
                 ui.fill(row, 0.0, theme::HOVER);
             }
             let mut inner = row.inset(14.0, 0.0);
             let told = match pin.told {
-                Told::Is(Drive::Off) => "Free".to_owned(),
-                Told::Is(Drive::Low) => "Low".to_owned(),
-                Told::Is(Drive::High) => "High".to_owned(),
-                Told::Blinks { hertz: h, .. } => hertz(h),
+                Told::Is(Drive::Off) => say!("Free"),
+                Told::Is(Drive::Low) => say!("Low"),
+                Told::Is(Drive::High) => say!("High"),
+                Told::Blinks { hertz: h, .. } => hertz(h).into(),
             };
             let (body, small) = (text(theme::BODY, theme::TEXT), text(theme::SMALL, theme::QUIET));
             ui.text(inner.cut_right(60.0), Side::Right, &told, small);
@@ -398,7 +399,7 @@ impl Live {
         if lights.is_empty() {
             return;
         }
-        head(ui, at, y, "Lights");
+        head(ui, at, y, say!("Lights"));
         for light in lights.iter().take(self.few(List::Lights, lights.len())) {
             let mut row = Area::new(at.x, *y, at.w, theme::ROW).inset(14.0, 0.0);
             *y += theme::ROW;
@@ -410,7 +411,7 @@ impl Live {
                 ui.fill(dot, 5.0, glow.1.fade(0.2 + 0.8 * bright));
             }
             let (body, small) = (text(theme::BODY, theme::TEXT), text(theme::SMALL, theme::QUIET));
-            let words = if bright > 0.0 { amps(light.amps) } else { "Off".to_owned() };
+            let words = if bright > 0.0 { Said::from(amps(light.amps)) } else { say!("Off") };
             ui.text(row.cut_right(76.0), Side::Right, &words, small);
             let part = &doc.board.footprints[light.part as usize];
             let used = ui.text(row, Side::Left, part.reference(), body);
@@ -428,9 +429,9 @@ fn scope(ui: &mut Ui, area: Area, y: &mut f32, seen: &Seen) {
     let high = seen.most.max(low + LEAST);
     let spare = SPARE * (high - low);
     let words = match seen.beat {
-        Some((rate, high)) => format!("{}, high {}", hertz(rate), per_cent(high)),
-        None if seen.most - seen.least < 2e-3 => "Steady".to_owned(),
-        None => format!("{} to {}", volts(seen.least), volts(seen.most)),
+        Some((rate, high)) => say!("{}, high {}", hertz(rate), per_cent(high)),
+        None if seen.most - seen.least < 2e-3 => say!("Steady"),
+        None => say!("{} to {}", volts(seen.least), volts(seen.most)),
     };
     let [from, to] = seen.along;
     let ticks = if seen.stands {
@@ -459,7 +460,7 @@ fn scope(ui: &mut Ui, area: Area, y: &mut f32, seen: &Seen) {
     let plot = Plot {
         more: Vec::new(),
         band: None,
-        words: &words,
+        words,
         trace: seen.trace.clone(),
         along: seen.along,
         up: [low - spare, high + spare],
@@ -471,6 +472,6 @@ fn scope(ui: &mut Ui, area: Area, y: &mut f32, seen: &Seen) {
     let (start, stands) = (if seen.stands { from } else { to }, seen.stands);
     plot.show(ui, area, y, |t, v| {
         let when = seconds((t - start).abs());
-        if stands { format!("{} at {when}", volts(v)) } else { format!("{}, {when} ago", volts(v)) }
+        if stands { say!("{} at {when}", volts(v)) } else { say!("{}, {when} ago", volts(v)) }
     });
 }

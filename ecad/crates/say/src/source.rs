@@ -35,10 +35,14 @@ const SILENT: [&str; 22] = [
     "include_bytes", "env", "option_env", "concat", "matches", "println", "eprintln", "print", "eprint", "cfg", "compile_error", "json",
 ];
 /// Functions that take a name for the program, for a file or for the owner of a thread, not for people.
-const NAMED: [&str; 14] = [
+const NAMED: [&str; 15] = [
     "Name", "expect", "id", "name", "contains", "starts_with", "ends_with", "strip_prefix", "strip_suffix", "split", "split_once", "find",
-    "replace", "report",
+    "replace", "replacen", "report",
 ];
+/// Functions that take the name of a step, which is shown later: see `Said::known`.
+const STEPS: [&str; 5] = ["change", "edit", "take_moved", "take_new", "New"];
+/// Units, which look like words.
+const UNITS: [&str; 8] = ["MHz", "GHz", "kHz", "Mbit", "Gbit", "kbit", "Ohm", "Hz"];
 /// Functions of the window whose first text only tells one thing on the screen from another.
 const FIRST_IS_ID: [&str; 12] = [
     "icon_button", "button", "side_button", "check", "slider", "scrolled", "scroll_by", "reveal", "one_of", "begin_list", "typed", "field",
@@ -89,12 +93,22 @@ pub fn wrapped(source: &str) -> Result<String, String> {
     let has_it = out.lines().any(|l| l.starts_with("use ecad_say::") && l.contains("say"));
     if !found.forgotten.is_empty() && !has_it {
         let first = out.find("\nuse ").map_or(0, |i| i + 1);
-        out.insert_str(first, "use ecad_say::say;\n");
+        let both = (out.contains("say!("), out.contains("word!("));
+        out.insert_str(first, match both {
+            (true, true) => "use ecad_say::{say, word};\n",
+            (false, _) => "use ecad_say::word;\n",
+            _ => "use ecad_say::say;\n",
+        });
     }
     Ok(out)
 }
 
 fn walk(tokens: TokenStream, found: &mut Found, silent: bool) -> Result<(), String> {
+    walk_in(tokens, found, silent, "say")
+}
+
+/// `with` is the macro that a text gets here.
+fn walk_in(tokens: TokenStream, found: &mut Found, silent: bool, with: &str) -> Result<(), String> {
     let all: Vec<TokenTree> = tokens.into_iter().collect();
     let is = |i: usize, c: char| matches!(all.get(i), Some(TokenTree::Punct(p)) if p.as_char() == c);
     let word = |i: Option<usize>| match i.and_then(|i| all.get(i)) {
@@ -130,6 +144,9 @@ fn walk(tokens: TokenStream, found: &mut Found, silent: bool) -> Result<(), Stri
                     let key = pattern::key(&text).map_err(|e| format!("line {line}: {e}"))?;
                     found.told.push(Told { line, key, sense: sense.unwrap_or_default() });
                     walk(inside.into_iter().skip(1).collect(), found, silent)?;
+                } else if name == "word" {
+                    let key = text.map(|t| pattern::plain_key(&t)).unwrap_or_default();
+                    found.told.push(Told { line: g.span_open().start().line, key, sense: String::new() });
                 } else if name == "format" && !silent && text.as_deref().is_some_and(is_words) {
                     let (from, to) = (all[i].span().start(), all[i + 1].span().end());
                     found.forgotten.push(Forgotten { line: from.line, text: text.unwrap_or_default(), mend: (from, to, "say!".to_owned()) });
@@ -145,6 +162,14 @@ fn walk(tokens: TokenStream, found: &mut Found, silent: bool) -> Result<(), Stri
                     let inside: Vec<TokenTree> = g.stream().into_iter().collect();
                     let comma = inside.iter().position(|t| matches!(t, TokenTree::Punct(p) if p.as_char() == ',')).unwrap_or(0);
                     walk(inside.into_iter().skip(comma).collect(), found, silent)?;
+                } else if name == "closable" || name == "row" && ends_with_id(g) {
+                    let mut inside: Vec<TokenTree> = g.stream().into_iter().collect();
+                    let comma = |t: &TokenTree| matches!(t, TokenTree::Punct(p) if p.as_char() == ',');
+                    inside.pop_if(|t| comma(t));
+                    let last = inside.iter().rposition(comma).unwrap_or(0);
+                    walk(inside.into_iter().take(last).collect(), found, silent)?;
+                } else if STEPS.contains(&name.as_str()) {
+                    walk_in(g.stream(), found, silent, "word")?;
                 } else {
                     walk(g.stream(), found, silent || NAMED.contains(&name.as_str()))?;
                 }
@@ -156,8 +181,9 @@ fn walk(tokens: TokenStream, found: &mut Found, silent: bool) -> Result<(), Stri
                     let owned = is(i + 1, '.') && ["to_owned", "to_string", "into"].contains(&word(Some(i + 2)).as_str());
                     let to = if owned { all.get(i + 3).unwrap_or(t) } else { t };
                     // In `say!` a bracket and a line mean something.
-                    let source = t.to_string().replace('{', "{{").replace('}', "}}").replace('|', "||");
-                    let mend = (t.span().start(), to.span().end(), format!("say!({source})"));
+                    let step = with == "word" || is_step(&all[..i]);
+                    let source = if step { t.to_string() } else { t.to_string().replace('{', "{{").replace('}', "}}").replace('|', "||") };
+                    let mend = (t.span().start(), to.span().end(), format!("{}!({source})", if step { "word" } else { "say" }));
                     found.forgotten.push(Forgotten { line: t.span().start().line, text, mend });
                 }
             }
@@ -166,6 +192,12 @@ fn walk(tokens: TokenStream, found: &mut Found, silent: bool) -> Result<(), Stri
         i += 1;
     }
     Ok(())
+}
+
+/// `const LABEL: &str =`
+fn is_step(before: &[TokenTree]) -> bool {
+    let text: String = before.iter().rev().take(6).map(|t| t.to_string()).collect::<Vec<_>>().into_iter().rev().collect();
+    text.ends_with("LABEL:&str=")
 }
 
 fn literal(t: &TokenTree) -> Option<String> {
@@ -188,10 +220,17 @@ pub fn is_words(text: &str) -> bool {
     let words: Vec<&str> = bare.split(|c: char| c.is_whitespace() || ",.;:!?()…\"/".contains(c)).filter(|w| is_word(w)).collect();
     match words.as_slice() {
         [] => false,
+        [one] if UNITS.contains(one) => false,
         [one] => {
             let alone = bare.trim().trim_end_matches(['.', ':', '…', '?', '!']) == *one;
             alone && one.chars().next().is_some_and(char::is_uppercase) || !alone && bare.contains(' ')
         }
         _ => bare.contains(' '),
     }
+}
+
+/// `row(.., ("a name", 3))`: a pair at the end is what the place is called inside.
+fn ends_with_id(g: &proc_macro2::Group) -> bool {
+    let last = g.stream().into_iter().filter(|t| !matches!(t, TokenTree::Punct(p) if p.as_char() == ',')).last();
+    matches!(last, Some(TokenTree::Group(g)) if g.delimiter() == Delimiter::Parenthesis && g.stream().into_iter().next().as_ref().and_then(literal).is_some())
 }

@@ -42,6 +42,10 @@ enum Made {
     With(Arc<With>),
     /// Several after another, with something between them.
     Joined(Arc<(Vec<Said>, String)>),
+    /// Another text as a sentence of its own.
+    Sentence(Arc<Said>),
+    /// A text that some `word!` holds, see [`Said::known`].
+    Known,
     /// The same in every language.
     Name,
     Measure,
@@ -75,6 +79,7 @@ impl Value {
 
     fn shown<'a>(&'a self, language: &'a Language) -> Cow<'a, str> {
         match self {
+            Value::Name(t) if language::is_measure(t) => language.number(t),
             Value::Name(t) => Cow::Borrowed(t),
             Value::Number(t) | Value::Count(_, t) => language.number(t),
             Value::Said(s) => s.shown(language),
@@ -109,9 +114,19 @@ impl Said {
         Said { english: text.into(), made: Made::Name }
     }
 
+    /// The same as [`Said::name`] for a constant.
+    pub const fn same(text: &'static str) -> Said {
+        Said { english: Cow::Borrowed(text), made: Made::Name }
+    }
+
     /// A number with its unit, as `0.25 mm`. It gets the decimal sign of the language.
     pub fn measure(text: impl Into<Cow<'static, str>>) -> Said {
         Said { english: text.into(), made: Made::Measure }
+    }
+
+    /// A text that came along as a `str`, as the name of a step that can be undone. The code that made it writes it in [`word!`].
+    pub fn known(text: impl Into<Cow<'static, str>>) -> Said {
+        Said { english: text.into(), made: Made::Known }
     }
 
     /// All after another with `between` in the gaps. Empty ones are left out.
@@ -129,6 +144,11 @@ impl Said {
         Said::join([self, next], between)
     }
 
+    /// The same as a sentence: with a capital in front and a full stop behind, in every language.
+    pub fn sentence(self) -> Said {
+        Said { english: sentence(&self.english).into(), made: Made::Sentence(Arc::new(self)) }
+    }
+
     /// For files, scripts and the terminal, and to compare it.
     pub fn english(&self) -> &str {
         &self.english
@@ -141,13 +161,16 @@ impl Said {
     /// The text in this language, or in English if it lacks it.
     pub fn shown<'a>(&'a self, language: &'a Language) -> Cow<'a, str> {
         match &self.made {
+            Made::Plain if language::is_measure(&self.english) => language.number(&self.english),
             Made::Name | Made::Plain => Cow::Borrowed(&self.english),
+            Made::Known => language.words(&pattern::plain_key(&self.english), "", &self.english),
             Made::Measure => language.number(&self.english),
             Made::Words(key, sense) => language.words(key, sense, &self.english),
             Made::With(with) => match language.with(with.key, with.sense, &with.values) {
                 Some(text) => Cow::Owned(text),
                 None => Cow::Borrowed(&self.english),
             },
+            Made::Sentence(said) => Cow::Owned(sentence(&said.shown(language))),
             Made::Joined(all) => {
                 if language.is_english() {
                     return Cow::Borrowed(&self.english);
@@ -157,14 +180,44 @@ impl Said {
         }
     }
 
+    /// Texts in it that only a look into the source tells whether a language can have them: those of [`Said::known`], and names
+    /// that look like a word.
+    pub fn doubts(&self) -> Vec<&str> {
+        match &self.made {
+            Made::Known => vec![self.english()],
+            Made::Sentence(said) => said.doubts(),
+            Made::Joined(all) => all.0.iter().flat_map(Said::doubts).collect(),
+            Made::With(with) => with.values.iter().flat_map(|v| match &v.1 {
+                Value::Said(s) => s.doubts(),
+                Value::Name(n) if n.trim().split(' ').all(|w| w.len() > 2 && w.chars().all(|c| c.is_ascii_lowercase())) => vec![n.as_str()],
+                _ => Vec::new(),
+            }).collect(),
+            _ => Vec::new(),
+        }
+    }
+
     /// Whether a part of it is a text of which nobody said what it is.
     pub fn is_plain(&self) -> bool {
         match &self.made {
             Made::Plain => true,
+            Made::Sentence(said) => said.is_plain(),
             Made::Joined(all) => all.0.iter().any(Said::is_plain),
             _ => false,
         }
     }
+}
+
+fn sentence(text: &str) -> String {
+    let text = text.trim_end();
+    let mut letters = text.chars();
+    let mut out: String = letters.next().into_iter().flat_map(char::to_uppercase).chain(letters).collect();
+    match out.chars().last() {
+        None | Some('.' | '!' | '?' | ':' | '\u{2026}' | '\u{3002}' | '\u{0964}') => {}
+        Some('\u{3400}'..='\u{9fff}') => out.push('\u{3002}'),
+        Some('\u{0900}'..='\u{097f}') => out.push('\u{0964}'),
+        Some(_) => out.push('.'),
+    }
+    out
 }
 
 /// The number that decides which form is taken: the first that counts something.
@@ -180,6 +233,20 @@ fn count(values: &[(&'static str, Value)]) -> Option<i64> {
 impl fmt::Debug for Said {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
         fmt::Debug::fmt(self.english(), f)
+    }
+}
+
+/// Goes on right after it. A sentence of its own is better, as other languages have another order.
+impl std::ops::AddAssign for Said {
+    fn add_assign(&mut self, next: Said) {
+        *self = Said::join([std::mem::take(self), next], "");
+    }
+}
+
+impl std::ops::Add for Said {
+    type Output = Said;
+    fn add(self, next: Said) -> Said {
+        Said::join([self, next], "")
     }
 }
 
@@ -322,8 +389,8 @@ impl Say for str {
     fn english(&self) -> &str {
         self
     }
-    fn shown<'a>(&'a self, _: &'a Language) -> Cow<'a, str> {
-        Cow::Borrowed(self)
+    fn shown<'a>(&'a self, language: &'a Language) -> Cow<'a, str> {
+        if language::is_measure(self) { language.number(self) } else { Cow::Borrowed(self) }
     }
     fn is_plain(&self) -> bool {
         true
@@ -334,8 +401,8 @@ impl Say for String {
     fn english(&self) -> &str {
         self
     }
-    fn shown<'a>(&'a self, _: &'a Language) -> Cow<'a, str> {
-        Cow::Borrowed(self)
+    fn shown<'a>(&'a self, language: &'a Language) -> Cow<'a, str> {
+        self.as_str().shown(language)
     }
     fn is_plain(&self) -> bool {
         true
@@ -346,8 +413,8 @@ impl Say for Cow<'_, str> {
     fn english(&self) -> &str {
         self
     }
-    fn shown<'a>(&'a self, _: &'a Language) -> Cow<'a, str> {
-        Cow::Borrowed(self)
+    fn shown<'a>(&'a self, language: &'a Language) -> Cow<'a, str> {
+        (**self).shown(language)
     }
     fn is_plain(&self) -> bool {
         true
@@ -364,6 +431,14 @@ impl<T: Say + ?Sized> Say for &T {
     fn is_plain(&self) -> bool {
         (**self).is_plain()
     }
+}
+
+/// Words that go on their way as a `&'static str` and are shown by [`Said::known`].
+#[macro_export]
+macro_rules! word {
+    ($text:literal) => {
+        $text
+    };
 }
 
 /// Reads a number that somebody typed, with a point or a comma.

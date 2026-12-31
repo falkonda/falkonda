@@ -141,3 +141,12 @@ fn a_said_can_stand_in_a_table() {
     const TABLE: [Said; 2] = [say!("One"), say!(r#"A "quoted" one"#)];
     assert_eq!(TABLE[1], "A \"quoted\" one");
 }
+
+#[test]
+fn a_text_becomes_a_sentence_in_every_language() {
+    let said = say!("there is no {net}", net = Name("USB_D+")).sentence();
+    assert_eq!(said.english(), "There is no USB_D+.");
+    assert_eq!(say!("Done.").sentence().english(), "Done.");
+    let zh = Language::read("zh-Hans", "name: 中文\n\nthere is no {net}\n= 没有{net}网络\n").0;
+    assert_eq!(said.shown(&zh), "没有USB_D+网络。");
+}

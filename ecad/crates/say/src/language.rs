@@ -383,3 +383,25 @@ pub(crate) fn join(key: &str, sense: &str) -> String {
     }
     line
 }
+
+/// Whether a text is nothing but numbers with a point and their units, as `0.25 mm` or `1.6 × 0.8 mm`. A version, `1.2.3`, is none.
+pub(crate) fn is_measure(text: &str) -> bool {
+    const UNITS: [&str; 34] = [
+        "mm", "mm²", "cm", "cm²", "m", "µm", "nm", "mil", "in", "V", "mV", "µV", "kV", "A", "mA", "µA", "W", "mW", "Ω", "mΩ", "kΩ", "MΩ", "°C",
+        "°", "%", "s", "ms", "µs", "ns", "ps", "MHz", "GHz", "kHz", "dB",
+    ];
+    let mut has_point = false;
+    let all = text.split_whitespace().all(|w| {
+        if UNITS.contains(&w) || matches!(w, "×" | "/" | "±" | "to" | "–") {
+            return true;
+        }
+        let digits = w.trim_start_matches(['-', '−', '+', '±', '<', '>', '~', '≈']).trim_end_matches(['%', '°', 'V', 'A', 'W', 'Ω']);
+        let mut parts = digits.split('.');
+        let is_number = |p: Option<&str>| p.is_some_and(|p| !p.is_empty() && p.bytes().all(|b| b.is_ascii_digit()));
+        let whole = is_number(parts.next());
+        let rest = parts.next();
+        has_point |= rest.is_some();
+        whole && (rest.is_none() || is_number(rest)) && parts.next().is_none()
+    });
+    all && has_point
+}

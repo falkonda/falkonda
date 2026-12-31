@@ -859,8 +859,8 @@ impl Ui {
     }
 
     /// A square button with an icon.
-    pub fn icon_button(&mut self, name: &str, area: Area, icon: Icon, on: bool) -> bool {
-        let id = id(name);
+    pub fn icon_button(&mut self, name: impl Say, area: Area, icon: Icon, on: bool) -> bool {
+        let id = id(name.english());
         let r = self.sense(id, area);
         let lit = self.glide(id, if r.held { 1.0 } else { r.hovered as u8 as f32 * 0.7 });
         self.fill(area, theme::SMALL_RADIUS, theme::PRESSED.fade(if on { 1.0 } else { lit }));
@@ -870,8 +870,8 @@ impl Ui {
     }
 
     /// A button with a word on it.
-    pub fn button(&mut self, name: &str, area: Area, label: impl Say, on: bool) -> bool {
-        let id = id(name);
+    pub fn button(&mut self, name: impl Say, area: Area, label: impl Say, on: bool) -> bool {
+        let id = id(name.english());
         let r = self.sense(id, area);
         let lit = self.glide(id, if r.held { 1.0 } else { r.hovered as u8 as f32 * 0.7 });
         let (back, color) = if on {
@@ -900,7 +900,7 @@ impl Ui {
     }
 
     /// A button beside the main one.
-    pub fn side_button(&mut self, name: &str, area: Area, label: impl Say) -> bool {
+    pub fn side_button(&mut self, name: impl Say, area: Area, label: impl Say) -> bool {
         self.frame(area, theme::SMALL_RADIUS, Color::CLEAR, theme::CONTROL);
         self.button(name, area, label, false)
     }
@@ -927,9 +927,9 @@ impl Ui {
     }
 
     /// A line with a box that can be ticked. Gives `true` if it was clicked.
-    pub fn check(&mut self, name: &str, area: Area, label: impl Say, on: bool) -> bool {
-        let r = self.sense(id(("check", name)), area);
-        let lit = self.glide(id(("check lit", name)), r.hovered as u8 as f32);
+    pub fn check(&mut self, name: impl Say, area: Area, label: impl Say, on: bool) -> bool {
+        let r = self.sense(id(("check", name.english())), area);
+        let lit = self.glide(id(("check lit", name.english())), r.hovered as u8 as f32);
         let square = Area::new(area.x, area.y + (area.h - 16.0) / 2.0, 16.0, 16.0);
         let edge = theme::CONTROL.mix(theme::TEXT, lit);
         let (back, edge) = if on { (theme::TEXT, theme::TEXT) } else { (theme::FIELD, edge) };

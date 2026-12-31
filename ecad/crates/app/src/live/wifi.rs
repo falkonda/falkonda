@@ -41,7 +41,7 @@ impl Live {
         }
         let row = Area::new(at.x, *y, at.w, theme::ROW).inset(14.0, 0.0);
         *y += theme::ROW + GAP;
-        self.mark(ui, "internet".into(), Area { w: 16.0, ..row });
+        self.mark(ui, "internet", Area { w: 16.0, ..row });
         if ui.check("wifi internet", row, "Let programs use the internet", self.wifi.has_internet) {
             self.wifi.has_internet ^= true;
             self.send(Order::Wifi(self.wifi.clone()));

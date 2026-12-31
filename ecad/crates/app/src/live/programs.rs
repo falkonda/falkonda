@@ -19,7 +19,7 @@ impl App {
     /// Takes a file with a program, plugs the board in if need be, and lets it run.
     pub(crate) fn take_program(&mut self, path: PathBuf) {
         if self.doc.is_none() {
-            return self.tell("Open the board first that this program is for.".into(), true);
+            return self.tell("Open the board first that this program is for.", true);
         }
         let live = &mut self.live;
         let part = live.asks.take();

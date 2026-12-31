@@ -1,6 +1,7 @@
 //! Swaps gates, lines of a buffer, resistors in one case and pins of an FPGA that do the same: shows what would
 //! make the tracks short, changes the schematic and the board, and writes the pins of an FPGA down.
 
+use ecad_say::{Said, say, word};
 use crate::app::{App, Command};
 use crate::document::Target;
 use crate::input::Key;
@@ -58,10 +59,10 @@ impl App {
         }
         let has = |pages: bool| self.halves().any(|d| d.is_schematic() == pages);
         if !has(true) || !has(false) {
-            return self.tell("This needs the board and its schematic side by side".to_owned(), false);
+            return self.tell(say!("This needs the board and its schematic side by side"), false);
         }
         if self.halves().any(|d| !d.is_schematic() && ecad_update::wait(&d.board)) {
-            let words = "Place the parts first. Where they are decides which swaps help";
+            let words = say!("Place the parts first. Where they are decides which swaps help");
             return self.tell(words.to_owned(), false);
         }
         self.palette = None;
@@ -128,19 +129,19 @@ impl App {
 
     /// Changes the schematic, and the board after it. Gives the names of the files for the program.
     fn swap(&mut self, plan: &Plan) -> Result<Vec<String>, String> {
-        let docs = || "The project was closed meanwhile".to_owned();
+        let docs = || say!("The project was closed meanwhile");
         let gone = self.halves().find(|d| !d.is_schematic()).map_or(Vec::new(), |d| plan.old_tracks(&d.board));
         let old = self.halves().find_map(|d| d.pages.as_ref()).ok_or_else(docs)?;
         let mut design = old.design.clone();
         let code = plan.code(&Nets::new(&design));
-        plan.apply(&mut design).map_err(|e| format!("The schematic was not changed: {e}"))?;
+        plan.apply(&mut design).map_err(|e| say!("The schematic was not changed: {e}"))?;
         let pages: Vec<usize> = (0..design.pages.len()).collect();
         let (board, schematic) = self.board_and_schematic().ok_or_else(docs)?;
         schematic.take_design(design, &pages);
         let folder = board.path.parent().map(|p| p.join(FOLDER));
         if !gone.is_empty() {
-            let done = board.change("Remove tracks to old pins", |e| e.delete(&gone).map(|()| None));
-            done.map_err(|e| format!("The old tracks could not be removed: {e}"))?;
+            let done = board.change(word!("Remove tracks to old pins"), |e| e.delete(&gone).map(|()| None));
+            done.map_err(|e| say!("The old tracks could not be removed: {e}"))?;
         }
         self.behind = true;
         self.after_change();
@@ -165,7 +166,7 @@ impl App {
         match swaps.looking.as_ref().map(Receiver::try_recv) {
             Some(Ok(found)) => (swaps.found, swaps.looking) = (Some(found), None),
             Some(Err(TryRecvError::Disconnected)) => {
-                return self.tell("The swaps could not be compared".to_owned(), true);
+                return self.tell(say!("The swaps could not be compared"), true);
             }
             _ => {}
         }
@@ -186,7 +187,7 @@ impl App {
         let head = text(theme::TITLE, theme::TEXT).semibold();
         let quiet = text(theme::BODY, theme::QUIET);
         self.ui.text(rest.cut_top(22.0), Side::Left, crate::app::Command::SwapGates.name(), head);
-        let words = "It makes no difference to the circuit, but tracks get short and cross less";
+        let words = say!("It makes no difference to the circuit, but tracks get short and cross less");
         self.ui.text(rest.cut_top(22.0), Side::Left, words, quiet);
         rest.cut_top(12.0);
         let mut foot = rest.cut_bottom(34.0);
@@ -201,7 +202,7 @@ impl App {
             Some(Ok(found)) => {
                 let mut place = rest.inset(12.0, 12.0);
                 if !found.plan.swaps.is_empty() {
-                    let ways = [("Now".to_owned(), false), ("Swapped".to_owned(), true)];
+                    let ways = [(say!("Now"), false), (say!("Swapped"), true)];
                     let mut row = place.cut_top(32.0);
                     if let Some(then) = self.ui.one_of("when", row.cut_left(200.0), &ways, swaps.then) {
                         swaps.then = then;
@@ -227,7 +228,7 @@ impl App {
                 self.ui.paragraph(side, why, 18.0, text(theme::BODY, theme::TEXT));
             }
             None => {
-                self.ui.text(rest, Side::Center, "Looking for swaps that help…", quiet);
+                self.ui.text(rest, Side::Center, say!("Looking for swaps that help…"), quiet);
             }
         }
         let mut again = press.is_some();
@@ -246,7 +247,7 @@ impl App {
             _ => 0,
         };
         if let Some(Ok(found)) = ready.as_ref().filter(|_| count > 0) {
-            let label = if count == 1 { "Swap".to_owned() } else { format!("Make these {count} swaps") };
+            let label = if count == 1 { say!("Swap") } else { say!("Make these {count} swaps") };
             if self.ui.main_button(&label, foot.cut_right(190.0)) || go {
                 match self.swap(&found.plan) {
                     Ok(written) => {
@@ -258,20 +259,20 @@ impl App {
                 }
             }
             foot.cut_right(8.0);
-            close |= self.ui.side_button("Cancel", foot.cut_right(90.0), "Cancel");
-            let words = "Changes the schematic and the board. Undo takes it back, in each of them";
+            close |= self.ui.side_button("Cancel", foot.cut_right(90.0), say!("Cancel"));
+            let words = say!("Changes the schematic and the board. Undo takes it back, in each of them");
             self.ui.text(foot, Side::Left, words, text(theme::SMALL, theme::QUIET));
         } else if swaps.changed && ready.is_some() {
-            close |= self.ui.main_button("Done", foot.cut_right(90.0)) || go;
+            close |= self.ui.main_button(say!("Done"), foot.cut_right(90.0)) || go;
             let words = match &swaps.written[..] {
-                [] => "Changed in the schematic and on the board. Lay the tracks next".to_owned(),
-                files => format!("Changed. The new pins are in {} in the folder “{FOLDER}”, for the program", files.join(", ")),
+                [] => say!("Changed in the schematic and on the board. Lay the tracks next"),
+                files => say!("Changed. The new pins are in {} in the folder “{FOLDER}”, for the program", files.join(", ")),
             };
             self.ui.text(foot, Side::Left, &words, text(theme::SMALL, theme::QUIET));
         } else {
-            close |= self.ui.side_button("Cancel", foot.cut_right(90.0), "Close");
+            close |= self.ui.side_button("Cancel", foot.cut_right(90.0), say!("Close"));
             if is_busy && swaps.found.is_some() {
-                self.ui.text(foot, Side::Left, "Looking again…", text(theme::SMALL, theme::QUIET));
+                self.ui.text(foot, Side::Left, say!("Looking again…"), text(theme::SMALL, theme::QUIET));
             }
         }
         if ready.is_some() {
@@ -287,17 +288,17 @@ impl App {
 }
 
 /// What it brings.
-fn sums(plan: &Plan) -> Vec<String> {
+fn sums(plan: &Plan) -> Vec<Said> {
     let say = |r: Reach| {
-        let crossings = if r.crossings == 1 { "1 crossing".to_owned() } else { format!("{} crossings", r.crossings) };
-        format!("{:.0} mm and {crossings}", r.length as f64 / 1e6)
+        let crossings = if r.crossings == 1 { say!("1 crossing") } else { say!("{} crossings", r.crossings) };
+        say!("{:.0} mm and {crossings}", r.length as f64 / 1e6)
     };
     let is_routed = plan.stays.iter().any(|s| s.1 == ROUTED);
     match (plan.swaps.len(), plan.groups.is_empty()) {
-        (0, _) if is_routed => vec!["Nothing to gain, as nets that have".to_owned(), "tracks stay where they are".to_owned()],
-        (0, true) => vec!["No two things here surely do the same".to_owned()],
-        (0, false) => vec!["Nothing to gain: all are in good places".to_owned()],
-        _ => vec!["In straight lines:".to_owned(), format!("{} instead of {}", say(plan.after), say(plan.before))],
+        (0, _) if is_routed => vec![say!("Nothing to gain, as nets that have"), say!("tracks stay where they are")],
+        (0, true) => vec![say!("No two things here surely do the same")],
+        (0, false) => vec![say!("Nothing to gain: all are in good places")],
+        _ => vec![say!("In straight lines:"), say!("{} instead of {}", say(plan.after), say(plan.before))],
     }
 }
 
@@ -305,12 +306,12 @@ fn sums(plan: &Plan) -> Vec<String> {
 fn chosen(ui: &mut Ui, side: &mut Area, swaps: &Swaps) -> Option<Press> {
     let mut press = None;
     if let Some(([a, b], on)) = &swaps.two
-        && ui.check("only two", side.cut_top(24.0), &format!("Only {a} with {b}, which you selected"), *on)
+        && ui.check("only two", side.cut_top(24.0), &say!("Only {a} with {b}, which you selected"), *on)
     {
         press = Some(Press::Two);
     }
     if let Some((part, pads, on)) = &swaps.several {
-        let label = format!("The {} pads you selected on {part} do the same", pads.len());
+        let label = say!("The {} pads you selected on {part} do the same", pads.len());
         if ui.check("do the same", side.cut_top(24.0), &label, *on) {
             press = Some(Press::Several);
         }
@@ -363,7 +364,7 @@ fn list(ui: &mut Ui, area: Area, plan: &Plan, wish: &Wish) -> Option<Press> {
         }
         if wish.routed_too || plan.stays.iter().any(|s| s.1 == ROUTED) {
             inside.cut_top(10.0);
-            let label = "Also nets with tracks, which are then laid again";
+            let label = say!("Also nets with tracks, which are then laid again");
             if ui.check("routed too", inside.cut_top(24.0), label, wish.routed_too) {
                 press = Some(Press::RoutedToo);
             }
