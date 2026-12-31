@@ -37,6 +37,12 @@ On falkonda main since 2026-12-25: `ecad-solid` (PR 19), `ecad-space` (PR 22), `
   light and shadow so weak that a colour can still be compared with the scale. The app uses it for "Power and heat"
   (`crates/app/src/dye.rs`); it draws new pictures only for a new report, another view or another supply.
 
+- What shines (from 2026-12-31, `render3d/src/shine.rs`): `Renderer::shine` takes lamps and the pictures of displays. The 32 brightest
+  lamps light up the board and the parts around them (`lamplight` in `shade.wgsl`), without shadows and never through the board; each has
+  a light around it that always looks at the eye. The app gives it what the running board shows (`crates/app/src/live/shine.rs`): a lamp
+  shines at the top of its part's model, a picture lies on the highest dark flat face that covers a quarter of the part, else on 84 % of
+  the part. The upper edge of a display is found as on the flat board (`edge_up` in `live/glass.rs`).
+
 ## Checks
 - 3D PDF: **the 3D picture was not opened in Adobe Acrobat or any other 3D reader yet; none runs in the cloud.** Page and still picture
   were read with poppler. The model is read back in `crates/u3d/tests/read.rs` by a reader of its own, written from the standard: every
@@ -46,6 +52,7 @@ On falkonda main since 2026-12-25: `ecad-solid` (PR 19), `ecad-space` (PR 22), `
 - STEP out: read with Open CASCADE itself (`pip install cadquery-ocp`, a tool for checking only): no invalid solid on a board with 31
   parts, the volume of a test board right to 0.001 mm³. Opened in no mechanical program by hand yet.
 - Mask: `cargo test --release -p ecad-render3d --test mask -- --nocapture` draws a board in seven colours and measures them.
+- Lamps and displays: `--test shine` measures that they shine where they are, light up what is beside them, and are not seen from behind.
 - Colours: `--test coat` measures that they lie at the right place from both sides and are within 22 of 255 of the wanted ones.
 - Positions: `kicad-cli pcb export glb --subst-models`, then `cargo run --release -p ecad-space --example against_kicad -- BOARD BOARD.glb ...`. 2,275 parts on 19 demo boards the same within 0.12 mm (2026-12-25). KiCad's export puts parts on the back about 0.09 mm lower than we do; accepted.
 - Bodies: `cargo run --release -p ecad-space --example bodies -- BOARD.kicad_pcb`, then `shot3d` of that board. Look at the leads from close by after each change.
