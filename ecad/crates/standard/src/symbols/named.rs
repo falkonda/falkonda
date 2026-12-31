@@ -1,0 +1,147 @@
+//! Parts with an order number: their symbol, footprint, data sheet, and what the sheet says in numbers.
+//!
+//! A table has three kinds of lines besides remarks:
+//!
+//! ```text
+//! % DESIGN = numbers, names, all or nothing | PINS | DRAWING, as in `device.txt`
+//! @ KIND DESIGN | WHAT | CASE | FOOTPRINT | FILTERS | DATA SHEET | figures of all below, as in `facts.txt`
+//! NAME figures of its own
+//! ```
+
+use super::figures::draw;
+use super::sign::Tell;
+use super::table::{File, Kind, legs, sign};
+use std::collections::HashMap;
+
+struct Design {
+    tell: Tell,
+    pins: &'static str,
+    drawing: &'static str,
+}
+
+/// The usual value of a figure, or else its limit.
+fn figure(all: &str, key: &str) -> Option<f64> {
+    let own = |word: &str| Some(word.split_once('=').filter(|w| w.0 == key)?.1.to_owned());
+    let value = all.split(' ').find_map(own)?;
+    let first = value.split([';', '@', '#']).next()?;
+    let values: Vec<Option<f64>> = first.split('~').map(|v| v.parse().ok()).collect();
+    match values[..] {
+        [one] => one,
+        [least, usual, most] => usual.or(most).or(least),
+        _ => None,
+    }
+}
+
+/// `100V` or `0.15A`.
+fn with(value: Option<f64>, unit: &str) -> String {
+    value.map(|v| format!("{v}{unit} ")).unwrap_or_default()
+}
+
+/// What to search for besides the name.
+fn keywords(kind: &str) -> &'static str {
+    match kind {
+        "diode" => "diode rectifier",
+        "schottky" => "diode Schottky",
+        "zener" => "diode Zener voltage reference",
+        "tvs" => "diode TVS transient suppressor ESD protection",
+        "tvs2" => "diode TVS transient suppressor ESD protection both ways bidirectional",
+        "diac" => "diode trigger both ways DIAC",
+        _ => panic!("no kind {kind}"),
+    }
+}
+
+/// What it is in one line, with its main figures first. The checks of a board read them here too.
+fn about(kind: &str, what: &str, case: &str, figures: &str) -> String {
+    let main = match kind {
+        "diode" | "schottky" => {
+            with(figure(figures, "vr"), "V") + &with(figure(figures, "if"), "A")
+        }
+        "zener" => with(figure(figures, "vz"), "V"),
+        "tvs" | "tvs2" => with(figure(figures, "vr"), "V"),
+        _ => String::new(),
+    };
+    let watts = match kind {
+        "zener" => with(figure(figures, "pmax").map(|w| (w * 1e3).round()), "mW"),
+        "tvs" | "tvs2" => with(figure(figures, "pulse"), "W"),
+        _ => String::new(),
+    };
+    let text = format!("{main}{watts}{what}, {case}");
+    let mut letters = text.chars();
+    letters.next().map_or(String::new(), |c| c.to_uppercase().chain(letters).collect())
+}
+
+/// All parts of a table.
+pub(crate) fn read(table: &'static str) -> Vec<File> {
+    let mut designs: HashMap<&str, Design> = HashMap::new();
+    let mut head: Option<[&'static str; 8]> = None;
+    let mut out = Vec::new();
+    let by_kind = |kind: &str| match kind {
+        "schottky" => "@schottky",
+        "zener" | "tvs" => "@zener",
+        "tvs2" => "@tvs",
+        "diac" => "@diac",
+        _ => "@diode",
+    };
+    for line in table.lines().filter(|l| !l.starts_with('#') && !l.is_empty()) {
+        let cells = |text: &'static str| text.split('|').map(str::trim).collect::<Vec<_>>();
+        if let Some(design) = line.strip_prefix("% ") {
+            let (name, rest) = design.split_once(" = ").expect("a design has a name");
+            let cells = cells(rest);
+            let tell = match cells[0] {
+                "all" => Tell::All,
+                "names" => Tell::Names,
+                "numbers" => Tell::Numbers,
+                "nothing" => Tell::Nothing,
+                _ => panic!("{line:?} says not what its pins say"),
+            };
+            designs.insert(name.trim(), Design { tell, pins: cells[1], drawing: cells[2] });
+            continue;
+        }
+        if let Some(rest) = line.strip_prefix("@ ") {
+            let cells = cells(rest);
+            let (kind, design) = cells[0].split_once(' ').expect("a kind and a design");
+            let [_, what, case, footprint, filters, sheet, figures] = cells[..] else {
+                panic!("{line:?} has {} cells", cells.len());
+            };
+            head = Some([kind, design, what, case, footprint, filters, sheet, figures]);
+            continue;
+        }
+        let [kind, design, what, case, footprint, filters, sheet, shared] =
+            head.expect("a line with @ stands first");
+        let (name, own) = line.split_once(' ').unwrap_or((line, ""));
+        // Its own figures count before those of all.
+        let key = |word: &str| word.split('=').next().unwrap_or("").to_owned();
+        let is_own = |word: &str| own.split(' ').any(|o| key(o) == key(word));
+        let words = shared.split(' ').filter(|w| !w.is_empty() && !is_own(w));
+        let figures =
+            words.chain(own.split(' ').filter(|w| !w.is_empty())).collect::<Vec<_>>().join(" ");
+        let design = &designs[design];
+        let mut units = design.drawing.split(" / ").zip(design.pins.split(" / "));
+        let mut one =
+            || units.next().map(|(d, p)| (draw(&d.replace('$', by_kind(kind)), false), legs(p)));
+        let (shape, pins) = one().expect("splitting gives one at least");
+        let others = std::iter::from_fn(one).collect();
+        let kind = Kind {
+            tell: design.tell,
+            footprint: footprint.to_owned(),
+            sheet,
+            figures: match figures.is_empty() {
+                true => String::new(),
+                false => format!("way={kind} {figures}"),
+            },
+            ..Kind::new("D", about(kind, what, case, &figures), keywords(kind), filters)
+        };
+        out.push(sign(name.to_owned(), kind, shape, pins, others));
+    }
+    out
+}
+
+#[test]
+fn finds_figures() {
+    let all = "vr=-~-~50#2 vf=-~0.93~1.1@1;-~-~1@0.1#2 if=1#1";
+    assert_eq!(
+        [figure(all, "vr"), figure(all, "vf"), figure(all, "if")],
+        [Some(50.0), Some(0.93), Some(1.0)]
+    );
+    assert_eq!(about("diode", "rectifier diode", "DO-41", all), "50V 1A rectifier diode, DO-41");
+}

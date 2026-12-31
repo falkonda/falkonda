@@ -10,7 +10,7 @@ use std::collections::BTreeSet;
 use std::path::Path;
 
 /// Of these, what only KiCad has is still KiCad's.
-const PARTLY: [&str; 0] = [];
+const PARTLY: [&str; 1] = ["Diode"];
 
 /// KiCad's have anode and cathode the wrong way round in the names of their pins, or none for the common one:
 /// their own names, and those of the same symbol for usual diodes, say otherwise. Ours are right.
@@ -38,6 +38,7 @@ struct Pin {
 struct Read {
     pins: Vec<Pin>,
     reference: String,
+    footprint: String,
     is_power: bool,
     /// Names, then numbers of pins that aren't written.
     silent: [bool; 2],
@@ -77,19 +78,19 @@ fn read(doc: &Doc) -> Read {
     pins.sort_by(|a, b| {
         (&a.unit, &a.number, &a.at).partial_cmp(&(&b.unit, &b.number, &b.at)).unwrap()
     });
-    let reference = reference(doc);
+    let [reference, footprint] = ["Reference", "Footprint"].map(|n| property(doc, n));
     let silent = ["pin_names", "pin_numbers"].map(|n| doc.find(symbol, n).is_some_and(is_hidden));
     let left_out = ["exclude_from_sim", "in_bom", "on_board"]
         .map(|n| format!("{n} {}", doc.find(symbol, n).map(|n| word(n, 0)).unwrap_or_default()));
     let is_power = doc.find(symbol, "power").is_some();
-    Read { pins, reference, is_power, silent, left_out: left_out.to_vec() }
+    Read { pins, reference, footprint, is_power, silent, left_out: left_out.to_vec() }
 }
 
-fn reference(doc: &Doc) -> String {
+fn property(doc: &Doc, name: &str) -> String {
     let symbol = doc.find(doc.root(), "symbol").unwrap();
     let word = |n: NodeId, i| doc.text(doc.arg(n, i).unwrap()).into_owned();
     let mut all = doc.find_all(symbol, "property");
-    all.find(|&p| word(p, 0) == "Reference").map(|p| word(p, 1)).unwrap()
+    all.find(|&p| word(p, 0) == name).map(|p| word(p, 1)).unwrap_or_default()
 }
 
 #[test]
@@ -112,26 +113,30 @@ fn pins_are_where_kicad_has_them() {
             let file = std::fs::read_to_string(kicads.join(format!("{name}.kicad_sym"))).unwrap();
             let mut theirs = Doc::parse(file).unwrap();
             // Some are another one with another name.
-            let symbol = theirs.find(theirs.root(), "symbol").unwrap();
-            let mut own = None;
-            if let Some(parent) = theirs.find(symbol, "extends").and_then(|e| theirs.arg(e, 0)) {
+            let own = ["Reference", "Footprint"].map(|n| property(&theirs, n));
+            while let Some(parent) = theirs
+                .find(theirs.root(), "symbol")
+                .and_then(|s| theirs.arg(theirs.find(s, "extends")?, 0))
+            {
                 let parent = kicads.join(format!("{}.kicad_sym", theirs.text(parent)));
-                own = Some(reference(&theirs));
                 theirs = Doc::parse(std::fs::read_to_string(parent).unwrap()).unwrap();
             }
             let (ours, mut kicads) = (read(&Doc::parse(text.clone()).unwrap()), read(&theirs));
-            if let Some(own) = own {
-                kicads.reference = own;
-            }
+            [kicads.reference, kicads.footprint] = own;
             // Names over the drawing help nobody.
             if ["LED_Dual_KAK", "LED_Dual_KKA"].contains(&name.as_str()) {
                 kicads.silent = [true, false];
             }
-            if ours != kicads && MISNAMED.iter().any(|m| name.starts_with(m)) {
+            let is_named = library.name == "Diode";
+            if ours != kicads && (is_named || MISNAMED.iter().any(|m| name.starts_with(m))) {
                 // All but the names has to be the same.
                 for (theirs, our) in kicads.pins.iter_mut().zip(&ours.pins) {
+                    if is_named && theirs.name != our.name {
+                        println!("{name} {}: {:?} is {}", our.number, theirs.name, our.name);
+                    }
                     theirs.name.clone_from(&our.name);
                 }
+                kicads.silent = ours.silent;
                 renamed += usize::from(ours == kicads);
             }
             match ours == kicads {

@@ -37,8 +37,9 @@ fn power(
         is_power: true,
         texts: [None, Some(((0.0, value), ""))],
         is_drawn: false,
-        footprint: "",
+        footprint: String::new(),
         sheet: "",
+        figures: String::new(),
         others: Vec::new(),
         shape,
         legs: vec![Leg {

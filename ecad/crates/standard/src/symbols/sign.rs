@@ -174,8 +174,10 @@ pub(crate) struct Sign {
     /// Where the reference and the value stand. `None` hides it.
     pub texts: [Option<(Point, &'static str)>; 2],
     /// The footprint it goes with, as `Library:Name`, and its data sheet.
-    pub footprint: &'static str,
+    pub footprint: String,
     pub sheet: &'static str,
+    /// What the sheet says in numbers. The simulation and the checks read it.
+    pub figures: String,
     /// Only copper: nobody buys it.
     pub is_drawn: bool,
     pub shape: Shape,
@@ -204,14 +206,15 @@ impl Sign {
         let fields = [
             ("Reference", self.reference, reference),
             ("Value", &self.name, value),
-            ("Footprint", self.footprint, None),
+            ("Footprint", &self.footprint, None),
             ("Datasheet", self.sheet, None),
             ("Description", &self.about, None),
+            ("Figures", &self.figures, None),
             ("ki_keywords", self.keywords, None),
             ("ki_fp_filters", self.filters, None),
         ];
         for (field, text, place) in fields {
-            if field == "ki_fp_filters" && text.is_empty() {
+            if ["ki_fp_filters", "Figures"].contains(&field) && text.is_empty() {
                 continue;
             }
             let ((x, y), justify) = place.unwrap_or(((0.0, 0.0), "hidden"));

@@ -1,9 +1,10 @@
-//! Symbols that need no data sheet. Pins have the same numbers, kinds and places as those of KiCad with the
+//! Symbols. Pins have the same numbers, kinds and places as those of KiCad with the
 //! same name, or the wires of a schematic would end beside them. What is drawn between them is our own.
 
 mod device;
 mod figures;
 mod generic;
+mod named;
 mod power;
 mod sign;
 mod switch;
@@ -41,6 +42,11 @@ pub fn symbols() -> Vec<Symbols> {
             name: "Device",
             description: "Resistors, capacitors, coils, diodes, transistors and other parts without a maker",
             symbols: device::all(),
+        },
+        Symbols {
+            name: "Diode",
+            description: "Diodes by their order numbers, with what their data sheets say",
+            symbols: named::read(include_str!("diode.txt")),
         },
         Symbols {
             name: "Jumper",

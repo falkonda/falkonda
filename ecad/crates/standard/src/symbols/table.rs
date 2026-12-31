@@ -16,8 +16,10 @@ pub(crate) struct Kind {
     pub about: String,
     pub keywords: &'static str,
     pub filters: &'static str,
-    pub footprint: &'static str,
+    pub footprint: String,
     pub sheet: &'static str,
+    /// What the sheet says in numbers, as in `facts.txt` of `ecad-library`.
+    pub figures: String,
     pub is_drawn: bool,
 }
 
@@ -34,8 +36,9 @@ impl Kind {
             about,
             keywords,
             filters,
-            footprint: "",
+            footprint: String::new(),
             sheet: "",
+            figures: String::new(),
             is_drawn: false,
         }
     }
@@ -78,17 +81,22 @@ pub(crate) fn legs(words: &str) -> Legs {
 /// The part with its texts beside it if wires come from above and below, else above and below it.
 pub(crate) fn sign(
     name: String,
-    kind: Kind,
+    mut kind: Kind,
     shape: Shape,
     legs: Legs,
     others: Vec<(Shape, Legs)>,
 ) -> File {
+    if kind.filters == "R?Array?SIP*" {
+        let pins = legs.len() + others.iter().map(|o| o.1.len()).sum::<usize>();
+        kind.footprint = format!("Resistor_THT:R_Array_SIP{pins}");
+    }
     let (low, high) = shape.bounds();
     let from = |turn: u32| legs.iter().filter(move |l| l.turn == turn && !l.is_hidden);
     // Beside the drawing, unless a pin with its number is in the way there.
-    let is_free = |l: &Leg| l.is_hidden || l.turn != 180 || l.at.1.abs() < 1.27 || l.at.1.abs() > 3.81;
-    let is_tall = from(270).next().is_some()
-        && legs.iter().all(|l| l.at.0 <= high.0 + 2.54 && is_free(l));
+    let is_free =
+        |l: &Leg| l.is_hidden || l.turn != 180 || l.at.1.abs() < 1.27 || l.at.1.abs() > 3.81;
+    let is_tall =
+        from(270).next().is_some() && legs.iter().all(|l| l.at.0 <= high.0 + 2.54 && is_free(l));
     let texts = if is_tall {
         let x = high.0 + 1.27;
         // Over and under a wire that comes from the right.
@@ -115,6 +123,7 @@ pub(crate) fn sign(
         is_drawn: kind.is_drawn,
         footprint: kind.footprint,
         sheet: kind.sheet,
+        figures: kind.figures,
         shape,
         legs,
         others,
@@ -147,7 +156,7 @@ pub(crate) fn read(table: &'static str) -> Vec<File> {
             }
             let kind = Kind {
                 tell,
-                footprint: rest.first().copied().unwrap_or_default(),
+                footprint: rest.first().copied().unwrap_or_default().to_owned(),
                 sheet: rest.get(1).copied().unwrap_or_default(),
                 is_drawn,
                 ..Kind::new(

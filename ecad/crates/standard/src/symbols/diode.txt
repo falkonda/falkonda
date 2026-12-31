@@ -1,0 +1,165 @@
+# Diodes with order numbers. How this is written stands in named.rs; `$` is the drawing of the kind.
+# The figures: vr the highest voltage backwards that may repeat, if the highest average current, ifsm one surge,
+# vf the voltage forwards at a current, ir the current backwards at a voltage (v), cj the capacitance at a voltage,
+# trr the time to stop, rja and tj the heat, vz and zz what a Zener diode holds and resists, vbr where it starts,
+# vc the most it lets through at a current, pulse the watts of one surge of 10/1000 µs, pmax the watts for long.
+
+% KA = nothing | 1=K@-3.81,0r2.54 2=A@3.81,0l2.54 | $ 0,0
+% BOTH = nothing | 1=A1@-3.81,0r2.54 2=A2@3.81,0l2.54 | $ 0,0
+% ANK = nothing | 1=A@3.81,0l2.54 2=NC@0,0l2.54no_connecthidden 3=K@-3.81,0r2.54 | $ 0,0
+% ANK1 = nothing | 1=A@3.81,0l2.54 2=NC@1.27,0l2.54no_connecthidden 3=K@-3.81,0r2.54 | $ 0,0
+% ANK2 = nothing | 1=A@3.81,0l2.54 2=NC@-1.27,0r2.54no_connecthidden 3=K@-3.81,0r2.54 | $ 0,0
+% ANK3 = nothing | 1=A@3.81,0l2.54 2=NC@1.27,1.27d2.54no_connecthidden 3=K@-3.81,0r2.54 | $ 0,0
+% ANK4 = numbers | 1=A@3.81,0l2.54 2=NC@0,0u2.54no_connecthidden 3=K@-3.81,0r2.54 | $ 0,0
+% AAK = nothing | 1=A@3.81,0l2.54 2=A@3.81,0l2.54hidden 3=K@-3.81,0r2.54 | $ 0,0
+% AAC = nothing | 1=A2@3.81,0l2.54 2=A2@3.81,0l2.54hidden 3=A1@-3.81,0r2.54 | $ 0,0
+% KAN = nothing | 1=K@-3.81,0r2.54 2=A@3.81,0l2.54 3=NC@0,0u2.54no_connecthidden | $ 0,0
+% NKA = nothing | 1=NC@0,0u2.54no_connecthidden 2=K@-3.81,0r2.54 3=A@3.81,0l2.54 | $ 0,0
+% HDSOP = nothing | 1=NC@1.27,-1.27l2.54no_connecthidden 2=NC@1.27,1.27l2.54no_connecthidden 3=A@3.81,0l2.54 4=A@3.81,0l2.54hidden 5=A@3.81,0l2.54hidden 6=K@-3.81,0r2.54 7=K@-3.81,0r2.54hidden 8=K@-3.81,0r2.54hidden 9=K@-3.81,0r2.54hidden 10=K@-3.81,0r2.54hidden | $ 0,0
+
+# Several in one case. Their pins say which diode they belong to, for the simulation: K1A2 is the cathode of the
+# first and the anode of the second one, and a letter without a number belongs to all.
+% ANODES = numbers | 1=K1@-7.62,0r3.81 2=K2@7.62,0l3.81 3=A@0,-5.08u5.08 | $ -2.54,0; $ 2.54,0 m; l -3.81,0 3.81,0; O 0,0
+% CATHODES = numbers | 1=A1@-7.62,0r3.81 2=A2@7.62,0l3.81 3=K@0,-5.08u5.08 | $ -2.54,0 m; $ 2.54,0; l -3.81,0 3.81,0; O 0,0
+% CHAIN = numbers | 1=A1@-7.62,0r3.81 2=K2@7.62,0l3.81 3=K1A2@0,-5.08u5.08 | $ -2.54,0 m; $ 2.54,0 m; l -3.81,0 3.81,0; O 0,0
+% CHAIN2 = numbers | 1=A1@-7.62,2.54r3.81 2=K2@7.62,2.54l3.81 3=K1A2@0,-2.54u5.08 | $ -2.54,2.54 m; $ 2.54,2.54 m; l -3.81,2.54 3.81,2.54; O 0,2.54
+% CATHODES2 = numbers | 1=A1@-7.62,0r3.81 2=A2@7.62,0l3.81 3=K@0,-5.08u2.54 | $ -2.54,0 m; $ 2.54,0; l -3.81,0 3.81,0; l 0,-2.54 0,0; O 0,0
+% ANODES2 = numbers | 1=K1@-2.54,5.08d2.54 2=K2@2.54,5.08d2.54 3=A@0,-5.08u2.54 | $ -2.54,0 -90; $ 2.54,0 -90; l -2.54,2.54 -2.54,-2.54 2.54,-2.54 2.54,2.54; O 0,-2.54
+% CATHODES4 = nothing | 1=A1@-5.08,2.54r2.54 2=K@5.08,0l2.54 3=A2@-5.08,-2.54r2.54 | $ 0,2.54 m; $ 0,-2.54 m; l -2.54,2.54 2.54,2.54 2.54,-2.54 -2.54,-2.54; O 2.54,0
+% ANODES4 = numbers | 1=K1@-7.62,0r3.81 2=NC@0,0d2.54no_connecthidden 3=K2@7.62,0l3.81 4=A@0,-5.08u5.08 | $ -2.54,0; $ 2.54,0 m; l -3.81,0 3.81,0; O 0,0
+% CATHODES5 = numbers | 1=A1@-7.62,0r3.81 2=NC@0,0d2.54no_connecthidden 3=A2@7.62,0l3.81 4=K@0,-5.08u5.08 | $ -2.54,0 m; $ 2.54,0; l -3.81,0 3.81,0; O 0,0
+% CHAIN4 = numbers | 1=A1@-7.62,0r3.81 2=NC@0,0d2.54no_connecthidden 3=K2@7.62,0l3.81 4=K1A2@0,-5.08u5.08 | $ -2.54,0 m; $ 2.54,0 m; l -3.81,0 3.81,0; O 0,0
+% BOTH3 = numbers | 1=A1@-8.89,0r2.54 2=A2@8.89,0l2.54 3=common@0,-3.81u2.54input | $ -3.81,0; $ 3.81,0; l -6.35,0 6.35,0; l 0,0 0,-1.27; O 0,0
+
+@ diode KA | rectifier diode | DO-41 | Diode_THT:D_DO-41_SOD81_P10.16mm_Horizontal | D*DO?41* | http://www.vishay.com/docs/88503/1n4001.pdf | sheet=Vishay_88503_2020 if=-~-~1 ifsm=-~-~30 vf=-~-~1.1@1#2 cj=-~1.5e-11~-@v=4#2 rja=-~50~- tj=-~-~150
+1N4001 vr=-~-~50 ir=-~-~5e-6@v=50#2
+1N4002 vr=-~-~100 ir=-~-~5e-6@v=100#2
+1N4003 vr=-~-~200 ir=-~-~5e-6@v=200#2
+1N4004 vr=-~-~400 ir=-~-~5e-6@v=400#2
+1N4005 vr=-~-~600 ir=-~-~5e-6@v=600#2
+1N4006 vr=-~-~800 ir=-~-~5e-6@v=800#2
+1N4007 vr=-~-~1000 ir=-~-~5e-6@v=1000#2
+@ diode KA | rectifier diode | DO-201AD | Diode_THT:D_DO-201AD_P15.24mm_Horizontal | D*DO?201AD* | http://www.vishay.com/docs/88516/1n5400.pdf | sheet=Vishay_88516_2025 if=-~-~3 ifsm=-~-~200 vf=-~-~1.2@3#2 cj=-~3e-11~-@v=4#2 rja=-~20~- tj=-~-~150
+1N5400 vr=-~-~50 ir=-~-~5e-6@v=50#2
+1N5401 vr=-~-~100 ir=-~-~5e-6@v=100#2
+1N5402 vr=-~-~200 ir=-~-~5e-6@v=200#2
+1N5403 vr=-~-~300 ir=-~-~5e-6@v=300#2
+1N5404 vr=-~-~400 ir=-~-~5e-6@v=400#2
+1N5405 vr=-~-~500 ir=-~-~5e-6@v=500#2
+1N5406 vr=-~-~600 ir=-~-~5e-6@v=600#2
+1N5407 vr=-~-~800 ir=-~-~5e-6@v=800#2
+1N5408 vr=-~-~1000 ir=-~-~5e-6@v=1000#2
+@ diode KA | very fast rectifier diode | DO-201AD | Diode_THT:D_DO-201AD_P15.24mm_Horizontal | D*DO?201AD* | http://www.vishay.com/docs/88756/uf5400.pdf | sheet=Vishay_88756_2022 if=-~-~3 ifsm=-~-~150 vf=-~-~1@3#2 cj=-~4.5e-11~-@v=4#2 trr=-~-~5e-8#2 rja=-~20~- tj=-~-~150
+UF5400 vr=-~-~50 ir=-~-~1e-5@v=50#2
+UF5401 vr=-~-~100 ir=-~-~1e-5@v=100#2
+UF5402 vr=-~-~200 ir=-~-~1e-5@v=200#2
+UF5403 vr=-~-~300 ir=-~-~1e-5@v=300#2
+UF5404 vr=-~-~400 ir=-~-~1e-5@v=400#2
+UF5405 vr=-~-~500 ir=-~-~1e-5@v=500#2 vf=-~-~1.7@3#2 cj=-~3.6e-11~-@v=4#2 trr=-~-~7.5e-8#2
+UF5406 vr=-~-~600 ir=-~-~1e-5@v=600#2 vf=-~-~1.7@3#2 cj=-~3.6e-11~-@v=4#2 trr=-~-~7.5e-8#2
+UF5407 vr=-~-~800 ir=-~-~1e-5@v=800#2 vf=-~-~1.7@3#2 cj=-~3.6e-11~-@v=4#2 trr=-~-~7.5e-8#2
+UF5408 vr=-~-~1000 ir=-~-~1e-5@v=1000#2 vf=-~-~1.7@3#2 cj=-~3.6e-11~-@v=4#2 trr=-~-~7.5e-8#2
+@ diode KA | fast rectifier diode | DO-41 | Diode_THT:D_DO-41_SOD81_P10.16mm_Horizontal | D*DO?41* | https://www.vishay.com/docs/88508/1n4933.pdf | sheet=Vishay_88508_2020 if=-~-~1 ifsm=-~-~30 vf=-~-~1.2@1#1 cj=-~1.2e-11~-@v=4#1 trr=-~-~2e-7#1 rja=-~55~- tj=-~-~150
+1N4933 vr=-~-~50 ir=-~-~5e-6@v=50#1
+1N4934 vr=-~-~100 ir=-~-~5e-6@v=100#1
+1N4935 vr=-~-~200 ir=-~-~5e-6@v=200#1
+1N4936 vr=-~-~400 ir=-~-~5e-6@v=400#1
+1N4937 vr=-~-~600 ir=-~-~5e-6@v=600#1
+@ diode KA | fast rectifier diode | DO-41 | Diode_THT:D_DO-41_SOD81_P10.16mm_Horizontal | D*DO?41* | https://www.vishay.com/docs/88536/ba157.pdf | sheet=Vishay_88536_2020 if=-~-~1 ifsm=-~-~20 vf=-~-~1.3@1#1 cj=-~1.2e-11~-@v=4#1 tj=-~-~125
+BA157 vr=-~-~400 ir=-~-~5e-6@v=400#1 trr=-~-~1.5e-7#1
+BA158 vr=-~-~600 ir=-~-~5e-6@v=600#1 trr=-~-~2.5e-7#1
+BA159 vr=-~-~1000 ir=-~-~5e-6@v=1000#1 trr=-~-~5e-7#1
+@ diode KA | very fast rectifier diode | SMP | Diode_SMD:D_SMP_DO-220AA | *D?SMP* | https://www.vishay.com/docs/89016/esh2pb.pdf | sheet=Vishay_89016_2022 if=-~-~2 ifsm=-~-~50 vf=-~0.9~0.98@2#2 cj=-~2.5e-11~-@v=4#2 trr=-~-~2.5e-8#2 rja=-~80~- tj=-~-~175
+ESH2PB vr=-~-~100 ir=-~2e-7~1e-6@v=100#2
+ESH2PC vr=-~-~150 ir=-~2e-7~1e-6@v=150#2
+ESH2PD vr=-~-~200 ir=-~2e-7~1e-6@v=200#2
+@ schottky KA | Schottky diode | DO-41 | Diode_THT:D_DO-41_SOD81_P10.16mm_Horizontal | D*DO?41* | http://www.vishay.com/docs/88525/1n5817.pdf | sheet=Vishay_88525_2020 if=-~-~1 ifsm=-~-~25 cj=-~1.1e-10~-@v=4#1 rja=-~50~- tj=-~-~125
+1N5817 vr=-~-~20 vf=-~-~0.45@1;-~-~0.75@3.1#1 ir=-~-~1e-3@v=20#1 cj=-~1.25e-10~-@v=4#1
+1N5818 vr=-~-~30 vf=-~-~0.55@1;-~-~0.875@3.1#1 ir=-~-~1e-3@v=30#1
+1N5819 vr=-~-~40 vf=-~-~0.6@1;-~-~0.9@3.1#1 ir=-~-~1e-3@v=40#1
+@ schottky KA | Schottky diode | DO-201AD | Diode_THT:D_DO-201AD_P15.24mm_Horizontal | D*DO?201AD* | http://www.vishay.com/docs/88526/1n5820.pdf | sheet=Vishay_88526_2019 if=-~-~3 ifsm=-~-~80 rja=-~40~- tj=-~-~125
+1N5820 vr=-~-~20 vf=-~-~0.475@3;-~-~0.85@9.4#1 ir=-~-~2e-3@v=20#1
+1N5821 vr=-~-~30 vf=-~-~0.5@3;-~-~0.9@9.4#1 ir=-~-~2e-3@v=30#1
+1N5822 vr=-~-~40 vf=-~-~0.525@3;-~-~0.95@9.4#1 ir=-~-~2e-3@v=40#1
+@ schottky KA | Schottky diode | DO-201AD | Diode_THT:D_DO-201AD_P15.24mm_Horizontal | D*DO?201AD* | https://www.vishay.com/docs/88722/sb5h90.pdf | sheet=Vishay_88722_2014 if=-~-~5 ifsm=-~-~200 vf=-~-~0.8@5#2 rja=-~-~25 tj=-~-~175
+SB5H90 vr=-~-~90 ir=-~-~2e-4@v=90#2
+SB5H100 vr=-~-~100 ir=-~-~2e-4@v=100#2
+@ schottky KA | Schottky diode | SMA | Diode_SMD:D_SMA | D*SMA* | https://www.vishay.com/docs/88746/ss12.pdf | sheet=Vishay_88746_2020 if=-~-~1 ifsm=-~-~40 vf=-~-~0.5@1#2 rja=-~88~- tj=-~-~150
+SS12 vr=-~-~20 ir=-~-~2e-4@v=20#2
+SS13 vr=-~-~30 ir=-~-~2e-4@v=30#2
+SS14 vr=-~-~40 ir=-~-~2e-4@v=40#2
+SS15 vr=-~-~50 vf=-~-~0.75@1#2 ir=-~-~2e-4@v=50#2
+SS16 vr=-~-~60 vf=-~-~0.75@1#2 ir=-~-~2e-4@v=60#2
+@ schottky KA | Schottky diode | SMA | Diode_SMD:D_SMA | D*SMA* | https://www.vishay.com/docs/88748/ss22.pdf | sheet=Vishay_88748_2020 if=-~-~2 ifsm=-~-~75 vf=-~-~0.5@2#2 rja=-~75~- tj=-~-~150
+SS22 vr=-~-~20 ir=-~-~4e-4@v=20#2
+SS23 vr=-~-~30 ir=-~-~4e-4@v=30#2
+SS24 vr=-~-~40 ir=-~-~4e-4@v=40#2
+SS25 vr=-~-~50 vf=-~-~0.7@2#2 ir=-~-~4e-4@v=50#2
+SS26 vr=-~-~60 vf=-~-~0.7@2#2 ir=-~-~4e-4@v=60#2
+@ schottky KA | Schottky diode | SMA | Diode_SMD:D_SMA | D*SMA* | https://www.vishay.com/docs/88751/ss32.pdf | sheet=Vishay_88751_2020 if=-~-~3 ifsm=-~-~100 vf=-~-~0.5@3#2 rja=-~55~- tj=-~-~150
+SS32 vr=-~-~20 ir=-~-~5e-4@v=20#2
+SS33 vr=-~-~30 ir=-~-~5e-4@v=30#2
+SS34 vr=-~-~40 ir=-~-~5e-4@v=40#2
+SS35 vr=-~-~50 vf=-~-~0.75@3#2 ir=-~-~5e-4@v=50#2
+SS36 vr=-~-~60 vf=-~-~0.75@3#2 ir=-~-~5e-4@v=60#2
+@ schottky KA | Schottky diode | SMA | Diode_SMD:D_SMA | D*SMA* | http://www.vishay.com/docs/88946/b120.pdf | sheet=Vishay_88946_2021 if=-~-~1 ifsm=-~-~30 vf=-~-~0.52@1#1 rja=-~95~- tj=-~-~125
+B120-E3 vr=-~-~20 ir=-~-~2e-4@v=20#1
+B130-E3 vr=-~-~30 ir=-~-~2e-4@v=30#1
+B140-E3 vr=-~-~40 ir=-~-~2e-4@v=40#1
+B150-E3 vr=-~-~50 vf=-~-~0.75@1#1 ir=-~-~2e-4@v=50#1 tj=-~-~150
+B160-E3 vr=-~-~60 vf=-~-~0.75@1#1 ir=-~-~2e-4@v=60#1 tj=-~-~150
+
+% SERIES = numbers | 1=A1@-7.62,0r2.54 2=K2@7.62,0l2.54 3=K1A2@0,-5.08u2.54 | $ -2.54,0 m; $ 2.54,0 m; l -5.08,0 5.08,0; l 0,-2.54 0,0; O 0,0
+% SERIES2 = numbers | 1=A1@-7.62,0r2.54 2=K2@7.62,0l2.54 6=K1A2@0,-5.08u2.54 / 3=K3A4@0,-5.08u2.54 4=A3@-7.62,0r2.54 5=K4@7.62,0l2.54 | $ -2.54,0 m; $ 2.54,0 m; l -5.08,0 5.08,0; l 0,-2.54 0,0; O 0,0 / $ -2.54,0 m; $ 2.54,0 m; l -5.08,0 5.08,0; l 0,-2.54 0,0; O 0,0
+% CATHODES2X2 = numbers | 1=A1@-7.62,0r3.81 2=A2@7.62,0l3.81 6=K1K2@0,-5.08u2.54 / 3=K3K4@0,-5.08u2.54 4=A3@-7.62,0r3.81 5=A4@7.62,0l3.81 | $ -2.54,0 m; $ 2.54,0; l -3.81,0 3.81,0; l 0,-2.54 0,0; O 0,0 / $ -2.54,0 m; $ 2.54,0; l -3.81,0 3.81,0; l 0,-2.54 0,0; O 0,0
+% THREE = numbers | 1=A1@3.81,0l2.54 6=K1@-3.81,0r2.54 / 2=A2@3.81,0l2.54 5=K2@-3.81,0r2.54 / 3=A3@3.81,0l2.54 4=K3@-3.81,0r2.54 | $ 0,0 / $ 0,0 / $ 0,0
+
+@ diode KA | switching diode | DO-35 | Diode_THT:D_DO-35_SOD27_P7.62mm_Horizontal | D*DO?35* | https://assets.nexperia.com/documents/data-sheet/1N4148_1N4448.pdf | sheet=NXP_1N4148_2004 vr=-~-~100 if=-~-~0.2 ifsm=-~-~4 ir=-~-~2.5e-8@v=20#3 cj=-~-~4e-12@v=0#3 trr=-~-~4e-9#3 rja=-~350~- tj=-~-~200
+1N4148 vf=-~-~1@0.01#3
+1N4448 vf=-~0.62~0.72@0.005;-~-~1@0.1#3
+@ diode KA | switching diode | DO-35 | Diode_THT:D_DO-35_SOD27_P7.62mm_Horizontal | D*DO?35* | http://www.vishay.com/docs/85622/1n914.pdf | sheet=Vishay_85622_2024 vr=-~-~100 if=-~-~0.3 ifsm=-~-~4 vf=-~-~1@0.01#2 ir=-~-~2.5e-8@v=20;-~-~5e-6@v=75#2 cj=-~-~4e-12@v=0#2 trr=-~-~4e-9#2 rja=-~300~- tj=-~-~175
+1N914
+@ diode KA | switching diode | DO-35 | Diode_THT:D_DO-35_SOD27_P7.62mm_Horizontal | D*DO?35* | http://www.vishay.com/docs/85543/bav17.pdf | sheet=Vishay_85543_2025 if=-~-~0.25 ifsm=-~-~1 vf=-~-~1@0.1#2 cj=-~-~1.5e-12@v=0#2 trr=-~-~5e-8#2 rja=-~300~- tj=-~-~175
+BAV17 vr=-~-~25 ir=-~-~1e-7@v=20#2
+BAV18 vr=-~-~60 ir=-~-~1e-7@v=50#2
+BAV19 vr=-~-~120 ir=-~-~1e-7@v=100#2
+BAV20 vr=-~-~200 ir=-~-~1e-7@v=150#2
+BAV21 vr=-~-~250 ir=-~-~1e-7@v=200#2
+@ diode KA | switching diode | MiniMELF | Diode_SMD:D_MiniMELF | D*MiniMELF* | http://www.vishay.com/docs/85557/ll4148.pdf | sheet=Vishay_85557_2024 vr=-~-~100 if=-~-~0.3 ifsm=-~-~2 ir=-~-~2.5e-8@v=20;-~-~5e-6@v=75#2 cj=-~-~4e-12@v=0#2 trr=-~-~4e-9#2 rja=-~300~- tj=-~-~175
+LL4148 vf=-~0.86~1@0.05#2
+LL4448 vf=-~0.62~0.72@0.005;-~0.93~1@0.1#2
+@ diode ANK2 | switching diode | SOT-323 | Package_TO_SOT_SMD:SOT-323_SC-70 | SOT?323* | https://assets.nexperia.com/documents/data-sheet/BAS16_SER.pdf | sheet=Nexperia_BAS16_SER_2014 vr=-~-~100 ifsm=-~-~4 vf=-~-~0.715@0.001;-~-~0.855@0.01;-~-~1@0.05;-~-~1.25@0.15#7 ir=-~-~3e-8@v=25;-~-~5e-7@v=80#7 cj=-~-~1.5e-12@v=0#7 trr=-~-~4e-9#7 tj=-~-~150
+BAS16W if=-~-~0.175 rja=-~625~-
+@ diode KA | switching diode | SOD-323 | Diode_SMD:D_SOD-323 | D*SOD?323* | https://assets.nexperia.com/documents/data-sheet/BAS16_SER.pdf | sheet=Nexperia_BAS16_SER_2014 vr=-~-~100 ifsm=-~-~4 vf=-~-~0.715@0.001;-~-~0.855@0.01;-~-~1@0.05;-~-~1.25@0.15#7 ir=-~-~3e-8@v=25;-~-~5e-7@v=80#7 cj=-~-~1.5e-12@v=0#7 trr=-~-~4e-9#7 tj=-~-~150
+BAS316 if=-~-~0.25
+@ diode KA | switching diode | SOD-523 | Diode_SMD:D_SOD-523 | D*SOD?523* | https://assets.nexperia.com/documents/data-sheet/BAS16_SER.pdf | sheet=Nexperia_BAS16_SER_2014 vr=-~-~100 ifsm=-~-~4 vf=-~-~0.715@0.001;-~-~0.855@0.01;-~-~1@0.05;-~-~1.25@0.15#7 ir=-~-~3e-8@v=25;-~-~5e-7@v=80#7 cj=-~-~1e-12@v=0#7 trr=-~-~4e-9#7 tj=-~-~150
+BAS516 if=-~-~0.25
+@ diode THREE | three switching diodes | SOT-363 | Package_TO_SOT_SMD:SOT-363_SC-70-6 | *SOT?363* | https://assets.nexperia.com/documents/data-sheet/BAS16_SER.pdf | sheet=Nexperia_BAS16_SER_2014 vr=-~-~100 ifsm=-~-~4 vf=-~-~0.715@0.001;-~-~0.855@0.01;-~-~1@0.05;-~-~1.25@0.15#7 ir=-~-~3e-8@v=25;-~-~5e-7@v=80#7 cj=-~-~1.5e-12@v=0#7 trr=-~-~4e-9#7 tj=-~-~150
+BAS16VY if=-~-~0.2
+@ diode CATHODES2 | two switching diodes with one cathode | SOT-23 | Package_TO_SOT_SMD:SOT-23 | SOT?23* | https://assets.nexperia.com/documents/data-sheet/BAV70_SER.pdf | sheet=Nexperia_BAV70_SER_2015 vr=-~-~100 ifsm=-~-~4 vf=-~-~0.715@0.001;-~-~0.855@0.01;-~-~1@0.05;-~-~1.25@0.15#6 ir=-~-~3e-8@v=25;-~-~5e-7@v=80#6 cj=-~-~1.5e-12@v=0#6 trr=-~-~4e-9#6 tj=-~-~150
+BAV70 if=-~-~0.215 rja=-~500~-
+@ diode CATHODES2 | two switching diodes with one cathode | SOT-883 | Package_TO_SOT_SMD:SOT-883 | SOT?883* | https://assets.nexperia.com/documents/data-sheet/BAV70_SER.pdf | sheet=Nexperia_BAV70_SER_2015 vr=-~-~100 ifsm=-~-~4 vf=-~-~0.715@0.001;-~-~0.855@0.01;-~-~1@0.05;-~-~1.25@0.15#6 ir=-~-~3e-8@v=25;-~-~5e-7@v=80#6 cj=-~-~1.5e-12@v=0#6 trr=-~-~4e-9#6 tj=-~-~150
+BAV70M if=-~-~0.15 rja=-~500~-
+@ diode CATHODES2 | two switching diodes with one cathode | SOT-416 | Package_TO_SOT_SMD:SOT-416 | SOT?416* | https://assets.nexperia.com/documents/data-sheet/BAV70_SER.pdf | sheet=Nexperia_BAV70_SER_2015 vr=-~-~100 ifsm=-~-~4 vf=-~-~0.715@0.001;-~-~0.855@0.01;-~-~1@0.05;-~-~1.25@0.15#6 ir=-~-~3e-8@v=25;-~-~5e-7@v=80#6 cj=-~-~1.5e-12@v=0#6 trr=-~-~4e-9#6 tj=-~-~150
+BAV70T if=-~-~0.15
+@ diode CATHODES2 | two switching diodes with one cathode | SOT-323 | Package_TO_SOT_SMD:SOT-323_SC-70 | SOT?323* | https://assets.nexperia.com/documents/data-sheet/BAV70_SER.pdf | sheet=Nexperia_BAV70_SER_2015 vr=-~-~100 ifsm=-~-~4 vf=-~-~0.715@0.001;-~-~0.855@0.01;-~-~1@0.05;-~-~1.25@0.15#6 ir=-~-~3e-8@v=25;-~-~5e-7@v=80#6 cj=-~-~1.5e-12@v=0#6 trr=-~-~4e-9#6 tj=-~-~150
+BAV70W if=-~-~0.175 rja=-~625~-
+@ diode CATHODES2X2 | four switching diodes, two with one cathode each | SOT-363 | Package_TO_SOT_SMD:SOT-363_SC-70-6 | SOT?363* | https://assets.nexperia.com/documents/data-sheet/BAV70_SER.pdf | sheet=Nexperia_BAV70_SER_2015 vr=-~-~100 ifsm=-~-~4 vf=-~-~0.715@0.001;-~-~0.855@0.01;-~-~1@0.05;-~-~1.25@0.15#6 ir=-~-~3e-8@v=25;-~-~5e-7@v=80#6 cj=-~-~1.5e-12@v=0#6 trr=-~-~4e-9#6 tj=-~-~150
+BAV70S if=-~-~0.25
+@ diode SERIES | two switching diodes behind each other | SOT-23 | Package_TO_SOT_SMD:SOT-23 | SOT?23* | https://assets.nexperia.com/documents/data-sheet/BAV99_SER.pdf | sheet=Nexperia_BAV99_SER_2010 vr=-~-~100 ifsm=-~-~4 vf=-~-~0.715@0.001;-~-~0.855@0.01;-~-~1@0.05;-~-~1.25@0.15#5 ir=-~-~3e-8@v=25;-~-~5e-7@v=80#5 cj=-~-~1.5e-12@v=0#5 trr=-~-~4e-9#5 tj=-~-~150
+BAV99 if=-~-~0.215 rja=-~500~-
+@ diode SERIES2 | four switching diodes, two behind each other each | SOT-363 | Package_TO_SOT_SMD:SOT-363_SC-70-6 | SOT?363* | https://assets.nexperia.com/documents/data-sheet/BAV99_SER.pdf | sheet=Nexperia_BAV99_SER_2010 vr=-~-~100 ifsm=-~-~4 vf=-~-~0.715@0.001;-~-~0.855@0.01;-~-~1@0.05;-~-~1.25@0.15#5 ir=-~-~3e-8@v=25;-~-~5e-7@v=80#5 cj=-~-~1.5e-12@v=0#5 trr=-~-~4e-9#5 tj=-~-~150
+BAV99S if=-~-~0.2
+@ schottky KA | small Schottky diode | DO-35 | Diode_THT:D_DO-35_SOD27_P7.62mm_Horizontal | D*DO?35* | http://www.vishay.com/docs/85660/bat42.pdf | sheet=Vishay_85660_2025 vr=-~-~30 if=-~-~0.2 ifsm=-~-~4 ir=-~-~5e-7@v=25#2 cj=-~-~7e-12@v=1#2 trr=-~-~5e-9#2 rja=-~300~- tj=-~-~125
+BAT42 vf=-~-~0.4@0.01;-~-~0.65@0.05;-~-~1@0.2#2
+BAT43 vf=-~0.26~0.33@0.002;-~-~0.45@0.015;-~-~1@0.2#2
+@ schottky ANK4 | small Schottky diode | SOT-323 | Package_TO_SOT_SMD:SOT-323_SC-70 | SOT?323* | https://assets.nexperia.com/documents/data-sheet/BAT54W_SER.pdf | sheet=Nexperia_BAT54W_SER_2012 vr=-~-~30 if=-~-~0.2 ifsm=-~-~0.6 vf=-~-~0.24@0.0001;-~-~0.32@0.001;-~-~0.4@0.01;-~-~0.5@0.03;-~-~0.8@0.1#5 ir=-~-~2e-6@v=25#5 cj=-~-~1e-11@v=1#5 trr=-~-~5e-9#5 rja=-~625~- tj=-~-~150
+BAT54W
+@ schottky ANODES | two small Schottky diodes with one anode | SOT-323 | Package_TO_SOT_SMD:SOT-323_SC-70 | SOT?323* | https://assets.nexperia.com/documents/data-sheet/BAT54W_SER.pdf | sheet=Nexperia_BAT54W_SER_2012 vr=-~-~30 if=-~-~0.2 ifsm=-~-~0.6 vf=-~-~0.24@0.0001;-~-~0.32@0.001;-~-~0.4@0.01;-~-~0.5@0.03;-~-~0.8@0.1#5 ir=-~-~2e-6@v=25#5 cj=-~-~1e-11@v=1#5 trr=-~-~5e-9#5 rja=-~625~- tj=-~-~150
+BAT54AW
+@ schottky CATHODES | two small Schottky diodes with one cathode | SOT-323 | Package_TO_SOT_SMD:SOT-323_SC-70 | SOT?323* | https://assets.nexperia.com/documents/data-sheet/BAT54W_SER.pdf | sheet=Nexperia_BAT54W_SER_2012 vr=-~-~30 if=-~-~0.2 ifsm=-~-~0.6 vf=-~-~0.24@0.0001;-~-~0.32@0.001;-~-~0.4@0.01;-~-~0.5@0.03;-~-~0.8@0.1#5 ir=-~-~2e-6@v=25#5 cj=-~-~1e-11@v=1#5 trr=-~-~5e-9#5 rja=-~625~- tj=-~-~150
+BAT54CW
+@ schottky CHAIN | two small Schottky diodes behind each other | SOT-323 | Package_TO_SOT_SMD:SOT-323_SC-70 | SOT?323* | https://assets.nexperia.com/documents/data-sheet/BAT54W_SER.pdf | sheet=Nexperia_BAT54W_SER_2012 vr=-~-~30 if=-~-~0.2 ifsm=-~-~0.6 vf=-~-~0.24@0.0001;-~-~0.32@0.001;-~-~0.4@0.01;-~-~0.5@0.03;-~-~0.8@0.1#5 ir=-~-~2e-6@v=25#5 cj=-~-~1e-11@v=1#5 trr=-~-~5e-9#5 rja=-~625~- tj=-~-~150
+BAT54SW
+@ schottky KA | small Schottky diode | SOD-323F | Diode_SMD:D_SOD-323F | D*SOD?323F* | https://assets.nexperia.com/documents/data-sheet/BAT54J.pdf | sheet=Nexperia_BAT54J_2022 vr=-~-~30 if=-~-~0.2 ifsm=-~-~0.6 vf=-~-~0.24@0.0001;-~-~0.32@0.001;-~-~0.4@0.01;-~-~0.5@0.03;-~-~0.8@0.1#3 ir=-~-~2e-6@v=25#3 cj=-~-~1e-11@v=1#3 rja=-~230~- tj=-~-~150
+BAT54J

@@ -62,7 +62,11 @@ fn coded(out: &mut Vec<File>) {
             drawing.push_str(&format!("; T {text} 6.35,{y} 1.27"));
         }
         let kind = Kind {
-            footprint: if is_gray { "Button_Switch_SMD:Nidec_Copal_SH-7040B" } else { "" },
+            footprint: if is_gray {
+                "Button_Switch_SMD:Nidec_Copal_SH-7040B".to_owned()
+            } else {
+                String::new()
+            },
             sheet: REAL,
             ..Kind::new(
                 "SW",
