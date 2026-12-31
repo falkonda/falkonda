@@ -21,6 +21,8 @@ check and KiCad all go by them.
 2. Under **Net classes**, press **New net class** and give it a name.
 3. Type its sizes. What is grey is as for all nets.
 4. Under **Add nets**, type more names, such as `USB_*`.
+5. Pick a *Colour*, if you like: wires of the schematic and lines of missing connections have it. Comes with the
+   version after 0.8.0.
 
 ## Take the limits of a factory
 
