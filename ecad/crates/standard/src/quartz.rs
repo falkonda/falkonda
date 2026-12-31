@@ -3,7 +3,6 @@
 use crate::draw::{BY_HAND, Page, ROOM, mm};
 use std::fmt::Write;
 
-/// How much longer pads for soldering by hand are.
 struct Crystal {
     /// Of the name, with the size of the body at its end.
     name: &'static str,
