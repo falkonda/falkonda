@@ -1907,6 +1907,7 @@ dependencies = [
  "ecad-shape",
  "ecad-space",
  "ecad-stackup",
+ "rayon",
  "serde",
  "serde_json",
 ]

@@ -17,6 +17,7 @@ ecad-scene.workspace = true
 ecad-shape.workspace = true
 ecad-space.workspace = true
 ecad-stackup.workspace = true
+rayon.workspace = true
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 
