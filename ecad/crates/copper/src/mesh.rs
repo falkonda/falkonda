@@ -281,6 +281,11 @@ impl Mesh {
         self.step / f64::from(MM)
     }
 
+    /// Where the first of the smallest squares begins, and their side, in nanometres.
+    pub fn grid(&self) -> ((f64, f64), f64) {
+        (self.corner, self.step)
+    }
+
     /// The square at a point.
     pub fn at(&self, p: Pt) -> Option<u32> {
         let x = (f64::from(p.x) - self.corner.0) / self.step;
