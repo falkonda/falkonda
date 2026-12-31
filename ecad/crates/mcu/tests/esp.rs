@@ -33,6 +33,8 @@ const C6: Kind =
     Kind { name: "ESP32-C6", program: include_bytes!("c6.elf"), hears: 17, button: 9, wires: [3, 4], wave: 15, lamp: 8, channel: 2, steps: 0.01, reference: 1.1 };
 const H2: Kind =
     Kind { name: "ESP32-H2", program: include_bytes!("h2.elf"), hears: 23, button: 9, wires: [3, 4], wave: 13, lamp: 8, channel: 1, steps: 0.08, reference: 1.1 };
+const S2: Kind =
+    Kind { name: "ESP32-S2", program: include_bytes!("s2.elf"), hears: 44, button: 9, wires: [3, 4], wave: 15, lamp: 21, channel: 1, steps: 0.01, reference: 1.1 };
 const S3: Kind =
     Kind { name: "ESP32-S3", program: include_bytes!("s3.elf"), hears: 44, button: 9, wires: [3, 4], wave: 15, lamp: 48, channel: 1, steps: 0.01, reference: 1.1 };
 
@@ -148,6 +150,9 @@ fn works(kind: Kind) {
         if t.kind.name == FIRST.name {
             // It says the number itself, so this is the line of Espressif for its converter.
             got = got * 1100.0 * 196602.0 / 4095.0 / 65536.0 + 142.0;
+        } else if t.kind.name == S2.name {
+            // Here too: a line through what the factory measured at two voltages.
+            got = 250.0 + (got - 701.0) * 1750.0 / (6209.0 - 701.0);
         }
         assert!((got - 1e3 * volts).abs() < 12.0, "{got} at {volts} V");
     }
@@ -206,12 +211,14 @@ fn the_first_one_does_its_work() {
     works(FIRST);
 }
 
-/// It alone has pins that give any voltage.
+/// These two have pins that give any voltage.
 #[test]
-fn the_first_one_gives_a_voltage() {
-    let mut t = Table::ready(FIRST);
-    assert_eq!(t.ask("v"), "given");
-    assert_eq!(t.core.pin(25), ecad_mcu::Pin::Part(100));
+fn two_of_them_give_a_voltage() {
+    for (kind, pin) in [(FIRST, 25), (S2, 17)] {
+        let mut t = Table::ready(kind);
+        assert_eq!(t.ask("v"), "given");
+        assert_eq!(t.core.pin(pin), Pin::Part(100));
+    }
 }
 
 #[test]
@@ -247,6 +254,16 @@ fn the_h2_does_its_work() {
 #[test]
 fn the_h2_sleeps_and_wakes() {
     sleeps(H2);
+}
+
+#[test]
+fn the_s2_does_its_work() {
+    works(S2);
+}
+
+#[test]
+fn the_s2_sleeps_and_wakes() {
+    sleeps(S2);
 }
 
 #[test]
