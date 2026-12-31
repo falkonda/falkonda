@@ -191,7 +191,7 @@ pub(crate) fn all() -> Vec<(String, String)> {
         let file = |&leads: &u32| case.ways.iter().map(move |way| case.file(leads, way));
         case.leads.iter().flat_map(file).collect::<Vec<_>>()
     };
-    CASES.iter().flat_map(one).collect()
+    CASES.iter().flat_map(one).chain(STAGGERED.iter().map(Staggered::file)).collect()
 }
 
 impl Case {
@@ -310,6 +310,163 @@ impl Case {
         }
         // KiCad has these two lying only without a body.
         if is_up || self.name == "TO-220" {
+            let _ = write!(
+                text,
+                "(model \"${{KICAD10_3DMODEL_DIR}}/Package_TO_SOT_THT.3dshapes/{name}.step\" \
+                 (offset (xyz 0 0 0)) (scale (xyz 1 1 1)) (rotate (xyz 0 0 0)))"
+            );
+        }
+        page.add(&text);
+        (name, page.write())
+    }
+}
+
+/// Many leads in two rows, every other one bent further.
+struct Staggered {
+    case: &'static str,
+    leads: u32,
+    /// From lead to lead in one row, and between the rows, as the name has them.
+    pitch: &'static str,
+    rows: &'static str,
+    /// Whether the even leads are those nearer to the front.
+    is_even: bool,
+    /// From the front row to the body.
+    to_body: &'static str,
+    is_up: bool,
+    hole: f64,
+    /// The body: how wide, how thick, how high, and from its lower end to the hole for the screw.
+    size: [f64; 4],
+    source: &'static str,
+}
+
+/// Linear Technology T5 and T7: leads up to 0.965 and 0.914 by 0.584 mm, 1.13 and 1.09 mm from corner to
+/// corner, too much for KiCad's holes of 1.1 mm.
+const T5: [f64; 4] = [10.54, 4.57, 15.75, 0.0];
+/// STMicroelectronics Multiwatt15: leads up to 0.75 by 0.55 mm. The screw is 20.57 mm in front of the first row and
+/// 5.84 mm of that are leads.
+const MULTIWATT: [f64; 4] = [20.2, 5.0, 17.75, 14.7];
+
+const STAGGERED: [Staggered; 9] = [
+    Staggered::up("TO-220", 5, ["3.4", "3.7", "3.8"], false, 1.3, T5, "Linear Technology T5"),
+    Staggered::up("TO-220", 5, ["3.4", "3.7", "3.8"], true, 1.3, T5, "Linear Technology T5"),
+    Staggered::up("TO-220", 7, ["2.54", "3.7", "3.8"], false, 1.2, T5, "Linear Technology T7"),
+    Staggered::up("TO-220", 7, ["2.54", "3.7", "3.8"], true, 1.2, T5, "Linear Technology T7"),
+    Staggered::up("TO-220", 7, ["2.54", "5.08", "3.08"], false, 1.2, T5, "Linear Technology T7"),
+    Staggered::up("TO-220", 15, ["2.54", "5.08", "4.58"], false, 1.05, MULTIWATT, "Multiwatt15 V"),
+    Staggered::up("TO-220", 15, ["2.54", "5.08", "4.58"], true, 1.05, MULTIWATT, "Multiwatt15 V"),
+    Staggered {
+        is_up: false,
+        ..Staggered::up(
+            "TO-220",
+            15,
+            ["2.54", "2.54", "5.84"],
+            false,
+            1.05,
+            MULTIWATT,
+            "Multiwatt15 H",
+        )
+    },
+    Staggered {
+        is_up: false,
+        ..Staggered::up(
+            "TO-220",
+            15,
+            ["2.54", "2.54", "5.84"],
+            true,
+            1.05,
+            MULTIWATT,
+            "Multiwatt15 H",
+        )
+    },
+];
+
+impl Staggered {
+    const fn up(
+        case: &'static str,
+        leads: u32,
+        [pitch, rows, to_body]: [&'static str; 3],
+        is_even: bool,
+        hole: f64,
+        size: [f64; 4],
+        source: &'static str,
+    ) -> Self {
+        Self { case, leads, pitch, rows, is_even, to_body, is_up: true, hole, size, source }
+    }
+
+    fn file(&self) -> (String, String) {
+        let Self { case, leads, pitch, rows, to_body, source, .. } = self;
+        let which = if self.is_even { "Even" } else { "Odd" };
+        let way = if self.is_up { "Vertical" } else { "TabDown" };
+        let name = format!("{case}-{leads}_P{pitch}x{rows}mm_Stagger{which}_Lead{to_body}mm_{way}");
+        let stands = if self.is_up { "upright" } else { "lying with the tab down" };
+        let about = format!(
+            "{case}, {leads} leads in two rows {rows} mm apart, {pitch} mm from lead to lead, {stands}, {source}"
+        );
+        let [step, apart, gap] =
+            [pitch, rows, to_body].map(|n| n.parse::<f64>().expect("a number in a name"));
+        // The odd leads are at 0, the others in front of them or behind.
+        let other = if self.is_even { apart } else { -apart };
+        let at: Vec<(f64, f64)> = (0..*leads)
+            .map(|i| (f64::from(i) * step / 2.0, if i % 2 == 1 { other } else { 0.0 }))
+            .collect();
+        let middle = f64::from(leads - 1) * step / 4.0;
+        let [wide, thick, high, screw] = self.size;
+        let near = other.max(0.0) - gap;
+        let far = near - if self.is_up { thick } else { high };
+        let (left, right) = (middle - wide / 2.0, middle + wide / 2.0);
+        const PAD: f64 = 1.8;
+        let (top, bottom) = (far - ROOM, other.max(0.0) + PAD / 2.0 + ROOM);
+        let mut page = Page::part(&name, &about, "transistor tab", middle, [top, bottom]);
+        let (a, b) = (left - ROOM, right + ROOM);
+        page.shape(&[(a, top), (b, top), (b, bottom), (a, bottom)], 0.05, "F.CrtYd");
+        page.shape(&[(left, far), (right, far), (right, near), (left, near)], 0.1, "F.Fab");
+        for &(x, y) in at.iter().filter(|p| p.1 > near) {
+            page.line((x, near), (x, y), 0.1, "F.Fab");
+        }
+        let (a, b) = (left - 0.11, right + 0.11);
+        let (up, down) = (far - 0.11, near + 0.11);
+        page.line((a, up), (b, up), 0.12, "F.SilkS");
+        page.line((a, up), (a, down), 0.12, "F.SilkS");
+        page.line((b, up), (b, down), 0.12, "F.SilkS");
+        // The front is open where pads are.
+        let mut start = a;
+        for &(x, y) in &at {
+            let away = PAD / 2.0 + 0.26;
+            if (y - down).abs() >= away {
+                continue;
+            }
+            if x - away > start + 0.2 {
+                page.line((start, down), (x - away, down), 0.12, "F.SilkS");
+            }
+            start = x + away;
+        }
+        page.line((start, down), (b, down), 0.12, "F.SilkS");
+        let mut text = String::new();
+        if !self.is_up {
+            let _ = write!(
+                text,
+                "(pad \"\" np_thru_hole circle (at {} {}) (size 3.5 3.5) (drill 3.5) \
+                 (layers \"*.Cu\" \"*.Mask\"))",
+                mm(middle),
+                mm(near - screw)
+            );
+        }
+        for (i, (x, y)) in at.iter().enumerate() {
+            let shape =
+                if i == 0 { ("roundrect", " (roundrect_rratio 0.1)") } else { ("circle", "") };
+            let _ = write!(
+                text,
+                "(pad \"{}\" thru_hole {} (at {} {}) (size {PAD} {PAD}) (drill {}) \
+                 (layers \"*.Cu\" \"*.Mask\") (remove_unused_layers no){})",
+                i + 1,
+                shape.0,
+                mm(*x),
+                mm(*y),
+                mm(self.hole),
+                shape.1
+            );
+        }
+        if self.is_up && *leads == 5 {
             let _ = write!(
                 text,
                 "(model \"${{KICAD10_3DMODEL_DIR}}/Package_TO_SOT_THT.3dshapes/{name}.step\" \
