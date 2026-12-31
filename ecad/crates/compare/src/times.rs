@@ -167,11 +167,28 @@ fn read(folder: &Path, under: &str, all: &mut BTreeMap<String, u64>) -> Result<(
             read(&e.path(), &format!("{name}/"), all)?;
         } else {
             let mut h = DefaultHasher::new();
-            fs::read(e.path())?.hash(&mut h);
+            let bytes = fs::read(e.path())?;
+            // What a command says about its own time is not a result.
+            if e.path().extension().is_some_and(|e| e == "err") { timeless(&bytes).hash(&mut h) } else { bytes.hash(&mut h) }
             all.insert(name, h.finish());
         }
     }
     Ok(())
+}
+
+/// A text without its times, such as "6.6s" or "12 ms".
+fn timeless(text: &[u8]) -> String {
+    let text = String::from_utf8_lossy(text);
+    let is_unit = |w: &str| matches!(w.trim_matches(|c: char| !c.is_alphanumeric()), "s" | "ms" | "seconds");
+    let mut words: Vec<&str> = text.split([' ', '\n']).collect();
+    for i in 0..words.len() {
+        let is_number = words[i].starts_with(|c: char| c.is_ascii_digit());
+        let unit = words[i].trim_start_matches(|c: char| c.is_ascii_digit() || c == '.');
+        if is_number && (is_unit(unit) || unit.is_empty() && words.get(i + 1).is_some_and(|w| is_unit(w))) {
+            words[i] = "";
+        }
+    }
+    words.join(" ")
 }
 
 /// Seconds that all programs which this one has started and seen end have worked. Linux only, else 0.
