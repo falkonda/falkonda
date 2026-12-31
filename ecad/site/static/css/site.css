@@ -162,7 +162,7 @@ p.soon { width: fit-content; border: 1px solid var(--line); border-radius: 15px;
 span.soon { white-space: nowrap; margin-left: 4px; }
 .prose code { font: 400 .86em/1.5 Mono, monospace; background: var(--raised); border-radius: 5px; padding: .15em .4em; overflow-wrap: anywhere; }
 .prose pre { margin: 0; background: var(--raised) !important; border-radius: 10px; padding: 18px 20px; overflow-x: auto; }
-.prose pre code { background: none; padding: 0; font-size: 14px; line-height: 1.65; overflow-wrap: normal; }
+.prose pre code { background: none; padding: 0; font-size: 13px; line-height: 1.65; overflow-wrap: normal; }
 .code { position: relative; }
 .copy { position: absolute; top: 8px; right: 8px; min-height: 32px; padding: 0 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--soft); font: 400 13px Plex, sans-serif; cursor: pointer; }
 .copy:hover { color: var(--text); }
@@ -246,6 +246,8 @@ span.soon { white-space: nowrap; margin-left: 4px; }
 .large img { display: block; max-width: 96vw; max-height: 94vh; width: auto; height: auto; border-radius: 10px; }
 .large::backdrop { background: #0b0b0be0; }
 @media (max-width: 760px) {
+  .prose td code { overflow-wrap: break-word; }
+  .prose pre code[data-lang="sh"] { white-space: pre-wrap; overflow-wrap: anywhere; }
   .prose > .cards { grid-template-columns: 1fr; gap: 16px; }
   .cards a { display: grid; grid-template-columns: 128px 1fr; gap: 14px; align-items: center; }
   .cards span { padding: 0; }

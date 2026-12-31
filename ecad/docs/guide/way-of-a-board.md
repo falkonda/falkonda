@@ -80,7 +80,7 @@ A mistake that you find here costs nothing. One that you find on the finished bo
 ![The files for the board house are made](../pictures/factory-files.webp)
 
 1. Press `Ctrl M`, then **Make the files**.
-2. Upload the file that ends in `-gerber.zip` at a board house.
+2. Upload the file that ends in `gerber.zip` at a board house.
 3. When the board is there, `Shift F10` tells you where to measure first.
 
 → [Files for the factory](make.md), [Several boards on one sheet](panels.md)

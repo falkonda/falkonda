@@ -57,7 +57,7 @@ them too. The limits were read on the day that stands below the list, and factor
 
 ## 4. Order it
 
-1. Open the website of a board house and upload the file that ends in `-gerber.zip`.
+1. Open the website of a board house and upload the file that ends in `gerber.zip`.
 2. Look at its preview: is the outline right, are all holes there, is the print readable?
 3. Compare the size and the number of layers with what Falkonda shows on the right when nothing is selected.
 4. Leave the rest as it is offered for a first board: 1.6 mm thick, any colour. If your layers show another thickness, choose that one.
