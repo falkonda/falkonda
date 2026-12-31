@@ -5,6 +5,7 @@ use crate::esp::{Pad, first_channel, numbered, pad_of};
 use crate::pico::{self, is_pico};
 use crate::{
     Arm, ArmKept, Avr, Esp, EspKept, EspKind, EspModel, Firmware, Frame, Message, Model, Pico, PicoKept, Pin, Place, Stm32, Stop, Tones,
+    Worn,
 };
 use std::sync::Arc;
 
@@ -518,6 +519,12 @@ impl Core {
     /// Cycles per second. The program can change it.
     pub fn hz(&self) -> f64 {
         each!(self, a => a.hz())
+    }
+
+    /// How often the program has erased or written the places of the memory that stays: that of an AVR which is
+    /// made for it, or the flash of the others.
+    pub fn worn(&self) -> &Worn {
+        each!(self, a => a.worn())
     }
 
     /// The charge that it has taken since its first start, in ampere seconds, and its current now.

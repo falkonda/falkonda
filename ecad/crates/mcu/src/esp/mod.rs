@@ -243,6 +243,11 @@ impl Esp {
         (self.parts.changed + self.parts.rest.slept) as f64 / self.speed()
     }
 
+    /// How often the program has erased places of its flash.
+    pub fn worn(&self) -> &crate::Worn {
+        &self.parts.flash.worn
+    }
+
     pub fn hz(&self) -> f64 {
         self.speed() / f64::from(self.cores.step())
     }
