@@ -60,6 +60,8 @@ pub struct Page {
     /// The programs that ran, and when they were written.
     ran: Vec<(PathBuf, Option<SystemTime>)>,
     work: Option<Work>,
+    /// Something has changed, and other work has to end first.
+    is_waiting: bool,
     /// Which battery feeds it, and what it is if it is no part of the board.
     from: Option<String>,
     said: Option<String>,
@@ -91,7 +93,7 @@ impl Page {
     }
 
     pub fn is_busy(&self) -> bool {
-        self.work.is_some()
+        self.work.is_some() || self.is_waiting
     }
 
     pub(crate) fn is_typing(&self) -> bool {
@@ -145,7 +147,7 @@ impl App {
         self.battery.open = !self.battery.open;
         if self.battery.open {
             self.close_beside(Command::Battery);
-        } else if self.battery.work.take().is_some() {
+        } else if self.battery.work.take().is_some() | std::mem::take(&mut self.battery.is_waiting) {
             // Whoever opens it again wants to have it.
             self.battery.given = None;
         }
@@ -206,7 +208,8 @@ impl App {
             }
             return;
         }
-        if self.moving.is_some() || self.copper_is_coming() || self.auto.is_busy() {
+        self.battery.is_waiting = self.moving.is_some() || self.copper_is_coming() || self.auto.is_busy();
+        if self.battery.is_waiting {
             return;
         }
         let design = self.drawing();
