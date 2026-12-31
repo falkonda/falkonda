@@ -146,3 +146,48 @@ fn a_schematic_takes_in_a_newer_symbol() {
     let news = look(&design);
     assert!(news[0].care[0].starts_with("pin 2 is at another place") && !news[0].is_easy());
 }
+
+#[test]
+fn what_the_board_says_about_a_part_stays() {
+    let room = Room::new("newer-stays");
+    let (mut anna, mut ben) = start(&room);
+    let text = read(anna.folder(), SOT).replacen("(attr smd)", "(attr smd) (fp_text user \"Top\" (at 0 4 0) (layer \"F.SilkS\"))", 1);
+    write(anna.folder(), SOT, &text);
+    sync(&mut anna);
+    sync(&mut ben);
+    let of_ben = libraries(&room, "Ben");
+    let mut board = board(&of_ben);
+    let nodes: Vec<_> = board.footprints.iter().map(|f| f.node).collect();
+    board
+        .edit("Own", |e| {
+            for (i, &n) in nodes.iter().enumerate() {
+                e.set_field(n, "Reference", &format!("U{i}"))?;
+                e.set_field(n, "LCSC", "C1234")?;
+                e.set_field(n, "Datasheet", "https://example.com/own.pdf")?;
+            }
+            Ok(())
+        })
+        .unwrap();
+    let text = board.doc.write(ecad_sexpr::Style::Normal);
+    // A name that was hidden and moved, a clearance of its own, a text, and a part that is left out.
+    let text = text.replace("(at 0 -2 0)", "(at 0 -3 0)\n\t\t\t(hide yes)").replace("(attr smd)", "(attr smd dnp)\n\t\t(clearance 0.3)");
+    let text = text.replace("(pad \"2\" smd rect", "(fp_text user \"Hot!\" (at 0 5 0) (layer \"F.SilkS\"))\n\t\t(pad \"2\" smd rect");
+    let text = text.replace("(size 1 1)\n\t\t\t(layers", "(size 1 1)\n\t\t\t(zone_connect 2)\n\t\t\t(layers");
+    let mut board = Board::parse(text).unwrap();
+    let count = |b: &Board, what: &str| b.doc.write(ecad_sexpr::Style::Normal).matches(what).count();
+    let own = ["(at 0 -3 ", "C1234", "own.pdf", "smd dnp", "(clearance 0.3)", "\"Hot!\"", "(zone_connect 2)", "(hide yes)"];
+    let before = own.map(|w| count(&board, w));
+    assert!(before.iter().all(|n| *n >= 1), "{before:?}");
+
+    change(&anna, SOT, "(size 1 1) (layers", "(size 1.4 1) (layers");
+    change(&anna, SOT, "\"Top\"", "\"Up\"");
+    sync(&mut anna);
+    sync(&mut ben);
+    assert!(of_board(&teams_of(&of_ben), &of_ben, &board)[0].is_easy());
+    assert_eq!(take_in_board(&of_ben, &mut board, &["Acme:SOT".to_owned()]).unwrap(), 3);
+    assert_eq!(own.map(|w| count(&board, w)), before);
+    assert_eq!((count(&board, "\"Up\""), count(&board, "\"Top\""), count(&board, "(size 1.4 1)")), (3, 0, 3));
+    let mut names: Vec<_> = board.footprints.iter().map(|f| f.reference().to_owned()).collect();
+    names.sort();
+    assert_eq!(names, ["U0", "U1", "U2"]);
+}

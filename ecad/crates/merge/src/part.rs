@@ -149,8 +149,18 @@ fn list(old: &Doc, b: NodeId, new: &Doc, m: NodeId, above: &str, out: &mut Vec<S
     let (base_words, base) = parts(old, b, true);
     let (own_words, mut own) = parts(new, m, true);
     match_up((old, &base), (new, &mut own));
-    let text = |doc: &Doc, all: &[NodeId]| all.iter().skip(1).map(|w| doc.text(*w).into_owned()).collect::<Vec<_>>();
+    let text = |doc: &Doc, all: &[NodeId]| {
+        let words = all.iter().skip(1).map(|w| doc.text(*w).into_owned());
+        words.filter(|w| w != "hide").map(|w| if w == "~" { String::new() } else { w }).collect::<Vec<_>>()
+
+    };
     let (x, y) = (text(old, &base_words), text(new, &own_words));
+    match (is_hidden(old, b), is_hidden(new, m)) {
+        _ if above.is_empty() => {}
+        (false, true) => out.push(format!("{above}: hidden now")),
+        (true, false) => out.push(format!("{above}: shown now")),
+        _ => {}
+    }
     if x != y && !(above.is_empty() && x.len() == 1) {
         let (x, y): (Vec<_>, Vec<_>) = match x.len() == y.len() {
             true => x.into_iter().zip(y).filter(|(a, b)| a != b).unzip(),
@@ -161,12 +171,17 @@ fn list(old: &Doc, b: NodeId, new: &Doc, m: NodeId, above: &str, out: &mut Vec<S
     let of: HashMap<&str, NodeId> = base.iter().map(|(k, n)| (k.as_str(), *n)).collect();
     let has: HashMap<&str, NodeId> = own.iter().map(|(k, n)| (k.as_str(), *n)).collect();
     let is_told = |doc: &Doc, n: NodeId| {
-        !doc.head(n).is_some_and(|h| IDS.contains(&h) || NO_MATTER.contains(&h) || h == "version")
+        !doc.head(n).is_some_and(|h| IDS.contains(&h) || NO_MATTER.contains(&h) || h == "version" || h == "hide")
     };
+    // Newer files say more, also where it is as it always was.
+    let is_told_alone = |doc: &Doc, n: NodeId| is_told(doc, n) && !is_usual(doc, n);
     for (key, n) in own.iter().filter(|(_, n)| is_told(new, *n)) {
         let what = title(new, *n, above, true);
         let head = new.head(*n).unwrap_or_default();
         let Some(&o) = of.get(key.as_str()) else {
+            if is_usual(new, *n) {
+                continue;
+            }
             out.push(match (is_figure(head) || what.ends_with("3D model"), head) {
                 (true, _) => format!("{what} changed"),
                 (_, "pin") => format!("{what} is new, {}", name_of(new, *n)),
@@ -178,6 +193,9 @@ fn list(old: &Doc, b: NodeId, new: &Doc, m: NodeId, above: &str, out: &mut Vec<S
         if same(old, o, new, *n) || says(old, o) == says(new, *n) {
             continue;
         }
+        if head == "effects" && looks(old, o) == looks(new, *n) {
+            continue;
+        }
         let is_field = head == "property";
         if head == "at" {
             out.push(if above.is_empty() { what } else { above.to_owned() } + " moved");
@@ -186,20 +204,58 @@ fn list(old: &Doc, b: NodeId, new: &Doc, m: NodeId, above: &str, out: &mut Vec<S
                 "effects" => format!("{above}: looks of its text changed"),
                 _ => format!("{what} changed"),
             });
-        } else if is_plain(new, *n) && is_plain(old, o) || is_field && shown(old, o) != shown(new, *n) {
-            out.push(instead(&what, &shown(old, o).unwrap_or_default(), &shown(new, *n).unwrap_or_default()));
+        } else if is_plain(new, *n) && is_plain(old, o) || is_field && !is_alike(shown(old, o), shown(new, *n)) {
+            let (a, b) = (shown(old, o), shown(new, *n));
+            if !is_alike(a.clone(), b.clone()) {
+                out.push(instead(&what, &a.unwrap_or_default(), &b.unwrap_or_default()));
+            }
         } else {
             list(old, o, new, *n, &what, out);
         }
     }
-    for (_, n) in base.iter().filter(|(k, n)| !has.contains_key(k.as_str()) && is_told(old, *n)) {
+    for (_, n) in base.iter().filter(|(k, n)| !has.contains_key(k.as_str()) && is_told_alone(old, *n)) {
         let what = title(old, *n, above, true);
         let is_drawing = is_figure(old.head(*n).unwrap_or_default());
         out.push(if is_drawing { format!("{what} changed") } else { format!("{what} is gone") });
     }
 }
 
+/// Early files wrote nothing as a tilde.
+fn is_alike(a: Option<String>, b: Option<String>) -> bool {
+    let plain = |s: Option<String>| s.filter(|s| s != "~").unwrap_or_default();
+    plain(a) == plain(b)
+}
+
+/// What a file means as well when it does not say it.
+fn is_usual(doc: &Doc, n: NodeId) -> bool {
+    let value = doc.arg(n, 0).map(|a| doc.text(a).into_owned());
+    match doc.head(n) {
+        Some("in_pos_files" | "in_bom" | "on_board") => value.as_deref() == Some("yes"),
+        Some(
+            "show_name" | "do_not_autoplace" | "duplicate_pin_numbers_are_jumpers" | "exclude_from_sim" | "dnp"
+            | "embedded_fonts" | "unlocked" | "locked" | "bold" | "italic" | "power",
+        ) => value.as_deref() == Some("no"),
+        _ => false,
+    }
+}
+
+/// Early files say it as a word, some deep inside of the look of a text.
+fn is_hidden(doc: &Doc, n: NodeId) -> bool {
+    doc.args(n).any(|a| doc.raw(a) == "hide")
+        || doc.find(n, "hide").is_some_and(|h| doc.arg(h, 0).is_none_or(|a| doc.raw(a) == "yes"))
+        || doc.find(n, "effects").is_some_and(|e| is_hidden(doc, e))
+}
+
+/// How a text looks, but for whether it is hidden.
+fn looks(doc: &Doc, effects: NodeId) -> Vec<String> {
+    let all = doc.children(effects).skip(1).filter(|c| doc.head(*c) != Some("hide") && !is_usual(doc, *c));
+    let mut all: Vec<String> = all.map(|c| says(doc, c)).filter(|s| s.trim() != "hide").collect();
+    all.sort();
+    all
+}
+
 fn name_of(doc: &Doc, pin: NodeId) -> String {
+
     let name = doc.find(pin, "name").and_then(|n| doc.arg(n, 0)).map(|a| doc.text(a).into_owned());
     name.unwrap_or_default()
 }

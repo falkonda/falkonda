@@ -80,7 +80,7 @@ fn crowd(room: &Room, address: &str, people: usize, rounds: usize, seed: u64) ->
 #[test]
 fn nothing_is_lost_in_a_folder() {
     let mut sum = (0, 0);
-    for seed in 1..=6 {
+    for seed in 1..=std::env::var("ECAD_SEEDS").map_or(6, |n| n.parse().unwrap()) {
         let room = Room::new(&format!("crowd-{seed}"));
         let shared = room.folder("shared").to_string_lossy().into_owned();
         let (changes, together) = crowd(&room, &shared, 4, 60, seed * 7919);

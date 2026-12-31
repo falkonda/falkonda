@@ -114,3 +114,28 @@ fn changes_are_told_in_words() {
     let gone = words(PADS, &PADS.replace("(pad \"2\" smd rect (at 1 0) (size 1 1) (layers \"F.Cu\") (uuid \"e\"))", ""));
     assert_eq!(gone, ["pad 2 is gone"]);
 }
+
+/// Newer files say more about the same symbol, and in other words.
+#[test]
+fn another_way_to_write_a_file_is_no_change() {
+    let old = r#"(kicad_symbol_lib (version 20231120) (symbol "R" (pin_numbers hide) (pin_names (offset 0) hide)
+        (in_bom yes) (on_board yes)
+        (property "Reference" "R" (at 0 0 0) (effects (font (size 1.27 1.27))))
+        (property "Footprint" "" (at 0 0 0) (effects (font (size 1.27 1.27)) hide))
+        (property "Datasheet" "~" (at 0 0 0) (effects (font (size 1.27 1.27)) hide))
+        (symbol "R_1_1" (pin passive line (at 0 5.08 270) (length 2.54)
+            (name "~" (effects (font (size 1.27 1.27)))) (number "1" (effects (font (size 1.27 1.27))))))))"#;
+    let new = r#"(kicad_symbol_lib (version 20251024) (symbol "R" (pin_numbers (hide yes)) (pin_names (offset 0) (hide yes))
+        (exclude_from_sim no) (in_bom yes) (on_board yes) (in_pos_files yes) (duplicate_pin_numbers_are_jumpers no)
+        (property "Reference" "R" (at 0 0 0) (show_name no) (do_not_autoplace no) (effects (font (size 1.27 1.27))))
+        (property "Footprint" "" (at 0 0 0) (show_name no) (hide yes) (effects (font (size 1.27 1.27))))
+        (property "Datasheet" "" (at 0 0 0) (hide yes) (effects (font (size 1.27 1.27))))
+        (symbol "R_1_1" (pin passive line (at 0 5.08 270) (length 2.54)
+            (name "" (effects (font (size 1.27 1.27)))) (number "1" (effects (font (size 1.27 1.27))))))
+        (embedded_fonts no)))"#;
+    let doc = |text: &str| ecad_sexpr::Doc::parse(text).unwrap();
+    assert_eq!(ecad_merge::told(&doc(old), &doc(new)), [""; 0]);
+    let shown = new.replacen("(show_name no) (hide yes)", "(show_name yes)", 1).replace("in_bom yes", "in_bom no");
+    let told = ecad_merge::told(&doc(old), &doc(&shown));
+    assert_eq!(told, ["in bom: no instead of yes", "Footprint: shown now", "Footprint: show name is new"]);
+}

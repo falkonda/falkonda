@@ -113,7 +113,7 @@ pub struct Mark {
     pub who: String,
     pub when: u64,
     pub note: String,
-    id: String,
+    pub(crate) id: String,
 }
 
 /// What one person does at once.

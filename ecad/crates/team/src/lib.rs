@@ -34,7 +34,7 @@ pub use sync::{Brought, Report};
 
 use ledger::{Known, Ledger, write};
 use serde_json::{Value, json};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
 use std::fmt;
 use std::fs::File;
 use std::path::{Path, PathBuf};
@@ -213,8 +213,16 @@ impl Team {
 
     /// How many changes others have not got yet.
     pub fn waiting(&self) -> usize {
-        self.unsent.len()
+        if self.unsent.is_empty() {
+            return 0;
+        }
+        // One page can say something about many parts.
+        let own: HashSet<&str> = self.unsent.iter().map(String::as_str).collect();
+        let changes = self.known.parts.values().flat_map(|l| &l.changes).filter(|c| own.contains(&*c.id)).count();
+        let marks = self.known.marks.iter().filter(|m| own.contains(&*m.id)).count();
+        (changes + marks).max(1)
     }
+
 
     /// Changes the name that others read beside new changes.
     pub fn call_me(&mut self, who: &str) -> Result<(), Error> {

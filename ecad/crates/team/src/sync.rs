@@ -162,7 +162,7 @@ impl Team {
             let round = Report { brought: std::mem::take(&mut report.brought), notes: notes.clone(), ..Report::default() };
             *report = round;
             self.exchange(&clone, report)?;
-            let line = match self.unsent.len() {
+            let line = match self.waiting() {
                 0 => "Parts put together".to_owned(),
                 1 => "1 change of the parts".to_owned(),
                 n => format!("{n} changes of the parts"),
@@ -218,7 +218,7 @@ impl Team {
         });
         match written {
             Ok(()) => {
-                report.sent = self.unsent.len();
+                report.sent = self.waiting();
                 if !self.is_git {
                     self.unsent.clear();
                 }

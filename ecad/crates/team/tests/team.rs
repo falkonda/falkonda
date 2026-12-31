@@ -16,7 +16,7 @@ fn two(room: &Room, address: &str) -> (Team, Team) {
     let mut anna = room.join("Anna", address);
     write(anna.folder(), LM, &lm());
     write(anna.folder(), SOT, &footprint("SOT", &[("1", -1.0, 1.0), ("2", 1.0, 1.0)]));
-    assert_eq!(sync(&mut anna).sent, 1);
+    assert_eq!(sync(&mut anna).sent, 2);
     let ben = room.join("Ben", address);
     assert_eq!(ben.parts().len(), 2);
     let bare = |team: &Team| read(team.folder(), LM).split_whitespace().collect::<String>();
@@ -63,8 +63,10 @@ fn the_same_thing_changed_twice_is_told_and_can_be_decided() {
     let (mut anna, mut ben) = two(&room, &places(&room)[0]);
     change(&anna, LM, "\"IN-\"", "\"NEG\"");
     sync(&mut anna);
-    std::thread::sleep(std::time::Duration::from_millis(1100));
+    // Times are whole seconds, and a change is at least one later than what it follows.
+    std::thread::sleep(std::time::Duration::from_millis(2100));
     change(&ben, LM, "\"IN-\"", "\"MINUS\"");
+
     let report = sync(&mut ben);
     assert_eq!(report.clashes.len(), 1);
     let clash = &report.clashes[0].clashes[0];

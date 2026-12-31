@@ -249,13 +249,25 @@ pub fn take_in_board(libraries: &Libraries, board: &mut Board, ids: &[String]) -
     let docs = ids.iter().map(|id| Ok((id.as_str(), libraries.footprint(id).map_err(|e| Error::Told(e.to_string()))?.doc)));
     let docs: HashMap<&str, Doc> = docs.collect::<Result<_, Error>>()?;
     let is_old = |f: &&ecad_board::Footprint| docs.get(f.lib_id.as_str()).is_some_and(|d| !ecad_drc::differs_from(board, f, d).is_empty());
-    let old: Vec<(NodeId, String)> = board.footprints.iter().filter(is_old).map(|f| (f.node, f.lib_id.clone())).collect();
+    let teams = teams_of(libraries);
+    let mut shelves: HashMap<&str, Option<Shelf>> = HashMap::new();
+    let mut old: Vec<(NodeId, String, Option<Doc>)> = Vec::new();
+    for f in board.footprints.iter().filter(is_old) {
+        let shelf = shelves.entry(&f.lib_id).or_insert_with(|| Shelf::find(&teams, libraries, &f.lib_id, false));
+        // What it came from tells what was done to it here.
+        let base = shelf.as_mut().and_then(|s| {
+            let version = s.stand(|doc| ecad_drc::differs_from(board, f, doc).is_empty())??;
+            s.doc(&version).cloned()
+        });
+        old.push((f.node, f.lib_id.clone(), base));
+    }
     if old.is_empty() {
         return Ok(0);
     }
     let done = board.edit("Take in newer parts", |e| {
-        old.iter().try_for_each(|(node, id)| e.replace_footprint(*node, &docs[id.as_str()], id).map(drop))
+        old.iter().try_for_each(|(node, id, base)| e.renew_footprint(*node, &docs[id.as_str()], base.as_ref(), id).map(drop))
     });
+
     done.map(|()| old.len()).map_err(|e| Error::Told(e.to_string()))
 }
 
