@@ -269,7 +269,6 @@ impl Parts {
                     self.set(NEXT, next);
                     space.store(plan + 40, 4, 0);
                     let role = word(space, plan + 4) >> 20 & 15;
-                        if !matches!(role, 7) && std::env::var("DBG").is_ok() { let l: Vec<String> = (0..18).map(|k| format!("{:08x}", word(space, plan + 4*k))).collect(); eprintln!("P {at} {}", l.join(" ")); let l: Vec<String> = (0..30).map(|k| format!("{:08x}", word(space, link + 4*k))).collect(); eprintln!("L {}", l.join(" ")); let tx = word(space, link) & PLACE; if tx != 0 { eprintln!("T {:02x?}", message_at(tx, space)); let n = word(space, RAM|tx) & PLACE; if n != 0 { eprintln!("T2 {:02x?}", message_at(n, space)); } } }
                     if late > 60 {
                         // Too late for it.
                         space.store(plan + 40, 4, 1 << 30);
@@ -304,6 +303,8 @@ impl Parts {
                             }
                             None => (self.blue.does, self.blue.at) = (Does::Ends, until),
                         }
+                    } else if role == 1 {
+                        self.speaks(at + READY, link, space);
                     } else {
                         self.see_looking_for_others();
                         let ahead = word(space, plan + 12).wrapping_sub(at as u32) as i32;
@@ -334,23 +335,7 @@ impl Parts {
                     }
                 }
                 Does::Hears(message) => {
-                    let head = message[0];
-                    space.store(link + 24, 4, at as u32);
-                    let marks = word(space, link + 20);
-                    // What it sent has come.
-                    if (head >> 2 & 1 != 0) != (marks & SENT_ODD != 0) {
-                        Self::mark(link, SENT_ODD, marks & SENT_ODD == 0, space);
-                        if marks & EMPTY != 0 {
-                            Self::mark(link, EMPTY, false, space);
-                        } else {
-                            Self::mark(link, UNSENT, false, space);
-                        }
-                    }
-                    let is_new = (head >> 3 & 1 != 0) == (marks & WAITS_ODD != 0);
-                    let began = at - central::duration(&message);
-                    if is_new && (self.keep(&message, began, space) || message[1] == 0) {
-                        Self::mark(link, WAITS_ODD, marks & WAITS_ODD == 0, space);
-                    }
+                    self.takes(&message, at, link, space);
                     let answer = self.answer(link, space);
                     self.blue.at = at + GAP + central::duration(&answer);
                     self.blue.begins = Some(at + GAP);
@@ -391,7 +376,26 @@ impl Parts {
                         self.blue.does = Does::Finds(more);
                     }
                 }
-                Does::Speaks(_) | Does::IsAnswered(_) => self.blue.does = Does::Ends,
+                Does::Speaks(message) => match self.blue.neighbours.hear(word(space, link + 48), &message, at) {
+                    Some(answer) => {
+                        space.store(plan + 36, 4, (at + GAP + NOTICE) as u32);
+                        space.store(plan + 40, 4, 1 << 11);
+                        self.blue.at = answered(at, &answer);
+                        self.blue.does = Does::IsAnswered(answer);
+                    }
+                    None => (self.blue.does, self.blue.at) = (Does::Ends, at + GAP + 40),
+                },
+                Does::IsAnswered(answer) => {
+                    self.takes(&answer, at, link, space);
+                    // It goes on while one of them has more to say, and while its time lasts.
+                    let last = RAM | word(space, link) & PLACE;
+                    let has_more = answer[0] >> 4 & 1 != 0 || word(space, last) & PLACE != 0;
+                    let left = word(space, plan + 12).wrapping_sub(at as u32) as i32;
+                    self.blue.does = Does::Ends;
+                    if has_more && left > 2 * (GAP + central::duration(&[0; 253])) as i32 {
+                        self.speaks(at + GAP, link, space);
+                    }
+                }
                 Does::Ends => self.end_plan(now / US, space),
             }
         }
@@ -403,6 +407,32 @@ impl Parts {
             self.set(HEARS, word(space, link + 8) & PLACE | (marks >> 27 & 1) << 20);
         }
         self.plan_blue();
+    }
+
+    /// It speaks from a moment on to one that it has joined.
+    fn speaks(&mut self, begins: u64, link: u32, space: &mut Space) {
+        let message = self.answer(link, space);
+        self.blue.at = begins + central::duration(&message);
+        self.blue.begins = Some(begins);
+        self.blue.does = Does::Speaks(message);
+    }
+
+    /// A message of the one it is joined with has just ended.
+    fn takes(&mut self, message: &[u8], at: u64, link: u32, space: &mut Space) {
+        let head = message[0];
+        space.store(link + 24, 4, at as u32);
+        let marks = word(space, link + 20);
+        // What it sent has come.
+        if (head >> 2 & 1 != 0) != (marks & SENT_ODD != 0) {
+            Self::mark(link, SENT_ODD, marks & SENT_ODD == 0, space);
+            let went = if marks & EMPTY != 0 { EMPTY } else { UNSENT };
+            Self::mark(link, went, false, space);
+        }
+        let is_new = (head >> 3 & 1 != 0) == (marks & WAITS_ODD != 0);
+        let began = at - central::duration(message);
+        if is_new && (self.keep(message, began, space) || message[1] == 0) {
+            Self::mark(link, WAITS_ODD, marks & WAITS_ODD == 0, space);
+        }
     }
 
     /// What it says to the one it is joined with.
