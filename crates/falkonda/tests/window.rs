@@ -100,7 +100,7 @@ fn every_guide_opens_and_leads_on() {
     let mut out = h.go("key F1; click Files for the factory; words");
     // those for parts stand further down in the list
     out += &h.go("key F1; move 430 600; wheel 3000; wait 200; words");
-    assert!(says(&out, "Make the files") && says(&out, "Commands and scripts") && says(&out, "Tools for parts"), "{out}");
+    assert!(says(&out, "Make the files") && says(&out, "Commands and scripts") && says(&out, "All tools for parts"), "{out}");
 }
 
 /// An AI program that was connected in the window starts this one with a single word, and speaks with it.
