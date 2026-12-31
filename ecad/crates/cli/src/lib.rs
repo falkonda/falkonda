@@ -56,6 +56,7 @@ mod parts;
 mod line_up;
 mod pins;
 mod place;
+mod probes;
 mod product;
 mod replace;
 mod table;
@@ -717,6 +718,7 @@ pub fn run() -> ExitCode {
         ["replace", file, options @ ..] => replace::run(file, options),
         ["table", file, options @ ..] => table::run(file, options),
         ["pins", file, options @ ..] => pins::run(file, options),
+        ["probes", file, options @ ..] => probes::run(file, options),
         ["swap", file, options @ ..] => swap::run(file, options),
         ["factory", file] => suits::run(file, None),
         ["factory", file, name] => suits::run(file, Some(name)),

@@ -1289,6 +1289,7 @@ dependencies = [
  "ecad-paper",
  "ecad-parts",
  "ecad-pins",
+ "ecad-probes",
  "ecad-product",
  "ecad-project",
  "ecad-render",
@@ -2064,6 +2065,24 @@ version = "0.2.0"
 dependencies = [
  "clipper2-rust",
  "ecad-geom",
+]
+
+[[package]]
+name = "ecad-probes"
+version = "0.2.0"
+dependencies = [
+ "ecad-arrange",
+ "ecad-board",
+ "ecad-connect",
+ "ecad-fill",
+ "ecad-geom",
+ "ecad-intent",
+ "ecad-poly",
+ "ecad-roles",
+ "ecad-route",
+ "ecad-rules",
+ "ecad-shape",
+ "ecad-space",
 ]
 
 [[package]]

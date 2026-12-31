@@ -39,6 +39,7 @@ ecad-panel.workspace = true
 ecad-product.workspace = true
 ecad-pins.workspace = true
 ecad-swap.workspace = true
+ecad-probes.workspace = true
 ecad-fab.workspace = true
 ecad-formats.workspace = true
 ecad-fill.workspace = true
