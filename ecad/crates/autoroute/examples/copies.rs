@@ -21,8 +21,11 @@ fn main() {
         };
         let tracks = board.tracks.iter().filter(|t| !t.locked).map(|t| NewTrack { a: t.start, b: t.end, width: t.width, layer: t.layer, net: t.net });
         let short = |v: &ecad_board::Via| (v.kind != ViaKind::Through).then_some((v.top, v.bottom, v.kind));
-        let vias = board.vias.iter().filter(|v| !v.locked).map(|v| NewVia { at: v.position, width: v.largest_size(), drill: v.drill, net: v.net, in_pad: None, short: short(v) });
-        let mut found = Outcome { copper: Copper { tracks: tracks.collect(), vias: vias.collect() }, ..Outcome::default() };
+        let vias: Vec<NewVia> = board.vias.iter().filter(|v| !v.locked).map(|v| NewVia { at: v.position, width: v.largest_size(), drill: v.drill, net: v.net, in_pad: None, short: short(v) }).collect();
+        // Those without tracks join areas.
+        let (vias, ground): (Vec<_>, Vec<_>) = vias.into_iter().partition(|v| board.tracks.iter().any(|t| t.net == v.net && (t.start == v.at || t.end == v.at)));
+        let ground_vias = ground.len();
+        let mut found = Outcome { copper: Copper { tracks: tracks.collect(), vias: vias.into_iter().chain(ground).collect() }, ground_vias, ..Outcome::default() };
         strip(&mut board).unwrap();
         let rules = Rules::load(&board, &Places::new(&board));
         let plan = Arc::new(Wishes::default().plans(&board, &rules).0.pop().unwrap());
@@ -31,11 +34,11 @@ fn main() {
         let start = Instant::now();
         let told = if set("ONLY_LOOK") { alike::sameness(&board, &found.copper) } else { alike::make(&board, &rules, &plan, &Watch::default(), std::env::var("STEPS").ok().and_then(|s| s.parse().ok()).unwrap_or(10_000_000), &mut found, set("LOG")) };
         println!("{}: {before} before, {} now, {} open, {:.1} s", path.file_stem().unwrap().display(), of(&found.copper), found.open.len(), start.elapsed().as_secs_f64());
+        alike::told(&told).iter().for_each(|w| println!("  {w}"));
         for a in told {
             println!("  {}", a.name);
             for c in a.copies {
-                let s = c.same;
-                println!("    {} ({}): {:.0} % of {:.1} mm, {} of {} vias{}", c.name, c.way, 100.0 * s.share(3e6), s.length / 1e6, s.same_vias, s.vias, c.why.iter().map(|w| format!("; {w}")).collect::<String>());
+                println!("    {}: {}", c.name, c.words());
             }
         }
         if let Some(out) = &out {

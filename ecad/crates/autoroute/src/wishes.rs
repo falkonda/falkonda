@@ -20,6 +20,7 @@
 //! | `ROUTE_LENGTHS` | `no` |
 //! | `ROUTE_SHORT_VIAS` | `no`, or `most 2; at U1 U3; in 10 20 40 50` |
 //! | `ROUTE_SUPPLY_AREAS` | `no` |
+//! | `ROUTE_ALIKE` | `no` |
 //!
 //! `ROUTE_OLD_SIZES` is no wish: there `ecad_finish` writes the widths and vias that the rules had before
 //! somebody changed them.
@@ -77,6 +78,8 @@ pub struct Wishes {
     pub short_vias: ShortVias,
     /// No areas of copper of its own for supplies on the outer layers. `ecad_finish` lays them.
     pub no_supply_areas: bool,
+    /// Circuits that stand alike need not have the same tracks.
+    pub no_alike: bool,
     /// What the tracks tell that were there before. All of the wishes above count more.
     pub before: Before,
 }
@@ -230,7 +233,7 @@ pub enum Way {
 }
 
 /// The names of the text variables, in the order of [`Wishes::texts`].
-pub const VARIABLES: [&str; 14] = [
+pub const VARIABLES: [&str; 15] = [
     "ROUTE_FIRST",
     "ROUTE_SKIP",
     "ROUTE_LAYERS",
@@ -245,6 +248,7 @@ pub const VARIABLES: [&str; 14] = [
     "ROUTE_LENGTHS",
     "ROUTE_SHORT_VIAS",
     "ROUTE_SUPPLY_AREAS",
+    "ROUTE_ALIKE",
 ];
 
 /// Whether a name in a wish means a net: by its own name, the last part of it, or its class.
@@ -277,9 +281,9 @@ impl Wishes {
     }
 
     /// Reads the texts of [`VARIABLES`], where an empty one is no wish. Also says what is wrong.
-    pub fn read(texts: &[&str; 14]) -> (Wishes, Vec<String>) {
+    pub fn read(texts: &[&str; 15]) -> (Wishes, Vec<String>) {
         let mut wrong = Vec::new();
-        let [first, skip, layers, no_vias, ways, via_price, in_pads, through, widths, ground_vias, apart, lengths, short_vias, supply_areas] = *texts;
+        let [first, skip, layers, no_vias, ways, via_price, in_pads, through, widths, ground_vias, apart, lengths, short_vias, supply_areas, alike] = *texts;
         let mut out = Wishes { first: list(first), skip: list(skip), no_vias: list(no_vias), apart: list(apart), ..Wishes::default() };
         for part in layers.split(';').map(str::trim).filter(|p| !p.is_empty()) {
             // Names of nets may have colons in them, those of layers do not.
@@ -330,6 +334,7 @@ impl Wishes {
         out.no_ground_vias = is_yes(ground_vias, 9) == Some(false);
         out.no_lengths = is_yes(lengths, 11) == Some(false);
         out.no_supply_areas = is_yes(supply_areas, 13) == Some(false);
+        out.no_alike = is_yes(alike, 14) == Some(false);
         let (short, bad) = ShortVias::read(short_vias);
         out.short_vias = short;
         wrong.extend(bad.into_iter().map(|b| format!("{}: {b} should be like no, most 2, at U1 U3 or in 10 20 40 50", VARIABLES[12])));
@@ -337,7 +342,7 @@ impl Wishes {
     }
 
     /// The wishes that are kept with a board, as texts for [`VARIABLES`]. Those without a wish are empty.
-    pub fn texts(&self) -> [String; 14] {
+    pub fn texts(&self) -> [String; 15] {
         let layers = self.layers.iter().map(|(name, on)| format!("{name}: {}", on.join(" ")));
         let ways = self.ways.iter().map(|(l, w)| format!("{l} {}", if *w == Way::Across { "across" } else { "down" }));
         [
@@ -355,6 +360,7 @@ impl Wishes {
             if self.no_lengths { "no".to_owned() } else { String::new() },
             self.short_vias.text(),
             if self.no_supply_areas { "no".to_owned() } else { String::new() },
+            if self.no_alike { "no".to_owned() } else { String::new() },
         ]
     }
 
@@ -474,6 +480,7 @@ impl Wishes {
             vias,
             // Who routes only a part gets nothing else.
             no_ground_vias: self.no_ground_vias || !self.only.is_empty() || !self.parts.is_empty() || self.area.is_some(),
+            no_alike: self.no_alike || !self.only.is_empty() || !self.parts.is_empty() || self.area.is_some(),
             is_tight: false,
             shorts,
         };
@@ -513,6 +520,7 @@ pub struct Plan {
     /// Vias that were there before.
     pub vias: Vec<(u32, Vec2, ViaSize)>,
     pub no_ground_vias: bool,
+    pub no_alike: bool,
     /// Supplies are only planned as wide as they need, as there is little room.
     pub is_tight: bool,
     /// Vias that need not go through the whole board.
@@ -523,6 +531,11 @@ impl Plan {
     /// From how many nanometres on a gap holds through all layers.
     pub fn through(&self) -> f64 {
         self.gaps_through.unwrap_or(THROUGH) * 1e6
+    }
+
+    /// Whether a net gets tracks at all.
+    pub fn routes(&self, net: NetId) -> bool {
+        self.nets.as_ref().is_none_or(|all| all.contains(&net.0))
     }
 
     /// The largest width that tracks may get because of it.

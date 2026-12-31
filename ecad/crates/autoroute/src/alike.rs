@@ -6,11 +6,11 @@
 //! is worse than before in the end, it stays as it was.
 
 use crate::task::Task;
-use crate::wishes::Plan;
+use crate::wishes::{Plan, Wishes};
 use crate::world::{Piece, World};
 use crate::{Copper, NewTrack, NewVia, Open, Outcome, ends, route_task, stitch};
-use ecad_board::{Board, NetId, Zone};
-use ecad_compute::{Race, Watch};
+use ecad_board::{Board, EditError, NetId, Zone};
+use ecad_compute::{Compute, Race, Watch};
 use ecad_connect::Network;
 use ecad_geom::{Nm, Pt, Vec2};
 use ecad_repeat::{Layout, Same, Twin, Twins, Way, Wiring, same_copper, standing_alike};
@@ -31,9 +31,11 @@ const BLOCKED: f64 = 10.0;
 /// So many of the circuits with the best tracks are tried on all others.
 const TRIED: usize = 4;
 /// Alike tracks may cost so many times more on the whole board.
-const WORTH_IT: f64 = 1.03;
+const WORTH_IT: f64 = 1.01;
 /// So many steps the router may take in any case, and else as many as it took for the whole board.
 const LEAST: u64 = 2_000_000;
+/// The same for each track of a board that was routed before.
+const STEPS: u64 = 5_000;
 const MAX_ERROR: Nm = 5_000;
 
 /// A circuit and those that got its tracks.
@@ -51,6 +53,46 @@ pub struct Copied {
     pub same: Same,
     /// Why something is different, in words.
     pub why: Vec<String>,
+}
+
+impl Copied {
+    /// From 0 to 1, where a via counts as much as 3 mm of track.
+    pub fn share(&self) -> f64 {
+        self.same.share(3e6)
+    }
+
+    /// How much is the same, and why the rest is not.
+    pub fn words(&self) -> String {
+        let Same { length, vias, same_vias, .. } = self.same;
+        let way = if self.way.is_empty() { String::new() } else { format!("{}, ", self.way) };
+        let why = if self.why.is_empty() { String::new() } else { format!(": {}", self.why.join(", ")) };
+        // Each is counted from both sides.
+        format!("{way}{:.0} % of {:.1} mm and {} of {} vias the same{why}", 100.0 * self.same.share(0.0), length / 2e6, same_vias.div_ceil(2), vias.div_ceil(2))
+    }
+}
+
+/// Says in a line which circuits have equal tracks.
+pub fn told(all: &[Alike]) -> Option<String> {
+    /// So many circuits and groups are named.
+    const NAMED: usize = 3;
+    /// With less in common nobody would see it.
+    const ALIKE: f64 = 0.5;
+    let some = |names: &[&str], more: &str| match names {
+        [one] => (*one).to_owned(),
+        [all @ .., last] if names.len() <= NAMED + 1 => format!("{} and {last}", all.join(", ")),
+        _ => format!("{} and {} {more}", names[..NAMED].join(", "), names.len() - NAMED),
+    };
+    let of = |a: &Alike| {
+        let like: Vec<&Copied> = a.copies.iter().filter(|c| c.share() >= ALIKE && c.same.length > 0.0).collect();
+        let names: Vec<&str> = like.iter().map(|c| &c.name[..]).collect();
+        let share = like.iter().map(|c| c.share()).sum::<f64>() / names.len() as f64;
+        let how = if like.iter().all(|c| c.same.is_all()) { "the same tracks as".to_owned() } else { format!("{:.0} % of their tracks like", (100.0 * share).floor()) };
+        (!names.is_empty()).then(|| format!("{} {} {how} {}", some(&names, "others"), if names.len() == 1 { "has" } else { "have" }, a.name))
+    };
+    let found: Vec<String> = all.iter().filter_map(of).collect();
+    let more = found.len().saturating_sub(NAMED);
+    let more = if more > 0 { format!(", and so on for {more} more kinds of circuits") } else { String::new() };
+    (!found.is_empty()).then(|| format!("Equal circuits: {}{more}", found[..found.len().min(NAMED)].join(". ")))
 }
 
 /// Something of copper, and what is known about it.
@@ -98,10 +140,6 @@ impl State {
         (copper, vias(true).count())
     }
 
-    fn only(&self, is_alike: bool) -> State {
-        let tracks = self.tracks.iter().filter(|t| t.of.is_some() == is_alike).cloned().collect();
-        State { tracks, vias: self.vias.iter().filter(|v| v.of.is_some() == is_alike).cloned().collect() }
-    }
 }
 
 fn piece_of_track(task: &Task, t: &NewTrack) -> Option<Piece> {
@@ -132,8 +170,7 @@ struct Run {
 
 impl Run {
     fn cost(&self, task: &Task) -> f64 {
-        let price = |l| task.layers.iter().position(|o| *o == l).map_or(1.0, |i| f64::from(task.prices[i]));
-        self.tracks.iter().map(|t| t.a.distance(t.b) / 1e6 * price(t.layer)).sum::<f64>() + VIA * self.vias.len() as f64
+        self.tracks.iter().map(|t| t.a.distance(t.b) / 1e6 * price(task, t.layer)).sum::<f64>() + VIA * self.vias.len() as f64
     }
 }
 
@@ -236,12 +273,15 @@ fn is_allowed(task: &Task, p: &Piece, from: NetId) -> bool {
 }
 
 /// Looks what of the runs of one circuit fits another one. `world` has all that stays.
-fn take<'a>(look: &Look, state: &State, task: &'a Task, world: &mut World<'a>, twin: &Twin, from: &Twin, keeps: bool, why_not: impl Fn(NetId) -> Option<String>) -> Take {
+fn take<'a>(look: &Look, state: &State, task: &'a Task, world: &mut World<'a>, twin: &Twin, from: &Twin, all: &Twin, keeps: bool, why_not: impl Fn(NetId) -> Option<String>) -> Take {
     let board = look.network.contacts.outlines.board;
     let partner = |n: NetId| Some(NetId(task.on_board(task.nets[n.0 as usize].partner.as_ref()?.net)));
+    // Parts that nothing is known about, as they stand differently.
+    let missing = all.all().chain(all.others.iter().copied()).filter(|p| !twin.parts.contains(&Some(*p)));
+    let missing: usize = missing.map(|p| board.footprints[p].pads.len()).sum();
     let slots: Vec<usize> = (0..from.parts.len()).filter(|&s| from.parts[s].is_some() && twin.parts[s].is_some()).collect();
     let layout = look.layout(slots.iter().filter_map(|&s| from.parts[s]).collect());
-    let mut out = Take { runs: Vec::new(), left: HashSet::new(), why: Vec::new(), lost: 0.0 };
+    let mut out = Take { runs: Vec::new(), left: HashSet::new(), why: Vec::new(), lost: WAY_OUT * missing as f64 };
     let mut handles = Vec::new();
     let name = |n: NetId| board.nets[n.0 as usize].clone();
     let mut runs = look.runs(state, &layout, &twin.way);
@@ -260,6 +300,9 @@ fn take<'a>(look: &Look, state: &State, task: &'a Task, world: &mut World<'a>, t
             out.lost += BLOCKED;
             continue;
         };
+        if !task.plan.routes(net) {
+            continue;
+        }
         if let Some(why) = why_not(net) {
             out.why.push(why);
             out.left.extend(run.pads);
@@ -336,7 +379,11 @@ fn lay_alike(board: &Board, task: &Task, fixed: &World, group: usize, twins: &Tw
     // The best ones by themselves, and of these the one that is best everywhere.
     let runs: Vec<Vec<Run>> = own.iter().map(|l| look.runs(state, l, &Way::NONE)).collect();
     let costs: Vec<f64> = twins.iter().zip(&runs).map(|(t, r)| cost_of(board, task, t, r)).collect();
-    let mut order: Vec<usize> = (0..twins.len()).filter(|&i| !runs[i].is_empty()).collect();
+    // Who laid tracks in one of them by hand wants the others like that.
+    let is_by_hand = |c: &NodeId| !look.tracks.contains_key(c) && !look.vias.contains_key(c);
+    let by_hand: Vec<usize> = own.iter().map(|l| l.runs.iter().filter(|r| r.copper.iter().all(|c| is_by_hand(&c.node))).map(|r| r.pads.len().saturating_sub(1)).sum()).collect();
+    let most = by_hand.iter().copied().max().unwrap_or(0);
+    let mut order: Vec<usize> = (0..twins.len()).filter(|&i| !runs[i].is_empty() && by_hand[i] == most).collect();
     order.sort_by(|&a, &b| costs[a].total_cmp(&costs[b]).then(a.cmp(&b)));
     order.truncate(TRIED);
     let all = |i: usize, world: &mut World, keeps: bool| -> Vec<(usize, Take)> {
@@ -345,7 +392,7 @@ fn lay_alike(board: &Board, task: &Task, fixed: &World, group: usize, twins: &Tw
             r.tracks.iter().filter_map(|t| piece_of_track(task, t)).chain(vias).collect::<Vec<_>>()
         }).map(|p| world.add(p)).collect();
         let others = (0..twins.len()).filter(|&j| j != i);
-        let out = others.map(|j| (j, take(&look, state, task, &mut world.clone(), &twins[i].to(&with, &twins[j]), &twins[i], keeps, |net| banned.get(&(group, j, net)).cloned()))).collect();
+        let out = others.map(|j| (j, take(&look, state, task, &mut world.clone(), &twins[i].to(&with, &twins[j]), &twins[i], &twins[j], keeps, |net| banned.get(&(group, j, net)).cloned()))).collect();
         handles.into_iter().for_each(|h| world.remove(h));
         out
     };
@@ -449,10 +496,13 @@ fn trim(board: &Board, task: &Task, state: &mut State, open: &[Open], keeps: boo
     state.vias.retain(|v| vias.next_if(|n| *n == v.is).is_some() || keeps && v.of.is_some_and(|o| o.is_whole));
 }
 
+fn price(task: &Task, layer: ecad_board::Layer) -> f64 {
+    task.layers.iter().position(|o| *o == layer).map_or(1.0, |i| f64::from(task.prices[i]))
+}
+
 /// The copper of a board as people have to pay for it, in millimetres of track.
 fn cost(task: &Task, copper: &Copper) -> f64 {
-    let price = |l| task.layers.iter().position(|o| *o == l).map_or(1.0, |i| f64::from(task.prices[i]));
-    copper.tracks.iter().map(|t| t.a.distance(t.b) / 1e6 * price(t.layer)).sum::<f64>() + VIA * copper.vias.len() as f64
+    copper.tracks.iter().map(|t| t.a.distance(t.b) / 1e6 * price(task, t.layer)).sum::<f64>() + VIA * copper.vias.len() as f64
 }
 
 /// Compares the tracks of circuits that stand alike. The first of each is the one with this place.
@@ -466,6 +516,8 @@ fn compare(board: &Board, copper: &Copper, groups: &[&Twins], told: &mut [(usize
     for (twins, (first, told)) in groups.iter().zip(told) {
         let others = twins.iter().enumerate().filter(|(j, _)| j != first).map(|t| t.1);
         for (t, c) in others.zip(&mut told.copies) {
+            let mut known = HashSet::new();
+            c.why.retain(|w| known.insert(w.clone()));
             let twin = twins[*first].to(&with, t);
             let (same, nets) = same_copper(&network, &twins[*first], &twin);
             c.same = same;
@@ -514,11 +566,64 @@ fn ban(board: &Board, task: &Task, state: &State, open: &[Open], near: f64, bann
     banned.len() - before
 }
 
+/// How far the middles of two pieces are from each other.
+fn far(p: &Piece, q: &Piece) -> f64 {
+    let line = |p: &Piece| ecad_poly::Segment { a: p.a.round(), b: p.b.round() };
+    (line(p).distance_sq(&line(q)) as f64).sqrt()
+}
+
+/// The same for nets that got longer or have more vias now, the worst first, until the board is as good as before.
+fn ban_dear(board: &Board, task: &Task, state: &State, old: &Copper, new: &Copper, banned: &mut Banned) -> usize {
+    /// Tracks this close are in each other's way, in nanometres.
+    const GAP: f64 = 0.2e6;
+    let count = banned.len();
+    let mut nets: BTreeMap<NetId, f64> = BTreeMap::new();
+    for (copper, sign) in [(old, -1.0), (new, 1.0)] {
+        copper.tracks.iter().for_each(|t| *nets.entry(t.net).or_default() += sign * t.a.distance(t.b) / 1e6 * price(task, t.layer));
+        copper.vias.iter().for_each(|v| *nets.entry(v.net).or_default() += sign * VIA);
+    }
+    let mut too_much = nets.values().sum::<f64>();
+    let mut worst: Vec<(NetId, f64)> = nets.into_iter().filter(|n| n.1 >= VIA).collect();
+    worst.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
+    let pieces = state.tracks.iter().map(|t| (t.is.net, t.of)).chain(state.vias.iter().map(|v| (v.is.net, v.of)));
+    let mut theirs: BTreeMap<NetId, BTreeSet<(usize, usize)>> = BTreeMap::new();
+    pieces.filter_map(|(net, of)| Some((net, of.filter(|o| !o.is_first)?))).for_each(|(net, of)| _ = theirs.entry(net).or_default().insert((of.group, of.circuit)));
+    let is_theirs = |of: &Option<Of>| of.is_some_and(|o| !o.is_first);
+    let tracks = state.tracks.iter().filter(|t| is_theirs(&t.of)).filter_map(|t| Some((t.of?, piece_of_track(task, &t.is)?)));
+    let alike: Vec<(Of, Piece)> = tracks.chain(state.vias.iter().filter(|v| is_theirs(&v.of)).filter_map(|v| Some((v.of?, piece_of_via(task, &v.is)?)))).collect();
+    for (net, more) in worst {
+        if too_much <= 0.0 {
+            break;
+        }
+        // Either it has these tracks itself, or others of them took its place.
+        let mut nets: BTreeSet<(usize, usize, NetId)> = theirs.get(&net).into_iter().flatten().map(|c| (c.0, c.1, net)).collect();
+        let before: Vec<Piece> = old.tracks.iter().filter(|t| t.net == net).filter_map(|t| piece_of_track(task, t))
+            .chain(old.vias.iter().filter(|v| v.net == net).filter_map(|v| piece_of_via(task, v))).collect();
+        let is_close = |p: &Piece, q: &Piece| p.layers & q.layers != 0 && far(p, q) < p.half + q.half + GAP;
+        nets.extend(alike.iter().filter(|(_, p)| p.net != net.0 && before.iter().any(|q| is_close(p, q))).map(|(of, p)| (of.group, of.circuit, NetId(p.net))));
+        let count = banned.len();
+        for (group, circuit, own) in nets {
+            let name = |n: NetId| &board.nets[n.0 as usize];
+            let why = if own == net { format!("{} is shorter on a way of its own", name(own)) } else { format!("{} makes room for {}", name(own), name(net)) };
+            if let Some(other) = &task.nets[own.0 as usize].partner {
+                banned.entry((group, circuit, NetId(task.on_board(other.net)))).or_insert(why.clone());
+            }
+            banned.entry((group, circuit, own)).or_insert(why);
+        }
+        if banned.len() > count {
+            too_much -= more;
+        }
+    }
+    banned.len() - count
+}
+
 /// Makes the tracks of circuits that stand alike the same, if the board is as good with them as without. `out` is all that was
 /// routed on the board, with its ground vias, and that took so many `steps`.
 pub fn make(board: &Board, rules: &Rules, plan: &Arc<Plan>, watch: &Watch, steps: u64, out: &mut Outcome, log: bool) -> Vec<Alike> {
     /// How close to open ends tracks are given up, one time after the other, in nanometres.
     const NEAR: [f64; 4] = [0.5e6, 1.5e6, 5e6, f64::INFINITY];
+    /// So many times it looks for what makes the board dearer.
+    const CHEAPER: usize = 2;
     let roles = Roles::of(board);
     let groups = standing_alike(&Wiring::new(board, &roles));
     if groups.is_empty() || watch.is_late() {
@@ -531,6 +636,7 @@ pub fn make(board: &Board, rules: &Rules, plan: &Arc<Plan>, watch: &Watch, steps
     let before = (out.open.len(), cost(&task, &out.copper));
     let mut banned = Banned::new();
     let mut near = NEAR.into_iter();
+    let mut cheaper = 0..CHEAPER;
     loop {
         let mut state = State::of(out);
         let (mut told, mut kept) = (Vec::new(), Vec::new());
@@ -548,7 +654,12 @@ pub fn make(board: &Board, rules: &Rules, plan: &Arc<Plan>, watch: &Watch, steps
             let now = (new.open.len(), cost(&task, &new.copper));
             say(format!("open {} and {}, cost {:.0} and {:.0}, vias {} and {}, {} steps of {steps}", before.0, now.0, before.1, now.1, out.copper.vias.len(), new.copper.vias.len(), own.steps()));
             if now.0 <= before.0 {
-                if now.1 <= before.1 * if std::env::var("ALWAYS").is_ok() { 9.0 } else { WORTH_IT } {
+                let is_worth_it = now.1 <= before.1 * WORTH_IT;
+                if !is_worth_it && cheaper.next().is_some() && ban_dear(board, &task, &state, &out.copper, &new.copper, &mut banned) > 0 && !watch.is_late() {
+                    say(format!("{} nets of circuits have ways of their own", banned.len()));
+                    continue;
+                }
+                if is_worth_it {
                     *out = new.clone();
                 } else {
                     say("it stays as it was".into());
@@ -572,6 +683,8 @@ pub fn make(board: &Board, rules: &Rules, plan: &Arc<Plan>, watch: &Watch, steps
 
 /// Routes what is open, with this copper on the board.
 fn finished(board: &Board, rules: &Rules, bare: &Task, plan: &Arc<Plan>, watch: &Watch, state: &State, old: &Outcome) -> Option<Outcome> {
+    /// In nanometres.
+    const NEAR: f64 = 2e6;
     let (copper, ground_vias) = state.copper();
     let mut with = board.clone();
     copper.add_to(&mut with).ok()?;
@@ -579,9 +692,18 @@ fn finished(board: &Board, rules: &Rules, bare: &Task, plan: &Arc<Plan>, watch: 
     let found = route_task(task, &with, rules, watch, false);
     let mut new = Outcome { copper, ground_vias, open: found.open, wanted: old.wanted, ..old.clone() };
     let first = new.copper.vias.len() - ground_vias;
+    // Vias between areas come where some had to go, and beside new tracks that may cut the areas.
+    let lost: Vec<NewVia> = State::of(old).vias.into_iter().filter(|v| v.is_ground && !new.copper.vias.contains(&v.is)).map(|v| v.is).collect();
+    let laid: Vec<ecad_poly::Segment> = found.copper.tracks.iter().map(|t| ecad_poly::Segment { a: t.a, b: t.b }).collect();
     new.copper.tracks.extend(found.copper.tracks);
     new.copper.vias.splice(first..first, found.copper.vias);
+    let count = new.copper.vias.len();
     stitch::add_ground_vias(board, rules, plan, watch, &mut new);
+    let is_near = |v: &NewVia| lost.iter().any(|l| l.net == v.net && l.at.distance(v.at) <= NEAR) || laid.iter().any(|t| t.distance_to(v.at) as f64 <= NEAR);
+    let added = new.copper.vias.split_off(count);
+    let all = added.len();
+    new.copper.vias.extend(added.into_iter().filter(is_near));
+    new.ground_vias -= count + all - new.copper.vias.len();
     let mut state = State::of(&new);
     trim(board, bare, &mut state, &new.open, false);
     (new.copper, new.ground_vias) = state.copper();
@@ -589,4 +711,38 @@ fn finished(board: &Board, rules: &Rules, bare: &Task, plan: &Arc<Plan>, watch: 
     new.copper.vias.iter().filter(|v| v.short.is_some()).for_each(|v| *shorts.entry(v.net).or_default() += 1);
     new.short_vias.retain(|g| shorts.contains_key(&g.net));
     Some(new)
+}
+
+/// Does it on a board that is routed. The `old` tracks and vias stay as they are, but others get tracks like them.
+pub fn of_routed(board: &mut Board, old: &HashSet<NodeId>, compute: &Compute, watch: &Watch) -> Result<Vec<Alike>, EditError> {
+    let mut found = Outcome::default();
+    let tracks = board.tracks.iter().filter(|t| !t.locked && t.mid.is_none() && !old.contains(&t.node));
+    let vias = board.vias.iter().filter(|v| !v.locked && !old.contains(&v.node));
+    let nodes: Vec<NodeId> = tracks.clone().map(|t| t.node).chain(vias.clone().map(|v| v.node)).collect();
+    found.copper.tracks = tracks.map(|t| NewTrack { a: t.start, b: t.end, width: t.width, layer: t.layer, net: t.net }).collect();
+    // Those without tracks join areas.
+    let has_track = |v: &&ecad_board::Via| board.tracks.iter().any(|t| t.net == v.net && (t.start == v.position || t.end == v.position));
+    let (own, ground): (Vec<_>, Vec<_>) = vias.partition(has_track);
+    let new = |v: &ecad_board::Via| {
+        let short = (v.kind != ecad_board::ViaKind::Through).then_some((v.top, v.bottom, v.kind));
+        NewVia { at: v.position, width: v.largest_size(), drill: v.drill, net: v.net, in_pad: None, short }
+    };
+    found.copper.vias = own.into_iter().chain(ground.iter().copied()).map(new).collect();
+    found.ground_vias = ground.len();
+    let mut bare = board.clone();
+    bare.edit("Remove tracks", |e| e.delete(&nodes))?;
+    let rules = Rules::load(&bare, &Places::new(&bare));
+    let Some(plan) = Wishes::of(&bare).0.plans(&bare, &rules).0.pop().filter(|p| !p.no_alike) else { return Ok(Vec::new()) };
+    let before = found.copper.clone();
+    // Nobody knows how long it took to route the board.
+    let steps = STEPS * (before.tracks.len() + before.vias.len()) as u64;
+    let told = compute.pool.install(|| make(&bare, &rules, &Arc::new(plan), watch, steps, &mut found, false));
+    if found.copper != before {
+        let names = board.nets.clone();
+        board.edit("Route equal circuits alike", |e| {
+            e.delete(&nodes)?;
+            found.copper.store(e, &names)
+        })?;
+    }
+    Ok(told)
 }

@@ -262,8 +262,8 @@ pub fn complete(
         for _ in 0..ROUNDS {
             let is_isolated = has_areas && ecad_isolation::free_areas(&mut board)?;
             let rules = Rules::load(&board, &Places::new(&board));
-            // Vias between ground areas come at the end, where these are for good.
-            let wishes = Wishes { no_ground_vias: true, ..Wishes::of(&board).0 };
+            // Vias between ground areas come at the end, where these are for good, and equal tracks once there are all.
+            let wishes = Wishes { no_ground_vias: true, no_alike: true, ..Wishes::of(&board).0 };
             let copper = route_as_wished(&board, &rules, &wishes, compute, watch).copper;
             let is_done = copper.tracks.is_empty() && copper.vias.is_empty();
             copper.add_to(&mut board)?;
@@ -271,6 +271,11 @@ pub fn complete(
             if is_done || !is_isolated {
                 break;
             }
+        }
+        if !watch.is_stopped() {
+            watch.begin("routing equal circuits alike");
+            let old = before.tracks.iter().map(|t| t.node).chain(before.vias.iter().map(|v| v.node)).collect();
+            ecad_autoroute::alike::of_routed(&mut board, &old, compute, watch)?;
         }
         ecad_flex::lay_new(&mut board, &laid)?;
         if !laid.is_empty() && !watch.is_stopped() && !Wishes::of(&board).0.no_lengths {

@@ -51,9 +51,9 @@ pub fn follow<T>(most: Option<Duration>, work: impl FnOnce(&Watch) -> T) -> (T, 
 }
 
 /// Options for what a person wants. Those from the fourth on are in the order of [`VARIABLES`].
-const WISHES: [&str; 17] = [
+const WISHES: [&str; 18] = [
     "--only", "--parts", "--area", "--first", "--skip", "--layers", "--no-vias", "--ways", "--via-price", "--vias-in-pads", "--gaps-through", "--widths",
-    "--ground-vias", "--pairs-apart", "--lengths", "--short-vias", "--supply-areas",
+    "--ground-vias", "--pairs-apart", "--lengths", "--short-vias", "--supply-areas", "--alike",
 ];
 
 /// Names after an option, with commas between them.
@@ -144,7 +144,8 @@ pub fn run(words: &[&str]) -> crate::Outcome {
                         13 => put(&mut wishes.apart, new.apart, is_more),
                         14 => wishes.no_lengths = new.no_lengths,
                         15 => wishes.short_vias = new.short_vias,
-                        _ => wishes.no_supply_areas = new.no_supply_areas,
+                        16 => wishes.no_supply_areas = new.no_supply_areas,
+                        _ => wishes.no_alike = new.no_alike,
                     }
                 }
             }
@@ -209,6 +210,9 @@ pub fn run(words: &[&str]) -> crate::Outcome {
     );
     if let Some(words) = ecad_autoroute::short::told(&board, &found.short_vias) {
         println!("{words}. --short-vias no goes without them");
+    }
+    if let Some(words) = ecad_autoroute::alike::told(&found.alike) {
+        println!("{words}. --alike no goes without them");
     }
     if let Some(words) = areas {
         println!("{words}. --supply-areas no goes without them");
