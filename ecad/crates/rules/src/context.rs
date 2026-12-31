@@ -38,7 +38,7 @@ pub(crate) enum Knows {
     Sorts,
     /// The same, but only of one of them.
     SortOf(Subject),
-    /// Which areas they are in.
+    /// Which areas they are in, and whether they are tracks, pads or vias.
     Places,
 }
 
