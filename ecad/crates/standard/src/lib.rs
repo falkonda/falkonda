@@ -4,6 +4,7 @@
 //! pads are the same as there, so that designs find their parts. All else is our own: sizes come from
 //! the sources that each module names, and nothing is copied from KiCad's files.
 
+mod can;
 mod chip;
 mod diode;
 mod dip;
@@ -19,8 +20,11 @@ mod so;
 mod son;
 mod sot;
 mod sot89;
+mod tab;
+mod tantalum;
 mod tie;
 mod vias;
+mod wire;
 
 /// A library as folders have it.
 #[derive(Clone, Debug)]
@@ -37,7 +41,12 @@ pub fn libraries() -> Vec<Library> {
         Library {
             name: "Capacitor_SMD",
             description: "Capacitors for the surface of the board",
-            footprints: chip::capacitors(),
+            footprints: [chip::capacitors(), can::all()].concat(),
+        },
+        Library {
+            name: "Capacitor_Tantalum_SMD",
+            description: "Tantalum capacitors that lie on the board",
+            footprints: tantalum::all(),
         },
         Library {
             name: "Connector_PinHeader_1.27mm",
@@ -89,6 +98,18 @@ pub fn libraries() -> Vec<Library> {
             description: "Diodes that lie on the board",
             footprints: diode::all(),
         },
+        Library { name: "Diode_THT", description: "Diodes with wires", footprints: wire::diodes() },
+        Library { name: "Crystal", description: "Crystals", footprints: wire::crystals() },
+        Library {
+            name: "Resistor_THT",
+            description: "Resistors with wires",
+            footprints: wire::resistors(),
+        },
+        Library {
+            name: "Capacitor_THT",
+            description: "Capacitors with wires",
+            footprints: wire::capacitors(),
+        },
         Library { name: "Fuse", description: "Fuses", footprints: chip::fuses() },
         Library {
             name: "Inductor_SMD",
@@ -104,6 +125,11 @@ pub fn libraries() -> Vec<Library> {
             name: "Package_TO_SOT_SMD",
             description: "Transistors and small chips that lie on the board",
             footprints: [sot::all(), sot89::all(), power::all()].concat(),
+        },
+        Library {
+            name: "Package_TO_SOT_THT",
+            description: "Transistors with leads through the board",
+            footprints: tab::all(),
         },
         Library {
             name: "Package_DFN_QFN",

@@ -3,7 +3,7 @@
 //! The pads follow from the sizes of the parts by IPC-7351B, for solder in the middle of the range
 //! (`ecad-package`). Each size is that of two makers together, so that the parts of both fit.
 
-use crate::draw::{Page, mm};
+use crate::draw::{Page, mm, two_pads};
 use ecad_package::{Density, Package, Size};
 use std::fmt::Write;
 
@@ -113,7 +113,72 @@ const LEDS: [Chip; 3] = [
 ];
 
 pub(crate) fn resistors() -> Vec<(String, String)> {
-    all("R", "Resistor", "Resistor_SMD", &RESISTORS)
+    let mut all = all("R", "Resistor", "Resistor_SMD", &RESISTORS);
+    all.extend(ROUND.iter().map(Round::file));
+    all
+}
+
+/// A resistor that is a small rod.
+struct Round {
+    name: &'static str,
+    size: &'static str,
+    long: [f64; 2],
+    thick: [f64; 2],
+    /// The room between the pads, how long and how wide they are.
+    pads: [f64; 3],
+}
+
+/// Vishay MMU, MMA and MMB (28963), and the pads that they want for both ways of soldering (28707,
+/// 28718: those for a wave of solder, which are the larger ones).
+const ROUND: [Round; 3] = [
+    Round {
+        name: "MicroMELF_MMU-0102",
+        size: "0102",
+        long: [2.1, 2.2],
+        thick: [1.0, 1.1],
+        pads: [0.7, 1.2, 1.5],
+    },
+    Round {
+        name: "MiniMELF_MMA-0204",
+        size: "0204",
+        long: [3.4, 3.6],
+        thick: [1.3, 1.4],
+        pads: [1.5, 1.5, 1.8],
+    },
+    Round {
+        name: "MELF_MMB-0207",
+        size: "0207",
+        long: [5.65, 5.8],
+        thick: [2.0, 2.2],
+        pads: [2.8, 2.1, 2.6],
+    },
+];
+
+impl Round {
+    fn file(&self) -> (String, String) {
+        let [between, long, wide] = self.pads;
+        let (inner, outer) = (between / 2.0, between / 2.0 + long);
+        let name = format!("R_{}", self.name);
+        let about = format!("Resistor, round, size {}, pads as the maker wants them", self.size);
+        let [x, y] = [self.long, self.thick].map(|[least, most]| (least + most) / 4.0);
+        let end = [outer + 0.25, y.max(wide / 2.0) + 0.42];
+        let text = (x / 2.0).min(1.2 * y).clamp(0.25, 1.0);
+        let mut page = Page::flat(&name, &about, "resistor melf", text, [-end[1], end[1]]);
+        page.shape(&[(-x, -y), (x, -y), (x, y), (-x, y)], 0.1, "F.Fab");
+        let [a, b] = end;
+        page.shape(&[(-a, -b), (a, -b), (a, b), (-a, b)], 0.05, "F.CrtYd");
+        // Beside the pads, so that they can be seen around the part.
+        let line = wide / 2.0 + 0.26;
+        for side in [-1.0, 1.0] {
+            page.line((-inner, side * line), (inner, side * line), 0.12, "F.SilkS");
+        }
+        page.add(&two_pads(inner, outer, wide));
+        page.add(&format!(
+            "(model \"${{KICAD10_3DMODEL_DIR}}/Resistor_SMD.3dshapes/{name}.step\" \
+             (offset (xyz 0 0 0)) (scale (xyz 1 1 1)) (rotate (xyz 0 0 0)))"
+        ));
+        (name, page.write())
+    }
 }
 
 pub(crate) fn capacitors() -> Vec<(String, String)> {

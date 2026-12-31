@@ -49,7 +49,13 @@ fn is_via(p: &Pad) -> bool {
 }
 
 /// Of these, what only KiCad has is still KiCad's.
-const PARTLY: [&str; 18] = [
+const PARTLY: [&str; 24] = [
+    "Crystal",
+    "Package_TO_SOT_THT",
+    "Resistor_THT",
+    "Capacitor_THT",
+    "Diode_THT",
+    "Capacitor_Tantalum_SMD",
     "Connector_PinHeader_1.27mm",
     "Connector_PinHeader_2.00mm",
     "Connector_PinSocket_1.27mm",
@@ -184,6 +190,8 @@ fn pads_are_where_kicad_has_them() {
                     && shared > 0.75 * a.size[i].min(b.size[i])
                     && (a.size[1 - i] - b.size[1 - i]).abs() < 0.11
             };
+            // Pads of these are by the makers, not by KiCad's formula.
+            let is_wide = ["CP_EIA", "CP_Elec", "C_Elec"].iter().any(|n| name.starts_with(n));
             let is_power = ["SOT-223", "TO-252", "TO-263"].iter().any(|n| name.starts_with(n));
             let is_so = ["Package_SO", "Package_QFP", "Package_TO_SOT_SMD"].contains(&library.name);
             // KiCad's pads for diodes are not by the leads: SOD-123 is 1.2 mm wide
@@ -194,17 +202,24 @@ fn pads_are_where_kicad_has_them() {
                 "Inductor_SMD" => 0.26,
                 _ => 0.21,
             };
+            // Wires of 0.5 mm are tight in KiCad's holes of 0.6 mm, and so are the widest leads of TO-220
+            // (1.01 by 0.61 mm) in 1.1 mm and of TO-247 in 1.5 mm.
+            let wider = match library.name {
+                "Package_TO_SOT_THT" => 0.201,
+                "Capacitor_THT" if ["D4.0", "D5.0"].iter().any(|d| name.contains(d)) => 0.101,
+                _ => 1e-6,
+            };
             // The ring of copper is ours too, so sizes may differ a little: most in the button head of M2.5.
             let is_same = |(a, b): (&Pad, &Pad)| {
                 a.number == b.number
                     && a.kind == b.kind
                     && a.layers == b.layers
-                    && is_near(&a.drill, &b.drill, 1e-6)
+                    && is_near(&a.drill, &b.drill, wider)
                     && match is_so {
                         _ if ["Package_DFN_QFN", "Package_SON"].contains(&library.name) => {
                             lies_under(a, b)
                         }
-                        true if is_power => lies_on(a, b),
+                        _ if is_power || is_wide => lies_on(a, b),
                         true => covers(a, b),
                         false => is_near(&a.at, &b.at, by) && is_near(&a.size, &b.size, size_by),
                     }
