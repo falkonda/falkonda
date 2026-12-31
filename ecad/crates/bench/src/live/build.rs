@@ -327,7 +327,7 @@ impl<'a> Plan<'a> {
                             quiet(&is_quiet, *end) || kind != Some(NetKind::Signal)
                         };
                         // A chip that was taken as holding something is asked again later.
-                        v.part_kind(e.part) != Kind::Resistor || e.ends.iter().all(is_steady)
+                        e.part == crate::input::NOBODY || v.part_kind(e.part) != Kind::Resistor || e.ends.iter().all(is_steady)
                     }
                     Does::Capacitor { .. } => true,
                     _ => false,
