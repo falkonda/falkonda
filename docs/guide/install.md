@@ -1,7 +1,7 @@
 # Install and update
 
 Falkonda runs on Windows 10 and 11 and on Linux, on 64-bit PCs. It costs nothing and needs no account. On Windows it is new and was hardly
-tried on real computers so far. macOS has never been tried.
+tried on real computers so far. There is no version for Macs yet.
 
 ## Windows
 
@@ -84,5 +84,5 @@ Falkonda tries several ways to draw its window by itself. If none works, it says
 | Windows | `%APPDATA%\ecad\problem.txt` |
 | Linux | `~/.local/state/ecad/problem.txt` |
 
-[Send it to us](https://github.com/falkonda/falkonda/issues/new) with a word on what you did. If it names `libxkbcommon-x11.so`, that
+[Send it to us](https://github.com/falkonda/falkonda/issues/new/choose) with a word on what you did. If it names `libxkbcommon-x11.so`, that
 library is missing. On Ubuntu or Debian: `sudo apt install libxkbcommon-x11-0`.

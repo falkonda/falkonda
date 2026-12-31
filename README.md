@@ -92,8 +92,10 @@
 
 <p align="center"><i>The arm bends 1,000 times less than the first of these shows. Nobody has printed or folded these parts.</i></p>
 
-- **Draw it:** sketches with rules, extrude, revolve, sweep, loft, holes, threads, rounds, shells and patterns, or a [script](cad/docs/guide/partscript.md).
+- **Draw it:** sketches with rules, extrude, revolve, sweep, loft, holes, threads, fillets, shells and patterns, or a [script](cad/docs/guide/partscript.md).
 - **Put it together:** joints that move, screws that fit their holes, a parts list and workshop drawings.
+- **Run the whole product:** the real program on its board turns the motors, and the parts move, push each other and fall. [How](cad/docs/guide/assemblies.md)
+- **Mill it:** Falkonda proposes tools and steps, writes the G-code, and shows in a simulation what would go wrong. [How](cad/docs/guide/milling.md)
 - **Bring what you have:** STEP, Fusion 360, SolidWorks, DXF, SVG and STL files.
 
 [How it is built](cad/docs/APP.md)
@@ -132,10 +134,11 @@ If the graphics card makes trouble, Falkonda tries other ways to draw by itself 
 
 ## What is missing
 
-- **Windows** was hardly tried on real computers so far. **macOS** has never been tried.
+- **Windows** was hardly tried on real computers so far. There is no version for **Macs** yet.
 - **3D parts:** strength and heat are an estimate for single parts, not for assemblies. Some rounds fail where many edges meet;
   Falkonda says so then. A ball cut by a rod that just touches its pole can come out empty or whole without a warning.
-- **3D printing, sheet metal and boards that bend** were checked by calculation and tests only. Nothing was made from them yet.
+- **3D printing, milling, sheet metal and boards that bend** were checked by calculation and tests only. Nothing was made from them yet, and no real
+  machine has run the G-code.
 - **Pictures on the graphics card** need an NVIDIA card from 2018 or later. Without one the processor does it.
 
 ## Something is wrong?

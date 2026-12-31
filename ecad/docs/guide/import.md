@@ -34,8 +34,6 @@ says what could not be read.
 
 ### DipTrace
 
-This comes with the next version, 0.7.0 cannot read these files yet.
-
 Boards (`.dip`), schematics (`.dch`), libraries of parts (`.eli`) and of footprints (`.lib`), as DipTrace saves them. Its export as
 XML is not read, so take the file itself.
 

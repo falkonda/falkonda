@@ -9,7 +9,6 @@ displays. Sliders set what its sensors feel. There is nothing to set up. In 3D (
 
 An ATmega328P, STM32F103, STM32F4, nRF52, RP2040, ESP32, ESP32-S2, S3, C3, C6 or H2 runs the file that you would flash: `.hex`, `.elf`, `.bin` or
 `.uf2`, and `main.py` on an RP2040, ESP32, ESP32-S2, ESP32-S3, ESP32-C3, ESP32-C6, nRF52840 or nRF52832. Falkonda takes the newest one near the board, or choose one under *Program*.
-Version 0.7.0 runs the ATmega328P, STM32F103, RP2040 and ESP32-C6; the others come with the next version.
 
 - What it prints stands below the program, and you can type to its serial port.
 - **Wi-Fi** of the ESP32, ESP32-S2, S3, C3 and C6 needs no setup: your program joins, and you open the web page of the board in your browser. The
@@ -17,7 +16,7 @@ Version 0.7.0 runs the ATmega328P, STM32F103, RP2040 and ESP32-C6; the others co
 - **Bluetooth** of the ESP32-C6 and ESP32-H2: a phone lies beside your board. Under *Phone (Bluetooth)* press *Join it and see what it offers*. Then you see its
   values, write to them, and are told when they change, as in the app on a real phone. Does your program look for a sensor instead?
   One lies near under *Sensor nearby (Bluetooth)*. It has the services that your program names, and you type what it says. Two of these chips
-  on one board find each other. Pairing doesn't work yet. Bluetooth comes with the next version.
+  on one board find each other. Pairing doesn't work yet.
 
 Modules plugged onto your board run too: Raspberry Pi Pico, XIAO RP2040, Arduino Nano, Uno, Pro Mini and Nano 33 BLE, Blue Pill,
 Black Pill, Nucleo-64 with an STM32F4 or STM32F103, XIAO, Feather and nice!nano with an nRF52840, and XIAO, SuperMini, Zero and
@@ -153,8 +152,6 @@ At the edge, for hands and cables
 > It doesn't replace a test in a laboratory. It sees what breaks, not chips that only stumble and start again, and it doesn't know your case.
 
 ## Conducted emissions: noise on the supply cable
-
-This comes with the version after 0.7.0.
 
 A switching supply takes its current in blocks. What its capacitors don't deliver comes through the cable, and disturbs whatever else
 hangs on it. **Conducted emissions** (`Alt F10`, or in the list of *Simulate*) shows how much, from 150 kHz to 30 MHz.
