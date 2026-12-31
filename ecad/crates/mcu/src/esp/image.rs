@@ -302,7 +302,7 @@ mod tests {
         for _ in 0..app[1] {
             let (to, long) = (word(&app, at).unwrap(), word(&app, at + 4).unwrap() as usize);
             at += 8;
-            if (KIND.flash.0..KIND.flash.1).contains(&to) {
+            if (KIND.map.flash.0..KIND.map.flash.1).contains(&to) {
                 assert_eq!(at % PAGE, to as usize % PAGE);
                 seen.push(to);
             } else if to != 0 {

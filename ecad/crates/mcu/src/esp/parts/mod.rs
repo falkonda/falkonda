@@ -1,4 +1,5 @@
-//! What is around the processor in an ESP32-C6. The others of its family are led to the same parts (`front`). Registers that nothing special happens at only keep what
+//! What is around the processor in an ESP32-C6. The others of its family are led to the same parts
+//! (`front`). Registers that nothing special happens at only keep what
 //! is written, from the values on that they have after a reset.
 
 pub mod air;
@@ -684,8 +685,10 @@ impl Parts {
         let is_seen = |p: u32| self.pins.watched >> p & 1 != 0;
         let is_high = |p: u32| !is_seen(p) || levels >> p & 1 != 0;
         self.is_strapped = true;
-        let strap = u32::from(is_high(8)) << 2 | u32::from(is_high(9)) << 3;
-        self.set(base::PINS + 0x38, strap | u32::from(is_high(2)) << 1);
+        // The ESP32-C3 shows its pin 2, too.
+        let two = self.front.is_some() && is_high(2);
+        let strap = u32::from(two) << 1 | u32::from(is_high(8)) << 2 | u32::from(is_high(9)) << 3;
+        self.set(base::PINS + 0x38, strap);
     }
 
     pub fn is_for_download(&self) -> bool {

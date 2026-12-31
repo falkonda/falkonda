@@ -226,7 +226,9 @@ mod tests {
     fn a_program_that_corrects_finds_the_voltage() {
         for (model, range) in [Model::C6, Model::C3].into_iter().flat_map(|m| (0..4u8).map(move |r| (m, r))) {
             for part in 1..10 {
-                let millivolts = f64::from(part) * [90.0, 120.0, 180.0, 310.0][usize::from(range)];
+                // As far as the sheets say that it can be used.
+                let most = if model == Model::C3 { [750.0, 1050.0, 1300.0, 2500.0] } else { [1000.0, 1300.0, 1900.0, 3300.0] };
+                let millivolts = f64::from(part) * most[usize::from(range)] / 10.0;
                 let found = corrected(model, number(model, millivolts, range), range.into());
                 assert!((found - millivolts).abs() < 1.0, "{millivolts} mV became {found}");
             }
