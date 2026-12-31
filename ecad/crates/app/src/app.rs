@@ -551,6 +551,8 @@ pub struct App {
     pub(crate) dressed: Option<theme::Shade>,
     /// The page with what the pointer catches is open.
     pub(crate) catching: bool,
+    /// Those of nets whose class has one, for this board.
+    pub(crate) net_colors: (std::sync::Weak<ecad_board::Board>, HashMap<NetId, theme::Color>),
     pub(crate) asked: Option<Asked>,
     /// What the reasons of the last answer were worked out from.
     pub(crate) explained: crate::why::Before,
@@ -739,6 +741,7 @@ impl App {
             asked_system: f64::MIN,
             dressed: None,
             catching: false,
+            net_colors: Default::default(),
             asked: None,
             explained: Default::default(),
             space: false,

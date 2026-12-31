@@ -4,7 +4,7 @@ The 80 open wishes with the most votes in KiCad's list on GitLab, looked up on 3
 them. **Have**: it was there. **New**: built for this list, comes with the version after 0.7.0. **Half**: a part of it, the
 rest is said. **No**: missing. Issue N is at `https://gitlab.com/kicad/code/kicad/-/issues/N`.
 
-**30 were there, 22 are new, 10 are half there, 18 are missing.** One of the missing belongs to the reader of Gerber files (10599).
+**30 were there, 23 are new, 10 are half there, 17 are missing.** One of the missing belongs to the reader of Gerber files (10599).
 
 | Votes | Issue | Wish | State | Where, or what is missing |
 | ---: | ---: | --- | --- | --- |
@@ -41,7 +41,7 @@ rest is said. **No**: missing. Issue N is at `https://gitlab.com/kicad/code/kica
 | 18 | 6329 | Simulate one sheet alone | No | |
 | 18 | 4122 | Shapes become keepouts | New | Keepout from drawings, `ecad keep-out --from` |
 | 17 | 15900 | Plots that follow each change | Have | SPICE simulation (Shift F11) |
-| 17 | 15589 | Colours of nets by pattern | No | Colours of net classes from KiCad show in the schematic |
+| 17 | 15589 | Colours of nets by pattern | New | Design rules, Net classes, *Colour*; `ecad rules BOARD Motor.nets=MOT_* Motor.color=#ff8800`. Wires in the schematic and lines of missing connections have it, laid tracks don't |
 | 17 | 9568 | Fanout of ball grids | Have | Fanout (X), `ecad fanout` |
 | 16 | 7390 | Search for every command | Have | Ctrl K |
 | 16 | 5151 | Rename a net everywhere | Have | Find and replace (Ctrl H), `ecad replace` |

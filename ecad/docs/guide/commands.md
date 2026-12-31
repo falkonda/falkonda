@@ -9,7 +9,7 @@ Everything the window does is also a command. `ecad help` lists all of them. The
 | `ecad layouts SCHEMATIC` | several finished boards to choose from |
 | `ecad arrange BOARD` | place the parts |
 | `ecad judge BOARD` | points for the places of the parts, and what could be better |
-| `ecad rules BOARD` | widths, gaps, vias, net classes, and who can make them |
+| `ecad rules BOARD` | widths, gaps, vias, net classes and their colours, and who can make them |
 | `ecad route BOARD` | lay the missing tracks |
 | `ecad along BOARD U1 20,8 40,8 J1` | lay all tracks between two parts along a rough line |
 | `ecad curve BOARD` | makes the corners of tracks round, or sharp again with `--sharp`; `--curved` does it for new tracks |
