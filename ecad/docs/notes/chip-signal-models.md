@@ -81,7 +81,13 @@ No eye of these was compared with a measured one.
 ## Where files come from
 "Find it at its maker" opens a search on the maker's site, and the program waits for the file in the folder of downloads. It never downloads by itself: many makers forbid programs, some want a sign-in.
 
+## Parts of type IBIS in schematics
+`crates/simulate/src/pin.rs` makes a subcircuit of one pin: `DEVICE` listens, `DCDRIVER` holds a level or lets go, `RECTDRIVER` sends `n` square waves (`ton`, `toff`, `td`), `PRBSDRIVER` sends `n` bits at `f0`. The names of the fields come from the schematic that KiCad ships as an example (`demos/simulation/ibis`), not from its code. Values that it does not know are said and left out; 10 waves or bits if `n` is missing. The bits are x⁷ + x⁶ + 1 and need not be those of KiCad. Its supply comes from the file, so no net of the schematic feeds it.
+
+That example (six parts, all four types, 2 µs) runs in 0.02 s. ngspice, given the circuit that we write (`--netlist`), is nowhere more than
+1.1 mV off at 5 V. That checks the sums, not the way from the file to the circuit: KiCad itself was not asked.
+
 ## Not in it
 - Differential pairs: each line of a pair is a pin of its own. What flows between the two (`[Series Pin Mapping]`) is read and not used.
 - Couplings between the pins of a case, `[Composite Current]` and the noise of many pins that switch at once.
-- Parts of type IBIS in KiCad's schematics are still not simulated.
+- In schematics: pairs (`Sim.Ibis.Diff`), and slow or fast chips.
