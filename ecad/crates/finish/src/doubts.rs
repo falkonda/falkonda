@@ -46,6 +46,8 @@ pub enum About {
     Holes,
     /// It breaks where it is bent, or can't be bent like that.
     Bends,
+    /// Something that a person put on the drawings is about what is gone.
+    Drawings,
 }
 
 pub(crate) fn count(n: usize, one: &str, many: &str) -> String {
@@ -203,6 +205,9 @@ pub fn doubts(board: &Board, old: bool) -> Vec<Doubt> {
         if f.severity == ecad_flex::Severity::Error && !f.is_forbidden {
             add(About::Bends, f.text, f.nodes);
         }
+    }
+    for text in ecad_drawing::doubts(board) {
+        add(About::Drawings, text, Vec::new());
     }
     if old && empty.is_empty() && touching.is_empty() {
         let text = "The copper areas may be older than the last changes";
