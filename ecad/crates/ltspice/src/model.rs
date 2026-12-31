@@ -44,6 +44,7 @@ fn quoted(s: &str) -> String {
 /// Says that SPICE gets a line with this text.
 fn line(letter: char, model: &str, numbers: &[&str], library: Option<&str>) -> Vec<Field> {
     let library = library.map_or(String::new(), |l| format!(" lib={}", quoted(l)));
+    let model = &text::micro(model);
     let pins: Vec<String> = numbers.iter().enumerate().map(|(i, n)| format!("{n}={}", i + 1)).collect();
     vec![
         field("Sim.Device", "SPICE", true),

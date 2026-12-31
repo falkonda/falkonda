@@ -119,6 +119,11 @@ pub fn shown(s: &str) -> String {
     plain(s)
 }
 
+/// Values for SPICE without the letter that LTspice shows for micro.
+pub fn micro(s: &str) -> String {
+    s.replace(['µ', 'μ'], "u")
+}
+
 /// A number as LTspice reads it: `10Meg`, `4k7`, `100n`, `1µF`. What follows the prefix is a unit.
 pub fn number(s: &str) -> Option<f64> {
     let s = s.trim();

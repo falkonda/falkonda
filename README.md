@@ -39,7 +39,7 @@
 <p align="center"><i>The same board, close to its processor and memory.</i></p>
 
 - **From the schematic to the board:** Falkonda places the parts and lays the tracks by itself, or you do it by hand.
-- **It opens and saves KiCad's own files**, and reads those of Altium, Eagle, OrCAD, Allegro, PADS, EasyEDA, DipTrace, CADSTAR and P-CAD.
+- **It opens and saves KiCad's own files**, and reads those of Altium, Eagle, OrCAD, Allegro, PADS, EasyEDA, DipTrace, CADSTAR, P-CAD and LTspice.
 - **It checks** the rules of the board, its supply, fast signals and heat, and says how to repair what is wrong.
 - **It makes the files for the factory**, also for boards that bend and for several boards in one product.
 

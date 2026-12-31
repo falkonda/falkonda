@@ -184,7 +184,6 @@ impl Line {
             _ => LineStyle::Solid,
         };
         let width = if self.wide { 304_800 } else { 152_400 };
-        let place = |x: f64, y: f64| text::place(pt(x.round() as i32, y.round() as i32));
         let shape = match self.shape {
             Drawn::Line(a, b) => Shape::Lines(vec![text::place(a), text::place(b)]),
             Drawn::Rect(a, b) => Shape::Rect { a: text::place(a), b: text::place(b), radius: 0 },
@@ -208,7 +207,6 @@ impl Line {
                 }
             }
         };
-        let _ = place;
         Figure { shape, pen: Pen { width, style, color: None }, paint: Paint::None }
     }
 }

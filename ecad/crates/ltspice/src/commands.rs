@@ -15,7 +15,7 @@ pub struct Said {
 /// Rewrites commands. `None` if nothing is left of them.
 pub fn convert(content: &str, models: &mut Models) -> Said {
     let mut out: Vec<String> = Vec::new();
-    for line in content.lines() {
+    for line in text::micro(content).lines() {
         let line = line.trim_end();
         if let Some(rest) = command(line, &INCLUDES) {
             match models.libraries.include(rest, models.files, models.report) {

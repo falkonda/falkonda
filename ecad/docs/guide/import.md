@@ -5,7 +5,7 @@
 Falkonda works on KiCad's own files. Open a `.kicad_pro`, `.kicad_sch` or `.kicad_pcb`, and go on in either program.
 What Falkonda does not understand, it keeps and writes back. For files of KiCad 5 and older: `ecad convert FILE`.
 
-## Altium, Eagle, EasyEDA, Allegro, OrCAD, PADS, DipTrace, CADSTAR, P-CAD
+## Altium, Eagle, EasyEDA, Allegro, OrCAD, PADS, DipTrace, CADSTAR, P-CAD, LTspice
 
 Drop a file or a whole folder on the start screen, or press **Bring over a folder**. With a command:
 
@@ -57,6 +57,8 @@ window, or add it with `ecad parts add parts.lib`.
 
 ### P-CAD
 
+This comes with the next version, 0.7.0 cannot read these files yet.
+
 Falkonda reads the text files of P-CAD, not those it usually saves. In P-CAD: *File > Save As*, with *ASCII Files* as the type,
 for boards (`.pcb`) and schematics (`.sch`). Libraries (`.lia`) come from its Library Manager in the same way.
 
@@ -64,6 +66,27 @@ Keep the board and the schematic in one folder: open one of them, and Falkonda f
 the window, or with `ecad parts add parts.lia`.
 
 Supply pins that a schematic of P-CAD does not show stand below the drawing, each with the name of its net.
+
+### LTspice
+
+This comes with the next version, 0.7.0 cannot read these files yet.
+
+Open a schematic (`.asc`), and press **Simulate**: sources, commands and models come along. With a command:
+
+```sh
+ecad import filter.asc my-folder
+ecad simulate my-folder/filter.kicad_sch
+```
+
+- Leave files with models (`.lib`, `.sub`) and your own symbols (`.asy`) beside the schematic. They come along, and so do pages below it.
+- With LTspice on the same computer, its own symbols and models are found by themselves. If it lies in another place, name its folder
+  `lib` in `LTSPICE_LIB`.
+- Without it, its usual symbols are drawn as they are there, and chips and transistors get usual models. `import-notes.txt` says which.
+- Add a symbol to your library by dropping its `.asy` on the window, or with `ecad parts add chip.asy`.
+
+LTspice knows no footprints. Choose one for each part before you make a board of it.
+
+Not taken over: `.step` (the first value counts, others are set with `--step`), formulas with `Laplace`, and sound files.
 
 ## Keys you know
 
