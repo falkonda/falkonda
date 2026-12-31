@@ -62,7 +62,7 @@ mod triangle;
 mod view;
 mod warm;
 
-pub use ages::{Age, Ages, Fate, Habits, Known, Load as Switches, Store, Until, Wears, count, often, rate};
+pub use ages::{Age, Ages, Fate, Habits, Known, Load as Switches, Often, Store, Until, Wears, count, often, rate};
 pub use cell::Fades;
 pub use copper::{Copper, Losses, Mostly, Reached, Way};
 pub use drive::Switched;

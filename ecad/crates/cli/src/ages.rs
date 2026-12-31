@@ -1,7 +1,7 @@
 //! `ecad ages`: what on a board wears out or gets empty, how long it lasts, and what goes first.
 
 use crate::bench::{Options, table};
-use ecad_bench::{Age, Bench, Habits, Until, Work, often, rate};
+use ecad_bench::{Age, Bench, Habits, Often, Until, Work, often, rate};
 use ecad_board::Board;
 use ecad_heat::Body;
 use std::path::Path;
@@ -61,10 +61,9 @@ pub fn run(file: &str, options: &[&str]) -> crate::Outcome {
     let body = Body::new(&board).ok_or("this board has no outline yet")?;
     if let Some(seconds) = runs_for {
         let (rest, most) = (bench.run(Work::Normal)?, bench.run(Work::Most)?);
-        let mut counted = crate::live::counted(&bench, &board, &roles, file, &programs, &rest, &most, seconds)?;
-        // The board only does it while it is on. What a person tells counts more.
-        counted.iter_mut().for_each(|c| c.1 *= habits.hours / 24.0);
-        habits.often.splice(0..0, counted);
+        let counted = crate::live::counted(&bench, &board, &roles, file, &programs, &rest, &most, seconds)?;
+        // What a person tells counts more.
+        habits.often.splice(0..0, counted.into_iter().map(|(part, an_hour)| (part, Often::AnHour(an_hour))));
     }
     let runs = bench.run_all(&body)?;
     let ages = bench.ages(&runs, &bench.lives(&runs));
@@ -84,7 +83,7 @@ fn show(board: &Board, ages: &ecad_bench::Ages, habits: &Habits, is_all: bool) {
     let (sure, open): (Vec<_>, Vec<_>) = first.iter().partition(|(_, u)| !matches!(u[0], Until::Times(_)));
     let row = |(age, [normal, most]): &(&Age, [Until; 2])| {
         let Ok(known) = &age.known else { return };
-        let often = age.often(habits).zip(age.wears.use_says()).map(|(n, says)| format!("{says} {}", rate(n)));
+        let often = age.often(habits).zip(age.wears.use_says()).map(|(n, says)| format!("{says} {}", n.says()));
         let under = [often.unwrap_or_default(), known.under.clone()].into_iter().filter(|t| !t.is_empty());
         println!("  {}  {}", part(age.part), age.wears.says());
         let at_most = if most == normal { String::new() } else { format!(", with all chips at their most {}", most.says()) };

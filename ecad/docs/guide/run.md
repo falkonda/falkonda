@@ -164,8 +164,8 @@ would help: relays, fans, batteries, lamps, LEDs, memories, plugs, buttons and c
 
 - **On for** is how many hours a day the board is on.
 - A click on a part shows what its maker promises, what it has to bear here, and what helps.
-- A relay or a plug lasts so many uses. Type how often it is used, such as `20 a day`, and it becomes years. If you let the board
-  run (`F11`) first, its count is offered.
+- A relay or a plug lasts so many uses. Type how often it is used, such as `20 a day`, and it becomes years. `3 an hour` counts
+  only while the board is on. If you let the board run (`F11`) first, its count is offered.
 - **Not known** lists the parts that nothing is known of. Type what the data sheet says right there, such as `100000 at 10 A`.
   It is kept in the part, on the board and in the schematic.
 - **Save as a table** writes all of it for a spreadsheet.

@@ -11,7 +11,7 @@ use crate::power::{head, row};
 use crate::theme::{self, Color};
 use crate::ui::{Area, Side, Ui, id, text};
 use crate::unread::unwritten;
-use ecad_bench::{Age, Ages, By, Habits, Settings, Until, Wears, rate};
+use ecad_bench::{Age, Ages, By, Habits, Often, Settings, Until, Wears, rate};
 use ecad_board::Board;
 use ecad_schematic::Design;
 use std::path::PathBuf;
@@ -52,8 +52,9 @@ pub(crate) struct Counted {
 }
 
 impl Counted {
-    fn a_day(&self) -> f64 {
-        f64::from(self.count) / self.seconds * 86_400.0
+    /// The board only does it while it is on.
+    fn an_hour(&self) -> f64 {
+        (f64::from(self.count) / self.seconds * 3600.0).max(1.0).round()
     }
 }
 
@@ -423,7 +424,7 @@ impl Page {
             says(ui, inner, y, &format!("With all chips at their most: {}.", most.says()), theme::TEXT);
         }
         if let Some((often, use_says)) = age.often(&self.habits).zip(age.wears.use_says()) {
-            says(ui, inner, y, &format!("{} {}.", capital(use_says), rate(often)), theme::TEXT);
+            says(ui, inner, y, &format!("{} {}.", capital(use_says), often.says()), theme::TEXT);
         }
         says(ui, inner, y, &format!("Made for {}.", known.told), theme::TEXT);
         if !known.under.is_empty() {
@@ -479,12 +480,11 @@ impl Page {
         }
         self.field(ui, at, y, ("How often", "20 a day"), Spot::Field(names.to_vec(), wears, USED), &now(USED), pressed);
         if let Some(counted) = self.counted(&names[0]).filter(|_| names.len() == 1) {
-            // The board only does it while it is on.
-            let a_day = counted.a_day() * self.habits.hours / 24.0;
-            let words = format!("The running board did it {} times in {:.0} seconds. That is {}.", counted.count, counted.seconds, rate(a_day));
+            let an_hour = counted.an_hour();
+            let words = format!("The running board did it {} times in {:.0} seconds. That is {}.", counted.count, counted.seconds, Often::AnHour(an_hour).says());
             says(ui, at, y, &words, theme::TEXT);
             if ui.side_button("take counted", Area::new(at.x, *y, 110.0, theme::BUTTON), "Take that") {
-                *pressed = Some(Pressed::Write(names.to_vec(), USED, format!("{:.0} a day", a_day.max(1.0))));
+                *pressed = Some(Pressed::Write(names.to_vec(), USED, format!("{an_hour} an hour")));
             }
             *y += theme::BUTTON + GAP;
         } else if matches!(wears, Wears::Contacts | Wears::Memory) && now(USED).is_empty() {

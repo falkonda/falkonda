@@ -130,8 +130,36 @@ pub(crate) fn figures(text: &str) -> Option<Figures> {
     (!out.is_empty()).then_some(out)
 }
 
-/// How often a day something is used: `20/day`, `3 per hour`, `once a week`, `2 a month`.
-pub fn often(text: &str) -> Option<f64> {
+/// How often something is used.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum Often {
+    /// However long the board is on.
+    ADay(f64),
+    /// While the board is on.
+    AnHour(f64),
+}
+
+impl Often {
+    /// How often a day that is, if the board is on for so many hours of it.
+    pub fn a_day(self, hours: f64) -> f64 {
+        match self {
+            Often::ADay(times) => times,
+            Often::AnHour(times) => times * hours,
+        }
+    }
+
+    pub fn says(self) -> String {
+        match self {
+            Often::ADay(times) => super::rate(times),
+            Often::AnHour(times) if times >= 59.5 => format!("{} while it is on", super::times(times / 60.0, "a minute")),
+            Often::AnHour(times) => format!("{} while it is on", super::times(times, "an hour")),
+        }
+    }
+}
+
+/// How often something is used: `20/day`, `3 per hour`, `once a week`, `2 a month`. By the hour or shorter, it means
+/// while the board is on.
+pub fn often(text: &str) -> Option<Often> {
     let text = text.trim().to_lowercase().replace("once", "1").replace("twice", "2").replace("daily", "/day");
     let end = text.find(|c: char| !(c.is_ascii_digit() || matches!(c, '.' | ','))).unwrap_or(text.len());
     let number = match &text[..end] {
@@ -140,16 +168,16 @@ pub fn often(text: &str) -> Option<f64> {
     };
     let unit = text[end..].split(|c: char| !c.is_alphabetic()).rfind(|w| !w.is_empty()).unwrap_or("day");
     let days = match unit {
-        "second" | "s" | "seconds" => 1.0 / 86_400.0,
-        "minute" | "min" | "minutes" => 1.0 / 1440.0,
-        "hour" | "h" | "hours" => 1.0 / 24.0,
+        "second" | "s" | "seconds" => return (number > 0.0).then_some(Often::AnHour(3600.0 * number)),
+        "minute" | "min" | "minutes" => return (number > 0.0).then_some(Often::AnHour(60.0 * number)),
+        "hour" | "h" | "hours" => return (number > 0.0).then_some(Often::AnHour(number)),
         "day" | "d" | "days" | "times" => 1.0,
         "week" | "weeks" => 7.0,
         "month" | "months" => 365.25 / 12.0,
         "year" | "years" => 365.25,
         _ => return None,
     };
-    (number > 0.0).then_some(number / days)
+    (number > 0.0).then_some(Often::ADay(number / days))
 }
 
 /// A row of `ages.txt`.
@@ -222,8 +250,14 @@ mod tests {
             ("20/day", 20.0), ("20", 20.0), ("3 per hour", 72.0), ("once a week", 1.0 / 7.0), ("daily", 1.0),
             ("1,000 a day", 1000.0), ("2 times a day", 2.0), ("0.5/minute", 720.0),
         ] {
-            assert!((often(text).unwrap_or_else(|| panic!("{text}")) / a_day - 1.0).abs() < 1e-9, "{text}");
+            assert!((often(text).unwrap_or_else(|| panic!("{text}")).a_day(24.0) / a_day - 1.0).abs() < 1e-9, "{text}");
         }
+        // By the hour it happens only while the board is on.
+        assert_eq!((often("3 per hour").unwrap().a_day(8.0), often("20/day").unwrap().a_day(8.0)), (24.0, 20.0));
+        let says = |text| often(text).unwrap().says();
+        assert_eq!(says("1/minute"), "once a minute while it is on");
+        assert_eq!((says("4 an hour"), says("0.5/h")), ("4 times an hour while it is on".to_owned(), "0.5 times an hour while it is on".to_owned()));
+        assert_eq!(says("500 a day"), "500 times a day");
         assert_eq!((often("often"), often("0/day"), often("3/moon")), (None, None, None));
     }
 

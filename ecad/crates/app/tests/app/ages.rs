@@ -176,9 +176,9 @@ fn the_running_board_says_how_often() {
     p.clicks_button("take counted");
     p.waits_for_ages();
     let used = p.says_of("K1", "Used").expect("it is written down").to_owned();
-    let a_day: f64 = used.trim_end_matches(" a day").parse().unwrap();
+    let an_hour: f64 = used.trim_end_matches(" an hour").parse().unwrap();
     // Twice in 2.5 seconds or a little more.
-    assert!((2_000.0..=70_000.0).contains(&a_day), "{used}");
+    assert!((80.0..=2_900.0).contains(&an_hour), "{used}");
 }
 
 #[test]

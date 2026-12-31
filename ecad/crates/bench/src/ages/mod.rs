@@ -8,7 +8,7 @@
 mod read;
 mod rules;
 
-pub use read::often;
+pub use read::{Often, often};
 pub use rules::Load;
 
 use crate::element::{Does, Element, End};
@@ -169,8 +169,8 @@ impl Wears {
 pub struct Habits {
     /// Hours a day that it is on.
     pub hours: f64,
-    /// How often a day parts are used, in place of what their fields say.
-    pub often: Vec<(u32, f64)>,
+    /// How often parts are used, in place of what their fields say.
+    pub often: Vec<(u32, Often)>,
 }
 
 impl Default for Habits {
@@ -208,8 +208,8 @@ pub struct Known {
     pub most: Fate,
     /// It doesn't last longer than this however little it is used, in years.
     pub longest: Option<f64>,
-    /// How often a day it is used, as its field says.
-    pub often: Option<f64>,
+    /// How often it is used, as its field says.
+    pub often: Option<Often>,
     pub by: By,
     /// What its maker promises, and who says so.
     pub told: String,
@@ -284,13 +284,15 @@ pub fn count(n: f64) -> String {
 /// How often something happens: `20 times a day`, `twice a week`.
 pub fn rate(a_day: f64) -> String {
     let (n, unit) = match a_day {
-        d if d >= 48.0 * 60.0 => (d / 1440.0, "a minute"),
-        d if d >= 48.0 => (d / 24.0, "an hour"),
         d if d >= 0.95 => (d, "a day"),
         d if 7.0 * d >= 0.95 => (7.0 * d, "a week"),
         d if 365.25 / 12.0 * d >= 0.95 => (365.25 / 12.0 * d, "a month"),
         d => (365.25 * d, "a year"),
     };
+    times(n, unit)
+}
+
+fn times(n: f64, unit: &str) -> String {
     match n {
         n if (0.95..1.05).contains(&n) => format!("once {unit}"),
         n if n < 9.95 => format!("{} times {unit}", three((n * 10.0).round() / 10.0)),
@@ -299,8 +301,8 @@ pub fn rate(a_day: f64) -> String {
 }
 
 impl Age {
-    /// How often a day it is used, if that is known.
-    pub fn often(&self, habits: &Habits) -> Option<f64> {
+    /// How often it is used, if that is known.
+    pub fn often(&self, habits: &Habits) -> Option<Often> {
         let told = habits.often.iter().rfind(|o| o.0 == self.part).map(|o| o.1);
         told.or_else(|| self.known.as_ref().ok()?.often)
     }
@@ -308,7 +310,7 @@ impl Age {
     /// How long it lasts in normal use and with all chips at their most.
     pub fn until(&self, habits: &Habits) -> Option<[Until; 2]> {
         let known = self.known.as_ref().ok()?;
-        let often = self.often(habits);
+        let often = self.often(habits).map(|o| o.a_day(habits.hours));
         let of = |fate: &Fate| {
             let store = match fate {
                 Fate::TooMuch(what) => return Until::TooMuch(what.clone()),
@@ -425,7 +427,7 @@ impl Ages {
         };
         for (age, [normal, most]) in self.first(habits) {
             let Ok(known) = &age.known else { continue };
-            let often = age.often(habits).map_or(String::new(), rate);
+            let often = age.often(habits).map_or(String::new(), Often::says);
             row(age.part, [age.wears.says(), &normal.says(), &most.says(), &often, &known.told, &known.under, &known.helps]);
         }
         for (wears, why, parts) in self.unknown() {
@@ -841,7 +843,7 @@ mod tests {
         assert_eq!((count(97_403.0), count(1e6), count(312.4)), ("97,400".to_owned(), "1,000,000".to_owned(), "312".to_owned()));
         for (a_day, says) in [
             (27.4, "27 times a day"), (1.0, "once a day"), (0.41, "2.9 times a week"), (0.054, "1.6 times a month"),
-            (0.005, "1.8 times a year"), (96.0, "4 times an hour"), (14_400.0, "10 times a minute"),
+            (0.005, "1.8 times a year"), (96.0, "96 times a day"), (14_400.0, "14,400 times a day"),
         ] {
             assert_eq!(rate(a_day), says);
         }

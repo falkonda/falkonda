@@ -195,7 +195,7 @@ ecad: tools for KiCad boards and schematics
   ecad ages BOARD               what wears out or gets empty first, in years, and what would help: capacitors,
                                 relays, fans, lamps, batteries, memories, plugs and buttons. A part of which
                                 nothing is known is named
-      --often K1=20/day         how often a part is used: /hour, /day, /week, /month (its field Used keeps it)
+      --often K1=20/day         how often a part is used: /day, /week, /month, or /hour while it is on (field Used)
       --on 8                    hours a day that the board is on; else it is always on
       --run 20                  let its program run for so many seconds, and count how often it switches
                                 relays and writes to memories; --program FILE if it isn't beside the board

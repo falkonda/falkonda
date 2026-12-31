@@ -469,7 +469,7 @@ fn likeness(live: &Live, names: &Names) {
     }
 }
 
-/// How often a day relays switch and programs write the same place of a memory, by the parts, if the board goes
+/// How often an hour relays switch and programs write the same place of a memory, by the parts, if the board goes
 /// on as it does within so many seconds. What it does only when it starts isn't counted.
 #[allow(clippy::too_many_arguments)]
 pub fn counted(
@@ -496,7 +496,7 @@ pub fn counted(
             _ => println!("  {} {what} {count} times", names.part(now.part)),
         }
         if count > 0 {
-            out.push((now.part, f64::from(count) / taken * 86_400.0));
+            out.push((now.part, f64::from(count) / taken * 3600.0));
         }
     }
     println!();

@@ -41,7 +41,7 @@ fn it_tells_what_goes_first() {
 
     let (code, said) = ages(&board, &["--on", "12", "--often", "k1=1/minute", "--table", &table]);
     assert_eq!(code, Some(0), "{said}");
-    assert!(said.contains("K1 goes first") && said.contains("switched on once a minute"), "{said}");
+    assert!(said.contains("K1 goes first") && said.contains("switched on once a minute while it is on"), "{said}");
     let rows = std::fs::read_to_string(&table).unwrap();
     assert!(rows.contains("\"K1\"") && rows.contains("\"J2\",\"Fan 4414H\",\"bearings of a fan\",\"13 years\""), "{rows}");
     // While it runs nobody presses anything, and that is no number.

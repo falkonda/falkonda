@@ -5,7 +5,7 @@ mod common;
 mod table;
 
 use common::{board, part, two};
-use ecad_bench::{Age, Ages, By, Habits, Settings, Until, Wears, Worn, read_firmware};
+use ecad_bench::{Age, Ages, By, Habits, Often, Settings, Until, Wears, Worn, read_firmware};
 use table::{Table, capacitor, close, plug, resistor};
 
 fn with(part: String, fields: &[(&str, &str)]) -> String {
@@ -73,8 +73,14 @@ fn a_relay_lasts_as_its_current_lets_it() {
     let habits = Habits::default();
     close(years(&used, "K1", &habits), times(&half, "K1") / 36_525.0, 1e-6);
     // Once more is said on the page.
-    let twice = Habits { often: vec![(age(&used, "K1").part, 200.0)], ..habits };
+    let twice = Habits { often: vec![(age(&used, "K1").part, Often::ADay(200.0))], ..habits };
     close(years(&used, "K1", &twice), times(&half, "K1") / 73_050.0, 1e-6);
+    // By the hour it is used only while the board is on.
+    let hourly = of("2.4", &[("Used", "10 an hour")]);
+    for hours in [24.0, 6.0] {
+        let habits = Habits { hours, often: Vec::new() };
+        close(years(&hourly, "K1", &habits), times(&half, "K1") / 3_652.5 / hours, 1e-6);
+    }
 }
 
 /// Sparks of direct current last longer above 30 V, which no rule here knows. So it is said.

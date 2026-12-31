@@ -19,7 +19,8 @@ motors, lamps, LEDs, batteries, memories, plugs, buttons, knobs, and the capacit
   their most. Nothing there (below 1 mA)? Then the most that it is made for is taken, and the list says so. The field
   `Switches` (`3 A`, `2 A motor`, `0.5 A lamp`) counts more.
 - **How often** something is used only a person knows: field `Used`, or `--often K1=20/day`. Without it the answer is a number
-  of uses, and how often a day that would be for ten years.
+  of uses, and how often a day that would be for ten years. By the day, week or year it counts however long the board is on, by
+  the hour or shorter only while it is on (`Often`).
 - **The running board counts too** (`Live::worn`): switchings of relays, and writes to the same place of a memory, in chips on a
   bus and in the flash and EEPROM of processors. `--run 10` uses it, and the window offers it after F11.
 - `Ages` holds what is known, `Habits` how the board is used. So other hours a day need no new simulation.
