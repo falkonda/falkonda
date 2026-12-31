@@ -42,7 +42,7 @@ pub struct Packed {
     pub runs: Vec<Run>,
     /// The product as it stands in the case.
     pub stood: Stood,
-    /// The product with a place for each of its boards.
+    /// The names of the boards.
     pub name: Vec<String>,
 }
 

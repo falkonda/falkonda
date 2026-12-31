@@ -51,6 +51,7 @@ It is worked out from the copper as it is filled now. What happens inside the ch
    a table, which side is up, and whether a fan blows through it. Select a part to lead its heat to the case with a pad.
 
 Save the case again in the other program, and the list follows by itself. What you said is kept beside the board.
+More boards in the same case? See [several boards](several-boards.md#do-all-boards-fit-into-one-case).
 
 ```sh
 ecad case board.kicad_pcb case.step          # what doesn’t fit, and how warm it gets

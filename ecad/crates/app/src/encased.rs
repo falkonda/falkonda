@@ -144,6 +144,8 @@ enum Pressed {
     Close,
     Choose,
     Board,
+    /// Several boards in the same case.
+    More,
     Power,
     Forget,
     Finding(usize),
@@ -307,7 +309,7 @@ impl App {
 
     /// Whether the case is still being looked at.
     pub fn is_busy_with_case(&self) -> bool {
-        self.encased.is_busy() || self.joined.as_ref().is_some_and(|p| p.case.is_busy() || p.case.around.is_busy())
+        self.encased.is_busy() || self.joined.as_ref().is_some_and(|p| p.case.is_busy() || p.case.around.is_busy() || p.case.around.is_to_come())
     }
 
     /// Whether the board has a case that is not looked at yet, so that nothing can be told about its warmth.
@@ -540,6 +542,7 @@ impl App {
             Some(Pressed::Finding(i)) if self.encased.picked == Some(i) => self.encased.picked = None,
             Some(Pressed::Finding(i)) => self.go_to_finding(i),
             Some(Pressed::Part(part)) => self.go_to_warm(Target::Part(part)),
+            Some(Pressed::More) => self.run(Command::Product),
             Some(Pressed::Say(setup)) => self.say_of_case(setup),
         }
     }
@@ -588,6 +591,13 @@ fn finding(ui: &mut Ui, at: Area, y: &mut f32, i: usize, words: &str, level: Lev
         ui.text(inner.cut_top(LINE), Side::Left, line, style);
     }
     clicked
+}
+
+/// Leads to the page for several boards in one case.
+fn more(ui: &mut Ui, at: Area, y: &mut f32) -> Option<Pressed> {
+    *y += GAP;
+    says(ui, at, y, "Are more boards in the same case? They can be in each other’s way, warm each other, and their cables need room.", theme::QUIET);
+    buttons(ui, at, y, "boards in case", &["Check several boards in one case"]).map(|_| Pressed::More)
 }
 
 /// Buttons beside each other, equally wide. Gives the number of the one that was clicked.
@@ -660,6 +670,7 @@ impl Encased {
                 y += GAP;
                 says(ui, at, &mut y, "How sure is this? Openings are measured in the file. How thick the grip of a plug is, is usual for its kind, and cables differ. Warmth is a few degrees off, as real cases are.", theme::QUIET);
             }
+            pressed = more(ui, at, &mut y).or(pressed.take());
             y += GAP;
             if buttons(ui, at, &mut y, "no case", &["Take the case away"]).is_some() {
                 pressed = Some(Pressed::Forget);
@@ -683,7 +694,8 @@ impl Encased {
             return Some(Pressed::Choose);
         }
         says(ui, area, &mut y, "No case yet? Save the board for the program that you draw it with.", theme::QUIET);
-        buttons(ui, area, &mut y, "board for case", &["Save the board as STEP…"]).map(|_| Pressed::Board)
+        let board = buttons(ui, area, &mut y, "board for case", &["Save the board as STEP…"]).map(|_| Pressed::Board);
+        board.or(more(ui, area, &mut y))
     }
 
     fn findings(&mut self, ui: &mut Ui, at: Area, y: &mut f32, look: &Look, warm: Option<&Result<Warm, String>>, pressed: &mut Option<Pressed>) {

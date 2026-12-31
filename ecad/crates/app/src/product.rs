@@ -310,6 +310,12 @@ impl App {
         self.joined.as_ref()?.case.middle_of(board)
     }
 
+    /// All boards of the product in their case, once it was looked at, and how warm they get, once that is known.
+    pub fn boards_in_case(&self) -> Option<(&ecad_enclosure::Packed, Option<&Result<ecad_enclosure::Shared, String>>)> {
+        let around = &self.joined.as_ref()?.case.around;
+        Some((&around.seen()?.packed, around.warm.as_ref()))
+    }
+
     /// The folder with everything for the factory, once it was written.
     pub fn made_product(&self) -> Option<PathBuf> {
         let page = self.joined.as_ref()?;
@@ -765,6 +771,11 @@ impl App {
                 self.ui.scroll_by("product side", -1e9);
             }
             fits::Do::Choose => self.requests.push(Request::ChooseCase(page.file.parent().map(Path::to_owned))),
+            fits::Do::Take(case) => {
+                let mut setup = ecad_enclosure::Setup::default();
+                setup.choose(&page.file, &case);
+                page.say_of_case(Some(setup));
+            }
             fits::Do::TakeAway => {
                 page.say_of_case(None);
                 page.case.go_back();

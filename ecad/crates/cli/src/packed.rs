@@ -114,7 +114,7 @@ pub fn run(file: &str, options: &[&str]) -> crate::Outcome {
     };
     let mut findings = packed.findings.clone();
     if let Some(Ok(heat)) = &heat {
-        findings.extend(heat.findings().into_iter().map(|finding| Told { board: None, finding }));
+        findings.extend(heat.all_findings());
         findings.sort_by(|a, b| b.finding.level.cmp(&a.finding.level));
     }
     let is_wrong = findings.iter().any(|f| f.finding.level == Level::Wrong);

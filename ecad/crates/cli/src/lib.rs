@@ -203,6 +203,11 @@ ecad: tools for KiCad boards and schematics
       --load U1=2W              and --supply, --around, --wind and --variant, as for `ecad simulate`
       --no-warmth  --all        only what fits; also all pieces, places and parts
       --keep  --json            keep it beside the board (BOARD.ecad_case); all of it for other programs
+  ecad case PRODUCT.ecad_product [CASE.step]   all boards of a product in one case: also what boards do to each other,
+                                which cable is too short or has no room, and how they warm each other
+      --board eye               which board --place, --find, --move, --turn, --flip and --at mean
+      --outside eye  --inside eye   a board that is not in this case; one that is after all
+      --pad main.U1  --load main.U1=2W   parts are named with their board
   ecad shocks BOARD             sparks from hands and cables at every plug and button, and the kick of relays, motors and
                                 other coils that are switched off: what breaks, which protection is missing, too weak
                                 or too far away, and the smallest thing that helps. No test in a laboratory

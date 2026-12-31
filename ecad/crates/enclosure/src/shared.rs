@@ -6,12 +6,13 @@
 
 use crate::fitted::Fitted;
 use crate::inside::{Inside, Use};
-use crate::look::{Finding, of_heat};
-use crate::packed::Packed;
+use crate::look::{About, Finding, of_heat};
+use crate::meet::Level;
+use crate::packed::{Packed, Told};
 use crate::setup::Setup;
 use crate::tree::{P, size};
 use crate::warm::{Run, Warm, by_word, powered};
-use ecad_bench::{Bench, Settings};
+use ecad_bench::{Bench, HOT, HOT_BOARD, Settings, degrees};
 use ecad_board::NetId;
 use ecad_intent::Intent;
 use ecad_product::family::pitch;
@@ -54,6 +55,8 @@ pub struct Shared {
     pub watts: f64,
     /// Boards that nothing feeds, so that they only take on the warmth of the others.
     pub idle: Vec<usize>,
+    /// Boards and parts that get warmer than they stand.
+    pub hot: Vec<Told>,
 }
 
 /// Brass passes about 0.12 W on through each millimetre and degree. The springs that hold a pin leave half of it.
@@ -150,7 +153,8 @@ impl Shared {
         let boards: Vec<Option<Warm>> = out.into_iter().zip(open).zip(&powers).map(|o| join(o).transpose()).collect::<Result<_, String>>()?;
         let airs: Vec<f64> = boards.iter().flatten().map(|b| b.around.air).collect();
         let idle = there.iter().copied().filter(|b| !powers[*b] && settings[*b].heat.is_empty()).collect();
-        Ok(Shared { air: airs.iter().sum::<f64>() / airs.len().max(1) as f64, watts: boards.iter().flatten().map(|b| b.watts).sum(), boards, feeds, idle })
+        let hot = there.iter().flat_map(|&b| boards[b].as_ref().into_iter().flat_map(move |w| too_hot(w, b, whole.name(b), work(b).fitted, packed))).collect();
+        Ok(Shared { hot, air: airs.iter().sum::<f64>() / airs.len().max(1) as f64, watts: boards.iter().flatten().map(|b| b.watts).sum(), boards, feeds, idle })
     }
 
     /// The warmest place outside, from the board whose sums find the most there.
@@ -165,9 +169,45 @@ impl Shared {
         of_heat(&w.about, &w.around, w.outside)
     }
 
+    /// The same, and what gets warmer than it stands.
+    pub fn all_findings(&self) -> Vec<Told> {
+        self.findings().into_iter().map(|finding| Told { board: None, finding }).chain(self.hot.iter().cloned()).collect()
+    }
+
     pub fn says(&self) -> String {
         self.touch().says()
     }
+}
+
+/// Plain boards are made for at most this many °C. Then they get soft and brown.
+const SOFT: f64 = 130.0;
+/// Hardly a chip is made for more than this inside.
+const NO_CHIP: f64 = 150.0;
+
+/// What of a board gets too warm in the case: the board itself, or else its warmest part.
+fn too_hot(w: &Warm, b: usize, name: &str, fitted: &Fitted, packed: &Packed) -> Option<Told> {
+    let warmest = w.parts.first().and_then(|p| Some((fitted.board.footprints.get(p.0 as usize)?, p)));
+    let [was, is] = w.board;
+    let (level, title, was, limit) = match warmest {
+        _ if is > HOT_BOARD => {
+            let from = warmest.map_or(String::new(), |(f, _)| format!(", most of all at {}", f.reference()));
+            (if is > SOFT { Level::Wrong } else { Level::Doubt }, format!("{name} itself gets {} warm{from}. Plain boards are made for 105 to 130 °C", degrees(is)), was, HOT_BOARD)
+        }
+        Some((f, &(_, was, is))) if is > HOT => (if is > NO_CHIP { Level::Wrong } else { Level::Doubt }, format!("{} of {name} gets {} warm", f.reference(), degrees(is)), was, HOT),
+        _ => return None,
+    };
+    let is_hot = was > limit;
+    let was = degrees(was);
+    let help = match is_hot {
+        true => format!("In the open air it gets {was} as well, so it has to make less heat, or needs more copper"),
+        false => format!("In the open air it gets {was}. Openings below and above, a case of metal or a pad to the case help"),
+    };
+    let at = warmest.map(|(f, _)| {
+        let [x, y] = fitted.space.at(f.transform.translate).map(f64::from);
+        [x, y, 0.0]
+    }).zip(packed.boards[b].as_ref()).map_or([0.0; 3], |(p, put)| put.seat.point(p));
+    let footprint = warmest.map(|(_, p)| p.0 as usize);
+    Some(Told { board: Some(b), finding: Finding { about: About::Heat, level, title, help, footprint, at, meeting: None } })
 }
 
 /// The board and the part of a name such as `Main.U1`. In a product of one board the part alone will do.

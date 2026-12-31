@@ -164,8 +164,8 @@ fn a_board_in_front_of_a_lamp_is_named() {
     let p = set.look(&case, &setup);
     let f = find(&p, About::Opening, "is in the way of D1");
     assert!(f.level == Level::Note && f.title.starts_with("side "), "{:?} {}", f.level, f.title);
-    // It also hits the board on top, and the product says so.
-    assert!(p.findings.iter().any(|f| f.finding.about == About::Boards && f.finding.level == Level::Wrong), "{:#?}", bad(&p));
+    // Where it is now its own plug has no opening.
+    assert!(p.findings.iter().any(|f| f.board == Some(2) && f.finding.level == Level::Wrong && f.finding.title.contains("closed in front of J2")), "{:#?}", bad(&p));
 }
 
 #[test]
@@ -292,6 +292,9 @@ fn a_board_warms_the_other_and_feeds_it() {
         assert!(((w.around.by_air + w.around.by_walls) / s.watts - 1.0).abs() < 0.03, "{} + {} of {}", w.around.by_air, w.around.by_walls, s.watts);
     }
     // The main board makes next to nothing by itself, but gets warmer from the one on top of it.
+    // Half a watt is too much for a board of 24 × 20 mm, and only that one is named.
+    assert!(s.hot.iter().all(|f| f.board == Some(1)) && s.hot.len() == 1, "{:#?}", s.hot);
+    assert!(s.all_findings().iter().any(|f| f.board == Some(1) && f.finding.title.starts_with("top itself")));
     let alone = warm(&powered("1M"), &p, vec![Settings::default(); 2], &Setup::default());
     let was = alone.boards[0].as_ref().unwrap();
     assert!(main.board[1] > was.board[1] + 2.0, "{} {}", main.board[1], was.board[1]);

@@ -76,6 +76,21 @@ lie over each other as far apart as their plugs hold them, and cables go from pl
   is the usual one for such plugs. Look it up in their data sheets and set it there.
 - **Save as STEP** writes all of it into one file for whoever draws the case.
 
+## Do all boards fit into one case?
+
+Below the plugs, choose **Check them in their case**, then the case as a STEP file. If you checked one of the boards in its
+case before, that file is offered.
+
+- Each board finds its place by its screw holes, and boards in each other go together. Click a board, then drag it if it belongs elsewhere.
+  **It is not in this case** leaves one out.
+- The list says what does not fit: openings that are off, parts and boards in the way of each other, and cables that are too short or have to
+  bend too hard. A click goes there, and **Make it 50 mm long** mends a short cable.
+- **How warm it gets** is worked out for all boards together: they warm each other through the air, the walls and their plugs, and one may feed
+  another. A board that gets warmer than boards stand is named.
+
+How high plugs hold two boards apart is usual for their kind, not read in their data sheets. Try it with the real parts before you order many.
+
+
 ## Make everything
 
 **Make all files** writes one folder for the whole product: the files for the factory of each board, `parts.csv` with the
@@ -100,6 +115,8 @@ ecad product robot.ecad_product together              # where each board stands,
 ecad product robot.ecad_product gap main.J5 11        # millimetres between two boards that are plugged together
 ecad product robot.ecad_product put eye 40,0,12 --turn 90
 ecad product robot.ecad_product step robot.step       # all of it for the case
+ecad case robot.ecad_product case.step                # do all boards fit into it, and how warm they get
+ecad case robot.ecad_product case.step --board eye --move 0,0,2 --keep
 ecad product robot.ecad_product make factory
 ```
 

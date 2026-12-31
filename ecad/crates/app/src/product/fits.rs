@@ -20,6 +20,8 @@ pub(super) enum Do {
     /// Shows the boards in 3D, where the case is.
     Open,
     Choose,
+    /// This file, which one of the boards has as its case.
+    Take(std::path::PathBuf),
     TakeAway,
     /// Other words about the case.
     Say(Setup),
@@ -39,8 +41,12 @@ pub(super) fn about_case(ui: &mut Ui, at: Area, y: &mut f32, page: &Joined, deed
         if let Some(why) = &around.trouble {
             says(ui, at, y, why, theme::ERROR);
         }
-        if buttons(ui, at, y, &[("choose the case".to_owned(), "Choose the case…".to_owned())]).is_some() {
-            add(Do::Choose);
+        let mut all: Vec<_> = around.offers.iter().take(2).map(|o| o.file_name().unwrap_or_default().to_string_lossy()).map(|o| (format!("take {o}"), format!("Take {o}"))).collect();
+        all.push(("choose the case".to_owned(), "Choose the case…".to_owned()));
+        match buttons(ui, at, y, &all) {
+            Some(i) if i + 1 < all.len() => add(Do::Take(around.offers[i].clone())),
+            Some(_) => add(Do::Choose),
+            None => {}
         }
         says(ui, at, y, "A STEP file, which every mechanical program can save. No case yet? “Save as STEP” below gives you all boards to draw one around", theme::FAINT);
         return;
@@ -64,13 +70,13 @@ pub(super) fn about_case(ui: &mut Ui, at: Area, y: &mut f32, page: &Joined, deed
         return says(ui, at, y, "Reading the case, and looking for the place of each board…", theme::QUIET);
     };
     let packed = &cased.packed;
+    let hot = around.warm.iter().flatten().flat_map(|w| w.all_findings()).collect::<Vec<_>>();
     let bad = packed.count(Level::Wrong) + packed.count(Level::Doubt);
-    if bad == 0 {
+    if bad == 0 && hot.iter().all(|f| f.finding.level <= Level::Note) {
         says(ui, at, y, "Everything that was looked at fits.", theme::TEXT);
     }
-    let hot = around.warm.iter().flatten().flat_map(|w| w.findings()).collect::<Vec<_>>();
     for f in &hot {
-        found(ui, at, y, usize::MAX, &f.title, f, true);
+        found(ui, at, y, usize::MAX, &f.finding.title, &f.finding, true);
     }
     let (mut good, mut longer) = (0, None);
     for (i, f) in packed.findings.iter().enumerate() {
@@ -172,12 +178,13 @@ pub(super) fn about_case(ui: &mut Ui, at: Area, y: &mut f32, page: &Joined, deed
 pub(super) fn leads_there(ui: &mut Ui, at: Area, y: &mut f32, page: &Joined, deeds: &mut Vec<Deed>) {
     let around = &page.case.around;
     section(ui, at, y, if around.has_case() { "In its case" } else { "Does it all fit into its case?" });
-    let words = match around.seen().map(|c| c.packed.count(Level::Wrong) + c.packed.count(Level::Doubt)) {
+    let hot = around.warm.iter().flatten().flat_map(|w| w.all_findings()).filter(|f| f.finding.level > Level::Note).count();
+    let words = match around.seen().map(|c| c.packed.count(Level::Wrong) + c.packed.count(Level::Doubt) + hot) {
         _ if !around.has_case() => "Openings, parts in the way, room for the cables, and how warm all boards get together".to_owned(),
         None => "It is being looked at…".to_owned(),
         Some(0) => "Everything that was looked at fits".to_owned(),
-        Some(1) => "One thing does not fit, or is not sure".to_owned(),
-        Some(n) => format!("{n} things do not fit, or are not sure"),
+        Some(1) => "One thing does not fit, gets too warm, or is not sure".to_owned(),
+        Some(n) => format!("{n} things do not fit, get too warm, or are not sure"),
     };
     says(ui, at, y, &words, theme::QUIET);
     if buttons(ui, at, y, &[("to the case".to_owned(), if around.has_case() { "See it" } else { "Check them in their case" }.to_owned())]).is_some() {

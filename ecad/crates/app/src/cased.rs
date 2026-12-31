@@ -87,6 +87,9 @@ pub(crate) struct Around {
     looked: f64,
     /// A finding, by its number.
     pub(crate) picked: Option<usize>,
+    /// The cases that single boards of the product have, and which boards were asked.
+    pub(crate) offers: Vec<PathBuf>,
+    offered: Option<Vec<PathBuf>>,
 }
 
 struct Job {
@@ -172,6 +175,11 @@ impl Around {
         self.running.is_some()
     }
 
+    /// A case was chosen, and nothing is known about it yet.
+    pub(crate) fn is_to_come(&self) -> bool {
+        self.has_case() && self.seen.is_none() && self.trouble.is_none()
+    }
+
     /// Goes by other words about the case, and keeps them beside the product. An error if that didn't work.
     pub(crate) fn say(&mut self, file: &Path, setup: Option<Setup>) -> Result<(), String> {
         let is_other = setup.as_ref().map(|s| &s.file) != self.setup.as_ref().map(|s| &s.file);
@@ -189,6 +197,26 @@ impl Around {
         (self.setup, self.about, self.trouble, self.running) = (setup, Weak::new(), None, None);
         self.asked = Some(file.to_owned());
         kept.map_err(|e| format!("What you said about the case could not be kept: {e}"))
+    }
+
+    /// A board that was checked in its case before brings that case along.
+    fn look_for_offers(&mut self, product: &Product, file: &Path) {
+        if self.has_case() {
+            return;
+        }
+        let boards: Vec<PathBuf> = product.boards.iter().map(|b| Product::project_of(file, b)).collect();
+        if self.offered.as_ref() == Some(&boards) {
+            return;
+        }
+        self.offers.clear();
+        for board in &boards {
+            let Some(Ok(setup)) = Setup::load(board) else { continue };
+            let case = setup.case_path(board);
+            if !setup.file.is_empty() && case.is_file() && !self.offers.contains(&case) {
+                self.offers.push(case);
+            }
+        }
+        self.offered = Some(boards);
     }
 
     /// Lets go of what is about other boards or connections than these.
@@ -224,6 +252,7 @@ impl Around {
                 None => {}
             }
         }
+        self.look_for_offers(product, file);
         // Another program has saved the case again.
         if now - self.looked > AGAIN && self.running.is_none() {
             self.looked = now;
