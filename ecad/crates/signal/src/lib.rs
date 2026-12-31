@@ -22,6 +22,7 @@ pub mod loss;
 pub mod material;
 mod lines;
 mod stack;
+pub mod weave;
 
 pub use lines::{Coupling, FASTEST, Lines, Pair, Single};
 pub use stack::{Copper, Insulation, Known, Place, Stack};

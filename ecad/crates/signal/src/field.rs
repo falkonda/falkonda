@@ -262,7 +262,7 @@ impl Section {
     }
 
     /// The material at a point that is not in copper.
-    fn material(&self, [x, y]: [f64; 2]) -> f64 {
+    pub(crate) fn material(&self, [x, y]: [f64; 2]) -> f64 {
         let base = self.base();
         let (mut top, sheets) = if y < base { (0.0, &self.below) } else { (base, &self.above) };
         for s in sheets {

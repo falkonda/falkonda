@@ -18,6 +18,16 @@ pub enum Step {
     Part { part: u32, from: Pt, to: Pt, layer: Layer },
 }
 
+/// What a step is in the wiring that it was found in.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Of {
+    /// One of the tracks of a stretch, and whether it goes from its first to its second end.
+    Stretch { stretch: usize, track: usize, ahead: bool },
+    /// A hole, between two of its taps.
+    Barrel { barrel: usize, taps: [usize; 2] },
+    Part,
+}
+
 /// One line of a signal.
 #[derive(Clone, PartialEq, Debug)]
 pub struct Way {
@@ -32,7 +42,7 @@ pub struct Way {
 struct Link {
     to: usize,
     length: f64,
-    step: Option<Step>,
+    step: Option<(Step, Of)>,
 }
 
 fn mm(v: Nm) -> f64 {
@@ -42,23 +52,27 @@ fn mm(v: Nm) -> f64 {
 fn links(advisor: &Advisor, board: &Board, wiring: &Wiring) -> Vec<Vec<Link>> {
     let layers = advisor.layers();
     let mut out: Vec<Vec<Link>> = wiring.spots.iter().map(|_| Vec::new()).collect();
-    let mut join = |[a, b]: [usize; 2], length: f64, there: Step, back: Step| {
+    let mut join = |[a, b]: [usize; 2], length: f64, there: (Step, Of), back: (Step, Of)| {
         out[a].push(Link { to: b, length, step: Some(there) });
         out[b].push(Link { to: a, length, step: Some(back) });
     };
-    for s in &wiring.stretches {
+    for (stretch, s) in wiring.stretches.iter().enumerate() {
         for (i, (&ends, &[from, to])) in s.ends.iter().zip(&s.points).enumerate() {
             // Widths have the gap of a pair between them.
             let (layer, width) = (s.place.layer, mm(s.sizes.get(2 * i).copied().unwrap_or(s.sizes[0])));
             let there = Step::Track { layer, width, from, to };
-            join(ends, s.length, there, Step::Track { layer, width, from: to, to: from });
+            let back = Step::Track { layer, width, from: to, to: from };
+            let of = |ahead| Of::Stretch { stretch, track: i, ahead };
+            join(ends, s.length, (there, of(true)), (back, of(false)));
         }
     }
-    for b in &wiring.barrels {
-        for pair in b.taps.windows(2) {
+    for (barrel, b) in wiring.barrels.iter().enumerate() {
+        for (i, pair) in b.taps.windows(2).enumerate() {
             let [from, to] = [layers[pair[0].0], layers[pair[1].0]];
             let there = Step::Hole { at: b.at, drill: b.drill, from, to };
-            join([pair[0].1, pair[1].1], 0.5, there, Step::Hole { at: b.at, drill: b.drill, from: to, to: from });
+            let back = Step::Hole { at: b.at, drill: b.drill, from: to, to: from };
+            let of = |taps| Of::Barrel { barrel, taps };
+            join([pair[0].1, pair[1].1], 0.5, (there, of([i, i + 1])), (back, of([i + 1, i])));
         }
     }
     for (i, a) in wiring.joints.iter().enumerate() {
@@ -74,7 +88,8 @@ fn links(advisor: &Advisor, board: &Board, wiring: &Wiring) -> Vec<Vec<Link>> {
             let layer = board.footprints[a.pad.part as usize].side;
             let (part, from, to) = (a.pad.part, at(a.pad), at(b.pad));
             let there = Step::Part { part, from, to, layer };
-            join([a.spot, b.spot], mm(from.distance(to) as Nm), there, Step::Part { part, from: to, to: from, layer });
+            let back = Step::Part { part, from: to, to: from, layer };
+            join([a.spot, b.spot], mm(from.distance(to) as Nm), (there, Of::Part), (back, Of::Part));
         }
     }
     out
@@ -118,12 +133,23 @@ impl Way {
             nets.push(net);
         }
         let wiring = advisor.wiring(board, &nets);
-        let links = links(advisor, board, &wiring);
+        Some(Way::trace(advisor, board, &wiring, nets, between)?.0)
+    }
+
+    /// The same in a wiring that is known already, with what each step is there. `nets` are those of the line.
+    pub fn trace(
+        advisor: &Advisor,
+        board: &Board,
+        wiring: &Wiring,
+        nets: Vec<NetId>,
+        between: Option<[u32; 2]>,
+    ) -> Option<(Way, Vec<Of>)> {
+        let links = links(advisor, board, wiring);
         let is_end = |pad: PadRef| {
             let part = &advisor.roles.parts[pad.part as usize];
             !(is_small(part.kind) && part.pads.len() == 2)
         };
-        let ends: Vec<_> = wiring.joints.iter().filter(|j| is_end(j.pad)).collect();
+        let ends: Vec<_> = wiring.joints.iter().filter(|j| is_end(j.pad) && nets.contains(&j.net)).collect();
         let mut best: Option<((u8, f64), usize, usize)> = None;
         for (i, a) in ends.iter().enumerate() {
             if between.is_some_and(|b| !b.contains(&a.pad.part)) {
@@ -148,14 +174,15 @@ impl Way {
             (a, b) = (b, a);
         }
         let far = from(&links, a.spot);
-        let mut steps = Vec::new();
+        let mut found: Vec<(Step, Of)> = Vec::new();
         let mut here = b.spot;
         while let Some((before, link)) = far[here].1 {
-            steps.extend(links[before][link].step);
+            found.extend(links[before][link].step);
             here = before;
         }
-        steps.reverse();
-        Some(Way { nets, ends: [a.pad, b.pad], steps })
+        found.reverse();
+        let (steps, of) = found.into_iter().unzip();
+        Some((Way { nets, ends: [a.pad, b.pad], steps }, of))
     }
 
     /// How long its tracks are, in millimetres.

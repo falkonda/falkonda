@@ -64,6 +64,8 @@ pub struct Cloth {
     pub name: &'static str,
     pub warp: Bundles,
     pub fill: Bundles,
+    /// How thick its glass would be as a plain pane.
+    pub glass: f64,
     /// Whether somebody measured its bundles. Otherwise they are guessed from its thickness.
     pub is_measured: bool,
 }
@@ -127,11 +129,13 @@ static CLOTHS: LazyLock<Vec<Cloth>> = LazyLock::new(|| {
         Some([v.next()? * MIL, v.next()? * MIL])
     };
     let read = |f: Vec<&'static str>| {
-        let &[name, pitch, warp, fill] = &f[..] else { return None };
+        let &[name, weight, pitch, warp, fill] = &f[..] else { return None };
         let bundles = |pitch: f64, size: &str| two(size).map(|[height, width]| Bundles { pitch, height, width });
         let [along, across] = two(pitch)?;
         let is_measured = !warp.starts_with('~');
-        Some(Cloth { name, warp: bundles(along, warp)?, fill: bundles(across, fill)?, is_measured })
+        // Glass weighs 2.54 grams per cubic centimetre.
+        let glass = weight.parse::<f64>().ok()? / 2540.0;
+        Some(Cloth { name, warp: bundles(along, warp)?, fill: bundles(across, fill)?, glass, is_measured })
     };
     lines(include_str!("cloths.txt")).filter_map(read).collect()
 });
@@ -179,8 +183,26 @@ impl Cloth {
         words.find_map(|w| CLOTHS.iter().find(|c| c.name == w))
     }
 
+    /// From one side of the cloth to the other.
     pub fn height(&self) -> f64 {
         self.warp.height + self.fill.height
+    }
+
+    /// What a sheet of some height is mostly made with, and how many cloths of it.
+    pub fn usual(height: f64) -> (&'static Cloth, usize) {
+        const UP_TO: [(f64, &str); 5] = [(0.06, "106"), (0.09, "1080"), (0.107, "3313"), (0.15, "2116"), (0.3, "7628")];
+        let named = |name: &str| Cloth::named(name).expect("it is in the list");
+        match UP_TO.iter().find(|u| height <= u.0) {
+            Some(u) => (named(u.1), 1),
+            None => (named("7628"), (height / 0.2).round() as usize),
+        }
+    }
+
+    /// How many of this cloth fill a sheet.
+    pub fn count(&self, height: f64) -> usize {
+        // One of them pressed has as much resin as makes it 2.4 times as thick as its glass, up to 4 for thin ones.
+        let one = 1.25 * self.height().max(2.4 * self.glass);
+        ((height / one).floor() as usize).max(1)
     }
 }
 
