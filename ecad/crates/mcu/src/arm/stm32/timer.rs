@@ -8,13 +8,26 @@ const ONCE: u32 = 1 << 3;
 const DOWN: u32 = 1 << 4;
 const TOP_LATER: u32 = 1 << 7;
 
+/// What sort of timer it is.
+#[derive(Clone, Copy, Debug)]
+pub(in crate::arm) struct Form {
+    /// Timer 1 or 8, with outputs that need to be let go and their opposites.
+    pub is_big: bool,
+    /// It counts with 32 bits and not with 16.
+    pub is_wide: bool,
+    pub channels: usize,
+}
+
 /// What happened since the last look, a bit for each: 0 is an update, 1 to 4 the channels.
-pub(super) type Happened = u8;
+pub(in crate::arm) type Happened = u8;
+
+/// It was switched on, and it was put back by the program.
+const BEGAN: Happened = 1 << 5;
+const RENEWED: Happened = 1 << 6;
 
 #[derive(Clone, Copy, Debug)]
-pub(super) struct Timer {
-    /// Timer 1, with outputs that need to be let go and their opposites.
-    is_big: bool,
+pub(in crate::arm) struct Timer {
+    form: Form,
     control: u32,
     master: u32,
     slave: u32,
@@ -46,14 +59,17 @@ pub(super) struct Timer {
     /// Cycles of the processor for each of the timer.
     pub slow: u64,
     pub happened: Happened,
-    /// Whether the converter begins by it.
+    /// Whether the converter or another timer follows it.
     pub is_wanted: bool,
+    /// Whether anybody looks at its waves.
+    pub is_watched: bool,
 }
 
 impl Timer {
-    pub fn new(is_big: bool) -> Timer {
+    pub fn new(form: Form) -> Timer {
+        let top = if form.is_wide { !0 } else { 0xFFFF };
         Timer {
-            is_big,
+            form,
             control: 0,
             master: 0,
             slave: 0,
@@ -65,8 +81,8 @@ impl Timer {
             is_down: false,
             prescale: 0,
             divides: 0,
-            top: 0xFFFF,
-            end: 0xFFFF,
+            top,
+            end: top,
             compare: [0; 4],
             active: [0; 4],
             repeat: 0,
@@ -80,6 +96,7 @@ impl Timer {
             slow: 1,
             happened: 0,
             is_wanted: false,
+            is_watched: true,
         }
     }
 
@@ -109,29 +126,34 @@ impl Timer {
         self.control & RUNS != 0 && !self.is_outer() && self.end != 0 && self.is_open()
     }
 
+    /// One more than it can count.
+    fn limit(&self) -> u64 {
+        if self.form.is_wide { 1 << 32 } else { 1 << 16 }
+    }
+
     fn tick(&self) -> u64 {
         self.slow * u64::from(self.divides + 1)
     }
 
     /// Ticks until it gets to a count that matters. `all` also counts channels that nobody looks at.
-    fn far(&self, all: bool) -> u32 {
-        let (count, end) = (self.count, self.end);
+    fn far(&self, all: bool) -> u64 {
+        let (count, end) = (u64::from(self.count), u64::from(self.end));
         let up = !self.is_down;
         let over = match (self.is_centered(), up) {
             (true, true) if count < end => end - count,
             (true, false) if count > 0 => count,
             (true, _) => 1,
             (false, true) if count <= end => end - count + 1,
-            (false, true) => 0x1_0000 - count.min(0xFFFF),
+            (false, true) => self.limit() - count.min(self.limit() - 1),
             (false, false) => count + 1,
         };
         let heard = self.listens | self.listens >> 8;
-        (0..4).fold(over, |least, k| {
+        (0..self.form.channels).fold(over, |least, k| {
             let on = self.channels >> (4 * k) & 5 != 0 || heard >> (k + 1) & 1 != 0;
             if !self.is_output(k) || !(all || on || self.is_wanted) {
                 return least;
             }
-            let at = self.active[k];
+            let at = u64::from(self.active[k]);
             match up {
                 true if at > count => least.min(at - count),
                 false if at < count => least.min(count - at),
@@ -142,11 +164,11 @@ impl Timer {
 
     /// The cycle at which something happens that somebody has to know.
     pub fn next(&self) -> u64 {
-        let drives = self.channels & 0x5555 != 0;
+        let drives = self.channels & 0x5555 != 0 && self.is_watched;
         if !self.runs() || !(drives || self.listens != 0 || self.is_wanted) {
             return u64::MAX;
         }
-        self.seen + u64::from(self.far(false)) * self.tick()
+        self.seen + self.far(false) * self.tick()
     }
 
     /// Counts up to a moment.
@@ -156,14 +178,15 @@ impl Timer {
             return;
         }
         loop {
-            let ticks = (now.saturating_sub(self.seen) / self.tick()) as u32;
+            let ticks = now.saturating_sub(self.seen) / self.tick();
             let far = self.far(true);
             if ticks < far {
-                self.count = if self.is_down { self.count - ticks } else { self.count + ticks };
-                self.seen += u64::from(ticks) * self.tick();
+                let less = ticks as u32;
+                self.count = if self.is_down { self.count - less } else { self.count + less };
+                self.seen += ticks * self.tick();
                 return;
             }
-            self.seen += u64::from(far) * self.tick();
+            self.seen += far * self.tick();
             self.walk(far);
             if !self.runs() {
                 self.seen = now;
@@ -173,28 +196,25 @@ impl Timer {
     }
 
     /// Goes so many ticks, to a count that matters.
-    fn walk(&mut self, far: u32) {
+    fn walk(&mut self, far: u64) {
         let mut turns = false;
         let mut over = false;
         if self.is_down {
-            if far > self.count {
+            if far > u64::from(self.count) {
                 (self.count, over) = (self.end, true);
             } else {
-                self.count -= far;
+                self.count -= far as u32;
                 turns = self.is_centered() && self.count == 0;
             }
         } else {
-            self.count += far;
-            if self.is_centered() {
-                turns = self.count >= self.end;
-            } else if self.count > self.end && (self.count == self.end + 1 || self.count > 0xFFFF) {
-                over = true;
-                self.count = 0;
-            }
+            let count = u64::from(self.count) + far;
+            over = !self.is_centered() && (count == u64::from(self.end) + 1 || count >= self.limit());
+            self.count = if over { 0 } else { count as u32 };
+            turns = self.is_centered() && self.count >= self.end;
         }
         if over || turns {
             // A compare that is never reached counts as reached at the end.
-            for k in 0..4 {
+            for k in 0..self.form.channels {
                 if self.is_output(k) && self.active[k] > self.end {
                     self.flag(k);
                 }
@@ -216,7 +236,7 @@ impl Timer {
 
     /// It has a new count.
     fn arrive(&mut self) {
-        for k in 0..4 {
+        for k in 0..self.form.channels {
             if !self.is_output(k) {
                 continue;
             }
@@ -242,7 +262,7 @@ impl Timer {
 
     /// Those waves that follow from the count alone.
     fn see_waves(&mut self) {
-        for k in 0..4 {
+        for k in 0..self.form.channels {
             if !self.is_output(k) {
                 continue;
             }
@@ -266,7 +286,7 @@ impl Timer {
         self.divides = self.prescale;
         self.end = self.top;
         self.active = self.compare;
-        self.left = if self.is_big { self.repeat } else { 0 };
+        self.left = if self.form.is_big { self.repeat } else { 0 };
         if tells {
             self.status |= 1;
             self.happened |= 1;
@@ -319,8 +339,12 @@ impl Timer {
     pub fn write(&mut self, at: u32, value: u32, now: u64) {
         self.catch_up(now);
         let short = value & 0xFFFF;
+        let long = if self.form.is_wide { value } else { short };
         match at {
             0x00 => {
+                if short & RUNS != 0 && self.control & RUNS == 0 {
+                    self.happened |= BEGAN;
+                }
                 self.control = short;
                 if !self.is_centered() {
                     self.is_down = short & DOWN != 0;
@@ -333,8 +357,9 @@ impl Timer {
             0x14 => {
                 if short & 1 != 0 {
                     self.restart();
+                    self.happened |= RENEWED;
                 }
-                for k in (0..4).filter(|k| short >> (k + 1) & 1 != 0) {
+                for k in (0..self.form.channels).filter(|k| short >> (k + 1) & 1 != 0) {
                     if !self.is_output(k) {
                         self.compare[k] = self.count;
                     }
@@ -345,21 +370,21 @@ impl Timer {
                 }
             }
             0x18 | 0x1C => self.modes[(at as usize - 0x18) / 4] = short,
-            0x20 => self.channels = short,
-            0x24 => self.count = short,
+            0x20 => self.channels = short & ((1 << (4 * self.form.channels)) - 1),
+            0x24 => self.count = long,
             0x28 => self.prescale = short,
             0x2C => {
-                self.top = short;
+                self.top = long;
                 if self.control & TOP_LATER == 0 {
-                    self.end = short;
+                    self.end = long;
                 }
             }
             0x30 => self.repeat = value & 0xFF,
             0x34..=0x40 => {
                 let k = (at as usize - 0x34) / 4;
-                self.compare[k] = short;
+                self.compare[k] = long;
                 if self.is_output(k) && self.mode(k) & 8 == 0 {
-                    self.active[k] = short;
+                    self.active[k] = long;
                 }
             }
             0x44 => self.brake = short,
@@ -382,7 +407,7 @@ impl Timer {
         if !self.is_output(k) {
             return None;
         }
-        if self.is_big && (self.brake & 1 << 15 == 0 || bits & 1 == 0) {
+        if self.form.is_big && (self.brake & 1 << 15 == 0 || bits & 1 == 0) {
             return None;
         }
         Some(bits & 1 != 0 && self.waves[k] ^ (bits & 2 != 0) ^ opposite)
@@ -394,12 +419,17 @@ impl Timer {
     }
 
     pub fn transfers(&self, happened: Happened) -> u32 {
-        u32::from(happened) & self.listens >> 8
+        u32::from(happened & 0x1F) & self.listens >> 8
     }
 
-    /// Something happened that begins a conversion if it follows this timer.
+    /// Something happened that others go by: a converter, or another timer.
     pub fn sends_out(&self, happened: Happened) -> bool {
+        if self.form.channels == 1 {
+            return happened & 2 != 0 && self.waves[0];
+        }
         match self.master >> 4 & 7 {
+            0 => happened & RENEWED != 0,
+            1 => happened & BEGAN != 0,
             2 => happened & 1 != 0,
             3 => happened & 2 != 0,
             k @ 4..=7 => happened >> (k - 3) & 1 != 0 && self.waves[k as usize - 4],
@@ -427,7 +457,7 @@ impl Timer {
         }
         self.catch_up(now);
         self.around[input] = level;
-        for k in 0..4 {
+        for k in 0..self.form.channels {
             // A channel listens to its own pin, or to that of its neighbour.
             let from = match self.mode(k) & 3 {
                 1 => k,
@@ -482,6 +512,24 @@ impl Timer {
         }
     }
 
+    /// Which of the other timers it follows, as a number of its own, if it waits for one.
+    pub fn follows(&self) -> Option<usize> {
+        let which = self.slave >> 4 & 7;
+        (which < 4 && matches!(self.slave & 7, 4 | 6 | 7)).then_some(which as usize)
+    }
+
+    /// The timer that it follows gives its sign.
+    pub fn poke(&mut self, now: u64) {
+        self.catch_up(now);
+        self.status |= 1 << 6;
+        match self.slave & 7 {
+            4 => self.restart(),
+            6 => self.control |= RUNS,
+            _ if self.control & RUNS != 0 => self.count_one(),
+            _ => {}
+        }
+    }
+
     fn count_one(&mut self) {
         if self.end == 0 {
             return;
@@ -495,6 +543,45 @@ impl Timer {
             self.arrive();
         } else {
             self.walk(1);
+        }
+    }
+}
+
+/// The timers whose signs each one can follow, by the setting for that. Those with one channel only give its wave.
+const LEADERS: [[usize; 4]; 14] = [
+    [5, 2, 3, 4],
+    [1, 8, 3, 4],
+    [1, 2, 5, 4],
+    [1, 2, 3, 8],
+    [2, 3, 4, 8],
+    [0; 4],
+    [0; 4],
+    [1, 2, 4, 5],
+    [2, 3, 10, 11],
+    [0; 4],
+    [0; 4],
+    [4, 5, 13, 14],
+    [0; 4],
+    [0; 4],
+];
+
+/// Whether a timer follows another one. Both count from 0 on, for timer 1.
+fn is_led(timers: &[Timer], follower: usize, by: usize) -> bool {
+    timers[follower].follows().is_some_and(|k| LEADERS[follower][k] == by + 1)
+}
+
+/// Whether any timer waits for the signs of this one.
+pub(in crate::arm) fn leads(timers: &[Timer], t: usize) -> bool {
+    (0..timers.len()).any(|k| is_led(timers, k, t))
+}
+
+/// Gives a sign of one timer to those that follow it.
+pub(in crate::arm) fn lead(timers: &mut [Timer], t: usize, happened: Happened, now: u64) {
+    if timers[t].sends_out(happened) {
+        for k in 0..timers.len() {
+            if is_led(timers, k, t) {
+                timers[k].poke(now);
+            }
         }
     }
 }

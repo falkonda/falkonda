@@ -52,6 +52,8 @@ pub enum Pin {
 pub enum Source {
     /// A pin, from 0 on: `ADC0` to `ADC7`.
     Pin(u8),
+    /// The supply itself.
+    Supply,
     /// The sensor inside for the temperature.
     Warmth,
     /// 1.1 V, made inside.
