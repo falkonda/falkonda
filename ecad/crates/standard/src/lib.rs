@@ -13,6 +13,8 @@ mod header;
 mod hole;
 mod power;
 mod probe;
+mod qfn;
+mod qfp;
 mod so;
 mod sot;
 mod tie;
@@ -79,6 +81,16 @@ pub fn libraries() -> Vec<Library> {
             name: "Package_TO_SOT_SMD",
             description: "Transistors and small chips that lie on the board",
             footprints: [sot::all(), power::all()].concat(),
+        },
+        Library {
+            name: "Package_DFN_QFN",
+            description: "Flat chips with contacts under their edges",
+            footprints: qfn::all(),
+        },
+        Library {
+            name: "Package_QFP",
+            description: "Chips with bent leads at all four sides",
+            footprints: qfp::all(),
         },
         Library {
             name: "Package_SO",
