@@ -464,6 +464,11 @@ impl Brain {
         is_run && self.core.as_ref().is_some_and(Core::is_near)
     }
 
+    /// Whether its program looks for others over Bluetooth, and the long numbers of services and values in it.
+    pub fn sought(&self) -> Option<Vec<String>> {
+        self.core.as_ref().filter(|c| c.has_looked()).map(Core::numbers)
+    }
+
     /// What it told a phone near it since the last time.
     pub fn told_near(&mut self, now: f64) -> Vec<Told> {
         let (Some(run), Some(core)) = (&mut self.run, &mut self.core) else { return Vec::new() };

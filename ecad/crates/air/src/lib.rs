@@ -3,11 +3,11 @@
 
 pub mod frames;
 pub mod handset;
-pub mod sensor;
 pub mod keys;
 pub mod net;
 pub mod phone;
 pub mod router;
+pub mod sensor;
 
 use ecad_mcu::Frame;
 use frames::Mac;

@@ -172,6 +172,10 @@ ecad: tools for KiCad boards and schematics
       phone                     what a phone near a board with Bluetooth does. It joins the board first:
                                 phone join; phone read NAME; phone write NAME=TEXT, or NAME=\\x01 for a
                                 byte; phone listen NAME, to be told when it changes; phone leave
+      sensor                    a sensor near a board that looks for one over Bluetooth. It fits the
+                                program by itself. sensor Temperature=30, or sensor 1=TEXT for its first
+                                value; sensor name=TEXT; sensor service=NUMBER; sensor add=NUMBER for
+                                one more value; sensor off and sensor on
       --wifi NAME  --password TEXT  another router than the one that the program looks for
       --internet                let the program reach the internet
       --program [U1=]FILE.hex   the program of a processor (ATmega328P, STM32F103, STM32F4,

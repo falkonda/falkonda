@@ -67,6 +67,11 @@ impl Kind {
         }
     }
 
+    /// Its name, or else its number.
+    pub fn called(&self) -> String {
+        self.name().map_or_else(|| self.to_string(), str::to_owned)
+    }
+
     /// Its name, if it is one of those that the Bluetooth SIG or many programs use.
     pub fn name(&self) -> Option<&'static str> {
         /// The long ones by their first four bytes, as they are written.

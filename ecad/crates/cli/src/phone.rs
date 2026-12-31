@@ -1,6 +1,7 @@
-//! The phone beside a board with Bluetooth, by the command line: `ecad live BOARD phone write Lamp=1`.
+//! The phone and the sensor beside a board with Bluetooth, by the command line: `ecad live BOARD phone write Lamp=1`,
+//! `ecad live BOARD sensor Temperature=30`.
 
-use ecad_bench::{Live, Near, Phone, Stage, Tap, typed};
+use ecad_bench::{Adjust, Beside, BlueKind, Live, Near, Phone, Stage, Tap, typed};
 
 /// How long the board may take to show itself, to be joined, and to answer, in seconds.
 const PATIENCE: f64 = 15.0;
@@ -120,6 +121,51 @@ pub fn shown(name: &str, phone: &Phone) -> Vec<String> {
             let trouble = value.trouble.map_or(String::new(), |t| format!(". {t}"));
             lines.push(format!("    {}{now} ({}){trouble}", value.name(), can.join(", ")));
         }
+    }
+    lines
+}
+
+/// Changes the sensor near the board, once the program has looked for one.
+pub fn adjust(live: &mut Live, what: &str) -> Result<(), String> {
+    let first = |live: &Live| live.sensors().first().cloned();
+    let beside = until(live, first, "the program doesn't look for others over Bluetooth")?;
+    let sensor = &beside.gadget.sensor;
+    let (name, text) = what.split_once('=').unwrap_or((what, ""));
+    let kind = || BlueKind::read(text).ok_or_else(|| format!("`{text}` is no number or name of a service or value"));
+    let change = match name {
+        "on" | "off" => Adjust::Near(name == "on"),
+        "name" => Adjust::Name(text.to_owned()),
+        "service" => Adjust::Service(kind()?),
+        "add" => Adjust::Add(kind()?),
+        _ => {
+            let kind = BlueKind::read(name);
+            let own = sensor.offers.iter().position(|o| Some(&o.kind) == kind.as_ref()).or_else(|| {
+                let number = name.parse::<usize>().ok()?;
+                (1..=sensor.offers.len()).contains(&number).then(|| number - 1)
+            });
+            let own = own.ok_or_else(|| {
+                let names: Vec<String> = sensor.offers.iter().map(|o| o.kind.called()).collect();
+                format!("the sensor has no `{name}`. It has {}. Say 1 for the first, or add=NUMBER", names.join(", "))
+            })?;
+            Adjust::Now(own, sensor.offers[own].kind.of_words(text).unwrap_or_else(|| typed(text)))
+        }
+    };
+    live.change_sensor(beside.part, change);
+    Ok(())
+}
+
+/// What the sensor beside a chip says.
+pub fn sensor(name: &str, beside: &Beside) -> Vec<String> {
+    let sensor = &beside.gadget.sensor;
+    let state = match (sensor.is_joined, beside.is_near) {
+        (true, _) => format!("{name} has joined it"),
+        (false, true) => format!("{name} can find it"),
+        (false, false) => "It is away".into(),
+    };
+    let mut lines = vec![format!("A sensor over Bluetooth, \"{}\", with {}. {state}", sensor.name, sensor.service.called())];
+    for (k, o) in sensor.offers.iter().enumerate() {
+        let told = if o.is_told { " (told when it changes)" } else { "" };
+        lines.push(format!("  {} {}: {}{told}", k + 1, o.kind.called(), o.words()));
     }
     lines
 }

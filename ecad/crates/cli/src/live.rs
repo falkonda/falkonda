@@ -270,7 +270,8 @@ fn serve(live: &mut Live, names: &Names, time: Option<f64>) -> Result<(), String
         let states: Vec<String> = states.iter().flat_map(|w| wireless(names, live, w)).collect();
         let wants = live.wanted().iter().map(|w| format!("The program wants to reach {w}. Allow it with --internet"));
         let near = live.phones().iter().flat_map(|p| crate::phone::shown(&names.part(p.part), p));
-        let states: Vec<String> = states.into_iter().chain(wants).chain(near).collect();
+        let sensors = live.sensors().iter().flat_map(|s| crate::phone::sensor(&names.part(s.part), s));
+        let states: Vec<String> = states.into_iter().chain(wants).chain(near).chain(sensors).collect();
         states.iter().filter(|s| !known.contains(s)).for_each(|s| println!("[{s}]"));
         known = states;
         // What was lost isn't made up for.
@@ -329,6 +330,10 @@ fn act(live: &mut Live, names: &Names, steps: &[&str]) -> Result<(), String> {
             ["phone", rest @ ..] => {
                 let used = crate::phone::act(live, rest)?;
                 &rest[used..]
+            }
+            ["sensor", what, rest @ ..] => {
+                crate::phone::adjust(live, what)?;
+                rest
             }
             ["serve", rest @ ..] => {
                 let time = rest.first().and_then(|t| ecad_roles::value::number(t));
@@ -662,6 +667,12 @@ pub fn run(file: &str, words: &[&str]) -> crate::Outcome {
     }
     for phone in live.phones() {
         println!("\n{}", crate::phone::shown(&names.part(phone.part), phone).join("\n"));
+    }
+    for beside in live.sensors() {
+        println!("\n{}", crate::phone::sensor(&names.part(beside.part), beside).join("\n"));
+    }
+    for (from, to) in live.joined_chips() {
+        println!("\n{} has joined {} over Bluetooth", names.part(from), names.part(to));
     }
     if !live.wanted().is_empty() {
         println!("\nThe program wanted to reach these, and may only with --internet:");

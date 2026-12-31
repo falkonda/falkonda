@@ -1,7 +1,7 @@
 //! Something near a board that it can find and join over Bluetooth, such as a thermometer: it shows itself, and offers
 //! values that a program reads, writes, or is told about.
 
-use crate::handset::Kind;
+use crate::handset::{Kind, words};
 use ecad_mcu::{Address, Ask, Did, Shown};
 
 /// So long it shows itself with one service before it tries another that the program may look for, in seconds.
@@ -55,6 +55,12 @@ fn pair(b: &[u8], k: usize) -> u16 {
 
 fn whole(channel: u16, message: &[u8]) -> Vec<u8> {
     [&(message.len() as u16).to_le_bytes()[..], &channel.to_le_bytes(), message].concat()
+}
+
+impl Offer {
+    pub fn words(&self) -> String {
+        words(&self.kind, &self.now)
+    }
 }
 
 impl Sensor {
@@ -240,7 +246,7 @@ pub struct Gadget {
 
 /// What somebody changes on it.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Change {
+pub enum Adjust {
     Near(bool),
     Name(String),
     Service(Kind),
@@ -299,25 +305,25 @@ impl Gadget {
     }
 
     /// Changes it. If the board has joined it and has to look again what it offers, it leaves.
-    pub fn change(&mut self, change: Change) -> Option<Ask> {
+    pub fn change(&mut self, change: Adjust) -> Option<Ask> {
         let who = self.sensor.who;
         let s = &mut self.sensor;
         match change {
-            Change::Now(k, now) => return s.set(k, now).map(|says| Ask::Answer(who, says)),
-            Change::Near(is_near) => {
+            Adjust::Now(k, now) => return s.set(k, now).map(|says| Ask::Answer(who, says)),
+            Adjust::Near(is_near) => {
                 self.is_near = Some(is_near);
                 if is_near {
                     return None;
                 }
             }
-            Change::Name(name) => s.name = name,
-            Change::Service(kind) => (s.service, self.is_guess) = (kind, false),
-            Change::Add(kind) => {
+            Adjust::Name(name) => s.name = name,
+            Adjust::Service(kind) => (s.service, self.is_guess) = (kind, false),
+            Adjust::Add(kind) => {
                 let now = kind.of_words("20").unwrap_or_else(|| b"20".to_vec());
                 s.offers.push(Offer { kind, now, can_write: true, is_told: false });
                 self.is_guess = false;
             }
-            Change::Kind(k, kind) => {
+            Adjust::Kind(k, kind) => {
                 if let Some(o) = s.offers.get_mut(k) {
                     o.now = kind.of_words("20").unwrap_or_else(|| std::mem::take(&mut o.now));
                     o.kind = kind;
@@ -375,7 +381,7 @@ mod tests {
         let words: Vec<String> = air.values.iter().map(|v| v.words().unwrap()).collect();
         assert_eq!(words, ["21.50 °C", "45.00 %"]);
         // It tells what changes only to one who has asked for it.
-        let new = |t: &str| Change::Now(0, Kind::Known(0x2A6E).of_words(t).unwrap());
+        let new = |t: &str| Adjust::Now(0, Kind::Known(0x2A6E).of_words(t).unwrap());
         assert_eq!(g.change(new("-3.5 °C")), None);
         let at = phone.services.iter().position(|s| s.kind == g.sensor.service).unwrap();
         phone.listen(at, 0, true);
@@ -403,7 +409,7 @@ mod tests {
         phone.write(at, 0, b"on".to_vec());
         talk(&mut phone, &mut g.sensor);
         assert_eq!(g.sensor.offers[0].now, b"on");
-        assert_eq!(g.change(Change::Service(names[0].clone())), Some(Ask::Drop(g.sensor.who)));
+        assert_eq!(g.change(Adjust::Service(names[0].clone())), Some(Ask::Drop(g.sensor.who)));
     }
 
     #[test]

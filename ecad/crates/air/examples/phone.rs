@@ -1,7 +1,7 @@
 //! Lets an ESP32 with Bluetooth run its program, with a phone and a sensor near it.
 
 use ecad_air::handset::{Handset, Stage};
-use ecad_air::{handset::Kind, sensor::{Change, Gadget}};
+use ecad_air::{handset::Kind, sensor::{Adjust, Gadget}};
 use ecad_mcu::{Ask, Told, Esp, EspKind, Stop};
 use std::io::Write;
 
@@ -32,7 +32,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         count += 1;
         near.go_on(now);
         esp.ask_near(Ask::Near(vec![near.sensor.shown()]));
-        if count % 100 == 0 && let Some(says) = near.change(Change::Now(0, format!("{count}").into_bytes())) {
+        if count % 100 == 0 && let Some(says) = near.change(Adjust::Now(0, format!("{count}").into_bytes())) {
             esp.ask_near(says);
         }
         for ask in phone.go_on(now) {
