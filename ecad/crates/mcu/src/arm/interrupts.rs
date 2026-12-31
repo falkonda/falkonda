@@ -208,7 +208,7 @@ impl Arm {
         self.core.r[LR] = back;
         self.core.fault = None;
         self.jump_to_handler(which);
-        self.core.now += 12 + self.refill;
+        self.core.now += 12 + self.refill(self.core.pc);
     }
 
     fn jump_to_handler(&mut self, which: u8) {
@@ -250,7 +250,7 @@ impl Arm {
             // The next one follows at once, and the stack stays.
             self.core.r[LR] = back;
             self.jump_to_handler(next);
-            self.core.now += 6 + self.refill;
+            self.core.now += 6 + self.refill(self.core.pc);
             return;
         }
         if to_thread && own {
@@ -280,7 +280,7 @@ impl Arm {
         self.irq.runs = (status & 0x7F) as u8;
         self.core.alone = None;
         self.core.event = true;
-        self.core.now += 12 + self.refill;
+        self.core.now += 12 + self.refill(self.core.pc);
         self.irq.see();
         // Sleeps between interrupts, if the program wants that.
         if to_thread && self.irq.sleep & 2 != 0 {

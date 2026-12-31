@@ -1,5 +1,8 @@
 //! The chips of the families STM32F1 and STM32F4, by their name.
 
+use super::around::Shape;
+use super::memory::FLASH;
+
 /// What a chip is like, apart from how much fits into it.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Kind {
@@ -113,9 +116,17 @@ impl Stm32 {
         self.kind != Kind::F1
     }
 
-    /// What the core is set to when it starts: whether interrupts begin their stack at a multiple of eight.
-    pub(super) fn config(&self) -> u32 {
-        if self.is_big() { 0x200 } else { 0 }
+    pub(super) fn shape(&self) -> Shape {
+        Shape {
+            flash: self.flash,
+            base: FLASH,
+            ram: self.ram,
+            close: self.close,
+            is_big: self.is_big(),
+            bits: 0xF0,
+            // Interrupts of a newer core begin their stack at a multiple of eight.
+            config: if self.is_big() { 0x200 } else { 0 },
+        }
     }
 }
 

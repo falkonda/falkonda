@@ -74,11 +74,11 @@ impl Arm {
             return self.program.line((at & 0x7FF_FFFF) as usize);
         }
         let k = at.wrapping_sub(RAM) as usize;
-        if k + 2 > self.chip.ram {
+        if k + 2 > self.shape.ram {
             return None;
         }
         let half = |k: usize| self.ram.half(k) as u16;
-        Some(Line::new(half(k), half(k + 2), at, self.chip.is_big()))
+        Some(Line::new(half(k), half(k + 2), at, self.shape.is_big))
     }
 
     pub(super) fn load_word(&mut self, at: u32) -> u32 {
@@ -92,13 +92,17 @@ impl Arm {
     #[inline]
     pub(super) fn load(&mut self, at: u32, size: Size) -> u32 {
         let k = at.wrapping_sub(RAM) as usize;
-        if let Some(value) = take(&self.ram.bytes[..self.chip.ram], k, size) {
+        if let Some(value) = take(&self.ram.bytes[..self.shape.ram], k, size) {
             return value;
         }
         if at < 0x1000_0000
             && let Some(value) = self.program.load((at & 0x7FF_FFFF) as usize, bytes(size))
         {
-            self.core.now += self.waits;
+            if self.waits.data > 0 {
+                let known = &mut self.data[(at >> 4) as usize & 7];
+                let is_known = std::mem::replace(known, at >> 4) == at >> 4;
+                self.core.now += if is_known && self.waits.is_cached { 0 } else { self.waits.data };
+            }
             return cut(value, size);
         }
         self.load_far(at, size)
@@ -108,7 +112,7 @@ impl Arm {
     pub(super) fn store(&mut self, at: u32, size: Size, value: u32) {
         let k = at.wrapping_sub(RAM) as usize;
         let count = bytes(size);
-        if k < self.chip.ram && k + count <= self.chip.ram {
+        if k < self.shape.ram && k + count <= self.shape.ram {
             self.put_ram(k, count, value);
         } else {
             self.store_far(at, size, value);
@@ -129,7 +133,7 @@ impl Arm {
     /// Where an address is in the memory that only the processor sees.
     fn close(&self, at: u32, size: Size) -> Option<usize> {
         let k = at.wrapping_sub(CLOSE) as usize;
-        (k + bytes(size) <= self.chip.close).then_some(self.chip.ram + k)
+        (k + bytes(size) <= self.shape.close).then_some(self.shape.ram + k)
     }
 
     fn load_far(&mut self, at: u32, size: Size) -> u32 {
@@ -150,7 +154,7 @@ impl Arm {
                 Some(value) => value,
                 None => return self.nothing(at),
             },
-            0x1F => match self.system(at & !3) {
+            0x10..=0x1F => match self.parts.system(at & !3) {
                 Some(value) => value,
                 None => return self.nothing(at),
             },
@@ -196,6 +200,14 @@ impl Arm {
                     self.nothing(at);
                 }
             }
+            0x00..=0x0F => {
+                let place = (at & 0x7FF_FFFF) as usize;
+                if self.parts.store_flash(place, bytes(size), value, self.core.now) {
+                    self.after();
+                } else {
+                    self.nothing(at);
+                }
+            }
             _ => {
                 self.nothing(at);
             }
@@ -227,7 +239,7 @@ impl Arm {
                 let k = (at - 0xE000_E400) as usize + usize::from(OUTER);
                 u32::from_le_bytes([0, 1, 2, 3].map(|i| irq.priority[k + i]))
             }
-            0xE000_ED00 if self.chip.is_big() => 0x410F_C241,
+            0xE000_ED00 if self.shape.is_big => 0x410F_C241,
             0xE000_ED00 => 0x411F_C231,
             0xE000_ED04 => {
                 let waits = irq.pending & irq.enabled;
@@ -260,7 +272,7 @@ impl Arm {
             0xE000_ED28 => irq.causes,
             0xE000_ED2C => irq.hard,
             0xE000_ED34 | 0xE000_ED38 => irq.address,
-            0xE000_ED88..=0xE000_EF44 if self.chip.is_big() => match at {
+            0xE000_ED88..=0xE000_EF44 if self.shape.is_big => match at {
                 0xE000_ED88 => self.unit.access,
                 0xE000_EF34 => self.unit.context,
                 0xE000_EF38 => self.unit.place,
@@ -327,10 +339,10 @@ impl Arm {
             0xE000_ED24 => irq.handlers = value & 7 << 16,
             0xE000_ED28 => irq.causes &= !value,
             0xE000_ED2C => irq.hard &= !value,
-            0xE000_ED88 if self.chip.is_big() => self.unit.access = value & 0x00F0_0000,
-            0xE000_EF34 if self.chip.is_big() => self.unit.context = value & (3 << 30 | 0x17B),
-            0xE000_EF38 if self.chip.is_big() => self.unit.place = value & !7,
-            0xE000_EF3C if self.chip.is_big() => self.unit.fresh = value & 0x07C0_0000,
+            0xE000_ED88 if self.shape.is_big => self.unit.access = value & 0x00F0_0000,
+            0xE000_EF34 if self.shape.is_big => self.unit.context = value & (3 << 30 | 0x17B),
+            0xE000_EF38 if self.shape.is_big => self.unit.place = value & !7,
+            0xE000_EF3C if self.shape.is_big => self.unit.fresh = value & 0x07C0_0000,
             0xE000_EF00 => irq.pending |= 1 << (value & 0x7F) << OUTER & !0xFFFF,
             _ => {}
         }
@@ -368,7 +380,7 @@ impl Arm {
                 if flags & 2 != 0 {
                     self.set_flags(value);
                 }
-                self.core.ge = if flags & 1 != 0 && self.chip.is_big() { (value >> 16 & 15) as u8 } else { ge };
+                self.core.ge = if flags & 1 != 0 && self.shape.is_big { (value >> 16 & 15) as u8 } else { ge };
             }
             8 | 9 if (which == 9) == process => self.core.r[SP] = value & !3,
             8 | 9 => self.core.other = value & !3,
@@ -383,7 +395,7 @@ impl Arm {
             19 => self.irq.faultmask = value & 1 != 0,
             20 => {
                 self.core.is_limited = value & 1 != 0;
-                self.unit.is_used = value & 4 != 0 && self.chip.is_big();
+                self.unit.is_used = value & 4 != 0 && self.shape.is_big;
                 if self.irq.runs == 0 && process != (value & 2 != 0) {
                     self.core.own_stack = !process;
                     let core = &mut self.core;

@@ -4,6 +4,7 @@
 //! Like the [`Avr`](crate::Avr) it runs ahead of the circuit until one of its pins changes or it has to
 //! know a voltage, and whoever runs it can go back to a copy.
 
+mod around;
 mod big;
 mod float;
 pub(crate) mod interrupts;
@@ -14,7 +15,7 @@ mod program;
 mod stm32;
 
 use crate::esp::Memory;
-use crate::meter::{Meter, Need};
+use crate::meter::Meter;
 use crate::{Pin, Stop};
 use interrupts::Interrupts;
 use memory::Tick;
@@ -23,7 +24,8 @@ pub(crate) use model::{name_of, pin_of};
 use big::Unit;
 use ops::{Alu, Flags, Mode, Op, Shift, Size, Turn};
 use program::{Line, Program};
-use stm32::Parts;
+use around::{Around, Burn, Move, Shape, Waits};
+pub(crate) use around::Why;
 
 const SP: usize = 13;
 const LR: usize = 14;
@@ -117,8 +119,8 @@ pub struct Arm {
     tick: Tick,
     /// The memory, and behind it that which only the processor sees.
     ram: Memory,
-    parts: Parts,
-    chip: Stm32,
+    parts: Around,
+    shape: Shape,
     /// A cycle and its moment in seconds, since when the clock is what it is now.
     begun: (u64, f64),
     hz: f64,
@@ -128,10 +130,12 @@ pub struct Arm {
     is_deep: bool,
     /// Something is moved without the processor just now.
     moves: bool,
-    /// Cycles that the flash makes it wait.
-    waits: u64,
-    /// The same for the first instructions behind a jump.
-    refill: u64,
+    waits: Waits,
+    /// The lines of the flash that it remembers: of the program, and of what it read.
+    lines: [u32; 64],
+    data: [u32; 8],
+    /// Up to this cycle the flash gives nothing.
+    busy: u64,
     /// A place that a loop came by, to find out if it only waits.
     mark: Mark,
     /// Something happened since then that can change what a loop does.
@@ -152,6 +156,10 @@ pub struct Arm {
 impl Arm {
     /// `flash` is the program from its first byte on. `quartz` is what is at its pins for one.
     pub fn new(flash: &[u8], chip: Stm32, quartz: Option<f64>) -> Arm {
+        Arm::build(flash, chip.shape(), Around::One(stm32::Parts::new(quartz, chip)))
+    }
+
+    fn build(flash: &[u8], shape: Shape, parts: Around) -> Arm {
         let core = Core {
             r: [0; 32],
             pc: 0,
@@ -172,22 +180,24 @@ impl Arm {
             now: 0,
         };
         let mut arm = Arm {
-            program: Program::new(flash, chip.flash, memory::FLASH, chip.is_big()),
+            program: Program::new(flash, shape.flash, shape.base, shape.is_big),
             core,
             unit: Unit::new(),
-            irq: Interrupts::new(0xF0, chip.config()),
+            irq: Interrupts::new(shape.bits, shape.config),
             tick: Tick::default(),
-            ram: Memory::new(chip.ram + chip.close, 0),
-            parts: Parts::new(quartz),
-            chip,
+            ram: Memory::new(shape.ram + shape.close, 0),
             begun: (0, 0.0),
-            hz: stm32::INNER,
+            hz: parts.hz(),
+            parts,
+            shape,
             meter: Meter::default(),
             waited: 0.0,
             is_deep: false,
             moves: false,
-            waits: 0,
-            refill: 0,
+            waits: Waits::default(),
+            lines: [!0; 64],
+            data: [!0; 8],
+            busy: 0,
             mark: Mark::default(),
             is_busy: true,
             last: 0,
@@ -197,19 +207,19 @@ impl Arm {
             is_dead: false,
             trouble: None,
         };
-        arm.reset(0x0C00_0000);
+        arm.reset(Why::Power);
         arm
     }
 
-    /// Begins again. The time goes on. `why` is what the program can read about that.
-    pub fn reset(&mut self, why: u32) {
+    /// Begins again. The time goes on. The program can read why.
+    pub(crate) fn reset(&mut self, why: Why) {
         let now = self.core.now;
         self.parts.reset(now, why);
-        self.irq = Interrupts::new(0xF0, self.chip.config());
+        self.irq = Interrupts::new(self.shape.bits, self.shape.config);
         self.unit = Unit::new();
         self.tick = Tick::default();
         self.counts = (0, 0, 0);
-        (self.is_dead, self.wants_reset, self.waits) = (false, false, 0);
+        (self.is_dead, self.wants_reset, self.waits) = (false, false, Waits::default());
         self.core.r = [0; 32];
         self.core.r[LR] = !0;
         self.core.r[SP] = self.load_word(0) & !3;
@@ -235,8 +245,8 @@ impl Arm {
         if due <= self.core.now {
             // At its own cycle, also if an instruction ran a little past it.
             self.parts.look(due);
-            if self.parts.wants_reset {
-                return self.reset(1 << 29);
+            if self.parts.wants_reset() {
+                return self.reset(Why::Guard);
             }
             self.after();
         } else {
@@ -248,7 +258,7 @@ impl Arm {
     pub fn run(&mut self, until: f64) -> Stop {
         self.last = self.cycle(until);
         loop {
-            if let Some(stop) = self.parts.stop.take() {
+            if let Some(stop) = self.parts.stop().take() {
                 return stop;
             }
             if self.is_deep != self.sleeps_deep() {
@@ -268,6 +278,11 @@ impl Arm {
                 if self.core.now >= self.last {
                     return Stop::Time;
                 }
+            }
+            if self.core.now < self.busy && self.core.pc < 0x1000_0000 {
+                // The next instruction, or the way to an interrupt, has to wait for the flash.
+                self.core.now = self.next.min(self.last).min(self.busy).max(self.core.now);
+                continue;
             }
             if self.core.sleeps && self.irq.wakes() {
                 self.core.sleeps = false;
@@ -306,8 +321,20 @@ impl Arm {
     /// Goes on somewhere else, and gives the cycles that this takes.
     fn go(&mut self, to: u32) -> u64 {
         self.core.pc = to & !1;
-        let is_flash = to < 0x2000_0000;
-        1 + if is_flash { self.refill } else { 0 }
+        1 + self.refill(to)
+    }
+
+    /// Cycles until the first instruction from another place is there.
+    fn refill(&mut self, to: u32) -> u64 {
+        if to >= 0x1000_0000 {
+            0
+        } else if self.waits.is_cached {
+            let line = to >> 4;
+            let known = std::mem::replace(&mut self.lines[line as usize & 63], line);
+            if known == line { 0 } else { self.waits.jump }
+        } else {
+            self.waits.jump
+        }
     }
 
     /// Goes to an address that says by its lowest bit what kind of code is there.
@@ -614,11 +641,11 @@ impl Arm {
             }
             Op::MulAdd { d, n, m, a } => {
                 r!(d) = r!(n).wrapping_mul(r!(m)).wrapping_add(r!(a));
-                if self.chip.is_big() { 1 } else { 2 }
+                if self.shape.is_big { 1 } else { 2 }
             }
             Op::MulSub { d, n, m, a } => {
                 r!(d) = r!(a).wrapping_sub(r!(n).wrapping_mul(r!(m)));
-                if self.chip.is_big() { 1 } else { 2 }
+                if self.shape.is_big { 1 } else { 2 }
             }
             Op::Long { signed, adds, low, high, n, m } => {
                 let (n, m) = (r!(n), r!(m));
@@ -636,7 +663,7 @@ impl Arm {
                     let x = if signed && x >> 31 != 0 { !x } else { x };
                     32 - x.leading_zeros()
                 };
-                if self.chip.is_big() {
+                if self.shape.is_big {
                     1
                 } else {
                     (if bits(n) <= 16 && bits(m) <= 16 { 3 } else { 5 }) + u64::from(adds)
@@ -763,7 +790,7 @@ impl Arm {
             self.fail(fault);
         }
         if self.wants_reset {
-            self.reset(1 << 28);
+            self.reset(Why::Program);
         }
     }
 
@@ -802,7 +829,7 @@ impl Arm {
 
     fn read_part(&mut self, at: u32) -> Option<u32> {
         let value = self.parts.read(at, self.core.now);
-        if !Parts::is_quiet(at, true) {
+        if !self.parts.is_quiet(at, true) {
             self.after();
         }
         value
@@ -811,7 +838,7 @@ impl Arm {
     fn write_part(&mut self, at: u32, value: u32) -> bool {
         self.is_busy = true;
         let is_there = self.parts.write(at, value, self.core.now);
-        if !Parts::is_quiet(at, false) {
+        if !self.parts.is_quiet(at, false) {
             self.after();
         }
         is_there
@@ -824,37 +851,29 @@ impl Arm {
         }
         self.is_busy = true;
         self.moves = true;
-        while let Some(m) = self.parts.next_move() {
+        while let Some(Move { from, to, sizes }) = self.parts.next_move() {
             let size = |k: u32| [Size::Byte, Size::Half, Size::Word][k.min(2) as usize];
-            let value = self.load(m.from, size(m.sizes.0));
-            self.store(m.to, size(m.sizes.1), value);
+            let value = self.load(from, size(sizes.0));
+            self.store(to, size(sizes.1), value);
         }
         self.moves = false;
-        if self.parts.is_other_clock {
-            self.parts.is_other_clock = false;
+        while let Some(burn) = self.parts.next_burn() {
+            match burn {
+                Burn::Bytes { at, value, count } => self.program.burn(at, &value.to_le_bytes()[..count]),
+                Burn::Erase { from, size } => self.program.erase(from, size),
+            }
+        }
+        self.busy = self.parts.busy();
+        if self.parts.is_other_clock() {
             let now = self.core.now;
             self.begun = (now, self.moment(now));
-            self.hz = self.parts.hz;
+            self.hz = self.parts.hz();
         }
         self.waits = self.parts.waits();
-        // What was read ahead is lost, and one more cycle.
-        self.refill = if self.waits > 0 { self.waits + 1 } else { 0 };
-        self.core.event |= std::mem::take(&mut self.parts.event);
+        self.core.event |= self.parts.event();
         self.irq.hold(self.parts.lines());
         self.parts.pass_on(self.core.now);
         self.look_ahead();
-    }
-
-    /// What is written into the chip when it is made.
-    fn system(&self, at: u32) -> Option<u32> {
-        Some(match at {
-            0x1FFF_F7E0 => 0xFFFF_0000 | (self.chip.flash / 1024) as u32,
-            0x1FFF_F7E8 => 0x0667_FF48,
-            0x1FFF_F7EC => 0x5150_8649,
-            0x1FFF_F7F0 => 0x6723_1207,
-            0x1FFF_F000..=0x1FFF_F80F => !0,
-            _ => return None,
-        })
     }
 
     // Time.
@@ -874,7 +893,7 @@ impl Arm {
 
     /// The moment at which its pins changed last. An instruction may run a little past it.
     pub fn changed(&self) -> f64 {
-        self.moment(self.parts.changed.max(self.begun.0))
+        self.moment(self.parts.changed().max(self.begun.0))
     }
 
     pub fn hz(&self) -> f64 {
@@ -885,19 +904,8 @@ impl Arm {
         self.core.sleeps && self.irq.sleep & 4 != 0
     }
 
-    /// What it takes, from DS5319, at 3.3 V and 25 °C: 27 mA at 72 MHz and 9 mA more for the clocks of all
-    /// parts, 5.5 mA while it waits. Stopped 24 µA, or 14 µA with its regulator at rest, on standby 2 µA.
-    fn need(&self) -> Need {
-        if self.is_deep {
-            let (is_resting, is_standby) = self.parts.rests();
-            return Need::flat(if is_standby { 2e-6 } else if is_resting { 14e-6 } else { 24e-6 });
-        }
-        let parts = 0.125e-9 * self.parts.clocked() * self.hz;
-        Need { works: 2.2e-3 + 0.345e-9 * self.hz + parts, waits: 0.7e-3 + 0.067e-9 * self.hz + parts }
-    }
-
     fn weigh(&mut self) -> bool {
-        self.meter.change(self.now(), self.waited, self.need())
+        self.meter.change(self.now(), self.waited, self.parts.need(self.is_deep))
     }
 
     /// The charge that it has taken since its first start, in ampere seconds, and its current now.
@@ -960,5 +968,36 @@ impl Arm {
 
     pub fn register(&self, r: usize) -> u32 {
         self.core.r[r]
+    }
+}
+
+/// How it was at a moment, without a copy of its memory.
+#[derive(Clone, Debug)]
+pub struct ArmKept {
+    at: u64,
+    arm: Arm,
+}
+
+impl Arm {
+    /// How it is now, to go back to it with [`Arm::go_back`] as often as one wants.
+    pub fn keep(&mut self) -> ArmKept {
+        let at = self.ram.keep();
+        let ram = std::mem::replace(&mut self.ram, Memory::new(0, 0));
+        let arm = self.clone();
+        self.ram = ram;
+        ArmKept { at, arm }
+    }
+
+    /// Goes back to a moment. What was kept after it is worth nothing any more.
+    pub fn go_back(&mut self, kept: &ArmKept) {
+        let mut ram = std::mem::replace(&mut self.ram, Memory::new(0, 0));
+        ram.go_back(kept.at);
+        self.clone_from(&kept.arm);
+        self.ram = ram;
+    }
+
+    /// Nobody goes back to before this moment any more.
+    pub fn forget(&mut self, before: &ArmKept) {
+        self.ram.forget(before.at);
     }
 }

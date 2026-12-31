@@ -1,5 +1,7 @@
 //! Moves bytes between memory and the parts without the processor (DMA).
 
+use crate::arm::around::Move;
+
 #[derive(Clone, Copy, Default, Debug)]
 pub(super) struct Channel {
     pub control: u32,
@@ -8,15 +10,6 @@ pub(super) struct Channel {
     memory: u32,
     /// How many it moves in a round, and how many of them are moved.
     whole: u32,
-}
-
-/// One thing to move.
-#[derive(Clone, Copy, Debug)]
-pub(crate) struct Move {
-    pub from: u32,
-    pub to: u32,
-    /// Bytes to read and to write, as powers of two.
-    pub sizes: (u32, u32),
 }
 
 #[derive(Clone, Copy, Default, Debug)]

@@ -1,10 +1,10 @@
 //! All processors of this crate in one form, with what a circuit has to know about them.
 
-use crate::arm::{name_of, pin_of};
+use crate::arm::{Why, name_of, pin_of};
 use crate::esp::{Pad, numbered, pad_of};
 use crate::pico::{self, is_pico};
 use crate::{
-    Arm, Avr, Esp, EspKept, EspKind, Firmware, Frame, Message, Model, Pico, PicoKept, Pin, Place, Stm32, Stop, Tones,
+    Arm, ArmKept, Avr, Esp, EspKept, EspKind, Firmware, Frame, Message, Model, Pico, PicoKept, Pin, Place, Stm32, Stop, Tones,
 };
 use std::sync::Arc;
 
@@ -325,8 +325,8 @@ pub enum Core {
 #[derive(Clone, Debug)]
 pub enum Kept {
     Avr(Avr),
-    Arm(Box<Arm>),
     /// Its memory goes back by itself. The levels are those that its pins got since.
+    Arm(Box<ArmKept>, Vec<(usize, bool)>),
     Esp(Box<EspKept>, Vec<(usize, bool)>),
     Pico(Box<PicoKept>, Vec<(usize, bool)>),
 }
@@ -336,8 +336,7 @@ impl Kept {
     pub fn set_level(&mut self, pin: usize, level: bool) {
         match self {
             Kept::Avr(a) => a.set_level(pin, level),
-            Kept::Arm(a) => a.set_level(pin, level),
-            Kept::Esp(_, levels) | Kept::Pico(_, levels) => levels.push((pin, level)),
+            Kept::Arm(_, levels) | Kept::Esp(_, levels) | Kept::Pico(_, levels) => levels.push((pin, level)),
         }
     }
 }
@@ -369,7 +368,7 @@ impl Core {
     pub fn keep(&mut self) -> Kept {
         match self {
             Core::Avr(a) => Kept::Avr(a.clone()),
-            Core::Arm(a) => Kept::Arm(a.clone()),
+            Core::Arm(a) => Kept::Arm(Box::new(a.keep()), Vec::new()),
             Core::Esp(a) => Kept::Esp(Box::new(a.keep()), Vec::new()),
             Core::Pico(a) => Kept::Pico(Box::new(a.keep()), Vec::new()),
         }
@@ -379,7 +378,12 @@ impl Core {
     pub fn go_back(&mut self, kept: &Kept) {
         match (self, kept) {
             (Core::Avr(a), Kept::Avr(k)) => a.clone_from(k),
-            (Core::Arm(a), Kept::Arm(k)) => a.clone_from(k),
+            (Core::Arm(a), Kept::Arm(k, levels)) => {
+                a.go_back(k);
+                for (pin, level) in levels {
+                    a.set_level(*pin, *level);
+                }
+            }
             (Core::Esp(a), Kept::Esp(k, levels)) => {
                 a.go_back(k);
                 for (pin, level) in levels {
@@ -399,6 +403,7 @@ impl Core {
     /// Nobody goes back to before this moment any more.
     pub fn forget(&mut self, before: &Kept) {
         match (self, before) {
+            (Core::Arm(a), Kept::Arm(k, _)) => a.forget(k),
             (Core::Esp(a), Kept::Esp(k, _)) => a.forget(k),
             (Core::Pico(a), Kept::Pico(k, _)) => a.forget(k),
             _ => {}
@@ -449,7 +454,7 @@ impl Core {
     pub fn reset(&mut self, is_power: bool) {
         match self {
             Core::Avr(a) => a.reset(if is_power { 1 } else { 2 }),
-            Core::Arm(a) => a.reset(if is_power { 0x0C00_0000 } else { 0x0400_0000 }),
+            Core::Arm(a) => a.reset(if is_power { Why::Power } else { Why::Pin }),
             // Its reset pin takes the power off as well.
             Core::Esp(a) => a.restart(),
             Core::Pico(a) => a.restart(is_power),

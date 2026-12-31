@@ -7,9 +7,11 @@ mod serial;
 mod timer;
 mod wire;
 
+use super::around::{Burn, Move, Waits, Why};
+use super::model::Stm32;
+use crate::meter::Need;
 use crate::{Pin, Reference, Source, Stop};
 use bus::Bus;
-pub(super) use mover::Move;
 use mover::Mover;
 use sampler::Sampler;
 use serial::Serial;
@@ -22,7 +24,7 @@ const PORTS: usize = 5;
 const SWINGS: f64 = 1e-3;
 const LOCKS: f64 = 100e-6;
 /// The clock that it makes itself, and the slow one for the watchdog.
-pub(super) const INNER: f64 = 8e6;
+const INNER: f64 = 8e6;
 const SLOW: f64 = 40e3;
 
 /// What comes out at a pin that one of the parts drives.
@@ -64,6 +66,7 @@ struct Clocks {
 
 #[derive(Clone, Debug)]
 pub(super) struct Parts {
+    chip: Stm32,
     clocks: Clocks,
     /// What the processor runs at.
     pub hz: f64,
@@ -101,6 +104,7 @@ pub(super) struct Parts {
     power: u32,
     clock: [u32; 11],
     pub changed: u64,
+    pub busy: u64,
     pub stop: Option<Stop>,
     pub wants_reset: bool,
     /// An event for a processor that waits for one.
@@ -113,7 +117,7 @@ fn number(at: u32) -> u32 {
 }
 
 impl Parts {
-    pub fn new(quartz: Option<f64>) -> Parts {
+    pub fn new(quartz: Option<f64>, chip: Stm32) -> Parts {
         let clocks = Clocks {
             control: 0x83,
             config: 0,
@@ -129,6 +133,7 @@ impl Parts {
         };
         let port = Port { modes: 0x4444_4444_4444_4444, out: 0, locks: 0 };
         let mut parts = Parts {
+            chip,
             clocks,
             hz: INNER,
             is_other_clock: true,
@@ -159,6 +164,7 @@ impl Parts {
             power: 0,
             clock: [0; 11],
             changed: 0,
+            busy: 0,
             stop: None,
             wants_reset: false,
             event: false,
@@ -173,8 +179,14 @@ impl Parts {
     }
 
     /// Begins again, but keeps what is around it and what a battery would keep.
-    pub fn reset(&mut self, now: u64, why: u32) {
-        let mut new = Parts::new(self.clocks.quartz);
+    pub fn reset(&mut self, now: u64, why: Why) {
+        let why = match why {
+            Why::Power => 0x0C00_0000,
+            Why::Pin => 0x0400_0000,
+            Why::Guard => 1 << 29,
+            Why::Program => 1 << 28,
+        };
+        let mut new = Parts::new(self.clocks.quartz, self.chip);
         new.clocks.status = self.clocks.status & 0xFC00_0000 | why;
         (new.around, new.watched, new.levels) = (self.around, self.watched, self.levels);
         (new.backup, new.pins) = (self.backup, self.pins);
@@ -202,18 +214,46 @@ impl Parts {
         all.into_iter().filter(|m| m.0 != 0).map(|m| m.1).collect()
     }
 
+    /// What is written into the chip when it is made.
+    pub fn system(&self, at: u32) -> Option<u32> {
+        Some(match at {
+            0x1FFF_F7E0 => 0xFFFF_0000 | (self.chip.flash / 1024) as u32,
+            0x1FFF_F7E8 => 0x0667_FF48,
+            0x1FFF_F7EC => 0x5150_8649,
+            0x1FFF_F7F0 => 0x6723_1207,
+            0x1FFF_F000..=0x1FFF_F80F => !0,
+            _ => return None,
+        })
+    }
+
+    /// From DS5319: 27 mA at 72 MHz and 9 mA more for the clocks of all parts, 5.5 mA while it waits. Stopped
+    /// 24 µA, or 14 µA with its regulator at rest, on standby 2 µA.
+    pub fn need(&self, is_deep: bool) -> Need {
+        if is_deep {
+            // Whether its regulator rests, and whether that is standby.
+            let (is_resting, is_standby) = (self.power & 1 != 0, self.power & 2 != 0);
+            return Need::flat(if is_standby { 2e-6 } else if is_resting { 14e-6 } else { 24e-6 });
+        }
+        let parts = 0.125e-9 * self.clocked() * self.hz;
+        Need { works: 2.2e-3 + 0.345e-9 * self.hz + parts, waits: 0.7e-3 + 0.067e-9 * self.hz + parts }
+    }
+
+    /// Programs that write to their own flash aren't followed.
+    pub fn store_flash(&mut self, _: usize, _: usize, _: u32, _: u64) -> bool {
+        false
+    }
+
+    pub fn next_burn(&mut self) -> Option<Burn> {
+        None
+    }
+
     /// How much of all its parts has a clock.
-    pub fn clocked(&self) -> f64 {
+    fn clocked(&self) -> f64 {
         let c = self.clocks;
         // Those that the chips of this kind have.
         let all = [(c.fast, 0x5E7D), (c.slow, 0x1AE6_4807), (c.memory, 0x41)];
         let sum = |of: fn(&(u32, u32)) -> u32| all.iter().map(|a| of(a).count_ones()).sum::<u32>();
         f64::from(sum(|a| a.0 & a.1)) / f64::from(sum(|a| a.1))
-    }
-
-    /// Whether its regulator rests in a deep sleep, and whether that is standby.
-    pub fn rests(&self) -> (bool, bool) {
-        (self.power & 1 != 0, self.power & 2 != 0)
     }
 
     fn speeds(&self) -> [u32; 3] {
@@ -579,7 +619,7 @@ impl Parts {
     }
 
     /// Whether nothing else follows from reading a register, or from writing it.
-    pub fn is_quiet(at: u32, is_read: bool) -> bool {
+    pub fn is_quiet(&self, at: u32, is_read: bool) -> bool {
         let place = (at - 0x4000_0000) >> 10;
         let is_port = (0x42..=0x46).contains(&place);
         let is_status = matches!((place, at & 0x3FF), (0x0E | 0x4C, 0x08) | (0x15 | 0x16, 0x14));
@@ -587,8 +627,10 @@ impl Parts {
         is_port || is_read && (is_status || is_plain)
     }
 
-    pub fn waits(&self) -> u64 {
-        u64::from(self.flash_waits & 7)
+    pub fn waits(&self) -> Waits {
+        let data = u64::from(self.flash_waits & 7);
+        // Behind a jump what was read ahead is lost, and one more cycle.
+        Waits { data, jump: if data > 0 { data + 1 } else { 0 }, is_cached: false }
     }
 
     fn write_guard(&mut self, at: u32, value: u32, now: u64) {
