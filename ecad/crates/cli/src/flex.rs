@@ -21,6 +21,7 @@ struct Options<'a> {
     is_down: Option<bool>,
     radius: Option<Nm>,
     moves: Option<bool>,
+    is_hatched: Option<bool>,
     layers: Vec<Layer>,
     side: Option<Layer>,
     material: Option<Material>,
@@ -40,6 +41,8 @@ fn read<'a>(board: &Board, words: &[&'a str]) -> Result<(Vec<&'a str>, Options<'
             "--up" => o.is_down = Some(false),
             "--moves" => o.moves = Some(true),
             "--once" => o.moves = Some(false),
+            "--hatched" => o.is_hatched = Some(true),
+            "--solid" => o.is_hatched = Some(false),
             "--radius" => o.radius = Some(length(value()?)?),
             "--thickness" => o.thickness = Some(length(value()?)?),
             "--angle" => {
@@ -75,7 +78,7 @@ impl Options<'_> {
         let moves = self.moves.unwrap_or(old.moves);
         // The radius that was good for one use is not for the other.
         let old_radius = old.radius.filter(|_| moves == old.moves);
-        Way { angle: if is_down { -angle } else { angle }, radius: self.radius.or(old_radius), moves }
+        Way { angle: if is_down { -angle } else { angle }, radius: self.radius.or(old_radius), moves, is_hatched: self.is_hatched.unwrap_or(old.is_hatched) }
     }
 }
 
@@ -96,7 +99,8 @@ pub fn run(file: &str, words: &[&str]) -> Outcome {
         }
         ["area", ref corners @ ..] => {
             let layers = if options.layers.is_empty() { ecad_flex::usual_layers(&board) } else { options.layers.clone() };
-            ecad_flex::add_area(&board, &spots(corners)?, &layers)?
+            let plan = ecad_flex::add_area(&board, &spots(corners)?, &layers)?;
+            if options.is_hatched == Some(true) { plan.hatched() } else { plan }
         }
         ["bend", ref line @ ..] => {
             let way = options.way(Way::default());
@@ -123,9 +127,11 @@ pub fn run(file: &str, words: &[&str]) -> Outcome {
             let nodes = names_in(names).iter().map(|n| named(&flex, n).map(|i| i.node())).collect::<Result<Vec<_>, _>>()?;
             ecad_flex::remove(&nodes)
         }
+        ["tracks", ref names @ ..] => tracks(&board, &flex, names)?,
         ["fix", ref numbers @ ..] => return fix(&mut board, numbers, options.out.unwrap_or(file)),
         _ => return Err(format!("ecad flex can't do: {}. See ecad help", words.join(" ")).into()),
     };
+    plan.notes.iter().for_each(|n| println!("{n}"));
     board.edit(plan.label, |e| plan.apply(e))?;
     let _ = save(&mut board, options.out.unwrap_or(file))?;
     show(&board, false).map(|_| ExitCode::SUCCESS)
@@ -169,7 +175,10 @@ fn named<'a>(flex: &'a Flex, name: &str) -> Result<Item<'a>, String> {
 
 fn change(board: &Board, flex: &Flex, name: &str, o: &Options) -> Result<Plan, String> {
     match named(flex, name)? {
-        Item::Area(..) if o.layers.is_empty() => Err(format!("say which layers go on through {name}, as in --layers In1.Cu,In2.Cu")),
+        Item::Area(area, _) if let (true, Some(is_hatched)) = (o.layers.is_empty(), o.is_hatched) => ecad_flex::hatch_area(area, is_hatched),
+        Item::Area(..) if o.layers.is_empty() => {
+            Err(format!("say which layers go on through {name}, as in --layers In1.Cu,In2.Cu, or how its copper is, --hatched or --solid"))
+        }
         Item::Area(area, _) => ecad_flex::set_area(board, flex, area, &o.layers),
         Item::Bend(b) => Ok(ecad_flex::set_bend(flex, b, o.way(b.way))),
         Item::Stiffener(s) => {
@@ -177,6 +186,16 @@ fn change(board: &Board, flex: &Flex, name: &str, o: &Options) -> Result<Plan, S
             Ok(ecad_flex::set_stiffener(s, o.side.unwrap_or(s.side), material, thickness))
         }
     }
+}
+
+/// Lays the tracks well that go over bends or through flexible parts: those with these names, or all.
+fn tracks(board: &Board, flex: &Flex, names: &[&str]) -> Result<Plan, String> {
+    let named = names_in(names).iter().map(|n| named(flex, n).map(|i| i.node())).collect::<Result<Vec<_>, _>>()?;
+    let is_meant = |n: NodeId| named.is_empty() || named.contains(&n);
+    let areas: Vec<usize> = flex.areas.iter().enumerate().filter(|(_, a)| a.node.is_some_and(is_meant)).map(|(i, _)| i).collect();
+    let is_in = |b: &Bend| is_meant(b.node) || b.area.is_some_and(|a| areas.contains(&a));
+    let bends: Vec<usize> = flex.bends.iter().enumerate().filter(|(_, b)| is_in(b)).map(|(i, _)| i).collect();
+    ecad_flex::lay_tracks(board, &bends, &areas)
 }
 
 /// Puts right what can be put right without asking, or only what has these numbers in the list.
@@ -200,7 +219,14 @@ fn fix(board: &mut Board, numbers: &[&str], out: &str) -> Outcome {
         if !check(board).iter().any(|g| g.repair.as_ref() == Some(r)) {
             continue;
         }
-        let plan = repair(board, r)?;
+        let plan = match repair(board, r) {
+            Ok(plan) => plan,
+            Err(why) => {
+                println!("{} is not possible: {why}", r.title());
+                continue;
+            }
+        };
+        plan.notes.iter().for_each(|n| println!("{n}"));
         board.edit(plan.label, |e| plan.apply(e))?;
         println!("{}: {}", r.title(), f.text);
         count += 1;

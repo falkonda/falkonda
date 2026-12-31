@@ -365,10 +365,11 @@ impl App {
             (self.power.open, Command::Simulate),
             (self.live.open, Command::Live),
             (self.switch_on.open, Command::FirstOn),
-            (self.shocks.open, Command::Shocks),
+            (self.remarks.open, Command::Remarks),
             (self.broken.open, Command::Broken),
             (self.analyzer.open, Command::Analyzer),
             (self.signals.open, Command::Signals),
+            (self.shocks.open, Command::Shocks),
             (self.aide.open, Command::Aide),
         ];
         all.into_iter().filter(|a| a.0).map(|a| a.1).collect()
@@ -384,7 +385,7 @@ impl App {
             self.bends_or_not();
         }
         self.switch_on.open &= keep == Command::FirstOn;
-        self.shocks.open &= keep == Command::Shocks;
+        self.remarks.open &= keep == Command::Remarks;
         if self.broken.open && keep != Command::Broken {
             self.broken_or_not();
         }
@@ -401,6 +402,7 @@ impl App {
         if self.analyzer.open && keep != Command::Analyzer {
             self.analyzer_or_not();
         }
+        self.shocks.open &= keep == Command::Shocks;
         if self.signals.open && keep != Command::Signals {
             self.signals_or_not();
         }

@@ -75,6 +75,8 @@ mod signals;
 mod shocks;
 mod simulate;
 pub mod skill;
+mod pdf3d;
+mod remarks;
 mod step;
 mod panel;
 mod suits;
@@ -140,6 +142,8 @@ ecad: tools for KiCad boards and schematics
       --no-parts  --vias        the bare board; also the holes of vias
       --all-parts               also parts that are not fitted
       --flat  --fold 50         a board with bends flat, or half folded, instead of folded as its bends say
+  ecad pdf3d BOARD OUT.pdf     the board with its parts in a PDF that can be turned in Adobe Acrobat Reader, and a
+                                still picture of it for all other programs; --no-parts, --all-parts, --flat, --fold
   ecad netlist SCHEMATIC        what connects to what, under KiCad's net names
   ecad simulate SCHEMATIC       simulate what the schematic or its workbook asks for
       --run \".tran 1u 10m\"     or an analysis of your own: .op, .dc, .ac or .tran
@@ -511,6 +515,15 @@ ecad: tools for KiCad boards and schematics
       -o FILE                   into this file instead
       --theirs                  where both changed the same, take theirs
   ecad merge --git              from now on git merges boards and schematics of this repository like this
+  ecad remarks PROJECT          what people have to say about the design, and what is open. It is in NAME.remarks,
+                                which git can merge
+      --open                    only what is open; fails if there is something
+      add \"TEXT\" --at R5         a remark at a part or a place (--at 10,20, with --back or --page NAME)
+      answer 3 \"TEXT\"           and: done 3, open 3, remove 3. --by NAME if not under your name in git
+  ecad review PROJECT           the list to go through before the board is made; fails while something is open
+      ok 1 2  skip 3            looked at and right; doesn't apply here
+      wrong 4 \"WHY\"  clear 4     not right, and not looked at after all
+      add \"TEXT\"  remove 19      a point of your own, --schematic if it is not for the board
   ecad earlier FILE             the versions from before a board or a schematic was saved over
   ecad earlier FILE --back N    go back to one of them; the one of now is kept too
   ecad upgrade                  put the newest version of Falkonda in place of this one
@@ -613,9 +626,13 @@ ecad: tools for KiCad boards and schematics
       whole                     the whole board becomes flexible; --thickness 0.11|0.12|0.2
       area X,Y X,Y [X,Y...]     a flexible area in a rigid board: two corners across, or all of them
            [--layers In1.Cu,In2.Cu]   the copper layers that go on through it, the two in the middle if left out
+           --hatched | --solid        crossed lines instead of solid copper, which bend more easily
       bend X,Y [X,Y]            a bend there, straight across the flexible part or along the line of two points
            --angle 90  --up|--down  --radius MM  --moves   the radius that is good if left out; --moves if it bends
                                 again and again, and not only once when it is put together
+           --hatched | --solid        the same for the copper of this bend alone
+      tracks ['Bend 1'...]      lay the tracks over a bend, or through a flexible part, anew: straight across,
+                                beside those of the other layers and round where they turn; all if left out
       stiffener J1              a plate under a part, or X,Y X,Y [X,Y...] with --side front|back
            --of fr4|polyimide|steel|aluminium  --thickness MM
       change 'Bend 1' ...       with the options above
@@ -740,6 +757,9 @@ pub fn run() -> ExitCode {
         ["odb", file, out, options @ ..] => exchange::odb(file, out, options),
         ["drawing", file, words @ ..] => drawing::run(file, words),
         ["step", file, out, options @ ..] => step::run(file, out, options),
+        ["remarks", file, words @ ..] => remarks::run(file, words),
+        ["review", file, words @ ..] => remarks::review(file, words),
+        ["pdf3d", file, out, options @ ..] => pdf3d::run(file, out, options),
         ["make", schematic, options @ ..] => make::run(schematic, options),
         ["fix", file, options @ ..] => fix::run(file, options),
         ["heights", file, options @ ..] => fix::heights(file, options),

@@ -70,22 +70,43 @@ fn a_board_is_saved_for_its_case() {
     std::fs::write(dir.join("a.step"), "ISO-10303-21;").unwrap();
     let mut p = Person::at(Document::open(&path).unwrap());
     for _ in 0..2 {
-        p.app.requests.clear();
-        p.app.run(Command::ForCase);
-        let mut shown = None;
-        for _ in 0..1000 {
-            std::thread::sleep(std::time::Duration::from_millis(10));
-            p.wait(0.02);
-            let is_shown = |r: &Request| if let Request::Show(p) = r { Some(p.clone()) } else { None };
-            shown = p.app.requests.iter().find_map(is_shown);
-            if shown.is_some() {
-                break;
-            }
-        }
+        let shown = saved(&mut p, Command::ForCase);
         assert_eq!(shown, Some(dir.join("a 2.step")));
     }
     let text = std::fs::read_to_string(dir.join("a 2.step")).unwrap();
     assert!(text.contains("MANIFOLD_SOLID_BREP('Board'") && text.ends_with("END-ISO-10303-21;\n"));
     assert_eq!(std::fs::read(dir.join("a.step")).unwrap(), b"ISO-10303-21;");
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+/// Runs a command that writes a file, and waits until it is shown.
+fn saved(p: &mut Person, command: Command) -> Option<std::path::PathBuf> {
+    p.app.requests.clear();
+    p.app.run(command);
+    for _ in 0..1000 {
+        std::thread::sleep(std::time::Duration::from_millis(10));
+        p.wait(0.02);
+        let is_shown = |r: &Request| if let Request::Show(p) = r { Some(p.clone()) } else { None };
+        if let Some(shown) = p.app.requests.iter().find_map(is_shown) {
+            return Some(shown);
+        }
+    }
+    None
+}
+
+#[test]
+fn a_board_is_saved_to_be_turned() {
+    let dir = std::env::temp_dir().join(format!("ecad-turning-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("a.kicad_pcb");
+    std::fs::write(&path, board()).unwrap();
+    std::fs::write(dir.join("a 3D.pdf"), "%PDF-1.7 of somebody else").unwrap();
+    let mut p = Person::at(Document::open(&path).unwrap());
+    // The second time it writes over its own.
+    for _ in 0..2 {
+        assert_eq!(saved(&mut p, Command::Turning), Some(dir.join("a 3D 2.pdf")));
+    }
+    assert_eq!(pages(&dir.join("a 3D 2.pdf")), 1);
+    assert_eq!(std::fs::read(dir.join("a 3D.pdf")).unwrap(), b"%PDF-1.7 of somebody else");
     std::fs::remove_dir_all(dir).unwrap();
 }

@@ -130,7 +130,7 @@ fn film() -> Board {
         (gr_rect (start 0 0) (end 60 10) (stroke (width 0.1) (type solid)) (fill no) (layer \"Edge.Cuts\")))";
     let mut board = Board::parse(text.to_owned()).unwrap();
     let line = [ecad_geom::pt(30_000_000, 0), ecad_geom::pt(30_000_000, 10_000_000)];
-    let way = ecad_flex::Way { angle: 90.0, radius: Some(2_000_000), moves: false };
+    let way = ecad_flex::Way { angle: 90.0, radius: Some(2_000_000), moves: false, is_hatched: false };
     let plan = ecad_flex::add_bend(&board, line, way).unwrap();
     board.edit(plan.label, |e| plan.apply(e)).unwrap();
     board
