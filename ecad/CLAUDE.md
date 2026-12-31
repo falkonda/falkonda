@@ -77,14 +77,14 @@ What other programs have and we don't, ranked: [missing-tools](docs/notes/missin
 | Area | Next |
 | --- | --- |
 | Design checks | Whether a part is in the position files, against its schematic |
-| Autorouter | Two-layer and small boards judged like an engineer does (in work), no fast tracks over gaps in the ground, memory commands from chip to chip, large boards in steps, fewer rounds on full boards, 12-layer boards, graphics card, then what professionals do and it can not yet: buses as one (in work), equal circuits alike ([list](docs/notes/professional-routing.md)) |
+| Autorouter | Two-layer and small boards judged like an engineer does (in work), no fast tracks over gaps in the ground, memory commands from chip to chip, large boards in steps, fewer rounds on full boards, 22-layer boards, graphics card, then what professionals do and it can not yet: buses as one (in work), equal circuits alike ([list](docs/notes/professional-routing.md)) |
 | Placement | Vias in pads and buried vias for very small boards, names placed alike in equal circuits, vme-wren again once the router is faster |
 | Router | Whole buses at once when a big chip moves; blind and buried vias where pads are led out |
 | Short vias | The autorouter uses them where they clearly help, with the normal board one click away |
 | Fast signals | Results shown on the running board (next) |
-| Simulation | Circuits: gates, converters and pairs in one package as usual models, plots of a board and its circuit side by side. Boards: Bluetooth of the ESP32-C6, then the other ESP32; seven-segment digits, more speed where motors are switched quickly, more analog switches, converters and LED drivers, models from chip makers; STM32F4, nRF52 (ATmega328P, STM32F103, RP2040 and ESP32-C6 run); static discharge, lost voltage in colours, digital parts of SPICE |
+| Simulation | Circuits: gates, converters and pairs in one package as usual models, plots of a board and its circuit side by side. Boards: Bluetooth of the ESP32-C6, then the other ESP32; seven-segment digits, more speed where motors are switched quickly, more analog switches, converters and LED drivers, models from chip makers; STM32F4, nRF52 (ATmega328P, STM32F103, RP2040 and ESP32-C6 run); static discharge, life of relays, fans and lamps, digital parts of SPICE |
 | Importers | The rest of PADS (its own files, schematics, libraries), then others by use |
-| Factory files | Searchable text on boards |
+| Factory files | Saved drill charts, drill maps and stackup tables of KiCad 11 |
 | Window | Where the current of a fast signal flows |
 | Not started | Several people on one board (on a server people run themselves) |
 | Never tried | Windows on a real PC, macOS |

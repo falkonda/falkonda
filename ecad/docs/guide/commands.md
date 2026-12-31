@@ -22,7 +22,7 @@ Everything the window does is also a command. `ecad help` lists all of them. The
 | `ecad upgrade` | gets the newest Falkonda; `--look` only says what is new, `--back` goes back to the version before |
 | `ecad earlier FILE` | what a board or schematic was before each save; `--back 1` goes back to the newest of them |
 | `ecad why BOARD [PLACE]` | why things are as they are |
-| `ecad simulate BOARD` | volts, amps and heat |
+| `ecad simulate BOARD` | volts, amps and heat, how long capacitors last; `--lost NET` tells where a supply loses voltage |
 | `ecad simulate SCHEMATIC` | what a circuit does: at rest, over time, at each frequency, with other values or tolerances |
 | `ecad impedance BOARD` | how quiet the supply of each chip is at each frequency, and which capacitor is missing |
 | `ecad first BOARD` | where to measure on the real board, and what is broken |

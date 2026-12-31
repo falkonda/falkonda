@@ -63,22 +63,27 @@ pub fn pen_width(size: Pt, thickness: Option<Nm>, bold: bool) -> Nm {
 pub struct Run {
     /// Without the marks for overbars and small letters.
     pub text: String,
-    /// The left end of the baseline.
+    /// The left end of the baseline. If the text is mirrored, that is where its last letter is.
     pub start: Vec2,
     pub width: Nm,
 }
 
-/// The lines of a text that is not mirrored, where [`layout`] draws them.
+/// The lines of a text, where [`layout`] draws them.
 pub fn lines(text: &str, at: Pt, style: &Style) -> Vec<Run> {
     let one = |(line, start): (&str, Pt)| {
         let words = markup::parse(line).into_iter().filter_map(|e| match e {
             Event::Text(t) => Some(t),
             _ => None,
         });
+        let width = advance(line, style.size);
+        let mut from = (start - at).vec();
+        if style.mirror {
+            from.x = -from.x - f64::from(width);
+        }
         Run {
             text: words.collect(),
-            start: (start - at).vec().rotated(style.angle) + at.vec(),
-            width: advance(line, style.size),
+            start: from.rotated(style.angle) + at.vec(),
+            width,
         }
     };
     starts(text, at, style).into_iter().map(one).collect()

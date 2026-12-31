@@ -247,6 +247,11 @@ const MAKE: &[Entry] = &[
     ),
     run(Command::Note, "Write a note with an arrow", "What somebody has to know about one place"),
     run(
+        Command::Drawings,
+        "Drawings for the board house and assembly",
+        "Sizes, holes, layers and parts on paper. Add views, sizes and notes",
+    ),
+    run(
         Command::ForCase,
         "Save it as a STEP file",
         "The board with all parts, for whoever draws its case",

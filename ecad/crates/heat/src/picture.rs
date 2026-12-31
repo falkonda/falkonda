@@ -5,7 +5,7 @@ use crate::dots::{Dots, Field};
 use crate::map::Cells;
 use crate::{Body, Warmth};
 use ecad_board::Layer;
-use ecad_geom::{Angle, MM, Nm, Rect, Vec2, pt};
+use ecad_geom::{Angle, MM, Nm, Pt, Rect, Vec2, pt};
 use ecad_text::{Align, Style, layout};
 use rayon::prelude::*;
 
@@ -126,10 +126,57 @@ pub fn steps(low: f64, high: f64) -> Vec<f64> {
     steps.take_while(|s| *s <= high + 1e-9).collect()
 }
 
+/// What a picture of both sides of a board shows in colours.
+pub struct Shown<'a> {
+    /// The ends of the scale.
+    pub scale: (f64, f64),
+    pub unit: &'a str,
+    /// Where the scale has numbers, and these.
+    pub steps: Vec<(f64, String)>,
+    pub color: fn(f64) -> [f64; 3],
+    /// The colour at a place on a side, and how much it covers of the board's own. None where it covers
+    /// nothing.
+    pub paint: &'a (dyn Fn(Layer, Pt) -> Option<([f64; 3], f64)> + Sync),
+    /// Places on both sides with a ring around them, and what is written there.
+    pub rings: Vec<(Layer, Pt, String)>,
+}
+
 impl Warmth {
     /// The front and the back of the board, the back as seen from behind, with a scale. The colours
     /// begin at the temperature of the air. `width` is that of the whole picture.
     pub fn picture(&self, body: &Body, air: f64, width: usize) -> Picture {
+        let warmest = SIDES.map(|(layer, _)| Some((layer, self.warmest(body, layer)?)));
+        let hottest = warmest.iter().flatten().map(|w| w.1.1).fold(air + 1.0, f64::max);
+        let cells = SIDES.map(|(layer, _)| (layer, Cells::of(self, body, layer)));
+        let corner = body.area.bounds().min;
+        let mm = |a: Nm, b: Nm| (f64::from(b) - f64::from(a)) / f64::from(MM);
+        let paint = |layer: Layer, p: Pt| {
+            let own = &cells.iter().find(|c| c.0 == layer)?.1;
+            let celsius = own.at(mm(corner.x, p.x), mm(corner.y, p.y))?;
+            Some((color((celsius - air) / (hottest - air)), 1.0))
+        };
+        let ring = |(layer, (at, celsius))| (layer, at, format!("{celsius:.0} °C"));
+        body.picture(
+            &Shown {
+                scale: (air, hottest),
+                unit: "°C",
+                steps: steps(air, hottest).into_iter().map(|s| (s, format!("{s:.0}"))).collect(),
+                color,
+                paint: &paint,
+                rings: warmest.into_iter().flatten().map(ring).collect(),
+            },
+            width,
+        )
+    }
+}
+
+impl Body<'_> {
+    /// The front and the back of the board, the back as seen from behind, with a scale. `width` is that
+    /// of the whole picture.
+    pub fn picture(&self, shown: &Shown, width: usize) -> Picture {
+        let body = self;
+        let (low, top_value) = shown.scale;
+        let color = shown.color;
         let width = width.clamp(200, 16_000);
         let Rect { min, max } = body.area.bounds();
         let mm = |a: Nm, b: Nm| (f64::from(b) - f64::from(a)) / f64::from(MM);
@@ -146,9 +193,7 @@ impl Warmth {
         let height = margin * 2.0 + one.1 * if is_stacked { 2.0 } else { 1.0 };
         let height = (height + if is_stacked { letter } else { 0.0 }).ceil() as usize;
 
-        let most = |layer: Layer| self.warmest(body, layer).map_or(air, |w| w.1);
-        let hottest = most(Layer::F_CU).max(most(Layer::B_CU)).max(air + 1.0);
-        let part = |celsius: f64| (celsius - air) / (hottest - air);
+        let part = |value: f64| (value - low) / (top_value - low).max(1e-12);
 
         let mut sheet = Sheet { width, height, dots: vec![PAPER; width * height] };
         for (i, (copper, _)) in SIDES.into_iter().enumerate() {
@@ -160,38 +205,37 @@ impl Warmth {
             let is_back = i == 1;
             let name = if is_back { "Back, seen from behind" } else { "Front" };
             sheet.text(name, left, top - title * 0.6, letter, Align::Start);
-            self.side(body, &mut sheet, (left, top, zoom), i, &part);
-            if let Some((at, celsius)) = self.warmest(body, copper) {
+            self.side(&mut sheet, (left, top, zoom), i, shown);
+            for (_, at, text) in shown.rings.iter().filter(|r| r.0 == copper) {
                 let across = mm(min.x, at.x) * zoom;
                 let x = left + if is_back { one.0 - across } else { across };
                 let y = top + mm(min.y, at.y) * zoom;
                 sheet.ring(x, y, letter);
-                let text = format!("{celsius:.0} °C");
                 let is_right = x + 8.0 * letter > left + one.0;
                 let (x, align) = if is_right {
                     (x - 1.5 * letter, Align::End)
                 } else {
                     (x + 1.5 * letter, Align::Start)
                 };
-                sheet.text(&text, x, y, 1.2 * letter, align);
+                sheet.text(text, x, y, 1.2 * letter, align);
             }
         }
 
         // The scale.
         let (left, bar) = (width as f64 - scale_room + 1.5 * letter, 1.5 * letter);
         let (top, bottom) = (margin + title, height as f64 - margin);
-        let place = |celsius: f64| bottom - part(celsius) * (bottom - top);
+        let place = |value: f64| bottom - part(value) * (bottom - top);
         for y in top as i64..bottom as i64 {
             let own = color((bottom - y as f64) / (bottom - top));
             (left as i64..(left + bar) as i64).for_each(|x| sheet.blend(x, y, own, 1.0));
         }
-        sheet.text("°C", left, top - title * 0.6, letter, Align::Start);
-        for step in steps(air, hottest) {
-            let y = place(step);
+        sheet.text(shown.unit, left, top - title * 0.6, letter, Align::Start);
+        for (step, says) in &shown.steps {
+            let y = place(*step);
             let from = left + bar;
             let ends = [from, from + 0.4 * letter].map(|x| Vec2 { x, y });
             sheet.line(ends[0], ends[1], letter / 20.0, INK);
-            sheet.text(&format!("{step:.0}"), from + 0.8 * letter, y, letter, Align::Start);
+            sheet.text(says, from + 0.8 * letter, y, letter, Align::Start);
         }
 
         let byte = |v: f64| (v.clamp(0.0, 1.0) * 255.0).round() as u8;
@@ -202,12 +246,12 @@ impl Warmth {
     /// One side of the board, with its copper and what is printed on it.
     fn side(
         &self,
-        body: &Body,
         sheet: &mut Sheet,
         (left, top, zoom): (f64, f64, f64),
         side: usize,
-        part: &(dyn Fn(f64) -> f64 + Sync),
+        shown: &Shown,
     ) {
+        let body = self;
         /// So many finer dots lie along the side of each dot, which makes edges smooth.
         const FINER: usize = 3;
         let ((copper, silk), is_back) = (SIDES[side], side == 1);
@@ -221,23 +265,26 @@ impl Warmth {
         cover(body.board, &body.outlines, copper, &mut metal);
         cover(body.board, &body.outlines, silk, &mut print);
 
-        let cells = Cells::of(self, body, copper);
         let (across, down) = (field.across / FINER, field.down / FINER);
         let rows: Vec<Vec<Color>> = (0..down)
             .into_par_iter()
             .map(|y| {
                 let dots = |x: usize| {
                     let mut out = [0.0; 3];
-                    let middle = |n: usize| (n as f64 + 0.5) / zoom;
-                    let celsius = cells.at(middle(x), middle(y));
-                    let own = celsius.map(|c| color(part(c)));
+                    let middle = |n: usize| ((n as f64 + 0.5) * (FINER as f64) * f64::from(dot)) as Nm;
+                    let painted = (shown.paint)(copper, pt(min.x + middle(x), min.y + middle(y)));
                     for dy in 0..FINER {
                         for dx in 0..FINER {
                             let at = (y * FINER + dy) * field.across + x * FINER + dx;
-                            let color = match own {
-                                Some(own) if inside.on[at] => {
+                            let color = match painted {
+                                Some((own, 1.0)) if inside.on[at] => {
                                     let own = if metal.on[at] { own } else { mix(own, PAPER, 0.3) };
                                     if print.on[at] { mix(own, INK, 0.45) } else { own }
+                                }
+                                _ if inside.on[at] => {
+                                    let own = mix(PAPER, INK, if metal.on[at] { 0.16 } else { 0.05 });
+                                    let own = if print.on[at] { mix(own, INK, 0.2) } else { own };
+                                    painted.map_or(own, |(color, cover)| mix(own, color, cover))
                                 }
                                 _ => PAPER,
                             };
