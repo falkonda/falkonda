@@ -8,6 +8,7 @@
 //! gives soft shadows and smooth edges.
 
 mod camera;
+mod coat;
 mod light;
 mod mesh;
 mod pick;
@@ -15,6 +16,7 @@ mod pipes;
 mod shot;
 
 pub use camera::{Camera, Ray};
+pub use coat::Coat;
 pub use glam;
 pub use pick::{Bent, Hit, Picker};
 pub use pipes::COLOR as FORMAT;
@@ -104,6 +106,7 @@ struct Frame {
     low: [f32; 4],
     high: [f32; 4],
     curve: [f32; 4],
+    coat: [f32; 4],
     lights: [GpuLight; LIGHTS],
 }
 
@@ -185,6 +188,9 @@ struct Member {
     rooms: Vec<Stand>,
     chosen: Vec<u32>,
     pointed: Option<u32>,
+    /// See [`Renderer::coat`] and [`Renderer::tint`].
+    coat: Option<coat::Laid>,
+    tints: Option<Vec<[f32; 4]>>,
 }
 
 /// What of the instances belongs to a member in this picture.
@@ -206,6 +212,8 @@ pub struct Renderer {
     has_shadows: bool,
     instances: wgpu::Buffer,
     cube: Option<Shape>,
+    /// For boards without a picture on them.
+    bare: wgpu::BindGroup,
     targets: Option<Targets>,
     /// See [`Renderer::leave_out`].
     left_out: HashSet<(Layer, u32)>,
@@ -273,8 +281,11 @@ impl Renderer {
         let glass =
             Material { color: [0.62, 0.68, 0.76], opacity: 0.38, metal: false, roughness: 0.6 };
         cube.mesh(&mesh::cube(), &glass);
+        let nothing = coat::Coat { width: 1, height: 1, dots: &[0; 4] };
+        let bare = coat::lay(&device, &queue, &layouts.coat, &nothing);
         let mut out = Renderer {
             cube: cube.finish(&device),
+            bare,
             layouts,
             pipes,
             shadows,
@@ -343,6 +354,8 @@ impl Renderer {
             rooms: Vec::new(),
             chosen: Vec::new(),
             pointed: None,
+            coat: None,
+            tints: None,
         }
     }
 
@@ -845,6 +858,8 @@ impl Renderer {
         p.set_pipeline(&self.pipes.face);
         p.set_bind_group(0, &m.scenes[own], &[]);
         p.set_bind_group(1, &t.layers_bind, &[]);
+        let coat = m.coat.as_ref().zip(m.side(camera));
+        p.set_bind_group(2, coat.map_or(&self.bare, |(c, side)| &c.binds[side]), &[]);
         p.set_vertex_buffer(0, points.slice(..));
         p.set_index_buffer(indices.slice(..), wgpu::IndexFormat::Uint32);
         p.draw_indexed(0..*count, 0, 0..1);
@@ -906,6 +921,9 @@ impl Renderer {
         (out.high, out.low) = (color(show.background[0]), color(show.background[1]));
         out.low[3] = camera.pixel(size);
         out.curve[..3].copy_from_slice(&m.curve);
+        if let Some(coat) = &m.coat {
+            out.coat = coat.place;
+        }
         let mut matrices = vec![0u8; LIGHT_STEP as usize * LIGHTS];
         for i in 0..LIGHTS {
             let (l, place) = (&lights[i], places[i].0 * m.place);
@@ -1020,6 +1038,12 @@ impl Member {
         (z.abs() > half).then_some((z < 0.0) as usize)
     }
 
+    /// A part as it is drawn now.
+    fn seen(&self, s: &Stand) -> Instance {
+        let tint = self.tints.as_ref().and_then(|t| t.get(s.footprint as usize)).copied().unwrap_or_default();
+        Instance { glow: self.glow(s.footprint), tint, ..s.at }
+    }
+
     /// Adds where its parts stand, those that throw shadows and those in the picture.
     fn stand(&self, instances: &mut Vec<Instance>, show: &Show, needs_shadows: bool, view: &Sight) -> Drawn<'_> {
         let visible = |s: &Stand| show.left_out || !s.is_left_out;
@@ -1037,7 +1061,7 @@ impl Member {
                 for s in g.places.iter().filter(|s| visible(s)) {
                     let middle = self.place.transform_point3(s.at.point(shape.middle));
                     if view.sees(middle, shape.radius * s.at.stretch()) {
-                        instances.push(Instance { glow: self.glow(s.footprint), ..s.at });
+                        instances.push(self.seen(s));
                     }
                 }
                 out.seen.push((shape, next..instances.len() as u32));
@@ -1046,7 +1070,7 @@ impl Member {
         let first = instances.len() as u32;
         if show.parts && show.rooms {
             let boxes = self.rooms.iter().filter(|s| visible(s));
-            instances.extend(boxes.map(|s| Instance { glow: self.glow(s.footprint), ..s.at }));
+            instances.extend(boxes.map(|s| self.seen(s)));
         }
         out.rooms = first..instances.len() as u32;
         out

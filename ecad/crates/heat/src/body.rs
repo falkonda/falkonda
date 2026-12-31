@@ -198,6 +198,11 @@ fn floors(board: &Board, stack: &Stack) -> Vec<Floor> {
 }
 
 impl<'a> Body<'a> {
+    /// The box around the board.
+    pub fn bounds(&self) -> Rect {
+        self.area.bounds()
+    }
+
     /// `None` for a board without any size.
     pub fn new(board: &'a Board) -> Option<Body<'a>> {
         let stack = Stack::of(board);

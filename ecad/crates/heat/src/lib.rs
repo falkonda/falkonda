@@ -17,5 +17,6 @@ pub use air::{Air, Flow};
 pub use body::{Body, Passes, Sheet, insulation};
 pub use map::Map;
 pub use package::Paths;
-pub use picture::{Picture, color, steps};
+pub use dots::{Dots, Field};
+pub use picture::{Picture, Shown, color, steps};
 pub use warmth::{Source, Spot, Warmth};
