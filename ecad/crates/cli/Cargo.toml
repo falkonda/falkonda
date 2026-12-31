@@ -54,6 +54,7 @@ ecad-repeat.workspace = true
 ecad-roles.workspace = true
 ecad-replace.workspace = true
 ecad-table.workspace = true
+ecad-teardrop.workspace = true
 ecad-route.workspace = true
 ecad-rules.workspace = true
 ecad-schematic.workspace = true

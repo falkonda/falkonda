@@ -37,6 +37,8 @@ fn look(file: &str, seed: u64) -> [usize; 4] {
     }
     let fills = |b: &Board| b.zones.iter().map(|z| (z.node, z.fills.clone())).collect::<Vec<(NodeId, Vec<ZoneFill>)>>();
     let before = fills(&board);
+    // A few boards never come to rest: filling all of them again changes them too.
+    let is_calm = refill(board.clone()).is_empty();
     let taken = board.edit("", |e| some.iter().try_for_each(|n| e.set_fills(*n, &[])));
     assert!(taken.is_ok(), "{file}");
     let start = Instant::now();
@@ -44,9 +46,14 @@ fn look(file: &str, seed: u64) -> [usize; 4] {
     let took = start.elapsed();
     assert!(board.edit("", |e| new.store(e)).is_ok(), "{file}");
     let after = fills(&board);
+    for ((_, a), (node, b)) in before.iter().zip(&after).filter(|(a, b)| a != b) {
+        let area = |f: &[ZoneFill]| f.iter().map(|f| f.outline.signed_area().abs() / 1e12).sum::<f64>();
+        let z = board.zones.iter().find(|z| z.node == *node).unwrap();
+        println!("  priority {}, net {:?}: {} pieces of {:.3} mm² are {} of {:.3}", z.priority, board.nets[z.net.0 as usize], a.len(), area(a), b.len(), area(b));
+    }
     let differ = before.iter().zip(&after).filter(|(a, b)| a != b).count();
     if differ > 0 || !new.made_room.is_empty() {
-        println!("{file}: {differ} of {} differ, {} made room, {took:.1?}", some.len(), new.made_room.len());
+        println!("{file}: {differ} of {} differ, {} made room, {took:.1?}, {}", some.len(), new.made_room.len(), if is_calm { "at rest" } else { "never at rest" });
     }
     [1, some.len(), differ, new.made_room.len()]
 }
