@@ -10,6 +10,10 @@ pub struct Map {
     pub ram: (u32, u32),
     pub low: (u32, u32),
     pub flash: (u32, u32),
+    /// What is seen at a second place too: from where to where, and where it is really.
+    pub also: &'static [(u32, u32, u32)],
+    /// Whether its processor changes a word in one go (the letter A of RISC-V).
+    pub has_atomics: bool,
 }
 
 /// A row of the table for the flash that points somewhere.
@@ -36,6 +40,23 @@ pub enum Place {
     Ram(usize),
     Low(usize),
     Flash(usize),
+}
+
+impl Map {
+    /// Whether an address, or a second name of it, is one of these.
+    fn is_in(&self, what: (u32, u32), at: u32) -> bool {
+        let within = |r: (u32, u32)| (r.0..r.1).contains(&at);
+        within(what) || self.also.iter().any(|a| within((a.0, a.1)) && (what.0..what.1).contains(&a.2))
+    }
+
+    pub fn is_flash(&self, at: u32) -> bool {
+        self.is_in(self.flash, at)
+    }
+
+    /// Memory that a program can be loaded into.
+    pub fn is_ram(&self, at: u32) -> bool {
+        self.is_in(self.ram, at) || self.is_in(self.low, at)
+    }
 }
 
 impl Space {
@@ -71,7 +92,8 @@ impl Space {
         } else if within(m.low) {
             Some(Place::Low(off(m.low.0)))
         } else {
-            None
+            let (from, _, to) = m.also.iter().find(|a| within((a.0, a.1)))?;
+            self.place(at - from + to, size)
         }
     }
 

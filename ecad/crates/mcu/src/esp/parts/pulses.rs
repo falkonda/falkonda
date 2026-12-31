@@ -106,6 +106,8 @@ impl Parts {
                     }
                     continue;
                 }
+                // It has read the word that ends the row, and stands behind it.
+                self.pulses.out[k].half = (o.half / 2 + 1) % size * 2;
                 self.happens_to_pulses(tells::END + k as u32);
                 return self.pulses_end(k);
             }
