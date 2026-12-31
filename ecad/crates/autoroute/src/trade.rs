@@ -104,6 +104,48 @@ impl Router<'_> {
     }
 }
 
+
+impl Router<'_> {
+    /// Lets all nets that would have a better way without the others fight for it once more, now that everything has its real price:
+    /// the first time, each ball of a large chip went down for nearly nothing. What comes out is kept only if it is better as a whole.
+    pub(crate) fn bargain(&mut self, nets: &[u32]) {
+        let start: f32 = std::env::var("START").map_or(3.0, |v| v.parse().unwrap());
+        let tries: usize = std::env::var("BARGAIN").map_or(0, |v| v.parse().unwrap());
+        for _ in 0..tries {
+            if self.is_stopped() {
+                return;
+            }
+            let (before, missing, vias) = (self.cost(), self.missing(), self.via_count());
+            let old = self.routes.clone();
+            let wishes = self.wishes_of(nets);
+            if self.learned.len() == self.maps.history.len() {
+                let learned = self.learned.clone();
+                self.maps.set_history(&learned);
+            }
+            self.costs.conflict = start;
+            let again: Vec<(u32, Vec<crate::route::Wire>)> = wishes.iter().map(|&n| (n, Vec::new())).collect();
+            for &n in &wishes {
+                self.clear(n);
+            }
+            self.route(&again);
+            self.negotiate(nets, 40);
+            self.settle_fights(nets);
+            self.give_way();
+            self.mend(nets);
+            self.price_these(nets);
+            self.improve(nets, None);
+            self.mend(nets);
+            let (now, open) = (self.cost(), self.missing());
+            self.say(|| format!("bargained: {} nets, {before:.0} to {now:.0}, {vias} vias to {}, missing {missing} to {open}", wishes.len(), self.via_count()));
+            if open > missing || open == missing && now >= before {
+                self.restore(old);
+                self.price_these(nets);
+                return;
+            }
+        }
+    }
+}
+
 fn sum(route: &NetRoute) -> f64 {
     route.wires.iter().map(|w| f64::from(w.cost)).sum()
 }
