@@ -55,7 +55,7 @@ Click a cable, or its line at the right. Below the boards you see it with each w
   ground and a bus such as SDA and SCL go to both. Where one wire goes to two boards, a splice joins them at the branch.
 - **Tie together with** another cable makes one bundle of both, such as from two plugs of a main board that part on
   their way. Every cable keeps its length. **Tie all together** takes all that go the same way.
-- At the right are the lengths **Main.J3 to A** and so on, from each plug to the branch A and from there on. A piece that several
+- At the right are the lengths, such as `Main.J3 to A`: from each plug to the branch A and from there on. A piece that several
   cables share makes all of them longer.
 - Click the colour beside a pin to choose another one. By itself ground is black, a supply red, and no two signals look alike.
 - **Save its drawing** writes a PDF for whoever makes the cable: its plugs with every pin, all lengths, how thick each
