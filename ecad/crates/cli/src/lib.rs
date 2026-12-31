@@ -92,6 +92,7 @@ mod step;
 mod panel;
 mod suits;
 mod swap;
+mod model;
 mod tidy;
 mod tie;
 mod trace;
@@ -262,6 +263,8 @@ ecad: tools for KiCad boards and schematics
       --add                     also draw it and connect it
   ecad feed SCHEMATIC           which supplies nothing feeds
       --add                     also draw a connector for them
+  ecad bus NAME                 writes a short name of a bus out as KiCad reads it: 'D[0..3]_P', 'L[0..3]{+ -}',
+                                'M[0..1]_[0..3]', or such names within braces
   ecad tie SCHEMATIC NET NET... nets that meet at one place of the board, such as grounds: the first one with all
                                 others. Without nets it lists those that have a name
       --wide  --through         for several amperes, or with holes through the board; --sheet NAME
@@ -750,6 +753,9 @@ ecad: tools for KiCad boards and schematics
   ecad track-ends BOARD square|round NET|X,Y|all...   tracks that end square instead of round, where nothing goes on
   ecad slot BOARD X,Y X,Y       a long hole through the board, 1 mm wide or --width MM; --plated NET puts metal inside.
                                 Without places it lists those there are
+  ecad model BOARD FILE X,Y     a 3D model that belongs to no part, such as a screw or a display: a STEP or VRML file, kept
+                                inside of the board. Without a file it lists those there are
+      --rise MM  --turn X,Y     how far over the board, and turned around x and y; --angle DEGREES, --back
   ecad flex BOARD               what of the board bends and how, what would break or can't be made, and what is in
                                 the way when it is folded. Or:
       whole                     the whole board becomes flexible; --thickness 0.11|0.12|0.2
@@ -958,6 +964,13 @@ pub fn run() -> ExitCode {
         ["around", schematic, words @ ..] => around::run(schematic, words),
         ["feed", schematic] => feed::run(schematic, false),
         ["feed", schematic, "--add"] => feed::run(schematic, true),
+        ["bus", names @ ..] if !names.is_empty() => {
+            for name in names {
+                println!("{}", ecad_project::spell_out(name).unwrap_or_else(|| (*name).to_owned()));
+            }
+            Ok(ExitCode::SUCCESS)
+        }
+        ["model", board, words @ ..] => model::run(board, words),
         ["tie", schematic, words @ ..] => tie::run(schematic, words),
         ["join", schematic, a, b, words @ ..] => join::run(schematic, a, b, words),
         ["block", words @ ..] => block::run(words),

@@ -183,6 +183,23 @@ impl Document {
                 ..Facts::default()
             };
         }
+        if let Some(l) = self.model3d(f) {
+            let [x, y, z] = l.size().map(|v| unit.length((v * 1e2).round() * 1e4));
+            return Facts {
+                kind: "3D model".to_owned(),
+                title: fp.value().to_owned(),
+                rows: vec![
+                    ("Size", format!("{x} × {y} × {z}")),
+                    ("Over the board", unit.length(l.rise * 1e6)),
+                    ("Rotation X", degrees(l.turn[0])),
+                    ("Rotation Y", degrees(l.turn[1])),
+                    ("X", unit.length(at.x as f64)),
+                    ("Y", unit.length(at.y as f64)),
+                    ("Rotation", degrees(fp.transform.rotate.0)),
+                ],
+                ..Facts::default()
+            };
+        }
         let mut rows = vec![
             ("Value", fp.value().to_owned()),
             ("Footprint", fp.lib_id.clone()),

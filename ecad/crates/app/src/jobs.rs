@@ -381,6 +381,7 @@ const MORE: [(&str, &[Command]); 5] = [
             Command::SquareOff,
             Command::SquareEnds,
             Command::Slot,
+            Command::Model3d,
             Command::KeepDrawings,
         ],
     ),

@@ -44,6 +44,7 @@ pub(super) fn film(does: Does) -> Option<(f32, &'static str, Draw)> {
         Command::FillSome => (3.0, "Only this area makes room again.", fill),
         Command::Teardrops => (3.4, "The track gets wider where it meets a pad.", teardrops),
         Command::KeepDrawings => (3.2, "What you drew becomes an area without copper.", keep_drawings),
+        Command::Model3d => (3.2, "A screw or a display from a file stands on the board.", model),
         Command::Slot => (3.4, "Click where the mill goes in and where it comes out.", slot),
         Command::SquareEnds => (3.0, "The end gets corners, exactly where the track ends.", square_ends),
         Command::ToGrid => (3.2, "Parts a little beside the grid go to its next point.", to_grid),
@@ -626,6 +627,21 @@ fn keep_drawings(s: &mut Stage) {
     if done > 0.0 {
         s.line(&[hole[0], hole[2]], 1.0, front().fade(done));
         s.line(&[hole[1], hole[3]], 1.0, front().fade(done));
+    }
+}
+
+fn model(s: &mut Stage) {
+    board(s, BOARD);
+    // A screw from above comes down to its place.
+    let near = s.since(0.6, 0.8);
+    let at = [68.0, 48.0];
+    s.field([at[0] - 9.0, at[1] - 9.0], [at[0] + 9.0, at[1] + 9.0], 9.0, theme::FIELD);
+    if near > 0.0 {
+        let r = 30.0 - 12.0 * near;
+        let head = theme::QUIET.fade(near);
+        s.field([at[0] - r, at[1] - r], [at[0] + r, at[1] + r], r, head);
+        s.line(&[[at[0] - r * 0.6, at[1]], [at[0] + r * 0.6, at[1]]], 3.0, theme::FIELD.fade(near));
+        s.line(&[[at[0], at[1] - r * 0.6], [at[0], at[1] + r * 0.6]], 3.0, theme::FIELD.fade(near));
     }
 }
 

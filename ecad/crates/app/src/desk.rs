@@ -324,6 +324,16 @@ impl Desk {
                     };
                     self.ask(dialog, None);
                 }
+                Request::ChooseModel(folder) => {
+                    let dialog = rfd::AsyncFileDialog::new()
+                        .set_title("A 3D model for the board")
+                        .add_filter("3D models", &["step", "stp", "stpz", "wrl", "STEP", "STP", "WRL"]);
+                    let dialog = match folder {
+                        Some(folder) => dialog.set_directory(folder),
+                        None => dialog,
+                    };
+                    self.ask(dialog, None);
+                }
                 Request::ChooseMeasured(folder) => {
                     let dialog = rfd::AsyncFileDialog::new()
                         .set_title("A file of a network analyzer")

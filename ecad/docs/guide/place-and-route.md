@@ -253,6 +253,15 @@ change its width, which the next slot gets too, and under **Metal inside** you c
 It goes into the drill files, so the factory can't overlook it. As a command:
 `ecad slot my-board.kicad_pcb 110,130 110,150 --width 1`, with `--plated GND` for metal inside.
 
+## 3D models without a part
+
+A screw, a display on a cable or a finger is no part of the circuit, but it needs room. Choose **Place a 3D model that
+belongs to no part** in the search (`Ctrl K`), pick a STEP or VRML file, and drag it to its place. At the right you set how
+far it is over the board and how it is turned. The file stays inside of the board, so nobody misses it, KiCad shows it too,
+and neither the parts list nor the machine sees it.
+
+As a command: `ecad model my-board.kicad_pcb screw.step 110,130 --rise 1.6 --turn 90,0`.
+
 ## Square track ends
 
 Tracks end round. Where an antenna or a wide track has to end exactly at a line, select it and tick **Square ends** at the

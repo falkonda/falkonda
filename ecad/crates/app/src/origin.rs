@@ -432,6 +432,7 @@ const WORDS: &[(Command, &[Origin], &[&str])] = &[
         ],
     ),
     (Command::Around, &[], &["Decoupling", "Pull-up", "Connect chips", "Missing parts"]),
+    (Command::Model3d, &[], &["STEP", "Free 3D body", "3D Body", "Insert", "Mechanical part", "Screw", "Standoff", "Display"]),
     (Command::NetTie, &[], &["Star ground", "Star point", "Net short", "Join grounds", "Connect two nets", "Kelvin"]),
     (Command::Feed, &[], &["Power connector", "Power input", "Supply"]),
     (

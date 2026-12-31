@@ -46,6 +46,18 @@ that chip with all its lines and parts.
 - **Open the file of any sheet** and the whole design opens, at that sheet.
 - **Variants** (`Shift V`) are the same board with other parts on it.
 
+## Grounds that meet at one place
+
+Choose **Net tie** in the list of **Schematic**. Tick the nets, such as `GND`, `AGND` and the shield, and press **Draw it**.
+Falkonda draws a small part made of copper. The nets touch in it and nowhere else, and the check of the board
+finds every other place where they would. For currents of several amperes choose **For amperes**. As a command:
+`ecad tie my-board.kicad_sch GND AGND PGND`.
+
+## Names of buses
+
+`D[0..7]` stands for eight nets. Falkonda knows shorter names than KiCad: `D[0..3]_P`, `L[0..3]{+ -}` for four pairs, or
+`M[0..1]_[0..3]`. While you type you see which nets they are, and in the file they are written out, so KiCad reads them.
+
 ## Find and replace
 
 `Ctrl H` finds words on all sheets and on the board: names of nets, values, names of parts, footprints, and texts.

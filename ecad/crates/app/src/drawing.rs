@@ -408,7 +408,7 @@ impl Words {
         let angle = self.turn as u32 * 90;
         let id =
             |bottom: &str| format!("(effects (font (size 1.27 1.27)) (justify {side}{bottom}))");
-        let name = quoted(&escape_net_name(self.line.text().trim()));
+        let name = quoted(&escape_net_name(&named(self.line.text())));
         let text = match kind {
             _ if self.line.text().trim().is_empty() => String::new(),
             None => {
@@ -425,6 +425,7 @@ impl Words {
         };
         NewItem { text, instead: None, wired: kind.is_some() }
     }
+
 
     /// The names that fit what is typed.
     fn fitting(&self) -> Vec<&String> {
@@ -1086,8 +1087,12 @@ impl App {
         let offers: Vec<String> = words.fitting().into_iter().cloned().collect();
         let lines = words.line.text().split('\n').count().min(8) as f32;
         let mut h = lines * LINE + 13.0 + 12.0;
+        let members = (!is_text).then(|| members(words.line.text())).flatten();
         if !is_text {
             h += 30.0;
+        }
+        if members.is_some() {
+            h += 22.0;
         }
         if !offers.is_empty() {
             h += offers.len() as f32 * ROW + 6.0;
@@ -1127,6 +1132,10 @@ impl App {
                     take = Some(this);
                 }
             }
+        }
+        if let Some(members) = &members {
+            let row = rest.cut_top(22.0).inset(10.0, 0.0);
+            self.ui.text(row, Side::Left, members, text(theme::SMALL, theme::QUIET));
         }
         let mut chosen = None;
         if !offers.is_empty() {
@@ -1306,4 +1315,25 @@ mod tests {
         assert_eq!(next_name("RESET"), None);
         assert_eq!(next_name(""), None);
     }
+}
+
+/// The name of a net as it goes into the file. Short names of buses are written out, such as `{D0_P D1_P}` for
+/// `D[0..1]_P`, as KiCad reads them only like that.
+pub(crate) fn named(typed: &str) -> String {
+    let name = typed.trim();
+    ecad_project::spell_out(name).unwrap_or_else(|| name.to_owned())
+}
+
+/// Which nets the name of a bus stands for, in a few words.
+fn members(typed: &str) -> Option<String> {
+    let name = named(typed);
+    let (prefix, all) = match ecad_project::bus::group(&name) {
+        Some((prefix, all)) if prefix.is_empty() => (prefix, all),
+        Some((prefix, all)) => (format!("{prefix}."), all),
+        None => (String::new(), ecad_project::bus::vector(&name)?),
+    };
+    let all: Vec<String> = all.into_iter().flat_map(|m| ecad_project::bus::vector(&m).unwrap_or(vec![m])).collect();
+    let (first, last) = (all.first()?, all.last()?);
+    let between = if all.len() > 2 { " … " } else { " " };
+    Some(format!("{} nets: {prefix}{first}{between}{prefix}{last}", all.len()))
 }

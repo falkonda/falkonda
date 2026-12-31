@@ -138,6 +138,8 @@ pub enum Request {
     ChooseDrawing(Option<PathBuf>),
     /// Wants the STEP file of a case, as `Event::File`. Starts in this folder.
     ChooseCase(Option<PathBuf>),
+    /// Wants a 3D model that belongs to no part, as `Event::File`. Starts in this folder.
+    ChooseModel(Option<PathBuf>),
     /// Wants the program of a processor, as `Event::File`. Starts in this folder.
     ChooseProgram(Option<PathBuf>),
     /// A file of a network analyzer.
@@ -282,6 +284,7 @@ commands! {
     KeepOut "Keep an area free of tracks and copper" "Shift O",
     KeepDrawings "Keep-out from drawings" "",
     Slot "Slot: a long hole through the board" "",
+    Model3d "Place a 3D model that belongs to no part" "",
     SquareEnds "Square track ends" "",
     Fit "Show the whole board" "Home",
     ZoomToSelection "Zoom to selection" "Z",
@@ -390,7 +393,7 @@ impl Command {
         use Command::*;
         matches!(self, Lock | Returns | Pairs | Keep | Repeat | Front | Back | Copper | Default | OnFront | OnBack | Outline)
             || matches!(self, Zone | Line | Arc | Rectangle | Circle | Polygon | BoardText)
-            || matches!(self, RoundOff | SquareOff | KeepDrawings | Slot | SquareEnds)
+            || matches!(self, RoundOff | SquareOff | KeepDrawings | Slot | SquareEnds | Model3d)
             || matches!(self, TurnView | Track | Pair | Stroke | Lengths | Fanout | Rows | Route | NextLoose | Loose | Make | Fill | FillSome | Teardrops)
             || matches!(self, Simulate | Live | FirstOn | Broken | Encase | Ages | Shocks | Analyzer | Wanted | Rules | Flex | Signals)
     }
@@ -680,6 +683,7 @@ pub struct App {
     pub(crate) printed: Option<crate::printed::Printing>,
     pub(crate) dropping: Option<crate::drops::Dropping>,
     pub(crate) tying: Option<crate::tie::Tying>,
+    pub(crate) loosely: crate::model3d::Loosely,
     pub(crate) naming: Option<crate::naming::Naming>,
     pub(crate) replace: Option<crate::replace::Replace>,
     pub(crate) table: Option<crate::table::Parts>,
@@ -883,6 +887,7 @@ impl App {
             printed: None,
             dropping: None,
             tying: None,
+            loosely: Default::default(),
             naming: None,
             replace: None,
             table: None,
@@ -1502,6 +1507,7 @@ impl App {
             Command::Around => self.draw_around(),
             Command::Feed => self.draw_feed(),
             Command::NetTie => self.choose_tie(),
+            Command::Model3d => self.ask_for_model(),
             Command::Blocks => self.open_blocks(),
             Command::Variants => self.open_variants(),
             Command::Usual => self.usual_footprints(),
@@ -1924,6 +1930,9 @@ impl App {
                 }
                 if crate::analyzer::is_measured(&path) {
                     return self.open_measured(&path);
+                }
+                if self.takes_model(&path) {
+                    return self.bring_model(path);
                 }
                 if self.shows_encased() && crate::encased::is_case(&path) {
                     return self.take_case(&path);

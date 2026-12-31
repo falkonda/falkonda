@@ -93,6 +93,7 @@ mod broken;
 mod encased;
 mod swap;
 mod switch_on;
+mod model3d;
 mod tie;
 mod tiny;
 mod tracks;

@@ -31,6 +31,10 @@ pub enum Setting {
     X,
     Y,
     Angle,
+    /// How far a 3D model without a part stands over the board, and how it is turned around x and y.
+    Rise,
+    TurnX,
+    TurnY,
     Width,
     /// Of letters.
     Size,
@@ -123,7 +127,8 @@ impl Setting {
             Setting::Words => "text",
             Setting::SheetName => "name of the sheet",
             Setting::X | Setting::Y => "position",
-            Setting::Angle => "rotation",
+            Setting::Angle | Setting::TurnX | Setting::TurnY => "rotation",
+            Setting::Rise => "height",
             Setting::Width => "width",
             Setting::Size => "size",
             Setting::Diameter => "diameter",
@@ -185,6 +190,14 @@ impl Document {
             Target::Part(f) if self.slot(f).is_some() => {
                 rows([("Width", Width), (cuts::PLATED, Net), ("X", X), ("Y", Y), ("Rotation", Angle)])
             }
+            Target::Part(f) if self.model3d(f).is_some() => rows([
+                ("Over the board", Rise),
+                ("Rotation X", TurnX),
+                ("Rotation Y", TurnY),
+                ("X", X),
+                ("Y", Y),
+                ("Rotation", Angle),
+            ]),
             Target::Part(_) => rows([
                 (TITLE, Reference),
                 ("Value", Value),
@@ -383,6 +396,9 @@ impl Document {
                     Setting::Field(_) => Some(f.lib_id.clone()),
                     Setting::X | Setting::Y => place(f.transform.translate),
                     Setting::Angle => Some(format_angle(f.transform.rotate)),
+                    Setting::Rise => length((ecad_space::Loose::of(b, f)?.rise * 1e6).round() as Nm),
+                    Setting::TurnX => Some(format_angle(Angle(ecad_space::Loose::of(b, f)?.turn[0]))),
+                    Setting::TurnY => Some(format_angle(Angle(ecad_space::Loose::of(b, f)?.turn[1]))),
                     Setting::Width => length(Slot::of(b, f)?.width),
                     Setting::Net => Some(self.plated(&Slot::of(b, f)?)),
                     Setting::Place => Some(keep::field_of(f).to_owned()),
@@ -711,6 +727,10 @@ impl Document {
         if *s == Setting::SquareEnds {
             return self.set_ends(targets, new.on, label);
         }
+        if matches!(s, Setting::Rise | Setting::TurnX | Setting::TurnY) {
+            let value = if *s == Setting::Rise { f64::from(new.length) / 1e6 } else { new.angle };
+            return self.set_loose(targets, s, value, label);
+        }
         let is_slot = |t: &Target| matches!(*t, Target::Part(f) if self.slot(f).is_some());
         if matches!(s, Setting::Width | Setting::Net) && targets.iter().any(is_slot) {
             let is_width = *s == Setting::Width;
@@ -899,7 +919,7 @@ impl Document {
                     {
                         e.set_text(node, &new.text)?;
                     }
-                    Setting::Words => e.set_text(node, &escape_net_name(&new.text))?,
+                    Setting::Words => e.set_text(node, &escape_net_name(&crate::drawing::named(&new.text)))?,
                     Setting::SheetName => {
                         let old = e.page().sheets.iter().find(|s| s.node == node);
                         let name = old.and_then(|s| {
@@ -1040,7 +1060,7 @@ impl New {
     fn read(doc: &Document, s: &Setting, text: &str, unit: Unit) -> Result<New, String> {
         let mut new = New::default();
         let least = match s {
-            Setting::X | Setting::Y => Nm::MIN,
+            Setting::X | Setting::Y | Setting::Rise => Nm::MIN,
             Setting::Width if !doc.selection.iter().any(|t| is_track(doc, *t) || matches!(t, Target::Part(_))) => 0,
             Setting::Clearance => 0,
             _ => 1,
@@ -1076,7 +1096,7 @@ impl New {
                     return Err("This needs some text. Press Del to delete it".to_owned());
                 }
             }
-            Setting::X | Setting::Y | Setting::Width | Setting::Clearance | Setting::Thinnest => {
+            Setting::X | Setting::Y | Setting::Rise | Setting::Width | Setting::Clearance | Setting::Thinnest => {
                 new.length = length(text)?;
             }
             Setting::Diameter | Setting::Hole => {
@@ -1099,7 +1119,7 @@ impl New {
                 let x = parts.next().unwrap_or(Ok(0))?;
                 new.size = pt(x, parts.next().unwrap_or(Ok(x))?);
             }
-            Setting::Angle => {
+            Setting::Angle | Setting::TurnX | Setting::TurnY => {
                 let wrong = || format!("“{}” is not an angle", text.trim());
                 new.angle = measure::angle(text).ok_or_else(wrong)?;
             }

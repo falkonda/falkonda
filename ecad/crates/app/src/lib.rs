@@ -69,6 +69,7 @@ mod clashes;
 mod clip;
 pub mod colors;
 mod compare;
+mod model3d;
 mod tie;
 mod corners;
 mod cuts;
