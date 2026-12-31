@@ -1,0 +1,48 @@
+# Does the last public app for circuit boards alone (falkonda-ecad 0.2.0), installed on a real Windows, renew itself to this program?
+# Started by hand, before its last release is published: with the number of a run of "release", or with the newest public release from here.
+# Once that release is out, this workflow, move.ps1 and `cargo xtask last-ecad` have done their work.
+name: move
+
+on:
+  workflow_dispatch:
+    inputs:
+      built:
+        description: The number of a run of "release". Empty takes the newest public release
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  move:
+    runs-on: windows-2025
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Fetch both
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUILT: ${{ inputs.built }}
+        run: |
+          gh release download v0.2.0 -R falkonda/falkonda-ecad -p Falkonda-Setup.exe -D old
+          if [ -n "$BUILT" ]; then gh run download "$BUILT" -R "$GITHUB_REPOSITORY" -n windows -D new
+          else gh release download -R "$GITHUB_REPOSITORY" -p Falkonda-Setup.exe -D new; fi
+          ls -l old new
+      # Stands in for GitHub: the one that 0.2.0 was tried with.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: falkonda/falkonda-ecad
+          ref: v0.2.0
+          path: ecad-old
+          persist-credentials: false
+      - run: cargo build -p ecad-renew --locked --example pretend
+        working-directory: ecad-old
+      - run: .github/move.ps1
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: pictures
+          path: "*.png"

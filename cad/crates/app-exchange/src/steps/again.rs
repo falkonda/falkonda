@@ -123,7 +123,7 @@ impl Maker<'_> {
         let (what, bodies, join) = match &p.seeds {
             PatternSeeds::Features { features, .. } if target(features).iter().all(|q| !matches!(q.target, PickTarget::Feature(_) | PickTarget::FeatureResult(_))) => {
                 // It does not say which step: the last one that changed the solid is the likeliest.
-                let last = self.part.steps.iter().rev().find(|s| !s.off && !matches!(s.does, Does::Sketch(_) | Does::Plane(_) | Does::Curve(_)) && self.made.values().flatten().any(|m| *m == s.id)).map(|s| s.id);
+                let last = self.part.steps.iter().rev().find(|s| !s.off && !matches!(s.does, Does::Sketch(_) | Does::Plane(_) | Does::Curve(_) | Does::Meet(_) | Does::Bridge(_)) && self.made.values().flatten().any(|m| *m == s.id)).map(|s| s.id);
                 let Some(last) = last else { return vec![] };
                 (self.made.values().find(|m| m.contains(&last)).cloned().unwrap_or_default(), vec![], None)
             }

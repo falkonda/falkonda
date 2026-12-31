@@ -19,6 +19,7 @@ Everything the window does is also a command. `ecad help` lists all of them. The
 | `ecad teardrops BOARD on` | tracks get wider at pads and vias; `off`, or only for some parts, pads or nets |
 | `ecad fill BOARD` | fill the copper areas again; `--only NAME` for one area, net or layer |
 | `ecad repair BOARD` | repair what tracks and vias can repair |
+| `ecad solder BOARD` | small parts that would stand up in the oven, and `--fix all` |
 | `ecad upgrade` | gets the newest Falkonda; `--look` only says what is new, `--back` goes back to the version before |
 | `ecad earlier FILE` | what a board or schematic was before each save; `--back 1` goes back to the newest of them |
 | `ecad why BOARD [PLACE]` | why things are as they are |
@@ -26,6 +27,7 @@ Everything the window does is also a command. `ecad help` lists all of them. The
 | `ecad simulate SCHEMATIC` | what a circuit does: at rest, over time, at each frequency, with other values or tolerances |
 | `ecad impedance BOARD` | how quiet the supply of each chip is at each frequency, and which capacitor is missing |
 | `ecad first BOARD` | where to measure on the real board, and what is broken |
+| `ecad broken BOARD` | what happens when each part breaks, and whether your test finds it; `--table` for a spreadsheet |
 | `ecad live BOARD STEP...` | run the board |
 | `ecad draw FILE PICTURE.png` | a picture of a board or a page |
 | `ecad factory BOARD` | who can make the board, where it is too fine, and what makes it dearer |

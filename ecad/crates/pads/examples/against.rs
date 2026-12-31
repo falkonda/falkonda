@@ -9,7 +9,7 @@ const NEAR: i64 = 2_000;
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    for pair in args.chunks_exact(2) {
+    for pair in args.as_chunks::<2>().0 {
         let open = |path: &str| {
             let text = std::fs::read_to_string(path).expect("the file can be read");
             Board::parse(text).expect("the file is a board")

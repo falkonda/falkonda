@@ -3,7 +3,7 @@
 use app_doc::Face;
 use kern_occt::{Body, Occt};
 use kern_script::Kernel;
-use kern_script::kernel::KernelError;
+use kern_script::kernel::{KernelError, Path, Seg3};
 use std::collections::HashMap;
 use std::hash::Hasher;
 use std::sync::{Arc, Mutex};
@@ -37,7 +37,7 @@ impl Mix {
 #[derive(Clone)]
 pub struct Got { pub bodies: Vec<Body>, pub remarks: Vec<(String, String)>, /** The number of each, where some of a row are missing. */ pub nos: Option<Vec<u32>> }
 #[derive(Clone)]
-enum Kept { Made(Result<Got, KernelError>), Seen(Arc<crate::shown::Seen>), Names(Arc<Vec<Face>>) }
+enum Kept { Made(Result<Got, KernelError>), Seen(Arc<crate::shown::Seen>), Names(Arc<Vec<Face>>), Ways(Arc<Vec<Path>>) }
 
 struct Slot { kept: Kept, size: usize, used: u64 }
 #[derive(Default)]
@@ -103,6 +103,14 @@ impl Store {
         if let Some(Kept::Names(s)) = self.get(k) { return Ok(s); }
         let s = Arc::new(work()?);
         self.put(k, Kept::Names(s.clone()), 64 + size_of_val(&s[..]));
+        Ok(s)
+    }
+    /// Lines in space.
+    pub fn ways(&self, k: Key, work: impl FnOnce() -> Result<Vec<Path>, KernelError>) -> Result<Arc<Vec<Path>>, KernelError> {
+        if let Some(Kept::Ways(s)) = self.get(k) { return Ok(s); }
+        let s = Arc::new(work()?);
+        let size = s.iter().flat_map(|p| &p.segs).map(|s| 128 + if let Seg3::Nurbs(c) = s { 48 * c.poles.len() } else { 0 }).sum::<usize>();
+        self.put(k, Kept::Ways(s.clone()), 64 + size);
         Ok(s)
     }
     /// Forgets everything, so that it is made again.

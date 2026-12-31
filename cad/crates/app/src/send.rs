@@ -160,7 +160,7 @@ impl Found {
         Ok(start && after(&a.body, if self.kind == Kind::Klipper { "print_started" } else { "effectivePrint" }) != Some("false"))
     }
 }
-fn percent(s: &str) -> String { s.bytes().map(|b| if b.is_ascii_alphanumeric() || b"-._".contains(&b) { char::from(b).to_string() } else { format!("%{b:02X}") }).collect() }
+pub fn percent(s: &str) -> String { s.bytes().map(|b| if b.is_ascii_alphanumeric() || b"-._".contains(&b) { char::from(b).to_string() } else { format!("%{b:02X}") }).collect() }
 
 /// Finds the printer and hands the file over.
 pub fn send(at: &str, key: &str, name: &str, data: &[u8], start: bool, watch: &Watch) -> Result<(Kind, bool), Fail> {

@@ -4,7 +4,7 @@ A sketch is a flat drawing. Pull it up and it becomes solid, or push it in and i
 
 ## From a drawing to a part
 
-1. Click **Sketch**, or press `Shift S`.
+1. Click **Sketch**, or press `Shift S`. `L`, `C` and `R` do the same and put the line, the circle or the rectangle into your hand.
 2. Click what to draw on: any flat face of the part, or one of the three planes. With an empty project the **Top plane** is a good start.
 3. Choose **Rectangle**, click one corner, and move the pointer.
 4. Type `60`, press `Tab`, type `30`, press `Enter`. Typed numbers stay as sizes.

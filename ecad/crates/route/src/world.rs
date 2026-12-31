@@ -236,6 +236,9 @@ pub struct World<'a> {
     /// What branches that became part of the board have changed.
     lost: BTreeSet<Origin>,
     new: BTreeSet<ItemId>,
+    /// Tracks of the board that lie exactly on others: the one that is here, and the one that is
+    /// not. They go together.
+    doubles: Vec<(Origin, Origin)>,
     /// What the world was filled with and is no longer there.
     gone: Vec<Item>,
     /// The largest distance that has to be searched.
@@ -260,6 +263,7 @@ impl<'a> World<'a> {
             garbage: Vec::new(),
             lost: BTreeSet::new(),
             new: BTreeSet::new(),
+            doubles: Vec::new(),
             gone: Vec::new(),
             max_clearance,
             rules,
@@ -602,6 +606,18 @@ impl<'a> World<'a> {
         }
     }
 
+    /// Adds a track of the board. What the board has twice is only here once, but goes as a whole.
+    pub fn add_first(&mut self, item: Item) {
+        let (ends, origin) = (item.ends(), item.parent);
+        let is_dot = item.kind == Kinds::SEGMENT && ends.a == ends.b;
+        let same = self.same_track(ROOT, item.kind, ends.a, ends.b, item.layers, item.net);
+        if let Some(same) = same.filter(|_| !is_dot) {
+            self.doubles.extend(self.item(same).parent.zip(origin));
+            return;
+        }
+        self.add_track(ROOT, item);
+    }
+
     /// Adds a track unless there is one just like it.
     pub fn add_track(&mut self, node: NodeId, item: Item) -> Option<ItemId> {
         let ends = item.ends();
@@ -712,6 +728,9 @@ impl<'a> World<'a> {
             lost.extend(self.item(id).parent);
             new.remove(&id);
         }
+        let twins = self.doubles.iter().filter(|(shown, _)| lost.contains(shown)).map(|d| d.1);
+        let twins: Vec<Origin> = twins.collect();
+        lost.extend(twins);
         new.extend(added.into_iter().filter(|id| !id.is_hole()));
         (lost, new)
     }

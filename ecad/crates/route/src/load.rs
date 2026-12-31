@@ -58,7 +58,7 @@ pub fn load<'a>(checker: Checker<'a>) -> (World<'a>, Arc<[Place]>, CopperLayers)
     world.edge_gaps = edge_gaps;
     for item in items {
         if item.is_track() {
-            world.add_track(ROOT, item);
+            world.add_first(item);
         } else {
             world.add(ROOT, item);
         }

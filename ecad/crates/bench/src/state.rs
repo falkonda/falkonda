@@ -4,10 +4,10 @@ use crate::element::{Does, Element, End, Terminals};
 use crate::input::NOBODY;
 use crate::{Bench, Work};
 use ecad_board::NetId;
-use ecad_roles::PadRef;
+use ecad_roles::{NetKind, PadRef};
 use ecad_sim::{Probe, Samples, Simulation};
 use ecad_spice::{Dialect, Netlist};
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::fmt::Write;
 
 /// Everything at rest.
@@ -68,11 +68,16 @@ pub(crate) struct Other<'a> {
     pub turned: Option<u32>,
     /// A net that is joined to ground.
     pub grounded: Option<NetId>,
+    /// All elements in place of those of the board: the same in the same order, each maybe changed, and then
+    /// any more.
+    pub list: Option<&'a [Element]>,
+    /// What the voltages are probably near to, which finds them faster.
+    pub near: Option<&'a State>,
 }
 
 impl<'a> Other<'a> {
     pub fn of(does: &'a dyn Fn(usize) -> Option<Does>) -> Other<'a> {
-        Other { does, turned: None, grounded: None }
+        Other { does, turned: None, grounded: None, list: None, near: None }
     }
 }
 
@@ -100,7 +105,7 @@ impl Bench<'_> {
             let _ = writeln!(text, "V{at} {at} {net} {volts:e}");
         }
         let mut ends = Vec::new();
-        for (i, e) in self.elements.iter().enumerate() {
+        for (i, e) in other.list.unwrap_or(&self.elements).iter().enumerate() {
             let mut changed = (other.does)(i).map(|does| Element { does, ..e.clone() });
             if other.turned == Some(e.part) {
                 changed.get_or_insert_with(|| e.clone()).ends.swap(0, 1);
@@ -111,6 +116,13 @@ impl Bench<'_> {
         }
         if let Some(net) = other.grounded {
             let _ = writeln!(text, "Rgrounded n{} 0 1e-5", net.0);
+        }
+        if let Some(near) = other.near {
+            let ends = other.list.unwrap_or(&self.elements).iter().flat_map(|e| &e.ends);
+            let nets: BTreeSet<NetId> = ends.filter_map(|end| end.net(&view)).filter(|n| view.roles.kind(*n) != NetKind::Ground).collect();
+            for net in nets {
+                let _ = writeln!(text, ".nodeset v(n{})={:e}", net.0, near.volts[net.0 as usize]);
+            }
         }
         // Nets that only hang on capacitors and the like are held at zero.
         text.push_str(".options rshunt=1e10\n.op\n.end\n");
@@ -184,7 +196,7 @@ impl Bench<'_> {
             drops: drops.clone(),
             celsius: Vec::new(),
         };
-        for (e, ends) in self.elements.iter().zip(&ends) {
+        for (e, ends) in other.list.unwrap_or(&self.elements).iter().zip(&ends) {
             let mut amps = Vec::new();
             for end in ends {
                 let (own, rest) = currents.split_at(end.len());

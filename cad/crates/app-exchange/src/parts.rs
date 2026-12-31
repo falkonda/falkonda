@@ -39,7 +39,7 @@ pub struct Whole {
 pub(crate) fn solid_part(d: &Design, notes: &mut Vec<String>) -> Res<Part> {
     let mut p = Part::new(&d.name);
     let own: Vec<Solid> = d.solids.iter().map(|s| s.0.clone()).collect();
-    let id = p.add(Does::File(st::File { name: format!("{}.step", d.name), data: Arc::new(text(&own)?) }));
+    let id = p.add(Does::File(st::File { name: format!("{}.step", d.name), data: Arc::new(text(&own)?), seen: true }));
     if let Some(s) = p.step_mut(id) { s.name.clone_from(&d.name); }
     p.now = p.steps.len();
     let built = Engine::default().build(&p, &Order::default()).ok_or_else(|| bad("The solids could not be put together."))?;
@@ -49,7 +49,7 @@ pub(crate) fn solid_part(d: &Design, notes: &mut Vec<String>) -> Res<Part> {
     let mut looks: Vec<(Name, &Solid, Look)> = if in_order { built.bodies.iter().zip(&d.solids).map(|(b, s)| (b.id, &s.0, s.1.clone())).collect() } else { vec![] };
     let mut left: Vec<(&(Solid, Look), Measure)> = if in_order { vec![] } else { d.solids.iter().filter_map(|s| Some((s, Measure::of(&s.0.body).ok()?))).collect() };
     for b in built.bodies.iter().filter(|_| !in_order) { if let Ok(m) = Measure::of(&b.body) && let Some(i) = left.iter().position(|l| l.1.same(&m)) { let s = left.swap_remove(i).0; looks.push((b.id, &s.0, s.1.clone())); } }
-    dress(&mut p, &looks, notes);
+    dress(&mut p, &looks, &built.bodies, notes);
     Ok(p)
 }
 

@@ -144,7 +144,8 @@ Widths, gaps, vias and net classes have [a page of their own](routing-rules.md).
   Everything that connects the two gets a track along your line, side by side. `V` on the way goes
   on on the other side. To lay only one, zoom in and start on its pad. If the result is not
   what you meant, change the width or what may be pushed in the panel, and it is laid again.
-- `M` moves a part with its tracks.
+- `M` moves a part with its tracks. All tracks of a bus turn off together, side by side, and other tracks make way. What
+  finds no room is shown, never left out silently: try another place, or press `T` to leave the tracks where they are.
 - `L` makes tracks equally long.
 - `X` leads all pads of a chip out.
 - `P` draws a copper area, `B` fills all of them again.
