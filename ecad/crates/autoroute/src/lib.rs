@@ -18,6 +18,7 @@
 
 mod areas;
 pub mod balls;
+mod buses;
 pub mod grid;
 pub mod bridge;
 pub mod chain;
@@ -25,6 +26,8 @@ pub mod current;
 pub mod cells;
 mod cut;
 mod ends;
+mod fewer;
+mod trade;
 pub mod cuts;
 pub mod exits;
 pub mod guide;
@@ -33,6 +36,7 @@ pub mod layers;
 pub mod own;
 mod laid;
 pub mod leads;
+mod loops;
 pub mod pairs;
 mod parts;
 pub mod short;
@@ -160,6 +164,7 @@ pub fn route_soon(board: &Board, rules: &Rules, wishes: &Wishes, compute: &Compu
 
 fn route_plans(board: &Board, rules: &Rules, wishes: &Wishes, compute: &Compute, watch: &Watch, is_short: bool) -> Outcome {
     compute.pool.install(|| {
+        let tries_again = !is_short;
         let (plans, notes) = wishes.plans(board, rules);
         let mut out = Outcome { notes, ..Outcome::default() };
         let whole = board;
@@ -177,7 +182,7 @@ fn route_plans(board: &Board, rules: &Rules, wishes: &Wishes, compute: &Compute,
                 out.copper = first;
             }
             let is_short = is_short && task.nets.iter().zip(0..).any(|(n, i)| n.pins.len() > 1 && task.widest_gap(i) >= task.plan.through());
-            let found = route_with(task, &board, rules, watch, false, is_short);
+            let found = route_with(task, &board, rules, watch, false, is_short, tries_again);
             out.is_cut_short |= found.is_cut_short;
             out.wanted += found.wanted;
             if i + 1 < count {
@@ -224,16 +229,23 @@ pub fn ground_vias(board: &Board, rules: &Rules, compute: &Compute, watch: &Watc
 
 /// Does a task that was made of a board. `log` tells on the way what is going on.
 pub fn route_task(task: Task, board: &Board, rules: &Rules, watch: &Watch, log: bool) -> Outcome {
-    route_with(task, board, rules, watch, log, false)
+    route_with(task, board, rules, watch, log, false, false)
 }
 
-fn route_with(task: Task, board: &Board, rules: &Rules, watch: &Watch, log: bool, is_short: bool) -> Outcome {
+/// The same for all of a board, as [`route`] does it: once more for [fewer vias](fewer) if there is room.
+pub fn route_whole_task(task: Task, board: &Board, rules: &Rules, watch: &Watch, log: bool) -> Outcome {
+    route_with(task, board, rules, watch, log, false, true)
+}
+
+/// `tries_again` for [fewer vias](fewer).
+fn route_with(task: Task, board: &Board, rules: &Rules, watch: &Watch, log: bool, is_short: bool, tries_again: bool) -> Outcome {
     const COUNT: usize = task::VIA_PRICES.len();
     const FEW: usize = 5;
     let trial = Trial { task: &task, board, rules, log };
     let effort = Arc::new(Effort::new(is_short));
     // On full boards much depends on what goes first. Another price leads to another order.
     let is_last = effort.is_over();
+    let before = watch.steps();
     let (mut best, mut is_done) = trial.run(0, is_last, watch, &effort);
     // Where this many have no room, no order connects all, and the last price has to do.
     let crowded = best.open.iter().filter(|o| !o.is_impossible()).count();
@@ -257,6 +269,9 @@ fn route_with(task: Task, board: &Board, rules: &Rules, watch: &Watch, log: bool
         }
     }
     best.is_cut_short = is_short && !is_done;
+    if tries_again {
+        best = trial.with_fewer_vias(best, watch.steps() - before, watch);
+    }
     find_reasons(&task, &mut best.open, watch);
     cut::at_areas(&task, board, rules, &mut best.copper);
     // The room beside them is for others to use.
@@ -281,12 +296,17 @@ struct Trial<'a> {
 impl Trial<'_> {
     /// Takes one of the prices, and says whether all is connected that can be.
     fn run(self, i: usize, is_last: bool, watch: &Watch, effort: &Arc<Effort>) -> (Outcome, bool) {
-        let Trial { task, board, rules, log } = self;
         let via_price = task::VIA_PRICES[i];
         // A wished price is changed by as much.
-        let via_price = task.plan.via_price.map_or(via_price, |p| p * via_price / task::VIA_PRICES[0]);
+        let via_price = self.task.plan.via_price.map_or(via_price, |p| p * via_price / task::VIA_PRICES[0]);
+        self.run_at(via_price, i > 0, is_last, watch, effort)
+    }
+
+    /// The same with any price. On a tight board supplies are only as wide as they need.
+    fn run_at(self, via_price: f64, is_tight: bool, is_last: bool, watch: &Watch, effort: &Arc<Effort>) -> (Outcome, bool) {
+        let Trial { task, board, rules, log } = self;
         let mut task = Task { via_price, ..task.clone() };
-        if i > 0 {
+        if is_tight {
             task.make_tight();
         }
         effort.is_repeated.store(!is_last, Relaxed);

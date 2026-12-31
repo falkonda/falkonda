@@ -1,16 +1,22 @@
 //! Ready blocks: circuits that nearly every board needs, with values that are calculated for it.
 //!
-//! [`usb_c`] and [`supply`] work out a [`Ready`] block, which says for each part why it has its
+//! [`usb_c`] and [`offers`] work out a [`Ready`] block, which says for each part why it has its
 //! value and where that comes from, and what has to be checked by a person. [`add`] puts it on a
 //! sheet. All numbers about chips are from their datasheets, in `chips.rs`.
 
 mod chips;
 mod draw;
+pub(crate) mod lay;
+mod offers;
+mod power;
+mod sketch;
 mod supply;
 mod usb;
 mod values;
 
-pub use supply::{Supply, supply};
+pub use offers::{HINT, Offer, Wish, offer_with, offers, read, table};
+pub use lay::AREA;
+pub use supply::{Figures, HOTTEST, Supply};
 pub use usb::{UsbC, usb_c};
 
 use crate::put::Put;
@@ -30,6 +36,8 @@ pub struct Ready {
     pub notes: Vec<Note>,
     /// What cannot be known from the datasheets, or was not asked.
     pub check: Vec<String>,
+    /// What a supply does, by calculation.
+    pub figures: Option<Figures>,
     drawing: Drawing,
 }
 
@@ -71,7 +79,7 @@ impl Ready {
             check.iter().for_each(|c| words.push_str(&format!("\n- {c}")));
         }
         drawing.words = (words, at);
-        Ready { title, summary, notes, check, drawing }
+        Ready { title, summary, notes, check, figures: None, drawing }
     }
 }
 
