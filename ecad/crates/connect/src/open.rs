@@ -6,6 +6,7 @@ use ecad_board::{Board, NetId};
 use ecad_geom::{Nm, Pt};
 use ecad_sexpr::NodeId;
 use ecad_shape::item::Outlines;
+use rayon::prelude::*;
 use std::collections::HashMap;
 
 /// A place where a net can be reached: the middle of a pad or via, or the end of a track or
@@ -54,26 +55,42 @@ pub fn anchors_in(network: &Network, net: Option<NetId>) -> HashMap<NetId, Vec<A
     nets
 }
 
+/// Pairs of places that are worth more than one thread.
+const MANY: usize = 100_000;
+
+/// The square of the distance. Only what is over 4 m apart counts as equally far.
+fn far(a: Pt, b: Pt) -> u64 {
+    let [dx, dy] = [a.x.abs_diff(b.x), a.y.abs_diff(b.y)].map(u64::from);
+    (dx * dx).saturating_add(dy * dy)
+}
+
 /// The shortest set of connections that joins all groups, each as the places of its ends in the
 /// list.
 pub fn missing(places: &[Place]) -> Vec<[usize; 2]> {
     let mut out = Vec::new();
     let Some(first) = places.first() else { return out };
     // Those not joined yet, each with the nearest one that is.
-    let mut left: Vec<(i128, usize, usize)> =
-        (0..places.len()).map(|i| (i128::MAX, i, 0)).collect();
+    let mut left: Vec<(u64, usize, usize)> = (0..places.len()).map(|i| (u64::MAX, i, 0)).collect();
     let mut group = first.1;
     loop {
         let is_new = |i: usize| places[i].1 == group;
         let new: Vec<usize> = left.iter().map(|l| l.1).filter(|&i| is_new(i)).collect();
         left.retain(|l| !is_new(l.1));
-        for (d, i, near) in &mut left {
-            for &j in &new {
-                let to = places[*i].0.distance_sq(places[j].0);
+        let there: Vec<Pt> = new.iter().map(|&j| places[j].0).collect();
+        let look = |(d, i, near): &mut (u64, usize, usize)| {
+            let at = places[*i].0;
+            for (to, j) in there.iter().zip(&new) {
+                let to = far(at, *to);
                 if to < *d {
-                    (*d, *near) = (to, j);
+                    (*d, *near) = (to, *j);
                 }
             }
+        };
+        // The ground of a large board has thousands of places, and somebody waits for this with a part in the hand.
+        if left.len() * new.len() > MANY {
+            left.par_iter_mut().with_min_len(1 + MANY / 8 / new.len()).for_each(look);
+        } else {
+            left.iter_mut().for_each(look);
         }
         let Some(&(_, next, from)) = left.iter().min() else { return out };
         out.push([from, next]);

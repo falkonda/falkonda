@@ -662,21 +662,18 @@ impl App {
         let is_same = |b: &Building| std::ptr::eq(b.from.as_ptr(), Arc::as_ptr(&doc.board));
         let mut built = None;
         if s.stale || s.space.is_none() {
-            let finder = |known: &mut Option<Finder>| {
-                known.take().unwrap_or_else(|| {
-                    let folder = doc.path.parent().map(PathBuf::from).unwrap_or_default();
-                    Finder::new(Places::of_user(&folder))
-                })
-            };
+            // It reads the lists of libraries, which takes long the first time.
+            let folder = doc.path.parent().map(PathBuf::from).unwrap_or_default();
+            let finder = move |known: Option<Finder>| known.unwrap_or_else(|| Finder::new(Places::of_user(&folder)));
             match s.building.as_ref().filter(|b| is_same(b)).map(|b| b.result.try_recv()) {
                 Some(Ok(there)) => built = Some(there),
                 Some(Err(TryRecvError::Empty)) => {}
                 None if doc.is_large() => {
-                    let (board, wake, finder) = (doc.board.clone(), self.wake.clone(), finder(&mut s.finder));
+                    let (board, wake, known) = (doc.board.clone(), self.wake.clone(), s.finder.take());
                     let from = Arc::downgrade(&board);
                     let (send, result) = channel();
                     std::thread::spawn(move || {
-                        let there = Built::new(&board, finder);
+                        let there = Built::new(&board, finder(known));
                         // Whoever changes the board next need not copy it.
                         drop(board);
                         if send.send(there).is_ok() {
@@ -686,8 +683,7 @@ impl App {
                     s.building = Some(Building { from, result });
                 }
                 None | Some(Err(TryRecvError::Disconnected)) => {
-                    let finder = finder(&mut s.finder);
-                    built = Some(Built::new(&doc.board, finder));
+                    built = Some(Built::new(&doc.board, finder(s.finder.take())));
                 }
             }
         }
