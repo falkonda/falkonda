@@ -11,6 +11,7 @@ mod fiducial;
 mod header;
 mod hole;
 mod probe;
+mod so;
 mod tie;
 
 /// A library as folders have it.
@@ -59,6 +60,11 @@ pub fn libraries() -> Vec<Library> {
             name: "Package_DIP",
             description: "Chips with two rows of leads through the board",
             footprints: dip::all(),
+        },
+        Library {
+            name: "Package_SO",
+            description: "Chips with two rows of bent leads that lie on the board",
+            footprints: so::all(),
         },
         Library {
             name: "Resistor_SMD",

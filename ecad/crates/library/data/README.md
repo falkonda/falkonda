@@ -21,7 +21,7 @@ cargo run --release -p xtask --features pack -- pack ../kicad-symbols ../kicad-f
 ## Parts that follow from standards
 
 `standard.pack` has footprints that are our own work and take the place of KiCad's under the same names:
-screw holes, tooling holes, fiducials, net ties, test points, pin headers and sockets, chip resistors and capacitors, DIP. Crate `ecad-standard`
+screw holes, tooling holes, fiducials, net ties, test points, pin headers and sockets, chip resistors and capacitors, DIP, SO. Crate `ecad-standard`
 draws them from the sizes in standards (ISO 273, ISO 7380, DIN 965, ISO 14580, ISO 7089) and data sheets,
 nothing is taken from KiCad's files. They have the licence of this program.
 

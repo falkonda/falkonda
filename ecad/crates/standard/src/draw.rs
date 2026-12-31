@@ -124,3 +124,13 @@ impl Page {
         doc.write(Style::Normal)
     }
 }
+
+/// A file of `ecad-package` under another name, with another description and a 3D body.
+pub(crate) fn renamed(text: &str, name: [&str; 2], about: [&str; 2], model: &str) -> String {
+    let quoted = |t: &str| format!("\"{t}\"");
+    let text = text.replace(&quoted(about[0]), &quoted(about[1]));
+    let text = text.replace(&quoted(name[0]), &quoted(name[1]));
+    let end = text.rfind(')').expect("it is a file with brackets");
+    let doc = Doc::parse(format!("{}{model})", &text[..end])).expect("brackets are in pairs");
+    doc.write(Style::Normal)
+}
