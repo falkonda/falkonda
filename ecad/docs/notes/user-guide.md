@@ -28,10 +28,30 @@
 - Tests of `manual.rs` look for every button (`**bold**`), every menu name (`*Place → …*`) and every key of the guides in
   the window. A renamed one needs its guide changed in the same pull request. Bold text that is no button ends in a mark.
 
-## Pictures
+## Pictures and films
 
-- Example `shot` of `ecad-app` at 2880 x 1800 and scale 2, cropped to what matters: whole windows are not readable in
-  half a column. 1400 x 875, round corners, WebP. Or key `h`, which hides the side panels, and scale 2.7: then a whole window is readable.
+One look for all guides, boards and 3D parts alike:
+
+- **Theme:** dark, as the window comes (`Graphite`), the default size of letters, English. No desktop around it, no names of people or folders.
+- **Piece:** 960 x 600 points of the window, 16:10, taken at scale 2 and made smaller to 1440 x 900 pixels. In a column of 720 points everything
+  in it is then readable. Take what the text is about, not the whole window: a panel with the piece of the board it speaks of. A window of
+  1280 x 800 points or less fits its panels closely around it. A still may be another shape, but is 1440 pixels wide too.
+- **Film:** 4 to 12 s, 30 pictures a second, one job from the first click to the result. Half a second of rest at the beginning, one to two at the
+  end, as it starts anew by itself. The pointer shows as a white arrow with a ring at each click. No sound, no words laid over it: what to press
+  stands in the text. What was sped up says so in its caption.
+- **Files:** `NAME.mp4` (H.264, crf 24, `faststart`, below 500 KB), `NAME-still.webp` (the first picture, shown until it plays) and `NAME.webp`
+  (moving, 960 x 600, 12 pictures a second, for GitHub, which plays no films). The page names only `NAME.webp`: `site.rs` puts the film in its
+  place. A still is only `NAME.webp`, quality 86, below 150 KB.
+- **On the page:** each page begins with a picture or a film of what one gets. Then one for each job, right below its heading, before the words. The text in the
+  brackets says what is to be seen, for those who can't see it.
+- **Frame:** none in the file. Round corners and the thin edge come from the website.
+
+`docs/pictures/scenes.txt` has the steps of each one. `cargo build --release -p ecad-app --example shot`, then
+`cargo run -p xtask -- pictures BOARDS [NAME...]` makes them anew, all in a few minutes. `BOARDS` is a folder with the projects that the scenes name. The steps `film`,
+`cut`, `glide`, `glide-to` and `drag` of the example `shot` record the window.
+
+The older ones:
+
 - The banner exists for light and dark pages: the board placed, routed, from above in 3D (`shot3d` with `flat`) and in the
   colours of its warmth, each cut at the same place. The page of the organization has the same without the logo, since
   GitHub shows the logo beside it.

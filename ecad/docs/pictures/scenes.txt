@@ -1,0 +1,2 @@
+# The pictures and films of the user guide, see `crates/xtask/src/pictures.rs` and the note `user-guide`.
+# [name] board window piece, all in points. Then the steps for the example `shot`. After `film` they are recorded.

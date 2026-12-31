@@ -37,6 +37,10 @@
 //!
 //!     cargo run -p xtask -- notices
 //!
+//! The pictures and films of the user guide, see `pictures.rs`:
+//!
+//!     cargo run -p xtask -- pictures BOARDS [NAME...]
+//!
 //! A release is signed before it is published, see `sign.rs`:
 //!
 //!     cargo run -p xtask -- sign v0.3.0 KEY
@@ -50,6 +54,7 @@ use std::path::Path;
 use std::process::Command;
 
 mod notices;
+mod pictures;
 mod sign;
 mod site;
 
@@ -73,6 +78,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         ["icon"] => icon(),
         ["notices"] => notices::run(&root(), false),
         ["notices", "--check"] => notices::run(&root(), true),
+        ["pictures", rest @ ..] => pictures::make(&root(), rest).map_err(|e| e as Box<dyn Error>),
         ["sign", rest @ ..] => sign::run(&root(), rest).map_err(|e| e as Box<dyn Error>),
         ["site", rest @ ..] => {
             site::build(&dunce::canonicalize(Path::new(env!("CARGO_MANIFEST_DIR")).join("../.."))?, rest)
