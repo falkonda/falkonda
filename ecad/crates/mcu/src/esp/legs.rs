@@ -1,4 +1,4 @@
-//! The pins of the ESP32-C6 and ESP32-C3 and of the modules with them, as symbols and footprints call them.
+//! The pins of the ESP32-C6, C3 and H2 and of the modules with them, as symbols and footprints call them.
 
 use super::model::Model;
 
@@ -52,11 +52,30 @@ const NAMES_C3: &[(&str, usize)] = &[
     ("TXD", 21),
 ];
 
+/// And in the ESP32-H2.
+const NAMES_H2: &[(&str, usize)] = &[
+    ("MTMS", 2),
+    ("MTDO", 3),
+    ("MTCK", 4),
+    ("MTDI", 5),
+    ("XTAL_32K_P", 13),
+    ("XTAL_32K_N", 14),
+    ("RXD0", 23),
+    ("U0RXD", 23),
+    ("RXD", 23),
+    ("TXD0", 24),
+    ("U0TXD", 24),
+    ("TXD", 24),
+    ("USB_D-", 26),
+    ("USB_D+", 27),
+];
+
 /// By the name of a pin, in capitals: `IO4`, `GPIO4/ADC1_CH4`, `MTMS`.
 pub fn pad_of(model: Model, name: &str) -> Option<Pad> {
     let (names, count) = match model {
         Model::C6 => (NAMES, 24),
         Model::C3 => (NAMES_C3, 22),
+        Model::H2 => (NAMES_H2, 28),
     };
     let words = || name.split(|c: char| !c.is_ascii_alphanumeric() && !"_+-".contains(c));
     let words = || words().map(|w| w.trim_matches(['-', '_'])).filter(|w| !w.is_empty());
@@ -117,6 +136,17 @@ const CHIP_C3: [i8; 33] = [
     N, N, N,
 ];
 
+/// ESP32-H2-MINI-1, the first 31 of its 53 pads, from its data sheet, version 1.6, table 3-1.
+const MINI_H2: [i8; 31] = [
+    N, N, N, N, 2, 3, N, R, 0, 1, N, 13, 14, N, N, 12, N, 4, 5, 10, 11, 8, 9, 22, 25, 26, 27, N, N, 23,
+    24,
+];
+/// The chip alone, from table 2-1 of its data sheet. Its flash is inside.
+const CHIP_H2: [i8; 33] = [
+    N, N, 0, 1, 2, 3, 4, 5, N, 8, 9, 10, 11, 12, 13, 14, R, N, N, N, 22, 23, 24, 25, 26, 27, N, Q, Q, N, N,
+    N, N,
+];
+
 /// By the number of a pad and how many there are.
 pub fn numbered(model: Model, number: u32, count: usize) -> Option<Pad> {
     let table: &[i8] = match (model, count) {
@@ -127,6 +157,8 @@ pub fn numbered(model: Model, number: u32, count: usize) -> Option<Pad> {
         (Model::C3, 18 | 19) => &WROOM_C3,
         (Model::C3, 53) => &MINI_C3,
         (Model::C3, 32 | 33) => &CHIP_C3,
+        (Model::H2, 53) => &MINI_H2,
+        (Model::H2, 32 | 33) => &CHIP_H2,
         _ => return None,
     };
     match *table.get(number.checked_sub(1)? as usize)? {
@@ -167,7 +199,7 @@ mod tests {
 
     #[test]
     fn each_table_has_every_pin_once() {
-        for (table, count) in [(&WROOM[..], 23), (&MINI, 22), (&LARGE, 23), (&SMALL, 22), (&WROOM_C3, 15), (&MINI_C3, 15), (&CHIP_C3, 21)] {
+        for (table, count) in [(&WROOM[..], 23), (&MINI, 22), (&LARGE, 23), (&SMALL, 22), (&WROOM_C3, 15), (&MINI_C3, 15), (&CHIP_C3, 21), (&MINI_H2, 19), (&CHIP_H2, 19)] {
             let mut pins: Vec<i8> = table.iter().copied().filter(|p| *p >= 0).collect();
             pins.sort_unstable();
             let all = pins.len();

@@ -818,7 +818,7 @@ impl Bench<'_> {
     }
 
     /// The coil that the body of a capacitor is, over the plane below it, in nanohenries.
-    fn body(&self, grounds: &Grounds, e: &Element) -> f64 {
+    pub(crate) fn body(&self, grounds: &Grounds, e: &Element) -> f64 {
         let (End::Pad(a), End::Pad(b)) = (e.ends[0], e.ends[1]) else { return 1.0 };
         let f = self.view().footprint(e.part);
         let (Some(a), Some(b)) = (f.pads.get(a.pad as usize), f.pads.get(b.pad as usize)) else {
@@ -851,7 +851,7 @@ fn mounted(size: &str, height: f64) -> f64 {
 }
 
 /// Ohms of a bead at 100 MHz, by its value or its name.
-fn bead(view: &View, part: u32) -> f64 {
+pub(crate) fn bead(view: &View, part: u32) -> f64 {
     let value = view.footprint(part).value();
     let first = value.split(['@', ' ', '/', ',']).next().unwrap_or(value);
     let told = crate::stand::ohms(first).filter(|o| (5.0..5000.0).contains(o));

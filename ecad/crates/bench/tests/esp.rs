@@ -11,11 +11,12 @@ use table::{Table, close, period, resistor};
 
 const C3: &[u8] = include_bytes!("../../mcu/tests/c3.elf");
 const C6: &[u8] = include_bytes!("../../mcu/tests/c6.elf");
+const H2: &[u8] = include_bytes!("../../mcu/tests/h2.elf");
 
 /// A board with these pins on another one, half a supply at one of them and its wave at another.
 fn table(value: &str, program: &[u8], pins: &[(&str, &str)]) -> Table {
     let own = |name: &str| pins.iter().find(|p| p.0 == name).map_or("", |p| p.1);
-    let names = ["5V", "GND", "3V3", "D0", "D1", "D2", "D3", "D4", "D5", "D6", "D7", "D8", "D9", "D10", "10", "15"];
+    let names = ["5V", "GND", "3V3", "D0", "D1", "D2", "D3", "D4", "D5", "D6", "D7", "D8", "D9", "D10", "10", "15", "2", "13"];
     let numbers: Vec<String> = (1..=names.len()).map(|n| n.to_string()).collect();
     let pads: Vec<_> =
         numbers.iter().zip(names).map(|(number, name)| (&**number, own(name), name, "passive")).collect();
@@ -83,4 +84,15 @@ fn a_colour_lamp_on_a_board_shines() {
 fn names_of_the_board_lead_to_its_pins() {
     let pins = [("GND", "GND"), ("3V3", "+3.3V"), ("D0", "/HALF"), ("D8", "/WAVE")];
     waves_and_reads(&mut table("XIAO_ESP32C3", C3, &pins));
+}
+
+/// A board with an ESP32-H2: its pins are plain numbers, and its colour lamp is at GPIO8.
+#[test]
+fn a_board_with_an_h2_blinks_and_reads() {
+    let pins = [("GND", "GND"), ("3V3", "+3.3V"), ("2", "/HALF"), ("13", "/WAVE")];
+    let mut t = table("ESP32-H2-DevKitM-1", H2, &pins);
+    waves_and_reads(&mut t);
+    assert_eq!(ask(&mut t, b"p"), "red");
+    t.run(0.01);
+    assert_eq!(t.live.lights()[0].colour, [255, 0, 0]);
 }

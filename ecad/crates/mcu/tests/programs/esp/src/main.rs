@@ -70,6 +70,8 @@ fn main() -> ! {
     let mut turn = ends.enable_pin_with_cal::<_, AdcCalCurve<ADC1>>(p.GPIO2, Attenuation::_11dB).unwrap();
     let mut adc = Adc::new(p.ADC1, ends).unwrap();
     let mut i2c = I2c::new(p.I2C0, Wires::default().with_frequency(Rate::from_khz(400))).unwrap().with_sda(p.GPIO3).with_scl(p.GPIO4);
+    #[cfg(feature = "h2")]
+    let mut second = I2c::new(p.I2C1, Wires::default().with_frequency(Rate::from_khz(400))).unwrap().with_sda(p.GPIO12).with_scl(p.GPIO22);
     #[cfg(not(feature = "h2"))]
     let mut spi = Spi::new(p.SPI2, Bus::default().with_frequency(Rate::from_mhz(10))).unwrap().with_sck(p.GPIO6).with_mosi(p.GPIO7);
     #[cfg(feature = "h2")]
@@ -95,12 +97,9 @@ fn main() -> ! {
                 };
                 write!(uart, "{millivolts}\r\n")
             }
-            b'i' => {
-                let mut got = [0; 2];
-                let good = i2c.write_read(0x5Cu8, &[0x0F], &mut got);
-                let bad = i2c.read(0x33u8, &mut [0]);
-                write!(uart, "{} {got:?} {}\r\n", good.is_ok(), bad.is_err())
-            }
+            b'i' => ask_sensor(&mut i2c, &mut uart),
+            #[cfg(feature = "h2")]
+            b'j' => ask_sensor(&mut second, &mut uart),
             b's' => {
                 spi.write(&[0xA5, 0x3C, 0x01]).unwrap();
                 write!(uart, "sent\r\n")
@@ -155,6 +154,14 @@ fn main() -> ! {
         };
         done(&mut uart);
     }
+}
+
+/// Asks a sensor who it is, and one that isn't there.
+fn ask_sensor(i2c: &mut I2c<'_, Blocking>, uart: &mut Uart<'_, Blocking>) -> core::fmt::Result {
+    let mut got = [0; 2];
+    let good = i2c.write_read(0x5Cu8, &[0x0F], &mut got);
+    let bad = i2c.read(0x33u8, &mut [0]);
+    write!(uart, "{} {got:?} {}\r\n", good.is_ok(), bad.is_err())
 }
 
 fn done(uart: &mut Uart<'_, Blocking>) {

@@ -1,4 +1,4 @@
-//! The ways of interrupts: 77 sources, each led to one of 31 lines, and which of those comes first.
+//! The ways of interrupts: 77 sources and one more of the other chips, each led to one of 31 lines, and which of those comes first.
 
 /// Where the controller has its registers.
 const PRIORITIES: u32 = 0x10;
@@ -9,7 +9,7 @@ pub struct Lines {
     /// The sources that want something now.
     wants: u128,
     /// The line of each source.
-    ways: [u8; 77],
+    ways: [u8; 78],
     /// The lines that are up, before anything holds them back.
     up: u32,
     enabled: u32,
@@ -26,7 +26,7 @@ impl Default for Lines {
     fn default() -> Lines {
         Lines {
             wants: 0,
-            ways: [0; 77],
+            ways: [0; 78],
             up: 0,
             enabled: 0,
             edges: 0,

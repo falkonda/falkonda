@@ -49,6 +49,19 @@ const C3: Figures = Figures {
     lighter: 130e-6,
     deep: 5e-6,
 };
+/// By tables of its own sheet, version 1.3: 10 mA at 96 MHz and 4 mA at 32 MHz, and 6 and 3 mA while it waits.
+const H2: Figures = Figures {
+    base: 1.3e-3,
+    works: 0.0915e-9,
+    waits: 0.049e-9,
+    parts: 7e-3,
+    hears: 24e-3,
+    sends_old: 140e-3,
+    sends: 140e-3,
+    light: 85e-6,
+    lighter: 25e-6,
+    deep: 7e-6,
+};
 
 /// The registers of the clocks with a bit for a part, and which bits. Those of the paths of the clock and
 /// of the memories are always on and in the figures of the processor.
@@ -134,7 +147,11 @@ impl Parts {
 
     /// The current that it takes now, in amperes.
     pub fn need(&self) -> Need {
-        let f = if self.model() == Model::C3 { &C3 } else { &C6 };
+        let f = match self.model() {
+            Model::C6 => &C6,
+            Model::C3 => &C3,
+            Model::H2 => &H2,
+        };
         match self.rest.sleep {
             Sleep::Deep => return Need::flat(f.deep),
             // Bit 31 takes the power from all but the smallest part.
@@ -146,6 +163,8 @@ impl Parts {
         let parts = f.parts * self.awake_parts();
         let is_on = match self.model() {
             Model::C3 => self.own(C3_RADIO_CLOCKS) & C3_RADIO != 0,
+            // Its radio doesn't run here.
+            Model::H2 => false,
             Model::C6 => self.get(RADIO_CLOCKS) & FRONT != 0 && self.get(RADIO_OFF) & IS_OFF == 0,
         };
         let radio = match self.sends_now() {

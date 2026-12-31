@@ -77,6 +77,7 @@ mod impedance;
 mod live;
 mod shift;
 mod signals;
+mod shocks;
 mod simulate;
 pub mod skill;
 mod pdf3d;
@@ -179,11 +180,19 @@ ecad: tools for KiCad boards and schematics
       --table FILE.csv          save how all supplies come up when the board is plugged in, and what
                                 happens to them when all chips take their most at once
       --all  --netlist          list every part and its model; write the netlist for SPICE
+      --netlist --over-time     that of the board when it is plugged in
   ecad first BOARD              the first switch-on of the real board: what to look at, where to measure, what
                                 it should be, and what is probably broken if it is not
       +5V=5.02 +3V3=1.1         what your meter showed: names the likely causes, and where to measure next
       --supply VIN=12           a voltage that you know better
-      --netlist --over-time     that of the board when it is plugged in
+  ecad shocks BOARD             sparks from hands and cables at every plug and button, and the kick of relays, motors and
+                                other coils that are switched off: what breaks, which protection is missing, too weak
+                                or too far away, and the smallest thing that helps. No test in a laboratory
+      --kv 8                    how strong the sparks are; 4 kV is what devices for homes and offices must bear
+      --at J1  --at J1.2        only this plug, button, relay or motor, or one pin, with who gets how much of it
+      --table FILE.csv          voltages and currents over time, with --at; --netlist writes it for SPICE
+      --supply VIN=12           a voltage that you know better
+      --all                     also what bears it, and every plug inside of the device in full
   ecad broken BOARD [PART...]   break each part once, open, shorted and turned round: what dies, how hot it gets,
                                 and whether the test of the board finds it. It doesn't make a board safe
       --test +3V3,+5V           where your test measures; else at the test points, or at the supplies
@@ -205,7 +214,7 @@ ecad: tools for KiCad boards and schematics
       --wifi NAME  --password TEXT  another router than the one that the program looks for
       --internet                let the program reach the internet
       --program [U1=]FILE.hex   the program of a processor (ATmega328P, STM32F103, STM32F4,
-                                nRF52, RP2040, ESP32-C3, ESP32-C6), also .elf, .bin, .uf2 or, for
+                                nRF52, RP2040, ESP32-C3, C6, H2), also .elf, .bin, .uf2 or, for
                                 the last four, main.py.
                                 Without it, the newest one near the board is taken
       --watch A,B               only these nets; --table FILE.csv: save what they do
@@ -780,6 +789,7 @@ pub fn run() -> ExitCode {
         ["new", path] => new::run(path),
         ["netlist", schematic] => netlist::run(schematic),
         ["first", board, options @ ..] => first::run(board, options),
+        ["shocks", board, options @ ..] => shocks::run(board, options),
         ["broken", board, options @ ..] => broken::run(board, options),
         ["simulate", board, options @ ..] if board.ends_with(".kicad_pcb") => bench::run(board, options),
         ["simulate", file, options @ ..] if simulate::is_netlist(file) => {
