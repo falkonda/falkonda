@@ -24,10 +24,20 @@ On falkonda main since 2026-12-25: `ecad-solid` (PR 19), `ecad-space` (PR 22), `
   found again in its outline (`plate.rs`), as the outline comes as straight pieces. A part's own STEP file is copied record by record
   (`ecad_solid::Exact`); all others are made of flat faces from their triangles (`shell.rs`), without what is printed on them. Copper,
   print and mask are not in it.
+- `u3d` (from 2026-12-31) writes the 3D PDF: `ecad pdf3d`, *Make → Save it as a 3D PDF*. Bodies as in the STEP file, but with copper
+  and print on the board as colours of its triangles. Written from the standard ECMA-363, first edition. `ecad-paper` puts the model into
+  the page (`turning.rs`), with a still picture (`picture.rs`, no graphics card) for all readers that show no 3D. Points are not
+  compressed beyond the PDF itself: blinker 8,282 triangles 0.14 MB, a board of 79 parts 91,279 triangles 0.9 MB in 0.6 s, one of
+  1,198 parts 1.19 million triangles 5.8 MB in 2.6 s.
 - A flaw found by it: the kernel gives the triangles of the largest face first and does not tell which way a face looks. Until then
   hollow round faces of models were lit from the wrong side, and a face that was lost could stand for another one (`cut.rs`).
 
 ## Checks
+- 3D PDF: **the 3D picture was not opened in Adobe Acrobat or any other 3D reader yet; none runs in the cloud.** Page and still picture
+  were read with poppler. The model is read back in `crates/u3d/tests/read.rs` by a reader of its own, written from the standard: every
+  triangle, name and colour is where it belongs. That reader also reads a U3D file of KiCad 11 (`ECAD_U3D=file cargo test -p
+  ecad-u3d -- --ignored`): 1,012 triangles, as many as in the STL of KiCad, between the right edges. KiCad leaves out the normals, so
+  for those only our own reader speaks.
 - STEP out: read with Open CASCADE itself (`pip install cadquery-ocp`, a tool for checking only): no invalid solid on a board with 31
   parts, the volume of a test board right to 0.001 mm³. Opened in no mechanical program by hand yet.
 - Mask: `cargo test --release -p ecad-render3d --test mask -- --nocapture` draws a board in seven colours and measures them.

@@ -356,6 +356,7 @@ mod tests {
                 route_minutes: Some(5),
                 renew: false,
                 lets_ai_in: true,
+                name: Some("Ann Example".into()),
             },
             Prefs {
                 shade: Shade::Strong,

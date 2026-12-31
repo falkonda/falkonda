@@ -47,6 +47,7 @@ These are names, not colours: what each looks like is decided when it is drawn. 
 - Colours of layers and inks come from `theme::surface`, never from `look::color`.
 - What lies on the design goes by the design's ground, which can be light in a dark window (KiCad's
   colours): say `theme::over(Some(Over::Board))` or `Over::Page` before, and `over(None)` after it.
+- A remark on the design is a small circle with its number (`remarks.rs`). Nothing else on the design is a number in a circle.
 - A colour that somebody may have picked is made readable with `.on(back)`.
 - To make something stand out, mix it with `TEXT`, never with white.
 - Look at a new screen in Dark, Light and High contrast: `ECAD_PREFS="colors light"` for `shot`.

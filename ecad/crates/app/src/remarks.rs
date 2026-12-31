@@ -403,11 +403,22 @@ impl App {
     }
 
     /// What people still have to say about the design, before it is made.
-    pub(crate) fn open_remarks(&self) -> Option<Doubt> {
-        let open = Remarks::load(&self.doc.as_ref()?.path).ok()?.open();
-        let words = if open == 1 { "1 remark is" } else { &*format!("{open} remarks are") };
-        let doubt = || Doubt { text: format!("{words} still open. Check, then Remarks shows them"), nodes: Vec::new(), about: About::Question };
-        (open > 0).then(doubt)
+    pub(crate) fn open_remarks(&self) -> Vec<Doubt> {
+        let Some(kept) = self.doc.as_ref().and_then(|d| Remarks::load(&d.path).ok()) else { return Vec::new() };
+        // The ticks are not compared with the design here: that takes the panel, which reads both halves.
+        let wrong = kept.review(&ecad_remarks::Seen::default()).points.iter().filter(|p| p.is_wrong()).count();
+        let open = match kept.open() {
+            0 => None,
+            1 => Some("1 remark is still open. Check, then Remarks shows it".to_owned()),
+            n => Some(format!("{n} remarks are still open. Check, then Remarks shows them")),
+        };
+        let wrong = match wrong {
+            0 => None,
+            1 => Some("1 point of the review is wrong. Check, then Review shows it".to_owned()),
+            n => Some(format!("{n} points of the review are wrong. Check, then Review shows them")),
+        };
+        let doubt = |text| Doubt { text, nodes: Vec::new(), about: About::Question };
+        open.into_iter().chain(wrong).map(doubt).collect()
     }
 
     fn take_words(&mut self, words: Words, said: String) {

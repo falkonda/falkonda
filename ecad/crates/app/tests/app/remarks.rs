@@ -140,3 +140,20 @@ fn a_review_is_ticked_and_notices_changes() {
     p.presses(Key::Enter);
     assert_eq!(kept(&p)[0].text, "4 mm too long");
 }
+
+#[test]
+fn what_is_open_is_told_before_the_files_are_made() {
+    let (_dir, file) = folder("make");
+    let mut all = Remarks::default();
+    let place = None;
+    for what in [
+        ecad_remarks::What::Remark { place, text: "Wait for the plug".into() },
+        ecad_remarks::What::Tick { to: "board-size".into(), how: ecad_remarks::How::Wrong, seen: String::new(), text: "Too long".into() },
+    ] {
+        all.add(&file, ecad_remarks::Event::new("Ann", what)).unwrap();
+    }
+    let mut p = Person::at(Document::open(&file).unwrap());
+    let told = p.asks_for_files();
+    assert!(told.iter().any(|t| t.starts_with("1 remark is still open")), "{told:?}");
+    assert!(told.iter().any(|t| t.starts_with("1 point of the review is wrong")), "{told:?}");
+}

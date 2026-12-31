@@ -53,6 +53,11 @@ impl Point {
     pub fn is_settled(&self) -> bool {
         self.tick.as_ref().is_some_and(|t| t.how != How::Wrong && !t.is_old)
     }
+
+    /// Whether somebody found it wrong, and nobody looked again.
+    pub fn is_wrong(&self) -> bool {
+        self.tick.as_ref().is_some_and(|t| t.how == How::Wrong)
+    }
 }
 
 #[derive(Clone, PartialEq, Eq, Debug, Default)]

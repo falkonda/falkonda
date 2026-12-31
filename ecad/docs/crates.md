@@ -36,6 +36,7 @@ stands alone, so the window and the `ecad` command use the same code. How they f
 | `earlier` | Keeps what a board or schematic was before it is saved over, and goes back to it: in the window and as `ecad earlier` |
 | `diff` | What is different between two boards or schematics, in words, also against a commit of git |
 | `merge` | Puts what two people changed in the same file into one, by parts and tracks, and says where they disagree |
+| `remarks` | What people say about places of a design, and the list of a review, in a file that git can merge |
 | `guide` | What a design still needs and why: open points as tips, short [lessons](../crates/guide/lessons/en), and courses that build a real board |
 | `fab` | Files for making the board: Gerbers, drill files and part positions |
 | `solid` | Reads the 3D models of parts, STEP and VRML, as triangles with colours |
@@ -45,6 +46,7 @@ stands alone, so the window and the `ecad` command use the same code. How they f
 | `flex` | Boards that bend: flexible parts, bends and stiffeners, what would break, and how the board is folded |
 | `space` | The board as a body in space, folded if it bends, where the models of its parts stand, and what is in the way |
 | `step` | Writes the board with its parts as a STEP file |
+| `u3d` | The board with its parts as a 3D PDF that can be turned in Adobe Acrobat Reader |
 | `drawing` | Drawings of a board for the board house and for assembly, as a PDF |
 | `exchange` | The whole board in one file for a factory: IPC-2581 and ODB++ |
 | `even` | Lines parts up and spreads them evenly. The router takes their tracks along |

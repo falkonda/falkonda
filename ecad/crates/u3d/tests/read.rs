@@ -162,8 +162,13 @@ struct Read3d {
 }
 
 fn hangs(r: &mut Reader) -> (String, [f32; 16]) {
-    assert_eq!(r.u32(), 1);
-    (r.text(), r.floats())
+    match r.u32() {
+        0 => Default::default(),
+        n => {
+            assert_eq!(n, 1);
+            (r.text(), r.floats())
+        }
+    }
 }
 
 fn read(data: &[u8]) -> Read3d {
@@ -171,13 +176,14 @@ fn read(data: &[u8]) -> Read3d {
     let all = blocks(data);
     let (kind, head) = all[0];
     assert_eq!(kind, 0x0044_3355);
-    let [version, profile, declared, size, size_high, encoding] = Reader::new(head).u32s();
-    assert_eq!([version, profile, size_high, encoding], [0, 0, 0, 106]);
-    assert_eq!(size as usize, data.len());
+    let [_, profile, declared, size, size_high, encoding] = Reader::new(head).u32s();
+    assert_eq!([profile & !8, size_high, encoding], [0, 0, 106], "8 says that a scale follows");
+    // KiCad does not count the eight bytes of the scale.
+    assert!([0, profile as usize].contains(&(data.len() - size as usize)));
     let mut at = 0;
     for (kind, own) in all {
         let is_rest = kind == 0xFFFF_FF3B;
-        assert_eq!(at >= declared as usize, is_rest);
+        assert_eq!(at + (profile as usize) >= declared as usize, is_rest);
         at += 12 + own.len().next_multiple_of(4);
         let mut r = Reader::new(own);
         match kind {
@@ -189,19 +195,32 @@ fn read(data: &[u8]) -> Read3d {
             }
             0xFFFF_FF14 => {
                 let (name, of, all) = inner(own);
+                if of == 0 && all[0].0 == 0xFFFF_FF21 {
+                    for (kind, own) in all {
+                        assert_eq!(kind, 0xFFFF_FF21);
+                        let mut r = Reader::new(own);
+                        let name = r.text();
+                        let (above, place) = hangs(&mut r);
+                        out.nodes.push((name, above, place, None, Vec::new()));
+                    }
+                    continue;
+                }
                 if of == 1 {
                     assert_eq!(all[0].0, 0xFFFF_FF31);
                     let mut r = Reader::new(all[0].1);
                     assert_eq!(r.text(), name);
                     let [chain, attributes, faces, points, normals, diffuse, specular, pictures, colors] = r.u32s();
-                    assert_eq!([chain, attributes, diffuse, specular, pictures], [0; 5]);
+                    assert_eq!([chain, attributes & !1, diffuse, specular, pictures], [0; 5], "1 says that there are no normals");
+                    assert_eq!(attributes == 1, normals == 0);
                     (0..colors).for_each(|i| assert_eq!(r.u32s(), [0, 0, i]));
-                    assert_eq!(r.u32s(), [points, points]);
+                    assert_eq!(r.u32s::<2>()[1], points);
                     out.declared.insert(name, [faces, points, normals]);
                     continue;
                 }
                 let mut r = Reader::new(all[0].1);
-                assert_eq!((of, all[0].0, r.text()), (0, 0xFFFF_FF22, name.clone()));
+                assert_eq!((of, all[0].0), (0, 0xFFFF_FF22));
+                let node = r.text();
+                assert!(node == name || name == format!("n_{node}"), "KiCad names them so");
                 let (above, place) = hangs(&mut r);
                 let mesh = r.text();
                 assert!(matches!(r.u32(), 1 | 3));
@@ -219,7 +238,10 @@ fn read(data: &[u8]) -> Read3d {
                 let mut list = |n| (0..n).map(|_| r.floats::<3>()).collect::<Vec<_>>();
                 let (p, n) = (list(points), list(normals));
                 let mut colors = Count(vec![1]);
-                let corner = |r: &mut Reader| [p[r.below(points) as usize], n[r.below(normals) as usize]];
+                let corner = |r: &mut Reader| {
+                    let p = p[r.below(points) as usize];
+                    [p, if normals == 0 { [0.0, 0.0, 1.0] } else { n[r.below(normals) as usize] }]
+                };
                 let mesh = (0..faces).map(|_| (r.seen(&mut colors), std::array::from_fn(|_| corner(&mut r)))).collect();
                 out.meshes.insert(name, mesh);
             }
@@ -232,7 +254,7 @@ fn read(data: &[u8]) -> Read3d {
             }
             0xFFFF_FF54 => {
                 let name = r.text();
-                assert_eq!(r.u32(), 0x3F);
+                assert_eq!(r.u32() & !0x3F, 0);
                 let f: [f32; 14] = r.floats();
                 out.materials.insert(name, [f[3], f[4], f[5], f[13]]);
             }
@@ -353,4 +375,20 @@ fn large_shapes_are_cut_and_many_colours_are_told_apart() {
         }
     }
     assert_eq!(x, 700 * 57);
+}
+
+/// The reader of this file is our own, so it is tried on a file that another program wrote.
+#[test]
+#[ignore = "needs a U3D file of another program in ECAD_U3D"]
+fn the_reader_reads_the_files_of_others_too() {
+    let data = std::fs::read(std::env::var("ECAD_U3D").unwrap()).unwrap();
+    let read = read(&data);
+    for (name, mesh) in &read.meshes {
+        let all = || mesh.iter().flat_map(|(_, c)| c.iter().map(|[p, _]| *p));
+        let edge = |f: fn(f32, f32) -> f32| [0, 1, 2].map(|i| all().map(|p| p[i]).reduce(f).unwrap());
+        println!("{name}: {} triangles from {:?} to {:?}", mesh.len(), edge(f32::min), edge(f32::max));
+        let lengths = mesh.iter().flat_map(|(_, c)| c.iter().map(|[_, n]| n.iter().map(|v| v * v).sum::<f32>().sqrt()));
+        assert!(lengths.into_iter().all(|l| (l - 1.0).abs() < 0.01), "normals have length one");
+    }
+    assert!(!read.meshes.is_empty());
 }

@@ -484,12 +484,12 @@ ecad: tools for KiCad boards and schematics
   ecad remarks PROJECT          what people have to say about the design, and what is open. It is in NAME.remarks,
                                 which git can merge
       --open                    only what is open; fails if there is something
-      add \"TEXT\" --at R5       a remark at a part, a place (--at 10,20 --back) or a page (--page NAME)
-      answer 3 \"TEXT\"         and: done 3, open 3, remove 3. --by NAME if not under your name in git
+      add \"TEXT\" --at R5         a remark at a part or a place (--at 10,20, with --back or --page NAME)
+      answer 3 \"TEXT\"           and: done 3, open 3, remove 3. --by NAME if not under your name in git
   ecad review PROJECT           the list to go through before the board is made; fails while something is open
       ok 1 2  skip 3            looked at and right; doesn't apply here
-      wrong 4 \"WHY\"  clear 4   not right, and not looked at after all
-      add \"TEXT\"  remove 19    a point of your own, --schematic if it is not for the board
+      wrong 4 \"WHY\"  clear 4     not right, and not looked at after all
+      add \"TEXT\"  remove 19      a point of your own, --schematic if it is not for the board
   ecad earlier FILE             the versions from before a board or a schematic was saved over
   ecad earlier FILE --back N    go back to one of them; the one of now is kept too
   ecad upgrade                  put the newest version of Falkonda in place of this one

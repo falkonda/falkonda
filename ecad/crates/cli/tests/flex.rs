@@ -51,6 +51,14 @@ fn a_rigid_board_gets_a_neck_that_bends() {
     assert!(!is_fine && says.contains("[bend_too_sharp]"), "{says}");
     let (is_fine, says) = flex(&["fix"]);
     assert!(is_fine && says.contains("Bend it wider") && says.contains("radius 1.5 mm, takes 2.47 mm of the board"), "{says}");
+    // It can be shown half folded to somebody without a program for boards.
+    let [flat, half] = ["0", "50"].map(|fold| {
+        let pdf = folder.join(format!("{fold}.pdf"));
+        let (is_fine, says) = ecad(&["pdf3d", &file, &pdf.to_string_lossy(), "--fold", fold]);
+        assert!(is_fine, "{says}");
+        std::fs::read(pdf).unwrap()
+    });
+    assert!(flat.starts_with(b"%PDF-1.7") && flat != half);
     let (is_fine, says) = flex(&["change", "bend 1", "--angle", "45", "--up"]);
     assert!(is_fine && says.contains("45° up, radius 1.5 mm"), "{says}");
     let (is_fine, says) = flex(&["--json"]);

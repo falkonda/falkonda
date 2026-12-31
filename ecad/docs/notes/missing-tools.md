@@ -19,8 +19,6 @@ Worked off from the top. One is finished, with window, command, guide and tests,
 | 14 | Holes drilled back, set in the window | Altium, Allegro, Xpedition | Read, checked and written; can't be set |
 | 15 | Rigid-flex: zones with their own layers, bends, bending radius | Altium, Allegro, Xpedition | Areas with their own layers, bends, stiffeners, checks, folded in 3D and STEP, Gerber and a drawing (`ecad flex`). Areas in ODB++ and IPC-2581, and tracks that are made round in a bend, are missing. See [rigid-flex](rigid-flex.md) |
 | 16 | Several boards in one product, and the cables between | Altium, Xpedition | Joined, checked, shown in 3D with what is in the way, a new board begun from the plugs of another one, and made together, with tables of the cables (`ecad product`). Drawings of cables and bundles that branch are missing. See [products](products.md) |
-| 17 | Remarks at a place, and a review with a list to tick | Altium 365, Allegro | Missing |
-| 18 | The board as a 3D PDF | Altium, KiCad | Missing |
 | 19 | Several people on one board at once | Altium, Allegro (Symphony), Xpedition | Missing. Needs a server, which people would run themselves: only a plan for now |
 | 20 | Parts inside the board, bare chips with bond wires, circuits on bodies | Altium, Allegro | Missing. Few need it |
 
