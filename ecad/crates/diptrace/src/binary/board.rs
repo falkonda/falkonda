@@ -17,6 +17,8 @@ pub struct Board {
     pub outline: Vec<Row>,
     pub layers: Vec<Row>,
     pub settings: Row,
+    /// Layers without copper that the owner made.
+    pub more_layers: Vec<Row>,
     pub vias: Vec<Row>,
     pub classes: Vec<Class>,
     pub parts: Vec<Part>,
@@ -35,6 +37,8 @@ pub struct Class {
     /// Widths and clearances, one for all layers or one each.
     pub layers: Vec<Row>,
     pub vias: Vec<Row>,
+    /// Whether tracks may run on each layer. Empty for all of them.
+    pub allowed: Vec<Row>,
 }
 
 #[derive(Debug, Default)]
@@ -101,15 +105,21 @@ pub fn read(b: &mut Bytes) -> Option<Board> {
     board.outline = b.rows("r2 b")?;
     b.row("b i2 r2 b r4 b3")?;
     board.layers = b.rows("b i c s i3 r b")?;
-    board.settings = b.row("i6 s r2 b r2 b5 s2 b i2")?;
+    board.settings = b.row("i6 s r2 b r2 b5 s2 b")?;
+    // Layers without copper: name, color, two numbers.
+    board.more_layers = b.rows("s c i2")?;
+    b.int()?;
     board.vias = b.rows("s b r2 i2")?;
     board.classes = b.many(|b| {
         let row = b.row("s i b4")?;
         let layers = b.rows("r25")?;
         b.row("r2")?;
         let vias = b.rows("i")?;
-        b.row("b4 i2 r3 i2")?;
-        Some(Class { row, layers, vias })
+        b.row("b4 i2 r3")?;
+        // The layers its nets may use, if not all.
+        let allowed = b.rows("b")?;
+        b.int()?;
+        Some(Class { row, layers, vias, allowed })
     })?;
     b.row("b i")?;
     board.parts = b.many(part)?;

@@ -35,7 +35,8 @@ symbols; the head tells them apart.
 
 ## What the checks showed
 
-- **Boards:** 21 public ones of the versions 37 to 60. All have 0 open connections and 0 shorts in KiCad 11, with their own copper
+- **Boards:** 22 public ones of the versions 37 to 60. All have 0 shorts in KiCad 11 and 0 open connections, but for one that was
+  never routed (87). They keep their own copper
   as it was poured. It is often nearer than the area asks for, such as 0.23 instead of 0.33 mm on z80_board, so design checks
   list that (up to 499 times) until the areas are filled again. Copper, mask and paste were laid over the Gerber files that one of them came with: the same.
 - **Schematics:** 18 of the versions 31 to 38. All 702 nets are the same in the file, in our schematic and in KiCad 11's list of nets.
@@ -46,5 +47,8 @@ symbols; the head tells them apart.
 Different here, and in the report: names of 3D models (the models are in DipTrace, not in the file), dimensions in footprints, open lines
 as keep-outs, wire bridges, simulation models. Wires that touch something without being connected to it, which DipTrace allows and
 KiCad takes as a connection, end earlier or lead around it (`import/src/apart.rs`).
+
+Layers without copper that the owner made come after the settings, and the layers a class may use after its row: both lists are empty
+in most files. The second one becomes rules here, as do widths and distances that differ by layer.
 
 Not tried, as no sample had it: boards before version 37, schematics before 31, passwords, buses with names inside of blocks.

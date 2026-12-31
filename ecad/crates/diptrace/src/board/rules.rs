@@ -1,10 +1,11 @@
 //! Net classes and distances.
 
 use super::Converter;
+use crate::binary::board::Class;
 use crate::binary::bytes::Row;
 use crate::design::{given, nm};
 use ecad_geom::Nm;
-use ecad_import::rules::{Constraint, Minimum};
+use ecad_import::rules::{Constraint, Minimum, RuleLayer};
 use ecad_import::{Level, NetClass, Rule, Rules};
 use std::collections::BTreeMap;
 
@@ -52,12 +53,38 @@ impl Converter<'_> {
                 nets,
                 ..NetClass::default()
             });
-            if !c.row.flag(2) && c.layers.iter().any(|l| (0..25).any(|n| l.int(n) != c.layers[0].int(n))) {
-                let text = "Net classes with other widths and distances on each layer. The first ones are used";
-                self.report.item(Level::Lost, text, name);
-            }
         }
         out.custom = self.distances(out.minimum.clearance);
+        for (c, own) in self.file.classes.iter().zip(&out.classes) {
+            let rules = self.of_layers(c, &own.name);
+            out.custom.extend(rules);
+        }
+        out
+    }
+
+    /// What a class says about single layers.
+    fn of_layers(&self, c: &Class, name: &str) -> Vec<Rule> {
+        let rule = |i: usize, what: &str, constraints: Vec<Constraint>| {
+            let layer = self.layer(i as i64).filter(|_| !constraints.is_empty())?;
+            Some(Rule {
+                name: format!("{name} {what} {}", layer.name()),
+                condition: format!("A.NetClass == '{name}'"),
+                layer: RuleLayer::One(layer),
+                constraints,
+                comments: Vec::new(),
+            })
+        };
+        let mut out = Vec::new();
+        if !c.row.flag(2) {
+            for (i, l) in c.layers.iter().enumerate().skip(1) {
+                let other = |n: usize| length(l, n).filter(|v| length(&c.layers[0], n) != Some(*v));
+                let width = other(0).map(|w| Constraint::range("track_width", None, Some(w), None));
+                let clearance = other(3).map(|v| Constraint::min("clearance", v));
+                out.extend(rule(i, "on", width.into_iter().chain(clearance).collect()));
+            }
+        }
+        let closed = c.allowed.iter().enumerate().filter(|(_, may)| !may.flag(0));
+        out.extend(closed.filter_map(|(i, _)| rule(i, "not on", vec![Constraint::words("disallow", &["track"])])));
         out
     }
 
