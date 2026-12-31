@@ -500,7 +500,7 @@ const WORDS: &[(Command, &[Origin], &[&str])] = &[
     (Command::About, &[], &["Version", "License", "Credits"]),
     (Command::Newer, &[], &["Update the app", "Upgrade", "What is new", "Go back to the version before", "Release notes"]),
     (Command::Aide, &[], &["Artificial intelligence", "Claude", "ChatGPT", "Assistant", "Language model", "MCP", "Watch live"]),
-    (Command::Differs, &[], &["Diff", "Compare two versions", "Compare with a file", "Changes since", "Revisions", "Git"]),
+    (Command::Differs, &[], &["Diff", "Compare two versions", "Compare with a file", "Changes since", "Revisions", "Git", "Compare behaviour", "What the board does differently", "Compare simulation"]),
     (Command::Differs, &[Altium], &["Show differences", "Show physical differences", "Project history"]),
     (Command::Earlier, &[], &["Backups", "History", "Restore", "Revert", "Undo a save"]),
     (Command::Earlier, &[KiCad], &["Local History"]),
