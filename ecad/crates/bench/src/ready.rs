@@ -799,12 +799,12 @@ mod tests {
             ("STM32F401CCU6_BLACKPILL", "STM32F401CC"),
             ("NUCLEO64-F411RE ST_MORPHO_CONNECTOR_144_STLINK", "STM32F411RE"),
             ("NUCLEO-F446RE", "STM32F446RE"),
-            ("XIAO-ESP32-C3-SMD", "ESP32-C3"),
-            ("ESP32-C3-SUPERMINI", "ESP32-C3"),
-            ("ESP32-C3-DEVKITM-1", "ESP32-C3"),
-            ("WEMOS_C3_MINI", "ESP32-C3"),
-            ("XIAO_ESP32C6", "ESP32-C6"),
-            ("ESP32-C6-DEVKITC-1", "ESP32-C6"),
+            ("XIAO-ESP32-C3-SMD", "ESP32-C3-N4"),
+            ("ESP32-C3-SUPERMINI", "ESP32-C3-N4"),
+            ("ESP32-C3-DEVKITM-1", "ESP32-C3-N4"),
+            ("WEMOS_C3_MINI", "ESP32-C3-N4"),
+            ("XIAO_ESP32C6", "ESP32-C6-N4"),
+            ("ESP32-C6-DEVKITC-1", "ESP32-C6-N8"),
         ] {
             assert_eq!(of_name(names).and_then(Ready::chip), Chip::of(chip), "{names}");
         }
@@ -851,6 +851,11 @@ mod tests {
             ("NICE_NANO", "006", 6),
             ("NICE_NANO", "P0.06/D0", 6),
             ("NICE_NANO", "D9", 38),
+            ("XIAO-ESP32-C3-SMD", "D0", 2),
+            ("ESP32-C3-DEVKITM-1", "IO8", 8),
+            ("ESP32-C6-DEVKITC-1", "10", 10),
+            ("ESP32-C6-DEVKITM-1", "0/N", 0),
+            ("WEMOS_C3_MINI", "D1", 10),
         ] {
             assert_eq!(of_name(names).unwrap().leg(name, ""), Some(Leg::Pin(pin)), "{names} {name}");
         }
