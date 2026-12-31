@@ -40,6 +40,7 @@ fn chip_name(number: u16) -> &'static str {
         0 => "an ESP32",
         2 => "an ESP32-S2",
         5 => "an ESP32-C3",
+        2 => "an ESP32-S2",
         9 => "an ESP32-S3",
         12 => "an ESP32-C2",
         13 => "an ESP32-C6",

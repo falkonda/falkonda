@@ -1,4 +1,4 @@
-//! The pins of the first ESP32, the C6, C3, H2 and S3 and of the modules with them, as symbols and footprints call them.
+//! The pins of the first ESP32, the C6, C3, H2, S2 and S3 and of the modules with them, as symbols and footprints call them.
 
 use super::model::Model;
 
@@ -97,6 +97,33 @@ const NAMES_S3: &[(&str, usize)] = &[
     ("SPICLK_N", 48),
 ];
 
+/// And in the ESP32-S2.
+const NAMES_S2: &[(&str, usize)] = &[
+    ("XTAL_32K_P", 15),
+    ("XTAL_32K_N", 16),
+    ("DAC_1", 17),
+    ("DAC_2", 18),
+    ("USB_D-", 19),
+    ("USB_D+", 20),
+    ("SPICS1", 26),
+    ("SPIHD", 27),
+    ("SPIWP", 28),
+    ("SPICS0", 29),
+    ("SPICLK", 30),
+    ("SPIQ", 31),
+    ("SPID", 32),
+    ("MTCK", 39),
+    ("MTDO", 40),
+    ("MTDI", 41),
+    ("MTMS", 42),
+    ("TXD0", 43),
+    ("U0TXD", 43),
+    ("TXD", 43),
+    ("RXD0", 44),
+    ("U0RXD", 44),
+    ("RXD", 44),
+];
+
 /// And in the first ESP32.
 const NAMES_FIRST: &[(&str, usize)] = &[
     ("TXD0", 1),
@@ -151,6 +178,7 @@ pub fn pad_of(model: Model, name: &str) -> Option<Pad> {
         Model::C3 => (NAMES_C3, 22),
         Model::H2 => (NAMES_H2, 28),
         Model::S3 => (NAMES_S3, 49),
+        Model::S2 => (NAMES_S2, 47),
         Model::First => (NAMES_FIRST, 40),
     };
     let words = || name.split(|c: char| !c.is_ascii_alphanumeric() && !"_+-".contains(c));
@@ -239,6 +267,17 @@ const CHIP_S3: [i8; 57] = [
     29, 30, 31, 32, 48, 47, 33, 34, 35, 36, 37, 38, 39, 40, N, 41, 42, 43, 44, 45, 46, Q, Q, N, N, N,
 ];
 
+/// ESP32-S2-WROOM and WROVER, with the inner or the outer antenna.
+const WROVER_S2: [i8; 43] = [
+    N, N, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 26, N, 33, 34, 35, 36, 37, 38,
+    39, 40, 41, 42, 43, 44, 45, 46, R, N, N,
+];
+/// The chip alone.
+const CHIP_S2: [i8; 57] = [
+    N, N, N, N, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, N, 15, 16, 17, 18, 19, 20, N, 21, 26, N, 27, 28, 29,
+    30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, N, 41, 42, 43, 44, 45, N, Q, Q, N, 46, R, N,
+];
+
 /// The first ones: ESP32-WROOM-32 with its successors, where the newer ones leave out the pins of the flash.
 const WROOM_FIRST: [i8; 39] = [
     N, N, R, 36, 39, 34, 35, 32, 33, 25, 26, 27, 14, 12, N, 13, 9, 10, 11, 6, 7, 8, 15, 2, 0, 4, 16, 17, 5, 18, 19,
@@ -265,6 +304,8 @@ pub fn numbered(model: Model, number: u32, count: usize) -> Option<Pad> {
         (Model::S3, 40 | 41) => &WROOM_S3,
         (Model::S3, 65) => &MINI_S3,
         (Model::S3, 56 | 57) => &CHIP_S3,
+        (Model::S2, 42 | 43) => &WROVER_S2,
+        (Model::S2, 56 | 57) => &CHIP_S2,
         (Model::First, 38 | 39) => &WROOM_FIRST,
         (Model::First, 48 | 49) => &CHIP_FIRST,
         _ => return None,
@@ -316,7 +357,7 @@ mod tests {
 
     #[test]
     fn each_table_has_every_pin_once() {
-        for (table, count) in [(&WROOM[..], 23), (&MINI, 22), (&LARGE, 23), (&SMALL, 22), (&WROOM_C3, 15), (&MINI_C3, 15), (&CHIP_C3, 21), (&MINI_H2, 19), (&CHIP_H2, 19), (&WROOM_S3, 36), (&MINI_S3, 39), (&CHIP_S3, 45), (&WROOM_FIRST, 32), (&CHIP_FIRST, 34)] {
+        for (table, count) in [(&WROOM[..], 23), (&MINI, 22), (&LARGE, 23), (&SMALL, 22), (&WROOM_C3, 15), (&MINI_C3, 15), (&CHIP_C3, 21), (&MINI_H2, 19), (&CHIP_H2, 19), (&WROOM_S3, 36), (&MINI_S3, 39), (&CHIP_S3, 45), (&WROVER_S2, 38), (&CHIP_S2, 43), (&WROOM_FIRST, 32), (&CHIP_FIRST, 34)] {
             let mut pins: Vec<i8> = table.iter().copied().filter(|p| *p >= 0).collect();
             pins.sort_unstable();
             let all = pins.len();

@@ -81,7 +81,7 @@ impl Form {
         match model {
             // It has no Wi-Fi, so nothing asks.
             Model::C6 | Model::H2 => Form { bits: 14, before: 8, head: 92, size: 84 },
-            Model::C3 | Model::S3 => Form { bits: 12, before: 0, head: 48, size: 44 },
+            Model::C3 | Model::S3 | Model::S2 => Form { bits: 12, before: 0, head: 48, size: 44 },
             Model::First => Form { bits: 12, before: 0, head: 28, size: 24 },
         }
     }

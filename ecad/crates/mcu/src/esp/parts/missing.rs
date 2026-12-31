@@ -76,6 +76,16 @@ impl Parts {
         self.missing |= 1 << what;
     }
 
+    /// And for the ESP32-S2.
+    pub(super) fn see_missing_s2(&mut self, at: u32, value: u32) {
+        let has = |bit: u32| value >> bit & 1 != 0;
+        let what = match at {
+            0x6001_30A0 if has(6) || has(7) => 7,
+            _ => return,
+        };
+        self.missing |= 1 << what;
+    }
+
     /// The same for the first ESP32, which has its parts elsewhere.
     pub(super) fn see_missing_first(&mut self, at: u32, value: u32) {
         let has = |bit: u32| value >> bit & 1 != 0;

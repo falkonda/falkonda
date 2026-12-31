@@ -102,7 +102,7 @@ const SOURCES: [(u8, u8); 42] = [
     (56, source::VOLTS),
 ];
 
-const CONF: &[Bits] =
+pub(super) const CONF: &[Bits] =
     &[(0, 6, 0), (6, 1, 21), (8, 9, 6), (17, 1, 22), (18, 1, 23), (19, 1, 15), (22, 1, 16)];
 const RINGS: &[Bits] = &[(0, 1, 0), (1, 1, 2), (2, 1, 1), (3, 1, 3)];
 /// Its first processor hears a pin by another bit than its second.
@@ -124,9 +124,9 @@ fn serial_rows() -> Vec<Row> {
     rows
 }
 
-fn timer_rows() -> Vec<Row> {
+pub(super) fn timer_rows(timers: [u32; 2]) -> Vec<Row> {
     let mut rows = Vec::new();
-    for (k, at) in TIMERS.into_iter().enumerate() {
+    for (k, at) in timers.into_iter().enumerate() {
         let to = base::TIMERS + k as u32 * 0x1000;
         // A third one in each group, which the system counts by.
         rows.push(row(at + 0x70, to + super::ticks::LONG, WHOLE));
@@ -235,7 +235,7 @@ fn flash_rows() -> Vec<Row> {
 impl Front {
     pub fn first() -> Front {
         let mut rows = serial_rows();
-        rows.extend(timer_rows());
+        rows.extend(timer_rows(TIMERS));
         rows.extend(low_rows());
         rows.extend(flash_rows());
         rows.extend(air());

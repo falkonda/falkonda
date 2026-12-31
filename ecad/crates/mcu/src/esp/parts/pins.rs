@@ -163,7 +163,11 @@ impl Parts {
             }
         }
         // The small part that stays on in sleep can take over the first eight, and more in the older chips.
-        if self.model() == Model::S3 {
+        if self.model().is_like_s3() {
+            if let Some(part) = self.s2_voltage(k).filter(|_| self.model() == Model::S2) {
+                self.pins.takes[p] = NOTHING;
+                return Pin::Part(part);
+            }
             if let Some((is_on, level, is_open, pull)) = self.s3_low_pin(k) {
                 self.pins.takes[p] = NOTHING;
                 return shape(is_on, level, is_open, pull);

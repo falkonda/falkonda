@@ -79,6 +79,8 @@ const S3: Figures = Figures {
     deep: 7e-6,
 };
 
+const S2: Figures = S3;
+
 /// By table 4-2 of its own sheet, version 5.3: 20 to 31 mA at 80 MHz, 27 to 44 mA at 160 MHz and 30 to 68 mA at 240 MHz,
 /// from waiting to both processors at work, and 95 to 100 mA while it hears. What it takes at the moment of sending is from
 /// the sheet of the module WROOM-32E, as the one of the chip has only averages with half of the time silent. No sheet tells
@@ -187,6 +189,7 @@ impl Parts {
             Model::C6 => &C6,
             Model::C3 => &C3,
             Model::S3 => &S3,
+            Model::S2 => &S2,
             Model::First => &FIRST,
             Model::H2 => &H2,
         };
@@ -200,7 +203,7 @@ impl Parts {
         let hz = HZ as f64 / f64::from(self.step);
         let parts = f.parts * self.awake_parts();
         let is_on = match self.model() {
-            Model::C3 | Model::S3 => self.own(C3_RADIO_CLOCKS) & C3_RADIO != 0,
+            Model::C3 | Model::S3 | Model::S2 => self.own(C3_RADIO_CLOCKS) & C3_RADIO != 0,
             // Its radio doesn't run here.
             Model::H2 => false,
             Model::First => self.own(FIRST_RADIO_CLOCKS) & FIRST_RADIO == FIRST_RADIO,

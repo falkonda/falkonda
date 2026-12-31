@@ -43,9 +43,9 @@ impl EspKind {
         let word = names.split_whitespace().find(|w| w.contains("ESP32"))?;
         let (_, rest) = word.split_once("ESP32")?;
         let rest = rest.trim_start_matches(['-', '_']);
-        let models = [("C6", Model::C6), ("C3", Model::C3), ("H2", Model::H2), ("S3", Model::S3), ("", Model::First)];
+        let models = [("C6", Model::C6), ("C3", Model::C3), ("H2", Model::H2), ("S3", Model::S3), ("S2", Model::S2), ("", Model::First)];
         let (model, rest) = models.iter().find_map(|(n, m)| Some((*m, rest.strip_prefix(n)?)))?;
-        // The C61 is another one, and so are the S2 and the P4. The one with the single processor is an S0WD.
+        // The C61 is another one, and so is the P4. The one with the single processor is an S0WD.
         let mut letters = rest.chars();
         let is_other = match (letters.next(), letters.next()) {
             (Some('0'..='9'), _) => true,
@@ -74,7 +74,7 @@ impl EspKind {
         };
         let told = rest.split(['-', '_']).find_map(beside);
         let beside = match model {
-            Model::S3 => told.unwrap_or(0),
+            Model::S3 | Model::S2 => told.unwrap_or(0),
             // The one with memory in its case, two modules with the same, and the large module, which always has some.
             Model::First if is("R2") || is("V3-02") || is("MINI-02") => 2,
             Model::First if is("WROVER") => told.unwrap_or(8),
@@ -86,6 +86,7 @@ impl EspKind {
             0 => model.name(),
             ..=2 if model == Model::First => "ESP32-D0WDR2",
             _ if model == Model::First => "ESP32-WROVER",
+            _ if model == Model::S2 => "ESP32-S2R2",
             ..=4 => "ESP32-S3R2",
             ..=8 => "ESP32-S3R8",
             _ => "ESP32-S3R16",
