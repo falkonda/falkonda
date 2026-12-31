@@ -189,6 +189,8 @@ struct Machine {
     first: [[u32; 2]; 4],
 }
 
+/// So many at a time, as a chip is not made to say more and never to look at its other port.
+const PART: usize = 1500;
 const KEY: u32 = 0x50D8_3AA1;
 const QEMU: Machine =
     Machine { base: 0x8000_0000, port: [0x1000_0000, 0, 0x10_0000, 0x5555], first: [[0; 2]; 4] };
@@ -238,9 +240,6 @@ fn here(image: &[u8], model: EspModel) -> String {
     flash.extend(image);
     flash.resize((flash.len() + 1).next_multiple_of(16) - 1, 0);
     flash.push(image.iter().fold(0xEF, |sum, b| sum ^ b));
-    if let Ok(path) = std::env::var("AGAINST_FLASH") {
-        let _ = std::fs::write(path, &flash);
-    }
     let mut esp = Esp::new(model, &flash, 4 << 20, 40e6);
     let mut said = String::new();
     loop {
@@ -282,21 +281,30 @@ fn main() -> std::io::Result<()> {
     let states: Vec<u32> = (0..2 * count * STATE).map(|_| luck.value()).collect();
     let both = |ops: &[One], all: bool| -> std::io::Result<[String; 2]> {
         let begun = std::time::Instant::now();
-        let ours = here(&image(ops, &states, &chip(model), all), model);
+        let mut ours = String::new();
+        for some in ops.chunks(PART) {
+            ours += &here(&image(some, &states, &chip(model), all), model);
+        }
         let middle = begun.elapsed();
-        let its = there(&image(ops, &states, &QEMU, all))?;
+        let mut its = String::new();
+        for some in ops.chunks(PART) {
+            its += &there(&image(some, &states, &QEMU, all))?;
+        }
         eprintln!("{middle:.1?} here, {:.1?} in QEMU", begun.elapsed() - middle);
         Ok([ours, its])
     };
     let [ours, its] = both(&ops, false)?;
+    let results = |said: &str| -> Vec<String> {
+        said.lines().filter(|l| !l.ends_with('.')).map(str::to_owned).collect()
+    };
+    let (ours, its) = (results(&ours), results(&its));
     for (who, said) in [("Here", &ours), ("QEMU", &its)] {
-        if said.lines().count() <= ops.len() {
-            let k = said.lines().count().saturating_sub(1).min(ops.len() - 1);
-            println!("{who} stopped at {} {:04x?}: {:?}", ops[k].name, ops[k].code, said.lines().last());
+        if said.len() < ops.len() {
+            println!("{who} stopped after {} of {}: {:?}", said.len(), ops.len(), said.last());
         }
     }
     let differ: Vec<usize> =
-        ours.lines().zip(its.lines()).take(ops.len()).enumerate().filter(|(_, (a, b))| a != b).map(|(k, _)| k).collect();
+        ours.iter().zip(&its).enumerate().filter(|(_, (a, b))| a != b).map(|(k, _)| k).collect();
     println!("{} instructions with {count} states each, {} differ", ops.len(), differ.len());
     let mut shown = Vec::new();
     for k in differ {
