@@ -100,9 +100,9 @@ impl Parts {
         }
     }
 
-    /// How many bytes go in at once. The ESP32-S3 has the long kinds too.
+    /// How many bytes go in at once. The ESP32-S3 and S2 have the long kinds too.
     fn digest_block(&self) -> u32 {
-        if self.model() == Model::S3 && self.get(base::DIGEST) & 7 > 2 { 128 } else { 64 }
+        if self.model().is_like_s3() && self.get(base::DIGEST) & 7 > 2 { 128 } else { 64 }
     }
 
     fn long_digest(&mut self, text: &[u8], goes_on: bool) {
