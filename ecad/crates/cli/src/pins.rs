@@ -74,7 +74,7 @@ fn write_code(folder: &Path, plan: &Plan) -> std::io::Result<()> {
     std::fs::create_dir_all(folder)?;
     for file in code(plan) {
         let path = folder.join(file.name);
-        std::fs::write(&path, file.text)?;
+        ecad_sexpr::save(&path, file.text)?;
         println!("wrote {}", path.display());
     }
     Ok(())

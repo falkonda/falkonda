@@ -3,6 +3,7 @@
 //!
 //! `hands [--minutes M] [--steps N] [--seed S] [--at-once J] [--out FOLDER] BOARD...`
 //! `hands --one BOARD SEED STEPS [--only I,J,...] [--loud]` does one row of steps again.
+//! `hands --untried FOLDER` lists what no row that wrote into that folder has pressed yet.
 //!
 //! Each row runs in a process and a copy of the project of its own, so nothing that breaks there ends the
 //! search, and nothing is written into the project itself. After every few steps the design is looked at:
@@ -12,9 +13,10 @@
 mod look;
 mod shorten;
 mod steps;
+mod untried;
 
 use look::Watch;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::io::{BufRead, BufReader, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode, Stdio};
@@ -48,6 +50,8 @@ pub struct End {
     pub done: Vec<String>,
     /// The slowest steps: milliseconds and what it was.
     pub slow: Vec<(u64, String)>,
+    /// What was pressed: the names of commands and the numbers of buttons.
+    pub used: BTreeSet<String>,
 }
 
 fn main() -> ExitCode {
@@ -64,6 +68,9 @@ fn main() -> ExitCode {
 fn run(args: &[String]) -> Result<ExitCode, Failure> {
     if args.first().is_some_and(|a| a == "--one") {
         return one(&args[1..]);
+    }
+    if let [flag, folder] = args && flag == "--untried" {
+        return untried::list(Path::new(folder));
     }
     let (mut minutes, mut steps, mut seed, mut at_once) = (1.0, 200usize, 1u64, 2usize);
     let (mut out, mut boards) = (PathBuf::from("hands-found"), Vec::new());
@@ -86,7 +93,8 @@ fn run(args: &[String]) -> Result<ExitCode, Failure> {
     let until = Instant::now() + Duration::from_secs_f64(minutes * 60.0);
     let (next, rows, moves) = (AtomicU64::new(seed), AtomicU64::new(0), AtomicU64::new(0));
     let found: Mutex<BTreeMap<String, usize>> = Mutex::default();
-    let slow: Mutex<BTreeMap<String, u64>> = Mutex::default();
+    let slow: Mutex<BTreeMap<String, (u64, String)>> = Mutex::default();
+    let used: Mutex<BTreeSet<String>> = Mutex::new(untried::read(&out));
     std::thread::scope(|s| {
         for _ in 0..at_once {
             s.spawn(|| {
@@ -97,10 +105,13 @@ fn run(args: &[String]) -> Result<ExitCode, Failure> {
                     let end = child(&row);
                     rows.fetch_add(1, Ordering::Relaxed);
                     moves.fetch_add(end.done.len() as u64, Ordering::Relaxed);
+                    used.lock().unwrap().extend(end.used.iter().cloned());
                     for (ms, what) in &end.slow {
                         let mut slow = slow.lock().unwrap();
-                        let most = slow.entry(kind_of(what)).or_default();
-                        *most = (*most).max(*ms);
+                        let most = slow.entry(what.split_once(' ').map_or("", |w| w.1).split('(').next().unwrap_or("").to_owned()).or_default();
+                        if most.0 < *ms {
+                            *most = (*ms, format!("{} {seed}: {what}", row.board.display()));
+                        }
                     }
                     if end.kind.is_empty() {
                         continue;
@@ -125,14 +136,15 @@ fn run(args: &[String]) -> Result<ExitCode, Failure> {
         }
     });
     let found = found.into_inner()?;
+    untried::write(&out, &used.into_inner()?)?;
     println!("{} rows, {} steps, {} kinds of faults", rows.into_inner(), moves.into_inner(), found.len());
     for (kind, n) in &found {
         println!("{n:5}  {kind}");
     }
-    let mut slow: Vec<(String, u64)> = slow.into_inner()?.into_iter().collect();
-    slow.sort_by_key(|s| std::cmp::Reverse(s.1));
+    let mut slow: Vec<(String, (u64, String))> = slow.into_inner()?.into_iter().collect();
+    slow.sort_by_key(|s| std::cmp::Reverse(s.1.0));
     println!("The slowest steps:");
-    for (what, ms) in slow.iter().take(15) {
+    for (_, (ms, what)) in slow.iter().take(15) {
         println!("{ms:6} ms  {what}");
     }
     Ok(if found.is_empty() { ExitCode::SUCCESS } else { ExitCode::FAILURE })
@@ -201,6 +213,7 @@ fn child_in(row: &Row, folder: &Path) -> Result<End, Failure> {
                     let (ms, what) = what.split_once('\t').unwrap_or(("0", what));
                     end.slow.push((ms.parse().unwrap_or(0), what.to_owned()));
                 }
+                Some(("used", what)) => drop(end.used.insert(what.to_owned())),
                 Some(("wrong", what)) => {
                     let (kind, words) = what.split_once('\t').unwrap_or((what, ""));
                     if end.kind.is_empty() {
@@ -278,7 +291,7 @@ fn one(args: &[String]) -> Result<ExitCode, Failure> {
         hand.does(&step);
         let took = hand.slowest;
         if took > Duration::from_millis(100) {
-            tell(format!("slow\t{}\t{step}", took.as_millis()));
+            tell(format!("slow\t{}\t{i} {step}", took.as_millis()));
         }
         let wrong = watch.look(&hand.app, n % 10 == 9 || n + 1 == all.len());
         if let Some((kind, words)) = wrong {

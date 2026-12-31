@@ -83,7 +83,7 @@ fn install(all: &[Skill], home: &Path, own: &Path) -> Result<Vec<PathBuf>, Strin
             own.display()
         );
         let folder = file.parent().ok_or("no folder")?;
-        std::fs::create_dir_all(folder).and_then(|()| std::fs::write(&file, text)).map_err(|e| format!("{}: {e}", file.display()))?;
+        std::fs::create_dir_all(folder).and_then(|()| ecad_sexpr::save(&file, text)).map_err(|e| format!("{}: {e}", file.display()))?;
         done.push(file);
     }
     Ok(done)
@@ -123,7 +123,7 @@ mod tests {
         assert!(!done[0].parent().unwrap().exists());
 
         std::fs::create_dir_all(done[1].parent().unwrap()).unwrap();
-        std::fs::write(&done[1], "my own").unwrap();
+        ecad_sexpr::save(&done[1], "my own").unwrap();
         assert!(install(&[BOARDS], &home, own).unwrap_err().contains("stays"));
         assert!(!done[0].exists(), "half of it was put there");
         assert_eq!(remove(&[BOARDS], &home).unwrap(), 0);

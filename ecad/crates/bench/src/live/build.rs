@@ -346,7 +346,7 @@ impl<'a> Plan<'a> {
         let mut long = vec![0.0; count];
         for t in &self.bench.board.tracks {
             if let Some(sum) = long.get_mut(t.net.0 as usize) {
-                *sum += f64::from(t.end.x - t.start.x).hypot(f64::from(t.end.y - t.start.y)) * 1e-7;
+                *sum += (f64::from(t.end.x) - f64::from(t.start.x)).hypot(f64::from(t.end.y) - f64::from(t.start.y)) * 1e-7;
             }
         }
         let all = (0..count as u32).map(NetId).filter(|n| is_quiet[n.0 as usize]);

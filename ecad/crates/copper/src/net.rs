@@ -237,7 +237,7 @@ fn rim(shape: &Shape, apart: f64) -> Vec<Pt> {
     let corners = [min, pt(max.x, min.y), max, pt(min.x, max.y)];
     let mut out = Vec::new();
     for side in edges(&corners) {
-        let (dx, dy) = (f64::from(side.b.x - side.a.x), f64::from(side.b.y - side.a.y));
+        let (dx, dy) = ((f64::from(side.b.x) - f64::from(side.a.x)), (f64::from(side.b.y) - f64::from(side.a.y)));
         let count = (dx.hypot(dy) / apart).ceil().max(1.0) as i32;
         out.extend((0..count).map(|i| {
             let t = f64::from(i) / f64::from(count);
@@ -500,7 +500,7 @@ impl<'a> Picture<'a> {
         for c in contacts {
             let Rect { min, max } = c.shape.bounds();
             edges[c.layer] +=
-                4.0 * (f64::from(max.x - min.x) + f64::from(max.y - min.y)) / f64::from(MM);
+                4.0 * ((f64::from(max.x) - f64::from(min.x)) + (f64::from(max.y) - f64::from(min.y))) / f64::from(MM);
         }
         let count: f64 =
             edges.iter().zip(&steps).map(|(e, step)| PER_EDGE * e * f64::from(MM) / step).sum();

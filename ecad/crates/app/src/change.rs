@@ -13,7 +13,6 @@ use ecad_sexpr::{Doc, Kind, NodeId, Style};
 use ecad_tune::Found;
 use ecad_update::{Options, Report};
 use std::collections::HashSet;
-use std::io::Write;
 use std::path::Path;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -566,20 +565,5 @@ fn node_of(b: &Board, s: Source) -> NodeId {
 
 /// Replaces a file in one step, so that a failure half way leaves the old one.
 pub(crate) fn write(path: &Path, text: &[u8]) -> std::io::Result<()> {
-    let name = path.file_name().unwrap_or_default().to_string_lossy();
-    let new = path.with_file_name(format!(".{name}.{}.new", std::process::id()));
-    let put = || {
-        let mut file = std::fs::File::create(&new)?;
-        file.write_all(text)?;
-        file.sync_all()?;
-        if let Ok(m) = std::fs::metadata(path) {
-            std::fs::set_permissions(&new, m.permissions())?;
-        }
-        std::fs::rename(&new, path)
-    };
-    let done = put();
-    if done.is_err() {
-        let _ = std::fs::remove_file(&new);
-    }
-    done
+    ecad_sexpr::save(path, text)
 }

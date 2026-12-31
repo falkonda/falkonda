@@ -217,7 +217,7 @@ fn strayed(board: &Board, p: &Picture) -> Option<Tip> {
 /// Names that nobody finds at their part: another one lies over them, or they are far away beside another one.
 /// Those that `strayed` tells are not among them.
 fn astray<'a>(p: &'a Picture) -> Vec<(usize, usize, bool, &'a Print<'a>)> {
-    let square = |r: &Rect| f64::from(r.max.x - r.min.x).max(0.0) * f64::from(r.max.y - r.min.y).max(0.0);
+    let square = |r: &Rect| (f64::from(r.max.x) - f64::from(r.min.x)).max(0.0) * (f64::from(r.max.y) - f64::from(r.min.y)).max(0.0);
     let common = |a: &Rect, b: &Rect| {
         let (min, max) = (pt(a.min.x.max(b.min.x), a.min.y.max(b.min.y)), pt(a.max.x.min(b.max.x), a.max.y.min(b.max.y)));
         if min.x < max.x && min.y < max.y { square(&Rect { min, max }) } else { 0.0 }

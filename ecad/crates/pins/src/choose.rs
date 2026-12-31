@@ -79,7 +79,7 @@ fn inside(r: Rect, [a, b]: [Pt; 2]) -> f64 {
             return 0.0;
         }
         if way != 0 {
-            let [s, e] = [low, high].map(|v| f64::from(v - start) / f64::from(way));
+            let [s, e] = [low, high].map(|v| (f64::from(v) - f64::from(start)) / f64::from(way));
             (from, to) = (from.max(s.min(e)), to.min(s.max(e)));
         }
     }

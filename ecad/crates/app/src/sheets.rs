@@ -23,7 +23,6 @@ use std::sync::Arc;
 use std::sync::mpsc::{Receiver, channel};
 use std::time::{Duration, Instant};
 
-const LIST: f32 = 232.0;
 const FACTS: f32 = 280.0;
 const NAMES: f32 = 78.0;
 const GAP: f32 = 8.0;
@@ -1045,7 +1044,7 @@ impl Sheets {
     /// What is chosen, or the sheet and what one can put on it.
     fn facts(&mut self, ui: &mut Ui, area: Area, facts: Option<&Facts>, wake: &crate::app::Wake) {
         ui.scrolled("drawing facts", area, |ui, at| {
-            let mut rest = Area { h: 1e6, ..at };
+            let mut rest = Area { h: 1e6, w: at.w - 8.0, ..at };
             match self.only().cloned() {
                 Some(p) => self.about(ui, &mut rest, &p, wake),
                 None if self.chosen.len() > 1 => {
@@ -1328,12 +1327,8 @@ impl App {
         let mut foot = rest.cut_bottom(30.0);
         rest.cut_bottom(10.0);
 
-        let list = rest.cut_left(LIST);
-        rest.cut_left(12.0);
-        let side = rest.cut_right(FACTS);
-        rest.cut_right(12.0);
-        sheets.tools(ui, rest.cut_top(theme::BUTTON), &wake);
-        rest.cut_top(GAP);
+        let [list, tools, side] = crate::draw_part::parted(&mut rest, FACTS, 460.0);
+        sheets.tools(ui, tools, &wake);
         let hint = rest.cut_bottom(22.0);
         ui.frame(rest, theme::SMALL_RADIUS, theme::GROUND, theme::PANEL_EDGE);
         sheets.area = rest.inset(1.0, 1.0);
@@ -1377,7 +1372,7 @@ impl App {
                 let (send, writing) = channel();
                 self.compute.pool.spawn(move || {
                     let all: Vec<Drawing> = all.into_iter().map(Arc::unwrap_or_clone).collect();
-                    let done = std::fs::write(&file, ecad_drawing::as_pdf(&all)).map(|()| file);
+                    let done = ecad_sexpr::save(&file, ecad_drawing::as_pdf(&all)).map(|()| file);
                     if send.send(done.map_err(|e| crate::unread::unwritten(&e))).is_ok() {
                         wake();
                     }

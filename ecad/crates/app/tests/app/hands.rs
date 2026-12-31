@@ -72,3 +72,12 @@ fn a_very_long_value_is_drawn() {
     p.wait(0.2);
     assert_eq!(p.has(), ["Part  R1"]);
 }
+
+/// What is new was tried by hands at random and in small windows, before it stands in the note.
+#[test]
+fn everything_was_tried_hard() {
+    let note = std::fs::read_to_string("../../docs/notes/hard-tests.md").unwrap();
+    let list = note.split("### In the window").nth(1).unwrap().split("###").next().unwrap();
+    let new: Vec<_> = Command::ALL.iter().filter(|c| !list.contains(&format!("`{c:?}`"))).collect();
+    assert!(new.is_empty(), "try {new:?} as docs/notes/hard-tests.md says, then add them there");
+}

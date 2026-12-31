@@ -38,7 +38,7 @@ pub fn make(product: &Product, members: &[Option<Arc<Member>>], file: &Path, fol
     let write = |name: &str, bytes: &[u8]| -> Result<(), String> {
         let path = folder.join(name);
         let parent = path.parent().unwrap_or(folder);
-        std::fs::create_dir_all(parent).and_then(|()| std::fs::write(&path, bytes)).map_err(|e| format!("{}: {e}", path.display()))
+        std::fs::create_dir_all(parent).and_then(|()| ecad_sexpr::save(&path, bytes)).map_err(|e| format!("{}: {e}", path.display()))
     };
     let kinds: Vec<Result<(Kind, usize, Vec<String>), String>> = groups
         .into_par_iter()

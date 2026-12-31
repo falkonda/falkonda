@@ -361,7 +361,7 @@ impl Problem {
         let span = |from: Nm, to: Nm, around: (Nm, Nm), least: (Nm, Nm), stays: (bool, bool), part: f64| {
             let all = around;
             let all = (if stays.0 { from } else { all.0.max(from) }, if stays.1 { to } else { all.1.min(to) });
-            let cut = |old: Nm, new: Nm| old + (f64::from(new - old) * part) as Nm;
+            let cut = |old: Nm, new: Nm| old + ((f64::from(new) - f64::from(old)) * part) as Nm;
             let (low, high) = (cut(from, all.0), cut(to, all.1));
             let step = STEPS[usize::from(i64::from(high - low) <= SMALL)];
             let long = ((high - low + step - 1) / step * step).min(to - from);
@@ -428,7 +428,7 @@ impl Problem {
 
     /// The same for a round board. Its middle moves too if no part stands at the edge.
     fn cut_round(&self, outline: Outline, boxes: &[Rect], bare: &[Rect], keeps_corner: bool) -> Outline {
-        let old = f64::from(outline.bounds.max.x - outline.bounds.min.x) / 2.0;
+        let old = (f64::from(outline.bounds.max.x) - f64::from(outline.bounds.min.x)) / 2.0;
         let corners = |all: &[Rect]| -> Vec<Pt> {
             all.iter().flat_map(|r| [r.min, pt(r.max.x, r.min.y), r.max, pt(r.min.x, r.max.y)]).collect()
         };

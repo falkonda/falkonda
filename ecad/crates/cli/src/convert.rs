@@ -16,7 +16,7 @@ pub fn run(files: &[&str]) -> crate::Outcome {
             );
         }
         for (path, text) in new {
-            std::fs::write(&path, text).map_err(|e| format!("{}: {e}", path.display()))?;
+            ecad_sexpr::save(&path, text).map_err(|e| format!("{}: {e}", path.display()))?;
             println!("{}", path.display());
         }
     }

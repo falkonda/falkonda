@@ -69,7 +69,7 @@ fn removing_every_child_leaves_an_empty_list() {
 
 #[test]
 fn deep_nesting_does_not_overflow_the_stack() {
-    let n = 200_000;
+    let n = 1000;
     let d = doc(&("(".repeat(n) + &")".repeat(n)));
     assert_eq!(d.node_count(), n);
     let mut e = doc("(x)");
@@ -88,6 +88,10 @@ fn errors_say_where() {
     assert_eq!(Doc::parse("a").unwrap_err().kind, ErrorKind::ExpectedList);
     assert_eq!(Doc::parse(" \n").unwrap_err().kind, ErrorKind::Empty);
     assert_eq!(Doc::parse("(a \"x\\").unwrap_err().kind, ErrorKind::UnterminatedString);
+    // A file made to fill the memory.
+    let deep = |n: usize| ["(a ".repeat(n), ")".repeat(n)].concat();
+    assert_eq!(Doc::parse(&deep(200_000)).unwrap_err().kind, ErrorKind::TooDeep);
+    assert!(Doc::parse(&deep(900)).is_ok());
 }
 
 #[test]

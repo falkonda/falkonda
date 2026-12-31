@@ -195,7 +195,7 @@ pub fn keep_sizes(board: &Board, path: &Path) -> io::Result<()> {
     }
     // Never leaves half a file behind.
     let beside = file.with_extension("kicad_pro.new");
-    std::fs::write(&beside, format!("{new:#}\n"))?;
+    ecad_sexpr::save(&beside, format!("{new:#}\n"))?;
     std::fs::rename(beside, file)
 }
 

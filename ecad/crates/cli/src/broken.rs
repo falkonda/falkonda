@@ -80,7 +80,7 @@ pub fn run(file: &str, options: &[&str]) -> crate::Outcome {
     let trials = trials?;
     show(&board, &trials, options.all || !ask.parts.is_empty());
     if let Some(file) = options.table {
-        std::fs::write(file, trials.csv(&board)).map_err(|e| format!("{file}: {e}"))?;
+        ecad_sexpr::save(file, trials.csv(&board)).map_err(|e| format!("{file}: {e}"))?;
         println!("\nThe whole list is in {file}, with an empty column for the name of who has checked each line.");
     }
     Ok(ExitCode::SUCCESS)

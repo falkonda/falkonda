@@ -25,7 +25,6 @@ use std::collections::HashMap;
 
 const LINE: f32 = 18.0;
 const GAP: f32 = 8.0;
-const LIST: f32 = 232.0;
 const FACTS: f32 = 280.0;
 const NAMES: f32 = 78.0;
 /// How near the pointer has to be, in points.
@@ -401,7 +400,7 @@ impl Open {
         let a = self.area;
         let grid = f64::from(grid.max(1));
         let one = |v: f32, middle: f32, m: f64| {
-            let v = f64::from(v - middle) / k + m;
+            let v = (f64::from(v) - f64::from(middle)) / k + m;
             ((v / grid).round() * grid) as i32
         };
         pt(one(x, a.x + a.w / 2.0, m[0]), one(y, a.y + a.h / 2.0, m[1]))
@@ -1831,12 +1830,8 @@ impl App {
         let mut foot = rest.cut_bottom(30.0);
         rest.cut_bottom(10.0);
         if is_open {
-            let mut list = rest.cut_left(LIST);
-            rest.cut_left(12.0);
-            let facts = rest.cut_right(FACTS);
-            rest.cut_right(12.0);
-            desk.tools(ui, rest.cut_top(theme::BUTTON));
-            rest.cut_top(GAP);
+            let [mut list, tools, facts] = crate::draw_part::parted(&mut rest, FACTS, 625.0);
+            desk.tools(ui, tools);
             let mut hint = rest.cut_bottom(22.0);
             ui.frame(rest, theme::SMALL_RADIUS, theme::BOARD, theme::PANEL_EDGE);
             if let Some(open) = &mut desk.open {

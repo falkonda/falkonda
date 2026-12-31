@@ -305,7 +305,7 @@ impl Model {
 
 /// A piece of track. The one that the feed is on ends there.
 fn track(ends: [Pt; 2], width: Nm, feed: Pt, along: [f64; 2], curves: Curves) -> PolySet {
-    let far = |p: Pt| f64::from(p.x - feed.x) * along[0] + f64::from(p.y - feed.y) * along[1];
+    let far = |p: Pt| (f64::from(p.x) - f64::from(feed.x)) * along[0] + (f64::from(p.y) - f64::from(feed.y)) * along[1];
     let mut out = curves.track(ends[0], ends[1], width);
     let near = 3.0 * f64::from(width).max(f64::from(MM));
     let is_there = ends.iter().any(|&p| far(p) > -1000.0) && ecad_poly::Segment { a: ends[0], b: ends[1] }.distance_to(feed) < 2000;

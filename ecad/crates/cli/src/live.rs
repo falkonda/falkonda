@@ -148,7 +148,7 @@ fn write(file: &str, names: &[&str], trace: &Trace) -> std::io::Result<()> {
         text += &format!("\n{t:e}");
         trace.volts.iter().for_each(|v| text += &format!(",{:.5}", v[i]));
     }
-    std::fs::write(file, text + "\n")
+    ecad_sexpr::save(file, text + "\n")
 }
 
 /// Writes sound that players know, with 16 bits. Several parts are heard together, as in a room.
@@ -169,7 +169,7 @@ fn write_sound(file: &str, samples: &[[f32; 2]]) -> std::io::Result<()> {
     for v in samples.iter().flatten() {
         out.extend(((v.clamp(-1.0, 1.0) * 32767.0).round() as i16).to_le_bytes());
     }
-    std::fs::write(file, out)
+    ecad_sexpr::save(file, out)
 }
 
 /// A row for a loudspeaker or buzzer.

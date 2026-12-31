@@ -40,6 +40,11 @@ pub enum What {
     Undo(usize),
     Redo(usize),
     Leave,
+    Pinch(f64),
+    /// A file is dropped on the window: this one of some that are no good.
+    Drop(usize),
+    /// Another program writes a line into the file that is open.
+    Outside,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -181,7 +186,14 @@ impl Hand {
         let mut d = Dice(self.seed.wrapping_mul(1_000_003).wrapping_add(i as u64));
         d.next();
         let far = |d: &mut Dice| (d.part() - 0.5) * [20.0, 100.0, 1000.0][d.below(3)];
-        let what = match d.below(100) {
+        // Every other row opens one thing after another and stays in each for a while.
+        let within = if self.seed % 2 == 1 { i % 15 } else { 99 };
+        let roll = match within {
+            0 => 80,
+            1..15 => [5, 25, 25, 25, 25, 25, 25, 30, 30, 48, 58, 67, 93, 95, 90][d.below(15)],
+            _ => d.below(100),
+        };
+        let what = match roll {
             0..22 => What::Thing(d.part(), d.both(), d.click()),
             22..42 => What::Place(d.part(), d.click()),
             42..47 => What::Anywhere(d.both(), d.click()),
@@ -212,7 +224,12 @@ impl Hand {
             92..95 => What::Wait(0.1 + d.part()),
             95 | 96 => What::Undo(1 + d.below(5)),
             97 => What::Redo(1 + d.below(5)),
-            98 => What::Leave,
+            98 => match d.below(4) {
+                0 => What::Leave,
+                1 => What::Pinch(0.2 + d.part() * 3.0),
+                2 => What::Drop(d.below(4)),
+                _ => What::Outside,
+            },
             _ => What::Key(Key::Escape, Mods::default()),
         };
         Step { what }
@@ -317,7 +334,8 @@ impl Hand {
             }
             What::Place(which, how) => {
                 let places: Vec<_> = self.app.ui.places().collect();
-                if let Some(a) = places.get((which * places.len() as f64) as usize) {
+                if let Some((id, a)) = places.get((which * places.len() as f64) as usize) {
+                    println!("used\t{id}");
                     let k = self.app.ui.scale;
                     self.clicks([(a.x + a.w / 2.0) * k, (a.y + a.h / 2.0) * k].map(f64::from), *how);
                 }
@@ -345,7 +363,10 @@ impl Hand {
             }
             // Windows inside the window keep commands away.
             What::Run(_) if self.app.in_window() => {}
-            What::Run(c) => self.runs(*c),
+            What::Run(c) => {
+                println!("used\t{c:?}");
+                self.runs(*c);
+            }
             What::Wheel(n) => self.send([Event::Wheel(*n)]),
             What::Scroll(by) => self.send([Event::Scroll(*by)]),
             What::Resize(size) => {
@@ -357,8 +378,30 @@ impl Hand {
             What::Undo(n) => (0..*n).for_each(|_| self.runs(Command::Undo)),
             What::Redo(n) => (0..*n).for_each(|_| self.runs(Command::Redo)),
             What::Leave => self.send([Event::LostFocus, Event::PointerLeft]),
+            What::Pinch(by) => self.send([Event::Pinch(*by)]),
+            What::Drop(which) => {
+                let (name, text) = [("a.kicad_mod", "(footprint"), ("b.txt", "words"), ("c.dxf", "0\nSECTION\n"), ("d.step", "")][*which];
+                let file = self.folder.join(name);
+                let _ = std::fs::write(&file, text);
+                self.send([Event::FileOver(true)]);
+                self.send([Event::File(file)]);
+                self.waits(0.2);
+            }
+            What::Outside => self.writes_outside(),
         }
         self.goes_on(2);
+    }
+
+    fn writes_outside(&mut self) {
+        let Some(path) = self.app.doc.as_ref().map(|d| d.path.clone()) else { return };
+        let Ok(text) = std::fs::read_to_string(&path) else { return };
+        let Some(end) = text.rfind(')') else { return };
+        let line = match text.starts_with("(kicad_pcb") {
+            true => "(gr_line (start 1 1) (end 2 2) (stroke (width 0.1) (type solid)) (layer \"Dwgs.User\"))",
+            false => "(text \"outside\" (at 20 20 0) (effects (font (size 1.27 1.27))))",
+        };
+        let _ = std::fs::write(&path, format!("{}{line}\n){}", &text[..end], &text[end + 1..]));
+        self.waits(1.5);
     }
 
     fn runs(&mut self, c: Command) {
@@ -393,6 +436,10 @@ impl Hand {
         for name in ["close footprint", "close symbol"] {
             if let Some(at) = self.app.place_of_button(name) {
                 self.clicks(at, Click::Once);
+                // Something else can have lain behind it.
+                for _ in 0..12 {
+                    self.send([Event::Key(Key::Escape)]);
+                }
             }
         }
         if self.app.in_window() {

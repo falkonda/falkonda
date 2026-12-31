@@ -301,7 +301,7 @@ fn pour(path: &Path) -> io::Result<()> {
     let empty = |node| board.zones.iter().any(|z| z.node == node && z.fills.is_empty());
     new.zones.retain(|(node, _)| empty(*node));
     board.edit("Fill zones", |e| new.store(e)).map_err(io::Error::other)?;
-    fs::write(path, board.doc.write(Default::default()))
+    ecad_sexpr::save(path, board.doc.write(Default::default()))
 }
 
 /// A folder that is not there yet.

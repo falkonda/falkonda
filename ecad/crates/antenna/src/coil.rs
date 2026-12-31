@@ -322,7 +322,7 @@ fn split(pieces: &[Piece]) -> Vec<Piece> {
 /// what is inside of two turns counts twice.
 fn turned(way: &[Pt]) -> Vec<f64> {
     let Some(first) = way.first() else { return vec![] };
-    let points: Vec<[f64; 2]> = way.iter().map(|p| [f64::from(p.x - first.x), f64::from(p.y - first.y)]).collect();
+    let points: Vec<[f64; 2]> = way.iter().map(|p| [(f64::from(p.x) - f64::from(first.x)), (f64::from(p.y) - f64::from(first.y))]).collect();
     let (mut area, mut middle) = (0.0, [0.0; 2]);
     for (a, b) in points.iter().zip(points.iter().cycle().skip(1)) {
         let cross = a[0] * b[1] - a[1] * b[0];
