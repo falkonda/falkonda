@@ -1,0 +1,14 @@
+name: A question
+description: How do I do this?
+labels: ["question"]
+body:
+  - type: markdown
+    attributes:
+      value: "The [guides](https://github.com/falkonda/falkonda/blob/main/docs/guide/README.md) may have the answer already. In Falkonda, press F1."
+  - type: textarea
+    id: question
+    attributes:
+      label: What would you like to know?
+      description: Say what you are trying to do. A picture helps.
+    validations:
+      required: true

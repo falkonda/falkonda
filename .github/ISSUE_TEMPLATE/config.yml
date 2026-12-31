@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: A mistake in a shared part
+    url: https://github.com/falkonda/parts/issues/new?template=mistake.yml
+    about: A wrong pin or size in a part of the public collection.
+  - name: A security hole
+    url: https://github.com/falkonda/falkonda-ecad/security/advisories/new
+    about: Only the maintainers can read it.

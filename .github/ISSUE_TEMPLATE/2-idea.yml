@@ -1,0 +1,24 @@
+name: An idea
+description: Something Falkonda should do, or do better
+labels: ["enhancement"]
+type: Feature
+body:
+  - type: textarea
+    id: goal
+    attributes:
+      label: What do you want to get done?
+      description: The problem in your own words. If you have a solution in mind, or another program does it well, say that too.
+    validations:
+      required: true
+  - type: dropdown
+    id: part
+    attributes:
+      label: What is it about?
+      options:
+        - I am not sure
+        - 3D parts, drawings or pictures (CAD)
+        - Schematics or circuit boards (ECAD)
+        - A board and its case together
+        - Installing, starting or updating Falkonda
+        - PartScript
+      default: 0
