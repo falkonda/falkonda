@@ -119,8 +119,8 @@ pub(crate) fn found(models: &Models, advisor: &Advisor, board: &Board) -> Found 
             }
             let mut says = Vec::new();
             says.extend(g.sends.as_ref().map(|m| {
-                let edge = crate::plot::seconds(m.edge);
-                format!("Sends as {}: {} ohms, {} V, {edge} steep.{}", m.model, three(m.ohms), three(m.volts), because(m))
+                let edge = three(m.edge * 1e9);
+                format!("Sends as {}: {} ohms, {} V, {edge} ns steep.{}", m.model, three(m.ohms), three(m.volts), because(m))
             }));
             says.extend(g.hears.as_ref().map(|m| {
                 let end = m.end.map_or("ends nothing".to_owned(), |e| format!("ends the line with {} ohms", three(e)));
