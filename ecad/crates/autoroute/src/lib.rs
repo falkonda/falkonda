@@ -43,6 +43,7 @@ pub mod price;
 pub mod quiet;
 pub mod polish;
 mod real;
+pub mod reasons;
 pub mod route;
 pub mod search;
 mod severed;
@@ -194,6 +195,7 @@ fn route_plans(board: &Board, rules: &Rules, wishes: &Wishes, compute: &Compute,
                 stitch::add_ground_vias(whole, rules, &plan, watch, &mut out);
             }
         }
+        out.notes.extend(reasons::joined(whole, rules).iter().map(reasons::Joined::words));
         out
     })
 }
