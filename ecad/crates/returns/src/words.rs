@@ -25,16 +25,17 @@ pub struct Words {
 fn percent(part: f64) -> String {
     match part * 100.0 {
         p if p < 1.0 => "less than 1 %".to_owned(),
-        p => format!("{p:.0} %"),
+        p if p < 9.95 => format!("about {p:.1} %"),
+        p => format!("about {p:.0} %"),
     }
 }
 
 /// What a place throws back, and how much of that the signal bears.
 pub fn bears(t: &Trouble) -> String {
-    let (part, limit) = (percent(t.part), percent(t.bearable));
+    let (part, limit) = (percent(t.part), format!("{:.0} %", 100.0 * t.bearable));
     match t.is_flaw() {
-        true => format!("It throws back about {part} of the signal, and {limit} is the most it should be."),
-        false => format!("It throws back about {part} of the signal. Up to {limit} do no harm."),
+        true => format!("It throws back {part} of the signal, and {limit} is the most it should be."),
+        false => format!("It throws back {part} of the signal. Up to {limit} do no harm."),
     }
 }
 

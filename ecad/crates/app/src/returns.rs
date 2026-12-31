@@ -380,7 +380,7 @@ impl App {
     /// The signal whose way back is shown: its name, the part of the current near the track, and how far
     /// half of it goes aside in millimetres. Or why there is none.
     pub fn way_back(&self) -> Option<Result<(&str, f64, f64), &str>> {
-        let name = self.returns.net.as_deref()?;
+        let name = self.returns.net.as_deref().filter(|_| self.returns.running.is_none())?;
         Some(match self.returns.one.as_ref()? {
             Ok(one) => {
                 let s = one.back.spread(self.returns.is_slow);
@@ -417,12 +417,17 @@ fn mark_trouble(ui: &mut Ui, t: &Trouble, at: &impl Fn(Pt) -> [f32; 2], point: f
     for pair in t.over.windows(2) {
         ui.line(at(pair[0]), at(pair[1]), wide, color.fade(0.45));
     }
-    // The brims, across the track.
+    // The brims, across the track, dark at first so that they stand out from the glow of any layer.
     let ([ax, ay], [bx, by]) = (at(*first), at(*last));
     let long = (bx - ax).hypot(by - ay).max(1e-3);
     let across = [-(by - ay) / long * wide, (bx - ax) / long * wide];
     for [x, y] in [[ax, ay], [bx, by]] {
-        ui.line([x - across[0], y - across[1]], [x + across[0], y + across[1]], 2.0, color);
+        let line = |ui: &mut Ui, long: f32, wide: f32, color: Color| {
+            let [i, j] = across.map(|v| v * long);
+            ui.line([x - i, y - j], [x + i, y + j], wide, color);
+        };
+        line(ui, 1.3, 6.0, theme::GROUND);
+        line(ui, 1.2, 2.5, color);
     }
 }
 
@@ -733,9 +738,10 @@ fn show_one(
         }
     }
     if back.ways.len() == 1 {
+        head(ui, at, y, if is_slow { "If it were slow" } else { "Its loop" }, "");
         let within = format!("Within {} mm of the track", ecad_bench::three(back.reach));
         fact(ui, at, y, &within, &format!("{:.0} %", 100.0 * s.near), None);
-        fact(ui, at, y, "The loop", &square_mm(s.area), None);
+        fact(ui, at, y, "Area between way and way back", &square_mm(s.area), None);
         fact(ui, at, y, "At best it could be", &square_mm(back.least), None);
         if !one.caps.is_empty() && !is_slow {
             fact(ui, at, y, "Through capacitors", &one.caps.join(", "), None);

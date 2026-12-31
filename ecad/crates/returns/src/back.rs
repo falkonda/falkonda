@@ -269,6 +269,11 @@ impl Ground<'_> {
     }
 }
 
+/// Places that throw back less than this part of a signal and send its current less than so many millimetres aside
+/// are not worth a word.
+const NOTICED: f64 = 0.01;
+const SMALL: f64 = 1.0;
+
 /// The nets that carry one signal: those that small parts join to it, and the other line of a pair.
 pub fn nets_of(advisor: &Advisor, net: NetId) -> Vec<NetId> {
     let mut out = vec![net];
@@ -317,6 +322,7 @@ impl Back {
         }
         ways.insert(0, way);
         let mut troubles: Vec<Trouble> = ways.iter().flat_map(|w| &w.nets).flat_map(|&n| advisor.troubles(n)).collect();
+        troubles.retain(|t| t.part >= NOTICED || t.aside.is_none_or(|a| a >= SMALL));
         troubles.sort_by(|a, b| (b.part / b.bearable).total_cmp(&(a.part / a.bearable)));
         // More of the board only if the way back is not found near the signal.
         let near = match Back::within(advisor, board, &ways, AROUND, across) {
