@@ -7,7 +7,7 @@ use std::f64::consts::PI;
 const NEPER: f64 = 8.685_889_638;
 
 fn section(below: f64, above: Option<f64>, copper: f64, width: f64, permittivity: f64, loss: f64) -> Section {
-    let sheet = |height| Sheet { permittivity, loss, height };
+    let sheet = |height| Sheet::new(permittivity, loss, height);
     Section {
         below: vec![sheet(below)],
         above: above.map(|h| sheet(h)).into_iter().collect(),
@@ -23,7 +23,7 @@ fn loss(s: &Section, surface: Surface, hertz: f64) -> [f64; 2] {
     let (line, loss) = (s.solve().unwrap(), s.losses().unwrap());
     let (l, c) = (line.inductance[0][0], line.capacitance[0][0]);
     let ohms = (l / c).sqrt();
-    let resistance = surface.square(hertz) * loss.narrow[0][0] * 1e3;
+    let resistance = surface.square(hertz)[0] * loss.narrow[0][0] * 1e3;
     let leaks: f64 = loss.shares.iter().map(|s| 2.0 * PI * hertz * s.loss * s.capacitance[0][0]).sum();
     [resistance / (2.0 * ohms) * NEPER, leaks * ohms / 2.0 * NEPER]
 }

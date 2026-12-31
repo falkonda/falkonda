@@ -1,6 +1,7 @@
 use ecad_board::Board;
 use ecad_finish::{ALL_NETS, FACTORIES, Limit, Size, Sizes, Sort, Verdict, keep, too_large};
 use ecad_roles::Roles;
+use ecad_rules::Settings;
 use std::path::Path;
 use std::process::ExitCode;
 
@@ -9,7 +10,7 @@ use std::process::ExitCode;
 pub fn run(path: &str, words: &[&str]) -> crate::Outcome {
     let mut board = Board::open(Path::new(path))?;
     let sort = Sort::of(&board);
-    let mut sizes = Sizes::of(&board)?;
+    let mut sizes = Sizes::of(&board);
     let before = sizes.clone();
     let mut words = words.iter();
     while let Some(word) = words.next() {
@@ -28,8 +29,13 @@ pub fn run(path: &str, words: &[&str]) -> crate::Outcome {
         }
     }
     if sizes != before {
+        // A board of KiCad 5 has its rules in its own file. They leave it now, or they would still be the ones that count.
+        let had_its_own = Settings::are_in(&board);
         sizes.put(&mut board, "Change the rules");
         let file = board.path.clone();
+        if had_its_own {
+            crate::files::save(&board, &file)?;
+        }
         keep(&mut board, &file)?;
         eprintln!("wrote {}", file.with_extension("kicad_pro").display());
     }

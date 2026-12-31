@@ -1,8 +1,8 @@
 //! `cargo run -p xtask -- site`: the website, with the user guide in it.
 //!
-//! The pages of the guide stay where people read them on GitHub (`docs/`), in the order of
-//! `docs/SUMMARY.md`. This copies them into `target/site/source` beside the theme (`site/`), points
-//! their links at the website, and runs `zola` (the pages) and `pagefind` (the search). Both are
+//! The pages of the guide stay where people read them on GitHub: circuit boards in `docs/`, 3D parts in `../cad/docs/`, and
+//! what is about both in `../docs/`. `docs/SUMMARY.md` gives their order. This copies them into `target/site/source` beside the theme
+//! (`site/`), points their links at the website, and runs `zola` (the pages) and `pagefind` (the search). Both are
 //! programs in Rust and have to be in the PATH. The result is `target/site/html`, which any server
 //! for plain files can show.
 //!
@@ -16,20 +16,17 @@ use std::path::{Component, Path, PathBuf};
 use std::process::Command;
 
 struct Page {
-    /// Below `docs/`, such as `guide/install.md`.
+    /// From the top of the repository, such as `ecad/docs/guide/check.md`.
     source: PathBuf,
+    /// The name of its file in the content of the website, and so of its address.
+    name: String,
     /// Its name in the menu.
     title: String,
     group: String,
 }
 
-impl Page {
-    /// The name of its file in the content of the website, and so of its address.
-    fn name(&self) -> String {
-        let stem = self.source.file_stem().unwrap_or_default().to_string_lossy();
-        if stem == "README" { "_index".into() } else { stem.into_owned() }
-    }
-}
+/// The folder of the table of contents, from the top of the repository.
+const DOCS: &str = "ecad/docs";
 
 pub fn build(root: &Path, args: &[&str]) -> Result<(), Box<dyn Error>> {
     let config = fs::read_to_string(root.join("site/config.toml"))?;
@@ -45,17 +42,19 @@ pub fn build(root: &Path, args: &[&str]) -> Result<(), Box<dyn Error>> {
         fs::remove_dir_all(&source)?;
     }
     copy(&root.join("site"), &source)?;
-    copy(&root.join("docs/pictures"), &source.join("static/pictures"))?;
+    let top = root.parent().ok_or("this folder has to be in the repository")?;
+    for (from, to) in PICTURES {
+        copy(&top.join(from), &source.join("static").join(to))?;
+    }
 
-    let docs = root.join("docs");
-    let pages = contents(&fs::read_to_string(docs.join("SUMMARY.md"))?);
+    let pages = contents(&fs::read_to_string(root.join("docs/SUMMARY.md"))?);
     let folder = source.join("content/docs");
     fs::create_dir_all(&folder)?;
     for (at, page) in pages.iter().enumerate() {
-        let text = fs::read_to_string(docs.join(&page.source))?;
+        let text = fs::read_to_string(top.join(&page.source))?;
         let text = with_head(&text, page, at, |link| point(link, page, &pages, base, repository))
             .ok_or_else(|| format!("{}: no title in the first line", page.source.display()))?;
-        fs::write(folder.join(page.name() + ".md"), text)?;
+        fs::write(folder.join(format!("{}.md", page.name)), text)?;
     }
 
     let html = out.join("html");
@@ -69,6 +68,10 @@ pub fn build(root: &Path, args: &[&str]) -> Result<(), Box<dyn Error>> {
     Ok(())
 }
 
+/// Where pictures of the guides lie, and where they go on the website.
+const PICTURES: [(&str, &str); 3] =
+    [("docs/pictures", "pictures"), ("ecad/docs/pictures", "pictures"), ("cad/docs/guide/images", "pictures/3d")];
+
 /// The text that `name = "..."` sets in the configuration of the website.
 fn setting<'a>(config: &'a str, name: &str) -> Result<&'a str, String> {
     let value = config.lines().find_map(|l| l.strip_prefix(name)?.trim_start().strip_prefix('='));
@@ -79,15 +82,23 @@ fn setting<'a>(config: &'a str, name: &str) -> Result<&'a str, String> {
 /// The pages that the table of contents lists.
 fn contents(summary: &str) -> Vec<Page> {
     let mut group = String::new();
-    let mut pages = Vec::new();
+    let mut pages: Vec<Page> = Vec::new();
     for line in summary.lines() {
         if let Some(name) = line.strip_prefix("# ") {
             group = name.trim().to_owned();
         }
         let link = line.trim_start().trim_start_matches("- ");
         if let Some((title, path)) = link.strip_prefix('[').and_then(|l| l.split_once("](")) {
+            let source = resolve(Path::new(DOCS), path.trim_end().trim_end_matches(')'));
+            let stem = source.file_stem().unwrap_or_default().to_string_lossy();
+            let mut name = if stem == "README" { "_index".to_owned() } else { stem.into_owned() };
+            // Boards and parts both have a page of keys, for example.
+            if pages.iter().any(|p| p.name == name) {
+                name = format!("{}-{name}", if source.starts_with("cad") { "3d" } else { "boards" });
+            }
             pages.push(Page {
-                source: path.trim_end().trim_end_matches(')').into(),
+                source,
+                name,
                 title: title.to_owned(),
                 group: group.clone(),
             });
@@ -100,17 +111,15 @@ fn contents(summary: &str) -> Vec<Page> {
 fn with_head(text: &str, page: &Page, at: usize, link: impl Fn(&str) -> String) -> Option<String> {
     let (title, body) = text.strip_prefix("# ")?.split_once('\n')?;
     let mut out = String::from("+++\n");
-    let about = body.split("\n\n").map(str::trim).find(|p| !p.is_empty()).unwrap_or_default();
-    let is_text = about.starts_with(|c: char| c.is_alphanumeric());
-    let about = if is_text { plain(about) } else { String::new() };
+    let about = about(body);
     writeln!(out, "title = {title:?}\ndescription = {about:?}").ok()?;
-    if page.name() == "_index" {
+    if page.name == "_index" {
         writeln!(out, "sort_by = \"weight\"\ntemplate = \"docs.html\"\npage_template = \"docs.html\"").ok()?;
     } else {
         writeln!(out, "weight = {at}").ok()?;
     }
     writeln!(out, "[extra]\nmenu = {:?}\ngroup = {:?}", page.title, page.group).ok()?;
-    writeln!(out, "source = {:?}\n+++", page.source.to_string_lossy()).ok()?;
+    writeln!(out, "source = {:?}\n+++", web(&page.source)).ok()?;
 
     let mut is_code = false;
     for line in body.lines() {
@@ -131,6 +140,24 @@ fn with_head(text: &str, page: &Page, at: usize, link: impl Fn(&str) -> String) 
     Some(out)
 }
 
+/// What a page is about, for searches: the first text on it that is no picture, list or table, as many whole sentences as they show.
+fn about(body: &str) -> String {
+    let is_text = |p: &&str| {
+        let numbered = p.trim_start_matches(|c: char| c.is_ascii_digit()).starts_with(". ");
+        !numbered && p.starts_with(|c: char| c.is_alphanumeric() || "*`[".contains(c)) && !p.starts_with("* ")
+    };
+    let text = plain(body.split("\n\n").map(str::trim).find(is_text).unwrap_or_default());
+    let mut end = 0;
+    for (at, _) in text.match_indices(['.', '?', '!']) {
+        let is_end = text[at + 1..].is_empty() || text[at + 1..].starts_with(' ');
+        if is_end && (end == 0 || at < 170) {
+            end = at + 1;
+        }
+    }
+    let text = if end == 0 { &text } else { &text[..end] };
+    text.strip_suffix(':').map_or_else(|| text.to_owned(), |t| format!("{t}."))
+}
+
 /// Text without the marks of Markdown, in one line.
 fn plain(text: &str) -> String {
     let mut out = String::new();
@@ -140,37 +167,47 @@ fn plain(text: &str) -> String {
         rest = after.split_once(')').map_or("", |(_, r)| r);
     }
     out.push_str(rest);
-    out.replace(['*', '`', '['], "").split_whitespace().collect::<Vec<_>>().join(" ")
+    // A star inside of code is no mark: `25.4*3`.
+    let parts = out.split('`').enumerate();
+    let parts: String = parts.map(|(i, p)| if i % 2 == 0 { p.replace(['*', '['], "") } else { p.to_owned() }).collect();
+    parts.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
 /// Where a link of the guide leads on the website: to a page of it, to a picture, or to the
-/// repository, where all of this is below `ecad/`.
+/// repository. Links to a page on GitHub stay on the website too.
 fn point(link: &str, from: &Page, pages: &[Page], base: &str, repository: &str) -> String {
-    if link.starts_with('#') || link.contains("://") {
+    let own = link.strip_prefix(repository).and_then(|l| l.strip_prefix("/blob/main/"));
+    if link.starts_with('#') || (link.contains("://") && own.is_none()) {
         return link.to_owned();
     }
-    let (path, anchor) = link.split_once('#').map_or((link, None), |(p, a)| (p, Some(a)));
-    let mut target = PathBuf::from("docs");
-    target.extend(from.source.parent());
-    for part in Path::new(path).components() {
+    let (path, anchor) = own.unwrap_or(link).split_once('#').map_or((own.unwrap_or(link), None), |(p, a)| (p, Some(a)));
+    let folder = if own.is_some() { Path::new("") } else { from.source.parent().unwrap_or(Path::new("")) };
+    let target = resolve(folder, path);
+    let picture = PICTURES.iter().find_map(|(from, to)| Some(Path::new(to).join(target.strip_prefix(from).ok()?)));
+    let mut to = if let Some(page) = pages.iter().find(|p| p.source == target) {
+        format!("@/docs/{}.md", page.name)
+    } else if let Some(picture) = picture {
+        format!("{base}/{}", web(&picture))
+    } else {
+        format!("{repository}/blob/main/{}", web(&target))
+    };
+    if let Some(anchor) = anchor {
+        write!(to, "#{anchor}").expect("text can be written");
+    }
+    to
+}
+
+/// The path that a link in a file of `folder` means, from the top of the repository.
+fn resolve(folder: &Path, link: &str) -> PathBuf {
+    let mut target = folder.to_owned();
+    for part in Path::new(link).components() {
         match part {
             Component::ParentDir => drop(target.pop()),
             Component::Normal(name) => target.push(name),
             _ => {}
         }
     }
-    let inside = target.strip_prefix("docs").ok();
-    let mut to = if let Some(page) = pages.iter().find(|p| Some(p.source.as_path()) == inside) {
-        format!("@/docs/{}.md", page.name())
-    } else if inside.is_some_and(|i| i.starts_with("pictures")) {
-        format!("{base}/{}", web(inside.unwrap_or(&target)))
-    } else {
-        format!("{repository}/blob/main/ecad/{}", web(&target))
-    };
-    if let Some(anchor) = anchor {
-        write!(to, "#{anchor}").expect("text can be written");
-    }
-    to
+    target
 }
 
 /// A path as it is in an address, also when the website is made on Windows.
@@ -202,7 +239,8 @@ fn run(command: &mut Command) -> Result<(), Box<dyn Error>> {
 mod tests {
     use super::*;
 
-    const SUMMARY: &str = "# Falkonda\n\n[Welcome](README.md)\n\n# Start\n\n- [Install](guide/install.md)\n";
+    const SUMMARY: &str = "# Falkonda\n\n[Welcome](README.md)\n\n# Start\n\n- [Install](guide/install.md)\n\n\
+        # Parts\n\n- [Install the parts](../../cad/docs/guide/install.md)\n";
 
     #[test]
     fn links_lead_to_the_website_or_to_the_repository() {
@@ -214,6 +252,20 @@ mod tests {
         assert_eq!(at("../../LICENSE"), "https://g.h/r/blob/main/ecad/LICENSE");
         assert_eq!(at("https://x.y"), "https://x.y");
         assert_eq!(at("#here"), "#here");
+        assert_eq!(at("https://g.h/r/blob/main/ecad/docs/README.md#a"), "@/docs/_index.md#a");
+        assert_eq!(at("https://g.h/r/releases"), "https://g.h/r/releases");
+        assert_eq!(at("../../../cad/docs/guide/install.md"), "@/docs/3d-install.md");
+        assert_eq!(at("../../../cad/docs/guide/images/a.png"), "https://a.b/c/pictures/3d/a.png");
+    }
+
+    #[test]
+    fn a_page_says_what_it_is_about() {
+        assert_eq!(about("\n![A](b)\n\n<!-- web -->\n\n1. One\n\n**Two** [words](c).\n"), "Two words.");
+        assert_eq!(about("The most useful:\n\n| a |\n"), "The most useful.");
+        let long = about(&"Twenty letters here. ".repeat(20));
+        assert!(long.len() < 180 && long.ends_with("here."), "{long}");
+        assert_eq!(about("A **sum**: `25.4*3`. More."), "A sum: 25.4*3. More.");
+        assert_eq!(about("| a |\n"), "");
     }
 
     #[test]

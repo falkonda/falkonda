@@ -23,7 +23,7 @@ stands alone, so the window and the `ecad` command use the same code. How they f
 | `teardrop` | Copper that widens the ends of tracks towards pads, vias and wider tracks, in the same places and shapes as KiCad, switched on and off for all or for some |
 | `drc` | Finds what breaks the design rules of a board, with KiCad's words and numbers |
 | `isolation` | Finds what carries the mains and which parts isolate, how far apart that has to be by IEC 60664-1, keeps new boards to it, and says where a board has less |
-| `route` | Lays and drags tracks, vias and differential pairs that go around others or push them aside, like KiCad's router; moved parts take their tracks along, and all pads of a chip are led out at once |
+| `route` | Lays and drags tracks, vias and differential pairs that go around others or push them aside, like KiCad's router; with sharp or round corners; moved parts take their tracks along, and all pads of a chip are led out at once |
 | `tune` | Makes tracks of a whole board as long as its rules and its fast pairs need, with calm shapes where there is room |
 | `autoroute` | Routes whole boards by itself: plans all nets at once, settles their fights, pulls the tracks tight, and says what could not be connected and where |
 | `roles` | What the parts and nets of a board are for, and which parts belong together |
@@ -74,7 +74,8 @@ stands alone, so the window and the `ecad` command use the same code. How they f
 | `spice` | SPICE netlists and model libraries, read as ngspice reads them |
 | `simulate` | the circuit of a schematic with the models of its parts: as a SPICE netlist, or simulated, with signals such as `P(U1)` and measurements |
 | `bench` | Powers up a whole board in simulation, without setup: voltages, currents, losses and warmth, and what gets lost in the copper. Parts get models by their values and names, and it tells which are guesses and what is left out. Then it plugs the board in: how high the supply jumps, in which order all come up, and how far they fall when all chips take their most at once. For each chip it knows the impedance of its supply over frequency, what it should be, why it is too high and which capacitor repairs that. In the app, F10 draws the warmth on the board and each supply over time. It can also run on and on while buttons are pressed, knobs turned and pins switched, with lights, logic chips, timers, amplifiers, relays, drivers of motors and lines, motors, steppers, fans and servos that turn, optocouplers and analog sensors at work, and with an ATmega328P, STM32F103, STM32F4, nRF52, RP2040 or ESP32-C6 that runs its real program, in Python too on the last three, and speaks to the displays and sensors: in the app with F11, where LEDs glow on the board, its buttons and knobs are used where they are, and a click on a track shows its voltage over time |
-| `copper` | How currents spread over the real copper of a net, through tracks, vias and areas, and what they lose; how large a coil it is over its ground, and how areas ring |
+| `copper` | How currents spread over the real copper of a net, through tracks, vias and areas, and what they lose; how large a coil it is over its ground, and how areas ring. It also has the memory that lets a simulation work out only what changed |
+| `enclosure` | A board in its real case from a STEP file: where it stands, whether plugs, buttons, lamps and screens meet their openings, what is in the way, fingers and mains, antennas in metal, and how warm it gets inside |
 | `heat` | How warm each place of a board and each part gets, with all copper layers, vias and the air around it, and a picture of it |
 | `sim` | Circuit simulation: the state at rest, sweeps, small signals and behaviour over time |
 | `chips` | What chips around a processor do, from their data sheets: displays (dots, letters and colour), lamps with a chip, sensors, memories, clocks, converters, meters, port expanders |
@@ -84,6 +85,7 @@ stands alone, so the window and the `ecad` command use the same code. How they f
 | `advice` | Tips about signals, power and noise, for a board and for a track that is being drawn, the right widths, and why each part, track and via is as it is |
 | `intent` | What each net carries, and what that asks of its tracks: impedance, speed, current |
 | `stackup` | Which copper layers a board needs, why, what each is for, and how makers build them |
+| `standard` | Footprints that follow from standards (screw holes, fiducials, net ties), in place of KiCad's |
 | `classes` | Finds the fast signals of a board, works out width and gap of their tracks on each layer and which are equally long, and writes net classes, tuning profiles and rules |
 | `signal` | Impedance, delay, crosstalk, current and voltage drop of copper, with a field solver |
 | `wave` | Lines, holes and parts as a network at each frequency: scattering (Touchstone files too), loss, crosstalk between lines, and the eye at the end |
@@ -91,6 +93,7 @@ stands alone, so the window and the `ecad` command use the same code. How they f
 | `antenna` | Antennas made of the copper of a board, and what a network analyzer would see of them |
 | `vna` | A network analyzer for boards that are not built yet, and the small parts that match an antenna or tune an NFC coil. In the app with F12: click an antenna or two pads |
 | `returns` | Where the current of a fast signal comes back in the copper below, which gaps it has to go round, and what helps |
+| `pairs` | Where along its way one line of a pair falls behind, teeth that put it right there, and what the glass in the board adds |
 | `solder` | Which small parts would stand up or sit askew in the oven, because one pad warms up slower or has more paste, and how fast the oven may be. `ecad solder` and in the list of mistakes. An estimate, never a promise |
 | `noise` | What a board sends out by accident: which signal or regulator, by which cable, and how that stands to the FCC and CE limits. An estimate, never a pass |
 | `channel` | Fast signals of a finished board as such networks: what each receiver sees, whether that is enough, why, and what would make it better |

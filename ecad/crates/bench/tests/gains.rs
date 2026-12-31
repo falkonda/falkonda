@@ -288,6 +288,8 @@ fn references_hold_their_voltage() {
     ]);
     t.run(5e-3);
     near(t.volts("/VREF"), 2.048, 0.01);
+    // Nobody has compared it with its data sheet, but the TL431 below.
+    assert!(t.says().starts_with("Typical"), "{}", t.says());
     let mut t = Table::new(&[
         plug("12V"),
         capacitor("C1", "10uF", "+12V"),
@@ -298,5 +300,5 @@ fn references_hold_their_voltage() {
     ]);
     t.run(5e-3);
     near(t.volts("/OUT"), 4.99, 0.02);
-    assert!(t.says().starts_with("Typical"), "{}", t.says());
+    assert!(t.says().starts_with("Sheet"), "{}", t.says());
 }

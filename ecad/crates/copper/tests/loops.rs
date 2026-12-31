@@ -4,6 +4,7 @@ use ecad_board::{Board, NetId};
 use ecad_copper::{Loops, Picture};
 use ecad_sim::Complex;
 use std::f64::consts::{PI, TAU};
+use std::sync::Arc;
 use ecad_roles::PadRef;
 use ecad_signal::current::loop_over_plane;
 
@@ -64,7 +65,7 @@ fn plane(layer: &str, net: &str) -> String {
     )
 }
 
-fn loops(board: &Board) -> Loops {
+fn loops(board: &Board) -> Arc<Loops> {
     let net = |name: &str| NetId(board.nets.iter().position(|n| n == name).unwrap() as u32);
     let picture = Picture::new(board);
     let grounds = picture.grounds(&[net("GND")]);
@@ -160,7 +161,7 @@ fn capacitors_with_their_vias() {
 }
 
 /// A supply plane over ground, with a via into it at each of some places. Gives how it is fed.
-fn plane_pair(gap: f64, ports: &[(f64, f64)]) -> Loops {
+fn plane_pair(gap: f64, ports: &[(f64, f64)]) -> Arc<Loops> {
     let mut content = vec![plane("In1.Cu", "GND"), plane("In2.Cu", "+5V")];
     for (i, &(x, y)) in ports.iter().enumerate() {
         content.push(part(&format!("J{i}"), x, y, (1.0, 1.0), 2.0));

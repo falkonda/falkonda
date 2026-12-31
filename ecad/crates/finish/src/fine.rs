@@ -159,6 +159,13 @@ pub fn keep_sizes(board: &Board, path: &Path) -> io::Result<()> {
             }
             copy(to, from, &["teardrop_options", "teardrop_parameters"]);
         }
+        // Settings that came out of a board of KiCad 5, which kept them itself.
+        for (key, v) in ours["board"]["design_settings"].as_object().into_iter().flatten() {
+            let to = &mut new["board"]["design_settings"][key];
+            if to.is_null() {
+                *to = v.clone();
+            }
+        }
         if ours["text_variables"].get(crate::sizes::OLD_SIZES).is_some() || new["text_variables"].is_object() {
             copy(&mut new["text_variables"], &ours["text_variables"], &[crate::sizes::OLD_SIZES]);
         }

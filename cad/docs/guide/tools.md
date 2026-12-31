@@ -83,6 +83,9 @@ curve, for example for a pipe or a wire along all of it. Both ends of the same c
 
 If your sketch lies somewhere else, **Put it at the start of the path** moves it there and turns it square.
 
+Along a helix, **In the plane of the axis** lets the shape stand upright beside the axis, not square to the path. The form of a thread and
+the wire of a spring are often given like that. It switches on by itself when you draw your sketch on a plane through the axis.
+
 ## Ready shapes
 
 **Block**, **Cylinder**, **Cone**, **Ball** and **Ring** need no sketch. **Case** makes [a case around a circuit board](case.md).

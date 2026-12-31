@@ -30,7 +30,6 @@ use crate::ui::{Area, Side, Ui, id, text};
 use ecad_bench::{Hand, Loose, Told, Touch, Wifi, Worn};
 use ecad_board::{Board, Layer, NetId};
 use ecad_geom::{Pt, Rect, pt};
-use ecad_schematic::Design;
 use run::{Kept, Order, Start, Table};
 use std::path::PathBuf;
 use std::sync::{Arc, Weak};
@@ -518,8 +517,7 @@ impl App {
         if is_same || self.moving.is_some() || self.copper_is_coming() || self.auto.is_busy() {
             return;
         }
-        let design: Option<Design> =
-            self.halves().find_map(|d| Some(d.pages.as_ref()?.design.clone()));
+        let design = self.drawing();
         let live = &mut self.live;
         live.seen = Arc::downgrade(&doc.board);
         live.parts = parts_of(&doc.board).map(|(name, pads)| (name.to_owned(), pads)).collect();

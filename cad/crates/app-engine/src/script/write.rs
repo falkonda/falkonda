@@ -757,7 +757,9 @@ impl<'a> Writer<'a> {
         let seen = |v: Vec3| { let v = home.dir_to_local(v); if left { Vec3::new(v.x, v.y, -v.z) } else { v } };
         let (start, ahead) = crate::run::path_end(path, false);
         let at = { let p = home.to_local(start); if left { Vec3::new(p.x, p.y, -p.z) } else { p } };
-        let lay = faced(at, seen(ahead)).ok_or("its way has no direction")?;
+        // stood up in the plane through the axis, or as the language puts it: square to the way
+        let through = e.axial && crate::run::curve::upright(path).is_some();
+        let lay = if through { Frame::new(at, -Vec3::Y, Vec3::X) } else { faced(at, seen(ahead)) }.ok_or("its way has no direction")?;
         if e.wire.is_none() {
             let (x, y) = (lay.dir_to_local(seen(f.x())), lay.dir_to_local(seen(f.y())));
             if x.x * y.y - x.y * y.x < 0.0 { t.code(".rotate(X,180)"); }
@@ -766,6 +768,7 @@ impl<'a> Writer<'a> {
             let o = lay.dir_to_local(seen(f.origin() - start));
             if o.x.hypot(o.y) > 1e-9 { flat::at(&mut t, &plain(o.x), &plain(o.y), &Val::zero()); }
         }
+        if through { t.code(".rotate(X,90).at(").val(&self.n(self.part.step(e.along).ok_or("its way is gone")?, "d").half(), 0).code(",0,0)"); }
         if !round {
             t.code(".sweep(path(");
             let long = way(path)?;

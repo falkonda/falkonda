@@ -16,6 +16,7 @@ pub(crate) mod motor;
 mod near;
 mod ports;
 mod python;
+mod rule;
 mod sound;
 mod web;
 pub(crate) mod wired;

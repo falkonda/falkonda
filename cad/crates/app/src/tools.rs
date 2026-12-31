@@ -429,7 +429,7 @@ impl Work {
                 if lines.is_empty() { return None; }
             }
             // all lines of a sketch go along together
-            (Slot::Shapes, Does::Sweep(e)) if e.result == Blend::Skin => { let id = match s { Sel::Line(id, _) | Sel::Shape(id, _) | Sel::Step(id) if self.part.step(*id)?.sketch().is_some() => *id, _ => return None }; if id == e.of { return None; } (e.of, e.shapes) = (id, vec![]); e.put = self.lies_off(e); }
+            (Slot::Shapes, Does::Sweep(e)) if e.result == Blend::Skin => { let id = match s { Sel::Line(id, _) | Sel::Shape(id, _) | Sel::Step(id) if self.part.step(*id)?.sketch().is_some() => *id, _ => return None }; if id == e.of { return None; } (e.of, e.shapes) = (id, vec![]); self.lay(e); }
             (Slot::Shapes, Does::Extrude(Extrude { of, shapes, .. }) | Does::Revolve(Revolve { of, shapes, .. }) | Does::Sweep(Sweep { of, shapes, .. }) | Does::Sheet(Sheet { of, shapes, .. }) | Does::Plate(Plate { of, shapes, .. })) => {
                 let (id, r) = match s { Sel::Shape(id, r) => (*id, Some(r)), Sel::Step(id) if self.part.step(*id)?.sketch().is_some() => (*id, None), _ => return None };
                 if *of != id { *of = id; *shapes = r.cloned().into_iter().collect(); return Some(d); }
@@ -696,7 +696,7 @@ impl App {
                 // of two open ones the first is led along the other, and leaves a surface
                 let line = if of.is_none() && wire.is_none() { open.iter().rev().copied().find(|k| *k != along) } else { None };
                 let mut e = Sweep { of: of.or(line).unwrap_or(0), shapes, along, wire, result: if line.is_some() { Blend::Skin } else { join }, ..Default::default() };
-                e.put = w.lies_off(&e);
+                w.lay(&mut e);
                 Does::Sweep(e)
             }
             "project" => {
@@ -959,7 +959,7 @@ impl App {
     pub fn set_does(&mut self, mut does: Does) {
         let Some(id) = self.tool().and_then(|t| t.step) else { return };
         // a shape that does not lie on its way is put there, once a new way or shape is chosen
-        if let (Does::Sweep(e), Some(w)) = (&mut does, self.work()) && let Some(Does::Sweep(o)) = w.part.step(id).map(|s| &s.does) && (o.of, o.along, &o.edges) != (e.of, e.along, &e.edges) { e.put = w.lies_off(e); }
+        if let (Does::Sweep(e), Some(w)) = (&mut does, self.work()) && let Some(Does::Sweep(o)) = w.part.step(id).map(|s| &s.does) && (o.of, o.along, &o.edges) != (e.of, e.along, &e.edges) { w.lay(e); }
         self.change(false, move |p| { if let Some(s) = p.step_mut(id) { let was = s.usual_name(); s.does = does; p.name_anew(id, was); } Ok(()) }).ok();
         let t = self.t;
         if let Some(w) = self.work_mut() { w.paint(t, false); }

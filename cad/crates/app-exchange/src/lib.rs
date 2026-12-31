@@ -3,6 +3,7 @@
 //!
 //! What is known about the formats is in `docs/EXCHANGE.md`. The records of a file are taken apart by the cadmpeg crates;
 //! this crate turns them into parts and checks every step against the solid that the other program stored after it.
+mod pace;
 mod faces;
 mod look;
 mod mates;
@@ -76,15 +77,15 @@ pub struct Opened {
 /// So many bytes of solids are read with those after every step.
 const LARGE: u64 = 24 << 20;
 /// A file to make a part of: what is known about it, with the bodies in it that are only triangles.
-pub struct Taken { pub kind: Kind, ir: CadIr }
+pub struct Taken { pub kind: Kind, ir: CadIr, /** What was made of its solids already: the first look and the steps need the same ones. */ solids: solid::Solids }
 impl Taken {
     fn new(bytes: &[u8]) -> Res<Self> {
-        if Kind::of(bytes) != Some(Kind::SolidWorks) { let (kind, d) = decode(bytes)?; return Ok(Self { kind, ir: d.into_parts().0 }); }
+        if Kind::of(bytes) != Some(Kind::SolidWorks) { let (kind, d) = decode(bytes)?; return Ok(Self { kind, ir: d.into_parts().0, solids: Default::default() }); }
         let (kind, d) = decode(&unread::known(bytes))?;
         let mut ir = d.into_parts().0;
         look::of_part(bytes, &mut ir);
         ir.model.tessellations.extend(mesh::all(bytes).iter().enumerate().filter_map(|(i, m)| mesh::kept(i, m)));
-        Ok(Self { kind, ir })
+        Ok(Self { kind, ir, solids: Default::default() })
     }
     pub fn ir(&self) -> &CadIr { &self.ir }
 }
@@ -125,9 +126,9 @@ pub fn open_with(bytes: &[u8], name: &str, find: whole::Find<'_>, tell: whole::T
 pub fn open_after(bytes: &[u8], name: &str, find: whole::Find<'_>, tell: whole::Tell<'_>, apart: &Apart) -> Res<Opened> {
     let d = apart.of("", || Taken::new(bytes))?;
     let (kind, ir) = (d.kind, d.ir());
-    if if kind == Kind::Fusion { raw::is_linked(bytes) } else { whole::is_one(ir) } { return whole::open(bytes, kind, ir, name, find, tell, apart, false); }
+    if if kind == Kind::Fusion { raw::is_linked(bytes) } else { whole::is_one(ir) } { return whole::open(bytes, &d, name, find, tell, apart, false); }
     let scope = main_scope(ir)?;
-    let (part, mut report) = steps::part(ir, scope, name, steps::ALONE, tell);
+    let (part, mut report) = steps::part(ir, scope, &d.solids, name, steps::ALONE, tell);
     for n in whole::elsewhere(ir) { report.notes.push(format!("{n} lies in a file of its own and is missing. Export the design from Fusion 360 as an archive (F3Z) to have it all.")); }
     let whole = parts::inside(ir, scope, &part);
     Ok(Opened { kind, part, report, parts: vec![], whole })
@@ -138,12 +139,12 @@ pub fn glance(bytes: &[u8], name: &str, find: whole::Find<'_>, apart: &Apart) ->
     let d = apart.of("", || Taken::new(bytes))?;
     let (kind, ir) = (d.kind, d.ir());
     if if kind == Kind::Fusion { raw::is_linked(bytes) } else { whole::is_one(ir) } {
-        let o = whole::open(bytes, kind, ir, name, find, &|_, _, _| (), apart, true)?;
+        let o = whole::open(bytes, &d, name, find, &|_, _, _| (), apart, true)?;
         return if o.whole.as_ref().is_some_and(|w| w.designs.iter().any(|d| !d.solids.is_empty())) { Ok(o) } else { Err(bad("There is no solid in this assembly.")) };
     }
     // with joints the bodies stand where the steps put them
     if !ir.model.occurrences.is_empty() && !joints::read(ir).is_empty() { return Err(bad("Its components have to be put in their places first.")); }
-    let solids = whole::solids_of(ir)?.0.map_err(Bad)?.0;
+    let solids = whole::solids_of(&d)?.0.map_err(Bad)?.0;
     if solids.is_empty() { return Err(bad("There is no solid in this file.")); }
     let part = parts::solid_part(&parts::Design { name: name.into(), part: None, solids }, &mut vec![])?;
     Ok(Opened { kind, part, report: Report::default(), parts: vec![], whole: None })

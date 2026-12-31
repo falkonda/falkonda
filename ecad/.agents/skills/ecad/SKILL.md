@@ -139,7 +139,7 @@ change that a command writes from then on. If the person changed something there
 
 After a change of the schematic: `update --write`, then `arrange` and `route` again. `arrange` leaves
 connectors on the board where they are: after a new wish for one, add `--all`. To lay all tracks anew: `route --again`.
-Single things by hand: `ecad track`, `ecad along X.kicad_pcb U1 20,8 40,8 J1` (all that connects two parts, along a rough line), `ecad drag`, `ecad fanout X.kicad_pcb U1` (leads all pads of a chip out), or a script for boards (`ecad script --guide`).
+Single things by hand: `ecad track`, `ecad along X.kicad_pcb U1 20,8 40,8 J1` (all that connects two parts, along a rough line), `ecad curve X.kicad_pcb` (makes corners of tracks round, `--sharp` undoes it), `ecad drag`, `ecad fanout X.kicad_pcb U1` (leads all pads of a chip out), or a script for boards (`ecad script --guide`).
 
 **All in one go:** `ecad make X.kicad_sch` does all of this and writes the factory files, if nothing is
 left to do. `ecad layouts X.kicad_sch` makes several finished boards: smallest, cheapest, coolest. Large
@@ -159,6 +159,8 @@ Small parts that would stand up in the oven: `ecad solder X.kicad_pcb`, and `--f
 more room (a larger `shape`, or more layers). Fast signals (USB, Ethernet, memory): `ecad signals X.kicad_pcb`
 and `ecad eye X.kicad_pcb`; clocks and other logic that ring: `ecad edge X.kicad_pcb`. Antennas: `ecad vna X.kicad_pcb`.
 Fast signals whose current can't come back below them, and what cuts the copper: `ecad returns X.kicad_pcb`.
+Pairs with a line that falls behind on the way: `ecad pairs X.kicad_pcb`, and `--mend` lays teeth right there (add `--speed 10` if you know the Gbit/s). From 10 Gbit/s
+on look at what it says about the glass too: `--zigzag` changes tracks, `--turn 10` asks the factory and costs money, so ask the person first.
 Noise against FCC and CE limits: `ecad noise X.kicad_pcb` (an estimate; never call it a pass). If it is over a limit, say so when you hand over, with the net that it
 names, and look at what `advice` proposes for it.
 

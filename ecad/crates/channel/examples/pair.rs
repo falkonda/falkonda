@@ -3,7 +3,7 @@
 
 use ecad_advice::Advisor;
 use ecad_board::Board;
-use ecad_channel::{Channel, SURFACE};
+use ecad_channel::Channel;
 use ecad_rules::Rules;
 use ecad_shape::Places;
 use ecad_wave::Port;
@@ -15,7 +15,7 @@ fn main() {
     let rules = Rules::load(&board, &Places::new(&board));
     let advisor = Advisor::new(&board, &rules);
     let net = board.nets.iter().position(|n| *n == args[1]).expect("a net");
-    let channel = Channel::of(&advisor, &board, ecad_board::NetId(net as u32), SURFACE);
+    let channel = Channel::of(&advisor, &board, ecad_board::NetId(net as u32), advisor.lines.surface());
     let port = |reference: &str| {
         let is_here = |e: &&ecad_channel::End| advisor.roles.parts[e.pad.part as usize].reference == reference;
         let side = |positive: bool| {

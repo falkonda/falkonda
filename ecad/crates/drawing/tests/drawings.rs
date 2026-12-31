@@ -103,3 +103,12 @@ fn a_board_that_bends_has_a_sheet_for_that() {
     // What ends at the film is not among its layers.
     assert!(!has(d, "FR4") && !has(d, "F.Cu"));
 }
+
+#[test]
+fn asks_the_factory_to_turn_the_board() {
+    let mut board = Board::parse(BOARD).unwrap();
+    let says = |b: &Board| has(&drawings(b, "a", "2026-12-28")[0], "Turn the board by 10 degrees");
+    assert!(!says(&board));
+    board.edit("Turn", |e| ecad_stackup::turn(e, 10.0)).unwrap();
+    assert!(says(&board));
+}

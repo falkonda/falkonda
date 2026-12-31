@@ -173,7 +173,8 @@ Widths, gaps, vias and net classes have [a page of their own](routing-rules.md).
 - `Q` lays many at once: hold the mouse button and draw a rough line from one part to another.
   Everything that connects the two gets a track along your line, side by side. `V` on the way goes
   on on the other side. To lay only one, zoom in and start on its pad. If the result is not
-  what you meant, change the width or what may be pushed in the panel, and it is laid again.
+  what you meant, change the width or what may be pushed in the panel, and it is laid again. If some find no room, a button offers the width with which
+  more of them fit.
 - `M` moves a part with its tracks. All tracks of a bus turn off together, side by side, and other tracks make way. What
   finds no room is shown, never left out silently: try another place, or press `T` to leave the tracks where they are.
 - `L` makes tracks equally long.
@@ -200,6 +201,21 @@ many, only at some parts, or only in an area.
 
 Around the pads and tracks of a supply it lays an area of copper on the outer layers where there is room for one. That
 carries more current and stays cooler. It goes away with the tracks, and *Areas of copper for supplies* switches it off.
+
+### Round corners
+
+New tracks turn at 45 degrees. Choose **Round** under *Corners* in the panel beside the track, and they bend in arcs
+instead, also those that you draw with `Q`. The radius is as large as you say, or smaller where there is no room.
+Tracks side by side bend around one middle. Round tracks stay round when others push them, and sharp ones sharp.
+
+For tracks that are there already: select them and press **Round corners** or **Sharp corners** at the right. For all of
+them at once, take **Make the corners of tracks round** in the list **Route**. As a command:
+
+```text
+$ ecad curve my-board.kicad_pcb
+$ ecad curve my-board.kicad_pcb USB_D+ --radius 1.5
+$ ecad curve my-board.kicad_pcb --sharp
+```
 
 ## Rows of vias
 

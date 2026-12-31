@@ -376,7 +376,7 @@ mod tests {
             ir.model.appearance_bindings.clear();
             for (i, f) in ir.geometry.faces.iter_mut().enumerate() { f.color = said([(i % 251) as u8, (i / 251) as u8, 77]); }
             let apart = crate::Apart::default();
-            apart.of("", || Ok(crate::Taken { kind, ir })).unwrap();
+            apart.of("", || Ok(crate::Taken { kind, ir, solids: Default::default() })).unwrap();
             let Ok(o) = crate::open_after(&bytes, "Test", &|_| None, &|_, _, _| (), &apart) else { continue };
             let lost: Vec<_> = o.report.notes.iter().chain(o.parts.iter().flat_map(|p| &p.1.notes)).filter(|n| n.contains("of its own") || n.contains("of their own")).cloned().collect();
             let own = o.part.faces.len() + o.parts.iter().map(|p| p.0.faces.len()).sum::<usize>();
