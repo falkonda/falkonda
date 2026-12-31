@@ -25,7 +25,7 @@ struct Family {
     metal: &'static [(u32, [f64; 2])],
 }
 
-const FAMILIES: [Family; 26] = [
+const FAMILIES: [Family; 31] = [
     Family {
         names: &["SOIC", "SO"],
         more: "",
@@ -423,6 +423,76 @@ const FAMILIES: [Family; 26] = [
         standard: "MS-012",
         metal: &[(8, [2.4, 3.2])],
     },
+    Family {
+        names: &["TSOP-I"],
+        more: "",
+        across: "12.4",
+        pitch: 0.5,
+        body: [12.2, 12.6],
+        span: [13.8, 14.2],
+        width: [0.17, 0.27],
+        foot: [0.5, 0.7],
+        lengths: &[(24, 6.0), (32, 8.0), (40, 10.0), (48, 12.0)],
+        off: 0.1,
+        standard: "MO-142",
+        metal: &[],
+    },
+    Family {
+        names: &["TSOP-I"],
+        more: "",
+        across: "14.4",
+        pitch: 0.5,
+        body: [14.2, 14.6],
+        span: [15.8, 16.2],
+        width: [0.17, 0.27],
+        foot: [0.5, 0.7],
+        lengths: &[(24, 6.0), (32, 8.0), (40, 10.0), (48, 12.0), (56, 14.0)],
+        off: 0.1,
+        standard: "MO-142",
+        metal: &[],
+    },
+    Family {
+        names: &["TSOP-I"],
+        more: "",
+        across: "16.4",
+        pitch: 0.5,
+        body: [16.2, 16.6],
+        span: [17.8, 18.2],
+        width: [0.17, 0.27],
+        foot: [0.5, 0.7],
+        lengths: &[(24, 6.0), (32, 8.0), (40, 10.0), (48, 12.0), (56, 14.0)],
+        off: 0.1,
+        standard: "MO-142",
+        metal: &[],
+    },
+    Family {
+        names: &["TSOP-I"],
+        more: "",
+        across: "18.4",
+        pitch: 0.5,
+        body: [18.2, 18.6],
+        span: [19.8, 20.2],
+        width: [0.17, 0.27],
+        foot: [0.5, 0.7],
+        lengths: &[(24, 6.0), (32, 8.0), (40, 10.0), (48, 12.0), (56, 14.0)],
+        off: 0.1,
+        standard: "MO-142",
+        metal: &[],
+    },
+    Family {
+        names: &["TSOP-II"],
+        more: "",
+        across: "10.16",
+        pitch: 0.8,
+        body: [10.06, 10.26],
+        span: [11.56, 11.96],
+        width: [0.25, 0.4],
+        foot: [0.4, 0.6],
+        lengths: &[(44, 18.41), (54, 22.2)],
+        off: 0.1,
+        standard: "MS-024",
+        metal: &[],
+    },
 ];
 
 pub(crate) fn all() -> Vec<(String, String)> {
@@ -452,8 +522,16 @@ impl Family {
         metal: Option<[f64; 2]>,
     ) -> Vec<(String, String)> {
         // Names have one digit after the point and are rounded up, but for SO-14.
-        let told = if first == "SO" { long } else { (long * 10.0 - 1e-6).ceil() / 10.0 };
-        let size_of = format!("_{}x{told}mm_P{}mm", self.across, self.pitch);
+        let told = if ["SO", "TSOP-II"].contains(&first) {
+            long
+        } else {
+            (long * 10.0 - 1e-6).ceil() / 10.0
+        };
+        // The one of memories is named the other way round.
+        let size_of = match (first, leads) {
+            ("TSOP-II", 54) => format!("_{told}x{}mm_P{}mm", self.across, self.pitch),
+            _ => format!("_{}x{told}mm_P{}mm", self.across, self.pitch),
+        };
         let name = match metal {
             Some([x, y]) => format!("{first}-{leads}{}-1EP{size_of}_EP{x}x{y}mm", self.more),
             None => format!("{first}-{leads}{}{size_of}", self.more),
