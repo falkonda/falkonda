@@ -75,7 +75,7 @@ const STEPS: &[(&str, &str)] = &[
     ("table", "table {s}"),
     ("buy", "parts buy {s}"),
     ("layers", "layers {s}"),
-    ("repair", "repair {b} -o {o}/repaired.kicad_pcb"),
+    ("repair", "repair {b} --seconds 60 -o {o}/repaired.kicad_pcb"),
 ];
 
 pub struct Design {

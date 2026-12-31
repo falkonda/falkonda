@@ -8,7 +8,7 @@ before, 22 from KiCad 6 and 7, 46 newer. 70 have a schematic that belongs to the
 
 ## How to do it again
 - `ecad-compare --fetch LIST FOLDER` gets them (3.5 GB).
-- `ecad-compare --whole [--only STEP,STEP] [--at-once N] [--limit SECONDS] LIST FOLDER OUT` runs 49 commands on each and looks
+- `ecad-compare --whole [--only STEP,STEP] [--at-once N] [--limit SECONDS] LIST FOLDER OUT` runs 49 commands (repairs for a minute at most) on each and looks
   for crashes, steps that never end and files that change. What ended badly is told at once; `OUT/results.tsv` has all.
 - `ecad-compare --touch LIST FOLDER` moves one part of each board and changes one value on each page. Nothing else in the
   file may change, and taking it back has to give the same bytes.
