@@ -163,7 +163,7 @@ pub fn plan(board: &Board, wish: &Wish) -> Plan {
     let mut whole = Cow::Borrowed(board);
     if now > 0 {
         // If they can't be taken away, they are looked at as they are.
-        _ = whole.to_mut().edit(LABEL, |e| clear(e));
+        _ = whole.to_mut().edit(LABEL, clear);
     }
     let board = &*whole;
     let places = Places::new(board);

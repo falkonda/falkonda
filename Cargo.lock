@@ -1334,6 +1334,7 @@ dependencies = [
  "ecad-antenna",
  "ecad-arrange",
  "ecad-autoroute",
+ "ecad-backdrill",
  "ecad-balance",
  "ecad-bench",
  "ecad-blocks",
@@ -1472,6 +1473,21 @@ dependencies = [
  "ecad-stackup",
  "rayon",
  "serde_json",
+]
+
+[[package]]
+name = "ecad-backdrill"
+version = "0.2.0"
+dependencies = [
+ "ecad-advice",
+ "ecad-board",
+ "ecad-channel",
+ "ecad-connect",
+ "ecad-geom",
+ "ecad-intent",
+ "ecad-rules",
+ "ecad-shape",
+ "rayon",
 ]
 
 [[package]]
@@ -1625,6 +1641,7 @@ dependencies = [
  "ecad-antenna",
  "ecad-arrange",
  "ecad-autoroute",
+ "ecad-backdrill",
  "ecad-balance",
  "ecad-bench",
  "ecad-blocks",

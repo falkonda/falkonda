@@ -79,10 +79,10 @@ pub(crate) fn away(board: &Board, pictures: &Pictures) -> Vec<Bits> {
     }
     // Holes without copper have no layer of their own.
     for (f, p) in board.footprints.iter().flat_map(|f| f.pads.iter().map(move |p| (f, p))) {
-        if p.kind == PadKind::Mechanical {
-            if let Some((line, wide)) = hole(Item::Pad(f, p)) {
-                everywhere.draw(&Curves { max_error: ERROR, fit: Fit::Outside }.track(line.a, line.b, wide + 2 * FAST));
-            }
+        if p.kind == PadKind::Mechanical
+            && let Some((line, wide)) = hole(Item::Pad(f, p))
+        {
+            everywhere.draw(&Curves { max_error: ERROR, fit: Fit::Outside }.track(line.a, line.b, wide + 2 * FAST));
         }
     }
 
