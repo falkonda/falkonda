@@ -178,6 +178,10 @@ fn check() -> Result<(), String> {
     let (commit, tree) = note.split_once(' ').ok_or(format!("{NOTE} wants a commit and its tree"))?;
     let is = git(&["rev-parse", "HEAD:cad"])?;
     if is != tree { return Err(format!("cad/ is no exact copy of falkonda-cad {commit} any more. Make the change there and take it with `cargo xtask cad`.")); }
+    // `[patch]` counts only in the root of a build. What is missing there comes from the net, without our repairs.
+    let lock = std::fs::read_to_string(root().join("Cargo.lock")).map_err(|e| e.to_string())?;
+    let bare: Vec<&str> = lock.split("[[package]]").filter(|p| p.contains("/OCCT-Rust?")).filter_map(|p| p.split('"').nth(1)).collect();
+    if !bare.is_empty() { return Err(format!("The kernel comes without our repairs in {}. Copy the lines of [patch] from cad/Cargo.toml to Cargo.toml.", bare.join(", "))); }
     println!("cad/ is an exact copy of falkonda-cad {commit}, without {}", LEFT_OUT.join(", "));
     Ok(())
 }

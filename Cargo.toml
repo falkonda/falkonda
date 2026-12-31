@@ -4,7 +4,7 @@ members = ["crates/*"]
 exclude = ["cad"]
 
 [workspace.package]
-version = "0.6.0"
+version = "0.7.0"
 edition = "2024"
 license = "GPL-3.0-or-later"
 publish = false
@@ -32,6 +32,7 @@ occt-mesh = { path = "cad/.kernel/crates/occt-mesh" }
 occt-offset = { path = "cad/.kernel/crates/occt-offset" }
 occt-parallel = { path = "cad/.kernel/crates/occt-parallel" }
 occt-prim = { path = "cad/.kernel/crates/occt-prim" }
+occt-sewing = { path = "cad/.kernel/crates/occt-sewing" }
 occt-topo = { path = "cad/.kernel/crates/occt-topo" }
 
 [profile.release]
