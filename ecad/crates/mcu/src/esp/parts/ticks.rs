@@ -1,6 +1,6 @@
 //! The clocks that programs count with: the system timer at 16 MHz, and one general timer in each group.
 
-use super::{HZ, Parts, QUARTZ, base, due, source};
+use super::{HZ, Parts, base, due, source};
 
 /// Ticks of the system timer, which counts at 16 MHz.
 const STEP: u64 = HZ / 16_000_000;
@@ -176,10 +176,10 @@ impl Parts {
     /// Ticks of a step of the general timer.
     fn general_step(&self, group: usize) -> u64 {
         let clock = base::CLOCKS + 0x40 + group as u32 * 0x0C;
-        let one = match self.bits(clock, 20, 2) {
-            1 => HZ / 80_000_000,
-            2 => (HZ as f64 / super::FAST) as u64,
-            _ => QUARTZ,
+        let from = self.bits(clock, 20, 2);
+        let one = match from {
+            1 => (HZ as f64 / self.speeds().usual) as u64,
+            _ => self.odd_step(from),
         };
         let by = match self.bits(self.at(group), 13, 16) {
             0 => 65536,

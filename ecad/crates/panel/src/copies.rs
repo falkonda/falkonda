@@ -1,15 +1,13 @@
 //! Makes the sheet as a board. Each copy gets nets and part names of its own, such as `2-GND` and `2-R7`, so that
 //! tests and lists can tell the copies apart. What is printed beside a part stays as it was.
 
-use crate::piece::Piece;
 use crate::plan::{HOLE, Plan};
-use crate::{Cut, mm};
+use crate::{Cut, Design, mm};
 use ecad_board::{BLANK, Board, Layer};
 use ecad_edit::values::quoted;
 use ecad_edit::{EditError, id, is_group, new_id, renew_ids};
-use ecad_geom::{MM, Nm, Pt, pt};
+use ecad_geom::{Angle, MM, Nm, Pt, pt};
 use ecad_sexpr::{Doc, Kind, NodeId, Style};
-use serde_json::{Value, json};
 use std::collections::{HashMap, HashSet};
 use std::fmt::Write;
 
@@ -102,6 +100,13 @@ fn empty(board: &Board) -> Board {
     bare.doc = doc;
     let text = bare.excerpt(&[]);
     let mut sheet = Board::parse(text).expect("a board without its items can be read");
+    // Letters may come from a file in the board.
+    for name in ["embedded_fonts", "embedded_files"] {
+        if let Some(own) = board.doc.find(board.doc.root(), name) {
+            let own = sheet.doc.import(&board.doc, own);
+            sheet.doc.append(sheet.doc.root(), own);
+        }
+    }
     sheet.path = board.path.clone();
     sheet.project = board.project.clone();
     sheet.beside = board.beside.clone();
@@ -117,6 +122,15 @@ fn frame(plan: &Plan) -> Board {
         let _ = write!(
             text,
             r#"(gr_poly (pts {}) (stroke (width 0.1) (type solid)) (fill none) (layer "Edge.Cuts") (uuid "{}"))"#,
+            points.join(" "),
+            new_id()
+        );
+    }
+    for ring in plan.lines.iter().filter(|r| r.len() > 2) {
+        let points: Vec<String> = ring.iter().map(|p| format!("(xy {})", xy(*p))).collect();
+        let _ = write!(
+            text,
+            r#"(gr_poly (pts {}) (stroke (width 0.15) (type solid)) (fill none) (layer "F.SilkS") (uuid "{}"))"#,
             points.join(" "),
             new_id()
         );
@@ -194,14 +208,25 @@ fn frame(plan: &Plan) -> Board {
     Board::parse(format!("{blank}{text})")).expect("the frame of a panel is a board")
 }
 
-pub(crate) fn lay(board: &Board, _: &Piece, plan: &Plan) -> Result<Board, EditError> {
-    let mut sheet = empty(board);
+/// The board whose layers and settings the sheet takes: the one with the most copper layers.
+pub(crate) fn base(designs: &[Design]) -> usize {
+    let copper = |d: &Design| d.board.layers.iter().filter(|l| l.layer.is_copper()).count();
+    let most = designs.iter().map(copper).max();
+    designs.iter().position(|d| Some(copper(d)) == most).unwrap_or(0)
+}
+
+pub(crate) fn lay(designs: &[Design], base: usize, plan: &Plan) -> Result<Board, EditError> {
+    let mut sheet = empty(designs[base].board);
     let frame = frame(plan);
     sheet.edit("Panel", |e| {
-        for (i, by) in plan.shifts.iter().enumerate() {
-            let copy = numbered(board, i + 1)?;
+        for (i, c) in plan.copies.iter().enumerate() {
+            let design = &designs[c.design];
+            let copy = numbered(design.board, i + 1)?;
             let nodes = e.paste(&copy)?.nodes;
-            e.translate(&nodes, *by)?;
+            if c.is_turned {
+                e.rotate(&nodes, Pt::default(), Angle(90.0))?;
+            }
+            e.translate(&nodes, c.by)?;
             let doc = &e.board().doc;
             if e.board().version < GROUPS || nodes.is_empty() {
                 continue;
@@ -214,7 +239,8 @@ pub(crate) fn lay(board: &Board, _: &Piece, plan: &Plan) -> Result<Board, EditEr
             }
             let free = nodes.iter().filter_map(|&n| id(doc, n)).filter(|i| !inside.contains(i));
             let members: Vec<String> = free.map(|i| format!("\"{i}\"")).collect();
-            let group = format!(r#"(group "Board {}" (uuid "{}") (members {}))"#, i + 1, new_id(), members.join(" "));
+            let name = if designs.len() == 1 { format!("Board {}", i + 1) } else { format!("Board {}: {}", i + 1, design.name) };
+            let group = format!(r#"(group {} (uuid "{}") (members {}))"#, quoted(&name), new_id(), members.join(" "));
             e.add(&group)?;
         }
         e.paste(&frame).map(|_| ())
@@ -239,33 +265,4 @@ pub fn for_the_mill(board: &Board) -> Option<Board> {
     let mut milled = board.clone();
     milled.edit("Grooves", |e| nodes.iter().try_for_each(|&n| e.set_layer(n, Layer::EDGE))).ok()?;
     Some(milled)
-}
-
-/// The settings that belong beside a sheet, made from those of the board: what holds for a net holds for the same
-/// net on each copy.
-pub fn settings(of_board: &str, copies: usize) -> Option<String> {
-    let mut all: Value = serde_json::from_str(of_board).ok()?;
-    let each = |name: &str| -> Vec<String> {
-        let one = |n: usize| match name.strip_prefix('^') {
-            Some(rest) => format!("^{n}-{rest}"),
-            None => format!("{n}-{name}"),
-        };
-        (1..=copies).map(one).collect()
-    };
-    let nets = all.get_mut("net_settings")?;
-    if let Some(patterns) = nets.get("netclass_patterns").and_then(Value::as_array) {
-        let more = patterns.iter().filter_map(|p| Some((p.get("netclass")?, p.get("pattern")?.as_str()?)));
-        let more = more.flat_map(|(class, p)| each(p).into_iter().map(move |p| json!({ "netclass": class, "pattern": p })));
-        nets["netclass_patterns"] = more.collect();
-    }
-    if let Some(given) = nets.get("netclass_assignments").and_then(Value::as_object) {
-        let more = given.iter().flat_map(|(net, c)| each(net).into_iter().map(move |n| (n, c.clone())));
-        nets["netclass_assignments"] = Value::Object(more.collect());
-    }
-    for class in nets.get_mut("classes").and_then(Value::as_array_mut).into_iter().flatten() {
-        if let Some(own) = class.get("nets").and_then(Value::as_array) {
-            class["nets"] = own.iter().filter_map(Value::as_str).flat_map(&each).map(Value::from).collect();
-        }
-    }
-    serde_json::to_string_pretty(&all).ok()
 }

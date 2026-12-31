@@ -76,11 +76,15 @@ mod scripts;
 mod shapes;
 mod sheets;
 mod signal;
+mod backdrill;
+mod balance;
+mod probes;
 mod sketch;
 mod space;
 #[cfg(target_os = "linux")]
 mod start;
 mod broken;
+mod swap;
 mod switch_on;
 mod tiny;
 mod tracks;

@@ -111,7 +111,7 @@ fn watched(choice: Choice, wake: &Wake) -> Compute {
 #[derive(Clone, PartialEq, Debug)]
 pub enum Request {
     ChooseFile,
-    /// Wants another board for a product, as `Event::File`. Starts in this folder.
+    /// Wants another board for a product or a panel, as `Event::File`. Starts in this folder.
     ChooseBoard(Option<PathBuf>),
     /// Wants a name and a place for a new project, as `Event::Create`.
     NameProject,
@@ -328,6 +328,10 @@ commands! {
     Drawings "Drawings for the board house, assembly and the case" "",
     Product "Several boards in one product" "",
     Pins "Choose better pins for the processor" "",
+    SwapGates "Swap gates and pins that do the same" "",
+    Probes "Places for test probes" "",
+    Balance "Copper spread evenly" "",
+    Backdrill "Holes drilled back for fast signals" "",
     NextLoose "Go to the next open connection" "J",
     Loose "Hide or show open connections" "K",
     Panels "Hide or show panels" "H",
@@ -402,8 +406,8 @@ impl Command {
             ) || matches!(self, Units | Colors | Preferences | About | Newer | Earlier | Differs | Panels | Loose | Follow | Start)
                 || matches!(self, ZoomToSelection | Closer | Further | OnFront | OnBack | Returns)
                 || matches!(self, What | AddParts | Bring | MakePart | Guide | Script | Aide | Check)
-                || matches!(self, Route | Compare | Arrange | Look | Signal | Print | ForCase | Turning | Many | Drawings | Product | Pins | Simulate)
-                || matches!(self, Live | FirstOn | Broken | Remarks | Review | Analyzer | Signals | Plots);
+                || matches!(self, Route | Compare | Arrange | Look | Signal | Print | ForCase | Turning | Many | Drawings | Product | Pins | SwapGates | Probes | Simulate)
+                || matches!(self, Balance | Backdrill | Live | FirstOn | Broken | Remarks | Review | Analyzer | Signals | Plots);
         !looks
     }
 
@@ -589,6 +593,10 @@ pub struct App {
     /// Where to go on a board once it is open.
     pub(crate) wanted_places: Option<(PathBuf, Vec<ecad_product::Place>)>,
     pub(crate) pins: Option<crate::pins::Pins>,
+    pub(crate) swaps: Option<crate::swap::Swaps>,
+    pub(crate) probes: Option<crate::probes::Probes>,
+    pub(crate) balance: Option<crate::balance::Balance>,
+    pub(crate) backdrill: Option<crate::backdrill::Backdrill>,
     pub(crate) printing: Option<Printing>,
     /// The board as a STEP file or a PDF, while it is written.
     pub(crate) case_file: Option<crate::case_file::Saving>,
@@ -782,6 +790,10 @@ impl App {
             joined: None,
             wanted_places: None,
             pins: None,
+            swaps: None,
+            probes: None,
+            balance: None,
+            backdrill: None,
             printing: None,
             case_file: None,
             lining: None,
@@ -1414,6 +1426,10 @@ impl App {
             Command::Drawings => self.open_sheets(),
             Command::Product => self.open_product(),
             Command::Pins => self.open_pins(),
+            Command::SwapGates => self.open_swaps(),
+            Command::Probes => self.open_probes(),
+            Command::Balance => self.open_balance(),
+            Command::Backdrill => self.open_backdrill(),
             Command::Print => self.print(),
             Command::ForCase => self.save_whole(crate::case_file::As::Step),
             Command::Turning => self.save_whole(crate::case_file::As::Pdf),
@@ -1805,7 +1821,7 @@ impl App {
             Event::FileOver(over) => self.file_over = over,
             Event::File(path) => {
                 self.file_over = false;
-                if self.take_table(&path) || self.take_other(&path) || self.take_shop_list(&path) {
+                if self.take_panel_board(&path) || self.take_table(&path) || self.take_other(&path) || self.take_shop_list(&path) {
                     return;
                 }
                 if self.take_board(&path) {
@@ -1871,6 +1887,10 @@ impl App {
             || self.many.is_some()
             || self.joined.is_some()
             || self.pins.is_some()
+            || self.swaps.is_some()
+            || self.probes.is_some()
+            || self.balance.is_some()
+            || self.backdrill.is_some()
             || self.printing.is_some()
             || self.arrival.is_some()
             || self.bringing.is_some()
@@ -1980,6 +2000,10 @@ impl App {
             || self.many.is_some()
             || self.joined.is_some()
             || self.pins.is_some()
+            || self.swaps.is_some()
+            || self.probes.is_some()
+            || self.balance.is_some()
+            || self.backdrill.is_some()
             || self.printing.is_some();
         let is_window = self.prefs_open
             || self.about_open
@@ -2029,6 +2053,10 @@ impl App {
             || self.many.is_some()
             || self.joined.is_some()
             || self.pins.is_some()
+            || self.swaps.is_some()
+            || self.probes.is_some()
+            || self.balance.is_some()
+            || self.backdrill.is_some()
             || self.printing.is_some();
         let clipboard = matches!(key, Key::Letter('c' | 'v' | 'x'));
         if (self.packs.is_some() || self.buying.is_some() || self.desk.is_some() || self.pad_desk.is_some() || self.sheets.is_some()) && self.takes_text() && mods.command && clipboard {

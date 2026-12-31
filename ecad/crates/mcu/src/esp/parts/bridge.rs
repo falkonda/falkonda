@@ -55,7 +55,8 @@ fn pair_at(p: usize) -> u32 {
 impl Parts {
     fn bridge_clock(&self) -> f64 {
         let clock = self.get(base::CLOCKS + 0xA0);
-        let hz = [160e6, 160e6, 40e6, super::FAST][(clock >> 20 & 3) as usize];
+        let s = self.speeds();
+        let hz = [s.bridge, s.bridge, s.quartz, s.own][(clock >> 20 & 3) as usize];
         super::HZ as f64 / hz * f64::from((clock >> 12 & 0xFF) + 1)
     }
 

@@ -11,6 +11,7 @@ use crate::picture::Hole;
 use ecad_board::{Board, Layer, NetId, Unconnected};
 use ecad_geom::{MM, Nm, Pt};
 use ecad_roles::{NetKind, PadRef};
+use ecad_shape::Machining;
 use ecad_signal::Place;
 use ecad_signal::hole::AtLayer;
 use std::collections::HashMap;
@@ -347,8 +348,13 @@ impl Advisor {
         };
         for v in board.vias.iter().filter(|v| nets.contains(&v.net)) {
             if let Some(hole) = self.picture.via(v) {
-                let ends = [hole.first, hole.last];
-                let on = (hole.first..=hole.last).map(|l| {
+                // What was drilled away from outside is no longer there.
+                let machining = Machining::of(board, [v.node]);
+                let is_gone = |l: &usize| machining.width(v.node, self.picture.layers[*l]) > 0;
+                let first = (hole.first..hole.last).find(|l| !is_gone(l)).unwrap_or(hole.first);
+                let last = (first..=hole.last).rev().find(|l| !is_gone(l)).unwrap_or(hole.last);
+                let ends = [first, last];
+                let on = (first..=last).map(|l| {
                     let ring = v.size_on(self.picture.layers[l]);
                     self.at_layer(v.net, v.position, l, v.drill, ring, &v.unconnected, ends.contains(&l))
                 });

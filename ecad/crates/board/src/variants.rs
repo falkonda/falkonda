@@ -192,7 +192,7 @@ impl Edit<'_> {
         if variant.is_empty() {
             return Err(EditError::Unsupported(footprint, "a variant needs a name"));
         }
-        self.raise_for_variants()?;
+        self.raise()?;
         let has_simulation = self.can_hold("exclude_from_sim");
         let doc = &mut self.board.doc;
         let named = |doc: &Doc, v: NodeId| is_same(&text(doc, v, "name"), variant);
@@ -268,7 +268,7 @@ impl Edit<'_> {
     pub fn list_variants(&mut self, all: &[Variant]) -> Result<(), EditError> {
         let root = self.board.doc.root();
         if !all.is_empty() {
-            self.raise_for_variants()?;
+            self.raise()?;
         }
         let doc = &mut self.board.doc;
         let old = doc.find(root, "variants");
@@ -296,15 +296,15 @@ impl Edit<'_> {
         Ok(())
     }
 
-    /// Makes the file one that can hold variants.
-    fn raise_for_variants(&mut self) -> Result<(), EditError> {
+    /// Makes the file one of KiCad 10, which can hold variants and holes that are drilled back.
+    pub fn raise(&mut self) -> Result<(), EditError> {
         let from = self.board.version;
         let root = self.board.doc.root();
         if from >= VARIANTS {
             return Ok(());
         }
         if from < OLDEST_TO_RAISE {
-            let why = "variants need a file of KiCad 8 or newer: save it there once";
+            let why = "this needs a file of KiCad 8 or newer: save it there once";
             return Err(EditError::Unsupported(root, why));
         }
         let doc = &self.board.doc;
