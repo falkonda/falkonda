@@ -4,6 +4,7 @@ use crate::changes::SheetChange;
 use crate::pen::{Pen, around};
 use crate::plate::{self, Facts, View, lines};
 use crate::sheet::{GAP, HAIR, LETTER, P2, PAPERS, Scale, Sheet, Sort, THICK, THIN, paper_of, room};
+use crate::table::{LINE, wrapped};
 use ecad_board::{Board, Footprint, Layer, PadKind};
 use ecad_geom::{Pt, Rect, Vec2};
 use ecad_scene::Stand;
@@ -169,7 +170,7 @@ pub fn draw(facts: &Facts, side: Layer, page: [usize; 2], change: &SheetChange) 
     let is_back = side == Layer::B_CU;
     let all = Side::new(facts, side);
     let real = plate::size(all.bounds);
-    let foot = 10.0;
+    let foot = 14.0;
     let scale_on = |paper: P2| {
         let [w, h] = room(paper).size();
         Scale::fitting(real, [w - GAP, h - foot], 20.0)
@@ -190,10 +191,11 @@ pub fn draw(facts: &Facts, side: Layer, page: [usize; 2], change: &SheetChange) 
     let v = View::new(all.bounds, scale, change.own("view").at.unwrap_or(at), is_back);
     let mut says = Vec::new();
     s.piece("view", if is_back { "Parts on the back" } else { "Parts on the front" }, Sort::View, at, Some(v), |s, _| says = all.draw(s, facts, &v));
-    let from = [place.min[0], place.max[1] - 4.4 * (says.len().saturating_sub(1)) as f64];
+    let says: Vec<String> = says.iter().flat_map(|t| wrapped(t, place.size()[0])).collect();
+    let from = [place.min[0], place.max[1] - LINE * (says.len().saturating_sub(1)) as f64];
     s.piece("notes", "Notes", Sort::Note, from, None, |s, at| {
         for (i, line) in says.iter().enumerate() {
-            s.canvas.text(line, [at[0], at[1] + 4.4 * i as f64], Stand::left(LETTER));
+            s.canvas.text(line, [at[0], at[1] + LINE * i as f64], Stand::left(LETTER));
         }
     });
     s

@@ -66,28 +66,30 @@ impl Table {
     }
 }
 
+/// Text broken between its words where the room ends.
+pub fn wrapped(text: &str, width: f64) -> Vec<String> {
+    let mut lines = vec![String::new()];
+    for word in text.split(' ') {
+        let last = lines.last_mut().expect("there is one");
+        let longer = if last.is_empty() { word.to_owned() } else { format!("{last} {word}") };
+        if last.is_empty() || Pen::width(&longer, LETTER) <= width {
+            *last = longer;
+        } else {
+            lines.push(word.to_owned());
+        }
+    }
+    lines
+}
+
 /// Numbered lines, broken where the room ends.
 pub struct Notes(pub Vec<String>);
 
-const LINE: f64 = 4.4;
+pub const LINE: f64 = 4.4;
 const NUMBER: f64 = 6.0;
 
 impl Notes {
     fn lines(&self, width: f64) -> Vec<Vec<String>> {
-        let one = |note: &String| {
-            let mut lines = vec![String::new()];
-            for word in note.split(' ') {
-                let last = lines.last_mut().expect("there is one");
-                let longer = if last.is_empty() { word.to_owned() } else { format!("{last} {word}") };
-                if last.is_empty() || Pen::width(&longer, LETTER) <= width - NUMBER {
-                    *last = longer;
-                } else {
-                    lines.push(word.to_owned());
-                }
-            }
-            lines
-        };
-        self.0.iter().map(one).collect()
+        self.0.iter().map(|note| wrapped(note, width - NUMBER)).collect()
     }
 
     pub fn height(&self, width: f64) -> f64 {

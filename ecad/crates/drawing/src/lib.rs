@@ -21,7 +21,7 @@ mod size;
 mod table;
 mod views;
 
-pub use added::{from_corner, measured, table_size, usual_scale};
+pub use added::{around_part, from_corner, measured, table_size, usual_scale};
 pub use anchor::Anchor;
 pub use changes::{Added, Changes, ENDING, How, Own, SheetChange, Thing};
 pub use plate::{Facts, View};

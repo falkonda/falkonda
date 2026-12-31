@@ -58,6 +58,7 @@ struct Options<'a> {
     letters: Option<f64>,
     scale: Option<Scale>,
     area: Option<[f64; 4]>,
+    around: Option<&'a str>,
     by: Option<P2>,
     paper: Option<&'a str>,
 }
@@ -97,8 +98,13 @@ fn read<'a>(words: &[&'a str]) -> Result<(Vec<&'a str>, Options<'a>), String> {
                 o.scale = Some(Scale::parse(given).ok_or(format!("{given} is no scale: write 2:1 or 1:5"))?);
             }
             "--area" => {
-                let ([a, b], [c, d]) = (pair(value()?)?, pair(value()?)?);
-                o.area = Some([a.min(c), b.min(d), a.max(c), b.max(d)]);
+                let first = value()?;
+                if let Ok([a, b]) = pair(first) {
+                    let [c, d] = pair(value()?)?;
+                    o.area = Some([a.min(c), b.min(d), a.max(c), b.max(d)]);
+                } else {
+                    o.around = Some(first);
+                }
             }
             "--by" => o.by = Some(pair(value()?)?),
             "--paper" => o.paper = Some(value()?),
@@ -196,7 +202,8 @@ fn one(facts: &Facts, changes: &mut Changes, on: &Drawing, words: &[&str], o: &O
         }
         ["add", "view", of, at @ ..] => {
             let shows = Shows::parse(facts.board, of).ok_or(format!("a view can show board, front, back, side, \"right side\" or a layer, not {of}"))?;
-            let area = o.area.filter(|_| shows.is_flat());
+            let of_part = |name| ecad_drawing::around_part(facts, name).ok_or(format!("there is no part {name} on the board"));
+            let area = o.area.or(o.around.map(of_part).transpose()?).filter(|_| shows.is_flat());
             let scale = o.scale.unwrap_or_else(|| ecad_drawing::usual_scale(facts, shows, area, on.size));
             let size = match area {
                 Some([a, b, c, d]) => [c - a, d - b],

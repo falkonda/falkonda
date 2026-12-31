@@ -3,10 +3,11 @@
 use crate::anchor::Anchor;
 use crate::changes::{Added, How, Thing};
 use crate::facts::{self, of};
+use crate::parts::Side;
 use crate::plate::{self, Facts, View};
 use crate::sheet::{Area, HAIR, LARGE, LETTER, P2, Piece, Scale, Sheet, Sort, room};
 use crate::size::{self, Measured, Says};
-use crate::table::{Table, words};
+use crate::table::{LINE, wrapped, Table, words};
 use crate::views::{self, Shows};
 use ecad_geom::{Rect, pt};
 use ecad_scene::Stand;
@@ -61,6 +62,18 @@ pub fn usual_scale(facts: &Facts, shows: Shows, area: Option<[f64; 4]>, paper: P
     Scale::fitting(plate::size(shown(facts, shows, area)), [w * part, h * part], if area.is_some() { 20.0 } else { 5.0 })
 }
 
+/// The part of the board for a detail of a part, with a little room around it: left, top, right, bottom.
+pub fn around_part(facts: &Facts, name: &str) -> Option<[f64; 4]> {
+    use ecad_board::Layer;
+    let all = &facts.board.footprints;
+    let body = [Layer::F_CU, Layer::B_CU].into_iter().find_map(|side| {
+        let on = Side::new(facts, side);
+        on.bodies().find(|(i, _)| all[*i].reference().eq_ignore_ascii_case(name)).map(|b| b.1)
+    })?;
+    let r = body.grown(2_000_000);
+    Some([r.min.x, r.min.y, r.max.x, r.max.y].map(|v| f64::from(v) / 1e6))
+}
+
 fn view(s: &mut Sheet, facts: &Facts, a: &Added, views: &mut u8) {
     let Thing::View { of, scale, title, area, marked } = &a.what else { return };
     let Some(shows) = Shows::parse(facts.board, of) else {
@@ -89,8 +102,9 @@ fn view(s: &mut Sheet, facts: &Facts, a: &Added, views: &mut u8) {
         let foot = s.canvas.used.map_or(window.max[1], |u| u.max[1].max(window.max[1]));
         s.canvas.text(&format!("{name} ({})", scale.text()), [a.at[0], foot + 5.0], Stand::middle(LARGE));
         if !shows.is_flat() {
-            for (i, line) in says.iter().enumerate() {
-                s.canvas.text(line, [a.at[0], foot + 10.0 + 4.4 * i as f64], Stand::middle(LETTER));
+            let width = window.size()[0].max(80.0);
+            for (i, line) in says.iter().flat_map(|t| wrapped(t, width)).enumerate() {
+                s.canvas.text(&line, [a.at[0], foot + 10.0 + LINE * i as f64], Stand::middle(LETTER));
             }
         }
         None
@@ -132,16 +146,25 @@ pub fn tables(facts: &Facts, of: &str) -> Result<Vec<Table>, String> {
         other => {
             let name = other.strip_prefix("pins ").ok_or(format!("there is no table {other}: say layers, holes, screws, parts or pins J1"))?;
             let f = board.footprints.iter().find(|f| f.reference().eq_ignore_ascii_case(name)).ok_or(format!("there is no part {name} on the board"))?;
+            let doc = &board.doc;
+            let does = |p: &ecad_board::Pad| {
+                let node = doc.find(p.node, "pinfunction")?;
+                doc.arg(node, 0).map(|a| ecad_fab::unescape(&doc.text(a))).filter(|t| !t.is_empty())
+            };
+            let is_named = f.pads.iter().any(|p| does(p).is_some());
             let mut rows: Vec<Vec<String>> = Vec::new();
             for p in f.pads.iter().filter(|p| !p.number.is_empty()) {
                 let net = board.nets.get(p.net.0 as usize).map_or("", String::as_str);
-                let row = vec![p.number.clone(), if net.is_empty() { "not joined".to_owned() } else { ecad_fab::unescape(net) }];
+                let mut row = vec![p.number.clone(), if net.is_empty() { "not joined".to_owned() } else { ecad_fab::unescape(net) }];
+                if is_named {
+                    row.insert(1, does(p).unwrap_or_default());
+                }
                 if !rows.contains(&row) {
                     rows.push(row);
                 }
             }
             rows.sort_by(|a, b| ecad_fab::by_number(&a[0], &b[0]));
-            vec![Table { title: format!("Pins of {}", f.reference()), head: words(&["Pin", "Net"]), rows }]
+            vec![Table { title: format!("Pins of {}", f.reference()), head: words(if is_named { &["Pin", "Name", "Net"] } else { &["Pin", "Net"] }), rows }]
         }
     };
     if out.is_empty() { Err(format!("this board has nothing for a table of {of}")) } else { Ok(out) }
