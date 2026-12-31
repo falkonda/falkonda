@@ -138,6 +138,7 @@ commands! {
     Around "Application circuit" "Shift A" Draw Around Page Symbols "What a chip needs around it: its capacitors and resistors, with their wires",
     Power "Place power symbol" "P" Draw Power Page Pages "Ground, 3V3 and other supplies",
     Feed "Power connector" "" Draw Plug Page Symbols "For each supply that nothing feeds yet",
+    Supplies "Power supply designer" "" Draw Coil Page Pages "Say what goes in and what comes out, and choose among finished supplies",
     Text "Text" "T" Draw Text Page Pages "A title, or what somebody has to know",
     Arrange "Auto-place parts" "Shift M" Draw Arrange Any SomeParts "Finds the best place for each one, or for the selected ones. Lays no tracks",
     Whole "Auto-place and autoroute" "Shift F8" Draw Whole Any Pages "Places the parts, lays the tracks and checks the board, all in one go",

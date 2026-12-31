@@ -74,7 +74,7 @@ mod lists {
     use crate::tools::Command::*;
 
     pub const SCHEMATIC: &[Does] = &[
-        Run(Part), Run(Around), Run(Power), Run(Feed), Run(Number), Run(Tidy), Run(Blocks), Run(MakePart), Run(DrawSymbol), Run(DrawFootprint),
+        Run(Part), Run(Around), Run(Power), Run(Feed), Run(Supplies), Run(Number), Run(Tidy), Run(Blocks), Run(MakePart), Run(DrawSymbol), Run(DrawFootprint),
         Run(AddParts), Run(Packs), Run(Team), Run(NewerParts), Run(Give), Run(Wire), Run(Label), Run(Unused), Run(Signal),
     ];
     pub const PLACE: &[Does] = &[

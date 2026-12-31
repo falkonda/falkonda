@@ -439,7 +439,12 @@ const WORDS: &[(Command, &[Origin], &[&str])] = &[
     (
         Command::Blocks,
         &[],
-        &["Design block", "Hierarchical sheet", "USB-C", "Power supply", "Snippet"],
+        &["Design block", "Hierarchical sheet", "USB-C", "Snippet"],
+    ),
+    (
+        Command::Supplies,
+        &[],
+        &["DC-DC converter", "Voltage regulator", "Buck", "Boost", "LDO", "Step down", "Step up", "Power Designer", "Inductor calculator", "Make 5 V", "Make 3.3 V"],
     ),
     (Command::Variants, &[KiCad], &["Design variants", "Do not populate", "DNP"]),
     (Command::Variants, &[Altium], &["Project variants", "Not fitted"]),

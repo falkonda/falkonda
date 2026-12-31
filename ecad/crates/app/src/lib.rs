@@ -88,6 +88,7 @@ pub mod facts;
 mod fanout;
 mod rows;
 mod stroke;
+mod supplies;
 mod filling;
 pub mod film;
 pub mod fit_case;

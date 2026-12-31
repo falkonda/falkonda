@@ -400,3 +400,49 @@ fn hottest<'a>(copper: &'a Copper, amps: &[f64]) -> Option<Thin<'a>> {
     });
     groups.max_by(|a, b| a.warming.total_cmp(&b.warming)).filter(|t| t.warming > HOT)
 }
+
+/// What the tracks of a supply do to its current at the worst.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub struct Carried {
+    pub net: NetId,
+    /// At most, as its regulator or fuse says.
+    pub amps: f64,
+    pub volts: Option<f64>,
+    /// How much warmer than the board the hottest tracks get, in degrees. 0 if none gets warmer than [`HOT`].
+    pub warmer: f64,
+    /// What is lost on the way to the part that gets least, in volts.
+    pub lost: f64,
+}
+
+impl Carried {
+    pub fn is_too_warm(&self) -> bool {
+        self.warmer > HOT
+    }
+
+    pub fn loses_too_much(&self) -> bool {
+        self.volts.is_some_and(|v| self.lost > v * LOSS)
+    }
+}
+
+impl Advisor {
+    /// All supplies whose current is known, also the good ones. `board` is the one that this was made for.
+    pub fn carried(&self, board: &Board) -> Vec<Carried> {
+        let of = |net: NetId| {
+            let it = self.intent.net(net);
+            let most = it.feeds.iter().map(|f| f.amps).fold(0.0, f64::max);
+            if most == 0.0 {
+                return None;
+            }
+            let mut copper = self.copper(board, net)?;
+            let mut out: Option<Carried> = None;
+            for feed in &it.feeds {
+                let Some(load) = self.load(&mut copper, net, feed, false) else { continue };
+                let warmer = hottest(&copper, &load.amps).map_or(0.0, |h| h.warming);
+                let old = out.map_or((0.0, 0.0), |o| (o.warmer, o.lost));
+                out = Some(Carried { net, amps: most, volts: it.volts, warmer: old.0.max(warmer), lost: old.1.max(load.loss.0) });
+            }
+            out
+        };
+        (0..self.intent.nets.len() as u32).map(NetId).filter_map(of).collect()
+    }
+}
