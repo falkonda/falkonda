@@ -108,6 +108,7 @@ pub fn draw(drawing: &Node, footprint: FootprintNames) -> Option<Drawn> {
             .collect(),
         // Sheets have a frame of their own or none.
         frame: framed.then(|| frame(FrameLook { border: false, title: false, margin: 0 })),
+        grid: None,
     };
     schematic.number_power();
     name_uses(&mut schematic, &offsets);

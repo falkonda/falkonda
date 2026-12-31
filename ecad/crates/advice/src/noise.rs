@@ -67,7 +67,7 @@ struct Noise {
 
 impl Advisor {
     /// Tips about all weak signals.
-    pub(crate) fn weak_signals(&self) -> Vec<Tip> {
+    pub fn weak_signals(&self) -> Vec<Tip> {
         let loud = self.loud();
         let quiet = (0..self.names.len() as u32).map(NetId).filter(|&n| self.is_weak(n));
         quiet.filter_map(|n| self.disturbed(n, &self.picture.tracks[n.0 as usize], loud)).collect()

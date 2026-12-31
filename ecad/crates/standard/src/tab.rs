@@ -1,5 +1,5 @@
 //! Power parts with leads through the board and a tab for the screw: TO-220, the same all in plastic
-//! (TO-220F), TO-247 and TO-126. Upright, or lying with the tab down or up. TO-251 and TO-262 are upright only.
+//! (TO-220F), TO-247, TO-264, TO-218 and TO-126. Upright, or lying with the tab down or up. TO-251 and TO-262 are upright only.
 
 use crate::draw::{Page, ROOM, mm};
 use std::fmt::Write;
@@ -35,9 +35,11 @@ const WAYS: &[&str] = &["Vertical", "Horizontal_TabDown", "Horizontal_TabUp"];
 /// Vishay TO-220AB (92506) and TO-220AC (95221), JEDEC; Alpha & Omega TO-220F (PO-00059) and TO-247
 /// (PO-00146) with Nexperia SOT429-2. The sheets don't say in words whether they measure to the
 /// middle or to the face of a lead, so the body reaches as far as either would let it.
+/// TO-247 with 4 leads: Alpha & Omega PO-00341, in the case of that with 3. TO-264: Littelfuse, whose leads
+/// are wide for up to 2.59 mm. TO-218: Vishay, upright only, as its sheet does not say how high the body is.
 /// TO-126: Diodes TO126 and NXP SOT32, leads up to 0.88 by 0.60 mm, 1.07 mm from corner to corner, too much for
 /// KiCad's holes of 1.0 mm. TO-251 and TO-262: MCC.
-const CASES: [Case; 6] = [
+const CASES: [Case; 9] = [
     Case {
         name: "TO-220",
         pitch: 2.54,
@@ -85,6 +87,54 @@ const CASES: [Case; 6] = [
         metal: 1.34,
         leads: &[2, 3],
         ways: WAYS,
+    },
+    Case {
+        name: "TO-247",
+        pitch: 5.08,
+        lead: [1.27, 0.67],
+        hole: 1.7,
+        pad: [2.04, 4.5],
+        wide: 16.07,
+        high: 21.1,
+        reach: [2.85, 2.9],
+        tab: None,
+        bend: 4.5,
+        screw: [19.86, 3.6],
+        metal: 1.34,
+        leads: &[4],
+        ways: WAYS,
+    },
+    Case {
+        name: "TO-264",
+        pitch: 5.45,
+        lead: [1.42, 0.83],
+        hole: 1.8,
+        pad: [2.7, 4.5],
+        wide: 19.96,
+        high: 26.16,
+        reach: [2.89, 2.59],
+        tab: None,
+        bend: 5.2,
+        screw: [25.07, 3.3],
+        metal: 2.05,
+        leads: &[2, 3],
+        ways: WAYS,
+    },
+    Case {
+        name: "TO-218",
+        pitch: 5.5,
+        lead: [1.24, 0.65],
+        hole: 1.6,
+        pad: [2.5, 3.5],
+        wide: 15.43,
+        high: 0.0,
+        reach: [3.17, 1.76],
+        tab: None,
+        bend: 0.0,
+        screw: [0.0, 0.0],
+        metal: 1.35,
+        leads: &[2, 3],
+        ways: UP,
     },
     Case {
         name: "TO-126",
@@ -162,6 +212,8 @@ impl Case {
         let middle = self.pitch;
         let at: Vec<f64> = match leads {
             2 => vec![0.0, 2.0 * self.pitch],
+            // The first stands apart from the others.
+            4 => [0.0, 1.0, 1.5, 2.0].map(|n| n * self.pitch).into(),
             _ => vec![0.0, self.pitch, 2.0 * self.pitch],
         };
         let half = self.wide / 2.0;

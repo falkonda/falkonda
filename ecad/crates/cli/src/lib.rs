@@ -27,6 +27,7 @@ mod erc;
 mod edge;
 mod eye;
 mod noise;
+mod quality;
 mod pairs;
 mod returns;
 mod vna;
@@ -122,8 +123,9 @@ ecad: tools for KiCad boards and schematics
       --no-program              without the first program (main.py, for MicroPython)
   ecad info PATH...             what is on a board, or what we cannot read on many
   ecad import FILE [FOLDER]     make a project of a design from another program: Altium, Eagle,
-                                Allegro, OrCAD, PADS, DipTrace, or EasyEDA (.epro, .epro2, or
-                                the .json files that EasyEDA Standard exports, or a zip of them)
+                                Allegro, OrCAD, PADS, DipTrace, CADSTAR (.cpa, .csa), or EasyEDA
+                                (.epro, .epro2, or the .json files that EasyEDA Standard exports,
+                                or a zip of them)
   ecad import OLD [FOLDER]      a folder or a zip: all designs in it and below become projects, and
                                 its libraries become your own, for every project
       --no-parts                only the designs
@@ -324,7 +326,7 @@ ecad: tools for KiCad boards and schematics
   ecad parts find WORDS...      look for a part in all libraries, also those inside the program
       --footprints  --project FOLDER
   ecad parts add FILE...        add parts from zips of part sites, and libraries of KiCad, Altium,
-                                Eagle and EasyEDA
+                                Eagle, EasyEDA, PADS, DipTrace and CADSTAR
       --replace                 instead of parts with the same name
       --to FOLDER               and not to the library of your own
   ecad parts read SHEET.pdf...  make parts from data sheets alone: symbol, footprint, 3D body
@@ -456,6 +458,9 @@ ecad: tools for KiCad boards and schematics
   ecad noise BOARD [NET=MHZ...] which signals and regulators a test house would hear, with which cable, against
                                 FCC and CE limits, and what makes them quieter. An estimate, never a pass
       --all                     each of them, not only the ten loudest
+  ecad quality BOARD [OTHER...] how good the tracks are for currents and signals: supplies, ways back, pairs, lengths,
+                                lines that belong together, capacitors. Several boards stand side by side
+      --all                     every fault, not only the first three of each kind
   ecad returns BOARD [NET...]   where the current of a signal comes back in the copper below: the gaps it has to go
                                 around, what makes them, whether that does harm, and what to do about it
       --all                     every fast signal, not only those where it does harm
@@ -947,6 +952,7 @@ pub fn run() -> ExitCode {
         ["eye", board, options @ ..] => eye::run(board, options),
         ["impedance", board, options @ ..] => impedance::run(board, options),
         ["noise", board, options @ ..] => noise::run(board, options),
+        ["quality", words @ ..] => quality::run(words),
         ["returns", board, nets @ ..] => returns::run(board, nets),
         ["pairs", board, options @ ..] => pairs::run(board, options),
         ["vna", board, options @ ..] => vna::run(board, options),
