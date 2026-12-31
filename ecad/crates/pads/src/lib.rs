@@ -3,6 +3,7 @@
 pub mod binary;
 pub mod board;
 pub mod design;
+pub mod library;
 pub mod logic;
 pub mod text;
 mod tree;

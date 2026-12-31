@@ -184,6 +184,8 @@ pub struct GatePin {
 pub struct Type {
     pub name: String,
     pub family: String,
+    /// The letters that its parts begin with, if the file says so.
+    pub prefix: String,
     pub role: Role,
     pub gates: Vec<Gate>,
     /// Pins that are not drawn, with their nets.

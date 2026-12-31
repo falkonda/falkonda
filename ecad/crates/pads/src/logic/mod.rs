@@ -3,9 +3,10 @@
 pub mod binary;
 mod convert;
 pub mod design;
+pub(crate) mod library;
 mod mend;
 mod nets;
-mod symbol;
+pub(crate) mod symbol;
 pub mod text;
 
 pub use convert::convert;

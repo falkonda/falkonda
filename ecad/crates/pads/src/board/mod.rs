@@ -74,6 +74,14 @@ pub fn convert(design: &Design) -> Converted {
     Converted { board: c.board, rules, models: c.models, report: c.report }
 }
 
+/// Only the parts of a design, without what makes it a board.
+pub fn convert_parts(design: &Design) -> Converted {
+    let mut c = Converter::new(design);
+    c.parts();
+    c.board.layers = c.layers.defs(design, &mut c.report);
+    Converted { board: c.board, rules: Rules::default(), models: c.models, report: c.report }
+}
+
 impl<'a> Converter<'a> {
     fn new(design: &'a Design) -> Converter<'a> {
         let mut report = Report::default();

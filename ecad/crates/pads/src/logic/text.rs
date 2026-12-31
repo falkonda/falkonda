@@ -191,6 +191,17 @@ impl Reader {
         self.lines.get(self.at).map(|l| l.trim()).filter(|l| section(l).is_none())
     }
 
+    /// Words such as `A1 A2 A3`, over several lines, until there are so many.
+    pub(super) fn words(&mut self, count: usize) -> Vec<String> {
+        let mut out = Vec::new();
+        while out.len() < count
+            && let Some(line) = self.next()
+        {
+            out.extend(line.split_whitespace().map(str::to_owned));
+        }
+        out
+    }
+
     pub(super) fn next(&mut self) -> Option<String> {
         let line = self.peek()?.to_owned();
         self.at += 1;
@@ -715,7 +726,7 @@ fn spot(n: &[i32]) -> Spot {
 }
 
 /// The signs of nets have types with these names in every design.
-pub(super) fn usual_role(name: &str) -> Role {
+pub(crate) fn usual_role(name: &str) -> Role {
     match name {
         "$OSR_SYMS" => Role::Link,
         "$GND_SYMS" => Role::Ground,

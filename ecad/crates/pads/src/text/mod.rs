@@ -1,6 +1,7 @@
 //! Reads the text files that PADS Layout exports (`.asc`), also those other programs write.
 
 pub(crate) mod lines;
+pub(crate) mod library;
 mod misc;
 mod parts;
 mod routes;
@@ -27,6 +28,8 @@ struct Reader {
     fonts: bool,
     /// How many groups of pieces there were.
     tags: u32,
+    /// The file is a library, whose lines have other columns in places.
+    library: bool,
     nets: HashMap<String, usize>,
 }
 
@@ -73,6 +76,7 @@ pub fn read(data: &[u8]) -> Option<Design> {
         styles,
         fonts: number >= 9.0,
         tags: 0,
+        library: false,
         nets: HashMap::new(),
     };
     while let Some(line) = r.lines.any() {

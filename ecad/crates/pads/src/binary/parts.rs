@@ -13,6 +13,25 @@ const DECALS: std::ops::Range<usize> = 14..45;
 /// In the marks of a hole that is longer than wide.
 const SLOT: i32 = 8;
 
+/// The shape of a pad by its number.
+pub fn form(code: u8, [long, second]: [i32; 2], corner: f64, angle: f64) -> Option<Form> {
+    let (long, offset) = (length(long), length(second));
+    Some(match code {
+        0 | 1 => Form::Finger { round: code == 0, angle, length: long, offset, corner },
+        2 => Form::Round,
+        3 => Form::Square { corner },
+        6 | 7 => Form::Thermal {
+            round: code == 6,
+            angle,
+            outer: long,
+            spoke: length(second & 0x00ff_ffff),
+            spokes: (second >> 24) as u32 & 0xff,
+        },
+        8 => Form::Anti { round: true },
+        _ => return None,
+    })
+}
+
 impl Reader<'_> {
     /// The pads on each layer, and the hole.
     fn stack(&mut self, i: usize) -> Option<Stack> {
@@ -63,25 +82,11 @@ impl Reader<'_> {
         Copper { layer: i32::from(packed[0] as i8), size: length(r.int(0)), form }
     }
 
-    fn form(&mut self, code: u8, [long, second]: [i32; 2], corner: f64, angle: f64) -> Form {
-        let (long, offset) = (length(long), length(second));
-        match code {
-            0 | 1 => Form::Finger { round: code == 0, angle, length: long, offset, corner },
-            2 => Form::Round,
-            3 => Form::Square { corner },
-            6 | 7 => Form::Thermal {
-                round: code == 6,
-                angle,
-                outer: long,
-                spoke: length(second & 0x00ff_ffff),
-                spokes: (second >> 24) as u32 & 0xff,
-            },
-            8 => Form::Anti { round: true },
-            other => {
-                self.skip(&format!("pads of the shape {other}"));
-                Form::Odd
-            }
-        }
+    fn form(&mut self, code: u8, words: [i32; 2], corner: f64, angle: f64) -> Form {
+        form(code, words, corner, angle).unwrap_or_else(|| {
+            self.skip(&format!("pads of the shape {code}"));
+            Form::Odd
+        })
     }
 
     /// The stacks of a footprint, by the pin they are for.

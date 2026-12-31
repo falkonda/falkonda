@@ -8,6 +8,7 @@
 mod drawings;
 mod file;
 mod layers;
+pub mod library;
 mod parts;
 mod pours;
 mod rules;

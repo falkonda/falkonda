@@ -16,6 +16,29 @@ pub fn target(word: i32) -> (usize, usize) {
     ((word >> 24) as usize, (word & 0x00ff_ffff) as usize)
 }
 
+/// What a piece of a drawing is, whether it is a circle, and whether its line is closed.
+pub fn piece_kind(code: u8) -> Option<(PieceKind, bool, bool)> {
+    Some(match code {
+        0 => (PieceKind::Line, false, false),
+        1 => (PieceKind::Line, false, true),
+        2 => (PieceKind::Line, true, true),
+        3 => (PieceKind::Copper, false, false),
+        4 => (PieceKind::Copper, false, true),
+        5 => (PieceKind::CopperHole, false, true),
+        6 => (PieceKind::CopperHole, true, true),
+        7 => (PieceKind::Copper, true, true),
+        8 => (PieceKind::BoardHole, false, true),
+        9 => (PieceKind::BoardHole, true, true),
+        10 => (PieceKind::Keepout, false, true),
+        11 => (PieceKind::Keepout, true, true),
+        12 | 13 => (PieceKind::Arrow, false, false),
+        14 | 15 => (PieceKind::ArrowHead, false, false),
+        16 | 17 => (PieceKind::Extension, false, false),
+        18 => (PieceKind::Base, false, false),
+        _ => return None,
+    })
+}
+
 impl Reader<'_> {
     pub fn drawings(&mut self) {
         let all = self.file.all(list::DRAWINGS);
@@ -71,26 +94,11 @@ impl Reader<'_> {
         for p in self.file.some(list::PIECES, r.index(19), r.index(23)) {
             let count = p.index(1).unwrap_or_default();
             let (code, layer) = (p.byte(8), i32::from(p.byte(9) as i8));
-            let (kind, circle, closed) = match code {
-                0 => (PieceKind::Line, false, false),
-                1 => (PieceKind::Line, false, true),
-                2 => (PieceKind::Line, true, true),
-                3 => (PieceKind::Copper, false, false),
-                4 => (PieceKind::Copper, false, true),
-                5 => (PieceKind::CopperHole, false, true),
-                6 => (PieceKind::CopperHole, true, true),
-                7 => (PieceKind::Copper, true, true),
-                8 => (PieceKind::BoardHole, false, true),
-                9 => (PieceKind::BoardHole, true, true),
-                10 => (PieceKind::Keepout, false, true),
-                11 => (PieceKind::Keepout, true, true),
-                12 | 13 => (PieceKind::Arrow, false, false),
-                14 | 15 => (PieceKind::ArrowHead, false, false),
-                16 | 17 => (PieceKind::Extension, false, false),
-                18 => (PieceKind::Base, false, false),
+            let (kind, circle, closed) = match piece_kind(code) {
+                Some(known) => known,
                 // Nothing is in it.
-                _ if count == 0 => continue,
-                _ => {
+                None if count == 0 => continue,
+                None => {
                     *self.design.skipped.entry(format!("lines of the kind {code}")).or_default() += 1;
                     corner = corner.saturating_add(count);
                     continue;
@@ -103,15 +111,7 @@ impl Reader<'_> {
             let width = length(p.int(0));
             let mut limits = Limits::default();
             if kind == PieceKind::Keepout {
-                let has = |bit: i32| p.int(3) & bit != 0;
-                limits = Limits {
-                    parts: has(1),
-                    height: None,
-                    tracks: has(2),
-                    copper: has(2) || has(4),
-                    vias: has(8),
-                    tests: has(16),
-                };
+                limits = Limits::of_bits(p.int(3));
             }
             let pin = p.index(3).filter(|_| kind != PieceKind::Keepout);
             out.push(Piece { kind, shape, width, style: p.int(4), layer, limits, pin, tag: 0 });

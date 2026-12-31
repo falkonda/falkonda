@@ -83,6 +83,20 @@ impl Limits {
         }
     }
 
+    /// As numbers say it: 1 is for parts, 2 for tracks and copper, 4 for poured copper, 8 for vias
+    /// and 16 for test points.
+    pub fn of_bits(bits: i32) -> Limits {
+        let has = |bit: i32| bits & bit != 0;
+        Limits {
+            parts: has(1),
+            height: None,
+            tracks: has(2),
+            copper: has(2) || has(4),
+            vias: has(8),
+            tests: has(16),
+        }
+    }
+
     pub fn all() -> Limits {
         Limits { tracks: true, copper: true, vias: true, ..Limits::default() }
     }
