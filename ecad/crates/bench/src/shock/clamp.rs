@@ -42,7 +42,7 @@ const SMALL: [(&str, Bend); 4] =
     [("USBLC6", (7.0, 1.2)), ("TPD", (9.0, 0.65)), ("PRTR5V", (7.5, 1.0)), ("PUSB3", (6.0, 0.5))];
 const USUAL: Bend = (8.0, 0.8);
 /// Backwards.
-const BACK: Bend = (1.3, 0.55);
+pub(crate) const BACK: Bend = (1.3, 0.55);
 
 #[derive(Clone, Debug)]
 pub(crate) enum Bears {
@@ -96,6 +96,11 @@ pub(crate) fn protection(view: &View, part: u32) -> (Bend, Bend) {
     let word = names.split([' ', '_']).next().unwrap_or("");
     let is_even = has(&["BIDIRECTIONAL", "BIDIR"]) || word.ends_with("CA") || word.starts_with("PESD") && (word.contains("BA") || word.contains("BL"));
     (up, if is_even { up } else { BACK })
+}
+
+/// A usual protection for a line of so many volts.
+pub(crate) fn usual_for(volts: f64) -> Bend {
+    if volts <= 5.3 { USUAL } else { scaled(volts) }
 }
 
 /// For another voltage than the usual 5 V.
@@ -206,7 +211,7 @@ impl Bears {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::shock::circuit::solve;
+    use crate::shock::circuit::{Piece, joined, solve, write};
     use crate::shock::gun;
 
     #[test]
@@ -224,6 +229,34 @@ mod tests {
             assert_eq!(made_for(name), Some(volts), "{name}");
         }
         assert_eq!(made_for("TPD4E05U06DQA"), None);
+    }
+
+    /// The example of Texas Instruments for choosing a protection (SLAA530): 8 kV, a diode that holds 9.5 V
+    /// against 1 Ω, 2.2 nF beside it, 16 Ω in the line, and a pin of 2.6 V and 1.15 Ω that bears 1.47 A for
+    /// 100 ns. They come to 26.5 V at the diode, and find that the pin bears it.
+    #[test]
+    fn agrees_with_the_example_of_texas_instruments() {
+        let pin = (2.6, 1.15);
+        let bears = Bears::Current { up: pin, to: "0".to_owned(), supply: 0.0, down: pin, amps: 1.47, is_told: true };
+        let gets = |ohms: f64| {
+            let pieces = [
+                joined(Piece::Clamp { up: (9.5, 1.0), down: (9.5, 1.0) }, "t", "0"),
+                joined(Piece::Capacitor(2.2e-9, crate::capacitor::Make::Steady, 0.05, 5e-10), "t", "0"),
+                joined(Piece::Resistor(ohms), "t", "c"),
+                joined(Piece::Clamp { up: pin, down: pin }, "c", "0"),
+            ];
+            let mut text = "* SEED\n".to_owned();
+            write(&pieces, &mut text);
+            gun::write("t", 8000.0, &mut text);
+            let run = solve(&text, 300e-9, &["t", "c", "0"], &[]).unwrap();
+            let top = run.volts[0].iter().copied().fold(0.0, f64::max);
+            (top, bears.gets(&run, &run.volts[1], &run.volts[2]))
+        };
+        let (top, own) = gets(16.0);
+        println!("{top:.1} V at the diode, {own:?}");
+        assert!((top / 26.5 - 1.0).abs() < 0.15, "{top}");
+        assert!(own.share < 1.0, "{own:?}");
+        assert!(gets(1.0).1.share > 1.0);
     }
 
     /// Two chips that were measured without any protection: a gun at their pin destroyed them at 5.5 kV and at

@@ -6,7 +6,7 @@
 //! with what they bear ([`super::clamp`]). A cure is only told after it was tried in the same circuit.
 
 use super::circuit::{Joined, Piece, joined, solve, write};
-use super::clamp::{Bears, Gets, protection};
+use super::clamp::{BACK, Bears, Gets, protection, usual_for};
 use super::gun;
 use super::zone::{Ground, Zone, apart, is_case, node};
 use crate::view::View;
@@ -24,12 +24,10 @@ const LEAST: f64 = 0.25;
 pub const USUAL: f64 = 4.0;
 /// From this voltage on it is mains or the like, and other rules hold.
 const HIGH: f64 = 60.0;
-/// So many pins of a plug are looked at.
-const PINS: usize = 24;
+/// So many pins of a plug are looked at, at the edge and inside.
+const PINS: [usize; 2] = [120, 40];
 /// The way from the plug to a protection right beside it, and from there to ground, in henries.
 const BESIDE: f64 = 1e-9;
-/// A usual protection diode for lines of 5 V.
-const NEW: (f64, f64) = (8.0, 0.8);
 /// Resistors that are tried in the line to a chip.
 const IN_LINE: [f64; 5] = [10.0, 22.0, 47.0, 100.0, 330.0];
 /// A protection that is moved has to help so much for being too far away.
@@ -224,10 +222,10 @@ impl Zone {
         out
     }
 
-    /// With a protection more.
-    fn guarded(&self) -> Zone {
+    /// With a protection more, for a line of so many volts.
+    fn guarded(&self, volts: f64) -> Zone {
         let mut out = self.clone();
-        out.pieces.push(joined(Piece::Clamp { up: NEW, down: (1.3, 0.55) }, "near", "0"));
+        out.pieces.push(joined(Piece::Clamp { up: usual_for(volts), down: BACK }, "near", "0"));
         out.pieces.push(joined(Piece::Coil(BESIDE, 1e-3), &self.start, "near"));
         out
     }
@@ -345,7 +343,7 @@ impl Ground<'_, '_> {
             let own = zone.guards.iter().find(|g| guards.first().is_some_and(|n| n.part == g.part) && g.net == net);
             let base = match own {
                 Some(g) => (zone.moved(g.piece), Some(g.part), false),
-                None => (zone.guarded(), None, true),
+                None => (zone.guarded(self.volts(net).abs()), None, true),
             };
             let better = try_out(&base.0)?;
             fails = Some(match own {
@@ -388,8 +386,9 @@ impl<'a> Bench<'a> {
         let view = &ground.view;
         let (mut entries, mut left_out) = (Vec::new(), Vec::new());
         for part in 0..view.roles.parts.len() as u32 {
-            let Some(reach) = reach(view, part).filter(|_| !view.is_absent(part) || view.is_entry(part)) else { continue };
+            let Some(reach) = reach(view, part).filter(|_| !crate::is_module(view, part)).filter(|_| !view.is_absent(part) || view.is_entry(part)) else { continue };
             let nets = view.by_net(part, |r| !is_case(view, view.net(r)));
+            let most = PINS[usize::from(reach == Reach::Inside)];
             for (i, pads) in nets.iter().enumerate() {
                 let (pad, net) = (pads[0], view.net(pads[0]));
                 if view.on(net).iter().all(|r| r.part == part) {
@@ -397,8 +396,8 @@ impl<'a> Bench<'a> {
                 }
                 if ground.volts(net).abs() > HIGH {
                     left_out.push((pad, "has a high voltage, for which other tests hold".to_owned()));
-                } else if i >= PINS {
-                    left_out.push((pad, format!("only the first {PINS} pins of a plug are looked at")));
+                } else if i >= most {
+                    left_out.push((pad, format!("only the first {most} pins of a plug inside of a device are looked at")));
                 } else {
                     entries.push((pad, reach));
                 }
@@ -430,6 +429,11 @@ impl<'a> Bench<'a> {
         // The formula starts a little earlier than the switch of the gun is closed.
         let standard = run.times.iter().map(|t| sign * kilovolts * gun::standard(t - gun::STARTS)).collect();
         Ok(Flash { gun: run.amps[0].clone(), standard, entry: run.volts[0].clone(), chip, amps: amps.unwrap_or_default(), times: run.times })
+    }
+
+    /// Several sparks over time, at the same time. None where one can't be worked out.
+    pub fn flashes(&self, rest: &State, sparks: &[&Spark], kilovolts: f64) -> Vec<Option<Flash>> {
+        sparks.par_iter().map(|s| self.flash(rest, s, kilovolts).ok()).collect()
     }
 
     /// The circuit of a spark as text that any SPICE simulator reads.

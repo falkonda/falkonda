@@ -3,7 +3,7 @@
 //! `shot BOARD WIDTH HEIGHT SCALE STEP...` where a step is one of
 //! `at X Y`, `press`, `release`, `click`, `middle`, `wheel N`, `key NAME`, `do COMMAND`, `type TEXT`, `new FOLDER/NAME`, `drop FILE`,
 //! `ctrl`, `shift`, `alt`, `up`, `wait SECONDS`, `sleep SECONDS` for work in the background, `models` until all 3D models
-//! are read, `router` until the router is done, `whole` until the whole board is made, `power` until the simulation is, `layouts` until those to choose from are known, `layout N` to take one, `live` until the board runs, `save FILE`, `time`, and `took` for the step before
+//! are read, `router` until the router is done, `whole` until the whole board is made, `power` until the simulation is, `shocks` until the sparks are, `layouts` until those to choose from are known, `layout N` to take one, `live` until the board runs, `save FILE`, `time`, and `took` for the step before
 //! it. `button NAME` clicks one by its name. `ai TOOL JSON` calls a tool as an AI program does, through the real
 //! command `ecad serve` in `ECAD_COMMAND`, and `heard` waits for the answer. `strip X Y WIDTH HEIGHT N SECONDS` takes N pictures of a place while something moves, and `sheet FILE` saves
 //! all strips below each other. Places are in points.
@@ -195,6 +195,14 @@ fn main() -> Outcome<()> {
             "power" => {
                 run.settle(0.1);
                 while run.app.power.is_busy() {
+                    std::thread::sleep(std::time::Duration::from_millis(5));
+                    run.settle(0.02);
+                }
+                run.settle(0.2);
+            }
+            "shocks" => {
+                run.settle(0.1);
+                while run.app.shocks.is_busy() {
                     std::thread::sleep(std::time::Duration::from_millis(5));
                     run.settle(0.02);
                 }

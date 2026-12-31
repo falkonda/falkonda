@@ -89,6 +89,12 @@ pub(crate) fn is_case(view: &View, net: NetId) -> bool {
         || ["SHIELD", "CHASSIS", "EARTH", "SHLD"].iter().any(|w| name.contains(w))
 }
 
+/// Whether a part that looks like a chip is one. Tubes don't mind sparks.
+fn is_chip(view: &View, part: u32) -> bool {
+    let lib = view.footprint(part).lib_id.to_uppercase();
+    !has(&view.about(part), &RESISTORS) && !view.is_plug(part) && !["VALVE", "TUBE"].iter().any(|w| lib.starts_with(w))
+}
+
 pub(crate) fn node(net: NetId, part: u32) -> String {
     format!("n{}p{part}", net.0)
 }
@@ -298,7 +304,11 @@ impl<'b, 'a> Ground<'b, 'a> {
                         }
                     }
                     Kind::Transistor => self.transistor(net, other, own, &mut at, &mut pieces, &mut zone),
-                    Kind::Chip | Kind::Regulator if !has(&view.about(other), &RESISTORS) && !view.is_plug(other) => {
+                    // A module with a processor hangs on plugs of its own.
+                    Kind::Connector if other != part && crate::is_module(view, other) => {
+                        self.pin(net, other, own, &mut at, &mut pieces, &mut zone);
+                    }
+                    Kind::Chip | Kind::Regulator if is_chip(view, other) => {
                         self.pin(net, other, own, &mut at, &mut pieces, &mut zone);
                     }
                     _ => {}

@@ -53,6 +53,7 @@ pub(super) fn film(does: Does) -> Option<(f32, &'static str, Draw)> {
         Command::Live => (4.6, "Press its buttons and see what happens.", live),
         Command::Simulate => (3.6, "The brighter, the hotter.", heat),
         Command::FirstOn => (4.4, "Measure where it says. If it is wrong, it names the part.", first_on),
+        Command::Shocks => (4.8, "A spark breaks the chip, unless a diode at the plug leads it away.", shocks),
         Command::Plots => (3.8, "Click a wire to see its voltage.", plots),
         Command::Analyzer => (3.8, "How well an antenna takes its frequency.", analyzer),
         Command::Make => (3.8, "One file for each layer, all in one folder.", make),
@@ -741,6 +742,36 @@ fn first_on(s: &mut Stage) {
     }
     let found = s.since(2.4, 0.5);
     s.dot(PLACES[0].0, 11.0, theme::ERROR.fade(0.55 * found));
+}
+
+fn shocks(s: &mut Stage) {
+    // Twice the same spark: once into the chip, once past it through a diode to ground.
+    board(s, [[14.0, 8.0], [128.0, 88.0]]);
+    s.line(&[[26.0, 50.0], [95.0, 50.0]], 2.0, front());
+    s.field([8.0, 38.0], [26.0, 62.0], 2.0, theme::CONTROL);
+    chip(s, [107.0, 50.0]);
+    let is_saved = s.t > 2.3;
+    let start = if is_saved { 2.9 } else { 0.5 };
+    if is_saved {
+        let there = s.since(2.3, 0.4);
+        s.line(&[[40.0, 50.0], [40.0, 80.0]], 2.0, front().fade(there));
+        s.dot([40.0, 62.0], 6.0, good().fade(there));
+    }
+    let near = 1.0 - s.since(start + 0.9, 0.4);
+    let flash = s.since(start, 0.15) * near;
+    let bolt = Color::hex(0xF5C542).fade(flash);
+    s.line(&[[4.0, 8.0], [15.0, 18.0], [9.0, 24.0], [18.0, 38.0]], 2.4, bolt);
+    let runs = s.since(start + 0.15, 0.5);
+    let end = if is_saved { 40.0 } else { 92.0 };
+    s.line(&[[26.0, 50.0], [26.0 + (end - 26.0) * runs, 50.0]], 3.4, bolt);
+    if is_saved {
+        s.line(&[[40.0, 50.0], [40.0, 50.0 + 30.0 * s.since(start + 0.4, 0.3)]], 3.4, bolt);
+        s.words([107.0, 78.0], "bears it", 9.0, theme::QUIET.fade(s.since(start + 0.9, 0.3)));
+    } else {
+        let gone = s.since(start + 0.6, 0.3);
+        s.dot([107.0, 50.0], 17.0, theme::ERROR.fade(0.6 * gone));
+        s.words([107.0, 78.0], "15 A", 11.0, theme::ERROR.fade(gone));
+    }
 }
 
 fn plots(s: &mut Stage) {

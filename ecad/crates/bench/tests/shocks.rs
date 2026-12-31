@@ -194,8 +194,10 @@ fn a_diode_catches_it_only_the_right_way_round() {
         let k = &kicks.all[0];
         println!("{k:?}");
         assert!(k.fault.is_none() && k.peak.unwrap() < 14.5 && k.by.len() == 1);
-        // The current goes on for about as long as the coil has henries for each ohm, a bit less for the diode.
-        assert!((4e-3..9e-3).contains(&k.goes_on), "{}", k.goes_on);
+        // By the formula for a coil with its resistance and a diode of 0.8 V, until a fifth is left.
+        let (ohms, less) = (k.volts / k.amps, 0.8 / (k.volts / k.amps));
+        let wanted = k.henries / ohms * ((k.amps + less) / (0.2 * k.amps + less)).ln();
+        assert!((k.goes_on / wanted - 1.0).abs() < 0.03, "{} instead of {wanted}", k.goes_on);
     });
     with(&relay(&[diode("/COIL", "+12V")]), |bench, rest, _| {
         assert_eq!(bench.kicks(rest).all[0].fault, Some(KickFault::Backwards));

@@ -177,6 +177,9 @@ ecad live X.kicad_pcb press SW1 wait 0.5           # runs the board: buttons, kn
 ecad live X.kicad_pcb --watch OUT --table out.csv wait 3
 ```
 
+Before the board is ordered, `ecad shocks X.kicad_pcb` tells which plugs and buttons need a diode against sparks from hands, and which
+relay or motor has none for its kick. It is no replacement for a test in a laboratory: say so.
+
 When the real board is there, `ecad first X.kicad_pcb` says step by step where to measure and what it should be, and
 `ecad first X.kicad_pcb +5V=5.02 +3V3=1.1` what is probably broken. It is a simulation, no proof: never call a board safe because of it.
 

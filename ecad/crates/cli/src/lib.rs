@@ -70,6 +70,7 @@ mod impedance;
 mod live;
 mod shift;
 mod signals;
+mod shocks;
 mod simulate;
 pub mod skill;
 mod step;
@@ -152,11 +153,19 @@ ecad: tools for KiCad boards and schematics
       --table FILE.csv          save how all supplies come up when the board is plugged in, and what
                                 happens to them when all chips take their most at once
       --all  --netlist          list every part and its model; write the netlist for SPICE
+      --netlist --over-time     that of the board when it is plugged in
   ecad first BOARD              the first switch-on of the real board: what to look at, where to measure, what
                                 it should be, and what is probably broken if it is not
       +5V=5.02 +3V3=1.1         what your meter showed: names the likely causes, and where to measure next
       --supply VIN=12           a voltage that you know better
-      --netlist --over-time     that of the board when it is plugged in
+  ecad shocks BOARD             sparks from hands and cables at every plug and button, and the kick of relays, motors and
+                                other coils that are switched off: what breaks, which protection is missing, too weak
+                                or too far away, and the smallest thing that helps. No test in a laboratory
+      --kv 8                    how strong the sparks are; 4 kV is what devices for homes and offices must bear
+      --at J1  --at J1.2        only this plug, button, relay or motor, or one pin, with who gets how much of it
+      --table FILE.csv          voltages and currents over time, with --at; --netlist writes it for SPICE
+      --supply VIN=12           a voltage that you know better
+      --all                     also what bears it, and every plug inside of the device in full
   ecad live BOARD STEP...       run the board as if it lay on the table: which lights shine, what swings
       press SW1  release SW1    a button; on SW2 and off SW2 for a switch
       set RV1=0.3               a knob, from 0 to 1
@@ -673,6 +682,7 @@ pub fn run() -> ExitCode {
         ["new", path] => new::run(path),
         ["netlist", schematic] => netlist::run(schematic),
         ["first", board, options @ ..] => first::run(board, options),
+        ["shocks", board, options @ ..] => shocks::run(board, options),
         ["simulate", board, options @ ..] if board.ends_with(".kicad_pcb") => bench::run(board, options),
         ["simulate", file, options @ ..] if simulate::is_netlist(file) => {
             simulate::run_netlist(file, options)

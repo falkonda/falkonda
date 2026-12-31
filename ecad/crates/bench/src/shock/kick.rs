@@ -514,6 +514,11 @@ impl Bench<'_> {
         self.case_of(rest, kick).map(|case| case.run()).transpose()
     }
 
+    /// All kicks over time, at the same time, in the order of `all`.
+    pub fn jumps(&self, rest: &State, kicks: &Kicks) -> Vec<Option<Jump>> {
+        kicks.all.par_iter().map(|k| self.jump(rest, k).ok().flatten()).collect()
+    }
+
     /// Its circuit as text that any SPICE simulator reads.
     pub fn kick_as_spice(&self, rest: &State, kick: &Kick) -> Option<String> {
         let case = self.case_of(rest, kick)?;
