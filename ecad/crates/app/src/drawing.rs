@@ -4,8 +4,8 @@
 use crate::app::{App, Command};
 use crate::camera::Point;
 use crate::document::Document;
-use crate::icons::Icon;
 use crate::input::{Cursor, Key};
+use crate::jobs::Does;
 use crate::joins::Rewired;
 use crate::line::Line;
 use crate::matcher::How;
@@ -21,6 +21,7 @@ use crate::routing::{Laying, Ways};
 use crate::sketch::Sketch;
 use crate::spots::{self, On, Spot, Wish, way, way_past};
 use crate::theme;
+use crate::tools::Group;
 use crate::trial::{Attempt, Trial};
 use crate::ui::{Area, Side, id, text};
 use ecad_board::Layer;
@@ -906,7 +907,7 @@ impl App {
             Command::Turn => Step::Turn(1),
             Command::TurnBack => Step::Turn(-1),
             Command::Swap => Step::Flip,
-            Command::Flip => Step::Over,
+            Command::Flip | Command::MirrorDown => Step::Over,
             _ => return false,
         };
         if self.is_laying() {
@@ -1243,42 +1244,19 @@ impl App {
         }
         self.dock(area);
         let used = self.drawing.as_ref().filter(|_| !self.is_dragging_copper()).map(|d| d.tool);
-        let tools = [
-            (Icon::Part, Tool::Part, Command::Part),
-            (Icon::Power, Tool::Power, Command::Power),
-            (Icon::Wire, Tool::Wire, Command::Wire),
-            (Icon::Bus, Tool::Bus, Command::Bus),
-            (Icon::Label, Tool::Label, Command::Label),
-            (Icon::Unused, Tool::Unused, Command::Unused),
-            (Icon::Text, Tool::Text, Command::Text),
-        ];
-        let for_boards = [
-            (Icon::Track, Tool::Track, Command::Track),
-            (Icon::Stroke, Tool::Stroke, Command::Stroke),
-            (Icon::Lengths, Tool::Lengths, Command::Lengths),
-            (Icon::Fanout, Tool::Fanout, Command::Fanout),
-            (Icon::Rows, Tool::Rows, Command::Rows),
-            (Icon::Outline, Tool::Outline, Command::Outline),
-            (Icon::Zone, Tool::Zone, Command::Zone),
-            (Icon::KeepOut, Tool::KeepOut, Command::KeepOut),
-            (Icon::Line, Tool::Line, Command::Line),
-            (Icon::Arc, Tool::Arc, Command::Arc),
-            (Icon::Rectangle, Tool::Rectangle, Command::Rectangle),
-            (Icon::Circle, Tool::Circle, Command::Circle),
-            (Icon::Polygon, Tool::Polygon, Command::Polygon),
-            (Icon::Text, Tool::BoardText, Command::BoardText),
-            (Icon::Measure, Tool::Measure, Command::Measure),
-            (Icon::Note, Tool::Note, Command::Note),
-        ];
-        let tools: &[_] = if self.on_schematic() { &tools } else { &for_boards };
+        // Only what has something to work on. A group grows at its end.
+        let doc = self.doc.as_ref();
+        let can = |c: &Command| c.tool().is_some() && c.fits(doc) && self.what_lacks(Does::Run(*c)).is_none();
+        let of = |g: Group| g.commands().filter(can).map(|c| (c, used == c.tool())).collect();
+        let groups: [Vec<(Command, bool)>; 3] = [vec![(Command::Pointer, used.is_none())], of(Group::Draw), of(Group::Connect)];
         let mut rest = area;
         rest.cut_top(4.0);
-        let first = [(Icon::Pointer, used.is_none(), Command::Pointer)];
-        let all = tools.iter().map(|&(icon, tool, c)| (icon, used == Some(tool), c));
         let mut pointed = None;
-        for (i, (icon, lit, command)) in first.into_iter().chain(all).enumerate() {
-            if i == 1 {
+        let mut before = 0;
+        for (group, (command, lit)) in groups.into_iter().enumerate().flat_map(|(g, all)| all.into_iter().map(move |t| (g, t))) {
+            if group != before {
                 rest.cut_top(9.0);
+                before = group;
             }
             let place = rest.cut_top(33.0);
             let own = id(("tool", command.name()));
@@ -1292,7 +1270,7 @@ impl App {
                 false => (theme::HOVER.fade(near), theme::QUIET.mix(theme::TEXT, near)),
             };
             self.ui.fill(place.inset(5.0, 1.0), theme::SMALL_RADIUS, back);
-            self.ui.icon(place, icon, 18.0, ink);
+            self.ui.icon(place, command.icon(), 18.0, ink);
             if r.clicked {
                 self.run(command);
             }

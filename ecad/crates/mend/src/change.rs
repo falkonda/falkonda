@@ -1,6 +1,6 @@
 //! What copper differs between two states of a board.
 
-use ecad_board::{Board, Layer, NetId};
+use ecad_board::{Board, Footprint, Layer, NetId, net_tie_groups};
 use ecad_geom::{Nm, Pt};
 use ecad_sexpr::NodeId;
 use std::collections::{BTreeMap, BTreeSet};
@@ -60,6 +60,8 @@ pub(crate) struct Change {
     nets: BTreeSet<String>,
     /// The new size, if only one track or via changed it.
     sized: Option<Copper>,
+    /// Parts that are marked as net ties now, with their pads.
+    tied: Vec<(String, String)>,
 }
 
 fn copper(board: &Board) -> BTreeMap<NodeId, Copper> {
@@ -110,7 +112,11 @@ impl Change {
             }
             _ => None,
         };
+        let ties = |board: &Board, f: &Footprint| net_tie_groups(&board.doc, f.node, board.version);
+        let was = |f: &&Footprint| old_board.footprints.iter().find(|o| o.node == f.node).is_some_and(|o| ties(old_board, o) != ties(new_board, f));
+        let tied = new_board.footprints.iter().filter(was).map(|f| (f.reference().to_owned(), ties(new_board, f).join(" and "))).collect();
         Change {
+            tied,
             sizes: [size(gone.values().copied()), size(come.values().copied())],
             gone: gone.into_keys().copied().collect(),
             new: come.into_keys().copied().collect(),
@@ -131,6 +137,9 @@ impl Change {
 
     /// A sentence with the numbers.
     pub fn words(&self) -> String {
+        if let Some((part, pads)) = self.tied.first() {
+            return format!("Marks {part} as a net tie: its own copper joins the pads {pads} on purpose.");
+        }
         let [old, new] = self.sizes;
         let nets: Vec<&str> = self.nets.iter().map(String::as_str).collect();
         let nets = match &nets[..] {

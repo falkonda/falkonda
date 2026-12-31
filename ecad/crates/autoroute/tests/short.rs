@@ -1,6 +1,6 @@
 //! Vias that do not go through the whole board.
 
-use ecad_autoroute::{NewVia, Outcome, route_as_wished, short::{Allowed, Gain, told}, wishes::{ShortVias, Wishes}};
+use ecad_autoroute::{NewVia, Outcome, route_as_wished, short::{Allowed, Gain, told}, task::Task, wishes::{ShortVias, Wishes}};
 use ecad_board::{Board, Layer, NetId, ViaKind};
 use ecad_compute::{Choice, Compute, Watch};
 use ecad_rules::{Rules, Settings};
@@ -219,4 +219,39 @@ fn laser_holes_may_be_in_any_pad_that_is_soldered() {
     };
     assert_eq!(with("smd"), (0, 1));
     assert_eq!(with("connect"), (1, 0));
+}
+
+/// On large boards with many layers tracks stay off the planes. But below a chip where only laser vias fit between the balls, these end on
+/// a plane, and nets have to go on from there.
+#[test]
+fn planes_where_laser_vias_end_stay_open_below_fine_chips() {
+    let closed = |pitch: f64| {
+        let names: Vec<String> = std::iter::once("F.Cu".to_owned()).chain((1..9).map(|i| format!("In{i}.Cu"))).chain(["B.Cu".to_owned()]).collect();
+        let layers: String = names.iter().enumerate().map(|(i, n)| format!(r#"({} "{n}" signal)"#, if i == 0 { 0 } else if i == 9 { 2 } else { 2 * i + 2 })).collect();
+        let stack: String = names.iter().enumerate().map(|(i, n)| {
+            let below = format!(r#"(layer "dielectric {}" (type "{}") (thickness 0.1) (material "FR4") (epsilon_r 4.4) (loss_tangent 0.02))"#, i + 1, if i % 8 == 0 { "prepreg" } else { "core" });
+            format!(r#"(layer "{n}" (type "copper") (thickness 0.035))"#) + if i < 9 { &below } else { "" }
+        }).collect();
+        let balls: String = (0..100).map(|i| {
+            format!(r#"(pad "{i}" smd circle (at {} {}) (size 0.4 0.4) (layers "F.Cu") (net "N{i}") (uuid "p{i}"))"#, (i % 10) as f64 * pitch, (i / 10) as f64 * pitch)
+        }).collect();
+        let others: String = (0..100).map(|i| pad(&format!("o{i}"), &format!("N{i}"), (20.0 + 1.5 * i as f64, 180.0), (1.0, 1.0), "F.Cu")).collect();
+        let planes: String = [1, 4, 8].iter().map(|l| format!(
+            r#"(zone (net "GND") (layer "In{l}.Cu") (uuid "z{l}") (hatch edge 0.5) (fill yes) (polygon (pts (xy 1 1) (xy 199 1) (xy 199 199) (xy 1 199))))"#
+        )).collect();
+        let ground = pad("g", "GND", (5.0, 5.0), (1.0, 1.0), "F.Cu");
+        let b = Board::parse(format!(
+            r#"(kicad_pcb (version 20260710) (generator "x") (layers {layers} (1 "F.Mask" user) (3 "B.Mask" user) (25 "Edge.Cuts" user)) (setup (stackup {stack}))
+            (gr_rect (start 0 0) (end 200 200) (stroke (width 0.1) (type solid)) (layer "Edge.Cuts"))
+            (footprint "BGA" (layer "F.Cu") (uuid "u") (at 90 90) {balls}) {others} {ground} {planes})"#
+        )).unwrap();
+        let (places, rules) = (Places::new(&b), Rules::load(&b, &Places::new(&b)));
+        let plan = Wishes::default().plans(&b, &rules).0.remove(0);
+        let task = Task::planned(&b, &rules, &places, plan.into());
+        assert!(task.is_huge() && !task.shorts.is_empty());
+        let net = b.nets.iter().position(|n| n == "N7").unwrap();
+        (0..10).filter(|l| task.nets[net].whole >> l & 1 == 1).collect::<Vec<_>>()
+    };
+    assert_eq!(closed(1.27), [1, 4, 8]);
+    assert_eq!(closed(0.65), [4]);
 }

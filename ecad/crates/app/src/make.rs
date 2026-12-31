@@ -345,7 +345,7 @@ impl App {
         let mut rest = area.inset(24.0, 18.0);
         let head = text(theme::TITLE, theme::TEXT).semibold();
         let quiet = text(theme::BODY, theme::QUIET);
-        self.ui.text(rest.cut_top(22.0), Side::Left, "Files for the board house", head);
+        self.ui.text(rest.cut_top(22.0), Side::Left, crate::app::Command::Make.name(), head);
         let is_filling = making.looking.is_none();
         let wait =
             if is_filling { "Filling the copper areas…" } else { "Looking at the board…" };

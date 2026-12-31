@@ -304,7 +304,7 @@ impl Page {
         let mut pressed = self.keys(ui);
         let mut rest = area;
         let note = if self.is_busy() { "Working…" } else { "" };
-        if ui.closable(rest.cut_top(theme::HEAD_ROW), "What ages, and when", note, "close what ages") {
+        if ui.closable(rest.cut_top(theme::HEAD_ROW), crate::app::Command::Ages.name(), note, "close what ages") {
             pressed = Some(Pressed::Close);
         }
         let ages = self.ages.take();

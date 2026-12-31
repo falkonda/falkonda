@@ -4,7 +4,7 @@ use super::Parts;
 use super::first::START;
 use super::older::SENS;
 
-const NAMES: [&str; 27] = [
+const NAMES: [&str; 28] = [
     "microphones over I2S",
     "the CAN bus",
     "sleep that keeps the radio in step",
@@ -32,6 +32,7 @@ const NAMES: [&str; 27] = [
     "fast readings of voltages that go to memory by themselves",
     "SDIO as the one that is asked",
     "the wave that the pins for voltages make by themselves",
+    "Bluetooth in ways other than showing itself, looking for others and talking to them",
 ];
 
 impl Parts {
@@ -54,7 +55,6 @@ impl Parts {
             0x6009_1F30..=0x6009_1F4C if has(0) => 9,
             0x6008_C000..=0x6008_DFFF if value != 0 => 10,
             0x600B_1804 if has(5) => 11,
-            0x600A_1000..=0x600A_27FF if value != 0 => 12,
             _ => return,
         };
         self.missing |= 1 << what;
@@ -140,6 +140,10 @@ impl Parts {
 
     pub(super) fn see_bluetooth(&mut self) {
         self.missing |= 1 << 12;
+    }
+
+    pub(super) fn see_other_bluetooth(&mut self) {
+        self.missing |= 1 << 27;
     }
 
     pub fn see_vectors(&mut self) {

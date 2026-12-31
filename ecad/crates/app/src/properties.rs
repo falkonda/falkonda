@@ -629,7 +629,7 @@ impl App {
         if has_alike && rest.h > theme::BUTTON {
             rest.cut_top(4.0);
             let row = rest.cut_top(theme::BUTTON).inset(theme::PADDING, 0.0);
-            if self.ui.side_button("alike", row, "Select all that are alike") {
+            if self.ui.side_button("alike", row, crate::app::Command::Alike.name()) {
                 self.offer_alike(Some(row));
             }
         }
