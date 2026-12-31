@@ -35,6 +35,11 @@ const NAMES: [&str; 27] = [
 ];
 
 impl Parts {
+    /// Whether a program has turned Bluetooth on.
+    pub(super) fn has_bluetooth(&self) -> bool {
+        self.missing >> 12 & 1 != 0
+    }
+
     /// Looks at what is written, if nothing else happens there.
     pub(super) fn see_missing(&mut self, at: u32, value: u32) {
         let has = |bit: u32| value >> bit & 1 != 0;

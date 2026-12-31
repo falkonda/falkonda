@@ -67,7 +67,7 @@ pub const LAMP_PLUS: [&str; 10] =
 pub const LAMP_MINUS: [&str; 8] = ["K", "LED-", "BLK", "BL-", "LEDK", "LED-K", "LED(-)", "BKL-"];
 
 /// Other names that bring power, if nothing speaks against it.
-pub const SUPPLY_PINS: [&str; 8] = ["VIN", "VBAT", "VS", "VM", "3V", "5V", "VREG", "VSUP"];
+pub const SUPPLY_PINS: [&str; 9] = ["VIN", "VBAT", "VS", "VM", "3V", "3.3V", "5V", "VREG", "VSUP"];
 
 impl<'a> View<'a> {
     pub fn part(&self, part: u32) -> &'a Part {
@@ -96,7 +96,7 @@ impl<'a> View<'a> {
         let is_unsure =
             matches!(kind, Kind::Chip | Kind::Resistor | Kind::Transistor | Kind::Connector);
         // A processor may have a regulator of its own, for itself or its memory.
-        if is_unsure && count >= 8 && ecad_mcu::Chip::of(&names.to_uppercase()).is_some() {
+        if (is_unsure || kind == Kind::Regulator) && count >= 8 && ecad_mcu::Chip::of(&names.to_uppercase()).is_some() {
             return Kind::Chip;
         }
         let is_regulator = || self.regulator(part).is_some();

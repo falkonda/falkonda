@@ -219,7 +219,8 @@ impl Parts {
         let hz = HZ as f64 / f64::from(self.step);
         let parts = f.parts * self.awake_parts();
         let is_on = match self.model() {
-            Model::C3 | Model::S3 => self.own(C3_RADIO_CLOCKS) & C3_RADIO != 0,
+            // These clocks are on from the start, whether a program has to do with the radio or not.
+            Model::C3 | Model::S3 => self.own(C3_RADIO_CLOCKS) & C3_RADIO != 0 && (self.is_on_air() || self.has_bluetooth()),
             // Its radio doesn't run here.
             Model::H2 => false,
             Model::First => self.own(FIRST_RADIO_CLOCKS) & FIRST_RADIO == FIRST_RADIO,

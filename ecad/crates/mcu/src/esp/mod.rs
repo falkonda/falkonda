@@ -64,7 +64,7 @@ impl EspKind {
         };
         let is = |w: &str| rest.contains(w);
         // Those with the flash in their case.
-        let own = || (model == Model::First && (is("U4WD") || is("PICO"))).then_some(if is("V3-02") { 8 } else { 4 });
+        let own = || (model == Model::First && (is("U4WD") || is("PICO"))).then_some(if is("V3-02") || is("MINI-02") { 8 } else { 4 });
         let flash = rest.split(['-', '_']).find_map(size).or_else(own).map(|n: usize| n << 20);
         // `N16R8`, `R2` or `FH4R2`, with the megabytes behind the R.
         let beside = |w: &str| {
