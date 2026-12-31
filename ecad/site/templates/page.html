@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block about %}
+{% set name = page.title ~ " · Falkonda" %}{% set about = page.description %}
+{% include "about.html" %}
+{% endblock about %}
+{% block main %}
+<article class="prose topic" data-pagefind-body>
+  <h1>{{ page.title }}</h1>
+  {{ page.content | safe }}
+  <p class="acts" data-pagefind-ignore><a class="btn btn--main" href="{{ config.extra.repository }}/releases/latest/download/falkonda-linux.tar.xz">Download for Linux</a><a class="btn btn--main" href="{{ config.extra.repository }}/releases/latest/download/Falkonda-Setup.exe">Download for Windows</a><a class="btn" href="{{ config.base_url }}/docs/">Read the guide</a></p>
+</article>
+{% endblock main %}

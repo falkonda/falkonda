@@ -24,6 +24,13 @@ by A1 20 A2 50 A3 100 A4 200 B1 20 B2 50 B3 100 B4 200
 late 6e-7
 each {K}*([+]-[-])+[REF=0]
 
+= INA190
+on VS|V+ 1.7
+rail v VS|V+ GND
+by A1 25 A2 50 A3 100 A4 200 A5 500
+late 4e-6
+each {K}*([+]-[-])+[REF=0]
+
 = INA280 INA281 INA290 INA293
 on V+|VS 2.7
 rail v V+|VS GND
@@ -427,7 +434,7 @@ stage 0.1 0.1 20 5
 gives OUT+|+OUT|%4 [VOCM=mid]+5000*([+|+IN]-[-|-IN])
 gives OUT-|-OUT|%5 [VOCM=mid]-5000*([+|+IN]-[-|-IN])
 
-= THS4551 ADA4938-1 ADA4940-1
+= THS4551 ADA4938-1 ADA4940-1 ADA4932-1 ADA4930-1 ADA4937-1 ADA4927-1
 ~ how fast its outputs can rise at most
 on VS+|+VS|V+ 2.7
 rail v VS+|+VS|V+ VS-|-VS|V-
@@ -1379,3 +1386,76 @@ feel Current A -150 150 0
 flow + M {K}*{T}
 flow M - -{K}*{T}
 
+
+# Two amplifiers and a filter in one, and those whose resistors for a gain of two are in it.
+= LT6600
+~ its filter, which lets 2.5 to 20 MHz through
+on V+ 2.7
+rail v V+ V-
+late 1e-6
+stage 0.4 0.4 25 5
+tie %1 %4 1580
+tie %8 %5 1580
+tie %7 V+ 11000
+tie %7 V- 11000
+gives %4 [%2=mid]+5000*([%8]-[%1])
+gives %5 [%2=mid]-5000*([%8]-[%1])
+
+= OPA692 OPA693 OPA3692
+~ its pin that switches it off
+on +VS 4.5
+rail v +VS -VS
+late 1e-9
+stage 1 1 150 0.5
+tie IN- OUT 804
+gives OUT 2*[IN+]-[IN-]
+
+= LM386
+~ its gain is always 20
+on V+|VS|VCC 4
+rail v V+|VS|VCC GND
+late 1e-6
+stage 0.6 0.5 700 0.5
+tie +|+IN GND 50000
+tie -|-IN GND 50000
+tie %7 V+|VS|VCC 15000
+gives OUT|VOUT|%5 {H}/2+20*([+|+IN]-[-|-IN])
+
+= LMT70
+on VDD 2
+rail v VDD GND
+feel Temperature °C -55 150 25
+stage 0.1 0.005 1 80
+gives TAO|TA0|TAO_1|TA 1.0991-0.005194*{T}
+
+# Receivers for the light of remote controls, whose output is high without it.
+= TSOP TSDP TSSP TSMP VS1838 IRM-36 IRM-H6 IRM-86 IRM-V5
+~ it feels any light, and not only that which flickers at its own rate
+on VS|VCC|+|VDD 2.5
+feel Light % 0 100 0
+out 30000 100
+pulls both
+late 2e-4
+nand $T'50~40>OUT|%1
+
+# Movement, by radar and by warmth.
+= RCWL-0516 HC-SR501 HC-SR505 AM312 HC-SR602
+~ how far it sees, and how long it stays on
+on VIN|VCC|+ 4
+rail v VIN|VCC|+ GND|-
+feel Movement % 0 100 0
+stage 0.5 0.01 5 100
+gives OUT|VO|IO 0.033*{T}
+
+= AH1902 AH1903 AH1801 AH1802 AH180
+~ from which field on it switches
+on VCC|VDD 1.6
+feel Magnet mT -50 50 0
+out 300 100
+late 1e-2
+nor $T'3~2,^$T'-2~-3>VOUT|OUT|OUTPUT
+
+# Sends a current that a resistor sets: 64 mV over it at 25 °C, and 5.9 % more for what flows beside it.
+= LM134 LM234 LM334
+~ how its current grows with the temperature
+flow V+ R min(max(20*(0.0677-([R]-[V-])),0),0.01)*min(max([V+]-[V-],0),1)

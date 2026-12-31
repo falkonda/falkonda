@@ -1282,6 +1282,18 @@ fn channels_with_knobs_all_look_the_same_way() {
 }
 
 #[test]
+fn a_channel_with_another_kind_of_part_is_judged_too() {
+    // One of the knobs is called a plain resistor.
+    let text = channels().doc.write(Default::default()).replace("\"RV2\"", "\"R92\"");
+    let board = Board::parse(text).unwrap();
+    let problem = Problem::new(&board, Roles::of(&board), &Options::default());
+    let hands = |c: &[u32]| c.iter().filter(|&&i| crate::alike::is_for_hands(&problem.parts[i as usize])).count();
+    let team = problem.alike.teams.iter().find(|t| t.is_panel).unwrap();
+    assert!(team.channels.iter().any(|c| hands(c) != hands(&team.channels[0])));
+    review::review(&board, Roles::of(&board));
+}
+
+#[test]
 fn a_review_tells_good_places_from_bad_ones() {
     use review::{Habit, review};
     let mut board = board();

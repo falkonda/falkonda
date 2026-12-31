@@ -33,6 +33,7 @@ Falkonda's own.
 | --- | --- |
 | `F7` | look for mistakes |
 | `Shift F7` | signals and radio noise |
+| `Alt F7` | pairs, side by side |
 | `F8` | bring over what changed in the schematic |
 | `Shift F8` | place and route in one go |
 | `Alt F8` | smaller, cheaper or cooler boards |
@@ -42,7 +43,11 @@ Falkonda's own.
 | `Shift F10` | first switch-on of the real board |
 | `F11` | switch the board on |
 | `Shift F11` | what the circuit does, in plots |
+| `Alt F11` | sparks from hands, and the kick of coils |
 | `F12` | network analyzer |
+| `Shift F12` | where the current of a fast signal flows |
+| `Shift F5` | check the board in its case |
+| `Alt A` | what ages, and when |
 | `Alt F12` | break each part once |
 | `Ctrl M` | files for the factory |
 | `Ctrl P` | print, or make a PDF |

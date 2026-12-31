@@ -55,6 +55,11 @@ impl<'a> Conductor<'a> {
         Conductor { item, net, fixed, layers: item.layers(board), span, bounds: Rect::EMPTY }
     }
 
+    /// Whether it may have copper on a layer.
+    pub fn has_layer(&self, layer: Layer) -> bool {
+        self.layers.contains(layer) && layer.copper_depth().is_some_and(|d| (self.span.0..=self.span.1).contains(&d))
+    }
+
     /// Its first copper layer, counted from the front.
     pub fn first_layer(&self) -> u32 {
         self.span.0
@@ -160,6 +165,11 @@ impl<'a> Contacts<'a> {
         });
         all.links = links;
         all
+    }
+
+    /// The items whose bounds reach into a place.
+    pub fn near(&self, place: &Rect) -> impl Iterator<Item = usize> + use<> {
+        self.tree.find(place).into_iter()
     }
 
     /// The items after `i` that touch it.
@@ -507,6 +517,23 @@ mod tests {
         assert!(links("").iter().all(Vec::is_empty));
         assert_eq!(links("(duplicate_pad_numbers_are_jumpers yes)"), [vec![1], vec![0], vec![], vec![]]);
         assert_eq!(links(r#"(jumper_pad_groups ("2" "3"))"#), [vec![], vec![], vec![3], vec![2]]);
+    }
+
+    /// Shield pins often name the outer layers only. Their plated hole still has copper on those between.
+    #[test]
+    fn a_plated_hole_joins_tracks_on_inner_layers() {
+        let shield = |kind: &str| {
+            let size = "(size 1 1) (drill 0.6)";
+            part(0.0, &format!(r#"(pad "S1" {kind} circle (at 0 0) {size} (layers "F&B.Cu") (net "A"))"#))
+        };
+        let links = |pad: String, from: f64| {
+            let b = board(&(pad + &track(from, 5.0, "In1.Cu", "A")));
+            Contacts::new(&Outlines::without_rules(&b, 5000)).links[0].clone()
+        };
+        assert_eq!(links(shield("thru_hole"), 0.0), [1]);
+        assert!(links(shield("np_thru_hole"), 0.0).is_empty());
+        // Its ring is on every layer, too.
+        assert_eq!(links(shield("thru_hole"), 0.42), [1]);
     }
 
     /// The missing connections, with the net and the ends in micrometres.

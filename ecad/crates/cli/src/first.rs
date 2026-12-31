@@ -2,7 +2,6 @@
 
 use ecad_bench::{Act, First, Settings, Tips, three};
 use ecad_board::{Board, Layer, NetId};
-use ecad_schematic::Design;
 use std::path::Path;
 use std::process::ExitCode;
 
@@ -35,8 +34,7 @@ pub fn run(file: &str, options: &[&str]) -> crate::Outcome {
             [other, ..] => return Err(format!("`{other}`: write what you measured as NET=VOLTS, such as +3V3=2.9").into()),
         };
     }
-    let schematic = Path::new(file).with_extension("kicad_sch");
-    let design = schematic.exists().then(|| Design::load(&schematic).ok()).flatten();
+    let design = ecad_bench::drawn_beside(&board, Path::new(file));
     let first = First::of(board.clone(), design.as_ref(), &settings)?;
     match read.is_empty() {
         true => steps(&board, &first),

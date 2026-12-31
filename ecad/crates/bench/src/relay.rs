@@ -84,7 +84,7 @@ impl Relay {
 }
 
 /// The rest of a name behind that of a family, from its first free digit on.
-fn find<'t>(names: &'t str, name: &str) -> Option<&'t str> {
+pub(crate) fn find<'t>(names: &'t str, name: &str) -> Option<&'t str> {
     let bytes = names.as_bytes();
     let fits = |at: usize| {
         let is_edge = at == 0 || !bytes[at - 1].is_ascii_alphanumeric() && bytes[at - 1] != b'.';
@@ -165,13 +165,19 @@ pub fn of(view: &View, part: u32) -> Option<Relay> {
     let (after, watts, coils, turns, listed) = match family {
         Some((after, f, coils)) => (Some(after), f.watts, coils, f.turns, f.contacts.as_ref()),
         None => {
-            let mut own = coils(&["A1", "A2"])?;
+            let mut own = coils(&["A1", "A2"]).or_else(|| coils(&["COIL+", "COIL-"]))?;
             own.extend(coils(&["B1", "B2"]).into_iter().flatten());
             (None, WATTS, own, has("LATCHING_1COIL"), None)
         }
     };
+    // Some say it in words: `COM`, `SW1_(NC)`, `SW2_(NO)`.
+    let in_words = || {
+        let ends = |word: &str| pads.iter().find(|r| view.pin(**r).trim_end_matches(')').ends_with(word)).copied();
+        Some([Some(pad("COM")?), ends("NC"), ends("NO")])
+    };
     let contacts: Vec<_> = match listed {
         Some(all) => all.iter().map(|c| c.map(pad)).collect(),
+        None if pad("COM").is_some() => in_words().into_iter().collect(),
         None => (1..=4)
             .filter_map(|n| {
                 let one = |k: &str| pad(&format!("{n}{k}")).or_else(|| pad(&format!("{n}{k}A")));

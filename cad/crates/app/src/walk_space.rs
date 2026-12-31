@@ -38,6 +38,19 @@ fn a_spring() {
     assert_eq!(d.steps(), ["Helix", "Tube"]);
 }
 
+/// The switch is there for a helix alone.
+#[test]
+fn a_wire_in_the_plane_of_the_axis() {
+    let mut d = Desk::empty("axial");
+    d.go("key Shift W; type 24; key Tab; type 40; key Tab; type 8; key Enter; key W; type 2; click In the plane of the axis");
+    assert!(d.led().axial, "{}", d.told());
+    d.go("key Enter");
+    d.holds(PI * 2.0 * PI * 12.0 * 5.0);
+    let mut d = Desk::empty("axial cone");
+    d.go("key Shift W; click Cone; key Enter; key W");
+    assert!(d.says("Path") && !d.says("In the plane of the axis"));
+}
+
 #[test]
 fn a_cone_and_a_spiral() {
     let mut d = Desk::empty("cone");

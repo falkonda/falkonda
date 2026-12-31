@@ -91,10 +91,58 @@ fn prefix(reference: &str) -> &str {
     &reference[..end]
 }
 
-const PROTECTION: [&str; 20] = [
+const PROTECTION: [&str; 29] = [
     "TVS", "ESD", "RCLAMP", "PUSB3", "TPD", "USBLC", "PRTR", "SP05", "SRV05", "PESD", "SMBJ", "SMAJ",
     "SMF", "SMCJ", "SMDJ", "SM6T", "P6KE", "P6SMB", "1.5KE", "VARISTOR",
+    "CM1213", "UAD8C", "GDT_", "CDSOT", "IP4220", "NUP2", "NUP4", "SM712", "D3V3X",
 ];
+
+/// What names say of parts whose reference tells nothing, as many people call all others `U`.
+fn by_words(group: &str, name: &str, value: &str, pins: usize) -> Option<Kind> {
+    let starts = |words: &[&str]| words.iter().any(|w| value.starts_with(w));
+    let any = |words: &[&str]| contains(name, words) || contains(value, words);
+    if name.starts_with("VIA_") {
+        return Some(Kind::TestPoint);
+    }
+    if any(&["RELAY"]) && !any(&["MODULE", "DRIVER"]) && pins >= 4 {
+        return Some(Kind::Relay);
+    }
+    if group.contains("CONNECTOR") || any(&["BNC", "DIN41612", "SAMTEC", "PINHEAD", "FX10A-", "-CONNECTOR", "NFC_ANTENNA"]) {
+        return Some(Kind::Connector);
+    }
+    if name.starts_with("SW_") || any(&["KEYBOARD"]) || starts(&["K3-1"]) {
+        return Some(Kind::Switch);
+    }
+    let resists = any(&["R_PACK", "R-ARRAY", "RESISTOR", "POTENTIOMETER"]) || starts(&["EXB", "ERJ"]);
+    if resists || name.starts_with("RESC") && pins == 2 {
+        return Some(Kind::Resistor);
+    }
+    if pins == 2 && (name.starts_with("CAP") || starts(&["T49", "TPME", "TPSE", "GRM", "TAJ"])) {
+        return Some(Kind::Capacitor);
+    }
+    // What radio waves pass through on their way, without a supply: filters, attenuators, dividers.
+    const PASSED: [&str; 17] = [
+        "LFCG", "LFCN", "LFCV", "HFCN", "HFCV", "BFCN", "BFTC", "BFCV", "BFHK", "GP2Y", "GP2S", "GAT-", "PAT1220", "PAT0816", "TA0", "DEA1",
+        "AFS4",
+    ];
+    if pins <= 14 && (starts(&PASSED) || any(&["BALUN", "ATTENUATOR", "SAW_FILTER"])) {
+        return Some(Kind::Ferrite);
+    }
+    if pins == 2 && (value.starts_with("SEN-") || value.starts_with("SLP3")) {
+        return Some(if value.starts_with("SLP3") { Kind::Led } else { Kind::Inductor });
+    }
+    if starts(&["HX1188", "HX1198", "H5084", "H5007", "H1102", "HR601680", "HR911105"]) {
+        return Some(Kind::Transformer);
+    }
+    if pins == 3 && starts(&["BAT54", "BAV99", "BAV70", "BAW56", "BAS70", "BAS40"]) {
+        return Some(Kind::Diode);
+    }
+    const TRANSISTORS: [&str; 16] = [
+        "AO34", "AO44", "EM6K", "EM6M", "MBT39", "MMBT", "MMDT", "2N7002", "BSS138", "BSS84", "IRLML",
+        "SI23", "DMN", "DMP", "FDN", "BC84",
+    ];
+    ((3..=8).contains(&pins) && starts(&TRANSISTORS)).then_some(Kind::Transistor)
+}
 
 /// Goes by the footprint's library and name, then by the reference and the value. `has_names`: whether
 /// pins have names rather than only numbers.
@@ -194,7 +242,10 @@ pub(crate) fn kind_of(f: &Footprint, has_names: bool) -> Kind {
         _ if letters.contains("SW") || contains(name, &["SWITCH", "BUTTON", "SW_PUSH", "SW_SP", "SW_DIP"]) => {
             Kind::Switch
         }
-        _ if !has_names && pins > 2 => Kind::Connector,
-        _ => Kind::Chip,
+        _ => match by_words(group, name, &value, pins) {
+            Some(kind) => kind,
+            None if !has_names && pins > 2 => Kind::Connector,
+            None => Kind::Chip,
+        },
     }
 }

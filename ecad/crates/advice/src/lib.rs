@@ -38,6 +38,7 @@ pub use chain::SIDE_WAY;
 pub use impedance::{Fit, Reason, Sizing, snap};
 pub use names::names;
 pub use part::Parts;
+pub use signal::Trouble;
 pub use why::{About, Because, Currents, Flaw, Judgement, Laid, Verdict};
 
 use ecad_board::{Board, Layer, NetId, Track, Via};

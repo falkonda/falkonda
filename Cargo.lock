@@ -1334,6 +1334,9 @@ dependencies = [
  "ecad-antenna",
  "ecad-arrange",
  "ecad-autoroute",
+ "ecad-backdrill",
+ "ecad-balance",
+ "ecad-behaviour",
  "ecad-bench",
  "ecad-blocks",
  "ecad-board",
@@ -1351,6 +1354,7 @@ dependencies = [
  "ecad-drc",
  "ecad-earlier",
  "ecad-edit",
+ "ecad-enclosure",
  "ecad-erc",
  "ecad-even",
  "ecad-fab",
@@ -1376,12 +1380,14 @@ dependencies = [
  "ecad-noise",
  "ecad-outline",
  "ecad-package",
+ "ecad-pairs",
  "ecad-panel",
  "ecad-paper",
  "ecad-parts",
  "ecad-pins",
  "ecad-player",
  "ecad-poly",
+ "ecad-probes",
  "ecad-product",
  "ecad-project",
  "ecad-remarks",
@@ -1390,6 +1396,7 @@ dependencies = [
  "ecad-renew",
  "ecad-repeat",
  "ecad-replace",
+ "ecad-returns",
  "ecad-roles",
  "ecad-route",
  "ecad-rules",
@@ -1406,6 +1413,7 @@ dependencies = [
  "ecad-space",
  "ecad-stackup",
  "ecad-step",
+ "ecad-swap",
  "ecad-table",
  "ecad-teardrop",
  "ecad-together",
@@ -1476,11 +1484,61 @@ dependencies = [
 ]
 
 [[package]]
+name = "ecad-backdrill"
+version = "0.2.0"
+dependencies = [
+ "ecad-advice",
+ "ecad-board",
+ "ecad-channel",
+ "ecad-connect",
+ "ecad-geom",
+ "ecad-intent",
+ "ecad-rules",
+ "ecad-shape",
+ "rayon",
+]
+
+[[package]]
+name = "ecad-balance"
+version = "0.2.0"
+dependencies = [
+ "ecad-advice",
+ "ecad-antenna",
+ "ecad-board",
+ "ecad-edit",
+ "ecad-geom",
+ "ecad-intent",
+ "ecad-isolation",
+ "ecad-poly",
+ "ecad-roles",
+ "ecad-route",
+ "ecad-rules",
+ "ecad-shape",
+ "rayon",
+]
+
+[[package]]
 name = "ecad-barcode"
 version = "0.2.0"
 dependencies = [
  "datamatrix",
  "qrcode",
+]
+
+[[package]]
+name = "ecad-behaviour"
+version = "0.2.0"
+dependencies = [
+ "ecad-advice",
+ "ecad-bench",
+ "ecad-board",
+ "ecad-channel",
+ "ecad-diff",
+ "ecad-intent",
+ "ecad-roles",
+ "ecad-rules",
+ "ecad-schematic",
+ "ecad-shape",
 ]
 
 [[package]]
@@ -1607,6 +1665,9 @@ dependencies = [
  "ecad-antenna",
  "ecad-arrange",
  "ecad-autoroute",
+ "ecad-backdrill",
+ "ecad-balance",
+ "ecad-behaviour",
  "ecad-bench",
  "ecad-blocks",
  "ecad-board",
@@ -1622,6 +1683,7 @@ dependencies = [
  "ecad-drawing",
  "ecad-drc",
  "ecad-earlier",
+ "ecad-enclosure",
  "ecad-erc",
  "ecad-even",
  "ecad-exchange",
@@ -1647,10 +1709,12 @@ dependencies = [
  "ecad-noise",
  "ecad-outline",
  "ecad-package",
+ "ecad-pairs",
  "ecad-panel",
  "ecad-paper",
  "ecad-parts",
  "ecad-pins",
+ "ecad-probes",
  "ecad-product",
  "ecad-project",
  "ecad-remarks",
@@ -1658,6 +1722,7 @@ dependencies = [
  "ecad-renew",
  "ecad-repeat",
  "ecad-replace",
+ "ecad-returns",
  "ecad-roles",
  "ecad-route",
  "ecad-rules",
@@ -1674,6 +1739,7 @@ dependencies = [
  "ecad-space",
  "ecad-stackup",
  "ecad-step",
+ "ecad-swap",
  "ecad-table",
  "ecad-teardrop",
  "ecad-together",
@@ -1861,6 +1927,26 @@ dependencies = [
  "ecad-geom",
  "ecad-sexpr",
  "uuid",
+]
+
+[[package]]
+name = "ecad-enclosure"
+version = "0.2.0"
+dependencies = [
+ "ecad-bench",
+ "ecad-board",
+ "ecad-compute",
+ "ecad-flex",
+ "ecad-geom",
+ "ecad-heat",
+ "ecad-intent",
+ "ecad-isolation",
+ "ecad-poly",
+ "ecad-roles",
+ "ecad-solid",
+ "ecad-space",
+ "rayon",
+ "serde_json",
 ]
 
 [[package]]
@@ -2328,6 +2414,27 @@ dependencies = [
 ]
 
 [[package]]
+name = "ecad-pairs"
+version = "0.2.0"
+dependencies = [
+ "ecad-advice",
+ "ecad-board",
+ "ecad-channel",
+ "ecad-geom",
+ "ecad-intent",
+ "ecad-returns",
+ "ecad-roles",
+ "ecad-route",
+ "ecad-rules",
+ "ecad-sexpr",
+ "ecad-shape",
+ "ecad-signal",
+ "ecad-stackup",
+ "ecad-tune",
+ "rayon",
+]
+
+[[package]]
 name = "ecad-panel"
 version = "0.2.0"
 dependencies = [
@@ -2397,16 +2504,37 @@ dependencies = [
 ]
 
 [[package]]
+name = "ecad-probes"
+version = "0.2.0"
+dependencies = [
+ "ecad-arrange",
+ "ecad-board",
+ "ecad-connect",
+ "ecad-fill",
+ "ecad-geom",
+ "ecad-intent",
+ "ecad-poly",
+ "ecad-roles",
+ "ecad-route",
+ "ecad-rules",
+ "ecad-shape",
+ "ecad-space",
+]
+
+[[package]]
 name = "ecad-product"
 version = "0.2.0"
 dependencies = [
  "ecad-board",
  "ecad-connect",
+ "ecad-drawing",
+ "ecad-fab",
  "ecad-finish",
  "ecad-geom",
  "ecad-intent",
  "ecad-roles",
  "ecad-rules",
+ "ecad-scene",
  "ecad-schematic",
  "ecad-sexpr",
  "ecad-shops",
@@ -2509,6 +2637,22 @@ dependencies = [
  "ecad-board",
  "ecad-schematic",
  "ecad-sexpr",
+]
+
+[[package]]
+name = "ecad-returns"
+version = "0.2.0"
+dependencies = [
+ "ecad-advice",
+ "ecad-board",
+ "ecad-channel",
+ "ecad-copper",
+ "ecad-geom",
+ "ecad-poly",
+ "ecad-roles",
+ "ecad-shape",
+ "ecad-signal",
+ "rayon",
 ]
 
 [[package]]
@@ -2749,6 +2893,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "ecad-swap"
+version = "0.2.0"
+dependencies = [
+ "ecad-board",
+ "ecad-edit",
+ "ecad-geom",
+ "ecad-helper",
+ "ecad-intent",
+ "ecad-pins",
+ "ecad-roles",
+ "ecad-rules",
+ "ecad-schematic",
+ "ecad-sexpr",
+ "ecad-shape",
+ "rayon",
+]
+
+[[package]]
 name = "ecad-table"
 version = "0.2.0"
 dependencies = [
@@ -2788,7 +2950,6 @@ dependencies = [
  "ecad-compute",
  "ecad-library",
  "ecad-product",
- "ecad-roles",
  "ecad-solid",
  "ecad-space",
 ]
@@ -3829,12 +3990,12 @@ source = "git+https://github.com/falkonda/PartScript?rev=313e1607e4995c9f13b70fe
 [[package]]
 name = "kern-math"
 version = "0.4.0"
-source = "git+https://github.com/falkonda/PartScript?rev=535b8f1152ead6097fa4b03a55f4f5181774205a#535b8f1152ead6097fa4b03a55f4f5181774205a"
+source = "git+https://github.com/falkonda/PartScript?rev=4566b4fb8e7d0933d0daad9079dbaa5f1463e7eb#4566b4fb8e7d0933d0daad9079dbaa5f1463e7eb"
 
 [[package]]
 name = "kern-occt"
 version = "0.4.0"
-source = "git+https://github.com/falkonda/PartScript?rev=535b8f1152ead6097fa4b03a55f4f5181774205a#535b8f1152ead6097fa4b03a55f4f5181774205a"
+source = "git+https://github.com/falkonda/PartScript?rev=4566b4fb8e7d0933d0daad9079dbaa5f1463e7eb#4566b4fb8e7d0933d0daad9079dbaa5f1463e7eb"
 dependencies = [
  "kern-math 0.4.0",
  "kern-script 0.4.0",
@@ -3871,7 +4032,7 @@ dependencies = [
 [[package]]
 name = "kern-script"
 version = "0.4.0"
-source = "git+https://github.com/falkonda/PartScript?rev=535b8f1152ead6097fa4b03a55f4f5181774205a#535b8f1152ead6097fa4b03a55f4f5181774205a"
+source = "git+https://github.com/falkonda/PartScript?rev=4566b4fb8e7d0933d0daad9079dbaa5f1463e7eb#4566b4fb8e7d0933d0daad9079dbaa5f1463e7eb"
 dependencies = [
  "kern-math 0.4.0",
  "rayon",

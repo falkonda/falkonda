@@ -9,6 +9,7 @@ mod fit;
 mod room;
 mod saved;
 mod wave;
+mod zigzag;
 
 use crate::chain::Chain;
 use crate::drag::Moved;
@@ -31,6 +32,7 @@ use wave::Turns;
 pub use fit::Near;
 pub use room::Side;
 pub use saved::{Purpose, Reason, SavedShape};
+pub use zigzag::{Zigzag, Zigzagged};
 
 /// How the right angles of a shape are cut.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]

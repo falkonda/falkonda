@@ -97,6 +97,7 @@ pub(super) fn marks(plan: &Plan) -> Vec<Mark> {
                 }
                 _ => (Likeness::Near, stand.says.clone()),
             },
+            Kind::Relay => (Likeness::Not, "which of its pins are the coil isn't known".to_owned()),
             Kind::Transistor => (Likeness::Near, stand.says.clone()),
             Kind::Chip if is_network => return None,
             Kind::Chip | Kind::Connector if has_current => match chip {

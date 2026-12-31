@@ -4,6 +4,7 @@
 use crate::app::{App, Command, Request};
 use crate::checks::Seen;
 use crate::document::{Document, Target};
+use crate::doing::{Asked, Doing};
 use crate::theme::{self, Color};
 use crate::ui::{Area, Side, id, text};
 use ecad_board::Board;
@@ -135,6 +136,8 @@ pub(crate) struct Differs {
     /// After putting two together.
     note: Option<Note>,
     is_joining: bool,
+    /// What the board does differently.
+    pub doing: Doing,
 }
 
 /// The shapes of what differs, on the sheet that is shown.
@@ -154,6 +157,7 @@ enum Pressed {
     Looks,
     Back(usize),
     Join,
+    Does(Asked),
 }
 
 /// A copy of what is open, for another thread.
@@ -276,6 +280,11 @@ impl Differs {
         note.clashes.iter().filter(|c| !is_settled(c)).collect()
     }
 
+    /// Whether anything differs that a board could behave differently by.
+    fn does_other(&self) -> bool {
+        self.found.iter().flatten().any(|c| !c.only_looks && c.kind != Kind::Drawings)
+    }
+
     fn visible(&self, c: &Change) -> bool {
         self.also_looks || !c.only_looks
     }
@@ -349,6 +358,7 @@ impl App {
         (self.differs.chooses, self.differs.shown, self.differs.trouble) = (false, None, None);
         (self.differs.found, self.differs.old, self.differs.drawn) = (None, None, None);
         (self.differs.note, self.differs.is_joining) = (None, false);
+        self.differs.doing = Doing::default();
         self.changed.all();
         std::thread::spawn(move || {
             let base = base.or_else(|| {
@@ -385,7 +395,11 @@ impl App {
         }
         let Some(doc) = &self.doc else { return };
         if self.differs.path != doc.path {
-            return self.begin_differs(None);
+            // What is still in the hand is not in the design yet, and would be missed.
+            if !self.has_hands_full() {
+                self.begin_differs(None);
+            }
+            return;
         }
         while let Some(work) = &self.differs.work {
             match work.try_recv() {
@@ -453,6 +467,30 @@ impl App {
             return;
         }
         self.light_differs();
+        self.look_at_doing();
+    }
+
+    /// Powers both versions up once it is known that they differ in more than looks.
+    fn look_at_doing(&mut self) {
+        let Some(doc) = self.doc.as_ref().filter(|d| !d.is_schematic()) else { return };
+        let before = self.differs.doing.found().is_some();
+        self.differs.doing.hear(&doc.board);
+        if before != self.differs.doing.found().is_some() {
+            self.changed.all();
+        }
+        if self.differs.found.is_some() && !self.differs.does_other() {
+            return self.differs.doing.forget();
+        }
+        let is_early = self.moving.is_some() || self.copper_is_coming() || self.auto.is_busy();
+        if is_early || !self.differs.does_other() || !self.differs.doing.wants(&doc.board) {
+            return;
+        }
+        let Some(old) = &self.differs.old else { return };
+        let settings = crate::doing::settings(self, &old.doc, doc);
+        let design = self.drawing();
+        let boards = [old.doc.board.clone(), doc.board.clone()];
+        let (project, pool, wake) = (old.project.clone(), self.compute.pool.clone(), self.wake.clone());
+        self.differs.doing.begin(boards, project, design, settings, pool, wake);
     }
 
     /// Puts the other one's changes to mine, in the background.
@@ -672,6 +710,9 @@ impl App {
             Some(Pressed::Show(i)) => self.show_difference(i),
             Some(Pressed::Join) => self.join_theirs(),
             Some(Pressed::Back(i)) => self.take_back(i),
+            Some(Pressed::Does(Asked::Show(i))) => self.show_behaviour(i),
+            Some(Pressed::Does(Asked::Again)) => self.differs.doing.again(),
+            Some(Pressed::Does(Asked::All)) => self.differs.doing.whole(),
             Some(Pressed::Looks) => {
                 self.differs.also_looks = !self.differs.also_looks;
                 (self.differs.shown, self.differs.drawn) = (None, None);
@@ -684,6 +725,8 @@ impl App {
         let shown = self.differs.shown.and_then(|i| self.differs.found.as_ref()?.get(i));
         let can_back = !self.looks_only() && shown.is_some_and(|c| self.can_bring_back(c));
         let looks_only = self.looks_only();
+        let is_board = self.doc.as_ref().is_some_and(|d| !d.is_schematic());
+        let now = self.now;
         let mut rest = area;
         let (ui, d) = (&mut self.ui, &self.differs);
         let mut pressed = None;
@@ -804,6 +847,10 @@ impl App {
         ui.scrolled("differences", rest, |ui, at| {
             let mut y = at.y;
             let mut kind = None;
+            if is_board && d.does_other() {
+                let asked = d.doing.show(ui, at, &mut y, rest, now);
+                pressed = asked.map(Pressed::Does).or(pressed.take());
+            }
             for (i, c) in shown {
                 if kind != Some(c.kind) {
                     kind = Some(c.kind);

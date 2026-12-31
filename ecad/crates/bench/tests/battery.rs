@@ -144,7 +144,7 @@ fn drains_linearly() {
 fn charges() {
     // 1200 V through 1 kΩ are 1.2 A, from 5 V into a cell at 3 V.
     with(&board(&parts("1k")), None, |bench, net| {
-        let state = bench.charging().unwrap().unwrap();
+        let state = bench.charging(&bench.run(Work::Normal).unwrap()).unwrap().unwrap();
         let (vbus, cell) = (at(&state, net("VBUS")), at(&state, net("+BATT")));
         let amps = 1.2;
         let part =

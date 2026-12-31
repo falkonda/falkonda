@@ -15,6 +15,19 @@ impl Bench<'_> {
         Air { celsius: self.around, flow }
     }
 
+    /// The board as warmth sees it, in its case if it has one. `None` without an outline.
+    pub fn warm_body(&self) -> Option<Body<'_>> {
+        Some(self.in_case(Body::with(self.board, self.memory.clone())?))
+    }
+
+    /// The body of this board, in the case if it has one.
+    pub(crate) fn in_case<'b>(&self, body: Body<'b>) -> Body<'b> {
+        match &self.case {
+            Some(case) => body.within(&**case),
+            None => body,
+        }
+    }
+
     /// Finds out how warm the board and its parts get in a state.
     pub fn warm(&self, body: &Body, state: &mut State, losses: Option<&Losses>) -> Warmth {
         self.warm_from(body, state, losses, None)

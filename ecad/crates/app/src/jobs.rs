@@ -103,6 +103,11 @@ const PLACE: &[Entry] = &[
         "Better pins for the processor",
         "Which ones are free to choose, so that tracks get short. Writes them down for the program",
     ),
+    run(
+        Command::SwapGates,
+        "Swap gates and pins that do the same",
+        "Gates, lines of a buffer, resistors in one case and pins of an FPGA, so that tracks get short",
+    ),
     run(Command::Usual, "Choose the usual footprints", "For all parts that have none yet"),
     run(
         Command::Outline,
@@ -165,6 +170,11 @@ const ROUTE: &[Entry] = &[
         "Rows of vias",
         "A wall beside a fast track or at the board's edge, or all over an area",
     ),
+    run(
+        Command::RoundOff,
+        "Make the corners of tracks round",
+        "Of the selected tracks, or of all. The way back is under More",
+    ),
     run(Command::Zone, "Fill an area with copper", "Mostly for ground"),
     run(
         Command::KeepOut,
@@ -194,6 +204,21 @@ const CHECK: &[Entry] = &[
     ),
     run(Command::Repair, "Repair mistakes", "All that the app can put right by itself"),
     run(
+        Command::Returns,
+        "Where the current flows",
+        "Every signal sends a current back. See its way, and whether a gap is in it",
+    ),
+    run(
+        Command::Pairs,
+        "Pairs, side by side",
+        "Where one line of a pair falls behind, what the glass in the board adds, and buttons that mend it",
+    ),
+    run(
+        Command::Encase,
+        "Check it in its case",
+        "Do plugs and buttons meet their openings, is a part in the way, and how warm does it get inside",
+    ),
+    run(
         Command::Signals,
         "Signals and radio noise",
         "Do clocks ring, does fast data arrive, and how loud is it for FCC and CE",
@@ -202,14 +227,9 @@ const CHECK: &[Entry] = &[
     run(Command::Review, "Review", "The list to go through before the board is made: what no program can see"),
     run(Command::What, "What is this, and why?", "For the part, track or place under the pointer"),
     run(
-        Command::Many,
-        "Several boards on one sheet",
-        "A panel, with strips and marks for the machine, to break apart later",
-    ),
-    run(
         Command::Product,
         "Several boards in one product",
-        "Which plug goes to which, over which cable, and whether they fit together",
+        "Which plug goes to which, whether they fit together, and the cables between them with their drawings",
     ),
     run(Command::Space, "See the board in 3D", "As it will look when it is made"),
 ];
@@ -223,9 +243,24 @@ const SIMULATE: &[Entry] = &[
     run(Command::Plots, "The circuit, in plots", "Voltages and currents over time and frequency, from the schematic"),
     run(Command::Simulate, "Power and heat", "How warm it gets, and where voltage is lost"),
     run(
+        Command::Differs,
+        "Compare with an earlier version",
+        "What it does differently: voltages, heat, start, lights",
+    ),
+    run(
+        Command::Shocks,
+        "Sparks and kicks",
+        "What a hand at a plug or a coil that is switched off breaks, and what protects it",
+    ),
+    run(
         Command::Broken,
         "Break each part once",
         "What dies, how hot it gets, and whether your test finds it",
+    ),
+    run(
+        Command::Ages,
+        "What ages, and when",
+        "Relays, fans, batteries, lamps, memories: what goes first, after how many years",
     ),
     run(Command::Analyzer, "Network analyzer", "Measures antennas, coils and fast lines"),
 ];
@@ -257,6 +292,26 @@ const MAKE: &[Entry] = &[
         Command::Drawings,
         "Drawings for the board house and assembly",
         "Sizes, holes, layers and parts on paper. Add views, sizes and notes",
+    ),
+    run(
+        Command::Many,
+        "Several boards on one sheet",
+        "A panel of the same or of different boards, to break apart later",
+    ),
+    run(
+        Command::Probes,
+        "Places for test probes",
+        "Which nets the needles of a factory reach, new spots for the others, and a list for the frame",
+    ),
+    run(
+        Command::Balance,
+        "Copper spread evenly",
+        "Shows where a layer has too little, and fills it with dots, so that the board stays flat",
+    ),
+    run(
+        Command::Backdrill,
+        "Holes drilled back",
+        "Finds holes whose unused ends harm fast signals, and has those drilled away",
     ),
     run(
         Command::ForCase,
@@ -321,6 +376,7 @@ const MORE: [(&str, &[Command]); 5] = [
             Command::Repeat,
             Command::Replace,
             Command::Table,
+            Command::SquareOff,
         ],
     ),
     (
@@ -374,6 +430,8 @@ const MORE: [(&str, &[Command]); 5] = [
 ];
 
 const ROW: f32 = 46.0;
+/// They stand closer before a list has to be scrolled, as what is out of sight isn't found.
+const CLOSE_ROW: f32 = 40.0;
 const WIDE: f32 = 460.0;
 const COLUMN: f32 = 292.0;
 
@@ -771,19 +829,21 @@ impl App {
         } else {
             Vec::new()
         };
+        let y = under.bottom() + 2.0;
+        let room = window.h - y - 8.0;
+        let each = ((room - 10.0) / lines.len().max(1) as f32).clamp(CLOSE_ROW, ROW);
         let group = |n: usize| (n as f32 + 1.0) * theme::ROW + 8.0;
         let tall = if is_long && columns < 4.0 {
             shown.iter().map(|g| group(g.1.len())).sum()
         } else if is_long {
             shown.iter().map(|g| group(g.1.len())).fold(0.0, f32::max)
         } else {
-            lines.len() as f32 * ROW
+            lines.len() as f32 * each
         };
         // Where not all columns fit, one below the other is easier to follow than two halves.
         let columns = if columns < 4.0 { 1.0 } else { columns };
         let w = if is_long { columns * COLUMN + 10.0 } else { WIDE }.min(window.w - 12.0);
-        let y = under.bottom() + 2.0;
-        let h = (tall + 10.0).min(window.h - y - 8.0);
+        let h = (tall + 10.0).min(room);
         let x = (under.x - 4.0).min(window.w - 6.0 - w).max(6.0);
         if w < 40.0 || h < 20.0 {
             return self.open_job(None);
@@ -812,8 +872,8 @@ impl App {
         std::mem::take(&mut self.ui.input.text);
         let mut chosen = self.jobs.chosen.min(last);
         if !is_long {
-            let top = chosen as f32 * ROW;
-            self.ui.reveal(job.name(), h - 10.0, top, top + ROW);
+            let top = chosen as f32 * each;
+            self.ui.reveal(job.name(), h - 10.0, top, top + each);
         }
         self.ui.panel(area);
         let title = text(theme::BODY, theme::TEXT).medium();
@@ -870,8 +930,8 @@ impl App {
                 return tall;
             }
             for (i, own_line) in lines.iter().enumerate() {
-                let line = Area::new(at.x + 5.0, at.y + i as f32 * ROW, at.w - 10.0, ROW);
-                let mut inner = row(ui, i, line).inset(0.0, 4.0);
+                let line = Area::new(at.x + 5.0, at.y + i as f32 * each, at.w - 10.0, each);
+                let mut inner = row(ui, i, line).inset(0.0, (each - 38.0) / 2.0);
                 let (name, says, key, is_off) = match *own_line {
                     Some(i) => {
                         let says = lacks[i].unwrap_or(own[i].says);

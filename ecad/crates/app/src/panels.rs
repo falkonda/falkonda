@@ -141,9 +141,14 @@ impl App {
             self.show_switch_on(rooms.checks);
             self.show_remarks(rooms.checks);
             self.show_broken(rooms.checks);
+            self.show_encased(rooms.checks);
+            self.show_ages(rooms.checks);
             self.show_live(rooms.checks);
             self.show_analyzer(rooms.checks);
             self.show_signals(rooms.checks);
+            self.show_returns(rooms.checks);
+            self.show_pairs(rooms.checks);
+            self.show_shocks(rooms.checks);
             self.show_wanted(rooms.checks);
             self.show_aide(rooms.checks);
             self.show_ruled(rooms.checks);
@@ -186,6 +191,10 @@ impl App {
         self.show_many(window);
         self.show_joined(window);
         self.show_pins(window);
+        self.show_swaps(window);
+        self.show_probes(window);
+        self.show_balance(window);
+        self.show_backdrill(window);
         self.show_printing(window);
         self.show_arrival(window);
         self.show_bringing(window);

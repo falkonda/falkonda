@@ -1,8 +1,9 @@
 use ecad_advice::{Advisor, SIDE_WAY};
 use ecad_board::{Board, Layer};
 use ecad_classes::{Class, Plan, Scope, plan_with};
+use ecad_finish::Sizes;
 use ecad_intent::{Chain, Doubt};
-use ecad_rules::Rules;
+use ecad_rules::{Rules, Settings};
 use ecad_shape::Places;
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -39,6 +40,13 @@ pub fn run(path: &str, options: &[&str]) -> crate::Outcome {
     if plan.is_empty() {
         println!("Nothing to set");
     } else if set {
+        // Where a board of KiCad 5 has its own rules, those beside it would not count.
+        if Settings::are_in(&board) {
+            let mut new = board.clone();
+            Sizes::of(&new).put(&mut new, "Rules in the project");
+            crate::files::save(&new, path)?;
+            ecad_finish::keep(&mut new, path)?;
+        }
         plan.store(path)?;
         println!("Set as net classes, tuning profiles and rules beside {}", path.display());
     }

@@ -1,9 +1,11 @@
 //! Operational amplifiers and comparators by the pins of their symbols, which are called `+` and `-`
 //! at all of them. So those work whose names are in no table as well.
 
+use crate::known::{self, ChipKind};
 use crate::view::View;
-use ecad_roles::PadRef;
+use ecad_roles::{PadRef, amps};
 use ecad_schematic::PinKind;
+use std::collections::BTreeMap;
 
 /// Comparators, by the starts of their names, and how long they take, in nanoseconds.
 const COMPARATORS: &str = "LM393 1300 LM2903 1300 LM339 1300 LM2901 1300 LMV393 300 LMV339 300 LMV331 300 TL331 1300 \
@@ -108,15 +110,52 @@ pub(crate) fn find(names: &str, pins: &[Pin]) -> Option<Triangles> {
         return None;
     }
     let supply = |names: &[&str]| {
-        let own = || (0..pins.len()).filter(|&k| names.contains(&&*pins[k].name));
+        let is_one = |k: &usize| pins[*k].name.replace(['_', '{', '}', '~'], "").split('/').any(|n| names.contains(&n));
+        let own = || (0..pins.len()).filter(is_one);
         own().find(|&k| pins[k].is_used).or_else(|| own().next())
     };
-    let high = supply(&["V+", "VS+", "+VS", "VCC", "VDD", "VS", "VCC+", "V_S+"])?;
-    let low = supply(&["V-", "VS-", "-VS", "VEE", "VSS", "GND", "VCC-", "V_S-"])?;
-    let places = places(pins, false)?;
-    let is_open = pins[places[0][2]].kind == Some(PinKind::OpenCollector);
+    let high = supply(&["V+", "VS+", "+VS", "VCC", "VDD", "VS", "VCC+", "+VCC", "VDD+", "+V", "VPOS", "VP"])?;
+    let low = supply(&["V-", "VS-", "-VS", "VEE", "VSS", "GND", "VCC-", "-VCC", "VDD-", "-V", "VNEG", "VN"])?;
+    let places = places(pins, false).or_else(|| is_named(names).then(|| numbered(pins)).flatten())?;
+    let is_open = pins[places[0][2]].kind == Some(PinKind::OpenCollector) || pulls_down(names);
     let is_comparator = is_open || delay(names).is_some();
     Some(Triangles { places, high, low, is_comparator, is_open })
+}
+
+/// Whether a name is that of an amplifier or comparator, whatever its pins are called.
+fn is_named(names: &str) -> bool {
+    let is_kind = |k: ChipKind| matches!(k, ChipKind::Amplifiers(_) | ChipKind::Comparators(_));
+    known::chip(names).is_some_and(|c| is_kind(c.kind)) || amps::find(names).is_some() || delay(names).is_some()
+}
+
+/// Whether a comparator only pulls down, if the symbol doesn't say so.
+fn pulls_down(names: &str) -> bool {
+    matches!(known::chip(names).map(|c| c.kind), Some(ChipKind::Comparators(_)))
+}
+
+/// The same for pins that have the number or letter of their amplifier in their names, as `1IN+`, `INA-`,
+/// `IN2+`, `+IN1` and `OUTB`.
+fn numbered(pins: &[Pin]) -> Option<Vec<[usize; 3]>> {
+    let mut units: BTreeMap<char, [Option<usize>; 3]> = BTreeMap::new();
+    for (k, pin) in pins.iter().enumerate() {
+        let name = pin.name.replace(['_', '{', '}', '~', ' '], "");
+        let is_unit = |c: char| matches!(c, '1'..='4' | 'A'..='D');
+        // What is left without the number has to be a name by itself.
+        let of = |at: usize| {
+            let unit = name[at..].chars().next().filter(|c| is_unit(*c))?;
+            let leg = match &*format!("{}{}", &name[..at], &name[at + 1..]) {
+                "IN+" | "+IN" | "+" => 0,
+                "IN-" | "-IN" | "-" => 1,
+                "OUT" | "VOUT" | "VO" => 2,
+                _ => return None,
+            };
+            Some((unit, leg))
+        };
+        let Some((unit, leg)) = (0..name.len()).filter(|&i| name.is_char_boundary(i)).find_map(of) else { continue };
+        units.entry(unit).or_default()[leg] = Some(k);
+    }
+    let all: Option<Vec<[usize; 3]>> = units.values().map(|u| Some([u[0]?, u[1]?, u[2]?])).collect();
+    all.filter(|a| !a.is_empty())
 }
 
 /// The places of plus, minus and output of every amplifier. `is_wide`: also with names that other chips
@@ -134,7 +173,6 @@ pub(crate) fn places(pins: &[Pin], is_wide: bool) -> Option<Vec<[usize; 3]>> {
             "OUT" => Leg::Out,
             // Its symbol leaves the name of the output away.
             name if (name.is_empty() || name == pin.number) && !is_silent => Leg::Out,
-            
             _ => continue,
         };
         legs.push((k, (pin.number.parse::<u32>().unwrap_or(k as u32 + 1), leg)));
@@ -160,6 +198,23 @@ mod tests {
         ];
         assert_eq!(groups(&four).unwrap()[0], [3, 2, 1]);
         assert_eq!(groups(&four[..5]), None);
+    }
+
+    /// OPA2192, LM339 and TLV2254 as the makers of parts for download draw them.
+    #[test]
+    fn numbers_in_the_names_tell_as_well() {
+        let pins = |all: &str| -> Vec<Pin> {
+            let one = |(i, name): (usize, &str)| Pin { number: (i + 1).to_string(), name: name.to_owned(), kind: None, is_used: true };
+            all.split(' ').enumerate().map(one).collect()
+        };
+        let own = find("OPA2192IDGK", &pins("OUTA -INA +INA V- +INB -INB OUTB V+")).unwrap();
+        assert_eq!((own.places, own.high, own.low, own.is_comparator), (vec![[2, 1, 0], [4, 5, 6]], 7, 3, false));
+        let own = find("863-LM339DR2G", &pins("OUT2 OUT1 VCC IN1- IN1+ IN2- IN2+ IN3- IN3+ IN4- IN4+ GND OUT4 OUT3")).unwrap();
+        assert_eq!((own.places[0], own.places[3], own.is_open), ([4, 3, 1], [10, 9, 12], true));
+        let quad = "1OUT 1IN- 1IN+ VDD+ 2IN+ 2IN- 2OUT 3OUT 3IN- 3IN+ VDD-/GND 4IN+ 4IN- 4OUT";
+        assert_eq!(find("TLV2254AIDR", &pins(quad)).unwrap().places.len(), 4);
+        // Drivers of motors have pins of such names as well.
+        assert!(find("DRV8833", &pins("OUTA -INA +INA V- +INB -INB OUTB V+")).is_none());
     }
 
     #[test]

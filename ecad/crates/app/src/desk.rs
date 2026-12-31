@@ -30,6 +30,7 @@ pub enum Call {
     SaveOrder(PathBuf),
     SaveTable(PathBuf),
     SaveFaults(PathBuf),
+    SaveAges(PathBuf),
     Cards(Vec<Card>),
 }
 
@@ -240,6 +241,10 @@ impl Desk {
                 self.choosing = false;
                 self.events.push(Event::SaveFaults(path));
             }
+            Call::SaveAges(path) => {
+                self.choosing = false;
+                self.events.push(Event::SaveAges(path));
+            }
             Call::Cards(cards) => self.events.push(Event::Cards(cards)),
         }
     }
@@ -277,7 +282,7 @@ impl Desk {
                 Request::ChooseFile => self.choose(),
                 Request::ChooseBoard(folder) => {
                     let dialog = rfd::AsyncFileDialog::new()
-                        .set_title("Another board of the product")
+                        .set_title("Another board")
                         .add_filter("Projects of KiCad", &["kicad_pro", "kicad_pcb", "kicad_sch"]);
                     let dialog = match folder {
                         Some(folder) => dialog.set_directory(folder),
@@ -302,6 +307,16 @@ impl Desk {
                     let dialog = rfd::AsyncFileDialog::new()
                         .set_title("A drawing of the case or the board")
                         .add_filter("DXF drawings", &["dxf", "DXF"]);
+                    let dialog = match folder {
+                        Some(folder) => dialog.set_directory(folder),
+                        None => dialog,
+                    };
+                    self.ask(dialog, None);
+                }
+                Request::ChooseCase(folder) => {
+                    let dialog = rfd::AsyncFileDialog::new()
+                        .set_title("The case of the board")
+                        .add_filter("Cases as STEP files", &["step", "stp", "stpz", "STEP", "STP", "STPZ"]);
                     let dialog = match folder {
                         Some(folder) => dialog.set_directory(folder),
                         None => dialog,
@@ -371,6 +386,11 @@ impl Desk {
                     let dialog = rfd::AsyncFileDialog::new().set_title("Save what happens when each part breaks");
                     let dialog = dialog.set_file_name(format!("{name}-broken-parts.csv"));
                     self.ask(dialog.add_filter("Tables", &["csv"]), Some(Call::SaveFaults));
+                }
+                Request::NameAges(name) => {
+                    let dialog = rfd::AsyncFileDialog::new().set_title("Save what ages, and when");
+                    let dialog = dialog.set_file_name(format!("{name}-ageing.csv"));
+                    self.ask(dialog.add_filter("Tables", &["csv"]), Some(Call::SaveAges));
                 }
                 Request::KeepScripts => self.app.scripts.keep(),
                 Request::NameProject => self.name_project(),

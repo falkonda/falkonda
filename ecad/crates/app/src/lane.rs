@@ -596,8 +596,7 @@ impl Hand<'_> {
     fn laid(&mut self) -> Option<Laid> {
         let (start, is_drag) = self.start?;
         let nets = self.router.nets();
-        let changes = self.router.changes();
-        let mut head = self.router.head();
+        let (changes, mut head) = self.router.shown();
         let (mut own, mut pushed) = (Vec::new(), Vec::new());
         for copper in changes.shown().filter(|&c| !head.contains(c)) {
             // What earlier clicks have kept is a part of the track.

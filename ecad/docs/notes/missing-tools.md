@@ -11,13 +11,7 @@ Worked off from the top. One is finished, with window, command, guide and tests,
 | | Tool | Who has it | State here |
 | --- | --- | --- | --- |
 | 1 | Blind, buried and laser vias as a choice, with what they gain and cost | all | Laid by hand and checked, with a choice where they may be; the autorouter's part and the price are in work. See [short-vias](short-vias.md) |
-| 7 | Several different boards on one sheet | Altium, Allegro, Xpedition | Copies of one board work (`ecad panel`); different boards on one sheet don't |
-| 10 | Swap gates and pairs, and pins of any chip, and tell the schematic | all | Pins of processors are chosen by themselves (`ecad pins`); gates, FPGAs and resistor arrays aren't |
-| 12 | Places for test probes: chosen, and how much they reach | Altium, Allegro | Test points are written out, not planned |
-| 13 | Copper spread evenly over a layer | Altium, Allegro | Missing. Rows of vias are done (`ecad vias`) |
-| 14 | Holes drilled back, set in the window | Altium, Allegro, Xpedition | Read, checked and written; can't be set |
 | 15 | Rigid-flex: zones with their own layers, bends, bending radius | Altium, Allegro, Xpedition | Areas with their own layers, bends, stiffeners, checks, folded in 3D and STEP, Gerber and a drawing (`ecad flex`). Hatched copper, and tracks laid straight, beside each other and round by one click. Areas in ODB++ are missing. See [rigid-flex](rigid-flex.md) |
-| 16 | Several boards in one product, and the cables between | Altium, Xpedition | Joined, checked, shown in 3D with what is in the way, a new board begun from the plugs of another one, and made together, with tables of the cables (`ecad product`). Drawings of cables and bundles that branch are missing. See [products](products.md) |
 | 19 | Several people on one board at once | Altium, Allegro (Symphony), Xpedition | Missing. Needs a server, which people would run themselves: only a plan for now |
 | 20 | Parts inside the board, bare chips with bond wires, circuits on bodies | Altium, Allegro | Missing. Few need it |
 
@@ -25,10 +19,7 @@ Being built elsewhere: a page for the rules and net classes.
 
 ## Areas with work of their own
 Each is worked on by itself; take away here what is done.
-- **Simulation:** expected lifetime of parts other than capacitors that dry out: relays, fans, batteries, lamps (Allegro tells it).
 - **Part library:** one library for a team.
-- **Routing by hand:** curved tracks everywhere, zigzag against the weave of the glass.
-- **Fast signals:** how one line of a pair lags along its way, dielectrics that change with frequency in the stack.
 
 ## What no other program has
 Not proven: none of the four mentions them where we looked.
@@ -37,8 +28,8 @@ Not proven: none of the four mentions them where we looked.
 | --- | --- | --- |
 | Done | **First switch-on, step by step** (`ecad first`, Shift F10). When the real board arrives: measure here, it should say 3.3 V. If it doesn't, the likely cause and the next place to measure | The simulation knows each voltage already. Today this is a day with a meter and the schematic |
 | Done | **Broken on purpose** (`ecad broken`, Alt F12). Each part open, shorted or turned round once, in simulation: what dies, how hot it gets, and would the test find it? | Safety reviews ask for this list, and people write it by hand |
-| E | **Two versions compared by what they do.** Not only which track moved, but "the regulator is 8 degrees cooler and starts 2 ms later" | A list of moved tracks doesn't say if it got better |
-| F | **Heat and buttons in the real case.** Air, screws, plugs and fingers checked with the case around the board | Board and case are in one program only here |
+| Done | **Two versions compared by what they do** (`ecad diff --does`, at the top of *What has changed*). Not only which track moved, but "the regulator is 8 degrees cooler and starts 2 ms later" | A list of moved tracks doesn't say if it got better |
+| F | **Heat and buttons in the real case.** Done: `ecad case`, page "Check in its case", see [real-case](real-case.md). Open: cases with several boards, a measurement of a real small case | Board and case are in one program only here |
 | Done | **Will it solder?** (`ecad solder`, F7). Small parts that would stand up in the oven, because one pad warms up slower than the other, and what to change. See [soldering](soldering.md) | It shows up only in the factory, and we know the copper around each pad |
 
 ## Sources

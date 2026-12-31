@@ -1,6 +1,7 @@
 //! Boards that run from a battery: how far down they work, and how warm it gets to fill it.
 
 use crate::element::Does;
+use crate::state::Other;
 use crate::{Bench, Note, State, Work, three};
 use std::collections::HashMap;
 
@@ -27,11 +28,11 @@ pub struct Fades {
 impl Bench<'_> {
     /// The state while the chargers work on batteries that are nearly empty, which is when they get
     /// warmest. `None` if there are none, or what they do isn't known.
-    pub fn charging(&self) -> Result<Option<State>, String> {
+    pub fn charging(&self, near: &State) -> Result<Option<State>, String> {
         let has_one = self.elements.iter().any(|e| matches!(e.does, Does::Charger { .. }));
         let empty = |i: usize| Some(self.inputs[i].cells).filter(|c| *c > 0).map(|c| EMPTY * f64::from(c));
         has_one
-            .then(|| self.run_with(Work::Normal, true, &crate::state::Other::of(&self.fed_with(empty)), &HashMap::new()))
+            .then(|| self.run_with(Work::Normal, true, &Other { near: Some(near), ..Other::of(&self.fed_with(empty)) }, &HashMap::new()))
             .transpose()
     }
 
@@ -59,7 +60,7 @@ impl Bench<'_> {
             };
             let at = |volts: f64| {
                 let own = |input: usize| (input == i).then_some(volts * cells);
-                self.run_changed(Work::Most, &self.fed_with(own))
+                self.run_changed(Work::Most, &self.fed_with(own), Some(most))
             };
             let Some(mut net) = low(&at(EMPTY)?) else { continue };
             let (mut bad, mut good) = (EMPTY, (input.volts / cells).max(USUAL));
