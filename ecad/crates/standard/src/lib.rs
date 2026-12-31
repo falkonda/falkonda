@@ -30,10 +30,12 @@ mod probe;
 mod qfn;
 mod qfp;
 mod quartz;
+mod rows;
 mod samtec;
 mod slide;
 mod small;
 mod so;
+mod soj;
 mod son;
 mod sot;
 mod sot89;
@@ -193,7 +195,11 @@ pub fn libraries() -> Vec<Library> {
             description: "Diodes that lie on the board",
             footprints: diode::all(),
         },
-        Library { name: "Diode_THT", description: "Diodes with wires", footprints: wire::diodes() },
+        Library {
+            name: "Diode_THT",
+            description: "Diodes with wires",
+            footprints: [wire::diodes(), rows::diodes()].concat(),
+        },
         Library { name: "Crystal", description: "Crystals", footprints: quartz::all() },
         Library {
             name: "Jumper",
@@ -208,7 +214,7 @@ pub fn libraries() -> Vec<Library> {
         Library {
             name: "Resistor_THT",
             description: "Resistors with wires",
-            footprints: wire::resistors(),
+            footprints: [wire::resistors(), rows::resistors()].concat(),
         },
         Library {
             name: "Capacitor_THT",
@@ -250,7 +256,7 @@ pub fn libraries() -> Vec<Library> {
         Library {
             name: "Package_SO",
             description: "Chips with two rows of bent leads that lie on the board",
-            footprints: so::all(),
+            footprints: [so::all(), soj::all()].concat(),
         },
         Library {
             name: "Package_SON",

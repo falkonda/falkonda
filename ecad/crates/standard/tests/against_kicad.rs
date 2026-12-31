@@ -167,6 +167,9 @@ fn pads_are_where_kicad_has_them() {
                 0.051
             } else if is_chip {
                 0.13
+            } else if name == "Diode_Bridge_Vishay_KBPC1" {
+                // The sheet has a square; one wire of KiCad's stands 0.1 mm beside it.
+                0.101
             } else if name.contains("Pitch6.35mm") {
                 0.031
             } else {

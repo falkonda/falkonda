@@ -25,7 +25,7 @@ struct Family {
     metal: &'static [(u32, [f64; 2])],
 }
 
-const FAMILIES: [Family; 31] = [
+const FAMILIES: [Family; 38] = [
     Family {
         names: &["SOIC", "SO"],
         more: "",
@@ -493,6 +493,111 @@ const FAMILIES: [Family; 31] = [
         standard: "MS-024",
         metal: &[],
     },
+    // Its footprint in the sheet: pads from 2.5 to 3.75 mm from the middle, 0.9 mm wide.
+    Family {
+        names: &["SOP", "SSOP"],
+        more: "",
+        across: "4.4",
+        pitch: 1.27,
+        body: [4.2, 4.6],
+        span: [6.3, 7.2],
+        width: [0.3, 0.5],
+        foot: [0.35, 0.65],
+        lengths: &[(4, 2.6)],
+        off: 0.3,
+        standard: "Vishay VOS618A",
+        metal: &[],
+    },
+    // Its footprint in the sheet: pads from 4.1 to 5.4 mm from the middle.
+    Family {
+        names: &["SOP"],
+        more: "",
+        across: "7.5",
+        pitch: 2.54,
+        body: [7.3, 7.7],
+        span: [9.8, 10.5],
+        width: [0.35, 0.55],
+        foot: [0.3, 1.0],
+        lengths: &[(4, 4.1)],
+        off: 0.1,
+        standard: "Vishay TCLT1000",
+        metal: &[],
+    },
+    // Renesas has 7.5 to 8.0 mm from tip to tip, ROHM 7.8 mm.
+    Family {
+        names: &["SO"],
+        more: "",
+        across: "5.3",
+        pitch: 1.27,
+        body: [5.0, 5.6],
+        span: [7.4, 8.2],
+        width: [0.35, 0.51],
+        foot: [0.5, 1.05],
+        lengths: &[(14, 10.2), (16, 10.2), (20, 12.6), (24, 15.0)],
+        off: 0.3,
+        standard: "JEITA P-SOP14-5.5x10.06-1.27",
+        metal: &[],
+    },
+    // The same for memories and older logic.
+    Family {
+        names: &["SOIC"],
+        more: "",
+        across: "5.3",
+        pitch: 1.27,
+        body: [5.13, 5.4],
+        span: [7.4, 8.26],
+        width: [0.35, 0.51],
+        foot: [0.5, 1.05],
+        lengths: &[(8, 5.3), (8, 6.2)],
+        off: 0.3,
+        standard: "JEITA P-SOP8-5.3",
+        metal: &[],
+    },
+    // Another name for a wide SOIC.
+    Family {
+        names: &["SOP"],
+        more: "",
+        across: "7.5",
+        pitch: 1.27,
+        body: [7.4, 7.6],
+        span: [10.0, 10.6],
+        width: [0.31, 0.51],
+        foot: [0.4, 1.27],
+        lengths: &[(20, 12.8), (24, 15.4)],
+        off: 0.1,
+        standard: "MS-013",
+        metal: &[],
+    },
+    // MS-013 AF, and long bodies with fewer leads (isolators).
+    Family {
+        names: &["SOIC"],
+        more: "W",
+        across: "7.5",
+        pitch: 1.27,
+        body: [7.4, 7.6],
+        span: [10.0, 10.6],
+        width: [0.31, 0.51],
+        foot: [0.4, 1.27],
+        lengths: &[(14, 9.0), (16, 12.8), (20, 15.4)],
+        off: 0.1,
+        standard: "MS-013",
+        metal: &[],
+    },
+    // Memories. The leads are at the short sides.
+    Family {
+        names: &["TSOP-I"],
+        more: "",
+        across: "11.8",
+        pitch: 0.5,
+        body: [11.7, 11.9],
+        span: [13.2, 13.6],
+        width: [0.16, 0.27],
+        foot: [0.3, 0.7],
+        lengths: &[(32, 8.0)],
+        off: 0.1,
+        standard: "ISSI IS61C1024AL",
+        metal: &[],
+    },
 ];
 
 pub(crate) fn all() -> Vec<(String, String)> {
@@ -552,8 +657,11 @@ impl Family {
         let made = package.footprint(Density::Nominal).expect("the sizes above are those of chips");
         let below = metal.map_or(String::new(), |[x, y]| format!(", metal of {x} x {y} mm below"));
         let about = format!(
-            "{first}, {leads} leads, {} x {long} mm, pitch {} mm{below}, JEDEC {}, pads by IPC-7351B",
-            self.across, self.pitch, self.standard
+            "{first}, {leads} leads, {} x {long} mm, pitch {} mm{below}, {}{}, pads by IPC-7351B",
+            self.across,
+            self.pitch,
+            if self.standard.starts_with('M') { "JEDEC " } else { "" },
+            self.standard
         );
         // A QSOP is an SSOP of the same size, and only that one always has a body. Metal below does not
         // show, so those chips look like the ones without it.
@@ -565,8 +673,12 @@ impl Family {
             other => other,
         };
         let body = format!("{family}-{leads}{}{size_of}", self.more);
-        // There is no 3D file for the shortest ones, so the program draws a body by their size.
-        let model = match self.pitch == 0.4 && leads <= 20 {
+        // There is no 3D file for these, so the program draws a body by their size.
+        let lacks = self.pitch == 0.4 && leads <= 20
+            || (first, self.across) == ("SO", "5.3")
+            || (first, self.across) == ("SOP", "7.5")
+            || (first, leads) == ("SSOP", 4);
+        let model = match lacks {
             true => String::new(),
             false => format!(
                 "(model \"${{KICAD10_3DMODEL_DIR}}/Package_SO.3dshapes/{body}.step\" \

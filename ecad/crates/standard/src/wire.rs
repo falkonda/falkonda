@@ -42,14 +42,72 @@ enum Mark {
 /// Size by DIN, length, thickness, wire, hole, and how far apart the wires are, lying and standing.
 /// Vishay MBA, MBB, MBE (28766) and BCcomponents; the two small ones also Yageo MF0.
 type Axial = (&'static str, [f64; 4], &'static [&'static str], &'static [&'static str]);
-const RESISTORS: [Axial; 3] = [
+const RESISTORS: [Axial; 8] = [
     ("0204_L3.6mm_D1.6mm", [3.6, 1.6, 0.5, 0.7], &["5.08", "7.62"], &["1.90", "2.54", "5.08"]),
     ("0207_L6.3mm_D2.5mm", [6.5, 2.5, 0.6, 0.8], &["7.62", "10.16", "15.24"], &["2.54", "5.08"]),
     ("0414_L11.9mm_D4.5mm", [11.9, 4.5, 0.8, 1.2], &["15.24", "20.32", "25.40"], &["5.08", "7.62"]),
+    // Vishay PR02 (28729), PR03, WR5 (20128) and WK8: wires of 0.78 mm, up to 0.05 mm more.
+    (
+        "0411_L9.9mm_D3.6mm",
+        [10.0, 3.9, 0.83, 1.2],
+        &["12.70", "15.24", "17.78", "20.32", "25.40"],
+        &["5.08", "7.62"],
+    ),
+    (
+        "0617_L17.0mm_D6.0mm",
+        [17.0, 6.0, 0.83, 1.2],
+        &["20.32", "25.40", "30.48"],
+        &["5.08", "7.62"],
+    ),
+    ("0922_L20.0mm_D9.0mm", [20.0, 9.0, 0.83, 1.2], &["25.40", "30.48"], &["7.62"]),
+    // Yageo CFR-50 and CFR200.
+    (
+        "0309_L9.0mm_D3.2mm",
+        [9.0, 3.3, 0.6, 0.8],
+        &["12.70", "15.24", "20.32", "25.40"],
+        &["2.54", "5.08"],
+    ),
+    (
+        "0516_L15.5mm_D5.0mm",
+        [15.5, 5.0, 0.85, 1.2],
+        &["20.32", "25.40", "30.48"],
+        &["5.08", "7.62"],
+    ),
+];
+
+/// Resistors in a box: name, what it is, size, how far apart the wires are, the thickest wire, hole. Vishay
+/// CPCP and CPCF (30218): wires of 0.813 mm, up to 0.127 mm more. CNS 020 (60051): flat, 0.51 x 0.25 mm.
+type Block = (&'static str, &'static str, [f64; 2], &'static str, f64, f64);
+const BLOCKS: [Block; 4] = [
+    (
+        "Radial_Power_L11.0mm_W7.0mm",
+        "Resistor for 2 W, Vishay CPCP02 and CPCF02",
+        [11.0, 7.0],
+        "5.00",
+        0.94,
+        1.2,
+    ),
+    (
+        "Radial_Power_L12.0mm_W8.0mm",
+        "Resistor for 3 W, Vishay CPCP03 and CPCF03",
+        [12.0, 8.0],
+        "5.00",
+        0.94,
+        1.2,
+    ),
+    (
+        "Radial_Power_L13.0mm_W9.0mm",
+        "Resistor for 5 W, Vishay CPCP05 and CPCF05",
+        [13.0, 9.0],
+        "5.00",
+        0.94,
+        1.2,
+    ),
+    ("Box_L8.4mm_W2.5mm", "Exact resistor, Vishay CNS 020", [8.4, 2.5], "5.08", 0.57, 0.8),
 ];
 
 /// The same, by JEDEC DO-204 (AG, AH, AL, AC). DO-41 also by MCC.
-const DIODES: [Axial; 4] = [
+const DIODES: [Axial; 8] = [
     ("DO-34_SOD68", [3.04, 1.9, 0.55, 0.75], &["7.62", "10.16", "12.70"], &["2.54", "5.08"]),
     (
         "DO-35_SOD27",
@@ -59,6 +117,12 @@ const DIODES: [Axial; 4] = [
     ),
     ("DO-41_SOD81", [5.2, 2.71, 0.9, 1.1], &["7.62", "10.16", "12.70"], &["2.54", "3.81", "5.08"]),
     ("DO-15", [7.62, 3.55, 0.88, 1.2], &["10.16", "12.70", "15.24"], &["2.54", "3.81", "5.08"]),
+    // Vishay 1.5KE (88301), 1N5820 (88526) and P600 (88692), which differ in their wires.
+    ("DO-201", [9.5, 5.3, 1.07, 1.3], &["12.70", "15.24"], &["3.81", "5.08"]),
+    ("DO-201AD", [9.5, 5.3, 1.32, 1.6], &["12.70", "15.24"], &["3.81", "5.08"]),
+    ("P600_R-6", [9.1, 9.1, 1.32, 1.6], &["12.70", "20.00"], &["7.62"]),
+    // 1N4001S to 1N4007S of Hongjiacheng.
+    ("A-405", [5.2, 2.7, 0.64, 0.9], &["7.62", "10.16", "12.70"], &["2.54", "5.08"]),
 ];
 
 /// Thickness, the thickest wire, hole, and how far apart the wires are. Panasonic FC, FR and M: 0.45, 0.5,
@@ -293,6 +357,20 @@ pub(crate) fn resistors() -> Vec<(String, String)> {
         out.extend(lying.iter().map(|p| part(p, "Horizontal", Body::Lying { long, thick })));
         let up = |p: &&str| part(p, "Vertical", Body::Standing { thick, at_second: false });
         out.extend(standing.iter().map(up));
+    }
+    for (name, about, [long, wide], pitch, wire, hole) in BLOCKS {
+        out.push(Part {
+            library: "Resistor_THT",
+            name: format!("R_{name}_P{pitch}mm"),
+            about: format!("{about}, wires {pitch} mm apart"),
+            tags: "resistor",
+            body: Body::Block { long, wide },
+            pitch: number(pitch),
+            wire,
+            hole,
+            second: 0.0,
+            mark: Mark::None,
+        });
     }
     out.iter().map(Part::file).collect()
 }
