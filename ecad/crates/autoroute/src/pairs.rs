@@ -60,6 +60,8 @@ pub struct Pair {
     pub pad_clearance: f64,
     /// Whether its impedance and equal lengths matter. Other pairs should only lie together.
     pub is_fast: bool,
+    /// The layers for which a rule of the board says how wide its lines are.
+    pub ruled: u32,
     /// The width and gap to take on each layer where the lines above find no room.
     pub narrow: Vec<(f64, f64)>,
     /// Whether its lines find their ways alone, because there is none where both have room.
@@ -181,7 +183,7 @@ pub fn find(board: &Board, intent: &Intent, checker: &Checker<'_>, layers: &[Lay
         let is_fast = net.ohms.is_some() || net.bus.is_fast();
         // What KiCad gives to all classes is not anyone's choice.
         let is_chosen = (class.get(Size::PairWidth), class.get(Size::PairGap)) != (Some(200_000), Some(250_000));
-        let mut pair = Pair { nets: [p.0, n.0], width: Vec::new(), gap: Vec::new(), clearance: Vec::new(), closest: Vec::new(), pad_clearance: 0.0, is_fast, narrow: Vec::new(), is_apart: false, wide_in: 0, wide: 0.0 };
+        let mut pair = Pair { nets: [p.0, n.0], width: Vec::new(), gap: Vec::new(), clearance: Vec::new(), closest: Vec::new(), pad_clearance: 0.0, is_fast, ruled: 0, narrow: Vec::new(), is_apart: false, wide_in: 0, wide: 0.0 };
         let pads: Vec<Item<'_>> = Item::all(board).filter(|i| matches!(i, Item::Pad(..)) && (i.net() == Some(p) || i.net() == Some(n))).collect();
         for (l, &layer) in layers.iter().enumerate() {
             let track = |net: NetId| Track {
@@ -193,6 +195,7 @@ pub fn find(board: &Board, intent: &Intent, checker: &Checker<'_>, layers: &[Lay
             // Whoever wrote a rule for it has worked it out for the layers of the board.
             let is_ruled = width.as_ref().is_some_and(|w| w.opt_rule.is_some_and(|r| r.source == Source::Custom));
             let width = width.map(|l| l.range);
+            pair.ruled |= u32::from(is_ruled) << l;
             let gap = checker.eval(Kind::PairGap, Item::Track(&a), Some(Item::Track(&b)), Some(layer)).map(|l| l.range);
             let clearance = checker.eval(Kind::Clearance, Item::Track(&a), Some(Item::Track(&b)), Some(layer)).map_or(0, |l| l.min());
             let least = width.as_ref().and_then(|w| w.min).unwrap_or(100_000).max(75_000);
@@ -282,12 +285,13 @@ impl Task {
                 continue;
             }
             let base = self.nets[pair.nets[0] as usize].class;
-            // Layers where the lines would have to be much wider than on the outer ones are left out.
+            // Layers where the lines would have to be much wider than on the outer ones are left out, unless somebody wrote rules
+            // for them, as on boards with many layers.
             let fat_on = |l: usize| CORNER * pair.pitch(l) + pair.width[l];
             let last = self.layers.len() - 1;
             let is_wished = |l: usize| self.nets[pair.nets[0] as usize].dear.get(l).is_some_and(|d| *d <= 1.0);
             let limit = MUCH_WIDER * fat_on(0).min(fat_on(last));
-            let good: Vec<usize> = (0..=last).filter(|&l| l == 0 || l == last || fat_on(l) <= limit || is_wished(l)).collect();
+            let good: Vec<usize> = (0..=last).filter(|&l| l == 0 || l == last || fat_on(l) <= limit || is_wished(l) || pair.ruled >> l & 1 == 1).collect();
             let own = &self.nets[pair.nets[0] as usize];
             let (dear, alone, goes_down, no_vias, whole) = (own.dear.clone(), own.alone, own.goes_down, own.no_vias, own.whole);
             let barred = (0..=last).filter(|l| !good.contains(l)).fold(own.barred, |b, l| b | 1 << l);

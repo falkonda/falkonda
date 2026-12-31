@@ -1,6 +1,6 @@
 //! Draws where a net can get to from one of its pins if other nets do not matter, and where walls
 //! are: BOARD NET X Y RADIUS LAYER OUT.ppm. The pin is the one closest to the middle.
-use ecad_autoroute::{cells::FREE, grid::STEPS};
+use ecad_autoroute::{cells::{BLOCKED, FREE}, grid::STEPS};
 use ecad_autoroute::{route::Router, task::Task};
 use ecad_board::Board;
 use ecad_geom::Vec2;

@@ -19,7 +19,8 @@ fn main() {
     let number = |l: ecad_board::Layer| task.layers.iter().position(|&o| o == l);
     if let Some(only) = std::env::args().nth(2).filter(|n| board.nets.iter().any(|b| b == n)) {
         let n = &task.nets[board.nets.iter().position(|b| *b == only).unwrap()];
-        return println!("{:?}\n{:?}", task.classes[n.class].name, n.partner);
+        let of = task.pairs.iter().find(|p| p.nets.iter().any(|&o| board.nets[o as usize] == only));
+        return println!("{:?}\n{:?}\n{of:?}\nbarred {:b}, whole {:b}, alone {:b}, dear {:?}, prices {:?}", task.classes[n.class].name, n.partner, n.barred, n.whole, n.alone, n.dear, task.prices);
     }
     let mut world = World::new(&task);
     let mut all: Vec<Piece> = Vec::new();

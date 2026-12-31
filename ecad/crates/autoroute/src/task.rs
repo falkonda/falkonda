@@ -119,6 +119,8 @@ pub enum Wide {
     Asked(f64),
     /// The tracks had it before.
     Before(f64),
+    /// Nothing wider is laid, but beside the track there should be as much room, for shapes that make it longer.
+    Room(f64),
 }
 
 impl Net {
@@ -1339,6 +1341,8 @@ impl Task {
         const MOST: f64 = 15.0;
         /// How much worse a thin track is for them.
         const TOO_THIN: f32 = 3.0;
+        /// How far a track goes for room beside it.
+        const NO_ROOM: f32 = 8.0;
         // Each width needs more memory and time, which large boards do not have.
         const LARGE: f64 = 30e6;
         let (step, size) = (self.grid_step(), self.bounds.size());
@@ -1354,6 +1358,7 @@ impl Task {
                 let usual = class.width[l];
                 let before = match net.wished {
                     Some(Wide::Asked(w)) => return w.max(class.thinnest[l]).min(widest(l)),
+                    Some(Wide::Room(w)) => return w.max(usual),
                     Some(Wide::Before(w)) => w,
                     None => 0.0,
                 };
@@ -1366,7 +1371,7 @@ impl Task {
             let net = &mut self.nets[n];
             net.neck.iter_mut().zip(&width).for_each(|(neck, w)| *neck = neck.min(*w));
             net.width = width;
-            net.narrow = if !is_own { NARROW } else if is_needed { TOO_THIN } else { NOT_NICE };
+            net.narrow = if !is_own { NARROW } else if matches!(net.wished, Some(Wide::Room(_))) { NO_ROOM } else if is_needed { TOO_THIN } else { NOT_NICE };
         }
     }
 

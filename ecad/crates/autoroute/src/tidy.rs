@@ -694,7 +694,13 @@ impl<'a> Tidy<'a> {
             if open <= allowed {
                 // Alone, or in a part of the board, they may do no harm.
                 let back: Vec<u32> = back.into_iter().collect();
-                for some in back.chunks(if back.len() > FEW { back.len() } else { 1 }) {
+                let size = match back.len() {
+                    0..=FEW => 1,
+                    // All together once more would end the same way, and never.
+                    all if all == nets.len() => all.div_ceil(2),
+                    all => all,
+                };
+                for some in back.chunks(size) {
                     self.change(router, some, before, area, how, what);
                 }
                 return;

@@ -59,11 +59,12 @@ impl Tidy<'_> {
         let usual = task.supply_width(net, s.layer);
         let wish = match net.wished {
             Some(Wide::Asked(w)) => w,
+            Some(Wide::Room(_)) => return None,
             Some(Wide::Before(w)) => w.max(needed.max(usual).min(WIDEST)),
             None => needed.max(usual).min(WIDEST),
         };
         let wish = wish.min(class.widest[s.layer]).min(MOST_WISHED);
-        let is_wished = net.wished.is_some_and(|(Wide::Asked(w) | Wide::Before(w))| w == wish);
+        let is_wished = net.wished.is_some_and(|(Wide::Asked(w) | Wide::Before(w) | Wide::Room(w))| w == wish);
         let wish = if is_wished { wish } else { (wish / STEP).ceil() * STEP };
         if wish > class.widest[s.layer] || wish <= 2.0 * s.half {
             return None;

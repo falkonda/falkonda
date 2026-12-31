@@ -71,7 +71,7 @@ use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
 use std::sync::{Arc, OnceLock};
 use crate::pairs::Link;
 use crate::route::{Effort, Router};
-use crate::task::{Task, ViaSize};
+use crate::task::{Task, ViaSize, Wide};
 use crate::wishes::{Before, Wishes};
 
 /// What came out of routing a board.
@@ -246,7 +246,9 @@ fn route_with(task: Task, board: &Board, rules: &Rules, watch: &Watch, log: bool
         }
         found.iter().any(|f| f.1)
     };
-    if !is_done && !is_last {
+    // Who wants room beside a few tracks tries again with fewer of them.
+    let is_once = task.nets.iter().any(|n| matches!(n.wished, Some(Wide::Room(_))));
+    if !is_done && !is_last && !is_once {
         if !effort.is_over() && !is_far_too_full {
             is_done = take(trial.run_some(1..COUNT - 1, watch, &effort));
         }
@@ -257,6 +259,13 @@ fn route_with(task: Task, board: &Board, rules: &Rules, watch: &Watch, log: bool
     best.is_cut_short = is_short && !is_done;
     find_reasons(&task, &mut best.open, watch);
     cut::at_areas(&task, board, rules, &mut best.copper);
+    // The room beside them is for others to use.
+    for t in &mut best.copper.tracks {
+        let net = &task.nets[t.net.0 as usize];
+        if let (Some(Wide::Room(_)), Some(l)) = (net.wished, task.layers.iter().position(|l| *l == t.layer)) {
+            t.width = t.width.min(task.classes[net.class].width[l] as Nm);
+        }
+    }
     best
 }
 
