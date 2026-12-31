@@ -1,11 +1,10 @@
 //! A small design, written the way new versions of Capture write them.
 
 use super::Design;
-use crate::pair::{self, Names};
 use ecad_board::{Layer, LayerSet};
 use ecad_geom::pt;
 use ecad_import::board::{Board, Field, Footprint, Pad, Text};
-use ecad_import::{Compound, Import};
+use ecad_import::{Compound, Import, pair};
 use std::collections::BTreeMap;
 
 type Made = Vec<u8>;
@@ -411,7 +410,7 @@ fn a_board_and_its_schematic() {
         ],
         ..Board::default()
     };
-    pair::add(&mut done, Import { board: Some(board), ..Import::default() });
+    pair::add_board(&mut done, Import { board: Some(board), ..Import::default() }, "OrCAD");
     let text = notes(&done);
     assert!(text.contains("agree on all 3 nets of the 4 parts"), "{text}");
     let schematic = done.schematic.as_ref().unwrap();
@@ -423,7 +422,7 @@ fn a_board_and_its_schematic() {
 
 #[test]
 fn what_belongs_together() {
-    let names = Names::read(&design()).unwrap();
+    let names = crate::names(&design()).unwrap();
     assert!(!names.is_board() && names.likeness(&names, true).is_none());
 }
 

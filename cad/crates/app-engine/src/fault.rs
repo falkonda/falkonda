@@ -67,7 +67,7 @@ impl Fix {
             Mend::Drop(id, out) => {
                 let mut i = 0..;
                 let mut keep = || !out.contains(&i.next().unwrap_or(0));
-                match &mut p.step_mut(*id).ok_or_else(gone)?.does { Does::Round(r) => r.at.retain(|_| keep()), Does::Chamfer(r) => r.at.retain(|_| keep()), Does::Shell(q) => q.open.retain(|_| keep()), Does::Flange(q) => q.edges.retain(|_| keep()), Does::Hem(q) => q.edges.retain(|_| keep()), Does::Draft(q) => q.faces.retain(|_| keep()), Does::Erase(q) => q.faces.retain(|_| keep()), Does::Sheet(q) => q.faces.retain(|_| keep()), Does::Extend(q) => q.edges.retain(|_| keep()), Does::Patch(q) => q.edges.retain(|_| keep()), Does::Ruled(q) => q.edges.retain(|_| keep()), Does::Swap(q) => q.faces.retain(|_| keep()), Does::Project(q) => q.onto.retain(|_| keep()), Does::Sketch(q) => q.ties.retain(|_| keep()), Does::Thread(q) => q.on.retain(|_| keep()), _ => {} }
+                match &mut p.step_mut(*id).ok_or_else(gone)?.does { Does::Round(r) => r.at.retain(|_| keep()), Does::Chamfer(r) => r.at.retain(|_| keep()), Does::Shell(q) => q.open.retain(|_| keep()), Does::Flange(q) => q.edges.retain(|_| keep()), Does::Hem(q) => q.edges.retain(|_| keep()), Does::Draft(q) => q.faces.retain(|_| keep()), Does::Erase(q) => q.faces.retain(|_| keep()), Does::Sheet(q) => q.faces.retain(|_| keep()), Does::Extend(q) => q.edges.retain(|_| keep()), Does::Patch(q) => q.edges.retain(|_| keep()), Does::Ruled(q) => q.edges.retain(|_| keep()), Does::Swap(q) => q.faces.retain(|_| keep()), Does::Push(q) => q.faces.retain(|_| keep()), Does::Score(q) => q.faces.retain(|_| keep()), Does::Meet(q) => { q.a.faces.retain(|_| keep()); q.b.faces.retain(|_| keep()); } Does::Project(q) => q.onto.retain(|_| keep()), Does::Sketch(q) => q.ties.retain(|_| keep()), Does::Thread(q) => q.on.retain(|_| keep()), _ => {} }
                 Ok(())
             }
         }
@@ -91,7 +91,7 @@ pub fn sentence(s: &str) -> String { let mut c = s.chars(); c.next().map_or(Stri
 pub fn most(e: &KernelError) -> Option<f64> {
     let h = e.hint.as_deref()?;
     let num = |s: &str| s.split_whitespace().next()?.trim_end_matches([',', '.', ';']).parse::<f64>().ok();
-    h.split_once("at most ").and_then(|(_, r)| num(r)).or_else(|| h.strip_suffix(" at most").or_else(|| h.split_once(" at most").map(|p| p.0)).and_then(|l| num(l.rsplit(' ').next()?))).filter(|v| *v > 0.0)
+    h.split_once("at most ").and_then(|(_, r)| num(r)).or_else(|| h.strip_suffix(" at most").or_else(|| h.split_once(" at most").map(|p| p.0)).and_then(|l| num(l.rsplit(' ').next()?))).filter(|v| *v != 0.0)
 }
 
 #[cfg(test)]
@@ -104,6 +104,7 @@ mod tests {
         assert_eq!(most(&e("use r of at most 5.3")), Some(5.3));
         assert_eq!(most(&e("use at most 0.45, or round before the cut")), Some(0.45));
         assert_eq!(most(&e("use 3.2 at most")), Some(3.2));
+        assert_eq!(most(&e("use -9.9 at most")), Some(-9.9));
         assert_eq!(most(&e("round them in several steps")), None);
         assert_eq!(sentence("a radius"), "A radius");
     }

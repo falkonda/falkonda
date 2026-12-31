@@ -29,7 +29,7 @@ Being built elsewhere: a page for the rules and net classes.
 Each is worked on by itself; take away here what is done.
 - **Simulation:** expected lifetime of parts other than capacitors that dry out: relays, fans, batteries, lamps (Allegro tells it).
 - **Part library:** one library for a team.
-- **Routing by hand:** whole buses when a big chip moves, tracks that follow a rough sketch, curved tracks everywhere, zigzag against the weave of the glass.
+- **Routing by hand:** curved tracks everywhere, zigzag against the weave of the glass.
 - **Fast signals:** how one line of a pair lags along its way, dielectrics that change with frequency in the stack.
 
 ## What no other program has
@@ -41,7 +41,7 @@ Not proven: none of the four mentions them where we looked.
 | D | **Broken on purpose.** Each part open, shorted or turned round once, in simulation: what dies, and would the test find it? | Safety reviews ask for this list, and people write it by hand |
 | E | **Two versions compared by what they do.** Not only which track moved, but "the regulator is 8 degrees cooler and starts 2 ms later" | A list of moved tracks doesn't say if it got better |
 | F | **Heat and buttons in the real case.** Air, screws, plugs and fingers checked with the case around the board | Board and case are in one program only here |
-| G | **Will it solder?** Small parts that would stand up, because one pad cools slower than the other | It shows up only in the factory, and we know the copper around each pad |
+| Done | **Will it solder?** (`ecad solder`, F7). Small parts that would stand up in the oven, because one pad warms up slower than the other, and what to change. See [soldering](soldering.md) | It shows up only in the factory, and we know the copper around each pad |
 
 ## Sources
 [Altium features](https://www.altium.com/altium-designer/features),

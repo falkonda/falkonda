@@ -7,7 +7,7 @@ use ecad_geom::{Chain, Nm, Vec2};
 use ecad_import::board::*;
 use ecad_import::{Level, NO_COPPER, outline};
 use ecad_poly::PolySet;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 /// Nothing thinner than this is poured, if the file does not say a width.
 const THINNEST: Nm = 100_000;
@@ -42,7 +42,9 @@ impl Converter<'_> {
                 }
             }
         }
-        let is_poured = design.pours.iter().any(|p| p.kind == PourKind::Poured);
+        // PADS can save the copper of some layers and only the outlines of others.
+        let all = design.pours.iter().filter(|p| p.kind == PourKind::Poured);
+        let full: HashSet<i32> = all.flat_map(|p| &p.pieces).map(|p| p.layer).collect();
         for border in design.pours.iter().filter(|p| p.kind == PourKind::Border) {
             let Some((first, holes)) = border.pieces.split_first() else { continue };
             let Some(layer) = self.layers.copper(first.layer) else {
@@ -63,6 +65,11 @@ impl Converter<'_> {
             let usual = Some(length(design.spokes.0)).filter(|w| *w > 0 && own.is_empty());
             let edges = [edge].into_iter().chain(holes.iter().filter_map(|h| draw::chain(&h.shape)));
             let width = Some(length(first.width)).filter(|w| *w > 0);
+            let is_poured = full.contains(&first.layer);
+            if copper.is_empty() && !is_poured && !full.is_empty() {
+                let text = "The file has only the outlines of these areas, so their copper is poured now";
+                self.report.item(Level::Info, text, border.name.as_str());
+            }
             self.board.zones.push(Zone {
                 net: self.net(border.net.as_ref()),
                 clearance: 0,

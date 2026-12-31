@@ -83,7 +83,7 @@ fn cursor(a: &App) -> Cursor {
     if let Some(p) = a.laid() { return if p.hand { Cursor::Cross } else if p.on_bend() { Cursor::Hand } else { Cursor::Arrow }; }
     if let Some(q) = w.asm.as_ref().filter(|_| w.tool.is_none()) { return if q.pull.as_ref().is_some_and(|p| p.moved) { Cursor::Grabbing } else if q.joining.is_some() || a.norms_aims() || a.fasten_on() { Cursor::Cross } else if q.hot.is_some() { Cursor::Hand } else { Cursor::Arrow }; }
     if let Some(k) = w.tool.as_ref().filter(|t| t.id == "image" && t.slot.is_none()) { return if a.at.is_some_and(|p| w.base_grabs(p)) { Cursor::Grab } else if k.base.setting { Cursor::Cross } else { Cursor::Arrow }; }
-    match w.tool.as_ref().map(|t| (t.id, t.step, t.spot)) { Some(("hole" | "text3d", _, Some(_))) => Cursor::Grab, Some(("curve", id, _)) if w.tool.as_ref().is_some_and(|t| t.slot == Some(crate::tools::Slot::Stops)) => if a.at.is_some_and(|p| w.stop_near(p, id).is_some()) { Cursor::Grab } else { Cursor::Cross }, Some(("hole" | "text3d" | "norm", ..) | ("extrude", None, _)) => Cursor::Cross, _ => if w.hot.is_some() || w.hot_plane.is_some() || w.table.hot.is_some() { Cursor::Hand } else { Cursor::Arrow } }
+    match w.tool.as_ref().map(|t| (t.id, t.step, t.spot)) { Some(("hole" | "text3d", _, Some(_))) => Cursor::Grab, Some(("curve", id, _)) if w.tool.as_ref().is_some_and(|t| t.slot == Some(crate::tools::Slot::Stops)) => if a.at.is_some_and(|p| w.stop_near(p, id).is_some()) { Cursor::Grab } else { Cursor::Cross }, Some(("hole" | "text3d" | "norm", ..) | ("extrude", None, _)) => Cursor::Cross, Some(("meet", ..)) if a.at.is_some_and(|p| w.meeting_near(p).is_some()) => Cursor::Hand, _ => if w.hot.is_some() || w.hot_plane.is_some() || w.table.hot.is_some() { Cursor::Hand } else { Cursor::Arrow } }
 }
 
 /// Which numbers stand on the part right now.
@@ -121,7 +121,7 @@ fn shown_planes(w: &Work) -> Vec<On> {
     if let Some(o) = w.stops_on() { add(o); }
     l
 }
-fn is_on(w: &Work, o: &On) -> bool { w.sel.iter().any(|p| matches!(&p.what, Sel::Plane(q) if q == o) || matches!((&p.what, o), (Sel::Step(a), On::Plane(b)) if a == b)) || w.tool.as_ref().and_then(|t| t.step).and_then(|id| w.part.step(id)).is_some_and(|s| match &s.does { Does::Mirror(m) => m.about == *o, Does::Split(m) => m.with.is_none() && m.by == *o, Does::Swap(m) => m.by.as_ref() == Some(o), Does::Plane(m) => m.from == *o, Does::Simple(m) => m.on == *o, Does::Solid(m) => m.on == *o, Does::Norm(m) => m.on == *o, Does::Letters(m) => m.on == *o, _ => false }) }
+fn is_on(w: &Work, o: &On) -> bool { w.sel.iter().any(|p| matches!(&p.what, Sel::Plane(q) if q == o) || matches!((&p.what, o), (Sel::Step(a), On::Plane(b)) if a == b)) || w.tool.as_ref().and_then(|t| t.step).and_then(|id| w.part.step(id)).is_some_and(|s| match &s.does { Does::Mirror(m) => m.about == *o, Does::Split(m) => m.with.is_none() && m.by == *o, Does::Swap(m) => m.by.as_ref() == Some(o), Does::Score(m) => m.by.as_ref() == Some(o), Does::Meet(m) => m.a.by.as_ref() == Some(o) || m.b.by.as_ref() == Some(o), Does::Plane(m) => m.from == *o, Does::Simple(m) => m.on == *o, Does::Solid(m) => m.on == *o, Does::Norm(m) => m.on == *o, Does::Letters(m) => m.on == *o, _ => false }) }
 fn planes(v: &mut V<'_>, plate: &mut Plate) {
     let (a, t) = (v.a, v.t);
     let Some(w) = a.work() else { return };
@@ -156,14 +156,15 @@ fn drawn(v: &mut V<'_>, plate: &mut Plate) {
         let near = w.step_picked() == Some(id) || w.hot_step == Some(id);
         let hot = w.hot.as_ref().map(|h| &h.what);
         // the lines that the wall in hand follows
-        let wall: Vec<u32> = w.tool.as_ref().and_then(|t| t.step).and_then(|s| w.part.step(s)).and_then(|s| crate::tools::follows(&s.does)).filter(|l| l.0 == id).map_or(vec![], |(_, shapes, lines)| w.lines_of(id, shapes, lines).into_iter().map(|l| l.0).collect());
+        let wall: Vec<u32> = w.tool.as_ref().and_then(|t| t.step).and_then(|s| w.part.step(s)).and_then(|s| crate::tools::follows(&s.does, id)).map_or(vec![], |(shapes, lines)| w.lines_of(id, shapes, lines).into_iter().map(|l| l.0).collect());
+        let second = w.tool.as_ref().and_then(|t| t.step).and_then(|s| w.part.step(s)).is_some_and(|s| matches!(&s.does, Does::Meet(m) if m.b.of == id));
         for (n, g) in &f.plan.every {
             if app_doc::app_sketch::EntityId::new(*n).axis().is_some() { if !matches!(w.tool.as_ref().and_then(|t| t.slot), Some(crate::tools::Slot::Line)) { continue; } }
             let help = !f.plan.lines.iter().any(|l| l.0 == *n);
             let on = matches!(hot, Some(Sel::Line(k, l)) if *k == id && l == n);
             let axis = w.tool.as_ref().and_then(|t| t.step).and_then(|s| w.part.step(s)).is_some_and(|s| matches!(&s.does, Does::Revolve(r) if r.axis == app_doc::steps::Axis::Line((id, *n))));
             let pts: Vec<Pt> = if app_doc::app_sketch::EntityId::new(*n).axis().is_some() { let r = w.reach(); let (o, d) = g.at(0.0); vec![o - d * r, o + d * r] } else { g.trace(0.0, 1.0) }.iter().map(|p| w.seen_at(f.frame.to_world(Vec3::new(p.x, p.y, 0.0)))).collect();
-            let c = if axis || on && matches!(w.tool.as_ref().and_then(|t| t.slot), Some(crate::tools::Slot::Line | crate::tools::Slot::Way)) { t.orange } else if near || on || wall.contains(n) { t.blue } else { t.ink };
+            let c = if axis || on && matches!(w.tool.as_ref().and_then(|t| t.slot), Some(crate::tools::Slot::Line | crate::tools::Slot::Way)) { t.orange } else if second && wall.contains(n) { t.orange } else if near || on || wall.contains(n) { t.blue } else { t.ink };
             plate.line(pts, if near || on || axis || wall.contains(n) { 2.0 } else { 1.5 }, if help && !axis { c.fade(0.6) } else { c }, help);
         }
         for q in f.plan.texts.iter().flat_map(|t| &t.1).flat_map(|l| &l.shapes) { for row in std::iter::once(&q.outer).chain(&q.holes) {
@@ -203,14 +204,33 @@ fn drawn(v: &mut V<'_>, plate: &mut Plate) {
             tag(v, plate, w.seen_at(c) + pt(20.0, 24.0), &format!("{}, {}", fmt(q.x, 2), fmt(q.y, 2)));
         }
     }
+    // the curve where two things meet shows through them, and faintly those it could be as well
+    if let Some((l, now)) = w.meetings() {
+        let hot = a.at.and_then(|p| w.meeting_near(p));
+        for (i, l) in l.iter().enumerate().filter(|x| x.0 != now).chain([(now, &l[now])]) {
+            let pts: Vec<Pt> = l.iter().map(|q| w.seen_at(*q)).collect();
+            let (wide, c) = if i == now { (3.0, t.teal) } else if hot == Some(i) { (2.5, t.teal) } else { (1.75, t.teal.fade(0.45)) };
+            plate.line(pts, wide, c, false);
+        }
+    }
+    // what a bridge joins, the end it takes of each, and the one a click would take
+    if tool.id == "bridge" && let Some(Does::Bridge(q)) = a.tool_step().map(|s| &s.does) {
+        let mut dot = |p: Vec3, r: f32, c: Color| { let p = w.seen_at(p); plate.inks.push(Ink::Dot(p, r + 1.5, t.halo)); plate.inks.push(Ink::Dot(p, r, c)); };
+        let all = [(&q.a, t.blue), (&q.b, t.orange)];
+        for (p, c) in all { if let Some(e) = w.tip_ends(p) { dot(e[usize::from(p.last)], 5.0, c); } }
+        if let Some(p) = w.tip_near() { dot(p, 4.0, if tool.slot == Some(crate::tools::Slot::By) { t.orange } else { t.blue }); }
+        for (p, c) in all { if let Some(l) = w.tip_line(p) { plate.line(l.iter().map(|q| w.seen_at(*q)).collect(), 2.0, c, false); } }
+    }
     if tool.id == "curve" && let Some(Does::Curve(c)) = a.tool_step().map(|s| &s.does) && c.how == app_doc::steps::Bow::Through {
         let all = w.stops(c);
         if let (Some(q), Some(l)) = (tool.next, all.last()) && let Some(f) = w.frame(&c.on) && !c.closed { plate.line(vec![w.seen_at(*l), w.seen_at(f.to_world(q))], 1.25, t.blue, true); }
-        for (i, p) in all.iter().enumerate() { let p = w.seen_at(*p); let on = tool.spot == Some(i); plate.inks.push(Ink::Dot(p, if on { 6.5 } else { 5.0 }, t.halo)); plate.inks.push(Ink::Dot(p, if on { 5.0 } else { 3.5 }, if on { t.orange } else { t.blue })); }
+        for (i, p) in all.iter().enumerate() { let p = w.seen_at(*p); let on = tool.spot == Some(i); plate.inks.push(Ink::Dot(p, if on { 6.5 } else { 5.0 }, t.halo)); plate.inks.push(Ink::Dot(p, if on { 5.0 } else { 3.5 }, if on { t.orange } else if c.stops[i].tie.is_some() { t.teal } else { t.blue })); }
         if let Some(q) = tool.next && let Some(f) = w.frame(&c.on) {
             let p = w.seen_at(f.to_world(q));
             plate.inks.push(Ink::Dot(p, 3.0, t.orange));
-            tag(v, plate, p + pt(20.0, 24.0), &format!("{}, {}, {}", fmt(q.x, 2), fmt(q.y, 2), fmt(q.z, 2)));
+            // straight along an axis its length says more
+            let words = match (&tool.guides[..], all.last()) { ([_], Some(o)) => format!("{} mm", fmt(f.to_world(q).dist(*o), 2)), _ => format!("{}, {}, {}", fmt(q.x, 2), fmt(q.y, 2), fmt(q.z, 2)) };
+            tag(v, plate, p + pt(20.0, 24.0), &words);
         }
     }
     // the edges a round or a chamfer has used up

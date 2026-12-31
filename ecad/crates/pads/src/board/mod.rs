@@ -66,12 +66,20 @@ pub fn convert(design: &Design) -> Converted {
     }
     for (what, n) in &design.skipped {
         let text = "Things in the file that are not known, so they are missing";
-        c.report.item(Level::Lost, text, format!("{n} {what}"));
+        c.report.item(Level::Lost, text, format!("{what} ({n})"));
     }
     let defs = c.layers.defs(design, &mut c.report);
     c.board.layers = defs;
     let rules = c.rules();
     Converted { board: c.board, rules, models: c.models, report: c.report }
+}
+
+/// Only the parts of a design, without what makes it a board.
+pub fn convert_parts(design: &Design) -> Converted {
+    let mut c = Converter::new(design);
+    c.parts();
+    c.board.layers = c.layers.defs(design, &mut c.report);
+    Converted { board: c.board, rules: Rules::default(), models: c.models, report: c.report }
 }
 
 impl<'a> Converter<'a> {
@@ -205,7 +213,7 @@ impl<'a> Converter<'a> {
             return;
         };
         match self.via(kind, place(p.at), net) {
-            Some(v) => self.board.vias.push(Via { locked: p.fixed, ..v }),
+            Some(v) => self.board.vias.push(Via { locked: p.glued, ..v }),
             None => self.lone_pad(&kind.stack, place(p.at), net),
         }
     }

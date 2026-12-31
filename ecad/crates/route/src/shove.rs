@@ -1463,6 +1463,21 @@ impl Shove {
         if outcome == Outcome::Done {
             outcome = self.settle(world, settings);
         }
+        // Now and then a line counts as done and still lies on another one. It gets another turn then.
+        const TURNS: usize = 3;
+        for turn in 0..=TURNS {
+            if outcome != Outcome::Done {
+                break;
+            }
+            let Some(line) = self.missed(world, parent, settings) else { break };
+            outcome = match line {
+                Some(line) if turn < TURNS => self.push(world, line),
+                _ => Outcome::Failed,
+            };
+            if outcome == Outcome::Done {
+                outcome = self.settle(world, settings);
+            }
+        }
         if outcome == Outcome::Done {
             let area = self.area;
             join(&mut self.room_area, area);
@@ -1474,6 +1489,34 @@ impl Shove {
         world.kill(self.current);
         self.current = parent;
         false
+    }
+
+    /// A line that was changed since a branch and still is too close to something. None inside if
+    /// that is a via, whose hole has to keep away from those of its own net too. Two on the same
+    /// spot don't see each other.
+    fn missed(&self, world: &World, since: NodeId, settings: &Settings) -> Option<Option<Line>> {
+        let old: FastSet<ItemId> = world.changes(since).1.into_iter().collect();
+        let new = world.changes(self.current).1.into_iter();
+        let mut seen: FastSet<ItemId> = FastSet::default();
+        for id in new.filter(|id| !id.is_hole() && !old.contains(id)) {
+            let item = world.item(id);
+            if item.is_via() {
+                let joint = world.joint_of(self.current, item.pos, item);
+                let is_double = joint.is_some_and(|j| world.count(j, Kinds::VIA) > 1);
+                if is_double || !world.hits(self.current, &item.into(), &Search::default()).is_empty() {
+                    return Some(None);
+                }
+            }
+            if !item.is_track() || !seen.insert(id) {
+                continue;
+            }
+            let (line, _) = self.line_of(world, id);
+            seen.extend(&line.links);
+            if self.nearest(world, &line, settings).is_some() {
+                return Some(Some(line));
+            }
+        }
+        None
     }
 
     /// Straightens what was pushed since the start.

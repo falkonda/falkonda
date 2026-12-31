@@ -38,7 +38,8 @@ CloseApplications=yes
 
 [Tasks]
 Name: desktop; Description: "Put an icon on the desktop"; Flags: unchecked
-Name: files; Description: "Open KiCad files and STEP files with {#Name} on a double click"; Flags: unchecked
+Name: files; Description: "Open KiCad files with {#Name} on a double click"; Flags: unchecked; Check: HasBoards
+Name: parts; Description: "Open STEP files with {#Name} on a double click"; Flags: unchecked; Check: HasParts
 
 [Files]
 ; The folder is laid out by `cargo xtask windows`.
@@ -62,21 +63,22 @@ Type: files; Name: "{app}\NOTICES.txt"
 Name: "{autoprograms}\{#Name}"; Filename: "{app}\Falkonda.exe"; Comment: "Design circuit boards, the cases around them and any other part"
 Name: "{autodesktop}\{#Name}"; Filename: "{app}\Falkonda.exe"; Tasks: desktop
 
-; In the list "Open with" always. KiCad keeps its files unless the user chose otherwise.
-#define Kind(Ending, Words) \
+; In the list "Open with" always, whatever was chosen: the program offers to show the other half when such a file is opened.
+; KiCad keeps its files unless the user chose otherwise.
+#define Kind(Ending, Words, Task) \
   'Root: HKA; Subkey: "Software\Classes\Falkonda.' + Ending + '"; ValueType: string; ValueData: "' + Words + '"; Flags: uninsdeletekey' + NewLine + \
   'Root: HKA; Subkey: "Software\Classes\Falkonda.' + Ending + '\DefaultIcon"; ValueType: string; ValueData: "{app}\Falkonda.exe,0"' + NewLine + \
   'Root: HKA; Subkey: "Software\Classes\Falkonda.' + Ending + '\shell\open\command"; ValueType: string; ValueData: """{app}\Falkonda.exe"" ""%1"""' + NewLine + \
   'Root: HKA; Subkey: "Software\Classes\.' + Ending + '\OpenWithProgids"; ValueType: string; ValueName: "Falkonda.' + Ending + '"; ValueData: ""; Flags: uninsdeletevalue' + NewLine + \
-  'Root: HKA; Subkey: "Software\Classes\.' + Ending + '"; ValueType: string; ValueData: "Falkonda.' + Ending + '"; Tasks: files; Flags: uninsclearvalue'
+  'Root: HKA; Subkey: "Software\Classes\.' + Ending + '"; ValueType: string; ValueData: "Falkonda.' + Ending + '"; Tasks: ' + Task + '; Flags: uninsclearvalue'
 
 [Registry]
-#emit Kind("kicad_pro", "KiCad project")
-#emit Kind("kicad_sch", "KiCad schematic")
-#emit Kind("kicad_pcb", "KiCad board")
-#emit Kind("cad", "Falkonda part")
-#emit Kind("step", "STEP model")
-#emit Kind("stp", "STEP model")
+#emit Kind("kicad_pro", "KiCad project", "files")
+#emit Kind("kicad_sch", "KiCad schematic", "files")
+#emit Kind("kicad_pcb", "KiCad board", "files")
+#emit Kind("cad", "Falkonda part", "parts")
+#emit Kind("step", "STEP model", "parts")
+#emit Kind("stp", "STEP model", "parts")
 
 [UninstallDelete]
 ; What the program keeps here to renew itself, see `ecad-renew`.
@@ -85,6 +87,8 @@ Type: filesandordirs; Name: "{app}\before"
 Type: filesandordirs; Name: "{app}\before.new"
 Type: files; Name: "{app}\renewal*"
 Type: files; Name: "{app}\news.json"
+; What was chosen here, if no window has read it yet.
+Type: files; Name: "{app}\chosen"
 Type: files; Name: "{app}\*.old"
 Type: files; Name: "{app}\bin\*.old"
 
@@ -101,13 +105,120 @@ const
   { So long the program has to end, in quarters of a second. }
   Patience = 120;
 
+  { What can be chosen, in the order of the page. `chosen.rs` reads the same words. }
+  Parts = 0;
+  Boards = 1;
+  Both = 2;
+
 var
   IsDone: Boolean;
+  UsesPage: TInputOptionWizardPage;
+  { What the program is told, or nothing. }
+  Chosen: String;
 
 { Only the app for circuit boards alone puts its licence there. That file is the last one to go, so this holds for all of [InstallDelete]. }
 function WasBoardApp: Boolean;
 begin
   Result := FileExists(ExpandConstant('{app}\LICENSE.txt'));
+end;
+
+{ A Falkonda with both halves is there already. Whoever has that keeps both, or what was chosen in the program. }
+function HasBefore: Boolean;
+begin
+  Result := FileExists(AddBackslash(WizardDirValue) + 'cad-exchange.exe');
+end;
+
+{ The answer without a window: /USES=parts, boards or both. }
+function Given: Integer;
+var
+  Said: String;
+begin
+  Said := Lowercase(ExpandConstant('{param:USES|}'));
+  Result := -1;
+  if Said = 'parts' then
+    Result := Parts
+  else if Said = 'boards' then
+    Result := Boards
+  else if Said = 'both' then
+    Result := Both;
+end;
+
+{ -1 as long as nothing is chosen. }
+function Answer: Integer;
+begin
+  Result := UsesPage.SelectedValueIndex;
+end;
+
+function HasBoards: Boolean;
+begin
+  Result := Answer <> Parts;
+end;
+
+function HasParts: Boolean;
+begin
+  Result := Answer <> Boards;
+end;
+
+{ Nothing is chosen beforehand, and it goes on only with an answer. }
+procedure Picked(Sender: TObject);
+begin
+  WizardForm.NextButton.Enabled := Answer >= 0;
+end;
+
+procedure InitializeWizard;
+begin
+  UsesPage := CreateInputOptionPage(wpSelectDir, 'What do you want to make?', 'Falkonda then shows only what you need for that.',
+    'You can add the other one at any time in the program, without another download.', True, False);
+  UsesPage.Add('3D parts (CAD): models, assemblies, drawings and 3D prints');
+  UsesPage.Add('Circuit boards (ECAD): schematics, layouts and files for the factory');
+  UsesPage.Add('Both: a board and the case around it');
+  if Given >= 0 then
+    UsesPage.SelectedValueIndex := Given;
+  UsesPage.CheckListBox.OnClickCheck := @Picked;
+end;
+
+function ShouldSkipPage(Page: Integer): Boolean;
+begin
+  Result := (Page = UsesPage.ID) and (HasBefore or WizardSilent);
+end;
+
+procedure CurPageChanged(Page: Integer);
+begin
+  if Page = UsesPage.ID then
+    Picked(nil);
+end;
+
+function NextButtonClick(Page: Integer): Boolean;
+begin
+  Result := (Page <> UsesPage.ID) or WizardSilent or (Answer >= 0);
+end;
+
+{ Before anything is replaced, as what is there says who installs this. }
+procedure Decide;
+begin
+  case Answer of
+    Parts: Chosen := 'parts';
+    Boards: Chosen := 'boards';
+    Both: Chosen := 'both';
+  else
+    { A new version of this program. }
+    if HasBefore then
+      Chosen := 'before'
+    { The app for circuit boards alone renews itself to this one. }
+    else if WasBoardApp then
+      Chosen := 'boards';
+    { Else the program asks at its first start. }
+  end;
+end;
+
+{ For the first window, which takes the file away. An answer that still waits there is not replaced by an update. }
+procedure Tell;
+var
+  Path: String;
+begin
+  Path := ExpandConstant('{app}\chosen');
+  if (Chosen <> '') and ((Chosen <> 'before') or not FileExists(Path)) then
+    SaveStringToFile(Path, Chosen, False);
 end;
 
 function Reopens: Boolean;
@@ -179,8 +290,11 @@ var
 begin
   if Step = ssDone then
     IsDone := True;
+  if Step = ssInstall then
+    Decide;
   if Step <> ssPostInstall then
     exit;
+  Tell;
   if not RegQueryStringValue(HKCU, Settings, 'Path', Path) then
     Path := '';
   if Pos(';' + Lowercase(Folder) + ';', ';' + Lowercase(Path) + ';') > 0 then

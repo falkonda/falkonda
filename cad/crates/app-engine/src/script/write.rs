@@ -444,6 +444,16 @@ impl<'a> Writer<'a> {
                 return Ok(());
             }
             // what is led along it says how it runs
+            Does::Bridge(q) => {
+                let say = |t: &app_doc::steps::Tip| if t.edge.is_some() { "an edge".into() } else { self.part.step(t.of).map_or(String::new(), |s| s.name.clone()) };
+                self.out.lines.push(Line { of: Of::Step(s.id), bits: vec![Bit::Say(format!("# {}: from the end of {} to that of {}", s.name, say(&q.a), say(&q.b)))] });
+                return Ok(());
+            }
+            Does::Meet(q) => {
+                let say = |p: &app_doc::steps::Party| match p { p if p.of != 0 => self.part.step(p.of).map_or(String::new(), |s| s.name.clone()), app_doc::steps::Party { by: Some(on), .. } => self.called_place(on), app_doc::steps::Party { with: Some(_), .. } => "a surface".into(), p if p.faces.len() == 1 => self.called_place(&On::Face(p.faces[0])), p => format!("{} faces", p.faces.len()) };
+                self.out.lines.push(Line { of: Of::Step(s.id), bits: vec![Bit::Say(format!("# {}: where {} meets {}", s.name, say(&q.a), say(&q.b)))] });
+                return Ok(());
+            }
             Does::Curve(c) => {
                 let mut t = Text::default();
                 t.say(format!("# {}", s.name));
@@ -603,7 +613,7 @@ impl<'a> Writer<'a> {
                     self.note(s, " has an angle, written as a second size");
                     Some(Val::plain(v))
                 } else { c.other.as_ref().map(|_| self.n(s, "r2")) }; self.edged(now, "chamfer", &r, o, false, None)? }
-            Does::Shell(_) | Does::Draft(_) | Does::Erase(_) | Does::Swap(_) => self.faced(now)?,
+            Does::Shell(_) | Does::Draft(_) | Does::Erase(_) | Does::Swap(_) | Does::Push(_) | Does::Score(_) => self.faced(now)?,
             Does::Thread(q) => { if !q.real { self.note(s, " is only drawn, so nothing is cut"); return Ok(()); } self.wound(now)? }
             Does::Pattern(p) => {
                 let many = |w: &Self, t: &mut Text| match &p.how {
@@ -1051,12 +1061,36 @@ impl<'a> Writer<'a> {
         for var in self.vars_of(&now.did.on) {
             let mut t = Text::of(format!("{}.", var.name));
             let on = self.counted(&var, now.before, What::Faces, &now.did.on)?;
+            let mut pos = None;
             match &s.does {
+                Does::Score(q) if q.of != 0 => {
+                    let (f, (lo, hi)) = now.did.frame.zip(now.did.span).ok_or("its sketch is gone")?;
+                    // one wall for each way that the lines form, or for each line where they branch
+                    let all: Vec<(u32, Piece)> = now.did.shapes.iter().flat_map(|q| q.outer.iter().cloned()).collect();
+                    let mut ways: Vec<Shape> = vec![];
+                    for p in crate::shape::rows(&all).unwrap_or(all) {
+                        match ways.last_mut() { Some(w) if !p.1.is_full() && w.outer.last().is_some_and(|l| l.1.end().dist(p.1.start()) < 1e-6) && (w.outer.len() < 2 || w.outer[0].1.start().dist(p.1.start()) > 1e-6) => w.outer.push(p), _ => ways.push(Shape { outer: vec![p], holes: vec![] }) }
+                    }
+                    let by = format!(").extrude({})", point(f.z() * (hi - lo)));
+                    t.code(if ways.len() > 1 { "score([" } else { "score(" });
+                    for (i, l) in self.lines(&f.with_origin(f.origin() + f.z() * lo), &ways)?.iter().enumerate() { if i > 0 { t.code(","); } t.add(l.clone()).code(&by[1..]); }
+                    if ways.len() > 1 { t.code("]"); }
+                }
+                Does::Score(q) => {
+                    t.code("score(");
+                    if let Some(f) = now.did.frame { t.code(dir(f.z())); pos = Some(self.place(q.by.as_ref().ok_or("its plane is gone")?, f).l); }
+                    else {
+                        let other = self.vars_of(&now.did.sides).into_iter().next().ok_or("the surface that divides them is gone")?;
+                        if q.with.is_some() && other.holds.len() == 1 { t.code(&other.name); }
+                        else { let at = self.counted(&other, now.before, What::Faces, &now.did.sides)?; let w = self.words(now, &other, 1, What::Faces, |look| look.exactly(at))?; t.code(format!("{}.faces({})", other.name, w.text)); }
+                    }
+                }
                 Does::Shell(_) => {
                     if var.holds.iter().any(|n| !now.did.on.iter().any(|o| o.0 == *n)) { return Err("it hollows only one of the bodies that are together here".into()); }
                     t.code("shell(").val(&self.n(s, "t"), 0);
                 }
                 Does::Erase(_) => { t.code("remove("); }
+                Does::Push(_) => { t.code("offset(").val(&self.n(s, "d"), 0); }
                 Does::Swap(q) => {
                     t.code("replace(");
                     if let (Some(by), Some(f)) = (&q.by, now.did.frame) { t.code("rect(1,1)"); let zero = Val::zero(); self.lay(&mut t, &self.place(by, f), &zero, &zero, &zero); }
@@ -1070,6 +1104,7 @@ impl<'a> Writer<'a> {
                 _ => { t.code("draft(").val(&self.n(s, "angle"), 0); }
             }
             if !on.is_empty() { let w = self.words(now, &var, 0, What::Faces, |look| look.exactly(on))?; if matches!(s.does, Does::Erase(_)) { t.code(&w.text); } else { chosen(&mut t, &w, false); } }
+            if let Some(l) = &pos { t.code(",pos=").val(l, 0); }
             if let (Does::Draft(q), Some(f)) = (&s.does, now.did.frame) { let p = self.place(&q.from, f); if !is(f.z(), Vec3::Z) { t.code(format!(",pull={}", dir(f.z()))); } self.through(&mut t, &p); }
             self.called(&mut t, s);
             t.code(")");
@@ -1431,11 +1466,17 @@ impl<'a> Writer<'a> {
 
     fn moved(&mut self, now: Now<'_>, m: &Move) -> Say<Vec<String>> {
         let (s, mut by) = (now.s, vec![]);
-        if m.size.0.parse() != Ok(100.0_f64) { return Err("it changes the size of a body".into()); }
         let on: Vec<(Name, Vec<usize>)> = m.bodies.iter().map(|b| (*b, vec![])).collect();
         for var in self.vars_of(&on) {
             if var.holds.iter().any(|n| !m.bodies.contains(n)) { return Err("it moves only one of the bodies that are together here".into()); }
             let mut t = Text::default();
+            if let Some(c) = now.did.middle {
+                let k = |w: &Self, key| w.n(s, key).percent();
+                t.code(".scale(");
+                if m.each { t.code("[").val(&k(self, "sx"), 0).code(",").val(&k(self, "sy"), 0).code(",").val(&k(self, "sz"), 0).code("]"); } else { t.val(&k(self, "scale"), 0); }
+                if c.norm() > 1e-9 { t.code(format!(",at={}", point(c))); }
+                t.code(")");
+            }
             let w = self.n(s, "turn");
             if !w.none() { let (o, d) = *now.did.axes.first().ok_or("its axis is gone")?; t.code(format!(".rotate({},", dir(d))).val(&w, 0); let p = foot(o, d); if p.norm() > 1e-9 { t.code(format!(",at={}", point(p))); } t.code(")"); }
             flat::at(&mut t, &self.n(s, "x"), &self.n(s, "y"), &self.n(s, "z"));
@@ -1462,7 +1503,9 @@ pub(super) fn marks(eng: &Engine, part: &Part, copied: &HashMap<(u32, u32), u32>
         let mut at = m;
         for _ in 0..64 {
             let name = eng.name(at);
-            marks.entry(name.0).or_default().insert(m);
+            // the parts of a divided face have names of their own here, in a script they still belong to what made the face
+            let part_of = name.1 != 0 && part.step(name.0).is_some_and(|s| matches!(s.does, Does::Score(_)));
+            if part_of { if at == m { passing.insert(m); } } else { marks.entry(name.0).or_default().insert(m); }
             match copied.get(&name) { Some(a) => at = *a, None => break }
         }
         if part.step(eng.name(m).0).is_some_and(|s| matches!(s.does, Does::Draft(_))) { passing.insert(m); }

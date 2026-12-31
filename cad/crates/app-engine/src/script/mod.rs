@@ -109,6 +109,14 @@ impl Val {
     pub fn minus(self, o: &Self) -> Self { self.plus(&o.clone().neg()) }
     pub fn half(self) -> Self { if self.is_plain() { return Self::plain(self.v / 2.0); } let mut t = Text::default(); t.val(&self, 1).code("/2"); Self::words(t, 1, self.v / 2.0) }
     pub fn twice(self) -> Self { if self.is_plain() { return Self::plain(self.v * 2.0); } let mut t = Text::default(); t.val(&self, 1).code("*2"); Self::words(t, 1, self.v * 2.0) }
+    /// What a hundredth of it is, as a plain number where it is one.
+    pub fn percent(self) -> Self {
+        let v = self.v / 100.0;
+        if self.is_plain() || self.terms.iter().all(|t| t.1.0.iter().all(|b| matches!(b, Bit::Num { code, .. } if code.parse::<f64>().is_ok()))) { return Self::plain(v); }
+        let mut t = Text::default();
+        t.val(&self, 1).code("/100");
+        Self::words(t, 1, v)
+    }
     pub fn sign(self, up: bool) -> Self { if up { self } else { self.neg() } }
 
     fn put(&self, out: &mut Text, least: u8) {

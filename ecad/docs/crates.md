@@ -84,6 +84,7 @@ stands alone, so the window and the `ecad` command use the same code. How they f
 | `antenna` | Antennas made of the copper of a board, and what a network analyzer would see of them |
 | `vna` | A network analyzer for boards that are not built yet, and the small parts that match an antenna or tune an NFC coil. In the app with F12: click an antenna or two pads |
 | `returns` | Where the current of a fast signal comes back in the copper below, which gaps it has to go round, and what helps |
+| `solder` | Which small parts would stand up or sit askew in the oven, because one pad warms up slower or has more paste, and how fast the oven may be. `ecad solder` and in the list of mistakes. An estimate, never a promise |
 | `noise` | What a board sends out by accident: which signal or regulator, by which cable, and how that stands to the FCC and CE limits. An estimate, never a pass |
 | `channel` | Fast signals of a finished board as such networks: what each receiver sees, whether that is enough, why, and what would make it better |
 | `import` | What designs of other programs become: one model, one writer and a report of what differs, for all formats |
@@ -91,7 +92,7 @@ stands alone, so the window and the `ecad` command use the same code. How they f
 | `eagle` | Reads designs and libraries of Eagle, today's XML and the old binary files |
 | `easyeda` | Reads designs and libraries of EasyEDA, Standard and Pro |
 | `cadence` | Reads boards and footprints of Allegro and OrCAD's board program, from version 16 on, and schematics and symbols of OrCAD Capture |
-| `pads` | Reads boards of PADS from its text files |
+| `pads` | Reads boards, schematics and libraries of PADS, as text and as PADS saves them |
 | `formats` | Knows the files of other programs and turns them into projects |
 | `migrate` | Brings over whole folders of other programs: every design becomes a project, every library one of the user's own |
 | `link` | Lets an AI program on this computer work on the design that is open in a window: the protocol (MCP), the bridge that `ecad serve` is, and the door that a person opens. Knows nothing about boards |

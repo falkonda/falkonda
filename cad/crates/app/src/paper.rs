@@ -110,9 +110,11 @@ fn body(s: &app_engine::Solid, of: &Of, many: bool) -> Result<Body, String> {
         let id = match l.faces.map(|f| s.faces.get(f)) { [Some(a), Some(b)] => Edge::new(*a, *b, [0.0; 3]).number(), _ => 0 };
         app_paper::Edge { id, pts: l.pts.clone(), curve, faces: l.faces, bend: if l.sharp { Bend::Sharp } else { Bend::Smooth } }
     }).collect();
-    let mass = b.mass().ok().map(|m| material(&of.material).grams(m.volume));
-    Ok(Body { id: of.id, part: of.part, name: of.name.clone(), material: material(&of.material).finished(of.wear), mass, at: m.at, out: m.out, face: m.face, tri: m.tri, faces, edges, place: of.place, whole: of.whole, piece: of.piece, apart: of.apart })
+    let mass = b.mass().ok().filter(|_| material(&of.material).known()).map(|m| material(&of.material).grams(m.volume));
+    Ok(Body { id: of.id, part: of.part, name: of.name.clone(), material: stuff_of(of), mass, at: m.at, out: m.out, face: m.face, tri: m.tri, faces, edges, place: of.place, whole: of.whole, piece: of.piece, apart: of.apart })
 }
+/// What the drawing says it is made of. Nothing if nobody has chosen that yet.
+fn stuff_of(of: &Of) -> String { let m = material(&of.material); if m.known() { m.finished(of.wear) } else { String::new() } }
 /// The same for all of them. Copies of a part are worked out once, several parts at the same time.
 fn all_bodies(list: &[app_engine::Solid], of: &[Of], why: &mut Option<String>) -> Vec<Body> {
     let mut first: Vec<usize> = vec![];
@@ -124,7 +126,7 @@ fn all_bodies(list: &[app_engine::Solid], of: &[Of], why: &mut Option<String>) -
     let made: Vec<(usize, Result<Body, String>)> = std::thread::scope(|s| { let l: Vec<_> = (1..many).map(|_| s.spawn(run)).collect(); let mut own = run(); for t in l { match t.join() { Ok(l) => own.extend(l), Err(e) => std::panic::resume_unwind(e) } } own });
     let mut done: Vec<Option<Body>> = vec![None; first.len()];
     for (i, b) in made { match b { Ok(b) => done[i] = Some(b), Err(e) => *why = Some(e) } }
-    of.iter().zip(which).filter_map(|(o, i)| Some(Body { id: o.id, part: o.part, piece: o.piece, name: o.name.clone(), material: material(&o.material).finished(o.wear), place: o.place, whole: o.whole, apart: o.apart, ..done[i].clone()? })).collect()
+    of.iter().zip(which).filter_map(|(o, i)| Some(Body { id: o.id, part: o.part, piece: o.piece, name: o.name.clone(), material: stuff_of(o), place: o.place, whole: o.whole, apart: o.apart, ..done[i].clone()? })).collect()
 }
 /// Screws, pins and the like are never cut along, whatever their heads look like. A pin holder is none.
 fn never_cut(name: &str) -> bool {

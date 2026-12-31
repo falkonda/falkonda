@@ -180,7 +180,7 @@ const CHECK: &[Entry] = &[
     run(
         Command::Check,
         "Look for mistakes",
-        "Distances, holes and connections, with a way to put them right",
+        "Distances, holes, connections and how it will solder, with a way to put it right",
     ),
     run(Command::Repair, "Repair mistakes", "All that the app can put right by itself"),
     run(

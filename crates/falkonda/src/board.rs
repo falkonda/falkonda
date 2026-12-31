@@ -66,6 +66,13 @@ impl Maker for Boards {
         self.around = Around { window: Some(w.clone()), instance: Some(i.clone()), card: None };
     }
     fn renewal(&mut self, alone: bool, ring: Arc<dyn Fn() + Send + Sync>) -> Option<Box<dyn app::renew::Renewal>> { Some(Box::new(crate::renew::Renews::begin(alone, ring)?)) }
+    fn told(&mut self) -> Option<app::set::Uses> {
+        let home = crate::renew::installed()?.home;
+        let told = crate::chosen::read(&home);
+        // only right after a setup: later on a folder like this is a version on its way
+        if cfg!(windows) && told == Some(app::set::Uses::Boards) { crate::chosen::tidy(&home); }
+        told
+    }
     fn lost(&self) -> bool { desk::has_lost_work() }
     fn guides(&self) -> Vec<Page> { guides() }
 }

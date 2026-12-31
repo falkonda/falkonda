@@ -31,6 +31,8 @@ pub struct Solid {
     pub name: Option<String>,
     pub hidden: bool,
     pub body: Body,
+    /// As it lies in the file, if a component stands elsewhere with it.
+    pub lay: Option<Body>,
 }
 
 /// What sets one shape apart from another: close to nothing that is built differently has all of these the same.
@@ -77,7 +79,7 @@ impl Solids {
         let made: Vec<Result<Solid, Lost>> = wanted.par_iter().map(|t| {
             let name = || t.name.clone().unwrap_or_else(|| "a body".into());
             let body = index.records(std::slice::from_ref(&t.id)).map_err(|e| e.to_string()).and_then(|r| self.one(&t.id, r)).map_err(|e| (name(), e))?;
-            Ok(Solid { id: t.id.clone(), name: t.name.clone(), hidden: t.visible == Some(false), body })
+            Ok(Solid { id: t.id.clone(), name: t.name.clone(), hidden: t.visible == Some(false), body, lay: None })
         }).collect();
         let (mut good, mut lost) = (vec![], vec![]);
         for m in made { match m { Ok(s) => good.push(s), Err(e) => lost.push(e) } }

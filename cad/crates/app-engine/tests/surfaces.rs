@@ -255,6 +255,7 @@ fn every_other_step_meets_a_surface() {
         ("shell", Does::Shell(Shell { open: vec![f], t: 1.0.into(), ..Default::default() }), &[]),
         ("draft", Does::Draft(Draft { faces: vec![f], ..Default::default() }), &[]),
         ("erase", Does::Erase(Erase { faces: vec![f] }), &[200.0]),
+        ("push", Does::Push(Push { faces: vec![f], ..Default::default() }), &[]),
         ("mirror", Does::Mirror(Mirror { bodies: vec![body(e)], about: On::Right, ..Default::default() }), &[500.0, 500.0]),
         ("pattern", Does::Pattern(Pattern { bodies: vec![body(e)], ..Default::default() }), &[500.0, 500.0, 500.0, 500.0]),
         ("move", Does::Move(Move { bodies: vec![body(e)], ..Default::default() }), &[500.0]),
@@ -291,7 +292,7 @@ fn through_a_step_file() {
     let parts: Vec<_> = b.bodies.iter().map(|s| kern_script::kernel::Part { name: "x", bodies: std::slice::from_ref(&s.body) }).collect();
     let text = String::from_utf8(Occt.write(&cx, kern_script::kernel::Format::Step, &parts).unwrap()).unwrap();
     let mut r = Part::new("back");
-    r.add(Does::File(File { name: "x.step".into(), data: std::sync::Arc::new(text) }));
+    r.add(Does::File(File { name: "x.step".into(), data: std::sync::Arc::new(text), seen: true }));
     let a = amounts(&built(&r));
     assert_eq!(a.iter().map(|a| a.0).collect::<Vec<_>>(), [false, true], "{:?}", built(&r).steps[0].is);
     near(a[0].1, 8000.0);

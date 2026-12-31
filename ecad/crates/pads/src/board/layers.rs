@@ -129,7 +129,7 @@ impl Layers {
             let usual = USUAL.iter().find(|u| d.layers.is_empty() && u.0 == n);
             if kind == Kind::Unknown
                 && usual.is_none()
-                && (placement || (PLACEMENT.contains(&n) && name == format!("Layer_{n}")))
+                && (placement || (PLACEMENT.contains(&n) && (d.layers.is_empty() || name == format!("Layer_{n}"))))
             {
                 let back = side_of_name(&name) == Some(1);
                 l.map.insert(n, [Layer::F_COURTYARD, Layer::B_COURTYARD][usize::from(back)]);

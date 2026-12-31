@@ -41,13 +41,13 @@ impl Work {
     /// Puts their lines behind everything else on the stage.
     pub fn wind(&mut self) {
         let mut old = std::mem::take(&mut self.coils);
-        let trails = self.built.iter().filter(|_| !self.pale).flat_map(|b| b.trails.iter().map(|(id, l)| (Of::Trail(*id, l.clone()), !matches!(self.part.step(*id).map(|s| &s.does), Some(Does::Curve(_))) || self.shows_curve(*id)))).collect::<Vec<_>>();
+        let trails = self.built.iter().filter(|_| !self.pale).flat_map(|b| b.trails.iter().map(|(id, l)| (Of::Trail(*id, l.clone()), !matches!(self.part.step(*id).map(|s| &s.does), Some(Does::Curve(_) | Does::Meet(_) | Does::Bridge(_))) || self.shows_curve(*id)))).collect::<Vec<_>>();
         let threads = self.drawn_threads().into_iter().map(|w| { let on = !self.part.look(w.body).hide; (Of::Thread(w), on) }).collect::<Vec<_>>();
         for (of, on) in threads.into_iter().chain(trails) {
             let i = old.iter().position(|c| c.of == of);
             let line = |pts: Vec<_>| EdgeLine { pts, sharp: true, faces: [0, 0] };
             let c = i.map_or_else(|| {
-                let l = match &of { Of::Thread(w) => vec![line(w.line(w.face * if w.hollow { 0.998 } else { 1.002 }, 30))], Of::Trail(_, l) => l.iter().map(|l| line(app_engine::smooth(&l.1))).collect() };
+                let l = match &of { Of::Thread(w) => vec![line(w.line(w.face * if w.hollow { 0.998 } else { 1.002 }, 30))], Of::Trail(id, l) => { let does = self.part.step(*id).map(|s| &s.does); l.iter().map(|l| line(does.map_or_else(|| l.1.clone(), |d| crate::curve::drawn(d, &l.1)))).collect() } };
                 Coil { of, mesh: Arc::new(Mesh::new(vec![], vec![], 0, l)) }
             }, |i| old.swap_remove(i));
             let mut i = Item::new(c.mesh.clone());

@@ -1,5 +1,6 @@
 //! Goes through the steps one after the other. Each takes the bodies as they are, changes them, and leaves behind what
 //! later steps may want to know: its sketch, its plane, the shapes it added or took away.
+pub mod bridge;
 mod case;
 mod circuit;
 mod rib;
@@ -8,6 +9,8 @@ mod formula;
 pub mod metal;
 mod norm;
 pub mod project;
+mod meet;
+mod score;
 mod surface;
 
 use crate::fault::{Do, Fault, Mend, Stop, most, no, sentence};
@@ -19,7 +22,7 @@ use crate::store::{Got, Key, Mix};
 use crate::shown::{Fine, MANY};
 use crate::{Built, Did, Done, Engine, Flat, Glimpse, Is, Order, Plan, Solid, Tool};
 use app_doc::names::{Body as Name, Edge, Face};
-use app_doc::steps::{Array, Blend, Chamfer, Combine, Does, Draft, Erase, Extrude, File, Fit, Grid, Head, Hole, Key as Which, Loft, Mirror, Move, Num, On, Outline, Pattern, Plane, Revolve, Ring, Round, Round3, Shell, Simple, Solid as Lump, Split, Stands, Swap, Sweep, To};
+use app_doc::steps::{Array, Blend, Chamfer, Combine, Does, Draft, Erase, Extrude, File, Fit, Grid, Head, Hole, Key as Which, Loft, Mirror, Move, Num, On, Outline, Pattern, Plane, Push, Revolve, Ring, Round, Round3, Shell, Simple, Solid as Lump, Split, Stands, Swap, Sweep, To};
 use app_doc::tables::{SCREWS, USUAL, screw};
 use app_doc::{At, Part, Step, Values};
 use app_sketch::{Piece, Point2, Region};
@@ -182,6 +185,8 @@ impl<'a> Run<'a> {
             // it changes nothing of the part, but its place and its numbers have to be there
             Does::Image(q) => { self.frame(&q.on)?; for n in [&q.x, &q.y, &q.turn] { self.num(n)?; } if self.num(&q.w)? < 1e-3 { return no("A picture needs a width"); } Ok(()) }
             Does::Curve(c) => self.curve(s, c),
+            Does::Meet(q) => self.meet(s, q),
+            Does::Bridge(q) => self.bridge(s, q),
             Does::Extrude(e) => self.extrude(s, e),
             Does::Revolve(e) => self.revolve(s, e),
             Does::Sweep(e) => self.sweep(s, e),
@@ -208,6 +213,8 @@ impl<'a> Run<'a> {
             Does::Draft(q) => self.draft(s, q),
             Does::Erase(q) => self.erase(s, q),
             Does::Swap(q) => self.swap(s, q),
+            Does::Push(q) => self.push(s, q),
+            Does::Score(q) => self.score(s, q),
             Does::Thread(q) => self.thread(s, q),
             Does::Pattern(p) => self.pattern(s, p),
             Does::Mirror(m) => self.mirror(s, m),
@@ -703,14 +710,16 @@ impl<'a> Run<'a> {
     // ---- edges and walls ----
     /// Like [`Self::one`], for work whose size may be too large: the kernel then knows what would still work.
     fn sized(&self, key: Key, f: u32, id: u32, k: &'static str, why: impl Fn(&str) -> Option<String>, work: impl FnOnce(&Ctx) -> KResult<Body>) -> Do<Made> {
-        self.one(key, f, work).map_err(|e| {
-            let Stop::Fault(mut f) = e else { return e };
-            if let Some(e) = self.eng.store.why(key) {
-                if let Some(w) = why(&e.message) { f.why = w; }
-                if let Some(m) = most(&e) { *f = f.clone().fix(format!("Use {}", if matches!(k, "angle" | "taper") { format!("{}°", app_doc::sums::number(m)) } else { mm(m) }), Mend::Set(at(id, k), m)); }
-            }
-            Stop::Fault(f)
-        })
+        self.one(key, f, work).map_err(|e| self.fitting(key, id, k, why, e))
+    }
+    /// Offers the largest size that works, if the kernel found one.
+    fn fitting(&self, key: Key, id: u32, k: &'static str, why: impl Fn(&str) -> Option<String>, e: Stop) -> Stop {
+        let Stop::Fault(mut f) = e else { return e };
+        if let Some(e) = self.eng.store.why(key) {
+            if let Some(w) = why(&e.message) { f.why = w; }
+            if let Some(m) = most(&e) { *f = f.clone().fix(format!("Use {}", if matches!(k, "angle" | "taper") { format!("{}°", app_doc::sums::number(m)) } else { mm(m) }), Mend::Set(at(id, k), m)); }
+        }
+        Stop::Fault(f)
     }
 
     fn blend_edges(&mut self, s: &Step, picks: &[app_doc::steps::Pick], r: f64, bevel: Option<Second>, smooth: bool, vary: Option<crate::vary::Widths>) -> Do<()> {
@@ -846,6 +855,22 @@ impl<'a> Run<'a> {
             Err(Stop::Cancelled) => Stop::Cancelled,
             Err(_) => Stop::Fault(fault),
         }
+    }
+
+    fn push(&mut self, s: &Step, q: &Push) -> Do<()> {
+        if q.faces.is_empty() { return no("Pick the faces first"); }
+        let d = self.num(&q.d)?;
+        let found = self.faces(s.id, &q.faces)?;
+        self.did.on = found.iter().map(|(b, e)| (self.bodies[*b].id, e.clone())).collect();
+        if d.abs() < 1e-9 { return Ok(()); }
+        let f = self.eng.own(s.id, 0);
+        let change = found.par_iter().map(|(b, faces)| {
+            let q = &self.bodies[*b];
+            let key = faces.iter().fold(Mix::new("push").key(q.key).num(d).int(f), |m, i| m.int(number(*i))).done();
+            let more = |w: &str| if w.contains("goes over smoothly") { Some("The face runs smoothly into others that cannot follow. Pick those as well".to_string()) } else if w.contains("used up") { Some("It cannot move that far: a face would vanish".into()) } else { None };
+            Ok((*b, self.op(key, f, |cx| Occt.push(cx, &q.body, faces, d)).map_err(|e| self.fitting(key, s.id, "d", more, e))?))
+        }).collect::<Do<Vec<_>>>()?;
+        self.settle(s.id, change, vec![])
     }
 
     fn swap(&mut self, s: &Step, q: &Swap) -> Do<()> {
@@ -1053,32 +1078,43 @@ impl<'a> Run<'a> {
         let turn = self.num(&m.turn)?;
         let (o, d) = self.axis(&m.axis, Vec3::ZERO)?;
         self.did.axes = vec![(o, d)];
-        let size = self.num(&m.size)? / 100.0;
-        if size <= 0.0 { return no("The size has to be more than 0 percent"); }
-        let grow = if (size - 1.0).abs() < 1e-12 { Transform::IDENTITY } else {
-            // Together they have one middle, so that they still fit each other afterwards.
-            let (mut at, mut all) = (Vec3::ZERO, 0.0);
-            for i in &which { let k = self.bodies[*i].body.mass()?; let much = if k.volume > 0.0 { k.volume } else { k.area }; at = at + k.center * much; all += much; }
-            Transform::scaling(at / all, size).unwrap_or(Transform::IDENTITY)
-        };
+        let k = if m.each { Vec3::new(self.num(&m.sx)?, self.num(&m.sy)?, self.num(&m.sz)?) } else { let k = self.num(&m.size)?; Vec3::new(k, k, k) } / 100.0;
+        if k.x.min(k.y).min(k.z) <= 0.0 { return no("The size has to be more than 0 percent"); }
+        // Together they have one middle, so that they still fit each other afterwards.
+        let middle = if (k - Vec3::new(1.0, 1.0, 1.0)).norm() < 1e-12 { None } else { Some(middle(which.iter().map(|i| &self.bodies[*i].body))?) };
+        self.did.middle = middle;
+        let even = (k.x - k.y).abs().max((k.x - k.z).abs()) < 1e-12;
+        let grow = middle.filter(|_| even).and_then(|c| Transform::scaling(c, k.x)).unwrap_or(Transform::IDENTITY);
+        let press = middle.filter(|_| !even);
         let t = if turn.abs() > 1e-9 { grow.then(&Transform::rotation(o, d, turn.to_radians()).unwrap_or(Transform::IDENTITY)) } else { grow };
         let t = t.then(&Transform::translation(Vec3::new(self.num(&m.x)?, self.num(&m.y)?, self.num(&m.z)?)));
-        if t == Transform::IDENTITY && !m.copy { return Ok(()); }
-        // in a sheet everything that is a length goes along
-        let larger = |m: &mut crate::metal::Metal| for v in [&mut m.t, &mut m.r, &mut m.slot, &mut m.gap] { *v *= size; };
-        if !m.copy { for i in &which { if let Some(q) = self.metals.get_mut(&self.bodies[*i].id) { larger(q); } } }
+        if t == Transform::IDENTITY && press.is_none() && !m.copy { return Ok(()); }
         let mut from = 0;
         let (mut change, mut new) = (vec![], vec![]);
+        let kept = press.map(|_| self.knows.clone());
+        let sheets: Vec<Name> = which.iter().map(|i| self.bodies[*i].id).collect();
         for i in which {
-            let of = Made { body: self.bodies[i].body.clone(), key: self.bodies[i].key };
+            let mut of = Made { body: self.bodies[i].body.clone(), key: self.bodies[i].key };
+            if let (Some(c), Some(was)) = (press, &kept) {
+                let f = features(&of.body);
+                of = self.one(Mix::new("press").key(of.key).vec(c).vec(k).done(), self.eng.own(s.id, 0), |cx| Occt.scale(cx, &of.body, c, k))?;
+                for f in f { if let Some(q) = was.get(&f) { self.know(f, Knows::Pressed { of: q.clone(), at: c, k }); } }
+            }
             if m.copy { new.extend(self.copies(s.id, &[of], &[t], &mut from)?.into_iter().flatten()); continue; }
             // Its faces are still called after the steps that made them.
             let map: Vec<(u32, u32)> = features(&of.body).into_iter().map(|f| (f, self.eng.moved(s.id, f))).collect();
             for (a, b) in &map { if let Some(k) = self.knows.get(a).cloned() { self.know(*b, Knows::Copy { of: k, back: t.inverse() }); } }
             change.push((i, vec![self.moved(&of, &t, &map)?]));
         }
+        // the others, and the originals of copies, are as they were
+        if let Some(was) = kept { for (f, q) in was { self.knows.insert(f, q); } }
         self.settle(s.id, change, new)?;
-        if m.copy { for (_, q) in self.metals.iter_mut().filter(|q| q.0.step == s.id) { larger(q); } }
+        // in a sheet everything that is a length goes along, and with another size in each direction what lies across it says how much
+        for b in self.bodies.iter().filter(|b| if m.copy { b.id.step == s.id } else { sheets.contains(&b.id) }) {
+            let Some(q) = self.metals.get_mut(&b.id) else { continue };
+            let k = if even { k.x } else { crate::metal::Metal::guess(&b.body).map_or(1.0, |t| t / q.t) };
+            for v in [&mut q.t, &mut q.r, &mut q.slot, &mut q.gap] { *v *= k; }
+        }
         Ok(())
     }
 
@@ -1193,4 +1229,11 @@ fn thinner(why: &str, d: f64, path: &Path) -> Option<f64> {
     let v = most * 0.95;
     let step = if v > 1.0 { 10.0 } else { 100.0 };
     Some((v * step + 1e-6).floor() / step).filter(|v| *v > 0.0 && *v < d)
+}
+
+/// The middle of the mass of all of them, for surfaces that of their area.
+pub(crate) fn middle<'b>(all: impl Iterator<Item = &'b Body>) -> KResult<Vec3> {
+    let (mut at, mut sum) = (Vec3::ZERO, 0.0);
+    for b in all { let k = b.mass()?; let much = if k.volume > 0.0 { k.volume } else { k.area }; at = at + k.center * much; sum += much; }
+    Ok(at / sum)
 }

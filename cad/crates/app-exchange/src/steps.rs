@@ -330,7 +330,7 @@ impl Maker<'_> {
         if off > 0.0 { self.report.notes.push(format!("{name} has very many triangles. It was made coarser, by no more than about {off} mm.")); }
         let mut p = self.part.clone();
         let Ok(data) = text(&l) else { return How::Lost("Its triangles could not be made into a solid.".into()) };
-        let id = p.add(Does::File(st::File { name: format!("{name}.step"), data: Arc::new(data) }));
+        let id = p.add(Does::File(st::File { name: format!("{name}.step"), data: Arc::new(data), seen: true }));
         let label = p.free_name(name);
         if let Some(s) = p.step_mut(id) { s.name = label; s.note = "Triangles from the file, made into a solid with flat faces.".into(); }
         let Some(b) = self.build(&p).filter(|b| b.steps.iter().any(|s| s.id == id && matches!(s.is, Is::Fine))) else { return How::Lost("Its triangles could not be made into a solid.".into()) };
@@ -549,7 +549,7 @@ impl Maker<'_> {
         }
         let Ok(t) = text(&left) else { return false };
         let mut p = self.part.clone();
-        let id = p.add(Does::File(st::File { name: format!("{name}.step"), data: Arc::new(t) }));
+        let id = p.add(Does::File(st::File { name: format!("{name}.step"), data: Arc::new(t), seen: true }));
         let label = p.free_name(name);
         if let Some(s) = p.step_mut(id) { s.name = label; s.note = BROUGHT.into(); }
         let Some(b) = self.build(&p) else { return false };
@@ -566,11 +566,11 @@ impl Maker<'_> {
         let mut off: BTreeSet<u32> = BTreeSet::new();
         for s in &mut p.steps {
             let on_off = !s.uses().is_disjoint(&off);
-            if on_off || !matches!(s.does, Does::Sketch(_) | Does::Plane(_) | Does::Curve(_)) { off.insert(s.id); if !s.off { Arc::make_mut(s).off = true; } }
+            if on_off || !matches!(s.does, Does::Sketch(_) | Does::Plane(_) | Does::Curve(_) | Does::Meet(_) | Does::Bridge(_)) { off.insert(s.id); if !s.off { Arc::make_mut(s).off = true; } }
         }
         if !list.is_empty() {
             let Ok(t) = text(&list) else { return false };
-            let id = p.add(Does::File(st::File { name: format!("{name}.step"), data: Arc::new(t) }));
+            let id = p.add(Does::File(st::File { name: format!("{name}.step"), data: Arc::new(t), seen: true }));
             let label = p.free_name(&format!("Solid after {name}"));
             if let Some(s) = p.step_mut(id) { s.name = label; s.note = "The exact solid from the file. The steps before it are kept for looking at.".into(); }
         }
@@ -1227,9 +1227,15 @@ impl Maker<'_> {
         let mut named = self.named(target(&t.bodies));
         // Without a name it is all of them.
         if named.is_empty() { named = self.bodies().iter().map(|b| b.id).collect(); }
-        let [TransformStep::Scale { center: Some(Locus::Centroid), factors: Some(ScaleFactors::Uniform(k)) }] = &t.transformation.steps[..] else { return vec![] };
-        let Some(k) = self.sums.len(k).filter(|k| k.v > 0.0) else { return vec![] };
-        vec![vec![Does::Move(st::Move { bodies: named, size: k.times(100.0).num(), ..Default::default() })]]
+        let [TransformStep::Scale { center: Some(Locus::Centroid), factors: Some(by) }] = &t.transformation.steps[..] else { return vec![] };
+        let mut size = |k| self.sums.len(k).filter(|k| k.v > 0.0).map(|k| k.times(100.0).num());
+        let sized = match by {
+            ScaleFactors::Uniform(k) => size(k).map(|size| st::Move { size, ..Default::default() }),
+            // along the axes of the part
+            ScaleFactors::PerAxis { factors: [Some(x), Some(y), Some(z)], frame: None } => (|| Some(st::Move { each: true, sx: size(x)?, sy: size(y)?, sz: size(z)?, ..Default::default() }))(),
+            ScaleFactors::PerAxis { .. } => None,
+        };
+        sized.map(|m| vec![Does::Move(st::Move { bodies: named, ..m })]).into_iter().collect()
     }
 
     // ---- the end ----
@@ -1274,7 +1280,7 @@ impl Maker<'_> {
     fn skins_too(&mut self, solids: &[Solid]) -> bool {
         let Some((text, _)) = self.past.skins(solids) else { return false };
         let mut p = self.part.clone();
-        let id = p.add(Does::File(st::File { name: "Surfaces.step".into(), data: Arc::new(text) }));
+        let id = p.add(Does::File(st::File { name: "Surfaces.step".into(), data: Arc::new(text), seen: true }));
         let label = p.free_name("Surfaces");
         if let Some(s) = p.step_mut(id) { s.name = label; }
         let Some(b) = self.build(&p) else { return false };
@@ -1286,7 +1292,7 @@ impl Maker<'_> {
     fn behind(&mut self) {
         let mut dead: BTreeSet<u32> = self.part.steps.iter().filter(|s| s.off).map(|s| s.id).collect();
         loop {
-            let more: Vec<u32> = self.part.steps.iter().filter(|s| !dead.contains(&s.id) && matches!(s.does, Does::Sketch(_) | Does::Plane(_) | Does::Curve(_))).filter(|s| { let u = self.part.users(s.id); !u.is_empty() && u.iter().all(|u| dead.contains(u)) }).map(|s| s.id).collect();
+            let more: Vec<u32> = self.part.steps.iter().filter(|s| !dead.contains(&s.id) && matches!(s.does, Does::Sketch(_) | Does::Plane(_) | Does::Curve(_) | Does::Meet(_) | Does::Bridge(_))).filter(|s| { let u = self.part.users(s.id); !u.is_empty() && u.iter().all(|u| dead.contains(u)) }).map(|s| s.id).collect();
             if more.is_empty() { break; }
             dead.extend(more);
         }
@@ -1309,7 +1315,7 @@ impl Maker<'_> {
                 let mut s = s.clone();
                 if p.1 != cadmpeg_ir::transform::Transform::identity() {
                     let Some(b) = placed(&s.body, &p.1) else { self.report.notes.push(format!("{} could not be put in its place.", s.name.as_deref().unwrap_or("A body"))); continue };
-                    s.body = b;
+                    s.lay = Some(std::mem::replace(&mut s.body, b));
                 }
                 if let Some(c) = p.2.last() { s.name = Some(match &s.name { Some(n) => format!("{c} {n}"), None => c.clone() }); }
                 s.hidden |= p.3;
@@ -1344,9 +1350,9 @@ impl Maker<'_> {
         for (id, m) in have {
             let Some(i) = m.and_then(|m| left.iter().position(|l| l.1.same(&m))) else { continue };
             let (s, _) = left.swap_remove(i);
-            list.push((id, s, looks.body(&s.id)));
+            list.push((id, s, looks.body(s)));
         }
-        dress(&mut self.part, &list, &mut self.report.notes);
+        dress(&mut self.part, &list, &self.built.bodies, &mut self.report.notes);
     }
     /// Helper steps that nothing uses in the end go away again.
     fn tidy(&mut self) {
