@@ -1,0 +1,10837 @@
+name: Deutsch
+plural: one
+decimal: ,
+
+# ---- about
+
+From a schematic to a board that is ready for the factory.
+?
+
+Free software
+?
+
+Anyone may use, study, share and change it, under the GNU General Public License, version 3 or later. It comes without any warranty.
+?
+
+Built on the work of KiCad and others
+?
+
+Falkonda began as a port of KiCad. Large parts are made from the source of the KiCad Developers, and the part libraries inside are by the KiCad library team (CC-BY-SA 4.0). It is a project of its own now: not connected with the KiCad project, nor endorsed by it.
+?
+
+Version {1}
+?
+
+Notices of others
+?
+
+Done
+?
+
+# ---- add_parts
+
+{shown} was not added: {e}
+?
+
+{count} {what}{s} of {1} can be found now. Licence: {2}
+?
+
+The parts could not be saved in {1}: {e}
+?
+
+Only a 3D model is in it. Drop it together with its footprint
+?
+
+It has no symbol, footprint or library
+?
+
+No part was added. {why}
+?
+
+{1}: these pins have no pad in its footprint: {2}
+?
+
+{name} isn't about {order}. Save its datasheet, or drop {name} here to use it anyway
+?
+
+No pins were found in {name}. Make the part from its sizes instead
+?
+
+Save the datasheet of {order} and drop it here
+?
+
+Save the datasheet of {order} in {place}, and the part comes by itself
+?
+
+No folder for your own parts was found
+?
+
+This could not be added: {FAULT}
+?
+
+was in your library already
+?
+
+is in your library
+?
+
+{name} {words}
+?
+
+No pack was added
+?
+
+More parts can be found now
+?
+
+One part is in your library now
+?
+
+{n} parts are in your library now
+?
+
+Place
+?
+
+Close
+?
+
+{1} cannot be placed: {e}
+?
+
+Footprint {1}
+?
+
+No footprint
+?
+
+Only a footprint
+?
+
+3D model
+?
+
+was there already
+?
+
+# ---- ages
+
+the simulation stopped because of a fault in this program
+?
+
+Say how long a part lasts
+?
+
+The list is being worked out. Save it in a moment
+?
+
+{name} is written
+?
+
+{name} could not be written: {1}
+?
+
+too much
+?
+
+Working…
+?
+
+Save as a table
+?
+
+Relays, fans, batteries, lamps, memories and plugs wear out. The board is powered up to see how much each has to bear.
+?
+
+On for
+?
+
+8 hours a day
+?
+
+{1} hours a day
+?
+
+What goes first
+?
+
+How often these can be used
+?
+
+These are times that most parts reach, and no promise for a single one. How warm it is around the board can be said under “Power and heat”.
+?
+
+{left} more
+?
+
+{1}, {2} and {3} more
+?
+
+{1} for 10 years
+?
+
+as usual ones
+?
+
+With all chips at their most: {1}.
+?
+
+{1} {2}.
+?
+
+Made for {1}.
+?
+
+Here: {1}.
+?
+
+Not known, so without a number
+?
+
+not known
+?
+
+What you type here counts for all {1}: {2}.
+?
+
+Made for
+?
+
+Holds
+?
+
+Current
+?
+
+How often
+?
+
+20 a day
+?
+
+The running board did it {1} times in {2} seconds. That is {3}.
+?
+
+Take that
+?
+
+Switch the board on with F11 and let it run for a while. Then its count is offered here.
+?
+
+such as {example}
+?
+
+8, and at most 24
+?
+
+This can’t be read. Write it like {example}.
+?
+
+# ---- panel
+
+The AI
+?
+
+{who}: {1}
+?
+
+Stopped. Nothing can be changed by an AI.
+?
+
+Another program works on the files. Each time it writes them, you see it here.
+?
+
+The AI program has left. It can come back at any time.
+?
+
+No AI program is here yet.
+?
+
+{1} is stopped and changes nothing.
+?
+
+{1} is here. Write to it what you want.
+?
+
+schematic
+?
+
+board
+?
+
+taken back
+?
+
+Work with an AI
+?
+
+An AI program on this computer, such as Claude, works on this design while you watch. Meanwhile you can look around and make changes of your own.
+?
+
+It sees and changes only the design that is open here, and only after you allow it. You can stop it at any time and take back each step.
+?
+
+Falkonda itself sends nothing to the internet. What the AI program looks at, it may send to its maker.
+?
+
+Let an AI in
+?
+
+Follow the AI
+?
+
+Wait for my OK after each step
+?
+
+Go on
+?
+
+Stop
+?
+
+Let no AI in
+?
+
+No AI program can come in: {why}
+?
+
+{name} wants to work on this design
+?
+
+It will see the design and can change it. You can take back all that it does.
+?
+
+Allow
+?
+
+No
+?
+
+Is this fine?
+?
+
+{1} ({2})
+?
+
+Keep
+?
+
+Take back
+?
+
+1. Connect your AI program
+?
+
+None that Falkonda knows was found on this computer. Any program that speaks MCP works: copy the setup and add it there.
+?
+
+Connecting
+?
+
+Connected
+?
+
+Connect
+?
+
+Copy the setup
+?
+
+Look again
+?
+
+2. Write there what you want
+?
+
+For example: "Look at the design that is open in Falkonda and put the parts of the power supply closer together."
+?
+
+Then it asks here whether it may.
+?
+
+What was done
+?
+
+The {1} step after it goes, too.|The {1} steps after it go, too.
+?
+
+{1} change after it goes, too. One of them is your own.|{1} changes after it go, too. One of them is your own.
+?
+
+{1} changes after it go, too. {o} of them are your own.
+?
+
+Really take back my changes, too
+?
+
+Take this back
+?
+
+Take back from here on
+?
+
+The setup is on the clipboard. Add it to the MCP servers of your AI program
+?
+
+# ---- alike
+
+value and footprint
+?
+
+value
+?
+
+footprint
+?
+
+letters
+?
+
+name
+?
+
+width
+?
+
+width and layer
+?
+
+layer
+?
+
+size
+?
+
+layer and width
+?
+
+size and layer
+?
+
+All {1}: {2}
+?
+
+Same kind of part: {1}
+?
+
+Same {1}: {2}
+?
+
+Select something first, then all that are like it
+?
+
+on this sheet
+?
+
+on the board
+?
+
+Nothing else {place} is like this
+?
+
+# ---- analyzer
+
+Coil at {1} on {2}
+?
+
+Antenna of tracks
+?
+
+{name} on {on}
+?
+
+At {1}
+?
+
+From {1} to {2}
+?
+
+it is not on the board any more
+?
+
+{1}.
+?
+
+Its chip has a capacitor inside. Type it above, from the data sheet, and the rest is told.
+?
+
+a coil for NFC is joined here. Open the coil's own board to see what it is, and which capacitor tunes it. A line this short does nothing at 13.56 MHz
+?
+
+{1} to {2} MHz
+?
+
+For {range}.
+?
+
+For {range}, which is a guess: no name says what it is for. Pick another above.
+?
+
+Its best match is at {1} GHz, with {back} dB.
+?
+
+It is too {is} for this band. Make it about {by} % {make}, or match it with parts.
+?
+
+Against published antennas that were measured, the frequency was off by {OFF}.
+?
+
+How deep the match is can't be promised on a small board: a cable or a hand on it is part of the antenna. Take the values as a start, and leave the places on the board.
+?
+
+Measure the first board, and lay its file over this.
+?
+
+it has no pad on this net
+?
+
+The antenna is as its maker's file says, so with the ground of the maker's own test board.
+?
+
+Only its maker knows how it radiates, so it is taken as perfect here. With the maker's file (.s1p) this gets real.
+?
+
+it was stopped
+?
+
+{part} % of the power gets into it, over the whole band
+?
+
+The line leads {part} % of the power to it, over the whole band
+?
+
+Nothing reaches it: a track is missing on the way, or a part in the line is not fitted.
+?
+
+No small part would make that more than 3 % better.
+?
+
+Then {best} % get into it, and at least {real} % with parts that are 5 % off.
+?
+
+There are no places for them yet. Add three beside the antenna: to ground, in the line, to ground.
+?
+
+Why: {why}.
+?
+
+Less than half of the power gets through
+?
+
+More than half of the power gets through up to {1}
+?
+
+More than half of the power gets through up to 10 GHz
+?
+
+What comes back at this pad
+?
+
+Between the two lines of the pair, against 100 ohms.
+?
+
+Against 50 ohms.
+?
+
+Select a second pad with Shift to see what gets through.
+?
+
+{mm} mm of it have no plane, so that piece is only about right.
+?
+
+Capacitor inside the chip
+?
+
+this program has a fault there
+?
+
+{name} cannot be read: {e}
+?
+
+Open a board first: this file is laid over what is calculated for it
+?
+
+Analyzer
+?
+
+In
+?
+
+Out
+?
+
+Ohms between its ends
+?
+
+{1}: {v} ohms
+?
+
+90 % gets in
+?
+
+gets in
+?
+
+gets through
+?
+
+{1}: {part} % {what}
+?
+
+Network analyzer
+?
+
+Looking for antennas on the board.
+?
+
+There is no antenna on this board. A module that has its own was measured by its maker. Keep its end free of copper.
+?
+
+Click a pad to see what comes back there, and a second one with Shift for what gets through.
+?
+
+Following the waves through the antenna: {s} s. It takes 15 to 60.
+?
+
+Measuring
+?
+
+The board was changed since.
+?
+
+Calculate again
+?
+
+This can't be measured: {e}.
+?
+
+Gets through
+?
+
+Comes back
+?
+
+Now
+?
+
+With the right capacitor
+?
+
+With the parts below
+?
+
+Measured, {1}
+?
+
+Parts to fit
+?
+
+{1}: {2} {sign} j{3} ohms
+?
+
+Impedance in ohms. The middle is a perfect match.
+?
+
+Overtones
+?
+
+A chip makes its frequency two and three times over, too, and the antenna sends that.
+?
+
+How much of that goes out
+?
+
+Following the waves: {s} s. It takes 15 to 60.
+?
+
+This can't be told: {e}.
+?
+
+How sure this is
+?
+
+lay over
+?
+
+Lay a measured file over it…
+?
+
+Take the measured file away
+?
+
+maker file
+?
+
+Take the maker's file…
+?
+
+Without the maker's file
+?
+
+# ---- app
+
+Your changes are back. Ctrl S saves them
+?
+
+From an old KiCad. Ctrl S writes it as new files, the old ones stay
+?
+
+Could not open {name}: {e}
+?
+
+{name} is a sheet of {1}, so all of it is open
+?
+
+{unread} part of this file could not be read|{unread} parts of this file could not be read
+?
+
+This program has a fault, and something could not be worked out. Your work is still here.
+?
+
+Select a sheet first
+?
+
+This is the top sheet
+?
+
+Select something first
+?
+
+A folder with designs and libraries of another program
+?
+
+There is only one sheet
+?
+
+Sheets are in the schematic
+?
+
+in the schematic
+?
+
+. {keys} goes there
+?
+
+“{1}” works {place}{way}
+?
+
+There are no parts yet. {1} places one
+?
+
+The board is still empty. {1} makes it from the schematic
+?
+
+The board is still empty. Begin with a part in the schematic
+?
+
+wire, pin or label
+?
+
+track, pad or via
+?
+
+Select a {what} first, then press N
+?
+
+There is nothing to select yet
+?
+
+One of them is on a hidden layer
+?
+
+{n} of them are on hidden layers
+?
+
+The graphics card cannot show these boards in 3D
+?
+
+# ---- around
+
+Capacitor
+?
+
+Resistor
+?
+
+Inductor
+?
+
+Ferrite bead
+?
+
+Diode
+?
+
+LED
+?
+
+Crystal
+?
+
+Crystal {value}
+?
+
+{1} × {one}
+?
+
+supply
+?
+
+pin {n}
+?
+
+signal
+?
+
+pin {1}
+?
+
+{from} to {to}
+?
+
+This usually has a part around it. {keys} draws it
+?
+
+This usually has {n} parts around it. {keys} draws them
+?
+
+Tick what to draw in the list at the right
+?
+
+Nothing is missing around this chip
+?
+
+No pins of these two belong together
+?
+
+These two are joined already
+?
+
+Select a chip to draw the parts it needs, or two chips to join them
+?
+
+Drew {1}{runs}. Ctrl Z takes it back
+?
+
+Drew {first} and {last}{runs}. Ctrl Z takes them back
+?
+
+Drew {count} parts{runs}. Ctrl Z takes them back
+?
+
+, and {1} more
+?
+
+{gap}Draw {1} yourself{more}: {reason}
+?
+
+1 wire
+?
+
+{count} wires
+?
+
+Joined over {1} with {wires}. Ctrl Z takes it back
+?
+
+Every supply is fed by something already
+?
+
+Drew {name}, where the power comes in
+?
+
+Draw it yourself: {why}
+?
+
+Connected to ground
+?
+
+Draw it yourself
+?
+
+Ctrl Z takes it back
+?
+
+Drew {memory}, where {chip} keeps its program. Ctrl Z takes it back
+?
+
+There is no room for it on this page, or pins of {chip} are in use already
+?
+
+This could not be drawn: {e}
+?
+
+The schematic changed meanwhile, so nothing was drawn
+?
+
+Missing around it
+?
+
+Draw this part
+?
+
+Draw these {n} parts
+?
+
+Drawing…
+?
+
+Join them over
+?
+
+{n} wires
+?
+
+# ---- arrival
+
+Everything came over. The project is in the new folder {name}
+?
+
+Brought over from {1}
+?
+
+The project is in the new folder “{name}”, and these notes too
+?
+
+Show the folder
+?
+
+# ---- aside
+
+The router stopped, so the tracks only follow
+?
+
+{words}. Ctrl Z takes it back
+?
+
+{1} is beside the board, so no track can reach it
+?
+
+{1} parts are beside the board, so no track can reach them
+?
+
+No room here for a track of {one}
+?
+
+No room here for tracks of {one} and {two}
+?
+
+No room here for tracks of {one}, {two} and {1} more
+?
+
+# ---- asked
+
+Point at a part, a pin or a wire, then ask again.
+?
+
+This board
+?
+
+why {i}
+?
+
+Working out why…
+?
+
+Show smaller boards
+?
+
+{1} to {2} of {3}
+?
+
+Show the next ones
+?
+
+Lesson: {1}
+?
+
+# ---- auto
+
+Route all
+?
+
+Normal vias
+?
+
+The areas of copper join {1} well, for much current or heat
+?
+
+matching the lengths of fast signals
+?
+
+laying areas of copper for supplies
+?
+
+placing the parts
+?
+
+a smaller board
+?
+
+the smallest board
+?
+
+finishing the best ones
+?
+
+laying the tracks
+?
+
+Try {1} of at most {2}: {does}
+?
+
+Ends by itself, probably within {1}
+?
+
+Ends by itself
+?
+
+{1} s
+?
+
+{1} min
+?
+
+{s} s
+?
+
+{1}:{2} min
+?
+
+The tracks are being laid already. The panel at the right can stop it
+?
+
+The tracks come as soon as the parts have their places
+?
+
+Routing has stopped, as the board was changed. {keys} begins again
+?
+
+The board could not be routed: {e}
+?
+
+Routing
+?
+
+Looking at the board…
+?
+
+All {n} have a way. Making it shorter
+?
+
+{done} of {n} connections
+?
+
+Stopping…
+?
+
+Stop and keep these
+?
+
+Nothing to route
+?
+
+All connected
+?
+
+{1} of {n} connected
+?
+
+No pads belong together yet.
+?
+
+Every pad has its connection already.
+?
+
+{length} mm of track, {vias} vias, {1}
+?
+
+All vias go through the whole board. {keys} brings the others back.
+?
+
+Wires in the schematic say which do.
+?
+
+Ground copper fills the free room, as short ways back make a quiet board.
+?
+
+The lines of fast signals are equally long.
+?
+
+{right} of {all} fast connections are as long as they should be.
+?
+
+One via joins areas of copper on several layers.
+?
+
+{n} of the vias join areas of copper on several layers, mostly ground.
+?
+
+One via is in a pad: the factory has to fill it.
+?
+
+{n} vias are in pads: the factory has to fill them.
+?
+
+Finding out what your wishes cost…
+?
+
+{words}.
+?
+
+The same with normal vias
+?
+
+What I want
+?
+
+Start over, all new
+?
+
+Still open. A click goes there.
+?
+
+# ---- backdrill
+
+Wider than the hole by
+?
+
+From this drill to other copper
+?
+
+Left before the layer that stays
+?
+
+This needs a board
+?
+
+Finish the tracks first. Which part of a hole is needed depends on them
+?
+
+This board has two layers, so its signals use the whole length of each hole
+?
+
+The holes could not be looked at
+?
+
+A signal that leaves a hole halfway runs on to its end and comes back as an echo. A wider drill from outside takes that end away
+?
+
+Working out what the ends of the holes do…
+?
+
+Drill 1 hole back
+?
+
+Drill {count} holes back
+?
+
+Done. The files for the board house have a drill file for each depth. Undo takes it back
+?
+
+Leave all holes whole
+?
+
+No hole is drilled back any more. Undo brings it back
+?
+
+Looking again…
+?
+
+The file becomes one of KiCad 10. Older ones don't know such holes
+?
+
+The board was closed meanwhile
+?
+
+The holes could not be changed: {e}
+?
+
+drilled back
+?
+
+too long, but it has to stay
+?
+
+{1} mm
+?
+
+No hole can be made better by drilling
+?
+
+No hole needs it
+?
+
+1 hole is worth drilling back
+?
+
+{n} holes are worth drilling back
+?
+
+There is no fast signal on this board
+?
+
+The {nets} fast nets don't mind the ends of their holes at these speeds
+?
+
+Ends of up to {1} become {2} at most
+?
+
+Below is why they stay as they are
+?
+
+{1}: {what} on {2}
+?
+
+no room, as other copper is too close to the drill
+?
+
+the other line of the pair has no room, and both have to be alike
+?
+
+calculated, and the signal gets no better by it
+?
+
+the next layer is too close for a drill to stop in between
+?
+
+{count} stay: {why}
+?
+
+1 hole
+?
+
+{count} holes
+?
+
+{holes} from {1} to {2}, {3} mm wide
+?
+
+A board does not say it. Set the speed that yours have
+?
+
+Only the selected nets, however fast they are
+?
+
+Also where the signal gets no better by it
+?
+
+Numbers as my board house wants them
+?
+
+1 net
+?
+
+{1} nets
+?
+
+{1} Gbit/s
+?
+
+{nets}. Ends of holes up to {1} do no harm
+?
+
+# ---- balance
+
+Finish the tracks first. The dots fill the room that they leave
+?
+
+The copper could not be looked at
+?
+
+Where a layer is bare, tracks get too thick in the bath, and the board bends in the oven. Dots of copper that touch nothing help
+?
+
+The edge of the board is not closed. Close it first
+?
+
+Looking at the copper of each layer…
+?
+
+Renew the dots
+?
+
+Add 1 dot
+?
+
+Add {count} dots
+?
+
+Added. They go around whatever you change later. Undo takes them back
+?
+
+Added. Undo takes them back
+?
+
+Take them away
+?
+
+The dots are gone. Undo brings them back
+?
+
+These dots stay where they are. Add them when the tracks are finished
+?
+
+The dots could not be changed: {e}
+?
+
+bare
+?
+
+40 %, good
+?
+
+all copper
+?
+
+{1} with its dots
+?
+
+{1} to about {2}
+?
+
+squares
+?
+
+dots
+?
+
+{1} {kind} of {2} mm, {3} mm apart
+?
+
+No room for dots: tracks, or lines that need room around them
+?
+
+Fine as it is
+?
+
+A lot, as a ground should have
+?
+
+by itself
+?
+
+How much of a layer to cover
+?
+
+How wide a dot is
+?
+
+From a dot to everything else
+?
+
+Draw each dot, so that KiCad 10 can read them
+?
+
+# ---- bends
+
+Rigid-flex
+?
+
+The board is not flexible there from one edge to the other
+?
+
+Flexible part   Pull it open, or click its corners   Esc puts the tool away
+?
+
+Bend   Click on the flexible part. Pull for one at a slant   Esc puts the tool away
+?
+
+Stiffener   Click a part, or pull a plate open   Esc puts the tool away
+?
+
+Click for a corner, double click ends
+?
+
+Change how it bends
+?
+
+This board is rigid
+?
+
+A flexible part joins rigid ones in place of plugs and cables. Its copper goes through from one to the other, and it bends.
+?
+
+It needs four copper layers, as two of them go on in the flexible part.
+?
+
+Draw a flexible part
+?
+
+Give it four layers
+?
+
+Or all of it is one thin film, which costs much less. Stiffeners make it hard where parts are.
+?
+
+Make all of it flexible
+?
+
+Bend
+?
+
+Stiffener
+?
+
+Flexible
+?
+
+Pull it open over the part that is to bend, or click its corners.
+?
+
+Click on the flexible part. Pull to bend it at a slant.
+?
+
+Click a part to make the film hard under it, or pull a plate open.
+?
+
+Now say where it bends.
+?
+
+Flexible parts
+?
+
+Bends
+?
+
+Stiffeners
+?
+
+Take it out
+?
+
+These copper layers go on through it:
+?
+
+Good for bends with a radius of {1} and more.
+?
+
+Hatched copper in all of it
+?
+
+Angle
+?
+
+A bend can turn by up to {MOST_ANGLE}°
+?
+
+Radius inside
+?
+
+To the front
+?
+
+To the back
+?
+
+Bends again and again in use
+?
+
+The copper is hatched here, as in all of the flexible part.
+?
+
+Hatched copper
+?
+
+It takes {1} of the board.
+?
+
+Lay its tracks well
+?
+
+Straight over each bend, beside those of the other layers, and round where they turn.
+?
+
+Crossed lines in place of solid copper bend better and don't crack. Leave it solid under fast signals.
+?
+
+Thickness
+?
+
+On the front
+?
+
+On the back
+?
+
+The film
+?
+
+, good for bends with a radius of {g} and more
+?
+
+With {1} µm of copper{good}.
+?
+
+{1} more
+?
+
+It bends like this, and can be made.
+?
+
+It bends like this, can be made, and nothing is in the way when it is folded.
+?
+
+See it folded
+?
+
+Flat
+?
+
+Folded
+?
+
+{words} is no angle
+?
+
+{words} is no length
+?
+
+Auto
+?
+
+# ---- bring
+
+{n} {1}
+?
+
+ and {more} more
+?
+
+{name} could not be read: {e}
+?
+
+{name} could not be read: {FAULT}
+?
+
+{name} could not be brought over: {e}
+?
+
+{name} could not be brought over: {FAULT}
+?
+
+There are no designs or libraries in {name}
+?
+
+{name} has files of {1}, which cannot be read yet
+?
+
+{n} files so far
+?
+
+Looking through “{name}”
+?
+
+{1} of {2}: {3}
+?
+
+Bringing over “{name}”
+?
+
+Stopped. What was done until then stays
+?
+
+design
+?
+
+designs
+?
+
+library of parts
+?
+
+libraries of parts
+?
+
+{1} in “{name}”
+?
+
+The old files stay as they are.
+?
+
+Each design becomes a project in the new folder “{name} (imported)”. 
+?
+
+ The libraries become your own, for every project.
+?
+
+Bring all over
+?
+
+Cancel
+?
+
+project
+?
+
+projects
+?
+
+library
+?
+
+libraries
+?
+
+Nothing
+?
+
+{1} from “{name}”
+?
+
+They are in the new folder “{folder}”, and notes about all of it too.
+?
+
+The libraries could not be stored: {e}
+?
+
+symbol names
+?
+
+symbols name
+?
+
+Library {1}: {n} a footprint that is in none of the libraries
+?
+
+Open
+?
+
+Not brought over: {e}
+?
+
+Library {1}
+?
+
+symbol
+?
+
+symbols
+?
+
+footprints
+?
+
+Everything came over
+?
+
+Nothing is missing. {1} in its folder
+?
+
+note
+?
+
+notes
+?
+
+Missing: {1}
+?
+
+Missing, with {n} more in its notes: {1}
+?
+
+Files of {program}, which cannot be brought over yet
+?
+
+{why}: {1}
+?
+
+# ---- broken
+
+The board has changed. Try all parts again first
+?
+
+{name} is written, with an empty column for who has checked each line
+?
+
+Show it
+?
+
+Show them
+?
+
+{left} more {1}
+?
+
+{now} of {all}
+?
+
+Try again
+?
+
+Something else is given
+?
+
+The board has changed
+?
+
+Each part is opened, shorted and turned round once, and the whole board is worked out again each time. Large boards take some minutes.
+?
+
+{count} faults were tried, one at a time. {all} of them change something.
+?
+
+A test that measures at the places below finds {found} of the {all}
+?
+
+, and {bad} of the {bads} that can burn, burst or kill other parts
+?
+
+Where your test measures
+?
+
+The places that you ticked, and the current of the supply.
+?
+
+The test points of this board, and the current of its supply.
+?
+
+This board has no test points. So its supplies count, and the current that it takes.
+?
+
+{1}, which is selected
+?
+
+The usual places
+?
+
+It would find more with these too, one after the other:
+?
+
+{count} more
+?
+
+A fault that nobody sees waits for a second one.
+?
+
+Test finds it
+?
+
+Test misses it
+?
+
+broken one
+?
+
+And {1} more, which are all in the table.
+?
+
+, from {1}
+?
+
+Warmest: {1} at {2}{from}.
+?
+
+Does the test find it? {1}.
+?
+
+{1} could notice it at pin {pin}, if its program looks.
+?
+
+Takes harm too:
+?
+
+Not tried
+?
+
+The supply gives at most
+?
+
+As usual
+?
+
+0.5 A
+?
+
+2 A
+?
+
+10 A
+?
+
+What it gives into a short decides what gets hot.
+?
+
+Taken for granted
+?
+
+Other voltages, and where the board is used, can be said under “Power and heat”.
+?
+
+# ---- buy
+
+Needed
+?
+
+At home
+?
+
+In stock
+?
+
+Each
+?
+
+Together
+?
+
+Shop
+?
+
+how many boards
+?
+
+order number
+?
+
+at home {i}
+?
+
+shop country
+?
+
+farnell key
+?
+
+tme token
+?
+
+tme secret
+?
+
+none in stock
+?
+
+only {1} in stock
+?
+
+price is for another number of pieces
+?
+
+What is at home could not be kept: {1}
+?
+
+Fill in 1 order number
+?
+
+Fill in {known} order numbers
+?
+
+For
+?
+
+Cheapest for each part
+?
+
+All from {shop}
+?
+
+No price yet
+?
+
+Needs an order number
+?
+
+only {1}
+?
+
+Don’t buy it
+?
+
+Order number
+?
+
+Of the maker, such as RC0603FR-0710KL
+?
+
+None
+?
+
+Use it
+?
+
+Fits value and size. Shops may still not have it.
+?
+
+Taken from the value. Put the whole number here, with its ending.
+?
+
+Look for the part at a shop, and copy the number of its maker here. It goes into the schematic.
+?
+
+Open the schematic of this board to give it one.
+?
+
+Look at
+?
+
+who has it
+?
+
+Who has it
+?
+
+what else fits
+?
+
+What else fits
+?
+
+No shop has told a price yet.
+?
+
+no price
+?
+
+stock ?
+?
+
+{1} there
+?
+
+No prices are known yet. Save the list, upload it at a shop, and open here what the shop makes of it. Or connect a shop with its free key, then the prices come by themselves.
+?
+
+Two shops let a program ask for prices with a free key of your own. The key stays on this computer. Only order numbers are sent, and only when you press “Ask the shops”.
+?
+
+Your country
+?
+
+Such as India or Germany
+?
+
+No store of its own. Take “Any other country”
+?
+
+Farnell, Newark and element14
+?
+
+TME
+?
+
+Disconnect
+?
+
+Get a free key
+?
+
+Key
+?
+
+Token
+?
+
+Secret
+?
+
+Paste it here
+?
+
+DigiKey, Mouser, LCSC and all others
+?
+
+They don’t let a program like this one ask. They all take a list, though: press “Save the list” beside your parts, upload it on the page of the shop, and drop the file that you get there on this window. Tables of Excel and CSV files work, also ones you wrote yourself.
+?
+
+{shop}, page for lists
+?
+
+Forget it
+?
+
+from today
+?
+
+from yesterday
+?
+
+{n} days old
+?
+
+1 part
+?
+
+{count} parts
+?
+
+List of {shop}: {parts}, {when}
+?
+
+{reference} is not a part to buy
+?
+
+The prices could not be kept: {1}
+?
+
+{shop} is connected
+?
+
+The shops could not be asked: {FAULT}
+?
+
+{name} can't be read: {1}
+?
+
+{name} has no prices in it. It is a list to ask for them
+?
+
+{name} was read, but none of its parts are in this design
+?
+
+{shop}: 1 of your parts is in this list
+?
+
+{shop}: {n} of your parts are in this list
+?
+
+The schematic could not be changed: {e}
+?
+
+Give an order number
+?
+
+{name} is ready. Upload it on the page of a shop
+?
+
+{name} is ready, without {1}: no order number
+?
+
+Shops
+?
+
+Parts to buy
+?
+
+{1} of {2} answers
+?
+
+Back to the parts
+?
+
+This design has no parts to buy yet. Place some first.
+?
+
+Parts
+?
+
+Order number or value
+?
+
+Save the list…
+?
+
+Open a shop’s list…
+?
+
+Asking…
+?
+
+Ask the shops
+?
+
+Shops…
+?
+
+Connect a shop…
+?
+
+Together {1}
+?
+
+from {1} shops, without shipping
+?
+
+without shipping and tax
+?
+
+{n} of {1} kinds have no price yet
+?
+
+1 kind of part has
+?
+
+{1} kinds of parts have
+?
+
+{kinds} an order number now. Undo takes them back
+?
+
+{1} could not be read: {why}
+?
+
+{1} {is} {2} now. Undo brings the old part back
+?
+
+Take another part
+?
+
+{1} left out of the parts list. Undo brings it back
+?
+
+Leave out of the parts list
+?
+
+The shops were asked today already, or no part has an order number
+?
+
+# ---- carry
+
+Loading a footprint from its pack
+?
+
+Loading {n} footprints from their packs
+?
+
+Saved, but its parts are not in the project: {why}
+?
+
+Saved, but not all is there: {why}
+?
+
+Saved, with its parts in the project
+?
+
+# ---- checks
+
+Part is not where it is wanted
+?
+
+Part is too tall
+?
+
+Module does not fit into its pin rows
+?
+
+Size of a module is a guess
+?
+
+Part is hidden under a module
+?
+
+{net}, {1} too short
+?
+
+{net}, {1} too long
+?
+
+{net}, {1} shorter than the longest
+?
+
+No edge is drawn yet
+?
+
+{part}, no pad {1}
+?
+
+Rule {rule} wants
+?
+
+Net class {class} wants
+?
+
+The rules of the board want
+?
+
+at least
+?
+
+at most
+?
+
+It is {is} here. {who} {limit} {wants}
+?
+
+{w}. 
+?
+
+{name}. {off}{help}
+?
+
+The file with the rules is not used: {e}
+?
+
+{more} more things are too close to each other than listed here
+?
+
+Both pads belong to one part, whose footprint is made like that. Say that this is fine, or choose another footprint.
+?
+
+Press O and draw where the board ends. The factory cuts it there.
+?
+
+Take a lower part, put it on the other side, or allow more height at the board's edge (O).
+?
+
+Draw a wire to it. If it stays open on purpose, put a “Not used” mark on it.
+?
+
+This input gets no signal. Join it to an output, or to a supply through a resistor.
+?
+
+No connector, battery or regulator is on this supply. Join it to one, or place the power symbol PWR_FLAG where its power comes in.
+?
+
+Two pins of these types work against each other on one net.
+?
+
+The label on the page and the pin of the sheet symbol above need the same name.
+?
+
+Move the label onto a wire or a pin.
+?
+
+Nothing else has this name. Check the spelling, or label the other end, too.
+?
+
+Take away the mark, or the wire at this pin.
+?
+
+This mark belongs on the end of a pin. Move or delete it.
+?
+
+This wire leads nowhere. Join its ends to something, or delete it.
+?
+
+One end hangs free. Join it to something, or shorten it.
+?
+
+It may look joined and not be. Move it onto the grid, where all pins meet.
+?
+
+Number the parts to give each one a name of its own.
+?
+
+Two parts have one name. Rename one, or number the parts.
+?
+
+Only one of these names is used for the net. Keep that one.
+?
+
+These names differ only in capital letters, so they are two nets. Is one meant?
+?
+
+The name of this pin joins it to all others with the same name, and the wire to what is at its end. Fine if both are one supply.
+?
+
+Give one of them another name.
+?
+
+It joins all wires below it. Move it onto one of them if that is not meant.
+?
+
+These are two nets with one name. Make both the same kind, or rename one.
+?
+
+It is one part in reality. Give all its halves the same.
+?
+
+The name of this pin says ground, and it leads elsewhere. Look it up in the datasheet.
+?
+
+A bus joins only the lines it is made of. Change its name or that of the wire.
+?
+
+Draw the wire to the bus again, so that it gets its entry.
+?
+
+Type a name, or delete it.
+?
+
+So nobody can tell whether it is up to date. The design works without it.
+?
+
+Fine if you changed it on purpose. Otherwise the library may have a newer one.
+?
+
+The symbol lists which footprints fit, and this is none of them. Compare the pins before you keep it.
+?
+
+Choose one that exists, or make it in the rules.
+?
+
+A part of this chip is not on any page. Place it, so that its pins are connected.
+?
+
+These are too close, and could touch once made. Move one away.
+?
+
+Dirt and damp can let current creep along the surface here. Move them apart, or put a slot between them.
+?
+
+Copper of two nets touches here. Move one away, or change to another layer with a via.
+?
+
+Copper this near to the edge can be cut when boards are separated. Move it inwards.
+?
+
+Drills wander a little. Leave more room around this hole.
+?
+
+One hole lies in another. Delete one of them.
+?
+
+This track ends nowhere. Go on with it, or delete the rest.
+?
+
+This via joins nothing on one side. Use it, or delete it.
+?
+
+This width is outside of the rules for its net. Set another one.
+?
+
+Too little copper is left around the hole. Make the pad or via larger, or the hole smaller.
+?
+
+The board house may not have this drill. Set another size.
+?
+
+These parts need the same room, and may not fit both. Move them apart.
+?
+
+Few bridges join this pad to the area around it. Give them room to reach it.
+?
+
+This piece of an area is joined to nothing.
+?
+
+No mask is left between these pads, so solder can flow from one to the other.
+?
+
+The print is cut off here. Move the text if one should be able to read it.
+?
+
+Two prints lie on each other. Move one to keep both readable.
+?
+
+The outline has to be one closed line. Join its open ends.
+?
+
+The schematic has this part and the board does not. Update the board to bring it over.
+?
+
+The schematic does not have this part. Add it there, or delete it here.
+?
+
+Two parts have one name. Delete the copy, or give it a name of its own.
+?
+
+This pad is connected in another way than in the schematic. Update the board to bring it over.
+?
+
+Board and schematic say different things about this part. Update the board to take over what the schematic says.
+?
+
+So nobody can tell whether this footprint is up to date. The board can be made without it.
+?
+
+{1}, {n} times
+?
+
+Left out. It stays at the end of the list
+?
+
+Hidden in this project: {1}
+?
+
+Back in the list
+?
+
+Back in the list: {1}
+?
+
+The project file could not be written: {1}
+?
+
+No other mistakes
+?
+
+No mistakes
+?
+
+{n} to look at
+?
+
+1 mistake
+?
+
+{n} mistakes
+?
+
+Mistakes
+?
+
+Looking at the schematic…
+?
+
+Looking again after your change…
+?
+
+There is nothing to check yet. This list follows each change you make.
+?
+
+None found. This list follows each change you make.
+?
+
+Repairing, {done} of {total} looked at
+?
+
+Repair all that can be
+?
+
+The board differs from the schematic. The update shows each change first.
+?
+
+{size}. {r}
+?
+
+{which} of {n}. Click again for the next.
+?
+
+And {n} more.
+?
+
+KiCad: “{theirs}”
+?
+
+Looking for a repair…
+?
+
+Repair
+?
+
+Put it there
+?
+
+Keep it here
+?
+
+Free height
+?
+
+It is right
+?
+
+Other size
+?
+
+No module
+?
+
+New layout
+?
+
+This is fine
+?
+
+Hide this kind
+?
+
+Show all {n}
+?
+
+{n} more
+?
+
+{left_out} left out
+?
+
+All: {1}
+?
+
+Show again
+?
+
+There is no schematic next to this board, so nobody compared the two.
+?
+
+1 kind is not checked yet
+?
+
+{n} kinds are not checked yet
+?
+
+Update the board
+?
+
+Number the parts
+?
+
+# ---- chip_models
+
+Usual values for both chips.
+?
+
+{1} and {2} of the maker, from {3}.
+?
+
+{1} from {2}, and {3} from {4}.
+?
+
+The sender is {1} from {2}, the receiver usual values.
+?
+
+The receiver is {1} from {2}, the sender usual values.
+?
+
+It is the nearest to what is usual.
+?
+
+It is the first setting that the maker names.
+?
+
+Sends as {1}: {2} ohms, {3} V, {edge} ns steep.
+?
+
+Listens as {1}: ends nothing, holds {holds} pF.
+?
+
+Listens as {1}: ends the line with {2} ohms, holds {holds} pF.
+?
+
+{chip} in {file}, as you said.
+?
+
+{chip} in {file}, found by its name.
+?
+
+{chip} in {file}, found by its pins.
+?
+
+Chips, by their makers
+?
+
+none
+?
+
+{known} of {all}
+?
+
+Many makers give out a signal model (IBIS) of a chip. With it, edges and eyes are those of the real chip and not only usual ones.
+?
+
+From its maker
+?
+
+Usual values
+?
+
+Take chips as
+?
+
+Usual
+?
+
+Slow
+?
+
+Fast
+?
+
+Save the model of {1}, and it is taken by itself.
+?
+
+You said that usual values do for it.
+?
+
+No file for it lies beside the board. How strong and steep it is, is only what is usual.
+?
+
+Look for files again
+?
+
+Find it at its maker
+?
+
+Take a file…
+?
+
+Nothing in the file is like this line, so usual values.
+?
+
+What these pins are set to in your program or by their mode registers:
+?
+
+Save the board first: what you choose is kept beside it
+?
+
+Save the model of {order} and drop it here
+?
+
+Open a saved board first: signal models are kept beside it
+?
+
+{name} has no signal model in it
+?
+
+{name} cannot be kept beside the board: {e}
+?
+
+{name} is kept beside the board
+?
+
+# ---- clashes
+
+Duplicate
+?
+
+What is in the way cannot be shown for this move
+?
+
+This cannot be put here: {e}
+?
+
+something
+?
+
+Outside of the board
+?
+
+Not allowed here
+?
+
+Overlaps {other}
+?
+
+A hole is under {other}
+?
+
+Crosses {other}
+?
+
+Same hole as {other}
+?
+
+{actual} from {other}, {wanted} wanted
+?
+
+Touches {other}
+?
+
+{what}, and {1} more
+?
+
+a part
+?
+
+{1}.{2}
+?
+
+the edge
+?
+
+{what} of {net}
+?
+
+a track
+?
+
+a via
+?
+
+a drawing
+?
+
+# ---- clip
+
+A sheet cannot be copied. Ctrl D uses its page once more
+?
+
+Copied. {keys} puts it where the pointer is
+?
+
+Cut out. {keys} puts it where the pointer is
+?
+
+This is from a board. Go to a board to paste it
+?
+
+This is from a schematic. Go to a schematic to paste it
+?
+
+Nothing to paste. Copy parts, wires or tracks first
+?
+
+Paste
+?
+
+This board has none of the layers that this is on
+?
+
+Pasted. {keys} moves it
+?
+
+Pasted, but for one thing on a layer that this board does not have
+?
+
+Pasted, but for {n} things on layers that this board does not have
+?
+
+# ---- compare
+
+Take another board
+?
+
+Yours
+?
+
+Smallest
+?
+
+Cheapest
+?
+
+Coolest
+?
+
+There is no schematic next to this board
+?
+
+First there has to be a board. {keys} makes it
+?
+
+The others are rectangles. Yours has a shape of its own.
+?
+
+The rules could not be kept in the project: {e}
+?
+
+The other boards could not be made: {e}
+?
+
+Other boards are ready. {keys} shows them side by side
+?
+
+Take the larger packages back
+?
+
+Take smaller packages
+?
+
+The schematic keeps its packages: {e}
+?
+
+Measuring your board
+?
+
+This one is on the board
+?
+
+Take this board
+?
+
+May be given up for a smaller one
+?
+
+Parts easy to solder by hand
+?
+
+All parts on one side
+?
+
+Wide tracks and large vias
+?
+
+Few copper layers
+?
+
+Making more boards
+?
+
+Look for more
+?
+
+Nothing better was found: yours is it
+?
+
+These are the best that were found
+?
+
+{mm} mm, all at the same scale
+?
+
+Size
+?
+
+Copper layers
+?
+
+Tracks
+?
+
+Vias
+?
+
+Parts on the back
+?
+
+Warmest, above the air
+?
+
+Open connections
+?
+
+Broken rules
+?
+
+Tips about signals
+?
+
+not {t}
+?
+
+Not complete: {names} missing, as there is no footprint.
+?
+
+{1} change in the schematic too. Order them in their new size.
+?
+
+Costs more: {e}.
+?
+
+{1}{more}
+?
+
+a text
+?
+
+{n} texts
+?
+
+Not on it, as the schematic lacks it: {1}.
+?
+
+# ---- conducted
+
+the calculation stopped because of a fault in this program
+?
+
+, {away} mm or more from {own}
+?
+
+Drew {1} behind {plug}. "Update the board" brings them there: place them at {plug}{far}. Ctrl Z takes it back
+?
+
+{plug} isn't in the schematic
+?
+
+The filter wasn't drawn: {why}
+?
+
+{over} dB over
+?
+
+{1} dB under
+?
+
+Noise that switching converters send back into the supply cable.
+?
+
+Listening on the cable, and trying filters…
+?
+
+Homes
+?
+
+Offices
+?
+
+Cars
+?
+
+No switching converter that hangs on a cable was found on this board, so nothing goes back into one.
+?
+
+Not in it
+?
+
+{1} What helps: {2}.
+?
+
+EMI filters, the smallest first
+?
+
+footprint by its data sheet
+?
+
+Draw it into the schematic
+?
+
+There is no schematic beside this board that it could be drawn into.
+?
+
+dBµV on the cable, green: with the filter
+?
+
+dBµV on the cable
+?
+
+{1} dBµV at {2}
+?
+
+Red: the limit for the mean.
+?
+
+Grey: the limit for the mean.
+?
+
+# ---- corners
+
+The selected tracks have no sharp corners
+?
+
+The tracks have no sharp corners
+?
+
+The selected tracks have no round corners
+?
+
+The tracks have no round corners
+?
+
+There is no room to make {n} corner round|There is no room to make {n} corners round
+?
+
+There is no room to make {n} corner sharp|There is no room to make {n} corners sharp
+?
+
+Made {n} corner round|Made {n} corners round
+?
+
+Made {n} corner sharp|Made {n} corners sharp
+?
+
+{left} has no room for that|{left} have no room for that
+?
+
+Still at work on the corners
+?
+
+There are no tracks yet
+?
+
+The work on the corners stopped unexpectedly
+?
+
+The board has changed meanwhile, so its corners stay as they are
+?
+
+Make corners round
+?
+
+Make corners sharp
+?
+
+Round corners
+?
+
+Sharp corners
+?
+
+Corners
+?
+
+Sharp, 45°
+?
+
+Round
+?
+
+Radius, at most
+?
+
+# ---- course
+
+{1} at {2}
+?
+
+{1} is made for {2}
+?
+
+Plugged in
+?
+
+Stays within 1 % when all chips take their most.
+?
+
+All chips take their most
+?
+
+# ---- doing
+
+What it does
+?
+
+Powering both versions up in simulation. Large boards take a while.
+?
+
+The board has changed since this was worked out.
+?
+
+Work it out again
+?
+
+It can't be powered up: {why}.
+?
+
+{1}. Rests on a guess
+?
+
+It isn't on this board any more
+?
+
+# ---- drops
+
+Teardrops
+?
+
+There are no teardrops now
+?
+
+The board has {n} teardrop|The board has {n} teardrops
+?
+
+This did not work
+?
+
+Tracks get wider towards pads and vias. So they don’t tear off there, and a hole that is drilled a little beside its place still meets them.
+?
+
+Nothing is selected
+?
+
+Only the selected ({n})
+?
+
+Whole board
+?
+
+teardrops at pads
+?
+
+At pads: {pads} of {of_pads} have them switched on
+?
+
+teardrops at vias
+?
+
+At vias: {vias} of {of_vias} have them switched on
+?
+
+teardrops at tracks
+?
+
+Where a track goes on as a wider one
+?
+
+Straight sides
+?
+
+Curved sides
+?
+
+Small
+?
+
+Large
+?
+
+Making them, and filling the copper around them…
+?
+
+New pads and vias get them too, until you switch them off here.
+?
+
+The others stay as they are. One pad or via also has a tick for it at the side.
+?
+
+Switch on
+?
+
+Switch off
+?
+
+# ---- earlier
+
+Go back to an earlier version
+?
+
+Place parts
+?
+
+nothing was kept
+?
+
+{1} part|{1} parts
+?
+
+{1} track|{1} tracks
+?
+
+{w} × {h} mm, 
+?
+
+{size}{parts}, {tracks}
+?
+
+{1} sheet|{1} sheets
+?
+
+{parts} on {sheets}
+?
+
+Saved. The board from before is under File, Version history
+?
+
+Saved
+?
+
+This one cannot be read
+?
+
+None yet. Each time you save, what was there before is kept here.
+?
+
+Kept each time you saved. Click one to go back. What you have now is not lost.
+?
+
+The board as it was {age}. Undo brings back yours
+?
+
+The schematic as it was {age}. Yours is in the same list
+?
+
+This version cannot be opened: {e}
+?
+
+what you have now could not be kept: {e}
+?
+
+# ---- even
+
+Select at least three parts or texts for this
+?
+
+Select at least two parts or texts for this
+?
+
+{words}. Unlock them, or select others
+?
+
+The gaps are the same already
+?
+
+They are in line already
+?
+
+Spread evenly
+?
+
+Line up
+?
+
+{1} did not work: {e}
+?
+
+The router stopped, so nothing was moved
+?
+
+{a} lies on {b} now
+?
+
+{a} lies on {b} now, and {1} more on others
+?
+
+# ---- exchange
+
+Change the footprint
+?
+
+Change footprints
+?
+
+This did not work: {e}
+?
+
+This is locked. Press L to unlock it
+?
+
+, in the schematic too
+?
+
+Now {name}{place}
+?
+
+ and more
+?
+
+{name} has no pad for {pads}{more}. Ctrl Z takes it back
+?
+
+This footprint cannot be read: {e}
+?
+
+{id} is saved
+?
+
+{words}. {why}
+?
+
+. {1} has it now
+?
+
+. {1} have it now
+?
+
+. {1} is locked and keeps the old one
+?
+
+. {1} are locked and keep the old one
+?
+
+. No pad for {1} any more. Ctrl Z takes it back
+?
+
+# ---- explain
+
+It belongs close to it.
+?
+
+A note for the checks: power comes in here from outside.
+?
+
+Power flag
+?
+
+Every symbol with this name is the same net, without a wire between them.
+?
+
+Another page of the schematic, drawn as one box. Its {1} are where signals go in and out.
+?
+
+{n} pin|{n} pins
+?
+
+The name of this net. Wires on this page with the same name are connected.
+?
+
+The name of this net. It is the same net on every page that has it.
+?
+
+The name of this net. It goes on as a pin of the box that stands for this page.
+?
+
+A wire of copper on {1}. With up to about {2} it gets no more than {WARMER} °C warmer.
+?
+
+Track, {1} wide
+?
+
+A hole with copper on its wall. It takes the signal from {1} to {2}.
+?
+
+Via
+?
+
+Crossed lines of copper, as solid copper cracks where the board bends. The program makes them from the copper area around them and keeps them up to date.
+?
+
+Keep-out area
+?
+
+Forbids things in here, such as tracks or copper.
+?
+
+Fills all the free room inside its outline with copper, and keeps its distance from other nets.
+?
+
+Copper area
+?
+
+Edge of the board
+?
+
+The board is cut out along this line.
+?
+
+pin {1} of {2}
+?
+
+{1} is ground: the way back for the current of {2}.
+?
+
+This
+?
+
+{n} part|{n} parts
+?
+
+ from {1}
+?
+
+{to} part|{to} parts
+?
+
+{1} brings power{from} to {to}.
+?
+
+This net
+?
+
+{1} joins {2}.
+?
+
+Net
+?
+
+Pin {1} of {2}
+?
+
+An input: it listens to what others send.
+?
+
+An output: it drives its net high and low.
+?
+
+It can listen, and it can drive.
+?
+
+The part takes its power here.
+?
+
+The part gives power here.
+?
+
+It can only pull its net to one side, so a resistor has to pull to the other.
+?
+
+It leads nowhere inside the part, so it stays open.
+?
+
+, as {n}
+?
+
+It goes to {1}{name}.
+?
+
+Nothing is connected to it.
+?
+
+{1} belongs close to it.
+?
+
+{1} belong close to it.
+?
+
+{1}, {2}
+?
+
+Here it steadies the supply right at {at}.
+?
+
+Here it stores energy for the supply at {at}.
+?
+
+Here the switched current of {at} jumps through it, so the loop has to be small.
+?
+
+Here it turns the pulses from {at} into a steady current.
+?
+
+Here it works for {1}, between two pins.
+?
+
+Here it gives {1} its beat.
+?
+
+Here it helps {1} to swing at the right speed.
+?
+
+Here it sets what {at} measures. That signal picks up noise easily.
+?
+
+Here it keeps noise away from {at}.
+?
+
+Here it takes the echo of the signal that starts at {at}.
+?
+
+Here the power of {1} passes through it.
+?
+
+Here it catches surges that come in at {1}.
+?
+
+Here {name} limits its current.
+?
+
+ to about {1}
+?
+
+Here it limits the current of {name}{amps}.
+?
+
+Here it divides a voltage together with {name}.
+?
+
+its signal
+?
+
+the supply
+?
+
+Here it holds {what} at {to} while nothing else drives it.
+?
+
+Here it sits in the line from {a} to {b}.
+?
+
+Here it steadies {name}.
+?
+
+Here it smooths {name}: fast changes go to ground.
+?
+
+Here it lets changes of a signal through and stops steady voltage.
+?
+
+Here it makes {to} from {from}.
+?
+
+a supply
+?
+
+Here it is joined to {1}.
+?
+
+Here it runs from {1}.
+?
+
+Here it is on {1}.
+?
+
+Here it runs from {from} and is joined to {to}.
+?
+
+Here it is on {from} and is joined to {to}.
+?
+
+Lets through only so much current.
+?
+
+Stores a little energy and gives it back at once.
+?
+
+A coil that keeps the current through it steady.
+?
+
+Lets power through and stops fast noise.
+?
+
+Current passes it in one direction only.
+?
+
+A light. Current passes it in one direction only.
+?
+
+Protection
+?
+
+Leads surges to ground, such as a spark from a finger.
+?
+
+Transistor
+?
+
+A small signal switches or steers a larger current with it.
+?
+
+Swings at one exact speed, like the pendulum of a clock.
+?
+
+Chip
+?
+
+A whole circuit in one case.
+?
+
+Regulator
+?
+
+Makes one steady supply from another.
+?
+
+Connector
+?
+
+Joins the board to something outside.
+?
+
+Switch
+?
+
+Joins two nets while it is on or pressed.
+?
+
+Fuse
+?
+
+Breaks the circuit when too much current flows.
+?
+
+Transformer
+?
+
+Hands power or signals over without a wire between the two sides.
+?
+
+Relay
+?
+
+A small current switches a separate, larger one.
+?
+
+Battery
+?
+
+Feeds the circuit.
+?
+
+Jumper
+?
+
+Two pads that a drop of solder or a cap joins.
+?
+
+Net tie
+?
+
+Joins two nets at just this one place.
+?
+
+Test point
+?
+
+A place to touch with a probe, to measure.
+?
+
+Shield
+?
+
+A metal cover that keeps radio noise in or out.
+?
+
+Mounting hole
+?
+
+Takes a screw that holds the board.
+?
+
+Fiducial
+?
+
+A mark by which machines find the place of the board.
+?
+
+Drawing
+?
+
+Only drawn, without any pins.
+?
+
+{1} and {last}
+?
+
+{1} and {2} more
+?
+
+# ---- fanout
+
+Fanout
+?
+
+1 pad of {1}
+?
+
+{n} pads of {1}
+?
+
+Click on a chip
+?
+
+The pads of {name} are connected to nothing
+?
+
+The search for ways out stopped unexpectedly
+?
+
+Still looking for ways out
+?
+
+{1}: {2}
+?
+
+{1}: {2}. Shift W routes the rest
+?
+
+Lead pads out   Click on a chip   Esc puts the tool away
+?
+
+Looking for a way out for each pad…
+?
+
+Enter puts it on the board   W width   V vias in pads   Esc leaves the board as it was
+?
+
+Click on another chip   Esc puts the tool away
+?
+
+Which chip?
+?
+
+Lead all pads out
+?
+
+Click on a chip. Every pad gets a short way out: supplies down to the copper that fills a layer, signals past the last pads, where the next tracks find them.
+?
+
+Put it on the board
+?
+
+Trying what would help…
+?
+
+Put vias in the pads
+?
+
+Take vias that fit
+?
+
+Take tracks that fit
+?
+
+Use all layers
+?
+
+1 pad stays
+?
+
+{n} pads stay
+?
+
+{count} open, as {1}. A click goes there.
+?
+
+If you want it otherwise
+?
+
+Track width
+?
+
+Past the last pads
+?
+
+Vias may stand in the pads
+?
+
+Tracks may run on
+?
+
+Choose the layers itself
+?
+
+# ---- filling
+
+Fill the copper areas
+?
+
+Join again
+?
+
+There is no copper area yet. Press P to draw one
+?
+
+Select a copper area first. Click its edge
+?
+
+Fill only what is selected
+?
+
+The copper areas could not be filled
+?
+
+The teardrops are right again
+?
+
+The copper areas are filled already
+?
+
+Filled {n} copper area|Filled {n} copper areas
+?
+
+{words}. One of them only had to make room
+?
+
+{words}. {n} of them only had to make room
+?
+
+New tracks could not be put on the board
+?
+
+Making boards to compare…
+?
+
+Tidying up the page…
+?
+
+Filling the copper areas…
+?
+
+# ---- jobs
+
+Every part finds its place. You can move each one after.
+?
+
+Only what you selected moves.
+?
+
+Parts, tracks and a last check, one after the other.
+?
+
+What is new on the page comes to the board.
+?
+
+Each symbol gets the pads that most people take.
+?
+
+This one stays. The others arrange themselves around it.
+?
+
+One is finished, and the others become like it.
+?
+
+Several finished boards. You pick one.
+?
+
+Every thin line becomes a track.
+?
+
+Click a pad and say how wide, or on which layer. Routing then follows it.
+?
+
+Type another width, and every new track goes by it.
+?
+
+Film between two rigid boards. It bends where you say.
+?
+
+Both lines go side by side, with the right gap.
+?
+
+Side by side they bend around one middle.
+?
+
+The arcs become corners again.
+?
+
+The copper makes room for what has moved.
+?
+
+Only this area makes room again.
+?
+
+The track gets wider where it meets a pad.
+?
+
+Goes from one gap to the next.
+?
+
+The thin lines show what still has to be joined.
+?
+
+Each mistake is marked, and says what is wrong.
+?
+
+What can be put right by itself is moved a little.
+?
+
+Clocks that ring, the resistor that calms them, and what is too loud for a radio.
+?
+
+It comes back below the track, or goes around a gap there.
+?
+
+In a bend the outer line falls behind. Teeth right there put them side by side again.
+?
+
+Point at something and ask why it is like that.
+?
+
+Turn it with the mouse.
+?
+
+Press its buttons and see what happens.
+?
+
+The brighter, the hotter.
+?
+
+Both versions run, and it says what is different.
+?
+
+Measure where it says. If it is wrong, it names the part.
+?
+
+An opening that is off, and what is too tall for the lid, get a mark.
+?
+
+A spark breaks the chip, unless a diode at the plug leads it away.
+?
+
+The noise on the cable goes below the red line once a filter is at the plug.
+?
+
+One part after the other breaks, and the list says what happens then.
+?
+
+The shortest line goes first. It says what would help.
+?
+
+Click a wire to see its voltage.
+?
+
+How well an antenna takes its frequency.
+?
+
+One file for each layer, all in one folder.
+?
+
+Each net starts where its part is, so fewer of them cross.
+?
+
+Two gates change places, and their tracks no longer cross.
+?
+
+A plug of one board, then the plug it goes to on the other.
+?
+
+Needles touch every net of the finished board at once.
+?
+
+Dots fill what is bare, so that the copper lies evenly.
+?
+
+A wider drill takes away the end that the signal doesn't use.
+?
+
+The factory makes them together, and you break them apart.
+?
+
+They are there by themselves. Add what is missing.
+?
+
+Where parts crowd, only the names one looks for are left.
+?
+
+One file that every mechanical program opens.
+?
+
+Click the place, say what it is, and somebody answers.
+?
+
+Tick each point. If the design changes, you are told to look again.
+?
+
+They click the picture and turn the board, with nothing to install but a PDF reader.
+?
+
+On paper, or as a PDF.
+?
+
+One board, once with all parts and once with fewer.
+?
+
+The parts that its maker wants beside it.
+?
+
+One connector for all supplies and ground.
+?
+
+Select a circuit, keep it as a block, and place it again.
+?
+
+Say what goes in and out, choose one, and it is on the page.
+?
+
+Every part gets a number of its own.
+?
+
+The same circuit, easier to read.
+?
+
+Lights the way of a signal, through all it passes.
+?
+
+Drop the PDF, and the pins are read from it.
+?
+
+Pins, box and lines, drawn by hand.
+?
+
+Pads, holes and print, drawn by hand.
+?
+
+Choose the files, or drop them on the window.
+?
+
+Click a value, and all its places light up. Tick what is done.
+?
+
+Each part with its price, from the shop that has it.
+?
+
+Your part goes into the collection, and all can find it.
+?
+
+A pack holds many parts in one file.
+?
+
+One puts a part into the folder, and the others have it.
+?
+
+The library has a newer one, and the design takes it in.
+?
+
+# ---- film
+
+Moving
+?
+
+Still
+?
+
+Off
+?
+
+Drag a part to move it.
+?
+
+Drag a part to move it. {turn} turns it.
+?
+
+Click a pad, then where it goes. V changes sides.
+?
+
+Drag along a track to make it longer.
+?
+
+Draw roughly from chip to chip. Tracks follow.
+?
+
+Click a chip. Each pad gets its own way out.
+?
+
+Click a track. Vias on both sides keep its waves in.
+?
+
+Pull it open, or type its size.
+?
+
+Enter fills the board with copper, or click corners.
+?
+
+Click each corner, double click to end.
+?
+
+Click both ends, then where it goes through.
+?
+
+Click a corner, then the one across.
+?
+
+Click the middle, then the edge.
+?
+
+Click each corner, double click to fill it.
+?
+
+Click both ends, then where the line goes.
+?
+
+Click what it is about, then where the words go.
+?
+
+Pull it open. Copper stays out of it.
+?
+
+Click where it goes, then type.
+?
+
+Type what you need, then click where it goes.
+?
+
+Pick a supply or ground, then click a pin.
+?
+
+Click a pin, then the pin it goes to.
+?
+
+Click along it. One thick line for many wires.
+?
+
+Wires with the same name are joined, without a line.
+?
+
+Click a pin that stays open on purpose.
+?
+
+Enter
+?
+
+38 mm
+?
+
+Made by me
+?
+
+Set to 5 V
+?
+
+# ---- fit_case
+
+Fit the board to its case
+?
+
+The board fits its case now. Save it, and the case follows
+?
+
+There is no board yet that could follow its case
+?
+
+The project file could not be written: {e}
+?
+
+{one} is not on this board any more
+?
+
+This board has a shape of its own. Change its edge yourself: press O
+?
+
+How tall parts may be is noted. The board has the right size
+?
+
+The board fits its case already
+?
+
+{LABEL} did not work: {e}
+?
+
+The plugs move. The shape is one of its own: press O to change it
+?
+
+{1} {is} locked. Press Shift L to unlock {it}
+?
+
+# ---- give
+
+No mistakes were found. Only you can compare the pins with the data sheet: please do.
+?
+
+Looking for mistakes…
+?
+
+Falkonda’s collection is gone. The preferences bring it back
+?
+
+Drop {name} from your folder {folder} on the page that opens
+?
+
+# ---- hum
+
+Supply at {name}
+?
+
+{1} at most
+?
+
+{name} switches at {about}{1}
+?
+
+, a guess,
+?
+
+steps of {1}{guess}
+?
+
+Good: {steps} shake the supply of {own} by {shake} at most.
+?
+
+above {1}
+?
+
+from {1} to {2}
+?
+
+at {1}
+?
+
+Too high {place}: {steps} may shake the supply of {own} by {shake}.
+?
+
+It comes from {why}.
+?
+
+Steps of {1} shake it more, by up to {2}.
+?
+
+No other capacitor helps here.
+?
+
+Then all is well.
+?
+
+Then it is {1} times too high, not {2}.
+?
+
+Change this value
+?
+
+Change these values
+?
+
+Change these {own} values
+?
+
+Select another chip on the board to see its supply.
+?
+
+{1} leaves less than 0.1 % of ripple.
+?
+
+# ---- jobs
+
+Place only the selected parts
+?
+
+Finds the best place for each one. Lays no tracks
+?
+
+All others stay where they are
+?
+
+File
+?
+
+Schematic
+?
+
+Route
+?
+
+Check
+?
+
+Simulate
+?
+
+Make
+?
+
+All tools
+?
+
+on
+?
+
+You only look now. Under File you can allow changes again
+?
+
+This board has no schematic beside it
+?
+
+There is no board yet. Place the parts first
+?
+
+Open a design first
+?
+
+There are no parts yet
+?
+
+Place a part in the schematic first
+?
+
+Place the parts first
+?
+
+There is no copper zone yet
+?
+
+Select a part first
+?
+
+Select one on the board first
+?
+
+Select two parts or more first
+?
+
+Select three parts or more first
+?
+
+Select a track or line on the board first
+?
+
+Select a copper zone first. Click its edge
+?
+
+Select something that is connected first
+?
+
+There is nothing to take back
+?
+
+Nothing was taken back
+?
+
+To do
+?
+
+Tips
+?
+
+Show what to fix
+?
+
+Show the tips
+?
+
+Nothing any more
+?
+
+# ---- joins
+
+Joined
+?
+
+Joins
+?
+
+, and another two nets
+?
+
+, and nets in {n} other places
+?
+
+{verb} {1}{others}
+?
+
+Cut
+?
+
+Cuts
+?
+
+{verb} {1}
+?
+
+# ---- keep
+
+wherever it fits
+?
+
+here
+?
+
+type a place…
+?
+
+left edge
+?
+
+right edge
+?
+
+top edge
+?
+
+bottom edge
+?
+
+middle
+?
+
+on the front
+?
+
+on the back
+?
+
+left edge 12, or at 10 5
+?
+
+Say where a part has to be
+?
+
+{edge}, {1}
+?
+
+at {1}, {2}
+?
+
+Select parts first
+?
+
+The board needs an edge first, as places are measured from it. Press O
+?
+
+{name} goes wherever it fits best
+?
+
+{count} parts go wherever they fit best
+?
+
+{name} stays here. Automatic placement works around that
+?
+
+{count} parts stay here. Automatic placement works around that
+?
+
+{name} goes there when the parts are placed
+?
+
+{count} parts go there when the parts are placed
+?
+
+Select one of the two rows of pins
+?
+
+There is no other part {from}
+?
+
+Say how far apart rows of pins are
+?
+
+{name} and {from} hold one module, {1} mm apart
+?
+
+{name} goes {1} mm from {from} when the parts are placed
+?
+
+{name} holds no module together with others
+?
+
+This is locked, so it stays here. Press Shift L to unlock it
+?
+
+{label} did not work: {e}
+?
+
+Its new place is kept
+?
+
+# ---- lay
+
+Best new one
+?
+
+Best so far
+?
+
+Best
+?
+
+Leave ground out
+?
+
+Fill
+?
+
+{1} of 10
+?
+
+{1} % smaller
+?
+
+{1} % larger
+?
+
+{1} mm less track
+?
+
+{1} mm more track
+?
+
+{n} fewer via|{n} fewer vias
+?
+
+{n} more via|{n} more vias
+?
+
+{1} more points
+?
+
+{1} fewer points
+?
+
+The best new one is as good as yours.
+?
+
+Yours is still the best. The new one: {bad}.
+?
+
+{name} against yours: {good}.
+?
+
+{name} against yours: {good}, but {bad}.
+?
+
+Short tracks
+?
+
+Fewest vias
+?
+
+Has mistakes
+?
+
+One thing to measure
+?
+
+The one called “{name}” has no mistakes.
+?
+
+The one of {w} × {h} mm has no mistakes.
+?
+
+making the board
+?
+
+placing
+?
+
+routing
+?
+
+trying the layouts
+?
+
+Placing has stopped, as the board was changed
+?
+
+The parts could not be placed: {e}
+?
+
+There is nothing that may move
+?
+
+The layouts could not be routed: {e}
+?
+
+{1} × {2} mm
+?
+
+, {1} open, {2} mm, {3} vias
+?
+
+, {n} on the back
+?
+
+{w} × {h} mm{1}{back} [{2}]
+?
+
+Placing the parts
+?
+
+Trying thousands of places for each of them
+?
+
+Comparing the best ones
+?
+
+Yours is the best
+?
+
+Choose a layout
+?
+
+1 part is placed
+?
+
+{n} parts are placed
+?
+
+All parts are placed
+?
+
+No room
+?
+
+Something is in the way
+?
+
+{what} where they are wanted: {names}
+?
+
+{what} for {names} at that place while the others stay. {keys} places all anew.
+?
+
+No layout was found that is better than yours
+?
+
+Your board stays until you pick another
+?
+
+ and {1}
+?
+
+{1} via|{1} vias
+?
+
+Your edge, {mm} mm of track{vias} go for this one
+?
+
+Your {mm} mm of track{vias} go for this one
+?
+
+The edge of your board changes for this one
+?
+
+Once it has its tracks: {1}
+?
+
+Route: lay the tracks
+?
+
+{1} part is on the back. Soldering both sides costs about {2} dollars more for an order.|{1} parts are on the back. Soldering both sides costs about {2} dollars more for an order.
+?
+
+Parts on both sides
+?
+
+Top only
+?
+
+Trying a new edge
+?
+
+Looking for a better one
+?
+
+Trying which one routes best
+?
+
+After that it tries a new edge
+?
+
+Each gets its tracks now, to see which one is best.
+?
+
+Take one whenever you like. The best new one is right below yours.
+?
+
+Take one whenever you like. The best one so far is at the top.
+?
+
+Finished
+?
+
+The best one comes first, with your edge and with a new one
+?
+
+No try was better than yours
+?
+
+The best new one is right below yours
+?
+
+The best one is on the board
+?
+
+The best new one is right below yours. You chose another
+?
+
+The best one is at the top. You chose another
+?
+
+Click another one to take it instead.
+?
+
+With its tracks
+?
+
+{w} × {h} mm
+?
+
+{1} mm, {2}
+?
+
+{one} is not on it
+?
+
+{1} parts are not on it
+?
+
+A new edge
+?
+
+Your edge stays
+?
+
+Can be routed fully
+?
+
+{n} of {1} would stay open
+?
+
+{n} of {1} open
+?
+
+About {1} mm of track
+?
+
+{1} on the back
+?
+
+{bad} without room
+?
+
+Parts on the back would not make it clearly smaller.
+?
+
+Why {points} and not 10
+?
+
+Why each part is where it is
+?
+
+# ---- layers
+
+Clear layers
+?
+
+1 {one}
+?
+
+{n} {many}
+?
+
+piece of track
+?
+
+pieces of track
+?
+
+via
+?
+
+vias
+?
+
+filled area
+?
+
+filled areas
+?
+
+drawing
+?
+
+drawings
+?
+
+{n} layers are best: {1}.
+?
+
+{n} layers cost more{why}.
+?
+
+{n} layers: {1}.
+?
+
+cost less
+?
+
+cost more
+?
+
+{n} layers {but}, but {1}{2}.
+?
+
+{l}.
+?
+
+The board keeps its layers: {e}
+?
+
+Take {n} copper layers
+?
+
+{n} copper layers now. Gone with the others: {lost}. {back} brings them back
+?
+
+{n} copper layers now. {place} places the parts anew
+?
+
+{n} copper layers now. The new ones are empty, and {route} makes use of them
+?
+
+{n} copper layers now
+?
+
+Makes the board again.
+?
+
+Places and routes again.
+?
+
+Places the parts again.
+?
+
+Too few for a flexible part in a rigid board.
+?
+
+{n} layers. The flexible part has those of them that you choose on its page.
+?
+
+{n}  best
+?
+
+# ---- lessons
+
+Lesson
+?
+
+Read on
+?
+
+Rule of thumb
+?
+
+Try it
+?
+
+# ---- glass
+
+{1} answer to the same address, 0x{address}, on the same bus. A program hears them at once, so give each its own.
+?
+
+{1} {says}.
+?
+
+{1} shows
+?
+
+What the sensors feel
+?
+
+Several
+?
+
+# ---- keys
+
+↑
+?
+
+↓
+?
+
+←
+?
+
+→
+?
+
+Page up
+?
+
+Page down
+?
+
+{other}
+?
+
+Press a key
+?
+
+key {1}
+?
+
+# ---- list
+
+Running board
+?
+
+Plugging the board in. Large boards take some seconds.
+?
+
+So much happens here that it only gets to {1} of this speed.
+?
+
+Press, switch, turn
+?
+
+press {name}
+?
+
+live hand {i}
+?
+
+Press
+?
+
+Closed
+?
+
+Probes
+?
+
+Click a track or a pad to see its voltage over time.
+?
+
+take off {1}
+?
+
+{part} drives it from pin {number}
+?
+
+Free
+?
+
+Low
+?
+
+High
+?
+
+Blink
+?
+
+{part}.{number} {word}
+?
+
+pin {i}
+?
+
+Pins that wait for a program
+?
+
+pin {part}.{number}
+?
+
+Lights
+?
+
+{1}, high {2}
+?
+
+Steady
+?
+
+{1} to {2}
+?
+
+{1} at {when}
+?
+
+{1}, {when} ago
+?
+
+# ---- phone
+
+Phone (Bluetooth)
+?
+
+joined by {1}
+?
+
+joined
+?
+
+is being joined
+?
+
+can be joined
+?
+
+lets nobody join it
+?
+
+doesn't show itself now
+?
+
+The phone isn't joined any more. {why}
+?
+
+The program wants a pairing, which isn't simulated yet. What needs it doesn't work.
+?
+
+Leave it
+?
+
+Join it and see what it offers
+?
+
+phone {name}
+?
+
+listen {name}
+?
+
+Tell when it changes
+?
+
+read {name}
+?
+
+Read it again
+?
+
+write {name}
+?
+
+Write text, or a byte such as \x01
+?
+
+# ---- programs
+
+Open the board first that this program is for.
+?
+
+Program
+?
+
+Programs
+?
+
+No program
+?
+
+Held in reset
+?
+
+Gets its files, {done} %
+?
+
+Runs at {1}
+?
+
+Sleeps
+?
+
+Waits for BOOT0
+?
+
+Waits for {pin}
+?
+
+Failed
+?
+
+at most {1}
+?
+
+Takes {1}
+?
+
+{why}. The program may have a mistake, be damaged, or be made for another processor.
+?
+
+Its pin BOOT0 is high, so it waits for a new program over its serial port and doesn't run this one. Set the jumper at BOOT0 to low, then press reset.
+?
+
+Its pin {pin} was low when it started, so it waits for a new program over a cable. Let go of the button {button}, then press reset.
+?
+
+Drop its program on the window, as .py, .uf2 or .elf. One in the folder of the project is taken by itself, and again whenever you save or build it anew.
+?
+
+Drop its program on the window, as .hex, .uf2, .elf or .bin, or as .py for the nRF52840 and nRF52832. One in the folder of the project is taken by itself, and again whenever you change it.
+?
+
+Drop its program on the window, as .py, .elf or .bin. One in the folder of the project is taken by itself, and again whenever you save or build it anew.
+?
+
+Drop its program on the window, as .hex, .elf or .bin. One in the folder of the project is taken by itself, and again whenever you build it anew.
+?
+
+python for {name}
+?
+
+Loading MicroPython ...
+?
+
+Start MicroPython
+?
+
+Load MicroPython {1}, {megabytes} MB
+?
+
+choose for {name}
+?
+
+Choose a program
+?
+
+restart {name}
+?
+
+Start again
+?
+
+say to {name}
+?
+
+Type Python to {name}. Ctrl+C stops its program
+?
+
+Type to the serial port of {name}
+?
+
+# ---- run
+
+The program
+?
+
+{name} is written in Python, and that needs MicroPython.
+?
+
+MicroPython can't be loaded.
+?
+
+# ---- sensor
+
+Sensor nearby (Bluetooth)
+?
+
+sensor {chip}
+?
+
+Something that {chip} can find is near
+?
+
+{chip} has joined it.
+?
+
+{chip} hasn't joined it yet. If the program looks for a certain name or service, write it here.
+?
+
+Name
+?
+
+Service
+?
+
+told when it changes
+?
+
+says
+?
+
+its number, such as 2A6E
+?
+
+One more
+?
+
+Four digits such as 181A, a long number with dashes, or a known name such as Battery.
+?
+
+# ---- sound
+
+Sound
+?
+
+Silent
+?
+
+{1} %
+?
+
+This computer doesn't play it: {why}.
+?
+
+The board runs slower than a real one, so all sounds are lower.
+?
+
+Plays
+?
+
+# ---- turns
+
+Stuck
+?
+
+Stands
+?
+
+{1}{2}/min
+?
+
+Motor
+?
+
+Fan
+?
+
+Stepper
+?
+
+Three phases
+?
+
+Servo
+?
+
+Motors
+?
+
+Lost {1} {one}: too quick or too much load for its current.
+?
+
+Its load is more than it can move. It only gets hot.
+?
+
+feel {name}.{own}
+?
+
+motor {name}
+?
+
+Less
+?
+
+Set what it is made for
+?
+
+# ---- wifi
+
+Wi-Fi
+?
+
+ and {1} more
+?
+
+The program wants to reach {all}. That needs the internet.
+?
+
+Let programs use the internet
+?
+
+Network
+?
+
+as the program wants it
+?
+
+Password
+?
+
+as the program has it
+?
+
+in {name}
+?
+
+wrong password
+?
+
+looks for {wanted}
+?
+
+looks for no other network
+?
+
+in no network
+?
+
+page of {name}
+?
+
+Open its web page
+?
+
+The program has another password for {network} than the one below. Empty the field to take that of the program.
+?
+
+There is no network {wanted} here. Empty the field below, and the router takes the name that the program looks for.
+?
+
+The program opens a network of its own, {1}. It only lets in who can do WPA3, and that isn't simulated yet.
+?
+
+The program opens a network of its own, {1}. Its password wasn't found in the program.
+?
+
+This computer joins {1}, the network of {name}.
+?
+
+This computer has joined {1}. {name} is {address} there.
+?
+
+The program opens a network of its own, {1}.
+?
+
+Join it and open its web page
+?
+
+join {name}
+?
+
+# ---- live
+
+Press {name}, or hold the key {key}
+?
+
+Press {name}
+?
+
+Open {name}
+?
+
+Close {name}
+?
+
+Switch {name}
+?
+
+Turn {name}: {1} %
+?
+
+Pull out {name}
+?
+
+Plug in {name}
+?
+
+# ---- looking
+
+You are only looking. {keys} allows changes
+?
+
+Changes are allowed
+?
+
+Now nothing can be changed by accident
+?
+
+This file cannot be written, so you can only look
+?
+
+Only looking
+?
+
+# ---- loose
+
+Everything is connected, so there are no open connections to show
+?
+
+Open connections are hidden
+?
+
+Open connections are hidden. {keys} shows them again
+?
+
+Open connections are shown
+?
+
+Everything is connected
+?
+
+the copper area
+?
+
+{1} of {count}: {net} from {from} to {to}, {length}
+?
+
+# ---- lost
+
+{size} more at {1}
+?
+
+{size} less at {1}
+?
+
+Nothing joins this copper to it
+?
+
+{1} more here
+?
+
+{1} lost here
+?
+
+tracks of {1} mm on {2}
+?
+
+copper areas
+?
+
+No supply carries enough current for its copper to matter, or no copper joins its parts yet.
+?
+
+Lost on the way, all at their most
+?
+
+At {1} the ground is {2} above that of {3}, where its current goes back to. Mostly by {place}.
+?
+
+{short} less arrive at {1}
+?
+
+{left} V arrive at {1}, {short} less
+?
+
+{1} gives {2} V, and {arrive}. Most of it is lost in {place}. The copper gets {3} of heat from it.
+?
+
+All
+?
+
+What each part is short of
+?
+
+No copper reaches {1}, so nothing is known about what is lost there.
+?
+
+# ---- make
+
+The files could not be written: {e}
+?
+
+Everything is connected, and the outline is closed
+?
+
+# ---- make_part
+
+Still needed: {1}
+?
+
+Paste the pin table, choose a package, or both
+?
+
+Give the part a name
+?
+
+Pins without a pad: {1}
+?
+
+Pads without a pin: {1}
+?
+
+Name the pins {names} to get its usual symbol
+?
+
+Lines of the table without a pin: {1}
+?
+
+The kind of 1 pin comes from its name. Look it over in the list
+?
+
+The kinds of {n} pins come from their names. Look them over in the list
+?
+
+Input
+?
+
+Output
+?
+
+In and out
+?
+
+Three-state
+?
+
+Passive
+?
+
+Power in
+?
+
+Power out
+?
+
+Open drain
+?
+
+Open emitter
+?
+
+Not joined
+?
+
+Make the part
+?
+
+Such as TPS54331
+?
+
+What it is
+?
+
+3 A step-down converter, 28 V
+?
+
+Datasheet
+?
+
+Link
+?
+
+Pins
+?
+
+Table
+?
+
+List
+?
+
+List of {count}
+?
+
+Package
+?
+
+Its name
+?
+
+Such as TSSOP
+?
+
+Such as {example}
+?
+
+Pads
+?
+
+By hand
+?
+
+Copy the pin table out of the datasheet or a spreadsheet and paste it here. Each line needs a number and a name, in any order. A column with the type helps.
+?
+
+No pins yet. Paste the table first
+?
+
+{1}, a guess
+?
+
+kind {1}
+?
+
+The symbol appears here
+?
+
+The footprint appears here
+?
+
+# ---- maker
+
+Select a part of the schematic first
+?
+
+# ---- many
+
+{1} has no board yet
+?
+
+The panel could not be made
+?
+
+The factory makes them together. You break them apart, or the factory does
+?
+
+Laying out the boards…
+?
+
+The board itself is not finished: {first}{more}
+?
+
+Make them anyway
+?
+
+Make the files
+?
+
+Writing the files…
+?
+
+They are in the folder “{FOLDER}” next to the board
+?
+
+They go to the folder “{FOLDER}” next to the board
+?
+
+{name} can't be read: {e}
+?
+
+Beside each other
+?
+
+Below each other
+?
+
+Add another board…
+?
+
+All of {name}
+?
+
+What holds them
+?
+
+Grooves
+?
+
+Bridges
+?
+
+Uncut
+?
+
+Strips for the machine that puts parts on
+?
+
+Choose the best again
+?
+
+# ---- matching
+
+Accordion
+?
+
+Trombone
+?
+
+Sawtooth
+?
+
+{1} ps
+?
+
+{bare} to {most}
+?
+
+at least {1}
+?
+
+any length
+?
+
+Not connected all the way yet
+?
+
+Nothing says how long it should be
+?
+
+Right
+?
+
+{1} too long, with a shape
+?
+
+{1} too long, it needs a shorter way
+?
+
+{1} too short
+?
+
+{1} too short, and no room here
+?
+
+{1} too short, and fits here
+?
+
+{1} of {2} fit here
+?
+
+Not connected yet
+?
+
+{1}, right
+?
+
+{1} too long
+?
+
+No room, {1} too short
+?
+
+\+{1}
+?
+
+Only {fits} of {needed}
+?
+
+Click on the track that others should be as long as
+?
+
+Nothing here is too short or too long
+?
+
+Matching lengths stopped unexpectedly
+?
+
+Point at a track, a via or a pad
+?
+
+Nothing says how long this should be. Type a length, or Shift click on a track that it should be as long as
+?
+
+The shape could not be laid: {e}
+?
+
+The tracks of this shape were changed by hand. Undo that, or delete them
+?
+
+The board was changed, so its lengths were not matched
+?
+
+The lengths could not be matched: {e}
+?
+
+All {right} connections are as long as they should be
+?
+
+{right} of {1} connections are as long as they should be
+?
+
+Click on the track that others should be as long as   Esc cancels
+?
+
+Measuring the tracks…
+?
+
+Lengths   Point at a track   Type a length, or Shift click on a track to copy it
+?
+
+Click puts it down   S other shape   Esc puts it back
+?
+
+No room here, point somewhere else   Esc puts it back
+?
+
+Click takes this shape up, Del takes it off
+?
+
+Click puts it down, or drag along a stretch   S other shape   P push others
+?
+
+Connect it first
+?
+
+Type a length, or Shift click on a track that it should be as long as
+?
+
+As long as it should be
+?
+
+Click on its shape to take it up
+?
+
+Point somewhere else on it   P push others   S other shape
+?
+
+“{words}” is not a length, such as 25.4 mm
+?
+
+Point at a track. If it is too short, the shape that is missing shows there, and a click puts it down.
+?
+
+No net
+?
+
+Length
+?
+
+Should be
+?
+
+Rule
+?
+
+Because it is a
+?
+
+One line is longer by
+?
+
+Put it down
+?
+
+Matching all lengths, {seconds} s
+?
+
+No rule asks for a length here, and there are no pairs of fast signals.
+?
+
+The one connection that has to have a certain length is right.
+?
+
+All {n} connections that have to have a certain length are right.
+?
+
+{wrong} of {n} connections are too short or too long.
+?
+
+ One more is not connected yet.
+?
+
+ {n} more are not connected yet.
+?
+
+Match all
+?
+
+Next one
+?
+
+How long tracks should be
+?
+
+By the rules
+?
+
+A length
+?
+
+Like another
+?
+
+Click on the track that is as long as that
+?
+
+Shape
+?
+
+Cut corners
+?
+
+Space
+?
+
+Height
+?
+
+Where there is no room
+?
+
+Leave others
+?
+
+Push others
+?
+
+Too short or too long. A click goes there.
+?
+
+{sign}{1}
+?
+
+# ---- moving
+
+{1} things
+?
+
+Rotate or flip
+?
+
+Move
+?
+
+A net has no place of its own. Select parts or wires instead
+?
+
+Sheets cannot be duplicated yet
+?
+
+A net has no place of its own. Select parts or tracks instead
+?
+
+These are locked. Press L to unlock them
+?
+
+Locked things stay as they are
+?
+
+This cannot be moved: {e}
+?
+
+Wires follow what moves
+?
+
+Wires stay where they are
+?
+
+Tracks follow what moves
+?
+
+Tracks stay where they are
+?
+
+Mirror
+?
+
+Flip
+?
+
+Rotate
+?
+
+Place names and values
+?
+
+This net has no wires on this sheet
+?
+
+Delete
+?
+
+Deleted the wires of the net. Ctrl Z brings them back
+?
+
+This net has no tracks to delete
+?
+
+Deleted {routes} track or via. Ctrl Z brings them back|Deleted {routes} tracks and vias. Ctrl Z brings them back
+?
+
+Select parts or tracks first
+?
+
+Lock
+?
+
+Unlock
+?
+
+Locked
+?
+
+Unlocked
+?
+
+Undone
+?
+
+Done again
+?
+
+{word}: {1}
+?
+
+Nothing to undo
+?
+
+Nothing to redo
+?
+
+{1}   Finding room for the tracks… Esc takes them as they are
+?
+
+T leaves wires
+?
+
+T takes wires along
+?
+
+T leaves tracks
+?
+
+T takes tracks along
+?
+
+{turn} turns
+?
+
+{flip} mirrors
+?
+
+{flip} flips
+?
+
+Esc cancels
+?
+
+Copy of {1}
+?
+
+Δ {x}, {y}
+?
+
+# ---- naming
+
+Type a name
+?
+
+A name of a file cannot have {c} in it
+?
+
+A name cannot begin or end with a dot
+?
+
+There is a {name} already. Type another name
+?
+
+your home folder
+?
+
+Name your new board
+?
+
+It gets a folder in {1}
+?
+
+Begin
+?
+
+Another folder
+?
+
+# ---- neat
+
+{moved} thing moved|{moved} things moved
+?
+
+{wires} net has new wires|{wires} nets have new wires
+?
+
+{texts} text has a new place|{texts} texts have new places
+?
+
+{1}. The connections are the same. Ctrl Z takes it back
+?
+
+The page could not be tidied up: {e}
+?
+
+The page is tidy already
+?
+
+The schematic changed meanwhile, so nothing was tidied up
+?
+
+# ---- newer
+
+All of it is here. Checking and unpacking it.
+?
+
+{1} % is here.
+?
+
+just now
+?
+
+{n} minute ago|{n} minutes ago
+?
+
+{1} hour ago|{1} hours ago
+?
+
+{1} day ago|{1} days ago
+?
+
+{1} week ago|{1} weeks ago
+?
+
+{1} month ago|{1} months ago
+?
+
+{1} year ago|{1} years ago
+?
+
+• It is fetched while you work, and nothing changes until you restart.
+?
+
+• Your designs and settings stay. You are asked about what is not saved.
+?
+
+• This version is kept. If the new one does not open, this one comes back.
+?
+
+When there is a new one
+?
+
+{1} is ready
+?
+
+{1} is out
+?
+
+Unpacking
+?
+
+New versions
+?
+
+This is Falkonda {own}
+?
+
+It was not installed here, so it can't renew itself. The newest one is on its page.
+?
+
+Open the page
+?
+
+You are back from {v}, so that one only comes when you look for it.
+?
+
+Looked for a new one {1}.
+?
+
+Nobody has looked for a new one yet.
+?
+
+Look now
+?
+
+Looking for a new one…
+?
+
+Falkonda {own} is the newest version
+?
+
+Looked {1}.
+?
+
+Falkonda {1} is out
+?
+
+You have {own}. The new one is {1} MB.
+?
+
+Get it
+?
+
+Falkonda {1} is on its way
+?
+
+{1} You can go on with your work.
+?
+
+Falkonda {1} is ready
+?
+
+You have {own}. Restarting takes a moment, and your design opens again.
+?
+
+Restart into {1}
+?
+
+{why}.
+?
+
+Every few hours it asks GitHub for the newest version, and tells nothing about you or your designs. You decide when to restart.
+?
+
+Get new versions automatically
+?
+
+What is new in {1}
+?
+
+Go back to {before}
+?
+
+# ---- noise
+
+{height} mV arrive. A zero is below {low} V and a one above {high} V, and {1} mV are missing.
+?
+
+{height} mV arrive. A zero is below {low} V and a one above {high} V, and {least} mV are to spare.
+?
+
+{height} mV arrive, {1} mV are needed.
+?
+
+{height} mV arrive. How much it needs is not known.
+?
+
+, which is enough
+?
+
+{1}: {2} mV{then}.
+?
+
+MHz
+?
+
+Mbit/s
+?
+
+with a cable at {1}
+?
+
+with all cables
+?
+
+{by} dB {side} the limit at {1} MHz, {with}.
+?
+
+, as its name or part says
+?
+
+, the most that such a line does
+?
+
+, which is a guess
+?
+
+{1} {unit}{known}
+?
+
+Sent by {1} at {speed_words}.
+?
+
+{bare} mm of it have no ground plane below. Close that gap first.
+?
+
+The regulator {1} switches at {speed_words}.
+?
+
+Its loop with {c} is {around} mm around. Closer is quieter.
+?
+
+{by} dB less with a resistor of a few ohms at its boot capacitor.
+?
+
+{by} dB less with a slower setting of the pin, or a resistor right at it.
+?
+
+{by} dB less with a ferrite around the cable.
+?
+
+{1} GHz
+?
+
+{1} MHz
+?
+
+The edge at {1}
+?
+
+{1}: {2} %
+?
+
+From {1} to {2} V, and between {3} and {4} V on the way.
+?
+
+It gets there from {1} without ringing.
+?
+
+It is calm {calm} after it left {1}.
+?
+
+With the pin of {1} at its strongest setting it would ring. Leave it at a lower one.
+?
+
+The voltage shoots {1} % past where it should stop.
+?
+
+The voltage falls {1} % back after it arrived.
+?
+
+ {1} may count it twice.
+?
+
+Put {ohms} ohms into the line right at {1}. Then {left} % are left.
+?
+
+No resistor alone calms it: its branches are too long. Lead the track from chip to chip instead.
+?
+
+Decibels, and the limit in red
+?
+
+{1}: {v} dB
+?
+
+{1} {unit}
+?
+
+\? MHz
+?
+
+all calm
+?
+
+{wild} of {n} ring
+?
+
+Clocks and plain logic
+?
+
+Calm
+?
+
+Show the {left}
+?
+
+no limit known
+?
+
+all arrive
+?
+
+{shut} of {n} too weak
+?
+
+Fast pairs and memory
+?
+
+What arrives, against what the receiver needs. Below 100 % is too little.
+?
+
+Radio noise, against FCC and CE
+?
+
+This takes 10 to 30 seconds.
+?
+
+Not known: {e}.
+?
+
+Up to 10 dB off either way, so this is never a pass. It says where to look first.
+?
+
+Its real speed
+?
+
+How fast are these?
+?
+
+Nothing says it, so they are left out. Type the speed of those that are fast.
+?
+
+Noise: a board that a university measured came out 1.6 dB too high on average, and 9 dB at worst. On yours the speed and the edges of most signals are only what is usual, also where a maker tells more. Only a test house can say that a device passes.
+?
+
+Not in it: supply planes that ring, cables that carry signals themselves, and what goes back into the supply.
+?
+
+Edges: how strong and steep a chip is depends on its settings. With the file of its maker they are mostly within 2 % of what the maker measured, else only usual. Pins at their quickest setting ring more, so leave them at a slower one.
+?
+
+Fast pairs: the worst case of all bits, without the jitter and noise of the chips.
+?
+
+# ---- number
+
+. {keys} again numbers all anew
+?
+
+1 part has a new number
+?
+
+{n} parts have new numbers
+?
+
+{words}{board}
+?
+
+Unnumbered
+?
+
+All, units anew
+?
+
+Which parts
+?
+
+By columns
+?
+
+By rows
+?
+
+Order on a page
+?
+
+Sheet 2: 201
+?
+
+Sheet 2: 2001
+?
+
+Numbers
+?
+
+Nothing changes
+?
+
+All have a number already. {n} would get another one
+?
+
+{n} part gets a new number|{n} parts get new numbers
+?
+
+Number them
+?
+
+Number them anew
+?
+
+# ---- packs
+
+Anything. They need not even name me
+?
+
+Anything, as long as they name me
+?
+
+The same, and what they change stays open for all
+?
+
+pack address
+?
+
+pack name
+?
+
+pack by
+?
+
+part maker
+?
+
+part sheet
+?
+
+part is
+?
+
+{n} footprint|{n} footprints
+?
+
+no licence is told
+?
+
+by {1}
+?
+
+Your own
+?
+
+Share them…
+?
+
+Give to everyone…
+?
+
+Add files…
+?
+
+Counting them
+?
+
+None yet. Take files from a maker, or drop them here
+?
+
+{1} and {2}
+?
+
+{1} footprint|{1} footprints
+?
+
+Shared with your team
+?
+
+Open…
+?
+
+Share with a team…
+?
+
+Packs from others
+?
+
+None yet. A pack brings many parts at once, from a friend, a team or a website.
+?
+
+Bring it back
+?
+
+Goes when this window closes
+?
+
+{1} of {2}
+?
+
+Load all, {1}
+?
+
+Works offline
+?
+
+Add
+?
+
+A pack that came as a file is dropped here. Of one with an address, a part is loaded when you take it. Load all of it to work without a network.
+?
+
+You have no parts of your own yet. Make one from a data sheet, or add files. Then it can go to everyone.
+?
+
+Everybody who uses Falkonda can find your part then. A program and a person look at it first. You need a free account at GitHub.
+?
+
+Maker
+?
+
+Such as Texas Instruments
+?
+
+Data sheet
+?
+
+Its address: https://…
+?
+
+Such as Step-down converter, 3 A, SOT-23-6
+?
+
+Give only what you drew yourself, or made with Falkonda. Files from part sites and makers may not be handed on.
+?
+
+{1} 3D model|{1} 3D models
+?
+
+Everything is in it.
+?
+
+What others get in another way
+?
+
+Send the file to others: they drop it on this program. Or put it on a website: then they only need its address.
+?
+
+Your parts become one file, with their 3D models inside and no path of this computer.
+?
+
+How others find it in their list
+?
+
+Made by
+?
+
+Who others thank for it
+?
+
+What others may do with them
+?
+
+Share only what is yours to give. Files that you took from a maker or a website often have rules of their own.
+?
+
+Give it a name
+?
+
+Tick what goes along
+?
+
+Say what others may do
+?
+
+Say who made them
+?
+
+The file could not be made: {why}
+?
+
+{name} works without a network now
+?
+
+This stopped: {1}
+?
+
+There are no parts in it
+?
+
+Give a part to everyone
+?
+
+Your parts
+?
+
+Your pack is ready
+?
+
+Share your parts
+?
+
+Packing…
+?
+
+Give it
+?
+
+Back
+?
+
+Save the file…
+?
+
+Make the pack
+?
+
+{name} is ready to be sent
+?
+
+{name} could not be removed: {e}
+?
+
+# ---- pairs
+
+FR4, as nothing else is said
+?
+
+what is usual for it
+?
+
+{1} was good already
+?
+
+{1} stays as it was, as {but}
+?
+
+. Not all of it, as {b}
+?
+
+{1}: {2}. Before: {3}{more}
+?
+
+{good} of {1} pairs are good now
+?
+
+, {better} are better
+?
+
+there was no room
+?
+
+, {left} stay as they were. One of them because {why}
+?
+
+The board was changed meanwhile, so its pairs were left as they are
+?
+
+You were moving something, so the pairs were left as they are
+?
+
+This program has a fault there, so nothing was changed
+?
+
+That did not work: {e}
+?
+
+Laying teeth where a line falls behind
+?
+
+Mend pairs
+?
+
+Leading it in a slight zigzag
+?
+
+it is gone
+?
+
+Zigzag over the glass
+?
+
+{name} is not connected all the way yet
+?
+
+{name} stays as it was, as {but}
+?
+
+{name}: {1} mm go in a zigzag now. The glass adds {2} instead of {3}, and both lines are {4} mm longer
+?
+
+Say first how the board is built, as no usual stack is known for so many layers
+?
+
+Material of the board
+?
+
+Set. Fast tracks may need another width now, which Signals and radio noise and the rules tell
+?
+
+Turn the board against the glass
+?
+
+The board lies along the glass again
+?
+
+A remark beside the board and in the drawing asks for it. Say it in your order too, as some factories want more money for it
+?
+
+Following each pair from chip to chip…
+?
+
+No pair on this board has tracks yet. Two nets are a pair if their names end in + and −, P and N or DP and DM.
+?
+
+{1} to {2}, {3} mm
+?
+
+Its lines don't lead from one part to the same other one yet. Connect both first.
+?
+
+How fast it is, in Gbit/s
+?
+
+, {1} of {2}
+?
+
+{1}{count}…
+?
+
+Mend it where it happens
+?
+
+Mend it against that rule
+?
+
+Being behind all the way mostly does more harm than teeth that are a little longer. The check will name the rule.
+?
+
+Where a line falls behind
+?
+
+click to look there
+?
+
+{1} by {2}
+?
+
+The glass in the board
+?
+
+Laying it over 400 boards…
+?
+
+Lead it in a slight zigzag
+?
+
+The factory turns the board by {angle}°
+?
+
+Minus line behind, green before
+?
+
+How far the minus line is behind
+?
+
+{t} mm: together
+?
+
+{t} mm: {1} {2}
+?
+
+all {1} fine
+?
+
+{bad} of {1} not fine
+?
+
+All pairs, the worst first
+?
+
+Mend all {late} that are behind
+?
+
+not connected
+?
+
+{1} at the end
+?
+
+{1} on the way
+?
+
+{1} by glass
+?
+
+fine
+?
+
+What the board is made of
+?
+
+Material
+?
+
+Glass
+?
+
+Copper
+?
+
+loss {1}, εr {2}
+?
+
+threads {1} mm apart
+?
+
+{1} µm rough
+?
+
+A choice is written into the board, for the factory too. Undo takes it back. Loss and εr are for 10 GHz.
+?
+
+# ---- panels
+
+Drop a design to open it, parts to add them, a drawing for the board's edge, or a whole folder
+?
+
+Ctrl K
+?
+
+Part, net or command
+?
+
+Search
+?
+
+Board
+?
+
+Sheets
+?
+
+To connect
+?
+
+Board so far
+?
+
+It is still being made.
+?
+
+Begin with a part from the list on the left.
+?
+
+The parts come from the schematic.
+?
+
+Click anything to see and change it.
+?
+
+{done} of {count} done
+?
+
+Grid {1}
+?
+
+{n} to connect
+?
+
+Opening {name}
+?
+
+Find a part, value, net or command
+?
+
+Nothing found.
+?
+
+Try a part like R1, a net like GND, or a word like wire.
+?
+
+# ---- pins
+
+This needs the board and its schematic side by side
+?
+
+Place the parts first. Where they are decides which pins are best
+?
+
+It knows STM32, RP2040, RP2350, ESP32, nRF52 and ATmega328
+?
+
+There is no processor here whose pins the app knows. {known}
+?
+
+The project was closed meanwhile
+?
+
+The schematic was not changed: {e}
+?
+
+Remove tracks to old pins
+?
+
+The old tracks could not be removed: {e}
+?
+
+The pins could not be compared
+?
+
+Most jobs can be done by many pins. From the right ones, tracks are short and don't cross
+?
+
+With better pins
+?
+
+Looking for better pins…
+?
+
+Change this pin
+?
+
+Change these {count} pins
+?
+
+Write them for the program
+?
+
+The pins could not be written: {e}
+?
+
+pins.h and pins.py are in the folder “{FOLDER}” next to the board
+?
+
+Changed in the schematic and on the board. The program has to know them too
+?
+
+Changes the schematic and the board. Undo takes it back, in each of them
+?
+
+1 crossing
+?
+
+{1} crossings
+?
+
+{1} mm and {crossings}
+?
+
+{1} ({2}): nothing to gain
+?
+
+as nets that have tracks stay where they are
+?
+
+{1} ({2}) is on good pins: nothing to gain
+?
+
+{1} ({2}), in straight lines:
+?
+
+{1} instead of {2}
+?
+
+{1}: {2} instead of {3}
+?
+
+{1} on {2}
+?
+
+Also nets with tracks, which are then laid again
+?
+
+# ---- plain
+
+Two sheets have the same name
+?
+
+Pin or wire beside the grid
+?
+
+Pin or label is not connected
+?
+
+Input gets no signal
+?
+
+Nothing says where this supply comes from
+?
+
+Two pins with one number are on different nets
+?
+
+Hidden supply pin is joined twice, by a wire and by its name
+?
+
+Two pins work against each other
+?
+
+Sheet and page don't have the same connections
+?
+
+Four wires meet in one point
+?
+
+Label lies on more than one wire
+?
+
+Pin is marked as unused, but connected
+?
+
+“Not used” mark without a pin
+?
+
+Label is not on a wire
+?
+
+Nothing else has the name of this label
+?
+
+Two names differ only in capital letters
+?
+
+Two supplies differ only in capital letters
+?
+
+Label and supply differ only in capital letters
+?
+
+Label for all sheets is there only once
+?
+
+One name for this sheet and for all sheets
+?
+
+One supply name for this sheet and for all sheets
+?
+
+Halves of one part have different footprints
+?
+
+Halves of one part put a shared pin on different nets
+?
+
+A bus has different lines on different sheets
+?
+
+One net has several names
+?
+
+Net doesn't belong to the bus it is drawn on
+?
+
+Two buses are joined that have no line in common
+?
+
+A bus is joined to a single wire
+?
+
+Ground pin is not on ground
+?
+
+Name of a pin looks like a list of pins
+?
+
+Name of a field begins or ends with a space
+?
+
+Label without a name
+?
+
+Power symbol without a name
+?
+
+Copies of a sheet give their parts the same names
+?
+
+Name of a part doesn't fit its sheet
+?
+
+Pin leads to a pad that the footprint doesn't have
+?
+
+Connected pin has no pad on the footprint
+?
+
+Two pins lead to one pad
+?
+
+A pad is meant for a pin that is gone
+?
+
+Text with a variable that nobody knows
+?
+
+Net class doesn't exist
+?
+
+Model for the simulation has a fault
+?
+
+Wire leads nowhere
+?
+
+Symbol is not in the libraries
+?
+
+Symbol differs from the one in the library
+?
+
+Part of the team library is not released
+?
+
+Footprint is not in the libraries
+?
+
+Footprint is none of those that the symbol wants
+?
+
+Part has no number yet
+?
+
+Part has more units than its symbol
+?
+
+A unit of this part is on no page
+?
+
+Inputs of this part are on no page
+?
+
+Pins of this part are on no page
+?
+
+Supply pins of this part are on no page
+?
+
+Halves of one part have different values
+?
+
+Two parts have the same name
+?
+
+Wire and bus need a slanted entry between them
+?
+
+One end of a wire hangs free
+?
+
+Symbol of a variant is not in the libraries
+?
+
+Symbol of a variant has other pins
+?
+
+Power symbol
+?
+
+Power symbol {own}
+?
+
+{part}, hidden pin {number}{own}
+?
+
+{part}, pin {number}{own}
+?
+
+{part}, pin{own}
+?
+
+Label {label}
+?
+
+Sheet pin {pin}
+?
+
+Sheet {sheet}
+?
+
+Name of {rest}
+?
+
+a pad
+?
+
+pad {number}
+?
+
+{part}, {pad}
+?
+
+{part}, {pad}, {net}
+?
+
+Hole of {1}
+?
+
+Text box {1}
+?
+
+Text {1}
+?
+
+Text of {1}
+?
+
+Keep-out area {1}
+?
+
+The board
+?
+
+Picture
+?
+
+Blind via
+?
+
+Micro via
+?
+
+Buried via
+?
+
+Track
+?
+
+Area
+?
+
+Line
+?
+
+Wire
+?
+
+Bus
+?
+
+Arc
+?
+
+Circle
+?
+
+Rectangle
+?
+
+Polygon
+?
+
+Curve
+?
+
+Dimension
+?
+
+Junction
+?
+
+Value
+?
+
+Text
+?
+
+{what} without a net
+?
+
+inner {n}
+?
+
+the front
+?
+
+the back
+?
+
+the front print
+?
+
+the back print
+?
+
+the front mask
+?
+
+the back mask
+?
+
+the front paste
+?
+
+the back paste
+?
+
+the front glue
+?
+
+the back glue
+?
+
+the front room
+?
+
+the back room
+?
+
+the front assembly
+?
+
+the back assembly
+?
+
+the board edge
+?
+
+on {1}
+?
+
+of {part} {on}
+?
+
+# ---- plans
+
+{name}, I think
+?
+
+Closed a small gap. 
+?
+
+Closed {n} small gaps. 
+?
+
+1 line closes nothing and is left out.
+?
+
+{n} lines close nothing and are left out.
+?
+
+Open the board first, then the drawing for its edge
+?
+
+Click on the line that is the board, or on a hole to leave it out
+?
+
+This is the board
+?
+
+Click to take this line as the board
+?
+
+Click to leave this hole out
+?
+
+Click to cut this out
+?
+
+# ---- prefs
+
+Preferences
+?
+
+Language
+?
+
+Units
+?
+
+Size of the interface
+?
+
+Pictures at the tools
+?
+
+Colours
+?
+
+Keys as in
+?
+
+Projects
+?
+
+Keep the parts in the project, so that it opens on any computer
+?
+
+Find new parts in the public collection by itself
+?
+
+Work in the background
+?
+
+{used} of {all}
+?
+
+Processor cores
+?
+
+Automatic: all but one, so that the window stays quick
+?
+
+Graphics cards
+?
+
+Looking for them…
+?
+
+None found
+?
+
+draws the window, without a real card
+?
+
+draws the window
+?
+
+not a real card
+?
+
+Get them automatically. You decide when to restart
+?
+
+# ---- print
+
+This could not be written: {e}
+?
+
+This could not be drawn
+?
+
+Print the board
+?
+
+Print the schematic
+?
+
+Pages
+?
+
+As I see it now
+?
+
+One for each layer
+?
+
+True size
+?
+
+Fill the page
+?
+
+This sheet
+?
+
+All sheets
+?
+
+SVG picture
+?
+
+Black only
+?
+
+Open it when it is ready
+?
+
+It is written to “{name}” next to the design
+?
+
+Make the SVG
+?
+
+Make the PDF
+?
+
+There is nothing to print
+?
+
+“{1}” is written next to the design
+?
+
+“{1}” and {2} more are written next to the design
+?
+
+# ---- printed
+
+Choose the printed names
+?
+
+Printed name
+?
+
+always
+?
+
+never
+?
+
+automatic
+?
+
+automatic: printed
+?
+
+automatic: left out
+?
+
+All names, but where small resistors and capacitors stand too close together, theirs are left out.
+?
+
+Every name that has room beside its part.
+?
+
+Plugs, switches and chips, but no small resistors, capacitors or coils.
+?
+
+Only names that you set to “always”. Marks such as pin 1 stay.
+?
+
+Looking for places…
+?
+
+{1} printed
+?
+
+, {1} left out
+?
+
+, {1} without a free place
+?
+
+the name {one}
+?
+
+{1} of these names
+?
+
+Drag it to a better one
+?
+
+Choose “always” to print it anyway
+?
+
+There is no free place for {name}. {then}
+?
+
+This is for the board. Tab goes there
+?
+
+The project could not keep this choice: {e}
+?
+
+{1} names are printed. Ctrl Z takes it back
+?
+
+The names are like that already
+?
+
+Automatic
+?
+
+No small parts
+?
+
+The drawing for assembly has all names in any case. For one part alone, select it and choose under “Printed name”.
+?
+
+Print these
+?
+
+# ---- project
+
+There is no board next to this schematic
+?
+
+{first} is not in the schematic
+?
+
+{first} is not on the board
+?
+
+{n} of these are not in the schematic
+?
+
+{n} of these are not on the board
+?
+
+# ---- question
+
+Saved, but the version from before could not be kept
+?
+
+{words}: {e}
+?
+
+Your changes are still here, so save again once that is solved
+?
+
+Could not save: {why}. {next}
+?
+
+Save the changes to {name}?
+?
+
+Without saving they are lost.
+?
+
+Save
+?
+
+Don't save
+?
+
+{name} was changed by another program
+?
+
+Saving replaces what that program wrote. It stays under Earlier versions.
+?
+
+Save anyway
+?
+
+You have changes that are not saved. Undo brings them back.
+?
+
+Show the new one
+?
+
+Keep mine
+?
+
+The program stopped {1}, before you saved. The design is in {2}
+?
+
+Bring back your changes to {1}?
+?
+
+Bring them back
+?
+
+Throw away
+?
+
+Later
+?
+
+# ---- ready
+
+Your board is still being made. A restart ends that.
+?
+
+The autorouter is still at work. A restart ends that.
+?
+
+Layouts are still being searched. A restart ends that.
+?
+
+New version {version}
+?
+
+{1} {version} is ready
+?
+
+Your design opens again. You are asked first about what is not saved.
+?
+
+Falkonda opens again in a moment.
+?
+
+All that is new
+?
+
+What is new
+?
+
+Restart and update
+?
+
+# ---- remarks
+
+Jan
+?
+
+Feb
+?
+
+Mar
+?
+
+Apr
+?
+
+May
+?
+
+Jun
+?
+
+Jul
+?
+
+Aug
+?
+
+Sep
+?
+
+Oct
+?
+
+Nov
+?
+
+Dec
+?
+
+{day} {month}
+?
+
+about everything
+?
+
+at {part}
+?
+
+{1} is gone
+?
+
+Save the design first, as remarks go into a file beside it
+?
+
+It is on the {what}, which is not here
+?
+
+The page of this remark is not in the schematic any more
+?
+
+{n} remark is still open. Check, then Remarks shows it|{n} remarks are still open. Check, then Remarks shows them
+?
+
+{n} point of the review is wrong. Check, then Review shows it|{n} points of the review are wrong. Check, then Review shows them
+?
+
+drop remark
+?
+
+Remarks
+?
+
+{open} open
+?
+
+Review
+?
+
+Change
+?
+
+You write as {1}
+?
+
+At this place
+?
+
+About everything
+?
+
+Keep it
+?
+
+Click what it is about on the {1}.
+?
+
+stop placing
+?
+
+New remark
+?
+
+remark about everything
+?
+
+Say something about a place: a question, a wish, a mistake. Others see it there, answer, and tick it off. It is kept in a file beside the project, and the design itself stays as it is.
+?
+
+{done} done
+?
+
+{1}, {2} {3}
+?
+
+, {1} answer|, {1} answers
+?
+
+{1} {2}
+?
+
+Done, {by} {1}
+?
+
+Answer
+?
+
+remark done
+?
+
+Open again
+?
+
+answer remark
+?
+
+remove remark
+?
+
+Remove
+?
+
+What no program can see for you. Go through it before the board is made, best with somebody who didn't draw it.
+?
+
+All points are settled.
+?
+
+The design has changed. Look again at {old} of them.
+?
+
+Add it
+?
+
+add point
+?
+
+Add a point of my own
+?
+
+Wrong: {1}
+?
+
+Was right, but the design has changed
+?
+
+Doesn't apply
+?
+
+{what}. {1} {2}
+?
+
+What is wrong?
+?
+
+There is no board yet.
+?
+
+There is no schematic beside this board.
+?
+
+point right
+?
+
+point wrong
+?
+
+Wrong…
+?
+
+point skipped
+?
+
+point open
+?
+
+Clear
+?
+
+point to place
+?
+
+Show where
+?
+
+point away
+?
+
+# ---- repair
+
+This repair could not be worked out, as this program has a fault there.
+?
+
+Repairing has stopped, as the board was changed
+?
+
+The board could not be repaired, as this program has a fault there
+?
+
+There are no mistakes to repair
+?
+
+No repair was found. Each mistake says why
+?
+
+1 mistake is repaired
+?
+
+{n} mistakes are repaired
+?
+
+Only mistakes on a board can be repaired so far
+?
+
+# ---- repeats
+
+Lay out alike
+?
+
+the circuit of {1}
+?
+
+Lay out {n} {1} like {2}
+?
+
+This is for the board: select a part of a finished circuit there
+?
+
+Select a part of the circuit that is finished first
+?
+
+Nothing else on the board is wired like {name}
+?
+
+The others were not laid out: {e}
+?
+
+The others were not laid out, as something went wrong
+?
+
+{1} stays as it is: {why}
+?
+
+{1} {2} laid out like {like}
+?
+
+, beside the board where there is no room
+?
+
+. {why}
+?
+
+Tracks that were in the way are gone
+?
+
+Some tracks are left out, as there is not enough room
+?
+
+. {what}: {1} lays them anew
+?
+
+{words}. {undo} takes it back
+?
+
+# ---- replace
+
+Nets
+?
+
+Values
+?
+
+Names of parts
+?
+
+Footprints and fields
+?
+
+Texts
+?
+
+The schematic was closed meanwhile
+?
+
+Replaced in {1}. Ctrl Z takes it back
+?
+
+, in the schematic and on the board each
+?
+
+{words}. The net class {class} still goes by the old name {net}{more}: change it in the rules of the board
+?
+
+Find and replace
+?
+
+Find
+?
+
+Replace with
+?
+
+Capital letters count
+?
+
+Only if nothing stands beside it
+?
+
+{1} ({count})
+?
+
+Type what you look for. All sheets and the board are searched
+?
+
+Both words are the same
+?
+
+“{1}” is nowhere on the sheets or the board
+?
+
+Show
+?
+
+Not ticked, as {1}
+?
+
+Stays, as {1}
+?
+
+and {more} more
+?
+
+Take out
+?
+
+Replace
+?
+
+Found in {1}
+?
+
+# ---- rescue
+
+less than a minute ago
+?
+
+{m} minute ago|{m} minutes ago
+?
+
+Unsaved work cannot be kept safe: {e}. Save often
+?
+
+# ---- returns
+
+No fast signal is known on this board. Click on any track to see where its current comes back.
+?
+
+{name}: {e}.
+?
+
+Click on another track to see its current.
+?
+
+{n} of {1} not fine
+?
+
+Fast signals, the worst first
+?
+
+signal back
+?
+
+{far} mm aside
+?
+
+no way across
+?
+
+pair, fine
+?
+
+Click on any track to see its current. Worked out from the copper as it is filled. What it can't know is how the current goes on inside of the chips.
+?
+
+As it is, fast
+?
+
+If it were slow
+?
+
+Where it leaves its way
+?
+
+trouble back
+?
+
+Change of layer
+?
+
+No copper below
+?
+
+Gap
+?
+
+{a} mm aside
+?
+
+{far}, harmless
+?
+
+Its loop
+?
+
+Within {1} mm of the track
+?
+
+Area between way and way back
+?
+
+At best it could be
+?
+
+Through capacitors
+?
+
+Drawn on the board
+?
+
+{1} layers
+?
+
+The signal
+?
+
+Back in {1}
+?
+
+# ---- routing
+
+Tracks go on copper layers. Choose one first
+?
+
+This hole has no copper to connect to
+?
+
+No tracks are allowed in this area
+?
+
+No tracks are allowed in the area {name}
+?
+
+Tracks cannot start at a text
+?
+
+Too close to something else to start here
+?
+
+Start at one half of a pair: nets with the same name but for + and -, or P and N, at the end
+?
+
+The other net of the pair has nothing to connect here
+?
+
+Nothing beside it goes to the same part
+?
+
+These tracks start on different layers. Take only those of one
+?
+
+Nothing goes to this pad in the schematic, so {track} cannot
+?
+
+This pad is {1}, the track is {track}. Joined, they would be a short circuit
+?
+
+The router stopped unexpectedly
+?
+
+Drag a track
+?
+
+Lay several tracks
+?
+
+Lay a track
+?
+
+Others move aside   
+?
+
+Goes around others   
+?
+
+{name}Too close here, it would go back   Esc cancels
+?
+
+B one line   
+?
+
+B both lines   
+?
+
+{name}{others}{lines}Esc cancels
+?
+
+the via
+?
+
+both vias
+?
+
+{count} vias
+?
+
+{name}No room for {what} here, point somewhere else   V none
+?
+
+{name}No room for all {count} here   Shift W narrower   V vias   G only one
+?
+
+{name}No room for both lines here   Shift W narrower   B one line
+?
+
+{name}Click puts the vias down, V takes them away
+?
+
+{name}Click puts the via down, V takes it away
+?
+
+{name}Click sets a corner, double click ends   V vias   F other bend   B one line
+?
+
+{name}Click sets a corner, double click ends   V vias   W wider   G only one
+?
+
+{name}Click sets a corner, double click ends   V via   F other bend   W wider
+?
+
+{count} tracks   Click lays them side by side, Shift click takes one more or less   On {layer}
+?
+
+Track   Click starts it, G takes all {1} that go the same way   On {layer}
+?
+
+Pair   Click lays both lines   On {layer}
+?
+
+Pair   Click lays both lines, B only one   On {layer}
+?
+
+Pair   Click on one of its pads to start   On {layer}
+?
+
+Track   Click on a pad or track to start   On {layer}
+?
+
+New pair
+?
+
+New tracks
+?
+
+New track
+?
+
+by the rules
+?
+
+{1} / {2}
+?
+
+Pair
+?
+
+{count} tracks side by side
+?
+
+Layer
+?
+
+Width
+?
+
+At a pair of nets, such as USB
+?
+
+Lay both lines
+?
+
+Lay one line
+?
+
+Beside it, to the same part
+?
+
+Lay all {alike}
+?
+
+Lay only one
+?
+
+Vias go
+?
+
+Through the board
+?
+
+To the next layer
+?
+
+V goes to the next layer for tracks, a click on a layer to that one. The board costs more.
+?
+
+At pads smaller than the track
+?
+
+Get narrower
+?
+
+Keep the width
+?
+
+What is in the way
+?
+
+Push
+?
+
+Go around
+?
+
+Ignore
+?
+
+{first} and {1} more
+?
+
+# ---- rows
+
+Via stitching
+?
+
+Vias need a net, such as ground, and this board has none yet
+?
+
+Draw the board's outline first, with O
+?
+
+The search for places stopped unexpectedly
+?
+
+Still looking for places
+?
+
+Row of vias
+?
+
+Rows of vias   Click a track, or along a line. Pull an area open. Enter goes round the board
+?
+
+Click somewhere else   Esc puts the tool away
+?
+
+Enter puts them on the board   Esc leaves it as it was
+?
+
+Where?
+?
+
+Beside {1}
+?
+
+Beside the tracks
+?
+
+Along the line
+?
+
+All over the area
+?
+
+At the board's edge
+?
+
+Click a track for a wall on both sides of it, which keeps its waves in. Click along a line, or pull an area open to fill it. They join the ground of all layers.
+?
+
+All around the board's edge
+?
+
+Put them on the board
+?
+
+So close together they are a wall for waves up to about {1} GHz.
+?
+
+Apart
+?
+
+They are on
+?
+
+# ---- ruled
+
+Change the rules
+?
+
+Sizes
+?
+
+Net classes
+?
+
+Limits
+?
+
+Can be made by
+?
+
+Costs more at
+?
+
+Too fine for
+?
+
+{w} {1}.
+?
+
+Laying the tracks
+?
+
+Start over
+?
+
+Good values are filled in. The router, your own tracks, the check and KiCad go by them.
+?
+
+Tracks that lie already stay as they are. Start over lays them anew.
+?
+
+Who can make it
+?
+
+yes
+?
+
+yes, with its limits
+?
+
+costs more
+?
+
+no
+?
+
+Its page says nothing about such boards.
+?
+
+Take limits
+?
+
+The limits are those of {1} now. What it can't make has grown
+?
+
+From their own pages, read on {read}. Prices and limits change, so look there before you order.
+?
+
+Other sizes for some nets, such as wide tracks for a motor. The upper class goes before the lower one.
+?
+
+New net class
+?
+
+New class for {1}
+?
+
+Select tracks or pads first, and it is for their nets.
+?
+
+The check calls anything beyond these a mistake, and the router keeps to them.
+?
+
+{count} nets
+?
+
+The app worked this out by itself, from the layers and the parts. A class of your own goes before it.
+?
+
+{own}. {words}
+?
+
+What is grey is as for all nets. Empty a field to go back to that.
+?
+
+Add nets
+?
+
+names, or USB_*
+?
+
+Add {1}
+?
+
+Remove this class
+?
+
+# ---- shapes
+
+Draw the board's outline
+?
+
+Change the shape of the board
+?
+
+Corner radius
+?
+
+Diameter
+?
+
+Hole
+?
+
+Cut out
+?
+
+It is {size}, {has} in all. The parts need about {needs} of that.
+?
+
+It is {size}, {has} in all.
+?
+
+Gap to the line
+?
+
+Diameter {1}
+?
+
+“{words}” is not a height, such as 5 mm
+?
+
+Parts may be as tall as they are
+?
+
+All parts are low enough. New places keep to that too
+?
+
+1 part is too tall where it is. {keys} places all anew
+?
+
+{n} parts are too tall where they are. {keys} places all anew
+?
+
+A hole that is not in the new shape is gone
+?
+
+{n} holes that are not in the new shape are gone
+?
+
+1 part is outside now. {keys} places all anew
+?
+
+{n} parts are outside now. {keys} places all anew
+?
+
+A shape of its own
+?
+
+From a drawing (DXF)
+?
+
+Drawn in
+?
+
+At the
+?
+
+Height on the front
+?
+
+Height on the back
+?
+
+{own}. The parts need about {need}.
+?
+
+{own}, but the parts need about {need}.
+?
+
+Make room for the parts
+?
+
+Make the board again
+?
+
+Take this shape
+?
+
+Draw it
+?
+
+# ---- shocks
+
+{1} kV
+?
+
+{1}, too far
+?
+
+{words}, other side
+?
+
+Nothing breaks
+?
+
+{n} to cure
+?
+
+Sending a spark into every pin that a hand or a cable reaches, and switching every coil off.
+?
+
+Strength
+?
+
+Less than devices have to bear.
+?
+
+What devices for homes and offices have to bear at metal.
+?
+
+For machines, cars and dry rooms.
+?
+
+There is no plug, no button and no coil on this board that a spark or a kick could come from.
+?
+
+Breaks
+?
+
+Breaks if a hand or a coil gets there
+?
+
+Bears it
+?
+
+Not looked at
+?
+
+What helps
+?
+
+The spark, below zero
+?
+
+The spark
+?
+
+Green: as the standard draws it.
+?
+
+Into the chip
+?
+
+Voltage at the chip
+?
+
+bears
+?
+
+Across the switch
+?
+
+made for {1}
+?
+
+Through the coil
+?
+
+# ---- signal
+
+Only on {1}
+?
+
+, through {1}
+?
+
+, on {1} sheets
+?
+
+Select a wire, a pin or a label to follow its signal
+?
+
+{name} goes nearly everywhere. Select a signal to follow
+?
+
+Click a part to go to it. The wheel zooms, dragging moves
+?
+
+{1}  {2}
+?
+
+  on sheet {1}
+?
+
+# ---- stack
+
+Layers
+?
+
+click to work on one
+?
+
+Front
+?
+
+# ---- stand_in
+
+Any part with the same value and size will do, if it bears the voltage and power.
+?
+
+The libraries don’t know this part, so nothing can be compared.
+?
+
+No library says what this part does, so nothing can be compared.
+?
+
+No library says its voltage or size, so nothing can be compared.
+?
+
+Give this part a footprint first. Only parts of the same size fit.
+?
+
+The search stopped. Try it with another part.
+?
+
+the libraries are not read yet
+?
+
+Looking through the libraries…
+?
+
+The libraries have no other part with the same pins, size and function.
+?
+
+Compare in the data sheets: {1}.
+?
+
+Take
+?
+
+# ---- stroke
+
+What it connects
+?
+
+A track without a way on this layer
+?
+
+# ---- swap
+
+Place the parts first. Where they are decides which swaps help
+?
+
+The swaps could not be compared
+?
+
+It makes no difference to the circuit, but tracks get short and cross less
+?
+
+Swapped
+?
+
+Looking for swaps that help…
+?
+
+Swap
+?
+
+Make these {count} swaps
+?
+
+Changed in the schematic and on the board. Lay the tracks next
+?
+
+Changed. The new pins are in {1} in the folder “{FOLDER}”, for the program
+?
+
+Nothing to gain, as nets that have
+?
+
+tracks stay where they are
+?
+
+No two things here surely do the same
+?
+
+Nothing to gain: all are in good places
+?
+
+In straight lines:
+?
+
+Only {a} with {b}, which you selected
+?
+
+The {1} pads you selected on {part} do the same
+?
+
+# ---- switch_on
+
+Plus
+?
+
+Minus
+?
+
+Red tip
+?
+
+Black tip
+?
+
+{1} to {2} {unit}
+?
+
+More than {1} {unit}
+?
+
+Working out what to measure, and what each broken part would do. Large boards take up to a minute.
+?
+
+Your real board is here. Go through this once before you use it: it takes some minutes, a meter, and best a supply that limits its current.
+?
+
+, on the back
+?
+
+{words} on {1} pin {2}{side}
+?
+
+Your meter shows
+?
+
+Finish
+?
+
+Next step
+?
+
+Repaired, go on
+?
+
+Type what you read and press Enter.
+?
+
+It does
+?
+
+It shows less
+?
+
+It has power
+?
+
+It goes to its limit
+?
+
+Nothing gets hot
+?
+
+Something gets hot
+?
+
+All is right
+?
+
+Something is wrong
+?
+
+As it should be
+?
+
+Not as it should be
+?
+
+Switch off. Probably one of these, the likeliest first:
+?
+
+{1} more would fit too
+?
+
+Measure {1} next
+?
+
+That tells them apart.
+?
+
+Measure {1}
+?
+
+Switch on again, with little current, and measure here. The meter stays on direct volts.
+?
+
+On a good board
+?
+
+This help ends here, as the rest is work on the mains. Leave that to somebody who is trained.
+?
+
+# ---- table
+
+{n} parts
+?
+
+The table is for a schematic. This board has none
+?
+
+This design is only open to look at
+?
+
+Nothing was changed. {names}: asked for two different texts, or the same part on a sheet that is used several times
+?
+
+. Not in this schematic: {1}
+?
+
+{from} says what is here already{unknown}
+?
+
+Changed {1}{unknown}. Ctrl Z takes it back
+?
+
+{words}. “{1}” has no library in front, as in Resistor_SMD:R_0402_1005Metric
+?
+
+{name} is written. Change it in a spreadsheet, then open it here
+?
+
+{name} could not be written: {e}
+?
+
+{name} cannot be used: {why}
+?
+
+There is a column {words} already
+?
+
+{words} is kept once a part has something there
+?
+
+The last change is taken back
+?
+
+The clipboard
+?
+
+table filter
+?
+
+Filter, such as 0402 100n
+?
+
+table column
+?
+
+New column…
+?
+
+One line for all that are alike
+?
+
+This schematic has no numbered parts yet
+?
+
+No part has these words
+?
+
+Click a cell and type. Drag to choose several, which change together
+?
+
+{1} without a number: number them first to see them here
+?
+
+Save as CSV…
+?
+
+Open a CSV…
+?
+
+# ---- team
+
+by {who}, {ago}
+?
+
+Another library of yours is called {name}, too. That one is used, and not the shared one
+?
+
+{n} change|{n} changes
+?
+
+. {1} of yours will go there later
+?
+
+{name} is away just now. Your copy goes on working{more}
+?
+
+Two people changed the same thing in {1}. Look at it in the list
+?
+
+{name} is the same everywhere
+?
+
+{1} came from the others
+?
+
+{1} went to the others
+?
+
+{1} came from the others, and {2} went to them
+?
+
+drawn anew
+?
+
+{w}, and {1} more
+?
+
+Newer: {name}
+?
+
+Changed in the shared library {1}: {what}. 
+?
+
+{1} parts are newer in the shared library
+?
+
+{1}. 
+?
+
+Take it in
+?
+
+Take them in
+?
+
+Take in {e}
+?
+
+{undo} takes it back.
+?
+
+It needs a look first, as something would end in the open.
+?
+
+{n} of them need a look first.
+?
+
+See what is new
+?
+
+Take in newer parts
+?
+
+{n} part is as in the shared library now. {undo} takes it back|{n} parts are as in the shared library now. {undo} takes it back
+?
+
+They could not be taken in: {e}
+?
+
+Newer in the shared library
+?
+
+Comparing the parts of this design with the library…
+?
+
+Nothing. All parts of this design that come from a shared library are as they are there.
+?
+
+You share no library yet. With one, a team has the same parts, and each design says when one of its parts was changed.
+?
+
+Share parts with a team
+?
+
+Take in 1 part
+?
+
+Take in {1} parts
+?
+
+{words}. {1} is away, so the others get it later
+?
+
+{words} for all who share {1}
+?
+
+. It is among your own parts now
+?
+
+{id} could not be saved in {1}: {why}{more}
+?
+
+{1}, {c} times
+?
+
+, the footprint
+?
+
+{1}{kind}
+?
+
+, approved
+?
+
+Changed {1}{good}
+?
+
+It was changed in this design. Taking it in takes that away
+?
+
+Taken out of the library {1}. It stays in this design
+?
+
+# ---- team_page
+
+team address
+?
+
+team name
+?
+
+team who
+?
+
+team find
+?
+
+team note
+?
+
+Everybody in it has the same parts, sees who changed what, and can say that a part is good. It needs no account and no server: only a folder that all of you can open, or a git repository.
+?
+
+Where it is
+?
+
+Choose folder…
+?
+
+A folder, or the address of a repository
+?
+
+Such as Lab. Only for a new one
+?
+
+Your name
+?
+
+The others read it beside your changes
+?
+
+If there are no shared parts at this place yet, a new library begins there. You get a copy of all of it, so you can go on while the place is away. KiCad 11 opens it, too.
+?
+
+Bring together
+?
+
+Add your parts…
+?
+
+{symbols} symbol|{symbols} symbols
+?
+
+{footprints} footprint|{footprints} footprints
+?
+
+{good} approved
+?
+
+. Brought together {1}
+?
+
+. {1} change of yours not at the others yet|. {1} changes of yours not at the others yet
+?
+
+Away just now, and your copy goes on working. {1}
+?
+
+No parts yet. Add some of yours, and the others have them a minute later.
+?
+
+Find a part, or who changed it
+?
+
+, footprint
+?
+
+It was taken out of the library in the meantime.
+?
+
+Two people changed the same thing
+?
+
+{1}: it is {2} now, and the other one made it {3}
+?
+
+Keep it as it is
+?
+
+Take the other one
+?
+
+Take that back
+?
+
+Approved {1}{note}
+?
+
+Saving…
+?
+
+Approve it
+?
+
+What you checked, such as: pins by the data sheet
+?
+
+This holds until somebody changes the part.
+?
+
+It was approved, and changed since.
+?
+
+Then everybody sees that you looked at it. It holds until the part is changed.
+?
+
+What was done to it
+?
+
+Take this again
+?
+
+As it is now
+?
+
+{1}: {2} stayed, and not {3}
+?
+
+{1} went to the others. These are there already, and are not like yours:
+?
+
+{1}, changed {2}
+?
+
+With yours it would get:
+?
+
+They go with their footprints and 3D bodies, and without any path of this computer. Yours stay where they are.
+?
+
+Reading your parts…
+?
+
+You have no parts of your own yet. Make one from a data sheet, draw one, or add files.
+?
+
+Find one of yours
+?
+
+{1} {2}{what}{more}
+?
+
+Look at it
+?
+
+Approved
+?
+
+Approved by {1}
+?
+
+Changed since approved
+?
+
+{1}, shared with your team
+?
+
+{1}{2}
+?
+
+Add your parts to {1}
+?
+
+Reading…
+?
+
+Fetching…
+?
+
+Take part
+?
+
+Say where it is
+?
+
+Share another…
+?
+
+Leave all the same
+?
+
+Mine for everybody
+?
+
+Keep both
+?
+
+Add 1 part
+?
+
+Add {ticked} parts
+?
+
+The folder where your team has its parts
+?
+
+You take part in {1} now
+?
+
+{n} change of yours is not at the others yet, and would be lost|{n} changes of yours are not at the others yet, and would be lost
+?
+
+You left {1}. Its parts stay at {2}
+?
+
+{n} part is in {1} now|{n} parts are in {1} now
+?
+
+None yet. Several people can use the same parts, through a folder or git
+?
+
+{1}, {2} part|{1}, {2} parts
+?
+
+# ---- tongue
+
+Translated by a machine
+?
+
+Read by people who speak it
+?
+
+{1} % done, the rest is English
+?
+
+From your own file
+?
+
+Falkonda in this language?
+?
+
+A word is wrong, or could be better? Mend it in the file of the language on GitHub, or tell it with a click.
+?
+
+Report a wrong word
+?
+
+A page opens in the browser. Nothing is sent before you do it there
+?
+
+Go to the wrong word, hold Alt and click it
+?
+
+# ---- tools
+
+Draw and place
+?
+
+Repeat and reuse
+?
+
+Look
+?
+
+Help and settings
+?
+
+Place part
+?
+
+Search for LED, USB or anything else, and click where it goes
+?
+
+Application circuit
+?
+
+What a chip needs around it: its capacitors and resistors, with their wires
+?
+
+Place power symbol
+?
+
+Ground, 3V3 and other supplies
+?
+
+Power connector
+?
+
+For each supply that nothing feeds yet
+?
+
+Power supply designer
+?
+
+Say what goes in and what comes out, and choose among finished supplies
+?
+
+A title, or what somebody has to know
+?
+
+Auto-place parts
+?
+
+Finds the best place for each one, or for the selected ones. Lays no tracks
+?
+
+Auto-place and autoroute
+?
+
+Places the parts, lays the tracks and checks the board, all in one go
+?
+
+Update board from schematic
+?
+
+Brings over what changed. New parts wait beside the board
+?
+
+Board outline
+?
+
+Its shape and size, typed, drawn or taken from a drawing of the case
+?
+
+Compare layouts
+?
+
+Makes smaller, cheaper and cooler boards and shows them side by side
+?
+
+Rigid boards joined by film that bends, or a board that is film all over
+?
+
+On any layer: print, edge or copper
+?
+
+Through three points
+?
+
+From one corner to the other
+?
+
+From its middle to its edge
+?
+
+A filled shape with as many corners as you like
+?
+
+Text on the board
+?
+
+Its name, a version, what a plug is for
+?
+
+Sizes with arrows, for whoever makes the board or its case. Also all at once
+?
+
+Leader
+?
+
+A note with an arrow: what somebody has to know about one place
+?
+
+Keepout area
+?
+
+No tracks, vias or copper there. Around antennas, or below something high
+?
+
+Select and move
+?
+
+Click a thing, or pull a box around several
+?
+
+Undo
+?
+
+Takes back the last step
+?
+
+Redo
+?
+
+Does again what was taken back
+?
+
+It hangs on the pointer until you click
+?
+
+A quarter turn, also while it moves
+?
+
+Rotate back
+?
+
+A quarter turn back
+?
+
+Flip to the other side
+?
+
+From the front of the board to its back
+?
+
+Mirror vertically
+?
+
+Its upper side goes down
+?
+
+Takes away what is selected
+?
+
+Edit name or text
+?
+
+R1 becomes R5, or other words
+?
+
+Edit value
+?
+
+10k becomes 4k7
+?
+
+A track that carries more current has to be wider
+?
+
+Change footprint
+?
+
+Another size or package of the same part
+?
+
+Copy
+?
+
+Also into another design
+?
+
+Takes it away, to paste it somewhere else
+?
+
+What was copied, at the pointer
+?
+
+Lock or unlock
+?
+
+Nothing moves it by accident
+?
+
+Fix in place
+?
+
+The part stays here and all others go around it. Once more lets it go
+?
+
+Drag tracks along
+?
+
+They stay joined to a part when it moves. Once more leaves them behind
+?
+
+Select all
+?
+
+All that can be seen
+?
+
+Select net
+?
+
+Everything that is joined to it
+?
+
+Select similar
+?
+
+The same value, width or kind, to change them at once
+?
+
+Names, values and texts, all at once
+?
+
+Symbol fields table
+?
+
+All parts in one table, to change many values, footprints or fields at once
+?
+
+Annotate
+?
+
+Numbers the parts: R? becomes R1, R2 and so on
+?
+
+Tidy up page
+?
+
+Parts and wires in good order
+?
+
+Autoplace fields
+?
+
+Puts name and value beside the part, where they are easy to read
+?
+
+Assign usual footprints
+?
+
+For all parts that have none yet
+?
+
+Pin planner
+?
+
+Better pins for the processor, so that tracks get short
+?
+
+Pin and gate swap
+?
+
+Gates and pins that do the same change places, so that tracks get short
+?
+
+Silkscreen names
+?
+
+All names of parts, or without those of small ones where it is tight
+?
+
+Align left
+?
+
+Their left edges on one line
+?
+
+Align in a column
+?
+
+One below the other, by their middles
+?
+
+Align right
+?
+
+Their right edges on one line
+?
+
+Align top
+?
+
+Their upper edges on one line
+?
+
+Align in a row
+?
+
+Side by side, by their middles
+?
+
+Align bottom
+?
+
+Their lower edges on one line
+?
+
+Distribute horizontally
+?
+
+The same gaps from left to right. The first and the last one stay
+?
+
+Distribute vertically
+?
+
+The same gaps from top to bottom. The first and the last one stay
+?
+
+One more of it, on the pointer
+?
+
+Replicate layout
+?
+
+Select a part of the finished circuit. Equal ones get the same layout
+?
+
+Design blocks
+?
+
+A circuit to use again, such as a USB plug with all it needs
+?
+
+Assembly variants
+?
+
+The same board with other parts on it
+?
+
+Part from datasheet
+?
+
+Reads pins and size from the PDF
+?
+
+Symbol editor
+?
+
+Draw or change one: of the chosen part, of one of yours, or a new one
+?
+
+Footprint editor
+?
+
+Its pads, holes and print, or a new one
+?
+
+Import parts
+?
+
+Files from a maker or a library site
+?
+
+Part libraries
+?
+
+What you added, packs from others, and sharing your own
+?
+
+Team library
+?
+
+The same parts for all of you, through a folder or git. Who changed what
+?
+
+Update from library
+?
+
+What was changed in your team’s library since you took a part from it
+?
+
+Share a part
+?
+
+It goes into Falkonda’s collection for everyone, once it was checked
+?
+
+Click on one pin, then on the other
+?
+
+Net label
+?
+
+Names a net. Wires with the same name belong together
+?
+
+One thick line for many wires
+?
+
+No connect
+?
+
+A pin that stays open on purpose
+?
+
+Autoroute
+?
+
+Lays the tracks that are missing. Moves no part
+?
+
+Autorouter settings
+?
+
+Layers, order, nets to leave alone. Nothing has to be set
+?
+
+Design rules
+?
+
+Track widths, gaps, vias, net classes, and who can make it
+?
+
+Route track
+?
+
+By hand: click on a pad and lead the track to the other one
+?
+
+Route differential pair
+?
+
+By hand: two lines side by side, as USB needs them
+?
+
+Copper zone
+?
+
+Fills an area with copper, mostly for ground
+?
+
+Sketch route
+?
+
+Draw one line from part to part. All tracks that connect them go along it
+?
+
+Leads all pads of a chip out. For chips with rows of pads below them
+?
+
+A wall beside a fast track or at the board's edge, or all over an area
+?
+
+Tune length
+?
+
+For signals that have to arrive together
+?
+
+Refill all zones
+?
+
+After tracks or parts have moved
+?
+
+Refill selected zones
+?
+
+The others keep their copper. Quicker on large boards
+?
+
+Tracks get wider at pads and vias, so they don’t tear off there
+?
+
+Fillet tracks
+?
+
+Makes the corners round: of the selected tracks, or of all
+?
+
+Remove track fillets
+?
+
+Makes round corners sharp again: of the selected tracks, or of all
+?
+
+Design rule check (DRC)
+?
+
+Distances, holes, connections and solder, with a way to put them right
+?
+
+Fix errors
+?
+
+All that the app can put right by itself
+?
+
+Inspect: what is this, and why?
+?
+
+For the part, track or place under the pointer
+?
+
+Return current path
+?
+
+Where the current of a signal flows back, and whether a gap is in its way
+?
+
+Differential pair check
+?
+
+Where one line of a pair falls behind, and buttons that mend it
+?
+
+Signal integrity and EMC
+?
+
+Do clocks ring, does fast data arrive, and how loud is it for FCC and CE
+?
+
+Check in enclosure
+?
+
+Do plugs meet their openings, is a part in the way, how warm does it get
+?
+
+Multi-board assembly
+?
+
+Which plug goes to which, the cables, and whether all boards fit into one case
+?
+
+Comments
+?
+
+Say something about a place. Others answer there, and tick it off
+?
+
+Design review
+?
+
+The list to go through before the board is made: what no program can see
+?
+
+Compare versions
+?
+
+What has changed against an earlier version or another file
+?
+
+Live simulation
+?
+
+Switch the board on and try it out: buttons, lights, voltages
+?
+
+SPICE simulation
+?
+
+The circuit in plots: voltages and currents over time and frequency
+?
+
+Assign SPICE model…
+?
+
+The file that the maker of a chip offers, for the selected part
+?
+
+Power and thermal analysis
+?
+
+How warm it gets, and where voltage is lost
+?
+
+ESD and surge
+?
+
+What a static spark or a coil that is switched off breaks, and the cure
+?
+
+Conducted emissions
+?
+
+Noise on the supply cable against CISPR and FCC, and the filter for it
+?
+
+Failure analysis
+?
+
+Breaks each part once: what dies, and whether your test finds it
+?
+
+Lifetime
+?
+
+What ages, and when: relays, fans, batteries, lamps, memories
+?
+
+Measures antennas, coils and fast lines
+?
+
+3D view
+?
+
+As it will look when it is made. Once more for the flat one
+?
+
+Zoom to fit
+?
+
+All of it in the window
+?
+
+Zoom to selection
+?
+
+Close to what is selected
+?
+
+Zoom in
+?
+
+Also with the wheel of the mouse
+?
+
+Zoom out
+?
+
+Flip board view
+?
+
+Look at its back as if you held it
+?
+
+Switch to schematic
+?
+
+The other half of the project
+?
+
+Trace signal
+?
+
+Follow it through all sheets, from its source to its end
+?
+
+Next unrouted connection
+?
+
+What is not joined yet
+?
+
+Ratsnest
+?
+
+Hides or shows the thin lines from pad to pad that are not joined yet
+?
+
+Show front layers
+?
+
+Without the back
+?
+
+Show back layers
+?
+
+Without the front
+?
+
+Show all copper layers
+?
+
+Every copper layer and nothing else
+?
+
+Show default layers
+?
+
+As it was when it was opened
+?
+
+Front as active layer
+?
+
+New tracks and lines go there
+?
+
+Back as active layer
+?
+
+Enter sheet
+?
+
+What is inside of it
+?
+
+Leave sheet
+?
+
+To the one above, where this one is used
+?
+
+Next sheet
+?
+
+By the page numbers
+?
+
+Previous sheet
+?
+
+Hide or show panels
+?
+
+The whole window for the design
+?
+
+Fabrication files (Gerber)
+?
+
+Copper, holes, mask and part places in one folder
+?
+
+Bill of materials (BOM)
+?
+
+Parts to buy: what they cost, who has them, and lists to order by
+?
+
+Interactive BOM
+?
+
+For soldering by hand: a page that shows where each part goes
+?
+
+Fabrication drawings
+?
+
+For the board house and assembly: sizes, holes, layers and parts on paper
+?
+
+Print or export a PDF
+?
+
+The schematic, or layers of the board
+?
+
+Panelize
+?
+
+Several boards on one sheet, the same or different ones, to break apart later
+?
+
+Copper balancing
+?
+
+Dots where a layer has too little copper, so that the board stays flat
+?
+
+Backdrilling
+?
+
+Finds holes whose unused ends harm fast signals, and has those drilled away
+?
+
+Test points
+?
+
+What the needles of a factory reach, and new spots for the rest
+?
+
+Export STEP
+?
+
+The board with all parts, for whoever draws its case
+?
+
+Export 3D PDF
+?
+
+For somebody without a program for boards: they turn it in Acrobat
+?
+
+Board bring-up
+?
+
+Your real board is here: where to measure, and what is broken
+?
+
+New project…
+?
+
+An empty schematic and its board
+?
+
+A design of this app, KiCad, Altium, Eagle and others
+?
+
+What was there before is kept as an earlier version
+?
+
+Start screen
+?
+
+All designs you worked on, and the courses
+?
+
+New window
+?
+
+Two designs side by side
+?
+
+Version history
+?
+
+Go back to an earlier one. Each save keeps the one before
+?
+
+Reload file
+?
+
+After another program has changed it
+?
+
+Import folder…
+?
+
+All designs and libraries of another program in it at once
+?
+
+Any tool, part, net or layer, by the word you know for it
+?
+
+What is still to do on the way to the finished board. Once more hides it
+?
+
+It works on this design, and you watch
+?
+
+Script console
+?
+
+What has to be done many times, in a few lines
+?
+
+Read-only
+?
+
+You only look, so that nothing changes by accident. Once more allows changes
+?
+
+Millimetres, mils or inches
+?
+
+Of the window and the design, light or dark
+?
+
+Keys of the program you know, size, processor cores
+?
+
+Check for updates
+?
+
+And what is new in it
+?
+
+About Falkonda
+?
+
+Its version, and whose work is in it
+?
+
+Switch to board
+?
+
+Electrical rule check (ERC)
+?
+
+Mirror horizontally
+?
+
+Drag wires along
+?
+
+Its left side goes to the right
+?
+
+Looks for pins and wires that are open, joined wrongly or without a name
+?
+
+Click a part or wire, or pull a box around several
+?
+
+# ---- unread
+
+it is not there any more
+?
+
+you may not read it
+?
+
+the file is empty
+?
+
+it is not a board or schematic that {1} can read
+?
+
+its end is missing, as if it was not copied or saved completely
+?
+
+there is no board in it
+?
+
+there is no schematic in it
+?
+
+trouble with its page {page}: {why}
+?
+
+its folder is not there any more
+?
+
+you may not write in this folder
+?
+
+this disk can only be read
+?
+
+the disk is full
+?
+
+# ---- update
+
+Another footprint for {parts}
+?
+
+{new} instead of {old}
+?
+
+No longer {name}: {parts}
+?
+
+New names for unconnected pads of {parts}
+?
+
+{r} pad {pad}
+?
+
+a {item}
+?
+
+Bring fields and links to symbols up to date: {parts}
+?
+
+No footprint is chosen for {parts}
+?
+
+{footprint}: {why}
+?
+
+No footprint for {parts}
+?
+
+Connect to {1}
+?
+
+Disconnect from {1}
+?
+
+Move from {1} to {2}
+?
+
+The board cannot be updated: {e}
+?
+
+Place parts in the schematic first
+?
+
+The board matches the schematic
+?
+
+The board was not updated: {e}
+?
+
+The board is up to date
+?
+
+{1}. {undo} takes it back
+?
+
+1 change came over. {undo} takes it back
+?
+
+{1} changes came over. {undo} takes them back
+?
+
+other new
+?
+
+{first}The {new} part is selected. {arrange} finds a place for it, M picks it up
+?
+
+The {n} new parts are selected. {arrange} finds places for them
+?
+
+{first}The other {n} new parts are selected. {arrange} finds places for them
+?
+
+Nothing to change
+?
+
+{1}, {2} to look at
+?
+
+Change footprints where the schematic names another one
+?
+
+Remove parts that were deleted from the schematic
+?
+
+Also remove parts that were never in the schematic
+?
+
+Also change locked parts
+?
+
+Lay new circuits out like finished ones
+?
+
+Then place the parts
+?
+
+Then place the new parts and lay all tracks
+?
+
+Choose footprints for me
+?
+
+Place the parts
+?
+
+Lay the tracks
+?
+
+Place and route
+?
+
+# ---- usual
+
+Capacitor +
+?
+
+Button
+?
+
+Connector 2
+?
+
+Connector 4
+?
+
+Ground
+?
+
+1 pin
+?
+
+{count} pins in a row
+?
+
+Connector {n}
+?
+
+{1} for all
+?
+
+Usual parts
+?
+
+Choose footprints
+?
+
+1 part has
+?
+
+{n} parts have
+?
+
+Every part has a footprint already
+?
+
+{1} a footprint now. Ctrl Z takes it back
+?
+
+Choose one yourself for
+?
+
+No library has the footprint named for
+?
+
+ and others
+?
+
+{gap}{what} {1}{more}
+?
+
+# ---- variants
+
+Standard
+?
+
+All parts as they are drawn
+?
+
+No part differs yet
+?
+
+{one} differs
+?
+
+{1} parts differ: {2}
+?
+
+{1} parts differ: {2}…
+?
+
+Make “{1}”
+?
+
+Starts like the standard. Then change its parts
+?
+
+Make “{1}” out of “{other}”
+?
+
+Starts with all that is different in {other}
+?
+
+Type its new name
+?
+
+Rename “{old}” to “{new}”
+?
+
+Its parts stay as they are
+?
+
+fitted
+?
+
+not fitted
+?
+
+nothing
+?
+
+{name} {new} instead of {old}
+?
+
+in the parts list
+?
+
+not in the parts list
+?
+
+not on the board
+?
+
+Another symbol
+?
+
+None of its parts are fitted
+?
+
+variants need a file of KiCad 8 or newer. Save it there once
+?
+
+The board does not know {name} yet. {keys} updates it
+?
+
+What you change about a part now is only for it
+?
+
+{1} is shown. {words}
+?
+
+{name} is shown. What you change about a part now is only for it
+?
+
+Type its new name first
+?
+
+{old} is called {name} now
+?
+
+{name} is deleted{back}
+?
+
+and {n} more
+?
+
+A variant is the same board with other parts on it, such as one without the radio. Type a name to make one, then change parts as usual.
+?
+
+New name of the variant
+?
+
+Find a variant, or type a name for a new one
+?
+
+Find a variant
+?
+
+Nothing found
+?
+
+# ---- wanted
+
+no limit
+?
+
+1 min
+?
+
+5 min
+?
+
+15 min
+?
+
+wished via price
+?
+
+wished gaps
+?
+
+wished width
+?
+
+This could not be kept in the project: {e}
+?
+
+The board is now built as {1} by {2}. Widths for fast signals may change
+?
+
+Layer stack
+?
+
+usual
+?
+
+{v} mm
+?
+
+Vias that end inside the board
+?
+
+Where they help
+?
+
+Never
+?
+
+All vias go through the whole board. That is the cheapest way to build it.
+?
+
+Blind, buried and laser vias leave room on the other layers. They make the board dearer, so they are only used for a clear gain, and you are told.
+?
+
+The sheets outside are too thick for a laser, so there are none on this board yet.
+?
+
+Build it as {1}
+?
+
+At most
+?
+
+Anywhere on the board
+?
+
+Only here
+?
+
+At {part}
+?
+
+Area of {1} × {2} mm
+?
+
+Draw an area
+?
+
+or select chips
+?
+
+Only at {1}
+?
+
+Only in view
+?
+
+Nothing has to be set. What you ask for is kept with the project, and you are told what it costs.
+?
+
+Widths, gaps, vias, net classes
+?
+
+Some nets
+?
+
+Click a track, a pad or a part, several with Shift. Then say here what you want of it.
+?
+
+Lay them before all others
+?
+
+Never change the layer
+?
+
+Leave them to me
+?
+
+Need not lie side by side
+?
+
+Width of their tracks
+?
+
+Rather on these layers than others
+?
+
+Lay only these now
+?
+
+First: 
+?
+
+Never change the layer: 
+?
+
+Left to me: 
+?
+
+Not side by side: 
+?
+
+{label}{1}
+?
+
+On {1}: {2}
+?
+
+{width} mm wide: {1}
+?
+
+Asked for
+?
+
+The whole board
+?
+
+Most tracks of a layer run
+?
+
+A via is worth
+?
+
+So much longer a track gets to save one. More means fewer vias.
+?
+
+Gaps through the board
+?
+
+Rules that ask for this gap or more are there for safety, such as at mains. They hold between layers, too.
+?
+
+Vias in pads
+?
+
+Saves room on tight boards. The factory has to fill them, which costs more.
+?
+
+Vias between ground areas
+?
+
+They join the ground of all layers, which makes the board quieter and cooler.
+?
+
+Areas of copper for supplies
+?
+
+On the outer layers, around their pads and tracks. They carry more current and stay cooler.
+?
+
+Equal lengths of fast signals
+?
+
+Small waves make the lines of a pair or a memory equally long, so that all arrives together.
+?
+
+Stop after
+?
+
+It ends with the best it has by then. Preferences say how many processor cores it uses.
+?
+
+Forget all of it
+?
+
+# ---- welcome
+
+Circuit boards
+?
+
+New board
+?
+
+Ctrl N
+?
+
+Open a file
+?
+
+Ctrl O
+?
+
+Bring over a folder
+?
+
+Or drop files or folders here, from KiCad, Altium, Eagle, EasyEDA, OrCAD, PADS, DipTrace, CADSTAR or P-CAD, or Gerber files
+?
+
+Back to {name}
+?
+
+About
+?
+
+Keys and names as in
+?
+
+Ctrl ,
+?
+
+Go on with
+?
+
+Build your first board
+?
+
+Learn by building a board
+?
+
+No experience needed. You end with files that you can order.
+?
+
+Nothing on it yet
+?
+
+This file can't be read
+?
+
+Drawing it…
+?
+
+forget {1}
+?
+
+{name} is off this list. Its files are still there.
+?
+
+About {1} minutes
+?
+
+There is no folder for new projects
+?
+
+# ---- whole
+
+{copper} copper layer|{copper} copper layers
+?
+
+Round, {1}
+?
+
+A ring of {1}
+?
+
+An L of {1}
+?
+
+{size}, {layers}
+?
+
+There are no parts yet. {keys} places one
+?
+
+The board is being made. Stop that first to change it
+?
+
+Stopped. The board is as it was
+?
+
+Making the board has stopped, as the board was changed
+?
+
+The board could not be made: {e}
+?
+
+The board is ready. {keys} shows it
+?
+
+, and more
+?
+
+The board is made, but not finished. {text}{more}
+?
+
+Choosing the usual footprints
+?
+
+Reading the libraries.
+?
+
+Trying thousands of places for each of them.
+?
+
+Making the board smaller
+?
+
+As long as everything still gets connected.
+?
+
+The layout with the best tracks is taken.
+?
+
+Joining what is still open.
+?
+
+Filling the copper areas
+?
+
+Copper flows around tracks and pads.
+?
+
+Checking the board
+?
+
+Every distance, hole and connection.
+?
+
+Bringing the parts to the board
+?
+
+With their connections.
+?
+
+trying a smaller board
+?
+
+looking for the smallest board
+?
+
+laying tracks
+?
+
+Try {1} of at most {2}. {says}
+?
+
+Stop and keep this
+?
+
+{first}, and {1} more
+?
+
+# ---- why
+
+There is nothing on it yet.
+?
+
+1 thing is fine, and none could be better.|{fine} parts, tracks and vias are fine, and none could be better.
+?
+
+1 thing is fine, {flawed} could be better.|{fine} parts, tracks and vias are fine, {flawed} could be better.
+?
+
+ {1} can't be judged from the board alone.
+?

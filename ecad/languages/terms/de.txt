@@ -1,0 +1,728 @@
+name: Deutsch
+plural: one
+decimal: ,
+
+# A board and its parts
+
+Board
+~ Leiterplatte
++ Platine
+
+Schematic
+~ Schaltplan
+
+Part
+~ Bauteil
++ Komponente
+
+Symbol
+~ Symbol
+
+Footprint
+~ Footprint
++ Bauform
+
+Pad
+~ Pad
++ Lötfläche
+
+Pin
+~ Pin
+
+Net
+~ Netz
+
+Net name
+~ Netzname
+
+Net class
+~ Netzklasse
+
+Track
+~ Leiterbahn
+
+Track width
+~ Leiterbahnbreite
+
+Via
+~ Via
++ Durchkontaktierung
+
+Through via
+~ Durchgehendes Via
++ Durchkontaktierung
+
+Blind via
+~ Blind Via
++ Sackloch
+
+Buried via
+~ Buried Via
++ vergraben
+
+Microvia
+~ Microvia
+
+Hole
+~ Bohrung
++ Loch
+
+Annular ring
+~ Restring
+
+Layer
+~ Lage
++ Ebene
+
+Copper layer
+~ Kupferlage
+
+Front
+~ Vorderseite
++ oben
+
+Back
+~ Rückseite
++ unten
+
+Stackup
+~ Lagenaufbau
+
+Dielectric
+~ Dielektrikum
+
+Core
+~ Kern
+
+Prepreg
+~ Prepreg
+
+Silkscreen
+~ Bestückungsdruck
+
+Solder mask
+~ Lötstoppmaske
++ Lötstopplack
+
+Solder paste
+~ Lötpaste
+
+Copper zone
+~ Kupferfläche
++ Zone
+
+Ground
+~ Masse
+
+Ground plane
+~ Massefläche
+
+Thermal relief
+~ Wärmefalle
++ Thermal
+
+Keepout area
+~ Sperrfläche
+
+Board outline
+~ Platinenumriss
++ Kontur
+
+Clearance
+~ Abstand
++ Freiraum
+
+Creepage
+~ Kriechstrecke
+
+Ratsnest
+~ Luftlinien
++ Netzlinien
+
+Differential pair
+~ Differenzialpaar
+
+Teardrops
+~ Teardrops
++ Tropfen
+
+Test point
+~ Testpunkt
+
+Capacitor
+~ Kondensator
+
+Resistor
+~ Widerstand
+
+Impedance
+~ Impedanz
+
+Voltage
+~ Spannung
+
+Current @electric
+~ Strom
+
+Power supply
+~ Versorgung
++ Netzteil
+
+Reference designator
+~ Referenzbezeichner
++ Bauteilbezeichner
+
+Value
+~ Wert
+
+Library
+~ Bibliothek
+
+Netlist
+~ Netzliste
+
+Wire
+~ Leitung
++ Verbindung
+
+Bus
+~ Bus
+
+Net label
+~ Netzbezeichner
++ Label
+
+Sheet
+~ Blatt
++ Schaltplanblatt
+
+No connect
+~ Nicht verbunden
+
+# Tools for boards
+
+Place part
+~ Bauteil platzieren
+
+Auto-place parts
+~ Bauteile automatisch platzieren
++ Autoplacer
+
+Route track
+~ Leiterbahn verlegen
++ routen
+
+Autoroute
+~ Autorouting
++ entflechten
+
+Autorouter settings
+~ Autorouter-Einstellungen
+
+Route differential pair
+~ Differenzialpaar routen
+
+Tune length
+~ Länge abstimmen
+
+Fanout
+~ Fanout
+
+Via stitching
+~ Via-Stitching
+
+Refill all zones
+~ Alle Kupferflächen neu füllen
+
+Design rules
+~ Designregeln
+
+Design rule check (DRC)
+~ Designregelprüfung (DRC)
+
+Electrical rule check (ERC)
+~ Elektrische Regelprüfung (ERC)
+
+Error
+~ Fehler
+
+Warning
+~ Warnung
+
+Update board from schematic
+~ Leiterplatte aus Schaltplan aktualisieren
+
+Annotate
+~ Bauteile nummerieren
++ annotieren
+
+Net inspector
+~ Netzinspektor
+
+Symbol editor
+~ Symboleditor
+
+Footprint editor
+~ Footprint-Editor
+
+Part libraries
+~ Bauteilbibliotheken
+
+Design blocks
+~ Schaltungsblöcke
++ Design-Blöcke
+
+Assembly variants
+~ Bestückungsvarianten
+
+Replicate layout
+~ Layout wiederholen
+
+Pin and gate swap
+~ Pin- und Gattertausch
+
+Return current path
+~ Rückstrompfad
+
+Signal integrity
+~ Signalintegrität
+
+Crosstalk
+~ Übersprechen
+
+Power and thermal analysis
+~ Strom- und Wärmeanalyse
+
+Live simulation
+~ Live-Simulation
+
+Simulation
+~ Simulation
+
+Fabrication files (Gerber)
+~ Fertigungsdaten (Gerber)
+
+Drill file
+~ Bohrdatei
+
+Bill of materials (BOM)
+~ Stückliste (BOM)
+
+Pick and place file
+~ Bestückungsdaten
++ Pick-and-Place
+
+Panelize
+~ Nutzen erstellen
++ Panel
+
+Backdrilling
+~ Backdrilling
++ Rückbohren
+
+Copper balancing
+~ Kupferausgleich
+
+Rigid-flex
+~ Starrflex
+
+3D view
+~ 3D-Ansicht
+
+Flip to the other side
+~ Auf die andere Seite legen
+
+# Tools for 3D parts
+
+Sketch
+~ Skizze
+
+Extrude
+~ Extrudieren
+
+Revolve
+~ Rotieren
++ Drehung
+
+Sweep
+~ Austragung
++ Sweep
+
+Loft
+~ Ausformung
++ Loft
+
+Rib
+~ Rippe
+
+Shell
+~ Wandung
++ Shell
+
+Draft
+~ Formschräge
+
+Fillet
+~ Verrundung
++ Abrundung
+
+Chamfer
+~ Fase
+
+Hole @tool
+~ Bohrung
+
+Thread
+~ Gewinde
+
+Counterbore
+~ Flachsenkung
+
+Countersink
+~ Kegelsenkung
++ Senkung
+
+Box
+~ Quader
+
+Cylinder
+~ Zylinder
+
+Cone
+~ Kegel
+
+Sphere
+~ Kugel
+
+Torus
+~ Torus
+
+Standard part
+~ Normteil
+
+Pattern
+~ Muster
++ Reihe
+
+Linear pattern
+~ Lineares Muster
+
+Circular pattern
+~ Kreismuster
+
+Mirror
+~ Spiegeln
+
+Combine
+~ Kombinieren
++ Boolesch
+
+Split
+~ Trennen
++ teilen
+
+Move
+~ Verschieben
+
+Press pull
+~ Drücken/Ziehen
+
+Offset face
+~ Fläche versetzen
+
+Delete face
+~ Fläche löschen
+
+Replace face
+~ Fläche ersetzen
+
+Split face
+~ Fläche teilen
+
+Surface
+~ Oberfläche
+
+Thicken
+~ Verdicken
++ Aufdicken
+
+Stitch
+~ Zusammenfügen
++ Heften
+
+Extend
+~ Verlängern
++ Dehnen
+
+Trim
+~ Trimmen
+
+Patch
+~ Füllfläche
++ Füllen
+
+Ruled surface
+~ Regelfläche
++ Regeloberfläche
+
+Intersection curve
+~ Schnittkurve
+
+Bridge curve
+~ Brückenkurve
+
+Helix
+~ Helix
++ Spirale
+
+Project @geometry
+~ Projizieren
+
+Sheet metal
+~ Blech
+
+Base flange
+~ Basisblech
+
+Flange
+~ Flansch
++ Lasche
+
+Hem
+~ Saum
++ Umschlag
+
+Bend
+~ Biegung
++ biegen
+
+Flat pattern
+~ Abwicklung
+
+Plane
+~ Ebene
+
+Axis
+~ Achse
+
+Section
+~ Schnitt
++ Schnittansicht
+
+Measure
+~ Messen
+
+Body
+~ Körper
+
+Face
+~ Fläche
+
+Edge
+~ Kante
+
+Assembly
+~ Baugruppe
+
+Mate
+~ Verknüpfung
++ Verbindung
+
+Drawing
+~ Zeichnung
+
+# Drawing a sketch
+
+Line
+~ Linie
+
+Arc
+~ Kreisbogen
+
+Circle
+~ Kreis
+
+Rectangle
+~ Rechteck
+
+Polygon
+~ Polygon
++ Vieleck
+
+Slot
+~ Langloch
+
+Spline
+~ Spline
+
+Ellipse
+~ Ellipse
+
+Offset
+~ Versatz
+
+Construction geometry
+~ Hilfsgeometrie
++ Konstruktion
+
+Constraint
+~ Abhängigkeit
++ Beziehung, Randbedingung
+
+Coincident
+~ Deckungsgleich
++ koinzident
+
+Horizontal
+~ Horizontal
+
+Vertical
+~ Vertikal
+
+Parallel
+~ Parallel
+
+Perpendicular
+~ Senkrecht
++ rechtwinklig
+
+Tangent
+~ Tangential
+
+Concentric
+~ Konzentrisch
+
+Equal
+~ Gleich
+
+Symmetric
+~ Symmetrisch
+
+Dimension
+~ Bemaßung
++ Maß
+
+Fully constrained
+~ Vollständig bestimmt
+
+Length
+~ Länge
+
+Width
+~ Breite
+
+Height
+~ Höhe
+
+Depth
+~ Tiefe
+
+Thickness
+~ Dicke
++ Stärke
+
+Distance
+~ Abstand
+
+Radius
+~ Radius
+
+Diameter
+~ Durchmesser
+
+Angle
+~ Winkel
+
+Material
+~ Material
++ Werkstoff
+
+# Used everywhere
+
+Select
+~ Auswählen
+
+Select all
+~ Alles auswählen
+
+Rotate
+~ Drehen
+
+Copy
+~ Kopieren
+
+Paste
+~ Einfügen
+
+Cut
+~ Ausschneiden
+
+Duplicate
+~ Duplizieren
+
+Delete
+~ Löschen
+
+Undo
+~ Rückgängig
+
+Redo
+~ Wiederherstellen
+
+Lock
+~ Sperren
+
+Align left
+~ Links ausrichten
+
+Grid
+~ Raster
++ Gitter
+
+Zoom to fit
+~ In Fenster einpassen
+
+Properties
+~ Eigenschaften
+
+Preferences
+~ Einstellungen
+
+Units
+~ Einheiten
+
+New project
+~ Neues Projekt
+
+Open
+~ Öffnen
+
+Save
+~ Speichern
+
+Close
+~ Schließen
+
+Cancel
+~ Abbrechen
+
+Apply
+~ Anwenden
+
+Import
+~ Importieren
+
+Export
+~ Exportieren
+
+Print
+~ Drucken
+
+Search
+~ Suchen
+
+Settings
+~ Einstellungen
+
+Language
+~ Sprache

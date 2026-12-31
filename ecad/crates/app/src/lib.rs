@@ -206,6 +206,7 @@ mod encased;
 pub mod start;
 pub mod text;
 pub mod theme;
+mod tongue;
 mod trial;
 pub mod tools;
 pub mod ui;

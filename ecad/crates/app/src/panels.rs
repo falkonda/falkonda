@@ -228,6 +228,7 @@ impl App {
             let label = say!("Drop a design to open it, parts to add them, a drawing for the board's edge, or a whole folder");
             self.ui.text(area, Side::Center, label, style);
         }
+        self.show_reporting(window);
     }
 
     /// The logo leads back to all designs.

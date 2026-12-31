@@ -364,6 +364,7 @@ pub struct App {
     /// The page to change them is open.
     pub(crate) prefs_open: bool,
     pub(crate) about_open: bool,
+    pub(crate) tongues: crate::tongue::Tongues,
     /// The page about new versions, and what looks for them. There is nothing to look for in a copy
     /// that was not installed, or inside another program.
     pub(crate) newer: Option<crate::newer::Newer>,
@@ -587,6 +588,7 @@ impl App {
             prefs: Prefs::default(),
             prefs_open: false,
             about_open: false,
+            tongues: Default::default(),
             newer: None,
             renewal: None,
             ready: Default::default(),
@@ -753,6 +755,7 @@ impl App {
         // Whoever wants the collection again has it at once.
         self.has_followed &= self.prefs.new_parts;
         self.prefs = prefs;
+        self.take_language();
         self.dress();
     }
 
@@ -1597,6 +1600,7 @@ impl App {
                 self.pointer = None;
                 self.ui.input.pointer = None;
             }
+            Event::Press(b) if self.picks_word(b) => {}
             Event::Press(b) => {
                 self.asks_no_more();
                 self.follow_mouse();
@@ -2240,11 +2244,13 @@ impl App {
 
     /// Lays out one frame and reacts to what happened.
     pub(crate) fn pass(&mut self, dt: f32) {
+        self.follow_language();
         let k = self.ui.scale;
         let [w, h] = self.camera.size().map(|v| v as f32 / k);
         let window = Area::new(0.0, 0.0, w, h);
         self.ui.letters.begin();
         self.ui.begin(window, dt);
+        self.begin_reporting();
         if self.in_space() {
             self.draw_case_marks(window);
             self.interface(window);

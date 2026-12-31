@@ -96,6 +96,7 @@ mod swap;
 mod switch_on;
 mod team;
 mod tiny;
+mod tongue;
 mod tools;
 mod tracks;
 mod typing;

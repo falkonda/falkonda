@@ -48,7 +48,7 @@ fn sizes_and_cores_take_effect_at_once() {
     p.app.run(Command::Preferences);
     p.wait(0.2);
     // The page is in the middle of the window, 520 points wide.
-    let (right, top) = (600.0 + 260.0 - 24.0, (800.0 - 628.0) * 0.4 + 18.0 + 36.0);
+    let (right, top) = (600.0 + 260.0 - 24.0, (800.0 - 668.0) * 0.4 + 18.0 + 36.0 + 40.0);
     p.clicks_at(right - 19.0, top + 40.0 + 16.0);
     assert_eq!(p.app.prefs.size, 110);
     assert!((p.app.ui.scale - 1.1).abs() < 1e-6);

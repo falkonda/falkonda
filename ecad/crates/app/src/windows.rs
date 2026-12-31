@@ -4,6 +4,7 @@
 
 use std::os::windows::process::CommandExt;
 use std::process::Command;
+use windows_sys::Win32::Globalization::GetUserDefaultLocaleName;
 use windows_sys::Win32::UI::WindowsAndMessaging::{
     ASFW_ANY, AllowSetForegroundWindow, SPI_GETCLIENTAREAANIMATION, SystemParametersInfoW,
 };
@@ -25,6 +26,14 @@ pub(crate) fn wants_calm() -> bool {
         SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0, (&raw mut moves).cast(), 0)
     };
     known != 0 && moves == 0
+}
+
+/// What the person has chosen for windows and menus, such as `de-DE`.
+pub(crate) fn language() -> Option<String> {
+    let mut name = [0u16; 85];
+    // SAFETY: it writes at most as many letters as there is room for.
+    let long = unsafe { GetUserDefaultLocaleName(name.as_mut_ptr(), name.len() as i32) };
+    usize::try_from(long).ok().filter(|n| *n > 1).map(|n| String::from_utf16_lossy(&name[..n - 1]))
 }
 
 /// Such as "Microsoft Windows [Version 10.0.26100.1]".

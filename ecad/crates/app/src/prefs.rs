@@ -51,6 +51,8 @@ pub struct Prefs {
     pub lets_ai_in: bool,
     /// Under which name one writes remarks. That of git if there is none.
     pub name: Option<String>,
+    /// The language of the window, such as `de`. Nobody was asked yet if there is none.
+    pub language: Option<String>,
 }
 
 impl Default for Prefs {
@@ -71,6 +73,7 @@ impl Default for Prefs {
             renew: true,
             lets_ai_in: false,
             name: None,
+            language: None,
         }
     }
 }
@@ -110,6 +113,7 @@ impl Prefs {
                 "parts" => p.keep_parts = value != "elsewhere",
                 "ai" => p.lets_ai_in = value == "may ask",
                 "name" => p.name = Some(value.trim().to_owned()).filter(|n| !n.is_empty()),
+                "language" => p.language = Some(value.trim().to_owned()).filter(|n| !n.is_empty()),
                 "collection" => p.new_parts = value != "off",
                 "versions" => p.renew = value != "by hand",
                 _ => {}
@@ -130,11 +134,12 @@ impl Prefs {
         let renew = if self.renew { "" } else { "versions by hand\n" };
         let ai = if self.lets_ai_in { "ai may ask\n" } else { "" };
         let name = self.name.as_ref().map_or(String::new(), |n| format!("name {n}\n"));
+        let language = self.language.as_ref().map_or(String::new(), |l| format!("language {l}\n"));
         let minutes = self.route_minutes.map_or(String::new(), |m| format!("route_minutes {m}\n"));
         let corners = self.curves.map_or(String::new(), |c| {
             format!("corners {}\n", c.radius.map_or("round".to_owned(), format_mm))
         });
-        format!("{keys}unit {unit}\nsize {size}\ncores {cores}\nvolume {volume}\n{minutes}{corners}{films}{parts}{collection}{renew}{ai}{name}{colors}")
+        format!("{keys}unit {unit}\nsize {size}\ncores {cores}\nvolume {volume}\n{minutes}{corners}{films}{parts}{collection}{renew}{ai}{name}{language}{colors}")
     }
 }
 
@@ -169,6 +174,9 @@ impl App {
         if !self.prefs_open {
             return;
         }
+        if self.shows_languages() {
+            return self.show_languages(window);
+        }
         self.ui.covered = true;
         self.ui.fill(window, 0.0, Color::hex(0).fade(0.45));
         let mut close = std::mem::take(&mut self.ui.input.keys)
@@ -180,7 +188,7 @@ impl App {
         // In a low window what is between the title and the button scrolls.
         const AROUND: f32 = 126.0;
         let renews = self.renewal.is_some();
-        let inside = 478.0 + rows * 24.0 + if renews { 64.0 } else { 0.0 };
+        let inside = 518.0 + rows * 24.0 + if renews { 64.0 } else { 0.0 };
         let (w, h) = (520.0f32.min(window.w - 24.0), (AROUND + inside).min(window.h - 16.0));
         let area = Area::new((window.w - w) / 2.0, ((window.h - h) * 0.4).max(8.0), w, h);
         // A click next to the page closes it too.
@@ -204,6 +212,11 @@ impl App {
         let body = text(theme::BODY, theme::TEXT);
         let small = text(theme::SMALL, theme::QUIET);
 
+        let mut row = rest.cut_top(32.0);
+        let label = Said::name(format!("{}…", self.language_name()));
+        let languages = self.ui.side_button("choose a language", row.cut_right(168.0), label);
+        self.ui.text(row, Side::Left, say!("Language"), body);
+        rest.cut_top(8.0);
         let mut row = rest.cut_top(32.0);
         let names = Unit::ALL.map(|u| (u.name().to_owned(), u));
         if let Some(unit) = self.one_of("units", row.cut_right(168.0), &names, new.unit) {
@@ -311,6 +324,9 @@ impl App {
         if colors {
             self.open_colors();
         }
+        if languages {
+            self.open_languages();
+        }
     }
 
     /// Words next to each other, one of which is chosen.
@@ -368,6 +384,7 @@ mod tests {
                 renew: false,
                 lets_ai_in: true,
                 name: Some("Ann Example".into()),
+                language: Some("zh-Hans".into()),
             },
             Prefs {
                 shade: Shade::Strong,
