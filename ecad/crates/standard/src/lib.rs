@@ -28,6 +28,7 @@ mod jst;
 mod jumper;
 mod lead;
 mod led;
+mod little;
 mod metal;
 mod molex;
 mod named;
@@ -358,7 +359,7 @@ pub fn libraries() -> Vec<Library> {
         Library {
             name: "Package_TO_SOT_SMD",
             description: "Transistors and small chips that lie on the board",
-            footprints: [sot::all(), sot89::all(), power::all()].concat(),
+            footprints: [sot::all(), little::all(), sot89::all(), power::all()].concat(),
         },
         Library {
             name: "Package_TO_SOT_THT",

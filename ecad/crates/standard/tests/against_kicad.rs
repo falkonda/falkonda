@@ -30,8 +30,8 @@ fn pads(doc: &Doc) -> Vec<Pad> {
         let layers = doc.find(pad, "layers").unwrap();
         let layers = doc.children(layers).skip(1).map(|c| doc.text(c).into_owned()).collect();
         let drill = numbers(doc.find(pad, "drill"));
-        let (mut size, turned) = (two("size"), numbers(doc.find(pad, "at")).get(2) == Some(&90.0));
-        if turned {
+        let (mut size, turn) = (two("size"), numbers(doc.find(pad, "at")).get(2).copied());
+        if turn.is_some_and(|t| t.abs() % 180.0 == 90.0) {
             size.reverse();
         }
         Pad { number: word(0), kind: word(1), at: two("at"), size, drill, layers }
