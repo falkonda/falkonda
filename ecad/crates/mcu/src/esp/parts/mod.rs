@@ -19,6 +19,7 @@ mod hunger;
 mod light;
 mod lines;
 mod missing;
+mod otg;
 mod pins;
 mod pulses;
 mod radio;
@@ -52,6 +53,7 @@ use sound::Sound;
 use std::collections::VecDeque;
 use std::sync::Arc;
 use ticks::{General, Ticks};
+use otg::OTG;
 use usb::Usb;
 use volts::Volts;
 use wires::Wires;
@@ -149,6 +151,7 @@ mod source {
     pub const MORE_BUS: u8 = 83;
     pub const MORE_SOUND: u8 = 84;
     pub const MORE_BRIDGE: u8 = 85;
+    pub const OTG: u8 = 86;
 }
 
 /// Things that happen by themselves at a moment.
@@ -175,7 +178,8 @@ mod due {
     pub const MORE_BUS: usize = 25;
     pub const MORE_SOUND: usize = 26;
     pub const MORE_BRIDGE: usize = 27;
-    pub const COUNT: usize = 28;
+    pub const OTG: usize = 28;
+    pub const COUNT: usize = 29;
 }
 
 /// Why it begins again, as the program can read it.
@@ -218,6 +222,8 @@ pub struct Parts {
     low_guard: Guard,
     serials: [Serial; 3],
     usb: Usb,
+    /// The port with which it can be any device.
+    otg: Option<crate::otg::Usb>,
     flash: Flash,
     carrier: Carrier,
     ciphers: Ciphers,
@@ -293,6 +299,7 @@ impl Parts {
             low_guard: Guard::default(),
             serials: Default::default(),
             usb: Usb::default(),
+            otg: front.is_some_and(|f| f.model == Model::S3).then(otg::port),
             flash: Flash::default(),
             carrier: Carrier::default(),
             ciphers: Ciphers::default(),
@@ -428,7 +435,8 @@ impl Parts {
                 due::SOUND => self.sound_moves(0, now, space),
                 due::MORE_SOUND => self.sound_moves(1, now, space),
                 due::BRIDGE => self.bridge_moves(0, now),
-                _ => self.bridge_moves(1, now),
+                due::MORE_BRIDGE => self.bridge_moves(1, now),
+                _ => self.otg_moves(now),
             }
         }
         self.next = self.due.iter().copied().min().unwrap_or(u64::MAX);
@@ -437,8 +445,12 @@ impl Parts {
     /// None if nothing is at this address.
     pub fn load(&mut self, at: u32, size: u32, now: u64, space: &mut Space) -> Option<u32> {
         self.latest = self.latest.max(now);
-        let at = if self.has_lines { s3::as_c3(at) } else { at };
-        let word = self.read(at & !3, self.latest, space)? >> (at & 3) * 8;
+        let word = if self.otg.is_some() && OTG.contains(&at) {
+            self.read_otg(at - OTG.start & !3, self.latest)
+        } else {
+            let at = if self.has_lines { s3::as_c3(at) } else { at };
+            self.read(at & !3, self.latest, space)?
+        } >> (at & 3) * 8;
         Some(match size {
             1 => word & 0xFF,
             2 => word & 0xFFFF,
@@ -454,6 +466,11 @@ impl Parts {
         now: u64,
         space: &mut Space,
     ) -> Option<()> {
+        if self.otg.is_some() && OTG.contains(&at) {
+            self.latest = self.latest.max(now);
+            self.write_otg(at - OTG.start & !3, value, self.latest);
+            return Some(());
+        }
         let at = if self.has_lines { s3::as_c3(at) } else { at };
         let whole = at & !3;
         let value = if size == 4 {
@@ -765,6 +782,7 @@ impl Parts {
         self.start_bus(0, now);
         self.start_bus(1, now);
         self.start_usb();
+        self.renew_otg();
         self.start_ticks(now);
         self.feed(0, now);
         self.feed_low(now);
@@ -799,13 +817,16 @@ impl Parts {
     }
 
     pub fn take_said(&mut self) -> Vec<u8> {
+        self.otg_says();
         self.usb_says();
         std::mem::take(&mut self.said)
     }
 
     /// Types to the port over which the program talks.
     pub fn hear(&mut self, bytes: &[u8], now: u64) {
-        if self.usb.is_console {
+        if self.usb.is_console && self.has_otg_port() {
+            self.type_to_otg(bytes, now);
+        } else if self.usb.is_console {
             self.type_to_usb(bytes, now);
         } else {
             self.type_to_serial(bytes, now);

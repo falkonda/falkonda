@@ -6,7 +6,7 @@ use super::super::model::Model;
 use super::super::space::{BESIDE, Space, VALID};
 use super::c3::{self, WHOLE};
 use super::front::{Bits, Front, Row, Wiring, row};
-use super::{Parts, base, due, source};
+use super::{Parts, base, due, otg, source};
 
 const SERIAL: [u32; 3] = [0x6000_0000, 0x6001_0000, 0x6002_E000];
 const LOW: u32 = 0x6000_8000;
@@ -14,7 +14,6 @@ const SENS: u32 = 0x6000_7000;
 /// Free places for what the ESP32-C3 doesn't have among what stays on, and beside its clocks.
 const LOW_MORE: u32 = 0x6000_7800;
 const SYSTEM_MORE: u32 = 0x6000_7A00;
-const SYSTEM: u32 = 0x600C_0000;
 const MATRIX: u32 = 0x600C_2000;
 const CACHE: u32 = 0x600C_4000;
 const TABLE: u32 = 0x600C_5000;
@@ -148,7 +147,7 @@ const OUT: [(u8, u8, u8); 17] = [
 ];
 
 /// The sources of interrupts, and what the parts call them.
-const SOURCES: [(u8, u8); 49] = [
+const SOURCES: [(u8, u8); 50] = [
     (0, source::AIR),
     (2, source::BEAT),
     (16, source::PINS),
@@ -161,6 +160,7 @@ const SOURCES: [(u8, u8); 49] = [
     (31, source::BRIDGE),
     (32, source::MORE_BRIDGE),
     (35, source::LIGHT),
+    (38, source::OTG),
     (39, source::POWER),
     (39, source::LOW_TIMER),
     (39, source::LOW_GUARD),
@@ -397,7 +397,13 @@ impl Parts {
                 return at != LOW || self.write_c3(at, value & !(1 << 4), now, space);
             }
             SENS => self.write_s3_sens(at, k, value, now),
-            _ => return self.write_c3(at, value, now, space),
+            _ => {
+                let is_done = self.write_c3(at, value, now, space);
+                if otg::is_chosen_by(at) {
+                    self.see_otg(now);
+                }
+                return is_done;
+            }
         }
         true
     }

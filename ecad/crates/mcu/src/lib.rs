@@ -6,6 +6,7 @@ pub mod ccmp;
 mod chip;
 mod esp;
 mod host;
+mod otg;
 mod load;
 mod meter;
 mod pico;
