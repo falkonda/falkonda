@@ -264,6 +264,10 @@ impl Reader<'_> {
             let has_others = self.c.nets.all[net].nodes.iter().any(|n| n.reference != own.reference);
             let is_named = !self.c.name(net).is_empty() && self.c.nets.all[net].items.len() > 1;
             let Some(pin) = self.plan.brain.pin(&p.name, &p.number) else { continue };
+            // On these it is the reset, unless somebody has set the chip up otherwise.
+            if self.plan.brain.chip.starts_with("STM32G4") && self.call(pin) == "PG10" {
+                continue;
+            }
             if !has_others && !is_named || self.plan.brain.taken(pin) == Some(Taken::Own) {
                 continue;
             }
@@ -412,8 +416,13 @@ impl Reader<'_> {
             None => [pin(Line::Data), pin(Line::Clock)],
         };
         let [Some(data), Some(clock)] = lines.map(|n| n.and_then(|n| self.own_net(n))) else { return false };
+        // Some chips can do both, and the nets say which it is.
+        let is_for = |net: usize, kind: Kind| named(self.c.name(net)).iter().any(|r| r.bus == kind);
+        if [data, clock].iter().all(|n| is_for(*n, Kind::Spi) && !is_for(*n, Kind::I2c)) {
+            return false;
+        }
         let Some(bus) = self.bus(Kind::I2c, &[(Line::Data, data), (Line::Clock, clock)], chip) else { return true };
-        let address = found.map(|f| f.2);
+        let address = found.map(|f| f.2).or_else(|| address::told(&self.value(chip), &self.c.names(chip)));
         if address.is_none() {
             let text = format!("({}) is on I²C, but its address isn't known here. The program looks for it", self.value(chip));
             self.trouble(chip, text);
@@ -431,6 +440,10 @@ impl Reader<'_> {
         let mut lines: BTreeMap<Line, usize> = BTreeMap::new();
         for (net, name) in self.called(chip, known) {
             let Some(net) = self.own_net(net) else { continue };
+            if is_select(&name) {
+                lines.entry(Line::Select).or_insert(net);
+                continue;
+            }
             for r in named(&name).iter().filter(|r| r.bus == Kind::Spi) {
                 // As the processor sees them.
                 let line = match r.line {
@@ -502,6 +515,9 @@ impl Reader<'_> {
             }
             let uart = |name: &str| named(name).into_iter().find(|r| r.bus == Kind::Uart && matches!(r.line, Line::Tx | Line::Rx));
             let hangs = self.c.hangs(net, &self.own.reference);
+            if self.can(net, &hangs).is_some() {
+                continue;
+            }
             let to_chip = hangs.iter().find_map(|h| {
                 let is_chip = !is_plug(&h.node.reference) && self.c.chip(&h.node.reference).is_some();
                 let other = uart(&h.node.name).filter(|_| is_chip)?;
@@ -566,11 +582,26 @@ impl Reader<'_> {
         }
     }
 
+    /// The part at the other end of a line of CAN, which looks like a serial line by its names.
+    fn can(&self, net: usize, hangs: &[Hangs]) -> Option<String> {
+        let drives = |r: &str| self.c.of(r).iter().any(|p| p.1.name.to_uppercase().starts_with("CANH"));
+        let is_line = |name: &str| named(name).iter().any(|r| r.bus == Kind::Uart);
+        let chip = hangs.iter().find(|h| is_line(&h.node.name) && drives(&h.node.reference)).map(|h| &h.node.reference);
+        let is_called = has_word(self.c.name(net), &["CAN", "FDCAN", "TWAI"]) && is_line(self.c.name(net));
+        chip.or_else(|| hangs.first().map(|h| &h.node.reference).filter(|_| is_called)).cloned()
+    }
+
     fn single(&self, net: usize, pin: Pin, hangs: &[Hangs]) -> (Job, String, String) {
         let c = &self.c;
         let around = c.around(net);
+        if let Some(r) = self.can(net, hangs) {
+            return (Job::Free, String::new(), format!("line of CAN to {r}. The program leaves it alone"));
+        }
         // Lamps, also behind their resistor. One between two pins of the processor belongs to a matrix.
-        for (n, _) in &around {
+        // What another chip switches on only shows what that does.
+        let gives = |h: &Hangs| matches!(h.node.kind, PinKind::Output | PinKind::OpenCollector | PinKind::OpenEmitter | PinKind::TriState);
+        let is_told = hangs.iter().any(|h| gives(h) && letters(&h.node.reference) != "Q" && c.chip(&h.node.reference).is_some());
+        for (n, _) in around.iter().filter(|_| !is_told) {
             for (lamp, other) in c.lamps(*n) {
                 let ends = c.around(other).into_iter().map(|a| a.0).chain(c.resistors(other).map(|r| r.1)).chain([other]);
                 let ends: Vec<_> = ends.map(|n| c.kind(n)).collect();
@@ -633,25 +664,34 @@ impl Reader<'_> {
         }
         // What other chips have there.
         let chips: Vec<&Hangs> = hangs.iter().filter(|h| !is_plug(&h.node.reference) && c.chip(&h.node.reference).is_some()).collect();
-        if let Some(h) = chips.iter().find(|h| has_word(&h.node.name, ANALOG) && h.node.kind != PinKind::Input) {
-            let (r, p) = (&h.node.reference, &h.node.name);
-            return analog(1.0, format!("{r}_{p}"), format!("voltage from {p} of {r}"));
+        let can_measure = self.plan.brain.analog(pin).is_some();
+        let from = |h: &Hangs| match h.node.name.as_str() {
+            "" | "~" => format!("the output of {}", h.node.reference),
+            p => format!("{p} of {}", h.node.reference),
+        };
+        let is_analog = |h: &Hangs| {
+            has_word(&h.node.name, ANALOG) && h.node.kind != PinKind::Input
+                || can_measure && gives(h) && (has_word(name, ANALOG) || h.node.name.is_empty() || h.node.name == "~")
+        };
+        if let Some(h) = chips.iter().find(|h| is_analog(h)) {
+            return analog(1.0, format!("{}_{}", h.node.reference, h.node.name), format!("voltage from {}", from(h)));
         }
-        let gives = |k: PinKind| matches!(k, PinKind::Output | PinKind::OpenCollector | PinKind::OpenEmitter | PinKind::TriState);
-        if let Some(h) = chips.iter().find(|h| gives(h.node.kind)) {
+        // Some symbols don't say that a pin gives something, but its name does.
+        let tells = |h: &Hangs| gives(h) || has_word(&h.node.name, TELLS) && !has_word(&h.node.name, &["EN"]);
+        if let Some(h) = chips.iter().find(|h| tells(h)) {
             let (r, p) = (&h.node.reference, &h.node.name);
-            let is_open = h.node.kind == PinKind::OpenCollector || has_word(p, &["INT", "ALERT", "IRQ", "DRDY", "FAULT"]);
+            let is_open = h.node.kind == PinKind::OpenCollector || has_word(p, TELLS);
             let pull = if is_open && c.level(net).is_none() { Pull::Up } else { Pull::None };
-            return (Job::Input { pull }, format!("{r}_{p}"), format!("reads {p} of {r}"));
+            return (Job::Input { pull }, format!("{r}_{p}"), format!("reads {}", from(h)));
         }
         if let Some(h) = chips.iter().find(|h| h.node.kind == PinKind::Input) {
             let (r, p) = (&h.node.reference, &h.node.name);
             // Resistors on the board say best how it rests, then a line above the name.
-            let is_high = c.level(net).unwrap_or(p.contains("~{") && !has_word(p, &["EN", "OE", "RESET", "RST"]) || p.contains("~{EN") || p.contains("~{OE"));
+            let is_high = c.level(net).unwrap_or(is_select(p) || has_word(name, &["CS", "NCS", "NSS"]) || p.contains("~{") && !has_word(p, &["EN", "OE", "RESET", "RST"]) || p.contains("~{EN") || p.contains("~{OE"));
             return (Job::Output { is_high }, format!("{r}_{p}"), format!("switches {p} of {r}"));
         }
-        if let Some((times, from)) = c.divider(net) {
-            let from = plain(c.name(from));
+        if let Some((times, from)) = c.divider(net).filter(|_| can_measure || has_word(name, ANALOG)) {
+            let from = c.name(from);
             let of = if from.is_empty() { String::new() } else { format!(" of {from}") };
             return analog(times, format!("VOLTAGE{}", of.replace(" of ", "_")), format!("measures the voltage{of}"));
         }
@@ -713,6 +753,14 @@ impl Reader<'_> {
             self.plan.uses.push(Use { name: "BOARD_PIXEL".to_owned(), pin: Pin(pin as u16), number: String::new(), job, to });
         }
     }
+}
+
+/// Pins that tell something.
+const TELLS: &[&str] = &["INT", "IRQ", "NIRQ", "ALERT", "DRDY", "BUSY", "FAULT", "NFAULT", "FLT", "PGOOD", "PG"];
+
+/// Whether a pin selects a chip on SPI: `~{CS}`, `CSB_1`, `SCSn`.
+fn is_select(name: &str) -> bool {
+    has_word(&name.replace("~{", "").replace('}', ""), &["CS", "NCS", "CSN", "CSB", "SCS", "SCSN", "NSS", "SSN", "SS"])
 }
 
 /// The lines that a name stands for.

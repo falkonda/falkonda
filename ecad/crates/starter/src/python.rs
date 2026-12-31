@@ -559,3 +559,46 @@ while True:
 "
     )
 }
+
+/// The build of MicroPython for the processor, as micropython.org/download calls it. For an STM32 it is one for a
+/// board with the same chip, as its pins can all be used by their names.
+pub fn build(plan: &Plan) -> Option<&'static str> {
+    const STM32: &[(&str, &str)] = &[
+        ("F411", "WEACT_F411_BLACKPILL"),
+        ("F401", "NUCLEO_F401RE"),
+        ("F405", "ADAFRUIT_F405_EXPRESS"),
+        ("F407", "STM32F4DISC"),
+        ("F412", "NUCLEO_F412ZG"),
+        ("F429", "NUCLEO_F429ZI"),
+        ("F446", "NUCLEO_F446RE"),
+        ("F746", "NUCLEO_F746ZG"),
+        ("F767", "NUCLEO_F767ZI"),
+        ("G0B1", "NUCLEO_G0B1RE"),
+        ("G474", "NUCLEO_G474RE"),
+        ("H563", "NUCLEO_H563ZI"),
+        ("H743", "NUCLEO_H743ZI"),
+        ("L073", "NUCLEO_L073RZ"),
+        ("L432", "NUCLEO_L432KC"),
+        ("L452", "NUCLEO_L452RE"),
+        ("L476", "NUCLEO_L476RG"),
+        ("WB55", "NUCLEO_WB55"),
+        ("WL55", "NUCLEO_WL55"),
+    ];
+    Some(match plan.brain.family {
+        Family::Rp { is_new: false } => "RPI_PICO",
+        Family::Rp { .. } => "RPI_PICO2",
+        Family::Esp(kind) => match kind {
+            Esp::First => "ESP32_GENERIC",
+            Esp::S2 => "ESP32_GENERIC_S2",
+            Esp::S3 => "ESP32_GENERIC_S3",
+            Esp::C2 => "ESP32_GENERIC_C2",
+            Esp::C3 => "ESP32_GENERIC_C3",
+            Esp::C6 => "ESP32_GENERIC_C6",
+            Esp::H2 => "ESP32_GENERIC_H2",
+        },
+        Family::Nrf { is_large: true } => "PCA10056",
+        Family::Nrf { .. } => "PCA10040",
+        Family::Stm32 => STM32.iter().find(|s| plan.brain.chip.get(5..).is_some_and(|c| c.starts_with(s.0)))?.1,
+        Family::Atmega328 => return None,
+    })
+}

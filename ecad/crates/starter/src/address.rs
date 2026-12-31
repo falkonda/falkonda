@@ -71,3 +71,45 @@ impl Known {
         Some((self.nets[0]?, self.nets[1]?, address))
     }
 }
+
+/// Chips that the simulation doesn't know and that have the same address everywhere.
+const FIXED: &[(&str, u8)] = &[
+    ("DS3231", 0x68),
+    ("DS1307", 0x68),
+    ("PCF8563", 0x51),
+    ("PCF85063", 0x51),
+    ("RV-3028", 0x52),
+    ("RV-8803", 0x32),
+    ("MCP7940", 0x6F),
+    ("FDC1004", 0x50),
+    ("DS2484", 0x18),
+    ("NPM1300", 0x6B),
+    ("AHT20", 0x38),
+    ("VEML7700", 0x10),
+    ("MAX17048", 0x36),
+    ("MAX30102", 0x57),
+    ("HDC1080", 0x40),
+    ("SI7021", 0x40),
+    ("SGP30", 0x58),
+    ("SGP40", 0x59),
+    ("SCD30", 0x61),
+    ("SCD40", 0x62),
+    ("SCD41", 0x62),
+    ("APDS-9960", 0x39),
+    ("VL53L0", 0x29),
+    ("VL53L1", 0x29),
+    ("MLX90614", 0x5A),
+    ("AS5600", 0x36),
+    ("AXP2101", 0x34),
+    ("AXP192", 0x34),
+    ("BQ27441", 0x55),
+    ("CST816", 0x15),
+];
+
+/// An address that is written beside a part, as in `ADS1115 0x49`, or that its kind always has.
+pub fn told(value: &str, names: &str) -> Option<u8> {
+    let small = value.to_lowercase();
+    let digits = small.split("0x").nth(1).and_then(|w| w.get(..2)).and_then(|w| u8::from_str_radix(w, 16).ok());
+    let is_said = digits.filter(|a| (0x08..0x78).contains(a));
+    is_said.or_else(|| FIXED.iter().find(|f| names.contains(f.0)).map(|f| f.1))
+}

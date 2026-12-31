@@ -729,3 +729,34 @@ pub fn board(plan: &Plan) -> (String, Option<&'static str>) {
         Family::Atmega328 => ("arduino:avr:uno".to_owned(), None),
     }
 }
+
+/// The colour lamps need a library, except on an ESP32, which can do it by itself.
+pub fn needs_pixels(plan: &Plan) -> bool {
+    !plan.brain.family.is_esp() && plan.uses.iter().any(|u| matches!(u.job, Job::Pixels { .. }))
+}
+
+/// `sketch.yaml`, by which `arduino-cli` finds the board and loads what it needs, in the versions that were tried.
+pub fn project(plan: &Plan) -> String {
+    let (board, index) = board(plan);
+    let core = board.splitn(3, ':').take(2).collect::<Vec<_>>().join(":");
+    let version = match plan.brain.family {
+        Family::Rp { .. } => "6.5.0",
+        Family::Stm32 => "3.1.0",
+        Family::Esp(_) => "4.0.0",
+        Family::Nrf { .. } => "1.7.0",
+        Family::Atmega328 => "1.8.8",
+    };
+    let index = index.map(|i| format!("        platform_index_url: {i}\n")).unwrap_or_default();
+    let library = if needs_pixels(plan) { "    libraries:\n      - Adafruit NeoPixel (1.16.0)\n" } else { "" };
+    format!(
+        "# The board, for `arduino-cli compile` and the Arduino IDE.
+default_fqbn: {board}
+default_profile: board
+profiles:
+  board:
+    fqbn: {board}
+    platforms:
+      - platform: {core} ({version})
+{index}{library}"
+    )
+}

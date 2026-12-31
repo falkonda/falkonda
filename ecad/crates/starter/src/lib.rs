@@ -6,6 +6,7 @@ mod address;
 pub mod arduino;
 mod brain;
 mod circuit;
+pub mod files;
 mod formula;
 mod known;
 mod pen;
