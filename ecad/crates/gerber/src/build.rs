@@ -3,7 +3,7 @@
 
 use crate::drill::Hole;
 use crate::edge::{self, Edge};
-use crate::model::{Object, Plot, Shape, What, geometry};
+use crate::model::{Object, Path, Plot, Shape, Step, What, geometry};
 use crate::names::{Level, Role};
 use crate::nets::{self, Joint, Nets};
 use crate::set::{Grid, Remark, Set, middle};
@@ -21,8 +21,8 @@ use std::sync::Arc;
 const SMALL: f64 = 4e12;
 
 /// A hole with what is known about it.
-struct Bored<'a> {
-    hole: &'a Hole,
+struct Bored {
+    hole: Hole,
     at: Pt,
     from: usize,
     to: usize,
@@ -78,7 +78,7 @@ pub fn import(set: &Set) -> Import {
     let mut joint = nets.joints.iter();
     for b in &bored {
         let net = if b.plated { *joint.next().expect("each plated hole has a net") } else { 0 };
-        drilled(b, net, set, &layers, &grids, &stackup, &points, &mask, &mut used, &mut board, &mut pads);
+        drilled(b, net, &nets.alone, set, &layers, &grids, &stackup, &points, &mask, &mut used, &mut board, &mut pads);
     }
     flat(set, &layers, &stackup, &nets, &points, &mask, &mut used, &mut board, &mut pads);
     margins(&mut board, &mut pads, &mut mask, &mut paste);
@@ -238,7 +238,7 @@ fn flashes(objects: &[Object]) -> Grid<usize> {
     Grid::new(objects.iter().enumerate().filter_map(|(i, o)| if let What::Flash(at, _) = &o.what { Some((*at, i)) } else { None }))
 }
 
-fn bores<'a>(set: &'a Set, layers: &[Vec<Object>], grids: &[Grid<usize>]) -> Vec<Bored<'a>> {
+fn bores(set: &Set, layers: &[Vec<Object>], grids: &[Grid<usize>]) -> Vec<Bored> {
     let last = layers.len() - 1;
     let mut out = Vec::new();
     for b in &set.bores {
@@ -248,6 +248,12 @@ fn bores<'a>(set: &'a Set, layers: &[Vec<Object>], grids: &[Grid<usize>]) -> Vec
         });
         for hole in b.drills.holes.iter().filter(|h| h.size > 0) {
             let at = middle(hole);
+            let mut hole = hole.clone();
+            if let Some((wide, along)) = hole.way.as_ref().filter(|w| straight(w).is_none()).and_then(|w| around(w, hole.size)) {
+                hole.way = (along.start != along.end()).then_some(along);
+                hole.size = wide;
+                hole.at = at;
+            }
             let ring = |l: usize| {
                 grids[l].at(at).iter().any(|(_, i)| match &layers[l][*i].what {
                     What::Flash(_, s) => s.shape.width() > hole.size + 20_000,
@@ -261,8 +267,43 @@ fn bores<'a>(set: &'a Set, layers: &[Vec<Object>], grids: &[Grid<usize>]) -> Vec
     out
 }
 
+/// A tool that goes around the inside of a slot. Gives the slot's width and the way along it.
+fn around(way: &Path, size: Nm) -> Option<(Nm, Path)> {
+    if way.steps.iter().all(|s| s.arc.is_none()) {
+        // To and fro on one line.
+        let all: Vec<Vec2> = std::iter::once(way.start).chain(way.steps.iter().map(|s| s.to)).map(Pt::vec).collect();
+        let far = |from: Vec2| all.iter().copied().max_by(|a, b| (*a - from).length().total_cmp(&(*b - from).length())).unwrap_or(from);
+        let a = far(all[0]);
+        let b = far(a);
+        let long = (b - a).length().max(1.0);
+        if all.iter().all(|p| ((*p - a).cross(b - a) / long).abs() < 5_000.0) {
+            return Some((size, Path { start: a.round(), steps: vec![Step { to: b.round(), arc: None }] }));
+        }
+    }
+    if way.start.distance(way.end()) > 10_000.0 {
+        return None;
+    }
+    let mut closed = way.clone();
+    if closed.end() != closed.start {
+        closed.steps.push(Step { to: closed.start, arc: None });
+    }
+    let mut area = What::Area(closed).area();
+    area.append(What::Line(size, way.clone()).area());
+    area.simplify();
+    let b = area.bounds();
+    let (w, h) = (b.max.x - b.min.x, b.max.y - b.min.y);
+    let wide = w.min(h);
+    let middle = nets::between(b.min, b.max);
+    let half = pt((w - wide) / 2, (h - wide) / 2);
+    let along = Path { start: middle - half, steps: vec![Step { to: middle + half, arc: None }] };
+    let mut other = What::Line(wide, along.clone()).area();
+    let whole = other.area();
+    other.xor(&area);
+    (area.polygons.len() == 1 && other.area() < whole * 0.08).then_some((wide, along))
+}
+
 /// Both ends, if the way is one straight line.
-fn straight(way: &crate::model::Path) -> Option<(Pt, Pt)> {
+fn straight(way: &Path) -> Option<(Pt, Pt)> {
     let mut all = way.pieces();
     match (all.next(), all.next()) {
         (Some((a, None, b)), None) => Some((a, b)),
@@ -311,6 +352,7 @@ fn function(o: &Object) -> &str {
 fn drilled(
     b: &Bored,
     net: Net,
+    alone: &[Vec<bool>],
     set: &Set,
     layers: &[Vec<Object>],
     grids: &[Grid<usize>],
@@ -373,6 +415,14 @@ fn drilled(
                 }
             }
             let has_ends = own[0].is_some() && own[own.len() - 1].is_some();
+            let is_whole = own.iter().all(Option::is_some);
+            // Pads that touch nothing would go too if those not needed were left out. A pad as
+            // large as the hole is none.
+            let last_own = own.len() - 1;
+            let is_mixed = !is_whole && own.iter().enumerate().any(|(n, o)| n > 0 && n < last_own && o.is_some_and(|o| alone[b.from + n][o.0]));
+            if is_mixed {
+                sizes.extend(own.iter().enumerate().filter(|o| o.1.is_none()).map(|(n, _)| (stackup[b.from + n], b.hole.size)));
+            }
             board.vias.push(Via {
                 position: b.at,
                 hole: b.hole.size,
@@ -386,7 +436,7 @@ fn drilled(
                 tented: (None, None),
                 filled: false,
                 capped: false,
-                unconnected: match (own.iter().all(Option::is_some), has_ends) {
+                unconnected: match (is_whole || is_mixed, has_ends) {
                     (true, _) => Unconnected::Keep,
                     (_, true) => Unconnected::KeepEnds,
                     _ => Unconnected::Remove,
@@ -441,28 +491,50 @@ fn drilled(
         has.push((stackup[l], turned(shape, turn, stackup[l])));
     }
     let bare = Copper { shape: if is_slot { PadShape::Oval } else { PadShape::Circle }, size, offset: Pt::default() };
-    let is_whole = has.len() == own.len();
-    let inner_only = own[0].is_some() && own[own.len() - 1].is_some();
-    let copper_layers: LayerSet = if is_whole || inner_only || !b.plated { stackup[b.from..=b.to].iter().copied().collect() } else { has.iter().map(|h| h.0).collect() };
-    let copper = if has.is_empty() {
-        ecad_import::board::Stack::Same(bare)
-    } else {
-        let fill = has[0].1.clone();
-        stack(copper_layers.iter().map(|l| (l, has.iter().find(|h| h.0 == l).map_or_else(|| fill.clone(), |h| h.1.clone()))))
+    // KiCad gives a plated hole copper on every layer, whatever its list of layers says. Where
+    // the files have no pad, it is as large as the hole: only the wall.
+    if b.plated && !has.is_empty() {
+        let bald = stackup.iter().filter(|l| !has.iter().any(|h| h.0 == **l)).map(|l| (*l, bare.clone())).collect::<Vec<_>>();
+        has.extend(bald);
+        has.sort_by_key(|h| h.0.copper_depth());
+    }
+    let mut set_of: LayerSet = has.iter().map(|h| h.0).collect();
+    if has.is_empty() && b.plated {
+        set_of = stackup.iter().copied().collect();
+    }
+    let is_bare = has.is_empty();
+    let copper = match has.len() {
+        0 => ecad_import::board::Stack::Same(bare),
+        n if n == stackup.len() => stack(has.into_iter()),
+        // A list of layers has to be whole.
+        _ => {
+            let fill = has[0].1.clone();
+            let all = stackup.iter().map(|l| (*l, has.iter().find(|h| h.0 == *l).map_or_else(|| fill.clone(), |h| h.1.clone())));
+            stack(all)
+        }
     };
     let tag = of.and_then(|o| o.tag.pad.clone()).or_else(|| point.and_then(|p| p.pad.clone()).map(|(a, b)| (a.into(), b.into())));
     let kind = if b.plated { PadKind::ThroughHole } else { PadKind::Mechanical };
-    let mut set_of = copper_layers;
-    if !b.plated && has.is_empty() {
-        set_of = LayerSet::EMPTY;
+    let mut size_of = copper;
+    let mut margin = None;
+    if is_bare && !b.plated && !is_slot {
+        // The opening around it is all there is to such a pad.
+        let open = mask.iter().map(|m| m.circle(b.at)).collect::<Vec<_>>();
+        if let (Some(a), Some(c)) = (open[0], open[1])
+            && a == c
+            && a > b.hole.size
+        {
+            size_of = ecad_import::board::Stack::Same(Copper { shape: PadShape::Circle, size: pt(a, a), offset: Pt::default() });
+            margin = Some(0);
+        }
     }
     let pad = Pad {
         kind,
         angle: Angle(turn),
         hole: Some(PadHole { size, slot: is_slot }),
         net,
-        copper,
-        unconnected: if is_whole || !inner_only { Unconnected::Keep } else { Unconnected::KeepEnds },
+        copper: size_of,
+        mask_margin: margin,
         pin_name: of.and_then(|o| o.tag.pin.as_deref()).unwrap_or("").to_owned(),
         ..Pad::smd(tag.as_ref().map_or("", |t| &*t.1), at, size, set_of)
     };
@@ -544,6 +616,14 @@ impl Openings {
         Openings { layer, grid: flashes(&objects), used: vec![false; objects.len()], objects, exists: !own.is_empty() }
     }
 
+    /// The size of a round opening at a place.
+    fn circle(&self, at: Pt) -> Option<Nm> {
+        self.grid.at(at).into_iter().find_map(|(_, i)| match &self.objects[i].what {
+            What::Flash(_, s) => if let Shape::Circle(d) = s.shape { Some(d) } else { None },
+            _ => None,
+        })
+    }
+
     /// How much larger the opening around a pad is.
     fn around(&self, at: Pt, copper: &Copper, turn: f64) -> Option<(usize, Nm)> {
         self.grid.at(at).into_iter().find_map(|(p, i)| {
@@ -581,7 +661,9 @@ fn margins(board: &mut Board, pads: &mut Pads, mask: &mut [Openings; 2], paste: 
                 continue;
             }
             let copper = pad.copper_on(outer[side]).unwrap_or(pad.copper.front()).clone();
+            let is_fixed = pad.mask_margin;
             if let Some((i, by)) = mask[side].around(pad.position, &copper, pad.angle.0)
+                && is_fixed.is_none_or(|m| (m - by).abs() < 2)
                 && margin.is_none_or(|m| (m - by).abs() < 2)
             {
                 mask[side].used[i] = true;
@@ -589,7 +671,7 @@ fn margins(board: &mut Board, pads: &mut Pads, mask: &mut [Openings; 2], paste: 
                 pad.layers.insert(mask[side].layer);
             }
         }
-        if let Some(m) = margin {
+        if let Some(m) = margin.filter(|_| pad.mask_margin.is_none()) {
             found.push((n, m));
             *counts.entry(m).or_default() += 1;
         }
@@ -745,7 +827,10 @@ fn conductor(o: &Object, layer: Layer, net: Net, board: &mut Board) -> bool {
 fn draw(what: &What, layer: Layer, net: Net, out: &mut Vec<Drawing>) {
     let own = |d: Drawing| Drawing { net, ..d };
     match what {
+        // A pen without a width leaves nothing on the board, but people can see it.
+        What::Line(width, _) if *width <= 0 && !layer.is_user() => {}
         What::Line(width, path) => {
+            let width = &(*width).max(20_000);
             let mut has_any = false;
             for (a, mid, b) in path.pieces().filter(|(a, mid, b)| a != b || mid.is_some()) {
                 has_any = true;
@@ -771,8 +856,14 @@ fn draw(what: &What, layer: Layer, net: Net, out: &mut Vec<Drawing>) {
         },
         What::Area(path) => {
             let c = edge::open(path.chain());
-            if c.points().len() > 2 || c.arc_count() > 0 {
+            if c.points().len() > 2 {
                 out.push(own(Drawing::filled(Geometry::Polygon(c), layer)));
+            } else if let (Some((a, Some(mid), b)), 1) = (path.pieces().next(), path.steps.len()) {
+                if a == b {
+                    out.push(own(Drawing::filled(geometry(a, Some(mid), b), layer)));
+                }
+            } else if path.steps.len() > 1 && path.ring().len() > 2 {
+                out.push(own(Drawing::filled(Geometry::Polygon(Chain::from_points(path.ring())), layer)));
             }
         }
         What::Shape(set) => out.extend(set.polygons.iter().flat_map(|p| outline::solid(p, layer)).map(own)),

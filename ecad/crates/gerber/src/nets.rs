@@ -97,6 +97,8 @@ pub struct Nets {
     /// For each layer and each object on it.
     pub objects: Vec<Vec<usize>>,
     pub joints: Vec<usize>,
+    /// Objects that touch nothing else on their layer.
+    pub alone: Vec<Vec<bool>>,
     /// How many got a name of ours.
     pub invented: usize,
     /// Names that are on the same copper.
@@ -204,6 +206,9 @@ pub fn find(layers: &[Vec<Object>], joints: &[Joint], known: &[Known]) -> Nets {
         }
     }
     out.touching = touching.into_iter().collect();
+    let mut crowd: HashMap<usize, usize> = HashMap::new();
+    of_object.iter().flatten().flatten().for_each(|at| *crowd.entry(*at).or_default() += 1);
+    out.alone = of_object.iter().map(|l| l.iter().map(|at| at.is_some_and(|at| crowd[&at] == 1)).collect()).collect();
     for (objects, at) in layers.iter().zip(&of_object) {
         let mut own = Vec::with_capacity(objects.len());
         for (o, at) in objects.iter().zip(at) {

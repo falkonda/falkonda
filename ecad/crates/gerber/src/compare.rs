@@ -54,7 +54,10 @@ pub fn of_board(board: &Board, name: &str) -> Set {
     let stamp = Stamp::at(0);
     let job = Job { board, name, stamp: &stamp };
     let mut files: Vec<(String, Vec<u8>)> = Vec::new();
-    let texts = ecad_fab::gerbers(&job, &GerberOptions::to_make()).into_iter().chain(ecad_fab::excellon(&job, &ExcellonOptions::default()));
+    let origin = ecad_fab::origin(board);
+    let options = GerberOptions { origin, ..GerberOptions::to_make() };
+    let drills = ExcellonOptions { origin, ..ExcellonOptions::default() };
+    let texts = ecad_fab::gerbers(&job, &options).into_iter().chain(ecad_fab::excellon(&job, &drills));
     files.extend(texts.map(|f| (f.name, f.text.into_bytes())));
     set::read(name, &files).into_iter().next().unwrap_or_default()
 }
@@ -83,11 +86,20 @@ fn layers(set: &Set) -> Vec<(Layer, PolySet)> {
             None => out.push((layer, vec![i])),
         }
     }
+    // Copper that is drilled away makes no difference.
+    let mut drilled = PolySet::new();
+    holes(set).into_iter().for_each(|h| drilled.append(hole_area(h)));
+    drilled.simplify();
+    // Holes of old files miss the middle of their pads a little.
+    drilled.inflate(set::NEAR as Nm, Corners::RoundAll, 1_000);
     let picture = |(layer, own): (Layer, Vec<usize>)| {
         let mut all = PolySet::new();
         own.iter().for_each(|i| all.append(set.sheets[*i].plot.picture()));
         if own.len() > 1 {
             all.simplify();
+        }
+        if layer.is_copper() && !drilled.is_empty() {
+            all.subtract(&drilled);
         }
         (layer, all)
     };

@@ -19,6 +19,54 @@ fn files(folder: &Path, prefix: &str, out: &mut Vec<(String, Vec<u8>)>) {
     }
 }
 
+/// What our board and the files have where the first few differences are.
+fn near(set: &set::Set, board: &ecad_import::Board, d: &compare::Difference) {
+    use ecad_gerber::model::{What, overlap};
+    let kind = |w: &What| match w {
+        What::Flash(at, s) => format!("flash {at:?} {}", format!("{:?}", s.shape).chars().take(60).collect::<String>()),
+        What::Line(w, p) => format!("line {w} {} steps", p.steps.len()),
+        What::Area(p) => format!("area {} steps", p.steps.len()),
+        What::Shape(s) => format!("shape of {}", s.polygons.len()),
+    };
+    let Some(layer) = d.layer else { return };
+    for p in d.only.iter().flat_map(|o| o.polygons.iter().take(2)) {
+        let r = ecad_geom::Rect::of(p.outline.iter().copied());
+        println!("      {:?} {} points", r, p.outline.len());
+        let sheets = set.sheets.iter().filter(|s| {
+            use ecad_gerber::names::{Level, Role};
+            match s.role {
+                Some(Role::Copper(Level::Front)) => layer.name() == "F.Cu",
+                Some(Role::Copper(Level::Back)) => layer.name() == "B.Cu",
+                Some(Role::Copper(_)) => layer.name().starts_with("In"),
+                Some(Role::Silk(b)) => layer.name() == if b { "B.SilkS" } else { "F.SilkS" },
+                Some(Role::Mask(b)) => layer.name() == if b { "B.Mask" } else { "F.Mask" },
+                _ => false,
+            }
+        });
+        for s in sheets.take(3) {
+            for o in s.plot.objects.iter().filter(|o| overlap(&o.what.bounds(), &r)).filter(|o| !matches!(o.what, What::Line(..))).take(8) {
+                println!("        {} {} {}", s.file, if o.dark { "dark" } else { "clear" }, kind(&o.what));
+            }
+        }
+        let by = board.origin.unwrap_or_default();
+        let r = ecad_geom::Rect { min: r.min + by, max: r.max + by };
+        for z in board.zones.iter().filter(|z| z.layers.contains(layer)) {
+            let all: Vec<_> = z.fills.iter().filter(|f| overlap(&ecad_geom::Rect::of(f.1.iter().copied()), &r)).map(|f| f.1.len()).collect();
+            if !all.is_empty() {
+                println!("        ours: zone with fills of {all:?} points");
+            }
+        }
+        for g in board.drawings.iter().filter(|g| g.layers.contains(layer) && overlap(&ecad_import::geometry_bounds(&g.geometry), &r)).take(4) {
+            println!("        ours: drawing {} {}", g.width, format!("{:?}", g.geometry).chars().take(1500).collect::<String>());
+        }
+        for f in &board.footprints {
+            for p in f.pads.iter().filter(|p| r.grown(500_000).contains(f.global(p.position))) {
+                println!("        ours: pad {:?} {:?} {:?} {:?} {:?}", f.global(p.position) - by, p.kind, p.hole, p.layers.iter().map(|l| l.name()).collect::<Vec<_>>(), format!("{:?}", p.copper).chars().take(1500).collect::<String>());
+            }
+        }
+    }
+}
+
 fn main() {
     let mut args = std::env::args().skip(1);
     let to = args.next().expect("a folder for the boards");
@@ -53,11 +101,21 @@ fn main() {
                 print!("{}", import.report);
             }
             let ours = compare::of_board(&board, "again");
+            let mut corners = 0;
             for d in compare::compare(&set, &ours, compare::FINE) {
                 if !d.is_none() {
                     let area = |i: usize| d.only[i].area() / 1e12;
+                    let largest = d.only.iter().flat_map(|o| &o.polygons).map(|p| p.area()).fold(0.0, f64::max) / 1e12;
+                    // Corners of openings are round here.
+                    if !is_loud && d.name.contains("Mask") && largest < 0.05 && d.missing == [false; 2] {
+                        corners += 1;
+                        continue;
+                    }
                     let place = d.places().first().map(|r| r.min);
                     println!("   {} {:?} only first {} ({:.4} mm²), only ours {} ({:.4} mm²) {place:?}", d.name, d.missing, d.only[0].polygons.len(), area(0), d.only[1].polygons.len(), area(1));
+                    if is_loud {
+                        near(&set, b, &d);
+                    }
                 }
             }
         }
