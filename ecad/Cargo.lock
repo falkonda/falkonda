@@ -1214,6 +1214,7 @@ dependencies = [
  "ecad-board",
  "ecad-edit",
  "ecad-geom",
+ "ecad-guide",
  "ecad-helper",
  "ecad-library",
  "ecad-neat",

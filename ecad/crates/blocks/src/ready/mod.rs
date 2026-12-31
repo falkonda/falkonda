@@ -17,6 +17,8 @@ use crate::put::Put;
 use crate::{Refusal, file_name, put};
 use draw::Drawing;
 use ecad_geom::Pt;
+use ecad_edit::EditError;
+use ecad_helper::ports::join_supplies;
 use ecad_schematic::{Design, Item, Nets, PinKind};
 use std::path::Path;
 
@@ -88,8 +90,9 @@ fn has_source(design: &Design, name: &str) -> bool {
     nets.all.iter().any(|n| n.name == name && n.items.iter().any(|(_, i)| is_source(i)))
 }
 
-/// Puts a ready block on a sheet, as a box with a page of its own, in one step to undo. Its pins
-/// are not connected yet; only ground is, by its sign. Gives the notes with the references.
+/// Puts a ready block on a sheet, as a box with a page of its own, in one step to undo. Ground is
+/// connected by its sign. What it makes gets the symbol of its voltage, and feeds what can run from it; other pins
+/// are open. Gives the notes with the references.
 pub fn add(
     design: &mut Design,
     sheet: usize,
@@ -107,7 +110,18 @@ pub fn add(
     let flag = !has_source(design, "GND");
     let (page, order) = ready.drawing.page(&design.pages[parent].1, &path, flag)?;
     let new = vec![(path.clone(), page)];
-    let put = put::add(design, sheet, &path, new, &ready.title, near)?;
+    let mut why = None;
+    let done = design.as_one("Add a block", |design| {
+        let refused = |e| {
+            why = Some(e);
+            EditError::Stopped
+        };
+        let mut put = put::add(design, sheet, &path, new, &ready.title, near).map_err(refused)?;
+        // Without room for the symbols, its pins stay open.
+        put.runs = join_supplies(design, sheet).unwrap_or_default();
+        Ok(put)
+    });
+    let put = done.map_err(|e| why.unwrap_or(Refusal::Edit(e)))?;
     // Signs come after or between the parts, and have no note.
     let place =
         |item: usize| ready.drawing.items[..item].iter().filter(|i| !i.role.is_empty()).count();

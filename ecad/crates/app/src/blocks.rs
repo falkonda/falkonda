@@ -487,7 +487,9 @@ impl App {
 
 fn placed(name: &str, put: Put) -> (Vec<usize>, Option<NodeId>, String) {
     let parts = count(put.parts.len(), "part");
-    (put.changed, Some(put.symbol), format!("Placed {name} with {parts}. Ctrl Z takes it back"))
+    let runs = ecad_helper::rail::words(&put.runs);
+    let runs = if runs.is_empty() { runs } else { format!("{runs}. ") };
+    (put.changed, Some(put.symbol), format!("Placed {name} with {parts}. {runs}Ctrl Z takes it back"))
 }
 
 impl Deed {

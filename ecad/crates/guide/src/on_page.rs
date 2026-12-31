@@ -4,7 +4,7 @@ use crate::tip::{Basis, Fix, Level, Mark, Tip};
 use ecad_geom::{Pt, Rect, format_mm, pt};
 use ecad_roles::NetKind;
 use ecad_roles::supply::{Source, rails, source};
-use ecad_schematic::{Component, Design, Item, Net, Nets, Node, Part, PinKind, Power, unescape};
+use ecad_schematic::{Component, Design, Item, Net, Nets, Node, Part, PinKind, Power, stacked_numbers, unescape};
 use std::collections::{BTreeMap, HashMap, HashSet};
 
 /// More tips of one kind than this say the same thing over and over.
@@ -37,8 +37,9 @@ impl<'a> Places<'a> {
         let mut pins = HashMap::new();
         for (i, part) in design.parts.iter().enumerate() {
             for p in design.pins(part) {
-                let pad = design.pad(part, &p.pin.number);
-                pins.entry((part.reference.as_str(), pad)).or_insert((i, p.at));
+                for pad in stacked_numbers(&design.pad(part, &p.pin.number)) {
+                    pins.entry((part.reference.as_str(), pad)).or_insert((i, p.at));
+                }
             }
         }
         Places { design, pins }
@@ -210,7 +211,7 @@ fn unfed(net: &Net, nets: &Nets, places: &Places) -> Option<Tip> {
     let is_kind = |n: &Node, stem| is_stem(&n.reference, stem);
     let gives = |n: &Node| {
         let only_helps = is_kind(n, "C") || is_kind(n, "R");
-        n.kind == PinKind::PowerOut || (n.kind != PinKind::PowerIn && !only_helps && !is_twin(n))
+        n.kind == PinKind::PowerOut || (!matches!(n.kind, PinKind::PowerIn | PinKind::Input) && !only_helps && !is_twin(n))
     };
     if places.is_flagged(net) || net.nodes.iter().any(gives) {
         return None;

@@ -12,6 +12,7 @@ pub mod join;
 pub mod feed;
 pub mod memory;
 mod place;
+pub mod ports;
 pub mod rail;
 pub mod room;
 pub mod rules;

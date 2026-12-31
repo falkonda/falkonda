@@ -127,6 +127,7 @@ fn linear(chip: &Linear, ask: Supply) -> Result<Ready, String> {
          a heat sink. Copper at the ground pin helps.",
         chip.thermal
     )];
+    // `ecad_helper::ports` reads both voltages from here, as nothing else on the page says them.
     let summary = format!(
         "{output} V, {} from {}, linear: small and quiet, {:.0}% efficient at the highest input",
         text(current, "A"),
@@ -357,6 +358,7 @@ fn buck(chip: &Buck, ask: Supply, why_not: &str) -> Result<Ready, String> {
             row.volts
         ));
     }
+    // `ecad_helper::ports` reads both voltages from here, as nothing else on the page says them.
     let summary = format!(
         "{output} V ({:.2} to {:.2} V), {} from {}, switching",
         bounds.0,

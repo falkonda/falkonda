@@ -169,7 +169,7 @@ impl Drawer<'_> {
     }
 
     /// Puts a name at each of these pins, or a symbol that they share.
-    fn reach(&mut self, places: &[At], tip: &Tip) -> bool {
+    pub(crate) fn reach(&mut self, places: &[At], tip: &Tip) -> bool {
         if let Tip::Label(..) = tip {
             self.name_pins(places, tip);
             return true;
@@ -233,7 +233,7 @@ impl Drawer<'_> {
     }
 
     /// Puts a symbol on the wires that lead away from a pin, close to it, or on a short wire of its own.
-    fn stand(&mut self, pin: At, tip: &Tip) -> bool {
+    pub(crate) fn stand(&mut self, pin: At, tip: &Tip) -> bool {
         let wires = self.wires(pin);
         if wires.is_empty() {
             return match tip {
@@ -270,11 +270,17 @@ impl Drawer<'_> {
     }
 
     /// Whether something else than chips that take, and their capacitors and resistors, is on a net.
-    fn is_fed(&self, net: usize) -> bool {
+    pub(crate) fn is_fed(&self, net: usize) -> bool {
         let gives = |n: &ecad_schematic::Node| n.kind == PinKind::PowerOut;
         let helps = |s: &crate::view::Support| matches!(s.kind, Kind::Capacitor | Kind::Resistor);
+        // A plug with named pins, or a mark that power comes in here.
+        let is_plug = |(_, item): &(usize, Item)| {
+            let Item::Pin { part, .. } = *item else { return false };
+            let part = &self.design.parts[part as usize];
+            part.value == "PWR_FLAG" || self.design.symbol(part).lib_id.starts_with("Connector")
+        };
         self.view.others[net] > 0
-            || self.nets.all.get(net).is_some_and(|n| n.nodes.iter().any(gives))
+            || self.nets.all.get(net).is_some_and(|n| n.nodes.iter().any(gives) || n.items.iter().any(is_plug))
             || self.view.supports.iter().any(|s| s.nets.contains(&net) && !helps(s))
     }
 

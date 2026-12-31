@@ -21,5 +21,8 @@ ecad-schematic.workspace = true
 ecad-sexpr.workspace = true
 ecad-update.workspace = true
 
+[dev-dependencies]
+ecad-guide.workspace = true
+
 [lints]
 workspace = true

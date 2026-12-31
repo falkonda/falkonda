@@ -141,8 +141,10 @@ impl<'a> Drawer<'a> {
     }
 
     pub(crate) fn pin_of(&self, part: usize, number: &str) -> Option<At> {
-        let chip = self.view.chips.iter().find(|c| c.part == part)?;
-        for &part in &chip.units {
+        // Beside chips, the coil or the plug that a supply comes from.
+        let chip = self.view.chips.iter().find(|c| c.part == part);
+        let one = [part];
+        for &part in chip.map_or(&one[..], |c| &c.units) {
             let p = &self.design.parts[part];
             let turn = self.design.symbol(p).turn;
             if let Some(placed) = self.design.pins(p).find(|q| q.pin.number == number) {
@@ -151,7 +153,7 @@ impl<'a> Drawer<'a> {
                     [(-1, 0), (0, 1), (1, 0), (0, -1)][usize::from(placed.pin.angle / 90 % 4)];
                 let net = self.net_of.get(&(part, placed.index)).copied();
                 let (tip, out) = (placed.at, turn.apply(pt(x, y)));
-                let group = chip.pins.iter().find(|p| p.number == number).and_then(|p| p.net);
+                let group = chip.and_then(|c| c.pins.iter().find(|p| p.number == number)).and_then(|p| p.net);
                 return Some(At { part, index: placed.index, net, group, tip, out });
             }
         }

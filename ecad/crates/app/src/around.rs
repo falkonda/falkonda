@@ -347,8 +347,8 @@ impl App {
             return self.tell("Every supply is fed by something already".to_owned(), false);
         }
         self.draw_with(move |design| {
-            let page = design.sheets[pins[0].0].page;
             let fed = ecad_helper::feed::feed(design, &pins)?;
+            let page = design.sheets[fed.sheet].page;
             let mut said: Vec<String> = Vec::new();
             match (&fed.part, fed.left) {
                 (Some(name), _) => said.push(format!("Drew {name}, where the power comes in")),

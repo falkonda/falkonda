@@ -4,6 +4,7 @@ use crate::Refusal;
 use crate::draw::{Layout, Port};
 use crate::make::{joined, wanted};
 use ecad_edit::{EditError, new_id};
+use ecad_helper::rail::Runs;
 use ecad_geom::{MM, Nm, Pt, Rect, pt};
 use ecad_schematic::{Design, EditAll, Nets, Page, Renumber};
 use ecad_sexpr::NodeId;
@@ -19,6 +20,8 @@ pub struct Put {
     pub changed: Vec<usize>,
     /// The references of its parts.
     pub parts: Vec<String>,
+    /// What runs from a supply that is on the page now.
+    pub runs: Vec<Runs>,
 }
 
 /// The way from one folder to a file in it or beside it, as sheet symbols have it.
@@ -172,5 +175,5 @@ fn carry_out(
     changed.dedup();
     let own = (0..design.parts.len()).filter(|i| is_new(design, *i) && !design.is_virtual(*i));
     let parts = own.map(|i| design.parts[i].reference.clone()).collect();
-    Ok(Put { symbol, changed, parts })
+    Ok(Put { symbol, changed, parts, runs: Vec::new() })
 }
