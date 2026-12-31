@@ -83,6 +83,12 @@ They are in the folder `fabrication` beside your board:
 
 As a command: `ecad fab board.kicad_pcb fabrication`.
 
+More columns for the assembly house (with the version after 0.7.0): tick fields of your parts, such as *Tolerance* or *MPN*,
+below the list of files. They become columns of `…-all-pos.csv`, so nobody takes a 1 % resistor for a 0.1 % one. As a command:
+`ecad fab board.kicad_pcb fabrication --columns MPN,Tolerance`.
+
+Each assembly variant gets a list of positions and of parts of its own, with its name in the name of the file.
+
 ## The drawing
 
 Open `…-drawing.pdf` before you order. It is made by itself from your board:

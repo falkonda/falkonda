@@ -66,7 +66,7 @@ pub fn files(board: &Board, name: &str) -> Vec<Output> {
         about: "Where to touch each net, for the electrical test",
         bytes: test.text.into_bytes(),
     });
-    for b in ecad_fab::assembly(&job, Default::default()) {
+    for b in ecad_fab::assembly(&job, Default::default(), &crate::columns(board)) {
         let both = [(b.places, "Where the machine puts the parts"), (b.parts, "Parts to buy")];
         for (file, about) in both {
             // Without a row under its head it says nothing.

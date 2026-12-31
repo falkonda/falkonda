@@ -26,7 +26,7 @@ use crate::trial::{Attempt, Trial};
 use crate::ui::{Area, Side, id, text};
 use ecad_board::Layer;
 use ecad_edit::values::quoted;
-use ecad_geom::{Pt, format_mm, pt};
+use ecad_geom::{Nm, Pt, format_mm, pt};
 use ecad_schematic::{Edit, EditError, LabelKind, Others, escape_net_name, unescape};
 use ecad_sexpr::NodeId;
 use std::collections::HashMap;
@@ -80,6 +80,8 @@ pub enum Tool {
     KeepOut,
     /// Where vias may end inside the board. It goes to the wishes and not on the board.
     ViaArea,
+    /// A long hole.
+    Slot,
 }
 
 pub(crate) struct Drawing {
@@ -143,6 +145,8 @@ pub(crate) struct Habits {
     pub longer: How,
     /// How they are laid along a drawn line.
     pub along: Along,
+    /// The width of a slot.
+    pub slot: Nm,
     /// The last name that was given.
     name: String,
 }
@@ -150,7 +154,7 @@ pub(crate) struct Habits {
 impl Default for Habits {
     fn default() -> Habits {
         let (ways, longer, along) = (Ways::default(), How::default(), Along::default());
-        Habits { label: LabelKind::Local, layer: None, ways, longer, along, name: String::new() }
+        Habits { label: LabelKind::Local, layer: None, ways, longer, along, slot: 1_000_000, name: String::new() }
     }
 }
 
@@ -405,7 +409,7 @@ impl Words {
         let angle = self.turn as u32 * 90;
         let id =
             |bottom: &str| format!("(effects (font (size 1.27 1.27)) (justify {side}{bottom}))");
-        let name = quoted(&escape_net_name(self.line.text().trim()));
+        let name = quoted(&escape_net_name(&named(self.line.text())));
         let text = match kind {
             _ if self.line.text().trim().is_empty() => String::new(),
             None => {
@@ -422,6 +426,7 @@ impl Words {
         };
         NewItem { text, instead: None, wired: kind.is_some() }
     }
+
 
     /// The names that fit what is typed.
     fn fitting(&self) -> Vec<&String> {
@@ -614,6 +619,9 @@ impl App {
             return Spot::free(pt(near(at.x), near(at.y)));
         }
         let Some(pages) = self.doc.as_ref().and_then(|d| d.pages.as_ref()) else { return free };
+        if !self.prefs.catch.to_things {
+            return free;
+        }
         spots::find(pages, at, reach).unwrap_or(free)
     }
 
@@ -1080,8 +1088,12 @@ impl App {
         let offers: Vec<String> = words.fitting().into_iter().cloned().collect();
         let lines = words.line.text().split('\n').count().min(8) as f32;
         let mut h = lines * LINE + 13.0 + 12.0;
+        let members = (!is_text).then(|| members(words.line.text())).flatten();
         if !is_text {
             h += 30.0;
+        }
+        if members.is_some() {
+            h += 22.0;
         }
         if !offers.is_empty() {
             h += offers.len() as f32 * ROW + 6.0;
@@ -1121,6 +1133,10 @@ impl App {
                     take = Some(this);
                 }
             }
+        }
+        if let Some(members) = &members {
+            let row = rest.cut_top(22.0).inset(10.0, 0.0);
+            self.ui.text(row, Side::Left, members, text(theme::SMALL, theme::QUIET));
         }
         let mut chosen = None;
         if !offers.is_empty() {
@@ -1276,4 +1292,25 @@ mod tests {
         assert_eq!(next_name("RESET"), None);
         assert_eq!(next_name(""), None);
     }
+}
+
+/// The name of a net as it goes into the file. Short names of buses are written out, such as `{D0_P D1_P}` for
+/// `D[0..1]_P`, as KiCad reads them only like that.
+pub(crate) fn named(typed: &str) -> String {
+    let name = typed.trim();
+    ecad_project::spell_out(name).unwrap_or_else(|| name.to_owned())
+}
+
+/// Which nets the name of a bus stands for, in a few words.
+fn members(typed: &str) -> Option<String> {
+    let name = named(typed);
+    let (prefix, all) = match ecad_project::bus::group(&name) {
+        Some((prefix, all)) if prefix.is_empty() => (prefix, all),
+        Some((prefix, all)) => (format!("{prefix}."), all),
+        None => (String::new(), ecad_project::bus::vector(&name)?),
+    };
+    let all: Vec<String> = all.into_iter().flat_map(|m| ecad_project::bus::vector(&m).unwrap_or(vec![m])).collect();
+    let (first, last) = (all.first()?, all.last()?);
+    let between = if all.len() > 2 { " … " } else { " " };
+    Some(format!("{} nets: {prefix}{first}{between}{prefix}{last}", all.len()))
 }

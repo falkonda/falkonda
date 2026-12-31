@@ -27,7 +27,7 @@ impl Numbering {
         let parts = pages.design.real_parts();
         self.renamed = pages.design.numbers(&parts, self.which, &self.rules);
         let key = |r: &Renamed| {
-            let prefix = r.to.trim_end_matches(|c: char| c.is_ascii_digit());
+            let prefix = r.to.trim_end_matches(|c: char| c.is_ascii_digit() || c == '.');
             (prefix.to_owned(), r.to[prefix.len()..].parse::<u32>().unwrap_or(0))
         };
         self.renamed.sort_by_cached_key(key);
@@ -53,7 +53,7 @@ impl App {
     fn numbers(&self) -> Option<Numbering> {
         let doc = self.doc.as_ref()?;
         let pages = doc.pages.as_ref()?;
-        let rules = pages.design.project.numbers.clone();
+        let rules = pages.design.number_rules();
         let mut page = Numbering { which: Renumber::New, rules, renamed: Vec::new() };
         page.look(doc);
         if page.renamed.is_empty() {
@@ -122,8 +122,8 @@ impl App {
         let columns = ((w - 48.0) / COLUMN).floor().max(1.0);
         let tall = (page.renamed.len() as f32 / columns).ceil() * ROW;
         // It keeps its size while one tries what the choices do.
-        let list = (8.0 * ROW).min((window.h - 320.0).max(ROW));
-        let h = 36.0 + 22.0 + 14.0 + 3.0 * 40.0 + 6.0 + 24.0 + list + 18.0 + 34.0;
+        let list = (8.0 * ROW).min((window.h - 360.0).max(ROW));
+        let h = 36.0 + 22.0 + 14.0 + 4.0 * 40.0 + 6.0 + 24.0 + list + 18.0 + 34.0;
         let area = Area::new((window.w - w) / 2.0, ((window.h - h) * 0.4).max(8.0), w, h);
         self.ui.panel(area);
         let mut rest = area.inset(24.0, 18.0);
@@ -157,13 +157,19 @@ impl App {
         page.rules.order = order.unwrap_or(rules.order);
         let choices = [
             ("1, 2, 3".to_owned(), NumberRange::Whole),
-            ("Sheet 2: 201".to_owned(), NumberRange::Hundreds),
-            ("Sheet 2: 2001".to_owned(), NumberRange::Thousands),
+            ("201".to_owned(), NumberRange::Hundreds),
+            ("2001".to_owned(), NumberRange::Thousands),
+            ("2.1".to_owned(), NumberRange::Dotted),
         ];
         let (place, name) = line();
-        self.ui.text(name, Side::Left, "Numbers", body);
+        self.ui.text(name, Side::Left, "First on sheet 2", body);
         let range = self.one_of("range", place, &choices, rules.range);
         page.rules.range = range.unwrap_or(rules.range);
+        let choices = [("R1".to_owned(), 1), ("R01".to_owned(), 2), ("R001".to_owned(), 3), ("R0001".to_owned(), 4)];
+        let (place, name) = line();
+        self.ui.text(name, Side::Left, "Leading zeros", body);
+        let digits = self.one_of("digits", place, &choices, rules.digits.max(1));
+        page.rules.digits = digits.unwrap_or(rules.digits);
         if (page.which != which || page.rules != rules)
             && let Some(doc) = &self.doc
         {

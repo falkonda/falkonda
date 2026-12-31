@@ -30,6 +30,7 @@ const STEP: f32 = 18.0;
 const MOST: usize = 5;
 /// A row of a factory or a file.
 const SMALL_ROW: f32 = 22.0;
+const MOST_FIELDS: usize = 12;
 /// For a button at the end of a row.
 const BUTTON: f32 = 60.0;
 
@@ -48,6 +49,9 @@ struct Order {
     suits: Result<Vec<Suits>, String>,
     /// The one whose limits the board has, or else the first that can make it.
     best: &'static str,
+    /// Fields of the parts, and those that are further columns of the list of positions.
+    fields: Vec<String>,
+    columns: Vec<String>,
 }
 
 /// The page with the files for the board house.
@@ -97,6 +101,8 @@ fn order(board: &Board, name: &str, old: bool) -> Order {
         files,
         suits,
         best,
+        fields: ecad_finish::field_names(board),
+        columns: ecad_finish::columns(board),
     }
 }
 
@@ -325,7 +331,11 @@ impl App {
             14.0 + 2.0 * SMALL_ROW + suits.len() as f32 * SMALL_ROW + points
         };
         let told_height = told.iter().map(|t| t.height).sum::<f32>().max(ROW);
-        let lists = told_height + makers + 14.0 + files.len().max(1) as f32 * SMALL_ROW;
+        // At most as many fields as somebody would look through.
+        let fields: Vec<&String> = order.map_or(Vec::new(), |o| o.fields.iter().take(MOST_FIELDS).collect());
+        let columns = order.map_or(&[][..], |o| &o.columns);
+        let more = if fields.is_empty() { 0.0 } else { 14.0 + SMALL_ROW + fields.len().div_ceil(2) as f32 * ROW };
+        let lists = told_height + makers + 14.0 + files.len().max(1) as f32 * SMALL_ROW + more;
         let pressing = order.and_then(|o| o.pressing.as_deref()).unwrap_or("");
         let small = text(theme::SMALL, theme::QUIET);
         let pressing = self.ui.wrapped(pressing, w - 48.0, MOST, small);
@@ -351,7 +361,7 @@ impl App {
         rest.cut_top(14.0);
 
         let (mut show, mut fill) = (None, false);
-        let mut press = None;
+        let (mut press, mut column) = (None, None);
         let light = self.ui.light;
         self.ui.scrolled("making", rest.cut_top(shown), |ui, inside| {
             let mut rest = Area { h: lists, ..inside };
@@ -423,6 +433,19 @@ impl App {
                 ui.text(row.cut_right(room), Side::Right, f.about, small);
                 ui.text(row, Side::Left, &f.name, body);
             }
+            if !fields.is_empty() {
+                rest.cut_top(14.0);
+                ui.text(rest.cut_top(SMALL_ROW), Side::Left, "Also as columns in the list of positions", quiet.semibold());
+            }
+            for pair in fields.chunks(2) {
+                let mut row = rest.cut_top(ROW);
+                for name in pair {
+                    let place = row.cut_left(rest.w / 2.0);
+                    if ui.check(&format!("column {name}"), place, name, columns.contains(name)) {
+                        column = Some((*name).clone());
+                    }
+                }
+            }
             lists
         });
         if let Some(now) = press {
@@ -473,6 +496,16 @@ impl App {
             if go && ready {
                 self.write_files(&mut making);
             }
+        }
+        if let (Some(name), Some(o), Some(doc)) = (column, &mut making.order, &self.doc) {
+            match o.columns.iter().position(|c| *c == name) {
+                Some(i) => _ = o.columns.remove(i),
+                None => o.columns.push(name),
+            }
+            if let Err(e) = ecad_finish::set_columns(&doc.path, &o.columns) {
+                self.tell(format!("The project file could not be written: {e}"), true);
+            }
+            (making.looking, making.written) = (self.look_at_order(), false);
         }
         if let Some(nodes) = show {
             let targets = self.doc.as_ref().map(|d| d.targets_of(&nodes));

@@ -43,6 +43,10 @@ struct ViewUniform {
     thinnest: f32,
     /// 1 for words, which get fainter where they are too small to be read.
     fades: f32,
+    /// Where right leads on screen.
+    right: [f32; 2],
+    /// Uniforms are as long as a multiple of 16 bytes.
+    pad: [f32; 2],
 }
 
 /// Same layout as [`ecad_scene::Bar`].
@@ -498,6 +502,8 @@ impl Renderer {
             size: [size.0 as f32, size.1 as f32],
             thinnest: view.thinnest,
             fades: 0.0,
+            right: crate::turned([1.0, 0.0], view.turns).map(|v| v as f32),
+            pad: [0.0; 2],
         };
         self.queue.write_buffer(&self.view, 0, bytemuck::bytes_of(&uniform));
         let words = ViewUniform { fades: 1.0, ..uniform };
