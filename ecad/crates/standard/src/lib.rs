@@ -5,8 +5,10 @@
 //! the sources that each module names, and nothing is copied from KiCad's files.
 
 mod bga;
+mod bite;
 mod can;
 mod chip;
+mod choke;
 mod diode;
 mod dip;
 mod draw;
@@ -15,6 +17,7 @@ mod header;
 mod hole;
 mod idc;
 mod jst;
+mod jumper;
 mod lead;
 mod led;
 mod metal;
@@ -118,6 +121,11 @@ pub fn libraries() -> Vec<Library> {
             footprints: tie::all(),
         },
         Library {
+            name: "Panelization",
+            description: "Holes along which boards break out of a panel",
+            footprints: bite::all(),
+        },
+        Library {
             name: "Package_BGA",
             description: "Chips with balls of solder below them",
             footprints: bga::all(),
@@ -134,6 +142,16 @@ pub fn libraries() -> Vec<Library> {
         },
         Library { name: "Diode_THT", description: "Diodes with wires", footprints: wire::diodes() },
         Library { name: "Crystal", description: "Crystals", footprints: wire::crystals() },
+        Library {
+            name: "Jumper",
+            description: "Places that a drop of solder joins",
+            footprints: jumper::all(),
+        },
+        Library {
+            name: "Inductor_THT",
+            description: "Inductors with wires",
+            footprints: [wire::inductors(), choke::all()].concat(),
+        },
         Library {
             name: "Resistor_THT",
             description: "Resistors with wires",
