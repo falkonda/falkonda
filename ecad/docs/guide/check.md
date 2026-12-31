@@ -10,6 +10,17 @@ ecad repair board.kicad_pcb --try  # tell what could be repaired
 ecad repair board.kicad_pcb        # do it
 ```
 
+## Will it solder?
+
+In the oven, the solder at one end of a tiny part can melt first and pull the part upright. The list of mistakes names
+such parts, says why, and offers a repair: thin bridges to the copper area, another track width at the pad, or equal
+paste. If all is well, a line at its end says how fast the oven may warm up. This is an estimate, not a promise.
+
+```sh
+ecad solder board.kicad_pcb            # which parts, and why
+ecad solder board.kicad_pcb --fix all  # change what can be changed
+```
+
 ## Fast signals and radio noise
 
 *Check → Signals and radio noise* (`Shift F7`) says whether clocks ring, whether fast data arrives, and how loud the

@@ -155,6 +155,7 @@ fn large_parts_stay_down_as_they_did_in_a_trial() {
     let look = Look::of(&board(&part, &area("GND", RIGHT)), &Oven::default(), &Memory::default());
     assert_eq!((look.parts.len(), look.parts[0].small.size), (1, Size::I0805));
     assert!(look.faults.is_empty(), "{:?}", look.faults);
+    assert!(look.all_well().is_some_and(|w| w.starts_with("The 1 small part should stay where it is")));
 }
 
 #[test]

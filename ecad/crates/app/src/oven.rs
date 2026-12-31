@@ -13,15 +13,16 @@ static KNOWN: LazyLock<Memory> = LazyLock::new(Memory::default);
 
 const HOW_SURE: &str = "Worked out for an oven with hot air. Ovens differ, so it can be off by half.";
 
-/// What was found, and what has to be ordered with the board.
-pub(crate) fn look(board: &Board) -> (Vec<Finding>, Option<String>) {
+/// What was found, and what a person should know besides: that all is well, or what to order with the board.
+pub(crate) fn look(board: &Board) -> (Vec<Finding>, Vec<String>) {
     // Without its copper areas a pad looks as if it hung on nothing.
     let mut areas = board.zones.iter().filter(|z| z.keepout.is_none()).peekable();
     if areas.peek().is_some() && areas.all(|z| z.fills.is_empty()) {
-        return (Vec::new(), None);
+        return (Vec::new(), Vec::new());
     }
     let look = Look::of(board, &Oven::default(), &KNOWN);
-    (look.faults.iter().map(|f| finding(board, f)).collect(), look.order(board))
+    let says = look.all_well().into_iter().chain(look.order(board)).collect();
+    (look.faults.iter().map(|f| finding(board, f)).collect(), says)
 }
 
 fn finding(board: &Board, fault: &Fault) -> Finding {

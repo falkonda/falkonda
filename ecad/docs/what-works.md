@@ -7,7 +7,7 @@
 | **Placing** | All parts at once, with a reason for each; any board shape, also from a DXF of the case; several finished boards to choose from: smallest, cheapest, coolest; free pins of the processor chosen so that tracks get short, with a file for the program |
 | **Routing** | Whole boards by themselves; by hand with push and shove, pairs, buses, length tuning, and all pads of a chip led out at once; parts lined up or spread evenly with their tracks; widths, gaps, vias and net classes with the limits of four factories |
 | **Fast signals** | Layer stack chosen with its reason; widths for each impedance; eye diagrams; a network analyzer for antennas; an estimate of radio noise against FCC and CE limits (never a pass) |
-| **Checks** | KiCad's design rules and more, repairs with a preview, gaps for mains voltage |
+| **Checks** | KiCad's design rules and more, repairs with a preview, gaps for mains voltage, small parts that would stand up in the oven |
 | **Simulation** | Whole boards without setup: supplies, heat, start-up, buttons, lamps, displays, sensors, motors and sound; programs for ATmega328P, STM32F103, RP2040 and ESP32-C6, with MicroPython on the last two and Wi-Fi on the ESP32-C6; SPICE |
 | **First switch-on** | Where to measure on the real board, step by step, what it should be, and which part is probably broken if it is not |
 | **3D** | Real bodies with colours, in any colour of solder mask |

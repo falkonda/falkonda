@@ -300,7 +300,7 @@ const WORDS: &[(Command, &[Origin], &[&str])] = &[
     (Command::Names, &[], &["Silkscreen", "Printed names", "Reference designators", "Hide names of parts", "Labels"]),
     (Command::Names, &[KiCad], &["Edit Text and Graphics Properties"]),
     (Command::Names, &[EasyEda], &["Hide Designator"]),
-    (Command::Check, &[], &["Electrical rules", "ERC", "Errors", "Problems"]),
+    (Command::Check, &[], &["Electrical rules", "ERC", "Errors", "Problems", "Will it solder", "Tombstoning"]),
     (Command::Check, &[KiCad], &["Electrical Rules Checker"]),
     (Command::Check, &[Altium], &["Validate Project", "Compile"]),
     (Command::Check, &[OrCad], &["Design Rules Check"]),

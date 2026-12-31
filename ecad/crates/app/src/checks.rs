@@ -176,8 +176,8 @@ struct List {
     whole: Vec<Kind>,
     /// Something is wrong with the rules themselves.
     trouble: Option<String>,
-    /// What has to be told to the factory, so that no mistake comes of it.
-    order: Option<String>,
+    /// How the small parts do in the oven, and what to tell the factory for them.
+    oven: Vec<String>,
     /// The state that was looked at last.
     seen: Seen,
     running: Option<Receiver<Looked>>,
@@ -237,7 +237,7 @@ struct Looked {
     fine: Vec<Finding>,
     hidden: Vec<Kind>,
     trouble: Option<String>,
-    order: Option<String>,
+    oven: Vec<String>,
     wanted: Option<Wanted>,
 }
 
@@ -381,7 +381,7 @@ impl Looked {
 
     fn at_board(board: &Board, wanted: Option<Wanted>) -> Looked {
         let components = wanted.as_ref().map(|w| w.1.as_slice());
-        let ((warm, order), checked) =
+        let ((warm, oven), checked) =
             rayon::join(|| oven::look(board), || ecad_drc::check_against(board.clone(), components, false));
         let is_blank = is_blank(board);
         // What is still to be connected is work, not a mistake, and has lines and a count.
@@ -407,7 +407,7 @@ impl Looked {
         let trouble = trouble.or((more > 0).then_some(too_many));
         let hidden = checked.hidden.into_iter().map(Kind::Board);
         let hidden = hidden.chain(decided.hidden(InOven::ALL.map(Kind::Solder))).collect();
-        Looked { found, fine, hidden, trouble, order, wanted }.sorted()
+        Looked { found, fine, hidden, trouble, oven, wanted }.sorted()
     }
 }
 
@@ -738,7 +738,7 @@ impl App {
             Some(Ok(new)) => {
                 (list.running, list.found, list.shown) = (None, Some(new.found), None);
                 (list.fine, list.hidden, list.trouble) = (new.fine, new.hidden, new.trouble);
-                list.order = new.order;
+                list.oven = new.oven;
                 checks.wanted = new.wanted.or(checks.wanted.take());
                 self.guide.is_checked = true;
             }
@@ -1193,7 +1193,7 @@ impl App {
                     }
                     let own = state.as_ref().filter(|_| is_shown);
                     let repair = match own {
-                        Some(State::Ready(words)) => ui.wrapped(words, wide, 4, light),
+                        Some(State::Ready(words)) => ui.wrapped(words, wide, 8, light),
                         Some(State::Working) => vec!["Looking for a repair…".to_owned()],
                         Some(State::No(why)) => ui.wrapped(why, wide, 4, small),
                         None => Vec::new(),
@@ -1319,8 +1319,8 @@ impl App {
             }
 
             y += GAP;
-            if let Some(order) = &list.order {
-                says(ui, &mut y, order, theme::QUIET);
+            for words in &list.oven {
+                says(ui, &mut y, words, theme::QUIET);
             }
             let left_out = list.fine.len() + list.hidden.len();
             if left_out > 0

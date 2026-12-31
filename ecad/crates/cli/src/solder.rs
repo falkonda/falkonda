@@ -92,13 +92,8 @@ fn summary(look: &Look, oven: &Oven) -> String {
         return "No chips from 01005 to 0805 are soldered in the oven on this board, and larger ones stay down.".to_owned();
     };
     let count = look.parts.len();
-    if look.faults.is_empty() {
-        return format!(
-            "{count} small parts, and all should stay where they are if the oven warms the board by {} °C a second. \
-             They would up to {}.",
-            oven.ramp,
-            fast(fastest)
-        );
+    if let Some(words) = look.all_well() {
+        return words;
     }
     let n = look.faults.len();
     let safe = if look.parts[0].is_over(oven) {

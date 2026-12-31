@@ -154,6 +154,16 @@ impl Look {
         Look { parts, faults, holes }
     }
 
+    /// That no part should stand up, if so, and how fast the oven may warm up for that.
+    pub fn all_well(&self) -> Option<String> {
+        let fastest = self.fastest().filter(|_| self.faults.is_empty())?;
+        let count = self.parts.len();
+        let who = if count == 1 { "The 1 small part should stay where it is" } else { "should stay where they are" };
+        let who = if count == 1 { who.to_owned() } else { format!("All {count} small parts {who}") };
+        let fast = if fastest >= 10.0 { "even 10".to_owned() } else { format!("{:.1}", (fastest * 10.0).floor() / 10.0) };
+        Some(format!("{who} in the oven, if it warms the board by up to {fast} °C a second. Factories use 1 to 3."))
+    }
+
     /// What to order for the parts with a hole in only one of their pads, if there are any.
     pub fn order(&self, board: &Board) -> Option<String> {
         let name = |f: &Fault| board.footprints[f.small.part as usize].reference().to_owned();

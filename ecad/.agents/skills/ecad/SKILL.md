@@ -154,6 +154,7 @@ ecad advice X.kicad_pcb        # signals, power, noise
 ecad why X.kicad_pcb U1        # why a part, net or track is as it is
 ```
 
+Small parts that would stand up in the oven: `ecad solder X.kicad_pcb`, and `--fix all` changes the copper around them.
 `ecad repair X.kicad_pcb` mends what tracks and vias can mend. Before `route`, `drc` lists all connections as missing; that is normal. Connections still open: `route` again with
 more room (a larger `shape`, or more layers). Fast signals (USB, Ethernet, memory): `ecad signals X.kicad_pcb`
 and `ecad eye X.kicad_pcb`; clocks and other logic that ring: `ecad edge X.kicad_pcb`. Antennas: `ecad vna X.kicad_pcb`.
