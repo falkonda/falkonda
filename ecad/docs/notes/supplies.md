@@ -55,7 +55,10 @@ real chip is stable; that rests on staying near the coil and capacitors of its s
 the divider at its pin and away from the coil, then the rest, in 24 orders at once on a grid of 0.5 mm, then 0.1 mm. The 8 best are drawn
 with copper areas, tracks and ground vias; the best of them stays. 0.1 to 3 s.
 - Both ends of the closest capacitor lie 1.8 to 3.6 mm from the pins of the chip (middle to middle).
-- KiCad 11: DRC
+- Ten whole boards made by `ecad make` from one supply each, about 10 s a board: KiCad 11 finds no fault and nothing open, only words
+  over a hole in the mask on three.
+- Loose ends of a layout are looked for with the copper that is filled, not with what is drawn, and a via that joins areas of two
+  layers is no loose end (`ecad_repeat::loose_ends`). Before that its ground vias were lost.
 
 **Traps**
 - Its copper areas are named `power supply` (`AREA`). `ecad-finish` counts only others when it asks if a board has its ground already.

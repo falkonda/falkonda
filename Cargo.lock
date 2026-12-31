@@ -1569,18 +1569,26 @@ name = "ecad-blocks"
 version = "0.2.0"
 dependencies = [
  "dunce",
+ "ecad-autoroute",
  "ecad-board",
+ "ecad-compute",
+ "ecad-connect",
  "ecad-edit",
+ "ecad-fill",
  "ecad-geom",
  "ecad-helper",
  "ecad-library",
  "ecad-neat",
+ "ecad-poly",
  "ecad-project",
  "ecad-repeat",
+ "ecad-rules",
  "ecad-scene",
  "ecad-schematic",
  "ecad-sexpr",
+ "ecad-shape",
  "ecad-update",
+ "rayon",
 ]
 
 [[package]]
