@@ -97,7 +97,11 @@ fn show(names: &Names, d: &Drain, is_all: bool) {
         println!("Below {} V the first supply gets too low, with about {} % still in the battery. That part isn't counted.", three(below), three(100.0 * left));
     }
     if let Some((charge, seconds)) = d.start.filter(|s| s.1 > 0.0) {
-        println!("Until it slept for the first time it took {} s and {} mAh.", three(seconds), three(charge / 3.6));
+        let charge = match charge / 3.6 {
+            few if few < 0.1 => format!("{} µAh", three(1e3 * few)),
+            mah => format!("{} mAh", three(mah)),
+        };
+        println!("Until it slept for the first time it took {} s and {charge}.", three(seconds));
     }
     if d.stages.len() > 1 || !matches!(d.rhythm, Rhythm::Plain) {
         println!("\nThe whole board, by what its processor is at");

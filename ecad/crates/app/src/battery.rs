@@ -11,7 +11,7 @@ use crate::power::{head, row};
 use crate::theme::{self, Color};
 use crate::ui::{Area, Side, Ui, id, text};
 use crate::unread::unwritten;
-use ecad_bench::{BATTERY, Battery, Drain, Drained, Drains, Settings, amps, three};
+use ecad_bench::{BATTERY, Battery, Drain, Drained, Drains, Settings, Taker, amps, three};
 use ecad_board::Board;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
@@ -356,6 +356,9 @@ impl Page {
             says(ui, inner, &mut y, &d.sums_up(), theme::TEXT);
             self.battery(ui, inner, &mut y, doc, d, &mut pressed);
             self.program(ui, inner, &mut y, told.ran.first().map(|r| r.1.clone()), &mut pressed);
+            if told.ran.is_empty() && d.eaters.iter().any(|e| e.sort == Taker::Processor) {
+                says(ui, inner, &mut y, "Without its program the processor counts as if it always worked. With it the battery may last many times as long.", theme::WARNING);
+            }
             for (name, what) in &told.others {
                 let (inside, clicked) = row(ui, at, &mut y, theme::ROW, ("battery from", name.as_str()));
                 ui.text(inside, Side::Left, &format!("Run it from {name} instead, {what}"), text(theme::SMALL, theme::QUIET));
@@ -390,7 +393,7 @@ impl Page {
             for (part, source) in &d.open {
                 says(ui, inner, &mut y, &format!("The figure of {} was written down from memory ({source}). Look into its data sheet.", d.called(&[*part])), theme::QUIET);
             }
-            says(ui, inner, &mut y, "On boards that others measured this was off by up to a quarter, to both sides. A real battery also loses with age and in the cold.", theme::QUIET);
+            says(ui, inner, &mut y, "On boards that others measured this was off by about a quarter at most, to both sides. A real battery also loses with age and in the cold.", theme::QUIET);
             y - at.y
         });
         self.told = self.told.take().or(told);

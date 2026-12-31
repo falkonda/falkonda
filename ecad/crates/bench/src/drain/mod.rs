@@ -316,6 +316,13 @@ impl Bench<'_> {
             let (one, count) = crate::input::cells_of(&view.about(part), volts);
             let ah = crate::ages::capacity(&view, part);
             let mut out = Battery { part: Some(part), pad, net, volts: one * f64::from(count), count, cells: Cells::of(one), ah };
+            // A value that tells volts, as 5V 2000mAh does.
+            let value = view.footprint(part).value().to_owned();
+            let has_volts = value.split_whitespace().any(|w| w.trim_end_matches(['V', 'v']).parse::<f64>().is_ok() && w.ends_with(['V', 'v']));
+            let mut said = out.clone();
+            if has_volts && said.told(&value).is_ok() {
+                out = said;
+            }
             // Somebody has said it, and it stays with the design.
             if let Some(said) = view.footprint(part).field(FIELD) {
                 let _ = out.told(said);

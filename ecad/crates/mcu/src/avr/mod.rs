@@ -378,7 +378,12 @@ impl Avr {
             let swings = if self.sleep_kind() >= 6 { 0.2e-3 } else { 0.0 };
             return Need::flat(rest + swings + if is_guarded { GUARD } else { 0.0 }, Phase::Sleeps);
         }
-        Need::awake(rest + GUARD + WORKS * hz, rest + GUARD + WAITS * hz)
+        // Boards that were measured take more at 16 MHz than the sheet has for its square wave from outside: 15 to
+        // 16 mA at 5 V (Nick Gammon) and 14 mA (SparkFun), also while they wait, but 3.7 mA at 8 MHz and 3.3 V as the
+        // sheet. The first of them sets this, the others agree with it.
+        const FAST: f64 = 0.55e-9;
+        let more = rest + GUARD + FAST * (hz - 8e6).max(0.0);
+        Need::awake(more + WORKS * hz, more + WAITS * hz)
     }
 
     fn weigh(&mut self) -> bool {
