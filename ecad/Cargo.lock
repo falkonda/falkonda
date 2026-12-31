@@ -2645,6 +2645,7 @@ dependencies = [
  "ecad-channel",
  "ecad-copper",
  "ecad-geom",
+ "ecad-ibis",
  "ecad-intent",
  "ecad-library",
  "ecad-project",
