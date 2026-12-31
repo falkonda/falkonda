@@ -20,11 +20,13 @@ pub enum Way {
     Across,
     /// The same from top to bottom.
     Down,
+    /// Each to the nearest point of the grid.
+    Grid,
 }
 
 impl Way {
-    pub const ALL: [Way; 8] =
-        [Way::Left, Way::Middle, Way::Right, Way::Top, Way::Centre, Way::Bottom, Way::Across, Way::Down];
+    pub const ALL: [Way; 9] =
+        [Way::Left, Way::Middle, Way::Right, Way::Top, Way::Centre, Way::Bottom, Way::Across, Way::Down, Way::Grid];
 
     /// The word for it in a command.
     pub fn word(self) -> &'static str {
@@ -37,6 +39,7 @@ impl Way {
             Way::Bottom => "bottom",
             Way::Across => "across",
             Way::Down => "down",
+            Way::Grid => "grid",
         }
     }
 
@@ -48,9 +51,22 @@ impl Way {
         matches!(self, Way::Across | Way::Down)
     }
 
+    /// What the change is called.
+    pub fn label(self) -> &'static str {
+        match self {
+            Way::Across | Way::Down => "Spread evenly",
+            Way::Grid => "Put on the grid",
+            _ => "Line up",
+        }
+    }
+
     /// How many things it takes to do something.
     pub fn least(self) -> usize {
-        if self.is_spread() { 3 } else { 2 }
+        match self {
+            Way::Across | Way::Down => 3,
+            Way::Grid => 1,
+            _ => 2,
+        }
     }
 
     /// Whether things move to the left and right.
@@ -70,6 +86,8 @@ pub struct Thing {
     pub sides: [bool; 2],
     /// Stays where it is, and the others go by it.
     pub is_fixed: bool,
+    /// The point of it that goes onto a grid: that of a part in its file.
+    pub anchor: Pt,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -143,6 +161,13 @@ pub fn offsets(things: &[Thing], way: Way, grid: Nm) -> Result<Vec<Pt>, Refusal>
     let sideways = way.is_sideways();
     let grid = i64::from(grid.max(1));
     let snap = |v: i64| (v as f64 / grid as f64).round() as i64 * grid;
+    if way == Way::Grid {
+        let to = |t: &Thing| {
+            let by = |v: Nm| (snap(i64::from(v)) - i64::from(v)) as Nm;
+            if t.is_fixed { pt(0, 0) } else { pt(by(t.anchor.x), by(t.anchor.y)) }
+        };
+        return Ok(things.iter().map(to).collect());
+    }
     let mut along = vec![0i64; things.len()];
     let mut other = vec![0i64; things.len()];
     if way.is_spread() {
@@ -303,7 +328,7 @@ mod tests {
     /// Middle, width and height in millimetres, with a little room around it.
     fn thing(x: i32, y: i32, w: i32, h: i32) -> Thing {
         let face = Rect { min: pt(x * MM - w * MM / 2, y * MM - h * MM / 2), max: pt(x * MM + w * MM / 2, y * MM + h * MM / 2) };
-        Thing { face, room: face.grown(MM / 4), sides: [true, false], is_fixed: false }
+        Thing { face, room: face.grown(MM / 4), sides: [true, false], is_fixed: false, anchor: pt(x * MM, y * MM) }
     }
 
     fn moved(things: &[Thing], way: Way) -> Vec<Rect> {
@@ -377,6 +402,17 @@ mod tests {
         let all = [thing(0, 0, 2, 2), thing(3, 0, 2, 2), thing(6, 0, 2, 2)];
         assert_eq!(order(&all, &[pt(3 * MM, 0), pt(3 * MM, 0), pt(3 * MM, 0)]), [2, 1, 0]);
         assert_eq!(order(&all, &[pt(3 * MM, 0), pt(0, 9 * MM), pt(0, 0)]), [1, 0]);
+    }
+
+    #[test]
+    fn each_goes_to_the_next_point_of_the_grid() {
+        let mut all = [thing(0, 0, 2, 2), thing(4, 9, 2, 2)];
+        all[0].anchor = pt(260_000, -380_000);
+        assert_eq!(offsets(&all, Way::Grid, 500_000), Ok(vec![pt(240_000, -120_000), pt(0, 0)]));
+        // One alone is enough, and what is locked stays.
+        assert_eq!(offsets(&all[..1], Way::Grid, 1_000_000), Ok(vec![pt(-260_000, 380_000)]));
+        all[0].is_fixed = true;
+        assert_eq!(offsets(&all, Way::Grid, 500_000), Ok(vec![pt(0, 0); 2]));
     }
 
     #[test]

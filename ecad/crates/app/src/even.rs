@@ -92,7 +92,11 @@ impl Document {
                 let has_place =
                     matches!(self.item(i).source, Source::Via(_) | Source::Text(_) | Source::TextBox(_) | Source::Barcode(_));
                 let face = self.bounds_of(&[t]);
-                has_place.then_some(Thing { face, room: face, sides: [true; 2], is_fixed: self.is_locked(t) })
+                let anchor = match self.item(i).source {
+                    Source::Via(v) => self.board.vias[v as usize].position,
+                    _ => crate::change::middle(face),
+                };
+                has_place.then_some(Thing { face, room: face, sides: [true; 2], is_fixed: self.is_locked(t), anchor })
             }
             Target::Net(_) => None,
         }

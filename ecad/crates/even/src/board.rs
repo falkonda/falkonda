@@ -59,7 +59,7 @@ pub fn place_of(f: &Footprint) -> Thing {
             on = [true; 2];
         }
     }
-    Thing { face, room: room.union(face), sides: on, is_fixed: f.locked }
+    Thing { face, room: room.union(face), sides: on, is_fixed: f.locked, anchor: f.transform.translate }
 }
 
 /// Which of these parts lie on another one now and did not before: both names.
