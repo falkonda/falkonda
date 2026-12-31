@@ -2398,6 +2398,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "ecad-say"
+version = "0.2.0"
+dependencies = [
+ "ecad-say-macro",
+ "proc-macro2",
+]
+
+[[package]]
+name = "ecad-say-macro"
+version = "0.2.0"
+
+[[package]]
 name = "ecad-scene"
 version = "0.2.0"
 dependencies = [
