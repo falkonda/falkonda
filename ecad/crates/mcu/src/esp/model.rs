@@ -18,6 +18,7 @@ pub const C6: Map = Map {
     low: (0x5000_0000, 0x5000_4000),
     flash: (0x4200_0000, 0x4300_0000),
     also: &[],
+    has_atomics: true,
 };
 
 /// Its data and its program see the same memory at two places. The first 16 KB of it are only there for the
@@ -32,6 +33,7 @@ const C3: Map = Map {
         (0x3C00_0000, 0x3C80_0000, 0x4200_0000),
         (0x3FF0_0000, 0x3FF2_0000, 0x4004_0000),
     ],
+    has_atomics: false,
 };
 
 /// What Espressif has burnt in, and what the registers hold after a reset.

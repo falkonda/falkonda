@@ -153,6 +153,10 @@ fn back(bits: &[Bits], old: u32, value: u32) -> u32 {
 }
 
 impl Parts {
+    pub fn model(&self) -> Model {
+        self.front.map_or(Model::C6, |f| f.model)
+    }
+
     pub(super) fn wiring(&self) -> &'static Wiring {
         self.front.map_or(&C6, |f| &f.wiring)
     }

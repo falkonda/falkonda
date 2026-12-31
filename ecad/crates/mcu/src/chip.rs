@@ -4,7 +4,7 @@ use crate::arm::{Nrf, Why, name_of, nrf, pin_of};
 use crate::esp::{Pad, numbered, pad_of};
 use crate::pico::{self, is_pico};
 use crate::{
-    Arm, ArmKept, Avr, Esp, EspKept, EspKind, Firmware, Frame, Message, Model, Pico, PicoKept, Pin, Place, Stm32, Stop, Tones,
+    Arm, ArmKept, Avr, Esp, EspKept, EspKind, EspModel, Firmware, Frame, Message, Model, Pico, PicoKept, Pin, Place, Stm32, Stop, Tones,
 };
 use std::sync::Arc;
 
@@ -109,7 +109,7 @@ const STM32F4: Facts = Facts {
 
 /// From the data sheet of the ESP32-C6, version 1.6. The thresholds lie in the middle between those that are
 /// promised, and the sheet promises none for the supply: the one here is that of its guard, about 2.5 V.
-/// A pin gives 40 mA with 0.66 V lost, and nothing holds its reset pin.
+/// A pin gives 40 mA with 0.66 V lost, and nothing holds its reset pin. The ESP32-C3 promises the same.
 const ESP32C6: Facts = Facts {
     sees: (0.54, 0.46),
     least: (2.55, 2.45),
@@ -224,7 +224,7 @@ impl Chip {
             Chip::Nrf(_) if name.contains("RESET") => Some(Leg::Reset),
             Chip::Nrf(_) if matches!(name, "XC1" | "XC2") => Some(Leg::Quartz),
             Chip::Nrf(_) => nrf::pin_of(name).map(Leg::Pin),
-            Chip::Esp(_) => pad_of(name).map(Leg::from),
+            Chip::Esp(c) => pad_of(c.model, name).map(Leg::from),
             Chip::Pico => pico::pin_of(name),
         }
     }
@@ -241,7 +241,7 @@ impl Chip {
             Chip::Stm32(c) => self.leg(name_of(*c, number as usize, count)?),
             Chip::Nrf(c) if c.name == "nRF52832" => self.leg(nrf::name_of(number as usize, count)?),
             Chip::Nrf(_) => None,
-            Chip::Esp(_) => numbered(number, count).map(Leg::from),
+            Chip::Esp(c) => numbered(c.model, number, count).map(Leg::from),
             Chip::Pico => pico::numbered(number, count),
         }
     }
@@ -268,7 +268,8 @@ impl Chip {
             (Chip::Nrf(_), Leg::Pin(k @ 28..=31)) => Some(k - 24),
             // The third converter has pins of its own at port F, counted from 20 on.
             (Chip::Stm32(c), Leg::Pin(k @ 83..=90)) if c.is_big() => Some(20 + [9, 14, 15, 4, 5, 6, 7, 8][k - 83]),
-            (Chip::Esp(_), Leg::Pin(k @ 0..=6)) => Some(k),
+            (Chip::Esp(c), Leg::Pin(k @ 0..=5)) if c.model == EspModel::C3 => Some(k),
+            (Chip::Esp(c), Leg::Pin(k @ 0..=6)) if c.model == EspModel::C6 => Some(k),
             (Chip::Pico, Leg::Pin(k @ 26..=29)) => Some(k - 26),
             _ => None,
         }

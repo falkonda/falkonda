@@ -12,6 +12,8 @@ pub struct Map {
     pub flash: (u32, u32),
     /// What is seen at a second place too: from where to where, and where it is really.
     pub also: &'static [(u32, u32, u32)],
+    /// Whether its processor changes a word in one go (the letter A of RISC-V).
+    pub has_atomics: bool,
 }
 
 /// A row of the table for the flash that points somewhere.
