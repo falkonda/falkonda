@@ -139,6 +139,8 @@ pub struct Maps {
     inside: Vec<Vec<Inside>>,
     /// The cells of all sheets of tracks and then of all maps of vias. In one piece, the system gets it back right away.
     cells: Vec<u32>,
+    /// What they are while it is [packed](Maps::pack): for each sheet, how many of the same cell follow each other.
+    packed: Vec<Vec<(u32, u32)>>,
     /// For each net, the maps of its full and its least width.
     pub of_net: Vec<(u16, u16)>,
     /// How much worse a thin track is, for each net.
@@ -329,7 +331,7 @@ impl Maps {
         // The lines of pairs have no pins while there is a net for both.
         let lines: HashSet<u32> = task.nets.iter().filter_map(|n| n.of_pair).flat_map(|p| task.pairs[p].nets).collect();
         let of_net = task.nets.iter().enumerate().map(|(i, n)| {
-            if n.pins.len() < 2 && !lines.contains(&(i as u32)) { (0, 0) } else { (map_of(n.class, &n.width, None, every, 0), map_of(n.class, &n.neck, None, every, n.pins.len())) }
+            if n.pins.len() < 2 && !lines.contains(&(i as u32)) { (0, 0) } else { (map_of(n.class, &n.width, None, every & !n.whole, 0), map_of(n.class, &n.neck, None, every & !n.whole, n.pins.len())) }
         });
         let of_net = of_net.collect();
         let planes = task.planes.iter().map(|p| map_of(task.nets[p.net as usize].class, &vec![p.min_width + PLANE_ROUNDING; layers], Some(p.clearance), p.layers, 0));
@@ -375,6 +377,7 @@ impl Maps {
             vias,
             inside: Vec::new(),
             cells: Vec::new(),
+            packed: Vec::new(),
             of_net,
             narrow: task.nets.iter().map(|n| n.narrow).collect(),
             plane_maps,
@@ -419,6 +422,35 @@ impl Maps {
             nets.into_iter().for_each(|(net, i)| of[net as usize].push(((self.sheets.len() + k) as u16, i)));
         }
         self.squares_of = of;
+    }
+
+    /// Makes itself small while another router works. A row mostly has many of the same cells next to each other.
+    pub fn pack(&mut self) {
+        let cells = std::mem::take(&mut self.cells);
+        let runs = |sheet: &[u32]| {
+            let mut runs: Vec<(u32, u32)> = sheet.chunk_by(|a, b| a == b).map(|run| (run[0], run.len() as u32)).collect();
+            runs.shrink_to_fit();
+            runs
+        };
+        if !cells.is_empty() {
+            self.packed = cells.par_chunks(self.grid.sheet).map(runs).collect();
+        }
+    }
+
+    /// Makes it usable again after that.
+    pub fn unpack(&mut self) {
+        let packed = std::mem::take(&mut self.packed);
+        if packed.is_empty() {
+            return;
+        }
+        self.cells = vec![0; packed.len() * self.grid.sheet];
+        self.cells.par_chunks_mut(self.grid.sheet).zip(packed).for_each(|(mut cells, runs)| {
+            for (cell, count) in runs {
+                let (now, rest) = cells.split_at_mut(count as usize);
+                now.fill(cell);
+                cells = rest;
+            }
+        });
     }
 
     /// The cells of a map of tracks on one of its layers.
@@ -922,9 +954,9 @@ fn share_sheets(task: &Task, tracks: &mut [TrackMap], on_layers: &[u32]) -> Vec<
     let same: Vec<usize> = (0..count).map(|c| (0..c).find(|&o| task.has_same_gaps(o, c)).unwrap_or(c)).collect();
     let mut sheets: Vec<TrackSheet> = Vec::new();
     for (t, on_layers) in tracks.iter_mut().zip(on_layers) {
-        for layer in (0..t.on.len()).filter(|l| on_layers >> l & 1 == 1) {
+        for layer in (0..t.on.len()).filter(|l| on_layers >> l & 1 == 1 || t.floor.is_none()) {
             // Where there may be no tracks, nothing else matters.
-            let (class, half) = if t.half[layer] < WIDEST { (same[t.class], t.half[layer]) } else { (0, f64::INFINITY) };
+            let (class, half) = if t.half[layer] < WIDEST && on_layers >> layer & 1 == 1 { (same[t.class], t.half[layer]) } else { (0, f64::INFINITY) };
             let known = sheets.iter().position(|s| (s.layer, s.class, s.half, s.floor) == (layer, class, half, t.floor));
             t.on[layer] = known.unwrap_or_else(|| {
                 sheets.push(TrackSheet { layer, class, half, floor: t.floor, rough: Vec::new() });

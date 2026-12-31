@@ -403,7 +403,7 @@ fn with_pairs(mut task: Task, fresh: &Task, board: &Board, rules: &Rules, watch:
         if links.is_empty() {
             return Err(Box::new(whole));
         }
-        router = Router::after(&router, &apart, watch);
+        router = Router::after(&mut router, &apart, watch);
         router.plan(&nets(&links));
     }
     if !thin.is_empty() {
@@ -416,13 +416,13 @@ fn with_pairs(mut task: Task, fresh: &Task, board: &Board, rules: &Rules, watch:
     if lost > 0 {
         router.say(|| format!("{lost} pairs need thinner lines"));
         links = slim.join_pairs();
-        let mut second = Router::after(&router, &slim, watch);
+        let mut second = Router::after(&mut router, &slim, watch);
         second.plan_from(router, &nets(&links));
         router = second;
     }
     if router.is_stopped() {
         // What was planned for the other nets is better than nothing.
-        let mut plain = Router::after(&router, &whole, watch);
+        let mut plain = Router::after(&mut router, &whole, watch);
         plain.run_from(router);
         return Ok((outcome(&mut plain, board, rules), 0));
     }
@@ -459,7 +459,8 @@ fn with_pairs(mut task: Task, fresh: &Task, board: &Board, rules: &Rules, watch:
         let missing = kept.as_ref().map_or(usize::MAX, |k| k.missing);
         in_vain = if missing < in_vain.0 { (missing, 0) } else { (in_vain.0, in_vain.1 + 1) };
         router.goes_less_deep |= in_vain.1 >= if router.wanted > laid::LARGE { 1 } else { IN_VAIN };
-        let Some(out) = laid::around(&router, &made, board, rules, hopeless, &mut kept, &mut last) else { break };
+        let Some(out) = laid::around(&mut router, &made, board, rules, hopeless, &mut kept, &mut last) else { break };
+        router.wake();
         let out = match out {
             Ok(out) => out,
             Err(stuck) if laid::elsewhere(&mut router, &mut made, &stuck) => continue,
@@ -471,7 +472,8 @@ fn with_pairs(mut task: Task, fresh: &Task, board: &Board, rules: &Rules, watch:
             && let Some(kept) = kept.take_if(|k| k.missing < open.len())
         {
             router.say(|| format!("{} were missing before, which is better", kept.missing));
-            laid::finish(&router, kept, board, rules).into_iter().for_each(&mut better);
+            laid::finish(&mut router, kept, board, rules).into_iter().for_each(&mut better);
+            router.wake();
         }
         if open.len() <= hopeless || watch.is_late() {
             return Ok((best.unwrap(), hopeless));
@@ -505,7 +507,7 @@ fn with_pairs(mut task: Task, fresh: &Task, board: &Board, rules: &Rules, watch:
         }
         router.say(|| format!("{} are open, {} pairs less", open.len(), before - made.len()));
     }
-    let mut plain = Router::after(&router, &whole, watch);
+    let mut plain = Router::after(&mut router, &whole, watch);
     plain.run_from(router);
     better(outcome(&mut plain, board, rules));
     Ok((best.unwrap(), hopeless))

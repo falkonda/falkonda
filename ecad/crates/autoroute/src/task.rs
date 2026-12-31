@@ -94,6 +94,8 @@ pub struct Net {
     pub part_of: Option<u32>,
     /// Layers that it must not use.
     pub barred: u32,
+    /// Those of them where only planes of other nets are, see [`Task::keep_planes_whole`].
+    pub whole: u32,
     /// Whether its tracks must stay on their layer.
     pub no_vias: bool,
     /// How much worse each layer is for it than for others. Empty if it is the same.
@@ -120,6 +122,11 @@ pub enum Wide {
 }
 
 impl Net {
+    /// The layers that rules or people forbid it.
+    pub fn forbidden(&self) -> u32 {
+        self.barred & !self.whole
+    }
+
     /// The largest neck on some layers.
     pub fn neck_on(&self, layers: u32) -> f64 {
         self.neck.iter().enumerate().filter(|(l, _)| layers >> l & 1 == 1).map(|n| *n.1).fold(0.0, f64::max)
@@ -287,7 +294,7 @@ pub struct Gap {
 
 impl Gap {
     /// For what is not in the way of a class at all.
-    const NONE: Gap = Gap { track: -1e9, via: -1e9, vias: -1e9, air: f64::INFINITY };
+    pub(crate) const NONE: Gap = Gap { track: -1e9, via: -1e9, vias: -1e9, air: f64::INFINITY };
 
     fn of(track: f64, via: f64) -> Gap {
         Gap { track, via, vias: via, air: f64::INFINITY }
@@ -1196,6 +1203,7 @@ impl Task {
         task.prices = crate::layers::prices(&task, &roles);
         let plan = task.plan.clone();
         plan.apply(&mut task);
+        task.keep_planes_whole();
         task.find_necks();
         task.find_cold_pads(board, &roles);
         task.find_ways_down(board, &roles);
@@ -1208,6 +1216,28 @@ impl Task {
         task.find_widths();
         task.find_exits(board);
         task
+    }
+
+    /// Keeps tracks off the planes of large boards that have enough other layers, as engineers do: currents of fast signals
+    /// flow back there. Only the nets of the planes themselves may still go there. Maps for all others would need most of the
+    /// memory, too.
+    fn keep_planes_whole(&mut self) {
+        /// So many layers have to be left.
+        const LEAST: u32 = 6;
+        if !self.is_huge() {
+            return;
+        }
+        let is_wished = |l: usize| self.nets.iter().any(|n| n.dear.get(l).is_some_and(|d| d * self.prices[l] <= 1.0));
+        let planes = (0..self.layers.len()).filter(|&l| self.prices[l] > 1.0 && !is_wished(l)).fold(0u32, |all, l| all | 1 << l);
+        if self.layers.len() as u32 - planes.count_ones() < LEAST {
+            return;
+        }
+        let mut own = vec![0; self.nets.len()];
+        self.planes.iter().for_each(|p| own[p.net as usize] |= p.layers);
+        for (net, own) in self.nets.iter_mut().zip(own) {
+            net.whole = planes & !own & !net.barred;
+            net.barred |= net.whole;
+        }
     }
 
     /// Finds the pads that only hold a part, or touch a plug or socket. Those that lead its heat away are the pad under a chip and the tab

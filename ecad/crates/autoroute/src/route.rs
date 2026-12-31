@@ -248,9 +248,19 @@ impl<'a> Router<'a> {
         }
     }
 
-    /// A router for nearly the same task as another one, whose ways fit into it.
-    pub fn after(old: &Router<'_>, task: &'a Task, watch: &'a Watch) -> Router<'a> {
+    /// Makes it usable again after another router was made [after](Router::after) it.
+    pub fn wake(&mut self) {
+        self.maps.unpack();
+    }
+
+    /// A router for nearly the same task as another one, whose ways fit into it. On a huge board, the old one sleeps until
+    /// it is [woken](Router::wake), as there is not enough memory for both.
+    pub fn after(old: &mut Router<'_>, task: &'a Task, watch: &'a Watch) -> Router<'a> {
         old.forget_searches();
+        if old.task.is_huge() {
+            old.maps.pack();
+            old.say(|| "its maps are packed".to_string());
+        }
         let mut new = Router::with_maps(task, Maps::new(task, old.maps.grid.step, Some(&old.maps)), watch);
         new.log = old.log;
         new.effort = old.effort.clone();
