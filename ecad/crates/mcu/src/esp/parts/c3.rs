@@ -458,9 +458,10 @@ impl Parts {
     }
 
     /// Why it woke, or why it didn't sleep.
-    fn woke(&self, at: u32) -> u32 {
+    pub(super) fn woke(&self, at: u32) -> u32 {
         let why = self.get(at);
-        WAKERS.iter().filter(|w| w.1 & why != 0).fold(0, |all, w| all | 1 << w.0)
+        let wakers = if matches!(self.model(), Model::S3 | Model::First) { s3::WAKERS } else { WAKERS };
+        wakers.iter().filter(|w| w.1 & why != 0).fold(0, |all, w| all | 1 << w.0)
     }
 
     /// Whether nothing else is to be done with what was written.
@@ -716,18 +717,21 @@ impl Parts {
     /// The program lets it sleep: says what may wake it, and what speaks against it.
     fn c3_sleeps(&mut self) {
         let is_deep = self.own(LOW + 0x88) >> 31 != 0;
-        let wakers = if self.model() == Model::S3 { s3::WAKERS } else { WAKERS };
+        let conf = self.own(LOW + 0x68);
+        let may_refuse = conf >> if is_deep { 31 } else { 30 } & 1 != 0;
+        self.lies_down(is_deep, self.own(LOW + 0x3C) >> 15, conf >> 12 & 0x3_FFFF, may_refuse);
+    }
+
+    /// Goes to sleep with what may wake it and what speaks against it, as the older chips count that.
+    pub(super) fn lies_down(&mut self, is_deep: bool, wakes: u32, refuses: u32, may_refuse: bool) {
+        let wakers = if matches!(self.model(), Model::S3 | Model::First) { s3::WAKERS } else { WAKERS };
         let all = |chosen: u32| {
             wakers.iter().filter(|w| chosen >> w.0 & 1 != 0).fold(0, |all, w| all | w.1)
         };
         // Of the pins only the first ones have a say while the rest is off.
         let off = if is_deep { 0b100 } else { 0 };
-        let wakes = all(self.own(LOW + 0x3C) >> 15) & !off;
-        let conf = self.own(LOW + 0x68);
-        let may_refuse = conf >> if is_deep { 31 } else { 30 } & 1;
-        let refuses = all(conf >> 12 & 0x3_FFFF) & !off;
-        self.set(base::POWER + 0x128, wakes);
-        self.set(base::POWER + 0x124, refuses | may_refuse << 31);
+        self.set(base::POWER + 0x128, all(wakes) & !off);
+        self.set(base::POWER + 0x124, all(refuses) & !off | u32::from(may_refuse) << 31);
         self.write_power(0x120, 1 << 31);
     }
 }

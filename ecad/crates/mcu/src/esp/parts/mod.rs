@@ -771,8 +771,11 @@ impl Parts {
         for (at, value) in resets.iter().filter(|r| !stays(r.0)) {
             self.set(*at, *value);
         }
-        if !had_power {
+        // In the first ESP32 what is burnt in lies among what goes off in sleep.
+        if !had_power || model == Model::First {
             self.burn_fuses();
+        }
+        if !had_power {
             self.analog.clear();
             self.low_begun = (0, now + self.rest.slept);
             self.low_rang = 0;

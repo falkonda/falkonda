@@ -4,13 +4,14 @@
 
 use core::fmt::Write;
 use esp_hal::aes::Aes;
-use esp_hal::analog::adc::{Adc, AdcCalCurve, AdcConfig, Attenuation};
+use esp_hal::analog::adc::{Adc, AdcConfig, Attenuation};
+#[cfg(not(feature = "first"))]
+use esp_hal::{analog::adc::AdcCalCurve, peripherals::ADC1};
 use esp_hal::gpio::{DriveMode, Input, InputConfig, Level, Output, OutputConfig, Pull};
 use esp_hal::i2c::master::{Config as Wires, I2c};
 use esp_hal::ledc::channel::{self, ChannelIFace};
 use esp_hal::ledc::timer::{self, TimerIFace};
 use esp_hal::ledc::{LSGlobalClkSource, Ledc, LowSpeed};
-use esp_hal::peripherals::ADC1;
 use esp_hal::rmt::{PulseCode, Rmt, RmtConfig, TxConfig};
 use esp_hal::rng::Rng;
 use esp_hal::rtc_cntl::sleep::{LowPower, RtcSleepConfig};
@@ -29,7 +30,7 @@ fn panic(_: &core::panic::PanicInfo) -> ! {
     loop {}
 }
 
-#[cfg(feature = "s3")]
+#[cfg(any(feature = "first", feature = "s3"))]
 mod second {
     use core::sync::atomic::{AtomicBool, AtomicU32, Ordering::SeqCst};
 
@@ -43,7 +44,7 @@ mod second {
         }
     }
 }
-#[cfg(feature = "s3")]
+#[cfg(any(feature = "first", feature = "s3"))]
 use {core::sync::atomic::Ordering::SeqCst, second::{COUNT, IS_DONE, ITS_STACK, count}};
 
 /// Three bytes for a colour lamp, as pulses of 100 ns steps.
@@ -68,6 +69,15 @@ fn main() -> ! {
     let (tx, rx, wave, lamp, mark) = (p.GPIO24, p.GPIO23, p.GPIO13, p.GPIO8, p.GPIO5);
     #[cfg(feature = "s3")]
     let (tx, rx, wave, lamp, mark) = (p.GPIO43, p.GPIO44, p.GPIO15, p.GPIO48, p.GPIO5);
+    // The first one has its flash and its serial port where the others have free pins, and hears voltages elsewhere.
+    #[cfg(feature = "first")]
+    let (tx, rx, wave, lamp, mark) = (p.GPIO1, p.GPIO3, p.GPIO15, p.GPIO27, p.GPIO5);
+    #[cfg(feature = "first")]
+    let (voltage, sda, scl, clock, data, button) = (p.GPIO34, p.GPIO21, p.GPIO22, p.GPIO18, p.GPIO23, p.GPIO13);
+    #[cfg(feature = "h2")]
+    let (voltage, sda, scl, clock, data, button) = (p.GPIO2, p.GPIO3, p.GPIO4, p.GPIO10, p.GPIO11, p.GPIO9);
+    #[cfg(not(any(feature = "first", feature = "h2")))]
+    let (voltage, sda, scl, clock, data, button) = (p.GPIO2, p.GPIO3, p.GPIO4, p.GPIO6, p.GPIO7, p.GPIO9);
 
     let mut uart = Uart::new(p.UART0, Config::default()).unwrap().with_tx(tx).with_rx(rx);
     let _ = write!(uart, "ready {:?}\r\n", reset_reason(Cpu::ProCpu).map(|r| r as u32));
@@ -86,23 +96,24 @@ fn main() -> ! {
     one.configure(channel::config::Config { timer: &beat, duty_pct: 25, drive_mode: DriveMode::PushPull }).unwrap();
 
     let mut ends = AdcConfig::new();
-    let mut turn = ends.enable_pin_with_cal::<_, AdcCalCurve<ADC1>>(p.GPIO2, Attenuation::_11dB).unwrap();
+    #[cfg(not(feature = "first"))]
+    let mut turn = ends.enable_pin_with_cal::<_, AdcCalCurve<ADC1>>(voltage, Attenuation::_11dB).unwrap();
+    #[cfg(feature = "first")]
+    let mut turn = ends.enable_pin(voltage, Attenuation::_11dB);
     let mut adc = Adc::new(p.ADC1, ends).unwrap();
-    let mut i2c = I2c::new(p.I2C0, Wires::default().with_frequency(Rate::from_khz(400))).unwrap().with_sda(p.GPIO3).with_scl(p.GPIO4);
+    let mut i2c = I2c::new(p.I2C0, Wires::default().with_frequency(Rate::from_khz(400))).unwrap().with_sda(sda).with_scl(scl);
     #[cfg(feature = "h2")]
     let mut second = I2c::new(p.I2C1, Wires::default().with_frequency(Rate::from_khz(400))).unwrap().with_sda(p.GPIO12).with_scl(p.GPIO22);
-    #[cfg(not(feature = "h2"))]
-    let mut spi = Spi::new(p.SPI2, Bus::default().with_frequency(Rate::from_mhz(10))).unwrap().with_sck(p.GPIO6).with_mosi(p.GPIO7);
-    #[cfg(feature = "h2")]
-    let mut spi = Spi::new(p.SPI2, Bus::default().with_frequency(Rate::from_mhz(8))).unwrap().with_sck(p.GPIO10).with_mosi(p.GPIO11);
+    let speed = Rate::from_mhz(if cfg!(feature = "h2") { 8 } else { 10 });
+    let mut spi = Spi::new(p.SPI2, Bus::default().with_frequency(speed)).unwrap().with_sck(clock).with_mosi(data);
     let mut mark = Output::new(mark, Level::Low, OutputConfig::default());
-    let button = Input::new(p.GPIO9, InputConfig::default().with_pull(Pull::Up));
+    let button = Input::new(button, InputConfig::default().with_pull(Pull::Up));
     let steps = TxConfig::default().with_tick_rate(Rate::from_mhz(10));
     let rmt = Rmt::new(p.RMT, RmtConfig::default()).unwrap();
     let mut pixel = rmt.tx_channel(p.RMT_CH0, steps).unwrap().with_pin(lamp);
     let (mut aes, mut sha, mut low) = (Aes::new(p.AES), Sha::new(p.SHA), LowPower::new(p.LPWR));
 
-    #[cfg(feature = "s3")]
+    #[cfg(any(feature = "first", feature = "s3"))]
     let mut second = esp_hal::system::CpuControl::new(p.CPU_CTRL);
 
     loop {
@@ -162,7 +173,7 @@ fn main() -> ! {
                 while sum.finish(&mut out).is_err() {}
                 write!(uart, "{:08x}\r\n", u32::from_be_bytes([out[0], out[1], out[2], out[3]]))
             }
-            #[cfg(feature = "s3")]
+            #[cfg(any(feature = "first", feature = "s3"))]
             b'c' => {
                 // Both processors count at the same number, a thousand times each.
                 COUNT.store(0, SeqCst);

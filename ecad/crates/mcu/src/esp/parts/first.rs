@@ -282,6 +282,7 @@ impl Parts {
                     let why = if self.why == reset::PROCESSOR_GUARD1 { reset::PROCESSOR_GUARD0 } else { self.why };
                     why | why << 6 | 3 << 12
                 }
+                0x38 => self.own(at) & !0x7FF | self.woke(base::POWER + 0x140),
                 0xC0 => self.own(at) | 1 << 19,
                 _ => return self.read_older(at),
             },
@@ -428,6 +429,16 @@ impl Parts {
                 self.set_own(at, value & !(1 << 31));
                 if value >> 31 != 0 {
                     self.write_low(base::LOW_TIMER + 0x10, 1 << 28, now);
+                }
+            }
+            0x18 => {
+                self.set_own(at, value & !(1 << 31));
+                if value >> 31 != 0 {
+                    let is_deep = self.own(LOW + 0x84) >> 31 != 0;
+                    // Only its pins may speak against sleep.
+                    let conf = self.own(LOW + 0x64);
+                    let may_refuse = conf >> if is_deep { 27 } else { 26 } & 1 != 0;
+                    self.lies_down(is_deep, self.own(LOW + 0x38) >> 11 & 0x7FF, (conf >> 24 & 1) << 2, may_refuse);
                 }
             }
             0x70 => {
