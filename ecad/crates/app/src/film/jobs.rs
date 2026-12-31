@@ -1478,25 +1478,23 @@ fn add_parts(s: &mut Stage) {
 }
 
 /// Parts go from a list into two parcels, each to the shop that has them.
-/// A line of the list is picked, its places light up, and each gets its tick.
+/// A line of the list is picked, its places light up, and each turns green once it is done.
 fn soldering(s: &mut Stage) {
     for i in 0..3usize {
         let y = 22.0 + 20.0 * i as f32;
         if i == 1 && s.t > 0.8 {
             s.field([8.0, y - 7.0], [48.0, y + 7.0], 1.5, front().fade(0.3));
         }
-        s.line(&[[12.0, y], [28.0 + 6.0 * (i % 2) as f32, y]], 2.4, theme::QUIET);
+        s.line(&[[12.0, y], [32.0 - 6.0 * (i % 2) as f32, y]], 2.4, theme::QUIET);
     }
-    tick(s, [42.0, 42.0], s.since(3.5, 0.3));
+    tick(s, [39.0, 42.0], s.since(3.3, 0.3));
     board(s, [[54.0, 10.0], [128.0, 76.0]]);
     let lit = s.since(0.8, 0.3);
     for (i, [x, y]) in [[66.0, 22.0], [90.0, 22.0], [114.0, 34.0], [70.0, 60.0], [94.0, 62.0], [112.0, 60.0]].into_iter().enumerate() {
         let is_one = i % 2 == 0;
-        let color = if is_one { theme::QUIET.mix(front(), lit) } else { theme::QUIET };
+        let done = s.since(1.6 + 0.3 * i as f32, 0.3);
+        let color = if is_one { theme::QUIET.mix(front(), lit).mix(good(), done) } else { theme::QUIET };
         s.field([x - 5.0, y - 3.0], [x + 5.0, y + 3.0], 0.5, color);
-        if is_one {
-            tick(s, [x, y - 9.0], s.since(1.6 + 0.3 * i as f32, 0.3));
-        }
     }
 }
 

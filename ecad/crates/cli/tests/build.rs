@@ -25,6 +25,7 @@ fn a_page_lies_beside_the_board() {
     let (is_fine, says) = ecad(&["build", &file]);
     assert!(!is_fine && says.contains("somebody else"), "{says}");
     assert_eq!(std::fs::read_to_string(&page).unwrap(), "of somebody else");
+    std::fs::remove_file(&page).unwrap();
     for (words, why) in [(&["a.pdf"][..], ".html"), (&["--loud"], "unknown option"), (&["--variant", "Lite"], "no variant Lite")] {
         let (is_fine, says) = ecad(&[&["build", &file], words].concat());
         assert!(!is_fine && says.contains(why), "{words:?}: {says}");
