@@ -322,7 +322,8 @@ whole board: `ecad line-up my-board.kicad_pcb grid all --grid 0.5`.
 - **Rotate view** (`Alt R`) shows the board a quarter further, as if you turned your head. Nothing on the board
   changes. Arrow keys and the buttons for left and right go by what you see. Four times brings it back.
 - **Snap and grid**: click **Grid** at the foot of the window. Choose how wide the grid is, and whether the pointer goes to
-  points of the grid, and to pads, ends and middles of lines. Hold `Alt` to leave both off for a moment.
+  points of the grid, and to pads, ends and middles of lines. Hold `Alt` to leave both off for a moment. In the schematic it
+  also has *Moving never joins two nets*: a part that would touch a foreign wire goes back to where it was.
 
 ## Push parts aside
 

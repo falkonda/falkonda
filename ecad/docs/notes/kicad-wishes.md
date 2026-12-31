@@ -4,7 +4,7 @@ The 80 open wishes with the most votes in KiCad's list on GitLab, looked up on 3
 them. **Have**: it was there. **New**: built for this list, comes with the version after 0.7.0. **Half**: a part of it, the
 rest is said. **No**: missing. Issue N is at `https://gitlab.com/kicad/code/kicad/-/issues/N`.
 
-**30 were there, 21 are new, 11 are half there, 18 are missing.** One of the missing belongs to the reader of Gerber files (10599).
+**30 were there, 22 are new, 10 are half there, 18 are missing.** One of the missing belongs to the reader of Gerber files (10599).
 
 | Votes | Issue | Wish | State | Where, or what is missing |
 | ---: | ---: | --- | --- | --- |
@@ -35,7 +35,7 @@ rest is said. **No**: missing. Issue N is at `https://gitlab.com/kicad/code/kica
 | 20 | 15766 | Drag several tracks | Have | Select them and pull |
 | 20 | 5644 | Snapping switched on screen | New | Snap and grid, at the foot of the window |
 | 20 | 4214 | Tracks make way when a part is dragged | Have | Move (M): tracks follow and are laid anew where they would touch |
-| 19 | 16834 | No connection by accident when moving | Half | Each one is told at once and Ctrl Z takes it back; it can't be switched off |
+| 19 | 16834 | No connection by accident when moving | New | Snap and grid in the schematic, *Moving never joins two nets*. Else each one is told at once |
 | 19 | 6512 | Fields at another place for each unit | No | |
 | 18 | 13673 | Easy branches of buses | Half | Bus (B) begins on a bus and joins it; the label is written by hand |
 | 18 | 6329 | Simulate one sheet alone | No | |

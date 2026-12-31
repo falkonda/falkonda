@@ -9,6 +9,7 @@ use crate::document::{Document, Target};
 use crate::facts::Unit;
 use crate::follow::{Followers, Way};
 use crate::joins::Joints;
+use ecad_say::say;
 use crate::loose::Pulls;
 use crate::page_change::{Route, new_names};
 use crate::pages::{Owner, PAGE_GRID, What};
@@ -639,6 +640,12 @@ impl App {
         let now = self.doc.as_ref().and_then(|d| d.pages.as_ref());
         if let (Some(before), Some(now), true) = (before, now, what.is_wired()) {
             let rewired = what.judge(before.compare(&now.design, &now.nets));
+            // Tidy as it is, with one step more to put it there on purpose.
+            if self.prefs.catch.apart && !rewired.joined.is_empty() && matches!(label, "Move" | "Rotate or flip" | "Duplicate") {
+                let names = rewired.joined.first().map(|n| n.iter().cloned().collect::<Vec<_>>().join(" and ")).unwrap_or_default();
+                self.undo_or_redo(true);
+                return self.tell(say!("Left where it was, as it would join {names} there. Ctrl Shift Z puts it there anyway"), true);
+            }
             if let Some(words) = rewired.words(true) {
                 self.tell(format!("{words}. Ctrl Z takes it back"), true);
             }
