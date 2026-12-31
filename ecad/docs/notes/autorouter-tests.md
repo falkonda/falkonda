@@ -21,6 +21,9 @@
   track (16.9), 5,745 vias (9,806), 118 of 134 lengths right. The open one is the pad of the antenna: it lies in an area where the board forbids tracks and vias, and the engineers' own track breaks that rule.
   How it got there, in connections that fought for room at the end of the plan: 109 when a gap was the largest of all layers, 29 to 54 with gaps for each layer, 23 with buried holes only between the laser holes.
   With the pairs laid, 35 to 57 of them stayed for as long as it ran; now 1 is left after 13 rounds and 25 s.
+- 2026-12-31, the same state on the 41 smaller boards, two at a time on two cores each, KiCad 11: 6 open (issue21482) as before, 6 violations (5) at the two known places: the solder jumper of bb-ch340t (2) and
+  the antenna of issue24951 (4). 110.8 m of track (110.5), 7,138 vias (7,073), 874 s in all (1,005). Locked tracks of people break rules too (issue22475, issue22826); those are not counted.
+  The UNO Q ran before two small repairs that these 41 boards led to (loose ends at the edge of areas, `far` in `look`), and was not run again with them.
 - 2026-12-31, BeagleBone-AI (12 layers, 2,273 connections), version of the entry below: 0 open (15), 1 violation (148), all 60 lengths right after evening, 12.6 m of track (14.9), 2,364 vias (1,788), 1,447 s.
 - 2026-12-31, vme-wren (12 layers, 5,028 connections) with the parts where `ecad make` put them, KiCad 11, three cores with nothing beside it: **0 open and 0 violations** after 1,566 s,
   52.0 m of track, 6,995 vias (people with their own placement: 62.1 m, 4,374). The day before it was 13 open after 2,529 s, and 79 open that morning. The run itself ended with 2 open: the router had

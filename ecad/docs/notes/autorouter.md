@@ -103,7 +103,7 @@ How it is measured, and the numbers: `autorouter-tests.md`.
 - A pad can be shut in by vias of its own net that were laid for other pads: a hole must keep its distance to a hole, whoever has it (0.2 mm in KiCad), and the pads of
   fine chips lie closer than that. Where a pad has no way at all, at no price, the wires of its net with a via too close to it (`has_via_near`) go, the pad gets its way first
   and without the shortcut over what its net already has, and the others follow. On the UNO Q one supply was without it from round 2 to the end.
-- `ends::trim` is the last step after the ground vias: it cuts loose ends off and takes vias away that join nothing. Nets in which something is open keep what they have.
+- `ends::trim` is the last step after the ground vias: it cuts loose ends off and takes vias away that join nothing. Nets in which something is open keep what they have. An end is held by an area as soon as its round copper touches it: bridges to areas end right at the edge, and two boards lost a connection when only the middle of the end counted.
 - If up to six nets take turns for 30 ways without a gain (`CORE`), there is only room for some of them, whatever the others do. The try ends, and what is open then is kept, since it shows where it is too tight. Before, four nets on CM5_MINIMA_3 took turns for minutes, and the wrong pair was told to move.
 - Trap: the net that was just routed can be in conflict itself (with the lines from a pair to its pads, which cannot move), so its own wires are checked, too. The lines of pairs are blocked in the maps, or nets try to push them aside again and again.
 - `Effort` limits the time: it counts the points looked at (never seconds, the result must be the same on every computer) and gives up after 10 times what the first ways took without any help, or 40 times in all.
@@ -142,6 +142,8 @@ How it is measured, and the numbers: `autorouter-tests.md`.
 - A large board that is complete does not try other prices only to have fewer laser vias.
 - When room is made on a large board (`laid::LARGE`), four nets look for a way at the same time; the first that wants a place gets it, the others look again.
 - Nets with a plane first look only 5 mm around the pin (`RIGHT_THERE`), since the plane is mostly right below. Before, the window went to the first pin of the plane, across the whole board: on vme-wren (12 layers, 5,028 connections) the ground net with 1,498 pins alone took 5 to 19 s of each round, while all others waited. A way found there only counts if it costs less than leaving that window. Trap: without that, supply pins next to a fine chip pushed others aside though a free way was a bit further, and on tinytapeout 2 of 2 orders of the nets left something open (4 of 4 connect all since).
+- Any part of such a net may be joined first that is near. Only a look at the whole board is about the one part that it is the turn of (`far` in `look`): if there is no way for that one, others were found
+  instead, one after the other and always on the whole board, and a round of BeagleBone-AI took minutes. Asking like this from the second look on was a mistake: issue22475 got 133 vias instead of 64.
 - Nets that look alike to the rules (`.kicad_dru`) are asked about once (`Checker::looks`): vme-wren needed over 5 minutes to set up, now seconds.
 
 ## Pairs (USB, Ethernet, HDMI, CAN, sense lines)
