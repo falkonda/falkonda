@@ -37,6 +37,7 @@ ecad-connect.workspace = true
 ecad-drc.workspace = true
 ecad-erc.workspace = true
 ecad-drawing.workspace = true
+ecad-hand.workspace = true
 ecad-even.workspace = true
 ecad-exchange.workspace = true
 ecad-panel.workspace = true

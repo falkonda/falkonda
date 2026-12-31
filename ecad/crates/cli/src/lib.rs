@@ -15,6 +15,7 @@ mod convert;
 mod curve;
 mod coil;
 mod drag;
+mod build;
 mod drawing;
 mod exchange;
 mod diff;
@@ -129,6 +130,9 @@ ecad: tools for KiCad boards and schematics
       --layers F.Cu,Edge.Cuts   these layers on one page, the last on top; --back: from behind
       --black  --scale NUMBER   without colours; larger or smaller
       --no-frame                boards without the page frame and title block
+  ecad build BOARD [OUT.html]   a page for soldering by hand, for any browser and without a network: the board from both
+                                sides, the parts in the order that is easiest, which way round each goes, and ticks for
+                                what is placed and soldered. It has all variants; --variant NAME takes only one
   ecad drawing BOARD OUT.pdf    drawings for the board house and for assembly: sizes, layers, holes, notes, and
                                 where each part goes; OUT.svg makes a file for each sheet
   ecad drawing BOARD            what is on each sheet, with its name. What you change is kept beside the board and
@@ -877,6 +881,7 @@ pub fn run() -> ExitCode {
         ["factory", file] => suits::run(file, None),
         ["factory", file, name] => suits::run(file, Some(name)),
         ["odb", file, out, options @ ..] => exchange::odb(file, out, options),
+        ["build", file, words @ ..] => build::run(file, words),
         ["drawing", file, words @ ..] => drawing::run(file, words),
         ["step", file, out, options @ ..] => step::run(file, out, options),
         ["remarks", file, words @ ..] => remarks::run(file, words),
