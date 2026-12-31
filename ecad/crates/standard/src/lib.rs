@@ -36,6 +36,7 @@ mod sot;
 mod sot89;
 mod tab;
 mod tantalum;
+mod terminal;
 mod tie;
 mod varistor;
 mod vias;
@@ -152,6 +153,11 @@ pub fn libraries() -> Vec<Library> {
             name: "Connector_Samtec_HLE_SMD",
             description: "Low sockets with two rows for the surface, Samtec HLE",
             footprints: samtec::sockets(),
+        },
+        Library {
+            name: "TerminalBlock_Phoenix",
+            description: "Terminal blocks with screws, Phoenix Contact",
+            footprints: terminal::all(),
         },
         Library {
             name: "Varistor",
