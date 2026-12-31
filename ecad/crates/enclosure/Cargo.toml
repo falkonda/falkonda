@@ -19,5 +19,10 @@ ecad-space.workspace = true
 rayon.workspace = true
 serde_json = "1"
 
+
+[dev-dependencies]
+earcut = "0.4"
+ecad-step.workspace = true
+
 [lints]
 workspace = true

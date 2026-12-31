@@ -3,6 +3,7 @@
 use crate::Air;
 use crate::body::{Body, NONE};
 use crate::package::Paths;
+use crate::shell::Numbers;
 use ecad_board::{Footprint, Layer};
 use ecad_copper::solve::{Solver, Web};
 use ecad_geom::Pt;
@@ -11,6 +12,8 @@ use std::collections::HashMap;
 /// Temperatures that change by less than this, in degrees, are settled.
 const SETTLED: f64 = 0.3;
 const ROUNDS: usize = 8;
+/// The same in a case.
+const IN_CASE: usize = 14;
 /// The part of all power that may be missing.
 const GOOD: f64 = 1e-5;
 
@@ -41,6 +44,10 @@ pub struct Warmth {
     pub parts: HashMap<u32, f64>,
     /// What goes in, in watts.
     pub watts: f64,
+    /// The case, if the board is in one.
+    pub around: Option<crate::Around>,
+    /// Of all nodes, to begin with the next time.
+    all: Vec<f64>,
 }
 
 impl Source {
@@ -101,6 +108,9 @@ impl Body<'_> {
             }
         }
         let all: f64 = watts.iter().sum();
+        if let Some(shell) = &self.shell {
+            return self.solve_in(shell, air, parts, (links, watts, open), before, [settled, good]);
+        }
 
         // Sizes in metres, as the formulas for air have them.
         let area = self.areas.iter().map(|a| a.0).sum::<f64>() * 1e-6;
@@ -157,6 +167,50 @@ impl Body<'_> {
             celsius: rise[..count].iter().map(|r| air.celsius + r).collect(),
             floors,
             watts: all,
+            around: None,
+            all: Vec::new(),
+        }
+    }
+
+    /// The same inside of a case, where nearly all ways depend on how warm everything is.
+    fn solve_in(
+        &self,
+        shell: &crate::Shell,
+        air: Air,
+        parts: &[Source],
+        (own, mut watts, open): (Vec<(u32, u32, f64)>, Vec<f64>, Vec<f64>),
+        before: Option<&Warmth>,
+        [settled, good]: [f64; 2],
+    ) -> Warmth {
+        let n = Numbers { board: self.len(), parts: parts.len(), lumps: shell.count };
+        let all: f64 = watts.iter().sum();
+        watts.resize(n.all(), 0.0);
+        let mut rise = vec![shell.guess(all); n.all()];
+        if let Some(before) = before.filter(|b| b.all.len() == n.all()) {
+            rise.copy_from_slice(&before.all);
+        }
+        let mut joined = None;
+        for round in 0..IN_CASE {
+            let mut new = shell.join(self, air, n, &rise, &open);
+            new.links.extend_from_slice(&own);
+            new.links.extend(shell.pads(parts).map(|(part, lump, g)| ((n.board + part) as u32, (n.board + n.parts) as u32 + lump, g)));
+            let links = std::mem::take(&mut new.links);
+            let next = Solver::new(Web::new(n.all(), &links, new.ground.clone())).solve_until(rise.clone(), &watts, good);
+            let change = next.iter().zip(&rise).map(|(a, b)| (a - b).abs()).fold(0.0, f64::max);
+            rise = next;
+            joined = Some(new);
+            if change < settled && round > 0 {
+                break;
+            }
+        }
+        let inner = parts.iter().zip(&rise[n.board..]);
+        Warmth {
+            parts: inner.map(|(s, r)| (s.part, air.celsius + r)).collect(),
+            celsius: rise[..n.board].iter().map(|r| air.celsius + r).collect(),
+            floors: self.floors.len(),
+            watts: all,
+            around: joined.map(|j| shell.around(air, n, &rise, &j)),
+            all: rise,
         }
     }
 

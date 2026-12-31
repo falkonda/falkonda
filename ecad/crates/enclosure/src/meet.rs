@@ -379,29 +379,37 @@ impl Look<'_> {
             );
         }
         let behind = out.behind.unwrap_or(0.0);
-        if let Some(grip) = plug.grip.filter(|_| behind > plug.reach) {
-            let outside = |u: f64, v: f64| s.is_free(u, v, plug.reach);
-            let own = gaps(&outside, &grip);
-            let (side, least) = narrowest(&own);
-            if least < -TOUCH {
+        // Openings are often made for the grip, also where the plug would go in without.
+        let around_grip = plug.grip.filter(|_| outline == nose).map(|grip| {
+            let outside = |u: f64, v: f64| s.is_free(u, v, plug.reach.min(behind - 0.05).max(0.0));
+            (grip, gaps(&outside, &grip))
+        });
+        let mut least = (side, least);
+        if let Some((grip, own)) = around_grip.filter(|_| behind > plug.reach) {
+            let (side, lack) = narrowest(&own);
+            if lack < -TOUCH {
                 let short = behind - plug.reach;
                 let level = if short < 0.3 { Level::Doubt } else { Level::Wrong };
                 out.gaps = Some(own);
                 return say(
                     out,
                     level,
-                    format!("The plug for {what} stops {short:.1} mm before it is in: its grip is too large for the opening, by {:.1} mm {}", -least, SIDES[side]),
+                    format!("The plug for {what} stops {short:.1} mm before it is in: its grip is too large for the opening, by {:.1} mm {}", -lack, SIDES[side]),
                     &format!("The socket lies {behind:.1} mm behind the outside of the case. Make the opening at least {} there, or bring the socket closer. Grips differ from cable to cable.", Outline::new(grip.wide + 0.6, grip.high + 0.6, grip.round).says()),
                 );
             }
+            if lack < least.1 {
+                least = (side, lack);
+                out.gaps = Some(own);
+            }
+        }
+        for own in std::iter::once(g).chain(around_grip.map(|a| a.1)) {
             if self.moved(out, &own, &what) {
                 out.gaps = Some(own);
                 return;
             }
         }
-        if self.moved(out, &g, &what) {
-            return;
-        }
+        let (side, least) = least;
         if least < TIGHT {
             return say(out, Level::Doubt, format!("The opening for {what} is tight: {:.1} mm of room {}", least.max(0.0), SIDES[side]), "Printed cases come out up to 0.2 mm smaller. Make it a little larger.");
         }

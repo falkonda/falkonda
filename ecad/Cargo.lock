@@ -1538,6 +1538,7 @@ dependencies = [
 name = "ecad-enclosure"
 version = "0.2.0"
 dependencies = [
+ "earcut",
  "ecad-board",
  "ecad-compute",
  "ecad-geom",
@@ -1547,6 +1548,7 @@ dependencies = [
  "ecad-roles",
  "ecad-solid",
  "ecad-space",
+ "ecad-step",
  "rayon",
  "serde_json",
 ]
