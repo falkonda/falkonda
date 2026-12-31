@@ -873,7 +873,7 @@ impl Renderer {
             for (shape, range) in &drawn.seen {
                 put(p, shape, shape.solid..shape.solid + shape.clear, range.clone());
             }
-            for s in &m.loose {
+            if let Some(s) = &m.loose {
                 put(p, s, s.solid..s.solid + s.clear, 0..1);
             }
         }

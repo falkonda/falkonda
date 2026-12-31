@@ -96,7 +96,7 @@ impl Look {
         let unknown = (0..case.pieces.len()).filter(is_case).filter(|&i| case.pieces[i].is_guess && !case.pieces[i].is_clear).count();
         if unknown > 0 {
             let title = "The file doesn't say what the case is made of: taken as plastic".to_owned();
-            findings.push(place(Level::Note, title, "Choose the material if it is another. Metal leads warmth away, and keeps radio in".to_owned()));
+            findings.push(place(Level::Note, title, "Choose the material if it is another. Metal leads warmth away, best if it is painted, and keeps radio in".to_owned()));
         }
         if !ecad_flex::Flex::of(fitted.board).bends.is_empty() {
             let title = "The bends of this board are not in the check: it is taken as flat".to_owned();

@@ -375,15 +375,13 @@ impl Look<'_> {
                 out,
                 Level::Wrong,
                 format!("The plug for {what} doesn't go in: {:.1} mm are missing {}", -least, SIDES[side]),
-                &format!("The plug is {}. {}", nose.says(), widen(&g)),
+                &format!("The plug is {}. {}", nose.says(), widen(&ahead, &nose, &g)),
             );
         }
         let behind = out.behind.unwrap_or(0.0);
         // Openings are often made for the grip, also where the plug would go in without.
-        let around_grip = plug.grip.filter(|_| outline == nose).map(|grip| {
-            let outside = |u: f64, v: f64| s.is_free(u, v, plug.reach.min(behind - 0.05).max(0.0));
-            (grip, gaps(&outside, &grip))
-        });
+        let outside = |u: f64, v: f64| s.is_free(u, v, plug.reach.min(behind - 0.05).max(0.0));
+        let around_grip = plug.grip.filter(|_| outline == nose).map(|grip| (grip, gaps(&outside, &grip)));
         let mut least = (side, least);
         if let Some((grip, own)) = around_grip.filter(|_| behind > plug.reach) {
             let (side, lack) = narrowest(&own);
@@ -391,11 +389,12 @@ impl Look<'_> {
                 let short = behind - plug.reach;
                 let level = if short < 0.3 { Level::Doubt } else { Level::Wrong };
                 out.gaps = Some(own);
+                let cure = shifted(&outside, &grip, &own).map_or_else(|| format!("Make the opening at least {} there", Outline::new(grip.wide + 0.6, grip.high + 0.6, grip.round).says()), |by| format!("The opening is large enough: move it {by}"));
                 return say(
                     out,
                     level,
                     format!("The plug for {what} stops {short:.1} mm before it is in: its grip is too large for the opening, by {:.1} mm {}", -lack, SIDES[side]),
-                    &format!("The socket lies {behind:.1} mm behind the outside of the case. Make the opening at least {} there, or bring the socket closer. Grips differ from cable to cable.", Outline::new(grip.wide + 0.6, grip.high + 0.6, grip.round).says()),
+                    &format!("The socket lies {behind:.1} mm behind the outside of the case. {cure}, or bring the socket closer. Grips differ from cable to cable."),
                 );
             }
             if lack < least.1 {
@@ -601,7 +600,19 @@ fn side_words(d: [f64; 2]) -> &'static str {
 }
 
 /// Where an opening has to grow.
-fn widen(g: &[f64; 4]) -> String {
+/// Where to move an opening that has room enough, but not where it is needed.
+fn shifted(free: &(impl Fn(f64, f64) -> bool + Sync), o: &Outline, g: &[f64; 4]) -> Option<String> {
+    let d = off(g);
+    let there = gaps(&|u, v| free(u + d[0], v + d[1]), o);
+    let by = toward(d.map(|v| -v), 0.1);
+    (!by.is_empty() && there.iter().all(|g| *g > TIGHT)).then_some(by)
+}
+
+/// What to do about an opening that is too small at a side. One that is large enough only stands in the wrong place.
+fn widen(free: &(impl Fn(f64, f64) -> bool + Sync), o: &Outline, g: &[f64; 4]) -> String {
+    if let Some(by) = shifted(free, o, g) {
+        return format!("The opening is large enough: move it {by}.");
+    }
     let lack = g.iter().zip(SIDES).filter(|(g, _)| **g < TIGHT);
     let all: Vec<String> = lack.map(|(g, side)| format!("{:.1} mm {side}", 0.3 - g)).collect();
     format!("Make the opening larger: {}.", all.join(", "))

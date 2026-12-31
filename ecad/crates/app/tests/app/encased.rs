@@ -124,12 +124,22 @@ fn what_one_says_is_kept_and_counts() {
     std::fs::remove_dir_all(folder).unwrap();
 }
 
-/// Brings a button of the list into view.
+/// Brings a button of the list into view, as a person does who looks for it from the top.
 fn shows(p: &mut Person, name: &str) {
     p.wait(0.05);
-    let at = p.app.place_of_button(name).unwrap_or_else(|| panic!("there is no {name}"));
-    p.app.ui.scroll_by("in its case", at[1] as f32 - 300.0);
-    p.wait(1.0);
+    p.app.ui.scroll_by("in its case", -10_000.0);
+    p.wait(0.5);
+    for _ in 0..40 {
+        if p.app.place_of_button(name).is_some() {
+            // All of it, not only its upper edge.
+            p.app.ui.scroll_by("in its case", 40.0);
+            p.wait(0.5);
+            return;
+        }
+        p.app.ui.scroll_by("in its case", 60.0);
+        p.wait(0.5);
+    }
+    panic!("there is no {name}");
 }
 
 #[test]

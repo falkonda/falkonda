@@ -133,3 +133,27 @@ fn a_board_that_bends_is_said_to_be_taken_as_flat() {
     let look = look_at(with(&format!("{} {}", zone("Flex 1", 25.0, 40.0), zone("Bend 1: 90", 30.0, 34.0))), &bodies(&openings(), 0.5), &[]);
     assert!(about(&look, About::Place).iter().any(|f| f.title.contains("taken as flat")));
 }
+
+/// Rests in the corners instead of posts for screws, as the CAD app makes them for a board without holes.
+#[test]
+fn a_board_that_only_lies_in_its_case() {
+    let mut all: Vec<_> = bodies(&openings(), 0.5).into_iter().filter(|b| b.0 != "post").collect();
+    for [x, y] in [[1.0, 1.0], [57.0, 1.0], [1.0, 37.0], [57.0, 37.0]] {
+        all.push(("rest", block([x, y, FLOOR - 0.01], [x + 2.0, y + 2.0, FLOOR + POST])));
+    }
+    let look = look_at(board(), &all, &[("", "plastic")]);
+    assert!(look.found.how == How::Fits && look.found.is_sure, "{:#?}", look.others);
+    let bad: Vec<&str> = look.findings.iter().filter(|f| f.level > Level::Note).map(|f| f.title.as_str()).collect();
+    assert_eq!(bad, [""; 0]);
+}
+
+/// An opening that has the right size and stands too high: it wants to be moved and not to be larger.
+#[test]
+fn an_opening_that_is_large_enough_is_to_be_moved() {
+    let mut all = openings();
+    let usb = all.iter_mut().find(|o| o.of == "J4").unwrap();
+    usb.at[1] += 0.9;
+    let look = look_at(board(), &bodies(&all, 0.5), &[("", "plastic")]);
+    let f = look.findings.iter().find(|f| f.level > Level::Note).unwrap();
+    assert!(f.help.to_lowercase().contains("move") && f.help.contains("0.9 mm down") && !f.help.contains("at least"), "{f:?}");
+}

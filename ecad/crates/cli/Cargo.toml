@@ -107,6 +107,7 @@ serde_json = "1"
 
 [dev-dependencies]
 earcut = "0.4"
+ecad-solid.workspace = true
 
 [lints]
 workspace = true

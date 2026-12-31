@@ -20,6 +20,8 @@ pub enum How {
     Holes(usize, usize),
     /// Case and board are measured from the same point.
     Origin,
+    /// The room between the walls is hardly larger than the board, and there is something that it can lie on.
+    Fits,
     /// In the middle of the room, on something that it can lie on. This is a guess.
     Middle,
 }
@@ -32,6 +34,7 @@ impl How {
             How::Holes(a, b) if a == b => format!("by its {a} screw holes, which are over posts of the case"),
             How::Holes(a, b) => format!("by its screw holes: {a} of {b} are over posts of the case"),
             How::Origin => "by the zero point, which case and board share".to_owned(),
+            How::Fits => "in the middle between walls that are close to it, on what it lies on".to_owned(),
             How::Middle => "a guess: in the middle of the room, as no post fits its screw holes".to_owned(),
         }
     }
@@ -60,6 +63,8 @@ struct Ring {
 
 /// Screw holes are over a post if they are no further from its middle than this, in millimetres.
 const OVER: f64 = 0.35;
+/// A room that is no more than this larger than the board holds it, in millimetres.
+const SNUG: f64 = 4.0;
 
 /// All ways to turn a board by quarters.
 fn turns() -> Vec<[P; 3]> {
@@ -236,6 +241,7 @@ pub fn seats(case: &Case, fitted: &Fitted, wants: &[Want]) -> Vec<Found> {
                 // Two that fit by chance are rare, three never happen.
                 How::Holes(n, all) => 45.0 * n as f64 / all as f64 + if n >= 3 { 10.0 } else { 0.0 },
                 How::Origin => 6.0,
+                How::Fits => 4.0,
                 _ => 0.0,
             };
             Found { points: judge.points(&seat, &own) + extra, seat, how, own, is_sure: false }
@@ -257,7 +263,8 @@ pub fn seats(case: &Case, fitted: &Fitted, wants: &[Want]) -> Vec<Found> {
         let seat = Seat { axes: [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]], origin: middle(case.room) };
         kept.push(Found { seat, how: How::Middle, own: Vec::new(), is_sure: false, points: 0.0 });
     }
-    let second = kept.get(1).map_or(f64::NEG_INFINITY, |f| f.points);
+    // A board that floats in the middle of the air is no other place for one that lies on something.
+    let second = kept[1..].iter().find(|f| f.how != How::Middle).map_or(f64::NEG_INFINITY, |f| f.points);
     kept[0].is_sure = kept[0].how != How::Middle && kept[0].points > second + 4.0;
     kept
 }
@@ -396,7 +403,8 @@ fn in_the_middle(case: &Case, fitted: &Fitted, out: &mut Vec<(Seat, How, Vec<usi
             continue;
         }
         let heights = floors.iter().filter(|f| f.0 == axis && f.1 == is_up).take(14).map(|f| f.2 + if is_up { fitted.half } else { -fitted.half });
-        for high in heights.chain([middle(case.room)[axis]]) {
+        let lying = heights.map(|h| (h, true)).chain([(middle(case.room)[axis], false)]);
+        for (high, mut fits) in lying {
             let mut center = middle(case.room);
             center[axis] = high;
             for k in (0..3).filter(|k| *k != axis) {
@@ -417,12 +425,34 @@ fn in_the_middle(case: &Case, fitted: &Fitted, out: &mut Vec<(Seat, How, Vec<usi
                         free[0] = free[0].max(from[k] - f);
                     }
                 }
+                fits &= (-0.1..SNUG).contains(&(free[1] - free[0] - wide[k]));
                 if free.iter().all(|f| f.is_finite()) {
                     center[k] = (free[0] + free[1]) / 2.0;
                 }
             }
             let seat = Seat { axes, origin: sub(center, turned.direction(middle(fitted.plate))) };
-            out.push((seat, How::Middle, Vec::new()));
+            fits = fits && lies(case, fitted, &seat);
+            out.push((seat, if fits { How::Fits } else { How::Middle }, Vec::new()));
         }
     }
+}
+
+/// Whether something of the case is right under the board, over more than half of its length or width.
+fn lies(case: &Case, fitted: &Fitted, seat: &Seat) -> bool {
+    let [low, _] = fitted.plate;
+    let wide = size(fitted.plate);
+    const SIDE: usize = 30;
+    let mut under = [[f64::INFINITY, f64::NEG_INFINITY]; 2];
+    for n in 0..SIDE * SIDE {
+        let part = [n % SIDE, n / SIDE].map(|i| (i as f64 + 0.5) / SIDE as f64);
+        let at = [low[0] + part[0] * wide[0], low[1] + part[1] * wide[1]];
+        let is_case = |z: f64| case.at(seat.point([at[0], at[1], z])).next().is_some();
+        // What goes on into the board does not hold it.
+        if fitted.is_board(at) && is_case(low[2] - 0.15) && !is_case(low[2] + 0.15) {
+            for (u, p) in under.iter_mut().zip(part) {
+                *u = [u[0].min(p), u[1].max(p)];
+            }
+        }
+    }
+    under.iter().any(|u| u[1] - u[0] > 0.5)
 }
