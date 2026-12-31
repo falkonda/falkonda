@@ -262,15 +262,14 @@ pub(crate) fn finished<'a>(router: &mut Router<'a>) -> Tidy<'a> {
 }
 
 /// The connections of a net with planes that are open where the copper is now, but could be made.
-fn open_of(router: &mut Router, net: u32) -> usize {
+fn open_of(router: &Router, net: u32) -> usize {
     router.open(net).iter().filter(|o| !o.is_impossible).count()
 }
 
 /// The connections that are open where the copper is now.
-fn count_open(router: &mut Router) -> usize {
-    let (with_planes, others): (Vec<u32>, Vec<u32>) = router.nets().into_iter().partition(|&n| router.has_planes(n));
-    let open = with_planes.iter().map(|&n| open_of(router, n)).sum::<usize>();
-    open + others.iter().map(|&n| router.missing_of(n) as usize).sum::<usize>()
+fn count_open(router: &Router) -> usize {
+    let of = |&n: &u32| if router.has_planes(n) { open_of(router, n) } else { router.missing_of(n) as usize };
+    router.nets().par_iter().map(of).sum()
 }
 
 /// Makes sure that nothing is too close to anything else: thins tracks that still are, or else
@@ -804,7 +803,7 @@ impl<'a> Tidy<'a> {
             self.vias[i].handle.take().into_iter().for_each(|h| self.world.remove(h));
         }
         let old: Vec<Strand> = strands.iter().map(|&i| self.strands[i].clone()).collect();
-        let pads = if vias.is_empty() { Vec::new() } else { self.pads_with_via(net, at) };
+        let pads = self.pads_with_via(net, &vias);
         let mut done = false;
         'found: for more in [1.05, 1.5, 2.5] {
             for turn in 0..16 {

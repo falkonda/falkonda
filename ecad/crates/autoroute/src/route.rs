@@ -1040,8 +1040,7 @@ impl<'a> Router<'a> {
                 if lacking(self) >= before {
                     for (net, route) in changed {
                         let new = std::mem::replace(&mut self.routes[net as usize], route);
-                        self.maps.count(&new.spans, false);
-                        self.maps.count(&self.routes[net as usize].spans, true);
+                        self.maps.change(&new.spans, &self.routes[net as usize].spans);
                     }
                 }
             }
@@ -1191,11 +1190,8 @@ impl<'a> Router<'a> {
 
     pub fn restore(&mut self, old: Vec<NetRoute>) {
         let new = std::mem::replace(&mut self.routes, old);
-        for r in &new {
-            self.maps.count(&r.spans, false);
-        }
-        for r in &self.routes {
-            self.maps.count(&r.spans, true);
+        for (new, old) in new.iter().zip(&self.routes) {
+            self.maps.change(&new.spans, &old.spans);
         }
     }
 
@@ -1215,8 +1211,7 @@ impl<'a> Router<'a> {
             let spans = self.cover(net, &self.routes[net as usize].wires);
             self.routes[net as usize].moved.clear();
             let old = std::mem::replace(&mut self.routes[net as usize].spans, spans);
-            self.maps.count(&old, false);
-            self.maps.count(&self.routes[net as usize].spans, true);
+            self.maps.change(&old, &self.routes[net as usize].spans);
         }
     }
 
@@ -1790,13 +1785,24 @@ impl<'a> Router<'a> {
     /// The pieces of a net's planes. `own` says where the net is counted in the maps, if it is.
     fn islands(&self, net: u32, own: Option<&Own>) -> Option<Islands> {
         let sheets = &self.sheets[net as usize];
-        (!sheets.is_empty()).then(|| Islands::find(&self.maps, net, sheets, own))
+        (!sheets.is_empty()).then(|| Islands::find(&self.maps, net, sheets, own, own.is_none()))
     }
 
     /// Lets a thread work on a net that stays counted in the maps.
     fn work<T>(&self, net: u32, f: impl FnOnce(&mut Scratch, &Own) -> T) -> T {
         let me = rayon::current_thread_index().unwrap_or(self.workers.len() - 1);
-        let Worker { scratch, own } = &mut *self.workers[me].lock().unwrap();
+        let (mut held, mut spare);
+        // Whoever waits for other cores while working on a net may get here again, and would wait for itself.
+        let Worker { scratch, own } = match self.workers[me].try_lock() {
+            Ok(worker) => {
+                held = worker;
+                &mut *held
+            }
+            Err(_) => {
+                spare = Worker::default();
+                &mut spare
+            }
+        };
         let planes = self.sheets[net as usize].iter().map(|s| s.map);
         own.mark(&self.maps, net, self.task.nets[net as usize].class, planes, &self.routes[net as usize].spans);
         let out = f(scratch, own);
@@ -2260,22 +2266,31 @@ impl<'a> Router<'a> {
 
     /// Says where the copper of a net really is, once it has been moved off the grid.
     pub fn set_copper(&mut self, net: u32, strands: &[&Strand], vias: &[&PlacedVia]) {
-        let mut spans = Vec::new();
+        /// So many go to one core.
+        const EACH: usize = 32;
         let class = self.task.nets[net as usize].class;
-        for s in strands {
-            for p in s.points.windows(2) {
+        let of_strands = strands.par_chunks(EACH).map(|some| {
+            let mut spans = Vec::new();
+            for (s, p) in some.iter().flat_map(|s| s.points.windows(2).map(move |p| (s, p))) {
                 self.maps.cover_line(self.task, class, s.half, s.layer, p[0], p[1], &mut spans);
             }
-        }
-        for v in vias {
-            self.maps.cover_via(self.task, self.maps.via_of[class][v.kind as usize] as usize, class, v.at, &mut spans);
-        }
+            spans
+        });
+        let of_vias = vias.par_chunks(EACH).map(|some| {
+            let mut spans = Vec::new();
+            for v in some {
+                self.maps.cover_via(self.task, self.maps.via_of[class][v.kind as usize] as usize, class, v.at, &mut spans);
+            }
+            spans
+        });
+        let mut spans = of_strands.chain(of_vias).collect::<Vec<_>>().concat();
         for g in self.gates_of(&self.routes[net as usize].wires) {
             for (a, b, half) in g.pieces() {
                 self.maps.cover_line(self.task, class, half, g.layer, a, b, &mut spans);
             }
         }
         self.routes[net as usize].wires.iter().for_each(|w| self.cover_leads(w, &mut spans));
+        spans.par_sort();
         Maps::settle(&mut spans);
         let grid = &self.maps.grid;
         // They were not all right at their points before.
@@ -2285,8 +2300,7 @@ impl<'a> Router<'a> {
         });
         self.routes[net as usize].moved = moved.filter(|m| m.0 != m.1).collect();
         let old = std::mem::replace(&mut self.routes[net as usize].spans, spans);
-        self.maps.count(&old, false);
-        self.maps.count(&self.routes[net as usize].spans, true);
+        self.maps.change(&old, &self.routes[net as usize].spans);
     }
 
     /// The same for a pair, once it has its two lines. Next to vias these need more room in some places
@@ -2305,8 +2319,7 @@ impl<'a> Router<'a> {
         self.routes[net as usize].wires.iter().for_each(|w| self.cover_leads(w, &mut spans));
         Maps::settle(&mut spans);
         let old = std::mem::replace(&mut self.routes[net as usize].spans, spans);
-        self.maps.count(&old, false);
-        self.maps.count(&self.routes[net as usize].spans, true);
+        self.maps.change(&old, &self.routes[net as usize].spans);
         // They stay there, so nobody needs to try to push them aside.
         let before = self.maps.block(&self.routes[net as usize].spans);
         self.closed.insert(net, before);
@@ -2314,8 +2327,7 @@ impl<'a> Router<'a> {
 
     /// Gives a net the ways back that it had before.
     pub fn put_back(&mut self, net: u32, old: NetRoute) {
-        self.maps.count(&self.routes[net as usize].spans, false);
-        self.maps.count(&old.spans, true);
+        self.maps.change(&self.routes[net as usize].spans, &old.spans);
         self.routes[net as usize] = old;
     }
 
@@ -2327,16 +2339,16 @@ impl<'a> Router<'a> {
     }
 
     /// The pieces of a net's planes where all copper is now.
-    pub fn islands_now(&mut self, net: u32) -> Option<Islands> {
-        let spans = self.routes[net as usize].spans.clone();
-        self.maps.count(&spans, false);
-        let islands = self.islands(net, None);
-        self.maps.count(&spans, true);
-        islands
+    pub fn islands_now(&self, net: u32) -> Option<Islands> {
+        let sheets = &self.sheets[net as usize];
+        (!sheets.is_empty()).then(|| {
+            let own = Own::of_planes(&self.maps, sheets.iter().map(|s| (s.map, s.layer)), &self.routes[net as usize].spans);
+            Islands::find(&self.maps, net, sheets, Some(&own), true)
+        })
     }
 
     /// The connections of a net that are open where its copper is now.
-    pub fn open(&mut self, net: u32) -> Vec<Open> {
+    pub fn open(&self, net: u32) -> Vec<Open> {
         let islands = self.islands_now(net);
         let route = &self.routes[net as usize];
         let pins = &self.task.nets[net as usize].pins;

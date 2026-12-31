@@ -260,8 +260,8 @@ struct Run {
 }
 
 impl Islands {
-    /// `own` says where the net itself is counted in the maps, if it is.
-    pub fn find(maps: &Maps, net: u32, sheets: &[Sheet], own: Option<&Own>) -> Islands {
+    /// `own` says where the net itself is counted in the maps, if it is. Several cores may help if `is_shared`.
+    pub fn find(maps: &Maps, net: u32, sheets: &[Sheet], own: Option<&Own>, is_shared: bool) -> Islands {
         let grid = &maps.grid;
         let mut layers: Vec<Option<(usize, Vec<Vec<Run>>)>> = vec![None; grid.layers];
         let mut count = 0;
@@ -300,7 +300,7 @@ impl Islands {
                 runs
             };
             // Not while a thread works on a net: it could begin another one before that is done.
-            let mut rows: Vec<Vec<Run>> = if own.is_none() { (first..end).into_par_iter().map(row).collect() } else { (first..end).map(row).collect() };
+            let mut rows: Vec<Vec<Run>> = if is_shared { (first..end).into_par_iter().map(row).collect() } else { (first..end).map(row).collect() };
             for r in rows.iter_mut().flatten() {
                 r.island = count;
                 count += 1;

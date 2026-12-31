@@ -17,6 +17,7 @@ use crate::task::{Gap, SLACK, Task, Thing, ViaSize};
 use ecad_geom::{Nm, Rect, Vec2};
 use ecad_shape::Tree;
 use rayon::prelude::*;
+use std::cmp::Ordering;
 use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex};
 
@@ -694,7 +695,8 @@ impl Maps {
 
     /// Joins spans that overlap, so that a net counts once in each cell.
     pub fn settle(spans: &mut Vec<Span>) {
-        // It mostly consists of parts that are in order.
+        // It mostly consists of parts that are in order. Other cores can't help here: a thread that works on a net
+        // could begin another one while it waits for them.
         spans.sort();
         let mut kept = 0;
         for i in 0..spans.len() {
@@ -719,6 +721,25 @@ impl Maps {
             self.cells_of(s).iter_mut().for_each(|c| *c = c.wrapping_add(one));
         }
         self.look_again(spans);
+    }
+
+    /// Counts a net's copper where it is now instead of where it was, both [settled](Maps::settle). What is in both stays as it is.
+    pub fn change(&mut self, old: &[Span], new: &[Span]) {
+        let (mut gone, mut come) = (Vec::new(), Vec::new());
+        let (mut i, mut k) = (0, 0);
+        while let (Some(a), Some(b)) = (old.get(i), new.get(k)) {
+            match a.cmp(b) {
+                Ordering::Less => gone.push(*a),
+                Ordering::Greater => come.push(*b),
+                Ordering::Equal => {}
+            }
+            i += (a <= b) as usize;
+            k += (b <= a) as usize;
+        }
+        gone.extend_from_slice(&old[i..]);
+        come.extend_from_slice(&new[k..]);
+        self.count(&gone, false);
+        self.count(&come, true);
     }
 
     /// Closes points for all nets. Gives who had them.
