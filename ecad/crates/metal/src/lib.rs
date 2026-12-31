@@ -16,6 +16,7 @@ pub use check::{Fault, Kind, check, warnings};
 pub use make::{make, unmake};
 pub use rules::{AREA, HOLE, METAL_GAP, keep, settle, try_on};
 
+pub use ecad_board::conducts;
 use ecad_board::{Board, Layer};
 
 /// What a board on metal is made of. Lengths are in millimetres.
@@ -63,7 +64,7 @@ impl Metal {
             if name == Layer::F_CU.name() {
                 (is_below, out.copper) = (true, own.unwrap_or(out.copper));
             } else if is_below && Layer::from_name(&name).is_none_or(|l| l.name() != name) {
-                let words: Vec<(f64, String)> = sheets(board, layer);
+                let words: Vec<(f64, String)> = ecad_board::sheets(doc, layer);
                 for (height, material) in words {
                     if is_metal {
                         continue;
@@ -92,28 +93,13 @@ impl Metal {
 /// Glass and epoxy, where the material does not say it.
 const USUAL_GLASS: f64 = 0.3;
 
-/// The sheets of one place in the list, each with its height and material.
-fn sheets(board: &Board, layer: ecad_sexpr::NodeId) -> Vec<(f64, String)> {
-    let doc = &board.doc;
-    let mut out = vec![(0.0, String::new())];
-    for a in doc.args(layer).skip(1) {
-        let value = || doc.arg(a, 0).map(|v| doc.text(v).into_owned()).unwrap_or_default();
-        let last = out.last_mut().expect("there is one");
-        match doc.head(a) {
-            None if doc.raw(a) == "addsublayer" => out.push((0.0, String::new())),
-            Some("thickness") => last.0 = value().parse().unwrap_or(0.0),
-            Some("material") => last.1 = value(),
-            _ => {}
-        }
-    }
-    out
-}
 
-/// What a material says about its heat, as in `Thermal prepreg 1.5 W/mK`.
-pub fn conducts(material: &str) -> Option<f64> {
-    let name = material.to_lowercase();
-    let end = name.find("w/m").or_else(|| name.find("w/(m"))?;
-    let words = name[..end].trim_end();
-    let start = words.rfind(|c: char| !c.is_ascii_digit() && c != '.').map_or(0, |i| i + 1);
-    words[start..].parse().ok().filter(|v| *v > 0.0)
+
+/// The colour of the solder mask on the front, if the board says it.
+pub fn mask(board: &Board) -> Option<String> {
+    let doc = &board.doc;
+    let list = doc.find(doc.find(doc.root(), "setup")?, "stackup")?;
+    let is_mask = |l: &ecad_sexpr::NodeId| doc.arg(*l, 0).is_some_and(|a| doc.text(a) == Layer::F_MASK.name());
+    let own = doc.find_all(list, "layer").find(is_mask)?;
+    doc.find(own, "color").and_then(|c| doc.arg(c, 0)).map(|a| doc.text(a).into_owned())
 }

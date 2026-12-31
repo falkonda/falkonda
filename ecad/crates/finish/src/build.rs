@@ -1,7 +1,8 @@
 //! Makes a board of a schematic, or brings one up to date, with all parts placed and connected.
 
 use crate::doubts::{About, Doubt, count, doubts};
-use crate::ground::add_ground_inside;
+use crate::ground::{add_ground, add_ground_inside};
+use crate::spread::add_heat_areas;
 use crate::holes::widen_holes;
 use crate::trim::trim_print;
 use crate::ready::{marked, ready as prepared};
@@ -253,7 +254,7 @@ pub fn complete(
 ) -> Result<(Board, Option<Doubt>), EditError> {
     if board.footprints.iter().any(|f| !f.pads.is_empty()) {
         watch.begin("laying what is still open");
-        let has_areas = board.zones.iter().any(|z| z.keepout.is_none());
+        let mut has_areas = board.zones.iter().any(|z| z.keepout.is_none());
         let rules = Rules::load(&board, &Places::new(&board));
         ecad_intent::join_strong_pads(&mut board, &rules)?;
         // Tracks of the mains need room on the other layers, too. That takes copper of areas away that other
@@ -279,7 +280,11 @@ pub fn complete(
         }
         if gets_ground {
             let roles = Roles::of(&board);
+            if ecad_board::is_on_metal(&board.doc) {
+                has_areas |= add_ground(&mut board, &roles)?;
+            }
             add_ground_inside(&mut board, &roles)?;
+            has_areas |= add_heat_areas(&mut board, &roles)? > 0;
         }
         if has_areas {
             ecad_isolation::free_areas(&mut board)?;

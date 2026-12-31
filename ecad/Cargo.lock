@@ -1757,6 +1757,7 @@ dependencies = [
  "ecad-metal",
  "ecad-panel",
  "ecad-paper",
+ "ecad-pattern",
  "ecad-poly",
  "ecad-project",
  "ecad-repeat",

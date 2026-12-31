@@ -370,3 +370,58 @@ fn a_potted_module_loses_warmth_over_its_case() {
     );
     near(Paths::of(&b.footprints[0]).air.unwrap(), 133.0, 0.03);
 }
+
+/// A board on aluminium with copper all over its front. The sheets go by what `ecad aluminium` writes.
+fn on_metal(shape: &str, copper: &str, thick: f64, insulation: f64, conducts: f64, metal: f64) -> Board {
+    let stack = format!(
+        r#"(setup (stackup (layer "F.Cu" (type "copper") (thickness {thick}))
+        (layer "dielectric 1" (type "core") (thickness {insulation}) (material "Thermal prepreg {conducts} W/mK")
+            addsublayer (thickness {metal}) (material "Al"))
+        (layer "B.Cu" (type "copper") (thickness 0))))"#
+    );
+    board(&format!("{stack}{shape}{copper}"))
+}
+
+/// Cree's "Optimizing PCB thermal performance": 70 µm of copper, 0.1 mm of insulation of 2.2 W/mK and 1.588 mm of
+/// aluminium under a star of about 270 mm² come to "roughly 0.2 °C/W" from the front to the back. They take 150 W/mK
+/// for the aluminium, we take 140.
+#[test]
+fn a_star_on_aluminium_resists_as_cree_says() {
+    // On a larger board, so that nothing leaves over its edge.
+    let side = 80.0;
+    let board = on_metal(&outline(side, side), &square(0.0, side, "F.Cu"), 0.07, 0.1, 2.2, 1.588);
+    let body = Body::new(&board).unwrap();
+    let watts = 1000.0;
+    let spots: Vec<_> = evenly(side).into_iter().map(|s| Spot { watts: s.watts * watts, ..s }).collect();
+    let warm = body.warmth(given(100.0), &[], &spots);
+    let [front, back] = [Layer::F_CU, Layer::B_CU].map(|l| {
+        let cells: Vec<f64> = warm.cells(&body, l).into_iter().flatten().collect();
+        cells.iter().sum::<f64>() / cells.len() as f64
+    });
+    let through = watts - 100e-6 * side * side * (front - 20.0);
+    let found = (front - back) / through * side * side / 270.0;
+    println!("{found:.4} °C/W");
+    near(found, 0.1 / 2.2e-3 / 270.0 + 1.588 / 0.14 / 270.0, 0.03);
+    near(found, 0.2, 0.1);
+}
+
+/// One watt in a round place of 3 mm radius on wide copper: `P / (A h) * (1 - m a K1(m a))` above the metal under it,
+/// where `h` is what a square millimetre of insulation passes on and `m² = h / (copper along)`.
+#[test]
+fn warmth_spreads_in_the_copper_over_the_metal() {
+    const SIDE: f64 = 40.0;
+    let board = on_metal(&outline(SIDE, SIDE), &square(0.0, SIDE, "F.Cu"), 0.035, 0.1, 1.0, 1.465);
+    let body = Body::new(&board).unwrap();
+    let radius: f64 = 3.0;
+    let grid = (0..120 * 120).map(|i| (f64::from(i % 120) * 0.05 - 2.975, f64::from(i / 120) * 0.05 - 2.975));
+    let inside: Vec<_> = grid.filter(|(x, y)| x.hypot(*y) < radius).collect();
+    let watts = 1.0 / inside.len() as f64;
+    let spots: Vec<_> = inside.iter().map(|(x, y)| Spot { at: at(20.0 + x, 20.0 + y), layer: Layer::F_CU, watts }).collect();
+    let warm = body.warmth(given(20.0), &[], &spots);
+    let [front, back] = [Layer::F_CU, Layer::B_CU].map(|l| warm.at(&body, at(20.0, 20.0), l).unwrap());
+    let h = 1e-3 / 0.1;
+    let m = (h / (COPPER * 0.035)).sqrt();
+    let wanted = 1.0 / (std::f64::consts::PI * radius * radius * h) * (1.0 - m * radius * bessel(m * radius)[3]);
+    println!("{:.3} {wanted:.3}", front - back);
+    near(front - back, wanted, 0.05);
+}

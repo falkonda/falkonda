@@ -80,11 +80,18 @@ fn whole(board: &Board, areas: &[(Layer, NetId)]) -> Vec<(Layer, NetId, PolySet)
 /// The text of an area. One with a higher rank goes first where two overlap. `thin` is the gap to others and the
 /// thinnest copper.
 pub(crate) fn zone(layer: Layer, outline: &[Pt], rank: u32, thin: f64) -> String {
+    zone_with(layer, outline, rank, thin, "", false)
+}
+
+/// The same with a name. A solid one joins pads all around, which takes the most heat away.
+pub(crate) fn zone_with(layer: Layer, outline: &[Pt], rank: u32, thin: f64, name: &str, is_solid: bool) -> String {
+    let name = if name.is_empty() { String::new() } else { format!(" (name \"{name}\")") };
+    let solid = if is_solid { "yes " } else { "" };
     let points: String = outline.iter().map(|p| format!("(xy {} {})", format_mm(p.x), format_mm(p.y))).collect();
     let priority = if rank > 0 { format!(" (priority {rank})") } else { String::new() };
     format!(
-        "(zone (net 0) (net_name \"\") (layer \"{}\") (hatch edge 0.5){priority} \
-         (connect_pads (clearance {thin})) (min_thickness {thin}) \
+        "(zone (net 0) (net_name \"\") (layer \"{}\"){name} (hatch edge 0.5){priority} \
+         (connect_pads {solid}(clearance {thin})) (min_thickness {thin}) \
          (fill yes (thermal_gap 0.3) (thermal_bridge_width 0.3)) (polygon (pts {points})))",
         layer.name()
     )

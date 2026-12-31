@@ -30,6 +30,7 @@ ecad-intent.workspace = true
 ecad-isolation.workspace = true
 ecad-panel.workspace = true
 ecad-paper.workspace = true
+ecad-pattern.workspace = true
 ecad-poly.workspace = true
 ecad-project.workspace = true
 ecad-library.workspace = true

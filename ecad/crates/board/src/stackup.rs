@@ -196,3 +196,31 @@ mod tests {
         assert_eq!((board.thickness, board.doc.write(Default::default())), (1_600_000, before));
     }
 }
+
+/// What a material says about its heat, as in `Thermal prepreg 1.5 W/mK`.
+pub fn conducts(material: &str) -> Option<f64> {
+    let name = material.to_lowercase();
+    let end = name.find("w/m").or_else(|| name.find("w/(m"))?;
+    let words = name[..end].trim_end();
+    let start = words.rfind(|c: char| !c.is_ascii_digit() && c != '.').map_or(0, |i| i + 1);
+    words[start..].parse().ok().filter(|v| *v > 0.0)
+}
+
+/// What a board on metal has not, though KiCad always lists it: everything on the bare side.
+pub const BEHIND_METAL: [Layer; 5] = [Layer::B_CU, Layer::B_MASK, Layer::B_PASTE, Layer::B_SILK, Layer::B_ADHES];
+
+/// The sheets of one entry in the list of layers, each with its height and material.
+pub fn sheets(doc: &Doc, layer: NodeId) -> Vec<(f64, String)> {
+    let mut out = vec![(0.0, String::new())];
+    for a in doc.args(layer).skip(1) {
+        let value = || doc.arg(a, 0).map(|v| doc.text(v).into_owned()).unwrap_or_default();
+        let last = out.last_mut().expect("there is one");
+        match doc.head(a) {
+            None if doc.raw(a) == "addsublayer" => out.push((0.0, String::new())),
+            Some("thickness") => last.0 = value().parse().unwrap_or(0.0),
+            Some("material") => last.1 = value(),
+            _ => {}
+        }
+    }
+    out
+}

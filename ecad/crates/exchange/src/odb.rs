@@ -871,7 +871,8 @@ fn rows(d: &Design, layers: &[String], runs: &[String], taken: &mut HashSet<Stri
     }
     out.push(row(BOTTOM, "COMPONENT"));
     for (r, run_name) in d.runs.iter().zip(runs) {
-        let ends = [r.run.from, r.run.to].map(|l| name(l).unwrap_or_default());
+        // On metal there is only the front.
+        let ends = [r.run.from, r.run.to].map(|l| name(l).or_else(|| name(L::F_CU)).unwrap_or_default());
         let kind = if r.run.is_backdrill { "ADD_TYPE=BACKDRILL\n" } else { "" };
         // The table counts from the front, whichever side the drill comes from.
         let from_back = r.run.from.copper_depth() > r.run.to.copper_depth();

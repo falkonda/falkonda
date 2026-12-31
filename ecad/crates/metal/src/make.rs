@@ -69,6 +69,8 @@ pub fn unmake(board: &Board) -> Result<Board, String> {
     }
     let root = doc.root();
     let areas: Vec<_> = board.zones.iter().filter(|z| z.keepout.is_some() && z.name == AREA).map(|z| z.node).collect();
-    areas.into_iter().for_each(|n| drop(doc.remove(root, n)));
+    areas.into_iter().for_each(|n| {
+        doc.remove(root, n);
+    });
     Board::open_as(&board.path, doc.write(Default::default())).map_err(|e| e.to_string())
 }

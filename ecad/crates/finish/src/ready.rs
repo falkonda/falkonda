@@ -91,7 +91,8 @@ impl Ready {
     pub fn add_ground(&self, board: &mut Board) -> Result<(), EditError> {
         // Nothing may be on the metal, so this comes first.
         board.edit("Keep off the metal", |e| ecad_metal::settle(e).map(drop))?;
-        if self.is_bare {
+        // With one layer, all of ground gets tracks first. Copper beside them only helps them later, and none has to go through it.
+        if self.is_bare && !ecad_board::is_on_metal(&board.doc) {
             add_ground(board, &self.roles)?;
             let rules = Rules::load(board, &Places::new(board));
             ecad_intent::join_strong_pads(board, &rules)?;
