@@ -58,7 +58,7 @@ fn main() -> Result<(), String> {
         }
         // What only parts of the board need has to be there after many other changes too.
         for _ in 0..4 {
-            run(&board, &memory);
+            let _ = run(&board, &memory);
         }
         for (name, change) in CHANGES {
             let before = board.clone();
