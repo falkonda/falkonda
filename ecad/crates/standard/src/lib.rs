@@ -14,7 +14,9 @@ mod diode;
 mod dip;
 mod draw;
 mod fiducial;
+mod flat;
 mod header;
+mod hirose;
 mod hole;
 mod idc;
 mod jst;
@@ -212,6 +214,16 @@ pub fn libraries() -> Vec<Library> {
             name: "Connector_Samtec_MicroPower",
             description: "Connectors from board to board for power, 2 mm, Samtec UMPT and UMPS",
             footprints: samtec_fast::micro_power(),
+        },
+        Library {
+            name: "Connector_FFC-FPC",
+            description: "Connectors for flat cables",
+            footprints: flat::all(),
+        },
+        Library {
+            name: "Connector_Hirose_DF40",
+            description: "Small connectors from board to board, 0.4 mm, Hirose DF40",
+            footprints: hirose::small(),
         },
         Library {
             name: "Connector_Samtec_HLE_SMD",
