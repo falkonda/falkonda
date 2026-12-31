@@ -21,9 +21,11 @@ mod fold;
 mod hatch;
 mod limits;
 mod motion;
+mod lanes;
 mod names;
 mod sheets;
 mod stacks;
+mod tracks;
 
 pub use change::{Plan, across, add_area, add_bend, add_stiffener, is_unsettled, hatch_area, make_whole, remove, set_area, set_bend, set_stiffener, settle, stiffen, usual_layers};
 pub use check::{Fault, Kind, Repair, Severity, check, repair};
@@ -33,4 +35,5 @@ pub use limits::{Limits, limits};
 pub use motion::Motion;
 pub use names::{Free, MOST_ANGLE, Material, Way, explain, heading, is_area, is_edge, is_hatched};
 pub use sheets::{Layup, Sheet, film_and_glue, is_film};
+pub use tracks::lay_tracks;
 pub use stacks::{FILMS, Film, STIFF, thinnest};

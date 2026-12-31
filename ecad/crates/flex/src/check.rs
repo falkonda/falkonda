@@ -7,6 +7,7 @@ use crate::fold::{Fold, Stuck};
 use crate::limits::{FROM_BEND, FROM_EDGE_HOLES, STIFFENER_FROM_BEND};
 use crate::names::{Way, is_hatched};
 use crate::stacks::part_film;
+use crate::tracks::lay_tracks;
 use ecad_board::{Board, Layer, LayerSet, NetId, PadKind, Track};
 pub use ecad_finding::Severity;
 use ecad_geom::{MM, Nm, Pt, Vec2, format_mm};
@@ -98,6 +99,8 @@ pub enum Repair {
     Across(usize),
     /// Crossed lines in place of solid copper, for a bend by its place in [`Flex::bends`].
     Hatch(usize),
+    /// Tracks straight across and beside each other, for a bend by its place in [`Flex::bends`].
+    Tracks(usize),
     /// Stiffeners under these footprints.
     Stiffen(Vec<usize>),
 }
@@ -105,7 +108,7 @@ pub enum Repair {
 impl Repair {
     /// One of the titles.
     pub fn named(title: &str) -> Option<&'static str> {
-        let all = [Repair::Settle, Repair::Film(0), Repair::Radius(0), Repair::Across(0), Repair::Hatch(0), Repair::Stiffen(Vec::new())];
+        let all = [Repair::Settle, Repair::Film(0), Repair::Radius(0), Repair::Across(0), Repair::Hatch(0), Repair::Tracks(0), Repair::Stiffen(Vec::new())];
         all.iter().map(Repair::title).find(|t| *t == title)
     }
 
@@ -117,6 +120,7 @@ impl Repair {
             Repair::Radius(_) => "Bend it wider",
             Repair::Across(_) => "Make it reach across",
             Repair::Hatch(_) => "Hatch the copper there",
+            Repair::Tracks(_) => "Lay these tracks well",
             Repair::Stiffen(_) => "Add stiffeners",
         }
     }
@@ -170,6 +174,7 @@ pub fn repair(board: &Board, repair: &Repair) -> Result<Plan, String> {
             let line = line.ok_or("A rigid part is in the way there. Draw the bend again")?;
             Ok(set_bend(&flex, &Bend { line, ..b.clone() }, b.way))
         }
+        Repair::Tracks(bend) => lay_tracks(board, &[*bend], &[]),
         Repair::Stiffen(parts) => stiffen_all(board, parts),
     }
 }
@@ -183,7 +188,7 @@ fn mm(v: Nm) -> String {
 }
 
 /// "R1, R2 and 5 more".
-fn listed(names: &[String]) -> String {
+pub(crate) fn listed(names: &[String]) -> String {
     const MOST: usize = 4;
     match names {
         [] => String::new(),
@@ -225,9 +230,9 @@ pub fn check(board: &Board) -> Vec<Fault> {
         out.extend(bend(&flex, i, b));
         let Some(area) = b.area.map(|a| &flex.areas[a]) else { continue };
         holes_at_bend(board, b, &mut out);
-        out.extend(slant(board, b, area));
+        out.extend(slant(board, b, area).map(|f| f.with(Repair::Tracks(i))));
         if b.way.moves {
-            out.extend(stacked(board, b, area));
+            out.extend(stacked(board, b, area).map(|f| f.with(Repair::Tracks(i))));
             let is_hatched = b.way.is_hatched || area.is_hatched;
             out.extend(solid(board, b, area).map(|f| if is_hatched { f } else { f.with(Repair::Hatch(i)) }));
         }

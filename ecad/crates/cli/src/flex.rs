@@ -126,9 +126,11 @@ pub fn run(file: &str, words: &[&str]) -> Outcome {
             let nodes = names_in(names).iter().map(|n| named(&flex, n).map(|i| i.node())).collect::<Result<Vec<_>, _>>()?;
             ecad_flex::remove(&nodes)
         }
+        ["tracks", ref names @ ..] => tracks(&board, &flex, names)?,
         ["fix", ref numbers @ ..] => return fix(&mut board, numbers, options.out.unwrap_or(file)),
         _ => return Err(format!("ecad flex can't do: {}. See ecad help", words.join(" ")).into()),
     };
+    plan.notes.iter().for_each(|n| println!("{n}"));
     board.edit(plan.label, |e| plan.apply(e))?;
     let _ = save(&mut board, options.out.unwrap_or(file))?;
     show(&board, false).map(|_| ExitCode::SUCCESS)
@@ -185,6 +187,16 @@ fn change(board: &Board, flex: &Flex, name: &str, o: &Options) -> Result<Plan, S
     }
 }
 
+/// Lays the tracks well that go over bends or through flexible parts: those with these names, or all.
+fn tracks(board: &Board, flex: &Flex, names: &[&str]) -> Result<Plan, String> {
+    let named = names_in(names).iter().map(|n| named(flex, n).map(|i| i.node())).collect::<Result<Vec<_>, _>>()?;
+    let is_meant = |n: NodeId| named.is_empty() || named.contains(&n);
+    let areas: Vec<usize> = flex.areas.iter().enumerate().filter(|(_, a)| a.node.is_some_and(is_meant)).map(|(i, _)| i).collect();
+    let is_in = |b: &Bend| is_meant(b.node) || b.area.is_some_and(|a| areas.contains(&a));
+    let bends: Vec<usize> = flex.bends.iter().enumerate().filter(|(_, b)| is_in(b)).map(|(i, _)| i).collect();
+    ecad_flex::lay_tracks(board, &bends, &areas)
+}
+
 /// Puts right what can be put right without asking, or only what has these numbers in the list.
 fn fix(board: &mut Board, numbers: &[&str], out: &str) -> Outcome {
     let found = check(board);
@@ -206,7 +218,14 @@ fn fix(board: &mut Board, numbers: &[&str], out: &str) -> Outcome {
         if !check(board).iter().any(|g| g.repair.as_ref() == Some(r)) {
             continue;
         }
-        let plan = repair(board, r)?;
+        let plan = match repair(board, r) {
+            Ok(plan) => plan,
+            Err(why) => {
+                println!("{} is not possible: {why}", r.title());
+                continue;
+            }
+        };
+        plan.notes.iter().for_each(|n| println!("{n}"));
         board.edit(plan.label, |e| plan.apply(e))?;
         println!("{}: {}", r.title(), f.text);
         count += 1;
