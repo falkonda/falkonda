@@ -15,7 +15,7 @@ Falkonda's own.
 one, or up to three one after the other, such as `P` and then `W`. The wheel, when you press it without moving, and the
 two buttons at the thumb of a mouse can be chosen like keys. It says at once what would lose its key.
 
-**Key for a script…** gives one to a script of yours, which then runs on what is open.
+*Key for a script…* gives one to a script of yours, which then runs on what is open.
 
 ## Everywhere
 

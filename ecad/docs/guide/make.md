@@ -83,7 +83,7 @@ They are in the folder `fabrication` beside your board:
 
 As a command: `ecad fab board.kicad_pcb fabrication`.
 
-**More columns for the assembly house** (with the version after 0.7.0): tick fields of your parts, such as *Tolerance* or *MPN*,
+More columns for the assembly house (with the version after 0.7.0): tick fields of your parts, such as *Tolerance* or *MPN*,
 below the list of files. They become columns of `…-all-pos.csv`, so nobody takes a 1 % resistor for a 0.1 % one. As a command:
 `ecad fab board.kicad_pcb fabrication --columns MPN,Tolerance`.
 
