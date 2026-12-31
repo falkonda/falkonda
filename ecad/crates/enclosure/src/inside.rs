@@ -61,6 +61,10 @@ pub struct Inside {
     /// The point of the file that is zero in the space of the board.
     zero: Pt,
     half: f64,
+    /// Watts that other boards in the case make, by the lump.
+    heats: Vec<(u32, f64)>,
+    /// Pins of plugs that go from a place of the board into another board.
+    pins: Vec<(Pt, u32, f64)>,
     /// How much air is inside, in cubic millimetres.
     pub volume: f64,
 }
@@ -271,6 +275,8 @@ impl Inside {
             pads: Vec::new(),
             screws: if used.screws { fitted.screws() } else { Vec::new() },
             zero: fitted.space.origin,
+            heats: Vec::new(),
+            pins: Vec::new(),
             half: fitted.half,
             volume,
             used,
@@ -290,6 +296,23 @@ impl Inside {
     /// How large all openings are together, in square millimetres.
     pub fn open_area(&self) -> f64 {
         self.openings.iter().map(|o| o.2).sum()
+    }
+
+    /// Another board in the case makes so many watts at these places. What was said before is forgotten.
+    pub(crate) fn heat(&mut self, all: &[(P, f64)]) {
+        self.heats = all.iter().filter_map(|(p, w)| Some((self.lumps.at(*p)?, *w))).collect();
+        // Nothing gets lost where a corner of a board is in no lump.
+        let sum = |all: &mut dyn Iterator<Item = f64>| all.sum::<f64>();
+        let (is, was) = (sum(&mut self.heats.iter().map(|h| h.1)), sum(&mut all.iter().map(|h| h.1)));
+        self.heats.iter_mut().for_each(|h| h.1 *= was / is.max(1e-12));
+    }
+
+    /// A pin goes from a place of the board, in its space, to one of another board, and passes so many watts on for each
+    /// degree.
+    pub(crate) fn pin(&mut self, from: [f64; 2], to: P, passes: f64) {
+        if let Some(lump) = self.lumps.at(to) {
+            self.pins.push((self.file(from), lump, passes));
+        }
     }
 
     /// Where each lump is, for pictures.
@@ -373,15 +396,15 @@ fn sees(case: &Case, things: &Tree, lumps: &Lumps, from: P, n: P, turn: f64, to:
 
 /// The faces of the case, inside and outside.
 fn skins(case: &Case, things: &Tree, grid: &Grid, lumps: &Lumps, up: P, on_table: bool) -> (Vec<Skin>, Vec<Skin>) {
-    let mut all: Vec<(P, f64, P)> = Vec::new();
+    let mut all: Vec<(P, f64, P, u32)> = Vec::new();
     for t in &case.tree.triangles {
         let mut own = Vec::new();
         pieces(t, 1.6 * lumps.step, &mut own);
         let n = unit(t.normal());
-        all.extend(own.into_iter().map(|(p, area)| (p, area, n)));
+        all.extend(own.into_iter().map(|(p, area)| (p, area, n, t.of)));
     }
     let high = |p: P| dot(p, up);
-    let corners = || case.tree.triangles.iter().flat_map(|t| t.corners);
+    let corners = || case.tree.triangles.iter().filter(|t| case.pieces[t.of as usize].guest.is_none()).flat_map(|t| t.corners);
     let low = corners().map(high).fold(f64::INFINITY, f64::min);
     let top = corners().map(high).fold(f64::NEG_INFINITY, f64::max);
     let [u, v] = across(up);
@@ -391,7 +414,7 @@ fn skins(case: &Case, things: &Tree, grid: &Grid, lumps: &Lumps, up: P, on_table
     };
     let (w, d) = (wide(u), wide(v));
     let (flat, stands) = (2.0 * w * d / (w + d) * 1e-3, (top - low).max(1.0) * 1e-3);
-    let skin = |(p, area, n): &(P, f64, P)| {
+    let skin = |(p, area, n, of): &(P, f64, P, u32)| {
         // Triangles may be turned the wrong way.
         let mut n = *n;
         if case.is_in(along(*p, n, 0.01)) {
@@ -421,6 +444,7 @@ fn skins(case: &Case, things: &Tree, grid: &Grid, lumps: &Lumps, up: P, on_table
             long: if upward.abs() > 0.7 { flat } else { stands },
             sees: [NONE; 4],
             is_shut: false,
+            is_other: case.pieces[*of as usize].guest.is_some(),
         };
         match air {
             Air::None => None,
@@ -574,10 +598,11 @@ impl Enclose for Inside {
             vents: self.vents.clone(),
             fan,
             blows: if fan > 0.0 { fan / across.max(1e-6) } else { 0.0 },
-            bridges: self.screws.iter().flat_map(|s| self.bridge(s)).collect(),
+            bridges: self.screws.iter().flat_map(|s| self.bridge(s)).chain(self.pins.iter().copied()).collect(),
             pads: self.pads.iter().flat_map(|p| p.to.iter().map(|(l, g)| (p.footprint as u32, *l, *g))).collect(),
             front: dot(front, up),
             stands: size(self.seat.room([[wide[0] * -0.5, wide[1] * -0.5, 0.0], [wide[0] * 0.5, wide[1] * 0.5, 0.0]])).iter().zip(up).map(|(s, u)| s * u.abs()).sum::<f64>() * 1e-3,
+            heats: self.heats.clone(),
         }
     }
 }

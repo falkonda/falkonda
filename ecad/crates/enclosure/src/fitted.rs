@@ -182,6 +182,26 @@ impl Seat {
         (0..8).fold(NOWHERE, |out, i| with(out, self.back(std::array::from_fn(|k| r[i >> k & 1][k]))))
     }
 
+    /// First `inner`, then this one.
+    pub fn after(&self, inner: &Seat) -> Seat {
+        Seat { axes: inner.axes.map(|a| self.direction(a)), origin: self.point(inner.origin) }
+    }
+
+    /// The other way round.
+    pub fn inverse(&self) -> Seat {
+        let axes = std::array::from_fn(|k| std::array::from_fn(|i| self.axes[i][k]));
+        Seat { axes, origin: crate::tree::mul(self.back_direction(self.origin), -1.0) }
+    }
+
+    pub fn of_place(place: &Place) -> Seat {
+        Seat { axes: place.axes.map(|a| a.map(f64::from)), origin: place.origin.map(f64::from) }
+    }
+
+    /// Nearly the same place, as somebody would see it.
+    pub fn is_like(&self, other: &Seat) -> bool {
+        crate::tree::length(crate::tree::sub(self.origin, other.origin)) < 0.3 && (0..3).all(|i| crate::tree::dot(self.axes[i], other.axes[i]) > 0.999)
+    }
+
     /// For what draws in single precision.
     pub fn place(&self) -> Place {
         Place { axes: self.axes.map(|a| a.map(|v| v as f32)), origin: self.origin.map(|v| v as f32) }

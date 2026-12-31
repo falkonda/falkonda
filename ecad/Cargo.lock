@@ -1619,10 +1619,12 @@ dependencies = [
  "ecad-intent",
  "ecad-isolation",
  "ecad-poly",
+ "ecad-product",
  "ecad-roles",
  "ecad-solid",
  "ecad-space",
  "ecad-step",
+ "ecad-together",
  "rayon",
  "serde_json",
 ]

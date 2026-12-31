@@ -61,6 +61,8 @@ pub struct Skin {
     pub sees: [u32; 4],
     /// Outside: nothing takes warmth here, as it lies on a table.
     pub is_shut: bool,
+    /// It belongs to another board in the case, so nobody counts it as the outside of the case.
+    pub is_other: bool,
 }
 
 /// Openings at one height.
@@ -100,6 +102,8 @@ pub struct Shell {
     pub front: f64,
     /// How high the board is if it stands, in metres.
     pub stands: f64,
+    /// Watts that something else makes in lumps, such as another board in the same case.
+    pub heats: Vec<(u32, f64)>,
 }
 
 /// What became of a case.
@@ -337,6 +341,7 @@ impl Shell {
 
     /// A first guess of how much warmer everything is, for this many watts.
     pub(crate) fn guess(&self, watts: f64) -> f64 {
+        let watts = watts + self.heats.iter().map(|h| h.1).sum::<f64>();
         let area = self.outer.iter().filter(|s| !s.is_shut).map(|s| s.area).sum::<f64>() * 1e-6;
         watts / (10.0 * area.max(1e-4))
     }
@@ -349,7 +354,7 @@ impl Shell {
             let watts = g * inner;
             out.by_walls += watts;
             let face = air.celsius + inner - if s.passes > 0.0 { watts / s.passes } else { 0.0 };
-            if face > out.touch {
+            if face > out.touch && !s.is_other {
                 (out.touch, out.touch_lump) = (face, s.lump);
             }
         }
