@@ -91,7 +91,7 @@ impl End {
     }
 
     fn is_ready(&self) -> bool {
-        self.control & (GOES | REFUSES) == GOES && self.packets() > 0
+        self.control & (GOES | REFUSES) == GOES
     }
 }
 
@@ -238,10 +238,7 @@ impl Wires {
             let k = (head & 15) as usize;
             match head >> 17 & 15 {
                 DATA_ENDS => self.outs[k].tells |= DONE,
-                REQUEST_ENDS => {
-                    self.outs[k].tells |= ASKED;
-                    self.outs[k].control &= !GOES;
-                }
+                REQUEST_ENDS => self.outs[k].tells |= ASKED,
                 _ => {}
             }
             return head;
@@ -289,6 +286,8 @@ impl Device for Wires {
             end.control = end.control & !STALLS | REFUSES;
         }
         let out = &mut self.outs[0];
+        // Before the program hears of it, so that it can let the next one in at once.
+        out.control &= !GOES;
         let times = out.size >> 29 & 3;
         out.size = out.size & !(3 << 29) | times.saturating_sub(1) << 29;
     }
@@ -303,7 +302,7 @@ impl Device for Wires {
             return Came::Refused;
         }
         let count = one.left.min(one.longest(k)) as usize;
-        if !one.is_ready() || one.queue.len() * 4 < count || self.control >> 2 & 1 != 0 {
+        if !one.is_ready() || one.packets() == 0 || one.queue.len() * 4 < count || self.control >> 2 & 1 != 0 {
             return Came::Later;
         }
         let words = one.queue.drain(..count.div_ceil(4));
@@ -332,7 +331,8 @@ impl Device for Wires {
         }
         self.put(k, DATA, bytes);
         let one = &mut self.outs[k];
-        one.size -= (one.size & 0x7_FFFF).min(bytes.len() as u32) + (1 << 19);
+        // Some programs never say again how many packets may come, and one comes all the same.
+        one.size -= (one.size & 0x7_FFFF).min(bytes.len() as u32) + (one.packets().min(1) << 19);
         if one.packets() == 0 || (bytes.len() as u32) < one.longest(k) {
             one.control = one.control & !GOES | REFUSES;
             self.put(k, DATA_ENDS, &[]);

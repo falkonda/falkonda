@@ -14,7 +14,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let (seconds, part) = (number("seconds", 1.0)?, number("volts", 0.25)?);
     let shows = args.iter().any(|a| a == "pins");
     let chip = Stm32::of(word("chip").unwrap_or("STM32F103CBT6")).ok_or("There is no such processor.")?;
-    let flash = read(&std::fs::read(path)?)?.image(0x0800_0000, chip.flash);
+    let firmware = read(&std::fs::read(path)?)?;
+    let flash = firmware.image(if firmware.is_plain { 0 } else { 0x0800_0000 }, chip.flash);
     let quartz = number("quartz", 8.0)? * 1e6;
     let mut arm = Arm::new(&flash, chip, (quartz > 0.0).then_some(quartz));
     arm.watch(!0 >> 16);

@@ -741,7 +741,8 @@ impl Parts {
             Place::Wire(_) if is_read => k == 0x14 || k < 0x10,
             Place::Timer(_) => is_read && k == 0,
             Place::Samplers => is_read && k & 0xFF != 0x4C,
-            Place::Usb => false,
+            // Only taking what came in does something.
+            Place::Usb => is_read && at & 0x3_FFFF != 0x20 && at & 0x3_FFFF < 0x1000,
             _ => is_read,
         }
     }
