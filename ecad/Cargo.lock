@@ -2330,6 +2330,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "ecad-solder"
+version = "0.2.0"
+dependencies = [
+ "ecad-board",
+ "ecad-copper",
+ "ecad-geom",
+ "ecad-heat",
+ "ecad-poly",
+ "ecad-rules",
+ "ecad-scene",
+ "ecad-shape",
+ "ecad-signal",
+ "rayon",
+]
+
+[[package]]
 name = "ecad-solid"
 version = "0.2.0"
 dependencies = [
