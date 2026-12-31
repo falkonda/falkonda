@@ -9,7 +9,7 @@ use ecad_board::Board;
 use std::time::Duration;
 
 fn person() -> Person {
-    let board = Board::parse(&large_board(3000)).unwrap();
+    let board = Board::parse(&large_board(5000)).unwrap();
     let p = Person::at(Document::new("large.kicad_pcb".into(), board));
     assert!(p.doc().scene.items.len() > 20_000, "it counts as a large one");
     p
@@ -33,12 +33,9 @@ impl Person {
         self.app.update(events, self.now);
     }
 
-    fn file(&self) -> String {
-        self.doc().board.doc.to_string()
-    }
 
     /// Takes a part by its name and moves it by so many pixels, but does not put it down.
-    fn takes(&mut self, name: &str) {
+    fn takes_part(&mut self, name: &str) {
         let part = self.doc().board.footprints.iter().position(|f| f.reference() == name).unwrap();
         self.app.select(vec![Target::Part(part as u32)]);
         self.app.run(Command::ZoomToSelection);
@@ -55,7 +52,7 @@ impl Person {
 fn a_part_is_put_down_and_taken_back_beside_the_window() {
     let mut p = person();
     let (before, file) = (p.doc().board.clone(), p.file());
-    p.takes("R1010");
+    p.takes_part("R1010");
     p.sends([Event::Press(Button::Left)]);
     p.sends([Event::Release(Button::Left)]);
     assert!(p.app.is_landing(), "it is not on the board yet");
@@ -65,7 +62,7 @@ fn a_part_is_put_down_and_taken_back_beside_the_window() {
     assert_ne!(place(&before), place(&p.doc().board));
     assert!(p.app.in_motion().is_none());
     assert!(p.doc().is_unsaved());
-    assert_eq!(p.has(), ["R1010  R"], "it stays selected");
+    assert_eq!(p.has(), ["Part on the front  R1010"], "it stays selected");
 
     // What is shown is what the board says, as if it was read anew.
     let moved = p.file();
