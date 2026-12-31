@@ -57,6 +57,12 @@ impl Circuit {
         part.terminals.iter().find(|t| t.number == number).map(|t| t.net.as_str())
     }
 
+    /// The same for a part by its reference, whose units can be on several pages.
+    pub fn net_of(&self, reference: &str, number: &str) -> Option<&str> {
+        let part = &self.components[*self.by_reference.get(&reference.to_uppercase())?];
+        part.terminals.iter().find(|t| t.number == number).map(|t| t.net.as_str())
+    }
+
     fn find(&self, schematic: &Schematic, paths: &[String], place: Place) -> Option<usize> {
         let path = &paths[place.0];
         let page = &schematic.pages[schematic.page_at(path)?];

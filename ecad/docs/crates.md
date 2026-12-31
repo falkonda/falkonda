@@ -27,6 +27,7 @@ stands alone, so the window and the `ecad` command use the same code. How they f
 | `tune` | Makes tracks of a whole board as long as its rules and its fast pairs need, with calm shapes where there is room |
 | `autoroute` | Routes whole boards by itself: plans all nets at once, settles their fights, pulls the tracks tight, and says what could not be connected and where |
 | `roles` | What the parts and nets of a board are for, and which parts belong together |
+| `keys` | What keys are called on the computer in use: `Cmd Z` on a Mac |
 | `congest` | A quick estimate of how well the parts can be connected where they stand, for placement |
 | `arrange` | Finds good places for the parts: searches many layouts at once and gives the best few, with a reason for each part. New boards get an outline, connectors at its edge and holes in its corners. Circuits that repeat are laid out alike, also without a repeated sheet, radio parts go under their metal shield, and knobs and connectors stand in rows. The names of the parts go where they can be read. Can route the best few to see which one really is the best |
 | `repeat` | Finds circuits that are on a board several times, by their sheets or their wiring, and lays them out like the finished one: parts, tracks, vias, areas and names |
@@ -93,6 +94,8 @@ stands alone, so the window and the `ecad` command use the same code. How they f
 | `fields` | Electromagnetic fields in space, followed through time, for antennas |
 | `antenna` | Antennas made of the copper of a board, and what a network analyzer would see of them |
 | `vna` | A network analyzer for boards that are not built yet, and the small parts that match an antenna or tune an NFC coil. In the app with F12: click an antenna or two pads |
+| `ways` | How far a current goes from pad to pad through all copper of a net |
+| `quality` | How good the tracks of a board are for its currents and signals, measured alike for people and programs |
 | `returns` | Where the current of a fast signal comes back in the copper below, which gaps it has to go round, and what helps |
 | `pairs` | Where along its way one line of a pair falls behind, teeth that put it right there, and what the glass in the board adds |
 | `solder` | Which small parts would stand up or sit askew in the oven, because one pad warms up slower or has more paste, and how fast the oven may be. `ecad solder` and in the list of mistakes. An estimate, never a promise |
@@ -105,6 +108,7 @@ stands alone, so the window and the `ecad` command use the same code. How they f
 | `cadence` | Reads boards and footprints of Allegro and OrCAD's board program, from version 16 on, and schematics and symbols of OrCAD Capture |
 | `pads` | Reads boards, schematics and libraries of PADS, as text and as PADS saves them |
 | `diptrace` | Reads boards, schematics and libraries of DipTrace |
+| `cadstar` | Reads boards, schematics and libraries of CADSTAR |
 | `formats` | Knows the files of other programs and turns them into projects |
 | `migrate` | Brings over whole folders of other programs: every design becomes a project, every library one of the user's own |
 | `link` | Lets an AI program on this computer work on the design that is open in a window: the protocol (MCP), the bridge that `ecad serve` is, and the door that a person opens. Knows nothing about boards |
