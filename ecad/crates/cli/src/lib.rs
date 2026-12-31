@@ -695,7 +695,7 @@ pub fn run() -> ExitCode {
         ["factory", file] => suits::run(file, None),
         ["factory", file, name] => suits::run(file, Some(name)),
         ["odb", file, out, options @ ..] => exchange::odb(file, out, options),
-        ["drawing", file, out, options @ ..] => drawing::run(file, out, options),
+        ["drawing", file, words @ ..] => drawing::run(file, words),
         ["step", file, out, options @ ..] => step::run(file, out, options),
         ["make", schematic, options @ ..] => make::run(schematic, options),
         ["fix", file, options @ ..] => fix::run(file, options),

@@ -1,7 +1,8 @@
 //! Tables and lists of notes.
 
 use crate::sheet::{HAIR, LETTER, P2, THIN, Sheet};
-use ecad_scene::{Canvas, Stand};
+use crate::pen::Pen;
+use ecad_scene::Stand;
 
 const ROW: f64 = 5.5;
 const PAD: f64 = 1.8;
@@ -10,21 +11,32 @@ const PAD: f64 = 1.8;
 #[derive(Clone, PartialEq, Debug)]
 pub struct Table {
     pub title: String,
-    pub head: Vec<&'static str>,
+    pub head: Vec<String>,
     pub rows: Vec<Vec<String>>,
 }
 
 impl Table {
     fn columns(&self) -> Vec<f64> {
         let width = |i: usize| {
-            let cells = self.rows.iter().filter_map(|r| r.get(i)).map(|c| Canvas::width(c, LETTER));
-            cells.fold(Canvas::width(self.head[i], LETTER), f64::max) + 2.0 * PAD
+            let cells = self.rows.iter().filter_map(|r| r.get(i)).map(|c| Pen::width(c, LETTER));
+            cells.fold(Pen::width(&self.head[i], LETTER), f64::max) + 2.0 * PAD
         };
         (0..self.head.len()).map(width).collect()
     }
 
     pub fn size(&self) -> P2 {
         [self.columns().iter().sum(), ROW * (self.rows.len() as f64 + 2.0)]
+    }
+
+    /// The same in pieces that are not higher than this, each with its head. They stand beside each other.
+    pub fn parts(&self, high: f64) -> Vec<Table> {
+        let count = ((high / ROW).floor() as usize).saturating_sub(2).max(3);
+        let one = |(i, rows): (usize, &[Vec<String>])| Table {
+            title: if i == 0 { self.title.clone() } else { String::new() },
+            head: self.head.clone(),
+            rows: rows.to_vec(),
+        };
+        self.rows.chunks(count).enumerate().map(one).collect()
     }
 
     /// Draws it with its upper left corner here.
@@ -42,7 +54,7 @@ impl Table {
         let mut left = x;
         for (i, width) in columns.iter().enumerate() {
             c.line(&[[left, top], [left, bottom]], if i == 0 { THIN } else { HAIR });
-            c.text(self.head[i], [left + PAD, top + ROW / 2.0], Stand::left(LETTER));
+            c.text(&self.head[i], [left + PAD, top + ROW / 2.0], Stand::left(LETTER));
             for (n, row) in self.rows.iter().enumerate() {
                 if let Some(text) = row.get(i) {
                     c.text(text, [left + PAD, top + ROW * (n as f64 + 1.5)], Stand::left(LETTER));
@@ -67,7 +79,7 @@ impl Notes {
             for word in note.split(' ') {
                 let last = lines.last_mut().expect("there is one");
                 let longer = if last.is_empty() { word.to_owned() } else { format!("{last} {word}") };
-                if last.is_empty() || Canvas::width(&longer, LETTER) <= width - NUMBER {
+                if last.is_empty() || Pen::width(&longer, LETTER) <= width - NUMBER {
                     *last = longer;
                 } else {
                     lines.push(word.to_owned());
@@ -95,4 +107,8 @@ impl Notes {
             at += 1.0;
         }
     }
+}
+
+pub fn words(all: &[&str]) -> Vec<String> {
+    all.iter().map(|w| (*w).to_owned()).collect()
 }
