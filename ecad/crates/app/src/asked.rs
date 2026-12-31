@@ -360,7 +360,7 @@ fn about(command: Command) -> Option<&'static str> {
         Check => "checks",
         Simulate => "heat",
         Ages => "heat",
-        Live | FirstOn | Broken => "current",
+        Live | FirstOn | Broken | Shocks => "current",
         Make => "files",
         BoardText => "silkscreen",
         Front | Back | Copper | Default | OnFront | OnBack | Flip | Swap => "layers",

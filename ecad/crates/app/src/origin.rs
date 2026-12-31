@@ -321,6 +321,11 @@ const WORDS: &[(Command, &[Origin], &[&str])] = &[
         &["Lifetime", "Wear", "MTBF", "Reliability", "Battery life", "Endurance", "Derating", "Worn out", "End of life", "Relay life"],
     ),
     (
+        Command::Shocks,
+        &[],
+        &["ESD", "Static discharge", "Electrostatic discharge", "Lightning", "Surge", "TVS diode", "IEC 61000-4-2", "Protection", "Flyback diode", "Freewheeling diode", "Snubber", "Back EMF"],
+    ),
+    (
         Command::Broken,
         &[],
         &["FMEA", "Failure modes", "Failure analysis", "Single fault", "Fault injection", "Test coverage", "Safety review"],

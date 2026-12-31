@@ -233,6 +233,11 @@ const SIMULATE: &[Entry] = &[
         "What it does differently: voltages, heat, start, lights",
     ),
     run(
+        Command::Shocks,
+        "Sparks and kicks",
+        "What a hand at a plug or a coil that is switched off breaks, and what protects it",
+    ),
+    run(
         Command::Broken,
         "Break each part once",
         "What dies, how hot it gets, and whether your test finds it",

@@ -1,6 +1,6 @@
 # What ages, and when
 
-`ecad ages BOARD`, in the window *What ages, and when* (Alt F11, in the list of *Simulate*, and in *Power and heat* below the
+`ecad ages BOARD`, in the window *What ages, and when* (Alt A, in the list of *Simulate*, and in *Power and heat* below the
 capacitors). It tells in years what wears out or gets empty first, and what would help: contacts of relays, bearings of fans,
 motors, lamps, LEDs, batteries, memories, plugs, buttons, knobs, and the capacitors of `life.rs` beside them.
 

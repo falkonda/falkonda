@@ -75,6 +75,7 @@ mod schematic;
 mod ruled;
 mod scripts;
 mod shapes;
+mod shocks;
 mod sheets;
 mod signal;
 mod backdrill;

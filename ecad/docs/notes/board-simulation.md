@@ -111,7 +111,7 @@ Goal: any normal board gives a useful result without setup, and later with every
 
 ## Next
 1. More chips from their data sheets, see [devices](devices.md), and more processors.
-2. Temperature, crosstalk, static discharge, radio noise, each checked against known results.
+2. Temperature, crosstalk, radio noise, each checked against known results.
 3. More speed: the window simulates again after each change. Only what a change touches could be made anew, and the first of the rounds needn't be so exact.
 
 `ecad-advice` still has its own web of resistors (`copper.rs`, `flow.rs`), without areas, and could use `ecad-copper`.
@@ -124,10 +124,12 @@ Known gaps over time: the soft start of most chips is a guess of 1 ms, as only `
 
 In the window of the running board: lights in 3D, probes on the pages of the schematic, copper coloured by its voltage, displays of seven segments.
 
-Known gaps of the running board: chips that no table knows ([chips-by-pins](chips-by-pins.md)) only take current; vacuum tubes and rotary encoders are left out; inputs have no diodes to their supply; coils of relays make no kick; a motor or another load that is switched at some kHz makes it slower than real time ([motors](motors.md)).
+Known gaps of the running board: chips that no table knows ([chips-by-pins](chips-by-pins.md)) only take current; vacuum tubes and rotary encoders are left out; inputs have no diodes to their supply; coils make no kick ([sparks-and-kicks](sparks-and-kicks.md) tells it beside); a motor or another load that is switched at some kHz makes it slower than real time ([motors](motors.md)).
 
 Known gaps of noise: the plane next to a supply is taken as ground, so a supply over another supply looks better than it is; only the nearest pair of planes counts for an area; capacitors without fields `ESR` and `ESL` get usual values; how fast and how much chips really switch; ground beside a track counts only if it is below or above; without a plane of ground the way back is a guess; switching speeds not in `switching.txt` are taken as 500 kHz; a quiet supply behind a load switch.
 
-Known gaps of what parts bear: what coils make when they are switched off, sparks from hands, the voltage at a gate that a processor pulls up to more than its own supply, current through a contact of USB-C.
+Sparks from hands and coils that are switched off: [sparks-and-kicks](sparks-and-kicks.md).
+
+Known gaps of what parts bear: the voltage at a gate that a processor pulls up to more than its own supply, current through a contact of USB-C.
 
 Known gaps: heat sinks and cases; the warmth of a thin track beside its cell of the board; heat that leaves through cables and connectors; tubes, transformers, unknown zeners and drivers of lights are left out; the current of motors and of whatever else hangs outside on a connector has to be told with `--load`; a net's name can win over a 0 Ω jumper that joins two supplies.

@@ -372,6 +372,7 @@ impl App {
             (self.ages.open, Command::Ages),
             (self.analyzer.open, Command::Analyzer),
             (self.signals.open, Command::Signals),
+            (self.shocks.open, Command::Shocks),
             (self.aide.open, Command::Aide),
             (self.returns.open, Command::Returns),
         ];
@@ -408,6 +409,7 @@ impl App {
         if self.analyzer.open && keep != Command::Analyzer {
             self.analyzer_or_not();
         }
+        self.shocks.open &= keep == Command::Shocks;
         if self.signals.open && keep != Command::Signals {
             self.signals_or_not();
         }
