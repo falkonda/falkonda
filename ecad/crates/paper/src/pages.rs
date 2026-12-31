@@ -90,7 +90,7 @@ pub fn layers<'a>(board: &Board, scene: &'a Scene, set: &[Layer], flipped: bool,
         flipped,
         title: names.join(", "),
         depth: 0,
-        words: Vec::new(),
+        words: set.iter().flat_map(|l| ecad_scene::board_words(board, *l)).collect(),
         links: Vec::new(),
         frame: None,
     }

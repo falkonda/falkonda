@@ -149,4 +149,4 @@ ones. The commands `ecad move`, `line-up`, `place` and `shape` take them along t
 ## Print
 
 `Ctrl P` prints, or makes a PDF. As a command: `ecad print my-board.kicad_sch out.pdf`. Boards are printed in their
-true size.
+true size. Names and values can be searched and copied in the PDF, also on boards.
