@@ -178,7 +178,7 @@ fn pins_of(count: usize) -> String {
     if count == 1 { "1 pin".to_owned() } else { format!("{count} pins") }
 }
 
-fn say(says: &Says) {
+pub(crate) fn say(says: &Says) {
     println!("  {}", says.head);
     wrapped(&says.what, "    ");
     if !says.cure.is_empty() {
@@ -186,7 +186,7 @@ fn say(says: &Says) {
     }
 }
 
-fn wrapped(text: &str, before: &str) {
+pub(crate) fn wrapped(text: &str, before: &str) {
     let mut line = String::new();
     for word in text.split(' ') {
         if !line.is_empty() && line.chars().count() + word.chars().count() > 100 {
