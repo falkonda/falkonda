@@ -2,6 +2,7 @@
 
 use crate::address::{self, Known};
 use crate::brain::{Brain, Pin, Taken, is_supply};
+use crate::known::{self, Part};
 use crate::circuit::{Circuit, Hangs, is_plug, letters};
 use ecad_helper::join::{Bus as Kind, Line, Role, roles};
 use ecad_helper::view::Chip;
@@ -74,6 +75,9 @@ pub struct Device {
     pub which: Option<usize>,
     pub reset: Option<usize>,
     pub light: Option<usize>,
+    /// Columns and rows of a display that is known here.
+    pub screen: Option<[usize; 2]>,
+    pub part: Option<&'static Part>,
 }
 
 /// A pin that can't do what its net asks for, or something else that is wrong.
@@ -92,6 +96,8 @@ pub struct Plan {
     pub uses: Vec<Use>,
     pub buses: Vec<Bus>,
     pub devices: Vec<Device>,
+    /// The voltage that its pins give, from the name of its supply.
+    pub volts: f64,
     /// Its USB leads to a socket.
     pub has_usb: bool,
     pub troubles: Vec<Trouble>,
@@ -154,10 +160,12 @@ pub fn plan(design: &Design, nets: &Nets, reference: &str) -> Result<Plan, Strin
         uses: Vec::new(),
         buses: Vec::new(),
         devices: Vec::new(),
+        volts: 3.3,
         has_usb: false,
         troubles: Vec::new(),
     };
     let mut r = Reader { c, own, plan, pins: BTreeMap::new(), placed: BTreeMap::new(), names: HashSet::new() };
+    r.plan.volts = r.volts();
     r.find_pins();
     r.devices();
     r.serial();
@@ -224,6 +232,15 @@ impl Reader<'_> {
     fn title(&self, net: usize, else_: &str) -> String {
         let name = plain(self.c.name(net));
         if name.is_empty() { plain(else_) } else { name }
+    }
+
+    /// The highest supply of the processor. A ready board makes its own.
+    fn volts(&self) -> f64 {
+        let own = if self.plan.brain.made.is_some() { None } else { Some(&self.own) };
+        let pins = own.into_iter().flat_map(|o| &o.pins).filter(|p| p.kind == PinKind::PowerIn && !p.is_ground());
+        let volts = pins.filter_map(|p| ecad_intent::volts(&self.c.nets.all.get(p.net?)?.name)).filter(|v| (1.6..5.6).contains(v));
+        let usual = if self.plan.brain.family == crate::brain::Family::Atmega328 { 5.0 } else { 3.3 };
+        volts.reduce(f64::max).unwrap_or(usual)
     }
 
     fn find_pins(&mut self) {
@@ -466,7 +483,9 @@ impl Reader<'_> {
         let light = own(&["LED", "BL", "BLK", "LEDA", "BACKLIGHT"], "light");
         let select = select.and_then(|net| self.put(net, Job::Line, &format!("{r} CS"), format!("select of {r}")));
         let (names, value) = (self.c.names(r), self.value(r));
-        self.plan.devices.push(Device { reference: r.to_owned(), names, value, bus, address, select, which, reset, light });
+        let screen = known.and_then(|k| k.wake(&self.c, r).screen(0.0)).map(|s| [s.width, s.height]);
+        let part = known::find(&names);
+        self.plan.devices.push(Device { reference: r.to_owned(), names, value, bus, address, select, which, reset, light, screen, part });
     }
 
     /// Serial lines: to a chip, whose names of pins say what they are, or to a plug by the names of the nets.
