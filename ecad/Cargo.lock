@@ -1263,6 +1263,7 @@ dependencies = [
  "ecad-drawing",
  "ecad-drc",
  "ecad-earlier",
+ "ecad-enclosure",
  "ecad-erc",
  "ecad-even",
  "ecad-exchange",

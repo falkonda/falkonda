@@ -214,6 +214,8 @@ pub struct Report {
     /// How warm the front and the back get, both on one scale from the air to the warmest place.
     pub maps: [Map; 2],
     pub scale: (f64, f64),
+    /// The case, if the board is in one.
+    pub around: Option<ecad_heat::Around>,
     /// Watts that warm the board.
     pub watts: f64,
     /// From being plugged in on, if that can be told.
@@ -262,7 +264,7 @@ impl Report {
         let roles = Roles::with_pins(&board, &Drawn::default(), &all_pins(&board, design));
         let intent = Intent::of(&board, &roles, &Rules::load(&board, &NoShapes));
         let bench = Bench::new(&board, &roles, &intent, know);
-        let body = Body::new(&board).ok_or("this board has no outline yet")?;
+        let body = bench.warm_body().ok_or("this board has no outline yet")?;
         let runs = bench.run_all(&body)?;
         let sides = [Layer::F_CU, Layer::B_CU].map(|l| runs.warmth.warmest(&body, l));
         let warmest = sides.iter().flatten().map(|s| s.1).fold(know.around + 1.0, f64::max);
@@ -286,6 +288,7 @@ impl Report {
             maps: runs.warmth.maps(&body, scale.0, scale.1),
             scale,
             watts: runs.warmth.watts,
+            around: runs.warmth.around.clone(),
             story: runs.story.ok(),
             noise: runs.noise,
             lost: runs.lost,

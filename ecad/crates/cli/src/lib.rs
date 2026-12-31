@@ -5,6 +5,7 @@ mod along;
 mod around;
 mod block;
 mod buy;
+mod case;
 mod cases;
 mod draw_pads;
 mod draw_part;
@@ -787,6 +788,7 @@ pub fn run() -> ExitCode {
         ["judge", options @ ..] => judge::run(options),
         ["mask", board, color, options @ ..] => mask::run(board, color, options),
         ["repair", board, options @ ..] => repair::run(board, options),
+        ["case", board, options @ ..] => case::run(board, options),
         ["solder", board, options @ ..] => solder::run(board, options),
         ["diff", file, options @ ..] => diff::run(file, options),
         ["merge", options @ ..] => merge::run(options),

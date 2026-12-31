@@ -65,7 +65,7 @@ fn a_finger_at_the_mains() {
     let inlet = footprint("Own:Inlet", "J9", [30.0, 14.0], 0.0, [-5.0, -8.5, 5.0, -6.5], 3.0, &pads);
     let board = || with(&inlet);
     let hole = |wide: f64| Opening { of: "J9", wall: 4, at: [30.0, 14.0], size: [wide; 2], round: wide / 2.0 };
-    for (wide, level) in [(0.0, Level::Note), (9.0, Level::Note), (14.0, Level::Wrong), (30.0, Level::Wrong)] {
+    for (wide, level) in [(0.0, Level::Note), (9.0, Level::Note), (14.0, Level::Wrong), (20.0, Level::Wrong)] {
         let mut all = openings().to_vec();
         if wide > 0.0 {
             all.push(hole(wide));

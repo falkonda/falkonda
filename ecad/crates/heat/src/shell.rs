@@ -336,7 +336,7 @@ impl Shell {
 
     pub(crate) fn around(&self, air: Air, n: Numbers, rise: &[f64], joined: &Joined) -> Around {
         let lumps: Vec<f64> = (0..n.lumps).map(|i| air.celsius + rise[n.lump(i as u32)]).collect();
-        let mut out = Around { air: air.celsius + rise[n.air()], touch: air.celsius, flow: joined.flow * 6e4, by_air: joined.by_air * rise[n.air()], ..Around::default() };
+        let mut out = Around { air: air.celsius + rise[n.air()], touch: air.celsius, flow: joined.flow * 6e4, by_air: joined.by_air * rise[n.air()], touch_lump: NONE, ..Around::default() };
         for (s, g) in self.outer.iter().zip(&joined.skins) {
             let inner = lumps[s.lump as usize] - air.celsius;
             let watts = g * inner;

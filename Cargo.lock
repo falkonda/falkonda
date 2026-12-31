@@ -1622,6 +1622,7 @@ dependencies = [
  "ecad-drawing",
  "ecad-drc",
  "ecad-earlier",
+ "ecad-enclosure",
  "ecad-erc",
  "ecad-even",
  "ecad-exchange",
@@ -1861,6 +1862,23 @@ dependencies = [
  "ecad-geom",
  "ecad-sexpr",
  "uuid",
+]
+
+[[package]]
+name = "ecad-enclosure"
+version = "0.2.0"
+dependencies = [
+ "ecad-board",
+ "ecad-compute",
+ "ecad-geom",
+ "ecad-heat",
+ "ecad-isolation",
+ "ecad-poly",
+ "ecad-roles",
+ "ecad-solid",
+ "ecad-space",
+ "rayon",
+ "serde_json",
 ]
 
 [[package]]

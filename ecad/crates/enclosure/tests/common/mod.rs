@@ -118,6 +118,10 @@ pub fn footprint(lib: &str, name: &str, at: P2, turn: f64, body: [f64; 4], high:
 const TWO: &str = "(pad \"1\" smd rect (at -1 0) (size 1 1) (layers \"F.Cu\")) (pad \"2\" smd rect (at 1 0) (size 1 1) (layers \"F.Cu\"))";
 
 pub fn board_with(footprints: &[String]) -> Board {
+    Board::parse(text_with(footprints)).unwrap()
+}
+
+pub fn text_with(footprints: &[String]) -> String {
     let holes = HOLES.iter().enumerate().map(|(i, h)| {
         format!(
             "(footprint \"MountingHole:MountingHole_3.2mm_M3\" (layer \"F.Cu\") (at {} {}) (property \"Reference\" \"H{}\" (at 0 0) (layer \"F.Fab\")) \
@@ -127,15 +131,14 @@ pub fn board_with(footprints: &[String]) -> Board {
             i + 1
         )
     });
-    Board::parse(format!(
+    format!(
         "(kicad_pcb (version 20241229) (general (thickness 1.6)) (layers (0 \"F.Cu\" signal) (2 \"B.Cu\" signal) (25 \"Edge.Cuts\" user) \
          (35 \"F.Fab\" user)) (net 0 \"\") {} {} (gr_rect (start 0 0) (end {} {}) (stroke (width 0.1) (type solid)) (fill no) (layer \"Edge.Cuts\")))",
         holes.collect::<String>(),
         footprints.concat(),
         BOARD[0],
         BOARD[1]
-    ))
-    .unwrap()
+    )
 }
 
 /// The board of the device. Every plug ends at the edge of the board.

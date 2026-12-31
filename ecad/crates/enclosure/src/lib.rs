@@ -29,5 +29,5 @@ pub use matter::{Matter, PLASTIC};
 pub use meet::{Level, Meeting, meetings};
 pub use seat::{Found, How, seats};
 pub use setup::{ENDING, Setup};
-pub use tree::{P, Room, Tree, Triangle};
+pub use tree::{P, Room, Tree, Triangle, middle, size};
 pub use want::{Outline, Plug, Want, What, mm, wants};
