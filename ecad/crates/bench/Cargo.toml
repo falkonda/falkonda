@@ -1,0 +1,29 @@
+[package]
+name = "ecad-bench"
+description = "Powers up whole boards in simulation, without any setup"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+ecad-air.workspace = true
+ecad-board.workspace = true
+ecad-chips.workspace = true
+ecad-copper.workspace = true
+ecad-fill.workspace = true
+ecad-geom.workspace = true
+ecad-heat.workspace = true
+ecad-intent.workspace = true
+ecad-library.workspace = true
+ecad-mcu.workspace = true
+ecad-roles.workspace = true
+ecad-rules.workspace = true
+ecad-schematic.workspace = true
+ecad-signal.workspace = true
+ecad-sim.workspace = true
+ecad-spice.workspace = true
+rayon.workspace = true

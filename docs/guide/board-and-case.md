@@ -4,7 +4,7 @@ Board and case stand in tabs beside each other. Change one, and the other follow
 
 ## From the board to the case
 
-1. Open your board, or make one: [Your first board](https://github.com/falkonda/falkonda-ecad/blob/main/docs/guide/first-board.md).
+1. Open your board, or make one: [Your first board](../../ecad/docs/guide/first-board.md).
 2. Save it with `Ctrl S`. The case is made from the saved file.
 3. Click **Make a case** at the top. The case opens in a tab of its own.
 4. Look through its openings: [A case for a circuit board](../../cad/docs/guide/case.md) says what to check before you print.
@@ -34,6 +34,6 @@ A board with a shape of its own, such as a circle, keeps it. Then change its edg
 
 ## Then
 
-- Order the board: [Files for the factory](https://github.com/falkonda/falkonda-ecad/blob/main/docs/guide/make.md).
+- Order the board: [Files for the factory](../../ecad/docs/guide/make.md).
 - Print the case: [Files, printing and saving](../../cad/docs/guide/files.md).
 - Show both in a picture: [Pictures and product videos](../../cad/docs/guide/pictures-and-videos.md).

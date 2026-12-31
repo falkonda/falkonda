@@ -1,4 +1,4 @@
-//! `NOTICES.txt`: everybody whose work is in the programs, with their licences. The download carries it. What the board app
+//! `NOTICES.txt`: everybody whose work is in the programs, with their licences. The download carries it. What `ecad/`
 //! took from others it says itself, in a file of the same name; the packages come from Cargo.
 //!
 //! A package without the text of its licence needs that text in `notices/NAME.txt`, from where it is made.
@@ -11,8 +11,8 @@ use std::process::Command;
 /// What the download is made of: the place of its workspace, and its package.
 const PROGRAMS: [(&str, &str); 2] = [("Cargo.toml", "falkonda"), ("cad/Cargo.toml", "app-exchange")];
 const TARGETS: [&str; 2] = ["x86_64-unknown-linux-gnu", "x86_64-pc-windows-msvc"];
-/// Any package of the board app: its repository holds what the board app says.
-const BOARDS: &str = "ecad-app";
+/// The circuit boards, with a file of their own.
+const BOARDS: &str = "ecad";
 /// Where the packages begin in the file of the board app.
 const PACKAGES: &str = " packages\n";
 
@@ -38,16 +38,16 @@ pub fn run(root: &Path, check: bool) -> Result<(), String> {
 
 fn write(root: &Path) -> Result<String, String> {
     let packages = packages(root)?;
-    let boards = packages.values().find(|p| p.name == BOARDS).and_then(|p| p.folder.ancestors().nth(2)).ok_or("the board app is missing")?;
-    let mut out = String::from("Falkonda is free software under the GNU General Public License, version 3 or later. The work of many others is in it.\nThese are their notices: first of what lies in our own source, then of the board app, then of all packages.\n");
+    let boards = root.join(BOARDS);
+    let mut out = String::from("Falkonda is free software under the GNU General Public License, version 3 or later. The work of many others is in it.\nThese are their notices: first of what lies in our own source, then of the circuit boards, then of all packages.\n");
     for (name, texts) in PIECES {
         heading(&mut out, name);
         for t in texts { let _ = writeln!(out, "{}\n", read(&root.join("cad").join(t))?); }
     }
     // its own words up to its packages, which are among ours
     let theirs = read(&boards.join("NOTICES.txt"))?;
-    let end = theirs.find(PACKAGES).and_then(|at| theirs[..at].rfind("\n====").or(Some(at))).ok_or("the notices of the board app look different now")?;
-    heading(&mut out, "The board app, falkonda-ecad");
+    let end = theirs.find(PACKAGES).and_then(|at| theirs[..at].rfind("\n====").or(Some(at))).ok_or("ecad/NOTICES.txt looks different now")?;
+    heading(&mut out, "The circuit boards");
     out += theirs[..end].trim_end();
     out.push('\n');
     let mut texts: BTreeMap<String, (String, Vec<String>)> = BTreeMap::new();
@@ -133,7 +133,7 @@ fn texts_of(p: &Package, more: &[PathBuf]) -> Result<Vec<String>, String> {
             if path.is_dir() { folders.push(path); } else if is_licence(&name) || folder.file_name().is_some_and(|f| f == "LICENSES") { files.push(path); }
         }
     }
-    // one of several packages in a repository: the texts are at its top. The notices of the board app are in ours already
+    // one of several packages in a repository: the texts are at its top. The notices of a program built like ours are no licence of its packages
     if files.is_empty() && let Some(top) = p.folder.ancestors().skip(1).take(3).find(|f| f.join("Cargo.lock").is_file()) {
         for entry in std::fs::read_dir(top).map_err(io)? { let path = entry.map_err(io)?.path(); let name = path.file_name().unwrap_or_default().to_string_lossy().into_owned(); if path.is_file() && name != "NOTICES.txt" && is_licence(&name) { files.push(path); } }
     }

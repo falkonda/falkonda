@@ -1,0 +1,21 @@
+Falkonda for Linux
+
+1. Double-click "Install Falkonda". It asks for no password.
+2. Falkonda opens, and is in the app menu from now on.
+3. This folder can be deleted.
+
+If nothing happens: right-click "Install Falkonda", choose "Run as a program",
+or drag it into a terminal and press Enter.
+
+Without a window: type "ecad help" in a terminal. If it is not found, log out
+and in once, or call ~/.local/bin/ecad.
+
+New versions come by themselves, see "New versions" on the start screen.
+To take it away: right-click Falkonda in the app menu and choose "Remove Falkonda".
+
+If it does not start, it says why, and keeps that in
+~/.local/state/ecad/problem.txt
+
+Free software under the GNU GPL, version 3 or later (see LICENSE).
+It is built on the work of KiCad and many others (see NOTICES.txt).
+Source: https://github.com/falkonda/falkonda

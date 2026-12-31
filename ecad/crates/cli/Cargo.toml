@@ -1,0 +1,98 @@
+[package]
+name = "ecad-cli"
+description = "Command line tools for boards and schematics"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[lib]
+name = "ecad_cli"
+
+[[bin]]
+name = "ecad"
+path = "src/main.rs"
+
+[dependencies]
+ecad-sexpr.workspace = true
+ecad-advice.workspace = true
+ecad-arrange.workspace = true
+ecad-autoroute.workspace = true
+ecad-bench.workspace = true
+ecad-board.workspace = true
+ecad-earlier.workspace = true
+ecad-casing.workspace = true
+ecad-channel.workspace = true
+ecad-antenna.workspace = true
+ecad-vna.workspace = true
+ecad-noise.workspace = true
+ecad-classes.workspace = true
+ecad-datasheet.workspace = true
+ecad-compute.workspace = true
+ecad-connect.workspace = true
+ecad-drc.workspace = true
+ecad-erc.workspace = true
+ecad-drawing.workspace = true
+ecad-even.workspace = true
+ecad-exchange.workspace = true
+ecad-panel.workspace = true
+ecad-product.workspace = true
+ecad-pins.workspace = true
+ecad-fab.workspace = true
+ecad-formats.workspace = true
+ecad-fill.workspace = true
+ecad-flex.workspace = true
+ecad-finish.workspace = true
+ecad-geom.workspace = true
+ecad-outline.workspace = true
+ecad-heat.workspace = true
+ecad-helper.workspace = true
+ecad-blocks.workspace = true
+ecad-scene.workspace = true
+ecad-guide.workspace = true
+ecad-repeat.workspace = true
+ecad-roles.workspace = true
+ecad-replace.workspace = true
+ecad-table.workspace = true
+ecad-route.workspace = true
+ecad-rules.workspace = true
+ecad-schematic.workspace = true
+ecad-script.workspace = true
+ecad-neat.workspace = true
+ecad-package.workspace = true
+ecad-project.workspace = true
+ecad-paper.workspace = true
+ecad-parts.workspace = true
+ecad-collection.workspace = true
+ecad-diff.workspace = true
+ecad-draft.workspace = true
+ecad-instead.workspace = true
+ecad-shops = { workspace = true, features = ["net"] }
+ecad-render.workspace = true
+ecad-renew.workspace = true
+ecad-intent.workspace = true
+ecad-isolation.workspace = true
+ecad-link.workspace = true
+ecad-shape.workspace = true
+ecad-stackup.workspace = true
+ecad-signal.workspace = true
+ecad-sim.workspace = true
+ecad-simulate.workspace = true
+ecad-space.workspace = true
+ecad-step.workspace = true
+ecad-library = { workspace = true, features = ["net"] }
+ecad-merge.workspace = true
+ecad-mend.workspace = true
+ecad-migrate.workspace = true
+ecad-together.workspace = true
+ecad-mate.workspace = true
+ecad-trace.workspace = true
+ecad-tune.workspace = true
+ecad-update.workspace = true
+ecad-wave.workspace = true
+png = "0.18"
+rayon.workspace = true
+serde_json = "1"
+
+[lints]
+workspace = true

@@ -1,0 +1,15 @@
+[package]
+name = "ecad-poly"
+description = "Polygon sets: joining, cutting, growing and cutting open, with KiCad's rounding"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+# KiCad comes with Clipper2 3.0.0, which is this version. Later ones give other points.
+clipper2-rust = "=2.0.0"
+ecad-geom.workspace = true
+
+[lints]
+workspace = true
