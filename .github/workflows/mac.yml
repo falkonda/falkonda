@@ -1,0 +1,52 @@
+# The whole program on a Mac with an Apple chip: all tests, the download, and pictures of the window. GitHub gives few Macs, so it never runs for a
+# pull request, only for what is on main and by hand.
+name: mac
+
+on:
+  push:
+    branches: [main, feature/project-thread-khjkus]
+    paths: [.github/workflows/mac.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mac-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  RUST: 1.100.1
+  CARGO_INCREMENTAL: 0
+  CARGO_PROFILE_DEV_DEBUG: 0
+  CARGO_PROFILE_TEST_DEBUG: 0
+  CARGO_PROFILE_RELEASE_DEBUG: 0
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  test:
+    name: ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: both, folder: ., what: --workspace }
+          - { name: parts, folder: cad, what: "" }
+          - { name: importer, folder: cad, what: -p app-exchange -j 2 }
+          - { name: window of the boards, folder: ecad, what: -p ecad-app }
+          - { name: the rest of the boards, folder: ecad, what: --workspace --exclude ecad-app }
+    runs-on: macos-26
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Rust
+        run: rustup toolchain install $RUST --profile minimal --no-self-update && rustup default $RUST
+      - run: ./cad/kernel/setup.sh
+        if: matrix.folder != 'ecad'
+      - run: cargo test --locked --no-fail-fast ${{ matrix.what }}
+        working-directory: ${{ matrix.folder }}
