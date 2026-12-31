@@ -62,6 +62,7 @@ mod place;
 mod backdrill;
 mod balance;
 mod probes;
+mod cable;
 mod product;
 mod replace;
 mod table;
@@ -78,6 +79,7 @@ mod impedance;
 mod live;
 mod shift;
 mod signals;
+mod shocks;
 mod simulate;
 pub mod skill;
 mod pdf3d;
@@ -180,11 +182,19 @@ ecad: tools for KiCad boards and schematics
       --table FILE.csv          save how all supplies come up when the board is plugged in, and what
                                 happens to them when all chips take their most at once
       --all  --netlist          list every part and its model; write the netlist for SPICE
+      --netlist --over-time     that of the board when it is plugged in
   ecad first BOARD              the first switch-on of the real board: what to look at, where to measure, what
                                 it should be, and what is probably broken if it is not
       +5V=5.02 +3V3=1.1         what your meter showed: names the likely causes, and where to measure next
       --supply VIN=12           a voltage that you know better
-      --netlist --over-time     that of the board when it is plugged in
+  ecad shocks BOARD             sparks from hands and cables at every plug and button, and the kick of relays, motors and
+                                other coils that are switched off: what breaks, which protection is missing, too weak
+                                or too far away, and the smallest thing that helps. No test in a laboratory
+      --kv 8                    how strong the sparks are; 4 kV is what devices for homes and offices must bear
+      --at J1  --at J1.2        only this plug, button, relay or motor, or one pin, with who gets how much of it
+      --table FILE.csv          voltages and currents over time, with --at; --netlist writes it for SPICE
+      --supply VIN=12           a voltage that you know better
+      --all                     also what bears it, and every plug inside of the device in full
   ecad broken BOARD [PART...]   break each part once, open, shorted and turned round: what dies, how hot it gets,
                                 and whether the test of the board finds it. It doesn't make a board safe
       --test +3V3,+5V           where your test measures; else at the test points, or at the supplies
@@ -452,7 +462,16 @@ ecad: tools for KiCad boards and schematics
           --wire MM2  --pins 1=2,2=1  --by-name    copper of a wire, which pins, or the pins by their names
       cut Main.J3               takes a connection out
       suggest [--join]          plugs that seem to belong together
-      pins Main.J3              what each pin meets
+      pins Main.J3              what each pin meets, and the wires as they are cut
+      branch Main.J3 Foot.J1    leads the cable at the first plug to one more board; pins go by the names of their
+                                nets, or say --pins 1=1,2=2  [--cable MM]
+      bundle PLUG PLUG...       ties the cables at these plugs into one that branches, and keeps their lengths
+          --ways Main.J3:A=150,A:Eye.J1=50    every way yourself  [--name NAME] [--bare: no sleeve] [--sleeve]
+      way Main.J3 A MM          how long one way of a bundle is, from a plug or a branch to the next
+      unbundle NAME|PLUG        unties a bundle, or takes one cable out of it
+      length PLUG MM            how long a cable is
+      colour PLUG PIN CODE      the colour of a wire: RD, WHBK for white with a black stripe, or auto
+      drawing OUT.pdf|.svg [PLUG|NAME...]    all cables, or only some, drawn for whoever makes them
       follow NET                where a net goes on over all boards
       fix [N...]                puts right what a cable can, all or by the numbers of the findings
       accept N...               says that findings are fine; --not that they are not after all
@@ -460,7 +479,7 @@ ecad: tools for KiCad boards and schematics
       step OUT.step             all boards as they stand, with their parts and cables, for whoever draws the case
       gap Main.J3 MM|usual      how far apart two boards are that are plugged together
       put BOARD X,Y,Z [--turn DEGREES] [--over]    puts a board somewhere, or with free where its plugs want it
-      make FOLDER               files for the factory of each board, one parts list, and tables of the cables
+      make FOLDER               files for the factory of each board, one parts list, tables and drawings of the cables
       --json                    for programs
   ecad line-up BOARD|SCHEMATIC HOW PART...
                                 lines parts up or spreads them evenly, with their tracks or wires. HOW is left,
@@ -791,6 +810,7 @@ pub fn run() -> ExitCode {
         ["new", path] => new::run(path),
         ["netlist", schematic] => netlist::run(schematic),
         ["first", board, options @ ..] => first::run(board, options),
+        ["shocks", board, options @ ..] => shocks::run(board, options),
         ["broken", board, options @ ..] => broken::run(board, options),
         ["simulate", board, options @ ..] if board.ends_with(".kicad_pcb") => bench::run(board, options),
         ["simulate", file, options @ ..] if simulate::is_netlist(file) => {
