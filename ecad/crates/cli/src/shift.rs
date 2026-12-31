@@ -1,3 +1,4 @@
+use crate::curve::curves;
 use crate::track::{place, point, save};
 use ecad_arrange::wish::wish;
 use ecad_arrange::{FIELD, Here, Wish};
@@ -5,7 +6,7 @@ use ecad_board::{Board, Layer, NetId};
 use ecad_draft::Follow;
 use ecad_drc::Kind;
 use ecad_geom::{Angle, Pt, pt};
-use ecad_route::{Changes, Mode, Place, Pose, Router, Settings};
+use ecad_route::{Changes, Curves, Mode, Place, Pose, Router, Settings};
 use ecad_rules::Rules;
 use ecad_sexpr::NodeId;
 use ecad_shape::Places;
@@ -20,6 +21,8 @@ struct Options<'a> {
     turn: f64,
     is_flipped: bool,
     around: bool,
+    /// How tracks that are laid anew get round corners.
+    curves: Option<Curves>,
     /// Also if something is wrong there.
     anyway: bool,
     only_try: bool,
@@ -64,7 +67,7 @@ pub fn run(file: &str, words: &[&str]) -> crate::Outcome {
     }
 
     let mode = if options.around { Mode::WalkAround } else { Mode::Shove };
-    let settings = Settings { mode, ..Settings::default() };
+    let settings = Settings { mode, curves: options.curves, ..Settings::default() };
     let changes = carry(&old, &parts, &pose, settings.clone());
     let own: Vec<NetId> = parts.iter().flat_map(|&p| &old.footprints[p].pads).map(|p| p.net).collect();
     let is_other = |p: &Place| match p {
@@ -150,7 +153,7 @@ fn new_wishes(board: &Board, held: Vec<(NodeId, Wish)>) -> Vec<(NodeId, String)>
 fn read<'a>(words: &[&'a str]) -> Result<(Vec<&'a str>, Goal, Options<'a>), String> {
     let mut options = Options::default();
     let (mut names, mut goal) = (Vec::new(), None);
-    let mut words = words.iter().copied();
+    let mut words = words.iter().copied().peekable();
     while let Some(word) = words.next() {
         let mut value = || words.next().ok_or(format!("expected something after {word}"));
         let spot = |w: &str| place(w).ok_or(format!("expected a point such as 120.5,80, not {w}"));
@@ -165,6 +168,7 @@ fn read<'a>(words: &[&'a str]) -> Result<(Vec<&'a str>, Goal, Options<'a>), Stri
             }
             "--flip" => options.is_flipped = true,
             "--around" => options.around = true,
+            "--curved" => options.curves = Some(curves(&mut words)),
             "--anyway" => options.anyway = true,
             "--try" => options.only_try = true,
             _ if word.starts_with('-') => return Err(format!("what is {word}?")),

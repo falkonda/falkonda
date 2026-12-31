@@ -1,10 +1,11 @@
+use crate::curve::curves;
 use crate::fanout::pads_of;
 use crate::track::{copper_layer, place, put};
 use ecad_advice::{Advisor, Reason};
 use ecad_board::{Board, Layer, NetId};
 use ecad_geom::{Nm, Pt, Rect, parse_mm};
 use ecad_roles::NetKind;
-use ecad_route::{End, Mode, NoTie, Place, Router, Settings, Sketch, Stroke, Wish};
+use ecad_route::{Curves, End, Mode, NoTie, Place, Router, Settings, Sketch, Stroke, Wish};
 use ecad_rules::Rules;
 use ecad_shape::Places;
 use std::path::Path;
@@ -25,6 +26,7 @@ struct Options<'a> {
     /// Tracks that have no way on the layers of the line are left open.
     stays: bool,
     only_try: bool,
+    curves: Option<Curves>,
 }
 
 /// `ecad along BOARD FROM POINT... TO [options]`
@@ -35,7 +37,7 @@ pub fn run(file: &str, words: &[&str]) -> crate::Outcome {
     let places = Places::with_rules(&board, &rules);
     let advisor = Advisor::new(&board, &rules);
     let mode = if options.around { Mode::WalkAround } else { Mode::Shove };
-    let mut router = Router::new(rules.on(&board, &places), Settings { mode, ..Settings::default() });
+    let mut router = Router::new(rules.on(&board, &places), Settings { mode, curves: options.curves, ..Settings::default() });
     router.add_pairs(advisor.intent.pairs());
     let is_supply = |net: NetId| advisor.intent.net(net).kind != NetKind::Signal;
     let meant = router.meaning(&ends[0], &ends[1], &is_supply).map_err(|why| match why {
@@ -93,6 +95,7 @@ fn read<'a>(board: &Board, words: &[&'a str]) -> Result<Asked<'a>, String> {
         around: false,
         stays: false,
         only_try: false,
+        curves: None,
     };
     // Each place, and whether the line changes its layer there.
     let mut stops: Vec<(End, Option<Option<Layer>>)> = Vec::new();
@@ -108,6 +111,7 @@ fn read<'a>(board: &Board, words: &[&'a str]) -> Result<Asked<'a>, String> {
             "--around" => options.around = true,
             "--same-layer" => options.stays = true,
             "--try" => options.only_try = true,
+            "--curved" => options.curves = Some(curves(&mut words)),
             "via" => {
                 let last = stops.last_mut().filter(|s| s.1.is_none());
                 let last = last.ok_or("a via comes right after its point, as in \"120.5,80 via\"")?;

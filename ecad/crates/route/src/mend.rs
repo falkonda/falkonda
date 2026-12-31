@@ -1277,6 +1277,7 @@ impl Look<'_, '_> {
         let gap = lenient(self.world, &demand.too_close);
         let search = Search { clearance: Some(&gap), ..Search::default() };
         let mut priced: HashSet<ItemId> = HashSet::new();
+        let mut crossings: Vec<Nm> = Vec::new();
         for hit in world.hits(self.node, &(&all).into(), &search) {
             let gap = hit.clearance + extra;
             let layer = world.thing(hit.item).layers().shared(layers).start;
@@ -1298,9 +1299,12 @@ impl Look<'_, '_> {
             };
             let columns = range(r.min.x, r.max.x, grid.origin.x, first.x, last.x);
             for y in range(r.min.y, r.max.y, grid.origin.y, first.y, last.y) {
+                hull.crossed_at(grid.origin.y + y * grid.step, &mut crossings);
                 for x in columns.clone() {
                     let i = (y * grid.across + x) as usize;
-                    if floor.cost[i] != CLOSED && hull.contains(grid.place(i)) {
+                    let at = grid.origin.x + x * grid.step;
+                    let is_inside = crossings.iter().filter(|&&c| at < c).count() % 2 == 1;
+                    if is_inside && floor.cost[i] != CLOSED {
                         floor.cost[i] = floor.cost[i].saturating_add(price);
                     }
                 }
