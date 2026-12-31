@@ -117,7 +117,7 @@ impl App {
             }
         }
         Ok(match is_large {
-            true => "Saved. The board from before is under More, Go back to an earlier version".into(),
+            true => "Saved. The board from before is under File, Version history".into(),
             false => "Saved".into(),
         })
     }

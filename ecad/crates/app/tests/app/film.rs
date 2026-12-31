@@ -111,7 +111,7 @@ fn a_list_shows_what_its_lines_do() {
     assert!(p.app.film_shown().is_some() && p.app.film_shown() != first);
     // It goes with the pointer, and stays when that leaves the list.
     let second = p.app.film_shown();
-    let last = Job::Route.entries().last().unwrap().does;
+    let last = Job::Route.entries().last().copied().unwrap();
     let line = p.app.place_of_line(last).unwrap();
     p.does(Event::Pointer(line));
     p.wait(0.6);
@@ -132,7 +132,7 @@ fn a_list_shows_what_its_lines_do() {
 fn every_job_has_a_picture() {
     let (mut p, dir) = Person::with_schematic("film-jobs");
     p.does(Event::Resize([1280, 800]));
-    for job in Job::ALL.into_iter().filter(|j| *j != Job::More) {
+    for job in Job::ALL.into_iter().filter(|j| !j.is_menu()) {
         at_list(&mut p, job);
         let mut seen = Vec::new();
         for _ in 0..=job.entries().len() {
@@ -143,7 +143,7 @@ fn every_job_has_a_picture() {
             }
             p.presses(Key::Down);
         }
-        let all: Vec<Does> = job.entries().iter().map(|e| e.does).collect();
+        let all: Vec<Does> = job.entries().to_vec();
         assert_eq!(seen, all, "{job:?}");
         p.app.open_job(None);
     }

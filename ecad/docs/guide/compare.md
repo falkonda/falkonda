@@ -4,7 +4,7 @@ You changed a lot and want to know what. Or two people worked on the same board,
 
 ## See what has changed
 
-Open the board or the schematic, then *More → What has changed*. It begins with what fits best: the last save, or
+Open the board or the schematic, then *Check → Compare versions*. It begins with what fits best: the last save, or
 the last commit if the project is in git.
 
 - The list says in words what is different: "R1: Value 4k7 → 10k", "U3: Turned by 90°", a new track, another rule.
@@ -40,13 +40,13 @@ It goes along with your changes. On large boards that take longer, press **Work 
 
 Click a line, then **Bring this back**. Only that change goes back to how it was, and all else stays. `Ctrl Z` takes that back.
 
-For a whole earlier version: *More → Go back to an earlier version*.
+For a whole earlier version: *File → Version history*.
 
 ## Put the work of two people together
 
 You both started from the same file, and each of you changed it.
 
-1. Open yours, and press *More → What has changed*.
+1. Open yours, and press *Check → Compare versions*.
 2. Press **Compare with something else**, then **Another file**, and choose theirs.
 3. Press **Put both together**.
 
@@ -70,7 +70,7 @@ ecad merge --git
 ```
 
 From then on `git merge` and `git pull` put both sides together by parts and tracks. If both changed the same, git stops
-as it always does: open the design, and *What has changed* shows the other side. When it is as you want it, save, then `git add` and `git commit`.
+as it always does: open the design, and *Compare versions* shows the other side. When it is as you want it, save, then `git add` and `git commit`.
 
 ## With commands
 
