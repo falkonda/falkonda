@@ -1,6 +1,7 @@
 //! The part of the page about a cable: where it branches, what runs beside it in one bundle, how long each way is, the
 //! colours of its wires, its picture, and its drawing for the workshop.
 
+use ecad_say::{Name, Said, Word, say};
 use super::{GAP, Joined, buttons, line, says, section, stepper};
 use crate::app::{App, Request};
 use crate::theme::{self, Color};
@@ -58,7 +59,7 @@ pub(super) fn colour(ui: &mut Ui, at: Area, y: &mut f32, page: &Joined, link: us
     }
     *y += 24.0;
     let pin = &page.now.links[link].wires[wire].numbers[0];
-    says(ui, at, y, &format!("This wire is {} ({}). Choose another colour", dye.name(), dye.code()), theme::QUIET);
+    says(ui, at, y, &say!("This wire is {} ({}). Choose another colour", Word(&dye.name()), dye.code()), theme::QUIET);
     let all: Vec<Dye> = Dye::all().collect();
     let wide = (at.w / all.len() as f32).min(28.0);
     for (i, d) in all.into_iter().enumerate() {
@@ -70,7 +71,7 @@ pub(super) fn colour(ui: &mut Ui, at: Area, y: &mut f32, page: &Joined, link: us
         }
     }
     *y += 28.0;
-    if page.product.links[link].colors.contains_key(pin) && buttons(ui, at, y, &[("usual colour".to_owned(), "Take the usual one".to_owned())]).is_some() {
+    if page.product.links[link].colors.contains_key(pin) && buttons(ui, at, y, &[("usual colour".to_owned(), say!("Take the usual one"))]).is_some() {
         deeds.push(super::Deed::Cable(Do::Dye(link, pin.clone(), None)));
     }
     *y -= 20.0;
@@ -82,21 +83,21 @@ pub(super) fn ways(ui: &mut Ui, at: Area, y: &mut f32, page: &Joined, link: usiz
     let bundle = &page.product.bundles[b];
     let others: Vec<String> = page.product.cables_of(b).into_iter().filter(|l| *l != link).map(|l| page.product.links[l].title()).collect();
     let words = match &others[..] {
-        [one] => format!("It is one cable with {one}, called {}", bundle.name),
-        all => format!("It is one cable with {} others, called {}", all.len(), bundle.name),
+        [one] => say!("It is one cable with {one}, called {}", bundle.name),
+        all => say!("It is one cable with {} others, called {}", all.len(), bundle.name),
     };
     says(ui, at, y, &words, theme::QUIET);
     for (i, w) in bundle.ways.iter().enumerate() {
-        if let Some(way) = stepper(ui, at, y, &w.title(), &format!("{} mm", w.length_mm)) {
+        if let Some(way) = stepper(ui, at, y, Name(&w.title()), &format!("{} mm", w.length_mm)) {
             let step = if ui.input.mods.shift { 1.0 } else { 10.0 };
             deeds.push(super::Deed::Cable(Do::Way(b, i, w.length_mm + way * step)));
         }
     }
     let long = page.product.links[link].cable().map_or(0.0, |c| c.length_mm);
-    says(ui, at, y, &format!("Its own wires are {} long. With Shift the steps are small", super::length(long)), theme::FAINT);
+    says(ui, at, y, &say!("Its own wires are {} long. With Shift the steps are small", super::length(long)), theme::FAINT);
     let row = Area { y: *y, h: theme::ROW, ..at };
     *y += theme::ROW + 4.0;
-    if ui.check("a sleeve", row, "With a sleeve around the wires", !bundle.is_bare) {
+    if ui.check("a sleeve", row, say!("With a sleeve around the wires"), !bundle.is_bare) {
         deeds.push(super::Deed::Cable(Do::Sleeve(b, bundle.is_bare)));
     }
     true
@@ -106,9 +107,9 @@ pub(super) fn ways(ui: &mut Ui, at: Area, y: &mut f32, page: &Joined, link: usiz
 pub(super) fn more(ui: &mut Ui, at: Area, y: &mut f32, page: &Joined, link: usize, deeds: &mut Vec<super::Deed>) {
     let product = &page.product;
     let own = &product.links[link];
-    section(ui, at, y, "One cable for several boards");
-    says(ui, at, y, "It can branch and go to one more board, or run in one bundle with other cables", theme::QUIET);
-    let ends = own.ends.clone().map(|e| (format!("branch at {e}"), format!("Branch from {e}…")));
+    section(ui, at, y, say!("One cable for several boards"));
+    says(ui, at, y, say!("It can branch and go to one more board, or run in one bundle with other cables"), theme::QUIET);
+    let ends = own.ends.clone().map(|e| (format!("branch at {e}"), say!("Branch from {e}…")));
     if let Some(k) = buttons(ui, at, y, &ends) {
         deeds.push(super::Deed::Cable(Do::Pick(own.ends[k].clone())));
     }
@@ -121,33 +122,33 @@ pub(super) fn more(ui: &mut Ui, at: Area, y: &mut f32, page: &Joined, link: usiz
     let near: Vec<usize> = (0..product.links.len()).filter(is_near).collect();
     for l in &near {
         let title = product.links[*l].title();
-        if line(ui, at, y, "tie", &format!("Tie together with {title}"), "", None) {
+        if line(ui, at, y, "tie", &say!("Tie together with {title}"), "", None) {
             deeds.push(super::Deed::Cable(Do::Tie(vec![link, *l])));
         }
     }
     let mut all = Vec::new();
     if near.len() > 1 {
-        all.push(("tie all".to_owned(), "Tie all together".to_owned(), Do::Tie(near.iter().copied().chain([link]).collect())));
+        all.push(("tie all".to_owned(), say!("Tie all together"), Do::Tie(near.iter().copied().chain([link]).collect())));
     }
     if let Some(b) = bundle {
         let is_shared = product.shared().values().any(|s| s.contains(&link));
         if !is_shared {
-            all.push(("loosen".to_owned(), "Take it out of the bundle".to_owned(), Do::Loosen(link)));
+            all.push(("loosen".to_owned(), say!("Take it out of the bundle"), Do::Loosen(link)));
         }
         if product.shared().is_empty() {
-            all.push(("untie".to_owned(), "Untie all".to_owned(), Do::Untie(b)));
+            all.push(("untie".to_owned(), say!("Untie all"), Do::Untie(b)));
         }
     }
     if !all.is_empty() {
         *y += 4.0;
-        let labels: Vec<(String, String)> = all.iter().map(|a| (a.0.clone(), a.1.clone())).collect();
+        let labels: Vec<(String, Said)> = all.iter().map(|a| (a.0.clone(), a.1.clone())).collect();
         if let Some(k) = buttons(ui, at, y, &labels) {
             deeds.push(super::Deed::Cable(all.swap_remove(k).2));
         }
     }
-    section(ui, at, y, "For the workshop");
-    says(ui, at, y, "One sheet with pins, colours, cut lengths and what to order. All files have it, too", theme::QUIET);
-    if buttons(ui, at, y, &[("draw the cable".to_owned(), "Save its drawing".to_owned())]).is_some() {
+    section(ui, at, y, say!("For the workshop"));
+    says(ui, at, y, say!("One sheet with pins, colours, cut lengths and what to order. All files have it, too"), theme::QUIET);
+    if buttons(ui, at, y, &[("draw the cable".to_owned(), say!("Save its drawing"))]).is_some() {
         deeds.push(super::Deed::Cable(Do::Draw(link)));
     }
 }
@@ -213,7 +214,7 @@ pub(super) fn below(ui: &mut Ui, rest: &mut Area, page: &Joined) {
     ui.frame(place, theme::SMALL_RADIUS, theme::GROUND, theme::PANEL_EDGE);
     ui.clipped(place, |ui| {
         let mut inner = place.inset(14.0, 8.0);
-        let about = format!("Cable {}, {} wires", h.name, h.runs.len());
+        let about = say!("Cable {}, {} wires", h.name, h.runs.len());
         ui.text(inner.cut_top(18.0), Side::Left, &about, text(theme::SMALL, theme::QUIET));
         picture(ui, inner, h);
     });
@@ -230,7 +231,7 @@ impl App {
             Do::Tie(all) => {
                 let mut why = None;
                 page.change(|p| why = p.tie(&all).err());
-                page.trouble = why.or(page.trouble.take());
+                page.trouble = why.map(Said::from).or(page.trouble.take());
             }
             Do::Untie(b) => page.change(|p| p.untie(b)),
             Do::Loosen(link) => page.change(|p| _ = p.take_out(link)),
@@ -251,10 +252,10 @@ impl App {
                 let file = page.file.with_file_name(format!("{stem} cable {}.pdf", h.name));
                 match ecad_save::write(&file, ecad_drawing::as_pdf(&plan::sheets(&whole, &h, &plan::today()))) {
                     Ok(()) => {
-                        self.tell(format!("The drawing of {} is written next to the product", h.name), false);
+                        self.tell(say!("The drawing of {} is written next to the product", h.name), false);
                         self.requests.push(Request::Show(file));
                     }
-                    Err(e) => page.trouble = Some(format!("The drawing could not be written: {}", crate::unread::unwritten(&e).english())),
+                    Err(e) => page.trouble = Some(say!("The drawing could not be written: {}", crate::unread::unwritten(&e).english())),
                 }
             }
         }
@@ -269,29 +270,29 @@ impl App {
         (page.picked, page.branching, page.now.partners) = (None, None, Vec::new());
         match done {
             Ok(at) => page.chosen = Some(at),
-            Err(why) => page.trouble = Some(why),
+            Err(why) => page.trouble = Some(why.into()),
         }
     }
 }
 
 /// The plugs that a cable could go to as well.
 pub(super) fn goes_too(ui: &mut Ui, at: Area, y: &mut f32, page: &Joined, end: &End, deeds: &mut Vec<super::Deed>) {
-    section(ui, at, y, &format!("Where else does the cable at {end} go?"));
-    says(ui, at, y, "Each pin goes where the net has the same name. A supply, its ground and a bus go to both", theme::QUIET);
+    section(ui, at, y, &say!("Where else does the cable at {end} go?"));
+    says(ui, at, y, say!("Each pin goes where the net has the same name. A supply, its ground and a bus go to both"), theme::QUIET);
     let whole = Whole::new(&page.product, page.members());
     let all = partners(&whole, end);
     if all.is_empty() {
-        says(ui, at, y, "The other boards have no free plug", theme::TEXT);
+        says(ui, at, y, say!("The other boards have no free plug"), theme::TEXT);
     }
     for o in all.iter().take(super::BEST) {
         let other = if o.link.ends[0] == *end { &o.link.ends[1] } else { &o.link.ends[0] };
-        let note = if o.named > 0 { format!("{} of {} named pins agree", o.agree, o.named) } else { String::new() };
-        if line(ui, at, y, "branch to", &other.to_string(), &note, None) {
+        let note = if o.named > 0 { say!("{} of {} named pins agree", o.agree, o.named) } else { Said::default() };
+        if line(ui, at, y, "branch to", Name(&other.to_string()), &note, None) {
             deeds.push(super::Deed::Join(vec![o.link.clone()]));
         }
     }
     *y += 4.0;
-    if buttons(ui, at, y, &[("pick none".to_owned(), "Cancel".to_owned())]).is_some() {
+    if buttons(ui, at, y, &[("pick none".to_owned(), say!("Cancel"))]).is_some() {
         deeds.push(super::Deed::Pick(None));
     }
 }
