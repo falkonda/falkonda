@@ -69,6 +69,8 @@ pub enum Ask {
     Join(Address),
     Leave,
     Say(Vec<u8>),
+    /// Other times between the talks: how long, how many the board may miss, and the patience.
+    Change(u16, u16, u16),
 }
 
 #[derive(Clone, Debug)]
@@ -205,6 +207,11 @@ impl Central {
                 if let Some(link) = &mut self.link {
                     link.is_leaving = true;
                     link.queue.push_back((3, vec![0x02, 0x13]));
+                }
+            }
+            Ask::Change(interval, rest, patience) => {
+                if let Some(link) = &mut self.link {
+                    link.change_to(interval, rest, patience);
                 }
             }
             Ask::Say(message) => {
@@ -364,17 +371,5 @@ impl Central {
         }
         let goes_on = head >> 4 & 1 != 0 || link.going.is_some() || !link.queue.is_empty();
         goes_on.then(|| link.speak())
-    }
-
-    /// The channel and the number of the next talk, for those who want to know.
-    pub fn joined(&self) -> Option<Address> {
-        self.link.as_ref().map(|l| l.who)
-    }
-
-    /// Asks for other times between the talks.
-    pub fn change(&mut self, interval: u16, rest: u16, patience: u16) {
-        if let Some(link) = &mut self.link {
-            link.change_to(interval, rest, patience);
-        }
     }
 }
