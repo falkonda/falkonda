@@ -61,7 +61,9 @@ fn chips(file: &str) -> Result<Vec<Chip>, String> {
         let library = f.lib_id.clone();
         let pin = |p: &ecad_roles::Pad| format!("{}={}:{}", p.number, p.function, board.nets.get(p.net.0 as usize).map_or("", |n| n));
         let pins = role.pads.iter().map(pin).collect::<Vec<_>>().join(" ");
-        role.kind.is_chip().then(|| Chip { name: name.trim().to_owned(), library, how, says: mark.says.clone(), pins })
+        // Some boards only show parts, such as those for stencils.
+        let is_wired = role.pads.iter().any(|p| p.net != ecad_board::NetId::NONE);
+        (role.kind.is_chip() && is_wired).then(|| Chip { name: name.trim().to_owned(), library, how, says: mark.says.clone(), pins })
     };
     Ok(roles.parts.iter().enumerate().filter_map(of).collect())
 }
