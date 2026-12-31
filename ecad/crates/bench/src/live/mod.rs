@@ -17,6 +17,7 @@ mod near;
 mod ports;
 mod python;
 mod rule;
+mod shaft;
 mod sound;
 mod web;
 pub(crate) mod wired;
@@ -33,6 +34,7 @@ pub use mark::{Likeness, Mark};
 pub use motor::{Sort, Turning};
 pub use ecad_chips::{Edge, Feel, Screen};
 pub use ports::Drive;
+pub use shaft::{Burden, Shaft};
 pub use python::{Lack, Program, Python, Script, changed as program_changed, is_python};
 
 pub use sound::{Heard, RATE, together};
