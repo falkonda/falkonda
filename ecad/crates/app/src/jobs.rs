@@ -172,6 +172,16 @@ const ROUTE: &[Entry] = &[
         "No tracks, vias or copper there. Around antennas, or below something high",
     ),
     run(Command::Fill, "Fill all copper areas again", "After tracks or parts have moved"),
+    run(
+        Command::FillSome,
+        "Fill only the selected areas",
+        "The others keep their copper. Quicker on large boards",
+    ),
+    run(
+        Command::Teardrops,
+        "Teardrops",
+        "Tracks get wider at pads and vias, so they don’t tear off there",
+    ),
     run(Command::NextLoose, "Go to the next open connection", "What is not joined yet"),
     run(Command::Loose, "Hide or show open connections", "The thin lines from pad to pad"),
 ];

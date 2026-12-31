@@ -76,6 +76,7 @@ ecad-render3d.workspace = true
 ecad-repeat.workspace = true
 ecad-replace.workspace = true
 ecad-table.workspace = true
+ecad-teardrop.workspace = true
 ecad-route.workspace = true
 ecad-rules.workspace = true
 ecad-scene.workspace = true

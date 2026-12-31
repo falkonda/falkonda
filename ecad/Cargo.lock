@@ -1037,6 +1037,7 @@ dependencies = [
  "ecad-stackup",
  "ecad-step",
  "ecad-table",
+ "ecad-teardrop",
  "ecad-together",
  "ecad-trace",
  "ecad-tune",

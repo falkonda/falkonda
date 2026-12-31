@@ -4,7 +4,7 @@
 use crate::{STYLES, are_made};
 use ecad_board::{Board, Edit, EditError, Footprint, Pad, PadKind, PadShape, Via};
 use ecad_geom::Nm;
-use ecad_rules::{Settings, TeardropStyle};
+use ecad_rules::{Settings, TeardropStyle, Teardrops};
 use ecad_sexpr::{Doc, NodeId};
 use serde_json::Value;
 use std::collections::HashSet;
@@ -155,6 +155,14 @@ pub fn put(doc: &mut Doc, item: NodeId, on: bool, usual: &TeardropStyle, shape: 
         None => doc.append(item, new),
     }
     Ok(())
+}
+
+/// The same as a part of another change, for one pad or via.
+pub fn one(edit: &mut Edit, item: NodeId, on: bool, usual: &Teardrops) -> Result<(), EditError> {
+    let board = edit.board();
+    let is_square = board.footprints.iter().flat_map(|f| &f.pads).any(|p| p.node == item && !is_round(p));
+    let (usual, version) = (if is_square { &usual.rect } else { &usual.round }, board.version);
+    edit.change(item, |doc| put(doc, item, on, usual, &Shape::default(), version))?
 }
 
 fn is_round(p: &Pad) -> bool {
