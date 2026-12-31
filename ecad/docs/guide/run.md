@@ -3,7 +3,7 @@
 ![The weather station running](../pictures/station-runs.webp)
 
 **Switch the board on and try it out** (`F11`). Press its buttons, turn its knobs, pull its plug, and watch its lamps
-and displays. Sliders set what its sensors feel. There is nothing to set up.
+and displays. Sliders set what its sensors feel. There is nothing to set up. In 3D (`Alt 3`) they light up on the real shape of the board.
 
 ## With your program
 
