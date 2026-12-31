@@ -81,3 +81,33 @@ fn rows_of_vias_stay_clear_of_everything() {
     assert!(!ecad(&["beside", "NOTHING"]).0 && !ecad(&[]).0);
     let _ = std::fs::remove_dir_all(&at);
 }
+
+/// Boards of KiCad 5 have their rules in their own file. A change has to count when the board is opened again.
+#[test]
+fn rules_of_an_old_board_can_change() {
+    let at = std::env::temp_dir().join(format!("ecad-old-rules-{}", std::process::id()));
+    std::fs::create_dir_all(&at).unwrap();
+    let file = at.join("a.kicad_pcb");
+    let board = r#"(kicad_pcb (version 20171130) (host pcbnew 5.1.5) (general (thickness 1.6))
+      (layers (0 F.Cu signal) (31 B.Cu signal) (44 Edge.Cuts user))
+      (setup (trace_min 0.15) (via_min_size 0.45))
+      (net 0 "") (net 1 +5V)
+      (net_class Default "" (clearance 0.18) (trace_width 0.25) (via_dia 0.8) (via_drill 0.4) (uvia_dia 0.3) (uvia_drill 0.1))
+      (net_class Power "" (clearance 0.3) (trace_width 1.2) (via_dia 0.8) (via_drill 0.4) (uvia_dia 0.3) (uvia_drill 0.1)
+        (add_net +5V)))"#;
+    std::fs::write(&file, board).unwrap();
+    let rules = |words: &[&str]| {
+        let mut command = Command::new(env!("CARGO_BIN_EXE_ecad"));
+        let out = command.arg("rules").arg(&file).args(words).output().unwrap();
+        String::from_utf8(out.stdout).unwrap()
+    };
+    let gaps = |said: &str| -> Vec<String> {
+        let own = said.lines().filter_map(|l| l.trim().strip_prefix("gap "));
+        own.filter_map(|l| l.split_whitespace().next().map(str::to_owned)).collect()
+    };
+    assert_eq!(gaps(&rules(&[])), ["0.18", "0.3"]);
+    assert_eq!(std::fs::read_to_string(&file).unwrap(), board, "looking changes nothing");
+    assert_eq!(gaps(&rules(&["gap=0.21"])), ["0.21", "0.3"]);
+    assert_eq!(gaps(&rules(&[])), ["0.21", "0.3"]);
+    let _ = std::fs::remove_dir_all(&at);
+}

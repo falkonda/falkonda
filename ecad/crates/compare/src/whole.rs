@@ -78,19 +78,19 @@ const STEPS: &[(&str, &str)] = &[
     ("repair", "repair {b} -o {o}/repaired.kicad_pcb"),
 ];
 
-struct Design {
+pub struct Design {
     link: String,
     version: String,
-    board: String,
+    pub board: String,
 }
 
 impl Design {
-    fn name(&self) -> String {
+    pub fn name(&self) -> String {
         self.link.trim_end_matches('/').rsplit('/').take(2).collect::<Vec<_>>().into_iter().rev().collect::<Vec<_>>().join("+")
     }
 }
 
-fn read(list: &Path) -> Result<Vec<Design>, Failure> {
+pub fn read(list: &Path) -> Result<Vec<Design>, Failure> {
     let text = fs::read_to_string(list)?;
     let lines = text.lines().filter(|l| !l.starts_with('#') && !l.trim().is_empty());
     lines
