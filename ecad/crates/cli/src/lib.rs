@@ -162,6 +162,8 @@ ecad: tools for KiCad boards and schematics
       --input V1               for .ac: where a signal of 1 V comes in, if no source says it
       --supply /VIN=12         feed a net with a steady voltage, as through a plug; repeat it for more
       --signal /in=0.1,1k      put a sine in at a net: volts from the middle to the top, and hertz
+      --board [FILE.kicad_pcb]  the same once more with the copper of its board in the circuit: what each
+                               signal loses there, at which pin, and why
       --table FILE.csv          save all values
       --signals                 list the signals that there are
       --netlist                 write the netlist for SPICE instead

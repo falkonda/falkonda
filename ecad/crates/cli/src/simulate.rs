@@ -1,7 +1,10 @@
 use crate::cases::Changes;
 use ecad_schematic::Nets;
 use ecad_sim::Samples;
-use ecad_simulate::{Circuit, Curve, Measure, Record, Sources, Study, Tab, Unit, Workbook};
+use ecad_advice::Advisor;
+use ecad_rules::Rules;
+use ecad_shape::Places;
+use ecad_simulate::{Circuit, Curve, Laid, Measure, OnBoard, Record, Sources, Study, Tab, Unit, Workbook};
 use std::collections::HashMap;
 use std::io::{IsTerminal, Write};
 use std::path::{Path, PathBuf};
@@ -18,6 +21,8 @@ struct Options<'a> {
     only_netlist: bool,
     only_signals: bool,
     changes: Changes<'a>,
+    /// The board to put the circuit on, or an empty text for the one beside the schematic.
+    board: Option<&'a str>,
     /// The tolerances that the schematic tells.
     told: HashMap<String, f64>,
 }
@@ -46,6 +51,14 @@ impl<'a> Options<'a> {
                     out.table = Some(file);
                     rest
                 }
+                ["--board", file, rest @ ..] if file.ends_with(".kicad_pcb") => {
+                    out.board = Some(file);
+                    rest
+                }
+                ["--board", rest @ ..] => {
+                    out.board = Some("");
+                    rest
+                }
                 ["--netlist", rest @ ..] => {
                     out.only_netlist = true;
                     rest
@@ -70,6 +83,9 @@ pub fn run(schematic: &str, options: &[&str]) -> crate::Outcome {
     // KiCad's netlist is what other programs know, so that one has only what the schematic says.
     let read = if options.only_netlist { Circuit::new } else { Circuit::with_usual };
     let mut circuit = read(&design, &nets, &sources);
+    if !options.only_netlist {
+        circuit.leave_out_wrong(&sources);
+    }
     for warning in &design.warnings {
         eprintln!("warning: {warning}");
     }
@@ -98,7 +114,23 @@ pub fn run(schematic: &str, options: &[&str]) -> crate::Outcome {
     }
     options.told = ecad_simulate::told(&design);
     let own = Workbook::of(&design).unwrap_or_default().tabs;
-    work(&options, own, &circuit, &sources)
+    let laid = options.board.map(|file| laid(file, schematic, variant, &circuit)).transpose()?;
+    work(&options, own, &circuit, &sources, laid.as_ref())
+}
+
+/// The copper between the parts of a circuit.
+fn laid(file: &str, schematic: &str, variant: Option<&str>, circuit: &Circuit) -> Result<Laid, Box<dyn std::error::Error>> {
+    let file = if file.is_empty() { Path::new(schematic).with_extension("kicad_pcb") } else { PathBuf::from(file) };
+    if !file.is_file() {
+        return Err(format!("there is no board {}. Name one: --board FILE.kicad_pcb", file.display()).into());
+    }
+    let board = crate::variants::board(&file, variant)?;
+    let rules = Rules::load(&board, &Places::new(&board));
+    let laid = Laid::of(&board, &Advisor::new(&board, &rules), circuit.pins());
+    for problem in &laid.problems {
+        eprintln!("warning: {problem}");
+    }
+    Ok(laid)
 }
 
 /// Whether a file is a netlist for SPICE.
@@ -110,6 +142,9 @@ pub fn is_netlist(file: &str) -> bool {
 /// Simulates a netlist for SPICE.
 pub fn run_netlist(file: &str, options: &[&str]) -> crate::Outcome {
     let options = Options::read(options)?;
+    if options.board.is_some() {
+        return Err("a netlist has no board. Name the schematic".into());
+    }
     let text = std::fs::read(file).map_err(|e| format!("{file}: {e}"))?;
     let circuit = Circuit::of_netlist(&String::from_utf8_lossy(&text));
     let sources = Sources::beside(Path::new(file).parent().unwrap_or(Path::new("")));
@@ -117,10 +152,10 @@ pub fn run_netlist(file: &str, options: &[&str]) -> crate::Outcome {
         print!("{}", circuit.to_spice());
         return Ok(ExitCode::SUCCESS);
     }
-    work(&options, Vec::new(), &circuit, &sources)
+    work(&options, Vec::new(), &circuit, &sources, None)
 }
 
-fn work(options: &Options, own: Vec<Tab>, circuit: &Circuit, sources: &Sources) -> crate::Outcome {
+fn work(options: &Options, own: Vec<Tab>, circuit: &Circuit, sources: &Sources, laid: Option<&Laid>) -> crate::Outcome {
     let tabs = tabs(options, own, circuit, sources)?;
     let mut is_whole = true;
     for (i, tab) in tabs.iter().enumerate() {
@@ -131,7 +166,7 @@ fn work(options: &Options, own: Vec<Tab>, circuit: &Circuit, sources: &Sources) 
             break;
         }
         let table = options.table.map(|file| numbered(Path::new(file), i));
-        is_whole &= analyse(&study, command, tab, table, options)?;
+        is_whole &= analyse(&study, command, tab, table, options, laid.map(|l| (circuit, sources, l)))?;
     }
     Ok(if is_whole { ExitCode::SUCCESS } else { ExitCode::FAILURE })
 }
@@ -180,6 +215,7 @@ fn analyse(
     tab: &Tab,
     table: Option<PathBuf>,
     options: &Options,
+    on: Option<(&Circuit, &Sources, &Laid)>,
 ) -> Result<bool, Box<dyn std::error::Error>> {
     let mut signals = tab.signals.clone();
     if signals.is_empty() {
@@ -229,6 +265,26 @@ fn analyse(
         signals[..shown_count].iter().filter_map(|signal| record.curve(signal)).collect();
     print(&record, &shown);
     let mut is_whole = record.stopped.is_none();
+    let mut more: Vec<Curve> = Vec::new();
+    if let Some((circuit, sources, laid)) = on {
+        println!();
+        let driven = options.changes.driven(study, command)?;
+        let shown = &signals[..shown_count];
+        let board = OnBoard::of(circuit, sources, laid, &record, command, driven.as_deref(), shown, &mut |_| true)?;
+        is_whole &= board.record.stopped.is_none();
+        print_board(&record, &board, laid);
+        for curve in &board.record.curves {
+            // At the times of the circuit, so that both stand in one table.
+            let at = |x: &f64| curve.at(&board.record.axis, *x).unwrap_or(f64::NAN);
+            let samples = match record.outer.is_empty() {
+                true => Samples::Real(record.axis.iter().map(at).collect()),
+                false => curve.samples.clone(),
+            };
+            let is_small = matches!(curve.samples, Samples::Complex(_)) && record.outer.is_empty();
+            let name = format!("{} on the board{}", curve.name, if is_small { " dB" } else { "" });
+            more.push(Curve { name, unit: curve.unit, samples });
+        }
+    }
     if !options.changes.is_empty() {
         println!();
         is_whole &= options.changes.work(study, command, &signals[..shown_count], input.as_ref(), &options.told)?;
@@ -256,10 +312,35 @@ fn analyse(
     }
     if let Some(file) = table {
         let mut out = std::io::BufWriter::new(std::fs::File::create(&file)?);
-        write_table(&mut out, &record, &shown)?;
+        let all: Vec<&Curve> = shown.iter().copied().chain(&more).collect();
+        write_table(&mut out, &record, &all)?;
         out.flush()?;
     }
     Ok(is_whole)
+}
+
+/// What the board changes, a line for each signal.
+fn print_board(record: &Record, board: &OnBoard, laid: &Laid) {
+    println!("on the board, with the copper of {} nets", laid.count());
+    let width = board.apart.iter().map(|a| a.signal.chars().count()).max().unwrap_or(0);
+    let axis = (record.axis.len() > 1).then_some(record.unit);
+    for a in &board.apart {
+        let top = record.curve(&a.signal).map_or(0.0, Curve::top);
+        let says = match a.is_nothing(top) {
+            true => "the same".to_owned(),
+            false => match a.why() {
+                Some(why) => format!("{}  ({why})", a.says(axis)),
+                None => a.says(axis),
+            },
+        };
+        println!("{:<width$}  {says}", a.signal);
+    }
+    for problem in board.problems.iter().skip(laid.problems.len()).chain(&board.record.problems) {
+        eprintln!("warning: {problem}");
+    }
+    if let Some(reason) = &board.record.stopped {
+        eprintln!("error: on the board it ended early: {reason}");
+    }
 }
 
 fn print(record: &Record, curves: &[&Curve]) {

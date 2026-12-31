@@ -1,6 +1,7 @@
 //! All the copper of one net: a mesh for each layer, joined by vias and by the pads of parts.
 
 use crate::mesh::{Mesh, NONE, outline};
+use crate::reduce::{alone, reduce, thin};
 use crate::solve::{Solver, Web};
 use ecad_board::{Board, Layer, NetId};
 use ecad_geom::{MM, Nm, Pt, Rect, pt};
@@ -35,6 +36,16 @@ const GOOD: f64 = 1e-6;
 /// Inner copper of boards that say nothing about it. Many makers use half of the outer thickness if
 /// nothing else is ordered.
 const INNER: f64 = 0.0175;
+
+/// Between a pad and what stands on it, in siemens: a tenth of a milliohm, as solder has.
+const SOLDER: f64 = 1e4;
+
+/// In a web that is only thinned out, nodes with no more neighbours than this go.
+pub(crate) const NEIGHBOURS: usize = 10;
+/// Of more places than this on a net, only so many are linked with each other.
+const MANY: usize = 120;
+/// Links that are so much weaker than all others at both of their ends change nothing.
+const NOTHING: f64 = 1e-6;
 
 /// What all nets of a board have in common.
 pub struct Picture<'a> {
@@ -244,6 +255,74 @@ impl<'a> Picture<'a> {
         Some(Net { net, sheets, holes, pads, part, solver })
     }
 
+    /// How well the copper of a net leads a steady current between some places, each given by its pads on
+    /// the net: a row for each place, in siemens, with the sum of its links on the diagonal and the links
+    /// themselves below zero. Places that no copper joins have nothing between them.
+    pub fn ways(&self, net: NetId, celsius: f64, places: &[Vec<PadRef>]) -> Option<Vec<f64>> {
+        let (count, links) = self.ohmic(net, celsius, places)?;
+        Some(reduce(count as usize + places.len(), &links, count as usize))
+    }
+
+    /// The same as [`Picture::ways`] for any number of places, as links between them in siemens. Of very many,
+    /// some that are spread all over the board stand for those near them. `at` is where the places are.
+    pub fn web(&self, net: NetId, celsius: f64, places: &[Vec<PadRef>], at: &[Pt]) -> Option<Vec<(u32, u32, f64)>> {
+        let (count, links) = self.ohmic(net, celsius, places)?;
+        let (first, all) = (count as usize, places.len());
+        let chosen: Vec<usize> = if all <= MANY { (0..all).collect() } else { spread(at, MANY) };
+        let mut out: Vec<(u32, u32, f64)> = Vec::new();
+        // The chosen ones become the last nodes, and all others are only copper.
+        let mut place: Vec<u32> = (0..(first + all) as u32).collect();
+        let mut rank = vec![usize::MAX; all];
+        chosen.iter().enumerate().for_each(|(i, &p)| rank[p] = i);
+        let mut inner = count;
+        for (p, rank) in rank.iter().enumerate() {
+            place[first + p] = match *rank {
+                usize::MAX => {
+                    inner += 1;
+                    inner - 1
+                }
+                rank => (first + all - chosen.len() + rank) as u32,
+            };
+        }
+        let turned: Vec<(u32, u32, f64)> =
+            links.iter().map(|l| (place[l.0 as usize], place[l.1 as usize], l.2)).collect();
+        let n = chosen.len();
+        let table = reduce(first + all, &turned, first + all - n);
+        for i in 0..n {
+            for j in i + 1..n {
+                let value = -table[i * n + j];
+                if value > NOTHING * table[i * n + i].min(table[j * n + j]) {
+                    out.push((chosen[i] as u32, chosen[j] as u32, value));
+                }
+            }
+        }
+        if n < all {
+            let (size, thinned) = thin(first + all, &links, first, NEIGHBOURS);
+            let own = alone(size, all, &thinned);
+            for p in (0..all).filter(|&p| rank[p] == usize::MAX && own[p] > 0.0) {
+                let nearest = chosen.iter().min_by(|a, b| at[**a].distance(at[p]).total_cmp(&at[**b].distance(at[p])));
+                out.extend(nearest.map(|&c| (p as u32, c as u32, own[p])));
+            }
+        }
+        Some(out)
+    }
+
+    /// All links of the copper of a net with its places behind it.
+    fn ohmic(&self, net: NetId, celsius: f64, places: &[Vec<PadRef>]) -> Option<(u32, Vec<(u32, u32, f64)>)> {
+        let Joints { count, layers, holes, pads } = self.joints(net, Fine::Tracks)?;
+        let mut links: Vec<(u32, u32, f64)> = Vec::new();
+        for Layered { layer, links: own, nodes, .. } in &layers {
+            let bar = Bar { width: 1.0, thickness: self.stack.thickness(*layer), is_inner: false };
+            let ohms = bar.ohms_per_mm(celsius);
+            links.extend(own.iter().map(|&(a, b, value)| (nodes[a as usize], nodes[b as usize], value / ohms)));
+        }
+        links.extend(holes.iter().map(|h| (h.nodes.0, h.nodes.1, 1.0 / h.barrel.ohms(celsius))));
+        for (own, place) in places.iter().zip(count..) {
+            links.extend(own.iter().filter_map(|r| pads.get(r)).map(|&n| (n, place, SOLDER)));
+        }
+        Some((count, links))
+    }
+
     /// The copper of a net with everything that hangs together in it. `None` if there is none.
     pub(crate) fn joints(&self, net: NetId, fine: Fine) -> Option<Joints> {
         let board = self.board;
@@ -405,6 +484,18 @@ impl<'a> Picture<'a> {
         let pads = pads.into_iter().map(|(pad, joint)| (pad, groups.of(joint))).collect();
         Some(Joints { count, layers: out, holes, pads })
     }
+}
+
+/// Some of many places, always the one that is furthest from all before.
+fn spread(at: &[Pt], count: usize) -> Vec<usize> {
+    let mut out = vec![0];
+    let mut far: Vec<f64> = at.iter().map(|p| p.distance(at[0])).collect();
+    while out.len() < count {
+        let Some(next) = (0..at.len()).max_by(|&a, &b| far[a].total_cmp(&far[b])).filter(|&n| far[n] > 0.0) else { break };
+        out.push(next);
+        far.iter_mut().zip(at).for_each(|(f, p)| *f = f.min(p.distance(at[next])));
+    }
+    out
 }
 
 /// Which nodes hang together, and the way to ground of each node: each piece of copper is held at

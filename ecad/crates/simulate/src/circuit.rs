@@ -148,6 +148,24 @@ impl Circuit {
         all
     }
 
+    /// Leaves out parts that can't be read, such as a resistor whose value is `LDR`, so that one of them
+    /// doesn't stop all the others. [`Circuit::problems`] then tells which, and why.
+    pub fn leave_out_wrong(&mut self, sources: &Sources) {
+        while let Err(why) = Study::new(self, sources, Some(".op")).and_then(|s| s.simulation().map(|_| ())) {
+            // `d1: there is no model`, and for something inside of a part `x1.r5: ...`.
+            let Some((name, text)) = why.split_once(": ") else { return };
+            let name = name.split(['.', '#']).next().unwrap_or_default();
+            let Some(i) = self.items.iter().position(|i| i.name.eq_ignore_ascii_case(name)) else { return };
+            let item = self.items.remove(i);
+            self.usual.retain(|u| u.0 != item.part);
+            self.problems.push(Problem {
+                part: Some(item.part),
+                text: format!("{}: {text}", item.reference),
+                is_left_out: true,
+            });
+        }
+    }
+
     /// Feeds a net with a steady voltage, as a battery at a plug would. Comes before [`Circuit::feed`], which
     /// leaves such nets alone.
     pub fn supply(&mut self, net: &str, volts: f64) {
@@ -376,7 +394,8 @@ impl<'a> Reader<'a> {
         if renewed.is_none() {
             fields.set("Value", unescape(&part.value));
         }
-        let is_bare = [DEVICE, LIBRARY, PARAMS, PINS].iter().all(|name| fields.get(name).is_empty());
+        // Symbols of KiCad often name the pins, or say `D`, and no more: which one it is stands in the value.
+        let is_bare = [LIBRARY, NAME, PARAMS].iter().all(|name| fields.get(name).is_empty());
         if self.adds_usual && is_bare && let Some(own) = usual::of(self.design, index) {
             own.fields.into_iter().for_each(|(name, value)| fields.set(name, value));
             self.says.insert(index, own.says);

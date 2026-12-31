@@ -165,3 +165,18 @@ fn warmth_is_where_the_current_is() {
     let via = RESISTIVITY * 1.565 / (std::f64::consts::PI * 0.28 * 0.02);
     assert!((back / 4.0 / (track + via) - 1.0).abs() < 0.04, "{back} {track} {via}");
 }
+
+#[test]
+fn the_ways_between_pads_are_those_of_a_current() {
+    let copper = track((0.0, 0.0), (50.0, 0.0), 0.5, "F.Cu");
+    let own = board(&copper);
+    let number = own.nets.iter().position(|n| n == "+5V").unwrap();
+    let ways = Picture::new(&own).ways(NetId(number as u32), 20.0, &[vec![PADS[0]], vec![PADS[1]]]).unwrap();
+    assert_eq!(ways.len(), 4);
+    // Solder at both ends.
+    near(-1.0 / ways[1], ohms(&copper) + 2e-4, 0.002);
+    near(ways[0], -ways[1], 1e-9);
+    // Nothing leads from one to the other.
+    let ways = Picture::new(&board("")).ways(NetId(number as u32), 20.0, &[vec![PADS[0]], vec![PADS[1]]]).unwrap();
+    assert_eq!(ways[1], 0.0);
+}

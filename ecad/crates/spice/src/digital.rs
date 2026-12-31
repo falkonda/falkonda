@@ -651,6 +651,24 @@ impl<'a> Flattener<'a> {
         let all = |from: usize, to: usize| -> Vec<Pin> {
             ports.get(from..to.min(ports.len())).unwrap_or_default().concat()
         };
+        if kind == "potentiometer" {
+            need(3)?;
+            let all: f64 = get("r", 1e5);
+            let place = get("position", 0.5).clamp(0.0, 1.0);
+            let first = match settings.flag("log") {
+                true => 10f64.powf(-place * get("log_multiplier", 1.0)),
+                false => place,
+            };
+            let names: Vec<&str> = ports.iter().flatten().map(|p| p.name.as_str()).collect();
+            // At an end of its way there is still a contact.
+            let least = 1e-6;
+            self.further(frame, card, "r1", ohm((all * (1.0 - first)).max(least)), &names[1..3])?;
+            let (part, own) = ohm((all * first).max(least));
+            let words = Words { words: Vec::new(), named: Vec::new() };
+            let mut element = self.finish(frame, card, &words, part, &names[..2], None)?;
+            element.settings = own;
+            return Ok(element);
+        }
         if matches!(kind.as_str(), "adc_bridge" | "dac_bridge") {
             need(2)?;
             return self.bridge(frame, card, &kind, &settings, &ports);

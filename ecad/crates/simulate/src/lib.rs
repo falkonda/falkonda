@@ -3,11 +3,13 @@
 //! The fields `Sim.*` of its symbols say which model each part has. [`Circuit::new`] reads them
 //! as KiCad does, [`Circuit::to_spice`] writes the netlist, and [`Study`] runs analyses.
 
+mod apart;
 mod ask;
 mod circuit;
 mod fields;
 mod infer;
 mod kind;
+mod laid;
 mod legacy;
 mod library;
 mod measure;
@@ -26,11 +28,13 @@ mod vary;
 mod workbook;
 mod write;
 
+pub use apart::{Apart, OnBoard};
 pub use ask::{Also, Ask, Found, View};
 pub use circuit::{Circuit, Drive, Item, Problem};
 pub use ecad_sim::{Complex, Samples};
 pub use ecad_spice::{Analysis, Spacing};
 pub use kind::{DEVICES, Family, Kind, kinds};
+pub use laid::{Foot, Laid, Way};
 pub use library::Library;
 pub use measure::Measure;
 pub use model::{Model, Pin};

@@ -265,3 +265,47 @@ fn pad_farads(advisor: &Advisor, wiring: &Wiring, j: &Joint) -> f64 {
     let [w, l] = j.size.map(|v| v + BRIM * height);
     8.854e-15 * 4.3 * w * l / height
 }
+
+/// The small capacitors that the copper of some signals is, by the places of their wiring.
+#[derive(Clone, PartialEq, Debug, Default)]
+pub struct Held {
+    /// Of each place in [`Wiring::spots`] to the planes, in farads.
+    pub spots: Vec<f64>,
+    /// Between places of two signals that lie side by side.
+    pub between: Vec<(usize, usize, f64)>,
+}
+
+impl Held {
+    pub fn of(advisor: &Advisor, wiring: &Wiring) -> Held {
+        let mut out = Held { spots: vec![0.0; wiring.spots.len()], between: Vec::new() };
+        for s in &wiring.stretches {
+            let metres = s.length * 1e-3;
+            let Some(line) = advisor.lines.per_metre(&s.place, &s.sizes) else {
+                let farads = s.length * NO_PLANE.1 / NO_PLANE.0;
+                s.ends.iter().flatten().for_each(|&e| out.spots[e] += farads / 2.0);
+                continue;
+            };
+            for (i, a) in s.ends.iter().enumerate() {
+                let row = &line.capacitance[i];
+                // What is not between the tracks goes to the planes.
+                let own = row.iter().sum::<f64>().max(0.0) * metres / 2.0;
+                a.iter().for_each(|&e| out.spots[e] += own);
+                for (j, b) in s.ends.iter().enumerate().skip(i + 1) {
+                    let each = -row[j] * metres / 2.0;
+                    out.between.extend((0..2).map(|k| (a[k], b[k], each)));
+                }
+            }
+        }
+        for b in &wiring.barrels {
+            let first = advisor.lines.stack.position(advisor.layers()[b.layers[0]]).unwrap_or(b.layers[0]);
+            let farads: f64 = advisor.lines.hole(b.drill + 2.0 * PLATING, first, &b.on).iter().sum::<f64>() * 1e-12;
+            for &(_, spot) in &b.taps {
+                out.spots[spot] += farads / b.taps.len() as f64;
+            }
+        }
+        for j in &wiring.joints {
+            out.spots[j.spot] += pad_farads(advisor, wiring, j);
+        }
+        out
+    }
+}

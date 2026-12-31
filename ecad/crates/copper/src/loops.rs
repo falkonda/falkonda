@@ -8,8 +8,8 @@
 
 use crate::mesh::Mesh;
 use crate::plates::{self, Plate};
-use crate::net::{Fine, Joints, Layered, Picture};
-use crate::reduce::reduce;
+use crate::net::{Fine, Joints, Layered, NEIGHBOURS, Picture};
+use crate::reduce::{alone, reduce, thin};
 use ecad_board::{Layer, NetId};
 use ecad_geom::{MM, Nm, Pt, pt};
 use ecad_roles::PadRef;
@@ -224,11 +224,54 @@ impl Picture<'_> {
         places: &[(Vec<PadRef>, Vec<PadRef>)],
         cells: usize,
     ) -> Option<Loops> {
-        let Joints { count, layers, holes, pads } = self.joints(net, Fine::Side(SIDE))?;
+        let joints = self.joints(net, Fine::Side(SIDE))?;
+        let (mut links, all) = self.coiled(grounds, net, &joints)?;
+        let Joints { count, layers, pads, .. } = joints;
+        // Each place is a node of its own, behind the way that its ground takes.
+        for ((own, low), place) in places.iter().zip(count..) {
+            let nodes: Vec<u32> = own.iter().filter_map(|r| pads.get(r).copied()).collect();
+            let henries = (self.back(grounds, low) * 1e-9).max(LEAST) * nodes.len() as f64;
+            links.extend(nodes.into_iter().map(|n| (n, place, 1.0 / henries)));
+        }
+        let plates = match cells {
+            0 => Vec::new(),
+            most => plates::plates(&self.stack, grounds, &layers, most),
+        };
+        for ((_, nodes), place) in plates.iter().zip(count + places.len() as u32..) {
+            let share = 1.0 / (LEAST * nodes.len() as f64);
+            links.extend(nodes.iter().map(|&n| (n, place, share)));
+        }
+        let size = places.len() + plates.len();
+        let growth = reduce(count as usize + size, &links, count as usize);
+        let plates = plates.into_iter().map(|p| p.0).collect();
+        Some(Loops { count: size, growth, ratio: all.0 / all.1.max(1e-30), plates })
+    }
+
+    /// For nets with many places: the coil from each of them to all others together, in henries, and what the
+    /// areas of the net hold over ground, in farads.
+    pub fn coils(&self, grounds: &Grounds, net: NetId, places: &[Vec<PadRef>]) -> Option<(Vec<f64>, f64)> {
+        let joints = self.joints(net, Fine::Side(SIDE))?;
+        let (mut links, _) = self.coiled(grounds, net, &joints)?;
+        let count = joints.count;
+        for (own, place) in places.iter().zip(count..) {
+            let nodes: Vec<u32> = own.iter().filter_map(|r| joints.pads.get(r).copied()).collect();
+            let share = 1.0 / (LEAST * nodes.len() as f64);
+            links.extend(nodes.into_iter().map(|n| (n, place, share)));
+        }
+        let (size, web) = thin(count as usize + places.len(), &links, count as usize, NEIGHBOURS);
+        let one_over = |v: f64| if v > 0.0 { 1.0 / v } else { 0.0 };
+        let coils = alone(size, places.len(), &web).into_iter().map(one_over).collect();
+        let plates = plates::plates(&self.stack, grounds, &joints.layers, 1);
+        Some((coils, plates.iter().map(|p| p.0.farads).sum()))
+    }
+
+    /// The coils of the copper of a net, each as one over its henries, and all resistances and coils of its
+    /// squares, for how they compare.
+    fn coiled(&self, grounds: &Grounds, net: NetId, joints: &Joints) -> Option<(Vec<(u32, u32, f64)>, (f64, f64))> {
+        let Joints { layers, holes, .. } = joints;
         let mut links: Vec<(u32, u32, f64)> = Vec::new();
-        // The resistances and coils of all squares, for how they compare.
         let mut all = (0.0, 0.0);
-        for Layered { layer, mesh, links: own, nodes } in &layers {
+        for Layered { layer, mesh, links: own, nodes } in layers {
             let index = grounds.names.iter().position(|l| l == layer)?;
             let bar = Bar { width: 1.0, thickness: self.stack.thickness(*layer), is_inner: false };
             let ohms = bar.ohms_per_mm(40.0);
@@ -250,28 +293,11 @@ impl Picture<'_> {
                 all.1 += value * henries;
             }
         }
-        for h in &holes {
+        for h in holes {
             let henries = grounds.hole(h.at, h.barrel).max(0.01) * 1e-9;
             links.push((h.nodes.0, h.nodes.1, 1.0 / henries));
         }
-        // Each place is a node of its own, behind the way that its ground takes.
-        for ((own, low), place) in places.iter().zip(count..) {
-            let nodes: Vec<u32> = own.iter().filter_map(|r| pads.get(r).copied()).collect();
-            let henries = (self.back(grounds, low) * 1e-9).max(LEAST) * nodes.len() as f64;
-            links.extend(nodes.into_iter().map(|n| (n, place, 1.0 / henries)));
-        }
-        let plates = match cells {
-            0 => Vec::new(),
-            most => plates::plates(&self.stack, grounds, &layers, most),
-        };
-        for ((_, nodes), place) in plates.iter().zip(count + places.len() as u32..) {
-            let share = 1.0 / (LEAST * nodes.len() as f64);
-            links.extend(nodes.iter().map(|&n| (n, place, share)));
-        }
-        let size = places.len() + plates.len();
-        let growth = reduce(count as usize + size, &links, count as usize);
-        let plates = plates.into_iter().map(|p| p.0).collect();
-        Some(Loops { count: size, growth, ratio: all.0 / all.1.max(1e-30), plates })
+        Some((links, all))
     }
 
     /// How wide the copper of a net is around each square, in millimetres.
