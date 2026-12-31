@@ -90,6 +90,9 @@ pub fn find(
 ) -> Vec<Entry> {
     let query = query.trim().to_lowercase();
     let mut found: Vec<(i32, Entry)> = Vec::new();
+    let is_command = |e: &Entry| matches!(e.action, Action::Run(_) | Action::There(_));
+    // Whole sentences, such as "make this track wider".
+    let mut by_words = Vec::new();
     for &(c, keys) in &names.keys {
         let is_here = c.fits(doc);
         let place = match doc.map(Document::is_schematic) {
@@ -105,13 +108,23 @@ pub fn find(
         let own = if query.is_empty() { Some(0) } else { score(&query, &title) };
         let word = other_word(&query, c, names.origin).filter(|(s, _)| own.is_none_or(|o| o < *s));
         let score = word.as_ref().map(|w| w.0).or(own);
-        if let Some(score) = score {
-            let word = word.map_or(String::new(), |w| w.1);
-            let also = [word.as_str(), place].join("  ").trim().to_owned();
-            let action = if is_here { Action::Run(c) } else { Action::There(c) };
-            let score = if is_here { score } else { score - 200 };
-            let note = keys.to_owned();
-            found.push((score, Entry { kind: "Command", title, also, note, action }));
+        let word = word.map_or(String::new(), |w| w.1);
+        let also = [word.as_str(), place].join("  ").trim().to_owned();
+        let action = if is_here { Action::Run(c) } else { Action::There(c) };
+        let entry = Entry { kind: "Command", title, also, note: keys.to_owned(), action };
+        match score {
+            // Its whole name was typed, so it is meant, wherever it works.
+            Some(score) if !is_here && own == Some(1000) => found.push((score - 30, entry)),
+            Some(score) => found.push((if is_here { score } else { score - 200 }, entry)),
+            None => by_words.push((c, is_here, entry)),
+        }
+    }
+    if !query.is_empty() && !found.iter().any(|f| is_command(&f.1)) {
+        let fits = sentence(&query, &by_words.iter().map(|w| w.0).collect::<Vec<_>>());
+        for ((_, is_here, entry), fit) in by_words.into_iter().zip(fits) {
+            if fit > 0 {
+                found.push((fit - if is_here { 1000 } else { 1010 }, entry));
+            }
         }
     }
     for lesson in lessons().iter().filter(|_| doc.is_some() && !query.is_empty()) {
@@ -207,6 +220,51 @@ pub fn find(
     found.into_iter().map(|(_, e)| e).collect()
 }
 
+/// Words that say nothing about what somebody wants.
+const EMPTY: &str = " a an the this that these those it its is are be am do does did i me my we our you to of in on at for \
+    from with and or by as so than then there here how what which where can could will would should want need please get \
+    got have has some any all let make put give go one ";
+
+/// The start of a word that its other forms share: track, tracks, tracking.
+fn stem(word: &str) -> &str {
+    let ends = ["ing", "ed", "er", "es", "s", "e"];
+    let cut = ends.iter().find_map(|e| word.strip_suffix(e)).filter(|w| w.chars().count() >= 3);
+    cut.unwrap_or(word)
+}
+
+/// How well each command fits the words of a sentence, when it fits none as a whole. A word that few commands
+/// have says more, and so does one in a name than one in its line of help.
+fn sentence(query: &str, commands: &[Command]) -> Vec<i32> {
+    let split = |t: &str| -> Vec<String> {
+        let words = t.split(|c: char| !c.is_alphanumeric() && c != '+' && c != '-').filter(|w| !w.is_empty());
+        words.map(|w| stem(&w.to_lowercase()).to_owned()).collect()
+    };
+    let asked = query.split(|c: char| !c.is_alphanumeric() && c != '+' && c != '-');
+    let asked: Vec<&str> = asked.filter(|w| w.chars().count() > 1 && !EMPTY.contains(&format!(" {w} "))).map(stem).collect();
+    let bags: Vec<[Vec<String>; 3]> = commands
+        .iter()
+        .map(|c| {
+            let words = Word::all().filter(|w| w.command == *c && w.is_common());
+            [split(c.name()), words.flat_map(|w| split(w.word)).collect(), split(c.says())]
+        })
+        .collect();
+    let mut fits = vec![0; commands.len()];
+    for word in asked {
+        let worth = |bag: &[Vec<String>; 3]| match bag.each_ref().map(|b| b.iter().any(|w| w == word)) {
+            [true, ..] => 4,
+            [_, true, _] => 3,
+            [_, _, true] => 1,
+            _ => 0,
+        };
+        let each: Vec<i32> = bags.iter().map(worth).collect();
+        let having = each.iter().filter(|w| **w > 0).count() as i32;
+        for (fit, w) in fits.iter_mut().zip(each) {
+            *fit += w * 60 / (having + 3);
+        }
+    }
+    fits
+}
+
 /// What people or another tool call a command, if it fits the query. The words of the tool that
 /// one comes from count more.
 fn other_word(query: &str, command: Command, origin: Origin) -> Option<(i32, String)> {
@@ -216,7 +274,8 @@ fn other_word(query: &str, command: Command, origin: Origin) -> Option<(i32, Str
     let words = Word::all().filter(|w| w.command == command);
     let scored = words.filter_map(|w| {
         let less = match w.is_from(origin) {
-            true => 20,
+            // Their word for it, also where something else has that name here.
+            true => -10,
             false if w.is_common() => 60,
             false => 250,
         };

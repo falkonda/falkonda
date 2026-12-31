@@ -5,7 +5,7 @@ Falkonda makes the files for both.
 
 ## Make the files
 
-1. Press `Ctrl M`, or click **Make** at the top and then **Make the files for the board house**.
+1. Press `Ctrl M`, or click **Make** at the top and then **Fabrication files (Gerber)**.
 2. Falkonda looks at the board first. If something is open or wrong, it says so and shows you where. Repair it, then
    come back.
 3. Click **Make the files**, then **Show the folder**.
@@ -37,7 +37,7 @@ As a command: `ecad factory board.kicad_pcb`, or `ecad factory board.kicad_pcb J
 Small boards are often made as a **panel**: many of them on one sheet, which is broken apart at the end. Machines that
 put parts on need this for boards that are too small to hold.
 
-1. Click **Make** at the top, then **Several boards on one sheet**.
+1. Click **Make** at the top, then **Panelize**.
 2. Falkonda chooses how many boards fit well and what holds them together, shows the sheet, and says why. Change the
    numbers with **−** and **+**. **Choose the best again** goes back.
 3. **Grooves** (V-cut) are straight lines along which the sheet breaks. They need a rectangular board with nothing close
@@ -99,7 +99,7 @@ As a command: `ecad drawing board.kicad_pcb board.pdf`.
 
 ### Change the drawings
 
-Click **Make** at the top and then **Drawings for the board house and assembly**. All sheets are there already, and you
+Click **Make** at the top and then **Fabrication drawings**. All sheets are there already, and you
 only add what is missing or move what is in the way:
 
 - **Move and take off.** Drag anything on the paper. The arrow keys move it by 1 mm, with `Shift` by 10. `Delete` takes
@@ -148,7 +148,7 @@ Where a layer has little copper, two things go wrong. In the bath that makes cop
 they should. And a board with much copper on one side and little on the other bends in the oven. Dots of copper that touch
 nothing help against both, and they cost nothing.
 
-1. Finish the tracks and the copper areas first. Then open **Make** and take **Copper spread evenly**.
+1. Finish the tracks and the copper areas first. Then open **Make** and take **Copper balancing**.
 2. The list says how much of each layer is copper. 40 to 60 % is best, and a full ground is fine. Layers that need more are
    ticked already, with what the dots bring.
 3. Click a layer to see it: the stronger the colour, the more copper is around that place. White is where dots will be.
@@ -176,7 +176,7 @@ A via goes through the whole board. If a signal comes from the front and leaves 
 on it like a dead end. Fast signals come back from that end as an echo. The board house can take it away with a second,
 slightly wider drill from outside. That makes the board 5 to 10 % dearer, so do it only where it helps.
 
-1. Finish the tracks first. Then open **Make** and take **Holes drilled back**.
+1. Finish the tracks first. Then open **Make** and take **Backdrilling**.
 2. Look at the speeds in the list and set those that yours have. A board does not say them: PCI Express runs at
    5 Gbit/s as well as at 32.
 3. The picture shows which holes are worth it, and where a drill has no room. The list says why. Below about 8 Gbit/s the answer is nearly
@@ -204,7 +204,7 @@ $ ecad backdrill my-board.kicad_pcb --speed 16
 A factory can test each finished board with needles: they touch its nets and measure whether all is soldered and nothing is
 shorted. A net that no needle can touch stays untested. It pays for larger numbers of boards.
 
-1. Finish the tracks first. Then open **Make** and take **Places for test probes**.
+1. Finish the tracks first. Then open **Make** and take **Test points**.
 2. Choose who tests. **A frame of needles** touches all nets at once, in seconds, but it is made and paid for this one
    board. **Flying needles** touch a few at a time. That takes minutes for each board and needs no frame.
 3. Look at the picture and the list: how many nets are reached, and why not the others.
@@ -251,7 +251,7 @@ Order few of a new board. The first one nearly always teaches something.
 
 Whoever draws the case needs the board as a body, with everything that stands on it.
 
-1. Open the board, click **Make** at the top and then **Save it as a STEP file**.
+1. Open the board, click **Make** at the top and then **Export STEP**.
 2. The file lies next to your board and has its name. Falkonda names the parts whose height it had to guess: look
    those up in their data sheets before you make a lid that is only just high enough.
 3. Open it in SolidWorks, Fusion, FreeCAD or any other mechanical program. Each part has its name from the board,
@@ -266,7 +266,7 @@ As a command: `ecad step board.kicad_pcb board.step`. `--no-parts` gives the bar
 
 A **3D PDF** shows the board to people who have no program for boards. They can turn it, come closer and hide parts.
 
-1. Open the board, click **Make** at the top and then **Save it as a 3D PDF**. The file `NAME 3D.pdf` lies next to your
+1. Open the board, click **Make** at the top and then **Export 3D PDF**. The file `NAME 3D.pdf` lies next to your
    board.
 2. It has to be opened in Adobe Acrobat Reader on a computer, and the picture clicked. If Acrobat asks, allow 3D
    content for the file. Browsers, phones and other readers show a still picture of the board.
@@ -284,7 +284,7 @@ folded.
 - Click a circle or a hole for its radius.
 - `Enter` writes the size of the whole board, and where its screw holes are.
 
-**Write a note with an arrow** (under **Make**) points at a place and says something about it. Both go on the layer for
+**Leader** (under **Make**) points at a place and says something about it. Both go on the layer for
 drawings, which is not printed. Another layer, the units and the digits are at the right when you select one, and KiCad
 can change them too. As a command: `ecad measure my-board.kicad_pcb`.
 

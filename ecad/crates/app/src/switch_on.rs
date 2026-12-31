@@ -356,7 +356,7 @@ impl SwitchOn {
             (Some(f), Page::Step(i) | Page::Between(_, i)) => format!("{} of {}", i + 1, f.steps.len()),
             _ => String::new(),
         };
-        if ui.closable(rest.cut_top(theme::HEAD_ROW), "First switch-on", &note, "close first switch-on") {
+        if ui.closable(rest.cut_top(theme::HEAD_ROW), crate::app::Command::FirstOn.name(), &note, "close first switch-on") {
             pressed = Some(Pressed::Close);
         }
         self.hear(ui, doc);

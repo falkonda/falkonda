@@ -6,7 +6,7 @@ costs much less, and gets plates glued on where its parts are.
 
 ## A flexible part in a rigid board
 
-1. Click **Place** at the top, then **Flexible parts and bends**. The page opens beside your board.
+1. Click **Place** at the top, then **Rigid-flex**. The page opens beside your board.
 2. A board with two layers is asked to take four, as the two in the middle go on through the film. One click does it.
 3. Click **Draw a flexible part** and pull it open over the part that is to bend. It may reach over the edge of the board.
 4. Click **Bend**, then the place where the board is to be folded. The strip that you see is as wide as the bend needs.

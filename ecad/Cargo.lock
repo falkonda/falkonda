@@ -1049,6 +1049,7 @@ dependencies = [
  "ecad-step",
  "ecad-swap",
  "ecad-table",
+ "ecad-team",
  "ecad-teardrop",
  "ecad-together",
  "ecad-trace",
@@ -1397,6 +1398,7 @@ dependencies = [
  "ecad-step",
  "ecad-swap",
  "ecad-table",
+ "ecad-team",
  "ecad-teardrop",
  "ecad-together",
  "ecad-trace",
@@ -2673,6 +2675,26 @@ dependencies = [
 ]
 
 [[package]]
+name = "ecad-team"
+version = "0.2.0"
+dependencies = [
+ "ecad-board",
+ "ecad-drc",
+ "ecad-edit",
+ "ecad-erc",
+ "ecad-geom",
+ "ecad-library",
+ "ecad-merge",
+ "ecad-parts",
+ "ecad-schematic",
+ "ecad-sexpr",
+ "rayon",
+ "ruzstd",
+ "serde_json",
+ "sha2 0.10.9",
+]
+
+[[package]]
 name = "ecad-teardrop"
 version = "0.2.0"
 dependencies = [
@@ -2723,7 +2745,9 @@ dependencies = [
 name = "ecad-tune"
 version = "0.2.0"
 dependencies = [
+ "ecad-autoroute",
  "ecad-board",
+ "ecad-compute",
  "ecad-connect",
  "ecad-drc",
  "ecad-fill",

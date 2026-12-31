@@ -42,6 +42,9 @@ pub fn ohms(value: &str) -> Option<f64> {
     })
 }
 
+/// What the wire of a coil has, in ohms for each henry, on boards with parts of the usual size.
+pub(crate) const WIRE: f64 = 3000.0;
+
 /// Flat ones with their metal on the board, which hold the transistors with the least resistance.
 const POWER_PACKAGES: [&str; 11] = [
     "TDSON", "TSDSON", "POWERPAK", "LFPAK", "PQFN", "PDFN", "WPAK", "SUPERSO8", "TO-252", "TO-263",
@@ -166,7 +169,7 @@ impl Builder<'_> {
             Kind::Inductor => {
                 let henries = numbers(&value).filter_map(number).find(|v| (1e-10..1.0).contains(v));
                 let known = henries.unwrap_or(1e-5);
-                let ohms = 0.02 + (3000.0 * known).min(5.0);
+                let ohms = 0.02 + (WIRE * known).min(5.0);
                 let mut done = Vec::new();
                 for &a in &pads {
                     let Some(b) = v.roles.other_side(a) else { continue };
