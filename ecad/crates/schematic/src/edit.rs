@@ -305,7 +305,8 @@ impl Edit<'_> {
         self.whole(item)?;
         let doc = &mut self.page.doc;
         let named = |&p: &NodeId| field_name(doc, p).is_some_and(|a| doc.text(a) == name);
-        if let Some(field) = doc.find_all(item, "property").find(named) {
+        let known = doc.find_all(item, "property").find(named);
+        if let Some(field) = known {
             doc.remove(item, field);
         }
         Ok(())

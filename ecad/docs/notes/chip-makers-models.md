@@ -67,16 +67,20 @@ their README), the SG3525A of the project pspice-models on SourceForge, circuits
 
 ## A maker's file for a part
 
-- Window: `Shift F11`, click the part, **Give U1 its maker's model…**, or drop the file on the plots. Command: `ecad model SCHEMATIC U1 FILE`.
+- Window: *Assign SPICE model…* in the right click on a part, the button beside the plots (`Shift F11`), or drop the file on the plots
+  (`crates/app/src/maker.rs`). Command: `ecad model SCHEMATIC U1 FILE`.
 - `crates/simulate/src/give.rs`. The file is copied into `models/` beside the schematic with the files that it includes, and the
   fields are those of KiCad (`Sim.Library`, `Sim.Name`, `Sim.Pins`), so KiCad simulates the same.
 - Pins are found by name, then by meaning (`role`): `IN+`, `non-inverting input` and `+IN` are one. Most makers number the nodes and say in a comment
-  what they are. Four ways of writing are read (`labels`): steps with bars, a line of names above a line of numbers,
-  a line for each node, and `Pin 3 OUT`.
+  what they are. Five ways of writing are read (`labels`): steps with bars, a line of names above a line of numbers, `PINOUT ORDER`,
+  a line of names right above the model, and a line for each node.
+- A file often has helpers in it. First comes what no other model there is made of, then what is called like the file.
+- Tried with all 167 files of Apex and THAT: the first model is the right one in each. 148 say in a comment what their pins are; in the
+  others the pins have names. On a symbol of an amplifier with five pins, all five are found for 74 of the 76 amplifiers called PA…; the other two are buffers with four.
+- A pin that the part doesn't have (compensation, trim) has to be left open by hand, `-=trim` in the command.
 - Numbers that nobody explains count as those of the package only if all of them exist there. Else the pin stays open and a
   person has to choose: a wrong pin gives a result that looks right.
 - A package with two or four equal units gets the model once for each (`Sim.Decomposition`), but only if the model has fewer pins.
-@PINS@
 
 ## Usual models, for parts without one
 
