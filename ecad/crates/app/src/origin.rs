@@ -690,6 +690,8 @@ const WORDS: &[(Command, &[Origin], &[&str])] = &[
     (Command::PreviousSheet, &[], &["Page before", "Go to the previous sheet"]),
     (Command::Panels, &[], &["Full screen", "Hide the sidebar"]),
     (Command::Make, &[], &["Order", "Manufacture", "Produce", "Factory", "JLCPCB", "Make the files for the board house"]),
+    (Command::Soldering, &[], &["Solder by hand", "Hand soldering", "Soldering", "Assemble", "Assembly", "Put parts on", "Where does this part go", "Placement guide", "iBOM", "HTML BOM", "Web page", "Tick off"]),
+    (Command::Soldering, &[KiCad], &["InteractiveHtmlBom", "Interactive HTML BOM"]),
     (Command::Buy, &[], &["Price", "Shop", "Buy", "Parts to buy"]),
     (Command::Drawings, &[], &["Technical drawing", "Drawings for the board house and assembly", "Drawings for the board house, assembly and the case"]),
     (Command::Many, &[], &["Several boards on one sheet", "Several boards on one sheet (panel)"]),
