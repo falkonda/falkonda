@@ -1,4 +1,4 @@
-//! Resistors, ceramic capacitors, inductors and resettable fuses: a block with a contact at each end.
+//! Resistors, ceramic capacitors, inductors, LEDs and resettable fuses: a block with a contact at each end.
 //!
 //! The pads follow from the sizes of the parts by IPC-7351B, for solder in the middle of the range
 //! (`ecad-package`). Each size is that of two makers together, so that the parts of both fit.
@@ -32,8 +32,10 @@ const fn chip(
     Chip { names, length, width, contact, by_hand, given: None, apart: 0.0 }
 }
 
-/// Yageo RC_L (I2) and Vishay D/CRCW e3 (T2).
-const RESISTORS: [Chip; 8] = [
+/// Yageo RC_L (I2) and Vishay D/CRCW e3 (T2), the two smallest Yageo and Panasonic ERJ.
+const RESISTORS: [Chip; 10] = [
+    chip("01005_0402", [0.38, 0.42], [0.18, 0.22], [0.07, 0.13], [0.57, 0.30]),
+    chip("0201_0603", [0.57, 0.63], [0.27, 0.33], [0.10, 0.20], [0.64, 0.40]),
     chip("0402_1005", [0.95, 1.05], [0.45, 0.55], [0.10, 0.35], [0.72, 0.64]),
     chip("0603_1608", [1.50, 1.70], [0.70, 0.95], [0.10, 0.50], [0.98, 0.95]),
     chip("0805_2012", [1.90, 2.20], [1.10, 1.40], [0.10, 0.55], [1.20, 1.40]),
@@ -44,8 +46,11 @@ const RESISTORS: [Chip; 8] = [
     chip("2512_6332", [6.10, 6.50], [2.95, 3.30], [0.30, 0.80], [1.40, 3.35]),
 ];
 
-/// Kemet X7R commercial, with Samsung CL up to 1812 and Vishay VJ (P) for the others.
-const CAPACITORS: [Chip; 9] = [
+/// Kemet X7R commercial, with Samsung CL up to 1812 and Vishay VJ (P) for the others. The two smallest
+/// are Samsung's, Kyocera AVX CM's and Murata's (GRM033).
+const CAPACITORS: [Chip; 11] = [
+    chip("01005_0402", [0.38, 0.42], [0.18, 0.22], [0.07, 0.14], [0.57, 0.30]),
+    chip("0201_0603", [0.57, 0.63], [0.27, 0.33], [0.10, 0.20], [0.64, 0.40]),
     chip("0402_1005", [0.95, 1.05], [0.45, 0.55], [0.15, 0.40], [0.74, 0.62]),
     chip("0603_1608", [1.45, 1.75], [0.65, 0.95], [0.10, 0.50], [1.08, 0.95]),
     chip("0805_2012", [1.80, 2.20], [1.05, 1.45], [0.20, 0.75], [1.18, 1.45]),
@@ -99,6 +104,14 @@ const FUSES: [Chip; 5] = [
     fuse("2920_7451", [6.73, 7.98], [4.80, 5.44], [4.6, 2.0, 5.3], [2.10, 5.45]),
 ];
 
+/// Wuerth WL-SMCW: size, and the pads that they want. Vishay's TLMx1100 and VLMx1300 are the same size
+/// as the first. Lead 1 is the cathode.
+const LEDS: [Chip; 3] = [
+    fuse("0603_1608", [1.50, 1.70], [0.70, 0.90], [0.8, 0.8, 0.8], [1.05, 0.95]),
+    fuse("0805_2012", [1.90, 2.10], [1.15, 1.35], [1.0, 1.1, 1.3], [1.15, 1.40]),
+    fuse("1206_3216", [3.10, 3.30], [1.50, 1.70], [1.6, 1.4, 1.6], [1.42, 1.75]),
+];
+
 pub(crate) fn resistors() -> Vec<(String, String)> {
     all("R", "Resistor", "Resistor_SMD", &RESISTORS)
 }
@@ -109,6 +122,10 @@ pub(crate) fn capacitors() -> Vec<(String, String)> {
 
 pub(crate) fn inductors() -> Vec<(String, String)> {
     all("L", "Inductor", "Inductor_SMD", &INDUCTORS)
+}
+
+pub(crate) fn leds() -> Vec<(String, String)> {
+    all("LED", "LED", "LED_SMD", &LEDS)
 }
 
 pub(crate) fn fuses() -> Vec<(String, String)> {
@@ -143,6 +160,7 @@ impl Chip {
         if let Some([between, long, width]) = self.given {
             (inner, outer, wide) = (between / 2.0, between / 2.0 + long, width);
         }
+        let is_small = self.length[1] < 0.8;
         let mut long = outer - inner;
         let model = format!("{letter}_{}Metric", self.names);
         let mut name = model.clone();
@@ -151,7 +169,10 @@ impl Chip {
             // They reach out as far as the most solder needs, as the tip of the iron goes there.
             // Between them stay 0.4 mm, so that the solder does not join them.
             [long, wide] = self.by_hand;
-            inner = (pad(Density::Most)[1] - long).max(0.2);
+            // The smallest have no room for that: their pads begin where the others do.
+            if !is_small {
+                inner = (pad(Density::Most)[1] - long).max(0.2);
+            }
             outer = inner + long;
             let _ = write!(name, "_Pad{long:.2}x{wide:.2}mm_HandSolder");
             room = 0.25;
@@ -161,17 +182,33 @@ impl Chip {
         let hand = if by_hand { ", long pads for soldering by hand" } else { "" };
         let by =
             if self.given.is_some() { "pads as the makers want them" } else { "pads by IPC-7351B" };
-        let about = format!("{what}, size {inch} (metric {metric}), {by}{hand}");
+        let first = if letter == "LED" { ", cathode at 1" } else { "" };
+        let about = format!("{what}, size {inch} (metric {metric}){first}, {by}{hand}");
         let end = [outer + room, half[1].max(wide / 2.0) + room];
         let tags = what.to_lowercase();
+        let is_led = letter == "LED";
         let text = (half[0] / 2.0).min(1.2 * half[1]).clamp(0.25, 1.0);
         let mut page = Page::flat(&name, &about, &tags, text, [-end[1], end[1]]);
-        for ([x, y], width, layer) in [(half, 0.1, "F.Fab"), (end, 0.05, "F.CrtYd")] {
-            page.shape(&[(-x, -y), (x, -y), (x, y), (-x, y)], width, layer);
+        let [x, y] = half;
+        if is_led {
+            // The corner that is cut shows the cathode.
+            let cut = 0.4 * y;
+            page.shape(&[(cut - x, -y), (x, -y), (x, y), (-x, y), (-x, cut - y)], 0.1, "F.Fab");
+        } else {
+            page.shape(&[(-x, -y), (x, -y), (x, y), (-x, y)], 0.1, "F.Fab");
         }
+        let [x, y] = end;
+        page.shape(&[(-x, -y), (x, -y), (x, y), (-x, y)], 0.05, "F.CrtYd");
         // Printed only between the pads, 0.2 mm away from them.
         let (x, y) = (inner - 0.26, half[1] + 0.11);
-        if x > 0.1 {
+        if is_led {
+            // Around the cathode, so that it shows with the part in place.
+            let (left, y) = (-end[0] + 0.01, y.max(wide / 2.0 + 0.24));
+            for (a, b) in [((0.0, -y), (left, -y)), ((left, -y), (left, y)), ((left, y), (0.0, y))]
+            {
+                page.line(a, b, 0.12, "F.SilkS");
+            }
+        } else if x > 0.1 {
             page.line((-x, -y), (x, -y), 0.12, "F.SilkS");
             page.line((-x, y), (x, y), 0.12, "F.SilkS");
         }
@@ -181,12 +218,25 @@ impl Chip {
             let _ = write!(
                 out,
                 "(pad \"{number}\" smd roundrect (at {} 0) (size {} {}) \
-                 (layers \"F.Cu\" \"F.Mask\" \"F.Paste\") (roundrect_rratio {}))",
+                 (layers \"F.Cu\" \"F.Mask\"{}) (roundrect_rratio {}))",
                 mm(side * (outer - long / 2.0)),
                 mm(long),
                 mm(wide),
+                if is_small { "" } else { " \"F.Paste\"" },
                 mm(round)
             );
+            if is_small {
+                // Less solder, and further from the middle: it would join the two pads, or pull the part
+                // up at one end.
+                let (from, to) = (inner + 0.09, outer - 0.03);
+                let _ = write!(
+                    out,
+                    "(pad \"\" smd roundrect (at {} 0) (size {} {}) (layers \"F.Paste\") (roundrect_rratio 0.25))",
+                    mm(side * (from + to) / 2.0),
+                    mm(to - from),
+                    mm(wide - 0.04)
+                );
+            }
         }
         // KiCad has no body for the two largest fuses. The program then makes one from the drawing.
         if self.given.is_none() || self.length[1] < 4.0 {
