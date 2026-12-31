@@ -154,3 +154,28 @@ fn a_click_says_which_parts_and_escape_leaves_all_as_it_was() {
     assert!(p.app.pattern_shown().is_none());
     assert_eq!(p.doc().board.doc.write(Default::default()), before);
 }
+
+#[test]
+fn what_made_way_loses_its_own_tracks_too() {
+    let mut p = person();
+    // The capacitor hangs on the same supply as the lights, so that its track goes with theirs already.
+    let text = p.doc().board.doc.write(Default::default());
+    let end = text.trim_end().len() - 1;
+    let track = r#"(segment (start 19 30) (end 19 34) (width 0.3) (layer "F.Cu") (net "+12V") (uuid "t2")) (segment (start 21 30) (end 21 34) (width 0.3) (layer "F.Cu") (net "GND") (uuid "t3")))"#;
+    p = Person::at(Document::new("lamp.kicad_pcb".into(), Board::parse(format!("{} {track}", &text[..end])).unwrap()));
+    p.app.run(Command::Pattern);
+    p.waits_for_the_router();
+    p.clicks_button("pattern 0 Rings");
+    for _ in 0..200 {
+        p.waits_for_the_router();
+        if !p.app.pattern_shown().unwrap().in_way.is_empty() {
+            break;
+        }
+        let radius = (p.app.pattern_shown().unwrap().spreads[0].spots[0].at - ecad_geom::Vec2::new(20.0, 20.0)).length();
+        p.clicks_button(if radius > 10.5 { "Across less" } else { "First at more" });
+    }
+    p.presses(Key::Enter);
+    p.waits_for_the_router();
+    assert!(p.doc().board.tracks.is_empty(), "{:?}", p.doc().board.tracks);
+    assert!(p.doc().board.footprints.iter().any(|f| f.field("Pattern").is_some()));
+}

@@ -20,6 +20,12 @@ const HEAD: f32 = theme::HEAD_ROW + 8.0;
 const NUMBERS: f32 = 28.0;
 const STEP: f32 = 16.0;
 const SMALL: TextStyle = text(theme::SMALL, theme::QUIET);
+/// What the numbers for aluminium are, while one points at them.
+const SAYS: [&str; 3] = [
+    "How thick the whole board is. 1.6 mm is usual, and stays flat.",
+    "How well the thin layer below the copper passes heat on. 1 is usual. More costs more, and not every factory has it.",
+    "White throws the light back. Black hides the board behind a dark front.",
+];
 /// What one gets with the one layer.
 const METAL: &str = "Takes the heat of lights and power parts away. All parts are on the front and lie flat: no vias, no legs, nothing on the back.";
 /// The most lines of words.
@@ -477,6 +483,9 @@ impl App {
             if n == 1 {
                 return vec![METAL.to_owned()];
             }
+            if n > MOST {
+                return vec![SAYS[n - MOST - 1].to_owned()];
+            }
             let again = (n != now && !again.is_empty()).then(|| again.to_owned());
             let says = match has_film {
                 true if n < 3 => vec!["Too few for a flexible part in a rigid board.".to_owned()],
@@ -563,17 +572,20 @@ impl App {
             let say = |v: f64, unit: &str| (format!("{v}{unit}"), v);
             let near = |all: &[f64], v: f64| all.iter().copied().find(|t| (t - v).abs() < 1e-6).unwrap_or(v);
             let mut line = || Area { h: theme::BUTTON, ..rest.cut_top(theme::BUTTON + 4.0) };
+            let own = [line(), line(), line()];
+            // The words below tell about the line one points at.
+            hovered = (0..3).find(|i| self.ui.hovers(own[*i])).map(|i| MOST + 1 + i).or(hovered);
             let thick = THICKNESSES.map(|v| say(v, if v == THICKNESSES[3] { " mm" } else { "" }));
-            if let Some(thickness) = self.ui.one_of("metal thick", line(), &thick, near(&THICKNESSES, now.thickness)) {
+            if let Some(thickness) = self.ui.one_of("metal thick", own[0], &thick, near(&THICKNESSES, now.thickness)) {
                 metal = Some((Metal { thickness, ..*now }, mask.clone()));
             }
             let conducts = CONDUCTS.map(|v| say(v, if v == CONDUCTS[3] { " W/mK" } else { "" }));
-            if let Some(conducts) = self.ui.one_of("metal conducts", line(), &conducts, near(&CONDUCTS, now.conducts)) {
+            if let Some(conducts) = self.ui.one_of("metal conducts", own[1], &conducts, near(&CONDUCTS, now.conducts)) {
                 metal = Some((Metal { conducts, ..*now }, mask.clone()));
             }
             let colors = ["White", "Black"].map(|c| (c.to_owned(), c));
             let color = colors.iter().find(|c| c.1 == mask).map_or("", |c| c.1);
-            if let Some(mask) = self.ui.one_of("metal colour", line(), &colors, color) {
+            if let Some(mask) = self.ui.one_of("metal colour", own[2], &colors, color) {
                 metal = Some((*now, mask.to_owned()));
             }
         }

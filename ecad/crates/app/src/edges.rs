@@ -10,9 +10,9 @@ const TOLERANCE: f64 = 5_000.0;
 
 /// Draws them into the scene, as shapes of their zones.
 pub(crate) fn add(board: &Board, scene: &mut Scene) {
-    // Those around a flexible part are made by themselves, and more lines there only confuse.
+    // Those around a flexible part and over the back of aluminium are made by themselves, and more lines there only confuse.
     let own = (0..).map(Source::Zone).zip(&board.zones);
-    let mut wanted: Vec<(Source, &Zone)> = own.filter(|(_, z)| is_bare(z) && !ecad_flex::is_edge(&z.name)).collect();
+    let mut wanted: Vec<(Source, &Zone)> = own.filter(|(_, z)| is_bare(z) && !ecad_flex::is_edge(&z.name) && z.name != ecad_metal::AREA).collect();
     for (f, footprint) in (0..).zip(&board.footprints) {
         for (z, zone) in (0..).zip(&footprint.zones).filter(|(_, z)| is_bare(z)) {
             wanted.push((Source::FootprintZone { footprint: f, zone: z }, zone));

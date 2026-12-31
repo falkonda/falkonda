@@ -136,6 +136,11 @@ impl Spreading {
         beam.spread(&all, away)
     }
 
+    /// Whether any part gets another place.
+    pub fn is_change(&self, board: &Board) -> bool {
+        self.moves.iter().any(|m| is_change(board, m))
+    }
+
     /// The tracks and vias that hang on parts which move. They have to be laid anew.
     pub fn old_tracks(&self, board: &Board) -> Vec<NodeId> {
         let moved: HashSet<NodeId> = self.moves.iter().filter(|m| is_change(board, m)).map(|m| m.0).collect();
@@ -170,5 +175,7 @@ impl Spreading {
 
 fn is_change(board: &Board, (node, to, angle): &(NodeId, Pt, Angle)) -> bool {
     let f = board.footprints.iter().find(|f| f.node == *node);
-    f.is_some_and(|f| f.transform.translate != *to || Angle(angle.0 - f.transform.rotate.0).normalized().0 != 0.0)
+    // A hair is no move: the places were rounded, and the tracks still fit.
+    let by = |f: &Footprint| (Angle(angle.0 - f.transform.rotate.0).normalized().0 + 180.0).rem_euclid(360.0) - 180.0;
+    f.is_some_and(|f| f.transform.translate.distance(*to) > 10_000.0 || by(f).abs() > 0.1)
 }

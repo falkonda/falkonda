@@ -65,8 +65,9 @@ enum Told {
 struct Found {
     spreading: Spreading,
     head: Scene,
-    /// How many tracks go.
-    tracks: usize,
+    /// Tracks and copper that go.
+    old: Vec<NodeId>,
+    is_change: bool,
 }
 
 /// Where the hand took hold of the pattern.
@@ -95,7 +96,7 @@ pub(crate) struct Patterning {
     wish: Pattern,
     lane: Option<beside::Lane<Asked, Told, ()>>,
     found: Option<Box<Found>>,
-    /// Items of the board that are not shown meanwhile.
+    /// Items of the board that are not shown meanwhile: the parts themselves, and what hangs on them.
     hidden: Vec<u32>,
     problem: Option<String>,
     hold: Option<Hold>,
@@ -126,14 +127,14 @@ fn work(board: &Board, parts: &HashSet<NodeId>, asked: &Receiver<Asked>, tell: &
 
 fn show(board: &Board, parts: &HashSet<NodeId>, pattern: &Pattern) -> Result<Found, String> {
     let spreading = spread_anew(board, Some(parts), Some(pattern))?;
-    let tracks = spreading.old_tracks(board).len();
+    let (old, is_change) = (spreading.old_tracks(board), spreading.is_change(board));
     let mut new = board.clone();
     new.edit(LABEL, |e| spreading.apply(e)).map_err(|e| e.to_string())?;
     // Only what moves is drawn.
     new.footprints.retain(|f| parts.contains(&f.node));
     (new.tracks, new.vias, new.zones) = (Vec::new(), Vec::new(), Vec::new());
     (new.shapes, new.texts, new.dimensions) = (Vec::new(), Vec::new(), Vec::new());
-    Ok(Found { spreading, head: ecad_scene::build(&new), tracks })
+    Ok(Found { spreading, head: ecad_scene::build(&new), old, is_change })
 }
 
 impl Patterning {
@@ -406,12 +407,9 @@ impl App {
         let said = first.and_then(|f| f.field(ecad_pattern::FIELD)).and_then(|t| t.parse::<Pattern>().ok());
         // Whoever comes here wants a pattern, also if these parts were free before.
         let wish = said.filter(|p| p.kind != Kind::Free).unwrap_or_default();
-        let nodes: Vec<NodeId> = parts.iter().copied().collect();
-        let hidden = self.doc.as_ref().map(|d| d.items_of(&d.with_nodes(&nodes))).unwrap_or_default();
         let wake = self.wake.clone();
         if let Some(p) = self.patterning_mut() {
             p.take_up(board, parts, wish, wake);
-            p.hidden = hidden;
         }
     }
 
@@ -524,6 +522,11 @@ impl App {
             self.lay_pattern(&found, way.as_deref());
         }
         if heard {
+            let nodes: Option<Vec<NodeId>> = self.patterning().and_then(|p| Some(p.parts.iter().chain(&p.found.as_ref()?.old).copied().collect()));
+            let hidden = nodes.zip(self.doc.as_ref()).map(|(nodes, d)| d.items_of(&d.with_nodes(&nodes)));
+            if let Some((p, hidden)) = self.patterning_mut().zip(hidden) {
+                p.hidden = hidden;
+            }
             self.changed.all();
             self.pass(0.0);
         }
@@ -536,6 +539,10 @@ impl App {
         }
         if let Some(why) = p.problem.clone() {
             return self.tell(why, true);
+        }
+        if p.found.as_ref().is_some_and(|f| !f.is_change && f.spreading.in_way.is_empty()) {
+            self.drop_tool();
+            return self.tell("They stand like this already".to_owned(), false);
         }
         if let (Some(found), Some(lane)) = (&p.found, &mut p.lane) {
             lane.ask(Asked::Put(Box::new(found.spreading.clone())));
@@ -555,15 +562,20 @@ impl App {
         let in_way = names(&found.in_way);
         let mut words = format!("{} parts in place: {}", found.moves.len(), found.spreads[0].pattern);
         let nodes: Vec<NodeId> = found.moves.iter().map(|m| m.0).collect();
+        let mut is_done = false;
         self.change(LABEL, |e| {
             found.apply(e)?;
             if let Some(way) = way {
-                let old = ecad_arrange::old_tracks(e.board(), way);
+                let old = ecad_arrange::old_tracks(e.refresh(), way);
                 e.delete(&old)?;
                 way.apply(e)?;
             }
+            is_done = true;
             Ok(Some(nodes))
         });
+        if !is_done {
+            return;
+        }
         if way.is_some() {
             words += &format!(". {in_way} made way");
         } else if !in_way.is_empty() {
@@ -951,11 +963,14 @@ impl View<'_> {
             return;
         }
         let row = self.rest.cut_top(theme::BUTTON).inset(theme::PADDING, 0.0);
+        if !found.is_change {
+            return self.words("They stand like this already.", theme::QUIET);
+        }
         if self.ui.main_button("Put them there", row) {
             self.pressed = Some(Pressed::Put);
         }
         self.rest.cut_top(8.0);
-        if found.tracks > 0 {
+        if !found.old.is_empty() {
             self.words("Their tracks go, as they no longer fit. One step back brings everything back.", theme::QUIET);
         }
     }
