@@ -4,6 +4,7 @@ mod advice;
 mod along;
 mod around;
 mod block;
+mod supply;
 mod buy;
 mod case;
 mod cases;
@@ -307,6 +308,15 @@ ecad: tools for KiCad boards and schematics
       --chip NAME               take this one of them
       or --in LOW[-HIGH] --out VOLTS --current AMPS [--air DEGREES]
          [--wish quiet|cool|small|cheap]   the same in numbers
+  ecad supply SCHEMATIC [CHIP]
+                            whether its switched supplies stay calm: the margin of their control loops, and
+                            how far they dip if the load jumps
+      --calm                change the parts at the amplifier so that it is calm
+      --in LOW[-HIGH]  --current AMPS   where the page does not say it
+      --curve               gain and phase over frequency
+      --gm 1160u --power-gm 17 --limit 14.5 --frequency 500k --feedback 0.6
+                            from the data sheet of a chip that is not known here: the transconductance of
+                            its amplifier and from COMP to the current, its peak current limit
   ecad trace SCHEMATIC NET PAGE.kicad_sch
                             draw one signal through all sheets on a page of its own
   ecad place SCHEMATIC LIBRARY:NAME [X Y]
@@ -990,6 +1000,7 @@ pub fn run() -> ExitCode {
         ["feed", schematic, "--add"] => feed::run(schematic, true),
         ["join", schematic, a, b, words @ ..] => join::run(schematic, a, b, words),
         ["block", words @ ..] => block::run(words),
+        ["supply", words @ ..] => supply::run(words),
         ["repeat", file, options @ ..] => repeat::run(file, options),
         ["mistakes", schematic] => mistakes::run(schematic),
         ["trace", schematic, net, page] => trace::run(schematic, net, page),

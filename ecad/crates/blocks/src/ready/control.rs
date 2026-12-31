@@ -26,6 +26,7 @@ pub enum Sets {
     /// The current at which the coil stops being filled: amperes for each volt, and the ramp that is added, in amperes a second.
     Current { gain: f64, ramp: f64 },
     /// The time for which the switch is on: volts at the coil for each volt.
+    #[cfg_attr(not(test), allow(dead_code))]
     Time { gain: f64 },
 }
 
@@ -35,6 +36,7 @@ pub enum Amplifier {
     /// Sends a current into its parts: amperes for each volt, and how much it gains at most.
     Current { siemens: f64, most: f64 },
     /// Holds its input by what it sends back through its parts: hertz up to which it gains anything.
+    #[cfg_attr(not(test), allow(dead_code))]
     Voltage { hertz: f64 },
 }
 

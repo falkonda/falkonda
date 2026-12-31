@@ -1,7 +1,7 @@
 //! Whether a supply stays calm: its control loop with the real parts around the chip, when they are fresh and when they are worn, at
 //! each input and load. And the parts at the amplifier of the chip that make it calm.
 
-use super::chips::{Loop, Net, Way};
+use super::chips::{Loop, Way};
 use super::control::{Amplifier, Bank, Control, Jump, Margin, Parts, Sets};
 use super::power::{ESL, ESR, steps_up};
 use super::values::{of_hundred, single};
@@ -148,8 +148,9 @@ impl Circuit {
     }
 
     /// Chooses the resistor and the capacitors at the end of the amplifier, and the one beside the upper resistor: as fast as a tenth of the
-    /// switching allows, and slower until it is calm in the worst case too.
-    pub fn calmed(&self) -> Option<Parts> {
+    /// switching allows, and slower until it is calm in the worst case too. Without the small capacitor or the one beside the upper resistor if there is no
+    /// place for them.
+    pub fn calmed(&self, [has_small, has_forward]: [bool; 2]) -> Option<Parts> {
         let Loop::Open { siemens, gain, .. } = self.control else { return None };
         let farads: f64 = self.banks.iter().map(|b| b.count as f64 * b.farads).sum();
         let own = self.banks.iter().map(|b| b.ohms / b.count.max(1) as f64).fold(f64::MAX, f64::min);
@@ -171,8 +172,9 @@ impl Circuit {
             let slow = single(1.0 / (TAU * ohms * zero));
             // Takes the steps of the switches away, far above the crossing.
             let small = single((own * farads / ohms).max(1.0 / (TAU * ohms * 0.5 * self.hertz)));
+            let small = if has_small { small } else { 0.0 };
             for forward in [0.0, single(1.0 / (TAU * p.upper.max(1.0) * crossing * 2.0 * part.max(0.05)))] {
-                if forward > 0.0 && (part > 0.9 || p.upper <= 0.0) {
+                if forward > 0.0 && (!has_forward || part > 0.9 || p.upper <= 0.0) {
                     continue;
                 }
                 let parts = Parts { forward: (forward, 0.0), ohms, farads: slow, small, ..p };
@@ -188,10 +190,4 @@ impl Circuit {
         }
         best.map(|b| b.1)
     }
-}
-
-/// Whether a part between these two belongs to the loop, and may be changed to calm it.
-#[allow(dead_code)]
-pub fn is_of_loop(between: (Net, Net)) -> bool {
-    matches!(between, (Net::Compare, _) | (_, Net::Compare) | (Net::Middle, _) | (_, Net::Middle))
 }

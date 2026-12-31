@@ -584,7 +584,7 @@ impl Plan<'_> {
         if matches!(circuit.control, Loop::Open { .. }) {
             let of = |role: &str| self.bits.iter().find(|b| b.role == role).and_then(|b| ohms_of(&b.value)).unwrap_or(0.0);
             circuit.parts = Parts { upper: of("Upper divider resistor"), lower: of("Lower divider resistor"), ..Parts::default() };
-            circuit.parts = circuit.calmed()?;
+            circuit.parts = circuit.calmed([true, true])?;
         }
         let steady = circuit.steady();
         let curves = circuit.curves();

@@ -21,6 +21,7 @@ ecad-neat.workspace = true
 ecad-poly.workspace = true
 ecad-project.workspace = true
 ecad-repeat.workspace = true
+ecad-roles.workspace = true
 ecad-rules.workspace = true
 ecad-scene.workspace = true
 ecad-schematic.workspace = true
@@ -33,7 +34,6 @@ rayon.workspace = true
 [dev-dependencies]
 ecad-bench.workspace = true
 ecad-intent.workspace = true
-ecad-roles.workspace = true
 
 [lints]
 workspace = true
