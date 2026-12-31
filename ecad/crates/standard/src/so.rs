@@ -1006,7 +1006,7 @@ pub(crate) fn all() -> Vec<(String, String)> {
 }
 
 /// Copper below the chip that reaches under the lacquer, and an opening in that.
-fn widened(text: &str, number: u32, metal: [f64; 2], open: [f64; 2]) -> String {
+pub(crate) fn widened(text: &str, number: u32, metal: [f64; 2], open: [f64; 2]) -> String {
     let start = format!("(pad \"{number}\" smd rect");
     let mut parts = text.split(&start);
     let mut out = parts.next().unwrap_or_default().to_owned();
