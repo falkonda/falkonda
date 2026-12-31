@@ -517,6 +517,12 @@ pub const fn code(text: &str) -> &str {
     text
 }
 
+/// `format!` for what only the program reads: lines of a file, code of a script, ids. The tool that looks for forgotten words lets it be.
+#[macro_export]
+macro_rules! plain {
+    ($($text:tt)*) => { ::std::format!($($text)*) };
+}
+
 /// Reads a number that somebody typed, with a point or a comma.
 pub fn number(text: &str) -> Option<f64> {
     let text = text.trim();

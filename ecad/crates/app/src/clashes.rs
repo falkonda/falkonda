@@ -1,6 +1,7 @@
 //! Shows, while something moves over a board, what would be too close to it where it is now. A
 //! thread of its own looks for that, so the pointer never waits for it.
 
+use ecad_say::{Said, say, word};
 use crate::app::App;
 use crate::aside::Aside;
 use crate::document::Document;
@@ -60,7 +61,7 @@ pub(crate) struct Clashes {
     /// Where something is wrong, and whether it is an error.
     marks: Vec<(Pt, bool)>,
     /// The worst of it.
-    words: Option<String>,
+    words: Option<Said>,
 }
 
 impl Clashes {
@@ -99,7 +100,7 @@ impl Bench {
         // First, so that changing the board does not have to copy it.
         drop(board);
         if load.copy {
-            load.nodes = own.edit("Duplicate", |e| {
+            load.nodes = own.edit(word!("Duplicate"), |e| {
                 let copies = e.duplicate(&load.nodes)?;
                 e.number_copies(&copies)?;
                 Ok(copies)
@@ -159,7 +160,7 @@ impl App {
                 Err(TryRecvError::Disconnected) if c.words.is_none() => {
                     c.marks.clear();
                     c.is_open = false;
-                    c.words = Some("What is in the way cannot be shown for this move".to_owned());
+                    c.words = Some(say!("What is in the way cannot be shown for this move"));
                     return true;
                 }
                 Err(TryRecvError::Disconnected) => break,
@@ -195,45 +196,45 @@ impl App {
                 if let Some(answer) = answer {
                     c.marks.extend(answer.open.iter().map(|o| (o.1, true)));
                     let words = [c.words.take(), self.open_words(&answer.open)];
-                    let words: Vec<String> = words.into_iter().flatten().collect();
-                    c.words = (!words.is_empty()).then(|| words.join(". "));
+                    let words: Vec<Said> = words.into_iter().flatten().collect();
+                    c.words = (!words.is_empty()).then(|| Said::join(words, ". "));
                 }
             }
             Err(e) => {
-                (c.marks, c.words) = (Vec::new(), Some(format!("This cannot be put here: {e}")))
+                (c.marks, c.words) = (Vec::new(), Some(say!("This cannot be put here: {e}")))
             }
         }
         true
     }
 
     /// The worst thing that would be wrong, in a few words.
-    fn clash_words(&self, found: &[&Finding<Kind>], own: &HashSet<NodeId>) -> Option<String> {
+    fn clash_words(&self, found: &[&Finding<Kind>], own: &HashSet<NodeId>) -> Option<Said> {
         let first = found.first()?;
         let doc = self.doc.as_ref()?;
         let mut names = first.items.iter().filter_map(|i| name_of(doc, i.node));
         let other = names.find(|(whole, _)| !own.contains(whole));
-        let other = other.map_or_else(|| "something".to_owned(), |o| o.1);
+        let other = other.map_or_else(|| say!("something"), |o| o.1);
         let sizes = first.actual.zip(first.wanted).filter(|s| s.0 > 0);
         let what = match (first.kind, sizes) {
-            (Kind::CopperOutsideBoard, _) => "Outside of the board".to_owned(),
-            (Kind::ItemsNotAllowed, _) => "Not allowed here".to_owned(),
-            (Kind::CourtyardsOverlap, None) => format!("Overlaps {other}"),
+            (Kind::CopperOutsideBoard, _) => say!("Outside of the board"),
+            (Kind::ItemsNotAllowed, _) => say!("Not allowed here"),
+            (Kind::CourtyardsOverlap, None) => say!("Overlaps {other}"),
             (Kind::PthInsideCourtyard | Kind::NpthInsideCourtyard, _) => {
-                format!("A hole is under {other}")
+                say!("A hole is under {other}")
             }
-            (Kind::TracksCrossing, _) => format!("Crosses {other}"),
-            (Kind::HoleToHole | Kind::HolesCoLocated, None) => format!("Same hole as {other}"),
+            (Kind::TracksCrossing, _) => say!("Crosses {other}"),
+            (Kind::HoleToHole | Kind::HolesCoLocated, None) => say!("Same hole as {other}"),
             (_, Some((actual, wanted))) => {
                 // Not more exact than anyone needs, and never as if it were enough.
                 let round = |v: i32| f64::from(v / 1000 * 1000);
                 let [actual, wanted] = [actual, wanted].map(|v| self.unit.length(round(v)));
-                format!("{actual} from {other}, {wanted} wanted")
+                say!("{actual} from {other}, {wanted} wanted")
             }
-            _ => format!("Touches {other}"),
+            _ => say!("Touches {other}"),
         };
         Some(match found.len() {
             1 => what,
-            n => format!("{what}, and {} more", n - 1),
+            n => say!("{what}, and {} more", n - 1),
         })
     }
 
@@ -266,7 +267,7 @@ impl App {
         }
     }
 
-    pub(crate) fn clash_warning(&self) -> Option<String> {
+    pub(crate) fn clash_warning(&self) -> Option<Said> {
         self.moving.as_ref()?.clashes.as_ref()?.words.clone()
     }
 
@@ -284,34 +285,34 @@ impl App {
 
 /// What people call something on a board: `C5.2`, `a track of GND`. With the part it belongs to,
 /// or else itself.
-fn name_of(doc: &Document, node: NodeId) -> Option<(NodeId, String)> {
+fn name_of(doc: &Document, node: NodeId) -> Option<(NodeId, Said)> {
     let board = &doc.board;
     for f in &board.footprints {
         let name = || match f.reference() {
-            "" => "a part".to_owned(),
-            name => name.to_owned(),
+            "" => say!("a part"),
+            name => Said::name(name.to_owned()),
         };
         if f.node == node {
             return Some((f.node, name()));
         }
         if let Some(p) = f.pads.iter().find(|p| p.node == node) {
-            let pad = if p.number.is_empty() { name() } else { format!("{}.{}", name(), p.number) };
+            let pad = if p.number.is_empty() { name() } else { say!("{}.{}", name(), p.number) };
             return Some((f.node, pad));
         }
         if f.shapes.iter().any(|s| s.node == node && s.layers.contains(Layer::EDGE)) {
-            return Some((f.node, "the edge".to_owned()));
+            return Some((f.node, say!("the edge")));
         }
     }
-    let of = |what: &str, net: NetId| match doc.net_shown(net).as_str() {
-        "" => what.to_owned(),
-        net => format!("{what} of {net}"),
+    let of = |what: Said, net: NetId| match doc.net_shown(net).as_str() {
+        "" => what,
+        net => say!("{what} of {net}"),
     };
-    let track = board.tracks.iter().find(|t| t.node == node).map(|t| of("a track", t.net));
-    let via = || board.vias.iter().find(|v| v.node == node).map(|v| of("a via", v.net));
+    let track = board.tracks.iter().find(|t| t.node == node).map(|t| of(say!("a track"), t.net));
+    let via = || board.vias.iter().find(|v| v.node == node).map(|v| of(say!("a via"), v.net));
     let edge = || {
         let shape = board.shapes.iter().find(|s| s.node == node)?;
         let is_edge = shape.layers.contains(Layer::EDGE);
-        Some(if is_edge { "the edge" } else { "a drawing" }.to_owned())
+        Some(if is_edge { say!("the edge") } else { say!("a drawing") }.to_owned())
     };
     Some((node, track.or_else(via).or_else(edge)?))
 }

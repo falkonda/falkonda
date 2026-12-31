@@ -1,6 +1,7 @@
 //! Tracks make way for a part that moves, and go along with it. The router works on a thread of
 //! its own. Until it has said something, the tracks simply follow (`follow.rs`).
 
+use ecad_say::{Said, say};
 use crate::app::{App, Wake};
 use crate::beside::{self, News};
 use crate::clashes::Stand;
@@ -248,7 +249,7 @@ impl App {
                 Ok(News::Done(..)) | Err(RecvTimeoutError::Timeout) => break,
                 Err(RecvTimeoutError::Disconnected) => {
                     m.aside = None;
-                    self.tell("The router stopped, so the tracks only follow".to_owned(), true);
+                    self.tell(say!("The router stopped, so the tracks only follow"), true);
                     heard = true;
                 }
             }
@@ -312,12 +313,12 @@ impl App {
         }
         if let Some(words) = words {
             let words = self.beside_words().unwrap_or(words);
-            self.tell(format!("{words}. Ctrl Z takes it back"), true);
+            self.tell(say!("{words}. Ctrl Z takes it back"), true);
         }
     }
 
     /// Says it if what is selected lies beside the board, where no track can go.
-    fn beside_words(&self) -> Option<String> {
+    fn beside_words(&self) -> Option<Said> {
         let doc = self.doc.as_ref()?;
         let edge = board_area(&doc.board, ROUGH).area;
         if edge.is_empty() {
@@ -333,14 +334,14 @@ impl App {
         match beside.as_slice() {
             [] => None,
             [one] => {
-                Some(format!("{} is beside the board, so no track can reach it", one.reference()))
+                Some(say!("{} is beside the board, so no track can reach it", one.reference()))
             }
-            all => Some(format!("{} parts are beside the board, so no track can reach them", all.len())),
+            all => Some(say!("{} parts are beside the board, so no track can reach them", all.len())),
         }
     }
 
     /// Which tracks have no room.
-    pub(crate) fn open_words(&self, open: &[(NetId, Pt)]) -> Option<String> {
+    pub(crate) fn open_words(&self, open: &[(NetId, Pt)]) -> Option<Said> {
         let doc = self.doc.as_ref()?;
         let mut nets: Vec<NetId> = open.iter().map(|o| o.0).collect();
         nets.sort_unstable();
@@ -348,10 +349,10 @@ impl App {
         let names: Vec<String> = nets.iter().map(|&n| doc.net_shown(n)).collect();
         Some(match names.as_slice() {
             [] => return None,
-            [one] => format!("No room here for a track of {one}"),
-            [one, two] => format!("No room here for tracks of {one} and {two}"),
+            [one] => say!("No room here for a track of {one}"),
+            [one, two] => say!("No room here for tracks of {one} and {two}"),
             [one, two, rest @ ..] => {
-                format!("No room here for tracks of {one}, {two} and {} more", rest.len())
+                say!("No room here for tracks of {one}, {two} and {} more", rest.len())
             }
         })
     }

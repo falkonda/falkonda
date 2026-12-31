@@ -121,7 +121,7 @@ impl Document {
         nodes.dedup();
         let done = self.change_design(ONE, |all, _| {
             for (page, node) in nodes {
-                all.page(page).set_field(node, "Footprint", id)?;
+                all.page(page).set_field(node, ecad_say::code("Footprint"), id)?;
             }
             Ok(None)
         });
@@ -176,7 +176,7 @@ impl App {
         let lost = doc.exchange(parts, &source, id)?;
         let label = if parts.len() == 1 { ONE } else { MANY };
         let all: Vec<_> = self.picked().into_iter().map(|n| (n, id.to_owned())).collect();
-        let mut noted = self.tell_schematic(label, &Told::Field("Footprint"), &all);
+        let mut noted = self.tell_schematic(label, &Told::Field(ecad_say::code("Footprint")), &all);
         let half = self.other.as_mut().map(|o| &mut o.doc).filter(|d| d.is_schematic());
         if let (Some(half), Some(known), Some(doc)) = (half, known, &self.doc)
             && !known.is_empty()

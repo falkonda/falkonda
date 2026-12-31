@@ -1,6 +1,6 @@
 //! Gives the parts of a schematic their numbers, and shows first which ones change.
 
-use ecad_say::say;
+use ecad_say::{Said, say, word};
 use crate::app::{App, Command};
 use crate::document::Document;
 use crate::input::Key;
@@ -79,7 +79,7 @@ impl App {
     /// Says whether there was something to do.
     fn give_numbers(&mut self, page: &Numbering) -> bool {
         let mut touched = Vec::new();
-        self.change_design("Number the parts", |all, _| {
+        self.change_design(word!("Number the parts"), |all, _| {
             let parts = all.refresh().real_parts();
             let renamed = all.number(&parts, page.which, &page.rules)?;
             let design = all.refresh();
@@ -98,11 +98,11 @@ impl App {
             }
         }
         let words = match page.renamed.len() {
-            1 => "1 part has a new number".to_owned(),
-            n => format!("{n} parts have new numbers"),
+            1 => say!("1 part has a new number"),
+            n => say!("{n} parts have new numbers"),
         };
         let board = if self.has_other_half() { ". F8 brings them to the board" } else { "" };
-        self.tell(format!("{words}{board}"), false);
+        self.tell(say!("{words}{board}"), false);
         true
     }
 
@@ -140,28 +140,28 @@ impl App {
             (row.cut_right(wide), row)
         };
         let choices = [
-            ("Unnumbered".to_owned(), Renumber::New),
-            ("All".to_owned(), Renumber::All),
-            ("All, units anew".to_owned(), Renumber::AllAndRegroup),
+            (say!("Unnumbered"), Renumber::New),
+            (say!("All"), Renumber::All),
+            (say!("All, units anew"), Renumber::AllAndRegroup),
         ];
         let (place, name) = line();
-        self.ui.text(name, Side::Left, "Which parts", body);
+        self.ui.text(name, Side::Left, say!("Which parts"), body);
         page.which = self.one_of("which", place, &choices, which).unwrap_or(which);
         let choices = [
-            ("By columns".to_owned(), NumberOrder::LeftToRight),
-            ("By rows".to_owned(), NumberOrder::TopToBottom),
+            (say!("By columns"), NumberOrder::LeftToRight),
+            (say!("By rows"), NumberOrder::TopToBottom),
         ];
         let (place, name) = line();
-        self.ui.text(name, Side::Left, "Order on a page", body);
+        self.ui.text(name, Side::Left, say!("Order on a page"), body);
         let order = self.one_of("order", place, &choices, rules.order);
         page.rules.order = order.unwrap_or(rules.order);
         let choices = [
-            ("1, 2, 3".to_owned(), NumberRange::Whole),
-            ("Sheet 2: 201".to_owned(), NumberRange::Hundreds),
-            ("Sheet 2: 2001".to_owned(), NumberRange::Thousands),
+            (Said::same("1, 2, 3"), NumberRange::Whole),
+            (say!("Sheet 2: 201"), NumberRange::Hundreds),
+            (say!("Sheet 2: 2001"), NumberRange::Thousands),
         ];
         let (place, name) = line();
-        self.ui.text(name, Side::Left, "Numbers", body);
+        self.ui.text(name, Side::Left, say!("Numbers"), body);
         let range = self.one_of("range", place, &choices, rules.range);
         page.rules.range = range.unwrap_or(rules.range);
         if (page.which != which || page.rules != rules)
@@ -173,11 +173,9 @@ impl App {
         rest.cut_top(6.0);
         let is_new = page.renamed.iter().any(|r| r.from.ends_with('?'));
         let words = match page.renamed.len() {
-            0 => "Nothing changes".to_owned(),
-            1 if !is_new => "All have a number already. 1 would get another one".to_owned(),
-            n if !is_new => format!("All have a number already. {n} would get another one"),
-            1 => "1 part gets a new number".to_owned(),
-            n => format!("{n} parts get new numbers"),
+            0 => say!("Nothing changes"),
+            n if !is_new => say!("All have a number already. {n} would get another one"),
+            n => say!("{n} part gets a new number|{n} parts get new numbers"),
         };
         self.ui.text(rest.cut_top(24.0), Side::Left, &words, quiet);
         let place = rest.cut_top(list);
@@ -198,12 +196,12 @@ impl App {
         rest.cut_top(18.0);
         let mut row = rest.cut_top(34.0);
         if !page.renamed.is_empty() {
-            go |= self.ui.main_button(if is_new { "Number them" } else { "Number them anew" }, row.cut_right(150.0));
+            go |= self.ui.main_button(if is_new { say!("Number them") } else { say!("Number them anew") }, row.cut_right(150.0));
             row.cut_right(8.0);
         }
         let place = row.cut_right(90.0);
         self.ui.frame(place, theme::SMALL_RADIUS, Color::CLEAR, theme::PANEL_EDGE);
-        close |= self.ui.button("Cancel", place, "Cancel", false);
+        close |= self.ui.button("Cancel", place, say!("Cancel"), false);
         if go && !page.renamed.is_empty() {
             self.give_numbers(&page);
         } else if !close && !go {

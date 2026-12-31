@@ -1,6 +1,6 @@
 //! "What is this?" A small window beside whatever is under the pointer says what it is.
 
-use ecad_say::Said;
+use ecad_say::{Said, say};
 use crate::app::{App, Command};
 use crate::document::Target;
 use crate::explain::{CLOSE, Explained};
@@ -83,10 +83,10 @@ impl App {
             return;
         }
         if self.on_schematic() {
-            let say = "Point at a part, a pin or a wire, then ask again.";
+            let say = say!("Point at a part, a pin or a wire, then ask again.");
             return self.tell(say, false);
         }
-        let what = Explained { title: "This board".into(), says: Vec::new(), lesson: None };
+        let what = Explained { title: say!("This board"), says: Vec::new(), lesson: None };
         let (at, why) = (Place::Design(self.first_place()), self.begin_why(About::Board));
         self.asked = Some(Asked { what, at, why, offer: None });
     }
@@ -249,7 +249,7 @@ impl App {
                 let mut row = rest.cut_top(BUTTON);
                 row.cut_left(SIGN);
                 let wide = self.ui.width(&fix.label, body) + 28.0;
-                let name = format!("why {i}");
+                let name = say!("why {i}");
                 if self.ui.side_button(&name, row.cut_left(wide), &fix.label) {
                     settled = Some(i);
                 }
@@ -258,16 +258,16 @@ impl App {
         }
         let quiet = text(theme::BODY, theme::QUIET);
         if is_working {
-            self.ui.text(rest.cut_top(STEP), Side::Left, "Working out why…", quiet);
+            self.ui.text(rest.cut_top(STEP), Side::Left, say!("Working out why…"), quiet);
             rest.cut_top(6.0);
         }
         let mut taken = None;
         if let Some(command) = offer {
             rest.cut_top(2.0);
             let mut row = rest.cut_top(BUTTON);
-            let label = "Show smaller boards";
-            let wide = self.ui.width(label, body) + 28.0;
-            if self.ui.side_button(label, row.cut_left(wide), label) {
+            let label = say!("Show smaller boards");
+            let wide = self.ui.width(&label, body) + 28.0;
+            if self.ui.side_button("show smaller", row.cut_left(wide), label) {
                 taken = Some(command);
             }
             let keys = text(theme::SMALL, theme::QUIET);
@@ -300,10 +300,10 @@ impl App {
             let row = Area { x: area.x + 4.0, w: area.w - 8.0, ..row };
             turns = self.ui.button("more flaws", row, "", false);
             let from = why.as_ref().map_or(0, |w| w.from);
-            let count = format!("{} to {} of {}", from + 1, from + shown.len(), j.flaws.len());
+            let count = say!("{} to {} of {}", from + 1, from + shown.len(), j.flaws.len());
             let mut words = row.inset(PAD - 4.0, 0.0);
             self.ui.text(words.cut_right(110.0), Side::Right, &count, quiet);
-            self.ui.text(words, Side::Left, "Show the next ones", body.medium());
+            self.ui.text(words, Side::Left, say!("Show the next ones"), body.medium());
         }
         if let Some(more) = more {
             rest.cut_top(6.0);
@@ -313,7 +313,7 @@ impl App {
             let mut words = row.inset(PAD - 4.0, 0.0);
             let keys = text(theme::SMALL, theme::QUIET);
             self.ui.text(words.cut_right(24.0), Side::Right, self.keys_for(Command::What), keys);
-            let label = format!("Lesson: {}", more.title);
+            let label = say!("Lesson: {}", more.title);
             self.ui.text(words, Side::Left, &label, text(theme::BODY, theme::TEXT).medium());
             if clicked {
                 return self.read(more.id);

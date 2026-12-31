@@ -1,5 +1,6 @@
 //! Only looking at a design: nothing can change it, neither a slip of the hand nor a key.
 
+use ecad_say::{Said, say};
 use crate::app::{App, Command};
 use crate::icons::Icon;
 use crate::theme;
@@ -34,7 +35,7 @@ impl App {
     pub(crate) fn refuses(&mut self) -> bool {
         if self.looks_only() {
             let keys = self.keys_for(Command::Look);
-            self.tell(format!("You are only looking. {keys} allows changes"), false);
+            self.tell(say!("You are only looking. {keys} allows changes"), false);
         }
         self.looks_only()
     }
@@ -42,7 +43,7 @@ impl App {
     pub(crate) fn look_or_not(&mut self) {
         if self.looks_only() {
             self.looking = Looking::No;
-            return self.tell("Changes are allowed".to_owned(), false);
+            return self.tell(say!("Changes are allowed"), false);
         }
         self.settle();
         self.cancel_move();
@@ -50,7 +51,7 @@ impl App {
         // What still runs would change it later.
         (self.auto, self.layouts, self.tidying, self.around) = Default::default();
         self.looking = Looking::Chosen;
-        self.tell("Now nothing can be changed by accident".to_owned(), false);
+        self.tell(say!("Now nothing can be changed by accident"), false);
     }
 
     /// Looks at whether a file that was just opened can be written at all.
@@ -60,15 +61,15 @@ impl App {
         }
         self.looking = if is_sealed(file) { Looking::Sealed } else { Looking::No };
         if self.looking == Looking::Sealed {
-            self.tell("This file cannot be written, so you can only look".to_owned(), false);
+            self.tell(say!("This file cannot be written, so you can only look"), false);
         }
     }
 
     /// Says in the bar at the top that nothing can be changed, and leads out of it.
     pub(crate) fn looking_sign(&mut self, row: &mut Area) {
         let style = text(theme::BODY, theme::TEXT).medium();
-        let words = if row.w > 420.0 { "Only looking" } else { "" };
-        let w = self.ui.width(words, style) + if words.is_empty() { 32.0 } else { 46.0 };
+        let words = if row.w > 420.0 { say!("Only looking") } else { Said::default() };
+        let w = self.ui.width(&words, style) + if words.is_empty() { 32.0 } else { 46.0 };
         let place = row.cut_right(w + 8.0).inset(0.0, 6.0);
         let place = Area { w, ..place };
         let r = self.ui.sense(id("only looking"), place);

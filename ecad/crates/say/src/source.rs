@@ -30,9 +30,9 @@ pub struct Found {
 }
 
 /// Macros whose texts nobody sees in the window.
-const SILENT: [&str; 22] = [
+const SILENT: [&str; 23] = [
     "assert", "assert_eq", "assert_ne", "debug_assert", "debug_assert_eq", "panic", "unreachable", "todo", "unimplemented", "include_str",
-    "include_bytes", "env", "option_env", "concat", "matches", "println", "eprintln", "print", "eprint", "cfg", "compile_error", "json",
+    "include_bytes", "env", "option_env", "concat", "matches", "println", "eprintln", "print", "eprint", "cfg", "compile_error", "json", "plain",
 ];
 /// Functions that take a name for the program, for a file or for the owner of a thread, not for people.
 const NAMED: [&str; 17] = [

@@ -50,7 +50,7 @@ pub(crate) enum Told {
 impl Told {
     pub(crate) fn of(s: &Setting) -> Option<Told> {
         match s {
-            Setting::Value => Some(Told::Field("Value")),
+            Setting::Value => Some(Told::Field(ecad_say::code("Value"))),
             Setting::Fitted => Some(Told::Fitted),
             Setting::Reference => Some(Told::Name),
             _ => None,
@@ -259,7 +259,7 @@ impl App {
     pub(crate) fn keep_or_free(&mut self) {
         let nodes = self.picked();
         if nodes.is_empty() {
-            return self.tell("Select parts first".to_owned(), false);
+            return self.tell(say!("Select parts first"), false);
         }
         let is_kept = self.doc.as_ref().is_some_and(|d| {
             let held = d.held(&nodes);
@@ -321,7 +321,7 @@ impl App {
         let is_here = new.eq_ignore_ascii_case(HERE);
         let here = Here::of(&doc.board);
         if is_here && here.is_none() {
-            let text = "The board needs an edge first, as places are measured from it. Press O";
+            let text = say!("The board needs an edge first, as places are measured from it. Press O");
             self.tell(text.to_owned(), true);
             return false;
         }
@@ -373,32 +373,32 @@ impl App {
         }
         let nodes = self.picked();
         let [node] = *nodes else {
-            self.tell("Select one of the two rows of pins".to_owned(), true);
+            self.tell(say!("Select one of the two rows of pins"), true);
             return false;
         };
         let all = &doc.board.footprints;
         let from = said.as_ref().and_then(|s| s.from.as_ref());
         let is_other = |f: &&Footprint| from.is_some_and(|r| f.reference().eq_ignore_ascii_case(r)) && f.node != node;
         if let Some(from) = from.filter(|_| !all.iter().any(|f| is_other(&f))) {
-            self.tell(format!("There is no other part {from}"), true);
+            self.tell(say!("There is no other part {from}"), true);
             return false;
         }
         let name = all.iter().find(|f| f.node == node).map_or(String::new(), |f| f.reference().to_owned());
         let is_open = ecad_finish::is_open(&doc.board);
-        self.write_fields("Say how far apart rows of pins are", plugged::FIELD, vec![(node, text)], false);
+        self.write_fields(word!("Say how far apart rows of pins are"), plugged::FIELD, vec![(node, text)], false);
         let Some(doc) = &self.doc else { return false };
         let is_wrong = plugged::misfits(&doc.board).iter().any(|m| m.why == plugged::Misfit::Rows && m.node == node);
         let words = match (from, said.as_ref()) {
-            (Some(from), Some(s)) if !is_wrong => format!("{name} and {from} hold one module, {} mm apart", s.mm),
+            (Some(from), Some(s)) if !is_wrong => say!("{name} and {from} hold one module, {} mm apart", s.mm),
             (Some(from), Some(s)) if is_open => {
-                format!("{name} goes {} mm from {from} when the parts are placed", s.mm)
+                say!("{name} goes {} mm from {from} when the parts are placed", s.mm)
             }
             (Some(_), Some(_)) => {
                 // All others have to make room for the module.
                 self.new_layout();
                 return true;
             }
-            _ => format!("{name} holds no module together with others"),
+            _ => say!("{name} holds no module together with others"),
         };
         self.tell(words, false);
         true
@@ -440,7 +440,7 @@ impl App {
         let Some(doc) = &self.doc else { return };
         let mut own = doc.board.footprints.iter().filter(|f| nodes.contains(&f.node));
         if own.any(|f| f.locked) {
-            let text = "This is locked, so it stays here. Press Shift L to unlock it";
+            let text = say!("This is locked, so it stays here. Press Shift L to unlock it");
             return self.tell(text.to_owned(), true);
         }
         self.place_all();
@@ -473,7 +473,7 @@ impl App {
         };
         let done = if along { doc.change_along(label, put) } else { doc.change(label, put) };
         if let Err(e) = done {
-            return self.tell(format!("{label} did not work: {e}"), true);
+            return self.tell(say!("{label} did not work: {e}"), true);
         }
         self.tell_schematic(label, &Told::Field(name), &all);
         self.after_change();
@@ -520,7 +520,7 @@ impl App {
         let count = all.len();
         self.write_places(label, all, true);
         if count > 0 {
-            self.tell("Its new place is kept".to_owned(), false);
+            self.tell(say!("Its new place is kept"), false);
         }
     }
 

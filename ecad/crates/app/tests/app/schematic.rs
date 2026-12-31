@@ -344,7 +344,7 @@ fn a_move_that_joins_nets_says_so() {
     p.points(91.44, 50.8);
     p.wait(0.1);
     let warning = p.app.move_warning().unwrap();
-    assert!(warning.starts_with("Joins /IN and "), "{warning}");
+    assert!(warning.starts_with("Joins /IN and "), "{warning:?}");
     p.clicks(91.44, 50.8);
     let said = p.app.notice.as_ref().unwrap().text.clone();
     assert!(said.starts_with("Joined /IN and ") && said.ends_with("Ctrl Z takes it back"));
