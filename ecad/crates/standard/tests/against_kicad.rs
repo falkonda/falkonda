@@ -44,6 +44,9 @@ fn is_via(p: &Pad) -> bool {
     p.kind == "thru_hole" && p.drill.len() == 1 && p.at != [0.0, 0.0] && p.number == "1"
 }
 
+/// Of these, what only KiCad has is still KiCad's.
+const PARTLY: [&str; 2] = ["Connector_PinHeader_2.54mm", "Connector_PinSocket_2.54mm"];
+
 #[test]
 #[ignore = "needs KiCad's footprints"]
 fn pads_are_where_kicad_has_them() {
@@ -90,6 +93,10 @@ fn pads_are_where_kicad_has_them() {
                 true => same += 1,
                 false => wrong.push(format!("{}:{name}\n  {ours:?}\n  {kicads:?}", library.name)),
             }
+        }
+        if PARTLY.contains(&library.name) {
+            println!("{}: {} are still KiCad's", library.name, theirs.len());
+            continue;
         }
         wrong.extend(theirs.iter().map(|n| format!("{}:{n} is missing", library.name)));
     }

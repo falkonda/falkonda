@@ -12,6 +12,7 @@ ecad-sexpr.workspace = true
 [dev-dependencies]
 ecad-draft.workspace = true
 ecad-library.workspace = true
+ecad-models.workspace = true
 
 [lints]
 workspace = true

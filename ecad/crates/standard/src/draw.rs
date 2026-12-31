@@ -21,11 +21,27 @@ pub(crate) struct Page {
 
 impl Page {
     /// `top` and `bottom` are where the free room ends, for the texts beside it.
-    pub fn new(name: &str, about: &str, tags: &str, middle: f64, [top, bottom]: [f64; 2]) -> Page {
+    pub fn new(name: &str, about: &str, tags: &str, middle: f64, ends: [f64; 2]) -> Page {
+        Page::with("exclude_from_pos_files exclude_from_bom", name, about, tags, middle, ends)
+    }
+
+    /// The same for something that is bought and soldered through the board.
+    pub fn part(name: &str, about: &str, tags: &str, middle: f64, ends: [f64; 2]) -> Page {
+        Page::with("through_hole", name, about, tags, middle, ends)
+    }
+
+    fn with(
+        attr: &str,
+        name: &str,
+        about: &str,
+        tags: &str,
+        middle: f64,
+        [top, bottom]: [f64; 2],
+    ) -> Page {
         let mut text = format!(
             "(footprint \"{name}\" (version 20240108) (generator \"ecad\") (generator_version \"8.0\") \
              (layer \"F.Cu\") (descr \"{about}\") (tags \"{tags}\") \
-             (attr exclude_from_pos_files exclude_from_bom)"
+             (attr {attr})"
         );
         let font = "(effects (font (size 1 1) (thickness 0.15)))";
         for (what, y, layer) in [
@@ -41,6 +57,24 @@ impl Page {
 
     pub fn add(&mut self, text: &str) {
         self.text.push_str(text);
+    }
+
+    pub fn line(&mut self, a: Point, b: Point, width: f64, layer: &str) {
+        let _ = write!(
+            self.text,
+            "(fp_line (start {} {}) (end {} {}) (stroke (width {width}) (type solid)) (layer \"{layer}\"))",
+            mm(a.0),
+            mm(a.1),
+            mm(b.0),
+            mm(b.1)
+        );
+    }
+
+    /// Lines from corner to corner, and back to the first.
+    pub fn shape(&mut self, corners: &[Point], width: f64, layer: &str) {
+        for (i, &a) in corners.iter().enumerate() {
+            self.line(a, corners[(i + 1) % corners.len()], width, layer);
+        }
     }
 
     /// A circle, or what a slot is: two half circles with straight lines between them. `more` is how

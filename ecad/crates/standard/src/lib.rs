@@ -1,11 +1,12 @@
 //! Footprints that need no data sheet, as a standard or plain geometry fixes them.
 //!
-//! They take the place of KiCad's libraries, one library after the other. Names and the places of
+//! They take the place of KiCad's, one library after the other, or first some parts of a library. Names and the places of
 //! pads are the same as there, so that designs find their parts. All else is our own: sizes come from
 //! the sources that each module names, and nothing is copied from KiCad's files.
 
 mod draw;
 mod fiducial;
+mod header;
 mod hole;
 mod tie;
 
@@ -21,6 +22,16 @@ pub struct Library {
 /// All of them, by name.
 pub fn libraries() -> Vec<Library> {
     vec![
+        Library {
+            name: "Connector_PinHeader_2.54mm",
+            description: "Pin headers with a pitch of 2.54 mm",
+            footprints: header::headers(),
+        },
+        Library {
+            name: "Connector_PinSocket_2.54mm",
+            description: "Sockets for pin headers with a pitch of 2.54 mm",
+            footprints: header::sockets(),
+        },
         Library {
             name: "Fiducial",
             description: "Marks by which machines find the board",

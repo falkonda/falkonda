@@ -20,13 +20,15 @@
 - Pictures without a window (`shot`) need the apt package `mesa-vulkan-drivers`.
 
 ## KiCad's libraries replaced by our own, one by one
-- Aim: every library of KiCad's is replaced by one of ours, checked very thoroughly. Ours keep the names of library and part, so projects open as before. A library of KiCad's goes out only when ours has every name in it.
+- Aim: every library of KiCad's is replaced by one of ours, checked very thoroughly. Ours keep the names of library and part, so projects open as before. A library may be replaced in part first: what ours does not have stays KiCad's (`PARTLY` in the test `against_kicad` lists these).
 - Done (31 Dec 2026): `Fiducial`, `MountingHole`, `NetTie`: 517 footprints, of which KiCad has 189. Crate `ecad-standard` makes them, `xtask standard` packs them into `crates/library/data/standard.pack`, `Pack::with_ours` puts them in KiCad's place, and `xtask pack` leaves KiCad's out of `parts.pack`. After a change run `standard`; for a new library run `pack` too.
+- In part: `Connector_PinHeader_2.54mm` (upright and angled) and `Connector_PinSocket_2.54mm` (upright), 1 to 40 rows, 240 footprints with pads as in KiCad. Still KiCad's: 118 headers for the surface, 198 sockets (angled, surface), until their sizes are found in two sources; data sheets show them only in drawings. The 3D bodies are still KiCad's models.
+- Trap: the second column of a socket is at the left of pin 1, that of a header at the right.
 - Sizes come from standards and data sheets, each found in two places, never from KiCad's files. KiCad's are only compared with.
 - Checks: `ECAD_KICAD_FOOTPRINTS=<kicad-footprints> cargo test -p ecad-standard -- --ignored` compares pads and holes by name (189 alike, up to 0.21 mm in size); `the_pack_is_up_to_date`; KiCad 11 (`fp upgrade`, `fp export svg`) opened all 517 and kept every pad.
 - Different on purpose: rings for the M2.5 button head (ISO 7380) are 4.7 mm, KiCad's 4.5; makers' sheets say both, and the larger one is safe. The mask of the tooling hole is 0.148 mm wider, as JLCPCB asks; KiCad's 0.074.
 - Known limit: the 328 that KiCad does not have are in the board file as always, but KiCad's own library of that name lacks them, so "update from library" there finds none. They are not kept with the project: a project library called `MountingHole` would hide KiCad's.
-- Next: pin headers and sockets, test points, chip resistors and capacitors, DIP, SO.
+- Next: the rest of the headers, other pitches (1.27 mm: hole 0.7, Harwin M52), test points, chip resistors and capacitors, DIP, SO.
 
 ## Electrical figures
 - `crates/library/data/facts.txt` holds what data sheets say in numbers, one line for each part, in the form that its head explains. `ecad_library::facts(names)` finds the line with the longest start of a name that fits. The field `Figures` of a symbol or footprint has the same form and counts first (`facts_of`), so parts made from a PDF bring their figures along and a person can change them.
