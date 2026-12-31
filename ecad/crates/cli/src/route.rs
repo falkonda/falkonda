@@ -1,5 +1,5 @@
 use ecad_autoroute::wishes::{Sum, VARIABLES, Wishes};
-use ecad_autoroute::{Open, Why, route_as_wished, strip};
+use ecad_autoroute::{Open, route_as_wished, strip};
 use ecad_board::Board;
 use ecad_compute::{Choice, Compute, Watch};
 use ecad_geom::{Pt, Rect};
