@@ -528,6 +528,8 @@ ecad: tools for KiCad boards and schematics
   ecad fab BOARD FOLDER         Gerbers, drill files, part positions and test points for making a
                                 board
       --drill-origin            measure from the board's drill and place origin
+      --columns MPN,Tolerance   these fields of the parts as further columns of the list of positions. The project
+                                keeps them, also for the window; `none` takes them out
   ecad panel BOARD FOLDER       several boards on one sheet with all files for the factory. How many, and
                                 whether grooves or bridges hold them, is chosen and explained
       --across N  --down N      how many beside and below each other

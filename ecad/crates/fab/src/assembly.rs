@@ -1,6 +1,7 @@
 //! What to put on a board, for each of its variants.
 
-use crate::{File, Job, PlaceOptions, parts_list, place};
+use crate::place::place_with;
+use crate::{File, Job, PlaceOptions, parts_list};
 use ecad_geom::Pt;
 
 /// The files for putting parts on one variant of a board.
@@ -14,11 +15,12 @@ pub struct Assembly {
 
 /// The positions and parts of the board as such, and of each of its variants. If a variant is
 /// chosen for the board, only those of that one. Parts that are not fitted are in neither.
-pub fn assembly(job: &Job, origin: Pt) -> Vec<Assembly> {
+/// The positions get a further column for each of these fields.
+pub fn assembly(job: &Job, origin: Pt, columns: &[String]) -> Vec<Assembly> {
     let options = PlaceOptions { origin, csv: true, skip_dnp: true, ..PlaceOptions::default() };
     let one = |job: &Job| Assembly {
         variant: job.board.variant().to_owned(),
-        places: place(job, &options),
+        places: place_with(job, &options, columns),
         parts: parts_list(job),
     };
     let named = |variant: &str| format!("{}-{}", job.name, in_file_name(variant));

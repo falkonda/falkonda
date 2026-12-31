@@ -9,12 +9,24 @@ use std::process::ExitCode;
 /// Writes everything a board house needs into `folder`.
 pub fn run(board: &str, folder: &str, options: &[&str]) -> Outcome {
     let (variant, options) = crate::variants::taken(options)?;
-    let from_origin = match options[..] {
-        [] => false,
-        ["--drill-origin"] => true,
-        _ => return Err(format!("unknown options: {}", options.join(" ")).into()),
-    };
     let path = Path::new(board);
+    let mut from_origin = false;
+    let mut rest = options.iter();
+    while let Some(o) = rest.next() {
+        match *o {
+            "--drill-origin" => from_origin = true,
+            "--columns" => {
+                let names = rest.next().ok_or("--columns needs names of fields, such as MPN,Tolerance, or none")?;
+                let all: Vec<String> = names.split(',').map(|n| n.trim().to_owned()).filter(|n| !n.is_empty() && n != "none").collect();
+                let known = ecad_finish::field_names(&crate::variants::board(path, variant)?);
+                if let Some(n) = all.iter().find(|n| !known.contains(n)) {
+                    return Err(format!("no part has a field {n}. There are: {}", known.join(", ")).into());
+                }
+                ecad_finish::set_columns(path, &all)?;
+            }
+            _ => return Err(format!("unknown option: {o}").into()),
+        }
+    }
     let mut board = crate::variants::board(path, variant)?;
     ecad_connect::settle_nets(&mut board);
     let name = path.file_stem().unwrap_or_default().to_string_lossy();
@@ -26,7 +38,7 @@ pub fn run(board: &str, folder: &str, options: &[&str]) -> Outcome {
     files.extend(excellon(&job, &ExcellonOptions { origin, ..ExcellonOptions::default() }));
     files.push(test_points(&job, origin));
     files.push(ecad_exchange::ipc2581(&job));
-    files.extend(assembly(&job, origin).into_iter().flat_map(|a| [a.places, a.parts]));
+    files.extend(assembly(&job, origin, &ecad_finish::columns(&board)).into_iter().flat_map(|a| [a.places, a.parts]));
     std::fs::create_dir_all(folder)?;
     for f in &files {
         std::fs::write(Path::new(folder).join(&f.name), &f.text)?;
