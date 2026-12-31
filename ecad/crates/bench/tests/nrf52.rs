@@ -7,14 +7,14 @@ mod table;
 
 use common::{part, two};
 use ecad_bench::{Doing, Touch, read_firmware};
-use table::{Table, close, period, plug, resistor};
+use table::{Table, capacitor, close, period, plug, resistor};
 
 const PROGRAM: &[u8] = include_bytes!("../../mcu/tests/nrf52.bin");
 
 fn load(t: &mut Table) -> u32 {
     let part = t.live.processors()[0].part;
     t.live.load(part, &read_firmware(PROGRAM).unwrap()).unwrap();
-    t.run(0.03);
+    t.run(0.06);
     assert_eq!(t.does(), Doing::Sleeps, "until it hears something");
     assert_eq!(said(t), "ready 4\r\n");
     part
@@ -133,4 +133,63 @@ fn a_ready_board_blinks_writes_and_reads() {
     let lights = t.live.lights();
     let own = lights.iter().find(|l| l.part == part && l.amps > 1e-6 && l.colour[2] < 100).unwrap();
     assert!((0.2e-3..0.5e-3).contains(&own.amps), "{}", own.amps);
+}
+
+/// With a USB socket: 5 V at its own pin for them, and a regulator for the rest. A computer is at the other end.
+#[test]
+fn a_chip_with_usb_stands_on_its_lower_supply() {
+    let mut t = Table::new(&[
+        part(
+            "Connector_USB:USB_Micro-B",
+            "J1",
+            "USB_B_Micro",
+            &[
+                ("1", "+5V", "VBUS", "power_out"),
+                ("2", "/D-", "D-", "bidirectional"),
+                ("3", "/D+", "D+", "bidirectional"),
+                ("5", "GND", "GND", "power_out"),
+            ],
+        ),
+        part(
+            "Package_TO_SOT_SMD:SOT-223-3_TabPin2",
+            "U2",
+            "AMS1117-3.3",
+            &[("1", "GND", "GND", "power_in"), ("2", "+3.3V", "VO", "power_out"), ("3", "+5V", "VI", "power_in")],
+        ),
+        capacitor("C1", "10uF", "+5V"),
+        capacitor("C2", "22uF", "+3.3V"),
+        part(
+            "Package_DFN_QFN:Nordic_AQFN-73-1EP_7x7mm_P0.5mm",
+            "U1",
+            "nRF52840",
+            &[
+                ("AD2", "+5V", "VBUS", "power_in"),
+                ("AD4", "/D-", "D-", "bidirectional"),
+                ("AD6", "/D+", "D+", "bidirectional"),
+                ("B1", "+3.3V", "VDD", "power_in"),
+                ("W1", "+3.3V", "VDD", "passive"),
+                ("Y2", "+3.3V", "VDDH", "power_in"),
+                ("74", "GND", "VSS", "power_in"),
+                ("AC13", "", "P0.18/~{RESET}", "bidirectional"),
+                ("A12", "/HALF", "P0.02/AIN0", "bidirectional"),
+                ("AD8", "/LAMP", "P0.13", "bidirectional"),
+                ("K2", "", "P0.06", "bidirectional"),
+                ("B24", "/X1", "XC1", "input"),
+                ("A23", "/X2", "XC2", "output"),
+            ],
+        ),
+        two("Crystal:Crystal_SMD_2016-4Pin_2.0x1.6mm", "Y1", "32MHz", "/X1", "/X2"),
+        resistor("R1", "10k", "/HALF", "+3.3V"),
+        resistor("R2", "10k", "/HALF", "GND"),
+        resistor("R3", "10k", "/LAMP", "GND"),
+    ]);
+    let part = load(&mut t);
+    let [pin, supply] = measured(&mut t);
+    close(supply, 3.3, 0.01);
+    close(pin, 1.65, 0.01);
+    // It opens its USB port and says so there.
+    t.live.say(part, b"u");
+    t.run(0.5);
+    let said = said(&mut t);
+    assert!(said == "usb\r\nhello\r\n", "{said}");
 }

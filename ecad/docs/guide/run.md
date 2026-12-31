@@ -7,15 +7,16 @@ and displays. Sliders set what its sensors feel. There is nothing to set up.
 
 ## With your program
 
-An ATmega328P, STM32F103, STM32F4, RP2040 or ESP32-C6 runs the file that you would flash: `.hex`, `.elf`, `.bin` or `.uf2`, and
-`main.py` on an RP2040 or ESP32-C6. Falkonda takes the newest one near the board, or choose one under *Program*.
+An ATmega328P, STM32F103, STM32F4, nRF52, RP2040 or ESP32-C6 runs the file that you would flash: `.hex`, `.elf`, `.bin` or
+`.uf2`, and `main.py` on an RP2040, ESP32-C6, nRF52840 or nRF52832. Falkonda takes the newest one near the board, or choose one under *Program*.
 
 - What it prints stands below the program, and you can type to its serial port.
 - **Wi-Fi** of the ESP32-C6 needs no setup: your program joins, and you open the web page of the board in your browser. The
   internet stays closed until you allow it.
 
-Modules plugged onto your board run too: Raspberry Pi Pico, XIAO RP2040, Arduino Nano, Uno and Pro Mini, Blue Pill,
-Black Pill, and Nucleo-64 with an STM32F4 or STM32F103.
+Modules plugged onto your board run too: Raspberry Pi Pico, XIAO RP2040, Arduino Nano, Uno, Pro Mini and Nano 33 BLE, Blue Pill,
+Black Pill, Nucleo-64 with an STM32F4 or STM32F103, and XIAO, Feather and nice!nano with an nRF52840. Bluetooth of the nRF52
+does not run yet.
 If nothing else brings power, their own USB cable does. Pull it out and plug it in like any other.
 
 Programs of other processors do not run yet. Those chips only draw their current.
