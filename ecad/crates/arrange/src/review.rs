@@ -477,16 +477,17 @@ impl Judge<'_> {
     fn channels(&mut self) {
         let mut all = Vec::new();
         for team in &self.problem.alike.teams {
-            let hands = |c: &[u32]| c.iter().copied().filter(|&i| crate::alike::is_for_hands(&self.problem.parts[i as usize])).collect::<Vec<u32>>();
-            let first = hands(&team.channels[0]);
             // Sockets may stand at different edges, and look off each.
-            if first.is_empty() || !team.is_panel {
+            if !team.is_panel {
                 continue;
             }
-            // The direction that most of them have.
-            for k in 0..first.len() {
-                let of: Vec<u32> = team.channels.iter().map(|c| hands(c)[k]).collect();
-                all.push(self.turned_alike(&of));
+            // The direction that most of them have. A plug in one channel can be a plain part in another.
+            let is_for_hands = |i: &u32| crate::alike::is_for_hands(&self.problem.parts[*i as usize]);
+            for k in 0..team.channels[0].len() {
+                let of: Vec<u32> = team.channels.iter().map(|c| c[k]).filter(is_for_hands).collect();
+                if !of.is_empty() {
+                    all.push(self.turned_alike(&of));
+                }
             }
         }
         self.add(Habit::Channels, all);
