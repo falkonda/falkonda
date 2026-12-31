@@ -137,8 +137,8 @@ mod tests {
         assert!(ROWS.len() > 15);
         assert!(ROWS.iter().all(|r| r.rests.is_none_or(|rests| rests < r.works)));
         // Nothing tells which of the two it is, so the one that takes more.
-        assert_eq!(row("AP2112/RT9080-3.3").map(|r| r.works), Some(55e-6));
-        assert_eq!(row("RT9080-33GJ5").map(|r| r.works), Some(2e-6));
+        let works = |name: &str, amps: f64| row(name).is_some_and(|r| (r.works - amps).abs() < 1e-9);
+        assert!(works("AP2112/RT9080-3.3", 55e-6) && works("RT9080-33GJ5", 2e-6));
         assert!(row("AMS1117-3.3").is_some_and(|r| !r.is_open && r.way == Way::Regulator));
         assert!(row("SHT31-DIS-B").is_some_and(|r| r.is_open));
         assert_eq!(row("NE555"), None);

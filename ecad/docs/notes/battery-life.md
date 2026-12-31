@@ -48,12 +48,14 @@ the Arduino core), and an ATmega328P with nothing but its quartz (Nick Gammon, g
 | QT Py ESP32-C3 | awake | 20 mA | 20.9 mA | +5 % |
 | | light sleep | 500 µA | 485 µA | −3 % |
 | | deep sleep | 290 µA | 360 µA | +24 % |
+| ESP32 joined to Wi-Fi and idle | on average | 31.1 mA | 34.9 mA | +12 % |
 | ATmega328P, 5 V, 16 MHz | computing | 15.2 to 16.1 mA | 15.1 mA | set to fit |
 | | deep sleep with watchdog | 6.54 µA | 6.1 µA | −7 % |
 
-Sources: learn.adafruit.com, "Low Power Use" of the ESP32-C6 Feather, "Power Management" of the ESP32 Feather V2, "Low Power Usage" of the QT Py ESP32-C3.
+Sources: learn.adafruit.com, "Low Power Use" of the ESP32-C6 Feather, "Power Management" of the ESP32 Feather V2, "Low Power Usage" of the QT Py ESP32-C3. Wi-Fi:
+Espressif, ESP-IDF 5.5, "Low Power Mode in Wi-Fi Scenarios" (modem sleep, 160 MHz, DTIM 1, the chip alone); here the chip on the Feather V2 with a program of the Arduino core.
 
-**Where a current comes out too small, the days come out too long.** That is so for six of these eleven, by a quarter at most, and the page says it.
+**Where a current comes out too small, the days come out too long.** That is so for seven of these twelve, by a quarter at most, and the page says it.
 What is known of the differences:
 
 - C6 awake: what was measured fits the line of the data sheet with the clocks of all parts on (28 mA). The program made today switches most of them
@@ -70,7 +72,7 @@ its coil at VDD3P3.
 
 ## Weak
 
-- **Wi-Fi was not compared with a measured board.** Sending goes by the figures of the data sheets, and a router that is far away costs more.
+- **Sending over Wi-Fi was not compared**, only being joined. Sending goes by the figures of the data sheets, and a router that is far away costs more.
 - Figures of chips at rest are few. AHT20 was written down from memory and is told as such (`, by heart` in `drain.txt`).
 - What a chip takes depends on what its program told it. A sensor counts as resting only if it does so by itself; one that must be told to sleep
   counts as working ("works until its program tells it to sleep").

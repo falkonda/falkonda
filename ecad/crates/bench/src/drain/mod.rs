@@ -632,7 +632,7 @@ impl Bench<'_> {
         let mean_of = |amps: &[f64; WAYS]| (0..WAYS).map(|k| amps[k] * seconds[k]).sum::<f64>() / total;
         let mut eaters: Vec<Eater> =
             found.into_iter().map(|((sort, parts), (amps, says))| Eater { parts, sort, amps: two(&amps), mean: mean_of(&amps), says }).collect();
-        eaters.retain(|e| e.mean >= 1e-9);
+        eaters.retain(|e| e.mean >= 1e-8);
         eaters.sort_by(|a, b| b.mean.total_cmp(&a.mean));
         let amps: [f64; 2] = std::array::from_fn(|k| eaters.iter().map(|e| e.amps[k]).sum());
         let mean = eaters.iter().map(|e| e.mean).sum();
@@ -779,7 +779,7 @@ impl Drain {
                     if let Some(waits) = stage(Phase::Waits) {
                         // What is left asleep isn't known here, so only the processor counts.
                         let own = waits.amps - (self.mean - p.mean);
-                        add(&p.parts, format!("Let {name} sleep while it only waits, which is {} % of the time. At best that takes off", three(100.0 * waits.share)), 0.99 * waits.share * own.max(0.0));
+                        add(&p.parts, format!("Let {name} sleep while it only waits, which is {} % of the time. That is the most it can bring", three(100.0 * waits.share)), 0.99 * waits.share * own.max(0.0));
                     }
                 }
                 _ => {}
