@@ -1629,11 +1629,13 @@ fn obstacles(r: &mut Reader<'_>, every: u32, nets: &[Net], through: f64) -> (Vec
             continue;
         }
         let net = item.net().map_or(0, |n| n.0);
-        let is_bare = matches!(item, Item::Pad(_, p) if p.kind == PadKind::Mechanical);
+        let is_mechanical = matches!(item, Item::Pad(_, p) if p.kind == PadKind::Mechanical);
         for (layers, solid) in r.copper(item) {
+            // Copper around such a hole counts as any other, without it only the hole is there.
+            let is_bare = is_mechanical && !r.outlines.has_copper(item, r.layers[layers.trailing_zeros() as usize]);
             let at = solid.bounds.min + Pt { x: solid.bounds.size().0 as Nm / 2, y: solid.bounds.size().1 as Nm / 2 };
             let kind = if is_bare { Kind::HoleClearance } else { Kind::Clearance };
-            let net = if is_bare { 0 } else { net };
+            let net = if is_mechanical { 0 } else { net };
             // Only custom rules tell layers apart.
             let on = (0..r.layers.len()).filter(|l| layers >> l & 1 == 1).take(if by_layer { 32 } else { 1 });
             let mut by_gaps: Vec<(u32, u32)> = Vec::new();
@@ -1683,7 +1685,7 @@ fn obstacles(r: &mut Reader<'_>, every: u32, nets: &[Net], through: f64) -> (Vec
         if let Some((line, width)) = hole(item) {
             let (a, b, radius) = (line.a.vec(), line.b.vec(), width as f64 / 2.0);
             let solid = Arc::new(Solid::new(vec![Part::Bar { a, b, radius }]));
-            let net = if is_bare { 0 } else { net };
+            let net = if is_mechanical { 0 } else { net };
             // Some rules want more room on the layers inside, for example.
             let is_ruled = [Kind::HoleClearance, Kind::PhysicalHoleClearance].iter().any(|&k| r.checker.rules.has_custom(k));
             let mut by_gaps: BTreeMap<u32, u32> = BTreeMap::new();
