@@ -21,18 +21,19 @@ pub struct Cut {
 }
 
 pub fn cut(file: &File, context: Option<u64>, faces: &[u64], fineness: Fineness) -> Cut {
-    // The kernel can work without an end on a cylinder that is wider than the moon.
-    let is_huge = |faces: &[u64]| {
+    // The kernel can work without an end on a cylinder that is wider than the moon, and has no
+    // limit for lists in lists.
+    let is_wild = |faces: &[u64]| {
         let below = file.below(faces.iter().copied());
-        below.iter().any(|id| file.text(*id).is_some_and(super::file::is_huge))
+        below.iter().any(|id| file.text(*id).is_some_and(super::file::is_wild))
     };
-    if is_huge(faces) {
+    if is_wild(faces) {
         let mut out = Cut::default();
-        let (huge, fine): (Vec<u64>, Vec<u64>) = faces.iter().partition(|f| is_huge(&[**f]));
+        let (wild, fine): (Vec<u64>, Vec<u64>) = faces.iter().partition(|f| is_wild(&[**f]));
         if !fine.is_empty() {
             out = cut(file, context, &fine, fineness);
         }
-        huge.iter().for_each(|f| out.add_plain(file, context, *f, &fineness));
+        wild.iter().for_each(|f| out.add_plain(file, context, *f, &fineness));
         return out;
     }
     let text = alone(file, context, faces);

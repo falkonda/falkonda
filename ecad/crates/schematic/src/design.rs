@@ -126,6 +126,10 @@ pub fn is_old(path: &Path) -> bool {
     path.extension().is_some_and(|e| e.eq_ignore_ascii_case("sch"))
 }
 
+/// More sheets than the largest designs have, and deeper in each other.
+const MOST_SHEETS: usize = 5000;
+const DEEPEST: usize = 100;
+
 const NO_UUID: &str = "00000000-0000-0000-0000-000000000000";
 
 impl Design {
@@ -359,6 +363,14 @@ impl Design {
         let mut order: Vec<usize> = (0..symbols.len()).collect();
         order.sort_by_key(|&i| (symbols[i].at.x, symbols[i].at.y, &symbols[i].uuid));
         for i in order {
+            // Ten pages that each hold the next one ten times would be more than any memory holds.
+            if self.sheets.len() >= MOST_SHEETS || self.sheets[index].depth >= DEEPEST {
+                let more = "there are more sheets in this design than can be shown".to_owned();
+                if !self.warnings.contains(&more) {
+                    self.warnings.push(more);
+                }
+                break;
+            }
             let symbol = &self.pages[page].1.sheets[i];
             let (file, uuid, name) = (symbol.file.clone(), symbol.uuid.clone(), symbol.name.clone());
             // Windows paths appear in shared projects.

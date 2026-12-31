@@ -228,12 +228,19 @@ fn entity(text: &str) -> Entity<'_> {
 /// So many lists may lie in each other. Real files have three.
 const DEEPEST: usize = 50;
 
-/// Whether a record holds a number that no part needs.
-pub fn is_huge(text: &str) -> bool {
+/// Whether a record holds a number that no part needs, or too many lists in lists.
+pub fn is_wild(text: &str) -> bool {
     let b = text.as_bytes();
-    let mut at = 0;
+    let (mut at, mut depth) = (0, 0usize);
     while at < b.len() {
         match b[at] {
+            b'(' => {
+                (at, depth) = (at + 1, depth + 1);
+                if depth > DEEPEST {
+                    return true;
+                }
+            }
+            b')' => (at, depth) = (at + 1, depth.saturating_sub(1)),
             b'\'' => at = skip_quotes(b, at),
             b'#' | b'_' | b'A'..=b'Z' | b'a'..=b'z' => {
                 at += 1;

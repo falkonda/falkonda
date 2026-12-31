@@ -3,14 +3,18 @@ use crate::segment::{length, resized};
 use crate::shapes::halved;
 use crate::{PolySet, Polygon, Ring, Segment, edges, ring_contains};
 use ecad_geom::{Pt, pt};
+use std::cell::Cell;
 
 impl PolySet {
     /// Splits outlines whose sides run along each other with nothing between them, so that a
     /// strip without any width does not hold two shapes together.
     pub(crate) fn split_waists(&mut self) {
         let mut i = 0;
+        // Each step is short. Outlines that lie on each other a thousand times would never end.
+        let corners: usize = self.polygons.iter().map(|p| p.outline.len()).sum();
+        let left = Cell::new(20_000_000 + 100 * corners);
         while i < self.polygons.len() {
-            while let Some((a, b)) = self.waist(i) {
+            while let Some((a, b)) = self.waist(i, corners, &left) {
                 let ring = &self.polygons[i].outline;
                 let (first, second) = (walk(ring, a + 1, b), walk(ring, b + 1, a));
                 self.polygons[i].outline = first;
@@ -21,19 +25,28 @@ impl PolySet {
     }
 
     /// The first two sides of polygon `i` with such a strip.
-    fn waist(&self, i: usize) -> Option<(usize, usize)> {
+    fn waist(&self, i: usize, all: usize, left: &Cell<usize>) -> Option<(usize, usize)> {
         let sides: Vec<Segment> = edges(&self.polygons[i].outline).collect();
         let n = sides.len();
+        let spend = |steps: usize| left.set(left.get().saturating_sub(steps));
+        spend(n);
+        if left.get() == 0 {
+            return None;
+        }
         let index = Index::new(&sides);
         sides.iter().enumerate().find_map(|(i, side)| {
             index.find(side, |j| {
-                if j == i || j == (i + 1) % n || j == (i + n - 1) % n {
+                spend(1);
+                if left.get() == 0 || j == i || j == (i + 1) % n || j == (i + n - 1) % n {
                     return None;
                 }
                 let other = sides[j];
                 let same = other == *side || (other.a == side.b && other.b == side.a);
-                (!same && side.nearly_in_line(&other, 10) && self.empty_around(side, &other))
-                    .then_some((i, j))
+                if same || !side.nearly_in_line(&other, 10) {
+                    return None;
+                }
+                spend(all);
+                self.empty_around(side, &other).then_some((i, j))
             })
         })
     }

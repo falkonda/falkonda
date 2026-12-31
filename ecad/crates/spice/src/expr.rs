@@ -136,8 +136,9 @@ impl<'a> Parser<'a> {
     }
 
     fn unexpected(&self, wanted: &str) -> String {
-        match self.rest().split_whitespace().next() {
-            Some(found) => format!("expected {wanted}, found `{}`", short(found)),
+        // Only as much of the text as is shown, which can be one word of a megabyte.
+        match short(self.rest().trim_start()).split_whitespace().next() {
+            Some(found) => format!("expected {wanted}, found `{found}`"),
             None => format!("expected {wanted} at the end of the expression"),
         }
     }
