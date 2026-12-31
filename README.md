@@ -48,7 +48,7 @@
 
 <p align="center"><i>The board runs its real program before it is built. The sliders are the weather.</i></p>
 
-Everything it can do, with measured numbers: [falkonda-ecad](https://github.com/falkonda/falkonda-ecad).
+[Everything it can do, with measured numbers](ecad/README.md).
 
 ## 3D parts
 
@@ -134,7 +134,7 @@ small program that opens Fusion 360 and SolidWorks.
 
 ## Where to change what
 
-This repository joins programs that have homes of their own. [CLAUDE.md](CLAUDE.md) says what lies where, and
+The source of everything is here: circuit boards in `ecad/`, 3D parts in `cad/`, and what joins them in `crates/`. [CLAUDE.md](CLAUDE.md) says what lies where, and
 [CONTRIBUTING.md](CONTRIBUTING.md) how to help.
 
 ## Licence

@@ -36,6 +36,9 @@ kernel that are not public yet, so without it `cargo build` stops with "patch
 location … does not contain packages matching `occt-…`". The script fetches the public kernel from GitHub and adds the changes kept in
 `kernel/patches`. See [kernel/README.md](kernel/README.md).
 
+It also puts `../ecad` beside this folder: the circuit boards of Falkonda, which this program reads. They are worked on in the public
+[falkonda/falkonda](https://github.com/falkonda/falkonda), folder `ecad/`, and there this program lies beside them as `cad/`.
+
 To keep build output on another disk, write `target-dir` under `[build]` in
 `.cargo/config.toml`; git ignores that file.
 

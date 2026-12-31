@@ -1,0 +1,19 @@
+[package]
+name = "ecad-schematic"
+description = "Schematic data model, sheet hierarchy and nets, read from KiCad schematics"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+dunce.workspace = true
+ecad-edit.workspace = true
+ecad-sexpr.workspace = true
+ecad-geom.workspace = true
+ecad-legacy.workspace = true
+ecad-project.workspace = true
+rayon.workspace = true
+
+[lints]
+workspace = true

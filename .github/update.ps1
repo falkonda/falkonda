@@ -34,8 +34,7 @@ $said = (& $ecad upgrade --look | Out-String)
 echo $said
 if ($said -notmatch "Falkonda (\S+) is out, this is (\S+)\.") { throw "it does not find the new version" }
 $new = $Matches[1]; $old = $Matches[2]
-curl.exe -sSfLO https://raw.githubusercontent.com/falkonda/falkonda-ecad/main/examples/blinker.kern
-& $ecad new blinker/blinker; & $ecad script blinker/blinker.kicad_sch blinker.kern | Out-Null; & $ecad make blinker/blinker.kicad_sch | Out-Null
+& $ecad new blinker/blinker; & $ecad script blinker/blinker.kicad_sch ecad/examples/blinker.kern | Out-Null; & $ecad make blinker/blinker.kicad_sch | Out-Null
 $board = (Get-Item blinker\blinker.kicad_pcb).FullName
 $before = Made
 

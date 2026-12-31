@@ -1,12 +1,12 @@
 //! Work on the repository itself. `cargo xtask` lists it.
 mod notices;
 
+use std::io::Write as _;
 use std::path::{Path, PathBuf};
-use std::process::{Command, ExitCode};
+use std::process::{Command, ExitCode, Stdio};
 
 const HELP: &str = "\
 cargo xtask cad [COMMIT]   takes the CAD app as it is on its main, or at a commit, into cad/
-cargo xtask ecad           takes the newest crates of the board app
 cargo xtask check          is cad/ still the exact copy it says it is, and does NOTICES.txt name everybody?
 cargo xtask notices        writes NOTICES.txt again, after a change of packages
 cargo xtask package [READER]
@@ -21,10 +21,10 @@ cargo xtask windows [READER]
 const CAD: &str = "https://github.com/falkonda/falkonda-cad";
 /// What of it stays there: the clickable model it was designed after, parts that no program uses yet, and its own checks.
 const LEFT_OUT: [&str; 3] = ["concept", "parked", ".github"];
-/// Which commit of it lies in `cad/`, and the tree that belongs to it, without what was left out.
+/// Which commit of it lies in `cad/`, and the tree that belongs to it, without what was left out and without [`LOCK`].
 const NOTE: &str = "cad.commit";
-/// The crate of the board app that stands for all of them: they share one commit.
-const ECAD: &str = "ecad-app";
+/// This one file is ours: it names the packages of `ecad/` too, which the CAD app takes from the folder beside it.
+const LOCK: &str = "Cargo.lock";
 /// What the download runs on: any Linux with this version of its system library, from 2018, or a newer one.
 const TARGET: &str = "x86_64-unknown-linux-gnu";
 const GLIBC: &str = "2.28";
@@ -34,7 +34,6 @@ fn main() -> ExitCode {
     let done = match &args.iter().map(String::as_str).collect::<Vec<_>>()[..] {
         ["cad"] => cad("main"),
         ["cad", commit] => cad(commit),
-        ["ecad"] => run("cargo", &["update", "-p", ECAD]).map(|_| ()),
         ["check"] => check().and_then(|()| notices::run(&root(), true)),
         ["notices"] => notices::run(&root(), false),
         ["windows"] => windows(None),
@@ -83,15 +82,27 @@ fn cad(what: &str) -> Result<(), String> {
     let list = there.join("files");
     std::fs::write(&list, kept.iter().map(|f| format!("cad/{f}\0")).collect::<String>()).map_err(io)?;
     git(&["--literal-pathspecs", "add", "-f", "--pathspec-file-nul", &format!("--pathspec-from-file={}", std::path::absolute(&list).map_err(io)?.display())])?;
-    let tree = git(&["write-tree", "--prefix=cad/"])?;
+    let tree = copied(&git(&["write-tree", "--prefix=cad/"])?)?;
     std::fs::remove_dir_all(&there).map_err(io)?;
     std::fs::write(root().join(NOTE), format!("{commit} {tree}\n")).map_err(|e| format!("{NOTE}: {e}"))?;
     git(&["add", NOTE])?;
-    println!("cad/ is {commit} now. Next: cad/kernel/setup.sh, the tests, and a commit.");
+    println!("cad/ is {commit} now. Next: cad/kernel/setup.sh, then `cargo tree --manifest-path cad/Cargo.toml`, which brings its Cargo.lock in step with ecad/, the tests, and a commit.");
     Ok(())
 }
 
-/// Makes a tree of git from lines as `git ls-tree` gives them.
+/// A tree of `cad/` without the one file that is ours.
+fn copied(tree: &str) -> Result<String, String> {
+    let lines = git(&["ls-tree", tree])?;
+    let kept: String = lines.lines().filter(|l| l.rsplit('\t').next() != Some(LOCK)).map(|l| format!("{l}\n")).collect();
+    let io = |e: std::io::Error| format!("git mktree: {e}");
+    let mut make = Command::new("git").arg("mktree").current_dir(root()).stdin(Stdio::piped()).stdout(Stdio::piped()).spawn().map_err(io)?;
+    // dropped at once, or git waits for more
+    make.stdin.take().ok_or("git mktree takes nothing")?.write_all(kept.as_bytes()).map_err(io)?;
+    let done = make.wait_with_output().map_err(io)?;
+    if !done.status.success() { return Err(format!("git mktree: {}", done.status)); }
+    Ok(String::from_utf8_lossy(&done.stdout).trim().to_string())
+}
+
 /// The program with what belongs beside it: the one that opens Fusion 360 and SolidWorks, and all licences.
 fn package(reader: Option<&Path>) -> Result<(), String> {
     notices::run(&root(), true)?;
@@ -176,12 +187,12 @@ fn windows(reader: Option<&Path>) -> Result<(), String> {
 fn check() -> Result<(), String> {
     let note = git(&["show", &format!("HEAD:{NOTE}")])?;
     let (commit, tree) = note.split_once(' ').ok_or(format!("{NOTE} wants a commit and its tree"))?;
-    let is = git(&["rev-parse", "HEAD:cad"])?;
+    let is = copied("HEAD:cad")?;
     if is != tree { return Err(format!("cad/ is no exact copy of falkonda-cad {commit} any more. Make the change there and take it with `cargo xtask cad`.")); }
     // `[patch]` counts only in the root of a build. What is missing there comes from the net, without our repairs.
     let lock = std::fs::read_to_string(root().join("Cargo.lock")).map_err(|e| e.to_string())?;
     let bare: Vec<&str> = lock.split("[[package]]").filter(|p| p.contains("/OCCT-Rust?")).filter_map(|p| p.split('"').nth(1)).collect();
     if !bare.is_empty() { return Err(format!("The kernel comes without our repairs in {}. Copy the lines of [patch] from cad/Cargo.toml to Cargo.toml.", bare.join(", "))); }
-    println!("cad/ is an exact copy of falkonda-cad {commit}, without {}", LEFT_OUT.join(", "));
+    println!("cad/ is an exact copy of falkonda-cad {commit}, without {}, and with a Cargo.lock of its own", LEFT_OUT.join(", "));
     Ok(())
 }
