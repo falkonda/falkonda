@@ -230,7 +230,7 @@ impl App {
         self.camera.turn_to(turns);
         match view {
             Some((pose, ..)) => self.camera.set(pose),
-            None => self.camera.jump(doc.to_see(), self.insets()),
+            None => self.camera.jump(doc.first_view(), self.insets()),
         }
         self.last_click = None;
         self.after_change();

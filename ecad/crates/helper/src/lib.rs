@@ -14,6 +14,8 @@ pub mod feed;
 pub mod memory;
 pub mod pair;
 mod place;
+pub mod ports;
+pub mod plugs;
 pub mod rail;
 pub mod room;
 pub mod rules;

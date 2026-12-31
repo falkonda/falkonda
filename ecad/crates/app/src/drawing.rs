@@ -168,6 +168,11 @@ struct NewWire {
 
 impl Attempt for NewWire {
     fn apply(&self, e: &mut Edit) -> Result<Vec<NodeId>, EditError> {
+        // What a wire goes to is used from now on.
+        let ends = [self.points.first(), self.points.last()];
+        let marks = e.page().no_connects.iter().filter(|m| !self.is_bus && ends.contains(&Some(&m.at)));
+        let marks: Vec<NodeId> = marks.map(|m| m.node).collect();
+        e.delete(&marks)?;
         let mut new = e.add_wire(&self.points, self.is_bus)?;
         for [from, to] in &self.entries {
             let xy = |p: Pt| format!("{} {}", format_mm(p.x), format_mm(p.y));
@@ -190,8 +195,14 @@ impl Attempt for NewWire {
 
 /// Joining is what wires and labels are for. Only two nets with names of their own are worth a
 /// word.
-pub(crate) fn only_named(mut r: Rewired) -> Rewired {
-    let named = |n: &&String| !n.starts_with("Net-(") && !n.starts_with("unconnected-(");
+pub(crate) fn only_named(r: Rewired) -> Rewired {
+    // The pin of a box gives its net a path as a name, which nobody chose for this wire.
+    let is_of_box = |n: &str| n.rfind('/').is_some_and(|i| i > 0);
+    worth_a_word(r, |n| !is_of_box(n))
+}
+
+fn worth_a_word(mut r: Rewired, counts: impl Fn(&str) -> bool) -> Rewired {
+    let named = |n: &&String| !n.starts_with("Net-(") && !n.starts_with("unconnected-(") && counts(n);
     r.joined.retain(|names| names.iter().filter(named).count() > 1);
     r
 }
@@ -224,7 +235,8 @@ impl Attempt for NewItem {
     }
 
     fn judge(&self, r: Rewired) -> Rewired {
-        only_named(r)
+        // A name put on a net that has one is worth a word in any case.
+        worth_a_word(r, |_| true)
     }
 }
 
@@ -614,16 +626,21 @@ impl App {
         let near = |v: i32| crate::change::nearest(v as f64, PAGE_GRID);
         let free = Spot::free(if self.ui.input.mods.alt { at } else { pt(near(at.x), near(at.y)) });
         let reach = PULL * self.ui.scale as f64 / self.camera.scale();
+        let pages = self.doc.as_ref().and_then(|d| d.pages.as_ref());
+        // A ring of the course is meant even by a click on its rim.
+        let ring = self.guide.rings().filter(|r| r.distance(at) <= 2.0 * reach).min_by(|a, b| a.distance(at).total_cmp(&b.distance(at)));
+        if let (Some(ring), Some(pages)) = (ring, pages) {
+            return spots::find(pages, ring, 1.0).unwrap_or(Spot::free(ring));
+        }
         // Only a power symbol has its pin where it is held.
         let part = self.drawing.as_ref().and_then(|d| d.part.as_ref());
         if part.is_some_and(|p| !p.is_power()) {
             return Spot::free(pt(near(at.x), near(at.y)));
         }
-        let Some(pages) = self.doc.as_ref().and_then(|d| d.pages.as_ref()) else { return free };
         if !self.prefs.catch.to_things {
             return free;
         }
-        spots::find(pages, at, reach).unwrap_or(free)
+        pages.and_then(|pages| spots::find(pages, at, reach)).unwrap_or(free)
     }
 
     /// The pin under the pointer that a wire could be pulled from.
@@ -822,6 +839,7 @@ impl App {
         self.drop_begun();
         if let Some(wire) = wire {
             self.commit(label, &wire, |_| Some(Vec::new()));
+            self.has_wired(&[wire.points[0], wire.points[wire.points.len() - 1]]);
         }
     }
 

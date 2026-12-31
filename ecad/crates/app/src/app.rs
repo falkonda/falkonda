@@ -1487,6 +1487,10 @@ impl App {
             return false;
         }
         let has_parts = self.halves().filter_map(|d| d.pages.as_ref()).any(|p| !p.design.parts.is_empty());
+        // Placing takes the parts from the schematic by itself.
+        if has_parts && command == Arrange {
+            return false;
+        }
         let words = match has_parts {
             true => say!("The board is still empty. {} makes it from the schematic", self.keys_for(Whole)),
             false => say!("The board is still empty. Begin with a part in the schematic"),
