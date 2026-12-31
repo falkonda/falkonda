@@ -5,10 +5,11 @@ use crate::apart::Apart;
 use crate::Options;
 use crate::alike::Alike;
 use crate::cover::cover;
+use crate::distance::{Distance, Known};
 use crate::edge::{EdgeWish, Facing, facing, notch};
 use crate::heat::{Warming, warmings};
 use crate::held;
-use crate::through::{Through, has_field, quiet, throughs};
+use crate::through::{Through, far, has_field, quiet, throughs};
 use crate::shield::{Cover, covers};
 use crate::frame::{Outline, frame, holes_to_corners, heaped};
 use crate::labels::names_of;
@@ -161,6 +162,8 @@ pub struct Problem {
     /// Parts that warm others, and for each part the places in that list.
     pub warmings: Vec<Warming>,
     pub warmings_of: Vec<Vec<u32>>,
+    /// What has to stand away from what, see [`crate::distance`].
+    pub distances: Vec<Distance>,
     /// What goes under metal shields.
     pub covers: Vec<Cover>,
     pub covers_of: Vec<Vec<u32>>,
@@ -877,6 +880,7 @@ impl Problem {
             via_size,
             pulls_of: vec![Vec::new(); parts.len()],
             warmings: Vec::new(),
+            distances: Vec::new(),
             warmings_of: vec![Vec::new(); parts.len()],
             covers_of: covers_of(&covers, parts.len()),
             covers,
@@ -903,14 +907,18 @@ impl Problem {
             margin: (options.warmth <= 1.0).then_some(if options.tight { 0 } else { crate::frame::MARGIN }),
         };
         problem.add_pulls();
-        for t in quiet(&problem.parts, &problem.pulls) {
-            t.parts.iter().for_each(|&p| problem.throughs_of[p as usize].push(problem.throughs.len() as u32));
-            problem.throughs.push(t);
-        }
+        let mut throughs = quiet(&problem.parts, &problem.pulls);
         // One part alone goes where it was asked to.
         if options.only.as_ref().is_none_or(|o| o.len() > 1) {
             let bonds: HashSet<[u32; 2]> = problem.pulls.iter().map(|p| p.parts).collect();
-            problem.warmings = warmings(board, &problem.roles, &intent, &problem.parts, &bonds, options.warmth);
+            let known = Known::of(board, &problem.roles, &intent);
+            problem.warmings = warmings(board, &problem.roles, &known.watts, &problem.parts, &bonds, options.warmth);
+            problem.distances = crate::distance::all(board, &problem.roles, &problem.parts, &problem.pulls, &known);
+            throughs.extend(far(&problem.distances, &problem.parts));
+        }
+        for t in throughs {
+            t.parts.iter().for_each(|&p| problem.throughs_of[p as usize].push(problem.throughs.len() as u32));
+            problem.throughs.push(t);
         }
         for (i, w) in problem.warmings.iter().enumerate() {
             w.parts.iter().for_each(|&p| problem.warmings_of[p as usize].push(i as u32));
