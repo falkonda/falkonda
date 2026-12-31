@@ -8,13 +8,17 @@ use crate::curve::Curve;
 use crate::file::{Corner, File, Model, Slope, Three, Wave};
 
 /// Edges are cut into so many steps.
-const STEPS: usize = 1000;
+const STEPS: usize = 4000;
 /// How far voltages are looked for beyond all that the chip is fed with.
 const BEYOND: f64 = 3.0;
 /// How strongly a half stays what it was where the loads say nothing about it, as part of the largest current.
-const CALM: f64 = 2e-3;
-/// A half can't be on more than this, or less than nothing by more. Tables that ask for it have a fault.
-const MOST: f64 = 1.5;
+const CALM: f64 = 1e-2;
+/// A half that is on by more than this, or by less than nothing, is a kick through the silicon, up to some point.
+const MOST: f64 = 4.0;
+/// What a steep line takes to begin and to end, as a part of its time.
+const ROUND: f64 = 0.1;
+/// In how many steps the volts come back to the table when they have left it.
+const MENDS: f64 = 3.0;
 /// An edge begins when a half has changed by so much.
 const BEGUN: f64 = 0.005;
 /// Up to here tables of currents and of edges count as saying the same.
@@ -77,6 +81,8 @@ impl Pull {
 #[derive(Clone, PartialEq, Debug, Default)]
 struct Edge {
     every: f64,
+    /// Seconds that are left out at its start.
+    skips: f64,
     on: Vec<[f64; 2]>,
 }
 
@@ -94,11 +100,18 @@ impl Edge {
 
     fn at(&self, seconds: f64) -> [f64; 2] {
         let last = self.on.len() - 1;
-        let place = (seconds / self.every).clamp(0.0, last as f64);
+        let place = ((seconds + self.skips) / self.every).clamp(0.0, last as f64);
         let i = (place as usize).min(last.saturating_sub(1));
         let (a, b) = (self.on[i], self.on[(i + 1).min(last)]);
         std::array::from_fn(|k| a[k] + (b[k] - a[k]) * (place - i as f64))
     }
+}
+
+/// What a pin was measured with.
+struct Load {
+    ohms: f64,
+    to: f64,
+    farads: f64,
 }
 
 #[derive(Clone, PartialEq, Debug)]
@@ -214,11 +227,9 @@ impl Buffer {
             at.saturating_sub(1) as f64 * e.every
         };
         b.waits = begins(&rise).min(begins(&fall));
+        // Each value counts from its step to the next one, so in the middle between them.
         for e in [&mut rise, &mut fall] {
-            let old = e.clone();
-            let end = old.every * (old.on.len() - 1) as f64;
-            e.every = (end - b.waits).max(old.every) / STEPS as f64;
-            e.on = (0..=STEPS).map(|i| old.at(b.waits + i as f64 * e.every)).collect();
+            e.skips = b.waits - e.every / 2.0;
         }
         b.edges = Some([rise, fall]);
         Ok(b)
@@ -302,7 +313,7 @@ impl Buffer {
 
     /// How long its longer edge takes from the first to the last change.
     pub fn lasts(&self) -> f64 {
-        let all = self.edges.iter().flatten().map(|e| e.every * (e.on.len() - 1) as f64);
+        let all = self.edges.iter().flatten().map(|e| e.every * (e.on.len() - 1) as f64 - e.skips);
         all.fold(0.0, f64::max)
     }
 
@@ -398,9 +409,14 @@ impl Buffer {
                 }
             }
         }
+        let is_same = |a: &(f64, f64, f64, Curve), b: &(f64, f64, f64, Curve)| {
+            (a.0 - b.0).abs() < 0.05 * b.0 && (a.1 - b.1).abs() < 0.05 * self.supply.abs().max(0.1)
+        };
         let used: Vec<&(f64, f64, f64, Curve)> = match loads.len() {
             0 => return None,
             1 => vec![&loads[0]],
+            // Some makers give one table twice. It says no more than one.
+            _ if is_same(&loads[best.0], &loads[best.1]) => vec![&loads[best.0]],
             _ => vec![&loads[best.0], &loads[best.1]],
         };
         let end = used.iter().filter_map(|w| w.3.last()).map(|p| p[0]).fold(0.0, f64::max);
@@ -410,14 +426,11 @@ impl Buffer {
         let every = end / STEPS as f64;
         let seen = |i: usize| -> Vec<(f64, f64)> {
             let t = i as f64 * every;
-            let one = |(ohms, to, farads, curve): &&(f64, f64, f64, Curve)| {
-                let volts = curve.held(t);
-                let speed = (curve.held(t + every / 2.0) - curve.held(t - every / 2.0)) / every;
-                (volts, (volts - to) / ohms + (farads + self.farads) * speed)
-            };
-            used.iter().map(one).collect()
+            let half = every / 2.0;
+            used.iter().map(|w| (w.3.held(t), (w.3.held(t + half) - w.3.held(t - half)) / every)).collect()
         };
-        Some(self.halves(every, seen, rises))
+        let loads: Vec<Load> = used.iter().map(|w| Load { ohms: w.0, to: w.1, farads: w.2 }).collect();
+        Some(self.halves(every, &loads, seen, rises))
     }
 
     /// From nothing but how steep it is.
@@ -437,34 +450,44 @@ impl Buffer {
         if !(time > 0.0 && time.is_finite()) {
             return None;
         }
+        // Round at both ends, as nothing jumps, with the same steepness in the middle.
+        let whole = 1.0 + ROUND;
         let every = 1.25 * time / STEPS as f64;
         let seen = |i: usize| -> Vec<(f64, f64)> {
-            let part = (i as f64 * every / time).min(1.0);
-            // Round at both ends, as nothing jumps, with the same steepness in the middle.
-            let speed = if part < 1.0 { (until - from) / time } else { 0.0 };
-            let volts = from + (until - from) * part;
-            let soft = (part.min(1.0 - part) / 0.05).min(1.0);
-            vec![(volts, (volts - to) / ohms + self.farads * speed * soft)]
+            let part = (i as f64 * every / time).min(whole);
+            let near = part.min(whole - part);
+            let gone = if near < ROUND { near * near / (2.0 * ROUND) } else { near - ROUND / 2.0 };
+            let gone = if part > whole / 2.0 { 1.0 - gone } else { gone };
+            vec![(from + (until - from) * gone, (until - from) / time * (near / ROUND).min(1.0))]
         };
-        Some(self.halves(every, seen, rises))
+        Some(self.halves(every, &[Load { ohms, to, farads: 0.0 }], seen, rises))
     }
 
-    /// How much of both halves is on, if `seen` gives the volts at the pin for some loads, and the amperes that the
-    /// load and the silicon take, at each step.
-    fn halves(&self, every: f64, seen: impl Fn(usize) -> Vec<(f64, f64)>, rises: bool) -> Edge {
+    /// How much of both halves is on, if `seen` gives the volts at the pin and their speed for each load at each step.
+    /// A pin of its own runs along, so that what a half can't do in one step is made up for in the next ones.
+    fn halves(&self, every: f64, loads: &[Load], seen: impl Fn(usize) -> Vec<(f64, f64)>, rises: bool) -> Edge {
         let start = self.rest(!rises);
-        let pull = |p: &Option<Pull>, volts: f64| p.as_ref().map_or(0.0, |p| p.at(volts).0);
+        let pull = |p: &Option<Pull>, volts: f64| p.as_ref().map_or((0.0, 0.0), |p| p.at(volts));
         let mut last = start;
         let mut on = Vec::with_capacity(STEPS + 1);
+        let mut runs: Vec<f64> = seen(0).into_iter().map(|s| s.0).collect();
         for i in 0..=STEPS {
+            let mut rows: Vec<([f64; 2], f64)> = Vec::with_capacity(2);
+            // By load: the amperes that count always and their growth, and how both halves' amperes grow.
+            let mut slopes: Vec<(f64, f64, [f64; 2])> = Vec::with_capacity(2);
+            for ((load, volts), (aim, speed)) in loads.iter().zip(&mut runs).zip(seen(i)) {
+                let holds = self.farads + load.farads;
+                if holds <= 0.0 {
+                    *volts = aim;
+                }
+                let speed = speed + (aim - *volts) / (MENDS * every);
+                let always = self.always.iter().map(|p| p.at(*volts)).fold((0.0, 0.0), |a, p| (a.0 + p.0, a.1 + p.1));
+                let always = (always.0 + (*volts - load.to) / load.ohms, always.1 + 1.0 / load.ohms);
+                let (up, down) = (pull(&self.up, *volts), pull(&self.down, *volts));
+                rows.push(([up.0, down.0], -(always.0 + holds * speed)));
+                slopes.push((always.0, always.1, [up.1, down.1]));
+            }
             // Least squares, held a little by what was before.
-            let rows: Vec<([f64; 2], f64)> = seen(i)
-                .into_iter()
-                .map(|(volts, amps)| {
-                    let always: f64 = self.always.iter().map(|p| p.at(volts).0).sum();
-                    ([pull(&self.up, volts), pull(&self.down, volts)], -(always + amps))
-                })
-                .collect();
             let size = rows.iter().flat_map(|r| r.0).fold(0.0f64, |m, v| m.max(v.abs()));
             let hold = (CALM * size).powi(2).max(1e-18);
             let new = match (&self.up, &self.down) {
@@ -502,8 +525,16 @@ impl Buffer {
             };
             last = new.map(|v| v.clamp(1.0 - MOST, MOST));
             on.push(last);
+            for (k, volts) in runs.iter_mut().enumerate() {
+                let holds = self.farads + loads[k].farads;
+                let amps = slopes[k].0 + last[0] * rows[k].0[0] + last[1] * rows[k].0[1];
+                let slope = (slopes[k].1 + last[0] * slopes[k].2[0] + last[1] * slopes[k].2[1]).max(1e-6);
+                if holds > 0.0 {
+                    *volts -= amps / slope * (1.0 - (-slope * every / holds).exp());
+                }
+            }
         }
-        Edge { every, on }
+        Edge { every, skips: 0.0, on }
     }
 }
 

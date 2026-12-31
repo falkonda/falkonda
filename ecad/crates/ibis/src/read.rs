@@ -126,10 +126,9 @@ impl Reader {
 
     /// Gives whether the file goes on.
     fn take(&mut self, line: &str) -> bool {
-        let line = match line.find(self.comment) {
-            Some(at) => &line[..at],
-            None => line,
-        };
+        // Files that choose another sign for remarks still use the usual one in places.
+        let ends = |(_, c): &(usize, char)| *c == self.comment || (*c == '|' && self.comment != '|');
+        let line = line.char_indices().find(ends).map_or(line, |(at, _)| &line[..at]);
         let line = line.trim();
         if line.is_empty() {
             return true;
