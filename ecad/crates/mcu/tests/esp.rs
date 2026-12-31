@@ -60,7 +60,8 @@ impl Table {
             t.core.set_level(pin, true);
         }
         if t.kind.name == H2.name {
-            [12, 22].map(|pin| t.core.set_level(pin, true));
+            t.core.set_level(12, true);
+            t.core.set_level(22, true);
         }
         t.core.watch((1 << 49) - 1);
         t.run(0.3);
