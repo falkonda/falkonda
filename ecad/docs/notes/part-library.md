@@ -55,7 +55,7 @@
   - `Package_DIP`: 112 more: other counts of leads and widths, ceramic ones with leads at the side (hole 0.95 mm, KiCad 0.8: the leads are up to 0.76 mm from corner to corner) and their sockets, and those bent for the surface (SMDIP 9.53 and 11.48 mm, pads by Vishay and Broadcom). Missing: sockets for the surface, SMDIP of other widths, 5-6, 8-16 and those of single makers.
   - `Jumper` (29, plain geometry) in `jumper.rs`, and `Panelization` (27) in `bite.rs`: the name holds all sizes. `MouseBite-Part` is one side of a slot. Still KiCad's: the two ends of a slot without holes and the two places for a resistor across it.
   - Phoenix Contact in `phoenix.rs` (514): headers MC and MCV 1,5 (3.5, 3.81 and 5.08 mm), MSTB and MSTBV 2,5, GMSTB and GMSTBV 2,5, plain, with nuts for the plug, and with holes for screws: all of KiCad's four libraries. Sizes by the drilling plans of the maker, of which copies lie at Farnell, RS and Rapid. The ends of MSTB with flange and 5 mm follow from the width of MSTBV (30 mm for 4 contacts); the rest is said outright.
-  - `Connector_Samtec_HLE_SMD` in `samtec.rs`, all 290, by the maker's drawing HLE-DV-FOOTPRINT. Missing: `Connector_Samtec_HLE_THT` (no drawing of the holes found).
+  - `Connector_Samtec_HLE_SMD` in `samtec.rs`, all 290, by the maker's drawing HLE-DV-FOOTPRINT. 
   - `Varistor` in `varistor.rs` (95): EPCOS SIOV S05 to S20. KiCad's holes of 0.6, 0.8 and 1.0 mm are too small for wires of up to 0.65, 0.85 and 1.05 mm, ours are 0.8, 1.0 and 1.2 mm. Missing: the discs of other makers (D9 W6.1, D16.5, D21.5 with 7.5 mm), V25S440P, Panasonic VF.
   - `TerminalBlock_Phoenix` in `terminal.rs` (96): screw terminals MKDS 1, 1,5 and 3, PT 1,5 and MPT 0,5. Missing: MPT 0,5 with 3 contacts (the sheet leaves the place of its second plastic pin open), the other series of the library.
 - After that, 1,480 more:
@@ -100,6 +100,9 @@
   - `Potentiometer_THT`: sliders Bourns PTA (5). `Buzzer_Beeper` in `buzzer.rs` (7): TDK PS.
   - `Package_BGA` (88) under the names of makers: `MAKERS` have a ball at each place, `CORNERS` lack some at the corners, `XILINX` go by tables 1-1 of UG475 and UG865. Missing: CPG236 and CPG238, a pitch of 0.35 mm, holes in the middle of the grid.
   - `Package_TO_SOT_THT` in `tab.rs` (11): TO-247 with four leads, TO-264, TO-218 upright. The holes of TO-247-4 are 1.7 mm (Alpha & Omega wants that) and of TO-264 1.8 mm, since its leads are 1.65 mm from corner to corner; KiCad has 1.5 mm for both. Missing: TO-3P, TO-218 that lies, TO-247-5, TO-8.
+- After that, 206 more:
+  - `Connector_Samtec_HLE_THT` (141) and `Connector_Samtec_LTMM` (26) in `samtec.rs`, both complete. The board drawing of HLE with leads (`hle-thru.pdf`) is a picture without text, so its holes are ours: 0.71 mm for the leads, 1.25 mm for pins from below (KiCad 1.4). LTMM is proven by a sum: 1.27 mm between the pads of 3.39 mm makes the 8.05 mm of the sheet.
+  - `Package_CSP` (39) in `bga.rs` (`CHIPS`): pads by NXP's AN3846, 0.22 mm for a pitch of 0.4 mm and 0.28 mm for 0.5 mm. In a staggered grid the body tells which way the longer steps go, and an odd number of places tells whether A1 has a ball. Missing: staggered ones with an even number, those with gaps or off the middle, those named after a die of ST (no body in the name), and LFCSP, which is a QFN.
 - Trap: the text of a maker's drawing often comes without its letters (Vishay). Take tables with letters (MCC, Alpha & Omega) and use the others to confirm them.
 - Trap: the second column of a socket is at the left of pin 1, that of a header at the right.
 - Sizes come from standards and data sheets, each found in two places, never from KiCad's files. KiCad's are only compared with.

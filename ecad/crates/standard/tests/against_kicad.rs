@@ -49,7 +49,8 @@ fn is_via(p: &Pad) -> bool {
 }
 
 /// Of these, what only KiCad has is still KiCad's.
-const PARTLY: [&str; 59] = [
+const PARTLY: [&str; 60] = [
+    "Package_CSP",
     "Buzzer_Beeper",
     "Connector_USB",
     "Battery",
@@ -288,12 +289,15 @@ fn pads_are_where_kicad_has_them() {
                 // KiCad has 0.52 mm at some of Micron, 0.45 at others with the same balls.
                 "Package_TO_SOT_THT" if name.starts_with("TO-264") => 0.201,
                 "Package_BGA" if name.contains("FBGA") => 0.171,
+                // KiCad has 0.2 to 0.26 mm for a pitch of 0.4 mm, NXP wants 0.22.
+                "Package_CSP" => 0.081,
                 "Package_BGA" => 0.111,
                 _ if name.starts_with("PinSocket_2x") && name.contains("P2.54mm_") => 0.81,
                 _ if library.name.starts_with("Connector_Pin") => 0.51,
                 "Fuse" => 0.38,
                 // The copper around the pins is ours: KiCad has it 6 mm long at some.
                 "Converter_DCDC" => 3.51,
+                "Connector_Samtec_HLE_THT" => 0.151,
                 "Relay_THT" => 0.61,
                 "Potentiometer_THT" => 0.31,
                 "Connector_USB" if name.contains("USB_B_") => 0.51,
@@ -330,6 +334,8 @@ fn pads_are_where_kicad_has_them() {
                 "Battery" => 0.051,
                 // The makers of USB-B say 2.3 mm, KiCad 2.33 at one. Ours has the same copper all around.
                 "Connector_USB" => 0.051,
+                // Room for pins that come through the board: Samtec's drawing of it can't be read.
+                "Connector_Samtec_HLE_THT" => 0.151,
                 // Bourns has leads of 0.51 mm.
                 "Potentiometer_THT" if name.contains("3006") => 0.201,
                 "Relay_THT" if name.contains("G5V-2") => 0.301,

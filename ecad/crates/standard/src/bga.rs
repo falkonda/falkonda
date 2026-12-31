@@ -187,7 +187,17 @@ const XILINX: [(&str, f64, usize, f64); 38] = [
 ];
 
 /// Those whose 3D body the program has. The others get one that is estimated.
-const WITH_BODY: [&str; 44] = [
+const WITH_BODY: [&str; 54] = [
+    "DiodesInc_GEA20_WLCSP-20_1.7x2.1mm_Layout4x5_P0.4mm",
+    "NXP_SOT1444-5_WLCSP-49_3.44x3.44mm_Layout7x7_P0.4mm",
+    "NXP_SOT1450-2_WLCSP-100_5.07x5.07mm_Layout10x10_P0.5mm",
+    "NXP_WLCSP-12_1.055x1.405mm_Layout3x4_P0.35mm",
+    "NXP_WLCSP-15_1.54x2.56mm_Layout3x5_P0.5mm",
+    "ST_WLCSP-20_1.94x2.4mm_Layout4x5_P0.4mm",
+    "ST_WLCSP-25_2.33x2.24mm_Layout5x5_P0.4mm",
+    "ST_WLCSP-39_2.76x2.78mm_Layout11x7_P0.4mm_Stagger",
+    "WLCSP-6_1.46x1.1mm_Layout3x2_P0.4mm",
+    "WLCSP-9_1.21x1.22mm_Layout3x3_P0.4mm",
     "BGA-100_11.0x11.0mm_Layout10x10_P1.0mm_Ball0.5mm_Pad0.4mm_NSMD",
     "BGA-1156_35.0x35.0mm_Layout34x34_P1.0mm",
     "BGA-144_13.0x13.0mm_Layout12x12_P1.0mm",
@@ -233,6 +243,55 @@ const WITH_BODY: [&str; 44] = [
     "Texas_MicroStar_Junior_BGA-12_2.0x2.5mm_Layout4x3_P0.5mm",
     "ucBGA-64_4x4mm_Layout8x8_P0.4mm",
 ];
+
+/// Chips as small as the silicon itself, with a ball at each place, or at every other one like the white
+/// fields of a chess board.
+const CHIPS: [&str; 39] = [
+    "Anpec_WLCSP-20_1.76x2.03mm_Layout4x5_P0.4mm",
+    "DiodesInc_GEA20_WLCSP-20_1.7x2.1mm_Layout4x5_P0.4mm",
+    "Efinix_WLCSP-64_3.5353x3.3753mm_Layout8x8_P0.4mm",
+    "Efinix_WLCSP-80_4.4567x3.5569mm_Layout10x8_P0.4mm",
+    "Maxim_WLCSP-35_2.998x2.168mm_Layout7x5_P0.4mm",
+    "NXP_SOT1444-5_WLCSP-49_3.44x3.44mm_Layout7x7_P0.4mm",
+    "NXP_SOT1450-2_WLCSP-100_5.07x5.07mm_Layout10x10_P0.5mm",
+    "NXP_WLCSP-12_1.055x1.405mm_Layout3x4_P0.35mm",
+    "NXP_WLCSP-15_1.54x2.56mm_Layout3x5_P0.5mm",
+    "ST_WLCSP-100_4.437x4.456mm_Layout10x10_P0.4mm",
+    "ST_WLCSP-115_3.73x4.15mm_Layout11x21_P0.35mm_Stagger",
+    "ST_WLCSP-115_4.63x4.15mm_Layout21x11_P0.4mm_Stagger",
+    "ST_WLCSP-132_4.57x4.37mm_Layout12x11_P0.35mm",
+    "ST_WLCSP-150_5.38x5.47mm_Layout13x23_P0.4mm_Stagger",
+    "ST_WLCSP-156_4.96x4.64mm_Layout13x12_P0.35mm",
+    "ST_WLCSP-18_1.86x2.14mm_Layout7x5_P0.4mm_Stagger",
+    "ST_WLCSP-20_1.94x2.4mm_Layout4x5_P0.4mm",
+    "ST_WLCSP-25_2.33x2.24mm_Layout5x5_P0.4mm",
+    "ST_WLCSP-25_2.3x2.48mm_Layout5x5_P0.4mm",
+    "ST_WLCSP-36_2.58x3.07mm_Layout6x6_P0.4mm",
+    "ST_WLCSP-39_2.76x2.78mm_Layout11x7_P0.4mm_Stagger",
+    "ST_WLCSP-49_3.15x3.13mm_Layout7x7_P0.4mm",
+    "ST_WLCSP-64_3.56x3.52mm_Layout8x8_P0.4mm",
+    "ST_WLCSP-81_4.02x4.27mm_Layout9x9_P0.4mm",
+    "ST_WLCSP-81_4.36x4.07mm_Layout9x9_P0.4mm",
+    "ST_WLCSP-99_4.42x3.77mm_Layout11x9_P0.35mm",
+    "WLCSP-16_1.409x1.409mm_Layout4x4_P0.35mm",
+    "WLCSP-16_2.225x2.17mm_Layout4x4_P0.5mm",
+    "WLCSP-20_1.934x2.434mm_Layout4x5_P0.4mm",
+    "WLCSP-20_1.994x1.609mm_Layout5x4_P0.4mm",
+    "WLCSP-20_1.994x1.94mm_Layout4x5_P0.4mm",
+    "WLCSP-36_2.374x2.459mm_Layout6x6_P0.35mm",
+    "WLCSP-36_2.82x2.67mm_Layout6x6_P0.4mm",
+    "WLCSP-4_0.64x0.64mm_Layout2x2_P0.35mm",
+    "WLCSP-4_0.89x0.89mm_Layout2x2_P0.5mm",
+    "WLCSP-56_3.170x3.444mm_Layout7x8_P0.4mm",
+    "WLCSP-6_1.46x1.1mm_Layout3x2_P0.4mm",
+    "WLCSP-8_1.551x2.284mm_Layout2x4_P0.5mm",
+    "WLCSP-9_1.21x1.22mm_Layout3x3_P0.4mm",
+];
+
+/// The library `Package_CSP`.
+pub(crate) fn chips() -> Vec<(String, String)> {
+    CHIPS.iter().map(|name| ((*name).to_owned(), Grid::chip(name).file())).collect()
+}
 
 pub(crate) fn all() -> Vec<(String, String)> {
     let xilinx = XILINX.iter().map(|&(name, body, side, pitch)| {
@@ -323,17 +382,68 @@ impl Grid {
         Grid { name, balls, body, columns, rows: rows.parse().expect("a number"), pitch, ball, pad }
     }
 
+    fn chip(name: &'static str) -> Grid {
+        let start = name.find("WLCSP-").expect("the kind");
+        let mut parts = name[start + 6..].split('_');
+        let mut next = || parts.next().expect("a part");
+        let two = |text: &str| -> [f64; 2] {
+            let (x, y) = text.split_once('x').expect("two numbers");
+            [x, y].map(|v| v.parse().expect("a number"))
+        };
+        let balls = next().parse().expect("the count");
+        let body = two(next().trim_end_matches("mm"));
+        let layout = two(next().trim_start_matches("Layout")).map(|v| v as usize);
+        let pitch: f64 = next()[1..].trim_end_matches("mm").parse().expect("the pitch");
+        // Pads by NXP's AN3846; for 0.35 mm in the same relation.
+        let pad = match (pitch * 100.0).round() as u32 {
+            50 => 0.28,
+            40 => 0.22,
+            35 => 0.2,
+            _ => unreachable!("no pad is known for {name}"),
+        };
+        let columns = (1..=layout[0]).collect();
+        Grid { name, balls, body, columns, rows: layout[1], pitch, ball: 0.0, pad }
+    }
+
+    /// Steps from column to column and from row to row. With each ball in the middle between those of the
+    /// next row, one is half the pitch and the other makes triangles with three equal sides. The body, which
+    /// the grid has to fill, tells which.
+    fn steps(&self) -> Point {
+        if !self.name.ends_with("_Stagger") {
+            return (self.pitch, self.pitch);
+        }
+        let (short, long) = (self.pitch / 2.0, self.pitch * 0.75_f64.sqrt());
+        let spare = |(x, y): Point| {
+            let across = self.body[0] - x * (self.columns.len() - 1) as f64;
+            let down = self.body[1] - y * (self.rows - 1) as f64;
+            (across - down).abs()
+        };
+        let ways = [(short, long), (long, short)];
+        if spare(ways[0]) < spare(ways[1]) { ways[0] } else { ways[1] }
+    }
+
     /// Name and place of each ball, seen from above with A1 at the left and the top.
     fn places(&self) -> Vec<(String, Point)> {
         let (last_row, last) = (self.rows - 1, self.columns.len() - 1);
         let missing = self.rows * self.columns.len() - self.balls;
         let middle = (self.columns[self.columns.len() - 1] + 1) as f64 / 2.0;
+        let (step_x, step_y) = self.steps();
+        let is_staggered = self.name.ends_with("_Stagger");
+        // With an odd number of places, the count tells if A1 is one of those with a ball.
+        let places = self.rows * self.columns.len();
+        assert!(
+            !is_staggered || places % 2 == 1 && self.balls.abs_diff(missing) == 1,
+            "{}",
+            self.name
+        );
+        let odd = usize::from(self.balls < missing);
         let mut out = Vec::new();
         for i in 0..self.rows {
-            let y = (i as f64 - (self.rows - 1) as f64 / 2.0) * self.pitch;
+            let y = (i as f64 - (self.rows - 1) as f64 / 2.0) * step_y;
             for (j, &column) in self.columns.iter().enumerate() {
                 let from_corner = i.min(last_row - i) + j.min(last - j);
                 let is_empty = match missing {
+                    _ if is_staggered => (i + j) % 2 != odd,
                     0 => false,
                     // Flash memories lack the ball in the corner, and others.
                     1 => i + j == 0,
@@ -344,7 +454,7 @@ impl Grid {
                 if is_empty {
                     continue;
                 }
-                let x = (column as f64 - middle) * self.pitch;
+                let x = (column as f64 - middle) * step_x;
                 out.push((format!("{}{column}", row(i)), (x, y)));
             }
         }
@@ -355,9 +465,14 @@ impl Grid {
     fn file(&self) -> String {
         let &Grid { name, balls, body, pitch, ball, pad, .. } = self;
         let [x, y] = body.map(|v| v / 2.0);
+        let is_chip = ball == 0.0;
+        let (size, by, folder) = if is_chip {
+            (String::new(), "NXP AN3846", "Package_CSP")
+        } else {
+            (format!(" of {} mm", mm(ball)), "IPC-7351", "Package_BGA")
+        };
         let about = format!(
-            "Chip with {balls} balls of {} mm below it, pitch {} mm, body {} x {} mm, pads of {} mm by IPC-7351",
-            mm(ball),
+            "Chip with {balls} balls{size} below it, pitch {} mm, body {} x {} mm, pads of {} mm by {by}",
             mm(pitch),
             mm(body[0]),
             mm(body[1]),
@@ -374,7 +489,7 @@ impl Grid {
         page.shape(&[(-x, -y), (x, -y), (x, y), (-x, y)], 0.12, "F.SilkS");
         let places = self.places();
         // A mark beside row A, to be seen when the chip is on the board.
-        let (tip, first) = (-x - 0.06 - ROOM / 2.0, -pitch * (self.rows - 1) as f64 / 2.0);
+        let (tip, first) = (-x - 0.06 - ROOM / 2.0, -self.steps().1 * (self.rows - 1) as f64 / 2.0);
         page.fill(&[(tip, first), (tip - 0.4, first - 0.25), (tip - 0.4, first + 0.25)], "F.SilkS");
         let mut out = String::new();
         for (number, (x, y)) in places {
@@ -389,7 +504,7 @@ impl Grid {
         if WITH_BODY.contains(&name) {
             let _ = write!(
                 out,
-                "(model \"${{KICAD10_3DMODEL_DIR}}/Package_BGA.3dshapes/{name}.step\" \
+                "(model \"${{KICAD10_3DMODEL_DIR}}/{folder}.3dshapes/{name}.step\" \
                  (offset (xyz 0 0 0)) (scale (xyz 1 1 1)) (rotate (xyz 0 0 0)))"
             );
         }

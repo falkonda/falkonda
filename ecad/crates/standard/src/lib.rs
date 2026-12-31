@@ -277,6 +277,16 @@ pub fn libraries() -> Vec<Library> {
             footprints: samtec::sockets(),
         },
         Library {
+            name: "Connector_Samtec_HLE_THT",
+            description: "Low sockets with two rows and leads through the board, Samtec HLE",
+            footprints: samtec::through(),
+        },
+        Library {
+            name: "Connector_Samtec_LTMM",
+            description: "Low headers in a box, Samtec LTMM",
+            footprints: samtec::boxes(),
+        },
+        Library {
             name: "TerminalBlock_Phoenix",
             description: "Terminal blocks with screws, Phoenix Contact",
             footprints: terminal::all(),
@@ -290,6 +300,11 @@ pub fn libraries() -> Vec<Library> {
             name: "Package_BGA",
             description: "Chips with balls of solder below them",
             footprints: bga::all(),
+        },
+        Library {
+            name: "Package_CSP",
+            description: "Chips as small as their silicon, with balls below them",
+            footprints: bga::chips(),
         },
         Library {
             name: "Package_DIP",
