@@ -77,16 +77,27 @@ drawing first: they may want other film than you chose.
 ## As a command
 
 ```sh
-ecad flex board.kicad_pcb                              # what bends, and what is wrong with it
-ecad flex board.kicad_pcb area 20,0 40,20              # two corners, or all of them
+# what bends, and what is wrong with it
+ecad flex board.kicad_pcb
+
+# two corners, or all of them
+ecad flex board.kicad_pcb area 20,0 40,20
 ecad flex board.kicad_pcb bend 30,10 --angle 90 --radius 3 --down
 ecad flex board.kicad_pcb change "Bend 1" --moves
-ecad flex board.kicad_pcb change "Bend 1" --hatched    # or "Flex 1" for all of it; --solid takes it back
-ecad flex board.kicad_pcb tracks                       # straight, beside each other and round; or name bends
-ecad flex board.kicad_pcb whole --thickness 0.12       # film all over
+
+# or "Flex 1" for all of it; --solid takes it back
+ecad flex board.kicad_pcb change "Bend 1" --hatched
+
+# straight, beside each other and round; or name bends
+ecad flex board.kicad_pcb tracks
+
+# film all over
+ecad flex board.kicad_pcb whole --thickness 0.12
 ecad flex board.kicad_pcb stiffener J1
 ecad flex board.kicad_pcb fix
-ecad step board.kicad_pcb board.step --fold 50         # half folded; --flat for flat
+
+# half folded; --flat for flat
+ecad step board.kicad_pcb board.step --fold 50
 ```
 
 KiCad opens these boards. It shows flexible parts, bends and stiffeners as rule areas with their names, and keeps them.

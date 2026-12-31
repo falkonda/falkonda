@@ -84,10 +84,21 @@ You decide:
 ## As a command
 
 ```sh
-ecad shape board.kicad_pcb "circle 30"            # a shape and its size
-ecad shape board.kicad_pcb case.dxf               # from a drawing
-ecad heights my-board.kicad_sch front 5           # nothing taller than 5 mm on the front
-ecad fix my-board.kicad_sch J1 left edge          # where a part has to be
-ecad fix my-board.kicad_sch U1B 25.4 from U1A     # how far apart two rows of pins are
-ecad names board.kicad_pcb --fix                  # adds and moves printed names on a board that you have
+# a shape and its size
+ecad shape board.kicad_pcb "circle 30"
+
+# from a drawing
+ecad shape board.kicad_pcb case.dxf
+
+# nothing taller than 5 mm on the front
+ecad heights my-board.kicad_sch front 5
+
+# where a part has to be
+ecad fix my-board.kicad_sch J1 left edge
+
+# how far apart two rows of pins are
+ecad fix my-board.kicad_sch U1B 25.4 from U1A
+
+# adds and moves printed names on a board that you have
+ecad names board.kicad_pcb --fix
 ```

@@ -92,20 +92,44 @@ contacts and wire to order. `cables.pdf` has the drawing of every cable.
 
 ```sh
 ecad product robot.ecad_product new main/main.kicad_pro eye/eye.kicad_pro
-ecad product robot.ecad_product                       # what is joined, and what is wrong
+
+# what is joined, and what is wrong
+ecad product robot.ecad_product
 ecad product robot.ecad_product join main.J3 eye.J1 --cable 300
-ecad product robot.ecad_product fix                   # cross wires where that helps
-ecad product robot.ecad_product pins main.J3          # what each pin meets, and what to order
-ecad product robot.ecad_product branch main.J3 foot.J1     # the same cable goes to a second board
-ecad product robot.ecad_product bundle main.J3 main.J4     # two cables become one that branches
-ecad product robot.ecad_product way main.J3 A 150          # millimetres from a plug to the branch A
-ecad product robot.ecad_product colour main.J3 2 OG        # orange
-ecad product robot.ecad_product drawing cables.pdf         # for whoever makes them
-ecad product robot.ecad_product begin hat main.J1 main.J2   # a new board that sits on both
-ecad product robot.ecad_product together              # where each board stands, and what is in the way
-ecad product robot.ecad_product gap main.J5 11        # millimetres between two boards that are plugged together
+
+# cross wires where that helps
+ecad product robot.ecad_product fix
+
+# what each pin meets, and what to order
+ecad product robot.ecad_product pins main.J3
+
+# the same cable goes to a second board
+ecad product robot.ecad_product branch main.J3 foot.J1
+
+# two cables become one that branches
+ecad product robot.ecad_product bundle main.J3 main.J4
+
+# millimetres from a plug to the branch A
+ecad product robot.ecad_product way main.J3 A 150
+
+# orange
+ecad product robot.ecad_product colour main.J3 2 OG
+
+# for whoever makes them
+ecad product robot.ecad_product drawing cables.pdf
+
+# a new board that sits on both
+ecad product robot.ecad_product begin hat main.J1 main.J2
+
+# where each board stands, and what is in the way
+ecad product robot.ecad_product together
+
+# millimetres between two boards that are plugged together
+ecad product robot.ecad_product gap main.J5 11
 ecad product robot.ecad_product put eye 40,0,12 --turn 90
-ecad product robot.ecad_product step robot.step       # all of it for the case
+
+# all of it for the case
+ecad product robot.ecad_product step robot.step
 ecad product robot.ecad_product make factory
 ```
 

@@ -65,6 +65,7 @@
 # Look up
 
 - [What works on boards](what-works.md)
+- [Every tool](guide/all-tools.md)
 - [Work with an AI](guide/work-with-an-ai.md)
 - [Commands and scripts](guide/commands.md)
 - [Keys and names for circuit boards](guide/keys.md)

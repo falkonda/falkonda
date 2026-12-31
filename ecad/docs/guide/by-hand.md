@@ -179,15 +179,28 @@ take them only when nothing else fits.
 ## As a command
 
 ```sh
-ecad along my-board.kicad_pcb U1 20,8 40,8 J1            # all tracks between two parts, along these places
-ecad curve my-board.kicad_pcb                            # round corners; --sharp takes them back
+# all tracks between two parts, along these places
+ecad along my-board.kicad_pcb U1 20,8 40,8 J1
+
+# round corners; --sharp takes them back
+ecad curve my-board.kicad_pcb
 ecad curve my-board.kicad_pcb USB_D+ --radius 1.5
-ecad vias my-board.kicad_pcb beside RF_IN --up-to 5GHz   # a wall of vias
+
+# a wall of vias
+ecad vias my-board.kicad_pcb beside RF_IN --up-to 5GHz
 ecad vias my-board.kicad_pcb edge
-ecad keep-out my-board.kicad_pcb 100,60 120,80           # an area without tracks and copper
-ecad fill my-board.kicad_pcb --only GND@B.Cu             # fill one area, one net or one layer
-ecad teardrops my-board.kicad_pcb on                     # the whole board
-ecad teardrops my-board.kicad_pcb on J1 GND              # only this part and this net
+
+# an area without tracks and copper
+ecad keep-out my-board.kicad_pcb 100,60 120,80
+
+# fill one area, one net or one layer
+ecad fill my-board.kicad_pcb --only GND@B.Cu
+
+# the whole board
+ecad teardrops my-board.kicad_pcb on
+
+# only this part and this net
+ecad teardrops my-board.kicad_pcb on J1 GND
 ecad teardrops my-board.kicad_pcb off --only vias
 ecad line-up my-board.kicad_pcb left R1 R2 R3
 ```

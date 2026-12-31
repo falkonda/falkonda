@@ -32,6 +32,7 @@ experience.
 | Order many at once | [Several boards on one sheet](guide/panels.md) |
 | Print it, or give it to a workshop | [Drawings, prints and 3D files](guide/drawings.md) |
 | Make it cheaper to build and test | [Better for the factory](guide/better-for-the-factory.md) |
+| Know what a tool is for | [Every tool](guide/all-tools.md) |
 | Let an AI work while I watch | [Work with an AI](guide/work-with-an-ai.md) |
 | Work without a window | [Commands and scripts](guide/commands.md) |
 | Look up a key | [Keys](guide/keys.md) |

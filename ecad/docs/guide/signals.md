@@ -107,14 +107,31 @@ or USB 3, begin with four.
 ## As a command
 
 ```sh
-ecad returns board.kicad_pcb                  # signals whose way back does harm, and what to do
-ecad returns board.kicad_pcb SPI_SCK          # one signal, more exactly
-ecad advice board.kicad_pcb                   # tips about signals, power and noise
-ecad eye board.kicad_pcb                      # what the receivers of fast signals see
-ecad noise board.kicad_pcb                    # what a test house would hear
-ecad pairs board.kicad_pcb                    # pairs with a line that is behind, and where
-ecad pairs board.kicad_pcb --mend             # put them right there
-ecad pairs board.kicad_pcb USB3 --zigzag      # one pair in a slight zigzag over the glass
-ecad pairs board.kicad_pcb --turn 10          # ask the factory to turn the board
+# signals whose way back does harm, and what to do
+ecad returns board.kicad_pcb
+
+# one signal, more exactly
+ecad returns board.kicad_pcb SPI_SCK
+
+# tips about signals, power and noise
+ecad advice board.kicad_pcb
+
+# what the receivers of fast signals see
+ecad eye board.kicad_pcb
+
+# what a test house would hear
+ecad noise board.kicad_pcb
+
+# pairs with a line that is behind, and where
+ecad pairs board.kicad_pcb
+
+# put them right there
+ecad pairs board.kicad_pcb --mend
+
+# one pair in a slight zigzag over the glass
+ecad pairs board.kicad_pcb USB3 --zigzag
+
+# ask the factory to turn the board
+ecad pairs board.kicad_pcb --turn 10
 ecad pairs board.kicad_pcb --material "Megtron 6 1078" --foil hvlp
 ```

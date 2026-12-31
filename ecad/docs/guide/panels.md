@@ -48,7 +48,7 @@ Say that you bring the panel yourself, and how many designs are in it. In the li
 ## As a command
 
 ```sh
-ecad panel board.kicad_pcb fabrication-panel                       # the best that it finds
+ecad panel board.kicad_pcb fabrication-panel  # the best that it finds
 ecad panel board.kicad_pcb fabrication-panel --across 3 --down 2 --tabs
 ecad panel board.kicad_pcb fabrication-panel --with other.kicad_pcb --count 2
 ```

@@ -153,14 +153,29 @@ U1
 ## As a command
 
 ```sh
-ecad make my-board.kicad_sch                 # from the schematic to the files for the factory
-ecad arrange board.kicad_pcb                 # place the parts
-ecad route board.kicad_pcb                   # lay the tracks that are missing
-ecad layouts my-board.kicad_sch              # several boards to choose from
-ecad judge board.kicad_pcb                   # points for the places of the parts, for any board
-ecad update my-board.kicad_sch board.kicad_pcb # bring over what changed in the schematic
-ecad pins my-board.kicad_pcb                 # better pins, and --write does it
-ecad why my-board.kicad_pcb U1               # why it is there
+# from the schematic to the files for the factory
+ecad make my-board.kicad_sch
+
+# place the parts
+ecad arrange board.kicad_pcb
+
+# lay the tracks that are missing
+ecad route board.kicad_pcb
+
+# several boards to choose from
+ecad layouts my-board.kicad_sch
+
+# points for the places of the parts, for any board
+ecad judge board.kicad_pcb
+
+# bring over what changed in the schematic
+ecad update my-board.kicad_sch board.kicad_pcb
+
+# better pins, and --write does it
+ecad pins my-board.kicad_pcb
+
+# why it is there
+ecad why my-board.kicad_pcb U1
 ```
 
 Swapping, and laying equal circuits out alike:

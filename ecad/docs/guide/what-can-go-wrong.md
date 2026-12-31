@@ -90,11 +90,18 @@ direct current gets a number only if its data sheet has one for that. Tell if it
 ## As a command
 
 ```sh
-ecad first board.kicad_pcb                           # all steps of the first switch-on
-ecad first board.kicad_pcb +5V=5.02 +3V3=0           # what you measured: names the causes
-ecad shocks board.kicad_pcb                          # sparks and coils
+# all steps of the first switch-on
+ecad first board.kicad_pcb
+
+# what you measured: names the causes
+ecad first board.kicad_pcb +5V=5.02 +3V3=0
+
+# sparks and coils
+ecad shocks board.kicad_pcb
 ecad broken board.kicad_pcb --test +3V3,+5V --table faults.csv
-ecad ages board.kicad_pcb --often K1=20/day --on 8   # what wears out first
+
+# what wears out first
+ecad ages board.kicad_pcb --often K1=20/day --on 8
 ```
 
 `ecad shocks`: `--kv 8` takes stronger sparks, `--at J1.2` looks at one pin, `--table spark.csv` saves its curves, `--netlist` prints its circuit for SPICE. `ecad broken`

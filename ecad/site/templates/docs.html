@@ -39,7 +39,6 @@
     </div>
     <blockquote>{{ here.content | split(pat="<blockquote>") | last | safe }}
     {% endif %}
-| safe }}
     <footer class="next" data-pagefind-ignore>
       {% if page and page.lower %}<a href="{{ page.lower.permalink }}"><span>Before</span>{{ page.lower.extra.menu }}</a>{% endif %}
       {% if page and page.higher %}<a class="on" href="{{ page.higher.permalink }}"><span>Next</span>{{ page.higher.extra.menu }}</a>{% endif %}
@@ -48,7 +47,7 @@
     <p class="edit" data-pagefind-ignore><a href="{{ config.extra.repository }}/edit/main/{{ here.extra.source }}">Improve this page</a>. The guide describes the newest state of the source. What your version doesn't have yet comes with the next one.</p>
   </article>
   <aside class="toc">
-    {% if here.toc | length > 1 %}
+    {% if page and here.toc | length > 1 %}
     <nav aria-label="On this page">
       <p>On this page</p>
       {% for h in here.toc %}<a href="#{{ h.id }}">{{ h.title }}</a>{% endfor %}

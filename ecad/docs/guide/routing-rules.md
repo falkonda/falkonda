@@ -60,9 +60,18 @@ and press `Shift W` again.
 ## As a command
 
 ```sh
-ecad rules board.kicad_pcb                                          # show them, and who can make it
-ecad rules board.kicad_pcb track=0.25 gap=0.2                       # for all nets
-ecad rules board.kicad_pcb Motor.track=1.5 Motor.nets="OUT*,+24V"   # a net class
-ecad rules board.kicad_pcb factory=JLCPCB                           # limits of a factory
-ecad route board.kicad_pcb --again --seconds 300                    # lay all tracks again, in at most 5 minutes
+# show them, and who can make it
+ecad rules board.kicad_pcb
+
+# for all nets
+ecad rules board.kicad_pcb track=0.25 gap=0.2
+
+# a net class
+ecad rules board.kicad_pcb Motor.track=1.5 Motor.nets="OUT*,+24V"
+
+# limits of a factory
+ecad rules board.kicad_pcb factory=JLCPCB
+
+# lay all tracks again, in at most 5 minutes
+ecad route board.kicad_pcb --again --seconds 300
 ```

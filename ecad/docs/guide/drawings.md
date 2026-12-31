@@ -92,14 +92,23 @@ People without a program for boards can turn it, come closer and hide parts.
 ## As a command
 
 ```sh
-ecad drawing board.kicad_pcb board.pdf                          # the drawings as they are made
-ecad drawing board.kicad_pcb                                    # what is on each sheet
+# the drawings as they are made
+ecad drawing board.kicad_pcb board.pdf
+
+# what is on each sheet
+ecad drawing board.kicad_pcb
 ecad drawing board.kicad_pcb add size "edge left bottom" H1 --level --tolerance 0.1
 ecad drawing board.kicad_pcb add note "M3 screw" --to H1
 ecad drawing board.kicad_pcb add sheet For the case
 ecad drawing board.kicad_pcb add view side --sheet "For the case"
-ecad measure my-board.kicad_pcb                                 # sizes on the board itself
+
+# sizes on the board itself
+ecad measure my-board.kicad_pcb
 ecad print my-board.kicad_sch out.pdf
-ecad step board.kicad_pcb board.step                            # --no-parts: the bare board, --vias: with holes of vias
-ecad pdf3d board.kicad_pcb board.pdf                            # --no-parts, or --fold 50 for a flexible one, half folded
+
+# --no-parts: the bare board, --vias: with holes of vias
+ecad step board.kicad_pcb board.step
+
+# --no-parts, or --fold 50 for a flexible one, half folded
+ecad pdf3d board.kicad_pcb board.pdf
 ```

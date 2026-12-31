@@ -28,12 +28,12 @@ ecad make my-board.kicad_sch
 That places the parts, lays the tracks, checks everything and writes the files for the factory. To decide more yourself, take the steps one by one:
 
 ```sh
-ecad erc my-board.kicad_sch                  # is the circuit right?
+ecad erc my-board.kicad_sch          # is the circuit right?
 ecad update my-board.kicad_sch my-board.kicad_pcb
-ecad arrange my-board.kicad_pcb              # place the parts
-ecad route my-board.kicad_pcb                # lay the tracks
-ecad drc my-board.kicad_pcb                  # is the board right?
-ecad fab my-board.kicad_pcb factory          # Gerbers, drill files, parts and positions
+ecad arrange my-board.kicad_pcb      # place the parts
+ecad route my-board.kicad_pcb        # lay the tracks
+ecad drc my-board.kicad_pcb          # is the board right?
+ecad fab my-board.kicad_pcb factory  # Gerbers, drill files, parts and positions
 ```
 
 **Watch it work:** `ecad show my-board.kicad_pcb` opens the window, which goes along with each change that a command makes.

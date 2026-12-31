@@ -96,8 +96,15 @@ The parts list, the positions for the factory and the pictures go by the variant
 ## As a command
 
 ```sh
-ecad replace my-board.kicad_sch SDA I2C_SDA            # shows it, and --write does it
-ecad table my-board.kicad_sch parts.csv                # all parts for a spreadsheet
-ecad table my-board.kicad_sch --from parts.csv         # shows what you changed there, and --write takes it over
-ecad line-up my-board.kicad_sch left R1 R2 R3          # align parts
+# shows it, and --write does it
+ecad replace my-board.kicad_sch SDA I2C_SDA
+
+# all parts for a spreadsheet
+ecad table my-board.kicad_sch parts.csv
+
+# shows what you changed there, and --write takes it over
+ecad table my-board.kicad_sch --from parts.csv
+
+# align parts
+ecad line-up my-board.kicad_sch left R1 R2 R3
 ```

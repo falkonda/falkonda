@@ -136,6 +136,7 @@ html:not(.js) .needs-js { display: none; }
 .prose h2 { font-size: 26px; margin-top: 56px; }
 .prose h3 { font-size: 19px; margin-top: 36px; letter-spacing: -.01em; }
 .prose h2 + *, .prose h3 + * { margin-top: 12px; }
+.prose h2 + .film, .prose h2 + ol, .prose .soon + .film { margin-top: 18px; }
 .prose img { border-radius: 10px; width: 100%; }
 .prose ul, .prose ol { padding-left: 24px; }
 .prose li + li { margin-top: 8px; }

@@ -86,11 +86,11 @@ Falkonda compares what the library says. It can't see everything, so it also nam
 ## As a command
 
 ```sh
-ecad parts find BME280                                          # search
-ecad parts get TPS54331DR                                       # from an order number
-ecad parts add FILE.zip                                         # from a part site
+ecad parts find BME280          # search
+ecad parts get TPS54331DR       # from an order number
+ecad parts add FILE.zip         # from a part site
 ecad parts buy board.kicad_sch --boards 5 --fill --list order.csv
 ecad parts buy board.kicad_sch --boards 5 --prices from-the-shop.xlsx
-ecad parts instead AMS1117-3.3                                  # what fits in its place
+ecad parts instead AMS1117-3.3  # what fits in its place
 ecad parts instead board.kicad_sch U1 --take NCP1117-3.3_SOT223
 ```

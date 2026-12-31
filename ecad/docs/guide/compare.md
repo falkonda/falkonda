@@ -81,10 +81,17 @@ as it always does: open the design, and *Compare versions* shows the other side.
 ## As a command
 
 ```sh
-ecad diff board.kicad_pcb                  # since the last commit, or else since the last save
-ecad diff board.kicad_pcb --git v1.0       # since a commit, a tag or a branch
-ecad diff old.kicad_pcb new.kicad_pcb      # between two files
-ecad diff old.kicad_pcb new.kicad_pcb --does   # and what the new one does differently
+# since the last commit, or else since the last save
+ecad diff board.kicad_pcb
+
+# since a commit, a tag or a branch
+ecad diff board.kicad_pcb --git v1.0
+
+# between two files
+ecad diff old.kicad_pcb new.kicad_pcb
+
+# and what the new one does differently
+ecad diff old.kicad_pcb new.kicad_pcb --does
 ecad merge before.kicad_pcb mine.kicad_pcb theirs.kicad_pcb -o both.kicad_pcb
 ```
 

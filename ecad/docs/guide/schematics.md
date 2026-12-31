@@ -122,8 +122,15 @@ Can't find something? `Ctrl K` finds every tool by its name and in your own word
 ## As a command
 
 ```sh
-ecad around my-board.kicad_sch --add   # draw what the chips need
-ecad feed my-board.kicad_sch --add     # draw a connector for the power
-ecad erc my-board.kicad_sch            # electrical check
-ecad mistakes my-board.kicad_sch       # swapped lines, missing pull-ups, levels that are too high, plugs that can be swapped
+# draw what the chips need
+ecad around my-board.kicad_sch --add
+
+# draw a connector for the power
+ecad feed my-board.kicad_sch --add
+
+# electrical check
+ecad erc my-board.kicad_sch
+
+# swapped lines, missing pull-ups, levels that are too high, plugs that can be swapped
+ecad mistakes my-board.kicad_sch
 ```

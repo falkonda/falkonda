@@ -108,10 +108,15 @@ ecad parts team newer board.kicad_pcb --write
 ## As a command
 
 ```sh
-ecad parts read SHEET.pdf                                       # make a part from a data sheet
+# make a part from a data sheet
+ecad parts read SHEET.pdf
 ecad parts edit AP2112K-3.3 --pin 3 --name ON --add-pin --name SENSE --kind input
 ecad parts pads Package_SO:SOIC-8_3.9x4.9mm_P1.27mm --pad all --size 2.2 0.6 --rename SOIC-8-Hand
 ecad parts pads Sensor --new --add-pad --size 1.5 0.6 --at -2.7 -1.9 --copies 3 0 1.27 --room
-ecad parts give XY1234 --maker "Example Semiconductor"          # check it and pack it for everyone
-ecad parts follow                                               # look for new parts of the collection
+
+# check it and pack it for everyone
+ecad parts give XY1234 --maker "Example Semiconductor"
+
+# look for new parts of the collection
+ecad parts follow
 ```

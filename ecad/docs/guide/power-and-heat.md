@@ -90,9 +90,12 @@ and type how much the part really takes. The more you tell, the truer the result
 ## As a command
 
 ```sh
-ecad simulate board.kicad_pcb                                # volts, amps and heat
+# volts, amps and heat
+ecad simulate board.kicad_pcb
 ecad simulate board.kicad_pcb --supply VIN=12 --load +3V3=0.5
-ecad simulate board.kicad_pcb --lost +5V --picture loss.png  # where a supply loses voltage, in colours
+
+# where a supply loses voltage, in colours
+ecad simulate board.kicad_pcb --lost +5V --picture loss.png
 ```
 
 ```text

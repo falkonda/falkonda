@@ -35,6 +35,7 @@ or [your first part](../../cad/docs/guide/first-part.md). You need no experience
 | Order many at once | [Several boards on one sheet](../../ecad/docs/guide/panels.md) |
 | Print it, or give it to a workshop | [Drawings, prints and 3D files](../../ecad/docs/guide/drawings.md) |
 | Make it cheaper to build and test | [Better for the factory](../../ecad/docs/guide/better-for-the-factory.md) |
+| Know what a tool is for | [Every tool](../../ecad/docs/guide/all-tools.md) |
 | Let an AI work while I watch | [Work with an AI](../../ecad/docs/guide/work-with-an-ai.md) |
 | Work without a window | [Commands and scripts](../../ecad/docs/guide/commands.md) |
 

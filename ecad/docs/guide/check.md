@@ -98,17 +98,39 @@ build it.
 ## As a command
 
 ```sh
-ecad drc board.kicad_pcb                 # find mistakes; --json for other programs
-ecad repair board.kicad_pcb --try        # tell what could be repaired
-ecad repair board.kicad_pcb              # do it
-ecad solder board.kicad_pcb              # parts that would stand up in the oven, and why
-ecad solder board.kicad_pcb --fix all    # change what can be changed
-ecad case board.kicad_pcb case.step      # what doesn’t fit, and how warm it gets
-ecad case board.kicad_pcb case.step --keep   # remember the case for this board
-ecad simulate board.kicad_pcb --case     # the whole simulation, in the case
+# find mistakes; --json for other programs
+ecad drc board.kicad_pcb
 
-ecad remarks my-board.kicad_pro                          # what people said, and what is open
-ecad remarks my-board.kicad_pro add "Too close?" --at R5 # also: answer, done, open, remove
-ecad review my-board.kicad_pro                           # the list
-ecad review my-board.kicad_pro ok 1 2                    # also: wrong, skip, clear, add, remove
+# tell what could be repaired
+ecad repair board.kicad_pcb --try
+
+# do it
+ecad repair board.kicad_pcb
+
+# parts that would stand up in the oven, and why
+ecad solder board.kicad_pcb
+
+# change what can be changed
+ecad solder board.kicad_pcb --fix all
+
+# what doesn’t fit, and how warm it gets
+ecad case board.kicad_pcb case.step
+
+# remember the case for this board
+ecad case board.kicad_pcb case.step --keep
+
+# the whole simulation, in the case
+ecad simulate board.kicad_pcb --case
+
+# what people said, and what is open
+ecad remarks my-board.kicad_pro
+
+# also: answer, done, open, remove
+ecad remarks my-board.kicad_pro add "Too close?" --at R5
+
+# the list
+ecad review my-board.kicad_pro
+
+# also: wrong, skip, clear, add, remove
+ecad review my-board.kicad_pro ok 1 2
 ```
