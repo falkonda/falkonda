@@ -19,7 +19,7 @@ pub struct Python {
     sha256: &'static str,
 }
 
-const ALL: [Python; 2] = [
+const ALL: [Python; 5] = [
     Python {
         chip: "ESP32-C6",
         version: "1.29.0",
@@ -28,11 +28,32 @@ const ALL: [Python; 2] = [
         sha256: "3688ba4e2c3949e639f5772e99fdb0efa1258b162a496133f78c108434195c89",
     },
     Python {
+        chip: "ESP32-C3",
+        version: "1.29.0",
+        address: "https://micropython.org/resources/firmware/ESP32_GENERIC_C3-20260824-v1.29.0.bin",
+        size: 1_754_736,
+        sha256: "bf72ed9eb88ad3a8f49d02c3d371f9ea34c90a8a303aeb9e324d8efd4a2a655a",
+    },
+    Python {
         chip: "RP2040",
         version: "1.29.0",
         address: "https://micropython.org/resources/firmware/RPI_PICO-20260824-v1.29.0.uf2",
         size: 680_960,
         sha256: "e1160e602e277d85920adb5fe741435edccba9ba6ecadc85fdab75252eeff4e9",
+    },
+    Python {
+        chip: "nRF52840",
+        version: "1.29.0",
+        address: "https://micropython.org/resources/firmware/PCA10056-20260824-v1.29.0.hex",
+        size: 725_723,
+        sha256: "8067ac11b3a8a6aace7ca66b72a3cac27dff6a1255f0f22e8234908f6f69be2f",
+    },
+    Python {
+        chip: "nRF52832",
+        version: "1.29.0",
+        address: "https://micropython.org/resources/firmware/PCA10040-20260824-v1.29.0.hex",
+        size: 548_263,
+        sha256: "d4338097c0dff153dd6650b1f08df6bef343fa05e4576e87bc6b9bd2b54ab3aa",
     },
 ];
 

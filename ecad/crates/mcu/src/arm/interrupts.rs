@@ -1,5 +1,6 @@
 //! Interrupts and faults of a Cortex-M, by their priority.
 
+use super::big::{LATER as PUTS_LATER, OWES};
 use super::{Arm, Fault, LR, SP};
 
 /// Lower than everything.
@@ -45,7 +46,12 @@ pub(crate) struct Interrupts {
     pub runs: u8,
     /// Something waits that may go first.
     pub is_due: bool,
+    /// Something new waits, and the program wants that to end a sleep even if nobody listens.
+    pub event: bool,
 }
+
+/// Bytes on the stack with the registers for numbers with a point.
+const LARGE: u32 = 104;
 
 /// Those that are always listened to: reset, NMI, the hard fault, the service call and what follows.
 const ALWAYS: u128 = 0b1101_1000_0000_1110;
@@ -72,6 +78,7 @@ impl Interrupts {
             address: 0,
             runs: 0,
             is_due: false,
+            event: false,
         }
     }
 
@@ -141,6 +148,7 @@ impl Interrupts {
     }
 
     pub fn raise(&mut self, which: u8) {
+        self.event |= self.sleep & 16 != 0 && self.pending >> which & 1 == 0;
         self.pending |= 1 << which;
         self.see();
     }
@@ -151,6 +159,7 @@ impl Interrupts {
         let new = lines & !self.lines;
         self.lines = lines;
         if new != 0 {
+            self.event |= self.sleep & 16 != 0;
             self.pending |= new;
             self.see();
         }
@@ -170,8 +179,10 @@ impl Arm {
         let is_thread = self.irq.runs == 0;
         let mut to = self.core.r[SP];
         // A place on the stack that is a multiple of eight, if the program wants that.
-        let odd = self.irq.config >> 9 & 1 != 0 && to & 4 != 0;
-        to = to.wrapping_sub(32) & if odd { !7 } else { !3 };
+        // The registers for numbers with a point belong there too, if they are used.
+        let is_large = self.unit.is_used;
+        let odd = (self.irq.config >> 9 & 1 != 0 || is_large) && to & 4 != 0;
+        to = to.wrapping_sub(if is_large { LARGE } else { 32 }) & if odd { !7 } else { !3 };
         let r = &self.core.r;
         let frame =
             [r[0], r[1], r[2], r[3], r[12], r[LR], self.core.pc, status | u32::from(odd) << 9];
@@ -180,17 +191,29 @@ impl Arm {
         }
         self.core.r[SP] = to;
         let back = match (is_thread, self.core.own_stack) {
-            (false, _) => 0xFFFF_FFF1,
+            (false, _) => 0xFFFF_FFF1u32,
             (true, false) => 0xFFFF_FFF9,
             (true, true) => 0xFFFF_FFFD,
         };
+        let back = back & if is_large { !16 } else { !0 };
+        if is_large {
+            let place = to.wrapping_add(32);
+            if self.unit.context & PUTS_LATER != 0 {
+                self.unit.place = place;
+                self.unit.context |= OWES;
+            } else {
+                self.put_unit(place);
+                self.core.now += 17;
+            }
+            self.unit.is_used = false;
+        }
         if is_thread && self.core.own_stack {
             std::mem::swap(&mut self.core.r[SP], &mut self.core.other);
         }
         self.core.r[LR] = back;
         self.core.fault = None;
         self.jump_to_handler(which);
-        self.core.now += 12 + self.refill;
+        self.core.now += 12 + self.refill(self.core.pc);
     }
 
     fn jump_to_handler(&mut self, which: u8) {
@@ -232,7 +255,7 @@ impl Arm {
             // The next one follows at once, and the stack stays.
             self.core.r[LR] = back;
             self.jump_to_handler(next);
-            self.core.now += 6 + self.refill;
+            self.core.now += 6 + self.refill(self.core.pc);
             return;
         }
         if to_thread && own {
@@ -247,13 +270,22 @@ impl Arm {
         let pc = word(self, 6);
         let status = word(self, 7);
         self.core.pc = pc & !1;
-        self.core.r[SP] = from.wrapping_add(32) | if status >> 9 & 1 != 0 { 4 } else { 0 };
+        let is_large = back & 16 == 0;
+        if is_large && self.unit.context & OWES != 0 {
+            // Nobody has touched them.
+            self.unit.context &= !OWES;
+        } else if is_large {
+            self.take_unit(from.wrapping_add(32));
+            self.core.now += 17;
+        }
+        self.unit.is_used = is_large;
+        self.core.r[SP] = from.wrapping_add(if is_large { LARGE } else { 32 }) | if status >> 9 & 1 != 0 { 4 } else { 0 };
         self.set_flags(status);
         self.core.block = (status >> 25 & 3 | status >> 8 & 0xFC) as u8;
         self.irq.runs = (status & 0x7F) as u8;
         self.core.alone = None;
         self.core.event = true;
-        self.core.now += 12 + self.refill;
+        self.core.now += 12 + self.refill(self.core.pc);
         self.irq.see();
         // Sleeps between interrupts, if the program wants that.
         if to_thread && self.irq.sleep & 2 != 0 {
@@ -269,6 +301,7 @@ impl Arm {
             Fault::Instruction => (USAGE, 1 << 16),
             Fault::Kind => (USAGE, 1 << 17),
             Fault::Return => (USAGE, 1 << 18),
+            Fault::Unit => (USAGE, 1 << 19),
             Fault::Aligned(_) => (USAGE, 1 << 24),
             Fault::Division => (USAGE, 1 << 25),
             Fault::Address(at) => {
@@ -304,11 +337,13 @@ impl Arm {
     pub(super) fn flags(&self) -> u32 {
         let c = &self.core;
         [c.n, c.z, c.c, c.v, c.q].iter().fold(0, |all, bit| all << 1 | u32::from(*bit)) << 27
+            | u32::from(c.ge) << 16
     }
 
     pub(super) fn set_flags(&mut self, status: u32) {
         let bit = |k: u32| status >> k & 1 != 0;
         let c = &mut self.core;
         (c.n, c.z, c.c, c.v, c.q) = (bit(31), bit(30), bit(29), bit(28), bit(27));
+        c.ge = (status >> 16 & 15) as u8;
     }
 }

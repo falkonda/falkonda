@@ -1,5 +1,6 @@
-//! The processor of an ESP32-C6: it takes pieces of the program apart once, and runs them from then on.
+//! The processor of an ESP32-C6 or ESP32-C3: it takes pieces of the program apart once, and runs them from then on.
 
+use super::model::Model;
 use super::ops::{Kind, Op, decode, is_long};
 use super::parts::Parts;
 use super::space::Space;
@@ -102,7 +103,10 @@ impl Code {
             let is_long = is_long(low as u16);
             let high = if is_long { space.load(at.wrapping_add(2), 2) } else { Some(0) };
             let Some(high) = high else { break };
-            let op = decode(low as u16, high as u16, at);
+            let mut op = decode(low as u16, high as u16, at);
+            if !space.map.has_atomics && matches!(op.kind, Kind::Alone | Kind::StoreAlone | Kind::Change) {
+                op = Op { kind: Kind::Unknown, d: 0, a: 0, b: 0, v: (high << 16 | low) as i32 };
+            }
             // What was just loaded comes a cycle too late for the next one.
             if loads != 0 && (op.a == loads || op.b == loads && op.kind != Kind::Control) {
                 spent += 1;
@@ -224,6 +228,7 @@ impl Cpu {
     fn control(&mut self, number: u32, now: u64, parts: &Parts) -> u32 {
         match number {
             0x300 => self.status,
+            0x301 if parts.model() == Model::C3 => 0x4010_1104,
             0x301 => 0x4010_1105,
             0x304 => self.enabled,
             0x305 => self.table,
@@ -238,7 +243,9 @@ impl Cpu {
             0x804 => parts.own_inputs(),
             0x805 => self.own_pins[1],
             0xF11 => 0x612,
+            0xF12 if parts.model() == Model::C3 => 0x8000_0001,
             0xF12 => 0x8000_0002,
+            0xF13 if parts.model() == Model::C3 => 1,
             0xF13 => 2,
             _ => self.others.iter().find(|o| u32::from(o.0) == number).map_or(0, |o| o.1),
         }

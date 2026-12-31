@@ -124,6 +124,9 @@ of, all nets and all parts, so nothing has to be put together from many files. F
 others, as `…-ipc2581.zip` and `…-odb.tgz`. Send one of them, or the files above, but never two kinds, so that nobody
 has to ask which one counts. If the factory takes either, choose IPC-2581, which belongs to no company.
 
+If parts of the board bend, take IPC-2581: it says which layers go on through each part, where the bends are and what
+the stiffeners are made of. ODB++ as we write it has one stack of layers for the whole board.
+
 As commands: `ecad ipc2581 board.kicad_pcb board.xml` and `ecad odb board.kicad_pcb board.tgz`.
 
 ## Before you order
@@ -161,6 +164,19 @@ Zero is the middle of the board, half way through it, or the drill and place ori
 change, do it again: Falkonda writes over its own file, and never over one from another program.
 
 As a command: `ecad step board.kicad_pcb board.step`. `--no-parts` gives the bare board, `--vias` also the holes of vias.
+
+## To show it to somebody
+
+A **3D PDF** shows the board to people who have no program for boards. They can turn it, come closer and hide parts.
+
+1. Open the board, click **Make** at the top and then **Save it as a 3D PDF**. The file `NAME 3D.pdf` lies next to your
+   board.
+2. It has to be opened in Adobe Acrobat Reader on a computer, and the picture clicked. If Acrobat asks, allow 3D
+   content for the file. Browsers, phones and other readers show a still picture of the board.
+3. At the left of Acrobat is the list of parts, with their names from the board, and five ready views.
+
+As a command: `ecad pdf3d board.kicad_pcb board.pdf`. `--no-parts` gives the bare board, `--fold 50` a flexible board half
+folded.
 
 ## Write sizes on the board
 

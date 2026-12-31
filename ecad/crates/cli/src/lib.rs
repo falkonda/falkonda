@@ -23,6 +23,7 @@ mod erc;
 mod edge;
 mod eye;
 mod noise;
+mod returns;
 mod vna;
 mod fab;
 mod fanout;
@@ -60,6 +61,7 @@ mod place;
 mod product;
 mod replace;
 mod table;
+mod teardrops;
 mod roles;
 mod route;
 mod rules;
@@ -74,6 +76,8 @@ mod shift;
 mod signals;
 mod simulate;
 pub mod skill;
+mod pdf3d;
+mod remarks;
 mod step;
 mod panel;
 mod suits;
@@ -139,6 +143,8 @@ ecad: tools for KiCad boards and schematics
       --no-parts  --vias        the bare board; also the holes of vias
       --all-parts               also parts that are not fitted
       --flat  --fold 50         a board with bends flat, or half folded, instead of folded as its bends say
+  ecad pdf3d BOARD OUT.pdf     the board with its parts in a PDF that can be turned in Adobe Acrobat Reader, and a
+                                still picture of it for all other programs; --no-parts, --all-parts, --flat, --fold
   ecad netlist SCHEMATIC        what connects to what, under KiCad's net names
   ecad simulate SCHEMATIC       simulate what the schematic or its workbook asks for
       --run \".tran 1u 10m\"     or an analysis of your own: .op, .dc, .ac or .tran
@@ -194,8 +200,9 @@ ecad: tools for KiCad boards and schematics
       join                      join the Wi-Fi network that the board opens itself
       --wifi NAME  --password TEXT  another router than the one that the program looks for
       --internet                let the program reach the internet
-      --program [U1=]FILE.hex   the program of a processor (ATmega328P, STM32F103, RP2040,
-                                ESP32-C6), also .elf, .bin, .uf2 or, for the last two, main.py.
+      --program [U1=]FILE.hex   the program of a processor (ATmega328P, STM32F103, STM32F4,
+                                nRF52, RP2040, ESP32-C3, ESP32-C6), also .elf, .bin, .uf2 or, for
+                                the last four, main.py.
                                 Without it, the newest one near the board is taken
       --watch A,B               only these nets; --table FILE.csv: save what they do
       --netlist                 write the netlist for SPICE
@@ -355,6 +362,9 @@ ecad: tools for KiCad boards and schematics
   ecad noise BOARD [NET=MHZ...] which signals and regulators a test house would hear, with which cable, against
                                 FCC and CE limits, and what makes them quieter. An estimate, never a pass
       --all                     each of them, not only the ten loudest
+  ecad returns BOARD [NET...]   where the current of a signal comes back in the copper below: the gaps it has to go
+                                around, what makes them, whether that does harm, and what to do about it
+      --all                     every fast signal, not only those where it does harm
   ecad impedance BOARD [NET|PART...]
                                 whether each chip gets its current without its supply shaking: the
                                 impedance of the supply from 10 kHz to 1 GHz with all capacitors and
@@ -394,6 +404,17 @@ ecad: tools for KiCad boards and schematics
       --about TEXT  --like NAME  --rename NEW  --delete
       The commands draw, erc, drc, simulate and fab take --variant NAME.
   ecad fill BOARD [-o FILE]     pour the copper of all zones anew, and make the teardrops
+      --only AREA...            only these areas, by name, net, layer or NET@LAYER. Others keep their
+                                copper, but for those that must make room
+  ecad teardrops BOARD          where tracks get wider towards pads and vias, so that they don't tear off
+                                there: how many there are, and what wants some
+  ecad teardrops BOARD on|off [PART|U1.3|NET...]
+                                for the whole board and all that comes later, or only for these
+      --only pads,vias,tracks   leave the others as they are; tracks is where a track gets wider
+      --curved  --straight      the shape of the sides
+      --length %  --width %     of the size of the pad or via; usual are 50 and 100
+      --longest MM  --widest MM never more than this; 0 for no limit
+      -o FILE                   save it there
   ecad drc BOARD                find what breaks the design rules, and what differs from the
                                 schematic next to it
       --errors  --no-schematic  leave out warnings, or the schematic
@@ -496,11 +517,23 @@ ecad: tools for KiCad boards and schematics
       --git v1.0                since this commit, tag or branch
       --back 3                  since the third of the earlier versions (ecad earlier)
       --all                     also what only looks different, such as a part that moved on its page
+      --does                    also what the new board does differently, powered up in simulation: volts, currents,
+                                start, lights, heat, noise and fast signals. --supply NET=VOLTS, --load NET|PART=AMPS,
+                                --around CELSIUS and --wind M/S tell what it can't know, for both
       --json                    for other programs
   ecad merge BEFORE MINE THEIRS puts what two people changed into MINE, and says where they disagree
       -o FILE                   into this file instead
       --theirs                  where both changed the same, take theirs
   ecad merge --git              from now on git merges boards and schematics of this repository like this
+  ecad remarks PROJECT          what people have to say about the design, and what is open. It is in NAME.remarks,
+                                which git can merge
+      --open                    only what is open; fails if there is something
+      add \"TEXT\" --at R5         a remark at a part or a place (--at 10,20, with --back or --page NAME)
+      answer 3 \"TEXT\"           and: done 3, open 3, remove 3. --by NAME if not under your name in git
+  ecad review PROJECT           the list to go through before the board is made; fails while something is open
+      ok 1 2  skip 3            looked at and right; doesn't apply here
+      wrong 4 \"WHY\"  clear 4     not right, and not looked at after all
+      add \"TEXT\"  remove 19      a point of your own, --schematic if it is not for the board
   ecad earlier FILE             the versions from before a board or a schematic was saved over
   ecad earlier FILE --back N    go back to one of them; the one of now is kept too
   ecad upgrade                  put the newest version of Falkonda in place of this one
@@ -603,9 +636,13 @@ ecad: tools for KiCad boards and schematics
       whole                     the whole board becomes flexible; --thickness 0.11|0.12|0.2
       area X,Y X,Y [X,Y...]     a flexible area in a rigid board: two corners across, or all of them
            [--layers In1.Cu,In2.Cu]   the copper layers that go on through it, the two in the middle if left out
+           --hatched | --solid        crossed lines instead of solid copper, which bend more easily
       bend X,Y [X,Y]            a bend there, straight across the flexible part or along the line of two points
            --angle 90  --up|--down  --radius MM  --moves   the radius that is good if left out; --moves if it bends
                                 again and again, and not only once when it is put together
+           --hatched | --solid        the same for the copper of this bend alone
+      tracks ['Bend 1'...]      lay the tracks over a bend, or through a flexible part, anew: straight across,
+                                beside those of the other layers and round where they turn; all if left out
       stiffener J1              a plate under a part, or X,Y X,Y [X,Y...] with --side front|back
            --of fr4|polyimide|steel|aluminium  --thickness MM
       change 'Bend 1' ...       with the options above
@@ -729,6 +766,9 @@ pub fn run() -> ExitCode {
         ["odb", file, out, options @ ..] => exchange::odb(file, out, options),
         ["drawing", file, words @ ..] => drawing::run(file, words),
         ["step", file, out, options @ ..] => step::run(file, out, options),
+        ["remarks", file, words @ ..] => remarks::run(file, words),
+        ["review", file, words @ ..] => remarks::review(file, words),
+        ["pdf3d", file, out, options @ ..] => pdf3d::run(file, out, options),
         ["make", schematic, options @ ..] => make::run(schematic, options),
         ["fix", file, options @ ..] => fix::run(file, options),
         ["heights", file, options @ ..] => fix::heights(file, options),
@@ -739,9 +779,11 @@ pub fn run() -> ExitCode {
         ["eye", board, options @ ..] => eye::run(board, options),
         ["impedance", board, options @ ..] => impedance::run(board, options),
         ["noise", board, options @ ..] => noise::run(board, options),
+        ["returns", board, nets @ ..] => returns::run(board, nets),
         ["vna", board, options @ ..] => vna::run(board, options),
         ["update", schematic, board, options @ ..] => update::run(schematic, board, options),
         ["fill", board, options @ ..] => fill::run(board, options),
+        ["teardrops", board, options @ ..] => teardrops::run(board, options),
         ["drc", board, options @ ..] => drc::run(board, options),
         ["fab", board, folder, options @ ..] => fab::run(board, folder, options),
         ["roles", board, options @ ..] => roles::run(board, options),

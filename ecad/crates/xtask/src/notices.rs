@@ -28,7 +28,7 @@ struct Piece {
     of: &'static [&'static str],
 }
 
-const PIECES: [Piece; 11] = [
+const PIECES: [Piece; 12] = [
     Piece { name: "KiCad", texts: &["xtask/notices/kicad.txt"], of: &[] },
     Piece {
         name: "Curves, triangles and points in areas after KiCad",
@@ -71,9 +71,23 @@ const PIECES: [Piece; 11] = [
         of: &["connect/DELAUNATOR-LICENSE"],
     },
     Piece {
-        name: "Files of the ESP32-C6, by Espressif",
+        name: "Files of the ESP32-C3 and C6, by Espressif",
         texts: &["mcu/data/LICENSE.md", "mcu/data/LICENSE-APACHE"],
-        of: &["mcu/data/"],
+        of: &[
+            "mcu/data/LICENSE.md",
+            "mcu/data/LICENSE-APACHE",
+            "mcu/data/esp32c6.rom.gz",
+            "mcu/data/esp32c6.bootloader.gz",
+            "mcu/data/esp32c6.registers",
+            "mcu/data/esp32c3.rom.gz",
+            "mcu/data/esp32c3.bootloader.gz",
+            "mcu/data/esp32c3.registers",
+        ],
+    },
+    Piece {
+        name: "Pins of the STM32F4, by STMicroelectronics",
+        texts: &["mcu/data/LICENSE-ST.md"],
+        of: &["mcu/data/LICENSE-ST.md", "mcu/data/stm32f4.pins"],
     },
     Piece {
         name: "What the helper learnt from open designs",

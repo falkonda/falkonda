@@ -791,6 +791,16 @@ impl Edit<'_> {
         set_value(&mut self.board.doc, hole, "zone_layer_connections", &names.join(" "))
     }
 
+    /// Takes the word out of the file that its teardrops were made by an older program. Then new ones may take
+    /// their place.
+    pub fn forget_old_teardrops(&mut self) {
+        const WORD: &str = "legacy_teardrops";
+        let doc = &mut self.board.doc;
+        if let Some(general) = doc.find(doc.root(), "general") {
+            doc.remove_where(general, |doc, n| doc.head(n) == Some(WORD));
+        }
+    }
+
     /// Changes anything else about an item, directly in the file's tree.
     pub fn change<R>(
         &mut self,

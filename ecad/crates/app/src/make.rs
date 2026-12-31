@@ -253,6 +253,7 @@ impl App {
         match looking.map(Receiver::try_recv) {
             Some(Ok(mut order)) => {
                 order.doubts.extend(self.not_on_board());
+                order.doubts.extend(self.open_remarks());
                 let wrong = self.wrong_in_schematic().map(|w| Doubt {
                     text: format!("In the schematic: {w}"),
                     nodes: Vec::new(),

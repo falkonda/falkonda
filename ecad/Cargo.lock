@@ -967,6 +967,7 @@ dependencies = [
  "ecad-antenna",
  "ecad-arrange",
  "ecad-autoroute",
+ "ecad-behaviour",
  "ecad-bench",
  "ecad-blocks",
  "ecad-board",
@@ -1017,11 +1018,13 @@ dependencies = [
  "ecad-poly",
  "ecad-product",
  "ecad-project",
+ "ecad-remarks",
  "ecad-render",
  "ecad-render3d",
  "ecad-renew",
  "ecad-repeat",
  "ecad-replace",
+ "ecad-returns",
  "ecad-roles",
  "ecad-route",
  "ecad-rules",
@@ -1039,9 +1042,11 @@ dependencies = [
  "ecad-stackup",
  "ecad-step",
  "ecad-table",
+ "ecad-teardrop",
  "ecad-together",
  "ecad-trace",
  "ecad-tune",
+ "ecad-u3d",
  "ecad-update",
  "ecad-vna",
  "ecad-wave",
@@ -1117,6 +1122,23 @@ version = "0.2.0"
 dependencies = [
  "datamatrix",
  "qrcode",
+]
+
+[[package]]
+name = "ecad-behaviour"
+version = "0.2.0"
+dependencies = [
+ "ecad-advice",
+ "ecad-bench",
+ "ecad-board",
+ "ecad-channel",
+ "ecad-diff",
+ "ecad-geom",
+ "ecad-intent",
+ "ecad-roles",
+ "ecad-rules",
+ "ecad-schematic",
+ "ecad-shape",
 ]
 
 [[package]]
@@ -1245,6 +1267,7 @@ dependencies = [
  "ecad-antenna",
  "ecad-arrange",
  "ecad-autoroute",
+ "ecad-behaviour",
  "ecad-bench",
  "ecad-blocks",
  "ecad-board",
@@ -1291,10 +1314,12 @@ dependencies = [
  "ecad-pins",
  "ecad-product",
  "ecad-project",
+ "ecad-remarks",
  "ecad-render",
  "ecad-renew",
  "ecad-repeat",
  "ecad-replace",
+ "ecad-returns",
  "ecad-roles",
  "ecad-route",
  "ecad-rules",
@@ -1312,9 +1337,11 @@ dependencies = [
  "ecad-stackup",
  "ecad-step",
  "ecad-table",
+ "ecad-teardrop",
  "ecad-together",
  "ecad-trace",
  "ecad-tune",
+ "ecad-u3d",
  "ecad-update",
  "ecad-vna",
  "ecad-wave",
@@ -1676,10 +1703,12 @@ version = "0.2.0"
 dependencies = [
  "ecad-board",
  "ecad-draft",
+ "ecad-drc",
  "ecad-edit",
  "ecad-finding",
  "ecad-geom",
  "ecad-poly",
+ "ecad-rules",
  "ecad-sexpr",
  "ecad-shape",
 ]
@@ -2106,6 +2135,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "ecad-remarks"
+version = "0.2.0"
+dependencies = [
+ "ecad-board",
+ "ecad-edit",
+ "ecad-fab",
+ "ecad-geom",
+ "ecad-schematic",
+ "ecad-sexpr",
+ "rayon",
+]
+
+[[package]]
 name = "ecad-render"
 version = "0.2.0"
 dependencies = [
@@ -2180,6 +2222,23 @@ dependencies = [
  "ecad-board",
  "ecad-schematic",
  "ecad-sexpr",
+]
+
+[[package]]
+name = "ecad-returns"
+version = "0.2.0"
+dependencies = [
+ "ecad-advice",
+ "ecad-board",
+ "ecad-channel",
+ "ecad-copper",
+ "ecad-geom",
+ "ecad-poly",
+ "ecad-roles",
+ "ecad-rules",
+ "ecad-shape",
+ "ecad-signal",
+ "rayon",
 ]
 
 [[package]]
@@ -2500,6 +2559,25 @@ dependencies = [
  "ecad-rules",
  "ecad-sexpr",
  "ecad-shape",
+ "rayon",
+]
+
+[[package]]
+name = "ecad-u3d"
+version = "0.2.0"
+dependencies = [
+ "earcut",
+ "ecad-board",
+ "ecad-compute",
+ "ecad-drawing",
+ "ecad-fab",
+ "ecad-geom",
+ "ecad-library",
+ "ecad-paper",
+ "ecad-poly",
+ "ecad-solid",
+ "ecad-space",
+ "flate2",
  "rayon",
 ]
 

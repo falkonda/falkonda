@@ -10,6 +10,9 @@ const LONG: u64 = (1 << 48) - 1;
 impl Parts {
     /// Ticks of a cycle of the processor, by what is chosen now.
     fn processor_step(&self) -> u32 {
+        if self.front.is_some() {
+            return self.c3_step();
+        }
         let from = self.bits(base::CLOCKS + 0x110, 16, 2);
         let by = self.get(base::CLOCKS + 0x118);
         match from {
@@ -28,22 +31,25 @@ impl Parts {
             self.renew(k, now);
         }
         match k {
-            0x110 | 0x118 => {
-                let step = self.processor_step();
-                if step != self.step {
-                    self.step = step;
-                    self.hunger.is_new = true;
-                    self.is_urgent = true;
-                }
-            }
+            0x110 | 0x118 => self.see_step(),
             0x00..=0x14 => self.see_serials(now),
             0x38 => self.see_light(now),
             _ => {}
         }
     }
 
+    /// The processor may have another clock now.
+    pub(super) fn see_step(&mut self) {
+        let step = self.processor_step();
+        if step != self.step {
+            self.step = step;
+            self.hunger.is_new = true;
+            self.is_urgent = true;
+        }
+    }
+
     /// A part begins anew, because the program pulls its reset.
-    fn renew(&mut self, k: u32, now: u64) {
+    pub(super) fn renew(&mut self, k: u32, now: u64) {
         // Its registers, how many bytes of them, its interrupt, its moment, and its wires with their rest.
         let (at, size, source, moment, wires, rest) = match k {
             0x20 => (base::WIRES, 0x100, source::WIRES, Some(due::WIRES), 45..47, true),
@@ -87,6 +93,8 @@ impl Parts {
     pub(super) fn slow(&self) -> f64 {
         match self.bits(base::LOW_CLOCKS, 0, 2) {
             1 => WATCH,
+            // The ESP32-C3 can take a part of its fast one.
+            2 if self.front.is_some() => FAST / 256.0,
             _ => SLOW,
         }
     }
@@ -164,6 +172,10 @@ impl Parts {
     pub(super) fn burn_fuses(&mut self) {
         // An address of its own that nobody has: the second bit says that nobody gave it out.
         self.be_one_of(self.number);
+        if self.front.is_some() {
+            self.burn_c3();
+            return;
+        }
         self.set(base::FUSES + 0x48, 0xFFFE_0242);
         // Revision 0.2 of the chip, 4 MB of flash not inside.
         self.set(base::FUSES + 0x50, 2 << 18 | 3 << 27);
@@ -179,7 +191,7 @@ impl Parts {
     }
 
     /// Puts a value into the second block, from a bit on.
-    fn burn(&mut self, bit: u32, value: u32) {
+    pub(super) fn burn(&mut self, bit: u32, value: u32) {
         let at = base::FUSES + 0x5C + bit / 32 * 4;
         let both = u64::from(value) << (bit % 32);
         self.set(at, self.get(at) | both as u32);
@@ -235,12 +247,16 @@ impl Parts {
             base::LOW_ANALOG if k == 0 => self.get(at) & !(1 << 25),
             // Two sources of chance, which only have to look like that.
             base::LOW_PARTS if k == 0x08 => {
-                self.chance = self.chance.wrapping_mul(0x5851_F42D_4C95_7F2D).wrapping_add(now | 1);
-                (self.chance >> 32) as u32
+                self.any_number(now)
             }
             base::LOW_PINS if k == 0x24 => self.levels() & 0xFF,
             _ => self.get(at),
         }
+    }
+
+    pub(super) fn any_number(&mut self, now: u64) -> u32 {
+        self.chance = self.chance.wrapping_mul(0x5851_F42D_4C95_7F2D).wrapping_add(now | 1);
+        (self.chance >> 32) as u32
     }
 
     pub(super) fn write_low(&mut self, at: u32, value: u32, now: u64) {
