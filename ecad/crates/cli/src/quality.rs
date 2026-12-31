@@ -17,9 +17,7 @@ pub fn run(words: &[&str]) -> crate::Outcome {
     }
     let mut all: Vec<Quality> = Vec::new();
     for path in &paths {
-        let mut board = Board::open(Path::new(path))?;
-        ecad_fill::refill(board.clone()).show(&mut board);
-        all.push(Quality::of(&board));
+        all.push(Quality::when_filled(Board::open(Path::new(path))?));
     }
     if options.contains(&"--json") {
         let one = |(path, q): (&&str, &Quality)| {

@@ -68,6 +68,20 @@ How it is measured, and the numbers: `autorouter-tests.md`.
 - After the ways are found and before `rescue`, twice: first the fast signals (edges of at most 1.5 ns, so clocks and SD cards, not SPI) look for ways with copper of a ground or supply area on a layer beside them (+1 where there is none), then all others stay out of that copper within 1 mm of them (+3). Layers next to a whole plane are left out, they have it anyway. These prices stay, so later steps don't undo it. A layer that has nothing beside it anywhere is twice as dear for fast signals (`Net.alone`).
 - On ten boards 299 of 1,220 mm have no copper beside them, before 572 of 1,206, on the boards as people routed them 620 of 1,334. `quality` measures it. What is left: next to pads, at crossings and vias, and where there is no zone.
 
+### Lines that belong together (`buses.rs`)
+- Four or more signals that join the same two chips or plugs are a group. After all have a way (`keep_together`, after `keep_ground_whole`) each looks for its way twice more, with places beside its mates half as dear
+  (`BESIDE`), the middle line first and then to both sides. `tidy` and `polish` count 0.7 of what lies beside a mate as saved (`TIE`), or they pull the lines apart again.
+- A search only sees a cheaper way if its guess of the rest is not too high: `Costs.least` says how cheap a step can get. Without it six lines side by side by 2.5 mm stayed so, with it 80 % lies together.
+- `ROOM` (0.6 mm) is the same as in the judge (`ecad-quality`). With 0.45 half of the gain was pulled apart again without anybody noticing.
+- Tried and not worth it: leaving the lines out of `tidy` (they lie together, but as stairs with twice as many corners).
+
+### Short ways to capacitors (`loops.rs`)
+- Pin and capacitor were each led to the supply on their own, and one of them could be 48 mm away along the copper with the capacitor 1.7 mm beside the pin. Once the areas are filled for real, `ecad-ways` measures each such way along the
+  copper, and where it is a detour (1.5 times the straight one and 2 mm more) the two get a track of their own: straight, with one corner, or around what is there. It goes into `bridges` of `real.rs`.
+
+### Vias in fast signals
+- A via of a fast signal or a pair counts twice (`FAST_VIA` in `own_costs`). 2.5 gave no fewer and took longer on issue24951.
+
 ### Crystals
 - The smallest area around a crystal and its capacitors costs others 11 times as much on all layers, so tracks only go through if there is no other way. The search has one price for all nets, so the straight ways that the crystal itself needs stay cheap; `tidy` counts the price for each net. Example `clear` tells what is left.
 - With 5 times as much, one track of a full two-layer board still went through. 11 times needs more rounds on boards that are full around the crystal.

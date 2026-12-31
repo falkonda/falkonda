@@ -233,7 +233,7 @@ pub fn run(words: &[&str]) -> crate::Outcome {
         println!("vias in pads, which the factory has to fill and cap: {}", pads.join(", "));
     }
     if is_whole && open == 0 {
-        let quality = ecad_quality::Quality::of(&board);
+        let quality = ecad_quality::Quality::when_filled(board.clone());
         if !quality.faults.is_empty() {
             println!("all is joined, but this is not good for its currents and signals:");
             crate::quality::tell(&quality, false);

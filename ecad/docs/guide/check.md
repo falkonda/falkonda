@@ -40,6 +40,19 @@ ecad returns board.kicad_pcb SPI_SCK   # one signal, more exactly
 
 It is worked out from the copper as it is filled now. What happens inside the chips it can't know.
 
+## Are the tracks good, not only allowed?
+
+A board can keep every rule and still work badly: a supply track that gets warm, a capacitor that is close to its chip but far
+away along the copper, a pair whose lines go separate ways. When all is joined, *Route* looks for such things by itself and
+lists them in the panel at the side.
+
+```sh
+ecad quality board.kicad_pcb                   # any board, also one that somebody laid by hand
+ecad quality mine.kicad_pcb theirs.kicad_pcb   # numbers of both side by side
+```
+
+This comes with the next version. Behind each line stands where its limit comes from: a rule of your board, a calculation, or our opinion.
+
 ## Does it fit its case, and how warm does it get inside?
 
 1. Open *Check → Check it in its case* (`Shift F5`) and choose the case as a STEP file. Every mechanical program can save one.

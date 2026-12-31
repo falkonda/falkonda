@@ -174,6 +174,12 @@ impl Quality {
         out
     }
 
+    /// The same with all areas filled first, as they will be.
+    pub fn when_filled(mut board: Board) -> Quality {
+        ecad_fill::refill(board.clone()).show(&mut board);
+        Quality::of(&board)
+    }
+
     pub fn count(&self, fault: Fault) -> usize {
         self.faults.iter().filter(|f| f.0 == fault).count()
     }
