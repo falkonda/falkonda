@@ -20,8 +20,12 @@ function Install($more) {
 function Remove {
     if (!(Test-Path "$folder\unins000.exe")) { return }
     Start-Process "$folder\unins000.exe" "/VERYSILENT /SUPPRESSMSGBOXES" -Wait
-    for ($i = 0; $i -lt 40 -and (Test-Path $folder); $i++) { Start-Sleep -Milliseconds 500 }
-    if (Test-Path $folder) { Get-ChildItem -Recurse $folder; throw "something stayed behind" }
+    $left = { Get-ChildItem -Recurse -File $folder -ErrorAction SilentlyContinue }
+    for ($i = 0; $i -lt 40 -and (& $left); $i++) { Start-Sleep -Milliseconds 500 }
+    if (& $left) { & $left; throw "something stayed behind" }
+    # a folder that was there before the setup is not taken away by it
+    Start-Sleep 1
+    Remove-Item -Recurse -Force $folder -ErrorAction SilentlyContinue
 }
 function Chosen { if (Test-Path "$folder\chosen") { Get-Content "$folder\chosen" -Raw } else { "nothing" } }
 function Expect($what, $is, $wanted) { if ("$is" -ne "$wanted") { Picture "wrong"; throw "${what}: $is, not $wanted" }; echo "yes: $what ($is)" }

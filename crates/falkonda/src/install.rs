@@ -1,5 +1,6 @@
 //! Puts the program into the menu of a Linux desktop, for one user and without a password. The two programs it takes the
 //! place of stay installed: their entries are only hidden, and come back when this one is removed.
+use app::set::Uses;
 use ecad_app::install::{COMMAND, command_folder, data_folder};
 use std::io;
 use std::path::{Path, PathBuf};
@@ -71,7 +72,9 @@ fn put(program: &Path, data: &Path, commands: Option<&Path>, shared: &[PathBuf])
     let home = data.join(HOME);
     let to = home.join(PROGRAM);
     std::fs::create_dir_all(&home)?;
-    if std::fs::canonicalize(program).ok() != std::fs::canonicalize(&to).ok() {
+    let (there, moves) = (to.is_file(), is_from_board_app(program, data));
+    // who has this program already gets its new versions from there, and this one may be an older one
+    if !(there && moves) && std::fs::canonicalize(program).ok() != std::fs::canonicalize(&to).ok() {
         copy(program, &to)?;
         let from = program.parent().unwrap_or(Path::new("."));
         if from.join(BESIDE).is_file() { copy(&from.join(BESIDE), &home.join(BESIDE))?; }
@@ -90,7 +93,34 @@ fn put(program: &Path, data: &Path, commands: Option<&Path>, shared: &[PathBuf])
         if own.with_extension(ASIDE).is_file() || shared.iter().any(|s| s.join(b).is_file()) { std::fs::write(&own, HIDDEN)?; }
     }
     if let Some(c) = commands { lead(&c.join(COMMAND), &to, data)?; }
+    if there { crate::chosen::leave(&home, Uses::Unsaid)?; }
+    if moves {
+        if !there { crate::chosen::leave(&home, Uses::Boards)?; }
+        stand_in(&old_board(data), &to)?;
+    }
     Ok(to)
+}
+/// The app for circuit boards alone has fetched this program as its own new version. It lies in the folder for that then.
+fn is_from_board_app(program: &Path, data: &Path) -> bool {
+    let next = std::fs::canonicalize(data.join("ecad/next"));
+    next.is_ok_and(|n| std::fs::canonicalize(program).is_ok_and(|p| p.starts_with(n)))
+}
+/// The board app opens its own path again once this is done, and so may an entry somebody made. Both lead here from now on.
+/// The version before stays in the folder `before` beside it, where that app has put it.
+fn stand_in(old: &Path, to: &Path) -> io::Result<()> {
+    let new = old.with_extension("new");
+    gone(&new)?;
+    #[cfg(unix)] std::os::unix::fs::symlink(to, &new)?;
+    #[cfg(not(unix))] let _ = to;
+    std::fs::rename(&new, old)
+}
+/// Whether the board app was replaced by this program, as `stand_in` does it.
+fn stands_in(data: &Path) -> bool { std::fs::read_link(old_board(data)).is_ok_and(|p| p == data.join(HOME).join(PROGRAM)) }
+/// The board app that this program has just taken the place of. If this one shows no window, that one comes back.
+pub fn replaced() -> Option<ecad_renew::Place> {
+    let data = data_folder().filter(|d| stands_in(d))?;
+    let now = ecad_renew::Version::parse(env!("CARGO_PKG_VERSION"))?;
+    Some(ecad_renew::Place { home: data.join("ecad"), program: "ecad-app", parts: &["ecad-app"], now, way: ecad_renew::Way::Folder }).filter(ecad_renew::Place::is_proving)
 }
 /// Where the board app from before is.
 fn old_board(data: &Path) -> PathBuf { data.join("ecad/ecad-app") }
@@ -110,8 +140,15 @@ fn lead(link: &Path, to: &Path, data: &Path) -> io::Result<()> {
 }
 /// Takes away what `put` made, and nothing else. The programs from before are as they were.
 fn take(data: &Path, commands: Option<&Path>) -> io::Result<()> {
+    if stands_in(data) {
+        gone(&old_board(data))?;
+        let kept = data.join("ecad/before/ecad-app");
+        if kept.is_file() { copy(&kept, &old_board(data))?; }
+    }
     for b in BEFORE {
         let own = data.join(b);
+        // that program has installed itself again
+        if own.is_file() && std::fs::read_to_string(&own).is_ok_and(|t| t != HIDDEN) { gone(&own.with_extension(ASIDE))?; }
         if std::fs::read_to_string(&own).is_ok_and(|t| t == HIDDEN) { std::fs::remove_file(&own)?; }
         if own.with_extension(ASIDE).is_file() && !own.exists() { std::fs::rename(own.with_extension(ASIDE), &own)?; }
     }
@@ -124,7 +161,7 @@ fn take(data: &Path, commands: Option<&Path>) -> io::Result<()> {
     }
     for f in FILES.map(|f| f.0).into_iter().chain([ENTRY]) { gone(&data.join(f))?; }
     let home = data.join(HOME);
-    for f in [PROGRAM, BESIDE] { gone(&home.join(f))?; }
+    for f in [PROGRAM, BESIDE, crate::chosen::FILE] { gone(&home.join(f))?; }
     if home.join(LICENCES).is_dir() { std::fs::remove_dir_all(home.join(LICENCES))?; }
     ecad_renew::Place::forget(&home).map_err(io::Error::other)?;
     // only if nothing else is in it
@@ -220,5 +257,39 @@ mod tests {
         write(&data.join("falkonda/mine.txt"), "mine");
         take(&data, Some(&bin)).unwrap();
         assert_eq!((read(&bin.join("ecad")), read(&data.join("falkonda/mine.txt"))), ("another program".into(), "mine".into()));
+    }
+    #[test]
+    fn the_board_app_can_take_it_as_its_own_new_version() {
+        let (t, data, bin, usr) = home("moves");
+        let chosen = || crate::chosen::read(&data.join("falkonda"));
+        // as `ecad-renew` lays it out
+        write(&data.join("ecad/before/ecad-app"), "old board app");
+        for (f, s) in [("Install Falkonda", "both"), ("cad-exchange", "exchange")] { write(&data.join("ecad/next/unpacked/falkonda-0.8.0-linux").join(f), s); }
+        let come = data.join("ecad/next/unpacked/falkonda-0.8.0-linux/Install Falkonda");
+        let to = put(&come, &data, Some(&bin), std::slice::from_ref(&usr)).unwrap();
+        assert_eq!((read(&to), read(&data.join("falkonda/cad-exchange")), chosen()), ("both".into(), "exchange".into(), Some(Uses::Boards)));
+        // that app opens its own path afterwards
+        assert_eq!(std::fs::canonicalize(data.join("ecad/ecad-app")).unwrap(), std::fs::canonicalize(&to).unwrap());
+        assert_eq!((read(&data.join(BEFORE[0])), std::fs::read_link(bin.join("ecad")).unwrap()), (HIDDEN.into(), to.clone()));
+        // a newer one that is there already stays, and so does what it shows
+        std::fs::write(&to, "newer").unwrap();
+        put(&come, &data, Some(&bin), std::slice::from_ref(&usr)).unwrap();
+        assert_eq!((read(&to), chosen()), ("newer".into(), Some(Uses::Unsaid)));
+        // and the way back
+        take(&data, Some(&bin)).unwrap();
+        assert!(!data.join("ecad/ecad-app").is_symlink() && !data.join("falkonda").exists());
+        assert_eq!((read(&data.join("ecad/ecad-app")), read(&data.join(BEFORE[0]))), ("old board app".into(), "old entry".into()));
+        assert_eq!(std::fs::read_link(bin.join("ecad")).unwrap(), data.join("ecad/ecad-app"));
+        drop(t);
+    }
+    #[test]
+    fn a_new_version_keeps_what_shows_and_a_first_one_asks() {
+        let (t, data, bin, _) = home("shows");
+        let put = || put(&t.0.join("new/Install Falkonda"), &data, Some(&bin), &[]).unwrap();
+        let chosen = || crate::chosen::read(&data.join("falkonda"));
+        put();
+        assert_eq!(chosen(), None);
+        put();
+        assert_eq!(chosen(), Some(Uses::Unsaid));
     }
 }

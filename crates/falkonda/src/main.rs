@@ -4,6 +4,7 @@
 use falkonda::board::Boards;
 use ecad_app::{newer, start};
 use falkonda::{WHO, install, renew};
+use std::ffi::OsString;
 use std::path::Path;
 use std::process::{Command, ExitCode};
 
@@ -33,13 +34,21 @@ fn window() -> Result<(), String> {
     if !words.iter().any(|w| NO_WINDOW.contains(&w.as_str())) {
         let all: Vec<_> = std::env::args_os().skip(1).collect();
         // a new version that never showed a window goes, and the one before opens
-        if let Some(end) = start::watch(&all) { return newer::settle(renew::installed().as_ref(), end, &all).map_err(|e| e.to_string()); }
+        if let Some(end) = start::watch(&all) { return ended(end, &all).map_err(|e| e.to_string()); }
         if start::wants_small_card() { words.push("--thrifty".into()); }
     }
     // of a board, as in the app for circuit boards alone
     let all = words.len();
     words.retain(|w| w != "--look");
     app::run(WHO, Some(Box::new(Boards::new(words.len() < all))), words)
+}
+fn ended(end: Result<(), ecad_app::window::Error>, all: &[OsString]) -> Result<(), ecad_app::window::Error> {
+    // the first start after the app for circuit boards alone has fetched this one: that one comes back in the same way
+    let Some(old) = install::replaced() else { return newer::settle(renew::installed().as_ref(), end, all) };
+    let failed = end.is_err();
+    newer::settle(Some(&old), end, all)?;
+    if failed { let _ = install::remove(); }
+    Ok(())
 }
 /// Words after the command that end without a window.
 const NO_WINDOW: [&str; 6] = ["--do", "--shot", "--test", "--help", "-h", "--version"];
