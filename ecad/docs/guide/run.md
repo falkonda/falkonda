@@ -109,7 +109,7 @@ board with mains it ends before the power: that is work for somebody who is trai
 
 ## Break each part once
 
-**Break each part once** (`Shift F12`, or in the list of *Simulate*) opens every part, shorts it and turns it round, one at a
+**Break each part once** (`Alt F12`, or in the list of *Simulate*) opens every part, shorts it and turns it round, one at a
 time, and works the board out again each time. The list says what dies, how hot it gets, and whether your test finds it.
 The worst comes first. A board with 50 parts takes a few seconds, a large one up to some minutes.
 

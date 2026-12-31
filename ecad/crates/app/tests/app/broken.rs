@@ -58,7 +58,7 @@ fn waits(p: &mut Person) {
 
 fn person() -> Person {
     let mut p = Person::at(Document::new("a.kicad_pcb".into(), board()));
-    p.does(Event::Mods(Mods { shift: true, ..Default::default() }));
+    p.does(Event::Mods(Mods { alt: true, ..Default::default() }));
     p.presses(Key::F(12));
     p.does(Event::Mods(Default::default()));
     waits(&mut p);

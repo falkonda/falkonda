@@ -39,7 +39,7 @@ Not proven: none of the four mentions them where we looked.
 | | Idea | Why |
 | --- | --- | --- |
 | Done | **First switch-on, step by step** (`ecad first`, Shift F10). When the real board arrives: measure here, it should say 3.3 V. If it doesn't, the likely cause and the next place to measure | The simulation knows each voltage already. Today this is a day with a meter and the schematic |
-| Done | **Broken on purpose** (`ecad broken`, Shift F12). Each part open, shorted or turned round once, in simulation: what dies, how hot it gets, and would the test find it? | Safety reviews ask for this list, and people write it by hand |
+| Done | **Broken on purpose** (`ecad broken`, Alt F12). Each part open, shorted or turned round once, in simulation: what dies, how hot it gets, and would the test find it? | Safety reviews ask for this list, and people write it by hand |
 | E | **Two versions compared by what they do.** Not only which track moved, but "the regulator is 8 degrees cooler and starts 2 ms later" | A list of moved tracks doesn't say if it got better |
 | F | **Heat and buttons in the real case.** Air, screws, plugs and fingers checked with the case around the board | Board and case are in one program only here |
 | G | **Will it solder?** Small parts that would stand up, because one pad cools slower than the other | It shows up only in the factory, and we know the copper around each pad |

@@ -206,8 +206,8 @@ fn a_fuse_ends_a_short() {
     assert!(t.happens.starts_with("F1 (1A) blows"), "{}", t.happens);
     assert!(!t.happens.contains("gives all it can"), "{}", t.happens);
     // 0.8 A are not enough for that.
-    let all = tried(&board, &Ask { gives: Some(0.8), ..Ask::default() });
-    let t = find(&board, &all, "C2", How::Shorted, "");
+    let all = tried(board, &Ask { gives: Some(0.8), ..Ask::default() });
+    let t = find(board, &all, "C2", How::Shorted, "");
     assert!(t.happens.contains("gives all it can") && !t.happens.contains("blows"), "{}", t.happens);
 }
 

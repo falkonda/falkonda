@@ -4,6 +4,7 @@ use crate::bench::Options;
 use ecad_bench::{Ask, Bench, Found, Level, Trials, degrees};
 use ecad_board::{Board, NetId};
 use ecad_heat::Body;
+use std::io::IsTerminal;
 use std::path::Path;
 use std::process::ExitCode;
 
@@ -51,7 +52,19 @@ pub fn run(file: &str, options: &[&str]) -> crate::Outcome {
     let bench = Bench::new(&board, &roles, &intent, &options.settings(&board, &roles)?);
     let body = Body::new(&board).ok_or("this board has no size")?;
     let runs = bench.run_all(&body)?;
-    let trials = bench.trials(&runs, &body, &bench.first(&runs)?, &ask, &|_, _| true)?;
+    // Large boards take minutes, so somebody who waits sees how far it is.
+    let is_watched = std::io::stderr().is_terminal();
+    let goes_on = |now: usize, all: usize| {
+        if is_watched && now.is_multiple_of(20) {
+            eprint!("\r{now} of {all} faults");
+        }
+        true
+    };
+    let trials = bench.trials(&runs, &body, &bench.first(&runs)?, &ask, &goes_on);
+    if is_watched {
+        eprint!("\r{:30}\r", "");
+    }
+    let trials = trials?;
     show(&board, &trials, options.all || !ask.parts.is_empty());
     if let Some(file) = options.table {
         std::fs::write(file, trials.csv(&board)).map_err(|e| format!("{file}: {e}"))?;
