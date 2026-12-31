@@ -49,7 +49,8 @@ fn is_via(p: &Pad) -> bool {
 }
 
 /// Of these, what only KiCad has is still KiCad's.
-const PARTLY: [&str; 44] = [
+const PARTLY: [&str; 45] = [
+    "Button_Switch_THT",
     "Connector_PinSocket_1.00mm",
     "Connector_PinSocket_2.00mm",
     "Connector_PinHeader_1.00mm",
@@ -268,6 +269,8 @@ fn pads_are_where_kicad_has_them() {
                 "Package_TO_SOT_THT" | "Varistor" => 0.201,
                 // The pins of these are as thick as KiCad's holes at most.
                 "Inductor_THT" if name.contains("Schaffner") => 0.151,
+                // The makers want 0.9 to 1.0 mm for their leads of 0.6 mm.
+                "Button_Switch_THT" => 0.151,
                 // Leads of ceramic ones are up to 0.76 mm from corner to corner.
                 "Package_DIP" if name.contains("SideBrazed") => 0.151,
                 "Capacitor_THT" if ["D4.0", "D5.0"].iter().any(|d| name.contains(d)) => 0.101,

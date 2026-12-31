@@ -66,7 +66,7 @@ const STRIPS: [Strip; 14] = [
     // GCT BD065: 5.8 mm from end to end, pads of 1.8 mm; Connfly has legs of 4.8 mm.
     socket(1.27, 2, [1.8, 0.65], 2.2, [3.1, 0.81], [0.42, 2.4]),
     // GCT BF090: 5.2 mm from end to end, pads of 2.1 mm.
-    socket(2.0, 1, [2.1, 0.85], 1.0, [2.4, 1.3], [0.5, 2.1]),
+    socket(2.0, 1, [2.1, 0.85], 1.0, [2.0, 1.3], [0.5, 2.1]),
     // Connfly, sockets 3.55 mm high, and GCT BG306: 5.2 mm from end to end, pads of 1.9 mm.
     socket(2.54, 1, [1.9, 1.0], 1.4, [2.5, 1.52], [0.8, 2.0]),
     // GCT BG120: legs of 7 mm, pads 1 mm longer, 3.7 mm between them. Connfly: 8.2 mm, pads of 2.2 mm.

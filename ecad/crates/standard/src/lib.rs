@@ -41,6 +41,7 @@ mod sot;
 mod sot89;
 mod spacer;
 mod strip;
+mod switch;
 mod tab;
 mod tantalum;
 mod terminal;
@@ -99,7 +100,7 @@ pub fn libraries() -> Vec<Library> {
         Library {
             name: "Connector_PinSocket_2.00mm",
             description: "Sockets for pin headers with a pitch of 2.00 mm",
-            footprints: strip::all(2.0, true),
+            footprints: [header::sockets_2_00(), strip::all(2.0, true)].concat(),
         },
         Library {
             name: "Connector_PinSocket_1.27mm",
@@ -150,6 +151,11 @@ pub fn libraries() -> Vec<Library> {
             name: "Button_Switch_SMD",
             description: "Switches that lie on the board",
             footprints: slide::all(),
+        },
+        Library {
+            name: "Button_Switch_THT",
+            description: "Buttons and switches with leads through the board",
+            footprints: switch::all(),
         },
         Library {
             name: "NetTie",
