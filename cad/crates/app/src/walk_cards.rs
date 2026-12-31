@@ -1,15 +1,17 @@
 //! Every card of every tool, in the states that change what stands on it. Nothing may be cut off, in any window. With CARDS set to a folder it
 //! also keeps a picture of each (SIZE, LOOK = light, dark, clear or clear-dark), to look at them beside the design.
+use app_doc::steps::*;
 use crate::walk::Desk;
 use crate::walk_bring::{bring_drawing, bring_picture, bring_plate};
 
 type Setup = fn(&mut Desk);
 
 /// Clicks words on the card, turning the wheel over it where the window is too low to show them, and goes back to its top.
-fn press(d: &mut Desk, words: &str) {
+pub fn press(d: &mut Desk, words: &str) {
     let (w, h) = (d.s.size.w as f32, d.s.size.h as f32);
+    let (name, nth) = words.split_once('#').map_or((words, 0), |(a, n)| (a, n.parse().unwrap()));
     d.go(&format!("move {} {}", w - 130.0, h * 0.6));
-    for _ in 0..12 { if d.s.place(words, 0).is_some_and(|r| r.bottom() < h - 110.0) { break; } d.go("wheel 60; wait 200"); }
+    for _ in 0..12 { if d.s.place(name, nth).is_some_and(|r| r.bottom() < h - 110.0) { break; } d.go("wheel 60; wait 200"); }
     d.go(&format!("click {words}; wait 300; move {} {}; wheel -4000; wait 300", w - 130.0, h * 0.6));
 }
 
@@ -66,6 +68,23 @@ fn seat(d: &mut Desk) {
     d.s.f.app.give(&crate::work::Sel::Face(f));
 }
 fn bosses(d: &mut Desk) { block(d); d.hit(-15.0, 0.0, 12.0).tool("block").go("type 6; key Tab; type 10; key Tab; type 10; key Enter").hit(15.0, 0.0, 12.0).tool("cylinder").go("type 14; key Tab; type 8; key Enter"); }
+/// A bridge between two lines, in the hand or with a wire along all three.
+fn bridged(d: &mut Desk, done: bool) {
+    crate::walk_space::two_ends(d);
+    d.tool("bridge");
+    for (x, y, z) in [(-20.0, 0.0, 0.0), (0.0, 20.0, 30.0)] { d.hit(x, y, z).go("wait 300"); }
+    if done { d.s.f.app.alter_tool(|d| if let Does::Bridge(q) = d { q.whole = true; }); d.go("wait 300; key Enter; wait 300; key W; type 4; wait 300"); }
+}
+/// A pipe across an upright one, and a bead along the curve where they meet.
+fn bosses_met(d: &mut Desk) {
+    let pipe = |on: On, w: f64, h: f64| Does::Simple(Simple { on, shape: Outline::Circle, d: w.into(), h: h.into(), to: To::Both, result: Blend::New, ..Default::default() });
+    d.s.f.app.edit(|q| { q.steps.clear(); q.now = 0; q.add(pipe(On::Top, 30.0, 60.0)); q.add(pipe(On::Front, 16.0, 60.0)); Ok(()) }).unwrap();
+    d.go("wait 300; key Home; wait 300; key Esc").tool("meet");
+    let round = |d: &Desk, k: usize| { let s = &d.app().work().unwrap().shown[k]; s.solid.faces.iter().zip(&s.seen.faces).find(|f| matches!(f.1.sits, kern_occt::show::Sits::Cylinder { .. })).map(|f| crate::work::Sel::Face(*f.0)).unwrap() };
+    for k in 0..2 { let f = round(d, k); d.s.f.app.give(&f); d.go("wait 300"); }
+}
+/// Lines drawn on the top of the block.
+fn marked(d: &mut Desk) { crate::walk_faces::drawn(d, |s| { let p = kern_math::Point2::new; s.circle(p(-12.0, 0.0), 7.0).unwrap(); s.line(p(6.0, -30.0), p(6.0, 30.0)).unwrap(); }); d.go("key Esc"); }
 fn four(d: &mut Desk) { block(d); d.go("key H").hit(20.0, 4.0, 12.0).go("key Enter; step Screw hole; key P; wait 300"); }
 
 /// A dial: words round it outside and inside, one across, and a wavy line with a text.
@@ -181,6 +200,11 @@ const CARDS: &[(&str, Setup)] = &[
     ("curve 3", |d| { new(d); d.go("key Shift W; click Spiral; wait 300"); }),
     ("curve 4", |d| { new(d); d.go("key Shift W; click Points").hit(-20.0, -10.0, 0.0); let p = d.on(10.0, 10.0, 0.0); d.go(&format!("move {} {}; wait 300", p.x, p.y)); }),
     ("curve 5", |d| { block(d); bent(d); }),
+    ("intersection curve", |d| { new(d); crate::walk_space::two_views(d); d.tool("meet").go("wait 300"); }),
+    ("intersection curve 2", |d| { block(d); bosses_met(d); }),
+    ("curve route", |d| { block(d); crate::walk_space::routed(d); }),
+    ("bridge curve", |d| { new(d); bridged(d, false); }),
+    ("bridge curve 2", |d| { new(d); bridged(d, true); }),
     ("curve 6", |d| { block(d); bent(d); d.go("click Straight; type 4; wait 300"); }),
     ("formula 1", |d| { new(d); d.go("key Shift W; click Formula; wait 300"); }),
     ("formula 2", |d| { new(d); d.go("key Shift W; click Formula; click Examples; wait 300"); }),
@@ -252,8 +276,13 @@ const CARDS: &[(&str, Setup)] = &[
     ("draft", |d| { block(d); d.tool("draft").hit(0.0, -20.0, 6.0).go("wait 300"); }),
     ("delete face", |d| { block(d); d.tool("erase"); }),
     ("delete face 2", |d| { hole(d); d.go("key Enter").tool("erase"); seat(d); d.go("wait 300"); }),
+    ("offset face", |d| { bosses(d); d.hit(-15.0, 0.0, 18.0).tool("push").go("type 6; wait 300"); }),
+    ("offset face 2", |d| { bosses(d); d.hit(-15.0, 0.0, 18.0).tool("push").go("type -200; wait 300"); }),
     ("replace face", |d| { bosses(d); d.hit(-15.0, 0.0, 18.0).tool("swap").go("wait 300"); }),
     ("replace face 2", |d| { bosses(d); d.hit(-15.0, 0.0, 18.0).tool("swap").hit(15.0, 0.0, 26.0).go("wait 300"); }),
+    ("split face", |d| { bosses(d); d.tool("score").go("wait 300"); }),
+    ("split face 2", |d| { block(d); marked(d); d.tool("score").go("wait 300"); }),
+    ("split face 3", |d| { block(d); marked(d); d.tool("score").go("wait 300; click One way; wait 300"); }),
     ("pull", |d| { block(d); d.go("key Q").hit(0.0, 0.0, 12.0).go("wait 300"); }),
     ("pattern 1", four),
     ("pattern 2", |d| { four(d); d.go("click In rows; wait 300"); }),
@@ -262,6 +291,7 @@ const CARDS: &[(&str, Setup)] = &[
     ("split", |d| { block(d); d.tool("split").go("wait 300"); }),
     ("combine", |d| { block(d); d.tool("split").go("key Enter").tool("combine").go("wait 300"); }),
     ("move", |d| { block(d); d.go("key M; wait 300"); }),
+    ("move sizes", |d| { bosses(d); d.go("key M; click Each direction; wait 300"); }),
     ("plane", |d| { block(d); d.tool("plane").go("wait 300"); }),
     ("measure", |d| { block(d); d.go("key I").hit(0.0, -20.0, 12.0).hit(0.0, -20.0, 0.0).go("wait 300"); }),
     ("section", |d| { block(d); d.go("key X; wait 300"); }),

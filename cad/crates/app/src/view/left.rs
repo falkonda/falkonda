@@ -282,7 +282,7 @@ impl App {
         let (sk, file) = (matches!(s.does, Does::Sketch(_)), matches!(s.does, Does::File(_) | Does::Circuit(_)));
         let mut l = vec![];
         if !file { l.push(entry(Some(if sk { "sketch" } else { "settings" }), if sk { "Open the sketch" } else { "Edit" }, act(move |a| a.edit_step(id))).key("Enter")); }
-        if sk { l.push(entry(Some("extrude"), "Pull it up", act(|a| a.start("extrude"))).key("E")); }
+        if sk { l.push(entry(Some("extrude"), "Pull it up", act(|a| a.start("extrude"))).key("E")); if !w.shown.is_empty() { l.push(entry(Some("project"), "Put it onto a face", act(|a| a.start("project"))).key("Shift P")); } }
         l.push(entry(Some("text"), "Rename", act(move |a| a.rename(Named::Step(id)))).key("F2"));
         l.push(entry(Some("copy"), "Duplicate", act(|a| a.copy_step())).key("Ctrl D"));
         l.push(if is_now && i < w.part.steps.len() { entry(Some("history"), "Go to the end", act(|a| a.go_to_step(usize::MAX, true))) } else { entry(Some("history"), "Go back to here", act(move |a| a.go_to_step(i, true))).off(i >= w.part.steps.len()) });

@@ -135,6 +135,26 @@ As a command, `ecad first board.kicad_pcb` prints all steps, and `ecad first boa
 It breaks each part once in the simulation and compares. So it knows single mistakes, not two at once, and it can be wrong. On a
 board with mains it ends before the power: that is work for somebody who is trained.
 
+## Break each part once
+
+**Break each part once** (`Alt F12`, or in the list of *Simulate*) opens every part, shorts it and turns it round, one at a
+time, and works the board out again each time. The list says what dies, how hot it gets, and whether your test finds it.
+The worst comes first. A board with 50 parts takes a few seconds, a large one up to some minutes.
+
+![Break each part once: what a chip that sits the wrong way round does](../pictures/broken-parts.webp)
+
+- A click on a line shows the part and what happens.
+- **Where your test measures** begins with the test points of the board, or with its supplies if it has none. Tick others and
+  see at once what the test finds then. Below are the places that would find the most.
+- **The supply gives at most**: a short on a supply with 0.5 A warms a board, one with 10 A burns it.
+- **Save as a table** writes all lines for a spreadsheet, with an empty column for who has checked each of them.
+
+**This list doesn't make a board safe.** It is a start for somebody who knows the rules for the product. It breaks one part at a
+time and looks at the board at rest: what a program does, tracks that burn, and what a dying part does to others is not in it.
+What hangs on the mains is not tried at all.
+
+As a command: `ecad broken board.kicad_pcb --test +3V3,+5V --table faults.csv`. With names of parts, only those are broken.
+
 ## Antennas
 
 The **network analyzer** (`F12`) measures antennas made of copper, coils for NFC and fast lines, and finds the small

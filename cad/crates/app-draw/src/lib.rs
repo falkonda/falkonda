@@ -1,5 +1,6 @@
 //! Draws with the graphics card: the 3D stage into a picture of its own, then everything flat above it in one call.
 mod gpu;
+mod list;
 mod quads;
 mod room;
 mod stage;

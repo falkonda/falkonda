@@ -372,3 +372,21 @@ fn copies_and_pieces_bend_like_the_sheet() {
     assert_eq!(l.len(), 2);
     for f in &l { assert!(near(f.2 * 2.0, one[0].2) && f.3.len() == 1 && near(f.3[0], one[0].3[0]), "{f:?}"); }
 }
+
+#[test]
+fn a_flat_sheet_is_scaled_by_direction() {
+    let e = Engine::default();
+    let mut p = rect(100.0, 60.0, Rule { k: n(0.33), ..Default::default() });
+    let body = build(&e, &p).bodies[0].id;
+    p.add(Does::Move(app_doc::steps::Move { bodies: vec![body], each: true, sx: n(120.0), sz: n(150.0), ..Default::default() }));
+    let b = build(&e, &p);
+    let top = b.bodies[0].body.bounds().unwrap().max.z;
+    p.add(Does::Flange(Flange { edges: vec![edge(&b, [0.0, 30.0, top])], ..Default::default() }));
+    let b = build(&e, &p);
+    let m = &b.metals[&body];
+    assert!(near(m.t, 3.0) && near(m.r, 3.0) && m.k == 0.33, "{m:?}");
+    let mut q = rect(120.0, 60.0, Rule { t: n(3.0), r: n(3.0), k: n(0.33), ..Default::default() });
+    let c = build(&e, &q);
+    q.add(Does::Flange(Flange { edges: vec![edge(&c, [0.0, 30.0, 3.0])], ..Default::default() }));
+    alike(&flats(&b)[0], &flats(&build(&e, &q))[0]);
+}

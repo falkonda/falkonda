@@ -23,6 +23,7 @@ pub use knows::{Lines, mark};
 pub use place::flat;
 pub use run::Found;
 pub use run::project::{Trail, smooth};
+pub use run::bridge::ends;
 pub use run::curve::length;
 pub use shown::{Fine, Seen, fine_for, fine_for_all, rough};
 use shown::MANY;
@@ -129,7 +130,13 @@ pub struct Did {
     pub span: Option<(f64, f64)>,
     /// A point on each line it goes by, and its direction.
     pub axes: Vec<(Vec3, Vec3)>,
+    /// Where bodies grew or shrank from.
+    pub middle: Option<Vec3>,
     pub way: Option<Path>,
+    /// Where a bridge begins and ends, and which way the curves there would go on.
+    pub ends: Vec<(Vec3, Vec3)>,
+    /// The curves to choose from where two things meet, as they are seen.
+    pub choice: Arc<Vec<Vec<Vec3>>>,
     /// The edges or the faces it works on.
     pub on: Vec<(Name, Vec<usize>)>,
     /// The faces that the first of two sizes is measured on.
@@ -243,13 +250,14 @@ impl Engine {
     pub fn build(&self, part: &Part, how: &Order) -> Option<Built> { run::Run::new(self, part, how).all() }
 
     pub(crate) fn text(&self, t: &Arc<String>) -> Key {
-        let Ok(mut l) = self.texts.lock() else { return Mix::new("text").text(t).done() };
-        l.retain(|e| e.0.strong_count() > 0);
-        if let Some(e) = l.iter().find(|e| e.0.as_ptr() == Arc::as_ptr(t)) { return e.1; }
+        type Known = Vec<(std::sync::Weak<String>, Key)>;
+        let known = |l: &Known| l.iter().find(|e| e.0.as_ptr() == Arc::as_ptr(t)).map(|e| e.1);
+        if let Some(k) = self.texts.lock().ok().and_then(|mut l| { l.retain(|e| e.0.strong_count() > 0); known(&l) }) { return k; }
+        // Nobody waits for this meanwhile: a core that waits cannot help with it, and all of them could end up waiting.
         // (a large file in stretches, on all cores)
         let parts: Vec<Key> = { use rayon::prelude::*; t.as_bytes().par_chunks(4 << 20).map(|c| Mix::new("stretch").bytes(c).done()).collect() };
         let k = parts.into_iter().fold(Mix::new("text").int(t.len() as u64), Mix::key).done();
-        l.push((Arc::downgrade(t), k));
+        if let Ok(mut l) = self.texts.lock() && known(&l).is_none() { l.push((Arc::downgrade(t), k)); }
         k
     }
 
@@ -350,4 +358,27 @@ pub fn pick_face(s: &Solid, face: usize) -> Option<Pick> { s.faces.get(face).map
 pub fn pick_edge(s: &Solid, edge: usize) -> Option<Pick> {
     let e = s.body.edges().ok()?.get(edge)?;
     Some(Pick::Edge(app_doc::Edge::new(*s.faces.get(e.faces[0])?, *s.faces.get(e.faces[1])?, place::pos(e.mid))))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    /// The key of a large file is worked out on all cores. Other cores that ask for one meanwhile must not hold it up.
+    #[test]
+    fn many_ask_for_the_key_of_a_large_file() {
+        use rayon::prelude::*;
+        let (done, wait) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            for round in 0..4 {
+                let (e, t) = (Engine::default(), Arc::new(round.to_string().repeat(20 << 20)));
+                let ask = || (0..64).into_par_iter().with_max_len(1).map(|_| e.text(&t)).collect::<Vec<Key>>();
+                // from the pool and from beside it, as the window does
+                let l = std::thread::scope(|s| { let v: Vec<_> = (0..8).map(|i| { let (e, t, ask) = (&e, &t, &ask); s.spawn(move || if i % 2 == 0 { vec![e.text(t)] } else { ask() }) }).collect(); v.into_iter().flat_map(|h| h.join().unwrap()).collect::<Vec<_>>() });
+                assert!(l.iter().all(|k| *k == l[0]));
+                assert_eq!(e.texts.lock().unwrap().len(), 1);
+            }
+            done.send(()).unwrap();
+        });
+        wait.recv_timeout(std::time::Duration::from_secs(60)).expect("the cores wait for each other");
+    }
 }

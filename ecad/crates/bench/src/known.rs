@@ -152,13 +152,15 @@ pub struct Reference {
     pub volts: f64,
 }
 
+static REFERENCES: LazyLock<Vec<Vec<&'static str>>> = LazyLock::new(|| entries(include_str!("references.txt")).collect());
+
 /// What is known of a reference of voltage, by its name. None also if that doesn't tell which of its
 /// family it is.
 pub fn reference(name: &str) -> Option<Reference> {
     let name = name.to_uppercase();
     let is_edge = |c: char| c.is_whitespace() || matches!(c, '_' | '/' | '(' | ')' | ',');
     let of = |word: &str| {
-        let fits = entries(include_str!("references.txt")).filter_map(|line| {
+        let fits = REFERENCES.iter().filter_map(|line| {
             let [way, drop, start, ends @ ..] = &line[..] else { return None };
             let rest = word.strip_prefix(start)?;
             let place = |own: &&str| match own.split_once('=') {

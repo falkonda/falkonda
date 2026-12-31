@@ -168,6 +168,7 @@ pub fn verdict(q: &Question, a: &Answer) -> Verdict {
 pub fn missing(l: &Lack, heat: bool) -> (&'static str, &'static str, Option<(&'static str, Add)>) {
     match l {
         Lack::Empty => ("There is nothing solid yet", "Build a part first, then come back.", None),
+        Lack::Unmade => ("It has no material yet", "The file does not say what it is made of, and strength and heat depend on that.", None),
         Lack::NoHold => ("Nothing holds it yet", "Pick the faces that are screwed down or sit in a bearing. Without them any push would just move the part away.", Some(("Add a hold", Add::Hold))),
         Lack::NoLoad => ("Nothing pulls on it yet", "Add what the part has to carry: a force, a pressure or a twist.", Some(("Add a force", Add::Force))),
         Lack::GoneHold => ("The held faces are gone", "The part was changed and no longer has them. Pick the faces that hold it now.", Some(("Pick new faces", Add::Hold))),
@@ -184,6 +185,10 @@ pub fn missing(l: &Lack, heat: bool) -> (&'static str, &'static str, Option<(&'s
 pub fn trust(q: &Question, a: &Answer) -> Vec<String> {
     if a.rough { return vec!["A rough first answer. The fine one is on its way.".into()]; }
     let mut l = vec![format!("An estimate, worked out on {} small cubes of {} mm.", wide(a.cells as f64), fmt(a.size, 2))];
+    let mut lent: Vec<(&str, &str)> = q.ask.bodies.iter().filter_map(|b| Some((b.material.name, b.material.like?))).collect();
+    lent.sort_unstable();
+    lent.dedup();
+    for (m, like) in lent { l.push(format!("The file does not say how strong its {m} is. It counts like {like}.")); }
     if q.ask.trial.asks == Asks::Heat { l.push("The air is the least certain part: expect the warmth above the air to be up to a fifth more or less.".into()); }
     if let Some(s) = &a.strain {
         match s.peak.trust {

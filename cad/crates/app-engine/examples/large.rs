@@ -23,7 +23,9 @@ fn main() {
         Err(e) => println!("not read: {e}"),
     } }
     let mut p = app_doc::Part::new("Large");
-    p.add(app_doc::steps::Does::File(app_doc::steps::File { name: "large.step".into(), data }));
+    p.from_file();
+    let step = p.add(app_doc::steps::Does::File(app_doc::steps::File { name: "large.step".into(), data, seen: false }));
+    p.name_solids(step, &said);
     p.now = p.steps.len();
     let (eng, t) = (Engine::default(), Instant::now());
     let b = eng.build(&p, &Order::default()).unwrap();
@@ -40,4 +42,13 @@ fn main() {
     let t = Instant::now();
     b.bodies.par_iter().for_each(|b| if b.body.kin().is_none() { kern_occt::show::chains(&b.body); });
     println!("{:8.2} s  chains", t.elapsed().as_secs_f64());
+    // what the file says about them, and what they weigh with it
+    let t = Instant::now();
+    let kilos: Vec<(&str, Option<f64>)> = b.bodies.par_iter().map(|b| { let m = app_doc::tables::material(p.material_of(b.id)); (m.name, b.body.mass().ok().map(|v| m.grams(v.volume) / 1000.0)) }).collect();
+    println!("{:8.2} s  weighed: {:.2} kg, {} without a weight", t.elapsed().as_secs_f64(), kilos.iter().filter_map(|k| k.1).sum::<f64>(), kilos.iter().filter(|k| k.1.is_none()).count());
+    let mut kinds: std::collections::BTreeMap<&str, (usize, f64)> = Default::default();
+    for (n, k) in &kilos { let e = kinds.entry(n).or_default(); e.0 += 1; e.1 += k.unwrap_or(0.0); }
+    for (n, (many, kg)) in kinds { let m = b.bodies.iter().map(|b| app_doc::tables::material(p.material_of(b.id))).find(|m| m.name == n).unwrap(); println!("  {n}: {many} bodies, {} g/cm³, {kg:.2} kg, strength from {:?}", m.density, m.like); }
+    let looks: Vec<_> = b.bodies.iter().map(|b| p.look(b.id)).collect();
+    println!("  {} named, {} coloured, {} faces coloured, names like {:?}", looks.iter().filter(|l| !l.name.is_empty()).count(), looks.iter().filter(|l| !l.color.is_empty()).count(), p.faces.len(), looks.iter().step_by(looks.len() / 12 + 1).map(|l| &l.name).collect::<Vec<_>>());
 }

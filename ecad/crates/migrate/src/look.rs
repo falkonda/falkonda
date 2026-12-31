@@ -3,7 +3,7 @@
 use crate::unpack::{Unpacked, has_parts, unpack};
 use ecad_formats::{Files, Kind, kind, title};
 use rayon::prelude::*;
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
@@ -242,7 +242,8 @@ fn with_goals(files: Vec<Found>) -> Vec<Design> {
 }
 
 /// Files that make one library: those of the same name in a folder, such as symbols and
-/// footprints, and all files of a folder that hold a single part each.
+/// footprints, and all files of a folder that hold a single part each. PADS has a file that says
+/// what belongs together, and if that is the only one in a folder, all pieces there are its own.
 fn grouped(files: Vec<Found>) -> Vec<Vec<Found>> {
     let mut groups: BTreeMap<(PathBuf, Option<String>), Vec<Found>> = BTreeMap::new();
     for found in files {
@@ -252,5 +253,29 @@ fn grouped(files: Vec<Found>) -> Vec<Vec<Found>> {
         let stem = found.shown.file_stem().unwrap_or_default().to_string_lossy().to_lowercase();
         groups.entry((folder, (!single).then_some(stem))).or_default().push(found);
     }
-    groups.into_values().collect()
+    let stem_of = |f: &Found| f.shown.file_stem().unwrap_or_default().to_string_lossy().to_lowercase();
+    let folders: BTreeSet<PathBuf> = groups.keys().map(|k| k.0.clone()).collect();
+    for folder in folders {
+        let own = groups.iter().filter(|(k, _)| k.0 == folder && k.1.is_some());
+        let pieces = own.filter(|(_, all)| all.iter().any(is_piece));
+        let (main, more): (Vec<_>, Vec<_>) =
+            pieces.partition(|(_, all)| all.iter().any(|f| is_main(&f.shown)));
+        let [(main, _)] = main[..] else { continue };
+        let (main, more) = (main.clone(), more.into_iter().map(|m| m.0.clone()).collect::<Vec<_>>());
+        let more: Vec<Found> = more.iter().filter_map(|k| groups.remove(k)).flatten().collect();
+        groups.entry(main).or_default().extend(more);
+    }
+    let mut out: Vec<Vec<Found>> = groups.into_values().collect();
+    // The first one gives a library its name.
+    out.iter_mut().for_each(|all| all.sort_by_key(|f| (!is_main(&f.shown), stem_of(f))));
+    out
+}
+
+fn is_piece(found: &Found) -> bool {
+    ecad_formats::PIECES.iter().any(|e| has_ending(&found.shown, e))
+}
+
+/// Whether a library file of PADS has the types of parts, which name all the rest.
+pub(crate) fn is_main(path: &Path) -> bool {
+    has_ending(path, "p") || has_ending(path, "pt9")
 }

@@ -156,7 +156,7 @@ fn no_ready_look_covers_what_the_design_says() {
     d.go("size 1600x3000; wait 100");
     let body = d.app().work().unwrap().shown[0].solid.id;
     // the material alone
-    d.s.f.app.set_material(None, "steel");
+    d.s.f.app.set_material(&[], "steel");
     d.go("wait 100");
     assert_eq!(d.no_look_covers(), 5);
     // red, and one face of it brass: also in the points that the renderer makes

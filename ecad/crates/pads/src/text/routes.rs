@@ -6,7 +6,9 @@ use crate::design::*;
 use ecad_geom::Vec2;
 
 /// A part of a track that nobody shall move.
-const FIXED: i32 = 0x800;
+const FIXED: i32 = 0x80;
+/// The same for a via. On points without a via it says something else.
+const GLUED: i32 = 0x800;
 
 impl Reader {
     /// The name of a net if the next line begins one.
@@ -104,6 +106,7 @@ impl Reader {
             center: None,
             via: None,
             fixed: flags & FIXED != 0,
+            glued: false,
             drops: (None, None),
             jumper: None,
             reuse: None,
@@ -143,6 +146,7 @@ impl Reader {
                 _ => {}
             }
         }
+        out.glued = flags & GLUED != 0 && out.via.is_some();
         Some(out)
     }
 
@@ -166,7 +170,7 @@ impl Reader {
             let count = w.integer();
             let flags = w.integer() as u32;
             let mut word = || Some(w.word()).filter(|w| !w.is_empty()).map(str::to_owned);
-            let (owner, net) = (word(), word());
+            let (owner, net) = (word(), word().filter(|n| n != "-1"));
             let net = net.filter(|n| kind == PourKind::Border || number(n).is_none());
             let (grid, _smoothing) = (w.number().unwrap_or_default(), w.number());
             let priority = w.integer();
@@ -177,7 +181,7 @@ impl Reader {
                 let Some(piece) = self.pour_piece(origin) else { break };
                 pieces.push(piece);
             }
-            let grid = self.lines.length(grid);
+            let grid = self.lines.length(grid.max(0.0));
             self.design.pours.push(Pour { name, kind, pieces, owner, net, grid, priority, flags });
         }
     }
