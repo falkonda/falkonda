@@ -5,7 +5,7 @@ use ecad_import::Compound;
 pub use ecad_import::{Import, Level, Note, Report};
 use ecad_schematic::Design;
 pub use kind::{Files, Kind, kind};
-pub use library::{Library, is_archive, read_library};
+pub use library::{Library, PIECES, is_archive, is_piece, join, join_as_one, read_library, read_piece};
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
@@ -13,6 +13,7 @@ use std::path::{Path, PathBuf};
 mod kind;
 mod library;
 mod orcad;
+mod partner;
 
 /// A design that became a project.
 #[derive(Clone, Debug)]
@@ -29,7 +30,7 @@ pub struct Imported {
 /// The endings of files we may know, for choosing them. Others can be opened too.
 pub const ENDINGS: &[&str] = &[
     "PrjPcb", "PcbDoc", "CMPcbDoc", "CSPcbDoc", "SWPcbDoc", "SchDoc", "brd", "sch", "json", "zip",
-    "epro", "epro2", "epcb", "esch", "dsn", "opj", "asc",
+    "epro", "epro2", "epcb", "esch", "dsn", "opj", "asc", "pcb", "txt",
 ];
 
 /// The report, in the folder of the project.
@@ -45,11 +46,13 @@ pub fn read(path: &Path) -> io::Result<Option<Import>> {
         return orcad::schematic_of(folder, &data).map_or(Ok(None), |design| read(&design));
     }
     let files = |other: &str| fs::read(find(folder, other)?).ok();
-    if let Some((partner, other)) = orcad::partner(path, &data) {
+    if let Some((partner, other)) = partner::partner(path, &data) {
         // Paths in the schematic count from its folder.
         let there = partner.parent().unwrap_or(Path::new(""));
         let files = |path: &str| files(path).or_else(|| fs::read(find(there, path)?).ok());
-        if let Some(mut design) = ecad_cadence::import_pair(&name, &data, &other, &files) {
+        let pair = ecad_cadence::import_pair(&name, &data, &other, &files)
+            .or_else(|| ecad_pads::import_pair(&name, &data, &other));
+        if let Some(mut design) = pair {
             let file = partner.file_name().unwrap_or_default().to_string_lossy();
             let text = format!("{file} was brought along, because it has the same parts and nets");
             design.report.add(Level::Info, text);
@@ -61,6 +64,9 @@ pub fn read(path: &Path) -> io::Result<Option<Import>> {
     }
     if let Some(design) = ecad_pads::import(&name, &data) {
         return Ok(Some(design));
+    }
+    if let Some(why) = ecad_pads::trouble(&data) {
+        return Err(io::Error::other(why));
     }
     if let Some(design) = ecad_eagle::import(&name, &data, &files) {
         return Ok(Some(design));

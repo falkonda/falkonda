@@ -73,8 +73,8 @@ fn mesh(from: &str, to: &str, how: &[&str]) -> Result<(), String> {
     let file = Path::new(from);
     let name = file.file_stem().map_or("Part".into(), |s| s.to_string_lossy().into_owned());
     let mut p = app_doc::Part::new(&name);
-    let step = p.add(app_doc::Does::File(app_doc::steps::File { name: file.file_name().map_or(String::new(), |s| s.to_string_lossy().into_owned()), data: std::sync::Arc::new(d.text.clone()) }));
-    p.name_solids(step, &d.solids.iter().map(|(b, count)| app_doc::stepfile::Said { name: m.bodies[*b].name.clone(), color: m.bodies[*b].color, faces: vec![], count: *count }).collect::<Vec<_>>());
+    let step = p.add(app_doc::Does::File(app_doc::steps::File { name: file.file_name().map_or(String::new(), |s| s.to_string_lossy().into_owned()), data: std::sync::Arc::new(d.text.clone()), seen: true }));
+    p.name_solids(step, &d.solids.iter().map(|(b, count)| app_doc::stepfile::Said { name: m.bodies[*b].name.clone(), color: m.bodies[*b].color.map(app_doc::pic::Wear::Paint), faces: vec![], count: *count, stuff: None }).collect::<Vec<_>>());
     let mut all = Project::new(&name);
     all.add(What::Part(p));
     replace(Path::new(to), all.write().as_bytes())?;

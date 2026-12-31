@@ -276,7 +276,8 @@ impl<'a> BoardRules<'a> {
         match (&t.item.via, self.place(t)) {
             (Some(via), _) => via.kind != ViaKind::Micro,
             (None, Some(Item::Pad(_, p))) => {
-                p.drill.is_some_and(|d| d.size.x > 0 && d.size.x == d.size.y)
+                // KiCad's router leaves out slots, and its design checks complain about it.
+                p.drill.is_some_and(|d| d.size.x > 0)
             }
             _ => false,
         }

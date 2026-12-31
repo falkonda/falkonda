@@ -4,11 +4,12 @@
 use crate::app::App;
 use crate::checks::{Finding, Kind, renamed};
 use crate::document::{Document, Target};
+use crate::oven;
 use crate::theme;
 use ecad_board::Board;
 use ecad_compute::Watch;
 use ecad_geom::Pt;
-use ecad_mend::{Done, Mender, Refusal, can_help};
+use ecad_mend::{Done, Mender, Refusal, Settled, can_help};
 use ecad_scene::Scene;
 use std::sync::mpsc::{Receiver, TryRecvError, channel};
 use std::sync::{Arc, Weak};
@@ -45,7 +46,7 @@ struct Preview {
 struct All {
     board: Weak<Board>,
     watch: Arc<Watch>,
-    work: Receiver<(Mender, Vec<Done>)>,
+    work: Receiver<(Mender, Vec<Done>, Vec<Settled>)>,
 }
 
 /// What is known about the repair of the mistake that is shown.
@@ -93,7 +94,11 @@ impl Repairs {
 
 /// Whether it is worth trying.
 pub(crate) fn may_help(f: &Finding) -> bool {
-    matches!(f.kind, Kind::Board(kind) if can_help(kind))
+    match f.kind {
+        Kind::Board(kind) => can_help(kind),
+        Kind::Solder(_) => true,
+        _ => false,
+    }
 }
 
 impl Preview {
@@ -133,8 +138,7 @@ impl App {
             self.changed.all();
         }
         let Some((finding, f)) = shown else { return };
-        let Kind::Board(kind) = f.kind else { return };
-        let f = renamed(f.clone(), kind);
+        let f = f.clone();
         let known = self.repairs.mender.as_ref();
         let known = known.filter(|m| std::ptr::eq(m.0.as_ptr(), Arc::as_ptr(&doc.board)));
         let known = known.map(|m| m.1.clone());
@@ -146,7 +150,10 @@ impl App {
         let weak = Arc::downgrade(&board);
         std::thread::spawn(move || {
             let mender = known.unwrap_or_else(|| Arc::new(Mender::new(Board::clone(&board))));
-            let found = mender.mend(&f, &compute, &stops);
+            let found = match f.kind {
+                Kind::Board(kind) => mender.mend(&renamed(f, kind), &compute, &stops),
+                _ => oven::mend(&mender, &f, &stops),
+            };
             let found = found.map(|m| Preview::new(&board, &path, m));
             // Whoever changes the board next need not copy it.
             drop(board);
@@ -186,7 +193,7 @@ impl App {
         if self.has_hands_full() {
             return;
         }
-        let (mender, done) = match all.work.try_recv() {
+        let (mender, done, stay) = match all.work.try_recv() {
             Err(TryRecvError::Empty) => return,
             Err(TryRecvError::Disconnected) => {
                 self.repairs.all = None;
@@ -196,9 +203,11 @@ impl App {
             Ok(found) => found,
         };
         self.repairs.all = None;
-        let settled: usize = done.iter().map(|d| d.settled).sum();
+        let settled = done.iter().map(|d| d.settled).sum::<usize>() + stay.len();
         if settled == 0 {
-            let is_clean = mender.findings().next().is_none();
+            let is_warm = |f: &Finding| matches!(f.kind, Kind::Solder(_));
+            let is_clean =
+                mender.findings().next().is_none() && !self.checks.found().is_some_and(|f| f.iter().any(is_warm));
             let words = if is_clean { "There are no mistakes to repair" } else { "No repair was found. Each mistake says why" };
             return self.tell(words.to_owned(), false);
         }
@@ -206,11 +215,13 @@ impl App {
             1 => "1 mistake is repaired".to_owned(),
             n => format!("{n} mistakes are repaired"),
         };
-        self.take_repaired(mender.board().clone(), words);
+        let board = mender.board();
+        self.take_repaired(board.clone(), words);
         let nodes = |all: &[ecad_finding::Involved]| all.iter().map(|i| i.node).collect::<Vec<_>>();
         self.checks.settle(|_, f| {
             let is_it = |d: &Done| f.kind == Kind::Board(d.finding.kind);
             done.iter().any(|d| is_it(d) && nodes(&d.finding.items) == nodes(&f.items))
+                || oven::is_settled(board, &stay, f)
         });
     }
 
@@ -253,6 +264,9 @@ impl App {
         if self.refuses() || self.auto.is_busy() {
             return;
         }
+        // Those that somebody has left as they are stay so.
+        let warm = self.checks.found().unwrap_or_default().iter().filter(|f| matches!(f.kind, Kind::Solder(_)));
+        let warm: Vec<Finding> = warm.cloned().collect();
         self.checks.open = true;
         self.repairs.try_out = None;
         self.changed.all();
@@ -265,7 +279,8 @@ impl App {
             drop(board);
             // Tracks that are still missing are for the autorouter.
             let (mender, done, _) = mender.mend_all(false, &compute, &own);
-            if send.send((mender, done)).is_ok() {
+            let (mender, stay) = oven::mend_all(mender, &warm, &own);
+            if send.send((mender, done, stay)).is_ok() {
                 wake();
             }
         });

@@ -70,7 +70,7 @@ fn an_empty_part_is_refused() { assert!(save(&Part::new("Nothing"), Kind::Fusion
 /// A spring, a cone and a pipe through points go out as exact bodies and come back with the same size.
 #[test]
 fn what_goes_along_a_curve_in_space_goes_out() {
-    let at = |p: &[[f64; 3]]| p.iter().map(|p| Stop { x: p[0].into(), y: p[1].into(), z: p[2].into() }).collect();
+    let at = |p: &[[f64; 3]]| p.iter().map(|p| Stop { x: p[0].into(), y: p[1].into(), z: p[2].into(), ..Default::default() }).collect();
     let pipe: Vec<Stop> = at(&[[0.0, 0.0, 0.0], [20.0, 0.0, 5.0], [30.0, 20.0, 15.0], [10.0, 40.0, 20.0]]);
     for (c, wall) in [(Curve::default(), None), (Curve { d2: Some(12.0.into()), ..Default::default() }, None), (Curve { how: Bow::Through, stops: pipe[..3].to_vec(), ..Default::default() }, None), (Curve { how: Bow::Through, stops: pipe, ..Default::default() }, Some(0.5))] {
         let mut p = Part::new("Led");

@@ -1,6 +1,8 @@
 //! Tells what a file is without turning it into anything.
 
-use crate::{find, orcad, read_library, twin};
+use crate::library::PIECES;
+use crate::partner::{copies, partner};
+use crate::{find, is_piece, orcad, read_library, twin};
 use std::fs::{self, File};
 use std::io::{self, Read};
 use std::path::{Path, PathBuf};
@@ -85,8 +87,10 @@ pub fn kind(path: &Path) -> io::Result<Option<Kind>> {
             let head = head()?;
             let is_board = ending == "brd";
             if ecad_cadence::is_one(&head) {
-                let with = orcad::partner(path, &fs::read(path)?).map(|p| p.0);
+                let with = partner(path, &fs::read(path)?).map(|p| p.0);
                 Kind::Design(Files { with: with.into_iter().collect(), order: 2 })
+            } else if ecad_pads::is_one(&head) {
+                pads(path, &fs::read(path)?)
             } else if ecad_eagle::is_one(&head) {
                 let twin = path.with_extension("sch");
                 let twin = twin.file_name().filter(|_| is_board).unwrap_or_default();
@@ -115,7 +119,7 @@ pub fn kind(path: &Path) -> io::Result<Option<Kind>> {
             let data = fs::read(path)?;
             match orcad::parts_of(path, &data) {
                 Some(mut with) => {
-                    with.extend(orcad::partner(path, &data).map(|p| p.0));
+                    with.extend(partner(path, &data).map(|p| p.0));
                     Kind::Design(Files { with, order: 1 })
                 }
                 None => Kind::Other("another program"),
@@ -127,9 +131,20 @@ pub fn kind(path: &Path) -> io::Result<Option<Kind>> {
             let with = orcad::schematic_of(folder, &data).into_iter().collect();
             Kind::Design(Files { with, order: 0 })
         }
-        "pcb" | "asc" | "txt" if ecad_pads::is_one(&head()?) => {
-            Kind::Design(Files { order: 1, ..Files::default() })
+        e if PIECES.contains(&e) && (!matches!(e, "asc" | "txt") || ecad_pads::is_one(&head()?)) => {
+            // Texts and programs in C have such endings too.
+            let is_text = e.len() < 3;
+            if is_text && !head()?.trim_ascii_start().starts_with(b"*PADS") {
+                return Ok(None);
+            }
+            let data = fs::read(path)?;
+            match is_piece(&path.to_string_lossy(), &data) {
+                true => Kind::Library,
+                false if matches!(e, "asc" | "txt") => pads(path, &data),
+                false => return Ok(None),
+            }
         }
+        "pcb" if ecad_pads::is_one(&head()?) => pads(path, &fs::read(path)?),
         "pcb" | "asc" | "txt" => match other(&ending, &head()?) {
             Some(program) => Kind::Other(program),
             None if ending == "pcb" => Kind::Other("another program"),
@@ -141,6 +156,18 @@ pub fn kind(path: &Path) -> io::Result<Option<Kind>> {
         },
     };
     Ok(Some(kind))
+}
+
+/// A design of PADS, whose board and schematic do not name each other. Many people keep the file of
+/// PADS and its export as text side by side, and one of them is enough.
+fn pads(path: &Path, data: &[u8]) -> Kind {
+    let mut with = copies(path, data);
+    if let Some((other, content)) = partner(path, data) {
+        with.extend(copies(&other, &content));
+        with.push(other);
+    }
+    let is_text = data.starts_with(b"*") || data.starts_with(b"!");
+    Kind::Design(Files { with, order: if is_text { 1 } else { 2 } })
 }
 
 /// Of files that can hold designs or parts.

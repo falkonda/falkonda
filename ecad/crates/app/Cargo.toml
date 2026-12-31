@@ -48,6 +48,7 @@ ecad-library = { workspace = true, features = ["net"] }
 ecad-link.workspace = true
 ecad-merge.workspace = true
 ecad-mend.workspace = true
+ecad-solder.workspace = true
 ecad-heat.workspace = true
 ecad-helper.workspace = true
 ecad-intent.workspace = true

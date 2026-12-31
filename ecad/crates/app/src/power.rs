@@ -366,6 +366,7 @@ impl App {
             (self.live.open, Command::Live),
             (self.switch_on.open, Command::FirstOn),
             (self.remarks.open, Command::Remarks),
+            (self.broken.open, Command::Broken),
             (self.analyzer.open, Command::Analyzer),
             (self.signals.open, Command::Signals),
             (self.aide.open, Command::Aide),
@@ -384,6 +385,9 @@ impl App {
         }
         self.switch_on.open &= keep == Command::FirstOn;
         self.remarks.open &= keep == Command::Remarks;
+        if self.broken.open && keep != Command::Broken {
+            self.broken_or_not();
+        }
         if self.differs.open && keep != Command::Differs {
             self.differs = Default::default();
             self.changed.all();

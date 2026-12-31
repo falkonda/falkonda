@@ -107,7 +107,7 @@ pub struct Work {
     pub sight: crate::sight::Sight,
     pub room: Rect,
     /// Planes that show, and the centre of mass.
-    pub planes: Vec<On>, pub heart: bool,
+    pub planes: Vec<On>, pub heart: bool, /** What the bar of tools goes by. */ pub has: crate::table::Has,
 
     pub checks: Option<Checks>,
     /// Held while the bodies are weighed beside the window. That stops when it is gone.
@@ -177,7 +177,7 @@ impl Work {
         scene.cam = Cam { yaw: -62f64.to_radians(), pitch: if empty { 28f64 } else { 38.0 }.to_radians(), ..Cam::default() };
         Self {
             id, asm: None, clock: 0.0, spare: false, vals: part.values(), part, past: History::default(), links: BTreeMap::new(), with: vec![], no: 1, asked: 0, have: 0, quick: false, asked_quick: false, built: None, shown: vec![], early: None, before: vec![], hand: 0, touched: 0.0, took: 0.0, mends: BTreeMap::new(), mends_of: 0, pale: false, bare: false, dull: None,
-            sel: vec![], marks: vec![], hot: None, hot_step: None, hot_plane: None, tool: None, known: Default::default(), film: None, prints: vec![], drawn: vec![], boards: vec![], point: None, laid: None, bed: None, open: false, lift: 0.0, code: Default::default(), cut: Cutting::default(), sliced: None, table: Table::default(), coils: vec![], sketch: None, scene, moved: true, flight: None, own_view: true, sight: Default::default(), room: Rect::default(), planes: if empty { vec![On::Top, On::Front, On::Right] } else { vec![] }, heart: false, checks: None, weighing: None,
+            sel: vec![], marks: vec![], hot: None, hot_step: None, hot_plane: None, tool: None, known: Default::default(), film: None, prints: vec![], drawn: vec![], boards: vec![], point: None, laid: None, bed: None, open: false, lift: 0.0, code: Default::default(), cut: Cutting::default(), sliced: None, table: Table::default(), coils: vec![], sketch: None, scene, moved: true, flight: None, own_view: true, sight: Default::default(), room: Rect::default(), planes: if empty { vec![On::Top, On::Front, On::Right] } else { vec![] }, heart: false, has: Default::default(), checks: None, weighing: None,
         }
     }
 
@@ -508,10 +508,13 @@ pub fn light(l: &[Shown]) -> bool {
     }
     faces < 1500
 }
-/// Volume in mm³, mass in grams and centre of mass of the bodies of a part.
+/// Volume in mm³, mass in grams and centre of mass of the bodies of a part. What has no material yet weighs nothing, see `open_of`, and
+/// where nothing has one the middle counts as if all were made of the same.
 pub fn mass_of(part: &Part, shown: &[Shown]) -> Option<(f64, f64, Vec3)> {
-    let (mut v, mut g, mut c) = (0.0, 0.0, Vec3::ZERO);
-    for s in shown { let m = s.solid.body.mass().ok()?; let w = material(part.material_of(s.solid.id)).grams(m.volume); v += m.volume; g += w; c += m.center * w; }
-    (g > 0.0).then(|| (v, g, c / g))
+    let (mut v, mut g, mut c, mut q) = (0.0, 0.0, Vec3::ZERO, Vec3::ZERO);
+    for s in shown { let m = s.solid.body.mass().ok()?; let w = material(part.material_of(s.solid.id)).grams(m.volume); v += m.volume; g += w; c += m.center * w; q += m.center * m.volume; }
+    (v > 0.0).then(|| (v, g, if g > 0.0 { c / g } else { q / v }))
 }
+/// How many of the bodies nobody has chosen a material for. A surface weighs nothing anyway.
+pub fn open_of(part: &Part, shown: &[Shown]) -> usize { shown.iter().filter(|s| !s.solid.body.sheet && !material(part.material_of(s.solid.id)).known()).count() }
 

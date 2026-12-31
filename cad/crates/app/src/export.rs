@@ -142,7 +142,7 @@ fn three_mf(title: &str, skins: &[Skin], to: &[Place]) -> Vec<u8> {
     let _ = writeln!(m, "<metadata name=\"Title\">{}</metadata>\n<resources>\n<basematerials id=\"1\">", xml(title));
     let mut kinds: Vec<(&str, Option<[u8; 3]>)> = vec![];
     for s in skins { if !kinds.contains(&(&*s.material, s.color)) { kinds.push((&s.material, s.color)); } }
-    for (k, own) in &kinds { let c = own.map_or_else(|| crate::work::swatch(k).0, |c| [f32::from(c[0]) / 255.0, f32::from(c[1]) / 255.0, f32::from(c[2]) / 255.0, 1.0]); let h = |v: f32| (v.clamp(0.0, 1.0) * 255.0).round() as u8; let _ = writeln!(m, "<base name=\"{}\" displaycolor=\"#{:02X}{:02X}{:02X}\"/>", xml(material(k).name), h(c[0]), h(c[1]), h(c[2])); }
+    for (k, own) in &kinds { let c = own.map_or_else(|| crate::work::swatch(k).0, |c| [f32::from(c[0]) / 255.0, f32::from(c[1]) / 255.0, f32::from(c[2]) / 255.0, 1.0]); let h = |v: f32| (v.clamp(0.0, 1.0) * 255.0).round() as u8; let _ = writeln!(m, "<base name=\"{}\" displaycolor=\"#{:02X}{:02X}{:02X}\"/>", xml(Some(material(k)).filter(|m| m.known()).map_or("Default", |m| m.name)), h(c[0]), h(c[1]), h(c[2])); }
     m += "</basematerials>\n";
     for (i, (s, q)) in skins.iter().zip(to).enumerate() {
         let k = kinds.iter().position(|k| *k == (&*s.material, s.color)).unwrap_or(0);
@@ -258,7 +258,7 @@ fn step(list: &[Goes]) -> Result<Vec<u8>, String> {
     let list = settle(list)?;
     let parts: Vec<Named<'_, kern_occt::Body>> = list.iter().map(|b| Named { name: &b.name, bodies: std::slice::from_ref(&b.body) }).collect();
     let bytes = Occt.write(&Ctx::new(0, Cancel::default()), Format::Step, &parts).map_err(|e| e.message)?;
-    let looks: Vec<_> = list.iter().map(|g| app_doc::stepfile::Paint { color: g.color.or_else(|| crate::picture::chosen(&g.material).then(|| material(&g.material).look.rgb())), faces: g.faces.clone(), count: g.count }).collect();
+    let looks: Vec<_> = list.iter().map(|g| app_doc::stepfile::Paint { color: g.color.or_else(|| crate::picture::chosen(&g.material).then(|| material(&g.material).look.rgb())), faces: g.faces.clone(), count: g.count, stuff: Some(material(&g.material)).filter(|m| crate::picture::chosen(m.id) && m.density > 0.0).map(|m| (m.name.to_string(), m.density)) }).collect();
     Ok(match String::from_utf8(bytes) { Ok(t) => app_doc::stepfile::paint(&t, &looks).into_bytes(), Err(e) => e.into_bytes() })
 }
 fn bodies(w: &crate::work::Work) -> Vec<Goes> {

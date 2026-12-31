@@ -7,6 +7,7 @@ use app_sketch::{Point2, Sketch as Paper};
 use kern_math::Vec3;
 use kern_occt::Occt;
 use kern_script::Kernel;
+use kern_script::kernel::{Path, Seg3};
 use std::f64::consts::PI;
 
 mod common;
@@ -32,7 +33,7 @@ fn led(c: Curve, s: Sweep) -> Part {
     p
 }
 fn wire(d: f64) -> Sweep { Sweep { wire: Some(d.into()), ..Default::default() } }
-fn stops(l: &[[f64; 3]]) -> Vec<Stop> { l.iter().map(|p| Stop { x: p[0].into(), y: p[1].into(), z: p[2].into() }).collect() }
+fn stops(l: &[[f64; 3]]) -> Vec<Stop> { l.iter().map(|p| Stop { x: p[0].into(), y: p[1].into(), z: p[2].into(), ..Default::default() }).collect() }
 /// How long a helix is that begins at `r` and grows by `grow` with each turn.
 fn long(r: f64, pitch: f64, turns: f64, grow: f64) -> f64 {
     let n = 100_000;
@@ -246,4 +247,50 @@ fn what_is_wrong_with_a_formula() {
     assert_eq!(said(formula("t", "2", "3", 7.0, 7.0)), "It begins and ends at the same t. Give it a way to run");
     assert!(said(formula("t", "sin(1e", "0", 0.0, 1.0)).starts_with("Y: "));
     assert_eq!(said(formula("t", "10*sin(1000000*t)", "0", 0.0, 100.0)), "It has too much detail to be made. Let t run less far");
+}
+
+/// A pipe that runs straight, swings, and runs straight again, with a corner of its own.
+#[test]
+fn a_line_of_straight_and_smooth_pieces() {
+    let mut all = stops(&[[0.0, 0.0, 0.0], [40.0, 0.0, 0.0], [40.0, 40.0, 0.0], [60.0, 80.0, 30.0], [60.0, 80.0, 70.0]]);
+    all[2].leg = Some(Leg::Smooth);
+    all[1].round = Some(9.0.into());
+    let c = Curve { how: Bow::Through, stops: all, straight: true, r: 4.0.into(), ..Default::default() };
+    let b = fine(&led(c.clone(), wire(5.0)));
+    let w = b.steps[0].did.way.clone().unwrap();
+    assert!(matches!(w.segs[..], [Seg3::Line { .. }, Seg3::Arc { .. }, Seg3::Line { .. }, Seg3::Nurbs(_), Seg3::Line { .. }]), "{w:?}");
+    // the length of the corner is that of its own radius
+    near(app_engine::length(&Path { segs: w.segs[..3].to_vec() }), 80.0 - 18.0 + 9.0 * PI / 2.0);
+    // closed as well
+    let mut c = Curve { closed: true, ..c };
+    c.stops[4].leg = Some(Leg::Smooth);
+    fine(&led(c, wire(5.0)));
+}
+
+/// Points that hold on to a corner of the part and to the end of a drawn line go with them.
+#[test]
+fn points_that_hold_on_follow() {
+    let mut p = Part::new("t");
+    let a = p.add(Does::Simple(Simple { w: 40.0.into(), l: 20.0.into(), h: 10.0.into(), ..Default::default() }));
+
+    let mut s = Paper::new();
+    let line = s.line([60.0, 0.0], [80.0, 30.0]).unwrap().number();
+    let k = p.add(Does::Sketch(Sketch { draw: Drawing(s), ..Default::default() }));
+    let b = Engine::default().build(&p, &Order::default()).unwrap();
+    let s = &b.bodies[0];
+    let corner = Vec3::new(20.0, 10.0, 10.0);
+    let (i, last) = (0..s.body.edges().unwrap().len()).find_map(|i| { let e = app_engine::ends(&s.body, i)?; e.iter().position(|q| q.dist(corner) < 1e-6).map(|k| (i, k == 1)) }).unwrap();
+    let Some(Pick::Edge(e)) = app_engine::pick_edge(s, i) else { panic!() };
+    let tie = |t: Tip, z: f64| Stop { tie: Some(t), z: z.into(), ..Default::default() };
+    let c = p.add(Does::Curve(Curve { how: Bow::Through, straight: true, stops: vec![tie(Tip { edge: Some(e), last, ..Default::default() }, 5.0), tie(Tip { of: k, line, last: true, ..Default::default() }, 0.0)], ..Default::default() }));
+    let ends = |p: &Part| { let b = Engine::default().build(p, &Order::default()).unwrap(); let w = b.step(c).unwrap().did.way.clone().unwrap(); let Seg3::Line { a, b } = w.segs[0] else { panic!("{w:?}") }; [a, b] };
+    let [x, y] = ends(&p);
+    assert!(x.dist(Vec3::new(20.0, 10.0, 15.0)) < 1e-9 && y.dist(Vec3::new(80.0, 30.0, 0.0)) < 1e-9, "{x:?} {y:?}");
+    if let Does::Simple(q) = &mut p.step_mut(a).unwrap().does { q.w = 60.0.into(); q.h = 25.0.into(); }
+    let [x, _] = ends(&p);
+    assert!(x.dist(Vec3::new(30.0, 10.0, 30.0)) < 1e-9, "{x:?}");
+    // without the block that point is gone, and one alone is no line
+    let mut q = p.clone();
+    q.remove(&[a]);
+    assert!(q.step(c).is_none() && q.step(k).is_some());
 }

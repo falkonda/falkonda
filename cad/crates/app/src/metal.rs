@@ -200,7 +200,7 @@ fn grams_of(w: &Work, body: Name, b: &Blank) -> f64 { material(w.part.material_o
 pub fn report(a: &App) -> Result<String, String> {
     let (p, w) = (a.laid().ok_or("the flat pattern is not open")?, a.work().ok_or("no part is open")?);
     let b = match &p.blank { Some(Ok(b)) => b, Some(Err(f)) => return Err(f.why.clone()), None => return Err("it is not ready".into()) };
-    let mut s = format!("{}: {} × {} × {} mm, {} cut length, {}, K factor {}\n", w.body_name(p.body), fmt(b.size.x, 3), fmt(b.size.y, 3), fmt(b.metal.t, 3), format_args!("{} mm", fmt(b.cut(), 1)), grams(grams_of(w, p.body, b)), fmt(b.metal.k, 3));
+    let mut s = format!("{}: {} × {} × {} mm, {} cut length, {}, K factor {}\n", w.body_name(p.body), fmt(b.size.x, 3), fmt(b.size.y, 3), fmt(b.metal.t, 3), format_args!("{} mm", fmt(b.cut(), 1)), a.flat_weight().map_or("no material yet".into(), grams), fmt(b.metal.k, 3));
     for (i, q) in b.bends.iter().enumerate() { let _ = writeln!(s, "  {}: {} {}°, R{}, {} mm long, takes {} mm, deduction {} mm", i + 1, way(q.up), fmt(q.th.to_degrees(), 2), fmt(q.r, 3), fmt(q.long(), 2), fmt(q.takes, 3), fmt(q.less, 3)); }
     for c in &p.cares { let _ = writeln!(s, "  ! {}", c.say()); }
     Ok(s.trim_end().into())
@@ -520,7 +520,7 @@ impl App {
         self.exported(&p, r.map_err(|e| e.to_string()));
         self.dirty = true;
     }
-    pub fn flat_weight(&self) -> Option<f64> { let (p, w) = (self.laid()?, self.work()?); if let Some(Ok(b)) = &p.blank { Some(grams_of(w, p.body, b)) } else { None } }
+    pub fn flat_weight(&self) -> Option<f64> { let (p, w) = (self.laid()?, self.work()?); if let Some(Ok(b)) = &p.blank { Some(grams_of(w, p.body, b)).filter(|g| *g > 0.0) } else { None } }
     /// Where a place of the flat sheet is on the stage while it lies flat.
     pub fn flat_at(&self, p: Point2) -> Option<Vec3> { let q = self.laid()?; let Some(Ok(b)) = &q.blank else { return None }; let [o, x, y, _] = b.home(); Some(q.frame.as_ref()?.to_local(o + x * p.x + y * p.y)) }
     /// The face that stays, in words.

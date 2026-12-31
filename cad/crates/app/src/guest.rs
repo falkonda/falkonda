@@ -81,6 +81,9 @@ pub trait Guest {
 
 /// Makes guests, and knows which files are theirs.
 pub trait Maker {
+    /// What the installer was told since the last start: which half of the program somebody wants to see. `Unsaid` if it only put a new
+    /// version in the place of an old one, whose people had everything.
+    fn told(&mut self) -> Option<crate::set::Uses> { None }
     /// What one of them is called: "circuit board".
     fn what(&self) -> &'static str;
     /// A sign of `assets/icons.txt`.

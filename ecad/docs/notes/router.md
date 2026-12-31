@@ -12,7 +12,7 @@
 - Length tuning has its own note: [length-tuning](length-tuning.md).
 - All pads of a chip can be led out at once: in the window (X, or the button at a chosen chip) and as `ecad fanout BOARD U1`, see below.
 - Tracks along a line that is drawn roughly: in the window (Q) and as `ecad along BOARD U1 20,8 40,8 J1`, see below.
-- Next: whole buses at once when a big chip moves.
+- Next: vias to one layer only where pads are led out, and chips of 60 pads and more on full boards (what stays open is in the numbers below).
 - Most votes in KiCad's tracker: thick tracks that enter pads smartly (#8027, done), several tracks side by side (#2186, done), dragging pairs (#2005, done), pushing while parts are placed or dragged (#5291, #4214, done), dragging several tracks (#15766, done), BGA fanout (#9568, done).
 - Not done: filling areas again after a track in the window; new teardrops after a drag; tracks that get narrower in the middle, such as between two pins; vias that are pushed out of the area of their net; tuning the length of a pair's line again after a drag.
 
@@ -68,16 +68,22 @@
 - `Router::start_carry` takes hold of parts, `carry_to` puts them somewhere (moved, turned, on the other side), always seen from where they were at the start. So the way of the pointer does not matter, and back at the start all is as it was. `Carry` (`carry.rs`) does this:
   1. What moves is put down locked: pads, vias in and near them that nothing else needs, tracks between two moved pads.
   2. Tracks in the way are pushed aside. What can't be pushed is taken up and led anew (`mend.rs`).
-  3. The tracks of the part (`Strand`) are laid, the shortest first: by bending the old one, by pushing others, or by a search with vias that may take up others, which are then led anew too. If pushing makes others longer by more than `DETOUR`, the search is tried as well and the shorter outcome wins.
-  4. Each net is compared with the start, and what is not joined any more is joined (`join_lost`). Then ends and vias that lead nowhere are cut off (`tips.rs`).
+  3. Tracks that end side by side at the part, three or more of one width on one layer, are laid all at once (`lead_together`, `herd.rs`): each keeps as much of its old way as it likes, and places that two want get dearer each round. So a bus stays a bus. Whoever finds no way there goes on with 4.
+  4. The other tracks of the part (`Strand`) are laid, the shortest first: by bending the old one, by pushing others, or by a search with vias that may take up others, which are then led anew too. If pushing makes others longer by more than `DETOUR`, the search is tried as well and the shorter outcome wins.
+  5. Each net is compared with the start, and what is not joined any more is joined (`join_lost`). Small steps are smoothed out (`smooth`). Then ends, vias and pieces that lead nowhere are cut off (`tips.rs`, `clear_rests`).
+- No single track may use up the time of all others: clearing the place gets a quarter of it, each track a fifteenth.
 - What has no way is named, never left out silently: `open_ends`, and `clashes` for locked tracks and those of length patterns.
 - After the areas are filled anew, a pad may have lost an area that joined it. `ecad_connect::Network::lost` finds that by comparing with the board before, `rejoin` (`rejoin.rs`) lays tracks. The window does it with the filling (`filling.rs`), as a part of the same undo step.
 - Things that were too close before a move may stay so, but not get closer (`World::old_gap`).
 - In the window (`aside.rs`): 80 ms while the pointer moves, 1.5 s when it rests or the part is put down. If time ran out, up to 10 s more; Esc or a click takes what there is.
+- Trap: some boards have the same track twice. The router knows only one of them (`World::add_first`), but `doubles` takes the other one off with it. Before that it stayed behind and shorted what came there.
+- Trap: pushing can call a line done that lies on another one. `Shove::missed` looks at all changed lines and vias once more after each push.
+- Trap: two vias of one net and size on the same spot don't see each other (KiCad's rule), so whatever puts one down has to ask for it.
+- Holes of vias keep away from slots too, also of their own net. KiCad's router leaves slots out, its design checks don't.
 - Trap: tracks of length patterns are locked for the router. They must be named as in the way, or they get shorted.
 - Trap: pads of net ties are known by their place on the board, so a moved one asks with its old place (`Item::pose`).
 - Trap: a search that starts at all of an old track prefers its end, as that is the nearest. The part of it that stays counts as length too (`Demand::rest`). Without that there are square corners.
-- Checked with `crates/route/tests/moves.rs` (its header names the settings) on 10 demo boards, random parts by up to 2 mm where the part itself has room, 1.5 s at most:
+- Checked with `crates/route/tests/moves.rs` (its header names the settings) on 10 demo boards, random parts by up to 2 mm where the part itself has room, 1.5 s at most (26 December 2026):
 
 | | fine | connection open | too close | not told |
 | --- | --- | --- | --- | --- |
@@ -87,7 +93,19 @@
 
 - Half of the moves take 1 to 29 ms, by the board; 9 in 10 under 10 ms to 1.5 s. What is left open is mostly dense: chips with 60 to 160 pads in full memory buses, where time runs out (100 pads: 106 open after 1.5 s, 22 after 15 s).
 - KiCad 11 checked 87 of these boards: nothing new is too close or touches. It finds the same open connections, and one more between two poured areas.
-- Next here: fewer searches for big chips, such as leading a whole bus at once.
+- Large parts alone, on 31 December 2026 (11 demo boards, parts with 20 joined pads and more, 70 moves, 1.5 s at most), and parts of any size (330 moves). "Before" is without whole buses:
+
+| | fine | open ends | more vias | half take |
+| --- | --- | --- | --- | --- |
+| large, before | 44 of 70 | 436 | 571 | 0.48 s |
+| large | 49 of 70 | 268 | 347 | 0.53 s |
+| any size, before | 301 of 330 | 179 | 362 | 3.9 ms |
+| any size | 302 of 330 | 102 | 280 | 5.6 ms |
+| vme-wren, 30 pads and more, before | 1 of 8 | 150 | -62 | 1.6 s |
+| vme-wren, 30 pads and more | 3 of 8 | 94 | -34 | 1.4 s |
+
+- KiCad 11 checked the 70 large ones before and after: no new short, no new crossing. New too close are 3, all at locked length patterns, and the app names them. Vias still come near each other's holes inside of two modules that lie on each other (CM5 board).
+- Next here: full boards. On a board like tinytapeout or vme-wren a chip of 48 pads and more still leaves tracks open; the time runs out, and there is no room for a bus that has to turn its order.
 
 ## Along a drawn line
 - `Router::meaning` (`sketch.rs`) tells what a line connects. From a whole part to another: all that is open between them, or if nothing is, what is joined already, to lead it anew. From a pad: only that one. Grounds and supplies are left out unless there is nothing else.

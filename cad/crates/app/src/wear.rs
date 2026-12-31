@@ -194,7 +194,7 @@ pub fn sheet(v: &V<'_>) -> Option<El> {
         _ => vec![],
     };
     of.dedup_by_key(|m| m.id);
-    let fits = if let [m] = of[..] { Some(m) } else { None };
+    let fits = if let [m] = of[..] { Some(m).filter(|m| m.known()) } else { None };
     let e = e.kid(surfaces(v, now, &Sheet { plain: plain(&on), paints: true, fits, set: App::wear }));
     Some(frame(t, "wear", vec![title(t, None, &called, Some(para(say, body(), t.ink2))), e], Some(row().kid(btn(t, None, "Done", Look::Main, act(|a| { a.close_wear(); })).grow(1.0)))))
 }
