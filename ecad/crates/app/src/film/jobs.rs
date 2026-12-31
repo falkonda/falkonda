@@ -54,6 +54,7 @@ pub(super) fn film(does: Does) -> Option<(f32, &'static str, Draw)> {
         Command::Simulate => (3.6, "The brighter, the hotter.", heat),
         Command::FirstOn => (4.4, "Measure where it says. If it is wrong, it names the part.", first_on),
         Command::Shocks => (4.8, "A spark breaks the chip, unless a diode at the plug leads it away.", shocks),
+        Command::Broken => (4.6, "One part after the other breaks, and the list says what happens then.", broken),
         Command::Plots => (3.8, "Click a wire to see its voltage.", plots),
         Command::Analyzer => (3.8, "How well an antenna takes its frequency.", analyzer),
         Command::Make => (3.8, "One file for each layer, all in one folder.", make),
@@ -772,6 +773,29 @@ fn shocks(s: &mut Stage) {
         let gone = s.since(start + 0.6, 0.3);
         s.dot([107.0, 50.0], 17.0, theme::ERROR.fade(0.6 * gone));
         s.words([95.0, 78.0], "15 A", 11.0, theme::ERROR.fade(gone));
+    }
+}
+
+/// One part after the other gets a cross, and a line says what comes of it.
+fn broken(s: &mut Stage) {
+    board(s, BOARD);
+    for (i, p) in PLACES.iter().enumerate() {
+        put(s, i, p.0);
+    }
+    let all = [(0, "dies", theme::ERROR), (1, "212 °C", theme::ERROR), (2, "goes on", theme::QUIET)];
+    for (i, (part, words, color)) in all.into_iter().enumerate() {
+        let from = 0.4 + 1.3 * i as f32;
+        let (now, gone) = (s.since(from, 0.3), s.since(from + 1.1, 0.2));
+        let lit = if i == 2 { now } else { now * (1.0 - gone) };
+        if lit <= 0.0 {
+            continue;
+        }
+        let [x, y] = PLACES[part].0;
+        s.dot([x, y], 11.0, color.fade(0.35 * lit));
+        for [a, b] in [[-6.0, 6.0], [6.0, -6.0]] {
+            s.line(&[[x + a, y - 6.0], [x + b, y + 6.0]], 2.0, theme::TEXT.fade(lit));
+        }
+        s.words([42.0, 88.0], words, 12.0, color.fade(lit));
     }
 }
 

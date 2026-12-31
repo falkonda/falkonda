@@ -73,7 +73,7 @@ pub(crate) struct Zone {
 /// What all sparks of a board need to know.
 pub(crate) struct Ground<'b, 'a> {
     pub bench: &'b Bench<'a>,
-    pub view: View<'a>,
+    pub view: View<'b>,
     pub rest: &'b State,
     picture: Picture<'a>,
     pub grounds: Grounds,
@@ -116,7 +116,7 @@ pub(crate) fn apart(view: &View, net: NetId, a: u32, b: u32) -> f64 {
 impl<'b, 'a> Ground<'b, 'a> {
     pub fn new(bench: &'b Bench<'a>, rest: &'b State) -> Ground<'b, 'a> {
         let view = bench.view();
-        let picture = Picture::new(view.board);
+        let picture = Picture::new(bench.board);
         let nets: Vec<NetId> =
             (0..view.board.nets.len() as u32).map(NetId).filter(|&n| view.roles.kind(n) == NetKind::Ground).collect();
         let grounds = picture.grounds(&nets);

@@ -43,6 +43,7 @@ Falkonda's own.
 | `Shift F11` | what the circuit does, in plots |
 | `F12` | network analyzer |
 | `Shift F12` | sparks from hands, and the kick of coils |
+| `Alt F12` | break each part once |
 | `Ctrl M` | files for the factory |
 | `Ctrl P` | print, or make a PDF |
 

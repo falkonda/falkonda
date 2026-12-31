@@ -20,6 +20,7 @@ experience.
 | See what has changed, or put the work of two people together | [Compare two versions](guide/compare.md) |
 | Protect it from sparks and from its own relays | [Sparks and kicks](guide/run.md#sparks-and-kicks) |
 | Switch the real board on, or find what is broken | [First switch-on](guide/run.md#first-switch-on) |
+| Know what happens when a part breaks | [Break each part once](guide/run.md#break-each-part-once) |
 | Bring a design from another program | [Other programs](guide/import.md) |
 | Let an AI help while I watch | [Work with an AI](guide/work-with-an-ai.md) |
 | Work without a window | [Commands and scripts](guide/commands.md) |

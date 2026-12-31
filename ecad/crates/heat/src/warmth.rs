@@ -63,6 +63,22 @@ impl Body<'_> {
         spots: &[Spot],
         before: Option<&Warmth>,
     ) -> Warmth {
+        self.solve(air, parts, spots, before, [SETTLED, GOOD])
+    }
+
+    /// Several times faster, to about one part in a hundred.
+    pub fn warmth_about(&self, air: Air, parts: &[Source], before: Option<&Warmth>) -> Warmth {
+        self.solve(air, parts, &[], before, [2.0, 1e-3])
+    }
+
+    fn solve(
+        &self,
+        air: Air,
+        parts: &[Source],
+        spots: &[Spot],
+        before: Option<&Warmth>,
+        [settled, good]: [f64; 2],
+    ) -> Warmth {
         let count = self.len();
         let floors = self.floors.len();
         let mut links = self.links.clone();
@@ -128,10 +144,10 @@ impl Body<'_> {
                 }
                 None => solver.insert(Solver::new(Web::new(ground.len(), &links, ground))),
             };
-            let next = solver.solve_until(rise.clone(), &watts, GOOD);
+            let next = solver.solve_until(rise.clone(), &watts, good);
             let change = next.iter().zip(&rise).map(|(a, b)| (a - b).abs()).fold(0.0, f64::max);
             rise = next;
-            if change < SETTLED {
+            if change < settled {
                 break;
             }
         }

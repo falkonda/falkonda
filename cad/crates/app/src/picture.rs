@@ -154,7 +154,7 @@ pub fn stuff(w: &Work, b: Name) -> Stuff { made_of(w.part.look(b).wear(), w.part
 /// Whether somebody said what a body looks like, by an appearance or a material: no ready look takes that away.
 pub fn own(w: &Work, b: Name) -> bool { let l = w.part.look(b); l.wear().is_some() || !l.material.is_empty() || w.part.circuit(b).is_some() || chosen(&w.part.material) }
 /// Not what every new part is made of.
-pub fn chosen(material: &str) -> bool { material != app_doc::Part::default().material }
+pub fn chosen(kind: &str) -> bool { kind != app_doc::Part::default().material && material(kind).known() }
 pub fn made_of(wear: Option<Wear>, kind: &str) -> Stuff {
     if let Some(w) = wear { return w.into(); }
     material(kind).look.into()

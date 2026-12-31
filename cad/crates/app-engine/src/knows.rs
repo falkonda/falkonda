@@ -36,6 +36,8 @@ pub enum Knows {
     Pieces(Arc<Pieces>),
     /// `back` leads to where the first one is.
     Copy { of: Arc<Knows>, back: Transform },
+    /// It was made `k` times as large along X, Y and Z, away from `at`.
+    Pressed { of: Arc<Knows>, at: Vec3, k: Vec3 },
 }
 
 /// The faces of something that came as a whole, each with its middle.
@@ -87,6 +89,13 @@ fn moved(l: &Lie, t: &Transform) -> Lie {
         Sits::Other => Sits::Other,
     };
     Lie { sits, hollow: l.hollow, rim: l.rim.iter().map(|p| t.point(*p)).collect(), from: l.from.clone() }
+}
+
+/// Where it was before it was made `k` times as large. Something round has lost its size on the way, only its place is told.
+fn freed(l: &Lie, at: Vec3, k: Vec3) -> Lie {
+    let p = |p: Vec3| at + Vec3::new((p.x - at.x) / k.x, (p.y - at.y) / k.y, (p.z - at.z) / k.z);
+    let sits = match l.sits { Sits::Plane { o, n } => Vec3::new(n.x * k.x, n.y * k.y, n.z * k.z).normalized().map_or(Sits::Other, |n| Sits::Plane { o: p(o), n }), _ => Sits::Other };
+    Lie { sits, hollow: l.hollow, rim: l.rim.iter().map(|q| p(*q)).collect(), from: l.from.clone() }
 }
 
 /// Some place that belongs to a face and moves with it.
@@ -185,6 +194,7 @@ impl Knows {
             Knows::Slice { n } => match l.sits { Sits::Plane { n: k, .. } => Side::Cut(u32::from(k.dot(*n) < 0.0)), _ => Side::Cut(0) },
             Knows::Pieces(all) => Side::Piece(all.nearest(l).unwrap_or(0)),
             Knows::Copy { of, back } => of.side(&moved(l, back)),
+            Knows::Pressed { of, at, k } => of.side(&freed(l, *at, *k)),
         }
     }
 }

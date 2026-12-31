@@ -300,7 +300,7 @@ const WORDS: &[(Command, &[Origin], &[&str])] = &[
     (Command::Names, &[], &["Silkscreen", "Printed names", "Reference designators", "Hide names of parts", "Labels"]),
     (Command::Names, &[KiCad], &["Edit Text and Graphics Properties"]),
     (Command::Names, &[EasyEda], &["Hide Designator"]),
-    (Command::Check, &[], &["Electrical rules", "ERC", "Errors", "Problems"]),
+    (Command::Check, &[], &["Electrical rules", "ERC", "Errors", "Problems", "Will it solder", "Tombstoning"]),
     (Command::Check, &[KiCad], &["Electrical Rules Checker"]),
     (Command::Check, &[Altium], &["Validate Project", "Compile"]),
     (Command::Check, &[OrCad], &["Design Rules Check"]),
@@ -319,6 +319,11 @@ const WORDS: &[(Command, &[Origin], &[&str])] = &[
         Command::Shocks,
         &[],
         &["ESD", "Static discharge", "Electrostatic discharge", "Lightning", "Surge", "TVS diode", "IEC 61000-4-2", "Protection", "Flyback diode", "Freewheeling diode", "Snubber", "Back EMF"],
+    ),
+    (
+        Command::Broken,
+        &[],
+        &["FMEA", "Failure modes", "Failure analysis", "Single fault", "Fault injection", "Test coverage", "Safety review"],
     ),
     (
         Command::FirstOn,

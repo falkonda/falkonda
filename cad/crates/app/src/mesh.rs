@@ -18,7 +18,7 @@ pub struct Seen { data: Arc<String>, from: Arc<Meshes>, pub way: Way, pub is: Op
 #[derive(Default)]
 pub struct Held { seen: Vec<Seen>, /** The newest wish: whatever was asked for before it is not wanted any more. */ wish: u64, pub busy: Option<(u32, Way)> }
 
-fn named(m: &Meshes, d: &Opened) -> Vec<Said> { d.solids.iter().map(|(b, count)| Said { name: m.bodies[*b].name.clone(), color: m.bodies[*b].color, faces: vec![], count: *count }).collect() }
+fn named(m: &Meshes, d: &Opened) -> Vec<Said> { d.solids.iter().map(|(b, count)| Said { name: m.bodies[*b].name.clone(), color: m.bodies[*b].color.map(app_doc::pic::Wear::Paint), faces: vec![], count: *count, stuff: None }).collect() }
 fn made(m: &Meshes, w: Way) -> Result<Opened, String> { app_mesh::open(m, UNITS[w.unit].1, w.round).ok_or_else(|| "there is no shape in it".to_string()) }
 
 impl App {
