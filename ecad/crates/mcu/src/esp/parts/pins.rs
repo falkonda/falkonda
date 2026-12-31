@@ -162,7 +162,7 @@ impl Parts {
             f if f == 1 || f == 0 && self.wiring().plain >> p & 1 != 0 => {
                 let signal = conf & 0xFF;
                 let own = self.pin_bit(DRIVES, p);
-                let (takes, is_on, level) = if signal == OWN || signal > OWN && self.model() != Model::S3 {
+                let (takes, is_on, level) = if signal == OWN || signal > OWN && !self.has_lines {
                     (NOTHING, own, self.pin_bit(OUT, p))
                 } else {
                     let is_on = if conf >> 9 & 1 != 0 { own } else { self.drives(signal as u8) };

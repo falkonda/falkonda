@@ -73,7 +73,7 @@ const ERRORS_S3: [[[f64; 5]; 4]; 2] = [
 
 fn marks(model: Model) -> &'static [(f64, f64); 4] {
     match model {
-        Model::S3 => &MARKS_S3,
+        Model::S3 | Model::First => &MARKS_S3,
         Model::C6 => &MARKS,
         Model::C3 => &MARKS_C3,
         Model::H2 => &MARKS_H2,
@@ -105,7 +105,7 @@ pub struct Volts {
 
 fn error(model: Model, is_second: bool, range: usize, line: f64) -> f64 {
     let all = match model {
-        Model::S3 => &ERRORS_S3[usize::from(is_second)],
+        Model::S3 | Model::First => &ERRORS_S3[usize::from(is_second)],
         Model::C6 => &ERRORS,
         Model::C3 => &ERRORS_C3,
         Model::H2 => &ERRORS_H2,

@@ -15,6 +15,7 @@ impl Parts {
             Model::C6 => {}
             Model::C3 | Model::S3 => return self.c3_step(),
             Model::H2 => return self.h2_step(),
+            Model::First => return self.first_step(),
         }
         let from = self.bits(base::CLOCKS + 0x110, 16, 2);
         let by = self.get(base::CLOCKS + 0x118);
@@ -102,8 +103,8 @@ impl Parts {
     pub(super) fn slow(&self) -> f64 {
         match self.bits(base::LOW_CLOCKS, 0, 2) {
             1 => WATCH,
-            // The ESP32-C3 can take a part of its fast one.
-            2 if self.model().is_like_c3() => FAST / 256.0,
+            // The older ones can take a part of their fast one.
+            2 if self.model().is_like_c3() || self.has_lines => self.speeds().own / 256.0,
             _ => SLOW,
         }
     }
@@ -186,6 +187,7 @@ impl Parts {
             Model::C3 => return self.burn_c3(),
             Model::S3 => return self.burn_s3(),
             Model::H2 => return self.burn_h2(),
+            Model::First => return self.burn_first(),
         }
         self.set(base::FUSES + 0x48, 0xFFFE_0242);
         // Revision 0.2 of the chip, 4 MB of flash not inside.

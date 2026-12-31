@@ -58,7 +58,7 @@ impl Parts {
         let (a, b) = (f64::from(clock & 63), f64::from(clock >> 6 & 63));
         let by = f64::from((clock >> 12 & 0xFF) + 1) + if a > 0.0 { b / a } else { 0.0 };
         let div = self.get(at + 0x14);
-        let div = f64::from(div & 0xFFF) + f64::from(div >> 20 & 15) / 16.0;
+        let div = f64::from(div & 0xF_FFFF) + f64::from(div >> 20 & 15) / 16.0;
         div.max(1.0) * by * HZ as f64 / from
     }
 

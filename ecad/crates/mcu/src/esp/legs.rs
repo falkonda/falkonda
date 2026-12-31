@@ -97,6 +97,20 @@ const NAMES_S3: &[(&str, usize)] = &[
     ("SPICLK_N", 48),
 ];
 
+/// And in the first ESP32.
+const NAMES_FIRST: &[(&str, usize)] = &[
+    ("TXD0", 1),
+    ("U0TXD", 1),
+    ("TXD", 1),
+    ("RXD0", 3),
+    ("U0RXD", 3),
+    ("RXD", 3),
+    ("MTDI", 12),
+    ("MTCK", 13),
+    ("MTMS", 14),
+    ("MTDO", 15),
+];
+
 /// By the name of a pin, in capitals: `IO4`, `GPIO4/ADC1_CH4`, `MTMS`.
 pub fn pad_of(model: Model, name: &str) -> Option<Pad> {
     let (names, count) = match model {
@@ -104,6 +118,7 @@ pub fn pad_of(model: Model, name: &str) -> Option<Pad> {
         Model::C3 => (NAMES_C3, 22),
         Model::H2 => (NAMES_H2, 28),
         Model::S3 => (NAMES_S3, 49),
+        Model::First => (NAMES_FIRST, 40),
     };
     let words = || name.split(|c: char| !c.is_ascii_alphanumeric() && !"_+-".contains(c));
     let words = || words().map(|w| w.trim_matches(['-', '_'])).filter(|w| !w.is_empty());

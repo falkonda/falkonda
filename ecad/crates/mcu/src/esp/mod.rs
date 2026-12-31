@@ -23,7 +23,7 @@ pub use parts::air::Frame;
 use parts::sleep::Sleep;
 use parts::{HZ, Parts, reset};
 use model::Model;
-use space::{Space, Table};
+use space::{ROWS, Space, Table};
 use std::sync::Arc;
 
 /// A kind of chip, or a module with it.
@@ -43,7 +43,7 @@ impl EspKind {
         let word = names.split_whitespace().find(|w| w.contains("ESP32"))?;
         let (_, rest) = word.split_once("ESP32")?;
         let rest = rest.trim_start_matches(['-', '_']);
-        let models = [("C6", Model::C6), ("C3", Model::C3), ("H2", Model::H2), ("S3", Model::S3)];
+        let models = [("C6", Model::C6), ("C3", Model::C3), ("H2", Model::H2), ("S3", Model::S3), ("", Model::First)];
         let (model, rest) = models.iter().find_map(|(n, m)| Some((*m, rest.strip_prefix(n)?)))?;
         // The C61 is another one.
         if rest.starts_with(|c: char| c.is_ascii_digit()) {
@@ -110,6 +110,10 @@ impl Esp {
             parts: Parts::new(burnt.resets.clone(), burnt.front),
             quartz,
         };
+        if model == Model::First {
+            // Its table is for the memory beside it, too, which has smaller pages.
+            esp.space.page = 15;
+        }
         esp.reset(reset::POWER);
         esp
     }
@@ -165,7 +169,7 @@ impl Esp {
     fn reset(&mut self, why: u32) {
         let now = self.moment();
         self.parts.reset(why, now);
-        self.space.table = [0; 512];
+        self.space.table = [0; ROWS];
         self.space.other_table = true;
         if why == reset::POWER {
             for m in [&mut self.space.ram, &mut self.space.low] {

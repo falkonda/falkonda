@@ -1,7 +1,7 @@
 //! The ways of interrupts: 77 sources and a few more of the other chips, each led to one of 31 lines, and which of those comes first.
 
 /// Sources of all chips together, more than any of them has.
-pub const COUNT: usize = 88;
+pub const COUNT: usize = 90;
 
 /// Where the controller has its registers.
 const PRIORITIES: u32 = 0x10;

@@ -166,7 +166,7 @@ impl Parts {
         let f = match self.model() {
             Model::C6 => &C6,
             Model::C3 => &C3,
-            Model::S3 => &S3,
+            Model::S3 | Model::First => &S3,
             Model::H2 => &H2,
         };
         match self.rest.sleep {
@@ -181,7 +181,7 @@ impl Parts {
         let is_on = match self.model() {
             Model::C3 | Model::S3 => self.own(C3_RADIO_CLOCKS) & C3_RADIO != 0,
             // Its radio doesn't run here.
-            Model::H2 => false,
+            Model::H2 | Model::First => false,
             Model::C6 => self.get(RADIO_CLOCKS) & FRONT != 0 && self.get(RADIO_OFF) & IS_OFF == 0,
         };
         let radio = match self.sends_now() {
