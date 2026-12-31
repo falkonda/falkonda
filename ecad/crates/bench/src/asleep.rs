@@ -156,7 +156,7 @@ impl Bench<'_> {
                 Does::Resistor { .. } if is_program => list[i].does = Does::Resistor { ohms: CUT },
                 Does::Load { normal, volts, .. } => {
                     // Regulators have what they take for themselves here.
-                    let is_idle = self.elements.iter().any(|o| o.part == part && matches!(o.does, Does::Linear { .. }));
+                    let is_idle = view.part_kind(part) == Kind::Regulator && self.elements.iter().any(|o| o.part == part && matches!(o.does, Does::Linear { .. }));
                     let own = match is_idle {
                         true => take(Some(normal), normal),
                         false => take(self.rests(part), USUAL.min(loads(part))) * normal / loads(part).max(1e-12),

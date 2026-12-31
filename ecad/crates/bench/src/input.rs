@@ -534,7 +534,7 @@ pub(crate) const LITHIUM: f64 = 3.7;
 
 /// Whether a net is called like the upper end of a battery that feeds a board.
 pub(crate) fn is_cell_name(net: &str) -> bool {
-    const NAMES: [&str; 8] = ["VBAT", "BAT", "BATT", "+BATT", "VBATT", "LIPO", "BAT+", "+BAT"];
+    const NAMES: [&str; 10] = ["VBAT", "V_BATT", "V_BAT", "BAT", "BATT", "+BATT", "VBATT", "LIPO", "BAT+", "+BAT"];
     NAMES.contains(&net.rsplit('/').next().unwrap_or("").to_uppercase().as_str())
 }
 

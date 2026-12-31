@@ -266,8 +266,21 @@ impl Builder<'_> {
     }
 
     fn jumper(&mut self, part: u32, about: &str, pads: &[PadRef]) {
-        let is_closed = has(about, &["BRIDGED", "CLOSED"]);
+        // A track of copper between them, which is to be cut. Of three pads `1-NC` has it between the first two, `2-NC` between all.
+        let has_trace = has(about, &["NC_TRACE", "NC_BY_TRACE"]);
+        let is_closed = has_trace || has(about, &["BRIDGED", "CLOSED"]);
+        if let ([a, b], true) = (&self.view.by_net(part, |_| true)[..], is_closed) {
+            self.join(part, a[0], b[0], 0.001);
+            return self.say(part, Grade::Value, if has_trace { "closed by a track" } else { "closed" });
+        }
         match pads {
+            [a, b, c] if has_trace => {
+                self.join(part, *a, *b, 0.001);
+                if has(about, &["2-NC", "2OF3"]) {
+                    self.join(part, *b, *c, 0.001);
+                }
+                self.say(part, Grade::Value, "closed by a track");
+            }
             [a, b] if is_closed => {
                 self.join(part, *a, *b, 0.001);
                 self.say(part, Grade::Value, "closed");
@@ -679,6 +692,13 @@ impl Builder<'_> {
             }
         };
         let found = v.by_net(part, fits);
+        if !found.is_empty() {
+            return found;
+        }
+        // Modules call theirs `3V3`.
+        let found = v.by_net(part, |r| {
+            v.kind(r) == NetKind::Supply && is_above(r) && !v.is_out(r) && ecad_intent::volts(&v.pin(r)).is_some_and(|w| w > 0.0)
+        });
         if !found.is_empty() {
             return found;
         }
