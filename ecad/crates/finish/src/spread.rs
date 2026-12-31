@@ -6,15 +6,16 @@ use crate::doubts::CURVES;
 use crate::ground::zone_with;
 use ecad_board::{Board, EditError, Layer, NetId};
 use ecad_geom::{MM, Nm, Vec2, pt};
-use ecad_poly::{Corners, PolySet};
+use ecad_poly::{Corners, PolySet, Ring};
 use ecad_roles::{Kind, NetKind, Roles};
 use ecad_shape::closed::board_area;
+use rayon::prelude::*;
 use std::collections::{BTreeMap, HashSet};
 
 /// The name of such an area. Those with it are ours, and are made anew.
 pub const HEAT: &str = "Spreads heat";
 /// Copper is looked at in steps of this, and each area reaches so far from its own at most.
-const STEP: f64 = 0.8;
+const STEP: f64 = 0.5;
 const REACH: f64 = 25.0;
 /// Between two areas. Wide enough for thick copper, too.
 const GAP: Nm = 250_000;
@@ -34,6 +35,10 @@ fn mm(p: ecad_geom::Pt) -> Vec2 {
 fn sites(board: &Board) -> Vec<Site> {
     let mut out = Vec::new();
     let mut along = |a: Vec2, b: Vec2, net: NetId| {
+        // Bare holes and pads without a net own nothing. Areas keep their distance to them anyway.
+        if net == NetId::NONE {
+            return;
+        }
         let count = ((b - a).length() / STEP).ceil().max(1.0) as usize;
         out.extend((0..=count).map(|i| Site { at: a + (b - a).scaled(i as f64 / count as f64), net }));
     };
@@ -92,29 +97,29 @@ pub fn add_heat_areas(board: &mut Board, roles: &Roles) -> Result<usize, EditErr
     if !area.is_empty() {
         let sites = sites(board);
         let mut own: BTreeMap<u32, Vec<&Site>> = BTreeMap::new();
-        for s in sites.iter().filter(|s| nets.contains(&s.net) && s.net != NetId::NONE && roles.kind(s.net) != NetKind::Ground) {
+        for s in sites.iter().filter(|s| nets.contains(&s.net) && roles.kind(s.net) != NetKind::Ground) {
             own.entry(s.net.0).or_default().push(s);
         }
-        for (net, own) in own {
-            let mut all = PolySet::new();
-            for s in own {
-                let others = sites.iter().filter(|o| o.net.0 != net).map(|o| ((o.at - s.at).length(), o.at));
+        let cells = own.par_iter().map(|(&net, own)| {
+            let cells = own.par_iter().filter_map(|s| {
+                let others = sites.iter().filter(|o| o.net != s.net).map(|o| ((o.at - s.at).length(), o.at));
                 let mut others: Vec<(f64, Vec2)> = others.filter(|o| o.0 < 3.0 * REACH && o.0 > 1e-6).collect();
                 others.sort_by(|a, b| a.0.total_cmp(&b.0));
                 let ring = cell(s.at, &others).into_iter().map(|p| p.scaled(f64::from(MM)).round());
                 let ring: Vec<_> = ring.map(|p| pt(p.x, p.y)).collect();
-                if ring.len() > 2 {
-                    all.push(ring);
-                }
-            }
+                (ring.len() > 2).then_some(ring)
+            });
+            let mut all = PolySet::new();
+            cells.collect::<Vec<Ring>>().into_iter().for_each(|r| all.push(r));
             all.simplify();
             all.intersect(&area);
             // Steps of the points leave small teeth, which this takes off as well.
             all.inflate(-GAP / 2 - 100_000, Corners::RoundAll, 20_000);
             all.inflate(100_000, Corners::RoundAll, 20_000);
             let size = all.area().abs() / f64::from(MM).powi(2);
-            found.push((size, NetId(net), all));
-        }
+            (size, NetId(net), all)
+        });
+        found = cells.collect();
     }
     // Where one lies within another, the smaller one goes first.
     found.sort_by(|a, b| b.0.total_cmp(&a.0));
@@ -122,7 +127,7 @@ pub fn add_heat_areas(board: &mut Board, roles: &Roles) -> Result<usize, EditErr
     let names = board.nets.clone();
     let rings: Vec<_> = found.iter().flat_map(|(_, net, all)| all.polygons.iter().map(move |p| (*net, p)))
         .filter(|(_, p)| ecad_poly::ring_area(&p.outline).abs() > LEAST * f64::from(MM).powi(2))
-        .map(|(net, p)| (net, ecad_poly::simplify_ring(&p.outline, 20_000)))
+        .map(|(net, p)| (net, ecad_poly::simplify_ring(&p.outline, 40_000)))
         .collect();
     if rings.is_empty() && old.is_empty() {
         return Ok(0);
