@@ -444,7 +444,7 @@ index 748f0da6..37741824 100644
      if a.asks.is_some() { return col().align(Put::Fill).kid(head).kid(crate::uses::ask(a, t)); }
      let list = col().id("first").grow(1.0).scroll().pads(16.0, 22.0, 14.0, 22.0)
 diff --git a/cad/crates/app/src/view/mod.rs b/cad/crates/app/src/view/mod.rs
-index 0088fd6e..3e931b16 100644
+index 0088fd6e..31e1e4db 100644
 --- a/cad/crates/app/src/view/mod.rs
 +++ b/cad/crates/app/src/view/mod.rs
 @@ -28,7 +28,7 @@ use app_ui::font::{Fonts, Type};
@@ -452,7 +452,7 @@ index 0088fd6e..3e931b16 100644
  
  pub struct V<'a> { pub a: &'a App, pub t: T, pub f: &'a mut Fonts }
 -impl V<'_> { pub fn wide(&mut self, s: &str, ty: Type) -> f32 { self.f.line(s, ty).width } }
-+impl V<'_> { pub fn wide(&mut self, s: &str, ty: Type) -> f32 { self.f.line(&app_ui::span(s, ty).text, ty).width } }
++impl V<'_> { pub fn wide(&mut self, s: &str, ty: Type) -> f32 { self.f.line(&app_ui::el::span(s, ty).text, ty).width } }
  
  /// How round the window is while it does not fill the screen.
  pub const CORNER: f32 = 12.0;
