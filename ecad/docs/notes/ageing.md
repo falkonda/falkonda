@@ -32,26 +32,33 @@ A part without data stands under "Not known" with its name, the reason and what 
 processors whose makers don't let programs read their data sheets are named there too. `usual` in `ages.txt` marks what one part
 says for all of its kind (USB sockets, jacks, small buttons), and the list calls it that.
 
-## Rules, and how near they are
+## Never too long
+
+Somebody trusts these numbers, so where one may be off, it is too short. A rule may only lose against a data sheet: its test uses
+`below`, which fails as soon as a result is above the sheet. Keep that for each new rule.
 
 | What | Rule | Against data sheets |
 | --- | --- | --- |
-| Contacts | MIL-HDBK-217F, 13.1: wear grows with exp((S/0.8)²), S/0.4 for coils, S/0.2 for lamps | Panasonic JW: 30,000 at 10 A gives 97,000 at 5 A, the sheet has at least 100,000. Read by eye from the curves of Hongfa HF46F and Finder 40.31 it is up to 37 % off, mostly too long |
-| Fans | Booser: 1.5 times shorter for each 10 °C more, 1.315 times longer for less | ebm-papst 4414 H +9 %, Sanyo Denki 9GA0312P3K001 −1 % |
-| Lamps | volts to the power of 12 (Oshino) | only their own rule |
+| Contacts | MIL-HDBK-217F, 13.1: wear grows with exp((S/0.8)²), S/0.4 for coils, S/0.2 for lamps. Of what less current gains only 0.6 is counted (`GAIN`) | Panasonic JW from 30,000 at 10 A: 60,600 at 5 A, the sheet has at least 100,000. Curves of Hongfa HF46F and Finder 40.31, read by eye: 7 to 33 % below |
+| Contacts above 30 V of direct current | no number, unless the sheet has one for as many volts: `100000 at 0.3 A 110 V DC` | |
+| Fans | Booser: 1.5 times shorter for each 10 °C more, 1.25 times longer for less | ebm-papst 4414 H −7 %, Sanyo Denki 9GA0312P3K001 −11 % |
+| Lamps | volts to the power of 12 below their own, of 16 above | only their own rule |
 | LEDs | Arrhenius between two told temperatures (TM-21), nothing gained below | Cree XP-G4 lies between |
-| Coin cells | what they give and 2 % a year, at most 10 years | Panasonic CR2032 at 15 kΩ: within 4 % |
-| Batteries that are charged | charges of the maker, and calendar ageing by Werner and others 2021 | the paper's own cell at 60 °C |
-| Memories, plugs, buttons | the number of their sheet | |
+| Coin cells | what they give and 2 % a year, at most 10 years. The quicker they are emptied, the less is in them | Panasonic CR2032: −3 % at 15 kΩ, −23 % at 2 kΩ, even at 10 mA |
+| Batteries that are charged | charges of the maker, and calendar ageing by Werner and others 2021, nothing gained below 40 °C, where it was measured | the paper's own cell at 60 °C |
+| Memories | the number of their sheet, at 85 °C only 0.3 of it | ROHM BR24H64: at its own temperatures |
+| Plugs, buttons | the number of their sheet. Jacks and buttons without a name get half of what a known one has | |
 
 ## Traps and what is missing
 
 - Most relay sheets give one number without its current. Then the smaller one stands in the table.
-- Calendar ageing was measured on one kind of cell at 40 to 60 °C. At room temperature it is stretched beyond that.
+- **What still can be too long:** a motor or lamp at a relay that no name of a net gives away. The list says that it counted for
+  neither, and what to write into `Switches`. Taken as a motor, each unknown relay at its full current would last a hundredth.
+- Motors, and what only has a field `Life`, are taken as told, whatever they have to bear.
 - A battery that is charged is taken as full all the time, the worst for it.
 - Fans, batteries and motors at a plug are taken at the air around the board.
-- The relay rule is for 250 V AC. Above 30 V of direct current sparks last longer: the list says so, but its number stays too high.
 - Wear levelling: the running board counts the place that is written most, so it is seen only if the board runs for long enough.
+- Capacitors go by the rules of their makers (`life.rs`), not by this table.
 - Nothing here was measured on a real board of ours.
 
 Tests: `rules.rs`, `read.rs`, `crates/bench/tests/ages.rs`, `crates/app/tests/app/ages.rs`, `crates/cli/tests/ages.rs`.

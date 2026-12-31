@@ -21,3 +21,6 @@ sheet, as the SVD file has them wrong.
 | `esp32.rom.gz` | The program that is burnt into every ESP32 of revision 3 | esp-rom-elfs |
 | `esp32.bootloader.gz` | The usual second start program, as espflash 4.7.0 brings it | ESP-IDF, branch release/v6.1 |
 | `esp32.registers` | What the registers hold after a reset, address and value | the SVD file of the ESP32 |
+| `esp32s2.rom.gz` | The program that is burnt into every ESP32-S2 | esp-rom-elfs |
+| `esp32s2.bootloader.gz` | The usual second start program, as espflash 4.7.0 brings it | ESP-IDF, branch release/v6.1 |
+| `esp32s2.registers` | What the registers hold after a reset, address and value | the SVD file of the ESP32-S2 |

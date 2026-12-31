@@ -199,6 +199,7 @@ impl Parts {
         let special = match front.model {
             Model::C3 => self.read_c3(at, now, space),
             Model::S3 => self.read_s3(at, now, space),
+            Model::S2 => self.read_s2(at, now, space),
             Model::First => self.read_first(at, now),
             Model::H2 => self.read_h2(at),
             Model::C6 => None,
@@ -231,6 +232,7 @@ impl Parts {
         let is_done = match front.model {
             Model::C3 => self.write_c3(at, value, now, space),
             Model::S3 => self.write_s3(at, value, now, space),
+            Model::S2 => self.write_s2(at, value, now, space),
             Model::First => self.write_first(at, value, now, space),
             Model::H2 => self.write_h2(at, value, now),
             Model::C6 => false,
