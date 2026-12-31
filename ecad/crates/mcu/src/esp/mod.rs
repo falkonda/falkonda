@@ -280,12 +280,15 @@ impl Esp {
             if self.parts.rest.sleep == Sleep::Soon {
                 if self.parts.fall_asleep() {
                     self.reset_for_sleep();
+                } else {
+                    self.parts.see_pins(self.cores.now());
                 }
                 self.parts.hunger.is_new = true;
                 continue;
             }
             if self.parts.is_asleep() {
                 if self.parts.wakes_up() {
+                    self.parts.see_pins(self.cores.now());
                     self.parts.hunger.is_new = true;
                     continue;
                 }

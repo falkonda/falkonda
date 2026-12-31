@@ -4,11 +4,14 @@
 //! a table tells what chips and regulators take for themselves. Everything is followed back to the battery, so that all
 //! shares together are what it gives. What nobody knows is named and never guessed.
 
+mod asks;
 mod flows;
 mod read;
 
+pub use asks::{Asks, Told};
 pub use read::{Cells, Way};
 
+use crate::live::tally::{WAYS, way};
 use crate::element::{Curve, Does, Element, End};
 use crate::figures::Loss;
 use crate::input::Input;
@@ -399,17 +402,17 @@ impl Bench<'_> {
             return Err("the board didn't run".to_owned());
         }
         let low: HashSet<usize> = seen.grounds(self);
-        let mut found: BTreeMap<(Taker, Vec<u32>), ([f64; 2], String)> = BTreeMap::new();
+        let mut found: BTreeMap<(Taker, Vec<u32>), ([f64; WAYS], String)> = BTreeMap::new();
         let (mut unknown, mut open) = (BTreeMap::new(), BTreeMap::new());
         let mut stages: Vec<Stage> = Vec::new();
-        let mut others = [0.0; 2];
-        let mut feeds: HashMap<u32, [f64; 2]> = HashMap::new();
+        let mut others = [0.0; WAYS];
+        let mut feeds: HashMap<u32, [f64; WAYS]> = HashMap::new();
         let idle: HashMap<usize, f64> = self.elements.iter().enumerate().filter_map(|(i, e)| match e.does {
             Does::Switching { loss: Loss { idle, .. }, .. } if idle > 0.0 => Some((i, idle)),
             _ => None,
         }).collect();
         let is_told = |p: u32| view.footprint(p).field(crate::told::FIELD).is_some_and(|t| !t.trim().is_empty());
-        for k in 0..2 {
+        for k in 0..WAYS {
             let seconds = seen.count.seconds[k];
             if seconds <= 0.0 {
                 continue;
@@ -426,7 +429,7 @@ impl Bench<'_> {
             }
             let mut add = |sort: Taker, parts: Vec<u32>, amps: f64, says: String| {
                 if amps > 0.0 {
-                    let own = found.entry((sort, parts)).or_insert(([0.0; 2], says));
+                    let own = found.entry((sort, parts)).or_insert(([0.0; WAYS], says));
                     own.0[k] += amps;
                 }
             };
@@ -465,7 +468,7 @@ impl Bench<'_> {
                 let is_load = |p: u32| name.strip_suffix('l').is_some_and(|n| n == format!("rx{p}"));
                 if let Some(p) = owner.filter(|p| is_load(*p)) {
                     // Its processor tells better.
-                    feeds.entry(p).or_insert([0.0; 2])[k] = gains.at(b.ends.iter().copied().find(|n| *n != 0).unwrap_or(0));
+                    feeds.entry(p).or_insert([0.0; WAYS])[k] = gains.at(b.ends.iter().copied().find(|n| *n != 0).unwrap_or(0));
                     if seen.count.brains.iter().any(|(own, spent)| *own == p && spent.seconds.iter().sum::<f64>() > 0.0) {
                         continue;
                     }
@@ -496,7 +499,7 @@ impl Bench<'_> {
                     match read::row(&view.names(part)).filter(|_| !is_told(part)) {
                         Some(row) => {
                             let (amps, says) = match (row.way, row.rests) {
-                                (Way::Itself, Some(rests)) if k == 1 => (rests, "rests by itself between two measurements"),
+                                (Way::Itself, Some(rests)) if k > 0 => (rests, "rests by itself between two measurements"),
                                 (Way::Itself, _) => (row.works, "rests by itself between two measurements"),
                                 (Way::Told, _) => (row.works, "works until its program tells it to sleep"),
                                 _ => (row.works, "never rests"),
@@ -507,6 +510,8 @@ impl Bench<'_> {
                             }
                         }
                         None if is_told(part) => add(Taker::Chip, vec![part], amount * gain, "as its field Load tells".to_owned()),
+                        // Behind a switch that is off, or with a supply of its own that isn't there.
+                        None if share < 0.01 => add(Taker::Chip, vec![part], amount * gain, "has no supply now".to_owned()),
                         None => {
                             let is_guess = self.parts[part as usize].grade == Grade::Guess;
                             let says = match is_guess {
@@ -557,6 +562,9 @@ impl Bench<'_> {
                     _ => {}
                 }
             }
+            for (part, says) in &seen.lacks {
+                unknown.insert(*part, says.clone());
+            }
             others[k] = found.values().map(|v| v.0[k]).sum();
         }
         self.finish(seen, battery, most, Parts { found, unknown, open, others, feeds }, &mut stages)
@@ -572,19 +580,20 @@ impl Bench<'_> {
         let Parts { mut found, unknown, open, others, feeds } = parts;
         let seconds = seen.count.seconds;
         let total = seen.count.all_seconds();
+        let asleep: f64 = seconds[1..].iter().sum();
         // What the processors tell, by what they are at.
         let mut brains: Vec<_> = seen.count.brains.iter().filter(|b| b.1.seconds.iter().sum::<f64>() > 0.0).collect();
         brains.sort_by(|a, b| b.1.charge.iter().sum::<f64>().total_cmp(&a.1.charge.iter().sum()));
         let gain = |part: u32, phase: Phase| {
-            let own = feeds.get(&part).copied().unwrap_or([1.0; 2]);
-            let k = usize::from(phase.is_asleep());
-            if own[k] > 0.0 { own[k] } else { own[1 - k] }
+            let own = feeds.get(&part).copied().unwrap_or([1.0; WAYS]);
+            let first = own.into_iter().find(|g| *g > 0.0).unwrap_or(0.0);
+            if own[way(phase)] > 0.0 { own[way(phase)] } else { first }
         };
         let mut peak: f64 = 0.0;
         for (part, spent) in &brains {
-            let mut own = [0.0; 2];
+            let mut own = [0.0; WAYS];
             for phase in Phase::ALL {
-                own[usize::from(phase.is_asleep())] += spent.charge[phase as usize] * gain(*part, phase);
+                own[way(phase)] += spent.charge[phase as usize] * gain(*part, phase);
                 peak = peak.max(spent.amps(phase) * gain(*part, phase));
             }
             let amps = std::array::from_fn(|k| if seconds[k] > 0.0 { own[k] / seconds[k] } else { 0.0 });
@@ -595,14 +604,20 @@ impl Bench<'_> {
             for phase in Phase::ALL {
                 let own = spent.seconds[phase as usize];
                 if own > 1e-9 {
-                    let rest = others[usize::from(phase.is_asleep())];
+                    let rest = others[way(phase)];
                     stages.push(Stage { phase, share: own / all, amps: spent.amps(phase) * gain(*main, phase) + rest });
                 }
             }
         }
-        let mean_of = |amps: &[f64; 2]| (0..2).map(|k| amps[k] * seconds[k]).sum::<f64>() / total;
-        let mut eaters: Vec<Eater> = found.into_iter().map(|((sort, parts), (amps, says))| Eater { parts, sort, amps, mean: mean_of(&amps), says }).collect();
-        eaters.retain(|e| e.mean > 1e-10);
+        // Both kinds of sleep together, for whoever only wants to know what is left then.
+        let two = |amps: &[f64; WAYS]| {
+            let sum: f64 = (1..WAYS).map(|k| amps[k] * seconds[k]).sum();
+            [amps[0], if asleep > 0.0 { sum / asleep } else { 0.0 }]
+        };
+        let mean_of = |amps: &[f64; WAYS]| (0..WAYS).map(|k| amps[k] * seconds[k]).sum::<f64>() / total;
+        let mut eaters: Vec<Eater> =
+            found.into_iter().map(|((sort, parts), (amps, says))| Eater { parts, sort, amps: two(&amps), mean: mean_of(&amps), says }).collect();
+        eaters.retain(|e| e.mean >= 1e-9);
         eaters.sort_by(|a, b| b.mean.total_cmp(&a.mean));
         let amps: [f64; 2] = std::array::from_fn(|k| eaters.iter().map(|e| e.amps[k]).sum());
         let mean = eaters.iter().map(|e| e.mean).sum();
@@ -617,7 +632,7 @@ impl Bench<'_> {
         });
         let names = (0..self.parts.len() as u32).map(|p| view.name(p)).collect();
         let mut out = Drain {
-            battery: battery.clone(), rhythm: seen.rhythm, mean, amps, seconds, peak: peak + others[0], start, stages: std::mem::take(stages),
+            battery: battery.clone(), rhythm: seen.rhythm, mean, amps, seconds: [seconds[0], asleep], peak: peak + others[0], start, stages: std::mem::take(stages),
             eaters, helps: Vec::new(), unknown: unknown.into_iter().collect(), open: open.into_iter().collect(), left, names,
         };
         out.helps = out.find_helps(seen);
@@ -627,11 +642,11 @@ impl Bench<'_> {
 
 /// What was found of all parts but the processors.
 struct Parts {
-    found: BTreeMap<(Taker, Vec<u32>), ([f64; 2], String)>,
+    found: BTreeMap<(Taker, Vec<u32>), ([f64; WAYS], String)>,
     unknown: BTreeMap<u32, String>,
     open: BTreeMap<u32, String>,
-    others: [f64; 2],
-    feeds: HashMap<u32, [f64; 2]>,
+    others: [f64; WAYS],
+    feeds: HashMap<u32, [f64; WAYS]>,
 }
 
 impl Seen {
@@ -716,7 +731,10 @@ impl Drain {
                     add(&e.parts, format!("Take a regulator for {name} that needs only {} for itself", amps(GOOD)), e.mean - GOOD);
                 }
                 Taker::Light if is_always => add(&e.parts, format!("Leave {name} out, or switch it off while nobody looks"), e.mean),
-                Taker::Light => add(&e.parts, format!("Let {name} shine only for a moment"), 0.9 * e.mean),
+                Taker::Light => {
+                    add(&e.parts, format!("Let {name} shine only for a moment"), 0.9 * e.amps[0] * (1.0 - asleep));
+                    add(&e.parts, format!("Switch the supply of {name} off while the board sleeps"), e.amps[1] * asleep);
+                }
                 Taker::Resistors if is_always => add(&e.parts, format!("Take ten times the ohms for {name}, or switch their supply off in sleep"), 0.9 * e.mean),
                 Taker::Chip if self.unknown.iter().all(|u| !e.parts.contains(&u.0)) && asleep > 0.0 => {
                     add(&e.parts, format!("Switch the supply of {name} off while the board sleeps"), e.amps[1] * asleep);

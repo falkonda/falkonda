@@ -68,7 +68,7 @@ mod warm;
 pub use ages::{Age, Ages, Fate, Habits, Known, Load as Switches, Often, Store, Until, Wears, count, often, rate};
 pub use cell::Fades;
 pub use copper::{Copper, Losses, Mostly, Reached, Way};
-pub use drain::{Battery, Cells, Drain, Eater, Help, Looks, Rhythm, Seen, Taker, Stage as Times, Way as Rests};
+pub use drain::{Asks as Drains, Told as Drained, Battery, Cells, Drain, Eater, Help, Looks, Rhythm, Seen, Taker, Stage as Times, Way as Rests};
 pub use drive::Switched;
 pub use element::{Curve, Does, Element, End};
 pub use fault::{Case, Cases, Fault, Suspect, Verdict};

@@ -6,15 +6,27 @@ use super::brain::Brain;
 use ecad_mcu::{Phase, Spent};
 use ecad_sim::Live as Circuit;
 
+/// The place in all counts for what a processor is at.
+pub(crate) fn way(phase: Phase) -> usize {
+    match phase {
+        Phase::Naps => 1,
+        Phase::Sleeps => 2,
+        _ => 0,
+    }
+}
+
+/// So many of them there are.
+pub(crate) const WAYS: usize = 3;
+
 /// All that was counted up to a moment.
 #[derive(Clone, PartialEq, Default, Debug)]
 pub(crate) struct Count {
-    /// Seconds awake and asleep.
-    pub seconds: [f64; 2],
-    /// Ampere seconds into every terminal of every element, one after the other, awake and asleep.
-    pub charge: [Vec<f64>; 2],
+    /// Seconds awake, in light sleep and in deep sleep.
+    pub seconds: [f64; WAYS],
+    /// Ampere seconds into every terminal of every element, one after the other, apart for the same three.
+    pub charge: [Vec<f64>; WAYS],
     /// Volt seconds of every node.
-    pub volts: [Vec<f64>; 2],
+    pub volts: [Vec<f64>; WAYS],
     /// What each processor took by what it was at, in amperes as its supply gave them.
     pub brains: Vec<(u32, Spent)>,
 }
@@ -22,7 +34,7 @@ pub(crate) struct Count {
 impl Count {
     /// What came since an earlier moment.
     pub fn since(&self, before: &Count) -> Count {
-        let less = |a: &[Vec<f64>; 2], b: &[Vec<f64>; 2]| {
+        let less = |a: &[Vec<f64>; WAYS], b: &[Vec<f64>; WAYS]| {
             std::array::from_fn(|k| a[k].iter().zip(&b[k]).map(|(a, b)| a - b).collect())
         };
         let brain = |(part, spent): &(u32, Spent)| {
@@ -38,7 +50,7 @@ impl Count {
     }
 
     pub fn all_seconds(&self) -> f64 {
-        self.seconds[0] + self.seconds[1]
+        self.seconds.iter().sum()
     }
 }
 
@@ -56,6 +68,7 @@ pub(crate) struct Tally {
     pub early: Option<Count>,
     /// Whether all of them sleep now, and since when by the clock of the circuit.
     pub is_quiet: bool,
+    way: usize,
     since: f64,
     at: f64,
     /// The currents and voltages of the last step.
@@ -73,10 +86,10 @@ impl Tally {
         }
         let ends = *places.last().unwrap_or(&0);
         let nodes = circuit.all_volts().len();
-        let mut count = Count { charge: [vec![0.0; ends], vec![0.0; ends]], volts: [vec![0.0; nodes], vec![0.0; nodes]], ..Count::default() };
+        let mut count = Count { charge: std::array::from_fn(|_| vec![0.0; ends]), volts: std::array::from_fn(|_| vec![0.0; nodes]), ..Count::default() };
         count.brains = spent(circuit, brains);
         let time = circuit.time();
-        Tally { count, first: None, last: None, falls: 0, kind: Vec::new(), early: None, is_quiet: false, since: time, at: time, now: vec![0.0; ends], then: Vec::new(), places }
+        Tally { count, first: None, last: None, falls: 0, kind: Vec::new(), early: None, is_quiet: false, way: 0, since: time, at: time, now: vec![0.0; ends], then: Vec::new(), places }
     }
 
     /// After a step of the circuit.
@@ -93,7 +106,7 @@ impl Tally {
 
     /// So many seconds more, all of them like the last step.
     fn add(&mut self, circuit: &Circuit, seconds: f64) {
-        let k = usize::from(self.is_quiet);
+        let k = self.way;
         self.count.seconds[k] += seconds;
         self.count.charge[k].iter_mut().zip(&self.now).for_each(|(sum, amps)| *sum += amps * seconds);
         self.count.volts[k].iter_mut().zip(circuit.all_volts()).for_each(|(sum, volts)| *sum += volts * seconds);
@@ -123,10 +136,13 @@ impl Tally {
             return;
         }
         self.is_quiet = is_quiet;
+        self.way = 0;
         self.since = circuit.time();
         if is_quiet {
             self.count.brains = spent(circuit, brains);
             let kind: Vec<Phase> = brains.iter_mut().filter_map(|b| Some(b.core.as_mut()?.phase())).collect();
+            // The one that sleeps the lightest tells.
+            self.way = kind.iter().map(|p| way(*p)).filter(|w| *w > 0).min().unwrap_or(1);
             if self.first.is_none() {
                 self.first = Some(self.count.clone());
                 self.kind.clone_from(&kind);

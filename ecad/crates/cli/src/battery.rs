@@ -1,8 +1,8 @@
 //! `ecad battery`: how long a battery lasts while a board runs its real program, and what empties it.
 
 use crate::bench::{Options, table};
-use crate::live::{Names, load};
-use ecad_bench::{Battery, Bench, Drain, Looks, Rhythm, Wifi, Work, amps, three};
+use crate::live::Names;
+use ecad_bench::{Bench, Drain, Drains, Rhythm, amps, three};
 use std::path::Path;
 use std::process::ExitCode;
 use std::time::Duration;
@@ -14,18 +14,17 @@ pub fn run(file: &str, options: &[&str]) -> crate::Outcome {
     let (variant, options) = crate::variants::taken(options)?;
     let board = ecad_bench::filled(crate::variants::board(Path::new(file), variant)?)?;
     let (roles, intent) = crate::bench::known(file, &board);
-    let (mut rest, mut programs, mut from, mut told) = (Vec::new(), Vec::new(), None, None);
-    let mut looks = Looks::default();
-    let mut wifi = Wifi::default();
+    let (mut rest, mut programs) = (Vec::new(), Vec::new());
+    let mut asks = Drains::default();
     let mut options = &options[..];
     loop {
         options = match options {
             ["--from", name, more @ ..] => {
-                from = Some(*name);
+                asks.from = Some((*name).to_owned());
                 more
             }
             ["--battery", text, more @ ..] => {
-                told = Some(*text);
+                asks.battery = Some((*text).to_owned());
                 more
             }
             ["--program", program, more @ ..] => {
@@ -34,21 +33,21 @@ pub fn run(file: &str, options: &[&str]) -> crate::Outcome {
             }
             ["--run", seconds, more @ ..] => {
                 let number = ecad_roles::value::number(seconds.trim_end_matches('s')).filter(|s| *s > 0.0);
-                looks.seconds = number.ok_or_else(|| format!("`{seconds}` should be so many seconds"))?;
+                asks.looks.seconds = number.ok_or_else(|| format!("`{seconds}` should be so many seconds"))?;
                 // Whoever wants more waits for it too.
-                looks.patience = looks.patience.max(Duration::from_secs_f64(looks.seconds.min(3600.0) * 3.0));
+                asks.looks.patience = asks.looks.patience.max(Duration::from_secs_f64(asks.looks.seconds.min(3600.0) * 3.0));
                 more
             }
             ["--wifi", name, more @ ..] => {
-                wifi.name = Some((*name).to_owned());
+                asks.wifi.name = Some((*name).to_owned());
                 more
             }
             ["--password", text, more @ ..] => {
-                wifi.password = Some((*text).to_owned());
+                asks.wifi.password = Some((*text).to_owned());
                 more
             }
             ["--internet", more @ ..] => {
-                wifi.has_internet = true;
+                asks.wifi.has_internet = true;
                 more
             }
             [option @ ("--supply" | "--load" | "--around" | "--table"), value, more @ ..] => {
@@ -65,44 +64,25 @@ pub fn run(file: &str, options: &[&str]) -> crate::Outcome {
     }
     let options = Options::read(&rest)?;
     let settings = options.settings(&board, &roles)?;
-    let mut bench = Bench::new(&board, &roles, &intent, &settings);
+    asks.programs = programs.iter().map(|p| match p.split_once('=') {
+        Some((part, path)) => (Some(part.to_owned()), path.into()),
+        None => (None, p.into()),
+    }).collect();
+    asks.folder = Some(Path::new(file).parent().unwrap_or(Path::new("")).to_owned());
+    let bench = Bench::new(&board, &roles, &intent, &settings);
     let names = Names { board: &board, roles: &roles };
-    let mut battery = pick(&bench, &names, from)?;
-    if let Some(text) = told {
-        battery.told(text)?;
+    let hint = |e: String| if e.contains("looks like a battery") { format!("{e}. Tell where it goes, as --from VIN --battery 3xAA") } else { e };
+    let told = bench.lasts(&asks, &mut |_| true).map_err(hint)?;
+    let drain = &told.drain;
+    for (part, path) in &told.ran {
+        println!("{} runs {}", names.part(*part), path.display());
     }
-    bench.runs_from(&battery);
-    let (normal, most) = (bench.run(Work::Normal)?, bench.run(Work::Most)?);
-    let story = bench.story(&normal, &most).ok();
-    let mut live = bench.live(&normal, &most, story.as_ref())?;
-    live.set_wifi(wifi);
-    load(&mut live, &names, file, &programs)?;
-    let seen = live.watch_drain(looks, &mut |_| true)?;
-    let drain = bench.drain(&seen, &battery, &most)?;
-    show(&names, &drain, options.all);
+    show(&names, drain, options.all);
     if let Some(file) = options.table {
         std::fs::write(file, drain.csv()).map_err(|e| format!("{file}: {e}"))?;
         println!("\nThe whole list is in {file}.");
     }
     Ok(ExitCode::SUCCESS)
-}
-
-fn pick(bench: &Bench, names: &Names, from: Option<&str>) -> Result<Battery, String> {
-    let all = bench.batteries();
-    let part = |b: &Battery| b.part.map(|p| names.roles.parts[p as usize].reference.as_str());
-    match from {
-        Some(name) => {
-            let found = all.iter().find(|b| part(b).is_some_and(|r| r.eq_ignore_ascii_case(name)));
-            match (found, names.net(name)) {
-                (Some(b), _) => Ok(b.clone()),
-                (None, Ok(net)) => Ok(all.into_iter().find(|b| b.net == net).unwrap_or_else(|| bench.battery_at(net))),
-                (None, Err(_)) => Err(format!("{name} is no battery, no plug for one and no net of this board")),
-            }
-        }
-        None => all.first().cloned().ok_or_else(|| {
-            "nothing on this board looks like a battery or a plug for one. Tell where it goes, as --from VIN --battery 3xAA".to_owned()
-        }),
-    }
 }
 
 fn show(names: &Names, d: &Drain, is_all: bool) {
@@ -149,8 +129,8 @@ fn show(names: &Names, d: &Drain, is_all: bool) {
     if !d.unknown.is_empty() {
         println!("\nNot known");
         table(&d.unknown.iter().map(|(p, why)| vec![names.part(*p), why.clone()]).collect::<Vec<_>>());
-        if let Some((lasts, more)) = d.lasts().zip(d.lasts_with(10e-6)) {
-            println!("  Each 10 uA more than counted here would make it {} instead of {}.", Drain::time(more), Drain::time(lasts));
+        if let Some((lasts, more)) = d.lasts().zip(d.lasts_with(10e-6)).map(|(a, b)| (Drain::time(a), Drain::time(b))).filter(|t| t.0 != t.1) {
+            println!("  Each 10 uA more than counted here would make it {} instead of {}.", more, lasts);
         }
     }
     for (part, source) in &d.open {

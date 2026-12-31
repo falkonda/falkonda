@@ -38,6 +38,8 @@ pub enum Rhythm {
 /// What was seen.
 #[derive(Clone, Debug)]
 pub struct Seen {
+    /// What is wrong with programs, or isn't simulated of them.
+    pub(crate) lacks: Vec<(u32, String)>,
     pub rhythm: Rhythm,
     pub(crate) count: Count,
     /// Everything until it slept for the first time.
@@ -117,7 +119,26 @@ impl Live {
         }
         pins.extend(self.free.iter().map(|f| (f.output, f.pad.part)));
         let rails = self.nets.iter().zip(&self.supplies).filter(|n| *n.1).filter_map(|n| *n.0).collect();
+        // What a program uses that isn't there takes nothing here, and one that went wrong tells nothing of its days.
+        let mut lacks: Vec<(u32, String)> = Vec::new();
+        for brain in world.brains.iter().filter(|b| b.run.is_some()) {
+            let says = match brain.trouble() {
+                Some(why) => format!("its program went wrong: {why}"),
+                None if brain.is_held() => "it is held in reset or gets too little voltage, so its program never ran".to_owned(),
+                None if brain.is_other() => "it runs what its maker put in, as its pin BOOT0 is high, and not the program".to_owned(),
+                None if brain.waits() => format!("it waits for a new program, as {} was low when it started", brain.chip.button()),
+                None => {
+                    let all = brain.misses();
+                    if all.is_empty() {
+                        continue;
+                    }
+                    format!("its program uses {}, which isn't simulated. What that takes is missing here", all.join(", "))
+                }
+            };
+            lacks.push((brain.part, says));
+        }
         Ok(Seen {
+            lacks,
             rhythm,
             count: count.unwrap_or(all),
             start: tally.first.clone(),
