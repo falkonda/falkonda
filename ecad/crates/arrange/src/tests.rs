@@ -1881,16 +1881,16 @@ fn a_board_much_larger_than_its_parts_loses_points() {
     assert!(size(4, 60).is_none());
 }
 
-/// Three chips on a long board, each connected to a socket at one of its ends, and all to the same eight nets.
+/// Three chips on a long board, each connected to a socket at one of its ends, and all to the same two nets.
 fn far_apart(rules: &str) -> Board {
     let chip = |name: &str, own: usize, up: &str| {
-        let row = |y: f64, first: usize, net: &str| -> String {
-            (0..8).map(|i| format!(r#"(pad "{}" smd rect (at {} {y}) (size 0.6 1) (layers "F.Cu") (net "{net}{i}"))"#, first + i, i as f64 - 3.5)).collect()
+        let row = |y: f64, first: usize, net: &str, pins: usize| -> String {
+            (0..pins).map(|i| format!(r#"(pad "{}" smd rect (at {} {y}) (size 0.6 1) (layers "F.Cu") (net "{net}{i}"))"#, first + i, i as f64 - 3.5)).collect()
         };
         format!(
             r#"(footprint "Package_SO:SOIC-16" (layer "F.Cu") (at {} 20) (property "Reference" "{name}" (at 0 0) (layer "F.Fab")) (property "Value" "x" (at 0 0) (layer "F.Fab"))
             (fp_rect (start -4.5 -3.5) (end 4.5 3.5) (stroke (width 0.05) (type solid)) (fill no) (layer "F.CrtYd")) {}{})"#,
-            20 + 30 * own, row(-2.5, 1, up), row(2.5, 9, "A"),
+            20 + 30 * own, row(-2.5, 1, up, 8), row(2.5, 9, "A", 2),
         )
     };
     let end = |name: &str, x: f64, net: &str| {
@@ -1920,7 +1920,8 @@ fn rules_about_lengths_pull_parts_together() {
     let rule = |a: &str, b: &str| format!(r#"(rule "{a}{b}" (constraint length (max 30mm)) (condition "A.fromTo('{a}-*','{b}-*')"))"#);
     let (ruled, _) = placed(far_apart(&format!("(version 1)\n{}\n{}", rule("U1", "U2"), rule("U2", "U3"))));
     let all = spans::ruled(&ruled);
-    assert_eq!(all.len(), 16);
+    // Two nets with both rules, and eight that only the last two chips have.
+    assert_eq!(all.len(), 12);
     assert!(all.iter().all(|t| t.most == 30.0 && t.least < 30.0), "{all:?}");
     // In the order of the rules.
     let [a, b, c] = [["U1", "U2"], ["U2", "U3"], ["U1", "U3"]].map(|n| far(&ruled, n));

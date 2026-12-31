@@ -19,6 +19,15 @@ const MANY: usize = 12;
 /// Chips with fewer pins have them at their sides, where tracks get out without a via.
 const FIELD: usize = 40;
 
+/// What a pad costs right beside a chip with so many signals for each millimetre of its sides, or more. They all have
+/// to get out there, on every layer, and each pad beside it stands in the way with its via. It falls to nothing over
+/// so many millimetres for each signal per millimetre, up to the last number. On a board of professionals with a chip of
+/// 784 pins, 46 pads were on 6 mm around it, and 110 to 170 on ours, which could not be connected.
+const BESIDE: f64 = 15.0;
+const CROWD: f64 = 2.0;
+const WIDE: f64 = 1.7;
+const WIDEST: f64 = 6.0;
+
 /// What it costs if a part with a weak signal touches the coil of a converter that is not its own. It falls to
 /// nothing over so many millimetres, on both sides of the board, as the field goes through it.
 const LOUD: f64 = 48.0;
@@ -37,6 +46,8 @@ pub enum Way {
     Pair([u32; 2]),
     /// Pins of the first part that carry signals. The second one is a small part.
     Field(Vec<u32>),
+    /// The signals of the first part need this much room around it, in nanometres, to get out.
+    Around(f64),
     /// The first part carries a weak signal, and the second one is a coil that is switched.
     Quiet,
     /// Rules say how much track there may be between them.
@@ -87,6 +98,13 @@ pub(crate) fn throughs(parts: &[Part], layout: &Layout, pins_of: &[Vec<u32>], ow
     for (chip, pins) in signals.into_iter().enumerate() {
         if !is_dense(&parts[chip]) {
             continue;
+        }
+        let (w, h) = parts[chip].shapes[0].copper.size();
+        let crowd = pins.len() as f64 / (2.0 * (w + h) as f64 / f64::from(MM));
+        if crowd >= CROWD {
+            let wide = (WIDE * crowd).min(WIDEST) * f64::from(MM);
+            let others = (0..parts.len()).filter(|&i| i != chip && !(parts[i].is_fixed && parts[chip].is_fixed));
+            out.extend(others.map(|i| Through { parts: [chip as u32, i as u32], kind: Way::Around(wide) }));
         }
         // The two rows at each side get out between the others on their own side of the board.
         let r = parts[chip].shapes[0].copper;
@@ -149,6 +167,14 @@ impl Through {
                 let c = problem.shape(*third as usize, last);
                 let ends = |p: &[u32; 3]| [a.pins[p[0] as usize].at + at[0].at, b.pins[p[1] as usize].at + at[1].at, c.pins[p[2] as usize].at + last.at];
                 pins.iter().map(|p| out_of_line(ends(p))).sum()
+            }
+            Way::Around(wide) => {
+                let of = |q: &PinShape| {
+                    let at = q.at + at[1].at - at[0].at;
+                    let far = -from_side(at, &a.copper);
+                    if far < 0.0 || far >= *wide { 0.0 } else { BESIDE * (1.0 - far / wide) }
+                };
+                b.pins.iter().map(of).sum()
             }
             Way::Quiet => {
                 let far = |a_min: Nm, a_max: Nm, b_min: Nm, b_max: Nm| f64::from((b_min - a_max).max(a_min - b_max).max(0)) / f64::from(MM);

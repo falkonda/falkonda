@@ -30,6 +30,9 @@ pub struct Ready {
     is_bare: bool,
     /// Whether that and nobody drew any areas of copper, so all of them are ours.
     pub gets_ground: bool,
+    /// Areas that it got before its parts have places. The supplies of a chip have to lie below it, so they are laid
+    /// anew then.
+    laid: Vec<NodeId>,
 }
 
 /// Prepares a board. If `is_new`, all parts get a new place, so that the layers are open too unless
@@ -87,10 +90,12 @@ pub fn ready_with(
         gaps.try_on(&mut board);
     }
     let gets_ground = is_bare && board.zones.iter().all(|z| z.keepout.is_some());
-    let mut ready = Ready { board, roles, layers, signals, rooms, is_bare, gets_ground };
+    let mut ready = Ready { board, roles, layers, signals, rooms, is_bare, gets_ground, laid: Vec::new() };
     // If there is an outline already, the parts are placed for the planes that there will be.
     let mut board = ready.board.clone();
     ready.add_ground(&mut board)?;
+    let there: HashSet<NodeId> = ready.board.zones.iter().map(|z| z.node).collect();
+    ready.laid = board.zones.iter().map(|z| z.node).filter(|n| !there.contains(n)).collect();
     ready.board = board;
     Ok(ready)
 }
@@ -99,6 +104,10 @@ impl Ready {
     /// Adds the ground to this board once its parts have their places, and with them its outline.
     pub fn add_ground(&self, board: &mut Board) -> Result<(), EditError> {
         if self.is_bare {
+            let old: Vec<NodeId> = board.zones.iter().map(|z| z.node).filter(|n| self.laid.contains(n)).collect();
+            if !old.is_empty() {
+                board.edit("Take the areas off", |e| e.delete(&old))?;
+            }
             add_ground(board, &self.roles)?;
             let rules = Rules::load(board, &Places::new(board));
             ecad_intent::join_strong_pads(board, &rules)?;

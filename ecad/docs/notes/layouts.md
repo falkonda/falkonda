@@ -1,12 +1,12 @@
 # Several finished boards of one schematic
 
-- State 2026-12-26. `ecad layouts SCHEMATIC [--to FOLDER] [--round] [--keep packages|one-side|tracks|layers|all] [--seconds N]`, engine `ecad_finish::layouts`. In the window: Alt F8.
+- State 2026-12-26. `ecad layouts SCHEMATIC [--to FOLDER] [--round] [--keep packages|one-side|tracks|layers|pads|through-vias|all] [--seconds N]`, engine `ecad_finish::layouts`. In the window: Alt F8.
 - Every board is placed, routed, filled and checked to the end before it gets a name, so "smallest", "cheapest" and "coolest" are measured, not estimated. Each lies in its own folder with its own project file, as the design rules are read from beside the board.
 - `made` is called with each board as soon as it is done, so a window can show them one by one. `Facts` has size, area, layers, vias, tracks, warmth, open connections, faults and tips; `Layout::why` what sets a board apart, `extras` what about it costs more, `Built::swaps` the packages that were changed.
 
 ## In the window (`compare.rs`)
 - Alt F8, "Smaller or cheaper" on the finished board, or "Show smaller boards" where "Why?" on the board's edge says how large it is and what its parts need.
-- The boards stand at one scale beside the present one, which is `Ask::begin`: it is not made again, and its page and settings go to the others. The smallest is picked until somebody picks. Four ticks are `Allowed`; what is ticked off hides its boards at once, more ticks search again. Boards are searched in a temporary folder of ours that is removed afterwards.
+- The boards stand at one scale beside the present one, which is `Ask::begin`: it is not made again, and its page and settings go to the others. The smallest is picked until somebody picks. Six ticks are `Allowed`; what is ticked off hides its boards at once, more ticks search again. Boards are searched in a temporary folder of ours that is removed afterwards.
 - Taking one is one change: `Board::in_place_of`, packages in the schematic (`Along`), and the rules. One undo takes all three back. Taking a second board first undoes the first.
 - Rules: a board with fine tracks needs other settings in its project. `Board::beside` holds them until it is saved, then `keep_sizes` (`fine.rs`) writes only the sizes of the usual class and the limits into the project; `ecad_classes::keep` writes the classes of fast signals. The board that was replaced gets its own in `beside` too, so undo and save brings them back.
 - The panel says what the present board has and the other one lacks, such as drawings that somebody made.
@@ -17,8 +17,11 @@
 - What still has no footprint is told before the boards are made, on each of them (`Built::missing`), and `ecad layouts` ends with a failure.
 
 ## Steps to a smaller board
-- In this order: closer parts, smaller packages for resistors and capacitors, parts on both sides, tracks of 0.12 mm with vias of 0.45/0.2, two layers more. A person says what may be given up (`Allowed`).
+- In this order: closer parts, smaller packages for resistors and capacitors, parts on both sides, tracks of 0.12 mm with vias of 0.45/0.2, two layers more, vias in pads, vias that end inside the board. A person says what may be given up (`Allowed`).
 - A step is kept if it saves at least 4 % of the area (`WORTH`), everything is connected, and no more rules are broken than on the usual board. Otherwise it is left out and the next step starts from the last good one.
+- **Vias in pads** (2026-12-31): the router gets the wish `ROUTE_VIAS_IN_PADS` in the board's own project, and the placement keeps no room for a via beside a pad. The factory has to fill and cap them, which `extras` says. Taking such a board in the window takes the wish along (`keep_sizes`).
+- **Vias that end inside** (2026-12-31): at least four layers, with thin sheets outside (`for_lasers`), so that the router may use laser vias where usual ones do not do. All small boards before this step are made with `ROUTE_SHORT_VIAS = no`, but only while they are searched, so they are what every factory makes. A wish against either kind in the project leaves its step out.
+- These two come last, so the best board with usual vias is always made first, and it is named beside them (`Aim::Plain`, "smallest with usual vias").
 - Packages (`smaller.rs`): only resistors that take less than 30 mW, and capacitors up to 1 µF, as larger ones lose too much of their capacitance in small packages.
 - `ecad_arrange::smallest` tries three proportions at once, halves the way between "fits" and "does not", and routes only what can beat the last board (`below`).
 - Not given up: supply, cooling and free space of antennas are judged as on any board. Tips about signals are counted and reported if there are more of them.
@@ -52,4 +55,4 @@ KiCad 11 finds no errors and nothing open on any of these boards but the usual b
 
 ## Next
 - In the window: round and other shapes among the boards.
-- The smallest ring or L (`ecad-outline` has those shapes; `ecad make --shape` places in them), sockets at any angle on round boards, vias in pads, blind and buried vias, smaller packages of chips.
+- The smallest ring or L (`ecad-outline` has those shapes; `ecad make --shape` places in them), sockets at any angle on round boards, smaller packages of chips.
