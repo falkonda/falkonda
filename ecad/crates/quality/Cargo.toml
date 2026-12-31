@@ -1,0 +1,20 @@
+[package]
+name = "ecad-quality"
+description = "How good the tracks of a board are for its currents and signals"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+ecad-advice.workspace = true
+ecad-board.workspace = true
+ecad-fill.workspace = true
+ecad-geom.workspace = true
+ecad-roles.workspace = true
+ecad-rules.workspace = true
+ecad-shape.workspace = true
+ecad-tune.workspace = true
+
+[lints]
+workspace = true

@@ -61,6 +61,7 @@ ecad-neat.workspace = true
 ecad-outline.workspace = true
 ecad-poly.workspace = true
 ecad-project.workspace = true
+ecad-quality.workspace = true
 ecad-package.workspace = true
 ecad-panel.workspace = true
 ecad-product.workspace = true
@@ -81,6 +82,7 @@ ecad-player.workspace = true
 ecad-render = { workspace = true, features = ["card"] }
 ecad-renew.workspace = true
 ecad-roles.workspace = true
+ecad-keys.workspace = true
 ecad-simulate.workspace = true
 ecad-stackup.workspace = true
 ecad-render3d.workspace = true
