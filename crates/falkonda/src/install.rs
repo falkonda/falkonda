@@ -116,11 +116,18 @@ fn stand_in(old: &Path, to: &Path) -> io::Result<()> {
 }
 /// Whether the board app was replaced by this program, as `stand_in` does it.
 fn stands_in(data: &Path) -> bool { std::fs::read_link(old_board(data)).is_ok_and(|p| p == data.join(HOME).join(PROGRAM)) }
-/// The board app that this program has just taken the place of. If this one shows no window, that one comes back.
-pub fn replaced() -> Option<ecad_renew::Place> {
+/// The board app that this program has taken the place of, as long as it is kept.
+fn replaced() -> Option<ecad_renew::Place> {
     let data = data_folder().filter(|d| stands_in(d))?;
     let now = ecad_renew::Version::parse(env!("CARGO_PKG_VERSION"))?;
-    Some(ecad_renew::Place { home: data.join("ecad"), program: "ecad-app", parts: &["ecad-app"], now, way: ecad_renew::Way::Folder }).filter(ecad_renew::Place::is_proving)
+    Some(ecad_renew::Place { home: data.join("ecad"), program: "ecad-app", parts: &["ecad-app"], now, way: ecad_renew::Way::Folder })
+}
+/// The same if this is the first start after that. If this program shows no window then, that one comes back.
+pub fn just_replaced() -> Option<ecad_renew::Place> { replaced().filter(ecad_renew::Place::is_proving) }
+/// Goes back to the board app, if that is what was here before. Gives its version.
+pub fn back_to_board_app() -> Option<Result<ecad_renew::Version, String>> {
+    let old = replaced().filter(|p| p.before().is_some())?;
+    Some(old.go_back(true).map_err(|e| e.to_string()).and_then(|v| remove().map(|()| v)))
 }
 /// Where the board app from before is.
 fn old_board(data: &Path) -> PathBuf { data.join("ecad/ecad-app") }

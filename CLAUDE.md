@@ -44,5 +44,8 @@ that it can be inside of something. What both need belongs into one of them, nev
   installed. `before` in that file is an update of a program with both, which changes nothing. The workflow `setup` tries the setup alone.
 - Who had the app for circuit boards alone gets this one as its new version: the last release of falkonda-ecad holds the files of a release from here,
   as `ecad-linux.tar.xz` and `Falkonda-Setup.exe`. On Linux `install.rs` notices that it lies in `ecad/next`, and leaves a link in the place of the old program.
+  The old program stays in `ecad/before`: it comes back by itself if this one shows no window at its first start, by `ecad upgrade --back`, and by removing
+  this one. On Windows both have one folder, and there is no way back but the old setup. `cargo xtask last-ecad v0.8.0` makes that release out of a
+  public one and publishes nothing. After it no other release may follow there, as the old program takes the newest.
 - The installer (`install.rs`) needs no password. It hides the menu entries of the two apps from before and `--remove` brings
   them back. Settings and projects are those of the two apps, in their own places.

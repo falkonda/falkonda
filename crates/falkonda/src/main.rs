@@ -44,7 +44,7 @@ fn window() -> Result<(), String> {
 }
 fn ended(end: Result<(), ecad_app::window::Error>, all: &[OsString]) -> Result<(), ecad_app::window::Error> {
     // the first start after the app for circuit boards alone has fetched this one: that one comes back in the same way
-    let Some(old) = install::replaced() else { return newer::settle(renew::installed().as_ref(), end, all) };
+    let Some(old) = install::just_replaced() else { return newer::settle(renew::installed().as_ref(), end, all) };
     let failed = end.is_err();
     newer::settle(Some(&old), end, all)?;
     if failed { let _ = install::remove(); }

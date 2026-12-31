@@ -9,3 +9,4 @@ This is the last version here. Falkonda renews itself to it, and from then on it
 [falkonda/falkonda](https://github.com/falkonda/falkonda/releases/latest). If you install it by hand, take it from there.
 
 **If something is wrong on Linux:** right-click Falkonda in the app menu and choose **Go back to the two programs before**.
+The command `ecad upgrade --back` does the same.
