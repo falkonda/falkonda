@@ -1,6 +1,7 @@
 //! Clocks, what stays on while the chip sleeps, what is burnt in, and the parts that aren't digital.
 
-use super::{FAST, HZ, Parts, QUARTZ, SLOW, base, due, reset, source, ticks_of};
+use super::super::model::Model;
+use super::{FAST, HZ, Parts, SLOW, base, due, reset, source, ticks_of};
 
 /// A quartz for a watch, if one is there.
 const WATCH: f64 = 32_768.0;
@@ -10,16 +11,18 @@ const LONG: u64 = (1 << 48) - 1;
 impl Parts {
     /// Ticks of a cycle of the processor, by what is chosen now.
     fn processor_step(&self) -> u32 {
-        if self.front.is_some() {
-            return self.c3_step();
+        match self.model() {
+            Model::C6 => {}
+            Model::C3 => return self.c3_step(),
+            Model::H2 => return self.h2_step(),
         }
         let from = self.bits(base::CLOCKS + 0x110, 16, 2);
         let by = self.get(base::CLOCKS + 0x118);
         match from {
-            0 => QUARTZ as u32 * ((by & 0xFF) + 1),
+            0 => self.quartz() as u32 * ((by & 0xFF) + 1),
             1 if by >> 16 & 1 != 0 => (HZ / 120_000_000) as u32,
             // 480 MHz divided by three, and by what is chosen.
-            1 => 3 * ((by >> 8 & 0xFF) + 1),
+            1 => (HZ / 160_000_000) as u32 * ((by >> 8 & 0xFF) + 1),
             _ => (HZ as f64 / FAST) as u32 * ((by & 0xFF) + 1),
         }
     }
@@ -94,7 +97,7 @@ impl Parts {
         match self.bits(base::LOW_CLOCKS, 0, 2) {
             1 => WATCH,
             // The ESP32-C3 can take a part of its fast one.
-            2 if self.front.is_some() => FAST / 256.0,
+            2 if self.model() == Model::C3 => FAST / 256.0,
             _ => SLOW,
         }
     }
@@ -103,10 +106,10 @@ impl Parts {
     pub(super) fn begin_measure(&mut self, group: usize, value: u32, now: u64) {
         if value >> 31 != 0 {
             let at = base::TIMERS + group as u32 * 0x1000;
-            let hz = [SLOW, FAST / 256.0, WATCH, SLOW][(value >> 13 & 3) as usize];
+            let hz = [SLOW, self.speeds().own / 256.0, WATCH, SLOW][(value >> 13 & 3) as usize];
             let count = f64::from(value >> 16 & 0x7FFF);
             let ends = now + ticks_of(count, hz);
-            let found = (count * (HZ / QUARTZ) as f64 / hz) as u32;
+            let found = (count * self.speeds().quartz / hz) as u32;
             self.measured[group] = (ends, found);
             self.set(at + 0x68, value);
         }
@@ -172,9 +175,10 @@ impl Parts {
     pub(super) fn burn_fuses(&mut self) {
         // An address of its own that nobody has: the second bit says that nobody gave it out.
         self.be_one_of(self.number);
-        if self.front.is_some() {
-            self.burn_c3();
-            return;
+        match self.model() {
+            Model::C6 => {}
+            Model::C3 => return self.burn_c3(),
+            Model::H2 => return self.burn_h2(),
         }
         self.set(base::FUSES + 0x48, 0xFFFE_0242);
         // Revision 0.2 of the chip, 4 MB of flash not inside.
@@ -245,8 +249,8 @@ impl Parts {
             // Nobody burns anything in, so it is idle.
             base::FUSES if k == 0x1D0 => self.get(at) & !15 | 1,
             base::LOW_ANALOG if k == 0 => self.get(at) & !(1 << 25),
-            // Two sources of chance, which only have to look like that.
-            base::LOW_PARTS if k == 0x08 => {
+            // Chance only has to look like that. The ESP32-H2 has it at a second place since version 1.2.
+            base::LOW_PARTS if k == 0x08 || k == 0x0C && self.model() == Model::H2 => {
                 self.any_number(now)
             }
             base::LOW_PINS if k == 0x24 => self.levels() & 0xFF,

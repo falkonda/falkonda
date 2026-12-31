@@ -1,5 +1,5 @@
-//! Runs the instructions of an ESP32-C6 or ESP32-C3 here and in QEMU (`virt`), with random registers, and says
-//! where the two differ: `against_rv c6|c3 [how many of each kind] [states] [only these names]`.
+//! Runs the instructions of an ESP32-C6, C3 or H2 here and in QEMU (`virt`), with random registers, and says
+//! where the two differ: `against_rv c6|c3|h2 [how many of each kind] [states] [only these names]`.
 //!
 //! The program that does it is `tests/rv.bin`, its source `tests/programs/rv`.
 
@@ -199,6 +199,8 @@ fn chip(model: EspModel) -> Machine {
     let (base, guard, small) = match model {
         EspModel::C3 => (0x4038_0000, 0x6001_F048, [0x6000_80A8, 0x6000_8090]),
         EspModel::C6 => (0x4081_0000, 0x6000_8048, [0x600B_1C18, 0x600B_1C00]),
+        // Less memory, and the end of it belongs to what is burnt in.
+        EspModel::H2 => (0x4080_0000, 0x6000_9048, [0x600B_1C1C, 0x600B_1C00]),
     };
     let first = [[guard + 0x1C, KEY], [guard, 0], [small[0], KEY], [small[1], 0]];
     Machine { base, port: [0x6000_0000, 0x6000_001C, 0, 0], first }
@@ -233,14 +235,18 @@ fn image(ops: &[One], states: &[u32], machine: &Machine, tells_all: bool) -> Vec
 
 fn here(image: &[u8], model: EspModel) -> String {
     // As the tools write what is loaded first.
-    let number = if model == EspModel::C3 { 5 } else { 13 };
+    let number = match model {
+        EspModel::C3 => 5,
+        EspModel::C6 => 13,
+        EspModel::H2 => 16,
+    };
     let base = chip(model).base;
     let words = [0x2002_01E9u32, base, 0xEE, number, 0, 0, base, image.len() as u32];
     let mut flash: Vec<u8> = words.iter().flat_map(|w| w.to_le_bytes()).collect();
     flash.extend(image);
     flash.resize((flash.len() + 1).next_multiple_of(16) - 1, 0);
     flash.push(image.iter().fold(0xEF, |sum, b| sum ^ b));
-    let mut esp = Esp::new(model, &flash, 4 << 20, 40e6);
+    let mut esp = Esp::new(model, &flash, 4 << 20, model.quartz());
     let mut said = String::new();
     loop {
         esp.run(esp.now() + 1.0);
@@ -266,7 +272,11 @@ fn there(image: &[u8]) -> std::io::Result<String> {
 
 fn main() -> std::io::Result<()> {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    let model = if args.first().is_some_and(|a| a == "c3") { EspModel::C3 } else { EspModel::C6 };
+    let model = match args.first().map(String::as_str) {
+        Some("c3") => EspModel::C3,
+        Some("h2") => EspModel::H2,
+        _ => EspModel::C6,
+    };
     let number = |k: usize, usual| args.get(k).and_then(|a| a.parse().ok()).unwrap_or(usual);
     let (each, count): (usize, usize) = (number(1, 40), number(2, 200));
     let only = args.get(3);

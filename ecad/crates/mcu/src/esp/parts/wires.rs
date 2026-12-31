@@ -64,7 +64,8 @@ const START: u32 = 6;
 
 impl Parts {
     fn wires_step(&self) -> f64 {
-        let from = if self.has(base::CLOCKS + 0x24, 20) { super::FAST } else { 40e6 };
+        let from = self.has(base::CLOCKS + 0x24, 20);
+        let from = if from { self.speeds().own } else { self.speeds().quartz };
         let clock = self.get(base::CLOCKS + 0x24);
         let (a, b) = (f64::from(clock & 63), f64::from(clock >> 6 & 63));
         let by = f64::from((clock >> 12 & 0xFF) + 1) + if a > 0.0 { b / a } else { 0.0 };

@@ -6,7 +6,6 @@ use ecad_mcu::{Chip, Core, Pin, Source, Stop, read};
 mod sensor;
 use sensor::Sensor;
 
-const TURN: usize = 2;
 const SDA: usize = 3;
 const SCL: usize = 4;
 const MARK: usize = 5;
@@ -18,14 +17,20 @@ struct Kind {
     hears: usize,
     wave: usize,
     lamp: usize,
+    /// The channel of the converter at GPIO2.
+    channel: u8,
+    /// How exact the times of the colour lamp are.
+    steps: f64,
     /// What the converter of voltages compares with.
     reference: f64,
 }
 
 const C3: Kind =
-    Kind { name: "ESP32-C3", program: include_bytes!("c3.elf"), hears: 20, wave: 8, lamp: 10, reference: 1.1 };
+    Kind { name: "ESP32-C3", program: include_bytes!("c3.elf"), hears: 20, wave: 8, lamp: 10, channel: 2, steps: 0.01, reference: 1.1 };
 const C6: Kind =
-    Kind { name: "ESP32-C6", program: include_bytes!("c6.elf"), hears: 17, wave: 15, lamp: 8, reference: 1.1 };
+    Kind { name: "ESP32-C6", program: include_bytes!("c6.elf"), hears: 17, wave: 15, lamp: 8, channel: 2, steps: 0.01, reference: 1.1 };
+const H2: Kind =
+    Kind { name: "ESP32-H2", program: include_bytes!("h2.elf"), hears: 23, wave: 13, lamp: 8, channel: 1, steps: 0.08, reference: 1.1 };
 
 struct Table {
     kind: Kind,
@@ -61,7 +66,7 @@ impl Table {
             match self.core.run(end) {
                 Stop::Time => return,
                 Stop::Sample(source, _) => {
-                    let volts = if source == Source::Pin(TURN as u8) { self.volts } else { 0.0 };
+                    let volts = if source == Source::Pin(self.kind.channel) { self.volts } else { 0.0 };
                     self.core.give(volts / self.kind.reference);
                 }
                 Stop::Pins => {
@@ -146,7 +151,8 @@ fn works(kind: Kind) {
     let long: Vec<f64> = up.iter().map(|u| down.iter().find(|d| *d > u).unwrap() - u).collect();
     assert_eq!(long.len(), 24);
     for (k, high) in long.iter().enumerate() {
-        close(*high, if (8..16).contains(&k) { 0.8e-6 } else { 0.4e-6 }, 0.01);
+        // The clock of the ESP32-H2 only has steps of 31 ns.
+        close(*high, if (8..16).contains(&k) { 0.8e-6 } else { 0.4e-6 }, t.kind.steps);
     }
     // It waits for a button.
     assert_eq!(t.ask("b"), "");
@@ -187,4 +193,14 @@ fn the_c6_does_its_work() {
 #[test]
 fn the_c6_sleeps_and_wakes() {
     sleeps(C6);
+}
+
+#[test]
+fn the_h2_does_its_work() {
+    works(H2);
+}
+
+#[test]
+fn the_h2_sleeps_and_wakes() {
+    sleeps(H2);
 }

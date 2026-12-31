@@ -1,6 +1,6 @@
 //! The two serial ports.
 
-use super::{FAST, HZ, Parts, base, due, source};
+use super::{HZ, Parts, base, due, source};
 use std::collections::VecDeque;
 
 /// Bytes that wait, on each side.
@@ -48,9 +48,9 @@ impl Parts {
         let at = Self::port(which);
         let clock = self.get(base::CLOCKS + 4 + which as u32 * 0x0C);
         let from = match clock >> 20 & 3 {
-            1 => 80e6,
-            2 => FAST,
-            _ => 40e6,
+            1 => self.speeds().usual,
+             2 => self.speeds().own,
+            _ => self.speeds().quartz,
         };
         let (a, b) = (f64::from(clock & 63), f64::from(clock >> 6 & 63));
         let by = f64::from((clock >> 12 & 0xFF) + 1) + if a > 0.0 { b / a } else { 0.0 };
