@@ -49,7 +49,8 @@ fn is_via(p: &Pad) -> bool {
 }
 
 /// Of these, what only KiCad has is still KiCad's.
-const PARTLY: [&str; 50] = [
+const PARTLY: [&str; 51] = [
+    "Connector_Dsub",
     "Connector_FFC-FPC",
     "Connector_Hirose_DF40",
     "Connector_Samtec_EdgeRate",
@@ -185,6 +186,12 @@ fn pads_are_where_kicad_has_them() {
             } else if name == "Diode_Bridge_Vishay_KBPC1" {
                 // The sheet has a square; one wire of KiCad's stands 0.1 mm beside it.
                 0.101
+            } else if name.contains("PTS645V") {
+                // The feet are 2.55 mm behind the legs by the sheet, and at 2.49 in KiCad.
+                0.061
+            } else if library.name == "Connector_Dsub" {
+                // The holes for screws, by the makers' tables.
+                0.041
             } else if name.starts_with("Samtec_FSI") {
                 0.0101
             } else if name.contains("Pitch6.35mm") {

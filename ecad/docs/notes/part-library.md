@@ -76,6 +76,9 @@
   - UMPT and UMPS of Samtec, `Connector_Samtec_MicroPower` (36), complete. KiCad's openings for paste of UMPS are 0.1 mm off the maker's (2.78 mm apart).
   - Flat cables in `flat.rs` (100): TE 84952, 84953 and 1734839, by TE's catalogue 1-1773440-6. Missing there: TE 84982 (no sheet found), Hirose FH12 (the width and place of the tabs are only in the picture), Molex, Amphenol, JUSHUO.
   - Hirose DF40 in `hirose.rs` (44): the receptacles without metal at the ends. Missing: those with it and the headers (the text gives numbers without saying which pad they belong to).
+- After that, NEXT_COUNT more:
+  - D-sub in `dsub.rs` (64): straight, over the edge, 2 and 3 rows. Seven makers agree within 0.1 mm. What proves the angled ones: the 8.08 mm of the USA are from the last row to the front of the flange, 9.5 from the feet (1.42 more), and KiCad's 7.70 is the edge of the board, 0.38 behind that front. The edge is a line on `Dwgs.User`, and print ends before it. Missing: 14.56, 4.94 and 3.03 mm to the edge (in no sheet that was read), and the ones soldered to the edge (no pads in the sheets).
+  - Push buttons in `push.rs` (32), C&K and Omron. Missing for lack of numbers in the text: B3F with a ground pin or pegs, B3S, B3SL, KSA, KSL, PTS647, PTS810.
 - Trap: the text of a maker's drawing often comes without its letters (Vishay). Take tables with letters (MCC, Alpha & Omega) and use the others to confirm them.
 - Trap: the second column of a socket is at the left of pin 1, that of a header at the right.
 - Sizes come from standards and data sheets, each found in two places, never from KiCad's files. KiCad's are only compared with.

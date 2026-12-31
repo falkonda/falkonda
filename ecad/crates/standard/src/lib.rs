@@ -13,6 +13,7 @@ mod coil;
 mod diode;
 mod dip;
 mod draw;
+mod dsub;
 mod fiducial;
 mod flat;
 mod header;
@@ -29,6 +30,7 @@ mod phoenix;
 mod plug;
 mod power;
 mod probe;
+mod push;
 mod qfn;
 mod qfp;
 mod quartz;
@@ -153,12 +155,12 @@ pub fn libraries() -> Vec<Library> {
         Library {
             name: "Button_Switch_SMD",
             description: "Switches that lie on the board",
-            footprints: slide::all(),
+            footprints: slide::all().into_iter().chain(push::pads()).collect(),
         },
         Library {
             name: "Button_Switch_THT",
             description: "Buttons and switches with leads through the board",
-            footprints: switch::all(),
+            footprints: switch::all().into_iter().chain(push::legs()).collect(),
         },
         Library {
             name: "NetTie",
@@ -214,6 +216,11 @@ pub fn libraries() -> Vec<Library> {
             name: "Connector_Samtec_MicroPower",
             description: "Connectors from board to board for power, 2 mm, Samtec UMPT and UMPS",
             footprints: samtec_fast::micro_power(),
+        },
+        Library {
+            name: "Connector_Dsub",
+            description: "D-sub connectors",
+            footprints: dsub::all(),
         },
         Library {
             name: "Connector_FFC-FPC",

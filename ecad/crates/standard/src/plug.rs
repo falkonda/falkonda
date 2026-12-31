@@ -46,7 +46,7 @@ impl Pad {
         Pad { number: String::new(), at, size, hole: None }
     }
 
-    fn write(&self, is_first: bool) -> String {
+    pub fn write(&self, is_first: bool) -> String {
         let (x, y) = self.at;
         let (w, h) = self.size;
         if self.hole.is_none() && self.number.is_empty() {
@@ -153,7 +153,7 @@ impl Plug {
         // The mark points at contact 1 from the side, where it is seen beside the body.
         let [(near, up), (_, down)] = first.around(0.0);
         let (tip, mut height) = if first.hole.is_some() {
-            (left - 0.11 - 0.06 - ROOM / 2.0, first.at.1)
+            ((left - 0.11 - 0.06 - ROOM / 2.0).min(near - 0.3), first.at.1)
         } else if up < top {
             (near - 0.3, up + 0.3)
         } else {
