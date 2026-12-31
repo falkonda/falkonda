@@ -27,7 +27,7 @@
     {{ here.content | safe }}
     {% else %}
     {# The first page: its tables become cards, one for each page, with the picture that it begins with. #}
-    {{ here.content | split(pat="<h2") | first | safe }}
+    {{ here.content | split(pat="<h2 id=\"find-") | first | split(pat="<table") | first | safe }}
     {% set_global last = "" %}
     {% for p in guide.pages %}
       {% if p.extra.group != last %}{% if last %}</div>{% endif %}<h2>{{ p.extra.group }}</h2><div class="cards">{% set_global last = p.extra.group %}{% endif %}

@@ -7,7 +7,7 @@ You can read these inside of Falkonda too: press `F1`, or click the book at the 
 New here? [Install Falkonda](install.md). Then make [your first board](../../ecad/docs/guide/first-board.md)
 or [your first part](../../cad/docs/guide/first-part.md). You need no experience for either.
 
-## Circuit boards
+## Find a guide: circuit boards
 
 | I want to | Guide |
 | --- | --- |
@@ -39,7 +39,7 @@ or [your first part](../../cad/docs/guide/first-part.md). You need no experience
 | Let an AI work while I watch | [Work with an AI](../../ecad/docs/guide/work-with-an-ai.md) |
 | Work without a window | [Commands and scripts](../../ecad/docs/guide/commands.md) |
 
-## 3D parts
+## Find a guide: 3D parts
 
 | I want to | Guide |
 | --- | --- |
