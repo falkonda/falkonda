@@ -5,6 +5,7 @@ use crate::facts::Unit;
 use crate::keep;
 use crate::measure;
 use crate::pages::{Owner, Pages, What};
+use crate::drops;
 use crate::printed;
 use ecad_arrange::{FIELD, names};
 use ecad_board::{DimensionKind, EditError, Footprint, Keepout, Layer, NetId, Text, Units, Zone};
@@ -43,6 +44,8 @@ pub enum Setting {
     Fitted,
     InPartsList,
     OnBoard,
+    /// Whether tracks get wider at a pad or via.
+    Teardrop,
     /// Where a person wants a part.
     Place,
     /// Whether the name of a part is on the board.
@@ -129,6 +132,7 @@ impl Setting {
             Setting::Shape => "shape",
             Setting::Fitted | Setting::InPartsList | Setting::OnBoard => "use",
             Setting::Place => "place",
+            Setting::Teardrop => "teardrops",
             Setting::Printed => "printed name",
             Setting::AreaName => "name of the area",
             Setting::OnLayer(_) => "layers",
@@ -160,7 +164,7 @@ impl Setting {
     /// Whether it can only be on or off.
     pub(crate) fn is_tick(&self) -> bool {
         use Setting::*;
-        matches!(self, Fitted | InPartsList | OnBoard | OnLayer(_) | Forbids(_))
+        matches!(self, Fitted | InPartsList | OnBoard | Teardrop | OnLayer(_) | Forbids(_))
     }
 }
 
@@ -186,9 +190,12 @@ impl Document {
             ]),
             Target::Item(i) => match self.item(i).source {
                 Source::Track(_) => rows([(TITLE, Layer), ("Width", Width)]),
-                Source::Via(_) => {
-                    rows([("Diameter", Diameter), ("Hole", Hole), ("X", X), ("Y", Y)])
+                source @ Source::Via(_) => {
+                    let mut all = rows([("Diameter", Diameter), ("Hole", Hole), ("X", X), ("Y", Y)]);
+                    all.extend(self.has_drops(source).then(|| (drops::ROW.to_owned(), Teardrop)));
+                    all
                 }
+                source @ Source::Pad { .. } if self.has_drops(source) => rows([(drops::ROW, Teardrop)]),
                 Source::Shape(_) => rows([(TITLE, Layer), ("Line width", Width)]),
                 Source::Text(_) | Source::TextBox(_) => {
                     rows([(TITLE, Words), ("Layer", Layer), ("Size", Size)])
@@ -374,6 +381,10 @@ impl Document {
             Target::Item(i) => i,
         };
         let source = self.item(i).source;
+        if *s == Setting::Teardrop {
+            let is_on = ecad_teardrop::switch::is_on(&b.doc, self.node(t));
+            return Some(if is_on { "yes" } else { "no" }.to_owned());
+        }
         let words = |t: &Text| match s {
             Setting::Words => Some(t.text.clone()),
             Setting::Size => Some(unit.size_of(t.size.x, t.size.y)),
@@ -716,6 +727,7 @@ impl Document {
             };
             todo.push((node, at, turned));
         }
+        let teardrops = (*s == Setting::Teardrop).then(|| ecad_rules::Settings::of(&self.board).teardrops);
         self.change(label, |e| {
             for (node, at, turned) in todo {
                 let mm = format_mm(new.length);
@@ -756,6 +768,11 @@ impl Document {
                     Setting::Layer => new.layer.map_or(Ok(()), |l| e.set_layer(node, l))?,
                     Setting::Net => e.set_net(node, &new.text)?,
                     Setting::Fitted => e.change(node, |doc| fit(doc, node, new.on))??,
+                    Setting::Teardrop => {
+                        if let Some(all) = &teardrops {
+                            ecad_teardrop::switch::one(e, node, new.on, all)?;
+                        }
+                    }
                     Setting::Diameter => e.change(node, put("size"))??,
                     Setting::Hole => e.change(node, put("drill"))??,
                     Setting::Thinnest => e.change(node, put("min_thickness"))??,
@@ -1084,6 +1101,7 @@ impl New {
             Setting::Fitted
             | Setting::InPartsList
             | Setting::OnBoard
+            | Setting::Teardrop
             | Setting::OnLayer(_)
             | Setting::Forbids(_) => new.on = text == "yes",
         }

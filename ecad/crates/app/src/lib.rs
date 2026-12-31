@@ -75,6 +75,7 @@ pub mod document;
 mod draw_footprint;
 mod draw_part;
 mod drawing;
+mod drops;
 mod edges;
 mod elsewhere;
 mod even;

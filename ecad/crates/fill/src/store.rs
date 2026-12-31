@@ -5,11 +5,11 @@ use crate::{Doubt, Poured, pour, pour_unless};
 use ecad_board::{Board, Edit, EditError, LayerSet, PadKind, Unconnected, Zone, ZoneFill};
 use ecad_connect::{Contacts, settle_nets};
 use ecad_geom::{Chain, Pt};
-use ecad_rules::Rules;
+use ecad_rules::{Rules, Settings, TeardropStyle};
 use ecad_sexpr::NodeId;
 use ecad_shape::{Places, item::Outlines};
-use ecad_teardrop::Flare;
-use std::collections::{HashMap, HashSet};
+use ecad_teardrop::{Flare, switch};
+use std::collections::{BTreeSet, HashMap, HashSet};
 
 /// New copper for zones.
 #[derive(Clone, Debug, Default)]
@@ -25,18 +25,53 @@ pub struct Refill {
     pub teardrops: Vec<(Flare, Vec<ZoneFill>)>,
     /// New priorities of teardrops that stay.
     pub ranks: Vec<(NodeId, u32)>,
+    /// New pads and vias that get teardrops, as the project wants for all.
+    pub wishes: Vec<(NodeId, TeardropStyle)>,
+    /// Zones that nobody asked for, but which had to make room for the others.
+    pub made_room: Vec<NodeId>,
 }
 
 /// Finds the copper of all zones, by the rules of the board's project. Teardrops are made anew if
 /// pads or vias ask for some.
 pub fn refill(mut board: Board) -> Refill {
+    let wishes = switch::unsaid(&board, &Settings::of(&board));
+    // This can't fail, but if it did, there would only be fewer teardrops.
+    let is_put = wishes.is_empty() || board.edit("", |e| put_wishes(e, &wishes)).is_ok();
     settle_nets(&mut board);
     let rules = Rules::load(&board, &Places::new(&board));
     if ecad_teardrop::are_made(&board) && ecad_teardrop::are_used(&board, &rules.settings.teardrops.track_ends) {
-        return with_teardrops(board, &rules);
+        let wishes = if is_put { wishes } else { Vec::new() };
+        return Refill { wishes, ..with_teardrops(board, &rules) };
     }
     let places = Places::with_rules(&board, &rules);
     Refill::new(&board, pour(&Outlines::new(&board, &rules), &places, &rules))
+}
+
+/// Finds the copper of these zones only. All others keep what they have, teardrops too, but for those that would
+/// be too close to the new copper: they make room for it.
+pub fn refill_only(mut board: Board, chosen: &HashSet<NodeId>) -> Refill {
+    settle_nets(&mut board);
+    let rules = Rules::load(&board, &Places::new(&board));
+    let places = Places::with_rules(&board, &rules);
+    let outlines = Outlines::new(&board, &rules);
+    let is_chosen = |i: &usize| chosen.contains(&board.zones[*i].node);
+    let mut only: BTreeSet<usize> = (0..board.zones.len()).filter(is_chosen).collect();
+    loop {
+        let poured = pour_unless(&outlines, &places, &rules, &[], Some(&only)).0;
+        if poured.crowded.is_empty() {
+            let made_room = only.iter().filter(|i| !is_chosen(i)).map(|&i| board.zones[i].node).collect();
+            return Refill { made_room, ..Refill::new(&board, poured) };
+        }
+        // Each round adds some, so this ends.
+        only.extend(poured.crowded);
+    }
+}
+
+fn put_wishes(edit: &mut Edit, wishes: &[(NodeId, TeardropStyle)]) -> Result<(), EditError> {
+    let (version, as_it_is) = (edit.board().version, switch::Shape::default());
+    wishes.iter().try_for_each(|(node, style)| {
+        edit.change(*node, |doc| switch::put(doc, *node, true, style, &as_it_is, version))?
+    })
 }
 
 fn with_teardrops(mut board: Board, rules: &Rules) -> Refill {
@@ -68,7 +103,7 @@ fn with_teardrops(mut board: Board, rules: &Rules) -> Refill {
     let rules = Rules::load(&board, &Places::new(&board));
     let (poured, unwanted) = {
         let shapes = Places::with_rules(&board, &rules);
-        pour_unless(&Outlines::new(&board, &rules), &shapes, &rules, &doubts)
+        pour_unless(&Outlines::new(&board, &rules), &shapes, &rules, &doubts, None)
     };
 
     let mut all = Refill::new(&board, poured);
@@ -151,7 +186,7 @@ impl Refill {
 
     /// Whether there will be other teardrops than before.
     pub fn changes_teardrops(&self) -> bool {
-        !self.gone.is_empty() || !self.teardrops.is_empty() || !self.ranks.is_empty()
+        !(self.gone.is_empty() && self.teardrops.is_empty() && self.ranks.is_empty() && self.wishes.is_empty())
     }
 
     /// Puts the copper only into the lists of a copy of the board, for all that looks there, such
@@ -187,6 +222,7 @@ impl Refill {
     }
 
     fn store_teardrops(&self, edit: &mut Edit) -> Result<(), EditError> {
+        put_wishes(edit, &self.wishes)?;
         if !self.gone.is_empty() {
             edit.delete(&self.gone)?;
         }

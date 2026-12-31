@@ -63,6 +63,7 @@ mod probes;
 mod product;
 mod replace;
 mod table;
+mod teardrops;
 mod roles;
 mod route;
 mod rules;
@@ -403,6 +404,17 @@ ecad: tools for KiCad boards and schematics
       --about TEXT  --like NAME  --rename NEW  --delete
       The commands draw, erc, drc, simulate and fab take --variant NAME.
   ecad fill BOARD [-o FILE]     pour the copper of all zones anew, and make the teardrops
+      --only AREA...            only these areas, by name, net, layer or NET@LAYER. Others keep their
+                                copper, but for those that must make room
+  ecad teardrops BOARD          where tracks get wider towards pads and vias, so that they don't tear off
+                                there: how many there are, and what wants some
+  ecad teardrops BOARD on|off [PART|U1.3|NET...]
+                                for the whole board and all that comes later, or only for these
+      --only pads,vias,tracks   leave the others as they are; tracks is where a track gets wider
+      --curved  --straight      the shape of the sides
+      --length %  --width %     of the size of the pad or via; usual are 50 and 100
+      --longest MM  --widest MM never more than this; 0 for no limit
+      -o FILE                   save it there
   ecad drc BOARD                find what breaks the design rules, and what differs from the
                                 schematic next to it
       --errors  --no-schematic  leave out warnings, or the schematic
@@ -806,6 +818,7 @@ pub fn run() -> ExitCode {
         ["vna", board, options @ ..] => vna::run(board, options),
         ["update", schematic, board, options @ ..] => update::run(schematic, board, options),
         ["fill", board, options @ ..] => fill::run(board, options),
+        ["teardrops", board, options @ ..] => teardrops::run(board, options),
         ["drc", board, options @ ..] => drc::run(board, options),
         ["fab", board, folder, options @ ..] => fab::run(board, folder, options),
         ["roles", board, options @ ..] => roles::run(board, options),
