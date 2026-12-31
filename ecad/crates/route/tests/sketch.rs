@@ -3,7 +3,7 @@
 use ecad_board::{Board, Layer, LayerSet, NetId};
 use ecad_drc::Kind;
 use ecad_geom::{Nm, Pt, Vec2, pt};
-use ecad_route::{Copper, Router, Settings, Sketch, Stroke, Wish};
+use ecad_route::{Curves, Copper, Router, Settings, Sketch, Stroke, Wish};
 use ecad_rules::Rules;
 use ecad_shape::Places;
 use std::collections::{BTreeMap, HashSet};
@@ -12,6 +12,11 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
 
 const MM: Nm = 1_000_000;
+
+/// With `ROUTE_CURVES` new tracks are rounded.
+fn curves() -> Option<Curves> {
+    std::env::var_os("ROUTE_CURVES").map(|_| Curves::default())
+}
 
 /// What is too close to each other, other than to filled areas.
 fn too_close(board: &Board) -> Vec<String> {
@@ -140,7 +145,7 @@ fn lays_what_was_drawn() {
                 bare.edit("Remove", |e| e.delete(&nodes)).unwrap();
                 let rules = Rules::load(&bare, &Places::new(&bare));
                 let places = Places::with_rules(&bare, &rules);
-                let mut router = Router::new(rules.on(&bare, &places), Settings::default());
+                let mut router = Router::new(rules.on(&bare, &places), Settings { curves: curves(), ..Settings::default() });
                 let (a, b) = group.parts;
                 let ties = router.ties_between(a, b, &|n| !nets.contains(&n));
                 let way = match detour {
