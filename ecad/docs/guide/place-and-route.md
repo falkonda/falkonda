@@ -168,7 +168,7 @@ If something cannot be kept, the check says so and why.
 
 ## What disturbs what
 
-This comes with the version after 0.7.0.
+This comes with the version after 0.8.0.
 
 Some parts don't like each other. The placement keeps them apart by itself:
 

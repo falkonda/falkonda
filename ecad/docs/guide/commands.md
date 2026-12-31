@@ -9,7 +9,7 @@ Everything the window does is also a command. `ecad help` lists all of them. The
 | `ecad layouts SCHEMATIC` | several finished boards to choose from |
 | `ecad arrange BOARD` | place the parts |
 | `ecad judge BOARD` | points for the places of the parts, and what could be better |
-| `ecad distances BOARD` | what has to stand away from what, how far and why, and what it costs if it is too near. Comes with the version after 0.7.0 |
+| `ecad distances BOARD` | what has to stand away from what, how far and why, and what it costs if it is too near. Comes with the version after 0.8.0 |
 | `ecad rules BOARD` | widths, gaps, vias, net classes, and who can make them |
 | `ecad route BOARD` | lay the missing tracks |
 | `ecad along BOARD U1 20,8 40,8 J1` | lay all tracks between two parts along a rough line |
