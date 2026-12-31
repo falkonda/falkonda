@@ -1,0 +1,118 @@
+//! Transistors and small chips with 3 to 6 bent leads. Pads by IPC-7351B.
+
+use crate::draw::renamed;
+use ecad_package::{Density, Package, Pins, Size};
+
+struct Family {
+    pitch: f64,
+    /// Across the leads, and from tip to tip.
+    body: [f64; 2],
+    span: [f64; 2],
+    long: [f64; 2],
+    /// Of a lead: how wide, and how much of it lies on the board.
+    width: [f64; 2],
+    foot: [f64; 2],
+    /// Leads and name.
+    names: &'static [(u32, &'static str)],
+    standard: &'static str,
+}
+
+const FAMILIES: [Family; 5] = [
+    // Vishay 71196, NXP SOT23.
+    Family {
+        pitch: 0.95,
+        body: [1.2, 1.4],
+        span: [2.1, 2.64],
+        long: [2.8, 3.04],
+        width: [0.35, 0.5],
+        foot: [0.4, 0.6],
+        names: &[(3, "SOT-23")],
+        standard: "TO-236",
+    },
+    // MO-178, Alpha & Omega PO-00112 (5 leads).
+    Family {
+        pitch: 0.95,
+        body: [1.5, 1.7],
+        span: [2.6, 3.0],
+        long: [2.8, 3.0],
+        width: [0.3, 0.5],
+        foot: [0.3, 0.6],
+        names: &[(3, "SOT-23-3"), (5, "SOT-23-5"), (6, "SOT-23-6")],
+        standard: "MO-178",
+    },
+    // Alpha & Omega PO-00295, Vishay 72821, Diodes TSOT26.
+    Family {
+        pitch: 0.95,
+        body: [1.5, 1.7],
+        span: [2.6, 3.0],
+        long: [2.7, 3.1],
+        width: [0.3, 0.5],
+        foot: [0.3, 0.6],
+        names: &[(3, "TSOT-23"), (5, "TSOT-23-5"), (6, "TSOT-23-6")],
+        standard: "MO-193",
+    },
+    // MCC SOT-323, NXP SOT323.
+    Family {
+        pitch: 0.65,
+        body: [1.15, 1.35],
+        span: [2.1, 2.45],
+        long: [1.8, 2.2],
+        width: [0.15, 0.4],
+        foot: [0.25, 0.46],
+        names: &[(3, "SOT-323_SC-70")],
+        standard: "SC-70",
+    },
+    // MCC SOT-363, MO-203.
+    Family {
+        pitch: 0.65,
+        body: [1.15, 1.35],
+        span: [2.0, 2.45],
+        long: [1.8, 2.2],
+        width: [0.15, 0.35],
+        foot: [0.25, 0.46],
+        names: &[(5, "SOT-353_SC-70-5"), (6, "SOT-363_SC-70-6")],
+        standard: "MO-203",
+    },
+];
+
+pub(crate) fn all() -> Vec<(String, String)> {
+    let each = |f: &'static Family| f.names.iter().map(|&(leads, name)| f.file(leads, name));
+    FAMILIES.iter().flat_map(each).collect()
+}
+
+impl Family {
+    fn file(&self, leads: u32, name: &str) -> (String, String) {
+        let size = |[least, most]: [f64; 2]| Size::between(least, most);
+        // Of the six places, counted around.
+        let gaps = match leads {
+            3 => vec![2, 4, 6],
+            5 => vec![5],
+            _ => Vec::new(),
+        };
+        let package = Package::GullWing {
+            name: "SOT".to_owned(),
+            body: [size(self.body), size(self.long)],
+            span: [size(self.span), Size::default()],
+            lead_length: size(self.foot),
+            lead_width: size(self.width),
+            pitch: self.pitch,
+            pins: Pins { rows: 3, gaps, ..Pins::default() },
+            middle: None,
+            is_flat: false,
+            first: None,
+        };
+        let made = package.footprint(Density::Nominal).expect("the sizes above are those of parts");
+        let about = format!(
+            "{}, {leads} leads, pitch {} mm, {}, pads by IPC-7351B",
+            name.replace('_', ", "),
+            self.pitch,
+            self.standard
+        );
+        let model = format!(
+            "(model \"${{KICAD10_3DMODEL_DIR}}/Package_TO_SOT_SMD.3dshapes/{name}.step\" \
+             (offset (xyz 0 0 0)) (scale (xyz 1 1 1)) (rotate (xyz 0 0 0)))"
+        );
+        let file = renamed(&made.text, [&made.name, name], [&made.description, &about], &model);
+        (name.to_owned(), file)
+    }
+}

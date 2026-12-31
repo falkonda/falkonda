@@ -1,4 +1,4 @@
-//! Resistors and ceramic capacitors: a block with a contact at each end.
+//! Resistors, ceramic capacitors, inductors and resettable fuses: a block with a contact at each end.
 //!
 //! The pads follow from the sizes of the parts by IPC-7351B, for solder in the middle of the range
 //! (`ecad-package`). Each size is that of two makers together, so that the parts of both fit.
@@ -16,6 +16,10 @@ struct Chip {
     contact: [f64; 2],
     /// Pads for soldering by hand, as the name has to tell them: how long and how wide.
     by_hand: [f64; 2],
+    /// Pads that the makers agree on: the room between them, how long and how wide.
+    given: Option<[f64; 3]>,
+    /// Pads by the formula stay this far apart at least.
+    apart: f64,
 }
 
 const fn chip(
@@ -25,7 +29,7 @@ const fn chip(
     contact: [f64; 2],
     by_hand: [f64; 2],
 ) -> Chip {
-    Chip { names, length, width, contact, by_hand }
+    Chip { names, length, width, contact, by_hand, given: None, apart: 0.0 }
 }
 
 /// Yageo RC_L (I2) and Vishay D/CRCW e3 (T2).
@@ -53,20 +57,73 @@ const CAPACITORS: [Chip; 9] = [
     chip("2225_5664", [5.20, 6.00], [6.00, 6.80], [0.25, 0.95], [1.80, 6.60]),
 ];
 
+const fn coil(
+    names: &'static str,
+    [length, width, contact]: [[f64; 2]; 3],
+    apart: f64,
+    by_hand: [f64; 2],
+) -> Chip {
+    Chip { names, length, width, contact, by_hand, given: None, apart }
+}
+
+/// Taiyo Yuden BK and LSMC/LSMG, Vishay ILHB and ILBB. Ferrite beads are the same. The contacts can be
+/// so long that the pads would nearly meet, so they stay as far apart as Vishay wants them (1210
+/// like 1206, which is as long).
+const INDUCTORS: [Chip; 7] = [
+    coil("0402_1005", [[0.85, 1.15], [0.35, 0.65], [0.15, 0.35]], 0.4, [0.77, 0.64]),
+    coil("0603_1608", [[1.40, 1.80], [0.60, 1.00], [0.10, 0.50]], 0.7, [1.05, 0.95]),
+    coil("0805_2012", [[1.80, 2.30], [1.05, 1.45], [0.20, 0.80]], 1.0, [1.05, 1.20]),
+    coil("1206_3216", [[2.90, 3.50], [1.40, 1.80], [0.20, 0.80]], 2.0, [1.22, 1.90]),
+    coil("1210_3225", [[2.90, 3.50], [2.20, 2.80], [0.20, 0.80]], 2.0, [1.42, 2.65]),
+    coil("1806_4516", [[4.20, 4.80], [1.40, 1.80], [0.20, 1.00]], 3.0, [1.45, 1.90]),
+    coil("1812_4532", [[4.10, 4.90], [2.90, 3.50], [0.20, 1.50]], 3.0, [1.30, 3.40]),
+];
+
+const fn fuse(
+    names: &'static str,
+    length: [f64; 2],
+    width: [f64; 2],
+    given: [f64; 3],
+    by_hand: [f64; 2],
+) -> Chip {
+    Chip { names, length, width, contact: [0.2, 0.6], by_hand, given: Some(given), apart: 0.0 }
+}
+
+/// Bourns MF-PSMF, NSMF, USHT, MSMF, LSMF and Schurter PFTL. They say how long the contacts are at
+/// least but not at most, so the pads are those that both recommend.
+const FUSES: [Chip; 5] = [
+    fuse("0805_2012", [2.00, 2.30], [1.20, 1.50], [1.2, 1.0, 1.5], [1.15, 1.40]),
+    fuse("1206_3216", [3.00, 3.50], [1.40, 1.80], [2.0, 1.0, 1.6], [1.42, 1.75]),
+    fuse("1210_3225", [3.00, 3.43], [2.35, 2.80], [2.0, 1.0, 2.5], [1.42, 2.65]),
+    fuse("1812_4532", [4.37, 4.83], [3.07, 3.41], [2.7, 1.5, 3.2], [1.30, 3.40]),
+    fuse("2920_7451", [6.73, 7.98], [4.80, 5.44], [4.6, 2.0, 5.3], [2.10, 5.45]),
+];
+
 pub(crate) fn resistors() -> Vec<(String, String)> {
-    all("R", "Resistor", &RESISTORS)
+    all("R", "Resistor", "Resistor_SMD", &RESISTORS)
 }
 
 pub(crate) fn capacitors() -> Vec<(String, String)> {
-    all("C", "Capacitor", &CAPACITORS)
+    all("C", "Capacitor", "Capacitor_SMD", &CAPACITORS)
 }
 
-fn all(letter: &str, what: &str, chips: &[Chip]) -> Vec<(String, String)> {
-    chips.iter().flat_map(|c| [false, true].map(|hand| c.file(letter, what, hand))).collect()
+pub(crate) fn inductors() -> Vec<(String, String)> {
+    all("L", "Inductor", "Inductor_SMD", &INDUCTORS)
+}
+
+pub(crate) fn fuses() -> Vec<(String, String)> {
+    all("Fuse", "Fuse", "Fuse", &FUSES)
+}
+
+fn all(letter: &str, what: &str, library: &str, chips: &[Chip]) -> Vec<(String, String)> {
+    chips
+        .iter()
+        .flat_map(|c| [false, true].map(|hand| c.file(letter, what, library, hand)))
+        .collect()
 }
 
 impl Chip {
-    fn file(&self, letter: &str, what: &str, by_hand: bool) -> (String, String) {
+    fn file(&self, letter: &str, what: &str, library: &str, by_hand: bool) -> (String, String) {
         let size = |[least, most]: [f64; 2]| Size::between(least, most);
         let package = Package::Chip {
             name: letter.to_owned(),
@@ -82,6 +139,10 @@ impl Chip {
             [pad.at.0 - pad.size.0 / 2.0, pad.at.0 + pad.size.0 / 2.0, pad.size.1]
         };
         let [mut inner, mut outer, mut wide] = pad(Density::Nominal);
+        inner = inner.max(self.apart / 2.0);
+        if let Some([between, long, width]) = self.given {
+            (inner, outer, wide) = (between / 2.0, between / 2.0 + long, width);
+        }
         let mut long = outer - inner;
         let model = format!("{letter}_{}Metric", self.names);
         let mut name = model.clone();
@@ -98,7 +159,9 @@ impl Chip {
         let half = [self.length, self.width].map(|[least, most]| (least + most) / 4.0);
         let (inch, metric) = self.names.split_once('_').expect("both are there");
         let hand = if by_hand { ", long pads for soldering by hand" } else { "" };
-        let about = format!("{what}, size {inch} (metric {metric}), pads by IPC-7351B{hand}");
+        let by =
+            if self.given.is_some() { "pads as the makers want them" } else { "pads by IPC-7351B" };
+        let about = format!("{what}, size {inch} (metric {metric}), {by}{hand}");
         let end = [outer + room, half[1].max(wide / 2.0) + room];
         let tags = what.to_lowercase();
         let text = (half[0] / 2.0).min(1.2 * half[1]).clamp(0.25, 1.0);
@@ -125,11 +188,14 @@ impl Chip {
                 mm(round)
             );
         }
-        let _ = write!(
-            out,
-            "(model \"${{KICAD10_3DMODEL_DIR}}/{what}_SMD.3dshapes/{model}.step\" \
-             (offset (xyz 0 0 0)) (scale (xyz 1 1 1)) (rotate (xyz 0 0 0)))"
-        );
+        // KiCad has no body for the two largest fuses. The program then makes one from the drawing.
+        if self.given.is_none() || self.length[1] < 4.0 {
+            let _ = write!(
+                out,
+                "(model \"${{KICAD10_3DMODEL_DIR}}/{library}.3dshapes/{model}.step\" \
+                 (offset (xyz 0 0 0)) (scale (xyz 1 1 1)) (rotate (xyz 0 0 0)))"
+            );
+        }
         page.add(&out);
         (name, page.write())
     }
