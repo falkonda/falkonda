@@ -241,6 +241,24 @@ $ ecad vias my-board.kicad_pcb edge
 At the right you choose what it forbids, also pads or whole parts, and on which layers. As a command:
 `ecad keep-out my-board.kicad_pcb 100,60 120,80`.
 
+Have you drawn the shape already, as lines, circles or arcs? Select it and choose **Keep-out from drawings** in the search
+(`Ctrl K`). As a command, for all that is drawn on one layer: `ecad keep-out my-board.kicad_pcb --from User.1 --room 0.5`.
+
+## Slots
+
+A slot is a long hole: for the flat pins of a plug, or between two pads with high voltage, so that the way along the
+surface gets longer. Take **Slot** at the left, click where the mill goes in and where it comes out. At the right you
+change its width, which the next slot gets too, and under **Metal inside** you choose a net if it has to conduct.
+
+It goes into the drill files, so the factory can't overlook it. As a command:
+`ecad slot my-board.kicad_pcb 110,130 110,150 --width 1`, with `--plated GND` for metal inside.
+
+## Square track ends
+
+Tracks end round. Where an antenna or a wide track has to end exactly at a line, select it and tick **Square ends** at the
+right. Only an end where nothing goes on becomes square. As a command, for the tracks of a net:
+`ecad track-ends my-board.kicad_pcb square RF`. KiCad shows and checks such an end as copper of the same net.
+
 A copper area has the same ticks for its layers, so one area can fill several of them.
 
 On a large board, filling takes some seconds. Select one area and press **Fill only what is selected** at the right: the

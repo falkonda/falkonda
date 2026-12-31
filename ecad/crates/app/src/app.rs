@@ -280,6 +280,9 @@ commands! {
     Measure "Write a size, with arrows" "Shift S",
     Note "Write a note with an arrow" "",
     KeepOut "Keep an area free of tracks and copper" "Shift O",
+    KeepDrawings "Keep-out from drawings" "",
+    Slot "Slot: a long hole through the board" "",
+    SquareEnds "Square track ends" "",
     Fit "Show the whole board" "Home",
     ZoomToSelection "Zoom to selection" "Z",
     Closer "Zoom in" "+",
@@ -386,7 +389,7 @@ impl Command {
         use Command::*;
         matches!(self, Lock | Returns | Pairs | Keep | Repeat | Front | Back | Copper | Default | OnFront | OnBack | Outline)
             || matches!(self, Zone | Line | Arc | Rectangle | Circle | Polygon | BoardText)
-            || matches!(self, RoundOff | SquareOff)
+            || matches!(self, RoundOff | SquareOff | KeepDrawings | Slot | SquareEnds)
             || matches!(self, TurnView | Track | Pair | Stroke | Lengths | Fanout | Rows | Route | NextLoose | Loose | Make | Fill | FillSome | Teardrops)
             || matches!(self, Simulate | Live | FirstOn | Broken | Encase | Ages | Shocks | Analyzer | Wanted | Rules | Flex | Signals)
     }
@@ -440,7 +443,7 @@ impl Command {
     /// Whether it leaves the design as it is, so that it can be used where one only looks.
     pub(crate) fn only_looks(self) -> bool {
         use Command::*;
-        let views = matches!(self, Fit | Flip | Front | Back | Copper | Default | Space | Switch)
+        let views = matches!(self, Fit | Flip | TurnView | Catch | Front | Back | Copper | Default | Space | Switch)
             || matches!(self, ZoomToSelection | Closer | Further | OnFront | OnBack | Returns | Pairs | Panels)
             || matches!(self, OpenSheet | SheetAbove | NextSheet | PreviousSheet | SelectNet | SelectAll)
             || matches!(self, Loose | NextLoose | Check | Guide | Units | Pointer | Simulate)
@@ -500,6 +503,7 @@ impl Command {
             Command::Measure => Tool::Measure,
             Command::Note => Tool::Note,
             Command::KeepOut => Tool::KeepOut,
+            Command::Slot => Tool::Slot,
             _ => return None,
         })
     }
@@ -1424,7 +1428,9 @@ impl App {
             Command::SquareOff => self.turn_corners(false),
             Command::Stroke => {}
             Command::Rectangle | Command::Circle | Command::Polygon | Command::BoardText => {}
-            Command::Measure | Command::Note | Command::KeepOut => {}
+            Command::Measure | Command::Note | Command::KeepOut | Command::Slot => {}
+            Command::KeepDrawings => self.keep_drawings_free(),
+            Command::SquareEnds => self.square_track_ends(),
             Command::Fit if self.in_space() => self.fit_space(),
             Command::Fit => {
                 let area = self.doc.as_ref().map_or(Rect::EMPTY, Document::to_see);

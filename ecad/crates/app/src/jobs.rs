@@ -181,6 +181,7 @@ const ROUTE: &[Entry] = &[
         "Keep an area free",
         "No tracks, vias or copper there. Around antennas, or below something high",
     ),
+
     run(Command::Fill, "Fill all copper areas again", "After tracks or parts have moved"),
     run(
         Command::FillSome,
@@ -377,6 +378,9 @@ const MORE: [(&str, &[Command]); 5] = [
             Command::Replace,
             Command::Table,
             Command::SquareOff,
+            Command::SquareEnds,
+            Command::Slot,
+            Command::KeepDrawings,
         ],
     ),
     (

@@ -87,7 +87,7 @@ impl App {
             return;
         }
         let is_page = self.on_schematic();
-        let (w, h) = (336.0f32.min(window.w - 16.0), if is_page { 150.0 } else { 232.0 });
+        let (w, h) = (336.0f32.min(window.w - 16.0), if is_page { 150.0 } else { 204.0 });
         let area = Area::new((window.w - w - 8.0).max(8.0), (window.h - 34.0 - h).max(8.0), w, h);
         let around = self.ui.sense(crate::ui::id("around the grid"), window);
         let mut close = around.clicked && !self.ui.hovers(area);

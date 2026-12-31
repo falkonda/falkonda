@@ -25,7 +25,7 @@ use crate::trial::{Attempt, Trial};
 use crate::ui::{Area, Side, id, text};
 use ecad_board::Layer;
 use ecad_edit::values::quoted;
-use ecad_geom::{Pt, format_mm, pt};
+use ecad_geom::{Nm, Pt, format_mm, pt};
 use ecad_schematic::{Edit, EditError, LabelKind, Others, escape_net_name, unescape};
 use ecad_sexpr::NodeId;
 use std::collections::HashMap;
@@ -79,6 +79,8 @@ pub enum Tool {
     KeepOut,
     /// Where vias may end inside the board. It goes to the wishes and not on the board.
     ViaArea,
+    /// A long hole.
+    Slot,
 }
 
 pub(crate) struct Drawing {
@@ -142,6 +144,8 @@ pub(crate) struct Habits {
     pub longer: How,
     /// How they are laid along a drawn line.
     pub along: Along,
+    /// The width of a slot.
+    pub slot: Nm,
     /// The last name that was given.
     name: String,
 }
@@ -149,7 +153,7 @@ pub(crate) struct Habits {
 impl Default for Habits {
     fn default() -> Habits {
         let (ways, longer, along) = (Ways::default(), How::default(), Along::default());
-        Habits { label: LabelKind::Local, layer: None, ways, longer, along, name: String::new() }
+        Habits { label: LabelKind::Local, layer: None, ways, longer, along, slot: 1_000_000, name: String::new() }
     }
 }
 
@@ -1247,6 +1251,7 @@ impl App {
             (Icon::Outline, Tool::Outline, Command::Outline),
             (Icon::Zone, Tool::Zone, Command::Zone),
             (Icon::KeepOut, Tool::KeepOut, Command::KeepOut),
+            (Icon::Slot, Tool::Slot, Command::Slot),
             (Icon::Line, Tool::Line, Command::Line),
             (Icon::Arc, Tool::Arc, Command::Arc),
             (Icon::Rectangle, Tool::Rectangle, Command::Rectangle),

@@ -1,8 +1,23 @@
 //! Areas of a board that forbid something.
 
-use ecad_board::{Keepout, Layer};
+use ecad_board::{Board, Keepout, Layer};
 use ecad_edit::values::quoted;
-use ecad_geom::{Pt, format_mm};
+use ecad_geom::{Nm, Pt, format_mm};
+use ecad_sexpr::NodeId;
+
+/// Areas to keep free in the places of these drawings, with some room around their lines. A drawing on copper only
+/// counts there, one beside it on all layers of copper.
+pub fn areas_of(board: &Board, shapes: &[NodeId], room: Nm) -> Vec<KeepOut> {
+    let copper: Vec<Layer> = board.layers.iter().map(|l| l.layer).filter(|l| l.is_copper()).collect();
+    let all = board.shapes.iter().filter(|s| shapes.contains(&s.node));
+    let areas = all.flat_map(|s| {
+        let own: Vec<Layer> = s.layers.iter().filter(|l| l.is_copper()).collect();
+        let layers = if own.is_empty() { copper.clone() } else { own };
+        let rings = crate::ends::around(&s.geometry, s.fill, s.width, room);
+        rings.into_iter().map(move |corners| KeepOut { corners, layers: layers.clone(), no: KeepOut::USUAL, name: String::new() })
+    });
+    areas.collect()
+}
 
 /// An area where some things must not be.
 #[derive(Clone, Debug)]

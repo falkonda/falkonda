@@ -239,7 +239,7 @@ impl App {
         self.typing = Some(Typing { what: Some(what), line, before, area: under });
     }
 
-    pub(crate) fn set_directly(&mut self, what: &Setting, new: &str) -> bool {
+    pub fn set_directly(&mut self, what: &Setting, new: &str) -> bool {
         if self.refuses() {
             return false;
         }
@@ -253,6 +253,10 @@ impl App {
             self.tell(why, true);
             return false;
         }
+        if *what == Setting::Width {
+            self.remember_slot();
+        }
+        let Some(doc) = &self.doc else { return false };
         let taken = *what == Setting::Reference
             && matches!(doc.selection.as_slice(), [t] if doc.is_taken(*t, new.trim()));
         let rewired = doc.pages.as_ref().zip(before);

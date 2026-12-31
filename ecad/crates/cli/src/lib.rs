@@ -42,6 +42,7 @@ mod intent;
 mod make;
 mod mask;
 mod repair;
+mod slot;
 mod solder;
 mod repeat;
 mod names;
@@ -94,6 +95,7 @@ mod swap;
 mod tidy;
 mod trace;
 mod track;
+mod track_ends;
 mod tune;
 mod update;
 pub mod upgrade;
@@ -740,6 +742,10 @@ ecad: tools for KiCad boards and schematics
       --no tracks,vias,copper   what is forbidden there: these three if left out; also pads, parts
       --layer F.Cu,B.Cu         only on these layers, all copper layers if left out
       --name NAME  -o FILE  --try
+      --from User.1 --room MM   makes such areas out of all that is drawn on a layer, with room around the lines
+  ecad track-ends BOARD square|round NET|X,Y|all...   tracks that end square instead of round, where nothing goes on
+  ecad slot BOARD X,Y X,Y       a long hole through the board, 1 mm wide or --width MM; --plated NET puts metal inside.
+                                Without places it lists those there are
   ecad flex BOARD               what of the board bends and how, what would break or can't be made, and what is in
                                 the way when it is folded. Or:
       whole                     the whole board becomes flexible; --thickness 0.11|0.12|0.2
@@ -923,6 +929,8 @@ pub fn run() -> ExitCode {
         ["track", board, words @ ..] => track::run(board, words),
         ["measure", board, words @ ..] => measure::run(board, words),
         ["keep-out", board, words @ ..] => keep_out::run(board, words),
+        ["track-ends", board, words @ ..] => track_ends::run(board, words),
+        ["slot", board, words @ ..] => slot::run(board, words),
         ["flex", board, words @ ..] => flex::run(board, words),
         ["along", board, words @ ..] => along::run(board, words),
         ["curve", board, words @ ..] => curve::run(board, words),

@@ -43,6 +43,9 @@ pub(super) fn film(does: Does) -> Option<(f32, &'static str, Draw)> {
         Command::Fill => (3.0, "The copper makes room for what has moved.", fill),
         Command::FillSome => (3.0, "Only this area makes room again.", fill),
         Command::Teardrops => (3.4, "The track gets wider where it meets a pad.", teardrops),
+        Command::KeepDrawings => (3.2, "What you drew becomes an area without copper.", keep_drawings),
+        Command::Slot => (3.4, "Click where the mill goes in and where it comes out.", slot),
+        Command::SquareEnds => (3.0, "The end gets corners, exactly where the track ends.", square_ends),
         Command::ToGrid => (3.2, "Parts a little beside the grid go to its next point.", to_grid),
         Command::TurnView => (3.4, "By a quarter, for your eyes only. The board stays as it is.", turn_view),
         Command::Catch => (3.8, "How wide the grid is, and whether the pointer goes to it and to pads.", catch),
@@ -606,6 +609,49 @@ fn teardrops(s: &mut Stage) {
     for at in ends {
         s.arc(at, r - 3.0, 0.0, TAU, 6.0, front());
     }
+    s.ring(&pulled(BOARD[0], BOARD[1]), 1.6, layer(Layer::EDGE));
+}
+
+fn keep_drawings(s: &mut Stage) {
+    let done = s.since(1.4, 0.4);
+    let hole = [[46.0, 28.0], [90.0, 28.0], [90.0, 66.0], [46.0, 66.0]];
+    // The copper around it, and that inside until it is kept free.
+    let copper = front().fade(0.5);
+    for (a, b) in [([8.0, 8.0], [128.0, 28.0]), ([8.0, 66.0], [128.0, 88.0]), ([8.0, 28.0], [46.0, 66.0]), ([90.0, 28.0], [128.0, 66.0])] {
+        s.field(a, b, 0.0, copper);
+    }
+    s.field(hole[0], hole[2], 0.0, front().fade(0.5 * (1.0 - done)));
+    s.ring(&hole, 1.8, if done > 0.0 { front() } else { theme::TEXT });
+    if done > 0.0 {
+        s.line(&[hole[0], hole[2]], 1.0, front().fade(done));
+        s.line(&[hole[1], hole[3]], 1.0, front().fade(done));
+    }
+}
+
+fn slot(s: &mut Stage) {
+    board(s, BOARD);
+    let (a, b) = ([68.0, 24.0], [68.0, 72.0]);
+    let way = [(0.1, [100.0, 40.0]), (0.6, a), (0.9, a), (1.9, b)];
+    let at = if s.t > 0.8 { mix(a, b, s.since(0.9, 1.0)) } else { a };
+    if s.t > 0.8 {
+        s.line(&[a, at], 12.0, layer(Layer::EDGE));
+        s.line(&[a, at], 9.0, theme::FIELD);
+    }
+    for y in [34.0, 62.0] {
+        s.field([26.0, y - 6.0], [44.0, y + 6.0], 1.5, front());
+        s.field([92.0, y - 6.0], [110.0, y + 6.0], 1.5, front());
+    }
+    s.hand(&way, &[0.7, 2.0]);
+}
+
+fn square_ends(s: &mut Stage) {
+    s.field(BOARD[0], BOARD[1], 0.0, laminate());
+    let (end, half) = (92.0, 12.0);
+    let near = s.since(1.2, 0.5);
+    s.line(&[[8.0 + half, 48.0], [end - half, 48.0]], 2.0 * half, front());
+    s.field([8.0, 48.0 - half], [30.0, 48.0 + half], 0.0, front());
+    s.field([end - half, 48.0 - half], [end, 48.0 + half], 0.0, front().fade(near));
+    s.line(&[[end, 20.0], [end, 76.0]], THIN, theme::TEXT.fade(0.6));
     s.ring(&pulled(BOARD[0], BOARD[1]), 1.6, layer(Layer::EDGE));
 }
 

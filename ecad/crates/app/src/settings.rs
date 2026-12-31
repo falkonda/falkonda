@@ -2,6 +2,7 @@
 
 use crate::document::{Document, LayerRow, Target};
 use crate::facts::Unit;
+use crate::cuts;
 use crate::keep;
 use crate::measure;
 use crate::pages::{Owner, Pages, What};
@@ -9,6 +10,7 @@ use crate::drops;
 use crate::printed;
 use ecad_arrange::{FIELD, names};
 use ecad_board::{DimensionKind, EditError, Footprint, Keepout, Layer, NetId, Text, Units, Zone};
+use ecad_draft::Slot;
 use ecad_edit::values::{format_angle, quoted, set_value};
 use ecad_geom::{Angle, Nm, Pt, format_mm, pt};
 use ecad_scene::{Source, Surface};
@@ -46,6 +48,8 @@ pub enum Setting {
     OnBoard,
     /// Whether tracks get wider at a pad or via.
     Teardrop,
+    /// Whether a track ends square.
+    SquareEnds,
     /// Where a person wants a part.
     Place,
     /// Whether the name of a part is on the board.
@@ -133,6 +137,7 @@ impl Setting {
             Setting::Fitted | Setting::InPartsList | Setting::OnBoard => "use",
             Setting::Place => "place",
             Setting::Teardrop => "teardrops",
+            Setting::SquareEnds => "ends of the track",
             Setting::Printed => "printed name",
             Setting::AreaName => "name of the area",
             Setting::OnLayer(_) => "layers",
@@ -164,7 +169,7 @@ impl Setting {
     /// Whether it can only be on or off.
     pub(crate) fn is_tick(&self) -> bool {
         use Setting::*;
-        matches!(self, Fitted | InPartsList | OnBoard | Teardrop | OnLayer(_) | Forbids(_))
+        matches!(self, Fitted | InPartsList | OnBoard | Teardrop | SquareEnds | OnLayer(_) | Forbids(_))
     }
 }
 
@@ -177,6 +182,9 @@ impl Document {
         }
         match t {
             Target::Net(_) => Vec::new(),
+            Target::Part(f) if self.slot(f).is_some() => {
+                rows([("Width", Width), (cuts::PLATED, Net), ("X", X), ("Y", Y), ("Rotation", Angle)])
+            }
             Target::Part(_) => rows([
                 (TITLE, Reference),
                 ("Value", Value),
@@ -189,7 +197,12 @@ impl Document {
                 ("Fitted", Fitted),
             ]),
             Target::Item(i) => match self.item(i).source {
-                Source::Track(_) => rows([(TITLE, Layer), ("Width", Width)]),
+                Source::Track(_) => {
+                    let mut all = rows([(TITLE, Layer), ("Width", Width)]);
+                    let ends = self.has_square_ends(self.node(t));
+                    all.extend(ends.map(|_| (cuts::ENDS.to_owned(), SquareEnds)));
+                    all
+                }
                 source @ Source::Via(_) => {
                     let mut all = rows([("Diameter", Diameter), ("Hole", Hole), ("X", X), ("Y", Y)]);
                     all.extend(self.has_drops(source).then(|| (drops::ROW.to_owned(), Teardrop)));
@@ -370,6 +383,8 @@ impl Document {
                     Setting::Field(_) => Some(f.lib_id.clone()),
                     Setting::X | Setting::Y => place(f.transform.translate),
                     Setting::Angle => Some(format_angle(f.transform.rotate)),
+                    Setting::Width => length(Slot::of(b, f)?.width),
+                    Setting::Net => Some(self.plated(&Slot::of(b, f)?)),
                     Setting::Place => Some(keep::field_of(f).to_owned()),
                     Setting::Printed => Some(printed::choice_of(f.field(names::FIELD)).to_owned()),
                     Setting::Fitted => {
@@ -384,6 +399,9 @@ impl Document {
         if *s == Setting::Teardrop {
             let is_on = ecad_teardrop::switch::is_on(&b.doc, self.node(t));
             return Some(if is_on { "yes" } else { "no" }.to_owned());
+        }
+        if *s == Setting::SquareEnds {
+            return Some(if self.has_square_ends(self.node(t))? { "yes" } else { "no" }.to_owned());
         }
         let words = |t: &Text| match s {
             Setting::Words => Some(t.text.clone()),
@@ -689,6 +707,14 @@ impl Document {
     ) -> Result<(), EditError> {
         if let Setting::OnLayer(l) = *s {
             return self.put_on_layer(targets, l, new.on, label);
+        }
+        if *s == Setting::SquareEnds {
+            return self.set_ends(targets, new.on, label);
+        }
+        let is_slot = |t: &Target| matches!(*t, Target::Part(f) if self.slot(f).is_some());
+        if matches!(s, Setting::Width | Setting::Net) && targets.iter().any(is_slot) {
+            let is_width = *s == Setting::Width;
+            return self.set_slot(targets, is_width.then_some(new.length), (!is_width).then_some(&new.text), label);
         }
         let mut todo = Vec::new();
         for &t in targets {
@@ -1015,7 +1041,7 @@ impl New {
         let mut new = New::default();
         let least = match s {
             Setting::X | Setting::Y => Nm::MIN,
-            Setting::Width if !doc.selection.iter().any(|t| is_track(doc, *t)) => 0,
+            Setting::Width if !doc.selection.iter().any(|t| is_track(doc, *t) || matches!(t, Target::Part(_))) => 0,
             Setting::Clearance => 0,
             _ => 1,
         };
@@ -1102,6 +1128,7 @@ impl New {
             | Setting::InPartsList
             | Setting::OnBoard
             | Setting::Teardrop
+            | Setting::SquareEnds
             | Setting::OnLayer(_)
             | Setting::Forbids(_) => new.on = text == "yes",
         }

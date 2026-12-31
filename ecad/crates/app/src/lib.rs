@@ -70,6 +70,7 @@ mod clip;
 pub mod colors;
 mod compare;
 mod corners;
+mod cuts;
 mod course;
 mod create;
 pub mod dark;

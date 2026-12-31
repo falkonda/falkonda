@@ -15,6 +15,9 @@ Everything the window does is also a command. `ecad help` lists all of them. The
 | `ecad curve BOARD` | makes the corners of tracks round, or sharp again with `--sharp`; `--curved` does it for new tracks |
 | `ecad vias BOARD beside NET` | a wall of vias beside tracks; also at the `edge`, `along` a line or all over an area (`in`) |
 | `ecad keep-out BOARD X,Y X,Y` | an area without tracks, vias and copper; without places it lists those there are |
+| `ecad keep-out BOARD --from User.1` | such areas out of all that is drawn on a layer |
+| `ecad slot BOARD X,Y X,Y` | a long hole; `--width`, and `--plated NET` for metal inside |
+| `ecad track-ends BOARD square NET` | tracks that end square instead of round, and `round` for the way back |
 | `ecad measure BOARD` | writes the sizes of the board on it, or how far any two places are apart |
 | `ecad erc SCHEMATIC`, `ecad drc BOARD` | check; `--json` for programs |
 | `ecad teardrops BOARD on` | tracks get wider at pads and vias; `off`, or only for some parts, pads or nets |

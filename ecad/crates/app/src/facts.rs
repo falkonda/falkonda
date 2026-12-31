@@ -1,6 +1,7 @@
 //! What the side panel says about something on the board.
 
 use crate::document::{Document, Goal, Target, layer_in_words, layer_title, track_length};
+use crate::cuts;
 use crate::keep;
 use crate::printed;
 use crate::settings::Setting;
@@ -167,6 +168,21 @@ impl Document {
         let fp = &self.board.footprints[f as usize];
         let side = if fp.side == Layer::B_CU { "back" } else { "front" };
         let at = fp.transform.translate;
+        if let Some(slot) = self.slot(f) {
+            let long = (slot.ends[1].vec() - slot.ends[0].vec()).length() + f64::from(slot.width);
+            return Facts {
+                kind: "Slot".to_owned(),
+                title: format!("{} × {}", unit.length((long / 1e3).round() * 1e3), unit.length(slot.width.into())),
+                rows: vec![
+                    ("Width", unit.length(slot.width.into())),
+                    (cuts::PLATED, self.plated(&slot)),
+                    ("X", unit.length(at.x as f64)),
+                    ("Y", unit.length(at.y as f64)),
+                    ("Rotation", degrees(fp.transform.rotate.0)),
+                ],
+                ..Facts::default()
+            };
+        }
         let mut rows = vec![
             ("Value", fp.value().to_owned()),
             ("Footprint", fp.lib_id.clone()),
@@ -285,6 +301,7 @@ impl Document {
                         ("Width", unit.length(t.width as f64)),
                         ("Length", unit.length(track_length(t).round())),
                     ],
+                    fields: self.ticks_of(Target::Item(item), unit),
                     ..Facts::default()
                 }
             }
