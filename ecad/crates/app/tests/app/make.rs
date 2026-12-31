@@ -3,7 +3,7 @@
 use crate::person::Person;
 use ecad_app::app::{Command, Request};
 use ecad_app::document::Document;
-use ecad_app::input::Key;
+use ecad_app::input::{Event, Key};
 use ecad_board::Board;
 use ecad_guide::{Stage, State};
 use std::path::{Path, PathBuf};
@@ -195,4 +195,32 @@ fn says_which_factory_can_make_it() {
         ("AISLER", "costs more"),
     ];
     assert_eq!(words, told);
+}
+
+/// Some who put parts on ask for more than the value.
+#[test]
+fn a_field_becomes_a_column_of_the_positions() {
+    let dir = std::env::temp_dir().join(format!("ecad-columns-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let mut text = board(EDGE, TRACK, &fill(28.0)).doc.write(ecad_sexpr::Style::Normal);
+    let value = "(property \"Value\"";
+    let more = "(property \"Tolerance\" \"1%\" (at 0 5) (layer \"F.Fab\") (hide yes) (effects (font (size 1 1))))";
+    text = text.replacen(value, &format!("{more}\n{value}"), 1);
+    let path = dir.join("p.kicad_pcb");
+    std::fs::write(&path, &text).unwrap();
+    std::fs::write(dir.join("p.kicad_pro"), "{\"meta\": {\"version\": 3}, \"kept\": 1}").unwrap();
+    let opened = Board::open(&path).unwrap();
+    let mut p = at(path, opened);
+    assert_eq!(p.asks_for_files(), [""; 0]);
+    let list = dir.join("fabrication/p-all-pos.csv");
+    p.waits_until("the files", |_| list.exists());
+    p.does(Event::Pointer([600.0, 400.0]));
+    p.does(Event::Wheel(-30.0));
+    p.wait(0.5);
+    p.clicks_button("column Tolerance");
+    let project = || std::fs::read_to_string(dir.join("p.kicad_pro")).unwrap();
+    assert!(project().contains("\"Tolerance\""), "it was not ticked");
+    p.waits_until("the column", |_| std::fs::read_to_string(&list).is_ok_and(|t| t.contains(",\"Tolerance\"\n") && t.contains(",\"1%\"\n")));
+    assert!(std::fs::read_to_string(dir.join("p.kicad_pro")).unwrap().contains("\"kept\": 1"));
+    std::fs::remove_dir_all(dir).unwrap();
 }

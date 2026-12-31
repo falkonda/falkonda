@@ -4,6 +4,7 @@ mod assembly;
 mod bom;
 mod drill;
 mod excellon;
+mod jlc;
 pub mod gerber;
 mod place;
 mod sorting;
@@ -14,6 +15,7 @@ mod zip;
 pub use assembly::{Assembly, assembly};
 pub use bom::{Line as PartsLine, lines_of, parts_lines, parts_list, without_order_number};
 pub use drill::{DrillRun, DrillTool, Zeros, drill_runs, report};
+pub use jlc::{Jlc, jlcpcb, lcsc_number};
 pub use excellon::{ExcellonOptions, excellon};
 pub use gerber::{
     GerberDrillOptions, GerberOptions, GerberPlaceOptions, between_copper, gerber_drills,

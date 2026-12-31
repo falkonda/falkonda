@@ -46,7 +46,7 @@ fn go(board: &Board, way: Way) -> (Board, usize, Vec<NodeId>) {
     let by = offsets(&things, way, FINE).unwrap();
     let moves: Vec<Move> = order(&things, &by).into_iter().map(|i| Move { node: parts[i].node, by: by[i] }).collect();
     let nodes = moves.iter().map(|m| m.node).collect();
-    let done = move_all(board, &moves, "Line up", Some(&Settings::default()), Duration::from_secs(20)).unwrap();
+    let done = move_all(board, &moves, "Line up", Some(&Settings::default()), Duration::from_secs(20), false).unwrap();
     (done.board, done.open.len(), nodes)
 }
 
@@ -73,6 +73,6 @@ fn lying_on_another_part_is_told() {
     let old = board();
     let node = old.footprints[0].node;
     let by = old.footprints[1].transform.translate - old.footprints[0].transform.translate;
-    let new = move_all(&old, &[Move { node, by }], "Line up", None, Duration::ZERO).unwrap().board;
+    let new = move_all(&old, &[Move { node, by }], "Line up", None, Duration::ZERO, false).unwrap().board;
     assert_eq!(bumps(&old, &new, &[node]), [("R1".to_owned(), "R2".to_owned())]);
 }

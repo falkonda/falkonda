@@ -1,6 +1,7 @@
 //! The voltage that a supply loses on its way through the copper, drawn in colours on that copper. It is one
 //! of the two pictures beside the list of "Power and heat".
 
+use ecad_say::{Said, say};
 use crate::app::App;
 use crate::document::Document;
 use crate::plot::volts;
@@ -125,29 +126,29 @@ impl App {
         let Some(f) = doc.board.footprints.get(worst.part as usize) else { return };
         let on = f.pads.iter().find(|p| p.net == lost.net);
         let at = on.map_or(f.transform.translate, |p| p.position);
-        let words = format!("{} less at {}", volts(worst.volts.abs()), f.reference());
-        let words = if lost.volts == 0.0 { words.replace("less", "more") } else { words };
+        let size = volts(worst.volts.abs());
+        let words = if lost.volts == 0.0 { say!("{size} more at {}", f.reference()) } else { say!("{size} less at {}", f.reference()) };
         self.ring(at, &words);
     }
 }
 
 /// What of a net is lost up to a place, on the scale and in words.
-pub(crate) fn said(lost: &Lost, here: Option<f64>) -> (Option<f64>, String) {
+pub(crate) fn said(lost: &Lost, here: Option<f64>) -> (Option<f64>, Said) {
     match here {
-        None => (None, "Nothing joins this copper to it".to_owned()),
-        Some(v) if lost.volts == 0.0 => (here, format!("{} more here", volts(v))),
-        Some(v) => (here, format!("{} lost here", volts(v))),
+        None => (None, say!("Nothing joins this copper to it")),
+        Some(v) if lost.volts == 0.0 => (here, say!("{} more here", volts(v))),
+        Some(v) => (here, say!("{} lost here", volts(v))),
     }
 }
 
 /// Where most of it is lost, in words.
-fn mostly(mostly: Mostly, doc: &Document) -> String {
+fn mostly(mostly: Mostly, doc: &Document) -> Said {
     match mostly {
         Mostly::Tracks { layer, width } => {
-            format!("tracks of {} mm on {}", three(width), doc.layer_in_words(layer))
+            say!("tracks of {} mm on {}", three(width), doc.layer_in_words(layer))
         }
-        Mostly::Vias => "vias".to_owned(),
-        Mostly::Areas => "copper areas".to_owned(),
+        Mostly::Vias => say!("vias"),
+        Mostly::Areas => say!("copper areas"),
     }
 }
 
@@ -166,17 +167,17 @@ impl Power {
         let is_there = |part: u32| (part as usize) < doc.board.footprints.len();
         let has_net = |net: NetId| (net.0 as usize) < doc.board.nets.len();
         let name = |part: u32| doc.board.footprints[part as usize].reference();
-        let says = |ui: &mut Ui, y: &mut f32, words: &str| {
+        let says = |ui: &mut Ui, y: &mut f32, words: &Said| {
             let place = Area::new(at.x + 14.0, *y, at.w - 28.0, 1e4);
             *y += ui.paragraph(place, words, STEP, small) + GAP;
         };
         let all: Vec<&Lost> = report.lost.iter().filter(|l| has_net(l.net) && l.to.first().is_some_and(|r| is_there(r.part))).collect();
         if all.is_empty() {
-            says(ui, y, "No supply carries enough current for its copper to matter, or no copper joins its parts yet.");
+            says(ui, y, &say!("No supply carries enough current for its copper to matter, or no copper joins its parts yet."));
         }
         let now = picked(report, doc, self.lost.as_deref()).map(|l| l.net);
         if !all.is_empty() {
-            head(ui, at, y, "Lost on the way, all at their most", Some(all.len()));
+            head(ui, at, y, say!("Lost on the way, all at their most"), Some(all.len()));
         }
         self.losing.clear();
         for lost in &all {
@@ -196,7 +197,7 @@ impl Power {
             let share = if lost.volts == 0.0 { String::new() } else { format!("{} %", three(100.0 * part)) };
             let color = if part.is_finite() && part > MUCH { theme::WARNING } else { theme::QUIET };
             ui.text(inner.cut_right(54.0), Side::Right, &share, text(theme::SMALL, color));
-            ui.text(inner.cut_right(118.0), Side::Right, &format!("{} at {}", volts(worst.volts.abs()), name(worst.part)), small);
+            ui.text(inner.cut_right(118.0), Side::Right, &say!("{} at {}", volts(worst.volts.abs()), name(worst.part)), small);
             inner.cut_right(4.0);
             ui.text(inner, Side::Left, &doc.net_shown(lost.net), if is_now { body.medium() } else { body });
         }
@@ -205,7 +206,7 @@ impl Power {
             head(ui, at, y, &shown, None);
             let place = mostly(lost.mostly, doc);
             let words = if lost.volts == 0.0 {
-                format!(
+                say!(
                     "At {} the ground is {} above that of {}, where its current goes back to. Mostly by {place}.",
                     name(worst.part), volts(worst.volts.abs()), name(lost.from)
                 )
@@ -213,17 +214,17 @@ impl Power {
                 let left = three(lost.volts + worst.volts);
                 let short = volts(worst.volts.abs());
                 let arrive = match left == three(lost.volts) {
-                    true => format!("{short} less arrive at {}", name(worst.part)),
-                    false => format!("{left} V arrive at {}, {short} less", name(worst.part)),
+                    true => say!("{short} less arrive at {}", name(worst.part)),
+                    false => say!("{left} V arrive at {}, {short} less", name(worst.part)),
                 };
-                format!(
+                say!(
                     "{} gives {} V, and {arrive}. Most of it is lost in {place}. The copper gets {} of heat from it.",
                     name(lost.from), three(lost.volts), amps(lost.watts).replace('A', "W")
                 )
             };
             says(ui, y, &words);
-            let mut choices: Vec<(String, Option<Layer>)> = vec![("All".to_owned(), None)];
-            choices.extend(lost.layers.iter().map(|l| (doc.layer_name(l.layer), Some(l.layer))));
+            let mut choices: Vec<(Said, Option<Layer>)> = vec![(say!("All"), None)];
+            choices.extend(lost.layers.iter().map(|l| (doc.layer_name(l.layer).into(), Some(l.layer))));
             if choices.len() > 2 {
                 for (i, own) in choices.chunks(ABREAST).enumerate() {
                     // All buttons have the same width.
@@ -236,7 +237,7 @@ impl Power {
                 }
                 *y += GAP;
             }
-            head(ui, at, y, "What each part is short of", Some(lost.to.len()));
+            head(ui, at, y, say!("What each part is short of"), Some(lost.to.len()));
             for r in lost.to.iter().filter(|r| is_there(r.part)) {
                 let (mut inner, clicked) = row(ui, at, y, theme::ROW, ("short", r.part));
                 if clicked {
@@ -253,7 +254,7 @@ impl Power {
             }
             let apart: Vec<&str> = lost.apart.iter().filter(|p| is_there(**p)).map(|p| name(*p)).collect();
             if !apart.is_empty() {
-                says(ui, y, &format!("No copper reaches {}, so nothing is known about what is lost there.", apart.join(", ")));
+                says(ui, y, &say!("No copper reaches {}, so nothing is known about what is lost there.", apart.join(", ")));
             }
         }
         goal

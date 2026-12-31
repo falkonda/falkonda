@@ -39,6 +39,8 @@ const NAMED: [&str; 17] = [
     "Name", "code", "same", "expect", "id", "name", "contains", "starts_with", "ends_with", "strip_prefix", "strip_suffix", "split", "split_once", "find",
     "replace", "replacen", "report",
 ];
+/// Tables whose texts are known as they stand. A second text behind the first is a key.
+const TABLES: [&str; 1] = ["commands"];
 /// Functions that take the name of a step, which is shown later: see `Said::known`.
 const STEPS: [&str; 5] = ["change", "edit", "take_moved", "take_new", "New"];
 /// Units, which look like words.
@@ -147,6 +149,13 @@ fn walk_in(tokens: TokenStream, found: &mut Found, silent: bool, with: &str) -> 
                 } else if name == "word" {
                     let key = text.map(|t| pattern::plain_key(&t)).unwrap_or_default();
                     found.told.push(Told { line: g.span_open().start().line, key, sense: String::new() });
+                } else if TABLES.contains(&name.as_str()) {
+                    for (i, t) in inside.iter().enumerate() {
+                        let is_key = i > 0 && literal(&inside[i - 1]).is_some();
+                        if let Some(text) = literal(t).filter(|t| !is_key && is_words(t)) {
+                            found.told.push(Told { line: t.span().start().line, key: pattern::plain_key(&text), sense: String::new() });
+                        }
+                    }
                 } else if name == "format" && !silent && text.as_deref().is_some_and(is_words) {
                     let (from, to) = (all[i].span().start(), all[i + 1].span().end());
                     found.forgotten.push(Forgotten { line: from.line, text: text.unwrap_or_default(), mend: (from, to, "say!".to_owned()) });
@@ -155,6 +164,10 @@ fn walk_in(tokens: TokenStream, found: &mut Found, silent: bool, with: &str) -> 
                     walk(g.stream(), found, silent || SILENT.contains(&name.as_str()))?;
                 }
                 i += 2;
+            }
+            // `(3.4, "What it shows.", draw)`, a moving picture of a tool.
+            TokenTree::Group(g) if let Some((line, text)) = film(g) => {
+                found.told.push(Told { line, key: pattern::plain_key(&text), sense: String::new() });
             }
             TokenTree::Group(g) => {
                 let name = if g.delimiter() == Delimiter::Parenthesis { word(i.checked_sub(1)) } else { String::new() };
@@ -192,6 +205,13 @@ fn walk_in(tokens: TokenStream, found: &mut Found, silent: bool, with: &str) -> 
         i += 1;
     }
     Ok(())
+}
+
+fn film(g: &proc_macro2::Group) -> Option<(usize, String)> {
+    let inside: Vec<TokenTree> = g.stream().into_iter().filter(|t| !matches!(t, TokenTree::Punct(p) if p.as_char() == ',')).collect();
+    let [TokenTree::Literal(seconds), words, TokenTree::Ident(_)] = inside.as_slice() else { return None };
+    seconds.to_string().parse::<f32>().ok()?;
+    Some((words.span().start().line, literal(words)?))
 }
 
 /// `const LABEL: &str =`

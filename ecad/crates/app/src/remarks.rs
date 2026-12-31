@@ -1,6 +1,7 @@
 //! Remarks at places of the board and of the pages, with answers and "done", and the list that one goes through
 //! before the board is made. Both are in a file beside the project (`ecad_remarks`), and written at once.
 
+use ecad_say::{Said, Say, say};
 use crate::app::{App, Command, Request};
 use crate::camera::Point as Pointed;
 use crate::document::Target;
@@ -31,7 +32,7 @@ const NUMBER: f32 = 24.0;
 const NEAR: [i32; 2] = [6_000_000, 25_000_000];
 /// After so many seconds the file is looked at again, as somebody else may have written it.
 const AGAIN: f64 = 2.0;
-const MONTHS: [&str; 12] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const MONTHS: [Said; 12] = [say!("Jan"), say!("Feb"), say!("Mar"), say!("Apr"), say!("May"), say!("Jun"), say!("Jul"), say!("Aug"), say!("Sep"), say!("Oct"), say!("Nov"), say!("Dec")];
 
 #[derive(Clone, Copy, PartialEq, Eq, Default, Debug)]
 pub enum Tab {
@@ -90,26 +91,26 @@ enum Pressed {
 }
 
 /// `31 Dec`
-fn day(time: &str) -> String {
+fn day(time: &str) -> Said {
     let part = |r: std::ops::Range<usize>| time.get(r).and_then(|t| t.parse::<usize>().ok());
-    match (part(8..10), part(5..7).and_then(|m| MONTHS.get(m.wrapping_sub(1)))) {
-        (Some(day), Some(month)) => format!("{day} {month}"),
-        _ => String::new(),
+    match (part(8..10), part(5..7).and_then(|m| MONTHS.into_iter().nth(m.wrapping_sub(1)))) {
+        (Some(day), Some(month)) => say!("{day} {month}"),
+        _ => Said::default(),
     }
 }
 
 /// Where a remark is, in a few words.
-fn spot(place: Option<&Place>, now: Option<&Stands>) -> String {
-    let Some(place) = place else { return "about everything".to_owned() };
+fn spot(place: Option<&Place>, now: Option<&Stands>) -> Said {
+    let Some(place) = place else { return say!("about everything") };
     let Some(now) = now else {
-        return if place.half() == Half::Board { "on the board" } else { "in the schematic" }.to_owned();
+        return if place.half() == Half::Board { say!("on the board") } else { say!("in the schematic") }.to_owned();
     };
     match (&now.part, &place.with, &now.on) {
-        (Some(part), ..) => format!("at {part}"),
-        (None, Some(was), _) if now.is_gone => format!("{} is gone", was.name),
-        (_, _, Where::Front) => "on the front".to_owned(),
-        (_, _, Where::Back) => "on the back".to_owned(),
-        (_, _, Where::Page(file)) => format!("on {}", file.trim_end_matches(".kicad_sch")),
+        (Some(part), ..) => say!("at {part}"),
+        (None, Some(was), _) if now.is_gone => say!("{} is gone", was.name),
+        (_, _, Where::Front) => say!("on the front"),
+        (_, _, Where::Back) => say!("on the back"),
+        (_, _, Where::Page(file)) => say!("on {}", file.trim_end_matches(".kicad_sch")),
     }
 }
 
@@ -253,7 +254,7 @@ impl App {
     fn note_down(&mut self, what: What) -> bool {
         let Some(path) = self.doc.as_ref().map(|d| d.path.clone()) else { return false };
         if !path.parent().is_some_and(|p| p.as_os_str().is_empty() || p.is_dir()) || !path.exists() {
-            self.tell("Save the design first, as remarks go into a file beside it".to_owned(), true);
+            self.tell(say!("Save the design first, as remarks go into a file beside it"), true);
             return false;
         }
         let event = Event::new(&self.remarks.author, what);
@@ -335,7 +336,7 @@ impl App {
         if on_schematic != self.on_schematic() {
             if self.other.is_none() && self.loading_other.is_none() {
                 let what = if on_schematic { "schematic" } else { "board" };
-                return self.tell(format!("It is on the {what}, which is not here"), true);
+                return self.tell(say!("It is on the {what}, which is not here"), true);
             }
             if self.loading_other.is_none() {
                 self.select(Vec::new());
@@ -348,7 +349,7 @@ impl App {
             }
         }
         let Some(now) = self.now_at(&r) else {
-            return self.tell("The page of this remark is not in the schematic any more".to_owned(), true);
+            return self.tell(say!("The page of this remark is not in the schematic any more"), true);
         };
         if let Some(pages) = self.doc.as_ref().and_then(|d| d.pages.as_ref()) {
             let page = now.on.page(&pages.design);
@@ -409,15 +410,13 @@ impl App {
         let wrong = kept.review(&ecad_remarks::Seen::default()).points.iter().filter(|p| p.is_wrong()).count();
         let open = match kept.open() {
             0 => None,
-            1 => Some("1 remark is still open. Check, then Remarks shows it".to_owned()),
-            n => Some(format!("{n} remarks are still open. Check, then Remarks shows them")),
+            n => Some(say!("{n} remark is still open. Check, then Remarks shows it|{n} remarks are still open. Check, then Remarks shows them")),
         };
         let wrong = match wrong {
             0 => None,
-            1 => Some("1 point of the review is wrong. Check, then Review shows it".to_owned()),
-            n => Some(format!("{n} points of the review are wrong. Check, then Review shows them")),
+            n => Some(say!("{n} point of the review is wrong. Check, then Review shows it|{n} points of the review are wrong. Check, then Review shows them")),
         };
-        let doubt = |text| Doubt { text, nodes: Vec::new(), about: About::Question };
+        let doubt = |text: Said| Doubt { text: text.into(), nodes: Vec::new(), about: About::Question };
         open.into_iter().chain(wrong).map(doubt).collect()
     }
 
@@ -498,8 +497,8 @@ impl App {
 type Kept = Option<(Words, String)>;
 
 /// A button as wide as its words. Gives the room to its right.
-fn chip(ui: &mut Ui, row: &mut Area, name: &str, words: &str) -> bool {
-    let w = ui.width(words, text(theme::BODY, theme::TEXT).medium()) + 22.0;
+fn chip(ui: &mut Ui, row: &mut Area, name: impl Say, words: impl Say) -> bool {
+    let w = ui.width(&words, text(theme::BODY, theme::TEXT).medium()) + 22.0;
     let place = row.cut_left(w.min(row.w));
     row.cut_left(6.0);
     ui.side_button(name, place, words)
@@ -507,7 +506,7 @@ fn chip(ui: &mut Ui, row: &mut Area, name: &str, words: &str) -> bool {
 
 impl Panel {
     /// The field for what is being written, with a button that keeps it.
-    fn field(&mut self, ui: &mut Ui, at: Area, y: &mut f32, button: &str) -> Kept {
+    fn field(&mut self, ui: &mut Ui, at: Area, y: &mut f32, button: impl Say) -> Kept {
         let (_, line) = self.writing.as_mut()?;
         let body = text(theme::BODY, theme::TEXT);
         // Long words are seen whole above the line.
@@ -521,12 +520,12 @@ impl Panel {
         *y += theme::BUTTON + 6.0;
         let mut row = Area::new(at.x, *y, at.w, theme::BUTTON);
         *y += theme::BUTTON + GAP;
-        let w = ui.width(button, body.medium()) + 28.0;
+        let w = ui.width(&button, body.medium()) + 28.0;
         if ui.main_button(button, row.cut_left(w)) {
             return self.finished();
         }
         row.cut_left(6.0);
-        if chip(ui, &mut row, "drop remark", "Leave it") {
+        if chip(ui, &mut row, say!("drop remark"), say!("Leave it")) {
             self.writing = None;
         }
         None
@@ -537,14 +536,14 @@ impl Panel {
         let mut rest = area;
         let open = self.list.iter().filter(|r| r.done.is_none()).count();
         let (title, note) = match self.tab {
-            Tab::Remarks => ("Remarks", if self.list.is_empty() { String::new() } else { format!("{open} open") }),
-            Tab::Review => ("Review", format!("{} of {}", self.review.settled(), self.review.points.len())),
+            Tab::Remarks => (say!("Remarks"), if self.list.is_empty() { Said::default() } else { say!("{open} open") }),
+            Tab::Review => (say!("Review"), say!("{} of {}", self.review.settled(), self.review.points.len())),
         };
         if ui.closable(rest.cut_top(theme::HEAD_ROW), title, &note, "close remarks") {
             pressed = Some(Pressed::Close);
         }
         rest.cut_top(GAP);
-        let tabs = [("Remarks".to_owned(), Tab::Remarks), ("Review".to_owned(), Tab::Review)];
+        let tabs = [(say!("Remarks"), Tab::Remarks), (say!("Review"), Tab::Review)];
         if let Some(tab) = ui.one_of("remarks or review", rest.cut_top(32.0).inset(14.0, 0.0), &tabs, self.tab) {
             pressed = Some(Pressed::Show(tab));
         }
@@ -576,10 +575,10 @@ impl Panel {
             ui.frame(row, theme::SMALL_RADIUS, theme::FIELD, ui.light);
             return ui.typed(id("your name"), row.inset(8.0, 0.0), line, 20.0, text(theme::BODY, theme::TEXT));
         }
-        if ui.side_button("change name", row.cut_right(66.0), "Change") {
+        if ui.side_button("change name", row.cut_right(66.0), say!("Change")) {
             *pressed = Some(Pressed::Write(Words::Name));
         }
-        ui.text(row, Side::Left, &format!("You write as {}", self.author), text(theme::SMALL, theme::QUIET));
+        ui.text(row, Side::Left, &say!("You write as {}", self.author), text(theme::SMALL, theme::QUIET));
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -589,45 +588,45 @@ impl Panel {
         let is_new = matches!(self.writing, Some((Words::Remark(_), _))) && !self.placing;
         if let Some((Words::Remark(place), _)) = self.writing.as_ref().filter(|_| is_new) {
             let words = match place {
-                Some(p) if p.with.is_some() => format!("At {}", p.with.as_ref().map_or("", |w| &w.name)),
-                Some(_) => "At this place".to_owned(),
-                None => "About everything".to_owned(),
+                Some(p) if p.with.is_some() => say!("At {}", p.with.as_ref().map_or("", |w| &w.name)),
+                Some(_) => say!("At this place"),
+                None => say!("About everything"),
             };
             ui.text(Area::new(inner.x, *y, inner.w, STEP), Side::Left, &words, body.medium());
             *y += STEP + 4.0;
-            *kept = self.field(ui, inner, y, "Keep it");
+            *kept = self.field(ui, inner, y, say!("Keep it"));
         } else if self.placing {
-            let words = format!("Click what it is about on the {}.", if on_schematic { "page" } else { "board" });
+            let words = say!("Click what it is about on the {}.", if on_schematic { "page" } else { "board" });
             *y += ui.paragraph(Area::new(inner.x, *y, inner.w, 1e4), &words, STEP, body.medium()) + 6.0;
             let mut row = Area::new(inner.x, *y, inner.w, theme::BUTTON);
             *y += theme::BUTTON + GAP;
-            if chip(ui, &mut row, "stop placing", "Leave it") {
+            if chip(ui, &mut row, say!("stop placing"), say!("Leave it")) {
                 *pressed = Some(Pressed::Place);
             }
         } else {
             let mut row = Area::new(inner.x, *y, inner.w, theme::BUTTON);
             *y += theme::BUTTON + GAP;
-            let words = "New remark";
-            let w = ui.width(words, body.medium()) + 28.0;
+            let words = say!("New remark");
+            let w = ui.width(&words, body.medium()) + 28.0;
             if ui.main_button(words, row.cut_left(w)) {
                 *pressed = Some(Pressed::Place);
             }
             row.cut_left(6.0);
-            if chip(ui, &mut row, "remark about everything", "About everything") {
+            if chip(ui, &mut row, say!("remark about everything"), say!("About everything")) {
                 *pressed = Some(Pressed::Write(Words::Remark(None)));
             }
         }
         if self.list.is_empty() && !is_new && !self.placing {
-            let words = "Say something about a place: a question, a wish, a mistake. Others see it there, answer, and tick it off. It is kept in a file beside the project, and the design itself stays as it is.";
+            let words = say!("Say something about a place: a question, a wish, a mistake. Others see it there, answer, and tick it off. It is kept in a file beside the project, and the design itself stays as it is.");
             *y += ui.paragraph(Area::new(inner.x, *y, inner.w, 1e4), words, STEP, small) + GAP;
         }
         let done = self.list.iter().filter(|r| r.done.is_some()).count();
         for is_done in [false, true] {
             if is_done && done > 0 {
-                let (mut row, clicked) = crate::power::row(ui, at, y, theme::ROW, "done remarks");
+                let (mut row, clicked) = crate::power::row(ui, at, y, theme::ROW, say!("done remarks"));
                 let sign = row.cut_left(18.0);
                 ui.icon(Area { w: 14.0, ..sign }, if self.shows_done { Icon::Below } else { Icon::After }, 13.0, theme::QUIET);
-                ui.text(row, Side::Left, &format!("{done} done"), text(theme::BODY, theme::QUIET));
+                ui.text(row, Side::Left, &say!("{done} done"), text(theme::BODY, theme::QUIET));
                 self.shows_done ^= clicked;
             }
             for i in 0..self.list.len() {
@@ -661,9 +660,9 @@ impl Panel {
         for (i, line) in lines.iter().enumerate() {
             ui.text(Area { y: top + 4.0 + i as f32 * STEP, h: STEP, ..row }, Side::Left, line, body);
         }
-        let mut words = format!("{}, {} {}", spot(r.place.as_ref(), now), r.by, day(&r.time));
+        let mut words = say!("{}, {} {}", spot(r.place.as_ref(), now), r.by, day(&r.time));
         if !is_picked && !r.answers.is_empty() {
-            words += &if r.answers.len() == 1 { ", 1 answer".to_owned() } else { format!(", {} answers", r.answers.len()) };
+            words += say!(", {} answer|, {} answers", r.answers.len());
         }
         ui.text(Area { y: top + h - STEP - 4.0, h: STEP, ..row }, Side::Left, &words, small);
         if !is_picked {
@@ -673,27 +672,27 @@ impl Panel {
         *y += 4.0;
         for a in &r.answers {
             *y += ui.paragraph(Area { y: *y, ..inner }, &a.text, STEP, body);
-            ui.text(Area { y: *y, h: STEP, ..inner }, Side::Left, &format!("{} {}", a.by, day(&a.time)), small);
+            ui.text(Area { y: *y, h: STEP, ..inner }, Side::Left, &say!("{} {}", a.by, day(&a.time)), small);
             *y += STEP + 6.0;
         }
         if let Some((by, time)) = &r.done {
-            ui.text(Area { y: *y, h: STEP, ..inner }, Side::Left, &format!("Done, {by} {}", day(time)), small);
+            ui.text(Area { y: *y, h: STEP, ..inner }, Side::Left, &say!("Done, {by} {}", day(time)), small);
             *y += STEP + 6.0;
         }
         if self.writing.as_ref().is_some_and(|w| w.0 == Words::Answer(r.id.clone())) {
-            *kept = self.field(ui, inner, y, "Answer");
+            *kept = self.field(ui, inner, y, say!("Answer"));
             return;
         }
         let mut row = Area { y: *y, h: theme::BUTTON, ..inner };
         *y += theme::BUTTON + GAP;
         let is_done = r.done.is_some();
-        if chip(ui, &mut row, "remark done", if is_done { "Open again" } else { "Done" }) {
+        if chip(ui, &mut row, say!("remark done"), if is_done { say!("Open again") } else { say!("Done") }) {
             *pressed = Some(Pressed::Tell(What::Done { to: r.id.clone(), is_done: !is_done }));
         }
-        if chip(ui, &mut row, "answer remark", "Answer") {
+        if chip(ui, &mut row, say!("answer remark"), say!("Answer")) {
             *pressed = Some(Pressed::Write(Words::Answer(r.id.clone())));
         }
-        if chip(ui, &mut row, "remove remark", "Remove") {
+        if chip(ui, &mut row, say!("remove remark"), say!("Remove")) {
             *pressed = Some(Pressed::Tell(What::Away { to: r.id.clone(), is_away: true }));
         }
     }
@@ -705,20 +704,20 @@ impl Panel {
         let points = self.review.points.clone();
         let old = points.iter().filter(|p| p.tick.as_ref().is_some_and(|t| t.is_old)).count();
         let words = if !self.review.is_begun() {
-            "What no program can see for you. Go through it before the board is made, best with somebody who didn't draw it.".to_owned()
+            say!("What no program can see for you. Go through it before the board is made, best with somebody who didn't draw it.")
         } else if self.review.settled() == points.len() {
-            "All points are settled.".to_owned()
+            say!("All points are settled.")
         } else if old > 0 {
-            format!("The design has changed. Look again at {old} of them.")
+            say!("The design has changed. Look again at {old} of them.")
         } else {
-            String::new()
+            Said::default()
         };
         if !words.is_empty() {
             *y += ui.paragraph(Area::new(inner.x, *y, inner.w, 1e4), &words, STEP, small) + GAP;
         }
         let order = if on_schematic { [Half::Schematic, Half::Board] } else { [Half::Board, Half::Schematic] };
         for half in order {
-            let title = if half == Half::Board { "Board" } else { "Schematic" };
+            let title = if half == Half::Board { say!("Board") } else { say!("Schematic") };
             ui.text(Area::new(inner.x, *y, inner.w, 22.0), Side::Left, title, text(theme::BODY, theme::TEXT).semibold());
             *y += 24.0;
             for p in points.iter().filter(|p| p.half == half) {
@@ -727,11 +726,11 @@ impl Panel {
             *y += GAP;
         }
         if matches!(self.writing, Some((Words::Point, _))) {
-            *kept = self.field(ui, inner, y, "Add it");
+            *kept = self.field(ui, inner, y, say!("Add it"));
         } else {
             let mut row = Area::new(inner.x, *y, inner.w, theme::BUTTON);
             *y += theme::BUTTON + GAP;
-            if chip(ui, &mut row, "add point", "Add a point of my own") {
+            if chip(ui, &mut row, say!("add point"), say!("Add a point of my own")) {
                 *pressed = Some(Pressed::Write(Words::Point));
             }
         }
@@ -745,12 +744,12 @@ impl Panel {
         let lines = ui.wrapped(&p.text, room, 10, body);
         let told = p.tick.as_ref().map(|t| {
             let what = match (t.how, t.is_old) {
-                (How::Wrong, _) => format!("Wrong: {}", t.text),
-                (How::Good, false) => "Right".to_owned(),
-                (How::Good, true) => "Was right, but the design has changed".to_owned(),
-                (How::Skip | How::Open, _) => "Doesn't apply".to_owned(),
+                (How::Wrong, _) => say!("Wrong: {}", t.text),
+                (How::Good, false) => say!("Right"),
+                (How::Good, true) => say!("Was right, but the design has changed"),
+                (How::Skip | How::Open, _) => say!("Doesn't apply"),
             };
-            format!("{what}. {} {}", t.by, day(&t.time))
+            say!("{what}. {} {}", t.by, day(&t.time))
         });
         let told = told.map_or(Vec::new(), |t| ui.wrapped(&t, room, 6, small));
         let h = (lines.len() + told.len()) as f32 * STEP + 6.0;
@@ -782,23 +781,23 @@ impl Panel {
         let inner = Area::new(at.x + 14.0 + NUMBER, *y, room, 1e4);
         *y += 4.0;
         if self.writing.as_ref().is_some_and(|w| w.0 == Words::Wrong(p.id.clone())) {
-            ui.text(Area { y: *y, h: STEP, ..inner }, Side::Left, "What is wrong?", small);
+            ui.text(Area { y: *y, h: STEP, ..inner }, Side::Left, say!("What is wrong?"), small);
             *y += STEP + 2.0;
-            *kept = self.field(ui, inner, y, "Keep it");
+            *kept = self.field(ui, inner, y, say!("Keep it"));
             return;
         }
         let Some(seen) = self.seen.on(p.half, p.only_places) else {
-            let words = if p.half == Half::Board { "There is no board yet." } else { "There is no schematic beside this board." };
+            let words = if p.half == Half::Board { say!("There is no board yet.") } else { say!("There is no schematic beside this board.") };
             ui.text(Area { y: *y, h: STEP, ..inner }, Side::Left, words, small);
             *y += STEP + 4.0;
             return self.beside_ticks(ui, inner, y, p, pressed, String::new());
         };
         let mut row = Area { y: *y, h: theme::BUTTON, ..inner };
         *y += theme::BUTTON + 6.0;
-        if chip(ui, &mut row, "point right", "Right") {
+        if chip(ui, &mut row, say!("point right"), say!("Right")) {
             *pressed = Some(Pressed::Tell(What::Tick { to: p.id.clone(), how: How::Good, seen: seen.clone(), text: String::new() }));
         }
-        if chip(ui, &mut row, "point wrong", "Wrong…") {
+        if chip(ui, &mut row, say!("point wrong"), say!("Wrong…")) {
             *pressed = Some(Pressed::Write(Words::Wrong(p.id.clone())));
         }
         self.beside_ticks(ui, inner, y, p, pressed, seen);
@@ -812,16 +811,16 @@ impl Panel {
         let mut tick = |how: How| {
             *pressed = Some(Pressed::Tell(What::Tick { to: p.id.clone(), how, seen: seen.clone(), text: String::new() }));
         };
-        if how != Some(How::Skip) && chip(ui, &mut row, "point skipped", "Doesn't apply") {
+        if how != Some(How::Skip) && chip(ui, &mut row, say!("point skipped"), say!("Doesn't apply")) {
             tick(How::Skip);
         }
-        if how.is_some() && how != Some(How::Wrong) && chip(ui, &mut row, "point open", "Clear") {
+        if how.is_some() && how != Some(How::Wrong) && chip(ui, &mut row, say!("point open"), say!("Clear")) {
             tick(How::Open);
         }
-        if how == Some(How::Wrong) && chip(ui, &mut row, "point to place", "Show where") {
+        if how == Some(How::Wrong) && chip(ui, &mut row, say!("point to place"), say!("Show where")) {
             let why = p.tick.as_ref().map_or(String::new(), |t| t.text.clone());
             *pressed = Some(Pressed::About(why));
-        } else if p.is_own && chip(ui, &mut row, "point away", "Remove") {
+        } else if p.is_own && chip(ui, &mut row, say!("point away"), say!("Remove")) {
             *pressed = Some(Pressed::Tell(What::Away { to: p.id.clone(), is_away: true }));
         }
     }

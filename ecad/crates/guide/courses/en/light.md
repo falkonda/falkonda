@@ -63,10 +63,10 @@ lesson: ground
 Current only flows in a loop. Wire the last free pin of the LED back to the other pin of the connector.
 
 ## Give the resistor its value
-goal: valued Device:R*
+goal: sized Device:R* Device:LED*.* Connector*:*|Device:Battery*.* 330
 do: value
 lesson: value
-Click the resistor and press V. 330 fits a supply of 5 V. For 3.3 V take 150.
+The resistor sets how bright the LED is. 330 fits a supply of 5 V. For 3.3 V take 150.
 
 ## Leave no pin open
 goal: stage Schematic
