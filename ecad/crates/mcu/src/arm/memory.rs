@@ -6,6 +6,8 @@ use super::{Arm, Fault, Line, SP, Size};
 /// Where the flash and the memory begin.
 pub(super) const FLASH: u32 = 0x0800_0000;
 pub(super) const RAM: u32 = 0x2000_0000;
+/// Memory of its own that some of the larger chips have, only for the processor and only for data.
+const CLOSE: u32 = 0x1000_0000;
 
 /// The timer inside the core. It counts down to zero, again and again.
 #[derive(Clone, Copy, Default, Debug)]
@@ -66,14 +68,53 @@ impl Tick {
     }
 }
 
+/// The unit that can forbid parts of the memory. What the program sets is kept, but nothing is forbidden.
+#[derive(Clone, Copy, Default, Debug)]
+pub(super) struct Guard {
+    control: u32,
+    number: u32,
+    regions: [[u32; 2]; 8],
+}
+
+impl Guard {
+    fn read(&self, at: u32) -> u32 {
+        let region = self.regions[self.number as usize];
+        match at {
+            0x90 => 0x800,
+            0x94 => self.control,
+            0x98 => self.number,
+            _ if at & 4 != 0 => region[0] | self.number,
+            _ => region[1],
+        }
+    }
+
+    fn write(&mut self, at: u32, value: u32) {
+        match at {
+            0x90 => {}
+            0x94 => self.control = value & 7,
+            0x98 => self.number = value & 7,
+            _ if at & 4 != 0 => {
+                if value & 16 != 0 {
+                    self.number = value & 7;
+                }
+                self.regions[self.number as usize][0] = value & !31;
+            }
+            _ => self.regions[self.number as usize][1] = value,
+        }
+    }
+}
+
 impl Arm {
     pub(super) fn line(&self, at: u32) -> Option<Line> {
         if at < 0x1000_0000 {
-            return self.program.lines.get((at & 0x7FF_FFFF) as usize >> 1).copied();
+            return self.program.line((at & 0x7FF_FFFF) as usize);
         }
         let k = at.wrapping_sub(RAM) as usize;
-        let half = |k: usize| Some(u16::from_le_bytes(self.ram.get(k..k + 2)?.try_into().ok()?));
-        Some(Line::new(half(k)?, half(k + 2).unwrap_or(0), at))
+        if k + 2 > self.shape.ram {
+            return None;
+        }
+        let half = |k: usize| self.ram.half(k) as u16;
+        Some(Line::new(half(k), half(k + 2), at, self.shape.is_big))
     }
 
     pub(super) fn load_word(&mut self, at: u32) -> u32 {
@@ -87,14 +128,18 @@ impl Arm {
     #[inline]
     pub(super) fn load(&mut self, at: u32, size: Size) -> u32 {
         let k = at.wrapping_sub(RAM) as usize;
-        if let Some(value) = take(&self.ram, k, size) {
+        if let Some(value) = take(&self.ram.bytes[..self.shape.ram], k, size) {
             return value;
         }
         if at < 0x1000_0000
-            && let Some(value) = take(&self.program.bytes, (at & 0x7FF_FFFF) as usize, size)
+            && let Some(value) = self.program.load((at & 0x7FF_FFFF) as usize, bytes(size))
         {
-            self.core.now += self.waits;
-            return value;
+            if self.waits.data > 0 {
+                let known = &mut self.data[(at >> 4) as usize & 7];
+                let is_known = std::mem::replace(known, at >> 4) == at >> 4;
+                self.core.now += if is_known && self.waits.is_cached { 0 } else { self.waits.data };
+            }
+            return cut(value, size);
         }
         self.load_far(at, size)
     }
@@ -103,25 +148,41 @@ impl Arm {
     pub(super) fn store(&mut self, at: u32, size: Size, value: u32) {
         let k = at.wrapping_sub(RAM) as usize;
         let count = bytes(size);
-        match self.ram.get_mut(k..k.wrapping_add(count)) {
-            Some(place) => {
-                let new = &value.to_le_bytes()[..count];
-                if place != new {
-                    self.is_busy = true;
-                    place.copy_from_slice(new);
-                }
-            }
-            None => self.store_far(at, size, value),
+        if k < self.shape.ram && k + count <= self.shape.ram {
+            self.put_ram(k, count, value);
+        } else {
+            self.store_far(at, size, value);
         }
     }
 
+    #[inline(always)]
+    fn put_ram(&mut self, k: usize, count: usize, value: u32) {
+        match count {
+            4 if self.ram.word(k) != value => self.ram.set_word(k, value),
+            2 if self.ram.half(k) != value & 0xFFFF => self.ram.set_half(k, value),
+            1 if self.ram.byte(k) != value & 0xFF => self.ram.set_byte(k, value),
+            _ => return,
+        }
+        self.is_busy = true;
+    }
+
+    /// Where an address is in the memory that only the processor sees.
+    fn close(&self, at: u32, size: Size) -> Option<usize> {
+        let k = at.wrapping_sub(CLOSE) as usize;
+        (k + bytes(size) <= self.shape.close).then_some(self.shape.ram + k)
+    }
+
     fn load_far(&mut self, at: u32, size: Size) -> u32 {
+        if let Some(k) = self.close(at, size) {
+            return take(&self.ram.bytes, k, size).unwrap_or(0);
+        }
         // A bit of its own for each word.
         if let Some((from, bit)) = bit_of(at) {
             return self.load(from & !3, Size::Word) >> (bit | (from & 3) << 3) & 1;
         }
         let shift = (at & 3) * 8;
         let whole = match at >> 24 {
+            0xE0 if at >> 12 == 0xE0042 => self.parts.system(at & !3).unwrap_or(0),
             0xE0 => {
                 self.is_busy = true;
                 self.read_core(at & !3)
@@ -130,7 +191,7 @@ impl Arm {
                 Some(value) => value,
                 None => return self.nothing(at),
             },
-            0x1F => match self.system(at & !3) {
+            0x10..=0x1F | 0xF0 => match self.parts.system(at & !3) {
                 Some(value) => value,
                 None => return self.nothing(at),
             },
@@ -145,6 +206,9 @@ impl Arm {
     }
 
     fn store_far(&mut self, at: u32, size: Size, value: u32) {
+        if let Some(k) = self.close(at, size) {
+            return self.put_ram(k, bytes(size), value);
+        }
         if let Some((from, bit)) = bit_of(at) {
             let (from, bit) = (from & !3, bit | (from & 3) << 3);
             let old = self.load(from, Size::Word);
@@ -170,6 +234,21 @@ impl Arm {
                     _ => value,
                 };
                 if !self.write_part(at & !3, whole) {
+                    self.nothing(at);
+                }
+            }
+            0x10..=0x1F => {
+                let is_word = bytes(size) == 4;
+                if !is_word || !self.parts.store_system(at, value, self.core.now) {
+                    self.nothing(at);
+                }
+                self.after();
+            }
+            0x00..=0x0F => {
+                let place = (at & 0x7FF_FFFF) as usize;
+                if self.parts.store_flash(place, bytes(size), value, self.core.now) {
+                    self.after();
+                } else {
                     self.nothing(at);
                 }
             }
@@ -204,6 +283,7 @@ impl Arm {
                 let k = (at - 0xE000_E400) as usize + usize::from(OUTER);
                 u32::from_le_bytes([0, 1, 2, 3].map(|i| irq.priority[k + i]))
             }
+            0xE000_ED00 if self.shape.is_big => 0x410F_C241,
             0xE000_ED00 => 0x411F_C231,
             0xE000_ED04 => {
                 let waits = irq.pending & irq.enabled;
@@ -236,6 +316,16 @@ impl Arm {
             0xE000_ED28 => irq.causes,
             0xE000_ED2C => irq.hard,
             0xE000_ED34 | 0xE000_ED38 => irq.address,
+            0xE000_ED90..=0xE000_EDB8 if self.shape.is_big => self.guard.read(at & 0xFF),
+            0xE000_ED88..=0xE000_EF44 if self.shape.is_big => match at {
+                0xE000_ED88 => self.unit.access,
+                0xE000_EF34 => self.unit.context,
+                0xE000_EF38 => self.unit.place,
+                0xE000_EF3C => self.unit.fresh,
+                0xE000_EF40 => 0x1011_0021,
+                0xE000_EF44 => 0x1100_0011,
+                _ => 0,
+            },
             _ => 0,
         }
     }
@@ -244,7 +334,7 @@ impl Arm {
         let now = self.core.now;
         let irq = &mut self.irq;
         let bank = (at & 0x7F) / 4;
-        let part = if bank < 3 { u128::from(value) << (bank * 32) << OUTER } else { 0 };
+        let part = if bank < 4 { u128::from(value) << (bank * 32) << OUTER } else { 0 };
         let bytes = |irq: &mut super::Interrupts, k: usize| {
             for i in (0..4).filter(|i| mask >> (i * 8) & 0xFF != 0) {
                 irq.priority[k + i] = value.to_le_bytes()[i] & irq.bits;
@@ -294,6 +384,11 @@ impl Arm {
             0xE000_ED24 => irq.handlers = value & 7 << 16,
             0xE000_ED28 => irq.causes &= !value,
             0xE000_ED2C => irq.hard &= !value,
+            0xE000_ED90..=0xE000_EDB8 if self.shape.is_big => self.guard.write(at & 0xFF, value),
+            0xE000_ED88 if self.shape.is_big => self.unit.access = value & 0x00F0_0000,
+            0xE000_EF34 if self.shape.is_big => self.unit.context = value & (3 << 30 | 0x17B),
+            0xE000_EF38 if self.shape.is_big => self.unit.place = value & !7,
+            0xE000_EF3C if self.shape.is_big => self.unit.fresh = value & 0x07C0_0000,
             0xE000_EF00 => irq.pending |= 1 << (value & 0x7F) << OUTER & !0xFFFF,
             _ => {}
         }
@@ -316,16 +411,23 @@ impl Arm {
             16 => self.irq.primask.into(),
             17 | 18 => self.irq.base.into(),
             19 => self.irq.faultmask.into(),
-            20 => u32::from(c.is_limited) | u32::from(process) << 1,
+            20 => u32::from(c.is_limited) | u32::from(process) << 1 | u32::from(self.unit.is_used) << 2,
             _ => 0,
         }
     }
 
     /// `MSR`.
-    pub(super) fn set_special(&mut self, which: u8, value: u32) {
+    /// `flags` says which of them are meant: 2 the usual ones, 1 `GE`.
+    pub(super) fn set_special(&mut self, which: u8, flags: u8, value: u32) {
         let process = self.core.own_stack && self.irq.runs == 0;
         match which {
-            0..=3 => self.set_flags(value),
+            0..=3 => {
+                let ge = self.core.ge;
+                if flags & 2 != 0 {
+                    self.set_flags(value);
+                }
+                self.core.ge = if flags & 1 != 0 && self.shape.is_big { (value >> 16 & 15) as u8 } else { ge };
+            }
             8 | 9 if (which == 9) == process => self.core.r[SP] = value & !3,
             8 | 9 => self.core.other = value & !3,
             16 => self.irq.primask = value & 1 != 0,
@@ -339,6 +441,7 @@ impl Arm {
             19 => self.irq.faultmask = value & 1 != 0,
             20 => {
                 self.core.is_limited = value & 1 != 0;
+                self.unit.is_used = value & 4 != 0 && self.shape.is_big;
                 if self.irq.runs == 0 && process != (value & 2 != 0) {
                     self.core.own_stack = !process;
                     let core = &mut self.core;

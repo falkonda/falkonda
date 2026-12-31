@@ -1719,10 +1719,12 @@ version = "0.2.0"
 dependencies = [
  "ecad-board",
  "ecad-draft",
+ "ecad-drc",
  "ecad-edit",
  "ecad-finding",
  "ecad-geom",
  "ecad-poly",
+ "ecad-rules",
  "ecad-sexpr",
  "ecad-shape",
 ]

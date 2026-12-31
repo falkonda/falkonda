@@ -822,8 +822,7 @@ pub fn odb_files(job: &Job) -> Files {
 
 /// Whether a sheet can be bent.
 fn form(material: &str) -> &'static str {
-    let sheet = ecad_flex::Sheet { layer: None, material: material.to_owned(), thickness: 0 };
-    if sheet.is_film() { "FLEX" } else { "RIGID" }
+    if ecad_flex::is_film(material) { "FLEX" } else { "RIGID" }
 }
 
 /// The table of layers from the front to the back, and the attributes of those that have some.

@@ -137,6 +137,9 @@ of, all nets and all parts, so nothing has to be put together from many files. F
 others, as `…-ipc2581.zip` and `…-odb.tgz`. Send one of them, or the files above, but never two kinds, so that nobody
 has to ask which one counts. If the factory takes either, choose IPC-2581, which belongs to no company.
 
+If parts of the board bend, take IPC-2581: it says which layers go on through each part, where the bends are and what
+the stiffeners are made of. ODB++ as we write it has one stack of layers for the whole board.
+
 As commands: `ecad ipc2581 board.kicad_pcb board.xml` and `ecad odb board.kicad_pcb board.tgz`.
 
 ## Copper spread evenly
