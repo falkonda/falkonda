@@ -19,7 +19,7 @@ fn seen(renderer: &mut Renderer, is_behind: bool) -> [[i32; 3]; 6] {
     let [min, max] = renderer.bounds();
     camera.fit(min, max, Vec2::new(SIZE.0 as f32, SIZE.1 as f32));
     let pixels = renderer.image(&camera, SIZE, &Show::default()).unwrap();
-    [(50, 50), (50, 68), (140, 40), (160, 40), (140, 60), (160, 60)].map(|(x, y)| {
+    [(50, 50), (50, 68), (134, 34), (166, 34), (134, 66), (166, 66)].map(|(x, y)| {
         let at = ((y * SIZE.0 + x) * 4) as usize;
         [0, 1, 2].map(|i| i32::from(pixels[at + i]))
     })
