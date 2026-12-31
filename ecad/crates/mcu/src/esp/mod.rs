@@ -5,6 +5,7 @@
 //! know a voltage. A copy of it to go back to is small: see [`Esp::keep`].
 
 mod core;
+mod cores;
 pub mod image;
 mod legs;
 pub(crate) mod memory;
@@ -12,16 +13,17 @@ pub mod model;
 mod ops;
 mod parts;
 mod space;
+pub mod xtensa;
 
-use self::core::{Code, Cpu};
+use cores::{Codes, Cores};
 use crate::{Firmware, Message, Pin, Stop, Tones};
-pub use legs::{Pad, numbered, pad_of};
+pub use legs::{Pad, first_channel, numbered, pad_of};
 pub(crate) use memory::Memory;
 pub use parts::air::Frame;
 use parts::sleep::Sleep;
-use parts::{HZ, Parts, QUARTZ, reset};
+use parts::{HZ, Parts, reset};
 use model::Model;
-use space::Space;
+use space::{ROWS, Space, Table};
 use std::sync::Arc;
 
 /// A kind of chip, or a module with it.
@@ -31,6 +33,8 @@ pub struct EspKind {
     pub model: Model,
     /// Bytes of its flash, if the name tells. Otherwise it is as large as the program needs.
     pub flash: Option<usize>,
+    /// Bytes of the memory beside it (PSRAM), if the name tells of one.
+    pub beside: usize,
 }
 
 impl EspKind {
@@ -39,10 +43,16 @@ impl EspKind {
         let word = names.split_whitespace().find(|w| w.contains("ESP32"))?;
         let (_, rest) = word.split_once("ESP32")?;
         let rest = rest.trim_start_matches(['-', '_']);
-        let models = [("C6", Model::C6), ("C3", Model::C3)];
+        let models = [("C6", Model::C6), ("C3", Model::C3), ("H2", Model::H2), ("S3", Model::S3), ("", Model::First)];
         let (model, rest) = models.iter().find_map(|(n, m)| Some((*m, rest.strip_prefix(n)?)))?;
-        // The C61 is another one.
-        if rest.starts_with(|c: char| c.is_ascii_digit()) {
+        // The C61 is another one, and so are the S2 and the P4. The one with the single processor is an S0WD.
+        let mut letters = rest.chars();
+        let is_other = match (letters.next(), letters.next()) {
+            (Some('0'..='9'), _) => true,
+            (Some('C' | 'E' | 'H' | 'P' | 'S'), Some('1'..='9')) => model == Model::First,
+            _ => false,
+        };
+        if is_other {
             return None;
         }
         let size = |w: &str| {
@@ -51,8 +61,36 @@ impl EspKind {
                 w.strip_prefix(['N', 'H'])?.chars().take_while(char::is_ascii_digit).collect();
             digits.parse().ok().filter(|n| [2, 4, 8, 16, 32].contains(n))
         };
-        let flash = rest.split(['-', '_']).find_map(size).map(|n: usize| n << 20);
-        Some(EspKind { name: model.name(), model, flash })
+        let is = |w: &str| rest.contains(w);
+        // Those with the flash in their case.
+        let own = || (model == Model::First && (is("U4WD") || is("PICO"))).then_some(if is("V3-02") { 8 } else { 4 });
+        let flash = rest.split(['-', '_']).find_map(size).or_else(own).map(|n: usize| n << 20);
+        // `N16R8`, `R2` or `FH4R2`, with the megabytes behind the R.
+        let beside = |w: &str| {
+            let (before, w) = w.split_once('R')?;
+            let is_size = |b: &str| b.is_empty() || b.starts_with(['N', 'H', 'F']) && b.ends_with(|c: char| c.is_ascii_digit());
+            let digits: String = w.chars().take_while(char::is_ascii_digit).collect();
+            digits.parse().ok().filter(|n| is_size(before) && [2, 4, 8, 16, 32].contains(n))
+        };
+        let told = rest.split(['-', '_']).find_map(beside);
+        let beside = match model {
+            Model::S3 => told.unwrap_or(0),
+            // The one with memory in its case, two modules with the same, and the large module, which always has some.
+            Model::First if is("R2") || is("V3-02") || is("MINI-02") => 2,
+            Model::First if is("WROVER") => told.unwrap_or(8),
+            _ => 0,
+        };
+        // The memory beside it is a part of the name, as its maker has it.
+        let name = match beside {
+            0 if is("S0WD") || is("SOLO") => "ESP32-S0WD",
+            0 => model.name(),
+            ..=2 if model == Model::First => "ESP32-D0WDR2",
+            _ if model == Model::First => "ESP32-WROVER",
+            ..=4 => "ESP32-S3R2",
+            ..=8 => "ESP32-S3R8",
+            _ => "ESP32-S3R16",
+        };
+        Some(EspKind { name, model, flash, beside: beside << 20 })
     }
 }
 
@@ -60,18 +98,18 @@ impl EspKind {
 #[derive(Clone, Debug)]
 pub struct EspKept {
     /// The moment, for each of the memories.
-    at: [u64; 4],
-    cpu: Cpu,
+    at: [u64; 5],
+    cores: Cores,
     parts: Parts,
-    table: [u16; 256],
+    table: Table,
     page: u32,
 }
 
 /// A processor with its program and its parts.
 #[derive(Clone, Debug)]
 pub struct Esp {
-    cpu: Cpu,
-    code: Code,
+    cores: Cores,
+    codes: Codes,
     space: Space,
     parts: Parts,
     /// The frequency of its quartz. Everything runs faster or slower with it.
@@ -85,12 +123,16 @@ impl Esp {
         memory.put(0, flash);
         let (burnt, map) = (model.burnt(), model.map());
         let mut esp = Esp {
-            cpu: Cpu::new(map.rom, 0, QUARTZ as u32),
-            code: Code::default(),
+            cores: Cores::new(model, 0, (HZ as f64 / model.speeds().quartz) as u32),
+            codes: Codes::default(),
             space: Space::new(map, burnt.rom.clone(), memory),
             parts: Parts::new(burnt.resets.clone(), burnt.front),
             quartz,
         };
+        if model == Model::First {
+            // Its table is for the memory beside it, too, which has smaller pages.
+            esp.space.page = 15;
+        }
         esp.reset(reset::POWER);
         esp
     }
@@ -103,18 +145,25 @@ impl Esp {
         let wants = if firmware.machine.is_some() { 0 } else { wants.max().unwrap_or(0) };
         let size = kind.flash.unwrap_or_else(|| wants.next_power_of_two().clamp(4 << 20, 16 << 20));
         let flash = image::image(firmware, &kind.model.files(), size)?;
-        Ok(Esp::new(kind.model, &flash, size, quartz))
+        let mut esp = Esp::new(kind.model, &flash, size, quartz);
+        esp.space.beside = Memory::new(kind.beside, 0);
+        if kind.model == Model::First {
+            // Which case it comes in is burnt in, and whether it has a single processor.
+            esp.parts.burn_case(if kind.name == "ESP32-D0WDR2" { 7 } else { 1 }, kind.name == "ESP32-S0WD");
+        }
+        Ok(esp)
     }
 
-    fn memories(&mut self) -> [&mut Memory; 4] {
-        [&mut self.space.ram, &mut self.space.low, &mut self.space.flash, self.parts.memory()]
+    fn memories(&mut self) -> [&mut Memory; 5] {
+        let s = &mut self.space;
+        [&mut s.ram, &mut s.low, &mut s.flash, &mut s.beside, self.parts.memory()]
     }
 
     /// How it is now. The large memories go back by themselves.
     pub fn keep(&mut self) -> EspKept {
         EspKept {
             at: self.memories().map(Memory::keep),
-            cpu: self.cpu.clone(),
+            cores: self.cores.clone(),
             parts: self.parts.light(),
             table: self.space.table,
             page: self.space.page,
@@ -126,7 +175,7 @@ impl Esp {
             m.go_back(at);
         }
         self.parts.go_back(&kept.parts);
-        self.cpu.clone_from(&kept.cpu);
+        self.cores.clone_from(&kept.cores);
         self.space.other_table |= self.space.table != kept.table || self.space.page != kept.page;
         self.space.table = kept.table;
         self.space.page = kept.page;
@@ -141,9 +190,9 @@ impl Esp {
 
     /// Begins again. The time goes on.
     fn reset(&mut self, why: u32) {
-        let now = self.cpu.now;
+        let now = self.moment();
         self.parts.reset(why, now);
-        self.space.table = [0; 256];
+        self.space.table = [0; ROWS];
         self.space.other_table = true;
         if why == reset::POWER {
             for m in [&mut self.space.ram, &mut self.space.low] {
@@ -151,7 +200,7 @@ impl Esp {
                 m.fill(0, size, 0);
             }
         }
-        self.cpu = Cpu::new(self.space.map.rom, now, self.parts.step);
+        self.cores = Cores::new(self.parts.model(), now, self.parts.step);
     }
 
     /// Forgets all but what stays on, and begins anew when it wakes.
@@ -167,7 +216,12 @@ impl Esp {
         self.reset(reset::POWER);
         // The board has to hear about each pin again.
         self.parts.stop = Some(Stop::Pins);
-        self.parts.changed = self.cpu.now;
+        self.parts.changed = self.moment();
+    }
+
+    /// The latest moment that a processor has seen the parts at.
+    fn moment(&self) -> u64 {
+        self.cores.now().max(self.parts.latest)
     }
 
     /// Ticks of the processor at a moment, by its own quartz and without those that it slept.
@@ -176,26 +230,31 @@ impl Esp {
     }
 
     fn speed(&self) -> f64 {
-        HZ as f64 * self.quartz / 40e6
+        HZ as f64 * self.quartz / self.parts.speeds().quartz
     }
 
     pub fn now(&self) -> f64 {
-        (self.cpu.now + self.parts.rest.slept) as f64 / self.speed()
+        (self.cores.now() + self.parts.rest.slept) as f64 / self.speed()
     }
 
     pub fn changed(&self) -> f64 {
         (self.parts.changed + self.parts.rest.slept) as f64 / self.speed()
     }
 
+    /// How often the program has erased places of its flash.
+    pub fn worn(&self) -> &crate::Worn {
+        &self.parts.flash.worn
+    }
+
     pub fn hz(&self) -> f64 {
-        self.speed() / f64::from(self.cpu.step)
+        self.speed() / f64::from(self.cores.step())
     }
 
     pub fn place(&self) -> u32 {
-        self.cpu.pc
+        self.cores.pc()
     }
 
-    /// It waits for a new program over a cable, as GPIO9 was low when it started.
+    /// It waits for a new program over a cable, as GPIO9 (GPIO0 in the ESP32-S3) was low when it started.
     pub fn waits(&self) -> bool {
         self.parts.is_for_download()
     }
@@ -227,40 +286,23 @@ impl Esp {
                     self.parts.hunger.is_new = true;
                     continue;
                 }
-                let left = self.ticks(until).saturating_sub(self.cpu.now);
+                let left = self.ticks(until).saturating_sub(self.cores.now());
                 if left == 0 {
                     return Stop::Time;
                 }
-                self.parts.pass(left.min(self.parts.until_ring(self.cpu.now)), self.cpu.now);
+                self.parts.pass(left.min(self.parts.until_ring(self.cores.now())), self.cores.now());
                 continue;
             }
-            if self.parts.next <= self.cpu.now.min(last) {
+            if self.parts.next <= self.cores.now().min(last) {
                 // At its own moment, also if an instruction ran a little past it. What comes only after
                 // the end waits, as others may change a level before.
                 self.parts.look(self.parts.next, &mut self.space);
                 continue;
             }
-            if self.cpu.now >= last {
+            if self.cores.now() >= last {
                 return Stop::Time;
             }
-            self.cpu.set_step(self.parts.step);
-            if self.cpu.sleeps && self.parts.wakes() {
-                self.cpu.sleeps = false;
-            }
-            if self.cpu.takes_interrupts()
-                && let Some(line) = self.parts.line()
-            {
-                self.cpu.sleeps = false;
-                self.cpu.trap(1 << 31 | line, 0);
-                continue;
-            }
-            let limit = self.parts.next.min(last);
-            if self.cpu.sleeps {
-                self.parts.hunger.waited += limit.saturating_sub(self.cpu.now);
-                self.cpu.now = limit.max(self.cpu.now);
-                continue;
-            }
-            self.cpu.piece(&mut self.code, &mut self.space, &mut self.parts, limit);
+            self.cores.go(&mut self.codes, &mut self.space, &mut self.parts, last);
         }
     }
 
@@ -279,7 +321,7 @@ impl Esp {
     pub fn charge(&mut self) -> (f64, f64) {
         self.weigh();
         let need = self.parts.hunger.meter.need;
-        let amps = if self.cpu.sleeps { need.waits } else { need.works };
+        let amps = if self.cores.sleeps() { need.waits } else { need.works };
         (self.parts.hunger.meter.charge(self.now(), self.waited()), amps)
     }
 
@@ -289,16 +331,16 @@ impl Esp {
     }
 
     pub fn watch(&mut self, pins: u128) {
-        self.parts.watch(pins);
+        self.parts.watch(pins, self.moment());
     }
 
     pub fn set_level(&mut self, pin: usize, level: bool) {
-        self.parts.set_level(pin, level, self.cpu.now);
+        self.parts.set_level(pin, level, self.moment());
     }
 
     /// Answers [`Stop::Sample`]: the voltage as a part of what it is compared with.
     pub fn give(&mut self, part: f64) {
-        self.parts.give(part, self.cpu.now, &mut self.space);
+        self.parts.give(part, self.moment(), &mut self.space);
     }
 
     /// What [`Stop::Bytes`] is about.
@@ -308,7 +350,7 @@ impl Esp {
 
     /// Those on the wires took it at once, and gave this back.
     pub fn reply(&mut self, answers: &[Option<u8>]) {
-        self.parts.reply(answers, self.cpu.now);
+        self.parts.reply(answers, self.moment());
     }
 
     /// What [`Stop::Tones`] is about.
@@ -317,7 +359,7 @@ impl Esp {
     }
 
     pub fn tones_are_taken(&mut self) {
-        self.parts.tones_are_taken(self.cpu.now);
+        self.parts.tones_are_taken(self.moment());
     }
 
     pub fn pin(&self, pin: usize) -> Pin {
@@ -330,7 +372,7 @@ impl Esp {
 
     pub fn hear(&mut self, bytes: &[u8]) {
         self.parts.stir(0);
-        self.parts.hear(bytes, self.cpu.now);
+        self.parts.hear(bytes, self.moment());
     }
 
     /// The frames that it sent since the last time.
@@ -346,7 +388,7 @@ impl Esp {
     /// A frame is on its way to it.
     pub fn catch(&mut self, mut frame: Frame) {
         frame.at = frame.at * self.speed() / HZ as f64 - self.parts.rest.slept as f64 / HZ as f64;
-        self.parts.catch(frame, self.cpu.now);
+        self.parts.catch(frame, self.moment());
     }
 
     /// Says who is near, as each one confirms the frames that are for it.
@@ -391,17 +433,7 @@ impl Esp {
 
     /// The registers of the processor, to look for mistakes.
     pub fn state(&self) -> String {
-        let c = &self.cpu;
-        let x: Vec<String> = c.x.iter().map(|x| format!("{x:08x}")).collect();
-        format!(
-            "pc {:08x} cause {:x} value {:08x} back {:08x} status {:x}\n{}",
-            c.pc,
-            c.cause,
-            c.value,
-            c.back,
-            c.status,
-            x.chunks(8).map(|r| r.join(" ")).collect::<Vec<_>>().join("\n")
-        )
+        self.cores.state()
     }
 }
 

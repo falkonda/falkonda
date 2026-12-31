@@ -184,12 +184,13 @@ impl Placer {
             merge: s.tidying != Tidying::Low,
             smart_pads: s.smart_pads && s.turns_by_45() && !self.trail.is_chosen(),
             corners: s.corners,
+            only_sharp: s.like_kicad,
             ..Effort::default()
         }
     }
 
     fn merge(&self, world: &World, line: &mut Line) -> bool {
-        let effort = Effort { merge: true, corners: self.settings.corners, ..Effort::default() };
+        let effort = Effort { merge: true, corners: self.settings.corners, only_sharp: self.settings.like_kicad, ..Effort::default() };
         Optimizer::new(world, self.node, effort).run(line)
     }
 
@@ -295,7 +296,7 @@ impl Placer {
     fn smooth_joint(&mut self, world: &World) -> bool {
         const LOOK_BACK: usize = 4;
         let mut line = self.trace();
-        let fanout = Effort { fanout: true, corners: self.settings.corners, ..Effort::default() };
+        let fanout = Effort { fanout: true, corners: self.settings.corners, only_sharp: self.settings.like_kicad, ..Effort::default() };
         if !self.trail.is_chosen() && Optimizer::new(world, self.node, fanout).run(&mut line) {
             if line.chain.sides() < 1 {
                 return false;

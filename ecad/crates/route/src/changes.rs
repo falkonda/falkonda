@@ -1,11 +1,14 @@
 // Made from KiCad's source and changed, 2026. Copyright The KiCad Developers, GPL-3.0-or-later; see NOTICES.txt.
 //! What a route or a drag does to the board.
 
+use crate::curve::{Lost, round_corners};
 use crate::drag::Moved;
-use crate::item::{Item, Kinds, Origin};
+use crate::hash::FastSet;
+use crate::item::{Item, Kinds, Net, Origin};
+use crate::line::Line;
 use crate::places::Place;
 use crate::router::{Action, Router};
-use crate::world::{ItemId, NodeId};
+use crate::world::{ItemId, NodeId, World};
 use ecad_board::{Edit, EditError, Layer, NetId, Track, Via, ViaKind};
 use ecad_edit::values::{quoted, set_point, set_value};
 use ecad_geom::{Pt, format_mm};
@@ -193,9 +196,85 @@ impl Copper {
 
 impl Router<'_> {
     /// How the board differs from what it was at the start, with what was fixed before and what
-    /// has been pushed aside. The track that is being laid is not part of it, see [`Router::head`].
-    pub fn changes(&self) -> Changes {
-        self.changes_at(self.node())
+    /// has been pushed aside. The track that is being laid is not part of it, see [`Router::shown`].
+    pub fn changes(&mut self) -> Changes {
+        let node = self.node();
+        match self.rounded(node, &[]) {
+            Some(round) => {
+                let changes = self.changes_at(round);
+                self.world.kill(round);
+                changes
+            }
+            None => self.changes_at(node),
+        }
+    }
+
+    /// How everything would look if the track ended here, or the drag: what has changed, and
+    /// of that what is being laid or dragged. Some of the latter may be missing from the changes.
+    pub fn shown(&mut self) -> (Changes, Vec<Copper>) {
+        let node = self.node();
+        let lines = match &self.action {
+            Action::Route(p) => p.lines(),
+            _ => Vec::new(),
+        };
+        let Some(round) = self.rounded(node, &lines) else {
+            return (self.changes_at(node), self.head());
+        };
+        let changes = self.changes_at(round);
+        self.world.kill(round);
+        let nets = self.nets();
+        let mut head: Vec<Copper> =
+            changes.shown().filter(|c| nets.contains(&c.net())).cloned().collect();
+        let vias = self.head().into_iter().filter(|c| matches!(c, Copper::Via(_)));
+        let vias: Vec<Copper> = vias.filter(|v| !head.contains(v)).collect();
+        head.extend(vias);
+        (changes, head)
+    }
+
+    /// A branch where new corners are round, if they are to be. `lines` are not on `node` yet, but
+    /// will be on it.
+    pub(crate) fn rounded(&mut self, node: NodeId, lines: &[Line]) -> Option<NodeId> {
+        let (hidden, added) = self.world.changes(node);
+        let lost = Lost::of(&self.world, &hidden);
+        let curves = self.settings.curves;
+        let laid: Vec<Net> = match &self.action {
+            _ if curves.is_none() => Vec::new(),
+            Action::Route(p) => p.nets(),
+            Action::Carry(_) => {
+                // What had no track before is new, the rest stays as it was.
+                let is_track = |id: &&ItemId| !id.is_hole() && self.world.item(**id).is_track();
+                let net = |id: &ItemId| self.world.item(*id).net;
+                let old: FastSet<Net> = hidden.iter().filter(is_track).map(net).collect();
+                let new: FastSet<Net> = added.iter().filter(is_track).map(net).collect();
+                new.into_iter().filter(|n| !old.contains(n)).collect()
+            }
+            _ => Vec::new(),
+        };
+        let is_tuning = matches!(self.action, Action::Tune(_));
+        if is_tuning || self.settings.like_kicad || (laid.is_empty() && lost.is_empty()) {
+            return None;
+        }
+        let branch = self.world.branch(node);
+        let mut tracks = added;
+        for line in lines {
+            let mut line = Line { links: Vec::new(), via: None, ..line.clone() };
+            self.world.add_line(branch, &mut line, false);
+            tracks.extend(line.links);
+        }
+        tracks.retain(|id| !id.is_hole() && self.world.item(*id).is_track());
+        tracks.sort_unstable();
+        let is_new: FastSet<ItemId> = tracks.iter().copied().collect();
+        let wanted = |world: &World, line: &Line, at: Pt, beside: [&[ItemId]; 2]| {
+            // A shorter part of an old track has the corner that the whole one had.
+            let new = |id: &ItemId| is_new.contains(id) && world.item(*id).parent.is_none();
+            if !beside.iter().any(|side| side.iter().any(new)) {
+                return None;
+            }
+            let own = curves.filter(|_| laid.contains(&line.net));
+            own.map(|c| c.radius_for(line.width)).or_else(|| lost.radius(line, at))
+        };
+        round_corners(&mut self.world, branch, &tracks, &wanted);
+        Some(branch)
     }
 
     pub(crate) fn changes_at(&self, node: NodeId) -> Changes {

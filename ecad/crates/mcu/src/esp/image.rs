@@ -20,7 +20,7 @@ const ROWS: usize = 0xC00;
 const TOLD: u32 = 0xABCD_5432;
 /// How an ELF file calls the processor, and the older kind that Espressif used.
 pub const RISC: u16 = 243;
-const XTENSA: u16 = 94;
+pub const XTENSA: u16 = 94;
 /// Where the program begins in the flash, and the bytes of a page of it unless the program says otherwise.
 const PAGE: usize = 0x1_0000;
 
@@ -57,6 +57,10 @@ pub struct Kind {
     pub number: u16,
     pub map: Map,
     pub bootloader: &'static [u8],
+    /// Where the bootloader stands in the flash.
+    pub begins: usize,
+    /// How an ELF file calls its processor.
+    pub machine: u16,
 }
 
 fn word(bytes: &[u8], at: usize) -> Option<u32> {
@@ -71,21 +75,29 @@ fn has_table(flash: &[u8]) -> bool {
 pub fn image(firmware: &Firmware, kind: &Kind, size: usize) -> Result<Vec<u8>, String> {
     let beside = Firmware { pieces: firmware.beside.clone(), ..Firmware::default() };
     let mut flash = beside.image(0, usize::MAX);
-    let app = match firmware.machine {
-        Some(RISC) => app_of(firmware, kind)?,
-        Some(XTENSA) => return Err("This program is for an ESP32 of the older kind.".to_owned()),
+    let mut app = match firmware.machine {
+        Some(m) if m == kind.machine => app_of(firmware, kind)?,
+        Some(RISC) => return Err("This program is for an ESP32 of the newer kind (RISC-V).".to_owned()),
+        Some(XTENSA) => return Err("This program is for an ESP32 of the older kind (Xtensa).".to_owned()),
         Some(_) => return Err("This program is for another kind of processor.".to_owned()),
         None => firmware.image(0, usize::MAX),
     };
-    let begins = app.first() == Some(&MAGIC);
-    if !begins && !(app.is_empty() && flash.first() == Some(&MAGIC)) {
+    let is_at = |file: &[u8], at: usize| file.get(at) == Some(&MAGIC);
+    // A file for the whole flash may leave out what is before the bootloader.
+    if kind.begins > 0 && is_at(&app, 0) && app.get(TABLE - kind.begins..).is_some_and(|t| t.starts_with(&ROW)) {
+        let mut whole = vec![0xFF; kind.begins];
+        whole.extend(app);
+        app = whole;
+    }
+    let head = if is_at(&app, 0) || !has_table(&app) { 0 } else { kind.begins };
+    if !is_at(&app, head) && !(app.is_empty() && is_at(&flash, kind.begins)) {
         return Err(if firmware.is_plain {
             "This file is no program for a chip of Espressif.".to_owned()
         } else {
             "This program is for another kind of processor.".to_owned()
         });
     }
-    let number = app.get(12..14).map_or(kind.number, |b| u16::from_le_bytes([b[0], b[1]]));
+    let number = app.get(head + 12..head + 14).map_or(kind.number, |b| u16::from_le_bytes([b[0], b[1]]));
     if number != kind.number {
         return Err(format!(
             "This program is for {}, and here is {}.",
@@ -96,10 +108,10 @@ pub fn image(firmware: &Firmware, kind: &Kind, size: usize) -> Result<Vec<u8>, S
     if has_table(&app) {
         flash = app;
     } else if !app.is_empty() {
-        if flash.first() != Some(&MAGIC) {
+        if flash.get(kind.begins) != Some(&MAGIC) {
             let mut own = unpack(kind.bootloader);
             set_size(&mut own, size);
-            put(&mut flash, 0, &own);
+            put(&mut flash, kind.begins, &own);
         }
         if !has_table(&flash) {
             put(&mut flash, TABLE, &table(size, app.len()));
@@ -284,6 +296,8 @@ mod tests {
         number: 13,
         map: crate::esp::model::C6,
         bootloader: include_bytes!("../../data/esp32c6.bootloader.gz"),
+        begins: 0,
+        machine: RISC,
     };
 
     #[test]

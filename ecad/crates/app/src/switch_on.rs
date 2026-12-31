@@ -12,7 +12,6 @@ use ecad_bench::{Act, First, Tips, Verdict, three};
 use ecad_board::{Board, Layer, NetId};
 use ecad_geom::{Pt, Rect};
 use ecad_roles::PadRef;
-use ecad_schematic::Design;
 use std::sync::mpsc::{Receiver, TryRecvError, channel};
 use std::sync::{Arc, Weak};
 
@@ -240,8 +239,9 @@ impl App {
         if is_same || self.moving.is_some() || self.copper_is_coming() || self.auto.is_busy() {
             return;
         }
-        let settings = self.power.settings(doc);
-        let design: Option<Design> = self.halves().find_map(|d| Some(d.pages.as_ref()?.design.clone()));
+        // One measures on the board while it lies on the table.
+        let settings = ecad_bench::Settings { case: None, ..self.power.settings(doc) };
+        let design = self.drawing();
         let board = doc.board.clone();
         let (send, running) = channel();
         let wake = self.wake.clone();

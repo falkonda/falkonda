@@ -12,8 +12,8 @@ fn stack(copper: &[f64], gaps: &[f64], permittivity: f64) -> Stack {
     // Which layers these are makes no difference.
     let layers = std::iter::once(Layer::F_CU).chain((1..).map_while(Layer::inner));
     let copper = copper.iter().zip(layers).map(|(&thickness, layer)| Copper { layer, thickness }).collect();
-    let gap = |&height: &f64| Insulation { sheets: vec![Sheet { permittivity, loss: 0.02, height }], flows: true };
-    Stack { copper, between: gaps.iter().map(gap).collect(), masks: [None, None], known: Known::Described }
+    let gap = |&height: &f64| Insulation { sheets: vec![Sheet::new(permittivity, 0.02, height)], flows: true };
+    Stack { copper, between: gaps.iter().map(gap).collect(), masks: [None, None], known: Known::Described, foil: None }
 }
 
 /// A plane as thick as a wall makes a coaxial line of the hole. What the ends add is the same for each

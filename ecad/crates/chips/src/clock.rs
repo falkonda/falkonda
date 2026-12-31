@@ -32,7 +32,54 @@ pub const MODELS: &[Model] = &[
         make: |_| on(Watch::new(Kind::Timer)),
         ..PLAIN
     },
+    Model {
+        names: &["PCF85063", "DS1337"],
+        numbers: &[(8, &[5, 6, 3, 7, 0, 0])],
+        ..SMALL
+    },
+    Model {
+        names: &["PCF8523", "MCP7940", "MCP7941", "DS1339", "ISL1208", "ISL1219"],
+        numbers: &[(8, &[5, 6, 7, 0, 3, 0])],
+        ..SMALL
+    },
+    Model { names: &["RV-3028", "RV3028"], numbers: &[(8, &[4, 3, 2, 1, 6, 0])], ..SMALL },
 ];
+
+/// Those of which only the time is known. No data sheet was read for them.
+const SMALL: Model = Model {
+    pins: &["SDA", "SCL", "INT|INTA|IRQ|IRQ/FOUT|INT1/CLKOUT|INT1/CLKO|MFP|SQW/INT", "CLKOUT|CLKO|SQW|SQW/INTB", "VBAT|VBACKUP", "-"],
+    listens: &[1, 4],
+    least: 1.6,
+    lacks: "its alarm and its countdown",
+    make: |name| on(Watch::new(Kind::Small(row(name)))),
+    ..PLAIN
+};
+
+/// Where the time stands in one of them.
+#[derive(PartialEq, Eq, Debug)]
+struct Row {
+    names: &'static [&'static str],
+    address: u8,
+    first: u8,
+    /// Second, minute, hour, weekday, day, month and year by their numbers here, in its own order.
+    order: [u8; 7],
+    /// It only goes once the highest bit of its seconds is set.
+    is_told: bool,
+}
+
+const ROWS: &[Row] = &[
+    Row { names: &["PCF85063"], address: 0x51, first: 4, order: [0, 1, 2, 4, 3, 5, 6], is_told: false },
+    Row { names: &["PCF8523"], address: 0x68, first: 3, order: [0, 1, 2, 4, 3, 5, 6], is_told: false },
+    Row { names: &["MCP794"], address: 0x6F, first: 0, order: [0, 1, 2, 3, 4, 5, 6], is_told: true },
+    Row { names: &["ISL12"], address: 0x6F, first: 0, order: [0, 1, 2, 4, 5, 6, 3], is_told: false },
+    Row { names: &["3028"], address: 0x52, first: 0, order: [0, 1, 2, 3, 4, 5, 6], is_told: false },
+    Row { names: &[""], address: 0x68, first: 0, order: [0, 1, 2, 3, 4, 5, 6], is_told: false },
+];
+
+fn row(name: &str) -> &'static Row {
+    let is = |r: &&Row| r.names.iter().any(|n| name.contains(n));
+    ROWS.iter().find(is).unwrap_or(&ROWS[ROWS.len() - 1])
+}
 
 const ALARM: usize = 2;
 const WAVE: usize = 3;
@@ -47,6 +94,7 @@ enum Kind {
     Plain,
     /// PCF8563.
     Timer,
+    Small(&'static Row),
 }
 
 fn from_coded(byte: u8) -> u8 {
@@ -177,8 +225,18 @@ impl Watch {
         }
     }
 
+    /// The register of the seconds.
+    fn first(&self) -> u8 {
+        match self.kind {
+            Kind::Timer => 2,
+            Kind::Small(row) => row.first,
+            _ => 0,
+        }
+    }
+
     fn first_weekday(&self) -> u8 {
-        u8::from(self.kind != Kind::Timer)
+        let is_zero = self.kind == Kind::Timer || matches!(self.kind, Kind::Small(r) if r.order[3] == 4);
+        u8::from(!is_zero)
     }
 
     /// Everything as it is after the first power.
@@ -198,6 +256,7 @@ impl Watch {
         match self.kind {
             Kind::Exact { .. } => (self.regs[0x0E], self.regs[0x0F]) = (0x1C, 0x88),
             Kind::Plain => (self.goes, self.regs[7]) = (false, 3),
+            Kind::Small(row) => self.goes = !row.is_told,
             Kind::Timer => {
                 (self.regs[2], self.regs[0x0D], self.time.weekday) = (0x80, 0x80, 6);
                 self.regs[9..=0x0C].fill(0x80);
@@ -223,6 +282,11 @@ impl Watch {
                 [second | halts, minute, hour, time.weekday, day, month & 0x1F, year]
             }
             Kind::Timer => [second | self.regs[2] & 0x80, minute, hour, day, time.weekday, month, year],
+            Kind::Small(row) => {
+                let told = u8::from(row.is_told && self.goes) << 7;
+                let all = [second | told, minute, hour, time.weekday, day, month & 0x1F, year];
+                row.order.map(|k| all[usize::from(k)])
+            }
         }
     }
 
@@ -230,6 +294,7 @@ impl Watch {
         let k = match (self.kind, k) {
             (Kind::Timer, 3) => 4,
             (Kind::Timer, 4) => 3,
+            (Kind::Small(row), k) => row.order[usize::from(k)],
             _ => k,
         };
         let time = &mut self.time;
@@ -241,11 +306,12 @@ impl Watch {
                     Kind::Plain => self.goes = byte & 0x80 == 0,
                     Kind::Timer => self.regs[2] = byte & 0x80,
                     Kind::Exact { .. } => {}
+                    Kind::Small(row) => self.goes = !row.is_told || byte & 0x80 != 0,
                 }
             }
             1 => time.minute = from_coded(byte & 0x7F) % 60,
             2 => {
-                self.shows_noon = byte & 0x40 != 0 && self.kind != Kind::Timer;
+                self.shows_noon = byte & 0x40 != 0 && matches!(self.kind, Kind::Exact { .. } | Kind::Plain);
                 time.hour = match self.shows_noon {
                     true => from_coded(byte & 0x1F) % 12 + if byte & 0x20 != 0 { 12 } else { 0 },
                     false => from_coded(byte & 0x3F) % 24,
@@ -276,7 +342,7 @@ impl Watch {
                 let second = time[0] == 0 && (0..2).all(|k| fits(regs[0x0B + k], time[1 + k]));
                 [first, second && day(regs[0x0D])]
             }
-            Kind::Plain => [false; 2],
+            Kind::Plain | Kind::Small(_) => [false; 2],
             Kind::Timer => {
                 let is_set = regs[9..=0x0C].iter().any(|a| a & 0x80 == 0);
                 let all = (0..4).all(|k| fits(regs[9 + k], time[1 + k]));
@@ -300,7 +366,7 @@ impl Watch {
                     }
                 }
                 Kind::Timer => self.regs[1] |= u8::from(first) << 3,
-                Kind::Plain => {}
+                Kind::Plain | Kind::Small(_) => {}
             }
         }
         while now >= self.counts - 1e-9 {
@@ -339,6 +405,11 @@ impl Watch {
                 let own = of([32768.0, 1024.0, 32.0, 1.0], regs[0x0D]);
                 [None, own.filter(|_| regs[0x0D] & 0x80 != 0)]
             }
+            Kind::Small(row) if row.first == 4 => {
+                let rates = [32768.0, 16384.0, 8192.0, 4096.0, 2048.0, 1024.0, 1.0];
+                [None, rates.get(usize::from(regs[1] & 7)).copied()]
+            }
+            Kind::Small(_) => [None; 2],
         };
         let works = self.goes && self.has_power;
         [0, 1].map(|k| waves[k].filter(|_| works && self.used[ALARM + k]))
@@ -351,6 +422,7 @@ impl Watch {
             Kind::Exact { .. } => regs[0x0E] & 4 != 0 && regs[0x0E] & regs[0x0F] & 3 != 0,
             Kind::Plain => regs[7] & 0x80 == 0,
             Kind::Timer => regs[1] >> 2 & regs[1] & 3 != 0,
+            Kind::Small(_) => false,
         }
     }
 
@@ -382,7 +454,7 @@ impl Watch {
 
 impl Registers for Watch {
     fn read(&mut self, now: f64, at: u8) -> u8 {
-        let first = if self.kind == Kind::Timer { 2 } else { 0 };
+        let first = self.first();
         if (first..first + 7).contains(&at) {
             return self.shown_time(&self.read)[usize::from(at - first)];
         }
@@ -401,7 +473,7 @@ impl Registers for Watch {
 
     fn write(&mut self, now: f64, at: u8, value: u8) {
         self.catch_up(now);
-        let first = if self.kind == Kind::Timer { 2 } else { 0 };
+        let first = self.first();
         if (first..first + 7).contains(&at) {
             return self.set_time(now, at - first, value);
         }
@@ -442,6 +514,7 @@ impl Registers for Watch {
             Kind::Exact { has_ram: false } => 0x12,
             Kind::Plain => 0x3F,
             Kind::Timer => 0x0F,
+            Kind::Small(_) => 0x3F,
         };
         if at >= last { 0 } else { at + 1 }
     }
@@ -449,7 +522,12 @@ impl Registers for Watch {
 
 impl Talks for Watch {
     fn answers(&self, _now: f64, address: u8) -> bool {
-        self.has_power && address == if self.kind == Kind::Timer { 0x51 } else { 0x68 }
+        self.has_power && address
+            == match self.kind {
+                Kind::Timer => 0x51,
+                Kind::Small(row) => row.address,
+                _ => 0x68,
+            }
     }
 
     fn begins(&mut self, now: f64, _address: u8, reads: bool) {
@@ -513,7 +591,7 @@ impl Slave for Watch {
         let rate = self.waves().into_iter().flatten().fold(0.0, f64::max);
         let asks = match self.kind {
             Kind::Exact { .. } => self.regs[0x0E] & 4 != 0 && self.regs[0x0E] & 3 != 0,
-            Kind::Plain => false,
+            Kind::Plain | Kind::Small(_) => false,
             Kind::Timer => self.regs[1] & 3 != 0,
         } && self.used[ALARM];
         let next = self.begun + 1.0;
@@ -604,6 +682,22 @@ mod tests {
         assert!((818..=820).contains(&changes), "{changes}");
         line.write(0x68, &[7, 0x10]);
         assert_eq!(line.count(ALARM, 3.0), 6);
+    }
+
+    #[test]
+    fn others_have_their_own_order() {
+        let mut line = Line::new("PCF85063ATT/AJ");
+        line.write(0x51, &[4, 0x59, 0x59, 0x23, 0x31, 4, 0x12, 0x26]);
+        line.rests(1.5);
+        assert_eq!(line.read(0x51, &[4], 7), [0, 0, 0, 1, 5, 1, 0x27]);
+        // This one stands still until it is told to go.
+        let mut line = Line::new("MCP7940N");
+        line.write(0x6F, &[0, 0x10]);
+        line.rests(2.5);
+        assert_eq!(line.read(0x6F, &[0], 1), [0x10]);
+        line.write(0x6F, &[0, 0x90]);
+        line.rests(2.5);
+        assert_eq!(line.read(0x6F, &[0], 1), [0x92]);
     }
 
     #[test]

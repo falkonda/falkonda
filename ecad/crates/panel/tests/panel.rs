@@ -2,7 +2,7 @@
 
 use ecad_board::{BLANK, Board, Layer};
 use ecad_geom::{MM, Nm};
-use ecad_panel::{Cut, Panel, Wish, panel, settings};
+use ecad_panel::{Cut, Design, Panel, Wish, mixed, panel, settings};
 use ecad_shape::closed::board_area;
 use std::collections::HashSet;
 
@@ -73,7 +73,7 @@ fn copies_have_names_and_nets_of_their_own_but_the_same_print() {
     let nets: Vec<&str> = p.board.tracks.iter().map(|t| p.board.nets[t.net.0 as usize].as_str()).collect();
     assert_eq!(nets, ["1-VCC", "2-VCC"]);
     let by = p.board.tracks[1].start - p.board.tracks[0].start;
-    assert_eq!(by, p.plan.shifts[1]);
+    assert_eq!(by, p.plan.copies[1].by);
     assert!(!p.board.nets.iter().any(|n| n == "VCC"), "{:?}", p.board.nets);
     // It can be saved and read again.
     let again = Board::parse(p.board.doc.write(ecad_sexpr::Style::Normal)).unwrap();
@@ -92,9 +92,9 @@ fn a_round_board_hangs_on_bridges() {
     assert!(p.plan.tabs.iter().all(|t| t.holes.len() == 5 || t.holes.len() == 10));
     // The boards themselves lose nothing.
     let one = board_area(&board(round, ""), 5_000).area.area();
-    for by in &p.plan.shifts {
+    for by in p.plan.copies.iter().map(|c| c.by) {
         let mut own = board_area(&board(round, ""), 5_000).area;
-        own.shift(*by);
+        own.shift(by);
         own.intersect(&p.plan.sheet);
         assert!((own.area() / one - 1.0).abs() < 1e-3);
     }
@@ -109,11 +109,11 @@ fn bridges_keep_away_from_parts_and_copper() {
     let p = panel(&board(BOX, plug), &Wish { across: Some(2), down: Some(2), ..Wish::default() }).unwrap();
     assert_eq!(p.plan.cut, Cut::Tabs);
     is_whole(&p);
-    let gap = p.plan.shifts[1].x - 40 * MM;
+    let gap = p.plan.copies[1].by.x - 40 * MM;
     assert_eq!(gap, 4 * MM, "3 mm of the plug and 1 mm of air");
     assert!(p.says.iter().any(|s| s.contains("stand out")), "{:?}", p.says);
     for t in p.plan.tabs.iter().filter(|t| t.from.y == t.to.y && t.from.x > 0) {
-        let y = t.from.y.rem_euclid(p.plan.shifts[2].y);
+        let y = t.from.y.rem_euclid(p.plan.copies[2].by.y);
         assert!(!(4 * MM..16 * MM).contains(&y), "a bridge lies below the plug at {y}");
     }
 }
@@ -153,10 +153,184 @@ fn rules_for_a_net_hold_on_each_copy() {
     let text = r#"{ "net_settings": { "classes": [{ "name": "Default" }],
         "netclass_patterns": [{ "netclass": "Wide", "pattern": "+5V" }],
         "netclass_assignments": { "GND": ["Wide"] } }, "mine": 1 }"#;
-    let now: serde_json::Value = serde_json::from_str(&settings(text, 2).unwrap()).unwrap();
+    let now: serde_json::Value = serde_json::from_str(&settings(&[("", Some(text), vec![1, 2])]).unwrap()).unwrap();
     let patterns = now["net_settings"]["netclass_patterns"].as_array().unwrap();
     let patterns: Vec<&str> = patterns.iter().map(|p| p["pattern"].as_str().unwrap()).collect();
     assert_eq!(patterns, ["1-+5V", "2-+5V"]);
     assert_eq!(now["net_settings"]["netclass_assignments"]["2-GND"][0], "Wide");
     assert_eq!(now["mine"], 1);
+}
+
+#[test]
+fn boards_with_rules_of_their_own_keep_them() {
+    let a = r#"{ "board": { "design_settings": { "rules": { "min_clearance": 0.2, "min_track_width": 0.1 } } },
+        "net_settings": { "classes": [{ "name": "Default", "clearance": 0.2 }] } }"#;
+    let b = r#"{ "board": { "design_settings": { "rules": { "min_clearance": 0.1, "min_track_width": 0.3 } } },
+        "net_settings": { "classes": [{ "name": "Default", "clearance": 0.1 }, { "name": "Wide", "priority": 0 }],
+        "netclass_patterns": [{ "netclass": "Wide", "pattern": "+5V" }] } }"#;
+    let text = settings(&[("main", Some(a), vec![1]), ("small", Some(b), vec![2, 3])]).unwrap();
+    let now = read(&text);
+    assert_eq!(now["board"]["design_settings"]["rules"]["min_clearance"], 0.1);
+    assert_eq!(now["board"]["design_settings"]["rules"]["min_track_width"], 0.1);
+    let names: Vec<&str> = now["net_settings"]["classes"].as_array().unwrap().iter().map(|c| c["name"].as_str().unwrap()).collect();
+    assert_eq!(names, ["Default", "main Default", "small Default", "small Wide"]);
+    assert_eq!(now["net_settings"]["classes"][0]["clearance"], 0.1, "for pads without a net");
+    let patterns = now["net_settings"]["netclass_patterns"].as_array().unwrap();
+    let patterns: Vec<[&str; 2]> = patterns.iter().map(|p| ["netclass", "pattern"].map(|k| p[k].as_str().unwrap())).collect();
+    assert_eq!(patterns, [["main Default", "1-*"], ["small Wide", "2-+5V"], ["small Wide", "3-+5V"], ["small Default", "2-*"], ["small Default", "3-*"]]);
+}
+
+fn read(text: &str) -> serde_json::Value {
+    serde_json::from_str(text).unwrap()
+}
+
+fn rectangle(w: i32, h: i32) -> Board {
+    let edge = format!(
+        r#"(net 1 "VCC") (gr_rect (start 100 50) (end {} {}) (stroke (width 0.1) (type solid)) (fill none) (layer "Edge.Cuts") (uuid "e"))
+        (footprint "x:pin" (layer "F.Cu") (uuid "a") (at {} 60 30) (attr smd)
+          (property "Reference" "R1" (at 0 -3 0) (layer "F.SilkS") (uuid "a1") (effects (font (size 1 1) (thickness 0.15))))
+          (pad "1" smd rect (at 0 0 30) (size 2 1) (layers "F.Cu") (net 1 "VCC") (uuid "a2"))))"#,
+        100 + w,
+        50 + h,
+        100 + w - 5
+    );
+    Board::parse(BLANK.trim_end().strip_suffix(')').unwrap().to_owned() + &edge).unwrap()
+}
+
+/// Nothing lies on something else, and each board has the edge it had.
+fn all_are_whole(p: &Panel, of: &[&Board]) {
+    is_whole(p);
+    let mut seen: Vec<ecad_poly::PolySet> = Vec::new();
+    for c in &p.plan.copies {
+        let mut one = board_area(of[c.design], 5_000).area;
+        if c.is_turned {
+            one.map(|p| ecad_geom::pt(p.y, -p.x));
+        }
+        one.shift(c.by);
+        let area = one.area();
+        for other in &seen {
+            let mut both = one.clone();
+            both.intersect(other);
+            assert!(both.area() < 1e6, "two boards lie on each other");
+        }
+        let mut left = one.clone();
+        left.intersect(&p.plan.sheet);
+        assert!((left.area() / area - 1.0).abs() < 1e-3, "a board has lost a part");
+        seen.push(one);
+    }
+}
+
+#[test]
+fn different_boards_lie_on_one_sheet() {
+    let (a, b, c) = (rectangle(60, 40), rectangle(25, 18), board(BOX, ""));
+    let round = r#"(gr_circle (center 20 10) (end 20 25) (stroke (width 0.1) (type solid)) (fill none) (layer "Edge.Cuts") (uuid "e"))"#;
+    let d = board(round, "");
+    let named = [("main", &a), ("sensor", &b), ("keys", &c), ("dial", &d)];
+    let designs: Vec<Design> = named.iter().map(|(n, b)| Design::new(b, n)).collect();
+    let p = mixed(&designs, &Wish::default()).unwrap();
+    all_are_whole(&p, &[&a, &b, &c, &d]);
+    assert_eq!(p.plan.cut, Cut::Tabs);
+    assert!(p.says.iter().any(|s| s.contains("1 × main, 1 × sensor, 1 × keys, 1 × dial")), "{:?}", p.says);
+    assert!(p.says.iter().any(|s| s.contains("4 designs")), "{:?}", p.says);
+    // Pads lie on their boards also where these were turned.
+    for (f, c) in p.board.footprints.iter().zip(&p.plan.copies) {
+        assert!(f.reference().is_empty() || p.plan.sheet.contains(f.pads[0].position), "{c:?}");
+    }
+    // So many of each as somebody wants.
+    let counted = [Design { count: Some(3), ..designs[1] }, Design { count: Some(2), ..designs[2] }];
+    let p = mixed(&counted, &Wish::default()).unwrap();
+    assert_eq!(p.plan.copies.iter().filter(|c| c.design == 0).count(), 3);
+    assert_eq!(p.plan.count(), 5);
+    all_are_whole(&p, &[&b, &c]);
+}
+
+#[test]
+fn boards_as_high_as_each_other_get_grooves() {
+    let (a, b) = (rectangle(50, 40), rectangle(30, 40));
+    let designs = [Design { count: Some(2), ..Design::new(&a, "a") }, Design { count: Some(2), ..Design::new(&b, "b") }];
+    let p = mixed(&designs, &Wish { cut: Some(Cut::Score), ..Wish::default() }).unwrap();
+    all_are_whole(&p, &[&a, &b]);
+    assert_eq!((p.plan.cut, p.plan.tabs.len()), (Cut::Score, 0));
+    assert!(p.plan.scores.len() >= 3);
+    for [a, b] in &p.plan.scores {
+        for c in &p.plan.copies {
+            // None goes through a board.
+            let mut one = board_area(designs[c.design].board, 5_000).area;
+            if c.is_turned {
+                one.map(|p| ecad_geom::pt(p.y, -p.x));
+            }
+            one.shift(c.by);
+            let r = one.bounds();
+            let is_through = if a.x == b.x { a.x > r.min.x && a.x < r.max.x } else { a.y > r.min.y && a.y < r.max.y };
+            assert!(!is_through);
+        }
+    }
+    let third = rectangle(33, 27);
+    let odd = [Design::new(&a, "a"), Design { turned: Some(true), ..Design::new(&b, "b") }, Design::new(&third, "c")];
+    let why = mixed(&odd, &Wish { cut: Some(Cut::Score), ..Wish::default() }).unwrap_err();
+    assert!(why.contains("Bridges hold any boards"), "{why}");
+}
+
+#[test]
+fn a_sheet_that_nobody_cuts_has_lines_to_saw_along() {
+    let (a, b) = (rectangle(50, 40), board(BOX, ""));
+    let uncut = Wish { cut: Some(Cut::Uncut), ..Wish::default() };
+    for p in [mixed(&[Design::new(&a, "a"), Design::new(&b, "b")], &uncut).unwrap(), panel(&b, &uncut).unwrap()] {
+        is_whole(&p);
+        assert_eq!((p.plan.tabs.len(), p.plan.scores.len(), p.plan.marks.len()), (0, 0, 0));
+        assert_eq!(p.plan.lines.len(), p.plan.count());
+        assert_eq!(p.board.shapes.iter().filter(|s| s.layers.contains(Layer::F_SILK)).count(), p.plan.count());
+    }
+}
+
+#[test]
+fn what_a_sheet_can_not_give_to_both_is_told() {
+    let (a, mut b) = (rectangle(50, 40), rectangle(30, 20));
+    b.thickness = MM;
+    let p = mixed(&[Design::new(&a, "main"), Design::new(&b, "thin")], &Wish::default()).unwrap();
+    assert!(p.says.iter().any(|s| s.contains("thin is 1 mm thick")), "{:?}", p.says);
+}
+
+#[test]
+fn files_in_a_board_are_on_the_sheet_once() {
+    let more = "(embedded_fonts yes) (embedded_files (file (name \"a.ttf\") (type font)))";
+    let p = panel(&board(BOX, more), &Wish::default()).unwrap();
+    let doc = &p.board.doc;
+    for name in ["embedded_fonts", "embedded_files"] {
+        let all: Vec<_> = doc.find_all(doc.root(), name).collect();
+        assert_eq!(all.len(), 1);
+        assert!(doc.find(all[0], "uuid").is_none(), "it is no item");
+    }
+}
+
+/// KiCad takes the angles of pads from the footprint while it reads, and older versions draw areas with a line around them.
+#[test]
+fn a_board_of_a_newer_version_is_read_right() {
+    let a = rectangle(50, 40);
+    let zone = r#"(zone (net "VCC") (layer "F.Cu") (uuid "z") (hatch edge 0.5) (connect_pads (clearance 0.5)) (min_thickness 0.3) (fill yes)
+        (polygon (pts (xy 1 1) (xy 5 1) (xy 5 5))) (filled_polygon (layer "F.Cu") (pts (xy 1 1) (xy 5 1) (xy 5 5))))"#;
+    let text = board(BOX, zone).doc.write(ecad_sexpr::Style::Normal);
+    let version = |b: &Board, new: &str| Board::parse(b.doc.write(ecad_sexpr::Style::Normal).replacen(&format!("(version {})", b.version), &format!("(version {new})"), 1)).unwrap();
+    let a = version(&a, "20241229");
+    let b = version(&Board::parse(text).unwrap(), "20260206");
+    let p = mixed(&[Design { count: Some(2), ..Design::new(&a, "a") }, Design::new(&b, "b")], &Wish::default()).unwrap();
+    assert_eq!(p.board.version, 20241229);
+    let doc = &p.board.doc;
+    for f in &p.board.footprints {
+        let place = |name: &str| doc.args(f.node).position(|n| doc.head(n) == Some(name)).unwrap();
+        assert!(place("at") < place("pad"), "{}", f.reference());
+    }
+    assert_eq!((p.board.zones.len(), p.board.zones[0].fill_pen), (1, 0));
+}
+
+#[test]
+fn a_board_can_be_turned() {
+    let a = rectangle(50, 20);
+    let p = mixed(&[Design { turned: Some(true), count: Some(3), ..Design::new(&a, "a") }], &Wish::default()).unwrap();
+    all_are_whole(&p, &[&a]);
+    assert!(p.plan.copies.iter().all(|c| c.is_turned));
+    for f in p.board.footprints.iter().filter(|f| f.reference().ends_with("R1")) {
+        assert!(p.plan.sheet.contains(f.pads[0].position));
+        assert_eq!(f.transform.rotate, ecad_geom::Angle(120.0));
+    }
 }

@@ -1,13 +1,14 @@
 //! What an ESP32-C6 takes from its supply, by its data sheet (version 1.6, section 5.6), and an ESP32-C3 by the
-//! tables 5-7 to 5-9 of its own, at 3.3 V and 25 °C.
+//! tables 5-7 to 5-9 of its own, and the others by theirs, at 3.3 V and 25 °C.
 
 use super::super::model::Model;
-use super::{HZ, Parts, base, sleep::Sleep};
+use super::{HZ, Parts, base, first::START, sleep::Sleep};
 use crate::meter::{Meter, Need};
 
 struct Figures {
     /// The processor with the clocks of all parts off, and what each hertz adds while it works and waits.
     base: f64,
+    /// For all processors together.
     works: f64,
     waits: f64,
     /// What the clocks of all parts add.
@@ -48,6 +49,51 @@ const C3: Figures = Figures {
     light: 130e-6,
     lighter: 130e-6,
     deep: 5e-6,
+};
+/// By tables of its own sheet, version 1.3: 10 mA at 96 MHz and 4 mA at 32 MHz, and 6 and 3 mA while it waits.
+const H2: Figures = Figures {
+    base: 1.3e-3,
+    works: 0.0915e-9,
+    waits: 0.049e-9,
+    parts: 7e-3,
+    hears: 24e-3,
+    sends_old: 140e-3,
+    sends: 140e-3,
+    light: 85e-6,
+    lighter: 25e-6,
+    deep: 7e-6,
+};
+
+/// By tables 5-7 to 5-10 of its own sheet, version 2.2: 49.6 mA at 160 MHz and 33.1 mA at 80 MHz with both processors at
+/// work, and 27.6 and 22 mA while they wait. In deep sleep its memory stays on.
+const S3: Figures = Figures {
+    base: 16.6e-3,
+    works: 0.206e-9,
+    waits: 0.069e-9,
+    parts: 14.5e-3,
+    hears: 88e-3 - 27.6e-3,
+    sends_old: 340e-3 - 27.6e-3,
+    sends: 283e-3 - 27.6e-3,
+    light: 240e-6,
+    lighter: 240e-6,
+    deep: 7e-6,
+};
+
+/// By table 4-2 of its own sheet, version 5.3: 20 to 31 mA at 80 MHz, 27 to 44 mA at 160 MHz and 30 to 68 mA at 240 MHz,
+/// from waiting to both processors at work, and 95 to 100 mA while it hears. What it takes at the moment of sending is from
+/// the sheet of the module WROOM-32E, as the one of the chip has only averages with half of the time silent. No sheet tells
+/// what the clocks of its parts take.
+const FIRST: Figures = Figures {
+    base: 15.5e-3,
+    works: 0.205e-9,
+    waits: 0.0625e-9,
+    parts: 0.0,
+    hears: 100e-3 - 25.5e-3,
+    sends_old: 379e-3 - 25.5e-3,
+    sends: 276e-3 - 25.5e-3,
+    light: 800e-6,
+    lighter: 800e-6,
+    deep: 10e-6,
 };
 
 /// The registers of the clocks with a bit for a part, and which bits. Those of the paths of the clock and
@@ -102,12 +148,15 @@ const IS_OFF: u32 = 0xA00;
 /// The same of the ESP32-C3: the library takes the clocks of the radio away between two notices.
 const C3_RADIO_CLOCKS: u32 = 0x6002_6014;
 const C3_RADIO: u32 = 1;
+/// And in the first ESP32, with the bits that its library sets while the radio is on.
+const FIRST_RADIO_CLOCKS: u32 = START + 0xCC;
+const FIRST_RADIO: u32 = 0x3C9;
 
 /// Counts the current.
 #[derive(Clone, Copy, Default, Debug)]
 pub struct Hunger {
     pub meter: Meter,
-    /// Ticks in which the processor only waited.
+    /// Ticks in which the processor only waited, or of two half of what each of them did.
     pub waited: u64,
     /// Something may have changed it.
     pub is_new: bool,
@@ -116,12 +165,12 @@ pub struct Hunger {
 impl Parts {
     /// Whether a place has to do with the current.
     pub(super) fn feeds(at: u32) -> bool {
-        matches!(at, RADIO_CLOCKS | RADIO_OFF | C3_RADIO_CLOCKS)
+        matches!(at, RADIO_CLOCKS | RADIO_OFF | C3_RADIO_CLOCKS | FIRST_RADIO_CLOCKS)
     }
 
     /// How much of its parts has a clock.
     fn awake_parts(&self) -> f64 {
-        if self.model() == Model::C3 {
+        if self.model().is_like_c3() {
             // Bits of the chip itself, without those of its memories and of what always runs.
             const ALL: [(u32, u32); 2] = [(0x600C_0010, 0x3088_ABF4), (0x600C_0014, 0x47E)];
             let on: u32 = ALL.iter().map(|(at, bits)| (self.own(*at) & bits).count_ones()).sum();
@@ -134,7 +183,13 @@ impl Parts {
 
     /// The current that it takes now, in amperes.
     pub fn need(&self) -> Need {
-        let f = if self.model() == Model::C3 { &C3 } else { &C6 };
+        let f = match self.model() {
+            Model::C6 => &C6,
+            Model::C3 => &C3,
+            Model::S3 => &S3,
+            Model::First => &FIRST,
+            Model::H2 => &H2,
+        };
         match self.rest.sleep {
             Sleep::Deep => return Need::flat(f.deep),
             // Bit 31 takes the power from all but the smallest part.
@@ -145,7 +200,10 @@ impl Parts {
         let hz = HZ as f64 / f64::from(self.step);
         let parts = f.parts * self.awake_parts();
         let is_on = match self.model() {
-            Model::C3 => self.own(C3_RADIO_CLOCKS) & C3_RADIO != 0,
+            Model::C3 | Model::S3 => self.own(C3_RADIO_CLOCKS) & C3_RADIO != 0,
+            // Its radio doesn't run here.
+            Model::H2 => false,
+            Model::First => self.own(FIRST_RADIO_CLOCKS) & FIRST_RADIO == FIRST_RADIO,
             Model::C6 => self.get(RADIO_CLOCKS) & FRONT != 0 && self.get(RADIO_OFF) & IS_OFF == 0,
         };
         let radio = match self.sends_now() {

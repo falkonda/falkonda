@@ -1,5 +1,6 @@
-//! Four counters and six outputs that make pulses of a chosen width (LEDC), for lights, servos and motors.
+//! Four counters and six outputs, or eight in the ESP32-S3, and twice that in the first ESP32, that make pulses of a chosen width (LEDC), for lights, servos and motors.
 
+use super::super::model::Model;
 use super::{Parts, base, due, source};
 
 /// A counter: when its period began, ticks of a count, and counts of a period.
@@ -29,16 +30,24 @@ struct Output {
 
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Light {
-    counts: [Count; 4],
-    outputs: [Output; 6],
+    counts: [Count; 8],
+    outputs: [Output; 16],
     /// The steps of the changes, 16 for each output.
-    ramps: [[u32; 16]; 6],
+    ramps: [[u32; 16]; 16],
 }
 
+/// The signals of the outputs.
+pub const SIGNALS: [u8; 16] = [0, 1, 2, 3, 4, 5, 163, 164, 208, 209, 210, 211, 212, 213, 214, 215];
 const INTS: u32 = base::LIGHT + 0xC0;
+/// How far the registers of the second half are behind those of the first.
+const HALF: u32 = 0x800;
 
 fn channel(k: usize) -> u32 {
-    base::LIGHT + k as u32 * 0x14
+    base::LIGHT + k as u32 / 8 * HALF + k as u32 % 8 * 0x14
+}
+
+fn counter(t: usize) -> u32 {
+    base::LIGHT + t as u32 / 4 * HALF + 0xA0 + t as u32 % 4 * 8
 }
 
 impl Parts {
@@ -54,14 +63,23 @@ impl Parts {
         super::HZ as f64 / hz * by
     }
 
-    fn light_clock(&self) -> f64 {
-        self.clock(0x38, [80e6, 80e6, super::FAST, 40e6], false)
+    /// How many counters it has. Each of them has two outputs.
+    fn lights(&self) -> usize {
+        if self.model() == Model::First { 8 } else { 4 }
+    }
+
+    fn light_clock(&self, t: usize) -> f64 {
+        if self.model() == Model::First {
+            return self.older_light_clock(t);
+        }
+        let s = self.speeds();
+        self.clock(0x38, [s.light, s.light, s.own, s.quartz], false)
     }
 
     /// Takes over what the registers of a counter say.
     fn see_count(&mut self, t: usize, now: u64) {
-        let conf = self.get(base::LIGHT + 0xA0 + t as u32 * 8);
-        let step = self.light_clock() * f64::from((conf >> 5 & 0x3FFFF).max(256)) / 256.0;
+        let conf = self.get(counter(t));
+        let step = self.light_clock(t) * f64::from((conf >> 5 & 0x3FFFF).max(256)) / 256.0;
         let top = f64::from(1u32 << (conf & 31).min(20));
         let at = self.count_at(t, now);
         let c = &mut self.light.counts[t];
@@ -82,24 +100,24 @@ impl Parts {
     }
 
     fn timer_of(&self, k: usize) -> usize {
-        (self.get(channel(k)) & 3) as usize
+        (self.get(channel(k)) & 3) as usize + k / 8 * 4
     }
 
     /// Whether somebody needs to know of each period of a counter.
     fn is_awaited(&self, t: usize) -> bool {
-        self.has(INTS + 8, t as u32)
-            || (0..6).any(|k| {
+        self.has(INTS + t as u32 / 4 * HALF + 8, t as u32 % 4)
+            || (0..self.lights() * 2).any(|k| {
                 let o = &self.light.outputs[k];
                 self.timer_of(k) == t
                     && (o.waits
                         || o.changes.is_some()
                         || self.has(channel(k), 15)
-                        || self.has(channel(k), 2) && self.is_listened(k as u8))
+                        || self.has(channel(k), 2) && self.is_listened(SIGNALS[k]))
             })
     }
 
     pub(super) fn light_moves(&mut self, now: u64) {
-        for t in 0..4 {
+        for t in 0..self.lights() {
             let c = self.light.counts[t];
             if c.stands.is_some() || c.step == 0.0 {
                 continue;
@@ -111,17 +129,18 @@ impl Parts {
                 self.period_ends(t);
             }
         }
-        for k in 0..6 {
+        for k in 0..self.lights() * 2 {
             let level = self.light_level(k, now);
-            self.put_signal(k as u8, level, now);
+            self.put_signal(SIGNALS[k], level, now);
         }
         self.tell_light();
         self.plan_light(now);
     }
 
     fn period_ends(&mut self, t: usize) {
-        self.set(INTS, self.get(INTS) | 1 << t);
-        for k in 0..6 {
+        let ints = INTS + t as u32 / 4 * HALF;
+        self.set(ints, self.get(ints) | 1 << (t % 4));
+        for k in 0..self.lights() * 2 {
             if self.timer_of(k) != t {
                 continue;
             }
@@ -129,7 +148,7 @@ impl Parts {
                 self.light.outputs[k].ends += 1;
                 if self.light.outputs[k].ends > self.bits(channel(k), 5, 10) {
                     self.light.outputs[k].ends = 0;
-                    self.set(INTS, self.get(INTS) | 1 << (12 + k));
+                    self.set(ints, self.get(ints) | 1 << (12 + k % 8));
                 }
             }
             self.change(k);
@@ -158,13 +177,14 @@ impl Parts {
         let next = Some((row, times - 1, ramp >> 1 & 0x3FF)).filter(|n| n.1 > 0);
         self.light.outputs[k].changes = next.or_else(|| self.ramp(k, row + 1));
         if self.light.outputs[k].changes.is_none() {
-            self.set(INTS, self.get(INTS) | 1 << (4 + k));
+            let ints = INTS + k as u32 / 8 * HALF;
+            self.set(ints, self.get(ints) | 1 << (4 + k % 8));
             self.set(channel(k) + 0x0C, 0);
         }
     }
 
     fn ramp(&self, k: usize, row: u32) -> Option<(u32, u32, u32)> {
-        let rows = self.bits(base::LIGHT + 0x180 + k as u32 * 4, 0, 5);
+        let rows = self.bits(channel(k) - k as u32 % 8 * 0x14 + 0x180 + k as u32 % 8 * 4, 0, 5);
         (row < rows.min(16)).then(|| {
             let ramp = self.light.ramps[k][row as usize];
             (row, ramp >> 21 & 0x3FF, ramp >> 1 & 0x3FF)
@@ -194,15 +214,15 @@ impl Parts {
 
     fn plan_light(&mut self, now: u64) {
         let mut next = f64::INFINITY;
-        for t in 0..4 {
+        for t in 0..self.lights() {
             let c = self.light.counts[t];
             if c.stands.is_some() || c.step == 0.0 || !self.is_awaited(t) {
                 continue;
             }
             next = next.min(c.begun + c.step * c.top);
             let after = now as f64 + 0.5;
-            for k in 0..6 {
-                if self.timer_of(k) == t && self.has(channel(k), 2) && self.is_listened(k as u8) {
+            for k in 0..self.lights() * 2 {
+                if self.timer_of(k) == t && self.has(channel(k), 2) && self.is_listened(SIGNALS[k]) {
                     let o = &self.light.outputs[k];
                     let until = o.from + f64::from(o.duty >> 4) + o.more;
                     for edge in [o.from, until, until - c.top] {
@@ -219,39 +239,41 @@ impl Parts {
     }
 
     fn tell_light(&mut self) {
-        let told = self.get(INTS) & self.get(INTS + 8);
-        self.raise(source::LIGHT, told != 0);
+        let is_told = [INTS, INTS + HALF].iter().any(|at| self.get(*at) & self.get(at + 8) != 0);
+        self.raise(source::LIGHT, is_told);
     }
 
     /// The clock for all of it is another one now.
     pub(super) fn see_light(&mut self, now: u64) {
-        for t in 0..4 {
+        for t in 0..self.lights() {
             self.see_count(t, now);
         }
         self.light_moves(now);
     }
 
     pub(super) fn read_light(&self, k: u32, now: u64) -> u32 {
-        match k {
-            0x00..=0x77 if k % 0x14 == 0x10 => self.light.outputs[(k / 0x14) as usize].duty,
+        let (half, at) = ((k / HALF) as usize, base::LIGHT + k);
+        match k % HALF {
+            0x00..=0x9F if k % HALF % 0x14 == 0x10 => self.light.outputs[(k % HALF / 0x14) as usize + half * 8].duty,
             0xA4 | 0xAC | 0xB4 | 0xBC => {
-                let t = ((k - 0xA4) / 8) as usize;
+                let t = ((k % HALF - 0xA4) / 8) as usize + half * 4;
                 (self.count_at(t, now) % self.light.counts[t].top.max(1.0)) as u32
             }
-            0xC4 => self.get(INTS) & self.get(INTS + 8),
-            0x100..=0x15F if k & 15 == 12 => {
-                let o = ((k - 0x100) / 16) as usize;
-                self.light.ramps[o][(self.get(base::LIGHT + k - 4) & 15) as usize]
+            0xC4 => self.get(at - 4) & self.get(at + 4),
+            0x100..=0x17F if k & 15 == 12 => {
+                let o = ((k % HALF - 0x100) / 16) as usize + half * 8;
+                self.light.ramps[o][(self.get(at - 4) & 15) as usize]
             }
-            _ => self.get(base::LIGHT + k),
+            _ => self.get(at),
         }
     }
 
     pub(super) fn write_light(&mut self, k: u32, value: u32, now: u64) {
         let at = base::LIGHT + k;
+        let (half, k) = ((k / HALF) as usize, k % HALF);
         match k {
-            0x00..=0x77 => {
-                let o = (k / 0x14) as usize;
+            0x00..=0x9F => {
+                let o = (k / 0x14) as usize + half * 8;
                 match k % 0x14 {
                     0 => {
                         self.set(at, value & !(1 << 4 | 1 << 16));
@@ -272,15 +294,15 @@ impl Parts {
             }
             0xA0..=0xBF if k & 4 == 0 => {
                 self.set(at, value & !(1 << 26));
-                self.see_count(((k - 0xA0) / 8) as usize, now);
+                self.see_count(((k - 0xA0) / 8) as usize + half * 4, now);
             }
             0xC0 => self.set(at, value),
             0xC4 => {}
-            0xCC => self.set(INTS, self.get(INTS) & !value),
-            0x100..=0x15F => {
+            0xCC => self.set(at - 0xC, self.get(at - 0xC) & !value),
+            0x100..=0x17F => {
                 self.set(at, value);
                 if k & 15 == 0 {
-                    let o = ((k - 0x100) / 16) as usize;
+                    let o = ((k - 0x100) / 16) as usize + half * 8;
                     self.light.ramps[o][(self.get(at + 4) & 15) as usize] = value;
                 }
                 return;

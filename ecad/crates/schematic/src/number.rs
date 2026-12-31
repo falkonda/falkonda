@@ -1,6 +1,7 @@
 // Made from KiCad's source and changed, 2026. Copyright The KiCad Developers, GPL-3.0-or-later; see NOTICES.txt.
 //! Gives parts their numbers: `R?` becomes `R12`.
 
+use crate::design::list_path;
 use crate::netlist::natural_order;
 use crate::{Design, EditAll, Power};
 use ecad_edit::EditError;
@@ -330,8 +331,7 @@ impl EditAll<'_> {
             return self.page(page).name_on_sheet(node, &path, reference, unit);
         };
         let is_first = design.sheets.iter().position(|s| s.page == page) == Some(p.sheet);
-        let below_root = path[1..].find('/').map_or("", |at| &path[at + 1..]);
-        let key = format!("{below_root}/{}", symbol.uuid);
+        let key = list_path(&path, &symbol.uuid);
         self.page(root).name_in_list(&key, reference, unit)?;
         if is_first {
             self.page(page).show_reference(node, reference);

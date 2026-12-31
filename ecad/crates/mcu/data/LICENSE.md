@@ -12,3 +12,12 @@ sheet, as the SVD file has them wrong.
 | `esp32c3.rom.gz` | The program that is burnt into every ESP32-C3 | esp-rom-elfs |
 | `esp32c3.bootloader.gz` | The usual second start program, as in MicroPython 1.29.0 | ESP-IDF 5.5.2 |
 | `esp32c3.registers` | What the registers hold after a reset, address and value | the SVD file of the ESP32-C3 |
+| `esp32h2.rom.gz` | The program that is burnt into every ESP32-H2 | esp-rom-elfs |
+| `esp32h2.bootloader.gz` | The usual second start program, as espflash 4.7.0 brings it | ESP-IDF, branch release/v6.1 |
+| `esp32h2.registers` | What the registers hold after a reset, address and value | the SVD file of the ESP32-H2 |
+| `esp32s3.rom.gz` | The program that is burnt into every ESP32-S3 | esp-rom-elfs |
+| `esp32s3.bootloader.gz` | The usual second start program, as espflash 4.7.0 brings it | ESP-IDF, branch release/v6.1 |
+| `esp32s3.registers` | What the registers hold after a reset, address and value | the SVD file of the ESP32-S3 |
+| `esp32.rom.gz` | The program that is burnt into every ESP32 of revision 3 | esp-rom-elfs |
+| `esp32.bootloader.gz` | The usual second start program, as espflash 4.7.0 brings it | ESP-IDF, branch release/v6.1 |
+| `esp32.registers` | What the registers hold after a reset, address and value | the SVD file of the ESP32 |

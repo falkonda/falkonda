@@ -1311,6 +1311,7 @@ dependencies = [
  "ecad-shape",
  "ecad-signal",
  "ecad-stackup",
+ "ecad-ways",
  "rayon",
 ]
 
@@ -1369,6 +1370,7 @@ dependencies = [
  "ecad-shape",
  "ecad-signal",
  "ecad-stackup",
+ "ecad-ways",
  "rayon",
  "serde_json",
 ]
@@ -1944,6 +1946,16 @@ dependencies = [
  "ecad-rules",
  "ecad-schematic",
  "ecad-sexpr",
+ "ecad-shape",
+]
+
+[[package]]
+name = "ecad-ways"
+version = "0.2.0"
+dependencies = [
+ "ecad-board",
+ "ecad-geom",
+ "ecad-roles",
  "ecad-shape",
 ]
 
@@ -2595,12 +2607,12 @@ dependencies = [
 [[package]]
 name = "kern-math"
 version = "0.4.0"
-source = "git+https://github.com/falkonda/PartScript?rev=535b8f1152ead6097fa4b03a55f4f5181774205a#535b8f1152ead6097fa4b03a55f4f5181774205a"
+source = "git+https://github.com/falkonda/PartScript?rev=4566b4fb8e7d0933d0daad9079dbaa5f1463e7eb#4566b4fb8e7d0933d0daad9079dbaa5f1463e7eb"
 
 [[package]]
 name = "kern-occt"
 version = "0.4.0"
-source = "git+https://github.com/falkonda/PartScript?rev=535b8f1152ead6097fa4b03a55f4f5181774205a#535b8f1152ead6097fa4b03a55f4f5181774205a"
+source = "git+https://github.com/falkonda/PartScript?rev=4566b4fb8e7d0933d0daad9079dbaa5f1463e7eb#4566b4fb8e7d0933d0daad9079dbaa5f1463e7eb"
 dependencies = [
  "kern-math",
  "kern-script",
@@ -2628,7 +2640,7 @@ dependencies = [
 [[package]]
 name = "kern-script"
 version = "0.4.0"
-source = "git+https://github.com/falkonda/PartScript?rev=535b8f1152ead6097fa4b03a55f4f5181774205a#535b8f1152ead6097fa4b03a55f4f5181774205a"
+source = "git+https://github.com/falkonda/PartScript?rev=4566b4fb8e7d0933d0daad9079dbaa5f1463e7eb#4566b4fb8e7d0933d0daad9079dbaa5f1463e7eb"
 dependencies = [
  "kern-math",
  "rayon",

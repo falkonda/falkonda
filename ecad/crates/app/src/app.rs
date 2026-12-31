@@ -15,6 +15,7 @@ use crate::carry::Carry;
 use crate::checks::{Checks, is_blank};
 use crate::colors::Colors;
 use crate::compare::{Along, Compared};
+use crate::corners::Turning;
 use crate::desk::Beside;
 use crate::document::{Document, Goal, Preset, Target, is_zone};
 use crate::drawing::{Drawing, Habits, Tool};
@@ -37,6 +38,7 @@ use crate::mini::Minis;
 use crate::moving::{Moving, Step};
 use crate::neat::Tidying;
 use crate::noise::Signals;
+use crate::pairs::Pairs;
 use crate::returns::Returns;
 use crate::number::Numbering;
 use crate::origin::{Heard, Stroke};
@@ -67,6 +69,7 @@ use crate::ruled::Ruled;
 use crate::remarks::Tab;
 use crate::switch_on::SwitchOn;
 use crate::broken::Broken;
+use crate::encased::Encased;
 use crate::wanted::Wanted;
 use crate::whole::Whole;
 use ecad_earlier::Store;
@@ -111,7 +114,7 @@ fn watched(choice: Choice, wake: &Wake) -> Compute {
 #[derive(Clone, PartialEq, Debug)]
 pub enum Request {
     ChooseFile,
-    /// Wants another board for a product, as `Event::File`. Starts in this folder.
+    /// Wants another board for a product or a panel, as `Event::File`. Starts in this folder.
     ChooseBoard(Option<PathBuf>),
     /// Wants a name and a place for a new project, as `Event::Create`.
     NameProject,
@@ -133,6 +136,8 @@ pub enum Request {
     ChooseScript(Option<PathBuf>),
     /// Wants a drawing of a case, as `Event::File`. Starts in this folder.
     ChooseDrawing(Option<PathBuf>),
+    /// Wants the STEP file of a case, as `Event::File`. Starts in this folder.
+    ChooseCase(Option<PathBuf>),
     /// Wants the program of a processor, as `Event::File`. Starts in this folder.
     ChooseProgram(Option<PathBuf>),
     /// A file of a network analyzer.
@@ -159,6 +164,8 @@ pub enum Request {
     NameTable(String),
     /// Wants a file for the list of broken parts, as `Event::SaveFaults`. With a name to start with.
     NameFaults(String),
+    /// Wants a file for the list of what ages, as `Event::SaveAges`. With a name to start with.
+    NameAges(String),
     /// `App::scripts` is to be written down.
     KeepScripts,
     /// `App::kept` is another now.
@@ -258,6 +265,8 @@ commands! {
     Lengths "Match the lengths of tracks" "L",
     Fanout "Lead all pads of a chip out" "X",
     Rows "Rows of vias, as a wall or all over an area" "",
+    RoundOff "Make the corners of tracks round" "",
+    SquareOff "Make round corners of tracks sharp again" "",
     Outline "Draw the board's outline" "O",
     Flex "Flexible parts, bends and stiffeners" "",
     Zone "Fill an area with copper" "P",
@@ -303,10 +312,14 @@ commands! {
     FirstOn "First switch-on: where to measure on the real board, and what is broken" "Shift F10",
     Remarks "Remarks: say something about a place, answer, tick off" "Shift F9",
     Review "Review: the list to go through before the board is made" "",
+    Encase "Check it in its case: openings, parts in the way, and how warm it gets inside" "Shift F5",
     Broken "Break each part once: what dies, how hot it gets, and whether your test finds it" "Alt F12",
+    Ages "What ages, and when: relays, fans, batteries, lamps, memories, plugs" "Alt A",
     Analyzer "Measure antennas and lines, as a network analyzer does" "F12",
     Signals "Check fast signals and radio noise" "Shift F7",
     Returns "Show where the current of a signal flows" "Shift F12",
+    Pairs "Show where one line of a pair falls behind, and mend it there" "Alt F7",
+    Shocks "Sparks and kicks: what a hand or a coil does to the chips, and what protects them" "Alt F11",
     Usual "Choose the usual footprints for all parts" "Shift U",
     Tidy "Tidy up the page" "Shift T",
     Around "Draw what a chip needs, or join two" "Shift A",
@@ -328,6 +341,10 @@ commands! {
     Drawings "Drawings for the board house, assembly and the case" "",
     Product "Several boards in one product" "",
     Pins "Choose better pins for the processor" "",
+    SwapGates "Swap gates and pins that do the same" "",
+    Probes "Places for test probes" "",
+    Balance "Copper spread evenly" "",
+    Backdrill "Holes drilled back for fast signals" "",
     NextLoose "Go to the next open connection" "J",
     Loose "Hide or show open connections" "K",
     Panels "Hide or show panels" "H",
@@ -364,10 +381,11 @@ impl Command {
 
     pub(crate) fn is_for_board(self) -> bool {
         use Command::*;
-        matches!(self, Lock | Returns | Keep | Repeat | Front | Back | Copper | Default | OnFront | OnBack | Outline)
+        matches!(self, Lock | Returns | Pairs | Keep | Repeat | Front | Back | Copper | Default | OnFront | OnBack | Outline)
             || matches!(self, Zone | Line | Arc | Rectangle | Circle | Polygon | BoardText)
+            || matches!(self, RoundOff | SquareOff)
             || matches!(self, Track | Pair | Stroke | Lengths | Fanout | Rows | Route | NextLoose | Loose | Make | Fill | FillSome | Teardrops)
-            || matches!(self, Simulate | Live | FirstOn | Broken | Analyzer | Wanted | Rules | Flex | Signals)
+            || matches!(self, Simulate | Live | FirstOn | Broken | Encase | Ages | Shocks | Analyzer | Wanted | Rules | Flex | Signals)
     }
 
     pub(crate) fn is_for_schematic(self) -> bool {
@@ -400,10 +418,10 @@ impl Command {
                 self,
                 New | Open | Window | Copy | Search | Fit | Flip | Front | Back | Copper | Default
             ) || matches!(self, Units | Colors | Preferences | About | Newer | Earlier | Differs | Panels | Loose | Follow | Start)
-                || matches!(self, ZoomToSelection | Closer | Further | OnFront | OnBack | Returns)
+                || matches!(self, ZoomToSelection | Closer | Further | OnFront | OnBack | Returns | Pairs)
                 || matches!(self, What | AddParts | Bring | MakePart | Guide | Script | Aide | Check)
-                || matches!(self, Route | Compare | Arrange | Look | Signal | Print | ForCase | Turning | Many | Drawings | Product | Pins | Simulate)
-                || matches!(self, Live | FirstOn | Broken | Remarks | Review | Analyzer | Signals | Plots);
+                || matches!(self, Route | Compare | Arrange | Look | Signal | Print | ForCase | Turning | Many | Drawings | Product | Pins | SwapGates | Probes | Simulate)
+                || matches!(self, Balance | Backdrill | Live | FirstOn | Broken | Encase | Ages | Shocks | Remarks | Review | Analyzer | Signals | Plots);
         !looks
     }
 
@@ -420,10 +438,10 @@ impl Command {
     pub(crate) fn only_looks(self) -> bool {
         use Command::*;
         let views = matches!(self, Fit | Flip | Front | Back | Copper | Default | Space | Switch)
-            || matches!(self, ZoomToSelection | Closer | Further | OnFront | OnBack | Returns | Panels)
+            || matches!(self, ZoomToSelection | Closer | Further | OnFront | OnBack | Returns | Pairs | Panels)
             || matches!(self, OpenSheet | SheetAbove | NextSheet | PreviousSheet | SelectNet | SelectAll)
             || matches!(self, Loose | NextLoose | Check | Guide | Units | Pointer | Simulate)
-            || matches!(self, Live | FirstOn | Broken | Remarks | Review | Analyzer | Signals | Plots);
+            || matches!(self, Live | FirstOn | Broken | Encase | Ages | Shocks | Remarks | Review | Analyzer | Signals | Plots);
         views
             || matches!(self, New | Open | Window | Start | Search | Save | Copy | Reload | Aide)
             || matches!(
@@ -589,6 +607,10 @@ pub struct App {
     /// Where to go on a board once it is open.
     pub(crate) wanted_places: Option<(PathBuf, Vec<ecad_product::Place>)>,
     pub(crate) pins: Option<crate::pins::Pins>,
+    pub(crate) swaps: Option<crate::swap::Swaps>,
+    pub(crate) probes: Option<crate::probes::Probes>,
+    pub(crate) balance: Option<crate::balance::Balance>,
+    pub(crate) backdrill: Option<crate::backdrill::Backdrill>,
     pub(crate) printing: Option<Printing>,
     /// The board as a STEP file or a PDF, while it is written.
     pub(crate) case_file: Option<crate::case_file::Saving>,
@@ -633,9 +655,13 @@ pub struct App {
     pub switch_on: SwitchOn,
     pub remarks: crate::remarks::Panel,
     pub broken: Broken,
+    pub(crate) encased: Encased,
+    pub ages: crate::ages::Page,
     pub(crate) analyzer: Analyzer,
     pub(crate) signals: Signals,
     pub(crate) returns: Returns,
+    pub(crate) pairs: Pairs,
+    pub shocks: crate::shocks::Shocks,
     pub(crate) wanted: Wanted,
     pub(crate) ruled: Ruled,
     pub(crate) bends: Bends,
@@ -665,6 +691,8 @@ pub struct App {
     /// The tool in use, if things are drawn and not selected.
     pub(crate) drawing: Option<Drawing>,
     pub(crate) habits: Habits,
+    /// Corners of tracks that are becoming round or sharp.
+    pub(crate) turning: Option<Turning>,
     /// Tracks stay joined to what moves.
     pub take_tracks: bool,
     pub unit: Unit,
@@ -782,6 +810,10 @@ impl App {
             joined: None,
             wanted_places: None,
             pins: None,
+            swaps: None,
+            probes: None,
+            balance: None,
+            backdrill: None,
             printing: None,
             case_file: None,
             lining: None,
@@ -816,9 +848,13 @@ impl App {
             switch_on: SwitchOn::default(),
             remarks: Default::default(),
             broken: Broken::default(),
+            encased: Encased::default(),
+            ages: Default::default(),
             analyzer: Analyzer::default(),
             signals: Signals::default(),
             returns: Returns::default(),
+            pairs: Pairs::default(),
+            shocks: Default::default(),
             wanted: Wanted::default(),
             ruled: Ruled::default(),
             bends: Bends::default(),
@@ -843,6 +879,7 @@ impl App {
             advice: Advice::default(),
             drawing: None,
             habits: Habits::default(),
+            turning: None,
             take_tracks: true,
             unit: Unit::default(),
             panels: true,
@@ -903,6 +940,7 @@ impl App {
             renewal.looks_alone(prefs.renew);
         }
         self.unit = prefs.unit;
+        self.habits.ways.curves = prefs.curves;
         self.ui.scale = self.system_scale * prefs.size as f32 / 100.0;
         // Whoever wants the collection again has it at once.
         self.has_followed &= self.prefs.new_parts;
@@ -1044,9 +1082,13 @@ impl App {
         self.forget_switch_on();
         self.forget_remarks();
         self.forget_broken();
+        self.forget_encased();
+        self.forget_ages();
         self.forget_analyzer();
         self.forget_signals();
         self.forget_returns();
+        self.forget_pairs();
+        self.forget_shocks();
         self.forget_wanted();
         self.forget_ruled();
         self.forget_differs();
@@ -1356,6 +1398,8 @@ impl App {
             Command::Outline | Command::Zone | Command::Line | Command::Arc => {}
             Command::Track | Command::Pair | Command::Lengths | Command::Fanout => {}
             Command::Rows => {}
+            Command::RoundOff => self.turn_corners(true),
+            Command::SquareOff => self.turn_corners(false),
             Command::Stroke => {}
             Command::Rectangle | Command::Circle | Command::Polygon | Command::BoardText => {}
             Command::Measure | Command::Note | Command::KeepOut => {}
@@ -1414,6 +1458,10 @@ impl App {
             Command::Drawings => self.open_sheets(),
             Command::Product => self.open_product(),
             Command::Pins => self.open_pins(),
+            Command::SwapGates => self.open_swaps(),
+            Command::Probes => self.open_probes(),
+            Command::Balance => self.open_balance(),
+            Command::Backdrill => self.open_backdrill(),
             Command::Print => self.print(),
             Command::ForCase => self.save_whole(crate::case_file::As::Step),
             Command::Turning => self.save_whole(crate::case_file::As::Pdf),
@@ -1440,11 +1488,15 @@ impl App {
             Command::Remarks => self.remarks_or_not(Tab::Remarks),
             Command::Review => self.remarks_or_not(Tab::Review),
             Command::Broken => self.broken_or_not(),
+            Command::Encase => self.encase_or_not(),
+            Command::Ages => self.ages_or_not(),
             Command::Live => self.plug_in_or_not(),
             Command::Plots => self.plots_or_not(),
             Command::Analyzer => self.analyzer_or_not(),
             Command::Signals => self.signals_or_not(),
             Command::Returns => self.returns_or_not(),
+            Command::Pairs => self.pairs_or_not(),
+            Command::Shocks => self.shocks_or_not(),
             Command::Wanted => self.wanted_or_not(),
             Command::Rules => self.ruled_or_not(),
             Command::Flex => self.bends_or_not(),
@@ -1508,7 +1560,7 @@ impl App {
     /// Jobs that belong to the board can be asked for in the schematic, too.
     fn run_on_board(&mut self, command: Command) {
         use Command::*;
-        let is_job = matches!(command, Make | Route | Fill | Simulate | Live | FirstOn | Broken | Analyzer | Signals);
+        let is_job = matches!(command, Make | Route | Fill | Simulate | Live | FirstOn | Broken | Encase | Ages | Shocks | Analyzer | Signals);
         if !is_job {
             return self.tell_where_it_works(command);
         }
@@ -1553,7 +1605,7 @@ impl App {
             self.tell(format!("There are no parts yet. {} places one", self.keys_for(Part)), false);
             return true;
         }
-        if !matches!(command, Route | Arrange | Fill | Make | Space | Simulate | Live | FirstOn | Broken | Analyzer | Signals) || self.in_space() {
+        if !matches!(command, Route | Arrange | Fill | Make | Space | Simulate | Live | FirstOn | Broken | Encase | Ages | Shocks | Analyzer | Signals) || self.in_space() {
             return false;
         }
         let Some(board) = self.halves().find(|d| !d.is_schematic()) else { return false };
@@ -1676,6 +1728,7 @@ impl App {
         self.hear_fanout();
         self.hear_rows();
         self.hear_stroke();
+        self.hear_corners();
         self.look_for_advice();
         self.hear_why();
         self.look_at_copper();
@@ -1690,14 +1743,18 @@ impl App {
         self.look_at_checks();
         self.look_at_repairs();
         self.look_at_differs();
+        self.look_at_case();
         self.look_at_power();
         self.look_at_plots();
         self.look_at_switch_on();
         self.look_at_remarks();
         self.look_at_broken();
+        self.look_at_ages();
         self.look_at_analyzer();
         self.look_at_signals();
         self.look_at_returns();
+        self.look_at_pairs();
+        self.look_at_shocks();
         self.look_at_live();
         self.look_at_new_parts();
         self.look_at_carried();
@@ -1801,11 +1858,12 @@ impl App {
             Event::SaveOrder(file) => self.save_order(file),
             Event::SaveTable(file) => self.save_table(file),
             Event::SaveFaults(file) => self.save_faults(file),
+            Event::SaveAges(file) => self.save_ages(file),
             Event::Cards(cards) => self.cards = Some(cards),
             Event::FileOver(over) => self.file_over = over,
             Event::File(path) => {
                 self.file_over = false;
-                if self.take_table(&path) || self.take_other(&path) || self.take_shop_list(&path) {
+                if self.take_panel_board(&path) || self.take_table(&path) || self.take_other(&path) || self.take_shop_list(&path) {
                     return;
                 }
                 if self.take_board(&path) {
@@ -1820,6 +1878,9 @@ impl App {
                 }
                 if crate::analyzer::is_measured(&path) {
                     return self.open_measured(&path);
+                }
+                if self.shows_encased() && crate::encased::is_case(&path) {
+                    return self.take_case(&path);
                 }
                 if crate::plans::is_drawing(&path) {
                     return self.open_drawing(&path);
@@ -1871,6 +1932,10 @@ impl App {
             || self.many.is_some()
             || self.joined.is_some()
             || self.pins.is_some()
+            || self.swaps.is_some()
+            || self.probes.is_some()
+            || self.balance.is_some()
+            || self.backdrill.is_some()
             || self.printing.is_some()
             || self.arrival.is_some()
             || self.bringing.is_some()
@@ -1910,6 +1975,7 @@ impl App {
             || self.asks_for_words()
             || self.scripts.has_focus()
             || self.power.is_typing()
+            || self.ages.is_typing()
             || self.plots.is_typing()
             || self.switch_on.is_typing()
             || self.remarks.is_typing()
@@ -1980,6 +2046,10 @@ impl App {
             || self.many.is_some()
             || self.joined.is_some()
             || self.pins.is_some()
+            || self.swaps.is_some()
+            || self.probes.is_some()
+            || self.balance.is_some()
+            || self.backdrill.is_some()
             || self.printing.is_some();
         let is_window = self.prefs_open
             || self.about_open
@@ -2029,6 +2099,10 @@ impl App {
             || self.many.is_some()
             || self.joined.is_some()
             || self.pins.is_some()
+            || self.swaps.is_some()
+            || self.probes.is_some()
+            || self.balance.is_some()
+            || self.backdrill.is_some()
             || self.printing.is_some();
         let clipboard = matches!(key, Key::Letter('c' | 'v' | 'x'));
         if (self.packs.is_some() || self.buying.is_some() || self.desk.is_some() || self.pad_desk.is_some() || self.sheets.is_some()) && self.takes_text() && mods.command && clipboard {
@@ -2057,7 +2131,7 @@ impl App {
             self.ui.input.keys.push(key);
             return;
         }
-        let types = self.power.is_typing() || self.switch_on.is_typing() || self.live.is_typing() || self.remarks.is_typing();
+        let types = self.power.is_typing() || self.ages.is_typing() || self.switch_on.is_typing() || self.live.is_typing() || self.remarks.is_typing();
         let types = types
             || self.types_length()
             || self.types_size()
@@ -2150,6 +2224,7 @@ impl App {
             (true, Key::Letter('n')) => Command::New,
             (true, Key::Letter('o')) => Command::Open,
             (true, Key::Letter('k' | 'f')) => Command::Search,
+            (false, Key::F5) if mods.shift => Command::Encase,
             (true, Key::Letter('r')) | (false, Key::F5) => Command::Reload,
             (true, Key::Letter('s')) => Command::Save,
             (true, Key::Letter('z')) if mods.shift => Command::Redo,
@@ -2179,6 +2254,7 @@ impl App {
             (_, Key::Letter('t')) if self.on_schematic() => Command::Text,
             (_, Key::Letter('t')) if self.has_selection() => Command::Follow,
             (_, Key::Letter('t')) => Command::BoardText,
+            (_, Key::Letter('a')) if mods.alt => Command::Ages,
             (_, Key::Letter('a')) if mods.shift && self.on_schematic() => Command::Around,
             (_, Key::Letter('a')) => Command::Part,
             (_, Key::Letter('d')) if mods.shift => Command::Arc,
@@ -2224,6 +2300,7 @@ impl App {
             (_, Key::F1) => Command::Guide,
             (_, Key::Letter('?')) => Command::What,
             (_, Key::F(7)) if mods.shift => Command::Signals,
+            (_, Key::F(7)) if mods.alt => Command::Pairs,
             (_, Key::F(7)) => Command::Check,
             (_, Key::F8) if mods.shift => Command::Whole,
             (_, Key::F8) if mods.alt => Command::Compare,
@@ -2233,6 +2310,7 @@ impl App {
             (_, Key::F(10)) if mods.shift => Command::FirstOn,
             (_, Key::F(10)) => Command::Simulate,
             (_, Key::F(11)) if mods.shift => Command::Plots,
+            (_, Key::F(11)) if mods.alt => Command::Shocks,
             (_, Key::F(11)) => Command::Live,
             (_, Key::F(12)) if mods.shift => Command::Returns,
             (_, Key::F(12)) if mods.alt => Command::Broken,
@@ -2273,8 +2351,8 @@ impl App {
             _ => return,
         };
         // What a finished board does is asked for from its pages, too.
-        use Command::{Analyzer, Broken, FirstOn, Live, Returns, Signals, Simulate};
-        if self.on_schematic() && matches!(command, Simulate | Live | FirstOn | Broken | Analyzer | Signals | Returns) {
+        use Command::{Ages, Analyzer, Broken, Encase, FirstOn, Live, Pairs, Returns, Shocks, Signals, Simulate};
+        if self.on_schematic() && matches!(command, Simulate | Live | FirstOn | Broken | Encase | Ages | Shocks | Analyzer | Signals | Returns | Pairs) {
             if self.lacks_something(command) {
                 return;
             }
@@ -2318,6 +2396,7 @@ impl App {
         self.ui.letters.begin();
         self.ui.begin(window, dt);
         if self.in_space() {
+            self.draw_case_marks(window);
             self.interface(window);
             // The interface may have gone back to the flat board.
             if self.in_space() {
@@ -2334,8 +2413,10 @@ impl App {
         self.mark_warmest();
         self.mark_volts();
         self.mark_tips();
+        self.mark_shock();
         self.draw_live(window);
         self.draw_returns(window);
+        self.draw_pairs(window);
         self.clash_marks();
         self.plan_lines();
         self.cross_out();

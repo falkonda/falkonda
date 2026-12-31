@@ -22,6 +22,7 @@ ecad-cli.workspace = true
 ecad-vna.workspace = true
 ecad-noise.workspace = true
 ecad-returns.workspace = true
+ecad-pairs.workspace = true
 ecad-wave.workspace = true
 ecad-bench.workspace = true
 ecad-blocks.workspace = true
@@ -34,6 +35,7 @@ ecad-datasheet.workspace = true
 ecad-compute.workspace = true
 ecad-connect.workspace = true
 ecad-edit.workspace = true
+ecad-enclosure.workspace = true
 ecad-drc.workspace = true
 ecad-erc.workspace = true
 ecad-even.workspace = true
@@ -63,6 +65,10 @@ ecad-package.workspace = true
 ecad-panel.workspace = true
 ecad-product.workspace = true
 ecad-pins.workspace = true
+ecad-probes.workspace = true
+ecad-backdrill.workspace = true
+ecad-balance.workspace = true
+ecad-swap.workspace = true
 ecad-paper.workspace = true
 ecad-parts.workspace = true
 ecad-collection.workspace = true
@@ -117,6 +123,7 @@ windows-sys = { version = "0.61", features = ["Win32_UI_WindowsAndMessaging"] }
 winresource = "0.1"
 
 [dev-dependencies]
+earcut = "0.4"
 ecad-altium.workspace = true
 png = "0.18"
 

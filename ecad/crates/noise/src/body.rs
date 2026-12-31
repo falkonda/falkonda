@@ -219,30 +219,71 @@ struct Factors {
     order: Vec<usize>,
 }
 
+/// `to` less the rows of `from`, each `factors` times. The order of the steps is that of one row after another.
+fn less(to: &mut [Complex], factors: &[Complex], from: &[&[Complex]]) {
+    let mut each = factors.chunks_exact(4).zip(from.chunks_exact(4));
+    for (f, rows) in each.by_ref() {
+        let own: [&[Complex]; 4] = std::array::from_fn(|i| &rows[i][..to.len()]);
+        for (i, v) in to.iter_mut().enumerate() {
+            for (f, row) in f.iter().zip(own) {
+                let a = row[i];
+                v.re -= f.re * a.re - f.im * a.im;
+                v.im -= f.re * a.im + f.im * a.re;
+            }
+        }
+    }
+    let done = factors.len() / 4 * 4;
+    for (f, row) in factors[done..].iter().zip(&from[done..]) {
+        for (v, a) in to.iter_mut().zip(*row) {
+            v.re -= f.re * a.re - f.im * a.im;
+            v.im -= f.re * a.im + f.im * a.re;
+        }
+    }
+}
+
+/// So many columns are worked out at once, and so many values of a row: they fit in the fast memory of a processor.
+const AT_ONCE: usize = 32;
+const STRIP: usize = 192;
+
 impl Factors {
     fn new(size: usize, mut values: Vec<Complex>) -> Factors {
         let n = size;
         let mut order: Vec<usize> = (0..n).collect();
-        for k in 0..n {
-            let size = |r: usize| {
-                let v = values[r * n + k];
-                v.re * v.re + v.im * v.im
-            };
-            let best = (k..n).max_by(|&a, &b| size(a).total_cmp(&size(b))).unwrap_or(k);
-            if best != k {
-                order.swap(k, best);
-                let (a, b) = values.split_at_mut(best * n);
-                a[k * n..(k + 1) * n].swap_with_slice(&mut b[..n]);
+        for first in (0..n).step_by(AT_ONCE) {
+            let end = (first + AT_ONCE).min(n);
+            for k in first..end {
+                let size = |r: usize| {
+                    let v = values[r * n + k];
+                    v.re * v.re + v.im * v.im
+                };
+                let best = (k..n).max_by(|&a, &b| size(a).total_cmp(&size(b))).unwrap_or(k);
+                if best != k {
+                    order.swap(k, best);
+                    let (a, b) = values.split_at_mut(best * n);
+                    a[k * n..(k + 1) * n].swap_with_slice(&mut b[..n]);
+                }
+                let (done, rest) = values.split_at_mut((k + 1) * n);
+                let row = &done[k * n + k..k * n + end];
+                let by = Complex::from(1.0) / row[0];
+                for r in rest.chunks_exact_mut(n) {
+                    r[k] = r[k] * by;
+                    let factor = r[k];
+                    less(&mut r[k + 1..end], &[factor], &[&row[1..]]);
+                }
             }
-            let (done, rest) = values.split_at_mut((k + 1) * n);
-            let row = &done[k * n + k..];
-            let by = Complex::from(1.0) / row[0];
-            for r in rest.chunks_exact_mut(n) {
-                let factor = r[k] * by;
-                r[k] = factor;
-                for (v, a) in r[k + 1..].iter_mut().zip(&row[1..]) {
-                    v.re -= factor.re * a.re - factor.im * a.im;
-                    v.im -= factor.re * a.im + factor.im * a.re;
+            for i in first + 1..end {
+                let (done, rest) = values.split_at_mut(i * n);
+                let (factors, own) = rest[..n].split_at_mut(end);
+                let rows: Vec<&[Complex]> = (first..i).map(|j| &done[j * n + end..(j + 1) * n]).collect();
+                less(own, &factors[first..i], &rows);
+            }
+            let (done, rest) = values.split_at_mut(end * n);
+            for from in (end..n).step_by(STRIP) {
+                let to = (from + STRIP).min(n);
+                let rows: Vec<&[Complex]> = (first..end).map(|j| &done[j * n + from..j * n + to]).collect();
+                for r in rest.chunks_exact_mut(n) {
+                    let (factors, own) = r.split_at_mut(end);
+                    less(&mut own[from - end..to - end], &factors[first..end], &rows);
                 }
             }
         }
@@ -254,24 +295,19 @@ impl Factors {
         let n = self.size;
         let mut out: Vec<Complex> = Vec::with_capacity(right.len());
         self.order.iter().for_each(|&r| out.extend_from_slice(&right[r * columns..(r + 1) * columns]));
-        let less = |to: &mut [Complex], factor: Complex, from: &[Complex]| {
-            for (v, a) in to.iter_mut().zip(from) {
-                v.re -= factor.re * a.re - factor.im * a.im;
-                v.im -= factor.re * a.im + factor.im * a.re;
-            }
-        };
+        if columns == 0 {
+            return out;
+        }
         for i in 1..n {
             let (done, rest) = out.split_at_mut(i * columns);
-            for j in 0..i {
-                less(&mut rest[..columns], self.values[i * n + j], &done[j * columns..(j + 1) * columns]);
-            }
+            let rows: Vec<&[Complex]> = done.chunks_exact(columns).collect();
+            less(&mut rest[..columns], &self.values[i * n..i * n + i], &rows);
         }
         for i in (0..n).rev() {
             let (rest, done) = out.split_at_mut((i + 1) * columns);
             let own = &mut rest[i * columns..];
-            for j in i + 1..n {
-                less(own, self.values[i * n + j], &done[(j - i - 1) * columns..(j - i) * columns]);
-            }
+            let rows: Vec<&[Complex]> = done.chunks_exact(columns).collect();
+            less(own, &self.values[i * n + i + 1..(i + 1) * n], &rows);
             let by = Complex::from(1.0) / self.values[i * n + i];
             own.iter_mut().for_each(|v| *v = *v * by);
         }

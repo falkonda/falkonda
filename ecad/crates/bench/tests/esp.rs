@@ -11,11 +11,14 @@ use table::{Table, close, period, resistor};
 
 const C3: &[u8] = include_bytes!("../../mcu/tests/c3.elf");
 const C6: &[u8] = include_bytes!("../../mcu/tests/c6.elf");
+const H2: &[u8] = include_bytes!("../../mcu/tests/h2.elf");
+const FIRST: &[u8] = include_bytes!("../../mcu/tests/esp32.elf");
+const S3: &[u8] = include_bytes!("../../mcu/tests/s3.elf");
 
 /// A board with these pins on another one, half a supply at one of them and its wave at another.
 fn table(value: &str, program: &[u8], pins: &[(&str, &str)]) -> Table {
     let own = |name: &str| pins.iter().find(|p| p.0 == name).map_or("", |p| p.1);
-    let names = ["5V", "GND", "3V3", "D0", "D1", "D2", "D3", "D4", "D5", "D6", "D7", "D8", "D9", "D10", "10", "15"];
+    let names = ["5V", "GND", "3V3", "D0", "D1", "D2", "D3", "D4", "D5", "D6", "D7", "D8", "D9", "D10", "10", "15", "2", "13", "34", "25"];
     let numbers: Vec<String> = (1..=names.len()).map(|n| n.to_string()).collect();
     let pads: Vec<_> =
         numbers.iter().zip(names).map(|(number, name)| (&**number, own(name), name, "passive")).collect();
@@ -24,6 +27,7 @@ fn table(value: &str, program: &[u8], pins: &[(&str, &str)]) -> Table {
         resistor("R1", "10k", "/HALF", "+3.3V"),
         resistor("R2", "10k", "/HALF", "GND"),
         resistor("R3", "100k", "/WAVE", "GND"),
+        resistor("R4", "100k", "/ANY", "GND"),
     ]);
     let part = t.live.processors()[0].part;
     t.live.load(part, &read_firmware(program).unwrap()).unwrap();
@@ -45,10 +49,18 @@ fn ask(t: &mut Table, letter: &[u8]) -> String {
 }
 
 fn waves_and_reads(t: &mut Table) {
+    waves_and_says(t, false);
+}
+
+fn waves_and_says(t: &mut Table, is_first: bool) {
     close(t.volts("+3.3V"), 3.3, 0.01);
     let [up, _] = t.edges("/WAVE", 1.6, 0.01);
     close(period(&up), 1e-3, 1e-4);
-    let got: f64 = ask(t, b"a").parse().unwrap();
+    let mut got: f64 = ask(t, b"a").parse().unwrap();
+    if is_first {
+        // The program for the first one says the number itself, so this is the line of Espressif for its converter.
+        got = got * 1100.0 * 196602.0 / 4095.0 / 65536.0 + 142.0;
+    }
     assert!((got - 1e3 * t.volts("/HALF")).abs() < 15.0, "{got}");
 }
 
@@ -65,7 +77,8 @@ fn a_small_board_blinks_and_reads() {
     assert!((0.8e-3..1.1e-3).contains(&own.amps), "{}", own.amps);
 }
 
-/// With names that are only numbers, and a lamp for all colours at GPIO10, which comes out as well.
+/// With names that are only numbers, and a lamp for all colours at GPIO10, which comes out as well. On this board it
+/// is told red first, and the program says green first, as most lamps need it: so what it calls red is green.
 #[test]
 fn a_colour_lamp_on_a_board_shines() {
     let pins = [("GND", "GND"), ("3V3", "+3.3V"), ("D2", "/HALF"), ("D8", "/WAVE")];
@@ -75,7 +88,7 @@ fn a_colour_lamp_on_a_board_shines() {
     assert_eq!(ask(&mut t, b"p"), "red");
     t.run(0.01);
     let (amps, colour) = light(&t);
-    assert!(amps > 1e-3 && colour == [255, 0, 0], "{amps} {colour:?}");
+    assert!(amps > 1e-3 && colour == [0, 255, 0], "{amps} {colour:?}");
 }
 
 /// By the names of the board: D0 of a XIAO ESP32-C3 is GPIO2.
@@ -83,4 +96,43 @@ fn a_colour_lamp_on_a_board_shines() {
 fn names_of_the_board_lead_to_its_pins() {
     let pins = [("GND", "GND"), ("3V3", "+3.3V"), ("D0", "/HALF"), ("D8", "/WAVE")];
     waves_and_reads(&mut table("XIAO_ESP32C3", C3, &pins));
+}
+
+/// A board with an ESP32-H2: its pins are plain numbers, and its colour lamp is at GPIO8.
+#[test]
+fn a_board_with_an_h2_blinks_and_reads() {
+    let pins = [("GND", "GND"), ("3V3", "+3.3V"), ("2", "/HALF"), ("13", "/WAVE")];
+    let mut t = table("ESP32-H2-DevKitM-1", H2, &pins);
+    waves_and_reads(&mut t);
+    assert_eq!(ask(&mut t, b"p"), "red");
+    t.run(0.01);
+    assert_eq!(t.live.lights()[0].colour, [255, 0, 0]);
+}
+
+/// Boards with an ESP32-S3: D1 of a XIAO is GPIO2, and one with plain numbers and a colour lamp at GPIO48.
+#[test]
+fn boards_with_an_s3_blink_and_read() {
+    let mut t = table("XIAO_ESP32S3", S3, &[("GND", "GND"), ("3V3", "+3.3V"), ("D1", "/HALF")]);
+    let got: f64 = ask(&mut t, b"a").parse().unwrap();
+    assert!((got - 1e3 * t.volts("/HALF")).abs() < 15.0, "{got}");
+    let pins = [("GND", "GND"), ("3V3", "+3.3V"), ("2", "/HALF"), ("15", "/WAVE")];
+    let mut t = table("ESP32-S3-DevKitC-1", S3, &pins);
+    waves_and_reads(&mut t);
+    assert_eq!(ask(&mut t, b"p"), "red");
+    t.run(0.01);
+    assert_eq!(t.live.lights()[0].colour, [255, 0, 0]);
+}
+
+/// Boards with a first ESP32: one says `D2` for GPIO2, where its blue lamp is, and the kit of Espressif for GPIO9. The
+/// pin at GPIO25 gives any voltage.
+#[test]
+fn boards_with_a_first_esp32_blink_read_and_give_a_voltage() {
+    let pins = [("GND", "GND"), ("3V3", "+3.3V"), ("34", "/HALF"), ("15", "/WAVE"), ("25", "/ANY")];
+    for name in ["ESP32-DevKit-V1", "ESP32-DevKitC-32E"] {
+        let mut t = table(name, FIRST, &pins);
+        waves_and_says(&mut t, true);
+        assert!(t.volts("/ANY") < 0.05);
+        assert_eq!(ask(&mut t, b"v"), "given");
+        close(t.volts("/ANY"), 3.3 * 100.0 / 255.0, 0.01);
+    }
 }

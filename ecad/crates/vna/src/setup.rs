@@ -5,7 +5,7 @@ use ecad_advice::Advisor;
 use ecad_advice::wiring;
 use ecad_antenna::{Antenna, Seen};
 use ecad_board::{Board, NetId};
-use ecad_channel::{Channel, SURFACE, Without, is_small};
+use ecad_channel::{Channel, Without, is_small};
 use ecad_geom::Pt;
 use ecad_roles::{Kind, NetKind, PadRef};
 use ecad_sim::Complex;
@@ -151,7 +151,7 @@ pub fn way(
     if net == NetId::NONE {
         return Err(Fault::Loose(from));
     }
-    let channel = Channel::of(advisor, board, net, SURFACE);
+    let channel = Channel::of(advisor, board, net, advisor.lines.surface());
     if to.is_some_and(|t| !channel.nets.contains(&net_of(board, t))) {
         return Err(Fault::Apart);
     }
@@ -233,7 +233,7 @@ pub fn radio(
         }
     }
     let without = Without { parts: places.iter().map(|p| p.0).collect(), tracks: load.tracks.clone(), ..Without::default() };
-    let channel = Channel::with(advisor, board, &nets, SURFACE, &without);
+    let channel = Channel::with(advisor, board, &nets, advisor.lines.surface(), &without);
     let chips = board.footprints.iter().enumerate().flat_map(|(i, f)| {
         let is_chip = advisor.roles.parts[i].kind.is_chip() || advisor.roles.parts[i].kind == Kind::Connector;
         let is_other = is_chip && Some(i as u32) != load.part;

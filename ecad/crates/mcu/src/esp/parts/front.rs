@@ -4,7 +4,7 @@
 //! What a program has written stands in a second set of registers besides, as it wrote it, so that bits without
 //! a meaning here come back too.
 
-use super::super::model::Model;
+use super::super::model::{Model, Processors};
 use super::{FROM, Parts, TO};
 use crate::esp::space::Space;
 use std::collections::BTreeMap;
@@ -30,12 +30,15 @@ pub struct Row {
 pub struct Wiring {
     /// Signals of the fast bus that have pins of their own: the pin, and the signal.
     pub fast: &'static [(usize, u8)],
+    /// The number of the function that leads them there.
+    pub fast_by: u32,
     /// Pins whose own weak resistor to the supply is on from the start.
     pub held: &'static [u32],
     /// The pins of the first serial port, out and in.
     pub serial: (usize, usize),
     /// Pins that are plain ones with their first function already.
-    pub plain: u32,
+    pub plain: u64,
+    pub count: usize,
 }
 
 /// The ESP32-C6: held are 9 and the serial port.
@@ -54,9 +57,11 @@ pub const C6: Wiring = Wiring {
         (21, 105),
         (22, 106),
     ],
+    fast_by: 2,
     held: &[9, 16, 17],
     serial: (16, 17),
     plain: 0xFF0F,
+    count: 31,
 };
 
 #[derive(Debug)]
@@ -66,8 +71,29 @@ pub struct Front {
     /// Where each piece leads, or 0.
     pub pieces: [u32; PIECES],
     rows: Vec<Row>,
-    /// The signals of the pins: what the ESP32-C6 calls each one, and the other way round.
-    pub signals: [u8; 128],
+    /// The signals of the pins that lead into the chip and out of it: what the ESP32-C6 calls each one.
+    pub signals: [u8; 256],
+    pub outs: [u8; 256],
+}
+
+/// The number here for each signal of a chip.
+fn numbers(model: Model, signals: &[(u8, u8)]) -> [u8; 256] {
+    // Those that nobody needs take what is left, so that no two meet.
+    let mut names = [None; 256];
+    for (own, usual) in signals {
+        names[usize::from(*own)] = Some(*usual);
+    }
+    // Number 128 says that the program drives a pin itself.
+    if model.processors() == Processors::Risc {
+        names[128] = Some(128);
+    }
+    for own in 0..=255u8 {
+        if names[usize::from(own)].is_none() {
+            let free = |s: &u8| *s != 128 && !names.contains(&Some(*s));
+            names[usize::from(own)] = Some(own).filter(free).or_else(|| (0..=255u8).rev().find(free));
+        }
+    }
+    names.map(|n| n.unwrap_or(128))
 }
 
 impl Front {
@@ -77,27 +103,15 @@ impl Front {
         pieces: &[(u32, u32)],
         mut rows: Vec<Row>,
         signals: &[(u8, u8)],
+        outs: &[(u8, u8)],
     ) -> Front {
         rows.sort_by_key(|r| r.at);
         let mut all = [0; PIECES];
         for (at, to) in pieces {
             all[((at - FROM) / PIECE) as usize] = *to;
         }
-        // Those that nobody needs take what is left, so that no two meet.
-        let mut names = [0xFF; 128];
-        for (own, usual) in signals {
-            names[usize::from(*own)] = *usual;
-        }
-        let is_taken = |names: &[u8; 128], s: u8| names.contains(&s);
-        for own in 0..128u8 {
-            if names[usize::from(own)] == 0xFF {
-                let free = |s: &u8| !is_taken(&names, *s);
-                let same = Some(own).filter(free);
-                let any = same.or_else(|| (0..128u8).rev().find(free));
-                names[usize::from(own)] = any.unwrap_or(own);
-            }
-        }
-        Front { model, wiring, pieces: all, rows, signals: names }
+        let (signals, outs) = (numbers(model, signals), numbers(model, outs));
+        Front { model, wiring, pieces: all, rows, signals, outs }
     }
 
     fn piece(&self, at: u32) -> u32 {
@@ -113,7 +127,12 @@ impl Front {
 
     /// What all registers hold after a reset: those that the parts look at, and the own ones behind them.
     pub fn resets(&self, usual: &[(u32, u32)], own: &[(u32, u32)]) -> Vec<(u32, u32)> {
-        let is_replaced = |at: u32| self.pieces.contains(&(at & !(PIECE - 1)));
+        // Files say nothing about a few that are the same in both.
+        let is_unknown = |to: u32| self.piece(to) == to && !own.iter().any(|r| r.0 & !(PIECE - 1) == to);
+        let is_replaced = |at: u32| {
+            let to = at & !(PIECE - 1);
+            self.pieces.contains(&to) && !is_unknown(to)
+        };
         let mut all: BTreeMap<u32, u32> =
             usual.iter().copied().filter(|r| !is_replaced(r.0)).collect();
         for (at, value) in own {
@@ -179,6 +198,9 @@ impl Parts {
     ) -> Option<u32> {
         let special = match front.model {
             Model::C3 => self.read_c3(at, now, space),
+            Model::S3 => self.read_s3(at, now, space),
+            Model::First => self.read_first(at, now),
+            Model::H2 => self.read_h2(at),
             Model::C6 => None,
         };
         if special.is_some() {
@@ -208,6 +230,9 @@ impl Parts {
     ) -> Option<()> {
         let is_done = match front.model {
             Model::C3 => self.write_c3(at, value, now, space),
+            Model::S3 => self.write_s3(at, value, now, space),
+            Model::First => self.write_first(at, value, now, space),
+            Model::H2 => self.write_h2(at, value, now),
             Model::C6 => false,
         };
         if is_done {
@@ -245,6 +270,6 @@ mod tests {
     fn no_two_signals_meet() {
         let mut all = Front::c3().signals;
         all.sort_unstable();
-        assert!(all.iter().enumerate().all(|(k, s)| k == usize::from(*s)), "{all:?}");
+        assert!(all.windows(2).all(|w| w[0] != w[1]), "{all:?}");
     }
 }

@@ -238,6 +238,8 @@ pub struct SymbolInstance {
     pub unit: u32,
     /// Only in files before KiCad 7, and empty if not given.
     pub value: String,
+    /// The same.
+    pub footprint: String,
     pub variants: Vec<Difference>,
 }
 

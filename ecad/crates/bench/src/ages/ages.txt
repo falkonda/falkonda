@@ -1,0 +1,73 @@
+# What data sheets promise of parts that wear out, by a part of their names. `#` is any digit. The longest
+# name that fits counts.
+#
+# NAMES | KIND | FIGURES, or `-` if none could be read | WHERE THEY STAND
+#
+# `usual` behind the kind: what one part of this kind has, taken for all that say no more.
+#
+# Not in it, as their makers don't let programs read their data sheets: memories and processors of ST,
+# Microchip, Winbond, TI and Nordic. Those are named, so that nobody takes them for lasting for ever.
+#
+# Relays. The figures are for 250 V AC without coil or lamp.
+SRD | contacts | 10000 at 10 A, 10000000 mechanical | Songle SRD, where 10,000 and 100,000 stand without their currents, so the fewer
+HF115F | contacts | 100000 at 10 A, 10000000 mechanical | Hongfa HF115F-H, 85 °C
+HF46F | contacts | 50000 at 5 A, 5000000 mechanical | Hongfa HF46F, the kind with fewer
+40.31 40.51 | contacts | 200000 at 10 A, 160000 at 12 A, 10000000 mechanical | Finder 40 series, F 40.1
+40.52 | contacts | 100000 at 8 A, 20000000 mechanical | Finder 40 series
+40.61 | contacts | 100000 at 16 A, 10000000 mechanical | Finder 40 series
+JW1ASN JW1SN JW2ASN JW2SN JW1AHN JW1HN JW2AHN JW2HN | contacts | 100000 at 5 A, 5000000 mechanical | Panasonic JW, ASCTB190E
+JW1AFSN JW1AFHN | contacts | 30000 at 10 A, 100000 at 5 A, 5000000 mechanical | Panasonic JW, ASCTB190E
+JW1FSN JW1FHN | contacts | 20000 at 10 A, 100000 at 6 A, 5000000 mechanical | Panasonic JW, ASCTB190E
+#
+# Fans.
+4414H | fan | 57500 h at 40 °C, 27500 h at 70 °C | ebm-papst 4414 H
+9GA0312P3K001 | fan | 70000 h at 40 °C, 40000 h at 60 °C | Sanyo Denki 9GA0312P3K001
+04010SA | fan | 50000 h at 40 °C | NMB 04010SA
+08025SA | fan | 40000 h at 60 °C | NMB 08025SA
+S12038-4K | fan | 70000 h at 40 °C | ARCTIC S12038-4K
+#
+# Lamps with a filament.
+OL-330BP | filament | 1500 h at 14 V | Oshino Lamps
+OL-382BP | filament | 15000 h at 14 V | Oshino Lamps
+#
+# Cells that aren't charged. What is behind the number is usual for all makers.
+CR1216 | cell | 25 mAh | Panasonic CR1216
+CR1220 | cell | 35 mAh | Panasonic CR1220
+CR1616 | cell | 55 mAh | Panasonic CR1616
+CR1632 | cell | 140 mAh | Panasonic CR1632
+CR2016 | cell | 90 mAh | Panasonic CR2016
+CR2025 | cell | 165 mAh | Panasonic CR2025
+CR2032 | cell | 225 mAh | Panasonic CR2032
+CR2450 | cell | 620 mAh | Panasonic CR2450
+CR2477 | cell | 1000 mAh | Panasonic CR2477
+CR123A | cell | 1550 mAh | Panasonic CR123A
+BR2032 | cell | 200 mAh | Panasonic BR2032
+#
+# Memories: how often the same place can be written, and how long it remembers.
+CAT24C | memory | 1000000 times, 100 years | onsemi CAT24C256
+GD25Q GD25LQ GD25B | memory | 100000 times, 20 years | GigaDevice SPI NOR flash
+ESP32-C6 | memory | 100000 times, 20 years | Espressif ESP32-C6
+24LC 24AA 24FC 24CS 24CM 24CW AT24C AT24M M24C M245 M242 M241 BR24 24C## | memory | - |
+W25Q W25X MX25L MX25R AT25SF IS25L S25FL EN25 ZD25 XT25 BY25Q P25Q MT25QL MT25QU N25Q SST26 | memory | - |
+25LC 25AA AT25 M95 93LC 93C | memory | - |
+STM32 ATMEGA ATTINY ATSAM SAMD PIC16 PIC18 PIC32 NRF51 NRF52 NRF53 NRF54 GD32 CH32 MSP430 ESP32 ESP8266 | memory | - |
+#
+# Plugs.
+USB4105 | plug | 20000 times | GCT USB4105
+USB3076 | plug | 10000 times | GCT USB3076
+USB_C USB-C USBC TYPE-C TYPE_C | plug usual | 10000 times | the usual USB-C socket, CJT
+USB_MICRO USB_B_MICRO MICRO_USB MICROUSB MICRO-USB | plug usual | 10000 times | the usual Micro-USB socket, as GCT USB3076
+USB_MINI USB_B_MINI MINI_USB MINIUSB MINI-USB | plug usual | 5000 times | the usual Mini-USB socket, as Hirose UX60
+USB_A USB-A USB_B USB-B USB_3 USB3 | plug usual | 1500 times | USB-IF, Cables and Connectors Class Document
+PJ-002A PJ-102AH | plug | 5000 times | CUI PJ-002A and PJ-102AH
+BARREL BARRELJACK BARREL_JACK DC_JACK DC-005 DC005 | plug usual | 5000 times | the usual barrel jack, as CUI PJ-002A
+SJ-352 | plug | 5000 times | CUI SJ-352x-SMT
+JACK_3.5MM AUDIOJACK AUDIO_JACK PJ-320 | plug usual | 5000 times | the usual 3.5 mm jack, as CUI SJ-352x-SMT
+#
+# What fingers move.
+PTS645 | button | 100000 times | C&K PTS645
+SW_PUSH_6MM TACTILE TACT | button usual | 100000 times | the usual small push button, as C&K PTS645
+PEC11R | knob | 30000 times | Bourns PEC11R
+PTV09 | knob | 10000 times | Bourns PTV09
+3296 3296W 3296X 3296Y 3296P 3296Z | knob | 200 times | Bourns 3296
+3362 3362P 3362W 3362X | knob | 200 times | Bourns 3362

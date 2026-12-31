@@ -29,3 +29,16 @@ fn what_cannot_be_read_says_why() {
     let _ = std::fs::remove_file(&p);
     assert!(r.is_some_and(|e| !e.is_empty()), "half a file was read");
 }
+
+#[test]
+fn a_round_power_plug_goes_in_where_its_hole_is() {
+    let p = std::env::temp_dir().join(format!("barrel-{}.kicad_pcb", std::process::id()));
+    let all = std::fs::read_to_string(sensor()).unwrap().replace("Connector_USB:USB_C_Receptacle_HRO_TYPE-C-31-M-12", "Connector_BarrelJack:BarrelJack_Horizontal");
+    std::fs::write(&p, all).unwrap();
+    let r = app_board::read(&p, None);
+    let _ = std::fs::remove_file(&p);
+    let b = r.unwrap().board;
+    let t = b.things.iter().find(|t| t.id == "J1").unwrap();
+    let q = t.mouth.as_ref().unwrap();
+    assert_eq!((t.name.as_str(), t.kind.clone(), q.up), ("Power plug", Kind::Plug, 6.5));
+}

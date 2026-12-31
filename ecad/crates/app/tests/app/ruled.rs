@@ -20,7 +20,7 @@ fn person(name: &str) -> (Person, PathBuf) {
 }
 
 fn sizes(p: &Person) -> Sizes {
-    Sizes::of(&p.doc().board).unwrap()
+    Sizes::of(&p.doc().board)
 }
 
 fn types_into(p: &mut Person, field: &str, text: &str) {

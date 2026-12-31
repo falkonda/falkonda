@@ -5,8 +5,16 @@
 - The website is a start page and the user guide. `cargo run -p xtask -- site` makes it in `target/site/html`, with
   Zola 0.23.0 (pages) and Pagefind 1.6.0 (search) in the PATH; `--base http://localhost:PORT` to look at it with a
   local server. The look is ours, by hand, in `site/`: no theme, no framework, nothing loaded from other servers.
-- The guide's text stays in `docs/README.md` and `docs/guide/`, readable on GitHub. `crates/xtask/src/site.rs` copies
-  it and points its links at the website; the menu is `docs/SUMMARY.md`. A page needs a line there.
+- The guide's text stays where GitHub shows it: circuit boards in `docs/guide/`, 3D parts in `../cad/docs/guide/`, both together in
+  `../docs/guide/`. `crates/xtask/src/site.rs` copies it and points its links at the website; the menu is `docs/SUMMARY.md`. A page
+  needs a line there. Two pages with the same file name: the later one gets `3d-` or `boards-` in front of its address.
+- For searches: each page has a title, a description (the first text on it, whole sentences), its own address (`canonical`) and what
+  shows when somebody shares it (`site/templates/about.html`). The shared picture is `site/static/share.jpg`, 1200 x 630, cut from the banner:
+  not every program shows a WebP there. What the start page tells search engines about the program stands in `index.html` as JSON.
+- Pages for one question, such as an autorouter for KiCad, are Markdown files in `site/content/` with `title`, `description` and a short
+  `menu` under `[extra]`. They take `page.html`, and the foot of every page links to them. They say only what the released version can do:
+  look through them at each release.
+- `google` and `bing` in `site/config.toml` take the text with which their webmaster tools check whose website it is.
 - The workflow `website.yml` builds it on each pull request that touches it, and publishes it once GitHub Pages is
   switched on for the repository (Settings, Pages, Source: GitHub Actions).
 - The start page shows one board in four states, wiped over each other while scrolling (`site/static/board/`, all of

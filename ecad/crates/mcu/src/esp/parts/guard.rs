@@ -1,6 +1,7 @@
 //! Watchdogs: one in each group of timers, and the one that also works while the chip sleeps.
 
-use super::{HZ, Parts, QUARTZ, SLOW, base, due, reset, source, ticks_of};
+use super::super::model::Model;
+use super::{HZ, Parts, SLOW, base, due, reset, source, ticks_of};
 
 /// Without this number in its register a watchdog takes nothing.
 const OPEN: u32 = 0x50D8_3AA1;
@@ -26,10 +27,10 @@ impl Parts {
         if conf >> 31 & 1 == 0 && conf >> 14 & 1 == 0 || stage > 3 {
             return u64::MAX;
         }
-        let one = match self.bits(base::CLOCKS + 0x44 + k as u32 * 0x0C, 20, 2) {
-            1 => HZ / 80_000_000,
-            2 => (HZ as f64 / super::FAST) as u64,
-            _ => QUARTZ,
+        let from = self.bits(base::CLOCKS + 0x44 + k as u32 * 0x0C, 20, 2);
+        let one = match from {
+            1 => (HZ as f64 / self.speeds().usual) as u64,
+            _ => self.odd_step(from),
         };
         let by = self.bits(at + 0x4C, 16, 16).max(1);
         now + u64::from(self.get(at + 0x50 + stage * 4)) * u64::from(by) * one
@@ -82,7 +83,7 @@ impl Parts {
             return u64::MAX;
         }
         let mut cycles = u64::from(self.get(base::LOW_GUARD + 4 + stage * 4));
-        if stage == 0 {
+        if stage == 0 && self.model() != Model::First {
             // The first one is longer, by what is burnt in.
             cycles <<= 1 + self.bits(base::FUSES + 0x34, 16, 2);
         }

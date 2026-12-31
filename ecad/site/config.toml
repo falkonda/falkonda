@@ -3,7 +3,7 @@
 # to the old repository that stand in the README and the guide; change those when there is time.
 base_url = "https://falkonda.github.io/falkonda"
 title = "Falkonda"
-description = "Draw the schematic. Falkonda places the parts, lays the tracks, checks the board and runs it on your screen. Free and open source."
+description = "Free, open source PCB design and 3D CAD for Windows and Linux. Falkonda places and routes your board, runs its program, and makes the case that fits."
 default_language = "en"
 compile_sass = false
 build_search_index = false
@@ -11,6 +11,10 @@ generate_feeds = false
 
 [markdown]
 github_alerts = true
+lazy_async_image = true
 
 [extra]
 repository = "https://github.com/falkonda/falkonda"
+# What Google Search Console and Bing Webmaster Tools give to prove whose website this is: the text in `content="..."`. Empty: no tag.
+google = "FZomub9A7LqTxblFqjuGA_foDMw1yCeTNYa-bA6Lm2A"
+bing = ""

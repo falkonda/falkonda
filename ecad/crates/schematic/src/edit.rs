@@ -455,6 +455,21 @@ impl Edit<'_> {
         Ok(())
     }
 
+    /// Puts values and footprints into that list: the path, `value` or `footprint`, and the text. What is not in
+    /// the list stays out.
+    pub(crate) fn put_in_list(&mut self, new: &[(String, &str, String)]) -> Result<(), EditError> {
+        let doc = &mut self.page.doc;
+        let Some(list) = doc.find(doc.root(), "symbol_instances") else { return Ok(()) };
+        let name = |p: NodeId| doc.arg(p, 0).map(|a| (doc.text(a).into_owned(), p));
+        let known: HashMap<String, NodeId> = doc.find_all(list, "path").filter_map(name).collect();
+        for (path, key, text) in new {
+            if let Some(&known) = known.get(path) {
+                set_value(doc, known, key, &quoted(text))?;
+            }
+        }
+        Ok(())
+    }
+
     pub(crate) fn show_reference(&mut self, symbol: NodeId, reference: &str) {
         let doc = &mut self.page.doc;
         if let Some(a) = reference_value(doc, symbol) {

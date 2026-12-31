@@ -7,7 +7,6 @@ mod clocks;
 mod legs;
 mod mover;
 mod sampler;
-mod usb;
 
 use super::around::{Burn, Move, Waits, Why};
 use super::model::{Kind, Stm32};
@@ -23,7 +22,7 @@ use clocks::{Clocks, Set, bits};
 use legs::{PINS, PORTS, Role, role};
 use mover::{Ask, Mover, asks};
 use sampler::Sampler;
-use usb::Usb;
+use crate::otg::{Make, Usb};
 
 /// Bits of the second fast way, and of the first way to the parts.
 const RANDOM: u32 = 6;
@@ -81,6 +80,14 @@ enum Place {
     Usb,
     /// It is there, but not simulated.
     Other,
+}
+
+/// Which of its forms the USB port of a chip has.
+fn make_of_usb(kind: Kind) -> Make {
+    match kind {
+        Kind::F446 | Kind::F469 | Kind::F412 | Kind::F413 => Make::New,
+        _ => Make::Old,
+    }
 }
 
 /// What a kind of chip takes: in milliamperes always and for each megahertz, while it works, while it waits, and
@@ -223,7 +230,8 @@ impl Parts {
             power: if chip.kind == Kind::F405 || chip.kind == Kind::F407 { 0x4000 } else { 0xC000 },
             wakes: 0,
             random: (0, 0x9E37_79B9_7F4A_7C15),
-            usb: Usb::new(chip.kind),
+            // Its time is counted in nanoseconds, because the clock of the processor may change.
+            usb: Usb::new(make_of_usb(chip.kind), 1000),
             stands: false,
             is_off: false,
             changed: 0,
@@ -1000,6 +1008,7 @@ impl Parts {
         match self.pins[pin] {
             Pin::High => true,
             Pin::Low => false,
+            Pin::Part(part) => part > 127,
             _ if self.ports[p].modes >> (2 * k) & 3 == 3 => false,
             _ if self.watched >> pin & 1 != 0 => self.around[p] >> k & 1 != 0,
             Pin::Up => true,
