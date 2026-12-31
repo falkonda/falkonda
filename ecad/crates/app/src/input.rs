@@ -7,6 +7,10 @@ pub enum Button {
     Left,
     Middle,
     Right,
+    /// The one beside the thumb that goes back in a browser.
+    Back,
+    /// The one next to it.
+    Forward,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -29,6 +33,8 @@ pub enum Key {
     PageDown,
     /// F1 to F12.
     F(u8),
+    /// A button of the mouse that is used like a key: 3 is the wheel, 4 and 5 are at the thumb.
+    Mouse(u8),
 }
 
 impl Key {

@@ -618,6 +618,8 @@ pub fn translate(event: WindowEvent) -> Option<Event> {
                 MouseButton::Left => input::Button::Left,
                 MouseButton::Middle => input::Button::Middle,
                 MouseButton::Right => input::Button::Right,
+                MouseButton::Back => input::Button::Back,
+                MouseButton::Forward => input::Button::Forward,
                 _ => return None,
             };
             match state {

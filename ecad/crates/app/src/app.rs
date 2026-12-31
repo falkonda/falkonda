@@ -198,7 +198,7 @@ impl Command {
             matches!(
                 self,
                 New | Open | Window | Copy | Search | Fit | Flip | TurnView | Catch | Front | Back | Copper | Default
-            ) || matches!(self, Units | Colors | Preferences | About | Newer | Earlier | Differs | Panels | Loose | Follow | Start)
+            ) || matches!(self, Units | Colors | Preferences | Keys | About | Newer | Earlier | Differs | Panels | Loose | Follow | Start)
                 || matches!(self, ZoomToSelection | Closer | Further | OnFront | OnBack | Returns | Pairs)
                 || matches!(self, What | AddParts | Bring | MakePart | Guide | Script | Aide | Check)
                 || matches!(self, Route | Compare | Arrange | Look | Signal | Print | ForCase | Turning | Many | Drawings | Product | Pins | SwapGates | Probes | Simulate)
@@ -230,6 +230,7 @@ impl Command {
                 Look | What
                     | Colors
                     | Preferences
+                    | Keys
                     | About
                     | Newer
                     | AddParts
@@ -454,6 +455,8 @@ pub struct App {
     pub(crate) printed: Option<crate::printed::Printing>,
     pub(crate) dropping: Option<crate::drops::Dropping>,
     pub(crate) tying: Option<crate::tie::Tying>,
+    /// The page with all keys is open.
+    pub(crate) keying: Option<crate::own_keys::Keying>,
     pub(crate) loosely: crate::model3d::Loosely,
     pub(crate) naming: Option<crate::naming::Naming>,
     pub(crate) replace: Option<crate::replace::Replace>,
@@ -664,6 +667,7 @@ impl App {
             printed: None,
             dropping: None,
             tying: None,
+            keying: None,
             loosely: Default::default(),
             naming: None,
             replace: None,
@@ -1261,6 +1265,7 @@ impl App {
             }
             Command::Colors => self.open_colors(),
             Command::Preferences => self.open_prefs(),
+            Command::Keys => self.open_keys(),
             Command::About => self.open_about(),
             Command::Newer if self.inside => self.requests.push(Request::Newer),
             Command::Newer => self.open_newer(),
@@ -1614,6 +1619,13 @@ impl App {
                 self.pointer = None;
                 self.ui.input.pointer = None;
             }
+            Event::Press(Button::Middle) if self.chooses_key() => self.choose_key(Key::Mouse(3)),
+            Event::Press(b @ (Button::Back | Button::Forward)) => {
+                self.asks_no_more();
+                self.follow_mouse();
+                self.key(Key::Mouse(if b == Button::Back { 4 } else { 5 }));
+            }
+            Event::Release(Button::Back | Button::Forward) => {}
             Event::Press(b) => {
                 self.asks_no_more();
                 self.follow_mouse();
@@ -1718,6 +1730,9 @@ impl App {
                 if crate::analyzer::is_measured(&path) {
                     return self.open_measured(&path);
                 }
+                if self.takes_script_for_key(&path) {
+                    return;
+                }
                 if self.takes_model(&path) {
                     return self.bring_model(path);
                 }
@@ -1797,6 +1812,7 @@ impl App {
             || self.ready.is_open
             || self.earlier.is_some()
             || self.colors.is_some()
+            || self.keying.is_some()
             || self.packs.is_some()
             || self.buying.is_some()
             || self.desk.is_some()
@@ -1829,6 +1845,7 @@ impl App {
             || self.bends.is_typing()
             || self.signals.is_typing()
             || self.packs.as_ref().is_some_and(|p| p.is_typing())
+            || self.keying.is_some() && !self.chooses_key()
             || self.buying.as_ref().is_some_and(|b| b.is_typing())
             || self.desk.as_ref().is_some_and(|d| d.is_typing())
             || self.pad_desk.as_ref().is_some_and(|d| d.is_typing())
@@ -1859,6 +1876,7 @@ impl App {
         let query = query.or(self.replace.as_mut().map(|r| r.line()));
         let query = query.or(self.table.as_mut().and_then(|t| t.line()));
         let query = query.or(self.packs.as_mut().and_then(|p| p.line()));
+        let query = query.or(self.keying.as_mut().and_then(|k| k.line()));
         let query = query.or(self.buying.as_mut().and_then(|b| b.line()));
         let query = query.or(self.desk.as_mut().and_then(|d| d.line()));
         let query = query.or(self.pad_desk.as_mut().and_then(|d| d.line()));
@@ -1907,6 +1925,7 @@ impl App {
             || self.ready.is_open
             || self.earlier.is_some()
             || self.colors.is_some()
+            || self.keying.is_some()
             || self.packs.is_some()
             || self.buying.is_some()
             || self.adding.is_open()
@@ -1934,6 +1953,9 @@ impl App {
     }
 
     fn key(&mut self, key: Key) {
+        if self.chooses_key() {
+            return self.choose_key(key);
+        }
         let mods = self.ui.input.mods;
         if self.steps(key) {
             return;
@@ -1969,6 +1991,7 @@ impl App {
             || self.ready.is_open
             || self.earlier.is_some()
             || self.colors.is_some()
+            || self.keying.is_some()
             || self.packs.is_some()
             || self.buying.is_some()
             || self.desk.is_some()
@@ -2071,6 +2094,7 @@ impl App {
         match self.hear(key) {
             Heard::Run(command) if self.turn_drawn(command) => return,
             Heard::Run(command) => return self.run(command),
+            Heard::Script(file) => return self.press_script(&file),
             Heard::Taken => return,
             Heard::Nothing => {}
         }
@@ -2100,6 +2124,8 @@ impl App {
             (true, Key::Letter('p')) => Command::Print,
             (true, Key::Letter('l')) => Command::Look,
             (true, _) => return,
+            (_, Key::Mouse(4)) if Command::SheetAbove.fits(self.doc.as_ref()) => Command::SheetAbove,
+            (_, Key::Mouse(5)) if Command::OpenSheet.fits(self.doc.as_ref()) => Command::OpenSheet,
             (_, Key::Letter('m')) if mods.shift => Command::Arrange,
             (_, Key::Letter('m')) => Command::Move,
             (_, Key::Letter('r')) if mods.alt => Command::TurnView,
@@ -2325,6 +2351,9 @@ impl App {
         if pressed == Some(Button::Right) && free && is_quiet {
             self.asks_at = Some(p);
         }
+        if pressed == Some(Button::Middle) && free && is_quiet && self.has_key(Key::Mouse(3)) {
+            self.asks_at = Some(p);
+        }
         self.asks_at = self.asks_at.filter(|s| (p[0] - s[0]).hypot(p[1] - s[1]) <= steady);
         match pressed {
             Some(Button::Middle | Button::Right) if free => self.drag = Some(Drag::Pan { last: p }),
@@ -2377,8 +2406,12 @@ impl App {
                 Some(Drag::Box { start }) => self.take_box(start, p),
                 _ => {}
             }
-            if self.asks_at.take().is_some() && released == Some(Button::Right) {
-                self.offer_at(p);
+            if self.asks_at.take().is_some() {
+                match released {
+                    Some(Button::Right) => self.offer_at(p),
+                    Some(Button::Middle) => self.key(Key::Mouse(3)),
+                    _ => {}
+                }
             }
         }
         self.ui.cursor = match self.drag {

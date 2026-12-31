@@ -148,6 +148,7 @@ mod noise;
 mod notices;
 pub mod number;
 pub mod origin;
+pub mod own_keys;
 pub mod offers;
 mod oven;
 mod packs;

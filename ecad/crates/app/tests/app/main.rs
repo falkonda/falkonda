@@ -95,6 +95,7 @@ mod swap;
 mod switch_on;
 mod model3d;
 mod tie;
+mod own_keys;
 mod push;
 mod tiny;
 mod tools;

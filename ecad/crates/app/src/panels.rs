@@ -82,6 +82,7 @@ impl App {
             || self.ready.is_open
             || self.earlier.is_some()
             || self.colors.is_some()
+            || self.keying.is_some()
             || self.packs.is_some()
             || self.buying.is_some()
             || self.desk.is_some()
@@ -180,6 +181,7 @@ impl App {
         self.show_review(window);
         self.show_chooser(window);
         self.show_prefs(window);
+        self.show_keys(window);
         self.show_about(window);
         self.show_ready(window);
         self.show_newer(window);

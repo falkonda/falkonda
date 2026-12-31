@@ -28,6 +28,7 @@ pub enum Icon {
     SquareEnds,
     TurnView,
     Magnet,
+    Keyboard,
     Measure,
     Note,
     Check,
@@ -432,6 +433,7 @@ impl Icon {
             Icon::NetTie => "M3 12 L9 12 M15 12 L21 12 M12 15 L12 21 M9 9 L15 9 L15 15 L9 15 Z",
             Icon::SquareEnds => "M3 9 L17 9 L17 15 L3 15 M20 6 L20 18",
             Icon::TurnView => "M6 10 L14 10 L14 20 L6 20 Z M10 5 A8 8 0 0 1 19 13 M16.5 11 L19 13.5 L21.5 11",
+            Icon::Keyboard => "M3 6 L21 6 L21 18 L3 18 Z M6.5 10 L7.5 10 M11.5 10 L12.5 10 M16.5 10 L17.5 10 M8 14 L16 14",
             Icon::Magnet => "M5 4 L9 4 L9 12 A3 3 0 0 0 15 12 L15 4 L19 4 L19 12 A7 7 0 0 1 5 12 Z M5 8 L9 8 M15 8 L19 8",
             Icon::ToGrid => "M4 8 L20 8 M4 16 L20 16 M8 4 L8 20 M16 4 L16 20 M13.5 13.5 L18.5 13.5 L18.5 18.5 L13.5 18.5 Z",
             Icon::SpreadDown => "M4 4 L20 4 M4 20 L20 20 M7 9.5 L17 9.5 L17 14.5 L7 14.5 Z",
@@ -514,7 +516,7 @@ mod tests {
             Plots, Heat, Spark, Broken, Hourglass, Analyzer, ZoomTo, Closer, Further, Front,
             Back, AllCopper, OnFront, OnBack, Switch, OpenSheet, SheetAbove, NextSheet, PreviousSheet, Signal,
             Factory, Buy, Drawing, Print, Panel, Probes, Balance, Backdrill, StepFile, Turning,
-            Meter, Tools, Slot, KeepDrawings, Model3d, NumberPages, PushAside, NetTie, SquareEnds, TurnView, Magnet,
+            Meter, Tools, Slot, KeepDrawings, Model3d, NumberPages, PushAside, NetTie, SquareEnds, TurnView, Magnet, Keyboard,
         ] {
             assert!(zeno::validate_svg(icon.path()).is_ok(), "{icon:?}");
             let p = icon.pixels(24);

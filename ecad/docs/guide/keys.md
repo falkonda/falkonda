@@ -7,6 +7,16 @@
 If you know another program, *Keys and names as in* on the start screen switches to its keys. This page lists
 Falkonda's own.
 
+## Your own keys
+
+*Comes with the version after 0.7.0.*
+
+**Keyboard shortcuts** in the search or in the preferences shows the keys of every tool. Click on them and press others:
+one, or up to three one after the other, such as `P` and then `W`. The wheel, when you press it without moving, and the
+two buttons at the thumb of a mouse can be chosen like keys. It says at once what would lose its key.
+
+**Key for a script…** gives one to a script of yours, which then runs on what is open.
+
 ## Everywhere
 
 | Key | What it does |

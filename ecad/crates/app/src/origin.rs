@@ -6,8 +6,10 @@
 use crate::app::{App, Command};
 use crate::document::Document;
 use crate::input::{Key, Mods};
+use crate::own_keys::{OwnKey, Press};
 use crate::theme;
 use crate::ui::{Area, Side, id, text};
+use std::path::PathBuf;
 use Origin::*;
 use When::*;
 
@@ -713,7 +715,9 @@ const WORDS: &[(Command, &[Origin], &[&str])] = &[
     (Command::Look, &[], &["Protect the file", "View only", "Only look, or allow changes"]),
     (Command::Units, &[], &["mm", "Change units"]),
     (Command::Colors, &[], &["Colours of the window and the design"]),
-    (Command::Preferences, &[], &["Shortcuts", "Keyboard", "Hotkeys"]),
+    (Command::Keys, &[], &["Hotkeys", "Hotkey list", "Mouse buttons", "Key bindings", "Shortcut editor", "Keys of your own", "Key for a script"]),
+    (Command::Keys, &[KiCad], &["List Hotkeys"]),
+    (Command::Keys, &[Altium], &["Customize"]),
     (Command::Newer, &[], &["Update", "Look for a new version"]),
 ];
 
@@ -788,7 +792,7 @@ impl Origin {
 pub(crate) struct Stroke(Key, Mods);
 
 impl Stroke {
-    fn new(key: Key, mods: Mods) -> Stroke {
+    pub(crate) fn new(key: Key, mods: Mods) -> Stroke {
         // Shift only helps to type a sign.
         let is_sign = matches!(key, Key::Letter(c) if !c.is_alphanumeric());
         Stroke(key, Mods { shift: mods.shift && !is_sign, ..mods })
@@ -796,10 +800,19 @@ impl Stroke {
 }
 
 /// Reads keys as they are written for people.
-fn strokes(keys: &str) -> Vec<Stroke> {
+pub(crate) fn strokes(keys: &str) -> Vec<Stroke> {
     let (mut all, mut mods, mut page) = (Vec::new(), Mods::default(), false);
+    let mut mouse = false;
     for word in keys.split(' ').filter(|w| !w.is_empty()) {
         let key = match word {
+            "Mouse" => {
+                mouse = true;
+                continue;
+            }
+            n if std::mem::take(&mut mouse) => match n.parse() {
+                Ok(n) => Key::Mouse(n),
+                Err(_) => continue,
+            },
             "Ctrl" => {
                 mods.command = true;
                 continue;
@@ -827,6 +840,9 @@ fn strokes(keys: &str) -> Vec<Stroke> {
             "Backspace" => Key::Backspace,
             "Del" => Key::Delete,
             "Home" => Key::Home,
+            "End" => Key::End,
+            "Left" => Key::Left,
+            "Right" => Key::Right,
             _ => match (word.strip_prefix('F').and_then(|n| n.parse().ok()), word.chars().next()) {
                 (Some(n), _) => Key::F(n),
                 (None, Some(c)) => Key::Letter(c.to_ascii_lowercase()),
@@ -839,9 +855,29 @@ fn strokes(keys: &str) -> Vec<Stroke> {
     all
 }
 
-/// What a key means to someone who comes from another tool.
+/// The other way round: how such keys are written for people.
+pub(crate) fn written(all: &[Stroke]) -> String {
+    let one = |Stroke(key, mods): &Stroke| {
+        let name = match key {
+            Key::Letter(c) => c.to_uppercase().to_string(),
+            Key::Escape => "Esc".to_owned(),
+            Key::Delete => "Del".to_owned(),
+            Key::PageUp => "Page Up".to_owned(),
+            Key::PageDown => "Page Down".to_owned(),
+            Key::F(n) => format!("F{n}"),
+            Key::Mouse(n) => format!("Mouse {n}"),
+            key => format!("{key:?}"),
+        };
+        let held = [(mods.command, "Ctrl "), (mods.shift, "Shift "), (mods.alt, "Alt ")];
+        held.into_iter().filter(|h| h.0).map(|h| h.1).collect::<String>() + &name
+    };
+    all.iter().map(one).collect::<Vec<_>>().join(" ")
+}
+
+/// What a key means to someone who comes from another tool, or chose keys.
 pub(crate) enum Heard {
     Run(Command),
+    Script(PathBuf),
     /// It begins a row of keys, or ends one that means nothing.
     Taken,
     Nothing,
@@ -881,7 +917,19 @@ impl App {
         }
         pressed.push(Stroke::new(key, self.ui.input.mods));
         let mut begins = false;
-        for (keys, command) in self.known() {
+        for own in self.own_keys() {
+            let strokes = strokes(own.keys);
+            if strokes == pressed {
+                return match &own.does {
+                    Press::Run(command) => Heard::Run(*command),
+                    Press::Script(file) => Heard::Script(file.clone()),
+                };
+            }
+            begins |= strokes.starts_with(&pressed);
+        }
+        // Keys that somebody chose come first, also where they only begin a row.
+        let is_own = begins;
+        for (keys, command) in self.known().filter(|_| !is_own) {
             let strokes = strokes(keys);
             if strokes == pressed {
                 return Heard::Run(command);
@@ -894,8 +942,48 @@ impl App {
         if begins || goes_on { Heard::Taken } else { Heard::Nothing }
     }
 
+    /// Those that somebody chose and that count for what is open.
+    fn own_keys(&self) -> impl Iterator<Item = &OwnKey> {
+        let doc = self.doc.as_ref();
+        self.prefs.keys.iter().filter(move |o| match &o.does {
+            Press::Run(c) => c.fits(doc),
+            Press::Script(_) => doc.is_some(),
+        })
+    }
+
+    /// Whether somebody chose something for this one alone.
+    pub(crate) fn has_key(&self, key: Key) -> bool {
+        self.own_keys().any(|o| strokes(o.keys).first().is_some_and(|s| s.0 == key))
+    }
+
     /// The keys for a command, as they are written for people. Empty if there are none.
     pub fn keys_for(&self, command: Command) -> &'static str {
+        if let Some(own) = self.own_keys().find(|o| o.does == Press::Run(command)) {
+            return own.keys;
+        }
+        let usual = self.usual_keys(command);
+        let new = strokes(usual);
+        let taken = self.own_keys().any(|o| {
+            let own = strokes(o.keys);
+            own.starts_with(&new) || new.starts_with(&own)
+        });
+        if taken { "" } else { usual }
+    }
+
+    /// The usual ones, whatever is open.
+    pub(crate) fn listed_keys(&self, command: Command) -> &'static str {
+        let theirs = self.origin().keys();
+        if let Some((_, keys, _)) = theirs.iter().find(|k| k.2 == command) {
+            return keys;
+        }
+        let first = strokes(command.keys()).first().copied();
+        let does = Press::Run(command);
+        let taken = theirs.iter().any(|(_, keys, c)| does.meets(c.scope()) && strokes(keys).first().copied() == first);
+        if taken { "" } else { command.keys() }
+    }
+
+    /// Those it has without any that somebody chose.
+    pub(crate) fn usual_keys(&self, command: Command) -> &'static str {
         if let Some((keys, _)) = self.known().find(|(_, c)| *c == command) {
             return keys;
         }
@@ -912,16 +1000,17 @@ impl App {
             return;
         }
         let begun = self.pressed.len();
-        let mut rows: Vec<(String, &'static str)> = Vec::new();
-        for (keys, command) in self.known() {
-            if strokes(keys).starts_with(&self.pressed) {
-                // Only single letters follow each other.
-                let rest: Vec<&str> = keys.split(' ').skip(begun).collect();
-                rows.push((rest.join(" "), command.title(self.doc.as_ref())));
-            }
+        let mut rows: Vec<(String, String)> = Vec::new();
+        let begins = |keys: &str| Some(strokes(keys)).filter(|s| s.starts_with(&self.pressed)).map(|s| written(&s[begun..]));
+        for own in self.own_keys() {
+            rows.extend(begins(own.keys).map(|rest| (rest, own.does.name())));
+        }
+        if rows.is_empty() {
+            let doc = self.doc.as_ref();
+            rows.extend(self.known().filter_map(|(keys, c)| Some((begins(keys)?, c.title(doc).to_owned()))));
         }
         let style = text(theme::BODY, theme::TEXT);
-        let widest = rows.iter().map(|r| self.ui.width(r.1, style)).fold(0.0, f32::max);
+        let widest = rows.iter().map(|r| self.ui.width(&r.1, style)).fold(0.0, f32::max);
         let h = rows.len() as f32 * 26.0 + 16.0;
         let shown = self.ui.appear(id("pressed keys"));
         let room = self.rooms(window).design;
@@ -933,7 +1022,7 @@ impl App {
             let mut row = rest.cut_top(26.0);
             let key = text(theme::BODY, self.ui.light).semibold();
             self.ui.text(row.cut_left(48.0), Side::Left, &keys, key);
-            self.ui.text(row, Side::Left, title, style);
+            self.ui.text(row, Side::Left, &title, style);
         }
     }
 }

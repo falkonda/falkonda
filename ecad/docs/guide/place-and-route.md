@@ -246,6 +246,8 @@ Have you drawn the shape already, as lines, circles or arcs? Select it and choos
 
 ## Slots
 
+*Comes with the version after 0.7.0.*
+
 A slot is a long hole: for the flat pins of a plug, or between two pads with high voltage, so that the way along the
 surface gets longer. Take **Slot** at the left, click where the mill goes in and where it comes out. At the right you
 change its width, which the next slot gets too, and under **Metal inside** you choose a net if it has to conduct.
@@ -255,6 +257,8 @@ It goes into the drill files, so the factory can't overlook it. As a command:
 
 ## 3D models without a part
 
+*Comes with the version after 0.7.0.*
+
 A screw, a display on a cable or a finger is no part of the circuit, but it needs room. Choose **Insert 3D model** in the search (`Ctrl K`), pick a STEP or VRML file, and drag it to its place. At the right you set how
 far it is over the board and how it is turned. The file stays inside of the board, so nobody misses it, KiCad shows it too,
 and neither the parts list nor the machine sees it.
@@ -262,6 +266,8 @@ and neither the parts list nor the machine sees it.
 As a command: `ecad model my-board.kicad_pcb screw.step 110,130 --rise 1.6 --turn 90,0`.
 
 ## Square track ends
+
+*Comes with the version after 0.7.0.*
 
 Tracks end round. Where an antenna or a wide track has to end exactly at a line, select it and tick **Square ends** at the
 right. Only an end where nothing goes on becomes square. As a command, for the tracks of a net:
@@ -311,12 +317,16 @@ whole board: `ecad line-up my-board.kicad_pcb grid all --grid 0.5`.
 
 ## Rotate view, snap and grid
 
+*Comes with the version after 0.7.0.*
+
 - **Rotate view** (`Alt R`) shows the board a quarter further, as if you turned your head. Nothing on the board
   changes. Arrow keys and the buttons for left and right go by what you see. Four times brings it back.
 - **Snap and grid**: click **Grid** at the foot of the window. Choose how wide the grid is, and whether the pointer goes to
   points of the grid, and to pads, ends and middles of lines. Hold `Alt` to leave both off for a moment.
 
 ## Push parts aside
+
+*Comes with the version after 0.7.0.*
 
 Put a part where there is no room, select it, and choose **Push aside**. What lies in the way
 goes just as far as needed, with its tracks. Locked parts stay. Tick **Parts make way for one that is put down** under

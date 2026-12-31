@@ -48,6 +48,8 @@ that chip with all its lines and parts.
 
 ## Numbers of parts and order of pages
 
+*Comes with the version after 0.7.0.*
+
 **Annotate** (`Shift N`) also writes the numbers your way: `R001` with leading zeros, `R201` or `R2.1` for the first
 one on sheet 2. New parts go on in the style that a design has. As a command: `ecad number FILE --digits 3`, `--dotted`.
 
@@ -57,12 +59,16 @@ command: `ecad sheets FILE`, `ecad sheets FILE in-order`, `ecad sheets FILE Powe
 
 ## Grounds that meet at one place
 
+*Comes with the version after 0.7.0.*
+
 Choose **Net tie** in the list of **Schematic**. Tick the nets, such as `GND`, `AGND` and the shield, and press **Draw it**.
 Falkonda draws a small part made of copper. The nets touch in it and nowhere else, and the check of the board
 finds every other place where they would. For currents of several amperes choose **For amperes**. As a command:
 `ecad tie my-board.kicad_sch GND AGND PGND`.
 
 ## Names of buses
+
+*Comes with the version after 0.7.0.*
 
 `D[0..7]` stands for eight nets. Falkonda knows shorter names than KiCad: `D[0..3]_P`, `L[0..3]{+ -}` for four pairs, or
 `M[0..1]_[0..3]`. While you type you see which nets they are, and in the file they are written out, so KiCad reads them.

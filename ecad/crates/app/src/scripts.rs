@@ -570,7 +570,7 @@ impl App {
     }
 
     /// Where to look for scripts first: next to the last one, or in the project.
-    fn script_folder(&self) -> Option<PathBuf> {
+    pub(crate) fn script_folder(&self) -> Option<PathBuf> {
         let book = &self.scripts.slots[self.scripts.shown].book;
         let last = book.file.as_ref().or(book.files.first()).and_then(|f| f.parent());
         let own = || self.doc.as_ref()?.path.parent();
@@ -595,7 +595,7 @@ impl App {
         self.scripts.focused = true;
     }
 
-    fn run_script(&mut self) {
+    pub(crate) fn run_script(&mut self) {
         if self.scripts.running.is_some() || self.refuses() {
             return;
         }

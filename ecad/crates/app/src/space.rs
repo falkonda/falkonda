@@ -704,7 +704,7 @@ impl App {
             Some(Button::Middle | Button::Right) => self.drag = Some(Drag::Pan { last: p }),
             Some(Button::Left) if self.space => self.drag = Some(Drag::Pan { last: p }),
             Some(Button::Left) => self.drag = Some(Drag::Press { start: p }),
-            None => {}
+            _ => {}
         }
         if let Some(Drag::Press { start }) = self.drag
             && (p[0] - start[0]).hypot(p[1] - start[1]) > steady

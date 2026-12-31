@@ -8,6 +8,7 @@ use crate::facts::Unit;
 use crate::film::Films;
 use crate::input::Key;
 use crate::origin::Origin;
+use crate::own_keys::OwnKey;
 use crate::recent::own_file;
 use crate::theme::{self, Color, Shade};
 use crate::ui::{Area, Side, id, text};
@@ -24,6 +25,8 @@ const SIZES: [u32; 7] = [80, 90, 100, 110, 125, 150, 200];
 pub struct Prefs {
     /// The tool that one knows: its keys work here. Nobody was asked yet if there is none.
     pub origin: Option<Origin>,
+    /// Those that somebody chose themselves.
+    pub keys: Vec<OwnKey>,
     pub unit: Unit,
     /// Of the whole interface, in percent of what the system wants.
     pub size: u32,
@@ -61,6 +64,7 @@ impl Default for Prefs {
     fn default() -> Prefs {
         Prefs {
             origin: None,
+            keys: Vec::new(),
             unit: Unit::default(),
             size: 100,
             compute: Choice::default(),
@@ -101,6 +105,7 @@ impl Prefs {
                     let unit = Unit::ALL.into_iter().find(|u| u.name() == value);
                     p.unit = unit.unwrap_or(p.unit);
                 }
+                "key" => p.keys.extend(OwnKey::read(value)),
                 "keys" => p.origin = Origin::ALL.into_iter().find(|o| o.code() == value),
                 "size" => p.size = value.parse().ok().filter(|s| SIZES.contains(s)).unwrap_or(100),
                 "cores" => p.compute.cores = value.parse().ok(),
@@ -128,7 +133,8 @@ impl Prefs {
 
     pub fn write(&self) -> String {
         let cores = self.compute.cores.map_or("automatic".to_owned(), |n| n.to_string());
-        let keys = self.origin.map_or(String::new(), |o| format!("keys {}\n", o.code()));
+        let own: String = self.keys.iter().map(OwnKey::write).collect();
+        let keys = own + &self.origin.map_or(String::new(), |o| format!("keys {}\n", o.code()));
         let films = self.films.map_or(String::new(), |f| format!("pictures {}\n", f.name()));
         let of = if self.as_system { "colors_of system\n" } else { "" };
         let catch = self.catch.write();
@@ -242,7 +248,9 @@ impl App {
         self.ui.text(row, Side::Left, "Colours", body);
 
         rest.cut_top(16.0);
-        self.ui.text(rest.cut_top(20.0), Side::Left, "Keys as in", head);
+        let mut row = rest.cut_top(20.0);
+        let own = self.ui.button("own keys", row.cut_right(130.0), "Choose your own…", false);
+        self.ui.text(row, Side::Left, "Keys as in", head);
         rest.cut_top(6.0);
         let names = Origin::ALL.map(|o| (o.name().to_owned(), o));
         let now = new.origin.unwrap_or(Origin::Here);
@@ -320,6 +328,9 @@ impl App {
         self.prefs_open = !close;
         if colors {
             self.open_colors();
+        }
+        if own {
+            self.open_keys();
         }
     }
 

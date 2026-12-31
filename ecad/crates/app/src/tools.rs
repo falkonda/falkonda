@@ -316,6 +316,7 @@ commands! {
     Units "Units" "U" Help Ruler Any Nothing "Millimetres, mils or inches",
     Colors "Colours" "" Help Palette Any Nothing "Of the window and the design, light or dark",
     Preferences "Preferences" "Ctrl ," Help Sliders Any Nothing "Keys of the program you know, size, processor cores",
+    Keys "Keyboard shortcuts" "" Help Keyboard Any Nothing "Your own keys and mouse buttons for any tool, and for your scripts",
     Newer "Check for updates" "" Help Newer Any Nothing "And what is new in it",
     About "About Falkonda" "" Help Info Any Nothing "Its version, and whose work is in it",
 }
