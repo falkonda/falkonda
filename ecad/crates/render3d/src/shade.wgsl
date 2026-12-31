@@ -31,6 +31,28 @@ struct Surface {
     rough: f32,
 }
 
+// The light of the lamps on the board. It is weak, so that what is far from them stays as it is.
+fn lamplight(p: vec3<f32>, n: vec3<f32>, r: vec3<f32>, s: Surface) -> vec3<f32> {
+    var sum = vec3(0.0);
+    for (var i = 0u; i < 32u; i++) {
+        let lamp = frame.lamps[i];
+        if lamp.at.w == 0.0 {
+            break;
+        }
+        let way = lamp.at.xyz - p;
+        // Nothing gets through the board.
+        if (p.z + frame.half * lamp.color.w) * lamp.color.w < 0.0 {
+            continue;
+        }
+        let far = dot(way, way);
+        let l = way / sqrt(far);
+        let falls = max(dot(n, l), 0.0);
+        let shines = pow(max(dot(r, l), 0.0), mix(24.0, 3.0, s.rough)) * mix(0.5, 0.05, s.rough);
+        sum += lamp.color.rgb / (far + 3.0) * (falls * (s.color * (1.0 - s.metal) + 0.012) + shines * mix(vec3(0.35), s.color, s.metal));
+    }
+    return sum;
+}
+
 // Light that comes to the eye from a point.
 fn shade(p: vec3<f32>, flat_normal: vec3<f32>, n: vec3<f32>, s: Surface) -> vec3<f32> {
     let v = normalize(frame.eye - p);
@@ -62,7 +84,7 @@ fn shade(p: vec3<f32>, flat_normal: vec3<f32>, n: vec3<f32>, s: Surface) -> vec3
     // The room is there to show metal. On everything else so much of it would look like fog.
     let mirror = surroundings(r, s.rough) * (base * part.x + part.y) * mix(0.25, 1.0, open / all)
         * mix(0.5, 1.0, s.metal);
-    return s.color * (1.0 - s.metal) * (light * 0.92 + 0.07) + mirror;
+    return s.color * (1.0 - s.metal) * (light * 0.92 + 0.07) + mirror + lamplight(p, n, r, s);
 }
 
 // To the colours of a screen. Bright light loses its colour slowly instead of being cut off.

@@ -31,6 +31,7 @@ mod variants;
 
 pub use ecad_finding::{Finding, Involved, Severity};
 pub use kind::Kind;
+pub use libraries::is_as_in_library;
 pub use settings::{Settings, SymbolRules};
 
 use ecad_library::Libraries;

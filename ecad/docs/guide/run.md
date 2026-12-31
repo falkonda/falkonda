@@ -41,7 +41,7 @@ It is the same file that you would flash: `.hex`, `.elf`, `.bin` or `.uf2`, or `
 | nRF52840, nRF52832 | with the next version | yes | |
 
 **Wi-Fi** needs no setup: your program joins, and you open the web page of the board in your browser. The internet stays closed until you allow it.
-Bluetooth, Zigbee and Thread do not run yet. Programs of other processors do not run yet either: those chips only draw their current.
+Zigbee and Thread do not run yet. Programs of other processors do not run yet either: those chips only draw their current.
 
 **Modules plugged onto your board run too:** Raspberry Pi Pico, XIAO RP2040, Arduino Nano, Uno and Pro Mini, and Blue Pill. Their colour lamps shine as well. If
 nothing else brings power, their own USB cable does. Pull it out and plug it in like any other.
@@ -55,6 +55,19 @@ nothing else brings power, their own USB cable does. Pull it out and plug it in 
 | ESP32-S3, C3, C6, H2 | XIAO, SuperMini, Zero, DevKit; with an S3 also Arduino Nano ESP32, Feather, QT Py and LOLIN |
 | ESP32-S2 | DevKitC, DevKitM, Saola, LOLIN S2 mini, Feather, QT Py |
 | ESP32 | DevKitC, DevKit V1, NodeMCU-32S, D1 mini, LOLIN32 and D32, ESP32-CAM, Feather HUZZAH32, Feather V2, QT Py, FireBeetle 2, PICO-KIT |
+
+### Bluetooth, with a phone beside the board
+
+*Comes with the next version.*
+
+For the ESP32-C6 and ESP32-H2 a phone lies beside your board.
+
+1. Press `F11`, and look for *Phone (Bluetooth)* in the list.
+2. Press **Join it and see what it offers**. You see the values of your board, as in an app on a real phone.
+3. Write to them, and watch how they change.
+
+Does your program look for a sensor instead? One lies near under *Sensor nearby (Bluetooth)*. It has what your program looks for, and you type what it
+says. Two of these chips on one board find each other. Pairing doesn't work yet.
 
 **What this is good for:** you can write and test the whole program while the board is still at the factory. When the parcel comes, it works on the first
 evening.

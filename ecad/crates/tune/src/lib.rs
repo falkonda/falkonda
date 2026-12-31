@@ -8,8 +8,10 @@
 //! A [`Bench`] does the same for one connection at a time, where a person points.
 
 mod areas;
+mod bend;
 mod bench;
 mod plan;
+mod room;
 mod shorter;
 mod spots;
 mod wants;
@@ -69,6 +71,9 @@ impl Told {
     }
 }
 
+/// How often a track may move aside a little. What of it lies in a pad does not count, and shows only afterwards.
+const BENDS: usize = 3;
+
 /// What [`tune`] did.
 #[derive(Clone, Debug, Default)]
 pub struct Done {
@@ -79,11 +84,13 @@ pub struct Done {
     pub taken_off: usize,
     /// How many connections got a shorter way.
     pub shorter: usize,
+    /// How many got a little longer without a shape.
+    pub bent: usize,
 }
 
 impl Done {
     pub fn has_changed(&self) -> bool {
-        self.taken_off + self.shorter + self.shapes.len() > 0
+        self.taken_off + self.shorter + self.bent + self.shapes.len() > 0
     }
 }
 
@@ -202,7 +209,26 @@ pub fn tune(board: &mut Board, ask: &Ask, options: &Options) -> Result<Done, Edi
         gone = areas::keep_whole(board, &known, &before, &new, LABEL)?;
     }
     // Measured anew, not added up.
-    let now = find(board);
+    let mut now = find(board);
+    let shaped = SavedShape::all(board).into_iter().flat_map(|s| s.tracks).collect();
+    let mut bent = HashSet::new();
+    let mut unbent = None;
+    for _ in 0..BENDS {
+        let Some((changes, which)) = bend::lengthen(board, &known, &now, &shaped) else { break };
+        unbent.get_or_insert_with(|| board.clone());
+        match has_changed || !shapes.is_empty() || !bent.is_empty() {
+            true => board.edit_along(LABEL, |e| changes.apply(e))?,
+            false => board.edit(LABEL, |e| changes.apply(e))?,
+        };
+        settle_nets(board);
+        now = find(board);
+        bent.extend(which);
+    }
+    if let Some(before) = unbent && areas::is_cut(board, &known, &before) {
+        *board = before;
+        now = find(board);
+        bent.clear();
+    }
     let mut lengths: HashMap<(&str, &[NetId], bool), Vec<i64>> = HashMap::new();
     for want in now.iter().rev() {
         lengths.entry(want.key()).or_default().push(want.length);
@@ -221,13 +247,16 @@ pub fn tune(board: &mut Board, ask: &Ask, options: &Options) -> Result<Done, Edi
         }
     }
     let shapes = shapes.into_iter().flatten().filter(|s| !gone.contains(s)).collect();
-    Ok(Done { all, shapes, taken_off, shorter: shorter.len() })
+    Ok(Done { all, shapes, taken_off, shorter: shorter.len(), bent: bent.len() })
 }
 
 /// Gives the nets that were just routed the lengths that the rules ask for, and says how many connections
-/// are right now and how many there are. Everything else stays. It is a part of the last step to undo.
+/// are right now and how many there are. Those without room for shapes are laid anew where there is some. Everything else
+/// stays. It is a part of the last step to undo.
 pub fn tune_new(board: &mut Board, new: HashSet<NetId>) -> Result<(usize, usize), EditError> {
-    let done = tune(board, &Ask::Rules, &Options { only: Some(new), along: true, ..Options::default() })?;
+    let options = Options { only: Some(new.clone()), along: true, ..Options::default() };
+    let done = tune(board, &Ask::Rules, &options)?;
+    let done = room::look(board, done, &new, &options)?;
     let all = || done.all.iter().filter(|t| !t.want.is_open);
     Ok((all().filter(|t| t.is_good()).count(), all().count()))
 }

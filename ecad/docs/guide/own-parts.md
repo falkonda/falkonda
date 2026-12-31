@@ -79,6 +79,32 @@ of the parts they use, so they open anywhere, also in KiCad.
 Compare each pin with the data sheet before: no program can see that two names were swapped. Give only what you drew yourself or made with
 Falkonda, since files of part sites and makers may not be handed on.
 
+## One library for a team
+
+*Comes with the next version.*
+
+Several people use the same parts, without a server and without an account. All it needs is a folder that all of you can open, or a git repository.
+
+1. Click **Schematic** at the top, then **Team library**. Choose the folder or paste the address, and write your name. The first one gives the library a name, such as
+   "Lab". The others choose the same place.
+2. Click **Add your parts…** and tick what the others should have. They go along with their footprints and 3D bodies.
+3. From now on these parts stand in the search of `A`, for all of you.
+
+The list says who changed which part and when. **Approve it** tells the others that you checked one. If it is changed later, that mark is gone until somebody looks again.
+
+| What happens | What Falkonda does |
+| --- | --- |
+| a part was changed | each design with the older one says so. **Take it in** changes all parts of that kind; places, order numbers and names stay |
+| two people changed the same part | both changes are put together. If both changed the very same thing, the list says **Look at it**, and you choose |
+| the network is gone | you go on working with your copy, and your changes go out later |
+
+```sh
+ecad parts team join /shared/parts --name Lab --as Anna
+ecad parts team put My_Parts:XY1234
+ecad parts team approve XY1234 --note "Pins checked"
+ecad parts team newer board.kicad_pcb --write
+```
+
 ## As a command
 
 ```sh

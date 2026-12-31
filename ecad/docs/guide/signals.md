@@ -45,6 +45,20 @@ two versions of a board.
 **What helps most, in this order:** a whole ground below, short tracks for clocks, a resistor of 22 to 47 ohms right at the chip that sends, the slowest
 edges that the program can set, and a filter where a cable leaves the board.
 
+## Noise on the supply cable
+
+*Comes with the next version.*
+
+A switching supply takes its current in blocks. What its capacitors don't deliver comes through the cable, and disturbs whatever else hangs on it.
+
+1. Click **Simulate** at the top, then **Conducted emissions** (`Alt F10`). It shows how loud the cable is, from 150 kHz to 30 MHz.
+2. Choose whose limit counts: homes, offices or cars.
+3. Look at the filters it offers. They are the smallest ones that are enough, with values and footprints.
+4. Click **Draw it into the schematic**. The filter goes between the plug and the supply. `F8` brings its parts to the board.
+5. Place them at the plug, as far from the converter as it says. A filter that is too near is jumped over by the field.
+
+> An estimate, never a pass. Against published measurements it was 3 to 11 dB off in the mean. Only a laboratory can tell.
+
 ## Pairs, side by side
 
 *Comes with the next version.*

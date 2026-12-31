@@ -148,8 +148,8 @@ pub enum Request {
     ChooseColors,
     /// Wants files with parts, each as `Event::File`.
     ChooseParts,
-    /// Wants a folder with designs of another program, as `Event::File`.
-    ChooseFolder,
+    /// Wants a folder, as `Event::File`, and says what for.
+    ChooseFolder(&'static str),
     /// Wants a file for a script, as `Event::SaveScript`. With a folder and a name to start with.
     NameScript(Option<PathBuf>, String),
     /// Wants a file for a pack of parts, as `Event::SavePack`. With a name to start with.
@@ -200,7 +200,7 @@ impl Command {
                 || matches!(self, ZoomToSelection | Closer | Further | OnFront | OnBack | Returns | Pairs)
                 || matches!(self, What | AddParts | Bring | MakePart | Guide | Script | Aide | Check)
                 || matches!(self, Route | Compare | Arrange | Look | Signal | Print | ForCase | Turning | Many | Drawings | Product | Pins | SwapGates | Probes | Simulate)
-                || matches!(self, Balance | Backdrill | Live | FirstOn | Broken | Encase | Ages | Shocks | Remarks | Review | Analyzer | Signals | Plots);
+                || matches!(self, Balance | Backdrill | Live | FirstOn | Broken | Encase | Ages | Shocks | Conducted | Remarks | Review | Analyzer | Signals | Plots);
         !looks
     }
 
@@ -220,7 +220,7 @@ impl Command {
             || matches!(self, ZoomToSelection | Closer | Further | OnFront | OnBack | Returns | Pairs | Panels)
             || matches!(self, OpenSheet | SheetAbove | NextSheet | PreviousSheet | SelectNet | SelectAll)
             || matches!(self, Loose | NextLoose | Check | Guide | Units | Pointer | Simulate)
-            || matches!(self, Live | FirstOn | Broken | Encase | Ages | Shocks | Remarks | Review | Analyzer | Signals | Plots);
+            || matches!(self, Live | FirstOn | Broken | Encase | Ages | Shocks | Conducted | Remarks | Review | Analyzer | Signals | Plots);
         views
             || matches!(self, New | Open | Window | Start | Search | Save | Copy | Reload | Aide)
             || matches!(
@@ -362,6 +362,8 @@ pub struct App {
     pub(crate) look: Arc<Look>,
     pub(crate) colors: Option<Colors>,
     pub(crate) packs: Option<crate::packs::Packs>,
+    /// Part libraries that this person shares with others.
+    pub(crate) crew: crate::team::Crew,
     pub(crate) buying: Option<crate::buy::Buying>,
     /// The window to draw a symbol.
     pub(crate) desk: Option<crate::draw_part::Desk>,
@@ -441,6 +443,7 @@ pub struct App {
     pub(crate) returns: Returns,
     pub(crate) pairs: Pairs,
     pub shocks: crate::shocks::Shocks,
+    pub conducted: crate::conducted::Conducted,
     pub(crate) wanted: Wanted,
     pub(crate) ruled: Ruled,
     pub(crate) bends: Bends,
@@ -576,6 +579,7 @@ impl App {
             look: Arc::new(Look::dark()),
             colors: None,
             packs: None,
+            crew: crate::team::Crew::default(),
             buying: None,
             desk: None,
             pad_desk: None,
@@ -638,6 +642,7 @@ impl App {
             returns: Returns::default(),
             pairs: Pairs::default(),
             shocks: Default::default(),
+            conducted: Default::default(),
             wanted: Wanted::default(),
             ruled: Ruled::default(),
             bends: Bends::default(),
@@ -874,6 +879,7 @@ impl App {
         self.forget_returns();
         self.forget_pairs();
         self.forget_shocks();
+        self.forget_conducted();
         self.forget_wanted();
         self.forget_ruled();
         self.forget_differs();
@@ -1286,6 +1292,7 @@ impl App {
             Command::Returns => self.returns_or_not(),
             Command::Pairs => self.pairs_or_not(),
             Command::Shocks => self.shocks_or_not(),
+            Command::Conducted => self.conducted_or_not(),
             Command::Wanted => self.wanted_or_not(),
             Command::Rules => self.ruled_or_not(),
             Command::Flex => self.bends_or_not(),
@@ -1301,11 +1308,13 @@ impl App {
             Command::Guide => self.guide_or_not(),
             Command::AddParts => self.choose_part_files(),
             Command::Packs => self.open_packs(),
+            Command::Team => self.open_team(),
+            Command::NewerParts => self.open_newer_parts(),
             Command::Give => self.open_giving(),
             Command::Buy => self.open_buying(),
             Command::DrawSymbol => self.draw_symbol(),
             Command::DrawFootprint => self.draw_footprint(),
-            Command::Bring => self.requests.push(Request::ChooseFolder),
+            Command::Bring => self.requests.push(Request::ChooseFolder("A folder with designs and libraries of another program")),
             Command::MakePart => self.make_part(),
             Command::Script => {
                 if self.shows_plots() {
@@ -1349,7 +1358,7 @@ impl App {
     /// Jobs that belong to the board can be asked for in the schematic, too.
     fn run_on_board(&mut self, command: Command) {
         use Command::*;
-        let is_job = matches!(command, Make | Route | Fill | Simulate | Live | FirstOn | Broken | Encase | Ages | Shocks | Analyzer | Signals)
+        let is_job = matches!(command, Make | Route | Fill | Simulate | Live | FirstOn | Broken | Encase | Ages | Shocks | Conducted | Analyzer | Signals)
             || matches!(command, Repair | Many | Drawings | Names | ForCase | Turning);
         if !is_job {
             return self.tell_where_it_works(command);
@@ -1395,7 +1404,7 @@ impl App {
             self.tell(format!("There are no parts yet. {} places one", self.keys_for(Part)), false);
             return true;
         }
-        if !matches!(command, Route | Arrange | Fill | Make | Space | Simulate | Live | FirstOn | Broken | Encase | Ages | Shocks | Analyzer | Signals) || self.in_space() {
+        if !matches!(command, Route | Arrange | Fill | Make | Space | Simulate | Live | FirstOn | Broken | Encase | Ages | Shocks | Conducted | Analyzer | Signals) || self.in_space() {
             return false;
         }
         let Some(board) = self.halves().find(|d| !d.is_schematic()) else { return false };
@@ -1545,8 +1554,10 @@ impl App {
         self.look_at_returns();
         self.look_at_pairs();
         self.look_at_shocks();
+        self.look_at_conducted();
         self.look_at_live();
         self.look_at_new_parts();
+        self.look_at_team();
         self.look_at_carried();
         self.look_at_bringing();
         self.look_at_aide();
@@ -1745,6 +1756,7 @@ impl App {
             || self.earlier.is_some()
             || self.colors.is_some()
             || self.packs.is_some()
+            || self.has_team_window()
             || self.buying.is_some()
             || self.desk.is_some()
             || self.pad_desk.is_some()
@@ -1776,6 +1788,7 @@ impl App {
             || self.bends.is_typing()
             || self.signals.is_typing()
             || self.packs.as_ref().is_some_and(|p| p.is_typing())
+            || self.crew.page.as_ref().is_some_and(|p| p.is_typing())
             || self.buying.as_ref().is_some_and(|b| b.is_typing())
             || self.desk.as_ref().is_some_and(|d| d.is_typing())
             || self.pad_desk.as_ref().is_some_and(|d| d.is_typing())
@@ -1806,6 +1819,7 @@ impl App {
         let query = query.or(self.replace.as_mut().map(|r| r.line()));
         let query = query.or(self.table.as_mut().and_then(|t| t.line()));
         let query = query.or(self.packs.as_mut().and_then(|p| p.line()));
+        let query = query.or(self.crew.page.as_mut().and_then(|p| p.line()));
         let query = query.or(self.buying.as_mut().and_then(|b| b.line()));
         let query = query.or(self.desk.as_mut().and_then(|d| d.line()));
         let query = query.or(self.pad_desk.as_mut().and_then(|d| d.line()));
@@ -1854,6 +1868,7 @@ impl App {
             || self.earlier.is_some()
             || self.colors.is_some()
             || self.packs.is_some()
+            || self.has_team_window()
             || self.buying.is_some()
             || self.adding.is_open()
             || self.bringing.is_some();
@@ -1896,7 +1911,7 @@ impl App {
             || self.backdrill.is_some()
             || self.printing.is_some();
         let clipboard = matches!(key, Key::Letter('c' | 'v' | 'x'));
-        if (self.packs.is_some() || self.buying.is_some() || self.desk.is_some() || self.pad_desk.is_some() || self.sheets.is_some()) && self.takes_text() && mods.command && clipboard {
+        if (self.packs.is_some() || self.has_team_window() || self.buying.is_some() || self.desk.is_some() || self.pad_desk.is_some() || self.sheets.is_some()) && self.takes_text() && mods.command && clipboard {
             return self.use_clipboard(key);
         }
         if asks
@@ -1914,6 +1929,7 @@ impl App {
             || self.earlier.is_some()
             || self.colors.is_some()
             || self.packs.is_some()
+            || self.has_team_window()
             || self.buying.is_some()
             || self.desk.is_some()
             || self.pad_desk.is_some()
@@ -2110,6 +2126,7 @@ impl App {
             (_, Key::F9) if mods.shift => Command::Remarks,
             (_, Key::F9) => Command::Script,
             (_, Key::F(10)) if mods.shift => Command::FirstOn,
+            (_, Key::F(10)) if mods.alt => Command::Conducted,
             (_, Key::F(10)) => Command::Simulate,
             (_, Key::F(11)) if mods.shift => Command::Plots,
             (_, Key::F(11)) if mods.alt => Command::Shocks,
@@ -2153,8 +2170,8 @@ impl App {
             _ => return,
         };
         // What a finished board does is asked for from its pages, too.
-        use Command::{Ages, Analyzer, Broken, Encase, FirstOn, Live, Pairs, Returns, Shocks, Signals, Simulate};
-        if self.on_schematic() && matches!(command, Simulate | Live | FirstOn | Broken | Encase | Ages | Shocks | Analyzer | Signals | Returns | Pairs) {
+        use Command::{Ages, Analyzer, Broken, Conducted, Encase, FirstOn, Live, Pairs, Returns, Shocks, Signals, Simulate};
+        if self.on_schematic() && matches!(command, Simulate | Live | FirstOn | Broken | Encase | Ages | Shocks | Conducted | Analyzer | Signals | Returns | Pairs) {
             if self.lacks_something(command) {
                 return;
             }
@@ -2711,7 +2728,7 @@ impl App {
         let own = own.chain(self.time_to_keep_work()).chain(self.time_to_lay());
         let own = own.chain(self.time_to_make()).chain(self.time_to_compare());
         let own = own.chain(self.time_to_film()).chain(self.time_to_analyze()).chain(self.time_to_plot());
-        let own = own.chain(self.time_to_read_packs()).chain(self.time_to_aide());
+        let own = own.chain(self.time_to_read_packs()).chain(self.time_to_aide()).chain(self.time_to_team());
         let own = own.chain(self.joined.as_ref().and_then(|p| p.case.time_to_refine(self.now)));
         notice.into_iter().chain(own).chain(self.time_to_follow()).reduce(f64::min)
     }

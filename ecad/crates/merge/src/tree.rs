@@ -1,6 +1,7 @@
 //! Boards, schematics and libraries, which are lists in lists.
 
 use crate::{Clash, Merged, Winner};
+use crate::part::{IDS, is_of_library, match_up, numbers, own_key, own_title, says};
 use ecad_sexpr::{Doc, Kind, NodeId, Style};
 use std::collections::{HashMap, HashSet};
 
@@ -8,9 +9,10 @@ use std::collections::{HashMap, HashSet};
 const WHOLE: [&str; 9] =
     ["segment", "arc", "via", "wire", "bus", "bus_entry", "pts", "polyline", "filled_polygon"];
 /// Who wrote the file and when: nobody cares which of the two stays.
-const NO_MATTER: [&str; 4] = ["generator", "generator_version", "tedit", "date"];
+pub(crate) const NO_MATTER: [&str; 4] = ["generator", "generator_version", "tedit", "date"];
 
 struct Work {
+    of_library: bool,
     base: Doc,
     /// Becomes the result.
     mine: Doc,
@@ -24,7 +26,7 @@ pub(crate) fn merge(base: Option<Doc>, mine: Doc, mut theirs: Doc, winner: Winne
     if head(&mine) != head(&theirs) {
         return Err("these are two kinds of files".to_owned());
     }
-    let is_new = base.is_none();
+    let (of_library, is_new) = (is_of_library(&mine), base.is_none());
     let mut base = match base {
         Some(base) => base,
         None => Doc::parse(format!("({})", head(&mine))).map_err(|e| e.to_string())?,
@@ -40,8 +42,9 @@ pub(crate) fn merge(base: Option<Doc>, mine: Doc, mut theirs: Doc, winner: Winne
             renumber(doc, &mut numbers, &mut free);
         }
     }
+    let names: fn(&Doc) -> HashMap<(String, String), usize> = if of_library { numbers } else { names };
     let before = [names(&mine), names(&theirs)];
-    let mut w = Work { base, mine, theirs, winner, clashes: Vec::new() };
+    let mut w = Work { of_library, base, mine, theirs, winner, clashes: Vec::new() };
     let (b, m, t) = (w.base.root(), w.mine.root(), w.theirs.root());
     w.list(b, m, t, "");
     let mut twice: Vec<String> = Vec::new();
@@ -113,7 +116,7 @@ fn reference(doc: &Doc, node: NodeId) -> Option<String> {
     property(doc, node, "Reference").or_else(old).filter(|r| !r.is_empty())
 }
 
-fn same(a: &Doc, x: NodeId, b: &Doc, y: NodeId) -> bool {
+pub(crate) fn same(a: &Doc, x: NodeId, b: &Doc, y: NodeId) -> bool {
     if a.kind(x) != b.kind(y) {
         return false;
     }
@@ -131,7 +134,7 @@ fn same(a: &Doc, x: NodeId, b: &Doc, y: NodeId) -> bool {
 }
 
 /// The lists in a list, with what each is known by, and its other words.
-fn parts(doc: &Doc, node: NodeId) -> (Vec<NodeId>, Vec<(String, NodeId)>) {
+pub(crate) fn parts(doc: &Doc, node: NodeId, of_library: bool) -> (Vec<NodeId>, Vec<(String, NodeId)>) {
     let mut words = Vec::new();
     let mut lists = Vec::new();
     let mut count: HashMap<String, usize> = HashMap::new();
@@ -140,7 +143,7 @@ fn parts(doc: &Doc, node: NodeId) -> (Vec<NodeId>, Vec<(String, NodeId)>) {
             words.push(c);
             continue;
         }
-        let mut key = key(doc, c);
+        let mut key = key(doc, c, of_library);
         let n = count.entry(key.clone()).or_default();
         if *n > 0 {
             key = format!("{key}#{n}");
@@ -151,7 +154,10 @@ fn parts(doc: &Doc, node: NodeId) -> (Vec<NodeId>, Vec<(String, NodeId)>) {
     (words, lists)
 }
 
-fn key(doc: &Doc, node: NodeId) -> String {
+pub(crate) fn key(doc: &Doc, node: NodeId, of_library: bool) -> String {
+    if of_library {
+        return own_key(doc, node);
+    }
     let head = doc.head(node).unwrap_or_default();
     let id = doc.find(node, "uuid").or_else(|| doc.find(node, "tstamp")).and_then(|u| doc.arg(u, 0));
     if let Some(id) = id {
@@ -174,10 +180,12 @@ fn key(doc: &Doc, node: NodeId) -> String {
 }
 
 /// What a person would call it.
-fn title(doc: &Doc, node: NodeId, above: &str) -> String {
+pub(crate) fn title(doc: &Doc, node: NodeId, above: &str, of_library: bool) -> String {
     let head = doc.head(node).unwrap_or_default();
     let arg = |n: NodeId| doc.arg(n, 0).map(|a| doc.text(a).into_owned());
+    let part = if of_library { own_title(doc, node) } else { None };
     let own = match head {
+        _ if part.is_some() => part.unwrap_or_default(),
         "footprint" | "symbol" => reference(doc, node).or_else(|| arg(node)).unwrap_or_else(|| "a part".to_owned()),
         "property" => arg(node).unwrap_or_default(),
         "pad" => format!("pad {}", arg(node).unwrap_or_default()),
@@ -200,11 +208,14 @@ fn title(doc: &Doc, node: NodeId, above: &str) -> String {
         "pts" => "shape".to_owned(),
         _ => head.replace('_', " "),
     };
+    if own.is_empty() {
+        return above.to_owned();
+    }
     if above.is_empty() { own } else { format!("{above}: {own}") }
 }
 
 /// The words of a short list, or none.
-fn shown(doc: &Doc, node: NodeId) -> Option<String> {
+pub(crate) fn shown(doc: &Doc, node: NodeId) -> Option<String> {
     let all: Vec<NodeId> = doc.args(node).filter(|c| doc.kind(*c) != Kind::List).collect();
     let is_property = doc.head(node) == Some("property");
     let words: Vec<_> = all.iter().skip(usize::from(is_property)).map(|c| doc.text(*c)).collect();
@@ -212,7 +223,17 @@ fn shown(doc: &Doc, node: NodeId) -> Option<String> {
     (!words.is_empty() && words.chars().count() <= 60).then_some(words)
 }
 
+/// Whether there is no list in a list.
+pub(crate) fn is_plain(doc: &Doc, node: NodeId) -> bool {
+    doc.children(node).all(|c| doc.kind(c) != Kind::List)
+}
+
 impl Work {
+    /// Whether mine and theirs say the same. Two programs give a new pad different ids.
+    fn is_same(&self, x: NodeId, y: NodeId) -> bool {
+        same(&self.mine, x, &self.theirs, y) || self.of_library && says(&self.mine, x) == says(&self.theirs, y)
+    }
+
     fn clash(&mut self, what: String, mine: Option<NodeId>, theirs: Option<NodeId>) {
         let say = |doc: &Doc, n: Option<NodeId>| match n {
             None => "taken out".to_owned(),
@@ -247,9 +268,13 @@ impl Work {
 
     /// Merges what is in a list that all three have.
     fn list(&mut self, b: NodeId, m: NodeId, t: NodeId, above: &str) {
-        let (base_words, base) = parts(&self.base, b);
-        let (my_words, mine) = parts(&self.mine, m);
-        let (their_words, theirs) = parts(&self.theirs, t);
+        let (base_words, base) = parts(&self.base, b, self.of_library);
+        let (my_words, mut mine) = parts(&self.mine, m, self.of_library);
+        let (their_words, mut theirs) = parts(&self.theirs, t, self.of_library);
+        if self.of_library {
+            match_up((&self.base, &base), (&self.mine, &mut mine));
+            match_up((&self.base, &base), (&self.theirs, &mut theirs));
+        }
         self.words(&base_words, &my_words, &their_words, (m, t), above);
 
         let of: HashMap<&str, NodeId> = base.iter().map(|(k, n)| (k.as_str(), *n)).collect();
@@ -258,11 +283,11 @@ impl Work {
         let mut out = HashSet::new();
         for (key, x) in &mine {
             match (of.get(key.as_str()), their.get(key.as_str())) {
-                (_, Some(&y)) if same(&self.mine, *x, &self.theirs, y) => {}
+                (_, Some(&y)) if self.is_same(*x, y) => {}
                 (Some(&o), Some(&y)) => self.both(o, *x, y, above),
                 // Both made it. There is nothing that says what it was.
                 (None, Some(&y)) => {
-                    let what = title(&self.mine, *x, above);
+                    let what = title(&self.mine, *x, above, self.of_library);
                     self.settle(*x, y, what);
                 }
                 (Some(&o), None) if same(&self.base, o, &self.mine, *x) => {
@@ -272,7 +297,7 @@ impl Work {
                     if self.mine.head(*x) == Some("filled_polygon") {
                         continue;
                     }
-                    self.clash(title(&self.mine, *x, above), Some(*x), None);
+                    self.clash(title(&self.mine, *x, above, self.of_library), Some(*x), None);
                     if self.takes_theirs() {
                         out.insert(*x);
                     }
@@ -292,7 +317,7 @@ impl Work {
                 if same(&self.base, o, &self.theirs, *y) || self.theirs.head(*y) == Some("filled_polygon") {
                     continue;
                 }
-                self.clash(title(&self.theirs, *y, above), None, Some(*y));
+                self.clash(title(&self.theirs, *y, above, self.of_library), None, Some(*y));
                 if !self.takes_theirs() {
                     continue;
                 }
@@ -361,18 +386,18 @@ impl Work {
             return;
         }
         // Filled anew anyway once all is together.
-        if NO_MATTER.contains(&head.as_str()) || head == "filled_polygon" {
+        let is_id = self.of_library && IDS.contains(&head.as_str());
+        if NO_MATTER.contains(&head.as_str()) || is_id || head == "filled_polygon" {
             return;
         }
         if head == "members" {
             return self.members(o, x, y);
         }
-        let is_plain = |doc: &Doc, n| doc.children(n).all(|c| doc.kind(c) != Kind::List);
         let is_whole = WHOLE.contains(&head.as_str())
             || head.starts_with("gr_") && !head.starts_with("gr_text")
             || head.starts_with("fp_") && !head.starts_with("fp_text")
             || is_plain(&self.mine, x) && is_plain(&self.theirs, y);
-        let what = title(&self.mine, x, above);
+        let what = title(&self.mine, x, above, self.of_library);
         if is_whole { self.settle(x, y, what) } else { self.list(o, x, y, &what) }
     }
 

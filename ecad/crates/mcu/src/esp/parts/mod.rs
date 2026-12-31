@@ -4,6 +4,7 @@
 
 pub mod air;
 pub mod beat;
+mod blue;
 mod bridge;
 mod bus;
 mod c3;
@@ -125,6 +126,7 @@ mod base {
 mod source {
     pub const AIR: u8 = 0;
     pub const BEAT: u8 = 2;
+    pub const BLUE: u8 = 4;
     pub const POWER: u8 = 13;
     pub const LOW_TIMER: u8 = 15;
     pub const LOW_GUARD: u8 = 18;
@@ -185,7 +187,8 @@ mod due {
     pub const MORE_BRIDGE: usize = 27;
     pub const OTG: usize = 28;
     pub const LONG_TIMERS: usize = 29;
-    pub const COUNT: usize = 31;
+    pub const BLUE: usize = 31;
+    pub const COUNT: usize = 32;
 }
 
 /// Why it begins again, as the program can read it.
@@ -246,6 +249,7 @@ pub struct Parts {
     message_of: usize,
     tones_of: usize,
     air: air::Air,
+    pub blue: blue::Blue,
     beats: [beat::Clock; 4],
     /// Degrees of the chip.
     pub warmth: f64,
@@ -326,6 +330,7 @@ impl Parts {
             message_of: 0,
             tones_of: 0,
             air: Default::default(),
+            blue: Default::default(),
             beats: Default::default(),
             warmth: 25.0,
             analog: Vec::new(),
@@ -431,7 +436,7 @@ impl Parts {
                 due::TICKS..due::TIMERS => self.tick(k - due::TICKS, now),
                 due::TIMERS..due::GUARDS => self.timer_rings(k - due::TIMERS, now),
                 due::MORE_TIMERS..due::MORE_SERIAL => self.timer_rings(k - due::MORE_TIMERS + 2, now),
-                due::LONG_TIMERS..due::COUNT => self.timer_rings(k - due::LONG_TIMERS + 4, now),
+                due::LONG_TIMERS..due::BLUE => self.timer_rings(k - due::LONG_TIMERS + 4, now),
                 due::MORE_SERIAL => self.serial_moves(2, now),
                 due::GUARDS..due::LOW_GUARD => self.guard_bites(k - due::GUARDS, now),
                 due::LOW_GUARD => self.low_guard_bites(now),
@@ -446,6 +451,7 @@ impl Parts {
                 due::MORE_BUS => self.bus_moves(1, now, space),
                 due::VOLTS => self.volts_move(now),
                 due::AIR => self.air_moves(now, space),
+                due::BLUE => self.blue_moves(now, space),
                 due::BEAT => self.beat(now),
                 due::SOUND => self.sound_moves(0, now, space),
                 due::MORE_SOUND => self.sound_moves(1, now, space),
@@ -579,6 +585,7 @@ impl Parts {
                 _ => self.get(at),
             },
             0x600A_D000 if at > 0x600A_D000 => self.read_beat(at),
+            0x600A_1000 | 0x600A_8000 | 0x600A_9000 | 0x600A_E000 if self.is_blue(at) => self.read_blue(at, now),
             0x600A_0000..=0x600A_E000 => self.read_radio(at, now),
             base::CACHE => self.read_cache(k),
             _ => self.get(at),
@@ -664,6 +671,9 @@ impl Parts {
             }
             0x600A_4000..=0x600A_5000 => self.write_air(at, value, now, space),
             0x600A_D000 => self.write_beat(at, value, now),
+            0x600A_1000 | 0x600A_8000 | 0x600A_9000 | 0x600A_E000 if self.is_blue(at) => {
+                self.write_blue(at, value, now, space)
+            }
             0x600A_0000..=0x600A_E000 => {
                 self.write_radio(at, value);
                 if Parts::feeds(at) {
@@ -807,6 +817,7 @@ impl Parts {
         self.stop_sound(0);
         self.stop_sound(1);
         self.air = Default::default();
+        self.blue.stop();
         self.beats = Default::default();
         self.measured = [(0, 0); 2];
         self.start_pins(now);

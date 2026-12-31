@@ -90,7 +90,7 @@ Words in capitals are yours to fill in. What says *next version* is not in 0.7.0
 | --- | --- |
 | `ecad new FOLDER/NAME` | a new project: an empty schematic, and an empty board beside it |
 | `ecad info PATH` | what is on a board |
-| `ecad import FILE FOLDER` | a project out of a design from Altium, Eagle, EasyEDA, Allegro, OrCAD or PADS, or of a whole folder of them |
+| `ecad import FILE FOLDER` | a project out of a design from Altium, Eagle, EasyEDA, Allegro, OrCAD, PADS or DipTrace, or of a whole folder of them |
 | `ecad convert FILE` | files of today from those of KiCad 5 and older |
 | `ecad show FILE` | shows it in the window, which goes along with each change |
 | `ecad roundtrip PATH` | reads and writes files, and checks that nothing changes |
@@ -128,6 +128,7 @@ Words in capitals are yours to fill in. What says *next version* is not in 0.7.0
 | `ecad parts edit NAME` | the pins of a symbol: shows, adds, changes, swaps and arranges them |
 | `ecad parts pads NAME` | the pads of a footprint: shows, changes, adds, copies and counts them |
 | `ecad parts give NAME --maker WHO` | checks a part of yours and packs it for everyone |
+| `ecad parts team` | one part library for several people, through a folder or git. *Next version* |
 | `ecad parts follow` | looks for new parts in the public collection |
 | `ecad parts packs`, `ecad parts share` | packs of parts, and making one |
 | `ecad parts check FOLDER`, `ecad parts collect` | for people who look after a collection of parts |
@@ -207,6 +208,7 @@ Words in capitals are yours to fill in. What says *next version* is not in 0.7.0
 | `ecad pairs BOARD` | where one line of a pair falls behind; `--mend` puts it right there. *Next version* |
 | `ecad impedance BOARD` | how quiet the supply of each chip is, and which capacitor is missing |
 | `ecad noise BOARD` | which signals and regulators a test house would hear |
+| `ecad conducted BOARD` | noise that switching supplies send back into the cable, and the smallest filter against it; `--draw` puts it into the schematic. *Next version* |
 | `ecad vna BOARD` | what a network analyzer would see of antennas and lines |
 
 ### Try it before you order

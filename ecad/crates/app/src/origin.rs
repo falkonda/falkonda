@@ -334,6 +334,11 @@ const WORDS: &[(Command, &[Origin], &[&str])] = &[
         &["ESD", "Static discharge", "Electrostatic discharge", "Lightning", "Surge", "TVS diode", "IEC 61000-4-2", "Protection", "Flyback diode", "Freewheeling diode", "Snubber", "Back EMF"],
     ),
     (
+        Command::Conducted,
+        &[],
+        &["EMI filter", "Noise on the supply cable", "Noise on the cable", "Conducted noise", "LISN", "CISPR 25", "CISPR 32", "EN 55032", "FCC part 15", "EMC", "Input filter", "Pi filter", "LC filter", "Common mode choke", "Interference", "Middlebrook"],
+    ),
+    (
         Command::Broken,
         &[],
         &["FMEA", "Failure modes", "Failure analysis", "Single fault", "Fault injection", "Test coverage", "Safety review"],
@@ -540,6 +545,11 @@ const WORDS: &[(Command, &[Origin], &[&str])] = &[
     (Command::Buy, &[KiCad], &["Generate Bill of Materials"]),
     (Command::Buy, &[Altium], &["ActiveBOM"]),
     (Command::Packs, &[], &["My parts", "Share my parts", "Work offline", "Component library"]),
+    (Command::Team, &[], &["Share parts with a team", "Shared library", "Database library", "Company library", "Library on a server", "Git library", "Who changed a part", "Approve a part", "Release a part", "Part revisions"]),
+    (Command::Team, &[Altium], &["Altium 365", "Vault", "Workspace library", "Component lifecycle"]),
+    (Command::NewerParts, &[], &["Newer parts of your team", "Update parts from library", "Outdated parts", "New revision of a part"]),
+    (Command::NewerParts, &[KiCad], &["Update Footprints from Library", "Update Symbols from Library"]),
+    (Command::NewerParts, &[Altium], &["Update From PCB Libraries", "Update From Libraries", "Item Manager"]),
     (Command::DrawSymbol, &[], &["Symbol editor", "Edit symbol", "Edit pins", "New symbol", "Schematic library editor"]),
     (Command::DrawFootprint, &[], &["Footprint editor", "Edit footprint", "Edit pads", "New footprint", "Land pattern", "PCB library editor"]),
     (Command::DrawFootprint, &[Pads], &["Decal editor", "PCB Decal"]),
