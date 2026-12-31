@@ -35,6 +35,7 @@ pub struct Pipes {
     pub backdrop: wgpu::RenderPipeline,
     pub face: wgpu::RenderPipeline,
     pub solid: wgpu::RenderPipeline,
+    pub shine: wgpu::RenderPipeline,
     pub clear: wgpu::RenderPipeline,
     pub room: wgpu::RenderPipeline,
     pub add: wgpu::RenderPipeline,
@@ -131,6 +132,7 @@ impl Pipes {
         let face = module("face", &format!("{LIT}{}", include_str!("face.wgsl")));
         let backdrop = module("backdrop", &format!("{LIT}{}", include_str!("backdrop.wgsl")));
         let shadow = module("shadow", include_str!("shadow.wgsl"));
+        let shine = module("shine", concat!(include_str!("common.wgsl"), include_str!("shine.wgsl")));
         let lay = module("lay", include_str!("lay.wgsl"));
 
         let pipeline = |label, s: Step| {
@@ -349,6 +351,25 @@ impl Pipes {
                 },
             ),
             solid: pipeline("solid", solid_step("fragment", None, true)),
+            shine: pipeline(
+                "shine",
+                Step {
+                    module: &shine,
+                    entries: ["vertex", "fragment"],
+                    groups: &[Some(&l.scene), Some(&l.coat)],
+                    buffers: &[Some(wgpu::VertexBufferLayout {
+                        array_stride: crate::shine::CORNER,
+                        step_mode: wgpu::VertexStepMode::Vertex,
+                        attributes: &wgpu::vertex_attr_array![0 => Float32x3, 1 => Float32x2, 2 => Float32x4, 3 => Float32],
+                    })],
+                    topology: triangles,
+                    target: color(COLOR, over, wgpu::ColorWrites::COLOR),
+                    depth: depth(false, nearer),
+                    samples: SAMPLES,
+                    fades: false,
+                    cull: None,
+                },
+            ),
             clear: pipeline("clear", solid_step("fragment", over, false)),
             room: pipeline("room", solid_step("room_fragment", over, false)),
             add: pipeline("add", full(&lay, "lay", &[Some(&l.picture)], color(SUM, share, all), 1)),
@@ -375,6 +396,7 @@ mod tests {
             ("face", LIT, include_str!("face.wgsl")),
             ("backdrop", LIT, include_str!("backdrop.wgsl")),
             ("shadow", "", include_str!("shadow.wgsl")),
+            ("shine", common, include_str!("shine.wgsl")),
             ("lay", "", include_str!("lay.wgsl")),
         ] {
             let text = format!("{before}{text}");
