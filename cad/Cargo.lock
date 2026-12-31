@@ -1918,7 +1918,9 @@ dependencies = [
 name = "ecad-tune"
 version = "0.2.0"
 dependencies = [
+ "ecad-autoroute",
  "ecad-board",
+ "ecad-compute",
  "ecad-connect",
  "ecad-drc",
  "ecad-fill",

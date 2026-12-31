@@ -315,6 +315,7 @@ impl Shelf {
             Scope::BuiltIn if !is_kicads(&from.name) => "Made from its datasheet, built in",
             Scope::BuiltIn => "KiCad's library, built in",
             Scope::Outside => "From a pack that you added",
+            Scope::Team => "Shared with your team",
         })
     }
 

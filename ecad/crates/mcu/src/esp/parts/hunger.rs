@@ -18,6 +18,9 @@ struct Figures {
     hears: f64,
     sends_old: f64,
     sends: f64,
+    /// The same for Bluetooth, sending with 9 dBm, as the library does unless a program wants something else.
+    near_hears: f64,
+    near_sends: f64,
     /// Light sleep with the clocks off, and with nearly all of it without power. Deep sleep with its clock.
     light: f64,
     lighter: f64,
@@ -33,6 +36,8 @@ const C6: Figures = Figures {
     hears: 78e-3 - 17e-3,
     sends_old: 354e-3 - 17e-3,
     sends: 300e-3 - 17e-3,
+    near_hears: 71e-3 - 17e-3,
+    near_sends: 190e-3 - 17e-3,
     light: 180e-6,
     lighter: 35e-6,
     deep: 7e-6,
@@ -46,6 +51,8 @@ const C3: Figures = Figures {
     hears: 84e-3 - 16e-3,
     sends_old: 335e-3 - 16e-3,
     sends: 285e-3 - 16e-3,
+    near_hears: 0.0,
+    near_sends: 0.0,
     light: 130e-6,
     lighter: 130e-6,
     deep: 5e-6,
@@ -59,6 +66,8 @@ const H2: Figures = Figures {
     hears: 24e-3,
     sends_old: 140e-3,
     sends: 140e-3,
+    near_hears: 24e-3,
+    near_sends: 140e-3,
     light: 85e-6,
     lighter: 25e-6,
     deep: 7e-6,
@@ -74,9 +83,29 @@ const S3: Figures = Figures {
     hears: 88e-3 - 27.6e-3,
     sends_old: 340e-3 - 27.6e-3,
     sends: 283e-3 - 27.6e-3,
+    near_hears: 0.0,
+    near_sends: 0.0,
     light: 240e-6,
     lighter: 240e-6,
     deep: 7e-6,
+};
+
+/// By tables 5-7 to 5-9 of its own sheet, version 1.9: 12, 16 and 23 mA at 80, 160 and 240 MHz at work, 10.5, 14 and 20 mA
+/// while it waits, which a straight line meets within 1.3 mA, and 8 mA for the clocks of all parts. In deep sleep its
+/// memory stays on.
+const S2: Figures = Figures {
+    base: 5.7e-3,
+    works: 0.0706e-9,
+    waits: 0.0571e-9,
+    parts: 8e-3,
+    hears: 63e-3 - 14e-3,
+    sends_old: 310e-3 - 14e-3,
+    sends: 220e-3 - 14e-3,
+    near_hears: 0.0,
+    near_sends: 0.0,
+    light: 750e-6,
+    lighter: 750e-6,
+    deep: 25e-6,
 };
 
 /// By table 4-2 of its own sheet, version 5.3: 20 to 31 mA at 80 MHz, 27 to 44 mA at 160 MHz and 30 to 68 mA at 240 MHz,
@@ -91,6 +120,8 @@ const FIRST: Figures = Figures {
     hears: 100e-3 - 25.5e-3,
     sends_old: 379e-3 - 25.5e-3,
     sends: 276e-3 - 25.5e-3,
+    near_hears: 0.0,
+    near_sends: 0.0,
     light: 800e-6,
     lighter: 800e-6,
     deep: 10e-6,
@@ -151,6 +182,8 @@ const C3_RADIO: u32 = 1;
 /// And in the first ESP32, with the bits that its library sets while the radio is on.
 const FIRST_RADIO_CLOCKS: u32 = START + 0xCC;
 const FIRST_RADIO: u32 = 0x3C9;
+/// The ESP32-S2 has the bits of the first one, at another place.
+const S2_RADIO_CLOCKS: u32 = START + 0x2_6090;
 
 /// Counts the current.
 #[derive(Clone, Copy, Default, Debug)]
@@ -165,7 +198,7 @@ pub struct Hunger {
 impl Parts {
     /// Whether a place has to do with the current.
     pub(super) fn feeds(at: u32) -> bool {
-        matches!(at, RADIO_CLOCKS | RADIO_OFF | C3_RADIO_CLOCKS | FIRST_RADIO_CLOCKS)
+        matches!(at, RADIO_CLOCKS | RADIO_OFF | C3_RADIO_CLOCKS | FIRST_RADIO_CLOCKS | S2_RADIO_CLOCKS)
     }
 
     /// How much of its parts has a clock.
@@ -187,6 +220,7 @@ impl Parts {
             Model::C6 => &C6,
             Model::C3 => &C3,
             Model::S3 => &S3,
+            Model::S2 => &S2,
             Model::First => &FIRST,
             Model::H2 => &H2,
         };
@@ -204,11 +238,18 @@ impl Parts {
             // Its radio doesn't run here.
             Model::H2 => false,
             Model::First => self.own(FIRST_RADIO_CLOCKS) & FIRST_RADIO == FIRST_RADIO,
+            Model::S2 => self.own(S2_RADIO_CLOCKS) & FIRST_RADIO == FIRST_RADIO,
             Model::C6 => self.get(RADIO_CLOCKS) & FRONT != 0 && self.get(RADIO_OFF) & IS_OFF == 0,
         };
+        let is_near = self.blue.is_used;
         let radio = match self.sends_now() {
             Some(rate) if rate <= 11.0 && rate != 6.0 && rate != 9.0 => f.sends_old,
             Some(_) => f.sends,
+            None if is_near && !self.is_on_air() => match self.blue.sends() {
+                None => 0.0,
+                Some(true) => f.near_sends,
+                Some(false) => f.near_hears,
+            },
             None if is_on => f.hears,
             None => 0.0,
         };

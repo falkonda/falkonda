@@ -170,7 +170,7 @@ fn a_thousand_rules_say_the_same_as_the_few_that_can_hold() {
 fn nets_that_look_alike_need_one_question() {
     let looks = |condition: &str, i: usize| {
         let rules = format!(r#"(version 1) (rule x (constraint clearance (min 1mm)) (condition "{condition}"))"#);
-        with(Some(&rules), |check| check.looks(&[Kind::Clearance], &[Item::Track(&check.board.tracks[i])], None).map(|l| l.atoms))
+        with(Some(&rules), |check| check.looker(&[Kind::Clearance], None).looks(&[Item::Track(&check.board.tracks[i])]).map(|l| l.atoms))
     };
     // Which class it is in is known without a look.
     assert_eq!(looks("A.NetClass == 'High'", 0), Some(vec![]));

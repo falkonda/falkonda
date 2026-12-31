@@ -285,3 +285,37 @@ fn vias_are_smaller_only_where_an_area_allows_it() {
     let small: Vec<Pt> = found.copper.vias.iter().filter(|v| v.width < 600_000).map(|v| v.at).collect();
     assert!(!small.is_empty() && small.iter().all(|&p| is_in(p)), "{small:?}");
 }
+
+#[test]
+fn planes_of_others_stay_whole() {
+    // The plane is a narrow strip, and the only net that is asked for has to go across it.
+    let pad = |net: &str, x: f64, y: f64| {
+        format!(
+            r#"(footprint "P" (layer "F.Cu") (uuid "f{x}{y}") (at {x} {y})
+            (pad "1" thru_hole circle (at 0 0) (size 1 1) (drill 0.5) (layers "*.Cu") (net "{net}") (uuid "p{x}{y}")))"#
+        )
+    };
+    let text = format!(
+        r#"(kicad_pcb (version 20260710) (generator "x")
+        (layers (0 "F.Cu" signal) (2 "B.Cu" signal) (25 "Edge.Cuts" user))
+        (gr_rect (start 0 0) (end 20 20) (stroke (width 0.1) (type solid)) (layer "Edge.Cuts"))
+        (zone (net "GND") (layer "B.Cu") (uuid "z") (hatch edge 0.5) (connect_pads (clearance 0.2)) (min_thickness 0.2)
+          (fill yes (thermal_gap 0.3) (thermal_bridge_width 0.3))
+          (polygon (pts (xy 1 9) (xy 19 9) (xy 19 11) (xy 1 11))))
+        (zone (net 0) (net_name "") (layer "F.Cu") (uuid "k") (hatch edge 0.5)
+          (keepout (tracks not_allowed) (vias not_allowed) (pads allowed) (copperpour allowed) (footprints allowed))
+          (polygon (pts (xy 0.5 9.5) (xy 19.5 9.5) (xy 19.5 10.5) (xy 0.5 10.5))))
+        {}{}{}{})"#,
+        pad("GND", 2.0, 10.0),
+        pad("GND", 18.0, 10.0),
+        pad("A", 10.0, 3.0),
+        pad("A", 10.0, 17.0)
+    );
+    let mut b = Board::parse(text).unwrap();
+    let rules = |b: &Board| Rules::new(b, Settings::of(b), None, &Places::new(b));
+    assert_eq!(ecad_fill::gaps(&b, &rules(&b)).len(), 1);
+    let found = routed(&b, "", &Wishes { only: names(&["A"]), ..Wishes::default() });
+    assert_eq!(found.open, []);
+    found.copper.add_to(&mut b).unwrap();
+    assert_eq!(ecad_fill::gaps(&b, &rules(&b)).len(), 0);
+}

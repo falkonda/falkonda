@@ -1,5 +1,7 @@
 # Wi-Fi on a running board
 
+Bluetooth has its own note, [bluetooth](bluetooth.md).
+
 Goal: a program that uses Wi-Fi works on the simulated board as at home, without any setup, and its web page opens in the browser. The chip's side is in [esp32](esp32.md).
 
 ## State
@@ -9,7 +11,7 @@ Goal: a program that uses Wi-Fi works on the simulated board as at home, without
 - The internet is closed until it is allowed ("Let programs use the internet", `--internet`). What a program wanted is listed (`wants`). Then TCP, UDP and names go through this computer.
 - Each board's port 80 is at 127.0.0.1:8080 or one of the next 19, only for this computer. The window has "Open its web page". The command needs the step `serve`, which lets the board run at its real pace.
 - A program that opens its own network, as WiFiManager does: "Join it and open its web page", or the step `join`. Its password is found the same way. Checked with a test program: its page took a name and a password, and the board then joined the router.
-- The ESP32-C6 and the ESP32-C3 do all of this. The ESP32-S3 was tried with scanning, joining a router with a password and its address; the first ESP32 with that, a web page, and a network of its own that a phone joins.
+- The ESP32-C6 and the ESP32-C3 do all of this. The ESP32-S3 was tried with scanning, joining a router with a password and its address; the first ESP32 and the ESP32-S2 with that, a web page, and a network of its own that a phone joins.
 - Several of them on a board have addresses of their own and hear each other. Espressif's ESP-NOW example runs between two.
 
 ## How it works
