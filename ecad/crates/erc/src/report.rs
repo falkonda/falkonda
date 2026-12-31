@@ -1,3 +1,4 @@
+use ecad_say::Said;
 use crate::facts::{Fact, Facts, full_uuid};
 use crate::{Finding, Involved, Kind, Settings, Severity, describe};
 use ecad_geom::Pt;
@@ -40,7 +41,7 @@ impl<'f, 'a> Report<'f, 'a> {
     pub fn say(
         &mut self,
         kind: Kind,
-        message: impl Into<String>,
+        message: impl Into<Said>,
         sheet: usize,
         at: Pt,
         items: Vec<Involved>,
@@ -53,7 +54,7 @@ impl<'f, 'a> Report<'f, 'a> {
         &mut self,
         kind: Kind,
         severity: Severity,
-        message: impl Into<String>,
+        message: impl Into<Said>,
         sheet: usize,
         at: Pt,
         items: Vec<Involved>,

@@ -1,6 +1,7 @@
 // Made from KiCad's source and changed, 2026. Copyright The KiCad Developers, GPL-3.0-or-later; see NOTICES.txt.
 //! Which pins may be on a net together, and whether something drives those that need it.
 
+use ecad_say::{Said, say};
 use crate::describe::kind_name;
 use crate::facts::{Fact, Pin};
 use crate::report::Report;
@@ -133,10 +134,10 @@ fn conflicts(r: &mut Report, pins: &[OnNet]) {
         });
         let Some((other, bad)) = nearest else { continue };
         let other = &pins[other];
-        let message = format!(
+        let message = say!(
             "Pins of type {} and {} are connected",
-            kind_name(own.pin.place.kind),
-            kind_name(other.pin.place.kind)
+            Said::known(kind_name(own.pin.place.kind)),
+            Said::known(kind_name(other.pin.place.kind))
         );
         let items = vec![r.item(own.sheet, own.fact), r.item(other.sheet, other.fact)];
         r.rate(Kind::PinToPin, bad, message, own.sheet, own.fact.at, items);
@@ -205,7 +206,7 @@ fn ground(r: &mut Report) {
         }
         for f in parts.into_values().filter(|(has, _)| *has).flat_map(|(_, others)| others) {
             let name = f.pin().map_or("", |p| p.place.name);
-            let message = format!("Pin {name} not connected to ground net");
+            let message = say!("Pin {name} not connected to ground net");
             r.say(Kind::GroundPinNotGround, message, sheet, f.at, vec![r.item(sheet, f)]);
         }
     }
@@ -242,7 +243,7 @@ fn shared_pins(r: &mut Report) {
         });
         let (first_net, first_sheet, first) = pins[0];
         let Some(&(net, sheet, other)) = pins.iter().find(|p| p.0 != first_net) else { continue };
-        let message = format!("Pin {number} is connected to both {net} and {first_net}");
+        let message = say!("Pin {number} is connected to both {net} and {first_net}");
         let items = vec![r.item(sheet, other), r.item(first_sheet, first)];
         r.say(Kind::DifferentUnitNet, message, sheet, other.at, items);
     }
@@ -272,7 +273,7 @@ fn same_numbers(r: &mut Report) {
             let Some(other) = pins.iter().find(|q| q.1 != pins[0].1) else { continue };
             let shown =
                 |net: &str| if net.is_empty() { "<no net>".to_owned() } else { net.to_owned() };
-            let message = format!(
+            let message = say!(
                 "Pin {number} on symbol '{}' is connected to different nets: {} and {}",
                 p.reference,
                 shown(pins[0].1),

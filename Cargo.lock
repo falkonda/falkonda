@@ -1934,6 +1934,7 @@ dependencies = [
  "ecad-poly",
  "ecad-project",
  "ecad-rules",
+ "ecad-say",
  "ecad-scene",
  "ecad-schematic",
  "ecad-sexpr",
@@ -2017,6 +2018,7 @@ dependencies = [
  "ecad-geom",
  "ecad-library",
  "ecad-project",
+ "ecad-say",
  "ecad-schematic",
  "ecad-sexpr",
  "rayon",
@@ -2102,6 +2104,7 @@ name = "ecad-finding"
 version = "0.2.0"
 dependencies = [
  "ecad-geom",
+ "ecad-say",
  "ecad-sexpr",
 ]
 
@@ -2267,6 +2270,7 @@ dependencies = [
  "ecad-library",
  "ecad-neat",
  "ecad-roles",
+ "ecad-say",
  "ecad-scene",
  "ecad-schematic",
  "ecad-sexpr",
@@ -2991,6 +2995,7 @@ dependencies = [
  "ecad-heat",
  "ecad-poly",
  "ecad-rules",
+ "ecad-say",
  "ecad-scene",
  "ecad-shape",
  "ecad-signal",
@@ -3102,6 +3107,7 @@ dependencies = [
  "ecad-merge",
  "ecad-parts",
  "ecad-save",
+ "ecad-say",
  "ecad-schematic",
  "ecad-sexpr",
  "rayon",

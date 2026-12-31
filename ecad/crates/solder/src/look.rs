@@ -1,5 +1,6 @@
 //! Which small parts would not stay where they are, why, and how fast the oven may be for them.
 
+use ecad_say::{Said, say, word};
 use crate::oven::{Bed, Ends, Grain, Oven};
 use crate::small::{Size, Small, mm};
 use ecad_board::{Board, Footprint, Pad};
@@ -53,9 +54,9 @@ impl Kind {
 
     pub fn title(self) -> &'static str {
         match self {
-            Kind::Stands => "Part may stand up in the oven",
-            Kind::Paste => "Uneven solder paste",
-            Kind::Hole => "Hole in one pad of a small part",
+            Kind::Stands => word!("Part may stand up in the oven"),
+            Kind::Paste => word!("Uneven solder paste"),
+            Kind::Hole => word!("Hole in one pad of a small part"),
         }
     }
 }
@@ -87,7 +88,7 @@ pub struct Fault {
     /// The fastest that the oven may warm up for this part, in degrees a second.
     pub fastest: f64,
     /// What is wrong, with its numbers.
-    pub text: String,
+    pub text: Said,
 }
 
 /// How a part does in the oven.
@@ -155,31 +156,43 @@ impl Look {
     }
 
     /// That no part should stand up, if so, and how fast the oven may warm up for that.
-    pub fn all_well(&self) -> Option<String> {
+    pub fn all_well(&self) -> Option<Said> {
         let fastest = self.fastest().filter(|_| self.faults.is_empty())?;
         let count = self.parts.len();
-        let who = match count {
-            1 => "The 1 small part should stay where it is".to_owned(),
-            2 => "Both small parts should stay where they are".to_owned(),
-            n => format!("All {n} small parts should stay where they are"),
+        let fast = match fastest >= 10.0 {
+            true => say!("even 10"),
+            false => format!("{:.1}", (fastest * 10.0).floor() / 10.0).into(),
         };
-        let fast = if fastest >= 10.0 { "even 10".to_owned() } else { format!("{:.1}", (fastest * 10.0).floor() / 10.0) };
-        Some(format!("{who} in the oven, if it warms the board by up to {fast} °C a second. Factories use 1 to 3."))
+        Some(match count {
+            1 => say!(
+                "The 1 small part should stay where it is in the oven, if it warms the board by up to {fast} °C a \
+                 second. Factories use 1 to 3."
+            ),
+            2 => say!(
+                "Both small parts should stay where they are in the oven, if it warms the board by up to {fast} °C \
+                 a second. Factories use 1 to 3."
+            ),
+            n => say!(
+                "All {n} small parts should stay where they are in the oven, if it warms the board by up to {fast} \
+                 °C a second. Factories use 1 to 3."
+            ),
+        })
     }
 
     /// What to order for the parts with a hole in only one of their pads, if there are any.
-    pub fn order(&self, board: &Board) -> Option<String> {
+    pub fn order(&self, board: &Board) -> Option<Said> {
         let name = |f: &Fault| board.footprints[f.small.part as usize].reference().to_owned();
         let some: Vec<String> = self.holes.iter().take(3).map(name).collect();
-        let (one, many) = ("has a via in only one of its pads", "have a via in only one of their pads");
         let who = match (&some[..], self.holes.len()) {
             ([], _) => return None,
-            ([one_part], _) => format!("{one_part} {one}"),
-            ([a, b], _) => format!("{a} and {b} {many}"),
-            (_, 3) => format!("{}, {} and {} {many}", some[0], some[1], some[2]),
-            (_, n) => format!("{n} small parts, such as {}, {many}", some.join(", ")),
+            ([a], _) => say!("{a} has a via in only one of its pads."),
+            ([a, b], _) => say!("{a} and {b} have a via in only one of their pads."),
+            (_, 3) => say!("{}, {} and {} have a via in only one of their pads.", some[0], some[1], some[2]),
+            (_, n) => {
+                say!("{n} small parts, such as {}, have a via in only one of their pads.", some.join(", "))
+            },
         };
-        Some(format!("{who}. Order these vias filled and capped, or solder runs into them and the part can stand up."))
+        Some(who.then(say!("Order these vias filled and capped, or solder runs into them and the part can stand up."), " "))
     }
 
     /// The fastest that the oven may warm up for all parts, in degrees a second.
@@ -210,12 +223,12 @@ impl Seen {
 }
 
 /// How a person calls a pad: by its number, and by its net if that has a name.
-fn name(board: &Board, p: &Pad) -> String {
+fn name(board: &Board, p: &Pad) -> Said {
     let net = board.nets.get(p.net.0 as usize).map_or("", String::as_str);
     let short = net.rsplit('/').next().unwrap_or("");
     match short.is_empty() || net.starts_with("Net-(") || net.starts_with("unconnected-(") {
-        true => format!("Pad {}", p.number),
-        false => format!("Pad {} ({short})", p.number),
+        true => say!("Pad {}", p.number),
+        false => say!("Pad {} ({short})", p.number),
     }
 }
 
@@ -255,35 +268,34 @@ impl Hangs {
     }
 
     /// What there is, such as "lies solid in a copper area, with 2 vias beside it".
-    fn words(&self) -> String {
-        let plural = |n: usize, one: &str| if n == 1 { format!("1 {one}") } else { format!("{n} {one}s") };
+    fn words(&self) -> Said {
         let area = match self.spokes.len() {
-            _ if self.area >= Hangs::SOLID => Some("lies solid in a copper area".to_owned()),
+            _ if self.area >= Hangs::SOLID => Some(say!("lies solid in a copper area")),
             0 => None,
-            1 => Some(format!("hangs on a copper area by a bridge of {} mm", short(self.spokes[0]))),
+            1 => Some(say!("hangs on a copper area by a bridge of {} mm", short(self.spokes[0]))),
             n => {
                 let wide = self.spokes.iter().sum::<f64>() / n as f64;
-                Some(format!("hangs on a copper area by {n} bridges of {} mm", short(wide)))
+                Some(say!("hangs on a copper area by {n} bridges of {} mm", short(wide)))
             }
         };
         let track = self.tracks.first().map(|w| match self.tracks.len() {
-            1 => format!("a track of {} mm", short(*w)),
-            n => format!("{n} tracks of up to {} mm", short(*w)),
+            1 => say!("a track of {} mm", short(*w)),
+            n => say!("{n} tracks of up to {} mm", short(*w)),
         });
         let vias = match (self.holes, self.vias - self.holes) {
             (0, 0) => None,
-            (0, n) => Some(format!("{} beside it", plural(n, "via"))),
-            (n, 0) => Some(format!("{} in it", plural(n, "via"))),
-            (n, m) => Some(format!("{} in it and {m} beside it", plural(n, "via"))),
+            (0, n) => Some(say!("{n} via beside it|{n} vias beside it")),
+            (n, 0) => Some(say!("{n} via in it|{n} vias in it")),
+            (n, m) => Some(say!("{n} via in it and {m} beside it|{n} vias in it and {m} beside it")),
         };
         match (area, track, vias) {
-            (None, None, None) => "has almost no copper".to_owned(),
-            (None, None, Some(vias)) => format!("has {vias}"),
-            (None, Some(track), None) => format!("has only {track}"),
-            (None, Some(track), Some(vias)) => format!("has {track}, with {vias}"),
+            (None, None, None) => say!("has almost no copper"),
+            (None, None, Some(vias)) => say!("has {vias}"),
+            (None, Some(track), None) => say!("has only {track}"),
+            (None, Some(track), Some(vias)) => say!("has {track}, with {vias}"),
             (Some(area), None, None) => area,
-            (Some(area), Some(more), None) | (Some(area), None, Some(more)) => format!("{area}, with {more}"),
-            (Some(area), Some(track), Some(vias)) => format!("{area}, with {track} and {vias}"),
+            (Some(area), Some(more), None) | (Some(area), None, Some(more)) => say!("{area}, with {more}"),
+            (Some(area), Some(track), Some(vias)) => say!("{area}, with {track} and {vias}"),
         }
     }
 }
@@ -326,13 +338,13 @@ fn stands(bed: &Bed, seen: &Seen) -> Fault {
     let apart = seen.ends.apart();
     let high = bed.high();
     let thick = match high > THICK {
-        true => format!(" The file says that the board is {} mm thick, which makes it worse. Is that right?", short(high)),
-        false => String::new(),
+        true => say!("The file says that the board is {} mm thick, which makes it worse. Is that right?", short(high)),
+        false => Said::default(),
     };
-    let text = format!(
+    let text = say!(
         "{} warms up last: it {on_slow}. {} {on_quick}. The ends are about {} °C apart when the solder melts, and \
          parts of size {} begin to stand up at {}. This one holds if the oven warms up by no more than {} °C a \
-         second. Factories use 1 to 3.{thick}",
+         second. Factories use 1 to 3.",
         name(bed.board, slow),
         name(bed.board, quick),
         three(apart),
@@ -340,7 +352,8 @@ fn stands(bed: &Bed, seen: &Seen) -> Fault {
         small.size.limit(),
         // Never more than what holds.
         short((seen.fastest * 10.0).floor() / 10.0),
-    );
+    )
+    .then(thick, " ");
     Fault { kind: Kind::Stands, small, pad: late, apart, fastest: seen.fastest, text }
 }
 
@@ -358,7 +371,7 @@ fn uneven(board: &Board, small: &Small) -> Option<Fault> {
     if small.size >= Size::I0805 || !crate::paste::is_plain(small, board) || less >= (1.0 - UNEVEN) * more {
         return None;
     }
-    let text = format!(
+    let text = say!(
         "{} gets {:.0} % more solder paste than pad {}: {} instead of {} mm². The end with more solder pulls harder, \
          so the part can sit crooked or stand up.",
         name(board, ends[pad]),
@@ -385,7 +398,7 @@ fn hole(bed: &Bed, small: &Small) -> Option<Fault> {
     if holes[pad] == 0.0 || holes[1 - pad] > 0.0 {
         return None;
     }
-    let text = format!(
+    let text = say!(
         "{} has a via with an open hole of {} mm in it, pad {} has none. Solder runs into the hole, and the other end \
          pulls the part up. Move the via beside the pad, or have the factory fill and cap it, which costs more.",
         name(bed.board, ends[pad]),

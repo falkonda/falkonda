@@ -128,7 +128,7 @@ fn rules_know_the_ways_between_pads_that_stay() {
     // The pads are on the way as well.
     let found = live.check(|e| e.translate(&[part], pt(25 * MM, 25 * MM))).unwrap();
     assert_eq!(kinds(&found), [Kind::Clearance; 4], "{:?}", messages(&found));
-    assert!(found.iter().all(|f| f.message.contains("rule 'R'")));
+    assert!(found.iter().all(|f| f.message.english().contains("rule 'R'")));
 }
 
 #[test]

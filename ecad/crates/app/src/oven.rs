@@ -2,6 +2,7 @@
 
 use crate::checks::{Finding, Kind};
 use ecad_board::Board;
+use ecad_say::{Said, word};
 use ecad_compute::Watch;
 use ecad_finding::{Involved, Severity};
 use ecad_mend::{Mend, Mender, Refusal, Settled};
@@ -11,10 +12,10 @@ use std::sync::LazyLock;
 /// What was worked out already. Most of a board stays as it is from one look to the next.
 static KNOWN: LazyLock<Memory> = LazyLock::new(Memory::default);
 
-const HOW_SURE: &str = "Worked out for an oven with hot air. Ovens differ, so it can be off by half.";
+const HOW_SURE: &str = word!("Worked out for an oven with hot air. Ovens differ, so it can be off by half.");
 
 /// What was found, and what a person should know besides: that all is well, or what to order with the board.
-pub(crate) fn look(board: &Board) -> (Vec<Finding>, Vec<String>) {
+pub(crate) fn look(board: &Board) -> (Vec<Finding>, Vec<Said>) {
     // Without its copper areas a pad looks as if it hung on nothing.
     let mut areas = board.zones.iter().filter(|z| z.keepout.is_none()).peekable();
     if areas.peek().is_some() && areas.all(|z| z.fills.is_empty()) {
@@ -32,7 +33,7 @@ fn finding(board: &Board, fault: &Fault) -> Finding {
     let uuid = board.id_of(f.node).unwrap_or_default().to_owned();
     out.items.push(Involved { node: f.node, uuid, sheet: None, at, name: f.reference().to_owned() });
     if fault.kind == InOven::Stands {
-        out.details.push(HOW_SURE.to_owned());
+        out.details.push(Said::known(HOW_SURE));
     }
     out
 }

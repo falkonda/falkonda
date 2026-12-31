@@ -84,7 +84,7 @@ pub fn compare(file: &Path, saved: Option<&Path>) -> Result<Tallies, Failure> {
         let ids: Vec<&str> = f.items.iter().map(|i| i.uuid.as_str()).collect();
         let layer = f.layer.as_deref().and_then(Layer::from_name).map_or(-1, |l| l.index() as i32);
         let Finding { at, rule, message, .. } = f;
-        let text = [&*layer.to_string(), rule.as_deref().unwrap_or(""), &message.replace('\n', " ")];
+        let text = [&*layer.to_string(), rule.as_deref().unwrap_or(""), &message.english().replace('\n', " ")];
         add(0, f.kind.key(), [at.x, at.y], &ids, text);
     }
     let mut pairs: HashSet<[&str; 2]> = HashSet::new();
@@ -167,7 +167,7 @@ fn compare_accepted(board: &Board, components: Option<&[Component]>, theirs: &st
             continue;
         }
         let is_known = if f.excluded.is_some() { "known" } else { "new" };
-        let what = || format!("{} at {} {} {:?}", f.message, f.at.x, f.at.y, f.items);
+        let what = || format!("{} at {} {} {:?}", f.message.english(), f.at.x, f.at.y, f.items);
         count(all, format!("accepted {}", f.kind.key()), is_known, "known", what);
     }
 }
@@ -184,7 +184,7 @@ fn compare_details(ours: &[Finding<Kind>], theirs: &str, all: &mut Tallies) {
     };
     let mut told: BTreeMap<&str, [BTreeSet<String>; 2]> = BTreeMap::new();
     for f in ours.iter().filter(|f| f.kind == Kind::LibFootprintMismatch) {
-        let words = f.details.iter().map(|d| short(d.trim_end_matches('.')));
+        let words = f.details.iter().map(|d| short(d.english().trim_end_matches('.')));
         told.entry(f.items.first().map_or("", |i| &i.uuid)).or_default()[0].extend(words);
     }
     for line in theirs.lines() {
@@ -306,7 +306,7 @@ fn compare_creepage(mut board: Board, ours: &[Finding<Kind>], theirs: &str, all:
             over_track.insert(nets.clone());
         }
         let best = &mut found.entry(nets).or_insert([f64::INFINITY; 2])[0];
-        *best = best.min(far(&f.message));
+        *best = best.min(far(f.message.english()));
     }
     for line in theirs.lines() {
         let f: Vec<&str> = line.split('\t').collect();

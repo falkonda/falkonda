@@ -1,6 +1,7 @@
 // Made from KiCad's source and changed, 2026. Copyright The KiCad Developers, GPL-3.0-or-later; see NOTICES.txt.
 //! Widths of tracks, sizes of vias and holes, and the rings of copper around holes.
 
+use ecad_say::code;
 use crate::Kind;
 use crate::report::{Broken, Report};
 use crate::site::{Section, Site, halfway};
@@ -14,7 +15,7 @@ use ecad_shape::item::hole;
 use ecad_shape::nearest_points;
 
 /// How messages name the source of a minimum that was only given in the board's setup.
-const SETUP: &str = "board setup constraints";
+const SETUP: &str = code("board setup constraints");
 
 pub(crate) fn is_ignored(limit: &Limit) -> bool {
     limit.severity() == rules::Severity::Ignore
@@ -41,7 +42,7 @@ pub(crate) fn track_widths(site: &Site) -> Vec<Finding<Kind>> {
         let Some((is_min, wanted, actual)) = broken(&limit.range, t.width, t.width) else { return };
         let at = if t.arc().is_some() { t.start } else { halfway(t) };
         let source = source(&limit, is_min, limit.is_implicit);
-        let name = if is_min { "min width" } else { "max width" };
+        let name = if is_min { code("min width") } else { code("max width") };
         let size = Broken { source: &source, name, wanted, actual, more: "" };
         report.add_size(Kind::TrackWidth, &limit, size, at, Some(t.layer), &[item]);
     })
@@ -56,7 +57,7 @@ pub(crate) fn via_diameters(site: &Site) -> Vec<Finding<Kind>> {
             worst(report, Kind::ViaDiameter, rules::Kind::ViaDiameter, item, &section.layers, |report, limit, layer| {
                 let Some((is_min, wanted, actual)) = broken(&limit.range, actual, actual) else { return };
                 let source = source(limit, is_min, limit.is_implicit);
-                let name = if is_min { "min diameter" } else { "max diameter" };
+                let name = if is_min { code("min diameter") } else { code("max diameter") };
                 let size = Broken { source: &source, name, wanted, actual, more: &more };
                 report.add_size(Kind::ViaDiameter, limit, size, v.position, Some(layer), &[item]);
             });
@@ -68,7 +69,7 @@ pub(crate) fn via_diameters(site: &Site) -> Vec<Finding<Kind>> {
 fn on_layer(site: &Site, section: &Section, layer: Layer) -> String {
     match section {
         Section { is_same: true, .. } => String::new(),
-        Section { is_inner: true, .. } => " on Inner Layers".to_owned(),
+        Section { is_inner: true, .. } => code(" on Inner Layers").to_owned(),
         _ => format!(" on {}", site.rules.layer_name(layer)),
     }
 }
@@ -133,7 +134,7 @@ fn hole_size<'a>(
     let Some(limit) = limit.filter(|l| !is_ignored(l)) else { return };
     let Some((is_min, wanted, actual)) = broken(&limit.range, minor, major) else { return };
     let source = source(&limit, is_min, is_setup(&limit));
-    let name = if is_min { "min hole" } else { "max hole" };
+    let name = if is_min { code("min hole") } else { code("max hole") };
     report.add_size(kind, &limit, Broken { source: &source, name, wanted, actual, more: "" }, at, None, &[item]);
 }
 
@@ -177,11 +178,11 @@ fn ring<'a>(
         let Range { min, max, .. } = limit.range;
         let source = limit.title();
         if let Some(wanted) = max.filter(|&m| width > m) {
-            let size = Broken { source: &source, name: "max annular width", wanted, actual: width, more: "" };
+            let size = Broken { source: &source, name: code("max annular width"), wanted, actual: width, more: "" };
             report.add_size(Kind::AnnularWidth, limit, size, at, Some(layer), &[item]);
         } else if let Some(wanted) = min.filter(|&m| width < m) {
             let more = on_layer(report.site, section, layer);
-            let size = Broken { source: &source, name: "min annular width", wanted, actual: width, more: &more };
+            let size = Broken { source: &source, name: code("min annular width"), wanted, actual: width, more: &more };
             report.add_size(Kind::AnnularWidth, limit, size, at, Some(layer), &[item]);
         }
     });

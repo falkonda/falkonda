@@ -62,7 +62,7 @@ fn a_board_takes_in_a_newer_footprint() {
     assert_eq!(news.len(), 1);
     let one = &news[0];
     assert_eq!((one.news, one.who.as_str(), one.count, one.is_easy()), (News::Newer, "Anna", 3, true));
-    assert!(one.what.iter().any(|w| w.contains("1.4")), "{:?}", one.what);
+    assert!(one.what.iter().any(|w| w.english().contains("1.4")), "{:?}", one.what);
     let before = board.doc.write(ecad_sexpr::Style::Normal);
     assert_eq!(take_in_board(&of_ben, &mut board, &["Acme:SOT".to_owned()]).unwrap(), 3);
     assert!(of_board(&teams_of(&of_ben), &of_ben, &board).is_empty());
@@ -76,7 +76,7 @@ fn a_board_takes_in_a_newer_footprint() {
     sync(&mut anna);
     sync(&mut ben);
     let news = of_board(&teams_of(&of_ben), &of_ben, &board);
-    assert_eq!((news[0].care.as_slice(), news[0].is_easy()), (["pad 2 is not there any more".to_owned()].as_slice(), false));
+    assert_eq!((news[0].care.as_slice(), news[0].is_easy()), (["pad 2 is not there any more".into()].as_slice(), false));
     anna.remove(SOT).unwrap();
     sync(&mut anna);
     sync(&mut ben);
@@ -93,7 +93,7 @@ fn what_was_changed_on_the_board_itself_is_no_old_version() {
     let board = Board::parse(text).unwrap();
     let news = of_board(&teams_of(&of_ben), &of_ben, &board);
     assert_eq!((news.len(), news[0].news, news[0].count), (1, News::Changed, 1));
-    assert!(!news[0].is_easy() && news[0].what[0].contains("size"), "{:?}", news[0].what);
+    assert!(!news[0].is_easy() && news[0].what[0].english().contains("size"), "{:?}", news[0].what);
 }
 
 /// Two of the same symbol on a page, one with a value of its own.
@@ -144,7 +144,7 @@ fn a_schematic_takes_in_a_newer_symbol() {
     sync(&mut anna);
     sync(&mut ben);
     let news = look(&design);
-    assert!(news[0].care[0].starts_with("pin 2 is at another place") && !news[0].is_easy());
+    assert!(news[0].care[0].english().starts_with("pin 2 is at another place") && !news[0].is_easy());
 }
 
 #[test]

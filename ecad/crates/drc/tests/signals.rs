@@ -144,7 +144,7 @@ fn pairs_do_not_run_alone_for_long() {
     assert!(alone(2.5).is_empty());
     let found = alone(4.0);
     assert_eq!(found.len(), 1, "{found:?}");
-    assert!(found[0].message.ends_with("(U maximum uncoupled length 3.0000 mm; actual 4.0000 mm)"));
+    assert!(found[0].message.english().ends_with("(U maximum uncoupled length 3.0000 mm; actual 4.0000 mm)"));
 }
 
 const ALL: &str = r#"(rule "L" (condition "A.hasNetChain()") (constraint net_chain_length (min 40mm)))
@@ -172,7 +172,7 @@ fn signals_go_on_behind_parts() {
         ["Track length out of range (rule 'L' min length 40.0000 mm; actual 20.0000 mm)"]
     );
     let found = check("stubs", ALL, &chain(&stubs), Kind::NetChainStubLength);
-    let mut texts: Vec<_> = found.iter().map(|f| (at(f), &f.message[..], f.items.len())).collect();
+    let mut texts: Vec<_> = found.iter().map(|f| (at(f), f.message.english(), f.items.len())).collect();
     texts.sort_unstable();
     let end = "out of range for net chain 'CH'.";
     let [near, far] = [4, 1].map(|l| format!("Stub length ({l}.0000 mm) {end}"));

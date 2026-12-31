@@ -1,6 +1,7 @@
 // Made from KiCad's source and changed, 2026. Copyright The KiCad Developers, GPL-3.0-or-later; see NOTICES.txt.
 //! Rules about the angles between tracks and the length of each piece.
 
+use ecad_say::code;
 use crate::Kind;
 use crate::numbers::angles;
 use crate::report::Broken;
@@ -36,13 +37,13 @@ pub(crate) fn track_angles(site: &Site) -> Vec<Finding<Kind>> {
             let is_low = limit.range.min.is_some_and(|m| actual < m as f64);
             let is_high = limit.range.max.is_some_and(|m| actual > m as f64);
             let (name, wanted) = match limit.range {
-                rules::Range { max: Some(max), .. } if is_high && !is_low => ("max angle", max),
-                rules::Range { min: Some(min), .. } if is_low => ("min angle", min),
+                rules::Range { max: Some(max), .. } if is_high && !is_low => (code("max angle"), max),
+                rules::Range { min: Some(min), .. } if is_low => (code("min angle"), min),
                 _ => continue,
             };
             let [to_have, is] = angles(wanted as f64, actual);
             let detail = format!("({} {name} {to_have}; actual {is})", limit.title());
-            report.add(Kind::TrackAngle, Some(&limit), &detail, at, Some(a.layer), &items);
+            report.add(Kind::TrackAngle, Some(&limit), detail, at, Some(a.layer), &items);
         }
     })
 }
@@ -86,7 +87,7 @@ pub(crate) fn track_pieces(site: &Site) -> Vec<Finding<Kind>> {
         };
         let Some((is_min, wanted, actual)) = broken(&limit.range, length as Nm, length as Nm) else { return };
         let source = source(&limit, is_min, limit.is_implicit);
-        let name = if is_min { "min length" } else { "max length" };
+        let name = if is_min { code("min length") } else { code("max length") };
         let size = Broken { source: &source, name, wanted, actual, more: "" };
         report.add_size(Kind::TrackSegmentLength, &limit, size, at, Some(t.layer), &[item]);
     })

@@ -2,6 +2,7 @@
 //! Whether the board has what its schematic asks for: the same parts, with the same settings and
 //! fields, and each pad on the net of its pin.
 
+use ecad_say::{Said, code, say};
 use crate::Kind;
 use crate::report::Report;
 use crate::site::Site;
@@ -30,7 +31,7 @@ pub(crate) fn parity(site: &Site) -> Vec<Finding<Kind>> {
         // Another footprint in a variant can be a second one of the same name.
         let all = by_name.get(&*c.c.reference).map_or(&[][..], Vec::as_slice);
         let Some(f) = all.iter().find(|f| f.lib_id == c.footprint()).or(all.first()) else {
-            let message = format!("Missing footprint {} ({})", c.c.reference, c.value());
+            let message = say!("Missing footprint {} ({})", c.c.reference, c.value());
             told(&mut report, Kind::MissingFootprint, Pt::default(), message, &[]);
             continue;
         };
@@ -51,7 +52,7 @@ fn told<'a, 'r>(
     report: &'r mut Report<'_, 'a>,
     kind: Kind,
     at: Pt,
-    message: String,
+    message: Said,
     items: &[Item<'a>],
 ) -> Option<&'r mut Finding<Kind>> {
     let finding = report.add(kind, None, "", at, None, items)?;
@@ -84,16 +85,16 @@ impl<'a> Wanted<'a> {
     }
 
     fn value(&self) -> &'a str {
-        self.varied("Value").unwrap_or(&self.c.value).trim()
+        self.varied(code("Value")).unwrap_or(&self.c.value).trim()
     }
 
     fn footprint(&self) -> &'a str {
-        self.varied("Footprint").map(str::trim).filter(|id| !id.is_empty()).unwrap_or(self.c.footprint.trim())
+        self.varied(code("Footprint")).map(str::trim).filter(|id| !id.is_empty()).unwrap_or(self.c.footprint.trim())
     }
 
     /// What is written about a part besides its name, value and footprint.
     fn fields(&self) -> Vec<(&'a str, &'a str)> {
-        const OTHERS: [&str; 4] = ["Reference", "Value", "Footprint", "Component Class"];
+        const OTHERS: [&str; 4] = [code("Reference"), code("Value"), code("Footprint"), code("Component Class")];
         let own = self.c.fields.iter();
         let own = own.map(|(name, value)| (name.as_str(), self.varied(name).unwrap_or(value)));
         let mut all: Vec<_> = own.collect();
@@ -130,11 +131,11 @@ fn attributes<'a>(report: &mut Report<'_, 'a>, c: &Wanted, f: &'a Footprint) {
     let field = f.texts.iter().find(|t| t.field.as_deref() == Some("Value"));
     let value = field.map_or(String::new(), |t| text(report.site, f, t));
     if value != c.value() {
-        let message = format!("Value ({value}) doesn't match symbol value ({})", c.value());
+        let message = say!("Value ({value}) doesn't match symbol value ({})", c.value());
         told(report, Kind::FootprintSymbolMismatch, at, message, &item);
     }
     if name != wanted {
-        let message = format!("{name} doesn't match footprint given by symbol ({wanted})");
+        let message = say!("{name} doesn't match footprint given by symbol ({wanted})");
         told(report, Kind::FootprintSymbolMismatch, at, message, &item);
     }
     let fits = |filter: &String| {
@@ -143,22 +144,22 @@ fn attributes<'a>(report: &mut Report<'_, 'a>, c: &Wanted, f: &'a Footprint) {
     };
     if !c.c.filters.is_empty() && !c.c.filters.iter().any(fits) {
         let filters = c.c.filters.join(" ");
-        let message = format!("{name} doesn't match symbol's footprint filters ({filters})");
+        let message = say!("{name} doesn't match symbol's footprint filters ({filters})");
         told(report, Kind::FootprintFiltersMismatch, at, message, &item);
     }
     let v = c.varied;
     let is_out = |own: Option<bool>, usual: bool| !own.unwrap_or(usual);
     let settings = [
-        ("dnp", "Do not populate", v.and_then(|v| v.dnp).unwrap_or(c.c.dnp)),
-        ("exclude_from_bom", "Exclude from bill of materials", is_out(v.and_then(|v| v.in_bom), c.c.in_bom)),
-        ("exclude_from_sim", "Exclude from simulation", is_out(v.and_then(|v| v.in_simulation), c.c.in_simulation)),
+        ("dnp", say!("Do not populate"), v.and_then(|v| v.dnp).unwrap_or(c.c.dnp)),
+        ("exclude_from_bom", say!("Exclude from bill of materials"), is_out(v.and_then(|v| v.in_bom), c.c.in_bom)),
+        ("exclude_from_sim", say!("Exclude from simulation"), is_out(v.and_then(|v| v.in_simulation), c.c.in_simulation)),
     ];
     // KiCad 11 says nothing where the position files differ, and rightly so: libraries leave out
     // holes and test points there, which their symbols know nothing of.
     for (word, title, is_on) in settings {
         if f.has_attribute(word) != is_on {
             report.add(Kind::FootprintSymbolMismatch, None, "", at, None, &item).into_iter().for_each(|f| {
-                f.message += &format!(": '{title}' settings differ");
+                f.message += say!(": '{title}' settings differ");
             });
         }
     }
@@ -170,7 +171,7 @@ fn text(site: &Site, f: &Footprint, t: &Text) -> String {
 }
 
 /// Fields that each part and each footprint has, also if the file leaves them out.
-const ALWAYS_THERE: [&str; 2] = ["Datasheet", "Description"];
+const ALWAYS_THERE: [&str; 2] = [code("Datasheet"), code("Description")];
 
 /// The first field that differs gives the message, as in KiCad, and the others the details.
 fn fields<'a>(report: &mut Report<'_, 'a>, c: &Wanted, f: &'a Footprint) {
@@ -186,20 +187,20 @@ fn fields<'a>(report: &mut Report<'_, 'a>, c: &Wanted, f: &'a Footprint) {
     for (name, value) in c.fields() {
         let own = of_board(name).map(|t| text(report.site, f, t)).or_else(|| without_place(name));
         let Some(own) = own.or_else(|| ALWAYS_THERE.contains(&name).then(String::new)) else {
-            differ.push(format!("Missing symbol field '{name}' in footprint"));
+            differ.push(say!("Missing symbol field '{name}' in footprint"));
             continue;
         };
         // Older versions of KiCad write `~` for no datasheet.
         let is_blank = |value: &str| matches!(value, "" | "~");
         if own != value && !(name == "Datasheet" && is_blank(&own) && is_blank(value)) {
-            differ.push(format!("Field '{name}' differs (PCB: '{own}', Schematic: '{value}')"));
+            differ.push(say!("Field '{name}' differs (PCB: '{own}', Schematic: '{value}')"));
         }
     }
     let mut differ = differ.into_iter();
     let Some(first) = differ.next() else { return };
     let at = f.transform.translate;
     if let Some(finding) = told(report, Kind::FootprintSymbolFieldMismatch, at, first, &[Item::Footprint(f)]) {
-        finding.details = differ.map(|d| d + ".").collect();
+        finding.details = differ.map(Said::sentence).collect();
     }
 }
 
@@ -215,15 +216,15 @@ fn nets<'a>(report: &mut Report<'_, 'a>, c: &Wanted, f: &'a Footprint) {
         let net = report.site.net_name(p.net);
         let message = match c.terminal(&p.number).map(|t| &*t.net) {
             None | Some("") if net.is_empty() => continue,
-            None => "No corresponding pin found in schematic".to_owned(),
-            Some(wanted) if net.is_empty() => format!("Pad missing net given by schematic ({wanted})"),
+            None => say!("No corresponding pin found in schematic"),
+            Some(wanted) if net.is_empty() => say!("Pad missing net given by schematic ({wanted})"),
             Some(wanted) => {
                 let follows = |more: &str| net.strip_prefix(wanted).is_some_and(|rest| rest.starts_with(more));
                 let is_open = net.starts_with("unconnected-") && follows("") || has_cross(p) && follows("_");
                 if net == wanted || is_open {
                     continue;
                 }
-                format!("Pad net ({net}) doesn't match net given by schematic ({wanted})")
+                say!("Pad net ({net}) doesn't match net given by schematic ({wanted})")
             }
         };
         told(report, Kind::NetConflict, at, message, &[Item::Pad(f, p)]);
@@ -232,7 +233,7 @@ fn nets<'a>(report: &mut Report<'_, 'a>, c: &Wanted, f: &'a Footprint) {
         if !f.pads.iter().any(|p| number(p) == t.number) {
             let is_open = t.net.starts_with("unconnected-");
             let pin = if is_open { t.number.clone() } else { format!("{} ({})", t.number, t.net) };
-            let message = format!("No pad found for pin {pin} in schematic");
+            let message = say!("No pad found for pin {pin} in schematic");
             told(report, Kind::NetConflict, at, message, &[Item::Footprint(f)]);
         }
     }

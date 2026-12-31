@@ -1521,6 +1521,7 @@ dependencies = [
  "ecad-poly",
  "ecad-project",
  "ecad-rules",
+ "ecad-say",
  "ecad-scene",
  "ecad-schematic",
  "ecad-sexpr",
@@ -1558,6 +1559,7 @@ name = "ecad-finding"
 version = "0.2.0"
 dependencies = [
  "ecad-geom",
+ "ecad-say",
  "ecad-sexpr",
 ]
 

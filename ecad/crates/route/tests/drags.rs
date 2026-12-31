@@ -48,7 +48,7 @@ fn faults(board: &Board) -> [Vec<String>; 3] {
         let tell = |f: &ecad_drc::Finding<Kind>| {
             let items: Vec<&str> = f.items.iter().map(|i| &*i.name).collect();
             let (x, y) = (f64::from(f.at.x) / MM, f64::from(f.at.y) / MM);
-            format!("{} {} at {x:.3},{y:.3}", f.message, items.join(" / "))
+            format!("{} {} at {x:.3},{y:.3}", f.message.english().to_owned(), items.join(" / "))
         };
         found.map(tell).collect()
     };

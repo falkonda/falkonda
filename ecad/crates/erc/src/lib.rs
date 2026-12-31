@@ -9,7 +9,7 @@
 //! use ecad_erc::{Settings, check};
 //! let design = ecad_schematic::Design::load("board.kicad_sch".as_ref())?;
 //! for finding in check(&design, &Settings::of(&design), None) {
-//!     println!("{}: {}", finding.kind.key(), finding.message);
+//!     println!("{}: {}", finding.kind.key(), finding.message.english());
 //! }
 //! # Ok::<(), ecad_schematic::LoadError>(())
 //! ```

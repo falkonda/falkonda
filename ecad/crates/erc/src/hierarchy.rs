@@ -1,6 +1,7 @@
 // Made from KiCad's source and changed, 2026. Copyright The KiCad Developers, GPL-3.0-or-later; see NOTICES.txt.
 //! Sheets, and whether their pins fit the labels inside.
 
+use ecad_say::say;
 use crate::facts::{Fact, What, full_uuid};
 use crate::report::Report;
 use crate::{Involved, Kind, describe};
@@ -46,7 +47,7 @@ fn ports(r: &mut Report) {
             let shown = unescape(name);
             let Some((parent, symbol)) = design.sheets[sheet].parent else {
                 for f in found {
-                    let message = format!(
+                    let message = say!(
                         "Hierarchical label '{shown}' in root sheet cannot be connected to \
                          non-existent parent sheet"
                     );
@@ -55,7 +56,7 @@ fn ports(r: &mut Report) {
                 continue;
             };
             if !pins[parent].contains_key(&(symbol as u32, name.clone())) {
-                let message = format!(
+                let message = say!(
                     "Hierarchical label {shown} has no matching sheet pin in the parent sheet"
                 );
                 let items = vec![r.item(sheet, found[0])];
@@ -66,7 +67,7 @@ fn ports(r: &mut Report) {
             let Some(below) = design.below(sheet, *symbol as usize) else { continue };
             if !labels[below].contains_key(name) {
                 let shown = unescape(name);
-                let message = format!(
+                let message = say!(
                     "Sheet pin {shown} has no matching hierarchical label inside the sheet"
                 );
                 let items = vec![r.item(sheet, found[0])];

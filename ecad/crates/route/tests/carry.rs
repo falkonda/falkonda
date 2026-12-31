@@ -72,7 +72,7 @@ fn faults(board: &Board) -> Vec<String> {
     use ecad_drc::Kind::*;
     let bad = [Clearance, ShortingItems, TracksCrossing, UnconnectedItems, TrackDangling, ViaDangling];
     let found = ecad_drc::check(board.clone(), true).findings;
-    found.iter().filter(|f| bad.contains(&f.kind)).map(|f| f.message.clone()).collect()
+    found.iter().filter(|f| bad.contains(&f.kind)).map(|f| f.message.english().to_owned()).collect()
 }
 
 fn net(board: &Board, name: &str) -> NetId {

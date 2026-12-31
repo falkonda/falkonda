@@ -312,7 +312,7 @@ fn accept_designators(path: &Path, report: &mut Report) -> io::Result<()> {
     let found = ecad_erc::check(&design, &settings, None);
     // The check stops at the first one, so this is one finding at most.
     let known = |message: &str| names.iter().any(|n| message.contains(&format!(" {n}?")));
-    for f in found.iter().filter(|f| f.kind == ecad_erc::Kind::Unannotated && known(&f.message)) {
+    for f in found.iter().filter(|f| f.kind == ecad_erc::Kind::Unannotated && known(f.message.english())) {
         settings.exclude(&design, f, "The designator is meant to end in a letter");
     }
     settings.save(&design)

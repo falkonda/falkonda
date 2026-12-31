@@ -66,16 +66,16 @@ pub enum Unmet {
 impl Kind {
     pub fn title(self) -> Said {
         match self {
-            Kind::Page(k) => Said::from(plain::on_page(k)),
-            Kind::Join(k) => k.title().to_owned().into(),
-            Kind::Board(k) => plain::on_board(k).to_owned().into(),
+            Kind::Page(k) => plain::on_page(k),
+            Kind::Join(k) => Said::known(k.title()),
+            Kind::Board(k) => plain::on_board(k),
             Kind::Wish(Unmet::Place) => say!("Part is not where it is wanted"),
             Kind::Wish(Unmet::Height) => say!("Part is too tall"),
             Kind::Wish(Unmet::Rows) => say!("Module does not fit into its pin rows"),
             Kind::Wish(Unmet::Guess) => say!("Size of a module is a guess"),
             Kind::Wish(Unmet::Under) => say!("Part is hidden under a module"),
-            Kind::Bend(k) => k.title().to_owned().into(),
-            Kind::Solder(k) => k.title().to_owned().into(),
+            Kind::Bend(k) => Said::known(k.title()),
+            Kind::Solder(k) => Said::known(k.title()),
         }
     }
 
@@ -178,7 +178,7 @@ struct List {
     /// Something is wrong with the rules themselves.
     trouble: Option<Said>,
     /// How the small parts do in the oven, and what to tell the factory for them.
-    oven: Vec<String>,
+    oven: Vec<Said>,
     /// The state that was looked at last.
     seen: Seen,
     running: Option<Receiver<Looked>>,
@@ -238,7 +238,7 @@ struct Looked {
     fine: Vec<Finding>,
     hidden: Vec<Kind>,
     trouble: Option<Said>,
-    oven: Vec<String>,
+    oven: Vec<Said>,
     wanted: Option<Wanted>,
 }
 
@@ -297,19 +297,19 @@ fn with_supply(design: &Design, name: &str) -> String {
 fn name_of(f: &Finding) -> Said {
     let names: Vec<Said> = f.items.iter().map(|n| plain::item(&n.name)).collect();
     // Its item is the part alone, which may lack many pads.
-    let pin = f.message.strip_prefix("No pad found for pin ").and_then(|m| m.strip_suffix(" in schematic"));
+    let pin = f.message.english().strip_prefix("No pad found for pin ").and_then(|m| m.strip_suffix(" in schematic"));
     if has_no_edge(f) {
         return say!("No edge is drawn yet");
     }
     if let Kind::Bend(_) = f.kind {
-        return f.message.clone().into();
+        return f.message.clone();
     }
     if let Some(words) = off_words(f) {
         return words.into();
     }
     match (pin, &names[..]) {
         (Some(pin), [part]) => say!("{part}, no pad {}", pin.split(" (").next().unwrap_or(pin)),
-        (_, []) => f.message.clone().into(),
+        (_, []) => f.message.clone(),
         // Names have commas of their own.
         (_, [one]) => one.clone(),
         // Of two things that meet, those that have no net would only make the line long.
@@ -321,16 +321,19 @@ fn name_of(f: &Finding) -> Said {
 fn size_words(f: &Finding) -> Option<Said> {
     let (is, wants) = f.actual.zip(f.wanted)?;
     let mm = |v: i32| crate::facts::Unit::Millimetre.length((f64::from(v) / 1e2).round() * 1e2);
-    let after = |key: &str| f.message.split(key).nth(1)?.split('\'').next().filter(|n| !n.is_empty());
-    let who = match (after("netclass '"), after("rule '")) {
-        (_, Some(rule)) => say!("Rule {rule} wants"),
-        (Some(class), _) if class != "Default" => say!("Net class {class} wants"),
-        _ => say!("The rules of the board want"),
-    };
-    let limit = if is < wants { say!("at least") } else { say!("at most") };
+    let after = |key: &str| f.message.english().split(key).nth(1)?.split('\'').next().filter(|n| !n.is_empty());
+    let (class, rule) = (after("netclass '").filter(|c| *c != "Default"), after("rule '"));
+    let is_least = is < wants;
     let (is, wants) = (mm(is), mm(wants));
     // Parts that meet have 0 mm between them and need no more. That says nothing.
-    (is != wants).then(|| say!("It is {is} here. {who} {limit} {wants}"))
+    (is != wants).then(|| match (rule, class, is_least) {
+        (Some(rule), _, true) => say!("It is {is} here. Rule {rule} wants at least {wants}"),
+        (Some(rule), _, false) => say!("It is {is} here. Rule {rule} wants at most {wants}"),
+        (_, Some(class), true) => say!("It is {is} here. Net class {class} wants at least {wants}"),
+        (_, Some(class), false) => say!("It is {is} here. Net class {class} wants at most {wants}"),
+        (.., true) => say!("It is {is} here. The rules of the board want at least {wants}"),
+        (.., false) => say!("It is {is} here. The rules of the board want at most {wants}"),
+    })
 }
 
 /// What the guide says about a mistake: where it is, by how much, and what helps.
@@ -338,7 +341,7 @@ fn says_of(f: &Finding) -> Said {
     let name = name_of(f);
     let off = off_words(f).is_none().then(|| size_words(f)).flatten().map_or(Said::default(), |w| say!("{w}. "));
     let help = match f.kind {
-        Kind::Solder(_) => f.message.clone().into(),
+        Kind::Solder(_) => f.message.clone(),
         _ => remedy_of(f).unwrap_or_default(),
     };
     say!("{name}. {off}{help}")
@@ -389,7 +392,7 @@ impl Looked {
         let found = checked.findings.into_iter().filter(|f| f.kind != OnBoard::UnconnectedItems);
         // A file of an older KiCad has no place for this, so nobody could settle it.
         let is_old = !board.can_hold("exclude_from_sim");
-        let found = found.filter(|f| !(is_old && f.message.contains("'Exclude from simulation'")));
+        let found = found.filter(|f| !(is_old && f.message.english().contains("'Exclude from simulation'")));
         // Nobody has done anything wrong before there is anything.
         let found = found.filter(|f| !(is_blank && f.kind == OnBoard::InvalidOutline));
         let found = found.filter(|f| f.severity != Severity::Ignore).map(|f| {
@@ -415,7 +418,7 @@ impl Looked {
 /// Those that stand next to each other and read the same, as hundreds of equal vias do.
 fn alike(group: &[Finding]) -> Vec<Range<usize>> {
     // Its message says which pad.
-    let is_pad = |f: &Finding| f.message.starts_with("No pad found");
+    let is_pad = |f: &Finding| f.message.english().starts_with("No pad found");
     let same = |a: &Finding, b: &Finding| {
         let is_same = a.sheet == b.sheet && a.items.len() == b.items.len() && !a.items.is_empty();
         is_same
@@ -439,7 +442,7 @@ pub(crate) fn is_blank(b: &Board) -> bool {
 
 /// Whether it is about a board without any edge.
 fn has_no_edge(f: &Finding) -> bool {
-    f.kind == Kind::Board(OnBoard::InvalidOutline) && f.message.contains("no edges found")
+    f.kind == Kind::Board(OnBoard::InvalidOutline) && f.message.english().contains("no edges found")
 }
 
 /// The parts that are not where a person wants them, or taller than they may be, and modules that don't fit.
@@ -838,7 +841,7 @@ impl App {
             let is_error = first.severity == Severity::Error;
             let level = if is_error { Level::Problem } else { Level::Advice };
             let title = match group.len() {
-                1 => Said::from(first.kind.title().to_owned()),
+                1 => first.kind.title(),
                 n => say!("{}, {n} times", first.kind.title()),
             };
             let mut tip = Tip::new(key, level, title).lesson("checks");
@@ -923,7 +926,7 @@ impl App {
             Decision::Unbend(i) => {
                 let found = self.checks.list().found.as_ref().and_then(|f| f.get(i));
                 if let Some(says) = found.map(|f| f.message.clone()) {
-                    self.put_bend_right(&says);
+                    self.put_bend_right(says.english());
                 }
             }
             Decision::Put(i) | Decision::Keep(i) | Decision::Right(i) | Decision::Apart(i) | Decision::Alone(i) => {
@@ -1171,11 +1174,11 @@ impl App {
                         // On a board the message has the sizes.
                         let words = match (remedy_of(f), kind) {
                             (Some(r), Kind::Board(_) | Kind::Join(_) | Kind::Wish(_)) => {
-                                let size = size_words(f).unwrap_or_else(|| f.message.clone().into());
+                                let size = size_words(f).unwrap_or_else(|| f.message.clone());
                                 Said::from(say!("{size}. {r}"))
                             }
                             (Some(r), _) => r.to_owned().into(),
-                            (None, _) => size_words(f).unwrap_or_else(|| f.message.clone().into()),
+                            (None, _) => size_words(f).unwrap_or_else(|| f.message.clone()),
                         };
                         if these.len() > 1 {
                             let which = one - these.start + 1;
@@ -1321,7 +1324,7 @@ impl App {
 
             y += GAP;
             for words in &list.oven {
-                says(ui, &mut y, &Said::from(words.to_owned()), theme::QUIET);
+                says(ui, &mut y, words, theme::QUIET);
             }
             let left_out = list.fine.len() + list.hidden.len();
             if left_out > 0
@@ -1331,7 +1334,7 @@ impl App {
                 let kinds =
                     kinds.map(|(i, k)| (Decision::Unhide(i), say!("All: {}", k.title())));
                 let single = list.fine.iter().enumerate();
-                let single = single.map(|(i, f)| (Decision::Mind(i), Said::from(f.message.clone())));
+                let single = single.map(|(i, f)| (Decision::Mind(i), f.message.clone()));
                 for (n, (choice, words)) in kinds.chain(single).enumerate() {
                     let lines = ui.wrapped(&words, at.w - 44.0, 3, small);
                     let h = lines.len() as f32 * STEP + theme::BUTTON + 3.0 * GAP;

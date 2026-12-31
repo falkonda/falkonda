@@ -13,6 +13,7 @@ ecad-geom.workspace = true
 ecad-heat.workspace = true
 ecad-poly.workspace = true
 ecad-rules.workspace = true
+ecad-say.workspace = true
 ecad-scene.workspace = true
 ecad-shape.workspace = true
 ecad-signal.workspace = true

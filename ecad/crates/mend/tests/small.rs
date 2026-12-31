@@ -38,7 +38,7 @@ fn mender(items: &str) -> Mender {
 }
 
 fn mend(mender: &Mender, kind: Kind) -> Result<Mend, Refusal> {
-    let all: Vec<_> = mender.findings().map(|f| (f.kind, &f.message)).collect();
+    let all: Vec<_> = mender.findings().map(|f| (f.kind, f.message.english())).collect();
     let f = mender.findings().find(|f| f.kind == kind);
     let f = f.unwrap_or_else(|| panic!("no {kind:?} in {all:?}"));
     mender.mend(f, &Compute::new(Choice::default()), &Watch::default())

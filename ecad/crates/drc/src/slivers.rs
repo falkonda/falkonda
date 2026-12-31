@@ -27,7 +27,7 @@ pub(crate) fn slivers(site: &Site) -> Vec<Finding<Kind>> {
         let detail = format!("({})", site.rules.layer_name(sheet.layer));
         for p in &joined(site, sheet).polygons {
             for at in sharp_corners(&p.outline) {
-                report.add(Kind::CopperSliver, None, &detail, at, Some(sheet.layer), &[]);
+                report.add(Kind::CopperSliver, None, detail.clone(), at, Some(sheet.layer), &[]);
             }
         }
         report.found

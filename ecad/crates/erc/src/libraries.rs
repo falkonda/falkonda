@@ -1,6 +1,7 @@
 // Made from KiCad's source and changed, 2026. Copyright The KiCad Developers, GPL-3.0-or-later; see NOTICES.txt.
 //! Symbols that are not in their library, or not as the library has them now.
 
+use ecad_say::{Said, code, say};
 use crate::parts::footprint;
 use crate::report::Report;
 use crate::{Kind, SymbolRules};
@@ -41,16 +42,16 @@ fn footprints(r: &mut Report, libraries: &Libraries) {
                 match names {
                     Ok(names) if names.contains(name) => continue,
                     Err(LibraryError::Unsupported { .. }) => continue,
-                    Err(LibraryError::UnknownLibrary(_)) => format!(
+                    Err(LibraryError::UnknownLibrary(_)) => say!(
                         "The current configuration does not include the footprint library '{library}'"
                     ),
-                    Err(LibraryError::Disabled(_)) => format!(
+                    Err(LibraryError::Disabled(_)) => say!(
                         "The footprint library '{library}' is not enabled in the current configuration"
                     ),
-                    _ => format!("Footprint '{name}' not found in library '{library}'"),
+                    _ => say!("Footprint '{name}' not found in library '{library}'"),
                 }
             }
-            _ => format!("'{id}' is not a valid footprint identifier"),
+            _ => say!("'{id}' is not a valid footprint identifier"),
         };
         let part = &design.parts[i];
         let at = design.symbol(part).at;
@@ -99,7 +100,7 @@ fn symbols(r: &mut Report, libraries: &Libraries) {
         let Some(lib) = symbol.lib else { continue };
         let id = symbol.lib_id.split_once(':').unwrap_or(("", &symbol.lib_id));
         if let Some((kind, message)) = answers.get(&(id, design.sheets[part.sheet].page, lib)) {
-            r.say(*kind, message.as_str(), part.sheet, symbol.at, vec![r.part(i)]);
+            r.say(*kind, message.clone(), part.sheet, symbol.at, vec![r.part(i)]);
         }
     }
 }
@@ -130,19 +131,19 @@ fn judge(
     name: &str,
     page: &Page,
     own: &LibSymbol,
-) -> Option<(Kind, String)> {
+) -> Option<(Kind, Said)> {
     let (library, shown) = (unescape(library), unescape(name));
     let issue = |message| Some((Kind::LibSymbolIssues, message));
     let symbols = match shelf {
         Shelf::Foreign => return None,
         Shelf::Unknown => {
-            return issue(format!(
+            return issue(say!(
                 "The current configuration does not include the symbol library '{library}'"
             ));
         }
         Shelf::NotThere(l) => {
             let path = l.path.as_ref().map_or(l.uri.clone(), |p| p.display().to_string());
-            return issue(format!("The symbol library '{library}' was not found at '{path}'"));
+            return issue(say!("The symbol library '{library}' was not found at '{path}'"));
         }
         Shelf::Read(symbols) => symbols.symbol(name),
         Shelf::Pack(library) => library.symbol(name),
@@ -152,7 +153,7 @@ fn judge(
         // Without a network, nobody knows whether the design has a fault.
         Err(LibraryError::File(..)) => return None,
         Err(_) => {
-            return issue(format!("Symbol '{shown}' not found in symbol library '{library}'"));
+            return issue(say!("Symbol '{shown}' not found in symbol library '{library}'"));
         }
     };
     if !r.wants(Kind::LibSymbolMismatch) || (!own.same_number_joined && has_number_twice(own)) {
@@ -163,7 +164,7 @@ fn judge(
     let own = Side { doc: &page.doc, symbol: own, fields: page.lib_fields(own) };
     let same = is_same(&theirs, &own, &r.settings.symbols);
     (!same).then(|| {
-        let message = format!("Symbol '{shown}' doesn't match copy in library '{library}'");
+        let message = say!("Symbol '{shown}' doesn't match copy in library '{library}'");
         (Kind::LibSymbolMismatch, message)
     })
 }
@@ -220,12 +221,12 @@ impl Side<'_> {
     }
 }
 
-const ALWAYS: [&str; 5] = ["Reference", "Value", "Footprint", "Datasheet", "Description"];
+const ALWAYS: [&str; 5] = [code("Reference"), code("Value"), code("Footprint"), code("Datasheet"), code("Description")];
 /// These are kept as fields in files, but are none.
 const HIDDEN: [&str; 3] = ["ki_keywords", "ki_fp_filters", "ki_locked"];
 
 fn plain_name(name: &str) -> &str {
-    if name == "ki_description" { "Description" } else { name }
+    if name == "ki_description" { code("Description") } else { name }
 }
 
 fn is_same(theirs: &Side, own: &Side, rules: &SymbolRules) -> bool {

@@ -66,7 +66,7 @@ fn faults(b: &Board) -> Vec<String> {
     use ecad_drc::Kind;
     let kinds = [Kind::Clearance, Kind::HoleClearance, Kind::CopperEdgeClearance, Kind::ShortingItems, Kind::TracksCrossing];
     let checked = ecad_drc::check(b.clone(), true);
-    checked.findings.iter().filter(|f| kinds.contains(&f.kind)).map(|f| format!("{} {:?}", f.message, f.items)).collect()
+    checked.findings.iter().filter(|f| kinds.contains(&f.kind)).map(|f| format!("{} {:?}", f.message.english().to_owned(), f.items)).collect()
 }
 
 /// How much of the positive line lies next to the other one, and how long both are.

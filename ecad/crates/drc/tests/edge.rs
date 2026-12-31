@@ -61,7 +61,7 @@ fn some_pads_belong_to_the_edge() {
 fn copper_outside_is_lost() {
     let of = |edge: &str, items: &str| {
         let found = findings("outside", "", &(edge.to_owned() + items), &[Kind::CopperOutsideBoard]);
-        found.iter().map(|f| (f.message.clone(), at(f))).collect::<Vec<_>>()
+        found.iter().map(|f| (f.message.english().to_owned(), at(f))).collect::<Vec<_>>()
     };
     let lost = pad(25.0, 5.0, TOP, "");
     let found = of(&frame(), &lost);
@@ -85,7 +85,7 @@ fn outlines_must_be_closed() {
     assert_eq!(at(&found[0]), (0, 200_000));
     let speck = r#"(gr_circle (center 5 5) (end 5.000001 5) (stroke (width 0.1) (type solid)) (layer "Edge.Cuts"))"#;
     let found = of(&(frame() + speck));
-    assert!(found[0].message.contains("(circle has null or very small radius: 1 nm)"), "{found:?}");
+    assert!(found[0].message.english().contains("(circle has null or very small radius: 1 nm)"), "{found:?}");
 }
 
 #[test]
@@ -123,7 +123,7 @@ fn silkscreen_can_have_rules() {
     let of = |rules: &str, y: f64| findings("ink", rules, &(text("b", 5.0) + &text("a", y)), SILK);
     let found = of(rule, 6.2);
     assert_eq!((found.len(), found[0].kind), (1, Kind::SilkOverlap));
-    assert!(found[0].message.starts_with("Silkscreen clearance (rule 'ink' clearance 0.2000 mm; actual 0."));
+    assert!(found[0].message.english().starts_with("Silkscreen clearance (rule 'ink' clearance 0.2000 mm; actual 0."));
     assert!(found[0].items[0].uuid.ends_with('a') && found[0].items[1].uuid.ends_with('b'));
     assert!(of(rule, 7.0).is_empty() && of("", 6.2).is_empty());
 }

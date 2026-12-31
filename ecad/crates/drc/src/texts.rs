@@ -1,6 +1,7 @@
 // Made from KiCad's source and changed, 2026. Copyright The KiCad Developers, GPL-3.0-or-later; see NOTICES.txt.
 //! Whether texts and lines can be read once they are printed.
 
+use ecad_say::say;
 use crate::Kind;
 use crate::describe::place;
 use crate::report::{Broken, Report};
@@ -63,7 +64,7 @@ fn text<'a>(report: &mut Report<'_, 'a>, item: Item<'a>, t: &Text) {
     } else if let Some(limit) = limit(report.site, rules::Kind::LineWidth, item, t.layer)
         && t.drawn.iter().any(|l| is_thin(l.iter().map(ring_of).collect(), limit.min()))
     {
-        let detail = "(TrueType font characters with insufficient stroke weight)";
+        let detail = say!("(TrueType font characters with insufficient stroke weight)");
         report.add(Kind::LineWidth, Some(&limit), detail, place(item), Some(t.layer), &[item]);
     }
     size(report, Kind::TextHeight, rules::Kind::TextHeight, item, t.layer, t.size.y, "height");

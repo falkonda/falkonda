@@ -9,7 +9,7 @@ fn main() {
         let Ok(design) = Design::load(f.as_ref()) else { continue };
         println!("design\t{f}\t{}", design.parts.len());
         for s in slips(&design, &Nets::new(&design)) {
-            println!("{}\t{f}\t{}", s.kind.key(), s.message);
+            println!("{}\t{f}\t{}", s.kind.key(), s.message.english());
         }
     }
 }

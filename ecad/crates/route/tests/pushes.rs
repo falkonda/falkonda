@@ -39,7 +39,7 @@ fn faults(board: &Board) -> Vec<String> {
     ];
     let mut board = board.clone();
     board.zones.clear();
-    ecad_drc::check(board, true).findings.iter().filter(|f| kinds.contains(&f.kind)).map(|f| format!("{:?} {}", f.at, f.message)).collect()
+    ecad_drc::check(board, true).findings.iter().filter(|f| kinds.contains(&f.kind)).map(|f| format!("{:?} {}", f.at, f.message.english().to_owned())).collect()
 }
 
 #[derive(Default, Debug)]

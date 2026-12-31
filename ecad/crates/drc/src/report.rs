@@ -1,3 +1,4 @@
+use ecad_say::Said;
 use crate::numbers::pair;
 use crate::site::Site;
 use crate::{Kind, describe};
@@ -39,7 +40,7 @@ impl<'s, 'a> Report<'s, 'a> {
         &mut self,
         kind: Kind,
         limit: Option<&Limit>,
-        detail: &str,
+        detail: impl Into<Said>,
         at: Pt,
         layer: Option<Layer>,
         items: &[Item<'a>],
@@ -54,8 +55,7 @@ impl<'s, 'a> Report<'s, 'a> {
             return None;
         }
         let severity = self.site.severity(kind, limit);
-        let title = kind.title();
-        let message = if detail.is_empty() { title.to_owned() } else { format!("{title} {detail}") };
+        let message = Said::known(kind.title()).then(detail.into(), " ");
         let mut finding = Finding::new(kind, severity, message, at);
         finding.layer = layer.map(Layer::name);
         finding.items = items.iter().filter_map(|i| self.involved(*i)).collect();
@@ -80,8 +80,9 @@ impl<'s, 'a> Report<'s, 'a> {
     ) -> Option<&mut Finding<Kind>> {
         let Broken { source, name, wanted, actual, more } = broken;
         let [to_have, is] = pair(wanted, actual);
+        // For the report. People read `wanted` and `actual` in words of their own.
         let detail = format!("({source} {name} {to_have}; actual {is}{more})");
-        let f = self.add(kind, Some(limit), &detail, at, layer, items)?;
+        let f = self.add(kind, Some(limit), detail, at, layer, items)?;
         (f.wanted, f.actual) = (Some(wanted), Some(actual));
         Some(f)
     }

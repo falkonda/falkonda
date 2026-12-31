@@ -52,7 +52,7 @@ fn print(design: &Design, found: &[Finding<Kind>]) {
         }
         let note = if f.excluded.is_some() { ", excluded" } else { "" };
         let (x, y) = (mm(f.at.x), mm(f.at.y));
-        println!("  {} at {x}, {y}: {} [{}{note}]", f.severity.name(), f.message, f.kind.key());
+        println!("  {} at {x}, {y}: {} [{}{note}]", f.severity.name(), f.message.english(), f.kind.key());
         for i in &f.items {
             println!("    {} at {}, {}", i.name, mm(i.at.x), mm(i.at.y));
         }
@@ -70,7 +70,7 @@ fn to_json(design: &Design, f: &Finding<Kind>) -> Value {
     json!({
         "kind": f.kind.key(),
         "severity": f.severity.name(),
-        "message": f.message,
+        "message": f.message.english(),
         "sheet": sheet(f.sheet),
         "at": at(f.at),
         "items": items,

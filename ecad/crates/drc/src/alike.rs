@@ -1,6 +1,7 @@
 // Made from KiCad's source and changed, 2026. Copyright The KiCad Developers, GPL-3.0-or-later; see NOTICES.txt.
 //! What is different between a footprint on a board and the same one in its library.
 
+use ecad_say::{Said, say};
 use ecad_board::{
     Barcode, Board, Drill, Fill, Footprint, Geometry, Layer, LayerSet, Pad, PadCopper, PadKind, PadShape, PadStack,
     Shape, Zone, net_tie_groups,
@@ -29,21 +30,21 @@ pub(crate) struct Side<'a> {
 /// Goes through the footprint on the board `a` and the one from its library `b`. `name` says what
 /// people call a part of the first. What belongs to the design and not to the part, such as texts
 /// and own clearances, is not looked at.
-pub(crate) fn differences(a: &Side, b: &Side, name: &dyn Fn(Item) -> String) -> Vec<String> {
-    let mut out: Vec<String> = Vec::new();
-    let mut note = |is_other: bool, words: &str| {
+pub(crate) fn differences(a: &Side, b: &Side, name: &dyn Fn(Item) -> Said) -> Vec<Said> {
+    let mut out: Vec<Said> = Vec::new();
+    let mut note = |is_other: bool, words: Said| {
         if is_other {
-            out.push(words.to_owned());
+            out.push(words);
         }
     };
     let bridges = "allow_soldermask_bridges";
-    note(a.mounting() != b.mounting(), "Footprint types differ.");
+    note(a.mounting() != b.mounting(), say!("Footprint types differ"));
     note(
         a.footprint.has_attribute(bridges) != b.footprint.has_attribute(bridges),
-        "'Allow bridged solder mask apertures between pads' settings differ.",
+        say!("'Allow bridged solder mask apertures between pads' settings differ"),
     );
-    note(a.words("stackup") != b.words("stackup"), "Footprint stackup differs.");
-    note(a.net_ties() != b.net_ties(), "Net tie pad groups differ.");
+    note(a.words("stackup") != b.words("stackup"), say!("Footprint stackup differs"));
+    note(a.net_ties() != b.net_ties(), say!("Net tie pad groups differ"));
     out.extend(shapes(a, b, name));
     out.extend(barcodes(a, b, name));
     out.extend(pads(a, b));
@@ -53,20 +54,20 @@ pub(crate) fn differences(a: &Side, b: &Side, name: &dyn Fn(Item) -> String) -> 
 
 /// What is different between a footprint of a board and one from a library, in the words of the check. Models in 3D are
 /// looked at too, as a check has no reason to.
-pub fn differs_from(board: &Board, footprint: &Footprint, library: &Doc) -> Vec<String> {
+pub fn differs_from(board: &Board, footprint: &Footprint, library: &Doc) -> Vec<Said> {
     let version = library.find(library.root(), "version").and_then(|n| library.arg(n, 0));
     let version = version.and_then(|a| library.raw(a).parse().ok()).unwrap_or(0);
     let other = Footprint::of_library(library);
     let own = Side { board, doc: &board.doc, version: board.version, footprint };
     let theirs = Side { board, doc: library, version, footprint: &other };
     let name = |item: Item| match item {
-        Item::Barcode(..) => "A barcode",
-        Item::Zone(..) => "A rule area",
-        _ => "A drawing",
+        Item::Barcode(..) => say!("A barcode"),
+        Item::Zone(..) => say!("A rule area"),
+        _ => say!("A drawing"),
     };
-    let mut out = differences(&own, &theirs, &|i| name(i).to_owned());
+    let mut out = differences(&own, &theirs, &|i| name(i));
     if bodies(&board.doc, footprint.node) != bodies(library, library.root()) {
-        out.push("3D model differs.".to_owned());
+        out.push(say!("3D model differs."));
     }
     out
 }
@@ -98,40 +99,40 @@ fn bodies(doc: &Doc, footprint: NodeId) -> Vec<(String, [i64; 9], String)> {
 }
 
 /// Tells each thing once, and how often it was there.
-fn counted(all: Vec<String>) -> Vec<String> {
-    let mut out: Vec<(String, usize)> = Vec::new();
+fn counted(all: Vec<Said>) -> Vec<Said> {
+    let mut out: Vec<(Said, usize)> = Vec::new();
     for words in all {
         match out.iter_mut().find(|(w, _)| *w == words) {
             Some((_, n)) => *n += 1,
             None => out.push((words, 1)),
         }
     }
-    let with_number = |(words, n): (String, usize)| match n {
-        1 => words,
-        n => format!("{} ({n} times).", words.trim_end_matches('.')),
+    let with_number = |(words, n): (Said, usize)| match n {
+        1 => say!("{words}."),
+        n => say!("{words} ({n} times)."),
     };
     out.into_iter().map(with_number).collect()
 }
 
-fn count(what: &str, a: usize, b: usize) -> String {
-    format!("{what} count differs: {a} on the board, {b} in the library.")
+fn count(what: Said, a: usize, b: usize) -> Said {
+    say!("{what} count differs: {a} on the board, {b} in the library")
 }
 
-fn shapes(a: &Side, b: &Side, name: &dyn Fn(Item) -> String) -> Vec<String> {
+fn shapes(a: &Side, b: &Side, name: &dyn Fn(Item) -> Said) -> Vec<Said> {
     let (own, others) = (&a.footprint.shapes, &b.footprint.shapes);
     if own.len() != others.len() {
-        return vec![count("Graphic item", own.len(), others.len())];
+        return vec![count(say!("Graphic item"), own.len(), others.len())];
     }
     let drawn = |side: &Side, all: &[Shape]| all.iter().map(|s| side.shape(s)).collect::<Vec<_>>();
     let (x, y) = (drawn(a, own), drawn(b, others));
     let (left, _) = unmatched(x.len(), y.len(), |i, k| x[i].is_like(&y[k]));
-    left.into_iter().map(|i| format!("{} differs.", name(Item::Shape(Some(a.footprint), &own[i])))).collect()
+    left.into_iter().map(|i| say!("{} differs", name(Item::Shape(Some(a.footprint), &own[i])))).collect()
 }
 
-fn barcodes(a: &Side, b: &Side, name: &dyn Fn(Item) -> String) -> Vec<String> {
+fn barcodes(a: &Side, b: &Side, name: &dyn Fn(Item) -> Said) -> Vec<Said> {
     let (own, others) = (&a.footprint.barcodes, &b.footprint.barcodes);
     if own.len() != others.len() {
-        return vec![count("Barcode", own.len(), others.len())];
+        return vec![count(say!("Barcode"), own.len(), others.len())];
     }
     let correction = |side: &Side, c: &Barcode| side.word(c.text.node, "ecc_level");
     let is_like = |x: &Barcode, y: &Barcode| {
@@ -141,13 +142,13 @@ fn barcodes(a: &Side, b: &Side, name: &dyn Fn(Item) -> String) -> Vec<String> {
             && correction(a, x) == correction(b, y)
     };
     let (left, _) = unmatched(own.len(), others.len(), |i, k| is_like(&own[i], &others[k]));
-    left.into_iter().map(|i| format!("{} differs.", name(Item::Barcode(Some(a.footprint), &own[i])))).collect()
+    left.into_iter().map(|i| say!("{} differs", name(Item::Barcode(Some(a.footprint), &own[i])))).collect()
 }
 
-fn pads(a: &Side, b: &Side) -> Vec<String> {
+fn pads(a: &Side, b: &Side) -> Vec<Said> {
     let (own, others) = (&a.footprint.pads, &b.footprint.pads);
     if own.len() != others.len() {
-        return vec![count("Pad", own.len(), others.len())];
+        return vec![count(say!("Pad"), own.len(), others.len())];
     }
     let of_pad = |i: usize, k: usize| pad(a, &own[i], b, &others[k]);
     let has_same_number = |i: usize, k: usize| number(&own[i]) == number(&others[k]);
@@ -166,10 +167,10 @@ fn pads(a: &Side, b: &Side) -> Vec<String> {
                 missing.retain(|&m| m != k);
                 out.extend(of_pad(i, k));
             }
-            None => out.push(format!("Pad {} is not in the library.", number(&own[i]))),
+            None => out.push(say!("Pad {} is not in the library", number(&own[i]))),
         }
     }
-    out.extend(missing.into_iter().map(|k| format!("Pad {} of the library is missing.", number(&others[k]))));
+    out.extend(missing.into_iter().map(|k| say!("Pad {} of the library is missing", number(&others[k]))));
     out
 }
 
@@ -179,23 +180,23 @@ fn number(p: &Pad) -> &str {
 }
 
 /// What differs between two pads.
-fn pad(a: &Side, x: &Pad, b: &Side, y: &Pad) -> Vec<String> {
+fn pad(a: &Side, x: &Pad, b: &Side, y: &Pad) -> Vec<Said> {
     let mut out = Vec::new();
-    let mut note = |is_other: bool, words: &str| {
+    let mut note = |is_other: bool, words: Said| {
         if is_other {
-            out.push(format!("Pad {} {words}.", x.number));
+            out.push(say!("Pad {} {words}", x.number));
         }
     };
     let length = |side: &Side, p: &Pad| parse_mm(&side.word(p.node, "die_length")).unwrap_or(0);
     let every_inner = a.words("stackup").is_none();
-    note(length(a, x) != length(b, y), "pad to die length differs");
-    note(!is_near(a.point(x.position), b.point(y.position), TINY), "position differs");
+    note(length(a, x) != length(b, y), say!("pad to die length differs"));
+    note(!is_near(a.point(x.position), b.point(y.position), TINY), say!("position differs"));
     note(
         x.unconnected != y.unconnected || !fits(a.layers(x.layers), b.layers(y.layers), every_inner),
-        "layers differ",
+        say!("layers differ"),
     );
-    note(x.kind != y.kind, "pad type differs");
-    note(a.word(x.node, "property") != b.word(y.node, "property"), "fabrication property differs");
+    note(x.kind != y.kind, say!("pad type differs"));
+    note(a.word(x.node, "property") != b.word(y.node, "property"), say!("fabrication property differs"));
     let layers = own_layers(a.board, &x.stack, &y.stack);
     let copper: Vec<_> = layers
         .iter()
@@ -203,43 +204,43 @@ fn pad(a: &Side, x: &Pad, b: &Side, y: &Pad) -> Vec<String> {
         .collect();
     let holes = [x.drill, y.drill].map(|d| d.unwrap_or(Drill { size: Pt::default(), slot: false }));
     let turn = (a.turn(x.angle).0 - b.turn(y.angle).0).rem_euclid(360.0);
-    note(is_turned(turn, &copper, &holes), "orientation differs");
+    note(is_turned(turn, &copper, &holes), say!("orientation differs"));
     for (layer, x, y) in &copper {
-        let mut note = |is_other: bool, words: &str| note(is_other, &format!("{words} on layer {}", layer.name()));
+        let mut note = |is_other: bool, words: Said| note(is_other, say!("{words} on layer {}", layer.name()));
         let is_round = matches!((&x.shape, &y.shape), (PadShape::Circle, PadShape::Circle));
         let is_other = std::mem::discriminant(&x.shape) != std::mem::discriminant(&y.shape);
-        note(is_other, "pad shape type differs");
-        note(x.size.x != y.size.x || x.size.y != y.size.y && !is_round, "size differs");
-        note(!is_near(x.offset, y.offset, TINY), "shape offset from hole differs");
+        note(is_other, say!("pad shape type differs"));
+        note(x.size.x != y.size.x || x.size.y != y.size.y && !is_round, say!("size differs"));
+        note(!is_near(x.offset, y.offset, TINY), say!("shape offset from hole differs"));
         let is_other = |a: f64, b: f64| (a - b).abs() > TINY_NUMBER;
         match (&x.shape, &y.shape) {
             (PadShape::Trapezoid { delta }, PadShape::Trapezoid { delta: other }) => {
-                note(delta != other, "trapezoid delta differs");
+                note(delta != other, say!("trapezoid delta differs"));
             }
             (PadShape::RoundRect { radius_ratio: r }, PadShape::RoundRect { radius_ratio: other }) => {
-                note(is_other(*r, *other), "rounded corners differ");
+                note(is_other(*r, *other), say!("rounded corners differ"));
             }
             (
                 PadShape::ChamferedRect { radius_ratio, chamfer_ratio, corners },
                 PadShape::ChamferedRect { radius_ratio: r, chamfer_ratio: c, corners: o },
             ) => {
-                note(is_other(*radius_ratio, *r), "rounded corners differ");
-                note(is_other(*chamfer_ratio, *c), "chamfered corner sizes differ");
-                note(corners != o, "chamfered corners differ");
+                note(is_other(*radius_ratio, *r), say!("rounded corners differ"));
+                note(is_other(*chamfer_ratio, *c), say!("chamfered corner sizes differ"));
+                note(corners != o, say!("chamfered corners differ"));
             }
             (PadShape::Custom { round_anchor, shapes }, PadShape::Custom { round_anchor: r, shapes: others }) => {
                 let drawn = |s: &Shape| Drawn { is_copper: true, ..Drawn::new(s, |p| p, LayerSet::EMPTY) };
                 let [x, y] = [shapes, others].map(|all| all.iter().map(drawn).collect::<Vec<_>>());
                 let is_like = |i: usize, k: usize| x[i].is_like(&y[k]);
                 let is_same = x.len() == y.len() && unmatched(x.len(), y.len(), is_like).0.is_empty();
-                note(round_anchor != r || !is_same, "shape primitives differ");
+                note(round_anchor != r || !is_same, say!("shape primitives differ"));
             }
             _ => {}
         }
     }
     let [x, y] = holes;
-    note(x.slot != y.slot, "drill shape differs");
-    note(x.size.x != y.size.x || x.size.y != y.size.y && (x.slot || y.slot), "drill size differs");
+    note(x.slot != y.slot, say!("drill shape differs"));
+    note(x.size.x != y.size.x || x.size.y != y.size.y && (x.slot || y.slot), say!("drill size differs"));
     out
 }
 
@@ -285,24 +286,24 @@ fn fits(own: LayerSet, wanted: LayerSet, every_inner: bool) -> bool {
     own == wanted || every_inner && outer(own) == outer(wanted) && wanted.iter().all(is_there)
 }
 
-fn zones(a: &Side, b: &Side, name: &dyn Fn(Item) -> String) -> Vec<String> {
+fn zones(a: &Side, b: &Side, name: &dyn Fn(Item) -> Said) -> Vec<Said> {
     let (own, others) = (&a.footprint.zones, &b.footprint.zones);
     if own.len() != others.len() {
-        return vec![count("Rule area", own.len(), others.len())];
+        return vec![count(say!("Rule area"), own.len(), others.len())];
     }
     let of_zone = |i: usize, k: usize| zone(a, &own[i], b, &others[k]);
     match unmatched(own.len(), others.len(), |i, k| of_zone(i, k).is_empty()) {
         (left, missing) if left.len() == 1 && missing.len() == 1 => {
             let name = name(Item::Zone(Some(a.footprint), &own[left[0]]));
-            of_zone(left[0], missing[0]).into_iter().map(|words| format!("{name} {words}.")).collect()
+            of_zone(left[0], missing[0]).into_iter().map(|words| say!("{name} {words}")).collect()
         }
         (left, _) if left.is_empty() => Vec::new(),
-        _ => vec!["Multiple rule areas differ.".to_owned()],
+        _ => vec![say!("Multiple rule areas differ")],
     }
 }
 
 /// What differs between two zones.
-fn zone(a: &Side, x: &Zone, b: &Side, y: &Zone) -> Vec<&'static str> {
+fn zone(a: &Side, x: &Zone, b: &Side, y: &Zone) -> Vec<Said> {
     let word = |side: &Side, z: &Zone, list: &str, name: &str| {
         side.doc.find(z.node, list).map_or(String::new(), |l| side.word(l, name))
     };
@@ -323,20 +324,20 @@ fn zone(a: &Side, x: &Zone, b: &Side, y: &Zone) -> Vec<&'static str> {
     let (p, q) = (outline(a, x), outline(b, y));
     let has_same_corners = p.len() == q.len() && p.iter().zip(&q).all(|(p, q)| p.is_like(q));
     let all = [
-        (x.corners != y.corners, "corner smoothing differs"),
-        (x.name != y.name, "name differs"),
-        (x.priority != y.priority, "priority differs"),
-        (x.keepout != y.keepout, "keep-out settings differ"),
-        (placement(a, x) != placement(b, y), "placement area settings differ"),
-        (!fits(a.layers(x.layers), b.layers(y.layers), every_inner), "layers differ"),
-        (joins(a, x) != joins(b, y), "pad connection property differs"),
-        (x.clearance != y.clearance, "local clearance differs"),
-        (is_other("thermal_gap"), "thermal relief gap differs"),
-        (is_other("thermal_bridge_width"), "thermal relief spoke width differs"),
-        (x.min_thickness != y.min_thickness, "min thickness differs"),
-        (x.islands != y.islands, "remove islands setting differs"),
-        (x.pour != y.pour, "fill type differs"),
-        (!has_same_corners, "corners differ"),
+        (x.corners != y.corners, say!("corner smoothing differs")),
+        (x.name != y.name, say!("name differs")),
+        (x.priority != y.priority, say!("priority differs")),
+        (x.keepout != y.keepout, say!("keep-out settings differ")),
+        (placement(a, x) != placement(b, y), say!("placement area settings differ")),
+        (!fits(a.layers(x.layers), b.layers(y.layers), every_inner), say!("layers differ")),
+        (joins(a, x) != joins(b, y), say!("pad connection property differs")),
+        (x.clearance != y.clearance, say!("local clearance differs")),
+        (is_other("thermal_gap"), say!("thermal relief gap differs")),
+        (is_other("thermal_bridge_width"), say!("thermal relief spoke width differs")),
+        (x.min_thickness != y.min_thickness, say!("min thickness differs")),
+        (x.islands != y.islands, say!("remove islands setting differs")),
+        (x.pour != y.pour, say!("fill type differs")),
+        (!has_same_corners, say!("corners differ")),
     ];
     all.into_iter().filter(|(is_other, _)| *is_other).map(|(_, words)| words).collect()
 }

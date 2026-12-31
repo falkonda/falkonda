@@ -33,7 +33,7 @@ fn too_close(board: &Board) -> Vec<String> {
         f.items.iter().any(|i| i.name.contains("one") || i.name.contains("eardrop"))
     };
     let bad = found.iter().filter(|f| close.contains(&f.kind) && !is_fill(f));
-    bad.map(|f| format!("{} at {:?}: {:?}", f.message, f.at, f.items)).collect()
+    bad.map(|f| format!("{} at {:?}: {:?}", f.message.english().to_owned(), f.at, f.items)).collect()
 }
 
 /// What some engineer joined with tracks on one layer from one part to another.

@@ -27,14 +27,14 @@ pub fn run(file: &str, options: &[&str]) -> crate::Outcome {
     let compute = Compute::new(Choice::default());
     let ((mender, done, left), is_stopped) = crate::route::follow(seconds, |watch| mender.mend_all(true, &compute, watch));
     for d in &done {
-        println!("{}: {}", d.finding.message, d.words);
+        println!("{}: {}", d.finding.message.english(), d.words);
     }
     if !left.is_empty() {
         println!("\nNot repaired:");
     }
     for (f, why) in &left {
         let (x, y) = (f64::from(f.at.x) / 1e6, f64::from(f.at.y) / 1e6);
-        println!("{} at {x:.2}, {y:.2}. {}", f.message, why.words());
+        println!("{} at {x:.2}, {y:.2}. {}", f.message.english(), why.words());
     }
     let after = mender.findings().count();
     let stopped = if is_stopped { ", stopped before the end" } else { "" };

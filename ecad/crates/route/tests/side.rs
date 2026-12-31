@@ -74,8 +74,8 @@ fn is_complete(board: &Board) {
 fn is_free_of_errors(board: &Board) {
     let found = ecad_drc::check(board.clone(), true).findings;
     let is_bad =
-        |m: &&String| m.contains("learance") || m.contains("horting") || m.contains("rossing");
-    let bad: Vec<&String> = found.iter().map(|f| &f.message).filter(is_bad).collect();
+        |m: &&str| m.contains("learance") || m.contains("horting") || m.contains("rossing");
+    let bad: Vec<&str> = found.iter().map(|f| f.message.english()).filter(is_bad).collect();
     assert!(
         bad.is_empty(),
         "{bad:?} {:?}",

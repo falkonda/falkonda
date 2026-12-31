@@ -25,7 +25,7 @@ fn main() {
             look.parts.len(), count(Kind::Stands), count(Kind::Paste), look.holes.len(), look.fastest().unwrap()
         );
         for f in look.faults.iter().filter(|_| words) {
-            println!("  {}: {}", board.footprints[f.small.part as usize].reference(), f.text);
+            println!("  {}: {}", board.footprints[f.small.part as usize].reference(), f.text.english());
         }
     }
 }
