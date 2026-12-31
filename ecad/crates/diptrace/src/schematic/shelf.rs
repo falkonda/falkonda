@@ -5,13 +5,12 @@ use super::drawing::{Drawing, has_sign};
 use crate::binary::schematic::{Part, Schematic};
 use ecad_import::letters::plain;
 use ecad_import::schematic::{
-    Field, Mirror, Power, Symbol, SymbolItem, SymbolThing, Turn,
+    Field, Mirror, PinKind, Power, Symbol, SymbolItem, SymbolThing, Turn,
 };
 use ecad_import::{Level, Report, Symbols, file_name};
 use std::collections::HashMap;
 
 /// What a part is.
-pub const POWER: i64 = 1;
 pub const PORT: i64 = 2;
 pub const CONNECTOR: i64 = 3;
 pub const BLOCK: i64 = 4;
@@ -230,7 +229,13 @@ impl Kind {
             }
             let own = if count > 1 { *number } else { 0 };
             let things = unit.drawing.things().into_iter();
-            out.items.extend(things.map(|thing| SymbolItem { unit: own, style: 0, thing }));
+            out.items.extend(things.map(|mut thing| {
+                if let (true, SymbolThing::Pin(p)) = (self.is_sign, &mut thing) {
+                    // Only these give their net the name.
+                    p.kind = PinKind::PowerIn;
+                }
+                SymbolItem { unit: own, style: 0, thing }
+            }));
         }
         let field = |name: &str, value: &str, hidden: bool| Field {
             name: name.to_owned(),

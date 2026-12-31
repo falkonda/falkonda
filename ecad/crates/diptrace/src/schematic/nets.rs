@@ -1,9 +1,10 @@
 //! Compares the nets of the result with those that the file lists with their pins.
 
-use super::shelf;
+use super::{BUS, TEXT, marks, shelf};
 use crate::binary::schematic::Schematic as File;
-use ecad_import::{Import, Level};
-use std::collections::{BTreeMap, BTreeSet};
+use crate::design::{barred, net_names};
+use ecad_import::{Import, Level, Report, letters};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 /// `keys` holds the page of each part and its key there.
 pub fn check(out: &mut Import, file: &File, names: &[String], keys: &[Option<(usize, String)>]) {
@@ -15,10 +16,8 @@ pub fn check(out: &mut Import, file: &File, names: &[String], keys: &[Option<(us
         }
     };
     let Some(schematic) = &out.schematic else { return };
-    let mut nets = BTreeMap::new();
-    for (i, net) in file.nets.iter().enumerate() {
-        nets.extend(net.pins.iter().map(|p| ((p.int(0), p.int(1)), i)));
-    }
+    let nets: BTreeMap<i64, usize> =
+        file.nets.iter().enumerate().map(|(i, n)| (n.row.int(6), i)).collect();
     let mut ours: BTreeMap<usize, BTreeMap<&str, Vec<String>>> = BTreeMap::new();
     let mut theirs: BTreeMap<&str, BTreeSet<usize>> = BTreeMap::new();
     let mut open: Vec<(String, &str)> = Vec::new();
@@ -33,15 +32,15 @@ pub fn check(out: &mut Import, file: &File, names: &[String], keys: &[Option<(us
             notes.push(("Parts that are on no sheet", p.row.text(14).to_owned()));
             continue;
         };
-        if shelf::is_sign(p) {
+        if p.row.int(22) >= shelf::PORT {
             continue;
         }
         let path = format!("/{}/{}", page.id(), page.part_id(own));
         let numbers = shelf::numbers(&schematic.symbols[own.symbol], own.unit);
-        for (q, number) in numbers.enumerate() {
+        for (q, number) in p.pins.iter().zip(numbers) {
             let net = circuit.net(&path, number);
             let name = format!("{}.{number}", p.row.text(14));
-            match (nets.get(&(i as i64, q as i64)), net) {
+            match (nets.get(&q.int(4)), net) {
                 (Some(known), Some(net)) => {
                     pins += 1;
                     ours.entry(*known).or_default().entry(net).or_default().push(name);
@@ -85,4 +84,34 @@ pub fn check(out: &mut Import, file: &File, names: &[String], keys: &[Option<(us
     for (text, item) in notes {
         out.report.item(Level::Lost, text, item);
     }
+}
+
+/// The names of all nets. A sign that shows another name than that of its net is what people read
+/// on the sheet, so the net gets that name, if nothing on the sheets shows the other one.
+pub fn names(file: &File, report: &mut Report) -> Vec<String> {
+    let mut names = net_names(file.nets.iter().map(|n| n.row.text(8)));
+    let mut signs: HashMap<i64, BTreeSet<String>> = HashMap::new();
+    let mut nets_of: HashMap<String, BTreeSet<i64>> = HashMap::new();
+    for p in file.parts.iter().filter(|p| shelf::is_sign(p)) {
+        let [mark, _] = marks::marks(&file.settings, p);
+        let shown = letters::net(&barred(p.row.text(13).trim()));
+        let net = p.pins[0].int(4);
+        if mark.shown == marks::Shown::Name && !shown.is_empty() && net >= 0 {
+            nets_of.entry(shown.clone()).or_default().insert(net);
+            signs.entry(net).or_default().insert(shown);
+        }
+    }
+    let is_label = |net: i64| file.shapes.iter().any(|s| s.0.int(3) == TEXT && s.2.int(0) == net);
+    for (i, net) in file.nets.iter().enumerate() {
+        let id = net.row.int(6);
+        let Some(shown) = signs.get(&id).filter(|s| s.len() == 1).and_then(BTreeSet::first) else { continue };
+        let has_name = net.wires.iter().any(|(w, _)| w.int(6) < 0 || [w.int(7), w.int(8)].contains(&BUS));
+        if names.contains(shown) || nets_of[shown].len() > 1 || has_name || is_label(id) {
+            continue;
+        }
+        let text = "Nets whose signs all show another name have that name now";
+        report.item(Level::Changed, text, format!("{}: {shown}", names[i]));
+        names[i].clone_from(shown);
+    }
+    names
 }

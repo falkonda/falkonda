@@ -12,10 +12,11 @@ use crate::PROGRAM;
 use crate::binary::bytes::Row;
 use crate::binary::schematic::{Net, Part, Schematic as File};
 use crate::board::parts::field_name;
-use crate::design::{barred, net_names, nm};
+use crate::design::{barred, nm};
 use crate::pattern::Letters;
 use drawing::{figures, here, raws, step};
 use ecad_geom::{Color, Nm, Pt, Rect, pt};
+use ecad_import::apart::{Segment, keep_apart};
 use ecad_import::letters::plain;
 use ecad_import::lines::{segments, touches};
 use ecad_import::schematic::{
@@ -27,10 +28,13 @@ use ecad_import::{
 };
 use marks::Shown;
 use shelf::Shelf;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 
 /// What the end of a wire is at: a bus.
 const BUS: i64 = 3;
+
+/// The kind of drawings that are texts.
+const TEXT: i64 = 10;
 
 /// The names of nets beside buses and pins, in points.
 const NAMES: f64 = 5.0;
@@ -39,7 +43,8 @@ const NAMES: f64 = 5.0;
 pub fn convert(name: &str, file: &File) -> Import {
     let mut report = Report::default();
     let shelf = Shelf::new(file, &mut report);
-    let names = net_names(file.nets.iter().map(|n| n.row.text(8)));
+    let names = nets::names(file, &mut report);
+    let nets: HashMap<i64, usize> = file.nets.iter().enumerate().map(|(i, n)| (n.row.int(6), i)).collect();
     let mut titles = PageNames::default();
     let (mut pages, mut keys) = (Vec::new(), vec![None; file.parts.len()]);
     let count = file.pages.len().max(1);
@@ -51,7 +56,7 @@ pub fn convert(name: &str, file: &File) -> Import {
         };
         let title = titles.take(&title);
         let to = Builder::new(&title, &shelf.symbols.all, &mut report);
-        let mut d = Drawer { file, sheet: i as i64, names: &names, shelf: &shelf, to, keys: &mut keys };
+        let mut d = Drawer { file, sheet: i as i64, names: &names, nets: &nets, shelf: &shelf, to, keys: &mut keys };
         d.draw();
         let mut page = d.to.page;
         sheet::settle(&mut page, file.pages.get(i).map(|p| &p.row), &shelf.symbols.all);
@@ -72,7 +77,7 @@ pub fn convert(name: &str, file: &File) -> Import {
         ..Schematic::default()
     };
     for b in &file.buses {
-        let nets = b.nets.iter().filter_map(|n| names.get(usize::try_from(n.int(0)).ok()?).cloned());
+        let nets = b.nets.iter().filter_map(|n| names.get(*nets.get(&n.int(0))?).cloned());
         schematic.aliases.push((bus_name(b.row.text(7)), nets.collect()));
     }
     schematic.frame = Some(frame(FrameLook { border: false, title: false, margin: 0 }));
@@ -126,6 +131,8 @@ struct Drawer<'a, 'b> {
     names: &'a [String],
     shelf: &'b Shelf,
     to: Builder<'b>,
+    /// Where each net is in the list. The rest of the file calls it by a number.
+    nets: &'b HashMap<i64, usize>,
     /// Those of the parts, once they are on a page.
     keys: &'b mut Vec<Option<(usize, String)>>,
 }
@@ -140,7 +147,7 @@ impl<'a> Drawer<'a, '_> {
     }
 
     fn net(&self, i: i64) -> Option<(&'a Net, &'a str)> {
-        let i = usize::try_from(i).ok()?;
+        let i = *self.nets.get(&i)?;
         Some((self.file.nets.get(i)?, self.names.get(i)?))
     }
 
@@ -156,11 +163,9 @@ impl<'a> Drawer<'a, '_> {
             let fields = if is_sign { self.sign_fields(p, at) } else { fields(self.file, p, at) };
             let placed = Placed { symbol: stand.symbol, unit: stand.unit, style: 1, at, turn: stand.turn };
             let part = self.to.add(if name.is_empty() { "part" } else { name }, placed, fields);
-            // A part without a pattern is on no board.
-            let has_pattern = p.pattern.pads.iter().any(|p| p.row.int(6) > 0 || p.row.int(7) > 0)
-                || !p.pattern.name.text(0).trim().is_empty();
-            part.not_on_board = !is_sign && !has_pattern && p.row.int(22) != shelf::POWER;
-            part.not_in_bom = p.row.int(22) >= shelf::PORT;
+            let is_drawing = p.row.int(22) >= shelf::PORT;
+            part.not_on_board = is_drawing;
+            part.not_in_bom = is_drawing;
             self.keys[i] = Some((self.sheet as usize, part.key.clone()));
         }
     }
@@ -191,16 +196,24 @@ impl<'a> Drawer<'a, '_> {
 
     /// The wires of each net that are drawn.
     fn lines(&mut self) -> BTreeMap<usize, Vec<Wire>> {
-        let mut all = Vec::new();
-        for (_, points) in self.file.buses.iter().flat_map(|b| &b.wires).filter(|w| w.0.int(6) == self.sheet) {
+        let on_sheet = |w: &&(Row, Vec<Row>)| w.0.int(6) == self.sheet;
+        let mut buses = Vec::new();
+        for (_, points) in self.file.buses.iter().flat_map(|b| b.wires.iter().filter(on_sheet)) {
             let corners: Vec<Pt> = raws(points).into_iter().map(|p| self.to.snap(here(p))).collect();
-            all.extend(segments(&corners, true, Pen::default()));
+            buses.extend(segments(&corners, true, Pen::default()));
         }
-        let buses = all.clone();
-        let mut out = Vec::new();
-        let mut nets: BTreeMap<usize, Vec<Wire>> = BTreeMap::new();
+        let mut open = Vec::new();
+        let mut own: Vec<Segment> =
+            self.names.iter().map(|n| Segment { net: n.clone(), ..Segment::default() }).collect();
+        for p in self.file.parts.iter().filter(|p| p.row.int(5) == self.sheet) {
+            let ends = Drawing::of_part(&p.pins, &[]).pins.into_iter().map(|q| here(pt_of(&p.row, 9) + q.end()));
+            for (q, at) in p.pins.iter().zip(ends) {
+                let list = self.nets.get(&q.int(4)).and_then(|i| own.get_mut(*i));
+                list.map_or(&mut open, |s| &mut s.pins).push(self.to.snap(at));
+            }
+        }
         for (i, net) in self.file.nets.iter().enumerate() {
-            for (row, points) in net.wires.iter().filter(|w| w.0.int(6) == self.sheet) {
+            for (row, points) in net.wires.iter().filter(on_sheet) {
                 let mut corners: Vec<Pt> = raws(points).into_iter().map(|p| self.to.snap(here(p))).collect();
                 for (end, first) in [(7, true), (8, false)] {
                     if row.int(end) != BUS {
@@ -209,22 +222,34 @@ impl<'a> Drawer<'a, '_> {
                     if !first {
                         corners.reverse();
                     }
-                    out.extend(lead_out(&mut corners, &buses).map(|(w, at, way)| (w, label(self.names[i].clone(), at, way))));
+                    if let Some((entry, at, way)) = lead_out(&mut corners, &buses) {
+                        self.to.page.entries.push(entry);
+                        self.to.page.labels.push(label(self.names[i].clone(), at, way));
+                        own[i].pins.push(at);
+                    }
                     if !first {
                         corners.reverse();
                     }
                 }
-                let own: Vec<Wire> = segments(&corners, false, Pen::default()).collect();
-                nets.entry(i).or_default().extend(&own);
-                all.extend(own);
+                own[i].wires.extend(segments(&corners, false, Pen::default()));
             }
         }
-        for (entry, label) in out {
-            self.to.page.entries.push(entry);
-            self.to.page.labels.push(label);
+        let places = self.to.page.places(&self.shelf.symbols.all);
+        let changed = keep_apart(&mut own, &open, &places);
+        let shorter = "Wires that end where something else is without being connected to it now end a little earlier, because here they would connect";
+        let around = "Wires that ran over something without being connected to it now lead around it, because here they would connect";
+        let touching = "Wires that touch something without being connected to it in the original, but are here. Please move them apart";
+        for (level, text, nets) in [
+            (Level::Changed, shorter, changed.shorter),
+            (Level::Changed, around, changed.around),
+            (Level::Lost, touching, changed.touching),
+        ] {
+            nets.into_iter().for_each(|n| self.to.report.item(level, text, n));
         }
+        let mut all = buses;
+        all.extend(own.iter().flat_map(|s| &s.wires));
         self.to.join(all, &[]);
-        nets
+        own.into_iter().enumerate().filter(|(_, s)| !s.wires.is_empty()).map(|(i, s)| (i, s.wires)).collect()
     }
 
     fn names(&mut self, wires: BTreeMap<usize, Vec<Wire>>) {
@@ -232,8 +257,8 @@ impl<'a> Drawer<'a, '_> {
         // Labels at buses were put there before the wires were joined.
         shown.append(&mut self.to.page.labels);
         for (row, points, more) in self.file.shapes.iter().filter(|s| s.0.int(9) == self.sheet) {
-            let (Some(net), [a, b]) = (usize::try_from(more.int(0)).ok(), &raws(points)[..]) else { continue };
-            let (Some(own), true) = (wires.get(&net), row.int(3) == 10) else { continue };
+            let (Some(net), [a, b]) = (self.nets.get(&more.int(0)), &raws(points)[..]) else { continue };
+            let (Some(own), true) = (wires.get(net), row.int(3) == TEXT) else { continue };
             let (a, b) = (here(*a), here(*b));
             let upright = (b.y - a.y).abs() > (b.x - a.x).abs() && row.text(13).chars().count() > 1;
             let from = if upright { pt((a.x + b.x) / 2, a.y.max(b.y)) } else { pt(a.x.min(b.x), (a.y + b.y) / 2) };
@@ -243,7 +268,7 @@ impl<'a> Drawer<'a, '_> {
             };
             let at = own.iter().map(near).min_by_key(|p| p.distance_sq(from));
             let Some(at) = at else { continue };
-            shown.push(label(self.names[net].clone(), at, if upright { Way::Up } else { Way::Right }));
+            shown.push(label(self.names[*net].clone(), at, if upright { Way::Up } else { Way::Right }));
         }
         for b in &self.file.buses {
             let name = format!("{{{}}}", bus_name(b.row.text(7)));
@@ -257,13 +282,20 @@ impl<'a> Drawer<'a, '_> {
             }
         }
         self.to.name(shown);
+        let mut pins: Vec<Vec<(usize, usize)>> = vec![Vec::new(); self.names.len()];
+        for (i, p) in self.file.parts.iter().enumerate() {
+            for (k, q) in p.pins.iter().enumerate() {
+                if let Some(net) = self.nets.get(&q.int(4)) {
+                    pins[*net].push((i, k));
+                }
+            }
+        }
         let mut unseen = Vec::new();
         let mut whole = Vec::new();
         for (i, name) in self.names.iter().enumerate() {
             let own = wires.get(&i).cloned().unwrap_or_default();
-            let open = self.unreached(i, &own);
-            let sheets = self.file.nets[i].pins.iter().filter_map(|p| self.part(p.int(0))).map(|p| p.row.int(5));
-            let is_elsewhere = sheets.into_iter().any(|s| s != self.sheet);
+            let open = self.unreached(&pins[i], &own);
+            let is_elsewhere = pins[i].iter().any(|(p, _)| self.file.parts[*p].row.int(5) != self.sheet);
             let list = if !open.is_empty() || is_elsewhere { &mut unseen } else { &mut whole };
             if !own.is_empty() {
                 list.push((name.clone(), own));
@@ -278,21 +310,18 @@ impl<'a> Drawer<'a, '_> {
         self.to.hold_together(&whole);
     }
 
-    fn part(&self, i: i64) -> Option<&'a Part> {
-        self.file.parts.get(usize::try_from(i).ok()?)
-    }
-
     /// The pins of a net on this page that no wire leads to, although the net has more pins.
-    fn unreached(&self, net: usize, wires: &[Wire]) -> Vec<(Pt, Way)> {
-        let net = &self.file.nets[net];
-        if net.pins.len() < 2 {
+    fn unreached(&self, pins: &[(usize, usize)], wires: &[Wire]) -> Vec<(Pt, Way)> {
+        if pins.len() < 2 {
             return Vec::new();
         }
         let mut out: Vec<(Pt, Way)> = Vec::new();
-        for p in &net.pins {
-            let Some(part) = self.part(p.int(0)).filter(|p| p.row.int(5) == self.sheet && !shelf::is_sign(p)) else { continue };
-            let Some(pin) = usize::try_from(p.int(1)).ok().and_then(|i| part.pins.get(i)) else { continue };
-            let own = Drawing::of_part(std::slice::from_ref(pin), &[]);
+        for (part, pin) in pins {
+            let part = &self.file.parts[*part];
+            if part.row.int(5) != self.sheet || shelf::is_sign(part) {
+                continue;
+            }
+            let own = Drawing::of_part(&part.pins[*pin..=*pin], &[]);
             let at = here(pt_of(&part.row, 9) + own.pins[0].end());
             let near = |w: &Wire| [w.from, w.to].iter().any(|e| (e.x - at.x).abs() + (e.y - at.y).abs() <= 1_000) || touches(w, at);
             if !wires.iter().any(near) && !out.iter().any(|o| o.0 == at) {
@@ -309,7 +338,7 @@ impl<'a> Drawer<'a, '_> {
             let at: Vec<Pt> = raws(points).into_iter().map(here).collect();
             let text = row.text(13);
             match kind {
-                10 => {
+                TEXT => {
                     if more.int(0) >= 0 || more.int(1) >= 0 {
                         continue;
                     }
