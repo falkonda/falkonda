@@ -51,7 +51,7 @@ stands alone, so the window and the `ecad` command use the same code. How they f
 | `table` | The parts of a schematic as a table, to change many at once, and as CSV |
 | `replace` | Finds words in a schematic and on a board, puts others there, and tells which nets that would join |
 | `pins` | Chooses the pins of a processor so that its tracks get short, changes the schematic, and writes the pins for the program |
-| `panel` | Several copies of a board on one sheet: grooves or bridges, strips, marks and holes for the machine |
+| `panel` | Several boards on one sheet, the same or different ones: grooves or bridges, strips, marks and holes for the machine |
 | `product` | Several boards as one product: plugs, cables, and what is wrong between the boards |
 | `mate` | A new board from the plugs of another one: the plugs that fit, with the same nets, where they meet |
 | `together` | Boards of one product in space: where each stands, what is in the way, and the cables |

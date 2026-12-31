@@ -11,7 +11,6 @@ Worked off from the top. One is finished, with window, command, guide and tests,
 | | Tool | Who has it | State here |
 | --- | --- | --- | --- |
 | 1 | Blind, buried and laser vias as a choice, with what they gain and cost | all | Laid by hand and checked, with a choice where they may be; the autorouter's part and the price are in work. See [short-vias](short-vias.md) |
-| 7 | Several different boards on one sheet | Altium, Allegro, Xpedition | Copies of one board work (`ecad panel`); different boards on one sheet don't |
 | 10 | Swap gates and pairs, and pins of any chip, and tell the schematic | all | Pins of processors are chosen by themselves (`ecad pins`); gates, FPGAs and resistor arrays aren't |
 | 12 | Places for test probes: chosen, and how much they reach | Altium, Allegro | Test points are written out, not planned |
 | 13 | Copper spread evenly over a layer | Altium, Allegro | Missing. Rows of vias are done (`ecad vias`) |

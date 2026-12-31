@@ -48,7 +48,9 @@ impl Edit<'_> {
             false => Some(flattened(from)?),
         };
         for item in from.doc.args(from.doc.root()) {
-            let Some(head) = from.doc.head(item).filter(|h| !is_setting(h)) else { continue };
+            // Files in a board belong to it, and there is one list of them.
+            let is_item = |h: &&str| !is_setting(h) && !matches!(*h, "embedded_fonts" | "embedded_files");
+            let Some(head) = from.doc.head(item).filter(is_item) else { continue };
             let is_part = matches!(head, "footprint" | "module");
             if !is_part && !self.has_layers_of(from, item) {
                 out.left_out += 1;
@@ -68,7 +70,22 @@ impl Edit<'_> {
                     }
                 }
                 let origin = doc.new_from_text(convert::origin(our))?;
-                doc.append(node, origin);
+                // Where a part is has to come before its pads: KiCad takes their angles from it while it reads.
+                match doc.find(node, "layer") {
+                    Some(layer) => doc.insert_after(layer, origin),
+                    None => doc.append(node, origin),
+                }
+            }
+            // Older versions think that copper areas are drawn with a line around them, unless they are told.
+            if let Some(zone) = from.zones.iter().find(|z| z.node == item).filter(|_| their != our)
+                && doc.find(node, "filled_areas_thickness").is_none()
+            {
+                let word = if zone.fill_pen > 0 { "yes" } else { "no" };
+                let word = doc.new_from_text(&format!("(filled_areas_thickness {word})"))?;
+                match doc.find(node, "min_thickness") {
+                    Some(before) => doc.insert_after(before, word),
+                    None => doc.append(node, word),
+                }
             }
             if ecad_edit::id(doc, node).is_none() {
                 let id = doc.new_from_text(&format!("({} \"{}\")", id_name(our), new_id()))?;

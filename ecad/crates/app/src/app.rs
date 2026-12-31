@@ -108,7 +108,7 @@ fn watched(choice: Choice, wake: &Wake) -> Compute {
 #[derive(Clone, PartialEq, Debug)]
 pub enum Request {
     ChooseFile,
-    /// Wants another board for a product, as `Event::File`. Starts in this folder.
+    /// Wants another board for a product or a panel, as `Event::File`. Starts in this folder.
     ChooseBoard(Option<PathBuf>),
     /// Wants a name and a place for a new project, as `Event::Create`.
     NameProject,
@@ -1770,7 +1770,7 @@ impl App {
             Event::FileOver(over) => self.file_over = over,
             Event::File(path) => {
                 self.file_over = false;
-                if self.take_table(&path) || self.take_other(&path) || self.take_shop_list(&path) {
+                if self.take_panel_board(&path) || self.take_table(&path) || self.take_other(&path) || self.take_shop_list(&path) {
                     return;
                 }
                 if self.take_board(&path) {

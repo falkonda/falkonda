@@ -44,14 +44,27 @@ put parts on need this for boards that are too small to hold.
    to its edge. **Bridges** are small pieces with a row of holes, for any other shape.
 4. Keep **Strips for the machine that puts parts on** if a factory places the parts. They have three marks for its camera
    and four holes to hold the sheet.
-5. Click **Make the files**. They are in the folder `fabrication-panel` beside your board, apart from those of the
+5. **Uncut** cuts nothing. Lines are printed around the boards, and you saw along them. For the board house it is one
+   board then.
+6. Click **Make the files**. They are in the folder `fabrication-panel` beside your board, apart from those of the
    single board. Send only one of the two.
 
-When you order, say that you bring the panel yourself, and that there is one design in it. In the lists of parts, `3-R7` is
+### Different boards on it
+
+Click **Add another board…**, and it lies on the same sheet. If your board belongs to a product, one click adds all of
+its boards. Each has a line with its number, a button that turns it, and one that takes it off. Falkonda packs them
+close together: as many of each as fit on a small sheet, or one of each.
+
+- All boards of a sheet get the same layers, thickness and colours. What a board loses by that is said beside the sheet.
+- Grooves go from edge to edge of the sheet, so they work only if none would go through a board. Bridges always work.
+- Most board houses charge extra for each design on a sheet. With **Uncut** some count it as one: ask them.
+- What you chose lies beside the board in `my-board.ecad_panel`, and is there the next time.
+
+When you order, say that you bring the panel yourself, and how many designs are in it. In the lists of parts, `3-R7` is
 R7 on the third board. What is printed on the boards stays `R7`.
 
-As a command: `ecad panel board.kicad_pcb fabrication-panel`. With `--across 3 --down 2`, `--score` or `--tabs`, and
-`--no-rails` you choose yourself.
+As a command: `ecad panel board.kicad_pcb fabrication-panel`. With `--across 3 --down 2`, `--score`, `--tabs` or `--uncut`, and
+`--no-rails` you choose yourself. `--with other.kicad_pcb --count 2` puts two of another board on it.
 
 ## The files
 

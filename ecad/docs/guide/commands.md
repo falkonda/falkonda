@@ -28,7 +28,7 @@ Everything the window does is also a command. `ecad help` lists all of them. The
 | `ecad draw FILE PICTURE.png` | a picture of a board or a page |
 | `ecad factory BOARD` | who can make the board, where it is too fine, and what makes it dearer |
 | `ecad product FILE` | several boards that are one product: how they are joined, and what is wrong between them |
-| `ecad panel BOARD FOLDER` | several boards on one sheet, with all files for the factory |
+| `ecad panel BOARD FOLDER` | several boards on one sheet, with all files for the factory; `--with OTHER` for different ones |
 | `ecad pins BOARD` | better pins for the processor, so that tracks get short, and a file with them for the program |
 | `ecad line-up BOARD left R1 R2` | brings parts to one line, or spreads them evenly, with their tracks. Works for schematics too |
 | `ecad repeat BOARD U1` | lays all equal circuits out like the finished one that `U1` is in, with their tracks |

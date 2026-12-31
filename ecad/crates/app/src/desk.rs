@@ -272,7 +272,7 @@ impl Desk {
                 Request::ChooseFile => self.choose(),
                 Request::ChooseBoard(folder) => {
                     let dialog = rfd::AsyncFileDialog::new()
-                        .set_title("Another board of the product")
+                        .set_title("Another board")
                         .add_filter("Projects of KiCad", &["kicad_pro", "kicad_pcb", "kicad_sch"]);
                     let dialog = match folder {
                         Some(folder) => dialog.set_directory(folder),

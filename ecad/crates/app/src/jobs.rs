@@ -190,11 +190,6 @@ const CHECK: &[Entry] = &[
     ),
     run(Command::What, "What is this, and why?", "For the part, track or place under the pointer"),
     run(
-        Command::Many,
-        "Several boards on one sheet",
-        "A panel, with strips and marks for the machine, to break apart later",
-    ),
-    run(
         Command::Product,
         "Several boards in one product",
         "Which plug goes to which, over which cable, and whether they fit together",
@@ -240,6 +235,11 @@ const MAKE: &[Entry] = &[
         Command::Drawings,
         "Drawings for the board house and assembly",
         "Sizes, holes, layers and parts on paper. Add views, sizes and notes",
+    ),
+    run(
+        Command::Many,
+        "Several boards on one sheet",
+        "A panel of the same or of different boards, to break apart later",
     ),
     run(
         Command::ForCase,

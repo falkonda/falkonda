@@ -396,11 +396,15 @@ ecad: tools for KiCad boards and schematics
   ecad fab BOARD FOLDER         Gerbers, drill files, part positions and test points for making a
                                 board
       --drill-origin            measure from the board's drill and place origin
-  ecad panel BOARD FOLDER       several copies on one sheet with all files for the factory. How many, and
+  ecad panel BOARD FOLDER       several boards on one sheet with all files for the factory. How many, and
                                 whether grooves or bridges hold them, is chosen and explained
       --across N  --down N      how many beside and below each other
+      --with BOARD              another board on the same sheet; give several. All are packed close together
+      --count N  --turned  --upright    how many of the board named last, and which way it lies
       --score  --tabs           grooves (V-cut) to break along, or small bridges with holes
+      --uncut                   nothing is cut, only lines are printed to saw along
       --no-rails                without strips at the edges for the machine that puts parts on
+                                Without options it is as chosen in the window (BOARD's .ecad_panel)
   ecad product FILE             several boards that are one product: how they are joined, and what is wrong
                                 between them. FILE ends in .ecad_product; each board stays a project of its own
       new PROJECT...            makes FILE of these boards and joins the plugs that clearly belong together
