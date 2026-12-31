@@ -4,15 +4,22 @@ use crate::Air;
 use crate::body::{Body, NONE};
 use crate::package::Paths;
 use ecad_board::{Footprint, Layer};
+use ecad_copper::memory::{Digest, Key};
 use ecad_copper::solve::{Solver, Web};
 use ecad_geom::Pt;
 use std::collections::HashMap;
+use std::sync::Arc;
 
 /// Temperatures that change by less than this, in degrees, are settled.
 const SETTLED: f64 = 0.3;
 const ROUNDS: usize = 8;
+/// How much warmer than the air a board usually is.
+const USUAL: f64 = 20.0;
 /// The part of all power that may be missing.
 const GOOD: f64 = 1e-5;
+/// The same in the first round, and how much better the next ones are.
+const FIRST: f64 = 1e-2;
+const CLOSER: f64 = 1e-1;
 
 /// A part that gets warm.
 #[derive(Clone, PartialEq, Debug)]
@@ -41,6 +48,8 @@ pub struct Warmth {
     pub parts: HashMap<u32, f64>,
     /// What goes in, in watts.
     pub watts: f64,
+    /// Stands for all that it follows from.
+    key: Key,
 }
 
 impl Source {
@@ -63,12 +72,12 @@ impl Body<'_> {
         spots: &[Spot],
         before: Option<&Warmth>,
     ) -> Warmth {
-        self.solve(air, parts, spots, before, [SETTLED, GOOD])
+        self.solve(air, parts, spots, before, [SETTLED, GOOD], true)
     }
 
     /// Several times faster, to about one part in a hundred.
     pub fn warmth_about(&self, air: Air, parts: &[Source], before: Option<&Warmth>) -> Warmth {
-        self.solve(air, parts, &[], before, [2.0, 1e-3])
+        self.solve(air, parts, &[], before, [2.0, 1e-3], false)
     }
 
     fn solve(
@@ -78,10 +87,10 @@ impl Body<'_> {
         spots: &[Spot],
         before: Option<&Warmth>,
         [settled, good]: [f64; 2],
+        is_kept: bool,
     ) -> Warmth {
         let count = self.len();
-        let floors = self.floors.len();
-        let mut links = self.links.clone();
+        let mut links = Vec::new();
         let mut watts = vec![0.0; count + parts.len()];
         let mut open = vec![0.0; parts.len()];
         for (i, s) in parts.iter().enumerate() {
@@ -100,64 +109,114 @@ impl Body<'_> {
                 watts[self.node(place, floor) as usize] += s.watts;
             }
         }
-        let all: f64 = watts.iter().sum();
+        let mut key = Digest::new("warmth");
+        key.key(self.key).shown(&(air, settled, good, parts.iter().map(|s| s.part).collect::<Vec<_>>()));
+        links.iter().for_each(|l| _ = key.word(u64::from(l.0) << 32 | u64::from(l.1)).number(l.2));
+        watts.iter().zip(0..).filter(|w| *w.0 != 0.0).for_each(|(w, i)| _ = key.word(i).number(*w));
+        open.iter().for_each(|o| _ = key.number(*o));
+        let before = before.filter(|b| b.celsius.len() == count);
+        before.iter().for_each(|b| _ = key.key(b.key));
+        let key = key.done();
+        if let Some(known) = self.memory.get::<Warmth>(key).filter(|_| is_kept) {
+            return (*known).clone();
+        }
+        let (new, solver) = self.solve_new(air, parts, links, &watts, &open, before, [settled, good], is_kept, key);
+        if is_kept {
+            self.memory.keep_with(key, &Arc::new(new.clone()), solver);
+        }
+        new
+    }
 
+    /// Gives the solver too, if the memory has it.
+
+    fn solve_new(
+        &self,
+        air: Air,
+        parts: &[Source],
+        more: Vec<(u32, u32, f64)>,
+        watts: &[f64],
+        open: &[f64],
+        before: Option<&Warmth>,
+        [settled, good]: [f64; 2],
+        is_kept: bool,
+        key: Key,
+    ) -> (Warmth, Option<Arc<Solver>>) {
+        let count = self.len();
+        let floors = self.floors.len();
+        let all: f64 = watts.iter().sum();
         // Sizes in metres, as the formulas for air have them.
         let area = self.areas.iter().map(|a| a.0).sum::<f64>() * 1e-6;
         let edge = self.areas.iter().map(|a| a.1).sum::<f64>() * 1e-3;
         let size = 4.0 * area / edge.max(1e-3);
         let mut rise = vec![0.0; count + parts.len()];
         rise[..count].fill(all / (20.0 * area));
-        if let Some(before) = before.filter(|b| b.celsius.len() == count) {
+        if let Some(before) = before {
             let own = |s: &Source| before.parts.get(&s.part).copied().unwrap_or(air.celsius);
             let known = before.celsius.iter().copied().chain(parts.iter().map(own));
             rise.iter_mut().zip(known).for_each(|(r, k)| *r = k - air.celsius);
         }
-        let mut solver: Option<Solver> = None;
+        // All webs of a board that is as warm everywhere are the same, whatever its parts do.
+        let mut same = Digest::new("solver");
+        same.key(self.key).shown(&air);
+        more.iter().for_each(|l| _ = same.word(u64::from(l.0) << 32 | u64::from(l.1)).number(l.2));
+        open.iter().for_each(|o| _ = same.number(*o));
+        let first = || {
+            let links = [self.links.as_slice(), &more].concat();
+            Solver::new(Web::new(rise.len(), &links, self.ground(air, size, &vec![USUAL; rise.len()], open)))
+        };
+        let ready = is_kept.then(|| self.memory.or(same.done(), first));
+        let mut solver = ready.as_ref().map_or_else(first, |s| Solver::clone(s));
+        // Rounds only have to be as exact as what they start from.
+        let mut enough = if before.is_some() { good } else { FIRST.max(good) };
         for _ in 0..ROUNDS {
-            let mean = |floor: usize| {
-                let own = self.areas.iter().enumerate();
-                own.map(|(i, a)| a.0 * rise[i * floors + floor]).sum::<f64>() * 1e-6 / area
-            };
-            let front = air.flows(size, mean(0))[0];
-            let back = air.flows(size, mean(floors - 1))[1];
-            let mut ground = vec![0.0; count];
-            for (i, &(area, edge)) in self.areas.iter().enumerate() {
-                for (floor, f) in self.floors.iter().enumerate() {
-                    let node = i * floors + floor;
-                    let glow = air.radiates(air.celsius + rise[node]);
-                    let mut value = edge * f.height * ((front + back) / 2.0 + glow);
-                    if floor == 0 {
-                        value += area * (front + glow);
-                    }
-                    if floor == floors - 1 {
-                        value += area * (back + glow);
-                    }
-                    ground[node] = value * 1e-6;
-                }
-            }
-            ground.extend(&open);
-            let solver = match &mut solver {
-                Some(solver) => {
-                    solver.set_ground(ground);
-                    solver
-                }
-                None => solver.insert(Solver::new(Web::new(ground.len(), &links, ground))),
-            };
-            let next = solver.solve_until(rise.clone(), &watts, good);
+            solver.set_ground(self.ground(air, size, &rise, open));
+            let next = solver.solve_until(rise.clone(), watts, enough);
             let change = next.iter().zip(&rise).map(|(a, b)| (a - b).abs()).fold(0.0, f64::max);
             rise = next;
-            if change < settled {
+            if change < settled && enough <= good {
                 break;
             }
+            enough = if change < 10.0 * settled { good } else { (enough * CLOSER).max(good) };
         }
         let own = parts.iter().zip(&rise[count..]);
-        Warmth {
+        let warmth = Warmth {
             parts: own.map(|(s, r)| (s.part, air.celsius + r)).collect(),
             celsius: rise[..count].iter().map(|r| air.celsius + r).collect(),
             floors,
             watts: all,
+            key,
+        };
+        (warmth, ready)
+    }
+
+    /// How well the air takes heat from each place and part, if they are so much warmer than it. Sizes are
+    /// in metres.
+    fn ground(&self, air: Air, size: f64, rise: &[f64], open: &[f64]) -> Vec<f64> {
+        let floors = self.floors.len();
+        let area = self.areas.iter().map(|a| a.0).sum::<f64>() * 1e-6;
+        let mean = |floor: usize| {
+            let own = self.areas.iter().enumerate();
+            own.map(|(i, a)| a.0 * rise[i * floors + floor]).sum::<f64>() * 1e-6 / area
+        };
+        let front = air.flows(size, mean(0))[0];
+        let back = air.flows(size, mean(floors - 1))[1];
+        let mut ground = vec![0.0; self.len()];
+        for (i, &(area, edge)) in self.areas.iter().enumerate() {
+            for (floor, f) in self.floors.iter().enumerate() {
+                let node = i * floors + floor;
+                let glow = air.radiates(air.celsius + rise[node]);
+                let mut value = edge * f.height * ((front + back) / 2.0 + glow);
+                if floor == 0 {
+                    value += area * (front + glow);
+                }
+                if floor == floors - 1 {
+                    value += area * (back + glow);
+                }
+                ground[node] = value * 1e-6;
+            }
         }
+        ground.extend(open);
+        ground
     }
 
     /// Joins the inside of a part to the cells under its pads.

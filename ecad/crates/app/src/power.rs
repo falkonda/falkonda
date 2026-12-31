@@ -13,7 +13,7 @@ use crate::plot::{seconds, volts};
 use crate::settings::Setting;
 use crate::theme::{self, Color};
 use crate::ui::{Area, Side, Ui, id, text};
-use ecad_bench::{Change, Course, During, Fed, Hot, Life, Note, Rail, Report, Settings, Spread, Story, Strain, Wears, amps, three, years};
+use ecad_bench::{Change, Course, During, Fed, Hot, Life, Memory, Note, Rail, Report, Settings, Spread, Story, Strain, Wears, amps, three, years};
 use ecad_board::{Board, Layer, NetId};
 use ecad_geom::{Pt, Rect, pt};
 use ecad_project::Picture;
@@ -116,6 +116,8 @@ pub struct Power {
     /// The state of the board that was looked at last.
     seen: Weak<Board>,
     running: Option<Receiver<Result<Report, String>>>,
+    /// What was worked out for the last few states of the board. A change makes only what it touches new.
+    memory: Arc<Memory>,
     /// Whether the board has changed, but its copper or a move isn't finished yet.
     waits: bool,
     conditions: Conditions,
@@ -446,6 +448,8 @@ impl App {
     pub(crate) fn forget_power(&mut self) {
         let path = self.doc.as_ref().map(|d| d.path.with_extension("")).unwrap_or_default();
         let old = std::mem::take(&mut self.power);
+        // Letting go of it can take a while.
+        self.compute.pool.spawn(move || drop(old.memory));
         let conditions = if old.project == path { old.conditions } else { Conditions::default() };
         self.power = Power { open: old.open, conditions, project: path, ..Power::default() };
     }
@@ -481,14 +485,14 @@ impl App {
         let design = self.drawing();
         let board = doc.board.clone();
         let (send, running) = channel();
-        let wake = self.wake.clone();
+        let (wake, memory) = (self.wake.clone(), self.power.memory.clone());
         self.power.seen = Arc::downgrade(&board);
         self.power.running = Some(running);
         self.compute.pool.spawn(move || {
             let own = Board::clone(&board);
             // Whoever changes the board next need not copy it.
             drop(board);
-            if send.send(Report::of(own, design.as_ref(), &settings)).is_ok() {
+            if send.send(Report::again(own, design.as_ref(), &settings, &memory)).is_ok() {
                 wake();
             }
         });
