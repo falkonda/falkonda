@@ -2636,7 +2636,7 @@ impl App {
             };
             let back = if doc.is_schematic() { theme::PAGE } else { theme::BOARD };
             let one = |color: [f32; 4]| -> Vec<Paint> {
-                if differs { paints.iter().map(|p| crate::differs::paint(p, color)).collect() } else { Vec::new() }
+                if differs { self.differs_paints(&paints, color) } else { Vec::new() }
             };
             let [gone, new] = crate::differs::colors(back).map(one);
             let [over_gone, over_new] = if differs { self.differs_opacity() } else { [0.0; 2] };

@@ -70,7 +70,8 @@ pub fn beside(board: &Board, name: &str, files: &Set) -> Result<Beside, String> 
                     _ => "Another size or place in the files".to_owned(),
                 }
             } else {
-                format!("{:.3} mm² only on yours, {:.3} mm² only in the files", area(&both[0]), area(&both[1]))
+                let sides = both.iter().zip(["only on yours", "only in the files"]).filter(|b| !b.0.is_empty());
+                sides.map(|(all, side)| format!("{:.3} mm² {side}", area(all))).collect::<Vec<_>>().join(", ")
             };
             let i = line(&mut changes, kind, name, [&both[0], &both[1]], words);
             for (side, all) in both.into_iter().enumerate() {

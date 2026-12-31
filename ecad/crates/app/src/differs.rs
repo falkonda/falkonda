@@ -7,13 +7,13 @@ use crate::document::{Document, Target};
 use crate::doing::{Asked, Doing};
 use crate::theme::{self, Color};
 use crate::ui::{Area, Side, id, text};
-use ecad_board::Board;
+use ecad_board::{Board, Layer};
 use ecad_diff::{Change, Commit, Did, Kind, Place, State, What, commits, summary};
 use ecad_earlier::Version;
 use ecad_geom::Rect;
 use ecad_merge::{Clash, Winner};
 use ecad_render::Paint;
-use ecad_scene::Scene;
+use ecad_scene::{Scene, Surface};
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -640,6 +640,15 @@ impl App {
             Some(l) => [l.gone.as_ref(), l.new.as_ref()],
             None => [None, None],
         }
+    }
+
+    /// What they are drawn with. Areas that only differ in files for a factory lie on a layer of their own, and are
+    /// seen also where the layer that they are about is hidden.
+    pub(crate) fn differs_paints(&self, all: &[Paint], color: [f32; 4]) -> Vec<Paint> {
+        if self.differs.is_factory() {
+            return vec![Paint::new(Surface::Layer(Layer::DWGS), color)];
+        }
+        all.iter().map(|p| paint(p, color)).collect()
     }
 
     /// How strongly each of them covers what is below.

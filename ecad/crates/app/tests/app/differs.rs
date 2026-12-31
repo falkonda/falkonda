@@ -270,7 +270,7 @@ fn a_board_is_compared_with_what_a_factory_got() {
     p.clicks_button("compare with a file");
     p.does(Event::File(folder.join("sent")));
     p.waits_until("it is compared", |p| p.app.differences().is_some());
-    let strip = |y| format!("F.Cu at 9.00, {y} mm: 0.000 mm² only on yours, 0.250 mm² only in the files");
+    let strip = |y| format!("F.Cu at 9.00, {y} mm: 0.250 mm² only in the files");
     assert_eq!(p.said(), [strip("29.38"), strip("30.62")]);
     let before = p.app.camera.pose();
     p.app.show_difference(0);
