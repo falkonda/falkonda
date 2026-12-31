@@ -288,7 +288,11 @@ impl Outline {
                 sizes.push(*radius);
                 (2, vec![*center])
             }
-            Geometry::Arc(arc) => (3, vec![arc.start, arc.mid, arc.end]),
+            // Newer versions of KiCad turned the arcs in their libraries around. They look the same.
+            Geometry::Arc(arc) => {
+                let (a, b) = if (arc.start.x, arc.start.y) <= (arc.end.x, arc.end.y) { (arc.start, arc.end) } else { (arc.end, arc.start) };
+                (3, vec![a, arc.mid, b])
+            }
             Geometry::Polygon(chain) => (4, chain.points().to_vec()),
             Geometry::Bezier(points) => (5, points.to_vec()),
             Geometry::Ellipse { center, major, minor, rotation, arc } => {
@@ -400,4 +404,20 @@ fn looks_same(a: &Field, b: &Field, rules: &SymbolRules) -> bool {
             || (a.style.hidden, a.show_name) == (b.style.hidden, b.show_name))
         && (!rules.field_styles || style(a) == style(b))
         && (!rules.field_positions || a.at == b.at)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn arcs_can_go_either_way() {
+        let symbol = |arc: &str| {
+            let text = format!("(symbol \"L\" (symbol \"L_0_1\" (arc {arc} (stroke (width 0) (type default)) (fill (type none)))))");
+            read_lib_symbol(&Doc::parse(text).unwrap()).unwrap().0
+        };
+        let up = symbol("(start 0 -1) (mid 1 0) (end 0 1)");
+        assert!(same_figures(&up, &symbol("(start 0 1) (mid 1 0) (end 0 -1)")));
+        assert!(!same_figures(&up, &symbol("(start 0 1) (mid -1 0) (end 0 -1)")));
+    }
 }

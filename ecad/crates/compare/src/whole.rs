@@ -74,7 +74,6 @@ const STEPS: &[(&str, &str)] = &[
     ("repeat", "repeat {b}"),
     ("table", "table {s}"),
     ("buy", "parts buy {s}"),
-    ("suits", "suits {b}"),
     ("layers", "layers {s}"),
     ("repair", "repair {b} -o {o}/repaired.kicad_pcb"),
 ];
@@ -184,6 +183,9 @@ pub fn run(list: &Path, folder: &Path, out: &Path, options: &Options) -> Result<
             Ok(ended) => {
                 let bad = ended.iter().filter(|e| BAD.contains(&e.how)).count();
                 println!("{:>3} {:<60} {:>5.0} s  {bad} bad", i + 1, d.name(), started.elapsed().as_secs_f64());
+                for e in ended.iter().filter(|e| BAD.contains(&e.how)) {
+                    println!("      {} {} after {:.0} s: {}", e.step, e.how, e.seconds, e.words);
+                }
                 table.lock().unwrap_or_else(|e| e.into_inner()).insert(i, (d.name(), ended));
             }
             Err(e) => println!("{:>3} {}: {e}", i + 1, d.name()),

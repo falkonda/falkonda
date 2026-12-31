@@ -52,7 +52,12 @@ impl<'a> Conductor<'a> {
     fn new(board: &Board, item: Item<'a>, net: NetId, fixed: bool, span: LayerSet) -> Conductor<'a> {
         let depths = span.iter().filter_map(Layer::copper_depth);
         let span = depths.fold((u32::MAX, 0), |s, d| (s.0.min(d), s.1.max(d)));
-        Conductor { item, net, fixed, layers: item.layers(board), span, bounds: Rect::EMPTY }
+        let mut layers = item.layers(board);
+        // A plated hole joins inner layers too where its pad has copper only outside.
+        if matches!(item, Item::Pad(_, p) if p.kind == PadKind::ThroughHole) {
+            layers = layers | LayerSet::ALL_COPPER;
+        }
+        Conductor { item, net, fixed, layers, span, bounds: Rect::EMPTY }
     }
 
     /// Its first copper layer, counted from the front.
@@ -123,6 +128,11 @@ pub fn may_lose_copper(item: Item<'_>, layer: Layer) -> bool {
     }
 }
 
+/// Whether an item is meant to have copper on a layer. A plated hole goes through all of them.
+fn is_on(item: Item<'_>, layer: Layer) -> bool {
+    !matches!(item, Item::Pad(_, p) if !p.layers.contains(layer))
+}
+
 /// The items of a board and what they touch.
 pub struct Contacts<'a> {
     pub outlines: &'a Outlines<'a>,
@@ -180,7 +190,7 @@ impl<'a> Contacts<'a> {
     /// Whether two items touch on a layer. Copper that is only there if something is connected
     /// does not count, only its hole.
     pub fn touch_on(&self, a: Item<'_>, b: Item<'_>, layer: Layer) -> bool {
-        let shape = |i| self.outlines.shape_with(i, layer, !may_lose_copper(i, layer));
+        let shape = |i| self.outlines.shape_with(i, layer, is_on(i, layer) && !may_lose_copper(i, layer));
         shape(a).touches(&shape(b), 0)
     }
 
@@ -217,7 +227,7 @@ impl<'a> Contacts<'a> {
         };
         let copper = &piece.copper;
         middle.is_some_and(|p| holds(copper, p))
-            || copper.touches(&self.outlines.shape_with(item, layer, true), 0)
+            || copper.touches(&self.outlines.shape_with(item, layer, is_on(item, layer)), 0)
     }
 
     /// Whether an item is connected on a layer to a track, via or pad of its net.
@@ -507,6 +517,23 @@ mod tests {
         assert!(links("").iter().all(Vec::is_empty));
         assert_eq!(links("(duplicate_pad_numbers_are_jumpers yes)"), [vec![1], vec![0], vec![], vec![]]);
         assert_eq!(links(r#"(jumper_pad_groups ("2" "3"))"#), [vec![], vec![], vec![3], vec![2]]);
+    }
+
+    /// Shield pins often have copper only outside. Their plated hole still reaches the layers between.
+    #[test]
+    fn a_plated_hole_joins_tracks_on_inner_layers() {
+        let shield = |kind: &str| {
+            let size = "(size 1 1) (drill 0.6)";
+            part(0.0, &format!(r#"(pad "S1" {kind} circle (at 0 0) {size} (layers "F&B.Cu") (net "A"))"#))
+        };
+        let links = |pad: String, from: f64| {
+            let b = board(&(pad + &track(from, 5.0, "In1.Cu", "A")));
+            Contacts::new(&Outlines::without_rules(&b, 5000)).links[0].clone()
+        };
+        assert_eq!(links(shield("thru_hole"), 0.0), [1]);
+        assert!(links(shield("np_thru_hole"), 0.0).is_empty());
+        // This one ends below the ring outside, and does not reach the hole.
+        assert!(links(shield("thru_hole"), 0.42).is_empty());
     }
 
     /// The missing connections, with the net and the ends in micrometres.
