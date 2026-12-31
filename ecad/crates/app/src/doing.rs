@@ -18,8 +18,8 @@ use std::time::{Duration, Instant};
 
 const STEP: f32 = 16.0;
 const GAP: f32 = 7.0;
-/// Rows, as long as nobody asks for more.
-const FEW: usize = 6;
+/// Rows, as long as nobody asks for more, so that the list of changes below stays in sight.
+const FEW: usize = 4;
 /// Lines of a row that is not picked.
 const SHORT: usize = 2;
 /// What takes longer than this is only worked out again when one asks for it.
@@ -100,6 +100,11 @@ impl Doing {
         !self.is_old && !std::ptr::eq(self.board.as_ptr(), Arc::as_ptr(now))
     }
 
+    /// Both are the same again. What the old one does is still known.
+    pub fn forget(&mut self) {
+        *self = Doing { old: self.old.take(), whole: self.whole, ..Doing::default() };
+    }
+
     pub fn again(&mut self) {
         (self.took, self.is_old) = (Duration::ZERO, false);
     }
@@ -149,6 +154,20 @@ impl Doing {
         });
     }
 
+    /// The rows that are there: all, or the first of each kind and then the first ones.
+    fn shown(&self, found: &[Shift]) -> Vec<usize> {
+        if self.whole || found.len() <= FEW + 1 {
+            return (0..found.len()).collect();
+        }
+        let is_first = |i: &usize| *i == 0 || found[i - 1].kind != found[*i].kind;
+        let (first, rest): (Vec<usize>, Vec<usize>) = (0..found.len()).partition(is_first);
+        let mut out: Vec<usize> = first.into_iter().chain(rest).take(FEW).collect();
+        // One that is picked stays in sight.
+        out.extend(self.picked.filter(|p| !out.contains(p)));
+        out.sort();
+        out
+    }
+
     /// Draws the list from `y` on.
     pub fn show(&self, ui: &mut Ui, at: Area, y: &mut f32, seen: Area, now: f64) -> Option<Asked> {
         let mut asked = None;
@@ -183,8 +202,8 @@ impl Doing {
         } else {
             says(ui, y, &headline(found), body);
         }
-        let shown = if self.whole || found.len() <= FEW + 1 { found.len() } else { FEW };
-        for (i, s) in found[..shown].iter().enumerate() {
+        let shown = self.shown(found);
+        for (i, s) in found.iter().enumerate().filter(|f| shown.contains(&f.0)) {
             let is_picked = self.picked == Some(i);
             let wide = at.w - 44.0;
             let most = if is_picked { 40 } else { SHORT };
@@ -222,7 +241,7 @@ impl Doing {
                 ui.text(own.cut_top(STEP), Side::Left, line, small);
             }
         }
-        if shown < found.len() {
+        if shown.len() < found.len() {
             let place = Area::new(at.x, *y, at.w, theme::ROW);
             *y += theme::ROW;
             let r = ui.sense(id("more behaviour"), place);
@@ -232,7 +251,7 @@ impl Doing {
             if r.clicked {
                 asked = Some(Asked::All);
             }
-            let words = format!("{} more", found.len() - shown);
+            let words = format!("{} more", found.len() - shown.len());
             ui.text(place.inset(14.0, 0.0), Side::Left, &words, small);
         }
         asked

@@ -52,6 +52,7 @@ pub(super) fn film(does: Does) -> Option<(f32, &'static str, Draw)> {
         Command::Space => (4.0, "Turn it with the mouse.", space),
         Command::Live => (4.6, "Press its buttons and see what happens.", live),
         Command::Simulate => (3.6, "The brighter, the hotter.", heat),
+        Command::Differs => (3.8, "Both versions run, and it says what is different.", versions),
         Command::FirstOn => (4.4, "Measure where it says. If it is wrong, it names the part.", first_on),
         Command::Plots => (3.8, "Click a wire to see its voltage.", plots),
         Command::Analyzer => (3.8, "How well an antenna takes its frequency.", analyzer),
@@ -722,6 +723,26 @@ fn heat(s: &mut Stage) {
     }
     let degrees = 25.0 + 43.0 * warm;
     s.words([52.0, 78.0], &format!("{degrees:.0} °C"), 11.0, theme::TEXT);
+}
+
+/// The same board twice, and one of them stays cooler.
+fn versions(s: &mut Stage) {
+    let warm = s.since(0.4, 1.6);
+    let (hot, mild) = (Color::hex(0xFFD35A), Color::hex(0xD0402A));
+    for (x, name, most) in [(36.0, "Before", 43.0), (100.0, "Now", 19.0)] {
+        board(s, [[x - 26.0, 18.0], [x + 26.0, 62.0]]);
+        let size = 20.0 * most / 43.0 * (0.4 + 0.6 * warm);
+        for i in (1..=10).rev() {
+            let far = i as f32 / 10.0;
+            s.dot([x, 40.0], size * far, hot.mix(mild, far).fade(0.15 * warm));
+        }
+        s.field([x - 6.0, 34.0], [x + 6.0, 46.0], 1.0, theme::CONTROL);
+        s.words([x - 14.0, 10.0], name, 9.0, theme::QUIET);
+        s.words([x - 14.0, 74.0], &format!("{:.0} °C", 25.0 + most * warm), 11.0, theme::TEXT);
+    }
+    if s.t > 2.4 {
+        s.words([42.0, 88.0], "24 °C cooler", 10.0, theme::TEXT);
+    }
 }
 
 /// The two tips of a meter find a voltage that is wrong, and the part that is the cause lights up.

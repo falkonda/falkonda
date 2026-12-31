@@ -19,14 +19,14 @@ a colleague sent.
 
 ## See what the board does differently
 
-For a board, **What it does** stands above that list. Falkonda powers up both versions in simulation and says what is different:
+For a board, **What it does** stands above that list. *Simulate → Compare with an earlier version* leads there, too. Falkonda powers up both versions in simulation and says what is different:
 
 - **Supplies:** "VPP: 1.11 V lower: 11.7 V, was 12.9 V", and what each gives and loses in the copper.
 - **Start:** "+3V3: starts 395 µs later", and what it takes at first.
 - **Lights and clocks:** "D1: blinks 55 % faster", or shines brighter.
 - **Heat:** "U1: 24 °C cooler", with the watts that it makes now and made before.
 - **Limits, noise and fast signals:** what comes closer to its limit, shakes its supply more, or doesn't arrive any more.
-- **Mistakes in simulation** that are new (marked with `!`) or gone (with a tick).
+- **Mistakes:** those that are new, with an exclamation mark, and those that are gone, with a tick.
 
 Click a line, and the board shows the part or the net. "Does the same as before" means that nothing is different by more than
 the calculation itself can tell.

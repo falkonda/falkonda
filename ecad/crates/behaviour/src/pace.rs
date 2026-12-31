@@ -170,13 +170,12 @@ impl Pace {
         }
         let beat = |(&net, c): (&NetId, &Count)| Some(Beat { net, hertz: c.hertz()?, low: c.low, high: c.high });
         let beats = watched.iter().zip(&counts).filter_map(beat).collect();
-        let shine = |((own, &most), light): ((&Vec<(f64, f64)>, &f64), &ecad_bench::Light)| {
+        let mut shines = Vec::new();
+        for ((own, &amps), light) in lit.iter().zip(&bright).zip(live.lights()).filter(|l| *l.0.1 > DARK) {
             let mut count = Count::new(0.0, own.iter().map(|o| o.1).fold(0.0, f64::max));
             own.iter().for_each(|&(t, a)| count.see(t, a));
-            let blinks = count.hertz().filter(|h| *h < STEADY);
-            Shine { part: light.part, amps: most, blinks }
-        };
-        let shines = lit.iter().zip(&bright).zip(live.lights()).map(shine).filter(|s| s.amps > DARK).collect();
+            shines.push(Shine { part: light.part, amps, blinks: count.hertz().filter(|h| *h < STEADY) });
+        }
         Ok(Some(Pace { beats, shines }))
     }
 }

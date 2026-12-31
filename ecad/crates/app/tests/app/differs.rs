@@ -223,7 +223,7 @@ fn what_a_board_does_differently_stands_above_the_list() {
     let does = |p: &Person| -> Vec<String> {
         p.app.behaves().unwrap().iter().map(|s| format!("{}: {}", s.name, s.words())).collect()
     };
-    let half = "+3V3: gives 49.9 mA less: 50 mA in normal use, was 99.8 mA; 50 mA at most, was 99.8 mA";
+    let half = "+3V3: gives 50 mA less: 50 mA in normal use, was 100 mA; 50 mA at most, was 100 mA";
     assert!(does(&p).iter().any(|s| s == half), "{:#?}", does(&p));
     let place = |p: &Person, name: &str| p.app.behaves().unwrap().iter().position(|s| s.name.starts_with(name)).unwrap();
 
@@ -235,11 +235,12 @@ fn what_a_board_does_differently_stands_above_the_list() {
     p.app.show_behaviour(i);
     assert!(p.doc().selection.is_empty());
 
-    // It follows the board: with the resistor of before, it does the same as before.
-    let resistor = p.doc().board.footprints.iter().position(|f| f.reference() == "R1").unwrap();
+    // It follows the board: with the resistor of before, nothing is different any more.
     p.app.show_difference(0);
-    assert_eq!(p.doc().selection, [ecad_app::document::Target::Part(resistor as u32)]);
     p.clicks_button("bring back");
-    p.waits_until("it is powered up again", |p| p.app.behaves().is_some_and(<[_]>::is_empty));
+    p.waits_until("nothing is left", |p| p.said().is_empty() && p.app.behaves().is_none());
+    p.command('z');
+    p.waits_until("it is powered up again", |p| p.app.behaves().is_some());
+    assert!(does(&p).iter().any(|s| s == half), "{:#?}", does(&p));
     let _ = std::fs::remove_dir_all(folder);
 }

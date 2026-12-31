@@ -474,6 +474,9 @@ impl App {
         if before != self.differs.doing.found().is_some() {
             self.changed.all();
         }
+        if self.differs.found.is_some() && !self.differs.does_other() {
+            return self.differs.doing.forget();
+        }
         let is_early = self.moving.is_some() || self.copper_is_coming() || self.auto.is_busy();
         if is_early || !self.differs.does_other() || !self.differs.doing.wants(&doc.board) {
             return;
@@ -841,7 +844,8 @@ impl App {
             let mut y = at.y;
             let mut kind = None;
             if is_board && d.does_other() {
-                pressed = d.doing.show(ui, at, &mut y, rest, now).map(Pressed::Does);
+                let asked = d.doing.show(ui, at, &mut y, rest, now);
+                pressed = asked.map(Pressed::Does).or(pressed.take());
             }
             for (i, c) in shown {
                 if kind != Some(c.kind) {
