@@ -9,6 +9,7 @@ mod bite;
 mod can;
 mod chip;
 mod choke;
+mod coil;
 mod diode;
 mod dip;
 mod draw;
@@ -28,12 +29,18 @@ mod power;
 mod probe;
 mod qfn;
 mod qfp;
+mod quartz;
+mod rows;
 mod samtec;
+mod slide;
 mod small;
 mod so;
+mod soj;
 mod son;
 mod sot;
 mod sot89;
+mod spacer;
+mod strip;
 mod tab;
 mod tantalum;
 mod terminal;
@@ -70,29 +77,34 @@ pub fn libraries() -> Vec<Library> {
             footprints: jst::all(),
         },
         Library {
+            name: "Connector_PinHeader_1.00mm",
+            description: "Pin headers with a pitch of 1.00 mm",
+            footprints: [header::headers_1_00(), strip::all(1.0, false)].concat(),
+        },
+        Library {
             name: "Connector_PinHeader_1.27mm",
             description: "Pin headers with a pitch of 1.27 mm",
-            footprints: header::headers_1_27(),
+            footprints: [header::headers_1_27(), strip::all(1.27, false)].concat(),
         },
         Library {
             name: "Connector_PinHeader_2.00mm",
             description: "Pin headers with a pitch of 2.00 mm",
-            footprints: header::headers_2_00(),
+            footprints: [header::headers_2_00(), strip::all(2.0, false)].concat(),
         },
         Library {
             name: "Connector_PinSocket_1.27mm",
             description: "Sockets for pin headers with a pitch of 1.27 mm",
-            footprints: header::sockets_1_27(),
+            footprints: [header::sockets_1_27(), strip::all(1.27, true)].concat(),
         },
         Library {
             name: "Connector_PinHeader_2.54mm",
             description: "Pin headers with a pitch of 2.54 mm",
-            footprints: header::headers(),
+            footprints: [header::headers(), strip::all(2.54, false)].concat(),
         },
         Library {
             name: "Connector_PinSocket_2.54mm",
             description: "Sockets for pin headers with a pitch of 2.54 mm",
-            footprints: header::sockets(),
+            footprints: [header::sockets(), strip::all(2.54, true)].concat(),
         },
         Library {
             name: "Connector_IDC",
@@ -118,6 +130,16 @@ pub fn libraries() -> Vec<Library> {
             name: "MountingHole",
             description: "Holes for screws, with and without copper",
             footprints: hole::all(),
+        },
+        Library {
+            name: "Mounting_Wuerth",
+            description: "Spacers of steel that are soldered to the board",
+            footprints: spacer::all(),
+        },
+        Library {
+            name: "Button_Switch_SMD",
+            description: "Switches that lie on the board",
+            footprints: slide::all(),
         },
         Library {
             name: "NetTie",
@@ -179,8 +201,12 @@ pub fn libraries() -> Vec<Library> {
             description: "Diodes that lie on the board",
             footprints: diode::all(),
         },
-        Library { name: "Diode_THT", description: "Diodes with wires", footprints: wire::diodes() },
-        Library { name: "Crystal", description: "Crystals", footprints: wire::crystals() },
+        Library {
+            name: "Diode_THT",
+            description: "Diodes with wires",
+            footprints: [wire::diodes(), rows::diodes()].concat(),
+        },
+        Library { name: "Crystal", description: "Crystals", footprints: quartz::all() },
         Library {
             name: "Jumper",
             description: "Places that a drop of solder joins",
@@ -194,7 +220,7 @@ pub fn libraries() -> Vec<Library> {
         Library {
             name: "Resistor_THT",
             description: "Resistors with wires",
-            footprints: wire::resistors(),
+            footprints: [wire::resistors(), rows::resistors()].concat(),
         },
         Library {
             name: "Capacitor_THT",
@@ -205,7 +231,7 @@ pub fn libraries() -> Vec<Library> {
         Library {
             name: "Inductor_SMD",
             description: "Inductors that lie on the board",
-            footprints: chip::inductors(),
+            footprints: [chip::inductors(), coil::all()].concat(),
         },
         Library {
             name: "LED_SMD",
@@ -236,7 +262,7 @@ pub fn libraries() -> Vec<Library> {
         Library {
             name: "Package_SO",
             description: "Chips with two rows of bent leads that lie on the board",
-            footprints: so::all(),
+            footprints: [so::all(), soj::all()].concat(),
         },
         Library {
             name: "Package_SON",

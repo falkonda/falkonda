@@ -45,11 +45,12 @@ const FAMILIES: [Family; 2] = [
 
 /// Rows apart, how wide a socket is, and how many contacts there are. It is 1.27 mm longer than its row
 /// at each end, within 0.1 mm. The round tail of 0.51 mm goes through the hole of a lead.
-const SOCKETS: [(f64, f64, &[u32]); 4] = [
+const SOCKETS: [(f64, f64, &[u32]); 5] = [
     (7.62, 10.1, &[4, 6, 8, 10, 12, 14, 16, 18, 20, 22, 24, 28]),
     (10.16, 12.6, &[22, 24]),
-    (15.24, 17.7, &[24, 28, 32, 40, 42, 48]),
+    (15.24, 17.7, &[24, 26, 28, 32, 40, 42, 48, 64]),
     (22.86, 25.3, &[64]),
+    (25.4, 27.9, &[40, 64]),
 ];
 
 /// Rows apart, how wide the body is, counts of leads. No standard at hand gives how long these are: `length`.
@@ -86,19 +87,56 @@ const GULLS: [Gull; 3] = [
     ("11.48", 2.0, "", &[4, 6, 8, 10, 12, 14, 16, 18, 20, 22, 24, 32]),
 ];
 
+/// Legs cut short, so that they stand on the pads: rows apart, how wide the body is, counts of leads.
+/// The last one is made by its name, 0.08 mm at each side less than
+/// the 25.4 mm of the leads.
+const CUT: [(&str, f64, &[u32]); 3] = [
+    ("7.62", 7.11, &[4, 6, 8, 10, 12, 14, 16, 18, 20, 22, 24, 32]),
+    ("15.24", 14.73, &[24, 28, 32, 40, 42, 48, 64]),
+    ("25.24", 24.89, &[40]),
+];
+
+/// Those with places without a lead: what stands after "DIP-", which leads of how many there are, and
+/// whether KiCad counts the ones that are there, or keeps the number of the place.
+type Gaps = (&'static str, u32, &'static [u32], bool);
+const FIVE: Gaps = ("5-6", 6, &[1, 2, 3, 4, 6], false);
+const WIDE: Gaps = ("8-16", 16, &[1, 2, 7, 8, 9, 10, 15, 16], true);
+const NO_6: Gaps = ("8-N6", 8, &[1, 2, 3, 4, 5, 7, 8], false);
+const NO_7: Gaps = ("8-N7", 8, &[1, 2, 3, 4, 5, 6, 8], false);
+
 /// How long a plastic body with rows of 7.62 mm is at most.
 fn narrow(pins: u32) -> f64 {
     let known = FAMILIES[0].lengths.iter().find(|l| l.0 == pins);
     known.map_or_else(|| length(pins), |l| l.1[1])
 }
 
+fn number(text: &str) -> f64 {
+    text.parse().expect("a number")
+}
+
 fn gull((between, long, more, _): Gull, pins: u32) -> (String, String) {
+    lying(between, number(between), (7.11, long), more, pins)
+}
+
+/// By the name: rows of pads as far apart as `apart`, below a body of this width.
+fn lying(
+    between: &str,
+    apart: f64,
+    (width, long): (f64, f64),
+    more: &str,
+    pins: u32,
+) -> (String, String) {
     let name = format!("SMDIP-{pins}_W{between}mm{more}");
     let clear = if more.is_empty() { "" } else { ", clearance of 8 mm" };
     let about =
         format!("DIP that lies on the board, {pins} leads, rows of pads {between} mm apart{clear}");
-    let between: f64 = between.parse().expect("a number");
-    let half = (7.11 / 2.0, narrow(pins) / 2.0);
+    let between = apart;
+    let known = FAMILIES[1].lengths.iter().find(|l| l.0 == pins);
+    let length = match known {
+        Some(l) if width > 7.11 => l.1[1],
+        _ => narrow(pins),
+    };
+    let half = (width / 2.0, length / 2.0);
     let end = (between / 2.0 + long / 2.0 + ROOM, half.1.max(rows_end(pins)) + ROOM);
     let mut page = Page::flat(&name, &about, "SMD DIP", 1.0, [-end.1, end.1]);
     let (x, y) = end;
@@ -170,7 +208,7 @@ enum Kind {
 pub(crate) fn all() -> Vec<(String, String)> {
     let mut out = Vec::new();
     let mut both = |between: f64, body: (f64, f64), pins: u32, kind: Kind| {
-        out.extend([false, true].map(|l| file(between, body, pins, l, kind)));
+        out.extend([false, true].map(|l| file(between, body, pins, l, kind, None)));
     };
     for (between, width, counts) in SOCKETS {
         for &pins in counts {
@@ -196,6 +234,27 @@ pub(crate) fn all() -> Vec<(String, String)> {
     for kind in GULLS {
         out.extend(kind.3.iter().map(|&pins| gull(kind, pins)));
     }
+    for (between, width, counts) in CUT {
+        let apart = number(between);
+        out.extend(counts.iter().map(|&pins| lying(between, apart, (width, 2.0), "", pins)));
+    }
+    let plastic = |pins: u32| (7.11, if pins == 8 { 10.16 } else { narrow(pins) });
+    for (between, gaps, has_socket) in [
+        (7.62, FIVE, true),
+        (10.16, FIVE, false),
+        (7.62, WIDE, true),
+        (7.62, NO_6, false),
+        (7.62, NO_7, false),
+    ] {
+        for is_long in [false, true] {
+            let pins = gaps.1;
+            out.push(file(between, plastic(pins), pins, is_long, Kind::Plastic, Some(gaps)));
+            if has_socket {
+                let body = (10.1, pins as f64 / 2.0 * PITCH);
+                out.push(file(between, body, pins, is_long, Kind::Socket, Some(gaps)));
+            }
+        }
+    }
     out
 }
 
@@ -205,12 +264,14 @@ fn file(
     pins: u32,
     is_long: bool,
     kind: Kind,
+    gaps: Option<Gaps>,
 ) -> (String, String) {
     let is_socket = matches!(kind, Kind::Socket | Kind::BrazedSocket);
     let is_brazed = matches!(kind, Kind::Brazed | Kind::BrazedSocket);
     let socket = if is_socket { "_Socket" } else { "" };
     let long = if is_long { "_LongPads" } else { "" };
-    let shape = format!("DIP-{pins}_W{between}mm{socket}");
+    let label = gaps.map_or_else(|| pins.to_string(), |g| g.0.to_owned());
+    let shape = format!("DIP-{label}_W{between}mm{socket}");
     let name = if is_brazed {
         format!("CERDIP-{pins}_W{between}mm_SideBrazed{long}{socket}")
     } else {
@@ -223,7 +284,10 @@ fn file(
         Kind::Brazed => "Ceramic DIP, leads soldered to its sides",
         Kind::BrazedSocket => "Socket for a ceramic DIP",
     };
-    let about = format!("{what}, {pins} leads through the board, rows {between} mm apart{more}");
+    let count = gaps.map_or(pins as usize, |g| g.2.len());
+    let places = if gaps.is_some() { format!(" on {pins} places") } else { String::new() };
+    let about =
+        format!("{what}, {count} leads{places} through the board, rows {between} mm apart{more}");
     let hole = if kind == Kind::Brazed { BRAZED_HOLE } else { HOLE };
     let rows = pins / 2;
     let down = (rows - 1) as f64 * PITCH;
@@ -245,7 +309,13 @@ fn file(
     let x = (middle.0 - long / 2.0 - 0.26).min(half.0 + 0.11);
     print(&mut page, middle, (x, half.1 + 0.11));
     let mut text = String::new();
+    let mut counted = 0;
     for i in 0..pins {
+        if gaps.is_some_and(|g| !g.2.contains(&(i + 1))) {
+            continue;
+        }
+        counted += 1;
+        let number = if gaps.is_some_and(|g| g.3) { counted } else { i + 1 };
         // Down at the left, and up again at the right.
         let (x, row) = if i < rows { (0.0, i) } else { (between, pins - 1 - i) };
         let shape = match i {
@@ -258,7 +328,7 @@ fn file(
             text,
             "(pad \"{}\" thru_hole {shape} (at {} {}) (size {} {}) (drill {}) \
                  (layers \"*.Cu\" \"*.Mask\") (remove_unused_layers no){round})",
-            i + 1,
+            number,
             mm(x),
             mm(row as f64 * PITCH),
             mm(long),
@@ -269,7 +339,7 @@ fn file(
     page.add(&text);
     // KiCad has no body for the ceramic ones, nor for some of the plastic ones. The program then makes one
     // from the drawing.
-    if !is_brazed && pins != 26 {
+    if !is_brazed && pins != 26 && label != WIDE.0 {
         page.add(&model(&shape));
     }
     (name, page.write())
