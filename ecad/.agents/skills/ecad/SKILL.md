@@ -185,7 +185,7 @@ What a part takes is guessed by its size where nobody knows it. Its field `Load`
 heat, on a connector `+5V=2A` is what hangs on it.
 
 `live` shows the lights at the **last** moment only, so for something that blinks look at the table. An
-ATmega328P, STM32F103, RP2040 or ESP32-C6 runs its real program: `--program FILE.hex` (or
+ATmega328P, STM32F103, STM32F4, RP2040 or ESP32-C6 runs its real program: `--program FILE.hex` (or
 `.elf`, `.bin`, `.uf2`; on an RP2040 or ESP32-C6 also `.py`, for which MicroPython is loaded once from its site).
 
 Wi-Fi of an ESP32-C6 works without setup: a simulated router takes the name and password that the program has.
