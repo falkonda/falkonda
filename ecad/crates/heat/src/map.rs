@@ -77,6 +77,44 @@ impl Map {
         let corner = self.area.min;
         self.cells.at(millimetres(corner.x, p.x), millimetres(corner.y, p.y))
     }
+
+    /// The whole place of the map in colours from `low` to `high`, with so many dots along its longer side.
+    /// Nothing of it is clear: what lies beside the board takes the colour of the edge next to it.
+    pub fn colors(&self, dots: usize, low: f64, high: f64) -> Picture {
+        let Rect { min, max } = self.area;
+        let (wide, tall) = (millimetres(min.x, max.x), millimetres(min.y, max.y));
+        let side = (wide.max(tall) / dots.max(1) as f64).max(1e-6);
+        let [across, down] = [wide, tall].map(|l| ((l / side).round() as usize).max(1));
+        let middle = |i: usize, n: usize, length: f64| (i as f64 + 0.5) * length / n as f64;
+        let row = |y: usize| -> Vec<Option<f64>> {
+            (0..across).map(|x| self.cells.at(middle(x, across, wide), middle(y, down, tall))).collect()
+        };
+        let mut all: Vec<Option<f64>> = (0..down).into_par_iter().map(row).collect::<Vec<_>>().concat();
+        // Forth and back, so that each gap finds what is next to it on either side.
+        let spread = |line: &mut dyn Iterator<Item = usize>, all: &mut Vec<Option<f64>>| {
+            let mut last = None;
+            for i in line {
+                last = all[i].or(last);
+                all[i] = last;
+            }
+        };
+        for y in 0..down {
+            let line = y * across..(y + 1) * across;
+            spread(&mut line.clone(), &mut all);
+            spread(&mut line.rev(), &mut all);
+        }
+        for x in 0..across {
+            let line = (0..down).map(|y| y * across + x);
+            spread(&mut line.clone(), &mut all);
+            spread(&mut line.rev(), &mut all);
+        }
+        let paint = |celsius: &Option<f64>| {
+            let part = (celsius.unwrap_or(low) - low) / (high - low).max(1e-9);
+            let [r, g, b] = color(part).map(|v| (v * 255.0).round() as u8);
+            [r, g, b, 255]
+        };
+        Picture { width: across, height: down, dots: all.iter().flat_map(paint).collect() }
+    }
 }
 
 impl Warmth {

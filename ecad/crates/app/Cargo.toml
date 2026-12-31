@@ -26,6 +26,7 @@ ecad-bench.workspace = true
 ecad-blocks.workspace = true
 ecad-board.workspace = true
 ecad-earlier.workspace = true
+ecad-drawing.workspace = true
 ecad-classes.workspace = true
 ecad-casing.workspace = true
 ecad-datasheet.workspace = true

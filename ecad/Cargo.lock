@@ -981,6 +981,7 @@ dependencies = [
  "ecad-datasheet",
  "ecad-diff",
  "ecad-draft",
+ "ecad-drawing",
  "ecad-drc",
  "ecad-earlier",
  "ecad-edit",
@@ -1474,7 +1475,10 @@ dependencies = [
  "ecad-poly",
  "ecad-scene",
  "ecad-shape",
+ "ecad-space",
  "ecad-stackup",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
@@ -2028,6 +2032,7 @@ name = "ecad-paper"
 version = "0.2.0"
 dependencies = [
  "ecad-board",
+ "ecad-datasheet",
  "ecad-fab",
  "ecad-geom",
  "ecad-project",

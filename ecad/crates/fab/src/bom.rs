@@ -11,12 +11,13 @@ const KNOWN: [&str; 9] =
     ["Reference", "Value", "Footprint", "Datasheet", "Description", "Sim.Enable", "KiLib_Generator", "Placement", "Rows apart"];
 
 /// One line of the list: parts that are the same.
-struct Line<'a> {
-    references: Vec<String>,
-    value: String,
-    package: &'a str,
+pub struct Line<'a> {
+    /// In their order.
+    pub references: Vec<String>,
+    pub value: String,
+    pub package: &'a str,
     /// The value of each extra field.
-    more: Vec<String>,
+    pub more: Vec<String>,
 }
 
 /// Whether somebody has to buy this part.
@@ -45,10 +46,9 @@ pub fn without_order_number(board: &Board) -> Vec<String> {
     names
 }
 
-/// The parts of the board, those that are the same together. Has the columns of KiCad's list,
-/// and one for each other field that a part has, such as the order number at a shop.
-pub fn parts_list(job: &Job) -> File {
-    let bought = || job.board.footprints.iter().filter(|f| is_bought(f));
+/// The parts of the board, those that are the same together, and the names of their other fields.
+pub fn parts_lines(board: &Board) -> (Vec<&str>, Vec<Line<'_>>) {
+    let bought = || board.footprints.iter().filter(|f| is_bought(f));
     let fields = bought().flat_map(|f| &f.texts).filter(|t| !t.text.trim().is_empty());
     let names = fields.filter_map(|t| t.field.as_deref());
     let extra: BTreeSet<&str> = names
@@ -57,7 +57,7 @@ pub fn parts_list(job: &Job) -> File {
 
     let mut lines: Vec<Line> = Vec::new();
     for f in bought() {
-        let reference = one_line(&ecad_scene::shown(f.reference(), job.board, Some(f), ""));
+        let reference = one_line(&ecad_scene::shown(f.reference(), board, Some(f), ""));
         let clean = |s: &str| one_line(&unescape(s)).trim().to_owned();
         let value = clean(f.value());
         let package = f.lib_id.split_once(':').map_or(&*f.lib_id, |(_, name)| name);
@@ -72,7 +72,13 @@ pub fn parts_list(job: &Job) -> File {
         l.references.sort_by(|a, b| by_number(a, b));
     }
     lines.sort_by(|a, b| by_number(&a.references[0], &b.references[0]));
+    (extra.into_iter().collect(), lines)
+}
 
+/// The parts of the board, those that are the same together. Has the columns of KiCad's list,
+/// and one for each other field that a part has, such as the order number at a shop.
+pub fn parts_list(job: &Job) -> File {
+    let (extra, lines) = parts_lines(job.board);
     let mut text = String::new();
     let mut row = |cells: &mut dyn Iterator<Item = &str>| {
         let cells = cells.map(|c| format!("\"{}\"", c.replace('"', "\"\"")));
