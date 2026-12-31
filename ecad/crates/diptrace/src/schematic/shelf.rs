@@ -212,7 +212,6 @@ impl Kind {
 
     fn symbol(&self, numbers: &[u32]) -> Symbol {
         let count = numbers.iter().copied().max().unwrap_or(1).max(1);
-        let is_named = |u: &Unit| !u.name.is_empty() && u.name != format!("Part {}", u.label);
         let mut out = Symbol {
             name: self.name.clone(),
             description: String::new(),
@@ -224,9 +223,6 @@ impl Kind {
             ..Symbol::default()
         };
         for (unit, number) in self.units.iter().zip(numbers) {
-            if count > 1 && is_named(unit) {
-                out.unit_names.push((*number, unit.name.clone()));
-            }
             let own = if count > 1 { *number } else { 0 };
             let things = unit.drawing.things().into_iter();
             out.items.extend(things.map(|mut thing| {

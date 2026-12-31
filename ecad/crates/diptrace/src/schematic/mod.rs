@@ -20,7 +20,7 @@ use ecad_import::apart::{Segment, keep_apart};
 use ecad_import::letters::plain;
 use ecad_import::lines::{segments, touches};
 use ecad_import::schematic::{
-    Direction, Field, Label, LabelKind, Paint, Pen, Schematic, TextStyle, Way, Wire,
+    Direction, Field, Label, LabelKind, Page, Paint, Pen, Schematic, Symbol, TextStyle, Way, Wire,
 };
 use ecad_import::{
     Builder, FrameLook, Import, Level, PageNames, Placed, Port, Report, Severity, file_name, frame,
@@ -28,7 +28,7 @@ use ecad_import::{
 };
 use marks::Shown;
 use shelf::Shelf;
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 /// What the end of a wire is at: a bus.
 const BUS: i64 = 3;
@@ -64,7 +64,7 @@ pub fn convert(name: &str, file: &File) -> Import {
         page.number = (i + 1).to_string();
         pages.push(page);
     }
-    labels::spread(&mut pages, &shelf.symbols.all);
+    spread(file, &names, &mut pages, &shelf.symbols.all);
     pages.iter_mut().for_each(|p| labels::move_to_ends(p, &shelf.symbols.all));
     let mut out = Import { name: name.to_owned(), source: PROGRAM.to_owned(), ..Import::default() };
     let text = "DipTrace does not tell pins that give power from those that take it, so the check for power inputs without a supply is off";
@@ -87,6 +87,42 @@ pub fn convert(name: &str, file: &File) -> Import {
     out.report = report;
     nets::check(&mut out, file, &names, &keys);
     out
+}
+
+/// Names that are on several sheets connect them. A net that a bus brings to all of its sheets needs
+/// no more than its plain name at the bus.
+fn spread(file: &File, names: &[String], pages: &mut [Page], symbols: &[Symbol]) {
+    let mut sheets: HashMap<i64, BTreeSet<i64>> = HashMap::new();
+    for p in &file.parts {
+        for q in &p.pins {
+            sheets.entry(q.int(4)).or_default().insert(p.row.int(5));
+        }
+    }
+    let mut users: BTreeMap<&str, usize> = BTreeMap::new();
+    let mut fixed: BTreeSet<&str> = BTreeSet::new();
+    for page in pages.iter() {
+        let own: BTreeSet<&str> = page.labels.iter().map(|l| l.name.as_str()).collect();
+        own.into_iter().for_each(|n| *users.entry(n).or_default() += 1);
+        let global = page.labels.iter().filter(|l| l.kind == LabelKind::Global);
+        fixed.extend(global.map(|l| l.name.as_str()));
+    }
+    let mut shared: HashSet<String> =
+        users.into_iter().filter(|(_, n)| *n > 1).map(|(n, _)| n.to_owned()).collect();
+    for (net, name) in file.nets.iter().zip(names).filter(|(_, n)| !fixed.contains(n.as_str())) {
+        let mut by_bus: HashMap<i64, BTreeSet<i64>> = HashMap::new();
+        for (w, _) in &net.wires {
+            for (end, bus) in [(7, 4), (8, 5)] {
+                if w.int(end) == BUS {
+                    by_bus.entry(w.int(bus)).or_default().insert(w.int(6));
+                }
+            }
+        }
+        let own = sheets.get(&net.row.int(6));
+        if own.is_some_and(|own| by_bus.values().any(|on| own.is_subset(on))) {
+            shared.remove(name);
+        }
+    }
+    pages.iter_mut().for_each(|p| labels::raise(p, symbols, &shared, LabelKind::Global));
 }
 
 /// What the file holds that has no place here.
@@ -311,22 +347,24 @@ impl<'a> Drawer<'a, '_> {
     }
 
     /// The pins of a net on this page that no wire leads to, although the net has more pins.
-    fn unreached(&self, pins: &[(usize, usize)], wires: &[Wire]) -> Vec<(Pt, Way)> {
-        if pins.len() < 2 {
+    fn unreached(&mut self, pins: &[(usize, usize)], wires: &[Wire]) -> Vec<(Pt, Way)> {
+        let on_sheet = pins.iter().map(|(part, pin)| (&self.file.parts[*part], *pin));
+        let on_sheet = on_sheet.filter(|(p, _)| p.row.int(5) == self.sheet).map(|(part, pin)| {
+            let own = Drawing::of_part(&part.pins[pin..=pin], &[]);
+            let at = self.to.snap(here(pt_of(&part.row, 9) + own.pins[0].end()));
+            (at, own.pins[0].way(), shelf::is_sign(part))
+        });
+        let on_sheet: Vec<(Pt, Way, bool)> = on_sheet.collect();
+        let Some(first) = on_sheet.first() else { return Vec::new() };
+        // Pins that touch each other are connected without a wire.
+        if on_sheet.len() == pins.len() && on_sheet.iter().all(|p| p.0 == first.0) {
             return Vec::new();
         }
         let mut out: Vec<(Pt, Way)> = Vec::new();
-        for (part, pin) in pins {
-            let part = &self.file.parts[*part];
-            if part.row.int(5) != self.sheet || shelf::is_sign(part) {
-                continue;
-            }
-            let own = Drawing::of_part(&part.pins[*pin..=*pin], &[]);
-            let at = here(pt_of(&part.row, 9) + own.pins[0].end());
-            let near = |w: &Wire| [w.from, w.to].iter().any(|e| (e.x - at.x).abs() + (e.y - at.y).abs() <= 1_000) || touches(w, at);
-            if !wires.iter().any(near) && !out.iter().any(|o| o.0 == at) {
-                let way = [Way::Left, Way::Up, Way::Right, Way::Down][own.pins[0].way.rem_euclid(4) as usize];
-                out.push((at, way));
+        for (at, way, _) in &on_sheet {
+            let is_named = on_sheet.iter().any(|p| p.2 && p.0 == *at);
+            if !is_named && !wires.iter().any(|w| touches(w, *at)) && !out.iter().any(|o| o.0 == *at) {
+                out.push((*at, *way));
             }
         }
         out

@@ -94,9 +94,9 @@ pub fn draw(page: &mut Page, file: &File, sheet: i64) {
 }
 
 /// Places of the switches in `File::shown`.
-const TITLES: usize = 6;
-const EDGE: usize = 7;
-const ZONES: usize = 8;
+const TITLES: usize = 5;
+const EDGE: usize = 6;
+const ZONES: usize = 7;
 
 /// The band with letters and numbers around a sheet. Gives back what is inside of it.
 fn zones(page: &mut Page, outer: Rect, row: &Row) -> Rect {

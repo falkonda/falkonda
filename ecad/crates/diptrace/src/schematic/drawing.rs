@@ -146,6 +146,10 @@ impl Pin {
         self.at + way(self.way).point(self.length.clamp(0, 10_000_000) as i32)
     }
 
+    pub fn way(&self) -> Way {
+        way(self.way)
+    }
+
     fn pin(&self) -> to::Pin {
         let (at, body) = (here(self.end()), here(self.at));
         let size = Letters::new(self.size as f64).high;

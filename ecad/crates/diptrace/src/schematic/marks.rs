@@ -4,8 +4,8 @@ use super::drawing::{Drawing, centered, step};
 use crate::binary::schematic::Part;
 use crate::design::nm;
 use crate::pattern::Letters;
-use ecad_geom::{Nm, Pt, Rect, pt};
-use ecad_import::schematic::Field;
+use ecad_geom::{Nm, Pt, pt};
+use ecad_import::schematic::{Field, Way};
 
 /// Of the names beside parts, in points.
 const SIZE: f64 = 6.0;
@@ -58,17 +58,16 @@ impl Mark {
         let letters = l.fitted(&field.value, None);
         let line = f64::from(l.line);
         let (w, h) = (f64::from(nm(size.0)), f64::from(nm(size.1)));
-        // A part whose pins go up and down has its names on the left and on the right.
-        let all = drawing.pins.iter().flat_map(|p| [p.at, p.end()]);
-        let all = Rect::of(all.chain(drawing.lines.iter().flat_map(|l| l.points.iter().copied())));
-        let (across, along) = all.size();
-        let tall = !self.own && along > across;
+        // Where a pin leads out, the name stands at the side, if all pins go up or down.
+        let ways: Vec<Way> = drawing.pins.iter().map(super::drawing::Pin::way).collect();
+        let upright = !self.own && ways.iter().all(|w| w.is_vertical());
+        let beside = |way: Way| upright && ways.contains(&way);
         let (x, y, vertical) = match self.align {
-            BOTTOM if tall => ((w + line) / 2.0, 0.0, true),
+            BOTTOM if beside(Way::Down) => ((w + line) / 2.0, 0.0, true),
             BOTTOM => (0.0, (h + line) / 2.0, false),
             LEFT => (-(w + line) / 2.0, 0.0, true),
             RIGHT => ((w + line) / 2.0, 0.0, true),
-            TOP if tall => (-(w + line) / 2.0, 0.0, true),
+            TOP if beside(Way::Up) => (-(w + line) / 2.0, 0.0, true),
             TOP => (0.0, -(h + line) / 2.0, false),
             _ => (0.0, 0.0, false),
         };
