@@ -4,7 +4,7 @@ use crate::app::{App, Command};
 use crate::theme::{self, Color};
 use crate::ui::{Area, Side, id, text};
 use ecad_autoroute::wishes::{ShortVias, Sum, Wishes};
-use ecad_autoroute::{Open, Why, loose_copper, route_as_wished, strip};
+use ecad_autoroute::{Open, loose_copper, route_as_wished, strip};
 use ecad_board::{Board, EditError, NetId};
 use ecad_compute::Compute;
 use ecad_compute::Watch;
@@ -22,6 +22,8 @@ use std::time::{Duration, Instant};
 /// Room around a connection that is shown, in nanometres.
 const AROUND: i32 = 3_000_000;
 const STEP: f32 = 19.0;
+/// No reason why a connection is open is longer.
+const MOST_LINES: usize = 10;
 /// What the change is called.
 const LABEL: &str = "Route all";
 const NORMAL: &str = "Normal vias";
@@ -45,6 +47,8 @@ struct Found {
     wishes: Wishes,
     sum: Sum,
     open: Vec<Open>,
+    /// Why each of them is open, in words.
+    reasons: Vec<String>,
     wanted: usize,
     notes: Vec<String>,
     /// Which pads areas join well, if any.
@@ -91,6 +95,8 @@ pub struct Outcome {
     /// Shown until the board changes.
     version: usize,
     pub open: Vec<Open>,
+    /// Why each of them is open, in words.
+    pub reasons: Vec<String>,
     pub wanted: usize,
     sum: Sum,
     took: Duration,
@@ -241,6 +247,7 @@ fn work(
     }
     let short_vias = ecad_autoroute::short::told(&board, &found.short_vias);
     let short_vias = short_vias.map(|says| Short { says, start: first, again, wishes: wished });
+    let reasons = ecad_autoroute::reasons::of(&board, &rules, &found.open, watch.is_stopped());
     Ok(Found {
         board,
         before: bare,
@@ -258,6 +265,7 @@ fn work(
         lengths,
         faults,
         open: found.open,
+        reasons,
         wanted: found.wanted as usize,
         took: start.elapsed(),
     })
@@ -453,6 +461,7 @@ impl App {
         self.auto.outcome = Some(Outcome {
             version,
             open: found.open,
+            reasons: found.reasons,
             wanted: found.wanted,
             sum: found.sum,
             took: found.took,
@@ -622,9 +631,12 @@ impl App {
             let list = Area { x: area.x, w: area.w, ..rest };
             let doc = self.doc.as_ref();
             self.ui.scrolled("open connections", list, |ui, at| {
-                for (i, open) in o.open.iter().enumerate() {
-                    let h = 2.0 * STEP + 10.0;
-                    let area = Area::new(at.x, at.y + i as f32 * h, at.w, h);
+                let mut used = 0.0;
+                for (i, (open, why)) in o.open.iter().zip(&o.reasons).enumerate() {
+                    let why = ui.wrapped(why, at.w - 2.0 * theme::PADDING, MOST_LINES, quiet);
+                    let h = (1 + why.len()) as f32 * STEP + 10.0;
+                    let area = Area::new(at.x, at.y + used, at.w, h);
+                    used += h;
                     if area.bottom() < list.y || area.y > list.bottom() {
                         continue;
                     }
@@ -640,16 +652,11 @@ impl App {
                     let mut inner = area.inset(theme::PADDING, 5.0);
                     let name = doc.map_or(String::new(), |d| d.net_shown(open.net));
                     ui.text(inner.cut_top(STEP), Side::Left, &name, body);
-                    let why = match open.why {
-                        Why::NoRoom => "No room between parts and edges",
-                        Why::Apart(_) => "The wide gap that the rules ask for leaves no way",
-                        Why::Forbidden => "A rule or a wish forbids tracks or vias there",
-                        Why::Crowded if o.stopped => "Not reached before the stop",
-                        Why::Crowded => "No way found past the other tracks",
-                    };
-                    ui.text(inner, Side::Left, why, quiet);
+                    for line in &why {
+                        ui.text(inner.cut_top(STEP), Side::Left, line, quiet);
+                    }
                 }
-                o.open.len() as f32 * (2.0 * STEP + 10.0)
+                used
             });
         }
         if again {

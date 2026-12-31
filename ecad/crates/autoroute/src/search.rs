@@ -1,7 +1,8 @@
 //! Finds the cheapest way for one connection through the grid.
 
 use crate::chain::Closed;
-use crate::grid::{BLOCKED, FREE, Maps, STEP_BITS, STEPS};
+use crate::cells::Points;
+use crate::grid::{Maps, STEPS};
 use ecad_geom::Vec2;
 use crate::guide::Guide;
 use crate::joined::ByNode;
@@ -326,7 +327,7 @@ impl Queue {
 /// The cells of a map as one net sees them, to which its own copper is no obstacle.
 #[derive(Clone, Copy)]
 pub struct View<'a> {
-    pub cells: &'a [u32],
+    pub cells: Points<'a>,
     own: &'a Own,
     /// Where the bits of the map start in `own`.
     bits: usize,
@@ -343,19 +344,17 @@ impl<'a> View<'a> {
     /// The factor for a track of the net through a cell, or infinity.
     #[inline]
     pub fn factor(&self, i: usize) -> f32 {
-        let cell = self.cells[i];
-        let owner = cell & BLOCKED;
-        if owner != FREE && owner != self.net {
+        if !self.cells.is_open(i, self.net) {
             return f32::INFINITY;
         }
-        let others = self.own.others(cell, self.bits + i);
+        let others = self.own.others(self.cells.uses(i), self.bits + i);
         if others == 0 { 1.0 } else { 1.0 + self.conflict * others as f32 }
     }
 
     /// Whether something that does not move is in the way of a step between two cells that are free.
     #[inline]
     fn is_shut(&self, here: usize, there: usize, d: usize) -> bool {
-        self.cells[if d < 4 { here } else { there }] & 1 << (STEP_BITS + (d as u32 & 3)) != 0
+        self.cells.is_shut(if d < 4 { here } else { there }, d & 3)
     }
 }
 
@@ -880,8 +879,7 @@ impl Query<'_> {
             if old.mark >> ROUND == round && (old.mark & DONE != 0 || old.cost <= cost) {
                 continue;
             }
-            let owner = views[l].1.cells[at] & BLOCKED;
-            if owner != FREE && owner != self.net {
+            if !views[l].1.cells.is_open(at, self.net) {
                 continue;
             }
             // This takes longer than all else, so it waits until there is something to go on to.
@@ -942,7 +940,7 @@ impl Query<'_> {
                         let old = s.nodes.get((l * h + y) * w + x);
                         old.mark >> ROUND != round || old.mark & DONE == 0 && old.cost > cost
                     };
-                    let is_open = |l: usize| [FREE, self.net].contains(&(views[l].1.cells[at] & BLOCKED)) && self.barred >> l & 1 == 0;
+                    let is_open = |l: usize| views[l].1.cells.is_open(at, self.net) && self.barred >> l & 1 == 0;
                     let about = node.cost + via + steps as f32 * long;
                     let mut to = joins & !(1 << layer);
                     for l in 0..grid.layers {
