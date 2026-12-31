@@ -9,7 +9,7 @@ use crate::input::Key;
 use crate::line::Line;
 use crate::theme;
 use crate::ui::{Area, Side, Ui, id, text};
-use ecad_bench::{Doing, amps};
+use ecad_bench::{Doing, Tap, amps};
 use std::path::PathBuf;
 
 /// So many lines of what a processor said are seen.
@@ -68,7 +68,12 @@ impl Live {
                     table.send(Order::Say(part, if k == 'c' { "\x03" } else { "\x04" }.into()));
                 }
                 Key::Enter => {
-                    let Typed::Say(part) = what else { return self.settle_wifi() };
+                    if let Typed::Write(part, s, v) = what {
+                        let bytes = ecad_bench::typed(line.text());
+                        *line = Line::new(String::new());
+                        return self.send(Order::Tap(part, Tap::Write(s, v, bytes)));
+                    }
+                    let Typed::Say(part) = what else { return self.settle_line() };
                     let end = if self.shown.takes_python(what) { "\r" } else { "\n" };
                     let words = format!("{}{end}", line.text());
                     *line = Line::new(String::new());

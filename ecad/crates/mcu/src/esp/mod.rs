@@ -16,7 +16,7 @@ mod space;
 pub mod xtensa;
 
 use cores::{Codes, Cores};
-use crate::{Firmware, Message, Pin, Stop, Tones};
+use crate::{Ask, Told, Firmware, Message, Pin, Stop, Tones};
 pub use legs::{Pad, first_channel, numbered, pad_of};
 pub(crate) use memory::Memory;
 pub use parts::air::Frame;
@@ -395,6 +395,59 @@ impl Esp {
 
     pub fn is_on_air(&self) -> bool {
         self.parts.is_on_air()
+    }
+
+    /// Whether it uses Bluetooth, or did since it began.
+    pub fn is_near(&self) -> bool {
+        self.parts.blue.is_used
+    }
+
+    /// Whether its program looks for others over Bluetooth, or did since it began.
+    pub fn has_looked(&self) -> bool {
+        self.parts.blue.has_looked
+    }
+
+    /// The long numbers of services and values that are written in its program, as 8-4-4-4-12 digits.
+    pub fn numbers(&self) -> Vec<String> {
+        const LEN: usize = 36;
+        /// The one of web sockets (RFC 6455) is in many programs, too, MicroPython among them.
+        const SOCKETS: &str = "258eafa5-e914-47da-95ca-c5ab0dc85b11";
+        let is_it = |w: &[u8]| {
+            w.iter().enumerate().all(|(k, b)| if matches!(k, 8 | 13 | 18 | 23) { *b == b'-' } else { b.is_ascii_hexdigit() })
+        };
+        let mut out: Vec<String> = Vec::new();
+        let flash = &self.space.flash.bytes;
+        for k in (0..flash.len().saturating_sub(LEN)).filter(|k| flash[k + 8] == b'-') {
+            let word = &flash[k..k + LEN];
+            if is_it(word) && !flash[k + LEN].is_ascii_hexdigit() {
+                let word = String::from_utf8_lossy(word).to_lowercase();
+                if word != SOCKETS && !out.contains(&word) {
+                    out.push(word);
+                }
+            }
+        }
+        out
+    }
+
+    /// Somebody near is asked to do something over Bluetooth.
+    pub fn ask_near(&mut self, ask: Ask) {
+        let blue = &mut self.parts.blue;
+        match ask {
+            Ask::Near(shown) => blue.neighbours.shown = shown,
+            Ask::Answer(who, message) => blue.neighbours.answer(who, &message),
+            Ask::Drop(who) => blue.neighbours.leave(who),
+            ask => blue.central.ask(ask),
+        }
+    }
+
+    /// What came over Bluetooth since the last time.
+    pub fn take_near(&mut self) -> Vec<Told> {
+        let now = self.moment() / (HZ / 1_000_000);
+        let blue = &mut self.parts.blue;
+        blue.central.look(now);
+        blue.neighbours.look(now);
+        let did = blue.neighbours.take_did().into_iter().map(|(who, did)| Told::Did(who, did));
+        blue.central.take_told().into_iter().chain(did).collect()
     }
 
     /// Which one of several on a board it is, so that each has an address of its own on the air.

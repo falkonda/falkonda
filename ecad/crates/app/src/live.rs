@@ -11,6 +11,8 @@ mod run;
 mod scope;
 mod sound;
 mod turns;
+mod phone;
+mod sensor;
 mod wifi;
 
 pub use run::{Shine, Shown, Worker};
@@ -70,6 +72,10 @@ enum Typed {
     /// The name and the password of the router.
     Name,
     Password,
+    /// A value that a chip offers over Bluetooth, by its chip, its service and itself.
+    Write(u32, usize, usize),
+    /// Something of the sensor beside a chip.
+    Sensor(u32, sensor::Own),
 }
 
 /// A knob that is being turned.
