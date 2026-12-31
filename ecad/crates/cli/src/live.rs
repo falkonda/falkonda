@@ -2,7 +2,7 @@
 
 use crate::bench::{hertz, known, seconds, table, volts};
 use ecad_bench::{
-    Bench, Doing, Drive, Heard, Joins, Likeness, Live, Loose, Processor, Screen, Settings, Sort, Told, Touch, Trace,
+    Bench, Doing, Drive, Heard, Joins, Likeness, Live, Loose, Processor, Screen, Settings, Sort, State, Told, Touch, Trace,
     Turning, Visit, Wifi, Wireless, Work, typed, amps, programs_near, Lack, Program, RATE, three, together,
 };
 use ecad_board::{Board, NetId};
@@ -454,6 +454,40 @@ fn likeness(live: &Live, names: &Names) {
             table(&rows);
         }
     }
+}
+
+/// How often an hour relays switch and programs write the same place of a memory, by the parts, if the board goes
+/// on as it does within so many seconds. What it does only when it starts isn't counted.
+#[allow(clippy::too_many_arguments)]
+pub fn counted(
+    bench: &Bench, board: &Board, roles: &Roles, file: &str, programs: &[&str], rest: &State, most: &State, seconds: f64,
+) -> Result<Vec<(u32, f64)>, String> {
+    let story = bench.story(rest, most).ok();
+    let names = Names { board, roles };
+    let mut live = bench.live(rest, most, story.as_ref())?;
+    load(&mut live, &names, file, programs)?;
+    let starts = 0.2 * seconds;
+    live.run(starts)?;
+    let before = live.worn();
+    live.run(seconds - starts)?;
+    let taken = seconds - starts;
+    println!("The board ran for {}. Of that the last {} count:", self::seconds(seconds), self::seconds(taken));
+    let mut out = Vec::new();
+    for now in live.worn() {
+        let was = before.iter().find(|w| w.part == now.part).map_or(0, |w| w.count);
+        let count = now.count - was;
+        let what = if roles.parts[now.part as usize].kind == ecad_roles::Kind::Relay { "switched on" } else { "wrote or erased the same place" };
+        match count {
+            0 if now.count == 0 => println!("  {} did nothing that wears it", names.part(now.part)),
+            0 => println!("  {} did something only at the start, {} times", names.part(now.part), now.count),
+            _ => println!("  {} {what} {count} times", names.part(now.part)),
+        }
+        if count > 0 {
+            out.push((now.part, f64::from(count) / taken * 3600.0));
+        }
+    }
+    println!();
+    Ok(out)
 }
 
 pub fn run(file: &str, words: &[&str]) -> crate::Outcome {

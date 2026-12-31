@@ -56,6 +56,20 @@ impl Cells {
     }
 }
 
+/// How often each place was written, by its first byte.
+#[derive(Clone, Debug, Default)]
+struct Worn(BTreeMap<u32, u32>);
+
+impl Worn {
+    fn add(&mut self, place: u32) {
+        *self.0.entry(place).or_default() += 1;
+    }
+
+    fn told(&self) -> Option<(u32, usize)> {
+        Some((self.0.values().copied().max().unwrap_or(0), self.0.len()))
+    }
+}
+
 /// How long an EEPROM is busy with a page, in seconds. Data sheets promise no more than this, so a
 /// program that works here works with each of them.
 const WRITES: f64 = 5e-3;
@@ -74,6 +88,7 @@ struct Eeprom {
     /// Written once the talk ends, by their places.
     new: Vec<(u32, u8)>,
     busy_until: f64,
+    worn: Worn,
 }
 
 impl Eeprom {
@@ -106,6 +121,7 @@ impl Eeprom {
             told: 0,
             new: Vec::new(),
             busy_until: 0.0,
+            worn: Worn::default(),
         }
     }
 
@@ -151,6 +167,8 @@ impl Talks for Eeprom {
         if self.new.is_empty() || self.is_protected {
             return self.new.clear();
         }
+        // A page is written as a whole.
+        self.worn.add(self.new[0].0 / self.page * self.page);
         for (at, byte) in std::mem::take(&mut self.new) {
             self.cells.set(at, byte);
         }
@@ -159,6 +177,10 @@ impl Talks for Eeprom {
 }
 
 impl Slave for Eeprom {
+    fn worn(&self) -> Option<(u32, usize)> {
+        self.worn.told()
+    }
+
     fn power(&mut self, _now: f64, _is_on: bool) {
         // What was not yet written is lost.
         self.new.clear();
@@ -219,6 +241,7 @@ struct Memory {
     has_wide_addresses: bool,
     may_reset: bool,
     misses: Option<&'static str>,
+    worn: Worn,
 }
 
 impl Flash {
@@ -266,6 +289,7 @@ impl Flash {
             has_wide_addresses: false,
             may_reset: false,
             misses: None,
+            worn: Worn::default(),
         };
         Flash { own, bus: Bus::default(), is_held: false }
     }
@@ -398,6 +422,7 @@ impl Swaps for Memory {
                 }];
                 if !self.is_protected(at) {
                     self.cells.erase(at / size * size, size);
+                    (0..size).step_by(0x1000).for_each(|k| self.worn.add(at / size * size + k));
                     self.busy_until = now + takes;
                 }
             }
@@ -405,6 +430,7 @@ impl Swaps for Memory {
                 self.can_write = false;
                 if self.state[0] & 0x1C == 0 {
                     self.cells = Cells::default();
+                    (0..self.size).step_by(0x1000).for_each(|k| self.worn.add(k));
                     self.busy_until = now + ERASES_MEGA * f64::from(self.size >> 20);
                 }
             }
@@ -466,6 +492,10 @@ impl Act for Flash {
     fn misses(&self) -> Option<&'static str> {
         self.own.misses
     }
+
+    fn worn(&self) -> Option<(u32, usize)> {
+        self.own.worn.told()
+    }
 }
 
 #[cfg(test)]
@@ -518,6 +548,8 @@ mod tests {
         swap(&mut chip, &mut now, &[0x20, 0, 0x0A, 0]);
         now += 0.05;
         assert_eq!(swap(&mut chip, &mut now, &[0x03, 0, 0, 0, 0])[4], 0xFF);
+        // Only clearing wears it out: one sector, once.
+        assert_eq!(chip.worn(), Some((1, 1)));
     }
 
     #[test]
@@ -556,5 +588,6 @@ mod tests {
         chip.ends(0.0);
         assert!(!chip.answers(1e-3, 0x50), "busy");
         assert_eq!((chip.cells.get(0x31F), chip.cells.get(0x310)), (7, 8));
+        assert_eq!(chip.worn(), Some((1, 1)));
     }
 }

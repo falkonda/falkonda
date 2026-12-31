@@ -9,7 +9,7 @@ use super::wifi::Radio;
 use crate::app::Wake;
 use ecad_bench::{
     Adjust, Bench, Feel, Hand, Live, Loose, Mark, Processor, Screen, Settings, Tap, Told, Touch, Turning, Wifi, Work,
-    all_pins, filled, programs_near, Lack, Program, Python, program_changed, together,
+    all_pins, filled, programs_near, Lack, Program, Python, Worn, program_changed, together,
 };
 use ecad_player::Player;
 use ecad_board::{Board, NetId};
@@ -172,6 +172,8 @@ pub struct Shown {
     pub clashes: Vec<(Vec<u32>, u8)>,
     /// What programs do wrong with chips, by their parts, as the ends of sentences.
     pub warnings: Vec<(u32, String)>,
+    /// How often relays switched and memories were written.
+    pub worn: Vec<Worn>,
     /// What is on the air, if a chip uses Wi-Fi.
     pub radio: Option<Radio>,
     /// The phones beside the chips that use Bluetooth.
@@ -202,6 +204,7 @@ impl Shown {
             && self.sounds == other.sounds
             && self.mute == other.mute
             && self.warnings == other.warnings
+            && self.worn == other.worn
             && self.radio == other.radio
             && self.phones == other.phones
             && self.sensors == other.sensors
@@ -747,6 +750,7 @@ impl Runner {
             mute,
             clashes: live.clashes(),
             warnings: live.warnings(),
+            worn: live.worn(),
             radio: live.has_wifi().then(|| Radio {
                 settings: live.wifi().clone(),
                 chips: live.wireless(),

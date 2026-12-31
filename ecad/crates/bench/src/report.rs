@@ -1,6 +1,7 @@
 //! Everything that a board on the bench tells, in one go and in the form in which it is shown.
 
 use crate::copper::Losses;
+use crate::ages::Ages;
 use crate::life::Life;
 use crate::lost::Lost;
 use crate::state::State;
@@ -223,6 +224,8 @@ pub struct Report {
     pub lost: Vec<Lost>,
     /// How long parts last that age by themselves, the shortest first.
     pub lives: Vec<Life>,
+    /// The same for all that wears out or gets empty.
+    pub ages: Ages,
     /// Parts whose model is a guess, and those that have none.
     pub guessed: Vec<u32>,
     /// Chips and other parts with figures that are usual for their family, which nobody has compared
@@ -268,6 +271,9 @@ impl Report {
         let warmest = sides.iter().flatten().map(|s| s.1).fold(know.around + 1.0, f64::max);
         let scale = (know.around, warmest);
         let mut notes = bench.all_notes(&runs, &body);
+        let lives = bench.lives(&runs);
+        let ages = bench.ages(&runs, &lives);
+        notes.extend(bench.age_notes(&ages));
         notes.sort_by_key(|n| !n.is_bad);
         let of = |grade: Grade| -> Vec<u32> {
             let parts = 0..bench.parts.len() as u32;
@@ -281,7 +287,8 @@ impl Report {
             notes,
             strains: bench.strains(&runs.states()),
             choices: bench.choices(&runs.states()),
-            lives: bench.lives(&runs),
+            lives,
+            ages,
             spreads: runs.spreads,
             maps: runs.warmth.maps(&body, scale.0, scale.1),
             scale,

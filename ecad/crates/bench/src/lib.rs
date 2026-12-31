@@ -22,6 +22,7 @@
 //! # Ok::<(), Box<dyn std::error::Error>>(())
 //! ```
 
+mod ages;
 mod capacitor;
 mod cell;
 mod checked;
@@ -62,6 +63,7 @@ mod triangle;
 mod view;
 mod warm;
 
+pub use ages::{Age, Ages, Fate, Habits, Known, Load as Switches, Often, Store, Until, Wears, count, often, rate};
 pub use cell::Fades;
 pub use copper::{Copper, Losses, Mostly, Reached, Way};
 pub use drive::Switched;
@@ -74,7 +76,7 @@ pub use lost::{Along, Lost, color as color_of_loss, marks};
 pub use ecad_mcu::{Firmware, open as open_firmware, read as read_firmware};
 pub use live::{
     Heard, RATE, together,
-    Doing, Drive, Edge, Feel, Hand, Light, Likeness, Live, Loose, Mark, Processor, Screen, Sort, Told, Touch, Trace, Turning,
+    Doing, Drive, Edge, Feel, Hand, Light, Likeness, Live, Loose, Mark, Processor, Screen, Sort, Told, Touch, Trace, Turning, Worn,
     work_of, Joins, Own, Address, Adjust, Beside, BlueKind, Nearby, Phone, Service, Stage, Tap, Value, typed, Visit, Wifi, Wireless,
 
     is_program, programs_near, Lack, Program, Python, Script, is_python, program_changed,
@@ -134,7 +136,7 @@ pub struct Conflict {
 }
 
 /// What the person knows better.
-#[derive(Clone, Debug)]
+#[derive(Clone, PartialEq, Debug)]
 pub struct Settings {
     /// Voltages of supplies.
     pub volts: Vec<(NetId, f64)>,

@@ -13,6 +13,7 @@ mod otg;
 mod load;
 mod meter;
 mod pico;
+mod worn;
 
 pub use arm::{Arm, ArmKept, Fault, Nrf, Stm32};
 pub use avr::{Avr, Message, Model, Pin, Place, Reference, Source, Stop, Tones};
@@ -23,3 +24,4 @@ pub use esp::xtensa::run_bare as run_bare_xtensa;
 pub use esp::{Esp, model::Model as EspModel, Frame, EspKept, EspKind};
 pub use pico::{Pico, PicoKept};
 pub use load::{Firmware, Trouble, open, read};
+pub use worn::Worn;
