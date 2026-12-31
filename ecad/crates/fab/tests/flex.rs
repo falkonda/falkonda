@@ -27,7 +27,7 @@ fn what_bends_has_files_of_its_own() {
     let before = files(&board).len();
     let plan = add_area(&board, &[mm(20, 0), mm(40, 0), mm(40, 20), mm(20, 20)], &usual_layers(&board));
     take(&mut board, plan);
-    let plan = add_bend(&board, [mm(30, 0), mm(30, 20)], Way { angle: 90.0, radius: Some(3_000_000), moves: false });
+    let plan = add_bend(&board, [mm(30, 0), mm(30, 20)], Way { angle: 90.0, radius: Some(3_000_000), moves: false, is_hatched: false });
     take(&mut board, plan);
     for y in [2, 12] {
         let corners = [mm(21, y), mm(23, y), mm(23, y + 4), mm(21, y + 4)];

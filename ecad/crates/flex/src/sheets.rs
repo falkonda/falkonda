@@ -16,8 +16,7 @@ pub struct Sheet {
 impl Sheet {
     /// Whether it can be bent. Only what a board says itself counts.
     pub fn is_film(&self) -> bool {
-        let name = self.material.to_lowercase();
-        ["polyimide", "kapton", "coverlay", "pyralux", "bondply", "liquid crystal"].iter().any(|m| name.contains(m))
+        is_film(&self.material)
     }
 }
 
@@ -50,6 +49,12 @@ pub(crate) fn sheets(board: &Board) -> Vec<Sheet> {
     ecad_shape::Stack::new(board).levels.iter().map(between).collect()
 }
 
+/// Whether a material can be bent, by its name.
+pub fn is_film(material: &str) -> bool {
+    let name = material.to_lowercase();
+    ["polyimide", "kapton", "coverlay", "pyralux", "bondply", "liquid crystal"].iter().any(|m| name.contains(m))
+}
+
 /// Whether the insulation of the whole board can be bent.
 pub(crate) fn is_all_film(sheets: &[Sheet]) -> bool {
     let mut between = sheets.iter().filter(|s| s.layer.is_none()).peekable();
@@ -74,6 +79,15 @@ pub struct Layup {
 /// jlcpcb.com/capabilities/flex-pcb-capabilities, December 2026.
 pub(crate) fn cover(copper: Nm) -> Nm {
     if copper <= 18_000 { 27_500 } else { 50_000 }
+}
+
+/// What [`cover`] gives, as the film itself and its glue. The glue is 0 if nobody knows.
+pub fn film_and_glue(cover: Nm) -> [Nm; 2] {
+    match cover {
+        27_500 => [12_500, 15_000],
+        50_000 => [25_000, 25_000],
+        _ => [cover, 0],
+    }
 }
 
 impl Layup {
