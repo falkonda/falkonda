@@ -167,6 +167,35 @@ Front: 2091 squares of 1 mm, 0.5 mm apart, bring it from 8 to about 34 %
 
 `--write` adds them. `--layers`, `--goal`, `--size` and `--apart` choose for yourself.
 
+## Holes drilled back
+
+A via goes through the whole board. If a signal comes from the front and leaves on the third layer, the rest of the hole hangs
+on it like a dead end. Fast signals come back from that end as an echo. The board house can take it away with a second,
+slightly wider drill from outside. That makes the board 5 to 10 % dearer, so do it only where it helps.
+
+1. Finish the tracks first. Then open **Make** and take **Holes drilled back**.
+2. Look at the speeds in the list and set those that yours have. A board does not say them: PCI Express runs at
+   5 Gbit/s as well as at 32.
+3. The picture shows which holes are worth it, and where a drill has no room. The list says why. Below about 8 Gbit/s the answer is nearly
+   always that no hole needs it.
+4. The button at the bottom right drills them. Undo takes it back, and so does **Leave all holes whole**, also later.
+
+- Each signal is worked out with and without the end. If it gets no better, the hole stays as it is.
+- Both lines of a pair are drilled or neither, as they have to stay alike.
+- To choose nets yourself, select them on the board before you open the page.
+- The files for the board house then have one more drill file for each depth. Ask it for its numbers first, and set them under
+  **Numbers as my board house wants them**.
+- Files from before KiCad 10 don't know such holes, so the board becomes a file of KiCad 10.
+
+```text
+$ ecad backdrill my-board.kicad_pcb --speed 16
+4 holes drilled from B.Cu to In3.Cu, 0.4 mm wide
+/PCIE_TX0_N: at 16.0 Gbit/s it stands 0.48 mm
+  15,21  1.42 mm beyond In2.Cu: 0.50 mm at most after drilling to In3.Cu
+```
+
+`--write` does it, `--none --write` takes it back.
+
 ## Places for test probes
 
 A factory can test each finished board with needles: they touch its nets and measure whether all is soldered and nothing is

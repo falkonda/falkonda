@@ -55,6 +55,7 @@ stands alone, so the window and the `ecad` command use the same code. How they f
 | `panel` | Several boards on one sheet, the same or different ones: grooves or bridges, strips, marks and holes for the machine |
 | `probes` | Where needles touch a finished board to test it, how many nets they reach, and new spots for the rest |
 | `balance` | How evenly the copper lies on each layer, and dots of copper where it is missing |
+| `backdrill` | Which plated holes have ends that harm fast signals, and drilling those away from outside |
 | `product` | Several boards as one product: plugs, cables, and what is wrong between the boards |
 | `mate` | A new board from the plugs of another one: the plugs that fit, with the same nets, where they meet |
 | `together` | Boards of one product in space: where each stands, what is in the way, and the cables |

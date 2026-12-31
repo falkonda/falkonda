@@ -30,6 +30,7 @@ Everything the window does is also a command. `ecad help` lists all of them. The
 | `ecad product FILE` | several boards that are one product: how they are joined, and what is wrong between them |
 | `ecad panel BOARD FOLDER` | several boards on one sheet, with all files for the factory; `--with OTHER` for different ones |
 | `ecad balance BOARD` | how evenly the copper lies on each layer, and dots of copper where it is missing |
+| `ecad backdrill BOARD` | which holes have ends that harm fast signals, and drilling those away from outside |
 | `ecad probes BOARD` | which nets needles reach to test the finished board, new spots for the others, and a list for the test house |
 | `ecad pins BOARD` | better pins for the processor, so that tracks get short, and a file with them for the program |
 | `ecad swap BOARD` | swaps gates, lines of a buffer, resistors in one case and pins of an FPGA, so that tracks get short; `U3A U3C` for just these two |
