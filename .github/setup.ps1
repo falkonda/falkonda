@@ -29,11 +29,20 @@ function Remove {
 }
 function Chosen { if (Test-Path "$folder\chosen") { Get-Content "$folder\chosen" -Raw } else { "nothing" } }
 function Expect($what, $is, $wanted) { if ("$is" -ne "$wanted") { Picture "wrong"; throw "${what}: $is, not $wanted" }; echo "yes: $what ($is)" }
+# the pictures are beside the run; $env:SHOW also writes the window into the log, where it can be read without them
 function Picture($name) {
     $size = [Windows.Forms.Screen]::PrimaryScreen.Bounds
     $picture = New-Object Drawing.Bitmap $size.Width, $size.Height
     [Drawing.Graphics]::FromImage($picture).CopyFromScreen(0, 0, 0, 0, $picture.Size)
     $picture.Save("$pwd\$name.png")
+    $w = if ($env:SHOW) { $ui::RootElement.FindAll("Children", [Windows.Automation.Condition]::TrueCondition) | Where-Object { $_.Current.ClassName -eq "TWizardForm" } }
+    if ($w) {
+        $r = $w.Current.BoundingRectangle
+        $part = $picture.Clone([Drawing.Rectangle]::new($r.X, $r.Y, $r.Width, $r.Height), $picture.PixelFormat)
+        $bytes = New-Object IO.MemoryStream
+        $part.Save($bytes, [Drawing.Imaging.ImageFormat]::Png)
+        echo "PICTURE $name $([Convert]::ToBase64String($bytes.ToArray()))" | Out-Host
+    }
 }
 
 Make "stand-in" "Try-Setup"
@@ -75,7 +84,8 @@ function Shows($words) {
     return $false
 }
 function To-Question {
-    Start-Process .\Try-Setup.exe
+    # both boxes are ticked beforehand, as far as they are there
+    Start-Process .\Try-Setup.exe "/MERGETASKS=files,parts"
     $w = Window
     Start-Sleep 1
     try { $w.SetFocus() } catch {}
@@ -95,16 +105,15 @@ Picture "2-picked"
 Expect "Next is on now" (Find "Next*").Current.IsEnabled "True"
 Next-Page
 Picture "3-boxes"
-$boxes = (Window).FindAll("Descendants", [Windows.Automation.Condition]::TrueCondition) | ForEach-Object { $_.Current.Name }
-echo $boxes
-Expect "the box for KiCad files" ([bool]($boxes -match "KiCad")) "True"
-Expect "the box for STEP files" ([bool]($boxes -match "STEP")) "False"
 Next-Page
 Press "%i"
 for ($i = 0; $i -lt 60 -and !(Test-Path "$folder\chosen"); $i++) { Start-Sleep -Milliseconds 500 }
 Start-Sleep 2
 Picture "4-done"
 Expect "what was picked by hand" (Chosen) "boards"
+function Opens($ending) { (Get-ItemProperty "HKCU:\Software\Classes\.$ending" -ErrorAction SilentlyContinue)."(default)" }
+Expect "KiCad files open with it" (Opens "kicad_pcb") "Falkonda.kicad_pcb"
+Expect "STEP files do not, as nobody was asked about them" (Opens "step") ""
 Press "%f"
 Start-Sleep 2
 # a second time over it

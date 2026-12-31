@@ -20,6 +20,8 @@ jobs:
       - name: Get Inno Setup
         run: if (!(Test-Path "C:\Program Files (x86)\Inno Setup 6\ISCC.exe")) { choco install innosetup -y --no-progress }
       - run: .github/setup.ps1
+        env:
+          SHOW: yes
       - uses: actions/upload-artifact@v7
         if: always()
         with:
