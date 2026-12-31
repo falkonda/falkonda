@@ -16,7 +16,7 @@ mod space;
 pub mod xtensa;
 
 use cores::{Codes, Cores};
-use crate::{Firmware, Message, Pin, Stop, Tones};
+use crate::{Ask, Told, Firmware, Message, Pin, Stop, Tones};
 pub use legs::{Pad, first_channel, numbered, pad_of};
 pub(crate) use memory::Memory;
 pub use parts::air::Frame;
@@ -403,15 +403,24 @@ impl Esp {
     }
 
     /// Somebody near is asked to do something over Bluetooth.
-    pub fn ask_near(&mut self, ask: crate::central::Ask) {
-        self.parts.blue.central.ask(ask);
+    pub fn ask_near(&mut self, ask: Ask) {
+        let blue = &mut self.parts.blue;
+        match ask {
+            Ask::Near(shown) => blue.neighbours.shown = shown,
+            Ask::Answer(who, message) => blue.neighbours.answer(who, &message),
+            Ask::Drop(who) => blue.neighbours.leave(who),
+            ask => blue.central.ask(ask),
+        }
     }
 
     /// What came over Bluetooth since the last time.
-    pub fn take_near(&mut self) -> Vec<crate::central::Told> {
+    pub fn take_near(&mut self) -> Vec<Told> {
         let now = self.moment() / (HZ / 1_000_000);
-        self.parts.blue.central.look(now);
-        self.parts.blue.central.take_told()
+        let blue = &mut self.parts.blue;
+        blue.central.look(now);
+        blue.neighbours.look(now);
+        let did = blue.neighbours.take_did().into_iter().map(|(who, did)| Told::Did(who, did));
+        blue.central.take_told().into_iter().chain(did).collect()
     }
 
     /// Which one of several on a board it is, so that each has an address of its own on the air.

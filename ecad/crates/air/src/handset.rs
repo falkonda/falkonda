@@ -417,6 +417,7 @@ impl Handset {
                     _ => "The board gave it up.",
                 });
             }
+            Told::Did(..) => {}
             Told::Says(message) => {
                 let (channel, body) = (pair(message.get(2..).unwrap_or(&[])), message.get(4..).unwrap_or(&[]));
                 match (channel, body) {

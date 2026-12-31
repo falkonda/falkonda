@@ -1,7 +1,7 @@
 //! Lets an ESP32 with Bluetooth run its program, and tells what a phone near it finds.
 
 use ecad_air::handset::{Handset, Stage};
-use ecad_mcu::{Esp, EspKind, Stop};
+use ecad_mcu::{Ask, Shown, Esp, EspKind, Stop};
 use std::io::Write;
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -12,12 +12,16 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut esp = Esp::start(&file, kind, kind.model.quartz())?;
     let mut phone = Handset::default();
     phone.look();
+    let who = |k: u8| [k, 2, 3, 4, 5, 0xC0];
+    let near = |k, name: &[u8], is_open| Shown { who: who(k), is_random: true, is_open, says: vec![2, 1, 6, 3, 3, 0x1A, 0x18], adds: [&[name.len() as u8 + 1, 9][..], name].concat() };
+    esp.ask_near(Ask::Near(vec![near(1, b"Thermometer", true), near(2, b"Beacon", false)]));
     let (mut now, mut shown) = (0.0, String::new());
     while now < seconds.parse()? {
         now += 0.01;
         while !matches!(esp.run(now), Stop::Time) {}
         std::io::stdout().write_all(&esp.said())?;
         for told in esp.take_near() {
+            if let ecad_mcu::Told::Did(..) = &told { println!("{now:.3} {told:02x?}"); }
             phone.hear(told, now);
         }
         for ask in phone.go_on(now) {

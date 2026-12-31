@@ -6,6 +6,7 @@
 
 use super::{HZ, Parts, Space, due, source};
 use crate::central::{self, Central, GAP};
+use crate::neighbour::{Neighbours, answered};
 use aes::cipher::{BlockEncrypt, KeyInit, generic_array::GenericArray};
 
 const LIST: u32 = 0x600A_1000;
@@ -59,6 +60,13 @@ enum Does {
     /// The one it is joined with speaks.
     Hears(Vec<u8>),
     Answers(Vec<u8>),
+    /// It looks for others, and one of them shows itself, or tells more.
+    Finds(Vec<u8>),
+    /// It asks that one for more, or to be joined.
+    Asks(Vec<u8>),
+    /// It speaks to one that it has joined, and that one answers.
+    Speaks(Vec<u8>),
+    IsAnswered(Vec<u8>),
     Ends,
 }
 
@@ -73,6 +81,7 @@ pub struct Blue {
     /// It has been turned on since the program began.
     pub is_used: bool,
     pub central: Central,
+    pub(in crate::esp) neighbours: Neighbours,
 }
 
 /// A message to send, by the place that a chain has for it.
@@ -97,8 +106,8 @@ impl Blue {
     pub(super) fn sends(&self) -> Option<bool> {
         match self.does {
             Does::Nothing | Does::Waits => None,
-            Does::Shows(_) | Does::Answers(_) => Some(self.begins.is_none()),
-            Does::IsAsked(_) | Does::Hears(_) | Does::Ends => Some(false),
+            Does::Shows(_) | Does::Answers(_) | Does::Asks(_) | Does::Speaks(_) => Some(self.begins.is_none()),
+            Does::IsAsked(_) | Does::Hears(_) | Does::Finds(_) | Does::IsAnswered(_) | Does::Ends => Some(false),
         }
     }
 }
@@ -212,7 +221,9 @@ impl Parts {
         space.store(buffer + 12, 4, u32::from(-50i8 as u8) << 24);
         space.store(buffer + 16, 4, (began + NOTICE) as u32);
         space.store(buffer + 20, 4, PLACE);
-        space.store(buffer + 24, 4, megahertz << 16);
+        // The plan has a number for whom it is, by which the program finds its own notes.
+        let number = word(space, self.blue.plan + 32) & 0xFFFF;
+        space.store(buffer + 24, 4, megahertz << 16 | number);
         space.write(buffer + 28, message);
         if message.get(1).is_some_and(|size| *size > 0) {
             Self::mark(link, FREE, false, space);
@@ -280,6 +291,16 @@ impl Parts {
                             }
                             None => (self.blue.does, self.blue.at) = (Does::Ends, until),
                         }
+                    } else if role == 7 {
+                        // It listens as long as the link says.
+                        let until = at + u64::from(word(space, link + 44) & 0x3FFF_FFFF);
+                        match self.blue.neighbours.next(channel, at + READY, until) {
+                            Some((began, message)) => {
+                                self.blue.at = began + central::duration(&message);
+                                self.blue.does = Does::Finds(message);
+                            }
+                            None => (self.blue.does, self.blue.at) = (Does::Ends, until),
+                        }
                     } else {
                         self.see_looking_for_others();
                         let ahead = word(space, plan + 12).wrapping_sub(at as u32) as i32;
@@ -339,6 +360,28 @@ impl Parts {
                     }
                     None => self.blue.does = Does::Ends,
                 },
+                Does::Finds(message) => {
+                    self.keep(&message, at - central::duration(&message), space);
+                    let question = self.asks(&message, link, space);
+                    self.blue.does = Does::Ends;
+                    if let Some(question) = question {
+                        self.blue.at = at + GAP + central::duration(&question);
+                        self.blue.begins = Some(at + GAP);
+                        self.blue.does = Does::Asks(question);
+                    }
+                }
+                Does::Asks(question) => {
+                    self.blue.does = Does::Ends;
+                    if question[0] & 15 == 5 {
+                        self.blue.neighbours.join(&question, at);
+                    } else if let Some(who) = question.get(8..14).and_then(|w| w.first_chunk())
+                        && let Some(more) = self.blue.neighbours.more(*who)
+                    {
+                        self.blue.at = answered(at, &more);
+                        self.blue.does = Does::Finds(more);
+                    }
+                }
+                Does::Speaks(_) | Does::IsAnswered(_) => self.blue.does = Does::Ends,
                 Does::Ends => self.end_plan(now / US, space),
             }
         }
@@ -369,15 +412,46 @@ impl Parts {
         message
     }
 
+    /// What it asks one who shows itself. The program has prepared a message, and the chip puts both addresses in it.
+    fn asks(&mut self, message: &[u8], link: u32, space: &mut Space) -> Option<Vec<u8>> {
+        let place = word(space, link) & PLACE;
+        if place == 0 {
+            return None;
+        }
+        let mut question = message_at(place, space);
+        let who = message.get(2..8)?;
+        let is_fit = match question[0] & 15 {
+            3 => matches!(message[0] & 15, 0 | 6),
+            5 => message[0] & 15 == 0 && space.read(link + 52, 6) == who,
+            _ => false,
+        };
+        if !is_fit || question.len() < 14 {
+            return None;
+        }
+        let (own, is_random) = self.own_address(link, space);
+        question[2..8].copy_from_slice(&own);
+        question[8..14].copy_from_slice(who);
+        question[0] = question[0] & 0x3F | u8::from(is_random) << 6 | (message[0] >> 6 & 1) << 7;
+        Some(question)
+    }
+
+    /// Its own address, and whether it was drawn.
+    fn own_address(&mut self, link: u32, space: &mut Space) -> ([u8; 6], bool) {
+        let is_random = word(space, link + 36) >> 24 & 1 != 0;
+        let from = if is_random { LIST + 0x814 } else { LIST + 0x80C };
+        let own = u64::from(self.get(from)) | u64::from(self.get(from + 4)) << 32;
+        let mut out = [0; 6];
+        out.copy_from_slice(&own.to_le_bytes()[..6]);
+        (out, is_random)
+    }
+
     /// The chip itself puts its address in what it shows.
     fn shows(&mut self, place: u32, link: u32, space: &mut Space) -> Vec<u8> {
         let mut message = message_at(place, space);
         let size = message.len().saturating_sub(6).max(2);
-        let is_random = word(space, link + 36) >> 24 & 1;
-        let from = if is_random != 0 { LIST + 0x814 } else { LIST + 0x80C };
-        let own = u64::from(self.get(from)) | u64::from(self.get(from + 4)) << 32;
-        message[0] = message[0] & !0x40 | (is_random as u8) << 6;
-        [&message[..2], &own.to_le_bytes()[..6], &message[2..size]].concat()
+        let (own, is_random) = self.own_address(link, space);
+        message[0] = message[0] & !0x40 | u8::from(is_random) << 6;
+        [&message[..2], &own, &message[2..size]].concat()
     }
 }
 

@@ -3,14 +3,14 @@
 //!
 //! Times are microseconds of the chip. One bit takes one of them.
 
+use crate::neighbour::Did;
+use crate::talk::Talk;
 use std::collections::VecDeque;
 
 pub type Address = [u8; 6];
 
 /// Between the end of a message and its answer.
 pub(crate) const GAP: u64 = 150;
-/// The longest message that it takes.
-const LONGEST: usize = 251;
 /// Who it is. It drew this address, as phones do.
 const OWN: Address = [0x5E, 0x31, 0x07, 0xA2, 0x44, 0xC9];
 /// Between two talks: 30 ms, in steps of 1.25 ms.
@@ -55,6 +55,8 @@ pub enum Told {
     Joined(Address),
     /// It isn't joined any more, and why, by the number of the standard.
     Gone(u8),
+    /// What the chip did with one of those near it whom it can find.
+    Did(Address, Did),
     /// A whole message: how long, for which channel, and what.
     Says(Vec<u8>),
 }
@@ -67,6 +69,11 @@ pub enum Ask {
     Join(Address),
     Leave,
     Say(Vec<u8>),
+    /// Who else is near and can be found.
+    Near(Vec<Shown>),
+    /// One of them says something to the chip that has joined it, or leaves it.
+    Answer(Address, Vec<u8>),
+    Drop(Address),
     /// Other times between the talks: how long, how many the board may miss, and the patience.
     Change(u16, u16, u16),
 }
@@ -83,19 +90,10 @@ struct Link {
     patience: u16,
     /// Another interval from a moment on: its number, when it begins after it, how long, and the patience.
     change: Option<(u16, u16, u16, u16)>,
-    /// The numbers of what it sends and of what it waits for.
-    sends: bool,
-    waits: bool,
-    /// What is on its way until the chip says that it came.
-    going: Option<(u8, Vec<u8>)>,
-    queue: VecDeque<(u8, Vec<u8>)>,
+    talk: Talk,
     /// What it still asks about the way to talk. It waits for the answer to each.
     questions: VecDeque<Vec<u8>>,
     is_waiting: bool,
-    /// The longest piece that the chip takes.
-    longest: usize,
-    /// The message that is coming in pieces.
-    came: Vec<u8>,
     heard: u64,
     is_leaving: bool,
 }
@@ -119,18 +117,8 @@ impl Link {
             && let Some(question) = self.questions.pop_front()
         {
             self.is_waiting = true;
-            self.queue.push_back((3, question));
+            self.talk.control(question);
         }
-    }
-
-    /// What it says now.
-    fn speak(&mut self) -> Vec<u8> {
-        if self.going.is_none() {
-            self.going = self.queue.pop_front();
-        }
-        let (kind, bytes) = self.going.as_ref().map_or((1, &[][..]), |(k, b)| (*k, &b[..]));
-        let head = kind | u8::from(self.waits) << 2 | u8::from(self.sends) << 3 | u8::from(!self.queue.is_empty()) << 4;
-        [&[head, bytes.len() as u8], bytes].concat()
     }
 
     /// Changes the interval a few talks from now, as the chip asked for it.
@@ -142,39 +130,28 @@ impl Link {
         self.change = Some((at, 0, interval, patience));
         let words = [0, interval, rest, patience, at];
         let bytes = [0, 2].into_iter().chain(words.iter().flat_map(|w| w.to_le_bytes())).collect();
-        self.queue.push_back((3, bytes));
+        self.talk.control(bytes);
     }
 
     /// Something about the way to talk.
     fn hear_control(&mut self, b: &[u8]) {
         let word = |k: usize| b.get(k..k + 2).map_or(0, |w| u16::from_le_bytes([w[0], w[1]]));
-        /// Hidden talk, asking for other times, longer messages.
-        const CAN: [u8; 8] = [0b0010_1110, 0, 0, 0, 0, 0, 0, 0];
-        const LONG: [u8; 8] = [LONGEST as u8, 0, 0x48, 0x08, LONGEST as u8, 0, 0x48, 0x08];
-        let answer = match b[0] {
+        match b[0] {
             // The answers to what it asked: who made it, what it can, how long messages may be, and "I don't know that".
             0x0C | 0x09 | 0x15 | 0x07 | 0x0D | 0x11 if self.is_waiting => {
                 if b[0] == 0x15 {
-                    self.longest = usize::from(word(1)).clamp(27, LONGEST);
+                    self.talk.hear_length(b);
                 }
                 self.is_waiting = false;
                 self.ask_next();
-                return;
             }
-            0x14 => {
-                self.longest = usize::from(word(1)).clamp(27, LONGEST);
-                [&[0x15][..], &LONG].concat()
-            }
-            0x0E => [&[0x09][..], &CAN].concat(),
-            0x0C => vec![0x0C, 9, 0xFF, 0xFF, 0, 0],
-            0x0F => return self.change_to(word(3), word(5), word(7)),
-            0x12 => vec![0x13],
+            0x0F => self.change_to(word(3), word(5), word(7)),
             // It stays with the usual speed.
-            0x16 => vec![0x18, 0, 0, 0, 0],
-            0x07 | 0x0D | 0x11 | 0x13 | 0x09 | 0x15 => return,
-            other => vec![0x07, other],
-        };
-        self.queue.push_back((3, answer));
+            0x16 => self.talk.control(vec![0x18, 0, 0, 0, 0]),
+            0x07 | 0x0D | 0x11 | 0x13 | 0x09 | 0x15 => {}
+            _ if self.talk.answer(b) => {}
+            other => self.talk.control(vec![0x07, other]),
+        }
     }
 }
 
@@ -203,7 +180,7 @@ impl Central {
                 self.wants = None;
                 if let Some(link) = &mut self.link {
                     link.is_leaving = true;
-                    link.queue.push_back((3, vec![0x02, 0x13]));
+                    link.talk.control(vec![0x02, 0x13]);
                 }
             }
             Ask::Change(interval, rest, patience) => {
@@ -211,10 +188,11 @@ impl Central {
                     link.change_to(interval, rest, patience);
                 }
             }
+            // These are for those near it.
+            Ask::Near(_) | Ask::Answer(..) | Ask::Drop(_) => {}
             Ask::Say(message) => {
-                let Some(link) = &mut self.link else { return };
-                for (k, piece) in message.chunks(link.longest).enumerate() {
-                    link.queue.push_back((if k == 0 { 2 } else { 1 }, piece.to_vec()));
+                if let Some(link) = &mut self.link {
+                    link.talk.say(&message);
                 }
             }
         }
@@ -287,7 +265,7 @@ impl Central {
         }
         out.extend([0xFF, 0xFF, 0xFF, 0xFF, 0x1F, HOP | 1 << 5]);
         let ends = ends + GAP + duration(&out);
-        let questions = [&[0x0C, 9, 0xFF, 0xFF, 0, 0][..], &[0x08, 0b0010_1110, 0, 0, 0, 0, 0, 0, 0], &[0x14, LONGEST as u8, 0, 0x48, 0x08, LONGEST as u8, 0, 0x48, 0x08]];
+        let questions = [&[0x0C, 9, 0xFF, 0xFF, 0, 0][..], &[0x08, 0b0010_1110, 0, 0, 0, 0, 0, 0, 0], &Talk::length(0x14)];
         let mut link = Link {
             access,
             anchor: ends + 1250 + u64::from(LATER) * 1250 + 600,
@@ -296,14 +274,9 @@ impl Central {
             interval: INTERVAL,
             patience: PATIENCE,
             change: None,
-            sends: false,
-            waits: false,
-            going: None,
-            queue: VecDeque::new(),
+            talk: Talk::new(),
             questions: questions.iter().map(|q| q.to_vec()).collect(),
             is_waiting: false,
-            longest: 27,
-            came: Vec::new(),
             heard: ends,
             is_leaving: false,
         };
@@ -319,48 +292,27 @@ impl Central {
         while link.anchor < from {
             link.next();
         }
-        (link.anchor <= until && link.channel == channel).then(|| (link.anchor, link.speak()))
+        (link.anchor <= until && link.channel == channel).then(|| (link.anchor, link.talk.speak()))
     }
 
     /// The answer of the chip to what it said last, which ended just now. If one of them has more to say, it goes on.
     pub(crate) fn go_on(&mut self, answer: &[u8], ends: u64) -> Option<Vec<u8>> {
         let link = self.link.as_mut()?;
-        let [head, size, body @ ..] = answer else { return None };
         link.heard = ends;
-        if (head >> 2 & 1 != 0) != link.sends {
-            link.sends = !link.sends;
-            let went = link.going.take();
-            if link.is_leaving && went.is_some_and(|w| w.0 == 3 && w.1[0] == 2) {
-                self.end(0x16);
+        let took = link.talk.take(answer);
+        if link.is_leaving && took.went.is_some_and(|w| w[0] == 2) {
+            self.end(0x16);
+            return None;
+        }
+        self.told.extend(took.whole.map(Told::Says));
+        if let Some(control) = took.control {
+            if control[0] == 2 {
+                // It says goodbye. The next talk would only say that this came.
+                self.end(control.get(1).copied().unwrap_or(0x13));
                 return None;
             }
+            link.hear_control(&control);
         }
-        let is_new = (head >> 3 & 1 != 0) == link.waits;
-        if is_new {
-            link.waits = !link.waits;
-        }
-        if is_new && *size > 0 {
-            match head & 3 {
-                3 if body[0] == 2 => {
-                    // It says goodbye. The next talk would only say that this came.
-                    let why = body.get(1).copied().unwrap_or(0x13);
-                    self.end(why);
-                    return None;
-                }
-                3 => link.hear_control(body),
-                kind => {
-                    if kind == 2 {
-                        link.came.clear();
-                    }
-                    link.came.extend(body);
-                    let size = link.came.first_chunk().map_or(usize::MAX, |b: &[u8; 2]| u16::from_le_bytes(*b).into());
-                    if link.came.len() >= size.saturating_add(4) {
-                        self.told.push(Told::Says(std::mem::take(&mut link.came)));
-                    }
-                }
-            }
-        }
-        let goes_on = head >> 4 & 1 != 0 || link.going.is_some() || !link.queue.is_empty();
-        goes_on.then(|| link.speak())
+        (took.has_more || link.talk.is_busy()).then(|| link.talk.speak())
     }
 }
