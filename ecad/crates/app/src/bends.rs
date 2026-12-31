@@ -76,6 +76,8 @@ struct Known {
     copper: Vec<Layer>,
     /// Bends and flexible parts with a copper area that could be crossed lines.
     poured: Vec<NodeId>,
+    /// Bends and flexible parts with tracks.
+    crossed: Vec<NodeId>,
     /// The areas of crossed lines, with the bend or flexible part that each is for.
     lines: Vec<(NodeId, NodeId)>,
 }
@@ -91,6 +93,8 @@ enum Pressed {
     Way(NodeId, Way),
     Stiffener(NodeId, Layer, Material, Nm),
     Hatched(NodeId, bool),
+    /// The tracks over a bend or through a flexible part.
+    Tracks(NodeId),
     Remove(NodeId),
     Repair(usize),
     Mistakes,
@@ -151,8 +155,10 @@ impl Known {
         let bends = flex.bends.iter().enumerate().filter(|(i, _)| flex.has_copper_over(board, *i)).map(|(_, b)| b.node);
         let areas = flex.areas.iter().enumerate().filter(|(i, _)| flex.has_copper_in(board, *i)).filter_map(|(_, a)| a.node);
         let poured = bends.chain(areas).collect();
+        let crossed = flex.bends.iter().filter(|b| flex.has_tracks_over(board, b)).map(|b| b.node);
+        let crossed = crossed.chain(flex.areas.iter().filter(|a| flex.has_tracks_in(board, a)).filter_map(|a| a.node)).collect();
         let lines = board.zones.iter().filter(|z| z.keepout.is_none()).filter_map(|z| Some((z.node, flex.hatched_for(&z.name)?))).collect();
-        Known { faults: ecad_flex::check(board), flex, copper, poured, lines }
+        Known { faults: ecad_flex::check(board), flex, copper, poured, crossed, lines }
     }
 }
 
@@ -293,6 +299,9 @@ impl App {
             let added = plan.apply(e)?;
             Ok(Some(added).filter(|a| !a.is_empty()))
         });
+        if !plan.notes.is_empty() {
+            self.tell(plan.notes.join(". "), false);
+        }
     }
 
     /// Puts a mistake with a bend right that is told in these words.
@@ -504,6 +513,14 @@ impl App {
             Pressed::Hatched(node, is_hatched) => {
                 let Some(area) = flex.areas.iter().find(|a| a.node == Some(node)) else { return };
                 match ecad_flex::hatch_area(area, is_hatched) {
+                    Ok(plan) => self.carry_out(&plan),
+                    Err(words) => self.tell(words, false),
+                }
+            }
+            Pressed::Tracks(node) => {
+                let bends: Vec<usize> = flex.bends.iter().enumerate().filter(|(_, b)| b.node == node || b.area.is_some_and(|a| flex.areas[a].node == Some(node))).map(|(i, _)| i).collect();
+                let areas: Vec<usize> = flex.areas.iter().position(|a| a.node == Some(node)).into_iter().collect();
+                match ecad_flex::lay_tracks(&board, &bends, &areas) {
                     Ok(plan) => self.carry_out(&plan),
                     Err(words) => self.tell(words, false),
                 }
@@ -755,6 +772,7 @@ impl Page<'_> {
         if self.hatched(flow, node, "Hatched copper in all of it", a.is_hatched) {
             self.press(Pressed::Hatched(node, !a.is_hatched));
         }
+        self.tracks(flow, node);
         self.take_out(flow, node);
     }
 
@@ -811,9 +829,22 @@ impl Page<'_> {
         } else if self.hatched(flow, b.node, "Hatched copper", way.is_hatched) {
             self.press(Pressed::Way(b.node, Way { is_hatched: !way.is_hatched, ..way }));
         }
+        self.tracks(flow, b.node);
         flow.gap(2.0);
         flow.quiet(&format!("It takes {} of the board.", self.length(b.width)));
         self.take_out(flow, b.node);
+    }
+
+    /// Offers to lay the tracks there anew, if there are any.
+    fn tracks(&mut self, flow: &mut Flow, node: NodeId) {
+        if !self.known.crossed.contains(&node) {
+            return;
+        }
+        if flow.button("lay tracks well", "Lay its tracks well") {
+            self.press(Pressed::Tracks(node));
+        }
+        flow.quiet("Straight over each bend, beside those of the other layers, and round where they turn.");
+        flow.gap(4.0);
     }
 
     /// Offers crossed lines where a copper area is that they could replace. Tells whether that was changed.

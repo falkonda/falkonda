@@ -81,6 +81,17 @@ impl Step {
 
 impl Plan {
     /// Does it, and brings what follows from it up to date. Gives what was added.
+    /// The same with crossed lines of copper in the flexible part that it makes.
+    pub fn hatched(mut self) -> Self {
+        for s in &mut self.steps {
+            let Step::Add(area) = s else { continue };
+            if let Some((number, Meaning::Area(false))) = crate::names::read(&area.name) {
+                area.name = write(number, &Meaning::Area(true));
+            }
+        }
+        self
+    }
+
     pub fn apply(&self, e: &mut Edit) -> Result<Vec<NodeId>, EditError> {
         if let Some((text, thickness)) = &self.stack {
             e.set_stackup(text, *thickness)?;
@@ -286,7 +297,9 @@ pub fn add_area(board: &Board, corners: &[Pt], kept: &[Layer]) -> Result<Plan, S
     let is_film = flex.is_whole || crate::Layup::new(&flex.sheets, board.thickness, kept).is_some_and(|l| l.is_film);
     let stack = if is_film || on.len() == 1 && all.len() == 1 { None } else { Some(part_film(board, on)?) };
     let number = Flex::free_number(flex.areas.iter().map(|a| a.number));
-    let (layers, no) = if ends.is_empty() { (all, NOTHING_FORBIDDEN) } else { (ends, ALL_FORBIDDEN) };
+    let (layers, mut no) = if ends.is_empty() { (all, NOTHING_FORBIDDEN) } else { (ends, ALL_FORBIDDEN) };
+    // KiCad forbids a part by its side, although this one is soldered onto the film itself.
+    no.footprints &= !board.footprints.iter().any(|f| has_pad_on(f, kept, &shape));
     let area = KeepOut { corners: ring, layers, no, name: write(number, &Meaning::Area(false)) };
     Ok(Plan { label: "Flexible area", stack, notes: Vec::new(), steps: vec![Step::Add(area)] })
 }
@@ -475,6 +488,11 @@ fn around(f: &Footprint, room: Nm) -> Option<Ring> {
     let r = all.grown(room);
     let corners = [r.min, pt(r.max.x, r.min.y), r.max, pt(r.min.x, r.max.y)];
     Some(corners.map(|p| (p.vec().rotated(turn) + f.transform.translate.vec()).round()).to_vec())
+}
+
+/// Whether a part is soldered onto one of these layers in an area.
+pub(crate) fn has_pad_on(f: &Footprint, kept: &[Layer], area: &PolySet) -> bool {
+    f.pads.iter().any(|p| kept.iter().any(|l| p.layers.contains(*l)) && p.kind == PadKind::Smd && area.contains(p.position))
 }
 
 /// Whether a footprint is the end of the board itself, which is pushed into a socket.

@@ -194,3 +194,30 @@ fn solid_copper_can_be_hatched() {
     assert!(flex(&p).areas[0].is_hatched);
     assert_eq!(lines(&p), 1);
 }
+
+#[test]
+fn tracks_over_a_bend_are_laid_well() {
+    let track = |net: u32, y: f64| {
+        let line = |a: [f64; 2], b: [f64; 2]| format!("(segment (start {} {}) (end {} {}) (width 0.2) (layer \"In1.Cu\") (net {net}))", a[0], a[1], b[0], b[1]);
+        line([10.0, y], [28.0, y]) + &line([28.0, y], [32.0, y + 4.0]) + &line([32.0, y + 4.0], [50.0, y + 4.0])
+    };
+    let text = format!("{}{}{})", BOARD.trim_end().strip_suffix(')').unwrap(), track(0, 6.0), track(1, 8.0));
+    let mut p = Person::at(Document::new("board.kicad_pcb".into(), Board::parse(text).unwrap()));
+    p.app.run(Command::Flex);
+    p.wait(1.0);
+    p.clicks_button("Draw a flexible part");
+    pulls(&mut p, mm(20.0, -2.0), mm(40.0, 22.0));
+    p.clicks_button("pen Bend");
+    clicks(&mut p, mm(30.0, 10.0));
+    let is_slanted = |p: &Person| ecad_flex::check(&p.doc().board).iter().any(|f| f.kind == ecad_flex::Kind::Slant);
+    assert!(is_slanted(&p));
+    // The warning has a button, and so has the bend itself.
+    p.clicks_button("repair 0");
+    assert!(!is_slanted(&p));
+    p.app.run(Command::Undo);
+    assert!(is_slanted(&p));
+    p.clicks_button("flexible Bend 1");
+    p.clicks_button("lay tracks well");
+    assert!(!is_slanted(&p));
+    assert!(p.doc().board.tracks.iter().any(|t| t.mid.is_some()), "corners are round");
+}

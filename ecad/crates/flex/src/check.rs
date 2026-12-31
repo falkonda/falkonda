@@ -250,6 +250,9 @@ fn center(a: &PolySet) -> Pt {
     (r.min.vec() + r.max.vec()).scaled(0.5).round()
 }
 
+/// Nobody makes a single film for circuit boards that is thicker.
+const THICK_FILM: Nm = 150_000;
+
 fn area(flex: &Flex, i: usize, a: &Area, copper: &[Layer]) -> Option<Fault> {
     let name = a.name();
     let nodes: Vec<NodeId> = a.node.into_iter().collect();
@@ -265,11 +268,20 @@ fn area(flex: &Flex, i: usize, a: &Area, copper: &[Layer]) -> Option<Fault> {
         let text = format!("The layers that go on through {name} are not next to each other. A factory can't make that");
         return say(Kind::Layers, Severity::Error, text);
     }
-    if a.layup.as_ref().is_none_or(|l| l.is_film) {
-        return None;
-    }
+    let is_film = a.layup.as_ref()?.is_film;
     let from = |l: Layer| flex.sheets.iter().position(|s| s.layer == Some(l));
     let between = &flex.sheets[from(copper[first])?..=from(copper[last])?];
+    if is_film {
+        let thick = between.iter().find(|s| s.layer.is_none() && s.thickness > THICK_FILM)?;
+        let text = format!(
+            "{} mm of {} lie between the layers that go on through {name}, by the list of materials. Film is a tenth of a millimetre or less, so \
+             the part bends more easily than is said here",
+            mm(thick.thickness),
+            thick.material
+        );
+        // All that is one film has no part of its own to change.
+        return say(Kind::Stack, Severity::Warning, text).map(|f| if a.node.is_some() { f.with(Repair::Film(i)) } else { f });
+    }
     let hard = between.iter().find(|s| s.layer.is_none() && !s.is_film())?;
     let what = if hard.material.is_empty() { "nothing that bends" } else { &hard.material };
     let text = format!("Between the layers that go on through {name} lies {what}, by the list of materials. It has to be film");
@@ -590,15 +602,15 @@ fn solid(board: &Board, b: &Bend, area: &Area) -> Option<Fault> {
 
 /// Parts on film without a stiffener: their joints crack.
 fn bare(board: &Board, flex: &Flex) -> Option<Fault> {
-    let outside: Vec<&Area> = flex.areas.iter().filter(|a| a.kept.iter().any(|l| l.is_outer_copper())).collect();
-    if outside.is_empty() {
-        return None;
-    }
-    let mut soft = PolySet::new();
-    outside.iter().for_each(|a| soft.append(a.area.clone()));
-    soft.simplify();
+    // Parts are also soldered right onto the inner layers, where nothing else is above these.
+    let is_on = |f: &ecad_board::Footprint, a: &Area| {
+        a.kept.iter().any(|l| l.is_outer_copper()) || crate::change::has_pad_on(f, &a.kept, &a.area)
+    };
     let is_bare = |(_, f): &(usize, &ecad_board::Footprint)| {
-        f.pads.iter().filter(|p| p.kind != PadKind::Mechanical).count() > 1 && unsupported(flex, f, &soft) > 0.1
+        let mut soft = PolySet::new();
+        flex.areas.iter().filter(|a| is_on(f, a)).for_each(|a| soft.append(a.area.clone()));
+        soft.simplify();
+        !soft.is_empty() && f.pads.iter().filter(|p| p.kind != PadKind::Mechanical).count() > 1 && unsupported(flex, f, &soft) > 0.1
     };
     let found: Vec<(usize, &ecad_board::Footprint)> = board.footprints.iter().enumerate().filter(is_bare).collect();
     let first = found.first()?;

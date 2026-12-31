@@ -942,3 +942,42 @@ pub fn lay_tracks(board: &Board, bends: &[usize], areas: &[usize]) -> Result<Pla
     steps.extend(wires.iter().filter(|(_, w)| w.node.is_none()).map(|(_, w)| Step::Track(Box::new(w.clone()), name(w.net))));
     Ok(Plan { label: "Tracks where the board bends", stack: None, notes, steps })
 }
+
+impl Flex {
+    /// Whether tracks go over a bend.
+    pub fn has_tracks_over(&self, board: &Board, bend: &Bend) -> bool {
+        bend.area.is_some_and(|a| is_any_in(board, &cut(&PolySet::from(bend.strip()), &self.areas[a].area), &self.areas[a].kept))
+    }
+
+    /// Whether tracks go through a flexible part.
+    pub fn has_tracks_in(&self, board: &Board, area: &Area) -> bool {
+        is_any_in(board, &area.area, &area.kept)
+    }
+}
+
+fn is_any_in(board: &Board, shape: &PolySet, kept: &[Layer]) -> bool {
+    let bounds = shape.bounds();
+    let is_in = |t: &Track| ecad_geom::Rect::of([t.start, t.end]).touches(&bounds) && shape.distance_sq(&Segment { a: t.start, b: t.end }) == 0;
+    board.tracks.iter().any(|t| kept.contains(&t.layer) && is_in(t))
+}
+
+/// The same after tracks were laid by the program, over each bend where all that don't lie well are of these nets. It
+/// becomes part of the last change. Tells whether it changed anything.
+pub fn lay_new(board: &mut Board, new: &HashSet<NetId>) -> Result<bool, EditError> {
+    let is_new = |n: &NodeId| board.tracks.iter().any(|t| t.node == *n && new.contains(&t.net));
+    let found = crate::check(board);
+    let bend = |f: &crate::Fault| match f.repair {
+        Some(crate::Repair::Tracks(i)) => Some((i, f.nodes.iter().all(is_new))),
+        _ => None,
+    };
+    let all: Vec<(usize, bool)> = found.iter().filter_map(bend).collect();
+    let mut bends: Vec<usize> = all.iter().filter(|(i, _)| all.iter().all(|(j, is_new)| i != j || *is_new)).map(|(i, _)| *i).collect();
+    bends.dedup();
+    if bends.is_empty() {
+        return Ok(false);
+    }
+    // What finds no room is found again when the board is checked, with its reasons.
+    let Ok(plan) = lay_tracks(board, &bends, &[]) else { return Ok(false) };
+    board.edit_along(plan.label, |e| plan.apply(e))?;
+    Ok(true)
+}

@@ -99,7 +99,8 @@ pub fn run(file: &str, words: &[&str]) -> Outcome {
         }
         ["area", ref corners @ ..] => {
             let layers = if options.layers.is_empty() { ecad_flex::usual_layers(&board) } else { options.layers.clone() };
-            ecad_flex::add_area(&board, &spots(corners)?, &layers)?
+            let plan = ecad_flex::add_area(&board, &spots(corners)?, &layers)?;
+            if options.is_hatched == Some(true) { plan.hatched() } else { plan }
         }
         ["bend", ref line @ ..] => {
             let way = options.way(Way::default());
