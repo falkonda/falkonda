@@ -8,11 +8,11 @@ use crate::plot::{self, Plot};
 use crate::power::row;
 use crate::theme::{self, Color};
 use crate::ui::{Area, Side, Ui, text};
-use crate::document::Target;
+use crate::document::{Document, Target};
 use ecad_advice::Advisor;
 use ecad_board::{Board, NetId};
 use ecad_geom::{MM, Pt, Rect};
-use ecad_pairs::{ANGLE, Along, Glass, How, Known, Mended, RULED, Weave, behind, mend, nets_of, pairs, ps, weave};
+use ecad_pairs::{ANGLE, Along, Glass, HARM, How, Known, Mended, RULED, Weave, behind, mend, nets_of, pairs, ps, weave};
 use ecad_rules::Rules;
 use ecad_scene::{Ink, Surface};
 use ecad_shape::Places;
@@ -72,6 +72,8 @@ struct Work {
 
 struct Done {
     says: String,
+    /// The pairs as they are now, so that nobody waits for the copper to be filled to see them.
+    now: Vec<(String, Along)>,
     has_changed: bool,
     /// A rule of the board keeps a pair from being mended.
     is_ruled: bool,
@@ -202,9 +204,8 @@ fn mended_says(nets: &[String], all: &[Option<Mended>]) -> (String, bool) {
             (false, None) => format!("{} was good already", short(net)),
             (false, Some(but)) => format!("{} stays as it was, as {but}", short(net)),
             (true, but) => {
-                let [now, then] = [&m.after, &m.before].map(|a| ps(a.worst().0));
                 let more = but.map_or(String::new(), |b| format!(". Not all of it, as {b}"));
-                format!("{} is {now} behind at most now, before it was {then}{more}", short(net))
+                format!("{}: {}. Before: {}{more}", short(net), m.after.head(), m.before.head())
             }
         };
         return (words, is_ruled);
@@ -362,6 +363,11 @@ impl App {
                 if let (Some(board), Some(doc)) = (board, &mut self.doc) {
                     let shown = self.pairs.shown().and_then(|s| Some((s.net.clone(), s.along.as_ref()?.curve())));
                     self.pairs.before = shown;
+                    for (net, along) in done.now {
+                        if let Some(one) = self.pairs.all.iter_mut().find(|a| a.net == net) {
+                            one.along = Some(along);
+                        }
+                    }
                     doc.take_board(board);
                     self.after_change();
                     self.copper_is_due();
@@ -382,7 +388,8 @@ impl App {
             let nets: Vec<NetId> = nets.collect();
             let all = mend(board, &nets, how, "Mend pairs", false, |n| done.store(n, Relaxed)).map_err(|e| e.to_string())?;
             let (says, is_ruled) = mended_says(&names, &all);
-            Ok(Done { says, is_ruled, has_changed: all.iter().flatten().any(Mended::has_changed) })
+            let now = names.into_iter().zip(&all).filter_map(|(n, m)| Some((n, m.as_ref()?.after.clone()))).collect();
+            Ok(Done { says, now, is_ruled, has_changed: all.iter().flatten().any(Mended::has_changed) })
         });
     }
 
@@ -393,7 +400,7 @@ impl App {
             let done = weave(board, NetId(id as u32), None, "Zigzag over the glass", false).map_err(|e| e.to_string())?;
             let name = short(&net);
             Ok(match done {
-                None => Done { says: format!("{name} is not connected all the way yet"), has_changed: false, is_ruled: false },
+                None => Done { says: format!("{name} is not connected all the way yet"), now: Vec::new(), has_changed: false, is_ruled: false },
                 Some(w) => {
                     let says = match w.but {
                         Some(but) => format!("{name} stays as it was, as {but}"),
@@ -402,7 +409,7 @@ impl App {
                             w.length, ps(w.after.usual), ps(w.before.usual), w.longer
                         ),
                     };
-                    Done { says, has_changed: w.but.is_none(), is_ruled: false }
+                    Done { says, now: Vec::new(), has_changed: w.but.is_none(), is_ruled: false }
                 }
             })
         });
@@ -461,7 +468,7 @@ impl App {
         }
         self.dock(area);
         let mut of = std::mem::take(&mut self.pairs);
-        let pressed = of.show(&mut self.ui, area);
+        let pressed = self.doc.as_ref().and_then(|doc| of.show(&mut self.ui, doc, area));
         self.ui.moving |= of.work.is_some();
         self.pairs = of;
         match pressed {
@@ -547,7 +554,7 @@ impl Pairs {
         self.all.iter().find(|a| Some(&a.net) == self.net.as_ref())
     }
 
-    fn show(&mut self, ui: &mut Ui, area: Area) -> Option<Pressed> {
+    fn show(&mut self, ui: &mut Ui, doc: &Document, area: Area) -> Option<Pressed> {
         let mut pressed = None;
         let mut rest = area;
         let is_busy = self.running.is_some() || self.work.is_some();
@@ -567,7 +574,7 @@ impl Pairs {
             }
             let mut pointed = None;
             if let Some(one) = self.shown() {
-                pressed = self.show_one(ui, at, &mut y, one, &mut pointed).or(pressed.take());
+                pressed = self.show_one(ui, doc, at, &mut y, one, &mut pointed).or(pressed.take());
             }
             self.pointed = pointed;
             pressed = self.show_list(ui, at, &mut y).or(pressed.take());
@@ -577,7 +584,7 @@ impl Pairs {
         pressed
     }
 
-    fn show_one(&self, ui: &mut Ui, at: Area, y: &mut f32, one: &One, pointed: &mut Option<f64>) -> Option<Pressed> {
+    fn show_one(&self, ui: &mut Ui, doc: &Document, at: Area, y: &mut f32, one: &One, pointed: &mut Option<f64>) -> Option<Pressed> {
         let mut pressed = None;
         let mut name = Area::new(at.x, *y, at.w, theme::ROW).inset(14.0, 0.0);
         *y += theme::ROW + 2.0;
@@ -594,7 +601,8 @@ impl Pairs {
         let place = Area::new(at.x + 14.0, *y, at.w - 28.0, 1e4);
         *y += ui.paragraph(place, &sentence(&along.head()), 20.0, text(theme::BODY, color).semibold()) + 6.0;
         *pointed = self.plot(ui, at, y, one, along);
-        says(ui, at, y, &along.why(), theme::QUIET);
+        let why = if is_good { along.why() } else { format!("{} {HARM}", along.why()) };
+        says(ui, at, y, &why, theme::QUIET);
         let place = Area::new(at.x, *y, at.w, theme::ROW).inset(14.0, 0.0);
         *y += theme::ROW;
         ui.text(place, Side::Left, "How fast it is, in Gbit/s", text(theme::SMALL, theme::QUIET));
@@ -619,7 +627,7 @@ impl Pairs {
                 pressed = Some(Pressed::Mend { all: false, is_free: false });
             }
             if let Some((words, is_ruled)) = &self.said {
-                says(ui, at, y, words, theme::TEXT);
+                says(ui, at, y, &format!("{words}."), theme::TEXT);
                 if *is_ruled && !is_good {
                     if ui.side_button("mend free", button(y), "Mend it against that rule") {
                         pressed = Some(Pressed::Mend { all: false, is_free: true });
@@ -650,7 +658,7 @@ impl Pairs {
             None => says(ui, at, y, "Laying it over 400 boards…", theme::QUIET),
             Some(w) => {
                 let color = if w.is_good(along.needs.bit) { theme::QUIET } else { theme::WARNING };
-                says(ui, at, y, &w.words(along.needs.bit), color);
+                says(ui, at, y, &w.words(along.needs.bit, |l| doc.layer_name(l)), color);
                 if self.work.is_none() && ui.side_button("pair zigzag", button(y), "Lead it in a slight zigzag") {
                     pressed = Some(Pressed::Zigzag);
                 }
@@ -670,8 +678,10 @@ impl Pairs {
         let trace = along.curve();
         let before = self.before.iter().find(|b| b.0 == one.net && b.1 != trace).map(|b| &b.1);
         let allowed = along.needs.lag;
-        let all = trace.iter().chain(before.into_iter().flatten());
-        let high = all.map(|p| p[1].abs()).fold(1.25 * allowed, f64::max) * 1.08;
+        let all = || trace.iter().chain(before.into_iter().flatten()).map(|p| p[1]);
+        // Both limits are seen, and as much more as the lines need.
+        let room = 1.3 * allowed;
+        let (low, high) = (1.06 * all().fold(-room, f64::min), 1.06 * all().fold(room, f64::max));
         let long = along.length[0].max(0.1);
         let each = plot::step(long, 4.5);
         let mut ticks: Vec<(f64, String)> = (0..).map(|i| f64::from(i) * each).take_while(|t| *t < long).map(|t| (t, ecad_bench::three(t))).collect();
@@ -685,7 +695,7 @@ impl Pairs {
             more: before.map(|b| (b.clone(), theme::surface(Surface::Ink(Ink::Wire, None)).on_panel())).into_iter().collect(),
             band: None,
             along: [0.0, long],
-            up: [-high, high],
+            up: [low, high],
             ticks,
             levels: vec![
                 (allowed, ps(allowed), limit),

@@ -1,5 +1,6 @@
 //! What is found about a pair, in plain words, for the window and the command.
 
+use ecad_board::Layer;
 use crate::along::{Along, EXACT};
 use crate::glass::{BEARABLE, Weave};
 
@@ -13,6 +14,9 @@ pub fn ps(v: f64) -> String {
 pub fn behind(lag: f64) -> &'static str {
     if lag > 0.0 { "minus" } else { "plus" }
 }
+
+/// Why it is not enough that both lines are equally long at the end.
+pub const HARM: &str = "Lines that are apart in time send noise, even if both are equally long at the end.";
 
 impl Along {
     /// How much there is to worry about a pair, with what the glass does to it. From 1 on something should be done.
@@ -31,7 +35,7 @@ impl Along {
         } else if !self.is_even() {
             format!("the {} line arrives {} late", behind(self.end), ps(self.end))
         } else if worst.abs() > self.needs.lag {
-            format!("good, as {} behind is made good for soon", ps(worst))
+            format!("good, up to {} behind but not for long", ps(worst))
         } else {
             "good, side by side all the way".to_owned()
         }
@@ -45,7 +49,7 @@ impl Along {
         };
         let where_ = self.jumps.iter().max_by(|a, b| a.lag.abs().total_cmp(&b.lag.abs())).filter(|_| !self.is_good());
         match where_ {
-            Some(j) => format!("The most of it, {}, comes {}. Lines that are apart in time send noise, even if both are equally long at the end. {allowed}.", ps(j.lag), j.cause.words()),
+            Some(j) => format!("The most of it, {}, comes {}. {allowed}.", ps(j.lag), j.cause.words()),
             None if self.worst().0.abs() < EXACT => format!("Both lines are equally long everywhere. {allowed}."),
             None => format!("At most {} apart, {} at the end. {allowed}.", ps(self.worst().0), ps(self.end)),
         }
@@ -53,10 +57,11 @@ impl Along {
 }
 
 impl Weave {
-    pub fn words(&self, bit: Option<f64>) -> String {
+    /// `name` says how people call a layer.
+    pub fn words(&self, bit: Option<f64>, name: impl Fn(Layer) -> String) -> String {
         let part = self.part(bit).map_or(String::new(), |p| format!(", {:.0} % of a bit", p * 100.0));
         let most = self.most.map_or(String::new(), |(layer, cloth, straight)| {
-            format!(" Most of it from the glass {} beside {}, where it runs {straight:.0} mm straight along the threads.", cloth.name, layer.name())
+            format!(" Most of it from the glass {} beside {}, where it runs {straight:.0} mm straight along the threads.", cloth.name, name(layer))
         });
         let help = if self.is_good(bit) { "" } else { " A slight zigzag or a turned board helps." };
         format!("The glass adds up to {} on 19 of 20 boards{part}, {} at worst.{most}{help}", ps(self.usual), ps(self.worst.max(self.usual)))

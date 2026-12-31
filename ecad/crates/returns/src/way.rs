@@ -133,17 +133,30 @@ impl Way {
             nets.push(net);
         }
         let wiring = advisor.wiring(board, &nets);
-        Some(Way::trace(advisor, board, &wiring, nets, between)?.0)
+        Some(Way::trace(advisor, board, &wiring, nets, between, None)?.0)
     }
 
-    /// The same in a wiring that is known already, with what each step is there. `nets` are those of the line.
+    /// The same in a wiring that is known already, with what each step is there. `nets` are those of the line. Where a
+    /// plug has several pads on a net, the way goes to those that belong to the ends of a line `beside` it.
     pub fn trace(
         advisor: &Advisor,
         board: &Board,
         wiring: &Wiring,
         nets: Vec<NetId>,
         between: Option<[u32; 2]>,
+        beside: Option<[PadRef; 2]>,
     ) -> Option<(Way, Vec<Of>)> {
+        // How badly a pad fits to those: another row of the plug first, then how far away it is.
+        let row = |r: PadRef| {
+            let number = &board.footprints[r.part as usize].pads[r.pad as usize].number;
+            number.chars().take_while(|c| c.is_alphabetic()).collect::<String>()
+        };
+        let place = |r: PadRef| board.footprints[r.part as usize].pads[r.pad as usize].position;
+        let misfit = |pad: PadRef| {
+            let same = beside.iter().flatten().filter(|b| b.part == pad.part);
+            let each = same.map(|&b| f64::from(u8::from(row(b) != row(pad))) * 1e9 + place(b).distance(place(pad)));
+            each.min_by(f64::total_cmp).unwrap_or(0.0)
+        };
         let links = links(advisor, board, wiring);
         let is_end = |pad: PadRef| {
             let part = &advisor.roles.parts[pad.part as usize];
@@ -164,7 +177,7 @@ impl Way {
                 }
                 // Hardly any signal goes back to the chip that it comes from.
                 let kind = if a.pad.part == b.pad.part { 0 } else { rank(advisor, a.pad).0.min(rank(advisor, b.pad).0) };
-                let worth = (kind, length);
+                let worth = (kind, if beside.is_some() { -misfit(a.pad) - misfit(b.pad) } else { length });
                 if best.is_none_or(|(w, ..)| worth.0 > w.0 || worth.0 == w.0 && worth.1 > w.1) {
                     best = Some((worth, i, k));
                 }

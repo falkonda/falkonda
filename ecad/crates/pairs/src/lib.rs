@@ -11,5 +11,5 @@ mod words;
 
 pub use along::{Along, Cause, EXACT, Jump, Mark, Need, nets_of, pairs};
 pub use glass::{BEARABLE, Glass, Known, Weave};
-pub use words::{behind, ps};
+pub use words::{HARM, behind, ps};
 pub use mend::{ANGLE, How, Mended, Put, RULED, Woven, mend, weave, zigzag};

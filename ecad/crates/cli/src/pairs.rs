@@ -1,7 +1,7 @@
 use crate::track::save;
 use ecad_advice::Advisor;
 use ecad_board::{Board, NetId};
-use ecad_pairs::{Along, Glass, How, Known, Mended, RULED, Weave, Woven, behind, mend, pairs, weave};
+use ecad_pairs::{Along, Glass, HARM, How, Known, Mended, RULED, Weave, Woven, behind, mend, pairs, weave};
 use ecad_rules::Rules;
 use ecad_shape::Places;
 use ecad_signal::material::{Cloth, FOILS, Foil, Laminate};
@@ -140,7 +140,10 @@ pub fn run(path: &str, words: &[&str]) -> crate::Outcome {
     told.sort_by(|a, b| b.1.worry(&b.2).total_cmp(&a.1.worry(&a.2)));
     let bad = told.iter().filter(|(_, a, _)| !a.is_good()).count();
     let woven = told.iter().filter(|(_, a, w)| !w.is_good(a.needs.bit)).count();
-    println!("{bad} of {} pairs have a line that is behind for too long, and the glass can harm {woven}", told.len());
+    println!("Pairs with a line that is behind for too long: {bad} of {}. Pairs that the glass can harm: {woven}", told.len());
+    if bad > 0 {
+        println!("{HARM}");
+    }
     println!("Glass: {}{}", glass_words(&glass, &told), if angle > 0.0 { format!(". The factory turns the board by {angle} degrees") } else { String::new() });
     let shows_all = words.all || !words.nets.is_empty();
     for (net, a, w) in told.iter().filter(|(_, a, w)| shows_all || !a.is_good() || !w.is_good(a.needs.bit)) {
@@ -184,9 +187,9 @@ fn tell(board: &Board, name: &str, a: &Along, w: &Weave, few: usize) {
         println!("  at {:5.1} mm the {:5} line loses {:.2} ps {} ({at}, {})", j.way, behind(j.lag), j.lag.abs(), j.cause.words(), j.layer.name());
     }
     if more > 0 {
-        println!("  and {more} smaller ones. The name of the net shows all of them");
+        println!("  and smaller ones: {more}. The name of the net shows all of them");
     }
-    println!("  {}", w.words(a.needs.bit));
+    println!("  {}", w.words(a.needs.bit, |l| l.name().to_string()));
 }
 
 fn tell_mended(name: &str, m: Option<&Mended>) {
@@ -197,9 +200,13 @@ fn tell_mended(name: &str, m: Option<&Mended>) {
             None => println!("{name}: is good already"),
         };
     }
-    let off = if m.taken_off > 0 { format!(", {} old ones taken off", m.taken_off) } else { String::new() };
+    let off = if m.taken_off > 0 { format!(", old teeth taken off: {}", m.taken_off) } else { String::new() };
     let teeth = if m.put.len() == 1 { "1 place".to_owned() } else { format!("{} places", m.put.len()) };
-    println!("{name}: teeth at {teeth}{off}. At most {:.1} ps behind instead of {:.1}, {:.1} instead of {:.1} at the end", m.after.worst().0.abs(), m.before.worst().0.abs(), m.after.end.abs(), m.before.end.abs());
+    let [now, before] = [&m.after, &m.before].map(|a| (a.worst().0.abs(), a.late().iter().fold(0.0, |s, l| s + l[1] - l[0]), a.end.abs()));
+    println!(
+        "{name}: teeth at {teeth}{off}. Too far behind for {:.0} mm instead of {:.0}. At most {:.1} ps instead of {:.1}, {:.1} instead of {:.1} at the end",
+        now.1, before.1, now.0, before.0, now.2, before.2
+    );
     for p in &m.put {
         println!("  {:.3} mm more on the {} line, {}", p.add, ["plus", "minus"][p.line], p.cause.words());
     }
@@ -213,7 +220,7 @@ fn tell_woven(name: &str, w: Option<&Woven>) {
         None => println!("{name}: not connected all the way yet"),
         Some(Woven { but: Some(but), .. }) => println!("{name}: left as it was, as {but}"),
         Some(w) => println!(
-            "{name}: {:.1} mm go in a zigzag. The glass does at most {:.1} ps instead of {:.1}, and both lines are {:.2} mm longer",
+            "{name}: {:.1} mm go in a zigzag. The glass adds up to {:.1} ps instead of {:.1}, and both lines are {:.2} mm longer",
             w.length, w.after.usual, w.before.usual, w.longer
         ),
     }

@@ -230,16 +230,19 @@ impl Along {
         let nets = nets_of(advisor, net)?;
         let all: Vec<NetId> = nets.iter().flatten().copied().collect();
         let wiring = advisor.wiring(board, &all);
-        let trace = |i: usize, between: Option<[u32; 2]>| Way::trace(advisor, board, &wiring, nets[i].clone(), between);
+        let trace = |i: usize, between: Option<[u32; 2]>, beside| Way::trace(advisor, board, &wiring, nets[i].clone(), between, beside);
         let parts = |w: &(Way, Vec<Of>)| w.0.ends.map(|e| e.part);
         // Where another part hangs on one of the lines only, both go to what the other one leads to.
-        let to_same = |i: usize, of: [u32; 2]| trace(i, (of[0] != of[1]).then_some(of));
-        let first = trace(0, None)?;
-        let (mut first, second) = match to_same(1, parts(&first)) {
+        let to_same = |i: usize, other: &(Way, Vec<Of>)| {
+            let of = parts(other);
+            trace(i, (of[0] != of[1]).then_some(of), Some(other.0.ends))
+        };
+        let first = trace(0, None, None)?;
+        let (mut first, second) = match to_same(1, &first) {
             Some(second) => (first, second),
             None => {
-                let second = trace(1, None)?;
-                (to_same(0, parts(&second))?, second)
+                let second = trace(1, None, None)?;
+                (to_same(0, &second)?, second)
             }
         };
         let ends = parts(&first);

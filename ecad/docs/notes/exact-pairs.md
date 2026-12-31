@@ -43,10 +43,18 @@ Equally long at the end is not enough. A line that falls behind in a bend and ca
 | 9.2 / 9.5 | 1.7 / 1.4 | 7.1 / 3.9 | 9.3 / 3.5 | 4.8 / 4.9 | 6.7 / 4.0 | 0.4 / 8.0 |
 
   Against the field worked out anew for each place it is 4 to 15 % too high. Against single lines measured by SiSoft and LeCroy it is within a factor of 2, once too high and once too low: **take it for the size of the thing, not for a number to rely on.**
-GLASS_COMPARISON
+- **Glass, both lines of real pairs** (arXiv 2304.01909: 21 striplines on 5 boards, 5 mil lines at a pitch of 12 mil, 4.2 inches, Tachyon-100G, kind of glass not told; test `glass_throws_lines_apart_as_far_as_was_measured`): the spread from board to board was measured as 0.64 to 2.33 ps along the glass and 0.19 to 0.49 ps when turned by 10°, the probes included. Ours: 1.61 (1067), 2.50 (1035) and 2.99 ps (1078) along it, 0.04 to 0.06 ps turned.
 - **On finished boards** (KiCad's demos), and with the checks of KiCad 11 before and after:
 
-BOARDS_TABLE
+| Board | Done | Late before and after | Findings of KiCad 11 |
+| --- | --- | --- | --- |
+| vme-wren, 28 pairs | `--mend` | 8, 8 (one for 10 mm instead of 159, the others may not by the rule of 5 mm) | the same, all kinds |
+| vme-wren | `--mend --free` | 8, 3 | 6 more lines without each other, which that says before; one length less out of its range |
+| Thor carrier, 93 pairs | `--mend` | 7, 4 | the same |
+| CM5_MINIMA_3, 18 pairs | `--zigzag` | 1, 1; the glass does 0.3 to 2.5 ps instead of 1.7 to 6.5 on 11 of them | the same, but 112 times "library not found", as the copy lies beside no libraries |
+| StickHub, 8 pairs at 10 Gbit/s | `--mend` | 1, 1: no room, nothing changed | |
+
+  vme-wren takes 3 s to look at and about 45 s to mend, the Thor carrier 2 minutes to mend.
 
 ## Not in it
 - Lines of a pair on different layers, or in different sheets of glass, are not compared for their glass.

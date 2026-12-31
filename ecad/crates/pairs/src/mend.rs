@@ -249,15 +249,23 @@ fn mend_one(board: &mut Board, first: &Advisor, net: NetId, how: How, label: &st
         }
         let (mut put, mut shapes) = (Vec::new(), Vec::new());
         let mut full: Vec<Layer> = Vec::new();
+        // What is known of the board as it is now, and how much room its rules leave.
+        let (mut now, mut a, mut left) = (None, told.before.clone(), old_room);
+        if !keeps {
+            let new = advisor(&tried, Some(first));
+            match Along::of(&new, &tried, net, speed) {
+                Some(found) => (a, now) = (found, Some(new)),
+                None => continue,
+            }
+            left = room(&tried, &a);
+        }
         for _ in 0..ROUNDS {
-            let now = advisor(&tried, Some(first));
-            let Some(a) = Along::of(&now, &tried, net, speed) else { break };
-            let planned = if a.is_good() { Vec::new() } else { plan(&a, &now, &full) };
+            let planned = if a.is_good() { Vec::new() } else { plan(&a, now.as_ref().unwrap_or(first), &full) };
             let has_changed = along || taken_off + put.len() > 0;
             if !planned.is_empty() {
                 // All of them together may take what the rules leave.
-                let left = (room(&tried, &a) - CLOSE) / planned.len() as i64;
-                let span = left.max(LEAST).min(i64::from(SPAN)) as Nm;
+                let share = (left - CLOSE) / planned.len() as i64;
+                let span = share.max(LEAST).min(i64::from(SPAN)) as Nm;
                 let spots: Vec<Spot> = planned.iter().map(|p| Spot { span, is_steep, ..p.spot.clone() }).collect();
                 let laid = lay_at(&mut tried, &spots, label, has_changed)?;
                 for (p, (gain, off)) in planned.iter().zip(&laid.gained) {
@@ -273,16 +281,18 @@ fn mend_one(board: &mut Board, first: &Advisor, net: NetId, how: How, label: &st
                     continue;
                 }
                 shapes.extend(laid.shapes);
+                let new = advisor(&tried, Some(first));
+                let Some(found) = Along::of(&new, &tried, net, speed) else { break };
+                (a, now) = (found, Some(new));
+                left = room(&tried, &a);
             }
-            let now = advisor(&tried, Some(first));
-            let Some(a) = Along::of(&now, &tried, net, speed) else { break };
             let is_done = a.is_good() || planned.is_empty();
-            if room(&tried, &a) < 0.min(old_room) {
+            if left < 0.min(old_room) {
                 is_ruled = true;
                 break;
             }
             if best.as_ref().is_none_or(|b| worth(&a, put.len()) < worth(&b.0, b.1.len())) {
-                best = Some((a, put.clone(), shapes.clone(), taken_off, tried.clone()));
+                best = Some((a.clone(), put.clone(), shapes.clone(), taken_off, tried.clone()));
             }
             if is_done {
                 break;
