@@ -229,6 +229,13 @@ fn board_file() -> Vec<u8> {
     lists[3] = list(vec![Row::new(2_500).ints(1, &[2])]);
     // Round and through all layers, 0.9 mm wide with a hole of 0.4 mm.
     lists[4] = list(vec![Row::new(60).ints(0, &[units(90), units(40)]).put(28, &[0xfe, 2, 0, 0])]);
+    // A text on its own, and a drawing without texts that still has a number for its first one.
+    let text = Row::new(72).ints(0, &[units(100), units(10)]).ints(2, &at(500, 600)).put(58, &[2, 0, 1]);
+    lists[8] = list(vec![text]);
+    lists[9] = (b"Hi\0".to_vec(), 1);
+    lists[10] = list(vec![
+        Row::new(100).ints(11, &at(300, 300)).ints(18, &[0, 0, 0, 0, 0, 0, 3]),
+    ]);
     lists[14] = list(vec![
         Row::new(96).text(0, "R0603").ints(11, &[0]).ints(17, &[0, 2, -1, -1]).ints(22, &[1]),
     ]);
@@ -420,6 +427,14 @@ fn boards_are_the_same_as_text_and_as_pads_saves_them() {
         let [a, b] = [0, 1].map(|i| board.footprints[i].position);
         assert_eq!((b.x - a.x, b.y - a.y), (10_000_000, 0));
     }
+}
+
+#[test]
+fn texts_belong_to_a_drawing_only_if_it_counts_them() {
+    let design = crate::binary::read(&board_file()).unwrap();
+    let texts: Vec<_> = design.texts.iter().map(|t| (t.text.as_str(), t.at.x, t.at.y)).collect();
+    assert_eq!(texts, [("Hi", 5_000_000.0, 6_000_000.0)]);
+    assert!(design.items.iter().all(|i| i.texts.is_empty()));
 }
 
 #[test]

@@ -7,8 +7,10 @@ use ecad_geom::Vec2;
 
 /// In the byte that says what a label is about.
 const SHOWN: u8 = 0x20;
-/// The word of a drawing with its first text.
+/// The word of a drawing with its first text, and the one whose upper half says how many there are.
+/// Without any, the first one can be a number that was left there.
 const TEXTS_OF: usize = 18;
+const TEXT_COUNT: usize = 10;
 
 /// Whom a word points to: which list, and the place in it.
 pub fn target(word: i32) -> (usize, usize) {
@@ -45,7 +47,7 @@ impl Reader<'_> {
         let count = all.len();
         let mut free = vec![true; self.file.count(list::TEXTS)];
         for r in all {
-            for i in self.chain(r.int(TEXTS_OF)) {
+            for i in self.texts_in(r) {
                 free[i] = false;
             }
         }
@@ -147,9 +149,15 @@ impl Reader<'_> {
         out
     }
 
+    fn texts_in(&self, drawing: Record) -> Vec<usize> {
+        let mut all = self.chain(drawing.int(TEXTS_OF));
+        all.truncate((drawing.int(TEXT_COUNT) as u32 >> 16) as usize);
+        all
+    }
+
     /// The texts of a drawing.
     pub fn texts_of(&self, drawing: Record, origin: Vec2) -> Vec<Text> {
-        let all = self.chain(drawing.int(TEXTS_OF)).into_iter();
+        let all = self.texts_in(drawing).into_iter();
         all.filter_map(|i| self.file.get(list::TEXTS, i)).map(|t| self.text(t, origin)).collect()
     }
 
