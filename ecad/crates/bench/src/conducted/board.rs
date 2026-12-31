@@ -24,6 +24,8 @@ const FALLS: f64 = 0.9;
 const EMPTY: f64 = 3.0;
 /// What a converter turns into heat, where only its output is known.
 const GIVES: f64 = 0.88;
+/// How long the coil inside of a module is, in millimetres.
+const INSIDE_LONG: f64 = 4.0;
 
 impl Bench<'_> {
     /// What converters send back into each cable that feeds the board. `most` is [`crate::Work::Most`].
@@ -46,6 +48,22 @@ impl Bench<'_> {
                 continue;
             }
             out.entries.extend(self.entry(&picture, &grounds, most, input, part, &mut out.left_out));
+        }
+        // Converters that no plug leads to. Those behind another regulator are no surprise.
+        let told: HashSet<u32> = out.entries.iter().flat_map(|e| &e.senders).map(|s| s.part).chain(out.left_out.iter().map(|l| l.0)).collect();
+        let is_maker = |e: &&Element| matches!(e.does, Does::Switching { .. } | Does::Linear { .. } | Does::Charger { .. });
+        let made: HashSet<NetId> = (self.elements.iter().filter(is_maker))
+            .flat_map(|e| e.ends.iter().skip(1).filter_map(|end| end.net(&view)))
+            .filter(|n| view.roles.kind(*n) != NetKind::Ground)
+            .collect();
+        for (i, e) in self.elements.iter().enumerate() {
+            let Does::Switching { .. } = e.does else { continue };
+            let Some(net) = e.ends[0].net(&view).filter(|_| !told.contains(&e.part) && most.amps[i][0].abs() > 1e-4) else { continue };
+            if self.reached(most, net).is_disjoint(&made) {
+                let why = "switches, but no plug was found that its power comes in through, or a part in between isn't understood, such as \
+                    a choke. So its noise isn't counted";
+                out.left_out.push((e.part, why.to_owned()));
+            }
         }
         out
     }
@@ -107,7 +125,7 @@ impl Bench<'_> {
         let mut web = Web::default();
         let plug = web.place(part, input.net);
         let mut senders: Vec<(Sender, usize)> = Vec::new();
-        let mut silent: Vec<usize> = Vec::new();
+        let mut silent: Vec<(u32, usize)> = Vec::new();
         let (mut watts, mut fastest) = (0.0, 0.0f64);
         for (i, e) in self.elements.iter().enumerate() {
             match e.does {
@@ -149,16 +167,16 @@ impl Bench<'_> {
                     watts += own_watts;
                     let told = view.switches(e.part);
                     fastest = fastest.max(told.unwrap_or(SWITCHES));
-                    match self.flows(i, e, most) {
-                        Some(mut sender) => {
-                            sender.stray = self.stray(e, grounds.has_plane());
-                            senders.push((sender, place));
-                        }
-                        None => {
-                            silent.push(place);
-                            let why = "switches, but its coil isn't seen on the board, so its noise isn't counted";
-                            left_out.push((e.part, why.to_owned()));
-                        }
+                    let Some(mut sender) = self.flows(i, e, most) else {
+                        silent.push((e.part, place));
+                        left_out.push((e.part, "switches, but makes hardly any voltage, so its noise isn't counted".to_owned()));
+                        continue;
+                    };
+                    sender.stray = self.stray(e, grounds.has_plane());
+                    senders.push((sender, place));
+                    if self.coil_of(e).is_none() {
+                        let why = "has its coil inside, or the coil wasn't found, so a usual one was taken";
+                        left_out.push((e.part, why.to_owned()));
                     }
                 }
                 _ => {
@@ -180,15 +198,24 @@ impl Bench<'_> {
             web.lay(net, own, loops);
         }
         web.prepare();
-        let (senders, mut places): (Vec<Sender>, Vec<usize>) = senders.into_iter().unzip();
-        places.insert(0, plug);
-        places.extend(silent);
+        let all: Vec<(u32, usize)> = senders.iter().map(|(s, place)| (s.part, *place)).chain(silent).collect();
+        let places: Vec<usize> = [plug].into_iter().chain(all.iter().map(|a| a.1)).collect();
+        let ports = Ports::of(&web, &places);
+        // On a board whose tracks aren't laid yet, nothing leads from the plug to a converter.
+        if let Some(i) = (0..all.len()).find(|&i| !ports.is_joined(i)) {
+            let plug = view.part(part).reference.clone();
+            left_out.push((all[i].0, format!("isn't joined to {plug} by copper yet. Lay the tracks first, then its noise can be worked out")));
+            return None;
+        }
+        let senders: Vec<Sender> = senders.into_iter().map(|s| s.0).collect();
         let lowest = match (input.span, input.cells) {
             (Some((low, _)), _) => low,
             (None, cells @ 1..) => (EMPTY * f64::from(cells)).min(input.volts),
             _ => FALLS * input.volts,
         };
         let amps = most.amps[input.element].iter().fold(0.0f64, |m, a| m.max(a.abs()));
+        let mut others = view.footprint(part).pads.iter().map(|p| p.net);
+        let is_alone = others.all(|n| n == input.net || n.0 == 0 || view.roles.kind(n) == NetKind::Ground);
         Some(Entry {
             net: input.net,
             part,
@@ -196,15 +223,15 @@ impl Bench<'_> {
             lowest,
             amps,
             watts,
+            is_alone,
             senders,
             fastest,
-            ports: Ports::of(&web, &places),
+            ports,
         })
     }
 
     /// The current that a converter draws, and what its coil sees.
     fn flows(&self, i: usize, e: &Element, most: &State) -> Option<Sender> {
-        let (_, henries) = self.coil_of(e)?;
         let told = self.view().switches(e.part);
         let hertz = told.unwrap_or(SWITCHES);
         let [takes, makes] = [0, 3].map(|k| self.volts_of(most, e.ends[k]).abs());
@@ -212,6 +239,9 @@ impl Bench<'_> {
             return None;
         }
         let amps = most.amps[i][1].abs();
+        // Inside of a module the current goes up and down by about a third of it.
+        let usual = || takes.min(makes) * (1.0 - takes.min(makes) / takes.max(makes)).max(0.05) / (0.3 * amps.max(0.1) * hertz);
+        let henries = self.coil_of(e).map_or_else(usual, |c| c.1);
         let (flow, jumps, duty) = if makes > takes {
             // The coil lies at the input, so the current there only ripples.
             let duty = (1.0 - 0.95 * takes / makes).clamp(0.05, 0.95);
@@ -226,17 +256,18 @@ impl Bench<'_> {
     /// From what jumps at a converter to the table below the device, in farads.
     fn stray(&self, e: &Element, has_plane: bool) -> f64 {
         let view = self.view();
-        let (Some(net), Some((coil, _))) = (self.switched(e), self.coil_of(e)) else { return 0.0 };
         let mm = |n: f64| n / f64::from(MM);
-        let zones = self.board.zones.iter().filter(|z| z.net == net && z.keepout.is_none());
+        let net = self.switched(e);
+        let zones = self.board.zones.iter().filter(|z| Some(z.net) == net && z.keepout.is_none());
         let filled: f64 = zones.flat_map(|z| &z.fills).map(|f| mm(mm(f.outline.signed_area().abs()))).sum();
-        let tracks = self.board.tracks.iter().filter(|t| t.net == net);
+        let tracks = self.board.tracks.iter().filter(|t| Some(t.net) == net);
         let tracks: f64 = tracks.map(|t| mm(t.start.distance(t.end)) * mm(f64::from(t.width))).sum();
         // The coil is as high as half its length, and its turns are at half of the voltage in the mean.
-        let f = view.footprint(coil);
-        let places: Vec<_> = f.pads.iter().map(|p| p.position).collect();
-        let far = |a: &ecad_geom::Pt| places.iter().map(|b| mm(a.distance(*b))).fold(0.0, f64::max);
-        let long = places.iter().map(far).fold(1.0, f64::max);
+        let long = self.coil_of(e).map_or(INSIDE_LONG, |(coil, _)| {
+            let places: Vec<_> = view.footprint(coil).pads.iter().map(|p| p.position).collect();
+            let far = |a: &ecad_geom::Pt| places.iter().map(|b| mm(a.distance(*b))).fold(0.0, f64::max);
+            places.iter().map(far).fold(1.0, f64::max)
+        });
         let area = (filled + tracks + 1.5 * long * long / 2.0 + 0.3 * long * long) * 1e-6;
         // Over a plane as large as the board, nearly all of the field ends on the plane. What gets around its brim
         // is what a plate of that size leaves of a charge above its middle.
@@ -255,6 +286,13 @@ impl Bench<'_> {
 }
 
 impl Ports {
+    /// Whether copper leads from the plug to a converter.
+    fn is_joined(&self, converter: usize) -> bool {
+        // What the volts at both tell of each other where all capacitors are still open, nearly.
+        let [own, across] = [self.at(FROM_STEADY, converter + 1, converter + 1), self.at(FROM_STEADY, 0, converter + 1)];
+        across.magnitude() > 0.1 * own.magnitude() && own.magnitude() < 1e6
+    }
+
     /// The first of the places is the plug.
     pub(super) fn of(web: &Web, places: &[usize]) -> Ports {
         let count = ((TO / FROM_STEADY).log10() * PER_DECADE).ceil() as usize;

@@ -253,6 +253,11 @@ const SIMULATE: &[Entry] = &[
         "What a hand at a plug or a coil that is switched off breaks, and what protects it",
     ),
     run(
+        Command::Conducted,
+        "Conducted emissions",
+        "Noise on the supply cable against CISPR 32 and 25, and the EMI filter that brings it below",
+    ),
+    run(
         Command::Broken,
         "Break each part once",
         "What dies, how hot it gets, and whether your test finds it",

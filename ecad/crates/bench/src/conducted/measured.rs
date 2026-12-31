@@ -23,6 +23,7 @@ fn entry(between: Link, links: &[Link], sender: Sender) -> Entry {
         lowest: 12.0,
         amps: 1.0,
         watts: 12.0,
+        is_alone: true,
         fastest: sender.hertz,
         senders: vec![sender],
         ports: Ports::of(&web, &[plug, converter]),

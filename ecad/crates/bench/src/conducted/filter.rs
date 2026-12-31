@@ -21,7 +21,7 @@ pub struct Group {
     pub kind: Holds,
 }
 
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Holds {
     Ceramic,
     /// A can, which has the resistance inside that calms the filter.
@@ -30,7 +30,9 @@ pub enum Holds {
         wide: u32,
     },
     /// Ceramic with a resistor in series.
-    WithResistor,
+    WithResistor {
+        ohms: f64,
+    },
 }
 
 /// A coil with a core, as it is sold.
@@ -59,6 +61,12 @@ pub struct Filter {
 
 /// So much gets past every filter through the air, as parts of it are near each other.
 const PAST: f64 = 3e-4;
+/// A coil may lose so much of the lowest voltage.
+const LOSES: f64 = 0.015;
+/// Ohms of a coil for each microhenry, in a cubic millimetre.
+const OHMS: f64 = 0.35;
+/// Wider chokes lie on no board by themselves.
+const WIDEST: f64 = 16.0;
 /// A coil has to bear so many times the current that flows.
 const BEARS: f64 = 1.3;
 /// Room that each part needs around it, in square millimetres.
@@ -85,8 +93,8 @@ impl Group {
 
     fn can(farads: f64, volts: f64) -> Option<Group> {
         // What fits into a can goes by its value times its voltage.
-        let holds = farads * 1e6 * rated(1.25 * volts)?;
-        let sizes = [(500.0, 50), (2500.0, 63), (7700.0, 80), (16_500.0, 100), (40_000.0, 125)];
+        let holds = farads * 1e6 * rated(1.5 * volts)?;
+        let sizes = [(500.0, 50), (2500.0, 63), (7700.0, 80), (16_500.0, 100)];
         let wide = sizes.iter().find(|s| holds <= s.0)?.1;
         let ohms = Make::Aluminium.ohms(farads);
         Some(Group { count: 1, told: farads, farads, ohms, henries: 8e-9, size: "", kind: Holds::Can { wide } })
@@ -98,7 +106,7 @@ impl Group {
 
     /// How many parts.
     pub fn parts(&self) -> usize {
-        if self.kind == Holds::WithResistor { self.count + 1 } else { self.count }
+        self.count + usize::from(matches!(self.kind, Holds::WithResistor { .. }))
     }
 
     fn area(&self) -> f64 {
@@ -109,7 +117,7 @@ impl Group {
             (_, "1206") => 5.1,
             _ => 8.0,
         };
-        let resistor = if self.kind == Holds::WithResistor { 2.5 } else { 0.0 };
+        let resistor = if matches!(self.kind, Holds::WithResistor { .. }) { 5.1 } else { 0.0 };
         one * self.count as f64 + resistor
     }
 
@@ -127,16 +135,16 @@ pub(crate) fn rated(volts: f64) -> Option<f64> {
 }
 
 impl Coil {
-    /// The smallest with a core that bears a current.
-    fn new(henries: f64, amps: f64) -> Option<Coil> {
+    /// The smallest with a core that bears a current and has no more ohms than `most`.
+    fn new(henries: f64, amps: f64, most: f64) -> Option<Coil> {
         let bears = (BEARS * amps).max(0.3);
         // About 2 µJ fit into a cubic millimetre, by the sheets of moulded ones.
-        let room = (henries * bears * bears * 1e6 / 2.0).max(6.0);
+        let room = (henries * bears * bears * 1e6 / 2.0).max(6.0).max(OHMS * henries * 1e6 / most);
         let wide = (2.0 * room).cbrt();
         // Larger ones lie on no board.
         (wide <= 13.0).then(|| Coil {
             henries,
-            ohms: 0.35 * henries * 1e6 / room,
+            ohms: OHMS * henries * 1e6 / room,
             amps: bears,
             wide,
             // They ring by themselves at about 100 MHz by the root of their microhenries.
@@ -351,25 +359,25 @@ impl Entry {
         let ceramic = |micro: f64| {
             // The smallest size that keeps at least a third of its value.
             let sizes = ["0603", "0805", "1206", "1210"].into_iter();
-            let mut own = sizes.flat_map(|size| sold(size, volts)).filter(|s| (s.farads * 1e6 / micro - 1.0).abs() < 0.01);
+            let mut own = sizes.flat_map(|size| sold(size, 1.2 * volts)).filter(|s| (s.farads * 1e6 / micro - 1.0).abs() < 0.01);
             own.find(|s| s.make.left(volts) >= 1.0 / 3.0).map(|s| Group::ceramic(&s, volts, 1))
         };
         let firsts: Vec<Group> = [0.1, 0.47, 1.0, 2.2, 4.7, 10.0, 22.0].into_iter().filter_map(ceramic).collect();
         let more = |g: &Group| [2, 3].map(|count| Group { count, ..*g });
         let firsts = firsts.iter().copied().chain(firsts.iter().filter(|g| g.told > 0.9e-6).flat_map(more));
         let firsts: Vec<Option<Group>> = [None].into_iter().chain(firsts.map(Some)).collect();
-        let coils = COILS.into_iter().filter_map(|l| Coil::new(l, amps)).map(Some);
+        let coils = COILS.into_iter().filter_map(|l| Coil::new(l, amps, LOSES * self.lowest.abs() / amps.max(1e-3))).map(Some);
         let coils: Vec<Option<Coil>> = [None].into_iter().chain(coils).collect();
         let cans = CANS.into_iter().filter_map(|f| Group::can(f, volts));
         let with = |g: Group| {
-            let of = move |ohms| Group { ohms: ohms + g.ohms, kind: Holds::WithResistor, ..g };
+            let of = move |ohms| Group { ohms: ohms + g.ohms, kind: Holds::WithResistor { ohms }, ..g };
             RESISTORS.into_iter().map(of)
         };
         let calms = [4.7, 10.0, 22.0].into_iter().filter_map(ceramic).flat_map(with);
         let calms: Vec<Option<Group>> = [None].into_iter().chain(cans.chain(calms).map(Some)).collect();
-        // A choke only where what goes the same way in both wires is there at all.
-        let has_common = self.senders.iter().any(|s| s.stray > 0.0);
-        let chokes = CHOKES.into_iter().filter(|_| has_common).map(|l| Some(Coil::choke(l, amps)));
+        // A choke only where what goes the same way in both wires is there at all, and has no other wire to take.
+        let has_common = self.is_alone && self.senders.iter().any(|s| s.stray > 0.0);
+        let chokes = CHOKES.into_iter().filter(|_| has_common).map(|l| Coil::choke(l, amps)).filter(|c| c.wide <= WIDEST).map(Some);
         let chokes: Vec<Option<Coil>> = [None].into_iter().chain(chokes).collect();
         let mut out = Vec::new();
         for &choke in &chokes {
@@ -411,6 +419,7 @@ mod tests {
             lowest: 0.8 * volts,
             amps: watts / volts,
             watts,
+            is_alone: true,
             fastest: hertz,
             senders: vec![Sender::new(1, Some(hertz), 0.0, flow, volts, duty)],
             ports: Ports::of(&web, &[plug, converter]),
@@ -490,7 +499,7 @@ mod tests {
     #[test]
     fn what_swings_is_never_offered() {
         let entry = down(9.0, 4.0, 4e-6);
-        let coil = Coil::new(22e-6, 3.5).unwrap();
+        let coil = Coil::new(22e-6, 3.5, 1.0).unwrap();
         let bad = Filter { coil: Some(coil), ..Filter::default() };
         assert!(!entry.steady(&bad).is_safe(), "{:?}", entry.steady(&bad));
         assert!(swings(&entry, &bad, 4e-6, CABLES[1]) > 5.0);

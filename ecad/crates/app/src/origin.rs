@@ -334,6 +334,11 @@ const WORDS: &[(Command, &[Origin], &[&str])] = &[
         &["ESD", "Static discharge", "Electrostatic discharge", "Lightning", "Surge", "TVS diode", "IEC 61000-4-2", "Protection", "Flyback diode", "Freewheeling diode", "Snubber", "Back EMF"],
     ),
     (
+        Command::Conducted,
+        &[],
+        &["EMI filter", "Noise on the cable", "Conducted noise", "LISN", "CISPR 25", "CISPR 32", "EN 55032", "FCC part 15", "EMC", "Input filter", "Pi filter", "LC filter", "Common mode choke", "Interference", "Middlebrook"],
+    ),
+    (
         Command::Broken,
         &[],
         &["FMEA", "Failure modes", "Failure analysis", "Single fault", "Fault injection", "Test coverage", "Safety review"],

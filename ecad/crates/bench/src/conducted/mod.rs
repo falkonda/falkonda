@@ -7,7 +7,7 @@
 //! as for the noise on its supplies ([`crate::noise`]), seen from the plug and from each converter, so everything that
 //! can be put in between is worked out without solving the board again.
 //!
-//! All of it is an estimate: see [`words::NO_LAB`].
+//! All of it is an estimate: see [`NO_LAB`].
 
 mod board;
 mod filter;
@@ -15,9 +15,10 @@ mod limits;
 #[cfg(test)]
 mod measured;
 mod sender;
-pub mod words;
+mod words;
 
 pub use filter::{Coil, Filter, Group, Holds, Steady, Tried};
+pub use words::{Bought, NO_LAB, Spot, against, hertz};
 pub use limits::{Limit, Rule, Setup, decibels};
 pub use sender::{Flow, Sender};
 
@@ -93,6 +94,9 @@ pub struct Entry {
     pub amps: f64,
     /// What all converters take together, in watts.
     pub watts: f64,
+    /// Whether nothing but this supply and ground goes through its plug. A choke in both wires does nothing where a
+    /// third one leads past it.
+    pub is_alone: bool,
     pub senders: Vec<Sender>,
     /// How often the fastest converter switches, also of those whose noise isn't known.
     pub(crate) fastest: f64,
