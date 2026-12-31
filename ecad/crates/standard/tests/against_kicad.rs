@@ -153,7 +153,9 @@ fn pads_are_where_kicad_has_them() {
                 }
                 if name.ends_with("_ThermalVias") {
                     // Ours to place, like the copper at the back that they lead to.
-                    let has = |p: &Pad| p.kind == "thru_hole" || p.layers.iter().eq(["B.Cu"]);
+                    let has = |p: &Pad| {
+                        p.kind == "thru_hole" || p.layers.iter().all(|l| l.starts_with("B."))
+                    };
                     let count = all.len();
                     all.retain(|p| !has(p));
                     assert!(all.len() < count, "{name}");
@@ -266,7 +268,8 @@ fn pads_are_where_kicad_has_them() {
             // Contacts under the edge are as long as each maker likes. The pads end at the same place
             // outside, and three quarters of the shorter one lie on the other.
             let lies_under = |a: &Pad, b: &Pad| {
-                let i = usize::from(b.at[0].abs() < b.at[1].abs());
+                // Contacts lie across the edge that they are at, and ours are all longer than wide.
+                let i = usize::from(a.size[0] < a.size[1]);
                 // Its corners are cut, and the file gives the size of a small square within.
                 if b.size[0] == b.size[1] && b.size[0] < 0.2 {
                     return is_near(&a.at, &b.at, 0.11);
