@@ -81,7 +81,7 @@ pub use cure::{Change, Cure};
 pub use noise::{ABOVE, Held, Hum, Noise, Quiet, Ripple};
 pub use web::Cause;
 pub use note::{During, Note, degrees, watts};
-pub use pins::pins;
+pub use pins::{drawn_beside, pins};
 pub use report::{Fed, Hot, Rail, Report, Runs, all_pins, filled};
 pub use made::By;
 pub use state::{State, Supply};

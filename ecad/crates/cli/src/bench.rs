@@ -2,9 +2,8 @@ use ecad_bench::{Bench, By, Choice, Grade, Hum, Lasts, Life, Mostly, Quiet, Reac
 use ecad_board::{Board, Layer, NetId};
 use ecad_heat::Body;
 use ecad_intent::Intent;
-use ecad_roles::{Drawn, Pins, Roles};
+use ecad_roles::{Drawn, Roles};
 use ecad_rules::{NoShapes, Rules};
-use ecad_schematic::Design;
 use std::path::Path;
 use std::process::ExitCode;
 
@@ -160,9 +159,7 @@ pub fn hertz(hertz: f64) -> String {
 /// What the parts and nets of a board are for.
 pub fn known(file: &str, board: &Board) -> (Roles, Intent) {
     // Files that other programs write often have no names of pins.
-    let schematic = Path::new(file).with_extension("kicad_sch");
-    let is_missing = board.footprints.iter().any(|f| Pins::are_missing(board, f));
-    let design = (is_missing && schematic.exists()).then(|| Design::load(&schematic).ok()).flatten();
+    let design = ecad_bench::drawn_beside(board, Path::new(file));
     let pins = ecad_bench::all_pins(board, design.as_ref());
     let roles = Roles::with_pins(board, &Drawn::default(), &pins);
     let intent = Intent::of(board, &roles, &Rules::load(board, &NoShapes));

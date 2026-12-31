@@ -7,10 +7,21 @@ use ecad_library::{Libraries, Places};
 use ecad_roles::Pins;
 use ecad_schematic::{Design, PinKind, read_lib_symbol, stacked_numbers};
 use std::collections::{HashMap, HashSet};
+use std::path::Path;
 use std::sync::OnceLock;
 
 /// The number, name and kind of each pin of a symbol.
 type Symbol = Vec<(String, String, PinKind)>;
+
+/// The schematic that lies beside a board, also one of KiCad 5 or older. Only read if the board lacks names
+/// of pins, as nothing else is taken from it.
+pub fn drawn_beside(board: &Board, path: &Path) -> Option<Design> {
+    if !board.footprints.iter().any(|f| Pins::are_missing(board, f)) {
+        return None;
+    }
+    let ends = ["kicad_sch", "sch"].map(|end| path.with_extension(end));
+    ends.iter().filter(|p| p.exists()).find_map(|p| Design::load(p).ok())
+}
 
 /// All that can be found out about pins that the board says nothing about.
 pub fn pins(board: &Board, design: Option<&Design>) -> Pins {
@@ -40,6 +51,10 @@ fn names() -> &'static HashMap<String, Vec<(&'static str, &'static str)>> {
         for library in &built_in().symbols {
             for part in &library.parts {
                 let name = part.name.trim_end_matches('x').to_uppercase();
+                // Behind such a line stands the package, as in `LM7812_TO220`.
+                if let Some((stem, _)) = name.split_once('_').filter(|s| s.0.len() >= 5) {
+                    out.entry(stem.to_owned()).or_default().push((&library.name, &part.name));
+                }
                 out.entry(name).or_default().push((&library.name, &part.name));
             }
         }
@@ -81,12 +96,14 @@ fn look_up(f: &Footprint, numbers: &HashSet<&str>) -> Option<Symbol> {
         static ALL: OnceLock<Libraries> = OnceLock::new();
         ALL.get_or_init(|| Libraries::with(&Places { built_in: true, ..Places::default() }))
     };
-    let value = f.value().to_uppercase();
+    let bare = |text: &str| text.to_uppercase().replace(['-', '_'], "");
+    let (value, package) = (f.value().to_uppercase(), bare(&f.lib_id));
     for word in value.split(|c: char| c.is_whitespace() || matches!(c, '(' | ')' | ',')) {
         // Short beginnings mean anything.
         let least = 5.max(word.len() * 6 / 10);
         for end in (least..=word.len()).rev().filter(|&n| word.is_char_boundary(n)) {
             let like = patterns().iter().filter(|p| stands_for(p.1, &word[..end]));
+            let mut others: Vec<Symbol> = Vec::new();
             for (library, name) in names().get(&word[..end]).into_iter().flatten().chain(like) {
                 let Ok(symbol) = libraries().symbol(&format!("{library}:{name}")) else { continue };
                 let Some((symbol, _)) = read_lib_symbol(&symbol.doc) else { continue };
@@ -101,9 +118,22 @@ fn look_up(f: &Footprint, numbers: &HashSet<&str>) -> Option<Symbol> {
                 let fits = numbers.iter().filter(|n| pins.iter().any(|p| p.0 == **n)).count();
                 // A pad below can have a number of its own that the symbol lacks.
                 let own: HashSet<&str> = pins.iter().map(|p| &*p.0).collect();
-                if fits + 1 >= numbers.len().max(own.len()) && fits >= 2 {
+                if fits + 1 < numbers.len().max(own.len()) || fits < 2 {
+                    continue;
+                }
+                // Its whole name, or one with the package that is on the board.
+                let end = name.split_once('_').filter(|s| s.0.len() == end).map(|s| bare(s.1));
+                if end.is_none_or(|e| package.contains(&e)) {
                     return Some(pins);
                 }
+                others.push(pins);
+            }
+            // In another package the pins may lie in another way, so all have to say the same.
+            let all = |s: &Symbol| s.iter().map(|p| (p.0.clone(), p.1.clone())).collect::<HashSet<_>>();
+            if let Some(first) = others.first()
+                && others.iter().all(|o| all(o) == all(first))
+            {
+                return others.into_iter().next();
             }
         }
     }
@@ -138,6 +168,7 @@ mod tests {
         assert!(pins_of("STM32G431CBU6", 49).unwrap().contains(&"VDDA".to_owned()));
         let regulator = ["OUT", "GND", "EN", "IN", "Pad"];
         assert_eq!(pins_of("TPS7A2030PDQNR", 5).unwrap(), regulator);
+        assert_eq!(pins_of("LM7812CT", 3).unwrap(), ["VI", "GND", "VO"]);
         assert_eq!(pins_of("LM358", 3), None);
         assert_eq!(pins_of("USB_C", 12), None);
     }

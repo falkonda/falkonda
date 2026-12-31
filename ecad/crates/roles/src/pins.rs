@@ -19,7 +19,15 @@ impl Pins {
             name.is_some_and(|a| !board.doc.text(a).is_empty())
                 || board.doc.find(p.node, "pintype").is_some()
         };
-        numbers.iter().filter(|n| !n.is_empty()).count() >= 2 && !footprint.pads.iter().any(is_named)
+        // Some programs write the name of the net there, which tells nothing about the part.
+        let is_net = |p: &ecad_board::Pad| {
+            let name = board.doc.find(p.node, "pinfunction").and_then(|n| board.doc.arg(n, 0));
+            let name = name.map(|a| board.doc.text(a));
+            name.is_some_and(|a| board.nets.iter().any(|n| n.trim_start_matches('/') == a))
+        };
+        let named = || footprint.pads.iter().filter(|p| is_named(p));
+        let is_told = named().next().is_some() && (named().count() < 3 || !named().all(is_net));
+        numbers.iter().filter(|n| !n.is_empty()).count() >= 2 && !is_told
     }
 
     /// What the schematic says about the parts that the board says nothing about.
