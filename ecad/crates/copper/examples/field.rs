@@ -262,8 +262,13 @@ fn coil(board: &Board, picture: &Picture, nets: [NetId; 2], chip: &Ends, capacit
     let z: Vec<f64> = layers.iter().map(|&l| picture.stack.distance(layers[0], l).unwrap_or(0.0)).collect();
     let size = wide * high;
     let mut owner: Vec<u32> = vec![u32::MAX; size * deep];
+    // Only areas are wide.
+    let has_area = |n: u32| board.zones.iter().any(|z| z.net == NetId(n));
     for net in (0..board.nets.len() as u32).filter(|&n| !board.nets[n as usize].is_empty()) {
         let is_own = nets.contains(&NetId(net));
+        if !is_own && !has_area(net) {
+            continue;
+        }
         let own: Vec<(usize, Vec<bool>)> = (0..deep)
             .into_par_iter()
             .map(|l| (l, drawn(&picture.copper_of(NetId(net), layers[l]), corner, step, wide, high)))
