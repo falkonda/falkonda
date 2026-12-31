@@ -1,6 +1,7 @@
 //! The part that leads a fast bus (SPI2), over one, two or four wires, from its own registers or straight
 //! from memory. Each edge of its clock is a change of the pins, unless nothing is there that sees them.
 
+use super::super::model::Model;
 use super::{Parts, base, carrier, due, source};
 use crate::esp::space::Space;
 use crate::{Message, Stop};
@@ -64,10 +65,21 @@ impl Parts {
         self.has(BASES[u] + k, bit)
     }
 
+    /// Whether the bytes come out of memory or go there by themselves. The first ESP32 does that if a list waits.
+    fn is_carried(&self, u: usize, is_out: bool) -> bool {
+        match self.model() {
+            Model::First => self.carrier.runs(u, is_out),
+            _ => self.has_bus(u, 0x30, if is_out { 28 } else { 27 }),
+        }
+    }
+
     fn begin_bus(&mut self, u: usize, now: u64, space: &mut Space) {
         let user = self.get(BASES[u] + 0x10);
         let ctrl = self.get(BASES[u] + 0x08);
         let length = (self.get(BASES[u] + 0x1C) & 0x3_FFFF) + 1;
+        // The first ESP32 has another number for what comes in.
+        let is_first = self.model() == Model::First;
+        let length_into = if is_first { (self.get(BASES[u] + 0xF4) & 0x3_FFFF) + 1 } else { length };
         let is = |bit: u32| user >> bit & 1 != 0;
         let lanes = |two: bool, four: bool| {
             if four {
@@ -99,12 +111,12 @@ impl Parts {
         }
         if is(28) && !(is(0) && is(27)) {
             let lanes = lanes(ctrl >> 14 & 1 != 0, ctrl >> 15 & 1 != 0);
-            pieces.push(Piece { part: Part::Into, bits: length, lanes });
+            pieces.push(Piece { part: Part::Into, bits: length_into, lanes });
         }
         let bytes = length.div_ceil(8) as usize;
         let out = if !is(27) {
             Vec::new()
-        } else if self.has_bus(u, 0x30, 28) {
+        } else if self.is_carried(u, true) {
             self.fetch(carrier::BUS + u as u32, bytes, space).unwrap_or_default()
         } else {
             let from = if is(25) { 32 } else { 0 };
@@ -118,7 +130,7 @@ impl Parts {
         let (period, first) = if clock >> 31 != 0 {
             (cycle, cycle / 2.0)
         } else {
-            let pre = f64::from((clock >> 18 & 15) + 1) * cycle;
+            let pre = f64::from((clock >> 18 & 0x1FFF) + 1) * cycle;
             let n = f64::from((clock >> 12 & 63) + 1);
             // The first half lasts as long as the clock is not at rest.
             (pre * n, pre * f64::from((clock >> 6 & 63) + 1).min(n - 0.5))
@@ -144,7 +156,7 @@ impl Parts {
             is_second,
             idle,
             out,
-            into: vec![0; if is(28) { bytes } else { 0 }],
+            into: vec![0; if is(28) { length_into.div_ceil(8) as usize } else { 0 }],
             has_asked: false,
         };
         self.buses[u] = bus;
@@ -391,7 +403,7 @@ impl Parts {
                 let into = std::mem::take(&mut self.buses[u].into);
                 self.buses[u] = Bus { phase: 4, idle: self.buses[u].idle, ..Bus::default() };
                 if !into.is_empty() {
-                    if self.has_bus(u, 0x30, 27) {
+                    if self.is_carried(u, false) {
                         self.deliver(carrier::BUS + u as u32, &into, true, space);
                     } else {
                         let from = if self.has_bus(u, 0x10, 24) { BASES[u] + 0x98 + 32 } else { BASES[u] + 0x98 };

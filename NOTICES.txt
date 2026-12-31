@@ -2158,7 +2158,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SO
 
 
 ====================================================================================================
-Files of the ESP32-C3, C6, H2 and S3, by Espressif
+Files of the ESP32, ESP32-C3, C6, H2 and S3, by Espressif
 ====================================================================================================
 
 # Files of Espressif
@@ -2181,6 +2181,9 @@ sheet, as the SVD file has them wrong.
 | `esp32s3.rom.gz` | The program that is burnt into every ESP32-S3 | esp-rom-elfs |
 | `esp32s3.bootloader.gz` | The usual second start program, as espflash 4.7.0 brings it | ESP-IDF, branch release/v6.1 |
 | `esp32s3.registers` | What the registers hold after a reset, address and value | the SVD file of the ESP32-S3 |
+| `esp32.rom.gz` | The program that is burnt into every ESP32 of revision 3 | esp-rom-elfs |
+| `esp32.bootloader.gz` | The usual second start program, as espflash 4.7.0 brings it | ESP-IDF, branch release/v6.1 |
+| `esp32.registers` | What the registers hold after a reset, address and value | the SVD file of the ESP32 |
 
                                  Apache License
                            Version 2.0, January 2004
