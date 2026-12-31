@@ -164,7 +164,7 @@ commands, to look at its own board, and to say what it guessed. An AI that opens
 
 ## What is missing
 
-- **Windows** was only tried on test machines so far, not on a real PC. **macOS** has never been tried.
+- **Windows** was only tried on test machines so far, not on a real PC. On a **Mac** it only runs on GitHub's test machines so far, and there is no download.
 - **Very large boards:** on a 12-layer board with 5,028 connections, with the parts where people placed them, the router
   leaves 1 open after 33 minutes, with laser vias. From the schematic alone, with parts that Falkonda placed itself, 79
   are open after 42 minutes, nearly all at one chip with 784 pins. That is not done yet. A dense Linux module with 12 layers and

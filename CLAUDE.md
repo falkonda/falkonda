@@ -37,6 +37,7 @@ that it can be inside of something. What both need belongs into one of them, nev
 - `cargo xtask package` makes the download, for glibc 2.28 and newer; it needs `zig` and `cargo-zigbuild`. The workflow `release`, started by hand, makes
   both downloads and the command `ecad` alone on GitHub, tries them, and puts them into a draft of a release with `docs/release-notes.md`; publishing it makes the tag. `cad-exchange` takes an hour of it; it can be given to the command if nothing it is
   built from has changed: the kernel, `app-exchange`, `app-engine`, `app-doc`, `app-case`, `app-sketch`, `app-stage`.
+- `cargo xtask mac`, on a Mac, makes `Falkonda-Mac.dmg`. Nobody tried it on a real one: [mac](ecad/docs/notes/mac.md).
 - New versions (`renew.rs`): the releases of this repository, checked, put in place by the installer, and
   taken back if no window ever shows. The engine is `ecad-renew`, its note is [renewing](ecad/docs/notes/renewing.md); the page is
   `app::renew` of the CAD app. A release needs the tag `v` and the version of `Cargo.toml`, and the file as `cargo xtask package` names it.
