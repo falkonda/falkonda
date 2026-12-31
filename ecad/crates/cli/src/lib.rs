@@ -23,6 +23,7 @@ mod erc;
 mod edge;
 mod eye;
 mod noise;
+mod returns;
 mod vna;
 mod fab;
 mod fanout;
@@ -57,6 +58,9 @@ mod parts;
 mod line_up;
 mod pins;
 mod place;
+mod backdrill;
+mod balance;
+mod probes;
 mod product;
 mod replace;
 mod table;
@@ -81,6 +85,7 @@ mod remarks;
 mod step;
 mod panel;
 mod suits;
+mod swap;
 mod tidy;
 mod trace;
 mod track;
@@ -209,8 +214,8 @@ ecad: tools for KiCad boards and schematics
       --wifi NAME  --password TEXT  another router than the one that the program looks for
       --internet                let the program reach the internet
       --program [U1=]FILE.hex   the program of a processor (ATmega328P, STM32F103, STM32F4,
-                                nRF52, RP2040, ESP32-C6), also .elf, .bin, .uf2 or, for the last three,
-                                main.py.
+                                nRF52, RP2040, ESP32-C3, ESP32-C6), also .elf, .bin, .uf2 or, for
+                                the last four, main.py.
                                 Without it, the newest one near the board is taken
       --watch A,B               only these nets; --table FILE.csv: save what they do
       --netlist                 write the netlist for SPICE
@@ -370,6 +375,9 @@ ecad: tools for KiCad boards and schematics
   ecad noise BOARD [NET=MHZ...] which signals and regulators a test house would hear, with which cable, against
                                 FCC and CE limits, and what makes them quieter. An estimate, never a pass
       --all                     each of them, not only the ten loudest
+  ecad returns BOARD [NET...]   where the current of a signal comes back in the copper below: the gaps it has to go
+                                around, what makes them, whether that does harm, and what to do about it
+      --all                     every fast signal, not only those where it does harm
   ecad impedance BOARD [NET|PART...]
                                 whether each chip gets its current without its supply shaking: the
                                 impedance of the supply from 10 kHz to 1 GHz with all capacitors and
@@ -433,11 +441,15 @@ ecad: tools for KiCad boards and schematics
   ecad fab BOARD FOLDER         Gerbers, drill files, part positions and test points for making a
                                 board
       --drill-origin            measure from the board's drill and place origin
-  ecad panel BOARD FOLDER       several copies on one sheet with all files for the factory. How many, and
+  ecad panel BOARD FOLDER       several boards on one sheet with all files for the factory. How many, and
                                 whether grooves or bridges hold them, is chosen and explained
       --across N  --down N      how many beside and below each other
+      --with BOARD              another board on the same sheet; give several. All are packed close together
+      --count N  --turned  --upright    how many of the board named last, and which way it lies
       --score  --tabs           grooves (V-cut) to break along, or small bridges with holes
+      --uncut                   nothing is cut, only lines are printed to saw along
       --no-rails                without strips at the edges for the machine that puts parts on
+                                Without options it is as chosen in the window (BOARD's .ecad_panel)
   ecad product FILE             several boards that are one product: how they are joined, and what is wrong
                                 between them. FILE ends in .ecad_product; each board stays a project of its own
       new PROJECT...            makes FILE of these boards and joins the plugs that clearly belong together
@@ -487,6 +499,37 @@ ecad: tools for KiCad boards and schematics
       --code                    only write the pins as they are for the program
       --keep 3,4  --free 7      pins that stay, and pins that may move although the schematic does not tell
       --routed-too              also nets that have tracks already; those tracks go
+  ecad swap BOARD [A B]         swaps gates, lines of a buffer, inputs, resistors in one case and pins of an FPGA
+                                that do the same, so that tracks get short. With A and B just these two, such
+                                as U3A U3C, or U5.3 U5.4
+      --write                   change the schematic and the board, and write the pins of an FPGA for its program
+      --keep U3,U4              parts that stay as they are
+      --same U5:1,2,3           these pins do the same, which nothing here knows
+      --routed-too              also nets that have tracks already; those tracks go
+  ecad probes BOARD             which nets needles reach to test the finished board, why not the others, and places
+                                for new spots; for a frame of needles that touches the back
+      --write  -o FILE          put the new spots on the board, with their tracks and vias; into another file
+      --list FILE.csv           all needles with their places, for whoever builds the frame
+      --flying                  for a machine with a few needles that fly
+      --side back|front|both    the sides that needles touch
+      --none-new                only what is there; or --track MM for the longest new track
+      --pad --new --apart --to-part --to-edge MM   other distances, as the test house wants them
+      --without NET,NET         nets that need no needle
+  ecad backdrill BOARD [NET...] ends of plated holes that harm fast signals, and drilling them out with a wider
+                                drill from outside; or those of these nets
+      --write  -o FILE          put it on the board, instead of what was there; into another file
+      --speed GBIT              of the quick serial lines, or of the nets that are named
+      --wider --apart --spare MM   how much wider the drill is, how far from other copper, and how much must lie
+                                between its end and the layer that stays (0.2, 0.2 and 0.15)
+      --all                     also where the calculated signal gets no better by it
+      --none                    no hole is drilled back any more
+  ecad balance BOARD            how evenly the copper lies on each layer, and dots of copper where it is missing, so
+                                that it gets equally thick everywhere and the board stays flat
+      --write  -o FILE          put the dots on the board, instead of earlier ones; into another file
+      --layers F.Cu,B.Cu        these layers, else those that need it
+      --goal 45                 how much of a layer to cover, in %
+      --size MM  --apart MM     how wide a dot is, and how far from everything else (1 and 0.5)
+      --drawn                   each dot drawn, also for KiCad 11. Older boards always get them so
   ecad roles BOARD [SCHEMATIC]  what the parts and nets are for, and what belongs together
   ecad advice BOARD             tips about signals, power and noise
   ecad names BOARD              printed names that are wrong, missing, twice or beside another part,
@@ -522,6 +565,9 @@ ecad: tools for KiCad boards and schematics
       --git v1.0                since this commit, tag or branch
       --back 3                  since the third of the earlier versions (ecad earlier)
       --all                     also what only looks different, such as a part that moved on its page
+      --does                    also what the new board does differently, powered up in simulation: volts, currents,
+                                start, lights, heat, noise and fast signals. --supply NET=VOLTS, --load NET|PART=AMPS,
+                                --around CELSIUS and --wind M/S tell what it can't know, for both
       --json                    for other programs
   ecad merge BEFORE MINE THEIRS puts what two people changed into MINE, and says where they disagree
       -o FILE                   into this file instead
@@ -764,6 +810,10 @@ pub fn run() -> ExitCode {
         ["replace", file, options @ ..] => replace::run(file, options),
         ["table", file, options @ ..] => table::run(file, options),
         ["pins", file, options @ ..] => pins::run(file, options),
+        ["probes", file, options @ ..] => probes::run(file, options),
+        ["backdrill", file, options @ ..] => backdrill::run(file, options),
+        ["balance", file, options @ ..] => balance::run(file, options),
+        ["swap", file, options @ ..] => swap::run(file, options),
         ["factory", file] => suits::run(file, None),
         ["factory", file, name] => suits::run(file, Some(name)),
         ["odb", file, out, options @ ..] => exchange::odb(file, out, options),
@@ -782,6 +832,7 @@ pub fn run() -> ExitCode {
         ["eye", board, options @ ..] => eye::run(board, options),
         ["impedance", board, options @ ..] => impedance::run(board, options),
         ["noise", board, options @ ..] => noise::run(board, options),
+        ["returns", board, nets @ ..] => returns::run(board, nets),
         ["vna", board, options @ ..] => vna::run(board, options),
         ["update", schematic, board, options @ ..] => update::run(schematic, board, options),
         ["fill", board, options @ ..] => fill::run(board, options),

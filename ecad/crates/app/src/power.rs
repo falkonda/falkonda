@@ -25,7 +25,7 @@ use std::sync::mpsc::{Receiver, TryRecvError, channel};
 use std::sync::{Arc, Weak};
 
 /// What the map is drawn on.
-const MAP: Surface = Surface::Ink(Ink::Picture, None);
+pub(crate) const MAP: Surface = Surface::Ink(Ink::Picture, None);
 /// Between lines of a note, and around it.
 pub(crate) const STEP: f32 = 19.0;
 pub(crate) const GAP: f32 = 7.0;
@@ -371,6 +371,7 @@ impl App {
             (self.signals.open, Command::Signals),
             (self.shocks.open, Command::Shocks),
             (self.aide.open, Command::Aide),
+            (self.returns.open, Command::Returns),
         ];
         all.into_iter().filter(|a| a.0).map(|a| a.1).collect()
     }
@@ -405,6 +406,9 @@ impl App {
         self.shocks.open &= keep == Command::Shocks;
         if self.signals.open && keep != Command::Signals {
             self.signals_or_not();
+        }
+        if self.returns.open && keep != Command::Returns {
+            self.returns_or_not();
         }
     }
 

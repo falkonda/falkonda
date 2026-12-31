@@ -1,6 +1,6 @@
 # Sparks from hands, and coils that are switched off
 
-`crates/bench/src/shock/`, command `ecad shocks`, window `crates/app/src/shocks.rs` ("Sparks and kicks", Shift F12, in the
+`crates/bench/src/shock/`, command `ecad shocks`, window `crates/app/src/shocks.rs` ("Sparks and kicks", Alt F11, in the
 list of *Simulate*). What is said comes from `words.rs`, for both.
 
 ## How it works

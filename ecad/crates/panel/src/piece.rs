@@ -5,6 +5,8 @@ use ecad_geom::{MM, Nm, Pt, Rect, pt};
 use ecad_poly::{Fit, PolySet, Segment, edges};
 use ecad_shape::closed::board_area;
 use ecad_shape::polygon::{Curves, outline};
+use std::cell::RefCell;
+use std::collections::HashMap;
 
 /// How far curves of the edge may be off.
 const EXACT: Nm = 2_000;
@@ -14,7 +16,7 @@ const CURVES: Curves = Curves { max_error: 10_000, fit: Fit::Outside };
 const NEAR: Nm = 2 * MM;
 
 /// The sides of a board.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub(crate) enum Side {
     Left,
     Right,
@@ -31,6 +33,7 @@ impl Side {
     }
 }
 
+#[derive(Clone)]
 pub(crate) struct Piece {
     pub area: PolySet,
     pub bounds: Rect,
@@ -40,6 +43,8 @@ pub(crate) struct Piece {
     /// Copper and holes near the edge.
     copper: Vec<(Rect, PolySet)>,
     parts: Vec<Rect>,
+    /// Places along the sides that were looked at: how far in the edge is, and how near copper is there.
+    seen: RefCell<HashMap<(Side, Nm), Option<(Nm, Nm)>>>,
 }
 
 impl Piece {
@@ -98,7 +103,28 @@ impl Piece {
         }
         let all = parts.iter().fold(bounds, |a, b| a.union(*b));
         let over = [bounds.min.x - all.min.x, all.max.x - bounds.max.x, bounds.min.y - all.min.y, all.max.y - bounds.max.y];
-        Ok(Piece { area, bounds, over, thickness: board.thickness, copper, parts })
+        Ok(Piece { area, bounds, over, thickness: board.thickness, copper, parts, seen: RefCell::default() })
+    }
+
+    /// The same after a quarter turn to the left around zero.
+    pub fn turned(&self) -> Piece {
+        let turn = |p: Pt| pt(p.y, -p.x);
+        let whole = |r: Rect| Rect::of([turn(r.min), turn(r.max)]);
+        let set = |s: &PolySet| {
+            let mut s = s.clone();
+            s.map(turn);
+            s
+        };
+        let [left, right, top, bottom] = self.over;
+        Piece {
+            area: set(&self.area),
+            bounds: whole(self.bounds),
+            over: [top, bottom, right, left],
+            thickness: self.thickness,
+            copper: self.copper.iter().map(|(r, s)| (whole(*r), set(s))).collect(),
+            parts: self.parts.iter().map(|r| whole(*r)).collect(),
+            seen: RefCell::default(),
+        }
     }
 
     pub fn size(&self) -> Pt {
@@ -135,8 +161,16 @@ impl Piece {
     fn copper_near(&self, a: Pt, b: Pt, most: Nm) -> Nm {
         let room = Rect::of([a, b]).grown(most);
         let line = Segment { a, b };
-        let far = self.copper.iter().filter(|c| c.0.touches(&room)).map(|c| c.1.distance_sq(&line)).min();
-        far.map_or(most, |d| ((d as f64).sqrt() as Nm).min(most))
+        let mut least = i64::from(most) * i64::from(most);
+        for (_, set) in self.copper.iter().filter(|c| c.0.touches(&room)) {
+            // Filled areas have thousands of edges, nearly all of them far away.
+            let near = set.rings().flat_map(|r| edges(r)).filter(|e| Rect::of([e.a, e.b]).touches(&room));
+            least = near.map(|e| e.distance_sq(&line)).fold(least, i64::min);
+            if least == 0 || set.contains(a) {
+                return 0;
+            }
+        }
+        (least as f64).sqrt() as Nm
     }
 
     /// How far in the edge begins at a place along a side, counted from the box around the board.
@@ -164,9 +198,24 @@ impl Piece {
         least
     }
 
+    /// How far in the edge is at a place where it is straight, and how near copper comes to it.
+    fn look(&self, side: Side, along: Nm, width: Nm, deepest: Nm) -> Option<(Nm, Nm)> {
+        if let Some(known) = self.seen.borrow().get(&(side, along)) {
+            return *known;
+        }
+        let found = self.look_again(side, along, width, deepest);
+        self.seen.borrow_mut().insert((side, along), found);
+        found
+    }
+
     /// Whether a bridge can hold the board there: the edge is straight, and no copper or part is near. Gives how
     /// far in the edge is. `into` is how deep the holes reach into the board.
     pub fn holds(&self, side: Side, along: Nm, width: Nm, into: Nm, deepest: Nm) -> Option<Nm> {
+        let (deep, near) = self.look(side, along, width, deepest)?;
+        (near >= into + FROM_HOLE).then_some(deep)
+    }
+
+    fn look_again(&self, side: Side, along: Nm, width: Nm, deepest: Nm) -> Option<(Nm, Nm)> {
         let samples = [-4, -2, 0, 2, 4].map(|n| self.depth(side, along + width / 8 * n));
         let [Some(a), Some(b), Some(c), Some(d), Some(e)] = samples else { return None };
         let (least, most) = ([a, b, c, d, e].into_iter().min()?, [a, b, c, d, e].into_iter().max()?);
@@ -183,12 +232,12 @@ impl Piece {
             }
         };
         let (from, to) = (along - width / 2, along + width / 2);
-        if self.copper_near(place(from, c), place(to, c), NEAR) < into + FROM_HOLE {
-            return None;
-        }
         // Boards bend where they break, and parts there crack.
         let strip = Rect::of([place(from, -20 * MM), place(to, c + MM)]);
-        (!self.parts.iter().any(|p| p.touches(&strip))).then_some(c)
+        if self.parts.iter().any(|p| p.touches(&strip)) {
+            return None;
+        }
+        Some((c, self.copper_near(place(from, c), place(to, c), NEAR)))
     }
 }
 
