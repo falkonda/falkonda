@@ -719,6 +719,9 @@ impl Query<'_> {
                 let axis = [0, 2, 1, 2][d & 3];
                 let long = if axis == 2 { std::f32::consts::SQRT_2 } else { 1.0 };
                 let outside = self.corridor.map_or(1.0, |c| c.factor(layer, nx as usize + x0, ny as usize + y0));
+                if outside == f32::INFINITY {
+                    continue;
+                }
                 let cost = node.cost + long * costs[axis] * f * (1.0 + history) * outside + turn;
                 if old.mark >> ROUND != round || cost < old.cost {
                     s.nodes.set(n, Node { cost, mark: round << ROUND | d as u32 });
@@ -833,6 +836,9 @@ impl Query<'_> {
         }
         let history = maps.history[maps.history_at(grid.layers, x, y)];
         let outside = self.corridor.map_or(1.0, |c| c.factor(grid.layers, x, y));
+        if outside == f32::INFINITY {
+            return;
+        }
         let is_in_pad = maps.is_in_pad(at);
         // Those that go on from this layer, the best first: how good they are, what is spent with them, and what they join.
         let mut kinds = [(f32::INFINITY, f32::INFINITY, 0, 0); MAX_KINDS];

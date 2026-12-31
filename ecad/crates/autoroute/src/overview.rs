@@ -58,17 +58,29 @@ impl Cells {
 /// The cells that a net should stay in, for all layers, and those for its vias after them.
 pub struct Corridor<'a> {
     cells: &'a Cells,
-    bits: Vec<u64>,
+    /// The cells themselves, and those with the ones right beside them.
+    bits: [Vec<u64>; 2],
+    layers: usize,
+    /// Of supplies, only the places for vias are known.
+    pub is_strict: bool,
 }
 
 impl Corridor<'_> {
-    /// How much worse it is elsewhere.
-    pub const OUTSIDE: f32 = 2.0;
+    /// How much worse it is right beside them, for tracks and for vias, and for vias of supplies elsewhere.
+    const BESIDE: [f32; 2] = [1.5, 3.0];
+    const OUTSIDE: f32 = 3.0;
 
     #[inline]
     pub fn factor(&self, layer: usize, x: usize, y: usize) -> f32 {
-        let i = layer * self.cells.count() + self.cells.at(x, y);
-        if self.bits[i / 64] >> (i % 64) & 1 == 1 { 1.0 } else { Corridor::OUTSIDE }
+        // Vias stand in the corners of cells.
+        let is_via = layer == self.layers;
+        if !self.is_strict && !is_via {
+            return 1.0;
+        }
+        let half = if is_via { self.cells.each / 2 } else { 0 };
+        let i = layer * self.cells.count() + self.cells.at(x.saturating_sub(half), y.saturating_sub(half));
+        let is_in = |bits: &Vec<u64>| bits[i / 64] >> (i % 64) & 1 == 1;
+        if is_in(&self.bits[0]) { 1.0 } else if !self.is_strict { Corridor::OUTSIDE } else if is_in(&self.bits[1]) { Corridor::BESIDE[usize::from(is_via)] } else { f32::INFINITY }
     }
 }
 
@@ -76,15 +88,18 @@ pub struct Overview {
     cells: Cells,
     layers: usize,
     /// For each net that has some, the cells of [`Corridor`].
-    ways: HashMap<u32, Vec<u32>>,
+    ways: HashMap<u32, [Vec<u32>; 2]>,
 }
 
 impl Overview {
     pub fn corridor(&self, net: u32) -> Option<Corridor<'_>> {
         let way = self.ways.get(&net)?;
-        let mut bits = vec![0; (self.cells.count() * (self.layers + 1)).div_ceil(64)];
-        way.iter().for_each(|&i| bits[i as usize / 64] |= 1 << (i % 64));
-        Some(Corridor { cells: &self.cells, bits })
+        let bits = way.each_ref().map(|way| {
+            let mut bits = vec![0; (self.cells.count() * (self.layers + 1)).div_ceil(64)];
+            way.iter().for_each(|&i| bits[i as usize / 64] |= 1 << (i % 64));
+            bits
+        });
+        Some(Corridor { cells: &self.cells, bits, layers: self.layers, is_strict: !way[1].is_empty() })
     }
 }
 
@@ -132,10 +147,56 @@ struct Planner<'a> {
     /// What it costs if there is not enough.
     conflict: f32,
     task: &'a Task,
-    /// For the searches: what each node costs, from where, and in which search.
+    /// How many ways go through each cell of each layer from one side to another, see [`chord`], and which of these there are at all.
+    chords: Vec<[u8; 28]>,
+    kinds: Vec<u32>,
+    /// How much the ways in a cell crossed each other so far.
+    crossed: Vec<f32>,
+    /// For each kind, those that cross it.
+    crosses: [u32; 28],
+}
+
+/// Room for a search: what each node costs, from where, and in which search.
+struct Scratch {
     nodes: Vec<(f32, u32, u32)>,
     search: u32,
     heap: BinaryHeap<(std::cmp::Reverse<u32>, u32)>,
+}
+
+/// What was found for a net.
+#[derive(Clone, Default)]
+struct Found {
+    ways: Vec<Vec<u32>>,
+    /// The corners where its vias stand.
+    vias: Vec<usize>,
+    /// What it takes, and if that is by a via.
+    rooms: Vec<(usize, f32, bool)>,
+    /// How it goes through cells.
+    chords: Vec<(usize, u8)>,
+}
+
+/// To the sides of a cell, one after the other around it.
+const STEPS: [(i32, i32); 8] = [(1, 0), (1, 1), (0, 1), (-1, 1), (-1, 0), (-1, -1), (0, -1), (1, -1)];
+
+/// The number of the way through a cell from one side to another one.
+#[inline]
+fn chord(a: usize, b: usize) -> usize {
+    let (a, b) = (a.min(b), a.max(b));
+    b * (b - 1) / 2 + a
+}
+
+/// For each way through a cell those that have to cross it: they end on both sides of it.
+fn crossing() -> [u32; 28] {
+    let mut out = [0; 28];
+    for (a, b) in (1..8).flat_map(|b| (0..b).map(move |a| (a, b))) {
+        for (c, d) in (1..8).flat_map(|d| (0..d).map(move |c| (c, d))) {
+            let is_between = |v: usize| a < v && v < b;
+            if [c, d].iter().all(|v| ![a, b].contains(v)) && is_between(c) != is_between(d) {
+                out[chord(a, b)] |= 1 << chord(c, d);
+            }
+        }
+    }
+    out
 }
 
 const START: u32 = u32::MAX;
@@ -165,9 +226,10 @@ impl<'a> Planner<'a> {
             holes: vec![0.0; (4 * layers + 1) * n],
             history: vec![0.0; (4 * layers + 1) * n],
             conflict: 0.5,
-            nodes: vec![(0.0, 0, 0); n * layers],
-            search: 0,
-            heap: BinaryHeap::new(),
+            chords: vec![[0; 28]; n * layers],
+            kinds: vec![0; n * layers],
+            crossed: vec![0.0; n * layers],
+            crosses: crossing(),
             cells,
             layers,
             task,
@@ -380,12 +442,43 @@ impl<'a> Planner<'a> {
         of[room] += more;
     }
 
+    /// How many ways cross one that goes through a cell like this.
+    #[inline]
+    fn crossings(&self, node: usize, kind: usize) -> u32 {
+        let mut left = self.kinds[node] & self.crosses[kind];
+        let mut out = 0;
+        while left != 0 {
+            out += u32::from(self.chords[node][left.trailing_zeros() as usize]);
+            left &= left - 1;
+        }
+        out
+    }
+
+    /// The side of a cell where the next one of a way is, on the same layer.
+    fn side(&self, from: usize, to: usize) -> usize {
+        let columns = self.cells.columns as i32;
+        let off = (to as i32 % columns - from as i32 % columns, to as i32 / columns - from as i32 / columns);
+        STEPS.iter().position(|&s| s == off).unwrap_or(0)
+    }
+
+    /// Takes what a net has, or gives it back.
+    fn count_in(&mut self, found: &Found, is_back: bool) {
+        for &(room, more, is_hole) in &found.rooms {
+            self.take(room, if is_back { -more } else { more }, is_hole);
+        }
+        for &(node, kind) in &found.chords {
+            let count = &mut self.chords[node][kind as usize];
+            *count = if is_back { count.saturating_sub(1) } else { count.saturating_add(1) };
+            self.kinds[node] = self.kinds[node] & !(1 << kind) | u32::from(*count > 0) << kind;
+        }
+    }
+
     /// The cheapest way from one of some nodes to one of others, and which of these it is.
-    fn find(&mut self, needs: &Needs, starts: &[(u32, f32)], ends: &HashMap<u32, (usize, f32)>) -> Option<(Vec<u32>, usize)> {
-        const STEPS: [(i32, i32); 8] = [(1, 0), (0, 1), (-1, 0), (0, -1), (1, 1), (-1, 1), (-1, -1), (1, -1)];
+    fn find(&self, scratch: &mut Scratch, needs: &Needs, starts: &[(u32, f32)], ends: &HashMap<u32, (usize, f32)>) -> Option<(Vec<u32>, usize)> {
         let (n, columns, rows) = (self.cells.count(), self.cells.columns, self.cells.rows);
-        self.search += 1;
-        let search = self.search;
+        scratch.search += 1;
+        let search = scratch.search;
+        let nodes = &mut scratch.nodes;
         let place = |i: usize| (i % n % columns, i % n / columns);
         let (mut from, mut to) = ((usize::MAX, usize::MAX), (0, 0));
         for (x, y) in ends.keys().map(|&i| place(i as usize)) {
@@ -398,12 +491,12 @@ impl<'a> Planner<'a> {
             let dy = from.1.saturating_sub(y).max(y.saturating_sub(to.1)) as f32;
             size * (dx.max(dy) + (std::f32::consts::SQRT_2 - 1.0) * dx.min(dy))
         };
-        let mut heap = std::mem::take(&mut self.heap);
+        let heap = &mut scratch.heap;
         heap.clear();
         // Whole numbers have an order.
         let key = |cost: f32| std::cmp::Reverse((cost * 1024.0) as u32);
         for &(i, cost) in starts {
-            let node = &mut self.nodes[i as usize];
+            let node = &mut nodes[i as usize];
             if node.2 != search || cost < node.0 {
                 *node = (cost, START, search);
                 heap.push((key(cost + left(i as usize)), i));
@@ -412,7 +505,7 @@ impl<'a> Planner<'a> {
         let mut best: (f32, u32) = (f32::INFINITY, START);
         let mut vias_seen: HashMap<usize, f32> = HashMap::new();
         while let Some((total, i)) = heap.pop() {
-            let cost = self.nodes[i as usize].0;
+            let (cost, before, _) = nodes[i as usize];
             if total < key(cost + left(i as usize)) {
                 continue;
             }
@@ -425,8 +518,9 @@ impl<'a> Planner<'a> {
             let (layer, cell) = (i as usize / n, i as usize % n);
             let (x, y) = place(i as usize);
             let prices = needs.costs.layers[layer];
+            let came = (before != START && before as usize / n == layer).then(|| self.side(cell, before as usize % n));
             if needs.barred >> layer & 1 == 0 {
-                for (dx, dy) in STEPS {
+                for (side, (dx, dy)) in STEPS.into_iter().enumerate().filter(|s| Some(s.0) != came) {
                     let (tx, ty) = (x as i32 + dx, y as i32 + dy);
                     if tx < 0 || ty < 0 || tx as usize >= columns || ty as usize >= rows {
                         continue;
@@ -440,7 +534,11 @@ impl<'a> Planner<'a> {
                     let to = layer * n + there;
                     let long = if is_slanted { std::f32::consts::SQRT_2 * prices[2] } else { prices[usize::from(dx == 0)] };
                     let mut now = cost + size * long;
-                    let old = self.nodes[to];
+                    if let Some(came) = came {
+                        let count = self.crossings(i as usize, chord(came, side));
+                        now += size * (self.conflict * count as f32 + if count > 0 { self.crossed[i as usize] } else { 0.0 });
+                    }
+                    let old = nodes[to];
                     if old.2 == search && old.0 <= now {
                         continue;
                     }
@@ -448,7 +546,7 @@ impl<'a> Planner<'a> {
                         self.step(needs, layer, cell, (dx, dy), |room, more| now += self.price(room, more, 0.0));
                     }
                     if old.2 != search || now < old.0 {
-                        self.nodes[to] = (now, i, search);
+                        nodes[to] = (now, i, search);
                         heap.push((key(now + left(to)), to as u32));
                     }
                 }
@@ -460,29 +558,28 @@ impl<'a> Planner<'a> {
                 let now = cost + more + needs.costs.via * steps_to_mm;
                 for &l in self.used.iter().filter(|&&l| l != layer && needs.barred >> l & 1 == 0) {
                     let to = l * n + cell;
-                    let old = self.nodes[to];
+                    let old = nodes[to];
                     if old.2 != search || now < old.0 {
-                        self.nodes[to] = (now, i, search);
+                        nodes[to] = (now, i, search);
                         heap.push((key(now + left(to)), to as u32));
                     }
                 }
             }
         }
-        self.heap = heap;
         if best.1 == START {
             return None;
         }
         let mut way = vec![best.1];
-        while let (_, before, _) = self.nodes[way[way.len() - 1] as usize] && before != START {
+        while let (_, before, _) = nodes[way[way.len() - 1] as usize] && before != START {
             way.push(before);
         }
         Some((way, ends[&best.1].0))
     }
 
     /// The ways of a net between all places where it has to get, and the rooms that they take.
-    fn route(&mut self, needs: &Needs) -> (Vec<Vec<u32>>, Vec<(usize, f32, bool)>) {
+    fn route(&self, scratch: &mut Scratch, needs: &Needs) -> Found {
         let n = self.cells.count();
-        let (mut ways, mut rooms) = (Vec::new(), Vec::new());
+        let mut out = Found::default();
         let mut left: Vec<usize> = (1..needs.ends.len()).collect();
         let mut reached = needs.ends[0].clone();
         while !left.is_empty() {
@@ -495,36 +592,36 @@ impl<'a> Planner<'a> {
                     }
                 }
             }
-            let Some((way, end)) = self.find(needs, &reached, &ends) else { break };
-            let mut took = Vec::new();
+            let Some((way, end)) = self.find(scratch, needs, &reached, &ends) else { break };
             for w in way.windows(2) {
                 let (a, b) = (w[0] as usize, w[1] as usize);
                 if a / n != b / n {
                     let Some((_, corner)) = self.best_corner(needs, a % n) else { continue };
                     // How many there are counts like tracks.
-                    self.via(needs, corner, |room, more| took.push((room, more, room < self.vias(0))));
+                    self.via(needs, corner, |room, more| out.rooms.push((room, more, room < self.vias(0))));
+                    out.vias.push(corner);
                 } else {
-                    let columns = self.cells.columns as i64;
-                    let off = (b % n) as i64 - (a % n) as i64;
-                    let dy = ((b % n) as i64 / columns - (a % n) as i64 / columns) as i32;
-                    self.step(needs, a / n, a % n, ((off - dy as i64 * columns) as i32, dy), |room, more| took.push((room, more, false)));
+                    // Right at its own pads it has to go, room or not.
+                    let is_own = needs.own.contains(&w[0]) || needs.own.contains(&w[1]);
+                    self.step(needs, a / n, a % n, STEPS[self.side(a % n, b % n)], |room, more| out.rooms.push((room, more, is_own)));
                 }
             }
-            took.iter().for_each(|&(room, more, is_hole)| self.take(room, more, is_hole));
-            rooms.extend(took);
+            for w in way.windows(3).map(|w| [w[0], w[1], w[2]].map(|i| i as usize)).filter(|w| w.iter().all(|i| i / n == w[1] / n)) {
+                out.chords.push((w[1], chord(self.side(w[1] % n, w[0] % n), self.side(w[1] % n, w[2] % n)) as u8));
+            }
             reached.extend(way.iter().map(|&i| (i, 0.0)));
             // From the pin itself it goes on, too.
             reached.extend(&needs.ends[end]);
             left.retain(|&e| e != end);
-            ways.push(way);
+            out.ways.push(way);
         }
-        (ways, rooms)
+        out
     }
 }
 
 /// Makes the plan for some nets. `costs` says what steps and vias cost each of them.
 pub fn plan(task: &Task, maps: &Maps, nets: &[u32], costs: impl Fn(u32) -> Costs, say: impl Fn(String)) -> Overview {
-    const ROUNDS: usize = 12;
+    const ROUNDS: usize = 14;
     let mut planner = Planner::new(task, maps);
     let n = planner.cells.count();
     let grid = &maps.grid;
@@ -539,7 +636,10 @@ pub fn plan(task: &Task, maps: &Maps, nets: &[u32], costs: impl Fn(u32) -> Costs
     let needs_of = |net: u32| {
         let own = &task.nets[net as usize];
         let (class, c) = (&task.classes[own.class], own.class);
-        let open = (0..task.layers.len()).map(|l| mm(own.width[l] + task.usual_gap(c, c, 1 << l).track)).collect();
+        // Side by side, tracks stand on points of the grid.
+        let on_grid = |need: f64| if std::env::var_os("NOROUND").is_some() { need } else { (need / grid.step - 0.02).ceil() * grid.step };
+        let open = (0..task.layers.len()).map(|l| mm(on_grid(own.width[l] + task.usual_gap(c, c, 1 << l).track))).collect();
+        if std::env::var_os("HUMAN").is_some() && net % 40 == 0 { eprintln!("need {} {}: {:?}", net, class.name, [2usize, 13].map(|l| (own.width[l] / MM, task.usual_gap(c, c, 1 << l).track / MM, on_grid(own.width[l] + task.usual_gap(c, c, 1 << l).track) / MM, own.neck[l] / MM))); }
         let below = chips.iter().map(|&at| (0..task.layers.len()).map(|l| mm(own.neck[l] + task.gap_at([c; 2], 1 << l, at).track)).collect());
         let small = class.small_via.unwrap_or(class.via);
         let via = std::iter::once(mm(class.via.width + task.usual_gap(c, c, every).via)).chain(chips.iter().map(|&at| mm(small.width + task.gap_at([c; 2], every, at).via))).collect();
@@ -567,15 +667,19 @@ pub fn plan(task: &Task, maps: &Maps, nets: &[u32], costs: impl Fn(u32) -> Costs
     // Supplies go down to their planes right beside each pad.
     let supplies: Vec<u32> = nets.iter().copied().filter(|&n| !task.nets[n as usize].planes.is_empty()).collect();
     let mut wanted: Vec<Needs> = nets.iter().copied().filter(|&n| task.nets[n as usize].planes.is_empty()).map(needs_of).filter(|n| n.ends.len() > 1).collect();
-    let mut fixed = Vec::new();
-    for needs in supplies.iter().map(|&n| needs_of(n)) {
+    // Of each such pad: its net, its cell, the corner where its via stands, and what that takes.
+    let mut drops: Vec<(usize, usize, usize, Found)> = Vec::new();
+    let supplies: Vec<Needs> = supplies.into_iter().map(needs_of).collect();
+    for (k, needs) in supplies.iter().enumerate() {
         let own = &task.nets[needs.net as usize];
-        let layers = own.planes.iter().fold(0, |all, &p| all | task.planes[p as usize].layers);
+        // Copper that is filled in between the pads on their own layer is mostly in pieces there.
+        let layers = own.planes.iter().fold(0, |all, &p| all | task.planes[p as usize].layers) & !(1 | 1 << (task.layers.len() - 1));
+        if layers == 0 {
+            continue;
+        }
         for pin in own.pins.iter().map(|&p| &task.pins[p as usize]).filter(|p| p.is_pad && p.layers() & layers == 0) {
             {
-                let cell = cell_of(pin.center) as usize;
-                let corner = planner.corners(cell).find(|&c| planner.all[planner.vias(c)] > 0.0).unwrap_or(cell);
-                planner.via(&needs, corner, |room, more| fixed.push((room, more, room < planner.vias(0))));
+                drops.push((k, cell_of(pin.center) as usize, usize::MAX, Found::default()));
             }
         }
     }
@@ -586,7 +690,22 @@ pub fn plan(task: &Task, maps: &Maps, nets: &[u32], costs: impl Fn(u32) -> Costs
         span(all.iter().map(|a| a.0).collect()) + span(all.iter().map(|a| a.1).collect())
     };
     wanted.sort_by_cached_key(|n| (far(n), n.net));
-    fixed.iter().for_each(|&(room, more, is_hole)| planner.take(room, more, is_hole));
+    let drop = |planner: &mut Planner<'_>, drops: &mut Vec<(usize, usize, usize, Found)>, is_first: bool| {
+        for (k, cell, at, found) in drops {
+            let needs = &supplies[*k];
+            if !is_first && *at != usize::MAX && !found.rooms.iter().any(|r| planner.lacks(r.0) > 0.05) {
+                continue;
+            }
+            planner.count_in(found, true);
+            *found = Found::default();
+            if let Some((_, corner)) = planner.best_corner(needs, *cell) {
+                *at = corner;
+                planner.via(needs, corner, |room, more| found.rooms.push((room, more, room < planner.vias(0))));
+            }
+            planner.count_in(found, false);
+        }
+    };
+    drop(&mut planner, &mut drops, true);
     if let Ok(file) = std::env::var("HUMAN") {
         told(&planner, "supplies");
         let before = (planner.taken.clone(), planner.holes.clone());
@@ -636,23 +755,43 @@ pub fn plan(task: &Task, maps: &Maps, nets: &[u32], costs: impl Fn(u32) -> Costs
         (planner.taken, planner.holes) = before;
     }
     // What supplies take anyway is nobody's fault.
-    let mut found: Vec<(Vec<Vec<u32>>, Vec<(usize, f32, bool)>)> = Vec::new();
-    for needs in &wanted {
-        let way = planner.route(needs);
-        found.push(way);
-    }
-    let mut best: (f32, Vec<Vec<Vec<u32>>>) = (f32::INFINITY, Vec::new());
+    /// So many are searched at the same time, without knowing of each other, however many cores there are.
+    const AT_ONCE: usize = 16;
+    let mut scratch: Vec<Scratch> = (0..AT_ONCE).map(|_| Scratch { nodes: vec![(0.0, 0, 0); n * planner.layers], search: 0, heap: BinaryHeap::new() }).collect();
+    let mut search = |planner: &mut Planner<'_>, found: &mut Vec<Found>, which: &[usize]| {
+        // Those next to each other in the list often go the same way, so they take turns.
+        let turns = which.len().div_ceil(AT_ONCE);
+        for turn in 0..turns {
+            let some: Vec<usize> = which.iter().copied().skip(turn).step_by(turns).collect();
+            some.iter().for_each(|&i| planner.count_in(&found[i], true));
+            let new: Vec<Found> = some.par_iter().zip(&mut scratch).map(|(&i, scratch)| planner.route(scratch, &wanted[i])).collect();
+            for (&i, new) in some.iter().zip(new) {
+                planner.count_in(&new, false);
+                found[i] = new;
+            }
+        }
+    };
+    let mut found: Vec<Found> = vec![Found::default(); wanted.len()];
+    search(&mut planner, &mut found, &(0..wanted.len()).collect::<Vec<_>>());
+    let mut best: (f32, Vec<Found>) = (f32::INFINITY, Vec::new());
+    let mut corners: Vec<(usize, usize)> = Vec::new();
     for round in 1..=ROUNDS {
         let missing: Vec<f32> = (0..planner.all.len()).into_par_iter().map(|i| planner.lacks(i)).collect();
         let sum: f32 = missing.iter().sum();
         if round == 1 && std::env::var_os("HUMAN").is_some() { told(&planner, "ours"); std::process::exit(0) }
-        let again: Vec<usize> = (0..wanted.len()).filter(|&i| found[i].1.iter().any(|&(room, ..)| missing[room] > 0.02)).collect();
-        let vias: usize = found.iter().flat_map(|f| &f.0).map(|w| w.windows(2).filter(|s| s[0] as usize / n != s[1] as usize / n).count()).sum();
-        let open: usize = wanted.iter().zip(&found).map(|(w, f)| w.ends.len() - 1 - f.0.len()).sum();
-        say(format!("overview, round {round}: {} of {} nets where there is no room, {sum:.0} mm of it missing, {vias} vias, {open} open", again.len(), wanted.len()));
+        let crossing = |f: &Found| f.chords.iter().map(|&(node, kind)| planner.crossings(node, kind as usize)).sum::<u32>();
+        let again: Vec<usize> = (0..wanted.len()).filter(|&i| found[i].rooms.iter().any(|&(room, ..)| missing[room] > 0.05) || crossing(&found[i]) > 0).collect();
+        let crossings = found.iter().map(crossing).sum::<u32>() / 2;
+        let vias: usize = found.iter().map(|f| f.vias.len()).sum();
+        let open: usize = wanted.iter().zip(&found).map(|(w, f)| w.ends.len() - 1 - f.ways.len()).sum();
+        let long: f32 = found.iter().flat_map(|f| &f.ways).map(|w| w.windows(2).filter(|s| s[0] as usize / n == s[1] as usize / n).count() as f32 * planner.size).sum();
+        let sum = sum + 0.25 * crossings as f32;
+        let without = drops.iter().filter(|d| d.2 == usize::MAX || planner.lacks(planner.vias(d.2)) > 0.0).count();
+        say(format!("overview, round {round}: {} of {} nets where there is no room, {sum:.0} mm of it missing, {crossings} crossings, {vias} vias, {long:.0} mm, {open} open, {without} of {} supply pads have no via of their own", again.len(), wanted.len(), drops.len()));
         if std::env::var("TOLD").is_ok_and(|t| t.parse() == Ok(round)) { told(&planner, "ours"); std::process::exit(0) }
         if sum < best.0 {
-            best = (sum, found.iter().map(|f| f.0.clone()).collect());
+            best = (sum, found.clone());
+            corners = drops.iter().map(|d| (d.0, d.2)).filter(|d| d.1 != usize::MAX).collect();
         }
         if again.is_empty() || round == ROUNDS {
             break;
@@ -660,15 +799,19 @@ pub fn plan(task: &Task, maps: &Maps, nets: &[u32], costs: impl Fn(u32) -> Costs
         for (i, m) in missing.iter().enumerate().filter(|m| *m.1 > 0.0) {
             planner.history[i] += 0.5 * m.min(1.0);
         }
-        planner.conflict = (planner.conflict * 1.3).min(50.0);
-        for i in again {
-            for &(room, more, is_hole) in &found[i].1 {
-                planner.take(room, -more, is_hole);
+        for (node, kind) in found.iter().flat_map(|f| &f.chords) {
+            if planner.crossings(*node, *kind as usize) > 0 {
+                planner.crossed[*node] += 0.1;
             }
-            found[i] = planner.route(&wanted[i]);
         }
+        planner.conflict = (planner.conflict * 1.3).min(50.0);
+        search(&mut planner, &mut found, &again);
+        drop(&mut planner, &mut drops, false);
     }
-    let ways = wanted.iter().zip(best.1).map(|(w, ways)| (w.net, widened(&planner.cells, planner.layers, w, &ways))).collect();
+    let mut ways: HashMap<u32, [Vec<u32>; 2]> = wanted.iter().zip(&best.1).map(|(w, found)| (w.net, widened(&planner.cells, planner.layers, w, found))).collect();
+    for (k, corner) in corners {
+        ways.entry(supplies[k].net).or_default()[0].push((planner.layers * n + corner) as u32);
+    }
     Overview { layers: planner.layers, cells: planner.cells, ways }
 }
 
@@ -686,6 +829,9 @@ fn told(p: &Planner<'_>, what: &str) {
         e.1 += m; e.2 += p.all[i]; e.3 += p.taken[i];
         if m > 0.0 { worst.push((m, i)); }
     }
+    let mut kinds: std::collections::BTreeMap<(usize, bool, u32), (usize, f32)> = Default::default();
+    for &(m, i) in &worst { let e = kinds.entry((i / n / 4, p.all[i] == 0.0, (m * 5.0).min(5.0) as u32)).or_default(); e.0 += 1; e.1 += m; }
+    for (k, v) in kinds { eprintln!("{what}: missing on layer {} {} {:.1}+: {} places {:.1} mm", k.0, if k.1 { "shut" } else { "open" }, k.2 as f32 / 5.0, v.0, v.1); }
     for (k, v) in sums { eprintln!("{what}: {} {}: {} places, {:.0} missing, {:.0} there, {:.0} taken", k.0, if k.1 { "below chips" } else { "in the open" }, v.0, v.1, v.2, v.3); }
     worst.sort_by(|a, b| b.0.total_cmp(&a.0));
     for (m, i) in worst.iter().step_by(worst.len() / 25 + 1) { let (k, c) = (i / n, i % n); eprintln!("   {m:.2} missing: layer {} kind {} at cell {} {}, there {:.2} taken {:.2} holes {:.2}", k / 4, k % 4, c % p.cells.columns, c / p.cells.columns, p.all[*i], p.taken[*i], p.holes[*i]); }
@@ -695,29 +841,21 @@ fn n_of(p: &Planner<'_>) -> usize {
     p.cells.count()
 }
 
-/// The cells of some ways and those right around them. Around its pins, a net may go where it wants.
-fn widened(cells: &Cells, layers: usize, needs: &Needs, ways: &[Vec<u32>]) -> Vec<u32> {
+/// The cells of a plan for a net on all layers and the corners for its vias, and all of these with those around them.
+fn widened(cells: &Cells, layers: usize, needs: &Needs, found: &Found) -> [Vec<u32>; 2] {
     let (n, columns, rows) = (cells.count(), cells.columns, cells.rows);
-    let mut out = HashSet::new();
-    let mut add = |layer: usize, cell: usize| {
+    let ways = found.ways.iter().flatten().copied();
+    let ends = needs.ends.iter().flatten().map(|e| e.0);
+    let own: HashSet<u32> = ways.chain(ends).chain(found.vias.iter().map(|&c| (layers * n + c) as u32)).collect();
+    let around = own.iter().flat_map(|&i| {
+        let (layer, cell) = (i as usize / n, i as usize % n);
         let (x, y) = (cell % columns, cell / columns);
-        for (x, y) in (y.saturating_sub(1)..(y + 2).min(rows)).flat_map(|y| (x.saturating_sub(1)..(x + 2).min(columns)).map(move |x| (x, y))) {
-            out.insert((layer * n + y * columns + x) as u32);
-        }
-    };
-    for way in ways {
-        for (k, &i) in way.iter().enumerate() {
-            let (layer, cell) = (i as usize / n, i as usize % n);
-            add(layer, cell);
-            if way.get(k + 1).is_some_and(|&b| b as usize / n != layer) {
-                add(layers, cell);
-            }
-        }
-    }
-    for &(i, _) in needs.ends.iter().flatten() {
-        add(i as usize / n, i as usize % n);
-    }
-    let mut out: Vec<u32> = out.into_iter().collect();
-    out.sort_unstable();
-    out
+        (y.saturating_sub(1)..(y + 2).min(rows)).flat_map(move |y| (x.saturating_sub(1)..(x + 2).min(columns)).map(move |x| (layer * n + y * columns + x) as u32))
+    });
+    let around: HashSet<u32> = around.collect();
+    [own, around].map(|set| {
+        let mut out: Vec<u32> = set.into_iter().collect();
+        out.sort_unstable();
+        out
+    })
 }

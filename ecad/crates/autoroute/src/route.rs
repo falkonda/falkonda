@@ -1602,6 +1602,27 @@ impl<'a> Router<'a> {
     fn say_where_all_fight(&self, nets: &[u32]) {
         let sheet = self.maps.grid.sheet;
         // By layer (the last one for vias), class, and square.
+        let mut dump = std::env::var("WAYS").ok().map(|p| std::io::BufWriter::new(std::fs::File::create(p).unwrap()));
+        if let Some(out) = &mut dump {
+            use std::io::Write;
+            for (net, r) in self.routes.iter().enumerate() {
+                let (wide, neck) = self.maps.of_net[net];
+                let n = &self.task.nets[net];
+                for w in &r.wires {
+                    for (s, &thin) in w.nodes.windows(2).zip(&w.thin) {
+                        let [a, b] = [s[0], s[1]].map(|n| self.layer(n));
+                        let [p, q] = [s[0], s[1]].map(|n| self.maps.grid.point(n as usize % sheet));
+                        let (bad, size) = if a != b {
+                            let class = &self.task.classes[n.class];
+                            (self.maps.of_via(self.maps.via_of[n.class][thin as usize] as usize).uses(s[0] as usize % sheet) > 1, if thin == 0 { class.via.width } else { class.small_via.map_or(300_000.0, |v| v.width) })
+                        } else {
+                            (s.iter().any(|&n| self.maps.uses(if thin > 0 { neck } else { wide } as usize, n as usize) > 1), if thin > 0 { n.neck[a] } else { n.width[a] })
+                        };
+                        writeln!(out, "{net} {a} {b} {:.4} {:.4} {:.4} {:.4} {:.4} {} {thin}", p.x / MM, p.y / MM, q.x / MM, q.y / MM, size / MM, u8::from(bad)).unwrap();
+                    }
+                }
+            }
+        }
         let [mut layers, mut classes, mut squares] = [(); 3].map(|_| std::collections::BTreeMap::<String, f64>::new());
         for &net in nets {
             let (wide, neck) = self.maps.of_net[net as usize];
@@ -2031,7 +2052,12 @@ impl<'a> Router<'a> {
             let own_query = islands.map(|islands| Query { ends: &own_ends, planes: Some(Planes { islands, starts: &start_islands, ends: &own_islands }), ..query });
             // What lost its way so that a pad gets one has to wait until it has it.
             let query = if is_urgent && !query.is_pair { own_query.unwrap_or(Query { ends: &own_ends, ..query }) } else { query };
-            let (way, saw_all) = self.look(query, own_query, [from.1, to.1], scratch);
+            let (mut way, mut saw_all) = self.look(query, own_query, [from.1, to.1], scratch);
+            if way.is_none() && query.corridor.is_some_and(|c| c.is_strict) {
+                // The rough plan may have missed something.
+                (way, saw_all) = self.look(Query { corridor: None, ..query }, own_query.map(|q| Query { corridor: None, ..q }), [from.1, to.1], scratch);
+                self.say(|| format!("  round {}: net {net} leaves the plan: {}", self.round, way.is_some()));
+            }
             let give_up = |lost: &mut Vec<(usize, usize)>| {
                 // Every part has a pin or a piece of a plane, and they come first.
                 lost.push((part_of[from.0], part_of[to.0]));
