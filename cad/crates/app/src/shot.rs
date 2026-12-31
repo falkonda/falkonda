@@ -343,7 +343,7 @@ impl Script {
     }
 }
 fn card(d: &mut Option<Draw>, p: Power) -> Result<&mut Draw, String> {
-    if d.is_none() { *d = Some(Draw::new(Gpu::new(&Gpu::instance(), None, p)?, wgpu::TextureFormat::Rgba8Unorm)); }
+    if d.is_none() { *d = Some(Draw::new(Gpu::alone(p)?, wgpu::TextureFormat::Rgba8Unorm)); }
     d.as_mut().ok_or_else(|| "no graphics card".into())
 }
 pub fn size_of(s: &str) -> Option<Size> { let (w, h) = s.split_once('x')?; Some(Size { w: w.parse().ok()?, h: h.parse().ok()? }) }

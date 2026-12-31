@@ -29,7 +29,7 @@ An older version finds this one by itself.
 - **One part library for a team**, in a folder or a git repository. More than 8,500 footprints in the built-in library are our own now.
 - **Faster:** large sketches, springs, lofts and assemblies with many holes. After a change to a board the simulation works out only what is different.
 - **A full disk no longer costs work:** a command that saves a board used to empty the old file first. Now the old one stays until the new one is complete.
-- The window opens on older graphics cards with OpenGL 3.3.
+- **Old computers:** the window opens on graphics cards that only know OpenGL 3.3, and sooner than before.
 - "Report a problem" stands in the settings under About. It fills in the version and your system, and sends nothing by itself.
 - The opening of a case for a round power plug was 0.6 mm too high. Make such a case anew before you print it.
 
