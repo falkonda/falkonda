@@ -542,6 +542,15 @@ impl Maps {
     fn find_shifts(&mut self, task: &Task, old: Option<&Maps>) {
         let grid = &self.grid;
         let shadows = &Shadows::new(grid);
+        let missing = task.missing.as_ref().map(|all| {
+            let mut near = vec![false; grid.sheet];
+            for b in all {
+                let [x0, y0, x1, y1] = grid.around(b, 0.0);
+                (y0..y1).for_each(|y| near[y * grid.columns + x0..y * grid.columns + x1].fill(true));
+            }
+            near
+        });
+        let find_shifts = |walls: Vec<_>, limit: f64, old: Option<&Shifts>, wishes: &Wishes| find_shifts(shadows, walls, limit, old, wishes, missing.as_deref());
         if let Some((class, half)) = &self.usual {
             let all = (0..grid.layers).map(|layer| {
                 let (class, half) = (*class, half[layer]);
@@ -559,12 +568,12 @@ impl Maps {
                 let mut thinner: Vec<(usize, f64)> = often.chain(thinnest).filter(|t| t.1 < half).collect();
                 thinner.sort_by(|a, b| b.1.total_cmp(&a.1));
                 thinner.dedup_by_key(|t| t.1);
-                let Some(last) = thinner.pop() else { return find_shifts(shadows, walls((class, half)), TRACK_SHIFT, old, &wishes) };
-                let mut all = find_shifts(shadows, walls((class, half)), TRACK_SHIFT, old, &HashMap::new());
+                let Some(last) = thinner.pop() else { return find_shifts(walls((class, half)), TRACK_SHIFT, old, &wishes) };
+                let mut all = find_shifts(walls((class, half)), TRACK_SHIFT, old, &HashMap::new());
                 for t in thinner {
-                    all = find_shifts(shadows, walls(t), TRACK_SHIFT, Some(&all), &HashMap::new());
+                    all = find_shifts(walls(t), TRACK_SHIFT, Some(&all), &HashMap::new());
                 }
-                find_shifts(shadows, walls(last), TRACK_SHIFT, Some(&all), &wishes)
+                find_shifts(walls(last), TRACK_SHIFT, Some(&all), &wishes)
             });
             self.shift = all.collect();
         }
@@ -573,7 +582,7 @@ impl Maps {
             let walls = walls.map(|t| (t, task.via_reach(t, via.class, via.size), task.via_air(t, via.class, via.size)));
             let before = old.and_then(|o| o.vias.iter().find(|v| (v.class, v.size, v.layers) == (via.class, via.size, via.layers)));
             let wishes = middles_of_pads(task, grid, via);
-            via.shift = find_shifts(shadows, walls.collect(), VIA_SHIFT, before.map(|v| &v.shift), &wishes);
+            via.shift = find_shifts(walls.collect(), VIA_SHIFT, before.map(|v| &v.shift), &wishes);
         }
     }
 
@@ -1042,7 +1051,7 @@ fn middles_of_pads(task: &Task, grid: &Grid, via: &ViaMap) -> Wishes {
     out.into_iter().map(|(i, (_, net, q))| (i, (net, q, false))).collect()
 }
 
-fn find_shifts(shadows: &Shadows<'_>, walls: Vec<(&crate::task::Thing, f64, f64)>, limit: f64, old: Option<&Shifts>, wishes: &Wishes) -> Shifts {
+fn find_shifts(shadows: &Shadows<'_>, walls: Vec<(&crate::task::Thing, f64, f64)>, limit: f64, old: Option<&Shifts>, wishes: &Wishes, missing: Option<&[bool]>) -> Shifts {
     let grid = shadows.grid;
     let boxes: Vec<Rect> = walls.iter().map(|w| w.0.solid.bounds).collect();
     let widest = walls.iter().map(|w| w.1).fold(0.0, f64::max);
@@ -1052,6 +1061,9 @@ fn find_shifts(shadows: &Shadows<'_>, walls: Vec<(&crate::task::Thing, f64, f64)
         (y0..y1).for_each(|y| near[y * grid.columns + x0..y * grid.columns + x1].fill(true));
     }
     wishes.keys().for_each(|&i| near[i] = true);
+    if let Some(missing) = missing {
+        near.iter_mut().zip(missing).for_each(|(n, m)| *n &= m);
+    }
     let tree = Tree::new(&boxes);
     let limit = limit * grid.step;
     let behind: Vec<_> = walls.par_iter().map(|&(t, reach, air)| shadows.of(t, reach + limit, air + limit)).collect();
@@ -1062,15 +1074,25 @@ fn find_shifts(shadows: &Shadows<'_>, walls: Vec<(&crate::task::Thing, f64, f64)
         }
         let p = grid.point(i);
         let mut close: Vec<(&crate::task::Thing, f64, f64)> = Vec::new();
+        // Whose things are so close that no step leads away from them: with those of two nets, nothing helps.
+        let (mut deep, mut is_hopeless) = (None, false);
+        let is_plain = before.is_none() && !wishes.contains_key(&i);
         tree.visit(&Rect::of([p.round()]).grown((widest + limit) as Nm + 1), |w| {
             let (thing, reach, air) = walls[w];
             let d = thing.solid.distance(p, reach + limit);
             let is_hidden = || d >= air + limit && behind[w].as_ref().is_some_and(|s| s.hides(thing, [i % grid.columns, i / grid.columns], p, reach + limit));
             if d < reach + limit && !is_hidden() {
                 close.push((thing, reach, reach - d));
+                if reach - d > 2.0 * limit {
+                    is_hopeless |= thing.net == 0 || deep.is_some_and(|n| n != thing.net);
+                    deep = Some(thing.net);
+                }
             }
-            true
+            !(is_plain && is_hopeless)
         });
+        if is_plain && is_hopeless {
+            return [0; 2];
+        }
         let shift = |q: Vec2| {
             let by = (q - p).scaled(1.0 / SHIFT_UNIT);
             [by.x.round() as i16, by.y.round() as i16]
@@ -1099,7 +1121,7 @@ fn find_shifts(shadows: &Shadows<'_>, walls: Vec<(&crate::task::Thing, f64, f64)
         }
         close.sort_by(|a, b| b.2.total_cmp(&a.2));
         let mut tried = Vec::new();
-        for net in close.iter().filter(|c| c.2 > 0.0).map(|c| c.0.net) {
+        for net in close.iter().filter(|c| c.2 > 0.0).map(|c| c.0.net).filter(|&n| deep.is_none_or(|d| d == n)) {
             if net != 0 && !tried.contains(&net) {
                 if let Some(q) = squeeze(p, &close, net, limit) {
                     return shift(q);
@@ -1109,7 +1131,15 @@ fn find_shifts(shadows: &Shadows<'_>, walls: Vec<(&crate::task::Thing, f64, f64)
         }
         [0; 2]
     };
-    Shifts::new(&(0..grid.sheet).into_par_iter().with_min_len(BAND * 8).map(find).collect::<Vec<_>>())
+    let t0 = std::time::Instant::now();
+    let all = (0..grid.sheet).into_par_iter().with_min_len(BAND * 8).map(find).collect::<Vec<_>>();
+    if std::env::var("DBG").is_ok() {
+        let sides = |t: &crate::task::Thing| t.solid.parts.iter().map(|p| match p { Part::Filled(o) => o.sides().len(), _ => 1 }).sum::<usize>();
+        let mut big: Vec<_> = walls.iter().map(|w| (sides(w.0), (w.0.solid.bounds.max.x - w.0.solid.bounds.min.x) / 1_000_000, w.0.solid.parts.len(), w.0.net)).collect();
+        big.sort_unstable_by(|a, b| b.cmp(a));
+        eprintln!("DBG widest {:.2} mm limit {:.3} mm {:.2} s, {} of {} near, {} walls, old {}, biggest {:?}", widest / 1e6, limit / 1e6, t0.elapsed().as_secs_f64(), near.iter().filter(|n| **n).count(), grid.sheet, walls.len(), old.is_some(), &big[..big.len().min(6)]);
+    }
+    Shifts::new(&all)
 }
 
 /// Looks for a place near `p` that is far enough from everything but the things of one net.
@@ -1176,6 +1206,14 @@ fn draw_walls(shadows: &Shadows<'_>, shift: &Shifts, walls: &[Wall<'_>], maps: V
                 for x in x0..x1 {
                     let i = y * grid.columns + x;
                     let p = shifted(grid.point(i), shift.of(i));
+                    // Where nobody can be, one more in the way changes nothing. For mains that is most of the board.
+                    let open = maps.iter().zip(&wall.reach).filter(|(m, _)| m[i - first * grid.columns] & BLOCKED != BLOCKED);
+                    let reach = open.map(|m| *m.1).fold(f64::NEG_INFINITY, f64::max) + grid.step;
+                    let off = |v: f64, min: Nm, max: Nm| (min as f64 - v).max(v - max as f64).max(0.0);
+                    let (dx, dy) = (off(p.x, solid.bounds.min.x, solid.bounds.max.x), off(p.y, solid.bounds.min.y, solid.bounds.max.y));
+                    if reach <= 0.0 || dx * dx + dy * dy >= (reach + 2.0) * (reach + 2.0) {
+                        continue;
+                    }
                     let d = solid.distance(p, far + 2.0 * grid.step);
                     if d >= far + grid.step {
                         continue;

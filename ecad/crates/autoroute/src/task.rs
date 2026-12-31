@@ -442,6 +442,8 @@ pub struct Task {
     /// Where vias inside the board will go down from pads of fine chips. They stop nothing, but the points of the grid are placed so
     /// that tracks get between them.
     pub ahead: Vec<Thing>,
+    /// Where ways are missing, if most of the board is done: elsewhere the points of the grid stay in their rows. None if anywhere.
+    pub missing: Option<Vec<Rect>>,
     /// What is only there while ways are searched: the first bit of these.
     pub kept: Vec<Thing>,
     pub holes: Vec<Hole>,
@@ -1175,6 +1177,7 @@ impl Task {
             things,
             exits: Vec::new(),
             ahead: Vec::new(),
+            missing: None,
             kept: Vec::new(),
             holes,
             gaps: r.gaps,

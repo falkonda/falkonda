@@ -12,7 +12,7 @@ use crate::{Copper, NewTrack, NewVia, Open, Outcome, ends, route_task, stitch};
 use ecad_board::{Board, EditError, NetId, Zone};
 use ecad_compute::{Compute, Race, Watch};
 use ecad_connect::Network;
-use ecad_geom::{Nm, Pt, Vec2};
+use ecad_geom::{Nm, Pt, Rect, Vec2};
 use ecad_repeat::{Layout, Same, Twin, Twins, Way, Wiring, same_copper, standing_alike};
 use ecad_roles::Roles;
 use ecad_rules::Rules;
@@ -619,6 +619,7 @@ fn ban_dear(board: &Board, task: &Task, state: &State, old: &Copper, new: &Coppe
 }
 
 /// The board with the tracks that circuits have alike, those of the best ones in `out`, and these. All others are not there.
+/// None if these are less than half of all: then there is as much to do as without them.
 pub(crate) fn only_alike(board: &Board, task: &Task, out: &Outcome) -> Option<(Board, Copper)> {
     if task.plan.no_alike {
         return None;
@@ -635,7 +636,11 @@ pub(crate) fn only_alike(board: &Board, task: &Task, out: &Outcome) -> Option<(B
     clear(board, task, &fixed, &mut state);
     let (copper, _) = state.copper();
     let mut with = board.clone();
-    copper.add_to(&mut with).ok().filter(|()| !copper.tracks.is_empty())?;
+    let long = |c: &Copper| c.tracks.iter().map(|t| t.a.distance(t.b)).sum::<f64>();
+    if 2.0 * long(&copper) < long(&out.copper) {
+        return None;
+    }
+    copper.add_to(&mut with).ok()?;
     Some((with, copper))
 }
 
@@ -703,14 +708,32 @@ pub fn make(board: &Board, rules: &Rules, plan: &Arc<Plan>, watch: &Watch, steps
     }
 }
 
+/// Where `old` copper was and the `new` has none of the same net close by.
+fn missing(task: &Task, old: &Copper, new: &Copper) -> Vec<Rect> {
+    /// In nanometres.
+    const CLOSE: f64 = 0.3e6;
+    let pieces = |c: &Copper| -> Vec<Piece> { c.tracks.iter().filter_map(|t| piece_of_track(task, t)).chain(c.vias.iter().filter_map(|v| piece_of_via(task, v))).collect() };
+    let mut of_net: HashMap<u32, Vec<Piece>> = HashMap::new();
+    pieces(new).into_iter().for_each(|p| of_net.entry(p.net).or_default().push(p));
+    let is_there = |p: &Piece| {
+        let near = |at: Vec2| of_net.get(&p.net).into_iter().flatten().any(|q| q.layers & p.layers != 0 && far(&Piece { a: at, b: at, ..*p }, q) <= CLOSE);
+        near(p.a) && near(p.b) && near((p.a + p.b).scaled(0.5))
+    };
+    pieces(old).iter().filter(|p| !is_there(p)).map(|p| Rect::of([p.a.round(), p.b.round()])).collect()
+}
+
 /// Routes what is open, with this copper on the board.
 fn finished(board: &Board, rules: &Rules, bare: &Task, plan: &Arc<Plan>, watch: &Watch, state: &State, old: &Outcome) -> Option<Outcome> {
     /// In nanometres.
     const NEAR: f64 = 2e6;
+    const AROUND: Nm = 2_000_000;
     let (copper, ground_vias) = state.copper();
     let mut with = board.clone();
     copper.add_to(&mut with).ok()?;
-    let task = Task::planned(&with, rules, &Places::new(&with), plan.clone());
+    let mut task = Task::planned(&with, rules, &Places::new(&with), plan.clone());
+    // What is missing now went about here before. Points between all other tracks would take longer to place than all the rest.
+    let gone = missing(bare, &old.copper, &copper);
+    task.missing = Some(gone.into_iter().map(|b| b.grown(AROUND)).collect());
     let found = route_task(task, &with, rules, watch, false);
     let mut new = Outcome { copper, ground_vias, open: found.open, wanted: old.wanted, ..old.clone() };
     let first = new.copper.vias.len() - ground_vias;

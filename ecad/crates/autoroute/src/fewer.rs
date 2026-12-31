@@ -46,7 +46,7 @@ impl Trial<'_> {
         if !is_easy || !is_free || first.copper.vias.is_empty() {
             return first;
         }
-        // Where circuits have equal tracks there is less to do.
+        // Where most of a board is equal circuits, one of them is enough, and the vias of all others are gone at once.
         if let Some((with, copper)) = alike::only_alike(self.board, self.task, &first) {
             let task = Task::planned(&with, self.rules, &Places::new(&with), self.task.plan.clone());
             let own = Race::new(TIMES * steps).part(&watch.quiet_part());
