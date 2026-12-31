@@ -3,9 +3,10 @@ use crate::net::{self, Net, Side, inside};
 use crate::surf::{Surf, meet, square};
 use kern_math::Vec3;
 use rayon::prelude::*;
-use std::collections::HashMap;
+use std::collections::{HashMap, hash_map::DefaultHasher};
 use std::f64::consts::TAU;
 use std::fmt::Write;
+use std::hash::{Hash, Hasher};
 
 /// Which face each triangle belongs to, and the surface of every face.
 #[derive(Clone)]
@@ -243,16 +244,31 @@ impl Faces {
     /// The STEP file, with fewer and fewer round faces if some can't be. How many are left stands in [`Faces::round`].
     pub fn text(&self, net: &Net, closed: bool) -> Option<String> { let mut t = Text::default(); let l = t.items(net, self, closed)?; Some(t.end(&l, closed)) }
     /// Checks the solid with the kernel, and gives up those of its faces that it does not take: round ones for flat ones, and flat ones for their
-    /// triangles. False if that is no use.
-    pub fn held(&mut self, net: &Net, of: &[usize], size: f64, round: bool) -> bool {
+    /// triangles. False if that is no use, or if it comes to more than `most` faces.
+    pub fn held(&mut self, net: &Net, of: &[usize], size: f64, round: bool, most: usize) -> bool {
         let (volume, room) = (crate::volume(net), crate::area(net) * size * 1e-5);
+        let mut fine = Fine::default();
         for turn in 0..10 {
+            if self.count() > most { return false; }
             let Some(text) = self.text(net, true) else { return false };
             if let Some(l) = crate::sound(&text) {
                 let is: f64 = l.iter().filter_map(|b| if b.sheet { None } else { Some(b.mass().ok()?.volume) }).sum();
                 if (is - volume).abs() <= self.slack(net) + room { return true; }
             }
-            let mut bad = self.broken(net);
+            let mut bad = self.broken(net, &mut fine);
+            // a single triangle has nothing left to give up: it is the round face next to it whose edge spoils it
+            let mut size = vec![0; self.on.len()];
+            for f in &self.of { size[*f] += 1; }
+            let mut last = vec![false; self.on.len()];
+            for f in &bad { last[*f] = size[*f] == 1 && !self.on[*f].curved(); }
+            if last.contains(&true) {
+                let mut next: Vec<usize> = (0..net.twin.len()).filter(|s| last[self.of[s / 3]]).filter_map(|s| Some(self.of[net.twin[s]? / 3])).filter(|f| self.on[*f].curved()).collect();
+                next.sort_unstable();
+                next.dedup();
+                bad.retain(|f| !last[*f] && !next.contains(f));
+                bad.extend(next);
+                if bad.is_empty() && !round { return false; }
+            }
             // each of them is fine, but not all together
             if bad.is_empty() { bad = (0..self.on.len()).filter(|f| match self.on[*f] { Surf::Plane { .. } => false, Surf::Cylinder { .. } => turn > 5, _ => true }).collect(); }
             if bad.is_empty() { return false; }
@@ -261,22 +277,31 @@ impl Faces {
         }
         false
     }
-    /// The faces that the kernel finds something wrong with when each is alone.
-    fn broken(&self, net: &Net) -> Vec<usize> {
+    /// The faces that the kernel finds something wrong with when each is alone. What it said about a face stays in `fine`, as most of them are the
+    /// same the next time.
+    fn broken(&self, net: &Net, fine: &mut Fine) -> Vec<usize> {
         let Ok(plan) = self.plan(net) else { return vec![] };
+        let ground = Ground::of(net, self);
         let mut area = vec![0.0; self.on.len()];
         for (t, f) in self.of.iter().enumerate() { area[*f] += net.across(t).norm() * 0.5; }
-        (0..self.on.len()).into_par_iter().filter(|f| area[*f] > 0.0).filter(|f| {
+        let known = &*fine;
+        let said: Vec<(usize, u64, bool)> = (0..self.on.len()).into_par_iter().filter(|f| area[*f] > 0.0).map(|f| {
             let mut t = Text::default();
-            let (_, l) = t.skins(net, self, &plan, false, Some(*f));
+            let l = t.skins(self, &plan, &ground, false, Some(f));
             let l: Vec<usize> = l.into_iter().filter(|s| *s > 0).collect();
             let i = t.put(format_args!("SHELL_BASED_SURFACE_MODEL('',({}))", list(&l)));
             let text = t.end(&[i], false);
-            let Some(b) = crate::sound(&text) else { return true };
-            let is: f64 = b.iter().filter_map(|b| Some(b.mass().ok()?.area)).sum();
-            // the other side of a ball is as sound as the one that was meant
-            (is - area[*f]).abs() > 0.1 * area[*f] + 1e-9
-        }).collect()
+            let key = { let mut h = DefaultHasher::new(); text.hash(&mut h); h.finish() };
+            if let Some(ok) = known.get(&key) { return (f, key, *ok); }
+            let ok = crate::sound(&text).is_some_and(|b| {
+                let is: f64 = b.iter().filter_map(|b| Some(b.mass().ok()?.area)).sum();
+                // the other side of a ball is as sound as the one that was meant
+                (is - area[f]).abs() <= 0.1 * area[f] + 1e-9
+            });
+            (f, key, ok)
+        }).collect();
+        fine.extend(said.iter().map(|s| (s.1, s.2)));
+        said.into_iter().filter(|s| !s.2).map(|s| s.0).collect()
     }
     /// Round faces become the flat ones they were found in, and flat ones single triangles.
     fn given_up(&mut self, net: &Net, of: &[usize], bad: &[usize]) {
@@ -356,6 +381,20 @@ fn curve(p: &[Vec3], a: &Surf, b: &Surf, tol: f64) -> Option<Curve> {
     Some(Curve::Ellipse { c, n: if turn < 0.0 { n * -1.0 } else { n }, x, a: r / k.abs(), b: r })
 }
 
+/// Whether the kernel takes a face, by what stands in the file for it.
+type Fine = HashMap<u64, bool>;
+/// What is the same for every face that is written.
+struct Ground { /** The piece of each triangle. */ piece: Vec<usize>, count: usize, /** One triangle of each face. */ some: Vec<usize>, middle: Vec<Vec3>, size: Vec<f64> }
+impl Ground {
+    fn of(net: &Net, faces: &Faces) -> Self {
+        let (piece, count) = net.pieces();
+        let mut some = vec![usize::MAX; faces.on.len()];
+        let (mut middle, mut size) = (vec![Vec3::ZERO; faces.on.len()], vec![0.0; faces.on.len()]);
+        for (t, f) in faces.of.iter().enumerate() { some[*f] = some[*f].min(t); let k = net.across(t).norm(); let [a, b, c] = net.t[t].map(|c| net.at(c)); middle[*f] = middle[*f] + (a + b + c) * (k / 3.0); size[*f] += k; }
+        Self { piece, count, some, middle, size }
+    }
+}
+
 #[derive(Default)]
 pub struct Text { out: String, last: usize }
 impl Text {
@@ -380,19 +419,19 @@ impl Text {
     /// The solids or skins of this, as items of the file.
     pub fn items(&mut self, net: &Net, faces: &Faces, closed: bool) -> Option<Vec<usize>> {
         let plan = faces.plan(net).ok()?;
-        let (piece, whole) = self.skins(net, faces, &plan, closed, None);
-        Some(if closed { self.solids(net, &piece, &whole) } else { let l = list(&whole); vec![self.put(format_args!("SHELL_BASED_SURFACE_MODEL('',({l}))"))] })
+        let ground = Ground::of(net, faces);
+        let whole = self.skins(faces, &plan, &ground, closed, None);
+        let piece = &ground.piece;
+        Some(if closed { self.solids(net, piece, &whole) } else { let l = list(&whole); vec![self.put(format_args!("SHELL_BASED_SURFACE_MODEL('',({l}))"))] })
     }
-    /// The piece of each triangle, and a shell for each piece. With `only`, nothing but this face.
-    fn skins(&mut self, net: &Net, faces: &Faces, plan: &Plan, closed: bool, only: Option<usize>) -> (Vec<usize>, Vec<usize>) {
-        let (piece, count) = net.pieces();
+    /// A shell for each piece. With `only`, nothing but this face, and only the shell it is in.
+    fn skins(&mut self, faces: &Faces, plan: &Plan, ground: &Ground, closed: bool, only: Option<usize>) -> Vec<usize> {
+        let Ground { piece, count, some, middle, size } = ground;
         let mut points: HashMap<u32, usize> = HashMap::new();
-        let mut ids = vec![0; plan.edges.len()];
-        let mut shells: Vec<Vec<usize>> = vec![vec![]; count];
-        let mut some = vec![usize::MAX; faces.on.len()];
-        let (mut middle, mut size) = (vec![Vec3::ZERO; faces.on.len()], vec![0.0; faces.on.len()]);
-        for (t, f) in faces.of.iter().enumerate() { some[*f] = some[*f].min(t); let k = net.across(t).norm(); let [a, b, c] = net.t[t].map(|c| net.at(c)); middle[*f] = middle[*f] + (a + b + c) * (k / 3.0); size[*f] += k; }
-        for (f, s) in faces.on.iter().enumerate().filter(|q| some[q.0] != usize::MAX && only.is_none_or(|f| f == q.0)) {
+        let mut ids: HashMap<usize, usize> = HashMap::new();
+        let mut shells: Vec<Vec<usize>> = vec![vec![]; if only.is_some() { 1 } else { *count }];
+        for f in only.map_or(0..faces.on.len(), |f| f..f + 1).filter(|f| some[*f] != usize::MAX) {
+            let s = &faces.on[f];
             let middle = middle[f] * (1.0 / size[f].max(1e-300));
             let mut bounds = vec![];
             let mut seam = None;
@@ -400,7 +439,7 @@ impl Text {
                 let (mut ring, mut area, mut o) = (vec![], Vec3::ZERO, None);
                 for (n, (e, along)) in rim.iter().enumerate() {
                     if rim.iter().enumerate().any(|(m, q)| m != n && q.0 == *e) { seam = Some(plan.edges[*e].a); }
-                    if ids[*e] == 0 {
+                    if !ids.contains_key(e) {
                         let Edge { a, b, curve } = &plan.edges[*e];
                         let ends = [a, b].map(|c| if let Some(i) = points.get(c) { *i } else { let p = self.triple("CARTESIAN_POINT", plan.p[c]); let v = self.put(format_args!("VERTEX_POINT('',#{p})")); points.insert(*c, v); v });
                         let (x, y) = (plan.p[a], plan.p[b]);
@@ -413,7 +452,7 @@ impl Text {
                             Curve::Circle { c, n, r } => { let v = x - c; let g = self.place(c, n, (v - n * v.dot(n)).normalized().unwrap_or(square(n))); self.put(format_args!("CIRCLE('',#{g},{r:?})")) }
                             Curve::Ellipse { c, n, x, a, b } => { let g = self.place(c, n, x); self.put(format_args!("ELLIPSE('',#{g},{a:?},{b:?})")) }
                         };
-                        ids[*e] = self.put(format_args!("EDGE_CURVE('',#{},#{},#{l},.T.)", ends[0], ends[1]));
+                        ids.insert(*e, self.put(format_args!("EDGE_CURVE('',#{},#{},#{l},.T.)", ends[0], ends[1])));
                     }
                     let e = &plan.edges[*e];
                     // how much the rim goes round, with the bow of its arcs
@@ -426,7 +465,7 @@ impl Text {
                     }
                 }
                 if rim.is_empty() { continue; }
-                for (e, along) in rim { ring.push((ids[*e], *along)); }
+                for (e, along) in rim { ring.push((ids[e], *along)); }
                 let ring: Vec<usize> = ring.into_iter().map(|(e, along)| self.put(format_args!("ORIENTED_EDGE('',*,*,#{e},{})", if along { ".T." } else { ".F." }))).collect();
                 let l = self.put(format_args!("EDGE_LOOP('',({}))", list(&ring)));
                 bounds.push((if let Surf::Plane { n, .. } = s { area.dot(*n) } else { area.norm() }, l));
@@ -434,11 +473,10 @@ impl Text {
             bounds.sort_by(|a, b| b.0.total_cmp(&a.0));
             let bounds: Vec<usize> = bounds.iter().enumerate().map(|(i, b)| self.put(format_args!("{}('',#{},.T.)", if i == 0 { "FACE_OUTER_BOUND" } else { "FACE_BOUND" }, b.1))).collect();
             let u = self.surface(s, seam.map(|c| plan.p[&c]), middle, seam.is_some(), plan.poles.get(&f).copied());
-            shells[piece[some[f]]].push(self.put(format_args!("ADVANCED_FACE('',({}),#{u},{})", list(&bounds), if s.out() { ".T." } else { ".F." })));
+            shells[if only.is_some() { 0 } else { piece[some[f]] }].push(self.put(format_args!("ADVANCED_FACE('',({}),#{u},{})", list(&bounds), if s.out() { ".T." } else { ".F." })));
         }
         let kind = if closed { "CLOSED_SHELL" } else { "OPEN_SHELL" };
-        let whole = shells.iter().map(|f| if f.is_empty() { 0 } else { self.put(format_args!("{kind}('',({}))", list(f))) }).collect();
-        (piece, whole)
+        shells.iter().map(|f| if f.is_empty() { 0 } else { self.put(format_args!("{kind}('',({}))", list(f))) }).collect()
     }
     /// A solid for every skin, and the hollows in the solid around them.
     fn solids(&mut self, net: &Net, piece: &[usize], shells: &[usize]) -> Vec<usize> {

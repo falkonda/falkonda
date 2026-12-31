@@ -38,6 +38,8 @@ pub(super) fn film(does: Does) -> Option<(f32, &'static str, Draw)> {
         Command::Rules => (4.4, "Type another width, and every new track goes by it.", rules),
         Command::Flex => (4.2, "Film between two rigid boards. It bends where you say.", flexible),
         Command::Pair => (3.6, "Both lines go side by side, with the right gap.", pair),
+        Command::RoundOff => (3.4, "Side by side they bend around one middle.", round_off),
+        Command::SquareOff => (3.4, "The arcs become corners again.", square_off),
         Command::Fill => (3.0, "The copper makes room for what has moved.", fill),
         Command::FillSome => (3.0, "Only this area makes room again.", fill),
         Command::Teardrops => (3.4, "The track gets wider where it meets a pad.", teardrops),
@@ -535,6 +537,36 @@ fn pair(s: &mut Stage) {
         }
     }
     s.hand(&way, &[0.8, 2.6]);
+}
+
+/// Four tracks around two corners, from sharp to as round as this, up to 1.
+fn turned(s: &mut Stage, round: f32) {
+    board(s, BOARD);
+    for i in 0..4 {
+        let off = i as f32 * 7.0;
+        // The one on the inside comes first.
+        let way = [[24.0, 60.0 - off], [58.0, 60.0 - off], [84.0 - off * 0.42, 34.0 - off * 0.58], [84.0 - off * 0.42, 18.0]];
+        let mut line = vec![way[0]];
+        for w in way.windows(3) {
+            let cut = (6.0 + off * 0.41) * round;
+            let near = |p: At, q: At| {
+                let far = ((q[0] - p[0]).powi(2) + (q[1] - p[1]).powi(2)).sqrt();
+                mix(p, q, (cut / far).min(0.5))
+            };
+            let (a, b) = (near(w[1], w[0]), near(w[1], w[2]));
+            line.extend((0..=8).map(|k| k as f32 / 8.0).map(|t| mix(mix(a, w[1], t), mix(w[1], b, t), t)));
+        }
+        line.push(way[3]);
+        s.line(&line, 3.0, front());
+    }
+}
+
+fn round_off(s: &mut Stage) {
+    turned(s, s.since(1.0, 0.8));
+}
+
+fn square_off(s: &mut Stage) {
+    turned(s, 1.0 - s.since(1.0, 0.8));
 }
 
 fn fill(s: &mut Stage) {

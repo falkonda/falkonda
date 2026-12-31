@@ -182,6 +182,18 @@ impl Dragger {
         line
     }
 
+    /// Whether a via at an end of the line has been pushed away. The line would not end at it any
+    /// more in the next step, as it starts from where it was on the board.
+    fn has_lost_via(&self, world: &World) -> bool {
+        let has_via = |node: NodeId, p: Pt| {
+            let joint = world.joint_of_line(node, p, &self.line);
+            joint.is_some_and(|j| world.via_at(j).is_some())
+        };
+        let points = self.line.chain.points();
+        let mut ends = [points.first(), points.last()].into_iter().flatten();
+        ends.any(|&p| has_via(ROOT, p) && !has_via(self.shove.current(), p))
+    }
+
     fn show_line(&mut self, line: Line) {
         self.moved = vec![Moved::Line(line)];
     }
@@ -315,6 +327,7 @@ impl Dragger {
             merge_in_line: settings.smooth_dragged,
             only_obtuse: settings.only_obtuse,
             corners: settings.corners,
+            only_sharp: settings.like_kicad,
             ..Effort::default()
         };
         let mut optimizer = Optimizer::new(world, node, effort);
@@ -349,6 +362,9 @@ impl Dragger {
             self.is_ok = outcome == Outcome::Done
                 || self.via.is_some_and(|via| self.via_around(world, node, via, to));
             return self.is_ok;
+        }
+        if !self.settings.like_kicad && self.has_lost_via(world) {
+            self.shove.start_over(world);
         }
         let mut line = self.dragged(to, 2);
         let is_reversed = self.what == What::Corner(0);

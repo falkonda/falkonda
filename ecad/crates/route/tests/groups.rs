@@ -3,11 +3,16 @@
 use ecad_board::{Board, Layer, LayerSet, NetId};
 use ecad_drc::Kind;
 use ecad_geom::{Pt, Vec2};
-use ecad_route::{Copper, Mode, Place, Pointer, Router, Settings, Spot, Wish};
+use ecad_route::{Curves, Copper, Mode, Place, Pointer, Router, Settings, Spot, Wish};
 use ecad_rules::Rules;
 use ecad_shape::Places;
 use std::collections::{BTreeMap, HashSet};
 use std::time::{Duration, Instant};
+
+/// With `ROUTE_CURVES` new tracks are rounded.
+fn curves() -> Option<Curves> {
+    std::env::var_os("ROUTE_CURVES").map(|_| Curves::default())
+}
 
 /// How many things are too close to each other, other than to filled areas.
 fn too_close(board: &Board) -> Vec<String> {
@@ -95,7 +100,7 @@ fn lays_groups_where_some_were() {
             let rules = Rules::load(&board, &Places::new(&board));
             let places = Places::with_rules(&board, &rules);
             let mode = if around { Mode::WalkAround } else { Mode::Shove };
-            let settings = Settings { mode, ..Settings::default() };
+            let settings = Settings { mode, curves: curves(), ..Settings::default() };
             let mut router = Router::new(rules.on(&board, &places), settings);
             let pad = |router: &Router, (place, at): (Place, Pt)| {
                 let shown = LayerSet::ALL_COPPER;

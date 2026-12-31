@@ -37,6 +37,34 @@ impl Way {
     }
 }
 
+/// The same way from its other end. What gets wider as it goes round has to begin where it does.
+pub fn backwards(p: &Path) -> Option<Path> {
+    let segs = p.segs.iter().rev().map(|s| Some(match s.clone() {
+        Seg3::Line { a, b } => Seg3::Line { a: b, b: a },
+        Seg3::Arc { a, mid, b } => Seg3::Arc { a: b, mid, b: a },
+        Seg3::Spline(mut p) => { p.reverse(); Seg3::Spline(p) }
+        Seg3::Through(mut p) => { p.reverse(); Seg3::Through(p) }
+        Seg3::Nurbs(c) => Seg3::Nurbs(c.reversed()),
+        Seg3::Helix { frame, r, pitch, turns, grow } => {
+            if grow != 0.0 { return None; }
+            let (o, z) = (frame.origin() + frame.z() * (pitch * turns), -frame.z());
+            Seg3::Helix { frame: Frame::new(o, z, super::path_end(p, true).0 - o)?, r, pitch, turns, grow }
+        }
+    })).collect::<Option<_>>()?;
+    Some(Path { segs })
+}
+
+/// Where a helix begins, with the plane through its axis: away from the axis is right, and along it is up. And what that plane faces at the
+/// end. `None` for every other way, also for a helix that gets wider: what goes along that always stands square to it.
+pub fn upright(p: &Path) -> Option<(Frame, Vec3)> {
+    let [Seg3::Helix { frame, grow, .. }] = p.segs[..] else { return None };
+    if grow != 0.0 { return None; }
+    let (z, a, b) = (frame.z(), super::path_end(p, false).0, super::path_end(p, true).0);
+    let out = |q: Vec3| { let d = q - frame.origin(); (d - z * d.dot(z)).normalized() };
+    let (x, last) = (out(a)?, out(b)?);
+    Some((Frame::new(a, x.cross(z), x)?, z.cross(last)))
+}
+
 /// How long a way is.
 pub fn length(p: &Path) -> f64 {
     // straight from place to place it is too short, and by a quarter of that with twice as many places
