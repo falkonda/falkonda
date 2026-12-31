@@ -1060,7 +1060,41 @@ pub fn run() -> ExitCode {
         }
     }
     outcome.unwrap_or_else(|e| {
-        eprintln!("error: {e}");
+        eprintln!("error: {}", with_its_file(&e.to_string(), &args));
         ExitCode::FAILURE
     })
+}
+
+/// Says once which file it is about, and in plain words that it is not there.
+fn with_its_file(words: &str, args: &[&str]) -> String {
+    let words = words.replace("No such file or directory (os error 2)", "there is no such file or folder");
+    let files = || args.iter().skip(1).filter(|a| !a.starts_with('-') && a.contains(['.', '/', '\\']));
+    for file in files() {
+        let twice = format!("{file}: {file}: ");
+        if words.starts_with(&twice) {
+            return words[file.len() + 2..].to_owned();
+        }
+    }
+    if files().any(|f| words.contains(*f)) {
+        return words;
+    }
+    // Only what comes from reading: other words are about something else.
+    let missing = words.starts_with("there is no such file");
+    let broken = words.starts_with("line ");
+    let file = files().find(|f| !missing || !std::path::Path::new(f).exists());
+    match file {
+        Some(file) if missing || broken => format!("{file}: {words}"),
+        _ => words,
+    }
+}
+
+#[test]
+fn faults_name_their_file_once() {
+    let gone = "No such file or directory (os error 2)";
+    let args = ["merge", "src/lib.rs", "x/gone.kicad_pcb", "--to", "y.kicad_pcb"];
+    let expected = "x/gone.kicad_pcb: there is no such file or folder";
+    assert_eq!(with_its_file(gone, &args), expected);
+    assert_eq!(with_its_file(&format!("x/gone.kicad_pcb: x/gone.kicad_pcb: {gone}"), &args), expected);
+    assert_eq!(with_its_file("line 1, column 2: this '(' is never closed", &["drc", "a.kicad_pcb"]), "a.kicad_pcb: line 1, column 2: this '(' is never closed");
+    assert_eq!(with_its_file("there is no part R9", &args), "there is no part R9");
 }
