@@ -2,7 +2,7 @@
 
 use crate::library::PIECES;
 use crate::partner::{copies, partner};
-use crate::{find, is_piece, orcad, read_library, twin};
+use crate::{find, is_library, is_piece, orcad, read_library, twin};
 use std::fs::{self, File};
 use std::io::{self, Read};
 use std::path::{Path, PathBuf};
@@ -30,15 +30,13 @@ pub struct Files {
 
 /// The endings of parts libraries.
 const LIBRARIES: &[&str] =
-    &["schlib", "pcblib", "intlib", "lbr", "olb", "elibz", "elibz2", "esym", "efoo", "dra"];
+    &["schlib", "pcblib", "intlib", "lbr", "olb", "elibz", "elibz2", "esym", "efoo", "dra", "eli"];
 
 /// Endings that only one program has, or that say something else in the files we know.
 const OTHERS: &[(&str, &str)] = &[
     ("brd", "Allegro"),
     ("mcm", "Allegro"),
     ("max", "OrCAD Layout"),
-    ("dip", "DipTrace"),
-    ("dch", "DipTrace"),
     ("ddb", "Protel 99"),
     ("cpa", "CADSTAR"),
     ("csa", "CADSTAR"),
@@ -103,6 +101,11 @@ pub fn kind(path: &Path) -> io::Result<Option<Kind>> {
             }
         }
         "kicad_sch" | "kicad_pcb" => Kind::Own,
+        "dip" | "dch" if ecad_diptrace::is_one(&head()?) => {
+            let with = partner(path, &fs::read(path)?).map(|p| p.0);
+            Kind::Design(Files { with: with.into_iter().collect(), order: if ending == "dip" { 1 } else { 2 } })
+        }
+        "lib" if is_library(&head()?) => Kind::Library,
         "epro" | "epro2" | "epcb" | "esch" => Kind::Design(Files::default()),
         "json" => {
             // Many programs write such files, and some are large.
