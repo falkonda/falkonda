@@ -21,7 +21,17 @@ const SMALL: &[u32] = &[1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
 const ALL: &[u32] = &[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
 const HALF: &[u32] = &[1, 2, 4, 6, 8, 10];
 
-const SWITCHES: [Switch; 7] = [
+const SWITCHES: [Switch; 8] = [
+    // CTS 204, sheet of 2017: pads as those of the 219, below a body that is wider.
+    Switch {
+        name: "9.78x{long}mm_W8.61mm_P2.54mm",
+        about: "legs bent outwards",
+        counts: ALL,
+        pitch: 2.54,
+        body: [9.78, 2.18],
+        pad: [3.085, 5.52, 1.13],
+        has_corners: false,
+    },
     // CTS 219, sheet of 2017: 6.17, 11.04 and 1.13 mm for legs, 4.57 and 8.89 mm for legs bent inwards.
     Switch {
         name: "6.7x{long}mm_W8.61mm_P2.54mm_LowProfile",

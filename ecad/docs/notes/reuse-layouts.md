@@ -10,6 +10,7 @@ names or sets up anything. Crate `ecad-repeat`; `ecad-blocks` keeps layouts, `ec
   sheet that is finished on the board, else the one that is kept with its page. `--no-layouts` switches it off.
 - A block that is kept (`Shift B`, `ecad block ... keep`) takes its layout along, as `NAME.kicad_pcb` in the folder of the
   design block. A page `amp.kicad_sch` with `amp.kicad_pcb` beside it works the same way (`ecad_blocks::Layouts`).
+- A supply that the program designed has no finished layout, so one is worked out for its chip (`ready/lay.rs`): [supplies](supplies.md).
 - *Make a board* and *Place all parts* move each finished circuit as one piece and lay the rest around it.
 
 The autorouter does it for tracks alone, with circuits that stand alike already, also mirrored and on the other side: `standing_alike` (`stand.rs`),

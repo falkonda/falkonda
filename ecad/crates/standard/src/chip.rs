@@ -33,7 +33,12 @@ const fn chip(
 }
 
 /// Yageo RC_L (I2) and Vishay D/CRCW e3 (T2), the two smallest Yageo and Panasonic ERJ.
-const RESISTORS: [Chip; 10] = [
+const RESISTORS: [Chip; 14] = [
+    // With contacts at the long sides: Vishay RCWE and RCL. And Vishay WSL2816.
+    chip("0612_1632", [1.40, 1.80], [3.00, 3.40], [0.20, 0.55], [1.18, 3.40]),
+    chip("1020_2550", [2.30, 2.70], [4.80, 5.20], [0.25, 0.70], [1.33, 5.20]),
+    chip("1225_3264", [3.00, 3.40], [6.10, 6.50], [0.60, 1.00], [1.47, 6.45]),
+    chip("2816_7142", [6.85, 7.35], [3.95, 4.45], [1.32, 2.74], [3.20, 4.45]),
     chip("01005_0402", [0.38, 0.42], [0.18, 0.22], [0.07, 0.13], [0.57, 0.30]),
     chip("0201_0603", [0.57, 0.63], [0.27, 0.33], [0.10, 0.20], [0.64, 0.40]),
     chip("0402_1005", [0.95, 1.05], [0.45, 0.55], [0.10, 0.35], [0.72, 0.64]),
@@ -48,7 +53,10 @@ const RESISTORS: [Chip; 10] = [
 
 /// Kemet X7R commercial, with Samsung CL up to 1812 and Vishay VJ (P) for the others. The two smallest
 /// are Samsung's, Kyocera AVX CM's and Murata's (GRM033).
-const CAPACITORS: [Chip; 11] = [
+const CAPACITORS: [Chip; 13] = [
+    // Kyocera AVX, and Knowles with Kemet.
+    chip("0504_1310", [1.02, 1.32], [0.77, 1.27], [0.13, 0.38], [0.83, 1.28]),
+    chip("2220_5750", [5.30, 6.10], [4.60, 5.40], [0.25, 1.10], [1.97, 5.40]),
     chip("01005_0402", [0.38, 0.42], [0.18, 0.22], [0.07, 0.14], [0.57, 0.30]),
     chip("0201_0603", [0.57, 0.63], [0.27, 0.33], [0.10, 0.20], [0.64, 0.40]),
     chip("0402_1005", [0.95, 1.05], [0.45, 0.55], [0.15, 0.40], [0.74, 0.62]),
@@ -106,10 +114,29 @@ const FUSES: [Chip; 5] = [
 
 /// Wuerth WL-SMCW: size, and the pads that they want. Vishay's TLMx1100 and VLMx1300 are the same size
 /// as the first. Lead 1 is the cathode.
-const LEDS: [Chip; 3] = [
+const LEDS: [Chip; 4] = [
+    // Vishay VLMW1500: 0.35 mm between pads of 0.6 mm make its 1.55 mm.
+    Chip {
+        contact: [0.15, 0.35],
+        ..fuse("0402_1005", [0.90, 1.10], [0.40, 0.60], [0.35, 0.6, 0.5], [0.77, 0.64])
+    },
     fuse("0603_1608", [1.50, 1.70], [0.70, 0.90], [0.8, 0.8, 0.8], [1.05, 0.95]),
     fuse("0805_2012", [1.90, 2.10], [1.15, 1.35], [1.0, 1.1, 1.3], [1.15, 1.40]),
     fuse("1206_3216", [3.10, 3.30], [1.50, 1.70], [1.6, 1.4, 1.6], [1.42, 1.75]),
+];
+
+/// Diodes without leads: AVX SD, and Comchip CDBCT for the largest. Lead 1 is the cathode.
+const DIODES: [Chip; 4] = [
+    chip("0603_1608", [1.50, 1.70], [0.80, 1.00], [0.30, 0.40], [1.05, 0.95]),
+    chip("0805_2012", [1.90, 2.10], [1.20, 1.40], [0.35, 0.55], [1.15, 1.40]),
+    chip("2114_3652", [5.10, 5.30], [3.50, 3.70], [1.05, 1.25], [1.85, 3.75]),
+    chip("3220_8050", [7.90, 8.10], [4.90, 5.10], [1.85, 2.05], [2.65, 5.15]),
+];
+
+/// Fuses that blow once: Littelfuse 435 and 438, TE 0402SFF and 0603SFF.
+const SMALL_FUSES: [Chip; 2] = [
+    chip("0402_1005", [0.90, 1.10], [0.41, 0.61], [0.15, 0.35], [0.77, 0.64]),
+    chip("0603_1608", [1.45, 1.75], [0.65, 0.95], [0.21, 0.51], [1.05, 0.95]),
 ];
 
 pub(crate) fn resistors() -> Vec<(String, String)> {
@@ -194,7 +221,13 @@ pub(crate) fn leds() -> Vec<(String, String)> {
 }
 
 pub(crate) fn fuses() -> Vec<(String, String)> {
-    all("Fuse", "Fuse", "Fuse", &FUSES)
+    let mut out = all("Fuse", "Fuse", "Fuse", &SMALL_FUSES);
+    out.extend(all("Fuse", "Fuse", "Fuse", &FUSES));
+    out
+}
+
+pub(crate) fn diodes() -> Vec<(String, String)> {
+    all("D", "Diode", "Diode_SMD", &DIODES)
 }
 
 fn all(letter: &str, what: &str, library: &str, chips: &[Chip]) -> Vec<(String, String)> {
@@ -247,15 +280,15 @@ impl Chip {
         let hand = if by_hand { ", long pads for soldering by hand" } else { "" };
         let by =
             if self.given.is_some() { "pads as the makers want them" } else { "pads by IPC-7351B" };
-        let first = if letter == "LED" { ", cathode at 1" } else { "" };
+        let has_cathode = ["LED", "D"].contains(&letter);
+        let first = if has_cathode { ", cathode at 1" } else { "" };
         let about = format!("{what}, size {inch} (metric {metric}){first}, {by}{hand}");
         let end = [outer + room, half[1].max(wide / 2.0) + room];
         let tags = what.to_lowercase();
-        let is_led = letter == "LED";
         let text = (half[0] / 2.0).min(1.2 * half[1]).clamp(0.25, 1.0);
         let mut page = Page::flat(&name, &about, &tags, text, [-end[1], end[1]]);
         let [x, y] = half;
-        if is_led {
+        if has_cathode {
             // The corner that is cut shows the cathode.
             let cut = 0.4 * y;
             page.shape(&[(cut - x, -y), (x, -y), (x, y), (-x, y), (-x, cut - y)], 0.1, "F.Fab");
@@ -266,7 +299,7 @@ impl Chip {
         page.shape(&[(-x, -y), (x, -y), (x, y), (-x, y)], 0.05, "F.CrtYd");
         // Printed only between the pads, 0.2 mm away from them.
         let (x, y) = (inner - 0.26, half[1] + 0.11);
-        if is_led {
+        if has_cathode {
             // Around the cathode, so that it shows with the part in place.
             let (left, y) = (-end[0] + 0.01, y.max(wide / 2.0 + 0.24));
             for (a, b) in [((0.0, -y), (left, -y)), ((left, -y), (left, y)), ((left, y), (0.0, y))]
@@ -303,8 +336,10 @@ impl Chip {
                 );
             }
         }
-        // KiCad has no body for the two largest fuses. The program then makes one from the drawing.
-        if self.given.is_none() || self.length[1] < 4.0 {
+        // KiCad has no body for these and for the two largest fuses. The program then makes one from the
+        // drawing.
+        let has_none = self.names.starts_with("0504") || self.names.starts_with("1225");
+        if !has_none && (self.given.is_none() || self.length[1] < 4.0) {
             let _ = write!(
                 out,
                 "(model \"${{KICAD10_3DMODEL_DIR}}/{library}.3dshapes/{model}.step\" \

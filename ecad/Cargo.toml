@@ -10,6 +10,7 @@ rust-version = "1.95"
 
 [workspace.dependencies]
 ecad-diptrace = { path = "crates/diptrace" }
+ecad-cadstar = { path = "crates/cadstar" }
 ecad-sexpr = { path = "crates/sexpr" }
 ecad-geom = { path = "crates/geom" }
 ecad-outline = { path = "crates/outline" }
@@ -103,6 +104,7 @@ ecad-package = { path = "crates/package" }
 ecad-pads = { path = "crates/pads" }
 ecad-parts = { path = "crates/parts" }
 ecad-roles = { path = "crates/roles" }
+ecad-keys = { path = "crates/keys" }
 ecad-arrange = { path = "crates/arrange" }
 ecad-update = { path = "crates/update" }
 ecad-signal = { path = "crates/signal" }

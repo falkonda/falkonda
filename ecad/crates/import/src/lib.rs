@@ -7,11 +7,13 @@
 pub mod apart;
 pub mod board;
 mod builder;
+mod check;
 mod compound;
 mod copper;
 mod edge;
 mod finish;
 mod frame;
+mod grid;
 mod group;
 mod grown;
 mod join;
@@ -37,6 +39,7 @@ mod write;
 
 pub use board::Board;
 pub use builder::{Builder, Placed, Port};
+pub use check::{KnownPin, compare_nets};
 pub use compound::Compound;
 pub use copper::{growth, lone, polygon_pad, stack, touch};
 pub use ecad_sexpr::id_from;

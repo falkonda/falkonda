@@ -1,4 +1,4 @@
-use ecad_blocks::ready::{Ready, Supply, UsbC, add, supply, usb_c};
+use ecad_blocks::ready::{Offer, Ready, Supply, UsbC, Wish, add, offer_with, offers, usb_c};
 use ecad_geom::pt;
 use ecad_schematic::{Design, Nets, Page};
 use std::collections::BTreeSet;
@@ -34,6 +34,41 @@ fn drawn(ready: &Ready) -> (Design, BTreeSet<Vec<String>>) {
     }
     let nets = nets(&design);
     (design, nets)
+}
+
+/// What is connected, by what the parts are for: their numbers go by where they are on the page.
+fn joined(ready: &Ready) -> BTreeSet<Vec<String>> {
+    let mut design = empty();
+    let (_, notes) = add(&mut design, 0, ready, None).unwrap();
+    let mut short = std::collections::HashMap::new();
+    for n in &notes {
+        let word = match n.role {
+            "Regulator" => "U",
+            "Fast capacitor" => "fast",
+            "Input capacitor" => "in",
+            "Output capacitor" => "out",
+            "Boost capacitor" => "boost",
+            "Inductor" => "L",
+            "Diode" => "D",
+            "Upper divider resistor" => "upper",
+            "Lower divider resistor" => "lower",
+            "Feed-forward capacitor" => "forward",
+            "Enable resistor" => "enable",
+            "Capacitor of its own supply" => "own",
+            "Frequency resistor" => "rate",
+            "Soft start capacitor" => "slow",
+            other => panic!("{other}"),
+        };
+        short.insert(n.reference.clone(), word);
+    }
+    let nets = nets(&design).into_iter().map(|net| {
+        let mut all: Vec<String> = net.iter().map(|p| p.split_once('.').map(|(r, pin)| format!("{}.{pin}", short[r])).unwrap()).collect();
+        all.sort();
+        // Equal ones beside each other count once.
+        all.dedup();
+        all
+    });
+    nets.collect()
 }
 
 fn expect(nets: &[&str]) -> BTreeSet<Vec<String>> {
@@ -74,71 +109,110 @@ fn usb_is_connected_right() {
     assert_eq!(nets, right);
 }
 
+fn by(chip: &str, ask: Supply) -> Ready {
+    offer_with(ask, chip).unwrap().ready
+}
+
+fn first(ask: Supply, wish: Wish) -> Offer {
+    offers(ask, wish).unwrap().remove(0)
+}
+
 #[test]
-fn a_cool_supply_is_linear() {
-    let ready = supply(ask(5.0, 5.0, 3.3, 0.2)).unwrap();
-    assert_eq!(value(&ready, "Regulator"), "AP2112K-3.3");
-    let (_, nets) = drawn(&ready);
+fn a_linear_one_is_connected_right() {
+    let (_, nets) = drawn(&by("AP2112K-3.3", ask(5.0, 5.0, 3.3, 0.2)));
     assert_eq!(nets, expect(&["C1.1 U1.1 U1.3", "C2.1 U1.5", "C1.2 C2.2 U1.2"]));
+    let (_, nets) = drawn(&by("SGM2212", ask(12.0, 12.0, 5.0, 0.1)));
+    let right = ["C1.1 U1.2 U1.3 U1.4", "C2.1 R1.1 U1.5 U1.6 U1.7 U1.9", "R1.2 R2.1 U1.8", "C1.2 C2.2 R2.2 U1.1"];
+    assert_eq!(nets, expect(&right));
+}
+
+/// Each chip with each of its pins. The first pin of the diode is its cathode.
+#[test]
+fn switching_ones_are_connected_right() {
+    let check = |chip: &str, a: Supply, right: &[&str]| {
+        let ready = by(chip, a);
+        assert_eq!(value(&ready, "Regulator"), chip);
+        assert_eq!(joined(&ready), expect(right), "{chip}");
+    };
+    // Its feedback is the output itself.
+    check("AP63203WU", ask(5.0, 5.0, 3.3, 0.5), &["fast.1 in.1 U.2 U.3", "boost.1 U.6", "boost.2 L.1 U.5", "out.1 L.2 U.1", "fast.2 in.2 out.2 U.4"]);
+    let same = ["fast.1 in.1 U.2 U.3", "boost.1 U.6", "boost.2 L.1 U.5", "forward.1 out.1 L.2 upper.1", "forward.2 upper.2 lower.1 U.1", "fast.2 in.2 out.2 lower.2 U.4"];
+    check("AP63200WU", ask(9.0, 15.0, 1.8, 1.5), &same);
+    let right = ["fast.1 in.1 U.3 U.4", "L.1 U.2", "forward.1 out.1 L.2 upper.1", "forward.2 upper.2 lower.1 U.5", "fast.2 in.2 out.2 lower.2 U.1"];
+    check("SGM61032A", ask(5.0, 5.0, 1.8, 1.5), &right);
+    let right = ["fast.1 in.1 U.1 U.5", "boost.1 U.4", "boost.2 L.1 U.2", "forward.1 out.1 L.2 upper.1", "forward.2 upper.2 lower.1 U.6", "fast.2 in.2 out.2 lower.2 U.3"];
+    check("SGM61137A", ask(12.0, 12.0, 3.3, 1.0), &right);
+    let right = ["fast.1 in.1 enable.1 U.5", "enable.2 U.4", "boost.1 U.1", "boost.2 L.1 U.6", "forward.1 out.1 L.2 upper.1", "forward.2 upper.2 lower.1 U.3", "fast.2 in.2 out.2 lower.2 U.2"];
+    check("SGM61410", ask(24.0, 24.0, 5.0, 0.5), &right);
+    let right = [
+        "fast.1 in.1 enable.1 U.7",
+        "enable.2 U.5",
+        "boost.1 U.2",
+        "boost.2 L.1 U.1",
+        "own.1 U.3",
+        "forward.1 out.1 L.2 upper.1",
+        "forward.2 upper.2 lower.1 U.4",
+        "fast.2 in.2 out.2 lower.2 own.2 U.6 U.8 U.9",
+    ];
+    check("SGM61430", ask(12.0, 12.0, 5.0, 3.0), &right);
+    let right = [
+        "fast.1 in.1 U.2 U.3",
+        "boost.1 U.1",
+        "boost.2 D.1 L.1 U.8",
+        "out.1 L.2 upper.1",
+        "upper.2 lower.1 U.5",
+        "rate.1 U.4",
+        "slow.1 U.6",
+        "fast.2 in.2 out.2 lower.2 rate.2 slow.2 D.2 U.7 U.9",
+    ];
+    check("SGM61630A", ask(24.0, 24.0, 5.0, 3.0), &right);
+    let up = ["in.1 L.1 U.3 U.6", "L.2 U.1", "fast.1 out.1 upper.1 U.5", "upper.2 lower.1 U.4", "in.2 fast.2 out.2 lower.2 U.2"];
+    check("SGM6603-ADJ", ask(1.8, 3.0, 3.3, 0.1), &up);
+    check("SGM66051-ADJ", ask(3.0, 4.2, 5.0, 0.8), &up);
 }
 
 #[test]
-fn a_hot_one_switches() {
-    // 1.75 V times 0.5 A would be 0.87 W, and 201 °C.
-    let ready = supply(ask(5.0, 5.0, 3.3, 0.5)).unwrap();
-    assert_eq!((value(&ready, "Regulator"), value(&ready, "Inductor")), ("AP63203WU", "3.9uH"));
-    let (_, nets) = drawn(&ready);
-    let right = expect(&[
-        "C1.1 U1.2 U1.3",
-        "C2.1 U1.6",
-        "C2.2 L1.1 U1.5",
-        "C3.1 C4.1 L1.2 U1.1",
-        "C1.2 C3.2 C4.2 U1.4",
-    ]);
-    assert_eq!(nets, right);
-}
-
-#[test]
-fn other_voltages_get_a_divider() {
-    let ready = supply(ask(9.0, 15.0, 1.8, 1.5)).unwrap();
-    assert_eq!((value(&ready, "Regulator"), value(&ready, "Inductor")), ("AP63200WU", "3.3uH"));
-    let (_, nets) = drawn(&ready);
-    let right = expect(&[
-        "C1.1 U1.2 U1.3",
-        "C2.1 U1.6",
-        "C2.2 L1.1 U1.5",
-        "C3.1 C4.1 C5.1 L1.2 R1.1",
-        "C3.2 R1.2 R2.1 U1.1",
-        "C1.2 C4.2 C5.2 R2.2 U1.4",
-    ]);
-    assert_eq!(nets, right);
+fn what_is_wished_comes_first() {
+    let five = ask(10.5, 14.7, 5.0, 3.0);
+    let all = offers(five, Wish::Quiet).unwrap();
+    assert!(all.len() >= 2 && all.iter().all(|o| o.figures.ripple >= all[0].figures.ripple));
+    let cool = first(ask(12.0, 12.0, 3.3, 0.3), Wish::Cool);
+    let small = first(ask(12.0, 12.0, 3.3, 0.3), Wish::Small);
+    assert!(cool.figures.loss <= small.figures.loss && small.figures.area < cool.figures.area);
+    // What does not switch has no ripple.
+    let quiet = first(ask(12.0, 12.0, 5.0, 0.05), Wish::Quiet);
+    assert_eq!((quiet.chip, quiet.figures.ripple), ("SGM2212", 0.0));
 }
 
 #[test]
 fn what_does_not_fit_is_refused_with_a_reason() {
-    let why = |a| supply(a).unwrap_err();
-    assert!(why(ask(3.0, 4.2, 3.3, 0.1)).contains("steps up"));
-    assert!(why(ask(12.0, 40.0, 3.3, 1.0)).contains("its input must be 3.8 to 32 V"));
-    assert!(why(ask(12.0, 12.0, 3.3, 3.0)).contains("2A at most"));
-    assert!(why(ask(30.0, 32.0, 1.2, 1.0)).contains("ns"));
-    assert!(why(ask(24.0, 24.0, 12.0, 2.0)).contains("coil"));
-    assert!(why(ask(12.0, 12.0, 0.9, 1.0)).contains("values for 1.2 to 12 V"));
+    let why = |a| offers(a, Wish::Balanced).unwrap_err();
+    assert!(why(ask(3.0, 4.2, 3.3, 0.1)).contains("up and down"));
+    assert!(why(ask(12.0, 70.0, 3.3, 1.0)).contains("its input must be 4.3 to 60 V"));
+    assert!(why(ask(12.0, 12.0, 3.3, 5.0)).contains("3A at most. 3A would work"));
+    assert!(why(ask(50.0, 60.0, 1.2, 1.0)).contains("ns"));
+    assert!(why(ask(3.0, 4.2, 5.0, 1.2)).contains("coil"));
+    assert!(why(ask(12.0, 12.0, 0.5, 1.0)).contains("it makes"));
     assert!(why(ask(f64::NAN, 5.0, 3.3, 1.0)).contains("more than zero"));
     assert!(why(ask(12.0, 5.0, 3.3, 1.0)).contains("above"));
+    // Who names a chip gets it, and is told that it is too hot.
+    let hot = by("SGM61137A", ask(12.0, 12.0, 3.3, 3.0));
+    assert!(hot.check[0].starts_with("Too hot"), "{:?}", hot.check);
+    assert!(offer_with(ask(12.0, 12.0, 3.3, 3.0), "LM2596").unwrap_err().contains("known figures"));
 }
 
 /// Two signs that ground has a source would be an error in the electrical check.
 #[test]
 fn ground_gets_one_source_and_all_is_one_step() {
     let mut design = empty();
-    let ready = supply(ask(5.0, 5.0, 3.3, 0.2)).unwrap();
+    let ready = by("AP2112K-3.3", ask(5.0, 5.0, 3.3, 0.2));
     let flags = |d: &Design| d.parts.iter().filter(|p| p.value == "PWR_FLAG").count();
     add(&mut design, 0, &ready, Some(pt(100_000_000, 100_000_000))).unwrap();
     assert_eq!(flags(&design), 1);
     let before = design.pages[0].1.doc.write(Default::default()).to_string();
     let (put, _) = add(&mut design, 0, &ready, None).unwrap();
     assert_eq!((flags(&design), design.sheets.len()), (1, 3));
-    assert_eq!(put.parts, ["C3", "C4", "U2"]);
+    assert_eq!(put.parts, ["C3", "U2", "C4"]);
     design.undo().unwrap();
     assert_eq!(design.sheets.len(), 2);
     assert_eq!(design.pages[0].1.doc.write(Default::default()).to_string(), before);
