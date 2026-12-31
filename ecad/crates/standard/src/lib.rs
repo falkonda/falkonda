@@ -12,6 +12,7 @@ mod buzzer;
 mod can;
 mod chip;
 mod choke;
+mod clip;
 mod clock;
 mod coil;
 mod converter;
@@ -28,13 +29,16 @@ mod hole;
 mod idc;
 mod jst;
 mod jumper;
+mod lamp;
 mod lead;
 mod led;
+mod light;
 mod little;
 mod ly20;
 mod metal;
 mod milligrid;
 mod molex;
+mod nail;
 mod named;
 mod phoenix;
 mod plcc;
@@ -369,7 +373,7 @@ pub fn libraries() -> Vec<Library> {
         Library {
             name: "Fuse",
             description: "Fuses",
-            footprints: [chip::fuses(), reset::all()].concat(),
+            footprints: [chip::fuses(), reset::all(), clip::all()].concat(),
         },
         Library {
             name: "Inductor_SMD",
@@ -377,9 +381,19 @@ pub fn libraries() -> Vec<Library> {
             footprints: [chip::inductors(), coil::all()].concat(),
         },
         Library {
+            name: "OptoDevice",
+            description: "Parts that see light",
+            footprints: light::resistors(),
+        },
+        Library {
+            name: "Connector_Pin",
+            description: "Pins to solder a wire to",
+            footprints: nail::all(),
+        },
+        Library {
             name: "LED_SMD",
             description: "LEDs that lie on the board",
-            footprints: chip::leds(),
+            footprints: [chip::leds(), lamp::all()].concat(),
         },
         Library { name: "LED_THT", description: "LEDs with legs", footprints: led::all() },
         Library {
