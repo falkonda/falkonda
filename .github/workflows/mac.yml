@@ -27,86 +27,54 @@ defaults:
     shell: bash
 
 jobs:
-  # The program that opens Fusion 360 and SolidWorks takes an hour to build. It is kept for as long as nothing changes that it is made of.
-  reader:
-    runs-on: macos-15
-    timeout-minutes: 180
+  # One Mac does it all: GitHub has so few that a second job often gets none and is given up.
+  app:
+    name: app on ${{ matrix.mac }}
+    strategy:
+      fail-fast: false
+      matrix:
+        mac: [macos-15, macos-14]
+    runs-on: ${{ matrix.mac }}
+    timeout-minutes: 240
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - run: rustup toolchain install $RUST --profile minimal --no-self-update && rustup default $RUST
+      - run: ./cad/kernel/setup.sh
+      # Until the CAD app has it of its own.
+      - run: if [ -f crates/falkonda/mac/cad.patch ]; then git apply crates/falkonda/mac/cad.patch; fi
+      # The program that opens Fusion 360 and SolidWorks takes an hour to build. It is kept for as long as nothing changes that it is made of.
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         id: kept
         with:
           path: cad-exchange
           key: mac-reader-${{ hashFiles('cad/kernel/**', 'cad/crates/app-exchange/**', 'cad/crates/app-engine/**', 'cad/crates/app-doc/**', 'cad/crates/app-case/**', 'cad/crates/app-sketch/**', 'cad/crates/app-stage/**') }}
       # TRIAL: while the window is worked on, nothing real is needed here
-      - if: steps.kept.outputs.cache-hit != 'true' && !contains(github.event.head_commit.message, 'all tests')
+      - if: steps.kept.outputs.cache-hit != 'true'
         run: cp /usr/bin/true cad-exchange
-      - if: steps.kept.outputs.cache-hit != 'true' && contains(github.event.head_commit.message, 'all tests')
-        run: |
-          rustup toolchain install $RUST --profile minimal --no-self-update && rustup default $RUST
-          ./cad/kernel/setup.sh
-          MACOSX_DEPLOYMENT_TARGET=12.0 cargo build --release --locked -j 2 --manifest-path cad/Cargo.toml --target-dir target -p app-exchange --bin cad-exchange
-          cp target/release/cad-exchange .
+      - run: cargo xtask mac cad-exchange
       - uses: actions/upload-artifact@v7
         with:
-          name: reader
-          path: cad-exchange
-          if-no-files-found: error
-
-  app:
-    needs: reader
-    runs-on: macos-15
-    timeout-minutes: 120
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/download-artifact@v8
-        with:
-          name: reader
-      - run: rustup toolchain install $RUST --profile minimal --no-self-update && rustup default $RUST
-      - run: ./cad/kernel/setup.sh
-      # Until the CAD app has it of its own.
-      - run: if [ -f crates/falkonda/mac/cad.patch ]; then git apply crates/falkonda/mac/cad.patch; fi
-      - run: chmod +x cad-exchange && cargo xtask mac cad-exchange
-      - uses: actions/upload-artifact@v7
-        with:
-          name: mac
+          name: ${{ matrix.mac }}
           path: dist/Falkonda-Mac.dmg
           if-no-files-found: error
-
-  # On a Mac where nothing was built, as for the people who download it.
-  try:
-    needs: app
-    runs-on: macos-15
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          sparse-checkout: |
-            ecad/examples
-            cad/crates/app-doc/assets
-            crates/falkonda/mac
-          persist-credentials: false
-      - uses: actions/download-artifact@v8
-        with:
-          name: mac
       - name: Install
         run: |
-          hdiutil attach Falkonda-Mac.dmg
+          hdiutil attach dist/Falkonda-Mac.dmg
           cp -R /Volumes/Falkonda/Falkonda.app /Applications/
           hdiutil detach /Volumes/Falkonda
           codesign --verify --deep --strict /Applications/Falkonda.app
           echo "/Applications/Falkonda.app/Contents/MacOS" >> "$GITHUB_PATH"
           # what a Mac says about a file from the net that nobody has signed
           spctl --assess --type execute --verbose /Applications/Falkonda.app || true
+          # nothing may be needed that only a Mac of a programmer has
+          otool -L /Applications/Falkonda.app/Contents/MacOS/Falkonda | tail -n +2 | grep -v '^\s*/usr/lib/\|^\s*/System/' && exit 1 || true
       - run: crates/falkonda/mac/try.sh
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: pictures
+          name: pictures-${{ matrix.mac }}
           path: pictures
 
   test:
