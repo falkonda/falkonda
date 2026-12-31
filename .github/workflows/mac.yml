@@ -87,6 +87,7 @@ jobs:
         with:
           sparse-checkout: |
             ecad/examples
+            cad/crates/app-doc/assets
             crates/falkonda/mac
           persist-credentials: false
       - uses: actions/download-artifact@v8

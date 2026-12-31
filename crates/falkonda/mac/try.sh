@@ -30,6 +30,9 @@ osascript -e 'tell application "System Events" to key code 36'; sleep 3; shot 3-
 echo "== a board by double click, while it runs"
 open -a Falkonda "$PWD/blinker/blinker.kicad_pcb"
 sleep 8; alive "board"; shot 4-board
+cp cad/crates/app-doc/assets/upper-link.cad .
+open "$PWD/upper-link.cad" || open -a Falkonda "$PWD/upper-link.cad"
+sleep 8; alive "part"; shot 4-part
 press "k"; sleep 2; shot 5-find
 osascript -e 'tell application "System Events" to key code 53'; sleep 1
 press "o"; sleep 4; shot 6-open
