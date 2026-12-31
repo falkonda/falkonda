@@ -18,5 +18,6 @@ Click the sliders at the top right, or press `Ctrl ,`.
 - **The mouse feels wrong:** **Mouse and keys**, **Steer like**. With a touchpad: drag beside the part to turn it, and use two fingers for
   the wheel.
 - **It moves too much:** **Look**, **Less motion**.
+- **A large part does not turn smoothly:** **Speed**, **The fast card**. It takes over at once.
 - **The laptop gets warm:** **Speed**, **The one that saves power**.
 - **Circuit boards or 3D parts are missing:** **Parts and boards**, **Both**. Everything is installed already.

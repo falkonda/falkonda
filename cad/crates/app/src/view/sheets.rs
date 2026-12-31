@@ -145,11 +145,12 @@ fn mouse(v: &V<'_>) -> El {
 }
 
 /// What renders the realistic pictures just now.
-fn rendered_by() -> String {
+fn rendered_by(card: bool) -> String {
     match app_picture::card_state() {
-        CardState::Off => "The processor renders them. The graphics card joins in while the page for pictures is open, if there is one that can.".into(),
+        CardState::Off if !card => "The processor renders them alone.".into(),
+        CardState::Off => "Nothing is rendered now, so the graphics card rests. It starts by itself when you open Picture. It takes a card from NVIDIA, from 2018 or later.".into(),
         CardState::Preparing => "The graphics card is getting ready, which takes up to a few minutes the first time. Until then the processor renders.".into(),
-        CardState::Ready(name) => format!("Now rendered by {name}."),
+        CardState::Ready(name) => format!("Now rendered by {name}, together with the processor."),
         CardState::Missing => "The processor renders them: this computer has no card for it. It takes one from NVIDIA, from 2018 or later.".into(),
         CardState::Failed(why) => format!("The processor renders them, because the graphics card failed: {why}."),
     }
@@ -159,7 +160,8 @@ fn speed(v: &V<'_>) -> El {
     let (a, t) = (v.a, v.t);
     let card = a.set.card;
     col().kid(group(t, "Drawing this window")).kid(seg(t, "card", true, vec![(None, "Automatic".into(), card == Card::Auto, change(|a| { a.set.card = Card::Auto; a.wants.push(Want::Again); })), (None, "The fast card".into(), card == Card::Fast, change(|a| { a.set.card = Card::Fast; a.wants.push(Want::Again); })), (None, "The one that saves power".into(), card == Card::Thrifty, change(|a| { a.set.card = Card::Thrifty; a.wants.push(Want::Again); }))]))
-        .kid(para(format!("Now drawn by {}. Automatic takes the fast card, but does not wake it when it sleeps, since that takes two seconds.", a.card), small(), t.ink3).margin(7.0, 0.0, 0.0, 0.0))
+        .kid(para(format!("Now drawn by {}. {}", a.card, if a.card_sleeps && !a.card_waits { "The fast card was asleep when the program began, and Automatic does not wake it. Choose \"The fast card\" to wake it now." } else { "Automatic takes the fast card, but does not wake it when it sleeps, since that takes two seconds." }), small(), t.ink3).margin(7.0, 0.0, 0.0, 0.0))
+        .maybe(a.card_waits.then(|| setting(t, "The fast card needs a restart", "Your project opens again afterwards", btn(t, None, "Restart now", Look::Main, act(|a| a.restart_same())))))
         .maybe(a.has_parts().then(|| building(v)))
         .maybe(a.pace.as_ref().map(|p| pace(t, p)))
 }
@@ -172,7 +174,7 @@ fn building(v: &V<'_>) -> El {
     for i in 1..=all { let on = i <= n; let e = row().id(("core", i)).even().h(24.0).round(4.0).cursor(Cursor::Hand).tip(if i == all { "All of them".into() } else { count(i, "core", "cores") }, "", "").click(change(move |a| { a.set.cores = if i == all { 0 } else { i as u32 }; kern_occt::set_threads(i); })); cells = cells.kid(if on { e.fill(t.blue) } else { e.fill(t.well).hover(t.hover) }); }
     let last = a.work().and_then(|w| w.built.as_ref().map(|b| b.ms));
     col().kid(group(t, "Realistic pictures")).kid(switch(t, "Render on the graphics card", a.set.shiny, change(|a| { a.set.shiny = !a.set.shiny; a.pic_card(); })))
-        .kid(para(rendered_by(), small(), t.ink3).margin(7.0, 0.0, 0.0, 0.0))
+        .kid(para(rendered_by(a.set.shiny), small(), t.ink3).margin(7.0, 0.0, 0.0, 0.0))
         .kid(group(t, "Building shapes")).kid(row().min_h(30.0).justify(Put::Between).kid(line("Processor cores", body(), t.ink)).kid(text(format!("{n} of {all}"), mid().even()).ink(t.ink))).kid(cells)
         .kid(para("The screen always comes first, so it stays smooth while the cores work.", small(), t.ink3).margin(7.0, 0.0, 0.0, 0.0))
         .maybe(last.map(|ms| row().margin(16.0, 0.0, 0.0, 0.0).min_h(36.0).justify(Put::Between).kid(line(format!("The part was last built in {} ms", fmt(ms, if ms < 100.0 { 1 } else { 0 })), body(), t.ink2)).kid(btn(t, None, "Build it anew", Look::Plain, act(|a| a.build_anew())))))
