@@ -1,22 +1,25 @@
 //! What a board still takes when everything on it sleeps, which decides how long a battery lasts.
 
-use crate::cell;
+use crate::drain::{Drain, Way, row};
 use crate::element::{Does, Element, End};
 use crate::figures::IDLE;
-use crate::input::{Input, NOBODY};
+use crate::input::{Input, LITHIUM, NOBODY, is_cell_name};
 use crate::known::{self, ChipKind};
 use crate::state::Other;
 use crate::stand::is_supply;
 use crate::view::is_called;
 use crate::{Bench, State, Work};
 use ecad_board::NetId;
-use ecad_roles::Kind;
+use ecad_roles::{Kind, NetKind};
 use std::collections::HashMap;
 
 /// What a chip takes asleep of which nothing is known, in amperes. Half of those that are known take less than 3 µA.
 const USUAL: f64 = 3e-6;
 /// The same of a linear regulator.
 const LINEAR: f64 = 50e-6;
+/// The pins that turn something on, and less than this doesn't.
+const TURNS_ON: [&str; 8] = ["EN", "ENABLE", "ON", "CE", "SHDN", "ON/OFF", "EN1", "EN2"];
+const ON: f64 = 0.4;
 /// As good as cut.
 const CUT: f64 = 1e9;
 /// The field in which the drawing can say it: `Sleep = 5uA`.
@@ -24,9 +27,9 @@ const FIELD: &str = "Sleep";
 
 /// How well something is known that a part takes asleep.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Rests {
+pub enum Why {
     /// By its field `Sleep`, by its data sheet or by what is usual for its family.
-    Known,
+    Sheet,
     /// Nobody knows it: usual for chips.
     Guess,
     /// It follows from the circuit, as for a lamp or two resistors.
@@ -35,11 +38,11 @@ pub enum Rests {
 
 /// Who takes how much of what the board takes asleep.
 #[derive(Clone, Copy, PartialEq, Debug)]
-pub struct Taker {
+pub struct Sleeper {
     pub part: u32,
     /// Its share of what comes out of the battery, in amperes.
     pub amps: f64,
-    pub how: Rests,
+    pub how: Why,
 }
 
 /// A board on which all programs sleep.
@@ -51,36 +54,18 @@ pub struct Asleep {
     pub is_battery: bool,
     pub amps: f64,
     /// Those that take the most first.
-    pub takers: Vec<Taker>,
-}
-
-/// So many days in words, no more exact than anybody knows it.
-pub fn lasts(days: f64) -> String {
-    let round = |v: f64| {
-        let step = 10_f64.powf(v.log10().floor() - 1.0).max(1.0);
-        (v / step).round() * step
-    };
-    match days {
-        // By then it is empty by itself.
-        d if d > 3650.0 => "more than 10 years".to_owned(),
-        d if d > 730.0 => format!("about {:.1} years", d / 365.25),
-        d if d > 60.0 => format!("about {} months", round(d / 30.44)),
-        d if d > 2.0 => format!("about {} days", round(d)),
-        d => format!("about {} hours", round((d * 24.0).max(1.0))),
-    }
+    pub takers: Vec<Sleeper>,
 }
 
 impl Asleep {
-    /// How many days a full battery lasts that holds so much, in ampere-hours.
-    pub fn days(&self, holds: f64) -> f64 {
-        /// The last part of it doesn't come out any more.
-        const USED: f64 = 0.85;
-        USED * holds / self.amps.max(1e-9) / 24.0
+    /// How long each 1,000 mAh last, in words.
+    pub fn lasts(&self) -> String {
+        Drain::time(crate::ages::empties(1.0, self.amps, 25.0) * 3600.0)
     }
 
     /// The part of it that is only guessed.
     pub fn guessed(&self) -> f64 {
-        let own = self.takers.iter().filter(|t| t.how == Rests::Guess);
+        let own = self.takers.iter().filter(|t| t.how == Why::Guess);
         own.map(|t| t.amps).sum::<f64>() / self.amps.max(1e-12)
     }
 }
@@ -93,7 +78,12 @@ impl Bench<'_> {
             let text = text.trim().trim_end_matches(['a', 'A']);
             ecad_roles::value::number(text).filter(|v| (0.0..10.0).contains(v))
         });
-        told.or_else(|| known::asleep(&view.names(part)))
+        let names = view.names(part);
+        let read = || row(&names).map(|r| match (r.way, r.rests) {
+            (Way::Itself | Way::Told, Some(rests)) => rests,
+            _ => r.works,
+        });
+        told.or_else(read).or_else(|| known::asleep(&names))
     }
 
     /// Whether a program decides if a part is on, so that it is off while that sleeps.
@@ -103,17 +93,16 @@ impl Bench<'_> {
             p != part && view.known(p).is_some_and(|k| k.kind == ChipKind::Program) && !view.is_absent(p)
         };
         view.pads(part)
-            .filter(|&r| is_called(&view.pin(r), &["EN", "ENABLE", "ON", "CE", "SHDN", "ON/OFF", "EN1", "EN2"]))
+            .filter(|&r| is_called(&view.pin(r), &TURNS_ON))
             .any(|r| !is_supply(&view, view.net(r)) && view.on(view.net(r)).iter().any(|r| is_program(r.part)))
     }
 
     /// The nets of a battery to which nothing on the board is made to bring one, as it is soldered on.
     fn bare_battery(&self) -> Option<NetId> {
         let view = self.view();
-        let names = ["VBAT", "BAT", "BATT", "+BATT", "VBATT", "LIPO", "BAT+", "+BAT"];
         let nets = (0..self.board.nets.len() as u32).map(NetId);
         nets.filter(|&n| view.on(n).len() >= 3 && !view.is_low(n))
-            .find(|&n| names.contains(&view.net_name(n).rsplit('/').next().unwrap_or("").to_uppercase().as_str()))
+            .find(|&n| is_cell_name(view.net_name(n)))
             // The backup of a clock is no battery that feeds the board.
             .filter(|&n| view.on(n).iter().any(|r| matches!(view.part_kind(r.part), Kind::Transistor | Kind::Regulator | Kind::Diode)))
     }
@@ -123,7 +112,7 @@ impl Bench<'_> {
     pub fn asleep(&self) -> Result<Option<Asleep>, String> {
         let view = self.view();
         let mut list: Vec<Element> = self.elements.clone();
-        let mut how: HashMap<u32, Rests> = HashMap::new();
+        let mut how: HashMap<u32, Why> = HashMap::new();
         let own = |i: &Input| i.cells > 0 || i.part.is_some_and(|p| view.part(p).kind == Kind::Battery);
         let mut fed: Option<(usize, NetId, f64, bool)> =
             self.inputs.iter().find(|i| own(i)).map(|i| (i.element, i.net, i.volts, true));
@@ -137,8 +126,8 @@ impl Bench<'_> {
             list[i.element].does = Does::Resistor { ohms: CUT };
         }
         if let Some(net) = bare {
-            fed = Some((list.len(), net, cell::USUAL, true));
-            let does = Does::Source { volts: cell::USUAL, ohms: 0.08 };
+            fed = Some((list.len(), net, LITHIUM, true));
+            let does = Does::Source { volts: LITHIUM, ohms: 0.08 };
             list.push(Element { part: NOBODY, does, ends: vec![End::Net(net), End::Ground] });
         }
         let Some((source, net, volts, is_battery)) = fed else { return Ok(None) };
@@ -159,7 +148,7 @@ impl Bench<'_> {
             let is_off = self.is_led(part);
             let is_program = view.known(part).is_some_and(|k| k.kind == ChipKind::Program);
             let mut take = |known: Option<f64>, usual: f64| {
-                how.insert(part, if known.is_some() { Rests::Known } else { Rests::Guess });
+                how.insert(part, if known.is_some() { Why::Sheet } else { Why::Guess });
                 known.unwrap_or(usual)
             };
             match e.does {
@@ -191,14 +180,39 @@ impl Bench<'_> {
             }
         }
         list.extend(more);
-        let state: State = self.run_with(Work::Normal, false, &Other { list: Some(&list), keeps: false, ..Other::of(&|_| None) }, &HashMap::new())?;
+        let run = |list: &[Element]| -> Result<State, String> {
+            self.run_with(Work::Normal, false, &Other { list: Some(list), keeps: false, ..Other::of(&|_| None) }, &HashMap::new())
+        };
+        let mut state = run(&list)?;
+        // What a supply turned on that is away now goes off too, and maybe the next one with it.
+        for _ in 0..4 {
+            let is_low = |e: &Element| {
+                e.part != NOBODY
+                    && matches!(e.does, Does::Linear { .. } | Does::Switching { .. } | Does::Switch { .. })
+                    && view.pads(e.part).any(|r| is_called(&view.pin(r), &TURNS_ON)
+                        && (view.pin(r) == "SHDN" || !view.roles.pad(r).function.contains("~{"))
+                        && view.net(r) != NetId::NONE && view.kind(r) != NetKind::Ground
+                        && view.on(view.net(r)).len() > 1 && state.volts[view.net(r).0 as usize].abs() < ON)
+            };
+            let off: Vec<u32> = list.iter().filter(|e| is_low(e)).map(|e| e.part).collect();
+            if off.is_empty() {
+                break;
+            }
+            for e in list.iter_mut().filter(|e| off.contains(&e.part)) {
+                if matches!(e.does, Does::Linear { .. } | Does::Switching { .. } | Does::Switch { .. } | Does::Load { .. }) {
+                    e.does = Does::Resistor { ohms: CUT };
+                    e.ends.truncate(2);
+                }
+            }
+            state = run(&list)?;
+        }
         let amps = state.amps[source][0].abs();
         let at = state.volts[net.0 as usize].abs().max(0.1);
         // All that comes in becomes heat somewhere, so that the heat tells who takes it.
-        let mut takers: Vec<Taker> = state.watts.iter().zip(0..).filter(|w| *w.0 / at > 1e-9).map(|(w, part)| Taker {
+        let mut takers: Vec<Sleeper> = state.watts.iter().zip(0..).filter(|w| *w.0 / at > 1e-9).map(|(w, part)| Sleeper {
             part,
             amps: w / at,
-            how: how.get(&part).copied().unwrap_or(Rests::Follows),
+            how: how.get(&part).copied().unwrap_or(Why::Follows),
         }).collect();
         takers.sort_by(|a, b| b.amps.total_cmp(&a.amps));
         Ok(Some(Asleep { net, volts, is_battery, amps, takers }))

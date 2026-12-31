@@ -403,6 +403,7 @@ impl App {
             (self.broken.open, Command::Broken),
             (self.encased.open, Command::Encase),
             (self.ages.open, Command::Ages),
+            (self.battery.open, Command::Battery),
             (self.analyzer.open, Command::Analyzer),
             (self.signals.open, Command::Signals),
             (self.shocks.open, Command::Shocks),
@@ -430,6 +431,9 @@ impl App {
         }
         if self.broken.open && keep != Command::Broken {
             self.broken_or_not();
+        }
+        if self.battery.open && keep != Command::Battery {
+            self.battery_or_not();
         }
         if self.ages.open && keep != Command::Ages {
             self.ages_or_not();

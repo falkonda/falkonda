@@ -9,7 +9,7 @@ use crate::input::Key;
 use crate::line::Line;
 use crate::theme;
 use crate::ui::{Area, Side, Ui, id, text};
-use ecad_bench::{Doing, Tap, amps};
+use ecad_bench::{Doing, Tap, Wifi, amps};
 use std::path::PathBuf;
 
 /// So many lines of what a processor said are seen.
@@ -25,7 +25,9 @@ impl App {
         let part = live.asks.take();
         live.programs.retain(|p| p.0 != part);
         live.programs.push((part.clone(), path.clone()));
-        if live.open {
+        if self.battery.open {
+            // That page runs it by itself.
+        } else if live.open {
             live.send(Order::Load(part, path));
         } else {
             self.plug_in_or_not();
@@ -44,6 +46,15 @@ impl App {
 }
 
 impl Live {
+    /// Those that were chosen by hand.
+    pub(crate) fn programs(&self) -> &[(Option<String>, PathBuf)] {
+        &self.programs
+    }
+
+    pub(crate) fn router(&self) -> &Wifi {
+        &self.wifi
+    }
+
     pub(crate) fn is_typing(&self) -> bool {
         self.open && self.typing.is_some()
     }

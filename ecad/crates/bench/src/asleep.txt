@@ -1,7 +1,7 @@
-# What chips still take when everything sleeps, in microamperes. Typical figures of data sheets at 25 °C, rounded.
-# The start of the name decides, the longest one wins.
+# What chips still take when everything sleeps, in microamperes, of those that are not in `drain/drain.txt`. By heart, from
+# typical figures of data sheets at 25 °C, rounded. The start of the name decides, the longest one wins.
 # Processors: the deepest sleep from which their own clock wakes them. Regulators: what they take without a load.
-# Others: at rest, or switched off by a command, as a careful program leaves them.
+# Others: at rest or switched off by a command, as a careful program leaves them.
 ESP32 10
 ESP32-C 6
 ESP32-C5 12
@@ -61,23 +61,18 @@ AT24 1
 24AA 1
 CAT24 1
 SX126 1
-SX127 1
-RFM95 1
 NRF24 1
 CH340 50
 CP2102N 130
 CP2102 100
 CP2104 100
 FT23 70
-WS2812 600
-SK6812 700
 APA102 700
 LSM6 3
 LIS3 1
 LIS2 1
 ICM-4 7
 ICM-2 8
-MPU 5
 BMI 3
 BMP 1
 BME 1
@@ -86,15 +81,10 @@ BNO 20
 QMC 3
 HMC5 2
 MMC5 1
-SHT3 0.3
-SHT4 0.1
-SHT4X 0.1
 HDC 0.1
 SI70 0.1
 STTS22 0.5
 TMP1 1
-MAX17048 4
-MAX1704 4
 DS3231 1
 PCF8563 1
 RV-3028 0.1
@@ -110,55 +100,36 @@ PCF857 3
 SGM40567 1
 BQ25101 1
 BQ2407 7
-MCP73831 2
-MCP7383 2
 TP4054 2
 TP4056 2
 LTC4054 2
 # Regulators.
-AMS1117 5000
-LM1117 5000
 AZ1117 4000
-LD1117 5000
 NCP1117 6000
 TLV1117 80
 AP1117 5000
 SPX1117 5000
-LM78 5000
-L78 5000
-7805 5000
-7812 5000
-AP2112 55
 AP2114 65
 AP2204 25
 AP7361 60
 AP7365 35
 AP7333 65
-XC6206 1
 XC6210 35
 XC6220 8
 XC6222 100
-MIC5205 80
-MIC5219 80
 MIC5504 38
-ME6211 40
-RT9080 2
 RT9013 25
 RT9193 90
-HT73 4
 HT75 3
 SGM2040 1
 SGM2036 1
-TPS7A02 0.03
 TPS782 0.5
 TPS706 1.3
 TLV700 31
 TLV702 31
 TLV733 34
-TLV755 25
 TLV757 25
 TLV743 34
-MCP1700 1.6
 MCP1702 2
 MCP1703 2
 MCP1825 120

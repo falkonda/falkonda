@@ -41,7 +41,7 @@ const CABLE: f64 = 0.01;
 /// That of the mains up to a plug.
 const WIRES: f64 = 0.4;
 /// That of a cell with its contacts and what is inside.
-const CELL: f64 = 0.08;
+pub(crate) const CELL: f64 = 0.08;
 
 /// The rails that an element passes power between, and whether it does so both ways.
 fn passes(b: &Builder, rails: &Rails, e: &Element) -> Option<(u32, u32, bool)> {
@@ -206,10 +206,24 @@ fn battery_volts(text: &str) -> f64 {
     }
 }
 
+/// The voltage of one cell of a battery and how many are in a row, if all together have so many volts.
+pub(crate) fn cells_of(text: &str, volts: Option<f64>) -> (f64, u32) {
+    let one = battery_volts(text);
+    let count = match volts {
+        Some(volts) => (volts / one).round().max(1.0) as u32,
+        None => holder(text).map_or(1, |h| h.1),
+    };
+    (one, count)
+}
+
 /// Whether a battery is plugged in at a connector.
-fn is_cell(v: &View, r: PadRef) -> bool {
+pub(crate) fn is_cell(v: &View, r: PadRef) -> bool {
     let text = v.about(r.part);
-    v.by_number(r.part).len() <= 3
+    // Some plugs have more pads, which only hold them.
+    let mut nets: Vec<NetId> = v.pads(r.part).map(|p| v.net(p)).filter(|n| *n != NetId::NONE).collect();
+    nets.sort_unstable();
+    nets.dedup();
+    (v.by_number(r.part).len() <= 3 || nets.len() <= 2)
         && (["BATT", "LI-ION", "LIION", "LIPO", "18650", "21700"].iter().any(|w| text.contains(w))
             || is_called(&v.net_name(v.net(r)).to_uppercase(), &["VBAT", "BAT", "BATT", "+BATT"]))
 }
@@ -492,7 +506,10 @@ impl Builder<'_> {
             }
             let net = rails.main(&v, rail);
             let told = rails.volts[rail as usize];
-            let volts = told.unwrap_or_else(|| guess(self, rails, rail, None));
+            // Soldered on, or with a holder that says nothing.
+            let is_cell = told.is_none() && is_cell_name(v.net_name(net));
+            let usual = |b: &Self| if is_cell { LITHIUM } else { guess(b, rails, rail, None) };
+            let volts = told.unwrap_or_else(|| usual(self));
             rails.learn(net, volts);
             let element = self.elements.len();
             self.add(NOBODY, Does::Source { volts, ohms: CABLE }, [End::Net(net), End::Ground]);
@@ -502,7 +519,7 @@ impl Builder<'_> {
                 part: None,
                 volts,
                 is_guess: told.is_none(),
-                cells: 0,
+                cells: u32::from(is_cell),
                 is_mains: behind(self, rails, rail).is_mains,
                 span: None,
             });
@@ -510,6 +527,15 @@ impl Builder<'_> {
             spread(self, rails, &mut fed);
         }
     }
+}
+
+/// A lithium cell most of the time, in volts.
+pub(crate) const LITHIUM: f64 = 3.7;
+
+/// Whether a net is called like the upper end of a battery that feeds a board.
+pub(crate) fn is_cell_name(net: &str) -> bool {
+    const NAMES: [&str; 8] = ["VBAT", "BAT", "BATT", "+BATT", "VBATT", "LIPO", "BAT+", "+BAT"];
+    NAMES.contains(&net.rsplit('/').next().unwrap_or("").to_uppercase().as_str())
 }
 
 /// The part of an element that belongs to none.

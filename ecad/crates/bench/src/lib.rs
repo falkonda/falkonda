@@ -22,14 +22,15 @@
 //! # Ok::<(), Box<dyn std::error::Error>>(())
 //! ```
 
-mod asleep;
 mod ages;
+mod asleep;
 mod capacitor;
 mod cell;
 mod checked;
 mod cure;
 pub mod conducted;
 mod copper;
+mod drain;
 mod drive;
 mod element;
 mod fault;
@@ -43,7 +44,7 @@ pub mod known;
 mod life;
 mod live;
 /// What logic chips do.
-pub use asleep::{Asleep, Rests, Taker, lasts};
+pub use asleep::{Asleep, Sleeper, Why};
 pub use live::logic;
 mod lost;
 mod made;
@@ -63,6 +64,7 @@ mod state;
 mod strain;
 mod time;
 mod told;
+pub use told::reads_load;
 mod trial;
 mod triangle;
 mod view;
@@ -71,6 +73,7 @@ mod warm;
 pub use ages::{Age, Ages, Fate, Habits, Known, Load as Switches, Often, Store, Until, Wears, count, often, rate};
 pub use cell::Fades;
 pub use copper::{Copper, Losses, Mostly, Reached, Way};
+pub use drain::{Asks as Drains, FIELD as BATTERY, Told as Drained, Battery, Cells, Drain, Eater, Help, Looks, Rhythm, Seen, Taker, Stage as Times, Way as Rests};
 pub use drive::Switched;
 pub use element::{Curve, Does, Element, End};
 pub use fault::{Case, Cases, Fault, Suspect, Verdict};
@@ -219,6 +222,9 @@ pub struct Bench<'a> {
     pub joined: Vec<u32>,
     /// Parts whose heat is told, with their watts normally and at most.
     pub heat: Vec<(u32, f64, f64)>,
+    /// Nets of resistors at digital pins are worked out in the circuit too when the board runs, for whoever wants to
+    /// know each current.
+    is_exact: bool,
     sets: Vec<spread::Set>,
     gated: Vec<drive::Gated>,
     rails: Rails,
@@ -353,6 +359,7 @@ impl<'a> Bench<'a> {
             elements,
             parts,
             inputs,
+            is_exact: false,
             conflicts,
             off,
             switched,

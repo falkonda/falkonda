@@ -51,6 +51,7 @@ Falkonda's own.
 | `Shift F12` | return current path |
 | `Shift F5` | check in enclosure |
 | `Alt A` | lifetime: what ages, and when |
+| `Alt B` | battery life, comes with the version after 0.7.0 |
 | `Alt F12` | failure analysis: break each part once |
 | `Ctrl M` | fabrication files (Gerber) |
 | `Ctrl P` | print, or make a PDF |

@@ -329,7 +329,15 @@ const WORDS: &[(Command, &[Origin], &[&str])] = &[
     (
         Command::Ages,
         &[],
-        &["Lifetime", "Wear", "MTBF", "Reliability", "Battery life", "Endurance", "Derating", "Worn out", "End of life", "Relay life"],
+        &["Lifetime", "Wear", "MTBF", "Reliability", "Endurance", "Derating", "Worn out", "End of life", "Relay life"],
+    ),
+    (
+        Command::Battery,
+        &[],
+        &[
+            "Battery", "Runtime", "How long does the battery last", "Days", "mAh", "LiPo", "Coin cell", "Current consumption", "Power consumption", "Power budget",
+            "Low power", "Deep sleep", "Sleep current", "Quiescent current", "Standby", "Power profiler", "Energy",
+        ],
     ),
     (
         Command::Shocks,
@@ -664,6 +672,7 @@ const WORDS: &[(Command, &[Origin], &[&str])] = &[
     (Command::Shocks, &[], &["Sparks and kicks"]),
     (Command::Broken, &[], &["Break each part once"]),
     (Command::Ages, &[], &["What ages, and when"]),
+    (Command::Battery, &[], &["What empties the battery"]),
     (Command::Analyzer, &[], &["Measure antennas and lines, as a network analyzer does"]),
     (Command::Space, &[], &["Picture", "Look at the board", "See the board in 3D", "Show the board in 3D, or flat again"]),
     (Command::Fit, &[], &["See everything", "Whole board", "Overview", "Show the whole board"]),

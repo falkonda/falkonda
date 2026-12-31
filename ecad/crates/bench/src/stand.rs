@@ -313,6 +313,15 @@ impl Builder<'_> {
         let anodes = self.called(part, &["A", "ANODE"]);
         let cathodes = self.called(part, &["K", "C", "CATHODE", "KATHODE"]);
         let nets = self.view.by_net(part, |_| true);
+        // Some only say `+` and `-`.
+        if let (&[a, b], [], []) = (pads, &anodes[..], &cathodes[..]) {
+            let names = [a, b].map(|r| self.view.pin(r));
+            match [names[0].trim(), names[1].trim()] {
+                ["+", "-"] => return vec![(a, b)],
+                ["-", "+"] => return vec![(b, a)],
+                _ => {}
+            }
+        }
         match (&anodes[..], &cathodes[..]) {
             // Both ways, for surges.
             ([_, _], []) if nets.len() == 2 => Vec::new(),

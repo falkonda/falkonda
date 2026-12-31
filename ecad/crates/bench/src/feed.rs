@@ -115,7 +115,11 @@ pub(crate) fn outputs(v: &View, rails: &Rails, part: u32) -> Vec<Output> {
         }
     };
     let bonds = v.roles.bonds.iter();
-    let coils = bonds.filter(|b| b.kind == BondKind::Switching && b.to.part == part);
+    // A small coil that keeps noise from a supply pin, or fits an antenna, isn't one that a regulator switches.
+    let is_radio = matches!(v.processor(part), Some(ecad_mcu::Chip::Esp(_)));
+    let takes_power = |r: PadRef| ["VDD", "VCC", "AVDD", "AVCC"].iter().any(|w| v.pin(r).starts_with(w));
+    let is_coil = |b: &&ecad_roles::Bond| b.kind == BondKind::Switching && b.to.part == part && !is_radio && !takes_power(b.to);
+    let coils = bonds.filter(is_coil);
     let mut steps_up = false;
     for bond in coils {
         let Some(far) = v.roles.other_side(bond.from) else { continue };
@@ -284,6 +288,16 @@ fn by_current(b: &Builder, rails: &Rails, o: &Output, known: known::Regulator) -
     (sum > 0.0 && (b.is_loose || volts < 200.0)).then_some(if is_below(b, rails, o) { -volts } else { volts })
 }
 
+/// The pins of a chip that feeds a board from a plug or else from its battery: plug, battery and what it feeds.
+fn power_path(v: &View, part: u32) -> Option<[PadRef; 3]> {
+    let pad = |names: &[&str]| {
+        v.pads(part).find(|&r| is_called(&v.pin(r), names) && is_supply(v, v.net(r)) && v.kind(r) != NetKind::Ground)
+    };
+    let own = [pad(&["VBUS", "VIN", "IN", "ACIN", "DCIN", "PMID"])?, pad(&["VBAT", "BAT", "BATT"])?, pad(&["VSYS", "SYS"])?];
+    let nets = own.map(|r| v.net(r));
+    (nets[0] != nets[1] && nets[1] != nets[2] && nets[0] != nets[2]).then_some(own)
+}
+
 /// Whether the pin that turns a regulator on is held at ground.
 fn is_off(v: &View, part: u32) -> bool {
     v.pads(part).any(|r| {
@@ -351,6 +365,30 @@ impl Builder<'_> {
             }
             return true;
         }
+        let mut own = o.clone();
+        if let Some([plug, battery, feeds]) = power_path(&v, part).filter(|_| !o.is_up) {
+            let is_path = rails.of(v.net(feeds)) == rails.of(o.sense);
+            if is_path && !o.has_coil {
+                if let Some(volts) = [plug, battery].iter().find_map(|&r| rails.volts(v.net(r))) {
+                    rails.learn(o.sense, volts);
+                }
+                for from in [plug, battery] {
+                    self.add(part, Does::Diode(Curve::Ideal(0.1)), [End::Pad(from), o.out]);
+                }
+                if !is_chip {
+                    self.say(part, Grade::Guess, "feeds the board from its plug, or else from the battery, with 0.1 Ω");
+                }
+                return true;
+            }
+            if is_path {
+                self.add(part, Does::Diode(Curve::Ideal(0.05)), [End::Pad(battery), End::Net(o.sense)]);
+            } else {
+                // What else it makes comes out of what it feeds.
+                own.inputs = vec![feeds];
+            }
+        }
+        let o = &own;
+        let input = o.inputs.first().copied().unwrap_or(input);
         // Half of the supply of a memory, for the ends of its lines.
         let is_half = is_called(&v.net_name(o.sense).to_uppercase(), &["VTT"]);
         if is_half {

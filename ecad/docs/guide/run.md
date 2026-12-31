@@ -223,6 +223,25 @@ What hangs on the mains is not tried at all.
 
 As a command: `ecad broken board.kicad_pcb --test +3V3,+5V --table faults.csv`. With names of parts, only those are broken.
 
+## How long the battery lasts
+
+**Battery life** (`Alt B`, or in the list of *Simulate*) runs your real program from the battery until it has slept and woken a few
+times, and says how many days that gives. This comes with the version after 0.7.0.
+
+![Battery life: days, what would help and what empties the battery](../pictures/battery-life.webp)
+
+- **Battery**: type what is printed on it, such as `LiPo 1200 mAh`, `CR2032` or `3xAA`. It is kept in the part, on the board and in
+  the schematic.
+- **Program**: the newest one near the board is taken, or choose one.
+- **What would help most** gives the days for each step alone.
+- **What empties the battery** lists all that takes a current, the greatest first. A click shows it awake and asleep, and on the board.
+- **Not known** names the parts whose current no data sheet told. Type it there, such as `5 uA`.
+
+On boards that others measured, this was off by about a quarter at most, to both sides. A real battery also loses with age and in the cold, and
+Wi-Fi takes more where the router is far.
+
+As a command: `ecad battery board.kicad_pcb --battery "LiPo 1200 mAh" --program sleeper.bin`.
+
 ## What ages, and when
 
 **Lifetime** (`Alt A`, or in the list of *Simulate*) tells which part goes first, after how many years, and what

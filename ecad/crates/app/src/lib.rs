@@ -43,6 +43,7 @@ mod add_parts;
 mod advice;
 pub mod aide;
 pub mod ages;
+pub mod battery;
 mod analyzer;
 mod chart;
 pub mod app;

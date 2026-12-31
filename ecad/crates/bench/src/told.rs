@@ -110,6 +110,11 @@ fn without_load(b: &mut Builder, rails: &Rails, part: u32, text: &str, told: Opt
     }
 }
 
+/// Whether the field Load can be this.
+pub fn reads_load(text: &str) -> bool {
+    read(text).is_some()
+}
+
 /// Gives each part the loads that its field tells.
 pub(crate) fn take(b: &mut Builder, rails: &Rails) {
     let v = b.view;

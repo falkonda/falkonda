@@ -19,6 +19,8 @@ mod python;
 mod rule;
 mod shaft;
 mod sound;
+pub(crate) mod tally;
+pub(crate) mod watch;
 mod web;
 pub(crate) mod wired;
 mod world;
