@@ -33,6 +33,7 @@ Falkonda's own.
 | --- | --- |
 | `F7` | look for mistakes |
 | `Shift F7` | signals and radio noise |
+| `Alt F7` | pairs, side by side |
 | `F8` | bring over what changed in the schematic |
 | `Shift F8` | place and route in one go |
 | `Alt F8` | smaller, cheaper or cooler boards |

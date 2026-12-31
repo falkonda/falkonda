@@ -374,6 +374,11 @@ const WORDS: &[(Command, &[Origin], &[&str])] = &[
     ),
     (Command::Returns, &[Altium], &["Return Path"]),
     (
+        Command::Pairs,
+        &[],
+        &["Skew", "Intra-pair skew", "Phase tuning", "Phase match", "Differential pair", "Fiber weave", "Glass weave", "Laminate", "Material"],
+    ),
+    (
         Command::Analyzer,
         &[],
         &[

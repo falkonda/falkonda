@@ -92,6 +92,7 @@ stands alone, so the window and the `ecad` command use the same code. How they f
 | `antenna` | Antennas made of the copper of a board, and what a network analyzer would see of them |
 | `vna` | A network analyzer for boards that are not built yet, and the small parts that match an antenna or tune an NFC coil. In the app with F12: click an antenna or two pads |
 | `returns` | Where the current of a fast signal comes back in the copper below, which gaps it has to go round, and what helps |
+| `pairs` | Where along its way one line of a pair falls behind, teeth that put it right there, and what the glass in the board adds |
 | `solder` | Which small parts would stand up or sit askew in the oven, because one pad warms up slower or has more paste, and how fast the oven may be. `ecad solder` and in the list of mistakes. An estimate, never a promise |
 | `noise` | What a board sends out by accident: which signal or regulator, by which cable, and how that stands to the FCC and CE limits. An estimate, never a pass |
 | `channel` | Fast signals of a finished board as such networks: what each receiver sees, whether that is enough, why, and what would make it better |

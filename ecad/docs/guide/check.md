@@ -61,6 +61,32 @@ ecad simulate board.kicad_pcb --case         # the whole simulation, in the case
 The air inside was within a few percent to 22 % of what makers of cases publish. It doesn’t replace a
 thermometer in the first real device, and it never says that a device is safe.
 
+## Pairs, side by side
+
+Fast plugs such as USB 3, HDMI and PCI Express send each signal over two lines. Both have to arrive together, and run
+side by side all the way. In a bend the outer line falls behind.
+
+1. Open *Check → Pairs, side by side* (`Alt F7`). The worst pair is shown first. Click on any track to see its pair.
+2. The curve shows how far one line is behind, from chip to chip. Point at it to see the place on the board.
+3. Click **Mend it where it happens**. Small teeth on the line that is ahead put both side by side again. If a rule of
+   the board stops it, you can do it anyway.
+
+Boards have woven glass inside, and a line over a thread is slower than one between two. The panel says how much that
+can be. **Lead it in a slight zigzag** makes it small, and so does a tick at **The factory turns the board**. Say the turn in your order too:
+some factories want more money for it.
+
+At the end of the panel you choose how fast the signals are, and the material, the glass and the copper of the board.
+
+```sh
+ecad pairs board.kicad_pcb                    # pairs with a line that is behind, and where
+ecad pairs board.kicad_pcb --mend             # put them right there
+ecad pairs board.kicad_pcb USB3 --zigzag      # one pair in a slight zigzag over the glass
+ecad pairs board.kicad_pcb --turn 10          # ask the factory to turn the board
+ecad pairs board.kicad_pcb --material "Megtron 6 1078" --foil hvlp
+```
+
+What the glass does is an estimate: nobody knows where its threads will lie under your pair.
+
 ## Fast signals and radio noise
 
 *Check → Signals and radio noise* (`Shift F7`) says whether clocks ring, whether fast data arrives, and how loud the

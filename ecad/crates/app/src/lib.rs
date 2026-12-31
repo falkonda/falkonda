@@ -172,6 +172,7 @@ mod repeats;
 mod replace;
 mod table;
 pub mod rescue;
+mod pairs;
 mod returns;
 mod rooms;
 mod routing;

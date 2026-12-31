@@ -70,6 +70,7 @@ mod repeats;
 mod replace;
 mod table;
 mod rescue;
+mod pairs;
 mod returns;
 mod rows;
 mod schematic;

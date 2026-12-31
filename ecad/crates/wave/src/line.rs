@@ -1,8 +1,8 @@
 //! One or several tracks beside each other as a real line, with all loss, at one frequency.
 //!
-//! Insulation follows the wideband Debye model of Djordjevic and Sarkar: permittivity falls a
-//! little with frequency, by as much as the loss asks for. Copper goes over from its plain
-//! resistance to that of its skin. Both keep an effect from coming before its cause, which matters
+//! Insulation follows the wideband Debye model of Djordjevic and Sarkar, or the loss at several
+//! frequencies where the material is known: permittivity falls a little with frequency, by as much as
+//! the loss asks for. Copper goes over from its plain resistance to that of its skin. Both keep an effect from coming before its cause, which matters
 //! once a signal in time is worked out from this.
 
 use crate::dense::{Square, exp, sqrt};
@@ -14,10 +14,6 @@ use ecad_sim::Complex;
 use std::f64::consts::{PI, TAU};
 use std::sync::Arc;
 
-/// The frequency that makers give permittivity and loss for, in hertz.
-const GIVEN_AT: f64 = 1e9;
-/// Where permittivity begins and ends to fall, in radians per second.
-const FALLS: [f64; 2] = [1e4, 1e12];
 /// Losses are worked out for a cut in millimetres.
 const PER_METRE: f64 = 1e3;
 
@@ -102,18 +98,19 @@ impl Line {
 
     pub fn at(&self, hertz: f64) -> AtFrequency {
         let omega = TAU * hertz;
-        let square = self.surface.square(hertz);
+        let [square, inside] = self.surface.square(hertz);
         let direct = |i: usize| self.surface.resistivity / (self.losses.area[i] * 1e-6);
         let along = Square::from_fn(self.tracks(), |i, j| {
-            let skin = square * self.losses.narrow[i][j] * PER_METRE;
+            let narrow = self.losses.narrow[i][j] * PER_METRE;
+            let skin = Complex::new(square * narrow, inside * narrow);
             let copper = if i == j {
                 let direct = direct(i);
-                sqrt(Complex::new(direct * direct, 2.0 * skin * skin))
+                sqrt(Complex::from(direct * direct) + skin * skin)
             } else {
                 // Tracks take part in each other's loss once there is a skin.
                 let own = square * self.losses.narrow[i][i] * PER_METRE;
                 let part = own / own.hypot(direct(i));
-                Complex::new(skin * part, skin * part)
+                skin * Complex::from(part)
             };
             copper + Complex::new(0.0, omega * self.ideal.inductance[i][j])
         });
@@ -121,7 +118,8 @@ impl Line {
         let across = Square::from_fn(self.tracks(), |i, j| {
             let mut c = Complex::new(self.ideal.capacitance[i][j], 0.0);
             for share in &self.losses.shares {
-                c += material(share.loss, hertz) * Complex::new(share.capacitance[i][j], 0.0);
+                let [more, loss] = share.curve.at(hertz);
+                c += Complex::new(more, -loss) * Complex::from(share.capacitance[i][j]);
             }
             c * grows * Complex::new(0.0, omega)
         });
@@ -141,18 +139,6 @@ impl Line {
 
 /// Of a neper.
 pub const DECIBELS: f64 = 8.685_889_638_065_037;
-
-/// How far the permittivity of a material is from what the maker says, as a part of that.
-fn material(loss: f64, hertz: f64) -> Complex {
-    let falls = |omega: f64| {
-        let [low, high] = FALLS;
-        let size = ((high * high + omega * omega) / (low * low + omega * omega)).ln() / 2.0;
-        Complex::new(size, (omega / high).atan() - (omega / low).atan())
-    };
-    let (here, given) = (falls(TAU * hertz), falls(TAU * GIVEN_AT));
-    let slope = loss / -given.im;
-    Complex::new(slope * (here.re - given.re), slope * here.im)
-}
 
 impl AtFrequency {
     /// The impedance of the first track alone, and how a wave on it fades and turns each metre.
