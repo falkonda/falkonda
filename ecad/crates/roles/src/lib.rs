@@ -320,8 +320,21 @@ impl Roles {
             && pads.iter().any(|&r| {
                 r.part != beside
                     && self.part(r).kind == Kind::Inductor
-                    && self.other_side(r).is_some_and(|o| self.kind(self.pad(o).net) == NetKind::Supply)
+                    && self.other_side(r).is_some_and(|o| {
+                        let far = self.pad(o).net;
+                        self.kind(far) == NetKind::Supply || self.is_measured(far, beside)
+                    })
             })
+    }
+
+    /// Whether this net is the supply behind a small resistor in which the part measures its current.
+    fn is_measured(&self, net: NetId, by: u32) -> bool {
+        let pads = &self.nets[net.0 as usize].pads;
+        let behind = |r: &PadRef| {
+            self.part(*r).kind == Kind::Resistor
+                && self.other_side(*r).is_some_and(|o| self.kind(self.pad(o).net) == NetKind::Supply)
+        };
+        pads.len() <= 5 && pads.iter().any(|r| r.part == by) && pads.iter().any(behind)
     }
 
     pub fn part(&self, r: PadRef) -> &Part {

@@ -107,10 +107,10 @@ fn by_words(group: &str, name: &str, value: &str, pins: usize) -> Option<Kind> {
     if any(&["RELAY"]) && !any(&["MODULE", "DRIVER"]) && pins >= 4 {
         return Some(Kind::Relay);
     }
-    if group.contains("CONNECTOR") || any(&["BNC", "DIN41612", "SAMTEC", "PINHEAD", "FX10A-"]) {
+    if group.contains("CONNECTOR") || any(&["BNC", "DIN41612", "SAMTEC", "PINHEAD", "FX10A-", "-CONNECTOR", "NFC_ANTENNA"]) {
         return Some(Kind::Connector);
     }
-    if name.starts_with("SW_") || any(&["KEYBOARD"]) {
+    if name.starts_with("SW_") || any(&["KEYBOARD"]) || starts(&["K3-1"]) {
         return Some(Kind::Switch);
     }
     let resists = any(&["R_PACK", "R-ARRAY", "RESISTOR", "POTENTIOMETER"]) || starts(&["EXB", "ERJ"]);
@@ -119,6 +119,17 @@ fn by_words(group: &str, name: &str, value: &str, pins: usize) -> Option<Kind> {
     }
     if pins == 2 && (name.starts_with("CAP") || starts(&["T49", "TPME", "TPSE", "GRM", "TAJ"])) {
         return Some(Kind::Capacitor);
+    }
+    // What radio waves pass through on their way, without a supply: filters, attenuators, dividers.
+    const PASSED: [&str; 17] = [
+        "LFCG", "LFCN", "LFCV", "HFCN", "HFCV", "BFCN", "BFTC", "BFCV", "BFHK", "GP2Y", "GP2S", "GAT-", "PAT1220", "PAT0816", "TA0", "DEA1",
+        "AFS4",
+    ];
+    if pins <= 14 && (starts(&PASSED) || any(&["BALUN", "ATTENUATOR", "SAW_FILTER"])) {
+        return Some(Kind::Ferrite);
+    }
+    if pins == 2 && (value.starts_with("SEN-") || value.starts_with("SLP3")) {
+        return Some(if value.starts_with("SLP3") { Kind::Led } else { Kind::Inductor });
     }
     if starts(&["HX1188", "HX1198", "H5084", "H5007", "H1102", "HR601680", "HR911105"]) {
         return Some(Kind::Transformer);

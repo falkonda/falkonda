@@ -110,12 +110,67 @@ pub(crate) enum Acts {
     Wired(&'static Unit, Memory, Turns),
     /// Threshold, trigger, reset. Gives the output and the way that discharges.
     Timer(bool),
+    /// One pulse for each trigger.
+    Shot(Shot),
     /// Whether the minus is above the plus. The output of most only pulls down.
     Compare,
     /// The coil of a relay. Its contacts are joined to the upper side while it is off.
     Relay,
     /// A relay that stays: what brings it over, and what back.
     Latch(bool),
+}
+
+/// What starts a pulse.
+#[derive(Clone, Copy, Default, Debug)]
+pub(crate) enum Starts {
+    /// A is low while B is high. Another trigger makes it longer.
+    #[default]
+    Both,
+    /// The same, but nothing counts before it has ended.
+    Once,
+    /// A is high or B is low.
+    Any,
+}
+
+/// A chip that gives a pulse, as long as a capacitor takes to charge.
+#[derive(Clone, Copy, Default, Debug)]
+pub(crate) struct Shot {
+    pub rule: Starts,
+    was_told: bool,
+    goes: bool,
+    /// It empties the capacitor first.
+    empties: bool,
+}
+
+impl Shot {
+    pub fn new(rule: Starts) -> Shot {
+        Shot { rule, ..Shot::default() }
+    }
+
+    /// A, B, clear, and whether the capacitor is full. Gives the output, its opposite and the way that
+    /// empties the capacitor.
+    fn react(&mut self, [a, b, clear, is_full]: [bool; 4]) -> Vec<Drive> {
+        let is_told = match self.rule {
+            Starts::Both => !a && b && clear,
+            Starts::Once => !a && b && clear,
+            Starts::Any => a || !b,
+        };
+        let begins = is_told && !self.was_told && !(self.goes && matches!(self.rule, Starts::Once));
+        self.was_told = is_told;
+        if begins {
+            (self.goes, self.empties) = (true, true);
+        }
+        if !clear {
+            (self.goes, self.empties) = (false, false);
+        }
+        if self.empties {
+            self.empties = is_full;
+        } else if is_full {
+            self.goes = false;
+        }
+        let way = if self.empties { Drive::Low } else { Drive::Off };
+        vec![Drive::of(self.goes), Drive::of(!self.goes), way]
+    }
 }
 
 /// A chip, or a part of one that works by itself.
@@ -171,6 +226,7 @@ impl Chip {
             match &mut self.acts {
                 Acts::Logic(_, memory) | Acts::Wired(_, memory, _) => *memory = Memory::default(),
                 Acts::Timer(is_set) => *is_set = false,
+                Acts::Shot(shot) => *shot = Shot::new(shot.rule),
                 Acts::Relay | Acts::Latch(_) | Acts::Compare => {}
             }
             return vec![Drive::Off; self.outputs.len()];
@@ -203,6 +259,7 @@ impl Chip {
                 *is_set = now[2] && (!now[1] || *is_set && !now[0]);
                 vec![Drive::of(*is_set), if *is_set { Drive::Off } else { Drive::Low }]
             }
+            Acts::Shot(shot) => shot.react([now[0], now[1], now[2], now[3]]),
             Acts::Compare => vec![if now[0] { Drive::Low } else { Drive::High }],
             Acts::Relay => vec![Drive::of(!now[0]); self.outputs.len()],
             Acts::Latch(is_over) => {

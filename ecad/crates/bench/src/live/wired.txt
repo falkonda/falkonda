@@ -1439,3 +1439,98 @@ out 60 60
 late 2e-7
 way ^EN=1,A0,A1>DA|COMA|D~S1A|NO1A|S1,DA|COMA|D~S2A|NO2A|S2,DA|COMA|D~S3A|NO3A|S3,DA|COMA|D~S4A|NO4A|S4
 way ^EN=1,A0,A1>DB|COMB~S1B|NO1B,DB|COMB~S2B|NO2B,DB|COMB~S3B|NO3B,DB|COMB~S4B|NO4B
+
+# Watches a voltage against its own reference.
+= TPS3895 TPS3897
+~ the delay that a capacitor makes
+on VCC 1.7
+in 0.55 0.45 part
+out 60 40
+late 4e-5
+and ENABLE|EN=1,SENSE|MON'0.5~0.495>SENSE_OUT|OUT
+
+= TPS3896 TPS3898
+~ the delay that a capacitor makes
+on VCC 1.7
+in 0.55 0.45 part
+out 60 40
+late 4e-5
+nand ENABLE|EN=1,SENSE|MON'0.5~0.495>SENSE_OUT|OUT
+
+= TPS3700 TPS3701
+on VDD 1.8
+out 1000000 60
+pulls down
+late 1.8e-5
+and INA+'0.4055~0.4>OUTA
+nand INB-'0.4055~0.4>OUTB
+
+= TPS3710
+on VDD 1.8
+out 1000000 60
+pulls down
+late 1.8e-5
+and SENSE'0.4055~0.4>OUT
+
+# Keeps a current from going back, through a field transistor outside of it.
+= LTC4412 LTC4411
+~ it switches its transistor instead of holding 20 mV at it
+on SENSE 2.5
+rail s SENSE GND
+in 0.02 -0.01
+out 2000 2000
+late 1e-4
+nand IN|VIN:SENSE,^CTL'0.5~0.4=0>GATE
+
+= LM74700 LM74701 LM74610
+~ it switches its transistor instead of holding 20 mV at it, and gives its gate twice the supply
+on ANODE|A 3
+rail g VCAP GND
+rail a ANODE|A GND
+in 0.02 -0.011
+out 500 20
+late 1e-5
+make VCAP 2 100 3000
+and ANODE|A:CATHODE|C|K,EN'1.8~1.2=1>GATE@g
+
+# A fuse that opens by itself. onsemi NIS6150/D, April 2026: 135 mΩ, its enable from 0.4 to 1.1 V, page 4.
+= NIS6150 NIS6350
+~ the limit of its current and how slowly it starts
+on VCC 3.8
+in 0.9 0.6
+out 0.135 0.135
+late 1.5e-3
+tie EN VCC 400000
+way EN=1>VCC~SOURCE
+
+# What the resistors at a USB-C socket tell its other end: that there is something that wants power.
+= TUSB320 TUSB321 TUSB322 HUSB238 HUSB237 FUSB303
+~ nothing but the resistors that ask for 5 V
+on VDD|VIN|VBUS 2.7
+tie CC1 GND 5100
+tie CC2 GND 5100
+
+# Filters for USB with the resistors that belong into its lines.
+= USBUF01
+~ its small capacitors
+tie %1 %6 33
+tie %3 %4 33
+tie %6 %5 1500
+
+# A memory cell for two pairs at a time, and what repeats a pair to several places.
+= NB7V52
+~ its outputs go from the ground to the supply
+on VCC 1.7
+in 0.03 -0.03
+out 45 45
+late 3e-10
+flip D_P:D_N,CLK_P:CLK_N,^R_P:R_N,SET=1>Q_P,Q_N
+
+= NB4L52
+~ its outputs go from the ground to the supply
+on VCC 2.3
+in 0.03 -0.03
+out 45 45
+late 3e-10
+flip D:D;2,CLK:CLK;2,^R:R;2,SET=1>*Q;1,-
+flip D:D;2,CLK:CLK;2,^R:R;2,SET=1>*Q;2,-

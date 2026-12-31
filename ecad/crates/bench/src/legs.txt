@@ -1,0 +1,22 @@
+# What the pins of some chips are called, for boards whose files don't say it and whose chip KiCad's
+# library doesn't have in this package. The start of the name, how many pins it has, and their names from
+# the first on. `.` is one without a name.
+TL431BQDBZ 3 K REF A
+TL431AQDBZ 3 K REF A
+TL431QDBZ 3 K REF A
+TL432BQDBZ 3 REF K A
+HT75 3 GND VIN VOUT
+HT71 3 GND VIN VOUT
+NCP5500DT 3 VIN GND VOUT
+NCP5501DT 3 VIN GND VOUT
+TPS7801 7 OUT GND GND EN GND IN GND
+IRM-15 4 AC/N AC/L +VO -VO
+IRM-10 4 AC/N AC/L +VO -VO
+LM134H 3 R V+ V-
+LM234Z 3 V+ R V-
+LM334Z 3 V+ R V-
+INA134 8 REF - + V- SENSE OUT V+ NC
+INA137 8 REF - + V- SENSE OUT V+ NC
+LTC6754 6 Q VEE + - VCC ~{Q}
+OPA847 6 OUT -VS + - ~{DIS} +VS
+OPA847 8 NC - + -VS NC OUT +VS ~{DIS}

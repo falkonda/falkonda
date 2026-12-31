@@ -881,7 +881,8 @@ pub fn find(names: &str, legs: &[Leg]) -> Option<Fit> {
             Some(([finder.find(&ends[0])?, finder.find(&ends[1])?], finder.formula(text, None)?))
         };
         let flows: Vec<_> = entry.flows.iter().filter_map(flow).collect();
-        if pieces.is_empty() && photos.is_empty() && gives.is_empty() && flows.is_empty() {
+        let only_ties = entry.lines.is_empty() && entry.photos.is_empty() && !entry.ties.is_empty();
+        if !only_ties && pieces.is_empty() && photos.is_empty() && gives.is_empty() && flows.is_empty() {
             return None;
         }
         // Lights for which there is nothing to do aren't there.

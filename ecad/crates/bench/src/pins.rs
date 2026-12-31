@@ -30,18 +30,54 @@ pub fn pins(board: &Board, design: Option<&Design>) -> Pins {
     for (i, f) in board.footprints.iter().enumerate() {
         // Some people call the pins like the nets. A symbol of that name tells more then.
         let is_told = out.has(i) && !out.are_nets(board, i);
-        if is_told || !Pins::are_missing(board, f) || f.pads.len() < 3 {
+        let is_missing = Pins::are_missing(board, f) || told_of(f).is_some() && !has_names(board, f);
+        if is_told || !is_missing || f.pads.len() < 3 {
             continue;
         }
         let numbers: HashSet<&str> =
             f.pads.iter().map(|p| p.number.as_str()).filter(|n| !n.is_empty()).collect();
         let key = format!("{} {}", f.value(), numbers.len());
-        let found = known.entry(key).or_insert_with(|| look_up(f, &numbers));
+        let found = known.entry(key).or_insert_with(|| told(f, &numbers).or_else(|| look_up(f, &numbers)));
         for (number, name, kind) in found.iter().flatten() {
             out.add(i, number.clone(), name.clone(), *kind);
         }
     }
     out
+}
+
+/// Whether a pin of a part has a name in the file of the board.
+fn has_names(board: &Board, f: &Footprint) -> bool {
+    f.pads.iter().any(|p| {
+        let name = board.doc.find(p.node, "pinfunction").and_then(|n| board.doc.arg(n, 0));
+        name.is_some_and(|a| !matches!(&*board.doc.text(a), "" | "~"))
+    })
+}
+
+/// The line of `legs.txt` that fits a part, by its name and the number of its pins.
+fn told_of(f: &Footprint) -> Option<Vec<&'static str>> {
+    let numbers: HashSet<&str> = f.pads.iter().map(|p| p.number.as_str()).filter(|n| !n.is_empty()).collect();
+    let value = f.value().to_uppercase();
+    let lines = include_str!("legs.txt").lines().filter(|l| !l.starts_with('#'));
+    lines.filter_map(|line| {
+        let mut words = line.split_whitespace();
+        let (name, count) = (words.next()?, words.next()?.parse::<usize>().ok()?);
+        let is_it = value.split_whitespace().any(|w| w.starts_with(name)) && count == numbers.len();
+        is_it.then(|| (name.len(), words.collect::<Vec<_>>()))
+    }).max_by_key(|l| l.0).map(|l| l.1)
+}
+
+fn told(f: &Footprint, numbers: &HashSet<&str>) -> Option<Symbol> {
+    let names = told_of(f)?;
+    if !(1..=names.len()).all(|n| numbers.contains(&*n.to_string())) {
+        return None;
+    }
+    let kind = |name: &str| match name {
+        "VOUT" | "OUT" | "+VO" => PinKind::PowerOut,
+        "VIN" | "IN" | "GND" | "V+" | "V-" | "VCC" | "VEE" | "+VS" | "-VS" => PinKind::PowerIn,
+        _ => PinKind::Unspecified,
+    };
+    let named = names.into_iter().enumerate().filter(|n| n.1 != ".");
+    Some(named.map(|(k, name)| ((k + 1).to_string(), name.to_owned(), kind(name))).collect())
 }
 
 /// The symbols of the program by their names in capitals, without the `x` that stands for any
@@ -156,7 +192,7 @@ fn look_up(f: &Footprint, numbers: &HashSet<&str>) -> Option<Symbol> {
 mod tests {
     use super::*;
 
-    fn pins_of(value: &str, count: usize) -> Option<Vec<String>> {
+    fn board_of(value: &str, count: usize) -> Board {
         let pads: String = (1..=count)
             .map(|n| format!("(pad \"{n}\" smd rect (at {n} 0) (size 0.5 0.5) (layers \"F.Cu\"))"))
             .collect();
@@ -164,7 +200,11 @@ mod tests {
             r#"(kicad_pcb (version 20260206) (generator "test") (layers (0 "F.Cu" signal) (2 "B.Cu" signal))
             (footprint "A" (layer "F.Cu") (at 0 0) (property "Value" "{value}" (at 0 0) (layer "F.Fab")) {pads}))"#
         );
-        let board = Board::parse(text).unwrap();
+        Board::parse(text).unwrap()
+    }
+
+    fn pins_of(value: &str, count: usize) -> Option<Vec<String>> {
+        let board = board_of(value, count);
         let f = &board.footprints[0];
         let numbers: HashSet<&str> = f.pads.iter().map(|p| p.number.as_str()).collect();
         let mut pins = look_up(f, &numbers)?;
@@ -183,6 +223,8 @@ mod tests {
         assert_eq!(pins_of("ULN2803 K1-K8", 18).unwrap()[0], "I1");
         assert_eq!(pins_of("LM7812CT", 3).unwrap(), ["VI", "GND", "VO"]);
         assert_eq!(pins_of("LM358", 3), None);
+        let board = |value: &str| told_of(&board_of(value, 3).footprints[0]);
+        assert_eq!(board("HT7533-1").unwrap(), ["GND", "VIN", "VOUT"]);
         assert_eq!(pins_of("USB_C", 12), None);
     }
 }
