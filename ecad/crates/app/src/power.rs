@@ -746,7 +746,7 @@ impl Power {
         let mut rest = area;
         let top = rest.cut_top(theme::HEAD_ROW);
         let note = if self.is_busy() { "Working…" } else { "" };
-        if ui.closable(top, "Power and heat", note, "close power") {
+        if ui.closable(top, crate::app::Command::Simulate.name(), note, "close power") {
             self.open = false;
         }
         rest.cut_top(8.0);

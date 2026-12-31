@@ -92,6 +92,7 @@ mod encased;
 mod swap;
 mod switch_on;
 mod tiny;
+mod tools;
 mod tracks;
 mod typing;
 mod update;
