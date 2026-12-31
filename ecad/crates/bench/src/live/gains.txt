@@ -24,6 +24,13 @@ by A1 20 A2 50 A3 100 A4 200 B1 20 B2 50 B3 100 B4 200
 late 6e-7
 each {K}*([+]-[-])+[REF=0]
 
+= INA190
+on VS|V+ 1.7
+rail v VS|V+ GND
+by A1 25 A2 50 A3 100 A4 200 A5 500
+late 4e-6
+each {K}*([+]-[-])+[REF=0]
+
 = INA280 INA281 INA290 INA293
 on V+|VS 2.7
 rail v V+|VS GND

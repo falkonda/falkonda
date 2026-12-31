@@ -304,7 +304,9 @@ impl Roles {
                 part.pads.iter().any(|p| names.contains(&&*word(&p.function)))
             };
             let switches = on(NetKind::Signal).any(|p| this.has_inductor(p.net, i as u32));
-            let looks = named(&["VIN", "IN", "VI", "V_{IN}"]) && named(&["VOUT", "OUT", "VO", "SW", "LX", "FB", "V_{OUT}"]);
+            // An amplifier has two inputs, `+IN` and `-IN`.
+            let ends = |sign| part.pads.iter().any(|p| matches!(p.function.to_uppercase().split_once(sign), Some(("", "IN") | ("IN", ""))));
+            let looks = !(ends('+') && ends('-')) && named(&["VIN", "IN", "VI", "V_{IN}"]) && named(&["VOUT", "OUT", "VO", "SW", "LX", "FB", "V_{OUT}"]);
             if (switches && !supplies.is_empty() && signals <= 40)
                 || (supplies.len() >= 2 && signals <= 8 && (gives || looks)) {
                 self.parts[i].kind = Kind::Regulator;

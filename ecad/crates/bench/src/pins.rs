@@ -30,7 +30,7 @@ pub fn pins(board: &Board, design: Option<&Design>) -> Pins {
     for (i, f) in board.footprints.iter().enumerate() {
         // Some people call the pins like the nets. A symbol of that name tells more then.
         let is_told = out.has(i) && !out.are_nets(board, i);
-        let is_missing = Pins::are_missing(board, f) || told_of(f).is_some() && !has_names(board, f);
+        let is_missing = Pins::are_missing(board, f) || told_of(f).is_some_and(|names| !has_names(board, f, &names));
         if is_told || !is_missing || f.pads.len() < 3 {
             continue;
         }
@@ -45,12 +45,15 @@ pub fn pins(board: &Board, design: Option<&Design>) -> Pins {
     out
 }
 
-/// Whether a pin of a part has a name in the file of the board.
-fn has_names(board: &Board, f: &Footprint) -> bool {
-    f.pads.iter().any(|p| {
-        let name = board.doc.find(p.node, "pinfunction").and_then(|n| board.doc.arg(n, 0));
-        name.is_some_and(|a| !matches!(&*board.doc.text(a), "" | "~"))
-    })
+/// Whether the board says itself what each of these pins is called.
+fn has_names(board: &Board, f: &Footprint, names: &[&str]) -> bool {
+    let has = |number: String| {
+        f.pads.iter().filter(|p| p.number == number).any(|p| {
+            let name = board.doc.find(p.node, "pinfunction").and_then(|n| board.doc.arg(n, 0));
+            name.is_some_and(|a| !matches!(&*board.doc.text(a), "" | "~"))
+        })
+    };
+    names.iter().enumerate().filter(|n| *n.1 != ".").all(|(k, _)| has((k + 1).to_string()))
 }
 
 /// The line of `legs.txt` that fits a part, by its name and the number of its pins.
