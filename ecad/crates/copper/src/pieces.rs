@@ -32,6 +32,8 @@ pub struct Node {
 const LEAF: usize = 16;
 /// Pieces with up to so many nodes are kept as one.
 const WHOLE: usize = 3000;
+/// Large webs are split into about so many branches or some more, which several threads work on.
+const BRANCHES: usize = 12;
 /// So many rows are added to another at once, so many are done before all below them are, and those are worked
 /// on in pieces of so many rows and columns.
 const AT_ONCE: usize = 8;
@@ -82,11 +84,23 @@ struct Placed {
     nodes: Vec<u32>,
 }
 
+/// Some pieces that can be worked on while others work on the rest.
+struct Branch {
+    /// First those that are taken out here, then those at the rim of all of it.
+    nodes: Vec<u32>,
+    own: usize,
+    /// Their nodes are places in `nodes`.
+    placed: Vec<Placed>,
+}
+
 /// A web, ready to be solved for any currents.
 pub struct Pieces {
     count: usize,
-    /// Halves come before what they are a part of.
-    placed: Vec<Placed>,
+    branches: Vec<Branch>,
+    /// What comes after all branches. Halves come before what they are a part of.
+    trunk: Vec<Placed>,
+    /// The nodes that are never taken out.
+    stay: Vec<u32>,
 }
 
 /// One of the halves of halves.
@@ -145,6 +159,13 @@ impl Sorted {
         let mut order: Vec<(u64, u64, u32)> =
             nodes.iter().zip(0..).map(|(n, i)| (code(n.at), n.name, i)).collect();
         order.par_sort_unstable();
+        // Nobody has to see to it that all names differ.
+        let mut same = 0;
+        for i in 1..count {
+            let is_same = (order[i - 1].0, order[i - 1].1) == (order[i].0, order[i].1.wrapping_add(same));
+            same = if is_same { same + 1 } else { 0 };
+            order[i].1 = order[i].1.wrapping_add(same);
+        }
         let mut place = vec![0_u32; count];
         order.iter().zip(0..).for_each(|(o, i)| place[o.2 as usize] = i);
 
@@ -205,12 +226,11 @@ impl Sorted {
         self.tile[node as usize] == NONE
     }
 
-    /// Of two nodes with a link across a line, one has to lie at the line. It is the one with many more links,
-    /// such as a pad, and else the first.
+    /// Of two nodes with a link across a line, one has to lie at the line. It is the one with more links, such
+    /// as a pad, and else the first.
     fn find_homes(&mut self) {
         let size = |n: u32| self.end[n as usize] - self.start[n as usize];
-        let hub: f64 = std::env::var("HUB").map_or(1.0, |v| v.parse().unwrap());
-        let is_hub = |a: u32, b: u32| size(a) as f64 > hub * size(b) as f64;
+        let is_hub = |a: u32, b: u32| size(a) > size(b);
         let all = 0..self.nodes.len() as u32;
         let mut home = vec![u8::MAX; self.nodes.len()];
         for a in all.clone().filter(|&a| !self.stays(a)) {
@@ -369,22 +389,25 @@ impl Pieces {
     pub fn new(nodes: &[Node], links: &[(u32, u32, f64)], stays: &[u32], memory: &Memory) -> Pieces {
         let count = nodes.len();
         if count == 0 {
-            return Pieces { count, placed: Vec::new() };
+            return Pieces { count, branches: Vec::new(), trunk: Vec::new(), stay: Vec::new() };
         }
         let mut web = Sorted::new(nodes, links, stays);
         let mut tiles = Vec::new();
         let up = web.halve(0, count, &mut tiles);
         debug_assert!(up.is_empty());
         let last = tiles.len() as u32 - 1;
-        let mut placed = Vec::new();
-        take(&web, &tiles, last, memory, &mut placed);
-        if std::env::var_os("TOP").is_some() && count > 200000 { let mut all: Vec<(u64, u32, u32)> = placed.iter().flat_map(|p| &p.piece.fronts).map(|f| { let (k, m) = (u64::from(f.count), u64::from(f.rest)); (k * (k + m) * (k + m), f.count, f.rest) }).collect(); all.sort_unstable(); let sum: u64 = all.iter().map(|a| a.0).sum(); let (a, b) = placed.iter().fold((0, 0), |s, p| (s.0 + p.piece.parts.len(), s.1 + p.piece.left.len())); eprintln!("  parts {} M left {} M, {} pieces", a / 1000000, b / 1000000, placed.len()); eprintln!("  {:.1} G in {} fronts: {:?}", sum as f64 * 1e-9, all.len(), all.iter().rev().take(24).map(|a| (a.1, a.2)).collect::<Vec<_>>()); }
-        Pieces { count, placed }
+        let branch = if count < WHOLE * BRANCHES { 0 } else { count / BRANCHES };
+        let mut out = Taken::default();
+        let left = take(&Task { web: &web, tiles: &tiles, memory, branch }, last, &mut out);
+        let stay = left.rim.iter().map(|&n| web.nodes[n as usize]).collect();
+        out.branches.par_iter_mut().for_each(|b| b.number(count));
+        Pieces { count, branches: out.branches, trunk: out.trunk, stay }
     }
 
     /// How many numbers it holds.
     pub fn size(&self) -> usize {
-        self.placed.iter().map(|p| p.piece.parts.len() + p.piece.left.len()).sum()
+        let all = self.branches.iter().flat_map(|b| &b.placed).chain(&self.trunk);
+        all.map(|p| p.piece.parts.len() + p.piece.left.len()).sum()
     }
 
     /// The voltages at all nodes when these currents flow into them. What flows into a part of the web has to
@@ -392,51 +415,35 @@ impl Pieces {
     pub fn solve(&self, amps: &[f64]) -> Vec<f64> {
         assert_eq!(amps.len(), self.count);
         let mut volts = amps.to_vec();
-        let mut row = Vec::new();
-        for p in &self.placed {
-            for f in &p.piece.fronts {
-                let (own, others) = p.nodes_of(f);
-                row.clear();
-                row.extend(own.iter().map(|&n| volts[n as usize]));
-                row.resize(own.len() + others.len(), 0.0);
-                let mut at = f.values;
-                for i in 0..own.len() {
-                    let (before, after) = row.split_at_mut(i + 1);
-                    let amps = before[i];
-                    let parts = &p.piece.parts[at..at + after.len()];
-                    after.iter_mut().zip(parts).for_each(|(a, p)| *a += amps * f64::from(*p));
-                    at += after.len();
-                }
-                own.iter().zip(&row).for_each(|(&n, v)| volts[n as usize] = *v);
-                others.zip(&row[own.len()..]).for_each(|(n, v)| volts[n as usize] += v);
-            }
+        let mut insides: Vec<Vec<f64>> = self
+            .branches
+            .par_iter()
+            .map(|b| {
+                let mut own: Vec<f64> = b.nodes[..b.own].iter().map(|&n| amps[n as usize]).collect();
+                own.resize(b.nodes.len(), 0.0);
+                b.placed.iter().for_each(|p| p.forth(&mut own));
+                own
+            })
+            .collect();
+        for (b, inside) in self.branches.iter().zip(&insides) {
+            b.nodes[b.own..].iter().zip(&inside[b.own..]).for_each(|(&n, v)| volts[n as usize] += v);
         }
-        if let Some(last) = self.placed.last() {
-            last.nodes[last.piece.ohms.len()..].iter().for_each(|&n| volts[n as usize] = 0.0);
-        }
-        for p in self.placed.iter().rev() {
-            for f in p.piece.fronts.iter().rev() {
-                let (own, others) = p.nodes_of(f);
-                row.clear();
-                row.extend(own.iter().map(|&n| volts[n as usize]));
-                row.extend(others.map(|n| volts[n as usize]));
-                let all = f.count as usize * (row.len() - 1) - f.count as usize * (f.count as usize - 1) / 2;
-                let mut at = f.values + all;
-                for i in (0..own.len()).rev() {
-                    let (before, after) = row.split_at_mut(i + 1);
-                    at -= after.len();
-                    let parts = &p.piece.parts[at..at + after.len()];
-                    before[i] = before[i] * f64::from(p.piece.ohms[f.first as usize + i]) + dot(after, parts);
-                }
-                own.iter().zip(&row).for_each(|(&n, v)| volts[n as usize] = *v);
-            }
+        self.trunk.iter().for_each(|p| p.forth(&mut volts));
+        self.stay.iter().for_each(|&n| volts[n as usize] = 0.0);
+        self.trunk.iter().rev().for_each(|p| p.back(&mut volts));
+        self.branches.par_iter().zip(&mut insides).for_each(|(b, own)| {
+            b.nodes[b.own..].iter().zip(&mut own[b.own..]).for_each(|(&n, v)| *v = volts[n as usize]);
+            b.placed.iter().rev().for_each(|p| p.back(own));
+        });
+        for (b, inside) in self.branches.iter().zip(&insides) {
+            b.nodes[..b.own].iter().zip(inside).for_each(|(&n, v)| volts[n as usize] = *v);
         }
         volts
     }
 
     /// The links between those nodes that stay, by the numbers of the nodes.
     pub fn left(&self) -> impl Iterator<Item = (u32, u32, f64)> + '_ {
-        let last = self.placed.last().into_iter();
+        let last = self.trunk.last().into_iter();
         last.flat_map(|p| {
             let (rim, n) = (&p.nodes[p.piece.ohms.len()..], p.piece.rim);
             let one = move |i: usize| {
@@ -466,24 +473,100 @@ impl Placed {
         let others = &self.piece.lists[f.others as usize..][..f.rest as usize];
         (own, others.iter().map(|&n| self.nodes[n as usize]))
     }
+
+    /// Passes what flows into the nodes that are taken out here on to those that come later.
+    fn forth(&self, volts: &mut [f64]) {
+        let mut row = Vec::new();
+        for f in &self.piece.fronts {
+            let (own, others) = self.nodes_of(f);
+            row.clear();
+            row.extend(own.iter().map(|&n| volts[n as usize]));
+            row.resize(own.len() + others.len(), 0.0);
+            let mut at = f.values;
+            for i in 0..own.len() {
+                let (before, after) = row.split_at_mut(i + 1);
+                let amps = before[i];
+                let parts = &self.piece.parts[at..at + after.len()];
+                if amps != 0.0 {
+                    after.iter_mut().zip(parts).for_each(|(a, p)| *a += amps * f64::from(*p));
+                }
+                at += after.len();
+            }
+            own.iter().zip(&row).for_each(|(&n, v)| volts[n as usize] = *v);
+            others.zip(&row[own.len()..]).for_each(|(n, v)| volts[n as usize] += v);
+        }
+    }
+
+    /// The voltages of the nodes that are taken out here, when those of all later ones are known.
+    fn back(&self, volts: &mut [f64]) {
+        let mut row = Vec::new();
+        for f in self.piece.fronts.iter().rev() {
+            let (own, others) = self.nodes_of(f);
+            row.clear();
+            row.extend(own.iter().map(|&n| volts[n as usize]));
+            row.extend(others.map(|n| volts[n as usize]));
+            let all = f.count as usize * (row.len() - 1) - f.count as usize * (f.count as usize - 1) / 2;
+            let mut at = f.values + all;
+            for i in (0..own.len()).rev() {
+                let (before, after) = row.split_at_mut(i + 1);
+                at -= after.len();
+                let parts = &self.piece.parts[at..at + after.len()];
+                before[i] = before[i] * f64::from(self.piece.ohms[f.first as usize + i]) + dot(after, parts);
+            }
+            own.iter().zip(&row).for_each(|(&n, v)| volts[n as usize] = *v);
+        }
+    }
+}
+
+impl Branch {
+    /// Gives the nodes numbers of its own. `count` is how many there are in the whole web.
+    fn number(&mut self, count: usize) {
+        let mut place = vec![0_u32; count];
+        self.nodes.iter().zip(0..).for_each(|(&n, i)| place[n as usize] = i);
+        self.placed.iter_mut().flat_map(|p| &mut p.nodes).for_each(|n| *n = place[*n as usize]);
+    }
+}
+
+/// What it takes to take tiles out.
+struct Task<'a> {
+    web: &'a Sorted,
+    tiles: &'a [Tile],
+    memory: &'a Memory,
+    /// Tiles with no more nodes than this are branches.
+    branch: usize,
+}
+
+#[derive(Default)]
+struct Taken {
+    branches: Vec<Branch>,
+    trunk: Vec<Placed>,
 }
 
 /// Takes a tile out of the web, with all that is a part of it.
-fn take(web: &Sorted, tiles: &[Tile], number: u32, memory: &Memory, out: &mut Vec<Placed>) -> Left {
+fn take(task: &Task, number: u32, out: &mut Taken) -> Left {
+    let &Task { web, tiles, memory, branch } = task;
     let tile = &tiles[number as usize];
+    if branch > 0 && tile.all <= branch {
+        let mut own = Taken::default();
+        let left = take(&Task { branch: 0, ..*task }, number, &mut own);
+        let inside = own.trunk.iter().flat_map(|p| &p.nodes[..p.piece.ohms.len()]).copied();
+        let mut nodes: Vec<u32> = inside.collect();
+        let own_nodes = nodes.len();
+        nodes.extend(left.rim.iter().map(|&n| web.nodes[n as usize]));
+        out.branches.push(Branch { nodes, own: own_nodes, placed: own.trunk });
+        return left;
+    }
     let (left, placed) = match tile.halves.filter(|_| tile.all > WHOLE) {
         Some([a, b]) => {
-            let mut more = Vec::new();
-            let (a, b) = rayon::join(
-                || take(web, tiles, a, memory, out),
-                || take(web, tiles, b, memory, &mut more),
-            );
-            out.append(&mut more);
+            let mut more = Taken::default();
+            let (a, b) = rayon::join(|| take(task, a, out), || take(task, b, &mut more));
+            out.branches.append(&mut more.branches);
+            out.trunk.append(&mut more.trunk);
             together(web, tile, number, [a, b], memory)
         }
         None => whole(web, tiles, number, memory),
     };
-    out.push(placed);
+    out.trunk.push(placed);
     left
 }
 
@@ -653,4 +736,113 @@ fn make_whole(web: &Sorted, tiles: &[Tile], first: u32, own: &[u32], rim: &[u32]
     out.parts.shrink_to_fit();
     out.lists.shrink_to_fit();
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::solve::{Solver, Web};
+
+    const SIDE: u32 = 70;
+
+    fn at(x: u32, y: u32) -> u32 {
+        y * SIDE + x
+    }
+
+    /// A sheet with a slit, some large contacts, and links that conduct very well and hardly at all.
+    fn sheet() -> (Vec<Node>, Vec<(u32, u32, f64)>) {
+        let node = |i: u32| Node { at: [(i % SIDE * 1000) as i32 - 9000, (i / SIDE * 1000) as i32], name: 7 };
+        let mut nodes: Vec<Node> = (0..SIDE * SIDE).map(node).collect();
+        let mut links = Vec::new();
+        for y in 0..SIDE {
+            for x in 0..SIDE {
+                let value = [1.0, 0.3, 1e3, 1e-3][((x * 7 + y * y) % 4) as usize];
+                let is_open = y == 20 && x > 5;
+                links.extend((x + 1 < SIDE).then_some((at(x, y), at(x + 1, y), value)));
+                links.extend((y + 1 < SIDE && !is_open).then_some((at(x, y + 1), at(x, y), 1.0)));
+            }
+        }
+        for contact in 0..3 {
+            let own = nodes.len() as u32;
+            nodes.push(Node { at: [30_000 * contact, 25_000], name: 3 });
+            links.extend((0..60).map(|i| (own, at(i, 10 + 20 * contact as u32), 2.0)));
+        }
+        // Two that nothing hangs on, and two that only hang on each other.
+        nodes.extend([Node { at: [5, 5], name: 1 }; 4]);
+        let last = nodes.len() as u32 - 1;
+        links.push((last - 1, last, 5.0));
+        (nodes, links)
+    }
+
+    fn differ(a: &[f64], b: &[f64]) -> f64 {
+        a.iter().zip(b).map(|(a, b)| (a - b).abs()).fold(0.0, f64::max)
+    }
+
+    #[test]
+    fn like_the_other_solver() {
+        let (nodes, links) = sheet();
+        let count = nodes.len();
+        let mut amps = vec![0.0; count];
+        (amps[0], amps[count - 5], amps[at(60, 60) as usize]) = (3.0, -1.0, -2.0);
+        (amps[count - 2], amps[count - 1]) = (0.5, -0.5);
+        let pieces = Pieces::new(&nodes, &links, &[], &Memory::default());
+        let mut own = pieces.solve(&amps);
+        assert!((own[count - 2] - own[count - 1] - 0.1).abs() < 1e-7);
+        assert_eq!((own[count - 3], own[count - 4]), (0.0, 0.0));
+        let zero = own[0];
+        own[..count - 4].iter_mut().for_each(|v| *v -= zero);
+
+        let mut ground = vec![0.0; count];
+        [0, count - 4, count - 3, count - 1].into_iter().for_each(|n| ground[n] = 1.0);
+        let other = Solver::new(Web::new(count, &links, ground)).solve_until(vec![0.0; count], &amps, 1e-10);
+        let other: Vec<f64> = other.iter().map(|v| v - other[0]).collect();
+        let most = other.iter().fold(0.0_f64, |m, v| m.max(v.abs()));
+        assert!(differ(&own[..count - 4], &other[..count - 4]) < 1e-5 * most);
+    }
+
+    #[test]
+    fn those_that_stay() {
+        let (nodes, links) = sheet();
+        let count = nodes.len();
+        let stays = [0, count as u32 - 5, at(60, 60), count as u32 - 1];
+        let left: Vec<_> = Pieces::new(&nodes, &links, &stays, &Memory::default()).left().collect();
+        assert!(left.iter().filter(|l| l.0 == stays[3] || l.1 == stays[3]).all(|l| l.2 == 0.0));
+        // The same voltage at one of them makes the same currents into the others.
+        let mut amps = vec![0.0; count];
+        (amps[0], amps[count - 5]) = (1.0, -1.0);
+        let volts = Pieces::new(&nodes, &links, &[], &Memory::default()).solve(&amps);
+        for &one in &stays[..3] {
+            let flows = left.iter().filter_map(|&(a, b, value)| match one {
+                _ if a == one => Some((b, value)),
+                _ if b == one => Some((a, value)),
+                _ => None,
+            });
+            let sum: f64 = flows.map(|(b, value)| (volts[one as usize] - volts[b as usize]) * value).sum();
+            assert!((sum - amps[one as usize]).abs() < 1e-5, "{one}: {sum}");
+        }
+    }
+
+    /// Whatever was there before, and however nodes and links are numbered, the same comes out to the last
+    /// digit.
+    #[test]
+    fn the_same_with_a_memory() {
+        let (nodes, mut links) = sheet();
+        let mut amps = vec![0.0; nodes.len()];
+        (amps[0], amps[at(60, 60) as usize]) = (1.0, -1.0);
+        let memory = Memory::default();
+        let before = Pieces::new(&nodes, &links, &[], &memory);
+        let held = memory.len();
+        links[4000].2 *= 3.0;
+        let after = Pieces::new(&nodes, &links, &[], &memory);
+        let new = memory.len() - held;
+        assert!(new > 0 && new < held, "{new} of {held}");
+        let fresh = Pieces::new(&nodes, &links, &[], &Memory::default());
+        assert_eq!(after.solve(&amps), fresh.solve(&amps));
+        assert_ne!(after.solve(&amps), before.solve(&amps));
+        links.reverse();
+        links.iter_mut().step_by(3).for_each(|l| (l.0, l.1) = (l.1, l.0));
+        let turned = Pieces::new(&nodes, &links, &[], &memory);
+        assert_eq!(memory.len(), held + new);
+        assert_eq!(turned.solve(&amps), fresh.solve(&amps));
+    }
 }

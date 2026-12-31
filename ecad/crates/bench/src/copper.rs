@@ -4,9 +4,11 @@
 //! the part where its current comes from.
 
 use crate::element::{Does, End};
+use crate::state::Other;
 use crate::view::{View, pin_name};
 use crate::{Bench, State, Work};
-use ecad_board::{Layer, NetId};
+use ecad_board::{Layer, NetId, Track};
+use ecad_copper::memory::Digest;
 use ecad_copper::{Flow, Net, Picture};
 use ecad_geom::{MM, Nm, Pt, pt};
 use ecad_heat::Spot;
@@ -31,11 +33,12 @@ pub struct Copper<'a> {
     celsius: f64,
     known: HashMap<NetId, f64>,
     pub(crate) nets: HashMap<NetId, Option<Net>>,
-    /// What came out last, and for how much current in how much more resistance, as the next will be
-    /// close to it.
-    pub(crate) before: HashMap<NetId, (Flow, f64, f64)>,
+    /// What came out last.
+    pub(crate) flows: HashMap<NetId, Flow>,
     /// What pads lose, as it came out last.
     drops: Option<(Work, HashMap<PadRef, f64>)>,
+    /// How the board was last. The next state is probably near to it, whatever its chips do.
+    near: Option<State>,
 }
 
 /// Where most is lost.
@@ -89,8 +92,6 @@ pub struct Losses {
     pub spots: Vec<(NetId, Vec<Spot>)>,
 }
 
-/// How much more copper resists when it is this much warmer, for each degree.
-const PER_DEGREE: f64 = 0.00393;
 
 impl Copper<'_> {
     /// How warm a net is.
@@ -105,14 +106,9 @@ impl Copper<'_> {
         for (net, celsius) in warm {
             is_new |= (celsius - self.celsius(net)).abs() > DEGREES;
             self.known.insert(net, celsius);
+            self.nets.get_mut(&net).into_iter().flatten().for_each(|n| n.celsius = celsius);
         }
         is_new
-    }
-
-    /// How much more a net loses than at the temperature that its copper was made for.
-    fn more(&self, net: NetId) -> f64 {
-        let ohms = |celsius: f64| 1.0 + PER_DEGREE * (celsius - 20.0);
-        ohms(self.celsius(net)) / ohms(self.celsius)
     }
 }
 
@@ -176,12 +172,13 @@ fn shared(v: &View, net: NetId, used: &[PadRef]) -> Vec<PadRef> {
 impl Bench<'_> {
     pub fn copper(&self) -> Copper<'_> {
         Copper {
-            picture: Picture::new(self.board),
+            picture: Picture::with(self.board, self.memory.clone()),
             celsius: self.around + WARMER,
             known: HashMap::new(),
             nets: HashMap::new(),
-            before: HashMap::new(),
+            flows: HashMap::new(),
             drops: None,
+            near: None,
         }
     }
 
@@ -283,10 +280,12 @@ impl Bench<'_> {
         work: Work,
     ) -> Result<(State, Losses), String> {
         let view = self.view();
-        let mut state = match &copper.drops {
-            Some((same, drops)) if *same == work => self.run_with(work, false, &crate::state::Other::of(&|_| None), drops)?,
-            _ => self.run(work)?,
+        let no_drops = HashMap::new();
+        let drops = match &copper.drops {
+            Some((same, drops)) if *same == work => drops,
+            _ => &no_drops,
         };
+        let mut state = self.run_with(work, false, &Other::near(copper.near.as_ref()), drops)?;
         let mut unfilled = Vec::new();
         let mut done: Vec<Solved> = Vec::new();
         for _ in 0..ROUNDS {
@@ -304,9 +303,8 @@ impl Bench<'_> {
             }
             let missing = takes.iter().map(|t| t.net).filter(|n| !copper.nets.contains_key(n));
             let missing: Vec<NetId> = missing.collect();
-            let (picture, celsius) = (&copper.picture, copper.celsius);
-            let made: Vec<_> =
-                missing.into_par_iter().map(|n| (n, picture.net(n, celsius))).collect();
+            let make = |n: NetId| (n, copper.picture.net(n, copper.celsius(n)));
+            let made: Vec<_> = missing.into_par_iter().map(make).collect();
             copper.nets.extend(made);
             let mut kept: Vec<Solved> = Vec::new();
             for old in std::mem::take(&mut done) {
@@ -315,30 +313,15 @@ impl Bench<'_> {
                     kept.push(old);
                 }
             }
-            let mut before = std::mem::take(&mut copper.before);
-            let known = takes.into_iter().map(|t| {
-                let close = before.remove(&t.net).map(|(mut flow, amps, more)| {
-                    flow.volts.iter_mut().for_each(|v| *v *= t.amps() / amps / more);
-                    flow
-                });
-                (close, t)
-            });
-            let known: Vec<_> = known.collect();
-            done = known
+            done = takes
                 .into_par_iter()
-                .filter_map(|(before, t)| {
+                .filter_map(|t| {
                     let net = copper.nets.get(&t.net)?.as_ref()?;
-                    let (mut flow, taken) = self.flow(&t, net, before);
-                    let more = copper.more(t.net);
-                    flow.volts.iter_mut().for_each(|v| *v *= more);
+                    let (flow, taken) = self.flow(&t, net);
                     Some(Solved { takes: t, flow, taken })
                 })
                 .collect();
-            let all = done.iter().map(|s| {
-                let net = s.takes.net;
-                (net, (s.flow.clone(), s.takes.amps(), copper.more(net)))
-            });
-            copper.before = before.into_iter().chain(all).collect();
+            copper.flows.extend(done.iter().map(|s| (s.takes.net, s.flow.clone())));
             done.extend(kept);
 
             let mut drops: HashMap<PadRef, f64> = HashMap::new();
@@ -358,19 +341,22 @@ impl Bench<'_> {
                     drops.extend(own.map(|r| (r, volts)));
                 }
             }
-            state = self.run_with(work, false, &crate::state::Other::of(&|_| None), &drops)?;
+            state = self.run_with(work, false, &Other::near(Some(&state)), &drops)?;
             copper.drops = Some((work, drops));
         }
+        copper.near = Some(state.clone());
         let found: Vec<(Way, Vec<Spot>)> = done
             .into_par_iter()
             .filter_map(|s| {
                 let net = copper.nets.get(&s.takes.net)?.as_ref()?;
                 let way = self.way(copper, net, &s);
-                let warms = net.warms(&s.flow);
+                let memory = &copper.picture.memory;
+                let cold = s.flow.cold();
+                let warms = memory.or(Digest::new("warms").key(cold.key).done(), || net.warms(&cold));
                 let all: f64 = warms.iter().map(|w| w.2).sum();
                 let part = way.watts / all.max(1e-12);
-                let spot = |(layer, at, watts)| Spot { at, layer, watts: watts * part };
-                Some((way, warms.into_iter().map(spot).collect()))
+                let spot = |&(layer, at, watts): &(Layer, Pt, f64)| Spot { at, layer, watts: watts * part };
+                Some((way, warms.iter().map(spot).collect()))
             })
             .collect();
         let (mut ways, mut spots) = (Vec::new(), Vec::new());
@@ -383,7 +369,7 @@ impl Bench<'_> {
         Ok((state, Losses { ways, unfilled, spots }))
     }
 
-    fn flow(&self, t: &Takes, net: &Net, before: Option<Flow>) -> (Flow, Vec<(PadRef, f64)>) {
+    fn flow(&self, t: &Takes, net: &Net) -> (Flow, Vec<(PadRef, f64)>) {
         let mut taken = Vec::new();
         for Share { amps, pads, .. } in &t.parts {
             let pads: Vec<PadRef> =
@@ -393,7 +379,7 @@ impl Bench<'_> {
         }
         let from = taken.iter().map(|t| t.0).find(|r| r.part == t.from);
         let from = from.unwrap_or(PadRef { part: t.from, pad: 0 });
-        (net.flow(&taken, from, before), taken)
+        (net.flow(&taken, from), taken)
     }
 
     fn way(&self, copper: &Copper, net: &Net, solved: &Solved) -> Way {
@@ -417,7 +403,7 @@ impl Bench<'_> {
             amps,
             watts: net.watts(taken, flow),
             to,
-            mostly: mostly(copper, net, flow, net.watts(taken, flow)),
+            mostly: mostly(copper, net, &flow.cold(), taken),
             apart,
             source: (from, source),
         }
@@ -426,18 +412,26 @@ impl Bench<'_> {
 
 /// The voltage at some pads.
 fn mean(net: &Net, flow: &Flow, pads: &[PadRef]) -> f64 {
-    let volts = pads.iter().filter_map(|r| Some(flow.volts[*net.pads.get(r)? as usize]));
+    let volts = pads.iter().filter_map(|r| Some(flow.volts(*net.pads.get(r)?)));
     let volts: Vec<f64> = volts.collect();
     volts.iter().sum::<f64>() / volts.len().max(1) as f64
 }
 
-/// Finds out where most of the power is lost.
-fn mostly(copper: &Copper, net: &Net, flow: &Flow, watts: f64) -> Mostly {
+/// Finds out where most of the power is lost. What is lost where is the same however warm it is.
+fn mostly(copper: &Copper, net: &Net, flow: &Flow, taken: &[(PadRef, f64)]) -> Mostly {
+    let tracks: Vec<&Track> = copper.picture.board.tracks.iter().filter(|t| t.net == net.net).collect();
+    let watts = net.watts(taken, flow);
+    let mut key = Digest::new("mostly");
+    key.key(flow.key).number(watts);
+    tracks.iter().for_each(|t| _ = key.all(&(t.start, t.mid, t.end, t.width, t.layer)));
+    *copper.picture.memory.or(key.done(), || lost_mostly(net, flow, &tracks, watts))
+}
+
+fn lost_mostly(net: &Net, flow: &Flow, tracks: &[&Track], watts: f64) -> Mostly {
     let mut by_width: BTreeMap<(Layer, Nm), f64> = BTreeMap::new();
-    for sheet in &net.sheets {
+    for sheet in net.sheets() {
         let currents = sheet.currents(flow);
-        let tracks = copper.picture.board.tracks.iter();
-        for t in tracks.filter(|t| t.net == net.net && t.layer == sheet.layer) {
+        for t in tracks.iter().filter(|t| t.layer == sheet.layer) {
             let ends = [t.start, t.end].map(|p| net.at(p, t.layer, flow));
             let [Some(a), Some(b)] = ends else { continue };
             let middle = t.mid.unwrap_or_else(|| between(t.start, t.end, 0.5));
@@ -451,7 +445,7 @@ fn mostly(copper: &Copper, net: &Net, flow: &Flow, watts: f64) -> Mostly {
             *by_width.entry((t.layer, t.width)).or_insert(0.0) += (a - b).abs() * amps.abs();
         }
     }
-    let vias: f64 = net.holes.iter().map(|h| net.over(h, flow) * net.through(h, flow)).sum();
+    let vias: f64 = net.holes().iter().map(|h| net.over(h, flow) * net.through(h, flow)).sum();
     let rest = watts - vias - by_width.values().sum::<f64>();
     let tracks = by_width.into_iter().max_by(|a, b| a.1.total_cmp(&b.1));
     match tracks {

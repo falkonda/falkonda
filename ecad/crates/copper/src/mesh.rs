@@ -132,13 +132,15 @@ impl Mesh {
     pub fn new(copper: &PolySet, step: Nm, marks: &[Pt]) -> Mesh {
         let bounds = copper.bounds();
         let step = f64::from(step.max(1000));
+        let block = f64::from(1 << LEVELS) * step;
         if bounds.is_empty() {
             let (owner, squares, links) = Default::default();
             return Mesh { corner: (0.0, 0.0), step, wide: 0, high: 0, owner, squares, links };
         }
-        // An odd place, so that edges on a round grid don't lie on the sides of squares.
-        let corner =
-            (f64::from(bounds.min.x) - 0.387 * step, f64::from(bounds.min.y) - 0.371 * step);
+        // An odd place, so that edges on a round grid don't lie on the sides of squares. The largest squares
+        // lie at the same places on the whole board, so that all squares stay where nothing changes.
+        let first = |at: Nm| (f64::from(at) / block).floor() * block;
+        let corner = (first(bounds.min.x) - 0.387 * step, first(bounds.min.y) - 0.371 * step);
         let count = |from: f64, to: Nm| ((f64::from(to) - from) / step).ceil() as usize + 1;
         let (wide, high) = (count(corner.0, bounds.max.x), count(corner.1, bounds.max.y));
         let place =

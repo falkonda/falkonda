@@ -6,7 +6,6 @@ pub mod mesh;
 mod net;
 pub mod pieces;
 mod plates;
-mod reduce;
 pub mod solve;
 
 pub use loops::{Grounds, Loops};

@@ -90,10 +90,13 @@ pub use strain::{Choice, Strain, What};
 pub use trial::{Ask, Found, GoesOn, How, Level, Row, Tell, Tested, Trial, Trials};
 pub use time::{Course, Plugged, Story};
 
+pub use ecad_copper::memory::Memory;
+
 use ecad_board::{Board, NetId};
 use ecad_intent::Intent;
 use ecad_roles::{Kind, Roles};
 use stand::Builder;
+use std::sync::Arc;
 use view::{Rails, View};
 
 /// How sure the model of a part is.
@@ -205,6 +208,8 @@ pub struct Bench<'a> {
     rails: Rails,
     /// What each part is. It is asked for all the time, and takes a while to tell from its names.
     kinds: Vec<Kind>,
+    /// What was worked out before, maybe for the board as it was before a change.
+    memory: Arc<Memory>,
 }
 
 impl<'a> Bench<'a> {
@@ -326,7 +331,13 @@ impl<'a> Bench<'a> {
             gated,
             kinds: (0..roles.parts.len() as u32).map(|p| view.part_kind(p)).collect(),
             rails,
+            memory: Arc::default(),
         }
+    }
+
+    /// Takes everything that is still the same from a memory. What comes out is the same, only sooner.
+    pub fn with_memory(self, memory: Arc<Memory>) -> Bench<'a> {
+        Bench { memory, ..self }
     }
 
     /// Parts that do what their program says, which is not simulated.

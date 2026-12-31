@@ -31,6 +31,16 @@ fn fold(a: u64, b: u64) -> u64 {
     (all as u64) ^ ((all >> 64) as u64)
 }
 
+/// A number with only its first `bits` binary digits. What is rounded before it goes on to the next step
+/// makes nothing be worked out anew there if it changed by next to nothing.
+pub fn rounded(value: f64, bits: u32) -> f64 {
+    let rest = 52_u32.saturating_sub(bits);
+    if rest == 0 || !value.is_finite() {
+        return value;
+    }
+    f64::from_bits((value.to_bits() + (1 << (rest - 1))) >> rest << rest)
+}
+
 impl Default for Digest {
     fn default() -> Digest {
         Digest(FIRST, SECOND)
@@ -143,6 +153,15 @@ impl Memory {
         self.0.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
+    /// How many things it holds.
+    pub fn len(&self) -> usize {
+        self.open().kept.len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.len() == 0
+    }
+
     /// Begins another run, and lets go of what the last ones did not need.
     pub fn next(&self) {
         let mut shelf = self.open();
@@ -198,7 +217,17 @@ mod tests {
         all.dedup();
         assert_eq!(all.len(), count);
         all.iter().for_each(|k| assert!(k.0 != k.1 && k.0 != 0));
-        assert_ne!(*Digest::new("ab").all("c").done().0.to_le_bytes(), *Digest::new("a").all("bc").done().0.to_le_bytes());
+        assert_ne!(Digest::new("ab").all("c").done(), Digest::new("a").all("bc").done());
+    }
+
+    #[test]
+    fn rounds_to_what_counts() {
+        for value in [1.0, -3.3, 1e-9, 0.999_999_999, 12345.678] {
+            let own = rounded(value, 16);
+            assert!((own / value - 1.0).abs() < 1.0 / 131_072.0 && rounded(own, 16) == own, "{own}");
+        }
+        assert_eq!(rounded(3.3, 16), rounded(3.3 + 1e-9, 16));
+        assert_eq!((rounded(0.0, 16), rounded(0.999_999_999, 16)), (0.0, 1.0));
     }
 
     #[test]

@@ -43,10 +43,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         let _ = &losses;
         bench.warm(&body, &mut normal, None);
         lap("warm");
-        let mut charging = bench.charging()?;
+        let mut charging = bench.charging(&normal)?;
         lap("charging");
         if let Some(c) = &mut charging { bench.warm(&body, c, None); lap("warm"); }
-        bench.extremes()?;
+        bench.extremes(&normal)?;
         lap("extremes");
         bench.spreads(&normal, 120)?;
         lap("spreads");

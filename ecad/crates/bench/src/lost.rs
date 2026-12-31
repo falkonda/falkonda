@@ -90,7 +90,7 @@ pub fn marks(most: f64) -> Vec<f64> {
 impl Along {
     fn new(copper: PolySet, net: &Net, sheet: &Sheet, flow: &Flow, way: &Way, sign: f64) -> Along {
         let squares = &sheet.mesh.squares;
-        let volts = |n: u32| flow.volts[sheet.nodes[n as usize] as usize];
+        let volts = |n: u32| flow.volts(sheet.nodes[n as usize]);
         // How it falls from the middle of each square to those of its neighbours.
         let mut sums = vec![[[0.0_f64; 2]; 2]; squares.len()];
         for &(a, b, _) in sheet.mesh.links.iter().filter(|l| l.2 > 0.0) {
@@ -291,14 +291,14 @@ impl Bench<'_> {
         let is_ground = |net: NetId| roles.kind(net) == NetKind::Ground;
         let one = |way: &Way| {
             let net = copper.nets.get(&way.net)?.as_ref()?;
-            let flow = &copper.before.get(&way.net)?.0;
+            let flow = copper.flows.get(&way.net)?;
             // Along a supply the voltage falls, along a ground it grows.
             let sign = if way.to.first()?.volts > 0.0 { 1.0 } else { -1.0 };
             let along = |sheet: &Sheet| {
                 let own = copper.picture.copper_of(way.net, sheet.layer);
                 Along::new(own, net, sheet, flow, way, sign)
             };
-            let layers: Vec<Along> = net.sheets.iter().map(along).collect();
+            let layers: Vec<Along> = net.sheets().iter().map(along).collect();
             Some(Lost {
                 net: way.net,
                 volts: if is_ground(way.net) { 0.0 } else { state.volts[way.net.0 as usize] },

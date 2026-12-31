@@ -1,10 +1,12 @@
 //! A supply as a circuit: what is between its parts and ground, and what a current makes of it.
 
 use ecad_board::NetId;
+use ecad_copper::memory::{Digest, Key};
 use ecad_copper::{Loops, Plate};
 use ecad_sim::Complex;
 use std::collections::HashMap;
 use std::f64::consts::TAU;
+use std::sync::Arc;
 
 /// The current of a chip doesn't go up and down for ever, but some turns in a row. Without this,
 /// filters of a coil and a capacitor would look far too bad.
@@ -83,7 +85,7 @@ pub(crate) struct Web {
     pub places: Vec<(u32, NetId)>,
     index: HashMap<(u32, NetId), usize>,
     pub links: Vec<(usize, Option<usize>, Link)>,
-    pub coppers: Vec<(Vec<usize>, Loops)>,
+    pub coppers: Vec<(Vec<usize>, Arc<Loops>)>,
     /// Areas of copper as capacitors against ground.
     pub plates: Vec<(usize, Plate)>,
     /// The same without places for areas, for slow currents.
@@ -103,7 +105,7 @@ impl Web {
     }
 
     /// Adds the copper of a net. `own` are its places, in the order of `loops`.
-    pub fn lay(&mut self, net: NetId, mut own: Vec<usize>, loops: Loops) {
+    pub fn lay(&mut self, net: NetId, mut own: Vec<usize>, loops: Arc<Loops>) {
         for &plate in &loops.plates {
             self.places.push((AREA, net));
             own.push(self.places.len() - 1);
@@ -142,9 +144,20 @@ impl Web {
                 slow.plates.extend(own.iter().map(|&place| (place, plate)));
             }
             let loops = Loops { count: kept, growth, ratio: loops.ratio, plates: Vec::new() };
-            slow.coppers.push((own, loops));
+            slow.coppers.push((own, Arc::new(loops)));
         }
         self.slow = Some(Box::new(slow));
+    }
+
+    /// Stands for all of it.
+    pub fn key(&self) -> Key {
+        let mut key = Digest::new("web");
+        key.all(&self.places).shown(&self.links);
+        for (own, loops) in &self.coppers {
+            key.all(own).word(loops.count as u64).number(loops.ratio);
+            loops.growth.iter().for_each(|g| _ = key.number(*g));
+        }
+        key.shown(&self.plates).done()
     }
 
     /// Changes what is between places.
@@ -472,7 +485,7 @@ mod tests {
                 growth[i * 4 + j] += sign / henries;
             }
         }
-        web.coppers = vec![(vec![chip, near, far, after], Loops { count: 4, growth, ratio: 0.0, plates: Vec::new() })];
+        web.coppers = vec![(vec![chip, near, far, after], Arc::new(Loops { count: 4, growth, ratio: 0.0, plates: Vec::new() }))];
 
         let bead = 600.0 / (TAU * 6e7);
         let text = format!(
@@ -512,7 +525,7 @@ mod tests {
             }
         }
         let loops = Loops { count: 3, growth, ratio: 0.0, plates: Vec::new() };
-        web.coppers = vec![(vec![chip, near, far], loops)];
+        web.coppers = vec![(vec![chip, near, far], Arc::new(loops))];
         for hertz in [1e5, 5.5e6, 1e8] {
             let sum: f64 = web.causes(hertz, &[chip])[0].iter().map(|c| c.1).sum();
             assert!((sum - 1.0).abs() < 1e-6, "{sum}");
