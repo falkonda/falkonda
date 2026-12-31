@@ -107,6 +107,7 @@ impl App {
             || self.table.is_some()
             || self.followed.is_some()
             || self.blocks.is_some()
+            || self.supplies.is_some()
             || self.variants.is_some()
             || self.question.is_some()
             || self.menu.is_some()
@@ -220,6 +221,7 @@ impl App {
         self.show_table(window);
         self.show_followed(window);
         self.show_blocks(window);
+        self.show_supplies(window);
         self.show_variants(window);
         self.search(window);
         self.ask(window);

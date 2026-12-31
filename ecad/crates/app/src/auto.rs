@@ -66,6 +66,8 @@ struct Found {
     /// Vias in small pads, which the factory has to fill.
     in_pads: usize,
     ground_vias: usize,
+    /// What is not good for its currents and signals although all is joined.
+    faults: Vec<String>,
     took: Duration,
 }
 
@@ -103,6 +105,8 @@ pub struct Outcome {
     ground_vias: usize,
     has_ground: bool,
     lengths: (usize, usize),
+    /// What is not good for its currents and signals although all is joined.
+    pub faults: Vec<String>,
     /// What is wrong with a wish.
     pub notes: Vec<String>,
     /// Which pads areas join well, if any.
@@ -236,6 +240,11 @@ fn work(
     if is_normal {
         board = board.in_place_of(Arc::unwrap_or_clone(own), NORMAL);
     }
+    let mut faults = Vec::new();
+    if is_whole && found.wanted > 0 && found.open.is_empty() && !watch.is_stopped() {
+        watch.begin("looking at currents and signals");
+        faults = ecad_quality::Quality::when_filled(board.clone()).faults.into_iter().map(|f| f.1).collect();
+    }
     let short_vias = ecad_autoroute::short::told(&board, &found.short_vias);
     let short_vias = short_vias.map(|says| Short { says, start: first, again, wishes: wished });
     let reasons = ecad_autoroute::reasons::of(&board, &rules, &found.open, watch.is_stopped());
@@ -254,6 +263,7 @@ fn work(
         areas,
         has_ground,
         lengths,
+        faults,
         open: found.open,
         reasons,
         wanted: found.wanted as usize,
@@ -460,6 +470,7 @@ impl App {
             ground_vias: found.ground_vias,
             has_ground: found.has_ground,
             lengths: found.lengths,
+            faults: found.faults,
             notes: found.notes,
             strong: found.strong,
             short_vias: found.short_vias,
@@ -602,6 +613,18 @@ impl App {
         rest.cut_top(12.0);
 
         let mut go = None;
+        if o.open.is_empty() && !o.faults.is_empty() {
+            self.ui.text(rest.cut_top(22.0), Side::Left, "Not good for currents and signals yet:", quiet);
+            let list = Area { x: area.x, w: area.w, ..rest };
+            self.ui.scrolled("faults of the tracks", list, |ui, at| {
+                let mut row = Area { h: 200.0, ..at }.inset(theme::PADDING, 0.0);
+                for says in &o.faults {
+                    let used = ui.paragraph(row, &format!("{says}."), 18.0, text(theme::SMALL, theme::WARNING));
+                    row.y += used + 6.0;
+                }
+                row.y - at.y
+            });
+        }
         if !o.open.is_empty() {
             let head = "Still open. A click goes there.";
             self.ui.text(rest.cut_top(22.0), Side::Left, head, quiet);

@@ -643,7 +643,8 @@ pub fn translate(event: WindowEvent) -> Option<Event> {
 }
 
 pub fn mods(m: ModifiersState) -> input::Mods {
-    let command = if cfg!(target_os = "macos") { m.super_key() } else { m.control_key() };
+    // On a Mac both do the same, as it keeps a few keys with Cmd for itself.
+    let command = m.control_key() || cfg!(target_os = "macos") && m.super_key();
     input::Mods { command, shift: m.shift_key(), alt: m.alt_key() }
 }
 

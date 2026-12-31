@@ -60,11 +60,12 @@ pub fn bring(
     one_done: &(dyn Fn(&str) -> bool + Sync),
 ) -> io::Result<Vec<LibraryDone>> {
     let read = |files: &Vec<look::Found>| {
-        let first = &files.first()?.shown;
+        let main = files.first()?;
+        let first = &main.shown;
         let stem = first.file_stem().unwrap_or_default().to_string_lossy().into_owned();
         let same = files.iter().all(|f| f.shown.file_stem() == first.file_stem());
         let folder = first.parent().unwrap_or(Path::new(""));
-        let is_named = same || look::is_main(first) && files.len() > 1;
+        let is_named = same || look::is_main(main) && files.len() > 1;
         let name = if is_named { stem } else { folder_name(folder, source) };
         let read = Read::new(files.clone(), name);
         one_done(&read.name).then_some(read)
