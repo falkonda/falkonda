@@ -133,6 +133,21 @@ impl Work {
         f.frame.to_local(*a).z.abs() > 1e-4 || (*z - *a).normalized().is_none_or(|d| d.dot(f.frame.z()).abs() < 0.85)
     }
 
+    /// Whether what goes along it may stand in the plane through its axis: only a helix that stays as wide as it is.
+    pub fn winds(&self, id: u32) -> bool { matches!(self.part.step(id).map(|s| &s.does), Some(Does::Curve(c)) if c.how == Bow::Helix && c.d2.is_none()) }
+    /// How a sweep lays its sketch once that or the way is chosen: put there if it lies elsewhere, and as it is drawn if it is drawn
+    /// through the axis of a helix, like the form of a thread.
+    pub fn lay(&self, e: &mut Sweep) {
+        e.put = self.lies_off(e);
+        let axis = || {
+            let Does::Curve(c) = &self.part.step(e.along)?.does else { return None };
+            let (f, n) = (self.frame(&c.on)?, self.built.as_ref()?.flats.get(&e.of)?.frame);
+            let v = |n: &Num| self.vals.num(n).unwrap_or(0.0);
+            Some(n.z().dot(f.z()).abs() < 1e-6 && n.to_local(f.to_world(Vec3::new(v(&c.x), v(&c.y), 0.0))).z.abs() < 1e-4)
+        };
+        e.axial = e.edges.is_empty() && self.winds(e.along) && (e.axial || !e.put && e.wire.is_none() && axis().unwrap_or(false));
+    }
+
     /// The points of a curve in space.
     pub fn stops(&self, c: &Curve) -> Vec<Vec3> {
         let Some(f) = self.frame(&c.on) else { return vec![] };

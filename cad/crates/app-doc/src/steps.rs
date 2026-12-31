@@ -256,6 +256,8 @@ record! {
         pub wall: Option<Num> = None,
         /// The sketch lies anywhere: its zero is put at the beginning of the way, and square to it.
         pub put: bool = false,
+        /// Around a helix the shape stands in the plane through the axis, like the form of a thread, and not square to the way.
+        pub axial: bool = false,
         pub result: Blend = Blend::Join,
     }
 }
@@ -1046,7 +1048,7 @@ mod tests {
         let all = [
             Does::Extrude(Extrude { of: 1, shapes: vec![Region { lines: vec![3, 4], at: [1.0, 2.5] }], h: "thick".into(), to: To::Two(3.0.into()), result: Blend::Cut, ..Default::default() }),
             Does::Extrude(Extrude { of: 1, thin: Some("wall".into()), stands: Stands::In, lines: vec![3, 9], start: 2.0.into(), ..Default::default() }), Does::Revolve(Revolve { of: 1, thin: Some(1.5.into()), stands: Stands::Out, ..Default::default() }),
-            Does::Revolve(Revolve { of: 1, axis: Axis::Line((1, 7)), ..Default::default() }), Does::Sweep(Sweep { of: 1, along: 2, edges: vec![e], ..Default::default() }), Does::Sweep(Sweep { along: 2, wire: Some(3.0.into()), wall: Some(0.5.into()), put: true, ..Default::default() }),
+            Does::Revolve(Revolve { of: 1, axis: Axis::Line((1, 7)), ..Default::default() }), Does::Sweep(Sweep { of: 1, along: 2, edges: vec![e], ..Default::default() }), Does::Sweep(Sweep { along: 2, wire: Some(3.0.into()), wall: Some(0.5.into()), put: true, axial: true, ..Default::default() }),
             Does::Curve(Curve { on: On::Face(f), d2: Some(8.0.into()), left: true, counted: true, ..Default::default() }), Does::Curve(Curve { how: Bow::Spiral, flip: true, ..Default::default() }), Does::Curve(Curve { how: Bow::Through, stops: vec![Stop::default(), Stop { z: "h/2".into(), leg: Some(Leg::Smooth), round: Some("w".into()), tie: Some(Tip { edge: Some(e), last: true, ..Default::default() }), ..Default::default() }, Stop { tie: Some(Tip { of: 1, line: 4, ..Default::default() }), ..Default::default() }], straight: true, closed: true, ..Default::default() }), Does::Loft(Loft { through: vec![1, 2], ruled: true, result: Blend::New }),
             Does::Simple(Simple { on: On::Face(f), shape: Outline::Slot, to: To::Face(f), ..Default::default() }), Does::Solid(Solid { shape: Round3::Ring, ..Default::default() }),
             Does::Hole(Hole { circle: Some(Circle::default()), spots: vec![Spot::default()], ..Default::default() }), Does::Round(Round { at: vec![Pick::Edge(e), Pick::Face(f)], r: 2.0.into(), smooth: true, vary: Some(Vary { by: vec![Width::default()], ..Default::default() }) }),

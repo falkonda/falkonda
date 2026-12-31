@@ -163,10 +163,12 @@ impl Part {
         let (of, planes) = net.faces();
         let size = kern_math::Aabb3::from_points(net.p.iter().copied()).size().norm();
         if round {
+            // with more faces than without any round ones nothing is won
+            let most = step::Faces::flat(&net, of.clone(), &planes).count().min(MANY);
             let mut f = find::find(&net, &of, &planes);
             if f.round() > 0 {
                 f.settle(&net, &of);
-                if f.count() <= MANY && f.held(&net, &of, size, true) { return Some(Self { net, faces: f, off: None, solid }); }
+                if f.held(&net, &of, size, true, most) { return Some(Self { net, faces: f, off: None, solid }); }
             }
         }
         // flat faces, and if there are too many the net gets coarser first
@@ -180,7 +182,7 @@ impl Part {
             let (of, planes) = new.faces();
             best = Self { faces: step::Faces::flat(&new, of, &planes), net: new, off: Some(k * size), solid };
         }
-        if shut { let of = best.faces.of.clone(); best.faces.held(&best.net, &of, size, false); }
+        if shut { let of = best.faces.of.clone(); best.faces.held(&best.net, &of, size, false, usize::MAX); }
         Some(best)
     }
 }
