@@ -10,6 +10,7 @@ mod carry;
 mod chain;
 mod changes;
 mod circle;
+mod curve;
 mod cluster;
 mod dir;
 mod drag;
@@ -66,6 +67,7 @@ mod world;
 
 pub use carry::Pose;
 pub use changes::{Added, Changes, Copper};
+pub use curve::{Curved, Curves};
 pub use dir::CornerMode;
 pub use escape::{Escape, Escaped, Fate, Idea, Trouble, What, Why, ideas};
 pub use guide::Guide;
