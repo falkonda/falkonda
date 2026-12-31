@@ -19,6 +19,7 @@ pub mod current;
 pub mod field;
 pub mod hole;
 pub mod loss;
+pub mod material;
 mod lines;
 mod stack;
 

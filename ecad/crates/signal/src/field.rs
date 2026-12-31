@@ -5,6 +5,7 @@
 //! copper and those that the field draws to the faces between two materials. All planes are
 //! perfect mirrors, so they need no unknowns of their own.
 
+use crate::material::Made;
 use std::f64::consts::{FRAC_PI_2, PI};
 
 /// Permittivity of empty space, in farads per metre.
@@ -20,6 +21,14 @@ pub struct Sheet {
     /// The loss tangent, such as 0.02: the part of the energy that turns to heat.
     pub loss: f64,
     pub height: f64,
+    pub made: Made,
+}
+
+impl Sheet {
+    /// Of a material that nothing but its values is known of.
+    pub const fn new(permittivity: f64, loss: f64, height: f64) -> Sheet {
+        Sheet { permittivity, loss, height, made: Made::PLAIN }
+    }
 }
 
 /// Solder mask over the copper and beside it. It follows the shape of the copper.
@@ -59,7 +68,11 @@ impl Section {
     /// The same numbers for the same cut, to a picometre.
     pub(crate) fn key(&self) -> Vec<i64> {
         let whole = |v: f64| (v * 1e9).round() as i64;
-        let sheets = |s: &[Sheet]| s.iter().flat_map(|s| [whole(s.permittivity), whole(s.loss), whole(s.height)]).collect::<Vec<_>>();
+        let sheet = |s: &Sheet| {
+            let [laminate, hertz] = s.made.key();
+            [whole(s.permittivity), whole(s.loss), whole(s.height), laminate, hertz]
+        };
+        let sheets = |s: &[Sheet]| s.iter().flat_map(sheet).collect::<Vec<_>>();
         let mut out = vec![self.below.len() as i64, i64::from(self.is_covered), whole(self.copper)];
         out.extend(self.coat.iter().flat_map(|c| [whole(c.permittivity), whole(c.loss), whole(c.height)]));
         // Tells the coat, the sheets and the strips apart.

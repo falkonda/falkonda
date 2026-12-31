@@ -8,7 +8,7 @@
 //!
 //! Not in it: jitter and noise of the chips, tracks on the next signal layer, and holes beside holes.
 
-use crate::channel::{Channel, SURFACE, Without};
+use crate::channel::{Channel, Without};
 use crate::traffic::Traffic;
 use ecad_advice::Advisor;
 use ecad_board::{Board, NetId};
@@ -154,7 +154,7 @@ impl<'a> Eyes<'a> {
         let mut cuts: Vec<Cut> = beside.iter().flatten().map(|n| n.cut.clone()).collect();
         cuts.sort_by(|a, b| a.1.cmp(&b.1).then(a.0.layer.cmp(&b.0.layer)));
         cuts.dedup();
-        let line = |c: &Cut| Some((c.clone(), Line::of(&advisor.lines, &c.0, &c.1, SURFACE)?));
+        let line = |c: &Cut| Some((c.clone(), Line::of(&advisor.lines, &c.0, &c.1, advisor.lines.surface())?));
         let lines: HashMap<Cut, Line> = cuts.par_iter().filter_map(line).collect();
         beside.iter_mut().for_each(|b| b.retain(|n| lines.contains_key(&n.cut)));
         Eyes { advisor, signals, beside, lines, between: Mutex::default(), lasting }
@@ -295,7 +295,7 @@ impl<'a> Eyes<'a> {
     /// The eye of a sight if something were not there, with the noise that it has now.
     pub(crate) fn again(&self, board: &Board, sight: &Sight, without: &Without) -> Option<Eye> {
         let old = &self.signals[sight.signal];
-        let channel = Channel::with(self.advisor, board, &old.channel.nets, SURFACE, without);
+        let channel = Channel::with(self.advisor, board, &old.channel.nets, self.advisor.lines.surface(), without);
         let new = Signal::from(self.advisor, channel, old.traffic, old.beat, old.is_memory)?;
         let way = new.ways.iter().find(|w| (w.from, w.to) == (sight.from, sight.to))?;
         let clocking = self.clocking(&new.traffic);
@@ -354,7 +354,7 @@ impl Signal {
         let signal = |&net: &NetId| {
             let duty = duties.0.get(&net).copied();
             let traffic = traffic(net, duty.map(|d| d.1))?;
-            let channel = Channel::of(advisor, board, net, SURFACE);
+            let channel = Channel::of(advisor, board, net, advisor.lines.surface());
             let beat = duty.and_then(|(memory, duty, lane, channel)| match duty {
                 Duty::Data | Duty::Strobe => Some(Beat::Lane(memory, lane?)),
                 Duty::Command | Duty::Clock => Some(Beat::Commands(memory, channel)),
