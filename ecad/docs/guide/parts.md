@@ -122,6 +122,8 @@ $ ecad parts follow
 
 ## One library for a team
 
+This comes with the version after 0.7.0.
+
 Several people use the same parts, without a server and without an account. All it needs is a folder that all of you can
 open, or a git repository.
 
