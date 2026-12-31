@@ -185,7 +185,10 @@ impl App {
                     let node = |p: Place| p.on(&doc.board).node();
                     let gone: HashSet<NodeId> =
                         answer.changes().hidden().filter_map(node).collect();
-                    found.retain(|f| !f.items.iter().any(|i| gone.contains(&i.node)));
+                    // Tracks that only follow get a bend, which is a piece that no board has.
+                    let known = doc.board.doc.node_count();
+                    let is_real = |n: NodeId| n.index() < known && !gone.contains(&n);
+                    found.retain(|f| f.items.iter().all(|i| is_real(i.node)));
                 }
                 c.marks = found.iter().map(|f| (f.at, f.severity == Severity::Error)).collect();
                 c.words = self.clash_words(&found, &c.own);
