@@ -20,4 +20,13 @@ fn main() {
     std::fs::write(ino.join("pins.h"), ecad_starter::arduino::pins(&plan, name)).unwrap();
     std::fs::write(ino.join(format!("{name}.ino")), ecad_starter::arduino::main(name)).unwrap();
     println!("{}", ecad_starter::arduino::board(&plan).0);
+    let rs = to.parent().unwrap().join("rs");
+    for (at, text) in ecad_starter::rust::around(&plan, name) {
+        let path = rs.join(at);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, text).unwrap();
+    }
+    std::fs::create_dir_all(rs.join("src")).unwrap();
+    std::fs::write(rs.join("src/pins.rs"), ecad_starter::rust::pins(&plan, name)).unwrap();
+    std::fs::write(rs.join("src/main.rs"), ecad_starter::rust::main(&plan, name)).unwrap();
 }

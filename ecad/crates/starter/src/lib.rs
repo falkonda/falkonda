@@ -11,6 +11,7 @@ mod known;
 mod pen;
 mod plan;
 pub mod python;
+pub mod rust;
 
 pub use brain::{Brain, Esp, Family, Pin};
 pub use plan::{Bus, Device, Job, Plan, Pull, Trouble, Use, brains, plan};
