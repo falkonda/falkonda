@@ -205,7 +205,7 @@ pub fn without_program(design: &Design, nets: &Nets) -> Vec<(usize, Vec<String>)
         let mut names: Vec<&str> = Vec::new();
         let mut used: HashSet<&str> = HashSet::new();
         for net in &nets.all {
-            let is_open = is_open_pin(net).is_some();
+            let is_open = is_open_pin(net).is_some() || net.nodes.iter().any(|n| n.no_connect);
             for n in net.nodes.iter().filter(|n| n.reference == part.reference) {
                 names.push(&n.name);
                 used.extend((!is_open).then_some(n.name.as_str()));

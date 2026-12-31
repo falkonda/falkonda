@@ -63,6 +63,21 @@ impl Family {
         let first = ways.first().filter(|_| ways.iter().all(is_open))?;
         Some(first.iter().map(|p| (*p).to_owned()).collect())
     }
+
+    /// What the tool calls a pin that the chip only numbers: `SWDIO` for PA13 of an STM32.
+    pub fn calls(&self, word: &str) -> Option<&'static str> {
+        let own: &[(&str, &str)] = match self.starts[0] {
+            "STM32" => &[("PA13", "SWDIO"), ("PA14", "SWCLK")],
+            "ATSAMD" => &[("PA31", "SWDIO"), ("PA30", "SWCLK")],
+            "ATMEGA48" => &[("PB3", "MOSI"), ("PB4", "MISO"), ("PB5", "SCK"), ("RESET|PC6", "RESET")],
+            "ATMEGA16U" | "ATMEGA640" => &[("PB2", "MOSI"), ("PB3", "MISO"), ("PB1", "SCK")],
+            "ATTINY25" => &[("PB0", "MOSI"), ("PB1", "MISO"), ("PB2", "SCK"), ("RESET|PB5", "RESET")],
+            "ATTINY24" => &[("PA6", "MOSI"), ("PA5", "MISO"), ("PA4", "SCK"), ("RESET|PB3", "RESET")],
+            "CH32V003" => &[("PD1", "SWIO")],
+            _ => &[],
+        };
+        own.iter().find(|(p, _)| *p == word).map(|(_, name)| *name)
+    }
 }
 
 #[cfg(test)]

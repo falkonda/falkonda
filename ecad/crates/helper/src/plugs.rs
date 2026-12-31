@@ -41,7 +41,7 @@ pub fn bring_out(design: &mut Design, part: usize) -> Result<Plugs, EditError> {
     let is_open = |p: &Pin| {
         let is_own = |(_, i): &(usize, Item)| matches!(i, Item::Pin { part, .. } if chip.units.contains(&(*part as usize)));
         let is_free = matches!(p.kind, PinKind::PowerIn | PinKind::NoConnect | PinKind::Free);
-        let is_alone = p.net.is_none_or(|n| nets.all.get(n).is_some_and(|net| net.items.iter().all(is_own)));
+        let is_alone = p.net.and_then(|n| nets.all.get(n)).is_none_or(|net| net.items.iter().all(is_own));
         is_alone && !is_free && !p.crossed && !p.is_ground() && !supply::makes_itself(&p.name)
     };
     // Pins of one name are one line, as the wide outputs of a driver.
@@ -106,7 +106,7 @@ pub fn program_plug(design: &mut Design, part: usize) -> Result<Plugs, EditError
         }
         let items = |n: usize| nets.all.get(n).map_or(0, |net| net.items.len());
         let is_alone = at.net.is_none_or(|n| items(n) <= 1) && p.kind != PinKind::PowerIn;
-        tips.push(if is_alone || p.crossed { drawer.name_line(&chip.reference, &p.name, &[at]) } else { drawer.tip(at) });
+        tips.push(if is_alone || p.crossed { drawer.name_line(&chip.reference, family.calls(word).unwrap_or(&p.name), &[at]) } else { drawer.tip(at) });
     }
     // Symbols of supplies stand above, labels below them.
     tips.sort_by_key(|t| matches!(t, Tip::Label(..)));

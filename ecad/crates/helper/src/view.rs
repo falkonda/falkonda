@@ -50,7 +50,9 @@ pub struct Pin {
 
 fn is_ground(pin: &str) -> bool {
     let name = crate::around::plain(pin);
-    ["GND", "VSS", "EP", "PAD"].iter().any(|g| name.contains(g))
+    // The pad below, not `STEP` or `SLEEP`.
+    let is_pad = name.strip_prefix("EP").is_some_and(|rest| !rest.starts_with(|c: char| c.is_ascii_alphabetic()));
+    is_pad || ["GND", "VSS", "PAD"].iter().any(|g| name.contains(g))
 }
 
 impl Pin {
