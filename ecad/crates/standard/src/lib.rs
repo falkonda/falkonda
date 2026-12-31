@@ -40,6 +40,21 @@ pub fn libraries() -> Vec<Library> {
             footprints: chip::capacitors(),
         },
         Library {
+            name: "Connector_PinHeader_1.27mm",
+            description: "Pin headers with a pitch of 1.27 mm",
+            footprints: header::headers_1_27(),
+        },
+        Library {
+            name: "Connector_PinHeader_2.00mm",
+            description: "Pin headers with a pitch of 2.00 mm",
+            footprints: header::headers_2_00(),
+        },
+        Library {
+            name: "Connector_PinSocket_1.27mm",
+            description: "Sockets for pin headers with a pitch of 1.27 mm",
+            footprints: header::sockets_1_27(),
+        },
+        Library {
             name: "Connector_PinHeader_2.54mm",
             description: "Pin headers with a pitch of 2.54 mm",
             footprints: header::headers(),
