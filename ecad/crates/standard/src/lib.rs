@@ -40,6 +40,7 @@ mod son;
 mod sot;
 mod sot89;
 mod spacer;
+mod strip;
 mod tab;
 mod tantalum;
 mod terminal;
@@ -76,29 +77,34 @@ pub fn libraries() -> Vec<Library> {
             footprints: jst::all(),
         },
         Library {
+            name: "Connector_PinHeader_1.00mm",
+            description: "Pin headers with a pitch of 1.00 mm",
+            footprints: [header::headers_1_00(), strip::all(1.0, false)].concat(),
+        },
+        Library {
             name: "Connector_PinHeader_1.27mm",
             description: "Pin headers with a pitch of 1.27 mm",
-            footprints: header::headers_1_27(),
+            footprints: [header::headers_1_27(), strip::all(1.27, false)].concat(),
         },
         Library {
             name: "Connector_PinHeader_2.00mm",
             description: "Pin headers with a pitch of 2.00 mm",
-            footprints: header::headers_2_00(),
+            footprints: [header::headers_2_00(), strip::all(2.0, false)].concat(),
         },
         Library {
             name: "Connector_PinSocket_1.27mm",
             description: "Sockets for pin headers with a pitch of 1.27 mm",
-            footprints: header::sockets_1_27(),
+            footprints: [header::sockets_1_27(), strip::all(1.27, true)].concat(),
         },
         Library {
             name: "Connector_PinHeader_2.54mm",
             description: "Pin headers with a pitch of 2.54 mm",
-            footprints: header::headers(),
+            footprints: [header::headers(), strip::all(2.54, false)].concat(),
         },
         Library {
             name: "Connector_PinSocket_2.54mm",
             description: "Sockets for pin headers with a pitch of 2.54 mm",
-            footprints: header::sockets(),
+            footprints: [header::sockets(), strip::all(2.54, true)].concat(),
         },
         Library {
             name: "Connector_IDC",

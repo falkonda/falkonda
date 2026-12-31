@@ -49,7 +49,8 @@ fn is_via(p: &Pad) -> bool {
 }
 
 /// Of these, what only KiCad has is still KiCad's.
-const PARTLY: [&str; 41] = [
+const PARTLY: [&str; 42] = [
+    "Connector_PinHeader_1.00mm",
     "Button_Switch_SMD",
     "Mounting_Wuerth",
     "TerminalBlock_Phoenix",
@@ -167,6 +168,9 @@ fn pads_are_where_kicad_has_them() {
                 0.051
             } else if is_chip {
                 0.13
+            } else if library.name.starts_with("Connector_Pin") && name.contains("_SMD") {
+                // Pads by the makers' sheets. Some of KiCad's begin nearer to the middle.
+                0.26
             } else if name == "Diode_Bridge_Vishay_KBPC1" {
                 // The sheet has a square; one wire of KiCad's stands 0.1 mm beside it.
                 0.101
@@ -238,6 +242,7 @@ fn pads_are_where_kicad_has_them() {
                 "Diode_SMD" => 0.41,
                 // Makers want pads from 0.2 to 0.35 mm for the same pitch of 0.5 mm.
                 "Package_BGA" => 0.101,
+                _ if library.name.starts_with("Connector_Pin") => 0.51,
                 "Fuse" => 0.38,
                 // As long as the sheet has them, KiCad's are those of the kind with legs bent inwards.
                 "Button_Switch_SMD" if name.contains("CHS-") => 0.34,
