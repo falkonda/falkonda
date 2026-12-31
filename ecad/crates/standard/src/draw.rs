@@ -185,3 +185,45 @@ pub(crate) fn two_pads(inner: f64, outer: f64, wide: f64) -> String {
     }
     out
 }
+
+/// How much longer pads get for soldering by hand, where the tip of the iron needs room.
+pub(crate) const BY_HAND: f64 = 1.0;
+
+/// The same footprint with pads that reach further out to the left and right, for soldering by hand. What
+/// lies outside of the pads goes out with them. It has to be a file with a line for each point and size.
+pub(crate) fn longer(text: &str) -> String {
+    let numbers = |line: &str, head: &str| -> Option<[f64; 2]> {
+        let rest = line.trim_start().strip_prefix(head)?;
+        let mut all = rest.trim_end_matches(')').split(' ').map(str::parse);
+        Some([all.next()?.ok()?, all.next()?.ok()?])
+    };
+    let (mut is_pad, mut edge, mut at) = (false, 0.0, [0.0; 2]);
+    for line in text.lines() {
+        is_pad = line.trim_start().starts_with("(pad ") || is_pad && !line.contains("(layers");
+        if let Some(place) = numbers(line, "(at ").filter(|_| is_pad) {
+            at = place;
+        } else if let Some(size) = numbers(line, "(size ").filter(|_| is_pad) {
+            edge = f64::max(edge, at[0].abs() + size[0] / 2.0);
+        }
+    }
+    let mut out = String::new();
+    for line in text.lines() {
+        is_pad = line.trim_start().starts_with("(pad ") || is_pad && !line.contains("(layers");
+        let is_moved = |x: f64| if x.abs() > edge { x + x.signum() * BY_HAND } else { x };
+        let mut new = None;
+        for head in ["(at ", "(size ", "(start ", "(end ", "(xy "] {
+            let Some([x, y]) = numbers(line, head) else { continue };
+            let x = match head {
+                "(at " if is_pad => x + x.signum() * BY_HAND / 2.0,
+                "(size " if is_pad => x + BY_HAND,
+                "(at " | "(size " => break,
+                _ => is_moved(x),
+            };
+            let tabs = &line[..line.len() - line.trim_start().len()];
+            new = Some(format!("{tabs}{head}{} {})", mm(x), mm(y)));
+        }
+        out += new.as_deref().unwrap_or(line);
+        out.push('\n');
+    }
+    out
+}

@@ -26,6 +26,7 @@ mod erc;
 mod edge;
 mod eye;
 mod noise;
+mod quality;
 mod pairs;
 mod returns;
 mod vna;
@@ -296,9 +297,13 @@ ecad: tools for KiCad boards and schematics
                             add a block that was kept; `ecad block list` shows them
   ecad block SCHEMATIC ready usb-c [--power-only]
                             add a USB-C input with all that belongs to it
-  ecad block SCHEMATIC ready supply --in LOW[-HIGH] --out VOLTS --current AMPS [--air DEGREES]
-                            work out a supply from the datasheets, say why, and add it
-      --try                     only show it
+  ecad block SCHEMATIC ready supply \"12 V battery, 5 V at 3 A, quiet\"
+                            work out a supply from the datasheets, say why, and add the best one.
+                            Its parts come to the board with a finished layout
+      --try                     only show two or three of them side by side
+      --chip NAME               take this one of them
+      or --in LOW[-HIGH] --out VOLTS --current AMPS [--air DEGREES]
+         [--wish quiet|cool|small|cheap]   the same in numbers
   ecad trace SCHEMATIC NET PAGE.kicad_sch
                             draw one signal through all sheets on a page of its own
   ecad place SCHEMATIC LIBRARY:NAME [X Y]
@@ -438,6 +443,9 @@ ecad: tools for KiCad boards and schematics
   ecad noise BOARD [NET=MHZ...] which signals and regulators a test house would hear, with which cable, against
                                 FCC and CE limits, and what makes them quieter. An estimate, never a pass
       --all                     each of them, not only the ten loudest
+  ecad quality BOARD [OTHER...] how good the tracks are for currents and signals: supplies, ways back, pairs, lengths,
+                                lines that belong together, capacitors. Several boards stand side by side
+      --all                     every fault, not only the first three of each kind
   ecad returns BOARD [NET...]   where the current of a signal comes back in the copper below: the gaps it has to go
                                 around, what makes them, whether that does harm, and what to do about it
       --all                     every fast signal, not only those where it does harm
@@ -929,6 +937,7 @@ pub fn run() -> ExitCode {
         ["eye", board, options @ ..] => eye::run(board, options),
         ["impedance", board, options @ ..] => impedance::run(board, options),
         ["noise", board, options @ ..] => noise::run(board, options),
+        ["quality", words @ ..] => quality::run(words),
         ["returns", board, nets @ ..] => returns::run(board, nets),
         ["pairs", board, options @ ..] => pairs::run(board, options),
         ["vna", board, options @ ..] => vna::run(board, options),

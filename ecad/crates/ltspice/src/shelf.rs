@@ -96,9 +96,12 @@ impl Shelf {
             };
             found.insert(lower, (name.to_owned(), drawing, about, origin));
         }
-        for (name, (_, drawing, _, origin)) in &mut found {
+        for (name, (_, drawing, about, origin)) in &mut found {
             if *origin == Origin::Usual && name.contains('/') && usual::find(name) == usual::find(usual::AMPLIFIERS[0]) {
-                *drawing = amplifier(name, sheets);
+                match amplifier(name, sheets) {
+                    Some(d) => *drawing = d,
+                    None => (*drawing, *about, *origin) = (Drawing::default(), "", Origin::Unknown),
+                }
             }
         }
         let mut wanting: Vec<String> = Vec::new();
@@ -138,8 +141,9 @@ fn ends(sheet: &Sheet) -> HashSet<Pt> {
     sheet.wires.iter().flat_map(|w| [w.0, w.1]).chain(sheet.flags.iter().map(|f| f.at)).collect()
 }
 
-/// Amplifiers are drawn in two ways. The one whose pins meet more wires is it.
-fn amplifier(name: &str, sheets: &[&Sheet]) -> Drawing {
+/// Amplifiers are drawn in two ways. The one whose pins meet more wires is it. `None` if neither
+/// fits: some chips in that folder are something else.
+fn amplifier(name: &str, sheets: &[&Sheet]) -> Option<Drawing> {
     let hits = |d: &Drawing| -> usize {
         let of = |s: &&Sheet| {
             let ends = ends(s);
@@ -150,7 +154,9 @@ fn amplifier(name: &str, sheets: &[&Sheet]) -> Drawing {
     };
     let both = usual::AMPLIFIERS.map(|n| usual::find(n).map(|u| u.drawing.clone()).unwrap_or_default());
     let [a, b] = both;
-    if hits(&b) > hits(&a) { b } else { a }
+    let uses = sheets.iter().flat_map(|s| &s.parts).filter(|p| p.name.eq_ignore_ascii_case(name)).count();
+    let best = if hits(&b) > hits(&a) { b } else { a };
+    (hits(&best) * 5 > uses * best.pins.len() * 2).then_some(best)
 }
 
 /// Where the pins of symbols are that nobody has: where wires end beside them.

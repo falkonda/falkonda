@@ -46,6 +46,8 @@ footprints along. Add a library by dropping it on the window, or with `ecad part
 
 ### CADSTAR
 
+This comes with the next version, 0.7.0 cannot read these files yet.
+
 Falkonda reads the archives of CADSTAR, not the files it saves by itself. In CADSTAR: *File > Export*, with
 *CADSTAR PCB Archive* (`.cpa`) or *CADSTAR Schematic Archive* (`.csa`) as the format.
 

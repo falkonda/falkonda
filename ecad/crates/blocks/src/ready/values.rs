@@ -41,6 +41,19 @@ pub fn divider(ratio: f64, lower: f64) -> (f64, f64) {
     (up, low)
 }
 
+/// The closest value that capacitors are sold with.
+pub fn single(farads: f64) -> f64 {
+    let decade = 10f64.powf(farads.log10().floor());
+    let all = [1.0, 2.2, 4.7, 10.0].map(|s| s * decade);
+    all.into_iter().min_by(|a, b| (a / farads).ln().abs().total_cmp(&(b / farads).ln().abs())).unwrap_or(farads)
+}
+
+/// The closest of the 96 steps of resistors with one percent.
+pub fn of_hundred(ohms: f64) -> f64 {
+    let decade = 10f64.powf(ohms.log10().floor());
+    e96().chain([10.0]).map(|s| s * decade).min_by(|a, b| (a - ohms).abs().total_cmp(&(b - ohms).abs())).unwrap_or(ohms)
+}
+
 /// The lowest usual rating of a ceramic capacitor that is at least this.
 pub fn rating(volts: f64) -> Option<f64> {
     [6.3, 10.0, 16.0, 25.0, 35.0, 50.0, 100.0].into_iter().find(|r| *r >= volts - 1e-9)
