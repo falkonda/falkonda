@@ -54,6 +54,8 @@ one value changes. The voltages stand on the wires, too, and follow each change 
 
 - A supply called `+5V` has 5 V. Does the power come through a plug? Click a wire and feed it with a voltage.
 - Click a wire and choose **Put a signal in** to try out a filter or an amplifier.
+- The wheel goes closer along the axis. *Scale* above a plot sets from where to where it goes, and whether by powers of ten.
+  *Powers of ten along the axis* does the same for time, frequencies and sweeps. Both come with the version after 0.7.0.
 - **Values** tries several values of a part at once, **Tolerances** shows how far real parts move the result, and which one matters.
 - Parts without a model get a usual one: diodes, LEDs, transistors, amplifiers, comparators, regulators, and with the
   version after 0.7.0 also logic, converters, batteries and several transistors in one package. The list at the left says which, and what

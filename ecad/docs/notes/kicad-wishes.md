@@ -4,7 +4,7 @@ The 80 open wishes with the most votes in KiCad's list on GitLab, looked up on 3
 them. **Have**: it was there. **New**: built for this list, comes with the version after 0.7.0. **Half**: a part of it, the
 rest is said. **No**: missing. Issue N is at `https://gitlab.com/kicad/code/kicad/-/issues/N`.
 
-**30 were there, 19 are new, 13 are half there, 18 are missing.** One of the missing belongs to the reader of Gerber files (10599).
+**30 were there, 21 are new, 11 are half there, 18 are missing.** One of the missing belongs to the reader of Gerber files (10599).
 
 | Votes | Issue | Wish | State | Where, or what is missing |
 | ---: | ---: | --- | --- | --- |
@@ -28,10 +28,10 @@ rest is said. **No**: missing. Issue N is at `https://gitlab.com/kicad/code/kica
 | 25 | 5291 | Parts make way for a part | New | Push aside, a tick in Snap and grid, `ecad push-aside` |
 | 24 | 22842 | See what differs between variants | Have | Assembly variants (Shift V) lists it, `ecad variants` |
 | 24 | 12929 | A 3D model without a footprint | New | Insert 3D model, `ecad body` |
-| 24 | 4581 | Pairs named in the schematic | Half | Known by their names and by what the chips need; two nets with other names can't be called a pair |
+| 24 | 4581 | Pairs named in the schematic | New | Define differential pair, `ecad pair`: gives any two nets the names of a pair |
 | 23 | 2031 | Keys one after the other | New | Keyboard shortcuts: up to three in a row, for every tool |
 | 22 | 11672 | Turned view | New | Rotate view (Alt R) |
-| 20 | 17815 | Scales of plots, from and to | Half | The wheel zooms along the axis; heights go by what is seen |
+| 20 | 17815 | Scales of plots, from and to | New | *Scale* above each plot, *Powers of ten along the axis* beside it |
 | 20 | 15766 | Drag several tracks | Have | Select them and pull |
 | 20 | 5644 | Snapping switched on screen | New | Snap and grid, at the foot of the window |
 | 20 | 4214 | Tracks make way when a part is dragged | Have | Move (M): tracks follow and are laid anew where they would touch |
