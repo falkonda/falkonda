@@ -4,6 +4,7 @@
 //! pads are the same as there, so that designs find their parts. All else is our own: sizes come from
 //! the sources that each module names, and nothing is copied from KiCad's files.
 
+mod chip;
 mod draw;
 mod fiducial;
 mod header;
@@ -23,6 +24,11 @@ pub struct Library {
 /// All of them, by name.
 pub fn libraries() -> Vec<Library> {
     vec![
+        Library {
+            name: "Capacitor_SMD",
+            description: "Capacitors for the surface of the board",
+            footprints: chip::capacitors(),
+        },
         Library {
             name: "Connector_PinHeader_2.54mm",
             description: "Pin headers with a pitch of 2.54 mm",
@@ -47,6 +53,11 @@ pub fn libraries() -> Vec<Library> {
             name: "NetTie",
             description: "Copper that joins nets at one place",
             footprints: tie::all(),
+        },
+        Library {
+            name: "Resistor_SMD",
+            description: "Resistors for the surface of the board",
+            footprints: chip::resistors(),
         },
         Library {
             name: "TestPoint",

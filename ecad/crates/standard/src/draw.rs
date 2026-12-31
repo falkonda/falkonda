@@ -22,12 +22,18 @@ pub(crate) struct Page {
 impl Page {
     /// `top` and `bottom` are where the free room ends, for the texts beside it.
     pub fn new(name: &str, about: &str, tags: &str, middle: f64, ends: [f64; 2]) -> Page {
-        Page::with("exclude_from_pos_files exclude_from_bom", name, about, tags, middle, ends)
+        let attr = "exclude_from_pos_files exclude_from_bom";
+        Page::with(attr, name, about, tags, middle, 1.0, ends)
     }
 
     /// The same for something that is bought and soldered through the board.
     pub fn part(name: &str, about: &str, tags: &str, middle: f64, ends: [f64; 2]) -> Page {
-        Page::with("through_hole", name, about, tags, middle, ends)
+        Page::with("through_hole", name, about, tags, middle, 1.0, ends)
+    }
+
+    /// For a part that is soldered to the surface. `inside` is the size of the text in its body.
+    pub fn flat(name: &str, about: &str, tags: &str, inside: f64, ends: [f64; 2]) -> Page {
+        Page::with("smd", name, about, tags, 0.0, inside, ends)
     }
 
     fn with(
@@ -36,6 +42,7 @@ impl Page {
         about: &str,
         tags: &str,
         middle: f64,
+        inside: f64,
         [top, bottom]: [f64; 2],
     ) -> Page {
         let mut text = format!(
@@ -43,14 +50,17 @@ impl Page {
              (layer \"F.Cu\") (descr \"{about}\") (tags \"{tags}\") \
              (attr {attr})"
         );
-        let font = "(effects (font (size 1 1) (thickness 0.15)))";
-        for (what, y, layer) in [
-            ("property \"Reference\" \"REF**\"".to_owned(), top - 0.7, "F.SilkS"),
-            (format!("property \"Value\" \"{name}\""), bottom + 0.7, "F.Fab"),
-            ("fp_text user \"${REFERENCE}\"".to_owned(), (top + bottom) / 2.0, "F.Fab"),
+        for (what, y, size, layer) in [
+            ("property \"Reference\" \"REF**\"".to_owned(), top - 0.7, 1.0, "F.SilkS"),
+            (format!("property \"Value\" \"{name}\""), bottom + 0.7, 1.0, "F.Fab"),
+            ("fp_text user \"${REFERENCE}\"".to_owned(), (top + bottom) / 2.0, inside, "F.Fab"),
         ] {
-            let (x, y) = (mm(middle), mm(y));
-            let _ = write!(text, "({what} (at {x} {y} 0) (layer \"{layer}\") {font})");
+            let (x, y, size, thick) = (mm(middle), mm(y), mm(size), mm(0.15 * size));
+            let _ = write!(
+                text,
+                "({what} (at {x} {y} 0) (layer \"{layer}\") \
+                 (effects (font (size {size} {size}) (thickness {thick}))))"
+            );
         }
         Page { text }
     }
