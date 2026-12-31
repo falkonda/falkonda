@@ -9,6 +9,11 @@ pub fn ps(v: f64) -> String {
     if v < 0.95 { format!("{v:.2} ps") } else { format!("{v:.1} ps") }
 }
 
+/// The line that is behind: the first one of a pair is the positive one.
+pub fn behind(lag: f64) -> &'static str {
+    if lag > 0.0 { "minus" } else { "plus" }
+}
+
 impl Along {
     /// How much there is to worry about a pair, with what the glass does to it. From 1 on something should be done.
     pub fn worry(&self, glass: &Weave) -> f64 {
@@ -22,9 +27,9 @@ impl Along {
         let late: f64 = self.late().iter().map(|l| l[1] - l[0]).sum();
         let (worst, _) = self.worst();
         if late > 0.0 {
-            format!("one line is {} behind, for {late:.0} mm", ps(worst))
+            format!("the {} line is up to {} behind, for {late:.0} mm", behind(worst), ps(worst))
         } else if !self.is_even() {
-            format!("one line arrives {} late", ps(self.end))
+            format!("the {} line arrives {} late", behind(self.end), ps(self.end))
         } else if worst.abs() > self.needs.lag {
             format!("good, as {} behind is made good for soon", ps(worst))
         } else {

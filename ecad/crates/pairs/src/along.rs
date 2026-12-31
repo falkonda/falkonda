@@ -77,6 +77,8 @@ pub struct Jump {
 /// One pair on its way between two chips.
 #[derive(Clone, PartialEq, Debug)]
 pub struct Along {
+    /// The one that was asked for.
+    pub net: NetId,
     /// The nets of each line, the positive one first.
     pub nets: [Vec<NetId>; 2],
     /// Where each line begins and ends.
@@ -189,15 +191,20 @@ impl Timed {
 
 /// The nets of both lines of the pair that this net is in, with those that small parts join to them.
 pub fn nets_of(advisor: &Advisor, net: NetId) -> Option<[Vec<NetId>; 2]> {
-    let net_of = |n: NetId| advisor.intent.net(n);
-    let positive = if net_of(net).is_positive { net } else { net_of(net).partner? };
-    let mut line = advisor.intent.line(positive).to_vec();
-    line.push(positive);
-    line.retain(|&n| net_of(n).is_positive && net_of(n).partner.is_some());
-    line.sort_by_key(|n| n.0);
-    line.dedup();
-    let other = line.iter().filter_map(|&n| net_of(n).partner).collect();
-    Some([line, other])
+    let one = advisor.intent.net(net);
+    let positive = if one.is_positive { net } else { one.partner? };
+    // Behind a capacitor the two may have changed their names, so each line is followed by itself.
+    let both = [positive, advisor.intent.net(positive).partner?];
+    let of = |i: usize, other: &[NetId]| {
+        let mut line = advisor.intent.line(both[i]).to_vec();
+        // What ends the pair joins its lines, but belongs to none of them.
+        line.retain(|n| *n != both[1 - i] && !other.contains(n));
+        line.push(both[i]);
+        line.sort_by_key(|n| n.0);
+        line.dedup();
+        line
+    };
+    Some([of(0, advisor.intent.line(both[1])), of(1, advisor.intent.line(both[0]))])
 }
 
 /// Each signal of the board that goes over a pair with tracks, by one of its nets.
@@ -223,10 +230,19 @@ impl Along {
         let nets = nets_of(advisor, net)?;
         let all: Vec<NetId> = nets.iter().flatten().copied().collect();
         let wiring = advisor.wiring(board, &all);
-        let first = Way::trace(advisor, board, &wiring, nets[0].clone(), None)?;
-        let ends = first.0.ends.map(|e| e.part);
-        let second = Way::trace(advisor, board, &wiring, nets[1].clone(), Some(ends))?;
-        let mut first = first;
+        let trace = |i: usize, between: Option<[u32; 2]>| Way::trace(advisor, board, &wiring, nets[i].clone(), between);
+        let parts = |w: &(Way, Vec<Of>)| w.0.ends.map(|e| e.part);
+        // Where another part hangs on one of the lines only, both go to what the other one leads to.
+        let to_same = |i: usize, of: [u32; 2]| trace(i, (of[0] != of[1]).then_some(of));
+        let first = trace(0, None)?;
+        let (mut first, second) = match to_same(1, parts(&first)) {
+            Some(second) => (first, second),
+            None => {
+                let second = trace(1, None)?;
+                (to_same(0, parts(&second))?, second)
+            }
+        };
+        let ends = parts(&first);
         if second.0.ends.map(|e| e.part) != ends {
             if second.0.ends.map(|e| e.part) != [ends[1], ends[0]] {
                 return None;
@@ -283,9 +299,9 @@ impl Along {
         }
         jumps.retain(|j| j.lag.abs() > EXACT);
         let delay = at_p[1] / at_p[0].max(0.001);
-        let needs = Need::of(advisor, nets[0][0], speed);
+        let needs = Need::of(advisor, net, speed);
         let ends = [p.way.ends, n.way.ends];
-        Some(Along { nets, ends, length: [at_p[0], at_n[0]], marks, jumps, end: at_n[1] - at_p[1], needs, delay })
+        Some(Along { net, nets, ends, length: [at_p[0], at_n[0]], marks, jumps, end: at_n[1] - at_p[1], needs, delay })
     }
 
     /// The largest lag anywhere while the lines run side by side or when they arrive, in picoseconds, and how far

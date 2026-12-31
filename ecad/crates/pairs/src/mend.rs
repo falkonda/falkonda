@@ -88,6 +88,11 @@ fn harm(a: &Along) -> f64 {
     on_the_way / a.length[0].max(1.0) + over(a.end) + 0.05 * a.end.abs()
 }
 
+/// Teeth are a small evil of their own, so more of them have to be worth it.
+fn worth(a: &Along, teeth: usize) -> f64 {
+    harm(a) + 0.05 * a.needs.lag * teeth as f64
+}
+
 struct Planned {
     spot: Spot,
     cause: Cause,
@@ -142,13 +147,13 @@ fn plan(a: &Along, advisor: &Advisor, full: &[Layer]) -> Vec<Planned> {
 }
 
 /// The nets of a pair, two by two.
-fn couples(a: &Along) -> Vec<[NetId; 2]> {
-    a.nets[0].iter().zip(&a.nets[1]).map(|(&p, &n)| [p, n]).collect()
+fn couples(a: &Along, advisor: &Advisor) -> Vec<[NetId; 2]> {
+    a.nets[0].iter().filter_map(|&p| Some([p, advisor.intent.net(p).partner?])).collect()
 }
 
 /// How much more of the way its lines may run without each other, in nanometres. Negative if it is too much already.
-fn room_alone(board: &Board, a: &Along) -> i64 {
-    let all = alone(board, &couples(a)).into_iter().flatten();
+fn room_alone(board: &Board, a: &Along, advisor: &Advisor) -> i64 {
+    let all = alone(board, &couples(a, advisor)).into_iter().flatten();
     all.map(|(most, now)| i64::from(most) - now).min().unwrap_or(i64::from(Nm::MAX))
 }
 
@@ -204,7 +209,7 @@ pub fn mend(
     }
     for m in all.iter_mut().flatten().filter(|m| m.shapes.iter().any(|s| gone.contains(s))) {
         m.but = Some("some teeth would have cut a copper area apart");
-        let net = m.before.nets[0][0];
+        let net = m.before.net;
         if let Some(now) = Along::of(&now, board, net, how.speed) {
             m.after = now;
         }
@@ -222,7 +227,7 @@ fn mend_one(board: &mut Board, first: &Advisor, net: NetId, how: How, label: &st
     }
     let original = board.clone();
     let nets: Vec<NetId> = told.before.nets.iter().flatten().copied().collect();
-    let room = |board: &Board, a: &Along| if is_free { i64::from(Nm::MAX) } else { room_alone(board, a) };
+    let room = |board: &Board, a: &Along| if is_free { i64::from(Nm::MAX) } else { room_alone(board, a, first) };
     let old_room = room(&original, &told.before);
     let mut is_ruled = false;
     let mut best: Option<(Along, Vec<Put>, Vec<NodeId>, usize, Board)> = None;
@@ -276,7 +281,7 @@ fn mend_one(board: &mut Board, first: &Advisor, net: NetId, how: How, label: &st
                 is_ruled = true;
                 break;
             }
-            if best.as_ref().is_none_or(|b| harm(&a) < harm(&b.0)) {
+            if best.as_ref().is_none_or(|b| worth(&a, put.len()) < worth(&b.0, b.1.len())) {
                 best = Some((a, put.clone(), shapes.clone(), taken_off, tried.clone()));
             }
             if is_done {

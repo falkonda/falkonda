@@ -162,7 +162,9 @@ impl Way {
                 if !length.is_finite() || length <= 0.0 || !fits {
                     continue;
                 }
-                let worth = (rank(advisor, a.pad).0.min(rank(advisor, b.pad).0), length);
+                // Hardly any signal goes back to the chip that it comes from.
+                let kind = if a.pad.part == b.pad.part { 0 } else { rank(advisor, a.pad).0.min(rank(advisor, b.pad).0) };
+                let worth = (kind, length);
                 if best.is_none_or(|(w, ..)| worth.0 > w.0 || worth.0 == w.0 && worth.1 > w.1) {
                     best = Some((worth, i, k));
                 }
