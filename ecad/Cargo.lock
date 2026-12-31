@@ -1037,6 +1037,7 @@ dependencies = [
  "ecad-space",
  "ecad-stackup",
  "ecad-step",
+ "ecad-swap",
  "ecad-table",
  "ecad-together",
  "ecad-trace",
@@ -1309,6 +1310,7 @@ dependencies = [
  "ecad-space",
  "ecad-stackup",
  "ecad-step",
+ "ecad-swap",
  "ecad-table",
  "ecad-together",
  "ecad-trace",
@@ -2400,6 +2402,24 @@ dependencies = [
  "ecad-project",
  "ecad-solid",
  "ecad-space",
+ "rayon",
+]
+
+[[package]]
+name = "ecad-swap"
+version = "0.2.0"
+dependencies = [
+ "ecad-board",
+ "ecad-edit",
+ "ecad-geom",
+ "ecad-helper",
+ "ecad-intent",
+ "ecad-pins",
+ "ecad-roles",
+ "ecad-rules",
+ "ecad-schematic",
+ "ecad-sexpr",
+ "ecad-shape",
  "rayon",
 ]
 

@@ -57,6 +57,7 @@ pub(super) fn film(does: Does) -> Option<(f32, &'static str, Draw)> {
         Command::Analyzer => (3.8, "How well an antenna takes its frequency.", analyzer),
         Command::Make => (3.8, "One file for each layer, all in one folder.", make),
         Command::Pins => (3.6, "Each net starts where its part is, so fewer of them cross.", compare),
+        Command::SwapGates => (3.8, "Two gates change places, and their tracks no longer cross.", swap),
         Command::Product => (4.0, "A plug of one board, then the plug it goes to on the other.", product),
         Command::Many => (4.0, "The factory makes them together, and you break them apart.", make),
         Command::Drawings => (4.2, "They are there by themselves. Add what is missing.", drawings),
@@ -379,6 +380,24 @@ fn compare(s: &mut Stage) {
         s.words([x - 14.0, 82.0], ["Small", "Cheap", " Cool"][i], 10.0, color);
     }
     s.hand(&[(2.0, [96.0, 90.0]), (2.8, [21.0, 42.0])], &[3.0]);
+}
+
+/// Two halves of a chip whose lines cross, until the halves change their letters.
+fn swap(s: &mut Stage) {
+    board(s, BOARD);
+    let done = s.since(1.8, 0.7);
+    s.field([58.0, 22.0], [84.0, 66.0], 2.0, theme::CONTROL);
+    let ends = [[24.0, 32.0], [24.0, 56.0]];
+    let gates = [[58.0, 32.0], [58.0, 56.0]];
+    for i in 0..2 {
+        let (from, to) = (gates[1 - i], gates[i]);
+        let at = [58.0, from[1] + (to[1] - from[1]) * done];
+        let color = if done > 0.0 { front() } else { theme::QUIET };
+        s.line(&[ends[i], at], if done > 0.0 { 2.6 } else { THIN }, color);
+        s.field([ends[i][0] - 3.0, ends[i][1] - 3.0], [ends[i][0] + 3.0, ends[i][1] + 3.0], 1.0, front());
+        s.field([at[0] - 2.0, at[1] - 3.0], [at[0] + 5.0, at[1] + 3.0], 0.0, front());
+        s.words([67.0, at[1] + 4.0], ["B", "A"][i], 10.0, theme::TEXT);
+    }
 }
 
 fn route(s: &mut Stage) {

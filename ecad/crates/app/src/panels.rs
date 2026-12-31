@@ -183,6 +183,7 @@ impl App {
         self.show_many(window);
         self.show_joined(window);
         self.show_pins(window);
+        self.show_swaps(window);
         self.show_printing(window);
         self.show_arrival(window);
         self.show_bringing(window);

@@ -75,6 +75,7 @@ pub mod skill;
 mod step;
 mod panel;
 mod suits;
+mod swap;
 mod tidy;
 mod trace;
 mod track;
@@ -454,6 +455,13 @@ ecad: tools for KiCad boards and schematics
       --code                    only write the pins as they are for the program
       --keep 3,4  --free 7      pins that stay, and pins that may move although the schematic does not tell
       --routed-too              also nets that have tracks already; those tracks go
+  ecad swap BOARD [A B]         swaps gates, lines of a buffer, inputs, resistors in one case and pins of an FPGA
+                                that do the same, so that tracks get short. With A and B just these two, such
+                                as U3A U3C, or U5.3 U5.4
+      --write                   change the schematic and the board, and write the pins of an FPGA for its program
+      --keep U3,U4              parts that stay as they are
+      --same U5:1,2,3           these pins do the same, which nothing here knows
+      --routed-too              also nets that have tracks already; those tracks go
   ecad roles BOARD [SCHEMATIC]  what the parts and nets are for, and what belongs together
   ecad advice BOARD             tips about signals, power and noise
   ecad names BOARD              printed names that are wrong, missing, twice or beside another part,
@@ -709,6 +717,7 @@ pub fn run() -> ExitCode {
         ["replace", file, options @ ..] => replace::run(file, options),
         ["table", file, options @ ..] => table::run(file, options),
         ["pins", file, options @ ..] => pins::run(file, options),
+        ["swap", file, options @ ..] => swap::run(file, options),
         ["factory", file] => suits::run(file, None),
         ["factory", file, name] => suits::run(file, Some(name)),
         ["odb", file, out, options @ ..] => exchange::odb(file, out, options),

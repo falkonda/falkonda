@@ -103,6 +103,11 @@ const PLACE: &[Entry] = &[
         "Better pins for the processor",
         "Which ones are free to choose, so that tracks get short. Writes them down for the program",
     ),
+    run(
+        Command::SwapGates,
+        "Swap gates and pins that do the same",
+        "Gates, lines of a buffer, resistors in one case and pins of an FPGA, so that tracks get short",
+    ),
     run(Command::Usual, "Choose the usual footprints", "For all parts that have none yet"),
     run(
         Command::Outline,

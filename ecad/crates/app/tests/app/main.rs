@@ -76,6 +76,7 @@ mod sketch;
 mod space;
 #[cfg(target_os = "linux")]
 mod start;
+mod swap;
 mod switch_on;
 mod tiny;
 mod tracks;

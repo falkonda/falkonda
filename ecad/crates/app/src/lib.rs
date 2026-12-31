@@ -117,6 +117,7 @@ pub mod make;
 mod many;
 mod product;
 mod pins;
+mod swap;
 mod make_part;
 pub mod manual;
 mod matcher;
