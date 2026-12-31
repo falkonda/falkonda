@@ -80,6 +80,13 @@ impl Guide {
         self.run.as_ref()
     }
 
+    /// Where the course has rings on the page.
+    pub(crate) fn rings(&self) -> impl Iterator<Item = Pt> {
+        let ask = self.run.as_ref().and_then(|r| r.ask.as_ref());
+        let gap = ask.and_then(|a| a.gap).map(|g| [g.from, g.to]);
+        ask.and_then(|a| a.pin).map(|p| p.1).into_iter().chain(gap.into_iter().flatten())
+    }
+
     /// Whether the course marks this pin for a part. With its middle there, the part would lie on the pin.
     pub(crate) fn marks_place_beside(&self, at: Pt) -> bool {
         let ask = self.run.as_ref().and_then(|r| r.ask.as_ref());

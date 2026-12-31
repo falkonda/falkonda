@@ -614,13 +614,18 @@ impl App {
         let near = |v: i32| crate::change::nearest(v as f64, PAGE_GRID);
         let free = Spot::free(if self.ui.input.mods.alt { at } else { pt(near(at.x), near(at.y)) });
         let reach = PULL * self.ui.scale as f64 / self.camera.scale();
+        let pages = self.doc.as_ref().and_then(|d| d.pages.as_ref());
+        // A ring of the course is meant even by a click on its rim.
+        let ring = self.guide.rings().filter(|r| r.distance(at) <= 2.0 * reach).min_by(|a, b| a.distance(at).total_cmp(&b.distance(at)));
+        if let (Some(ring), Some(pages)) = (ring, pages) {
+            return spots::find(pages, ring, 1.0).unwrap_or(Spot::free(ring));
+        }
         // Only a power symbol has its pin where it is held.
         let part = self.drawing.as_ref().and_then(|d| d.part.as_ref());
         if part.is_some_and(|p| !p.is_power()) {
             return Spot::free(pt(near(at.x), near(at.y)));
         }
-        let Some(pages) = self.doc.as_ref().and_then(|d| d.pages.as_ref()) else { return free };
-        spots::find(pages, at, reach).unwrap_or(free)
+        pages.and_then(|pages| spots::find(pages, at, reach)).unwrap_or(free)
     }
 
     /// The pin under the pointer that a wire could be pulled from.

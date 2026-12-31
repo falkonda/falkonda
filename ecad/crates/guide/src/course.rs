@@ -232,7 +232,7 @@ pub struct Gap {
 }
 
 /// How long a wire to a power symbol may be, in nanometres.
-const FAR: i64 = 15_000_000;
+const FAR: i64 = 8_000_000;
 
 /// What the first open task asks for now.
 #[derive(Clone, PartialEq, Eq, Debug)]
@@ -413,7 +413,17 @@ impl Course {
                     let rest = rest.filter_map(|p| nearest(p, other)).min();
                     let first = far(from, to);
                     let all = cost(from, to) + rest.filter(|_| is_loose).unwrap_or(0);
-                    Some(((is_loose, all, first), link(from, to)))
+                    let mut ask = link(from, to);
+                    let near = to.is_used.then(|| nearest_on(design, nets, from, to)).flatten();
+                    if let (Some(gap), Some(near)) = (&mut ask.gap, near) {
+                        gap.to = near;
+                    }
+                    // Supplies stand above a part and ground below it.
+                    let is_ground = ecad_roles::NetKind::of_name(to.value) == Some(ecad_roles::NetKind::Ground);
+                    let lowest = pins.iter().filter(|p| p.part == from.part).all(|p| p.at.y <= from.at.y);
+                    let is_level = pins.iter().filter(|p| p.part == from.part).all(|p| p.at.y == from.at.y);
+                    let is_odd = is_loose && to.is_power && !is_level && lowest != is_ground;
+                    Some(((is_loose, is_odd, all, first), ask))
                 });
                 return ways.min_by_key(|w| w.0).map(|w| w.1);
             }

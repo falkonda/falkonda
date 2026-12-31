@@ -860,14 +860,14 @@ impl App {
         let pins = held.sample.pins.get(held.unit as usize - 1).map_or(&[][..], |p| p);
         let half = pins.iter().fold(pt(0, 0), |m, p| pt(m.x.max(p.x.abs()), m.y.max(p.y.abs())));
         let half = if held.steps.len() % 2 == 1 { pt(half.y, half.x) } else { half };
-        // Its name and value stand beside it.
-        let half = half + pt(2 * GRID, GRID);
+        // Its name and value stand at its right.
+        let (least, most) = (half + pt(GRID, GRID), half + pt(4 * GRID, GRID));
         let room = ecad_helper::room::Room::new(&pages.design, pages.sheet);
         let places = (0..16).flat_map(|k| (-16..=16).map(move |j| (k, j)));
         let places = places.filter_map(|(k, j)| {
             let across = pt(out.y * j * GRID, out.x * j * GRID);
             let at = usual + pt(out.x * k * GRID, out.y * k * GRID) + across;
-            let shape = ecad_helper::room::Shape { boxes: vec![Rect::of([at - half, at + half])], ..Default::default() };
+            let shape = ecad_helper::room::Shape { boxes: vec![Rect::of([at - least, at + most])], ..Default::default() };
             Some((room.cost(&shape)? as i32 + 3 * k + 3 * j.abs(), k, j, at))
         });
         places.min_by_key(|p| (p.0, p.1, p.2)).map_or(usual, |p| p.3)
@@ -1050,7 +1050,9 @@ impl App {
                 Kind::Footprint(_) => "Take this one",
                 _ => "Place it",
             };
-            let place = side.cut_bottom(44.0).inset(12.0, 8.0);
+            let row = side.cut_bottom(40.0);
+            // In line with the picture above and the buttons beside it.
+            let place = Area::new(row.x + 6.0, row.bottom() - theme::BUTTON, row.w - 18.0, theme::BUTTON);
             if self.ui.main_button(label, place) {
                 (go, block) = (c.hit().cloned(), c.blocks.get(c.chosen).cloned());
             }

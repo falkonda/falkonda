@@ -599,7 +599,8 @@ impl App {
             rest.cut_bottom(theme::BUTTON)
         } else {
             let own = rest.cut_right(all.wide);
-            Area { y: own.y + (own.h - theme::BUTTON) / 2.0, h: theme::BUTTON, ..own }
+            // Always as high above the foot as beside one line of text.
+            Area { y: own.bottom() - STEP - theme::BUTTON / 2.0, h: theme::BUTTON, ..own }
         };
         let mut line = rest.cut_top(STEP);
         let style = text(theme::BODY, theme::TEXT).semibold();
