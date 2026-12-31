@@ -46,6 +46,8 @@ pub(crate) struct Interrupts {
     pub runs: u8,
     /// Something waits that may go first.
     pub is_due: bool,
+    /// Something new waits, and the program wants that to end a sleep even if nobody listens.
+    pub event: bool,
 }
 
 /// Bytes on the stack with the registers for numbers with a point.
@@ -76,6 +78,7 @@ impl Interrupts {
             address: 0,
             runs: 0,
             is_due: false,
+            event: false,
         }
     }
 
@@ -145,6 +148,7 @@ impl Interrupts {
     }
 
     pub fn raise(&mut self, which: u8) {
+        self.event |= self.sleep & 16 != 0 && self.pending >> which & 1 == 0;
         self.pending |= 1 << which;
         self.see();
     }
@@ -155,6 +159,7 @@ impl Interrupts {
         let new = lines & !self.lines;
         self.lines = lines;
         if new != 0 {
+            self.event |= self.sleep & 16 != 0;
             self.pending |= new;
             self.see();
         }

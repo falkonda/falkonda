@@ -68,6 +68,42 @@ impl Tick {
     }
 }
 
+/// The unit that can forbid parts of the memory. What the program sets is kept, but nothing is forbidden.
+#[derive(Clone, Copy, Default, Debug)]
+pub(super) struct Guard {
+    control: u32,
+    number: u32,
+    regions: [[u32; 2]; 8],
+}
+
+impl Guard {
+    fn read(&self, at: u32) -> u32 {
+        let region = self.regions[self.number as usize];
+        match at {
+            0x90 => 0x800,
+            0x94 => self.control,
+            0x98 => self.number,
+            _ if at & 4 != 0 => region[0] | self.number,
+            _ => region[1],
+        }
+    }
+
+    fn write(&mut self, at: u32, value: u32) {
+        match at {
+            0x90 => {}
+            0x94 => self.control = value & 7,
+            0x98 => self.number = value & 7,
+            _ if at & 4 != 0 => {
+                if value & 16 != 0 {
+                    self.number = value & 7;
+                }
+                self.regions[self.number as usize][0] = value & !31;
+            }
+            _ => self.regions[self.number as usize][1] = value,
+        }
+    }
+}
+
 impl Arm {
     pub(super) fn line(&self, at: u32) -> Option<Line> {
         if at < 0x1000_0000 {
@@ -154,7 +190,7 @@ impl Arm {
                 Some(value) => value,
                 None => return self.nothing(at),
             },
-            0x10..=0x1F => match self.parts.system(at & !3) {
+            0x10..=0x1F | 0xF0 => match self.parts.system(at & !3) {
                 Some(value) => value,
                 None => return self.nothing(at),
             },
@@ -199,6 +235,13 @@ impl Arm {
                 if !self.write_part(at & !3, whole) {
                     self.nothing(at);
                 }
+            }
+            0x10..=0x1F => {
+                let is_word = bytes(size) == 4;
+                if !is_word || !self.parts.store_system(at, value, self.core.now) {
+                    self.nothing(at);
+                }
+                self.after();
             }
             0x00..=0x0F => {
                 let place = (at & 0x7FF_FFFF) as usize;
@@ -272,6 +315,7 @@ impl Arm {
             0xE000_ED28 => irq.causes,
             0xE000_ED2C => irq.hard,
             0xE000_ED34 | 0xE000_ED38 => irq.address,
+            0xE000_ED90..=0xE000_EDB8 if self.shape.is_big => self.guard.read(at & 0xFF),
             0xE000_ED88..=0xE000_EF44 if self.shape.is_big => match at {
                 0xE000_ED88 => self.unit.access,
                 0xE000_EF34 => self.unit.context,
@@ -339,6 +383,7 @@ impl Arm {
             0xE000_ED24 => irq.handlers = value & 7 << 16,
             0xE000_ED28 => irq.causes &= !value,
             0xE000_ED2C => irq.hard &= !value,
+            0xE000_ED90..=0xE000_EDB8 if self.shape.is_big => self.guard.write(at & 0xFF, value),
             0xE000_ED88 if self.shape.is_big => self.unit.access = value & 0x00F0_0000,
             0xE000_EF34 if self.shape.is_big => self.unit.context = value & (3 << 30 | 0x17B),
             0xE000_EF38 if self.shape.is_big => self.unit.place = value & !7,

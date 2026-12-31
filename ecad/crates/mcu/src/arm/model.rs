@@ -120,6 +120,7 @@ impl Stm32 {
         Shape {
             flash: self.flash,
             base: FLASH,
+            start: 0,
             ram: self.ram,
             close: self.close,
             is_big: self.is_big(),

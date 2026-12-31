@@ -1,6 +1,6 @@
 //! All processors of this crate in one form, with what a circuit has to know about them.
 
-use crate::arm::{Why, name_of, pin_of};
+use crate::arm::{Nrf, Why, name_of, nrf, pin_of};
 use crate::esp::{Pad, numbered, pad_of};
 use crate::pico::{self, is_pico};
 use crate::{
@@ -13,6 +13,7 @@ use std::sync::Arc;
 pub enum Chip {
     Avr(Model),
     Stm32(Stm32),
+    Nrf(Nrf),
     Esp(EspKind),
     Pico,
 }
@@ -125,6 +126,24 @@ const RP2040: Facts = Facts {
     grows: None,
 };
 
+/// What a program can know of an nRF52 without its data sheet, which Nordic keeps from programs. So these are from
+/// memory: thresholds between 0.3 and 0.7 of the supply, 0.4 V lost at 2 mA, and 13 kΩ in its weak resistors. Its
+/// reset pin has one of those too. `pin` is the normal strength, and [`Core::resists`] knows the strong one.
+const NRF52: Facts = Facts {
+    sees: (0.52, 0.48),
+    least: (1.72, 1.7),
+    pin: 200.0,
+    pull: 13e3,
+    reset: 13e3,
+    band: 0.6,
+    warmth: 0.0,
+    inner: 3.2e7,
+    usual: 3.2e7,
+    quartz: (3.2e7, 3.2e7),
+    held: 1e-3,
+    grows: None,
+};
+
 /// How an ELF file names each kind.
 const IS_AVR: u16 = 83;
 const IS_ARM: u16 = 40;
@@ -139,13 +158,15 @@ impl Chip {
     pub fn of(names: &str) -> Option<Chip> {
         let arm = || names.split_whitespace().find_map(Stm32::of).map(Chip::Stm32);
         let esp = || EspKind::of(names).map(Chip::Esp);
-        Model::of(names).map(Chip::Avr).or_else(arm).or_else(esp).or_else(|| is_pico(names).then_some(Chip::Pico))
+        let nrf = || Nrf::of(names).map(Chip::Nrf);
+        Model::of(names).map(Chip::Avr).or_else(arm).or_else(nrf).or_else(esp).or_else(|| is_pico(names).then_some(Chip::Pico))
     }
 
     pub fn name(&self) -> &'static str {
         match self {
             Chip::Avr(m) => m.name,
             Chip::Stm32(c) => c.name,
+            Chip::Nrf(c) => c.name,
             Chip::Esp(c) => c.name,
             Chip::Pico => "RP2040",
         }
@@ -163,6 +184,7 @@ impl Chip {
         match self {
             Chip::Avr(_) => &AVR,
             Chip::Stm32(_) => &STM32F1,
+            Chip::Nrf(_) => &NRF52,
             Chip::Esp(_) => &ESP32C6,
             Chip::Pico => &RP2040,
         }
@@ -181,6 +203,9 @@ impl Chip {
             Chip::Stm32(_) if name.contains("BOOT0") => Some(Leg::Boot),
             Chip::Stm32(_) if name.contains("VREF+") => Some(Leg::Reference),
             Chip::Stm32(_) => pin_of(name).map(Leg::Pin),
+            Chip::Nrf(_) if name.contains("RESET") => Some(Leg::Reset),
+            Chip::Nrf(_) if matches!(name, "XC1" | "XC2") => Some(Leg::Quartz),
+            Chip::Nrf(_) => nrf::pin_of(name).map(Leg::Pin),
             Chip::Esp(_) => pad_of(name).map(Leg::from),
             Chip::Pico => pico::pin_of(name),
         }
@@ -196,6 +221,8 @@ impl Chip {
                 Place::Reference => Some(Leg::Reference),
             },
             Chip::Stm32(_) => self.leg(name_of(number as usize, count)?),
+            Chip::Nrf(c) if c.name == "nRF52832" => self.leg(nrf::name_of(number as usize, count)?),
+            Chip::Nrf(_) => None,
             Chip::Esp(_) => numbered(number, count).map(Leg::from),
             Chip::Pico => pico::numbered(number, count),
         }
@@ -206,7 +233,7 @@ impl Chip {
         match self {
             Chip::Avr(_) => matches!(leg, Leg::Pin(6 | 7)),
             Chip::Stm32(_) => matches!(leg, Leg::Pin(48 | 49)),
-            Chip::Esp(_) | Chip::Pico => leg == Leg::Quartz,
+            Chip::Nrf(_) | Chip::Esp(_) | Chip::Pico => leg == Leg::Quartz,
         }
     }
 
@@ -218,6 +245,8 @@ impl Chip {
             (Chip::Stm32(_), Leg::Pin(k @ 0..=7)) => Some(k),
             (Chip::Stm32(_), Leg::Pin(k @ 16..=17)) => Some(k - 8),
             (Chip::Stm32(_), Leg::Pin(k @ 32..=37)) => Some(k - 22),
+            (Chip::Nrf(_), Leg::Pin(k @ 2..=5)) => Some(k - 2),
+            (Chip::Nrf(_), Leg::Pin(k @ 28..=31)) => Some(k - 24),
             (Chip::Esp(_), Leg::Pin(k @ 0..=6)) => Some(k),
             (Chip::Pico, Leg::Pin(k @ 26..=29)) => Some(k - 26),
             _ => None,
@@ -238,6 +267,8 @@ impl Chip {
             }
             // The least time that the sheet asks for, before what is burnt in begins.
             Chip::Esp(_) => 50e-6,
+            // From memory: it takes a millisecond until its supplies stand, and little after its reset pin.
+            Chip::Nrf(_) => if is_power { 1e-3 } else { 100e-6 },
             // Its own circuits for that. What is burnt in takes its time by itself.
             Chip::Pico => 100e-6,
         }
@@ -249,6 +280,7 @@ impl Chip {
         let (machine, from, size) = match self {
             Chip::Avr(m) => (IS_AVR, 0, m.flash),
             Chip::Stm32(c) => (IS_ARM, FLASH, c.flash),
+            Chip::Nrf(c) => (IS_ARM, 0, c.flash),
             Chip::Esp(kind) => {
                 let esp = Esp::start(firmware, *kind, quartz.unwrap_or(ESP32C6.usual))?;
                 return Ok(Core::Esp(Box::new(esp)));
@@ -270,6 +302,7 @@ impl Chip {
         let length = match self {
             // An ELF file has what belongs in other memories far behind the program.
             Chip::Avr(_) => firmware.outside(0, 0) - firmware.outside(0, OTHERS as usize),
+            // Nor do the settings of an nRF52 belong to it.
             _ => firmware.outside(0, 0) - firmware.outside(from, 0x100_0000),
         };
         if length > size {
@@ -289,6 +322,15 @@ impl Chip {
                 avr.keep(&firmware.image(KEPT, 1024));
                 Ok(Core::Avr(avr))
             }
+            Chip::Nrf(c) => match nrf::place(firmware, c) {
+                Some((start, flash)) => {
+                    let kept = firmware.image(nrf::SETTINGS, 1024);
+                    let kept = kept.chunks_exact(4).map(|b| u32::from_le_bytes([b[0], b[1], b[2], b[3]])).collect::<Vec<_>>();
+                    Ok(Core::Arm(Box::new(Arm::nrf(&flash, *c, quartz, start, &kept))))
+                }
+                None if firmware.is_plain => Err("This file is no program.".to_owned()),
+                None => other(),
+            },
             Chip::Esp(_) | Chip::Pico => other(),
             Chip::Stm32(c) => {
                 // Every program begins with the end of its memory and where it starts.

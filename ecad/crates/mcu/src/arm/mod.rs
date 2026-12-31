@@ -10,6 +10,7 @@ mod float;
 pub(crate) mod interrupts;
 mod memory;
 mod model;
+pub(crate) mod nrf;
 mod ops;
 mod program;
 mod stm32;
@@ -18,13 +19,14 @@ use crate::esp::Memory;
 use crate::meter::Meter;
 use crate::{Pin, Stop};
 use interrupts::Interrupts;
-use memory::Tick;
+use memory::{Guard, Tick};
 pub use model::Stm32;
+pub use nrf::Nrf;
 pub(crate) use model::{name_of, pin_of};
 use big::Unit;
 use ops::{Alu, Flags, Mode, Op, Shift, Size, Turn};
 use program::{Line, Program};
-use around::{Around, Burn, Move, Shape, Waits};
+use around::{Answer, Around, Burn, Move, Shape, Waits};
 pub(crate) use around::Why;
 
 const SP: usize = 13;
@@ -92,6 +94,8 @@ struct Core {
     alone: Option<u32>,
     event: bool,
     sleeps: bool,
+    /// It sleeps until an event, and not only until an interrupt.
+    is_light: bool,
     fault: Option<Fault>,
     /// Cycles since the start.
     now: u64,
@@ -117,6 +121,7 @@ pub struct Arm {
     unit: Unit,
     irq: Interrupts,
     tick: Tick,
+    guard: Guard,
     /// The memory, and behind it that which only the processor sees.
     ram: Memory,
     parts: Around,
@@ -159,6 +164,13 @@ impl Arm {
         Arm::build(flash, chip.shape(), Around::One(stm32::Parts::new(quartz, chip)))
     }
 
+    /// An nRF52 whose program begins at `start`, with the settings that came with it.
+    pub fn nrf(flash: &[u8], chip: Nrf, quartz: Option<f64>, start: u32, kept: &[u32]) -> Arm {
+        // A program behind something else counts on the library that Nordic puts there.
+        let parts = nrf::Parts::new(chip, quartz, kept, start != 0);
+        Arm::build(flash, chip.shape(start), Around::Nrf(Box::new(parts)))
+    }
+
     fn build(flash: &[u8], shape: Shape, parts: Around) -> Arm {
         let core = Core {
             r: [0; 32],
@@ -176,6 +188,7 @@ impl Arm {
             alone: None,
             event: false,
             sleeps: false,
+            is_light: false,
             fault: None,
             now: 0,
         };
@@ -185,6 +198,7 @@ impl Arm {
             unit: Unit::new(),
             irq: Interrupts::new(shape.bits, shape.config),
             tick: Tick::default(),
+            guard: Guard::default(),
             ram: Memory::new(shape.ram + shape.close, 0),
             begun: (0, 0.0),
             hz: parts.hz(),
@@ -218,12 +232,14 @@ impl Arm {
         self.irq = Interrupts::new(self.shape.bits, self.shape.config);
         self.unit = Unit::new();
         self.tick = Tick::default();
+        self.guard = Guard::default();
         self.counts = (0, 0, 0);
         (self.is_dead, self.wants_reset, self.waits) = (false, false, Waits::default());
         self.core.r = [0; 32];
         self.core.r[LR] = !0;
-        self.core.r[SP] = self.load_word(0) & !3;
-        let to = self.load_word(4);
+        self.irq.table = self.shape.start;
+        self.core.r[SP] = self.load_word(self.shape.start) & !3;
+        let to = self.load_word(self.shape.start + 4);
         let core = &mut self.core;
         core.pc = to & !1;
         (core.own_stack, core.is_limited, core.sleeps) = (false, false, false);
@@ -284,7 +300,7 @@ impl Arm {
                 self.core.now = self.next.min(self.last).min(self.busy).max(self.core.now);
                 continue;
             }
-            if self.core.sleeps && self.irq.wakes() {
+            if self.core.sleeps && (self.irq.wakes() || self.core.is_light && self.take_event()) {
                 self.core.sleeps = false;
             }
             if self.irq.is_due {
@@ -301,6 +317,11 @@ impl Arm {
             }
             self.step();
         }
+    }
+
+    fn take_event(&mut self) -> bool {
+        let is_new = std::mem::take(&mut self.irq.event);
+        std::mem::take(&mut self.core.event) | is_new
     }
 
     fn holds(&self, cond: u8) -> bool {
@@ -755,6 +776,27 @@ impl Arm {
                 1
             }
             Op::Service => {
+                let number = self.load(at, Size::Byte);
+                let [to, from, count] = [0, 1, 2].map(|r| self.core.r[r]);
+                if let Some(answer) = self.parts.service(number, to, self.core.now) {
+                    // What its maker put beside the program answers at once.
+                    self.core.r[0] = 0;
+                    match answer {
+                        Answer::Word(word) => self.core.r[0] = word,
+                        Answer::Byte(byte) => self.store(to, Size::Byte, byte),
+                        Answer::Copy => {
+                            for k in (0..count.min(1024)).map(|k| 4 * k) {
+                                let word = self.load(from.wrapping_add(k), Size::Word);
+                                let at = to.wrapping_add(k).wrapping_sub(self.shape.base) as usize;
+                                self.program.burn(at, &word.to_le_bytes());
+                            }
+                            self.core.now += u64::from(count) * (41e-6 * self.hz) as u64;
+                        }
+                    }
+                    self.core.now += 50;
+                    self.after();
+                    return;
+                }
                 self.irq.raise(interrupts::number::SERVICE);
                 if !self.irq.is_due {
                     // Nobody may answer now.
@@ -768,12 +810,12 @@ impl Arm {
                 1
             }
             Op::WaitInterrupt => {
-                self.core.sleeps = true;
+                (self.core.sleeps, self.core.is_light) = (true, false);
                 1
             }
             Op::WaitEvent => {
                 self.is_busy = true;
-                self.core.sleeps = !std::mem::take(&mut self.core.event);
+                (self.core.sleeps, self.core.is_light) = (!self.take_event(), true);
                 1
             }
             Op::Event => {

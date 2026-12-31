@@ -182,12 +182,17 @@ impl Host {
         self.at = now + self.long(8);
     }
 
+    /// Counts its frames up to now.
+    pub fn count(&mut self, now: u64) {
+        if self.has_frames() {
+            self.frame = now.saturating_sub(self.begun) / (1000 * self.us);
+        }
+    }
+
     /// Does what is due.
     pub fn look(&mut self, now: u64, device: &mut impl Device) {
         let ms = 1000 * self.us;
-        if self.has_frames() {
-            self.frame = now.saturating_sub(self.begun) / ms;
-        }
+        self.count(now);
         if self.at > now {
             return;
         }

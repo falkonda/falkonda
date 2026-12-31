@@ -1,7 +1,7 @@
 //! What stands around the core: the parts of one family of chips. A family is a struct with the same methods and the
 //! same few fields as the others, and one line in [`Around`] and in `each!`.
 
-use super::stm32;
+use super::{nrf, stm32};
 use crate::meter::Need;
 use crate::{Pin, Stop};
 
@@ -11,6 +11,8 @@ pub(super) struct Shape {
     /// Bytes for the program, and the address that it has.
     pub flash: usize,
     pub base: u32,
+    /// Where the table is that it begins with, behind the first byte of the flash.
+    pub start: u32,
     /// Bytes of memory, and of that which only the processor can reach.
     pub ram: usize,
     pub close: usize,
@@ -51,6 +53,16 @@ pub(super) enum Burn {
     Erase { from: usize, size: usize },
 }
 
+/// How a call to a program of the maker ends.
+#[derive(Clone, Copy, Debug)]
+pub(super) enum Answer {
+    Word(u32),
+    /// A byte at the place that the program has named, and that all went well.
+    Byte(u32),
+    /// So many words as the third value says are written to the flash.
+    Copy,
+}
+
 /// Cycles that the flash makes the processor wait.
 #[derive(Clone, Copy, Default, Debug)]
 pub(super) struct Waits {
@@ -65,6 +77,8 @@ pub(super) struct Waits {
 pub(super) enum Around {
     /// STM32F1.
     One(stm32::Parts),
+    /// nRF52.
+    Nrf(Box<nrf::Parts>),
 }
 
 /// Calls the same on each family.
@@ -72,6 +86,7 @@ macro_rules! each {
     ($around:expr, $it:ident => $does:expr) => {
         match $around {
             Around::One($it) => $does,
+            Around::Nrf($it) => $does,
         }
     };
 }
@@ -122,6 +137,23 @@ impl Around {
     #[inline]
     pub fn is_quiet(&self, at: u32, is_read: bool) -> bool {
         each!(self, p => p.is_quiet(at, is_read))
+    }
+
+    /// The program calls what the maker of the chip put beside it, by a number and with a first value. None if
+    /// that is a call to itself.
+    pub fn service(&mut self, number: u32, first: u32, now: u64) -> Option<Answer> {
+        match self {
+            Around::Nrf(p) => p.service(number, first, now),
+            Around::One(_) => None,
+        }
+    }
+
+    /// The program writes to where [`Around::system`] reads. Gives whether it may.
+    pub fn store_system(&mut self, at: u32, value: u32, now: u64) -> bool {
+        match self {
+            Around::Nrf(p) => p.store_system(at, value, now),
+            Around::One(_) => false,
+        }
     }
 
     pub fn pin(&self, pin: usize) -> Pin {
