@@ -367,7 +367,8 @@ struct OfBoard {
     own: Vec<NodeId>,
     /// By the id of a pad.
     pads: Vec<(String, Vec<NodeId>)>,
-    is_left_out: bool,
+    /// That it is not put on, or not bought.
+    words: Vec<&'static str>,
 }
 
 impl OfBoard {
@@ -408,9 +409,11 @@ impl OfBoard {
                 own_pads.push((id, all));
             }
         }
-        let is_left_out = doc.find(old, "attr").is_some_and(|a| words(doc, a).iter().any(|w| w == "dnp"));
+        let has = |doc: &Doc, n: NodeId, word: &str| doc.find(n, "attr").is_some_and(|a| words(doc, a).iter().any(|w| w == word));
+        let said = ["exclude_from_bom", "dnp"].into_iter().filter(|w| has(doc, old, w)).collect();
         let own = own(doc, old, base.map(|b| (b, b.root())));
-        OfBoard { fields, texts, own, pads: own_pads, is_left_out }
+        OfBoard { fields, texts, own, pads: own_pads, words: said }
+
     }
 
     fn give(self, doc: &mut Doc, new: NodeId, is_moved: bool) {
@@ -460,13 +463,13 @@ impl OfBoard {
                 put(doc, pad, all);
             }
         }
-        if self.is_left_out
-            && let Some(attr) = doc.find(new, "attr")
-            && !doc.args(attr).any(|a| doc.raw(a) == "dnp")
-        {
-            let word = doc.new_atom("dnp");
-            doc.append(attr, word);
-
+        for word in self.words {
+            if let Some(attr) = doc.find(new, "attr")
+                && !doc.args(attr).any(|a| doc.raw(a) == word)
+            {
+                let word = doc.new_atom(word);
+                doc.append(attr, word);
+            }
         }
     }
 }
