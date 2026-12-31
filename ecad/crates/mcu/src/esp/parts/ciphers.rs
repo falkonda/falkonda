@@ -1,7 +1,6 @@
 //! The parts that calculate for ciphers: checksums (SHA), AES, long numbers (RSA) and curves (ECC). They
 //! are done at once here, which on the real chip takes a few microseconds, for long numbers milliseconds.
 
-use super::super::model::Model;
 use super::{Parts, base, carrier, source};
 use crate::esp::space::Space;
 use aes::cipher::{BlockDecrypt, BlockEncrypt, KeyInit, generic_array::GenericArray};
