@@ -58,6 +58,11 @@ impl Versions {
         self.now += 1;
     }
 
+    /// As many changes were made.
+    pub fn went_on_by(&mut self, count: usize) {
+        (0..count).for_each(|_| self.went_on());
+    }
+
     /// The last change was taken back.
     pub fn went_back(&mut self) {
         self.now = self.now.saturating_sub(1);
@@ -193,9 +198,12 @@ impl Document {
         let kept = self.kept();
         let sizes = Follow::new(&self.board);
         let board = Arc::make_mut(&mut self.board);
+        let before = board.steps_back();
         let chosen = board.edit(label, f)?;
         take_along(&sizes, board, label);
-        self.versions.went_on();
+        // What changed nothing cannot be taken back.
+        let count = board.steps_back() - before;
+        self.versions.went_on_by(count);
         self.redraw();
         self.selection =
             self.found(&chosen.map_or(kept, |c| c.into_iter().map(Kept::Node).collect()));
@@ -231,6 +239,7 @@ impl Document {
     ) -> Result<(Report, Vec<Fresh>), EditError> {
         let sizes = Follow::new(&self.board);
         let board = Arc::make_mut(&mut self.board);
+        let before = board.steps_back();
         let report = ecad_update::apply(board, components, variants, libraries, options)?;
         let mut left: HashSet<NodeId> = report.added.iter().copied().collect();
         // Without it the parts wait beside the board, as they always did.
@@ -245,7 +254,8 @@ impl Document {
         // Names that somebody asked for in the schematic. Without them the update is as good.
         let _ = board.edit_along("Update", ecad_arrange::names::obey);
         take_along(&sizes, board, "Update");
-        self.versions.went_on();
+        let count = board.steps_back() - before;
+        self.versions.went_on_by(count);
         self.redraw();
         let new: Vec<Kept> = left.into_iter().map(Kept::Node).collect();
         self.selection = self.found(&new);
@@ -256,11 +266,12 @@ impl Document {
     /// last one.
     pub(crate) fn put_shapes(&mut self, found: &Found, along: bool) -> Result<(), EditError> {
         let kept = self.kept();
+        let before = self.board.steps_back();
         let done = found.store(Arc::make_mut(&mut self.board), LONGER, along);
         if along {
             self.versions.became_another();
         } else {
-            self.versions.went_on();
+            self.versions.went_on_by(self.board.steps_back() - before);
         }
         self.redraw();
         self.selection = self.found(&kept);
@@ -276,8 +287,13 @@ impl Document {
     /// Goes on with a copy of the board that has one more change.
     pub(crate) fn take_board(&mut self, new: Board) {
         let kept = self.kept();
+        let count = new.steps_back().checked_sub(self.board.steps_back()).unwrap_or(1);
+        let is_other = count > 0 || new.doc.write(Style::Normal) != self.board.doc.write(Style::Normal);
         self.board = Arc::new(new);
-        self.versions.went_on();
+        self.versions.went_on_by(count);
+        if count == 0 && is_other {
+            self.versions.became_another();
+        }
         self.redraw();
         self.selection = self.found(&kept);
     }

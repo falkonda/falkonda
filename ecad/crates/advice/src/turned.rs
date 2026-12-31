@@ -64,7 +64,7 @@ impl Advisor {
             return None;
         }
         let around = Rect::of(places.iter().copied());
-        let about = pt((around.min.x + around.max.x) / 2, (around.min.y + around.max.y) / 2);
+        let about = pt(around.min.x.midpoint(around.max.x), around.min.y.midpoint(around.max.y));
         let turned = |i: usize, by: f64| (places[i] - about).rotated(Angle(by)) + about;
         let nearest = |(pads, others): &(Vec<usize>, Vec<Pt>), by: f64| {
             let all = pads.iter().map(|&i| turned(i, by));

@@ -23,6 +23,7 @@ mod draw_part;
 mod drawing;
 mod drops;
 mod elsewhere;
+mod hands;
 mod house;
 mod differs;
 mod earlier;

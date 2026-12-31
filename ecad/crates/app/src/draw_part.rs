@@ -830,7 +830,8 @@ impl Desk {
         let step = open.grid();
         match key {
             Key::Escape if open.step_back() => {}
-            Key::Escape => return Some(Pressed::Close),
+            // What was drawn goes only with the button.
+            Key::Escape => return (!self.is_warned).then_some(Pressed::Close),
             Key::Letter('s') if mods.command => return Some(Pressed::Save),
             Key::Letter('z') if mods.command && mods.shift => self.back(false),
             Key::Letter('y') if mods.command => self.back(false),

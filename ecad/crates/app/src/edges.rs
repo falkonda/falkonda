@@ -195,7 +195,7 @@ mod tests {
         let found = ticks(&area);
         assert!(found.len() > 30, "{}", found.len());
         for (a, b) in found {
-            let m = pt((a.x + b.x) / 2, (a.y + b.y) / 2);
+            let m = pt(a.x.midpoint(b.x), a.y.midpoint(b.y));
             assert!(!(10_000_000..=20_000_000).contains(&m.x) || (4_000_000..=5_000_000).contains(&m.y), "{a:?} {b:?}");
             assert!((0..=30_000_000).contains(&m.x) && (0..=10_000_000).contains(&m.y));
         }

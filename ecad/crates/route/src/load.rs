@@ -459,7 +459,7 @@ fn connection_points(s: &ecad_board::Shape, shapes: &[Shape]) -> Vec<Pt> {
     if s.fill == Fill::Solid {
         return vec![match g {
             Geometry::Circle { center, .. } | Geometry::Ellipse { center, .. } => *center,
-            Geometry::Line(a, b) => pt((a.x + b.x) / 2, (a.y + b.y) / 2),
+            Geometry::Line(a, b) => pt(a.x.midpoint(b.x), a.y.midpoint(b.y)),
             Geometry::Arc(arc) => arc.circle().map_or(arc.mid, |c| c.center.round()),
             _ => middle(shapes.iter().map(Shape::bounds).fold(Rect::EMPTY, Rect::union)),
         }];

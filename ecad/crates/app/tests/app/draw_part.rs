@@ -103,9 +103,9 @@ fn a_new_symbol_is_drawn_from_nothing() {
     assert_eq!(p.name_of("2"), "GND");
 
     // It is not lost by Escape.
-    p.presses(Key::Escape);
-    p.presses(Key::Escape);
-    p.presses(Key::Escape);
+    for _ in 0..12 {
+        p.presses(Key::Escape);
+    }
     assert!(p.app.wrong_with_symbol().is_some());
     p.command('s');
     assert!(p.app.wrong_with_symbol().is_none());

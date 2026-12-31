@@ -267,7 +267,7 @@ impl<'a> Plot<'a> {
         if r.is_empty() {
             return;
         }
-        let y = (r.min.y + r.max.y) / 2;
+        let y = r.min.y.midpoint(r.max.y);
         let [a, b] = [pt(r.min.x - pen, y), pt(r.max.x + pen, y)]
             .map(|p| angle::rotated(p - t.position, turn) + t.position);
         let meta = self.text_meta();
