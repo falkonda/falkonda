@@ -29,6 +29,7 @@ pub enum Call {
     SavePack(PathBuf),
     SaveOrder(PathBuf),
     SaveTable(PathBuf),
+    SaveFaults(PathBuf),
     Cards(Vec<Card>),
 }
 
@@ -235,6 +236,10 @@ impl Desk {
                 self.choosing = false;
                 self.events.push(Event::SaveTable(path));
             }
+            Call::SaveFaults(path) => {
+                self.choosing = false;
+                self.events.push(Event::SaveFaults(path));
+            }
             Call::Cards(cards) => self.events.push(Event::Cards(cards)),
         }
     }
@@ -361,6 +366,11 @@ impl Desk {
                     let dialog = rfd::AsyncFileDialog::new().set_title("Save the table of parts");
                     let dialog = dialog.set_file_name(format!("{name}-parts.csv"));
                     self.ask(dialog.add_filter("Tables", &["csv"]), Some(Call::SaveTable));
+                }
+                Request::NameFaults(name) => {
+                    let dialog = rfd::AsyncFileDialog::new().set_title("Save what happens when each part breaks");
+                    let dialog = dialog.set_file_name(format!("{name}-broken-parts.csv"));
+                    self.ask(dialog.add_filter("Tables", &["csv"]), Some(Call::SaveFaults));
                 }
                 Request::KeepScripts => self.app.scripts.keep(),
                 Request::NameProject => self.name_project(),

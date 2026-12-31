@@ -83,7 +83,7 @@ pub use made::By;
 pub use state::{State, Supply};
 pub use spread::{Spread, Spreads};
 pub use strain::{Choice, Strain, What};
-pub use trial::{Ask, Found, How, Level, Row, Tested, Trial, Trials};
+pub use trial::{Ask, Found, How, Level, Row, Tell, Tested, Trial, Trials};
 pub use time::{Course, Plugged, Story};
 
 use ecad_board::{Board, NetId};

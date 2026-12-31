@@ -1,4 +1,4 @@
-//! Every part brokelet nets: Vec<&str> = self.test.iter().map(|n| self.name(*n)).collect(); once in the simulation: open, shorted, turned round. What dies then, how hot it gets, and
+//! Every part broken once in the simulation: open, shorted, turned round. What dies then, how hot it gets, and
 //! whether the test of the board finds it. Reviews for safety ask for this list, and people write it by hand.
 //!
 //! One part is broken at a time, and the board is looked at when it has come to rest again. A short is not left
@@ -89,6 +89,16 @@ impl Found {
     }
 }
 
+/// A net on which a voltmeter shows that something is wrong.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub struct Tell {
+    pub net: NetId,
+    pub reads: f64,
+    pub should: (f64, f64),
+    /// How many times as far off as a good board may be.
+    pub off: f64,
+}
+
 /// One part broken in one way.
 #[derive(Clone, PartialEq, Debug)]
 pub struct Trial {
@@ -105,6 +115,10 @@ pub struct Trial {
     /// regulator that switches itself off again and again.
     pub hottest: Option<(u32, f64, f64)>,
     pub found: Found,
+    /// All nets that tell it, the clearest first, whether the test measures there or not.
+    pub tells: Vec<Tell>,
+    /// What the supplies of the board give together, and what is usual, if that tells it.
+    pub takes: Option<(f64, f64)>,
     /// The pin at which a processor of the board could notice it by itself, if its program looks.
     pub noticed: Option<PadRef>,
     /// Nets that change the most: what they have on a good board, and now.
@@ -152,6 +166,8 @@ pub struct Trials {
     pub rows: Vec<Row>,
     pub test: Vec<NetId>,
     pub tested: Tested,
+    /// Where one can measure.
+    pub places: Vec<NetId>,
     /// Where else the test should measure, and how many more it finds with each, one after the other.
     pub more: Vec<(NetId, usize)>,
     /// Parts that were not tried, and why.
@@ -160,6 +176,10 @@ pub struct Trials {
     pub assumes: Vec<String>,
     /// What people call the nets, by their numbers.
     pub names: Vec<String>,
+    /// The test that counts if nobody says another.
+    usual: (Vec<NetId>, Tested),
+    /// What each part is, so that equal ones come into one row.
+    kinds: Vec<(Kind, String)>,
 }
 
 /// What a part resists that is shorted, in ohms.
@@ -272,7 +292,7 @@ struct Ground<'a> {
     most: State,
     /// The good board in few cells, which is quick, and in many, for what gets hot.
     heats: [Heat<'a>; 2],
-    test: Vec<NetId>,
+    /// Where one can measure.
     probes: Vec<NetId>,
     /// What parts have to bear on a good board, as a part of what they are made for.
     strains: BTreeMap<(u32, What), f64>,
@@ -929,11 +949,11 @@ impl Bench<'_> {
         out
     }
 
-    fn try_one(&self, job: &Job, g: &Ground) -> (Trial, Vec<NetId>) {
+    fn try_one(&self, job: &Job, g: &Ground) -> Trial {
         let view = self.view();
         let mut trial = Trial {
             part: job.part, how: job.how, what: job.what.clone(), level: Level::Unknown, happens: String::new(), harmed: Vec::new(),
-            hottest: None, found: Found::Nowhere, noticed: None, nets: Vec::new(),
+            hottest: None, found: Found::Nowhere, tells: Vec::new(), takes: None, noticed: None, nets: Vec::new(),
         };
         let mut caps: BTreeMap<usize, f64> = BTreeMap::new();
         let mut cooled: BTreeMap<u32, f64> = BTreeMap::new();
@@ -987,7 +1007,7 @@ impl Bench<'_> {
             Ok(both) => both,
             Err(why) => {
                 trial.happens = format!("The simulation found no answer: {why}.");
-                return (trial, Vec::new());
+                return trial;
             }
         };
         let mut says: Vec<String> = Vec::new();
@@ -1115,27 +1135,15 @@ impl Bench<'_> {
             let is_leak = middle.abs() < 0.1 && volts(n).abs() < 0.15;
             if is_leak { 0.0 } else { (volts(n) - middle).abs() / half }
         };
-        let worst = |nets: &[NetId]| {
-            let own = nets.iter().map(|&n| (n, misses(n))).filter(|m| m.1 > 1.0);
-            own.max_by(|a, b| a.1.total_cmp(&b.1)).map(|m| m.0)
-        };
         let taken = |s: &State| -> f64 { self.inputs.iter().filter(|i| !i.is_mains).map(|i| -s.amps[i.element][0]).sum() };
         let (reads, usual) = (taken(&normal.state), taken(&g.normal));
         let is_blown = normal.events.iter().any(|e| matches!(e, Event::GivesUp(..)));
         let is_odd = reads.abs() > MORE * usual.abs() + LEAST || usual.abs() > 2.0 * LEAST && reads.abs() < LESS * usual.abs() || is_blown;
-        let mut tells: Vec<NetId> = Vec::new();
-        trial.found = if let Some(net) = worst(&g.test) {
-            Found::Volts { net, reads: volts(net), should: g.range(net) }
-        } else if is_odd {
-            Found::Amps { reads, usual }
-        } else {
-            tells = g.probes.iter().copied().filter(|&n| misses(n) > 1.0).collect();
-            match worst(&g.probes) {
-                Some(net) => Found::Elsewhere { net, reads: volts(net), should: g.range(net) },
-                None => Found::Nowhere,
-            }
-        };
-        if let Found::Volts { net, reads, .. } | Found::Elsewhere { net, reads, .. } = trial.found {
+        trial.takes = is_odd.then_some((reads, usual));
+        let tells = g.probes.iter().map(|&net| Tell { net, reads: volts(net), should: g.range(net), off: misses(net) });
+        trial.tells = tells.filter(|t| t.off > 1.0).collect();
+        trial.tells.sort_by(|a, b| b.off.total_cmp(&a.off).then(a.net.cmp(&b.net)));
+        if let Some(&Tell { net, reads, .. }) = trial.tells.first() {
             let was = g.normal.volts[net.0 as usize];
             if trial.level == Level::Hidden {
                 trial.level = Level::Wrong;
@@ -1157,7 +1165,7 @@ impl Bench<'_> {
             pads.max_by(|a, b| far(a).total_cmp(&far(b))).filter(|_| is_fed)
         };
         trial.noticed = g.programs.iter().find_map(sees);
-        (trial, tells)
+        trial
     }
 
     /// A meter at each net that is hardly moved by it, and at those that nothing holds, which are told too.
@@ -1192,16 +1200,15 @@ impl Bench<'_> {
         let own = (0..self.parts.len() as u32).filter(|p| view.part_kind(*p) == Kind::TestPoint && !view.is_absent(*p));
         let points = own.flat_map(|p| view.pads(p)).map(|r| view.net(r));
         let points: BTreeSet<NetId> = points.filter(|n| *n != NetId::NONE && view.roles.kind(*n) != NetKind::Ground && view.on(*n).len() > 1).collect();
-        let (test, tested) = match (ask.test.is_empty(), points.is_empty()) {
-            (false, _) => (ask.test.clone(), Tested::Told),
-            (true, false) => (points.into_iter().collect(), Tested::Points),
-            _ => {
-                let own: Vec<NetId> = first.steps.iter().filter(|s| s.act == Act::Volts).filter_map(|s| s.net).collect();
-                // On a board for the mains that ends early.
-                let supplies = || self.supplies(&runs.most).iter().filter(|s| s.volts.abs() > 0.3 && !self.mains().contains(&s.net)).map(|s| s.net).collect();
-                (if own.is_empty() { supplies() } else { own }, Tested::SwitchOn)
-            }
+        let usual = if points.is_empty() {
+            let own: Vec<NetId> = first.steps.iter().filter(|s| s.act == Act::Volts).filter_map(|s| s.net).collect();
+            // On a board for the mains that ends early.
+            let supplies = || self.supplies(&runs.most).iter().filter(|s| s.volts.abs() > 0.3 && !self.mains().contains(&s.net)).map(|s| s.net).collect();
+            (if own.is_empty() { supplies() } else { own }, Tested::SwitchOn)
+        } else {
+            (points.into_iter().collect(), Tested::Points)
         };
+        let probes: BTreeSet<NetId> = first.tips.keys().chain(&usual.0).chain(&ask.test).copied().collect();
         let (meters, loose) = self.meters(&runs.normal)?;
         let list: Vec<Element> = self.elements.iter().chain(&meters).cloned().collect();
         let good = |work| self.run_with(work, false, &Other { list: Some(&list), ..Other::of(&|_| None) }, &HashMap::new());
@@ -1215,60 +1222,13 @@ impl Bench<'_> {
             strains: self.strains(&[&normal, &most]).into_iter().map(|s| ((s.part, s.what), s.share())).collect(),
             normal, most, heats, runs,
             cases: &first.cases,
-            test: test.clone(),
-            probes: first.tips.keys().copied().collect(),
+            probes: probes.into_iter().collect(),
             gives: (0..self.inputs.len()).map(|i| self.gives(i, runs, ask.gives)).collect(),
-
             programs: self.programs(),
             meters,
             loose,
         };
-        let mut all: Vec<(Trial, Vec<NetId>)> = jobs.par_iter().map(|job| self.try_one(job, &ground)).collect();
-        all.sort_by(|(a, _), (b, _)| {
-            let heat = |t: &Trial| t.hottest.map_or(0.0, |h| h.1.min(BURNS));
-            a.level.cmp(&b.level)
-                .then(a.found.is_by_test().cmp(&b.found.is_by_test()))
-                .then(heat(b).total_cmp(&heat(a)))
-                .then(a.part.cmp(&b.part)).then(a.how.cmp(&b.how))
-        });
-        // Where one more place to measure finds the most of what is left.
-        let matters = |t: &Trial| t.level < Level::Hidden && !t.found.is_by_test();
-        let mut left: Vec<&Vec<NetId>> = all.iter().filter(|(t, _)| matters(t)).map(|a| &a.1).collect();
-        let mut more = Vec::new();
-        while more.len() < PLACES {
-            let mut counts: BTreeMap<NetId, usize> = BTreeMap::new();
-            left.iter().flat_map(|nets| nets.iter()).for_each(|n| *counts.entry(*n).or_default() += 1);
-            let Some((net, count)) = counts.into_iter().max_by_key(|c| (c.1, std::cmp::Reverse(c.0))) else { break };
-            left.retain(|nets| !nets.contains(&net));
-            more.push((net, count));
-        }
-        let all: Vec<Trial> = all.into_iter().map(|a| a.0).collect();
-        let mut rows: Vec<Row> = Vec::new();
-        for (i, t) in all.iter().enumerate() {
-            let same = |row: &&mut Row| {
-                let o = &all[row.trials[0]];
-                let kind = |t: &Trial| view.part_kind(t.part);
-                let value = |t: &Trial| self.board.footprints[t.part as usize].value();
-                let bare = |text: &str| text.chars().filter(|c| !c.is_ascii_digit() && *c != '.').collect::<String>();
-                let begins = |t: &Trial| t.happens.split(". ").next().map(bare);
-                let found = |t: &Trial| match t.found {
-                    Found::Volts { net, .. } => (1, bare(&shown(&view, net))),
-                    Found::Elsewhere { net, .. } => (2, bare(&shown(&view, net))),
-                    Found::Amps { .. } => (3, String::new()),
-                    Found::Nowhere => (4, String::new()),
-                };
-                let is_like = o.happens == t.happens || value(o) == value(t) && begins(o) == begins(t);
-                kind(o) == kind(t) && o.level == t.level && bare(&o.what) == bare(&t.what) && is_like && found(o) == found(t)
-            };
-            match rows.iter_mut().find(same) {
-                Some(row) => {
-                    let first = &all[row.trials[0]];
-                    row.is_same &= first.happens == t.happens && is_alike(&first.found, &t.found);
-                    row.trials.push(i);
-                }
-                None => rows.push(Row { trials: vec![i], is_same: true }),
-            }
-        }
+        let all: Vec<Trial> = jobs.par_iter().map(|job| self.try_one(job, &ground)).collect();
         let mut cautions = vec![
             "This list doesn't make a board safe. It is a start for somebody who knows the rules for this product, and who checks it.".to_owned(),
         ];
@@ -1286,7 +1246,13 @@ impl Bench<'_> {
         assumes.push(format!("Fuses blow from {} times their current on. Regulators limit their current, and switch themselves off at {}.", three(BLOWS), degrees(GUARDS)));
         assumes.push("Seen at rest, with all chips at their most: what programs do, tracks that burn, and what happens while something is switched isn't in it.".to_owned());
         let names = (0..self.board.nets.len() as u32).map(|n| shown(&view, NetId(n))).collect();
-        Ok(Trials { cautions, all, rows, test, tested, more, skipped, assumes, names })
+        let kinds = (0..self.board.footprints.len() as u32).map(|p| (view.part_kind(p), self.board.footprints[p as usize].value().to_owned())).collect();
+        let mut trials = Trials {
+            cautions, all, skipped, assumes, names, kinds, rows: Vec::new(), more: Vec::new(), places: ground.probes,
+            test: Vec::new(), tested: usual.1, usual,
+        };
+        trials.measure_at(Some(&ask.test[..]).filter(|nets| !nets.is_empty()));
+        Ok(trials)
     }
 }
 
@@ -1343,6 +1309,74 @@ impl Trials {
         let body = Body::new(&board).ok_or("this board has no outline yet")?;
         let runs = bench.run_all(&body)?;
         bench.trials(&runs, &body, &bench.first(&runs)?, ask)
+    }
+
+    /// Where the test measures if nobody says something else.
+    pub fn usual(&self) -> &[NetId] {
+        &self.usual.0
+    }
+
+    /// Judges all again with a test that measures at these nets, or with the usual one.
+    pub fn measure_at(&mut self, nets: Option<&[NetId]>) {
+        (self.test, self.tested) = nets.map_or_else(|| self.usual.clone(), |nets| (nets.to_vec(), Tested::Told));
+        for t in &mut self.all {
+            t.found = if let Some(tell) = t.tells.iter().find(|tell| self.test.contains(&tell.net)) {
+                Found::Volts { net: tell.net, reads: tell.reads, should: tell.should }
+            } else if let Some((reads, usual)) = t.takes {
+                Found::Amps { reads, usual }
+            } else {
+                t.tells.first().map_or(Found::Nowhere, |tell| Found::Elsewhere { net: tell.net, reads: tell.reads, should: tell.should })
+            };
+        }
+        self.all.sort_by(|a, b| {
+            let heat = |t: &Trial| t.hottest.map_or(0.0, |h| h.1.min(BURNS));
+            a.level.cmp(&b.level)
+                .then(a.found.is_by_test().cmp(&b.found.is_by_test()))
+                .then(heat(b).total_cmp(&heat(a)))
+                .then(a.part.cmp(&b.part)).then(a.how.cmp(&b.how)).then(a.what.cmp(&b.what))
+        });
+        // Where one more place to measure finds the most of what is left.
+        let mut left: Vec<&Vec<Tell>> = self.all.iter().filter(|t| t.level < Level::Hidden && !t.found.is_by_test()).map(|t| &t.tells).collect();
+        self.more.clear();
+        while self.more.len() < PLACES {
+            let mut counts: BTreeMap<NetId, usize> = BTreeMap::new();
+            left.iter().flat_map(|tells| tells.iter()).for_each(|t| *counts.entry(t.net).or_default() += 1);
+            let Some((net, count)) = counts.into_iter().max_by_key(|c| (c.1, std::cmp::Reverse(c.0))) else { break };
+            left.retain(|tells| tells.iter().all(|t| t.net != net));
+            self.more.push((net, count));
+        }
+        self.rows = self.alike();
+    }
+
+    /// The same faults of equal parts, in one row each.
+    fn alike(&self) -> Vec<Row> {
+        let bare = |text: &str| text.chars().filter(|c| !c.is_ascii_digit() && *c != '.').collect::<String>();
+        let begins = |t: &Trial| t.happens.split(". ").next().map(bare);
+        let found = |t: &Trial| match t.found {
+            Found::Volts { net, .. } => (1, bare(self.name(net))),
+            Found::Elsewhere { net, .. } => (2, bare(self.name(net))),
+            Found::Amps { .. } => (3, String::new()),
+            Found::Nowhere => (4, String::new()),
+        };
+        let mut rows: Vec<Row> = Vec::new();
+        for (i, t) in self.all.iter().enumerate() {
+            let (kind, value) = &self.kinds[t.part as usize];
+            let same = |row: &&mut Row| {
+                let o = &self.all[row.trials[0]];
+                let own = &self.kinds[o.part as usize];
+                let is_like = o.happens == t.happens || own.1 == *value && begins(o) == begins(t);
+                own.0 == *kind && o.level == t.level && bare(&o.what) == bare(&t.what) && is_like && found(o) == found(t)
+            };
+            match rows.iter_mut().find(same) {
+                Some(row) => {
+                    let first = &self.all[row.trials[0]];
+                    row.is_same &= first.happens == t.happens && is_alike(&first.found, &t.found);
+                    row.trials.push(i);
+                }
+                None => rows.push(Row { trials: vec![i], is_same: true }),
+            }
+        }
+        rows
     }
 
     pub fn count(&self, level: Level) -> usize {
