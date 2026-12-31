@@ -20,7 +20,7 @@ fn main() {
     let routed = route_soon(&board, &Rules::load(&board, &Places::new(&board)), &wishes, &compute, &watch);
     routed.copper.add_to(&mut board).unwrap();
     let begin = std::time::Instant::now();
-    let count = ecad_finish::bridge(&mut board, &routed.open, &Default::default(), &compute, &watch).unwrap();
-    println!("{} were open, {count} bridges, {:.1} s", routed.open.len(), begin.elapsed().as_secs_f64());
+    let left = ecad_finish::bridge(&mut board, &routed.open, &Default::default(), &compute, &watch).unwrap();
+    println!("{} were open, {} are, {} bridges, {:.1} s", routed.open.len(), left.len(), ecad_finish::jumpers(&board).len(), begin.elapsed().as_secs_f64());
     std::fs::write(&args[1], board.doc.write(Default::default())).unwrap();
 }

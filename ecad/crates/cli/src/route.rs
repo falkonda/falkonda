@@ -175,17 +175,23 @@ pub fn run(words: &[&str]) -> crate::Outcome {
         rules = Rules::load(&board, &Places::new(&board));
     }
     let compute = Compute::new(Choice { cores });
-    let (found, is_stopped) = follow(seconds, |watch| route_as_wished(&board, &rules, &wishes, &compute, watch));
+    let is_first = board.tracks.is_empty() && board.vias.is_empty() && board.zones.iter().all(|z| z.keepout.is_some());
+    let fixed = board.tracks.iter().map(|t| t.node).collect();
+    let (mut found, is_stopped) = follow(seconds, |watch| route_as_wished(&board, &rules, &wishes, &compute, watch));
     found.copper.add_to(&mut board)?;
     ecad_flex::lay_new(&mut board, &found.copper.nets())?;
     let mut lengths = None;
     if !wishes.no_lengths && !is_stopped {
         lengths = Some(ecad_tune::tune_new(&mut board, found.copper.nets())?).filter(|l| l.1 > 0);
     }
-    let poured = ecad_fill::refill(board.clone());
-    board.edit("Fill zones", |e| poured.store(e))?;
     // On a part of the board, nobody asked for more than its tracks.
     let is_whole = wishes.only.is_empty() && wishes.parts.is_empty() && wishes.area.is_none();
+    if is_whole && !is_stopped {
+        let (_, said) = ecad_finish::after_routes(&mut board, &mut found.open, &fixed, is_first, &compute, &Watch::default())?;
+        found.notes.extend(said);
+    }
+    let poured = ecad_fill::refill(board.clone());
+    board.edit("Fill zones", |e| poured.store(e))?;
     let mut areas = None;
     if is_whole && !is_stopped && !wishes.no_supply_areas {
         let rules = Rules::load(&board, &Places::new(&board));

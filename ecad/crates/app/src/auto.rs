@@ -203,7 +203,7 @@ fn work(
     }
     let rules = Rules::load(&bare, &Places::new(&bare));
     let strong_note = (!strong.is_empty()).then(|| format!("The areas of copper join {} well, for much current or heat", strong.join(", ")));
-    let found = route_as_wished(&bare, &rules, &wishes, compute, watch);
+    let mut found = route_as_wished(&bare, &rules, &wishes, compute, watch);
     let mut lengths = (0, 0);
     board.edit(LABEL, |e| {
         e.delete(&old)?;
@@ -215,6 +215,17 @@ fn work(
         lengths = ecad_tune::tune_new(&mut board, found.copper.nets())?;
     }
     let is_whole = wishes.only.is_empty() && wishes.parts.is_empty() && wishes.area.is_none();
+    let mut bridges = None;
+    if is_whole && !watch.is_stopped() {
+        let mut done = board.clone();
+        let fixed = bare.tracks.iter().map(|t| t.node).collect();
+        let (is_changed, said) = ecad_finish::after_routes(&mut done, &mut found.open, &fixed, is_bare, compute, watch)?;
+        bridges = said;
+        if is_changed {
+            was.get_or_insert_with(|| plain.clone());
+            board = done;
+        }
+    }
     let mut areas = None;
     if is_whole && !wishes.no_supply_areas && !watch.is_stopped() {
         watch.begin("laying areas of copper for supplies");
@@ -247,7 +258,7 @@ fn work(
         sum: Sum::of(&found),
         ground_vias: found.ground_vias,
         in_pads: found.copper.vias.iter().filter(|v| v.in_pad.is_some()).count(),
-        notes: found.notes,
+        notes: found.notes.into_iter().chain(bridges).collect(),
         strong: strong_note,
         short_vias,
         is_normal,

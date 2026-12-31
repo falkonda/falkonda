@@ -59,12 +59,11 @@ fn is_jumper(f: &Footprint) -> bool {
 }
 
 /// Closes what is `open` with tracks on the front and with bridges. Tracks that shut something in are taken away and laid
-/// again another way, if they are not in `fixed`. Says how many bridges there are now that weren't.
-pub fn bridge(board: &mut Board, open: &[Open], fixed: &HashSet<NodeId>, compute: &Compute, watch: &Watch) -> Result<usize, EditError> {
+/// again another way, if they are not in `fixed`. Says what is still open.
+pub fn bridge(board: &mut Board, open: &[Open], fixed: &HashSet<NodeId>, compute: &Compute, watch: &Watch) -> Result<Vec<Open>, EditError> {
     /// What it is worth to leave the tracks of a net where they are, in millimetres of a way. Which one works best is luck,
     /// so all are tried at once.
     const MOVED: [f64; 4] = [60.0, 120.0, 200.0, 90.0];
-    let before = jumpers(board).len();
     let one = |(i, moved): (usize, &f64)| {
         let mut order = open.to_vec();
         order.rotate_left(i % open.len().max(1));
@@ -74,20 +73,47 @@ pub fn bridge(board: &mut Board, open: &[Open], fixed: &HashSet<NodeId>, compute
         try_bridges(board, order, fixed, *moved, watch)
     };
     let all: Result<Vec<_>, EditError> = compute.pool.install(|| MOVED.par_iter().enumerate().map(one).collect());
-    if let Some(best) = all?.into_iter().min_by_key(|(left, b)| (*left, jumpers(b).len(), b.tracks.len())) {
+    if let Some(best) = all?.into_iter().min_by_key(|(left, b)| (left.len(), jumpers(b).len(), b.tracks.len())) {
         *board = best.1;
+        return Ok(best.0);
     }
-    Ok(jumpers(board).len().saturating_sub(before))
+    Ok(open.to_vec())
 }
 
-/// How much is still open, and the board then.
-fn try_bridges(board: &Board, open: Vec<Open>, fixed: &HashSet<NodeId>, moved: f64, watch: &Watch) -> Result<(usize, Board), EditError> {
+/// What tracks need once a router that knows nothing of it has laid them: bridges where one layer on metal is not enough,
+/// and copper that takes the heat of lights away. Of `open` stays what is still open. `is_first` if the board had no
+/// copper before. Says whether anything has changed, and what there is to know about bridges.
+pub fn after_routes(
+    board: &mut Board, open: &mut Vec<Open>, fixed: &HashSet<NodeId>, is_first: bool, compute: &Compute, watch: &Watch,
+) -> Result<(bool, Option<String>), EditError> {
+    let is_metal = ecad_board::is_on_metal(&board.doc);
+    let mut is_changed = false;
+    let mut said = None;
+    if is_metal && !open.is_empty() && !watch.is_stopped() {
+        watch.begin("putting bridges where one layer is not enough");
+        *open = bridge(board, open, fixed, compute, watch)?;
+        said = told_of_jumpers(board, !open.is_empty());
+        is_changed = true;
+    }
+    if is_metal || is_first || board.zones.iter().any(|z| z.name == crate::spread::HEAT) {
+        let roles = ecad_roles::Roles::of(board);
+        if is_metal && is_first {
+            is_changed |= crate::ground::add_ground(board, &roles)?;
+        }
+        is_changed |= crate::spread::add_heat_areas(board, &roles)? > 0;
+    }
+    Ok((is_changed, said))
+}
+
+/// What is still open, and the board then.
+fn try_bridges(board: &Board, open: Vec<Open>, fixed: &HashSet<NodeId>, moved: f64, watch: &Watch) -> Result<(Vec<Open>, Board), EditError> {
     /// So many ways are looked for in all, for each connection that is open at the beginning, and at most.
     const TRIES: usize = 200;
     const MOST_TRIES: usize = 1000;
     /// Looking takes longer on a large grid, so there are fewer.
     const MOST_PLACES: usize = 20_000_000;
     let tries = MOST_TRIES.min(TRIES * open.len());
+    let mut best = (open.clone(), board.clone());
     let mut left = VecDeque::from(open);
     let mut board = board.clone();
     let mut hops = 0;
@@ -95,8 +121,6 @@ fn try_bridges(board: &Board, open: Vec<Open>, fixed: &HashSet<NodeId>, moved: f
     // Places that several want get dearer each time, so that one of them goes elsewhere in the end.
     let mut fought: Vec<u32> = Vec::new();
     let mut stuck: HashMap<NetId, u32> = HashMap::new();
-    // What came out best: how much is open, and the board then.
-    let mut best = (left.len(), board.clone());
     for _ in 0..tries {
         if work > MOST_PLACES {
             break;
@@ -130,11 +154,11 @@ fn try_bridges(board: &Board, open: Vec<Open>, fixed: &HashSet<NodeId>, moved: f
             hops = 0;
             left.push_back(o);
         }
-        if is_last && left.len() < best.0 {
-            best = (left.len(), board.clone());
+        if is_last && left.len() < best.0.len() {
+            best = (left.iter().copied().collect(), board.clone());
         }
     }
-    let mut best = if left.is_empty() { (0, board) } else { best };
+    let mut best = if left.is_empty() { (Vec::new(), board) } else { best };
     drop_loose(&mut best.1, fixed)?;
     Ok(best)
 }

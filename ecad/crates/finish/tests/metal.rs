@@ -4,7 +4,7 @@ use ecad_arrange::spread_anew;
 use ecad_autoroute::{Open, Why};
 use ecad_board::Board;
 use ecad_compute::{Compute, Watch};
-use ecad_finish::{add_heat_areas, bridge, doubts, jumpers, told_of_jumpers};
+use ecad_finish::{add_heat_areas, after_routes, bridge, doubts, jumpers, told_of_jumpers};
 use ecad_geom::pt;
 use ecad_roles::Roles;
 
@@ -38,7 +38,9 @@ fn one_bridge_leads_over_a_track_straight_or_aslant() {
     for line in [[20.0, 0.7, 20.0, 39.3], [10.0, 0.7, 30.0, 39.3], [0.8, 0.8, 39.2, 39.2]] {
         let (mut board, open) = cut_in_two(line);
         let fixed = board.tracks.iter().map(|t| t.node).collect();
-        let count = bridge(&mut board, &open, &fixed, &Compute::new(Default::default()), &Watch::default()).unwrap();
+        let left = bridge(&mut board, &open, &fixed, &Compute::new(Default::default()), &Watch::default()).unwrap();
+        let count = jumpers(&board).len();
+        assert!(left.is_empty());
         assert_eq!((count, jumpers(&board)), (1, vec!["JP1"]), "{line:?}");
         let left: Vec<_> = doubts(&board, false).into_iter().filter(|d| !d.text.contains("schematic")).map(|d| d.text).collect();
         assert!(!left.iter().any(|t| t.contains("connection") || t.contains("close")), "{line:?}: {left:?}");
@@ -48,12 +50,27 @@ fn one_bridge_leads_over_a_track_straight_or_aslant() {
     }
 }
 
+/// What Route in the window and as a command does once the router is through.
+#[test]
+fn a_router_that_leaves_something_open_gets_bridges() {
+    let (mut board, mut open) = cut_in_two([20.0, 0.7, 20.0, 39.3]);
+    let fixed = board.tracks.iter().map(|t| t.node).collect();
+    let mut after = |board: &mut Board| after_routes(board, &mut open, &fixed, false, &Compute::new(Default::default()), &Watch::default()).unwrap();
+    let (is_changed, said) = after(&mut board);
+    assert!(is_changed && said.unwrap().contains("JP1"));
+    // Nothing more to do then.
+    let (is_changed, said) = after(&mut board);
+    assert!(!is_changed && said.is_none() && jumpers(&board).len() == 1);
+    assert!(open.is_empty());
+}
+
 #[test]
 fn a_track_that_shuts_a_pad_in_moves_and_needs_no_bridge() {
     // The same with a short piece that nobody locked: it goes, as nothing hangs on it.
     let (board, open) = cut_in_two([20.0, 0.7, 20.0, 39.3]);
     let mut board = Board::parse(board.doc.write(Default::default()).replace("(locked yes)", "")).unwrap();
-    let count = bridge(&mut board, &open, &Default::default(), &Compute::new(Default::default()), &Watch::default()).unwrap();
+    bridge(&mut board, &open, &Default::default(), &Compute::new(Default::default()), &Watch::default()).unwrap();
+    let count = jumpers(&board).len();
     assert!(count <= 1);
 }
 
