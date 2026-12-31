@@ -142,6 +142,50 @@ const CORNERS: [&str; 7] = [
     "UFBGA-15_3.0x3.0mm_Layout4x4_P0.65mm",
 ];
 
+/// Xilinx: body, balls along a side, and pitch, by the tables 1-1 of UG475 and UG865. All are square and full,
+/// but for the corners of the two largest. The number in the name is not always that of the balls: it tells
+/// apart chips of one size.
+const XILINX: [(&str, f64, usize, f64); 38] = [
+    ("Xilinx_CLG225", 13.0, 15, 0.8),
+    ("Xilinx_CLG400", 17.0, 20, 0.8),
+    ("Xilinx_CLG484_CLG485", 19.0, 22, 0.8),
+    ("Xilinx_CPGA196", 8.0, 14, 0.5),
+    ("Xilinx_CSG324", 15.0, 18, 0.8),
+    ("Xilinx_CSG325", 15.0, 18, 0.8),
+    ("Xilinx_CSGA225", 13.0, 15, 0.8),
+    ("Xilinx_CSGA324", 15.0, 18, 0.8),
+    ("Xilinx_FBG484", 23.0, 22, 1.0),
+    ("Xilinx_FBG676", 27.0, 26, 1.0),
+    ("Xilinx_FBG900", 31.0, 30, 1.0),
+    ("Xilinx_FFG1156", 35.0, 34, 1.0),
+    ("Xilinx_FFG1157_FFG1158", 35.0, 34, 1.0),
+    ("Xilinx_FFG1761", 42.5, 42, 1.0),
+    ("Xilinx_FFG1926_FFG1927_FFG1928_FFG1930", 45.0, 44, 1.0),
+    ("Xilinx_FFG676", 27.0, 26, 1.0),
+    ("Xilinx_FFG900_FFG901", 31.0, 30, 1.0),
+    ("Xilinx_FFV1761", 42.5, 42, 1.0),
+    ("Xilinx_FGG484", 23.0, 22, 1.0),
+    ("Xilinx_FGG676", 27.0, 26, 1.0),
+    ("Xilinx_FGGA484", 23.0, 22, 1.0),
+    ("Xilinx_FGGA676", 27.0, 26, 1.0),
+    ("Xilinx_FHG1761", 45.0, 42, 1.0),
+    ("Xilinx_FLG1925_FLG1926_FLG1928_FLG1930", 45.0, 44, 1.0),
+    ("Xilinx_FTG256", 17.0, 16, 1.0),
+    ("Xilinx_FTGB196", 15.0, 14, 1.0),
+    ("Xilinx_RB484", 23.0, 22, 1.0),
+    ("Xilinx_RB676", 27.0, 26, 1.0),
+    ("Xilinx_RF1156", 35.0, 34, 1.0),
+    ("Xilinx_RF1157_RF1158", 35.0, 34, 1.0),
+    ("Xilinx_RF1761", 42.5, 42, 1.0),
+    ("Xilinx_RF1930", 45.0, 44, 1.0),
+    ("Xilinx_RF676", 27.0, 26, 1.0),
+    ("Xilinx_RF900", 31.0, 30, 1.0),
+    ("Xilinx_RFG676", 27.0, 26, 1.0),
+    ("Xilinx_RS484", 19.0, 22, 0.8),
+    ("Xilinx_SBG484", 19.0, 22, 0.8),
+    ("Xilinx_SBG485", 19.0, 22, 0.8),
+];
+
 /// Those whose 3D body the program has. The others get one that is estimated.
 const WITH_BODY: [&str; 44] = [
     "BGA-100_11.0x11.0mm_Layout10x10_P1.0mm_Ball0.5mm_Pad0.4mm_NSMD",
@@ -191,11 +235,29 @@ const WITH_BODY: [&str; 44] = [
 ];
 
 pub(crate) fn all() -> Vec<(String, String)> {
+    let xilinx = XILINX.iter().map(|&(name, body, side, pitch)| {
+        let (ball, pad) = match pitch {
+            0.5 => (0.3, 0.25),
+            0.8 => (0.45, 0.35),
+            // The thin ones have smaller balls.
+            _ if name.contains("_FT") => (0.5, 0.4),
+            _ => (0.6, 0.5),
+        };
+        let missing = match side {
+            42 => 4,
+            44 => 12,
+            _ => 0,
+        };
+        let (balls, columns) = (side * side - missing, (1..=side).collect());
+        let grid = Grid { name, balls, body: [body; 2], columns, rows: side, pitch, ball, pad };
+        (name.to_owned(), grid.file())
+    });
     FULL.iter()
         .chain(&MORE)
         .chain(&MAKERS)
         .chain(&CORNERS)
         .map(|name| ((*name).to_owned(), Grid::read(name).file()))
+        .chain(xilinx)
         .collect()
 }
 

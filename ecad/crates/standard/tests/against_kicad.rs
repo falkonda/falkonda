@@ -191,6 +191,11 @@ fn pads_are_where_kicad_has_them() {
             } else if library.name == "Connector_USB" {
                 // From the front of the board the sheets say 2.85 mm of a body of 6.9 mm: 0.0025 mm apart.
                 0.003
+            } else if name.starts_with("TO-218") {
+                // Vishay has the leads 0.2165 inches apart, KiCad 5.475 mm.
+                0.051
+            } else if name.starts_with("TO-264") {
+                0.011
             } else if library.name == "Battery" {
                 // KiCad rounds the inches of the sheet to 0.1 mm.
                 0.061
@@ -281,6 +286,7 @@ fn pads_are_where_kicad_has_them() {
                 "Diode_SMD" => 0.41,
                 // Makers want pads from 0.2 to 0.35 mm for the same pitch of 0.5 mm.
                 // KiCad has 0.52 mm at some of Micron, 0.45 at others with the same balls.
+                "Package_TO_SOT_THT" if name.starts_with("TO-264") => 0.201,
                 "Package_BGA" if name.contains("FBGA") => 0.171,
                 "Package_BGA" => 0.111,
                 _ if name.starts_with("PinSocket_2x") && name.contains("P2.54mm_") => 0.81,
@@ -307,6 +313,8 @@ fn pads_are_where_kicad_has_them() {
             // Wires of 0.5 mm are tight in KiCad's holes of 0.6 mm, and so are the widest leads of TO-220
             // (1.01 by 0.61 mm) in 1.1 mm and of TO-247 in 1.5 mm.
             let wider = match library.name {
+                // Leads of up to 1.42 by 0.83 mm.
+                "Package_TO_SOT_THT" if name.starts_with("TO-264") => 0.301,
                 // Wires of up to 0.65, 0.85 and 1.05 mm do not go through KiCad's holes.
                 "Package_TO_SOT_THT" | "Varistor" => 0.201,
                 // The pins of these are as thick as KiCad's holes at most.
