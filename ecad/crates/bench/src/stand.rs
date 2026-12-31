@@ -384,7 +384,8 @@ impl Builder<'_> {
         let is_made = |r: PadRef| {
             v.on(v.net(r)).iter().any(|&p| {
                 p.part != part
-                    && (v.is_out(p) || v.part_kind(p.part) == Kind::Inductor || v.is_entry(p.part))
+                    // The edge of a small module, soldered onto another board, brings nothing by itself.
+                    && (v.is_out(p) || matches!(v.part_kind(p.part), Kind::Inductor | Kind::Connector | Kind::Battery))
             })
         };
         is_plug(k) && !is_plug(a) && !is_made(a)

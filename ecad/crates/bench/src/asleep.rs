@@ -90,7 +90,8 @@ impl Bench<'_> {
     fn is_led(&self, part: u32) -> bool {
         let view = self.view();
         let is_program = |p: u32| {
-            p != part && view.known(p).is_some_and(|k| k.kind == ChipKind::Program) && !view.is_absent(p)
+            // A plug can be called like the board that goes into it.
+            p != part && view.known(p).is_some_and(|k| k.kind == ChipKind::Program) && !view.is_absent(p) && !view.is_entry(p)
         };
         view.pads(part)
             .filter(|&r| is_called(&view.pin(r), &TURNS_ON))

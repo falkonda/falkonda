@@ -293,7 +293,7 @@ impl<'a> View<'a> {
                     &self.about(part),
                     &["CONNECTOR", "HEADER", "BUS_PC", "SOCKET_", "HDR-"],
                 )
-                || has_any(&self.footprint(part).value().to_uppercase(), &["HALF-HOLE", "HALF HOLE", "CASTELLATED", "ADD-ON", "XIAO PIN"]))
+                || has_any(&self.names(part), &["HALF-HOLE", "HALF HOLE", "CASTELLATED", "ADD-ON", "XIAO PIN"]))
     }
 
     /// The parts with the same reference, itself among them.

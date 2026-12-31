@@ -250,7 +250,7 @@ fn find<T: Copy>(table: &HashMap<&'static str, T>, text: &str) -> Option<T> {
         ends.filter_map(|end| table.get(&word[..end])).next().copied()
     };
     words.into_iter().map(unpack).find_map(|word| {
-        let bare = ["SN", "MM", "CY", "NC"].iter().find_map(|maker| word.strip_prefix(maker));
+        let bare = ["SN", "MM", "CY", "NC", "MCU-", "IC-"].iter().find_map(|maker| word.strip_prefix(maker));
         longest(word).or_else(|| longest(bare?))
     })
 }

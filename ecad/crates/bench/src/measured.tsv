@@ -1,0 +1,246 @@
+# What others measured on real boards, beside what we say. `ecad-compare --measured FOLDER` gets the boards and works ours
+# out anew, with `--write` into this file. The boards themselves aren't in the repository.
+# board, key, maker, name, link, the board's file in it
+# kind, key, how, measured, ours, unit, how sure, source, remark
+# How: `asleep` and `awake` take `net NAME` for the supply that was measured (else all inputs together), `volts N`, `without D1,D2` for parts
+# that were taken off, `most` for the highest. `warmth` takes `in NET=V`, `out NET=A`, `part NAME` for its inside, else the warmest place of the board.
+# `by NAME` is worked out by a test or is told in a note.
+board	c3	Seeed Studio	XIAO ESP32C3 v1.3	https://files.seeedstudio.com/wiki/XIAO_WiFi/Resources/XIAO_ESP32C3_v1.3_KiCad_260116.zip	XIAO ESP32C3_v1.3.kicad_pcb
+board	c6	Seeed Studio	XIAO ESP32C6 v1.0	https://files.seeedstudio.com/wiki/SeeedStudio-XIAO-ESP32C6/XIAO_ESP32_C6_v1.0_SCH&PCB_260114.zip	XIAO ESP32 C6.kicad_pcb
+board	s3	Seeed Studio	XIAO ESP32S3 v1.4	https://files.seeedstudio.com/wiki/SeeedStudio-XIAO-ESP32S3/new-res/202003751_XIAO%20ESP32S3_v1.4_SCH&PCB_260226.zip	
+board	s3plus	Seeed Studio	XIAO ESP32S3 Plus v1.1	https://files.seeedstudio.com/wiki/SeeedStudio-XIAO-ESP32S3/res/XIAO_ESP32S3_Plus_V1.1_KiCad_260115.zip	
+board	mg24	Seeed Studio	XIAO MG24 v1.0	https://files.seeedstudio.com/wiki/XIAO_MG24/Getting_Start/XIAO_MG24_v1.0_KiCad_260114.zip	
+board	nrf52	Seeed Studio	XIAO nRF52840 v1.1	https://files.seeedstudio.com/wiki/XIAO-BLE/Seeed-Studio-XIAO-nRF52840V1.1-KiCad-Project-260105.zip	
+board	nrf54lm	Seeed Studio	XIAO nRF54LM20A v1.0	https://files.seeedstudio.com/wiki/XIAO_nRF54LM20A/getting_start/RES/XIAO_nRF54LM20A_V1.0_SCH&PCB_260508.zip	
+board	ra4m1	Seeed Studio	XIAO RA4M1 v1.01	https://files.seeedstudio.com/wiki/XIAO-R4AM1/res/202003977_XIAO%20RA4M1%20v1.01_SCH&PCB_260114.zip	
+board	wroomc	SparkFun	Thing Plus ESP32 WROOM (USB-C)	https://docs.sparkfun.com/SparkFun_Thing_Plus_ESP32_WROOM_C/board_files/eagle_files.zip	
+board	nora	SparkFun	Thing Plus NORA-W306	https://docs.sparkfun.com/SparkFun_Thing_Plus_NORA-W306/assets/board_files/SparkFun_Thing_Plus_NORA_W306_v1_0.zip	
+board	thing32	SparkFun	ESP32 Thing	https://cdn.sparkfun.com/assets/learn_tutorials/5/0/7/esp32-thing-v10.zip	
+board	thing32p	SparkFun	ESP32 Thing Plus	https://cdn.sparkfun.com/assets/a/3/9/3/b/ESP32_Thing_Plus_v20.zip	
+board	thing8266	SparkFun	ESP8266 Thing	https://cdn.sparkfun.com/datasheets/Wireless/WiFi/SparkFun_ESP8266_Thing_v10.zip	
+board	rp2040p	SparkFun	Thing Plus RP2040	https://cdn.sparkfun.com/assets/7/f/e/c/2/RP2040_Thing_Plus_Eagle_Files.zip	
+board	openpir	SparkFun	OpenPIR	https://cdn.sparkfun.com/assets/learn_tutorials/6/2/8/SparkFun-OpenPIR-NCS36000_1.zip	
+board	openscale	SparkFun	OpenScale	https://cdn.sparkfun.com/assets/learn_tutorials/3/7/4/OpenScale_EagleFiles.zip	
+board	ledstick	SparkFun	Qwiic LED Stick	https://cdn.sparkfun.com/assets/2/0/8/b/2/Qwiic_LED_Stick.zip	
+board	buzzer	SparkFun	Qwiic Buzzer	https://docs.sparkfun.com/SparkFun_Qwiic_Buzzer/assets/board_files/SparkFun_Qwiic_Buzzer_V10.zip	
+board	redstick	SparkFun	RedStick	https://cdn.sparkfun.com/datasheets/Dev/Arduino/Boards/SparkFun_RedStick_v10.zip	
+board	buck	SparkFun	Buck Regulator AP63203	https://cdn.sparkfun.com/assets/b/5/5/b/e/18356_SparkFun_Buck_Regulator_EagleFiles.zip	
+board	babybuck	SparkFun	BabyBuck Regulator AP63203	https://cdn.sparkfun.com/assets/b/d/4/d/c/18357_SparkFun_BabyBuck_EagleFiles.zip	
+board	ap33	SparkFun	Buck Regulator AP3429A 3.3 V	https://docs.sparkfun.com/SparkFun_Buck_Regulator_AP3429A/board_files/eagle_files-Buck3V3.zip	
+board	ap18	SparkFun	Buck Regulator AP3429A 1.8 V	https://docs.sparkfun.com/SparkFun_Buck_Regulator_AP3429A/board_files/eagle_files-Buck1V8.zip	
+board	pico	Raspberry Pi	Pico R3	https://datasheets.raspberrypi.com/pico/RPi-Pico-R3-PUBLIC-20200119.zip	
+board	tps54331	Texas Instruments	TPS54331 board		
+board	tps54334	Texas Instruments	TPS54334 board		
+board	tps54332	Texas Instruments	TPS54332 board		
+board	tps5430	Texas Instruments	TPS5430 board		
+board	an88	Linear Technology	22 uF behind a 24 V adapter		
+board	en140400	EN 140400	Test board for resistors		
+board	feather6	Adafruit	ESP32-C6 Feather		
+board	feather2	Adafruit	ESP32 Feather V2		
+board	qtpyc3	Adafruit	QT Py ESP32-C3		
+board	mega328	Atmel	ATmega328P without a board		
+board	gan	Riener and others	Half bridge of GaN, 200 kHz		
+board	chalmers	Johannesson and Fransson	Buck converter from 60 to 12 V		
+board	boost	Yoppy and others	Boost converter from 7.4 to 12 V		
+board	down	Yoppy and others	Buck converter from 8 to 5 V		
+board	shim	Shim and Hubing	Board of 178 x 102 mm with cables		
+board	patch	Sheen and others	Patch antenna		
+board	mifa	Cypress	Meandered antenna of AN91445		
+board	coils	arXiv 2507.16982	Five windings on boards		
+board	cmp28	Wild River Technology	CMP-28, stripline of 6 inches		
+board	xc866	Infineon	XC866		
+board	tja1041	NXP	TJA1041		
+antenna	patch	by antennas.md	7.6	7.59	GHz	good		
+antenna	patch	by antennas.md	18.3	18.35	GHz	good		
+antenna	mifa	by example mifa of ecad-fields	2.45	2.379	GHz	rough		ground of 20 x 7 mm
+antenna	mifa	by example mifa of ecad-fields	2.335	2.326	GHz	rough		ground of 26 x 12.5 mm
+antenna	mifa	by example mifa of ecad-fields	2.19	2.240	GHz	rough		ground of 45.5 x 24.5 mm
+asleep	c3	net VBAT volts 3.8	44	-	uA	good	https://wiki.seeedstudio.com/XIAO_ESP32C3_Getting_Started/	
+asleep	c6	net VBAT volts 3.8 without R22,R23	15	-	uA	fair	https://wiki.seeedstudio.com/xiao_esp32c6_getting_started/	R22 and R23 aren't fitted by the schematic, which the board doesn't say
+asleep	s3	net VBAT volts 3.8	14	-	uA	good	https://wiki.seeedstudio.com/xiao_esp32s3_getting_started/	
+asleep	s3plus	net VBAT volts 3.8	33.51	-	uA	good	https://wiki.seeedstudio.com/xiao_esp32s3_getting_started/	
+asleep	mg24	net VBAT volts 3.8	1.95	-	uA	good	https://wiki.seeedstudio.com/xiao_mg24_getting_started/	
+asleep	nrf52	net VBAT volts 3.8	5	-	uA	rough	https://wiki.seeedstudio.com/XIAO_BLE/	told as less than 5 uA
+asleep	nrf54lm	net VBAT volts 3.8	4.76	-	uA	good	https://wiki.seeedstudio.com/xiao_nrf54lm20a_getting_started/	
+asleep	ra4m1	net VBAT volts 3.7	42.6	-	uA	good	https://wiki.seeedstudio.com/getting_started_xiao_ra4m1/	
+asleep	wroomc	net V_BATT volts 3.7 without D12	845	-	uA	fair	https://docs.sparkfun.com/SparkFun_Thing_Plus_ESP32_WROOM_C/hardware_overview/	the lamps are cut off. The colour lamp was taken as still there
+asleep	nora	net V_BATT volts 3.7	884	-	uA	good	https://docs.sparkfun.com/SparkFun_Thing_Plus_NORA-W306/hardware_overview/	with its lamps
+asleep	nora	net V_BATT volts 3.7 without D4,D5	115	-	uA	good	https://docs.sparkfun.com/SparkFun_Thing_Plus_NORA-W306/hardware_overview/	lamps cut off
+asleep	pico	net VBUS volts 5	800	-	uA	good	https://datasheets.raspberrypi.com/pico/pico-datasheet.pdf	DORMANT, table 3
+asleep	openpir	volts 5	80	-	uA	good	https://learn.sparkfun.com/tutorials/openpir-hookup-guide	nothing moves
+asleep	feather6	by battery-life.md	353	283	uA	good	https://learn.adafruit.com/adafruit-esp32-c6-feather/low-power-use	light sleep, its program runs, `ecad battery`
+asleep	feather6	by battery-life.md	72	86	uA	good	https://learn.adafruit.com/adafruit-esp32-c6-feather/low-power-use	deep sleep, its program runs, `ecad battery`
+asleep	feather2	by battery-life.md	1100	866	uA	good	https://learn.adafruit.com/adafruit-esp32-feather-v2/power-management	light sleep, its program runs, `ecad battery`
+asleep	feather2	by battery-life.md	70	75.5	uA	good	https://learn.adafruit.com/adafruit-esp32-feather-v2/power-management	deep sleep, its program runs, `ecad battery`
+asleep	qtpyc3	by battery-life.md	500	485	uA	good	https://learn.adafruit.com/adafruit-qt-py-esp32-c3-wifi-dev-board/low-power-usage	light sleep, its program runs, `ecad battery`
+asleep	qtpyc3	by battery-life.md	290	360	uA	good	https://learn.adafruit.com/adafruit-qt-py-esp32-c3-wifi-dev-board/low-power-usage	deep sleep, its program runs, `ecad battery`
+asleep	mega328	by battery-life.md	6.54	6.1	uA	good	https://www.gammon.com.au/power	deep sleep with watchdog
+awake	c3	net VBAT volts 3.8	75	-	mA	good	https://wiki.seeedstudio.com/XIAO_ESP32C3_Getting_Started/	Wi-Fi in use
+awake	s3	net VBAT volts 3.8	100	-	mA	good	https://wiki.seeedstudio.com/xiao_esp32s3_getting_started/	Wi-Fi in use
+awake	wroomc	net V_BATT volts 3.7	140	-	mA	good	https://docs.sparkfun.com/SparkFun_Thing_Plus_ESP32_WROOM_C/hardware_overview/	Wi-Fi in use, average
+awake	wroomc	net V_BATT volts 3.7 most	300	-	mA	good	https://docs.sparkfun.com/SparkFun_Thing_Plus_ESP32_WROOM_C/hardware_overview/	Wi-Fi in use, the highest
+awake	thing32	volts 5	150	-	mA	rough	https://learn.sparkfun.com/tutorials/esp32-thing-hookup-guide	Wi-Fi in use
+awake	thing32p	volts 5	150	-	mA	rough	https://learn.sparkfun.com/tutorials/esp32-thing-plus-hookup-guide	Wi-Fi in use
+awake	thing8266	volts 5	80	-	mA	rough	https://learn.sparkfun.com/tutorials/esp8266-thing-hookup-guide	Wi-Fi in use
+awake	rp2040p	volts 5	24	-	mA	rough	https://learn.sparkfun.com/tutorials/rp2040-thing-plus-hookup-guide	without a program
+awake	openscale	volts 5	18	-	mA	good	https://learn.sparkfun.com/tutorials/openscale-applications-and-hookup-guide	nothing on it, lamp off
+awake	openpir	volts 5	3	-	mA	rough	https://learn.sparkfun.com/tutorials/openpir-hookup-guide	something moves, lamp on
+awake	ledstick	volts 3.3 most	65	-	mA	rough	https://learn.sparkfun.com/tutorials/qwiic-led-stick---apa102c-hookup-guide	told as about 65 mA with all 10 lamps white at full brightness. The same page allows 40 mA for each
+awake	feather6	by battery-life.md	33.4	25	mA	good	https://learn.adafruit.com/adafruit-esp32-c6-feather/low-power-use	its program runs, `ecad battery`
+awake	feather2	by battery-life.md	40	34.7	mA	good	https://learn.adafruit.com/adafruit-esp32-feather-v2/power-management	its program runs, `ecad battery`
+awake	qtpyc3	by battery-life.md	20	20.9	mA	good	https://learn.adafruit.com/adafruit-qt-py-esp32-c3-wifi-dev-board/low-power-usage	its program runs, `ecad battery`
+coil	coils	by test coil of ecad-fields	6.174	6.134	uH	good	https://arxiv.org/abs/2507.16982	6 turns, 150 mm
+coil	coils	by test coil of ecad-fields	8.402	8.29	uH	good	https://arxiv.org/abs/2507.16982	8 turns, 163 mm
+coil	coils	by test coil of ecad-fields	13.478	13.393	uH	good	https://arxiv.org/abs/2507.16982	10 turns, 163 mm
+coil	coils	by test coil of ecad-fields	14.396	14.506	uH	good	https://arxiv.org/abs/2507.16982	6 turns, 266 mm
+coil	coils	by test coil of ecad-fields	32.015	32.232	uH	good	https://arxiv.org/abs/2507.16982	10 turns, 297 mm
+conducted	gan	by conducted/measured.rs	98.5	99.4	dBuV	rough	https://doi.org/10.3390/electronics11244217	at 10 V, 0.2 MHz
+conducted	gan	by conducted/measured.rs	86	86.7	dBuV	rough	https://doi.org/10.3390/electronics11244217	at 10 V, 0.4 MHz
+conducted	gan	by conducted/measured.rs	80	75.3	dBuV	rough	https://doi.org/10.3390/electronics11244217	at 10 V, 0.6 MHz
+conducted	gan	by conducted/measured.rs	74	68.1	dBuV	rough	https://doi.org/10.3390/electronics11244217	at 10 V, 1 MHz
+conducted	gan	by conducted/measured.rs	70.5	67.5	dBuV	rough	https://doi.org/10.3390/electronics11244217	at 10 V, 1.4 MHz
+conducted	gan	by conducted/measured.rs	63.5	65.1	dBuV	rough	https://doi.org/10.3390/electronics11244217	at 10 V, 3 MHz
+conducted	gan	by conducted/measured.rs	67	66.3	dBuV	rough	https://doi.org/10.3390/electronics11244217	at 10 V, 6 MHz
+conducted	gan	by conducted/measured.rs	68	66.7	dBuV	rough	https://doi.org/10.3390/electronics11244217	at 10 V, 12 MHz
+conducted	gan	by conducted/measured.rs	64	66.8	dBuV	rough	https://doi.org/10.3390/electronics11244217	at 10 V, 20 MHz
+conducted	gan	by conducted/measured.rs	60	66.5	dBuV	rough	https://doi.org/10.3390/electronics11244217	at 10 V, 30 MHz
+conducted	gan	by conducted/measured.rs	114.5	114.9	dBuV	rough	https://doi.org/10.3390/electronics11244217	at 60 V, 0.2 MHz
+conducted	gan	by conducted/measured.rs	102	102.2	dBuV	rough	https://doi.org/10.3390/electronics11244217	at 60 V, 0.4 MHz
+conducted	gan	by conducted/measured.rs	96	90.9	dBuV	rough	https://doi.org/10.3390/electronics11244217	at 60 V, 0.6 MHz
+conducted	gan	by conducted/measured.rs	88	83.6	dBuV	rough	https://doi.org/10.3390/electronics11244217	at 60 V, 1 MHz
+conducted	gan	by conducted/measured.rs	85	83.0	dBuV	rough	https://doi.org/10.3390/electronics11244217	at 60 V, 1.4 MHz
+conducted	gan	by conducted/measured.rs	82.5	80.6	dBuV	rough	https://doi.org/10.3390/electronics11244217	at 60 V, 3 MHz
+conducted	gan	by conducted/measured.rs	82.5	81.9	dBuV	rough	https://doi.org/10.3390/electronics11244217	at 60 V, 6 MHz
+conducted	gan	by conducted/measured.rs	82.5	82.3	dBuV	rough	https://doi.org/10.3390/electronics11244217	at 60 V, 12 MHz
+conducted	gan	by conducted/measured.rs	80	82.3	dBuV	rough	https://doi.org/10.3390/electronics11244217	at 60 V, 20 MHz
+conducted	gan	by conducted/measured.rs	73	82.0	dBuV	rough	https://doi.org/10.3390/electronics11244217	at 60 V, 30 MHz
+conducted	chalmers	by conducted/measured.rs	85.3	93.5	dBuV	rough		with a filter, 0.206 MHz
+conducted	chalmers	by conducted/measured.rs	78.5	90.4	dBuV	rough		with a filter, 0.412 MHz
+conducted	chalmers	by conducted/measured.rs	74.3	85.1	dBuV	rough		with a filter, 0.62 MHz
+conducted	chalmers	by conducted/measured.rs	71.7	78.4	dBuV	rough		with a filter, 0.825 MHz
+conducted	chalmers	by conducted/measured.rs	75.2	67.9	dBuV	rough		with a filter, 1.03 MHz
+conducted	chalmers	by conducted/measured.rs	75.2	65.8	dBuV	rough		with a filter, 1.235 MHz
+conducted	chalmers	by conducted/measured.rs	74.5	66.5	dBuV	rough		with a filter, 1.44 MHz
+conducted	chalmers	by conducted/measured.rs	72.1	66.5	dBuV	rough		with a filter, 1.65 MHz
+conducted	boost	by conducted/measured.rs	89	89.3	dBuV	rough		can, 0.2 MHz
+conducted	boost	by conducted/measured.rs	72	74.4	dBuV	rough		can, 0.4 MHz
+conducted	boost	by conducted/measured.rs	66	68.6	dBuV	rough		can, 0.6 MHz
+conducted	boost	by conducted/measured.rs	64	65.8	dBuV	rough		can, 0.8 MHz
+conducted	boost	by conducted/measured.rs	54	55.4	dBuV	rough		can, 1 MHz
+conducted	boost	by conducted/measured.rs	58	58.5	dBuV	rough		can, 1.2 MHz
+conducted	boost	by conducted/measured.rs	52.5	51.7	dBuV	rough		can, 2 MHz
+conducted	boost	by conducted/measured.rs	50	45.1	dBuV	rough		can, 3 MHz
+conducted	boost	by conducted/measured.rs	41	36.2	dBuV	rough		can, 5 MHz
+conducted	boost	by conducted/measured.rs	34	24.3	dBuV	rough		can, 10 MHz
+conducted	boost	by conducted/measured.rs	76	67.4	dBuV	rough		solid capacitor, 0.2 MHz
+conducted	boost	by conducted/measured.rs	51	51.8	dBuV	rough		solid capacitor, 0.4 MHz
+conducted	boost	by conducted/measured.rs	41	46.1	dBuV	rough		solid capacitor, 0.6 MHz
+conducted	boost	by conducted/measured.rs	36	30.5	dBuV	rough		solid capacitor, 2 MHz
+conducted	boost	by conducted/measured.rs	38	23.3	dBuV	rough		solid capacitor, 3.4 MHz
+conducted	boost	by conducted/measured.rs	35	19.0	dBuV	rough		solid capacitor, 5 MHz
+conducted	boost	by conducted/measured.rs	60	62.8	dBuV	rough		larger capacitor, 0.2 MHz
+conducted	boost	by conducted/measured.rs	45	47.6	dBuV	rough		larger capacitor, 0.4 MHz
+conducted	boost	by conducted/measured.rs	44	42.1	dBuV	rough		larger capacitor, 0.6 MHz
+conducted	boost	by conducted/measured.rs	36	29.6	dBuV	rough		larger capacitor, 1 MHz
+conducted	boost	by conducted/measured.rs	42	23.2	dBuV	rough		larger capacitor, 3 MHz
+conducted	boost	by conducted/measured.rs	38	17.8	dBuV	rough		larger capacitor, 5 MHz
+conducted	boost	by conducted/measured.rs	35	11.2	dBuV	rough		larger capacitor, 10 MHz
+conducted	down	by conducted/measured.rs	98	100.1	dBuV	rough		can, 0.184 MHz
+conducted	down	by conducted/measured.rs	93	93.9	dBuV	rough		can, 0.368 MHz
+conducted	down	by conducted/measured.rs	79	85.6	dBuV	rough		can, 0.552 MHz
+conducted	down	by conducted/measured.rs	84	88.6	dBuV	rough		can, 0.736 MHz
+conducted	down	by conducted/measured.rs	84.5	86.4	dBuV	rough		can, 0.92 MHz
+conducted	down	by conducted/measured.rs	76	84.0	dBuV	rough		can, 1.1 MHz
+conducted	down	by conducted/measured.rs	79	82.3	dBuV	rough		can, 1.5 MHz
+conducted	down	by conducted/measured.rs	73	80.1	dBuV	rough		can, 2 MHz
+conducted	down	by conducted/measured.rs	63	73.3	dBuV	rough		can, 3.5 MHz
+conducted	down	by conducted/measured.rs	85	78.4	dBuV	rough		solid capacitor, 0.184 MHz
+conducted	down	by conducted/measured.rs	74	71.4	dBuV	rough		solid capacitor, 0.368 MHz
+conducted	down	by conducted/measured.rs	51	63.0	dBuV	rough		solid capacitor, 0.552 MHz
+conducted	down	by conducted/measured.rs	58	66.1	dBuV	rough		solid capacitor, 0.736 MHz
+conducted	down	by conducted/measured.rs	58	64.0	dBuV	rough		solid capacitor, 0.92 MHz
+conducted	down	by conducted/measured.rs	59.5	60.6	dBuV	rough		solid capacitor, 1.5 MHz
+conducted	down	by conducted/measured.rs	60	57.7	dBuV	rough		solid capacitor, 2.4 MHz
+conducted	down	by conducted/measured.rs	58	54.3	dBuV	rough		solid capacitor, 4 MHz
+conducted	down	by conducted/measured.rs	69	73.7	dBuV	rough		larger capacitor, 0.184 MHz
+conducted	down	by conducted/measured.rs	63	67.1	dBuV	rough		larger capacitor, 0.368 MHz
+conducted	down	by conducted/measured.rs	51	59.0	dBuV	rough		larger capacitor, 0.552 MHz
+conducted	down	by conducted/measured.rs	63	62.2	dBuV	rough		larger capacitor, 0.736 MHz
+conducted	down	by conducted/measured.rs	67	60.4	dBuV	rough		larger capacitor, 0.92 MHz
+conducted	down	by conducted/measured.rs	67	57.6	dBuV	rough		larger capacitor, 1.5 MHz
+conducted	down	by conducted/measured.rs	65	56.3	dBuV	rough		larger capacitor, 2 MHz
+conducted	down	by conducted/measured.rs	64	54.0	dBuV	rough		larger capacitor, 3.2 MHz
+conducted	down	by conducted/measured.rs	63	51.2	dBuV	rough		larger capacitor, 5 MHz
+conducted	down	by conducted/measured.rs	61	46.2	dBuV	rough		larger capacitor, 7 MHz
+conducted	down	by conducted/measured.rs	58	40.9	dBuV	rough		larger capacitor, 15 MHz
+conducted	down	by conducted/measured.rs	44	32.0	dBuV	rough		larger capacitor, 30 MHz
+jump	an88	by test time of ecad-bench	40.8	40.2	V	fair	https://www.analog.com/media/en/technical-documentation/application-notes/an88f.pdf	22 uF ceramic
+jump	an88	by test time of ecad-bench	33	33.3	V	fair	https://www.analog.com/media/en/technical-documentation/application-notes/an88f.pdf	with 22 uF tantalum beside it
+jump	an88	by test time of ecad-bench	35	38	V	fair	https://www.analog.com/media/en/technical-documentation/application-notes/an88f.pdf	with a polymer capacitor beside it
+jump	an88	by test time of ecad-bench	25	31.4	V	fair	https://www.analog.com/media/en/technical-documentation/application-notes/an88f.pdf	with an aluminium can beside it
+loss	cmp28	by test published of ecad-wave	2.35	2.434	dB	rough		5 GHz
+loss	cmp28	by test published of ecad-wave	3.371	3.507	dB	rough		7.5 GHz
+loss	cmp28	by test published of ecad-wave	4.424	4.556	dB	rough		10 GHz
+loss	cmp28	by test published of ecad-wave	6.531	6.602	dB	rough		15 GHz
+loss	cmp28	by test published of ecad-wave	10.85	10.539	dB	rough		25 GHz
+loss	cmp28	by test published of ecad-wave	12.992	12.448	dB	rough		30 GHz
+loss	cmp28	by test published of ecad-wave	17.17	16.169	dB	rough		40 GHz
+radiated	shim	by test body of ecad-noise	43.2	41.9	dBuV/m	rough		two cables, 110 MHz
+radiated	shim	by test body of ecad-noise	26.8	32.1	dBuV/m	rough		one, 110 MHz
+radiated	shim	by test body of ecad-noise	42.4	51.3	dBuV/m	rough		two cables, 130 MHz
+radiated	shim	by test body of ecad-noise	36.2	35.2	dBuV/m	rough		one, 130 MHz
+radiated	shim	by test body of ecad-noise	39.0	45.9	dBuV/m	rough		two cables, 150 MHz
+radiated	shim	by test body of ecad-noise	41.8	39.4	dBuV/m	rough		one, 150 MHz
+radiated	shim	by test body of ecad-noise	43.0	41.3	dBuV/m	rough		two cables, 170 MHz
+radiated	shim	by test body of ecad-noise	37.2	46.5	dBuV/m	rough		one, 170 MHz
+radiated	shim	by test body of ecad-noise	40.0	39.6	dBuV/m	rough		two cables, 190 MHz
+radiated	shim	by test body of ecad-noise	33.0	40.6	dBuV/m	rough		one, 190 MHz
+radiated	shim	by test body of ecad-noise	39.5	41.1	dBuV/m	rough		two cables, 210 MHz
+radiated	shim	by test body of ecad-noise	33.0	35.3	dBuV/m	rough		one, 210 MHz
+radiated	shim	by test body of ecad-noise	37.5	34.3	dBuV/m	rough		two cables, 230 MHz
+radiated	shim	by test body of ecad-noise	35.3	31.7	dBuV/m	rough		one, 230 MHz
+radiated	shim	by test body of ecad-noise	29.5	28.7	dBuV/m	rough		one, 250 MHz
+radiated	shim	by test body of ecad-noise	27.8	25.6	dBuV/m	rough		one, 270 MHz
+ripple-in	tps54331	by test noise of ecad-bench	200	124	mV	fair	https://www.ti.com/lit/pdf/slvu247	rebuilt from its parts list, with a usual layout
+ripple-in	tps54334	by test noise of ecad-bench	400	210	mV	fair	https://www.ti.com/lit/pdf/slvuah4	rebuilt from its parts list, with a usual layout
+ripple-in	tps54332	by test noise of ecad-bench	110	112	mV	fair	https://www.ti.com/lit/pdf/slvu276	rebuilt from its parts list, with a usual layout
+ripple-in	tps5430	by test noise of ecad-bench	255	168	mV	fair	https://www.ti.com/lit/pdf/slvu157	rebuilt from its parts list, with a usual layout
+ripple-out	tps54331	by test noise of ecad-bench	10	2.4	mV	fair	https://www.ti.com/lit/pdf/slvu247	rebuilt from its parts list. The measured value has the spikes of switching in it
+ripple-out	tps54334	by test noise of ecad-bench	30	3.4	mV	fair	https://www.ti.com/lit/pdf/slvuah4	rebuilt from its parts list. The measured value has the spikes of switching in it
+ripple-out	tps54332	by test noise of ecad-bench	10	4.1	mV	fair	https://www.ti.com/lit/pdf/slvu276	rebuilt from its parts list. The measured value has the spikes of switching in it
+ripple-out	tps5430	by test noise of ecad-bench	20	7.5	mV	fair	https://www.ti.com/lit/pdf/slvu157	rebuilt from its parts list. The measured value has the spikes of switching in it
+spark	xc866	by shock/clamp.rs	5.5	5.7	kV	rough		
+spark	tja1041	by shock/clamp.rs	2.5	2.7	kV	rough		
+warmth	buck	in VIN=5 out 3.3V=0.5	7	-	K	rough	https://learn.sparkfun.com/tutorials/buck-regulator-hookup-guide	read off a diagram, air taken as 25 °C
+warmth	buck	in VIN=5 out 3.3V=1	20	-	K	rough	https://learn.sparkfun.com/tutorials/buck-regulator-hookup-guide	read off a diagram, air taken as 25 °C
+warmth	buck	in VIN=5 out 3.3V=1.5	43	-	K	rough	https://learn.sparkfun.com/tutorials/buck-regulator-hookup-guide	read off a diagram, air taken as 25 °C
+warmth	buck	in VIN=5 out 3.3V=2	75	-	K	rough	https://learn.sparkfun.com/tutorials/buck-regulator-hookup-guide	read off a diagram, air taken as 25 °C
+warmth	buck	in VIN=12 out 3.3V=0.5	12	-	K	rough	https://learn.sparkfun.com/tutorials/buck-regulator-hookup-guide	read off a diagram, air taken as 25 °C
+warmth	buck	in VIN=12 out 3.3V=1	27	-	K	rough	https://learn.sparkfun.com/tutorials/buck-regulator-hookup-guide	read off a diagram, air taken as 25 °C
+warmth	buck	in VIN=12 out 3.3V=1.5	53	-	K	rough	https://learn.sparkfun.com/tutorials/buck-regulator-hookup-guide	read off a diagram, air taken as 25 °C
+warmth	buck	in VIN=12 out 3.3V=1.9	79	-	K	rough	https://learn.sparkfun.com/tutorials/buck-regulator-hookup-guide	read off a diagram, air taken as 25 °C
+warmth	buck	in VIN=24 out 3.3V=0.5	29	-	K	rough	https://learn.sparkfun.com/tutorials/buck-regulator-hookup-guide	read off a diagram, air taken as 25 °C
+warmth	buck	in VIN=24 out 3.3V=1	62	-	K	rough	https://learn.sparkfun.com/tutorials/buck-regulator-hookup-guide	read off a diagram, air taken as 25 °C
+warmth	buck	in VIN=24 out 3.3V=1.2	82	-	K	rough	https://learn.sparkfun.com/tutorials/buck-regulator-hookup-guide	read off a diagram, air taken as 25 °C
+warmth	buck	in VIN=32 out 3.3V=0.5	41	-	K	rough	https://learn.sparkfun.com/tutorials/buck-regulator-hookup-guide	read off a diagram, air taken as 25 °C
+warmth	buck	in VIN=32 out 3.3V=0.9	77	-	K	rough	https://learn.sparkfun.com/tutorials/buck-regulator-hookup-guide	read off a diagram, air taken as 25 °C
+warmth	babybuck	in VIN=5 out 3.3V=0.5	10	-	K	rough	https://learn.sparkfun.com/tutorials/babybuck-regulator-hookup-guide	read off a diagram, air taken as 25 °C
+warmth	babybuck	in VIN=5 out 3.3V=1	27	-	K	rough	https://learn.sparkfun.com/tutorials/babybuck-regulator-hookup-guide	read off a diagram, air taken as 25 °C
+warmth	babybuck	in VIN=5 out 3.3V=1.5	61	-	K	rough	https://learn.sparkfun.com/tutorials/babybuck-regulator-hookup-guide	read off a diagram, air taken as 25 °C
+warmth	babybuck	in VIN=5 out 3.3V=1.7	80	-	K	rough	https://learn.sparkfun.com/tutorials/babybuck-regulator-hookup-guide	read off a diagram, air taken as 25 °C
+warmth	babybuck	in VIN=12 out 3.3V=0.5	17	-	K	rough	https://learn.sparkfun.com/tutorials/babybuck-regulator-hookup-guide	read off a diagram, air taken as 25 °C
+warmth	babybuck	in VIN=12 out 3.3V=1	40	-	K	rough	https://learn.sparkfun.com/tutorials/babybuck-regulator-hookup-guide	read off a diagram, air taken as 25 °C
+warmth	babybuck	in VIN=12 out 3.3V=1.5	79	-	K	rough	https://learn.sparkfun.com/tutorials/babybuck-regulator-hookup-guide	read off a diagram, air taken as 25 °C
+warmth	babybuck	in VIN=24 out 3.3V=0.5	31	-	K	rough	https://learn.sparkfun.com/tutorials/babybuck-regulator-hookup-guide	read off a diagram, air taken as 25 °C
+warmth	babybuck	in VIN=24 out 3.3V=1	71	-	K	rough	https://learn.sparkfun.com/tutorials/babybuck-regulator-hookup-guide	read off a diagram, air taken as 25 °C
+warmth	babybuck	in VIN=24 out 3.3V=1.1	80	-	K	rough	https://learn.sparkfun.com/tutorials/babybuck-regulator-hookup-guide	read off a diagram, air taken as 25 °C
+warmth	babybuck	in VIN=32 out 3.3V=0.5	46	-	K	rough	https://learn.sparkfun.com/tutorials/babybuck-regulator-hookup-guide	read off a diagram, air taken as 25 °C
+warmth	babybuck	in VIN=32 out 3.3V=0.8	84	-	K	rough	https://learn.sparkfun.com/tutorials/babybuck-regulator-hookup-guide	read off a diagram, air taken as 25 °C
+warmth	ap33	in VIN=5 out VOUT=1	12	-	K	rough	https://docs.sparkfun.com/SparkFun_Buck_Regulator_AP3429A/	read off a diagram, air taken as 23 °C
+warmth	ap33	in VIN=5 out VOUT=1.5	26	-	K	rough	https://docs.sparkfun.com/SparkFun_Buck_Regulator_AP3429A/	read off a diagram, air taken as 23 °C
+warmth	ap33	in VIN=5 out VOUT=2	49	-	K	rough	https://docs.sparkfun.com/SparkFun_Buck_Regulator_AP3429A/	read off a diagram, air taken as 23 °C
+warmth	ap18	in VIN=5 out VOUT=1	8	-	K	rough	https://docs.sparkfun.com/SparkFun_Buck_Regulator_AP3429A/	read off a diagram, air taken as 23 °C
+warmth	ap18	in VIN=5 out VOUT=1.5	17	-	K	rough	https://docs.sparkfun.com/SparkFun_Buck_Regulator_AP3429A/	read off a diagram, air taken as 23 °C
+warmth	ap18	in VIN=5 out VOUT=2	32	-	K	rough	https://docs.sparkfun.com/SparkFun_Buck_Regulator_AP3429A/	read off a diagram, air taken as 23 °C
+warmth	en140400	by test warmth of ecad-heat	157	175	K	good		1206 with 1 W, inside
+warmth	en140400	by test warmth of ecad-heat	250	215	K	good		0603 with 1 W, inside

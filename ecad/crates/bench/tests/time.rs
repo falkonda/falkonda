@@ -91,6 +91,7 @@ fn a_live_cable_makes_a_jump_as_measured() {
     assert!((polymer - 35.0).abs() < 3.0, "{polymer}");
     let (can, _) = peak(&[ceramic, ("47uF", "CP_Elec_6.3x5.8")]);
     assert!((25.0..32.0).contains(&can), "{can}");
+    println!("{alone:.1} V of 40.8, {tantalum:.1} of 33, {polymer:.1} of 35, {can:.1} of 25");
     // 32 to 35 V were measured with a diode that starts at 30 V. Data sheets tell the most that one
     // lets through, so this comes out higher.
     let clamped = with_guard("P6KE30A", ceramic);
