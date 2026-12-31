@@ -35,7 +35,7 @@ fn a_folder_comes_over_with_one_button() {
     fs::create_dir_all(old.join("Lamp")).unwrap();
     fs::write(old.join("Lamp/Lamp.PcbDoc"), altium(false)).unwrap();
     fs::write(old.join("Clock.PcbDoc"), altium(true)).unwrap();
-    fs::write(old.join("Radio.dip"), "something").unwrap();
+    fs::write(old.join("Radio.pdsprj"), "something").unwrap();
     p.does(Event::File(old.clone()));
     waits(&mut p);
     // Nothing happens before one says so.
@@ -47,7 +47,7 @@ fn a_folder_comes_over_with_one_button() {
     let new = dir.join("Old (imported)");
     assert_eq!(projects, [new.join("Clock/Clock.kicad_pro"), new.join("Lamp/Lamp.kicad_pro")]);
     let notes = fs::read_to_string(new.join("import-notes.txt")).unwrap();
-    assert!(notes.contains("Files of DipTrace, which cannot be brought over yet: Radio.dip"));
+    assert!(notes.contains("Files of Proteus, which cannot be brought over yet: Radio.pdsprj"));
     // The keys are for the page.
     p.presses(Key::Delete);
     assert!(p.app.brought().is_some());
@@ -123,7 +123,7 @@ fn a_folder_with_one_design_is_opened_at_once() {
 fn a_folder_with_a_design_and_more_is_shown_and_enter_goes_on() {
     let (mut p, dir) = start("more");
     fs::write(dir.join("Old/Lamp.PcbDoc"), altium(false)).unwrap();
-    fs::write(dir.join("Old/Radio.dip"), "something").unwrap();
+    fs::write(dir.join("Old/Radio.pdsprj"), "something").unwrap();
     p.does(Event::File(dir.join("Old")));
     waits(&mut p);
     assert!(!dir.join("Old (imported)").exists());

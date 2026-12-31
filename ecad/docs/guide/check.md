@@ -1,6 +1,6 @@
 # Check and repair
 
-**Look for mistakes** (`F7`) checks distances, holes, connections, and whether the board still fits its schematic.
+**Design rule check (DRC)** (`F7`) checks distances, holes, connections, and whether the board still fits its schematic.
 Each finding is shown on the board. Where Falkonda knows a repair, it draws it first; the board changes only when
 you press **Repair**. A repair is offered only after all checks ran again and nothing new was wrong.
 
@@ -26,7 +26,7 @@ ecad solder board.kicad_pcb --fix all  # change what can be changed
 Every signal needs a way back. Fast currents come back in the copper right below their track. A gap there sends
 them around it, and signal and way back become an antenna.
 
-1. Open *Check → Where the current flows* (`Shift F12`). The worst signal of the board is shown first.
+1. Open *Check → Return current path* (`Shift F12`). The worst signal of the board is shown first.
 2. The dots show the signal going out and its current coming back. The glow has the colour of the layer it flows in.
 3. An orange mark is a gap that does harm, a grey one is harmless. Click on its line in the panel to look there.
 4. The panel says what cuts the copper and what helps. If Falkonda can repair it, there is a button for that.
@@ -55,7 +55,7 @@ This comes with the next version. Behind each line stands where its limit comes 
 
 ## Does it fit its case, and how warm does it get inside?
 
-1. Open *Check → Check it in its case* (`Shift F5`) and choose the case as a STEP file. Every mechanical program can save one.
+1. Open *Check → Check in enclosure* (`Shift F5`) and choose the case as a STEP file. Every mechanical program can save one.
 2. The case stands around the board, and one sees through it. The place of the board is found by its screw holes. If it
    is wrong, turn the board, take the next place, or move it by hand.
 3. The list says what doesn’t fit: an opening that is off, with how far and which way, a button that doesn’t reach, a part
@@ -79,7 +79,7 @@ thermometer in the first real device, and it never says that a device is safe.
 Fast plugs such as USB 3, HDMI and PCI Express send each signal over two lines. Both have to arrive together, and run
 side by side all the way. In a bend the outer line falls behind.
 
-1. Open *Check → Pairs, side by side* (`Alt F7`). The worst pair is shown first. Click on any track to see its pair.
+1. Open *Check → Differential pair check* (`Alt F7`). The worst pair is shown first. Click on any track to see its pair.
 2. The curve shows how far one line is behind, from chip to chip. Point at it to see the place on the board.
 3. Click **Mend it where it happens**. Small teeth on the line that is ahead put both side by side again. If a rule of
    the board stops it, you can do it anyway.
@@ -102,7 +102,7 @@ What the glass does is an estimate: nobody knows where its threads will lie unde
 
 ## Fast signals and radio noise
 
-*Check → Signals and radio noise* (`Shift F7`) says whether clocks ring, whether fast data arrives, and how loud the
+*Check → Signal integrity and EMC* (`Shift F7`) says whether clocks ring, whether fast data arrives, and how loud the
 board is next to the limits of FCC and CE. **This is an estimate, never a pass.** Only a test house can say that.
 
 ```sh
@@ -115,7 +115,7 @@ ecad noise board.kicad_pcb    # what a test house would hear
 
 Say something about a place, for yourself or for others who work on the design.
 
-1. Click **Check** at the top, then **Remarks** (`Shift F9`), then **New remark**.
+1. Click **Check** at the top, then **Comments** (`Shift F9`), then **New remark**.
 2. Click the place, on the board or on a page of the schematic. On a part, the remark stays with the part when it moves.
 3. Write, and press `Enter`. The place gets a number. A click on the number opens the remark again.
 
@@ -124,7 +124,7 @@ are made, Falkonda says how many remarks are still open.
 
 ## Review
 
-The tab **Review** beside it is a list of what no program can see: does the plug fit the cable, is there a way to find
+The tab **Design review** beside it is a list of what no program can see: does the plug fit the cable, is there a way to find
 faults. Go through it before you order, best with somebody who did not draw the design. Click a point and say **Right**,
 **Wrong** or **Doesn't apply**. If the design changes afterwards, the points it matters for ask to be looked at again. You
 can add points of your own. **A finished list is no promise that the board works.**

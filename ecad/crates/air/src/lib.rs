@@ -2,16 +2,19 @@
 //! joins networks which boards open themselves.
 
 pub mod frames;
+pub mod handset;
 pub mod keys;
 pub mod net;
 pub mod phone;
 pub mod router;
+pub mod sensor;
 
 use ecad_mcu::Frame;
 use frames::Mac;
 use net::{Net, ROUTER_MAC};
 use phone::{PHONE, Phone};
 use router::Router;
+pub use ecad_mcu::Address;
 pub use router::Settings;
 
 /// Everything around a board that a Wi-Fi chip can reach.

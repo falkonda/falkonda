@@ -254,9 +254,10 @@ impl Parts {
             0x18 => self.set(BASES[u] + 0x0C, self.get(BASES[u] + 0x0C) & !value),
             0x0C | 0x10 => {}
             // The settings are taken over at once.
-            0x20 => self.set(at, value & !(1 << 8)),
+            // Its orders to begin anew go away by themselves.
+            0x20 => self.set(at, value & !(1 << 8 | 3)),
             0x24 => {
-                self.set(at, value & !(1 << 8));
+                self.set(at, value & !(1 << 8 | 3));
                 // It runs by its own clock, and with plain numbers.
                 let runs = value & 1 << 2 != 0 && value & (1 << 3 | 1 << 20 | 1) == 0;
                 if runs && !self.sounds[u].runs {
@@ -273,5 +274,24 @@ impl Parts {
     pub(super) fn stop_sound(&mut self, u: usize) {
         self.sounds[u] = Sound::default();
         self.set_due(DUES[u], u64::MAX);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::super::{memory::Memory, model};
+    use super::*;
+    use std::sync::Arc;
+
+    /// Libraries in Rust set the bit that begins anew and never take it away, as it goes away by itself.
+    #[test]
+    fn it_runs_after_an_order_to_begin_anew() {
+        let mut parts = Parts::new(Arc::new([]), None);
+        let mut space = Space::new(model::C6, Arc::new([]), Memory::new(0, 0));
+        parts.write_sound(0, 0x24, 1, 0, &mut space);
+        assert!(!parts.sounds[0].runs);
+        let kept = parts.read_sound(0, 0x24);
+        parts.write_sound(0, 0x24, kept | 1 << 2, 0, &mut space);
+        assert!(parts.sounds[0].runs);
     }
 }

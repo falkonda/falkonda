@@ -22,7 +22,7 @@ use std::sync::Arc;
 use std::sync::mpsc::{Receiver, RecvTimeoutError};
 use std::time::{Duration, Instant};
 
-const LABEL: &str = "Rows of vias";
+const LABEL: &str = "Via stitching";
 /// How long a frame waits, so that short rows are there at once.
 const WAIT: Duration = Duration::from_millis(8);
 const APART: [Nm; 10] = [

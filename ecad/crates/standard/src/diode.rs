@@ -90,26 +90,46 @@ const DIODES: [Diode; 6] = [
     },
 ];
 
+/// Those whose pads are as the maker wants them: long and wide as others see the body, then the room
+/// between the pads, how long and how wide they are.
+struct Given {
+    name: &'static str,
+    long: f64,
+    wide: f64,
+    pads: [f64; 3],
+}
+
+/// Diodes, sizes and pads. MCC has the same sizes of SOD-523 and SOD-923, and the same pads for the second.
+const GIVEN: [Given; 4] = [
+    Given { name: "SOD-523", long: 1.2, wide: 0.8, pads: [0.8, 0.6, 0.7] },
+    Given { name: "SOD-923", long: 0.8, wide: 0.6, pads: [0.6, 0.3, 0.4] },
+    Given { name: "MiniMELF", long: 3.5, wide: 1.45, pads: [2.1, 1.3, 1.7] },
+    Given { name: "MELF", long: 5.0, wide: 2.5, pads: [3.3, 1.5, 2.7] },
+];
+
 pub(crate) fn all() -> Vec<(String, String)> {
-    DIODES.iter().map(Diode::file).collect()
+    DIODES.iter().map(Diode::file).chain(GIVEN.iter().map(Given::file)).collect()
+}
+
+impl Given {
+    fn file(&self) -> (String, String) {
+        let name = format!("D_{}", self.name);
+        let about =
+            format!("Diode, {}, cathode is number 1, pads as the maker wants them", self.name);
+        let [between, long, wide] = self.pads;
+        let pad = [between / 2.0, between / 2.0 + long, wide];
+        let model = format!("Diode_SMD.3dshapes/{name}");
+        let half = [self.long / 2.0, self.wide / 2.0];
+        (name.clone(), two_leads([&name, &about, "diode"], half, pad, &model))
+    }
 }
 
 impl Diode {
     /// The pad at the right: its inner and outer end, and its width.
     fn pad(&self) -> [f64; 3] {
         let size = |[least, most]: [f64; 2]| Size::between(least, most);
-        let up = |v: f64| (v * 20.0 - 1e-6).ceil() / 20.0;
         let Lead::Out { is_flat } = self.lead else {
-            // IPC-7351B for leads that are bent inwards: 0.5 mm of solder at the outer side, 0.15 mm
-            // at the inner one. The makers want pads a little wider than the widest lead.
-            let spread = |varies: f64| (varies * varies + 0.1 * 0.1 + 0.05 * 0.05).sqrt();
-            let [least, most] = self.span;
-            let [short, long] = self.foot;
-            let outer = least / 2.0 + 0.5 + spread(most - least) / 2.0;
-            let varies = f64::hypot(most - least, std::f64::consts::SQRT_2 * (long - short));
-            let middle = (least + most) / 2.0 - short - long;
-            let inner = (middle + varies / 2.0) / 2.0 - 0.15 - spread(varies) / 2.0;
-            return [up(inner), up(outer), up(self.width[1] + 0.03)];
+            return under(self.span, self.foot, self.width[1], [0.5, 0.15]);
         };
         let package = Package::GullWing {
             name: "SOD".to_owned(),
@@ -133,46 +153,76 @@ impl Diode {
     }
 
     fn file(&self) -> (String, String) {
-        let [inner, outer, wide] = self.pad();
-        let long = outer - inner;
         let name = format!("D_{}", self.name);
         let also = if self.also.is_empty() { String::new() } else { format!(" ({})", self.also) };
         let about = format!("Diode, {}{also}, cathode is number 1, pads by IPC-7351B", self.name);
         let half = [self.long, self.wide].map(|[least, most]| (least + most) / 4.0);
-        let high = half[1].max(wide / 2.0);
-        // The bar at the cathode, 0.2 mm beside the pad, and lines from it along the body.
-        let bar = outer + 0.26;
-        let line = (half[1] + 0.11).max(wide / 2.0 + 0.26);
-        let left = bar + 0.06 + ROOM;
-        let (right, up) = (outer + ROOM, (high + ROOM).max(line + 0.06 + 0.1));
-        let text = (half[0] / 2.0).min(1.2 * half[1]).clamp(0.25, 1.0);
-        let mut page = Page::flat(&name, &about, "diode", text, [-up, up]);
-        page.shape(&[(-left, -up), (right, -up), (right, up), (-left, up)], 0.05, "F.CrtYd");
-        let [x, y] = half;
-        page.shape(&[(-x, -y), (x, -y), (x, y), (-x, y)], 0.1, "F.Fab");
-        page.line((-x * 0.6, -y), (-x * 0.6, y), 0.1, "F.Fab");
-        page.line((-bar, -line), (-bar, line), 0.12, "F.SilkS");
-        page.line((-bar, -line), (inner.max(x * 0.5), -line), 0.12, "F.SilkS");
-        page.line((-bar, line), (inner.max(x * 0.5), line), 0.12, "F.SilkS");
-        let mut out = String::new();
-        let round = f64::min(0.25 / long.min(wide), 0.25);
-        for (number, side) in [("1", -1.0), ("2", 1.0)] {
-            let _ = write!(
-                out,
-                "(pad \"{number}\" smd roundrect (at {} 0) (size {} {}) \
-                 (layers \"F.Cu\" \"F.Mask\" \"F.Paste\") (roundrect_rratio {}))",
-                mm(side * (outer - long / 2.0)),
-                mm(long),
-                mm(wide),
-                mm(round)
-            );
-        }
+        let model = format!("Diode_SMD.3dshapes/{name}");
+        let text = two_leads([&name, &about, "diode"], half, self.pad(), &model);
+        (name, text)
+    }
+}
+
+/// The pad at the right, by IPC-7351B for leads that are bent inwards: its inner and outer end, and its
+/// width. `solder` is how much of it the outer side of the lead gets, and the inner one. The makers want
+/// pads a little wider than the widest lead.
+pub(crate) fn under(
+    [least, most]: [f64; 2],
+    [short, long]: [f64; 2],
+    widest: f64,
+    solder: [f64; 2],
+) -> [f64; 3] {
+    let up = |v: f64| (v * 20.0 - 1e-6).ceil() / 20.0;
+    let spread = |varies: f64| (varies * varies + 0.1 * 0.1 + 0.05 * 0.05).sqrt();
+    let outer = least / 2.0 + solder[0] + spread(most - least) / 2.0;
+    let varies = f64::hypot(most - least, std::f64::consts::SQRT_2 * (long - short));
+    let middle = (least + most) / 2.0 - short - long;
+    let inner = (middle + varies / 2.0) / 2.0 - solder[1] - spread(varies) / 2.0;
+    [up(inner), up(outer), up(widest + 0.03)]
+}
+
+/// A part with a lead at each end and a bar at lead 1. `half` is half of its body, `pad` the one at the
+/// right as `under` gives it.
+pub(crate) fn two_leads(
+    [name, about, tags]: [&str; 3],
+    half: [f64; 2],
+    [inner, outer, wide]: [f64; 3],
+    model: &str,
+) -> String {
+    let long = outer - inner;
+    let high = half[1].max(wide / 2.0);
+    // The bar at lead 1, 0.2 mm beside the pad, and lines from it along the body.
+    let bar = outer + 0.26;
+    let line = (half[1] + 0.11).max(wide / 2.0 + 0.26);
+    let left = bar + 0.06 + ROOM;
+    let (right, up) = (outer + ROOM, (high + ROOM).max(line + 0.06 + 0.1));
+    let text = (half[0] / 2.0).min(1.2 * half[1]).clamp(0.25, 1.0);
+    let mut page = Page::flat(name, about, tags, text, [-up, up]);
+    page.shape(&[(-left, -up), (right, -up), (right, up), (-left, up)], 0.05, "F.CrtYd");
+    let [x, y] = half;
+    page.shape(&[(-x, -y), (x, -y), (x, y), (-x, y)], 0.1, "F.Fab");
+    page.line((-x * 0.6, -y), (-x * 0.6, y), 0.1, "F.Fab");
+    page.line((-bar, -line), (-bar, line), 0.12, "F.SilkS");
+    page.line((-bar, -line), (inner.max(x * 0.5), -line), 0.12, "F.SilkS");
+    page.line((-bar, line), (inner.max(x * 0.5), line), 0.12, "F.SilkS");
+    let mut out = String::new();
+    let round = f64::min(0.25 / long.min(wide), 0.25);
+    for (number, side) in [("1", -1.0), ("2", 1.0)] {
         let _ = write!(
             out,
-            "(model \"${{KICAD10_3DMODEL_DIR}}/Diode_SMD.3dshapes/{name}.step\" \
-             (offset (xyz 0 0 0)) (scale (xyz 1 1 1)) (rotate (xyz 0 0 0)))"
+            "(pad \"{number}\" smd roundrect (at {} 0) (size {} {}) \
+                 (layers \"F.Cu\" \"F.Mask\" \"F.Paste\") (roundrect_rratio {}))",
+            mm(side * (outer - long / 2.0)),
+            mm(long),
+            mm(wide),
+            mm(round)
         );
-        page.add(&out);
-        (name, page.write())
     }
+    let _ = write!(
+        out,
+        "(model \"${{KICAD10_3DMODEL_DIR}}/{model}.step\" \
+             (offset (xyz 0 0 0)) (scale (xyz 1 1 1)) (rotate (xyz 0 0 0)))"
+    );
+    page.add(&out);
+    page.write()
 }

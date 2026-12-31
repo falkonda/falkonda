@@ -107,3 +107,41 @@ fn closed_cases_as_their_maker_says() {
     }
     assert!(worst < 0.45, "{worst}");
 }
+
+/// A part that breaks warms the others, and in a case more than in the open. Also where nothing gets really hot, which is
+/// worked out with few cells only.
+#[test]
+fn a_broken_part_warms_the_others_in_the_case() {
+    use ecad_bench::{Ask, How, Settings, Trials};
+    let two = |name: &str, value: &str, x: f64, nets: [&str; 2]| {
+        let pad = |n: usize, x: f64| format!("(pad \"{n}\" smd rect (at {x} 0) (size 1.2 2.5) (layers \"F.Cu\") (net \"{}\") (pintype \"passive\"))", nets[n - 1]);
+        let lib = if name == "J1" { "Connector_BarrelJack:BarrelJack" } else { "Resistor_SMD:R_2512_6332Metric" };
+        format!(
+            "(footprint \"{lib}\" (layer \"F.Cu\") (at {x} 15) (property \"Reference\" \"{name}\" (at 0 0) (layer \"F.SilkS\")) \
+             (property \"Value\" \"{value}\" (at 0 0) (layer \"F.Fab\")) {}{})",
+            pad(1, -3.0),
+            pad(2, 3.0)
+        )
+    };
+    // 13 mW in R2 turn into 53 mW when R1 is shorted.
+    let parts = [two("J1", "5V", 6.0, ["+5V", "GND"]), two("R1", "470", 20.0, ["+5V", "/A"]), two("R2", "470", 34.0, ["/A", "GND"])].concat();
+    let board = Board::parse(format!(
+        "(kicad_pcb (version 20260206) (generator \"test\") (general (thickness 1.6)) (layers (0 \"F.Cu\" signal) (2 \"B.Cu\" signal) (25 \"Edge.Cuts\" user)) {parts} \
+         (gr_rect (start 0 0) (end 40 30) (stroke (width 0.1) (type solid)) (fill no) (layer \"Edge.Cuts\")))"
+    ))
+    .unwrap();
+    let device = Device::new(board);
+    let mut case = case_of(&shut([46.0, 36.0, 20.0], 2.0, &[]));
+    assert!(case.made_of(None, Matter::named("plastic").unwrap()));
+    let seat = Seat { axes: [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]], origin: [0.0, 0.0, 0.0] };
+    let inside = std::sync::Arc::new(Inside::new(case, &device.fitted(), seat, Use::default()));
+    let hottest = |settings: &Settings| {
+        let trials = Trials::of(device.board.clone(), None, settings, &Ask::default(), &|_, _| true).unwrap();
+        let of = |t: &&ecad_bench::Trial| device.board.footprints[t.part as usize].reference() == "R1" && t.how == How::Shorted;
+        trials.all.iter().find(of).unwrap().hottest.unwrap()
+    };
+    let (open, shut) = (hottest(&Settings::default()), hottest(&Settings { case: Some(inside), ..Settings::default() }));
+    println!("{open:?} in the open, {shut:?} in the case");
+    assert!((shut.2 - 0.053).abs() < 0.002 && shut.1 < 70.0, "{shut:?}");
+    assert!(shut.1 > open.1 + 1.0, "{} °C in the case, {} °C in the open", shut.1, open.1);
+}

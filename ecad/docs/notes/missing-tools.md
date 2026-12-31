@@ -19,7 +19,8 @@ Being built elsewhere: a page for the rules and net classes.
 
 ## Areas with work of their own
 Each is worked on by itself; take away here what is done.
-- **Part library:** one library for a team.
+
+Nothing just now.
 
 ## What no other program has
 Not proven: none of the four mentions them where we looked.

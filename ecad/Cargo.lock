@@ -1051,6 +1051,7 @@ dependencies = [
  "ecad-step",
  "ecad-swap",
  "ecad-table",
+ "ecad-team",
  "ecad-teardrop",
  "ecad-together",
  "ecad-trace",
@@ -1392,6 +1393,7 @@ dependencies = [
  "ecad-step",
  "ecad-swap",
  "ecad-table",
+ "ecad-team",
  "ecad-teardrop",
  "ecad-together",
  "ecad-trace",
@@ -1509,6 +1511,17 @@ dependencies = [
  "ecad-shape",
  "ecad-table",
  "serde_json",
+]
+
+[[package]]
+name = "ecad-diptrace"
+version = "0.2.0"
+dependencies = [
+ "ecad-geom",
+ "ecad-import",
+ "ecad-poly",
+ "ecad-text",
+ "encoding_rs",
 ]
 
 [[package]]
@@ -1798,6 +1811,7 @@ dependencies = [
  "ecad-altium",
  "ecad-board",
  "ecad-cadence",
+ "ecad-diptrace",
  "ecad-eagle",
  "ecad-easyeda",
  "ecad-erc",
@@ -2655,6 +2669,26 @@ dependencies = [
  "ecad-edit",
  "ecad-schematic",
  "ecad-sexpr",
+]
+
+[[package]]
+name = "ecad-team"
+version = "0.2.0"
+dependencies = [
+ "ecad-board",
+ "ecad-drc",
+ "ecad-edit",
+ "ecad-erc",
+ "ecad-geom",
+ "ecad-library",
+ "ecad-merge",
+ "ecad-parts",
+ "ecad-schematic",
+ "ecad-sexpr",
+ "rayon",
+ "ruzstd",
+ "serde_json",
+ "sha2 0.10.9",
 ]
 
 [[package]]
