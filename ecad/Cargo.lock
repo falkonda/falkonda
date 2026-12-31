@@ -1016,6 +1016,7 @@ dependencies = [
  "ecad-poly",
  "ecad-product",
  "ecad-project",
+ "ecad-remarks",
  "ecad-render",
  "ecad-render3d",
  "ecad-renew",
@@ -1290,6 +1291,7 @@ dependencies = [
  "ecad-pins",
  "ecad-product",
  "ecad-project",
+ "ecad-remarks",
  "ecad-render",
  "ecad-renew",
  "ecad-repeat",
@@ -2093,6 +2095,19 @@ dependencies = [
  "ruzstd",
  "serde_json",
  "sha2 0.10.9",
+]
+
+[[package]]
+name = "ecad-remarks"
+version = "0.2.0"
+dependencies = [
+ "ecad-board",
+ "ecad-edit",
+ "ecad-fab",
+ "ecad-geom",
+ "ecad-schematic",
+ "ecad-sexpr",
+ "rayon",
 ]
 
 [[package]]

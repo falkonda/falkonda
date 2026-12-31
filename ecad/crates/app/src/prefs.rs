@@ -44,6 +44,8 @@ pub struct Prefs {
     pub renew: bool,
     /// AI programs on this computer may ask to work on a design that is open.
     pub lets_ai_in: bool,
+    /// Under which name one writes remarks. That of git if there is none.
+    pub name: Option<String>,
 }
 
 impl Default for Prefs {
@@ -62,6 +64,7 @@ impl Default for Prefs {
             route_minutes: None,
             renew: true,
             lets_ai_in: false,
+            name: None,
         }
     }
 }
@@ -99,6 +102,7 @@ impl Prefs {
                 "volume" => p.volume = value.parse().ok().filter(|v| *v <= 100).unwrap_or(p.volume),
                 "parts" => p.keep_parts = value != "elsewhere",
                 "ai" => p.lets_ai_in = value == "may ask",
+                "name" => p.name = Some(value.trim().to_owned()).filter(|n| !n.is_empty()),
                 "collection" => p.new_parts = value != "off",
                 "versions" => p.renew = value != "by hand",
                 _ => {}
@@ -118,8 +122,9 @@ impl Prefs {
         let volume = self.volume;
         let renew = if self.renew { "" } else { "versions by hand\n" };
         let ai = if self.lets_ai_in { "ai may ask\n" } else { "" };
+        let name = self.name.as_ref().map_or(String::new(), |n| format!("name {n}\n"));
         let minutes = self.route_minutes.map_or(String::new(), |m| format!("route_minutes {m}\n"));
-        format!("{keys}unit {unit}\nsize {size}\ncores {cores}\nvolume {volume}\n{minutes}{films}{parts}{collection}{renew}{ai}{colors}")
+        format!("{keys}unit {unit}\nsize {size}\ncores {cores}\nvolume {volume}\n{minutes}{films}{parts}{collection}{renew}{ai}{name}{colors}")
     }
 }
 

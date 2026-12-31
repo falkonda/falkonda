@@ -95,6 +95,7 @@ fn teach_git() -> crate::Outcome {
         std::fs::write(&file, text)?;
         println!("wrote {}. Commit it, so that it is there for everybody", file.display());
     }
+    ecad_remarks::teach_git(&file)?;
     println!("git merges designs with Falkonda here now. Each person runs this once in their own copy");
     Ok(ExitCode::SUCCESS)
 }

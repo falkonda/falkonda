@@ -137,6 +137,7 @@ impl App {
             self.show_power(rooms.checks);
             self.show_plots(rooms.plots);
             self.show_switch_on(rooms.checks);
+            self.show_remarks(rooms.checks);
             self.show_live(rooms.checks);
             self.show_analyzer(rooms.checks);
             self.show_signals(rooms.checks);

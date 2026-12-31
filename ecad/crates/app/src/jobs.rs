@@ -188,6 +188,8 @@ const CHECK: &[Entry] = &[
         "Signals and radio noise",
         "Do clocks ring, does fast data arrive, and how loud is it for FCC and CE",
     ),
+    run(Command::Remarks, "Remarks", "Say something about a place. Others answer there, and tick it off"),
+    run(Command::Review, "Review", "The list to go through before the board is made: what no program can see"),
     run(Command::What, "What is this, and why?", "For the part, track or place under the pointer"),
     run(
         Command::Many,
