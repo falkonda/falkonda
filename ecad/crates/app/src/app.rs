@@ -553,6 +553,8 @@ pub struct App {
     pub(crate) dressed: Option<theme::Shade>,
     /// The page with what the pointer catches is open.
     pub(crate) catching: bool,
+    /// What is joined by name alone on the page that is shown.
+    pub(crate) page_links: crate::links::Links,
     /// Those of nets whose class has one, for this board.
     pub(crate) net_colors: (std::sync::Weak<ecad_board::Board>, HashMap<NetId, theme::Color>),
     pub(crate) asked: Option<Asked>,
@@ -744,6 +746,7 @@ impl App {
             dressed: None,
             catching: false,
             net_colors: Default::default(),
+            page_links: Default::default(),
             asked: None,
             explained: Default::default(),
             space: false,
@@ -1368,6 +1371,7 @@ impl App {
             Command::Arrange => self.place_from_anywhere(),
             Command::Panels => self.panels = !self.panels,
             Command::NextLoose => self.next_loose(),
+            Command::Loose if self.on_schematic() => self.links_or_not(),
             Command::Loose => self.loose_or_not(),
             Command::What => self.ask_what(),
             Command::Guide => self.guide_or_not(),
@@ -2348,6 +2352,7 @@ impl App {
         theme::over(Some(self.over()));
         self.labels();
         self.loose_lines();
+        self.draw_links();
         self.measured_way();
         self.old_ways();
         self.bend_marks();

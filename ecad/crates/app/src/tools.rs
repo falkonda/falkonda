@@ -280,7 +280,7 @@ commands! {
     Switch "Switch to schematic" "Tab" Look Switch Any Design "The other half of the project",
     Signal "Trace signal" "S" Look Signal Page Symbols "Follow it through all sheets, from its source to its end",
     NextLoose "Next unrouted connection" "J" Look NextLoose Board Parts "What is not joined yet",
-    Loose "Ratsnest" "K" Look Loose Board Parts "Hides or shows the thin lines from pad to pad that are not joined yet",
+    Loose "Ratsnest" "K" Look Loose Any SomeParts "Thin lines between pads without a track, and between equal names on a sheet",
     Front "Show front layers" "1" Look Front Board Board "Without the back",
     Back "Show back layers" "2" Look Back Board Board "Without the front",
     Copper "Show all copper layers" "3" Look AllCopper Board Board "Every copper layer and nothing else",

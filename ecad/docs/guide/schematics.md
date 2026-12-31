@@ -81,6 +81,13 @@ Drag a sheet up or down in the list on the left to change the order of pages. Cl
 give one page any name. **Renumber sheets** makes them 1, 2, 3 again. As a
 command: `ecad sheets FILE`, `ecad sheets FILE in-order`, `ecad sheets FILE Power 2`.
 
+## Where else is this net?
+
+*Comes with the version after 0.8.0.*
+
+Click a wire or a label. Thin lines lead to all other places on the sheet that belong to it by name alone. **Ratsnest** (`K`)
+shows these lines for every signal, and hides them again. Supplies such as ground show theirs only while they are selected.
+
 ## Two nets as a pair
 
 *Comes with the version after 0.7.0.*

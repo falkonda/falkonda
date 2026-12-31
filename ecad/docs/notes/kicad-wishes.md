@@ -4,7 +4,7 @@ The 80 open wishes with the most votes in KiCad's list on GitLab, looked up on 3
 them. **Have**: it was there. **New**: built for this list, comes with the version after 0.7.0. **Half**: a part of it, the
 rest is said. **No**: missing. Issue N is at `https://gitlab.com/kicad/code/kicad/-/issues/N`.
 
-**30 were there, 23 are new, 10 are half there, 17 are missing.** One of the missing belongs to the reader of Gerber files (10599).
+**30 were there, 24 are new, 10 are half there, 16 are missing.** One of the missing belongs to the reader of Gerber files (10599).
 
 | Votes | Issue | Wish | State | Where, or what is missing |
 | ---: | ---: | --- | --- | --- |
@@ -49,7 +49,7 @@ rest is said. **No**: missing. Issue N is at `https://gitlab.com/kicad/code/kica
 | 15 | 19115 | Choose the usual via | Have | Design rules (Shift I), also for each net class, `ecad rules` |
 | 15 | 3850 | Easier names of bus labels | New | As 15836 |
 | 14 | 23040 | Variants when files are made | Have | Each variant gets its own lists by itself; `--variant NAME` for one |
-| 14 | 15464 | Thin lines of missing wires in the schematic | No | |
+| 14 | 15464 | Thin lines of missing wires in the schematic | New | Shown for what is selected; Ratsnest (`K`) shows those of all signals. Not across sheets |
 | 14 | 13013 | A tool for slots | New | Slot, `ecad slot` |
 | 14 | 2425 | An uneven number of copper layers | No | KiCad's file knows only even numbers |
 | 13 | 21067 | A table of derived symbols | No | |
