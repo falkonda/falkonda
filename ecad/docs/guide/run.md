@@ -128,7 +128,7 @@ You walk over a carpet and touch a plug: several thousand volts jump into your b
 pushes back with hundreds of volts. **Sparks and kicks** (`Shift F12`, or in the list of *Simulate*) tries both.
 
 - It sends a spark into every pin that a hand or a cable reaches, as the usual test does (IEC 61000-4-2, 4 kV at metal, or choose 2 to 8).
-- It says which chip breaks, whether a protection is missing, too weak or **too far away**, and the smallest thing that helps.
+- It says which chip breaks, whether a protection is missing, too weak or too far away, and the smallest thing that helps.
 - It switches every relay, motor and coil off, and says if the diode for it is missing or the wrong way round.
 - A click on a line shows both places on the board, and the spark over time.
 
