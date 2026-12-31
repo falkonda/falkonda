@@ -28,7 +28,33 @@ CLIMB
 ## The placement
 - `layouts run LIST EFFORTS SEEDS BOARDS` (example of `ecad-arrange`) places a board many times within its edge and routes each layout. `table` and `judge` say what came out,
   `whole` makes boards as the program does it, for KiCad's check.
-PLACEMENT
+- **What the best of many layouts would bring.** 27 middle boards, 24 layouts each, all routed, cost as the program compares layouts (`Trial::worth`: track, 3 mm for a via, what fast signals and helpers
+  at their pins count more, points), against the mean layout. The program took the best of three, 0.954.
+
+  | Layouts searched | 3 of them routed: chosen by the estimate / by a judge | 6 routed | 12 routed | 24 routed |
+  | --- | --- | --- | --- | --- |
+  | 3 | 0.954 | | | |
+  | 6 | 0.946 / 0.944 | 0.938 | | |
+  | 12 | 0.937 / 0.934 | 0.928 / 0.926 | 0.924 | |
+  | 24 | 0.928 / 0.922 | 0.916 / 0.915 | 0.911 / 0.910 | 0.908 |
+
+  The judge is a sum of the six numbers of the estimate, learned by least squares from all other boards. It tells the order of layouts better (0.62 instead of 0.49, Spearman), but that is worth 0.6 % at most.
+  Searching and routing more is worth 3 to 5 %. Hence `MORE_ROUNDS`.
+- **What the search goes by.** The judge gave missing room a weight below nothing, so the weights themselves were tried: 21 middle and 12 large boards, 4 and 3 seeds, everything placed and routed again each time.
+
+  | A millimetre without room / vias for a crossing | Middle boards: cost | vias | track | Large boards: cost | vias | track |
+  | --- | --- | --- | --- | --- | --- | --- |
+  | 10 / 0.35 (before) | 1.000 | 306 | 31.3 m | 1.000 | 482 | 31.5 m |
+  | 0 / 0 | 0.960 | 388 | 29.6 m | | | |
+  | 1.5 / 0.6 | 0.949 | 318 | 29.6 m | | | |
+  | 3 / 0.35 | 0.957 | 287 | 30.4 m | 0.966 | 497 | 30.3 m |
+  | **3 / 0.8 (now)** | 0.948 | 260 | 29.6 m | 0.974 | 445 | 30.4 m |
+  | 5 / 0.8 | 0.965 | 275 | 30.2 m | | | |
+
+  3 / 0.8 is taken for its vias. Weights of its own for each board, chosen by half of the runs and judged by the other half, are no better than one set for all (0.980 and 0.981 against the
+  mean of all sets; large boards 0.988 and 0.985). So there is nothing for a network to say here.
+- **On boards that nothing was learned from**, the same seeds with and without:
+TESTS
 
 ## Boards
 - Public boards with a free licence, the list is in [autorouter-contest](autorouter-contest.md). They are not in this repository. Learned from every fourth of the 112 middle ones
