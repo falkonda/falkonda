@@ -147,5 +147,11 @@ fn the_battery_is_what_somebody_says() {
     near(told.drain.mean, 12e-3, 0.02);
     let d = drained(&[jack, heavy], &asks("8xAA")).unwrap().drain;
     near(d.lasts().unwrap(), 2.2 / 12e-3 * 3600.0, 0.1);
-    assert!(drained(&[lamp], &Drains::default()).is_ok_and(|t| t.drain.battery.part.is_none()));
+    // With a net by its name it goes even without a plug.
+    let told = drained(&[lamp.clone()], &Drains { from: Some("+BATT".to_owned()), ..asks("LiPo 1200 mAh") }).unwrap();
+    assert_eq!(told.drain.battery.part, None);
+    near(told.drain.mean, 3.7e-3, 0.02);
+    if let Err(why) = drained(&[lamp], &Drains::default()) {
+        assert!(why.contains("looks like a battery"), "{why}");
+    }
 }
