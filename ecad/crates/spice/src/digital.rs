@@ -272,9 +272,12 @@ impl<'a> Flattener<'a> {
         nodes.extend([names[from - 2], names[from - 1]]);
         part.has_supply = true;
         let last = from + count;
+        // `starts` is ours: the usual counters begin at zero.
+        let mut begins = None;
         if timings == 1 {
             let model = self.digital_model(frame, words.text(last), "d0_gate")?;
             self.timing(&mut part, model, pick);
+            begins = self.models[model].settings.get("starts");
         }
         let model = self.digital_model(frame, words.text(last + timings), "")?;
         if self.models[model].kind != "uio" {
@@ -289,7 +292,7 @@ impl<'a> Flattener<'a> {
         }
         part.interface = interface.clamp(1.0, 4.0) as usize;
         if let Does::Flop { starts, .. } = &mut part.does {
-            *starts = match self.option("diginitstate", 2.0) as i64 {
+            *starts = match begins.unwrap_or_else(|| self.option("diginitstate", 2.0)) as i64 {
                 0 => Level::Low,
                 1 => Level::High,
                 _ => Level::Unknown,

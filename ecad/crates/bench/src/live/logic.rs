@@ -1,11 +1,11 @@
 //! What logic chips do with their inputs. The pins of each are in `logic.txt`.
 
-use super::ports::Drive;
+pub use super::ports::Drive;
 use std::collections::HashMap;
 use std::sync::LazyLock;
 
 /// Where an input or output of a unit is.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
 pub enum Pin {
     Number(u32),
     /// Nothing there: an input that is always high or low, or an output that isn't led out.
@@ -51,14 +51,25 @@ pub enum Does {
     Flip {
         when: bool,
     },
+    /// J, K, clock, set, reset. Gives Q and its opposite. Set and reset work while they are `when`, and so
+    /// does the edge of the clock: rising if they are high, else falling.
+    Turn {
+        when: bool,
+    },
     /// Output enable, clock, D. Follows D while its clock is high, or takes it as it rises.
     Keep {
         follows: bool,
     },
-    /// One input that has to be high, two that have to be low, and the number of an output.
-    Decode,
-    /// One that has to be low, the number of an input, and the inputs. Gives it and its opposite.
-    Choose,
+    /// One input that has to be high, two that have to be low, and the number of an output, which is then
+    /// low, or high if `is_turned`.
+    Decode {
+        is_turned: bool,
+    },
+    /// One that has to be low, the number of an input, and the inputs. Gives it and its opposite. If the
+    /// first is high, the outputs say zero, or nothing if it `lets_go`.
+    Choose {
+        lets_go: bool,
+    },
     /// Clear, clock, load, two enables, four bits. Gives four bits and the carry.
     Count {
         to: u8,
@@ -122,10 +133,14 @@ impl Does {
                 "both" => Does::Both,
                 "flip" => Does::Flip { when: false },
                 "fliphigh" => Does::Flip { when: true },
+                "jk" => Does::Turn { when: false },
+                "jkhigh" => Does::Turn { when: true },
                 "latch" => Does::Keep { follows: true },
                 "keep" => Does::Keep { follows: false },
-                "decode" => Does::Decode,
-                "choose" => Does::Choose,
+                "decode" => Does::Decode { is_turned: false },
+                "decodehigh" => Does::Decode { is_turned: true },
+                "choose" => Does::Choose { lets_go: false },
+                "choose3" => Does::Choose { lets_go: true },
                 "count10" => Does::Count { to: 10, clears_at_once: true },
                 "count16" => Does::Count { to: 16, clears_at_once: true },
                 "count10s" => Does::Count { to: 10, clears_at_once: false },
@@ -161,7 +176,7 @@ impl Does {
 }
 
 /// The segments of a digit, from a to g, the first in the lowest bit.
-const DIGITS: [u8; 10] = [0x3f, 0x06, 0x5b, 0x4f, 0x66, 0x6d, 0x7d, 0x07, 0x7f, 0x6f];
+pub const DIGITS: [u8; 10] = [0x3f, 0x06, 0x5b, 0x4f, 0x66, 0x6d, 0x7d, 0x07, 0x7f, 0x6f];
 
 /// What a unit remembers.
 #[derive(Clone, Default, Debug)]
@@ -217,6 +232,19 @@ impl Unit {
                     false => two(m.inner == 1),
                 }
             }
+            Does::Turn { when } => {
+                let (is_set, is_reset) = (now[3] == when, now[4] == when);
+                let is_clocked = if when { rises(2) } else { falls(2) };
+                if is_set || is_reset {
+                    m.inner = u32::from(is_set);
+                } else if is_clocked {
+                    m.inner = u32::from(if m.inner == 1 { !last[1] } else { last[0] });
+                }
+                match is_set && is_reset {
+                    true => vec![Drive::High; 2],
+                    false => two(m.inner == 1),
+                }
+            }
             Does::Keep { follows } => {
                 if follows && now[1] {
                     m.inner = u32::from(now[2]);
@@ -225,12 +253,15 @@ impl Unit {
                 }
                 if now[0] { vec![Drive::Off] } else { one(m.inner == 1) }
             }
-            Does::Decode => {
+            Does::Decode { is_turned } => {
                 let is_on = now[0] && !now[1] && !now[2];
                 let at = number(&now[3..]);
-                (0..self.outputs.len()).map(|i| Drive::of(!is_on || i != at)).collect()
+                (0..self.outputs.len()).map(|i| Drive::of((is_on && i == at) == is_turned)).collect()
             }
-            Does::Choose => {
+            Does::Choose { lets_go } => {
+                if lets_go && now[0] {
+                    return vec![Drive::Off; 2];
+                }
                 // As many bits as it takes for the number of inputs.
                 let choice = (1..now.len()).find(|n| now.len() == 1 + n + (1 << n)).unwrap_or(1);
                 let value = !now[0] && now[1 + choice + number(&now[1..=choice])];
@@ -377,6 +408,11 @@ static CHIPS: LazyLock<HashMap<&'static str, Vec<Unit>>> = LazyLock::new(|| {
     lines.filter_map(read).collect()
 });
 
+/// The names that are known, without their families.
+pub fn names() -> impl Iterator<Item = &'static str> {
+    CHIPS.keys().copied()
+}
+
 fn read(line: &'static str) -> Option<(&'static str, Vec<Unit>)> {
     let mut words = line.split(' ');
     let (name, does) = (words.next()?, words.next()?);
@@ -494,7 +530,10 @@ pub fn chip(names: &str) -> Option<(&'static [Unit], Family)> {
         let number = &bare[..digits(bare)];
         if number.len() >= 4
             && number.starts_with('4')
-            && let Some(units) = known(number)
+            // `40161` and `4161` are the 161 of the other row.
+            && let Some(units) = known(number).or_else(|| {
+                known(number.strip_prefix("40").filter(|_| number.len() == 5).or(number.strip_prefix('4'))?)
+            })
         {
             let old = Family { ohms: (450.0, 450.0), way: 250.0, delay: 6e-8, least: 2.5, ..CMOS };
             // CD40106 at 5 V: 2.9 and 1.9 V.

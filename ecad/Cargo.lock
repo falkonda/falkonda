@@ -2450,6 +2450,7 @@ name = "ecad-simulate"
 version = "0.2.0"
 dependencies = [
  "dunce",
+ "ecad-bench",
  "ecad-library",
  "ecad-project",
  "ecad-roles",

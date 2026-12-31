@@ -224,6 +224,14 @@ impl World {
                 self.circles = Some(0.0);
                 break;
             }
+            // At rest no clock has an edge yet, whatever the search tried on the way.
+            let state = &mut self.gates[at];
+            if let Does::Flop { starts, .. } = state.gate.does {
+                state.holds.fill(starts);
+                let (net, is_turned) = (state.inputs[2], state.gate.inverted[2]);
+                let level = self.nets[net].level;
+                state.before[2] = if is_turned { level.inverted() } else { level };
+            }
             let values = self.calculate(at, 0.0);
             for (output, (level, _)) in values.into_iter().enumerate() {
                 let state = &mut self.gates[at];

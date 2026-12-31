@@ -1,6 +1,7 @@
 //! Usual models for parts that nobody gave one, so that a circuit can be tried out without any setup. KiCad
 //! leaves such parts out. Who asks for these is told which parts got one.
 
+mod logic;
 mod package;
 
 use crate::fields::{DEVICE, LIBRARY, NAME, PARAMS, PINS, SUBTYPE, UNITS};
@@ -77,11 +78,20 @@ pub(crate) fn of(design: &Design, part: usize) -> Option<StandIn> {
     let symbol = design.symbol(part);
     let lib = design.page(part.sheet).lib(symbol)?;
     let own: Vec<&LibPin> = design.pins(part).map(|p| p.pin).collect();
-    of_symbol(&symbol.lib_id, lib, &part.reference, &part.value, own)
+    let others = design.parts.iter().filter(|p| p.reference == part.reference);
+    let is_drawn = |number: &str| others.clone().any(|p| design.pins(p).any(|pin| pin.pin.number == number));
+    of_symbol(&symbol.lib_id, lib, [&part.reference, &part.value], own, &is_drawn)
 }
 
-/// The same for a symbol of a library. `own` are the pins of the unit.
-fn of_symbol(id: &str, lib: &LibSymbol, reference: &str, value: &str, mut own: Vec<&LibPin>) -> Option<StandIn> {
+/// The same for a symbol of a library. `own` are the pins of the unit, and `is_drawn` says whether a pin of the
+/// package is on any page.
+fn of_symbol(
+    id: &str,
+    lib: &LibSymbol,
+    [reference, value]: [&str; 2],
+    mut own: Vec<&LibPin>,
+    is_drawn: &dyn Fn(&str) -> bool,
+) -> Option<StandIn> {
     own.retain(|p| p.kind != PinKind::NoConnect);
     let name = format!("{id} {value}").to_uppercase();
     let about = About {
@@ -100,7 +110,8 @@ fn of_symbol(id: &str, lib: &LibSymbol, reference: &str, value: &str, mut own: V
     // What sits in one package together is one model, whatever unit is asked.
     let together = package::drivers(&about, lib)
         .or_else(|| package::diodes(&about, lib))
-        .or_else(|| package::transistors(&about, lib));
+        .or_else(|| package::transistors(&about, lib))
+        .or_else(|| logic::logic(&about, lib, is_drawn));
     if together.is_some() {
         return together;
     }
@@ -120,7 +131,7 @@ pub struct Usual {
 pub fn usual(id: &str, lib: &LibSymbol) -> Option<Usual> {
     let value = id.rsplit(':').next()?;
     let unit = |unit: u32| lib.pins.iter().filter(move |p| p.unit == 0 || p.unit == unit).filter(|p| p.body <= 1);
-    let own = (1..=lib.units.max(1)).find_map(|u| of_symbol(id, lib, &lib.reference, value, unit(u).collect()))?;
+    let own = (1..=lib.units.max(1)).find_map(|u| of_symbol(id, lib, [&lib.reference, value], unit(u).collect(), &|_| true))?;
     let made = own.fields.iter().find(|f| f.0 == LIBRARY).and_then(|f| f.1.strip_prefix(MADE));
     Some(Usual { subcircuit: made.and_then(library), says: own.says })
 }
@@ -296,6 +307,10 @@ pub(crate) fn library(name: &str) -> Option<String> {
         }
         ["package", words] => {
             let (pins, body) = package::body(words)?;
+            return Some(format!(".subckt {called} {pins}\n{body}.ends\n"));
+        }
+        ["logic", name, ends] => {
+            let (pins, body) = logic::body(name, ends)?;
             return Some(format!(".subckt {called} {pins}\n{body}.ends\n"));
         }
         _ => return None,

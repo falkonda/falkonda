@@ -10,7 +10,7 @@ mod build;
 mod find;
 mod formula;
 mod hands;
-mod logic;
+pub mod logic;
 mod mark;
 mod motor;
 mod ports;
