@@ -410,6 +410,8 @@ impl Esp {
     /// The long numbers of services and values that are written in its program, as 8-4-4-4-12 digits.
     pub fn numbers(&self) -> Vec<String> {
         const LEN: usize = 36;
+        /// The one of web sockets (RFC 6455) is in many programs, too, MicroPython among them.
+        const SOCKETS: &str = "258eafa5-e914-47da-95ca-c5ab0dc85b11";
         let is_it = |w: &[u8]| {
             w.iter().enumerate().all(|(k, b)| if matches!(k, 8 | 13 | 18 | 23) { *b == b'-' } else { b.is_ascii_hexdigit() })
         };
@@ -419,7 +421,7 @@ impl Esp {
             let word = &flash[k..k + LEN];
             if is_it(word) && !flash[k + LEN].is_ascii_hexdigit() {
                 let word = String::from_utf8_lossy(word).to_lowercase();
-                if !out.contains(&word) {
+                if word != SOCKETS && !out.contains(&word) {
                     out.push(word);
                 }
             }

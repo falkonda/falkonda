@@ -296,7 +296,7 @@ impl Parts {
                             }
                             None => (self.blue.does, self.blue.at) = (Does::Ends, until),
                         }
-                    } else if matches!(role, 7 | 8) {
+                    } else if matches!(role, 5 | 7 | 8 | 12) {
                         self.blue.has_looked = true;
                         // It listens as long as the link says.
                         let until = at + u64::from(word(space, link + 44) & 0x3FFF_FFFF);
