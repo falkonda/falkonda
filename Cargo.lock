@@ -2932,6 +2932,7 @@ dependencies = [
  "ecad-channel",
  "ecad-copper",
  "ecad-geom",
+ "ecad-ibis",
  "ecad-library",
  "ecad-project",
  "ecad-roles",
