@@ -26,7 +26,7 @@ type Fills = HashMap<(usize, usize), Outline>;
 pub fn bridges(task: &Task, board: &Board, tidy: &Tidy<'_>) -> Vec<Piece> {
     let is_wanted = |p: &&Pin| !task.nets[p.net as usize].pins.is_empty();
     let all = task.pins.iter().filter(is_wanted).flat_map(|p| p.joints.iter().map(move |j| (p, j)));
-    let joints: Vec<(&Pin, &Joint)> = all.filter(|(p, j)| j.wanted > 0 && !j.spokes.is_empty() && j.gap > 0.0 && task.nets[p.net as usize].barred >> j.layer & 1 == 0).collect();
+    let joints: Vec<(&Pin, &Joint)> = all.filter(|(p, j)| j.wanted > 0 && !j.spokes.is_empty() && j.gap > 0.0 && task.nets[p.net as usize].forbidden() >> j.layer & 1 == 0).collect();
     let mut places: Vec<(usize, usize)> = (0..task.planes.len()).flat_map(|p| (0..task.layers.len()).map(move |l| (p, l))).collect();
     places.retain(|&(p, l)| task.planes[p].layers >> l & 1 == 1);
     let fills: Fills = places.into_par_iter().map(|(p, l)| ((p, l), fill_of(task, board, p, l))).collect();

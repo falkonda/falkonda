@@ -272,7 +272,7 @@ impl Conducted {
             None => String::new(),
         };
         let mut asked = None;
-        if ui.closable(rest.cut_top(theme::HEAD_ROW), "Conducted emissions", &note, "close conducted emissions") {
+        if ui.closable(rest.cut_top(theme::HEAD_ROW), Command::Conducted.name(), &note, "close conducted emissions") {
             asked = Some(Asked::Close);
         }
         let found = self.found.take();

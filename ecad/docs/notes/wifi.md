@@ -1,5 +1,7 @@
 # Wi-Fi on a running board
 
+Bluetooth has its own note, [bluetooth](bluetooth.md).
+
 Goal: a program that uses Wi-Fi works on the simulated board as at home, without any setup, and its web page opens in the browser. The chip's side is in [esp32](esp32.md).
 
 ## State

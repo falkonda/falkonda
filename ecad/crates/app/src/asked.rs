@@ -362,7 +362,7 @@ fn about(command: Command) -> Option<&'static str> {
         Live | FirstOn | Broken | Shocks | Conducted => "current",
         Make => "files",
         BoardText => "silkscreen",
-        Front | Back | Copper | Default | OnFront | OnBack | Flip | Swap => "layers",
+        Front | Back | Copper | Default | OnFront | OnBack | Flip | MirrorDown | Swap => "layers",
         _ => return None,
     })
 }

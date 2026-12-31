@@ -31,8 +31,15 @@ pub fn read_library(name: &str, bytes: &[u8]) -> Option<Library> {
     let library = ecad_eagle::import_library(bytes)
         .or_else(|| ecad_easyeda::import_library(bytes))
         .or_else(|| ecad_cadence::import_library(name, bytes))
-        .or_else(|| ecad_altium::import_library(bytes))?;
+        .or_else(|| ecad_altium::import_library(bytes))
+        .or_else(|| ecad_diptrace::import_library(bytes))?;
     Some(library.into())
+}
+
+/// Whether a file with an ending that many programs use, such as `.lib`, is a library that
+/// [`read_library`] knows.
+pub fn is_library(head: &[u8]) -> bool {
+    ecad_diptrace::is_library(head)
 }
 
 impl From<ecad_import::Library> for Library {

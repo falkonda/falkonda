@@ -266,6 +266,13 @@ fn find_models(doc: &mut Doc, folder: &Path) {
     }
 }
 
+/// Makes a symbol or footprint complete for other people: its 3D files go into it, and no path of this computer stays.
+/// `notes` gets what is lost by that.
+pub fn for_others(doc: &mut Doc, own: &str, notes: &mut Vec<String>) {
+    take_models_in(doc, own, true, notes);
+    without_paths(doc, own, notes);
+}
+
 /// Gives footprints of the own library the name that it has in the pack.
 fn lead_to(doc: &mut Doc, shown: &str) {
     let symbols: Vec<NodeId> = doc.find_all(doc.root(), "symbol").collect();

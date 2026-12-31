@@ -4,7 +4,7 @@
 //! thinner than the zone allows. That is where a track of the zone's least width and clearance
 //! fits, so the maps for tracks answer it.
 
-use crate::grid::{BLOCKED, FREE, Grid, Maps, SQUARE, USE_BITS};
+use crate::grid::{Grid, Maps, SQUARE};
 use crate::own::Own;
 use crate::task::{Plane, Task};
 use crate::solid::{Outline, Part, Solid};
@@ -92,44 +92,63 @@ pub struct Sheet {
 }
 
 impl Sheet {
-    /// Takes away the points and spokes where the real copper is not, though nothing is in its way.
-    /// Gives how many there were. The net itself must not be counted in the maps.
-    pub fn correct(&mut self, maps: &Maps, real: &Outline) -> usize {
+    /// Takes away the points and spokes where the real copper is not, though nothing is in its way, and points between two of
+    /// its pieces that are closer to each other than a step. Gives how many there were. The net itself must not be counted in
+    /// the maps.
+    pub fn correct(&mut self, maps: &Maps, real: &[Outline]) -> usize {
         let grid = &maps.grid;
+        let cells = maps.on(self.map, self.layer);
+        let is_free = |n: usize| cells.is_open(n, self.net) && cells.uses(n) == 0;
+        let heights: Vec<(f64, f64)> = real.iter().map(Outline::heights).collect();
         let mut count = 0;
+        // The number of the piece at each point of a row, or 0, and the same for those that are left of the row above.
+        let [mut here, mut above, mut left] = [(); 3].map(|_| vec![0u32; grid.columns]);
         for (i, row) in self.rows.rows.iter_mut().enumerate() {
-            let y = self.rows.first + i;
-            let cells = &maps.on(self.map, self.layer)[y * grid.columns..];
-            let sides = real.crossings(grid.point(y * grid.columns).y);
-            let has_copper = |x: u16| sides.partition_point(|&s| s <= grid.point(x as usize).x) % 2 == 1;
-            let is_free = |x: u16| {
-                let owner = cells[x as usize] & BLOCKED;
-                (owner == FREE || owner == self.net) && cells[x as usize] >> USE_BITS == 0
-            };
+            let start = (self.rows.first + i) * grid.columns;
+            let y = grid.point(start).y;
+            here.fill(0);
+            left.fill(0);
+            for (k, piece) in real.iter().enumerate().filter(|(k, _)| heights[*k].0 <= y && y <= heights[*k].1) {
+                for side in piece.crossings(y).as_chunks::<2>().0 {
+                    let [from, to] = side.map(|x| ((x - grid.corner.x) / grid.step).ceil().clamp(0.0, grid.columns as f64) as usize);
+                    here[from..to.max(from)].fill(k as u32 + 1);
+                }
+            }
             let mut runs: Vec<(u16, u16)> = Vec::new();
             for x in row.iter().flat_map(|r| r.0..r.1) {
-                if is_free(x) && !has_copper(x) {
+                let own = here[x as usize];
+                let is_other = |piece: u32| own != 0 && piece != 0 && piece != own;
+                let is_apart = is_other(above[x as usize]) || x > 0 && is_other(left[x as usize - 1]);
+                if (own == 0 || is_apart) && is_free(start + x as usize) {
                     count += 1;
                     continue;
                 }
+                left[x as usize] = own;
                 match runs.last_mut() {
                     Some(r) if r.1 == x => r.1 += 1,
                     _ => runs.push((x, x + 1)),
                 }
             }
             *row = runs;
+            std::mem::swap(&mut above, &mut left);
         }
-        let cells = maps.on(self.map, self.layer);
         self.spokes.retain(|s| {
-            let is_free = |&n: &u32| {
-                let owner = cells[n as usize] & BLOCKED;
-                (owner == FREE || owner == self.net) && cells[n as usize] >> USE_BITS == 0
-            };
-            let is_there = !s.nodes.iter().all(is_free) || s.nodes.iter().all(|&n| real.contains(grid.point(n as usize)));
+            let has_copper = |&n: &u32| real.iter().any(|r| r.contains(grid.point(n as usize)));
+            let is_there = !s.nodes.iter().all(|&n| is_free(n as usize)) || s.nodes.iter().all(has_copper);
             count += !is_there as usize;
             is_there
         });
         count
+    }
+
+    /// Whether it would have copper at a point if nothing else was in the way.
+    pub fn covers(&self, x: usize, y: usize) -> bool {
+        self.rows.contains(x, y)
+    }
+
+    /// The points of the spokes of a pin on the layer.
+    pub fn spokes_of(&self, pin: u32) -> impl Iterator<Item = &[u32]> {
+        self.spokes.iter().filter(move |s| s.pin == pin).map(|s| &s.nodes[..])
     }
 
     /// The points that spokes need: layer, column and row.
@@ -260,8 +279,8 @@ struct Run {
 }
 
 impl Islands {
-    /// `own` says where the net itself is counted in the maps, if it is.
-    pub fn find(maps: &Maps, net: u32, sheets: &[Sheet], own: Option<&Own>) -> Islands {
+    /// `own` says where the net itself is counted in the maps, if it is. Several cores may help if `is_shared`.
+    pub fn find(maps: &Maps, net: u32, sheets: &[Sheet], own: Option<&Own>, is_shared: bool) -> Islands {
         let grid = &maps.grid;
         let mut layers: Vec<Option<(usize, Vec<Vec<Run>>)>> = vec![None; grid.layers];
         let mut count = 0;
@@ -273,15 +292,13 @@ impl Islands {
                 let mut runs: Vec<Run> = Vec::new();
                 for s in &here {
                     let Some(row) = y.checked_sub(s.rows.first).and_then(|r| s.rows.rows.get(r)) else { continue };
-                    let cells = &maps.on(s.map, layer)[y * grid.columns..][..grid.columns];
-                    let bits = own.map_or(0, |o| o.of_tracks(maps.number_of(s.map, layer))) + y * grid.columns;
+                    let (cells, start) = (maps.on(s.map, layer), y * grid.columns);
+                    let bits = own.map_or(0, |o| o.of_tracks(maps.number_of(s.map, layer)));
                     for &(from, to) in row {
                         let mut open = None;
                         for x in from..to {
-                            let cell = cells[x as usize];
-                            let owner = cell & BLOCKED;
-                            let others = || own.map_or(cell >> USE_BITS, |o| o.others(cell, bits + x as usize));
-                            let is_free = (owner == FREE || owner == net) && others() == 0;
+                            let i = start + x as usize;
+                            let is_free = cells.is_open(i, net) && own.map_or(cells.uses(i), |o| o.others(cells.uses(i), bits + i)) == 0;
                             match (is_free, open) {
                                 (true, None) => open = Some(x),
                                 (false, Some(f)) => {
@@ -300,7 +317,7 @@ impl Islands {
                 runs
             };
             // Not while a thread works on a net: it could begin another one before that is done.
-            let mut rows: Vec<Vec<Run>> = if own.is_none() { (first..end).into_par_iter().map(row).collect() } else { (first..end).map(row).collect() };
+            let mut rows: Vec<Vec<Run>> = if is_shared { (first..end).into_par_iter().map(row).collect() } else { (first..end).map(row).collect() };
             for r in rows.iter_mut().flatten() {
                 r.island = count;
                 count += 1;
@@ -353,10 +370,9 @@ impl Islands {
             let cells = maps.on(s.map, s.layer);
             for spoke in &s.spokes {
                 let free = |&n: &u32| {
-                    let cell = cells[n as usize];
-                    let owner = cell & BLOCKED;
-                    let bit = |o: &Own| o.of_tracks(maps.number_of(s.map, s.layer)) + n as usize;
-                    (owner == FREE || owner == net) && own.map_or(cell >> USE_BITS, |o| o.others(cell, bit(o))) == 0
+                    let i = n as usize;
+                    let bit = |o: &Own| o.of_tracks(maps.number_of(s.map, s.layer)) + i;
+                    cells.is_open(i, net) && own.map_or(cells.uses(i), |o| o.others(cells.uses(i), bit(o))) == 0
                 };
                 let end = *spoke.nodes.last().unwrap() as usize;
                 if let Some(island) = islands.at(s.layer, end % grid.columns, end / grid.columns)

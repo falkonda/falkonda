@@ -5,7 +5,7 @@
 Falkonda works on KiCad's own files. Open a `.kicad_pro`, `.kicad_sch` or `.kicad_pcb`, and go on in either program.
 What Falkonda does not understand, it keeps and writes back. For files of KiCad 5 and older: `ecad convert FILE`.
 
-## Altium, Eagle, EasyEDA, Allegro, OrCAD, PADS
+## Altium, Eagle, EasyEDA, Allegro, OrCAD, PADS, DipTrace
 
 Drop a file or a whole folder on the start screen, or press **Bring over a folder**. With a command:
 
@@ -31,6 +31,18 @@ leave them together and drop one on the window, or add it with `ecad parts add c
 Two things need the text form, which PADS makes with *File > Export*: attributes of the parts on a board
 (maker, order number), and symbols of a library, which are plain boxes otherwise. `import-notes.txt` in the new project
 says what could not be read.
+
+### DipTrace
+
+This comes with the next version, 0.7.0 cannot read these files yet.
+
+Boards (`.dip`), schematics (`.dch`), libraries of parts (`.eli`) and of footprints (`.lib`), as DipTrace saves them. Its export as
+XML is not read, so take the file itself.
+
+Keep the board and the schematic in one folder: open one of them, and Falkonda finds the other. A schematic alone brings its
+footprints along. Add a library by dropping it on the window, or with `ecad parts add discrete.eli`.
+
+3D models are not in these files, only their names. Falkonda draws the parts itself.
 
 ## Keys you know
 

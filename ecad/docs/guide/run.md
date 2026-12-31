@@ -2,8 +2,8 @@
 
 ![The weather station running](../pictures/station-runs.webp)
 
-**Switch the board on and try it out** (`F11`). Press its buttons, turn its knobs, pull its plug, and watch its lamps
-and displays. Sliders set what its sensors feel. There is nothing to set up.
+**Live simulation** (`F11`) switches the board on. Press its buttons, turn its knobs, pull its plug, and watch its
+lamps and displays. Sliders set what its sensors feel. There is nothing to set up.
 
 ## With your program
 
@@ -14,11 +14,15 @@ Version 0.7.0 runs the ATmega328P, STM32F103, RP2040 and ESP32-C6; the others co
 - What it prints stands below the program, and you can type to its serial port.
 - **Wi-Fi** of the ESP32, ESP32-S2, S3, C3 and C6 needs no setup: your program joins, and you open the web page of the board in your browser. The
   internet stays closed until you allow it.
+- **Bluetooth** of the ESP32-C6 and ESP32-H2: a phone lies beside your board. Under *Phone (Bluetooth)* press *Join it and see what it offers*. Then you see its
+  values, write to them, and are told when they change, as in the app on a real phone. Does your program look for a sensor instead?
+  One lies near under *Sensor nearby (Bluetooth)*. It has the services that your program names, and you type what it says. Two of these chips
+  on one board find each other. Pairing doesn't work yet. Bluetooth comes with the next version.
 
 Modules plugged onto your board run too: Raspberry Pi Pico, XIAO RP2040, Arduino Nano, Uno, Pro Mini and Nano 33 BLE, Blue Pill,
 Black Pill, Nucleo-64 with an STM32F4 or STM32F103, XIAO, Feather and nice!nano with an nRF52840, and XIAO, SuperMini, Zero and
 DevKit with an ESP32-S3, C3, C6 or H2, also the Arduino Nano ESP32, Feather, QT Py and LOLIN with an S3. With an ESP32-S2 it is the DevKitC, DevKitM, Saola, LOLIN S2 mini, Feather and QT Py. With the first ESP32 it
-is the DevKitC, the DevKit V1, NodeMCU-32S, D1 mini, LOLIN32 and D32, ESP32-CAM, Feather HUZZAH32, Feather V2, QT Py, FireBeetle 2 and PICO-KIT. Their colour lamps shine, too. Bluetooth, Zigbee and Thread do not run yet.
+is the DevKitC, the DevKit V1, NodeMCU-32S, D1 mini, LOLIN32 and D32, ESP32-CAM, Feather HUZZAH32, Feather V2, QT Py, FireBeetle 2 and PICO-KIT. Their colour lamps shine, too. Bluetooth of the others, Zigbee and Thread do not run yet.
 If nothing else brings power, their own USB cable does. Pull it out and plug it in like any other.
 
 Programs of other processors do not run yet. Those chips only draw their current.
@@ -45,7 +49,7 @@ It also lists all that you can press, plug in or set, such as `set U3.Temperatur
 
 ![A filter, its circuit above and how it damps below](../pictures/circuit-plots.webp)
 
-**The circuit, in plots** (`Shift F11`, on the schematic) shows its voltages at rest, over time, at each frequency, or while
+**SPICE simulation** (`Shift F11`, on the schematic) shows its voltages at rest, over time, at each frequency, or while
 one value changes. The voltages stand on the wires, too, and follow each change that you make.
 
 - A supply called `+5V` has 5 V. Does the power come through a plug? Click a wire and feed it with a voltage.
@@ -64,7 +68,7 @@ $ ecad simulate supply.kicad_sch --supply /VIN=12
 
 ![The board in the colours of its warmth](../pictures/power-and-heat.webp)
 
-**Power and heat** (`F10`) shows how warm each chip gets, where voltage is lost, and what happens in the first
+**Power and thermal analysis** (`F10`) shows how warm each chip gets, where voltage is lost, and what happens in the first
 microseconds after you plug it in. As a command: `ecad simulate board.kicad_pcb`.
 
 ![The same board in 3D, each part in the colour of its inside](../pictures/warmth-in-3d.webp)
@@ -127,7 +131,7 @@ It lists the values that nobody has checked against a data sheet. Give it the on
 ![A spark at a button: which chip breaks, and what saves it](../pictures/sparks-and-kicks.webp)
 
 You walk over a carpet and touch a plug: several thousand volts jump into your board. And each relay or motor that is switched off
-pushes back with hundreds of volts. **Sparks and kicks** (`Alt F11`, or in the list of *Simulate*) tries both.
+pushes back with hundreds of volts. **ESD and surge** (`Alt F11`, or in the list of *Simulate*) tries both.
 
 - It sends a spark into every pin that a hand or a cable reaches, as the usual test does (IEC 61000-4-2, 4 kV at metal, or choose 2 to 8).
 - It says which chip breaks, whether a protection is missing, too weak or too far away, and the smallest thing that helps.
@@ -148,9 +152,9 @@ At the edge, for hands and cables
 
 > It doesn't replace a test in a laboratory. It sees what breaks, not chips that only stumble and start again, and it doesn't know your case.
 
-## Noise on the supply cable
+## Conducted emissions: noise on the supply cable
 
-*Comes with the next version.*
+This comes with the version after 0.7.0.
 
 A switching supply takes its current in blocks. What its capacitors don't deliver comes through the cable, and disturbs whatever else
 hangs on it. **Conducted emissions** (`Alt F10`, or in the list of *Simulate*) shows how much, from 150 kHz to 30 MHz.
@@ -172,7 +176,7 @@ $ ecad conducted board.kicad_pcb
 
 ## First switch-on
 
-Your real board is here. **First switch-on** (`Shift F10`, or in the list of *Make*) takes you through it: what to look at, what to
+Your real board is here. **Board bring-up** (`Shift F10`, or in the list of *Make*) takes you through it: what to look at, what to
 measure without power, how to give it power with little current, then each voltage in the order in which it comes up.
 
 ![First switch-on: a wrong voltage and its likely causes](../pictures/first-switch-on.webp)
@@ -187,7 +191,7 @@ board with mains it ends before the power: that is work for somebody who is trai
 
 ## Break each part once
 
-**Break each part once** (`Alt F12`, or in the list of *Simulate*) opens every part, shorts it and turns it round, one at a
+**Failure analysis** (`Alt F12`, or in the list of *Simulate*) opens every part, shorts it and turns it round, one at a
 time, and works the board out again each time. The list says what dies, how hot it gets, and whether your test finds it.
 The worst comes first. A board with 50 parts takes a few seconds, a large one up to some minutes.
 
@@ -207,7 +211,7 @@ As a command: `ecad broken board.kicad_pcb --test +3V3,+5V --table faults.csv`. 
 
 ## What ages, and when
 
-**What ages, and when** (`Alt A`, or in the list of *Simulate*) tells which part goes first, after how many years, and what
+**Lifetime** (`Alt A`, or in the list of *Simulate*) tells which part goes first, after how many years, and what
 would help: relays, fans, batteries, lamps, LEDs, memories, plugs, buttons and capacitors. The shortest line is at the top.
 
 ![What ages, and when: a motor, a fan, a plug and a button of a board](../pictures/what-wears-out.webp)

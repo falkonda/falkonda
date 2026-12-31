@@ -120,6 +120,11 @@ fn pads_that_are_too_close_get_no_tracks() {
     let open: Vec<_> = found.open.iter().map(|o| (b.nets[o.net.0 as usize].as_str(), o.why)).collect();
     assert_eq!(open, [("L", Why::Apart(6_500_000)), ("A", Why::Apart(6_500_000))]);
     assert!(found.copper.tracks.iter().all(|t| b.nets[t.net.0 as usize] == "B"));
+    // It says which pads and which rule are the cause.
+    let rules = Rules::new(&b, Settings::new(&b, &project()), Some(RULES), &Places::new(&b));
+    let words = ecad_autoroute::reasons::of(&b, &rules, &found.open, false);
+    assert_eq!(words[0], "R0.1 and R2.1 are 4 mm apart, but the rule 'mains' asks for 6.5 mm between them. No track can change that: move the parts apart, or change the rule");
+    assert!(words[1].starts_with("R2.1 and R0.1 are 4 mm apart"), "{words:?}");
 }
 
 #[test]

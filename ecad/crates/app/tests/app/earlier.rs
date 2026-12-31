@@ -55,7 +55,7 @@ fn a_board_that_a_new_layout_replaced_comes_back() {
     p.waits_until("the parts are placed", |p| !far(p));
     p.waits_until("all is known", |p| p.app.layouts_wait() == Some((false, true)));
     p.command('s');
-    assert!(p.notice().contains("The board from before is under More"), "{}", p.notice());
+    assert!(p.notice().contains("The board from before is under File"), "{}", p.notice());
     let placed = texts(&path);
     assert!(placed != PAIR);
 
