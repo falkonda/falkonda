@@ -443,6 +443,19 @@ index 748f0da6..37741824 100644
          .kid(row().gap(11.0).pads(4.0, 0.0, 0.0, 0.0).kid(icon("mark", 32.0).ink(t.ink)).kid(line(crate::who().name, size(27.0).weight(600), t.ink))).kid(super::bar::window_buttons(v)));
      if a.asks.is_some() { return col().align(Put::Fill).kid(head).kid(crate::uses::ask(a, t)); }
      let list = col().id("first").grow(1.0).scroll().pads(16.0, 22.0, 14.0, 22.0)
+diff --git a/cad/crates/app/src/view/mod.rs b/cad/crates/app/src/view/mod.rs
+index 0088fd6e..3e931b16 100644
+--- a/cad/crates/app/src/view/mod.rs
++++ b/cad/crates/app/src/view/mod.rs
+@@ -28,7 +28,7 @@ use app_ui::font::{Fonts, Type};
+ use app_ui::scene::Brush;
+ 
+ pub struct V<'a> { pub a: &'a App, pub t: T, pub f: &'a mut Fonts }
+-impl V<'_> { pub fn wide(&mut self, s: &str, ty: Type) -> f32 { self.f.line(s, ty).width } }
++impl V<'_> { pub fn wide(&mut self, s: &str, ty: Type) -> f32 { self.f.line(&app_ui::span(s, ty).text, ty).width } }
+ 
+ /// How round the window is while it does not fill the screen.
+ pub const CORNER: f32 = 12.0;
 diff --git a/cad/crates/app/src/walk_foreign.rs b/cad/crates/app/src/walk_foreign.rs
 index fb676ee8..2190eeba 100644
 --- a/cad/crates/app/src/walk_foreign.rs
