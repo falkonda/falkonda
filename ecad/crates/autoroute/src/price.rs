@@ -4,10 +4,11 @@ use crate::grid::{Maps, Rough, SQUARE};
 use crate::search::Costs;
 use rayon::prelude::*;
 
-/// How tracks of some nets see squares: the maps of their full and their least width, and how much
-/// worse a thin track is.
+/// How tracks of some nets see the squares of a layer: the sheets of their full and their least width, and how much
+/// worse a thin track is. Nets of many classes are alike on most layers.
 #[derive(Clone, Copy, PartialEq, Debug)]
 struct Kind {
+    layer: usize,
     wide: u16,
     neck: u16,
     narrow: f32,
@@ -32,10 +33,11 @@ pub type Steps = [f32; 2];
 
 #[derive(Default)]
 pub struct Prices {
-    /// For each net, its kind of tracks.
-    kind_of: Vec<u16>,
+    /// For each net, which of the ways to see all layers it has, and these, as the kind on each layer.
+    way_of: Vec<u16>,
+    ways: Vec<Vec<u16>>,
     kinds: Vec<Kind>,
-    /// For each kind, all squares.
+    /// For each kind, all squares of its layer.
     steps: Vec<Vec<Steps>>,
     /// For each class, its kind of vias, and for each kind the maps of the usual and the small one, and those
     /// of vias that do not go through the board.
@@ -63,7 +65,13 @@ impl Prices {
             }) as u16
         }
         let mut out = Prices::default();
-        out.kind_of = maps.of_net.iter().zip(&maps.narrow).map(|(&(wide, neck), &narrow)| number(&mut out.kinds, Kind { wide, neck, narrow })).collect();
+        let mut of_maps: Vec<((u16, u16), f32)> = Vec::new();
+        out.way_of = maps.of_net.iter().zip(&maps.narrow).map(|(&maps, &narrow)| number(&mut of_maps, (maps, narrow))).collect();
+        for ((wide, neck), narrow) in of_maps {
+            let [wide, neck] = [wide, neck].map(|m| maps.tracks.get(m as usize).map_or(&[][..], |t| &t.on));
+            let kind = |(layer, (&wide, &neck))| number(&mut out.kinds, Kind { layer, wide, neck, narrow });
+            out.ways.push(wide.iter().zip(neck).enumerate().map(kind).collect());
+        }
         let kinds_of = |of_class: &Vec<u16>| {
             let mut groups: Vec<Group> = Vec::new();
             for (k, &map) in of_class.iter().enumerate() {
@@ -79,8 +87,9 @@ impl Prices {
         out
     }
 
-    pub fn steps_of(&self, net: u32) -> &[Steps] {
-        &self.steps[self.kind_of[net as usize] as usize]
+    /// For each layer, what steps cost a net in all its squares.
+    pub fn steps_of(&self, net: u32) -> Vec<&[Steps]> {
+        self.ways[self.way_of[net as usize] as usize].iter().map(|&k| &self.steps[k as usize][..]).collect()
     }
 
     /// For each square, what a via of each group costs.
@@ -110,7 +119,7 @@ impl Prices {
             (self.conflict, self.via, self.of_kind) = (costs.conflict, costs.via, of_kind);
             self.history = (0..all).into_par_iter().map(|i| 1.0 + maps.least_history(i / sheet, i % sheet)).collect();
             self.via_history = (0..sheet).into_par_iter().map(|i| 1.0 + maps.least_history(grid.layers, i)).collect();
-            self.steps = self.kinds.iter().map(|k| (0..all).into_par_iter().map(|i| self.step(maps, k, i)).collect()).collect();
+            self.steps = self.kinds.iter().map(|k| (0..sheet).into_par_iter().map(|i| self.step(maps, k, i)).collect()).collect();
             self.vias = self.via_kinds.iter().map(|k| {
                 let mut vias = vec![0.0; sheet * k.groups.len()];
                 vias.par_chunks_mut(k.groups.len().max(1)).enumerate().for_each(|(i, out)| self.via(maps, k, i, out));
@@ -131,12 +140,9 @@ impl Prices {
         let (mut steps, mut vias) = (std::mem::take(&mut self.steps), std::mem::take(&mut self.vias));
         let this = &*self;
         steps.par_iter_mut().zip(&this.kinds).for_each(|(steps, k)| {
-            let own = changed.squares.iter().filter_map(|&i| {
-                let (number, i) = (i as usize / sheet, i as usize % sheet);
-                let layer = maps.sheets.get(number)?.layer;
-                [k.wide, k.neck].iter().any(|&m| maps.number_of(m as usize, layer) == number).then_some(layer * sheet + i)
-            });
-            own.chain(learned.iter().copied()).for_each(|i| steps[i] = this.step(maps, k, i));
+            let own = changed.squares.iter().map(|&i| (i as usize / sheet, i as usize % sheet)).filter(|s| s.0 == k.wide as usize || s.0 == k.neck as usize);
+            let learned = learned.iter().filter(|&&i| i / sheet == k.layer).map(|i| i % sheet);
+            own.map(|s| s.1).chain(learned).for_each(|i| steps[i] = this.step(maps, k, i));
         });
         vias.par_iter_mut().zip(&this.via_kinds).for_each(|(vias, k)| {
             let own = changed.squares.iter().filter_map(|&i| (i as usize).checked_sub(maps.sheets.len() * sheet)).filter(|i| k.maps.contains(&((i / sheet) as u16)));
@@ -147,7 +153,8 @@ impl Prices {
     }
 
     fn step(&self, maps: &Maps, k: &Kind, i: usize) -> Steps {
-        self.step_with(maps.rough_of(k.wide as usize, i), maps.rough_of(k.neck as usize, i), k.narrow, i)
+        let rough = |sheet: u16| maps.sheets.get(sheet as usize).and_then(|s| s.rough.get(i)).copied().unwrap_or(Rough::SHUT);
+        self.step_with(rough(k.wide), rough(k.neck), k.narrow, k.layer * maps.grid.squares() + i)
     }
 
     /// The price for a net that sees something else in the way in a square of tracks.

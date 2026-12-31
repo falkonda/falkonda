@@ -3,7 +3,7 @@
 //! Between two pieces that were one before, there is a way over points that had copper then and have none now. Whoever is on
 //! the shortest one has to go back. To try halves of all nets instead takes minutes on large boards.
 
-use crate::grid::{BLOCKED, FREE, Span};
+use crate::grid::Span;
 use crate::joined::{ByNode, Joined};
 use crate::own::Own;
 use crate::plane::{Islands, Sheet};
@@ -56,10 +56,9 @@ impl<'a> Copper<'a> {
         let (x, y) = (i % maps.grid.columns, i / maps.grid.columns);
         let had = move |s: &&Sheet| {
             let number = maps.number_of(s.map, layer);
-            let cell = maps.numbered(number)[i];
-            let owner = cell & BLOCKED;
-            let others = self.own.others(cell, self.own.of_tracks(number) + i) as i64;
-            (owner == FREE || owner == self.net) && others + self.more[&number][i] as i64 == 0
+            let cells = maps.numbered(number);
+            let others = self.own.others(cells.uses(i), self.own.of_tracks(number) + i) as i64;
+            cells.is_open(i, self.net) && others + self.more[&number][i] as i64 == 0
         };
         self.sheets.iter().filter(move |s| s.layer == layer).filter(had).map(move |s| (maps.number_of(s.map, layer), s.covers(x, y)))
     }

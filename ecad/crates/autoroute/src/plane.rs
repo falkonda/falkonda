@@ -4,7 +4,7 @@
 //! thinner than the zone allows. That is where a track of the zone's least width and clearance
 //! fits, so the maps for tracks answer it.
 
-use crate::grid::{BLOCKED, FREE, Grid, Maps, SQUARE, USE_BITS};
+use crate::grid::{Grid, Maps, SQUARE};
 use crate::own::Own;
 use crate::task::{Plane, Task};
 use crate::solid::{Outline, Part, Solid};
@@ -98,10 +98,7 @@ impl Sheet {
     pub fn correct(&mut self, maps: &Maps, real: &[Outline]) -> usize {
         let grid = &maps.grid;
         let cells = maps.on(self.map, self.layer);
-        let is_free = |n: usize| {
-            let owner = cells[n] & BLOCKED;
-            (owner == FREE || owner == self.net) && cells[n] >> USE_BITS == 0
-        };
+        let is_free = |n: usize| cells.is_open(n, self.net) && cells.uses(n) == 0;
         let heights: Vec<(f64, f64)> = real.iter().map(Outline::heights).collect();
         let mut count = 0;
         // The number of the piece at each point of a row, or 0, and the same for those that are left of the row above.
@@ -295,15 +292,13 @@ impl Islands {
                 let mut runs: Vec<Run> = Vec::new();
                 for s in &here {
                     let Some(row) = y.checked_sub(s.rows.first).and_then(|r| s.rows.rows.get(r)) else { continue };
-                    let cells = &maps.on(s.map, layer)[y * grid.columns..][..grid.columns];
-                    let bits = own.map_or(0, |o| o.of_tracks(maps.number_of(s.map, layer))) + y * grid.columns;
+                    let (cells, start) = (maps.on(s.map, layer), y * grid.columns);
+                    let bits = own.map_or(0, |o| o.of_tracks(maps.number_of(s.map, layer)));
                     for &(from, to) in row {
                         let mut open = None;
                         for x in from..to {
-                            let cell = cells[x as usize];
-                            let owner = cell & BLOCKED;
-                            let others = || own.map_or(cell >> USE_BITS, |o| o.others(cell, bits + x as usize));
-                            let is_free = (owner == FREE || owner == net) && others() == 0;
+                            let i = start + x as usize;
+                            let is_free = cells.is_open(i, net) && own.map_or(cells.uses(i), |o| o.others(cells.uses(i), bits + i)) == 0;
                             match (is_free, open) {
                                 (true, None) => open = Some(x),
                                 (false, Some(f)) => {
@@ -375,10 +370,9 @@ impl Islands {
             let cells = maps.on(s.map, s.layer);
             for spoke in &s.spokes {
                 let free = |&n: &u32| {
-                    let cell = cells[n as usize];
-                    let owner = cell & BLOCKED;
-                    let bit = |o: &Own| o.of_tracks(maps.number_of(s.map, s.layer)) + n as usize;
-                    (owner == FREE || owner == net) && own.map_or(cell >> USE_BITS, |o| o.others(cell, bit(o))) == 0
+                    let i = n as usize;
+                    let bit = |o: &Own| o.of_tracks(maps.number_of(s.map, s.layer)) + i;
+                    cells.is_open(i, net) && own.map_or(cells.uses(i), |o| o.others(cells.uses(i), bit(o))) == 0
                 };
                 let end = *spoke.nodes.last().unwrap() as usize;
                 if let Some(island) = islands.at(s.layer, end % grid.columns, end / grid.columns)

@@ -1,7 +1,7 @@
 //! What a net itself has in the maps, so that ways for many nets can be searched at the same time
 //! while all are counted.
 
-use crate::grid::{BLOCKED, FREE, Maps, NO_SHEET, Rough, SQUARE, Span, USE_BITS};
+use crate::grid::{Maps, NO_SHEET, Rough, SQUARE, Span};
 
 const NONE: usize = usize::MAX;
 
@@ -130,10 +130,7 @@ impl Own {
                 }
                 k => (maps.of_via(vias[k - 2]), self.vias[k - 2]),
             };
-            let others = |cell: usize| {
-                let owner = cells[cell] & BLOCKED;
-                (owner == FREE || owner == net).then(|| self.others(cells[cell], start + cell))
-            };
+            let others = |cell: usize| cells.is_open(cell, net).then(|| self.others(cells.uses(cell), start + cell));
             self.rough[slot][i as usize] = grid.rough(at, others);
             self.special[(slot > 1) as usize][i as usize / 64] |= 1 << (i % 64);
         }
@@ -160,10 +157,9 @@ impl Own {
         self.vias[kind]
     }
 
-    /// How many other nets are in the way in a cell, given its bit.
+    /// How many other nets are in the way in a cell, given how many are counted there and its bit.
     #[inline]
-    pub fn others(&self, cell: u32, bit: usize) -> u32 {
-        let all = cell >> USE_BITS;
+    pub fn others(&self, all: u32, bit: usize) -> u32 {
         if all == 0 { 0 } else { all - (self.bits[bit / 64] >> (bit % 64) & 1) as u32 }
     }
 

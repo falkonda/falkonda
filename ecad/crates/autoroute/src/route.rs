@@ -1,7 +1,8 @@
 //! Routes all nets at once: they may cross at first, and each round makes that more expensive
 //! where it still happens, until every net has a way of its own.
 
-use crate::grid::{BLOCKED, FREE, Grid, Maps, SQUARE, Span, USE_BITS};
+use crate::cells::Points;
+use crate::grid::{Grid, Maps, SQUARE, Span};
 use crate::plane::{Islands, Sheet, join_covered, sheets};
 use crate::solid::{Outline, Part, closest};
 use crate::joined::{ByNode, Joined};
@@ -166,7 +167,7 @@ pub struct Router<'a> {
     /// what does not move.
     no_help: Vec<Vec<(u32, u32)>>,
     /// Who had the points before that the lines of pairs closed.
-    closed: HashMap<u32, Vec<u32>>,
+    closed: HashMap<u32, Vec<u8>>,
     pub log: bool,
     started: Instant,
 }
@@ -792,13 +793,12 @@ impl<'a> Router<'a> {
         let (wide, neck) = self.maps.of_net[net as usize];
         let sheet = self.maps.grid.sheet;
         let vias = &self.maps.via_of[self.task.nets[net as usize].class];
-        let is_open = |cell: u32| cell & BLOCKED == FREE || cell & BLOCKED == net;
         w.nodes.windows(2).zip(&w.thin).all(|(s, &thin)| {
             if s[0] as usize / sheet != s[1] as usize / sheet {
-                return is_open(self.maps.of_via(vias[thin as usize] as usize)[s[0] as usize % sheet]);
+                return self.maps.of_via(vias[thin as usize] as usize).is_open(s[0] as usize % sheet, net);
             }
             let map = if thin > 0 { neck } else { wide } as usize;
-            s.iter().all(|&n| is_open(self.maps.cell(map, n as usize)))
+            s.iter().all(|&n| self.maps.is_open(map, n as usize, net))
         })
     }
 
@@ -1403,12 +1403,12 @@ impl<'a> Router<'a> {
         let bad = steps.filter(|(s, thin)| {
             if s[0] as usize / sheet != s[1] as usize / sheet {
                 let i = s[0] as usize % sheet;
-                return others(vias(**thin)[i], own.of_vias(**thin as usize) + i) > 0;
+                return others(vias(**thin).uses(i), own.of_vias(**thin as usize) + i) > 0;
             }
             let map = if **thin > 0 { neck } else { wide } as usize;
             let layer = s[0] as usize / sheet;
             let (cells, bits) = (self.maps.on(map, layer), own.of_tracks(self.maps.number_of(map, layer)));
-            [s[0], s[1]].iter().map(|&n| n as usize % sheet).any(|i| others(cells[i], bits + i) > 0)
+            [s[0], s[1]].iter().map(|&n| n as usize % sheet).any(|i| others(cells.uses(i), bits + i) > 0)
         });
         bad.count() as u32 + wires.iter().map(|w| self.gate_fights(net, w)).sum::<u32>()
     }
@@ -1434,14 +1434,13 @@ impl<'a> Router<'a> {
         let maps = &self.maps;
         let own = &self.routes[net as usize].spans;
         let ((x, y), layer) = (self.place(node), self.layer(node));
-        let (cell, map, layer) = if is_via {
+        let (all, map, layer) = if is_via {
             let via = maps.via_of[self.task.nets[line as usize].class][1] as usize;
-            (maps.of_via(via)[node as usize % maps.grid.sheet], maps.number_of_via(via), maps.grid.layers)
+            (maps.of_via(via).uses(node as usize % maps.grid.sheet), maps.number_of_via(via), maps.grid.layers)
         } else {
             let track = maps.of_net[line as usize].1 as usize;
-            (maps.cell(track, node as usize), maps.number_of(track, layer), layer)
+            (maps.uses(track, node as usize), maps.number_of(track, layer), layer)
         };
-        let all = cell >> USE_BITS;
         let is_own = || {
             let i = own.partition_point(|o| (o.map as usize, o.row as usize, o.from as usize) <= (map, y, x));
             i.checked_sub(1).map(|i| &own[i]).is_some_and(|o| (o.map as usize, o.row as usize) == (map, y) && x < o.to as usize)
@@ -1532,10 +1531,10 @@ impl<'a> Router<'a> {
             let steps = w.nodes.windows(2).zip(&w.thin);
             let bad = steps.filter(|(s, thin)| {
                 if s[0] as usize / sheet != s[1] as usize / sheet {
-                    return vias(**thin)[s[0] as usize % sheet] >> USE_BITS > 1;
+                    return vias(**thin).uses(s[0] as usize % sheet) > 1;
                 }
                 let map = if **thin > 0 { neck } else { wide } as usize;
-                s.iter().any(|&n| self.maps.cell(map, n as usize) >> USE_BITS > 1)
+                s.iter().any(|&n| self.maps.uses(map, n as usize) > 1)
             });
             bad.count() as u32 + self.gate_fights(net, w)
         };
@@ -1553,9 +1552,9 @@ impl<'a> Router<'a> {
                 let [a, b] = [s[0], s[1]].map(|n| self.layer(n));
                 let is_via = a != b;
                 let bad = if is_via {
-                    self.maps.of_via(self.maps.via_of[self.task.nets[net as usize].class][thin as usize] as usize)[s[0] as usize % sheet] >> USE_BITS > 1
+                    self.maps.of_via(self.maps.via_of[self.task.nets[net as usize].class][thin as usize] as usize).uses(s[0] as usize % sheet) > 1
                 } else {
-                    s.iter().any(|&n| self.maps.cell(if thin > 0 { neck } else { wide } as usize, n as usize) >> USE_BITS > 1)
+                    s.iter().any(|&n| self.maps.uses(if thin > 0 { neck } else { wide } as usize, n as usize) > 1)
                 };
                 if bad && last != Some((is_via, a)) {
                     let p = self.maps.grid.point(s[0] as usize % sheet);
@@ -1579,10 +1578,10 @@ impl<'a> Router<'a> {
                 let (layer, i) = (self.layer(s[1]), s[1] as usize % sheet);
                 let (x, y) = self.place(s[1]);
                 if self.layer(s[0]) != layer {
-                    if self.maps.of_via(via_maps[*thin as usize] as usize)[i] >> USE_BITS > 1 {
+                    if self.maps.of_via(via_maps[*thin as usize] as usize).uses(i) > 1 {
                         places.push(self.maps.history_at(self.maps.grid.layers, x, y));
                     }
-                } else if self.maps.cell(if *thin > 0 { neck } else { wide } as usize, s[1] as usize) >> USE_BITS > 1 {
+                } else if self.maps.uses(if *thin > 0 { neck } else { wide } as usize, s[1] as usize) > 1 {
                     places.push(self.maps.history_at(layer, x, y));
                 }
             }
@@ -2623,14 +2622,13 @@ pub fn straightened(points: Vec<Vec2>) -> Vec<Vec2> {
 
 /// Finds where tracks can end on a piece of a track, a via or an area that is already there, and
 /// whether that is a bit off its copper.
-fn copper_ports(maps: &Maps, neck: &[u32], layer: usize, net: u32, part: &Part, out: &mut Vec<(bool, Port, Landing)>) {
+fn copper_ports(maps: &Maps, neck: Points<'_>, layer: usize, net: u32, part: &Part, out: &mut Vec<(bool, Port, Landing)>) {
     let grid = &maps.grid;
     let near = 1.5 * grid.step;
     let [x0, y0, x1, y1] = grid.around(&part.bounds(), near);
     for i in (y0..y1).flat_map(|y| (x0..x1).map(move |x| y * grid.columns + x)) {
         let node = layer * grid.sheet + i;
-        let owner = neck[i] & BLOCKED;
-        if owner != FREE && owner != net {
+        if !neck.is_open(i, net) {
             continue;
         }
         let at = maps.place(layer, i);
@@ -2680,7 +2678,7 @@ fn entry(task: &Task, maps: &Maps, world: &World<'_>, leads: &Leads, pin: usize)
             for i in (y0..y1).flat_map(|y| (x0..x1).map(move |x| y * grid.columns + x)) {
                 let node = g.layer * grid.sheet + i;
                 let at = maps.place(g.layer, i);
-                let is_free = neck_on(g.layer)[i] & BLOCKED == FREE && (at - g.at).dot(g.way) > -0.3 * grid.step;
+                let is_free = neck_on(g.layer).is_free(i) && (at - g.at).dot(g.way) > -0.3 * grid.step;
                 if is_free && world.fits(&Piece { net: p.net, layers: 1 << g.layer, a: at, b: g.at, half: halves_on(g.layer)[0], drill: 0.0 }) {
                     out.ports.push(Port { node: node as u32, cost: (((at - g.at).length() + cost) / grid.step) as f32, side: g.side(), leaves: Port::along(g.way) });
                     out.landings.push(Landing { at: g.at, is_thin: false, gate: k as u32 });
@@ -2700,7 +2698,7 @@ fn entry(task: &Task, maps: &Maps, world: &World<'_>, leads: &Leads, pin: usize)
                 let points = (y0..y1).flat_map(|y| (x0..x1).map(move |x| y * grid.columns + x)).filter(|&i| maps.is_in_pad(i));
                 for i in points {
                     let at = maps.place(layer, i);
-                    if neck[i] & BLOCKED == p.net && solid.distance(at, 1.0) == 0.0 {
+                    if neck.owner(i) == p.net && solid.distance(at, 1.0) == 0.0 {
                         ports.push((Port { node: (layer * grid.sheet + i) as u32, cost: 0.0, side: false, leaves: Port::ANY }, Landing { at, is_thin: false, gate: 0 }));
                     }
                 }
@@ -2742,8 +2740,7 @@ fn entry(task: &Task, maps: &Maps, world: &World<'_>, leads: &Leads, pin: usize)
         }
         for i in points {
             let node = layer * grid.sheet + i;
-            let owner = neck[i] & BLOCKED;
-            if owner != FREE && owner != p.net {
+            if !neck.is_open(i, p.net) {
                 continue;
             }
             let at = maps.place(layer, i);
