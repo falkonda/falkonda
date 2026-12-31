@@ -1325,6 +1325,9 @@ impl<'a> Router<'a> {
             }
             self.say(|| format!("round {round}: {} nets, {fights} wires in conflict, {} missing, {:.0} mm, {:.0} s of searches", again.len(), self.missing(), self.length(), self.searching));
             self.say_what_it_holds();
+            if self.log && self.task.is_huge() && round % 4 == 1 {
+                self.say_where_all_fight(nets);
+            }
             self.watch.set(self.wanted.saturating_sub(self.missing() + fights as u32), self.wanted);
             if self.is_stopped() {
                 break;
@@ -1578,6 +1581,40 @@ impl<'a> Router<'a> {
             }
         }
         out
+    }
+
+    /// For the log: how many millimetres of track and vias are in conflict by layer, by class, and in the worst squares of 10 mm.
+    fn say_where_all_fight(&self, nets: &[u32]) {
+        let sheet = self.maps.grid.sheet;
+        // By layer (the last one for vias), class, and square.
+        let [mut layers, mut classes, mut squares] = [(); 3].map(|_| std::collections::BTreeMap::<String, f64>::new());
+        for &net in nets {
+            let (wide, neck) = self.maps.of_net[net as usize];
+            let class = self.task.nets[net as usize].class;
+            for w in &self.routes[net as usize].wires {
+                for (s, &thin) in w.nodes.windows(2).zip(&w.thin) {
+                    let [a, b] = [s[0], s[1]].map(|n| self.layer(n));
+                    let bad = if a != b {
+                        self.maps.of_via(self.maps.via_of[class][thin as usize] as usize).uses(s[0] as usize % sheet) > 1
+                    } else {
+                        s.iter().any(|&n| self.maps.uses(if thin > 0 { neck } else { wide } as usize, n as usize) > 1)
+                    };
+                    if bad {
+                        let [p, q] = [s[0], s[1]].map(|n| self.maps.grid.point(n as usize % sheet));
+                        let long = if a == b { (p - q).length() / MM } else { 1.0 };
+                        let on = if a == b { format!("layer {}", a + 1) } else { "vias".to_string() };
+                        *squares.entry(format!("{on} at {:.0}, {:.0}", (p.x / MM / 10.0).floor() * 10.0, (p.y / MM / 10.0).floor() * 10.0)).or_default() += long;
+                        *classes.entry(format!("{on} {}", self.task.classes[class].name)).or_default() += long;
+                        *layers.entry(on).or_default() += long;
+                    }
+                }
+            }
+        }
+        for (what, all) in [("layers", layers), ("classes", classes), ("squares", squares)] {
+            let mut all: Vec<_> = all.into_iter().collect();
+            all.sort_by(|a, b| b.1.total_cmp(&a.1));
+            self.say(|| format!("  fights by {what}: {}", all.iter().take(24).map(|(k, v)| format!("{k}: {v:.0}")).collect::<Vec<_>>().join("; ")));
+        }
     }
 
     /// Makes the places of conflicts more expensive for good.

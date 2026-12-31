@@ -129,7 +129,7 @@ pub fn joined(board: &Board, rules: &Rules) -> Vec<Joined> {
             continue;
         }
         for &layer in &layers {
-            let own = Item::parts(f).filter(|i| matches!(i, Item::Shape(..)) && i.net().is_none_or(|n| n == NetId::NONE) && outlines.has_copper(*i, layer));
+            let own = Item::parts(f).filter(|i| matches!(i, Item::Shape(..)) && i.net().is_none_or(|n| n == NetId::NONE) && i.layers(board).contains(layer));
             let mut all = PolySet::default();
             own.for_each(|i| all.append(outlines.polygons(i, layer, 0, Fit::Outside)));
             if all.is_empty() {
