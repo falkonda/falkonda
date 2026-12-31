@@ -4,7 +4,7 @@ use super::Parts;
 use super::first::START;
 use super::older::SENS;
 
-const NAMES: [&str; 26] = [
+const NAMES: [&str; 27] = [
     "microphones over I2S",
     "the CAN bus",
     "sleep that keeps the radio in step",
@@ -31,6 +31,7 @@ const NAMES: [&str; 26] = [
     "sound that goes to the pins for voltages",
     "fast readings of voltages that go to memory by themselves",
     "SDIO as the one that is asked",
+    "the wave that the pins for voltages make by themselves",
 ];
 
 impl Parts {
@@ -76,11 +77,24 @@ impl Parts {
         self.missing |= 1 << what;
     }
 
-    /// And for the ESP32-S2.
+    /// And for the ESP32-S2, whose parts stand at two addresses.
     pub(super) fn see_missing_s2(&mut self, at: u32, value: u32) {
         let has = |bit: u32| value >> bit & 1 != 0;
-        let what = match at {
-            0x6001_30A0 if has(6) || has(7) => 7,
+        let part = |k: u32| self.own(super::older::SOUNDS[0] + k);
+        let what = match at & 0xF_FFFF {
+            _ if !matches!(at >> 20, 0x3F4 | 0x600) => return,
+            0x0_F030 if has(29) && part(0xA8) >> 5 & 1 != 0 => 17,
+            0x0_F030 if has(29) && part(0x08) >> 6 & 1 != 0 => 14,
+            0x0_F034 if has(29) => if part(0xA8) & 1 != 0 { 16 } else { 0 },
+            0x0_4F00..=0x0_4F1C if value & 0xFF != 0 => 8,
+            0x0_80F8 if has(31) => 3,
+            0x0_8108 if has(31) => 19,
+            0x0_891C if has(16) => 26,
+            0x1_3010 | 0x2_7010 if value & 0x7FFF != 0 => 7,
+            0x2_4030 | 0x2_5030 if has(30) => 6,
+            0x2_B000 if !has(0) => 1,
+            0x3_D000..=0x3_EFFF if value != 0 => 10,
+            0x4_0060 if has(12) => 23,
             _ => return,
         };
         self.missing |= 1 << what;
@@ -109,6 +123,7 @@ impl Parts {
             }
             0x4_8478 if has(31) => 22,
             0x4_8018 if has(24) => 3,
+            0x4_8898 if has(16) => 26,
             0x4_8884 if has(12) => 19,
             0x4_4F00..=0x4_4F1C if value & 0xFF != 0 => 8,
             0x5_3010 | 0x6_7010 if value & 0x7FFF != 0 => 7,

@@ -491,8 +491,10 @@ impl Parts {
         now: u64,
         space: &mut Space,
     ) -> Option<()> {
-        if self.has_lines && self.model() == Model::S3 {
-            self.see_missing_s3(at, value);
+        match self.model() {
+            Model::S3 if self.has_lines => self.see_missing_s3(at, value),
+            Model::S2 if self.has_lines => self.see_missing_s2(at, value),
+            _ => {}
         }
         if self.otg.is_some() && OTG.contains(&at) {
             self.latest = self.latest.max(now);
