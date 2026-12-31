@@ -89,6 +89,54 @@ struct Pair {
 }
 
 const NONE: u32 = u32::MAX;
+/// The digits of a place on the curve that say how far it is across. The others say how far up.
+const ACROSS: u32 = 0x5555_5555;
+/// So many corners outside of the box are looked at one by one before the rest of them is skipped.
+const PATIENCE: u32 = 6;
+
+/// Where the curve comes back into the box from `min` to `max` after a place outside of it.
+fn after(z: u32, mut min: u32, mut max: u32) -> Option<u32> {
+    let mut found = None;
+    for digit in (0..32).rev() {
+        let (own, lower) = (1u32 << digit, below(digit));
+        match (z & own != 0, min & own != 0, max & own != 0) {
+            (false, false, true) => {
+                found = Some((min & !lower) | own);
+                max = (max & !own) | lower;
+            }
+            (false, true, true) => return Some(min),
+            (true, false, false) => return found,
+            (true, false, true) => min = (min & !lower) | own,
+            _ => {}
+        }
+    }
+    found
+}
+
+/// Where the curve was in the box from `min` to `max` for the last time before a place outside of it.
+fn before(z: u32, mut min: u32, mut max: u32) -> Option<u32> {
+    let mut found = None;
+    for digit in (0..32).rev() {
+        let (own, lower) = (1u32 << digit, below(digit));
+        match (z & own != 0, min & own != 0, max & own != 0) {
+            (false, false, true) => max = (max & !own) | lower,
+            (false, true, true) => return found,
+            (true, false, false) => return Some(max),
+            (true, false, true) => {
+                found = Some((max & !own) | lower);
+                min = (min & !lower) | own;
+            }
+            _ => {}
+        }
+    }
+    found
+}
+
+/// The digits below this one that belong to the same direction.
+fn below(digit: u32) -> u32 {
+    let axis = if digit.is_multiple_of(2) { ACROSS } else { !ACROSS };
+    axis & ((1u32 << digit) - 1)
+}
 
 #[derive(Clone, Copy)]
 struct Corner {
@@ -99,10 +147,8 @@ struct Corner {
     y: f64,
     previous: u32,
     next: u32,
-    /// Its place along a curve that keeps near points together.
-    z: u32,
-    previous_z: u32,
-    next_z: u32,
+    /// Its place in the order along the curve.
+    rank: u32,
 }
 
 /// The corners of all rings in one circle, so that the last of a ring is followed by the first
@@ -116,6 +162,9 @@ struct Corners {
     /// First and last corner of each ring.
     ends: Vec<(u32, u32)>,
     first: Option<u32>,
+    /// All corners along a curve that keeps near points together, and where they are on it.
+    order: Vec<u32>,
+    places: Vec<u32>,
 }
 
 impl Corners {
@@ -127,6 +176,8 @@ impl Corners {
             along: Vec::new(),
             ends: vec![(NONE, NONE); set.polygons.len()],
             first: None,
+            order: Vec::new(),
+            places: Vec::new(),
         };
         let mut tail = NONE;
         for (i, p) in set.polygons.iter().enumerate() {
@@ -194,7 +245,7 @@ impl Corners {
         let new = self.all.len() as u32;
         let (previous, next) = if last == NONE { (new, new) } else { (last, self.all[last as usize].next) };
         let (x, y) = (p.x as f64, p.y as f64);
-        self.all.push(Corner { index, ring, x, y, previous, next, z: 0, previous_z: NONE, next_z: NONE });
+        self.all.push(Corner { index, ring, x, y, previous, next, rank: NONE });
         self.all[next as usize].previous = new;
         self.all[previous as usize].next = new;
         new
@@ -232,22 +283,20 @@ impl Corners {
         let mut p = start;
         loop {
             let c = self.all[p as usize];
-            let z = self.curve(c.x, c.y);
-            self.all[p as usize].z = z;
-            order.push(p);
+            order.push((self.curve(c.x, c.y), p));
             p = c.next;
             if p == start {
                 break;
             }
         }
-        order.sort_by(|&a, &b| {
+        order.sort_by(|&(za, a), &(zb, b)| {
             let (a, b) = (&self.all[a as usize], &self.all[b as usize]);
-            a.z.cmp(&b.z).then(a.x.total_cmp(&b.x)).then(a.y.total_cmp(&b.y)).then(a.index.cmp(&b.index))
+            za.cmp(&zb).then(a.x.total_cmp(&b.x)).then(a.y.total_cmp(&b.y)).then(a.index.cmp(&b.index))
         });
-        for w in order.windows(2) {
-            self.all[w[0] as usize].next_z = w[1];
-            self.all[w[1] as usize].previous_z = w[0];
+        for (rank, &(_, p)) in order.iter().enumerate() {
+            self.all[p as usize].rank = rank as u32;
         }
+        (self.places, self.order) = order.into_iter().unzip();
     }
 
     /// The place of a point along a Z-order curve.
@@ -290,17 +339,53 @@ impl Corners {
         };
         let min = self.curve(pa.x.min(pb.x.min(pc.x)), pa.y.min(pb.y.min(pc.y)));
         let max = self.curve(pa.x.max(pb.x.max(pc.x)), pa.y.max(pb.y.max(pc.y)));
-        !self.near(b, min, max).any(blocks)
+        !self.near(b, min, max, blocks)
     }
 
-    /// The corners with a place on the curve from `min` to `max`, first those after `p`.
-    fn near(&self, p: u32, min: u32, max: u32) -> impl Iterator<Item = u32> + '_ {
-        let step = |i: u32| (i != NONE).then_some(i);
-        let after = std::iter::successors(step(self.all[p as usize].next_z), move |&i| step(self.all[i as usize].next_z));
-        let after = after.take_while(move |&i| self.all[i as usize].z <= max);
-        let before =
-            std::iter::successors(step(self.all[p as usize].previous_z), move |&i| step(self.all[i as usize].previous_z));
-        after.chain(before.take_while(move |&i| self.all[i as usize].z >= min))
+    /// Goes through the corners in the box between two places on the curve until `f` is true, first those after `p`
+    /// and then those before it. Says if it was true for one.
+    fn near(&self, p: u32, min: u32, max: u32, mut f: impl FnMut(u32) -> bool) -> bool {
+        let places = &self.places[..];
+        let is_inside = |z: u32| {
+            let within = |axis: u32| (min & axis..=max & axis).contains(&(z & axis));
+            within(ACROSS) && within(!ACROSS)
+        };
+        let rank = self.all[p as usize].rank as usize;
+        let (mut at, mut missed) = (rank + 1, 0);
+        while at < places.len() && places[at] <= max {
+            if is_inside(places[at]) {
+                if f(self.order[at]) {
+                    return true;
+                }
+                missed = 0;
+            } else if missed < PATIENCE {
+                missed += 1;
+            } else {
+                let Some(z) = after(places[at], min, max) else { break };
+                at += places[at..].partition_point(|&p| p < z);
+                missed = 0;
+                continue;
+            }
+            at += 1;
+        }
+        let (mut end, mut missed) = (rank, 0);
+        while end > 0 && places[end - 1] >= min {
+            if is_inside(places[end - 1]) {
+                if f(self.order[end - 1]) {
+                    return true;
+                }
+                missed = 0;
+            } else if missed < PATIENCE {
+                missed += 1;
+            } else {
+                let Some(z) = before(places[end - 1], min, max) else { break };
+                end = places[..end].partition_point(|&p| p <= z);
+                missed = 0;
+                continue;
+            }
+            end -= 1;
+        }
+        false
     }
 
     fn is_ear_of_ring(&self, p: u32) -> bool {
@@ -319,13 +404,13 @@ impl Corners {
         let min = self.curve(own.x - reach, own.y - reach);
         let limit = self.distance as i64 * self.distance as i64;
         let (mut best, mut nearest) = (i64::MAX, None);
-        for i in self.near(p, min, max) {
+        self.near(p, min, max, |i| {
             let c = &self.all[i as usize];
             if c.ring == own.ring {
                 let along = &self.along[c.ring as usize];
                 let direct = (along[c.index as usize] - along[own.index as usize]).abs();
                 if direct.min(along[along.len() - 1] - direct) < reach {
-                    continue;
+                    return false;
                 }
             }
             let (dx, dy) = (c.x - own.x, c.y - own.y);
@@ -333,7 +418,8 @@ impl Corners {
             if distance > 0 && distance < limit && distance < best && self.is_ear_of_ring(i) {
                 (best, nearest) = (distance, Some(i));
             }
-        }
+            false
+        });
         nearest
     }
 
@@ -364,5 +450,31 @@ impl Corners {
             }
         }
         found
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Both ways of the curve against looking at each place of a small one.
+    #[test]
+    fn the_curve_comes_back_where_it_should() {
+        let place = |x: u32, y: u32| (0..3).fold(0, |z, d| z | (x >> d & 1) << (2 * d) | (y >> d & 1) << (2 * d + 1));
+        for corner in 0..64u32 * 64 {
+            let (a, b) = (corner % 64, corner / 64);
+            let (low, high) = ([a % 8, a / 8], [b % 8, b / 8]);
+            if low[0] > high[0] || low[1] > high[1] {
+                continue;
+            }
+            let mut inside: Vec<u32> =
+                (low[0]..=high[0]).flat_map(|x| (low[1]..=high[1]).map(move |y| place(x, y))).collect();
+            inside.sort_unstable();
+            let (min, max) = (place(low[0], low[1]), place(high[0], high[1]));
+            for z in (0..64).filter(|z| !inside.contains(z)) {
+                assert_eq!(after(z, min, max), inside.iter().copied().find(|&i| i > z), "{z} {min} {max}");
+                assert_eq!(before(z, min, max), inside.iter().rev().copied().find(|&i| i < z), "{z} {min} {max}");
+            }
+        }
     }
 }

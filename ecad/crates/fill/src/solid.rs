@@ -54,9 +54,12 @@ impl<'a> Site<'a> {
         let spokes = self.spokes(plot, layer, &reliefs.spoked);
         let zones = self.zone_clearances(plot, layer, fills);
         let mut missed = PolySet::new();
+        let mut is_cut = false;
         if !spokes.is_empty() {
             let mut test = fill.clone();
             test.subtract(&cuts);
+            let cut = test.clone();
+            let before = fill.polygons.len();
             if !zones.is_empty() {
                 test.subtract(&zones);
             }
@@ -74,8 +77,13 @@ impl<'a> Site<'a> {
                     missed.push(spoke.clone());
                 }
             }
+            if fill.polygons.len() == before {
+                (fill, is_cut) = (cut, true);
+            }
         }
-        fill.subtract(&cuts);
+        if !is_cut {
+            fill.subtract(&cuts);
+        }
         if let Some(by) = shrink {
             fill.inflate(-by, Corners::ChamferAll, max_error);
             if !rings.is_empty() {
@@ -114,17 +122,22 @@ impl<'a> Site<'a> {
         for &item in reliefs.spoked.iter().filter(|i| matches!(i, Item::Pad(..))) {
             cuts.append(self.hole_area(item, 0));
         }
-        fill.intersect(&limit);
-        fill.subtract(&cuts);
-
         let mut missed_copper = missed.clone();
-        if !missed.is_empty() {
-            missed_copper.intersect(&limit);
-            missed_copper.subtract(&cuts);
-        }
         let mut apron = wide;
-        apron.subtract(&limit);
-        apron.subtract(&cuts);
+        rayon::join(
+            || {
+                fill.intersect(&limit);
+                fill.subtract(&cuts);
+            },
+            || {
+                if !missed.is_empty() {
+                    missed_copper.intersect(&limit);
+                    missed_copper.subtract(&cuts);
+                }
+                apron.subtract(&limit);
+                apron.subtract(&cuts);
+            },
+        );
         let draft = Draft { whole: fill.clone(), apron: apron.clone(), missed, missed_copper, solid };
         if !zones.is_empty() {
             fill.subtract(&zones);

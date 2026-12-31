@@ -10,6 +10,7 @@ use ecad_sexpr::NodeId;
 use ecad_shape::closed::board_area_or;
 use ecad_shape::item::{Outlines, hole};
 use ecad_shape::{Machining, Shape, Tree};
+use rayon::prelude::*;
 use std::collections::HashMap;
 
 pub(crate) struct Site<'a> {
@@ -62,7 +63,6 @@ impl<'a> Crowd<'a> {
     }
 }
 
-
 impl<'a> Site<'a> {
     pub fn new(outlines: &'a Outlines<'a>, check: &'a Checker<'a>, rules: &'a Rules) -> Site<'a> {
         let board = outlines.board;
@@ -70,7 +70,9 @@ impl<'a> Site<'a> {
         let zones = board.zones.iter().map(|z| (None, z));
         let zones = zones.chain(board.footprints.iter().flat_map(|f| f.zones.iter().map(move |z| (Some(f), z))));
         let enabled: LayerSet = board.layers.iter().map(|l| l.layer).collect();
+        let zones: Vec<_> = zones.collect();
         let plots: Vec<Plot> = zones
+            .into_par_iter()
             .map(|(f, z)| Plot::new(f, z, &Item::Zone(f, z).id(board).unwrap_or_default(), enabled))
             .collect();
         let edge = board_area_or(board, setup.max_error, || {
@@ -84,7 +86,7 @@ impl<'a> Site<'a> {
         let numbers = contacts.items.iter().enumerate();
         let numbers = numbers.filter_map(|(i, c)| Some((c.item.node()?, i))).collect();
         let boxes: Vec<Rect> = plots.iter().map(|p| p.bounds).collect();
-        let boxed = |i: Item<'a>| (i, bounds(outlines, i));
+        let boxed = |items: Vec<Item<'a>>| Crowd::new(items.into_par_iter().map(|i| (i, bounds(outlines, i))).collect());
         let pads = board.footprints.iter().flat_map(|f| f.pads.iter().map(move |p| Item::Pad(f, p)));
         let mut tracks: Vec<Item> = board.tracks.iter().map(Item::Track).collect();
         tracks.extend(board.vias.iter().map(Item::Via));
@@ -105,9 +107,9 @@ impl<'a> Site<'a> {
             board_area: edge.area,
             contacts,
             numbers,
-            pads: Crowd::new(pads.map(boxed).collect()),
-            tracks: Crowd::new(tracks.into_iter().map(boxed).collect()),
-            drawings: Crowd::new(drawings(board).into_iter().map(boxed).collect()),
+            pads: boxed(pads.collect()),
+            tracks: boxed(tracks),
+            drawings: boxed(drawings(board)),
         }
     }
 
