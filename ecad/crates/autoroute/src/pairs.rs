@@ -293,13 +293,13 @@ impl Task {
             let limit = MUCH_WIDER * fat_on(0).min(fat_on(last));
             let good: Vec<usize> = (0..=last).filter(|&l| l == 0 || l == last || fat_on(l) <= limit || is_wished(l) || pair.ruled >> l & 1 == 1).collect();
             let own = &self.nets[pair.nets[0] as usize];
-            let (dear, alone, goes_down, no_vias, whole, lane) = (own.dear.clone(), own.alone, own.goes_down, own.no_vias, own.whole, own.lane);
+            let (dear, alone, goes_down, no_vias, whole) = (own.dear.clone(), own.alone, own.goes_down, own.no_vias, own.whole);
             let barred = (0..=last).filter(|l| !good.contains(l)).fold(own.barred, |b, l| b | 1 << l);
             let fat: Vec<f64> = (0..=last).map(|l| if good.contains(&l) { fat_on(l) } else { fat_on(0) }).collect();
             let pitch = good.iter().map(|&l| pair.pitch(l)).fold(0.0, f64::max);
             let class = *classes.entry((base, fat.iter().map(|f| f.to_bits()).collect(), [pitch.to_bits(), pair.wide_in])).or_insert_with(|| self.add_class(base, &fat, pitch));
             let net = self.nets.len() as u32;
-            self.nets.push(Net { class, width: fat.clone(), neck: fat, narrow: 1.5, barred, dear, alone, lane, goes_down, no_vias, whole, of_pair: Some(i), ..Default::default() });
+            self.nets.push(Net { class, width: fat.clone(), neck: fat, narrow: 1.5, barred, dear, alone, goes_down, no_vias, whole, of_pair: Some(i), ..Default::default() });
             plans.push((i, net, stations));
         }
         let mut kept_out: Vec<(usize, u64)> = classes.iter().map(|((.., [_, areas]), &class)| (class, *areas)).filter(|c| c.1 != 0).collect();
@@ -808,7 +808,7 @@ fn gate_pin(net: u32, s: &Station) -> Pin {
         (1 << l, Arc::new(Solid { parts, boxes, bounds }))
     });
     Pin {
-        net, node: None, copper: copper.collect(), center: s.middle, width: 2.0 * DOT, is_pad: false, takes_vias: false, keeps_solder: false, is_contact: false, is_below_chip: false, is_deep: false, ways_down: 1, middle: None,
+        net, node: None, copper: copper.collect(), center: s.middle, width: 2.0 * DOT, is_pad: false, takes_vias: false, keeps_solder: false, is_contact: false, is_below_chip: false, ways_down: 1, middle: None,
         // No pad has these numbers.
         group: u32::MAX - s.pins[0], joints: Vec::new(), gates: s.gates.clone(),
     }

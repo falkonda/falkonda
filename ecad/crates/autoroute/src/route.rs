@@ -484,7 +484,7 @@ impl<'a> Router<'a> {
             }
             changed = Some(places);
         }
-        self.bargain(nets);
+        self.fight_once_more(nets);
         self.trade(nets);
         self.keep_ground_whole(nets);
         self.keep_together(nets);
@@ -830,19 +830,20 @@ impl<'a> Router<'a> {
         let dear = &self.task.nets[net as usize].dear;
         /// A step where a fast signal has no plane beside it.
         const ALONE: f32 = 2.0;
-        /// A via of a fast signal: it sends back a part of it, and leaves its plane.
-        let fast_via: f32 = std::env::var("FASTVIA").map_or(2.0, |v| v.parse().unwrap());
+        /// A via of a fast signal: it sends back a part of it, and leaves its plane. People go far around to have only one at each end
+        /// of a line. That is what it costs in the end; while everything still looks for a place, that would leave no room for others.
+        const FAST_VIA: f32 = 2.0;
+        const FAST_VIA_SETTLED: f32 = 10.0;
         let alone = self.task.nets[net as usize].alone;
-        let lane = self.task.nets[net as usize].lane;
-        let other: f32 = std::env::var("LANE").map_or(1.0, |v| v.parse().unwrap());
-        let times = |l: usize| dear.get(l).copied().unwrap_or(if alone >> l & 1 == 1 { ALONE } else { 1.0 }) * if lane.is_some_and(|own| own != l) { other } else { 1.0 };
+        let times = |l: usize| dear.get(l).copied().unwrap_or(if alone >> l & 1 == 1 { ALONE } else { 1.0 });
         let layers = self.costs.layers.iter().enumerate().map(|(l, costs)| costs.map(|c| c * times(l))).collect();
         let goes_down = self.task.nets[net as usize].goes_down.is_on(!self.task.shorts.is_empty());
         // Each ball has its place to go down once all have a way, and vias that are not needed for that are as bad as elsewhere.
         let via = if goes_down && !self.is_settled { self.costs.via.min((crate::balls::PRICE * MM / self.maps.grid.step) as f32) } else { self.costs.via };
         let is_fast = (!goes_down || self.is_settled) && (self.task.nets[net as usize].edge.is_some() || self.task.nets[net as usize].partner.is_some());
-        let via = if is_fast { via * fast_via } else { via };
-        let short = if is_fast && self.is_settled && fast_via != 2.0 { self.costs.short.max(1.0) } else { self.costs.short };
+        let via = if is_fast { via * if self.is_settled { FAST_VIA_SETTLED } else { FAST_VIA } } else { via };
+        // A laser hole takes less room, but is no better for the signal.
+        let short = if is_fast && self.is_settled { self.costs.short.max(1.0) } else { self.costs.short };
         // What goes down below a chip has to come up at its other end, but nowhere in between.
         let steps = |mm: f64| (mm * MM / self.maps.grid.step) as f32;
         // Nets with more pads are supplies, whose vias lead to a plane.
@@ -854,7 +855,7 @@ impl<'a> Router<'a> {
         } else {
             (Vec::new(), (0.0, 0.0))
         };
-        (is_fast || !dear.is_empty() || alone != 0 || goes_down || lane.is_some()).then(|| Costs { via, layers, near, far, short, ..self.costs })
+        (is_fast || !dear.is_empty() || alone != 0 || goes_down).then(|| Costs { via, layers, near, far, short, ..self.costs })
     }
 
     /// Finds what the wires cost with the current costs.
@@ -910,7 +911,7 @@ impl<'a> Router<'a> {
 
     /// Where nets have no way, supplies that need not be wide get thin. What room is left at the end makes them
     /// wide again.
-    pub(crate) fn give_way(&mut self) {
+    fn give_way(&mut self) {
         if self.missing() > 0 {
             self.make_thin(&self.wide_ones());
         }
@@ -1341,7 +1342,7 @@ impl<'a> Router<'a> {
         let (mut most, mut waited) = (0, 0);
         for round in 1..=rounds {
             self.round = round;
-            if round > WAITS {
+            if round > WAITS && !self.is_settled {
                 self.make_thin(&self.wide_ones());
             }
             let mut again = Vec::new();

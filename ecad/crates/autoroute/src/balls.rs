@@ -67,11 +67,6 @@ pub(crate) fn mark(board: &Board, task: &mut Task) {
                 let net = &mut task.nets[p.net.0 as usize];
                 net.goes_down = net.goes_down.max(if has_room { Down::Always } else { Down::Short });
             }
-            let inside = Rect::of(at.iter().map(|b| b.round())).grown((-1.5 * pitch) as Nm);
-            for p in pads.iter().filter(|p| p.net.0 != 0 && inside.contains(p.position)) {
-                let own = task.nets[p.net.0 as usize].pins.clone();
-                own.iter().filter(|&&i| task.pins[i as usize].center.round() == p.position).copied().collect::<Vec<_>>().into_iter().for_each(|i| task.pins[i as usize].is_deep = true);
-            }
             look_ahead(task, &pads.iter().map(|p| (p.position.vec(), p.net.0)).collect::<Vec<_>>());
             let rim = Rect::of(at.iter().map(|b| b.round())).grown((-pitch / 2.0) as Nm);
             pads.iter().filter(|p| rim.contains(p.position)).for_each(|p| lead_between(task, p.position.vec(), p.net.0, pitch, ball));
