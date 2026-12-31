@@ -12,7 +12,6 @@ use ecad_bench::{Act, First, Tips, Verdict, three};
 use ecad_board::{Board, Layer, NetId};
 use ecad_geom::{Pt, Rect};
 use ecad_roles::PadRef;
-use ecad_schematic::Design;
 use std::sync::mpsc::{Receiver, TryRecvError, channel};
 use std::sync::{Arc, Weak};
 
@@ -241,7 +240,7 @@ impl App {
             return;
         }
         let settings = self.power.settings(doc);
-        let design: Option<Design> = self.halves().find_map(|d| Some(d.pages.as_ref()?.design.clone()));
+        let design = self.drawing();
         let board = doc.board.clone();
         let (send, running) = channel();
         let wake = self.wake.clone();

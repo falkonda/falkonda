@@ -483,7 +483,7 @@ impl App {
         }
         let Some(old) = &self.differs.old else { return };
         let settings = crate::doing::settings(self, &old.doc, doc);
-        let design = self.halves().find_map(|d| Some(d.pages.as_ref()?.design.clone()));
+        let design = self.drawing();
         let boards = [old.doc.board.clone(), doc.board.clone()];
         let (project, pool, wake) = (old.project.clone(), self.compute.pool.clone(), self.wake.clone());
         self.differs.doing.begin(boards, project, design, settings, pool, wake);
