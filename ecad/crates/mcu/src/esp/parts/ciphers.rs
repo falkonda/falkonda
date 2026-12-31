@@ -35,6 +35,38 @@ const SHORT_START: [u32; 8] = [
 ];
 const OLD_START: [u32; 5] = [0x6745_2301, 0xEFCD_AB89, 0x98BA_DCFE, 0x1032_5476, 0xC3D2_E1F0];
 
+/// The start of the long checksums, also of those of which only a part is used: they are told apart by a name.
+const LONGER: [u64; 8] = [
+    0xCBBB_9D5D_C105_9ED8,
+    0x629A_292A_367C_D507,
+    0x9159_015A_3070_DD17,
+    0x152F_ECD8_F70E_5939,
+    0x6733_2667_FFC0_0B31,
+    0x8EB4_4A87_6858_1511,
+    0xDB0C_2E0D_64F9_8FA7,
+    0x47B5_481D_BEFA_4FA4,
+];
+const LONGEST: [u64; 8] = [
+    0x6A09_E667_F3BC_C908,
+    0xBB67_AE85_84CA_A73B,
+    0x3C6E_F372_FE94_F82B,
+    0xA54F_F53A_5F1D_36F1,
+    0x510E_527F_ADE6_82D1,
+    0x9B05_688C_2B3E_6C1F,
+    0x1F83_D9AB_FB41_BD6B,
+    0x5BE0_CD19_137E_2179,
+];
+
+fn named_start(name: &[u8]) -> [u64; 8] {
+    let mut state = LONGEST.map(|w| w ^ 0xA5A5_A5A5_A5A5_A5A5);
+    let mut block = [0; 128];
+    block[..name.len()].copy_from_slice(name);
+    block[name.len()] = 0x80;
+    block[127] = name.len() as u8 * 8;
+    sha2::compress512(&mut state, &[*GenericArray::from_slice(&block)]);
+    state
+}
+
 impl Parts {
     fn bytes(&self, at: u32, count: u32) -> Vec<u8> {
         (0..count.div_ceil(4)).flat_map(|k| self.get(at + k * 4).to_le_bytes()).collect()
@@ -54,7 +86,7 @@ impl Parts {
         let is_on = value != 0;
         match k {
             0x10 | 0x14 if is_on => {
-                let text = self.bytes(base::DIGEST + 0x80, 64);
+                let text = self.bytes(base::DIGEST + 0x80, self.digest_block());
                 self.digest(&text, k == 0x14);
             }
             0x1C | 0x20 if is_on => {
@@ -67,7 +99,34 @@ impl Parts {
         }
     }
 
+    /// How many bytes go in at once. The ESP32-S3 and S2 have the long kinds too.
+    fn digest_block(&self) -> u32 {
+        if self.model().is_like_s3() && self.get(base::DIGEST) & 7 > 2 { 128 } else { 64 }
+    }
+
+    fn long_digest(&mut self, text: &[u8], goes_on: bool) {
+        let mut state = match self.get(base::DIGEST) & 7 {
+            3 => LONGER,
+            5 => named_start(b"SHA-512/224"),
+            6 => named_start(b"SHA-512/256"),
+            _ => LONGEST,
+        };
+        if goes_on {
+            let old = self.bytes(base::DIGEST + 0x40, 64);
+            for (s, b) in state.iter_mut().zip(old.chunks_exact(8)) {
+                *s = b.iter().fold(0, |all, b| all << 8 | u64::from(*b));
+            }
+        }
+        let blocks: Vec<_> = text.chunks_exact(128).map(|b| *GenericArray::from_slice(b)).collect();
+        sha2::compress512(&mut state, &blocks);
+        let bytes: Vec<u8> = state.iter().flat_map(|w| w.to_be_bytes()).collect();
+        self.set_bytes(base::DIGEST + 0x40, &bytes);
+    }
+
     fn digest(&mut self, text: &[u8], goes_on: bool) {
+        if self.digest_block() == 128 {
+            return self.long_digest(text, goes_on);
+        }
         let kind = self.get(base::DIGEST) & 7;
         let mut state = [0u32; 8];
         for (k, s) in state.iter_mut().enumerate() {
@@ -100,7 +159,7 @@ impl Parts {
 
     pub(super) fn try_digest(&mut self, space: &mut Space) {
         let Some(goes_on) = self.ciphers.digest else { return };
-        let count = self.get(base::DIGEST + 0x0C) as usize * 64;
+        let count = (self.get(base::DIGEST + 0x0C) * self.digest_block()) as usize;
         if let Some(text) = self.fetch(carrier::DIGEST, count, space) {
             self.ciphers.digest = None;
             self.digest(&text, goes_on);
