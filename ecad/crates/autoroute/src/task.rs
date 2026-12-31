@@ -451,6 +451,12 @@ pub struct Task {
     pub cuts: Option<Arc<Cuts>>,
     /// Places that others stay out of if they can.
     pub quiet: Vec<Quiet>,
+    /// Lines that belong together, by their numbers on the board, see [`crate::buses`].
+    pub buses: Vec<Vec<u32>>,
+    /// To which of them a net belongs, by its number on the board.
+    pub bus_of: HashMap<u32, usize>,
+    /// Chips and their capacitors, see [`crate::loops`].
+    pub loops: Vec<[ecad_roles::PadRef; 2]>,
     /// Vias that need not go through the whole board, if any may be used.
     pub shorts: Vec<Short>,
 }
@@ -1179,6 +1185,9 @@ impl Task {
             plan,
             cuts,
             quiet: Vec::new(),
+            buses: crate::buses::find(&roles),
+            bus_of: HashMap::new(),
+            loops: crate::loops::find(board, &roles),
         };
         let with_planes = task.planes.iter().fold(task.plane_layers, |l, p| l | p.layers);
         task.pairs = pairs::find(board, &intent, &r.checker, &task.layers, stack, with_planes);
@@ -1206,6 +1215,7 @@ impl Task {
         task.find_necks();
         task.find_cold_pads(board, &roles);
         task.find_ways_down(board, &roles);
+        task.bus_of = task.buses.iter().enumerate().flat_map(|(i, all)| all.iter().map(move |&n| (n, i))).collect();
         task.find_power(board, &roles, &intent);
         let alone = crate::layers::alone(&task, &roles);
         task.nets.iter_mut().filter(|n| n.edge.is_some()).for_each(|n| n.alone = alone);

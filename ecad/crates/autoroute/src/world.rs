@@ -124,6 +124,32 @@ impl<'a> World<'a> {
         self.unused.push(handle);
     }
 
+    /// How much of a track has a track of some other net on its layer that is at most so far away, from middle to middle.
+    pub fn beside(&self, p: &Piece, reach: f64, is_mate: impl Fn(u32) -> bool) -> f64 {
+        const STEP: f64 = 200_000.0;
+        let (xs, ys) = self.squares_of(&p.bounds(), reach);
+        let cells = ys.flat_map(|y| xs.clone().map(move |x| (x, y)));
+        let mut near: Vec<Handle> = cells.flat_map(|(x, y)| &self.squares[y * self.columns + x]).copied().collect();
+        near.sort_unstable();
+        near.dedup();
+        let near = near.into_iter().filter_map(|h| self.pieces[h as usize].as_ref());
+        let mates: Vec<&Piece> = near.filter(|q| q.drill == 0.0 && q.layers & p.layers != 0 && q.net != p.net && is_mate(q.net)).collect();
+        if mates.is_empty() {
+            return 0.0;
+        }
+        let long = (p.b - p.a).length();
+        let count = (long / STEP).ceil().max(1.0);
+        let is_near = |i: &usize| {
+            let at = p.a + (p.b - p.a).scaled((*i as f64 + 0.5) / count);
+            mates.iter().any(|q| {
+                let way = q.b - q.a;
+                let part = ((at - q.a).dot(way) / way.dot(way).max(1.0)).clamp(0.0, 1.0);
+                (q.a + way.scaled(part) - at).length() <= reach
+            })
+        };
+        (0..count as usize).filter(is_near).count() as f64 / count * long
+    }
+
     pub fn fits(&self, p: &Piece) -> bool {
         self.missing(p, false) <= SLACK
     }

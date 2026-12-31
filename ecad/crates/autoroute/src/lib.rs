@@ -18,6 +18,7 @@
 
 mod areas;
 pub mod balls;
+mod buses;
 pub mod grid;
 pub mod bridge;
 pub mod chain;
@@ -33,6 +34,7 @@ pub mod layers;
 pub mod own;
 mod laid;
 pub mod leads;
+mod loops;
 pub mod pairs;
 mod parts;
 pub mod short;

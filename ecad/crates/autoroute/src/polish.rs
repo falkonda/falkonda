@@ -260,7 +260,7 @@ impl Tidy<'_> {
 
     /// The same, with what it pays for being where only others belong.
     fn looks(&self, s: &Strand, points: &[Vec2]) -> f64 {
-        looks(points, s.half) + quiet::price(self.task, s.net, s.layer, points)
+        looks(points, s.half) + quiet::price(self.task, s.net, s.layer, points) - crate::buses::saved(self, s, points)
     }
 
     /// The best way for a track whose first point moves, if it looks better than `limit`.

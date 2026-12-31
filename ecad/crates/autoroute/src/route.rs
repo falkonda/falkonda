@@ -456,6 +456,7 @@ impl<'a> Router<'a> {
             changed = Some(places);
         }
         self.keep_ground_whole(nets);
+        self.keep_together(nets);
         self.rescue(nets);
     }
 
@@ -802,15 +803,21 @@ impl<'a> Router<'a> {
         let layers = self.costs.layers.iter().enumerate().map(|(l, costs)| costs.map(|c| c * times(l))).collect();
         let goes_down = self.task.nets[net as usize].goes_down.is_on(!self.task.shorts.is_empty());
         let via = if goes_down { self.costs.via.min((crate::balls::PRICE * MM / self.maps.grid.step) as f32) } else { self.costs.via };
-        (!dear.is_empty() || alone != 0 || goes_down).then(|| Costs { via, layers, ..self.costs })
+        let is_fast = !goes_down && (self.task.nets[net as usize].edge.is_some() || self.task.nets[net as usize].partner.is_some());
+        let via = if is_fast { via * std::env::var("FAST_VIA").map_or(1.0, |v| v.parse().unwrap()) } else { via };
+        (is_fast || !dear.is_empty() || alone != 0 || goes_down).then(|| Costs { via, layers, ..self.costs })
     }
 
     /// Finds what the wires cost with the current costs.
     fn price_again(&mut self) {
+        self.price_these(&self.nets());
+    }
+
+    pub(crate) fn price_these(&mut self, nets: &[u32]) {
         /// A via that no other wire may take any more goes for nearly any way without it. A sum that is infinite could not tell
         /// whether the rest got better.
         const NOT_WANTED: f32 = 100.0;
-        for net in self.nets() {
+        for &net in nets {
             let own_costs = self.own_costs(net);
             let costs = own_costs.as_ref().unwrap_or(&self.costs);
             let mut wires = std::mem::take(&mut self.routes[net as usize].wires);
@@ -2425,6 +2432,11 @@ impl<'a> Router<'a> {
     /// Where the wires of a net go.
     fn nodes_of(&self, net: u32) -> Vec<Vec<u32>> {
         self.routes[net as usize].wires.iter().map(|w| w.nodes.clone()).collect()
+    }
+
+    /// Routes each wire of one net once more.
+    pub(crate) fn improve_one(&mut self, net: u32) {
+        self.improve(&[net], None);
     }
 
     /// Routes each wire once more, now that the others are where they are. If that was done before, only where

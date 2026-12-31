@@ -911,6 +911,7 @@ dependencies = [
  "ecad-shape",
  "ecad-signal",
  "ecad-stackup",
+ "ecad-ways",
  "rayon",
 ]
 
@@ -1112,6 +1113,7 @@ dependencies = [
  "ecad-signal",
  "ecad-stackup",
  "ecad-tune",
+ "ecad-ways",
  "rayon",
  "serde_json",
 ]
@@ -1314,6 +1316,7 @@ dependencies = [
  "ecad-pins",
  "ecad-product",
  "ecad-project",
+ "ecad-quality",
  "ecad-remarks",
  "ecad-render",
  "ecad-renew",
@@ -2135,6 +2138,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "ecad-quality"
+version = "0.2.0"
+dependencies = [
+ "ecad-advice",
+ "ecad-board",
+ "ecad-geom",
+ "ecad-roles",
+ "ecad-rules",
+ "ecad-shape",
+ "ecad-tune",
+]
+
+[[package]]
 name = "ecad-remarks"
 version = "0.2.0"
 dependencies = [
@@ -2621,6 +2637,16 @@ dependencies = [
  "ecad-signal",
  "ecad-sim",
  "rayon",
+]
+
+[[package]]
+name = "ecad-ways"
+version = "0.2.0"
+dependencies = [
+ "ecad-board",
+ "ecad-geom",
+ "ecad-roles",
+ "ecad-shape",
 ]
 
 [[package]]

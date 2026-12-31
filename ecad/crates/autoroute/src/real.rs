@@ -19,7 +19,7 @@ use std::collections::BTreeSet;
 pub struct Seen {
     /// The connections that are open.
     pub gaps: Vec<Gap>,
-    /// Short tracks for pads that too few spokes join to their planes.
+    /// Short tracks for pads that too few spokes join to their planes, or that are far from their capacitors.
     pub bridges: Vec<Piece>,
 }
 
@@ -48,5 +48,7 @@ pub fn look<'a>(router: &mut Router<'a>, tidy: &Tidy<'a>, board: &Board, rules: 
         router.correct(net.0, outline);
     }
     gaps.retain(|g| task.plan.counts(g.ends[0].at, g.ends[1].at));
-    Seen { gaps, bridges: bridges(router.task, &board, tidy) }
+    let mut bridges = bridges(router.task, &board, tidy);
+    bridges.extend(crate::loops::shortcuts(router.task, &board, tidy));
+    Seen { gaps, bridges }
 }
