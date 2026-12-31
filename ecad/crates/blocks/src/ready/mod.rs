@@ -5,7 +5,7 @@
 //! sheet. All numbers about chips are from their datasheets, in `chips.rs`.
 
 mod chips;
-mod draw;
+pub(crate) mod draw;
 pub(crate) mod lay;
 mod offers;
 mod power;
@@ -51,7 +51,7 @@ pub struct Note {
 }
 
 impl Ready {
-    fn new(
+    pub(crate) fn new(
         title: String,
         summary: String,
         check: Vec<String>,

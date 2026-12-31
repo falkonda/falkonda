@@ -74,7 +74,7 @@ pub fn sketch(chip: &Chip, why: String, bits: &[Bit]) -> (Drawing, At) {
     }
     d.wire(&[(12, RAIL), (x, RAIL)]);
     d.label("VIN", (x, RAIL), (1, 0));
-    d.ports.push(("VIN", Shape::Input, (12, RAIL), false));
+    d.ports.push(("VIN".into(), Shape::Input, (12, RAIL), false));
     d.ground_flag = vec![(22, RAIL + 7), (15, RAIL + 7)];
 
     // The chip.
@@ -151,7 +151,7 @@ pub fn sketch(chip: &Chip, why: String, bits: &[Bit]) -> (Drawing, At) {
     if !chip.symbol.contains(":SGM66") && !chip.symbol.contains("Linear") {
         d.flag((x - 4, RAIL));
     }
-    d.ports.push(("VOUT", Shape::Output, (x, RAIL), true));
+    d.ports.push(("VOUT".into(), Shape::Output, (x, RAIL), true));
 
     // What only the chip needs.
     let mut x = 22;
