@@ -26,7 +26,7 @@ Crate `ecad-measured` (reading, lining up, reasons, buses), `crates/bench/src/me
 | A changed capacitor in a filter (`tests/cause.rs`, `crates/cli/tests/measured.rs`) | named, its value within 1 % |
 | Heads of 13 makers with the same curve (`tests/files.rs`) | same curve from all |
 | 60 damaged variants of each of 23 files | all end in a curve or a sentence |
-| 29 real CSV files of Rigol (from RigolWFM, BSD-3, not in the repository) | all open |
+| 31 real CSV files, 29 of Rigol and 2 of Rohde & Schwarz (from RigolWFM, BSD-3, not in the repository) | all of Rigol open, 0.7 s at most, one with 700,000 noisy values 2.9 s. The 2 of Rohde & Schwarz came without the file with their times (`NAME.csv` beside `NAME.Wfm.csv`), and that is said |
 | I²C, SPI mode 3, UART 19200 with even parity against sigrok-cli 0.7.2 | same bytes |
 | The demo board with an STM32, 60,000 samples of each of 3 channels, made from its own simulation with slower edges | both bus lines found without names; 1 s for the command |
 

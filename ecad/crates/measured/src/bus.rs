@@ -190,7 +190,8 @@ fn frames(line: &Logic, bit: f64, parity: Option<bool>) -> Frames {
         }
         let is_beside = |e: &(f64, bool)| {
             let place = (e.0 - t) / bit;
-            (place - place.round()).abs() > BESIDE
+            // One that rises at once again begins no letter.
+            (place - place.round()).abs() > BESIDE || place < 0.5
         };
         let inside = line.edges[i + 1..].iter().take_while(|e| e.0 < t + (long - 0.2) * bit);
         let is_off = inside.clone().any(is_beside);
@@ -351,7 +352,10 @@ fn spi(lines: &[Logic], clock: usize, others: &[usize]) -> Option<Bus> {
     // Low for all of each run and high in between.
     let selects = |i: &&usize| {
         let l = &lines[**i];
-        let holds = |r: &Vec<(f64, bool)>| !l.at(r[0].0) && !l.at(r[r.len() - 1].0) && !l.edges.iter().any(|e| e.0 > r[0].0 && e.0 < r[r.len() - 1].0);
+        let holds = |r: &Vec<(f64, bool)>| !l.at(r[0].0) && !l.at(r[r.len() - 1].0) && {
+            let after = l.edges.partition_point(|e| e.0 <= r[0].0);
+            l.edges.get(after).is_none_or(|e| e.0 >= r[r.len() - 1].0)
+        };
         l.edges.len() > 1 && runs.iter().all(holds)
     };
     let select = others.iter().filter(selects).min_by_key(|i| !lines[**i].is_called(&["CS", "SS", "SEL", "NSS"])).copied();
@@ -360,7 +364,10 @@ fn spi(lines: &[Logic], clock: usize, others: &[usize]) -> Option<Bus> {
         let i = clk.edges.partition_point(|e| e.0 <= t + 0.1 * half);
         i.checked_sub(1).map(|i| clk.edges[i]).filter(|e| t - e.0 < 0.8 * half)
     };
-    let within = |t: f64| runs.iter().any(|r| t > r[0].0 + 0.1 * half && t < r[r.len() - 1].0);
+    let within = |t: f64| {
+        let after = runs.partition_point(|r| r[0].0 + 0.1 * half < t);
+        after.checked_sub(1).is_some_and(|i| t < runs[i][runs[i].len() - 1].0)
+    };
     let mut data: Vec<(usize, usize, usize)> = Vec::new();
     for i in others.iter().filter(|i| Some(**i) != select) {
         let own: Vec<f64> = lines[*i].edges.iter().map(|e| e.0).filter(|t| within(*t)).collect();

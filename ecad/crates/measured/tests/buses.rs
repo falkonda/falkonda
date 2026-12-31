@@ -91,6 +91,21 @@ fn i2c(w: &mut Wires, all: &[&[u8]], is_answered: bool) {
     w.wait(5e-5);
 }
 
+/// Nothing but noise, with an edge at nearly every sample, is no bus and takes no time.
+#[test]
+fn noise_is_read_quickly() {
+    let mut seed = 1u32;
+    let volts: Vec<f64> = (0..400_000).map(|_| {
+        seed = seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+        if seed >> 31 == 1 { 0.16 } else { -0.08 }
+    }).collect();
+    let line = Logic::of("CH2", &Curve::of((0..400_000).map(|i| 1e-9 * f64::from(i)).collect(), &volts));
+    assert!(line.edges().len() > 100_000);
+    let begun = std::time::Instant::now();
+    assert!(find(&[line]).is_empty());
+    assert!(begun.elapsed().as_secs() < 5, "{:?}", begun.elapsed());
+}
+
 #[test]
 fn a_two_wire_bus_is_read() {
     for names in [[("SCL", true), ("SDA", true)], [("D0", true), ("D1", true)]] {
