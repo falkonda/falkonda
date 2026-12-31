@@ -255,9 +255,11 @@ fn search_on(
                 failed.extend(less);
             }
         } else {
-            let most = if is_complete(&all) { HARDER.saturating_mul(all[0].steps) } else { u64::MAX };
+            let had = is_complete(&all).then(|| all[0].worth());
+            let most = if had.is_some() { HARDER.saturating_mul(all[0].steps) } else { u64::MAX };
             all.extend(try_soon(board, Some(roles), layouts, Some(Race::new(most)), compute, watch, prepare)?);
             best_first(&mut all);
+            is_other = had.is_none_or(|had| all[0].worth() < had);
         }
         if watch.is_stopped() {
             break;

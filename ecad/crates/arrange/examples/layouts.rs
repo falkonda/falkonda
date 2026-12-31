@@ -94,8 +94,10 @@ fn run(list: &Path, efforts: &str, seeds: &str, boards: &[String]) {
     std::thread::scope(|s| (0..cores).for_each(|_| drop(s.spawn(work))));
 }
 
-/// All as the program does it, one board after the other with all cores (`CORES`): open, vias, track, points, steps, seconds.
+/// All as the program does it, one board after the other with all cores (`CORES`): open, vias, track, points, area, seconds, and `late` if
+/// it had no end after so many `SECONDS`.
 fn whole(folder: &Path, boards: &[String]) {
+    let limit = std::env::var("SECONDS").ok().and_then(|c| c.parse().ok()).unwrap_or(60);
     let cores = std::env::var("CORES").ok().and_then(|c| c.parse().ok());
     let compute = Compute::new(Choice { cores, ..Choice::default() });
     for path in boards.iter().map(Path::new) {
@@ -108,6 +110,7 @@ fn whole(folder: &Path, boards: &[String]) {
         strip(&mut board).unwrap();
         let start = Instant::now();
         let watch = Watch::default();
+        watch.end_in(Duration::from_secs(limit));
         let found = place_and_route(&board, &Roles::of(&board), &Options::default(), &compute, &watch).unwrap();
         let Some(best) = found.first() else {
             println!("{name}\tnothing moves");
@@ -115,7 +118,7 @@ fn whole(folder: &Path, boards: &[String]) {
         };
         let seconds = start.elapsed().as_secs_f64();
         let copper = &best.routed.copper;
-        let line = format!("{name}\t{}\t{}\t{:.1}\t{:.2}\t{}\t{seconds:.1}", best.left(), copper.vias.len(), copper.length(), review(best.placed(), Roles::of(best.placed())).points(), watch.steps());
+        let line = format!("{name}\t{}\t{}\t{:.1}\t{:.2}\t{:.0}\t{seconds:.1}\t{}", best.left(), copper.vias.len(), copper.length(), review(best.placed(), Roles::of(best.placed())).points(), best.proposal.outline.as_ref().map_or(0.0, |o| o.area()), if watch.is_late() { "late" } else { "ok" });
         std::fs::create_dir_all(&own).unwrap();
         std::fs::write(own.join(path.file_name().unwrap()), best.finished().unwrap().doc.write(Default::default())).unwrap();
         for end in ["kicad_pro", "kicad_dru"] {
