@@ -272,6 +272,16 @@ const WROVER_S2: [i8; 43] = [
     N, N, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 26, N, 33, 34, 35, 36, 37, 38,
     39, 40, 41, 42, 43, 44, 45, 46, R, N, N,
 ];
+/// ESP32-S2-SOLO and SOLO-2, from their data sheet, table 3.
+const SOLO_S2: [i8; 41] = [
+    N, N, R, 4, 5, 6, 7, 15, 16, 17, 18, 8, 19, 20, 3, 46, 9, 10, 11, 12, 13, 14, 21, 33, 34, 45, 0, 35, 36,
+    37, 38, 39, 40, 41, 42, 44, 43, 2, 1, N, N,
+];
+/// ESP32-S2-MINI-1 and MINI-2, the first 45 of their 65 pads.
+const MINI_S2: [i8; 45] = [
+    N, N, N, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 26, N, 33, 34, N,
+    35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, N, N, 46, R,
+];
 /// The chip alone.
 const CHIP_S2: [i8; 57] = [
     N, N, N, N, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, N, 15, 16, 17, 18, 19, 20, N, 21, 26, N, 27, 28, 29,
@@ -305,6 +315,8 @@ pub fn numbered(model: Model, number: u32, count: usize) -> Option<Pad> {
         (Model::S3, 65) => &MINI_S3,
         (Model::S3, 56 | 57) => &CHIP_S3,
         (Model::S2, 42 | 43) => &WROVER_S2,
+        (Model::S2, 40 | 41) => &SOLO_S2,
+        (Model::S2, 65) => &MINI_S2,
         (Model::S2, 56 | 57) => &CHIP_S2,
         (Model::First, 38 | 39) => &WROOM_FIRST,
         (Model::First, 48 | 49) => &CHIP_FIRST,
@@ -357,7 +369,7 @@ mod tests {
 
     #[test]
     fn each_table_has_every_pin_once() {
-        for (table, count) in [(&WROOM[..], 23), (&MINI, 22), (&LARGE, 23), (&SMALL, 22), (&WROOM_C3, 15), (&MINI_C3, 15), (&CHIP_C3, 21), (&MINI_H2, 19), (&CHIP_H2, 19), (&WROOM_S3, 36), (&MINI_S3, 39), (&CHIP_S3, 45), (&WROVER_S2, 38), (&CHIP_S2, 43), (&WROOM_FIRST, 32), (&CHIP_FIRST, 34)] {
+        for (table, count) in [(&WROOM[..], 23), (&MINI, 22), (&LARGE, 23), (&SMALL, 22), (&WROOM_C3, 15), (&MINI_C3, 15), (&CHIP_C3, 21), (&MINI_H2, 19), (&CHIP_H2, 19), (&WROOM_S3, 36), (&MINI_S3, 39), (&CHIP_S3, 45), (&WROVER_S2, 37), (&CHIP_S2, 43), (&SOLO_S2, 36), (&MINI_S2, 37), (&WROOM_FIRST, 32), (&CHIP_FIRST, 34)] {
             let mut pins: Vec<i8> = table.iter().copied().filter(|p| *p >= 0).collect();
             pins.sort_unstable();
             let all = pins.len();

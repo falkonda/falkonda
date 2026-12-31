@@ -201,6 +201,8 @@ impl Parts {
             _ => (NOTHING, false, false),
         };
         self.pins.takes[p] = takes;
+        // That one of the ESP32-S2 can only listen.
+        let is_on = is_on && !(p == 46 && self.model() == Model::S2);
         shape(is_on, level, is_open, mux)
     }
 
