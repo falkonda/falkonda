@@ -289,3 +289,86 @@ fn what_is_no_sheet_says_so() {
     let b = build(&e, &p);
     assert!(matches!(&b.steps[2].is, Is::Fails(f) if f.why.contains("runs into")), "{:?}", b.steps[2].is);
 }
+
+/// A bent sheet: 100 x 60, 20 high at the back, with a K factor of its own.
+fn bent_sheet(e: &Engine, k: f64) -> (Part, app_doc::Body) {
+    let mut p = rect(100.0 * k, 60.0 * k, Rule { t: n(2.0 * k), r: n(3.0 * k), k: n(0.33), slot: Some(n(2.0 * k)), ..Default::default() });
+    let b = build(e, &p);
+    p.add(Does::Flange(Flange { edges: vec![edge(&b, [0.0, 30.0 * k, 2.0 * k])], h: n(20.0 * k), ..Default::default() }));
+    (p, b.bodies[0].id)
+}
+/// Every body laid flat: its size, the bends and what they take.
+#[track_caller]
+fn flats(b: &Built) -> Vec<(f64, f64, f64, Vec<f64>)> {
+    fine(b);
+    b.bodies.iter().map(|s| {
+        let m = b.metals.get(&s.id).unwrap_or_else(|| panic!("nothing is known of {:?}", s.id));
+        let q = unfold(&s.body, m, None).unwrap_or_else(|f| panic!("{f:?}"));
+        (q.size.x.max(q.size.y), q.size.x.min(q.size.y), q.area, q.bends.iter().map(|b| b.takes).collect())
+    }).collect()
+}
+#[track_caller]
+fn alike(a: &(f64, f64, f64, Vec<f64>), b: &(f64, f64, f64, Vec<f64>)) { assert!(near(a.0, b.0) && near(a.1, b.1) && (a.2 - b.2).abs() < 1e-3 && a.3.len() == b.3.len() && a.3.iter().zip(&b.3).all(|(a, b)| near(*a, *b)), "{a:?} instead of {b:?}"); }
+
+#[test]
+fn a_scaled_sheet_is_one_drawn_that_size() {
+    let e = Engine::default();
+    for k in [2.0, 0.5, 1.015] {
+        let (p, _) = bent_sheet(&e, k);
+        let drawn = flats(&build(&e, &p));
+        assert_eq!(drawn[0].3.len(), 1);
+        for copy in [false, true] {
+            let (mut p, body) = bent_sheet(&e, 1.0);
+            let small = flats(&build(&e, &p));
+            p.add(Does::Move(app_doc::steps::Move { bodies: vec![body], size: n(k * 100.0), x: n(if copy { 500.0 } else { 0.0 }), copy, ..Default::default() }));
+            let l = flats(&build(&e, &p));
+            assert_eq!(l.len(), 1 + usize::from(copy));
+            alike(l.last().unwrap(), &drawn[0]);
+            if copy { alike(&l[0], &small[0]); }
+        }
+    }
+}
+
+#[test]
+fn a_side_goes_on_a_scaled_sheet() {
+    let e = Engine::default();
+    for k in [2.0, 0.5] {
+        // bent and then scaled further on, against everything drawn at once
+        let side = |p: &mut Part| { let b = build(&e, p); let q = b.bodies[0].body.bounds().unwrap(); let low = q.min.z + 2.0 * k; p.add(Does::Flange(Flange { edges: vec![edge(&b, [(q.min.x + q.max.x) / 2.0, q.min.y, low])], h: n(15.0), ..Default::default() })); };
+        let (mut drawn, _) = bent_sheet(&e, k);
+        side(&mut drawn);
+        let (mut p, body) = bent_sheet(&e, 1.0);
+        p.add(Does::Move(app_doc::steps::Move { bodies: vec![body], size: n(k * 100.0), ..Default::default() }));
+        side(&mut p);
+        let (a, b) = (build(&e, &p), build(&e, &drawn));
+        alike(&flats(&a)[0], &flats(&b)[0]);
+        assert_eq!(flats(&a)[0].3.len(), 2);
+        assert!((volume(&a) - volume(&b)).abs() < 1e-3);
+    }
+}
+
+#[test]
+fn copies_and_pieces_bend_like_the_sheet() {
+    let e = Engine::default();
+    let (p, body) = bent_sheet(&e, 1.0);
+    let one = flats(&build(&e, &p));
+    let mut q = p.clone();
+    q.add(Does::Move(app_doc::steps::Move { bodies: vec![body], x: n(300.0), copy: true, ..Default::default() }));
+    let mut m = p.clone();
+    m.add(Does::Mirror(app_doc::steps::Mirror { bodies: vec![body], about: On::Right, join: false, ..Default::default() }));
+    let mut r = p.clone();
+    r.add(Does::Pattern(app_doc::steps::Pattern { bodies: vec![body], how: app_doc::steps::Array::Grid(app_doc::steps::Grid { n: n(3.0), gap: n(300.0), ..Default::default() }), ..Default::default() }));
+    for (p, many) in [(q, 2), (m, 2), (r, 3)] {
+        let b = build(&e, &p);
+        for s in &b.steps { assert!(matches!(s.is, Is::Fine), "{:?}", s.is); }
+        let l = b.bodies.iter().map(|s| b.metals.get(&s.id).map(|m| m.k)).collect::<Vec<_>>();
+        assert_eq!(l, vec![Some(0.33); many]);
+        for f in flats(&b) { alike(&f, &one[0]); }
+    }
+    // cut in two across the bend
+    let mut s = p.clone();
+    s.add(Does::Split(app_doc::steps::Split { by: On::Right, ..Default::default() }));
+    let l = flats(&build(&e, &s));
+    assert_eq!(l.len(), 2);
+    for f in &l { assert!(near(f.2 * 2.0, one[0].2) && f.3.len() == 1 && near(f.3[0], one[0].3[0]), "{f:?}"); }
+}

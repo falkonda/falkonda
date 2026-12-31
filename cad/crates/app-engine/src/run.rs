@@ -610,10 +610,23 @@ impl<'a> Run<'a> {
             extra.extend(out);
         }
         let mut n = self.bodies.iter().filter(|b| b.id.step == id).map(|b| b.id.piece + 1).max().unwrap_or(0);
-        for m in extra { let b = self.solid(Name { step: id, piece: n }, m)?; self.bodies.push(b); n += 1; }
+        for m in extra {
+            let rule = self.metal_from(&m.body);
+            let b = self.solid(Name { step: id, piece: n }, m)?;
+            if let Some(q) = rule { self.metals.insert(b.id, q); }
+            self.bodies.push(b);
+            n += 1;
+        }
         let mut i = 0..;
         self.bodies.retain(|_| !gone.contains(&i.next().unwrap_or(0)));
         Ok(())
+    }
+
+    /// What holds for the sheet that a new body is a piece or a copy of.
+    fn metal_from(&self, b: &Body) -> Option<crate::metal::Metal> {
+        if self.metals.is_empty() { return None; }
+        let from: BTreeSet<u32> = features(b).into_iter().map(|f| self.did.copies.iter().find(|c| c.0 == f).map_or(f, |c| c.1)).collect();
+        self.bodies.iter().filter(|s| features(&s.body).iter().any(|f| from.contains(f))).find_map(|s| self.metals.get(&s.id)).cloned()
     }
 
     // ---- holes ----
@@ -1051,6 +1064,9 @@ impl<'a> Run<'a> {
         let t = if turn.abs() > 1e-9 { grow.then(&Transform::rotation(o, d, turn.to_radians()).unwrap_or(Transform::IDENTITY)) } else { grow };
         let t = t.then(&Transform::translation(Vec3::new(self.num(&m.x)?, self.num(&m.y)?, self.num(&m.z)?)));
         if t == Transform::IDENTITY && !m.copy { return Ok(()); }
+        // in a sheet everything that is a length goes along
+        let larger = |m: &mut crate::metal::Metal| for v in [&mut m.t, &mut m.r, &mut m.slot, &mut m.gap] { *v *= size; };
+        if !m.copy { for i in &which { if let Some(q) = self.metals.get_mut(&self.bodies[*i].id) { larger(q); } } }
         let mut from = 0;
         let (mut change, mut new) = (vec![], vec![]);
         for i in which {
@@ -1061,7 +1077,9 @@ impl<'a> Run<'a> {
             for (a, b) in &map { if let Some(k) = self.knows.get(a).cloned() { self.know(*b, Knows::Copy { of: k, back: t.inverse() }); } }
             change.push((i, vec![self.moved(&of, &t, &map)?]));
         }
-        self.settle(s.id, change, new)
+        self.settle(s.id, change, new)?;
+        if m.copy { for (_, q) in self.metals.iter_mut().filter(|q| q.0.step == s.id) { larger(q); } }
+        Ok(())
     }
 
     fn plane(&mut self, s: &Step, p: &Plane) -> Do<()> {

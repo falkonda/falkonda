@@ -393,6 +393,7 @@ Not there yet: graphics cards of Intel and AMD, text or labels on a part.
 - A K factor that belongs to a sheet step is changed there; for an imported part it lives as long as the page.
 - The DXF has the layers `OUTSIDE`, `HOLES`, `BEND_UP`, `BEND_DOWN` in millimetres. In a script of `--do`: `flat` prints the size, the bends and what was found, `flat name.dxf` writes the file, `flat name.csv` the table.
 - The guide is `docs/guide/sheet-metal.md`: change it together with the buttons.
+- What holds for a sheet (`Metal`) goes along: `shift` makes its lengths larger with the body, and `metal_from` in `run.rs` gives copies and pieces that of the sheet they come from. Without it a copy would be laid flat with the usual K factor instead of its own.
 - Not there yet: a block turned into sheet metal, louvres and embossed forms, lofted bends, the order of the bends at the press, a bend table of one's own for a material, nesting.
 
 ### 3D print (`app-print`, `app/src/print.rs`, `gcode.rs`, `send.rs`, `plate.rs`, `view/print.rs`, `view/layers.rs`)

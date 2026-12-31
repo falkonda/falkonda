@@ -5,7 +5,7 @@ with every bend line in its place.
 
 ## A box in one minute
 
-1. Click **Sheet** at the top. Type how thick it is, then how wide and how long. Press `Enter`.
+1. Click **All tools** at the top, then **Sheet**. Type how thick it is, then how wide and how long. Press `Enter`.
 2. Click **Flange**, then **All sides**. Type how high the sides are and press `Enter`. The corners come out right by themselves.
 3. Click **Unfold**. The sheet lies down flat.
 4. Press **Save for the laser**. The file (DXF) goes to the shop as it is.
