@@ -59,6 +59,11 @@ impl Parts {
                 let way = ((k - IN) / 0xC0) as usize;
                 self.get(at) & !(1 << 24) | u32::from(!self.carrier.into[way].runs) << 24
             }
+            // What waits to go out: a chain that runs has read ahead, so there is something.
+            IN..END if (k - IN) % 0xC0 == 0x68 => {
+                let way = ((k - IN) / 0xC0) as usize;
+                self.get(at) & !3 | u32::from(!self.carrier.out[way].runs) << 1
+            }
             IN..END if (k - IN) % 0xC0 == 0x70 => {
                 let way = ((k - IN) / 0xC0) as usize;
                 self.get(at) & !(1 << 23) | u32::from(!self.carrier.out[way].runs) << 23
@@ -250,5 +255,25 @@ impl Parts {
             self.try_digest(space);
             self.try_cipher(space);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::super::{memory::Memory, model};
+    use super::*;
+    use std::sync::Arc;
+
+    /// Libraries wait until something has come out of memory before they let a part send.
+    #[test]
+    fn a_chain_that_runs_has_something_to_send() {
+        let mut parts = Parts::new(Arc::new([]), None);
+        let mut space = Space::new(model::C6, Arc::new([]), Memory::new(0, 0));
+        let (order, waits) = (OUT + 0x10, OUT + 0x08);
+        assert_eq!(parts.read_carrier(waits) & 3, 2);
+        parts.write_carrier(order, 1 << 21 | 0x100, &mut space);
+        assert_eq!(parts.read_carrier(waits) & 3, 0);
+        parts.write_carrier(order, 1 << 20, &mut space);
+        assert_eq!(parts.read_carrier(waits) & 3, 2);
     }
 }

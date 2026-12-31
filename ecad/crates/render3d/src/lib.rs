@@ -13,11 +13,13 @@ mod light;
 mod mesh;
 mod pick;
 mod pipes;
+mod shine;
 mod shot;
 
 pub use camera::{Camera, Ray};
 pub use coat::Coat;
 pub use glam;
+pub use shine::{Glass, Lamp};
 pub use pick::{Bent, Hit, Picker};
 pub use pipes::COLOR as FORMAT;
 
@@ -108,6 +110,7 @@ struct Frame {
     curve: [f32; 4],
     coat: [f32; 4],
     lights: [GpuLight; LIGHTS],
+    lamps: [shine::GpuLamp; shine::LAMPS],
 }
 
 /// Bars and triangles that lie flat on the board.
@@ -191,6 +194,9 @@ struct Member {
     /// See [`Renderer::coat`] and [`Renderer::tint`].
     coat: Option<coat::Laid>,
     tints: Option<Vec<[f32; 4]>>,
+    /// See [`Renderer::shine`].
+    lamps: [shine::GpuLamp; shine::LAMPS],
+    shining: Option<shine::Shining>,
 }
 
 /// What of the instances belongs to a member in this picture.
@@ -356,6 +362,8 @@ impl Renderer {
             pointed: None,
             coat: None,
             tints: None,
+            lamps: [Zeroable::zeroed(); shine::LAMPS],
+            shining: None,
         }
     }
 
@@ -781,6 +789,7 @@ impl Renderer {
             }
             if is_one {
                 self.put_face(&mut p, &self.members[0], camera, t, own);
+                self.put_shining(&mut p, own);
                 self.put_clear(&mut p, &all, own);
             }
         }
@@ -794,6 +803,7 @@ impl Renderer {
             let color = Some((&t.samples, Some(&t.color), None));
             let mut p = begin(encoder, "clear", color, Some((&t.depth, None, false)));
             p.set_vertex_buffer(1, self.instances.slice(..));
+            self.put_shining(&mut p, own);
             self.put_clear(&mut p, &all, own);
         }
 
@@ -924,6 +934,7 @@ impl Renderer {
         if let Some(coat) = &m.coat {
             out.coat = coat.place;
         }
+        out.lamps = m.lamps;
         let mut matrices = vec![0u8; LIGHT_STEP as usize * LIGHTS];
         for i in 0..LIGHTS {
             let (l, place) = (&lights[i], places[i].0 * m.place);
