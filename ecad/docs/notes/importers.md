@@ -8,6 +8,7 @@ Goal: every format, one click, nothing to clean up afterwards, better than other
 - OrCAD Capture: schematics (`.DSN`, `.OPJ`), joined with the Allegro board that has the same parts and nets, variants, and symbol libraries (`.OLB`), also in `cadence`. Its format: `capture-format.md`.
 - DipTrace: boards and schematics (`.dip`, `.dch`), alone or as a pair, and libraries (`.lib`, `.eli`), crate `diptrace`. Its format and the numbers: `diptrace-format.md`.
 - CADSTAR: archives of boards and schematics (`.cpa`, `.csa`), alone or as a pair, and libraries (`.cpa`, `.csa`, `.lib`), crate `cadstar`. Its format and the numbers: `cadstar-format.md`.
+- Gerber files, drill files and ODB++, crate `gerber`: `gerber-files.md`.
 - Whole folders and zips (PR 151): crate `migrate` (`Plan::look`, `Plan::run`), command `ecad import FOLDER`, in the window by dropping a folder or "Bring over a folder" (`app/src/bring.rs`).
 - Crates `import` (model, project writer, report, `join` of schematic and board), `altium`, `eagle`, `easyeda`, `formats` (knows files by content; `kind(path)` says what a file is and which others it brings along, also for formats we cannot read yet). Command `ecad import FILE [FOLDER]`; the window opens the files directly and shows the notes, which also stay in `import-notes.txt`. Libraries: `ecad_formats::read_library(name, bytes) -> Option<Library>`, used by `ecad-parts`.
 

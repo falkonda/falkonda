@@ -55,6 +55,36 @@ Keep the board and the schematic in one folder: open one of them, and Falkonda f
 the list of parts (`.lib`), its symbols (`.csa`) and its footprints (`.cpa`). Leave them together and drop the list on the
 window, or add it with `ecad parts add parts.lib`.
 
+## Gerber files and ODB++
+
+This comes with the version after 0.7.0.
+
+Only the files for the factory are left? Drop them on the start screen: a zip, a folder, or one of the files, which brings the others
+beside it along. Gerber files with their drill files work, and ODB++, no matter which program made them. You see the board, measure
+it and turn it in 3D like any other. If the board is still there, compare it with them instead: [Compare two versions](compare.md).
+
+It becomes a project that you can change. What comes back depends on what the files say:
+
+| | |
+| --- | --- |
+| Always | Outline, holes, tracks, vias, copper areas, solder mask, printing |
+| Only if the files name them | Names of the nets, parts and pins, and values. Newer programs write them, such as KiCad 5 and later, and ODB++ has them |
+| Found out, not told | Which copper is one net, and which pads are one part |
+| Never | The schematic, and the rules for distances and widths |
+
+Look at these before you order a board from it:
+
+- Which file is which layer is known by what the file says of itself, or else by its name. The notes list it. If the order of the
+  inner layers is a guess, they say so.
+- Copper areas stay as they are. Filling them again changes them, as nobody knows with which distances they were made.
+- Files that are cut off or damaged are read as far as they go, and the notes name each.
+
+```sh
+ecad info sent.zip                 # which file is which layer
+ecad import sent.zip my-folder     # make a project of it
+ecad diff board.kicad_pcb sent.zip # is this the same board?
+```
+
 ## Keys you know
 
 On the start screen, *Keys and names as in* switches to the keys and words of KiCad, Altium, EAGLE, EasyEDA, OrCAD or

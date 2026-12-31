@@ -108,6 +108,7 @@ stands alone, so the window and the `ecad` command use the same code. How they f
 | `easyeda` | Reads designs and libraries of EasyEDA, Standard and Pro |
 | `cadence` | Reads boards and footprints of Allegro and OrCAD's board program, from version 16 on, and schematics and symbols of OrCAD Capture |
 | `pads` | Reads boards, schematics and libraries of PADS, as text and as PADS saves them |
+| `gerber` | Reads Gerber files, drill files, IPC-D-356 and ODB++, makes a board of them, and compares them with each other or with a board |
 | `diptrace` | Reads boards, schematics and libraries of DipTrace |
 | `cadstar` | Reads boards, schematics and libraries of CADSTAR |
 | `formats` | Knows the files of other programs and turns them into projects |

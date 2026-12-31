@@ -35,6 +35,7 @@ mod vna;
 mod fab;
 mod fanout;
 mod feed;
+mod factory;
 mod files;
 mod fill;
 mod first;
@@ -116,11 +117,14 @@ ecad: tools for KiCad boards and schematics
 
   ecad roundtrip [-v] PATH...   read and write files, and check that nothing changes
   ecad new FOLDER/NAME          a new project: an empty schematic, and an empty board beside it
-  ecad info PATH...             what is on a board, or what we cannot read on many
+  ecad info PATH...             what is on a board, or what we cannot read on many. Of Gerber files or ODB++:
+                                which file is which layer, and what a board of them would have
   ecad import FILE [FOLDER]     make a project of a design from another program: Altium, Eagle,
                                 Allegro, OrCAD, PADS, DipTrace, CADSTAR (.cpa, .csa), or EasyEDA
                                 (.epro, .epro2, or the .json files that EasyEDA Standard exports,
-                                or a zip of them)
+                                or a zip of them).
+                                Also Gerber files with their drill files, or ODB++: one of them, their folder,
+                                or a packed one. Tracks, pads and nets come back as far as the files say
   ecad import OLD [FOLDER]      a folder or a zip: all designs in it and below become projects, and
                                 its libraries become your own, for every project
       --no-parts                only the designs
@@ -663,6 +667,8 @@ ecad: tools for KiCad boards and schematics
                                 the colour of the solder mask: green, red, yellow, blue, white,
                                 black, purple, or your own as #RRGGBB
   ecad diff OLD NEW             what is different between two boards or two schematics, in words
+                                Also Gerber files or ODB++, with others or with a board: every layer and all holes,
+                                to 0.005 mm. A folder, a packed file, or one of the files
   ecad diff FILE                what is different since the last commit of git, or else since the last save
       --git v1.0                since this commit, tag or branch
       --back 3                  since the third of the earlier versions (ecad earlier)
