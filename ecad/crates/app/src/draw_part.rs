@@ -1389,7 +1389,7 @@ impl App {
         let added = match added {
             Ok(added) => added.into_iter().next(),
             Err(e) => {
-                desk.why = Some(format!("It could not be saved: {}", crate::unread::unwritten(&e)));
+                desk.why = Some(format!("It could not be saved: {}", crate::unread::unwritten(&e).english()));
                 return;
             }
         };

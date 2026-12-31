@@ -39,6 +39,7 @@ fn below(name: &str) -> Person {
     let (mut p, _) = Person::with_schematic(name);
     p.app.run(Command::NextSheet);
     p.wait(1.0);
+    p.sees_the_page();
     p.clicks(50.8, 101.6);
     p
 }
@@ -161,6 +162,7 @@ fn labels_are_named_where_they_go_and_count_on() {
 #[test]
 fn a_label_that_joins_two_names_says_so() {
     let (mut p, _) = Person::with_schematic("joins");
+    p.sees_the_page();
     p.letter('l');
     p.clicks(90.17, 50.8);
     p.types("IN");

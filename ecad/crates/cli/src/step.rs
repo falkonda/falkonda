@@ -41,7 +41,7 @@ pub fn run(file: &str, out: &str, words: &[&str]) -> crate::Outcome {
     }
     let name = Path::new(file).file_stem().unwrap_or_default().to_string_lossy();
     let done = ecad_step::write(&board, &space, &shelf, &name, &ecad_fab::Stamp::now().time, o);
-    std::fs::write(out, &done.text)?;
+    ecad_save::write(out, &done.text)?;
     let exact = match done.exact {
         0 => String::new(),
         n => format!(", {n} with the exact surfaces of their models"),

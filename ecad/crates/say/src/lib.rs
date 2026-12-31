@@ -44,6 +44,8 @@ enum Made {
     Joined(Arc<(Vec<Said>, String)>),
     /// Another text inside of a sentence.
     Inside(Arc<Said>),
+    /// Another text with a capital in front.
+    Large(Arc<Said>),
     /// Another text as a sentence of its own.
     Sentence(Arc<Said>),
     /// A text that some `word!` holds, see [`Said::known`].
@@ -153,6 +155,11 @@ impl Said {
         Said { english, made: Made::Inside(Arc::new(self)) }
     }
 
+    /// The same with a capital in front, in every language.
+    pub fn large(self) -> Said {
+        Said { english: large(&self.english).into(), made: Made::Large(Arc::new(self)) }
+    }
+
     /// The same as a sentence: with a capital in front and a full stop behind, in every language.
     pub fn sentence(self) -> Said {
         Said { english: sentence(&self.english).into(), made: Made::Sentence(Arc::new(self)) }
@@ -161,6 +168,19 @@ impl Said {
     /// For files, scripts and the terminal, and to compare it.
     pub fn english(&self) -> &str {
         &self.english
+    }
+
+    /// Whether the English text begins so. For tests and for texts that begin with a name.
+    pub fn starts_with(&self, words: &str) -> bool {
+        self.english.starts_with(words)
+    }
+
+    pub fn ends_with(&self, words: &str) -> bool {
+        self.english.ends_with(words)
+    }
+
+    pub fn contains(&self, words: &str) -> bool {
+        self.english.contains(words)
     }
 
     pub fn is_empty(&self) -> bool {
@@ -181,6 +201,7 @@ impl Said {
             },
             Made::Inside(_) if language.is_english() => Cow::Borrowed(&self.english),
             Made::Inside(said) => said.shown(language),
+            Made::Large(said) => Cow::Owned(large(&said.shown(language))),
             Made::Sentence(said) => Cow::Owned(sentence(&said.shown(language))),
             Made::Joined(all) => {
                 if language.is_english() {
@@ -196,7 +217,7 @@ impl Said {
     pub fn doubts(&self) -> Vec<&str> {
         match &self.made {
             Made::Known => vec![self.english()],
-            Made::Inside(said) => said.doubts(),
+            Made::Inside(said) | Made::Large(said) => said.doubts(),
             Made::Sentence(said) => said.doubts(),
             Made::Joined(all) => all.0.iter().flat_map(Said::doubts).collect(),
             Made::With(with) => with.values.iter().flat_map(|v| match &v.1 {
@@ -212,7 +233,7 @@ impl Said {
     pub fn is_plain(&self) -> bool {
         match &self.made {
             Made::Plain => true,
-            Made::Inside(said) => said.is_plain(),
+            Made::Inside(said) | Made::Large(said) => said.is_plain(),
             Made::Sentence(said) => said.is_plain(),
             Made::Joined(all) => all.0.iter().any(Said::is_plain),
             _ => false,
@@ -220,10 +241,13 @@ impl Said {
     }
 }
 
-fn sentence(text: &str) -> String {
-    let text = text.trim_end();
+fn large(text: &str) -> String {
     let mut letters = text.chars();
-    let mut out: String = letters.next().into_iter().flat_map(char::to_uppercase).chain(letters).collect();
+    letters.next().into_iter().flat_map(char::to_uppercase).chain(letters).collect()
+}
+
+fn sentence(text: &str) -> String {
+    let mut out = large(text.trim_end());
     match out.chars().last() {
         None | Some('.' | '!' | '?' | ':' | '\u{2026}' | '\u{3002}' | '\u{0964}') => {}
         Some('\u{3400}'..='\u{9fff}') => out.push('\u{3002}'),
@@ -348,6 +372,10 @@ impl From<&Said> for Said {
 #[derive(Clone, Copy, Debug)]
 pub struct Name<'a>(pub &'a str);
 
+/// A text that the code made with [`word!`], or that stands in a table the tool knows, without keeping it.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Word<'a>(pub &'a str);
+
 /// A number with its unit, without keeping it.
 #[derive(Clone, Copy, Debug)]
 pub struct Measure<'a>(pub &'a str);
@@ -359,6 +387,12 @@ impl fmt::Display for Name<'_> {
 }
 
 impl fmt::Display for Measure<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        self.0.fmt(f)
+    }
+}
+
+impl fmt::Display for Word<'_> {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
         self.0.fmt(f)
     }
@@ -392,6 +426,18 @@ impl Say for Name<'_> {
     }
     fn shown<'a>(&'a self, _: &'a Language) -> Cow<'a, str> {
         Cow::Borrowed(self.0)
+    }
+    fn is_plain(&self) -> bool {
+        false
+    }
+}
+
+impl Say for Word<'_> {
+    fn english(&self) -> &str {
+        self.0
+    }
+    fn shown<'a>(&'a self, language: &'a Language) -> Cow<'a, str> {
+        language.words(&pattern::plain_key(self.0), "", self.0)
     }
     fn is_plain(&self) -> bool {
         false
@@ -484,7 +530,7 @@ pub fn number(text: &str) -> Option<f64> {
 /// Which [`Value`] something is, for the macro.
 #[doc(hidden)]
 pub mod worth {
-    use super::{Measure, Said, Value};
+    use super::{Measure, Said, Value, Word};
 
     pub struct Worth<'a, T: ?Sized>(pub &'a T);
 
@@ -517,6 +563,12 @@ pub mod worth {
     impl Known for Said {
         fn value(&self, _: String) -> Value {
             Value::Said(self.clone())
+        }
+    }
+
+    impl Known for Word<'_> {
+        fn value(&self, english: String) -> Value {
+            Value::Said(Said::known(english))
         }
     }
 

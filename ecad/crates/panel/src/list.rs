@@ -130,7 +130,7 @@ impl List {
             boards.push(Value::Object(one));
         }
         set(&mut all, "boards", (!boards.is_empty()).then_some(Value::Array(boards)));
-        std::fs::write(file, format!("{:#}\n", Value::Object(all)))
+        ecad_save::write(file, format!("{:#}\n", Value::Object(all)))
     }
 
     /// Puts another board on the sheet, unless it is there already. `board` is the one that the list is about.

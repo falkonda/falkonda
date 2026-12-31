@@ -548,7 +548,7 @@ impl App {
                     "Another program had changed it: that text is in the list under Not saved";
                 self.tell(format!("Saved {name}. {text}"), false);
             }
-            Err(e) => self.tell(format!("The script cannot be saved: {}", unwritten(&e)), true),
+            Err(e) => self.tell(format!("The script cannot be saved: {}", unwritten(&e).english()), true),
         }
     }
 

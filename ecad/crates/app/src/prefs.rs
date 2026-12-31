@@ -1,6 +1,7 @@
 //! Preferences: how the app looks and how much of the computer it may use. They are kept in a
 //! small text file.
 
+use ecad_say::{Said, Say, say};
 use crate::app::{App, Request};
 use crate::catch::Catch;
 use crate::colors::Paints;
@@ -135,7 +136,7 @@ impl Prefs {
         let cores = self.compute.cores.map_or("automatic".to_owned(), |n| n.to_string());
         let own: String = self.keys.iter().map(OwnKey::write).collect();
         let keys = own + &self.origin.map_or(String::new(), |o| format!("keys {}\n", o.code()));
-        let films = self.films.map_or(String::new(), |f| format!("pictures {}\n", f.name()));
+        let films = self.films.map_or(String::new(), |f| format!("pictures {}\n", f.name().english()));
         let of = if self.as_system { "colors_of system\n" } else { "" };
         let catch = self.catch.write();
         let colors = format!("colors {}\n{of}{catch}{}", self.shade.code(), self.paints.write());
@@ -169,7 +170,7 @@ pub fn save(prefs: &Prefs) {
     if let Some(dir) = file.parent() {
         let _ = std::fs::create_dir_all(dir);
     }
-    let _ = std::fs::write(file, prefs.write());
+    let _ = ecad_save::write(file, prefs.write());
 }
 
 impl App {
@@ -205,7 +206,7 @@ impl App {
         self.ui.panel(area);
         let mut rest = area.inset(24.0, 18.0);
         let title = text(theme::TITLE, theme::TEXT).semibold();
-        self.ui.text(rest.cut_top(24.0), Side::Left, "Preferences", title);
+        self.ui.text(rest.cut_top(24.0), Side::Left, say!("Preferences"), title);
         rest.cut_top(12.0);
         let mut foot = rest.cut_bottom(34.0);
         rest.cut_bottom(20.0);
@@ -225,7 +226,7 @@ impl App {
         if let Some(unit) = self.one_of("units", row.cut_right(168.0), &names, new.unit) {
             new.unit = unit;
         }
-        self.ui.text(row, Side::Left, "Units", body);
+        self.ui.text(row, Side::Left, say!("Units"), body);
         rest.cut_top(8.0);
         let mut row = rest.cut_top(32.0);
         let at = SIZES.iter().position(|s| *s == new.size).unwrap_or(2);
@@ -233,24 +234,24 @@ impl App {
         if let Some(i) = self.stepper("size", row.cut_right(168.0), &label, at, 0..SIZES.len()) {
             new.size = SIZES[i];
         }
-        self.ui.text(row, Side::Left, "Size of the interface", body);
+        self.ui.text(row, Side::Left, say!("Size of the interface"), body);
         rest.cut_top(8.0);
         let mut row = rest.cut_top(32.0);
         let names = Films::ALL.map(|f| (f.name().to_owned(), f));
         if let Some(films) = self.one_of("pictures", row.cut_right(200.0), &names, self.films()) {
             new.films = Some(films);
         }
-        self.ui.text(row, Side::Left, "Pictures at the tools", body);
+        self.ui.text(row, Side::Left, say!("Pictures at the tools"), body);
         rest.cut_top(8.0);
         let mut row = rest.cut_top(32.0);
         let label = format!("{}…", self.shade().name());
         let colors = self.ui.side_button("choose colours", row.cut_right(168.0), &label);
-        self.ui.text(row, Side::Left, "Colours", body);
+        self.ui.text(row, Side::Left, say!("Colours"), body);
 
         rest.cut_top(16.0);
         let mut row = rest.cut_top(20.0);
-        let own = self.ui.button("own keys", row.cut_right(130.0), "Choose your own…", false);
-        self.ui.text(row, Side::Left, "Keys as in", head);
+        let own = self.ui.button("own keys", row.cut_right(130.0), say!("Choose your own…"), false);
+        self.ui.text(row, Side::Left, say!("Keys as in"), head);
         rest.cut_top(6.0);
         let names = Origin::ALL.map(|o| (o.name().to_owned(), o));
         let now = new.origin.unwrap_or(Origin::Here);
@@ -259,51 +260,51 @@ impl App {
         }
 
         rest.cut_top(16.0);
-        self.ui.text(rest.cut_top(20.0), Side::Left, "Projects", head);
+        self.ui.text(rest.cut_top(20.0), Side::Left, say!("Projects"), head);
         rest.cut_top(4.0);
-        let label = "Keep the parts in the project, so that it opens on any computer";
+        let label = say!("Keep the parts in the project, so that it opens on any computer");
         if self.ui.check("keep parts", rest.cut_top(28.0), label, new.keep_parts) {
             new.keep_parts = !new.keep_parts;
         }
-        let label = "Find new parts in the public collection by itself";
+        let label = say!("Find new parts in the public collection by itself");
         if self.ui.check("new parts", rest.cut_top(28.0), label, new.new_parts) {
             new.new_parts = !new.new_parts;
         }
 
         rest.cut_top(20.0);
-        self.ui.text(rest.cut_top(20.0), Side::Left, "Work in the background", head);
+        self.ui.text(rest.cut_top(20.0), Side::Left, say!("Work in the background"), head);
         rest.cut_top(6.0);
         let all = ecad_compute::cores();
         let mut row = rest.cut_top(32.0);
         let used = new.compute.cores_here();
-        let label = format!("{used} of {all}");
+        let label = say!("{used} of {all}");
         if let Some(n) = self.stepper("cores", row.cut_right(168.0), &label, used, 1..all + 1) {
             new.compute.cores = NonZeroUsize::new(n);
         }
-        self.ui.text(row, Side::Left, "Processor cores", body);
+        self.ui.text(row, Side::Left, say!("Processor cores"), body);
         rest.cut_top(4.0);
         let automatic = new.compute.cores.is_none();
-        let label = "Automatic: all but one, so that the window stays quick";
+        let label = say!("Automatic: all but one, so that the window stays quick");
         if self.ui.check("automatic cores", rest.cut_top(28.0), label, automatic) {
             new.compute.cores = if automatic { NonZeroUsize::new(used) } else { None };
         }
 
         rest.cut_top(16.0);
-        self.ui.text(rest.cut_top(20.0), Side::Left, "Graphics cards", head);
+        self.ui.text(rest.cut_top(20.0), Side::Left, say!("Graphics cards"), head);
         rest.cut_top(4.0);
         match cards.as_deref() {
-            None => drop(self.ui.text(rest.cut_top(24.0), Side::Left, "Looking for them…", small)),
-            Some([]) => drop(self.ui.text(rest.cut_top(24.0), Side::Left, "None found", small)),
+            None => drop(self.ui.text(rest.cut_top(24.0), Side::Left, say!("Looking for them…"), small)),
+            Some([]) => drop(self.ui.text(rest.cut_top(24.0), Side::Left, say!("None found"), small)),
             Some(cards) => {
                 for card in cards {
                     let mut row = rest.cut_top(24.0);
                     let note = match (card.draws, card.software) {
-                        (true, true) => "draws the window, without a real card",
-                        (true, false) => "draws the window",
-                        (false, true) => "not a real card",
-                        (false, false) => "",
+                        (true, true) => say!("draws the window, without a real card"),
+                        (true, false) => say!("draws the window"),
+                        (false, true) => say!("not a real card"),
+                        (false, false) => Said::default(),
                     };
-                    let room = self.ui.width(note, small) + 12.0;
+                    let room = self.ui.width(&note, small) + 12.0;
                     self.ui.text(row.cut_right(room), Side::Right, note, small);
                     self.ui.text(row, Side::Left, &card.name, body);
                 }
@@ -312,15 +313,15 @@ impl App {
 
         if renews {
             rest.cut_top(16.0);
-            self.ui.text(rest.cut_top(20.0), Side::Left, "New versions", head);
-            let label = "Get them automatically. You decide when to restart";
+            self.ui.text(rest.cut_top(20.0), Side::Left, say!("New versions"), head);
+            let label = say!("Get them automatically. You decide when to restart");
             if self.ui.check("renew", rest.cut_top(28.0), label, new.renew) {
                 new.renew = !new.renew;
             }
         }
 
         self.ui.end_list();
-        close |= self.ui.main_button("Done", foot.cut_right(90.0));
+        close |= self.ui.main_button(say!("Done"), foot.cut_right(90.0));
         if new != self.prefs {
             self.set_prefs(new);
             self.requests.push(Request::Prefs);
@@ -339,7 +340,7 @@ impl App {
         &mut self,
         name: &str,
         area: Area,
-        choices: &[(impl ecad_say::Say, T)],
+        choices: &[(impl Say, T)],
         now: T,
     ) -> Option<T> {
         self.ui.one_of(name, area, choices, now)
@@ -350,7 +351,7 @@ impl App {
         &mut self,
         name: &str,
         area: Area,
-        label: &str,
+        label: impl Say,
         at: usize,
         range: std::ops::Range<usize>,
     ) -> Option<usize> {

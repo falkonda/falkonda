@@ -38,29 +38,37 @@ pub fn run(board: &str, folder: &str, options: &[&str]) -> Outcome {
     files.extend(excellon(&job, &ExcellonOptions { origin, ..ExcellonOptions::default() }));
     files.push(test_points(&job, origin));
     files.push(ecad_exchange::ipc2581(&job));
-    files.extend(assembly(&job, origin, &ecad_finish::columns(&board)).into_iter().flat_map(|a| [a.places, a.parts]));
+    let put_on = assembly(&job, origin, &ecad_finish::columns(&board));
+    let jlc = put_on.iter().find_map(|a| a.jlc.clone());
+    files.extend(put_on.into_iter().flat_map(|a| {
+        let both = a.jlc.into_iter().flat_map(|j| [j.parts, j.places]);
+        [a.places, a.parts].into_iter().chain(both)
+    }));
     std::fs::create_dir_all(folder)?;
     for f in &files {
-        std::fs::write(Path::new(folder).join(&f.name), &f.text)?;
+        ecad_save::write(Path::new(folder).join(&f.name), &f.text)?;
         println!("{}", f.name);
     }
     let zip = ecad_finish::archive(&job, origin);
-    std::fs::write(Path::new(folder).join(&zip.name), zip.bytes)?;
+    ecad_save::write(Path::new(folder).join(&zip.name), zip.bytes)?;
     println!("{}  <- all that a board house wants, to upload", zip.name);
     let (odb, bytes) = ecad_exchange::odb(&job);
-    std::fs::write(Path::new(folder).join(&odb), bytes)?;
+    ecad_save::write(Path::new(folder).join(&odb), bytes)?;
     println!("{odb}");
     if let Some(map) = ecad_paper::drill_map(&board, &name) {
         let file = format!("{name}-drill-map.pdf");
-        std::fs::write(Path::new(folder).join(&file), map)?;
+        ecad_save::write(Path::new(folder).join(&file), map)?;
         println!("{file}");
     }
     let drawings = ecad_drawing::drawings(&board, &name, stamp.time.split('T').next().unwrap_or(""));
     let file = format!("{name}-drawing.pdf");
-    std::fs::write(Path::new(folder).join(&file), ecad_drawing::as_pdf(&drawings))?;
+    ecad_save::write(Path::new(folder).join(&file), ecad_drawing::as_pdf(&drawings))?;
     println!("{file}");
     if let Some(says) = ecad_stackup::Pressing::of(&board).says_with_price() {
         println!("{says}");
+    }
+    if let Some(jlc) = jlc {
+        tell_jlcpcb(&jlc);
     }
     let doubts = ecad_finish::doubts(&board, false);
     tell(&doubts);
@@ -103,4 +111,17 @@ pub fn tell_unordered(board: &ecad_board::Board) {
     let names = all[..all.len() - more].join(", ");
     let more = if more > 0 { format!(" and {more} more") } else { String::new() };
     eprintln!("No order number in the list of parts: {names}{more}. The field MPN is the place for it");
+}
+
+/// What to look at when JLCPCB puts the parts on.
+fn tell_jlcpcb(jlc: &ecad_fab::Jlc) {
+    println!("For JLCPCB: upload {} and {}", jlc.parts.name, jlc.places.name);
+    if !jlc.nameless.is_empty() {
+        println!("  No LCSC number, so JLCPCB asks which part it is: {}", jlc.nameless.join(", "));
+        println!("  Give it in a field \"LCSC\" of the part, such as C1525");
+    }
+    if !jlc.unsure.is_empty() {
+        println!("  Look in its preview how these lie: {}", jlc.unsure.join(", "));
+        println!("  If one lies wrongly, say by how much in a field \"JLCPCB Rotation Offset\", such as 180");
+    }
 }

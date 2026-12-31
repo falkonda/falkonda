@@ -111,7 +111,7 @@ impl Whole {
 pub(crate) struct Progress {
     pub title: Said,
     pub says: Said,
-    pub time: String,
+    pub time: Said,
     pub button: Said,
 }
 
@@ -471,7 +471,7 @@ impl App {
             return Some(Progress {
                 title: say!("Choosing the usual footprints"),
                 says: say!("Reading the libraries."),
-                time: String::new(),
+                time: Said::default(),
                 button: say!("Stop"),
             });
         }

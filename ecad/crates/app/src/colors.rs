@@ -137,7 +137,7 @@ impl Places {
                 Ok(there) if there == text => return Some(to),
                 // Others of the same name stay.
                 Ok(_) => {}
-                Err(_) => return std::fs::write(&to, &text).ok().map(|()| to),
+                Err(_) => return ecad_save::write(&to, &text).ok().map(|()| to),
             }
         }
         None

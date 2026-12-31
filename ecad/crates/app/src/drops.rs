@@ -1,6 +1,7 @@
 //! Teardrops: tracks that get wider towards pads and vias. Switched on and off for the whole board or for what
 //! is selected, on a page of its own, and with a tick at one pad or via.
 
+use ecad_say::{Said, say, word};
 use crate::app::App;
 use crate::document::{Document, Target};
 use crate::input::Key;
@@ -15,10 +16,10 @@ use ecad_teardrop::{are_made, are_used};
 use std::collections::HashSet;
 use std::sync::mpsc::{Receiver, TryRecvError, channel};
 
-const LABEL: &str = "Teardrops";
+const LABEL: &str = word!("Teardrops");
 
 /// The row at a pad or via.
-pub(crate) const ROW: &str = "Teardrops";
+pub(crate) const ROW: &str = word!("Teardrops");
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 enum Size {
@@ -56,7 +57,7 @@ pub struct Dropping {
     counts: Counts,
     /// The board with them. It is made once somebody has pressed a button.
     from: Option<Receiver<Outcome>>,
-    trouble: Option<String>,
+    trouble: Option<Said>,
     version: usize,
 }
 
@@ -157,11 +158,10 @@ impl App {
         doc.take_board(new);
         self.after_change();
         let words = match count {
-            0 => "There are no teardrops now".to_owned(),
-            1 => "The board has 1 teardrop".to_owned(),
-            n => format!("The board has {n} teardrops"),
+            0 => say!("There are no teardrops now"),
+            n => say!("The board has {n} teardrop|The board has {n} teardrops"),
         };
-        self.tell(format!("{words}. Ctrl Z takes it back"), false);
+        self.tell(say!("{words}. Ctrl Z takes it back"), false);
     }
 
     pub(crate) fn show_drops(&mut self, window: Area) {
@@ -174,9 +174,9 @@ impl App {
         match page.from.as_ref().map(|f| f.try_recv()) {
             None | Some(Err(TryRecvError::Empty)) => {}
             Some(Ok(Ok((new, count)))) => return self.take_drops(new, count),
-            Some(Ok(Err(e))) => (page.from, page.trouble) = (None, Some(sentence(&e))),
+            Some(Ok(Err(e))) => (page.from, page.trouble) = (None, Some(Said::from(sentence(&e)))),
             Some(Err(TryRecvError::Disconnected)) => {
-                (page.from, page.trouble) = (None, Some("This did not work".to_owned()));
+                (page.from, page.trouble) = (None, Some(say!("This did not work")));
             }
         }
         self.ui.covered = true;
@@ -200,34 +200,34 @@ impl App {
         let (body, quiet) = (text(theme::BODY, theme::TEXT), text(theme::BODY, theme::QUIET));
         self.ui.text(rest.cut_top(22.0), Side::Left, LABEL, text(theme::TITLE, theme::TEXT).semibold());
         rest.cut_top(10.0);
-        let about = "Tracks get wider towards pads and vias. So they don’t tear off there, and a hole that is drilled \
-                     a little beside its place still meets them.";
+        let about = say!("Tracks get wider towards pads and vias. So they don’t tear off there, and a hole that is drilled \
+                     a little beside its place still meets them.");
         self.ui.paragraph(rest.cut_top(36.0), about, 18.0, quiet);
         rest.cut_top(12.0);
         let n = page.chosen.len();
-        let chosen = if n == 0 { "Nothing is selected".to_owned() } else { format!("Only the selected ({n})") };
-        let choices = [("Whole board".to_owned(), true), (chosen, false)];
+        let chosen = if n == 0 { say!("Nothing is selected") } else { say!("Only the selected ({n})") };
+        let choices = [(say!("Whole board"), true), (chosen, false)];
         if let Some(whole) = self.one_of("teardrops for", rest.cut_top(32.0), &choices, page.whole) {
             page.whole = whole || n == 0;
         }
         rest.cut_top(10.0);
         let [[pads, of_pads], [vias, of_vias]] = [page.counts.pads, page.counts.vias];
-        let mut tick = |name: &str, words: &str, now: &mut bool| {
+        let mut tick = |name: &str, words: Said, now: &mut bool| {
             let row = rest.cut_top(26.0);
             *now ^= self.ui.check(name, row, words, *now);
         };
-        tick("teardrops at pads", &format!("At pads: {pads} of {of_pads} have them switched on"), &mut page.kinds.pads);
-        tick("teardrops at vias", &format!("At vias: {vias} of {of_vias} have them switched on"), &mut page.kinds.vias);
+        tick("teardrops at pads", say!("At pads: {pads} of {of_pads} have them switched on"), &mut page.kinds.pads);
+        tick("teardrops at vias", say!("At vias: {vias} of {of_vias} have them switched on"), &mut page.kinds.vias);
         if page.whole {
-            tick("teardrops at tracks", "Where a track goes on as a wider one", &mut page.kinds.track_ends);
+            tick("teardrops at tracks", say!("Where a track goes on as a wider one"), &mut page.kinds.track_ends);
         } else {
             rest.cut_top(26.0);
         }
         rest.cut_top(10.0);
-        let choices = [("Straight sides".to_owned(), false), ("Curved sides".to_owned(), true)];
+        let choices = [(say!("Straight sides"), false), (say!("Curved sides"), true)];
         page.curved = self.one_of("teardrop sides", rest.cut_top(32.0), &choices, page.curved).unwrap_or(page.curved);
         rest.cut_top(8.0);
-        let choices = [Size::Small, Size::Usual, Size::Large].map(|s| (format!("{s:?}"), s));
+        let choices = [Size::Small, Size::Usual, Size::Large].map(|s| (match s { Size::Small => say!("Small"), Size::Usual => say!("Usual"), Size::Large => say!("Large") }, s));
         page.size = self.one_of("teardrop size", rest.cut_top(32.0), &choices, page.size).unwrap_or(page.size);
         let line = rest.cut_top(12.0);
         if page.from.is_some() {
@@ -235,25 +235,25 @@ impl App {
         }
         let is_all = page.whole;
         let says = match (&page.trouble, page.from.is_some()) {
-            (Some(e), _) => (e.as_str(), text(theme::BODY, theme::ERROR)),
-            (_, true) => ("Making them, and filling the copper around them…", body),
-            _ if is_all => ("New pads and vias get them too, until you switch them off here.", quiet),
-            _ => ("The others stay as they are. One pad or via also has a tick for it at the side.", quiet),
+            (Some(e), _) => (e.clone(), text(theme::BODY, theme::ERROR)),
+            (_, true) => (say!("Making them, and filling the copper around them…"), body),
+            _ if is_all => (say!("New pads and vias get them too, until you switch them off here."), quiet),
+            _ => (say!("The others stay as they are. One pad or via also has a tick for it at the side."), quiet),
         };
         self.ui.paragraph(rest.cut_top(40.0), says.0, 18.0, says.1);
         rest.cut_top(14.0);
         let mut row = rest.cut_top(34.0);
         let kinds = page.kinds;
         if page.from.is_none() && (kinds.pads || kinds.vias || kinds.track_ends && page.whole) {
-            on |= self.ui.main_button("Switch on", row.cut_right(120.0));
+            on |= self.ui.main_button(say!("Switch on"), row.cut_right(120.0));
             row.cut_right(8.0);
-            off |= self.ui.side_button("Switch off teardrops", row.cut_right(110.0), "Switch off");
+            off |= self.ui.side_button("Switch off teardrops", row.cut_right(110.0), say!("Switch off"));
             row.cut_right(8.0);
             if on || off {
                 self.make_drops(&mut page, on);
             }
         }
-        close |= self.ui.side_button("Cancel teardrops", row.cut_right(90.0), "Cancel");
+        close |= self.ui.side_button("Cancel teardrops", row.cut_right(90.0), say!("Cancel"));
         if !close {
             self.dropping = Some(page);
         }

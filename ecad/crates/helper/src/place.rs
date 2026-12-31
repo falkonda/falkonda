@@ -141,8 +141,10 @@ impl<'a> Drawer<'a> {
     }
 
     pub(crate) fn pin_of(&self, part: usize, number: &str) -> Option<At> {
-        let chip = self.view.chips.iter().find(|c| c.part == part)?;
-        for &part in &chip.units {
+        // Beside chips, the coil or the plug that a supply comes from.
+        let chip = self.view.chips.iter().find(|c| c.part == part);
+        let one = [part];
+        for &part in chip.map_or(&one[..], |c| &c.units) {
             let p = &self.design.parts[part];
             let turn = self.design.symbol(p).turn;
             if let Some(placed) = self.design.pins(p).find(|q| q.pin.number == number) {
@@ -151,7 +153,7 @@ impl<'a> Drawer<'a> {
                     [(-1, 0), (0, 1), (1, 0), (0, -1)][usize::from(placed.pin.angle / 90 % 4)];
                 let net = self.net_of.get(&(part, placed.index)).copied();
                 let (tip, out) = (placed.at, turn.apply(pt(x, y)));
-                let group = chip.pins.iter().find(|p| p.number == number).and_then(|p| p.net);
+                let group = chip.and_then(|c| c.pins.iter().find(|p| p.number == number)).and_then(|p| p.net);
                 return Some(At { part, index: placed.index, net, group, tip, out });
             }
         }
@@ -700,18 +702,21 @@ impl Drawer<'_> {
                 done.push(p);
                 continue;
             }
-            if is_ahead(6 * STEP) {
-                continue;
-            }
-            let side = p.tip + steps(p.out, 2);
-            let end = side + steps(way, 1);
-            let shape = Shape {
-                boxes: vec![tip_box(tip, end, way)],
-                lines: vec![[p.tip, side], [side, end]],
-                anchors: vec![p.tip],
-            };
+            // With another pin right below, further out, past the names that such a pin may get.
+            let fars: &[i32] = if is_ahead(6 * STEP) { &[10, 12, 14, 16] } else { &[2] };
             let sheet = self.design.parts[p.part].sheet;
-            let Some(room) = self.rooms.get_mut(&sheet).filter(|r| r.cost(&shape).is_some()) else { continue };
+            let Some(room) = self.rooms.get_mut(&sheet) else { continue };
+            let place = fars.iter().find_map(|far| {
+                let side = p.tip + steps(p.out, *far);
+                let end = side + steps(way, 1);
+                let shape = Shape {
+                    boxes: vec![tip_box(tip, end, way)],
+                    lines: vec![[p.tip, side], [side, end]],
+                    anchors: vec![p.tip],
+                };
+                room.cost(&shape).map(|_| (side, end, shape))
+            });
+            let Some((side, end, shape)) = place else { continue };
             room.take(&shape);
             self.things.push(Thing::Wire(vec![p.tip, side, end]));
             self.things.push(Thing::Tip { tip: tip.clone(), at: end, out: way, ground: way == DOWN });

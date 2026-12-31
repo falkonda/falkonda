@@ -147,6 +147,7 @@ pub mod names;
 mod naming;
 mod neat;
 pub mod newer;
+mod chip_models;
 mod noise;
 mod notices;
 pub mod number;

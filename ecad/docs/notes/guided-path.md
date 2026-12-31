@@ -21,6 +21,8 @@
 - Tip `no-supply` for ground says that ground reaches no connector; "Nothing feeds GND" confused.
 - `Tip::fix_all` settles all like it at the same part: "Mark all 15 of U1", never the pins that take power.
 - Tip `bridged`: both pins of a resistor, capacitor, coil or diode are on one net. No false alarm on 38 schematics (KiCad's demos and test files).
+- `do: value` and the goal `sized PART END END VALUE` (2026-12-31): a course offers its value typed in, and one that is five times off or no number leaves the task open. A `joined` goal with two pins of one part means these two. The rings of a course take a click on their rim (`Guide::rings`, `spot` in `drawing.rs`).
+- Tips `no-program-way`, `asleep`, `own-voltage`, `unfit-value`, and `Tip::plug`, `Tip::supply` (2026-12-31, from [first-board](first-board.md)): the button draws the plug for motors, pins or the program (`ecad_helper::plugs`), or the ready supply that makes what a chip needs from what is there ("Draw a 3.3 V supply"). "Mark all" leaves out pins that a program, a sleep pin or a chip's own voltage needs.
 - Window: `guide.rs` (works in the background), `guide_view.rs` (line above the foot, row with the next step, marks), `lessons.rs`, `welcome.rs` (start screen, courses), `kept.rs` (what is remembered).
 - `origin.rs`: keys and names of KiCad, Altium, EAGLE, EasyEDA, OrCAD, PADS. A new command with a key goes into its tables.
 - Tips of other crates (`ecad-advice`, `ecad-erc`, `ecad-drc`) come in as `Tip` in a step.

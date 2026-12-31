@@ -647,7 +647,7 @@ impl App {
                 return self.tell(say!("Left where it was, as it would join {names} there. Ctrl Shift Z puts it there anyway"), true);
             }
             if let Some(words) = rewired.words(true) {
-                self.tell(format!("{words}. Ctrl Z takes it back"), true);
+                self.tell(ecad_say::say!("{words}. Ctrl Z takes it back"), true);
             }
         }
     }
@@ -893,7 +893,7 @@ impl App {
 
     /// What the change that is tried out would do to the nets, or what is in its way on a board.
     pub fn move_warning(&self) -> Option<String> {
-        self.trial().map_or_else(|| self.clash_warning(), |t| t.rewired.words(false))
+        self.trial().map_or_else(|| self.clash_warning(), |t| t.rewired.words(false).map(String::from))
     }
 
     /// What is said about the move in the status line.
