@@ -2726,6 +2726,7 @@ dependencies = [
  "ecad-library",
  "ecad-merge",
  "ecad-parts",
+ "ecad-save",
  "ecad-schematic",
  "ecad-sexpr",
  "rayon",
