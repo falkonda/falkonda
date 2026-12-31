@@ -78,7 +78,7 @@ impl Person {
 fn person() -> Person {
     let mut p = Person::at(Document::new("a.kicad_pcb".into(), board()));
     p.does(Event::Mods(Mods { alt: true, ..Default::default() }));
-    p.presses(Key::F(11));
+    p.presses(Key::Letter('a'));
     p.does(Event::Mods(Default::default()));
     p.waits_for_ages();
     p
