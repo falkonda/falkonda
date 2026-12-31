@@ -3,6 +3,7 @@
 //!
 //! What a key did before, it no longer does where both could be meant. Nothing else changes.
 
+use ecad_say::{Said, say, word};
 use crate::app::{App, Command, Request};
 use crate::input::Key;
 use crate::line::Line;
@@ -12,7 +13,7 @@ use crate::tools::{Group, Scope};
 use crate::ui::{Area, Side, id, text};
 use std::path::{Path, PathBuf};
 
-const TITLE: &str = "Keyboard shortcuts";
+const TITLE: &str = word!("Keyboard shortcuts");
 const ROW: f32 = 30.0;
 /// More of them nobody remembers.
 const MOST: usize = 3;
@@ -179,7 +180,7 @@ impl App {
     /// Runs a script by its key.
     pub(crate) fn press_script(&mut self, file: &Path) {
         if !file.is_file() {
-            return self.tell(format!("The script {} is no longer there", file.display()), true);
+            return self.tell(say!("The script {} is no longer there", file.display()), true);
         }
         self.open_script(file);
         self.run_script();
@@ -207,7 +208,7 @@ impl App {
         self.ui.panel(area);
         let mut rest = area.inset(24.0, 18.0);
         let (body, quiet) = (text(theme::BODY, theme::TEXT), text(theme::SMALL, theme::QUIET));
-        self.ui.text(rest.cut_top(26.0), Side::Left, TITLE, text(theme::TITLE, theme::TEXT).semibold());
+        self.ui.text(rest.cut_top(26.0), Side::Left, Said::known(TITLE), text(theme::TITLE, theme::TEXT).semibold());
         rest.cut_top(8.0);
         let names = Origin::ALL.map(|o| (o.name().to_owned(), o));
         if let Some(o) = self.one_of("shortcuts as in", rest.cut_top(32.0), &names, self.origin()) {
@@ -218,7 +219,7 @@ impl App {
         self.ui.frame(field, theme::SMALL_RADIUS, theme::FIELD, self.ui.light);
         let inner = field.inset(10.0, 0.0);
         if page.query.text().is_empty() {
-            self.ui.text(inner, Side::Left, "Find a tool by its name", text(theme::BODY, theme::FAINT));
+            self.ui.text(inner, Side::Left, say!("Find a tool by its name"), text(theme::BODY, theme::FAINT));
         }
         self.ui.typed(id("shortcut query"), inner, &mut page.query, 20.0, body);
         rest.cut_top(10.0);
@@ -231,21 +232,21 @@ impl App {
         let (mut take, mut cancel) = (false, false);
         if let Some((does, all)) = &page.new {
             let words = match (all.is_empty(), self.loses(all, does)) {
-                (true, _) => format!("Press the keys for {}, up to three one after the other, or a side button of the mouse. Esc leaves it as it is.", does.name()),
-                (_, lost) if lost.is_empty() => format!("{} is free. Press more keys, or Enter to take it.", written(all)),
-                (_, lost) => format!("{} will no longer do this: {}. Enter takes it anyway.", written(all), lost.join(", ")),
+                (true, _) => say!("Press the keys for {}, up to three one after the other, or a side button of the mouse. Esc leaves it as it is.", does.name()),
+                (_, lost) if lost.is_empty() => say!("{} is free. Press more keys, or Enter to take it.", written(all)),
+                (_, lost) => say!("{} will no longer do this: {}. Enter takes it anyway.", written(all), lost.join(", ")),
             };
             self.ui.paragraph(says, &words, 18.0, body);
             if !all.is_empty() {
-                take = self.ui.main_button("Use these keys", foot.cut_right(130.0));
+                take = self.ui.main_button(say!("Use these keys"), foot.cut_right(130.0));
                 foot.cut_right(8.0);
             }
-            cancel = self.ui.side_button("cancel keys", foot.cut_right(90.0), "Cancel");
+            cancel = self.ui.side_button("cancel keys", foot.cut_right(90.0), say!("Cancel"));
         } else {
-            let words = "Click on the keys of a tool to choose others. Those of a tool that you change work beside the usual ones, as long as nothing else needs them.";
+            let words = say!("Click on the keys of a tool to choose others. Those of a tool that you change work beside the usual ones, as long as nothing else needs them.");
             self.ui.paragraph(says, words, 18.0, quiet);
-            close |= self.ui.main_button("Done", foot.cut_right(90.0));
-            if self.ui.side_button("key for a script", foot.cut_left(150.0), "Key for a script…") {
+            close |= self.ui.main_button(say!("Done"), foot.cut_right(90.0));
+            if self.ui.side_button("key for a script", foot.cut_left(150.0), say!("Key for a script…")) {
                 page.awaits_script = true;
                 let folder = self.script_folder();
                 self.requests.push(Request::ChooseScript(folder));
@@ -260,24 +261,24 @@ impl App {
         let own = self.prefs.keys.clone();
         let of = |does: &Press| own.iter().find(|o| o.does == *does).map(|o| o.keys);
         // A head, or a line: what it is, its keys, and whether somebody chose them.
-        let mut rows: Vec<(String, Option<(Press, &'static str, bool)>)> = Vec::new();
+        let mut rows: Vec<(Said, Option<(Press, &'static str, bool)>)> = Vec::new();
         let scripts: Vec<&OwnKey> = own.iter().filter(|o| matches!(o.does, Press::Script(_)) && o.does.name().to_lowercase().contains(&query)).collect();
         if !scripts.is_empty() {
-            rows.push(("Your scripts".to_owned(), None));
-            rows.extend(scripts.iter().map(|o| (o.does.name(), Some((o.does.clone(), o.keys, true)))));
+            rows.push((say!("Your scripts"), None));
+            rows.extend(scripts.iter().map(|o| (o.does.name().into(), Some((o.does.clone(), o.keys, true)))));
         }
         for group in Group::OF_TOOLS.into_iter().chain(Group::OF_FILES) {
             let all: Vec<Command> = group.commands().filter(|c| fits(*c)).collect();
             if !all.is_empty() {
-                rows.push((group.name().to_owned(), None));
+                rows.push((Said::known(group.name()), None));
             }
             for c in all {
                 let does = Press::Run(c);
                 let keys = of(&does);
                 let name = match c.scope() {
-                    Scope::Any => c.name().to_owned(),
-                    Scope::Page => format!("{}  (schematic)", c.name()),
-                    Scope::Board => format!("{}  (board)", c.name()),
+                    Scope::Any => Said::known(c.name()),
+                    Scope::Page => say!("{}  (schematic)", Said::known(c.name())),
+                    Scope::Board => say!("{}  (board)", Said::known(c.name())),
                 };
                 rows.push((name, Some((does, keys.unwrap_or_else(|| self.listed_keys(c)), keys.is_some()))));
             }
@@ -286,7 +287,7 @@ impl App {
         let now = page.new.as_ref();
         self.ui.scrolled("shortcuts", rest, |ui, at| {
             if rows.is_empty() {
-                ui.text(Area { h: ROW, ..at }, Side::Left, "No tool has this name", quiet);
+                ui.text(Area { h: ROW, ..at }, Side::Left, say!("No tool has this name"), quiet);
             }
             for (i, (name, line)) in rows.iter().enumerate() {
                 let mut row = Area::new(at.x, at.y + i as f32 * ROW, at.w - 12.0, ROW);
@@ -305,10 +306,10 @@ impl App {
                 let chip = row.cut_right(150.0).inset(0.0, 2.0);
                 let is_now = now.filter(|(d, _)| d == does);
                 let label = match is_now {
-                    Some((_, all)) if all.is_empty() => "Press keys…".to_owned(),
-                    Some((_, all)) => written(all),
-                    None if keys.is_empty() => "Add".to_owned(),
-                    None => (*keys).to_owned(),
+                    Some((_, all)) if all.is_empty() => say!("Press keys…"),
+                    Some((_, all)) => written(all).into(),
+                    None if keys.is_empty() => say!("Add"),
+                    None => (*keys).to_owned().into(),
                 };
                 let edge = if is_now.is_some() || *is_own { ui.light } else { theme::CONTROL };
                 ui.frame(chip, theme::SMALL_RADIUS, theme::FIELD, edge);

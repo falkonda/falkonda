@@ -44,6 +44,21 @@ pub enum Binary {
 }
 
 impl Expr {
+    /// Puts something in the place of a name.
+    pub fn replace(&mut self, name: &str, by: &Expr) {
+        match self {
+            Expr::Name(own) if own == name => *self = by.clone(),
+            Expr::Negate(a) | Expr::Not(a) => a.replace(name, by),
+            Expr::Binary(_, a, b) => {
+                a.replace(name, by);
+                b.replace(name, by);
+            }
+            Expr::Choice(parts) => parts.iter_mut().for_each(|part| part.replace(name, by)),
+            Expr::Call(_, args) => args.iter_mut().for_each(|arg| arg.replace(name, by)),
+            _ => {}
+        }
+    }
+
     /// Parses a whole text, with or without braces around it.
     pub fn parse(text: &str) -> Result<Expr, String> {
         let (expr, end) = Expr::prefix(text)?;

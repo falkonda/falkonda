@@ -283,7 +283,7 @@ impl Sketch {
         let at = self.at?;
         let far = |a: Pt, b: Pt| (b.x as f64 - a.x as f64).hypot(b.y as f64 - a.y as f64);
         Some(match tool {
-            Tool::Outline => self.shape_size(unit)?,
+            Tool::Outline => self.shape_size(unit)?.into(),
             Tool::Rectangle | Tool::ViaArea => {
                 let side = |a: i32, b: i32| unit.length((a as f64 - b as f64).abs());
                 format!("{} × {}", side(at.x, first.x), side(at.y, first.y))

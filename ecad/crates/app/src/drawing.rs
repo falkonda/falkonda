@@ -1047,7 +1047,7 @@ impl App {
             return Some(self.match_note());
         }
         if d.fanout.is_some() {
-            return Some(self.fan_note());
+            return Some(self.fan_note().into());
         }
         if d.rows.is_some() {
             return Some(self.row_note());

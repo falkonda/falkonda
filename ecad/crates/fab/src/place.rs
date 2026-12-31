@@ -3,7 +3,7 @@
 
 use crate::sorting::by_number;
 use crate::{File, Job};
-use ecad_board::{Footprint, Layer, PadKind};
+use ecad_board::{Board, Footprint, Layer, PadKind};
 use ecad_geom::{Angle, Pt};
 use std::fmt::Write;
 
@@ -66,7 +66,7 @@ pub fn place_with(job: &Job, o: &PlaceOptions, fields: &[String]) -> File {
         .filter(|f| wanted(f, o))
         .map(|f| Part {
             footprint: f,
-            reference: one_line(&ecad_scene::shown(f.reference(), job.board, Some(f), "")),
+            reference: name_of(job.board, f),
             value: one_line(&unescape(f.value())),
             package: f.lib_id.split_once(':').map_or(&*f.lib_id, |(_, name)| name),
         })
@@ -90,7 +90,7 @@ pub fn place_with(job: &Job, o: &PlaceOptions, fields: &[String]) -> File {
 }
 
 /// Whether a machine places this part, whatever the options say.
-pub(crate) fn is_placed(f: &Footprint) -> bool {
+pub fn is_placed(f: &Footprint) -> bool {
     !f.has_attribute("exclude_from_pos_files") && !f.has_attribute("virtual")
 }
 
@@ -119,6 +119,17 @@ fn placement(f: &Footprint, o: &PlaceOptions) -> (f64, f64, f64) {
         angle = half_turn(Angle(180.0 - angle));
     }
     (p.x as f64 * unit, (-p.y) as f64 * unit, angle)
+}
+
+/// Place in millimetres and angle in degrees, as they are in the file if nothing else is asked for.
+pub fn placement_of(f: &Footprint) -> [f64; 3] {
+    let (x, y, angle) = placement(f, &PlaceOptions::default());
+    [x, y, angle]
+}
+
+/// The name of a part as the lists have it.
+pub fn name_of(board: &Board, f: &Footprint) -> String {
+    one_line(&ecad_scene::shown(f.reference(), board, Some(f), ""))
 }
 
 /// The same direction, above -180° and up to 180°.

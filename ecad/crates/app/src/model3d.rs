@@ -1,5 +1,6 @@
 //! 3D models on the board that belong to no part: a screw, a cable, a display.
 
+use ecad_say::{say, word};
 use crate::app::{App, Request};
 use crate::document::{Document, Target};
 use crate::settings::Setting;
@@ -74,7 +75,7 @@ impl App {
         self.loosely.coming = Some((path, result));
     }
 
-    pub(crate) fn take_model(&mut self) {
+    pub(crate) fn take_loose_model(&mut self) {
         let Some((path, result)) = &self.loosely.coming else { return };
         let name = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
         let read = match result.try_recv() {
@@ -95,7 +96,7 @@ impl App {
         let grid = 100_000.0;
         let near = |v: f64| ((v / grid).round() * grid) as i32;
         let side = if self.camera.flipped() { Layer::B_CU } else { Layer::F_CU };
-        self.change("Place a 3D model", |e| Ok(Some(vec![loose.add(e, &name, &bytes, pt(near(x), near(y)), side)?])));
-        self.tell(format!("{name} is on the board. Drag it to its place; height and turns are at the right"), false);
+        self.change(word!("Place a 3D model"), |e| Ok(Some(vec![loose.add(e, &name, &bytes, pt(near(x), near(y)), side)?])));
+        self.tell(say!("{name} is on the board. Drag it to its place; height and turns are at the right"), false);
     }
 }

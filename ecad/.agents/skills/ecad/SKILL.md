@@ -1,6 +1,6 @@
 ---
 name: ecad
-description: Use when somebody wants a circuit board (PCB) or a schematic designed, changed, placed, routed, checked, simulated or made ready for a factory (Gerber), or asks about a KiCad file (.kicad_sch, .kicad_pcb, .kicad_pro) or a design from Altium, Eagle, OrCAD, Allegro, PADS or EasyEDA. Works without a window through the command `ecad` of Falkonda.
+description: Use when somebody wants a circuit board (PCB) or a schematic designed, changed, placed, routed, checked, simulated or made ready for a factory (Gerber), or asks about a KiCad file (.kicad_sch, .kicad_pcb, .kicad_pro) or a design from Altium, Eagle, OrCAD, Allegro, PADS or EasyEDA, or has Gerber files or ODB++ to look at, compare or turn back into a board. Works without a window through the command `ecad` of Falkonda.
 ---
 
 # Boards without a window
