@@ -32,6 +32,7 @@ const REST: f64 = 0.12;
 /// The tick that opens "Power and heat", which colours the board.
 const WARMTH: &str = "How warm it gets";
 const MASK: &str = "Solder mask";
+const CASE: &str = "Its case";
 /// The room for one colour to pick.
 const DOT: f32 = 22.0;
 
@@ -143,6 +144,11 @@ impl InSpace {
     fn picker(&self) -> Option<Picker<'_>> {
         let bent = self.folding.as_ref().map(Folding::bent);
         Some(Picker { space: self.space.as_ref()?, shelf: self.shelf.as_ref()?, bent })
+    }
+
+    /// Draws the picture anew, as something in it is another now.
+    pub(crate) fn touch_now(&mut self) {
+        self.waits = true;
     }
 
     /// A box around all of it, once it is folded as far as it is to be.
@@ -307,7 +313,10 @@ impl App {
 
     /// All of the board, seen from the direction of `camera`.
     fn whole(&self, camera: Camera) -> Camera {
-        let Some(bounds) = self.depth.bounds() else { return camera };
+        let Some(mut bounds) = self.depth.bounds() else { return camera };
+        if let Some([min, max]) = self.encased.bounds() {
+            bounds = [bounds[0].min(min), bounds[1].max(max)];
+        }
         self.depth.fitted(camera, bounds, self.window_size(), self.free_room())
     }
 
@@ -493,6 +502,14 @@ impl App {
             camera = camera.flipped();
         }
         let to = self.depth.fitted(camera, ends, self.window_size(), self.free_room());
+        self.depth.fly(to);
+    }
+
+    /// Goes near to a place, in millimetres from the middle of the board. With `out` one sees what looks that way.
+    pub(crate) fn look_at_place(&mut self, at: Vec3, out: Option<Vec3>, near: f32) {
+        let camera = self.depth.goal();
+        let camera = out.map_or(camera, |out| facing(camera, out));
+        let to = self.depth.fitted(camera, [at - near, at + near], self.window_size(), self.free_room());
         self.depth.fly(to);
     }
 
@@ -820,6 +837,9 @@ impl App {
             None if parts_are_new => renderer.set_parts(space, shelf),
             _ => {}
         }
+        if self.encased.take_fresh() || board_is_new {
+            crate::encased::put(&self.encased, renderer, 1 + plates.len());
+        }
         if let Some((dyed, dye)) = dye {
             s.dyed = dyed;
             // The first of the boards has the parts, also if it is only plates.
@@ -864,7 +884,7 @@ impl App {
     pub(crate) fn space_panel_height(&self) -> f32 {
         let has_note = self.depth.waiting() > 0 || !self.depth.without_model().is_empty();
         let fold = if self.depth.bends() { theme::ROW + 8.0 } else { 0.0 };
-        38.0 + 30.0 + 8.0 + fold + 9.0 * theme::ROW + if has_note { 42.0 } else { 8.0 }
+        38.0 + 30.0 + 8.0 + fold + (9.0 + f32::from(self.has_case_in_space())) * theme::ROW + if has_note { 42.0 } else { 8.0 }
     }
 
     /// Has the board made with a solder mask of this colour.
@@ -935,6 +955,7 @@ impl App {
             ("Silkscreen", &mut show.silk),
             ("Solder paste", &mut show.paste),
         ];
+        let (has_case, mut case) = (self.has_case_in_space(), self.encased.is_shown);
         let is_warm = self.power.open && self.power.view == View::Warmth;
         let mut warm = is_warm;
         let ui = &mut self.ui;
@@ -981,8 +1002,18 @@ impl App {
             if ui.check(WARMTH, row, WARMTH, warm) {
                 warm = !warm;
             }
-            9.0 * theme::ROW
+            if !has_case {
+                return 9.0 * theme::ROW;
+            }
+            let row = left.cut_top(theme::ROW).inset(theme::PADDING, 0.0);
+            if ui.check(CASE, row, CASE, case) {
+                case = !case;
+            }
+            10.0 * theme::ROW
         });
+        if case != self.encased.is_shown {
+            self.show_case(case);
+        }
         if warm != is_warm {
             self.warm_or_not(warm);
         }

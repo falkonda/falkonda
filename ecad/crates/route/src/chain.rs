@@ -808,6 +808,15 @@ impl Chain {
         self.closed && ring_contains(&self.points, p)
     }
 
+    /// Where the sides cross a height. A point there is inside if an odd number of them is to its
+    /// right, the same as with `contains`.
+    pub fn crossed_at(&self, y: Nm, out: &mut Vec<Nm>) {
+        out.clear();
+        if self.closed {
+            out.extend(ecad_poly::ring_crossings(&self.points, y));
+        }
+    }
+
     /// Whether a point is on a side, give or take `accuracy` nm.
     pub fn has_on_edge(&self, p: Pt, accuracy: Nm) -> bool {
         self.edge_with(p, accuracy).is_some()

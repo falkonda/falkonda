@@ -72,6 +72,9 @@ Of the 784 pins of vme-wren, the signals need 4.1 layers with tracks to get out,
 - `*` marks what a maker builds if nobody asks. Others cost a little in the choice, and `ecad make` says under which name to order them.
 - The loss of the materials is known for JLCPCB only; 0.02 stands for the rest.
 
+## Other materials
+`material.rs`: `with_material` puts another laminate, glass or copper foil into the stack of a board, `turn` asks the factory to turn the board against the glass. Used by `ecad pairs` and its panel, see [exact-pairs](exact-pairs.md).
+
 ## Checked
 - KiCad 11 reads the written stack and keeps every value (`pcb upgrade`), and finds no errors on the CM5 carrier made with it.
 - Widths for 50 ohms on two layers, as JLCPCB's help page 331 quotes its calculator: 83 mil with ground 30 mil beside, 107 mil without. Ours: 84.0 and 108.3.

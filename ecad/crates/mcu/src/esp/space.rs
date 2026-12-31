@@ -14,6 +14,13 @@ pub struct Map {
     pub flash: (u32, u32),
     /// What is seen at a second place too: from where to where, and where it is really.
     pub also: &'static [(u32, u32, u32)],
+    /// Memory that only the program sees. It is kept behind the other.
+    pub inner: (u32, u32),
+    /// Where the program sees the last part of the memory once more, with its words in the opposite order.
+    pub turned: (u32, u32),
+    /// The second processor of the first ESP32 has a ROM of its own. It differs from the other only in these addresses:
+    /// what each processor has for itself stands so much later for the second.
+    pub apart: (u32, u32, u32),
     /// Whether its processor changes a word in one go (the letter A of RISC-V).
     pub has_atomics: bool,
 }
@@ -25,7 +32,8 @@ pub const BESIDE: u16 = 1 << 14;
 const ROW: u16 = BESIDE - 1;
 
 /// The rows of the table for the flash. A smaller chip leaves some out.
-pub type Table = [u16; 512];
+pub type Table = [u16; ROWS];
+pub const ROWS: usize = 640;
 
 #[derive(Clone, Debug)]
 pub struct Space {
@@ -66,7 +74,8 @@ impl Map {
 
     /// Memory that a program can be loaded into.
     pub fn is_ram(&self, at: u32) -> bool {
-        self.is_in(self.ram, at) || self.is_in(self.low, at)
+        let within = |r: (u32, u32)| (r.0..r.1).contains(&at);
+        self.is_in(self.ram, at) || self.is_in(self.low, at) || within(self.inner) || within(self.turned)
     }
 }
 
@@ -76,11 +85,11 @@ impl Space {
         Space {
             map,
             rom,
-            ram: Memory::new(size(map.ram), 0),
+            ram: Memory::new(size(map.ram) + size(map.inner), 0),
             low: Memory::new(size(map.low), 0),
             flash,
             beside: Memory::new(0, 0),
-            table: [0; 512],
+            table: [0; ROWS],
             page: 16,
             other_table: false,
         }
@@ -106,6 +115,11 @@ impl Space {
             Some(Place::Rom(off(m.rom)))
         } else if within(m.low) {
             Some(Place::Low(off(m.low.0)))
+        } else if within(m.inner) {
+            Some(Place::Ram(off(m.inner.0) + (m.ram.1 - m.ram.0) as usize))
+        } else if within(m.turned) {
+            let last = (m.ram.1 - m.ram.0) as usize - 4;
+            Some(Place::Ram(last - (off(m.turned.0) & !3) | at as usize & 3))
         } else {
             let (from, _, to) = m.also.iter().find(|a| within((a.0, a.1)))?;
             self.place(at - from + to, size)
@@ -128,6 +142,13 @@ impl Space {
                 bytes.iter().rev().fold(0, |sum, b| sum << 8 | u32::from(*b))
             }
         })
+    }
+
+    /// What the second processor reads in place of a word that the first would read.
+    pub fn second(&self, at: u32, word: u32) -> u32 {
+        let (from, to, more) = self.map.apart;
+        let is_rom = at.wrapping_sub(self.map.rom) < self.rom.len() as u32;
+        if (from..to).contains(&word) && is_rom { word + more } else { word }
     }
 
     pub fn store(&mut self, at: u32, size: u32, value: u32) -> Option<()> {
@@ -158,6 +179,15 @@ impl Space {
 
     /// Says that instructions from here have been taken apart.
     pub fn is_code(&mut self, at: u32, size: u32) {
+        let (from, to) = self.map.turned;
+        if (from..to).contains(&at) {
+            for word in (at & !3..at + size).step_by(4) {
+                if let Some(Place::Ram(k)) = self.place(word, 4) {
+                    self.ram.is_code(k, k + 4);
+                }
+            }
+            return;
+        }
         let end = |k: usize| k + size as usize;
         match self.place(at, size) {
             Some(Place::Ram(k)) => self.ram.is_code(k, end(k)),

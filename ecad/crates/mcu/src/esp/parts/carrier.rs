@@ -30,6 +30,13 @@ pub struct Carrier {
     into: [Link; WAYS as usize],
 }
 
+impl Carrier {
+    /// Whether a way has a list to go along.
+    pub(super) fn runs(&self, way: usize, is_out: bool) -> bool {
+        if is_out { self.out[way].runs } else { self.into[way].runs }
+    }
+}
+
 const IN_INTS: u32 = 0x00;
 const OUT_INTS: u32 = 0x30;
 /// The settings of a way, 0xC0 bytes each.

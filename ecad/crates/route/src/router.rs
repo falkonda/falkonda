@@ -20,7 +20,7 @@ use crate::place_pair::{PairPlacer, Start};
 use crate::places::{CopperLayers, Place};
 use crate::seg::{distance_sq, seg};
 use crate::settings::{Mode, Settings, Sizes};
-use crate::tune::{Task, Tuner, Tuning};
+use crate::tune::{Task, Tuner, Tuning, Zigzag, Zigzagged};
 use crate::world::{ItemId, NodeId, ROOT, Search, World};
 use ecad_board::{Layer, NetId, PadKind, Track, ViaKind};
 use ecad_geom::{Nm, Pt, Rect};
@@ -284,6 +284,19 @@ impl<'a> Router<'a> {
         is_enough
     }
 
+    /// Leads the straight stretches of a pair in a slight zigzag, `task` naming both of its lines, and shows that.
+    /// Gives the stretches where there was room.
+    pub fn start_weaving(&mut self, task: Task, zigzag: &Zigzag) -> Vec<Zigzagged> {
+        self.cancel();
+        let (layers, settings) = (self.layers.clone(), self.settings.clone());
+        let Some(mut tuner) = Tuner::new(&self.world, layers, settings, Tuning::default(), task) else {
+            return Vec::new();
+        };
+        let done = tuner.weave(&mut self.world, zigzag);
+        self.action = Action::Tune(Box::new(tuner));
+        done
+    }
+
     /// Does the same again after a change to what is wanted.
     pub fn tune_again(&mut self, change: impl FnOnce(&mut Tuner)) -> bool {
         let Action::Tune(tuner) = &mut self.action else { return false };
@@ -480,6 +493,7 @@ impl<'a> Router<'a> {
         if let Some(node) = node {
             self.world.remove_doubles(node);
         }
+        let node = node.map(|node| self.rounded(node, &[]).unwrap_or(node));
         let changes = node.map(|node| self.changes_at(node));
         if let Some(node) = node {
             self.commit(node);

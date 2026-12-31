@@ -323,7 +323,7 @@ fn antenna(
         to,
         step: wanted.step,
         case: [case, None],
-        surface: ecad_channel::SURFACE,
+        surface: advisor.lines.surface(),
         listen: vec![middle],
     };
     let what = board.nets[a.net.0 as usize].trim_start_matches('/');

@@ -304,7 +304,9 @@ impl Roles {
                 part.pads.iter().any(|p| names.contains(&&*word(&p.function)))
             };
             let switches = on(NetKind::Signal).any(|p| this.has_inductor(p.net, i as u32));
-            let looks = named(&["VIN", "IN", "VI", "V_{IN}"]) && named(&["VOUT", "OUT", "VO", "SW", "LX", "FB", "V_{OUT}"]);
+            // An amplifier has two inputs, `+IN` and `-IN`.
+            let ends = |sign| part.pads.iter().any(|p| matches!(p.function.to_uppercase().split_once(sign), Some(("", "IN") | ("IN", ""))));
+            let looks = !(ends('+') && ends('-')) && named(&["VIN", "IN", "VI", "V_{IN}"]) && named(&["VOUT", "OUT", "VO", "SW", "LX", "FB", "V_{OUT}"]);
             if (switches && !supplies.is_empty() && signals <= 40)
                 || (supplies.len() >= 2 && signals <= 8 && (gives || looks)) {
                 self.parts[i].kind = Kind::Regulator;
@@ -320,8 +322,21 @@ impl Roles {
             && pads.iter().any(|&r| {
                 r.part != beside
                     && self.part(r).kind == Kind::Inductor
-                    && self.other_side(r).is_some_and(|o| self.kind(self.pad(o).net) == NetKind::Supply)
+                    && self.other_side(r).is_some_and(|o| {
+                        let far = self.pad(o).net;
+                        self.kind(far) == NetKind::Supply || self.is_measured(far, beside)
+                    })
             })
+    }
+
+    /// Whether this net is the supply behind a small resistor in which the part measures its current.
+    fn is_measured(&self, net: NetId, by: u32) -> bool {
+        let pads = &self.nets[net.0 as usize].pads;
+        let behind = |r: &PadRef| {
+            self.part(*r).kind == Kind::Resistor
+                && self.other_side(*r).is_some_and(|o| self.kind(self.pad(o).net) == NetKind::Supply)
+        };
+        pads.len() <= 5 && pads.iter().any(|r| r.part == by) && pads.iter().any(behind)
     }
 
     pub fn part(&self, r: PadRef) -> &Part {

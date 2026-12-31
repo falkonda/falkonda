@@ -1008,6 +1008,7 @@ impl Parts {
         match self.pins[pin] {
             Pin::High => true,
             Pin::Low => false,
+            Pin::Part(part) => part > 127,
             _ if self.ports[p].modes >> (2 * k) & 3 == 3 => false,
             _ if self.watched >> pin & 1 != 0 => self.around[p] >> k & 1 != 0,
             Pin::Up => true,

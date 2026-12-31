@@ -1,5 +1,6 @@
 //! Watchdogs: one in each group of timers, and the one that also works while the chip sleeps.
 
+use super::super::model::Model;
 use super::{HZ, Parts, SLOW, base, due, reset, source, ticks_of};
 
 /// Without this number in its register a watchdog takes nothing.
@@ -82,7 +83,7 @@ impl Parts {
             return u64::MAX;
         }
         let mut cycles = u64::from(self.get(base::LOW_GUARD + 4 + stage * 4));
-        if stage == 0 {
+        if stage == 0 && self.model() != Model::First {
             // The first one is longer, by what is burnt in.
             cycles <<= 1 + self.bits(base::FUSES + 0x34, 16, 2);
         }

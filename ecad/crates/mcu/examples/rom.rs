@@ -32,7 +32,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut rom = vec![0u8; size];
     let parts: Vec<_> = (0..count).map(part).filter(|p| p.1 == 1 && p.4 > 0).collect();
     // An ESP32-C3 shows the end of it to its data at a place of its own.
-    let whole = |at: u32| if at >> 17 == 0x3FF0_0000 >> 17 { at - 0x3FF0_0000 + 0x4004_0000 } else { at };
+    // The first ESP32 does that with another piece.
+    let whole = |at: u32| match at >> 16 {
+        0x3FF0 | 0x3FF1 => at - 0x3FF0_0000 + 0x4004_0000,
+        0x3FF9 => at - 0x3FF9_0000 + 0x4006_0000,
+        _ => at,
+    };
     let put = |rom: &mut Vec<u8>, at: u32, bytes: &[u8]| {
         let at = whole(at);
         if let Some(at) = at.checked_sub(from).map(|a| a as usize).filter(|a| a + bytes.len() <= size)
@@ -76,6 +81,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
     } else {
         eprintln!("No table of variables.");
+    }
+    // The first ESP32 keeps those of its Bluetooth apart, and a word says where.
+    if let Some(at) = symbol("_data_start_btdm_rom").map(|at| (at - from) as usize) {
+        let to = u32::from_le_bytes([rom[at], rom[at + 1], rom[at + 2], rom[at + 3]]);
+        for (_, _, _, place, length) in parts.iter().filter(|p| p.0 == ".data_btdm") {
+            put(&mut rom, to, &file[*place..place + length]);
+        }
     }
     let mut gz = GzEncoder::new(Vec::new(), Compression::best());
     gz.write_all(&rom)?;

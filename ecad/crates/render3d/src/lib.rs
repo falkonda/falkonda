@@ -883,6 +883,9 @@ impl Renderer {
             for (shape, range) in &drawn.seen {
                 put(p, shape, shape.solid..shape.solid + shape.clear, range.clone());
             }
+            if let Some(s) = &m.loose {
+                put(p, s, s.solid..s.solid + s.clear, 0..1);
+            }
         }
         let Some(cube) = &self.cube else { return };
         p.set_pipeline(&self.pipes.room);

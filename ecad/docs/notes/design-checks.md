@@ -46,6 +46,8 @@ Rules, shapes and fills: `design-rules.md`.
 - It does not tell of old copper that lies over a hole without a pad (150 findings on 9 boards). After a refill there are none.
 - In `complex_hierarchy` it finds 0.4695 mm between a pad and an area that are 0.5085 mm apart, measured from the points in the file. So its 2 errors there are wrong.
 
+- 2026-12-31: 100 boards of other people against KiCad 11 rc1, see [strangers-boards](strangers-boards.md). The pad of a plated hole is on every copper layer whatever the file names (`F&B.Cu` is common), for checks, copper and factory files. Copper of a zone without a net is isolated copper.
+
 ## Wanted differences to KiCad
 - All findings of a track, not only the first one.
 - The closest place of two zones, and the closest line of the board's edge. KiCad takes the first one that it finds.

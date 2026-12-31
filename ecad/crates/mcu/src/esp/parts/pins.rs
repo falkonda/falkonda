@@ -143,13 +143,32 @@ impl Parts {
         let k = p as u32;
         let mux = self.get(base::MUX + 4 + k * 4);
         let bit = |parts: &Parts, at: u32| parts.get(at) >> k & 1 != 0;
+        let mut mux = mux;
+        if self.model() == Model::First {
+            if let Some(part) = self.older_voltage(k) {
+                self.pins.takes[p] = NOTHING;
+                return Pin::Part(part);
+            }
+            if let Some((is_on, level, is_open, pull)) = self.older_low_pin(k) {
+                self.pins.takes[p] = NOTHING;
+                return shape(is_on, level, is_open, pull);
+            }
+            // The last ones can only hear.
+            if k >= 34 {
+                self.pins.takes[p] = NOTHING;
+                return Pin::Free;
+            }
+            if self.is_low_pin(k) {
+                mux = mux & !(3 << 7) | self.older_pull(k);
+            }
+        }
         // The small part that stays on in sleep can take over the first eight, and more in the older chips.
         if self.model() == Model::S3 {
             if let Some((is_on, level, is_open, pull)) = self.s3_low_pin(k) {
                 self.pins.takes[p] = NOTHING;
                 return shape(is_on, level, is_open, pull);
             }
-        } else if k < 8 && self.model() != Model::H2 && bit(self, base::ALWAYS + 0x28) {
+        } else if k < 8 && !matches!(self.model(), Model::H2 | Model::First) && bit(self, base::ALWAYS + 0x28) {
             let pull = self.get(base::LOW_PINS + 0x48 + k * 4);
             let is_open = self.has(base::LOW_PINS + 0x28 + k * 4, 2);
             let level = bit(self, base::LOW_PINS);
@@ -162,7 +181,7 @@ impl Parts {
             f if f == 1 || f == 0 && self.wiring().plain >> p & 1 != 0 => {
                 let signal = conf & 0xFF;
                 let own = self.pin_bit(DRIVES, p);
-                let (takes, is_on, level) = if signal == OWN || signal > OWN && self.model() != Model::S3 {
+                let (takes, is_on, level) = if signal == OWN || signal > OWN && !self.has_lines {
                     (NOTHING, own, self.pin_bit(OUT, p))
                 } else {
                     let is_on = if conf >> 9 & 1 != 0 { own } else { self.drives(signal as u8) };
@@ -194,6 +213,9 @@ impl Parts {
             // It is held as it is.
             return;
         }
+        if self.model() == Model::First && self.older_holds(p as u32) {
+            return;
+        }
         let new = self.work_out(p);
         if new == self.pins.does[p] {
             return;
@@ -217,6 +239,7 @@ impl Parts {
         match self.pins.does[p] {
             Pin::High => true,
             Pin::Low => false,
+            Pin::Part(part) => part > 127,
             _ if self.pins.watched >> p & 1 != 0 => self.pins.around >> p & 1 != 0,
             does => does == Pin::Up,
         }
@@ -262,7 +285,8 @@ impl Parts {
             161 | 162 => self.pulses_hear(usize::from(signal - 159), level, now),
             87..=95 => self.bridge_hears(0, signal, level, now),
             140..=148 => self.bridge_hears(1, signal - 140 + 87, level, now),
-            101..=116 => self.counts_hear(signal, level),
+            228..=231 => self.pulses_hear(usize::from(signal - 224), level, now),
+            101..=116 | 208..=223 => self.counts_hear(signal, level),
             _ => {}
         }
     }
