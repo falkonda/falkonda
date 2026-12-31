@@ -210,12 +210,12 @@ fn cables_carry_what_flows() {
     let mut p = product(&["Main", "Motor"], vec![cable("Main.J1", "Motor.J1")]);
     let (a, b) = motor(1.5);
     let whole = Whole::new(&p, vec![Some(Arc::new(a.0)), Some(Arc::new(b.0))]);
-    let made = cables::cables(&whole);
-    assert_eq!(made[0].wire_mm2, Some(0.22));
+    let made = cables::harnesses(&whole);
+    assert_eq!(made[0].runs[0].wire_mm2, Some(0.22));
     let orders = cables::orders(&made);
     assert_eq!((orders[0].number.as_str(), orders[0].count), ("PHR-2", 2));
     assert_eq!((orders[1].number.as_str(), orders[1].count), ("SPH-002T-P0.5S", 4));
-    assert!(cables::wires_csv(&whole, &made).contains("W1,Main.J1,1,+5V,Motor.J1,1,+5V,0.22,200"));
+    assert!(cables::wires_csv(&made).contains("W1,Main.J1,1,+5V,Motor.J1,1,+5V,0.22,200,1,RD,\n"));
     assert!(judge(&whole).is_empty(), "{:#?}", judge(&whole));
     let (a, b) = motor(4.0);
     assert!(kinds(&look(&p, vec![a, b])).contains(&"weak-plug"));
@@ -244,4 +244,100 @@ fn what_is_gone_is_told() {
     let p = product(&["Main", "Sensor"], vec![cable("Main.J1", "Sensor.J7")]);
     let found = look(&p, vec![main_board(&RIGHT), sensor(&RIGHT)]);
     assert_eq!(found[0].says, "Main.J1 – Sensor.J7 joins nothing: Sensor has no J7");
+}
+
+const PH6: &str = "Connector_JST:JST_PH_B6B-PH-K_1x06_P2.00mm_Vertical";
+
+/// A main board with one plug for two sensors on the same bus, and a line of its own for each.
+fn bus() -> (Product, Vec<Option<Arc<Member>>>) {
+    let main = Make::default().plug("J1", PH6, &["GND", "+3V3", "SDA", "SCL", "INT_A", "INT_B"]).amps("+3V3", 1.5);
+    let one = |own: &str| Make::default().plug("J1", PH6, &["+3V3", "GND", "SCL", "SDA", own, "NC"]).amps("+3V3", 1.5);
+    let boards = [main, one("INT_A"), one("INT_B")].map(|b| Some(Arc::new(b.0))).to_vec();
+    let mut p = product(&["Main", "Left", "Right"], vec![]);
+    let ends = |b: &str| [End::new("Main", "J1"), End::new(b, "J1")];
+    branch(&mut p, &boards, ends("Left"), 200.0, None).unwrap();
+    branch(&mut p, &boards, ends("Right"), 300.0, None).unwrap();
+    (p, boards)
+}
+
+#[test]
+fn a_cable_branches_to_two_boards() {
+    let (mut p, boards) = bus();
+    let whole = Whole::new(&p, boards.clone());
+    let numbers = |i: usize| whole.links[i].wires.iter().map(|w| w.numbers.join("=")).collect::<Vec<_>>().join(" ");
+    // The bus goes to both, each line of its own only to its board.
+    assert_eq!(numbers(0), "1=2 2=1 3=4 4=3 5=5");
+    assert_eq!(numbers(1), "1=2 2=1 3=4 4=3 6=5");
+    let all = cables::harnesses(&whole);
+    assert_eq!((all.len(), all[0].name.as_str(), all[0].splices.len()), (1, "H1", 4), "{:#?}", all[0].splices);
+    let h = &all[0];
+    // Four lines of the bus: one wire to the splice and two from there. The other two go straight through.
+    let straight = h.runs.iter().filter(|r| r.feet.iter().all(|f| matches!(f, cables::Foot::Pin(..)))).count();
+    assert_eq!((h.runs.len() - straight, straight), (12, h.runs.len() - 12), "{:#?}", h.runs);
+    for r in &h.runs {
+        // Both ways of a splice are one net, so they look alike.
+        let own: Vec<_> = h.runs.iter().filter(|o| o.feet.iter().any(|f| matches!(f, cables::Foot::Splice(_)) && r.feet.contains(f))).collect();
+        assert!(own.iter().all(|o| o.color == r.color));
+    }
+    let to = |board: &str, pin: &str| -> f64 {
+        // From the pin of a sensor back to the main board, over the splice if there is one.
+        let end = |f: &cables::Foot| matches!(f, cables::Foot::Pin(e, n) if e.board == board && n == pin);
+        let last = h.runs.iter().find(|r| r.feet.iter().any(end)).unwrap();
+        let first = h.runs.iter().find(|r| *r != last && matches!(r.feet[0], cables::Foot::Pin(..)) && last.feet.iter().any(|f| matches!(f, cables::Foot::Splice(_)) && r.feet.contains(f)));
+        last.length_mm + first.map_or(0.0, |r| r.length_mm)
+    };
+    assert_eq!([to("Left", "1"), to("Left", "4"), to("Right", "1")], [200.0, 200.0, 300.0]);
+    let at_main = h.at(&End::new("Main", "J1"));
+    assert_eq!(at_main.len(), 6);
+    assert_eq!([at_main[0].1.color.code(), at_main[1].1.color.code()], ["BK", "RD"]);
+    // Both sensors together take more than one contact carries, which neither cable shows alone.
+    assert!((at_main[1].1.amps - 3.0).abs() < 1e-9);
+    let found = judge(&whole);
+    assert!(kinds(&found).contains(&"weak-shared-pin") && !kinds(&found).contains(&"weak-plug"), "{found:#?}");
+    let orders = cables::orders(&all);
+    let count = |what: &str| orders.iter().filter(|o| o.what.contains(what)).map(|o| o.count).sum::<usize>();
+    assert_eq!([count("housing"), count("splice")], [3, 4]);
+    assert!(count("sleeve") >= 1, "{orders:#?}");
+    // A colour that somebody wants, and it is kept in the file.
+    p.links[0].colors.insert("3".to_owned(), Color::parse("PK").unwrap());
+    let p = Product::parse(&p.write()).unwrap();
+    let all = cables::harnesses(&Whole::new(&p, boards));
+    let colors: Vec<String> = all[0].at(&End::new("Main", "J1")).iter().map(|r| r.1.color.code()).collect();
+    assert_eq!(colors[2], "PK");
+    assert_eq!(colors.iter().collect::<std::collections::BTreeSet<_>>().len(), 6, "{colors:?}");
+}
+
+#[test]
+fn the_drawing_says_all_that_a_workshop_needs() {
+    let (p, boards) = bus();
+    let whole = Whole::new(&p, boards);
+    let h = &cables::harnesses(&whole)[0];
+    let plan = plan::Plan::of(h);
+    assert_eq!((plan.sides[0].len(), plan.sides[1].len(), plan.knots.len()), (1, 2, 1), "{plan:#?}");
+    let sheets = plan::sheets(&whole, h, "2026-12-31");
+    let texts: Vec<&str> = sheets.iter().flat_map(|s| s.texts()).collect();
+    for word in ["Cable H1", "Main.J1: JST PH, PHR-6", "INT_A", "S1 S2 S3 S4", "Wires", "What it is made of", "none", "2026-12-31"] {
+        assert!(texts.iter().any(|t| t.contains(word)), "{word} is not in {texts:#?}");
+    }
+    for w in &h.tree.ways {
+        let long = format!("{} mm", w.length_mm);
+        assert!(texts.contains(&long.as_str()), "{long}");
+    }
+    if let Some(folder) = std::env::var_os("PLAN_TO") {
+        for (i, s) in sheets.iter().enumerate() {
+            std::fs::write(std::path::Path::new(&folder).join(format!("plan-{i}.svg")), s.svg()).unwrap();
+        }
+    }
+}
+
+#[test]
+fn pairs_are_twisted() {
+    let nets = ["CANH", "CANL", "USB_D+", "USB_D-", "TX_P", "GND"];
+    let p = product(&["Main", "Motor"], vec![cable("Main.J1", "Motor.J1")]);
+    let board = || Some(Arc::new(Make::default().plug("J1", PH6, &nets).0));
+    let whole = Whole::new(&p, vec![board(), board()]);
+    let all = cables::harnesses(&whole);
+    let twisted: Vec<Option<usize>> = all[0].runs.iter().map(|r| r.twisted).collect();
+    assert_eq!(twisted, [Some(2), Some(1), Some(4), Some(3), None, None]);
+    assert_eq!((all[0].name.as_str(), all[0].trunks[0].sleeve), ("W1", None));
 }
