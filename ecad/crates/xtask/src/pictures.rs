@@ -123,6 +123,10 @@ fn take(root: &Path, boards: &Path, folder: &Path, scene: &Scene) -> Outcome<()>
         fs::create_dir_all(room.join(to))?;
         shot.env(name, room.join(to));
     }
+    // What a remark is signed with.
+    let git = room.join("gitconfig");
+    fs::write(&git, "[user]\n\tname = Sam\n")?;
+    shot.env("GIT_CONFIG_GLOBAL", git).env_remove("GIT_AUTHOR_NAME");
     shot.current_dir(&room).arg(board).args(scene.window.map(|v| (v * SCALE).to_string())).arg(SCALE.to_string());
     shot.args(["wait", "1"]).args(&scene.before);
     if let Some(steps) = &scene.film {

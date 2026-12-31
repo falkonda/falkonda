@@ -80,6 +80,7 @@ fn main() -> Outcome<()> {
     // Where courses put their projects.
     app.home = std::env::var_os("ECAD_HOME").map(Into::into);
     app.recent = ecad_app::recent::load();
+    app.store = ecad_earlier::Store::here();
     // As in the file of the preferences, such as `colors light`.
     if let Ok(text) = std::env::var("ECAD_PREFS") {
         app.set_prefs(ecad_app::prefs::Prefs::read(&text));
