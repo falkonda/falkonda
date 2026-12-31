@@ -7,7 +7,7 @@ use crate::design::{Bore, Kind, Lettering, Model, Pad, PadForm, Pattern, Place, 
 use crate::pattern;
 use ecad_geom::{Angle, pt};
 use ecad_import::board::*;
-use ecad_import::{Level, letters};
+use ecad_import::{Level, letters, map_chain, map_geometry};
 
 /// Parts that are made in the program and are none.
 const PAD: i64 = 14;
@@ -61,7 +61,7 @@ impl Converter<'_> {
         let size = turn.map(|t| (t.int(0), t.int(1))).unwrap_or(if is_odd { (h, w) } else { (w, h) });
         let pattern = pattern_of(p, size, pads);
         let mut f = pattern::footprint(&pattern, back, self.inner, self.pens, &mut self.report);
-        for (pad, theirs) in f.pads.iter_mut().zip(pattern.pads.iter().filter(|p| pattern::is_there(p))) {
+        for (pad, theirs) in f.pads.iter_mut().zip(pattern.pads.iter().filter(|p| p.is_there())) {
             pad.net = theirs.net.map_or(0, |n| self.net(n as i64));
         }
         let angle = turn.map_or(quarter, |t| radians(t.int(2)));
@@ -72,13 +72,11 @@ impl Converter<'_> {
         f.angle = angle.normalized();
         if back {
             // Theirs are turned over from left to right, ours from top to bottom.
-            f.turn_half();
+            turn_half(&mut f);
         }
         if kind == FIDUCIAL {
-            f.pads.iter_mut().for_each(|p| {
-                p.layers.remove(Layer::F_PASTE);
-                p.layers.remove(Layer::B_PASTE);
-            });
+            let is_paste = |l: &Layer| *l == Layer::F_PASTE || *l == Layer::B_PASTE;
+            f.pads.iter_mut().for_each(|p| p.layers = p.layers.iter().filter(|l| !is_paste(l)).collect());
         }
         f.not_in_bom = !is_part;
         f.not_in_positions = !is_part;
@@ -205,4 +203,25 @@ pub fn pattern_shape(kind: i64, own: Vec<ecad_geom::Pt>, fixed: [ecad_geom::Pt; 
             inverted: false,
         },
     })
+}
+
+/// The same part with its own frame turned by half.
+fn turn_half(f: &mut Footprint) {
+    let half = Angle(180.0);
+    let turn = |p: ecad_geom::Pt| pt(-p.x, -p.y);
+    f.angle = (f.angle + half).normalized();
+    for d in &mut f.drawings {
+        d.geometry = map_geometry(&d.geometry, &turn);
+    }
+    for p in &mut f.pads {
+        p.position = turn(p.position);
+        p.angle = (p.angle + half).normalized();
+    }
+    for t in f.fields.iter_mut().map(|f| &mut f.text).chain(&mut f.texts) {
+        t.position = turn(t.position);
+        t.angle = (t.angle + half).normalized();
+    }
+    for z in &mut f.zones {
+        z.outline.iter_mut().for_each(|c| *c = map_chain(c, &turn));
+    }
 }

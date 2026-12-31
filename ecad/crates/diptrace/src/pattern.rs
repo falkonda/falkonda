@@ -2,7 +2,7 @@
 //! turned.
 
 use crate::design::{Bore, Kind, Lettering, Pad, PadForm, Pattern, Place, Shape};
-use ecad_geom::{Angle, Arc, Chain, Fill, Geometry, HAlign, Nm, Pt, VAlign, pt};
+use ecad_geom::{Arc, Chain, Fill, Geometry, HAlign, Nm, Pt, VAlign, pt};
 use ecad_import::board::{self, *};
 use ecad_import::{Level, Report, file_name, letters};
 use ecad_poly::PolySet;
@@ -237,7 +237,7 @@ fn copper(p: &Pad) -> Copper {
 
 /// Our pad for one of theirs. `None` for the places that lists of theirs begin and end with.
 pub fn pad(p: &Pad, back: bool, inner: LayerSet) -> Option<board::Pad> {
-    if p.size.x.max(p.size.y) <= 0 && p.corners.len() < 3 {
+    if !p.is_there() {
         return None;
     }
     let is_back = back != p.other_side;

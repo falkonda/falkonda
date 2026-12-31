@@ -241,3 +241,10 @@ pub struct Pattern {
     /// Name and text.
     pub fields: Vec<(String, String)>,
 }
+
+impl Pad {
+    /// Lists of pads begin and end with one that is none.
+    pub fn is_there(&self) -> bool {
+        self.size.x.max(self.size.y) > 0 || self.corners.len() >= 3
+    }
+}
