@@ -97,7 +97,7 @@ impl Work {
             let Some(s) = self.size_of(*i).map(|s| s.0.clone()) else { continue };
             for b in s.shown.iter().filter(|b| !self.part.look(b.solid.id).hide) {
                 let mut item = Item::new(b.seen.mesh.clone());
-                (item.place, item.surface) = (Transform::translation(*by), coat(&self.part, b.solid.id));
+                (item.place, item.surface, item.cap) = (Transform::translation(*by), coat(&self.part, b.solid.id), !b.solid.body.sheet);
                 self.scene.items.push(item);
                 self.table.items.push(*i);
             }

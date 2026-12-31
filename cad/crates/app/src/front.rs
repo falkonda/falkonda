@@ -297,7 +297,7 @@ impl Front {
     }
     fn done(&mut self, d: &mut Draw) {
         self.stale = false;
-        let keep: std::collections::HashSet<u64> = self.app.works.iter().flat_map(|w| w.scene.items.iter().map(|i| i.mesh.kin.0)).collect();
+        let keep: std::collections::HashSet<u64> = self.app.works.iter().flat_map(|w| w.scene.items.iter().chain(w.bed.iter().flat_map(|b| &b.items)).map(|i| i.mesh.kin.0)).collect();
         d.forget(&keep);
     }
 

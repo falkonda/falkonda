@@ -146,7 +146,7 @@ fn a_chamfer_with_two_sizes_knows_its_sides() {
     let a = block(&mut p, 40.0, 30.0, 10.0);
     let top = face(&fine(&p), a, Side::End(1));
     // 1 mm on the picked upper face, 3 mm down the walls
-    let c = p.add(Does::Chamfer(Chamfer { at: vec![Pick::Face(top)], r: 1.0.into(), other: Some(3.0.into()) }));
+    let c = p.add(Does::Chamfer(Chamfer { at: vec![Pick::Face(top)], r: 1.0.into(), other: Some(3.0.into()), ..Default::default() }));
     let left = |p: &Part| { let b = fine(p); let s = &b.bodies[0]; let i = s.faces.iter().position(|f| f.step == a && f.side == Side::End(1)).expect("the upper face is still there"); s.body.faces().unwrap()[i].area };
     near(left(&p), 38.0 * 28.0);
     // swapped
@@ -156,6 +156,76 @@ fn a_chamfer_with_two_sizes_knows_its_sides() {
     let e = edges(&{ let mut q = Part::new("t"); block(&mut q, 40.0, 30.0, 10.0); fine(&q) }.bodies[0], |m| (m.z - 5.0).abs() < 1e-9);
     if let Some(Does::Chamfer(q)) = p.step_mut(c).map(|s| &mut s.does) { q.at = e[..1].to_vec(); }
     near(volume(&fine(&p)), 12000.0 - 0.5 * 3.0 * 1.0 * 10.0);
+}
+
+/// A size and an angle: the angle lies at the side of the size, however the faces meet.
+#[test]
+fn a_chamfer_by_an_angle() {
+    let mut p = Part::new("t");
+    let a = block(&mut p, 40.0, 30.0, 10.0);
+    let top = face(&fine(&p), a, Side::End(1));
+    let c = p.add(Does::Chamfer(Chamfer { at: vec![Pick::Face(top)], r: 3.0.into(), angle: Some(30.0.into()), ..Default::default() }));
+    let left = |p: &Part| { let b = fine(p); let s = &b.bodies[0]; let i = s.faces.iter().position(|f| f.step == a && f.side == Side::End(1)).expect("the upper face is still there"); s.body.faces().unwrap()[i].area };
+    let down = 3.0 * 30f64.to_radians().tan();
+    near(left(&p), 34.0 * 24.0);
+    let alter = |p: &mut Part, f: &dyn Fn(&mut Chamfer)| if let Some(Does::Chamfer(q)) = p.step_mut(c).map(|s| &mut s.does) { f(q); };
+    // measured down the walls it is the other way round
+    alter(&mut p, &|q| q.turn = true);
+    near(left(&p), (40.0 - 2.0 * down) * (30.0 - 2.0 * down));
+    // the angle can be larger than half a right one, but it has to leave something to cut
+    alter(&mut p, &|q| (q.turn, q.angle, q.r) = (false, Some(60.0.into()), 2.0.into()));
+    near(left(&p), 36.0 * 26.0);
+    alter(&mut p, &|q| q.angle = Some(90.0.into()));
+    let w = why(&build(&Engine::default(), &p), c);
+    assert!(w.contains("90°"), "{w}");
+    // it is kept in the file
+    alter(&mut p, &|q| (q.turn, q.angle) = (true, Some(20.0.into())));
+    let mut f = app_doc::file::Project::new("t");
+    f.add(app_doc::file::What::Part(p.clone()));
+    let t = f.write();
+    assert!(t.starts_with("(cad-project 36 "));
+    assert_eq!(app_doc::file::Project::read(&t).unwrap().items[0].part().unwrap(), &p);
+    // where faces meet at another angle: a wedge, whose edges turn by 150, 120 and 90 degrees
+    let mut p = Part::new("t");
+    let mut k = app_sketch::Sketch::new();
+    let l = [[0.0, 0.0], [40.0, 0.0], [40.0 - 40.0 * 0.75, 30.0 * 3f64.sqrt() / 3.0]].map(|q| k.add_point(Point2::new(q[0], q[1])).unwrap());
+    for i in 0..3 { k.line(l[i], l[(i + 1) % 3]).unwrap(); }
+    let of = p.add(Does::Sketch(Sketch { draw: Drawing(k), ..Default::default() }));
+    p.add(Does::Extrude(Extrude { of, h: 10.0.into(), result: Blend::New, ..Default::default() }));
+    let b = fine(&p);
+    let whole = volume(&b);
+    let s = &b.bodies[0];
+    let upright: Vec<usize> = (0..s.body.edges().unwrap().len()).filter(|i| { let q = &s.body.edges().unwrap()[*i].bounds; q.size().z > 9.0 }).collect();
+    assert_eq!(upright.len(), 3);
+    for i in upright {
+        let turn = kern_occt::show::turns(&s.body, i).unwrap()[0];
+        let mut q = p.clone();
+        q.add(Does::Chamfer(Chamfer { at: vec![pick_edge(s, i).unwrap()], r: 2.0.into(), angle: Some(25.0.into()), ..Default::default() }));
+        let (a, inside) = (25f64.to_radians(), std::f64::consts::PI - turn);
+        let other = 2.0 * a.sin() / (turn - a).sin();
+        near(volume(&fine(&q)), whole - 0.5 * 2.0 * other * inside.sin() * 10.0);
+    }
+}
+
+/// Round rims, and an edge whose faces meet differently from place to place.
+#[test]
+fn a_chamfer_by_an_angle_on_round_walls() {
+    let mut p = Part::new("t");
+    let a = p.add(Does::Simple(Simple { shape: Outline::Circle, d: 40.0.into(), h: 20.0.into(), ..Default::default() }));
+    let top = face(&fine(&p), a, Side::End(1));
+    let mut q = p.clone();
+    q.add(Does::Chamfer(Chamfer { at: vec![Pick::Face(top)], r: 3.0.into(), angle: Some(30.0.into()), ..Default::default() }));
+    let down = 3.0 * 30f64.to_radians().tan();
+    near(volume(&fine(&q)), PI * 400.0 * (20.0 - down) + PI * down / 3.0 * (400.0 + 20.0 * 17.0 + 17.0 * 17.0));
+    // a leaning cut through it: there an angle says too little
+    let cut = p.add(Does::Plane(Plane { from: On::Top, d: 10.0.into(), angle: 20.0.into(), ..Default::default() }));
+    p.add(Does::Split(Split { by: On::Plane(cut), ..Default::default() }));
+    let b = fine(&p);
+    let s = &b.bodies[0];
+    let i = (0..s.body.edges().unwrap().len()).find(|i| kern_occt::show::turns(&s.body, *i).is_some_and(|t| t.iter().any(|v| (v - t[0]).abs() > 0.1))).expect("a leaning rim");
+    let c = p.add(Does::Chamfer(Chamfer { at: vec![pick_edge(s, i).unwrap()], r: 1.0.into(), angle: Some(30.0.into()), ..Default::default() }));
+    let w = why(&build(&Engine::default(), &p), c);
+    assert!(w.contains("two sizes"), "{w}");
 }
 
 #[test]
@@ -172,7 +242,7 @@ fn rounds_and_chamfers() {
     assert_eq!(rounds.len(), 2);
     assert_ne!(rounds[0].side, rounds[1].side);
     // The whole upper face, with the corners just rounded.
-    let c = p.add(Does::Chamfer(Chamfer { at: vec![Pick::Face(face(&b, a, Side::End(1)))], r: 1.0.into(), other: None }));
+    let c = p.add(Does::Chamfer(Chamfer { at: vec![Pick::Face(face(&b, a, Side::End(1)))], r: 1.0.into(), ..Default::default() }));
     let b = fine(&p);
     assert_eq!(b.bodies[0].faces.iter().filter(|f| f.step == c).count(), 6);
     // Too large: it says how much would do, and that really works.
@@ -194,7 +264,7 @@ fn smooth_rounds() {
     let up = edges(&fine(&p).bodies[0], |m| (m.z - 5.0).abs() < 1e-9);
     p.add(Does::Round(Round { at: up, r: 5.0.into(), ..Default::default() }));
     let top = face(&fine(&p), a, Side::End(1));
-    let r = p.add(Does::Round(Round { at: vec![Pick::Face(top)], r: 2.0.into(), smooth: true }));
+    let r = p.add(Does::Round(Round { at: vec![Pick::Face(top)], r: 2.0.into(), smooth: true, vary: None }));
     let plain = 12000.0 - 25.0 * (4.0 - PI) * 10.0;
     near(volume(&fine(&p)), plain - 0.4 * (100.0 + 2.0 * PI * (5.0 - 20.0 / 63.0)));
     // The same size as a round takes more away, and nothing of the other is remembered.

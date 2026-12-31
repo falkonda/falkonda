@@ -3,7 +3,9 @@ use std::collections::BTreeSet;
 
 /// Millimetres in a unit; degrees are what angles are kept in.
 const UNITS: [(&str, f64); 6] = [("mm", 1.0), ("cm", 10.0), ("m", 1000.0), ("in", 25.4), ("ft", 304.8), ("deg", 1.0)];
-const FUNCTIONS: [&str; 14] = ["sqrt", "abs", "min", "max", "round", "floor", "ceil", "sin", "cos", "tan", "asin", "acos", "atan", "hypot"];
+const FUNCTIONS: [&str; 20] = ["sqrt", "abs", "min", "max", "round", "floor", "ceil", "sin", "cos", "tan", "asin", "acos", "atan", "hypot", "exp", "ln", "log", "sinh", "cosh", "tanh"];
+/// How many of them the script language has as well: the first ones.
+const SCRIPTED: usize = 14;
 
 /// Works out a sum. `names` gives the value of a parameter. Errors are whole sentences without a full stop.
 pub fn evaluate(text: &str, names: &dyn Fn(&str) -> Option<f64>) -> Result<f64, String> {
@@ -111,7 +113,7 @@ impl Writer<'_> {
         if w.is_empty() { return None; }
         self.i += w.chars().count();
         if self.eat('(') {
-            if !FUNCTIONS.contains(&&*w) { return None; }
+            if !FUNCTIONS[..SCRIPTED].contains(&&*w) { return None; }
             let mut a = vec![self.sum()?.0];
             while self.eat(';') { a.push(self.sum()?.0); }
             return self.eat(')').then(|| (format!("{w}({})", a.join(",")), 3));
@@ -223,6 +225,8 @@ fn call(f: &str, a: &[f64]) -> Result<f64, String> {
         "abs" => one(f64::abs), "round" => one(f64::round), "floor" => one(f64::floor), "ceil" => one(f64::ceil),
         "sin" => one(|x| x.to_radians().sin()), "cos" => one(|x| x.to_radians().cos()), "tan" => one(|x| x.to_radians().tan()),
         "asin" => one(|x| x.asin().to_degrees()), "acos" => one(|x| x.acos().to_degrees()), "atan" => one(|x| x.atan().to_degrees()),
+        "exp" => one(f64::exp), "sinh" => one(f64::sinh), "cosh" => one(f64::cosh), "tanh" => one(f64::tanh),
+        "ln" | "log" => if a[0] <= 0.0 { Err(format!("{f} needs a number above zero")) } else { one(if f == "ln" { f64::ln } else { f64::log10 }) },
         "min" => Ok(a.iter().copied().fold(f64::INFINITY, f64::min)), "max" => Ok(a.iter().copied().fold(f64::NEG_INFINITY, f64::max)),
         "hypot" => Ok(a.iter().map(|x| x * x).sum::<f64>().sqrt()),
         _ => Err(format!("There is no function called {f}")),
@@ -236,7 +240,7 @@ mod tests {
 
     #[test]
     fn sums_come_out_right() {
-        for (t, v) in [("20", 20.0), ("reach/2", 75.0), ("1in + 3", 28.4), ("3/8 in", 9.525), ("2^3^2", 512.0), ("-2^2", -4.0), ("(reach + 10) / wall", 32.0), ("sin(30)*10", 5.0), ("max(1;2;wall)", 5.0), ("1,5 cm", 15.0), ("90°", 90.0), ("2×wall − 1", 9.0), ("1/2", 0.5), ("5 mm / 2", 2.5), ("(1+1)cm", 20.0), ("atan(1)", 45.0)] {
+        for (t, v) in [("20", 20.0), ("reach/2", 75.0), ("1in + 3", 28.4), ("3/8 in", 9.525), ("2^3^2", 512.0), ("-2^2", -4.0), ("(reach + 10) / wall", 32.0), ("sin(30)*10", 5.0), ("max(1;2;wall)", 5.0), ("1,5 cm", 15.0), ("90°", 90.0), ("2×wall − 1", 9.0), ("1/2", 0.5), ("5 mm / 2", 2.5), ("(1+1)cm", 20.0), ("atan(1)", 45.0), ("ln(exp(2))", 2.0), ("log(1000)", 3.0), ("cosh(0) + tanh(0) - sinh(0)", 1.0)] {
             let g = val(t);
             assert!(g.as_ref().is_ok_and(|g| (g - v).abs() < 1e-9), "{t}: {g:?}");
         }

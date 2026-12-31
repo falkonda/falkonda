@@ -17,6 +17,12 @@ impl std::fmt::Display for Bad { fn fmt(&self, f: &mut std::fmt::Formatter<'_>) 
 pub trait Save: Sized { fn save(&self) -> Node; fn load(n: &Node) -> Read<Self>; }
 
 pub fn word(w: &str) -> Node { Node::Word(w.into()) }
+/// Whether it is read again as the one word that it was written as.
+pub const fn is_word(w: &str) -> bool {
+    let (w, mut i) = (w.as_bytes(), 0);
+    while i < w.len() { if w[i].is_ascii_whitespace() || matches!(w[i], b'(' | b')' | b'"') { return false; } i += 1; }
+    i > 0 && w[0] != b'#'
+}
 
 impl Node {
     pub fn list(&self) -> Read<&[Node]> { if let Node::List(l) = self { Ok(l) } else { bad("a list was expected") } }
@@ -141,7 +147,7 @@ macro_rules! choice {
     ($(#[$m:meta])* pub enum $T:ident { $($(#[$vm:meta])* $V:ident $(($t:ty))? = $w:literal),* $(,)? }) => {
         $(#[$m])* #[derive(Clone, Debug, PartialEq)] pub enum $T { $($(#[$vm])* $V $(($t))?),* }
         impl $crate::tree::Save for $T {
-            fn save(&self) -> $crate::tree::Node { $($crate::choice!(@save self $T $V $w $(($t))?);)* unreachable!() }
+            fn save(&self) -> $crate::tree::Node { $(const { assert!($crate::tree::is_word($w), "it has to be one word, or nothing can be read again") };)* $($crate::choice!(@save self $T $V $w $(($t))?);)* unreachable!() }
             fn load(n: &$crate::tree::Node) -> $crate::tree::Read<Self> {
                 #[allow(unused_variables)]
                 let (w, inside) = match n { $crate::tree::Node::List(l) if l.len() == 2 => (l[0].str()?, Some(&l[1])), _ => (n.str()?, None) };

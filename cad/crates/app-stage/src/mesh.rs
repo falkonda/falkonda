@@ -45,8 +45,8 @@ pub fn corner(p: Point3, n: Vec3, face: u32) -> Corner { [p.x as f32, p.y as f32
 
 impl Mesh {
     pub fn new(v: Vec<Corner>, tri: Vec<[u32; 3]>, faces: usize, edges: Vec<EdgeLine>) -> Self { let mut m = Self::bare(v, tri, faces, edges); m.grow(); m }
-    /// Without its search tree.
-    fn bare(v: Vec<Corner>, tri: Vec<[u32; 3]>, faces: usize, edges: Vec<EdgeLine>) -> Self {
+    /// Without its search tree: only to be looked at, the pointer goes through it.
+    pub fn bare(v: Vec<Corner>, tri: Vec<[u32; 3]>, faces: usize, edges: Vec<EdgeLine>) -> Self {
         static NEXT: AtomicU64 = AtomicU64::new(1);
         let at = |c: &Corner| Point3::new(c[0] as f64, c[1] as f64, c[2] as f64);
         let mut bounds = Aabb3::from_points(v.iter().map(at));

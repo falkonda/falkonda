@@ -62,6 +62,7 @@ fn whole(v: &mut V<'_>, w: &Work, a: &Asm) -> Vec<El> {
     let mut e = section(t, false).kid(head(t, "Go on with"));
     if a.doc.mech.joints().is_empty() && a.doc.mech.components().len() > 1 { e = e.kid(go(t, "joint", "Join two parts", "Click a place on one, then a place on the other", "J", act(|a| a.join_start())).id("go-join")); }
     e = e.kid(go(t, "insert", "Insert a part", "Of this project, a new one, or a file", "I", act(|a| a.insert_menu(To::Key(key("go-insert")), Side::Before))).id("go-insert")).kid(go(t, "norm", "Standard parts", "Click a hole, and the right screw is in it", "", act(|a| a.open_norms())).id("go-norm"));
+    if !a.pieces.is_empty() { e = e.kid(go(t, "fasten", "Fasten", "The right screw for every hole, and holes where there are none", "F", act(|a| a.open_fasten())).id("go-fasten")); }
     if all > 1 { e = e.kid(go(t, "explode", "Pull it apart", "Shows how it goes together", "", act(|a| a.explode()))).kid(go(t, "list", "Parts list", "How many of each, with their mass", "", act(|a| a.show_list(true)))); }
     if all > 0 { e = e.kid(go(t, "export", "Export it", "Every part in its place", "Ctrl E", act(|a| a.open_export()))).kid(go(t, "drawing", "Drawing", "On paper, with a parts list and a number at each part", "", act(|a| a.open_paper())).id("go-drawing")).kid(go(t, "image", "Picture", "A real picture, or a video in which it moves", "", act(|a| a.open_picture())).id("go-picture")).kid(go(t, "section", "Look inside", "Cut the view open, the parts stay whole", "X", act(|a| a.start("section")))); }
     l.push(e);
@@ -107,6 +108,7 @@ fn checks(v: &V<'_>, a: &Asm) -> El {
         [] if a.pieces.len() > 1 => e = e.kid(if a.check.waits() && !a.check.done { check(t, Mood::Plain, "Looking for parts that run into each other", None) } else { check(t, Mood::Good, "No part runs into another", None) }),
         _ => e = clashes(t, a, None, e),
     }
+    e = crate::fasten::checks(v, a, e);
     if let Some(s) = &a.check.state {
         if let Some(c) = &s.clash { e = e.kid(check(t, Mood::Bad, c.why.clone(), None)); }
         else if s.free == 0 && a.pieces.len() > 1 { e = e.kid(check(t, Mood::Good, "Everything is held", None)); }
@@ -160,6 +162,7 @@ fn comp(v: &mut V<'_>, a: &Asm, c: CompId) -> (Vec<El>, Option<El>) {
     e = if facts.is_empty() && own.of != Of::Group { e.kid(note(t, Mood::Plain, if v.a.shapes_busy() > 0 { "It is being built" } else { "There is nothing solid in it yet" }, vec![])) } else { e.kids(facts) };
     l.push(e);
     l.extend(trouble(t, a, Some(c)));
+    l.extend(crate::fasten::trouble(t, a, c));
     let joints: Vec<(JointId, &'static str)> = a.doc.mech.joints_of(c).map(|j| (j.id, joint_icon(&j.kind))).collect();
     let mut e = section(t, false).kid(head(t, "Joints"));
     e = if joints.is_empty() { e.kid(para(if ground { "Nothing is joined to it yet." } else { "Nothing holds it yet. Drag it on the stage, or join it to another part." }, size(14.0), t.ink3)) } else { e.kid(row().wrap().gap(4.0).kids(joints.into_iter().map(|(j, ic)| chip(t, Some(ic), &a.joint_name(j), act(move |a| a.asm_pick(Some(On::Joint(j)), false)))))) };

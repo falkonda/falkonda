@@ -8,7 +8,8 @@ use app_doc::stepfile::Said;
 use app_doc::steps::{Does, File};
 use app_doc::Part;
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
+use std::sync::atomic::Ordering;
+use std::sync::{Arc, Mutex};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 /// How the files of this program end.
@@ -17,6 +18,10 @@ pub const PHOTOS: [&str; 5] = ["jpg", "jpeg", "png", "hdr", "exr"];
 pub const END: &str = "cad";
 /// Milliseconds from the last change until it is written.
 const REST: f64 = 1200.0;
+/// The same for something that takes long to write: so many times as long as that took, but not longer than this.
+const LONG: (f64, f64) = (4.0, 20_000.0);
+static PROJECT: Mutex<()> = Mutex::new(());
+static SETTINGS: Mutex<()> = Mutex::new(());
 /// How many versions of one file are kept.
 const VERSIONS: usize = 30;
 
@@ -33,6 +38,8 @@ pub struct Kept {
     /// When to write next.
     pub at: Option<f64>,
     pub busy: bool,
+    /// How long it took to write it, in milliseconds.
+    took: f64,
     pub failed: Option<String>,
     /// The state from before this session has been put aside.
     copied: bool,
@@ -40,7 +47,7 @@ pub struct Kept {
     pub glance: Option<u64>,
 }
 impl Kept {
-    pub fn touch(&mut self, clock: f64) { self.at = Some(clock + REST); }
+    pub fn touch(&mut self, clock: f64) { self.at = Some(clock + (self.took * LONG.0).clamp(REST, LONG.1)); }
     /// Whether nobody has changed or saved it since it was opened.
     pub fn fresh(&self) -> bool { self.at.is_none() && self.path.is_none() && !self.busy }
     pub fn due(&self, now: f64) -> bool { !self.busy && self.at.is_some_and(|t| t <= now) }
@@ -92,6 +99,8 @@ impl App {
         Project { name: self.file.name.clone(), items, last: self.file.last }
     }
 
+    /// What was only just opened is written once it is there. Until then nothing can be lost, and a large file would be written twice.
+    pub fn save_waits(&self) -> bool { self.file.busy || self.file.path.is_none() && self.worker.building() }
     /// Writes next to the window. A new project gets its place in the program's own folder first.
     pub fn save_soon(&mut self) {
         self.file.at = None;
@@ -107,9 +116,9 @@ impl App {
         } };
         let old = (!std::mem::replace(&mut self.file.copied, true)).then(|| self.homes.versions(&path));
         self.file.busy = true;
-        self.worker.later(move |_| {
+        self.worker.save(move || {
             let r = write(&path, &p, old);
-            move |a: &mut App| { a.file.busy = false; let was = std::mem::replace(&mut a.file.failed, r.err()); if let Some(e) = a.file.failed.clone() && was.is_none() { a.tell(&format!("It could not be saved: {e}"), Some(("Save it elsewhere", act(|a| a.save_as())))); a.file.touch(a.clock + 8000.0); } if a.here.is_none() { a.look_at_shelf(); } }
+            move |a: &mut App| { a.file.busy = false; if let Ok(ms) = r && a.file.path.as_ref() == Some(&path) { a.file.took = ms; } let was = std::mem::replace(&mut a.file.failed, r.err()); if let Some(e) = a.file.failed.clone() && was.is_none() { a.tell(&format!("It could not be saved: {e}"), Some(("Save it elsewhere", act(|a| a.save_as())))); a.file.touch(a.clock + 8000.0); } if a.here.is_none() { a.look_at_shelf(); } }
         });
     }
     /// A tool whose card is still open has made something that can stay. Whoever saves or closes the window means what they see.
@@ -120,12 +129,25 @@ impl App {
     pub fn save_all(&mut self) {
         if self.work().is_some_and(|w| w.holds()) { let kept = self.tool_kept(); self.leave_tool(kept); }
         if self.file.at.is_some() && !self.works.is_empty() { self.save_soon(); }
-        for _ in 0..600 { if !self.file.busy { break; } if let Some(o) = self.worker.wait(20) { self.got(o); } }
+        // a large project on a slow disk takes its time, and half of it is worth nothing
+        let from = std::time::Instant::now();
+        while self.worker.saving() && from.elapsed().as_secs() < 600 { if let Some(o) = self.worker.wait(20) { self.got(o); } }
+        self.drain();
         self.set.keep(&self.homes).ok();
     }
     fn remember(&mut self, p: &Path) { self.set.opened(&p.to_string_lossy()); self.keep_settings(); }
-    /// Writes the settings down. Whatever hangs on them is made anew where they are changed.
-    pub fn keep_settings(&mut self) { if let Err(e) = self.set.keep(&self.homes) { self.tell(&format!("The settings could not be saved: {e}"), None); } }
+    /// Writes the settings down, beside the window: a disk that is busy with something large can take seconds even for these. Whatever
+    /// hangs on them is made anew where they are changed.
+    pub fn keep_settings(&mut self) {
+        let (set, homes, newest) = (self.set.clone(), self.homes.clone(), self.kept.clone());
+        let no = newest.fetch_add(1, Ordering::SeqCst) + 1;
+        self.worker.save(move || {
+            let _one = SETTINGS.lock();
+            // what was changed since then is written by the one after this
+            let r = if newest.load(Ordering::SeqCst) == no { set.keep(&homes) } else { Ok(()) };
+            move |a: &mut App| if let Err(e) = r { a.tell(&format!("The settings could not be saved: {e}"), None); }
+        });
+    }
 
     pub fn save_to(&mut self, p: PathBuf) {
         let p = if p.extension().is_some() { p } else { p.with_extension(END) };
@@ -140,11 +162,16 @@ impl App {
         let end = p.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
         match end.as_str() {
             "step" | "stp" | "p21" => self.bring(p),
+            e if app_bring::Kind::of(e).is_some() => self.bring_drawing(p),
+            e if app_mesh::Kind::of(e).is_some() => self.bring_mesh(p),
+            "dwg" => self.tell("DWG is a closed format. Save the drawing as DXF in the program it comes from, then open that", None),
             // a board dropped on a part gets its case there; anywhere else it opens as what it is
             _ if self.here.is_none() && self.guests.takes(&p) => self.open_guest(Some(&p), false),
             app_board::END if self.asm().is_some() => self.bring_circuit(p),
             app_board::END => self.bring_board(p),
             e if crate::foreign::other(e).is_some() => self.bring_foreign(p),
+            // on the page for pictures a photo is light, everywhere else something to draw over
+            e if crate::base::ENDS.contains(&e) && self.page().is_none() => self.bring_image(p, None),
             e if PHOTOS.contains(&e) => self.pic_photo(p),
             "mp3" => self.pic_music(p),
             _ if self.file.path.as_deref() == Some(&p) => { let first = self.works.first().map(|w| w.id); self.go(self.tabs.first().copied().or(first)); }
@@ -201,18 +228,26 @@ impl App {
             move |a: &mut App| match r {
                 Ok(t) => {
                     drop(hold);
-                    // opened in an assembly it becomes a part of the project that stands in it
-                    let into = a.asm().and(a.here);
-                    let data = t;
-                    let does = Does::File(File { name: name.clone(), data: data.clone() });
-                    if a.work().is_none_or(|w| !w.part.steps.is_empty() || w.asm.is_some()) { a.new_part(); let n = stem(Path::new(&name)); if let Some(w) = a.work_mut() { w.part.name = n; } }
-                    let step = a.edit(|p| { let step = p.add(does); p.name_solids(step, &said); Ok(step) });
-                    if let (Ok(step), Some(w)) = (step, a.work_mut()) { w.planes.clear(); w.own_view = true; let id = w.id; if large { a.name_later(id, step, data); } }
-                    if let (Some(h), Some(id)) = (into, a.here) { a.go(Some(h)); a.insert(id); }
+                    if let Some((id, step)) = a.lay_file(&name, t.clone(), &said) && large { a.name_later(id, step, t); }
                 }
                 Err(e) => a.tell(&format!("{name} cannot be read: {e}"), None),
             }
         });
+    }
+
+    /// Solids from a file as a step of the open part, or of a new one if there is something in it already. Gives back the part and the step.
+    pub(crate) fn lay_file(&mut self, name: &str, data: Arc<String>, said: &[Said]) -> Option<(u32, u32)> {
+        // opened in an assembly it becomes a part of the project that stands in it
+        let into = self.asm().and(self.here);
+        let does = Does::File(File { name: name.into(), data });
+        if self.work().is_none_or(|w| !w.part.steps.is_empty() || w.asm.is_some()) { self.new_part(); let n = stem(Path::new(name)); if let Some(w) = self.work_mut() { w.part.name = n; } }
+        let step = self.edit(|p| { let step = p.add(does); p.name_solids(step, said); Ok(step) }).ok()?;
+        let w = self.work_mut()?;
+        w.planes.clear();
+        w.own_view = true;
+        let id = w.id;
+        if let Some(h) = into { self.go(Some(h)); self.insert(id); }
+        Some((id, step))
     }
 
     /// Finds out what the solids of a large file are called and which colours they have. It belongs to the step that brought them, so it is
@@ -287,6 +322,8 @@ impl App {
         self.close_picture();
         self.close_paper();
         self.close_trial();
+        self.close_flat();
+        self.close_print();
         if !self.guests_agree() { return; }
         self.save_all();
         if let Some(e) = self.file.failed.clone() {
@@ -302,7 +339,10 @@ pub fn short(p: &Path) -> String {
     s
 }
 
-fn write(path: &Path, p: &Project, old: Option<PathBuf>) -> Result<(), String> {
+/// Gives back how many milliseconds it took. One after the other: two at once would write into the same new file.
+fn write(path: &Path, p: &Project, old: Option<PathBuf>) -> Result<f64, String> {
+    let _one = PROJECT.lock();
+    let from = std::time::Instant::now();
     if let Some(d) = path.parent() { std::fs::create_dir_all(d).map_err(|e| e.to_string())?; }
     let text = p.write();
     if let Some(dir) = old && let Ok(m) = std::fs::metadata(path) {
@@ -315,7 +355,8 @@ fn write(path: &Path, p: &Project, old: Option<PathBuf>) -> Result<(), String> {
             for p in all.iter().rev().skip(VERSIONS) { std::fs::remove_file(p).ok(); }
         }
     }
-    replace(path, text.as_bytes())
+    replace(path, text.as_bytes())?;
+    Ok(from.elapsed().as_secs_f64() * 1e3)
 }
 
 #[cfg(test)]
@@ -326,6 +367,26 @@ mod tests {
         assert_eq!((safe("Arm: left/right"), safe("  "), safe("..a.")), ("Arm- left-right".into(), "Project".into(), "a".into()));
         let now = seconds(SystemTime::now());
         assert_eq!((ago(now), ago(now - 120), ago(now - 7300), ago(now - 90000), ago(now - 400000)), ("just now".into(), "2 min ago".into(), "2 hours ago".into(), "yesterday".into(), "4 days ago".into()));
+    }
+    /// Closing the window while something is still being written writes once more, and neither may get into the way of the other.
+    #[test]
+    fn two_at_once_are_written_one_after_the_other() {
+        let dir = std::env::temp_dir().join(format!("cad-app-twice-{}", std::process::id()));
+        let file = dir.join("a.cad");
+        let mut p = Project::new("a");
+        p.name = "long ".repeat(400_000);
+        let all: Vec<_> = (0..4).map(|_| { let (f, p) = (file.clone(), p.clone()); std::thread::spawn(move || write(&f, &p, None)) }).collect();
+        for t in all { assert!(t.join().unwrap().unwrap() > 0.0); }
+        assert_eq!(std::fs::read_to_string(&file).unwrap(), p.write());
+        assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 1);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+    /// What takes long to write is written less often.
+    #[test]
+    fn a_slow_disk_is_asked_less_often() {
+        let mut k = Kept::default();
+        let mut next = |took| { k.took = took; k.touch(0.0); k.at.unwrap() };
+        assert_eq!([next(10.0), next(1000.0), next(9000.0)], [REST, 4000.0, 20_000.0]);
     }
     #[test]
     fn a_change_keeps_the_state_from_before() {

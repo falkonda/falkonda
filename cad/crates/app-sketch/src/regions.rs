@@ -66,6 +66,8 @@ pub struct Regions {
     pub list: Vec<Region>,
     /// The narrowest first.
     pub gaps: Vec<Gap>,
+    /// Areas that belong together under a number of their own, by their places in the list: the letters of a text.
+    pub sets: Vec<(u32, Vec<usize>)>,
     net: Net,
     /// The half-edges round each area.
     walks: Vec<Vec<u32>>,
@@ -80,7 +82,7 @@ impl Sketch {
             Entity::Line { a, b } => Some(Piece::Line { a: self.pt(a), b: self.pt(b) }),
             Entity::Circle { c, r } => Some(Piece::circle(self.pt(c), r)),
             Entity::Arc { c, a, b } => Some(Piece::Arc { a: self.pt(a), b: self.pt(b), c: self.pt(c), r: self.radius_of(e), left: true, full: a == b }),
-            Entity::Ellipse { .. } | Entity::Spline(_) => self.free_of(e).map(Piece::Free),
+            Entity::Ellipse { .. } | Entity::Spline(_) | Entity::Beside(_) => self.free_of(e).map(Piece::Free),
             Entity::Dot { .. } | Entity::Axis(_) => None,
         }
     }
@@ -100,7 +102,34 @@ impl Sketch {
 
     /// All closed areas and all open places. Quick enough to be asked for in every frame.
     pub fn regions(&self) -> Regions {
-        let mut net = Net::new(self);
+        let net = Net::new(self);
+        net.regions()
+    }
+
+    /// The same with lines that do not belong to the sketch itself, such as those of its texts.
+    pub fn regions_with(&self, more: &[(u32, Piece)]) -> Regions {
+        if more.is_empty() { return self.regions(); }
+        let (lo, hi) = more.iter().map(|p| p.1.bounds()).fold((Point2::ZERO, Point2::ZERO), |(a, b), (c, d)| (a.min(c), b.max(d)));
+        let own = self.ents.iter().filter(|e| !e.help).filter_map(|e| Some((e.id, self.piece_of(&e.what)?, e.what.ends())));
+        Net::of(own.chain(more.iter().map(|(n, p)| (EntityId(*n), if matches!(p, Piece::Arc { left: false, .. }) { p.flip() } else { p.clone() }, None))), self.size().max(lo.dist(hi))).regions()
+    }
+
+    /// The places where an outline is still open.
+    pub fn gaps(&self) -> Vec<Gap> { self.regions().gaps }
+}
+
+impl Regions {
+    /// The closed areas between any pieces, each known by a number.
+    pub(crate) fn between(pieces: Vec<(u32, Piece)>) -> Self {
+        let (lo, hi) = pieces.iter().map(|p| p.1.bounds()).fold((Point2::ZERO, Point2::ZERO), |(a, b), (c, d)| (a.min(c), b.max(d)));
+        // arcs run counter-clockwise, as in a sketch
+        Net::of(pieces.into_iter().map(|(n, p)| (EntityId(n), if matches!(p, Piece::Arc { left: false, .. }) { p.flip() } else { p }, None)), lo.dist(hi).max(1.0)).regions()
+    }
+}
+
+impl Net {
+    fn regions(mut self) -> Regions {
+        let net = &mut self;
         net.link();
         let groups = net.groups(|_| true);
         let (mut done, mut loops) = (vec![false; net.next.len()], vec![]);
@@ -113,11 +142,8 @@ impl Sketch {
         }
         let (list, walks): (Vec<_>, Vec<_>) = areas(loops).into_iter().unzip();
         let gaps = net.gaps(list.is_empty());
-        Regions { list, gaps, net, walks }
+        Regions { list, gaps, sets: vec![], net: self, walks }
     }
-
-    /// The places where an outline is still open.
-    pub fn gaps(&self) -> Vec<Gap> { self.regions().gaps }
 }
 
 impl Regions {
@@ -302,23 +328,24 @@ impl Finder {
 impl Net {
     /// Cuts everything where it meets something else.
     fn new(sk: &Sketch) -> Self {
-        let size = sk.size();
+        Self::of(sk.ents.iter().filter(|e| !e.help).filter_map(|e| Some((e.id, sk.piece_of(&e.what)?, e.what.ends()))), sk.size())
+    }
+    fn of(drawn: impl Iterator<Item = (EntityId, Piece, Option<[PointId; 2]>)>, size: f64) -> Self {
         let tol = 2e-7 * size;
         let mut net = Self { size, tol, ..Self::default() };
         let mut find = Finder { grid: HashMap::new(), cell: 4.0 * tol };
         let mut curves: Vec<Strand> = vec![];
-        for e in sk.ents.iter().filter(|e| !e.help) {
-            let Some(g) = sk.piece_of(&e.what) else { continue };
+        for (id, g, own) in drawn {
             if !(g.length() >= 2.0 * tol) { continue; }
             let (lo, hi) = g.bounds();
-            if let Piece::Free(f) = &g && f.full && let Some(twin) = curves.iter_mut().find(|h| f.is_same(&h.piece)) { twin.ids.push(e.id); continue; }
+            if let Piece::Free(f) = &g && f.full && let Some(twin) = curves.iter_mut().find(|h| f.is_same(&h.piece)) { twin.ids.push(id); continue; }
             if let Piece::Arc { c, r, full, .. } = g {
                 if !(r > tol) { continue; }
                 let same = |h: &&mut Strand| matches!(h.piece, Piece::Arc { c: o, r: s, full: true, .. } if o.dist(c) < tol && (s - r).abs() < tol);
-                if full && let Some(twin) = curves.iter_mut().find(same) { twin.ids.push(e.id); continue; }
+                if full && let Some(twin) = curves.iter_mut().find(same) { twin.ids.push(id); continue; }
             }
-            let ends = e.what.ends().filter(|_| !g.is_full()).map(|[a, b]| [find.node(&mut net.nodes, g.start(), Some(a)), find.node(&mut net.nodes, g.end(), Some(b))]);
-            curves.push(Strand { piece: g, ids: vec![e.id], ends, cuts: ends.map_or(vec![], |[a, b]| vec![(0.0, a), (1.0, b)]), lo, hi });
+            let ends = (!g.is_full()).then(|| { let [a, b] = own.map_or([None; 2], |o| o.map(Some)); [find.node(&mut net.nodes, g.start(), a), find.node(&mut net.nodes, g.end(), b)] });
+            curves.push(Strand { piece: g, ids: vec![id], ends, cuts: ends.map_or(vec![], |[a, b]| vec![(0.0, a), (1.0, b)]), lo, hi });
         }
         for c in curves.iter_mut().filter(|c| c.piece.is_free()) {
             for (t, s, p) in c.piece.crosses_itself(tol) { let n = find.node(&mut net.nodes, p, None); c.cuts.extend([(t, n), (s, n)]); }

@@ -404,3 +404,32 @@ fn odd_things_do_not_stop_the_ways() {
     for i in 1..=20 { assert!(d.step(&mut s, at(40.0, 10.0 + f64::from(i))).ok); }
     assert!(pt(&s, q).dist(at(40.0, 30.0)) < 1e-2);
 }
+
+/// The new end of something that was cut off, went on or was cut in two let go of the line it ends on, and stayed behind when that moved.
+#[test]
+fn a_new_end_stays_on_what_it_ends_on() {
+    let forms: [fn(&mut Sketch) -> EntityId; 4] = [
+        |s| s.line([0.0, 0.0], [30.0, 0.0]).unwrap(),
+        |s| s.circle([10.0, 0.0], 15.0).unwrap(),
+        |s| s.arc([15.0, -40.0], [30.0, 2.7200187], [0.0, 2.7200187]).unwrap(),
+        |s| s.spline(&[[0.0, 0.0].into(), [10.0, 4.0].into(), [30.0, 0.0].into()], false).unwrap().ents[0],
+    ];
+    for (i, form) in forms.into_iter().enumerate() {
+        for how in 0..3 {
+            let mut s = Sketch::new();
+            let id = form(&mut s);
+            let far = if how == 2 { 34.0 } else { 20.0 };
+            if how == 2 && i == 1 { continue; }
+            let by = s.line([far, -20.0], [far, 20.0]).unwrap();
+            let g = s.piece(id).unwrap();
+            let there = g.foot(at(far, 5.0));
+            match how {
+                0 => { s.trim(id, at(25.0, 1.0)).unwrap(); }
+                1 => { let x = s.crossed_at(id)[0]; s.split(id, x).unwrap(); }
+                _ => { s.extend(id, there).unwrap(); }
+            }
+            let on = s.constraints().iter().filter(|c| matches!(c.kind, ConKind::On(_, e) if e == by)).count();
+            assert_eq!(on, if i == 1 && how == 0 { 2 } else { 1 }, "form {i}, way {how}");
+        }
+    }
+}

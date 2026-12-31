@@ -6,7 +6,8 @@ use crate::num::{How, Info, N, doc, place, shown};
 use crate::theme::*;
 use crate::tools::Grip;
 use crate::work::{Sel, Work, vec};
-use app_doc::app_sketch::{ConKind, Constraint, Point2, Sketch};
+use app_doc::app_sketch::{ConKind, Constraint, Flank, Point2, Sketch};
+use app_doc::metal::{Curl, Form};
 use app_doc::steps::*;
 use app_doc::At;
 use app_ui::el::{Cursor, draw, row, text};
@@ -40,10 +41,10 @@ impl Plate {
     pub fn new(room: Rect, taken: &[Rect]) -> Self { Self { room, inks: vec![], els: vec![], boxes: taken.to_vec(), done: HashSet::new() } }
     pub fn line(&mut self, pts: Vec<Pt>, w: f32, c: Color, dash: bool) { self.inks.push(Ink::Line(Stroke { pts, w, c, dash: dash.then_some([6.0, 4.0]) })); }
     /// The tip of an arrow at `p` that points along `d`.
-    fn tip(&mut self, p: Pt, d: Pt, c: Color) { let s = d.side() * 1.7; let q = p - d * 9.0; self.inks.push(Ink::Tip(p, q + s, q - s, c)); }
+    pub fn tip(&mut self, p: Pt, d: Pt, c: Color) { let s = d.side() * 1.7; let q = p - d * 9.0; self.inks.push(Ink::Tip(p, q + s, q - s, c)); }
     fn free(&self, r: Rect) -> bool { let r = rect(r.x - 3.0, r.y - 1.0, r.w + 6.0, r.h + 2.0); !self.boxes.iter().any(|b| !b.meet(r).is_empty()) }
     /// Puts something with its middle at `m`, inside the stage.
-    fn put(&mut self, m: Pt, w: f32, h: f32, e: El) -> Rect {
+    pub fn put(&mut self, m: Pt, w: f32, h: f32, e: El) -> Rect {
         let r = self.room;
         let x = m.x.clamp(r.x + 8.0 + w / 2.0, (r.right() - 8.0 - w / 2.0).max(r.x + 8.0 + w / 2.0));
         let y = m.y.clamp(r.y + 8.0 + h / 2.0, (r.bottom() - 8.0 - h / 2.0).max(r.y + 8.0 + h / 2.0));
@@ -93,7 +94,7 @@ pub fn spot(s: &Sketch, k: &Constraint, mid: Vec2) -> Option<Spot> {
         ConKind::Gap(a, l) => { let a = p(a)?; let f = s.piece(l)?.foot(a); let d = (f - a).normalized()?; let n = d.perp(); Some(Spot::Dim(a, f, if n.dot(a - mid) < 0.0 { -n } else { n })) }
         ConKind::Apart(a, b) => {
             let (x, y) = (s.piece(a)?, s.piece(b)?);
-            if x.is_line() { let m = x.at(0.5).0; dim(m, y.foot(m)) } else { let (Some(r), Some(q)) = (s.radius(a), s.radius(b)) else { return None }; let c = s.entity(a)?.centre().and_then(p)?; let d = Vec2::new(0.8, 0.6); let (lo, hi) = (r.min(q), r.max(q)); Some(Spot::Dim(c + d * lo, c + d * hi, d.perp())) }
+            if x.is_line() { let m = x.at(0.5).0; dim(m, y.foot(m)) } else if s.radius(a).is_none() { let g = if s.entity(b)?.beside().is_some() { [&y, &x] } else { [&x, &y] }; let m = g[0].at(if g[0].is_full() { 0.125 } else { 0.5 }).0; dim(m, g[1].foot(m)) } else { let (Some(r), Some(q)) = (s.radius(a), s.radius(b)) else { return None }; let c = s.entity(a)?.centre().and_then(p)?; let d = Vec2::new(0.8, 0.6); let (lo, hi) = (r.min(q), r.max(q)); Some(Spot::Dim(c + d * lo, c + d * hi, d.perp())) }
         }
         ConKind::Dia(e) | ConKind::Rad(e) => {
             let c = s.entity(e)?.centre().and_then(p)?;
@@ -143,6 +144,18 @@ pub fn sketch_marks(id: u32, s: &Sketch, f: &Frame) -> Vec<Mark> {
 fn spin(f: &Frame, turn: f64) -> f64 { let d = f.dir_to_world(Vec3::new(turn.cos(), turn.sin(), 0.0)); let (u, v) = axes(f.z()); d.dot(v).atan2(d.dot(u)) }
 fn axes(z: Vec3) -> (Vec3, Vec3) { let u = if z.z.abs() > 0.9 { Vec3::X } else { Vec3::Z.cross(z).normalized().unwrap_or(Vec3::X) }; let u = (u - z * u.dot(z)).normalized().unwrap_or(Vec3::X); (u, z.cross(u)) }
 
+/// How thick a wall is, across the longest of its lines.
+fn thick(w: &crate::work::Work, id: u32, f: &Frame, up: Vec3, n: N, cut: bool) -> Option<Mark> {
+    let s = w.part.step(id)?;
+    let lines = match &s.does { Does::Extrude(Extrude { thin: Some(_), of, shapes, lines, .. }) | Does::Revolve(Revolve { thin: Some(_), of, shapes, lines, .. }) => w.lines_of(*of, shapes, lines), Does::Rib(e) => w.lines_of(e.of, &[], &e.lines), _ => return None };
+    let (l, p) = lines.into_iter().max_by(|a, b| a.1.length().total_cmp(&b.1.length()))?;
+    let (p, d) = p.at(0.5);
+    let shapes = &w.built.as_ref()?.step(id)?.did.shapes;
+    let side = |k: Flank| shapes.iter().flat_map(|s| s.all()).filter(|q| Flank::read(q.0) == Some((l, k))).map(|q| q.1.foot(p)).min_by(|a, b| (*a - p).norm().total_cmp(&(*b - p).norm()));
+    let (a, b) = (side(Flank::Left)?, side(Flank::Right)?);
+    Some(Mark::Dim { n, a: to3(f, a) + up, b: to3(f, b) + up, out: f.dir_to_world(Vec3::new(d.x, d.y, 0.0)), px: 22.0, cut })
+}
+
 /// Everything a step has to say about its size.
 pub fn of_step(v: &V<'_>, id: u32) -> Vec<Mark> {
     let a = v.a;
@@ -170,11 +183,32 @@ pub fn of_step(v: &V<'_>, id: u32) -> Vec<Mark> {
     match &s.does {
         Does::Sketch(_) => if let (Some(k), Some(f)) = (s.sketch(), w.built.as_ref().and_then(|b| b.flats.get(&id))) { out.extend(sketch_marks(id, k, &f.frame)); },
         Does::Extrude(e) => if let Some(f) = w.built.as_ref().and_then(|b| b.flats.get(&e.of)) {
-            let list = app_engine::shape::chosen(&f.plan.regions, &e.shapes).unwrap_or_default();
-            let line: Vec<Vec2> = list.iter().flat_map(|r| &r.outline.sides).flat_map(|s| s.piece.trace(0.0, 1.0)).collect();
-            out.extend(high(&f.frame, &line, val(&e.h), &e.to));
+            let line: Vec<Vec2> = if crate::tools::is_thin(&s.does) { w.lines_of(e.of, &e.shapes, &e.lines).iter().flat_map(|l| l.1.trace(0.0, 1.0)).collect() } else {
+                app_engine::shape::chosen(&f.plan.regions, &e.shapes).unwrap_or_default().iter().flat_map(|r| &r.outline.sides).flat_map(|s| s.piece.trace(0.0, 1.0)).collect()
+            };
+            let z = f.frame.z() * if down { -1.0 } else { 1.0 };
+            let off = val(&e.start);
+            let from = f.frame.with_origin(f.frame.origin() + z * off);
+            let l = high(&from, &line, val(&e.h), &e.to);
+            // where it begins away from its sketch, that distance stands below its height
+            if off.abs() > 1e-6 && let Some(Mark::Dim { a, out: side, .. }) = l.first() { out.push(Mark::Dim { n: num("start"), a: *a - z * off, b: *a, out: *side, px: 30.0, cut }); }
+            out.extend(l);
+            out.extend(thick(w, id, &from, if matches!(e.to, To::Far) && !cut { z * val(&e.h) } else { Vec3::ZERO }, num("t"), cut));
+        },
+        Does::Revolve(Revolve { thin: Some(_), of, .. }) => if let Some(f) = w.built.as_ref().and_then(|b| b.flats.get(of)) {
+            out.extend(thick(w, id, &f.frame, Vec3::ZERO, num("t"), cut));
+            if let Some(l) = f.plan.lines.first() { out.push(Mark::Label { p: to3(&f.frame, l.1.at(0.5).0), d: pt(44.0, -44.0), words: vec![Word::Num(num("angle"))], cut }); }
         },
         Does::Revolve(e) => if let Some(f) = w.built.as_ref().and_then(|b| b.flats.get(&e.of)) && let Some(r) = f.plan.regions.list.first() { let q = r.point_inside(); out.push(Mark::Label { p: to3(&f.frame, q), d: pt(44.0, -44.0), words: vec![Word::Num(num("angle"))], cut }); },
+        Does::Rib(e) => if let Some(f) = w.built.as_ref().and_then(|b| b.flats.get(&e.of)) {
+            if e.grows == Grows::Down { out.extend(thick(w, id, &f.frame, Vec3::ZERO, num("t"), false)); }
+            else if let Some(l) = w.lines_of(e.of, &[], &e.lines).iter().max_by(|a, b| a.1.length().total_cmp(&b.1.length())) {
+                let (p, u) = l.1.at(0.5);
+                let (t, z, p) = (val(&e.t), f.frame.z(), to3(&f.frame, p));
+                let (lo, hi) = match e.stands { Stands::Middle => (-t / 2.0, t / 2.0), Stands::In => (0.0, t), Stands::Out => (-t, 0.0) };
+                out.push(Mark::Dim { n: num("t"), a: p + z * lo, b: p + z * hi, out: f.frame.dir_to_world(Vec3::new(u.x, u.y, 0.0)), px: 22.0, cut: false });
+            }
+        },
         Does::Simple(e) => if let Some(f) = w.frame(&e.on) {
             let (c, ww, l, d) = (Vec2::new(val(&e.x), val(&e.y)), val(&e.w), val(&e.l), val(&e.d));
             let top = matches!(e.to, To::Far).then(|| f.z() * if down { -val(&e.h) } else { val(&e.h) }).unwrap_or(Vec3::ZERO);
@@ -254,11 +288,20 @@ pub fn of_step(v: &V<'_>, id: u32) -> Vec<Mark> {
                 if y.abs() > 1e-6 { out.push(Mark::Dim { n: num("y"), a: o(x, 0.0), b: o(x, y), out: if x < 0.0 { -f.x() } else { f.x() }, px: 0.0, cut: false }); }
             }
         },
+        Does::Round(q @ Round { vary: Some(v), .. }) => if let Some(c) = w.runs(&q.at).last() {
+            let on = w.tool.as_ref().filter(|t| t.step == Some(id)).and_then(|t| t.spot);
+            let nth = |k: &'static str, i: usize| doc(id, Key(k, i as u32));
+            let mut say = |x: f64, words: Vec<Word>| if let Some(s) = c.at(x) { out.push(Mark::Label { p: s.at, d: pt(44.0, -40.0), words, cut }); };
+            say(0.0, vec![Word::Num(num("r"))]);
+            if !c.closed { say(1.0, vec![Word::Num(num("r2"))]); }
+            for (i, b) in v.by.iter().enumerate() { say((val(&b.at) / 100.0).clamp(0.0, 1.0), if on == Some(i) { vec![Word::Num(nth("wide", i)), Word::Say("at".into()), Word::Num(nth("at", i))] } else { vec![Word::Num(nth("wide", i))] }); }
+        },
         Does::Round(_) | Does::Chamfer(_) => {
             let edges = w.picked_lines();
             let at = edges.last().and_then(|l| l.get(l.len() / 2).copied()).or_else(|| own_spot(w, id));
             let words = match &s.does {
                 Does::Chamfer(c) if c.other.is_some() => vec![Word::Num(num("r")), Word::Say("×".into()), Word::Num(num("r2"))],
+                Does::Chamfer(c) if c.angle.is_some() => vec![Word::Num(num("r")), Word::Say("×".into()), Word::Num(num("angle"))],
                 Does::Chamfer(_) => vec![Word::Told(num("r"), |v| format!("{} × 45°", fmt(v, 3)))],
                 Does::Round(q) if q.smooth => vec![Word::Say("Smooth".into()), Word::Num(num("r"))],
                 _ => vec![Word::Num(num("r"))],
@@ -277,7 +320,7 @@ pub fn of_step(v: &V<'_>, id: u32) -> Vec<Mark> {
             let word = |n: &'static str| Word::Told(num(n), |v| format!("{}×", fmt(v, 0)));
             match &p.how { Array::Ring(_) => out.push(Mark::Label { p: nearest_own(w, id).unwrap_or(q), d: pt(-46.0, 40.0), words: vec![word("n")], cut: false }), Array::Grid(_) => out.push(Mark::Label { p: nearest_own(w, id).unwrap_or(q), d: pt(44.0, -40.0), words: vec![word("n"), Word::Num(num("gap"))], cut: false }) }
         },
-        Does::Curve(e) if e.how != Bow::Through => if let Some(f) = w.frame(&e.on) {
+        Does::Curve(e) if !matches!(e.how, Bow::Through | Bow::Formula) => if let Some(f) = w.frame(&e.on) {
             let c = f.to_world(Vec3::new(val(&e.x), val(&e.y), 0.0));
             out.push(Mark::Round { n: num("d"), c, z: f.z(), r: val(&e.d) / 2.0, dia: true, turn: 3.9, px: 34.0, cut: false });
             if e.how == Bow::Helix {
@@ -287,6 +330,25 @@ pub fn of_step(v: &V<'_>, id: u32) -> Vec<Mark> {
                 if let Some(d) = &e.d2 { out.push(Mark::Round { n: num("d2"), c: c + up, z: f.z(), r: val(d) / 2.0, dia: true, turn: 2.2, px: 30.0, cut: false }); }
             }
         },
+        Does::Plate(q) if q.form == Form::Rect => if let Some(f) = w.frame(&q.on) {
+            let c = f.to_world(Vec3::new(val(&q.x), val(&q.y), 0.0));
+            let (x, y) = (f.x() * (val(&q.w) / 2.0), f.y() * (val(&q.l) / 2.0));
+            out.push(Mark::Dim { n: num("w"), a: c - x - y, b: c + x - y, out: -f.y(), px: 30.0, cut: false });
+            out.push(Mark::Dim { n: num("l"), a: c + x - y, b: c + x + y, out: f.x(), px: 30.0, cut: false });
+        },
+        Does::Plate(q) => if let Some(p) = own_spot(w, id) { out.push(Mark::Label { p, d: pt(44.0, -40.0), words: vec![Word::Num(num(if q.form == Form::Path { "wide" } else { "t" }))], cut: false }); },
+        Does::Flange(q) => {
+            // from the outside of the bend to the end, at the side that lies nearest
+            let eye = w.eye().at;
+            let ends = w.shown.iter().flat_map(|s| s.solid.faces.iter().zip(&s.seen.faces)).filter(|(f, _)| f.step == id && f.side == app_doc::names::Side::Wall(3));
+            if let Some((_, g)) = ends.min_by(|a, b| a.1.spot.dist(eye).total_cmp(&b.1.spot.dist(eye))) {
+                let e = w.eye().x;
+                out.push(Mark::Dim { n: num("h"), a: g.spot, b: g.spot - g.out * val(&q.h), out: (e - g.out * e.dot(g.out)).normalized().unwrap_or(e), px: 34.0, cut: false });
+                if (val(&q.angle) - 90.0).abs() > 1e-9 { out.push(Mark::Label { p: g.spot, d: pt(-40.0, -36.0), words: vec![Word::Num(num("angle"))], cut: false }); }
+            }
+        },
+        Does::Hem(q) => if let Some(p) = own_spot(w, id) { out.push(Mark::Label { p, d: pt(44.0, -40.0), words: vec![Word::Num(num(if q.curl == Curl::Rolled { "d" } else { "l" }))], cut: false }); },
+        Does::Fold(q) => if let Some(p) = own_spot(w, id) { out.push(Mark::Label { p, d: pt(44.0, -40.0), words: vec![Word::Num(num(if q.jog.is_some() { "jog" } else { "angle" }))], cut: false }); },
         Does::Sweep(e) if e.wire.is_some() => if let Some(p) = own_spot(w, id) { out.push(Mark::Label { p, d: pt(44.0, -40.0), words: vec![Word::Num(num("d"))], cut }); },
         Does::Plane(e) => if let Some(f) = w.frame(&e.from) { let c = w.plane_middle(&On::Plane(id), &f); let r = w.plane_half() * 0.8; let b = f.to_world(Vec3::new(c.x + r, c.y - r, 0.0)); out.push(Mark::Dim { n: num("d"), a: b, b: b + f.z() * val(&e.d), out: f.x(), px: 22.0, cut: false }); },
         _ => {}

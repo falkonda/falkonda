@@ -193,11 +193,11 @@ impl App {
         self.dirty = true;
     }
     pub fn write_line(&mut self, i: usize, s: &str) {
-        self.write(|l| { let mut v: Vec<&str> = l.words.split('\n').collect(); while v.len() <= i { v.push(""); } v[i] = s; l.words = v.join("\n"); });
+        self.words_do(|w| { let mut v: Vec<&str> = w.split('\n').collect(); while v.len() <= i { v.push(""); } v[i] = s; *w = v.join("\n"); });
     }
-    pub fn drop_line(&mut self, i: usize) { self.write(|l| { let mut v: Vec<&str> = l.words.split('\n').collect(); if i < v.len() && v.len() > 1 { v.remove(i); } l.words = v.join("\n"); }); }
+    pub fn drop_line(&mut self, i: usize) { self.words_do(|w| { let mut v: Vec<&str> = w.split('\n').collect(); if i < v.len() && v.len() > 1 { v.remove(i); } *w = v.join("\n"); }); }
     /// One more line below the others, and the keyboard goes there.
-    pub fn more_lines(&mut self) { let mut n = 0; self.write(|l| { l.words.push('\n'); n = l.words.matches('\n').count(); }); self.focus = Some(line_key(n)); }
+    pub fn more_lines(&mut self) { let mut n = 0; self.words_do(|w| { w.push('\n'); n = w.matches('\n').count(); }); self.focus = Some(line_key(n)); }
     /// What a line can take over from the part: its name, the variant, every parameter.
     pub fn words_menu(&mut self, i: usize) {
         let Some(w) = self.work() else { return };

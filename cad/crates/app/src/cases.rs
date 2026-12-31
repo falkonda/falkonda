@@ -105,7 +105,7 @@ impl Work {
     /// Lets the lid go on its way. True while it moves.
     pub fn lift_step(&mut self, ms: f64) -> bool {
         let to = if self.open { 1.0 } else { 0.0 };
-        if self.lift == to { return false; }
+        if self.lift == to || self.bed.is_some() { return false; }
         let d = (to - self.lift) * (1.0 - (-ms as f32 / 90.0).exp());
         self.lift = if (to - self.lift).abs() < 0.004 { to } else { self.lift + d };
         let up = self.high() * f64::from(self.lift);

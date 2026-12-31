@@ -35,7 +35,7 @@ const MOST: usize = 400;
 /// How far an arc may be from the curve it stands for, for letters that are 1 high: less than 0.02 mm where they are 6 high.
 const OFF: f64 = 0.003;
 /// From one line to the next, for letters that are 1 high.
-const LINE: f64 = 1.75;
+pub(crate) const LINE: f64 = 1.75;
 
 fn weight(s: &Stroke) -> u16 { match s { Stroke::Thin => 250, Stroke::Normal => 450, Stroke::Bold => 700 } }
 

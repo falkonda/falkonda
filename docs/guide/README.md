@@ -17,6 +17,8 @@ or [your first part](../../cad/docs/guide/first-part.md). You need no experience
 | Find a part, or make one | [Parts](https://github.com/falkonda/falkonda-ecad/blob/main/docs/guide/parts.md) |
 | Turn a schematic into a board | [Place and route](https://github.com/falkonda/falkonda-ecad/blob/main/docs/guide/place-and-route.md) |
 | Set widths, gaps and vias by hand | [Routing rules](https://github.com/falkonda/falkonda-ecad/blob/main/docs/guide/routing-rules.md) |
+| Have a board that bends or folds | [Boards that bend](https://github.com/falkonda/falkonda-ecad/blob/main/docs/guide/flexible-boards.md) |
+| Plug several boards into one product | [Several boards in one product](https://github.com/falkonda/falkonda-ecad/blob/main/docs/guide/several-boards.md) |
 | Know if it is right | [Check and repair](https://github.com/falkonda/falkonda-ecad/blob/main/docs/guide/check.md) |
 | See what has changed, or join the work of two people | [Compare two versions](https://github.com/falkonda/falkonda-ecad/blob/main/docs/guide/compare.md) |
 | Try it before I order it | [Run your board](https://github.com/falkonda/falkonda-ecad/blob/main/docs/guide/run.md) |
@@ -35,12 +37,14 @@ or [your first part](../../cad/docs/guide/first-part.md). You need no experience
 | Know what each tool does | [Tools for parts](../../cad/docs/guide/tools.md) |
 | Have one part in several sizes | [Numbers and variants](../../cad/docs/guide/numbers-and-variants.md) |
 | Write a part as text | [PartScript](../../cad/docs/guide/partscript.md) |
+| Bend a part from sheet metal | [Sheet metal](../../cad/docs/guide/sheet-metal.md) |
 | Put parts together and move them | [Assemblies](../../cad/docs/guide/assemblies.md) |
 | Know if it holds and how hot it gets | [Strength and heat](../../cad/docs/guide/strength-and-heat.md) |
 | Give it to a workshop | [Workshop drawings](../../cad/docs/guide/drawings.md) |
 | Show it to somebody | [Pictures and product videos](../../cad/docs/guide/pictures-and-videos.md) |
 | Make them from a script | [Pictures and videos from a script](../../cad/docs/guide/videos-from-a-script.md) |
-| Print it, or open a file from another program | [Files, printing and saving](../../cad/docs/guide/files.md) |
+| Print it | [3D printing](../../cad/docs/guide/printing.md) |
+| Open a file from another program, or save one for it | [Files, printing and saving](../../cad/docs/guide/files.md) |
 
 ## Look up
 

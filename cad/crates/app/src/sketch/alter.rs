@@ -8,21 +8,21 @@ use super::sizes::{self, is_angle, is_size, words};
 use super::{Thing, Tone};
 use crate::app::App;
 use crate::kit::fmt;
-use app_doc::app_sketch::{Added, Axis, ConId, ConKind, Entity, EntityId, Point2, PointId, Refusal, Sketch};
+use app_doc::app_sketch::{Added, Axis, Bevel, ConId, ConKind, Entity, EntityId, Other, Point2, PointId, Refusal, Sketch};
 use app_doc::steps::Put;
 use app_ui::geom::Pt;
 
 pub struct Changer { pub job: Job, /** The size that waits for its number. */ pub got: Option<ConId>, /** It has ended itself. */ over: bool }
-pub enum Job { Round(Round), Trim(Trim), Offset(Offset), Mirror(Mirror), Size(Measure), Edges(super::edges::Edges), /** A rule first, then the things it is for. */ Ask(Rule) }
+pub enum Job { Round(Round), Trim(Trim), Offset(Offset), Mirror(Mirror), Size(Measure), Edges(super::edges::Edges), Bring(super::bring::Bring), Write(super::text::Write), Reach(super::reach::Reach), Halve(super::reach::Halve), Move(super::moving::Moving), Repeat(super::many::Choose), Aim(super::many::Aim), /** A rule first, then the things it is for. */ Ask(Rule) }
 
 #[derive(Default)]
-pub struct Round { all: Vec<Corner>, hot: Option<PointId>, hold: Option<Corner>, /** All others rounded in one go are equal to this one. */ lead: Option<EntityId>, r: f64, tight: Option<f64>, res: Option<Result<Cut, String>> }
+pub struct Round { /** Straight across: a chamfer. */ pub flat: bool, /** The first number belongs to the second line. */ flip: bool, all: Vec<Corner>, hot: Option<PointId>, hold: Option<Corner>, /** All others rounded in one go are equal to this one. */ lead: Vec<EntityId>, r: f64, tight: Option<f64>, res: Option<Result<Cut, String>> }
 /// Two lines or arcs that meet, and not smoothly.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Corner { pub p: PointId, pub l: [EntityId; 2] }
-struct Cut { arc: EntityId, con: Option<ConId> }
+struct Cut { arcs: Vec<EntityId>, con: Option<ConId> }
 #[derive(Default)]
-pub struct Trim { /** What would go. */ pub piece: Vec<Point2>, /** What this stroke has cut already. */ pub gone: Vec<Vec<Point2>>, work: bool, last: Option<Pt>, n: usize, why: Option<String> }
+pub struct Trim { /** What would go. */ pub piece: Vec<Point2>, /** What this stroke has cut already. */ pub gone: Vec<Vec<Point2>>, work: bool, last: Option<Pt>, n: usize, why: Option<String>, /** What was left in two parts, with the number of the second. */ two: Vec<[EntityId; 2]> }
 #[derive(Default)]
 pub struct Offset { side: Option<(EntityId, bool)>, row: Vec<EntityId>, go: bool, pre: Option<EntityId>, d: f64, res: Option<Result<Option<ConId>, String>> }
 #[derive(Default)]
@@ -41,16 +41,17 @@ pub fn corners(sk: &Sketch) -> Vec<Corner> {
             if let Some(q) = m.iter_mut().find(|q| q.0 == k) { q.2.push(e.id); } else { m.push((k, p, vec![e.id])); }
         }
     }
-    let smooth = |a: EntityId, b: EntityId| sk.constraints().iter().any(|c| matches!(c.kind, ConKind::Tangent(x, y) if x == a && y == b || x == b && y == a));
+    let smooth = |a: EntityId, b: EntityId| sk.constraints().iter().any(|c| matches!(c.kind, ConKind::Tangent(x, y) | ConKind::Curvature(x, y) if x == a && y == b || x == b && y == a));
     m.into_iter().filter_map(|(_, p, l)| if let [a, b] = l[..] && a != b && !smooth(a, b) { Some(Corner { p, l: [a, b] }) } else { None }).collect()
 }
 /// The largest round number that is not more than this.
 pub fn nice(v: f64) -> f64 { let s = if v > 20.0 { 1.0 } else if v > 4.0 { 0.5 } else if v > 1.0 { 0.1 } else { 0.01 }; ((v / s + 1e-6).floor() * s * 1e4).round() / 1e4 }
-/// How far from a corner a round of radius 1 stays, for lines that leave it in these directions.
-fn depth(sk: &Sketch, c: &Corner) -> Option<f64> {
+/// How far from a corner a round of radius 1 stays, or a chamfer of size 1, for lines that leave it in these directions.
+fn depth(sk: &Sketch, c: &Corner, flat: bool) -> Option<f64> {
     let at = spot(sk.point(c.p)?);
     let out = |e: EntityId| { let p = sk.entity(e)?.ends()?.into_iter().find(|p| sk.point(*p).map(spot) == Some(at))?; leave(sk, e, p) };
     let half = out(c.l[0])?.dot(out(c.l[1])?).clamp(-0.999, 0.999).acos() / 2.0;
+    if flat { return Some(half.cos().max(0.02)); }
     let s = half.sin();
     Some((1.0 - s).max(0.02) / s)
 }
@@ -101,6 +102,7 @@ pub fn size_for(sk: &Sketch, l: &[Thing], at: Option<Point2>, u: f64) -> Option<
         ([a], [b]) if sk.entity(*b).is_some_and(|e| e.is_curve()) => if own(*a, *b) { None } else { Some(ConKind::Gap(*a, *b)) },
         ([a, b], []) => two(*a, *b),
         ([a], [b]) => if is_line(sk, *b) { Some(ConKind::Gap(*a, *b)) } else { two(*a, centre(*b)?) },
+        ([], [a, b]) if sk.beside_each_other(*a, *b).is_some() => Some(ConKind::Apart(*a, *b)),
         ([], [a, b]) => match (is_line(sk, *a), is_line(sk, *b)) {
             (true, true) => {
                 if a.axis().is_some() && b.axis().is_some() { return None; }
@@ -156,32 +158,55 @@ impl App {
 fn hush(a: &mut App) { if let Some(s) = a.session_mut() { s.word = None; } }
 
 impl Round {
+    fn size(&self, h: &Habits) -> f64 { if self.flat { h.slant.far } else { h.radius } }
+    fn words(&self, r: f64) -> String { if self.flat { fmt(r, 3) } else { format!("R{}", fmt(r, 3)) } }
+    /// Which of both lines the pointer is at.
+    fn side(&self, sk: &Sketch, at: Point2, c: &Corner) -> bool { self.flat && { let far = |e: EntityId| curve(sk, e).map_or(f64::MAX, |g| g.distance(at)); far(c.l[1]) < far(c.l[0]) } }
+    /// A chamfer. One of the same size as the last one is kept equal to it.
+    fn cut(&self, t: &mut Sketch, c: Corner, how: Bevel) -> Result<Cut, Refusal> {
+        let made = t.bevel(&[c.p], how)?;
+        let legs: Vec<EntityId> = made.help.iter().rev().take(2).rev().copied().collect();
+        let len = |e: EntityId| t.piece(e).map(|g| g.length());
+        if self.lead.len() == 2 && self.lead.iter().zip(&legs).all(|(a, b)| len(*a).zip(len(*b)).is_some_and(|(a, b)| (a - b).abs() < 1e-6)) {
+            let mut q = t.clone();
+            let sizes: Vec<ConId> = made.cons.iter().copied().filter(|k| q.constraint(*k).is_some_and(|k| k.kind.is_size())).collect();
+            q.remove(&[], &sizes);
+            let n = if how.other == Other::Same { 1 } else { 2 };
+            if self.lead.iter().zip(&legs).take(n).all(|(a, b)| matches!(q.add(ConKind::Equal(*a, *b)), Ok(Added::Holds { .. }))) { *t = q; return Ok(Cut { arcs: legs, con: None }); }
+        }
+        Ok(Cut { arcs: legs, con: made.size })
+    }
     fn near(&self, sk: &Sketch, f: &Flat, p: Pt) -> Option<Corner> { self.all.iter().filter_map(|c| Some((*c, (f.px(sk.point(c.p)?) - p).len()))).filter(|c| c.1 < 32.0).min_by(|a, b| a.1.total_cmp(&b.1)).map(|c| c.0) }
     fn make(&mut self, a: &mut App, c: Corner, r: f64) {
-        let (lead, mut tight) = (self.lead, None);
+        let (lead, mut tight, slant, flip) = (self.lead.first().copied(), None, a.habits.slant.clone(), self.flip);
         let res = a.trial(|t| {
             let mut r = r;
+            if self.flat {
+                return match self.cut(t, c, slant.how(r, flip)) { Err(e) if e.most.is_some_and(|m| nice(m) > 0.0) => { r = nice(e.most.unwrap_or(r)); tight = Some(r); self.cut(t, c, slant.how(r, flip)) } o => o };
+            }
             let made = match t.fillet(&[c.p], r) { Err(e) if e.most.is_some_and(|m| nice(m) > 0.0) => { r = nice(e.most.unwrap_or(r)); tight = Some(r); t.fillet(&[c.p], r)? } o => o? };
             let Some(arc) = made.ents.first().copied() else { return Err(Refusal { why: "There is no corner to round here".into(), ..Default::default() }) };
             if let (Some(l), Some(k)) = (lead, made.size) && matches!(t.entity(l), Some(Entity::Arc { .. })) && t.radius(l).is_some_and(|x| (x - r).abs() < 1e-6) {
                 let mut q = t.clone();
                 q.remove(&[], &[k]);
-                if matches!(q.add(ConKind::Equal(l, arc)), Ok(Added::Holds { .. })) { *t = q; return Ok(Cut { arc, con: None }); }
+                if matches!(q.add(ConKind::Equal(l, arc)), Ok(Added::Holds { .. })) { *t = q; return Ok(Cut { arcs: vec![arc], con: None }); }
             }
-            Ok(Cut { arc, con: made.size })
+            Ok(Cut { arcs: vec![arc], con: made.size })
         });
         (self.r, self.tight) = (r, tight);
         self.res = Some(res.map_err(|e| e.why));
+        let (words, most) = (self.words(r), tight.map(|m| self.words(m)));
         let Some(s) = a.session_mut() else { return };
-        match (&self.res, tight) { (Some(Err(why)), _) => s.say(why.clone(), Tone::Bad), (_, Some(m)) => s.say(format!("Room for R{} at most", fmt(m, 3)), Tone::Warn), _ => s.say(format!("R{}", fmt(r, 3)), Tone::Plain) }
+        match (&self.res, most) { (Some(Err(why)), _) => s.say(why.clone(), Tone::Bad), (_, Some(m)) => s.say(format!("Room for {m} at most"), Tone::Warn), _ => s.say(words, Tone::Plain) }
     }
     /// True if the round has its own radius, which waits for its number.
     fn done(&mut self, a: &mut App) -> Option<Option<ConId>> {
         self.hold = None;
         match self.res.take() {
             Some(Ok(cut)) => {
-                a.habits.radius = self.tight.unwrap_or(self.r);
-                if self.lead.is_none() || cut.con.is_some() { self.lead = Some(cut.arc); }
+                let v = self.tight.unwrap_or(self.r);
+                if self.flat { a.habits.slant.far = v; } else { a.habits.radius = v; }
+                if self.lead.is_empty() || cut.con.is_some() { self.lead = cut.arcs; }
                 hush(a);
                 Some(cut.con)
             }
@@ -254,12 +279,14 @@ impl Measure {
 
 impl Changer {
     pub fn new(job: Job) -> Self { Self { job, got: None, over: false } }
-    pub fn round(a: &App) -> Self { let mut r = Round { r: a.habits.radius, ..Default::default() }; if let Some(s) = a.session() { r.all = corners(s.base()); } Self::new(Job::Round(r)) }
-    pub fn id(&self) -> &'static str { match self.job { Job::Round(_) => "round", Job::Trim(_) => "trim", Job::Offset(_) => "offset", Job::Mirror(_) => "mirror", Job::Size(_) => "size", Job::Edges(_) => "edges", Job::Ask(_) => "rule" } }
+    pub fn round(a: &App, flat: bool) -> Self { let mut r = Round { flat, ..Default::default() }; r.r = r.size(&a.habits); if let Some(s) = a.session() { r.all = corners(s.base()); } Self::new(Job::Round(r)) }
+    pub fn id(&self) -> &'static str { match self.job { Job::Round(ref r) => if r.flat { "chamfer" } else { "round" }, Job::Reach(_) => "extend", Job::Halve(_) => "split", Job::Trim(_) => "trim", Job::Offset(_) => "offset", Job::Mirror(_) => "mirror", Job::Size(_) => "size", Job::Edges(_) => "edges", Job::Bring(_) => "bring", Job::Write(_) => "text", Job::Move(_) => "move", Job::Repeat(_) | Job::Aim(_) => "repeat", Job::Ask(_) => "rule" } }
     pub fn picks(&self) -> bool { matches!(self.job, Job::Mirror(_) | Job::Ask(_)) }
     pub fn rule(&self) -> Option<Rule> { if let Job::Ask(r) = self.job { Some(r) } else { None } }
     /// The document changed underneath, so what was tried is worth nothing any more.
     /// The size that still hangs at the pointer, until a click puts it somewhere.
+    /// Something was tried out that is not kept yet.
+    pub fn waits(&self) -> bool { self.got.is_some() || matches!(&self.job, Job::Move(m) if m.pending()) }
     pub fn floats(&self) -> bool { self.got.is_some() && matches!(&self.job, Job::Size(m) if !m.placed) }
     pub fn drop_trial(&mut self) { self.got = None; self.reset(); }
     fn reset(&mut self) {
@@ -267,11 +294,14 @@ impl Changer {
     }
     /// It begins with what is picked already.
     pub fn begin(&mut self, a: &mut App, picked: &[Thing]) {
+        if let Job::Bring(b) = &mut self.job { b.begin(a); return; }
+        if let Job::Move(m) = &mut self.job { m.begin(a); return; }
+        if let Job::Repeat(_) = &self.job { self.over = a.repeat_picked(); return; }
         let Some(s) = a.session() else { return };
         match &mut self.job {
             Job::Round(r) => if let [Thing::Point(p)] = picked {
                 let at = s.sk.point(*p).map(spot);
-                if let Some(c) = r.all.iter().find(|c| s.sk.point(c.p).map(spot) == at).copied() { let v = a.habits.radius; r.make(a, c, v); let k = r.done(a); self.wait(a, k); }
+                if let Some(c) = r.all.iter().find(|c| s.sk.point(c.p).map(spot) == at).copied() { let v = r.size(&a.habits); r.make(a, c, v); let k = r.done(a); self.wait(a, k); }
             },
             Job::Offset(o) => o.pre = if let [Thing::Ent(e)] = picked && e.axis().is_none() { Some(*e) } else { None },
             Job::Mirror(m) => m.ready = picked.iter().any(|q| q.ent().is_some_and(|e| e.axis().is_none())),
@@ -284,10 +314,12 @@ impl Changer {
 
     /// Keeps what is tried out, if something waits for a number, and drops it if it was only shown.
     pub fn keep(&mut self, a: &mut App) {
+        if let Job::Move(m) = &mut self.job { m.keep(a); return; }
         if self.got.take().is_some() { a.typing = None; a.keep_trial(); } else { a.untry(); }
         self.kept(a);
     }
     pub fn kept(&mut self, a: &mut App) {
+        if let Job::Move(m) = &mut self.job { m.kept(a); return; }
         self.reset();
         let Some(s) = a.session_mut() else { return };
         match &mut self.job { Job::Round(r) => r.all = corners(s.base()), Job::Size(_) => s.sel.clear(), _ => {} }
@@ -296,6 +328,9 @@ impl Changer {
     pub fn escape(&mut self, a: &mut App) -> bool {
         if self.got.take().is_some() { a.typing = None; a.untry(); self.kept(a); return true; }
         match &mut self.job {
+            Job::Bring(b) => b.escape(a),
+            Job::Move(m) => m.escape(a),
+            Job::Reach(q) => q.drop(),
             Job::Trim(t) if t.work => { *t = Trim::default(); a.untry(); true }
             Job::Mirror(m) if m.ready && a.session().is_some_and(|s| !mirrored(s.sel.as_slice()).is_empty()) => { m.ready = false; if let Some(s) = a.session_mut() { s.ghost = None; } true }
             _ => false,
@@ -304,6 +339,9 @@ impl Changer {
     /// Enter: keeps what waits, or goes on to the next question. False if there is nothing to keep.
     pub fn enter(&mut self, a: &mut App) -> bool {
         if self.got.is_some() { self.keep(a); return true; }
+        if let Job::Bring(b) = &mut self.job { self.over = b.enter(a); return true; }
+        if let Job::Repeat(_) = &self.job { self.over = a.repeat_picked(); if !self.over { a.tell("Pick what should be repeated first", None); } return true; }
+        if let Job::Move(m) = &mut self.job && a.session().is_some_and(|s| !s.sel.is_empty()) { if m.pending() { self.over = m.keep(a); } else { a.tell("Pull it, or type how far it should go", None); } return true; }
         if let Job::Mirror(m) = &mut self.job { if a.session().is_none_or(|s| mirrored(&s.sel).is_empty()) { a.tell("Pick what should be mirrored first", None); } else { m.ready = true; } return true; }
         false
     }
@@ -314,12 +352,16 @@ impl Changer {
             Job::Round(r) => { r.hot = None; a.untry(); } Job::Offset(o) => { o.side = None; a.untry(); }
             Job::Trim(t) => t.piece.clear(),
             Job::Edges(e) => e.hot.clear(),
+            Job::Write(w) => w.away(),
+            Job::Reach(q) => q.away(a),
+            Job::Halve(q) => q.away(a),
+            Job::Move(m) => m.away(a),
             Job::Mirror(m) => { m.line = None; if let Some(s) = a.session_mut() { s.ghost = None; } }
             _ => {}
         }
     }
     /// The number that waits was changed.
-    pub fn changed(&self, h: &mut Habits, v: f64) { match self.job { Job::Round(_) => h.radius = v, Job::Offset(_) => h.apart = v, _ => {} } }
+    pub fn changed(&self, h: &mut Habits, v: f64) { match self.job { Job::Round(ref r) => if r.flat { h.slant.far = v; } else { h.radius = v; }, Job::Offset(_) => h.apart = v, _ => {} } }
 
     // ---- the pointer ----
     pub fn moved(&mut self, a: &mut App, p: Pt) {
@@ -329,9 +371,10 @@ impl Changer {
             Job::Round(r) => {
                 if got.is_some() { return; }
                 let c = a.session().and_then(|s| r.near(s.base(), &f, p));
-                if r.hot == c.map(|c| c.p) { return; }
-                r.hot = c.map(|c| c.p);
-                let v = a.habits.radius;
+                let flip = a.session().zip(c).is_some_and(|(s, c)| r.side(s.base(), f.mm(p), &c));
+                if r.hot == c.map(|c| c.p) && r.flip == flip { return; }
+                (r.hot, r.flip) = (c.map(|c| c.p), flip);
+                let v = r.size(&a.habits);
                 match c { Some(c) => r.make(a, c, v), None => { r.res = None; a.untry(); hush(a); } }
             }
             Job::Trim(t) => {
@@ -345,7 +388,7 @@ impl Changer {
                 let at = f.mm(p);
                 let Some(s) = a.session() else { return };
                 let b = s.base();
-                let near = b.entities().iter().filter(|e| !matches!(e.what, Entity::Dot { .. })).filter_map(|e| Some((e.id, b.piece(e.id)?.distance(at) / f.u))).filter(|q| q.1 < 46.0).min_by(|a, b| a.1.total_cmp(&b.1)).map(|q| q.0).or(o.pre.filter(|e| b.drawn(*e).is_some()));
+                let near = b.entities().iter().filter(|e| !matches!(e.what, Entity::Dot { .. })).filter_map(|e| Some((e.id, b.piece(e.id)?.distance(at) / f.u + if e.help { 20.0 } else { 0.0 }))).filter(|q| q.1 < 46.0).min_by(|a, b| a.1.total_cmp(&b.1)).map(|q| q.0).or(o.pre.filter(|e| b.drawn(*e).is_some()));
                 let side = near.and_then(|e| { let g = b.piece(e)?; Some((e, if g.is_line() || g.is_free() { g.left_of(at) > 0.0 } else { at.dist(b.point(b.entity(e)?.centre()?)?) > b.radius(e)? })) });
                 if side == o.side { return; }
                 o.side = side;
@@ -391,6 +434,13 @@ impl Changer {
                 s.hot = q;
             }
             Job::Edges(e) => e.moved(a, &f, p),
+            Job::Bring(_) => {}
+            Job::Write(w) => w.moved(a, p),
+            Job::Reach(q) => q.moved(a, &f, p),
+            Job::Halve(q) => q.moved(a, &f, p),
+            Job::Move(m) => m.moved(a, &f, p),
+            Job::Repeat(q) => q.moved(a, &f, p),
+            Job::Aim(q) => q.moved(a, &f, p),
             Job::Ask(r) => {
                 let r = *r;
                 let Some(s) = a.session_mut() else { return };
@@ -409,6 +459,12 @@ impl Changer {
             Job::Mirror(m) => { m.line = None; self.moved(a, p); }
             Job::Size(m) => { if m.old.take().is_some_and(|o| a.typed_in(o).is_none()) { m.list.clear(); } }
             Job::Edges(e) => e.moved(a, &f, p),
+            Job::Bring(b) => b.down(&f, p),
+            Job::Write(w) => w.moved(a, p),
+            Job::Reach(q) => q.down(a, &f, p),
+            Job::Halve(q) => q.moved(a, &f, p),
+            Job::Move(m) => m.down(a, &f, p),
+            Job::Repeat(_) | Job::Aim(_) => {}
             Job::Ask(_) => {}
         }
     }
@@ -417,7 +473,7 @@ impl Changer {
         match &mut self.job {
             Job::Round(r) => {
                 let Some(c) = r.hold else { return };
-                let Some((d, k)) = a.session().and_then(|s| Some((s.base().point(c.p)?.dist(f.mm(p)), depth(s.base(), &c)?))) else { return };
+                let Some((d, k)) = a.session().and_then(|s| Some((s.base().point(c.p)?.dist(f.mm(p)), depth(s.base(), &c, r.flat)?))) else { return };
                 let step = fine(f.u);
                 let v = evenly(d / k, step).max(step);
                 if v != r.r || r.res.is_none() { r.make(a, c, v); }
@@ -437,6 +493,12 @@ impl Changer {
             },
             Job::Size(m) => if let Some(id) = self.got { m.put(a, id, p); },
             Job::Edges(e) => e.moved(a, &f, p),
+            Job::Bring(b) => b.drag(a, &f, p),
+            Job::Write(w) => w.moved(a, p),
+            Job::Reach(q) => q.moved(a, &f, p),
+            Job::Halve(q) => q.moved(a, &f, p),
+            Job::Move(m) => m.drag(a, &f, p),
+            Job::Repeat(_) | Job::Aim(_) => {}
             Job::Mirror(_) | Job::Ask(_) => {}
         }
     }
@@ -454,7 +516,7 @@ impl Changer {
                 let (n, why) = (t.n, t.why.take());
                 let was = std::mem::take(t);
                 if !was.work { return; }
-                if n > 0 { a.keep_trial(); if n > 1 { a.tell(&format!("{n} pieces cut off"), App::undo_act()); } } else { a.untry(); if let Some(w) = why { a.tell(&w, None); } }
+                if n > 0 { if let Some(s) = a.session_mut() { s.tie_halves(&was.two); } a.keep_trial(); if n > 1 { a.tell(&format!("{n} pieces cut off"), App::undo_act()); } } else { a.untry(); if let Some(w) = why { a.tell(&w, None); } }
                 self.moved(a, p);
             }
             Job::Mirror(m) => {
@@ -477,6 +539,13 @@ impl Changer {
             }
             Job::Size(_) => self.size_up(a, &f, p, went),
             Job::Edges(e) => { e.moved(a, &f, p); e.up(a); }
+            Job::Bring(b) => b.up(),
+            Job::Write(w) => self.over = w.up(a, p),
+            Job::Reach(q) => q.up(a, &f, p),
+            Job::Halve(q) => q.up(a, &f, p),
+            Job::Move(m) => m.up(a, &f, p, went),
+            Job::Repeat(q) => q.up(a, &f, p),
+            Job::Aim(q) => self.over = q.up(a, &f, p),
             Job::Ask(r) => {
                 let r = *r;
                 let Some(s) = a.session_mut() else { return };
@@ -490,7 +559,7 @@ impl Changer {
                 if let Some(w) = w && if r == Rule::Alike { n == 3 || n == 2 && !w.hint.is_empty() } else { n >= need } {
                     if a.ask_for(w.name, &w.cons, f.mm(p)) && let Some(s) = a.session_mut() { s.sel.clear(); s.at = None; }
                 } else if n >= need {
-                    a.tell(&if r == Rule::Tangent { "Tangent needs a circle or an arc".to_string() } else { format!("These two cannot be {}", low(r.name())) }, None);
+                    a.tell(&match r { Rule::Tangent => "Tangent needs a circle or an arc".to_string(), Rule::Bend => "Equal curvature needs two curves that meet at an end, and one of them a free curve".to_string(), r => format!("These two cannot be {}", low(r.name())) }, None);
                     if let Some(s) = a.session_mut() { s.sel.drain(..n - 1); }
                 }
             }
@@ -525,30 +594,46 @@ impl Changer {
     // ---- words ----
     pub fn how(&self, sel: &[Thing]) -> String {
         match &self.job {
+            Job::Round(r) if r.flat => if self.got.is_some() { "**Type** the size, **Enter**. Or click the next corner" } else { "**Click** a corner, or **pull** from it for the size" }.into(),
+            Job::Reach(_) => "**Click** a line near the end that should go on, or **drag** from one line to another to let both meet".into(),
+            Job::Halve(_) => "**Click** where a line should be cut in two".into(),
             Job::Round(_) => if self.got.is_some() { "**Type** the radius, **Enter**. Or click the next corner" } else { "**Click** a corner, or **pull** from it for the radius" }.into(),
             Job::Trim(_) => "**Click** what should go, or **drag** across several".into(),
             Job::Offset(_) => if self.got.is_some() { "**Type** the distance, **Enter**" } else { "**Click** a line on the side where the copy should be, or **pull** it away" }.into(),
             Job::Mirror(m) => { let any = !mirrored(sel).is_empty(); if m.ready && any { "**Click** the line to mirror about, or an axis" } else if any { "**Click** more, then **Enter**. Or click an axis at once" } else { "**Click** what should be mirrored" }.into() }
             Job::Size(m) => if self.got.is_some() { if m.placed { "**Type** the size, **Enter**".into() } else { format!("**Type** the size, or **click** where it should stand{}", if m.list.len() < 2 { ", or a second thing for the distance" } else { "" }) } } else if m.list.is_empty() { "**Click** a line, a circle or a point".into() } else { "**Click** the second thing".into() },
-            Job::Edges(e) => if e.all.is_empty() { "There is nothing to project yet" } else { "**Click** an edge, a line of another sketch, or inside a face for all of its edges" }.into(),
+            Job::Edges(e) => if e.all.is_empty() { "There is nothing to project yet" } else if e.cut { "**Click** a line where the sketch cuts through the part, or inside a face for all of its lines" } else { "**Click** an edge, a line of another sketch, a curve, or inside a face for all of its edges" }.into(),
+            Job::Bring(b) => b.how().into(),
+            Job::Move(m) => m.how(!sel.is_empty()).into(),
+            Job::Repeat(_) => if sel.is_empty() { "**Click** what should be repeated" } else { "**Click** more, then **Enter**" }.into(),
+            Job::Aim(q) => q.how().into(),
+            Job::Write(_) => "**Click** a place for the text, or a line, a circle or a curve that it should follow".into(),
             Job::Ask(r) => if sel.is_empty() { format!("**Click** {}", match (needs(*r), r) { (1, Rule::Fix) => "a point", (1, _) => "a line or two points", (_, Rule::Alike) => "two alike things, then the line between them", _ => "the first one, then the second" }) } else { "**Click** the next one".into() },
         }
     }
     pub fn hints(&self) -> &'static [(&'static str, &'static str)] {
         match self.job {
+            Job::Round(ref r) if r.flat => &[("Click", "Cut off a corner"), ("Pull", "Set the size by hand"), ("0–9", "Type the size"), ("Enter", "Keep it")],
+            Job::Reach(_) => &[("Click", "Goes on to the next line"), ("Drag", "From one line to another: both meet in a corner")],
+            Job::Halve(_) => &[("Click", "Cuts it in two, without a gap")],
             Job::Round(_) => &[("Click", "Round a corner"), ("Pull", "Set the radius by hand"), ("0–9", "Type the radius"), ("Enter", "Keep it")],
             Job::Trim(_) => &[("Click", "Cuts off up to the next line"), ("Drag", "Cuts off everything you cross")],
             Job::Offset(_) => &[("Click", "A copy of the whole outline"), ("Pull", "Set the distance by hand"), ("0–9", "Type the distance"), ("Enter", "Keep it")],
             Job::Mirror(_) => &[("Click", "What to mirror, then the line"), ("Enter", "That is all, now the line")],
             Job::Size(_) => &[("Click", "A line, a circle or an arc"), ("Two", "Distance or angle between them"), ("0–9", "Type the size"), ("Enter", "Keep it")],
             Job::Edges(_) => &[("Click", "Project this"), ("X", "As helper lines"), ("Esc", "Put it down")],
+            Job::Bring(_) => &[("Pull", "Moves the drawing. Its ends snap to points"), ("Enter", "Put it in"), ("Esc", "Leave it out")],
+            Job::Write(_) => &[("Click", "On an empty place it stands on a point"), ("Line", "On a line or a curve it goes along"), ("Circle", "Outside or inside, where you point")],
+            Job::Repeat(_) => &[("Click", "Picks it, or lets go of it"), ("Enter", "Repeats it")],
+            Job::Aim(_) => &[("Click", "Takes this"), ("Esc", "Leaves it as it is")],
+            Job::Move(_) => &[("Click", "Picks it, or lets go of it"), ("Pull", "Moves it. Its points snap to others"), ("Knob", "Turns it about the round mark, which can be pulled too"), ("Enter", "Keep it there")],
             Job::Ask(_) => &[],
         }
     }
     pub fn about(&self) -> &'static str {
         match self.job {
-            Job::Round(_) => "Corners you click one after the other keep the same radius.", Job::Offset(_) => "One number keeps the whole copy at this distance.", Job::Mirror(_) => "The copy follows the original when it changes.",
-            Job::Size(_) => "Where you point decides if two points get a width, a height or the straight distance.", Job::Edges(_) => "They follow when the part or the other sketch changes.",
+            Job::Round(ref r) => if r.flat { "Corners you click one after the other keep the same size." } else { "Corners you click one after the other keep the same radius." }, Job::Reach(_) => "The new end stays on the line it runs into. Where two lines cross, the sides you drag from and to stay.", Job::Halve(_) => "Both parts stay in one line, and a size of the whole line stays one.", Job::Offset(_) => "One number keeps the whole copy at this distance.", Job::Mirror(_) => "The copy follows the original when it changes.",
+            Job::Size(_) => "Where you point decides if two points get a width, a height or the straight distance.", Job::Repeat(_) => "The copies follow the original and stay changeable.", Job::Move(_) => "What holds it together goes along: its rules, its sizes and its texts.", Job::Edges(_) => "They follow when the part or the other sketch changes.",
             Job::Ask(Rule::Together) => "Two points become one.", Job::Ask(Rule::On) => "A point stays on a line or a circle.", Job::Ask(Rule::Middle) => "A point stays in the middle of a line.", _ => "",
         }
     }
@@ -559,7 +644,7 @@ impl Trim {
         let Some(s) = a.session_mut() else { return };
         let Some(e) = hit(s, f, p, Look4 { lines: true, axes: Some(false) }).and_then(|q| q.ent()) else { return };
         let mut t = s.sk.clone();
-        match t.trim(e, f.mm(p)) { Ok(r) => { self.gone.push(r.piece); self.n += 1; s.show(t); } Err(r) => { s.say(r.why.clone(), Tone::Bad); self.why = Some(r.why); } }
+        match t.trim(e, f.mm(p)) { Ok(r) => { if let [a, b] = r.ents[..] { self.two.push([a, b]); } self.gone.push(r.piece); self.n += 1; s.show(t); } Err(r) => { s.say(r.why.clone(), Tone::Bad); self.why = Some(r.why); } }
     }
 }
 /// How many things a rule is about.

@@ -1,6 +1,8 @@
 //! Moving points and radii until every constraint holds, and no further than needed.
 
+use crate::beside::{Beside, range, runs, tip};
 use crate::clash::decided;
+use crate::curve::Curve;
 use crate::equations::{Job, Owner, System, Thing, fill};
 use crate::geom::wrap;
 use crate::model::{Entity, FAR, Sketch};
@@ -10,6 +12,9 @@ use std::f64::consts::TAU;
 
 /// Whether an arc with this sweep has both ends at the same place. Then it can be all or nothing, and there is no side to keep.
 pub fn closed(sweep: f64) -> bool { !(1e-9..TAU - 1e-9).contains(&sweep) }
+
+/// What [`System::shrunk`] says of a copy that would get points.
+pub const TIGHT: &str = "offset curve";
 
 /// What came of solving.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -176,7 +181,34 @@ impl System {
                 _ => return None,
             };
             (now < nothing && was > nothing).then_some(word)
+        }).or_else(|| self.pointed(sk).then_some(TIGHT))
+    }
+    /// Whether a copy of a curve got points in it, or nothing is left of it, that ran smoothly before.
+    pub fn pointed(&self, sk: &Sketch) -> bool {
+        sk.ents.iter().enumerate().any(|(i, e)| {
+            let (Entity::Beside(b), Some(Thing::Curve { k, .. })) = (&e.what, self.things.get(i)) else { return false };
+            let (c, t) = self.copy_of(*k, b);
+            if runs(&c, t, self.x[self.r0 + i]) { return false; }
+            let (c, t) = sk.base_of(b);
+            runs(&c, t, b.r)
         })
+    }
+    /// The base of a copy as it lies now, and from where to where the copy runs.
+    fn copy_of(&self, k: u32, b: &Beside) -> (Curve, [f64; 2]) {
+        let l = &self.bows[k as usize];
+        let c = l.recipe.curve(&l.pts[..l.own].iter().map(|&p| self.at(p)).collect::<Vec<_>>());
+        let ends = b.ends.map(|[p, q]| [(p, 0), (q, 1)].map(|(p, k)| { let e = b.level[k].unwrap_or(p); (self.at(e.0), tip(&b.base.recipe, &b.base.pts, &e)) }));
+        let t = range(&c, ends, b.ends.is_some_and(|[p, q]| p == q));
+        (c, t)
+    }
+    /// How far a place is to the left of a free curve, or of what a copy runs beside. `None` where that is beyond its ends.
+    pub fn free_way(&self, k: u32, p: Point2) -> Option<f64> {
+        let l = &self.bows[k as usize];
+        let c = l.recipe.curve(&l.pts[..l.own].iter().map(|&p| self.at(p)).collect::<Vec<_>>());
+        let [lo, hi] = c.domain();
+        let t = c.nearest(p, lo, hi);
+        let (v, u) = (p - c.at(t), c.way(t));
+        (v.dot(u).abs() <= 1e-6 * self.size + 0.2 * v.norm()).then(|| v.dot(u.perp()))
     }
     /// Whether this is an answer: all constraints hold, nothing was thrown out of sight, and what had a real radius still has one.
     pub fn is_whole(&mut self, sk: &Sketch) -> bool {
@@ -253,8 +285,12 @@ impl System {
             *p = q;
         }
         for (i, e) in sk.ents.iter_mut().enumerate() {
+            let now = self.x[self.r0 + i];
+            if let Entity::Beside(b) = &mut e.what && b.r != now {
+                far = far.max((now - b.r).abs());
+                std::sync::Arc::make_mut(b).r = now;
+            }
             if let Entity::Circle { r, .. } = &mut e.what {
-                let now = self.x[self.r0 + i];
                 if !(now > 0.0) { continue; } // it was next to nothing already, and rounding took the rest
                 far = far.max((now - *r).abs());
                 *r = now;
@@ -282,6 +318,8 @@ impl Sketch {
     /// Moves things the least possible way until all constraints hold. If they cannot, or only with something shrunk to nothing,
     /// nothing moves.
     pub fn solve(&mut self) -> Solved {
+        self.part_ways();
+        self.follow_bases();
         let s = System::new(self, &Job::default());
         Solved { ok: s.fit, off: s.off, moved: if s.fit { s.keep(self) } else { 0.0 } }
     }

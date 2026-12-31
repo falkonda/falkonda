@@ -40,11 +40,15 @@ pub fn stage(v: &mut V<'_>) -> (El, Vec<El>) {
     } else if let Some(f) = &w.film {
         let list = f.lines().into_iter().map(|pts| Mark::Path { pts, dash: false, c: t.blue, w: 2.0 }).collect();
         plate.marks(v, list);
+    } else if a.laid().is_some() {
+        super::metal::over(v, &mut plate);
+    } else if a.prints().is_some() {
+        super::print::over(v, &mut plate);
     } else if w.sketch.is_some() {
         over.extend(crate::sketch::view::overlay(v, &mut plate));
     } else {
         let test = a.test().is_some();
-        if !test { planes(v, &mut plate); drawn(v, &mut plate); }
+        if !test { planes(v, &mut plate); drawn(v, &mut plate); crate::base::over(v, &mut plate); }
         let moving = w.flight.is_some();
         // while colours are chosen nothing lies over them
         let bare = w.bare;
@@ -57,7 +61,7 @@ pub fn stage(v: &mut V<'_>) -> (El, Vec<El>) {
         if test { super::trial::over(v, &mut plate); } else if !bare && let Some(m) = pick_menu(v, &plate) { over.push(m); }
     }
     e = e.kid(plate.strokes(t)).kids(std::mem::take(&mut plate.els));
-    if w.asm.is_some() { e = e.maybe(crate::asm::stage::bars(v)); } else if w.part.steps.is_empty() && w.tool.is_none() && w.sketch.is_none() { e = e.maybe(begin(v)); }
+    if w.asm.is_some() { e = e.maybe(crate::asm::stage::bars(v)); } else if a.laid().is_some() { e = e.maybe(super::metal::bar(v)); } else if a.prints().is_some() { e = e.maybe(super::layers::scale(v)).maybe(super::print::busy(v)); } else if w.part.steps.is_empty() && w.tool.is_none() && w.sketch.is_none() { e = e.maybe(begin(v)); }
     e = e.kid(cube_box(v)).maybe((!page).then(|| view_tools(v)));
     if a.worker.building() && a.clock - w.touched > 400.0 && !w.quick { e = e.maybe(building(v)); }
     if w.asm.as_ref().is_some_and(|q| q.list) { e = e.kid(crate::asm::list::page(v)); }
@@ -75,7 +79,10 @@ fn cursor(a: &App) -> Cursor {
     if w.sketch.is_some() { return a.sketch_cursor(); }
     if let Some(p) = a.page() { return if p.hand.is_some() { Cursor::Cross } else if w.hot.is_some() { Cursor::Hand } else { Cursor::Arrow }; }
     if let Some(p) = a.test().filter(|_| w.tool.is_none()) { return if p.hand.is_some() { Cursor::Cross } else if w.hot.is_some() { Cursor::Hand } else { Cursor::Arrow }; }
-    if let Some(q) = w.asm.as_ref().filter(|_| w.tool.is_none()) { return if q.pull.as_ref().is_some_and(|p| p.moved) { Cursor::Grabbing } else if q.joining.is_some() || a.norms_aims() { Cursor::Cross } else if q.hot.is_some() { Cursor::Hand } else { Cursor::Arrow }; }
+    if let Some(p) = a.prints() { return if p.points() { Cursor::Hand } else { Cursor::Arrow }; }
+    if let Some(p) = a.laid() { return if p.hand { Cursor::Cross } else if p.on_bend() { Cursor::Hand } else { Cursor::Arrow }; }
+    if let Some(q) = w.asm.as_ref().filter(|_| w.tool.is_none()) { return if q.pull.as_ref().is_some_and(|p| p.moved) { Cursor::Grabbing } else if q.joining.is_some() || a.norms_aims() || a.fasten_on() { Cursor::Cross } else if q.hot.is_some() { Cursor::Hand } else { Cursor::Arrow }; }
+    if let Some(k) = w.tool.as_ref().filter(|t| t.id == "image" && t.slot.is_none()) { return if a.at.is_some_and(|p| w.base_grabs(p)) { Cursor::Grab } else if k.base.setting { Cursor::Cross } else { Cursor::Arrow }; }
     match w.tool.as_ref().map(|t| (t.id, t.step, t.spot)) { Some(("hole" | "text3d", _, Some(_))) => Cursor::Grab, Some(("curve", id, _)) if w.tool.as_ref().is_some_and(|t| t.slot == Some(crate::tools::Slot::Stops)) => if a.at.is_some_and(|p| w.stop_near(p, id).is_some()) { Cursor::Grab } else { Cursor::Cross }, Some(("hole" | "text3d" | "norm", ..) | ("extrude", None, _)) => Cursor::Cross, _ => if w.hot.is_some() || w.hot_plane.is_some() || w.table.hot.is_some() { Cursor::Hand } else { Cursor::Arrow } }
 }
 
@@ -114,7 +121,7 @@ fn shown_planes(w: &Work) -> Vec<On> {
     if let Some(o) = w.stops_on() { add(o); }
     l
 }
-fn is_on(w: &Work, o: &On) -> bool { w.sel.iter().any(|p| matches!(&p.what, Sel::Plane(q) if q == o) || matches!((&p.what, o), (Sel::Step(a), On::Plane(b)) if a == b)) || w.tool.as_ref().and_then(|t| t.step).and_then(|id| w.part.step(id)).is_some_and(|s| match &s.does { Does::Mirror(m) => m.about == *o, Does::Split(m) => m.by == *o, Does::Plane(m) => m.from == *o, Does::Simple(m) => m.on == *o, Does::Solid(m) => m.on == *o, Does::Norm(m) => m.on == *o, Does::Letters(m) => m.on == *o, _ => false }) }
+fn is_on(w: &Work, o: &On) -> bool { w.sel.iter().any(|p| matches!(&p.what, Sel::Plane(q) if q == o) || matches!((&p.what, o), (Sel::Step(a), On::Plane(b)) if a == b)) || w.tool.as_ref().and_then(|t| t.step).and_then(|id| w.part.step(id)).is_some_and(|s| match &s.does { Does::Mirror(m) => m.about == *o, Does::Split(m) => m.with.is_none() && m.by == *o, Does::Swap(m) => m.by.as_ref() == Some(o), Does::Plane(m) => m.from == *o, Does::Simple(m) => m.on == *o, Does::Solid(m) => m.on == *o, Does::Norm(m) => m.on == *o, Does::Letters(m) => m.on == *o, _ => false }) }
 fn planes(v: &mut V<'_>, plate: &mut Plate) {
     let (a, t) = (v.a, v.t);
     let Some(w) = a.work() else { return };
@@ -148,15 +155,21 @@ fn drawn(v: &mut V<'_>, plate: &mut Plate) {
         let Some(f) = b.flats.get(&id) else { continue };
         let near = w.step_picked() == Some(id) || w.hot_step == Some(id);
         let hot = w.hot.as_ref().map(|h| &h.what);
+        // the lines that the wall in hand follows
+        let wall: Vec<u32> = w.tool.as_ref().and_then(|t| t.step).and_then(|s| w.part.step(s)).and_then(|s| crate::tools::follows(&s.does)).filter(|l| l.0 == id).map_or(vec![], |(_, shapes, lines)| w.lines_of(id, shapes, lines).into_iter().map(|l| l.0).collect());
         for (n, g) in &f.plan.every {
             if app_doc::app_sketch::EntityId::new(*n).axis().is_some() { if !matches!(w.tool.as_ref().and_then(|t| t.slot), Some(crate::tools::Slot::Line)) { continue; } }
             let help = !f.plan.lines.iter().any(|l| l.0 == *n);
             let on = matches!(hot, Some(Sel::Line(k, l)) if *k == id && l == n);
             let axis = w.tool.as_ref().and_then(|t| t.step).and_then(|s| w.part.step(s)).is_some_and(|s| matches!(&s.does, Does::Revolve(r) if r.axis == app_doc::steps::Axis::Line((id, *n))));
             let pts: Vec<Pt> = if app_doc::app_sketch::EntityId::new(*n).axis().is_some() { let r = w.reach(); let (o, d) = g.at(0.0); vec![o - d * r, o + d * r] } else { g.trace(0.0, 1.0) }.iter().map(|p| w.seen_at(f.frame.to_world(Vec3::new(p.x, p.y, 0.0)))).collect();
-            let c = if axis || on && matches!(w.tool.as_ref().and_then(|t| t.slot), Some(crate::tools::Slot::Line | crate::tools::Slot::Way)) { t.orange } else if near || on { t.blue } else { t.ink };
-            plate.line(pts, if near || on || axis { 2.0 } else { 1.5 }, if help && !axis { c.fade(0.6) } else { c }, help);
+            let c = if axis || on && matches!(w.tool.as_ref().and_then(|t| t.slot), Some(crate::tools::Slot::Line | crate::tools::Slot::Way)) { t.orange } else if near || on || wall.contains(n) { t.blue } else { t.ink };
+            plate.line(pts, if near || on || axis || wall.contains(n) { 2.0 } else { 1.5 }, if help && !axis { c.fade(0.6) } else { c }, help);
         }
+        for q in f.plan.texts.iter().flat_map(|t| &t.1).flat_map(|l| &l.shapes) { for row in std::iter::once(&q.outer).chain(&q.holes) {
+            let on = near || row.first().is_some_and(|l| wall.contains(&l.0));
+            plate.line(row.iter().flat_map(|l| l.1.trace(0.0, 1.0)).map(|p| w.seen_at(f.frame.to_world(Vec3::new(p.x, p.y, 0.0)))).collect(), if on { 1.6 } else { 1.1 }, if on { t.blue } else { t.ink }, false);
+        } }
     }
     let Some(tool) = &w.tool else { return };
     if let Some(d) = &tool.drawn {
@@ -244,6 +257,7 @@ impl App {
 
 /// Flat shapes on the stage: planes, closed sketches, cuts. Called before the picture is made, since it lies in the scene.
 pub fn fills(w: &mut Work, t: T) {
+    if let Some(b) = &w.bed { w.scene.tris = vec![Tris { v: b.words.clone(), top: false }]; return; }
     let mut v: Vec<[f32; 7]> = vec![];
     let mut top: Vec<[f32; 7]> = vec![];
     let eye = w.eye();
@@ -259,12 +273,12 @@ pub fn fills(w: &mut Work, t: T) {
     }
     if let (Some(b), None) = (&w.built, &w.sketch) {
         let hot = w.hot.as_ref().map(|h| h.what.clone());
-        let own = w.tool.as_ref().and_then(|x| x.step).and_then(|id| w.part.step(id)).and_then(|s| match &s.does { Does::Extrude(e) => Some((e.of, e.shapes.clone())), Does::Revolve(e) => Some((e.of, e.shapes.clone())), Does::Sweep(e) => Some((e.of, e.shapes.clone())), Does::Project(e) => Some((e.of, e.shapes.clone())), _ => None });
+        let own = w.tool.as_ref().and_then(|x| x.step).and_then(|id| w.part.step(id)).filter(|s| !crate::tools::is_thin(&s.does)).and_then(|s| match &s.does { Does::Extrude(e) => Some((e.of, e.shapes.clone())), Does::Revolve(e) => Some((e.of, e.shapes.clone())), Does::Sweep(e) => Some((e.of, e.shapes.clone())), Does::Project(e) => Some((e.of, e.shapes.clone())), _ => None });
         for id in w.sketches() {
             let Some(f) = b.flats.get(&id) else { continue };
-            let taken: Vec<Vec<u32>> = match &own { Some((of, l)) if *of == id => if l.is_empty() { app_engine::shape::usual(&f.plan.regions).iter().map(|r| app_engine::shape::remember(r).lines).collect() } else { l.iter().map(|r| r.lines.clone()).collect() }, _ => vec![] };
-            for r in &f.plan.regions.list {
-                let me = app_engine::shape::remember(r).lines;
+            let taken: Vec<Vec<u32>> = match &own { Some((of, l)) if *of == id => if l.is_empty() { app_engine::shape::usual_marks(&f.plan.regions).into_iter().map(|r| r.lines).collect() } else { l.iter().map(|r| r.lines.clone()).collect() }, _ => vec![] };
+            for (i, r) in f.plan.regions.list.iter().enumerate() {
+                let me = app_engine::shape::mark(&f.plan.regions, i).lines;
                 let on = taken.contains(&me);
                 let hover = matches!(&hot, Some(Sel::Shape(k, q)) if *k == id && q.lines == me) || matches!(&hot, Some(Sel::Step(k)) if *k == id);
                 let picked = w.step_picked() == Some(id) || w.hot_step == Some(id) || w.sel.iter().any(|p| matches!(&p.what, Sel::Shape(k, q) if *k == id && q.lines == me));
@@ -278,6 +292,7 @@ pub fn fills(w: &mut Work, t: T) {
     if let Some(s) = &w.sketch { crate::sketch::view::fills(w, s, t, &mut |p, c| put(&mut top, p, c)); }
     // letters that are not in the part yet, as far as their side of the face is seen
     for (l, c) in w.inks(t) { for k in l.iter().filter(|k| (k[1] - k[0]).cross(k[2] - k[0]).dot(eye.at - k[0]) > 0.0) { for p in k { put(&mut top, *p, c); } } }
+    w.scene.sheets = w.image_sheets();
     w.scene.tris = vec![Tris { v, top: false }, Tris { v: top, top: true }];
 }
 
@@ -474,13 +489,16 @@ fn view_tools(v: &mut V<'_>) -> El {
     let (a, t) = (v.a, v.t);
     let Some(w) = a.work() else { return row() };
     let b = |ic: &'static str, on: bool, does: Act| ib_of(t, ic, 32.0, 19.0, on, does).h(31.0);
+    if a.prints().is_some() { return col().abs(None, Some(110.0), Some(39.0), None).pad(3.0, 3.0).round(9.0).fill(t.float.fade(0.78)).ring(0.5, t.line).solid().kid(b("fit", false, act(|a| a.see_all())).tip("Fit to window", "F6", "")); }
     let odd = w.scene.mode != Mode::Normal || !w.scene.edges || !w.scene.floor;
     let tools = col().abs(None, Some(110.0), Some(39.0), None).pad(3.0, 3.0).round(9.0).fill(t.float.fade(0.78)).ring(0.5, t.line).solid()
         .kid(b("fit", false, act(|a| a.see_all())).tip("Fit to window", "F6", ""))
         .kid(b("look", odd, act(|a| a.looks_menu(app_ui::el::key("looks")))).id("looks").tip("How it looks", "", "See through, stripes, edges, shadow"))
         .kid(b("section", w.cut.open, act(|a| a.start("section"))).tip("Section", "X", "Cut the view open"))
         .maybe((w.tool.is_none() && w.sketch.is_none() && !(w.shown.is_empty() && w.asm.as_ref().is_none_or(|a| a.pieces.is_empty()))).then(|| b("drawing", false, act(|a| a.open_paper())).id("view-drawing").tip("Drawing", "", "On paper for a workshop, with sizes and tolerances")))
+        .maybe((w.metal() && w.asm.is_none() && w.sketch.is_none() && !w.shown.is_empty()).then(|| b("flat", a.laid().is_some(), act(|a| a.start("flat"))).id("view-flat").tip("Unfold", "", "The flat blank for laser or shears, with its bend lines")))
         .maybe((w.tool.is_none() && w.sketch.is_none() && w.asm.is_none() && !w.shown.is_empty()).then(|| b("load", a.test().is_some(), act(|a| if a.test().is_some() { a.close_trial(); } else { a.open_trial(None); })).id("view-trial").tip("Strength and heat", "", "Does it hold, how far does it bend, how hot does it get?")))
+        .maybe((w.tool.is_none() && w.sketch.is_none() && w.asm.is_none() && !w.shown.is_empty()).then(|| b("printer", false, act(|a| a.open_print())).id("view-print").tip("3D print", "", "The best side down, support, layers and time, ready for the printer")))
         .maybe((w.tool.is_none() && w.sketch.is_none() && (!w.shown.is_empty() || w.asm.as_ref().is_some_and(|a| !a.pieces.is_empty()))).then(|| b("image", false, act(|a| a.open_picture())).id("view-picture").tip("Picture", "", "A real picture or a turning video, for a page or a shop")));
     if !w.can_go_back() { return tools; }
     // the list has brought the view here: the way back stands beside "Fit to window"

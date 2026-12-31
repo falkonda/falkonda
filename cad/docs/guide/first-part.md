@@ -48,9 +48,9 @@ round edges and the holes follow. The small handle under the steps goes back in 
 
 ## Print it
 
-1. Click **Export** at the top right.
-2. Choose **3D printing**. Falkonda puts the part on its best side.
-3. Click **Save file**, and open that file in the program of your printer.
+1. Click **Print it** at the right. Falkonda lays the part on its best side and shows every layer.
+2. Choose your **Printer** and your **Filament**.
+3. Send it to the printer, or save the file for it. More about it: [3D printing](printing.md).
 
 ## Go on
 

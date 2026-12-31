@@ -208,7 +208,7 @@ impl Work {
         self.moved = true;
         if self.film.is_some() { return; }
         let Some(cut) = self.scene.cut else { return };
-        let (mut all, mut lines) = (Sliced::default(), vec![]);
+        let (mut all, mut lines, mut full) = (Sliced::default(), vec![], false);
         if let Some(a) = &self.asm {
             for (p, i) in a.pieces.iter().zip(&self.scene.items) {
                 if !i.visible || i.veil { continue; }
@@ -217,19 +217,24 @@ impl Work {
                 let own = Cut { n: near.direction(cut.n), d: cut.d - cut.n.dot(i.place.point(Vec3::ZERO)) };
                 let s = &p.is().shown;
                 let rings = s.seen.mesh.slice(own);
+                lines.extend(rings.iter().map(|r| EdgeLine { pts: r.around().into_iter().map(|q| i.place.point(q)).collect(), sharp: true, faces: [0, 0] }));
+                // a surface has nothing inside
+                if s.solid.body.sheet { continue; }
+                full = true;
                 let one = measure(&s.seen.mesh, &s.seen.faces, own, &rings);
                 all.area += one.area;
                 all.thin = all.thin.into_iter().chain(one.thin.map(|mut t| { (t.a, t.b) = (i.place.point(t.a), i.place.point(t.b)); t })).min_by(|a, b| a.t.total_cmp(&b.t));
-                lines.extend(rings.iter().map(|r| EdgeLine { pts: r.around().into_iter().map(|q| i.place.point(q)).collect(), sharp: true, faces: [0, 0] }));
             }
         }
         for (s, i) in self.shown.iter().zip(&self.scene.items) {
             if !i.visible || i.ghost || i.veil { continue; }
             let rings = s.seen.mesh.slice(cut);
+            lines.extend(rings.iter().map(|r| EdgeLine { pts: r.around(), sharp: true, faces: [0, 0] }));
+            if s.solid.body.sheet { continue; }
+            full = true;
             let one = measure(&s.seen.mesh, &s.seen.faces, cut, &rings);
             all.area += one.area;
             all.thin = all.thin.into_iter().chain(one.thin).min_by(|a, b| a.t.total_cmp(&b.t));
-            lines.extend(rings.iter().map(|r| EdgeLine { pts: r.around(), sharp: true, faces: [0, 0] }));
         }
         // the other sizes beside it are cut at the same place
         for (i, by) in self.table.items.iter().zip(&self.scene.items[self.shown.len()..]).filter_map(|(k, i)| Some((i, self.table.beside.iter().find(|b| b.0 == *k)?.1))) {
@@ -240,7 +245,7 @@ impl Work {
         let mut wire = Item::new(Arc::new(Mesh::new(vec![], vec![], 0, lines)));
         (wire.ghost, wire.cut, wire.shadow) = (true, false, false);
         self.scene.items.push(wire);
-        self.sliced = Some(all);
+        self.sliced = full.then_some(all);
     }
 
     /// The frame around the plane of the cut: its four corners, and where the arrow stands.

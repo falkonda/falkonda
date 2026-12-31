@@ -219,6 +219,8 @@ impl App {
         if self.tool().is_some() { self.leave_tool(true); }
         self.close_picture();
         self.close_trial();
+        self.close_flat();
+        self.close_print();
         (self.menu, self.ring, self.find, self.sheet, self.export) = (None, None, None, None, None);
         self.dirty = true;
         if self.work().is_none() { self.tell("Open a part first", None); return; }

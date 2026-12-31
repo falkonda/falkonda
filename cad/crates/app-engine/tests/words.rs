@@ -223,7 +223,7 @@ fn other_steps_go_on_after_it() {
     p.add(Does::Hole(Hole { on: t.clone(), spots: vec![Spot { x: 24.0.into(), y: 9.0.into() }], fit: Fit::Plain, head: Head::None, d: 5.0.into(), ..Default::default() }));
     let b = fine(&e, &p);
     let side = *b.bodies[0].faces.iter().find(|f| f.step == a && matches!(f.side, Side::Wall(_))).unwrap();
-    p.add(Does::Chamfer(Chamfer { at: vec![Pick::Face(side)], r: 1.0.into(), other: None }));
+    p.add(Does::Chamfer(Chamfer { at: vec![Pick::Face(side)], r: 1.0.into(), ..Default::default() }));
     let was = volume(&fine(&e, &p));
     alter(&mut p, id, |l| l.y = 8.0.into());
     p.add(Does::Mirror(Mirror { about: On::Front, what: vec![id], ..Default::default() }));

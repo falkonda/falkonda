@@ -1,7 +1,7 @@
-//! The 3D pbytemuck::cast_slice(&{ let mut t: Vec<u16> = m.tri.iter().flatten().map(|i| *i as u16).collect(); t.resize(t.len().next_multiple_of(2), 0); t })cture: shadow, dark corsolid.iter().filter(|n| list[**n].cut && list[**n].cap && self.ways[**n].seen)ers, faces, cuts, edges, see-through things. See `stage.wgsl`.
+//! The 3D picture: shadow, dark corners, faces, cuts, edges, see-through things. See `stage.wgsl`.
 use crate::room::{Room, Spot};
 use crate::{Gpu, Size};
-use app_stage::{EdgeLine, Item, Mesh, Mode, Scene, corner};
+use app_stage::{EdgeLine, Item, Mesh, Mode, Print, Scene, corner};
 use kern_math::{Aabb3, Point3, Transform, Vec3};
 use std::collections::{HashMap, HashSet};
 use wgpu::*;
@@ -17,9 +17,9 @@ struct Solid { v: Spot, i: Spot, small: bool, count: u32, /** Without them if th
 #[derive(Clone, Copy, Default, PartialEq)]
 struct Slot { turn: (u64, u64, u64, u64, u64), faces: bool, edges: bool }
 /// How an item is drawn in this frame.
-struct Way { /** Its shape on the card, or none for the box around it. */ kin: Option<u64>, /** Neither outside of the picture nor too small to be seen. */ seen: bool, /** Large enough for lines. */ lines: bool, bent: bool }
+struct Way { /** Its shape on the card, or none for the box around it. */ kin: Option<u64>, /** Neither outside of the picture nor too small to be seen. */ seen: bool, /** Large enough for lines. */ lines: bool, bent: bool, /** See [`Item::parts`]. */ parts: Option<Vec<std::ops::Range<u32>>> }
 struct Views { size: Size, color: TextureView, depth: TextureView, out: TextureView, normal: TextureView, deep: TextureView, a: TextureView, b: TextureView, dark: BindGroup, blur_a: BindGroup, blur_b: BindGroup, mesh: BindGroup }
-struct Pipes { deep: RenderPipeline, dark: RenderPipeline, blur_x: RenderPipeline, blur_y: RenderPipeline, low: RenderPipeline, spread_x: RenderPipeline, spread_y: RenderPipeline, back: RenderPipeline, floor: RenderPipeline, solid: RenderPipeline, skin: RenderPipeline, cap: RenderPipeline, wipe: RenderPipeline, edge: RenderPipeline, hidden: RenderPipeline, glass_back: RenderPipeline, glass_front: RenderPipeline, only_depth: RenderPipeline, free: RenderPipeline, free_top: RenderPipeline }
+struct Pipes { deep: RenderPipeline, dark: RenderPipeline, blur_x: RenderPipeline, blur_y: RenderPipeline, low: RenderPipeline, spread_x: RenderPipeline, spread_y: RenderPipeline, back: RenderPipeline, floor: RenderPipeline, solid: RenderPipeline, skin: RenderPipeline, cap: RenderPipeline, wipe: RenderPipeline, edge: RenderPipeline, hidden: RenderPipeline, glass_back: RenderPipeline, glass_front: RenderPipeline, only_depth: RenderPipeline, free: RenderPipeline, free_top: RenderPipeline, sheet: RenderPipeline, sheet_top: RenderPipeline }
 
 pub struct Stage {
     p: Pipes, item_l: BindGroupLayout, pic_l: BindGroupLayout, frame: Buffer, frame_g: BindGroup,
@@ -27,7 +27,7 @@ pub struct Stage {
     /// Shapes the card has no room for.
     left: HashSet<u64>, short: usize,
     slots: Vec<Slot>, ways: Vec<Way>, items: Option<Buffer>, paint: Option<Buffer>, shifts: Option<Buffer>, group: Option<BindGroup>, step: u32,
-    views: Option<Views>, free: Option<Buffer>,
+    views: Option<Views>, free: Option<Buffer>, one: TextureView, prints: HashMap<u64, BindGroup>, sheet_at: Option<Buffer>,
     shadow: [TextureView; 2], shadow_g: [BindGroup; 2], shadow_depth: TextureView, shadow_of: Vec<(u64, [f32; 16], bool)>,
 }
 
@@ -48,7 +48,7 @@ impl Stage {
         // a pass only has to bring what its shader reads
         let layout = |item: bool, pic: bool| d.create_pipeline_layout(&PipelineLayoutDescriptor { label: Some("stage"), bind_group_layouts: &[Some(&frame_l), item.then_some(&item_l), pic.then_some(&pic_l)], immediate_size: 0 });
         let p = pipes(d, &m, &[layout(false, false), layout(true, false), layout(false, true), layout(true, true)]);
-        let sampler = d.create_sampler(&SamplerDescriptor { mag_filter: FilterMode::Linear, min_filter: FilterMode::Linear, ..Default::default() });
+        let sampler = d.create_sampler(&SamplerDescriptor { mag_filter: FilterMode::Linear, min_filter: FilterMode::Linear, mipmap_filter: MipmapFilterMode::Linear, anisotropy_clamp: 8, ..Default::default() });
         let uniform = |label, size| d.create_buffer(&BufferDescriptor { label: Some(label), size, usage: BufferUsages::UNIFORM | BufferUsages::COPY_DST, mapped_at_creation: false });
         let frame = uniform("frame", FRAME as u64 * 4);
         let frame_g = d.create_bind_group(&BindGroupDescriptor { label: Some("frame"), layout: &frame_l, entries: &[BindGroupEntry { binding: 0, resource: frame.as_entire_binding() }, BindGroupEntry { binding: 1, resource: BindingResource::Sampler(&sampler) }] });
@@ -57,7 +57,7 @@ impl Stage {
         let shadow_depth = g.texture("shadow depth", SHADOW, 1, DEEP, both).create_view(&Default::default());
         let one = g.texture("one", Size { w: 1, h: 1 }, 1, DEEP, both).create_view(&Default::default());
         let shadow_g = [0, 1].map(|i| pictures(g, &pic_l, &shadow[i], &one, &shadow[i]));
-        Self { p, item_l, pic_l, frame, frame_g, solids: HashMap::new(), corners: Room::new("corners", BufferUsages::VERTEX), triangles: Room::new("triangles", BufferUsages::INDEX), lines: Room::new("lines", BufferUsages::VERTEX), block: None, left: HashSet::new(), short: 0, slots: vec![], ways: vec![], items: None, paint: None, shifts: None, group: None, step: (ITEM as u32 * 4).next_multiple_of(d.limits().min_uniform_buffer_offset_alignment), views: None, free: None, shadow, shadow_g, shadow_depth, shadow_of: vec![] }
+        Self { p, item_l, pic_l, frame, frame_g, solids: HashMap::new(), corners: Room::new("corners", BufferUsages::VERTEX), triangles: Room::new("triangles", BufferUsages::INDEX), lines: Room::new("lines", BufferUsages::VERTEX), block: None, left: HashSet::new(), short: 0, slots: vec![], ways: vec![], items: None, paint: None, shifts: None, group: None, step: (ITEM as u32 * 4).next_multiple_of(d.limits().min_uniform_buffer_offset_alignment), views: None, free: None, one, prints: HashMap::new(), sheet_at: None, shadow, shadow_g, shadow_depth, shadow_of: vec![] }
     }
 
     pub fn picture(&self) -> Option<&TextureView> { self.views.as_ref().map(|v| &v.out) }
@@ -188,7 +188,7 @@ impl Stage {
             }
             let m = match solid { Some(_) => matrix(&rel.then(&i.place)), None => boxed(i) };
             let (seen, lines) = in_sight(eye, i.bounds(), size);
-            self.ways.push(Way { kin: solid.map(|_| i.mesh.kin.0), seen, lines, bent: bent.is_some() });
+            self.ways.push(Way { kin: solid.map(|_| i.mesh.kin.0), seen, lines, bent: bent.is_some(), parts: i.parts.clone().filter(|_| solid.is_some()) });
             let o = item(i, s, m, cuts, at);
             data[n * step..][..ITEM * 4].copy_from_slice(bytemuck::cast_slice(&o));
             if i.cut && i.cap { cuts += 1; }
@@ -267,6 +267,11 @@ impl Stage {
         let below = s.tris.iter().filter(|t| !t.top).map(|t| t.v.len() as u32).sum::<u32>();
         g.fill(&mut self.free, "free", BufferUsages::VERTEX, bytemuck::cast_slice(&free));
 
+        self.prints.retain(|k, _| s.sheets.iter().any(|q| q.print.id == *k));
+        for q in &s.sheets { if !self.prints.contains_key(&q.print.id) && let Some(v) = print(g, &q.print) { let b = pictures(g, &self.pic_l, &v, &self.one, &v); self.prints.insert(q.print.id, b); } }
+        let corners: Vec<[f32; 6]> = s.sheets.iter().flat_map(|q| [0, 1, 2, 0, 2, 3].map(|i| { let (p, uv) = (f3(q.at[i]), [[0.0, 1.0], [1.0, 1.0], [1.0, 0.0], [0.0, 0.0]][i]); [p[0], p[1], p[2], uv[0], uv[1], q.alpha] })).collect();
+        g.fill(&mut self.sheet_at, "sheets", BufferUsages::VERTEX, bytemuck::cast_slice(&corners));
+
         // the shadow stays the same while only the camera moves
         let of: Vec<(u64, [f32; 16], bool)> = throws.iter().map(|n| (list[*n].mesh.id, matrix(&list[*n].place), s.cut.is_some())).collect();
         if floor && (s.cut.is_some() || of != self.shadow_of) {
@@ -321,6 +326,7 @@ impl Stage {
             }
         }
         if s.edges { self.edges(&mut p, &solid, &list, s); self.edges(&mut p, &wires, &list, s); }
+        self.sheets(&mut p, s, false);
         if below > 0 && let Some(b) = &self.free { p.set_pipeline(&self.p.free); p.set_vertex_buffer(0, b.slice(..)); p.draw(0..below, 0..1); }
         let mut h = Held::default();
         for n in glass.iter().filter(|n| self.ways[**n].seen) {
@@ -332,9 +338,22 @@ impl Stage {
             self.mesh(&mut p, &mut h, *n);
         }
         if s.edges { self.edges(&mut p, &glass, &list, s); }
+        self.sheets(&mut p, s, true);
         if free.len() as u32 > below && let Some(b) = &self.free { p.set_pipeline(&self.p.free_top); p.set_vertex_buffer(0, b.slice(..)); p.draw(below..free.len() as u32, 0..1); }
     }
 
+    /// Those behind what stands before them, or those above all.
+    fn sheets(&self, p: &mut RenderPass<'_>, s: &Scene, over: bool) {
+        let Some(b) = &self.sheet_at else { return };
+        for (n, q) in s.sheets.iter().enumerate().filter(|q| q.1.over == over) {
+            let Some(pic) = self.prints.get(&q.print.id) else { continue };
+            p.set_bind_group(2, pic, &[]);
+            p.set_pipeline(if over { &self.p.sheet_top } else { &self.p.sheet });
+            p.set_vertex_buffer(0, b.slice(..));
+            p.draw(n as u32 * 6..n as u32 * 6 + 6, 0..1);
+        }
+        if let Some(v) = &self.views { p.set_bind_group(2, &v.mesh, &[]); }
+    }
     fn mesh(&self, p: &mut RenderPass<'_>, held: &mut Held, n: usize) {
         let Some(w) = self.ways.get(n) else { return };
         let Some(s) = w.kin.map_or(self.block.as_ref(), |k| self.solids.get(&k)) else { return };
@@ -346,7 +365,7 @@ impl Stage {
         else if held.v != Some(s.v.page) { p.set_vertex_buffer(0, v.slice(..)); held.v = Some(s.v.page); }
         if held.i != Some((s.i.page, s.small)) { p.set_index_buffer(i.slice(..), if s.small { IndexFormat::Uint16 } else { IndexFormat::Uint32 }); held.i = Some((s.i.page, s.small)); }
         let from = (s.i.at / if s.small { 2 } else { 4 }) as u32;
-        p.draw_indexed(from..from + s.count, base, 0..1);
+        match &w.parts { None => p.draw_indexed(from..from + s.count, base, 0..1), Some(l) => for r in l { p.draw_indexed(from + r.start.min(s.count)..from + r.end.min(s.count), base, 0..1); } }
     }
     fn edges(&self, p: &mut RenderPass<'_>, which: &[usize], list: &[&Item], s: &Scene) {
         for hidden in [true, false] {
@@ -477,6 +496,21 @@ fn matrix(t: &Transform) -> [f32; 16] {
     [x.x, x.y, x.z, 0.0, y.x, y.y, y.z, 0.0, z.x, z.y, z.z, 0.0, t.x, t.y, t.z, 1.0].map(|v| v as f32)
 }
 
+/// A picture on the card. None if it is larger than the card takes.
+fn print(g: &Gpu, q: &Print) -> Option<TextureView> {
+    let most = g.device.limits().max_texture_dimension_2d;
+    let l: Vec<_> = q.levels.iter().skip_while(|l| l.0.max(l.1) > most).collect();
+    let (w, h, _) = l.first()?;
+    // every level has half the points of the one before, rounded down, as the card counts
+    let n = l.iter().enumerate().take_while(|(i, l)| (l.0, l.1) == ((w >> i).max(1), (h >> i).max(1)) && l.2.len() == (l.0 * l.1 * 4) as usize).count();
+    if n == 0 { return None; }
+    let t = g.device.create_texture(&TextureDescriptor { label: Some("print"), size: Extent3d { width: *w, height: *h, depth_or_array_layers: 1 }, mip_level_count: n as u32, sample_count: 1, dimension: TextureDimension::D2, format: COLOR, usage: TextureUsages::TEXTURE_BINDING | TextureUsages::COPY_DST, view_formats: &[], texture_binding_view_dimension: None });
+    for (i, (w, h, px)) in l.into_iter().take(n).enumerate() {
+        g.queue.write_texture(TexelCopyTextureInfo { texture: &t, mip_level: i as u32, origin: Origin3d::ZERO, aspect: TextureAspect::All }, px, TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(4 * w), rows_per_image: Some(*h) }, Extent3d { width: *w, height: *h, depth_or_array_layers: 1 });
+    }
+    Some(t.create_view(&Default::default()))
+}
+
 fn pictures(g: &Gpu, layout: &BindGroupLayout, pic: &TextureView, deep: &TextureView, normal: &TextureView) -> BindGroup {
     let deep = if g.plain() { pic } else { deep };
     g.device.create_bind_group(&BindGroupDescriptor { label: Some("pictures"), layout, entries: &[BindGroupEntry { binding: 0, resource: BindingResource::TextureView(pic) }, BindGroupEntry { binding: 1, resource: BindingResource::TextureView(deep) }, BindGroupEntry { binding: 2, resource: BindingResource::TextureView(normal) }] })
@@ -499,6 +533,8 @@ fn pipes(d: &Device, m: &ShaderModule, layouts: &[PipelineLayout; 4]) -> Pipes {
     // the same places four times, each time one further
     let places = [vertex_attr_array![0 => Float32x3, 1 => Uint32], vertex_attr_array![2 => Float32x3, 3 => Uint32], vertex_attr_array![4 => Float32x3, 5 => Uint32], vertex_attr_array![6 => Float32x3, 7 => Uint32]];
     let loose = vertex_attr_array![0 => Float32x3, 1 => Float32x4];
+    let sheet_at = vertex_attr_array![0 => Float32x3, 1 => Float32x3];
+    let sheet = [Some(VertexBufferLayout { array_stride: 24, step_mode: VertexStepMode::Vertex, attributes: &sheet_at })];
     let mesh = [Some(VertexBufferLayout { array_stride: CORNER, step_mode: VertexStepMode::Vertex, attributes: &corner })];
     let edge = [0, 1, 2, 3].map(|k| Some(VertexBufferLayout { array_stride: PLACE, step_mode: VertexStepMode::Instance, attributes: &places[k] }));
     let free = [Some(VertexBufferLayout { array_stride: 28, step_mode: VertexStepMode::Vertex, attributes: &loose })];
@@ -539,6 +575,8 @@ fn pipes(d: &Device, m: &ShaderModule, layouts: &[PipelineLayout; 4]) -> Pipes {
         glass_back: make("glass back", "mesh_vs", Some("mesh_fs"), &mesh, List, Some(Face::Front), Some(COLOR), over, all, Some(main(false, LessEqual)), 4),
         glass_front: make("glass front", "mesh_vs", Some("mesh_fs"), &mesh, List, Some(Face::Back), Some(COLOR), over, all, Some(main(false, LessEqual)), 4),
         only_depth: make("only depth", "mesh_vs", Some("mesh_fs"), &mesh, List, Some(Face::Back), Some(COLOR), over, none, Some(main(true, LessEqual)), 4),
+        sheet: make("sheet", "sheet_vs", Some("sheet_fs"), &sheet, List, None, Some(COLOR), over, all, Some(main(false, LessEqual)), 4),
+        sheet_top: make("sheet top", "sheet_vs", Some("sheet_fs"), &sheet, List, None, Some(COLOR), over, all, Some(main(false, Always)), 4),
         free: make("free", "free_vs", Some("free_fs"), &free, List, None, Some(COLOR), over, all, Some(main(false, LessEqual)), 4),
         free_top: make("free top", "free_vs", Some("free_fs"), &free, List, None, Some(COLOR), over, all, Some(main(false, Always)), 4),
     }

@@ -127,7 +127,7 @@ impl Run<'_> {
         let into = d * if inside { -1.0 } else { 1.0 };
         let start = if raise != inside { -h - 2.0 * BEFORE } else { -BEFORE };
         let span = (start * sign, (far + h + 1.0) * sign);
-        let rods = self.pull(s, &frame, &shapes, span, 0.0)?;
+        let rods = self.pull(s, &frame, &shapes, span, 0.0, 0.0)?;
         let floor = self.sunk(s, into * if raise { -h } else { h })?;
         let root = if raise { self.sunk(s, into * ROOT.min(h / 2.0))? } else { Default::default() };
         let left = |run: &Self, rods: &[Made], by: &[Made], what: &str| -> Do<Vec<Made>> {

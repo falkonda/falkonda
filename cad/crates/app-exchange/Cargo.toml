@@ -17,6 +17,7 @@ workspace = true
 [dependencies]
 app-doc = { path = "../app-doc" }
 app-engine = { path = "../app-engine" }
+app-mesh = { path = "../app-mesh" }
 app-sketch = { path = "../app-sketch" }
 kern-math.workspace = true
 kern-occt.workspace = true

@@ -61,5 +61,16 @@ impl App {
         self.guests_lost();
     }
     pub fn sized_by(&mut self, k: f64) { self.set.scale = k; self.wants.push(Want::Again); self.keep_settings(); }
+    /// Said at once and in the middle: a line somewhere below is not seen.
+    pub fn card_needs_restart(&mut self, why: &str) {
+        self.card_waits = true;
+        let busy = self.at_work().map_or(String::new(), |w| format!(" {w}"));
+        self.sheet = Some(Sheet::Ask(Ask {
+            title: "Restart to use the fast card".into(),
+            text: format!("{} could not switch to it while it is open: {why}. A restart begins with the fast card, and your project opens again.{busy}", crate::who().name),
+            ways: vec![("Later".into(), Look::Plain, act(|a| a.sheet = None)), ("Restart now".into(), Look::Main, act(|a| a.restart_same()))],
+        }));
+        self.dirty = true;
+    }
     pub fn drawn_by(&mut self, c: Card) { self.set.card = c; self.wants.push(Want::Again); self.keep_settings(); }
 }

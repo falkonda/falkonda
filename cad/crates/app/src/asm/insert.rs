@@ -94,7 +94,7 @@ impl App {
         l.push(entry(Some("plus"), "A new part", act(|a| a.insert_new())).hint("Made for this assembly"));
         for (name, p) in self.case_boards() { l.push(entry(Some("board"), name, act(move |a| a.bring_circuit(p.clone()))).hint("The board of the case")); }
         l.push(entry(Some("board"), "A circuit board", act(|a| a.ask_board(|a, p| a.bring_circuit(p)))).hint("KiCad, with all its parts"));
-        l.push(entry(Some("import"), "From a file", act(|a| a.open_dialog())).hint("STEP, Fusion 360, SolidWorks").key("Ctrl O"));
+        l.push(entry(Some("import"), "From a file", act(|a| a.open_dialog())).hint("STEP, Fusion 360, SolidWorks, STL").key("Ctrl O"));
         self.open_menu(to, side, l);
     }
     /// The button with the plus in the bar at the top.

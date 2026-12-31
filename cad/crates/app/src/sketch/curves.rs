@@ -17,12 +17,17 @@ pub fn spline(sk: &Sketch, id: EntityId) -> Option<Arc<Spline>> { if let Some(En
 pub fn curve_of(sk: &Sketch, p: PointId) -> Option<(EntityId, bool)> {
     sk.entities().iter().find_map(|e| { let Entity::Spline(s) = &e.what else { return None }; s.pts[..s.count()].contains(&p).then(|| (e.id, s.is_through())) })
 }
-/// The curve and its point that this one gives the direction for.
+/// The curve and its point that this one gives the direction or the bend for.
 pub fn handle_of(sk: &Sketch, tip: PointId) -> Option<(EntityId, PointId)> {
-    sk.entities().iter().find_map(|e| { let Entity::Spline(s) = &e.what else { return None }; s.handles().find(|h| h[1] == tip).map(|h| (e.id, h[0])) })
+    sk.entities().iter().find_map(|e| { let Entity::Spline(s) = &e.what else { return None }; s.handles().find(|h| h[1] == tip).map(|h| (e.id, h[0])) }).or_else(|| bend_of(sk, tip))
+}
+/// The curve and its end that this one says for how much it bends.
+pub fn bend_of(sk: &Sketch, tip: PointId) -> Option<(EntityId, PointId)> {
+    sk.entities().iter().find_map(|e| { let Entity::Spline(s) = &e.what else { return None }; s.bends().find(|h| h[2] == tip).map(|h| (e.id, h[0])) })
 }
 /// How a curve is called on its card.
 pub fn sort(sk: &Sketch, id: EntityId) -> &'static str {
+    if let Some(b) = sk.entity(id).as_ref().and_then(Entity::beside) { return if b.of.is_some() { "A copy at a distance. It follows the first one. " } else { "A copy at a distance. What it was copied from is gone. " }; }
     match (spline(sk, id), sk.rho(id)) {
         (Some(_), Some(r)) => if (r - 0.5).abs() < 1e-9 { "A parabola. " } else if r < 0.5 { "A part of an ellipse. " } else { "A hyperbola. " },
         (Some(s), None) => if s.is_through() { "It runs through its points. " } else { "Its points pull it. " },
@@ -61,13 +66,24 @@ impl App {
         let on = spline(&s.sk, id).is_some_and(|s| s.handle(p).is_none());
         if let Some(Some(line)) = self.alter_curve(|t| t.set_handle(id, p, on)) { self.pick_thing(Some(Thing::Ent(line)), false, None); }
     }
+    /// Gives the picked end of a curve a point that says how much it bends there, or takes it away.
+    pub fn flip_bend(&mut self) {
+        let Some((p, s)) = self.picked_point().zip(self.session()) else { return };
+        let Some((id, _)) = curve_of(&s.sk, p) else { return };
+        let on = spline(&s.sk, id).is_some_and(|s| s.bend(p).is_none());
+        if self.alter_curve(|t| t.set_bend(id, p, on)).is_some() && on && let Some(b) = self.session().and_then(|s| spline(&s.sk, id)?.bend(p)) {
+            // its effect is seen best on the comb
+            if let Some(s) = self.session_mut() { s.comb = true; }
+            self.pick_thing(Some(Thing::Point(b)), false, None);
+        }
+    }
     /// Takes picked points off their curves. False if one of them is no such point.
     pub fn drop_curve_points(&mut self) -> bool {
         let Some(s) = self.session() else { return false };
         let l: Vec<PointId> = s.sel.iter().filter_map(|q| if let Thing::Point(p) = q { Some(*p) } else { None }).collect();
         if l.is_empty() || l.iter().any(|p| curve_of(&s.sk, *p).is_none() && handle_of(&s.sk, *p).is_none()) { return false; }
         let done = self.alter_curve(|t| {
-            for p in l { if let Some((id, of)) = handle_of(t, p) { t.set_handle(id, of, false)?; } else if let Some((id, _)) = curve_of(t, p) { t.drop_point(id, p)?; } }
+            for p in l { if let Some((id, of)) = bend_of(t, p) { t.set_bend(id, of, false)?; } else if let Some((id, of)) = handle_of(t, p) { t.set_handle(id, of, false)?; } else if let Some((id, _)) = curve_of(t, p) { t.drop_point(id, p)?; } }
             Ok(())
         });
         if done.is_some() { self.pick_thing(None, false, None); }

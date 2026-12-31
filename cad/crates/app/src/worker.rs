@@ -41,7 +41,10 @@ pub enum Out { Built(Reply), Early(Early), Later(Later), /** Something looked at
 #[derive(Default)]
 struct Slot { job: Option<Job>, running: Option<(Cancel, bool)>, quit: bool }
 #[derive(Default)]
-struct Shared { slot: Mutex<Slot>, bell: Condvar, wake: Mutex<Option<Box<dyn Fn() + Send>>>, at: Arc<AtomicU32>, far: Arc<AtomicU64>, busy: AtomicUsize }
+struct Shared { slot: Mutex<Slot>, bell: Condvar, wake: Mutex<Option<Box<dyn Fn() + Send>>>, at: Arc<AtomicU32>, far: Arc<AtomicU64>, busy: AtomicUsize, saves: AtomicUsize }
+/// Counts what is being written, also where the writing goes wrong.
+struct Saves(Arc<Shared>);
+impl Drop for Saves { fn drop(&mut self) { self.0.saves.fetch_sub(1, Ordering::SeqCst); } }
 impl Shared { fn ring(&self) { if let Ok(w) = self.wake.lock() && let Some(w) = &*w { w(); } } }
 
 pub struct Worker { pub engine: Arc<Engine>, shared: Arc<Shared>, out: Receiver<Out>, send: Sender<Out> }
@@ -90,6 +93,15 @@ impl Worker {
     pub fn later<R: FnOnce(&mut App) + Send + 'static>(&self, f: impl FnOnce(&Engine) -> R + Send + 'static) { self.beside(f, Out::Later); }
     /// The same for what happens again and again without anybody asking for it.
     pub fn quiet<R: FnOnce(&mut App) + Send + 'static>(&self, f: impl FnOnce() -> R + Send + 'static) { self.beside(move |_| f(), Out::Quiet); }
+    /// The same for what goes to the disk, which can be a slow one. Nothing of it may be cut off when the window closes, see [`Worker::saving`].
+    pub fn save<R: FnOnce(&mut App) + Send + 'static>(&self, f: impl FnOnce() -> R + Send + 'static) {
+        self.shared.saves.fetch_add(1, Ordering::SeqCst);
+        let on = Saves(self.shared.clone());
+        self.beside(move |_| { let r = f(); drop(on); r }, Out::Later);
+    }
+    pub fn saving(&self) -> bool { self.shared.saves.load(Ordering::SeqCst) > 0 }
+    /// Whether there is work besides writing.
+    pub fn works(&self) -> bool { self.shared.busy.load(Ordering::SeqCst) > self.shared.saves.load(Ordering::SeqCst) || self.building() }
     fn beside<R: FnOnce(&mut App) + Send + 'static>(&self, f: impl FnOnce(&Engine) -> R + Send + 'static, as_out: fn(Later) -> Out) {
         let (engine, send, shared) = (self.engine.clone(), self.send.clone(), self.shared.clone());
         shared.busy.fetch_add(1, Ordering::SeqCst);

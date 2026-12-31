@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 
 choice! { #[derive(Copy, Eq)] pub enum Shade { /** As the computer is set. */ Auto = "auto", Light = "light", Dark = "dark" } }
 choice! { #[derive(Copy, Eq)] pub enum Steer { Fusion = "fusion", Own = "own", SolidWorks = "solidworks", Onshape = "onshape", FreeCad = "freecad", Blender = "blender" } }
-choice! { #[derive(Copy, Eq)] pub enum Card { /** The faster one, unless it sleeps: waking it takes two seconds. Written as "fast", which is what everybody had before there was a choice of three. */ Auto = "fast", /** Always the faster one. */ Fast = "always fast", /** The one that uses less power. */ Thrifty = "thrifty" } }
+choice! { #[derive(Copy, Eq)] pub enum Card { /** The faster one, unless it sleeps: waking it takes two seconds. Written as "fast", which is what everybody had before there was a choice of three. */ Auto = "fast", /** Always the faster one. */ Fast = "always-fast", /** The one that uses less power. */ Thrifty = "thrifty" } }
 
 record! {
     pub struct Settings {
@@ -41,6 +41,13 @@ record! {
         pub materials: Vec<String> = vec![],
         /// Pictures and films: how much longer they took the last time than was thought, for each kind.
         pub paces: Vec<(String, f64)> = vec![],
+        /// The printer and the filament used last, what a kilogram of each costs by money and filament, and the money itself, as INR.
+        pub printer: String = String::new(),
+        pub filament: String = String::new(),
+        pub prices: Vec<(String, f64)> = vec![],
+        pub money: String = String::new(),
+        /// Where printers were reached: which one, and its address with its key after a space.
+        pub links: Vec<(String, String)> = vec![],
         /// Files opened lately, the newest first.
         pub recent: Vec<String> = vec![],
     }
@@ -105,12 +112,20 @@ impl Settings {
     pub fn find(h: &Homes) -> Self { std::fs::read_to_string(h.config.join("settings")).ok().and_then(|t| Self::from_text(&t)).unwrap_or_default() }
     /// What this version does not know is left out, the rest still counts.
     pub fn from_text(t: &str) -> Option<Self> {
-        let (_, n) = Node::read(t).ok()?.into_iter().next()?;
+        let (_, mut n) = Node::read(t).ok()?.into_iter().next()?;
+        // up to 0.6.0 this choice was written as two words. No setting was found again then, for no name had its value any more
+        if let Node::List(l) = &mut n && let Some(i) = l.windows(3).position(|w| *w == ["card", "always", "fast"].map(word)) { l.splice(i + 1..i + 3, [word("always-fast")]); }
         let good = n.pairs().ok()?.into_iter().map(|(k, v)| [word(k), v.clone()]).filter(|p| Self::load(&Node::List(p.to_vec())).is_ok()).flatten().collect();
         Self::load(&Node::List(good)).ok()
     }
     pub fn to_text(&self) -> String { let mut s = String::new(); self.save().write(&mut s); s.push('\n'); s }
-    pub fn keep(&self, h: &Homes) -> Result<(), String> { std::fs::create_dir_all(&h.config).map_err(|e| e.to_string())?; app_doc::file::replace(&h.config.join("settings"), self.to_text().as_bytes()) }
+    pub fn keep(&self, h: &Homes) -> Result<(), String> { std::fs::create_dir_all(&h.config).map_err(|e| e.to_string())?; app_doc::file::replace(&h.config.join("settings"), self.to_text().as_bytes())?;
+        // the keys of printers are nobody else's business
+        #[cfg(unix)]
+        if !self.links.is_empty() { use std::os::unix::fs::PermissionsExt; std::fs::set_permissions(h.config.join("settings"), std::fs::Permissions::from_mode(0o600)).ok(); }
+        Ok(())
+    
+}
     pub fn opened(&mut self, p: &str) { self.recent.retain(|r| r != p); self.recent.insert(0, p.into()); self.recent.truncate(20); }
     pub fn threads(&self) -> usize { let all = std::thread::available_parallelism().map_or(4, |n| n.get()); if self.cores == 0 { all } else { (self.cores as usize).min(all) } }
 }
@@ -129,6 +144,13 @@ mod tests {
         assert_eq!(Settings::from_text("(nonsense"), None);
         let s = Settings::from_text("(steer blender cores much warp 9 shade dark)").unwrap();
         assert_eq!((s.steer, s.shade, s.cores), (Steer::Blender, Shade::Dark, 0));
+        for card in [Card::Auto, Card::Fast, Card::Thrifty] {
+            let s = Settings { card, shade: Shade::Dark, cores: 3, ..Settings::default() };
+            assert_eq!(Settings::from_text(&s.to_text()), Some(s));
+        }
+        // as 0.6.0 wrote it
+        let s = Settings::from_text("(shade dark card always fast cores 3 recent (\"/a.cad\"))").unwrap();
+        assert_eq!((s.shade, s.card, s.cores, &s.recent[..]), (Shade::Dark, Card::Fast, 3, &["/a.cad".to_string()][..]));
     }
     #[test]
     fn every_button_moves_the_view() {

@@ -58,7 +58,7 @@ impl Maker<'_> {
             let zero = |v: f64| v.abs() < 1e-6;
             let (h, to, up) = if (lo + hi).abs() < 1e-6 { (num(hi - lo), To::Both, true) } else if hi > 1e-6 { (num(hi), if zero(lo) { To::Far } else { To::Two(num(-lo)) }, true) } else { (num(-lo), if zero(hi) { To::Far } else { To::Two(num(hi)) }, false) };
             let flip = if *result == Blend::Cut { up } else { !up };
-            Some(vec![Does::Extrude(st::Extrude { of: sit.step, shapes: shapes.clone(), h, to, flip, taper: Num::from(0.0), result: result.clone() })])
+            Some(vec![Does::Extrude(st::Extrude { of: sit.step, shapes: shapes.clone(), h, to, flip, taper: Num::from(0.0), result: result.clone(), ..Default::default() })])
         };
         let mut ways = vec![];
         for more in if *told == Blend::Cut { [false, true] } else { [true, false] } {

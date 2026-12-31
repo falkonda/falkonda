@@ -1,0 +1,121 @@
+//! Faces that are deleted, and faces that give way to another one, at the desk.
+use crate::tools::{Slot, waits};
+use crate::walk::Desk;
+use app_doc::steps::*;
+use kern_script::{Kernel, kernel};
+use std::sync::Arc;
+
+impl Desk {
+    fn last(&self) -> &Does { &self.app().work().unwrap().part.steps.last().unwrap().does }
+    fn waits(&self) -> &'static str { let w = self.app().work().unwrap(); waits(w, w.tool.as_ref().unwrap()) }
+    #[track_caller]
+    fn is(&self, v: f64) { let is = self.volume(); assert!((is - v).abs() < 1e-6 * v, "{is} instead of {v}, said: {}, {:?} {:?}", self.told(), self.last(), self.app().work().unwrap().built.as_ref().unwrap().steps.last().map(|s| &s.is)); }
+}
+
+#[test]
+fn a_round_is_deleted_by_a_click() {
+    let mut d = Desk::block("erase", 60.0, 40.0, 20.0);
+    d.hit(30.0, -20.0, 10.0).go("key F; type 5; key Enter");
+    let less = d.volume();
+    assert!(less < 47999.0);
+    // the tool waits for a face, and nothing is wrong yet
+    d.tool("erase");
+    assert!(d.says("Click the faces that should go"), "{:?}", d.last()); assert!(d.app().work().unwrap().failed() == 0);
+    d.go("key Enter");
+    assert!(d.told() == "Click the faces that should go", "{}", d.told());
+    let q = 30.0 - 5.0 * (1.0 - 0.5f64.sqrt());
+    d.hit(q, 10.0 - q, 10.0);
+    d.is(48000.0);
+    d.go("key Enter");
+    assert_eq!(d.steps(), ["Block", "Round", "Deleted faces"]);
+    d.is(48000.0);
+    d.go("key Ctrl Z; wait 300");
+    d.is(less);
+}
+
+#[test]
+fn a_gap_that_cannot_close_is_said() {
+    let mut d = Desk::block("gap", 60.0, 40.0, 20.0);
+    d.hit(0.0, 0.0, 20.0).tool("erase").go("wait 300");
+    assert!(d.says("The faces around cannot close the gap"));
+    // the part is still there, and leaving the tool leaves nothing behind
+    d.is(48000.0);
+    d.go("key Esc");
+    assert_eq!(d.steps(), ["Block"]);
+}
+
+#[test]
+fn a_part_of_another_program_loses_a_face_with_del() {
+    let mut a = Desk::block("from", 60.0, 40.0, 20.0);
+    a.go("key H").hit(0.0, 0.0, 20.0).go("key Enter");
+    let hole = 48000.0 - a.volume();
+    assert!(hole > 1.0);
+    let data = { let w = a.app().work().unwrap(); let cx = kernel::Ctx::new(1, Default::default()); String::from_utf8(kern_occt::Occt.write(&cx, kernel::Format::Step, &[kernel::Part { name: "t", bodies: &[w.shown[0].solid.body.clone()] }]).unwrap()).unwrap() };
+    let mut d = Desk::new("to");
+    d.go("click New project; key Enter");
+    d.s.f.app.edit(|q| { q.add(Does::File(File { name: "a.step".into(), data: Arc::new(data) })); Ok(()) }).unwrap();
+    d.go("wait 300; key 0; wait 300");
+    d.is(48000.0 - hole);
+    // the floor of the seat is a ring around the bore
+    let at = d.app().work().unwrap().shown[0].seen.faces.iter().find(|f| f.out.z > 0.9 && f.spot.z < 19.0).map(|f| f.spot).expect("no seat");
+    d.hit(at.x, at.y, at.z).go("key Del; wait 300");
+    assert!(matches!(d.last(), Does::Erase(e) if e.faces.len() == 1), "{}", d.told());
+}
+
+#[test]
+fn a_face_gives_way_to_a_plane() {
+    let mut d = Desk::block("swap", 60.0, 40.0, 20.0);
+    d.tool("swap");
+    assert_eq!(d.waits(), "Click the face that should give way");
+    d.hit(0.0, 0.0, 20.0);
+    assert_eq!((d.waits(), d.app().tool().unwrap().slot), ("Click the new face or a plane", Some(Slot::By)));
+    assert_eq!(d.app().work().unwrap().failed(), 0);
+    // the same one again takes it back, it cannot take its own place
+    d.hit(10.0, 5.0, 20.0);
+    assert!(matches!(d.last(), Does::Swap(Swap { by: None, faces }) if faces.is_empty()));
+    d.go("key Esc");
+    assert_eq!(d.steps(), ["Block"]);
+    // a plane above
+    d.tool("plane").go("type 35; key Enter").hit(0.0, 0.0, 20.0).tool("swap");
+    let id = d.app().work().unwrap().part.steps[1].id;
+    d.s.f.app.give(&crate::work::Sel::Plane(On::Plane(id)));
+    d.go("wait 300");
+    d.is(60.0 * 40.0 * 35.0);
+    d.go("key Enter; key Ctrl Z; wait 300");
+    d.is(48000.0);
+}
+
+#[test]
+fn a_boss_is_levelled_with_its_neighbour() {
+    let mut d = Desk::block("level", 60.0, 40.0, 20.0);
+    d.hit(-15.0, 0.0, 20.0).tool("block").go("type 6; key Tab; type 10; key Tab; type 10; key Enter");
+    d.is(48600.0);
+    d.hit(15.0, 0.0, 20.0).tool("cylinder").go("type 14; key Tab; type 8; key Enter").hit(-15.0, 0.0, 26.0).tool("swap");
+    // a face that was picked before stands in the field already
+    assert_eq!(d.app().tool().unwrap().slot, Some(Slot::By));
+    d.hit(15.0, 0.0, 34.0).go("wait 300; key Enter");
+    d.is(48000.0 + 1400.0 + 16.0 * std::f64::consts::PI * 14.0);
+    assert_eq!(d.steps().last(), Some(&"Replaced face"));
+}
+
+#[test]
+fn a_wall_follows_a_curved_one() {
+    let mut d = Desk::block("curved", 60.0, 40.0, 20.0);
+    // a round post stands in front, a body of its own
+    d.go("key Esc; key Esc").tool("cylinder").go("type 40; key Tab; type 100; click New body; wait 300");
+    d.s.f.app.alter_tool(|q| if let Does::Simple(s) = q { s.y = (-100.0).into(); });
+    d.go("wait 300; key Enter; wait 300; key 0; wait 300");
+    assert_eq!(d.app().work().unwrap().shown.len(), 2);
+    let post = d.volume() - 48000.0;
+    // the post hides the wall, so both are handed over
+    let front = { let w = d.app().work().unwrap(); w.shown[0].solid.faces.iter().zip(&w.shown[0].seen.faces).find(|x| x.1.out.y < -0.9).map(|x| *x.0).unwrap() };
+    d.tool("swap");
+    d.s.f.app.give(&crate::work::Sel::Face(front));
+    let f = { let w = d.app().work().unwrap(); w.shown.iter().flat_map(|s| s.solid.faces.iter().zip(&s.seen.faces)).find(|x| matches!(x.1.sits, kern_occt::show::Sits::Cylinder { .. })).map(|x| *x.0).unwrap() };
+    d.s.f.app.give(&crate::work::Sel::Face(f));
+    d.go("wait 500; key Enter; wait 300");
+    // up to y = -100 + sqrt(50² - x²)
+    let n = 200000;
+    let s: f64 = (0..n).map(|i| { let x = -30.0 + 60.0 * (i as f64 + 0.5) / n as f64; 100.0 + 20.0 - (2500.0 - x * x).sqrt() }).sum::<f64>() * 60.0 / n as f64;
+    d.is(post + s * 20.0);
+}

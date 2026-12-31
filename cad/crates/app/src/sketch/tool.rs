@@ -59,7 +59,7 @@ impl App {
         let Some(id) = id else { return };
         let Some(s) = self.session_mut() else { return };
         let picked = s.sel.clone();
-        if !matches!(id, "mirror") { s.sel.clear(); }
+        if !matches!(id, "mirror" | "move" | "repeat") { s.sel.clear(); }
         s.hot = None;
         if let Some(w) = What::ALL.into_iter().find(|w| w.id() == id) {
             let d = Drawer::new(w, &self.habits);
@@ -68,7 +68,7 @@ impl App {
             if let Some(p) = self.session().and_then(|s| s.mouse) { self.with_drawer(|d, c| d.look_at(c, p, false)); }
             return;
         }
-        let c = match id { "round" => Changer::round(self), "trim" => Changer::new(Job::Trim(Trim::default())), "offset" => Changer::new(Job::Offset(Offset::default())), "mirror" => Changer::new(Job::Mirror(Mirror::default())), "edges" => Changer::new(Job::Edges(super::edges::Edges::new(self))), _ => Changer::new(Job::Size(Measure::default())) };
+        let c = match id { "round" | "chamfer" => Changer::round(self, id == "chamfer"), "extend" => Changer::new(Job::Reach(Default::default())), "split" => Changer::new(Job::Halve(Default::default())), "text" => Changer::new(Job::Write(Default::default())), "repeat" => Changer::new(Job::Repeat(super::many::Choose)), "move" => Changer::new(Job::Move(Default::default())), "trim" => Changer::new(Job::Trim(Trim::default())), "offset" => Changer::new(Job::Offset(Offset::default())), "mirror" => Changer::new(Job::Mirror(Mirror::default())), "edges" => Changer::new(Job::Edges(super::edges::Edges::new(self))), "bring" => Changer::new(Job::Bring(Default::default())), _ => Changer::new(Job::Size(Measure::default())) };
         self.take_changer(c, &picked);
     }
     /// A rule first, then the things it is for.
@@ -144,7 +144,7 @@ impl App {
     }
     pub fn tool_undo(&mut self) -> bool {
         if let Some(r) = self.with_drawer(|d, c| !d.in_a_row() && d.back(c)) { return r; }
-        self.with_changer(|c, a| c.got.is_some() && c.escape(a)).unwrap_or(false)
+        self.with_changer(|c, a| c.waits() && c.escape(a)).unwrap_or(false)
     }
     pub fn tool_undone(&mut self, back: bool) { self.with_drawer(|d, c| d.undone(c, back)); self.with_changer(|c, a| c.kept(a)); }
     /// The number that waits is another one now.
@@ -162,6 +162,7 @@ impl App {
     pub fn tool_renew(&mut self) { self.with_drawer(|d, c| d.renew(c)); self.dirty = true; }
     /// A digit goes into the number whose turn it is.
     pub fn tool_type(&mut self, c: Option<char>) {
+        if self.moving_type(c) { return; }
         if let Some(Some(i)) = self.see_drawer(|d, _| (!d.fields.is_empty()).then_some(d.turn)) { self.type_own(FIELDS[i.min(3)], "sketch", c); return; }
         if let Some(id) = self.session().and_then(|s| s.tool.as_ref()).and_then(Tool::got) { self.type_size(id, c); }
     }
@@ -178,12 +179,14 @@ impl App {
     pub fn field_info(&self, k: &str) -> Option<Info> {
         let i = |value: f64, sign, kind, min, max, sum, name: &str| Info { value, sign, kind, min, max, sum, drives: None, name: name.into() };
         if k == SIDES { return self.see_drawer(|d, c| (d.what == What::Polygon).then(|| i(c.h.sides as f64, "", Kind::Count, 3.0, 64.0, None, "Sides")))?; }
+        if let Some(i) = self.bring_info(k).or_else(|| self.slant_info(k)).or_else(|| self.moving_info(k)) { return Some(i); }
         let n = FIELDS.iter().position(|f| *f == k)?;
         self.see_drawer(|d, c| { let f = d.fields.get(n)?; let (lo, hi) = if f.name == FULL { (FULL_FROM, FULL_TO) } else { (0.0, if f.angle { 360.0 } else { 10000.0 }) }; Some(i(d.value(c, n), f.sign, if f.angle { Kind::Angle } else { Kind::Length }, lo, hi, f.lock.as_ref().and_then(|l| l.1.clone()), f.name)) })?
     }
     /// Locks a number of the tool. False if it is not one of its numbers.
     pub fn field_set(&mut self, k: &str, v: f64, text: Option<&str>, _done: bool) -> bool {
         if k == SIDES { self.set_sides(v.round().max(3.0) as u32); return true; }
+        if self.bring_set(k, v) || self.slant_set(k, v) || self.moving_set(k, v) { return true; }
         let Some(n) = FIELDS.iter().position(|f| *f == k) else { return false };
         let lock = Some((v, text.map(|t| t.trim().to_string())));
         self.with_drawer(|d, c| { if let Some(f) = d.fields.get_mut(n) { f.lock = lock; } d.again(c); }) == Some(())
@@ -204,6 +207,8 @@ impl App {
     pub fn sk_left(&mut self, t: Typing, keep: bool, enter: bool) {
         self.dirty = true;
         let field = if let N::Own(k) = &t.n { FIELDS.iter().position(|f| f == k) } else { None };
+        // a number of the drawing that comes in is not the last word: one still wants to see it
+        let enter = enter && !matches!(&t.n, N::Own(k) if App::stays(k));
         let waits = self.sk_num(&t.n).is_some_and(|id| self.session().and_then(|s| s.tool.as_ref()).and_then(Tool::got) == Some(id));
         if !keep {
             // Esc: the pointer has this number again, or what waited for it goes

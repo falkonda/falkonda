@@ -25,6 +25,8 @@ pub enum Knows {
     Way { from: Frame, lines: Lines, to: Option<Frame> },
     /// `frame.z()` leads into the material. `seat` is its width and depth, `sink` how deep a cone goes.
     Hole { frame: Frame, seat: Option<(f64, f64)>, sink: Option<f64> },
+    /// A bend and the flat piece behind it. `along` leads from its bend to its end, `out` out of its outer face, `mid` is its middle along `e`.
+    Bent { foot: Vec3, e: Vec3, along: Vec3, out: Vec3, r: f64, t: f64, mid: f64 },
     /// Along edges, each with its mark.
     Blend(Vec<(u32, Vec<Vec3>)>),
     /// Behind faces with these marks, at this distance.
@@ -157,6 +159,15 @@ impl Knows {
                     _ => Side::Bore,
                 }
             }
+            // 1 and 5 are the bend inside and outside, 2 and 4 the flat piece, 3 its end
+            Knows::Bent { foot, e, along, out, r, t, mid } => match l.sits {
+                Sits::Cylinder { r: q, .. } => Side::Wall(if (q - r).abs() < 0.5 * t { 1 } else { 5 }),
+                Sits::Plane { n, .. } if n.dot(*out) > 0.99 => Side::Wall(4),
+                Sits::Plane { n, .. } if n.dot(*out) < -0.99 => Side::Wall(2),
+                Sits::Plane { n, .. } if n.dot(*along) > 0.99 => Side::Wall(3),
+                Sits::Plane { n, .. } if n.dot(*along) < -0.99 => Side::Wall(6),
+                _ => if (middle(l) - *foot).dot(*e) < *mid { Side::Start(1) } else { Side::End(1) },
+            },
             Knows::Blend(edges) => {
                 let off = |e: &[Vec3]| l.rim.iter().map(|p| along(e, *p)).sum::<f64>();
                 edges.iter().min_by(|a, b| off(&a.1).total_cmp(&off(&b.1))).map_or(Side::Edge(0), |e| Side::Edge(e.0))

@@ -202,3 +202,48 @@ fn given_up_half_way() {
         if let Some(b) = b { for d in &b.steps { assert_eq!(d.is, Is::Fine, "after {wait:?}"); } }
     }
 }
+
+fn formula(x: &str, y: &str, z: &str, low: f64, high: f64) -> Curve { Curve { how: Bow::Formula, fx: x.into(), fy: y.into(), fz: z.into(), low: low.into(), high: high.into(), ..Default::default() } }
+
+#[test]
+fn formulas() {
+    // a spring from a formula is the same as one from its numbers
+    let v = PI * long(10.0, 5.0, 3.0, 0.0);
+    let b = fine(&led(formula("10*cos(t)", "10*sin(t)", "5*t/360", 0.0, 1080.0), wire(2.0)));
+    assert!((volume(&b) / v - 1.0).abs() < 1e-5, "{} instead of {v}", volume(&b));
+    // round and round a ring, which closes; also on another plane and with parameters
+    for on in [On::Top, On::Right] {
+        let mut p = led(Curve { on, ..formula("(big + 5*cos(12*t))*cos(t)", "(big + 5*cos(12*t))*sin(t)", "5*sin(12*t)", 0.0, 360.0) }, wire(1.5));
+        p.params.push(app_doc::Param { id: "big".into(), v: 30.0.into(), ..Default::default() });
+        let b = fine(&p);
+        let way: f64 = (0..200_000).map(|i| { let f = |i: usize| { let t = 2.0 * PI * i as f64 / 2e5; let r = 30.0 + 5.0 * (12.0 * t).cos(); Vec3::new(r * t.cos(), r * t.sin(), 5.0 * (12.0 * t).sin()) }; f(i).dist(f(i + 1)) }).sum();
+        assert!((volume(&b) / (PI * 0.75 * 0.75 * way) - 1.0).abs() < 1e-5, "{}", volume(&b) / (PI * 0.75 * 0.75 * way));
+        // the parameter keeps its place in the sums when it is called something else, and t is nobody's
+        assert_eq!(p.users_of("big"), [1]);
+        p.rename_param("big", "wide").unwrap();
+        assert_eq!(p.step(1).unwrap().laws()[0].1.0, "(wide + 5*cos(12*t))*cos(t)");
+        assert!(p.rename_param("wide", "t").unwrap_err().contains("runs along it") && p.remove_param("wide").is_err());
+        fine(&p);
+    }
+}
+
+#[test]
+fn formulas_with_corners() {
+    // arches: a wire goes through their points, where it turns back sharply, only if it can
+    let b = built(&led(formula("t", "abs(t)", "0", -20.0, 30.0), wire(2.0))).1;
+    assert!(b.steps.iter().all(|s| s.is == Is::Fine), "{:?}", b.steps[1].is);
+    near(volume(&b), PI * 50.0 * 2f64.sqrt());
+}
+
+#[test]
+fn what_is_wrong_with_a_formula() {
+    let said = |c: Curve| why(&led(c, wire(1.0))).why;
+    assert_eq!(said(formula("t", "foo*t", "0", 0.0, 1.0)), "Y: No parameter is called foo");
+    assert_eq!(said(formula("t", "1/t", "0", 0.0, 50.0)), "Y does not work at t = 0: Cannot divide by zero");
+    assert_eq!(said(formula("t", "floor(t/10)", "0", 5.0, 15.0)), "It jumps at t = 10");
+    assert!(said(formula("t", "tan(t)", "0", 0.0, 100.0)).starts_with("It runs away at t = 89.99"));
+    assert_eq!(said(formula("1", "2", "3", 0.0, 100.0)), "It stays at one place, whatever t is");
+    assert_eq!(said(formula("t", "2", "3", 7.0, 7.0)), "It begins and ends at the same t. Give it a way to run");
+    assert!(said(formula("t", "sin(1e", "0", 0.0, 1.0)).starts_with("Y: "));
+    assert_eq!(said(formula("t", "10*sin(1000000*t)", "0", 0.0, 100.0)), "It has too much detail to be made. Let t run less far");
+}

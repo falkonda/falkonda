@@ -242,6 +242,11 @@ const SHARP = 0x80000000u; const BEYOND = 0x40000000u; const NONE = 0x3fffffffu;
   return vec4f(mix(it.cap.rgb, it.line.rgb, 1.0 - smoothstep(0.2, 1.2, d)), 1.0);
 }
 
+// ---- pictures that lie in space ----
+struct SheetOut { @builtin(position) at: vec4f, @location(0) uv: vec2f, @location(1) a: f32 }
+@vertex fn sheet_vs(@location(0) p: vec3f, @location(1) c: vec3f) -> SheetOut { return SheetOut(f.vp * vec4f(p, 1.0), c.xy, c.z); }
+@fragment fn sheet_fs(v: SheetOut) -> @location(0) vec4f { let c = textureSample(pic, smooth_, v.uv); let a = c.a * v.a; return vec4f(c.rgb * a, a); }
+
 // ---- loose coloured triangles ----
 struct FreeOut { @builtin(position) at: vec4f, @location(0) c: vec4f }
 @vertex fn free_vs(@location(0) p: vec3f, @location(1) c: vec4f) -> FreeOut { return FreeOut(f.vp * vec4f(p, 1.0), c); }

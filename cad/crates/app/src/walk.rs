@@ -11,7 +11,7 @@ use app_ui::geom::Pt;
 use std::path::PathBuf;
 
 /// A desk with an empty drawer: settings and projects of its own, gone when the test is over.
-pub struct Desk { pub s: Script, home: PathBuf }
+pub struct Desk { pub s: Script, pub home: PathBuf }
 impl Drop for Desk { fn drop(&mut self) { let _ = std::fs::remove_dir_all(&self.home); } }
 impl Desk {
     pub fn new(name: &str) -> Self {
@@ -255,6 +255,19 @@ fn a_name_is_given_once() {
     // a second part is the second one
     d.go("key Ctrl N");
     assert_eq!(d.app().work().unwrap().part.name, "Part 2");
+}
+
+/// Once this lost all settings with it, for the file could not be read any more.
+#[test]
+fn the_choice_of_a_card_is_there_at_the_next_start() {
+    let mut d = Desk::new("settings-card");
+    d.go("key Ctrl ,; click Dark; click Speed; click The fast card; key Esc; wait 50");
+    let mut next = crate::set::Settings::find(&d.app().homes);
+    assert_eq!((next.card, next.shade), (crate::set::Card::Fast, crate::set::Shade::Dark));
+    // and it is still there after the start that follows, which writes the file anew
+    next.opened("/a.cad");
+    next.keep(&d.app().homes).unwrap();
+    assert_eq!(crate::set::Settings::find(&d.app().homes), next);
 }
 
 /// A tool is put on another key: it works there, the old key is free, and the settings know it.

@@ -275,6 +275,23 @@ impl Piece {
         match *self { Self::Line { a, b } => a.dist(b), Self::Arc { r, .. } => self.sweep().abs() * r, Self::Free(ref f) => { let [a, b] = f.range(); f.curve.length(a, b) } }
     }
 
+    /// The `t` that lies this far along the piece from its beginning. A line and an arc go on beyond their ends.
+    pub fn after(&self, s: f64) -> f64 {
+        let whole = or1(self.length());
+        let Self::Free(f) = self else { return s / whole };
+        if s <= 0.0 || s >= whole { return if s <= 0.0 { 0.0 } else { 1.0 }; }
+        let (mut lo, mut hi, mut t) = (0.0, 1.0, s / whole);
+        for _ in 0..60 {
+            let (a, b) = (f.from, f.t(t));
+            let off = f.curve.length(a.min(b), a.max(b)) - s;
+            if off.abs() < 1e-10 * whole { break; }
+            if off > 0.0 { hi = t; } else { lo = t; }
+            let next = t - off / or1(f.curve.eval(b)[1].norm() * (f.to - f.from).abs());
+            t = if next > lo && next < hi { next } else { (lo + hi) / 2.0 };
+        }
+        t
+    }
+
     /// Place and direction at `t`, 0 at its beginning and 1 at its end. A free curve is not equally fast everywhere.
     pub fn at(&self, t: f64) -> (Point2, Vec2) {
         match *self {
@@ -358,7 +375,7 @@ impl Piece {
     }
 
     /// The smooth curve through these places, one end after the other or closed. It needs two of them, or three to close.
-    pub fn through(p: &[Point2], closed: bool) -> Self { Self::Free(Free::whole(Recipe::Through { n: p.len(), handle: vec![None; p.len()], closed }.curve(p))) }
+    pub fn through(p: &[Point2], closed: bool) -> Self { Self::Free(Free::whole(Recipe::Through { n: p.len(), handle: vec![None; p.len()], bend: [None; 2], closed }.curve(p))) }
 
     /// The same piece in another place, turned as it may be, and `k` times as large. `to` says where each place goes.
     pub fn moved(&self, k: f64, to: impl Fn(Point2) -> Point2) -> Self {

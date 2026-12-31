@@ -1,0 +1,19 @@
+[package]
+name = "app-mesh"
+description = "Triangles of STL, OBJ, 3MF and PLY files as solids: closes gaps, and finds the planes, cylinders, cones, balls and rounds behind them."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+kern-math.workspace = true
+kern-occt.workspace = true
+kern-script.workspace = true
+rayon = "1"
+roxmltree = "0.21"
+# 3MF files are archives.
+zip = { version = "9", default-features = false, features = ["deflate-flate2"] }
+flate2 = "1"

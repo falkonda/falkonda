@@ -201,7 +201,15 @@ impl Curve {
     }
 
     /// The same curve from `a` to `b` as a spline of its own, exactly.
-    pub fn part(&self, a: f64, b: f64) -> Shape {
+    pub fn part(&self, a: f64, b: f64) -> Shape { let [_, hi] = self.domain(); self.piece(a, b, b > hi + 1e-9 * (b - a)) }
+    /// The same for a curve that goes on beyond its ends, as the polynomials there do. `None` where it cannot.
+    pub fn beyond(&self, a: f64, b: f64) -> Option<Shape> {
+        let s = self.piece(a, b, false);
+        let Shape::Spline { poles, weights, .. } = &s else { return None };
+        (poles.iter().all(|p| p.is_finite()) && weights.iter().all(|w| *w > 1e-6)).then_some(s)
+    }
+    /// `over`: it closes, and goes on in the next round.
+    fn piece(&self, a: f64, b: f64, over: bool) -> Shape {
         match &self.shape {
             Shape::Ellipse { .. } => self.shape.clone(),
             Shape::Spline { degree, knots, weights, .. } => {
@@ -210,7 +218,7 @@ impl Curve {
                 // over the seam of a closed one the knots go on in the next round
                 let [lo, hi] = self.domain();
                 let mut inner: Vec<(f64, usize)> = vec![];
-                for turn in 0..=usize::from(b > hi + tiny) {
+                for turn in 0..=usize::from(over) {
                     let more = turn as f64 * (hi - lo);
                     if turn > 0 && lo + more > a + tiny && lo + more < b - tiny { for _ in 0..p { inner.push((lo + more, turn)); } }
                     inner.extend(knots[p + 1..knots.len() - p - 1].iter().map(|&k| (k + more, turn)).filter(|k| k.0 > a + tiny && k.0 < b - tiny));
@@ -223,7 +231,7 @@ impl Curve {
                     // a span that this pole has a say in
                     let k = (j..=j + p).filter(|&k| new[k + 1] > new[k] + tiny).max_by(|&k, &l| (new[k + 1] - new[k]).total_cmp(&(new[l + 1] - new[l]))).unwrap_or(j);
                     let mid = (new[k] + new[k + 1]) / 2.0;
-                    let more = if mid > hi { hi - lo } else { 0.0 };
+                    let more = if over && mid > hi { hi - lo } else { 0.0 };
                     let [x, y, w] = self.blossom(span_of(p, knots, mid - more), |r| new[j + 1 + r] - more);
                     poles.push(Point2::new(x / w, y / w));
                     heavy.push(w);
@@ -357,12 +365,14 @@ impl Curve {
     /// Goes from `t` to a place between `a` and `b` whose line to `p` stands square on the curve, or to an end.
     fn settle(&self, p: Point2, mut t: f64, a: f64, b: f64) -> f64 {
         let (mut lo, mut hi) = (a, b);
-        for _ in 0..60 {
+        for i in 0..60 {
             let [q, d, e] = self.eval(t);
             let (f, s) = ((q - p).dot(d), d.norm2());
             if f > 0.0 { hi = t; } else { lo = t; }
             let g = s + (q - p).dot(e);
-            let mut n = if g > 0.05 * s && s > 0.0 { t - f / g } else if s > 0.0 { t - f / s } else { (lo + hi) / 2.0 };
+            // close to the middle of its bend a careful way takes forever
+            let least = if i < 8 { 0.05 } else { 1e-7 };
+            let mut n = if g > least * s && s > 0.0 { t - f / g } else if s > 0.0 { t - f / s } else { (lo + hi) / 2.0 };
             if !(n > lo && n < hi) { n = if f > 0.0 { if lo == a && t - f / s.max(1e-300) <= a { if t == a { return a; } a } else { (lo + hi) / 2.0 } } else if hi == b && t - f / s.max(1e-300) >= b { if t == b { return b; } b } else { (lo + hi) / 2.0 }; }
             if (n - t).abs() <= 1e-15 * (b - a).abs().max(t.abs()) { return n; }
             t = n;
@@ -412,7 +422,10 @@ pub enum Recipe {
     Ellipse,
     /// Smoothly through the first `n` points, with the bend changing as little as possible. `handle` gives for each of them the point that
     /// sets the direction there, by its place in the list. The more of a distance to its point, the straighter it leaves.
-    Through { n: usize, handle: Vec<Option<usize>>, closed: bool },
+    ///
+    /// At the first and the last point another one can say how much it bends there, if there is a handle: with the point and the end of its
+    /// handle it is what pulls the span like the first three poles of a cubic. On one line with these two, there is no bend at all.
+    Through { n: usize, handle: Vec<Option<usize>>, bend: [Option<usize>; 2], closed: bool },
     /// Pulled by points. When it closes, the first ones come once more after the last.
     Pulled { degree: usize, knots: Vec<f64>, weights: Vec<f64>, closed: bool },
 }
@@ -423,13 +436,34 @@ pub struct Fit {
     h: Vec<f64>,
     /// The way and speed at each point.
     d: Vec<Vec2>,
+    /// The second change at both ends, times the square of the length of that span, if it is set.
+    s: [Option<Vec2>; 2],
 }
 
-/// Solves `K x = b` for the free points of a spline through points, where each span adds `(2 1; 1 2) / h`. It is held at the others.
-fn relax(h: &[f64], free: &[bool], closed: bool, b: &mut [Vec2]) {
-    let n = b.len();
+/// The numbers before `1, u, u² …` of what a span is made of: the way from its first point to its last, the speeds at both times its length,
+/// and what is set as second change at each end.
+type Mould = [[f64; 6]; 5];
+fn mould(bend: [bool; 2]) -> &'static Mould {
+    match bend {
+        [false, false] => &[[0.0, 0.0, 3.0, -2.0, 0.0, 0.0], [0.0, 1.0, -2.0, 1.0, 0.0, 0.0], [0.0, 0.0, -1.0, 1.0, 0.0, 0.0], [0.0; 6], [0.0; 6]],
+        [true, false] => &[[0.0, 0.0, 0.0, 4.0, -3.0, 0.0], [0.0, 1.0, 0.0, -3.0, 2.0, 0.0], [0.0, 0.0, 0.0, -1.0, 1.0, 0.0], [0.0, 0.0, 0.5, -1.0, 0.5, 0.0], [0.0; 6]],
+        [false, true] => &[[0.0, 0.0, 6.0, -8.0, 3.0, 0.0], [0.0, 1.0, -3.0, 3.0, -1.0, 0.0], [0.0, 0.0, -3.0, 5.0, -2.0, 0.0], [0.0; 6], [0.0, 0.0, 0.5, -1.0, 0.5, 0.0]],
+        [true, true] => &[[0.0, 0.0, 0.0, 10.0, -15.0, 6.0], [0.0, 1.0, 0.0, -6.0, 8.0, -3.0], [0.0, 0.0, 0.0, -4.0, 7.0, -3.0], [0.0, 0.0, 0.5, -1.5, 1.5, -0.5], [0.0, 0.0, 0.0, 0.5, -1.0, 0.5]],
+    }
+}
+/// The `k`-th change of such a row of numbers at `u`.
+fn poly(c: &[f64; 6], k: usize, u: f64) -> f64 { (k..6).rev().fold(0.0, |s, i| s * u + c[i] * (0..k).map(|j| (i - j) as f64).product::<f64>()) }
+
+/// Solves `K x = b` for the free points of a spline through points, where each span adds `(2 1; 1 2) / h`, and 3 instead of 2 where the bend
+/// at its other end is set. It is held at the others.
+fn relax(h: &[f64], bend: [bool; 2], free: &[bool], closed: bool, b: &mut [Vec2]) {
+    let (n, m) = (b.len(), h.len());
     let mut diag = vec![0.0; n];
-    for (i, h) in h.iter().enumerate() { let j = (i + 1) % n; diag[i] += 2.0 / h; diag[j] += 2.0 / h; }
+    for (i, h) in h.iter().enumerate() {
+        let j = (i + 1) % n;
+        diag[i] += if bend[1] && i + 1 == m { 3.0 } else { 2.0 } / h;
+        diag[j] += if bend[0] && i == 0 { 3.0 } else { 2.0 } / h;
+    }
     for i in 0..n { if !free[i] { b[i] = Vec2::ZERO; } }
     // begins at a held point if there is one: then nothing goes round
     let from = if closed { (0..n).find(|&i| !free[i]) } else { Some(0) };
@@ -476,19 +510,25 @@ impl Recipe {
 
     /// Directions and lengths of a spline through points.
     pub fn fit(&self, p: &[Point2]) -> Fit {
-        let Self::Through { n, handle, closed } = self else { return Fit { h: vec![], d: vec![] } };
+        let Self::Through { n, handle, bend, closed } = self else { return Fit { h: vec![], d: vec![], s: [None; 2] } };
         let (n, m) = (*n, Self::legs(*n, *closed));
         let mut h: Vec<f64> = (0..m).map(|i| p[i].dist(p[(i + 1) % n])).collect();
         // two points in one place: a span of no length has no direction
         let least = (1e-9 * h.iter().sum::<f64>()).max(1e-12);
         for h in &mut h { *h = h.max(least); }
         let mut b = vec![Vec2::ZERO; n];
-        for i in 0..m { let j = (i + 1) % n; let r = (p[j] - p[i]) * (3.0 / (h[i] * h[i])); b[i] += r; b[j] += r; }
-        let mut f = Fit { h, d: vec![Vec2::ZERO; n] };
+        // for the end `k` of a span: whether the bend at the other end of it is set
+        let set = |i: usize, k: usize| if k == 1 { i == 0 && bend[0].is_some() } else { i + 1 == m && bend[1].is_some() };
+        for i in 0..m { let r = (p[(i + 1) % n] - p[i]) * (3.0 / (h[i] * h[i])); for k in 0..2 { b[(i + k) % n] += if set(i, k) { r * 2.0 } else { r }; } }
+        let mut s = [None; 2];
+        for (k, i) in [(0, 0), (1, n - 1)] { if let (Some(q), Some(t)) = (bend[k], handle[i]) { s[k] = Some((p[q] - p[t] * 2.0 + p[i]) * 6.0); } }
+        let mut f = Fit { h, d: vec![Vec2::ZERO; n], s };
         let free: Vec<bool> = handle.iter().map(Option::is_none).collect();
         for i in 0..n { if let Some(q) = handle[i] { f.d[i] = (p[q] - p[i]) * (3.0 / f.mean(i, n, *closed)); } }
-        for i in 0..m { let j = (i + 1) % n; b[i] -= f.d[j] / f.h[i]; b[j] -= f.d[i] / f.h[i]; }
-        relax(&f.h, &free, *closed, &mut b);
+        for i in 0..m { let j = (i + 1) % n; b[i] -= f.d[j] * (if set(i, 0) { 3.0 } else { 1.0 } / f.h[i]); b[j] -= f.d[i] * (if set(i, 1) { 3.0 } else { 1.0 } / f.h[i]); }
+        if let Some(s) = f.s[0] { b[1] -= s / (2.0 * f.h[0] * f.h[0]); }
+        if let Some(s) = f.s[1] { b[m - 1] += s / (2.0 * f.h[m - 1] * f.h[m - 1]); }
+        relax(&f.h, bend.map(|b| b.is_some()), &free, *closed, &mut b);
         for i in 0..n { if free[i] { f.d[i] = b[i]; } }
         f
     }
@@ -497,6 +537,34 @@ impl Recipe {
     pub fn curve(&self, p: &[Point2]) -> Curve {
         Curve::new(match self {
             Self::Ellipse => Shape::Ellipse { c: p[0], u: p[1] - p[0], v: p[2] - p[0] },
+            Self::Through { n, handle, bend, .. } if bend.iter().any(Option::is_some) => {
+                // of the fifth degree, which holds all kinds of spans
+                let (n, f) = (*n, self.fit(p));
+                let ends: Vec<f64> = std::iter::once(0.0).chain(f.h.iter().scan(0.0, |s, h| { *s += h; Some(*s) })).collect();
+                let mut knots = vec![0.0; 6];
+                for i in 1..n - 1 { for _ in 0..if handle[i].is_some() { 4 } else { 3 } { knots.push(ends[i]); } }
+                knots.extend([ends[n - 1]; 6]);
+                // the poles of each span by itself
+                const OVER: [f64; 6] = [1.0, 5.0, 10.0, 10.0, 5.0, 1.0];
+                let own: Vec<[Point2; 6]> = (0..n - 1).map(|i| {
+                    let l = f.parts(p, i);
+                    let c: [Vec2; 6] = std::array::from_fn(|k| l.iter().map(|(m, w)| *w * m[k]).fold(Vec2::ZERO, |a, b| a + b));
+                    let choose = |a: usize, b: usize| (0..b).map(|j| (a - j) as f64 / (j + 1) as f64).product::<f64>();
+                    std::array::from_fn(|k| p[i] + (0..=k).map(|j| c[j] * (choose(k, j) / OVER[j])).fold(Vec2::ZERO, |a, b| a + b))
+                }).collect();
+                let blossom = |i: usize, t: &[f64]| {
+                    let mut b = own[i];
+                    for (r, t) in t.iter().enumerate() { let s = (t - ends[i]) / f.h[i]; for k in 0..5 - r { b[k] = b[k] * (1.0 - s) + b[k + 1] * s; } }
+                    b[0]
+                };
+                let count = knots.len() - 6;
+                let mut poles: Vec<Point2> = (0..count).map(|j| {
+                    let k = (j..j + 6).filter(|&k| knots[k + 1] > knots[k]).max_by(|&a, &b| (knots[a + 1] - knots[a]).total_cmp(&(knots[b + 1] - knots[b]))).unwrap_or(j);
+                    blossom((ends.partition_point(|&e| e <= knots[k]) - 1).min(n - 2), &knots[j + 1..j + 6])
+                }).collect();
+                (poles[0], poles[count - 1]) = (p[0], p[n - 1]);
+                Shape::Spline { degree: 5, knots, poles, weights: vec![] }
+            }
             Self::Through { n, handle, .. } => {
                 let (n, f) = (*n, self.fit(p));
                 let m = f.h.len();
@@ -557,7 +625,7 @@ impl Recipe {
                 }
                 for j in 0..=*degree { out[(f.first + j) % n] += w[0] * f.n[0][j] + w[1] * f.n[1][j] + w[2] * f.n[2][j]; }
             }
-            Self::Through { n, handle, closed } => {
+            Self::Through { n, handle, bend, closed } => {
                 let (n, closed, f) = (*n, *closed, self.fit(p));
                 let m = f.h.len();
                 // which span, and how far along it
@@ -567,39 +635,54 @@ impl Recipe {
                 while i + 1 < m && s >= f.h[i] { s -= f.h[i]; i += 1; }
                 let (j, h) = ((i + 1) % n, f.h[i]);
                 let u = (s / h).clamp(0.0, 1.0);
-                let (u2, u3) = (u * u, u * u * u);
                 let v = p[j] - p[i];
-                // S = p + v·a + h (d·b + e·c), and the same for its changes, which go with 1/h and 1/h²
-                let a = [3.0 * u2 - 2.0 * u3, 6.0 * (u - u2), 6.0 - 12.0 * u];
-                let b = [u - 2.0 * u2 + u3, 1.0 - 4.0 * u + 3.0 * u2, 6.0 * u - 4.0];
-                let c = [u3 - u2, 3.0 * u2 - 2.0 * u, 6.0 * u - 2.0];
+                let l = f.parts(p, i);
+                // S = p + v·a + h (d·b + e·c) + s·x + t·y, and the same for its changes, which go with 1/h and 1/h²
+                let [a, b, c, x, y] = [0, 1, 2, 3, 4].map(|m| [0, 1, 2].map(|k| poly(&l[m].0, k, u)));
                 let (d, e) = (f.d[i], f.d[j]);
                 let mut of_v = Vec2::ZERO;
                 let mut slack = vec![Vec2::ZERO; n];
                 let mut of_h = vec![0.0; m];
+                let mut of_s = [Vec2::ZERO; 2];
                 for k in 0..3 {
                     let q = h.powi(k as i32);
                     of_v += w[k] * (a[k] / q);
                     slack[i] += w[k] * (b[k] * h / q);
                     slack[j] += w[k] * (c[k] * h / q);
                     let k0 = k as f64;
-                    of_h[i] += w[k].dot(v) * a[k] * -k0 / (q * h) + w[k].dot(d * b[k] + e * c[k]) * (1.0 - k0) / q;
+                    of_h[i] += w[k].dot(v * a[k] + l[3].1 * x[k] + l[4].1 * y[k]) * -k0 / (q * h) + w[k].dot(d * b[k] + e * c[k]) * (1.0 - k0) / q;
+                    of_s[0] += w[k] * (x[k] / q);
+                    of_s[1] += w[k] * (y[k] / q);
                 }
                 out[i] += w[0] - of_v;
                 out[j] += of_v;
                 // the directions hang on each other and on all points: what each says about them goes back the same way
                 let free: Vec<bool> = handle.iter().map(Option::is_none).collect();
                 let mut l = slack.clone();
-                relax(&f.h, &free, closed, &mut l);
+                relax(&f.h, bend.map(|b| b.is_some()), &free, closed, &mut l);
                 for (k, &h) in f.h.iter().enumerate() {
                     let q = (k + 1) % n;
                     let (x, y, v) = (l[k], l[q], p[q] - p[k]);
-                    let r = (x + y) * (3.0 / (h * h));
+                    let (d, e) = (f.d[k], f.d[q]);
+                    // what the span says at its first point, and at its last: twice as much of the way where the bend at the other end is set
+                    let (sx, sy) = (if k + 1 == m { f.s[1] } else { None }, if k == 0 { f.s[0] } else { None });
+                    let (gx, gy) = (if sx.is_some() { 2.0 } else { 1.0 }, if sy.is_some() { 2.0 } else { 1.0 });
+                    let r = (x * gx + y * gy) * (3.0 / (h * h));
                     out[q] += r;
                     out[k] -= r;
-                    of_h[k] += (x + y).dot(v) * (-6.0 / (h * h * h)) + (x.dot(f.d[k] * 2.0 + f.d[q]) + y.dot(f.d[k] + f.d[q] * 2.0)) / (h * h);
-                    if !free[k] { slack[k] -= y / h; }
-                    if !free[q] { slack[q] -= x / h; }
+                    of_h[k] += (x * gx + y * gy).dot(v) * (-6.0 / (h * h * h));
+                    of_h[k] += (x.dot(if sx.is_some() { (d + e) * 3.0 } else { d * 2.0 + e }) + y.dot(if sy.is_some() { (d + e) * 3.0 } else { d + e * 2.0 })) / (h * h);
+                    if let Some(s) = sx { of_h[k] -= x.dot(s) / (h * h * h); of_s[1] += x / (2.0 * h * h); }
+                    if let Some(s) = sy { of_h[k] += y.dot(s) / (h * h * h); of_s[0] -= y / (2.0 * h * h); }
+                    if !free[k] { slack[k] -= y * (if sy.is_some() { 3.0 } else { 1.0 } / h); }
+                    if !free[q] { slack[q] -= x * (if sx.is_some() { 3.0 } else { 1.0 } / h); }
+                }
+                for (k, i) in [(0, 0), (1, n - 1)] {
+                    let (Some(q), Some(t)) = (bend[k], handle[i]) else { continue };
+                    let r = of_s[k] * 6.0;
+                    out[q] += r;
+                    out[t] -= r * 2.0;
+                    out[i] += r;
                 }
                 for k in 0..n {
                     let Some(q) = handle[k] else { continue };
@@ -620,8 +703,23 @@ impl Recipe {
         }
     }
 
+    /// At its two ends: the point there, the one that gives the direction, and the one that gives the bend then. `None` where these are not all its own.
+    pub fn last(&self, all: usize) -> Option<Vec<[usize; 3]>> {
+        match self {
+            Self::Pulled { degree: 2.., closed: false, .. } if all > 3 => Some(vec![[0, 1, 2], [all - 1, all - 2, all - 3]]),
+            Self::Through { n, handle, bend, closed: false } => Some([(0, bend[0]), (*n - 1, bend[1])].into_iter().filter_map(|(i, b)| Some([i, handle[i]?, b?])).collect()),
+            _ => None,
+        }
+    }
     /// Where the handle of point `k` ends that changes nothing.
     pub fn handle_at(&self, p: &[Point2], k: usize, n: usize, closed: bool) -> Point2 { let f = self.fit(p); p[k] + f.d[k] * (f.mean(k, n, closed) / 3.0) }
+    /// Where the point for the bend at the first or the last point goes so that nothing changes. There has to be a handle.
+    pub fn bend_at(&self, p: &[Point2], last: bool) -> Option<Point2> {
+        let Self::Through { n, handle, closed: false, .. } = self else { return None };
+        let (i, c) = (if last { *n - 1 } else { 0 }, self.curve(p));
+        let h = if last { p[n - 2] } else { p[1] }.dist(p[i]);
+        Some(p[handle[i]?] * 2.0 - p[i] + c.eval(c.domain()[usize::from(last)])[2] * (h * h / 6.0))
+    }
     /// Whether one of these points comes twice: that makes a curve close in itself or stand still. Only one that is pulled may end where it begins.
     pub fn doubles<P: PartialEq>(&self, p: &[P]) -> bool {
         let ring = matches!(self, Self::Pulled { closed: false, .. }) && p.len() > 3 && p.first() == p.last();
@@ -631,8 +729,9 @@ impl Recipe {
     pub fn wrong(&self, count: usize) -> Option<&'static str> {
         match self {
             Self::Ellipse => (count != 3).then_some("An ellipse has three points."),
-            Self::Through { n, handle, closed } => {
-                let mut l: Vec<usize> = handle.iter().flatten().copied().collect();
+            Self::Through { n, handle, bend, closed } => {
+                let mut l: Vec<usize> = handle.iter().chain(bend).flatten().copied().collect();
+                if bend.iter().any(Option::is_some) && *closed || (0..2).any(|k| bend[k].is_some() && handle.get(k * (n.max(&1) - 1)).copied().flatten().is_none()) { return Some("The bend of this curve is set where it has no direction."); }
                 l.sort_unstable();
                 (*n < if *closed { 3 } else { 2 } || handle.len() != *n || l.iter().copied().ne(*n..count)).then_some("The handles of this curve do not belong to its points.")
             }
@@ -672,6 +771,13 @@ impl Recipe {
 }
 
 impl Fit {
+    /// What the span `i` is made of, each with its numbers.
+    fn parts(&self, p: &[Point2], i: usize) -> [(&'static [f64; 6], Vec2); 5] {
+        let (j, h) = ((i + 1) % p.len().min(self.d.len()), self.h[i]);
+        let s = [if i == 0 { self.s[0] } else { None }, if i + 1 == self.h.len() { self.s[1] } else { None }];
+        let m = mould(s.map(|s| s.is_some()));
+        [(&m[0], p[j] - p[i]), (&m[1], self.d[i] * h), (&m[2], self.d[j] * h), (&m[3], s[0].unwrap_or(Vec2::ZERO)), (&m[4], s[1].unwrap_or(Vec2::ZERO))]
+    }
     /// The spans before and after a point.
     fn beside(&self, i: usize, n: usize, closed: bool) -> [Option<usize>; 2] {
         [if i > 0 { Some(i - 1) } else if closed { Some(n - 1) } else { None }, Some(i).filter(|&i| i < self.h.len())]
@@ -712,7 +818,9 @@ mod tests {
                     let mut p: Vec<Point2> = (0..n).map(|_| d.point()).collect();
                     let mut handle = vec![None; n];
                     for (i, h) in handle.iter_mut().enumerate() { if some == 1 && (i == 0 || i == n - 1) || some == 2 && d.next() < 0.5 { *h = Some(p.len()); let q = p[i] + d.point() * 0.3; p.push(q); } }
-                    l.push((Recipe::Through { n, handle, closed }, p));
+                    let mut bend = [None; 2];
+                    if !closed { for (k, i) in [(0, 0), (1, n - 1)] { if let Some(t) = handle[i] && d.next() < 0.7 { bend[k] = Some(p.len()); p.push(p[t] + (d.point() - Vec2::new(50.0, 30.0)) * 0.3); } } }
+                    l.push((Recipe::Through { n, handle, bend, closed }, p));
                 }
                 for degree in 1..5.min(n) {
                     let p: Vec<Point2> = (0..n).map(|_| d.point()).collect();
@@ -732,12 +840,12 @@ mod tests {
             let c = r.curve(&p);
             for k in 0..p.len() { if let Some(t) = r.knot(&p, k) { assert!(c.at(t).dist(p[k]) < 1e-9, "{r:?} misses point {k}"); } }
             if let Shape::Spline { knots, .. } = &c.shape {
-                let smooth = matches!(&r, Recipe::Through { handle, .. } if handle.iter().all(Option::is_none));
+                let smooth = matches!(&r, Recipe::Through { handle, closed, .. } if handle.iter().skip(1).rev().skip(usize::from(!closed)).all(Option::is_none));
                 for &t in knots { if t > c.domain()[0] && t < c.domain()[1] {
                     let (a, b) = (c.eval(t - 1e-9), c.eval(t + 1e-9));
                     assert!(a[0].dist(b[0]) < 1e-5);
                     if let Recipe::Through { .. } = r { assert!(a[1].dist(b[1]) < 1e-5); }
-                    if smooth { assert!(a[2].dist(b[2]) < 1e-5); }
+                    if smooth { assert!(a[2].dist(b[2]) < 1e-5, "{r:?} {p:?} at {t}: {a:?} {b:?} {knots:?}"); }
                 } }
                 if let (Recipe::Through { closed: true, handle, .. }, [a, b]) = (&r, c.domain()) {
                     assert!(c.eval(a)[1].dist(c.eval(b)[1]) < 1e-9 && (handle[0].is_some() || c.eval(a)[2].dist(c.eval(b)[2]) < 1e-9));

@@ -8,7 +8,8 @@ Falkonda is two programs in one window:
 - **Circuit boards:** schematic, automatic placement and routing, 3D, simulation, factory files. It opens and saves KiCad's own files.
   Everything it can do, with measured numbers: [falkonda-ecad](https://github.com/falkonda/falkonda-ecad).
 - **3D parts:** sketches with rules, extrude, revolve, sweep, loft, holes, threads, rounds, shells, patterns, sections, a script for each
-  part, assemblies with joints, strength and heat, workshop drawings, realistic pictures and product videos. It opens STEP, Fusion 360 and SolidWorks files. [How it is built](cad/docs/APP.md).
+  part, sheet metal, assemblies with joints and screws, strength and heat, workshop drawings, 3D printing, realistic pictures and product videos. It opens STEP,
+  Fusion 360, SolidWorks, DXF, SVG and STL files. [How it is built](cad/docs/APP.md).
 
 ![The case that Falkonda made around a weather station: its lid lifted, holes for the screws, the plug, the lights and a button](docs/pictures/board-and-case.webp)
 
@@ -29,7 +30,7 @@ Falkonda is two programs in one window:
 To be sure that a file is the one built here, compare it with `SHA256SUMS` on the [release](https://github.com/falkonda/falkonda/releases/latest),
 or ask GitHub: `gh attestation verify Falkonda-Setup.exe -R falkonda/falkonda`.
 
-**New versions come by themselves.** Falkonda looks for one once a day, tells you what is new, and puts it in when you say so. If the new one does
+**New versions come by themselves.** Falkonda looks for one every few hours, tells you what is new, and puts it in when you say so. If the new one does
 not start, the old one comes back. You can switch that off under Settings.
 
 ## First steps
@@ -63,6 +64,7 @@ If the graphics card makes trouble, Falkonda tries other ways to draw by itself 
 - **Windows** was hardly tried on real computers so far. **macOS** has never been tried.
 - **3D parts:** strength and heat are an estimate for single parts, not for assemblies. Some rounds fail where many edges meet;
   Falkonda says so then. A ball cut by a rod that just touches its pole can come out empty or whole without a warning.
+- **3D printing, sheet metal and boards that bend** were checked by calculation and tests only. Nothing was made from them yet.
 - **Pictures on the graphics card** need an NVIDIA card from 2018 or later. Without one the processor does it.
 
 ## Something is wrong?

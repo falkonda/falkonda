@@ -60,7 +60,7 @@ pub fn slices(a: &App) -> Vec<Slice> {
         };
     }
     if w.sketch.is_some() { return crate::sketch::view::slices(a); }
-    if w.tool.is_some() { return vec![Slice { off: !a.tool_ready(), ..s("check", "OK", act(|a| a.leave_tool(true))) }, fit(), s("close", "Cancel", act(|a| a.leave_tool(false))), look()]; }
+    if w.tool.is_some() { return vec![Slice { off: !a.tool_ready(), ..s("check", "OK", act(|a| a.image_done(true))) }, fit(), s("close", "Cancel", act(|a| a.image_done(false))), look()]; }
     match w.sel.first().map(|p| &p.what) {
         Some(Sel::Face(f)) if w.is_flat(f) => vec![tool("sketch"), tool("hole"), tool("round"), tool("section"), look(), tool("measure"), own(), tool("extrude")],
         Some(Sel::Face(_)) => vec![look(), tool("round"), tool("chamfer"), tool("section"), all(), tool("measure"), own(), tool("draft")],

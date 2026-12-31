@@ -6,6 +6,8 @@ use std::sync::Arc;
 
 impl Desk {
     fn draft(&self) -> &Sketch { &self.app().session().expect("no sketch is open").sk }
+    /// Takes a tool whose name may not stand on the bar, since there is no room for all of them.
+    pub fn take_pen(&mut self, id: &'static str) -> &mut Self { self.s.f.app.pencil(Some(id)); self.go("wait 20") }
     pub fn twice(&mut self, x: f64, y: f64) -> &mut Self { let p = self.at(x, y); self.go(&format!("double {p}")) }
     pub fn hover(&mut self, x: f64, y: f64) -> &mut Self { let p = self.at(x, y); self.go(&format!("move {p}")) }
     fn pull(&mut self, a: (f64, f64), b: (f64, f64)) -> &mut Self {
@@ -115,7 +117,7 @@ fn points_and_directions_of_a_curve() {
 #[test]
 fn an_ellipse_with_typed_numbers() {
     let mut d = Desk::sketch("oval");
-    d.go("click Ellipse").click(0.0, 0.0).hover(20.0, 0.3).go("type 25; key Enter").hover(3.0, 9.0).go("type 12.5; key Enter; key Esc; key Esc");
+    d.take_pen("ellipse").click(0.0, 0.0).hover(20.0, 0.3).go("type 25; key Enter").hover(3.0, 9.0).go("type 12.5; key Enter; key Esc; key Esc");
     let Piece::Free(_) = d.shape() else { panic!() };
     d.passes(25.0, 0.0); d.passes(0.0, 12.5); d.passes(-25.0 * 0.6, -12.5 * 0.8);
     let list = &d.app().session().unwrap().know.regions.list;
@@ -132,7 +134,7 @@ fn an_ellipse_with_typed_numbers() {
 #[test]
 fn a_part_of_an_ellipse() {
     let mut d = Desk::sketch("arch");
-    d.go("click Ellipse; click A part").click(0.0, 0.0).click(30.0, 0.0).click(0.0, 15.0).click(30.0, 0.0).hover(20.0, 14.0).hover(0.0, 15.0).hover(-20.0, 14.0).click(-30.0, 0.0).go("key Esc; key Esc");
+    d.take_pen("ellipse").go("click A part").click(0.0, 0.0).click(30.0, 0.0).click(0.0, 15.0).click(30.0, 0.0).hover(20.0, 14.0).hover(0.0, 15.0).hover(-20.0, 14.0).click(-30.0, 0.0).go("key Esc; key Esc");
     assert_eq!(d.draft().entities().iter().filter(|e| !e.help).count(), 1, "{}", d.told());
     d.passes(0.0, 15.0); d.passes(30.0, 0.0); d.passes(-30.0, 0.0);
     assert!(d.beside(0.0, -15.0) > 20.0, "it goes the way of the hand");
@@ -147,7 +149,7 @@ fn a_conic_between_two_lines() {
     let mut d = Desk::sketch("conic");
     d.go("key L").click(-30.0, -20.0).click(-30.0, 0.0).go("key Esc").click(0.0, 20.0).click(30.0, 20.0).go("key Esc; key Esc");
     // it leaves both lines smoothly where the pointer comes near that corner
-    d.go("click Conic").click(-30.0, 0.0).click(0.0, 20.0).hover(-29.6, 19.5);
+    d.take_pen("conic").click(-30.0, 0.0).click(0.0, 20.0).hover(-29.6, 19.5);
     assert_eq!(d.app().pointer_word().map(|w| w.0).as_deref(), Some("Smooth at both ends"));
     d.click(-29.6, 19.5).hover(-22.0, 13.0).go("type 0.5; key Enter; key Esc; key Esc");
     let id = d.curve();

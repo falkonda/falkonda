@@ -35,6 +35,7 @@ pub fn overlay(v: &mut V<'_>, plate: &mut Plate) {
         return;
     }
     if a.norms_aims() { crate::norms::overlay(v, w, q, plate); return; }
+    if a.fasten_on() { crate::fasten::overlay(v, w, q, plate); return; }
     // the axis of a joint that is picked or pointed at
     if let Some(On::Joint(id)) = q.hot.or(if let [s] = q.sel[..] { Some(s) } else { None }) && q.apart <= 0.0 && let Some(j) = mech.joint(id) && let Some((o, z)) = at(&j.a) {
         let far = size * 0.12;
@@ -95,6 +96,7 @@ pub fn strip(v: &mut V<'_>, mut r: El, tool: Tool<'_>, rule: &dyn Fn() -> El) ->
     let mut put = |ic: &'static str, name: &'static str, key: &'static str, say: &'static str, on: bool, ok: bool, does: Act| all.push(Item { ic, name, key, say, on, ok, does });
     put("insert", "Insert", "I", "A part of this project, a new one, or a file\nAlso known as Component, Place", false, true, act(|a| a.insert_menu(To::Key(key(("tool", "Insert"))), Side::Below)));
     put("norm", "Standard parts", "", "Screws, nuts, bearings and profiles. They find the hole and their size by themselves\nAlso known as Toolbox, Content Center", a.norms.is_some(), true, act(|a| if !a.close_norms() { a.open_norms(); }));
+    put("fasten", "Fasten", "F", "Fills every empty hole with the right screw, and drills where there is none\nAlso known as Insert fastener, Bolted connection, Smart Fasteners", a.fasten_on(), !q.pieces.is_empty(), act(|a| if !a.close_fasten() { a.open_fasten(); }));
     put("joint", "Joint", "J", "Holds two parts together and says how they move\nAlso known as Mate, Constraint", q.joining.is_some(), many, act(|a| a.join_start()));
     put("group", "Group", "G", "Puts what is picked together\nAlso known as Subassembly", false, !q.comps().is_empty(), act(|a| a.group()));
     put("pin", "Ground", "", "What is picked never moves\nAlso known as Fix", q.comp().and_then(|c| q.doc.mech.component(c)).is_some_and(|c| c.ground), q.comp().is_some(), act(|a| if let Some(c) = a.asm().and_then(|q| q.comp()) { let on = a.mech().and_then(|m| m.component(c)).is_some_and(|c| c.ground); a.fix_comp(c, !on); }));
@@ -133,6 +135,7 @@ pub fn hint(a: &App) -> String {
     if q.play.is_some() { return "**Esc** stops it".into(); }
     if let Some(j) = &q.joining { return if j.first.is_none() { "**Click** a place on one part, **Esc** to leave".into() } else { "**Click** the place on the other part, **Esc** to leave".into() }; }
     if a.norms_aims() { return "**Click** a hole to fill it, **drag** to turn the view, **Esc** when done".into(); }
+    if a.fasten_on() { return "**Click** a hole, or a place where two parts touch, **Alt** puts it just there, **Esc** when done".into(); }
     if q.list { return "**Click** a line to see where its parts are, **Esc** closes the list".into(); }
     if q.doc.mech.components().is_empty() { return "**I** puts a part in".into(); }
     match q.sel[..] {

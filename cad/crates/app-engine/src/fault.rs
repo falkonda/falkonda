@@ -1,4 +1,5 @@
 //! What does not work: why, where, and what would help. Everything that would help can be done with one click.
+use app_doc::names::Face;
 use app_doc::steps::{Blend, Does, Region, To};
 use app_doc::{At, Part};
 use kern_math::Vec3;
@@ -22,6 +23,10 @@ pub enum Mend {
     Flip(u32),
     /// The shape of a sweep is put at the beginning of its way.
     Put(u32),
+    /// A wall stands on the other side of its lines, or on both.
+    Stand(u32, app_doc::steps::Stands),
+    /// A rib grows the other way of the two.
+    Grow(u32, app_doc::steps::Grows),
     /// Another screw of the table.
     Size(u32, String),
     /// The thread is only drawn.
@@ -29,6 +34,8 @@ pub enum Mend {
     Shapes(u32, Vec<Region>),
     /// Takes these out of the edges and faces a step works on, by their place in the list.
     Drop(u32, Vec<usize>),
+    /// Deletes all these faces, not only those that were picked.
+    Erase(u32, Vec<Face>),
     Delete(u32),
 }
 
@@ -43,6 +50,7 @@ impl Fix {
         let gone = || "This step is not there any more".to_string();
         match &self.does {
             Mend::Set(at, v) => p.set_value(at, *v).map(|_| ()),
+            Mend::Erase(id, v) => { if let Does::Erase(e) = &mut p.step_mut(*id).ok_or_else(gone)?.does { e.faces.clone_from(v); } Ok(()) }
             Mend::Delete(id) => { p.remove(&[*id]); Ok(()) }
             Mend::Result(id, b) => {
                 if let Some(r) = p.step_mut(*id).ok_or_else(gone)?.does.blend_mut() { *r = b.clone(); }
@@ -51,13 +59,15 @@ impl Fix {
             Mend::To(id, to) => { match &mut p.step_mut(*id).ok_or_else(gone)?.does { Does::Extrude(e) => e.to = to.clone(), Does::Simple(e) => e.to = to.clone(), Does::Hole(h) => h.h = None, _ => {} } Ok(()) }
             Mend::Size(id, name) => { match &mut p.step_mut(*id).ok_or_else(gone)?.does { Does::Thread(q) => { q.size.clone_from(name); q.pitch = None; } Does::Hole(h) => h.screw.clone_from(name), Does::Norm(n) => n.size.clone_from(name), _ => {} } Ok(()) }
             Mend::Draw(id) => { if let Does::Thread(q) = &mut p.step_mut(*id).ok_or_else(gone)?.does { q.real = false; } Ok(()) }
+            Mend::Stand(id, side) => { match &mut p.step_mut(*id).ok_or_else(gone)?.does { Does::Extrude(e) => e.stands = side.clone(), Does::Revolve(e) => e.stands = side.clone(), Does::Rib(e) => e.stands = side.clone(), Does::Thicken(e) => e.stands = side.clone(), _ => {} } Ok(()) }
+            Mend::Grow(id, how) => { if let Does::Rib(e) = &mut p.step_mut(*id).ok_or_else(gone)?.does { e.grows = how.clone(); } Ok(()) }
             Mend::Put(id) => { if let Does::Sweep(e) = &mut p.step_mut(*id).ok_or_else(gone)?.does { e.put = true; } Ok(()) }
-            Mend::Flip(id) => { match &mut p.step_mut(*id).ok_or_else(gone)?.does { Does::Extrude(e) => e.flip = !e.flip, Does::Simple(e) => e.flip = !e.flip, Does::Revolve(e) => e.flip = !e.flip, Does::Project(e) => e.flip = !e.flip, _ => {} } Ok(()) }
-            Mend::Shapes(id, v) => { match &mut p.step_mut(*id).ok_or_else(gone)?.does { Does::Extrude(e) => e.shapes = v.clone(), Does::Revolve(e) => e.shapes = v.clone(), Does::Sweep(e) => e.shapes = v.clone(), Does::Project(e) => e.shapes = v.clone(), _ => {} } Ok(()) }
+            Mend::Flip(id) => { match &mut p.step_mut(*id).ok_or_else(gone)?.does { Does::Extrude(e) => e.flip = !e.flip, Does::Simple(e) => e.flip = !e.flip, Does::Revolve(e) => e.flip = !e.flip, Does::Project(e) => e.flip = !e.flip, Does::Rib(e) => e.flip = !e.flip, d => if let Some(f) = d.flip_mut() { *f = !*f; } } Ok(()) }
+            Mend::Shapes(id, v) => { match &mut p.step_mut(*id).ok_or_else(gone)?.does { Does::Extrude(e) => e.shapes = v.clone(), Does::Revolve(e) => e.shapes = v.clone(), Does::Sweep(e) => e.shapes = v.clone(), Does::Sheet(e) => e.shapes = v.clone(), Does::Plate(e) => e.shapes = v.clone(), Does::Project(e) => e.shapes = v.clone(), _ => {} } Ok(()) }
             Mend::Drop(id, out) => {
                 let mut i = 0..;
                 let mut keep = || !out.contains(&i.next().unwrap_or(0));
-                match &mut p.step_mut(*id).ok_or_else(gone)?.does { Does::Round(r) => r.at.retain(|_| keep()), Does::Chamfer(r) => r.at.retain(|_| keep()), Does::Shell(q) => q.open.retain(|_| keep()), Does::Draft(q) => q.faces.retain(|_| keep()), Does::Project(q) => q.onto.retain(|_| keep()), Does::Sketch(q) => q.ties.retain(|_| keep()), Does::Thread(q) => q.on.retain(|_| keep()), _ => {} }
+                match &mut p.step_mut(*id).ok_or_else(gone)?.does { Does::Round(r) => r.at.retain(|_| keep()), Does::Chamfer(r) => r.at.retain(|_| keep()), Does::Shell(q) => q.open.retain(|_| keep()), Does::Flange(q) => q.edges.retain(|_| keep()), Does::Hem(q) => q.edges.retain(|_| keep()), Does::Draft(q) => q.faces.retain(|_| keep()), Does::Erase(q) => q.faces.retain(|_| keep()), Does::Sheet(q) => q.faces.retain(|_| keep()), Does::Extend(q) => q.edges.retain(|_| keep()), Does::Patch(q) => q.edges.retain(|_| keep()), Does::Ruled(q) => q.edges.retain(|_| keep()), Does::Swap(q) => q.faces.retain(|_| keep()), Does::Project(q) => q.onto.retain(|_| keep()), Does::Sketch(q) => q.ties.retain(|_| keep()), Does::Thread(q) => q.on.retain(|_| keep()), _ => {} }
                 Ok(())
             }
         }
@@ -70,7 +80,7 @@ pub enum Stop { Cancelled, Fault(Box<Fault>), /** It would have to be made anew,
 pub type Do<T> = Result<T, Stop>;
 
 impl From<Fault> for Stop { fn from(f: Fault) -> Self { Stop::Fault(Box::new(f)) } }
-impl From<KernelError> for Stop { fn from(e: KernelError) -> Self { if e.kind == ErrorKind::Cancelled { Stop::Cancelled } else { Fault::new(sentence(&e.message)).into() } } }
+impl From<KernelError> for Stop { fn from(e: KernelError) -> Self { if e.kind == ErrorKind::Cancelled { Stop::Cancelled } else { let mut s = sentence(&e.message); if s.ends_with("inside to work on") || s.ends_with("cut or be joined") { s += ". Give it a thickness first"; } Fault::new(s).into() } } }
 
 pub fn no<T>(why: impl Into<String>) -> Do<T> { Err(Fault::new(why).into()) }
 

@@ -82,13 +82,13 @@ impl Sketch {
                     let hole = n.rows.iter().any(|r| r.closed && inside(r.segs.iter(), self.pt(c)));
                     file(if hole { "hole" } else { "circle" }, self.pt(c), Of::Thing(e.id));
                 }
-                Entity::Ellipse { ends: None, .. } | Entity::Spline(_) if e.what.ends().is_none() && !e.help => {
+                Entity::Ellipse { ends: None, .. } | Entity::Spline(_) | Entity::Beside(_) if e.what.ends().is_none() && !e.help => {
                     let mid = self.piece_of(&e.what).map_or(Point2::ZERO, |g| { let (lo, hi) = g.bounds(); lo.lerp(hi, 0.5) });
                     let hole = n.rows.iter().any(|r| r.closed && inside(r.segs.iter(), mid));
                     file(if hole { "hole" } else { e.what.word() }, mid, Of::Thing(e.id));
                 }
                 Entity::Circle { c, .. } => file("help circle", self.pt(c), Of::Thing(e.id)),
-                Entity::Line { .. } | Entity::Arc { .. } | Entity::Ellipse { .. } | Entity::Spline(_) => if e.help || !n.rows[n.row[&e.id]].closed { file(&format!("{help}{}", e.what.word()), middle(e.id), Of::Thing(e.id)); },
+                Entity::Line { .. } | Entity::Arc { .. } | Entity::Ellipse { .. } | Entity::Spline(_) | Entity::Beside(_) => if e.help || !n.rows[n.row[&e.id]].closed { file(&format!("{help}{}", e.what.word()), middle(e.id), Of::Thing(e.id)); },
                 Entity::Dot { p } if !e.help => file("point", self.pt(p), Of::Dot(e.id, n.root[p.0 as usize])),
                 _ => {}
             }

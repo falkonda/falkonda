@@ -117,7 +117,8 @@ fn nearest(d: &app_trial::Drawn, at: Vec3, face: Option<u32>) -> Option<usize> {
 /// The bodies of a part, as the question needs them, and which ones they are.
 pub fn bodies(w: &Work) -> (Vec<Body>, Vec<usize>) {
     let mut which = vec![];
-    let l = w.shown.iter().enumerate().filter(|(_, s)| !w.part.look(s.solid.id).hide).map(|(i, s)| {
+    // a surface has nothing in it that could bend or get warm
+    let l = w.shown.iter().enumerate().filter(|(_, s)| !w.part.look(s.solid.id).hide && !s.solid.body.sheet).map(|(i, s)| {
         which.push(i);
         let p = |v: Vec3| [v.x, v.y, v.z];
         let rounds = s.seen.faces.iter().map(|f| if let Sits::Cylinder { o, axis, r } = f.sits { Some(Round { o: p(o), axis: p(axis), r, hollow: f.hollow }) } else { None }).collect();
@@ -289,6 +290,8 @@ impl App {
             self.show_table(false);
             self.close_picture();
             self.close_paper();
+            self.close_flat();
+            self.close_print();
             self.close_trial();
             let clock = self.clock;
             let t = self.t;

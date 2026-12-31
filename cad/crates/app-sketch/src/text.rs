@@ -1,5 +1,6 @@
 //! A sketch as plain text and back: one thing on each line, and every number exact to its last bit.
 
+use crate::beside::Beside;
 use crate::curve::Recipe;
 use crate::model::{Axis, ConId, ConKind as K, Constraint, Drawn, Entity, EntityId, PointId, Sketch, Span, Spline};
 use crate::words::{Refusal, say};
@@ -9,7 +10,7 @@ use std::str::FromStr;
 use std::sync::Arc;
 
 /// Counts up when a text of today could no longer be read the way it is meant.
-const VERSION: u32 = 2;
+const VERSION: u32 = 4;
 /// No sketch gives out so many numbers. Above it there is room to count on, up to the numbers that stand for the axes.
 const LAST: u32 = 1 << 31;
 /// Nothing in a sketch gets this large, and beyond it squares of squares would overflow.
@@ -36,7 +37,7 @@ impl Sketch {
     /// ```
     ///
     /// Free curves are `ellipse centre end end`, with `from p q` for a part of it, `through 3 p1 to p4 p2 p3` for a spline through points, where
-    /// `to` names the end of a handle, and `pulled 3 degree 2 p1 p2 p3 knots 0 0 0 1 1 1` for one that is pulled by them, with `by 0.7` for a weight.
+    /// `to` names the end of a handle and `bend` the point that says how much an end bends, and `pulled 3 degree 2 p1 p2 p3 knots 0 0 0 1 1 1` for one that is pulled by them, with `by 0.7` for a weight.
     ///
     /// `p0` is the origin and `X` and `Y` are the axes; they are always there and have no line of their own.
     pub fn to_text(&self) -> String {
@@ -48,7 +49,7 @@ impl Sketch {
 
     fn write(&self, out: &mut String) -> std::fmt::Result {
         // one without free curves can still be read by those who do not know them
-        let version = if self.ents.iter().any(|e| e.what.is_curve()) { VERSION } else { 1 };
+        let version = if self.bends() { VERSION } else if self.ents.iter().any(|e| e.what.beside().is_some()) { 3 } else if self.ents.iter().any(|e| e.what.is_curve()) { 2 } else { 1 };
         writeln!(out, "sketch {version} last {}", self.n)?;
         for (i, p) in self.pts.iter().enumerate().skip(1) {
             let id = PointId(i as u32);
@@ -59,6 +60,13 @@ impl Sketch {
             match *what {
                 Entity::Ellipse { c, a, b, ends } => { write!(out, "ellipse {c} {a} {b}")?; if let Some([p, q]) = ends { write!(out, " from {p} {q}")?; } }
                 Entity::Spline(ref s) => write_spline(out, s)?,
+                Entity::Beside(ref b) => {
+                    write!(out, "beside {}", exact(b.r))?;
+                    if let Some(e) = b.of.filter(|&e| self.index(e).is_some()) { write!(out, " of {e}")?; }
+                    if let Some(ends) = b.ends { for (word, p, l) in [("from", ends[0], b.level[0]), ("to", ends[1], b.level[1])] { write!(out, " {word} {p}")?; if let Some(l) = l { write!(out, " level {l}")?; } } }
+                    out.push(' ');
+                    if b.base.recipe == Recipe::Ellipse { out.push_str("ellipse"); for p in &b.base.pts { write!(out, " {p}")?; } } else { write_spline(out, &b.base)?; }
+                }
                 Entity::Line { a, b } => write!(out, "line {a} {b}")?,
                 Entity::Circle { c, r } => write!(out, "circle {c} {}", exact(r))?,
                 Entity::Arc { c, a, b } => write!(out, "arc {c} {a} {b}")?,
@@ -128,6 +136,29 @@ impl Sketch {
                     if c == a || c == b || a == b { return Err("the three points of this ellipse are not different".into()); }
                     Entity::Ellipse { c, a, b, ends: if l.flag("from") { Some([l.point(self)?, l.point(self)?]) } else { None } }
                 }
+                "beside" => {
+                    let r = l.number()?;
+                    // it may have been drawn before this one or after it
+                    let of = if l.flag("of") { Some(l.id::<EntityId>("curve")?) } else { None };
+                    let (mut ends, mut level) = (None, [None; 2]);
+                    if l.flag("from") {
+                        let p = l.point(self)?;
+                        if l.flag("level") { level[0] = Some(l.point(self)?); }
+                        l.expect("to")?;
+                        ends = Some([p, l.point(self)?]);
+                        if l.flag("level") { level[1] = Some(l.point(self)?); }
+                    }
+                    let base = match match l.word()? {
+                        "ellipse" => Entity::Spline(Arc::new(Spline { pts: vec![l.point(self)?, l.point(self)?, l.point(self)?], recipe: Recipe::Ellipse })),
+                        "through" => l.through(self)?,
+                        "pulled" => l.pulled(self)?,
+                        w => return Err(strange(w)),
+                    } { Entity::Spline(s) => s, _ => return Err("this copy has no base".into()) };
+                    if base.recipe.doubles(&base.pts) { return Err("a point of this curve comes twice".into()); }
+                    let round = base.recipe == Recipe::Ellipse || base.is_closed() || base.pts.first() == base.pts.last();
+                    if ends.is_none() && !round { return Err("this copy needs two ends".into()); }
+                    Entity::Beside(Arc::new(Beside { base, of, r, ends, level }))
+                }
                 "through" => l.through(self)?,
                 "pulled" => l.pulled(self)?,
                 "dot" => Entity::Dot { p: l.point(self)? },
@@ -171,6 +202,7 @@ impl Sketch {
             "square" => K::Square(l.thing(self)?, l.thing(self)?),
             "inline" => K::Inline(l.thing(self)?, l.thing(self)?),
             "tangent" => K::Tangent(l.thing(self)?, l.thing(self)?),
+            "curvature" => K::Curvature(l.thing(self)?, l.thing(self)?),
             "equal" => K::Equal(l.thing(self)?, l.thing(self)?),
             "concentric" => K::Concentric(l.thing(self)?, l.thing(self)?),
             "alike" => K::Alike(l.point(self)?, l.point(self)?, l.thing(self)?),
@@ -211,9 +243,13 @@ impl Sketch {
 
 fn write_spline(out: &mut String, s: &Spline) -> std::fmt::Result {
     match &s.recipe {
-        Recipe::Through { n, handle, closed } => {
+        Recipe::Through { n, handle, bend, closed } => {
             write!(out, "through {n}{}", if *closed { " closed" } else { "" })?;
-            for (p, h) in s.pts.iter().zip(handle) { write!(out, " {p}")?; if let Some(h) = h { write!(out, " to {}", s.pts[*h])?; } }
+            for (i, (p, h)) in s.pts.iter().zip(handle).enumerate() {
+                write!(out, " {p}")?;
+                if let Some(h) = h { write!(out, " to {}", s.pts[*h])?; }
+                for (k, at) in [(0, 0), (1, n - 1)] { if let Some(b) = bend[k].filter(|_| i == at) { write!(out, " bend {}", s.pts[b])?; } }
+            }
         }
         Recipe::Pulled { degree, knots, weights, closed } => {
             write!(out, "pulled {} degree {degree}{}", s.pts.len(), if *closed { " closed" } else { "" })?;
@@ -239,6 +275,7 @@ fn word(k: &K) -> &'static str {
         K::Square(..) => "square",
         K::Inline(..) => "inline",
         K::Tangent(..) => "tangent",
+        K::Curvature(..) => "curvature",
         K::Equal(..) => "equal",
         K::Concentric(..) => "concentric",
         K::Alike(..) => "alike",
@@ -317,17 +354,20 @@ impl<'a> Line<'a> {
         let p: PointId = self.id("point")?;
         s.point(p).map(|_| p).ok_or_else(|| format!("there is no {p}"))
     }
-    /// `through 3 p1 to p4 p2 p3`: points, some with a handle.
+    /// `through 3 p1 to p4 bend p5 p2 p3`: points, some with a handle, and at the ends also with a bend.
     fn through(&mut self, s: &Sketch) -> Result<Entity, String> {
         let n = self.count()? as usize;
         let closed = self.flag("closed");
-        let (mut pts, mut ends, mut handle) = (vec![], vec![], vec![]);
-        for _ in 0..n {
+        let (mut pts, mut ends, mut handle, mut bend) = (vec![], vec![], vec![], [None; 2]);
+        for i in 0..n {
             pts.push(self.point(s)?);
-            handle.push(if self.flag("to") { ends.push(self.point(s)?); Some(n + ends.len() - 1) } else { None });
+            let mut more = |l: &mut Self, word: &str| -> Result<Option<usize>, String> { Ok(if l.flag(word) { ends.push(l.point(s)?); Some(n + ends.len() - 1) } else { None }) };
+            handle.push(more(self, "to")?);
+            // a curve of two points can have one at both
+            if i == 0 || i + 1 == n { bend[usize::from(i > 0)] = more(self, "bend")?; }
         }
         pts.extend(ends);
-        Self::spline(pts, Recipe::Through { n, handle, closed })
+        Self::spline(pts, Recipe::Through { n, handle, bend, closed })
     }
     /// `pulled 3 degree 2 p1 by 1 p2 by 0.7 p3 by 1 knots 0 0 0 1 1 1`
     fn pulled(&mut self, s: &Sketch) -> Result<Entity, String> {

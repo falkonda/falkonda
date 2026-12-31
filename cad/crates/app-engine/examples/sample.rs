@@ -124,7 +124,7 @@ fn main() {
     let mut bores = vec![];
     for (step, side, on) in [(s1, Side::Seat, top), (s1, Side::Bore, bottom), (s2, Side::Seat, top), (s2, Side::Bore, bottom), (bolts, Side::Seat, top)] { bores.extend(edges(&b, &|g, h| *g == on && h.step == step && h.side == side)); }
     assert_eq!(bores.len(), 10);
-    add(&mut p, "Chamfer bores", Does::Chamfer(Chamfer { at: bores, r: 0.6.into(), other: None }));
+    add(&mut p, "Chamfer bores", Does::Chamfer(Chamfer { at: bores, r: 0.6.into(), ..Default::default() }));
     let b = build(&p);
     b.refresh(&mut p);
     let m = b.bodies[0].body.mass().unwrap();

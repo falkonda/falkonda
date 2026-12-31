@@ -9,24 +9,29 @@ Circuit boards and the parts around them are in one window now: draw a schematic
 
 An older version finds this one by itself.
 
-## New since 0.5.0
+## New since 0.6.0
 
-- **Large STEP files open in seconds.** The first parts show while the rest is still read, and all cores help.
-- **SolidWorks and Fusion 360 files come in far better:** whole assemblies with their joints, and most steps can still be changed.
-- **Standard parts:** click a hole, and the screw that fits goes in with its nut. Also bearings, pins, inserts and profiles.
-- **Free curves:** splines, ellipses and conics in sketches, and springs and pipes in space.
-- **Materials and colours:** 50 materials and your own, real finishes, and a colour for each face. A picture shows exactly what you set.
-- Click a body or component in the list on the left, and the view goes to it.
-- Parts of some STEP assemblies, also from SolidWorks, lay scattered. They stand in their place now.
-- **Boards, finished layouts again:** lay out one channel, and the equal ones follow. Blocks keep their layout for the next project.
-- **Compare two versions** of a board or schematic, bring single changes back, and put the work of two people together.
-- **The circuit in plots,** before there is a board: voltages over time and at each frequency.
-- **Draw your own footprints**, line parts up, find and replace names, and change all parts in one table.
-- Sizes and notes on boards, rows of vias, and areas that stay free.
-- The autorouter is quicker on large boards, and takes laser vias where a board is too full without them.
+- **Sheet metal:** fold up sides, hems and steps, look at the flat sheet, and save it for the laser with every bend line.
+- **3D printing without another program:** Falkonda finds the best side, puts supports in, warns about what would fail, and writes the file for the printer or sends it there.
+- **Start from what you have:** DXF and SVG drawings, a picture to draw over or trace, and STL, OBJ, 3MF or PLY files that become real solids.
+- **Boards that bend:** draw a flexible part, click where it folds, and see the board folded in 3D.
+- **Several boards in one product:** plug them together, find swapped pins and missing grounds, and see all of them in 3D.
+- **The right screw for every hole:** press `F` in an assembly, and one click fills them all.
+- **Surfaces:** make them from lines and faces, close openings, give them a thickness, or cut a part with them.
+- **More for sketches:** text, patterns, move and copy, chamfer, extend, split, exact copies of curves at a distance, and curves from a formula.
+- **More for parts:** ribs, thin walls, rounds that change their size, chamfers by an angle, and faces that can be deleted or replaced, also in files from other programs.
+- **Is the supply of each chip quiet enough?** Falkonda shows it at every frequency, and which capacitor helps.
+- **Printed names on boards** are chosen by themselves, so that full boards stay readable. You can choose for each part.
+- **"The fast card" draws at once** when you choose it, without a restart, and stays chosen after Falkonda is closed. Choosing it used to reset all settings at the next start.
+- Large files are saved once while they open, and the window no longer waits for a slow disk.
+- Copper areas keep the whole distance at round corners. Some were 0.0001 mm too close, and the design check reported it.
 
 ## Known mistakes
 
+- **Nobody has printed a part, folded a sheet or ordered a flexible board with this version yet.** Begin with something small, and watch the first print.
+- Printers from Bambu Lab need Bambu Studio for the last step.
+- On very large boards with many pairs, a connection can stay open although the autorouter counts it as made. Where areas have rules of their own, a track at the border of one can be too close. The design check finds both: run it before you order.
+- Chinese names in some STEP files from SolidWorks show as wrong letters.
 - Some rounds still fail where many edges meet; Falkonda says so then. A ball cut by a rod that just touches its pole, within about 0.0001 mm, can come out empty or whole without a warning. Measure a part that has to fit.
 - It was tried on real Windows only by automatic tests, not on many different computers yet.
 - Pictures on the graphics card need an NVIDIA card from 2018 or later. Without one the processor does it.

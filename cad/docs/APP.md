@@ -27,6 +27,8 @@ Linux (X11 and Wayland) and Windows first; nothing may shut out the Mac.
 | `app-picture` | turns bodies, surfaces, light and camera into a scene for the renderer in `renderer/` | screen, kernel |
 | `app-film` | the words of a script for pictures and videos, and the command that makes their files | screen |
 | `app-paper` | from bodies to a workshop drawing: views with hidden lines, sections, sizes, tolerances, frame; PDF, DXF, SVG | screen, kernel, the document |
+| `app-bring` | drawings of other programs as exact lines, arcs and curves: DXF (text and binary) and SVG; traces pictures into outlines | screen, sketch, kernel |
+| `app-mesh` | reads STL, OBJ, 3MF and PLY; closes gaps, finds the round faces behind triangles, and writes solids as STEP | screen, the document |
 | `app-exchange` | a small program of its own, `cad-exchange`: opens and writes files of Fusion 360 and SolidWorks (`docs/EXCHANGE.md`) | the window |
 | `app` | the program: window, keys, mouse, views, commands; a library too, for the combined program | |
 
@@ -39,6 +41,8 @@ that made them, so a selection survives a rebuild.
    While a number is dragged, the last finished shape stays visible and new ones appear as they are ready.
    A file with more than 3,000 faces is shown while it is read: each body gets its triangles on the core that read it (`Order::eyes`, `Glimpse`), as finely as it
    stays, and stands on the stage without being picked (`Work::glimpse`) until the whole is there. Names and colours of large files come beside it (`App::name_later`).
+   Everything goes to the disk beside the window (`Worker::save`), settings too: a slow disk that has 400 MB to write lets even these wait for seconds.
+   What was only just opened is written once, when it is there, and what takes long to write is written less often (`Kept::touch`).
 2. **State, then picture.** `view(state)` makes the tree of elements; what an element does when it is used is a small function
    that changes the state (`Act` in `kit.rs`). No element keeps CAD data. The tree is made again only when something changed; nothing is drawn while nothing changes.
 3. **One truth.** The document is the list of steps with their numbers. Script, step list, numbers on the part and the
@@ -75,7 +79,98 @@ that made them, so a selection survives a rebuild.
 
 **Standard parts** (30 December, file version 21). `app-doc/src/norms.rs` holds 28 families with the sizes of their norms (`FAMILIES`, `Family::make` gives all measures of a size), `app-engine/src/run/norm.rs` builds them. Each is a step, `Does::Norm`, whose origin is where it bears: heads look up from it, shanks go down. In an assembly each size is one part of the project that is used many times, so the parts list counts it; such a part is `Work::spare` and shows in no list, and is not written when nothing uses it. `app/src/asm/fitting.rs` reads a hole: all round faces on one axis, cut into stretches from the top down (`hole`), then `fit` gives a `Plan` with screw, washer, nut or insert, or says why nothing fits. `app/src/norms.rs` is the sheet, the preview and the change of a size later, which only swaps what a component shows, so joints and undo stay as they are. Sizes were checked against the norms; where makers differ (melt-in inserts, linear bearings, slot profiles) the usual ones are taken.
 
-**Smooth rounds** (27 December). The card of Round has the choice "Round, Smooth" (`Round::smooth`, in the script `.fillet(r,sel,smooth=True)`). Smooth ones start without a jump in curvature; their number is how far they reach from the edge into each face, not a radius. Files with one are version 4 (3 came with pictures).
+**Drawings, pictures and meshes as a start** (30 December). All come through `open_path`, so also by dropping a file on the window.
+- DXF and SVG: `app-bring` reads, `sketch/bring.rs` shows them over the sketch until **Put it in**. Ends that touch become one point. Tried with 2,417 files from public
+  test collections: 2,303 can be used, 114 hold nothing for a sketch (texts, 3D, empty), none stops the program. DWG is not read; the app asks for the drawing as DXF.
+- Pictures: a step of its own (`Does::Image`, file version 22), drawn on the stage, never part of the solid. Two points and a distance give its size (`base.rs`). The picture is
+  in the `.cad` file, made smaller to 2,600 points if it is much larger than that.
+- Meshes: `app-mesh` joins corners, turns triangles, closes all gaps and makes each connected piece a solid. `find.rs` looks for balls, cylinders, cones and rings, `step.rs`
+  writes them, and the kernel checks every face; what it does not take stays flat (`held`). Up to 10,000 faces with round ones, else 4,000 flat ones, made coarser in steps.
+  Tried with 89 public files: `cargo run --release -p app-mesh --example meshes -- files...` prints one line for each. Two of them become solids that touch themselves at an edge,
+  and the kernel complains about those.
+- The step holds the finished solid as STEP. The triangles stay only in memory (`mesh.rs`, `Held`), so unit and kind of faces can be changed until the app closes.
+- Without a window: `cad-exchange open part.stl part.cad [mm|cm|m|inch] [flat]`.
+- Not there yet: free-form faces from scans, cutting a mesh without making a solid of it, texts of drawings.
+**Fasten** (30 December, no new file version). `app/src/asm/fasten.rs` only looks, `app/src/fasten.rs` acts and draws. Both read holes through `fitting::Field`, which can leave components out and knows from the Hole steps what a hole was made for (`Known`).
+- After every change the assembly is looked at again beside the window (`fasten_tick`, result in `Asm::fast`): `Field::empty` gives all holes with nothing in them and a plan for each, `Field::stacks` every screw with its nut, washers and insert, whether it is just what its hole asks for, and what is wrong with it.
+- Screws follow a changed part without anything being kept in the file: one that was just right before (`Fast::right`) and is not after a part was built anew gets the new plan. One that somebody set to another size was not right before, so it stays and is told. After opening a file nothing is known from before, then only the check speaks.
+- Holes that nobody pointed at end where 3 mm of air follow. A hole through one part only is listed but switched off. Slots and holes narrower than 2 mm in one part, such as those of circuit boards, are left out.
+- Where there is no hole `Field::bores` sends lines through all parts, chooses the size by the upper plate, looks for enough material around it, and the holes become ordinary Hole steps in the parts. The screws go in when these are built. `Work::links` ties the steps of the parts to that of the assembly, so undo takes both.
+- Not there yet: screws in slots, a pattern of screws that follows a pattern of holes with new places (the check tells them as empty), tightening torques.
+
+**Faces that are deleted or replaced** (30 December, file version 19). `Erase` and `Swap` in `app-doc`, `.remove(…)` and `.replace(by,…)` in the script, `kern-occt/src/heal.rs` in the kernel.
+- There is no list of cases. The faces around the gap go on as sheets, everything is cut into cells, and a smallest cut through them finds which are full. So holes, rounds, bosses and groups of them need no rules of their own.
+- Every face that stays has to be seen in the end. Only a new face may swallow one, such as the wall of a step that goes level.
+- A sheet ends at the edge of the room it is given, and there it can leave a cut that ends inside a face. `clean` drops those; without it the body stays open.
+- When the gap cannot close and only a part of a hole or a boss was picked, the card offers to take all of its faces (`Mend::Erase`).
+- A free-form face beside the gap only goes on within its own surface, an upright wall along its lines. In the console `.replace` reads planes that look along X, Y or Z.
+- `Del` on a face of a file from another program starts the tool, as no step made that face.
+
+**Surfaces** (30 December, file version 20). `Filled::Skin` on extrude, revolve, sweep and loft, `Sheet`, `Thicken` and `Sew` in `app-doc`; `kern-occt/src/skin.rs` and `grow/thick.rs` in the kernel.
+- A body with `Body::sheet` is a surface. It has an area, no volume and no weight. Tools that need an inside say so and point to a thickness.
+- Copies of surfaces stay side by side, they are never joined. Joining them is what Sew does; when they close, the result is solid.
+- A section opens a surface and doesn't fill it (`Item::cap`), so it has no thinnest place. In an assembly nothing runs into it. Prints, tests of strength, and fresh SolidWorks and Fusion files leave it out and say so. STEP keeps it, both ways.
+
+**A chamfer by a size and an angle** (31 December). `Chamfer { angle, turn }`, file version 36, `blend_edges` in `app-engine/src/run.rs`.
+- The kernel only knows two sizes. The second one comes from the angle and from how much the faces turn at the edge (`kern_occt::show::turns`, nine places along it), so it is right on slanted and hollow edges too. Where the turn changes along the edge it is refused and two sizes are asked for.
+- `turn` measures the size on the other face. A script gets the second size as a number, with a note. If the edges of one step come to different sizes, the step cannot be written as a script.
+- SolidWorks and Fusion: a chamfer by distance and angle comes in as one. The files do not always say which side is meant, so both are tried against the shape in the file.
+
+**Corners and ends in sketches** (30 December). `app-sketch/src/corner.rs`; `sketch/reach.rs` and `Round` with `flat` in `sketch/alter.rs`. No new file version.
+- A chamfer keeps the sharp corner as a point, with a helper line to both ends of the cut. The sizes sit on these, and the next chamfer is kept equal to them. Beside an arc the distance is measured straight. Corners at a free curve are refused.
+- Extend follows a spline the way its last polynomial runs (`Curve::beyond`), at most one and a half times its length. The old part does not move.
+- Split of a line: both parts share the new point and are parallel. A length, an equal length or a middle that meant the whole line goes on meaning it.
+
+**Lines where a sketch cuts through** (30 December, file version 30). `Cast::Cut` ties a line to a face, with which of the places where the plane cuts it, and of how many.
+`ties.rs`: `Cuts` takes the half of the body above the plane and finds the face of each new edge again by its surface, and by the nearest triangle where several faces
+lie on one surface. More or fewer cuts than before, and the line says that what it follows is gone. A ball and a ring of one revolve have the same face name
+(no border): the count and the place tell them apart here, but not in `place.rs`.
+
+**Patterns in sketches** (30 December, file version 29). `app-doc` `Sketch.repeats`; `app-engine/src/repeat.rs`; `sketch/many.rs` in the window.
+The copies are never solved: they are stamped into the finished drawing, numbered from 2^26 on by pattern, copy and thing, so
+a number stays the same when the pattern grows. `Plan.sketch` has them, `Plan.drawn` not. In the window `Session.sk` is the drawing alone and
+`know.full` the one with the copies; closed shapes come from the full one. A shape that is picked is compared by what its lines are copies of, so a plate keeps all holes
+when there are more. At most 2047 copies in one pattern, 31 patterns in a sketch, 20000 lines. Texts are not repeated. SolidWorks and Fusion get the copies as ordinary lines.
+
+**Moving in sketches** (30 December). `app-sketch/src/shift.rs`; `sketch/moving.rs` in the window. No new file version.
+- Points that nothing else uses keep their number, shared ones and the origin stay and get a new one beside them. Quarters are exact and swap level and upright. At other angles one line gets an angle to the X axis and the rest is square or parallel to it.
+- A copy takes its sizes from the original (`leader`). What follows the part can be copied but not moved.
+- The bar of a sketch drops names of tools from `NAMELESS` when there is no room, never the tools.
+
+**Texts in sketches** (30 December, file version 27). `Lettering` in `app-doc`; `lettering.rs` in `app-engine`; `sketch/text.rs` in the window.
+- A text stands on a point, or goes along a line, a circle or any curve. Each letter stands straight, square to the line at its own middle, and is as wide as on a straight line.
+- The lines of letters are not in the sketch. They get numbers from 2^27 on, made of the text, the letter and the line, and only `Regions` knows them. So the solver never sees them.
+- `Regions.sets` says which closed shapes are the letters of one text. `lettering::whole` is the number that stands for all of them: a step that was made of a text keeps to it, whatever it says later. Use `shape::mark` and `shape::usual_marks` to remember what was picked, not `remember` alone.
+- A wall along all lines of a sketch leaves letters out, unless there is nothing else.
+- Round a closed line a text stands at its top or at its bottom, where its head is up, and says how high it may be if it is too long.
+- Left out: other typefaces, SolidWorks and Fusion (it goes there as one solid), rules between letters and lines.
+
+**Strips along edges** (30 December, file version 26). `Ruled` in `app-doc`; `ruled.rs` in the kernel, `ruled(...)` in the script.
+- One strip for each connected run of edges, with its corners closed. The angle counts from the face beside the edge (the side with the fewest
+  faces, or the other one), or from a direction, and leans outward from there.
+- `Ruled::sew` joins it with the surface under the name of that. Only where all of its edges are open: an edge with three faces is no surface.
+- A click on a face of a solid takes the edges it has now. Edges that come later are not added by themselves.
+- In the script a direction can be anything; typed in the console it has to be X, Y or Z.
+
+**Patches** (30 December, file version 24). `Patch` in `app-doc`; `patch.rs` and `plate.rs` in the kernel.
+- A run of open edges is closed flat where it lies in a plane, by the surface around it where it is a hole in one, and else by the spline that bends least between its edges.
+- `Patch::sew` joins it with the surfaces around it under the name of the first one. A closed one becomes solid.
+- One click takes the whole opening (`opening` in `tools.rs`), but only the smooth run where another surface meets it, because the opening goes on there.
+- Openings that are wound too far, or where the patch would fold, are refused.
+
+**Surfaces aside, longer, and as a knife** (30 December, file version 23). `Sheet::d`, `Extend` and `Split::with` in `app-doc`; `skin.rs` (`offset`, `extend`) and `cleave.rs` in the kernel.
+- `Split` with a surface or a curved face cuts solids and surfaces; the surface stays. A flat face still cuts with its whole plane. The two faces of a cut lie in the same place, so those before the surface count as copy 1 (`Run::cleave`).
+- `Extend` measures straight out from the edge. Faces keep their names, so a later step finds its open edges by the place they had before it (`rim_was` in `tools.rs` says which one a click means).
+- Distances of `Sheet`, `Extend` and `Plane` may be below zero in the window (`num.rs`).
+- A surface that ends inside a body is refused with the place and the way out. All faces of the knife have to look to one side.
+
+**Rounds that change their radius** (30 December, file version 18). `Round::vary` has the radius at the end, those between with their places in percent, and `soft` (a monotone curve that is level at the ends, in place of straight pieces). In the script `.fillet(r,sel,to=…,ease=True)`.
+- The kernel makes them by itself (`kern-occt/src/swell.rs`): exact arcs across, along the whole smooth run, without cutting. It works beside flat faces, upright walls of any form and cones; two of them cannot meet in one corner. The own way of OCCT-Rust ignores radii between the ends, without an error.
+- The start is the lower end, else the left one, else the front one. `kern_occt::courses` tells the runs; arrows and labels stand on the one that was picked last (`app/src/rounds.rs`), all others have the same sizes.
+- A run that comes back to its start ends with the radius it began with, so its card has no end (`app-engine/src/vary.rs` makes one law for each kind).
+- When it is too wide the card says how wide the widest place can be, without a button: which number that is, the person decides.
+
+**Smooth rounds** (27 December). The card of Round has the choice "Round, Smooth, Changing" (`Round::smooth`, in the script `.fillet(r,sel,smooth=True)`). Smooth ones start without a jump in curvature; their number is how far they reach from the edge into each face, not a radius. Files with one are version 4 (3 came with pictures).
 - They run along lines and arcs, on blocks, pockets, bosses and cones. They also go all around a flat face with upright free-form walls (kernel patch `0025`): the rim of a block with smooth upright edges or of an ellipse, the floor of such a pocket, the foot of such a boss. How far they reach is limited by the tightest bend of the outline. Not yet: along other free-form walls and where two pipes cross; the step then says that it does not work.
 - Where three of them meet they end on one smooth piece, at square corners (kernel patch `0024`) and at any others, also with unequal sizes (`0026`). Where outside and inside edges meet in one corner there are fine lines, and the card says so.
 
@@ -97,13 +192,13 @@ Everything of the table "In the app" works and has tests that use the program li
 
 | Area | In the app | From the concept, not there yet |
 |---|---|---|
-| Part | extrude, revolve, sweep, loft, project a sketch onto any face (lines, engraved, raised), block, cylinder, cone, ball, ring, hole (12 screws, inserts, sunk, on a circle), thread, round, chamfer, shell, draft, pull, pattern, mirror, move, combine, split, plane, text on faces, several bodies | rib, remove a face, axis, thicken, patch, sew |
-| Sketch | lines, rectangles, circles, arcs, slots, ellipses, splines, conics, trim, offset, mirror, rules, sizes with sums, projecting edges, faces and other sketches (P), regions | offsets of free curves, text, snapping to corners of the part while drawing |
+| Part | extrude (filled or as a wall along lines, beginning anywhere), revolve, sweep, loft, project a sketch onto any face (lines, engraved, raised), rib (single or as a grid), block, cylinder, cone, ball, ring, hole (12 screws, inserts, sunk, on a circle), thread, round, chamfer, shell, draft, delete face, replace face, pull, pattern, mirror, move, combine, split, plane, text on faces, several bodies | axis, thicken, patch, sew |
+| Sketch | lines, rectangles, circles, arcs, slots, ellipses, splines, conics, texts, chamfers, trim, extend, split, offset, move, copy, turn, scale, mirror, patterns, rules, sizes with sums, projecting edges, faces, other sketches and curves in space (P), regions | offsets of free curves, snapping to corners of the part while drawing |
 | Numbers | parameters, sums, dragging and typing everywhere, the shape follows while typing, table of variants | |
 | Script | the part as text, typed lines and questions | rules of a sketch have no words in the language, their sizes stand in a remark |
 | Looking | section with hatch, sizes and thinnest wall; measuring; checks; "Watch it being built" | measuring while Alt is held |
 | Pictures | real light, 16 surfaces, 5 ready looks, a face with its own surface, blur, see-through and A4 files, videos with scenes, words and parts that come apart, also from a script, on an NVIDIA card if there is one | Intel and AMD cards, more surfaces, own labels, several lamps put by hand, sound |
-| Files | own `.cad`, STEP in and out, STL, 3MF, pictures, Fusion 360 and SolidWorks (`docs/EXCHANGE.md`) | |
+| Files | own `.cad`, DXF, SVG and pictures into a sketch, meshes (STL, OBJ, 3MF, PLY) as solids, STEP in and out, STL, 3MF, pictures, Fusion 360 and SolidWorks (`docs/EXCHANGE.md`) | |
 | Program | home, search, all tools, keys that can be moved, light and dark, processor or graphics card, number of cores, catching of mistakes | updates, server for teams |
 | Assemblies | parts, boards and sub-assemblies, eight joints, dragging, contact, overlaps, poses, pulled apart, parts list (`docs/ASSEMBLY.md`) | gears that turn each other, joints of other programs |
 | Other areas | | test, print, mill, sheet metal, gears, scan, board |
@@ -129,18 +224,53 @@ on the NVIDIA and 15.2 ms on the Intel card. Start: 0.18 to 0.36 s, and 2 s when
   and compares volume and surface of every body (`tests/common/mod.rs`; `SCRIPTS=1` prints them). A typed blind hole
   gets the tip of a drill, which the language does not have. `.offset`, `.scale` and `.section` have no step.
 - **Edges of the part in a sketch** (`app-engine/src/ties.rs`, `crates/app/src/sketch/edges.rs`): a tied line is worked out anew from its edge before the
-  sketch is solved. It lets go with "Let go of the original".
+  sketch is solved. It lets go with "Let go of the original". Since file version 35 every edge, cut or line comes as one exact piece: `kern_occt::show::way`
+  gives the exact form of an edge, a tilted circle is an ellipse, a spline keeps its poles. Where walls cross, the kernel has a spline through a great many
+  places; that becomes one with fewer poles, at most 0.00001 mm away. The row of arcs of older files stays one and goes on following (`tests/old/arcs.cad`).
+  An ellipse keeps its axes when it changes, a trimmed one the places of its ends along it. An ellipse can become a circle, but a circle no ellipse:
+  then the line says that what it follows is gone.
 - **Project** (`app-engine/src/run/project.rs`, Shift P): a line is found exactly, by cutting a thin wall that stands on it out of the part; only the faces that nothing
   stands before get one. A floor of an engraved or raised shape is the part itself, moved along the way of projecting, so its form is that of the face.
   It goes to the side the sketch is drawn on if the part is there. A sweep can follow projected lines. Limits: the lines do not divide a face, and with "Onto"
   a shape goes on over the edge of the chosen face. `coils.rs` draws the lines, `smooth` rounds them for the eye only.
+- **Walls** (`app-sketch/src/wall.rs`): `thin` on an extrude or a revolve. The outline is exact: lines and arcs are moved, corners meet in a point up to
+  ten times the thickness and are round beyond that, crossings are cut out of the arrangement. A free curve gets a spline fitted to its offset. Each
+  side knows its line and its flank (`Flank`), so rounds and holes on a wall stay when the sketch changes. Inside and outside go by the way the lines run;
+  where lines branch there is none, and only the middle works. Draft does not work on walls along free curves, the kernel tilts flat, round and cone faces only.
+  In SolidWorks and Fusion files a wall is one exact solid.
+- **Copies of free curves** (`app-sketch/src/beside.rs`, file version 33): `Entity::Beside` is no spline near the right places but the places themselves,
+  `base + r * normal`. It shares the points of its original, and its distance `r` is its only unknown, so a copy costs the solver one number and is always
+  exact. `follow_bases` hands on a new shape of the original (more points, another end). An end is level with the end of the original, or lies on another
+  line. Where a sharp outer corner lies beyond the end, a straight line leads there. For outlines and solids `wall::along` makes a spline of the fifth
+  degree of it, nowhere further off than a hundred millionth of its size. A distance at which the curve would turn back or cross itself is refused.
+- **Equal curvature** (`ConKind::Curvature`, `Wish::Bend` in `app-sketch/src/wide.rs`, file version 34): direction and bend at a common end, for any two
+  of which one is a free curve. A spline through points gets a handle and a third point there (`Recipe::Through { bend }`), which sets its second
+  change. The end spans are then of the fourth or fifth degree, and inside the bend still goes on over every point. Where the rule is new, only the
+  end of the second curve gives way (`System::bent`), so nothing else in the sketch moves. Without a common end, or with that point let go, a
+  tangent is left (`part_ways`). The comb is `crates/app/src/sketch/comb.rs`; it draws only and is not kept in the file.
+- **Ribs** (`app-engine/src/run/rib.rs`, `app-sketch/src/rib.rs`): the lines run on by themselves, then a slab is made that is far too large, the part is
+  taken out of it, and only pieces next to the lines stay that do not reach past the part. So a rib never fills the next room behind a wall, and one
+  without hold is refused. Draft makes it thicker towards the part. `rib_for` in `tools.rs` looks with rays where the part is and picks the way it grows.
+  A script, a STEP, a SolidWorks and a Fusion file get its finished shape.
+- **Surfaces** (`app-engine/src/run/surface.rs`, kernel `skin.rs` and `grow/thick.rs`): a body may be a sheet (`Body::sheet`): no volume, `amount` gives its area.
+  Extrude, revolve, sweep and loft leave one with the result `Blend::Skin`, along the lines of the sketch (`threads`: rows of lines, where they branch it is
+  refused). `Sheet` copies faces, with names of its own, or fills shapes. `Thicken` is exact: every face becomes its own offset, corners are met by cutting the
+  offset faces with each other, and the rim walls stand square on the surface; where that is not possible they lean until they meet. With the result New the
+  body keeps its name. `Sew` joins at common edges and makes solid what is closed. A cut and an overlap work on surfaces, joining does not, and rounds, shells and
+  drafts are refused with "Give it a thickness first". Prints, trials, SolidWorks and Fusion files leave surfaces out, STEP takes them both ways.
+  `Extend` and `cleave` (split with a surface) are there too. `patch` closes openings, `ruled` puts strips on edges. Limits: a way with sharp corners cannot carry a line.
 - **Curves in space** (`app-engine/src/run/curve.rs`, `crates/app/src/curve.rs`, Shift W): one step that is only a way (`Way`: the path, which side is up,
   and which way is out). A helix and a spiral are exact in the kernel, also on a cone. A line through points is one cubic spline whose bend goes on over
   every point, with spans as long as the points are apart; straight ones may have round corners. Numbers are measured from the plane or face it stands on.
   A sweep follows it with a wire, a tube or a sketch. `put` moves the sketch: its zero goes to the start of the way, its x points outwards (helix)
   or lies level. Closed ways out of plane turn an outline that is not round; the kernel spreads that evenly, but only where no corner is sharp.
-  SolidWorks and Fusion files get what was swept as an exact solid. Limits: no rules between points, no curve along a formula, on a face or
-  from two sketches yet.
+  SolidWorks and Fusion files get what was swept as an exact solid. Limits: no rules between points, no curve on a face or from two sketches yet.
+- **Curves from a formula** (`app-engine/src/run/formula.rs`, `Bow::Formula`): the sums are texts (`Step::laws`), not numbers, because `t` in them runs and is no
+  parameter; `sum_names` leaves it out, and no parameter can be renamed to `t` where a formula uses it. The line is a cubic spline over the length of the way,
+  not over `t`, so a formula may be fast here and slow there. It is never more than 0.0001 mm away, measured at places in between. First places are put in
+  until the way hardly turns from one to the next; where it still turns within a hundred-thousandth of the length there is a corner, found by halving, and the
+  spline ends there. Jumps, a curve that runs away or one that stands still are refused with the `t` where it happens. `exp`, `ln`, `log`, `sinh`, `cosh` and
+  `tanh` are there for all sums; the script language does not have them, so a sum with one of them goes there as a plain number.
 - **Threads** (`app-engine/src/thread.rs`, `crates/app/src/coils.rs`): normally only drawn, as a thin line on the crest. "Cut the real thread" cuts a groove
   with the profile of ISO 68-1. The kernel can only cut a groove out of a plain shaft if it leaves the end at certain angles from the seam
   of the round face (`examples/turns.rs` measures which). So good angles come first and others follow; if none works, the step says so and offers to only draw it.
@@ -152,6 +282,8 @@ on the NVIDIA and 15.2 ms on the Intel card. Start: 0.18 to 0.36 s, and 2 s when
 - **Variants** (`variants.rs`).
 - **Which graphics card** (`set.rs`, `sleeper.rs`): "Automatic" takes the fast card unless it sleeps while another one is awake (Linux, NVIDIA). Waking it, or only asking
   it for its name, took 2 seconds at every start, so its driver is then hidden from the program. Programs that we open do not inherit that.
+  Chosen as "The fast card" it takes over at once (`Win::woken` in `window.rs`): the driver is shown again and everything between the window and the card is made anew,
+  the old surface first, because two drivers must not hold one window. If that fails, a question with "Restart now" comes at once (`card_needs_restart`), and the settings keep the button.
 
 ### What takes time
 
@@ -253,6 +385,32 @@ Not there yet: graphics cards of Intel and AMD, text or labels on a part.
 - Closer than one cell to a held face the stress does not count: where a hold ends, it is endless in the sum and not in reality.
 - The guide is `docs/guide/strength-and-heat.md`: change it together with the buttons.
 - Not there yet: buckling, vibration, wear, sliding contact, trying a change beside the old answer, a report as a file.
+
+### Sheet metal (`app-doc/src/metal.rs`, `app-engine/src/metal.rs`, `run/metal.rs`, `app/src/metal.rs`, `view/metal.rs`)
+
+- Four steps: `Sheet` (a rectangle, shapes, or an open line seen from the side), `Flange`, `Hem`, `Fold` (a bend along a line, or a step). All sizes are outside sizes. Thickness, radius, K factor, gap and relief stand in the `Rule` of the sheet; a flange or fold can have a radius of its own.
+- `unfold` reads the finished body and not the steps, so holes, cuts and imported parts work, too. It walks from the face that stays over every bend, needs one thickness everywhere, and says what is no sheet. Allowance: `θ (r + K t)`.
+- `Blank::cares` holds what a press or a laser would trip over: a radius that cracks, a hole beside a bend, a side that is too short for the die, metal that lies on itself when flat. They are rules of thumb and no promise.
+- **The page** is one more item on the stage (`Work.laid`), the others are hidden. `Net` cuts the flat sheet into strips once; `body_of` only bends them, so the slider runs at full speed. Each zone is a face of its own.
+- A K factor that belongs to a sheet step is changed there; for an imported part it lives as long as the page.
+- The DXF has the layers `OUTSIDE`, `HOLES`, `BEND_UP`, `BEND_DOWN` in millimetres. In a script of `--do`: `flat` prints the size, the bends and what was found, `flat name.dxf` writes the file, `flat name.csv` the table.
+- The guide is `docs/guide/sheet-metal.md`: change it together with the buttons.
+- What holds for a sheet (`Metal`) goes along: `shift` makes its lengths larger with the body, and `metal_from` in `run.rs` gives copies and pieces that of the sheet they come from. Without it a copy would be laid flat with the usual K factor instead of its own.
+- Not there yet: a block turned into sheet metal, louvres and embossed forms, lofted bends, the order of the bends at the press, a bend table of one's own for a material, nesting.
+
+### 3D print (`app-print`, `app/src/print.rs`, `gcode.rs`, `send.rs`, `plate.rs`, `view/print.rs`, `view/layers.rs`)
+
+- `app-print` slices without knowing the app: triangles in, `Print` out, with layers, strands and their times, then `checks`, `gcode` and `weave` (all strands as one mesh with ranges, so a layer more is only a number more).
+- How a part is printed (`app_doc::print::Print`) belongs to the part: saved and undone. Printer and filament used last are kept in the settings as well.
+- **Best side:** `guess` answers at once from the shape alone, then all sides are sliced one after the other while nothing else is to do. If another one wins and nobody touched anything yet, it is laid down and said.
+- `print_tick` compares what is asked (`Ask`) with what is there (`Done`). What is asked anew stops the older job. Below 250 ms slicing follows the hand.
+- The page puts the scene aside (`Work::lay_bed`) and builds its own from `Stood`: whatever is in there makes a new list, the layer only moves the ranges.
+- `Kept` holds the last shapes, prints and sides, so that closing and opening costs nothing.
+- `send.rs` asks who answers at an address (`/server/info`, `/api/version`) and hands the file over with plain HTTP. It never starts while the printer prints. Tested against stand-ins, **not yet with a real printer**, and neither is the G-code.
+- Bambu printers take jobs only from Bambu Studio: the 3MF is opened there, the G-code is only for reading.
+- In a script of `--do`: `printer mk4s`, `filament petg`, `print` opens the page, `print x.gcode` or `x.3mf` writes the file, `printed` says everything as text.
+- The guide is `docs/guide/printing.md`: change it together with the buttons.
+- Not there yet: several parts on one plate, more than one filament, support painted by hand, a seam chosen by hand, profiles of one's own, binary G-code.
 
 ### Different from the concept on purpose
 
