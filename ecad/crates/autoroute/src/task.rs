@@ -878,7 +878,9 @@ impl<'a> Reader<'a> {
             }
             let there = self.gaps_to(kind, Some(item), s.at, self.layers[l]);
             let (old, new) = (&self.gaps[all as usize], &self.gaps[there as usize]);
-            let more: Vec<Gap> = old.iter().zip(new).map(|(o, n)| if n.track.max(n.via) > far { o.at_least(*n) } else { *o }).collect();
+            // It is enough for a rule that the edge of a track or via gets to the area.
+            let reaches = |n: &Gap, c: &Class| n.track + c.width[l] > far || n.via + c.via.width > far;
+            let more: Vec<Gap> = old.iter().zip(new).zip(&self.classes).map(|((o, n), c)| if reaches(n, c) { o.at_least(*n) } else { *o }).collect();
             if more != *old {
                 all = self.known_gaps(more);
             }

@@ -93,7 +93,7 @@ fn pads_beside_an_area_are_as_far_from_tracks_as_it_asks() {
     let far = r#"(rule far (condition "A.intersectsArea('TIGHT') || B.intersectsArea('TIGHT')") (constraint clearance (min 0.6mm)))"#;
     let pad = |x: f64| format!(r#"(footprint "P" (layer "F.Cu") (uuid "o{x}") (at {x} 10) (pad "1" smd rect (at 0 0) (size 1 1) (layers "F.Cu") (net "O") (uuid "q{x}")))"#);
     let text = board(2).doc.write(Default::default());
-    let text = text.trim_end().trim_end_matches(')').to_owned() + &pad(12.7) + &pad(14.5) + ")";
+    let text = text.trim_end().trim_end_matches(')').to_owned() + &pad(12.7) + &pad(13.2) + &pad(14.5) + ")";
     let b = Board::parse(text).unwrap();
     let task = Task::new(&b, &rules(&b, far), &Places::new(&b));
     let class = task.nets[task.pins.iter().find(|p| b.nets[p.net as usize] == "N0").unwrap().net as usize].class;
@@ -101,8 +101,9 @@ fn pads_beside_an_area_are_as_far_from_tracks_as_it_asks() {
         let thing = task.things.iter().find(|t| t.solid.distance(Vec2::new(x * 1e6, 10e6), 1.0) == 0.0 && t.layers & 1 == 1).unwrap();
         task.gaps[thing.gaps as usize][class].track.round()
     };
-    // The first one begins 0.2 mm beside the area, the second one 2 mm.
-    assert_eq!([gap(12.7), gap(14.5)], [600_000.0, 200_000.0]);
+    // The first one begins 0.2 mm beside the area. The second one 0.7 mm, so a track that keeps 0.6 mm from it still gets there
+    // with its edge. The third one 2 mm.
+    assert_eq!([gap(12.7), gap(13.2), gap(14.5)], [600_000.0, 600_000.0, 200_000.0]);
 }
 
 /// Makers of boards etch the thinner copper inside of a board finer than that outside.
