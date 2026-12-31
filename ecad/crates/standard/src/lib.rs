@@ -44,6 +44,7 @@ mod qfn;
 mod qfp;
 mod quartz;
 mod relay;
+mod reset;
 mod rows;
 mod samtec;
 mod samtec_fast;
@@ -362,7 +363,11 @@ pub fn libraries() -> Vec<Library> {
             description: "Capacitors with wires",
             footprints: wire::capacitors(),
         },
-        Library { name: "Fuse", description: "Fuses", footprints: chip::fuses() },
+        Library {
+            name: "Fuse",
+            description: "Fuses",
+            footprints: [chip::fuses(), reset::all()].concat(),
+        },
         Library {
             name: "Inductor_SMD",
             description: "Inductors that lie on the board",

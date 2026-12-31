@@ -339,6 +339,7 @@ const COILS: &[Coil] = &[
     coil("Bourns-", "SRN4018", [4.0, 4.0], ends(4.55, 1.55, 3.6)),
     bare("Bourns-", "SRN6028", [6.0, 6.0], ends(6.3, 3.1, 5.7)),
     coil("Bourns", "SRN6045TA", [6.0, 6.0], ends(6.5, 1.8, 5.1)),
+    bare("Bourns", "SRN8040TA", [8.0, 8.0], ends(8.5, 2.8, 6.6)),
     bare("Bourns", "SRP7028A_7.3x6.6mm", [7.3, 6.6], ends(8.4, 2.5, 3.5)),
     bare("Bourns", "SRR1208_12.7x12.7mm", [12.7, 12.7], [4.0, 6.0, 7.0]),
     bare("Bourns-", "SRU8028_8.0x8.0mm", [8.0, 8.0], [2.0, 5.8, 3.2]),

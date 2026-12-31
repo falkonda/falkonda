@@ -179,7 +179,10 @@ fn pads_are_where_kicad_has_them() {
             };
             // KiCad's has 6.38 mm where its name says 6.35.
             let is_chip = library.name.ends_with("_SMD") || library.name == "Fuse";
-            let by = if library.name == "Fuse" {
+            let by = if name == "Fuse_Bourns_MF-RHT1300" {
+                // This disc is thicker, but KiCad has its wires where those of the thin ones are.
+                0.201
+            } else if library.name == "Fuse" {
                 // Two makers want the pads of resettable fuses further apart.
                 0.17
             } else if name.starts_with("L_Taiyo") && name.ends_with("_HandSoldering") {
@@ -302,6 +305,9 @@ fn pads_are_where_kicad_has_them() {
                 "Package_BGA" => 0.111,
                 _ if name.starts_with("PinSocket_2x") && name.contains("P2.54mm_") => 0.81,
                 _ if library.name.starts_with("Connector_Pin") => 0.51,
+                // KiCad has 0.28 mm of copper around the holes, too little by hand.
+                "Fuse" if name.contains("0ZRE") => 0.541,
+                "Fuse" if name == "Fuse_Bourns_MF-RHT100" => 0.291,
                 "Fuse" => 0.38,
                 // KiCad has a free shape as the first pad of the small ones, and its middle counts here.
                 "Connector_Molex" if name.contains("Nano-Fit") => 0.29,
@@ -353,6 +359,11 @@ fn pads_are_where_kicad_has_them() {
                 // Bourns has leads of 0.51 mm.
                 "Potentiometer_THT" if name.contains("3006") => 0.201,
                 "Relay_THT" if name.contains("G5V-2") => 0.301,
+                // KiCad's hole for wires of 0.51 mm, but the sheet has 0.81 mm.
+                "Fuse" if name.ends_with("MF-RHT100") => 0.301,
+                // No sheet tells the wires of the larger ones: a hole for all that they can be.
+                "Fuse" if name.contains("0ZRE") => 0.201,
+                "Fuse" => 0.011,
                 "Relay_THT" if ["JW", "FTR-F1"].iter().any(|n| name.contains(n)) => 0.201,
                 _ => 1e-6,
             };
