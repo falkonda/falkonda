@@ -272,3 +272,21 @@ fn a_page_says_what_is_known_of_its_loop() {
         }
     }
 }
+
+/// A linear one behind a switched one: quiet, and only offered if that is asked for.
+#[test]
+fn a_linear_one_stands_behind_a_switched_one() {
+    let wanted = ask(24.0, 24.0, 5.0, 0.5);
+    let is_pair = |o: &Offer| o.chip.contains(" + ");
+    assert!(!offers(wanted, Wish::Balanced).unwrap().iter().any(is_pair));
+    let all = offers(wanted, Wish::Quiet).unwrap();
+    let pair = all.iter().find(|o| is_pair(o)).unwrap();
+    let alone = all.iter().find(|o| !is_pair(o)).unwrap();
+    println!("{}: {:?}; {}: {:?}", pair.chip, pair.figures.ripple, alone.chip, alone.figures.ripple);
+    assert!(pair.figures.ripple < 0.3 * alone.figures.ripple);
+    let (_, nets) = drawn(&pair.ready);
+    nets.iter().for_each(|n| println!("{}", n.join(" ")));
+    assert!(nets.iter().any(|n| n.iter().any(|p| p.starts_with("U1.")) && n.iter().any(|p| p.starts_with("U2.")) && n.iter().any(|p| p.starts_with("L1."))) || nets.iter().any(|n| n.iter().any(|p| p.starts_with("L1.")) && n.iter().any(|p| p.starts_with("U2."))));
+    // It is found again by its name.
+    assert_eq!(offer_with(wanted, &pair.chip).unwrap().figures.ripple, pair.figures.ripple);
+}

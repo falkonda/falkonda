@@ -209,12 +209,10 @@ fn volts_of(name: &str) -> Option<f64> {
     }
 }
 
-/// All switched supplies whose chip and coil are found, with `told` for the one with this reference, or for all.
-pub fn look(design: &Design, told: &Told, only: Option<&str>) -> Vec<Looked> {
-    let nets = Nets::new(design);
-    let page = Page::new(design, &nets);
-    let all = page.pins.iter().filter(|(r, pins)| pins.len() > 3 && only.is_none_or(|o| o == **r));
-    all.filter_map(|(reference, _)| page.supply(reference, told)).collect()
+/// All switched supplies whose chip and coil are found, with what is told of each by the reference of its chip.
+pub fn look(design: &Design, nets: &Nets, told: &dyn Fn(&str) -> Told) -> Vec<Looked> {
+    let page = Page::new(design, nets);
+    page.pins.iter().filter(|(_, pins)| pins.len() > 3).filter_map(|(reference, _)| page.supply(reference, &told(reference))).collect()
 }
 
 impl Page<'_> {
@@ -451,7 +449,7 @@ impl Looked {
     pub fn says(&self) -> String {
         match self.steady {
             Steady::Known { usual, least } => {
-                let word = if least >= CALM { "Calm" } else if least >= super::calm::SWINGS { "Not calm" } else { "It can swing" };
+                let word = if least >= CALM { "Calm" } else if least >= super::calm::SWINGS { "Not calm" } else if least > 0.0 { "It can swing" } else { "It swings" };
                 format!("{word}: it crosses at {} with a margin of {:.0}°, and {least:.0}° at worst", text(usual.crossing.round(), "Hz"), usual.degrees)
             }
             Steady::Crossing(hertz) => format!("It crosses at about {}; its data sheet does not say the margin", text((hertz / 100.0).round() * 100.0, "Hz")),

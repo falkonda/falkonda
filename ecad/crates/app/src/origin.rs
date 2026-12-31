@@ -438,6 +438,11 @@ const WORDS: &[(Command, &[Origin], &[&str])] = &[
         &[],
         &["DC-DC converter", "Voltage regulator", "Buck", "Boost", "LDO", "Step down", "Step up", "Power Designer", "Inductor calculator", "Make 5 V", "Make 3.3 V"],
     ),
+    (
+        Command::Loops,
+        &[],
+        &["Bode plot", "Phase margin", "Gain margin", "Control loop", "Compensation", "Load transient", "Stability", "Oscillation", "Ringing supply", "Regulator swings", "COMP pin"],
+    ),
     (Command::Variants, &[KiCad], &["Design variants", "Do not populate", "DNP"]),
     (Command::Variants, &[Altium], &["Project variants", "Not fitted"]),
     (Command::Variants, &[], &["Assembly", "Version", "Bill of materials", "Not mounted"]),

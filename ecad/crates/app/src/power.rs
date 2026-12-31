@@ -407,6 +407,7 @@ impl App {
             (self.signals.open, Command::Signals),
             (self.shocks.open, Command::Shocks),
             (self.conducted.open, Command::Conducted),
+            (self.loops.open, Command::Loops),
             (self.aide.open, Command::Aide),
             (self.returns.open, Command::Returns),
             (self.pairs.open, Command::Pairs),
@@ -449,6 +450,7 @@ impl App {
         }
         self.shocks.open &= keep == Command::Shocks;
         self.conducted.open &= keep == Command::Conducted;
+        self.loops.open &= keep == Command::Loops;
         if self.signals.open && keep != Command::Signals {
             self.signals_or_not();
         }

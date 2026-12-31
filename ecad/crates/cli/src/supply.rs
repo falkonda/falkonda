@@ -4,7 +4,7 @@ use crate::Outcome;
 use crate::around::texts;
 use ecad_blocks::ready::{Looked, Own, Told, look, make_calm};
 use ecad_roles::value::number;
-use ecad_schematic::Design;
+use ecad_schematic::{Design, Nets};
 use std::path::Path;
 use std::process::ExitCode;
 
@@ -43,7 +43,8 @@ pub fn run(words: &[&str]) -> Outcome {
         told.own = Some(Own { siemens: get("--gm")?, gain: get("--power-gm")?, stops: get("--limit")?, hertz: get("--frequency")?, reference: get("--feedback")? });
     }
     let mut design = Design::load(Path::new(top)).map_err(|e| format!("{top}: {e}"))?;
-    let all = look(&design, &told, only);
+    let nets = Nets::new(&design);
+    let all: Vec<Looked> = look(&design, &nets, &|_| told).into_iter().filter(|l| only.is_none_or(|o| o == l.reference)).collect();
     if all.is_empty() {
         println!("no switched supply found{}: a chip with a coil at its pin SW, and pins VIN, GND and FB", only.map_or(String::new(), |o| format!(" at {o}")));
         return Ok(ExitCode::SUCCESS);
@@ -73,7 +74,10 @@ fn tell(s: &Looked, curve: bool) {
     let volts = (s.circuit.output * 1000.0).round() / 1000.0;
     println!("{} ({}) makes {volts} V on {}", s.reference, s.chip, s.net);
     println!("  {}", s.says());
-    let dips = |c: &ecad_blocks::ready::Curves| format!("dips by {:.0} mV if {:.1} A more are drawn at once", 1e3 * c.jump.volts, c.amps);
+    let dips = |c: &ecad_blocks::ready::Curves| match c.jump.volts {
+        v if v.is_finite() => format!("dips by {:.0} mV if {:.1} A more are drawn at once", 1e3 * v, c.amps),
+        _ => "it never comes to rest after a jump of the load".to_owned(),
+    };
     if let Some(c) = &s.curves {
         println!("  {}", dips(c));
     }
