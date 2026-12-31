@@ -882,7 +882,7 @@ impl Encased {
         *y += theme::BUTTON + 2.0 + GAP;
         let all = [("None", 0.0), ("5", 5.0), ("10", 10.0), ("30", 30.0)].map(|(w, v)| (w.to_owned(), v));
         new.fan = ui.one_of("case fan", place, &all, setup.fan).unwrap_or(setup.fan);
-        says(ui, at, y, "What looks up", theme::QUIET);
+        says(ui, at, y, "Which side is up", theme::QUIET);
         *y -= 4.0;
         let seat = &seen.look.found.seat;
         let sides = [("Front of the board", 2, 1.0), ("Its back", 2, -1.0), ("Its top edge", 1, 1.0), ("Its lower edge", 1, -1.0), ("Its left edge", 0, -1.0), ("Its right edge", 0, 1.0)];

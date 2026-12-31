@@ -1354,6 +1354,7 @@ dependencies = [
  "ecad-drc",
  "ecad-earlier",
  "ecad-edit",
+ "ecad-enclosure",
  "ecad-erc",
  "ecad-even",
  "ecad-fab",
@@ -1930,10 +1931,12 @@ dependencies = [
 name = "ecad-enclosure"
 version = "0.2.0"
 dependencies = [
+ "ecad-bench",
  "ecad-board",
  "ecad-compute",
  "ecad-geom",
  "ecad-heat",
+ "ecad-intent",
  "ecad-isolation",
  "ecad-poly",
  "ecad-roles",

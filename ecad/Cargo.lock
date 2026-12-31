@@ -962,6 +962,7 @@ dependencies = [
  "bytemuck",
  "cosmic-text",
  "dunce",
+ "earcut",
  "ecad-advice",
  "ecad-altium",
  "ecad-antenna",
@@ -1303,6 +1304,7 @@ dependencies = [
 name = "ecad-cli"
 version = "0.2.0"
 dependencies = [
+ "earcut",
  "ecad-advice",
  "ecad-antenna",
  "ecad-arrange",

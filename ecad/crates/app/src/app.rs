@@ -2359,6 +2359,7 @@ impl App {
         self.ui.letters.begin();
         self.ui.begin(window, dt);
         if self.in_space() {
+            self.draw_case_marks(window);
             self.interface(window);
             // The interface may have gone back to the flat board.
             if self.in_space() {
@@ -2377,7 +2378,6 @@ impl App {
         self.mark_tips();
         self.draw_live(window);
         self.draw_returns(window);
-        self.draw_case_marks(window);
         self.clash_marks();
         self.plan_lines();
         self.cross_out();
