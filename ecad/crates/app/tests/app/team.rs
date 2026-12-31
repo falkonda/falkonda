@@ -151,7 +151,7 @@ fn what_is_newer_is_told_on_the_board_and_taken_in_by_one_click() {
     p.clicks_button("Done");
     let old = p.widths();
     assert_eq!(p.app.newer_parts(), []);
-    change(anna.folder(), FILE, "(size 0.8 0.95)", "(size 0.9 0.95)");
+    change(anna.folder(), FILE, "(size 0.875 0.95)", "(size 0.9 0.95)");
     anna.sync().unwrap();
     // It comes by itself, a minute later at most.
     p.wait(61.0);
@@ -186,7 +186,7 @@ fn drawing_on_a_shared_part_is_for_all_and_loses_nothing() {
     p.wait(0.1);
     assert_eq!(p.app.wrong_with_footprint().map(|w| w.len()), Some(0));
     // Anna changes the other thing at the same time.
-    change(anna.folder(), FILE, "Resistor SMD 0603", "Our resistor 0603");
+    change(anna.folder(), FILE, "Resistor, size 0603", "Our resistor, size 0603");
     anna.sync().unwrap();
     let at = p.pads()[0].1;
     // Beside the letters that lie on it.
@@ -200,7 +200,7 @@ fn drawing_on_a_shared_part_is_for_all_and_loses_nothing() {
     assert_eq!(ids, ["Lab:R_0603_1608Metric"; 2], "it stays the same part");
     anna.sync().unwrap();
     let text = std::fs::read_to_string(anna.folder().join(FILE)).unwrap();
-    assert!(text.contains("1.1)") && text.contains("Our resistor 0603"), "{text}");
+    assert!(text.contains("1.1)") && text.contains("Our resistor, size 0603"), "{text}");
 }
 
 #[test]
@@ -221,7 +221,7 @@ fn own_parts_go_to_the_others() {
     assert!(anna.find("Mine").is_ok());
 
     // Another one with the same name is not put in its place without a word.
-    change(&own, "Mine.kicad_mod", "(size 0.8 0.95)", "(size 0.6 0.95)");
+    change(&own, "Mine.kicad_mod", "(size 0.875 0.95)", "(size 0.6 0.95)");
     p.clicks_button("team give");
     p.waits_for_button("team gives My_Parts:Mine");
     p.clicks_button("team gives My_Parts:Mine");

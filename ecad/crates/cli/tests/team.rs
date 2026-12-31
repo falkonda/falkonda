@@ -77,13 +77,13 @@ fn two_people_share_parts() {
     let design = ben.join("small.kicad_pcb");
     std::fs::write(&design, board.doc.write(ecad_sexpr::Style::Normal)).unwrap();
     good(&ben, &["newer", "small.kicad_pcb"], "nothing is newer");
-    change(&file(&anna, FILE), "(size 0.8 0.95)", "(size 0.9 0.95)");
-    change(&file(&ben, FILE), "Resistor SMD 0603", "Our resistor 0603");
+    change(&file(&anna, FILE), "(size 0.875 0.95)", "(size 0.9 0.95)");
+    change(&file(&ben, FILE), "Resistor, size 0603", "Our resistor, size 0603");
     good(&anna, &["sync"], "1 change went");
     good(&ben, &["sync"], "came");
     good(&anna, &["sync"], "came");
     let both = std::fs::read_to_string(file(&anna, FILE)).unwrap();
-    assert!(both.contains("(size 0.9 0.95)") && both.contains("Our resistor 0603"), "one of them is lost");
+    assert!(both.contains("(size 0.9 0.95)") && both.contains("Our resistor, size 0603"), "one of them is lost");
     good(&anna, &["history", "R_0603_1608Metric"], "two changes put together");
 
     let (ok, words) = team(&ben, &["newer", "small.kicad_pcb"]);
