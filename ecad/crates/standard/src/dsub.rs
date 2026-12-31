@@ -234,5 +234,9 @@ fn draw(
     for pad in &pads {
         page.add(&pad.write(pad.number == "1"));
     }
+    page.add(&format!(
+        "(model \"${{KICAD10_3DMODEL_DIR}}/Connector_Dsub.3dshapes/{name}.step\" \
+         (offset (xyz 0 0 0)) (scale (xyz 1 1 1)) (rotate (xyz 0 0 0)))"
+    ));
     (name, page.write())
 }

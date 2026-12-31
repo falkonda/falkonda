@@ -49,7 +49,8 @@ fn is_via(p: &Pad) -> bool {
 }
 
 /// Of these, what only KiCad has is still KiCad's.
-const PARTLY: [&str; 51] = [
+const PARTLY: [&str; 52] = [
+    "Connector_Phoenix_SPT",
     "Connector_Dsub",
     "Connector_FFC-FPC",
     "Connector_Hirose_DF40",
@@ -285,6 +286,8 @@ fn pads_are_where_kicad_has_them() {
                 "Inductor_THT" if name.contains("Schaffner") => 0.151,
                 // The makers want 0.9 to 1.0 mm for their leads of 0.6 mm.
                 "Button_Switch_THT" => 0.151,
+                // Phoenix Contact now wants 1.2 mm for the pins of 0.8 by 0.8 mm, before it was 1.1.
+                "Connector_Phoenix_SPT" => 0.101,
                 // Leads of ceramic ones are up to 0.76 mm from corner to corner.
                 "Package_DIP" if name.contains("SideBrazed") => 0.151,
                 "Capacitor_THT" if ["D4.0", "D5.0"].iter().any(|d| name.contains(d)) => 0.101,

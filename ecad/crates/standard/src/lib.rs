@@ -193,6 +193,11 @@ pub fn libraries() -> Vec<Library> {
             footprints: phoenix::all("Connector_Phoenix_MSTB"),
         },
         Library {
+            name: "Connector_Phoenix_SPT",
+            description: "Terminals with springs of Phoenix Contact, SPT",
+            footprints: phoenix::springs(),
+        },
+        Library {
             name: "Connector_Samtec_EdgeRate",
             description: "Connectors from board to board, 0.8 mm, Samtec ERF8 and ERM8",
             footprints: samtec_fast::edge_rate(),
@@ -260,7 +265,7 @@ pub fn libraries() -> Vec<Library> {
         Library {
             name: "Diode_SMD",
             description: "Diodes that lie on the board",
-            footprints: diode::all(),
+            footprints: [diode::all(), chip::diodes()].concat(),
         },
         Library {
             name: "Diode_THT",

@@ -1,4 +1,5 @@
-//! Push buttons, by the sheets of C&K (PTS125, PTS645, PTS645V, KMR 2, KMS, KXT) and Omron (B3F, B3FS).
+//! Push buttons, by the sheets of C&K (PTS125, PTS645, PTS645V, KMR 2, KMS, KXT, KSC, PTS636,
+//! PTS810), Omron (B3F, B3FS, B3U), Panasonic (EVQP2, EVQP7, EVQPU, EVQQ2) and Alps (SKQG).
 
 use crate::draw::{Point, mm};
 use crate::plug::{Pad, Plug};
@@ -9,8 +10,8 @@ enum Metal {
     Legs { apart: Point, hole: f64, ring: Point },
     /// Four pads, from inside to outside across and along.
     Pads { across: Point, along: Point },
-    /// Two pads, from inside to outside, and how wide.
-    Two { across: Point, wide: f64 },
+    /// Two pads, from inside to outside, how wide, and where in y.
+    Two { across: Point, wide: f64, y: f64 },
 }
 
 struct Button {
@@ -55,13 +56,16 @@ impl Button {
                     add(number, (x, y), size, None);
                 }
             }
-            Metal::Two { across, wide } => {
+            Metal::Two { across, wide, y } => {
                 let at = (across.0 + across.1) / 2.0;
-                add("1", (-at, 0.0), (across.1 - across.0, wide), None);
-                add("2", (at, 0.0), (across.1 - across.0, wide), None);
+                add("1", (-at, y), (across.1 - across.0, wide), None);
+                add("2", (at, y), (across.1 - across.0, wide), None);
             }
         }
         pads.extend(self.more);
+        // KiCad has no 3D body for these.
+        const NONE: [&str; 5] = ["_KMS", "_KXT", "EVQQ2", "PUSH-12mm", "H8.5mm"];
+        let has_model = !NONE.iter().any(|n| self.name.contains(n));
         let library = if through { "Button_Switch_THT" } else { "Button_Switch_SMD" };
         let plug = Plug {
             library,
@@ -70,7 +74,7 @@ impl Button {
             tags: "push button tactile switch",
             body: self.body.map(|p| (p.0 + origin.0, p.1 + origin.1)),
             pads,
-            has_model: false,
+            has_model,
             key: 0.0,
         };
         let (name, mut text) = plug.file();
@@ -141,7 +145,7 @@ fn sideways() -> Vec<(String, String)> {
             tags: "push button tactile switch angled",
             body: [(-1.5, -long), (6.0, 4.05)],
             pads: vec![leg("1", 0.0), leg("2", 4.5), foot(-1.25), foot(5.75)],
-            has_model: false,
+            has_model: true,
             key: 0.0,
         }
         .file()
@@ -204,13 +208,123 @@ pub(crate) fn pads() -> Vec<(String, String)> {
     out.push(Button {
         name: "SW_SPST_CK_KXT3".to_owned(),
         about: "Push button C&K KXT 3, 3 x 2 mm, 0.6 mm high".to_owned(),
-        metal: Metal::Two { across: (1.3, 1.9), wide: 1.5 },
+        metal: Metal::Two { across: (1.3, 1.9), wide: 1.5, y: 0.0 },
         body: [(-1.5, -1.0), (1.5, 1.0)],
         knob: 0.0,
         more: Vec::new(),
     });
+    out.extend(omron());
+    out.extend(square());
     out.into_iter().map(Button::file).collect()
 }
+
+/// Omron B3U: from above or from the side, with a pad for ground, with a peg.
+fn omron() -> Vec<Button> {
+    let mut out = Vec::new();
+    for (kind, front, has_ground) in
+        [("1000", 1.25, false), ("1100", 1.25, true), ("3000", 1.95, false), ("3100", 1.95, true)]
+    {
+        for has_peg in [false, true] {
+            // The pad for ground begins 1.1 mm from the middle of the contacts and is as long.
+            let y = if has_ground { -0.82 } else { 0.0 };
+            let mut about = format!("Push button Omron B3U-{kind}P, 3 x 2.5 mm");
+            let mut more = Vec::new();
+            if front > 1.25 {
+                about += ", pushed from the side";
+            }
+            if has_ground {
+                about += ", with ground";
+                let (number, at) = ("3".to_owned(), (0.0, y + 1.65));
+                more.push(Pad { number, at, size: (0.8, 1.1), hole: None });
+            }
+            if has_peg {
+                about += ", with a peg";
+                more.push(Pad::boss((0.0, y), 0.8));
+            }
+            out.push(Button {
+                name: format!("SW_SPST_B3U-{kind}P{}", if has_peg { "-B" } else { "" }),
+                about,
+                metal: Metal::Two { across: (1.3, 2.1), wide: 1.7, y },
+                body: [(-1.5, y - front), (1.5, y + 1.25)],
+                knob: 0.0,
+                more,
+            });
+        }
+    }
+    out
+}
+
+/// Those with four pads, two of them for each contact.
+fn square() -> Vec<Button> {
+    let mut out = Vec::new();
+    let mut add = |name: &str, what: &str, metal: Metal, body: [Point; 2], knob: f64| {
+        let [(a, b), (c, d)] = body;
+        let about = format!("Push button {what}, {} x {} mm", mm(c - a), mm(d - b));
+        out.push(Button { name: name.to_owned(), about, metal, body, knob, more: Vec::new() });
+    };
+    let around = |x: f64, y: f64| [(-x / 2.0, -y / 2.0), (x / 2.0, y / 2.0)];
+    // Leads bent outwards (G) and inwards (J).
+    let [g, j] = [[5.8, 12.0], [3.0, 8.6]];
+    for (kind, legs, knob) in [("6xxG", g, 4.7), ("6xxJ", j, 4.7), ("7xxJ", j, 3.0)]
+        .into_iter()
+        .chain([("9xxG", g, 4.7), ("9xxJ", j, 4.7)])
+    {
+        let name = format!("SW_Push_1P1T_NO_CK_KSC{kind}");
+        add(&name, &format!("C&K KSC{kind}"), half(legs, [3.0, 5.0]), around(6.2, 6.2), knob);
+    }
+    let two = Metal::Two { across: (3.25, 4.5), wide: 1.0, y: 0.0 };
+    let name = "SW_Tactile_SPST_NO_Straight_CK_PTS636Sx25SMTRLFS";
+    add(name, "C&K PTS636, 2.5 mm high", two, around(6.1, 3.7), 0.0);
+    add("SW_SPST_PTS810", "C&K PTS810", half([3.1, 5.2], [1.5, 2.8]), around(4.2, 3.2), 0.0);
+    let metal = half([3.6, 10.0], [3.0, 5.0]);
+    add("SW_SPST_EVQQ2", "Panasonic EVQQ2", metal, around(6.5, 6.0), 3.0);
+    for (name, high) in [
+        ("SW_SPST_EVQP2_MiddlePushTravel_H2.5mm", 2.5),
+        ("SW_SPST_EVQP2_ShortPushTravel_H2.1mm", 2.1),
+        ("SW_SPST_EVQP2_ShortPushTravel_H2.5mm", 2.5),
+    ] {
+        let what = format!("Panasonic EVQP2, {} mm high", mm(high));
+        add(name, &what, half([3.7, 6.6], [0.7, 2.7]), around(4.7, 3.5), 1.8);
+    }
+    for (name, stem) in [("WithStem", "with"), ("WithoutStem", "without")] {
+        let what = format!("Alps SKQG {stem} stem");
+        let metal = half([4.4, 8.0], [2.6, 4.8]);
+        add(&format!("SW_SPST_SKQG_{name}"), &what, metal, around(5.2, 5.2), 2.0);
+    }
+    // Pushed from the side.
+    let side = [(-2.35, -2.75), (2.35, 1.75)];
+    for (kinds, outer, _) in PU {
+        let name = format!("Panasonic_{}", kinds.replace(' ', "_"));
+        let what = format!("Panasonic {kinds} from the side");
+        add(&name, &what, half([3.7, outer], [0.7, 2.7]), side, 0.0);
+    }
+    for kind in ["A", "C"] {
+        let what = format!("Panasonic EVQP7{kind} from the side");
+        let body = [(-1.75, -1.45), (1.75, 2.1)];
+        let metal = half([2.2, 5.0], [0.4, 2.5]);
+        add(&format!("SW_SPST_EVQP7{kind}"), &what, metal, body, 0.0);
+    }
+    for button in &mut out {
+        let mut pegs = |far: f64, hole: f64| {
+            button.about += ", with pegs";
+            button.more = [-far, far].map(|y| Pad::boss((0.0, y), hole)).into();
+        };
+        if button.name.ends_with("EVQP7C") {
+            pegs(0.9, 0.7);
+        } else if PU.iter().any(|p| p.2 && button.name.contains(&p.0[..6])) {
+            pegs(1.375, 0.75);
+        }
+    }
+    out
+}
+
+/// Panasonic EVQPU: names, from end to end of the pads, and the same with pegs.
+const PU: [(&str, f64, bool); 4] = [
+    ("EVQPUJ EVQPUA", 6.8, false),
+    ("EVQPUK EVQPUB", 6.6, false),
+    ("EVQPUL EVQPUC", 6.8, true),
+    ("EVQPUM EVQPUD", 6.6, true),
+];
 
 /// Pads by how far apart they are inside and outside.
 fn half(across: [f64; 2], along: [f64; 2]) -> Metal {

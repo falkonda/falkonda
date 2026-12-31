@@ -109,7 +109,7 @@ fn draw(kind: &Kind, count: usize) -> (String, String) {
         tags: "te ffc fpc flat cable connector",
         body: [(-half, kind.front), (half, kind.front + kind.deep)],
         pads,
-        has_model: false,
+        has_model: kind.number != "1734839",
         key: 0.0,
     }
     .file()
