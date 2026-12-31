@@ -193,6 +193,9 @@ impl Run {
             if d.is_program {
                 others = d.stage.time_given() - before;
             }
+        } else {
+            // Drawing takes note of what changed. Otherwise the same change would be worked out for each picture.
+            self.app.changed = Default::default();
         }
         let took = from.elapsed().saturating_sub(others) + std::mem::take(&mut self.owed);
         self.pictures.push(took.as_secs_f64() * 1e3);
