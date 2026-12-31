@@ -51,7 +51,7 @@ side by side all the way. In a bend the outer line falls behind.
    the board stops it, you can do it anyway.
 
 Boards have woven glass inside, and a line over a thread is slower than one between two. The panel says how much that
-can be. A **slight zigzag** or a board that **the factory turns by 10°** makes it small. Say the turn in your order too:
+can be. **Lead it in a slight zigzag** makes it small, and so does a tick at **The factory turns the board**. Say the turn in your order too:
 some factories want more money for it.
 
 At the end of the panel you choose how fast the signals are, and the material, the glass and the copper of the board.

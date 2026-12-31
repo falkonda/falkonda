@@ -74,7 +74,7 @@ pub fn lay_at(board: &mut Board, spots: &[Spot], label: &str, along: bool) -> Re
             let reason = Reason { purpose: Purpose::Skew, wanted, is_time: false, is_enough };
             if let Some(now) = router.finish(false) {
                 changes = Some(now);
-                shapes.extend(new.into_iter().map(|shaped| Shape { shaped, tuning: tuning.clone(), reason: reason.clone() }));
+                shapes.extend(new.into_iter().map(|shaped| Shape { shaped, tuning: tuning.clone(), reason }));
             }
         }
     }
