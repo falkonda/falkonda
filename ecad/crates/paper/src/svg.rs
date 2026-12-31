@@ -1,4 +1,4 @@
-use crate::shapes::{At, Shapes, UNIT, number, units};
+use crate::shapes::{Shapes, UNIT, number, path, units};
 use crate::{Color, Page, Part};
 use ecad_scene::Tile;
 use std::fmt::Write;
@@ -86,24 +86,6 @@ fn part(out: &mut String, p: &Part, page_scale: f64) {
     }
     if is_moved {
         *out += "</g>\n";
-    }
-}
-
-fn path(out: &mut String, points: &[At], is_closed: bool) {
-    let mut last = [0, 0];
-    for (i, &p) in points.iter().enumerate() {
-        let (letter, p) = if i == 0 { ('M', p) } else { ('l', [p[0] - last[0], p[1] - last[1]]) };
-        out.push(letter);
-        number(out, p[0]);
-        // A minus is enough to tell two numbers apart.
-        if p[1] >= 0 {
-            out.push(' ');
-        }
-        number(out, p[1]);
-        last = points[i];
-    }
-    if is_closed {
-        out.push('z');
     }
 }
 

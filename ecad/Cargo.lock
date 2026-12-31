@@ -1046,6 +1046,7 @@ dependencies = [
  "ecad-sexpr",
  "ecad-shape",
  "ecad-shops",
+ "ecad-show",
  "ecad-signal",
  "ecad-simulate",
  "ecad-solder",
@@ -1412,6 +1413,7 @@ dependencies = [
  "ecad-sexpr",
  "ecad-shape",
  "ecad-shops",
+ "ecad-show",
  "ecad-signal",
  "ecad-sim",
  "ecad-simulate",
@@ -2620,6 +2622,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "ecad-show"
+version = "0.2.0"
+dependencies = [
+ "ecad-board",
+ "ecad-fab",
+ "ecad-geom",
+ "ecad-hand",
+ "ecad-paper",
+ "ecad-render",
+ "ecad-scene",
+ "ecad-schematic",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "ecad-signal"
 version = "0.2.0"
 dependencies = [
@@ -2889,7 +2907,9 @@ dependencies = [
  "ecad-solid",
  "ecad-space",
  "flate2",
+ "png",
  "rayon",
+ "serde_json",
 ]
 
 [[package]]

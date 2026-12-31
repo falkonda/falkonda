@@ -5,13 +5,17 @@
 
 mod bits;
 mod file;
+mod gltf;
+mod photo;
 mod picture;
 mod plate;
 mod view;
 
+pub use gltf::write as glb;
 pub use file::{Model, Node, Paint, Skin, What};
 pub use file::write as u3d;
-pub use picture::draw;
+pub use photo::{Shot, photo};
+pub use picture::{draw, draw_clear};
 pub use view::View;
 
 use ecad_board::Board;
@@ -144,7 +148,7 @@ fn skins(solid: &Solid) -> Vec<Skin> {
     let mut out: Vec<Skin> = Vec::new();
     for p in pieces {
         let m = p.material;
-        let paint = Paint { color: m.color, opacity: m.opacity, shine: 1.0 - m.roughness };
+        let paint = Paint { color: m.color, opacity: m.opacity, shine: 1.0 - m.roughness, is_metal: m.metal };
         // One colour is one skin, or the file would get long lists.
         let at = out.iter().position(|s| s.paint == paint).unwrap_or_else(|| {
             out.push(Skin { paint, points: Vec::new(), normals: Vec::new(), triangles: Vec::new() });

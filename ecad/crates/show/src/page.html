@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src {{SCRIPT SUM}}; style-src {{STYLE SUM}}; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark light">
+{{MARK}}
+<title>{{TITLE}}</title>
+<style>{{STYLE}}</style>
+</head>
+<body>
+<header>
+  <div id="name"><h1></h1><span id="about"></span></div>
+  <nav id="tabs" aria-label="Sheets and board"></nav>
+  <label id="more" hidden>Sheet <select></select></label>
+</header>
+<main>
+  <section id="picture">
+    <canvas tabindex="0" aria-label="The drawing. Drag to move, turn the wheel to come closer, click a part or a line"></canvas>
+    <div id="tools">
+      <button id="fit" title="All of it (0)">Fit</button>
+      <button id="flip" title="Seen from the back (F)" hidden>From the back</button>
+      <button id="colors" title="Light or dark">Light</button>
+    </div>
+    <details id="layers" hidden><summary>Layers</summary><div></div></details>
+  </section>
+  <section id="side">
+    <input type="search" placeholder="Find R12, 100nF or a net" aria-label="Find a part, value or net" autocomplete="off" spellcheck="false">
+    <div id="card" aria-live="polite"></div>
+    <div id="list"></div>
+  </section>
+</main>
+<noscript><p>This page needs a browser that runs scripts. The file preview of an iPhone does not: open it on a computer or an Android phone.</p></noscript>
+<script type="application/json" id="plan">{{PLAN}}</script>
+<script>{{SCRIPT}}</script>
+</body>
+</html>

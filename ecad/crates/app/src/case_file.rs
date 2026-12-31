@@ -1,10 +1,12 @@
 //! Saves the board with its parts next to it: as a STEP file for whoever draws its case, as a PDF that can be turned,
-//! or as a page for whoever solders it by hand.
+//! or as a page for whoever solders it by hand, as
+//! pictures, for Blender, or with its schematic as a page to look around in.
 
 use crate::app::{App, Request};
 use ecad_board::Board;
 use ecad_compute::Compute;
 use ecad_library::Places;
+use ecad_schematic::Design;
 use ecad_space::{Finder, Shelf, Space};
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Receiver, TryRecvError, channel};
@@ -14,6 +16,11 @@ pub(crate) enum As {
     Step,
     Pdf,
     Page,
+    Gltf,
+    /// Three pictures: from the front, from the back and at an angle.
+    Photo,
+    /// For any browser, with the schematic.
+    Share,
 }
 
 impl As {
@@ -23,6 +30,9 @@ impl As {
             As::Step => ["", "step"],
             As::Pdf => [" 3D", "pdf"],
             As::Page => [" soldering", "html"],
+            As::Gltf => ["", "glb"],
+            As::Photo => [" picture", "png"],
+            As::Share => [" design", "html"],
         }
     }
 
@@ -32,6 +42,9 @@ impl As {
             As::Step => b"'Falkonda','Falkonda'",
             As::Pdf => b"/NM(Falkonda model)",
             As::Page => ecad_hand::MARK.as_bytes(),
+            As::Gltf => b"\"generator\":\"Falkonda\"",
+            As::Photo => b"Software\0Falkonda",
+            As::Share => ecad_show::MARK.as_bytes(),
         }
     }
 }
@@ -47,9 +60,13 @@ pub(crate) type Saving = Receiver<std::io::Result<Written>>;
 
 /// Next to the board. A file of that name that somebody else made stays.
 pub(crate) fn free(board: &Path, kind: As) -> PathBuf {
-    let name = board.file_stem().unwrap_or_default().to_string_lossy();
     let [after, ending] = kind.ending();
-    let is_ours = |p: &Path| std::fs::read(p).is_ok_and(|all| all.windows(kind.mark().len()).any(|w| w == kind.mark()));
+    named(board, after, ending, kind.mark())
+}
+
+fn named(board: &Path, after: &str, ending: &str, mark: &[u8]) -> PathBuf {
+    let name = board.file_stem().unwrap_or_default().to_string_lossy();
+    let is_ours = |p: &Path| std::fs::read(p).is_ok_and(|all| all.windows(mark.len()).any(|w| w == mark));
     let names = std::iter::once(format!("{name}{after}.{ending}")).chain((2..).map(|i| format!("{name}{after} {i}.{ending}")));
     let mut paths = names.map(|n| board.with_file_name(n));
     paths.find(|p| !p.exists() || is_ours(p)).unwrap_or_else(|| board.with_extension(ending))
@@ -99,11 +116,74 @@ fn save(board: &Board, path: &Path, kind: As, folder: Option<PathBuf>, compute: 
             says.push("Adobe Acrobat Reader turns it. Other programs show a still picture".to_owned());
             Ok(Written { file, parts: w.parts, says, has_outline: w.has_outline })
         }
-        As::Page => unreachable!("it needs no bodies"),
+        As::Gltf => {
+            let mut w = ecad_u3d::Written::default();
+            let model = ecad_u3d::model(board, &space, &shelf, Default::default(), &mut w);
+            std::fs::write(&file, ecad_u3d::glb(&model, &name))?;
+            let mut says = w.says();
+            says.push("In Blender: File, Import, glTF 2.0".to_owned());
+            Ok(Written { file, parts: w.parts, says, has_outline: w.has_outline })
+        }
+        As::Photo => {
+            use ecad_u3d::Shot;
+            let mut w = ecad_u3d::Written::default();
+            let model = ecad_u3d::model(board, &space, &shelf, Default::default(), &mut w);
+            let write = |shot: Shot, file: &Path| {
+                let (picture, _) = ecad_u3d::photo(&model, &shot).map_err(std::io::Error::other)?;
+                std::fs::write(file, picture)
+            };
+            write(Shot::ANGLE, &file)?;
+            for (shot, after) in [(Shot::FRONT, " picture front"), (Shot::BACK, " picture back")] {
+                write(shot, &named(path, after, "png", kind.mark()))?;
+            }
+            let mut says = w.says();
+            says.push("Two more show it straight from the front and from the back".to_owned());
+            Ok(Written { file, parts: w.parts, says, has_outline: w.has_outline })
+        }
+        As::Page | As::Share => unreachable!("it needs no bodies"),
     }
 }
 
+/// Both halves of the project, as far as they are there.
+fn save_share(design: Option<&Design>, board: Option<Board>, path: &Path) -> std::io::Result<Written> {
+    let name = path.file_stem().unwrap_or_default().to_string_lossy();
+    let board = board.map(|mut b| {
+        ecad_connect::settle_nets(&mut b);
+        b
+    });
+    let show = ecad_show::Show::new(design, board.as_ref(), &name, &ecad_fab::Stamp::now().time[..10]);
+    let file = free(path, As::Share);
+    std::fs::write(&file, ecad_show::write(&show))?;
+    let says = vec!["Send it, or put it on a website. It opens in any browser and needs no network".to_owned()];
+    Ok(Written { file, parts: show.parts.len(), says, has_outline: true })
+}
+
 impl App {
+    /// The design as a page to look around in.
+    pub(crate) fn share(&mut self) {
+        self.settle();
+        // The page is of both halves, so it waits for the other one.
+        if let Some(loading) = &mut self.loading_other {
+            loading.then = Some(crate::tools::Command::Share);
+            return;
+        }
+        if self.case_file.is_some() {
+            return;
+        }
+        let Some(path) = self.doc.as_ref().map(|d| d.path.clone()) else { return };
+        let design = self.halves().find_map(|d| Some(d.pages.as_ref()?.design.clone()));
+        let board = self.halves().find(|d| !d.is_schematic()).map(|d| (*d.board).clone());
+        let wake = self.wake.clone();
+        let (send, saving) = channel();
+        std::thread::spawn(move || {
+            if send.send(save_share(design.as_ref(), board, &path)).is_ok() {
+                wake();
+            }
+        });
+        self.case_file = Some(saving);
+        self.tell("Writing the page…".to_owned(), false);
+    }
+
     pub(crate) fn save_whole(&mut self, kind: As) {
         self.settle();
         let Some(doc) = self.doc.as_ref().filter(|d| !d.is_schematic()) else {

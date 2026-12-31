@@ -164,11 +164,11 @@ fn wall(m: &Mesh, paint: Paint) -> Option<Skin> {
 }
 
 fn chalk(color: [f32; 3]) -> Paint {
-    Paint { color, opacity: 1.0, shine: 0.1 }
+    Paint { color, opacity: 1.0, shine: 0.1, is_metal: false }
 }
 
 fn metal([r, g, b, _]: [f32; 4]) -> Paint {
-    Paint { color: [r, g, b], opacity: 1.0, shine: 0.8 }
+    Paint { color: [r, g, b], opacity: 1.0, shine: 0.8, is_metal: true }
 }
 
 fn plain([r, g, b, _]: [f32; 4]) -> Paint {
@@ -186,7 +186,7 @@ fn coated(look: &Look, side: usize, is_copper: bool) -> Paint {
         let c = own * if is_copper { 1.15 } else { 0.75 } * mask[3] + below * own / bright * (1.0 - mask[3]);
         c.clamp(0.0, 1.0).powf(1.0 / 2.2)
     });
-    Paint { color, opacity: 1.0, shine: 0.5 }
+    Paint { color, opacity: 1.0, shine: 0.5, is_metal: false }
 }
 
 /// Puts in one flat piece of the board, as it lies in the file, at its place.

@@ -47,6 +47,7 @@ mod intent;
 mod make;
 mod mask;
 mod repair;
+mod show;
 mod solder;
 mod repeat;
 mod names;
@@ -145,6 +146,10 @@ ecad: tools for KiCad boards and schematics
   ecad build BOARD [OUT.html]   a page for soldering by hand, for any browser and without a network: the board from both
                                 sides, the parts in the order that is easiest, which way round each goes, and ticks for
                                 what is placed and soldered. It has all variants; --variant NAME takes only one
+  ecad show FILE [OUT.html]     the design as one page to look around in, for whoever has no program for boards: every
+                                sheet and the board, to search, to click a part or a net and find it on both. Any
+                                browser opens it without a network, so it can be sent or put on a website.
+                                --only takes the named file alone; --variant NAME
   ecad drawing BOARD OUT.pdf    drawings for the board house and for assembly: sizes, layers, holes, notes, and
                                 where each part goes; OUT.svg makes a file for each sheet
   ecad drawing BOARD            what is on each sheet, with its name. What you change is kept beside the board and
@@ -171,6 +176,11 @@ ecad: tools for KiCad boards and schematics
       --flat  --fold 50         a board with bends flat, or half folded, instead of folded as its bends say
   ecad pdf3d BOARD OUT.pdf     the board with its parts in a PDF that can be turned in Adobe Acrobat Reader, and a
                                 still picture of it for all other programs; --no-parts, --all-parts, --flat, --fold
+  ecad photo BOARD OUT.png      a picture of the finished board with its parts, clear all around it, for a shop, a page
+                                or a guide: from the front, or --back, --angle, --turn DEGREES --tilt DEGREES
+      --width 2000  --on white  how many points across; a ground behind it, also as #RRGGBB
+  ecad glb BOARD OUT.glb        the board with its parts for Blender and web pages (glTF 2.0), each part by its name
+                                Both take --no-parts, --all-parts, --flat, --fold, --variant NAME
   ecad netlist SCHEMATIC        what connects to what, under KiCad's net names
   ecad simulate SCHEMATIC       simulate what the schematic or its workbook asks for
       --run \".tran 1u 10m\"     or an analysis of your own: .op, .dc, .ac or .tran
@@ -547,7 +557,7 @@ ecad: tools for KiCad boards and schematics
       --move PART X Y [ANGLE]   only tell what would be in the way of a part if it were there, in mm;
                                 give several to move them together
   ecad fab BOARD FOLDER         Gerbers, drill files, part positions and test points for making a
-                                board
+                                board; for JLCPCB also its own parts list and places, by the LCSC numbers of the parts
       --drill-origin            measure from the board's drill and place origin
   ecad panel BOARD FOLDER       several boards on one sheet with all files for the factory. How many, and
                                 whether grooves or bridges hold them, is chosen and explained
@@ -953,7 +963,9 @@ pub fn run() -> ExitCode {
         ["step", file, out, options @ ..] => step::run(file, out, options),
         ["remarks", file, words @ ..] => remarks::run(file, words),
         ["review", file, words @ ..] => remarks::review(file, words),
-        ["pdf3d", file, out, options @ ..] => pdf3d::run(file, out, options),
+        ["pdf3d", file, out, options @ ..] => pdf3d::run(pdf3d::To::Pdf, file, out, options),
+        ["photo", file, out, options @ ..] => pdf3d::run(pdf3d::To::Photo, file, out, options),
+        ["glb", file, out, options @ ..] => pdf3d::run(pdf3d::To::Gltf, file, out, options),
         ["make", schematic, options @ ..] => make::run(schematic, options),
         ["fix", file, options @ ..] => fix::run(file, options),
         ["heights", file, options @ ..] => fix::heights(file, options),
@@ -983,6 +995,7 @@ pub fn run() -> ExitCode {
         ["mask", board, color, options @ ..] => mask::run(board, color, options),
         ["repair", board, options @ ..] => repair::run(board, options),
         ["case", board, options @ ..] => case::run(board, options),
+        ["show", file, options @ ..] => show::run(file, options),
         ["solder", board, options @ ..] => solder::run(board, options),
         ["diff", file, options @ ..] => diff::run(file, options),
         ["merge", options @ ..] => merge::run(options),

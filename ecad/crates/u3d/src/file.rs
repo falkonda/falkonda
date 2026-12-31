@@ -17,6 +17,7 @@ pub struct Paint {
     pub opacity: f32,
     /// 0 for chalk.
     pub shine: f32,
+    pub is_metal: bool,
 }
 
 /// Triangles of one colour. Each corner has a point and a normal.

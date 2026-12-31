@@ -1,4 +1,4 @@
-//! The still picture that lies on the page until somebody clicks it, drawn by the processor so that it needs no
+//! The still piture that lies on the page until somebody clicks it, drawn by the processor so that it needs no
 //! graphics card.
 
 use crate::file::{Model, Paint};
@@ -10,7 +10,7 @@ use rayon::prelude::*;
 /// So many rows are drawn at once by one thread.
 const BAND: usize = 64;
 /// Points in each direction that become one.
-const FINE: usize = 2;
+const FINE: usize = 3;
 /// From where the light comes, seen from the camera: from the left above behind it.
 const LIGHT: V = [0.35, 0.6, -0.75];
 
@@ -24,6 +24,28 @@ struct Triangle {
 
 /// The picture of a model, on this ground.
 pub fn draw(model: &Model, view: &View, width: usize, height: usize, ground: [f32; 3]) -> Picture {
+    let light = bright(model, view, width, height, ground.map(|c| c.powf(2.2)));
+    Picture { width, height, rgb: light.iter().flatten().map(|v| shown(*v)).collect() }
+}
+
+/// The same with nothing behind it: red, green, blue and opacity of each point.
+pub fn draw_clear(model: &Model, view: &View, width: usize, height: usize) -> Vec<u8> {
+    // What is seen through shows how it changes from one ground to the other.
+    let [black, white] = [0.0, 1.0].map(|g| bright(model, view, width, height, [g; 3]));
+    let point = |(b, w): (&[f32; 3], &[f32; 3])| {
+        let opacity = (0..3).map(|i| 1.0 - (w[i] - b[i])).fold(0.0, f32::max).clamp(0.0, 1.0);
+        let [red, green, blue] = b.map(|c| if opacity > 0.0 { shown(c / opacity) } else { 0 });
+        [red, green, blue, (opacity * 255.0).round() as u8]
+    };
+    black.iter().zip(&white).flat_map(point).collect()
+}
+
+fn shown(light: f32) -> u8 {
+    (light.clamp(0.0, 1.0).powf(1.0 / 2.2) * 255.0).round() as u8
+}
+
+/// How much light comes from each point.
+fn bright(model: &Model, view: &View, width: usize, height: usize, ground: [f32; 3]) -> Vec<[f32; 3]> {
     let (wide, high) = (width * FINE, height * FINE);
     let [left, up, ahead] = view.axes();
     let from = view.eye();
@@ -77,17 +99,12 @@ pub fn draw(model: &Model, view: &View, width: usize, height: usize, ground: [f3
         }
     });
 
-    let mut rgb = Vec::with_capacity(width * height * 3);
-    for y in 0..height {
-        for x in 0..width {
-            for c in 0..3 {
-                let own = (0..FINE * FINE).map(|i| fine[(y * FINE + i / FINE) * wide + x * FINE + i % FINE][c]).sum::<f32>();
-                let v = (own / (FINE * FINE) as f32).clamp(0.0, 1.0).powf(1.0 / 2.2);
-                rgb.push((v * 255.0).round() as u8);
-            }
-        }
-    }
-    Picture { width, height, rgb }
+    let point = |i: usize| {
+        let (x, y) = (i % width, i / width);
+        let mean = |c: usize| (0..FINE * FINE).map(|i| fine[(y * FINE + i / FINE) * wide + x * FINE + i % FINE][c]).sum::<f32>() / (FINE * FINE) as f32;
+        [mean(0), mean(1), mean(2)]
+    };
+    (0..width * height).into_par_iter().map(point).collect()
 }
 
 fn fill(t: &Triangle, wide: usize, top: usize, rows: usize, pixels: &mut [[f32; 3]], near: &mut [f32]) {

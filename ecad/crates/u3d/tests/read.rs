@@ -349,7 +349,7 @@ fn large_shapes_are_cut_and_many_colours_are_told_apart() {
     // A strip of 40,000 triangles, each with corners of its own, in 700 colours.
     let mut skins: Vec<Skin> = Vec::new();
     for c in 0..700u32 {
-        let paint = Paint { color: [c as f32 / 700.0, 0.5, 0.25], opacity: 1.0, shine: 0.0 };
+        let paint = Paint { color: [c as f32 / 700.0, 0.5, 0.25], opacity: 1.0, shine: 0.0, is_metal: false };
         let mut s = Skin { paint, points: Vec::new(), normals: Vec::new(), triangles: Vec::new() };
         for i in 0..57u32 {
             let (x, y) = ((c * 57 + i) as f32, s.points.len() as u32);
@@ -391,4 +391,87 @@ fn the_reader_reads_the_files_of_others_too() {
         assert!(lengths.into_iter().all(|l| (l - 1.0).abs() < 0.01), "normals have length one");
     }
     assert!(!read.meshes.is_empty());
+}
+
+fn blinker() -> (Model, Written) {
+    let board = Board::parse(BLINKER).unwrap();
+    let space = Space::new(&board, &mut Finder::new(Places::default()));
+    let mut shelf = Shelf::new(None, ecad_compute::Compute::new(ecad_compute::Choice::default()), || {});
+    shelf.fetch(&board, &space);
+    shelf.finish();
+    let mut done = Written::default();
+    (model(&board, &space, &shelf, Options::default(), &mut done), done)
+}
+
+#[test]
+fn gltf_holds_what_the_standard_wants() {
+    let (model, _) = blinker();
+    let file = ecad_u3d::glb(&model, "blinker");
+    let number = |at: usize| u32::from_le_bytes(file[at..at + 4].try_into().unwrap()) as usize;
+    assert_eq!((&file[..4], number(4), number(8)), (&b"glTF"[..], 2, file.len()));
+    let text = number(12);
+    assert_eq!((&file[16..20], text % 4), (&b"JSON"[..], 0));
+    let about: serde_json::Value = serde_json::from_slice(&file[20..20 + text]).unwrap();
+    let data = &file[28 + text..];
+    assert_eq!((number(20 + text), about["buffers"][0]["byteLength"].as_u64()), (data.len(), Some(data.len() as u64)));
+    let list = |v: &serde_json::Value| v.as_array().unwrap().clone();
+    let (nodes, lists, views) = (list(&about["nodes"]), list(&about["accessors"]), list(&about["bufferViews"]));
+    let count = |i: &serde_json::Value| lists[i.as_u64().unwrap() as usize]["count"].as_u64().unwrap();
+    let mut triangles = 0;
+    // Each node hangs in one place, below the first.
+    let mut met = vec![0; nodes.len()];
+    let mut at = vec![0];
+    while let Some(i) = at.pop() {
+        met[i] += 1;
+        at.extend(nodes[i]["children"].as_array().into_iter().flatten().map(|c| c.as_u64().unwrap() as usize));
+        let Some(mesh) = nodes[i]["mesh"].as_u64() else { continue };
+        triangles += list(&about["meshes"][mesh as usize]["primitives"]).iter().map(|p| count(&p["indices"]) / 3).sum::<u64>();
+    }
+    assert!(met.iter().all(|m| *m == 1));
+    assert_eq!(triangles, model.triangle_count() as u64);
+    for l in &lists {
+        let v = &views[l["bufferView"].as_u64().unwrap() as usize];
+        let [start, length, count] = [&v["byteOffset"], &v["byteLength"], &l["count"]].map(|n| n.as_u64().unwrap());
+        assert_eq!((start % 4, length), (0, count * if l["type"] == "VEC3" { 12 } else { 4 }));
+        assert!(start + length <= data.len() as u64);
+    }
+    // No corner that isn't there, and every normal has the length 1.
+    for m in list(&about["meshes"]) {
+        for p in list(&m["primitives"]) {
+            let read = |i: &serde_json::Value| {
+                let v = &views[lists[i.as_u64().unwrap() as usize]["bufferView"].as_u64().unwrap() as usize];
+                let from = v["byteOffset"].as_u64().unwrap() as usize;
+                data[from..from + v["byteLength"].as_u64().unwrap() as usize].as_chunks::<4>().0.to_vec()
+            };
+            let points = count(&p["attributes"]["POSITION"]);
+            assert!(read(&p["indices"]).iter().all(|b| u64::from(u32::from_le_bytes(*b)) < points));
+            for n in read(&p["attributes"]["NORMAL"]).as_chunks::<3>().0 {
+                let length = n.iter().map(|v| f32::from_le_bytes(*v).powi(2)).sum::<f32>();
+                assert!((length - 1.0).abs() < 1e-3, "{length}");
+            }
+        }
+    }
+}
+
+#[test]
+fn a_picture_shows_the_board_and_is_clear_around_it() {
+    let (model, _) = blinker();
+    let shot = |s: ecad_u3d::Shot| {
+        let (file, [w, h]) = ecad_u3d::photo(&model, &ecad_u3d::Shot { width: 300, ..s }).unwrap();
+        let mut reader = png::Decoder::new(std::io::Cursor::new(file)).read_info().unwrap();
+        let mut all = vec![0; reader.output_buffer_size().unwrap()];
+        reader.next_frame(&mut all).unwrap();
+        (all, w, h)
+    };
+    for s in [ecad_u3d::Shot::FRONT, ecad_u3d::Shot::BACK, ecad_u3d::Shot::ANGLE] {
+        let (all, w, h) = shot(s);
+        let opacity = |x: usize, y: usize| all[(y * w + x) * 4 + 3];
+        assert_eq!((opacity(0, 0), opacity(w - 1, h - 1), opacity(w / 2, h / 2)), (0, 0, 255), "{s:?}");
+        // It fills the picture: something is seen close to each edge.
+        let near = |n: usize| (n as f32 * 0.08) as usize;
+        let is_there = |x: std::ops::Range<usize>, y: std::ops::Range<usize>| y.clone().any(|y| x.clone().any(|x| opacity(x, y) > 0));
+        assert!(is_there(0..near(w), 0..h) && is_there(w - near(w)..w, 0..h) || is_there(0..w, 0..near(h)) && is_there(0..w, h - near(h)..h), "{s:?}");
+    }
+    let (all, w, _) = shot(ecad_u3d::Shot { ground: Some([1.0, 0.0, 0.0]), ..ecad_u3d::Shot::FRONT });
+    assert_eq!((&all[..3], all.len() % (w * 3)), (&[255, 0, 0][..], 0));
 }

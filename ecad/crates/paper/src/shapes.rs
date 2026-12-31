@@ -28,6 +28,25 @@ pub fn number(out: &mut String, v: i64) {
     };
 }
 
+/// A line or an outline as SVG writes it, and the canvas of a browser reads it.
+pub fn path(out: &mut String, points: &[At], is_closed: bool) {
+    let mut last = [0, 0];
+    for (i, &p) in points.iter().enumerate() {
+        let (letter, p) = if i == 0 { ('M', p) } else { ('l', [p[0] - last[0], p[1] - last[1]]) };
+        out.push(letter);
+        number(out, p[0]);
+        // A minus is enough to tell two numbers apart.
+        if p[1] >= 0 {
+            out.push(' ');
+        }
+        number(out, p[1]);
+        last = points[i];
+    }
+    if is_closed {
+        out.push('z');
+    }
+}
+
 pub fn units(v: f64) -> i64 {
     (v / UNIT).round() as i64
 }
@@ -42,6 +61,20 @@ impl Shapes {
     pub fn areas_of(sheet: &Sheet, item: u32, min: [i32; 2]) -> Vec<Vec<At>> {
         let triangles = sheet.triangles_of(item);
         Shapes::part_of(&[], &sheet.indices[triangles.start * 3..triangles.end * 3], sheet, min).areas
+    }
+
+    /// Sorted by what `key` says of each item, such as its net.
+    pub fn by<K: Ord>(sheet: &Sheet, min: [i32; 2], key: impl Fn(u32) -> K) -> BTreeMap<K, Shapes> {
+        let mut all: BTreeMap<K, (Vec<Bar>, Vec<u32>)> = BTreeMap::new();
+        for some in sheet.bars.chunk_by(|a, b| a.item == b.item) {
+            all.entry(key(some[0].item)).or_default().0.extend(some);
+        }
+        let (triangles, _) = sheet.indices.as_chunks::<3>();
+        let item = |t: &[u32; 3]| sheet.vertices[t[0] as usize].item;
+        for some in triangles.chunk_by(|a, b| item(a) == item(b)) {
+            all.entry(key(item(&some[0]))).or_default().1.extend(some.as_flattened());
+        }
+        all.into_iter().map(|(k, (bars, indices))| (k, Shapes::part_of(&bars, &indices, sheet, min))).collect()
     }
 
     fn part_of(bars: &[Bar], indices: &[u32], sheet: &Sheet, min: [i32; 2]) -> Shapes {

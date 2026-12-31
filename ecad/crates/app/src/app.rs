@@ -202,7 +202,7 @@ impl Command {
             ) || matches!(self, Units | Colors | Preferences | About | Newer | Earlier | Differs | Panels | Loose | Follow | Start)
                 || matches!(self, ZoomToSelection | Closer | Further | OnFront | OnBack | Returns | Pairs)
                 || matches!(self, What | AddParts | Bring | MakePart | Guide | Script | Aide | Check)
-                || matches!(self, Route | Compare | Arrange | Look | Signal | Print | ForCase | Turning | Soldering | Many | Drawings | Product | Pins | SwapGates | Probes | Simulate)
+                || matches!(self, Route | Compare | Arrange | Look | Signal | Print | ForCase | Turning | Gltf | Photo | Share | Soldering | Many | Drawings | Product | Pins | SwapGates | Probes | Simulate)
                 || matches!(self, Balance | Backdrill | Live | FirstOn | Broken | Encase | Ages | Shocks | Conducted | Remarks | Review | Analyzer | Signals | Plots);
         !looks
     }
@@ -241,6 +241,9 @@ impl Command {
                     | Print
                     | ForCase
                     | Turning
+                    | Gltf
+                    | Photo
+                    | Share
                     | Soldering
                     | Many
                     | Drawings
@@ -1278,6 +1281,9 @@ impl App {
             Command::ForCase => self.save_whole(crate::case_file::As::Step),
             Command::Soldering => self.save_whole(crate::case_file::As::Page),
             Command::Turning => self.save_whole(crate::case_file::As::Pdf),
+            Command::Gltf => self.save_whole(crate::case_file::As::Gltf),
+            Command::Photo => self.save_whole(crate::case_file::As::Photo),
+            Command::Share => self.share(),
             Command::Number => self.number_parts(),
             Command::Names => self.choose_names(),
             Command::Tidy => self.tidy_page(),
@@ -1379,7 +1385,7 @@ impl App {
     fn run_on_board(&mut self, command: Command) {
         use Command::*;
         let is_job = matches!(command, Make | Route | Fill | Simulate | Live | FirstOn | Broken | Encase | Ages | Shocks | Conducted | Analyzer | Signals)
-            || matches!(command, Repair | Many | Drawings | Names | ForCase | Turning | Soldering);
+            || matches!(command, Repair | Many | Drawings | Names | ForCase | Turning | Gltf | Photo | Soldering);
         if !is_job {
             return self.tell_where_it_works(command);
         }

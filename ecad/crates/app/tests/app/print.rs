@@ -127,3 +127,25 @@ fn a_board_is_saved_to_be_turned() {
     assert_eq!(std::fs::read(dir.join("a 3D.pdf")).unwrap(), b"%PDF-1.7 of somebody else");
     std::fs::remove_dir_all(dir).unwrap();
 }
+
+#[test]
+fn a_board_is_saved_for_blender_as_pictures_and_as_a_page() {
+    let dir = std::env::temp_dir().join(format!("ecad-shown-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("a.kicad_pcb");
+    std::fs::write(&path, board()).unwrap();
+    std::fs::write(dir.join("a picture back.png"), "of somebody else").unwrap();
+    let mut p = Person::at(Document::open(&path).unwrap());
+    for _ in 0..2 {
+        assert_eq!(saved(&mut p, Command::Gltf), Some(dir.join("a.glb")));
+        assert_eq!(saved(&mut p, Command::Photo), Some(dir.join("a picture.png")));
+        assert_eq!(saved(&mut p, Command::Share), Some(dir.join("a design.html")));
+    }
+    assert!(std::fs::read(dir.join("a.glb")).unwrap().starts_with(b"glTF"));
+    for name in ["a picture.png", "a picture front.png", "a picture back 2.png"] {
+        assert!(std::fs::read(dir.join(name)).unwrap().starts_with(b"\x89PNG"), "{name}");
+    }
+    assert_eq!(std::fs::read(dir.join("a picture back.png")).unwrap(), b"of somebody else");
+    assert!(std::fs::read_to_string(dir.join("a design.html")).unwrap().contains(ecad_show::MARK));
+    std::fs::remove_dir_all(dir).unwrap();
+}

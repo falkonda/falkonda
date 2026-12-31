@@ -79,6 +79,7 @@ ecad-collection.workspace = true
 ecad-diff.workspace = true
 ecad-draft.workspace = true
 ecad-instead.workspace = true
+ecad-show.workspace = true
 ecad-shops = { workspace = true, features = ["net"] }
 ecad-player.workspace = true
 ecad-render = { workspace = true, features = ["card"] }

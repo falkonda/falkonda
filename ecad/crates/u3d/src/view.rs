@@ -1,6 +1,6 @@
 //! From where one looks.
 
-use ecad_space::vector::{V, cross, mul, normal, sub};
+use ecad_space::vector::{V, add, cross, dot, mul, normal, sub};
 
 #[derive(Clone, PartialEq, Debug)]
 pub struct View {
@@ -26,6 +26,41 @@ impl View {
         [left, cross(self.ahead, left), self.ahead]
     }
 
+    /// From any side, close to what is there: turned to the left by `turn` degrees, from `tilt` degrees above it. 90 is
+    /// straight from above and -90 from below. Also says how wide the picture should be for a height of 1.
+    pub fn from(points: &[V], room: [V; 2], turn: f32, tilt: f32) -> (View, f32) {
+        const ANGLE: f32 = 25.0;
+        let (sin, cos) = turn.to_radians().sin_cos();
+        let (down, level) = tilt.clamp(-90.0, 90.0).to_radians().sin_cos();
+        let level = if level < 1e-4 { 0.0 } else { level };
+        let ahead = normal([sin * level, cos * level, -down]);
+        // Seen from straight above, what is far away lies at the top.
+        let up = if level == 0.0 { [sin, cos, 0.0] } else { [0.0, 0.0, 1.0] };
+        let middle: V = std::array::from_fn(|i| (room[0][i] + room[1][i]) / 2.0);
+        let size = dot(sub(room[1], room[0]), sub(room[1], room[0])).sqrt().max(1.0);
+        let mut v = View { name: String::new(), middle, ahead, up, distance: size * 3.0, angle: ANGLE };
+        let axes = v.axes();
+        let reach = (ANGLE.to_radians() / 2.0).tan();
+        let mut wide = 1.0;
+        // What is near looks larger, so the middle of what is seen is found step by step.
+        for _ in 0..6 {
+            let (mut least, mut most) = ([f32::MAX; 2], [f32::MIN; 2]);
+            for p in points {
+                let [x, y, z] = axes.map(|a| dot(a, sub(*p, v.eye())));
+                let at = [x / z.max(1e-3), y / z.max(1e-3)];
+                (least, most) = ([least[0].min(at[0]), least[1].min(at[1])], [most[0].max(at[0]), most[1].max(at[1])]);
+            }
+            let half: [f32; 2] = std::array::from_fn(|i| ((most[i] - least[i]) / 2.0).max(1e-4));
+            wide = (half[0] / half[1]).clamp(0.4, 2.5);
+            let [x, y] = std::array::from_fn(|i| (least[i] + most[i]) / 2.0 * v.distance);
+            v.middle = add(v.middle, add(mul(axes[0], x), mul(axes[1], y)));
+            let shape = if wide > 1.0 { [wide, 1.0] } else { [1.0, 1.0 / wide] };
+            let need = (half[0] / shape[0]).max(half[1] / shape[1]) / reach * 1.05;
+            v.distance = (v.distance * need).max(size * 0.6);
+        }
+        (v, wide)
+    }
+
     /// The usual ones for something with these points and this box around it, on a picture of this shape.
     pub fn usual(points: &[V], room: [V; 2], [width, height]: [f32; 2]) -> Vec<View> {
         const ANGLE: f32 = 25.0;
@@ -38,7 +73,7 @@ impl View {
             // As near as every point allows.
             for p in points {
                 let corner = sub(*p, middle);
-                let [x, y, z] = axes.map(|a| ecad_space::vector::dot(a, corner));
+                let [x, y, z] = axes.map(|a| dot(a, corner));
                 let most = (x.abs() / shape[0]).max(y.abs() / shape[1]);
                 v.distance = v.distance.max(most / reach * 1.06 - z);
             }
