@@ -42,6 +42,8 @@ pub struct Shaft {
     pub angle: f64,
     /// Radians a second.
     pub speed: f64,
+    /// What turns inside of the motor itself, in kg m². Zero for a servo, which holds its pace anyway.
+    pub own: f64,
     /// The most that it can move, in Nm.
     pub most: f64,
 }
@@ -127,6 +129,7 @@ impl Spin {
             sort: self.motor.sort,
             angle: self.gone() / self.motor.pairs(),
             speed: circuit.volts(self.speed_node()) / self.motor.volts_a_turn(),
+            own: self.motor.figures(true).farads * self.motor.volts_a_turn().powi(2),
             most: self.motor.most(),
         }
     }
@@ -139,7 +142,7 @@ impl Live {
         let servos = self.host.world.devices.iter().filter_map(|d| {
             let (angle, most) = (d.act.turned(now)? * PI / 180.0, d.act.strength());
             let speed = d.act.turns_at(now) * PI / 180.0;
-            Some(Shaft { part: d.part, sort: Sort::Servo, angle, speed, most })
+            Some(Shaft { part: d.part, sort: Sort::Servo, angle, speed, own: 0.0, most })
         });
         self.spins.iter().map(|s| s.shaft(&self.host.circuit)).chain(servos).collect()
     }

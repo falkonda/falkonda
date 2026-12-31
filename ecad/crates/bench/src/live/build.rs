@@ -1385,8 +1385,10 @@ impl<'a> Plan<'a> {
         };
         let is_working = |r: &PadRef| {
             let kind = v.part_kind(r.part);
+            // A switch at a cable has the footprint of a plug.
+            let is_far = kind == Kind::Connector && v.part(r.part).reference.starts_with("SW");
             r.part != part
-                && (self.works.contains(&r.part) || matches!(kind, Kind::Switch | Kind::Jumper))
+                && (self.works.contains(&r.part) || is_far || matches!(kind, Kind::Switch | Kind::Jumper))
         };
         self.bench.elements.iter().any(|e| counts(e) && at(e)) || v.on(net).iter().any(is_working)
     }
