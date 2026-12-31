@@ -1,0 +1,355 @@
+//! Patterns as footprints. Everything in here is as if the part stood at the origin and was not
+//! turned.
+
+use crate::design::{Bore, Kind, Lettering, Pad, PadForm, Pattern, Place, Shape};
+use ecad_geom::{Angle, Arc, Chain, Fill, Geometry, HAlign, Nm, Pt, VAlign, pt};
+use ecad_import::board::{self, *};
+use ecad_import::{Level, Report, file_name, letters};
+use ecad_poly::PolySet;
+
+/// Points (1/72 inch) in nanometres.
+const POINT: f64 = 25_400_000.0 / 72.0;
+/// Of letters made of lines: how high capitals are, how thick the pen is and how high the room
+/// for a line is, for the size of the text. Measured in Gerber files of DipTrace.
+const CAPITAL: f64 = 0.7235;
+const PEN: f64 = 0.1112;
+const LINE: f64 = 1.2986;
+/// How far the middle of capitals is above the middle of the room for the line.
+const RISE: f64 = 0.0412;
+
+/// How round lines may be off where they become straight ones.
+pub const ERROR: f64 = 5_000.0;
+
+/// Widths of lines that have none of their own.
+#[derive(Clone, Copy, Debug)]
+pub struct Pens {
+    pub pattern: Nm,
+    pub courtyard: Nm,
+}
+
+impl Default for Pens {
+    fn default() -> Pens {
+        Pens { pattern: 250_000, courtyard: 50_000 }
+    }
+}
+
+impl Lettering {
+    pub fn is_empty(&self) -> bool {
+        self.text.trim().is_empty()
+    }
+
+    /// How high the room for one line is.
+    pub fn line(&self) -> Nm {
+        (self.size * POINT * LINE).round() as Nm
+    }
+
+    /// The text around the middle of its room, as wide as it is there.
+    pub fn text(&self, middle: Pt, width: Option<Nm>, layer: Layer) -> Text {
+        let em = self.size.clamp(0.5, 500.0) * POINT;
+        let high = (em * CAPITAL).round() as Nm;
+        let words = letters::plain(self.text.trim_end());
+        let mut wide = high as f64 * self.scale.clamp(0.1, 10.0);
+        let longest = |x: Nm| {
+            let all = words.lines().map(|l| ecad_text::advance(l, pt(x, high)));
+            all.max().unwrap_or(0)
+        };
+        let own = longest(wide as Nm);
+        if let Some(width) = width.filter(|w| *w > 0 && own > 0) {
+            // Other letters are a little wider or narrower, but not by much more than this.
+            wide *= (f64::from(width) / f64::from(own)).clamp(0.6, 1.6);
+        }
+        let rise = pt(0, -(em * RISE).round() as Nm).rotated(self.angle);
+        Text {
+            angle: self.angle,
+            size: pt(wide.round() as Nm, high),
+            thickness: Some((em * PEN).round() as Nm),
+            mirror: layer.is_back(),
+            knockout: self.inverted,
+            h_align: HAlign::Center,
+            v_align: VAlign::Center,
+            ..Text::new(words, middle + rise, layer)
+        }
+    }
+}
+
+/// The corners of a rectangle around two points.
+pub fn corners(a: Pt, b: Pt) -> [Pt; 4] {
+    [pt(a.x.min(b.x), a.y.min(b.y)), pt(a.x.max(b.x), a.y.min(b.y)), pt(a.x.max(b.x), a.y.max(b.y)), pt(a.x.min(b.x), a.y.max(b.y))]
+}
+
+/// A shape that is round at its narrow ends, or a circle.
+pub fn round(a: Pt, b: Pt) -> Option<Geometry> {
+    let [p, _, q, _] = corners(a, b);
+    let (w, h) = (q.x - p.x, q.y - p.y);
+    let r = w.min(h) / 2;
+    if r <= 0 {
+        return (w.max(h) > 0).then_some(Geometry::Line(p, q));
+    }
+    if (w - h).abs() <= 2 {
+        return Some(Geometry::Circle { center: pt(p.x + r, p.y + r), radius: r });
+    }
+    let mut c = Chain::default();
+    if w > h {
+        c.push_arc(Arc { start: pt(q.x - r, p.y), mid: pt(q.x, p.y + r), end: pt(q.x - r, q.y) });
+        c.push_arc(Arc { start: pt(p.x + r, q.y), mid: pt(p.x, p.y + r), end: pt(p.x + r, p.y) });
+    } else {
+        c.push_arc(Arc { start: pt(q.x, q.y - r), mid: pt(p.x + r, q.y), end: pt(p.x, q.y - r) });
+        c.push_arc(Arc { start: pt(p.x, p.y + r), mid: pt(p.x + r, p.y), end: pt(q.x, p.y + r) });
+    }
+    Some(Geometry::Polygon(c))
+}
+
+/// An arc through three points, or a line if they are in a row.
+pub fn arc(start: Pt, mid: Pt, end: Pt) -> Option<Geometry> {
+    let v = |a: Pt, b: Pt| (f64::from(b.x) - f64::from(a.x), f64::from(b.y) - f64::from(a.y));
+    let ((ax, ay), (bx, by)) = (v(start, mid), v(start, end));
+    let height = (ax * by - ay * bx).abs() / bx.hypot(by).max(1.0);
+    if start == mid || mid == end || start == end || height < 100.0 {
+        return (start != end).then_some(Geometry::Line(start, end));
+    }
+    Some(Geometry::Arc(Arc { start, mid, end }))
+}
+
+impl Shape {
+    /// What is drawn, but for texts and pictures. The flag says if it is filled.
+    pub fn geometry(&self) -> Vec<(Geometry, bool)> {
+        let p = &self.points;
+        let one = |g: Option<Geometry>, filled: bool| g.map(|g| (g, filled)).into_iter().collect();
+        let polygon = |p: Vec<Pt>| Some(Geometry::Polygon(Chain::from_points(p)));
+        match (self.kind, &p[..]) {
+            (Kind::Line, [a, b, ..]) => one((a != b).then_some(Geometry::Line(*a, *b)), false),
+            (Kind::Arc, [a, b, c, ..]) => one(arc(*a, *b, *c), false),
+            (Kind::Rect, [a, b, ..]) => one(polygon(corners(*a, *b).to_vec()), false),
+            (Kind::FilledRect, [a, b, ..]) => one(polygon(corners(*a, *b).to_vec()), true),
+            (Kind::Round, [a, b, ..]) => one(round(*a, *b), false),
+            (Kind::FilledRound, [a, b, ..]) => one(round(*a, *b), true),
+            (Kind::Polyline, _) => {
+                let lines = p.windows(2).filter(|w| w[0] != w[1]);
+                lines.map(|w| (Geometry::Line(w[0], w[1]), false)).collect()
+            }
+            (Kind::Polygon, [_, _, _, ..]) => one(polygon(p.clone()), true),
+            _ => Vec::new(),
+        }
+    }
+
+    pub fn drawings(&self, layer: Layer, usual: Nm) -> Vec<Drawing> {
+        let width = self.width.filter(|w| *w > 0).unwrap_or(usual);
+        let each = self.geometry().into_iter().map(|(g, filled)| Drawing {
+            fill: if filled { Fill::Solid } else { Fill::None },
+            ..Drawing::line(g, if filled { 0 } else { width }, layer)
+        });
+        each.collect()
+    }
+
+    /// The area inside of a shape, for places where something is not allowed.
+    pub fn area(&self) -> Option<Chain> {
+        let mut geometry = self.geometry().into_iter();
+        match (geometry.next()?.0, geometry.len()) {
+            (Geometry::Polygon(c), 0) => Some(c),
+            (Geometry::Circle { center: c, radius: r }, 0) => {
+                let at = |x: Nm, y: Nm| c + pt(x * r, y * r);
+                let mut out = Chain::default();
+                out.push_arc(Arc { start: at(-1, 0), mid: at(0, -1), end: at(1, 0) });
+                out.push_arc(Arc { start: at(1, 0), mid: at(0, 1), end: at(-1, 0) });
+                Some(out)
+            }
+            _ if self.kind == Kind::Polyline && self.points.len() > 2 => {
+                Some(Chain::from_points(self.points.clone()))
+            }
+            _ => None,
+        }
+    }
+}
+
+/// An area where something is not allowed.
+pub fn keepout(place: Place, area: Chain, layers: LayerSet) -> Zone {
+    let is_part = place == Place::PartKeepout;
+    Zone {
+        keepout: Some(Keepout {
+            tracks: !is_part,
+            vias: !is_part,
+            pads: false,
+            copper: !is_part,
+            footprints: is_part,
+        }),
+        ..Zone::new(vec![area], layers)
+    }
+}
+
+/// The copper of a pad around its own middle.
+fn copper(p: &Pad) -> Copper {
+    let filled = |ring: Vec<Pt>| {
+        let shape = Drawing::filled(Geometry::Polygon(Chain::from_points(ring)), Layer::F_CU);
+        PadShape::Custom { round_anchor: true, shapes: vec![shape] }
+    };
+    // A custom shape has an anchor that lies inside of it.
+    let anchor = |ring: &[Pt]| {
+        let mut area = PolySet::new();
+        area.push(ring.to_vec());
+        let (_, room) = area.polygons.first().map(ecad_import::outline::deepest)?;
+        area.contains(Pt::default()).then_some(room)
+    };
+    let small = pt(1_000, 1_000);
+    let (w, h) = (p.size.x.max(1_000), p.size.y.max(1_000));
+    let mut size = pt(w, h);
+    let shape = match p.form {
+        PadForm::Ellipse if (w - h).abs() <= 2 => PadShape::Circle,
+        PadForm::Ellipse => {
+            size = pt(w.min(h), w.min(h));
+            let at = |i: i32| {
+                let (y, x) = (f64::from(i) * std::f64::consts::TAU / 48.0).sin_cos();
+                pt((x * f64::from(w) / 2.0) as Nm, (y * f64::from(h) / 2.0) as Nm)
+            };
+            filled((0..48).map(at).collect())
+        }
+        PadForm::Obround if (w - h).abs() <= 2 => PadShape::Circle,
+        PadForm::Obround => PadShape::Oval,
+        PadForm::Rect if p.corner > 0.0 => {
+            PadShape::RoundRect { radius: p.corner.min(1.0) / 2.0 }
+        }
+        PadForm::Rect => PadShape::Rect,
+        PadForm::Polygon if p.corners.len() > 2 => {
+            size = small;
+            anchor(&p.corners);
+            filled(p.corners.clone())
+        }
+        PadForm::Polygon => PadShape::Rect,
+        PadForm::D => {
+            // Half round, half square.
+            let r = w.min(h) / 2;
+            let (x, y) = (w / 2, h / 2);
+            let mut c = Chain::default();
+            if w >= h {
+                c.push(pt(-x, y));
+                c.push(pt(-x, -y));
+                c.push_arc(Arc { start: pt(x - r, -y), mid: pt(x, 0), end: pt(x - r, y) });
+            } else {
+                c.push(pt(x, y));
+                c.push(pt(-x, y));
+                c.push_arc(Arc { start: pt(-x, r - y), mid: pt(0, -y), end: pt(x, r - y) });
+            }
+            size = pt(w.min(h), w.min(h));
+            filled(c.flat(ERROR))
+        }
+    };
+    Copper { shape, size, offset: p.offset }
+}
+
+/// Our pad for one of theirs. `None` for the places that lists of theirs begin and end with.
+pub fn pad(p: &Pad, back: bool, inner: LayerSet) -> Option<board::Pad> {
+    if p.size.x.max(p.size.y) <= 0 && p.corners.len() < 3 {
+        return None;
+    }
+    let is_back = back != p.other_side;
+    let side = |front: Layer, back: Layer| if is_back { back } else { front };
+    let has_hole = !p.is_smd && p.hole.x.max(p.hole.y) > 0;
+    let mut layers: LayerSet = if has_hole {
+        let mut all = inner;
+        all.insert(Layer::F_CU);
+        all.insert(Layer::B_CU);
+        if !p.no_mask_opening {
+            all.insert(Layer::F_MASK);
+            all.insert(Layer::B_MASK);
+        }
+        all
+    } else {
+        LayerSet::of(&[side(Layer::F_CU, Layer::B_CU)])
+    };
+    if !has_hole {
+        if !p.no_mask_opening {
+            layers.insert(side(Layer::F_MASK, Layer::B_MASK));
+        }
+        if !p.no_paste {
+            layers.insert(side(Layer::F_PASTE, Layer::B_PASTE));
+        }
+    }
+    let hole = pt(p.hole.x, if p.hole.y > 0 { p.hole.y } else { p.hole.x });
+    Some(board::Pad {
+        kind: if has_hole { PadKind::ThroughHole } else { PadKind::Smd },
+        angle: p.angle,
+        hole: has_hole.then_some(Hole { size: hole, slot: hole.x != hole.y }),
+        copper: Stack::Same(copper(p)),
+        mask_margin: p.mask,
+        paste_margin: p.paste.map(|v| -v),
+        pin_name: p.name.clone(),
+        ..board::Pad::smd(p.number.trim(), p.at, p.size, layers)
+    })
+}
+
+pub fn bore(b: &Bore) -> board::Pad {
+    let size = pt(b.size, b.size);
+    let mut layers: LayerSet = LayerSet::of(&[Layer::F_MASK, Layer::B_MASK]);
+    layers.insert(Layer::F_CU);
+    layers.insert(Layer::B_CU);
+    board::Pad {
+        kind: PadKind::Mechanical,
+        hole: Some(Hole { size, slot: false }),
+        copper: Stack::Same(Copper { shape: PadShape::Circle, size, offset: Pt::default() }),
+        clearance: Some((b.outer - b.size) / 2).filter(|c| *c > 0),
+        ..board::Pad::smd("", b.at, size, layers)
+    }
+}
+
+/// A footprint without a place. `back` if it is to lie on the back of the board, as which
+/// patterns on boards are saved.
+pub fn footprint(p: &Pattern, back: bool, inner: LayerSet, pens: Pens, report: &mut Report) -> Footprint {
+    let name = file_name(&p.name);
+    let name = if name.is_empty() { "Unnamed".to_owned() } else { name };
+    let mut f = Footprint { name, back, description: p.description.clone(), ..Footprint::default() };
+    f.pads = p.pads.iter().filter_map(|p| pad(p, back, inner)).collect();
+    f.pads.extend(p.bores.iter().filter(|b| b.size > 0).map(bore));
+    let copper: LayerSet = [Layer::F_CU, Layer::B_CU].into_iter().chain(inner.iter()).collect();
+    for s in &p.shapes {
+        let place = if back { s.place.turned() } else { s.place };
+        match place {
+            Place::TraceKeepout | Place::PartKeepout => match s.area() {
+                Some(area) => f.zones.push(keepout(place, area, copper)),
+                None => {
+                    let text = "Lines around nothing that say where no track may be";
+                    report.item(Level::Lost, text, p.name.as_str());
+                }
+            },
+            _ => {
+                let layer = match place {
+                    Place::Copper => Layer::F_CU,
+                    Place::BackCopper => Layer::B_CU,
+                    _ => place.layer().unwrap_or(Layer::CMTS),
+                };
+                shape(&mut f, s, layer, pens, report);
+            }
+        }
+    }
+    if p.dimensions > 0 {
+        let text = "Dimensions inside of patterns";
+        report.item(Level::Lost, text, format!("{} ({})", p.name, p.dimensions));
+    }
+    if let Some(m) = p.model.as_ref().filter(|m| !m.file.trim().is_empty()) {
+        let text = "3D models, which DipTrace keeps in folders of its own";
+        report.item(Level::Lost, text, m.file.as_str());
+    }
+    f.join_copper();
+    f.mounting = Mounting::of(&f.pads);
+    f
+}
+
+fn shape(f: &mut Footprint, s: &Shape, layer: Layer, pens: Pens, report: &mut Report) {
+    match s.kind {
+        Kind::Text if !s.text.is_empty() => {
+            let middle = match s.points[..] {
+                [a, b, ..] => pt((a.x + b.x) / 2, (a.y + b.y) / 2),
+                [a] => a,
+                [] => Pt::default(),
+            };
+            f.texts.push(s.text.text(middle, None, layer));
+        }
+        Kind::Text => {}
+        Kind::Picture => {
+            let text = "Pictures, which DipTrace keeps in files of their own";
+            report.item(Level::Lost, text, f.name.as_str());
+        }
+        _ => {
+            let is_court = matches!(layer, Layer::F_COURTYARD | Layer::B_COURTYARD);
+            f.drawings.extend(s.drawings(layer, if is_court { pens.courtyard } else { pens.pattern }));
+        }
+    }
+}

@@ -55,10 +55,10 @@ pub fn patterns(b: &mut Bytes, log: &mut dyn FnMut(usize, String)) -> Option<()>
     for k in 0..r.int(0) {
         let r = b.row("b4 r4 b r b i4 r2 i b r2 i")?; let p = pts(b, "r2")?; log(at(b), format!("pattern {k} {r:?} {}", p.len()));
         let new = v >= 21;
-        if new { b.row("r3")?; for _ in 0..count(b)? { b.row("i r6")?; pts(b, "r2")?; } b.row("r4")?; pts(b, "r4")?; b.row("i i4 r2")?; }
+        if new { b.row("r3")?; for _ in 0..count(b)? { b.row("i r6")?; pts(b, "r2")?; } b.row("r4")?; pts(b, "r4")?; pts(b, "r4")?; b.row("i4 r2")?; }
         for _ in 0..count(b)? {
             let r = b.row(if new { "i r2 s2 r4 i b i b" } else { "i r2 b s2 r4 i b i b" })?; let p = pts(b, "r2")?; let q = b.row(if new { "b2 i4 r2 i r4" } else if v == 19 { "b2 i4 r2" } else { "b6 r2" })?;
-            if new { for _ in 0..count(b)? { b.row("i r6")?; pts(b, "r2")?; } b.row("r4")?; pts(b, "r4")?; b.row("i")?; }
+            if new { for _ in 0..count(b)? { b.row("i r6")?; pts(b, "r2")?; } b.row("r4")?; pts(b, "r4")?; pts(b, "r4")?; }
             log(at(b), format!("  pad {r:?} {} {q:?}", p.len()));
         }
         for _ in 0..count(b)? {
@@ -70,7 +70,7 @@ pub fn patterns(b: &mut Bytes, log: &mut dyn FnMut(usize, String)) -> Option<()>
         let h = pts(b, if new { "b2 i10 r7 i b s i r2 b r i2 s i" } else { "b2 i10 r7 i b s i r2 b r i2 s" })?; log(at(b), format!("  dims {}", h.len()));
         let r = b.row("s3 r2")?; log(at(b), format!("  name {r:?}"));
         if new { let r = b.row("b2 i2 s3 b2 s")?; log(at(b), format!("  more {r:?}")); }
-        for _ in 0..count(b)? { b.row("b i")?; for _ in 0..if new { 3 } else { 4 } { pts(b, "i")?; } }
+        if new { pts(b, "b i r2")?; } else { for _ in 0..count(b)? { b.row("b i")?; for _ in 0..4 { pts(b, "i")?; } } }
         pts(b, "s2 i")?; let h = b.row(if v >= 24 { "s r9 b s b" } else { "s r9 b2" })?; log(at(b), format!("  model {h:?}"));
         let r = b.row(if v >= 22 { "i r3 c i b i s" } else if v == 21 { "i r3 c i2 s" } else { "i2 s" })?; let c = category(b)?; let i = pts(b, "s")?; let q = pts(b, "b")?; log(at(b), format!("  link {r:?} {c:?} {i:?} {}", q.len()));
         if v >= 23 { b.row("b10")?; }

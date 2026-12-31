@@ -7,6 +7,9 @@ const REAL_ZERO: i64 = 1_000_000_000;
 /// Longer texts are a sign of being in the wrong place.
 const LONGEST: usize = 1 << 20;
 
+/// More things in a list are one too.
+const MOST: i64 = 1_000_000;
+
 #[derive(Clone, Debug, PartialEq)]
 pub enum Value {
     Flag(bool),
@@ -64,6 +67,28 @@ impl<'a> Bytes<'a> {
         Some(encoding_rs::WINDOWS_1252.decode_without_bom_handling(bytes).0.into_owned())
     }
 
+    /// `count` things one after the other.
+    pub fn list<T>(
+        &mut self,
+        count: i64,
+        mut read: impl FnMut(&mut Self) -> Option<T>,
+    ) -> Option<Vec<T>> {
+        if !(0..MOST).contains(&count) {
+            return None;
+        }
+        (0..count).map(|_| read(self)).collect()
+    }
+
+    /// As [`Bytes::list`], with the number in front of it.
+    pub fn many<T>(&mut self, read: impl FnMut(&mut Self) -> Option<T>) -> Option<Vec<T>> {
+        let count = self.int()?;
+        self.list(count, read)
+    }
+
+    pub fn rows(&mut self, kinds: &str) -> Option<Vec<Row>> {
+        self.many(|b| b.row(kinds))
+    }
+
     /// Several values. Each letter of `kinds` is one: `b` a flag, `i` a whole number, `r` a
     /// length, `s` a text, `c` a color. A number behind a letter says how many of them.
     pub fn row(&mut self, kinds: &str) -> Option<Row> {
@@ -91,7 +116,7 @@ impl<'a> Bytes<'a> {
 }
 
 /// Values by their place.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Default)]
 pub struct Row(pub Vec<Value>);
 
 impl Row {
@@ -111,5 +136,29 @@ impl Row {
             Some(Value::Text(t)) => t,
             _ => "",
         }
+    }
+}
+
+impl std::fmt::Debug for Row {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "[{self}]")
+    }
+}
+
+impl std::fmt::Display for Row {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        for (i, v) in self.0.iter().enumerate() {
+            if i > 0 {
+                f.write_str(" ")?;
+            }
+            match v {
+                Value::Flag(b) => f.write_str(if *b { "T" } else { "-" })?,
+                Value::Int(v) => write!(f, "{v}")?,
+                Value::Real(v) => write!(f, "{v}r")?,
+                Value::Text(t) => write!(f, "{t:?}")?,
+                Value::Color(c) => write!(f, "#{c:06x}")?,
+            }
+        }
+        Ok(())
     }
 }

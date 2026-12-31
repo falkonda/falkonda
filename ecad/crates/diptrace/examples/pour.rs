@@ -1,0 +1,4 @@
+use ecad_diptrace::binary::{board, bytes::Bytes};
+fn main() { for f in std::env::args().skip(1) { let data = std::fs::read(&f).unwrap(); let mut b = Bytes { data: &data, at: 1 + data[0] as usize, wide: true }; let d = board::read(&mut b).unwrap(); let n = f.rsplit('/').next().unwrap().chars().take(12).collect::<String>();
+  for p in &d.pours { let mut kinds = std::collections::BTreeMap::new(); for l in &p.lines { *kinds.entry(l.int(4)).or_insert(0) += 1; }
+    println!("{n} v{} {} | outline {} {:?} | lines {} {:?} {:?} | regions {:?} | {} | spokes {} {:?} | tail {}", d.version, p.row, p.outline.len(), &p.outline[..p.outline.len().min(2)], p.lines.len(), &p.lines[..p.lines.len().min(3)], kinds, p.regions.iter().take(6).map(|r| (r.0.len(), r.1)).collect::<Vec<_>>(), p.width, p.spokes.len(), &p.spokes[..p.spokes.len().min(2)], p.tail); } } }
