@@ -31,6 +31,7 @@ mod lead;
 mod led;
 mod little;
 mod metal;
+mod milligrid;
 mod molex;
 mod named;
 mod phoenix;
@@ -279,6 +280,11 @@ pub fn libraries() -> Vec<Library> {
             name: "Connector_Hirose_DF40",
             description: "Small connectors from board to board, 0.4 mm, Hirose DF40",
             footprints: hirose::small(),
+        },
+        Library {
+            name: "Connector_Molex_Milligrid",
+            description: "Box headers with two rows for the surface, Molex Milli-Grid",
+            footprints: milligrid::all(),
         },
         Library {
             name: "Connector_Samtec_HLE_SMD",
