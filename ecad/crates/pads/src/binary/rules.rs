@@ -27,7 +27,9 @@ pub const CLASS: usize = 280;
 
 /// Whom a rule is for.
 const ALL: i32 = 3;
+const PART: i32 = 22;
 const NET: i32 = 23;
+const LINK: i32 = 24;
 const NET_CLASS: i32 = 66;
 
 /// What the words of a rule about distances mean, from the fourth one on.
@@ -198,7 +200,12 @@ impl<'a> Reader<'a> {
                 let class = place.and_then(|p| self.design.classes.get(p / CLASS));
                 class.map_or_else(|| Scope::Other("class".to_owned()), |c| Scope::Class(c.0.clone()))
             }
-            other => Scope::Other(format!("{other} {i}")),
+            PART => match self.file.get(list::PARTS, i) {
+                Some(part) => Scope::Part(part.text(0, 16)),
+                None => Scope::Other(format!("part {i}")),
+            },
+            LINK => Scope::Other(format!("connection {i}")),
+            other => Scope::Other(format!("{i} of the kind {other}")),
         }
     }
 

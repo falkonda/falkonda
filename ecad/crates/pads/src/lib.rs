@@ -16,12 +16,23 @@ pub fn is_one(head: &[u8]) -> bool {
     text::is_board(head) || binary::is_board(head) || logic::is_one(head)
 }
 
+/// Why a file of PADS can't be read, in words for its owner. `None` if it can, or if it is not
+/// one of PADS.
+pub fn trouble(data: &[u8]) -> Option<String> {
+    if binary::is_board(data) {
+        return binary::trouble(data);
+    }
+    logic::binary::trouble(data)
+}
+
 /// A board or a schematic. `None` if the file is something else.
 pub fn import(name: &str, data: &[u8]) -> Option<Import> {
     if logic::is_one(data) {
         return Some(logic::convert(name, &logic::read(data)?));
     }
-    let design = text::read(data).or_else(|| binary::read(data))?;
+    let of_text = text::read(data);
+    let is_binary = of_text.is_none();
+    let design = of_text.or_else(|| binary::read(data))?;
     let mut c = board::convert(&design);
     let mut out = Import { name: name.to_owned(), source: PROGRAM.to_owned(), ..Import::default() };
     for name in c.board.repair_courtyards() {
@@ -34,6 +45,10 @@ pub fn import(name: &str, data: &[u8]) -> Option<Import> {
     c.board.name_variants();
     c.board.allow_mask_bridges();
     c.board.center_on_page();
+    if is_binary {
+        let text = "Attributes (maker, description and the like) cannot be read from the files of PADS Layout itself yet. File > Export in PADS Layout saves the board as text (.asc), which brings them along";
+        c.report.add(Level::Lost, text);
+    }
     let text = "PADS does not measure silkscreen against pads, other silkscreen and the board edge, so those checks of KiCad are off";
     c.report.add(Level::Info, text);
     for kind in ["silk_over_copper", "silk_overlap", "silk_edge_clearance"] {

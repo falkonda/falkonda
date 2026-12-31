@@ -53,7 +53,6 @@ pub fn read(data: &[u8]) -> Option<Design> {
             ..Design::default()
         },
         file,
-        tags: 0,
     };
     r.settings(setup);
     r.layers();
@@ -79,8 +78,6 @@ struct Reader<'a> {
     /// Where the user put the corner of the board's coordinates.
     origin: Vec2,
     design: Design,
-    /// How many groups of pieces there were.
-    tags: u32,
 }
 
 fn length(n: i32) -> f64 {

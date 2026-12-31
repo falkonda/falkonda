@@ -32,8 +32,8 @@ pub mod list {
     pub const TYPES: usize = 17;
     pub const GATES: usize = 18;
     pub const GATE_PINS: usize = 19;
-    /// The names of pins that are nets of a supply in every part of a type.
-    pub const SIGNAL_PINS: usize = 20;
+    /// Pins that have the same net in every part of a type. Never filled in the files seen.
+    pub const NET_PINS: usize = 20;
     pub const PIN_NAMES: usize = 21;
     pub const PARTS: usize = 22;
     pub const NETS: usize = 23;

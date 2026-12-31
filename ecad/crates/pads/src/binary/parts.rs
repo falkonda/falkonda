@@ -122,6 +122,9 @@ impl Reader<'_> {
     }
 
     pub fn types(&mut self) {
+        if self.file.count(list::NET_PINS) > 0 {
+            self.skip("lists of pins that always have the same net");
+        }
         for r in self.file.all(list::TYPES) {
             let mut out = PartType { name: r.text(0, 40), ..PartType::default() };
             for i in DECALS.step_by(2).map_while(|i| r.index(i)) {

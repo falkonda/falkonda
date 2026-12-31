@@ -5,6 +5,8 @@ use super::{Reader, angle, length, offset};
 use crate::design::*;
 use ecad_geom::Vec2;
 
+/// In the byte that says what a label is about.
+const SHOWN: u8 = 0x20;
 /// The word of a drawing with its first text.
 const TEXTS_OF: usize = 18;
 
@@ -186,19 +188,14 @@ impl Reader<'_> {
         for r in self.chain(first).into_iter().filter_map(|i| self.file.get(list::TEXTS, i)) {
             let mut look = self.text(r, Vec2::default());
             let about = r.byte(62);
-            let show = match about >> 4 {
-                0 => Show::Nothing,
-                2 => Show::Value,
-                other => {
-                    look.text = format!("SHOW{other} ");
-                    Show::Value
-                }
-            };
+            let show = if about & SHOWN != 0 { Show::Value } else { Show::Nothing };
             look.text = match about & 7 {
-                2 => "Ref.Des.".to_owned(),
-                3 => "Part Type".to_owned(),
-                other => format!("{other} {}", look.text),
-            };
+                2 => "Ref.Des.",
+                3 => "Part Type",
+                // The name of an attribute. Which one is not known.
+                _ => continue,
+            }
+            .to_owned();
             out.push(Label { look, show, upright: about & 8 != 0 });
         }
         out

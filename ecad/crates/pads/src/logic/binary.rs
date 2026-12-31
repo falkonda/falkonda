@@ -27,13 +27,20 @@ pub fn is_schematic(head: &[u8]) -> bool {
 
 /// Why a file can't be read, in words for its owner.
 pub fn trouble(data: &[u8]) -> Option<String> {
-    let version = Record(data).word(1) as u16;
-    (version != VERSION).then(|| {
-        format!(
-            "This file is of version {version} of PADS Logic, and only version {VERSION} can be read so far. \
-             In PADS Logic, File > Export saves it as text, which can be read"
-        )
-    })
+    if !is_schematic(data) || read(data).is_some() {
+        return None;
+    }
+    let why = match version(data) {
+        VERSION => "is damaged or not complete".to_owned(),
+        v => format!("is of file version {v}, and only {VERSION} can be read so far"),
+    };
+    Some(format!(
+        "This schematic of PADS Logic {why}. In PADS Logic, File > Export saves it as text (.txt), which can be read"
+    ))
+}
+
+fn version(data: &[u8]) -> u16 {
+    Record(data).word(1) as u16
 }
 
 #[derive(Clone, Copy)]
@@ -173,7 +180,7 @@ mod sheet {
 }
 
 pub fn read(data: &[u8]) -> Option<Design> {
-    if !is_schematic(data) || trouble(data).is_some() {
+    if !is_schematic(data) || version(data) != VERSION {
         return None;
     }
     let whole = Lists::read(data, 8, 0)?;
