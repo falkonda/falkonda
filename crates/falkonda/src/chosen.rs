@@ -26,6 +26,19 @@ pub fn read(home: &Path) -> Option<Uses> {
     WORDS.iter().find(|w| w.1 == said.trim().trim_start_matches('\u{feff}')).map(|w| w.0)
 }
 
+/// The setup of Windows was fetched into `next` by the app for circuit boards alone, and could not take itself away while it
+/// ran. Without `about.json` nobody knows it any more, and it is large. It may still be about to end.
+pub fn tidy(home: &Path) {
+    let next = home.join("next");
+    if !next.is_dir() || next.join("about.json").exists() { return; }
+    std::thread::spawn(move || {
+        for _ in 0..60 {
+            if std::fs::remove_dir_all(&next).is_ok() { return; }
+            std::thread::sleep(std::time::Duration::from_secs(1));
+        }
+    });
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -42,6 +55,21 @@ mod tests {
         assert_eq!(read(&home), Some(Uses::Unsaid));
         std::fs::write(home.join(FILE), "something else").unwrap();
         assert_eq!((read(&home), home.join(FILE).exists()), (None, false));
+        std::fs::remove_dir_all(home).unwrap();
+    }
+
+    #[test]
+    fn the_setup_that_brought_it_goes_and_a_version_that_waits_stays() {
+        let home = std::env::temp_dir().join(format!("falkonda-tidy-{}", std::process::id()));
+        let next = home.join("next");
+        std::fs::create_dir_all(&next).unwrap();
+        std::fs::write(next.join("about.json"), "").unwrap();
+        tidy(&home);
+        std::thread::sleep(std::time::Duration::from_millis(200));
+        assert!(next.exists());
+        std::fs::remove_file(next.join("about.json")).unwrap();
+        tidy(&home);
+        assert!((0..100).any(|_| { std::thread::sleep(std::time::Duration::from_millis(20)); !next.exists() }));
         std::fs::remove_dir_all(home).unwrap();
     }
 }
