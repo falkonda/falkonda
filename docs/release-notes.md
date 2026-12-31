@@ -22,7 +22,7 @@ An older version finds this one by itself.
 - **More for parts:** ribs, thin walls, rounds that change their size, chamfers by an angle, and faces that can be deleted or replaced, also in files from other programs.
 - **Is the supply of each chip quiet enough?** Falkonda shows it at every frequency, and which capacitor helps.
 - **Printed names on boards** are chosen by themselves, so that full boards stay readable. You can choose for each part.
-- **"The fast card" stays chosen** after Falkonda is closed. Choosing it used to reset all settings at the next start.
+- **"The fast card" draws at once** when you choose it, without a restart, and stays chosen after Falkonda is closed. Choosing it used to reset all settings at the next start.
 - Large files are saved once while they open, and the window no longer waits for a slow disk.
 - Copper areas keep the whole distance at round corners. Some were 0.0001 mm too close, and the design check reported it.
 

@@ -5,7 +5,7 @@ use crate::desktop::Asks;
 use crate::fault::guard;
 use crate::front::{Front, LEAST, png};
 use crate::guest::{Input, Press};
-use crate::set::{Homes, Settings};
+use crate::set::{Card, Homes, Settings};
 use app_draw::{Draw, Gpu, Power, Size};
 use app_ui::el::{Cursor, Mods};
 use app_ui::geom::pt;
@@ -47,7 +47,7 @@ struct Begin { set: Settings, homes: Homes, power: Power, ready: Box<Ready> }
 struct Program { begin: Option<Begin>, mail: EventLoopProxy<News>, win: Option<Win>, failed: Option<String>, asks: Option<Asks> }
 
 struct Win {
-    window: Arc<Window>, instance: wgpu::Instance, surface: wgpu::Surface<'static>, config: wgpu::SurfaceConfiguration, draw: Draw, power: Power,
+    window: Arc<Window>, instance: wgpu::Instance, surface: wgpu::Surface<'static>, config: wgpu::SurfaceConfiguration, draw: Draw, power: Power, /** What the settings said when the card was chosen last. */ picked: Card,
     front: Front,
     /// The corners can show what lies behind the window.
     clear: bool,
@@ -167,7 +167,7 @@ impl Win {
         crate::done("window");
         let instance = Gpu::instance_for(Box::new(l.owned_display_handle()));
         let surface = instance.create_surface(window.clone()).map_err(|e| format!("nothing can be drawn in the window: {e}"))?;
-        let (power, size, paced) = (b.power, window.inner_size(), on_wayland(&*window));
+        let (power, picked, size, paced) = (b.power, b.set.card, window.inner_size(), on_wayland(&*window));
         // the graphics card and the letters are made ready at the same time
         let (draw, front) = std::thread::scope(|s| {
             let card = s.spawn(|| -> Result<(Draw, wgpu::SurfaceConfiguration, bool), String> {
@@ -184,10 +184,10 @@ impl Win {
             (card.join().map_err(|_| "the graphics card gave up".to_string()).and_then(|r| r), f)
         });
         let ((draw, config, clear), mut front) = (draw?, front?);
-        front.app.card = card_name(&draw);
+        (front.app.card, front.app.card_sleeps) = (card_name(&draw), crate::sleeper::sleeps());
         front.app.pace = Some(Default::default());
         let front = (b.ready)(front, Some((&window, &instance)));
-        let mut w = Self { window, instance, surface, config, draw, power, front, clear, at: PhysicalPosition::new(-1.0, -1.0), edge: None, icon: CursorIcon::Default, title: String::new(), ime: false, spot: None, touched: 0.0, falls: vec![], asked: None, busy: false, seen: true, shown: false };
+        let mut w = Self { window, instance, surface, config, draw, power, picked, front, clear, at: PhysicalPosition::new(-1.0, -1.0), edge: None, icon: CursorIcon::Default, title: String::new(), ime: false, spot: None, touched: 0.0, falls: vec![], asked: None, busy: false, seen: true, shown: false };
         w.sized(size);
         w.after(l);
         Ok(w)
@@ -279,7 +279,7 @@ impl Win {
         let busy = std::mem::take(&mut self.busy) || self.front.tick();
         for w in self.front.wants() {
             match w {
-                Want::Close => { self.front.portrait(&mut self.draw); self.front.app.save_all(); if let Some(r) = &mut self.front.app.renews.from { r.end(); } l.exit(); return; }
+                Want::Close => { self.front.portrait(&mut self.draw); self.front.app.save_all(); if let Some(r) = &mut self.front.app.renews.from { r.end(); } if let Some(p) = self.front.app.renews.anew.take() && let Err(e) = crate::renew::open_anew(p.as_deref()) { eprintln!("The program could not be opened again: {e}"); } l.exit(); return; }
                 Want::Small => self.window.set_minimized(true),
                 Want::Large => { let m = self.window.is_maximized(); self.window.set_maximized(!m); }
                 // the desktop takes over the button, so nobody here hears that it is let go
@@ -351,24 +351,60 @@ impl Win {
 
     /// The size of everything or the graphics card was changed in the settings.
     fn again(&mut self) {
-        let power = self.front.app.set.card.power();
-        if power != self.power {
-            self.power = power;
-            match Gpu::new(&self.instance, Some(&self.surface), power) {
-                Ok(g) if g.card.name == self.draw.gpu.card.name => self.front.app.tell(if crate::sleeper::sleeps() { "The fast card was asleep when the program began. Chosen as \"fast\", it draws from the next start on." } else { "This computer has only one graphics card" }, None),
-                Ok(g) => {
-                    let (c, clear) = configure(&g, &self.surface, PhysicalSize::new(self.config.width, self.config.height), on_wayland(&*self.window));
-                    self.draw = Draw::new(g, c.format);
-                    (self.config, self.clear) = (c, clear);
-                    self.front.fresh_card();
-                }
-                Err(e) => self.front.app.tell(&format!("That card cannot be used: {e}"), None),
-            }
-            self.front.app.card = card_name(&self.draw);
-        }
+        let card = self.front.app.set.card;
+        if card != self.picked { self.picked = card; self.take(card); }
         let s = self.window.inner_size();
         self.sized(s);
         let _ = self.front.tick();
+    }
+
+    /// Draws with another graphics card from now on.
+    fn take(&mut self, card: Card) {
+        let (power, wake) = (card.power(), card == Card::Fast && crate::sleeper::sleeps());
+        self.front.app.card_waits = false;
+        if power == self.power && !wake { return; }
+        let got = if wake { self.woken(power) } else { Gpu::new(&self.instance, Some(&self.surface), power) };
+        match got {
+            Ok(g) if g.card.name == self.draw.gpu.card.name => {
+                self.power = power;
+                if !crate::sleeper::sleeps() { self.front.app.tell("This computer has only one graphics card", None); }
+            }
+            Ok(g) => {
+                self.power = power;
+                let (c, clear) = configure(&g, &self.surface, PhysicalSize::new(self.config.width, self.config.height), on_wayland(&*self.window));
+                self.draw = Draw::new(g, c.format);
+                (self.config, self.clear) = (c, clear);
+                self.front.fresh_card();
+                let name = self.draw.gpu.card.name.clone();
+                self.front.app.tell(&format!("Now drawn by {name}"), None);
+            }
+            Err(e) if card == Card::Fast => self.front.app.card_needs_restart(&e),
+            Err(e) => self.front.app.tell(&format!("That card cannot be used: {e}"), None),
+        }
+        (self.front.app.card, self.front.app.card_sleeps) = (card_name(&self.draw), crate::sleeper::sleeps());
+    }
+    /// The card that slept when the program began. The way to the cards that is open knows nothing of it, so a new one is made.
+    /// If that leads nowhere, everything stays as it was.
+    fn woken(&mut self, power: Power) -> Result<Gpu, String> {
+        crate::sleeper::show_all();
+        // only one driver at a time may hold the window: a fresh surface lets go of all that the old one had there
+        self.surface = self.instance.create_surface(self.window.clone()).map_err(|e| e.to_string())?;
+        let new = || {
+            let i = Gpu::instance_for(Box::new(self.window.clone()));
+            let s = i.create_surface(self.window.clone()).map_err(|e| e.to_string())?;
+            let g = Gpu::new(&i, Some(&s), power)?;
+            if g.card.name == self.draw.gpu.card.name { return Err("the computer does not offer it".to_string()); }
+            Ok((i, s, g))
+        };
+        match new() {
+            Ok((i, s, g)) => {
+                (self.surface, self.instance) = (s, i);
+                crate::sleeper::woke();
+                if let Some(m) = &mut self.front.app.guests.maker { m.window(&self.window, &self.instance); }
+                Ok(g)
+            }
+            Err(e) => { self.surface.configure(&self.draw.gpu.device, &self.config); Err(e) }
+        }
     }
 }
 

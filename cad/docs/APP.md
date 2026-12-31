@@ -282,6 +282,8 @@ on the NVIDIA and 15.2 ms on the Intel card. Start: 0.18 to 0.36 s, and 2 s when
 - **Variants** (`variants.rs`).
 - **Which graphics card** (`set.rs`, `sleeper.rs`): "Automatic" takes the fast card unless it sleeps while another one is awake (Linux, NVIDIA). Waking it, or only asking
   it for its name, took 2 seconds at every start, so its driver is then hidden from the program. Programs that we open do not inherit that.
+  Chosen as "The fast card" it takes over at once (`Win::woken` in `window.rs`): the driver is shown again and everything between the window and the card is made anew,
+  the old surface first, because two drivers must not hold one window. If that fails, a question with "Restart now" comes at once (`card_needs_restart`), and the settings keep the button.
 
 ### What takes time
 
