@@ -97,18 +97,82 @@ fn it_opens_and_closes_on_the_stage() {
 fn it_shows_only_where_it_is_of_use() {
     let mut d = Desk::barrier("run-shows", false);
     assert!(d.app().can_run() && d.says("Simulate"));
-    // without the joint there is nothing to move
+    // without its board the arm still swings
+    let ids: Vec<_> = d.product().doc.mech.components().iter().map(|c| c.id).collect();
+    d.s.f.app.asm_edit(|a| { a.remove(&[ids[2]]); Ok(()) });
+    d.go("wait 100");
+    assert!(d.app().can_run() && d.says("Simulate"));
+    // where all stands on the ground there is nothing to move
     let j = d.product().doc.mech.joints()[0].id;
-    d.s.f.app.asm_edit(|a| { a.remove_joint(j); Ok(()) });
+    d.s.f.app.asm_edit(|a| { a.remove_joint(j); for c in &ids[..2] { a.mech.set_ground(*c, true).map_err(|e| e.why)?; } Ok(()) });
     d.go("wait 100");
     assert!(!d.app().can_run() && d.s.place("Simulate", 0).is_none());
     d.go("key Ctrl Z; wait 100");
     assert!(d.app().can_run());
-    // nor without the board
-    let b = d.product().doc.mech.components()[2].id;
-    d.s.f.app.asm_edit(|a| { a.remove(&[b]); Ok(()) });
-    d.go("wait 100");
-    assert!(!d.app().can_run());
+}
+
+/// A post with a pendulum of steel, a crate in its way with a small one on top, and nothing of electronics.
+pub fn swing() -> Project {
+    let mut p = Project::new("Swing");
+    let table = p.add(What::Part(block("Table", "al6061", [0.0, 0.0], [400.0, 200.0, 20.0])));
+    let bar = p.add(What::Part(block("Pendulum", "steel", [0.0, 0.0], [20.0, 20.0, 150.0])));
+    let crate_ = p.add(What::Part(block("Crate", "pla", [0.0, 0.0], [40.0, 40.0, 40.0])));
+    let small = p.add(What::Part(block("Small crate", "pla", [0.0, 0.0], [20.0, 20.0, 20.0])));
+    let mut a = Assembly::new("Swing");
+    let comp = |of| Comp { of: Of::Part(of), ..Comp::default() };
+    let table = a.insert("Table", comp(table), Place::HOME);
+    let bar = a.insert("Pendulum", comp(bar), Place::shift(-60.0, 0.0, 30.0));
+    a.insert("Crate", comp(crate_), Place::shift(-20.0, 0.0, 20.0));
+    a.insert("Small crate", comp(small), Place::shift(-20.0, 0.0, 60.0));
+    a.mech.set_ground(table, true).unwrap();
+    let j = a.mech.tie(Kind::Turning.between(Connector::along(table, V3::new(-60.0, 0.0, 170.0), V3::Y), Connector::along(bar, V3::new(0.0, 0.0, 140.0), V3::Y)).name("Pendulum swings")).unwrap();
+    a.mech.go(j.val(0), 80.0).unwrap();
+    p.add(What::Assembly(a));
+    p
+}
+impl Desk {
+    pub fn bring_swing(&mut self) {
+        std::fs::create_dir_all(&self.home).unwrap();
+        let f = self.home.join("swing.cad");
+        swing().save_to(&f).unwrap();
+        self.go(&format!("open {}; wait 1500", f.display()));
+        if self.app().asm().is_none() { let id = self.app().works.iter().find(|w| w.asm.is_some()).unwrap().id; self.s.f.app.go(Some(id)); self.go("wait 1500"); }
+        assert_eq!(self.product().doc.mech.components().len(), 4);
+    }
+    fn origin(&self, i: usize) -> V3 { let m = &self.product().doc.mech; m.world(m.components()[i].id).at }
+}
+/// Without a circuit board: a pendulum knocks a crate over, all of it by clicks.
+#[test]
+fn parts_knock_each_other_over() {
+    let mut d = Desk::new("run-swing");
+    d.bring_swing();
+    let was = d.product().doc.mech.to_text();
+    let shot = |d: &mut Desk, n: &str| if let Ok(to) = std::env::var("SHOTS") { d.go(&format!("shot {to}/swing-{n}.png")); };
+    d.go("click Simulate; wait 300");
+    assert!(d.says("Contact") && d.says("Parts push each other") && !d.says("Motors") && !d.says("Looking at the board"), "{}", d.told());
+    d.go("click Add a loose part; wait 200; click All without a joint; wait 200");
+    assert!(d.says("Crate is loose") && d.says("Small crate is loose") && d.product().doc.runs.loose.len() == 2, "{}", d.told());
+    shot(&mut d, "before");
+    d.go("run 0.1");
+    let told = d.app().run_told().unwrap();
+    assert!(told.contains("push each other with"), "{told}");
+    // it lies there quietly until the pendulum comes
+    assert!((d.origin(2) - V3::new(-20.0, 0.0, 20.0)).norm() < 0.02, "{:?}", d.origin(2));
+    d.go("run 0.25");
+    shot(&mut d, "goes");
+    d.go("run 1.5");
+    shot(&mut d, "after");
+    let told = d.app().run_told().unwrap();
+    println!("{told}");
+    assert!(d.origin(2).dist(V3::new(-20.0, 0.0, 20.0)) > 10.0, "{told}");
+    assert!(!told.contains("stood in each other") && d.says("Contact forces"), "{told}");
+    d.go("key Esc; wait 200");
+    assert_eq!(d.product().doc.mech.to_text(), was);
+    // without contact the crates stay, and the pendulum goes through
+    d.go("click Parts push each other; wait 200");
+    assert!(!d.product().doc.runs.touch && !d.says("Add a loose part"));
+    d.go("run 0.6");
+    assert!(d.origin(2).dist(V3::new(-20.0, 0.0, 20.0)) < 1e-9);
 }
 /// Whatever somebody does in the middle of it, nothing of the simulation gets into the project.
 #[test]
@@ -136,9 +200,14 @@ fn it_bears_rough_hands() {
     let at = d.arm();
     rest(&mut d);
     assert!(d.product().runs() && d.says("Go on") && d.arm() == at, "{at} {}", d.arm());
+    // it never runs after the clock, however long it stood; how far the arm gets depends on the computer
+    let (time, clock) = (d.app().run_time().unwrap().0, std::time::Instant::now());
     d.go("key Space");
-    rest(&mut d);
-    assert!(d.arm() > at + 2.0, "{at} {}", d.arm());
+    while (d.arm() - at).abs() < 2.0 && clock.elapsed().as_secs() < 60 { std::thread::sleep(std::time::Duration::from_millis(10)); d.go("wait 10"); }
+    let (moved, went) = (d.arm() - at, d.app().run_time().unwrap().0 - time);
+    let by = clock.elapsed().as_secs_f64();
+    assert!(moved.abs() >= 2.0, "{at} {}", d.arm());
+    assert!(went > 0.0 && went < by + 0.05, "{went} s of the product in {by} s");
     // away to the start screen and back: it stands as before
     let id = d.app().here;
     d.go("home; wait 300");

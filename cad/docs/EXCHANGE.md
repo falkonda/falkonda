@@ -128,6 +128,9 @@ A missing file is reported by its name. A part file holds the solid of the confi
 wants another one, the report says so. If the last solid of a component cannot be read, the component stands in the shape of an
 earlier step, and the report says that too.
 
+A file that broke off or was changed on the way (a download, a stick) says so first, in plain words, with the technical reason behind it.
+A damaged file that still opens says the same in its report, as a part of it may be missing.
+
 ## What was measured
 
 On 31 December 2026 with `cadmpeg` 0.7.19 and kernel patches up to 0038, with files from public repositories (robots, a gripper, electronics,
@@ -272,6 +275,7 @@ target folder is kept.
 | `steps.rs` | tries the steps and compares |
 | `steps/places.rs`, `again.rs`, `thin.rs` | planes and axes by name; patterns and copies; thin walls |
 | `steps/winds.rs`, `rib.rs` | coils and helixes; ribs and webs |
+| `damage.rs` | whether a file is damaged, said in plain words when it does not open |
 | `steps/measured.rs`, `went.rs` | extrusions measured on the solid; how bodies were turned and moved |
 | `steps/piece.rs`, `apart.rs` | steps without a match as an exact piece; where two nearly equal solids differ |
 | `mates.rs`, `joints.rs`, `parts.rs` | mates of SolidWorks, joints of Fusion, and the assembly they go into |

@@ -15,7 +15,7 @@ A drawing tells a workshop everything it needs on paper: views, sizes, how exact
 
 Open the assembly and click **Drawing**. Falkonda cuts it open where one sees the most, gives every part a number in a circle, and writes the parts list with material, mass and how many there are. The numbers are the ones of the parts list in the window.
 
-An assembly of three or more different parts gets a second sheet, on which everything is **pulled apart**, so that parts inside show too, each with its number. A parts list of more than 16 rows gets sheets of its own, and has as many as it needs.
+An assembly of three or more different parts gets a second sheet, on which everything is **pulled apart**, so that parts inside show too, each with its number. A parts list of more than 16 rows gets sheets of its own, and has as many as it needs. A part that would still stand behind another one goes further out until it is seen.
 
 - **View**, then **Pulled apart** adds such a sheet by hand. Click the view and switch **Pulled apart** off to put it together again.
 - With more than 25 different parts the numbers stand only on the sheet that is pulled apart, because they would cover the other views.

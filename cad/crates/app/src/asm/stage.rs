@@ -70,7 +70,7 @@ pub fn bars(v: &mut V<'_>) -> Option<El> {
     if let Some(g) = q.run.as_ref().and_then(|r| r.going.as_ref()) {
         // the page at the right has the same buttons
         if a.right { return None; }
-        return Some(bar(row().kid(line(if g.seen { super::running::pace(g) } else { "Switching the board on".into() }, mid(), t.ink)).kid(btn(t, Some(if g.still { "play" } else { "pause" }), if g.still { "Go on" } else { "Pause" }, Look::Quiet, act(|a| a.run_pause()))).kid(btn(t, Some("halt"), "Stop", Look::Quiet, act(|a| { a.run_stop(); })))));
+        return Some(bar(row().kid(line(if g.seen { super::running::pace(g) } else { "It begins".into() }, mid(), t.ink)).kid(btn(t, Some(if g.still { "play" } else { "pause" }), if g.still { "Go on" } else { "Pause" }, Look::Quiet, act(|a| a.run_pause()))).kid(btn(t, Some("halt"), "Stop", Look::Quiet, act(|a| { a.run_stop(); })))));
     }
     if q.explode {
         let f = q.apart as f32;
@@ -106,8 +106,8 @@ pub fn strip(v: &mut V<'_>, mut r: El, tool: Tool<'_>, rule: &dyn Fn() -> El) ->
     put("group", "Group", "G", "Puts what is picked together\nAlso known as Subassembly", false, !q.comps().is_empty(), act(|a| a.group()));
     put("pin", "Ground", "", "What is picked never moves\nAlso known as Fix", q.comp().and_then(|c| q.doc.mech.component(c)).is_some_and(|c| c.ground), q.comp().is_some(), act(|a| if let Some(c) = a.asm().and_then(|q| q.comp()) { let on = a.mech().and_then(|m| m.component(c)).is_some_and(|c| c.ground); a.fix_comp(c, !on); }));
     let joints = !q.doc.mech.joints().is_empty();
-    // only where a board and a joint are there for each other
-    if a.can_run() || q.run.is_some() { put("motor", "Simulate", "", "The program on the circuit board works, its motors move the joints, and those press its switches\nAlso known as Motion study, Digital twin, Mechatronics simulation", q.run.is_some(), true, act(|a| if a.asm().is_some_and(|q| q.run.is_some()) { a.close_run(); } else { a.open_run(); })); }
+    // only where a joint moves or a part can fall
+    if a.can_run() || q.run.is_some() { put("motor", "Simulate", "", "Parts fall, swing and push each other. The program on a circuit board works and its motors move the joints\nAlso known as Motion study, Physics, Digital twin, Mechatronics simulation", q.run.is_some(), true, act(|a| if a.asm().is_some_and(|q| q.run.is_some()) { a.close_run(); } else { a.open_run(); })); }
     put("play", "Play", "Space", "Goes from pose to pose. Keep some poses on the left first", runs, q.doc.poses.len() > 1 || runs, act(|a| a.play_poses()));
     put("onit", "Start pose", "", "All joints go back to where they begin", false, joints, act(|a| a.start_pose()));
     put("halt", "Stop at contact", "", "Parts you drag stop where they run into another", q.stop, many, act(|a| if let Some(q) = a.asm_mut() { q.stop = !q.stop; }));

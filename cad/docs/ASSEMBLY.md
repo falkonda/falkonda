@@ -36,7 +36,15 @@ Parts, sub-assemblies and circuit boards, held together by joints. For whoever u
 - **Board and mechanics go in steps of 1 ms**, shorter when something is fast. The shaft of a motor carries the mass that it feels from the whole mechanism, so a motor and its arm are one motion and not two that chase each other.
 - **What is simulated is never kept.** While it runs, saving writes how the joints stood before, and Stop puts them back there.
 - Tests: `app-run` against formulas (pendulum, energy, gears, ends); `app-board/tests/product.rs` and `app/src/walk_run.rs` with the board, the program and the arm of `docs/examples/barrier`.
-- Gaps: parts don't push each other, only joints, weight and the hand act; more than 24 loose joints stay still; the mass of a servo's own gears is left out; ball joints can't be led; only the first board of an assembly runs.
+- **Contacts** (31 December, file version 51: `Runs::touch`, `loose`, `grip`, `bounce`, `floor`). `app-run/src/near.rs` finds where two surfaces of triangles are near each other, before they touch; `touch.rs` works out what each contact does. Joints stay as exact as they are without it: a contact is only added to them.
+  - A step ends with speeds at which nothing comes further than to where it touches. What sticks does not creep, what slides is not lifted by it. Each connected set is solved for itself: a warm start, then Gauss-Seidel, then Newton with all of them at once, then ADMM (Carpentier and others, 2024) for what is badly shaped, such as heavy on light.
+  - A motor feels a wall through the mass that `Machine::bears` tells it: a shaft that cannot get on seems very heavy. So the board brakes, takes its current and says that it is stuck, as in life.
+  - Bodies that a joint or gears tie, and that touch right there at the start, are left out (`Told::through`). So are pairs that stand in each other; those without a joint between them are said (`Told::clash`).
+  - The engine "Motion" (a copy of the Rust port of MuJoCo) is not behind this page: it holds joints with springs, and here they are exact. Only the search for contacts is the same in both.
+  - Tests: `app-run/tests/touch.rs` against formulas (slope, bounce, tower, spin, 1000 to 1, motor against a wall, gripper, a full box), `app-board/tests/product.rs` with the barrier, `walk_run.rs` by clicks.
+  - A box with 36 tumbling parts goes at about 0.4 of its true speed; single things go in real time.
+- Without a circuit board `Making::board` is None, and only weight, contacts and the hand act.
+- Gaps: one friction for all parts, not one for each material; no motor without a board; more than 24 loose joints stay still; the mass of a servo's own gears is left out; ball joints can't be led; only the first board of an assembly runs.
 
 ## Measured
 

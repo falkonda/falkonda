@@ -89,6 +89,8 @@ that made them, so a selection survives a rebuild.
   writes them, and the kernel checks every face; what it does not take stays flat (`held`). Up to 10,000 faces with round ones, else 4,000 flat ones, made coarser in steps.
   Tried with 89 public files: `cargo run --release -p app-mesh --example meshes -- files...` prints one line for each. Two of them become solids that touch themselves at an edge,
   and the kernel complains about those.
+- Corners that lie less than a millionth of a millimetre apart are one (`export::join`), in the files for printing and in "The skin has gaps" (`check.rs`). Two faces of a bent
+  tube reach the same corner on different ways, and the last digits differ.
 - The step holds the finished solid as STEP. The triangles stay only in memory (`mesh.rs`, `Held`), so unit and kind of faces can be changed until the app closes.
 - Without a window: `cad-exchange open part.stl part.cad [mm|cm|m|inch] [flat]`.
 - Not there yet: free-form faces from scans, cutting a mesh without making a solid of it, texts of drawings.
@@ -261,6 +263,7 @@ on the NVIDIA and 15.2 ms on the Intel card. Start: 0.18 to 0.36 s, and 2 s when
   Names are those CAD designers know from SolidWorks, Fusion and Onshape (Sphere, Flat pattern, Coincident, Revolute), never made-up easier ones; the everyday word goes into the words for the search and into the tip.
 - **Random hands** (`walk_wild.rs`): presses, types and drags at random on every card of `walk_cards.rs`, and says the shortest list of steps after which something went wrong. A few run
   with the other tests. Longer: `WILD=0..500 STEPS=80 cargo test --release -p app --lib walk_wild::hunt -- --ignored`, again: `PLAY="card|step; step" ... walk_wild::again`, hurt files: `FILES=0..2000 KIND=step ... walk_wild::files`.
+- **Large parts** (`walk_heavy.rs`): 100 to 900 holes, 200 steps, 300 bodies, 200 screws, sketches of up to 400 lines (`LINES=1500` for more). It prints what building, pointing, turning, picking, pulling and saving take: `ONLY=sketch cargo test --release -p app --lib walk_heavy -- --ignored --nocapture`, with nothing beside it. 31 December, 4 cores: 900 holes 9 s and 200 boxes on a plate 13.5 s, both in the kernel; every movement of a hand below 10 ms.
 - **Letters** (`app-ui/src/font.rs`, `crates/app/assets/fonts/`): Ubuntu Sans and Ubuntu Sans Mono lie in the program, so it looks the same on every
   computer. The concept uses Sofia Sans; it may take their place later.
 - **Script** (`app-engine/src/script/`, `crates/app/src/script.rs`): `write` turns steps into lines with their live numbers, `read` turns a typed line
@@ -420,7 +423,7 @@ Not there yet: graphics cards of Intel and AMD, text or labels on a part.
 - **Drawings of assemblies** use the same page. The sheets lie in `Assembly.sheets`. `App::paper_asm` gives every body with its place, the row of its part in the parts list of the window, and a number of its own that stays the same while the component, the part, the body and its turn stay the same. Copies of a part are worked out once and put to their places.
   - `Body.whole` says whether a section leaves a body whole: `Some(true)` for names such as screw, pin, nut or shaft (`never_cut`), else its shape decides (turned, no bore along the axis, longer than 2.4 radii). `View.turned` holds the bodies somebody decided otherwise about.
   - `Sheet::propose` cuts an assembly along the line with the most holes and shafts on it. Only the overall sizes and parts that no view shows are looked for.
-  - **Pulled apart**: `Body.apart` tells how far a body moves, from `Asm::plan_apart`, as in the window. `Solids` then keeps a second set of moved bodies, and a view with `View.apart` (or made from such a view) uses that one: ask `Sheet::solids_of` for the right set before looking anything up. No size goes from one part to another there.
+  - **Pulled apart**: `Body.apart` tells how far a body moves, from `Asm::plan_apart`, as in the window. `Solids` then keeps a second set of moved bodies, and a view with `View.apart` (or made from such a view) uses that one: ask `Sheet::solids_of` for the right set before looking anything up. No size goes from one part to another there. A part that nobody sees from the usual corner even then goes further out (`free.rs`).
   - `Sheet::propose_all` makes all sheets: the views, one pulled apart from 3 different parts on, and the list on sheets of its own (`Sheet.list`) from 17 rows on. `keep_lists` adds and removes such pages when the assembly changes. From 26 different parts on numbers stand only on the sheet that is pulled apart.
   - Shading leaves out triangles nobody sees before it sorts (`shade::shown`). With 2.3 million triangles that took it from 73 s to under 3 s. An assembly of more than 20 parts is also cut into coarser triangles for the drawing.
 - `paper name.pdf` (or `.dxf`, `.svg`) in the script of `--do` writes the drawing that is open.

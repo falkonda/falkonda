@@ -146,6 +146,7 @@ impl Assembly {
         let here = |a: crate::runs::At| mech.joint(JointId::new(a.0)).is_some_and(|j| (a.1 as usize) < j.values().len());
         self.runs.leads.retain(|l| here(l.joint));
         self.runs.feels.retain(|f| here(f.joint));
+        self.runs.loose.retain(|c| mech.component(CompId::new(*c)).is_some());
     }
 
     /// The numbers of all parts and assemblies in it, straight ones only.

@@ -119,6 +119,8 @@ mod walk_uses;
 #[cfg(test)]
 mod walk_wild;
 #[cfg(test)]
+mod walk_heavy;
+#[cfg(test)]
 mod walk_trial;
 #[cfg(test)]
 mod walk_asm;

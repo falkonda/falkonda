@@ -1,12 +1,13 @@
 //! The barrier: a processor with its program, a bridge, a motor with a gear, an arm of 600 g, and a switch at each end of its way.
 //! Nothing here is pretended: the program is a real one for an STM32F103, and runs instruction by instruction.
 
-use app_board::product::{Making, Product, feels, movable, suggest};
+use app_board::product::{Making, Skin, Product, feels, movable, suggest};
 use app_board::live::Desk;
 use app_doc::app_joint::{Assembly, CompId, Connector, Kind, Place, Vec3};
 use app_doc::runs::Runs;
 use app_run::Weight;
 use std::path::PathBuf;
+use std::sync::Arc;
 
 fn board() -> PathBuf { PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../docs/examples/barrier/barrier.kicad_pcb") }
 
@@ -25,7 +26,7 @@ fn barrier(grams: f64) -> Making {
     let mut press = |to: &str, from: f64, till: f64| { let mut f = feels(&a, &kit, to, movable(&a)[0]); (f.from, f.till) = (from, till); runs.feels.push(f); };
     press("SW2", -5.0, 0.5);
     press("SW3", 88.0, 100.0);
-    Making { board: board(), mech: a, runs, weights: vec![(arm, Weight::block(grams, Vec3::new(400.0, 40.0, 10.0), Vec3::new(200.0, 0.0, 0.0)))] }
+    Making { board: Some(board()), mech: a, runs, skins: vec![], weights: vec![(arm, Weight::block(grams, Vec3::new(400.0, 40.0, 10.0), Vec3::new(200.0, 0.0, 0.0)))] }
 }
 fn angle(p: &mut Product) -> f64 { let s = p.shot(); *s.joints.values().next().unwrap() }
 /// Runs until it is so, at most for so many seconds. The time it took.
@@ -76,9 +77,9 @@ fn what_is_broken_is_said() {
     let elf = std::fs::read(board().with_extension("elf")).unwrap();
     type Break<'a> = Box<dyn Fn(&mut Making) + 'a>;
     let bad: Vec<(&str, Break)> = vec![
-        ("no board", Box::new(|m| m.board = dir.join("nothing.kicad_pcb"))),
-        ("an empty board", Box::new(|m| m.board = file("empty.kicad_pcb", b""))),
-        ("half a board", Box::new(|m| { let all = std::fs::read(board()).unwrap(); m.board = file("half.kicad_pcb", &all[..all.len() / 2]); })),
+        ("no board", Box::new(|m| m.board = Some(dir.join("nothing.kicad_pcb")))),
+        ("an empty board", Box::new(|m| m.board = Some(file("empty.kicad_pcb", b"")))),
+        ("half a board", Box::new(|m| { let all = std::fs::read(board()).unwrap(); m.board = Some(file("half.kicad_pcb", &all[..all.len() / 2])); })),
         ("no program", Box::new(|m| m.runs.programs = [("U1".into(), dir.join("gone.elf").to_string_lossy().into_owned())].into())),
         ("a program of noise", Box::new(|m| m.runs.programs = [("U1".into(), file("noise.elf", &[0xA7; 3000]).to_string_lossy().into_owned())].into())),
         ("half a program", Box::new(|m| m.runs.programs = [("U1".into(), file("half.elf", &elf[..elf.len() / 3]).to_string_lossy().into_owned())].into())),
@@ -132,4 +133,130 @@ fn it_bears_everything() {
 fn it_goes_the_same_way_each_time() {
     let go = || { let mut p = barrier(600.0).start().unwrap(); p.run(0.1).unwrap(); tap(&mut p); p.run(0.5).unwrap(); p.shot() };
     assert_eq!(go(), go());
+}
+
+/// A block from one corner to the other, as a surface.
+fn skin(lo: [f64; 3], hi: [f64; 3]) -> Arc<Skin> {
+    let corners = (0..8).map(|i| [0, 1, 2].map(|k| if i >> k & 1 == 1 { hi[k] } else { lo[k] })).collect();
+    let faces = vec![[0, 2, 1], [1, 2, 3], [4, 5, 6], [5, 7, 6], [0, 1, 4], [1, 5, 4], [2, 6, 3], [3, 6, 7], [0, 4, 2], [2, 4, 6], [1, 3, 5], [3, 7, 5]];
+    Arc::new(Skin { corners, faces })
+}
+/// The arm as a thing that can be touched, and one more block somewhere.
+fn beside(m: &mut Making, name: &str, lo: [f64; 3], hi: [f64; 3], at: Vec3) -> CompId {
+    let arm = m.mech.components()[1].id;
+    m.skins.push((arm, skin([0.0, -20.0, -5.0], [400.0, 20.0, 5.0])));
+    let c = m.mech.part(name);
+    m.mech.set_world(c, Place { at, ..Place::HOME }).unwrap();
+    m.skins.push((c, skin(lo, hi)));
+    c
+}
+
+#[test]
+fn an_arm_runs_against_what_stands_in_its_way() {
+    let mut m = barrier(600.0);
+    // a beam above the arm, 200 mm from the axis: it gets there at 45 degrees and a bit
+    beside(&mut m, "Beam", [-10.0, -50.0, 0.0], [10.0, 50.0, 20.0], Vec3::new(200.0, 0.0, 300.0));
+    let mut p = m.start().unwrap();
+    p.run(0.2).unwrap();
+    tap(&mut p);
+    let mut most = f64::MIN;
+    let mut hard = 0.0f64;
+    for _ in 0..200 { p.run(0.01).unwrap(); let s = p.shot(); most = most.max(*s.joints.values().next().unwrap()); hard = hard.max(s.pushes.iter().map(|p| p.force).sum()); }
+    // the upper side of the arm meets the lower edge of the beam that is nearer or further: worked out by hand
+    let meets = [190.0f64, 210.0].map(|x| 200.0f64.atan2(x).to_degrees() - (5.0 / 200.0f64.hypot(x)).asin().to_degrees()).into_iter().fold(f64::MAX, f64::min);
+    println!("stopped at {most:.3}, by hand {meets:.3} degrees, with {hard:.1} N");
+    assert!((most - meets).abs() < 0.02, "{most} {meets}");
+    assert!(hard > 3.0, "{hard}");
+}
+#[test]
+fn what_lies_on_the_arm_slides_off_when_it_opens() {
+    let mut m = barrier(600.0);
+    let c = beside(&mut m, "Box", [-15.0, -15.0, 0.0], [15.0, 15.0, 30.0], Vec3::new(250.0, 0.0, 105.0));
+    m.weights.push((c, Weight::block(100.0, Vec3::new(30.0, 30.0, 30.0), Vec3::new(0.0, 0.0, 15.0))));
+    (m.runs.loose, m.runs.floor) = (vec![c.number()], true);
+    let mut p = m.start().unwrap();
+    p.run(0.3).unwrap();
+    let s = p.shot();
+    assert!(s.told.clash.is_empty() && s.told.fast.is_empty(), "{:?}", s.told);
+    let force = |s: &app_board::product::Shot| s.pushes.iter().filter(|q| q.parts.contains(&c)).map(|q| q.force).sum::<f64>();
+    println!("the box presses with {:.3} N", force(&s));
+    assert!((p.mech.world(c).at.z - 105.0).abs() < 20.0);
+    tap(&mut p);
+    let up = until(&mut p, 4.0, "it opens all the same", |p| angle(p) > 87.0);
+    p.run(1.0).unwrap();
+    let at = p.mech.world(c).at;
+    println!("open after {up:.2} s, the box lies at {:.1} {:.1} {:.1}", at.x, at.y, at.z);
+    // the floor is right under the arm
+    assert!(at.z < 140.0 && at.x < 250.0, "{at:?}");
+}
+#[test]
+fn without_a_board_things_fall_and_lie_still() {
+    let mut a = Assembly::new();
+    let (table, cube) = (a.part("Table"), a.part("Cube"));
+    a.set_world(cube, Place::shift(0.0, 0.0, 60.0)).unwrap();
+    let mut m = Making { board: None, mech: a, runs: Runs { loose: vec![cube.number()], ..Runs::default() }, weights: vec![(cube, Weight::block(50.0, Vec3::new(20.0, 20.0, 20.0), Vec3::ZERO))], skins: vec![(table, skin([-50.0, -50.0, 0.0], [50.0, 50.0, 10.0])), (cube, skin([-10.0; 3], [10.0; 3]))] };
+    let mut p = m.start().unwrap();
+    p.run(0.05).unwrap();
+    let _ = p.shot();
+    assert!((60.0 - p.mech.world(cube).at.z - 0.5 * 9806.65 * 0.05 * 0.05).abs() < 1e-6);
+    p.run(1.0).unwrap();
+    let s = p.shot();
+    let q = p.mech.world(cube);
+    assert!((q.at.z - 20.0).abs() < 0.02 && q.at.x.abs() < 1e-3, "{q:?}");
+    assert!(s.pushes.len() == 1 && (s.pushes[0].force - 0.05 * 9.80665).abs() < 1e-3, "{:?}", s.pushes);
+    // without contact it falls through. On nothing but a floor it stays there
+    m.runs.touch = false;
+    let mut p = m.start().unwrap();
+    p.run(0.3).unwrap();
+    assert_eq!(p.mech.world(cube).at.z, 60.0);
+    (m.runs.touch, m.runs.floor, m.runs.down) = (true, true, app_doc::runs::Down::Right);
+    let mut p = m.start().unwrap();
+    p.run(1.0).unwrap();
+    let _ = p.shot();
+    assert!((p.mech.world(cube).at.x - 40.0).abs() < 0.02, "{:?}", p.mech.world(cube));
+    // a motor without a board is a mistake that is said
+    m.runs.leads.push(app_doc::runs::Lead { motor: "M1".into(), ..Default::default() });
+    assert!(m.start().is_err());
+}
+/// A ball of about so many triangles.
+fn ball(r: f64, many: usize) -> Arc<Skin> {
+    let n = ((many / 4) as f64).sqrt() as usize;
+    let (rows, cols) = (n, 2 * n);
+    let mut s = Skin::default();
+    for i in 0..=rows { for j in 0..cols {
+        let (a, b) = (std::f64::consts::PI * i as f64 / rows as f64, std::f64::consts::TAU * j as f64 / cols as f64);
+        s.corners.push(if i == 0 { [0.0, 0.0, r] } else if i == rows { [0.0, 0.0, -r] } else { [r * a.sin() * b.cos(), r * a.sin() * b.sin(), r * a.cos()] });
+    } }
+    let at = |i: usize, j: usize| (i * cols + j % cols) as u32;
+    for i in 0..rows { for j in 0..cols { s.faces.extend([[at(i, j), at(i + 1, j), at(i + 1, j + 1)], [at(i, j), at(i + 1, j + 1), at(i, j + 1)]]); } }
+    Arc::new(s)
+}
+/// Eight hundred parts with 16 million triangles that stand around, and some that move among them.
+#[test]
+fn a_large_assembly_does_not_make_it_slow() {
+    let mut a = Assembly::new();
+    let mut skins = vec![];
+    let fine = ball(9.0, 20_000);
+    for i in 0..800 { let c = a.part("Stands"); a.set_world(c, Place::shift(20.0 * f64::from(i % 40), 20.0 * f64::from(i / 40), 0.0)).unwrap(); skins.push((c, fine.clone())); }
+    let mut weights = vec![];
+    let mut loose = vec![];
+    for i in 0..5 {
+        let c = a.part("Falls");
+        a.set_world(c, Place::shift(110.0 + 100.0 * f64::from(i), 210.0, 30.0)).unwrap();
+        skins.push((c, ball(6.0, 5_000)));
+        weights.push((c, Weight::block(10.0, Vec3::new(9.0, 9.0, 9.0), Vec3::ZERO)));
+        loose.push(c.number());
+    }
+    let m = Making { board: None, mech: a, runs: Runs { loose: loose.clone(), ..Runs::default() }, weights, skins };
+    let t = std::time::Instant::now();
+    let mut p = m.start().unwrap();
+    let begins = t.elapsed().as_secs_f64();
+    let mut took = vec![];
+    for _ in 0..8 { let t = std::time::Instant::now(); p.run(0.125).unwrap(); let _ = p.shot(); took.push((t.elapsed().as_secs_f64() * 8.0 * 100.0).round() / 100.0); }
+    let s = p.shot();
+    println!("begins after {begins:.2} s, one second takes {took:?} s, {} pushes", s.pushes.len());
+    assert!(s.told.clash.is_empty());
+    // each lies in the dip between four of them: 6 and 9 mm from their middles, which stand 20 mm apart
+    let z = (15.0f64 * 15.0 - 200.0).sqrt();
+    for c in loose { let at = p.mech.world(CompId::new(c)).at; assert!((at.z - z).abs() < 0.1, "{at:?} {z}"); }
 }

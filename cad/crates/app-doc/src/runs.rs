@@ -52,10 +52,24 @@ record! {
         /// The file that a processor runs, by the name of the processor. Without one it is the newest that lies near the board.
         pub programs: BTreeMap<String, String> = BTreeMap::new(),
         pub down: Down = Down::Below,
+        /// Parts push each other where they touch. Without it only joints hold anything.
+        pub touch: bool = true,
+        /// Components that fall and get pushed around if nothing holds them. Whatever else has no joint stays where it is.
+        pub loose: Vec<u32> = vec![],
+        /// How well parts grip each other: the coefficient of friction.
+        pub grip: f64 = GRIP,
+        /// How much of its speed something has after it fell on something else, from 0 to 1.
+        pub bounce: f64 = 0.0,
+        /// Loose components end on a floor under the lowest point, and do not fall for ever.
+        pub floor: bool = true,
     }
 }
+/// Metal or plastic on each other, dry.
+pub const GRIP: f64 = 0.3;
 impl Runs {
     pub fn none(&self) -> bool { *self == Self::default() }
+    /// It says something about parts that touch, which older programs don't know.
+    pub fn touches(&self) -> bool { let d = Self::default(); !self.touch || !self.loose.is_empty() || self.grip != d.grip || self.bounce != d.bounce || !self.floor }
     /// The joints that something of the board turns or feels.
     pub fn joints(&self) -> impl Iterator<Item = At> { self.leads.iter().map(|l| l.joint).chain(self.feels.iter().map(|f| f.joint)) }
 }

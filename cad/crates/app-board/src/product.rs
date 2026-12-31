@@ -4,20 +4,31 @@
 use crate::live::{Desk, Feel, Kit, Seen, Touch};
 use app_doc::app_joint::{self as joint, CompId, JointId, Unit, Val};
 use app_doc::runs::{At, Feels, Lead, Runs, at};
-use app_run::{Act, Does, Drive, Machine, Run, Weight};
-use std::collections::BTreeMap;
+use app_run::near::{self, Shape};
+use app_run::{Act, Burden, Does, Drive, Machine, Port, Power, Run, Shaft, Thing, Told, Weight};
+use kern_math::Vec3;
+use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 /// Everything it takes, ready to go to another thread.
 #[derive(Clone)]
 pub struct Making {
-    /// The file of the circuit board.
-    pub board: PathBuf,
+    /// The file of the circuit board. Without one, only weight, contact and the hand move anything.
+    pub board: Option<PathBuf>,
     pub mech: joint::Assembly,
     pub runs: Runs,
     /// What each component weighs, in its own place. Whoever is not in here weighs nothing.
     pub weights: Vec<(CompId, Weight)>,
+    /// What each component looks like from outside, in its own place, in one or more pieces.
+    pub skins: Vec<(CompId, Arc<Skin>)>,
 }
+/// A surface of triangles, in mm. Equal parts share one.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Skin { pub corners: Vec<[f64; 3]>, pub faces: Vec<[u32; 3]> }
+/// Two parts that push each other, and how hard, in N.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Press { pub parts: [CompId; 2], pub force: f64 }
 /// All that a window or a table shows of a moment.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Shot {
@@ -31,8 +42,27 @@ pub struct Shot {
     pub pull: f64,
     /// Joints that hang loose and still do not move, because there are too many of them.
     pub stiff: usize,
+    /// Who pushes whom. The ground stands for the floor.
+    pub pushes: Vec<Press>,
+    /// What is of note about the parts that can touch. It is the same all the time.
+    pub told: Arc<Told>,
 }
-pub struct Product { pub run: Run<Desk>, pub mech: joint::Assembly, pub kit: Kit }
+pub struct Product { pub run: Run<Table>, pub mech: joint::Assembly, pub kit: Kit, told: Arc<Told> }
+
+/// What drives it: a circuit board, or nothing.
+pub struct Table(pub Option<Desk>);
+impl Table {
+    pub fn kit(&self) -> Kit { self.0.as_ref().map_or_else(Kit::default, Desk::kit) }
+    pub fn seen(&mut self) -> Seen { self.0.as_mut().map_or_else(Seen::default, Desk::seen) }
+    pub fn port(&self, id: &str) -> Option<Port> { self.0.as_ref()?.port(id) }
+    pub fn say(&mut self, text: &str) { if let Some(d) = &mut self.0 { d.say(text); } }
+}
+impl Power for Table {
+    fn run(&mut self, seconds: f64) -> Result<(), String> { self.0.as_mut().map_or(Ok(()), |d| d.run(seconds)) }
+    fn shaft(&self, motor: usize) -> Option<Shaft> { self.0.as_ref()?.shaft(motor) }
+    fn burden(&mut self, motor: usize, b: Burden) { if let Some(d) = &mut self.0 { d.burden(motor, b); } }
+    fn give(&mut self, to: Port, value: f64) { if let Some(d) = &mut self.0 { d.give(to, value); } }
+}
 
 /// The programs as files. A name without a folder is meant from the board.
 pub fn programs(board: &Path, runs: &Runs) -> Vec<(String, PathBuf)> { runs.programs.iter().map(|(id, f)| (id.clone(), board.parent().unwrap_or(Path::new("")).join(f))).collect() }
@@ -46,8 +76,9 @@ impl Making {
             if !l.per.is_finite() || l.per == 0.0 { return Err(format!("{} does not move {}: one turn has to be more than 0", l.motor, name(l.joint))); }
         }
         let motors: Vec<String> = self.runs.leads.iter().map(|l| l.motor.clone()).collect();
-        let mut desk = Desk::open(&self.board, &motors, &programs(&self.board, &self.runs))?;
-        for (i, l) in self.runs.leads.iter().enumerate() { if let Some(m) = l.most { desk.strengthen(i, m); } }
+        let mut desk = Table(self.board.as_ref().map(|b| Desk::open(b, &motors, &programs(b, &self.runs))).transpose()?);
+        if let (None, Some(l)) = (&desk.0, self.runs.leads.first()) { return Err(format!("There is no {} without a circuit board", l.motor)); }
+        for (i, l) in self.runs.leads.iter().enumerate() { if let (Some(m), Some(d)) = (l.most, &mut desk.0) { d.strengthen(i, m); } }
         let kit = desk.kit();
         let drives: Vec<Drive> = self.runs.leads.iter().enumerate().map(|(motor, l)| Drive { motor, joint: l.val(), per: l.per, friction: l.rubs.max(0.0), zero: l.zero }).collect();
         let acts = self.runs.feels.iter().map(|f| {
@@ -60,8 +91,41 @@ impl Making {
         let mut mech = self.mech.clone();
         for d in &drives { mech.set_drive(d.joint, None).map_err(|e| e.why)?; }
         let led: Vec<Val> = drives.iter().map(|d| d.joint).collect();
-        let machine = Machine::new(&mech, &led, &self.weights, self.runs.down.way()).map_err(|e| e.why)?;
-        Ok(Product { run: Run::new(desk, machine, mech.clone(), drives, acts), mech, kit })
+        let mut machine = Machine::new(&mech, &led, &self.weights, self.runs.down.way()).map_err(|e| e.why)?;
+        let told = if self.runs.touch {
+            let loose: Vec<CompId> = self.runs.loose.iter().map(|c| CompId::new(*c)).collect();
+            machine.touch(&mech, self.things(), &loose)
+        } else { Told::default() };
+        Ok(Product { run: Run::new(desk, machine, mech.clone(), drives, acts), mech, kit, told: Arc::new(told) })
+    }
+    /// All that can be run against, and the floor.
+    fn things(&self) -> Vec<Thing> {
+        let (grip, bounce) = (self.runs.grip.max(0.0), self.runs.bounce.clamp(0.0, 1.0));
+        let mut known: HashMap<*const Skin, Option<Arc<Shape>>> = HashMap::new();
+        let mut l: Vec<Thing> = self.skins.iter().filter_map(|(comp, s)| {
+            let shape = known.entry(Arc::as_ptr(s)).or_insert_with(|| near::surface(&s.corners, &s.faces).map(Arc::new)).clone()?;
+            Some(Thing { comp: *comp, shape, grip, bounce })
+        }).collect();
+        if self.runs.floor && !self.runs.loose.is_empty() && let Some(shape) = self.floor() { l.push(Thing { comp: CompId::GROUND, shape: Arc::new(shape), grip, bounce }); }
+        l
+    }
+    /// A slab right under the lowest point of everything, far larger than all of it.
+    fn floor(&self) -> Option<Shape> {
+        let down = self.runs.down.way().normalized()?;
+        let (x, y) = (Vec3::new(down.y, down.z, down.x), Vec3::new(down.z, down.x, down.y));
+        let all: Vec<Vec3> = self.skins.iter().flat_map(|(c, s)| { let p = self.mech.world(*c); s.corners.iter().map(move |v| p.point(Vec3::new(v[0], v[1], v[2]))) }).collect();
+        let deep = all.iter().map(|p| p.dot(down)).fold(f64::NEG_INFINITY, f64::max);
+        if !deep.is_finite() { return None; }
+        let mid = all.iter().fold(Vec3::ZERO, |s, p| s + *p) * (1.0 / all.len() as f64);
+        let far = 1000.0 + 10.0 * all.iter().map(|p| p.dist(mid)).fold(0.0, f64::max);
+        let (o, x, y) = (mid + down * (deep - mid.dot(down)), x * far, y * far);
+        // its corners below are the same as above, a tenth of its width deeper
+        let v: Vec<[f64; 3]> = [0.0, 0.1 * far].iter().flat_map(|h| [(-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)].map(|(a, b)| { let p = o + x * a + y * b + down * *h; [p.x, p.y, p.z] })).collect();
+        let mut f: Vec<[u32; 3]> = vec![[0, 1, 2], [0, 2, 3], [4, 6, 5], [4, 7, 6]];
+        for i in 0..4 { let j = (i + 1) % 4; f.extend([[i, i + 4, j], [j, i + 4, j + 4]]); }
+        // seen from outside all the same way round
+        if x.cross(y).dot(down) > 0.0 { for f in &mut f { f.swap(1, 2); } }
+        near::surface(&v, &f)
     }
 }
 impl Product {
@@ -75,10 +139,17 @@ impl Product {
     pub fn shot(&mut self) -> Shot {
         self.run.show(&mut self.mech);
         let kit = self.run.power.kit();
+        let mut pushes: BTreeMap<[CompId; 2], Vec3> = BTreeMap::new();
+        for p in self.run.machine().pushes() {
+            let (parts, force) = if p.parts[0] <= p.parts[1] { (p.parts, p.force) } else { ([p.parts[1], p.parts[0]], p.force * -1.0) };
+            let all = pushes.entry(parts).or_insert(Vec3::ZERO);
+            *all = *all + force;
+        }
         // a servo is known by its pulses, so more may be there than at the start
         if kit != self.kit { self.kit = kit; }
         Shot {
-            time: self.run.time(), loads: self.run.loads().to_vec(), seen: self.run.power.seen(), pull: self.run.pulls(), stiff: self.run.machine().stiff(),
+            time: self.run.time(), loads: self.run.loads().to_vec(), seen: self.run.power.seen(), pull: self.run.pulls(), stiff: self.run.machine().stiff(), told: self.told.clone(),
+            pushes: pushes.into_iter().map(|(parts, f)| Press { parts, force: f.norm() }).filter(|p| p.force > 1e-4).collect(),
             joints: self.mech.joints().iter().flat_map(|j| j.values().iter().enumerate().map(|(k, v)| ((j.id.number(), k as u32), v.now))).collect(),
         }
     }

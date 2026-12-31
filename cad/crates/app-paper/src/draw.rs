@@ -100,8 +100,11 @@ impl Sheet {
         let mut rings = vec![];
         for s in &stands { if let Some((c, r)) = self.ring(&stands, s) {
             let (name, h) = (self.views[s.no].name.clone(), 10.0 * self.pen);
-            let at = |i: usize| { let d = polar(1.0, [-0.25, 0.25, -0.75, 0.75, 0.0, 1.0, -0.5, 0.5, -0.12, 0.12, -0.38, 0.38][i % 12] * std::f64::consts::PI); let l = self.letter_box(&name, Vec2::ZERO); c + d * (r + 0.4 * k + if i >= 12 { 6.0 * k } else { 0.0 }) + Vec2::new(d.x * l.w, d.y * l.h) };
-            let i = (0..24).min_by(|a, b| { let f = |i: usize| { let p = at(i); room.letter(&self.letter_box(&name, p)) + if room.over(p) { 6.0 } else { 0.0 } + 0.1 * i as f64 }; f(*a).total_cmp(&f(*b)) }).unwrap_or(0);
+            // around the ring at the corners first, then between them, and further away only where nothing closer is free
+            const TURNS: [f64; 24] = [-3.0, 3.0, -9.0, 9.0, 0.0, 12.0, -6.0, 6.0, -1.0, 1.0, -2.0, 2.0, -4.0, 4.0, -5.0, 5.0, -7.0, 7.0, -8.0, 8.0, -10.0, 10.0, -11.0, 11.0];
+            let at = |i: usize| { let d = polar(1.0, TURNS[i % 24] * std::f64::consts::PI / 12.0); let l = self.letter_box(&name, Vec2::ZERO); c + d * (r + (0.4 + 3.0 * (i / 24) as f64) * k) + Vec2::new(d.x * l.w, d.y * l.h) };
+            let cost = |i: usize| { let p = at(i); room.letter(&self.letter_box(&name, p)) + if room.over(p) { 6.0 } else { 0.0 } + 0.05 * (i % 24) as f64 + 1.3 * (i / 24) as f64 };
+            let i = (0..120).map(|i| (cost(i), i)).min_by(|a, b| a.0.total_cmp(&b.0)).map_or(0, |x| x.1);
             room.word(self.letter_box(&name, at(i)));
             rings.push((s.id, c, r, Text::new(at(i) + Vec2::new(-0.5 * text_width(&name, h), 0.5 * h), name, h)));
         } }

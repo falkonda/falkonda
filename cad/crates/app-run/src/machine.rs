@@ -3,6 +3,7 @@
 //! The numbers of the joints are all there is, so joints hold exactly and nothing has to be pulled together. Inside of here angles are
 //! in radians, ways in metres, masses in kg, so a load is in Nm or in N.
 
+use crate::touch::Touch;
 use crate::weight::Weight;
 use app_joint::{Assembly, CompId, Refusal, Ride, Swing, Unit, Val, Vec3};
 
@@ -15,9 +16,9 @@ const GLANCE: f64 = 1e-5;
 const NEAR: f64 = 2e-6;
 
 pub struct Machine {
-    ride: Ride,
+    pub(crate) ride: Ride,
     /// What is heavy of each body, as seen from the body.
-    heavy: Vec<Weight>,
+    pub(crate) heavy: Vec<Weight>,
     /// Which way things fall and how fast, in m/s².
     pub pull: Vec3,
     /// What part of its speed a loose joint loses in a second.
@@ -25,19 +26,24 @@ pub struct Machine {
     /// Where each number stands and how fast it goes.
     pub at: Vec<f64>,
     pub speed: Vec<f64>,
-    ends: Vec<(f64, f64)>,
+    pub(crate) ends: Vec<(f64, f64)>,
     /// What each number is worth in what people see: degrees for a radian, mm for a metre.
     unit: Vec<f64>,
     /// How many of them something else moves. They come first.
-    led: usize,
+    pub(crate) led: usize,
     /// Where joints further away stopped a number, and which way it went.
     walls: Vec<Option<(f64, f64)>>,
     /// Loose numbers that stay as they are.
-    stays: bool,
+    pub(crate) stays: bool,
     /// What somebody pulls at: a body, where in it in mm, and how hard in N.
     pub hand: Option<(usize, Vec3, Vec3)>,
+    /// Parts that push each other.
+    pub(crate) touch: Option<Touch>,
 }
 
+/// All about one moment: the masses, what moves them, how each number moves the bodies, and how the speeds of the bodies change while all
+/// numbers go on evenly.
+pub(crate) struct Whole { pub mass: Vec<f64>, pub load: Vec<f64>, pub each: Vec<Vec<Swing>>, pub bend: Vec<Swing> }
 /// What a machine does to the numbers that something else moves.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Felt {
@@ -64,7 +70,7 @@ impl Machine {
         let now = ride.now();
         let mut m = Self {
             heavy, pull: down.normalized().map_or(Vec3::ZERO, |d| d * EARTH), rubs: 0.1, at: now.iter().zip(&unit).map(|(q, u)| q / u).collect(), speed: vec![0.0; n],
-            ends: ride.ends().iter().zip(&unit).map(|((a, b), u)| (a / u, b / u)).collect(), unit, led: led.len(), walls: vec![None; n], stays: n - led.len() > LOOSE, hand: None, ride,
+            ends: ride.ends().iter().zip(&unit).map(|((a, b), u)| (a / u, b / u)).collect(), unit, led: led.len(), walls: vec![None; n], stays: n - led.len() > LOOSE, hand: None, touch: None, ride,
         };
         // what weighs nothing cannot swing: it stays
         if !m.stays && n > m.led { let (mass, _) = m.all(); let most = (0..n).map(|i| mass[i * n + i]).fold(0.0, f64::max); if (m.led..n).any(|i| !(mass[i * n + i] > 1e-12 * most.max(1e-12))) { m.stays = true; } }
@@ -76,27 +82,29 @@ impl Machine {
     /// The numbers in degrees and mm.
     pub fn shown(&self) -> Vec<f64> { self.at.iter().zip(&self.unit).map(|(q, u)| q * u).collect() }
 
-    fn swings(&mut self, rates: &[f64]) -> Vec<Swing> { let r: Vec<f64> = rates.iter().zip(&self.unit).map(|(r, u)| r * u).collect(); self.ride.swings(&r) }
+    pub(crate) fn swings(&mut self, rates: &[f64]) -> Vec<Swing> { let r: Vec<f64> = rates.iter().zip(&self.unit).map(|(r, u)| r * u).collect(); self.ride.swings(&r) }
 
     /// The masses of all numbers, and what moves them, with everything where it is and as fast as it goes.
-    fn all(&mut self) -> (Vec<f64>, Vec<f64>) {
-        let n = self.at.len();
+    fn all(&mut self) -> (Vec<f64>, Vec<f64>) { let w = self.whole(); (w.mass, w.load) }
+    /// The same, and how each number moves the bodies. Things that others hang on and that hang on nothing come behind the numbers.
+    pub(crate) fn whole(&mut self) -> Whole {
+        let n = self.wide();
         let now = self.shown();
         // the middle of each body, how fast it goes there and how fast it turns, in m and radians
         let world: Vec<Weight> = self.heavy.iter().enumerate().map(|(b, w)| if w.grams > 0.0 { w.moved(&self.ride.stands(b)) } else { *w }).collect();
         let goes = |s: &[Swing], b: usize, at: Vec3| s.get(b).map_or((Vec3::ZERO, Vec3::ZERO), |s| (s.at(at) * 1e-3, s.turn));
-        let each: Vec<Vec<Swing>> = (0..n).map(|i| { let mut r = vec![0.0; n]; r[i] = 1.0; self.swings(&r) }).collect();
+        let each: Vec<Vec<Swing>> = (0..n).map(|i| { let mut r = vec![0.0; n]; r[i] = 1.0; self.flows(&r) }).collect();
         // how the speeds change by themselves while everything goes on evenly
-        let (speed, mut later) = (self.speed.clone(), None);
+        let (speed, mut later) = (self.rates(), None);
         if speed.iter().any(|v| *v != 0.0) {
             let h = GLANCE.min(NEAR / speed.iter().fold(0.0f64, |m, v| m.max(v.abs())));
             for h in [h, -h] {
                 let to: Vec<f64> = now.iter().zip(speed.iter().zip(&self.unit)).map(|(q, (v, u))| q + v * u * h).collect();
-                if self.ride.take(&to) { later = Some((h, self.swings(&speed), (0..world.len()).map(|b| self.ride.stands(b).point(self.heavy[b].middle)).collect::<Vec<_>>())); break; }
+                if self.later(&to, h) { later = Some((h, self.flows(&speed), (0..world.len()).map(|b| self.ride.stands(b).point(self.heavy[b].middle)).collect::<Vec<_>>())); break; }
             }
-            self.ride.take(&now);
+            self.later(&now, 0.0);
         }
-        let go = self.swings(&speed);
+        let go = self.flows(&speed);
         let (mut mass, mut load) = (vec![0.0; n * n], vec![0.0; n]);
         for (b, w) in world.iter().enumerate().filter(|(_, w)| w.grams > 0.0) {
             let kg = w.grams * 1e-3;
@@ -117,8 +125,9 @@ impl Machine {
             }
         }
         if let Some((b, p, f)) = self.hand { let p = self.ride.stands(b).point(p); for (l, s) in load.iter_mut().zip(&each) { if let Some(s) = s.get(b) { *l += s.at(p).dot(f) * 1e-3; } } }
-        for (i, l) in load.iter_mut().enumerate().skip(self.led) { *l -= self.rubs * mass[i * n + i] * speed[i]; }
-        (mass, load)
+        for (i, l) in load.iter_mut().enumerate().take(self.at.len()).skip(self.led) { *l -= self.rubs * mass[i * n + i] * speed[i]; }
+        let bend = later.map_or(vec![], |(h, s, _)| s.iter().zip(&go).map(|(s, g)| Swing { turn: (s.turn - g.turn) / h, slide: (s.slide - g.slide) / h }).collect());
+        Whole { mass, load, each, bend }
     }
 
     /// Which way each number cannot go on.
@@ -129,6 +138,8 @@ impl Machine {
         [self.at[i] <= lo + near || w.is_some_and(|w| w.1 < 0.0), self.at[i] >= hi - near || w.is_some_and(|w| w.1 > 0.0)]
     }
 
+    /// Which of the numbers that something else moves stand at an end.
+    pub(crate) fn ends(&self) -> Vec<[bool; 2]> { (0..self.led).map(|i| self.shut(i)).collect() }
     /// What the numbers feel that something else moves.
     pub fn feel(&mut self) -> Felt {
         let (n, k) = (self.at.len(), self.led);
@@ -154,7 +165,9 @@ impl Machine {
     pub fn go(&mut self, dt: f64, to: &[(f64, f64)]) {
         let (n, k) = (self.at.len(), self.led);
         let mut next = self.at.clone();
-        if n > k && !self.stays && dt > 0.0 {
+        if self.touch.is_some() {
+            if dt > 0.0 { next = self.push_on(dt, to); }
+        } else if n > k && !self.stays && dt > 0.0 {
             let (mass, load) = self.all();
             let gain: Vec<f64> = (0..k).map(|i| (to[i].1 - self.speed[i]) / dt).collect();
             let mut held: Vec<bool> = (0..n).map(|i| i < k).collect();
@@ -206,34 +219,47 @@ impl Machine {
 
     /// What moves and how high it is, in joules: whoever adds nothing finds the same again later.
     pub fn energy(&mut self) -> f64 {
-        let speed = self.speed.clone();
-        let go = self.swings(&speed);
-        self.heavy.iter().enumerate().filter(|(_, w)| w.grams > 0.0).map(|(b, w)| {
+        let speed = self.rates();
+        let go = self.flows(&speed);
+        self.lone_energy() + self.heavy.iter().enumerate().filter(|(b, w)| w.grams > 0.0 && !self.alone(*b)).map(|(b, w)| {
             let w = w.moved(&self.ride.stands(b));
             let (v, t) = go.get(b).map_or((Vec3::ZERO, Vec3::ZERO), |s| (s.at(w.middle) * 1e-3, s.turn));
             0.5 * w.grams * 1e-3 * v.dot(v) + 0.5e-9 * t.dot(w.turned(t)) - w.grams * 1e-6 * self.pull.dot(w.middle)
-        }).sum()
+        }).sum::<f64>()
     }
 }
 
-fn dot(a: &[f64], b: &[f64]) -> f64 { a.iter().zip(b).map(|(a, b)| a * b).sum() }
+/// Four at a time, which the processor does at once.
+pub(crate) fn dot(a: &[f64], b: &[f64]) -> f64 {
+    let ((a, x), (b, y)) = (a.as_chunks::<4>(), b.as_chunks::<4>());
+    let mut s = [0.0; 4];
+    for (a, b) in a.iter().zip(b) { for i in 0..4 { s[i] += a[i] * b[i]; } }
+    s[0] + s[1] + s[2] + s[3] + x.iter().zip(y).map(|(a, b)| a * b).sum::<f64>()
+}
 
 /// A table of masses split into halves, to divide by it.
+#[derive(Clone)]
 pub(crate) struct Halves { l: Vec<f64>, n: usize }
 impl Halves {
     pub fn new(mut a: Vec<f64>, n: usize) -> Option<Self> {
         for i in 0..n {
-            for j in 0..=i {
-                let s: f64 = a[i * n + j] - (0..j).map(|k| a[i * n + k] * a[j * n + k]).sum::<f64>();
-                if i == j { if !(s > 1e-13 * a[i * n + i] && s.is_finite()) { return None; } a[i * n + i] = s.sqrt(); } else { a[i * n + j] = s / a[j * n + j]; }
-            }
+            let (above, row) = a.split_at_mut(i * n);
+            let most = row[i];
+            for j in 0..i { let r = &above[j * n..j * n + j + 1]; row[j] = (row[j] - dot(&row[..j], &r[..j])) / r[j]; }
+            let s = most - dot(&row[..i], &row[..i]);
+            if !(s > 1e-13 * most && s.is_finite()) { return None; }
+            row[i] = s.sqrt();
         }
+        // the other half is the same mirrored, so that both ways go along rows
+        for i in 0..n { for j in 0..i { a[j * n + i] = a[i * n + j]; } }
         Some(Self { l: a, n })
     }
+    /// Ones and nothing else.
+    pub fn one(n: usize) -> Self { Self { l: (0..n * n).map(|i| if i % (n + 1) == 0 { 1.0 } else { 0.0 }).collect(), n } }
     pub fn solve(&self, x: &mut [f64]) {
         let (l, n) = (&self.l, self.n);
-        for i in 0..n { let s: f64 = (0..i).map(|k| l[i * n + k] * x[k]).sum(); x[i] = (x[i] - s) / l[i * n + i]; }
-        for i in (0..n).rev() { let s: f64 = (i + 1..n).map(|k| l[k * n + i] * x[k]).sum(); x[i] = (x[i] - s) / l[i * n + i]; }
+        for i in 0..n { x[i] = (x[i] - dot(&l[i * n..i * n + i], &x[..i])) / l[i * n + i]; }
+        for i in (0..n).rev() { x[i] = (x[i] - dot(&l[i * n + i + 1..(i + 1) * n], &x[i + 1..n])) / l[i * n + i]; }
     }
 }
 
@@ -243,15 +269,21 @@ impl Machine {
     /// Where a point of a body is, how fast it goes, in mm, and how many kg somebody has in the hand who takes hold there.
     pub(crate) fn moves(&mut self, body: usize, p: Vec3) -> (Vec3, Vec3, f64) {
         let p = self.ride.stands(body).point(p);
-        let speed = self.speed.clone();
-        let v = self.swings(&speed).get(body).map_or(Vec3::ZERO, |s| s.at(p));
+        if let Some(s) = self.lone(body) {
+            // it gives way by going there, and by turning
+            let w = self.heavy[body].moved(&self.ride.stands(body));
+            let least = w.about[..3].iter().copied().fold(f64::INFINITY, f64::min).max(1e-6 * w.grams);
+            return (p, s.at(p), w.grams * 1e-3 / (1.0 + w.grams * (p - w.middle).dot(p - w.middle) / least));
+        }
+        let speed = self.rates();
+        let v = self.flows(&speed).get(body).map_or(Vec3::ZERO, |s| s.at(p));
         // as much as the lightest way in which it can give way
-        let n = self.at.len();
+        let n = self.wide();
         let (mass, _) = self.all();
         let light = (0..n).filter_map(|i| {
             let mut r = vec![0.0; n];
             r[i] = 1.0;
-            let v = self.swings(&r).get(body).map_or(0.0, |s| s.at(p).norm()) * 1e-3;
+            let v = self.flows(&r).get(body).map_or(0.0, |s| s.at(p).norm()) * 1e-3;
             (v > 1e-6).then(|| mass[i * n + i] / (v * v))
         }).fold(f64::INFINITY, f64::min);
         (p, v, if light.is_finite() { light } else { 0.0 })

@@ -166,6 +166,8 @@ fn flower(d: &mut Desk) {
 pub const CARDS: &[(&str, Setup)] = &[
     ("run 1", |d| { d.bring_barrier(true); d.go("click Simulate; wait 500"); }),
     ("run 2", |d| { d.bring_barrier(true); d.go("click Simulate; wait 500; run 0.3; press SW1; run 0.4"); }),
+    ("run 4", |d| { d.bring_swing(); d.s.f.app.asm_edit(|a| { a.runs.loose = a.mech.components()[2..].iter().map(|c| c.id.number()).collect(); Ok(()) }); d.go("click Simulate; wait 300"); }),
+    ("run 5", |d| { d.bring_swing(); d.s.f.app.asm_edit(|a| { a.runs.loose = a.mech.components()[2..].iter().map(|c| c.id.number()).collect(); Ok(()) }); d.go("click Simulate; wait 300; run 0.4"); }),
     ("run 3", |d| { d.bring_barrier(true); d.s.f.app.asm_edit(|a| { a.runs.feels[0].to = "SW12".into(); Ok(()) }); d.go("click Simulate; wait 500"); }),
     ("norms 1", |d| { bench(d); }),
     ("norms 2", |d| { bench(d); d.go("type cap; key Enter; wait 200"); let p = d.on(-15.0, 0.0, 12.0); d.go(&format!("move {} {}; wait 200", p.x, p.y)); }),

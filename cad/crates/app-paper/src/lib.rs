@@ -71,6 +71,7 @@ extern crate self as app_paper;
 mod common;
 
 mod balloon;
+mod free;
 mod block;
 mod cells;
 mod draw;

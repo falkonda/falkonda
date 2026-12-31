@@ -89,18 +89,30 @@ Look at **Checks** at the right, with nothing picked.
 
 ## Simulate the whole product
 
-With a circuit board and a joint that moves, **Simulate** stands in the bar. It switches the board on, runs the real program on its processor, and lets the motors on it move the joints. The joints press the switches of the board, turn its knobs, and their weight pulls at the motors.
+**Simulate** stands in the bar as soon as a joint moves or a part is held by nothing. Parts fall, swing and push each other. With a circuit board in the assembly it also switches the board on, runs the real program on its processor, and lets the motors on it move the joints. The joints press the switches of the board, turn its knobs, and their weight pulls at the motors.
 
 1. Click **Simulate**. A single motor and a single joint find each other by themselves. Otherwise say at the right which motor moves which joint, and how far for one turn.
 2. Choose the program of the processor. A program with the name of the board beside it is found by itself.
 3. Say what the board feels: which joint presses which switch, and where.
-4. Click **Run** at the right, or press `Space`. Press the buttons of the board at the right, or drag a part to hold it back by hand.
+4. Under **Contact**, say which parts are loose. See below.
+5. Click **Run** at the right, or press `Space`. Press the buttons of the board at the right, or drag a part to hold it back by hand.
 
 You see speed and current of each motor, what the program says, and whether a motor is stuck. `Space` pauses, `Esc` stops, and every joint goes back to where it was.
 
-Parts don't push each other here: only joints, weight and your hand act on them. Ends of joints do stop them.
+### Parts that push each other
 
-Without a window: `cad-app run product.cad press SW1 wait 3 --table run.csv --shot end.png`.
+An arm stops at what stands in its way, a gripper holds what it closes on, and a ball rolls down a slope. Parts touch with their true surface, so a peg goes into its hole.
+
+- **Add a loose part**: loose parts fall and get pushed around. Every other part without a joint stays where it is, and others run against it. **All without a joint** makes all of them loose at once.
+- **Friction coefficient**: oiled steel has about 0.1, dry metal and plastic 0.3, rubber 0.8.
+- **Bounce**: 0 stays where it falls, 1 jumps back as high as it came from.
+- **Floor under everything**: a floor at the height of the lowest point, so that nothing falls away. It is there unless you turn it off.
+
+While it runs, **Contact forces** says how hard two parts press on each other. Parts that a joint holds together right where they touch, such as a shaft in its hole, don't push each other: the joint does that. Two parts that stand in each other at the start go through each other, and a warning names them. A loose part needs a material, or it weighs nothing.
+
+Turn **Parts push each other** off if only joints and weight should count.
+
+Without a window: `cad-app run product.cad press SW1 wait 3 --table run.csv --shot end.png`. The table also says where each loose part is.
 
 ## Colours and surfaces
 

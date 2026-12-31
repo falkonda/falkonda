@@ -6,7 +6,7 @@ use crate::lead::Lead;
 use crate::mech::{Mech, NONE};
 use crate::model::{CompId, NO_VALUE, Unit, Val};
 use crate::net::Net;
-use crate::pose::{Place, Twist};
+use crate::pose::{Place, Rt, Twist};
 use crate::solve::Stand;
 use crate::state::Free;
 use crate::words::{Refusal, and, cap, say};
@@ -137,7 +137,7 @@ impl Ride {
         let edge = self.m.edges.get(e as usize)?;
         let (unit, _) = edge.kind.values().get(v.k as usize)?;
         let mut q = self.m.numbers(&self.s.st, e);
-        if let Some(b) = self.s.st.balls.get(edge.ball as usize) { q = edge.kind.read(&crate::pose::Rt::from_quat(*b, Vec3::ZERO), &a.joints[edge.joint as usize].inner()); }
+        if let Some(b) = self.s.st.balls.get(edge.ball as usize) { q = edge.kind.read(&Rt::from_quat(*b, Vec3::ZERO), &a.joints[edge.joint as usize].inner()); }
         Some(q[v.k as usize] * unit.factor())
     }
     /// The limits of each number, those that come by links included. What other joints in a loop allow shows only in [`Ride::take`].
@@ -174,6 +174,29 @@ impl Ride {
     pub fn stands(&self, body: usize) -> Place { Place::from(&self.s.x[body]) }
     /// Where a component is in its body.
     pub fn inside(&self, a: &Assembly, c: CompId) -> Option<Place> { self.m.at(a.comp_index(c)?).map(|b| Place::from(&b.1)) }
+
+    /// The body that all of its set hangs on. That is 0, the ground, for whatever is joined to it in some way.
+    pub fn root(&self, body: usize) -> usize { self.m.root[body] as usize }
+    /// How many bodies there are, the ground included.
+    pub fn bodies(&self) -> usize { self.m.bodies.len() }
+    /// Puts sets that hang on nothing somewhere else, each by its root. All that hangs on them goes along.
+    pub fn put(&mut self, to: impl IntoIterator<Item = (usize, Place)>) {
+        for (root, p) in to { if root > 0 && self.m.root[root] as usize == root { let i = self.m.bodies[root] as usize; self.m.pieces[i].was = Rt::from(&p); } }
+        self.s.x = self.m.stand(&self.s.look);
+    }
+    /// Bodies that belong to each other: a joint is between them, or a link such as gears or a belt.
+    pub fn tied(&self) -> Vec<[usize; 2]> {
+        let ends = |d: u32| { let e = &self.m.edges[self.m.dofs[d as usize].edge as usize]; [e.a as usize, e.b as usize] };
+        let mut out: Vec<[usize; 2]> = self.m.edges.iter().map(|e| [e.a as usize, e.b as usize]).collect();
+        for x in &self.m.vars {
+            for (i, &d) in x.dofs.iter().enumerate() { for &e in &x.dofs[..i] { for a in ends(d) { for b in ends(e) { if a != 0 && b != 0 { out.push([a, b]); } } } } }
+        }
+        for t in &mut out { t.sort_unstable(); }
+        out.sort_unstable();
+        out.dedup();
+        out.retain(|[a, b]| a != b);
+        out
+    }
 
     /// Writes down in the assembly it was made from where everything is.
     pub fn show(&mut self, a: &mut Assembly) { a.write(&self.m, &mut self.s); }

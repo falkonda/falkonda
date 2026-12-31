@@ -1,4 +1,4 @@
-//! The assembly runs together with the circuit board in it: its program works, its motors turn the joints, and those press its switches.
+//! The assembly runs: parts fall, swing and push each other. With a circuit board in it its program works, its motors turn the joints, and those press its switches.
 //! The panel on the right first ties the two together, and then shows what goes on.
 use super::nums::ANum;
 use super::Asm;
@@ -8,7 +8,7 @@ use crate::theme::*;
 use crate::view::V;
 use crate::view::right::{frame, title};
 use app_board::live::{Desk, Kit, Touch, Turns};
-use app_board::product::{self, Making, Shot};
+use app_board::product::{self, Making, Shot, Skin};
 use app_board::runner::{Order, Runner};
 use app_doc::app_joint::{self as joint, CompId, JointId, Unit};
 use app_doc::runs::{At, Down, Runs};
@@ -16,7 +16,7 @@ use app_run::Weight;
 use app_ui::el::{Cursor, Drag, Phase, Put, Side, To, col, draw, row, text};
 use app_ui::geom::{Pt, rect};
 use kern_math::Vec3;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -26,7 +26,7 @@ pub struct Running {
     /// What is on the board, once somebody has looked at it.
     pub kit: Option<Arc<Kit>>,
     /// The board and its programs as they were looked at, and whether that still goes on.
-    of: Option<(PathBuf, BTreeMap<String, String>)>,
+    of: Option<(Option<PathBuf>, BTreeMap<String, String>)>,
     looks: bool,
     pub why: Option<String>,
     pub going: Option<Going>,
@@ -67,6 +67,55 @@ impl Asm {
         }
         (all.into_iter().collect(), open)
     }
+    /// What each component looks like from outside, for what it touches. Equal ones share their surface.
+    fn skins(&self) -> Vec<(CompId, Arc<Skin>)> {
+        let mut known: HashMap<(usize, usize, [u64; 6]), Arc<Skin>> = HashMap::new();
+        self.pieces.iter().filter_map(|p| {
+            let f = p.is();
+            // a surface has no inside that anything could run into
+            if f.hide || f.shown.solid.body.sheet { return None; }
+            let (o, x, y) = (p.local.point(Vec3::ZERO), p.local.point(Vec3::X), p.local.point(Vec3::Y));
+            let q = (x - o) + (y - o) * 3.0;
+            let key = (Arc::as_ptr(&p.form) as usize, p.body, [o.x, o.y, o.z, q.x, q.y, q.z].map(f64::to_bits));
+            let s = known.entry(key).or_insert_with(|| {
+                let m = &f.shown.seen.mesh;
+                let corners = m.v.iter().map(|v| { let q = p.local.point(Vec3::new(f64::from(v[0]), f64::from(v[1]), f64::from(v[2]))); [q.x, q.y, q.z] }).collect();
+                Arc::new(Skin { corners, faces: m.tri.clone() })
+            });
+            Some((p.comp, s.clone()))
+        }).collect()
+    }
+    /// The components that nothing holds: neither the ground, nor a joint to something that stands still.
+    pub fn unheld(&self) -> Vec<CompId> {
+        let m = &self.doc.mech;
+        let firm = |c: CompId| { let mut c = Some(c); let mut n = 0; while let Some(i) = c { let Some(q) = m.component(i) else { return i == CompId::GROUND }; if q.ground { return true; } n += 1; if n > 64 { break; } c = q.holder; } false };
+        let mut held: Vec<CompId> = m.components().iter().map(|c| c.id).filter(|c| firm(*c)).collect();
+        let mut k = 0;
+        while k < held.len() {
+            for j in m.joints_of(held[k]).filter(|j| j.on) { for c in [j.a.on, j.b.on] { if c != CompId::GROUND && !held.contains(&c) { held.push(c); } } }
+            k += 1;
+        }
+        for j in m.joints().iter().filter(|j| j.on && [j.a.on, j.b.on].contains(&CompId::GROUND)) { for c in [j.a.on, j.b.on] { if c != CompId::GROUND && !held.contains(&c) { held.push(c); } } }
+        let mut l: Vec<CompId> = vec![];
+        for p in &self.pieces { if !held.contains(&p.comp) && !l.contains(&p.comp) { l.push(p.comp); } }
+        l
+    }
+    /// The name of a component, or of what stands for the ground here.
+    fn who(&self, c: CompId) -> String { if c == CompId::GROUND { "the floor".into() } else { self.name(c) } }
+    /// Where the origin of a component is.
+    fn origin(&self, c: u32) -> Option<Vec3> { let c = CompId::new(c); self.doc.mech.component(c)?; Some(self.doc.mech.world(c).at) }
+    /// What is strange about the parts that touch, in words.
+    fn odd(&self, g: &Going) -> Vec<String> {
+        let t = &g.shot.told;
+        let meant = |p: &[CompId; 2]| { let (a, b) = (p[0].number(), p[1].number()); self.doc.meant.contains(&(a.min(b), a.max(b))) };
+        let mut l: Vec<String> = t.fast.iter().map(|c| if self.unheld().contains(c) { format!("{} weighs nothing, so it does not fall. Give it a material", self.name(*c)) } else { format!("{} is held by a joint, so it does not fall", self.name(*c)) }).collect();
+        let mut clash: Vec<[CompId; 2]> = t.clash.iter().filter(|p| !meant(p)).map(|p| [p[0].min(p[1]), p[0].max(p[1])]).collect();
+        clash.sort_unstable();
+        clash.dedup();
+        l.extend(clash.iter().take(3).map(|p| format!("{} and {} stood in each other at the start, so they go through each other", self.name(p[0]), self.name(p[1]))));
+        if clash.len() > 3 { l.push(format!("So do {} more pairs", clash.len() - 3)); }
+        l
+    }
     pub fn runs(&self) -> bool { self.run.as_ref().is_some_and(|r| r.going.is_some()) }
     /// As the joints stood before it ran.
     pub fn before_run(&self) -> Option<&joint::Assembly> { self.run.as_ref()?.going.as_ref().map(|g| &g.was) }
@@ -79,11 +128,11 @@ impl Asm {
 }
 
 impl App {
-    /// Whether there is something to run: a circuit board, and a joint that moves.
-    pub fn can_run(&self) -> bool { self.asm().is_some_and(|a| a.doc.mech.joints().iter().any(|j| j.on && j.kind.free() > 0) && a.board_file(&self.works, self.file.path.as_deref()).is_some()) }
+    /// Whether there is something to run: a joint that moves, or a part that can fall on another.
+    pub fn can_run(&self) -> bool { self.asm().is_some_and(|a| a.doc.mech.joints().iter().any(|j| j.on && j.kind.free() > 0) || a.doc.mech.components().len() > 1 && !a.unheld().is_empty()) }
     pub fn open_run(&mut self) {
         if self.asm().is_none() { self.tell("Open an assembly first", None); return; }
-        if !self.can_run() { self.tell("This needs a circuit board in the assembly, and a joint that moves", None); return; }
+        if !self.can_run() { self.tell("This needs a joint that moves, or a part that is loose", None); return; }
         self.asm_halt();
         self.close_norms();
         self.close_fasten();
@@ -103,14 +152,19 @@ impl App {
     /// Reads what is on the board, beside the window.
     fn run_look(&mut self) {
         let Some(a) = self.asm() else { return };
-        let Some(file) = a.board_file(&self.works, self.file.path.as_deref()) else { return };
+        let file = a.board_file(&self.works, self.file.path.as_deref());
         let runs = a.doc.runs.clone();
         let Some(r) = &a.run else { return };
         if r.looks || r.of.as_ref().is_some_and(|o| o.0 == file && o.1 == runs.programs) { return; }
         let id = self.here;
+        let Some(path) = file.clone() else {
+            // nothing to look at
+            if let Some(r) = self.asm_mut().and_then(|a| a.run.as_mut()) { (r.of, r.why, r.kit) = (Some((None, runs.programs)), None, Some(Arc::default())); }
+            return;
+        };
         if let Some(r) = self.asm_mut().and_then(|a| a.run.as_mut()) { (r.looks, r.of, r.why) = (true, Some((file.clone(), runs.programs.clone())), None); }
         self.worker.later(move |_| {
-            let r = Desk::look(&file, &product::programs(&file, &runs));
+            let r = Desk::look(&path, &product::programs(&path, &runs));
             move |a: &mut App| {
                 let Some(w) = a.works.iter_mut().find(|w| Some(w.id) == id) else { return };
                 let Some(q) = w.asm.as_mut().and_then(|q| q.run.as_mut()) else { return };
@@ -142,10 +196,11 @@ impl App {
         // what was said before would lie over it
         self.say = None;
         let Some(a) = self.asm() else { return };
-        let Some(board) = a.board_file(&self.works, self.file.path.as_deref()) else { return };
+        if !self.can_run() { return; }
+        let board = a.board_file(&self.works, self.file.path.as_deref());
         if a.run.is_none() { self.open_run(); }
         let Some(a) = self.asm() else { return };
-        let making = Making { board, mech: a.doc.mech.clone(), runs: a.doc.runs.clone(), weights: a.weights().0 };
+        let making = Making { board, mech: a.doc.mech.clone(), runs: a.doc.runs.clone(), weights: a.weights().0, skins: if a.doc.runs.touch { a.skins() } else { vec![] } };
         let (was, n) = (a.doc.mech.clone(), a.doc.runs.leads.len());
         match Runner::start(making, self.worker.ringer()) {
             Ok(runner) => if let Some(a) = self.asm_mut() {
@@ -199,6 +254,9 @@ impl App {
         let g = a.run.as_ref()?.going.as_ref()?;
         let mut l = vec![format!("After {:.2} s", g.shot.time)];
         for (at, v) in &g.shot.joints { l.push(format!("  {}  {v:.2}{}", a.at_name(*at), if unit(a, *at) == Unit::Mm { " mm" } else { "°" })); }
+        for c in &a.doc.runs.loose { if let Some(p) = a.origin(*c) { l.push(format!("  {}  at {:.1} {:.1} {:.1}", a.name(CompId::new(*c)), p.x, p.y, p.z)); } }
+        for p in &g.shot.pushes { l.push(format!("  {} and {} push each other with {:.2} N", a.who(p.parts[1]), a.who(p.parts[0]), p.force)); }
+        l.extend(a.odd(g).into_iter().map(|w| format!("  {w}")));
         for m in &g.shot.seen.motors { l.push(format!("  {}  {:.1}{}  {:.0} mA{}", m.id, m.speed, if m.servo { "°" } else { " turns a minute" }, m.amps * 1e3, if m.stuck { "  stuck" } else { "" })); }
         l.extend(g.shot.seen.lights.iter().map(|q| format!("  {}  on", q.0)));
         l.extend(g.shot.seen.trouble.iter().map(|q| format!("  {q}")));
@@ -279,7 +337,7 @@ pub fn panel(v: &V<'_>, a: &Asm) -> El {
 fn ties(v: &V<'_>, a: &Asm, r: &Running) -> El {
     let (t, app) = (v.t, v.a);
     let d = &a.doc.runs;
-    let mut l = vec![title(t, Some("motor"), "Simulate", Some(para("The program on the board works, and its motors move the joints", body(), t.ink2)))];
+    let mut l = vec![title(t, Some("motor"), "Simulate", Some(para(if a.board_file(&app.works, app.file.path.as_deref()).is_some() { "The program on the board works, and its motors move the joints" } else { "Parts fall, swing and push each other. With a circuit board in the assembly, its program moves the joints" }, body(), t.ink2)))];
     if let Some(why) = &r.why { l.push(section(t, true).kid(note(t, Mood::Bad, why, vec![]))); }
     let foot = |ok: bool| Some(row().gap(8.0).kid(btn(t, None, "Close", Look::Plain, act(|a| { a.close_run(); })).even()).kid(off(btn(t, Some("play"), "Run", Look::Main, act(|a| a.run_start())).id("run-go").even(), !ok)));
     let Some(kit) = &r.kit else {
@@ -298,6 +356,7 @@ fn ties(v: &V<'_>, a: &Asm, r: &Running) -> El {
     };
     let named = || joints.iter().map(|j| (*j, a.at_name(*j))).collect::<Vec<_>>();
 
+    let board = a.board_file(&app.works, app.file.path.as_deref()).is_some();
     let mut e = section(t, true).kid(head(t, "Motors"));
     if kit.motors.is_empty() { e = e.kid(small_para(t, "The board has no motor yet. In the ECAD, put one in the schematic, or a plug at the outputs of a motor driver.")); }
     for m in &kit.motors {
@@ -313,7 +372,7 @@ fn ties(v: &V<'_>, a: &Asm, r: &Running) -> El {
             .kid(kv(t, if mm { "Friction, N" } else { "Friction, Nm" }, app.anum(ANum::RunRubs(i), "panel")).tip("Friction", "", "What gears and bearings brake, felt at the joint"));
         if m.servo { e = e.kid(kv(t, "Where it stands at 0°", app.anum(ANum::RunZero(i), "panel"))); }
     }
-    l.push(e);
+    if board { l.push(e); }
 
     let mut e = section(t, false).kid(head(t, "Switches and sensors the joints reach"));
     if d.feels.is_empty() { e = e.kid(small_para(t, "None yet. An end switch, a knob or a sensor of the board can follow a joint.")); }
@@ -334,7 +393,8 @@ fn ties(v: &V<'_>, a: &Asm, r: &Running) -> El {
             a.open_menu(To::Key(k), Side::Below, l);
         }).own(Put::Start));
     }
-    l.push(e);
+    if board { l.push(e); }
+    l.push(touching(v, a));
 
     if !kit.chips.is_empty() {
         let mut e = section(t, false).kid(head(t, "Program"));
@@ -359,8 +419,36 @@ fn ties(v: &V<'_>, a: &Asm, r: &Running) -> El {
     let lost = product::lost(kit, d);
     if !lost.is_empty() { l.insert(1, section(t, false).kids(lost.iter().map(|w| check(t, Mood::Bad, w.clone(), None)))); }
     let tied = !d.leads.is_empty() || !d.feels.is_empty();
-    if !tied { l.insert(1, section(t, false).kid(check(t, Mood::Plain, "Say first which joint a motor moves", None))); }
-    frame(t, "right-run", l, foot(tied && lost.is_empty() && v.a.shapes_busy() == 0))
+    let falls = d.touch && !d.loose.is_empty();
+    let swings = !board && !joints.is_empty();
+    if !(tied || falls || swings) { l.insert(1, section(t, false).kid(check(t, Mood::Plain, if board && !joints.is_empty() { "Say first which joint a motor moves, or which parts are loose" } else { "Say first which parts are loose" }, None))); }
+    frame(t, "right-run", l, foot((tied || falls || swings) && lost.is_empty() && v.a.shapes_busy() == 0))
+}
+
+/// Which parts push each other, and how.
+fn touching(v: &V<'_>, a: &Asm) -> El {
+    let (t, app) = (v.t, v.a);
+    let d = &a.doc.runs;
+    let mut e = section(t, false).kid(head(t, "Contact")).kid(switch(t, "Parts push each other", d.touch, act(|a| a.run_edit(|r, _| r.touch = !r.touch))).id("run-touch"));
+    if !d.touch { return e; }
+    e = e.kid(kv(t, "Friction coefficient", app.anum(ANum::RunGrip, "panel")).tip("Friction coefficient", "", "Oiled steel has about 0.1, dry metal and plastic 0.3, rubber 0.8"))
+        .kid(kv(t, "Bounce", app.anum(ANum::RunBounce, "panel")).tip("Bounce", "", "0 stays where it falls, 1 jumps back as high as it came from\nAlso known as Restitution"));
+    let free: Vec<(CompId, String)> = a.unheld().into_iter().filter(|c| !d.loose.contains(&c.number())).map(|c| (c, a.name(c))).collect();
+    for (i, c) in d.loose.iter().enumerate() {
+        let c = *c;
+        e = e.kid(row().min_h(32.0).gap(8.0).justify(Put::Between).kid(line(format!("{} is loose", a.name(CompId::new(c))), body(), t.ink)).kid(ib_small(t, "close", false, act(move |a| a.run_edit(move |r, _| r.loose.retain(|q| *q != c)))).id(("run-loose-off", i)).tip("It stays where it is", "", "")));
+    }
+    if d.loose.is_empty() && !free.is_empty() { e = e.kid(small_para(t, "Parts without a joint stay where they are. A loose one falls and gets pushed around.")); }
+    if !free.is_empty() {
+        e = e.kid(select(t, "run-loose-add", None, "Add a loose part", 30.0, move |a, k| {
+            let mut l: Vec<Entry> = vec![];
+            if free.len() > 1 { let all: Vec<u32> = free.iter().map(|c| c.0.number()).collect(); l.push(entry(None, "All without a joint", act(move |a| { let all = all.clone(); a.run_edit(move |r, _| r.loose.extend(all)); }))); l.push(divider()); }
+            l.extend(free.iter().map(|(c, n)| { let c = c.number(); entry(None, n.clone(), act(move |a| a.run_edit(move |r, _| r.loose.push(c)))) }));
+            a.open_menu(To::Key(k), Side::Below, l);
+        }).own(Put::Start));
+    }
+    if !d.loose.is_empty() { e = e.kid(switch(t, "Floor under everything", d.floor, act(|a| a.run_edit(|r, _| r.floor = !r.floor))).id("run-floor")); }
+    e
 }
 
 /// The line of a motor: how fast it was in the last looks.
@@ -401,11 +489,12 @@ fn slider(t: T, id: String, at: f64) -> El {
 fn runs(v: &V<'_>, a: &Asm, r: &Running, g: &Going) -> El {
     let t = v.t;
     let foot = Some(row().gap(8.0).kid(btn(t, Some(if g.still { "play" } else { "pause" }), if g.still { "Go on" } else { "Pause" }, Look::Plain, act(|a| a.run_pause())).id("run-pause").even()).kid(btn(t, Some("halt"), "Stop", Look::Main, act(|a| { a.run_stop(); })).id("run-stop").even()));
-    let mut l = vec![title(t, Some("motor"), if g.still { "Paused" } else { "It runs" }, Some(para(if g.seen { pace(g) } else { "The board is switched on".into() }, body(), t.ink2)))];
+    let mut l = vec![title(t, Some("motor"), if g.still { "Paused" } else { "It runs" }, Some(para(if g.seen { pace(g) } else { "It begins".into() }, body(), t.ink2)))];
     let s = &g.shot.seen;
     if !g.seen { return frame(t, "right-run", l, foot); }
     let mut told: Vec<El> = s.trouble.iter().map(|w| check(t, Mood::Warn, w.clone(), None)).collect();
     if let Some(h) = a.check.hits.first() { let (p, q) = (a.name(a.pieces[h.a].comp), a.name(a.pieces[h.b].comp)); told.push(check(t, Mood::Bad, format!("{p} runs {} mm into {q}", fmt(h.depth, 1)), None)); }
+    told.extend(a.odd(g).into_iter().map(|w| check(t, Mood::Warn, w, None)));
     if g.shot.stiff > 0 { told.push(check(t, Mood::Warn, format!("{} loose joints are too many to follow, so they stay still", g.shot.stiff), None)); }
     if !told.is_empty() { l.push(section(t, true).kids(told)); }
     if let Some(kit) = &r.kit {
@@ -428,6 +517,14 @@ fn runs(v: &V<'_>, a: &Asm, r: &Running, g: &Going) -> El {
         if any { l.push(e); }
     }
     if !s.motors.is_empty() { l.push(section(t, false).kid(head(t, "Motors")).kids(s.motors.iter().map(|m| motor(t, a, g, m)))); }
+    if !g.shot.pushes.is_empty() {
+        let mut p: Vec<_> = g.shot.pushes.iter().collect();
+        p.sort_by(|a, b| b.force.total_cmp(&a.force));
+        p.truncate(8);
+        // in an order that stays, so that nothing jumps about
+        p.sort_by_key(|p| p.parts);
+        l.push(section(t, l.len() == 1).kid(head(t, "Contact forces")).kids(p.iter().map(|p| kv(t, format!("{} on {}", a.who(p.parts[1]), a.who(p.parts[0])), value(t, format!("{} N", fmt(p.force, if p.force < 10.0 { 2 } else { 0 })))))));
+    }
     if !s.lights.is_empty() {
         l.push(section(t, false).kid(head(t, "Lights that are on")).kid(row().wrap().gap(10.0).kids(s.lights.iter().map(|(n, c, _)| { let c = app_ui::geom::rgba(c[0], c[1], c[2], 1.0); row().gap(6.0).kid(draw(move |b, n| b.fill(n.r, 5.0, c)).size(10.0, 10.0)).kid(line(n.clone(), body(), t.ink)) }))));
     }
@@ -449,8 +546,8 @@ pub fn hint(g: Option<&Going>) -> String { if g.is_some() { "**Drag** a part to 
 pub trait Kinds { fn kind_of(&self, at: At) -> app_doc::steps::Kind; }
 impl Kinds for app_doc::Assembly { fn kind_of(&self, at: At) -> app_doc::steps::Kind { match self.mech.joint(JointId::new(at.0)).and_then(|j| j.kind.values().get(at.1 as usize).map(|v| v.0)) { Some(Unit::Mm) => app_doc::steps::Kind::Length, _ => app_doc::steps::Kind::Angle } } }
 
-const HELP: &str = "Runs a product without a window: the program on its circuit board works, its motors move the joints, and those press its switches.
-What moves what is said once in the window, under Simulate, and kept in the file. The file is not changed here.
+const HELP: &str = "Runs a product without a window: parts fall, swing and push each other. With a circuit board in it its program works, its motors move the joints, and those press its switches.
+What moves what and which parts are loose is said once in the window, under Simulate, and kept in the file. The file is not changed here.
 
   run product.cad [what to do, one after the other]
 
@@ -473,6 +570,7 @@ impl App {
         let cell = |s: String| if s.contains([',', '"', '\n']) { format!("\"{}\"", s.replace('"', "\"\"")) } else { s };
         let (mut head, mut l) = (vec!["seconds".to_string()], vec![format!("{:.4}", g.shot.time)]);
         for (at, v) in &g.shot.joints { head.push(cell(format!("{} {}", a.at_name(*at), if unit(a, *at) == Unit::Mm { "mm" } else { "degrees" }))); l.push(format!("{v:.3}")); }
+        for c in &a.doc.runs.loose { if let Some(p) = a.origin(*c) { let n = a.name(CompId::new(*c)); head.extend(["x", "y", "z"].map(|x| cell(format!("{n} {x} mm")))); l.extend([p.x, p.y, p.z].map(|v| format!("{v:.3}"))); } }
         for m in &g.shot.seen.motors { head.extend([format!("{} {}", m.id, if m.servo { "degrees" } else { "turns a minute" }), format!("{} A", m.id)]); l.extend([format!("{:.3}", m.speed), format!("{:.4}", m.amps)]); }
         for (h, v) in kit.hands.iter().zip(&g.shot.seen.hands).filter(|h| h.0.touch != Touch::Plug) { head.push(h.id.clone()); l.push(format!("{v:.2}")); }
         Some((head.join(","), l.join(",")))
@@ -483,26 +581,26 @@ pub fn command(words: &[String]) -> Result<(), String> {
     use crate::{front::Front, set, shot};
     if words.iter().any(|w| w == "--help" || w == "-h") { println!("{HELP}"); return Ok(()); }
     enum Do { Wait(f64), Tell(Vec<Order>) }
-    let (mut file, mut table, mut picture, mut all) = (None, None::<PathBuf>, None::<PathBuf>, vec![]);
+    let (mut file, mut table, mut picture, mut all_of) = (None, None::<PathBuf>, None::<PathBuf>, vec![]);
     let mut it = words.iter();
     while let Some(w) = it.next() {
         let mut want = |what: &str| it.next().cloned().ok_or(format!("{w} wants {what} after it"));
         let number = |s: String| s.parse::<f64>().ok().filter(|v| v.is_finite()).ok_or(format!("{s} is not a number"));
         match w.as_str() {
             _ if file.is_none() && !w.starts_with("--") => file = Some(std::path::absolute(w).unwrap_or_else(|_| w.into())),
-            "wait" => { let s = number(want("seconds")?)?; if !(0.0..=3600.0).contains(&s) { return Err("wait wants 0 to 3600 seconds".into()); } all.push(Do::Wait(s)); }
-            "press" => all.push(Do::Tell(vec![Order::Tap(want("a button")?)])),
-            "hold" => all.push(Do::Tell(vec![Order::Press(want("a button")?, 1.0)])),
-            "release" => all.push(Do::Tell(vec![Order::Press(want("a button")?, 0.0)])),
-            "set" => { let id = want("a knob or a sensor")?; all.push(Do::Tell(vec![Order::Press(id, number(want("a number")?)?)])); }
-            "say" => all.push(Do::Tell(vec![Order::Say(want("a text")? + "\n")])),
+            "wait" => { let s = number(want("seconds")?)?; if !(0.0..=3600.0).contains(&s) { return Err("wait wants 0 to 3600 seconds".into()); } all_of.push(Do::Wait(s)); }
+            "press" => all_of.push(Do::Tell(vec![Order::Tap(want("a button")?)])),
+            "hold" => all_of.push(Do::Tell(vec![Order::Press(want("a button")?, 1.0)])),
+            "release" => all_of.push(Do::Tell(vec![Order::Press(want("a button")?, 0.0)])),
+            "set" => { let id = want("a knob or a sensor")?; all_of.push(Do::Tell(vec![Order::Press(id, number(want("a number")?)?)])); }
+            "say" => all_of.push(Do::Tell(vec![Order::Say(want("a text")? + "\n")])),
             "--table" => table = Some(want("a file")?.into()),
             "--shot" => picture = Some(want("a file")?.into()),
             _ => return Err(format!("{w} is not known here.\n\n{HELP}")),
         }
     }
     let Some(file) = file else { return Err(HELP.into()) };
-    if !all.iter().any(|d| matches!(d, Do::Wait(_))) { all.push(Do::Wait(1.0)); }
+    if !all_of.iter().any(|d| matches!(d, Do::Wait(_))) { all_of.push(Do::Wait(1.0)); }
     let homes = set::Homes::find();
     let mut f = Front::new(set::Settings::find(&homes), homes, Box::new(shot::Pocket::default()))?;
     f.app.only_looks = true;
@@ -510,12 +608,16 @@ pub fn command(words: &[String]) -> Result<(), String> {
     let mut s = shot::Script::new(f, app_draw::Size { w: 1600, h: 940 }, 1.0, app_draw::Power::Thrifty);
     s.rest()?;
     let app = &mut s.f.app;
-    let Some(id) = app.works.iter().find(|w| w.asm.as_ref().is_some_and(|a| a.board_file(&app.works, Some(&file)).is_some())).map(|w| w.id) else { return Err(if app.works.is_empty() { app.say.as_ref().map_or("It cannot be opened".into(), |s| s.text.clone()) } else { format!("{} has no assembly with a circuit board in it", file.display()) }) };
+    // the one with a board, or else the first that has something to run
+    let all: Vec<_> = app.works.iter().filter(|w| w.asm.is_some()).map(|w| w.id).collect();
+    let board = |w: &&crate::work::Work| w.asm.as_ref().is_some_and(|a| a.board_file(&app.works, Some(&file)).is_some());
+    let id = app.works.iter().find(board).map(|w| w.id).or_else(|| all.into_iter().find(|w| { app.go(Some(*w)); app.can_run() }));
+    let Some(id) = id else { return Err(if app.works.is_empty() { app.say.as_ref().map_or("It cannot be opened".into(), |s| s.text.clone()) } else { format!("{} has no assembly in which something moves", file.display()) }) };
     app.go(Some(id));
     s.rest()?;
     if table.is_some() { s.table = Some(vec![]); }
     s.run_on(0.0)?;
-    for d in all { match d { Do::Wait(t) => s.run_on(t)?, Do::Tell(l) => for o in l { s.f.app.run_tell(o); } } }
+    for d in all_of { match d { Do::Wait(t) => s.run_on(t)?, Do::Tell(l) => for o in l { s.f.app.run_tell(o); } } }
     println!("{}", s.f.app.run_told().unwrap_or_else(|| s.f.app.run_why()));
     if let (Some(to), Some(l)) = (&table, &s.table) { std::fs::write(to, l.join("\n") + "\n").map_err(|e| format!("{}: {e}", to.display()))?; }
     if let Some(p) = &picture { s.shot(p)?; }

@@ -4,6 +4,7 @@
 //! What is known about the formats is in `docs/EXCHANGE.md`. The records of a file are taken apart by the cadmpeg crates;
 //! this crate turns them into parts and checks every step against the solid that the other program stored after it.
 mod pace;
+pub mod damage;
 mod faces;
 mod look;
 mod mates;
@@ -57,7 +58,7 @@ impl Kind {
         if bytes.starts_with(b"PK\x03\x04") { return Some(Self::Fusion); }
         // Old SolidWorks files are archives of the kind Office used, new ones are blocks with this mark.
         let blocks = bytes.windows(MARK.len()).take(1 << 16).any(|w| w == MARK);
-        (blocks || bytes.starts_with(&[0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1])).then_some(Self::SolidWorks)
+        (blocks || bytes.starts_with(&damage::OLD)).then_some(Self::SolidWorks)
     }
     pub fn name(self) -> &'static str { match self { Self::Fusion => "Fusion 360", Self::SolidWorks => "SolidWorks" } }
     /// What it is called when `cad-exchange` is started.
@@ -81,7 +82,8 @@ const LARGE: u64 = 24 << 20;
 /// A file to make a part of: what is known about it, with the bodies in it that are only triangles.
 pub struct Taken { pub kind: Kind, ir: CadIr, /** What was made of its solids already: the first look and the steps need the same ones. */ solids: solid::Solids }
 impl Taken {
-    fn new(bytes: &[u8]) -> Res<Self> {
+    fn new(bytes: &[u8]) -> Res<Self> { Self::read(bytes).map_err(|e| damage::told(bytes, e)) }
+    fn read(bytes: &[u8]) -> Res<Self> {
         if Kind::of(bytes) != Some(Kind::SolidWorks) { let (kind, d) = decode(bytes)?; return Ok(Self { kind, ir: d.into_parts().0, solids: Default::default() }); }
         let (kind, d) = decode(&unread::known(bytes))?;
         let mut ir = d.into_parts().0;
@@ -126,6 +128,14 @@ pub fn open(bytes: &[u8], name: &str) -> Res<Opened> { open_with(bytes, name, &|
 pub fn open_with(bytes: &[u8], name: &str, find: whole::Find<'_>, tell: whole::Tell<'_>) -> Res<Opened> { open_after(bytes, name, find, tell, &Apart::default()) }
 /// The same after a [`glance`], which left what it took apart.
 pub fn open_after(bytes: &[u8], name: &str, find: whole::Find<'_>, tell: whole::Tell<'_>, apart: &Apart) -> Res<Opened> {
+    let mut o = steps_of(bytes, name, find, tell, apart).map_err(|e| damage::told(bytes, e))?;
+    if let Some(w) = damage::of(bytes) {
+        o.report.exact &= o.report.solids > 0;
+        o.report.notes.insert(0, format!("{} What could be read is here, but something may be missing. ({w})", damage::SAYS));
+    }
+    Ok(o)
+}
+fn steps_of(bytes: &[u8], name: &str, find: whole::Find<'_>, tell: whole::Tell<'_>, apart: &Apart) -> Res<Opened> {
     let d = apart.of("", || Taken::new(bytes))?;
     let (kind, ir) = (d.kind, d.ir());
     if if kind == Kind::Fusion { raw::is_linked(bytes) } else { whole::is_one(ir) } { return whole::open(bytes, &d, name, find, tell, apart, false); }
@@ -137,7 +147,8 @@ pub fn open_after(bytes: &[u8], name: &str, find: whole::Find<'_>, tell: whole::
 }
 /// What there is to see of a file, without its steps: the solids that are stored in it, each in its place. It takes a fraction of
 /// the time of [`open_with`], where every step is built and compared.
-pub fn glance(bytes: &[u8], name: &str, find: whole::Find<'_>, apart: &Apart) -> Res<Opened> {
+pub fn glance(bytes: &[u8], name: &str, find: whole::Find<'_>, apart: &Apart) -> Res<Opened> { look_at(bytes, name, find, apart).map_err(|e| damage::told(bytes, e)) }
+fn look_at(bytes: &[u8], name: &str, find: whole::Find<'_>, apart: &Apart) -> Res<Opened> {
     let d = apart.of("", || Taken::new(bytes))?;
     let (kind, ir) = (d.kind, d.ir());
     if if kind == Kind::Fusion { raw::is_linked(bytes) } else { whole::is_one(ir) } {

@@ -156,25 +156,23 @@ impl<P: Power> Run<P> {
     pub fn run(&mut self, seconds: f64) -> Result<(), String> {
         let end = self.time + seconds;
         while self.time < end - 1e-9 {
-            let fast = self.machine.speed.iter().fold(0.0f64, |m, v| m.max(v.abs()));
+            let fast = self.machine.pace();
             let dt = (FAR / fast.max(1e-9)).clamp(LEAST, self.step.max(LEAST)).min(end - self.time);
             self.on(dt)?;
         }
         Ok(())
     }
-    fn on(&mut self, dt: f64) -> Result<(), String> {
-        self.hold();
+    /// What each led joint has to bring to speed without its motor and with it, and what moves it, as long as nothing touches.
+    fn bear(&mut self) -> (Vec<(f64, f64, f64)>, Vec<[bool; 2]>) {
         let felt = self.machine.feel();
         let n = self.drives.len();
         // The motors turn masses of their own as well. With those, what one shaft feels of all others is exact as long as their motors go
         // on pushing as they did, and motors do not change that quickly
         let mut mass = felt.mass.clone();
         for (i, d) in self.drives.iter().enumerate() { if d.k != 0.0 { mass[i * n + i] += d.now.own / (d.k * d.k); } }
-        // the whole mass that each shaft has to bring to speed, and what turns it besides its motor
-        let mut told = vec![(0.0, 0.0); n];
         let halves = if n > 1 { Halves::new(mass.clone(), n) } else { None };
-        for i in 0..n {
-            let (d, mut whole, mut load) = (self.drives[i], felt.mass[i * n + i], felt.load[i]);
+        let told = (0..n).map(|i| {
+            let (mut whole, mut load) = (felt.mass[i * n + i], felt.load[i]);
             if let Some(h) = &halves {
                 let mut row = vec![0.0; n];
                 row[i] = 1.0;
@@ -182,20 +180,35 @@ impl<P: Power> Run<P> {
                 load = (0..n).map(|j| row[j] * (felt.load[j] + if i == j { 0.0 } else { self.push[j] })).sum::<f64>() / row[i];
                 whole = (1.0 / row[i] - (mass[i * n + i] - felt.mass[i * n + i])).max(0.0);
             }
-            told[i] = (whole + mass[i * n + i] - felt.mass[i * n + i], load);
-            let ends = if d.k < 0.0 { [felt.ends[i][1], felt.ends[i][0]] } else { felt.ends[i] };
+            (whole, whole + mass[i * n + i] - felt.mass[i * n + i], load)
+        }).collect();
+        self.loads.clone_from(&felt.load);
+        (told, felt.ends)
+    }
+    fn on(&mut self, dt: f64) -> Result<(), String> {
+        self.hold();
+        let n = self.drives.len();
+        // the whole mass that each shaft has to bring to speed, and what turns it besides its motor
+        let (told, ends) = if self.machine.touch.is_some() {
+            let own: Vec<f64> = self.drives.iter().map(|d| if d.k != 0.0 { d.now.own / (d.k * d.k) } else { 0.0 }).collect();
+            let told = self.machine.bears(dt, &own, &self.push);
+            self.loads = told.iter().map(|t| t.1).collect();
+            (told.iter().zip(&own).map(|(t, o)| ((t.0 - o).max(0.0), t.0.max(*o), t.1)).collect(), self.machine.ends())
+        } else { self.bear() };
+        for i in 0..n {
+            let (d, (whole, _, load)) = (self.drives[i], told[i]);
+            let ends = if d.k < 0.0 { [ends[i][1], ends[i][0]] } else { ends[i] };
             let b = Burden { inertia: whole * d.k * d.k, torque: load * d.k, friction: d.is.friction * d.k.abs(), ends };
             self.power.burden(d.is.motor, b);
             self.last[i] = b;
         }
-        self.loads.clone_from(&felt.load);
         self.power.run(dt)?;
         self.look();
         let to: Vec<(f64, f64)> = self.drives.iter().enumerate().map(|(i, d)| d.from.map_or((self.machine.at[i], 0.0), |from| (from + d.k * d.now.angle, d.k * d.now.speed))).collect();
         let was: Vec<f64> = self.machine.speed[..n].to_vec();
         self.machine.go(dt, &to);
         let gain: Vec<f64> = self.machine.speed.iter().zip(&was).map(|(v, w)| (v - w) / dt).collect();
-        for i in 0..n { self.push[i] = told[i].0 * gain[i] - told[i].1; }
+        for i in 0..n { self.push[i] = told[i].1 * gain[i] - told[i].2; }
         self.time += dt;
         self.act();
         Ok(())

@@ -11,7 +11,7 @@ use app_ui::geom::rect;
 
 /// Which number of an assembly, by the number of its joint, component or pose.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum ANum { Now(u32, u8), Lo(u32, u8), Hi(u32, u8), Offset(u32), Start(u32), Pitch(u32), /** Along x, y or z. */ At(u32, u8), Secs(usize), /** One turn of a motor of the board, what brakes it, and where a servo stands at 0. */ RunPer(u16), RunRubs(u16), RunZero(u16), /** Between which places a joint presses something. */ RunFrom(u16), RunTill(u16) }
+pub enum ANum { Now(u32, u8), Lo(u32, u8), Hi(u32, u8), Offset(u32), Start(u32), Pitch(u32), /** Along x, y or z. */ At(u32, u8), Secs(usize), /** One turn of a motor of the board, what brakes it, and where a servo stands at 0. */ RunPer(u16), RunRubs(u16), RunZero(u16), /** Between which places a joint presses something. */ RunFrom(u16), RunTill(u16), /** How well parts grip each other, and how they jump back. */ RunGrip, RunBounce }
 
 pub fn n(q: ANum) -> N { N::Asm(q) }
 
@@ -44,6 +44,8 @@ impl App {
             ANum::RunRubs(i) => one(d.runs.leads.get(i as usize)?.rubs, Kind::Plain, 0.0, FAR, "Friction"),
             ANum::RunZero(i) => one(d.runs.leads.get(i as usize)?.zero?, d.kind_of(d.runs.leads[i as usize].joint), -FAR, FAR, "Where it stands at 0"),
             ANum::RunFrom(i) => one(d.runs.feels.get(i as usize)?.from, d.kind_of(d.runs.feels[i as usize].joint), -FAR, FAR, "From"),
+            ANum::RunGrip => one(d.runs.grip, Kind::Plain, 0.0, 10.0, "Friction coefficient"),
+            ANum::RunBounce => one(d.runs.bounce, Kind::Plain, 0.0, 1.0, "Bounce"),
             ANum::RunTill(i) => one(d.runs.feels.get(i as usize)?.till, d.kind_of(d.runs.feels[i as usize].joint), -FAR, FAR, "To"),
         }
     }
@@ -76,6 +78,8 @@ impl App {
                 ANum::RunRubs(i) => { if let Some(l) = d.runs.leads.get_mut(i as usize) { l.rubs = v; } Ok(()) }
                 ANum::RunZero(i) => { if let Some(l) = d.runs.leads.get_mut(i as usize) { l.zero = Some(v); } Ok(()) }
                 ANum::RunFrom(i) => { if let Some(f) = d.runs.feels.get_mut(i as usize) { f.from = v; } Ok(()) }
+                ANum::RunGrip => { d.runs.grip = v; Ok(()) }
+                ANum::RunBounce => { d.runs.bounce = v; Ok(()) }
                 ANum::RunTill(i) => { if let Some(f) = d.runs.feels.get_mut(i as usize) { f.till = v; } Ok(()) }
             }
         });
