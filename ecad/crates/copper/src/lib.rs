@@ -1,8 +1,10 @@
 //! How currents spread over the copper of a board, and what they lose on the way.
 
 mod loops;
+pub mod memory;
 pub mod mesh;
 mod net;
+pub mod pieces;
 mod plates;
 mod reduce;
 pub mod solve;

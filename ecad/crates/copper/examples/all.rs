@@ -26,6 +26,15 @@ fn main() {
             let takes: Vec<_> = pads.iter().map(|&p| (p, share)).collect();
             let start = Instant::now();
             let flow = copper.flow(&takes, from, None);
+            let old = start.elapsed();
+            let start = Instant::now();
+            let mut amps = vec![0.0; copper.size()];
+            takes.iter().filter(|t| copper.is_joined(t.0, from)).for_each(|t| { amps[copper.pads[&t.0] as usize] -= t.1; amps[copper.pads[&from] as usize] += t.1; });
+            let volts = copper.pieces.solve(&amps);
+            let new = start.elapsed();
+            let zero = volts[copper.pads[&from] as usize];
+            let off = takes.iter().filter(|t| copper.is_joined(t.0, from)).map(|t| { let n = copper.pads[&t.0] as usize; (volts[n] - zero - flow.volts[n]).abs() }).fold(0.0, f64::max);
+            if copper.size() > 20000 { println!("    {new:.0?} instead of {old:.0?}, off {:.1e} of {:.1e}", off, flow.volts.iter().fold(0.0_f64, |a, v| a.max(v.abs()))); }
             let worst = flow.volts.iter().copied().fold(0.0, f64::min);
             println!(
                 "  {:20} {:7} voltages, {:4} pads, {:4} apart, built in {built:.0?}, solved in {:.0?}, {:.2} mV",

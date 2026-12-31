@@ -224,7 +224,7 @@ impl Picture<'_> {
         places: &[(Vec<PadRef>, Vec<PadRef>)],
         cells: usize,
     ) -> Option<Loops> {
-        let Joints { count, layers, holes, pads } = self.joints(net, Fine::Side(SIDE))?;
+        let Joints { count, layers, holes, pads, .. } = self.joints(net, Fine::Side(SIDE))?;
         let mut links: Vec<(u32, u32, f64)> = Vec::new();
         // The resistances and coils of all squares, for how they compare.
         let mut all = (0.0, 0.0);

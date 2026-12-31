@@ -1,6 +1,8 @@
 //! All the copper of one net: a mesh for each layer, joined by vias and by the pads of parts.
 
 use crate::mesh::{Mesh, NONE, outline};
+use crate::memory::{Digest, Memory};
+use crate::pieces::{Node, Pieces};
 use crate::solve::{Solver, Web};
 use ecad_board::{Board, Layer, NetId};
 use ecad_geom::{MM, Nm, Pt, Rect, pt};
@@ -74,6 +76,7 @@ pub struct Net {
     /// Which nodes hang together.
     part: Vec<u32>,
     solver: Solver,
+    pub pieces: Pieces,
 }
 
 /// What some currents do in the copper of a net.
@@ -97,6 +100,8 @@ pub(crate) struct Layered {
 /// The copper of a net, before it is said what it does to currents.
 pub(crate) struct Joints {
     pub count: u32,
+    /// Of each node the place, and a name that it keeps for as long as nothing about it changes.
+    pub nodes: Vec<Node>,
     pub layers: Vec<Layered>,
     /// Without their resistance.
     pub holes: Vec<Hole>,
@@ -224,7 +229,9 @@ impl<'a> Picture<'a> {
 
     /// The copper of a net at a temperature. `None` if there is none.
     pub fn net(&self, net: NetId, celsius: f64) -> Option<Net> {
-        let Joints { count, layers, mut holes, pads } = self.joints(net, Fine::Tracks)?;
+        let t0 = std::time::Instant::now();
+        let Joints { count, nodes: spots, layers, mut holes, pads } = self.joints(net, Fine::Tracks)?;
+        let t1 = t0.elapsed();
         let mut links: Vec<(u32, u32, f64)> = Vec::new();
         let mut sheets = Vec::new();
         for Layered { layer, mesh, links: own, mut nodes } in layers {
@@ -240,8 +247,17 @@ impl<'a> Picture<'a> {
             links.push((h.nodes.0, h.nodes.1, 1.0 / h.ohms));
         }
         let (part, ground) = held(count, &links);
+        let t2 = std::time::Instant::now();
         let solver = Solver::new(Web::new(count as usize, &links, ground));
-        Some(Net { net, sheets, holes, pads, part, solver })
+        let t2 = t2.elapsed();
+        let t3 = std::time::Instant::now();
+        let memory = Memory::default();
+        let pieces = Pieces::new(&spots, &links, &[], &memory);
+        let t3 = t3.elapsed();
+        let t4 = std::time::Instant::now();
+        drop(Pieces::new(&spots, &links, &[], &memory));
+        if count > 20000 { eprintln!("  {count} nodes: joints {t1:.0?} setup {t2:.0?} pieces {t3:.0?} again {:.0?}, {:.0} numbers a node", t4.elapsed(), pieces.size() as f64 / count as f64); }
+        Some(Net { net, sheets, holes, pads, part, solver, pieces })
     }
 
     /// The copper of a net with everything that hangs together in it. `None` if there is none.
@@ -255,6 +271,7 @@ impl<'a> Picture<'a> {
         let mut contacts: Vec<Contact> = Vec::new();
         let mut pads: Vec<(PadRef, u32)> = Vec::new();
         let mut joints = 0_u32;
+        let mut names: Vec<Node> = Vec::new();
         let mut holes = Vec::new();
         for (part, f) in board.footprints.iter().enumerate() {
             for (pad, p) in f.pads.iter().enumerate().filter(|(_, p)| p.net == net) {
@@ -269,6 +286,7 @@ impl<'a> Picture<'a> {
                     contacts.push(Contact { layer, joint: joints, shape });
                 }
                 pads.push((PadRef { part: part as u32, pad: pad as u32 }, joints));
+                names.push(Node { at: [p.position.x, p.position.y], name: Digest::new("pad").all(&p.number).done().0 });
                 joints += 1;
             }
         }
@@ -297,6 +315,7 @@ impl<'a> Picture<'a> {
                     });
                 }
                 last = Some(l);
+                names.push(Node { at: [v.position.x, v.position.y], name: Digest::new("via").word(layer as u64).done().0 });
                 joints += 1;
             }
         }
@@ -383,15 +402,21 @@ impl<'a> Picture<'a> {
             .collect();
 
         let mut count = joints;
+        let mut nodes = names;
         let mut out = Vec::new();
         for (layer, mesh, numbers, joined) in meshes {
+            let layer_no = self.stack.position(layer).unwrap_or(0);
             let mut nodes: Vec<u32> = joined
                 .under
                 .iter()
-                .map(|&contact| {
+                .zip(0..)
+                .map(|(&contact, square)| {
                     if contact != NONE {
                         return numbers[contact as usize];
                     }
+                    let (at, s) = (mesh.center(square), mesh.squares[square as usize]);
+                    let name = Digest::new("square").word(layer_no as u64).word(u64::from(s.side)).done().0;
+                    nodes.push(Node { at: [at.x, at.y], name });
                     count += 1;
                     count - 1
                 })
@@ -403,7 +428,7 @@ impl<'a> Picture<'a> {
             h.nodes = (groups.of(h.nodes.0), groups.of(h.nodes.1));
         }
         let pads = pads.into_iter().map(|(pad, joint)| (pad, groups.of(joint))).collect();
-        Some(Joints { count, layers: out, holes, pads })
+        Some(Joints { count, nodes, layers: out, holes, pads })
     }
 }
 
