@@ -45,7 +45,8 @@ fn is_via(p: &Pad) -> bool {
 }
 
 /// Of these, what only KiCad has is still KiCad's.
-const PARTLY: [&str; 5] = [
+const PARTLY: [&str; 6] = [
+    "Package_DIP",
     "Connector_PinHeader_2.54mm",
     "Connector_PinSocket_2.54mm",
     "TestPoint",

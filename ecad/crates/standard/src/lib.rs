@@ -5,6 +5,7 @@
 //! the sources that each module names, and nothing is copied from KiCad's files.
 
 mod chip;
+mod dip;
 mod draw;
 mod fiducial;
 mod header;
@@ -53,6 +54,11 @@ pub fn libraries() -> Vec<Library> {
             name: "NetTie",
             description: "Copper that joins nets at one place",
             footprints: tie::all(),
+        },
+        Library {
+            name: "Package_DIP",
+            description: "Chips with two rows of leads through the board",
+            footprints: dip::all(),
         },
         Library {
             name: "Resistor_SMD",
