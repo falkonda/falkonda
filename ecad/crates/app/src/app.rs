@@ -1735,7 +1735,7 @@ impl App {
         self.windows().iter().filter(|w| w.1).map(|w| w.0).collect()
     }
 
-    fn windows(&self) -> [(&'static str, bool); 41] {
+    fn windows(&self) -> [(&'static str, bool); 42] {
         [
             ("palette", self.palette.is_some()),
             ("question", self.question.is_some()),
