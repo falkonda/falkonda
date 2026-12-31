@@ -54,9 +54,13 @@ pub struct World<'a> {
     rows: usize,
     reach: f64,
     widest_wall: f64,
+    /// Whether the ring of a via may touch a pad of its own net, as long as the solder mask between its hole and the pad is wide enough.
+    pub may_touch_own: bool,
 }
 
 const SQUARE: f64 = 1e6;
+/// So far from a pad a hole does not draw its solder off: factories make bridges of solder mask down to about this width.
+const HOLE_TO_PAD: f64 = 80_000.0;
 
 impl<'a> World<'a> {
     pub fn new(task: &'a Task) -> World<'a> {
@@ -85,6 +89,7 @@ impl<'a> World<'a> {
             rows,
             reach: widest(|g| g.track.max(g.via)).max(task.hole_to_copper).max(task.hole_gap),
             widest_wall: wall,
+            may_touch_own: false,
             task,
         }
     }
@@ -279,7 +284,10 @@ impl<'a> World<'a> {
                 let pin = &task.pins[self.pad_pins[i] as usize];
                 if pin.net == p.net {
                     let short = (p.layers + 1 != 1 << task.layers.len()).then_some(p.layers);
-                    let misses = pin.misses(p.a, ViaSize { width: 2.0 * p.half, drill: p.drill }, short);
+                    let mut misses = pin.misses(p.a, ViaSize { width: 2.0 * p.half, drill: p.drill }, short);
+                    if self.may_touch_own && misses > 0.0 {
+                        misses = pin.misses(p.a, ViaSize { width: p.drill + 2.0 * HOLE_TO_PAD, drill: p.drill }, short);
+                    }
                     worst = worst.max(misses);
                     tell(misses, &|| format!("its own pad at {:?} on layers {}", pin.center, pin.layers()));
                 }

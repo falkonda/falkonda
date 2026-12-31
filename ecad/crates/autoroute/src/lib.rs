@@ -27,6 +27,7 @@ mod cut;
 mod ends;
 pub mod cuts;
 pub mod exits;
+pub mod fanout;
 pub mod guide;
 pub mod joined;
 pub mod layers;
@@ -203,13 +204,20 @@ fn route_plans(board: &Board, rules: &Rules, wishes: &Wishes, compute: &Compute,
 
 /// A board and its task with the [first vias](stitch::first_ways_down) of pads that need several, and these.
 pub fn with_first_ways(board: &Board, task: &Task, rules: &Rules) -> Option<(Board, Task, Copper)> {
-    let first = stitch::first_ways_down(board, task, rules);
+    let mut first = stitch::first_ways_down(board, task, rules);
     let mut with = board.clone();
-    if first.vias.is_empty() || first.add_to(&mut with).is_err() {
-        return None;
+    first.add_to(&mut with).ok()?;
+    let mut now = (!first.vias.is_empty()).then(|| Task::planned(&with, rules, &Places::new(&with), task.plan.clone()));
+    if std::env::var("FAN").is_ok() {
+        let more = fanout::lead_out(now.as_ref().unwrap_or(task));
+        if !more.vias.is_empty() {
+            more.add_to(&mut with).ok()?;
+            now = Some(Task::planned(&with, rules, &Places::new(&with), task.plan.clone()));
+            first.tracks.extend(more.tracks);
+            first.vias.extend(more.vias);
+        }
     }
-    let task = Task::planned(&with, rules, &Places::new(&with), task.plan.clone());
-    Some((with, task, first))
+    Some((with, now?, first))
 }
 
 /// Vias between the ground areas of all layers of a board that is routed already, unless its project
