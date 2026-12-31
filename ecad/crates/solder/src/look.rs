@@ -37,6 +37,17 @@ pub enum Kind {
 }
 
 impl Kind {
+    pub const ALL: [Kind; 3] = [Kind::Stands, Kind::Paste, Kind::Hole];
+
+    /// Its name in files. It stays the same over versions.
+    pub fn key(self) -> &'static str {
+        match self {
+            Kind::Stands => "solder_stands",
+            Kind::Paste => "solder_paste",
+            Kind::Hole => "solder_hole",
+        }
+    }
+
     pub fn title(self) -> &'static str {
         match self {
             Kind::Stands => "Part may stand up in the oven",
@@ -124,6 +135,21 @@ impl Look {
         let faults = stands.chain(small.iter().filter_map(|s| uneven(board, s))).collect();
         let holes = small.iter().filter_map(|s| hole(&bed, s)).collect();
         Look { parts, faults, holes }
+    }
+
+    /// What to order for the parts with a hole in only one of their pads, if there are any.
+    pub fn order(&self, board: &Board) -> Option<String> {
+        let name = |f: &Fault| board.footprints[f.small.part as usize].reference().to_owned();
+        let some: Vec<String> = self.holes.iter().take(3).map(name).collect();
+        let (one, many) = ("has a via in only one of its pads", "have a via in only one of their pads");
+        let who = match (&some[..], self.holes.len()) {
+            ([], _) => return None,
+            ([one_part], _) => format!("{one_part} {one}"),
+            ([a, b], _) => format!("{a} and {b} {many}"),
+            (_, 3) => format!("{}, {} and {} {many}", some[0], some[1], some[2]),
+            (_, n) => format!("{n} small parts, such as {}, {many}", some.join(", ")),
+        };
+        Some(format!("{who}. Order these vias filled and capped, or solder runs into them and the part can stand up."))
     }
 
     /// The fastest that the oven may warm up for all parts, in degrees a second.
@@ -274,9 +300,9 @@ fn stands(bed: &Bed, seen: &Seen) -> Fault {
         false => String::new(),
     };
     let text = format!(
-        "{} warms up last: it {on_slow}. {} {on_quick}. When the solder melts, the two ends are about {} °C apart. \
-         A part of size {} begins to stand up at {} °C. It holds if the oven warms the board by no more than {} °C \
-         a second here. Factories use 1 to 3.{thick}",
+        "{} warms up last: it {on_slow}. {} {on_quick}. The ends are about {} °C apart when the solder melts, and \
+         parts of size {} begin to stand up at {}. This one holds if the oven warms up by no more than {} °C a \
+         second. Factories use 1 to 3.{thick}",
         name(bed.board, slow),
         name(bed.board, quick),
         three(apart),

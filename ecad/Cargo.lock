@@ -1032,6 +1032,7 @@ dependencies = [
  "ecad-shops",
  "ecad-signal",
  "ecad-simulate",
+ "ecad-solder",
  "ecad-solid",
  "ecad-space",
  "ecad-stackup",

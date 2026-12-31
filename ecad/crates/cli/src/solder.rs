@@ -74,14 +74,8 @@ pub fn run(path: &str, options: &[&str]) -> crate::Outcome {
         }
     }
     println!("{}", summary(&look, &oven));
-    if !look.holes.is_empty() && !all {
-        let some: Vec<String> = look.holes.iter().take(5).map(name).collect();
-        println!(
-            "{} parts have a via in only one of their pads, such as {}. Have those filled and capped, or solder runs \
-             into them. If they are ordered like that, all is well.",
-            look.holes.len(),
-            some.join(", ")
-        );
+    if let Some(words) = look.order(&board) {
+        println!("{words}");
     }
     if !look.parts.is_empty() {
         println!("{ABOUT}");
@@ -127,8 +121,9 @@ fn repair(board: &Board, faults: &[Fault], name: &dyn Fn(&Fault) -> String, oven
     for (f, why) in &left {
         println!("{} stays as it is. {}", name(f), why.words());
     }
-    println!("{} of {} parts settled. All design checks ran again, and nothing new is wrong.", done.len(), faults.len());
+    println!("{} of {} parts settled.", done.len(), faults.len());
     if !done.is_empty() {
+        println!("All design checks ran again, and nothing new is wrong.");
         crate::files::save(mender.board(), out)?;
     }
     Ok(if left.is_empty() { ExitCode::SUCCESS } else { ExitCode::FAILURE })
