@@ -3,7 +3,12 @@
 Click a tool, click where it should work, type its number, press `Enter`. Every tool becomes a step on the left, which you can change or
 delete later.
 
-Tools without a place in the bar are under **All tools** (`Shift A`). Point at a tool to see what it does.
+The bar holds what you can use right now. In a sketch these are the tools for [drawing](sketches.md). On the part they are **Sketch** and the tools for solids:
+**Revolve**, **Sweep** and **Loft** come once something is drawn, **Combine** with a second body, and the tools for surfaces and sheet metal once the
+part has a surface or a sheet.
+
+Everything else, such as **Project**, **Curve** and **Rib**, is under **All tools** (`Shift A`), in the search (`Ctrl K`) and on its key, if it has one, at any time.
+Pick a sketch in the list of steps, and the right side shows what can be made of it. Point at a tool to see what it does.
 
 ## Shape
 
@@ -14,6 +19,8 @@ Tools without a place in the bar are under **All tools** (`Shift A`). Point at a
 | **Revolve** | | turns a shape around a line, for knobs and wheels |
 | **Sweep** | `W` | pulls a shape along a path, for pipes and grips |
 | **Curve** | `Shift W` | a helix, a spiral, a line through points in space, or one from a formula, for a sweep to follow |
+| **Intersection curve** | | the curve where two sketches, faces or surfaces meet |
+| **Bridge curve** | | a smooth curve from the end of one curve to the end of another |
 | **Loft** | | blends from one shape to the next |
 | **Rib** | | grows thin walls from lines until the part stops them |
 | **Text** | | raised or engraved letters on any face |
@@ -48,7 +55,36 @@ With **Formula** the curve goes where your sums say: **X**, **Y** and **Z** for 
 **Examples** has ready ones: a wave, a coil around a ring, the flank of a gear tooth. A curve that turns sharply in a point keeps that corner, but a
 wire can only follow where the bend is wide enough for it.
 
+**Intersection curve** gives the curve where two things meet. It needs a **First** and a **Second**, and each may be lines of a sketch,
+faces, a surface or a plane:
+
+- Two sketches are two views of one curve. Draw it from above on one plane and from the side on another, take the tool, and it is there.
+- A sketch and a face put the drawing onto the face.
+- Two faces give the line where they go through each other, for example for a weld bead around a pipe. A **Wire** makes the bead.
+
+Where they meet in several curves the card lets you choose one. The curve follows when a sketch or a face changes.
+
+**Curve** with **Points** draws a line in space, for a pipe or a cable:
+
+- Close to an axis through the last point it goes straight along that axis, and the length stands beside the pointer. `Alt` leaves it free.
+- On a corner of the part, or on the end of a line, the point holds on to it and goes with it. **Let go** makes it free again.
+- Each point has its own **Smooth** or **Straight** for the piece that begins there. A smooth piece leaves a straight one without a kink.
+- **Corners** rounds all corners between straight pieces. A point that is chosen can have **Its own corner**.
+
+**Bridge curve** closes the gap between two curves. Click a line of a sketch, an edge or a curve near the end where the bridge begins, then
+the second one near its end. For each end you choose how the bridge goes over:
+
+- **Corner**: it only touches.
+- **Smooth**: it goes on in the same direction.
+- **Same bend**: it also bends as much as the curve does there, so that no eye finds the place where one ends.
+
+More pull keeps it longer in the direction it begins with. With **One curve with both** the bridge and the two it joins become a single
+curve, for example for a pipe or a wire along all of it. Both ends of the same curve close it.
+
 If your sketch lies somewhere else, **Put it at the start of the path** moves it there and turns it square.
+
+Along a helix, **In the plane of the axis** lets the shape stand upright beside the axis, not square to the path. The form of a thread and
+the wire of a spring are often given like that. It switches on by itself when you draw your sketch on a plane through the axis.
 
 ## Ready shapes
 
@@ -131,18 +167,28 @@ leave them out, and say so.
 | **Mirror** | `Shift M` | makes the other half |
 | **Combine** | | joins bodies, cuts one with another, or keeps the overlap |
 | **Split** | | cuts a body in two with a plane, a face or a surface |
-| **Move** | `M` | shifts or turns a body, makes it larger or smaller, or leaves a copy |
+| **Move** | `M` | shifts or turns a body, makes it larger or smaller, also by another size along X, Y and Z, or leaves a copy |
 | **Pull** | `Q` | drags a face; the step that made it changes with it |
+| **Offset face** | | moves faces out or in by a distance, also on a part from another program |
 | **Delete face** | | takes faces away, and those around them grow until the gap is closed |
 | **Replace face** | | a plane or another face takes the place of a face |
+| **Split face** | | divides faces with lines, a plane or a surface; the shape stays as it is |
 | **Plane** | | a flat place to draw on, anywhere |
 | **Base picture** | | a photo or a scan in its true size, to [draw over or to trace](sketches.md) |
+
+**Offset face** moves the faces that you click along their own direction, by a number or by the arrow; below zero they go inwards. The faces around grow
+or shrink until they meet them, and rounds beside them keep their radius. On the wall of a hole it makes the hole narrower, or wider below zero. If it goes too far, the card offers
+the largest distance that works. **Pull** changes the step behind a face instead, and offers **Offset face** where there is none.
 
 **Delete face** takes holes, rounds and bosses off a part, also off one that came from another program, where `Del` on a face does the same.
 A hole or a boss goes only as a whole: if some of its faces are missing, the card offers to take all of them.
 
 With **Replace face** click the face that should give way, then what stands under "Replace with". That may be curved, and may belong to
 another body. The walls around grow or shrink until they meet it.
+
+**Split face** marks a part of a face so that it can be chosen by itself: to move it with **Offset face**, to colour it or to draw on it. Draw on the face and take the tool, or click the faces and then a line of a sketch, a plane, another face or a surface. A line that
+ends inside the face goes on straight to the border or to the next line. From a sketch beside the part the lines go **Both ways**, or **One way** if
+only the near side should be divided.
 
 ## Look and check
 

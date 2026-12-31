@@ -289,6 +289,79 @@ fn halves_of_a_design_find_each_other() {
     assert!(f.there("Lamp/Lamp.kicad_pcb") && f.there("Lamp/Lamp.kicad_sch"));
 }
 
+/// A type of part of PADS with its footprint.
+fn pads_type(name: &str, footprint: &str) -> String {
+    format!(
+        "*PADS-LIBRARY-PART-TYPES-V9*\n\n{name} {footprint} I RES 1 1 0 0 0\n\
+         TIMESTAMP 2026.01.01.00.00.00\nGATE 0 2 0\n1 1 L \n2 1 L \n\n*END*\n"
+    )
+}
+
+fn pads_footprint(name: &str) -> String {
+    format!(
+        "*PADS-LIBRARY-PCB-DECALS-V9*\n\n{name} M 0 0 0 0 0 0 2 1 0\n\
+         TIMESTAMP 2026.01.01.00.00.00\nT-1 0 -1 0 1\nT1 0 1 0 2\n\
+         PAD 0 3 P 0\n-2 0.9 R\n-1 0 R\n0 0 R\n\n*END*\n"
+    )
+}
+
+#[test]
+fn libraries_of_pads_are_several_files() {
+    let f = Folder::new("pads-parts");
+    // What a part site gives: the footprint is called otherwise.
+    f.has("site/R1K.p", pads_type("R1K", "R0603"));
+    f.has("site/R0603.d", pads_footprint("R0603"));
+    // Two libraries of one folder, and a program in C.
+    f.has("all/one.p", pads_type("R2K", "R0805"));
+    f.has("all/one.d", pads_footprint("R0805"));
+    f.has("all/two.p", pads_type("R3K", "R0805"));
+    f.has("all/main.c", "int main(void) { return 0; }");
+    f.has("all/main.d", "main.o: main.c");
+    let plan = f.look();
+    let files = |i: usize| plan.libraries[i].iter().map(|l| plain(&l.shown)).collect::<Vec<_>>();
+    assert_eq!(plan.libraries.len(), 3);
+    assert_eq!(files(0), ["all/one.p", "all/one.d"]);
+    assert_eq!(files(1), ["all/two.p"]);
+    assert_eq!(files(2), ["site/R1K.p", "site/R0603.d"]);
+    let done = f.run();
+    let all: Vec<_> =
+        done.libraries.iter().map(|l| (l.name.as_str(), l.symbols, l.footprints)).collect();
+    assert_eq!(all, [("one", 1, 1), ("two", 1, 1), ("R1K", 1, 1)]);
+    assert!(done.libraries.iter().all(|l| l.without_footprint.is_empty()));
+}
+
+#[test]
+fn a_board_and_a_schematic_of_pads_are_one_design() {
+    let f = Folder::new("pads-pair");
+    let parts = |line: &str| (1..=3).map(|i| line.replace('#', &i.to_string())).collect::<String>();
+    let sheet = |net: &str| {
+        let parts = parts("R# RES 1#000 5000 0 0 100 10 100 10 0 0 0 0 0 0\n\"Arial\"\n\"Arial\"\n");
+        format!(
+            "*PADS-LOGIC-V9.0* DESIGN EXPORT FILE FROM PADS LOGIC\n\n*SHT* 1 Main -1 $$$NONE\n\n\
+             *PARTTYPE*   ITEMS\n\nRES RES 1 0 0 0\nTIMESTAMP 2026.01.01.00.00.00\n\
+             GATE 1 2 0\nRES\n1 1 L \n2 1 L \n\n*PART*       ITEMS\n\n{parts}\n*CONNECTION*\n\n\
+             *SIGNAL* {net} 0 0\nR1.2 R2.1 2 0\n2300 5000\n3700 5000\n\n*END*\n"
+        )
+    };
+    let board = |net: &str| {
+        let parts = parts("R# RES #0 10 0 U N 0 -1 0 -1 0\n");
+        format!(
+            "!PADS-POWERPCB-V9.5-METRIC! DESIGN DATABASE ASCII FILE 1.0\n\n*PART*       ITEMS\n\n\
+             {parts}\n*ROUTE*      ITEMS\n\n*SIGNAL* {net} 0 0\nR1.2 R2.1\n\n*END*\n"
+        )
+    };
+    f.has("lamp/sheet.txt", sheet("LIGHT"));
+    f.has("lamp/layout.asc", board("LIGHT"));
+    // Every small design has an R1, so names of parts alone say little.
+    f.has("other/layout.asc", board("SOUND"));
+    f.has("readme.txt", "*PADS* are nice");
+    let plan = f.look();
+    assert_eq!(shown(&plan), [["lamp/layout.asc", "lamp"], ["other/layout.asc", "other"]]);
+    f.run();
+    assert!(f.there("lamp/layout.kicad_pcb") && f.there("lamp/layout.kicad_sch"));
+    assert!(f.there("other/layout.kicad_pcb") && !f.there("other/layout.kicad_sch"));
+}
+
 #[test]
 fn it_can_be_stopped() {
     let f = Folder::new("stop");

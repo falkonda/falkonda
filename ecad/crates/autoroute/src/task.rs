@@ -1208,7 +1208,6 @@ impl Task {
         task.prices = crate::layers::prices(&task, &roles);
         let plan = task.plan.clone();
         plan.apply(&mut task);
-        task.keep_planes_whole();
         task.find_necks();
         task.find_cold_pads(board, &roles);
         task.find_ways_down(board, &roles);
@@ -1216,6 +1215,7 @@ impl Task {
         let alone = crate::layers::alone(&task, &roles);
         task.nets.iter_mut().filter(|n| n.edge.is_some()).for_each(|n| n.alone = alone);
         crate::balls::mark(board, &mut task);
+        task.keep_planes_whole();
         task.find_chains(board, &intent);
         task.quiet = Quiet::find(board, &task, &roles, &intent);
         task.find_widths();
@@ -1233,7 +1233,12 @@ impl Task {
             return;
         }
         let is_wished = |l: usize| self.nets.iter().any(|n| n.dear.get(l).is_some_and(|d| d * self.prices[l] <= 1.0));
-        let planes = (0..self.layers.len()).filter(|&l| self.prices[l] > 1.0 && !is_wished(l)).fold(0u32, |all, l| all | 1 << l);
+        // Below chips that have no room for other vias, a laser hole ends on the first layer inside. From there a net goes on for a
+        // bit to the next via, and without that most stay on the layer of the chip and fight for it.
+        let ends = |s: &Short| 1 << s.layers.trailing_zeros() | 1 << s.layers.ilog2();
+        let has_fine = self.nets.iter().any(|n| n.goes_down == crate::balls::Down::Short);
+        let needed: u32 = if has_fine { self.shorts.iter().map(ends).fold(0, |all, e| all | e) } else { 0 };
+        let planes = (0..self.layers.len()).filter(|&l| self.prices[l] > 1.0 && !is_wished(l) && needed >> l & 1 == 0).fold(0u32, |all, l| all | 1 << l);
         if self.layers.len() as u32 - planes.count_ones() < LEAST {
             return;
         }

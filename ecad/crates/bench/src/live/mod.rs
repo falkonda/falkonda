@@ -12,12 +12,13 @@ mod formula;
 mod hands;
 mod logic;
 mod mark;
-mod motor;
+pub(crate) mod motor;
 mod ports;
 mod python;
+mod rule;
 mod sound;
 mod web;
-mod wired;
+pub(crate) mod wired;
 mod world;
 
 pub use air::{Joins, Own, Visit, Wireless};
@@ -52,7 +53,7 @@ use ecad_sim::{Method, Simulation};
 use ecad_spice::{Dialect, Netlist};
 use motor::Spin;
 use sound::{From, Voice};
-use ports::{Input, Place, Scale, Sense};
+use ports::{Acts, Input, Place, Scale, Sense};
 use web::{Far, Link, Web};
 use world::{Device, Host, Traced, World};
 use std::cell::{Cell, RefCell};
@@ -85,6 +86,16 @@ pub struct Hand {
     pub net: Option<NetId>,
     /// From 0 to 1.
     pub value: f64,
+}
+
+/// What was worn on a part: a relay that switched, or a memory that was written.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Worn {
+    pub part: u32,
+    /// How often. For a memory that of the place that was written most.
+    pub count: u32,
+    /// How many places of a memory were written.
+    pub places: usize,
 }
 
 /// A light, and what went through it lately.
@@ -374,6 +385,7 @@ impl Live {
             let senses = brain.joints.iter_mut().map(|j| &mut j.sense);
             senses.chain([&mut brain.power]).chain(&mut brain.reset).chain(&mut brain.boot).for_each(place);
             brain.supply = nodes[brain.supply];
+            brain.givers.iter_mut().for_each(|g| g.1.place(&nodes, &elements));
             if let Some(load) = &mut brain.load {
                 (load.supply, load.ground) = (nodes[load.supply], nodes[load.ground]);
                 load.element = elements[load.element];
@@ -403,10 +415,7 @@ impl Live {
             for node in [&mut device.supply, &mut device.ground].into_iter().flatten() {
                 *node = nodes[*node];
             }
-            for giver in device.sets.iter_mut().flatten() {
-                (giver.supply, giver.ground) = (nodes[giver.supply], nodes[giver.ground]);
-                (giver.source, giver.resistor) = (elements[giver.source], elements[giver.resistor]);
-            }
+            device.sets.iter_mut().flatten().for_each(|g| g.place(&nodes, &elements));
             if let Some(load) = &mut device.load {
                 (load.supply, load.ground) = (nodes[load.supply], nodes[load.ground]);
                 load.element = elements[load.element];
@@ -683,6 +692,26 @@ impl Live {
         }
         let several = all.into_iter().filter(|(_, parts)| parts.len() > 1);
         several.map(|((_, address), parts)| (parts, address)).collect()
+    }
+
+    /// What was worn so far since the board was put on the table: how often each relay switched, and how often
+    /// programs wrote the same place of a memory.
+    pub fn worn(&self) -> Vec<Worn> {
+        let relays = self.host.world.chips.iter().filter_map(|c| match c.acts {
+            Acts::Relay(own) | Acts::Latch(own) => {
+                // What the contacts do, and not what the coil is told.
+                let fell = c.outputs.iter().flatten().map(|o| self.host.world.outputs[*o].fell).max();
+                Some(Worn { part: own.part, count: fell.unwrap_or(0), places: 1 })
+            }
+            _ => None,
+        });
+        let devices = self.host.world.devices.iter();
+        let chips = devices.filter_map(|d| d.act.worn().map(|(count, places)| Worn { part: d.part, count, places }));
+        let brains = self.host.world.brains.iter().filter_map(|b| {
+            let own = b.core.as_ref()?.worn();
+            Some(Worn { part: b.part, count: own.most(), places: own.places() })
+        });
+        relays.chain(chips).chain(brains).collect()
     }
 
     /// What programs do wrong with chips, as the ends of sentences that begin with their names.

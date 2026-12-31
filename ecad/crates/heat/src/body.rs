@@ -2,6 +2,8 @@
 
 use crate::dots::{Dots, Field};
 use ecad_board::{Board, Drill, Footprint, Layer, Pad};
+use ecad_copper::describe_all;
+use ecad_copper::memory::{Digest, Key, Memory};
 use ecad_geom::{MM, Nm, Pt, Rect, pt};
 use ecad_poly::{Fit, PolySet};
 use ecad_rules::Item;
@@ -11,6 +13,7 @@ use ecad_shape::item::Outlines;
 use ecad_signal::Stack;
 use ecad_signal::current::PLATING;
 use rayon::prelude::*;
+use std::sync::Arc;
 
 /// How far a curve may be off.
 const ERROR: Nm = 5000;
@@ -26,15 +29,18 @@ const CELLS: f64 = 120_000.0;
 const MOST_CELLS: f64 = 1_500_000.0;
 const SMALLEST: f64 = 0.2;
 const LARGEST: f64 = 1.0;
+/// The same if it has to be quick.
+const ROUGH: f64 = 10_000.0;
+const COARSE: f64 = 1.5;
 /// Dots are at most this large, in millimetres.
 const DOT: f64 = 0.1;
 pub(crate) const NONE: u32 = u32::MAX;
 
 /// How well a material passes heat on, along the board and through it.
 #[derive(Clone, Copy, PartialEq, Debug)]
-struct Passes {
-    along: f64,
-    through: f64,
+pub struct Passes {
+    pub along: f64,
+    pub through: f64,
 }
 
 /// Glass and epoxy.
@@ -42,9 +48,10 @@ const FR4: Passes = Passes { along: 0.8e-3, through: 0.3e-3 };
 
 /// A sheet of insulation, or of a metal core.
 #[derive(Clone, Copy, PartialEq, Debug)]
-struct Sheet {
-    height: f64,
-    passes: Passes,
+pub struct Sheet {
+    /// In millimetres.
+    pub height: f64,
+    pub passes: Passes,
 }
 
 /// A level of the board that has places of its own.
@@ -85,6 +92,11 @@ pub struct Body<'a> {
     /// How much of the board lies in each numbered cell, in square millimetres, and how long the
     /// edge of the board in it is.
     pub(crate) areas: Vec<(f64, f64)>,
+    /// The case around it.
+    pub(crate) shell: Option<Box<crate::Shell>>,
+    pub(crate) memory: Arc<Memory>,
+    /// Stands for all links.
+    pub(crate) key: Key,
 }
 
 fn passes(material: &str) -> Passes {
@@ -103,7 +115,7 @@ fn passes(material: &str) -> Passes {
 }
 
 /// The sheets of insulation behind each copper layer but the last.
-fn insulation(board: &Board, stack: &Stack) -> Vec<Vec<Sheet>> {
+pub fn insulation(board: &Board, stack: &Stack) -> Vec<Vec<Sheet>> {
     let usual = || {
         let sheets = stack.between.iter();
         sheets.map(|b| vec![Sheet { height: b.height(), passes: FR4 }]).collect()
@@ -197,6 +209,26 @@ fn floors(board: &Board, stack: &Stack) -> Vec<Floor> {
 }
 
 impl<'a> Body<'a> {
+    /// The same board in a case.
+    pub fn within(mut self, case: &dyn crate::Enclose) -> Body<'a> {
+        self.shell = Some(Box::new(case.shell(&self)));
+        self
+    }
+
+    /// The case that it is in.
+    pub fn shell(&self) -> Option<&crate::Shell> {
+        self.shell.as_deref()
+    }
+
+    /// The middle of each cell that has a number, and how much of the board lies in it, in square millimetres.
+    pub fn numbered(&self) -> Vec<(Pt, f64)> {
+        let mut out = vec![(Pt::default(), 0.0); self.areas.len()];
+        for (i, &place) in self.places.iter().enumerate().filter(|p| *p.1 != NONE) {
+            out[place as usize] = (self.middle(i % self.across, i / self.across), self.areas[place as usize].0);
+        }
+        out
+    }
+
     /// The box around the board.
     pub fn bounds(&self) -> Rect {
         self.area.bounds()
@@ -204,6 +236,20 @@ impl<'a> Body<'a> {
 
     /// `None` for a board without any size.
     pub fn new(board: &'a Board) -> Option<Body<'a>> {
+        Body::with(board, Arc::default())
+    }
+
+    /// Takes what didn't change since the last time from `memory`.
+    pub fn with(board: &'a Board, memory: Arc<Memory>) -> Option<Body<'a>> {
+        Body::of(board, CELLS, LARGEST, memory)
+    }
+
+    /// With far fewer cells, for a board that is worked out hundreds of times.
+    pub fn rough(board: &'a Board) -> Option<Body<'a>> {
+        Body::of(board, ROUGH, COARSE, Arc::default())
+    }
+
+    fn of(board: &'a Board, cells: f64, largest: f64, memory: Arc<Memory>) -> Option<Body<'a>> {
         let stack = Stack::of(board);
         let outlines = Outlines::without_rules(board, ERROR);
         let around = || {
@@ -219,7 +265,7 @@ impl<'a> Body<'a> {
         let floors = floors(board, &stack);
         let size = [max.x - min.x, max.y - min.y].map(|v| f64::from(v) / f64::from(MM));
         let all = area.area() / f64::from(MM) / f64::from(MM) * floors.len() as f64;
-        let cell = (all / CELLS).sqrt().clamp(SMALLEST, LARGEST).max((all / MOST_CELLS).sqrt());
+        let cell = (all / cells).sqrt().clamp(SMALLEST, largest).max((all / MOST_CELLS).sqrt());
         let dots = (((cell / DOT / 2.0).ceil() * 2.0) as usize).clamp(4, 16);
         let [across, down] = size.map(|v| ((v / cell).ceil() as usize).max(1));
         let dot = (cell * f64::from(MM) / dots as f64) as Nm;
@@ -240,22 +286,42 @@ impl<'a> Body<'a> {
             floors,
             links: Vec::new(),
             areas: Vec::new(),
+            shell: None,
             area,
+            memory,
+            key: Key::default(),
         };
         body.number(&inside);
-        let along: Vec<Vec<(u32, u32, f64)>> = (0..body.floors.len())
+        let mut same = Digest::new("body");
+        same.shown(&(field, dots, &body.floors));
+        describe_all(&body.area, &mut same);
+        let same = same.done();
+        let (keys, along): (Vec<Key>, Vec<Arc<Vec<(u32, u32, f64)>>>) = (0..body.floors.len())
             .into_par_iter()
             .map(|floor| {
-                let mut copper = Dots::new(field);
-                if let Some(layer) = body.floors[floor].layer {
-                    cover(board, &body.outlines, layer, &mut copper);
-                }
-                body.along(floor, &inside, &copper)
+                let layer = body.floors[floor].layer;
+                let drawn = layer.map_or_else(PolySet::new, |layer| drawn(board, &body.outlines, layer));
+                let mut key = Digest::new("floor");
+                key.key(same).word(floor as u64);
+                describe_all(&drawn, &mut key);
+                let key = key.done();
+                let links = body.memory.or(key, || {
+                    let mut copper = Dots::new(field);
+                    drawn.polygons.iter().for_each(|p| copper.cover(p));
+                    body.along(floor, &inside, &copper)
+                });
+                (key, links)
             })
-            .collect();
-        body.links = along.into_iter().flatten().collect();
+            .unzip();
+        body.links.reserve(along.iter().map(|l| l.len()).sum::<usize>() * 3 / 2);
+        along.iter().for_each(|l| body.links.extend_from_slice(l));
         body.through();
+        let first = body.links.len();
         body.barrels();
+        let mut key = Digest::new("links");
+        keys.iter().for_each(|k| _ = key.key(*k));
+        body.links[first..].iter().for_each(|l| _ = key.word(u64::from(l.0) << 32 | u64::from(l.1)).number(l.2));
+        body.key = key.done();
         Some(body)
     }
 
@@ -471,15 +537,20 @@ impl<'a> Body<'a> {
     }
 }
 
-/// All that is on a layer but texts, which are too thin to matter.
-pub(crate) fn cover(board: &Board, outlines: &Outlines, layer: Layer, dots: &mut Dots) {
+/// All that is on a layer but texts, which are too thin to matter. Polygons overlap.
+pub(crate) fn drawn(board: &Board, outlines: &Outlines, layer: Layer) -> PolySet {
+    let mut all = PolySet::new();
     for item in Item::all(board).filter(|i| i.layers(board).contains(layer)) {
         let can_lack = matches!(item, Item::Pad(..) | Item::Via(_)) && layer.is_copper();
         let is_text = matches!(item, Item::Text(..) | Item::TextBox(..));
         if is_text || can_lack && !outlines.has_copper(item, layer) {
             continue;
         }
-        let area: PolySet = outlines.polygons(item, layer, 0, Fit::Inside);
-        area.polygons.iter().for_each(|p| dots.cover(p));
+        all.append(outlines.polygons(item, layer, 0, Fit::Inside));
     }
+    all
+}
+
+pub(crate) fn cover(board: &Board, outlines: &Outlines, layer: Layer, dots: &mut Dots) {
+    drawn(board, outlines, layer).polygons.iter().for_each(|p| dots.cover(p));
 }

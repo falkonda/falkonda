@@ -99,7 +99,7 @@ const FEWER: usize = 300;
 /// More elements than this make a large board.
 const LARGE: usize = 700;
 /// What an element does that isn't there.
-const NOTHING: Does = Does::Resistor { ohms: 1e9 };
+pub(crate) const NOTHING: Does = Does::Resistor { ohms: 1e9 };
 /// A meter is off by this part of what it reads, and by so many volts.
 const METER: (f64, f64) = (0.01, 0.02);
 /// What a broken board does isn't known as well.
@@ -200,7 +200,7 @@ impl Bench<'_> {
 
     /// The board at rest while some of its inputs, by their elements, have no power.
     pub(crate) fn run_without(&self, unplugged: &[usize]) -> Result<State, String> {
-        self.run_changed(Work::Normal, &|i| unplugged.contains(&i).then_some(NOTHING))
+        self.run_changed(Work::Normal, &|i| unplugged.contains(&i).then_some(NOTHING), None)
     }
 
     /// What could be the cause, the parts that power goes through first.
@@ -302,7 +302,7 @@ impl Bench<'_> {
             }
         };
         let turned = if let Fault::Reversed(part) = fault { Some(part) } else { None };
-        self.run_with(Work::Normal, false, &Other { does: &change, turned, grounded: None }, &Default::default())
+        self.run_with(Work::Normal, false, &Other { turned, ..Other::of(&change) }, &Default::default())
     }
 }
 
@@ -311,10 +311,12 @@ pub(crate) fn shown(view: &View, net: NetId) -> String {
     let name = view.net_name(net);
     let own = name.rsplit('/').next().filter(|n| !n.is_empty()).unwrap_or(name);
     let pin = name.trim_start_matches('/').strip_prefix("Net-(").and_then(|n| n.strip_suffix(')')).and_then(|n| n.split_once('-'));
-    match pin {
+    let own = match pin {
         Some((part, pin)) => format!("{part} pin {}", pin.trim_start_matches("Pad")),
         None => own.to_owned(),
-    }
+    };
+    // Files write it so within a name.
+    own.replace("{slash}", "/")
 }
 
 /// The pin that turns a regulator on, with its number and name.

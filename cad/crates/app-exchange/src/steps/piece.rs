@@ -125,7 +125,7 @@ impl Change {
             if !pieces.is_empty() {
                 let called: Vec<String> = (1..=pieces.len()).map(|i| format!("Piece {i}")).collect();
                 let data = crate::solid::written(&called.iter().map(String::as_str).zip(pieces).collect::<Vec<_>>()).ok()?;
-                let file = p.add(Does::File(st::File { name: format!("{}.step", self.name), data: Arc::new(data) }));
+                let file = p.add(Does::File(st::File { name: format!("{}.step", self.name), data: Arc::new(data), seen: true }));
                 let label = p.free_name(&if result == Blend::New { self.name.clone() } else { format!("{word} {}", self.name) });
                 if let Some(s) = p.step_mut(file) { s.name = label; s.note = NOTE.into(); }
                 let after = there(&p)?;
@@ -163,11 +163,13 @@ impl Act {
 impl Maker<'_> {
     /// Puts what a step changed in as a piece. `false` if this does not lead to the solids of the file.
     pub(super) fn piece(&mut self, name: &str, want: &[Solid]) -> bool {
-        let begun = Instant::now();
-        let most = (if self.part.steps.len() > 8 { EACH * 4 / 3 } else { EACH / 2 }).min(LOST.min(self.most * 2 / 5).saturating_sub(self.lost));
+        let begun = self.pace.now();
+        // The more steps are lost without it, the longer it is worth to wait. Sketches, planes and solids of the file stay in any case.
+        let live = self.part.steps.iter().filter(|s| !matches!(s.does, Does::Sketch(_) | Does::Plane(_) | Does::File(_))).count();
+        let most = (match live { 0..=3 => EACH / 2, 4..=7 => EACH * 4 / 3, _ => EACH * 3 }).min(LOST.min(self.most * 2 / 5).saturating_sub(self.lost));
         if self.missing > 0 || most.is_zero() { return false; }
         let made = self.pieces(name, want, most);
-        if !made { self.lost += begun.elapsed(); }
+        if !made { self.lost += self.pace.since(begun); }
         made
     }
     fn pieces(&mut self, name: &str, want: &[Solid], most: Duration) -> bool {
@@ -182,7 +184,7 @@ impl Maker<'_> {
         let (engine, how) = (self.engine.clone(), Order::default());
         let stop = how.cancel.clone();
         let (say, hear) = std::sync::mpsc::channel();
-        let end = Instant::now() + most;
+        let begun = self.pace.now();
         let (ask, asked) = std::sync::mpsc::channel();
         // A large solid takes long as a whole.
         let faces: usize = change.own.iter().map(|b| b.1.parts.faces.len()).sum();
@@ -191,7 +193,7 @@ impl Maker<'_> {
         if run.is_err() { return false; }
         for by in order {
             if ask.send(by).is_err() { break; }
-            let made = match hear.recv_timeout(end.saturating_duration_since(Instant::now())) { Ok(m) => m, Err(e) => { stop.cancel(); if let std::sync::mpsc::RecvTimeoutError::Timeout = e { loud(|| format!("piece of {name}: takes too long")); } break } };
+            let made = match self.pace.hear(&hear, most.saturating_sub(self.pace.since(begun))) { Ok(m) => m, Err(e) => { stop.cancel(); if let std::sync::mpsc::RecvTimeoutError::Timeout = e { loud(|| format!("piece of {name}: takes too long")); } break } };
             for (p, _, b) in made { if self.same(&b, want) { stop.cancel(); self.take(p, b); return true; }
                 loud(|| format!("piece of {name}: another solid: {:?}\n   not {:?}", b.bodies.iter().map(|b| Measure::of(&b.body).ok()).collect::<Vec<_>>(), want.iter().map(|b| Measure::of(&b.body).ok()).collect::<Vec<_>>())); }
         }
@@ -208,7 +210,7 @@ mod tests {
     fn becomes(own: &[Shape], want: &[Shape]) {
         let (engine, how) = (Engine::default(), Order::default());
         let mut part = Part::new("Bars");
-        for (i, b) in own.iter().enumerate() { part.add(Does::File(st::File { name: format!("{i}.step"), data: Arc::new(crate::solid::written(&[("Bar", b)]).unwrap()) })); }
+        for (i, b) in own.iter().enumerate() { part.add(Does::File(st::File { name: format!("{i}.step"), data: Arc::new(crate::solid::written(&[("Bar", b)]).unwrap()), seen: true })); }
         // Bodies that stay as they are take no part in it.
         let m = |b: &Shape| Measure::of(b).unwrap();
         let mut own: Vec<(Name, Shape)> = engine.build(&part, &how).unwrap().bodies.iter().map(|b| (b.id, b.body.clone())).collect();

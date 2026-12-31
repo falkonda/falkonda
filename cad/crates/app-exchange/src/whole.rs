@@ -3,9 +3,9 @@
 //! their steps.
 use crate::look::{Look, Looks, dress};
 use crate::report::{How, Report};
-use crate::solid::{self, Measure, Solid, Solids, Stand, parted, placed, stands, text};
+use crate::solid::{self, Measure, Solid, Stand, parted, placed, stands, text};
 use crate::parts::{Design, Stood, Whole};
-use crate::{Apart, Bad, Kind, Opened, Res, bad, decode, raw};
+use crate::{Apart, Bad, Kind, Opened, Res, Taken, bad, raw};
 use app_doc::names::Body as Name;
 use app_doc::steps as st;
 use app_doc::{Does, Part};
@@ -55,8 +55,9 @@ fn rebuilt(p: &Part) -> Bodies {
     let Some(b) = Engine::default().build(p, &Order::default()) else { return vec![] };
     b.bodies.iter().enumerate().filter_map(|(i, s)| {
         let l = p.look(s.id);
-        let look = Look { material: Some(app_doc::tables::material(p.material_of(s.id)).id), color: l.rgb().map(app_doc::pic::hex), ..Look::default() };
-        Some((Solid { id: BodyId::mint(format!("exchange:whole:body#{i}")).ok()?, name: Some(l.name).filter(|n| !n.is_empty()), hidden: l.hide, body: s.body.clone() }, look))
+        let faces = s.faces.iter().enumerate().filter_map(|(k, f)| Some((k, *p.faces.get(f)?))).collect();
+        let look = Look { material: Some(app_doc::tables::material(p.material_of(s.id))).filter(|m| m.known()), wear: l.wear(), faces, ..Look::default() };
+        Some((Solid { id: BodyId::mint(format!("exchange:whole:body#{i}")).ok()?, name: Some(l.name).filter(|n| !n.is_empty()), hidden: l.hide, body: s.body.clone(), lay: None }, look))
     }).collect()
 }
 /// Takes the design as it was built, if its own solid could not be read.
@@ -89,8 +90,8 @@ fn changed(designs: &mut Vec<Design>, stood: &mut [Stood]) {
 }
 
 /// A design as a part of its own, if it has steps, and what it came to here if that is needed. `tell` hears the name of every step.
-fn by_itself(ir: &CadIr, name: &str, need: bool, tell: &dyn Fn(&str)) -> Res<(Bodies, Option<(Part, Report)>)> {
-    let (part, report) = crate::steps::part(ir, crate::main_scope(ir)?, name, crate::steps::OF_MANY, &|_, _, s| tell(s));
+fn by_itself(d: &Taken, name: &str, need: bool, tell: &dyn Fn(&str)) -> Res<(Bodies, Option<(Part, Report)>)> {
+    let (part, report) = crate::steps::part(d.ir(), crate::main_scope(d.ir())?, &d.solids, name, crate::steps::OF_MANY, &|_, _, s| tell(s));
     let b = if need { rebuilt(&part) } else { vec![] };
     Ok((b, part.steps.iter().any(|s| !s.off).then_some((part, report))))
 }
@@ -115,10 +116,10 @@ struct Brought { ready: Ready, form: Option<String>, own: Option<(Part, Report)>
 fn bring(p: &str, name: &str, find: Find<'_>, tell: &dyn Fn(&str), apart: &Apart, glance: bool) -> Brought {
     let read = || -> Result<Brought, String> {
         let d = apart.get(p, || find(p).ok_or_else(|| Bad(format!("{}{AWAY}", if p.is_empty() { name } else { last(p) })))).map_err(|e| e.0)?;
-        let (r, form) = solids_of(d.ir()).map_err(|e| e.0)?;
+        let (r, form) = solids_of(&d).map_err(|e| e.0)?;
         // (nothing is said of a file that only has drawings)
         let r = match r { Ok((l, _)) if l.is_empty() && d.ir().design.features.iter().any(|f| matches!(f.definition.operation, Op::Mesh(_))) => Err(ONLY_A_MESH.into()), r => r };
-        let (built, own) = if glance { (vec![], None) } else { by_itself(d.ir(), name, r.is_err(), tell).map_err(|e| e.0)? };
+        let (built, own) = if glance { (vec![], None) } else { by_itself(&d, name, r.is_err(), tell).map_err(|e| e.0)? };
         Ok(Brought { ready: or_rebuilt(r, built), form, own })
     };
     // Whatever is wrong with one file, the others are shown.
@@ -127,7 +128,8 @@ fn bring(p: &str, name: &str, find: Find<'_>, tell: &dyn Fn(&str), apart: &Apart
 }
 
 /// `glance` leaves out all steps and every check: only the solids, each in its place.
-pub fn open(bytes: &[u8], kind: Kind, ir: &CadIr, name: &str, find: Find<'_>, tell: Tell<'_>, apart: &Apart, glance: bool) -> Res<Opened> {
+pub fn open(bytes: &[u8], d: &Taken, name: &str, find: Find<'_>, tell: Tell<'_>, apart: &Apart, glance: bool) -> Res<Opened> {
+    let (kind, ir, solids) = (d.kind, d.ir(), &d.solids);
     let top = top(ir).ok_or_else(|| bad("There is no design in this file."))?;
     let all = stands(ir, &top.id);
     let of: HashMap<&ProductDefinitionId, &ProductDefinition> = ir.model.product_definitions.iter().map(|d| (&d.id, d)).collect();
@@ -137,7 +139,7 @@ pub fn open(bytes: &[u8], kind: Kind, ir: &CadIr, name: &str, find: Find<'_>, te
     // The designs one after the other: their solids, and as parts of their own.
     let mut parts: Vec<(Part, Report)> = vec![];
     let mut ready: HashMap<&ProductDefinitionId, Ready> = HashMap::new();
-    let (looks, solids) = (Looks::new(ir), Solids::default());
+    let looks = Looks::new(ir);
     let (mut odd, mut alas): (Vec<String>, Vec<String>) = (vec![], vec![]);
     let mut with_steps: HashMap<&ProductDefinitionId, usize> = HashMap::new();
     let count = kinds.iter().filter(|d| path(d).is_some()).count();
@@ -145,7 +147,7 @@ pub fn open(bytes: &[u8], kind: Kind, ir: &CadIr, name: &str, find: Find<'_>, te
     let inside = if kind == Kind::Fusion { Some(raw::linked(bytes)?) } else { None };
     let mut alone = |bytes: &[u8], name: &str, at: usize, need: bool| -> Res<(Bodies, Option<usize>)> {
         if glance { return Ok((vec![], None)); }
-        let (b, own) = by_itself(decode(bytes)?.1.ir(), name, need, &|s| tell(at + 1, count.max(at + 1), &format!("{name}: {s}")))?;
+        let (b, own) = by_itself(&Taken::new(bytes)?, name, need, &|s| tell(at + 1, count.max(at + 1), &format!("{name}: {s}")))?;
         let has = own.as_ref().map(|_| parts.len());
         parts.extend(own);
         Ok((b, has))
@@ -167,7 +169,7 @@ pub fn open(bytes: &[u8], kind: Kind, ir: &CadIr, name: &str, find: Find<'_>, te
     for d in &kinds {
         let mut made: Ready = if d.bodies.is_empty() { Ok((vec![], None)) } else {
             let (good, lost, _) = solids.read(&ir.geometry, &d.bodies);
-            or_some(good.into_iter().map(|s| { let l = looks.body(&s.id); (s, l) }).collect(), &lost)
+            or_some(good.into_iter().map(|s| { let l = looks.body(&s); (s, l) }).collect(), &lost)
         };
         if let Some((p, outside)) = path(d) {
             let name = called(d);
@@ -204,13 +206,13 @@ pub fn open(bytes: &[u8], kind: Kind, ir: &CadIr, name: &str, find: Find<'_>, te
 }
 
 /// The solids of a file as they are now, and the name of the configuration they are in.
-pub(crate) fn solids_of(ir: &CadIr) -> Res<(Ready, Option<String>)> {
+pub(crate) fn solids_of(d: &Taken) -> Res<(Ready, Option<String>)> {
+    let ir = d.ir();
     let scope = crate::main_scope(ir)?;
-    let solids = Solids::default();
-    let (now, lost, _) = crate::solid::Past::new(ir, scope, &solids).now();
+    let (now, lost, _) = crate::solid::Past::new(ir, scope, &d.solids).now();
     let looks = Looks::new(ir);
     let form = scope.active_configuration.as_ref().and_then(|a| ir.design.configurations.iter().find(|c| c.id == *a)).and_then(|c| c.name.as_ref()).map(|n| n.as_str().to_string());
-    Ok((or_some(now.into_iter().map(|s| { let l = looks.body(&s.id); (s, l) }).collect(), &lost), form))
+    Ok((or_some(now.into_iter().map(|s| { let l = looks.body(&s); (s, l) }).collect(), &lost), form))
 }
 
 /// Puts every component in its place and looks whether it is there afterwards.
@@ -228,7 +230,7 @@ fn put(all: &[Stand], of: &HashMap<&ProductDefinitionId, &ProductDefinition>, re
         }).collect();
         let Some(moved) = moved else { report.exact = false; report.add(&label, How::Lost("It could not be put in its place.".into())); continue };
         let bodies: Vec<Solid> = moved.iter().map(|m| m.0.clone()).collect();
-        let id = part.add(Does::File(st::File { name: format!("{}.step", called(d)), data: Arc::new(text(&bodies)?) }));
+        let id = part.add(Does::File(st::File { name: format!("{}.step", called(d)), data: Arc::new(text(&bodies)?), seen: true }));
         if let Some(q) = part.step_mut(id) { q.name = label.clone(); q.note = "A component of the assembly, as an exact solid in its place.".into(); }
         wanted.push((id, report.steps.len(), moved));
         report.exact &= but.is_none();
@@ -245,7 +247,7 @@ fn put(all: &[Stand], of: &HashMap<&ProductDefinitionId, &ProductDefinition>, re
         if std::env::var_os("EXCHANGE_LOUD").is_some() { for l in &left { eprintln!("  wanted {:?}", l.1); } for h in &here { eprintln!("  here   {:?}", h.1); } }
         if !fine || !left.is_empty() || here.len() != want.len() { report.exact = false; report.steps[*line].how = How::Lost("It did not come out the same.".into()); }
     }
-    dress(&mut part, &looks, &mut report.notes);
+    dress(&mut part, &looks, &built.bodies, &mut report.notes);
     report.solids = built.bodies.len();
     if report.solids == 0 { return Err(nothing(&report)); }
     report.designs = Some(parts.len());
@@ -265,7 +267,7 @@ mod tests {
         let f = std::fs::read(format!("{}/tests/data/f3d/box_edited.f3d", env!("CARGO_MANIFEST_DIR"))).unwrap();
         let p = crate::open(&f, "Box").unwrap().part;
         let b = rebuilt(&p);
-        assert_eq!((b.len(), b[0].1.material), (1, Some("steel")));
+        assert_eq!((b.len(), b[0].1.material.map(|m| m.name)), (1, Some("Steel, mill finish")));
         let (b, why) = or_rebuilt(Err("Body could not be read: 2 wires: not closed.".into()), b).unwrap();
         assert_eq!(b.len(), 1);
         assert_eq!(why.unwrap(), "This is how it was after an earlier step. The last solid in its file cannot be read: 2 wires: not closed.");

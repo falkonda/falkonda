@@ -44,13 +44,15 @@ pub struct Material {
     pub care: Care,
     /// What it looks like while nobody has said anything else.
     pub look: Wear,
+    /// The material that lends it its strength and the numbers that the file it came from does not have.
+    pub like: Option<&'static str>,
 }
 
 const fn coat(skin: Skin) -> Wear { Wear::Coat(Coat { skin, tint: Tint::Orange }) }
 const fn dyed(skin: Skin, tint: Tint) -> Wear { Wear::Coat(Coat { skin, tint }) }
 /// Name, density, stiffness, poisson, yields, leads, grows, stores, softens, shines.
 type Row = (&'static str, &'static str, [f64; 9]);
-const fn of(group: Group, care: Care, look: Wear, (id, name, n): Row) -> Material { Material { id, name, group, density: n[0], stiffness: n[1], poisson: n[2], yields: n[3], leads: n[4], grows: n[5], stores: n[6], softens: n[7], shines: n[8], care, look } }
+const fn of(group: Group, care: Care, look: Wear, (id, name, n): Row) -> Material { Material { id, name, group, density: n[0], stiffness: n[1], poisson: n[2], yields: n[3], leads: n[4], grows: n[5], stores: n[6], softens: n[7], shines: n[8], care, look, like: None } }
 
 /// Looked up on 28 and 30 December 2026: MakeItFrom, EN 1993-1-2 and EN 1563, the data sheets of Swiss Steel (1.4301), Nolte and Direct
 /// Plastics (PETG), Xometry and Formlabs (PA12, resin), Polymaker, BASF and UltiMaker (other prints), Ensinger (plastics to machine),
@@ -120,14 +122,19 @@ pub const MATERIALS: [Material; 50] = {
 };
 /// Chips, sockets and all else on a board, taken together. Nobody chooses it for a part.
 const ELECTRONICS: Material = of(Group::Board, Care::None, dyed(Skin::Matte, Tint::Grey), ("electronics", "Electronics", [1.8, 15e3, 0.3, 60.0, 1.0, 10.0, 0.9, 85.0, 0.9]));
+/// A file came without a material, and nobody has chosen one yet. It weighs nothing, for a made-up weight would look like a real one.
+pub const UNKNOWN: Material = of(Group::Other, Care::None, coat(Skin::Blasted), ("unknown", "Not chosen yet", [0.0; 9]));
 /// The ones that programs before version 13 of the file know.
 const FIRST: [&str; 8] = ["al6061", "al7075", "steel", "inox", "petg", "pa12", "fr4", "electronics"];
+/// Whether it says from where some of its numbers are, which programs before version 40 of the file can't read.
+pub fn lent(id: &str) -> bool { id.starts_with(OWN) && id.split('|').count() > 13 }
 /// Whether a program from before knows this material.
 pub fn long_known(id: &str) -> bool { id.is_empty() || FIRST.contains(&id) }
 
 /// The first one for a name that is not known.
 pub fn material(id: &str) -> &'static Material {
     if id == ELECTRONICS.id { return &ELECTRONICS; }
+    if id == UNKNOWN.id { return &UNKNOWN; }
     if id.starts_with(OWN) { if let Some(m) = own(id) { return m; } }
     MATERIALS.iter().find(|m| m.id == id).unwrap_or(&MATERIALS[0])
 }
@@ -147,6 +154,7 @@ fn own(id: &str) -> Option<&'static Material> {
 fn parse(id: &str) -> Option<Material> {
     let l: Vec<&str> = id.strip_prefix(OWN)?.split('|').collect();
     let [name, group, care, look, ref n @ ..] = l[..] else { return None };
+    let (n, like) = match n { [n @ .., like] if n.len() == 9 => (n, Some(*like).filter(|l| !l.is_empty())), n => (n, None) };
     let n: [f64; 9] = n.iter().map(|v| v.parse().ok().filter(|v: &f64| v.is_finite())).collect::<Option<Vec<f64>>>()?.try_into().ok()?;
     let group = *Group::ALL.get(group.parse::<usize>().ok()?)?;
     let care = *CARES.get(care.parse::<usize>().ok()?)?;
@@ -155,7 +163,7 @@ fn parse(id: &str) -> Option<Material> {
         None => { let (s, t) = look.split_once(' ')?; Wear::Coat(Coat { skin: *Skin::ALL.get(s.parse::<usize>().ok()?)?, tint: *Tint::ALL.get(t.parse::<usize>().ok()?)? }) }
     };
     let keep = |s: &str| -> &'static str { Box::leak(s.to_string().into_boxed_str()) };
-    let m = of(group, care, look, (keep(id), keep(name), n));
+    let m = Material { like: like.map(keep), ..of(group, care, look, (keep(id), keep(name), n)) };
     (!name.is_empty() && Amount::ALL.iter().all(|a| { let (lo, hi) = a.range(); (lo..=hi).contains(&a.of(&m)) })).then_some(m)
 }
 const CARES: [Care; 5] = [Care::None, Care::Prints, Care::Brittle, Care::Grain, Care::Soft];
@@ -165,20 +173,24 @@ impl Material {
     pub fn grams(&self, volume: f64) -> f64 { volume * self.density / 1000.0 }
     /// Printed, moulded or cut from plastic, so thinner walls hold.
     pub fn plastic(&self) -> bool { matches!(self.group, Group::Printed | Group::Plastic | Group::Board) }
-    /// Made by the user.
+    /// Made by the user, or brought along by a file.
     pub fn own(&self) -> bool { self.id.starts_with(OWN) }
+    /// Whether anybody has said what it is.
+    pub fn known(&self) -> bool { self.id != UNKNOWN.id }
     /// The id that says all of this. A name can't have what divides the numbers.
     pub fn written(&self) -> String {
         let place = |s: Option<usize>| s.unwrap_or(0);
         let look = match self.look { Wear::Paint(c) => hex(c), Wear::Coat(c) => format!("{} {}", place(Skin::ALL.iter().position(|s| *s == c.skin)), place(Tint::ALL.iter().position(|t| *t == c.tint))) };
-        let name: String = self.name.chars().filter(|c| *c != '|' && !c.is_control()).collect();
+        let clean = |s: &str| s.chars().filter(|c| *c != '|' && !c.is_control()).collect::<String>();
+        let name = clean(self.name);
+        let like = self.like.map_or(String::new(), |l| format!("|{}", clean(l)));
         let n = [self.density, self.stiffness, self.poisson, self.yields, self.leads, self.grows, self.stores, self.softens, self.shines].map(|v| v.to_string()).join("|");
-        format!("{OWN}{}|{}|{}|{look}|{n}", name.trim(), place(Group::ALL.iter().position(|g| *g == self.group)), place(CARES.iter().position(|c| *c == self.care)))
+        format!("{OWN}{}|{}|{}|{look}|{n}{like}", name.trim(), place(Group::ALL.iter().position(|g| *g == self.group)), place(CARES.iter().position(|c| *c == self.care)))
     }
     /// The same with another name, as one of the user's own.
     pub fn called(&self, name: &str) -> Option<&'static Material> { own(&Material { name: Box::leak(name.trim().to_string().into_boxed_str()), ..*self }.written()) }
     pub fn looking(&self, look: Wear) -> Option<&'static Material> { own(&Material { look, ..*self }.written()) }
-    pub fn with(&self, a: Amount, v: f64) -> Option<&'static Material> { let mut m = *self; *a.at(&mut m) = v; own(&m.written()) }
+    pub fn with(&self, a: Amount, v: f64) -> Option<&'static Material> { let mut m = *self; *a.at(&mut m) = v; if a == Amount::Yields { m.like = None; } own(&m.written()) }
 
     // ---- finishes ----
 
@@ -239,7 +251,7 @@ impl Amount {
     pub fn range(self) -> (f64, f64) {
         match self { Amount::Density => (0.01, 25.0), Amount::Yields => (0.01, 10_000.0), Amount::Stiffness => (0.1, 1e6), Amount::Poisson => (0.0, 0.49), Amount::Leads => (0.001, 3000.0), Amount::Grows => (0.0, 1000.0), Amount::Stores => (0.01, 20.0), Amount::Softens => (0.0, 3000.0) }
     }
-    fn at(self, m: &mut Material) -> &mut f64 {
+    pub(crate) fn at(self, m: &mut Material) -> &mut f64 {
         match self { Amount::Density => &mut m.density, Amount::Yields => &mut m.yields, Amount::Stiffness => &mut m.stiffness, Amount::Poisson => &mut m.poisson, Amount::Leads => &mut m.leads, Amount::Grows => &mut m.grows, Amount::Stores => &mut m.stores, Amount::Softens => &mut m.softens }
     }
     pub fn of(self, m: &Material) -> f64 { let mut m = *m; *self.at(&mut m) }

@@ -139,6 +139,31 @@ fn sees_a_gap_in_the_ground() {
 }
 
 #[test]
+fn says_what_cuts_the_ground_and_what_a_signal_bears() {
+    let troubles = |d: &Drawing, net: &str| {
+        let board = d.board();
+        let net = board.nets.iter().position(|n| n == net).unwrap();
+        advisor(&board).troubles(ecad_board::NetId(net as u32))
+    };
+    assert!(troubles(&Drawing::good(), "/CLK").is_empty());
+    let mut d = Drawing::good();
+    d.planes[0].2 = SLOT;
+    // Nobody knows what made this one.
+    assert_eq!(troubles(&d, "/CLK")[0].cause, None);
+    d.copper.push(track("/LED", "In1.Cu", 0.2, &[(50.0, 1.0), (50.0, 44.0)]));
+    let [clock] = &troubles(&d, "/CLK")[..] else { panic!() };
+    assert_eq!(clock.cause.as_deref(), Some("The track of LED cuts it open on In1.Cu. Lay that one on another layer there."));
+    assert!(clock.is_flaw() && clock.over.len() == 2 && (13.0..15.0).contains(&clock.aside.unwrap()));
+    // A pair bears the same gap, and this is known, too.
+    let [pair] = &troubles(&d, "/USB_D+")[..] else { panic!() };
+    assert!(!pair.is_flaw() && pair.part > 0.0, "{pair:?}");
+    // So does the clock a short one.
+    d.planes[0].2 = "(xy 1 1) (xy 49 1) (xy 49 31) (xy 51 31) (xy 51 1) (xy 99 1) (xy 99 59) (xy 1 59)";
+    let [clock] = &troubles(&d, "/CLK")[..] else { panic!() };
+    assert!(!clock.is_flaw() && clock.aside.unwrap() < 2.0, "{clock:?}");
+}
+
+#[test]
 fn does_not_mind_a_gap_with_ground_right_behind_it() {
     let mut d = Drawing::good();
     d.planes[0].2 = SLOT;

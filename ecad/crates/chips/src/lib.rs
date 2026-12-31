@@ -11,15 +11,21 @@
 //! ```
 
 mod air;
+mod cards;
 mod colour;
 mod convert;
 mod glow;
 mod lamp;
 mod letters;
 mod one;
+mod blink;
 mod bus;
 mod clock;
+mod dacs;
 mod memory;
+mod split;
+mod stores;
+mod meters;
 mod motion;
 mod noise;
 mod port;
@@ -27,6 +33,7 @@ mod screen;
 mod servo;
 pub mod steps;
 mod slave;
+mod sensors;
 mod sound;
 mod waves;
 mod wire;
@@ -237,6 +244,12 @@ pub trait Act: Debug + Send + Sync {
         None
     }
 
+    /// How often the place was written that was written most, for memories that this wears out, and how many
+    /// places were written at all.
+    fn worn(&self) -> Option<(u32, usize)> {
+        None
+    }
+
     /// What the program does wrong with it, as the end of a sentence that begins with its name.
     fn warns(&self) -> Option<&'static str> {
         None
@@ -348,13 +361,16 @@ impl Model {
     /// The pin that a pad is, by what it is called and by its number in a package with so many pins.
     pub fn pin(&self, name: &str) -> Option<usize> {
         // The line above a name says nothing that isn't known here.
-        let name = name.to_uppercase().replace("~{", "").replace('}', "");
+        let name = name.to_uppercase().replace("~{", "").replace("_{", "").replace('}', "");
         let bare = |own: &str| own.strip_prefix("~{").and_then(|o| o.strip_suffix('}')).is_some_and(|o| o == name);
         let is = |own: &&str, word: &str| own.split('|').any(|o| o == word || bare(o));
         // The whole name comes first, then the parts of one like `DO/IO1`.
         let whole = self.pins.iter().position(|p| is(p, &name));
         let mut words = name.split(|c: char| !c.is_ascii_alphanumeric() && c != '_');
-        whole.or_else(|| words.find_map(|w| self.pins.iter().position(|p| is(p, w))))
+        let own = whole.or_else(|| words.find_map(|w| self.pins.iter().position(|p| is(p, w))));
+        // Some programs put the number of the pin behind its name.
+        let bare = name.trim_end_matches(|c: char| c.is_ascii_digit()).strip_suffix('_');
+        own.or_else(|| self.pins.iter().position(|p| bare.is_some_and(|b| is(p, b))))
     }
 
     /// The number of a pin in a package with so many of them.
@@ -364,7 +380,7 @@ impl Model {
     }
 }
 
-static MODELS: [&[Model]; 13] = [
+static MODELS: [&[Model]; 19] = [
     air::MODELS,
     clock::MODELS,
     colour::MODELS,
@@ -378,6 +394,12 @@ static MODELS: [&[Model]; 13] = [
     screen::MODELS,
     sound::MODELS,
     waves::MODELS,
+    sensors::MODELS,
+    meters::MODELS,
+    dacs::MODELS,
+    blink::MODELS,
+    split::MODELS,
+    stores::MODELS,
 ];
 
 /// How much of the start of a word fits a name, with `#` for a digit.

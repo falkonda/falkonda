@@ -79,7 +79,7 @@ impl Film {
                 takes.push(Take { step: s.id, weight: 0.55, how: How::Draw, lines, solids: was.clone(), seen: None });
                 continue;
             }
-            if let Some(l) = b.trails.get(&s.id) { takes.push(Take { step: s.id, weight: 0.55, how: How::Draw, lines: l.iter().map(|l| app_engine::smooth(&l.1)).collect(), solids: was.clone(), seen: None }); continue; }
+            if let Some(l) = b.trails.get(&s.id) { takes.push(Take { step: s.id, weight: 0.55, how: How::Draw, lines: l.iter().map(|l| crate::curve::drawn(&s.does, &l.1)).collect(), solids: was.clone(), seen: None }); continue; }
             // planes and the like leave every shape as it is
             if d.bodies.len() == was.len() && d.bodies.iter().zip(&was).all(|(a, b)| a.key == b.key) { continue; }
             let frame = match &s.does {

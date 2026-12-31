@@ -65,6 +65,36 @@ nRF52840 and ATmega328.
 
 As a command: `ecad pins my-board.kicad_pcb` shows it, and `--write` does it.
 
+## Swap gates and pins that do the same
+
+A chip with four gates doesn't care which gate does which job, and a bus driver doesn't care which line carries which bit. The
+tracks do: swapped the right way, they are short and cross less.
+
+1. Place the parts first.
+2. Open **Place** and take **Swap gates and pins that do the same**.
+3. Look at the lines. **Now** and **Swapped** switch between them. On the right is what changes, part by part.
+4. Take the tick away from a part that has to stay as it is.
+5. Click the button at the bottom right. It says how many swaps it makes. The schematic and the board change together. Then lay the tracks (`Shift W`).
+
+**Only two of them:** select their two pads on the board first (hold `Shift` for the second one), then open the same page.
+**A chip that Falkonda doesn't know:** select all pads that do the same, open the page, and tick that they do.
+
+It swaps gates and amplifiers, the inputs of a gate, lines of a bus driver or level shifter, resistors in one case, and
+pins and pairs of an FPGA within a bank (Xilinx 7 series and newer, iCE40, ECP5). Pins of plugs stay, and so do clocks, memory and
+everything that Falkonda isn't sure about. Nets that have tracks stay too, unless you tick **Also nets with tracks, which are then laid again**.
+
+For an FPGA, a file with the new pins is written into the folder `program-pins` next to the board: `.xdc`, `.pcf` or `.lpf`.
+
+```text
+$ ecad swap my-board.kicad_pcb
+U1: 4 gates, 4 times 2 inputs of a gate can change places
+  U1A and U1B change places: A1, B1, Q1, A2, B2, Q2
+  U1C and U1D change places: A3, B3, Q3, A4, B4, Q4
+2 swaps: 116 mm with 4 crossings instead of 133 mm with 22 crossings in straight lines
+```
+
+That shows it, and `--write` does it. `ecad swap my-board.kicad_pcb U1A U1C` swaps just these two.
+
 ## Use a finished layout again
 
 Many boards have the same circuit several times: four channels, six drivers, two regulators. Finish one of them, and
@@ -143,8 +173,10 @@ Widths, gaps, vias and net classes have [a page of their own](routing-rules.md).
 - `Q` lays many at once: hold the mouse button and draw a rough line from one part to another.
   Everything that connects the two gets a track along your line, side by side. `V` on the way goes
   on on the other side. To lay only one, zoom in and start on its pad. If the result is not
-  what you meant, change the width or what may be pushed in the panel, and it is laid again.
-- `M` moves a part with its tracks.
+  what you meant, change the width or what may be pushed in the panel, and it is laid again. If some find no room, a button offers the width with which
+  more of them fit.
+- `M` moves a part with its tracks. All tracks of a bus turn off together, side by side, and other tracks make way. What
+  finds no room is shown, never left out silently: try another place, or press `T` to leave the tracks where they are.
 - `L` makes tracks equally long.
 - `X` leads all pads of a chip out.
 - `P` draws a copper area, `B` fills all of them again.
@@ -169,6 +201,21 @@ many, only at some parts, or only in an area.
 
 Around the pads and tracks of a supply it lays an area of copper on the outer layers where there is room for one. That
 carries more current and stays cooler. It goes away with the tracks, and *Areas of copper for supplies* switches it off.
+
+### Round corners
+
+New tracks turn at 45 degrees. Choose **Round** under *Corners* in the panel beside the track, and they bend in arcs
+instead, also those that you draw with `Q`. The radius is as large as you say, or smaller where there is no room.
+Tracks side by side bend around one middle. Round tracks stay round when others push them, and sharp ones sharp.
+
+For tracks that are there already: select them and press **Round corners** or **Sharp corners** at the right. For all of
+them at once, take **Make the corners of tracks round** in the list **Route**. As a command:
+
+```text
+$ ecad curve my-board.kicad_pcb
+$ ecad curve my-board.kicad_pcb USB_D+ --radius 1.5
+$ ecad curve my-board.kicad_pcb --sharp
+```
 
 ## Rows of vias
 
@@ -195,6 +242,30 @@ At the right you choose what it forbids, also pads or whole parts, and on which 
 `ecad keep-out my-board.kicad_pcb 100,60 120,80`.
 
 A copper area has the same ticks for its layers, so one area can fill several of them.
+
+On a large board, filling takes some seconds. Select one area and press **Fill only what is selected** at the right: the
+others keep their copper, but for those that must make room. As a command, with the name of an area, a net or a layer:
+`ecad fill my-board.kicad_pcb --only GND@B.Cu`.
+
+## Teardrops
+
+A teardrop is copper that makes a track wider where it meets a pad or via. The track doesn't tear off there so easily, and
+a hole that is drilled a little beside its place still meets it.
+
+- **Route** > **Teardrops** switches them on for the whole board, or only for the pads, vias and parts that you selected.
+  Sides can be straight or curved, and there are three sizes. **Switch off** takes them away.
+- One pad or via has a tick **Teardrops** at the right when you select it.
+- They follow when you move something. New pads and vias get them too, once they are on for the whole board.
+- `Ctrl Z` takes all of it back.
+
+```sh
+ecad teardrops my-board.kicad_pcb            # how many there are
+ecad teardrops my-board.kicad_pcb on         # the whole board
+ecad teardrops my-board.kicad_pcb on J1 GND  # only this part and this net
+ecad teardrops my-board.kicad_pcb off --only vias
+```
+
+Boards of KiCad 7 and older can't say what wants teardrops. Save them once in a newer KiCad.
 
 ## Line up parts
 

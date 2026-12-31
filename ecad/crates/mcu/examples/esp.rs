@@ -1,8 +1,8 @@
-//! Runs a program on an ESP32-C6 without a board, and shows what it says:
+//! Runs a program on an ESP32 without a board, and shows what it says:
 //! `esp flash.bin [seconds] [pins] [say TEXT]`. With `pins` every change of a pin is shown. The text is typed
 //! after half a second, with `\n` for the key Enter.
 
-use ecad_mcu::{Esp, Stop};
+use ecad_mcu::{Esp, EspKind, EspModel, Stop};
 use std::io::Write;
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -11,13 +11,31 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let seconds: f64 = args.get(1).map_or(Ok(1.0), |s| s.parse())?;
     let shows = args.iter().any(|a| a == "pins");
     let file = std::fs::read(path)?;
+    // Which chip it is for stands in the head of the program.
+    let first = file.first() != Some(&0xE9);
+    let model = match file.get(12) {
+        _ if first => EspModel::First,
+        Some(0) => EspModel::First,
+        Some(5) => EspModel::C3,
+        Some(9) => EspModel::S3,
+        Some(16) => EspModel::H2,
+        _ => EspModel::C6,
+    };
     let size = file.len().next_power_of_two().max(4 << 20);
-    let mut esp = Esp::new(&file, size, 40e6);
+    let mut esp = match args.iter().find(|a| a.starts_with("ESP32")) {
+        // By the name of a module, with all that is in it.
+        Some(name) => {
+            let kind = EspKind::of(name).ok_or("This is no such module.")?;
+            Esp::start(&ecad_mcu::read(&file)?, kind, kind.model.quartz())?
+        }
+        None => Esp::new(model, &file, size, model.quartz()),
+    };
     if shows {
-        esp.watch(0x7FFF_FFFF);
+        // Nobody holds up the pin that asks for a program at the start.
+        esp.watch(if model == EspModel::First { !1 } else { u128::MAX });
     }
     let mut typed = args.iter().position(|a| a == "say").and_then(|k| args.get(k + 1));
-    let mut pins = [ecad_mcu::Pin::Free; 31];
+    let mut pins = [ecad_mcu::Pin::Free; 49];
     let begun = std::time::Instant::now();
     let mut until = 0.0;
     while until < seconds {
@@ -63,6 +81,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         until / took,
         esp.hz() / 1e6
     );
+    let missing = esp.misses();
+    if !missing.is_empty() {
+        eprintln!("not simulated: {}", missing.join(", "));
+    }
     eprintln!("{}", esp.state());
     Ok(())
 }

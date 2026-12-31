@@ -2,7 +2,7 @@
 
 use crate::field::{LIGHT, PerMetre, Section};
 use crate::hole::{AtLayer, capacitance};
-use crate::loss::Losses;
+use crate::loss::{Losses, Surface};
 use crate::stack::{Place, Stack};
 use ecad_geom::Nm;
 use std::collections::HashMap;
@@ -74,6 +74,11 @@ impl Coupling {
 const PER_MILLIMETRE: f64 = 1e9;
 
 impl Lines {
+    /// The copper of the board, for working out what it loses.
+    pub fn surface(&self) -> Surface {
+        self.stack.surface()
+    }
+
     pub fn new(stack: Stack) -> Lines {
         Lines { stack, known: RwLock::default(), cuts: RwLock::default(), losses: RwLock::default(), holes: RwLock::default() }
     }

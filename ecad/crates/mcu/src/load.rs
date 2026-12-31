@@ -1,6 +1,6 @@
 //! Reads a program as the usual tools write it: Intel HEX, ELF, or plain bytes.
 
-use crate::esp::image::{RISC, place_of_files};
+use crate::esp::image::{RISC, XTENSA, place_of_files};
 use std::fmt;
 use std::path::Path;
 
@@ -8,7 +8,7 @@ use std::path::Path;
 #[derive(Clone, PartialEq, Eq, Debug, Default)]
 pub struct Firmware {
     pub pieces: Vec<(u32, Vec<u8>)>,
-    /// The processor that an ELF file names: 83 is an AVR, 40 an ARM, 243 a RISC-V.
+    /// The processor that an ELF file names: 83 is an AVR, 40 an ARM, 94 an Xtensa, 243 a RISC-V.
     pub machine: Option<u16>,
     /// Only bytes, so nothing tells whether it is a program at all.
     pub is_plain: bool,
@@ -102,7 +102,7 @@ pub fn read(bytes: &[u8]) -> Result<Firmware, Trouble> {
 pub fn open(path: &Path) -> Result<Firmware, Trouble> {
     let bytes = std::fs::read(path).map_err(|_| Trouble("This file can't be read.".to_owned()))?;
     let mut out = read(&bytes)?;
-    let is_for_flash = out.machine == Some(RISC) || out.is_plain && bytes[0] == 0xE9;
+    let is_for_flash = matches!(out.machine, Some(RISC | XTENSA)) || out.is_plain && bytes[0] == 0xE9;
     // A file with a table of what is where has everything already.
     let is_whole = out.is_plain && bytes.get(0x8000..0x8002) == Some(&[0xAA, 0x50]);
     if is_for_flash && !is_whole {
@@ -148,6 +148,10 @@ fn beside(path: &Path) -> Option<Vec<(u32, Vec<u8>)>> {
 /// Pieces of 256 bytes, each with its place and the kind of chip that it is for.
 fn uf2(bytes: &[u8]) -> Result<Firmware, Trouble> {
     const RP2040: u32 = 0xE48B_FF56;
+    /// The RP2040, then the nRF52840, nRF52833 and nRF52832, the last one under four names.
+    const KNOWN: [u32; 7] =
+        [RP2040, 0xADA5_2840, 0x621E_937A, 0x1B57_745F, 0x7272_1D4E, 0x6F75_2678, 0x239A_0029];
+    let mut own = None;
     let mut out = Firmware::default();
     let word = |b: &[u8], at: usize| u32::from_le_bytes([b[at], b[at + 1], b[at + 2], b[at + 3]]);
     let mut blocks = bytes.chunks_exact(512);
@@ -162,19 +166,20 @@ fn uf2(bytes: &[u8]) -> Result<Firmware, Trouble> {
         if flags & 1 != 0 {
             continue;
         }
-        if family != RP2040 {
-            // A file may hold programs for several kinds.
+        if !KNOWN.contains(&family) || own.is_some_and(|own| own != family) {
+            // A file may hold programs for several kinds. The first one is taken.
             continue;
         }
         if size > 476 {
             return trouble(format!("Block {} of the file is damaged.", k + 1));
         }
+        own = Some(family);
         out.machine = Some(40);
         out.put(at, &b[32..32 + size]);
         (seen, wants) = (seen + 1, word(b, 24));
     }
     if seen == 0 {
-        return trouble("This program is for another kind of processor than RP2040.");
+        return trouble("This program is for another kind of processor.");
     }
     if !blocks.remainder().is_empty() || seen < wants {
         return trouble("The file is cut off.");
@@ -224,7 +229,7 @@ fn elf(bytes: &[u8]) -> Result<Firmware, Trouble> {
     }
     let parts = || -> Option<Firmware> {
         let mut out = Firmware { machine: short(18), entry: long(24)?, ..Firmware::default() };
-        if out.machine == Some(RISC) {
+        if matches!(out.machine, Some(RISC | XTENSA)) {
             // Its larger pieces have holes that lie over others, so only its sections tell what is there.
             let (table, size, count) =
                 (long(32)? as usize, short(46)? as usize, short(48)? as usize);

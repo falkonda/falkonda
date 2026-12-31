@@ -1,4 +1,5 @@
 use crate::Outcome;
+use crate::cable;
 use ecad_compute::{Choice, Compute};
 use ecad_product::{By, Cable, End, Finding, Fix, Level, Link, Member, Place, Product, Spot, Whole, cables, family, how, join_sure, judge, make, members, suggest, wires};
 use ecad_together::{Body, bodies, clashes, stand};
@@ -52,10 +53,14 @@ pub fn run(file: &str, words: &[&str]) -> Outcome {
             join(&mut product, boards, [a, b], options)?;
         }
         ["cut", plug] => {
-            let end = end(plug)?;
-            let link = product.link_of(&end).ok_or(format!("{plug} is not joined to anything"))?;
-            println!("took out {}", product.links.remove(link).title());
+            let link = cable::link(&product, plug)?;
+            println!("took out {}", product.cut(link).title());
         }
+        [what @ ("branch" | "bundle" | "unbundle" | "way" | "length" | "colour" | "color"), ref rest @ ..] => {
+            let boards = boards(&product);
+            cable::change(&mut product, boards, what, rest)?;
+        }
+        ["drawing", out, ref which @ ..] => return cable::drawing(&Whole::new(&product, boards(&product)), Path::new(out), which),
         ["suggest"] => {
             let found = suggest(&Whole::new(&product, boards(&product)));
             for s in &found {
@@ -185,7 +190,7 @@ fn no_board(product: &Product, name: &str) -> String {
     format!("there is no board {name}, but {}", names.join(", "))
 }
 
-fn end(text: &str) -> Result<End, String> {
+pub fn end(text: &str) -> Result<End, String> {
     End::parse(text).ok_or(format!("{text} is not a plug of a board, such as Main.J3"))
 }
 
@@ -196,7 +201,7 @@ fn by(by: &By) -> String {
     }
 }
 
-fn joined(links: &[Link]) {
+pub fn joined(links: &[Link]) {
     links.iter().for_each(|l| println!("joined {}  {}", l.title(), by(&l.by)));
 }
 
@@ -227,6 +232,12 @@ fn new(path: &Path, projects: &[&str]) -> Outcome {
     Ok(ExitCode::SUCCESS)
 }
 
+/// `1=2,2=1`.
+pub fn pairs(text: &str) -> Result<Vec<[String; 2]>, String> {
+    let pair = |p: &str| p.split_once('=').map(|(a, b)| [a.trim().to_owned(), b.trim().to_owned()]).ok_or(format!("{p} is not a pair such as 1=2"));
+    text.split(',').map(pair).collect()
+}
+
 fn join(product: &mut Product, boards: Boards, plugs: [&str; 2], options: &[&str]) -> Result<(), String> {
     let ends = [end(plugs[0])?, end(plugs[1])?];
     if ends[0] == ends[1] {
@@ -248,8 +259,7 @@ fn join(product: &mut Product, boards: Boards, plugs: [&str; 2], options: &[&str
             "--by-name" => by_name = true,
             "--pins" => {
                 let text = options.next().ok_or("--pins needs pairs such as 1=2,2=1")?;
-                let pair = |p: &str| p.split_once('=').map(|(a, b)| [a.trim().to_owned(), b.trim().to_owned()]).ok_or(format!("{p} is not a pair such as 1=2"));
-                link.pins = Some(text.split(',').map(pair).collect::<Result<_, _>>()?);
+                link.pins = Some(pairs(text)?);
             }
             _ => return Err(format!("unknown option {o}")),
         }
@@ -271,7 +281,7 @@ fn join(product: &mut Product, boards: Boards, plugs: [&str; 2], options: &[&str
     Ok(())
 }
 
-fn line(f: &Finding) -> String {
+pub fn line(f: &Finding) -> String {
     let level = match f.level {
         Level::Wrong => "wrong",
         Level::Doubt => "look",
@@ -299,6 +309,7 @@ fn show(product: &Product, boards: Boards, json: bool) -> Outcome {
         let wire = wires::used(&whole, i).filter(|_| l.cable().is_some()).and_then(|u| u.wire);
         println!("{}  {}{}", l.title(), by(&l.by), wire.map(|w| format!(", {} wires of {}", whole.links[i].wires.len(), family::wire_name(w))).unwrap_or_default());
     }
+    cable::bundles(&whole);
     let open = suggest(&whole).len();
     if open > 0 {
         println!("{open} more seem to belong together: ecad product FILE suggest");
@@ -336,22 +347,30 @@ fn as_json(whole: &Whole, found: &[Finding]) -> serde_json::Value {
         json!({ "number": i + 1, "level": format!("{:?}", f.level).to_lowercase(), "kind": f.kind, "says": f.says, "help": f.help,
             "link": f.link.map(|l| product.links[l].title()), "can_fix": f.fix.is_some(), "is_accepted": f.is_accepted, "places": places.collect::<Vec<_>>() })
     });
-    json!({ "name": product.name, "boards": boards.collect::<Vec<_>>(), "links": links.collect::<Vec<_>>(), "findings": findings.collect::<Vec<_>>() })
+    let bundles = product.bundles.iter().map(|b| {
+        let ways = b.ways.iter().map(|w| json!({ "from": w.ends[0].to_string(), "to": w.ends[1].to_string(), "length_mm": w.length_mm }));
+        json!({ "name": b.name, "ways": ways.collect::<Vec<_>>() })
+    });
+    json!({ "name": product.name, "bundles": bundles.collect::<Vec<_>>(), "boards": boards.collect::<Vec<_>>(), "links": links.collect::<Vec<_>>(), "findings": findings.collect::<Vec<_>>() })
 }
 
 fn pins(product: &Product, boards: Boards, plug: &End) -> Outcome {
     let whole = Whole::new(product, boards);
     whole.plug(plug)?;
     let link = product.link_of(plug).ok_or(format!("{plug} is not joined to anything"))?;
-    let (l, seen) = (&product.links[link], &whole.links[link]);
-    // The asked one first.
-    let k = usize::from(l.ends[0] != *plug);
-    println!("{}  {}", l.title(), by(&l.by));
-    for w in &seen.wires {
-        let nets = whole.nets_of(seen, w).map(|n| n.map_or("-".to_owned(), |n| whole.title(n)));
-        println!("{:>4} {:<24} {:>4} {}", w.numbers[k], nets[k], w.numbers[1 - k], nets[1 - k]);
+    // A cable that branches has several.
+    for (l, seen) in product.links.iter().zip(&whole.links).filter(|(l, _)| l.has(plug)) {
+        // The asked one first.
+        let k = usize::from(l.ends[0] != *plug);
+        println!("{}  {}", l.title(), by(&l.by));
+        for w in &seen.wires {
+            let nets = whole.nets_of(seen, w).map(|n| n.map_or("-".to_owned(), |n| whole.title(n)));
+            println!("{:>4} {:<24} {:>4} {}", w.numbers[k], nets[k], w.numbers[1 - k], nets[1 - k]);
+        }
     }
-    if let Some(made) = cables::cables(&whole).iter().find(|m| m.link == link) {
+    if let Some(made) = cables::harnesses(&whole).iter().find(|m| m.links.contains(&link)) {
+        println!();
+        cable::wires(made);
         println!();
         for o in cables::orders(std::slice::from_ref(made)) {
             println!("{} {}  {}  {}", o.count, o.unit, o.what, o.number);

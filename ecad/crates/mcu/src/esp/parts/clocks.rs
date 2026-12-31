@@ -1,6 +1,7 @@
 //! Clocks, what stays on while the chip sleeps, what is burnt in, and the parts that aren't digital.
 
-use super::{FAST, HZ, Parts, QUARTZ, SLOW, base, due, reset, source, ticks_of};
+use super::super::model::Model;
+use super::{FAST, HZ, Parts, SLOW, base, due, reset, source, ticks_of};
 
 /// A quartz for a watch, if one is there.
 const WATCH: f64 = 32_768.0;
@@ -10,13 +11,19 @@ const LONG: u64 = (1 << 48) - 1;
 impl Parts {
     /// Ticks of a cycle of the processor, by what is chosen now.
     fn processor_step(&self) -> u32 {
+        match self.model() {
+            Model::C6 => {}
+            Model::C3 | Model::S3 => return self.c3_step(),
+            Model::H2 => return self.h2_step(),
+            Model::First => return self.first_step(),
+        }
         let from = self.bits(base::CLOCKS + 0x110, 16, 2);
         let by = self.get(base::CLOCKS + 0x118);
         match from {
-            0 => QUARTZ as u32 * ((by & 0xFF) + 1),
+            0 => self.quartz() as u32 * ((by & 0xFF) + 1),
             1 if by >> 16 & 1 != 0 => (HZ / 120_000_000) as u32,
             // 480 MHz divided by three, and by what is chosen.
-            1 => 3 * ((by >> 8 & 0xFF) + 1),
+            1 => (HZ / 160_000_000) as u32 * ((by >> 8 & 0xFF) + 1),
             _ => (HZ as f64 / FAST) as u32 * ((by & 0xFF) + 1),
         }
     }
@@ -28,28 +35,34 @@ impl Parts {
             self.renew(k, now);
         }
         match k {
-            0x110 | 0x118 => {
-                let step = self.processor_step();
-                if step != self.step {
-                    self.step = step;
-                    self.hunger.is_new = true;
-                    self.is_urgent = true;
-                }
-            }
+            0x110 | 0x118 => self.see_step(),
             0x00..=0x14 => self.see_serials(now),
             0x38 => self.see_light(now),
             _ => {}
         }
     }
 
+    /// The processor may have another clock now.
+    pub(super) fn see_step(&mut self) {
+        let step = self.processor_step();
+        if step != self.step {
+            self.step = step;
+            self.hunger.is_new = true;
+            self.is_urgent = true;
+        }
+    }
+
     /// A part begins anew, because the program pulls its reset.
-    fn renew(&mut self, k: u32, now: u64) {
-        // Its registers, how many bytes of them, its interrupt, its moment, and its wires with their rest.
+    pub(super) fn renew(&mut self, k: u32, now: u64) {
+        // Its registers, how many bytes of them, its interrupt, its moment, and its signals with their rest.
         let (at, size, source, moment, wires, rest) = match k {
             0x20 => (base::WIRES, 0x100, source::WIRES, Some(due::WIRES), 45..47, true),
+            0x1E0 => (base::MORE_WIRES, 0x100, source::MORE_WIRES, Some(due::MORE_WIRES), 55..57, true),
             // What is in the memory of the pulses stays.
             0x2C => (base::PULSES, 0x100, source::PULSES, Some(due::PULSES), 71..73, false),
             0x34 => (base::LIGHT, 0x1000, source::LIGHT, Some(due::LIGHT), 0..6, false),
+            0x204 => (base::MORE_BRIDGE, 0x1000, source::MORE_BRIDGE, Some(due::MORE_BRIDGE), 140..146, false),
+            0x21C => (base::MORE_BUS, 0x1000, source::MORE_BUS, Some(due::MORE_BUS), 0..0, false),
             0x80 => (base::VOLTS, 0x1000, source::VOLTS, Some(due::VOLTS), 0..0, false),
             0x94 => (base::COUNTS, 0x1000, source::COUNTS, None, 0..0, false),
             0x9C => (base::BRIDGE, 0x1000, source::BRIDGE, Some(due::BRIDGE), 87..93, false),
@@ -66,13 +79,16 @@ impl Parts {
             self.set(*word, *value);
         }
         match k {
-            0x20 => self.wires = Default::default(),
+            0x20 => self.wires[0] = Default::default(),
+            0x1E0 => self.wires[1] = Default::default(),
             0x2C => self.pulses = Default::default(),
             0x34 => self.light = Default::default(),
             0x80 => self.volts = Default::default(),
             0x94 => self.counts = Default::default(),
-            0x9C => self.bridge = Default::default(),
-            _ => self.bus = Default::default(),
+            0x9C => self.bridges[0] = Default::default(),
+            0x204 => self.bridges[1] = Default::default(),
+            0x21C => self.buses[1] = Default::default(),
+            _ => self.buses[0] = Default::default(),
         }
         if let Some(moment) = moment {
             self.set_due(moment, u64::MAX);
@@ -87,6 +103,8 @@ impl Parts {
     pub(super) fn slow(&self) -> f64 {
         match self.bits(base::LOW_CLOCKS, 0, 2) {
             1 => WATCH,
+            // The older ones can take a part of their fast one.
+            2 if self.model().is_like_c3() || self.has_lines => self.speeds().own / 256.0,
             _ => SLOW,
         }
     }
@@ -95,18 +113,27 @@ impl Parts {
     pub(super) fn begin_measure(&mut self, group: usize, value: u32, now: u64) {
         if value >> 31 != 0 {
             let at = base::TIMERS + group as u32 * 0x1000;
-            let hz = [SLOW, FAST / 256.0, WATCH, SLOW][(value >> 13 & 3) as usize];
-            let count = f64::from(value >> 16 & 0x7FFF);
-            let ends = now + ticks_of(count, hz);
-            let found = (count * (HZ / QUARTZ) as f64 / hz) as u32;
-            self.measured[group] = (ends, found);
+            let (count, hz) = self.measures(value);
+            self.measured[group] = (now + ticks_of(count, hz), (count * self.speeds().quartz / hz) as u32);
             self.set(at + 0x68, value);
         }
     }
 
+    /// How many cycles of which slow clock are measured.
+    fn measures(&self, conf: u32) -> (f64, f64) {
+        let hz = [SLOW, self.speeds().own / 256.0, WATCH, SLOW][(conf >> 13 & 3) as usize];
+        (f64::from(conf >> 16 & 0x7FFF), hz)
+    }
+
     pub(super) fn read_measure(&self, group: usize, k: u32, now: u64) -> u32 {
-        let value = self.get(base::TIMERS + group as u32 * 0x1000 + k);
-        let (ends, found) = self.measured[group];
+        let conf = base::TIMERS + group as u32 * 0x1000 + 0x68;
+        let value = self.get(conf - 0x68 + k);
+        let (ends, mut found) = self.measured[group];
+        if self.has(conf, 12) && !self.has(conf, 31) {
+            // It measures again and again by itself, from the start of the chip on.
+            let (count, hz) = self.measures(self.get(conf));
+            found = (count * self.speeds().quartz / hz) as u32;
+        }
         let is_ready = now >= ends;
         match k {
             0x68 => value & !(1 << 15) | u32::from(is_ready) << 15,
@@ -164,6 +191,13 @@ impl Parts {
     pub(super) fn burn_fuses(&mut self) {
         // An address of its own that nobody has: the second bit says that nobody gave it out.
         self.be_one_of(self.number);
+        match self.model() {
+            Model::C6 => {}
+            Model::C3 => return self.burn_c3(),
+            Model::S3 => return self.burn_s3(),
+            Model::H2 => return self.burn_h2(),
+            Model::First => return self.burn_first(),
+        }
         self.set(base::FUSES + 0x48, 0xFFFE_0242);
         // Revision 0.2 of the chip, 4 MB of flash not inside.
         self.set(base::FUSES + 0x50, 2 << 18 | 3 << 27);
@@ -179,7 +213,7 @@ impl Parts {
     }
 
     /// Puts a value into the second block, from a bit on.
-    fn burn(&mut self, bit: u32, value: u32) {
+    pub(super) fn burn(&mut self, bit: u32, value: u32) {
         let at = base::FUSES + 0x5C + bit / 32 * 4;
         let both = u64::from(value) << (bit % 32);
         self.set(at, self.get(at) | both as u32);
@@ -233,14 +267,18 @@ impl Parts {
             // Nobody burns anything in, so it is idle.
             base::FUSES if k == 0x1D0 => self.get(at) & !15 | 1,
             base::LOW_ANALOG if k == 0 => self.get(at) & !(1 << 25),
-            // Two sources of chance, which only have to look like that.
-            base::LOW_PARTS if k == 0x08 => {
-                self.chance = self.chance.wrapping_mul(0x5851_F42D_4C95_7F2D).wrapping_add(now | 1);
-                (self.chance >> 32) as u32
+            // Chance only has to look like that. The ESP32-H2 has it at a second place since version 1.2.
+            base::LOW_PARTS if k == 0x08 || k == 0x0C && self.model() == Model::H2 => {
+                self.any_number(now)
             }
-            base::LOW_PINS if k == 0x24 => self.levels() & 0xFF,
+            base::LOW_PINS if k == 0x24 => self.levels() as u32 & 0xFF,
             _ => self.get(at),
         }
+    }
+
+    pub(super) fn any_number(&mut self, now: u64) -> u32 {
+        self.chance = self.chance.wrapping_mul(0x5851_F42D_4C95_7F2D).wrapping_add(now | 1);
+        (self.chance >> 32) as u32
     }
 
     pub(super) fn write_low(&mut self, at: u32, value: u32, now: u64) {

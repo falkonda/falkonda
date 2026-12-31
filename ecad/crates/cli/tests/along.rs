@@ -63,6 +63,14 @@ fn a_bus_goes_along_a_line() {
     assert!(is_done && said.contains("1 of 1 tracks laid along the line: D1"), "{said}");
     assert!(read().tracks.is_empty());
 
+    // With round corners.
+    let round = folder.0.join("round.kicad_pcb");
+    let to = round.to_str().unwrap();
+    let (is_done, said) = along(&file, &["U1", "30,5", "J1", "--curved", "3", "-o", to]);
+    assert!(is_done && said.contains("5 of 5 tracks"), "{said}");
+    let arcs = ecad_board::Board::open(&round).unwrap().tracks.iter().filter(|t| t.arc().is_some()).count();
+    assert!(arcs >= 10, "{arcs}");
+
     // All of them, over the back in the middle.
     let (is_done, said) = along(&file, &["U1", "20,5", "via", "40,5", "via", "J1"]);
     assert!(is_done && said.contains("5 of 5 tracks") && said.contains("wrote"), "{said}");

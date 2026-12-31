@@ -1,7 +1,10 @@
 //! The file that says which boards belong together, and what joins them. It is JSON, like the project files
 //! beside it. What this version does not know in it stays there.
 
+use crate::bundle::{Bundle, Node, Way};
+use crate::color::Color;
 use serde_json::{Map, Value, json};
+use std::collections::BTreeMap;
 use std::fmt;
 use std::path::{Path, PathBuf};
 
@@ -11,7 +14,7 @@ pub const ENDING: &str = "ecad_product";
 const MARK: &str = "ecad_product";
 const VERSION: u64 = 1;
 
-type Rest = Map<String, Value>;
+pub(crate) type Rest = Map<String, Value>;
 
 /// Boards that are one thing together.
 #[derive(Clone, PartialEq, Debug, Default)]
@@ -19,6 +22,8 @@ pub struct Product {
     pub name: String,
     pub boards: Vec<Used>,
     pub links: Vec<Link>,
+    /// Cables that run together, by [`Product::tie`].
+    pub bundles: Vec<Bundle>,
     /// What somebody has looked at and found right, by [`crate::Finding::key`].
     pub accepted: Vec<String>,
     rest: Rest,
@@ -65,6 +70,8 @@ pub struct Link {
     pub pins: Option<Vec<[String; 2]>>,
     /// Millimetres between the two boards if one plug sits in the other. Worked out from the plugs if left open.
     pub gap_mm: Option<f64>,
+    /// What somebody chose for a wire, by its pin at the first end. All others get a colour by what they do.
+    pub colors: BTreeMap<String, Color>,
     rest: Rest,
 }
 
@@ -120,7 +127,7 @@ impl fmt::Display for End {
 
 impl Link {
     pub fn new(a: End, b: End, by: By) -> Link {
-        Link { ends: [a, b], by, pins: None, gap_mm: None, rest: Rest::new() }
+        Link { ends: [a, b], by, pins: None, gap_mm: None, colors: BTreeMap::new(), rest: Rest::new() }
     }
 
     pub fn cable(&self) -> Option<&Cable> {
@@ -207,12 +214,40 @@ impl Product {
             if gap_mm.is_some() {
                 l.remove("gap_mm");
             }
-            out.links.push(Link { ends, by, pins, gap_mm, rest: l });
+            let mut colors = BTreeMap::new();
+            if let Some(Value::Object(all)) = l.remove("colours") {
+                for (pin, value) in all {
+                    let text = value.as_str().unwrap_or_default();
+                    colors.insert(pin, Color::parse(text).ok_or(format!("{value} in it is not the colour of a wire, such as RD"))?);
+                }
+            }
+            out.links.push(Link { ends, by, pins, gap_mm, colors, rest: l });
+        }
+        for mut b in take_objects(&mut rest, "bundles") {
+            let mut bundle = Bundle { name: take_text(&mut b, "name").ok_or("a bundle in it has no name")?, ..Bundle::default() };
+            for mut w in take_objects(&mut b, "ways") {
+                let mut end = |key: &str| {
+                    let text = take_text(&mut w, key).ok_or(format!("a way of {} in it lacks one of its ends", bundle.name))?;
+                    Node::parse(&text).ok_or(format!("{text} in it is neither a plug nor a branch"))
+                };
+                let ends = [end("from")?, end("to")?];
+                let length_mm = w.remove("length_mm").and_then(|v| v.as_f64()).filter(|v| *v > 0.0 && v.is_finite());
+                let length_mm = length_mm.ok_or(format!("a way of {} in it has no length", bundle.name))?;
+                bundle.ways.push(Way { ends, length_mm, rest: w });
+            }
+            if let Some(why) = bundle.trouble() {
+                return Err(format!("the bundle {} in it can't be made: {why}", bundle.name));
+            }
+            bundle.is_bare = b.remove("bare").and_then(|v| v.as_bool()).unwrap_or(false);
+            bundle.rest = b;
+            out.bundles.push(bundle);
         }
         if let Some(Value::Array(all)) = rest.remove("accepted") {
             out.accepted = all.iter().filter_map(|v| v.as_str().map(str::to_owned)).collect();
         }
         out.rest = rest;
+        // Somebody may have changed the ways by hand.
+        out.settle();
         Ok(out)
     }
 
@@ -244,7 +279,29 @@ impl Product {
             if let Some(gap) = l.gap_mm {
                 o.insert("gap_mm".to_owned(), json!(gap));
             }
+            if !l.colors.is_empty() {
+                let all = l.colors.iter().map(|(pin, c)| (pin.clone(), json!(c.code())));
+                o.insert("colours".to_owned(), Value::Object(all.collect()));
+            }
             o.extend(l.rest.clone());
+            Value::Object(o)
+        });
+        let bundles = self.bundles.iter().map(|b| {
+            let ways = b.ways.iter().map(|w| {
+                let mut o = Rest::new();
+                o.insert("from".to_owned(), json!(w.ends[0].to_string()));
+                o.insert("to".to_owned(), json!(w.ends[1].to_string()));
+                o.insert("length_mm".to_owned(), json!(w.length_mm));
+                o.extend(w.rest.clone());
+                Value::Object(o)
+            });
+            let mut o = Rest::new();
+            o.insert("name".to_owned(), json!(b.name));
+            o.insert("ways".to_owned(), Value::Array(ways.collect()));
+            if b.is_bare {
+                o.insert("bare".to_owned(), json!(true));
+            }
+            o.extend(b.rest.clone());
             Value::Object(o)
         });
         let mut o = Rest::new();
@@ -252,6 +309,9 @@ impl Product {
         o.insert("name".to_owned(), json!(self.name));
         o.insert("boards".to_owned(), Value::Array(boards.collect()));
         o.insert("links".to_owned(), Value::Array(links.collect()));
+        if !self.bundles.is_empty() {
+            o.insert("bundles".to_owned(), Value::Array(bundles.collect()));
+        }
         if !self.accepted.is_empty() {
             o.insert("accepted".to_owned(), json!(self.accepted));
         }
@@ -302,6 +362,7 @@ impl Product {
     pub fn remove(&mut self, name: &str) {
         self.boards.retain(|b| b.name != name);
         self.links.retain(|l| l.ends.iter().all(|e| e.board != name));
+        self.settle();
     }
 
     pub fn rename(&mut self, old: &str, new: &str) -> Result<(), String> {
@@ -313,8 +374,10 @@ impl Product {
             return Err(format!("There is another board with the name {new}"));
         }
         let ends = self.links.iter_mut().flat_map(|l| l.ends.iter_mut().map(|e| &mut e.board));
+        let nodes = self.bundles.iter_mut().flat_map(|b| &mut b.ways).flat_map(|w| &mut w.ends);
+        let nodes = nodes.filter_map(|n| if let Node::Plug(e) = n { Some(&mut e.board) } else { None });
         let names = self.boards.iter_mut().map(|b| &mut b.name);
-        names.chain(ends).filter(|n| *n == old).for_each(|n| new.clone_into(n));
+        names.chain(ends).chain(nodes).filter(|n| *n == old).for_each(|n| new.clone_into(n));
         Ok(())
     }
 
@@ -324,7 +387,7 @@ impl Product {
         folder.join(used.project.split('/').collect::<PathBuf>())
     }
 
-    /// The link of a plug, if it has one.
+    /// The link of a plug, if it has one. A cable that branches has several: then the first.
     pub fn link_of(&self, end: &End) -> Option<usize> {
         self.links.iter().position(|l| l.has(end))
     }
@@ -340,9 +403,17 @@ impl Product {
         true
     }
 
-    /// Joins two plugs. A plug sits in one place only, so what was at either goes.
+    /// Takes a link out, and what of a bundle was only there for it.
+    pub fn cut(&mut self, link: usize) -> Link {
+        let gone = self.links.remove(link);
+        self.settle();
+        gone
+    }
+
+    /// Joins two plugs. A plug sits in one place only, so what was at either goes. [`Product::branch`] leaves it.
     pub fn join(&mut self, link: Link) -> usize {
         self.links.retain(|l| !link.ends.iter().any(|e| l.has(e)));
+        self.settle();
         self.links.push(link);
         self.links.len() - 1
     }

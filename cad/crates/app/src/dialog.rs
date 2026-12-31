@@ -76,10 +76,11 @@ impl App {
         save(self, "Save as", &name, ("Project", END), |a, p| a.save_to(p));
     }
     pub fn open_dialog(&mut self) {
-        let guests = self.guests.maker.as_ref().map_or(vec![], |m| m.ends());
+        let guests = self.maker().map_or(vec![], |m| m.ends());
         let s = |l: &[&str]| l.iter().map(|x| (*x).to_string()).collect::<Vec<_>>();
         let folder = self.set.folder.clone();
-        ask(self, Ask { title: "Open".into(), name: None, kinds: vec![("Everything it can open".into(), [s(&[END, "f3d", "f3z", "sldprt", "sldasm", "step", "stp", "p21", "dxf", "svg", "stl", "3mf", "obj", "ply", "png", "jpg", "jpeg", app_board::END]), guests].concat()), ("Projects".into(), s(&[END])), ("Circuit boards of KiCad".into(), s(&[app_board::END])), ("Fusion 360".into(), s(&["f3d", "f3z"])), ("SolidWorks".into(), s(&["sldprt", "sldasm"])), ("STEP".into(), s(&["step", "stp", "p21"])), ("Meshes".into(), s(&app_mesh::Kind::ENDS)), ("Drawings".into(), s(&app_bring::Kind::ENDS))], folder: (!folder.is_empty()).then(|| folder.into()) }, |a, p| a.open_path(p));
+        let boards = (!self.has_parts()).then(|| vec![("Circuit boards".to_string(), guests.clone())]);
+        ask(self, Ask { title: "Open".into(), name: None, kinds: boards.unwrap_or_else(|| vec![("Everything it can open".into(), [s(&[END, "f3d", "f3z", "sldprt", "sldasm", "step", "stp", "p21", "dxf", "svg", "stl", "3mf", "obj", "ply", "png", "jpg", "jpeg", app_board::END]), guests].concat()), ("Projects".into(), s(&[END])), ("Circuit boards of KiCad".into(), s(&[app_board::END])), ("Fusion 360".into(), s(&["f3d", "f3z"])), ("SolidWorks".into(), s(&["sldprt", "sldasm"])), ("STEP".into(), s(&["step", "stp", "p21"])), ("Meshes".into(), s(&app_mesh::Kind::ENDS)), ("Drawings".into(), s(&app_bring::Kind::ENDS))]), folder: (!folder.is_empty()).then(|| folder.into()) }, |a, p| a.open_path(p));
     }
     /// Asks for a circuit board and makes a case around it.
     pub fn board_dialog(&mut self) { self.ask_board(|a, p| a.bring_board(p)); }
@@ -90,6 +91,11 @@ impl App {
         ask(self, Ask { title: "Choose a circuit board".into(), name: None, kinds: vec![("Circuit boards of KiCad".into(), vec![app_board::END.into()])], folder: (!folder.is_empty()).then(|| folder.into()) }, then);
     }
     pub fn open_folder(&mut self, p: &Path) { self.show_place(p.to_path_buf(), false); }
+    /// Opens a page of the web in the browser.
+    pub fn open_page(&mut self, url: &str) {
+        let u = url.to_string();
+        self.worker.later(move |_| { let r = system::show(Path::new(&u), false); move |a: &mut App| if let Err(e) = r { a.tell(&format!("The page cannot be opened: {e}"), Some(("Copy its address", act(move |a| a.clip = Some(u.clone()))))); } });
+    }
     /// Opens the folder a file lies in, with the file picked.
     pub fn show_file(&mut self, p: &Path) { self.show_place(p.to_path_buf(), true); }
     fn show_place(&mut self, p: PathBuf, file: bool) {
@@ -181,6 +187,8 @@ mod system {
     #[cfg(not(windows))]
     pub fn ask(_: &Ask) -> Result<Option<PathBuf>, String> { Err("it is not built yet for this system".into()) }
     pub fn show(p: &Path, file: bool) -> Result<(), String> {
+        // the file manager of Windows opens a folder instead of a page whose address has a "?" in it
+        if cfg!(windows) && p.to_str().is_some_and(|u| u.starts_with("https://")) { return std::process::Command::new("rundll32").arg("url.dll,FileProtocolHandler").arg(p).spawn().map(|_| ()).map_err(|e| e.to_string()); }
         let mut c = std::process::Command::new(if cfg!(windows) { "explorer" } else { "open" });
         if file && cfg!(windows) { c.arg(format!("/select,{}", p.display())); } else { c.arg(if file { p.parent().unwrap_or(p) } else { p }); }
         c.spawn().map(|_| ()).map_err(|e| e.to_string())

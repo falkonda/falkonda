@@ -38,7 +38,7 @@ fn a_change_holds_at_once_and_can_be_undone_even_after_saving() {
         serde_json::from_slice::<Value>(&std::fs::read(dir.join("a.kicad_pro")).unwrap()).unwrap()
     };
 
-    let mut sizes = Sizes::of(&board).unwrap();
+    let mut sizes = Sizes::of(&board);
     assert_eq!(sizes.get(ALL_NETS, Size::Track), 0.3);
     sizes.set(ALL_NETS, Size::Track, Some(0.25)).unwrap();
     sizes.add_class("Power").unwrap();
@@ -80,7 +80,7 @@ fn a_change_holds_at_once_and_can_be_undone_even_after_saving() {
 #[test]
 fn limits_never_take_a_size_back_in_silence() {
     let (mut board, dir) = board("limits");
-    let mut sizes = Sizes::of(&board).unwrap();
+    let mut sizes = Sizes::of(&board);
     let note = sizes.set(ALL_NETS, Size::Track, Some(0.12)).unwrap().unwrap();
     assert!(note.contains("Thinnest track is now 0.12 mm"), "{note}");
     let note = sizes.set(ALL_NETS, Size::Hole, Some(0.2)).unwrap().unwrap();
@@ -99,7 +99,7 @@ fn limits_never_take_a_size_back_in_silence() {
 fn factories_say_what_they_cannot_make_and_what_costs_more() {
     let (board, dir) = board("factory");
     let [jlc, pcbway, osh, aisler] = FACTORIES;
-    let mut sizes = Sizes::of(&board).unwrap();
+    let mut sizes = Sizes::of(&board);
     for f in FACTORIES {
         let is_right = match f.judge(&sizes, 2) {
             Verdict::Fine => ["JLCPCB", "OSH Park"].contains(&f.name),
@@ -136,7 +136,7 @@ fn factories_say_what_they_cannot_make_and_what_costs_more() {
 #[test]
 fn classes_and_their_nets() {
     let (mut board, dir) = board("classes");
-    let mut sizes = Sizes::of(&board).unwrap();
+    let mut sizes = Sizes::of(&board);
     assert_eq!(sizes.free_name(), "Class 1");
     sizes.add_class("One").unwrap();
     sizes.add_class("Two").unwrap();
@@ -168,7 +168,7 @@ fn classes_and_their_nets() {
 #[test]
 fn says_when_a_gap_is_too_large_for_the_pads() {
     let (board, dir) = board("pads");
-    let mut sizes = Sizes::of(&board).unwrap();
+    let mut sizes = Sizes::of(&board);
     let roles = Roles::of(&board);
     assert!(too_large(&board, &roles, &sizes).is_empty());
     sizes.set(ALL_NETS, Size::Gap, Some(0.25)).unwrap();
@@ -196,11 +196,61 @@ fn vias_between_pins_may_go_down_to_the_limits() {
     let board =
         Board::parse(BLANK.trim_end().strip_suffix(')').unwrap().to_owned() + &part + ")").unwrap();
     let roles = Roles::of(&board);
-    let mut sizes = Sizes::of(&board).unwrap();
+    let mut sizes = Sizes::of(&board);
     sizes.set(ALL_NETS, Size::Track, Some(0.1)).unwrap();
     sizes.set(ALL_NETS, Size::Gap, Some(0.125)).unwrap();
     let found = too_large(&board, &roles, &sizes);
     assert!(found.len() == 1 && found[0].contains("U2"), "{found:?}");
     sizes.set_limit(Limit::Via, 0.4).unwrap();
     assert!(too_large(&board, &roles, &sizes).is_empty());
+}
+
+/// Boards of KiCad 5 keep their rules themselves. They hold as they are, and go to the project once somebody
+/// changes one, as KiCad does it.
+#[test]
+fn the_rules_of_an_old_board_go_to_its_project() {
+    let dir = std::env::temp_dir().join(format!("ecad-sizes-old-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("a.kicad_pcb");
+    let text = r#"(kicad_pcb (version 20171130) (host pcbnew 5.1.5) (general (thickness 1.6))
+      (layers (0 F.Cu signal) (31 B.Cu signal) (44 Edge.Cuts user))
+      (setup (last_trace_width 0.25) (user_trace_width 0.4) (user_via 0.9 0.5) (trace_clearance 0.2) (zone_clearance 0.508)
+        (trace_min 0.15) (via_min_size 0.45) (edge_width 0.05) (pad_size 1.5 1.7) (pad_drill 0.8)
+        (pad_to_mask_clearance 0.05) (aux_axis_origin 1 2) (pcbplotparams (layerselection 0x010fc_ffffffff)))
+      (net 0 "") (net 1 +5V) (net 2 A)
+      (net_class Default "" (clearance 0.18) (trace_width 0.25) (via_dia 0.8) (via_drill 0.4) (uvia_dia 0.3) (uvia_drill 0.1)
+        (add_net A))
+      (net_class Power "" (clearance 0.3) (trace_width 1.2) (via_dia 0.8) (via_drill 0.4) (uvia_dia 0.3) (uvia_drill 0.1)
+        (add_net +5V))
+      (segment (start 0 0) (end 5 0) (width 1.2) (layer F.Cu) (net 1)))"#;
+    std::fs::write(&path, text).unwrap();
+    let mut board = Board::open(&path).unwrap();
+    let before = board.doc.write(Default::default());
+
+    let mut sizes = Sizes::of(&board);
+    assert_eq!((sizes.get(ALL_NETS, Size::Gap), sizes.get("Power", Size::Track)), (0.18, 1.2));
+    assert_eq!((sizes.limit(Limit::Track), sizes.limit(Limit::Via)), (0.15, 0.45));
+    assert_eq!(sizes.classes()[0].nets, ["+5V"]);
+    sizes.set("Power", Size::Track, Some(1.0)).unwrap();
+    sizes.put(&mut board, "Change the rules");
+    assert_eq!((width_of(&board, "A"), width_of(&board, "+5V")), (250_000, 1_000_000));
+    assert_eq!(board.undo().as_deref(), Some("Change the rules"), "all of it is one change");
+    assert_eq!(board.doc.write(Default::default()), before);
+    assert_eq!(width_of(&board, "+5V"), 1_200_000);
+    board.redo();
+
+    std::fs::write(&path, board.doc.write(Default::default())).unwrap();
+    keep(&mut board, &path).unwrap();
+    let now = Board::open(&path).unwrap();
+    assert_eq!((width_of(&now, "A"), width_of(&now, "+5V")), (250_000, 1_000_000));
+    let text = std::fs::read_to_string(&path).unwrap();
+    assert!(!text.contains("net_class") && !text.contains("trace_min"));
+    assert!(text.contains("aux_axis_origin") && text.contains("pad_to_mask_clearance") && text.contains("pcbplotparams"));
+    let project: Value = serde_json::from_slice(&std::fs::read(dir.join("a.kicad_pro")).unwrap()).unwrap();
+    let design = &project["board"]["design_settings"];
+    assert_eq!(design["track_widths"], json!([0.0, 0.4]));
+    assert_eq!(design["via_dimensions"][1], json!({ "diameter": 0.9, "drill": 0.5 }));
+    assert_eq!(design["defaults"]["board_outline_line_width"], 0.05);
+    assert_eq!(design["defaults"]["pads"]["height"], 1.7);
+    std::fs::remove_dir_all(&dir).unwrap();
 }

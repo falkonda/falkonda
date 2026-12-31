@@ -73,7 +73,8 @@ that made them, so a selection survives a rebuild.
 - `app` is a library with a small program (`main.rs`). `Who` is the name, the version and what the desktop knows the window by.
 - **The case leads** (`app-case/src/order.rs`). "Give it another size" and the places in an opened plug (`Case::wide`, `deep`, `high`, `Own::wall`, `along`) are wishes for the board. The case itself stays around the board as it is, so nothing is shown that does not fit yet. `order` says what the board has to change, or which number would work. "Change the board" gives that to the guest (`Guest::fit`); once the board is saved and fits, the case takes it over by itself (`has_followed`). Any other change of the board is offered as before. Without a guest the list stays, for doing it by hand. Such files are version 5.
 - **Other ways to begin** (`Maker::starts`) stand at the left of the page with all projects, such as the lessons for a first board. `Maker::shown` hears of the first picture, and `app::run` gives a mistake back, for a program that watches over its window itself.
-- **OpenGL** (`WGPU_BACKEND=gl`) is for computers where nothing else draws. It cannot read depths, so inner corners are not darkened there (`Gpu::plain`).
+- **Which half shows** (31 December, `uses.rs`, `set::Uses`): 3D parts, circuit boards or both. Everything is always installed; what is not wanted is only not shown: first page, menus, search, guide, settings. `App::has_parts`, `has_boards` and `maker()` say it, and a new place that offers one of the two asks them. `Maker::told` brings what an installer was told; `Unsaid` from there means a new version over an older one, which always had both. Without it the very first start asks, with nothing chosen beforehand. The other half comes back with the row at the left of the page with all projects, in Settings, Parts and boards, or by opening such a file. Without a `Maker` nothing of it shows. Tests: `walk_uses.rs`.
+- **OpenGL** (`WGPU_BACKEND=gl`) is for computers where nothing else draws. It cannot read depths, so inner corners are not darkened there (`Gpu::plain`). It works from OpenGL 3.3 on: such cards have no compute shaders and no buffers that every shader can read, so the program asks for no more than the card has, and the colours and the bending go there as a picture (`Gpu::bare`, `list.rs` in `app-draw`). A test compares both ways on any card.
 - Tests: `walk_guest.rs`, with a guest that only writes down what it is told.
 - New versions of the whole program (`renew.rs`, since 28 December): a `Maker` can bring a `Renewal`, which finds and installs them. This program shows a sign in the bar, "New version 0.3.0", which comes only while nobody points up there, and gives way to its icon after "Later" or in a narrow window. What hangs from it (`Sheet::Ready`) tells up to four points of what is new, those under a heading that begins with "New" or "What", and restarts. Everything is on the page Settings, New versions. `Guest::at_work` can say what a restart would end. To restart, everything closes as usual (`go_close`), and only then the other version is put in place, so a board that is not saved is asked about first. Without a `Renewal` nothing of it shows. Tests: `walk_renew.rs`.
 
@@ -105,6 +106,41 @@ that made them, so a selection survives a rebuild.
 - When the gap cannot close and only a part of a hole or a boss was picked, the card offers to take all of its faces (`Mend::Erase`).
 - A free-form face beside the gap only goes on within its own surface, an upright wall along its lines. In the console `.replace` reads planes that look along X, Y or Z.
 - `Del` on a face of a file from another program starts the tool, as no step made that face.
+
+**Faces that are offset** (31 December, file version 37). `Push` in `app-doc`, `.offset(d,…)` in the script, `kern-occt/src/grow/push.rs` in the kernel.
+- Rounds beside a moved face go along and keep their radius. Where a face meets others than before, `heal.rs` cuts space anew.
+- A face that runs smoothly into a wall which stays, such as the round end of a slot, only goes together with it. Faces with a free form move only where no rounds are beside them.
+- Moved faces keep the names of the steps that made them. `Pull` offers the tool for faces that no number moves.
+
+**Curves where two things meet** (31 December, file version 41). `Meet` in `app-doc` with two `Party`, `run/meet.rs` in `app-engine`, `kern_occt::meet` in the kernel. The script writes what is led along it, not the curve.
+- Lines of a sketch become walls that reach as far as the other side needs (`reach`), so two sketches may be far apart. The kernel then looks for the lines in which the faces meet.
+- Lines, circles and ellipses stay exact. The rest is led back onto both surfaces, within 1e-7 mm, as one smooth spline.
+- Of several curves the longest is the first. Those of one length go by their place, so the choice stays the same when sizes change a little.
+
+**Lines in space of several kinds** (31 December, file version 43 where it is used). `Stop` has a `tie` (a `Tip`, its numbers then count from there), a `leg` and a `round` of its own.
+- `route` in `run/curve.rs` splits the line where straight and smooth pieces change. A smooth run gets the direction of the straight piece beside it. A closed one begins at such a place.
+- `Work::stop_at` in the window: ends first, then the axes through the point before, then the skin, then level with it. A point that is pulled over a corner on its way comes back to its height (`Tool.hit`).
+- A trail of a curve is drawn as it is (`curve::drawn`). `app_engine::smooth` bends a straight piece beside a round one, so it is for projected lines only.
+
+**Bridges between curves** (31 December, file version 42). `Bridge` in `app-doc` with two `Tip`, `run/bridge.rs` in `app-engine`. No kernel is needed for it: each kind of piece gives its place, direction and bend at its end exactly, and the bridge is one spline of the fifth degree through them.
+- A pull of 100 % follows an arc of a circle where one fits: within 0.05 % of its radius for a quarter, and a straight gap becomes a line.
+- `Tip.last` counts the ends in the order of the piece itself (`app_engine::ends` for edges).
+- The kernel does not join a helix to other pieces. With `whole` it becomes a spline that stays within 1e-6 mm.
+- A bridge does not use up what it begins at (`Work::unused`), unless `whole` is on.
+
+**Faces that are divided** (31 December, file version 39). `Score` in `app-doc`, `run/score.rs` in `app-engine`, `.score(by,faces)` in the script, `kern-occt/src/score.rs` and `stamp.rs` in the kernel.
+- The new edges are marked in the kernel (`KEPT`), so that cleaning up after a cut does not join the parts again. They stay through cuts, moves, copies and scaling.
+- Each part has a name of its own (`Run::apart`): the one that reaches the old border keeps the name of the face, so steps after it still find it. The others are called by a number made of that name, the lines around them and the side they lie on. It stays the same while the lines move.
+- In a script the parts have no name. They are found by their place, or by `area=` where several have the same middle.
+- Lines of a sketch become walls that divide. A free end goes on straight (`led_on`) only if the kernel says that it ends inside.
+- `Offset face` lifts or sinks a flat part alone, with walls of its own. That needs walls beside it that stand square to it.
+
+**Another size in each direction** (31 December, file version 38). `each`, `sx`, `sy` and `sz` of `Move` in `app-doc`, `.scale([x,y,z],at=…)` in the script, `kern-occt/src/scale.rs` in the kernel.
+- The shape stays exact: circles become ellipses, a ball a rational spline. Afterwards such faces are no cylinder or ball any more, so a thread or a size of a hole has nothing to hold on to there.
+- Faces keep their names. `Knows::Pressed` leads a face back to where it was before its name is looked up.
+- Bodies that are scaled together have one middle, so they still fit each other.
+- In a sheet that is scaled so, the new thickness is measured, and its other lengths grow as much as that.
+- A scale along the axes of the part is read from SolidWorks and Fusion files too, as far as it goes from the middle.
 
 **Surfaces** (30 December, file version 20). `Filled::Skin` on extrude, revolve, sweep and loft, `Sheet`, `Thicken` and `Sew` in `app-doc`; `kern-occt/src/skin.rs` and `grow/thick.rs` in the kernel.
 - A body with `Body::sheet` is a surface. It has an area, no volume and no weight. Tools that need an inside say so and point to a thickness.
@@ -217,6 +253,9 @@ on the NVIDIA and 15.2 ms on the Intel card. Start: 0.18 to 0.36 s, and 2 s when
 
 ### How the newer things work
 
+- **The bar of tools** (`table::strip`, `Has` and `Work::bar_ready`): a tool stands there only while it finds something to work on. A sketch has a bar of its own.
+  Project, Curve and Rib are never in the bar of the part: they are in "All tools", in the search, on their keys and beside a picked sketch. With a tool in the
+  hand the bar stays as it is, so nothing moves away under the pointer. A new tool goes into `STRIP` with what it waits for, and into `ASIDE`.
 - **Letters** (`app-ui/src/font.rs`, `crates/app/assets/fonts/`): Ubuntu Sans and Ubuntu Sans Mono lie in the program, so it looks the same on every
   computer. The concept uses Sofia Sans; it may take their place later.
 - **Script** (`app-engine/src/script/`, `crates/app/src/script.rs`): `write` turns steps into lines with their live numbers, `read` turns a typed line
@@ -263,7 +302,9 @@ on the NVIDIA and 15.2 ms on the Intel card. Start: 0.18 to 0.36 s, and 2 s when
   and which way is out). A helix and a spiral are exact in the kernel, also on a cone. A line through points is one cubic spline whose bend goes on over
   every point, with spans as long as the points are apart; straight ones may have round corners. Numbers are measured from the plane or face it stands on.
   A sweep follows it with a wire, a tube or a sketch. `put` moves the sketch: its zero goes to the start of the way, its x points outwards (helix)
-  or lies level. Closed ways out of plane turn an outline that is not round; the kernel spreads that evenly, but only where no corner is sharp.
+  or lies level. `axial` (31 December, file version 44 where it is used) lets the shape stand in the plane through the axis of a helix (`curve::upright`),
+  exactly as it is drawn: the kernel then carries that plane along. A cone leaves it out. The window switches it on (`Work::lay`) for a sketch that is
+  drawn through the axis. Closed ways out of plane turn an outline that is not round; the kernel spreads that evenly, but only where no corner is sharp.
   SolidWorks and Fusion files get what was swept as an exact solid. Limits: no rules between points, no curve on a face or from two sketches yet.
 - **Curves from a formula** (`app-engine/src/run/formula.rs`, `Bow::Formula`): the sums are texts (`Step::laws`), not numbers, because `t` in them runs and is no
   parameter; `sum_names` leaves it out, and no parameter can be renamed to `t` where a formula uses it. The line is a cubic spline over the length of the way,
@@ -351,6 +392,9 @@ with", the export "A picture" and the search. What is chosen there is `Pic` in `
 - **Material and appearance are two things.** A material (`app_doc::materials`) belongs to a body, brings numbers and a natural look (`Material.look`). An appearance lies on top, on a face, a body or a component, and changes no number. The closest one wins: face, body, component, then the look of the material. `crates/app/src/stock.rs` is the sheet of materials; it says when an appearance hides the material's look.
   - `Material::fits` lists the finishes a workshop really puts on it: they stand first in the sheet of appearances. `Material::finished` is the name for drawings and parts lists ("Aluminium 6061-T6, black anodised"). A plain colour never gets there.
   - One of the user's own has all its numbers in its id (`~name|...`), so a file needs nothing else. The list is `Settings.materials`. A change writes a new id into the open part and the list; other parts keep theirs. Files with materials that programs before version 13 don't know say 13.
+  - **A part from a file is only aluminium if the file says so.** Without that it is `UNKNOWN` ("Not chosen yet"), which weighs nothing: `Part::from_file` before the first step. Every place that shows a weight asks `open_of` or `Asm::open` first and says "Mass so far", the drawing stays empty, a test of strength answers `Lack::Unmade`. What is chosen for the part goes to the bodies without one, since only those have none of their own. A colour never decides the material.
+  - What a file calls a material (`app_doc::meant::Stuff`: name, density, other numbers) becomes one of these own ones with exactly these numbers. The rest comes from the one that is closest by name, else by weight, and `Material::like` names it wherever it matters (file version 40).
+  - Projects from before that hold the whole STEP file, but never asked it (`File::seen`). When they open, names and colours come by themselves (`App::name_later`). Materials would change the weight, so the checks offer them ("Use the file's", `Part::passes_over`).
   - Sources of the numbers stand above `MATERIALS`. `care` puts a warning below the answer of a test (prints, brittle, fibres, rubber).
 - **Which surface a body has in a picture:** that of the picture alone for the face, then for the body (`Pic::faces`, `bodies`), then its own appearance or material (`Thing::own`), then that of everything (`Pic::coat`). Only with **Replace all colours** (`Pic::keep` off) `coat` covers own ones, and the page offers to give them back. In files before version 13 nobody was asked, so `keep` is switched on when they are read. `Thing::shows` is the only place that decides. `no_ready_look_covers_what_the_design_says` and `no_ready_look_covers_a_component` go through every ready look and every style of film. A ready look sets its surface on what is picked (`Goes`), and light, ground and lens for all.
 - The balls for the surfaces are a picture, `crates/app/assets/balls.png`. After a change of a surface make it anew: `cargo run --release -p app-picture --example balls`.

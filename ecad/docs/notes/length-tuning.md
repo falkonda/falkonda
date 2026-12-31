@@ -5,6 +5,7 @@ Makes tracks longer for signals that have to arrive together. The shapes are lai
 ## State
 - Done: accordion, trombone and sawtooth for single tracks and pairs, rounded or chamfered; KiCad's shapes are read, taken off and laid anew; whole boards by their rules (length, skew, skew in pairs, as length or time) and for pairs of fast buses that have no rule; nets that are named; a shorter way for what is too long even when straight; the command; the tool in the window.
 - Not done: pairs that have no room for shapes are not laid anew; pushing others aside while a whole board is planned (nets that have a wanted length must be held then; a single `Tuner` can push); rules about net chains; a shorter way for one connection where a person points ("Match all" does it); shorter ways that change layers or move others.
+- Pairs that should be equal not only at the end but all the way: `ecad pairs --mend`, see [exact-pairs](exact-pairs.md). It lays teeth by place with `lay_at` (`spots.rs`), not by the whole length.
 - Memories that have no rule get their groups from `ecad-classes`, see [fast-signals](fast-signals.md).
 
 ## In the window

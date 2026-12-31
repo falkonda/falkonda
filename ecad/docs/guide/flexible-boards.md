@@ -18,6 +18,19 @@ again in use** if it is a hinge. That needs a far larger radius, which is then c
 Tracks go through the film like anywhere else, also those of the autorouter. It keeps holes and the outer layers away from
 where the film begins.
 
+### Tracks that last
+
+Tracks last longest when they go straight over a bend, don't lie above each other on both sides of the film, and turn in round
+corners. Click a bend or a flexible part in the list, then **Lay its tracks well**: all of that is done at once, and nothing
+else on the board moves. What finds no room stays as it was, and you are told which tracks and what is in their way. The
+autorouter does it by itself with the tracks that it lays.
+
+### Copper areas that bend
+
+Solid copper makes film stiff. Tick **hatched copper** at a bend, or at the flexible part for all of it, and the copper areas there
+become crossed lines at 45° to the bend. The areas that do it are copper areas of their own (`Bend 1 copper: hatched`), so you can
+change how thick and how far apart their lines are. Leave the copper solid under fast signals: they need it whole.
+
 ## A board that is film all over
 
 Click **Make all of it flexible** and choose how thick the film is. Then click **Stiffener** and the parts: each gets a plate
@@ -32,6 +45,7 @@ all, as most sockets want it.
 | Radius | Copper on the outside of a bend that is too sharp cracks |
 | Holes and parts | They break in a bend, and holes also near to where the rigid part begins |
 | Tracks | They go straight over a bend, and not above each other on both sides |
+| Copper areas | Solid ones are stiff in a bend that moves |
 | Copper where its layer ends | Nothing joins it there |
 | Bends | Each goes from one edge of the film to the other, and they don't overlap |
 | Stiffeners | Every part on film has one, and none reaches into a bend |
@@ -58,6 +72,8 @@ ecad flex board.kicad_pcb                              # what bends, and what is
 ecad flex board.kicad_pcb area 20,0 40,20              # two corners, or all of them
 ecad flex board.kicad_pcb bend 30,10 --angle 90 --radius 3 --down
 ecad flex board.kicad_pcb change "Bend 1" --moves
+ecad flex board.kicad_pcb change "Bend 1" --hatched    # or "Flex 1" for all of it; --solid takes it back
+ecad flex board.kicad_pcb tracks                       # straight, beside each other and round; or name bends
 ecad flex board.kicad_pcb whole --thickness 0.12       # film all over
 ecad flex board.kicad_pcb stiffener J1
 ecad flex board.kicad_pcb fix

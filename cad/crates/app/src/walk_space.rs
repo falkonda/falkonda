@@ -38,6 +38,19 @@ fn a_spring() {
     assert_eq!(d.steps(), ["Helix", "Tube"]);
 }
 
+/// The switch is there for a helix alone.
+#[test]
+fn a_wire_in_the_plane_of_the_axis() {
+    let mut d = Desk::empty("axial");
+    d.go("key Shift W; type 24; key Tab; type 40; key Tab; type 8; key Enter; key W; type 2; click In the plane of the axis");
+    assert!(d.led().axial, "{}", d.told());
+    d.go("key Enter");
+    d.holds(PI * 2.0 * PI * 12.0 * 5.0);
+    let mut d = Desk::empty("axial cone");
+    d.go("key Shift W; click Cone; key Enter; key W");
+    assert!(d.says("Path") && !d.says("In the plane of the axis"));
+}
+
 #[test]
 fn a_cone_and_a_spiral() {
     let mut d = Desk::empty("cone");
@@ -194,4 +207,163 @@ fn both_parts_of_a_projected_curve_follow() {
     assert_eq!((s.base().entities().len(), s.ties.len()), (4, 2), "{}", d.told());
     d.go("key Ctrl Z");
     assert_eq!(d.app().session().unwrap().ties.len(), 1);
+}
+
+/// Two views of one curve: from above a wave, from the front an arc.
+pub fn two_views(d: &mut Desk) {
+    use app_doc::app_sketch::{Place, Sketch as Paper};
+    let (mut a, mut b) = (Paper::new(), Paper::new());
+    let l: Vec<Place> = [[-30.0, 0.0], [-10.0, 9.0], [10.0, -9.0], [30.0, 0.0]].map(Into::into).to_vec();
+    a.spline(&l, false).unwrap();
+    b.arc([0.0, -20.0], [35.0, 15.0], [-35.0, 15.0]).unwrap();
+    d.s.f.app.edit(|q| { for (on, k) in [(On::Top, a), (On::Front, b)] { q.add(Does::Sketch(Sketch { on, draw: Drawing(k), ..Default::default() })); } Ok(()) }).unwrap();
+    d.go("wait 300; key Home; wait 300");
+}
+
+#[test]
+fn two_sketches_and_a_wire_along_the_curve_they_make() {
+    let mut d = Desk::empty("two views");
+    two_views(&mut d);
+    // two new sketches that look different ways need no click at all
+    d.tool("meet").go("wait 300");
+    let m = |d: &Desk| if let Does::Meet(m) = d.last() { m.clone() } else { panic!("{:?}", d.last()) };
+    assert!(m(&d).a.of != 0 && m(&d).b.of != 0 && d.app().work().unwrap().failed() == 0);
+    d.go("key Enter; wait 300");
+    assert_eq!(d.steps().last(), Some(&"Intersection curve"));
+    assert_eq!(d.app().work().unwrap().free_curves().len(), 1);
+    // a wire takes it by itself
+    d.go("key W; type 2; key Enter; wait 300");
+    assert_eq!(d.steps().last(), Some(&"Wire"));
+    assert!(d.volume() > PI * 60.0 && d.volume() < PI * 90.0, "{}", d.volume());
+    // and it follows when a sketch changes
+    let was = d.volume();
+    d.s.f.app.edit(|q| { let id = q.steps[1].id; let k = q.step_mut(id).unwrap().sketch_mut().unwrap(); *k = app_doc::app_sketch::Sketch::new(); k.line([-35.0, 0.0], [35.0, 0.0]).unwrap(); Ok(()) }).unwrap();
+    d.go("wait 300");
+    assert!(d.volume() < was && d.app().work().unwrap().failed() == 0, "{} {was}", d.volume());
+}
+
+#[test]
+fn a_curve_where_two_shafts_meet() {
+    let mut d = Desk::empty("shafts");
+    let pipe = |on: On, w: f64| Does::Simple(Simple { on, shape: Outline::Circle, d: w.into(), h: 60.0.into(), to: app_doc::steps::To::Both, result: Blend::New, ..Default::default() });
+    d.s.f.app.edit(|q| { q.add(pipe(On::Top, 24.0)); q.add(pipe(On::Front, 14.0)); Ok(()) }).unwrap();
+    d.go("wait 300; key Home; wait 300; key Esc");
+    d.tool("meet");
+    assert_eq!((d.waits(), d.app().work().unwrap().failed()), ("Click a line of a sketch, a face or a plane", 0));
+    let round = |d: &Desk, k: usize| { let s = &d.app().work().unwrap().shown[k]; s.solid.faces.iter().zip(&s.seen.faces).find(|f| matches!(f.1.sits, kern_occt::show::Sits::Cylinder { .. })).map(|f| crate::work::Sel::Face(*f.0)).unwrap() };
+    let (a, b) = (round(&d, 0), round(&d, 1));
+    d.s.f.app.give(&a);
+    d.go("wait 100");
+    assert_eq!((d.waits(), d.app().tool().unwrap().slot), ("Click what it meets: a line of a sketch, a face or a plane", Some(crate::tools::Slot::By)));
+    d.s.f.app.give(&b);
+    d.go("wait 300");
+    assert!(d.says("They meet in 2 curves"));
+    let mid = |d: &Desk| { let w = d.app().work().unwrap(); let l = w.trails(w.part.steps.last().unwrap().id).unwrap(); l[0].1.iter().map(|p| p.y).sum::<f64>() };
+    let was = mid(&d);
+    // both show, and a click on the other one takes it
+    let other = { let w = d.app().work().unwrap(); let (l, now) = w.meetings().unwrap(); w.seen_at(l[1 - now][l[1 - now].len() / 3]) };
+    d.go(&format!("click {} {}; wait 300", other.x, other.y));
+    assert!(mid(&d) * was < 0.0 && matches!(d.last(), Does::Meet(m) if m.which == 1 && !m.b.is_empty()), "{:?}", d.last());
+    // the same face again leaves the field
+    d.s.f.app.give(&b);
+    d.go("wait 100");
+    assert!(matches!(d.last(), Does::Meet(m) if m.b.is_empty()), "{:?}", d.last());
+    d.go("key Esc; wait 100");
+    assert_eq!(d.steps(), ["Cylinder", "Cylinder 2"]);
+}
+
+/// Two lines that look different ways, with a gap between them.
+pub fn two_ends(d: &mut Desk) {
+    use app_doc::app_sketch::Sketch as Paper;
+    let (mut a, mut b) = (Paper::new(), Paper::new());
+    a.line([-50.0, 0.0], [-15.0, 0.0]).unwrap();
+    b.line([20.0, 25.0], [20.0, 55.0]).unwrap();
+    d.s.f.app.edit(|q| { for (on, k) in [(On::Top, a), (On::Right, b)] { q.add(Does::Sketch(Sketch { on, draw: Drawing(k), ..Default::default() })); } Ok(()) }).unwrap();
+    d.go("wait 300; key Home; wait 300");
+}
+
+#[test]
+fn a_bridge_from_end_to_end() {
+    let mut d = Desk::empty("bridge");
+    two_ends(&mut d);
+    d.tool("bridge");
+    assert_eq!((d.waits(), d.app().work().unwrap().failed()), ("Click a line, an edge or a curve near its end", 0));
+    let q = |d: &Desk| if let Does::Bridge(q) = d.last() { q.clone() } else { panic!("{:?}", d.last()) };
+    // near the end it is that end, and the second click goes to the second one by itself
+    for (x, y, z) in [(-20.0, 0.0, 0.0), (0.0, 20.0, 30.0)] { d.hit(x, y, z).go("wait 300"); }
+    let b = q(&d);
+    assert!(b.a.last && !b.b.is_empty() && !b.b.last && b.a.of != b.b.of, "{b:?}");
+    assert_eq!(d.app().work().unwrap().failed(), 0);
+    let ends = |d: &Desk| d.app().work().unwrap().built.as_ref().unwrap().steps.last().unwrap().did.ends.clone();
+    assert!(ends(&d)[0].0.dist(Vec3::new(-15.0, 0.0, 0.0)) < 1e-6 && ends(&d)[1].0.dist(Vec3::new(0.0, 20.0, 25.0)) < 1e-6, "{:?}", ends(&d));
+    // a click farther up takes the other end of the second
+    d.hit(0.0, 20.0, 50.0).go("wait 300");
+    assert!(q(&d).b.last && ends(&d)[1].0.dist(Vec3::new(0.0, 20.0, 55.0)) < 1e-6);
+    d.hit(0.0, 20.0, 30.0).go("wait 300");
+    assert!(!q(&d).b.last);
+    d.go("key Enter; wait 300");
+    assert_eq!(d.steps().last(), Some(&"Bridge curve"));
+    // what it joins stays there to be used, and a wire takes the bridge by itself
+    let w = d.app().work().unwrap();
+    assert_eq!((w.free_curves().len(), w.free_sketches(false).len()), (1, 2));
+    d.go("key W; type 2; key Enter; wait 300");
+    let one = d.volume();
+    assert!(one > PI * 30.0, "{one}");
+    // all three as one: the wire gets longer by the two lines
+    d.s.f.app.edit(|p| { for s in p.steps.clone() { if let Some(Does::Bridge(q)) = p.step_mut(s.id).map(|s| &mut s.does) { q.whole = true; } } Ok(()) }).unwrap();
+    d.go("wait 300");
+    assert!((d.volume() - one - PI * 65.0).abs() < 0.5, "{} {one}", d.volume());
+    assert_eq!(d.app().work().unwrap().failed(), 0);
+}
+
+#[test]
+fn a_bridge_between_edges_that_were_picked_before() {
+    let mut d = Desk::empty("edges");
+    let box_at = |x: f64, h: f64| Does::Simple(Simple { x: x.into(), w: 20.0.into(), l: 20.0.into(), h: h.into(), result: Blend::New, ..Default::default() });
+    d.s.f.app.edit(|q| { q.add(box_at(0.0, 10.0)); q.add(box_at(60.0, 25.0)); Ok(()) }).unwrap();
+    d.go("wait 300; key Home; wait 300; key Esc");
+    let edge = |d: &Desk, k: usize, z: f64| {
+        let s = &d.app().work().unwrap().shown[k];
+        let i = s.solid.body.edges().unwrap().iter().position(|e| (e.mid.z - z).abs() < 1e-6 && (e.mid.y + 10.0).abs() < 1e-6).unwrap();
+        let Some(app_doc::steps::Pick::Edge(e)) = app_engine::pick_edge(&s.solid, i) else { panic!() };
+        crate::work::Sel::Edge(e)
+    };
+    let (a, b) = (edge(&d, 0, 10.0), edge(&d, 1, 25.0));
+    d.s.f.app.pick_at(Some(crate::work::Picked { what: a, at: Some(Vec3::new(9.0, -10.0, 10.0)) }), false);
+    d.s.f.app.pick_at(Some(crate::work::Picked { what: b, at: Some(Vec3::new(51.0, -10.0, 25.0)) }), true);
+    d.tool("bridge").go("wait 300");
+    let e = d.app().work().unwrap().built.as_ref().unwrap().steps.last().unwrap().did.ends.clone();
+    assert!(e.len() == 2 && e[0].0.dist(Vec3::new(10.0, -10.0, 10.0)) < 1e-6 && e[1].0.dist(Vec3::new(50.0, -10.0, 25.0)) < 1e-6, "{e:?}");
+    // the pull is a number like all others
+    let id = d.app().work().unwrap().part.steps.last().unwrap().id;
+    d.s.f.app.set_num(&crate::num::N::Doc(app_doc::At::Step(id, app_doc::Key::new("pull"))), 160.0, true).unwrap();
+    d.go("wait 300; key Enter; wait 300");
+    assert_eq!(d.app().work().unwrap().failed(), 0);
+}
+
+/// A pipe is drawn like on paper: along the axes, with a swing in the middle, from a corner of the part to the end of a line.
+#[test]
+fn a_route_along_the_axes() {
+    let mut d = Desk::block("route", 60.0, 40.0, 12.0);
+    routed(&mut d);
+    let (s, c) = (d.stops(), d.coil().clone());
+    let corner = Vec3::new(30.0, -20.0, 12.0);
+    assert!(s.len() == 4 && s[0].dist(corner) < 1e-6 && c.stops[0].tie.is_some(), "{c:?}");
+    assert!(s[1].dist(corner + Vec3::Z * 20.0) < 1e-6 && s[2].dist(corner + Vec3::new(-40.0, 0.0, 20.0)) < 1e-6 && s[3].dist(corner + Vec3::new(-40.0, 0.0, 28.0)) < 1e-6, "{s:?}");
+    // the second piece swings, the others stay straight
+    assert_eq!((0..3).map(|i| c.is_straight(i)).collect::<Vec<_>>(), [true, false, true]);
+    // the block grows and the first point goes with its corner, until it lets go
+    let grow = |d: &mut Desk, h: f64| { d.s.f.app.edit(|p| { let id = p.steps[0].id; if let Does::Simple(q) = &mut p.step_mut(id).unwrap().does { q.h = h.into(); } Ok(()) }).unwrap(); d.go("wait 300"); };
+    d.go("key Enter; wait 300");
+    let first = |d: &Desk| { let w = d.app().work().unwrap(); let l = w.built.as_ref().unwrap().trails.values().next().unwrap().first().unwrap().1.clone(); l[0] };
+    grow(&mut d, 20.0);
+    assert!((first(&d).z - 20.0).abs() < 1e-6, "{:?}", first(&d));
+    assert_eq!(d.app().work().unwrap().failed(), 0);
+}
+/// The clicks for it, with the tool still open.
+pub fn routed(d: &mut Desk) {
+    d.go("key Shift W; click Points; click Straight").hit(30.0, -20.0, 12.0).hit(30.0, -20.0, 32.0).hit(-10.0, -20.0, 32.0).hit(-10.0, -20.0, 40.0);
+    // the second point in hand: from there on it is smooth
+    d.hit(30.0, -20.0, 32.0).go("wait 300");
+    crate::walk_cards::press(d, "Smooth#1");
 }

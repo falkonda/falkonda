@@ -8,7 +8,7 @@
 //!
 //! Not in it: jitter and noise of the chips, tracks on the next signal layer, and holes beside holes.
 
-use crate::channel::{Channel, SURFACE, Without};
+use crate::channel::{Channel, Without};
 use crate::traffic::Traffic;
 use ecad_advice::Advisor;
 use ecad_board::{Board, NetId};
@@ -21,7 +21,7 @@ use ecad_signal::Place;
 use ecad_wave::beside::{Between, between, silence};
 use ecad_wave::{Beside, Branch, Clocking, Complex, Eye, GROUND, Line, Network, Node, Port, Wave, worst};
 use rayon::prelude::*;
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::{Arc, Mutex, PoisonError};
 
 /// How far a neighbour can be, in heights over the plane, and at most, in millimetres.
@@ -154,10 +154,36 @@ impl<'a> Eyes<'a> {
         let mut cuts: Vec<Cut> = beside.iter().flatten().map(|n| n.cut.clone()).collect();
         cuts.sort_by(|a, b| a.1.cmp(&b.1).then(a.0.layer.cmp(&b.0.layer)));
         cuts.dedup();
-        let line = |c: &Cut| Some((c.clone(), Line::of(&advisor.lines, &c.0, &c.1, SURFACE)?));
+        let line = |c: &Cut| Some((c.clone(), Line::of(&advisor.lines, &c.0, &c.1, advisor.lines.surface())?));
         let lines: HashMap<Cut, Line> = cuts.par_iter().filter_map(line).collect();
         beside.iter_mut().for_each(|b| b.retain(|n| lines.contains_key(&n.cut)));
         Eyes { advisor, signals, beside, lines, between: Mutex::default(), lasting }
+    }
+
+    /// Only the signals of these nets, and as if they had no neighbours: much quicker, for comparing.
+    pub fn alone(
+        advisor: &'a Advisor,
+        board: &Board,
+        speed: impl Fn(NetId) -> Option<f64> + Sync,
+        nets: &HashSet<NetId>,
+    ) -> Eyes<'a> {
+        let traffic = |net: NetId, duty: Option<Duty>| {
+            let line = advisor.intent.line(net);
+            let partner = line.iter().filter_map(|&n| advisor.intent.net(n).partner);
+            if !line.iter().copied().chain(partner).any(|n| nets.contains(&n)) {
+                return None;
+            }
+            let traffic = line.iter().filter_map(|&n| Traffic::of(advisor.intent.net(n).bus, duty)).next()?;
+            Some(speed(net).map_or(traffic, |s| traffic.at(s)))
+        };
+        let signals = Signal::all(advisor, board, &traffic);
+        let mut lasting: HashMap<(u64, u64), f64> = HashMap::new();
+        for s in &signals {
+            let one = lasting.entry(kind_of(&s.traffic)).or_default();
+            *one = one.max(lasts(s));
+        }
+        let beside = vec![Vec::new(); signals.len()];
+        Eyes { advisor, signals, beside, lines: HashMap::new(), between: Mutex::default(), lasting }
     }
 
     fn clocking(&self, traffic: &Traffic) -> Clocking {
@@ -295,7 +321,7 @@ impl<'a> Eyes<'a> {
     /// The eye of a sight if something were not there, with the noise that it has now.
     pub(crate) fn again(&self, board: &Board, sight: &Sight, without: &Without) -> Option<Eye> {
         let old = &self.signals[sight.signal];
-        let channel = Channel::with(self.advisor, board, &old.channel.nets, SURFACE, without);
+        let channel = Channel::with(self.advisor, board, &old.channel.nets, self.advisor.lines.surface(), without);
         let new = Signal::from(self.advisor, channel, old.traffic, old.beat, old.is_memory)?;
         let way = new.ways.iter().find(|w| (w.from, w.to) == (sight.from, sight.to))?;
         let clocking = self.clocking(&new.traffic);
@@ -354,7 +380,7 @@ impl Signal {
         let signal = |&net: &NetId| {
             let duty = duties.0.get(&net).copied();
             let traffic = traffic(net, duty.map(|d| d.1))?;
-            let channel = Channel::of(advisor, board, net, SURFACE);
+            let channel = Channel::of(advisor, board, net, advisor.lines.surface());
             let beat = duty.and_then(|(memory, duty, lane, channel)| match duty {
                 Duty::Data | Duty::Strobe => Some(Beat::Lane(memory, lane?)),
                 Duty::Command | Duty::Clock => Some(Beat::Commands(memory, channel)),

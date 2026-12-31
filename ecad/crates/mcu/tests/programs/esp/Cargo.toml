@@ -1,0 +1,24 @@
+[package]
+name = "esp-test"
+version = "0.1.0"
+edition = "2024"
+
+[features]
+c3 = ["esp-hal/esp32c3", "esp-bootloader-esp-idf/esp32c3"]
+c6 = ["esp-hal/esp32c6", "esp-bootloader-esp-idf/esp32c6"]
+first = ["esp-hal/esp32", "esp-bootloader-esp-idf/esp32"]
+h2 = ["esp-hal/esp32h2", "esp-bootloader-esp-idf/esp32h2"]
+s3 = ["esp-hal/esp32s3", "esp-bootloader-esp-idf/esp32s3"]
+
+[dependencies]
+esp-bootloader-esp-idf = "0.7.0"
+esp-hal = { version = "1.3.0", default-features = false, features = ["exception-handler", "rt", "unstable"] }
+
+[profile.release]
+opt-level = "s"
+lto = "fat"
+codegen-units = 1
+debug = false
+panic = "abort"
+
+[workspace]

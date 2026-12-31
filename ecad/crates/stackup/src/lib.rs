@@ -6,6 +6,7 @@
 
 mod builds;
 mod fields;
+mod material;
 mod needs;
 mod offer;
 mod order;
@@ -15,6 +16,7 @@ mod write;
 
 pub use builds::{Build, Ply};
 pub use fields::{Field, fields};
+pub use material::{Material, turn, turned, with_material};
 pub use needs::{Need, Needs};
 pub use offer::{Choice, MOST, Offer, offer, for_lasers, offer_for, usual};
 pub use order::{Goal, Purpose, best, cost, planned, purposes};

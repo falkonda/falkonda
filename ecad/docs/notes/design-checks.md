@@ -6,12 +6,10 @@ Rules, shapes and fills: `design-rules.md`.
 - Then: `lengths.rs` (length, skew and vias of a connection), `pairs.rs` (gap and uncoupled length of differential pairs), `chains.rs` (net chains: length from end to end, stubs, copper for the return current, tuning profiles), and `fromTo()` in rules.
 - Then: `creepage.rs`, the shortest way along the board between the copper of two nets, around slots, holes and the edge. `surface.rs` has the board with its corners, `pile.rs` finds the nearest copper. Curves are polygons that are right to 25 nm. A way only bends at corners that point into the board, so they and the nearest copper are all that is searched. It takes 1 to 3 s more on the largest demo boards, and nothing without a rule. `Finding::path` has the way; the app draws it, `ecad drc --json` lists it.
 - Then: `library.rs`, footprints against the same ones in their library: library or footprint not found, and footprints that differ. `alike.rs` compares two footprints as seen from the front and not turned, and `Finding::details` says what differs: the app and `ecad drc` list it. It adds no measurable time; built-in originals are kept while the program runs.
-- Then: `parity.rs`, the board against its schematic (parts, settings, fields, nets; the 7 kinds of `PARITY`). `check_against(board, components, everything)` takes the parts of the schematic, `ecad drc` and the app read them from the file next to the board. Without a schematic these kinds count as not checked. Whether a part is in the position files is not compared: KiCad 11 never reports it, in neither direction (tried 2026-12-26), and libraries leave holes and test points out while their symbols say nothing. For the same reason an update keeps a part out if it is not in the parts list either (`attributes` in `update/src/run.rs`).
+- Then: `parity.rs`, the board against its schematic (parts, settings, fields, nets; the 7 kinds of `PARITY`). `check_against(board, components, everything)` takes the parts of the schematic, `ecad drc` and the app read them from the file next to the board. Without a schematic these kinds count as not checked. Whether a part is in the position files is not compared yet. KiCad 11 does report it if "Exclude from position files" differs from the symbol (4 parts of ecc83-pp; this note said the opposite until 2026-12-31). Libraries leave holes and test points out while their symbols say nothing, so think of those first. For the same reason an update keeps a part out if it is not in the parts list either (`attributes` in `update/src/run.rs`).
 - Then: accepted findings, and checks while something moves, see below.
 - `ecad drc` also tells of printed names and marks that mislead, which are no kind of KiCad: [printed-names](printed-names.md).
-- 77 of 78 kinds are there. For the last one, the track geometry of tuning profiles, KiCad has no check either. Next, in this order:
-  1. Severities and limits against plain `kicad-cli pcb drc --format json`.
-  2. A command and a place in the app to switch teardrops on and off; refill of only some zones.
+- 77 of 78 kinds are there. For the last one, the track geometry of tuning profiles, KiCad has no check either. Next: whether a part is in the position files, see above.
 - `ecad_drc::check(board, everything)` gives findings, `unchecked()` the kinds it does not look for yet. Show that list, never a bare "0 errors". `left_out` counts what is above 100,000 findings of one careless rule.
 - All checks together take 2 to 3 s on the largest demo boards.
 - How long a connection is and how fast a signal gets there (`Lengths`), and the way between two pads (`Paths`) are in `ecad-connect`. The app can show both.
@@ -38,6 +36,17 @@ Rules, shapes and fills: `design-rules.md`.
 - The lines `accepted KIND` tell whether we know a finding again that someone accepted in KiCad 10: 43,000 of 43,400. Most others are findings that KiCad does not have. The other way round, KiCad knows what we accept if both have the same place. Where it differs (zones, silkscreen, solder mask, courtyards) it asks once more.
 - KiCad needs the libraries that we have built in. `ecad-compare --libraries DIR BOARDS` writes them; then compare with `KICAD_CONFIG_HOME=DIR KICAD10_FOOTPRINT_DIR=DIR/footprints`.
 - Net ties: until file version 20220815 the keyword "net tie" joined all pads of a footprint, `net_tie_pad_groups` came after. `ecad_board::net_tie_groups` reads both, for boards and libraries. Tried 2026-12-26 on a 12-layer board with 691 parts (its library is older than the board): the same 45 parts differ from their library as in KiCad 11, 16 too many before.
+
+### Against a KiCad as it is installed
+- `ecad-compare --plain-drc BOARDS` needs no probe, only `KICAD_CLI`. It compares which kinds are on, how bad each finding is, the limits, the sizes, and which things are named, by their ids. All 388 boards take 40 s.
+- 2026-12-31: 78 kinds on or off are the same on every board. Of the findings that both have, 16,446 have the same severity and 2 differ; the limits also are the same but for 2 sentences about libraries that are not there; 7,704 sizes are the same, 20 differ (of an edge or two zones we tell the closest place). 16,448 findings are on both sides, 281 only on one, all of kinds explained below.
+- Two mistakes of ours came out and are gone: a text with `${DRC_WARNING}` was an error, and a rule with `(severity exclusion)` gave an open error. Such a finding counts as accepted now, "The rule 'x' accepts it".
+- The 2 other severities: an accepted finding whose copper moved a little since. We know it again, KiCad asks once more.
+- **KiCad stops counting.** It tells 199 of each kind, 499 of clearances, and then does not look for the kinds beside it either (silkscreen, copper). We tell all: 5,106 more on these boards.
+- It does not tell of old copper that lies over a hole without a pad (150 findings on 9 boards). After a refill there are none.
+- In `complex_hierarchy` it finds 0.4695 mm between a pad and an area that are 0.5085 mm apart, measured from the points in the file. So its 2 errors there are wrong.
+
+- 2026-12-31: 100 boards of other people against KiCad 11 rc1, see [strangers-boards](strangers-boards.md). The pad of a plated hole is on every copper layer whatever the file names (`F&B.Cu` is common), for checks, copper and factory files. Copper of a zone without a net is isolated copper.
 
 ## Wanted differences to KiCad
 - All findings of a track, not only the first one.

@@ -177,6 +177,7 @@ pub fn run(words: &[&str]) -> crate::Outcome {
     let compute = Compute::new(Choice { cores });
     let (found, is_stopped) = follow(seconds, |watch| route_as_wished(&board, &rules, &wishes, &compute, watch));
     found.copper.add_to(&mut board)?;
+    ecad_flex::lay_new(&mut board, &found.copper.nets())?;
     let mut lengths = None;
     if !wishes.no_lengths && !is_stopped {
         lengths = Some(ecad_tune::tune_new(&mut board, found.copper.nets())?).filter(|l| l.1 > 0);

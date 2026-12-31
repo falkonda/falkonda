@@ -38,7 +38,11 @@ pub(super) fn film(does: Does) -> Option<(f32, &'static str, Draw)> {
         Command::Rules => (4.4, "Type another width, and every new track goes by it.", rules),
         Command::Flex => (4.2, "Film between two rigid boards. It bends where you say.", flexible),
         Command::Pair => (3.6, "Both lines go side by side, with the right gap.", pair),
+        Command::RoundOff => (3.4, "Side by side they bend around one middle.", round_off),
+        Command::SquareOff => (3.4, "The arcs become corners again.", square_off),
         Command::Fill => (3.0, "The copper makes room for what has moved.", fill),
+        Command::FillSome => (3.0, "Only this area makes room again.", fill),
+        Command::Teardrops => (3.4, "The track gets wider where it meets a pad.", teardrops),
         Command::NextLoose => (3.4, "Goes from one gap to the next.", next_loose),
         Command::Loose => (3.6, "The thin lines show what still has to be joined.", loose),
         Command::Check => (3.2, "Each mistake is marked, and says what is wrong.", check),
@@ -48,20 +52,36 @@ pub(super) fn film(does: Does) -> Option<(f32, &'static str, Draw)> {
             "Clocks that ring, the resistor that calms them, and what is too loud for a radio.",
             signals,
         ),
+        Command::Returns => {
+            (4.8, "It comes back below the track, or goes around a gap there.", returns)
+        }
+        Command::Pairs => (5.2, "In a bend the outer line falls behind. Teeth right there put them side by side again.", pairs),
         Command::What => (3.4, "Point at something and ask why it is like that.", what),
         Command::Space => (4.0, "Turn it with the mouse.", space),
         Command::Live => (4.6, "Press its buttons and see what happens.", live),
         Command::Simulate => (3.6, "The brighter, the hotter.", heat),
+        Command::Differs => (3.8, "Both versions run, and it says what is different.", versions),
         Command::FirstOn => (4.4, "Measure where it says. If it is wrong, it names the part.", first_on),
+        Command::Encase => (4.2, "An opening that is off, and what is too tall for the lid, get a mark.", encase),
+        Command::Shocks => (4.8, "A spark breaks the chip, unless a diode at the plug leads it away.", shocks),
+        Command::Broken => (4.6, "One part after the other breaks, and the list says what happens then.", broken),
+        Command::Ages => (4.4, "The shortest line goes first. It says what would help.", ages),
         Command::Plots => (3.8, "Click a wire to see its voltage.", plots),
         Command::Analyzer => (3.8, "How well an antenna takes its frequency.", analyzer),
         Command::Make => (3.8, "One file for each layer, all in one folder.", make),
         Command::Pins => (3.6, "Each net starts where its part is, so fewer of them cross.", compare),
+        Command::SwapGates => (3.8, "Two gates change places, and their tracks no longer cross.", swap),
         Command::Product => (4.0, "A plug of one board, then the plug it goes to on the other.", product),
+        Command::Probes => (3.6, "Needles touch every net of the finished board at once.", probes),
+        Command::Balance => (3.2, "Dots fill what is bare, so that the copper lies evenly.", balance),
+        Command::Backdrill => (3.6, "A wider drill takes away the end that the signal doesn't use.", backdrill),
         Command::Many => (4.0, "The factory makes them together, and you break them apart.", make),
         Command::Drawings => (4.2, "They are there by themselves. Add what is missing.", drawings),
         Command::Names => (3.8, "Where parts crowd, only the names one looks for are left.", printed),
         Command::ForCase => (4.0, "One file that every mechanical program opens.", space),
+        Command::Remarks => (4.2, "Click the place, say what it is, and somebody answers.", remarks),
+        Command::Review => (4.0, "Tick each point. If the design changes, you are told to look again.", review),
+        Command::Turning => (4.0, "They click the picture and turn the board, with nothing to install but a PDF reader.", space),
         Command::Print => (3.4, "On paper, or as a PDF.", print),
         Command::Variants => (4.2, "One board, once with all parts and once with fewer.", variants),
         Command::Around => (3.8, "The parts that its maker wants beside it.", around),
@@ -381,6 +401,24 @@ fn compare(s: &mut Stage) {
     s.hand(&[(2.0, [96.0, 90.0]), (2.8, [21.0, 42.0])], &[3.0]);
 }
 
+/// Two halves of a chip whose lines cross, until the halves change their letters.
+fn swap(s: &mut Stage) {
+    board(s, BOARD);
+    let done = s.since(1.8, 0.7);
+    s.field([58.0, 22.0], [84.0, 66.0], 2.0, theme::CONTROL);
+    let ends = [[24.0, 32.0], [24.0, 56.0]];
+    let gates = [[58.0, 32.0], [58.0, 56.0]];
+    for i in 0..2 {
+        let (from, to) = (gates[1 - i], gates[i]);
+        let at = [58.0, from[1] + (to[1] - from[1]) * done];
+        let color = if done > 0.0 { front() } else { theme::QUIET };
+        s.line(&[ends[i], at], if done > 0.0 { 2.6 } else { THIN }, color);
+        s.field([ends[i][0] - 3.0, ends[i][1] - 3.0], [ends[i][0] + 3.0, ends[i][1] + 3.0], 1.0, front());
+        s.field([at[0] - 2.0, at[1] - 3.0], [at[0] + 5.0, at[1] + 3.0], 0.0, front());
+        s.words([67.0, at[1] + 4.0], ["B", "A"][i], 10.0, theme::TEXT);
+    }
+}
+
 fn route(s: &mut Stage) {
     board(s, BOARD);
     for (i, net) in nets().iter().enumerate() {
@@ -503,6 +541,36 @@ fn pair(s: &mut Stage) {
     s.hand(&way, &[0.8, 2.6]);
 }
 
+/// Four tracks around two corners, from sharp to as round as this, up to 1.
+fn turned(s: &mut Stage, round: f32) {
+    board(s, BOARD);
+    for i in 0..4 {
+        let off = i as f32 * 7.0;
+        // The one on the inside comes first.
+        let way = [[24.0, 60.0 - off], [58.0, 60.0 - off], [84.0 - off * 0.42, 34.0 - off * 0.58], [84.0 - off * 0.42, 18.0]];
+        let mut line = vec![way[0]];
+        for w in way.windows(3) {
+            let cut = (6.0 + off * 0.41) * round;
+            let near = |p: At, q: At| {
+                let far = ((q[0] - p[0]).powi(2) + (q[1] - p[1]).powi(2)).sqrt();
+                mix(p, q, (cut / far).min(0.5))
+            };
+            let (a, b) = (near(w[1], w[0]), near(w[1], w[2]));
+            line.extend((0..=8).map(|k| k as f32 / 8.0).map(|t| mix(mix(a, w[1], t), mix(w[1], b, t), t)));
+        }
+        line.push(way[3]);
+        s.line(&line, 3.0, front());
+    }
+}
+
+fn round_off(s: &mut Stage) {
+    turned(s, s.since(1.0, 0.8));
+}
+
+fn square_off(s: &mut Stage) {
+    turned(s, 1.0 - s.since(1.0, 0.8));
+}
+
 fn fill(s: &mut Stage) {
     let new = s.since(1.4, 0.4);
     let (old_y, y) = (32.0, 62.0);
@@ -515,6 +583,26 @@ fn fill(s: &mut Stage) {
     s.line(&[[28.0, y], [108.0, y]], TRACK, front().mix(theme::TEXT, 0.25));
     s.pad([28.0, y], front().mix(theme::TEXT, 0.25));
     s.pad([108.0, y], front().mix(theme::TEXT, 0.25));
+    s.ring(&pulled(BOARD[0], BOARD[1]), 1.6, layer(Layer::EDGE));
+}
+
+fn teardrops(s: &mut Stage) {
+    s.field(BOARD[0], BOARD[1], 0.0, laminate());
+    let (y, r, near) = (52.0, 13.0, s.since(1.2, 0.7));
+    let ends = [[34.0, y], [106.0, y]];
+    for (x, side) in [(ends[0][0], 1.0), (ends[1][0], -1.0)] {
+        // Slices, as a stage has no triangles.
+        for i in 0..24 {
+            let t = i as f32 / 24.0;
+            let half = 2.5 + (r - 3.0) * (1.0 - t);
+            let (a, b) = (x + side * 26.0 * t, x + side * 26.0 * (t + 0.05));
+            s.field([a.min(b), y - half], [a.max(b), y + half], 0.0, front().fade(near));
+        }
+    }
+    s.line(&ends, TRACK, front());
+    for at in ends {
+        s.arc(at, r - 3.0, 0.0, TAU, 6.0, front());
+    }
     s.ring(&pulled(BOARD[0], BOARD[1]), 1.6, layer(Layer::EDGE));
 }
 
@@ -618,6 +706,72 @@ fn signals(s: &mut Stage) {
         let x = 20.0 + 14.0 * i as f32;
         let color = if i == 1 && s.t > 3.3 { theme::ERROR } else { theme::TEXT };
         s.line(&[[x, 88.0], [x, 88.0 - h * grown]], 1.8, color);
+    }
+}
+
+/// The place that a part of a way is behind of.
+fn along(way: &[At], part: f32) -> At {
+    let far = |w: &[At]| (w[1][0] - w[0][0]).hypot(w[1][1] - w[0][1]);
+    let mut left = part * way.windows(2).map(far).sum::<f32>();
+    for w in way.windows(2) {
+        let l = far(w);
+        if left <= l {
+            return mix(w[0], w[1], left / l.max(1e-6));
+        }
+        left -= l;
+    }
+    way[way.len() - 1]
+}
+
+/// Two signals side by side: one falls behind in a bend, until the other line gets teeth there.
+fn pairs(s: &mut Stage) {
+    let is_even = s.t > 2.6;
+    let outer: &[At] = &[[12.0, 22.0], [92.0, 22.0], [114.0, 44.0], [114.0, 92.0]];
+    let plain: &[At] = &[[12.0, 34.0], [87.0, 34.0], [102.0, 49.0], [102.0, 92.0]];
+    let teeth: &[At] = &[
+        [12.0, 34.0], [44.0, 34.0], [47.0, 41.0], [53.0, 41.0], [56.0, 34.0], [62.0, 34.0], [65.0, 41.0], [71.0, 41.0],
+        [74.0, 34.0], [87.0, 34.0], [102.0, 49.0], [102.0, 92.0],
+    ];
+    let inner = if is_even { teeth } else { plain };
+    s.line(outer, 4.0, front().fade(0.75));
+    s.line(inner, 4.0, front().fade(0.75));
+    let long = |w: &[At]| w.windows(2).map(|w| (w[1][0] - w[0][0]).hypot(w[1][1] - w[0][1])).sum::<f32>();
+    for i in 0..4 {
+        let far = (s.t * 46.0 + i as f32 * 41.0) % 164.0;
+        for (way, is_outer) in [(outer, true), (inner, false)] {
+            if far > long(way) {
+                continue;
+            }
+            // The outer one is behind from the bend on.
+            let is_late = is_outer && !is_even && far > 92.0;
+            s.dot(along(way, far / long(way)), 3.0, if is_late { theme::WARNING } else { theme::TEXT });
+        }
+    }
+}
+
+/// A current and its way back, first around a gap in the ground, then without one.
+fn returns(s: &mut Stage) {
+    let is_whole = s.t > 2.6;
+    let ground = layer(Layer::B_CU);
+    s.field([10.0, 10.0], [130.0, 92.0], 3.0, ground.fade(0.28));
+    if !is_whole {
+        s.field([66.0, 10.0], [74.0, 70.0], 0.0, theme::GROUND);
+    }
+    let (a, b) = ([22.0, 30.0], [118.0, 30.0]);
+    let around = [b, [82.0, 34.0], [78.0, 72.0], [70.0, 79.0], [62.0, 72.0], [58.0, 34.0], a];
+    let back: &[At] = if is_whole { &[b, a] } else { &around };
+    s.line(back, 9.0, ground.fade(0.45));
+    s.line(&[a, b], 3.0, front());
+    s.pad(a, front());
+    s.pad(b, front());
+    for i in 0..9 {
+        let part = (s.t / 2.4 + i as f32 / 9.0).fract();
+        if i % 2 == 0 {
+            s.dot(along(&[a, b], part), 1.9, theme::TEXT);
+        }
+        let mut p = along(back, part);
+        p[1] += if is_whole { 7.0 } else { 0.0 };
+        s.dot(p, 1.7, ground.mix(theme::TEXT, 0.45));
     }
 }
 
@@ -725,7 +879,60 @@ fn heat(s: &mut Stage) {
     s.words([52.0, 78.0], &format!("{degrees:.0} °C"), 11.0, theme::TEXT);
 }
 
+/// The same board twice, and one of them stays cooler.
+fn versions(s: &mut Stage) {
+    let warm = s.since(0.4, 1.6);
+    let (hot, mild) = (Color::hex(0xFFD35A), Color::hex(0xD0402A));
+    for (x, name, most) in [(36.0, "Before", 43.0), (100.0, "Now", 19.0)] {
+        board(s, [[x - 26.0, 18.0], [x + 26.0, 62.0]]);
+        let size = 20.0 * most / 43.0 * (0.4 + 0.6 * warm);
+        for i in (1..=10).rev() {
+            let far = i as f32 / 10.0;
+            s.dot([x, 40.0], size * far, hot.mix(mild, far).fade(0.15 * warm));
+        }
+        s.field([x - 6.0, 34.0], [x + 6.0, 46.0], 1.0, theme::CONTROL);
+        s.words([x - 14.0, 10.0], name, 9.0, theme::QUIET);
+        s.words([x - 14.0, 74.0], &format!("{:.0} °C", 25.0 + most * warm), 11.0, theme::TEXT);
+    }
+    if s.t > 2.4 {
+        s.words([42.0, 88.0], "24 °C cooler", 10.0, theme::TEXT);
+    }
+}
+
 /// The two tips of a meter find a voltage that is wrong, and the part that is the cause lights up.
+/// A sign on the board, and what somebody says there.
+fn remarks(s: &mut Stage) {
+    board(s, BOARD);
+    for (i, p) in PLACES.iter().enumerate() {
+        put(s, i, p.0);
+    }
+    let [x, y] = PLACES[0].0;
+    if s.t > 0.9 {
+        s.dot([x, y - 14.0], 6.0, theme::TEXT);
+        s.words([x - 2.5, y - 14.0], "1", 9.0, theme::INK);
+        note(s, [20.0, 58.0], [120.0, 94.0], s.since(0.9, 0.3));
+        let typed = s.typed("Too close to the edge?", 1.2).to_owned();
+        s.words([25.0, 68.0], &typed, 9.0, theme::TEXT);
+        s.words([25.0, 84.0], "Moved it 2 mm", 9.0, theme::QUIET.fade(s.since(2.9, 0.4)));
+    }
+    s.hand(&[(0.1, [110.0, 86.0]), (0.7, [x, y - 14.0])], &[0.8]);
+}
+
+/// Points that get their ticks, one after the other.
+fn review(s: &mut Stage) {
+    for (i, words) in ["Plugs are at the edge", "Holes fit the case", "Parts can be bought"].into_iter().enumerate() {
+        let y = 24.0 + 24.0 * i as f32;
+        s.ring(&pulled([16.0, y - 5.0], [26.0, y + 5.0]), 1.0, theme::CONTROL);
+        let near = s.since(0.7 + 0.9 * i as f32, 0.3);
+        if near > 0.0 {
+            s.line(&[[18.0, y], [20.5, y + 3.0], [25.0, y - 4.0]], 1.6, theme::TEXT.fade(near));
+        }
+        s.words([34.0, y], words, 9.0, theme::TEXT);
+    }
+    let at = |i: usize| [21.0, 26.0 + 24.0 * i as f32];
+    s.hand(&[(0.1, [90.0, 88.0]), (0.6, at(0)), (0.8, at(0)), (1.5, at(1)), (1.7, at(1)), (2.4, at(2))], &[0.7, 1.6, 2.5]);
+}
+
 fn first_on(s: &mut Stage) {
     board(s, BOARD);
     for (i, p) in PLACES.iter().enumerate() {
@@ -742,6 +949,105 @@ fn first_on(s: &mut Stage) {
     }
     let found = s.since(2.4, 0.5);
     s.dot(PLACES[0].0, 11.0, theme::ERROR.fade(0.55 * found));
+}
+
+fn shocks(s: &mut Stage) {
+    // Twice the same spark: once into the chip, once past it through a diode to ground.
+    board(s, [[14.0, 8.0], [128.0, 88.0]]);
+    s.line(&[[26.0, 50.0], [95.0, 50.0]], 2.0, front());
+    s.field([8.0, 38.0], [26.0, 62.0], 2.0, theme::CONTROL);
+    chip(s, [107.0, 50.0]);
+    let is_saved = s.t > 2.3;
+    let start = if is_saved { 2.9 } else { 0.5 };
+    if is_saved {
+        let there = s.since(2.3, 0.4);
+        s.line(&[[40.0, 50.0], [40.0, 80.0]], 2.0, front().fade(there));
+        s.dot([40.0, 62.0], 6.0, good().fade(there));
+    }
+    let near = 1.0 - s.since(start + 0.9, 0.4);
+    let flash = s.since(start, 0.15) * near;
+    let bolt = Color::hex(0xF5C542).fade(flash);
+    s.line(&[[4.0, 8.0], [15.0, 18.0], [9.0, 24.0], [18.0, 38.0]], 2.4, bolt);
+    let runs = s.since(start + 0.15, 0.5);
+    let end = if is_saved { 40.0 } else { 92.0 };
+    s.line(&[[26.0, 50.0], [26.0 + (end - 26.0) * runs, 50.0]], 3.4, bolt);
+    if is_saved {
+        s.line(&[[40.0, 50.0], [40.0, 50.0 + 30.0 * s.since(start + 0.4, 0.3)]], 3.4, bolt);
+        s.words([90.0, 78.0], "bears it", 9.0, theme::QUIET.fade(s.since(start + 0.9, 0.3)));
+    } else {
+        let gone = s.since(start + 0.6, 0.3);
+        s.dot([107.0, 50.0], 17.0, theme::ERROR.fade(0.6 * gone));
+        s.words([95.0, 78.0], "15 A", 11.0, theme::ERROR.fade(gone));
+    }
+}
+
+/// One part after the other gets a cross, and a line says what comes of it.
+fn encase(s: &mut Stage) {
+    // A case cut open, seen from the side: the board comes in, and its plug is not where the opening is.
+    let down = 1.0 - s.since(0.3, 0.9);
+    let y = -46.0 * down;
+    let wall = theme::TEXT;
+    s.line(&[[14.0, 34.0], [14.0, 88.0], [122.0, 88.0], [122.0, 70.0]], 2.4, wall);
+    s.line(&[[122.0, 54.0], [122.0, 34.0]], 2.4, wall);
+    for x in [34.0, 102.0] {
+        s.line(&[[x, 88.0], [x, 80.0]], 2.4, wall);
+    }
+    let green = Color::hex(0x1F6B4A);
+    area(s, [[20.0, 75.0 + y], [116.0, 75.0 + y], [116.0, 79.0 + y], [20.0, 79.0 + y]], green);
+    area(s, [[98.0, 65.0 + y], [120.0, 65.0 + y], [120.0, 75.0 + y], [98.0, 75.0 + y]], theme::QUIET);
+    area(s, [[40.0, 38.0 + y], [54.0, 38.0 + y], [54.0, 75.0 + y], [40.0, 75.0 + y]], Color::hex(0x44506B));
+    area(s, [[66.0, 69.0 + y], [86.0, 69.0 + y], [86.0, 75.0 + y], [66.0, 75.0 + y]], Color::hex(0x2B2B2E));
+    // The lid closes, and meets the tall part.
+    let lid = 12.0 + 30.0 * s.since(1.4, 0.6);
+    s.line(&[[12.0, lid], [124.0, lid]], 2.4, wall);
+    for (from, at, words) in [(2.1, [47.0, 42.0], "too tall"), (2.9, [121.0, 66.0], "0.5 mm off")] {
+        let lit = s.since(from, 0.3);
+        if lit > 0.0 {
+            s.dot(at, 11.0, theme::ERROR.fade(0.35 * lit));
+            s.dot(at, 3.0, theme::ERROR.fade(lit));
+            let gone = if from < 2.5 { s.since(2.8, 0.2) } else { 0.0 };
+            s.words([68.0, 100.0], words, 12.0, theme::ERROR.fade(lit * (1.0 - gone)));
+        }
+    }
+}
+
+fn broken(s: &mut Stage) {
+    board(s, BOARD);
+    for (i, p) in PLACES.iter().enumerate() {
+        put(s, i, p.0);
+    }
+    let all = [(0, "dies", theme::ERROR), (1, "212 °C", theme::ERROR), (2, "goes on", theme::QUIET)];
+    for (i, (part, words, color)) in all.into_iter().enumerate() {
+        let from = 0.4 + 1.3 * i as f32;
+        let (now, gone) = (s.since(from, 0.3), s.since(from + 1.1, 0.2));
+        let lit = if i == 2 { now } else { now * (1.0 - gone) };
+        if lit <= 0.0 {
+            continue;
+        }
+        let [x, y] = PLACES[part].0;
+        s.dot([x, y], 11.0, color.fade(0.35 * lit));
+        for [a, b] in [[-6.0, 6.0], [6.0, -6.0]] {
+            s.line(&[[x + a, y - 6.0], [x + b, y + 6.0]], 2.0, theme::TEXT.fade(lit));
+        }
+        s.words([42.0, 88.0], words, 12.0, color.fade(lit));
+    }
+}
+
+/// A line for each part grows, year after year, until it is worn out.
+fn ages(s: &mut Stage) {
+    let years = s.since(0.4, 3.0);
+    for (i, (name, lasts, words)) in [("Fan", 0.3, "4 years"), ("Relay", 0.62, "9 years"), ("Battery", 0.7, "10 years")].into_iter().enumerate() {
+        let y = 22.0 + 28.0 * i as f32;
+        s.words([14.0, y - 6.0], name, 9.0, theme::QUIET);
+        s.line(&[[14.0, y + 4.0], [126.0, y + 4.0]], 1.0, theme::CONTROL);
+        let is_gone = years >= lasts;
+        let color = if is_gone && i == 0 { theme::ERROR } else { good() };
+        let part = years.min(lasts).max(0.01);
+        s.line(&[[14.0, y + 4.0], [14.0 + 112.0 * part, y + 4.0]], 3.0, color);
+        if is_gone {
+            s.words([88.0, y - 6.0], words, 9.0, if i == 0 { theme::ERROR } else { theme::TEXT });
+        }
+    }
 }
 
 fn plots(s: &mut Stage) {
@@ -827,6 +1133,56 @@ fn print(s: &mut Stage) {
     s.field([26.0, 16.0], [110.0, 42.0], 3.0, theme::QUIET);
     s.field([36.0, 36.0], [100.0, 40.0], 1.0, theme::GROUND);
     s.dot([100.0, 25.0], 2.4, good());
+}
+
+/// Dots appear row by row where a layer is bare.
+fn balance(s: &mut Stage) {
+    s.field([12.0, 10.0], [124.0, 78.0], 2.0, laminate());
+    s.line(&[[18.0, 20.0], [44.0, 20.0], [52.0, 28.0], [118.0, 28.0]], 2.4, front());
+    s.line(&[[18.0, 28.0], [40.0, 28.0], [48.0, 36.0], [48.0, 72.0]], 2.4, front());
+    s.field([18.0, 40.0], [40.0, 72.0], 1.5, front());
+    for (i, y) in [38.0, 46.0, 54.0, 62.0, 70.0].into_iter().enumerate() {
+        let lit = s.since(0.5 + 0.35 * i as f32, 0.3);
+        for x in 0..8 {
+            s.dot([58.0 + 8.0 * x as f32, y], 2.4, front().fade(lit));
+        }
+    }
+}
+
+/// A cut through a board: a wide drill comes from below and takes the lower half of a hole away.
+fn backdrill(s: &mut Stage) {
+    let deep = s.since(0.6, 1.0);
+    let out = s.since(1.9, 0.8);
+    s.field([12.0, 20.0], [124.0, 64.0], 1.0, laminate());
+    let long = 44.0 - 24.0 * deep;
+    // The copper of the hole, a wire to it on the top and one that leaves it inside.
+    for x in [58.0, 72.0] {
+        s.field([x, 20.0], [x + 4.0, 20.0 + long], 0.0, front());
+    }
+    s.field([16.0, 18.0], [62.0, 21.0], 0.5, front());
+    s.field([72.0, 33.0], [120.0, 36.0], 0.5, front());
+    s.field([62.0, 18.0], [72.0, 64.0], 0.0, theme::GROUND);
+    // What the drill took away.
+    s.field([54.0, 64.0 - 24.0 * deep], [80.0, 64.0], 0.0, theme::GROUND);
+    let tip = 66.0 - 26.0 * deep + 26.0 * out;
+    s.field([55.0, tip], [79.0, 88.0], 1.0, theme::QUIET);
+}
+
+/// A frame of needles goes up to the board, and one net after the other is fine.
+fn probes(s: &mut Stage) {
+    let up = 14.0 * s.since(0.6, 0.8);
+    s.field([12.0, 30.0], [124.0, 36.0], 1.0, laminate());
+    let places = [24.0, 44.0, 64.0, 84.0, 104.0];
+    for x in places {
+        s.field([x - 5.0, 36.0], [x + 5.0, 38.5], 0.5, front());
+    }
+    s.field([12.0, 74.0 - up], [124.0, 82.0 - up], 1.5, theme::CONTROL);
+    for (i, x) in places.into_iter().enumerate() {
+        s.line(&[[x, 74.0 - up], [x, 56.0 - up]], 2.2, theme::QUIET);
+        s.line(&[[x, 56.0 - up], [x, 53.0 - up]], 1.0, theme::TEXT);
+        let ok = s.since(1.6 + 0.25 * i as f32, 0.2);
+        s.line(&begun(&[[x - 4.0, 19.0], [x - 1.0, 22.0], [x + 5.0, 14.0]], ok), 1.6, theme::TEXT);
+    }
 }
 
 /// A drawing of a board, to which a size and a note come.

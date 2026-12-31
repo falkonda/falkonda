@@ -7,16 +7,18 @@
 
 mod air;
 mod body;
-mod dots;
+pub mod dots;
 mod map;
 mod package;
 mod picture;
+pub mod shell;
 mod warmth;
 
 pub use air::{Air, Flow};
-pub use body::Body;
+pub use body::{Body, Passes, Sheet, insulation};
 pub use map::Map;
 pub use package::Paths;
 pub use dots::{Dots, Field};
 pub use picture::{Picture, Shown, color, steps};
+pub use shell::{Around, Enclose, Shell};
 pub use warmth::{Source, Spot, Warmth};

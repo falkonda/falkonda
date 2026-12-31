@@ -61,6 +61,16 @@ fn tracks_and_pairs_between_pads_and_points() {
     assert!(is_done && said.contains("USB_D+: 2") && said.contains("USB_D-: 2"), "{said}");
     assert!(said.contains("mm apart"), "{said}");
 
+    // With round corners, of a radius that was said or not.
+    let round = folder.0.join("round.kicad_pcb");
+    for radius in [&["--curved"][..], &["--curved", "1.5"], &["--curved", "--around"]] {
+        std::fs::copy(&board, &round).unwrap();
+        let words = [&["J1.3", "20,18", "via", "U1.3"], radius].concat();
+        let (is_done, said) = track(&round, &words);
+        assert!(is_done && said.contains("1 via"), "{words:?}: {said}");
+        assert!(std::fs::read_to_string(&round).unwrap().contains("(arc"), "{words:?}");
+    }
+
     // Over to the other side at a point.
     let (is_done, said) = track(&board, &["J1.3", "20,18", "via", "U1.3", "--width", "0.3"]);
     assert!(is_done && said.contains("LED") && said.contains("1 via"), "{said}");

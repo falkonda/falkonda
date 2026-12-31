@@ -25,6 +25,9 @@ static SETTINGS: Mutex<()> = Mutex::new(());
 /// How many versions of one file are kept.
 const VERSIONS: usize = 30;
 
+/// What a file says its solids are made of, while the project still counts them as what every new part is made of.
+pub struct Unused { work: u32, step: u32, said: Vec<Said> }
+fn is_step(name: &str) -> bool { Path::new(name).extension().is_some_and(|e| ["step", "stp", "p21"].iter().any(|s| e.eq_ignore_ascii_case(s))) }
 /// What a large file says of its faces, until it is known whether the kernel found as many.
 pub struct Hues { work: u32, step: u32, data: Arc<String>, said: Vec<Said> }
 fn fits(said: &[Said], have: &[usize]) -> bool { said.iter().map(|s| s.count).eq(have.iter().copied()) }
@@ -159,6 +162,7 @@ impl App {
 
     // ---- opening ----
     pub fn open_path(&mut self, p: PathBuf) {
+        if self.asks_for(&p) { return; }
         let end = p.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
         match end.as_str() {
             "step" | "stp" | "p21" => self.bring(p),
@@ -193,6 +197,8 @@ impl App {
         self.tabs.clear();
         // the numbers of its parts begin anew, so no shape of the project before may stay
         self.shapes = Default::default();
+        self.hues.clear();
+        self.unused.clear();
         let name = path.as_ref().map_or_else(|| q.name.clone(), |p| stem(p));
         // a file that was renamed takes its only part along, when both had the same name
         let along = q.items.len() == 1 && q.name != name;
@@ -207,6 +213,9 @@ impl App {
         let whole = self.works.iter().filter(|w| w.asm.as_ref().is_some_and(|a| !a.doc.comps.is_empty()) && !held(w.id)).max_by_key(|w| w.asm.as_ref().map_or(0, |a| a.doc.comps.len())).map(|w| w.id);
         let first = whole.or(self.works.first().map(|w| w.id));
         if first.is_some() { self.go(first); }
+        // files that were opened before the program asked them for names, colours and materials
+        let ask: Vec<(u32, u32, Arc<String>)> = self.works.iter().flat_map(|w| w.part.steps.iter().filter_map(|s| match &s.does { Does::File(f) if !f.seen && is_step(&f.name) => Some((w.id, s.id, f.data.clone())), _ => None })).collect();
+        for (work, step, data) in ask { self.name_later(work, step, data, true); }
         self.dirty = true;
     }
     /// A STEP file becomes a step: of the open part if that is still empty, else of a new one.
@@ -221,14 +230,14 @@ impl App {
             // colours of faces only stay if the kernel has as many faces as the file, or they would land on wrong ones
             if let Ok(t) = &r && said.iter().any(|s| !s.faces.is_empty()) {
                 let mut q = Part::default();
-                let step = q.add(Does::File(File { name: String::new(), data: t.clone() }));
+                let step = q.add(Does::File(File { name: String::new(), data: t.clone(), seen: true }));
                 engine.build(&q, &app_engine::Order::default());
                 if !engine.faces_in(step, t).is_some_and(|have| fits(&said, &have)) { for s in &mut said { s.faces.clear(); } }
             }
             move |a: &mut App| match r {
                 Ok(t) => {
                     drop(hold);
-                    if let Some((id, step)) = a.lay_file(&name, t.clone(), &said) && large { a.name_later(id, step, t); }
+                    if let Some((id, step)) = a.lay_file(&name, t.clone(), &said) && large { a.name_later(id, step, t, false); }
                 }
                 Err(e) => a.tell(&format!("{name} cannot be read: {e}"), None),
             }
@@ -239,9 +248,9 @@ impl App {
     pub(crate) fn lay_file(&mut self, name: &str, data: Arc<String>, said: &[Said]) -> Option<(u32, u32)> {
         // opened in an assembly it becomes a part of the project that stands in it
         let into = self.asm().and(self.here);
-        let does = Does::File(File { name: name.into(), data });
+        let does = Does::File(File { name: name.into(), data, seen: false });
         if self.work().is_none_or(|w| !w.part.steps.is_empty() || w.asm.is_some()) { self.new_part(); let n = stem(Path::new(name)); if let Some(w) = self.work_mut() { w.part.name = n; } }
-        let step = self.edit(|p| { let step = p.add(does); p.name_solids(step, said); Ok(step) }).ok()?;
+        let step = self.edit(|p| { p.from_file(); let step = p.add(does); p.name_solids(step, said); Ok(step) }).ok()?;
         let w = self.work_mut()?;
         w.planes.clear();
         w.own_view = true;
@@ -251,8 +260,8 @@ impl App {
     }
 
     /// Finds out what the solids of a large file are called and which colours they have. It belongs to the step that brought them, so it is
-    /// no change of its own and nothing is built again for it.
-    fn name_later(&mut self, work: u32, step: u32, data: Arc<String>) {
+    /// no change of its own and nothing is built again for it. In an `old` project it may have been done before.
+    fn name_later(&mut self, work: u32, step: u32, data: Arc<String>, old: bool) {
         self.worker.later(move |_| {
             let mut said = app_doc::stepfile::solids(&data);
             // the colours of the faces have to wait until it is known how many faces there are
@@ -261,18 +270,40 @@ impl App {
             move |a: &mut App| {
                 let t = a.t;
                 let Some(w) = a.works.iter_mut().find(|w| w.id == work) else { return };
-                a.hues.push(Hues { work, step, data, said: faces });
-                // whoever took the step back in the meantime gets the names with it when it comes again
-                w.past.each(|s| if s.part.step(step).is_some() { s.part.name_solids(step, &said); });
-                if w.part.step(step).is_some() {
-                    w.part.name_solids(step, &said);
-                    w.dress(t);
-                    w.paint(t, true);
-                    a.file.touch(a.clock);
+                // another project counts its parts anew, too
+                let has = |p: &Part| matches!(p.step(step).map(|s| &s.does), Some(Does::File(f)) if Arc::ptr_eq(&f.data, &data));
+                let here = has(&w.part);
+                // what an old project weighs only changes when somebody wants it to
+                let passed = old && here && w.part.passes_over(&said);
+                let mut plain = said.clone();
+                if passed { for s in &mut plain { s.stuff = None; } }
+                // names and looks that are there were read before or chosen by somebody
+                if !old || here && !w.part.bodies.keys().any(|b| b.step == step) && !w.part.faces.keys().any(|f| f.step == step) {
+                    // whoever took the step back in the meantime gets the names with it when it comes again
+                    w.past.each(|s| if has(&s.part) { s.part.name_solids(step, &plain); });
+                    if here {
+                        w.part.name_solids(step, &plain);
+                        w.dress(t);
+                        w.paint(t, true);
+                        a.file.touch(a.clock);
+                    }
+                    a.hues.push(Hues { work, step, data, said: faces });
                 }
+                if passed { a.unused.push(Unused { work, step, said }); a.dirty = true; }
                 a.hue();
             }
         });
+    }
+    /// The step of the open part whose file says what it is made of, while all of it still counts as what every new part is made of.
+    pub fn passed_over(&self) -> Option<u32> { let w = self.work()?; self.unused.iter().find(|u| u.work == w.id && w.part.step(u.step).is_some() && w.part.passes_over(&u.said)).map(|u| u.step) }
+    /// Takes the materials that the file has, instead.
+    pub fn take_passed(&mut self) {
+        let Some(step) = self.passed_over() else { return };
+        let Some(u) = self.unused.iter().find(|u| Some(u.work) == self.here && u.step == step) else { return };
+        let said = u.said.clone();
+        self.alter(|p| p.take_materials(step, &said));
+        let t = self.t;
+        if let Some(w) = self.work_mut() { w.dress(t); w.paint(t, true); }
     }
     /// Colours the faces of large files that were read in the meantime, and lets assemblies see how the parts look.
     pub(crate) fn hue(&mut self) {

@@ -20,9 +20,7 @@ struct Read {
 impl Read {
     fn new(files: Vec<look::Found>, name: String) -> Read {
         let mut found = Found::default();
-        for f in &files {
-            found.open(&f.file);
-        }
+        found.open_as_one(&files.iter().map(|f| f.file.as_path()).collect::<Vec<_>>());
         Read { files, name, found }
     }
 
@@ -66,7 +64,8 @@ pub fn bring(
         let stem = first.file_stem().unwrap_or_default().to_string_lossy().into_owned();
         let same = files.iter().all(|f| f.shown.file_stem() == first.file_stem());
         let folder = first.parent().unwrap_or(Path::new(""));
-        let name = if same { stem } else { folder_name(folder, source) };
+        let is_named = same || look::is_main(first) && files.len() > 1;
+        let name = if is_named { stem } else { folder_name(folder, source) };
         let read = Read::new(files.clone(), name);
         one_done(&read.name).then_some(read)
     };

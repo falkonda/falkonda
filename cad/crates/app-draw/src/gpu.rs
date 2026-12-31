@@ -25,6 +25,7 @@ pub struct Gpu {
     sent: Cell<u64>,
     /// For trying what happens on a small card: no more than this many bytes for shapes.
     most: u64, held: AtomicU64,
+    bare: bool,
 }
 
 /// Waits for something that is ready at once or after the card's own thread has worked.
@@ -57,7 +58,9 @@ impl Gpu {
         let ask = |fallback| wait(instance.request_adapter(&wgpu::RequestAdapterOptions { power_preference: pref, compatible_surface: surface, force_fallback_adapter: fallback, ..Default::default() }));
         let adapter = ask(false).or_else(|_| ask(true)).map_err(|e| format!("no graphics card can be used: {e}"))?;
         let info = adapter.get_info();
-        let desc = wgpu::DeviceDescriptor { label: Some("app"), required_limits: wgpu::Limits { max_buffer_size: adapter.limits().max_buffer_size, ..wgpu::Limits::default().using_resolution(adapter.limits()) }, memory_hints: wgpu::MemoryHints::MemoryUsage, ..Default::default() };
+        // never more than the card has: one with OpenGL 3.3 has no compute shaders, and needs none here
+        let have = adapter.limits();
+        let desc = wgpu::DeviceDescriptor { label: Some("app"), required_limits: wgpu::Limits { max_buffer_size: have.max_buffer_size, ..wgpu::Limits::default().using_resolution(have.clone()) }.or_worse_values_from(&have), memory_hints: wgpu::MemoryHints::MemoryUsage, ..Default::default() };
         let (device, queue) = wait(adapter.request_device(&desc)).map_err(|e| format!("{}: {e}", info.name))?;
         let card = Card { name: info.name, kind: format!("{:?}", info.device_type), driver: format!("{} {}", info.driver, info.driver_info) };
         let trouble = Arc::new(Trouble::default());
@@ -71,7 +74,8 @@ impl Gpu {
         let t = trouble.clone();
         device.set_device_lost_callback(move |why, _| if why != wgpu::DeviceLostReason::Destroyed { t.lost.store(true, Ordering::SeqCst) });
         let most = std::env::var("CAD_CARD_MB").ok().and_then(|v| v.parse::<u64>().ok()).map_or(u64::MAX, |m| m << 20);
-        Ok(Self { device, queue, adapter, card, trouble, sent: Cell::new(0), most, held: AtomicU64::new(0) })
+        let bare = device.limits().max_storage_buffers_per_shader_stage < 2 || !adapter.get_downlevel_capabilities().flags.contains(wgpu::DownlevelFlags::VERTEX_STORAGE);
+        Ok(Self { device, queue, adapter, card, trouble, sent: Cell::new(0), most, held: AtomicU64::new(0), bare })
     }
 
     /// No room was left on the card since the last question.
@@ -108,6 +112,11 @@ impl Gpu {
 
     /// OpenGL cannot read how far away things are, so corners stay as light as everything else.
     pub fn plain(&self) -> bool { self.adapter.get_info().backend == wgpu::Backend::Gl }
+
+    /// The shaders of this card cannot read long lists from buffers, as with OpenGL 3.3 or 4.1. They are pictures there, see `list.rs`.
+    pub fn bare(&self) -> bool { self.bare }
+    /// Tries that on a card that could.
+    pub fn as_bare(mut self) -> Self { self.bare = true; self }
 
     pub fn texture(&self, label: &str, s: Size, samples: u32, format: wgpu::TextureFormat, usage: wgpu::TextureUsages) -> wgpu::Texture {
         self.device.create_texture(&wgpu::TextureDescriptor { label: Some(label), size: wgpu::Extent3d { width: s.w.max(1), height: s.h.max(1), depth_or_array_layers: 1 }, mip_level_count: 1, sample_count: samples, dimension: wgpu::TextureDimension::D2, format, usage, view_formats: &[], texture_binding_view_dimension: None })

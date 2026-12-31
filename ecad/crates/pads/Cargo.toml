@@ -13,6 +13,7 @@ ecad-poly.workspace = true
 ecad-project.workspace = true
 ecad-schematic.workspace = true
 ecad-text.workspace = true
+encoding_rs = "0.8"
 
 [dev-dependencies]
 ecad-board.workspace = true

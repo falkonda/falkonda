@@ -49,17 +49,17 @@ fn ask(v: &V<'_>, q: &Ask) -> Vec<El> {
 
 // ---- settings ----
 
-const PAGES: [(&str, &str, &str); 6] = [("look", "Look", "sun"), ("mouse", "Mouse and keys", "mouse"), ("speed", "Speed", "cpu"), ("files", "Files", "folder"), ("new", "New versions", "history"), ("about", "About", "info")];
+const PAGES: [(&str, &str, &str); 7] = [("look", "Look", "sun"), ("uses", "Parts and boards", "case"), ("mouse", "Mouse and keys", "mouse"), ("speed", "Speed", "cpu"), ("files", "Files", "folder"), ("new", "New versions", "history"), ("about", "About", "info")];
 
 fn settings(v: &V<'_>, page: &'static str) -> Vec<El> {
     let t = v.t;
-    let pages = PAGES.into_iter().filter(|p| p.0 != "new" || v.a.renews.from.is_some());
+    let pages = PAGES.into_iter().filter(|p| match p.0 { "new" => v.a.renews.from.is_some(), "uses" => v.a.guests.maker.is_some(), "mouse" => v.a.has_parts(), _ => true });
     let nav = col().w(186.0).shrink(0.0).pads(4.0, 8.0, 14.0, 14.0).gap(1.0).kids(pages.map(|(id, name, ic)| {
         let on = page == id;
         let e = row().id(("page", id)).h(34.0).pad(10.0, 0.0).gap(9.0).round(R2).cursor(Cursor::Hand).click(act(move |a| a.sheet = Some(Sheet::Settings(id)))).kid(icon(ic, 19.0)).kid(line(name, if on { mid() } else { body() }, t.ink));
         if on { e.sits(t).ink(t.ink2) } else { e.ink(t.ink2).hover(t.hover).press(t.press) }
     }));
-    let body = match page { "mouse" => mouse(v), "speed" => speed(v), "files" => files(v), "new" => new(v), "about" => about(v), _ => look(v) };
+    let body = match page { "uses" => crate::uses::page(v.a, t), "mouse" => mouse(v), "speed" => speed(v), "files" => files(v), "new" => new(v), "about" => about(v), _ => look(v) };
     over(v, 768.0, "Settings", row().h(500.0).align(Put::Fill).kid(nav).kid(col().id(("settings", page)).grow(1.0).scroll().pads(2.0, 24.0, 20.0, 14.0).kid(body)))
 }
 fn group(t: T, name: &str) -> El { text(name, bold()).ink(t.ink).margin(14.0, 0.0, 8.0, 0.0) }
@@ -158,21 +158,26 @@ fn rendered_by(card: bool) -> String {
 
 fn speed(v: &V<'_>) -> El {
     let (a, t) = (v.a, v.t);
+    let card = a.set.card;
+    col().kid(group(t, "Drawing this window")).kid(seg(t, "card", true, vec![(None, "Automatic".into(), card == Card::Auto, change(|a| { a.set.card = Card::Auto; a.wants.push(Want::Again); })), (None, "The fast card".into(), card == Card::Fast, change(|a| { a.set.card = Card::Fast; a.wants.push(Want::Again); })), (None, "The one that saves power".into(), card == Card::Thrifty, change(|a| { a.set.card = Card::Thrifty; a.wants.push(Want::Again); }))]))
+        .kid(para(format!("Now drawn by {}. {}", a.card, if a.card_sleeps && !a.card_waits { "The fast card was asleep when the program began, and Automatic does not wake it. Choose \"The fast card\" to wake it now." } else { "Automatic takes the fast card, but does not wake it when it sleeps, since that takes two seconds." }), small(), t.ink3).margin(7.0, 0.0, 0.0, 0.0))
+        .maybe(a.card_waits.then(|| setting(t, "The fast card needs a restart", "Your project opens again afterwards", btn(t, None, "Restart now", Look::Main, act(|a| a.restart_same())))))
+        .maybe(a.has_parts().then(|| building(v)))
+        .maybe(a.pace.as_ref().map(|p| pace(t, p)))
+}
+/// What renders the pictures of parts, and what builds them.
+fn building(v: &V<'_>) -> El {
+    let (a, t) = (v.a, v.t);
     let all = std::thread::available_parallelism().map_or(4, |n| n.get());
     let n = a.set.threads();
     let mut cells = row().gap(4.0);
     for i in 1..=all { let on = i <= n; let e = row().id(("core", i)).even().h(24.0).round(4.0).cursor(Cursor::Hand).tip(if i == all { "All of them".into() } else { count(i, "core", "cores") }, "", "").click(change(move |a| { a.set.cores = if i == all { 0 } else { i as u32 }; kern_occt::set_threads(i); })); cells = cells.kid(if on { e.fill(t.blue) } else { e.fill(t.well).hover(t.hover) }); }
-    let card = a.set.card;
     let last = a.work().and_then(|w| w.built.as_ref().map(|b| b.ms));
-    col().kid(group(t, "Drawing this window")).kid(seg(t, "card", true, vec![(None, "Automatic".into(), card == Card::Auto, change(|a| { a.set.card = Card::Auto; a.wants.push(Want::Again); })), (None, "The fast card".into(), card == Card::Fast, change(|a| { a.set.card = Card::Fast; a.wants.push(Want::Again); })), (None, "The one that saves power".into(), card == Card::Thrifty, change(|a| { a.set.card = Card::Thrifty; a.wants.push(Want::Again); }))]))
-        .kid(para(format!("Now drawn by {}. {}", a.card, if a.card_sleeps && !a.card_waits { "The fast card was asleep when the program began, and Automatic does not wake it. Choose \"The fast card\" to wake it now." } else { "Automatic takes the fast card, but does not wake it when it sleeps, since that takes two seconds." }), small(), t.ink3).margin(7.0, 0.0, 0.0, 0.0))
-        .maybe(a.card_waits.then(|| setting(t, "The fast card needs a restart", "Your project opens again afterwards", btn(t, None, "Restart now", Look::Main, act(|a| a.restart_same())))))
-        .kid(group(t, "Realistic pictures")).kid(switch(t, "Render on the graphics card", a.set.shiny, change(|a| { a.set.shiny = !a.set.shiny; a.pic_card(); })))
+    col().kid(group(t, "Realistic pictures")).kid(switch(t, "Render on the graphics card", a.set.shiny, change(|a| { a.set.shiny = !a.set.shiny; a.pic_card(); })))
         .kid(para(rendered_by(a.set.shiny), small(), t.ink3).margin(7.0, 0.0, 0.0, 0.0))
         .kid(group(t, "Building shapes")).kid(row().min_h(30.0).justify(Put::Between).kid(line("Processor cores", body(), t.ink)).kid(text(format!("{n} of {all}"), mid().even()).ink(t.ink))).kid(cells)
         .kid(para("The screen always comes first, so it stays smooth while the cores work.", small(), t.ink3).margin(7.0, 0.0, 0.0, 0.0))
         .maybe(last.map(|ms| row().margin(16.0, 0.0, 0.0, 0.0).min_h(36.0).justify(Put::Between).kid(line(format!("The part was last built in {} ms", fmt(ms, if ms < 100.0 { 1 } else { 0 })), body(), t.ink2)).kid(btn(t, None, "Build it anew", Look::Plain, act(|a| a.build_anew())))))
-        .maybe(a.pace.as_ref().map(|p| pace(t, p)))
 }
 
 /// The time each of the last pictures took, beside the time the screen gives them.
@@ -254,6 +259,7 @@ fn about(v: &V<'_>) -> El {
     let row_of = |name: &str, law: &str, say: &str| col().pad(0.0, 8.0).line_top(t.line2).kid(row().gap(10.0).justify(Put::Between).kid(line(name, bold(), t.ink)).kid(text(law, small()).ink(t.ink3))).kid(para(say, size(14.0), t.ink2));
     // no logo here: the one in the bar stays in sight, and one is enough
     col().kid(row().margin(8.0, 0.0, 14.0, 0.0).kid(col().kid(text(crate::who().name, size(20.0).weight(600)).ink(t.ink)).kid(text(format!("Version {}", crate::who().version), body()).ink(t.ink2))))
+        .kid(row().margin(0.0, 0.0, 14.0, 0.0).kid(link(t, "Report a problem", act(|a| a.open_page(&crate::fault::form())))))
         .kid(group(t, "What it is made of"))
         .kid(row_of("OCCT-Rust", "LGPL 2.1 with exception", "The kernel. It builds the exact shapes and reads and writes STEP. A project of its own, by Thrivima-Labs: any program can use it."))
         .kid(row_of("Everything around it", "GPL 3 or later", "The window, the drawing of parts, the sketches and the steps."))
@@ -286,7 +292,7 @@ fn all_tools(v: &V<'_>) -> Vec<El> {
         }))
     })));
     let inside = if list.is_empty() { row().h(90.0).justify(Put::Center).kid(text("No tool matches", body()).ink(t.ink3)) } else { row().align(Put::Start).gap(8.0).kids(cols) };
-    let e = col().w(720.0).round(R3).floats(t).solid().clip().kid(head).kid(col().id("tools").scroll().shrink(1.0).line_top(t.line2).pads(8.0, 10.0, 14.0, 10.0).kid(inside));
+    let e = col().w(760.0).round(R3).floats(t).solid().clip().kid(head).kid(col().id("tools").scroll().shrink(1.0).line_top(t.line2).pads(8.0, 10.0, 14.0, 10.0).kid(inside));
     vec![cover, e.hang(To::Key(key(("tool", "all"))), Side::BelowEnd, 4.0)]
 }
 fn of_group(g: &str, filter: &str) -> Vec<&'static crate::table::Tool> { TOOLS.iter().filter(|q| q.group == g && fits(q, filter)).collect() }

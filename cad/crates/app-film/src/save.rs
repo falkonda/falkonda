@@ -19,7 +19,7 @@ fn part(n: &str, bodies: &[Body], material: &str) -> Result<Part, String> {
     let text = Occt.write(&Ctx::new(0, Default::default()), Format::Step, &[Named { name: n, bodies }]).map_err(|e| e.message)?;
     let mut p = Part::new(n);
     p.material = material.into();
-    let id = p.add(Does::File(File { name: format!("{n}.step"), data: Arc::new(String::from_utf8(text).map_err(|_| "it could not be written as text")?) }));
+    let id = p.add(Does::File(File { name: format!("{n}.step"), data: Arc::new(String::from_utf8(text).map_err(|_| "it could not be written as text")?), seen: true }));
     if let Some(s) = p.step_mut(id) { s.name = n.into(); }
     p.now = p.steps.len();
     Ok(p)
