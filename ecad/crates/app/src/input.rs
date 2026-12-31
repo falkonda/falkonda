@@ -81,6 +81,8 @@ pub enum Event {
     SaveOrder(PathBuf),
     /// Where the table of parts goes.
     SaveTable(PathBuf),
+    /// Where the list of broken parts goes.
+    SaveFaults(PathBuf),
     /// The graphics cards of this computer.
     Cards(Vec<crate::prefs::Card>),
     LostFocus,

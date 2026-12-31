@@ -607,6 +607,6 @@ fn burns(celsius: f64, says: &str) -> String {
     format!(". Nothing gets that hot: either it burns, or it is taken for something that it isn't{model}")
 }
 
-pub(crate) fn watts(watts: f64) -> String {
+pub fn watts(watts: f64) -> String {
     amps(watts).replace('A', "W")
 }
