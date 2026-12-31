@@ -15,6 +15,7 @@ mod mark;
 mod motor;
 mod ports;
 mod python;
+mod rule;
 mod sound;
 mod web;
 mod wired;

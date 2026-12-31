@@ -1,6 +1,7 @@
 //! What logic chips do with their inputs. The pins of each are in `logic.txt`.
 
 use super::ports::Drive;
+use super::rule::{self, LETTERS, Rule};
 use std::collections::HashMap;
 use std::sync::LazyLock;
 
@@ -69,8 +70,10 @@ pub enum Does {
     /// Load, clock, inhibit, serial input, eight bits. Gives the last one and its opposite.
     Load,
     /// Serial input, clock, clear, clock of the outputs, output enable. Gives eight bits, and the
-    /// last one of the inner row.
-    Store,
+    /// last one of the inner row. Or with a clear of its own for the outputs instead of the enable.
+    Store {
+        clears: bool,
+    },
     /// Clock, reset. Counts as the clock falls.
     Ripple,
     /// The same with an inverter in front, which gives the first two outputs, to swing with.
@@ -104,9 +107,23 @@ pub enum Does {
     Follow,
     /// Whether the other side has power, and its input. High if it has none.
     Across,
+    /// What a formula says.
+    Rule(&'static Rule),
 }
 
 impl Does {
+    /// Whether it can work with this many inputs.
+    #[cfg(test)]
+    pub(super) fn takes(self, count: usize) -> bool {
+        match self {
+            Does::Flip { .. } | Does::Both | Does::Shift | Does::Bridge => count == 4,
+            Does::Phase | Does::Chop | Does::Keep { .. } | Does::Meet | Does::Follow => count == 3,
+            Does::Pass { .. } | Does::Pair => count >= 2,
+            Does::Low => count == 2,
+            _ => count >= 1,
+        }
+    }
+
     pub(super) fn read(name: &str) -> Option<(Does, bool, bool)> {
         let whole = |name: &str| {
             Some(match name {
@@ -132,7 +149,8 @@ impl Does {
                 "count16s" => Does::Count { to: 16, clears_at_once: false },
                 "shift" => Does::Shift,
                 "load" => Does::Load,
-                "store" => Does::Store,
+                "store" => Does::Store { clears: false },
+                "stored" => Does::Store { clears: true },
                 "ripple" => Does::Ripple,
                 "swing" => Does::Swing,
                 "ring" => Does::Ring,
@@ -161,7 +179,7 @@ impl Does {
 }
 
 /// The segments of a digit, from a to g, the first in the lowest bit.
-const DIGITS: [u8; 10] = [0x3f, 0x06, 0x5b, 0x4f, 0x66, 0x6d, 0x7d, 0x07, 0x7f, 0x6f];
+pub(super) const DIGITS: [u8; 10] = [0x3f, 0x06, 0x5b, 0x4f, 0x66, 0x6d, 0x7d, 0x07, 0x7f, 0x6f];
 
 /// What a unit remembers.
 #[derive(Clone, Default, Debug)]
@@ -170,6 +188,7 @@ pub struct Memory {
     outer: u32,
     /// The inputs as they were.
     last: Vec<bool>,
+    letters: [u32; LETTERS],
 }
 
 fn number(bits: &[bool]) -> usize {
@@ -265,7 +284,7 @@ impl Unit {
                 }
                 two(m.inner >> 7 & 1 == 1)
             }
-            Does::Store => {
+            Does::Store { clears } => {
                 let before = m.inner;
                 if !now[2] {
                     m.inner = 0;
@@ -275,8 +294,11 @@ impl Unit {
                 if rises(3) {
                     m.outer = before & 0xff;
                 }
+                if clears && !now[4] {
+                    m.outer = 0;
+                }
                 let mut out = bits(m.outer);
-                if now[4] {
+                if !clears && now[4] {
                     out[..8].fill(Drive::Off);
                 }
                 out[8] = Drive::of(m.inner >> 7 & 1 == 1);
@@ -363,6 +385,7 @@ impl Unit {
                     false => vec![Drive::Off; 2],
                 }
             }
+            Does::Rule(rule) => rule.react(now, (!is_new).then_some(&last), &mut m.letters),
             Does::Across => one(!now[0] || now[1]),
             Does::Way => {
                 let at = number(&now[1..]);
@@ -380,6 +403,9 @@ static CHIPS: LazyLock<HashMap<&'static str, Vec<Unit>>> = LazyLock::new(|| {
 fn read(line: &'static str) -> Option<(&'static str, Vec<Unit>)> {
     let mut words = line.split(' ');
     let (name, does) = (words.next()?, words.next()?);
+    if does == "rule" || does == "srule" {
+        return Some((name, vec![rule::unit(words, does == "srule")?]));
+    }
     let (does, is_steady, is_open) = Does::read(does)?;
     let pin = |text: &str| match text {
         "+" => Some(Pin::Always(true)),
@@ -466,6 +492,29 @@ fn family(letters: &str) -> Family {
 const MAKERS: [&str; 14] =
     ["", "SN", "MC", "MM", "CD", "NC", "DM", "TC", "PI", "M", "HD", "IDT", "U", "NLU"];
 
+/// Other names of the same small chips, and how many gates each of them has.
+const SMALL: [(&str, &str); 19] = [
+    ("NC7SZT", "1G"),
+    ("NC7SZ", "1G"),
+    ("NC7SVU", "1G"),
+    ("NC7SV", "1G"),
+    ("NC7SP", "1G"),
+    ("NC7ST", "1G"),
+    ("NC7S", "1G"),
+    ("NC7WZ", "2G"),
+    ("NC7WV", "2G"),
+    ("NC7NZ", "3G"),
+    ("NL17SZ", "1G"),
+    ("NL27WZ", "2G"),
+    ("NL37WZ", "3G"),
+    ("NLV17SZ", "1G"),
+    ("NLV27WZ", "2G"),
+    ("TC7SZ", "1G"),
+    ("TC7SH", "1G"),
+    ("TC7PZ", "2G"),
+    ("TC7WZ", "2G"),
+];
+
 /// What a chip does, by its name.
 pub fn chip(names: &str) -> Option<(&'static [Unit], Family)> {
     let digits = |text: &str| text.bytes().take_while(u8::is_ascii_digit).count();
@@ -480,12 +529,36 @@ pub fn chip(names: &str) -> Option<(&'static [Unit], Family)> {
             let rest = &word[at + 2..];
             let letters = rest.bytes().take_while(u8::is_ascii_alphabetic).count();
             let (letters, rest) = rest.split_at(letters);
-            let count = digits(rest);
-            let small = ["1G", "2G", "3G"].iter().any(|g| rest.starts_with(g));
-            let end = if small { 2 + digits(&rest[2..]) } else { count };
+            // `74LV1T34` has one gate as `74LVC1G34`, `74LV4T125` four as `74LVC125`.
+            let count_of = |g: &str| rest.starts_with(g).then(|| &rest[2..]);
+            let (gates, rest) = match rest.get(..2) {
+                Some("1G" | "1T") => ("1G", &rest[2..]),
+                Some("2G" | "2T") => ("2G", &rest[2..]),
+                Some("3G" | "3T") => ("3G", &rest[2..]),
+                _ => ("", count_of("4T").unwrap_or(rest)),
+            };
+            // `74CB3T3245` is a 74CBT3245.
+            let (letters, rest) = match (letters, rest.get(..2)) {
+                ("CB", Some("3T" | "3Q")) if gates.is_empty() => ("CBT", &rest[2..]),
+                _ => (letters, rest),
+            };
+            // `U04` is an `04` that swings well.
+            let rest = rest.strip_prefix('U').unwrap_or(rest);
             // `74HC4051` is a CD4051.
-            if let Some(units) = known(&rest[..end]) {
+            // Some are laid out in a way of their own in one family: `LS51`.
+            let number = &rest[..digits(rest)];
+            let own = known(&format!("{letters}{gates}{number}"));
+            if let Some(units) = own.or_else(|| known(&format!("{gates}{number}"))) {
                 return Some((units, family(letters)));
+            }
+        }
+        // `NC7SZ125` is a 74LVC1G125, `NL27WZ17` a 74LVC2G17.
+        for (start, gates) in SMALL {
+            let Some(rest) = word.strip_prefix(start) else { continue };
+            let rest = rest.strip_prefix('U').unwrap_or(rest);
+            if let Some(units) = known(&format!("{gates}{}", &rest[..digits(rest)])) {
+                let is_low = start.ends_with("ST") || start.ends_with("SZT");
+                return Some((units, family(if is_low { "AHCT" } else { "LVC" })));
             }
         }
         // `CD4017BE`, `HEF4017`, `MC14017`, `4017`.
@@ -519,13 +592,16 @@ mod tests {
     #[test]
     fn all_lines_are_read() {
         let lines = include_str!("logic.txt").lines().filter(|l| !l.starts_with('#')).count();
+        let missing = include_str!("logic.txt").lines().filter(|l| !l.starts_with('#'));
+        let missing = missing.filter(|l| !CHIPS.contains_key(l.split(' ').next().unwrap()));
+        assert_eq!(missing.collect::<Vec<_>>(), [""; 0]);
         assert_eq!(CHIPS.len(), lines);
         for (name, units) in CHIPS.iter() {
             let last = units.iter().flat_map(|u| &u.inputs).filter_map(|p| match p {
                 Pin::Number(n) => Some(*n),
                 Pin::Always(_) => None,
             });
-            assert!(last.max().unwrap() <= 24, "{name}");
+            assert!(last.max().unwrap() <= 56, "{name}");
             // Every unit takes as many inputs as it looks at.
             for u in units {
                 let mut memory = Memory::default();
@@ -542,7 +618,10 @@ mod tests {
         for name in ["74HC00", "SN74LVC1G14DBVR", "74AHC1G14", "74LS245", "CD4017BE", "MC14017B"] {
             assert!(chip(name).is_some(), "{name}");
         }
-        for name in ["74CBTLV3257 TSSOP-16", "74HC4051", "HEF40106BT", "SOT-23 74HCT125"] {
+        for name in ["74CBTLV3257 TSSOP-16", "74HC4051", "HEF40106BT", "SOT-23 74HCT125", "NC7SZ125M5X"]
+            .into_iter()
+            .chain(["NL27WZ17DFT2G", "SN74LV1T34DBVR", "SN74LV4T125PWR", "74LVC1GU04DBV"])
+        {
             assert!(chip(name).is_some(), "{name}");
         }
         for name in ["LM7805", "STM32F401", "1N4148", "TPS7433", "TPS54240", "ATMEGA4809"] {
@@ -616,5 +695,106 @@ mod tests {
         let (u, mut m) = unit("74HC4051");
         let ways = u.react(&[false, true, false, true], &mut m);
         assert_eq!(value(&ways), 1 << 5);
+    }
+
+    /// A chip as its package stands there: levels by the numbers of its pins.
+    fn stand(name: &str) -> impl FnMut(&[u32]) -> Vec<(u32, Drive)> {
+        let unit = &chip(name).unwrap().0[0];
+        let mut memory = Memory::default();
+        move |high| {
+            let now: Vec<_> = unit
+                .inputs
+                .iter()
+                .map(|p| matches!(p, Pin::Number(n) if high.contains(n)))
+                .collect();
+            let out = unit.react(&now, &mut memory);
+            let pins = unit.outputs.iter().zip(out);
+            pins.filter_map(|(o, d)| match o {
+                Out::Pin(Pin::Number(n)) => Some((*n, d)),
+                _ => None,
+            })
+            .collect()
+        }
+    }
+
+    /// The number that stands at some pins, the lowest bit first.
+    fn at(out: &[(u32, Drive)], pins: &[u32]) -> u32 {
+        let high = |pin: &u32| out.iter().any(|(p, d)| p == pin && *d == Drive::High);
+        pins.iter().enumerate().map(|(i, p)| u32::from(high(p)) << i).sum()
+    }
+
+    #[test]
+    fn formulas_do_as_the_chips() {
+        // An adder: 9 + 7 + 1.
+        let sum = stand("74HC283")(&[5, 12, 6, 2, 15, 7]);
+        assert_eq!(at(&sum, &[4, 1, 13, 10, 9]), 17);
+        // Ten counts, once with the halves of a 7490 tied together.
+        let mut chip = stand("74LS90");
+        let mut half = false;
+        for n in 0..25 {
+            let mut now = if half { vec![1] } else { vec![] };
+            let out = chip(&[now.clone(), vec![14]].concat());
+            assert_eq!(at(&out, &[12, 9, 8, 11]), n % 10);
+            let out = chip(&now);
+            half = at(&out, &[12]) == 1;
+            now = if half { vec![1] } else { vec![] };
+            chip(&now);
+        }
+        // Up and down, over the ends.
+        for (name, last) in [("74HC190", 9), ("74HC191", 15)] {
+            let mut chip = stand(name);
+            chip(&[]);
+            chip(&[11, 5]);
+            let out = chip(&[11, 5, 14]);
+            assert_eq!(at(&out, &[3, 2, 6, 7]), last, "{name}");
+            chip(&[11]);
+            let out = chip(&[11, 14]);
+            assert_eq!(at(&out, &[3, 2, 6, 7]), 0, "{name}");
+        }
+        for (name, last) in [("CD4510", 9), ("CD4516", 15), ("CD4029", 9)] {
+            let mut chip = stand(name);
+            chip(&[1]);
+            chip(&[]);
+            assert_eq!(at(&chip(&[15]), &[6, 11, 14, 2]), last, "{name}");
+        }
+        // The highest of the inputs that are low, and nothing at all.
+        let mut chip = stand("74HC148");
+        assert_eq!(at(&chip(&[10, 11, 12, 13, 1, 3, 4]), &[9, 7, 6, 14, 15]), 0b10010);
+        assert_eq!(at(&chip(&[10, 11, 12, 13, 1, 2, 3, 4]), &[9, 7, 6, 14, 15]), 0b01111);
+        // One bit of eight, held.
+        let mut chip = stand("74HC259");
+        chip(&[14, 15]);
+        chip(&[15, 13, 1, 3]);
+        assert_eq!(at(&chip(&[14, 15]), &[4, 5, 6, 7, 9, 10, 11, 12]), 1 << 5);
+        assert_eq!(at(&chip(&[14]), &[4, 5, 6, 7, 9, 10, 11, 12]), 0);
+        // J and K high: it turns at each fall of its clock.
+        let mut chip = stand("74HC112");
+        for n in 0..5 {
+            chip(&[2, 3, 4, 15, 1]);
+            assert_eq!(at(&chip(&[2, 3, 4, 15]), &[5, 6]), if n % 2 == 0 { 1 } else { 2 });
+        }
+        // Four words of four bits.
+        let mut chip = stand("74LS670");
+        chip(&[14, 15, 2]);
+        chip(&[12, 13, 1]);
+        assert_eq!(at(&chip(&[12, 5]), &[10, 9, 7, 6]), 0b101);
+        assert_eq!(chip(&[12, 11])[0].1, Drive::Off);
+        // A digit for a display without current.
+        let four = at(&stand("CD4543")(&[1, 3]), &[9, 10, 11, 12, 13, 15, 14]);
+        assert_eq!(four, 0x5b);
+        let four = at(&stand("CD4543")(&[1, 3, 6]), &[9, 10, 11, 12, 13, 15, 14]);
+        assert_eq!(four, 0x7f & !0x5b);
+        // The gate one can lay out as one likes.
+        assert_eq!(at(&stand("74LVC1G97")(&[6, 3]), &[4]), 1);
+        assert_eq!(at(&stand("74LVC1G57")(&[]), &[4]), 1);
+        // Outputs that only pull down.
+        let out = stand("74LS145")(&[15]);
+        assert_eq!((out[0].1, out[1].1), (Drive::Off, Drive::Low));
+        // The outputs clear by themselves.
+        let mut chip = stand("74HC594");
+        chip(&[14, 10, 13]);
+        chip(&[14, 10, 13, 11]);
+        assert_eq!(at(&chip(&[10, 13, 12]), &[15, 1]), 1);
+        assert_eq!(at(&chip(&[10]), &[15, 1]), 0);
     }
 }

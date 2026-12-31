@@ -7,6 +7,7 @@ use super::formula::{self, Bit};
 use super::logic::{Does, Unit};
 use crate::{known, triangle};
 use ecad_schematic::PinKind;
+use std::borrow::Cow;
 use std::sync::LazyLock;
 
 /// A pin of a chip, as its symbol has it.
@@ -174,6 +175,8 @@ pub struct Entry {
     names: Vec<String>,
     /// How many pins it has, if there are others of that name.
     pins: Option<usize>,
+    /// What its pins are called one after the other, for symbols that leave names away.
+    legs: Vec<Vec<String>>,
     /// What isn't simulated.
     pub lacks: String,
     on: Option<(Vec<String>, f64)>,
@@ -193,6 +196,20 @@ pub struct Entry {
     /// What the ends of names say.
     by: Vec<By>,
     feel: Option<Feel>,
+}
+
+impl Entry {
+    /// The pins with the names that the table has for those without one. One more may lie below.
+    fn told<'a>(&self, legs: &'a [Leg]) -> Cow<'a, [Leg]> {
+        let count = legs.iter().filter_map(|l| l.number).max().unwrap_or(0);
+        let own = self.legs.iter().find(|own| own.len() == count || own.len() + 1 == count);
+        let Some(own) = own.filter(|_| legs.iter().any(|l| l.name.is_empty())) else { return Cow::Borrowed(legs) };
+        let fill = |leg: &Leg| {
+            let name = leg.number.and_then(|n| own.get(n.checked_sub(1)?)).filter(|_| leg.name.is_empty());
+            Leg { name: name.unwrap_or(&leg.name).clone(), ..leg.clone() }
+        };
+        Cow::Owned(legs.iter().map(fill).collect())
+    }
 }
 
 /// A supply and a ground, by the places of the pins. Without a pin, it is the ground of the board, or
@@ -435,6 +452,7 @@ fn read(text: &'static str) -> Vec<Entry> {
         match word {
             "~" => own.lacks = rest.to_owned(),
             "pins" => own.pins = Some(number(0) as usize),
+            "legs" => own.legs.push(words.iter().map(|w| w.trim_start_matches('.').to_owned()).collect()),
             "lamp" => {
                 let name = words[0].chars().next().unwrap_or_else(|| wrong(line));
                 own.lamps.push((name, [names(words[1]), names(words[2])]));
@@ -796,6 +814,7 @@ pub fn find(names: &str, legs: &[Leg]) -> Option<Fit> {
         if entry.pins.is_some_and(|p| p != legs.len()) {
             return None;
         }
+        let legs = &*entry.told(legs);
         let mut lacks = entry.lacks.clone();
         let mut by = Vec::new();
         for own in &entry.by {
@@ -923,6 +942,7 @@ mod tests {
                 let count = line.inputs.len() + usize::from(line.is_across);
                 let mut memory = Memory::default();
                 for all in [vec![false; count], vec![true; count]] {
+                    assert!(line.unit.does.takes(count), "{:?} {count}", entry.names);
                     let out = line.unit.react(&all, &mut memory);
                     assert_eq!(
                         out.len(),
