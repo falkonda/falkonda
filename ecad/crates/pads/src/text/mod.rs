@@ -1,6 +1,7 @@
 //! Reads the text files that PADS Layout exports (`.asc`), also those other programs write.
 
-mod lines;
+pub(crate) mod lines;
+pub(crate) mod library;
 mod misc;
 mod parts;
 mod routes;
@@ -14,7 +15,7 @@ use lines::{Lines, Words, number, section};
 use std::collections::HashMap;
 
 /// A unit of BASIC: 1/38100 mil.
-const BASIC: f64 = 2.0 / 3.0;
+pub(crate) const BASIC: f64 = 2.0 / 3.0;
 
 struct Reader {
     lines: Lines,
@@ -27,11 +28,13 @@ struct Reader {
     fonts: bool,
     /// How many groups of pieces there were.
     tags: u32,
+    /// The file is a library, whose lines have other columns in places.
+    library: bool,
     nets: HashMap<String, usize>,
 }
 
 /// The unit a word stands for, and its length in nanometres.
-fn unit(word: &str) -> Option<(Unit, f64)> {
+pub(crate) fn unit(word: &str) -> Option<(Unit, f64)> {
     Some(match word {
         "BASIC" => (Unit::Mil, BASIC),
         "MILS" | "MIL" => (Unit::Mil, 25_400.0),
@@ -73,6 +76,7 @@ pub fn read(data: &[u8]) -> Option<Design> {
         styles,
         fonts: number >= 9.0,
         tags: 0,
+        library: false,
         nets: HashMap::new(),
     };
     while let Some(line) = r.lines.any() {
@@ -156,10 +160,12 @@ impl Reader {
     fn clusters(&mut self) {
         while let Some(line) = self.lines.next() {
             let words: Vec<&str> = line.split_whitespace().collect();
+            // Parts name them by their place in this list.
             if let [name, _, _, _, id, ..] = words.as_slice()
-                && let Some(id) = number(id)
+                && number(id).is_some()
             {
-                self.design.clusters.push(((*name).to_owned(), id as i64));
+                let place = self.design.clusters.len() as i64 + 1;
+                self.design.clusters.push(((*name).to_owned(), place));
             }
         }
     }

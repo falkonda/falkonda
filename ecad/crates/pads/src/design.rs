@@ -83,6 +83,20 @@ impl Limits {
         }
     }
 
+    /// As numbers say it: 1 is for parts, 2 for tracks and copper, 4 for poured copper, 8 for vias
+    /// and 16 for test points.
+    pub fn of_bits(bits: i32) -> Limits {
+        let has = |bit: i32| bits & bit != 0;
+        Limits {
+            parts: has(1),
+            height: None,
+            tracks: has(2),
+            copper: has(2) || has(4),
+            vias: has(8),
+            tests: has(16),
+        }
+    }
+
     pub fn all() -> Limits {
         Limits { tracks: true, copper: true, vias: true, ..Limits::default() }
     }
@@ -297,7 +311,10 @@ pub struct Point {
     /// This point is the center of an arc, which goes against the clock if this is true.
     pub center: Option<bool>,
     pub via: Option<String>,
+    /// The way to the next point must stay as it is.
     pub fixed: bool,
+    /// The via must stay where it is.
+    pub glued: bool,
     /// Drops towards the last point and towards the next one: width and length in hundredths.
     pub drops: (Option<Drop>, Option<Drop>),
     pub jumper: Option<String>,
@@ -449,6 +466,29 @@ pub enum Scope {
     Other(String),
 }
 
+/// In plain words, for the report.
+impl std::fmt::Display for Scope {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Scope::All => f.write_str("all"),
+            Scope::Class(n) => write!(f, "the net class {n}"),
+            Scope::Net(n) => write!(f, "the net {n}"),
+            Scope::Pair(a, b) => write!(f, "the connection {a} to {b}"),
+            Scope::Group(n) => write!(f, "the group {n}"),
+            Scope::Part(n) => write!(f, "the part {n}"),
+            Scope::Decal(n) => write!(f, "the footprint {n}"),
+            Scope::Other(n) => f.write_str(n),
+        }
+    }
+}
+
+impl Scope {
+    pub fn words(all: &[Scope]) -> String {
+        let all: Vec<String> = all.iter().map(Scope::to_string).collect();
+        all.join(", ")
+    }
+}
+
 #[derive(Clone, PartialEq, Debug)]
 pub struct RuleSet {
     pub of: Vec<Scope>,
@@ -565,6 +605,14 @@ pub struct Design {
 }
 
 impl Design {
+    /// Whether it has footprints, but nothing on the board.
+    pub fn is_bare(&self) -> bool {
+        !self.decals.is_empty()
+            && self.parts.is_empty()
+            && self.items.is_empty()
+            && self.nets.is_empty()
+    }
+
     pub fn values_of<'a>(&'a self, owner: &'a Owner) -> impl Iterator<Item = (&'a str, &'a str)> {
         self.values.iter().filter(move |v| v.0 == *owner).map(|v| (v.1.as_str(), v.2.as_str()))
     }

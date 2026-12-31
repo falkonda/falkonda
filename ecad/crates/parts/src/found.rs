@@ -7,7 +7,7 @@ use ecad_library::SymbolLibrary;
 use ecad_sexpr::{Doc, Style};
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::io::{Cursor, Read};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 /// No part is larger. A damaged or malicious zip could claim to be.
 const LARGEST: u64 = 1 << 28;
@@ -38,6 +38,10 @@ pub struct Found {
     pub notes: Vec<String>,
     /// Libraries of other programs in the zip that is being read.
     foreign: Vec<(String, Library)>,
+    /// Files that make up a library only together, by their paths.
+    pieces: Vec<(String, Vec<u8>)>,
+    /// Libraries of such files that are here already, by the path without the ending.
+    joined: HashSet<PathBuf>,
     /// How many symbols and footprints of KiCad that zip had.
     own: [usize; 2],
     is_in_zip: bool,
@@ -65,6 +69,39 @@ impl Found {
     /// Reads a file, a zip or a folder. What cannot be used is in `left_out`.
     pub fn open(&mut self, path: &Path) {
         self.open_at(path, 0);
+        let pieces = std::mem::take(&mut self.pieces);
+        if path.is_dir() {
+            self.pieces = pieces;
+            self.join_pieces();
+            self.take_foreign();
+        } else if let [(_, bytes)] = &pieces[..]
+            && self.joined.insert(PathBuf::from(path.with_extension("").to_string_lossy().to_lowercase()))
+        {
+            self.add_piece(path, bytes);
+            self.take_foreign();
+        }
+    }
+
+    /// Reads files that are one library together. Its name is that of the first one.
+    pub fn open_as_one(&mut self, paths: &[&Path]) {
+        let Some(first) = paths.first() else { return };
+        let is_family = paths.iter().all(|p| p.file_stem() == first.file_stem());
+        paths.iter().for_each(|p| self.open_at(p, 0));
+        let pieces = std::mem::take(&mut self.pieces);
+        if is_family && let Some((path, bytes)) = pieces.first() {
+            // With what it needs from others next to it.
+            self.add_piece(Path::new(path), bytes);
+        } else {
+            let name = first.file_name().unwrap_or_default().to_string_lossy().into_owned();
+            let library = ecad_formats::join_as_one(&borrowed(&pieces));
+            self.foreign.extend(library.map(|l| (name, l)));
+        }
+        self.take_foreign();
+    }
+
+    fn add_piece(&mut self, path: &Path, bytes: &[u8]) {
+        let name = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
+        self.foreign.extend(ecad_formats::read_piece(path, bytes).map(|l| (name, l)));
     }
 
     fn open_at(&mut self, path: &Path, depth: u32) {
@@ -88,7 +125,13 @@ impl Found {
         });
         match read {
             Ok(bytes) if bytes.len() as u64 == LARGEST => self.leave(&name, TOO_LARGE),
-            Ok(bytes) => self.add_at(&name, &bytes, depth),
+            Ok(bytes) => {
+                self.add_at(&name, &bytes, depth);
+                // Libraries of the same name can be in several folders.
+                if let Some(piece) = self.pieces.last_mut().filter(|p| p.0 == name) {
+                    piece.0 = path.to_string_lossy().into_owned();
+                }
+            }
             Err(e) => self.leave(&name, e.to_string()),
         }
     }
@@ -100,6 +143,16 @@ impl Found {
     /// Reads the content of a file with this name.
     pub fn add(&mut self, file: &str, bytes: &[u8]) {
         self.add_at(file, bytes, 0);
+        self.join_pieces();
+        self.take_foreign();
+    }
+
+    fn join_pieces(&mut self) {
+        let pieces = std::mem::take(&mut self.pieces);
+        for (path, library) in ecad_formats::join(&borrowed(&pieces), None) {
+            let name = Path::new(&path).file_name().map(|n| n.to_string_lossy().into_owned());
+            self.foreign.push((name.filter(|_| !self.is_in_zip).unwrap_or(path), library));
+        }
     }
 
     fn add_at(&mut self, file: &str, bytes: &[u8], depth: u32) {
@@ -114,6 +167,9 @@ impl Found {
         let ending = plain.rsplit_once('.').map_or(String::new(), |(_, e)| e.to_lowercase());
         let text = || String::from_utf8_lossy(bytes).trim_start_matches('\u{feff}').to_owned();
         match ending.as_str() {
+            _ if ecad_formats::is_piece(plain, bytes) => {
+                self.pieces.push((file.to_owned(), bytes.to_vec()));
+            }
             "step" | "stp" | "stpz" | "wrl" => {
                 self.models.insert(plain.to_owned(), bytes.to_vec());
             }
@@ -236,9 +292,13 @@ impl Found {
         if is_outer {
             self.own = [0; 2];
         }
+        // Those beside the zip are none of its own.
+        let others = if is_outer { std::mem::take(&mut self.pieces) } else { Vec::new() };
         self.read_zip(file, bytes, depth);
         if is_outer {
+            self.join_pieces();
             self.is_in_zip = false;
+            self.pieces = others;
             self.take_foreign();
         }
     }
@@ -408,6 +468,10 @@ impl Found {
     }
 }
 
+fn borrowed(files: &[(String, Vec<u8>)]) -> Vec<(&str, &[u8])> {
+    files.iter().map(|(name, bytes)| (name.as_str(), bytes.as_slice())).collect()
+}
+
 /// This name, or the first one with a number that is free or has the same.
 fn free_name<T>(there: &BTreeMap<String, T>, name: &str, is_it: impl Fn(&T) -> bool) -> String {
     let (stem, ending) = name.split_at(stem(name).len());
@@ -473,7 +537,7 @@ fn is_of_use(name: &str) -> bool {
         "efoo",
         "dra",
     ];
-    !is_shadow && KNOWN.contains(&ending.as_str())
+    !is_shadow && KNOWN.iter().chain(&ecad_formats::PIECES).any(|e| *e == ending)
 }
 
 pub(crate) fn field(symbol: &Doc, name: &str) -> Option<String> {

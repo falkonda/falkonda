@@ -2310,6 +2310,7 @@ dependencies = [
  "ecad-project",
  "ecad-schematic",
  "ecad-text",
+ "encoding_rs",
 ]
 
 [[package]]

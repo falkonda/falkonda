@@ -505,7 +505,7 @@ impl Desk {
         }
         self.choosing = true;
         // Some systems tell large and small letters apart.
-        let all = crate::add_parts::ENDINGS.iter();
+        let all = crate::add_parts::ENDINGS.iter().chain(&ecad_formats::PIECES);
         let all: Vec<String> =
             all.flat_map(|e| [(*e).to_owned(), e.to_lowercase(), e.to_uppercase()]).collect();
         let dialog = rfd::AsyncFileDialog::new()
