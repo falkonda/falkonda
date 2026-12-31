@@ -203,3 +203,22 @@ fn a_board_without_a_project_gets_one() {
     alone.path = Default::default();
     assert!(decisions.save(&alone).is_err());
 }
+
+#[test]
+fn a_rule_accepts_what_it_finds() {
+    let rule = r#"(rule "near" (severity exclusion) (constraint clearance (min 0.3mm)) (condition "A.NetName == 'A'"))"#;
+    let found = common::findings("accepted_by_rule", rule, PADS, &[Kind::Clearance]);
+    let told: Vec<_> = found.iter().map(|f| (f.severity, f.excluded.as_deref())).collect();
+    assert_eq!(told[0], (Severity::Error, Some("The rule 'near' accepts it")), "{told:?}");
+    assert!(told[1..].iter().all(|t| t.1.is_none()), "{told:?}");
+}
+
+#[test]
+fn a_warning_on_the_board_is_no_error() {
+    let text = |words: &str| format!(r#"(gr_text "${{{words}}}" (at 5 5) (layer "F.SilkS") (effects (font (size 1 1) (thickness 0.1))))"#);
+    let items = text("DRC_WARNING look here") + &text("DRC_ERROR stop");
+    let found = common::findings("warned", "", &items, &[Kind::GenericWarning, Kind::GenericError]);
+    let told: Vec<_> = found.iter().map(|f| (f.kind, f.severity)).collect();
+    assert!(told.contains(&(Kind::GenericWarning, Severity::Warning)), "{told:?}");
+    assert!(told.contains(&(Kind::GenericError, Severity::Error)), "{told:?}");
+}

@@ -16,6 +16,8 @@ Everything the window does is also a command. `ecad help` lists all of them. The
 | `ecad keep-out BOARD X,Y X,Y` | an area without tracks, vias and copper; without places it lists those there are |
 | `ecad measure BOARD` | writes the sizes of the board on it, or how far any two places are apart |
 | `ecad erc SCHEMATIC`, `ecad drc BOARD` | check; `--json` for programs |
+| `ecad teardrops BOARD on` | tracks get wider at pads and vias; `off`, or only for some parts, pads or nets |
+| `ecad fill BOARD` | fill the copper areas again; `--only NAME` for one area, net or layer |
 | `ecad repair BOARD` | repair what tracks and vias can repair |
 | `ecad solder BOARD` | small parts that would stand up in the oven, and `--fix all` |
 | `ecad upgrade` | gets the newest Falkonda; `--look` only says what is new, `--back` goes back to the version before |

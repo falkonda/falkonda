@@ -97,6 +97,7 @@ impl App {
             || self.new_part.open
             || self.numbering.is_some()
             || self.printed.is_some()
+            || self.dropping.is_some()
             || self.naming.is_some()
             || self.replace.is_some()
             || self.table.is_some()
@@ -192,6 +193,7 @@ impl App {
         self.show_new_part(window);
         self.show_numbering(window);
         self.show_printed(window);
+        self.show_drops(window);
         self.show_naming(window);
         self.show_replace(window);
         self.show_table(window);

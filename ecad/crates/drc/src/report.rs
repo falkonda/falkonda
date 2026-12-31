@@ -51,6 +51,10 @@ impl<'s, 'a> Report<'s, 'a> {
         finding.layer = layer.map(Layer::name);
         finding.items = items.iter().filter_map(|i| self.involved(*i)).collect();
         finding.rule = limit.and_then(|l| l.rule).map(|r| r.name.clone());
+        if limit.is_some_and(|l| l.severity() == ecad_rules::Severity::Exclusion) {
+            let name = finding.rule.as_deref().unwrap_or("");
+            finding.excluded = Some(format!("The rule '{name}' accepts it"));
+        }
         self.found.push(finding);
         self.found.last_mut()
     }
