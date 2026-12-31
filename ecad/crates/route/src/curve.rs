@@ -117,6 +117,14 @@ impl Way {
         let bent = Bent::of(&line.chain);
         let points = bent.points().to_vec();
         let count = bent.sides();
+        let is_folded = |p: &[Pt]| {
+            let (u, v) = (p[1].vec() - p[0].vec(), p[2].vec() - p[1].vec());
+            u.dot(v) < 0.0 && u.cross(v).abs() < 0.1 * u.length() * v.length()
+        };
+        // What goes back on itself has tracks on top of each other.
+        if points.windows(3).any(is_folded) {
+            return None;
+        }
         let side = |i: usize| Side {
             tracks: Vec::new(),
             from: points[i],
@@ -215,10 +223,17 @@ impl Way {
         [a, b].into_iter().all(|end| {
             let leg = self.like.track(seg(end, corner));
             world.touching(node, &leg).into_iter().all(|id| {
-                let shape = world.item(id).shape_on(self.like.layer());
-                self.sides.iter().any(|s| s.tracks.contains(&id))
-                    || shape.touches(&item.shape, 0)
-                    || rest.iter().any(|r| shape.touches(&r.shape, 0))
+                let (other, layer) = (world.item(id), self.like.layer());
+                if self.sides.iter().any(|s| s.tracks.contains(&id)) {
+                    return true;
+                }
+                let shape = other.shape_on(layer);
+                let kept = || rest.iter().map(|r| &r.shape).chain([&item.shape]);
+                // A track is joined where one of its ends is.
+                let ends = other.ends();
+                let ends = [ends.a, ends.b].into_iter().filter(|_| other.is_track());
+                let mut ends = ends.filter(|&p| leg.shape.contains(p));
+                kept().any(|s| shape.touches(s, 0)) && ends.all(|p| kept().any(|s| s.contains(p)))
             })
         })
     }
@@ -334,30 +349,53 @@ pub fn round_corners(
 /// How things were before a change, to make them round again.
 #[derive(Debug, Default)]
 pub struct Lost {
-    arcs: FastMap<(Net, i16), Vec<ArcLine>>,
+    /// The corners there were, with their arcs if they were round.
+    corners: FastMap<(Net, i16), Vec<(Pt, Option<Nm>)>>,
+    has_arcs: bool,
 }
 
 impl Lost {
     pub fn of(world: &World, hidden: &[ItemId]) -> Lost {
         let mut out = Lost::default();
-        for &id in hidden.iter().filter(|id| !id.is_hole()) {
-            let item = world.item(id);
-            if let Shape::Arc(arc) = &item.shape {
-                out.arcs.entry((item.net, item.layers.start)).or_default().push(*arc);
+        let mut ends: FastMap<(Net, i16, Pt), Vec<Pt>> = FastMap::default();
+        let tracks = || hidden.iter().filter(|id| !id.is_hole()).map(|&id| world.item(id));
+        if !tracks().any(|i| i.kind == Kinds::ARC) {
+            return out;
+        }
+        for item in tracks() {
+            let place = (item.net, item.layers.start);
+            match &item.shape {
+                Shape::Arc(arc) => {
+                    let round = (arc.arc.mid, Some(arc.radius as Nm));
+                    out.corners.entry(place).or_default().push(round);
+                    out.has_arcs = true;
+                }
+                Shape::Track { line, .. } => {
+                    for (a, b) in [(line.a, line.b), (line.b, line.a)] {
+                        ends.entry((place.0, place.1, a)).or_default().push(b);
+                    }
+                }
+                _ => {}
+            }
+        }
+        for ((net, layer, at), others) in ends {
+            if let [a, b] = others[..]
+                && Turning::of(a, at, b).is_some()
+            {
+                out.corners.entry((net, layer)).or_default().push((at, None));
             }
         }
         out
     }
 
     pub fn is_empty(&self) -> bool {
-        self.arcs.is_empty()
+        !self.has_arcs
     }
 
-    /// The radius of the nearest arc that there was.
+    /// The radius of the nearest corner that there was, if it was round.
     pub fn radius(&self, line: &Line, near: Pt) -> Option<Nm> {
-        let all = self.arcs.get(&(line.net, line.layer()))?;
-        let nearest = all.iter().min_by_key(|a| distance_sq(a.arc.mid, near))?;
-        Some(nearest.radius as Nm)
+        let all = self.corners.get(&(line.net, line.layer()))?;
+        all.iter().min_by_key(|c| (distance_sq(c.0, near), c.0))?.1
     }
 }
 

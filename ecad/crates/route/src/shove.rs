@@ -7,6 +7,7 @@
 //! everything springs back.
 
 use crate::carry::taps;
+use crate::bent::Bent;
 use crate::chain::Chain;
 use crate::cluster::Grouping;
 use crate::dir::{CornerMode, Dir};
@@ -152,6 +153,9 @@ pub struct Shove {
     /// Give up then, even within a step. One around many hulls can take seconds.
     until: Option<Instant>,
     pub steps: usize,
+    /// Lines with arcs are pushed as if they had corners, and are round again after that. KiCad
+    /// makes many short tracks of them.
+    keeps_curves: bool,
 }
 
 const HEAD_RANK: i32 = 100_000;
@@ -238,6 +242,7 @@ impl Shove {
             room_area: None,
             until: None,
             steps: 0,
+            keeps_curves: true,
         }
     }
 
@@ -637,8 +642,40 @@ impl Shove {
         false
     }
 
+    /// The same for a line with round corners.
+    fn push_round(
+        &self,
+        world: &World,
+        by: &Line,
+        obstacle: &Line,
+        new: &mut Line,
+        bent: &Bent,
+        corners: Chain,
+    ) -> bool {
+        let mut old = obstacle.clone();
+        old.chain = corners;
+        // Past corners there is a better way than along the many sides of an arc.
+        let sharp = Bent::sharp(&by.chain).map(|(_, chain)| Line { chain, ..by.clone() });
+        [sharp.as_ref(), Some(by)].into_iter().flatten().any(|pusher| {
+            if !self.push_line(world, pusher, &old, new) {
+                return false;
+            }
+            let is_free = |chain: &Chain| {
+                let line = Line { chain: chain.clone(), ..new.clone() };
+                !world.lines_meet(&line, by)
+            };
+            let chain = bent.fitted_along(&new.chain, obstacle.width, is_free);
+            chain.map(|chain| new.chain = chain).is_some()
+        })
+    }
+
     /// Finds a way for a line that keeps out of the way of another one.
     pub fn push_line(&self, world: &World, by: &Line, obstacle: &Line, new: &mut Line) -> bool {
+        if self.keeps_curves
+            && let Some((bent, corners)) = Bent::sharp(&obstacle.chain)
+        {
+            return self.push_round(world, by, obstacle, new, &bent, corners);
+        }
         const MORE: Nm = 1000;
         let ends_at_via = |p: Pt| {
             let joint = world.joint_of_line(self.current, p, obstacle);
@@ -801,8 +838,25 @@ impl Shove {
         if !settings.like_kicad {
             walk.largest_group = 200;
         }
-        let [_, _, way] = walk.route(line);
+        let sharp = Bent::sharp(&line.chain).filter(|_| !settings.like_kicad);
+        let way = match &sharp {
+            Some((_, corners)) => {
+                let [_, _, way] = walk.route(&Line { chain: corners.clone(), ..line.clone() });
+                way
+            }
+            None => {
+                let [_, _, way] = walk.route(line);
+                way
+            }
+        };
         let mut line = way.line;
+        if let Some((bent, _)) = sharp {
+            let counts = |id: ItemId, _: &Thing| only.contains(&id);
+            let search = Search { filter: Some(&counts), ..Search::any(Kinds::ANY) };
+            line.chain = bent.fitted_along(&line.chain, line.width, |chain| {
+                world.line_hit(self.current, &line.along(chain.clone()), &search).is_none()
+            })?;
+        }
         line.links.clear();
         line.marker = 0;
         line.chain.tidy();
@@ -849,8 +903,15 @@ impl Shove {
             }
             let mut new = old.clone();
             new.links.clear();
+            let sharp = Bent::sharp(&new.chain).filter(|_| !settings.like_kicad);
+            if let Some((_, corners)) = &sharp {
+                new.chain = corners.clone();
+            }
             if let Some(corner) = new.chain.find(from) {
                 new.drag_corner(to, corner, false, Dir::NONE);
+            }
+            if let Some((bent, _)) = sharp {
+                new.chain = bent.along(new.chain.points()).chain(new.width);
             }
             new.chain.tidy();
             lines.push((old, new));
@@ -1151,6 +1212,7 @@ impl Shove {
 
     fn settle(&mut self, world: &mut World, settings: &Settings) -> Outcome {
         self.area = None;
+        self.keeps_curves = !settings.like_kicad;
         let until = Instant::now() + settings.shove_time;
         self.until = Some(until);
         let mut outcome = Outcome::Done;
@@ -1183,6 +1245,7 @@ impl Shove {
             merge_obtuse: is_low,
             smart_pads: settings.smart_pads && turns_by_45,
             corners: settings.corners,
+            only_sharp: settings.like_kicad,
             ..Effort::default()
         };
         for _ in 0..if is_low { 1 } else { 2 } {

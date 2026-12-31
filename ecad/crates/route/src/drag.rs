@@ -315,6 +315,7 @@ impl Dragger {
             merge_in_line: settings.smooth_dragged,
             only_obtuse: settings.only_obtuse,
             corners: settings.corners,
+            only_sharp: settings.like_kicad,
             ..Effort::default()
         };
         let mut optimizer = Optimizer::new(world, node, effort);
