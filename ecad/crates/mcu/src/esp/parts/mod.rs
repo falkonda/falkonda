@@ -759,6 +759,8 @@ impl Parts {
             return self.see_step();
         }
         let had_power = why != reset::POWER;
+        // Out of deep sleep it goes by what these pins said when it got its power.
+        let strap = (why == reset::DEEP_SLEEP && self.is_strapped).then(|| self.get(base::PINS + 0x38));
         let model = self.model();
         let stays = |at: u32| {
             had_power && model.is_like_c3() && c3::stays(at)
@@ -810,7 +812,10 @@ impl Parts {
         self.beats = Default::default();
         self.measured = [(0, 0); 2];
         self.start_pins(now);
-        self.is_strapped = false;
+        self.is_strapped = strap.is_some();
+        if let Some(strap) = strap {
+            self.set(base::PINS + 0x38, strap);
+        }
         self.start_serials(now);
         self.start_wires(0, now);
         if matches!(self.model(), Model::H2 | Model::S3 | Model::S2 | Model::First) {
