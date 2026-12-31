@@ -48,7 +48,7 @@ pub fn run(top: &str, part: &str, words: &[&str]) -> Outcome {
         println!("{} of {} models: {}", offer.name, all.len(), names(&all));
     }
     for j in &offer.joints {
-        let to = j.socket.map_or("nothing yet".to_owned(), |i| offer.sockets[i].words());
+        let to = j.socket.map_or(if j.is_open { "stays open" } else { "nothing yet" }.to_owned(), |i| offer.sockets[i].words());
         let says = if j.says.is_empty() { String::new() } else { format!(" ({})", j.says) };
         println!("  {}{says}: {to}", j.name);
     }
@@ -59,7 +59,7 @@ pub fn run(top: &str, part: &str, words: &[&str]) -> Outcome {
         return Ok(ExitCode::SUCCESS);
     }
     if !offer.is_whole() {
-        println!("say with --pins where the open ones go, such as --pins 3={}", offer.joints.iter().find(|j| j.socket.is_none()).map_or("", |j| &j.name));
+        println!("say with --pins where the open ones go, such as --pins 3={0} or, if the part has no such pin, -={0}", offer.joints.iter().find(|j| j.socket.is_none() && !j.is_open).map_or("", |j| &j.name));
         return Ok(ExitCode::FAILURE);
     }
     let folder = Path::new(top).parent().filter(|p| !p.as_os_str().is_empty()).unwrap_or(Path::new("."));

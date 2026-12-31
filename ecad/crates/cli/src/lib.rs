@@ -181,7 +181,8 @@ ecad: tools for KiCad boards and schematics
   ecad model SCHEMATIC U1 FILE [NAME]
                                 give a part the SPICE model that its maker offers (.lib .mod .cir .sub …): its
                                 pins are found by what the maker calls them, the file goes into models/
-      --pins 3=inp,2=inn        join these yourself: a pin of the part and one of the model
+      --pins 3=inp,2=inn        join these yourself: a pin of the part and one of the model; -=trim leaves one
+                                open that the part doesn't have
       --try                     only show which pins would belong together
       --usual                   take it away: the usual model for its kind again
   ecad simulate BOARD           power up a whole board: voltages, currents and heat. Parts without

@@ -207,6 +207,7 @@ impl Maker {
             }
             let (to, color) = match joint.socket {
                 Some(s) => (offer.sockets[s].words(), theme::TEXT),
+                None if joint.is_open => ("stays open".to_owned(), theme::QUIET),
                 None => ("choose".to_owned(), theme::WARNING),
             };
             let used = ui.text(inner, Side::Right, &to, text(theme::BODY, color));
@@ -228,12 +229,21 @@ impl Maker {
                     ui.text(inner, Side::Right, if t.says.is_empty() { &t.name } else { &t.says }, small);
                 }
                 if clicked {
-                    put = Some((i, s));
+                    put = Some((i, Some(s)));
                 }
+            }
+            let (mut inner, clicked) = row(ui, at, y, theme::ROW, "no part pin");
+            inner.cut_left(16.0);
+            ui.text(inner, Side::Left, "The part has no such pin", text(theme::BODY, theme::QUIET));
+            if clicked {
+                put = Some((i, None));
             }
         }
         if let Some((i, s)) = put {
-            self.all[self.now].put(i, s);
+            match s {
+                Some(s) => self.all[self.now].put(i, s),
+                None => self.all[self.now].leave_open(i),
+            }
             self.open = None;
         }
         let offer = &self.all[self.now];

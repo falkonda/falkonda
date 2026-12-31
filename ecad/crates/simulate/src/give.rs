@@ -45,6 +45,8 @@ pub struct Joint {
     pub says: String,
     /// The pin of the symbol, by its place in [`Offer::sockets`].
     pub socket: Option<usize>,
+    /// Whether somebody said that it stays open, as the part has no such pin.
+    pub is_open: bool,
 }
 
 /// A pin of the symbol.
@@ -105,7 +107,7 @@ pub fn offers(file: &Path, design: &Design, part: usize) -> Result<Vec<Offer>, S
             false => model.kind.table().pins.iter().map(|p| p.trim_matches(['<', '>']).to_owned()).collect(),
         };
         let says = if is_sub { labels(&text, name, &nodes) } else { vec![String::new(); nodes.len()] };
-        let joints = nodes.into_iter().zip(says).map(|(name, says)| Joint { name, says, socket: None }).collect();
+        let joints = nodes.into_iter().zip(says).map(|(name, says)| Joint { name, says, socket: None, is_open: false }).collect();
         let upper = name.to_uppercase();
         // `LM358` for an `LM358DR`, and the other way round.
         let is_like_part = upper.len() >= 3 && value.contains(&upper) || value.len() >= 3 && upper.contains(&value);
@@ -148,10 +150,15 @@ impl Socket {
 }
 
 impl Offer {
-    /// Joins a pin of the model with one of the symbol, by its number. No other one stays joined with it.
+    /// Joins a pin of the model with one of the symbol, by its number, or leaves it open for `-`. No other one
+    /// stays joined with it.
     pub fn join(&mut self, joint: &str, number: &str) -> Result<(), String> {
         let of = |j: &Joint| j.name.eq_ignore_ascii_case(joint);
         let at = self.joints.iter().position(of).ok_or_else(|| format!("the model has no pin '{joint}'"))?;
+        if number == "-" {
+            self.leave_open(at);
+            return Ok(());
+        }
         let socket = self.sockets.iter().position(|s| s.number == number);
         self.put(at, socket.ok_or_else(|| format!("the part has no pin {number}"))?);
         Ok(())
@@ -160,7 +167,7 @@ impl Offer {
     /// The same by their places.
     pub fn put(&mut self, joint: usize, socket: usize) {
         self.joints.iter_mut().filter(|j| j.socket == Some(socket)).for_each(|j| j.socket = None);
-        self.joints[joint].socket = Some(socket);
+        (self.joints[joint].socket, self.joints[joint].is_open) = (Some(socket), false);
         // What was found for one unit doesn't hold for a pin of another one.
         let first = |i: usize| self.sockets[i].unit;
         let mut own = self.joints.iter().filter_map(|j| j.socket).filter(|&i| !self.is_shared(i)).map(first);
@@ -168,9 +175,14 @@ impl Offer {
         self.repeats &= own.all(|u| Some(u) == unit);
     }
 
-    /// Whether all pins of the model have one of the symbol.
+    pub fn leave_open(&mut self, joint: usize) {
+        (self.joints[joint].socket, self.joints[joint].is_open) = (None, true);
+        self.repeats = false;
+    }
+
+    /// Whether all pins of the model have one of the symbol, or are left open.
     pub fn is_whole(&self) -> bool {
-        self.joints.iter().all(|j| j.socket.is_some())
+        self.joints.iter().all(|j| j.socket.is_some() || j.is_open)
     }
 
     /// Finds the pin of the symbol for each of the model.
@@ -615,7 +627,7 @@ mod tests {
     }
 
     fn offer(joints: &[(&str, &str)], sockets: &[(&str, &str, u32, bool)]) -> Offer {
-        let joint = |&(name, says): &(&str, &str)| Joint { name: name.to_owned(), says: says.to_owned(), socket: None };
+        let joint = |&(name, says): &(&str, &str)| Joint { name: name.to_owned(), says: says.to_owned(), socket: None, is_open: false };
         let socket = |&(number, name, unit, is_supply): &(&str, &str, u32, bool)| Socket {
             number: number.to_owned(),
             name: name.to_owned(),
@@ -651,6 +663,11 @@ mod tests {
         let mut odd = offer(&[("IN", ""), ("OUT", ""), ("TEMP", ""), ("NR", "")], &[("1", "IN", 1, false), ("2", "OUT", 1, false), ("3", "GND", 1, true)]);
         odd.pair();
         assert_eq!(told(&odd, 1)[0], "1=IN 2=OUT ~=TEMP ~=NR");
+        assert!(!odd.is_whole());
+        odd.join("temp", "-").unwrap();
+        odd.join("nr", "3").unwrap();
+        assert!(odd.is_whole());
+        assert_eq!(told(&odd, 1)[0], "1=IN 2=OUT ~=TEMP 3=NR");
         // Without a word, the numbers of the package count, if all are there.
         let mut bare = offer(&[("1", ""), ("2", ""), ("3", "")], &[("3", "A", 1, false), ("1", "B", 1, false), ("2", "C", 1, false)]);
         bare.pair();
