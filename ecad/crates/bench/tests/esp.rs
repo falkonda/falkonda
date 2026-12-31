@@ -1,0 +1,86 @@
+//! Ready boards with an ESP32. The program is that of the tests of `ecad-mcu`: a wave of 1 kHz, a quarter of it high,
+//! a colour lamp, and answers to the letters that it hears.
+
+mod common;
+#[path = "common/table.rs"]
+mod table;
+
+use common::part;
+use ecad_bench::read_firmware;
+use table::{Table, close, period, resistor};
+
+const C3: &[u8] = include_bytes!("../../mcu/tests/c3.elf");
+const C6: &[u8] = include_bytes!("../../mcu/tests/c6.elf");
+
+/// A board with these pins on another one, half a supply at one of them and its wave at another.
+fn table(value: &str, program: &[u8], pins: &[(&str, &str)]) -> Table {
+    let own = |name: &str| pins.iter().find(|p| p.0 == name).map_or("", |p| p.1);
+    let names = ["5V", "GND", "3V3", "D0", "D1", "D2", "D3", "D4", "D5", "D6", "D7", "D8", "D9", "D10", "10", "15"];
+    let numbers: Vec<String> = (1..=names.len()).map(|n| n.to_string()).collect();
+    let pads: Vec<_> =
+        numbers.iter().zip(names).map(|(number, name)| (&**number, own(name), name, "passive")).collect();
+    let mut t = Table::new(&[
+        part("Module:Board", "U1", value, &pads),
+        resistor("R1", "10k", "/HALF", "+3.3V"),
+        resistor("R2", "10k", "/HALF", "GND"),
+        resistor("R3", "100k", "/WAVE", "GND"),
+    ]);
+    let part = t.live.processors()[0].part;
+    t.live.load(part, &read_firmware(program).unwrap()).unwrap();
+    t.run(0.4);
+    assert!(said(&mut t).ends_with("ready Some(1)\r\n"));
+    t
+}
+
+fn said(t: &mut Table) -> String {
+    let part = t.live.processors()[0].part;
+    String::from_utf8_lossy(&t.live.said(part)).into_owned()
+}
+
+fn ask(t: &mut Table, letter: &[u8]) -> String {
+    let part = t.live.processors()[0].part;
+    t.live.say(part, letter);
+    t.run(0.01);
+    said(t).trim_end().to_owned()
+}
+
+fn waves_and_reads(t: &mut Table) {
+    close(t.volts("+3.3V"), 3.3, 0.01);
+    let [up, _] = t.edges("/WAVE", 1.6, 0.01);
+    close(period(&up), 1e-3, 1e-4);
+    let got: f64 = ask(t, b"a").parse().unwrap();
+    assert!((got - 1e3 * t.volts("/HALF")).abs() < 15.0, "{got}");
+}
+
+/// The lamp of a XIAO ESP32-C6 shines while GPIO15 is low, a quarter of the time not. Nothing of that pin comes out.
+#[test]
+fn a_small_board_blinks_and_reads() {
+    let pins = [("GND", "GND"), ("3V3", "+3.3V"), ("D2", "/HALF"), ("D10", "/WAVE")];
+    let mut t = table("XIAO-ESP32-C6", C6, &pins);
+    let got: f64 = ask(&mut t, b"a").parse().unwrap();
+    assert!((got - 1e3 * t.volts("/HALF")).abs() < 15.0, "{got}");
+    t.run(0.02);
+    let own = t.live.lights()[0];
+    // Three quarters of the time 1.3 V over a thousand ohms.
+    assert!((0.8e-3..1.1e-3).contains(&own.amps), "{}", own.amps);
+}
+
+/// With names that are only numbers, and a lamp for all colours at GPIO10, which comes out as well.
+#[test]
+fn a_colour_lamp_on_a_board_shines() {
+    let pins = [("GND", "GND"), ("3V3", "+3.3V"), ("D2", "/HALF"), ("D8", "/WAVE")];
+    let mut t = table("ESP32-C3-Zero", C3, &pins);
+    let light = |t: &Table| (t.live.lights()[0].amps, t.live.lights()[0].colour);
+    assert_eq!(light(&t).0, 0.0);
+    assert_eq!(ask(&mut t, b"p"), "red");
+    t.run(0.01);
+    let (amps, colour) = light(&t);
+    assert!(amps > 1e-3 && colour == [255, 0, 0], "{amps} {colour:?}");
+}
+
+/// By the names of the board: D0 of a XIAO ESP32-C3 is GPIO2.
+#[test]
+fn names_of_the_board_lead_to_its_pins() {
+    let pins = [("GND", "GND"), ("3V3", "+3.3V"), ("D0", "/HALF"), ("D8", "/WAVE")];
+    waves_and_reads(&mut table("XIAO_ESP32C3", C3, &pins));
+}

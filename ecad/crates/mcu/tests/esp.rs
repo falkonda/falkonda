@@ -1,8 +1,7 @@
-//! One program on every kind of ESP32 without a board. `programs/esp` is its source, `c3.bin.gz` and the others are
+//! One program on every kind of ESP32 without a board. `programs/esp` is its source, `c3.elf` and the others are
 //! what is built from it. It makes a wave of 1 kHz, a quarter of it high, and answers the letters that it hears.
 
 use ecad_mcu::{Chip, Core, Pin, Source, Stop, read};
-use std::io::Read;
 
 mod sensor;
 use sensor::Sensor;
@@ -24,9 +23,9 @@ struct Kind {
 }
 
 const C3: Kind =
-    Kind { name: "ESP32-C3", program: include_bytes!("c3.bin.gz"), hears: 20, wave: 8, lamp: 10, reference: 1.1 };
+    Kind { name: "ESP32-C3", program: include_bytes!("c3.elf"), hears: 20, wave: 8, lamp: 10, reference: 1.1 };
 const C6: Kind =
-    Kind { name: "ESP32-C6", program: include_bytes!("c6.bin.gz"), hears: 17, wave: 15, lamp: 8, reference: 1.1 };
+    Kind { name: "ESP32-C6", program: include_bytes!("c6.elf"), hears: 17, wave: 15, lamp: 8, reference: 1.1 };
 
 struct Table {
     kind: Kind,
@@ -42,9 +41,7 @@ struct Table {
 impl Table {
     /// Up to where it answers.
     fn ready(kind: Kind) -> Table {
-        let mut file = Vec::new();
-        flate2::read::GzDecoder::new(kind.program).read_to_end(&mut file).unwrap();
-        let core = Chip::of(kind.name).unwrap().start(&read(&file).unwrap(), None).unwrap();
+        let core = Chip::of(kind.name).unwrap().start(&read(kind.program).unwrap(), None).unwrap();
         let (seen, sent) = (Vec::new(), Vec::new());
         let mut t = Table { kind, core, sensor: None, seen, pins: vec![Pin::Free; 31], volts: 0.0, sent };
         for pin in [t.kind.hears, BUTTON, SDA, SCL] {

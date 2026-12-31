@@ -157,6 +157,28 @@ const PLAIN_C6: &[(&str, &str)] = &[
     ("TX", "GPIO16"), ("RX", "GPIO17"), ("A0", "GPIO0"), ("A1", "GPIO1"), ("A2", "GPIO2"), ("A3", "GPIO3"), ("A4", "GPIO4"), ("A5", "GPIO5"),
     ("A6", "GPIO6"),
 ];
+const ZERO_C3: &[(&str, &str)] = &[
+    ("TX", "GPIO21"), ("RX", "GPIO20"), ("A0", "GPIO0"), ("A1", "GPIO1"), ("A2", "GPIO2"), ("A3", "GPIO3"),
+    ("A4", "GPIO4"), ("A5", "GPIO5"), ("D0", "GPIO0"), ("D1", "GPIO1"), ("D2", "GPIO2"), ("D3", "GPIO3"),
+    ("D4", "GPIO4"), ("D5", "GPIO5"), ("D6", "GPIO6"), ("D7", "GPIO7"), ("D8", "GPIO8"), ("D9", "GPIO9"),
+    ("D10", "GPIO10"), ("D11", "GPIO20"), ("D12", "GPIO21"),
+];
+const ZERO_C6: &[(&str, &str)] = &[
+    ("TX", "GPIO16"), ("RX", "GPIO17"), ("A0", "GPIO0"), ("A1", "GPIO1"), ("A2", "GPIO2"), ("A3", "GPIO3"),
+    ("A4", "GPIO4"), ("A5", "GPIO5"), ("A6", "GPIO6"), ("D0", "GPIO0"), ("D1", "GPIO1"), ("D2", "GPIO2"),
+    ("D3", "GPIO3"), ("D4", "GPIO4"), ("D5", "GPIO5"), ("D6", "GPIO22"), ("D7", "GPIO21"), ("D8", "GPIO20"),
+    ("D9", "GPIO19"), ("D10", "GPIO18"), ("D11", "GPIO15"), ("D12", "GPIO14"), ("D13", "GPIO8"), ("D14", "GPIO6"),
+    ("D15", "GPIO7"), ("D16", "GPIO16"), ("D17", "GPIO17"), ("D18", "GPIO9"), ("D19", "GPIO23"), ("D20", "GPIO12"),
+    ("D21", "GPIO13"),
+];
+const MINI_C6: &[(&str, &str)] = &[
+    ("TX", "GPIO16"), ("RX", "GPIO17"), ("A0", "GPIO0"), ("A1", "GPIO1"), ("A2", "GPIO2"), ("A3", "GPIO3"),
+    ("A4", "GPIO4"), ("A5", "GPIO5"), ("A6", "GPIO6"), ("D0", "GPIO0"), ("D1", "GPIO1"), ("D2", "GPIO2"),
+    ("D3", "GPIO3"), ("D4", "GPIO4"), ("D5", "GPIO5"), ("D6", "GPIO6"), ("D7", "GPIO7"), ("D8", "GPIO8"),
+    ("D9", "GPIO9"), ("D10", "GPIO14"), ("D11", "GPIO18"), ("D12", "GPIO19"), ("D13", "GPIO15"), ("D14", "GPIO20"),
+    ("D15", "GPIO12"), ("D16", "GPIO16"), ("D17", "GPIO17"), ("D18", "GPIO13"), ("D19", "GPIO21"), ("D20", "GPIO22"),
+    ("D21", "GPIO23"),
+];
 /// Only those that the maker's own program names. The others are told in a picture alone.
 const LOLIN_C3: &[(&str, &str)] = &[
     ("D1", "GPIO10"), ("D2", "GPIO8"), ("D5", "GPIO2"), ("D6", "GPIO3"), ("D7", "GPIO4"), ("D8", "GPIO5"), ("SCL", "GPIO10"), ("SDA", "GPIO8"),
@@ -464,7 +486,7 @@ const ALL: &[Ready] = &[
         talks: false,
         ..esp(&["ESP32C3DEVKITM1", "ESP32C3DEVKITM", "ESP32C3DEVKITC02", "ESP32C3DEVKITC"], "ESP32-C3-N4", PLAIN_C3)
     },
-    Ready { glows: Some(10), ..esp(&["ESP32C3ZERO"], "ESP32-C3-N4", PLAIN_C3) },
+    Ready { glows: Some(10), ..esp(&["ESP32C3ZERO"], "ESP32-C3-N4", ZERO_C3) },
     Ready {
         glows: Some(7),
         lacks: "its Bluetooth isn't simulated, and D0, D3, D4 and D10 lead nowhere, as its maker tells them only in a picture",
@@ -477,14 +499,14 @@ const ALL: &[Ready] = &[
     Ready {
         lamps: &[lamp(15, BLUE, 2.8, 1000.0, false)],
         glows: Some(8),
-        ..esp(&["ESP32C6SUPERMINI", "SUPERMINIESP32C6", "C6SUPERMINI"], "ESP32-C6-N4", PLAIN_C6)
+        ..esp(&["ESP32C6SUPERMINI", "SUPERMINIESP32C6", "C6SUPERMINI"], "ESP32-C6-N4", MINI_C6)
     },
     Ready {
         glows: Some(8),
         rest: Some((0, 1500.0)),
         ..esp(&["ESP32C6DEVKITC1", "ESP32C6DEVKITC", "ESP32C6DEVKITM1", "ESP32C6DEVKITM"], "ESP32-C6-N8", PLAIN_C6)
     },
-    Ready { glows: Some(8), ..esp(&["ESP32C6ZERO"], "ESP32-C6-N4", PLAIN_C6) },
+    Ready { glows: Some(8), ..esp(&["ESP32C6ZERO"], "ESP32-C6-N4", ZERO_C6) },
     pill(&["BLACKPILLF401CC", "BLACKPILLSTM32F401CC", "STM32F401CCU6BLACKPILL", "STM32F401CCBLACKPILL", "F401CCBLACKPILL"], "STM32F401CC"),
     pill(&["BLACKPILLF401CE", "BLACKPILLSTM32F401CE", "STM32F401CEU6BLACKPILL", "STM32F401CEBLACKPILL", "F401CEBLACKPILL"], "STM32F401CE"),
     pill(&["BLACKPILL", "WEACTF411", "MINISTM32F4X1", "MINIF4"], "STM32F411CE"),
