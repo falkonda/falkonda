@@ -21,7 +21,7 @@ use crate::{Bench, Runs, Settings, State, Work, all_pins, filled, relay, three};
 use ecad_board::{Board, NetId};
 use ecad_heat::Body;
 use ecad_intent::Intent;
-use ecad_roles::{Drawn, Kind, Roles};
+use ecad_roles::{Drawn, Kind, PadRef, Roles};
 use ecad_rules::{NoShapes, Rules};
 use ecad_schematic::Design;
 use read::{Figures, figures, has_word};
@@ -30,6 +30,8 @@ use std::collections::HashMap;
 
 /// Contacts that carry less than this, in amperes, lead to something that the simulation doesn't know.
 const SWITCHES: f64 = 1e-3;
+/// Data sheets count on no more direct current than this for a full life, in volts.
+const CALM: f64 = 30.0;
 /// The resistance of a closed contact, in ohms.
 const CONTACT: f64 = 0.02;
 /// Whoever uses a part should know if it lasts less than this, in years.
@@ -382,6 +384,11 @@ impl Ages {
         out
     }
 
+    /// The value of a part.
+    pub fn value(&self, part: u32) -> &str {
+        self.parts.get(part as usize).map_or("", |p| &p.1)
+    }
+
     /// One sentence for all of it.
     pub fn sums_up(&self, habits: &Habits) -> String {
         let first = self.first(habits);
@@ -450,8 +457,13 @@ fn told(view: &View, part: u32, wears: Wears) -> Result<Told, String> {
     let mut own = match row {
         Some(row) => match &row.figures {
             Some(figures) => {
-                let by = if row.is_usual { By::Usual } else { By::Library };
-                Some(Told { figures: figures.clone(), by, from: row.source.to_owned() })
+                // A plug or a button is what its footprint says. Others only sit on it.
+                let names = view.names(part);
+                let own = names.strip_suffix(&view.footprint(part).lib_id.rsplit(':').next().unwrap_or("").to_uppercase());
+                let is_hint = !matches!(wears, Wears::Plug | Wears::Button) && !own.is_some_and(|own| read::row(own, wears.word()).is_some());
+                let by = if row.is_usual || is_hint { By::Usual } else { By::Library };
+                let hint = if is_hint { "only by the name of its footprint: " } else { "" };
+                Some(Told { figures: figures.clone(), by, from: format!("{hint}{}", row.source) })
             }
             None => None,
         },
@@ -579,6 +591,20 @@ impl Bench<'_> {
         (out[1].max(out[0]) >= SWITCHES).then(|| [out[0], out[1].max(out[0])])
     }
 
+    /// The most volts of direct current that a relay takes away with an open contact.
+    fn contact_volts(&self, runs: &Runs, part: u32) -> f64 {
+        let view = self.view();
+        if self.inputs.iter().any(|i| i.is_mains) {
+            return 0.0;
+        }
+        let volts = |r: PadRef| view.net(r).0;
+        let volts = |r: PadRef| runs.normal.volts.get(volts(r) as usize).copied().filter(|v| v.is_finite());
+        let contacts = relay::of(&view, part).map_or(Vec::new(), |r| r.contacts);
+        let pairs = contacts.iter().flat_map(|[middle, closed, open]| [(*middle, *closed), (*middle, *open)]);
+        let across = pairs.filter_map(|(a, b)| Some((volts(a?)? - volts(b?)?).abs()));
+        across.fold(0.0, f64::max)
+    }
+
     /// All on the board that wears out. `lives` are its capacitors.
     pub fn ages(&self, runs: &Runs, lives: &[Life]) -> Ages {
         let view = self.view();
@@ -591,7 +617,7 @@ impl Bench<'_> {
             });
             all.push(Age { part, wears, known });
         }
-        let parts = (0..self.parts.len() as u32).map(|p| (view.name(p), view.footprint(p).value().to_owned())).collect();
+        let parts = (0..self.parts.len() as u32).map(|p| (view.footprint(p).reference().to_owned(), view.footprint(p).value().to_owned())).collect();
         Ages { all, parts }
     }
 
@@ -659,6 +685,11 @@ impl Bench<'_> {
                     (None, Some(_)) => ", as simulated",
                     (None, None) => ", the most it is made for, as nothing tells what hangs on it. A field Switches = 3 A does",
                 };
+                let volts = self.contact_volts(runs, part);
+                let sparks = match volts > CALM {
+                    true => format!(". There are {} V of direct current: above {CALM} V the sparks last longer, so count on less", three(volts)),
+                    false => String::new(),
+                };
                 let fate = |k: usize| match bears(amps[k]) {
                     Some(n) => Fate::Wears(Store::Times(n)),
                     None => Fate::TooMuch(format!("its contacts switch {}, and are made for {rated} A", crate::amps(amps[k]))),
@@ -669,7 +700,7 @@ impl Bench<'_> {
                     None => "Switch it less often, or take one without contacts, such as a solid state relay.".to_owned(),
                 };
                 let promises: Vec<String> = points.iter().map(|(n, a)| format!("{} times at {a} A", count(*n))).collect();
-                (promises.join(", "), both(&fate), format!("switches {}{what}{from}", crate::amps(amps[0])), helps)
+                (promises.join(", "), both(&fate), format!("switches {}{what}{from}{sparks}", crate::amps(amps[0])), helps)
             }
             Wears::Fan => {
                 let points = f.hours_by_celsius();

@@ -548,6 +548,8 @@ mod tests {
         swap(&mut chip, &mut now, &[0x20, 0, 0x0A, 0]);
         now += 0.05;
         assert_eq!(swap(&mut chip, &mut now, &[0x03, 0, 0, 0, 0])[4], 0xFF);
+        // Only clearing wears it out: one sector, once.
+        assert_eq!(chip.worn(), Some((1, 1)));
     }
 
     #[test]
@@ -586,5 +588,6 @@ mod tests {
         chip.ends(0.0);
         assert!(!chip.answers(1e-3, 0x50), "busy");
         assert_eq!((chip.cells.get(0x31F), chip.cells.get(0x310)), (7, 8));
+        assert_eq!(chip.worn(), Some((1, 1)));
     }
 }

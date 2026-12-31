@@ -155,6 +155,25 @@ What hangs on the mains is not tried at all.
 
 As a command: `ecad broken board.kicad_pcb --test +3V3,+5V --table faults.csv`. With names of parts, only those are broken.
 
+## What ages, and when
+
+**What ages, and when** (`Alt F11`, or in the list of *Simulate*) tells which part goes first, after how many years, and what
+would help: relays, fans, batteries, lamps, LEDs, memories, plugs, buttons and capacitors. The shortest line is at the top.
+
+![What ages, and when: a fan, a relay and a battery of a board](../pictures/what-ages.webp)
+
+- **On for** is how many hours a day the board is on.
+- A click on a part shows what its maker promises, what it has to bear here, and what helps.
+- A relay or a plug lasts so many uses. Type how often it is used, such as `20 a day`, and it becomes years. If you let the board
+  run (`F11`) first, its count is offered.
+- **Not known** lists the parts that nothing is known of. Type what the data sheet says right there, such as `100000 at 10 A`.
+  It is kept in the part, on the board and in the schematic.
+- **Save as a table** writes all of it for a spreadsheet.
+
+These are times that most parts reach, and no promise for a single one.
+
+As a command: `ecad ages board.kicad_pcb --often K1=20/day --on 8`. `--run 10` lets the board run for ten seconds and counts.
+
 ## Antennas
 
 The **network analyzer** (`F12`) measures antennas made of copper, coils for NFC and fast lines, and finds the small

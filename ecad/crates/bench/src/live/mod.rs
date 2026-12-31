@@ -699,7 +699,11 @@ impl Live {
     /// programs wrote the same place of a memory.
     pub fn worn(&self) -> Vec<Worn> {
         let relays = self.host.world.chips.iter().filter_map(|c| match c.acts {
-            Acts::Relay(own) | Acts::Latch(own) => Some(Worn { part: own.part, count: own.count, places: 1 }),
+            Acts::Relay(own) | Acts::Latch(own) => {
+                // What the contacts do, and not what the coil is told.
+                let fell = c.outputs.iter().flatten().map(|o| self.host.world.outputs[*o].fell).max();
+                Some(Worn { part: own.part, count: fell.unwrap_or(0), places: 1 })
+            }
             _ => None,
         });
         let devices = self.host.world.devices.iter();

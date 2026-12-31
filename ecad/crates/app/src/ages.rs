@@ -362,9 +362,9 @@ impl Page {
         self.is_whole |= clicked;
     }
 
-    /// Two lines: the names and a few words on the right, and what wears out below. Gives the right of the second
-    /// line, and whether it is open.
-    fn line(&mut self, ui: &mut Ui, at: Area, y: &mut f32, names: &[String], (right, color): (&str, Color), below: [&str; 2], pressed: &mut Option<Pressed>) -> bool {
+    /// Two lines: the names and a few words on the right, and what wears out below. Gives whether it is open.
+    #[allow(clippy::too_many_arguments)]
+    fn line(&mut self, ui: &mut Ui, at: Area, y: &mut f32, names: &[String], value: &str, (right, color): (&str, Color), below: [&str; 2], pressed: &mut Option<Pressed>) -> bool {
         const HIGH: f32 = 42.0;
         let (inner, clicked) = row(ui, at, y, HIGH, ("age", names[0].as_str()));
         let mut is_open = self.picked.as_ref() == Some(&names[0]);
@@ -386,7 +386,9 @@ impl Page {
             0..=3 => names.join(", "),
             n => format!("{}, {} and {} more", names[0], names[1], n - 2),
         };
-        ui.text(top, Side::Left, &words, text(theme::BODY, theme::TEXT).medium());
+        let used = ui.text(top, Side::Left, &words, text(theme::BODY, theme::TEXT).medium());
+        top.cut_left(used + GAP);
+        ui.text(top, Side::Left, value, text(theme::SMALL, theme::QUIET));
         let used = ui.text(lines, Side::Right, below[1], text(theme::SMALL, theme::QUIET));
         lines.cut_right(used + GAP);
         ui.text(lines, Side::Left, &capital(below[0]), text(theme::SMALL, theme::QUIET));
@@ -401,7 +403,7 @@ impl Page {
         let ten = normal.a_day().map_or(String::new(), |d| format!("{} for 10 years", rate(d)));
         let is_usual = known.by == By::Usual;
         let ten = if ten.is_empty() && is_usual { "as usual ones".to_owned() } else { ten };
-        let is_open = self.line(ui, at, y, &names, (&right, color), [age.wears.says(), &ten], pressed);
+        let is_open = self.line(ui, at, y, &names, ages.value(age.part), (&right, color), [age.wears.says(), &ten], pressed);
         if let Until::Years(years, _) = normal {
             // So one sees at a glance what is far behind the others.
             let full = Area::new(at.x + 30.0, *y - 3.0, at.w - 44.0, 2.0);
@@ -440,7 +442,8 @@ impl Page {
         head(ui, at, y, "Not known, so without a number", Some(all.iter().map(|a| a.2.len()).sum()));
         for (wears, why, parts) in &all {
             let names: Vec<String> = parts.iter().map(|p| ages.name(*p).to_owned()).collect();
-            if !self.line(ui, at, y, &names, ("not known", theme::QUIET), [wears.says(), ""], pressed) {
+            let value = if let [one] = parts[..] { ages.value(one) } else { "" };
+            if !self.line(ui, at, y, &names, value, ("not known", theme::QUIET), [wears.says(), ""], pressed) {
                 continue;
             }
             let inner = Area { x: at.x + 30.0, w: at.w - 44.0, ..at };

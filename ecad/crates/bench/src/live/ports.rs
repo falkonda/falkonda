@@ -92,6 +92,8 @@ pub(crate) struct Output {
     pub now: Drive,
     /// How long it stays high and low, if it switches by itself.
     pub clock: Option<[f64; 2]>,
+    /// How often it went low so far.
+    pub fell: u32,
 }
 
 /// The bits of inputs and outputs that are turned around, and whether outputs pull up and down.
@@ -118,17 +120,15 @@ pub(crate) enum Acts {
     Latch(Pulled),
 }
 
-/// Whether a relay is pulled, and how often it was so far.
+/// Whether the coil of a relay is pulled. Its contacts follow a little later, and not each bounce of a button.
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Pulled {
     pub part: u32,
     pub is_on: bool,
-    pub count: u32,
 }
 
 impl Pulled {
     fn set(&mut self, is_on: bool) -> Drive {
-        self.count += u32::from(is_on && !self.is_on);
         self.is_on = is_on;
         Drive::of(!is_on)
     }
