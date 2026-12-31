@@ -1,23 +1,79 @@
-# Falkonda
+<p align="center">
+  <img src="docs/pictures/engine.webp" width="100%" alt="A radial engine with seven finned cylinders, two of them cut open so that their pistons show, orange covers and a copper exhaust ring, on a dark ground">
+</p>
 
-**Circuit boards and the parts around them, in one fast, native program written in Rust.** Draw a schematic, let Falkonda place and
-route the board, and get a case that fits it. Change one, and the other follows. No cloud, no account.
+<h1 align="center">Falkonda</h1>
 
-Falkonda is two programs in one window:
+<p align="center">
+  <b>Circuit boards and 3D parts in one fast, native program written in Rust.</b><br>
+  Draw a schematic, and Falkonda places and routes the board. Draw a part, and it holds, moves and gets its picture.<br>
+  Free and open source. No cloud, no account.
+</p>
 
-- **Circuit boards:** schematic, automatic placement and routing, 3D, simulation, factory files. It opens and saves KiCad's own files.
-  Everything it can do, with measured numbers: [falkonda-ecad](https://github.com/falkonda/falkonda-ecad).
-- **3D parts:** sketches with rules, extrude, revolve, sweep, loft, holes, threads, rounds, shells, patterns, sections, a script for each
-  part, sheet metal, assemblies with joints and screws, strength and heat, workshop drawings, 3D printing, realistic pictures and product videos. It opens STEP,
-  Fusion 360, SolidWorks, DXF, SVG and STL files. [How it is built](cad/docs/APP.md).
+<p align="center">
+  <a href="https://github.com/falkonda/falkonda/releases/latest/download/falkonda-linux.tar.xz"><img src="docs/pictures/get-linux.svg" height="56" alt="Download for Linux, early test version"></a>
+  <a href="https://github.com/falkonda/falkonda/releases/latest/download/Falkonda-Setup.exe"><img src="docs/pictures/get-windows.svg" height="56" alt="Download for Windows, early test version"></a>
+  <a href="docs/guide/README.md"><img src="docs/pictures/read-guide.svg" height="56" alt="Read the guide: from an empty page to a board"></a>
+</p>
 
-![The case that Falkonda made around a weather station: its lid lifted, holes for the screws, the plug, the lights and a button](docs/pictures/board-and-case.webp)
-
-<p align="center"><i>A board and the case made around it. The plug, the button, the lights and the screws have their openings already.</i></p>
+<p align="center"><sub>
+  The engine has 85 parts and was drawn for this page, in <a href="https://github.com/falkonda/PartScript/blob/main/examples/radial-engine.kern">a script</a>.
+  Falkonda made the picture. Nobody has built the engine.
+</sub></p>
 
 > [!WARNING]
 > This is an early test version. Look through every design before you order or print it, and measure a part that has to fit. A board
 > with mains voltage must be checked by someone qualified, whatever Falkonda says.
+
+## Circuit boards
+
+![CERN's VME-WREN board in Falkonda's 3D view: a green board full of chips, with long white connectors along its edge](docs/pictures/cern-board-3d.webp)
+
+<p align="center"><i>A board of CERN with 1,508 parts on 12 layers of copper, opened from its KiCad file.</i></p>
+
+![The same board from above, close: hundreds of red and blue tracks run from a large chip to its memory](docs/pictures/cern-board-tracks.webp)
+
+<p align="center"><i>The same board, close to its processor and memory.</i></p>
+
+- **From the schematic to the board:** Falkonda places the parts and lays the tracks by itself, or you do it by hand.
+- **It opens and saves KiCad's own files**, and reads those of Altium, Eagle, OrCAD, Allegro, PADS and EasyEDA.
+- **It checks** the rules of the board, its supply, fast signals and heat, and says how to repair what is wrong.
+- **It makes the files for the factory**, also for boards that bend and for several boards in one product.
+
+![From the schematic of a weather station, Falkonda places the parts, makes the board smaller, lays its tracks, shows it in 3D and switches it on](docs/pictures/schematic-to-board.gif)
+
+<p align="center"><i>From the schematic to the board: parts placed, tracks laid, shown in 3D, switched on.</i></p>
+
+![The weather station running in Falkonda: its display shows the time and the weather, a blue lamp glows, and sliders set what the sensors feel](docs/pictures/station-runs.webp)
+
+<p align="center"><i>The board runs its real program before it is built. The sliders are the weather.</i></p>
+
+Everything it can do, with measured numbers: [falkonda-ecad](https://github.com/falkonda/falkonda-ecad).
+
+## 3D parts
+
+![The engine in Falkonda's window, with the list of its parts on the left. On the right it says: no part runs into another, everything is held](docs/pictures/engine-in-falkonda.webp)
+
+<p align="center"><i>The same engine in the window. Falkonda looks whether parts run into each other.</i></p>
+
+| | |
+| --- | --- |
+| ![An arm under load, coloured from blue to red. It says: does not hold](cad/docs/guide/images/strength.png) | ![The arm on the plate of a 3D printer, built up in layers, with time and cost beside it](cad/docs/guide/images/printing.png) |
+| **Does it hold?** Strength and heat, before it is made | **Print it.** The slicer is built in |
+| ![A sheet metal part laid flat, with its bends and sizes](cad/docs/guide/images/sheet-metal.png) | ![The arm in blue anodised aluminium, with other looks to choose from](cad/docs/guide/images/picture.png) |
+| **Bend it** from sheet metal, and save the flat shape for the laser | **Show it.** Realistic pictures and product videos |
+
+- **Draw it:** sketches with rules, extrude, revolve, sweep, loft, holes, threads, rounds, shells and patterns, or a [script](cad/docs/guide/partscript.md).
+- **Put it together:** joints that move, screws that fit their holes, a parts list and workshop drawings.
+- **Bring what you have:** STEP, Fusion 360, SolidWorks, DXF, SVG and STL files.
+
+[How it is built](cad/docs/APP.md)
+
+## One changes, the other follows
+
+![The case that Falkonda made around a weather station: its lid lifted, holes for the screws, the plug, the lights and a button](docs/pictures/board-and-case.webp)
+
+<p align="center"><i>Click "Make a case" on a board. The plug, the button, the lights and the screws have their openings already.</i></p>
 
 ## Get it
 
@@ -45,20 +101,6 @@ not start, the old one comes back. You can switch that off under Settings.
 
 If the graphics card makes trouble, Falkonda tries other ways to draw by itself and says what went wrong.
 
-## What it looks like
-
-![From the schematic of a weather station, Falkonda places the parts, makes the board smaller, lays its tracks, shows it in 3D and switches it on](docs/pictures/schematic-to-board.gif)
-
-<p align="center"><i>From the schematic to the board: parts placed, tracks laid, shown in 3D, switched on.</i></p>
-
-![The weather station running in Falkonda: its display shows the time and the weather, a blue lamp glows, and sliders set what the sensors feel](docs/pictures/station-runs.webp)
-
-<p align="center"><i>The board runs its real program before it is built. The sliders are the weather.</i></p>
-
-![The page Picture with a robot's arm in blue anodised aluminium, and other surfaces to choose from](cad/docs/guide/images/picture.png)
-
-<p align="center"><i>A realistic picture of a part, in the surface you choose.</i></p>
-
 ## What is missing
 
 - **Windows** was hardly tried on real computers so far. **macOS** has never been tried.
@@ -69,7 +111,7 @@ If the graphics card makes trouble, Falkonda tries other ways to draw by itself 
 
 ## Something is wrong?
 
-[Tell us](https://github.com/falkonda/falkonda/issues/new) what you did, what you expected and what happened, and whether you use Windows or
+[Tell us](https://github.com/falkonda/falkonda/issues/new/choose) what you did, what you expected and what happened, and whether you use Windows or
 Linux. Things that were hard to find count too. Everybody can read it, so only attach designs that may be seen.
 
 ## Build it
@@ -101,6 +143,9 @@ Falkonda is free software under the [GNU GPL](LICENSE), version 3 or later. Its 
 [OCCT-Rust](https://github.com/Thrivima-Labs/OCCT-Rust), based on Open CASCADE Technology, with our changes in `cad/kernel/patches`, under
 the LGPL 2.1 with an exception. Its pictures come from a port of Blender's Cycles, under the Apache License 2.0.
 [NOTICES.txt](NOTICES.txt) names everybody whose work is in it.
+
+The board in the pictures is [VME-WREN](https://gitlab.com/kicad/code/kicad/-/tree/master/demos/vme-wren) by CERN, from KiCad's
+demos, under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). So are the two pictures of it.
 
 It is not connected with or endorsed by KiCad, Blender, Open CASCADE, Autodesk or Dassault Systèmes. These names belong to their owners, and
 only say what Falkonda works with or began from.
