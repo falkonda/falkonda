@@ -7,6 +7,7 @@ use crate::dye::Dyed;
 use crate::folding::{Fold, Folding};
 use crate::gpu::Stage;
 use crate::input::{Button, Cursor};
+use crate::live::shine::{Face, Shining};
 use crate::power::View;
 use crate::theme::{self, Color};
 use crate::ui::{Area, Side, id, text};
@@ -16,6 +17,7 @@ use ecad_library::Places;
 use ecad_render3d::glam::{Vec2, Vec3, vec2, vec3};
 use ecad_render3d::{Bent, Camera, Hit, Picker, Renderer, Show};
 use ecad_space::{Finder, Folded, Look, Place, Shelf, Space, usual_masks};
+use std::collections::HashMap;
 use std::f32::consts::PI;
 use std::path::PathBuf;
 use wgpu::ErrorFilter;
@@ -86,6 +88,9 @@ pub struct InSpace {
     waits: bool,
     /// The colours of "Power and heat" that are on it.
     pub(crate) dyed: Option<Dyed>,
+    /// What shines on it, and the tops of the parts that did.
+    shining: Shining,
+    tops: HashMap<u32, Option<[Face; 2]>>,
     /// What the pointer met, and from where it was asked.
     met: Option<(Point, Camera, Option<Hit>)>,
 }
@@ -117,6 +122,8 @@ impl Default for InSpace {
             touched: 0.0,
             waits: false,
             dyed: None,
+            shining: Shining::default(),
+            tops: HashMap::new(),
             met: None,
         }
     }
@@ -783,11 +790,24 @@ impl App {
         // A new board or card has nothing on it yet.
         if self.depth.board_is_new || self.depth.renderer.is_none() {
             self.depth.dyed = None;
+            self.depth.shining = Shining::default();
         }
         let dye = self.new_dye(self.depth.dyed.as_ref());
         let doc = self.doc.as_ref()?;
+        let mut tops = std::mem::take(&mut self.depth.tops);
+        if self.depth.board_is_new || self.depth.parts_are_new {
+            tops.clear();
+        }
+        let shining = match (&self.depth.space, &self.depth.shelf) {
+            // A folded board is many plates, which have no place for this yet.
+            (Some(space), Some(shelf)) if self.depth.folding.is_none() => {
+                self.shining(doc, &space.parts, shelf, &mut tops)
+            }
+            _ => Shining::default(),
+        };
         let s = &mut self.depth;
         let (space, shelf) = (s.space.as_ref()?, s.shelf.as_ref()?);
+        s.tops = tops;
         let renderer = s
             .renderer
             .get_or_insert_with(|| Renderer::new(stage.device().clone(), stage.queue().clone()));
@@ -832,6 +852,10 @@ impl App {
                     renderer.tint(0, None);
                 }
             }
+        }
+        if s.shining != shining {
+            shining.put(renderer);
+            s.shining = shining;
         }
         let part = |t: &Target| if let Target::Part(f) = t { Some(*f) } else { None };
         let chosen: Vec<u32> = doc.selection.iter().filter_map(part).collect();

@@ -6,7 +6,7 @@
 
 use super::ports::{Drive, Sense};
 use super::world::{Giver, Load};
-use ecad_mcu::{Chip, Core, Firmware, Frame, Kept, Message, Pin, Reference, Source, Stop, Tones};
+use ecad_mcu::{Ask, Chip, Core, Firmware, Frame, Kept, Message, Pin, Reference, Source, Stop, Told, Tones};
 use std::sync::Arc;
 
 /// A pin where something is simulated.
@@ -455,6 +455,33 @@ impl Brain {
     pub fn near(&mut self, macs: &Arc<[[u8; 6]]>) {
         if let Some(core) = &mut self.core {
             core.meet(macs.clone());
+        }
+    }
+
+    /// Whether its program uses Bluetooth now.
+    pub fn is_near(&self) -> bool {
+        let is_run = self.run.as_ref().is_some_and(|r| r.waits.is_none());
+        is_run && self.core.as_ref().is_some_and(Core::is_near)
+    }
+
+    /// Whether its program looks for others over Bluetooth, and the long numbers of services and values in it.
+    pub fn sought(&self) -> Option<Vec<String>> {
+        self.core.as_ref().filter(|c| c.has_looked()).map(Core::numbers)
+    }
+
+    /// What it told a phone near it since the last time.
+    pub fn told_near(&mut self, now: f64) -> Vec<Told> {
+        let (Some(run), Some(core)) = (&mut self.run, &mut self.core) else { return Vec::new() };
+        run.go_back(core, now);
+        // What it says ahead of others it may not say in the end.
+        if self.is_alone || run.next.is_none() { core.take_near() } else { Vec::new() }
+    }
+
+    /// The phone near it is asked to do something.
+    pub fn ask_near(&mut self, now: f64, ask: Ask) {
+        if let (Some(run), Some(core)) = (&mut self.run, &mut self.core) {
+            run.go_back(core, now);
+            core.ask_near(ask);
         }
     }
 

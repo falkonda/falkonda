@@ -1565,7 +1565,7 @@ cargo run --release -p xtask --features pack -- pack ../kicad-symbols ../kicad-f
 ## Parts that follow from standards
 
 `standard.pack` has footprints that are our own work and take the place of KiCad's under the same names:
-screw holes, tooling holes, fiducials, net ties, test points, pin headers and sockets, chip resistors and capacitors, DIP, SO. Crate `ecad-standard`
+screw holes, tooling holes, fiducials, net ties, test points, pin headers and sockets, chip resistors and capacitors, inductors, fuses, LEDs, diodes, DIP, SO, SOT, QFP, QFN, DFN, SON. Crate `ecad-standard`
 draws them from the sizes in standards (ISO 273, ISO 7380, DIN 965, ISO 14580, ISO 7089) and data sheets,
 nothing is taken from KiCad's files. They have the licence of this program.
 
@@ -2169,7 +2169,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SO
 
 
 ====================================================================================================
-Files of the ESP32, ESP32-C3, C6, H2 and S3, by Espressif
+Files of the ESP32, ESP32-C3, C6, H2, S2 and S3, by Espressif
 ====================================================================================================
 
 # Files of Espressif
@@ -2195,6 +2195,9 @@ sheet, as the SVD file has them wrong.
 | `esp32.rom.gz` | The program that is burnt into every ESP32 of revision 3 | esp-rom-elfs |
 | `esp32.bootloader.gz` | The usual second start program, as espflash 4.7.0 brings it | ESP-IDF, branch release/v6.1 |
 | `esp32.registers` | What the registers hold after a reset, address and value | the SVD file of the ESP32 |
+| `esp32s2.rom.gz` | The program that is burnt into every ESP32-S2 | esp-rom-elfs |
+| `esp32s2.bootloader.gz` | The usual second start program, as espflash 4.7.0 brings it | ESP-IDF, branch release/v6.1 |
+| `esp32s2.registers` | What the registers hold after a reset, address and value | the SVD file of the ESP32-S2 |
 
                                  Apache License
                            Version 2.0, January 2004

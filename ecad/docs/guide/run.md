@@ -3,21 +3,26 @@
 ![The weather station running](../pictures/station-runs.webp)
 
 **Switch the board on and try it out** (`F11`). Press its buttons, turn its knobs, pull its plug, and watch its lamps
-and displays. Sliders set what its sensors feel. There is nothing to set up.
+and displays. Sliders set what its sensors feel. There is nothing to set up. In 3D (`Alt 3`) they light up on the real shape of the board.
 
 ## With your program
 
-An ATmega328P, STM32F103, STM32F4, nRF52, RP2040, ESP32, ESP32-S3, C3, C6 or H2 runs the file that you would flash: `.hex`, `.elf`, `.bin` or
-`.uf2`, and `main.py` on an RP2040, ESP32, ESP32-S3, ESP32-C3, ESP32-C6, nRF52840 or nRF52832. Falkonda takes the newest one near the board, or choose one under *Program*.
+An ATmega328P, STM32F103, STM32F4, nRF52, RP2040, ESP32, ESP32-S2, S3, C3, C6 or H2 runs the file that you would flash: `.hex`, `.elf`, `.bin` or
+`.uf2`, and `main.py` on an RP2040, ESP32, ESP32-S2, ESP32-S3, ESP32-C3, ESP32-C6, nRF52840 or nRF52832. Falkonda takes the newest one near the board, or choose one under *Program*.
+Version 0.7.0 runs the ATmega328P, STM32F103, RP2040 and ESP32-C6; the others come with the next version.
 
 - What it prints stands below the program, and you can type to its serial port.
-- **Wi-Fi** of the ESP32, ESP32-S3, C3 and C6 needs no setup: your program joins, and you open the web page of the board in your browser. The
+- **Wi-Fi** of the ESP32, ESP32-S2, S3, C3 and C6 needs no setup: your program joins, and you open the web page of the board in your browser. The
   internet stays closed until you allow it.
+- **Bluetooth** of the ESP32-C6 and ESP32-H2: a phone lies beside your board. Under *Phone (Bluetooth)* press *Join it and see what it offers*. Then you see its
+  values, write to them, and are told when they change, as in the app on a real phone. Does your program look for a sensor instead?
+  One lies near under *Sensor nearby (Bluetooth)*. It has the services that your program names, and you type what it says. Two of these chips
+  on one board find each other. Pairing doesn't work yet. Bluetooth comes with the next version.
 
 Modules plugged onto your board run too: Raspberry Pi Pico, XIAO RP2040, Arduino Nano, Uno, Pro Mini and Nano 33 BLE, Blue Pill,
 Black Pill, Nucleo-64 with an STM32F4 or STM32F103, XIAO, Feather and nice!nano with an nRF52840, and XIAO, SuperMini, Zero and
-DevKit with an ESP32-S3, C3, C6 or H2, also the Arduino Nano ESP32, Feather, QT Py and LOLIN with an S3. With the first ESP32 it
-is the DevKitC, the DevKit V1, NodeMCU-32S, D1 mini, LOLIN32 and D32, ESP32-CAM, Feather HUZZAH32, Feather V2, QT Py, FireBeetle 2 and PICO-KIT. Their colour lamps shine, too. Bluetooth, Zigbee and Thread do not run yet.
+DevKit with an ESP32-S3, C3, C6 or H2, also the Arduino Nano ESP32, Feather, QT Py and LOLIN with an S3. With an ESP32-S2 it is the DevKitC, DevKitM, Saola, LOLIN S2 mini, Feather and QT Py. With the first ESP32 it
+is the DevKitC, the DevKit V1, NodeMCU-32S, D1 mini, LOLIN32 and D32, ESP32-CAM, Feather HUZZAH32, Feather V2, QT Py, FireBeetle 2 and PICO-KIT. Their colour lamps shine, too. Bluetooth of the others, Zigbee and Thread do not run yet.
 If nothing else brings power, their own USB cable does. Pull it out and plug it in like any other.
 
 Programs of other processors do not run yet. Those chips only draw their current.
@@ -187,7 +192,7 @@ As a command: `ecad broken board.kicad_pcb --test +3V3,+5V --table faults.csv`. 
 **What ages, and when** (`Alt A`, or in the list of *Simulate*) tells which part goes first, after how many years, and what
 would help: relays, fans, batteries, lamps, LEDs, memories, plugs, buttons and capacitors. The shortest line is at the top.
 
-![What ages, and when: a motor, a fan, a plug and a button of a board](../pictures/what-ages.webp)
+![What ages, and when: a motor, a fan, a plug and a button of a board](../pictures/what-wears-out.webp)
 
 - **On for** is how many hours a day the board is on.
 - A click on a part shows what its maker promises, what it has to bear here, and what helps.
@@ -197,7 +202,9 @@ would help: relays, fans, batteries, lamps, LEDs, memories, plugs, buttons and c
   It is kept in the part, on the board and in the schematic.
 - **Save as a table** writes all of it for a spreadsheet.
 
-These are times that most parts reach, and no promise for a single one.
+These are times that most parts reach, and no promise for a single one. Where a number is unsure, the shorter one is taken. A relay
+that switches more than 30 V of direct current gets a number only if its data sheet has one for that. Tell if it switches a motor or
+a lamp, such as `2 A motor`, as they wear it faster.
 
 As a command: `ecad ages board.kicad_pcb --often K1=20/day --on 8`. `--run 10` lets the board run for ten seconds and counts.
 
