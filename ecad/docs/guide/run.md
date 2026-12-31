@@ -2,8 +2,8 @@
 
 ![The weather station running](../pictures/station-runs.webp)
 
-**Live simulation** (`F11`) switches the board on. Press its buttons, turn its knobs, pull its plug, and watch its
-lamps and displays. Sliders set what its sensors feel. There is nothing to set up.
+**Live simulation** (`F11`) switches the board on. Press its buttons, turn its knobs, pull its plug, and watch its lamps and
+displays. Sliders set what its sensors feel. There is nothing to set up. In 3D (`Alt 3`) they light up on the real shape of the board.
 
 ## With your program
 
@@ -14,11 +14,15 @@ Version 0.7.0 runs the ATmega328P, STM32F103, RP2040 and ESP32-C6; the others co
 - What it prints stands below the program, and you can type to its serial port.
 - **Wi-Fi** of the ESP32, ESP32-S2, S3, C3 and C6 needs no setup: your program joins, and you open the web page of the board in your browser. The
   internet stays closed until you allow it.
+- **Bluetooth** of the ESP32-C6 and ESP32-H2: a phone lies beside your board. Under *Phone (Bluetooth)* press *Join it and see what it offers*. Then you see its
+  values, write to them, and are told when they change, as in the app on a real phone. Does your program look for a sensor instead?
+  One lies near under *Sensor nearby (Bluetooth)*. It has the services that your program names, and you type what it says. Two of these chips
+  on one board find each other. Pairing doesn't work yet. Bluetooth comes with the next version.
 
 Modules plugged onto your board run too: Raspberry Pi Pico, XIAO RP2040, Arduino Nano, Uno, Pro Mini and Nano 33 BLE, Blue Pill,
 Black Pill, Nucleo-64 with an STM32F4 or STM32F103, XIAO, Feather and nice!nano with an nRF52840, and XIAO, SuperMini, Zero and
 DevKit with an ESP32-S3, C3, C6 or H2, also the Arduino Nano ESP32, Feather, QT Py and LOLIN with an S3. With an ESP32-S2 it is the DevKitC, DevKitM, Saola, LOLIN S2 mini, Feather and QT Py. With the first ESP32 it
-is the DevKitC, the DevKit V1, NodeMCU-32S, D1 mini, LOLIN32 and D32, ESP32-CAM, Feather HUZZAH32, Feather V2, QT Py, FireBeetle 2 and PICO-KIT. Their colour lamps shine, too. Bluetooth, Zigbee and Thread do not run yet.
+is the DevKitC, the DevKit V1, NodeMCU-32S, D1 mini, LOLIN32 and D32, ESP32-CAM, Feather HUZZAH32, Feather V2, QT Py, FireBeetle 2 and PICO-KIT. Their colour lamps shine, too. Bluetooth of the others, Zigbee and Thread do not run yet.
 If nothing else brings power, their own USB cable does. Pull it out and plug it in like any other.
 
 Programs of other processors do not run yet. Those chips only draw their current.
@@ -147,6 +151,28 @@ At the edge, for hands and cables
 `--kv 8` takes stronger sparks, `--at J1.2` looks at one pin, `--table spark.csv` saves its curves, `--netlist` prints its circuit for SPICE.
 
 > It doesn't replace a test in a laboratory. It sees what breaks, not chips that only stumble and start again, and it doesn't know your case.
+
+## Conducted emissions: noise on the supply cable
+
+This comes with the version after 0.7.0.
+
+A switching supply takes its current in blocks. What its capacitors don't deliver comes through the cable, and disturbs whatever else
+hangs on it. **Conducted emissions** (`Alt F10`, or in the list of *Simulate*) shows how much, from 150 kHz to 30 MHz.
+
+- Choose whose limit counts: homes, offices or cars (CISPR 32 and 25, FCC part 15).
+- It offers the smallest filter that is enough, with values and footprints. None is offered that makes the supply swing.
+- **Draw it into the schematic** puts it between the plug and the supply. *Update the board* brings the parts to the board.
+- Place them at the plug, and as far from the converter as it says. Its field goes past a filter that is too near.
+
+```text
+$ ecad conducted board.kicad_pcb
+  J1 (+12V): 38 dB over the limit at 3.3 MHz
+  1. 4.7 µF ceramic, 1.5 µH: 7 dB under the limit
+```
+
+`--limit 25-5` takes the strictest limit for cars, `--draw` draws the first filter, `--table noise.csv` saves all tones.
+
+> An estimate, never a pass. Against published measurements it was 3 to 11 dB off in the mean. Only a laboratory can tell.
 
 ## First switch-on
 

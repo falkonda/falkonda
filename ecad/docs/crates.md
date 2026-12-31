@@ -51,6 +51,7 @@ stands alone, so the window and the `ecad` command use the same code. How they f
 | `drawing` | Drawings of a board for the board house and for assembly, as a PDF, with what a person changes on them |
 | `exchange` | The whole board in one file for a factory: IPC-2581 and ODB++ |
 | `even` | Lines parts up and spreads them evenly. The router takes their tracks along |
+| `team` | Parts that several people share through a folder or git: history, approvals, changes put together, what is newer |
 | `table` | The parts of a schematic as a table, to change many at once, and as CSV |
 | `replace` | Finds words in a schematic and on a board, puts others there, and tells which nets that would join |
 | `pins` | Chooses the pins of a processor so that its tracks get short, changes the schematic, and writes the pins for the program |
@@ -73,19 +74,19 @@ stands alone, so the window and the `ecad` command use the same code. How they f
 | `instead` | Parts that can stand in for another one: same pins, package and function, with what is worse about them |
 | `spice` | SPICE netlists and model libraries, read as ngspice reads them |
 | `simulate` | the circuit of a schematic with the models of its parts: as a SPICE netlist, or simulated, with signals such as `P(U1)` and measurements |
-| `bench` | Powers up a whole board in simulation, without setup: voltages, currents, losses and warmth, and what gets lost in the copper. Parts get models by their values and names, and it tells which are guesses and what is left out. Then it plugs the board in: how high the supply jumps, in which order all come up, and how far they fall when all chips take their most at once. For each chip it knows the impedance of its supply over frequency, what it should be, why it is too high and which capacitor repairs that. In the app, F10 draws the warmth on the board and each supply over time. It can also run on and on while buttons are pressed, knobs turned and pins switched, with lights, logic chips, timers, amplifiers, relays, drivers of motors and lines, motors, steppers, fans and servos that turn, optocouplers and analog sensors at work, and with an ATmega328P, STM32F103, STM32F4, nRF52, RP2040 or ESP32-C6 that runs its real program, in Python too on the last three, and speaks to the displays and sensors: in the app with F11, where LEDs glow on the board, its buttons and knobs are used where they are, and a click on a track shows its voltage over time |
+| `bench` | Powers up a whole board in simulation, without setup: voltages, currents, losses and warmth, and what gets lost in the copper. Parts get models by their values and names, and it tells which are guesses and what is left out. Then it plugs the board in: how high the supply jumps, in which order all come up, and how far they fall when all chips take their most at once. For each chip it knows the impedance of its supply over frequency, what it should be, why it is too high and which capacitor repairs that. It also works out what switching converters send back into the supply cable, and the smallest filter against it. In the app, F10 draws the warmth on the board and each supply over time. It can also run on and on while buttons are pressed, knobs turned and pins switched, with lights, logic chips, timers, amplifiers, relays, drivers of motors and lines, motors, steppers, fans and servos that turn, optocouplers and analog sensors at work, and with an ATmega328P, STM32F103, STM32F4, nRF52, RP2040 or ESP32-C6 that runs its real program, in Python too on the last three, and speaks to the displays and sensors: in the app with F11, where LEDs glow on the board, its buttons and knobs are used where they are, and a click on a track shows its voltage over time |
 | `copper` | How currents spread over the real copper of a net, through tracks, vias and areas, and what they lose; how large a coil it is over its ground, and how areas ring. It also has the memory that lets a simulation work out only what changed |
 | `enclosure` | A board in its real case from a STEP file: where it stands, whether plugs, buttons, lamps and screens meet their openings, what is in the way, fingers and mains, antennas in metal, and how warm it gets inside |
 | `heat` | How warm each place of a board and each part gets, with all copper layers, vias and the air around it, and a picture of it |
 | `sim` | Circuit simulation: the state at rest, sweeps, small signals and behaviour over time |
 | `chips` | What chips around a processor do, from their data sheets: displays (dots, letters and colour), lamps with a chip, sensors, memories, clocks, converters, meters, port expanders |
-| `air` | What a simulated board reaches by Wi-Fi: a router that every program finds, addresses, names, time, a way out if it is allowed, a phone that joins the network of a board |
+| `air` | What a simulated board reaches by Wi-Fi: a router that every program finds, addresses, names, time, a way out if it is allowed, a phone that joins the network of a board. Over Bluetooth a phone that reads, writes and listens, and a sensor that a program finds |
 | `player` | Plays the sound of a running board through the computer |
 | `mcu` | Processors that run their real program cycle by cycle: the ATmega328P and its smaller relatives, the STM32F103, the STM32F4, the nRF52, the RP2040, and the ESP32, ESP32-S2, S3, C3, C6 and H2 |
 | `advice` | Tips about signals, power and noise, for a board and for a track that is being drawn, the right widths, and why each part, track and via is as it is |
 | `intent` | What each net carries, and what that asks of its tracks: impedance, speed, current |
 | `stackup` | Which copper layers a board needs, why, what each is for, and how makers build them |
-| `standard` | Footprints that follow from standards (screw holes, fiducials, net ties, test points, pin headers, resistors, capacitors, inductors, fuses, diodes, DIP, SO, SOT), in place of KiCad's |
+| `standard` | Footprints that follow from standards (screw holes, fiducials, net ties, test points, pin headers, resistors, capacitors (also tantalum and electrolytic, and with wires), inductors, fuses, LEDs, diodes, DIP, SO, SOT, TO-220, TO-247, QFP, QFN, DFN, SON), in place of KiCad's |
 | `classes` | Finds the fast signals of a board, works out width and gap of their tracks on each layer and which are equally long, and writes net classes, tuning profiles and rules |
 | `signal` | Impedance, delay, crosstalk, current and voltage drop of copper, with a field solver |
 | `wave` | Lines, holes and parts as a network at each frequency: scattering (Touchstone files too), loss, crosstalk between lines, and the eye at the end |
@@ -103,6 +104,7 @@ stands alone, so the window and the `ecad` command use the same code. How they f
 | `easyeda` | Reads designs and libraries of EasyEDA, Standard and Pro |
 | `cadence` | Reads boards and footprints of Allegro and OrCAD's board program, from version 16 on, and schematics and symbols of OrCAD Capture |
 | `pads` | Reads boards, schematics and libraries of PADS, as text and as PADS saves them |
+| `diptrace` | Reads boards, schematics and libraries of DipTrace |
 | `formats` | Knows the files of other programs and turns them into projects |
 | `migrate` | Brings over whole folders of other programs: every design becomes a project, every library one of the user's own |
 | `link` | Lets an AI program on this computer work on the design that is open in a window: the protocol (MCP), the bridge that `ecad serve` is, and the door that a person opens. Knows nothing about boards |

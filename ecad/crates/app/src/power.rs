@@ -407,6 +407,7 @@ impl App {
             (self.analyzer.open, Command::Analyzer),
             (self.signals.open, Command::Signals),
             (self.shocks.open, Command::Shocks),
+            (self.conducted.open, Command::Conducted),
             (self.aide.open, Command::Aide),
             (self.returns.open, Command::Returns),
             (self.pairs.open, Command::Pairs),
@@ -448,6 +449,7 @@ impl App {
             self.analyzer_or_not();
         }
         self.shocks.open &= keep == Command::Shocks;
+        self.conducted.open &= keep == Command::Conducted;
         if self.signals.open && keep != Command::Signals {
             self.signals_or_not();
         }

@@ -511,7 +511,9 @@ impl App {
     /// what the glass adds to that once it is known.
     pub fn pair_shown(&self) -> Option<(&str, f64, f64, Option<f64>)> {
         let is_idle = self.pairs.work.is_none() && (self.pairs.has_glass || self.pairs.running.is_none());
-        let one = self.pairs.shown().filter(|_| is_idle)?;
+        // What stands there while the areas are still poured belongs to the board as it was.
+        let is_now = self.doc.as_ref().is_some_and(|d| std::ptr::eq(self.pairs.board.as_ptr(), Arc::as_ptr(&d.board)));
+        let one = self.pairs.shown().filter(|_| is_idle && is_now)?;
         let along = one.along.as_ref()?;
         Some((&one.net, along.worst().0, along.end, one.weave.as_ref().map(|w| w.usual)))
     }

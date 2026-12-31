@@ -79,12 +79,15 @@ fn the_pack_is_up_to_date() {
 #[test]
 fn every_named_body_is_there() {
     let models: HashSet<&str> = ecad_models::built_in().names().collect();
-    let mut count = 0;
+    let (mut count, mut missing) = (0, Vec::new());
     for (name, text) in ecad_standard::libraries().iter().flat_map(|l| &l.footprints) {
         let Some((_, model)) = text.split_once("${KICAD10_3DMODEL_DIR}/") else { continue };
         let (model, _) = model.split_once(".step").unwrap();
-        assert!(models.contains(model), "{name}: {model}");
+        if !models.contains(model) {
+            missing.push(format!("{name}: {model}"));
+        }
         count += 1;
     }
+    assert!(missing.is_empty(), "{}", missing.join("\n"));
     assert!(count >= 240);
 }

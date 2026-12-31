@@ -3,10 +3,12 @@
 
 use super::glass::Felt;
 use super::scope::{SPAN, Seen, Track};
+use super::phone::Phone;
+use super::sensor::Sensor;
 use super::wifi::Radio;
 use crate::app::Wake;
 use ecad_bench::{
-    Bench, Feel, Hand, Live, Loose, Mark, Processor, Screen, Settings, Told, Touch, Turning, Wifi, Work,
+    Adjust, Bench, Feel, Hand, Live, Loose, Mark, Processor, Screen, Settings, Tap, Told, Touch, Turning, Wifi, Work,
     all_pins, filled, programs_near, Lack, Program, Python, Worn, program_changed, together,
 };
 use ecad_player::Player;
@@ -59,6 +61,10 @@ pub(crate) enum Order {
     Wifi(Wifi),
     /// Lets this computer join the network that a chip opens.
     Visit(u32),
+    /// Does something with the phone beside a chip.
+    Tap(u32, Tap),
+    /// Changes the sensor beside a chip.
+    Adjust(u32, Adjust),
     /// How loud the board is played, from 0 to 1.
     Volume(f32),
     /// Seconds on the board for each second at the wall. 0 stops it.
@@ -170,6 +176,10 @@ pub struct Shown {
     pub worn: Vec<Worn>,
     /// What is on the air, if a chip uses Wi-Fi.
     pub radio: Option<Radio>,
+    /// The phones beside the chips that use Bluetooth.
+    pub phones: Vec<Phone>,
+    /// The sensors beside the chips that look for others over Bluetooth.
+    pub sensors: Vec<Sensor>,
     /// Why it stopped.
     pub trouble: Option<String>,
 }
@@ -196,6 +206,8 @@ impl Shown {
             && self.warnings == other.warnings
             && self.worn == other.worn
             && self.radio == other.radio
+            && self.phones == other.phones
+            && self.sensors == other.sensors
             && self.workers == other.workers
             && self.trouble == other.trouble
             && self
@@ -269,6 +281,12 @@ impl Shown {
         let is_it = |w: &Worker| what == super::Typed::Say(w.is.part) && w.is_python;
         self.workers.iter().any(is_it)
     }
+}
+
+fn phones(live: &Live) -> Vec<Phone> {
+    let joined = live.joined_chips();
+    let by = |part: u32| joined.iter().find(|j| j.1 == part).map(|j| j.0);
+    live.phones().map(|p| Phone::of(p, by(p.part))).collect()
 }
 
 impl Out {
@@ -492,6 +510,8 @@ impl Runner {
             Order::Say(part, text) => self.live.say(part, text.as_bytes()),
             Order::Wifi(settings) => self.live.set_wifi(settings),
             Order::Visit(part) => drop(self.live.visit(Some(part))),
+            Order::Tap(part, tap) => drop(self.live.tap(part, tap)),
+            Order::Adjust(part, change) => drop(self.live.change_sensor(part, change)),
             Order::Volume(volume) => {
                 self.volume = volume;
                 if let Some(player) = &self.player {
@@ -737,6 +757,8 @@ impl Runner {
                 networks: live.networks(),
                 wants: live.wanted().to_vec(),
             }),
+            phones: phones(live),
+            sensors: live.sensors().iter().map(Sensor::of).collect(),
             trouble: None,
         }
     }

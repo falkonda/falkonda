@@ -65,6 +65,10 @@ fn few<'a>(all: impl ExactSizeIterator<Item = &'a Path>) -> String {
 impl App {
     /// Looks at what is in a folder or a zip.
     pub(crate) fn bring(&mut self, source: PathBuf) {
+        if self.takes_shared_folder(&source) {
+            return;
+        }
+
         let (send, coming) = channel();
         let (count, stop) = (Arc::new(AtomicUsize::new(0)), Arc::new(AtomicBool::new(false)));
         let (wake, path) = (self.wake.clone(), source.clone());

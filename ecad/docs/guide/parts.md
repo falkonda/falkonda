@@ -120,6 +120,38 @@ $ ecad parts give XY1234 --maker "Example Semiconductor"
 $ ecad parts follow
 ```
 
+## One library for a team
+
+This comes with the version after 0.7.0.
+
+Several people use the same parts, without a server and without an account. All it needs is a folder that all of you can
+open, or a git repository.
+
+1. *Schematic → Team library*. Choose the folder or paste the address, and write your name. The first one
+   gives the library a name, such as `Lab`. The others choose the same place.
+2. **Add your parts…** and tick what the others should have. They go along with their footprints and 3D bodies.
+3. The parts stand in the same search as all others.
+
+The list says who changed which part and when, and **Approve it** tells the others that you checked one. If it is changed
+later, that mark is gone until somebody looks again. Open a part to see all that was done to it, and to go back.
+
+**When a part changes,** each design with the older one says so below the board or the page. **Take it in** changes all
+parts of that kind, and Ctrl Z takes it back. Places, order numbers and names stay. If a wire would end in the open,
+you are asked to look first.
+
+**When two people change the same part,** both changes are put together. If both changed the very same thing, such as the
+name of one pin, the list says **Look at it**, and you choose.
+
+Each of you has a copy of everything. Without the network you go on working, and your changes go out later. KiCad 11
+opens the same library: add the folder that `ecad parts team join` names.
+
+```text
+$ ecad parts team join /shared/parts --name Lab --as Anna
+$ ecad parts team put My_Parts:XY1234
+$ ecad parts team approve XY1234 --note "Pins checked"
+$ ecad parts team newer board.kicad_pcb --write
+```
+
 ## Share your own
 
 *Schematic → Part libraries* loads packs of others and makes one of yours. Your projects keep a copy of the
