@@ -13,8 +13,11 @@ mod coil;
 mod diode;
 mod dip;
 mod draw;
+mod dsub;
 mod fiducial;
+mod flat;
 mod header;
+mod hirose;
 mod hole;
 mod idc;
 mod jst;
@@ -27,11 +30,13 @@ mod phoenix;
 mod plug;
 mod power;
 mod probe;
+mod push;
 mod qfn;
 mod qfp;
 mod quartz;
 mod rows;
 mod samtec;
+mod samtec_fast;
 mod slide;
 mod small;
 mod so;
@@ -41,6 +46,7 @@ mod sot;
 mod sot89;
 mod spacer;
 mod strip;
+mod switch;
 mod tab;
 mod tantalum;
 mod terminal;
@@ -92,6 +98,16 @@ pub fn libraries() -> Vec<Library> {
             footprints: [header::headers_2_00(), strip::all(2.0, false)].concat(),
         },
         Library {
+            name: "Connector_PinSocket_1.00mm",
+            description: "Sockets for pin headers with a pitch of 1.00 mm",
+            footprints: [header::sockets_1_00(), strip::all(1.0, true)].concat(),
+        },
+        Library {
+            name: "Connector_PinSocket_2.00mm",
+            description: "Sockets for pin headers with a pitch of 2.00 mm",
+            footprints: [header::sockets_2_00(), strip::all(2.0, true)].concat(),
+        },
+        Library {
             name: "Connector_PinSocket_1.27mm",
             description: "Sockets for pin headers with a pitch of 1.27 mm",
             footprints: [header::sockets_1_27(), strip::all(1.27, true)].concat(),
@@ -139,7 +155,12 @@ pub fn libraries() -> Vec<Library> {
         Library {
             name: "Button_Switch_SMD",
             description: "Switches that lie on the board",
-            footprints: slide::all(),
+            footprints: slide::all().into_iter().chain(push::pads()).collect(),
+        },
+        Library {
+            name: "Button_Switch_THT",
+            description: "Buttons and switches with leads through the board",
+            footprints: switch::all().into_iter().chain(push::legs()).collect(),
         },
         Library {
             name: "NetTie",
@@ -172,6 +193,51 @@ pub fn libraries() -> Vec<Library> {
             footprints: phoenix::all("Connector_Phoenix_MSTB"),
         },
         Library {
+            name: "Connector_Phoenix_SPT",
+            description: "Terminals with springs of Phoenix Contact, SPT",
+            footprints: phoenix::springs(),
+        },
+        Library {
+            name: "Connector_Samtec_EdgeRate",
+            description: "Connectors from board to board, 0.8 mm, Samtec ERF8 and ERM8",
+            footprints: samtec_fast::edge_rate(),
+        },
+        Library {
+            name: "Connector_Samtec_FSI",
+            description: "Springs that press on another board, 1 mm, Samtec FSI",
+            footprints: samtec_fast::springs(),
+        },
+        Library {
+            name: "Connector_Samtec_HSEC8",
+            description: "Sockets for the edge of a board, 0.8 mm, and the edge itself, Samtec HSEC8",
+            footprints: samtec_fast::edges(),
+        },
+        Library {
+            name: "Connector_Samtec_MicroMate",
+            description: "Headers for cables, 1 mm, Samtec T1M",
+            footprints: samtec_fast::micro_mate(),
+        },
+        Library {
+            name: "Connector_Samtec_MicroPower",
+            description: "Connectors from board to board for power, 2 mm, Samtec UMPT and UMPS",
+            footprints: samtec_fast::micro_power(),
+        },
+        Library {
+            name: "Connector_Dsub",
+            description: "D-sub connectors",
+            footprints: dsub::all(),
+        },
+        Library {
+            name: "Connector_FFC-FPC",
+            description: "Connectors for flat cables",
+            footprints: flat::all(),
+        },
+        Library {
+            name: "Connector_Hirose_DF40",
+            description: "Small connectors from board to board, 0.4 mm, Hirose DF40",
+            footprints: hirose::small(),
+        },
+        Library {
             name: "Connector_Samtec_HLE_SMD",
             description: "Low sockets with two rows for the surface, Samtec HLE",
             footprints: samtec::sockets(),
@@ -199,7 +265,7 @@ pub fn libraries() -> Vec<Library> {
         Library {
             name: "Diode_SMD",
             description: "Diodes that lie on the board",
-            footprints: diode::all(),
+            footprints: [diode::all(), chip::diodes()].concat(),
         },
         Library {
             name: "Diode_THT",
