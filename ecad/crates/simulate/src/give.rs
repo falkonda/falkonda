@@ -33,6 +33,8 @@ pub struct Offer {
     device: String,
     subtype: String,
     is_like_part: bool,
+    /// How likely it is what the file is for, and not only a piece of another model there.
+    rank: u8,
 }
 
 /// A pin of the model.
@@ -93,6 +95,8 @@ pub fn offers(file: &Path, design: &Design, part: usize) -> Result<Vec<Offer>, S
         }
     }
     let value = owner.value.to_uppercase();
+    let used = used(&text);
+    let stem = file.file_stem().unwrap_or_default().to_string_lossy().to_uppercase();
     let mut all: Vec<Offer> = Vec::new();
     for (name, model) in &library.models {
         let is_sub = model.kind.family == Family::Subcircuit;
@@ -113,7 +117,9 @@ pub fn offers(file: &Path, design: &Design, part: usize) -> Result<Vec<Offer>, S
             device: if is_sub { "SUBCKT".to_owned() } else { model.kind.device.to_owned() },
             subtype: if is_sub { String::new() } else { model.kind.subtype.to_owned() },
             is_like_part,
+            rank: 0,
         };
+        offer.rank = 2 * u8::from(used.contains(&upper)) + u8::from(!stem.contains(&upper) && !upper.contains(&stem));
         if is_sub && lib.units > 1 && model.parameters.is_empty() {
             offer.pair_units(lib.units);
         } else {
@@ -122,8 +128,15 @@ pub fn offers(file: &Path, design: &Design, part: usize) -> Result<Vec<Offer>, S
         all.push(offer);
     }
     let open = |o: &Offer| o.joints.iter().filter(|j| j.socket.is_none()).count();
-    all.sort_by_key(|o| (!o.is_like_part, o.device != "SUBCKT", open(o)));
+    all.sort_by_key(|o| (!o.is_like_part, o.rank, o.device != "SUBCKT", open(o)));
     Ok(all)
+}
+
+/// The words of all lines but comments and heads: what a model there is made of.
+fn used(text: &str) -> HashSet<String> {
+    let is_inside = |line: &&str| !line.trim_start().starts_with(['*', '.', ';']);
+    let words = |line: &str| line.split_whitespace().skip(1).map(str::to_uppercase).collect::<Vec<String>>();
+    text.lines().filter(is_inside).flat_map(words).collect()
 }
 
 impl Socket {
@@ -471,7 +484,10 @@ fn labels(text: &str, name: &str, nodes: &[String]) -> Vec<String> {
         .into_iter()
         .find_map(|all| {
             let all: Vec<String> = all.iter().map(body).filter(|l| !l.trim().is_empty()).collect();
-            ladder(&all, nodes.len()).or_else(|| below_each_other(&all, nodes)).or_else(|| one_by_one(&all, nodes))
+            ladder(&all, nodes.len())
+                .or_else(|| below_each_other(&all, nodes))
+                .or_else(|| in_order(&all, nodes.len()))
+                .or_else(|| one_by_one(&all, nodes))
         })
         .unwrap_or(none)
 }
@@ -517,6 +533,20 @@ fn below_each_other(lines: &[String], nodes: &[String]) -> Option<Vec<String>> {
     (out.len() == nodes.len()).then_some(out)
 }
 
+/// `PINOUT ORDER +IN -IN OUT` and `PINOUT ORDER CONTINUED +VS -VS`, without the nodes.
+fn in_order(lines: &[String], count: usize) -> Option<Vec<String>> {
+    let mut out = Vec::new();
+    for line in lines {
+        let mut words = line.split_whitespace().peekable();
+        let is_one = words.next().is_some_and(|w| w.to_ascii_uppercase().starts_with("PIN"));
+        if is_one && words.next().is_some_and(|w| w.trim_end_matches(':').eq_ignore_ascii_case("ORDER")) {
+            words.next_if(|w| w.eq_ignore_ascii_case("CONTINUED"));
+            out.extend(words.map(str::to_owned));
+        }
+    }
+    (out.len() == count).then_some(out)
+}
+
 /// `IN1: Noninverting input 1`, `1 = +IN`, `Pin 3 OUT`, a line for each node.
 fn one_by_one(lines: &[String], nodes: &[String]) -> Option<Vec<String>> {
     let mut out = vec![String::new(); nodes.len()];
@@ -554,6 +584,8 @@ mod tests {
         let lines = "* BEGIN MODEL AMP\n* PINOUT ORDER +IN -IN CL OUT\n*               1   2  3  33\n\
                      *              +VS -VS\n*               12  9\n*\n.SUBCKT AMP 1 2 3 33 12 9\n";
         assert_eq!(read(lines, "AMP", "1 2 3 33 12 9"), ["+IN", "-IN", "CL", "OUT", "+VS", "-VS"]);
+        let bare = "* BEGIN OPAMP MACROMODEL A5\n* PINOUT ORDER  +IN -IN OUT\n* PINOUT ORDER CONTINUED  +VS -VS\n.SUBCKT A5 1 2 3 36 37\n";
+        assert_eq!(read(bare, "A5", "1 2 3 36 37"), ["+IN", "-IN", "OUT", "+VS", "-VS"]);
         let list = "* --- IN1: Noninverting input 1\n* --- OUT1: Output 1\n* --- V+ (VCC): Positive power supply\n.subckt T IN1 OUT1 V+\n";
         assert_eq!(read(list, "T", "IN1 OUT1 V+")[..2], ["Noninverting input 1", "Output 1"]);
         assert_eq!(read("* Revision 2 of 2009\n.subckt T 1 2\n", "T", "1 2"), ["", ""]);
@@ -582,6 +614,7 @@ mod tests {
             device: "SUBCKT".to_owned(),
             subtype: String::new(),
             is_like_part: false,
+            rank: 0,
         }
     }
 

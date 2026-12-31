@@ -1286,6 +1286,7 @@ impl App {
             Command::Ages => self.ages_or_not(),
             Command::Live => self.plug_in_or_not(),
             Command::Plots => self.plots_or_not(),
+            Command::Model => self.choose_model(),
             Command::Analyzer => self.analyzer_or_not(),
             Command::Signals => self.signals_or_not(),
             Command::Returns => self.returns_or_not(),

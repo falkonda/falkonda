@@ -283,6 +283,10 @@ fn a_part_gets_the_model_of_its_maker() {
     std::fs::write(&file, "* HALF, 1 kilohm\n* connections: one end\n*   | other end\n.subckt HALF 7 9\nR1 7 9 1k\n.ends\n").unwrap();
     p.clicks(60.0, 50.0);
     p.wait(0.1);
+    p.app.requests.clear();
+    p.app.run(Command::Model);
+    assert!(p.app.plots.open && p.app.requests.iter().any(|r| matches!(r, ecad_app::app::Request::ChooseModel(Some(_)))));
+    p.app.requests.clear();
     p.clicks_button("give model");
     assert!(p.app.requests.iter().any(|r| matches!(r, ecad_app::app::Request::ChooseModel(Some(_)))));
     p.does(Event::File(file));

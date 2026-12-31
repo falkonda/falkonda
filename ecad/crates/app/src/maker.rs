@@ -66,6 +66,18 @@ impl App {
         true
     }
 
+    /// Opens the plots, where the pins are shown, and asks for the file.
+    pub(crate) fn choose_model(&mut self) {
+        self.look_at_selected();
+        let Some(part) = self.plots.picked_part.clone() else {
+            return self.tell("Select a part of the schematic first".into(), true);
+        };
+        if !self.plots.open {
+            self.plots_or_not();
+        }
+        self.want_model(Wants::Choose(part));
+    }
+
     pub(crate) fn want_model(&mut self, wants: Wants) {
         match wants {
             Wants::Choose(part) => {

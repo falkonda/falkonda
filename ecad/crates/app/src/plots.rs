@@ -491,7 +491,7 @@ impl App {
     }
 
     /// What is selected on the page, as signals.
-    fn look_at_selected(&mut self) {
+    pub(crate) fn look_at_selected(&mut self) {
         let Some(doc) = &self.doc else { return };
         let Some(pages) = &doc.pages else { return };
         let (mut picked, mut part_name, mut net_name) = (Vec::new(), None, None);
