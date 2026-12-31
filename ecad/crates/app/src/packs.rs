@@ -521,7 +521,7 @@ impl App {
         self.packs = Some(Packs {
             rows: Vec::new(),
             wrong: Vec::new(),
-            team: App::shared_in_words(&self.crew.teams),
+            team: App::shared_in_words(&self.crew.teams).into(),
             has_team: !self.crew.teams.is_empty(),
             own: None,
             address: String::new(),

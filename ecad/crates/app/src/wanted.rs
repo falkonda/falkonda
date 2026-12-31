@@ -1,6 +1,7 @@
 //! What a person wants of the tracks that are laid by themselves. Nothing of it has to be said. It is
 //! asked for with buttons, about what is selected or the whole board, and kept in the project.
 
+use ecad_say::{Said, say, word};
 use crate::app::{App, Command, Request};
 use crate::document::{Document, Target, layer_title};
 use crate::drawing::Tool;
@@ -25,7 +26,7 @@ const GAP: f32 = 7.0;
 const FIELD: f32 = 76.0;
 const WAY: f32 = 58.0;
 /// How many minutes routing may take.
-const TIMES: [(&str, Option<u32>); 4] = [("no limit", None), ("1 min", Some(1)), ("5 min", Some(5)), ("15 min", Some(15))];
+const TIMES: [(Said, Option<u32>); 4] = [(say!("no limit"), None), (say!("1 min"), Some(1)), (say!("5 min"), Some(5)), (say!("15 min"), Some(15))];
 /// So many names are said, and then only how many more there are.
 const NAMES: usize = 3;
 /// Where the number of short vias begins once there is one, and where it ends.
@@ -41,11 +42,11 @@ enum Length {
 }
 
 impl Length {
-    fn name(self) -> &'static str {
+    fn name(self) -> Said {
         match self {
-            Length::Via => "wished via price",
-            Length::Gaps => "wished gaps",
-            Length::Wide => "wished width",
+            Length::Via => say!("wished via price"),
+            Length::Gaps => say!("wished gaps"),
+            Length::Wide => say!("wished width"),
         }
     }
 }
@@ -95,11 +96,11 @@ fn kept(name: &str) -> String {
 }
 
 /// Names for a person to read.
-pub(crate) fn said(names: &[String]) -> String {
+pub(crate) fn said(names: &[String]) -> Said {
     let short = |n: &String| n.rsplit('/').next().unwrap_or(n).to_owned();
-    let mut out = names.iter().take(NAMES).map(short).collect::<Vec<_>>().join(", ");
+    let mut out = Said::from(names.iter().take(NAMES).map(short).collect::<Vec<_>>().join(", "));
     if names.len() > NAMES {
-        out += &format!(" and {} more", names.len() - NAMES);
+        out += say!(" and {} more", names.len() - NAMES);
     }
     out
 }
@@ -167,7 +168,7 @@ impl App {
             && let Err(e) = save(&doc.board, &of.wishes)
         {
             of.is_new = true;
-            self.tell(format!("This could not be kept in the project: {e}"), true);
+            self.tell(say!("This could not be kept in the project: {e}"), true);
         }
     }
 
@@ -200,8 +201,8 @@ impl App {
         let Some(doc) = &self.doc else { return };
         let Some(choice) = ecad_stackup::for_lasers(&doc.board) else { return };
         let (stack, thickness) = ecad_stackup::stackup(&doc.board.doc, &choice);
-        let words = format!("The board is now built as {} by {}. Widths for fast signals may change", choice.build.name, choice.build.maker);
-        self.change("Layer stack", |e| {
+        let words = say!("The board is now built as {} by {}. Widths for fast signals may change", choice.build.name, choice.build.maker);
+        self.change(word!("Layer stack"), |e| {
             e.set_stackup(&stack, thickness)?;
             Ok(None)
         });
@@ -370,7 +371,7 @@ impl Wanted {
         &mut self,
         ui: &mut Ui,
         mut row: Area,
-        words: &str,
+        words: Said,
         length: Length,
         value: Option<f64>,
         usual: Option<f64>,
@@ -392,14 +393,14 @@ impl Wanted {
             return None;
         }
         let shown = match value {
-            Some(v) if v.is_infinite() => "no".to_owned(),
-            v => v.or(usual).map_or("usual".to_owned(), |v| format!("{v} mm")),
+            Some(v) if v.is_infinite() => say!("no"),
+            v => v.or(usual).map_or(say!("usual"), |v| say!("{v} mm")),
         };
         let color = if value.is_some() { theme::TEXT } else { theme::QUIET };
         ui.text(inner, Side::Right, &shown, text(theme::BODY, color));
         if r.clicked {
             let out = self.settle();
-            let bare = shown.trim_end_matches(" mm").trim_end_matches("usual").to_owned();
+            let bare = shown.english().trim_end_matches(" mm").trim_end_matches("usual").to_owned();
             self.typing = Some((length, Line::new(bare)));
             return out;
         }
@@ -422,20 +423,20 @@ impl Wanted {
             *pressed = Some(Pressed::Set(Box::new(Wishes { short_vias, ..self.wishes.clone() })));
         };
         y += GAP;
-        ui.text(Area { h: 22.0, ..inner(y) }, Side::Left, "Vias that end inside the board", body.semibold());
+        ui.text(Area { h: 22.0, ..inner(y) }, Side::Left, say!("Vias that end inside the board"), body.semibold());
         y += 26.0;
         let mut row = Area { h: theme::BUTTON, ..inner(y).inset(-2.0, 0.0) };
         y += theme::BUTTON + 4.0;
         let w = row.w / 2.0;
-        for (never, label) in [(false, "Where they help"), (true, "Never")] {
+        for (never, label) in [(false, say!("Where they help")), (true, say!("Never"))] {
             let place = row.cut_left(w).inset(2.0, 0.0);
-            if ui.button(&format!("short vias {label}"), place, label, now.never == never) && now.never != never {
+            if ui.button(&say!("short vias {label}"), place, label, now.never == never) && now.never != never {
                 set(ShortVias { never, ..now.clone() });
             }
         }
         let words = match now.never {
-            true => "All vias go through the whole board. That is the cheapest way to build it.",
-            false => "Blind, buried and laser vias leave room on the other layers. They make the board dearer, so they are only used for a clear gain, and you are told.",
+            true => say!("All vias go through the whole board. That is the cheapest way to build it."),
+            false => say!("Blind, buried and laser vias leave room on the other layers. They make the board dearer, so they are only used for a clear gain, and you are told."),
         };
         y += ui.paragraph(inner(y), words, STEP, small) + GAP;
         if now.never {
@@ -444,11 +445,11 @@ impl Wanted {
         if ecad_stackup::short_vias(board).is_empty()
             && let Some(thin) = ecad_stackup::for_lasers(board)
         {
-            let words = "The sheets outside are too thick for a laser, so there are none on this board yet.";
+            let words = say!("The sheets outside are too thick for a laser, so there are none on this board yet.");
             y += ui.paragraph(inner(y), words, STEP, text(theme::SMALL, theme::WARNING)) + 4.0;
             let row = Area { h: theme::BUTTON, ..inner(y) };
             y += theme::BUTTON + GAP;
-            if ui.side_button("thin sheets", row, &format!("Build it as {}", thin.build.name)) {
+            if ui.side_button("thin sheets", row, &say!("Build it as {}", thin.build.name)) {
                 *pressed = Some(Pressed::ForLasers);
                 return y;
             }
@@ -459,7 +460,7 @@ impl Wanted {
         let more = row.cut_right(24.0);
         let value = row.cut_right(52.0);
         let less = row.cut_right(24.0);
-        ui.text(row, Side::Left, "At most", body);
+        ui.text(row, Side::Left, say!("At most"), body);
         ui.text(value, Side::Center, &now.most.map_or("any".to_owned(), |n| n.to_string()), body);
         if ui.button("fewer short vias", less, "−", false) {
             let most = now.most.map_or(Some(FEW), |n| Some(n.saturating_sub(1).max(1)));
@@ -470,21 +471,21 @@ impl Wanted {
         }
         // Where.
         let is_anywhere = now.parts.is_empty() && now.areas.is_empty();
-        ui.text(Area { h: 22.0, ..inner(y) }, Side::Left, if is_anywhere { "Anywhere on the board" } else { "Only here" }, body);
+        ui.text(Area { h: 22.0, ..inner(y) }, Side::Left, if is_anywhere { say!("Anywhere on the board") } else { say!("Only here") }, body);
         y += 24.0;
-        let mut kept: Vec<(String, Pressed, ShortVias)> = Vec::new();
+        let mut kept: Vec<(Said, Pressed, ShortVias)> = Vec::new();
         for part in &now.parts {
             let its = board.footprints.iter().find(|f| f.reference() == part);
             let at = Rect::of(its.iter().flat_map(|f| f.pads.iter().map(|p| p.position)));
             let without = now.parts.iter().filter(|p| *p != part).cloned().collect();
-            kept.push((format!("At {part}"), Pressed::Show(at), ShortVias { parts: without, ..now.clone() }));
+            kept.push((say!("At {part}"), Pressed::Show(at), ShortVias { parts: without, ..now.clone() }));
         }
         for (i, area) in now.areas.iter().enumerate() {
             let (w, h) = area.size();
             let mm = |l: i64| (l as f64 / 1e5).round() / 10.0;
             let mut areas = now.areas.clone();
             areas.remove(i);
-            let words = format!("Area of {} × {} mm", mm(w), mm(h));
+            let words = say!("Area of {} × {} mm", mm(w), mm(h));
             kept.push((words, Pressed::Show(*area), ShortVias { areas, ..now.clone() }));
         }
         for (i, (words, show, without)) in kept.into_iter().enumerate() {
@@ -510,13 +511,13 @@ impl Wanted {
         y += theme::BUTTON + GAP;
         let half = Area { w: (row.w - GAP) / 2.0, ..row };
         row.cut_left(half.w + GAP);
-        if ui.side_button("area for short vias", half, "Draw an area") {
+        if ui.side_button("area for short vias", half, say!("Draw an area")) {
             *pressed = Some(Pressed::DrawArea);
             return y;
         }
         if new.is_empty() {
-            ui.text(row, Side::Left, "or select chips", small);
-        } else if ui.side_button("short vias at parts", row, &format!("Only at {}", said(&new))) {
+            ui.text(row, Side::Left, say!("or select chips"), small);
+        } else if ui.side_button("short vias at parts", row, &say!("Only at {}", said(&new))) {
             set(ShortVias { parts: now.parts.iter().cloned().chain(new).collect(), ..now.clone() });
         }
         y
@@ -542,18 +543,18 @@ impl Wanted {
         let mut foot = rest.cut_bottom(2.0 * theme::BUTTON + 3.0 * GAP).inset(14.0, GAP);
         let main = foot.cut_top(theme::BUTTON);
         if busy {
-            ui.text(main, Side::Left, "Laying the tracks", small);
+            ui.text(main, Side::Left, say!("Laying the tracks"), small);
         } else {
-            if ui.main_button("Route all", main) {
+            if ui.main_button(say!("Route all"), main) {
                 pressed = Some(Pressed::Route { again: false });
             }
             foot.cut_top(GAP);
             let half = Area { w: (foot.w - GAP) / 2.0, h: theme::BUTTON, ..foot };
-            if ui.side_button("wishes in view", half, "Only in view") {
+            if ui.side_button("wishes in view", half, say!("Only in view")) {
                 pressed = Some(Pressed::InView);
             }
             let other = Area { x: half.right() + GAP, ..half };
-            if ui.side_button("wishes again", other, "Start over") {
+            if ui.side_button("wishes again", other, say!("Start over")) {
                 pressed = Some(Pressed::Route { again: true });
             }
         }
@@ -577,18 +578,18 @@ impl Wanted {
         ui.scrolled("wishes", rest, |ui, at| {
             let mut y = at.y;
             let inner = |y: f32| Area::new(at.x + 14.0, y, at.w - 28.0, 1e4);
-            let says = |ui: &mut Ui, y: &mut f32, words: &str| {
+            let says = |ui: &mut Ui, y: &mut f32, words: &Said| {
                 *y += ui.paragraph(inner(*y), words, STEP, small) + GAP;
             };
-            let head = |ui: &mut Ui, y: &mut f32, words: &str| {
+            let head = |ui: &mut Ui, y: &mut f32, words: &Said| {
                 *y += GAP;
                 ui.text(Area { h: 22.0, ..inner(*y) }, Side::Left, words, body.semibold());
                 *y += 26.0;
             };
-            says(ui, &mut y, "Nothing has to be set. What you ask for is kept with the project, and you are told what it costs.");
+            says(ui, &mut y, &say!("Nothing has to be set. What you ask for is kept with the project, and you are told what it costs."));
             let row = Area { h: theme::BUTTON, ..inner(y) };
             y += theme::BUTTON + GAP;
-            if ui.side_button("wishes to rules", row, "Widths, gaps, vias, net classes") {
+            if ui.side_button("wishes to rules", row, say!("Widths, gaps, vias, net classes")) {
                 pressed = Some(Pressed::Rules);
             }
             for w in &self.wrong {
@@ -599,8 +600,8 @@ impl Wanted {
             // About what is selected.
             let short: Vec<String> = names.iter().chain(&picked.parts).cloned().collect();
             if short.is_empty() {
-                head(ui, &mut y, "Some nets");
-                says(ui, &mut y, "Click a track, a pad or a part, several with Shift. Then say here what you want of it.");
+                head(ui, &mut y, &say!("Some nets"));
+                says(ui, &mut y, &say!("Click a track, a pad or a part, several with Shift. Then say here what you want of it."));
             } else {
                 head(ui, &mut y, &said(&short));
             }
@@ -615,14 +616,14 @@ impl Wanted {
                 };
                 let now = &self.wishes;
                 let choices = [
-                    ("Lay them before all others", &now.first, 0),
-                    ("Never change the layer", &now.no_vias, 1),
-                    ("Leave them to me", &now.skip, 2),
+                    (say!("Lay them before all others"), &now.first, 0),
+                    (say!("Never change the layer"), &now.no_vias, 1),
+                    (say!("Leave them to me"), &now.skip, 2),
                 ];
                 for (label, list, i) in choices {
                     let row = Area { h: theme::BUTTON, ..inner(y) };
                     y += theme::BUTTON;
-                    if ui.check(label, row, label, covers(list)) {
+                    if ui.check(&label, row, &label, covers(list)) {
                         let new = toggled(list);
                         let mut wishes = now.clone();
                         *[&mut wishes.first, &mut wishes.no_vias, &mut wishes.skip][i] = new;
@@ -639,7 +640,7 @@ impl Wanted {
                     let row = Area { h: theme::BUTTON, ..inner(y) };
                     y += theme::BUTTON;
                     let all_apart = pairs.iter().all(is_apart);
-                    if ui.check("apart", row, "Need not lie side by side", all_apart) {
+                    if ui.check("apart", row, say!("Need not lie side by side"), all_apart) {
                         let mut wishes = self.wishes.clone();
                         let is_theirs =
                             |name: &String| pairs.iter().any(|n| means(name, board, &rules, *n));
@@ -658,7 +659,7 @@ impl Wanted {
                 let row = Area { h: theme::BUTTON, ..inner(y) };
                 y += theme::BUTTON;
                 let was = self.typing.as_ref().map(|t| t.0);
-                if let Some(w) = self.field(ui, row, "Width of their tracks", Length::Wide, width, None) {
+                if let Some(w) = self.field(ui, row, say!("Width of their tracks"), Length::Wide, width, None) {
                     pressed = set(w);
                 }
                 if was != Some(Length::Wide) {
@@ -666,7 +667,7 @@ impl Wanted {
                 }
                 let now = &self.wishes;
                 y += GAP;
-                ui.text(Area { h: STEP, ..inner(y) }, Side::Left, "Rather on these layers than others", small);
+                ui.text(Area { h: STEP, ..inner(y) }, Side::Left, say!("Rather on these layers than others"), small);
                 y += STEP + 2.0;
                 let own = now.layers.iter().find(|l| is_on(&l.0)).map_or(&[][..], |l| &l.1);
                 let whole = inner(y).inset(-6.0, 0.0);
@@ -714,7 +715,7 @@ impl Wanted {
             if !short.is_empty() && !busy {
                 let row = Area { h: theme::BUTTON, ..inner(y) };
                 y += theme::BUTTON + GAP;
-                if ui.side_button("wishes only", row, "Lay only these now") {
+                if ui.side_button("wishes only", row, say!("Lay only these now")) {
                     let mut wishes = self.wishes.clone();
                     (wishes.only, wishes.parts) = (names.clone(), picked.parts.clone());
                     pressed = Some(Pressed::Only(Box::new(wishes)));
@@ -723,15 +724,15 @@ impl Wanted {
 
             // What was asked for so far.
             let now = &self.wishes;
-            let mut rows: Vec<(String, Vec<String>, Wishes)> = Vec::new();
+            let mut rows: Vec<(Said, Vec<String>, Wishes)> = Vec::new();
             let kinds = [
-                ("First: ", &now.first, Wishes { first: Vec::new(), ..now.clone() }),
-                ("Never change the layer: ", &now.no_vias, Wishes { no_vias: Vec::new(), ..now.clone() }),
-                ("Left to me: ", &now.skip, Wishes { skip: Vec::new(), ..now.clone() }),
-                ("Not side by side: ", &now.apart, Wishes { apart: Vec::new(), ..now.clone() }),
+                (say!("First: "), &now.first, Wishes { first: Vec::new(), ..now.clone() }),
+                (say!("Never change the layer: "), &now.no_vias, Wishes { no_vias: Vec::new(), ..now.clone() }),
+                (say!("Left to me: "), &now.skip, Wishes { skip: Vec::new(), ..now.clone() }),
+                (say!("Not side by side: "), &now.apart, Wishes { apart: Vec::new(), ..now.clone() }),
             ];
             for (label, list, without) in kinds.into_iter().filter(|k| !k.1.is_empty()) {
-                rows.push((format!("{label}{}", said(list)), list.clone(), without));
+                rows.push((say!("{label}{}", said(list)), list.clone(), without));
             }
             let mut sets: Vec<&Vec<String>> = Vec::new();
             for (_, on) in &now.layers {
@@ -743,7 +744,7 @@ impl Wanted {
                 let (own, others): (Vec<_>, Vec<_>) = now.layers.iter().cloned().partition(|l| l.1 == *on);
                 let list: Vec<String> = own.into_iter().map(|l| l.0).collect();
                 let without = Wishes { layers: others, ..now.clone() };
-                rows.push((format!("On {}: {}", on.join(", "), said(&list)), list, without));
+                rows.push((say!("On {}: {}", on.join(", "), said(&list)), list, without));
             }
             let mut widths: Vec<f64> = now.widths.iter().map(|w| w.1).collect();
             widths.sort_by(f64::total_cmp);
@@ -752,10 +753,10 @@ impl Wanted {
                 let (own, others): (Vec<_>, Vec<_>) = now.widths.iter().cloned().partition(|w| w.1 == width);
                 let list: Vec<String> = own.into_iter().map(|w| w.0).collect();
                 let without = Wishes { widths: others, ..now.clone() };
-                rows.push((format!("{width} mm wide: {}", said(&list)), list, without));
+                rows.push((say!("{width} mm wide: {}", said(&list)), list, without));
             }
             if !rows.is_empty() {
-                head(ui, &mut y, "Asked for");
+                head(ui, &mut y, &say!("Asked for"));
             }
             for (i, (words, list, without)) in rows.into_iter().enumerate() {
                 let mut row = Area::new(at.x, y, at.w, theme::ROW);
@@ -778,8 +779,8 @@ impl Wanted {
             }
 
             // About the whole board.
-            head(ui, &mut y, "The whole board");
-            says(ui, &mut y, "Most tracks of a layer run");
+            head(ui, &mut y, &say!("The whole board"));
+            says(ui, &mut y, &say!("Most tracks of a layer run"));
             for l in &copper {
                 let name = l.name();
                 let mut row = Area { h: theme::BUTTON + 2.0, ..inner(y) };
@@ -814,48 +815,48 @@ impl Wanted {
             let (via, gaps) = (self.wishes.via_price, self.wishes.gaps_through);
             let row = Area { h: theme::BUTTON, ..inner(y) };
             y += theme::BUTTON + 2.0;
-            let typed = self.field(ui, row, "A via is worth", Length::Via, via, Some(VIA_PRICES[0]));
-            says(ui, &mut y, "So much longer a track gets to save one. More means fewer vias.");
+            let typed = self.field(ui, row, say!("A via is worth"), Length::Via, via, Some(VIA_PRICES[0]));
+            says(ui, &mut y, &say!("So much longer a track gets to save one. More means fewer vias."));
             let row = Area { h: theme::BUTTON, ..inner(y) };
             y += theme::BUTTON + 2.0;
-            let other = self.field(ui, row, "Gaps through the board", Length::Gaps, gaps, Some(THROUGH));
-            says(ui, &mut y, "Rules that ask for this gap or more are there for safety, such as at mains. They hold between layers, too.");
+            let other = self.field(ui, row, say!("Gaps through the board"), Length::Gaps, gaps, Some(THROUGH));
+            says(ui, &mut y, &say!("Rules that ask for this gap or more are there for safety, such as at mains. They hold between layers, too."));
             if let Some(w) = typed.or(other) {
                 pressed = set(w);
             }
             let row = Area { h: theme::BUTTON, ..inner(y) };
             y += theme::BUTTON + 2.0;
-            if ui.check("vias in pads", row, "Vias in pads", self.wishes.vias_in_pads) {
+            if ui.check("vias in pads", row, say!("Vias in pads"), self.wishes.vias_in_pads) {
                 let vias_in_pads = !self.wishes.vias_in_pads;
                 pressed = set(Wishes { vias_in_pads, ..self.wishes.clone() });
             }
-            says(ui, &mut y, "Saves room on tight boards. The factory has to fill them, which costs more.");
+            says(ui, &mut y, &say!("Saves room on tight boards. The factory has to fill them, which costs more."));
             if copper.len() > 2 && (LAYS_SHORT_VIAS || self.asks_short_vias) {
                 y = self.short_vias(ui, y, &inner, board, &picked, &mut pressed);
             }
             let row = Area { h: theme::BUTTON, ..inner(y) };
             y += theme::BUTTON + 2.0;
-            let label = "Vias between ground areas";
+            let label = say!("Vias between ground areas");
             if ui.check("ground vias", row, label, !self.wishes.no_ground_vias) {
                 let no_ground_vias = !self.wishes.no_ground_vias;
                 pressed = set(Wishes { no_ground_vias, ..self.wishes.clone() });
             }
-            says(ui, &mut y, "They join the ground of all layers, which makes the board quieter and cooler.");
+            says(ui, &mut y, &say!("They join the ground of all layers, which makes the board quieter and cooler."));
             let row = Area { h: theme::BUTTON, ..inner(y) };
             y += theme::BUTTON + 2.0;
-            if ui.check("supply areas", row, "Areas of copper for supplies", !self.wishes.no_supply_areas) {
+            if ui.check("supply areas", row, say!("Areas of copper for supplies"), !self.wishes.no_supply_areas) {
                 let no_supply_areas = !self.wishes.no_supply_areas;
                 pressed = set(Wishes { no_supply_areas, ..self.wishes.clone() });
             }
-            says(ui, &mut y, "On the outer layers, around their pads and tracks. They carry more current and stay cooler.");
+            says(ui, &mut y, &say!("On the outer layers, around their pads and tracks. They carry more current and stay cooler."));
             let row = Area { h: theme::BUTTON, ..inner(y) };
             y += theme::BUTTON + 2.0;
-            if ui.check("lengths", row, "Equal lengths of fast signals", !self.wishes.no_lengths) {
+            if ui.check("lengths", row, say!("Equal lengths of fast signals"), !self.wishes.no_lengths) {
                 let no_lengths = !self.wishes.no_lengths;
                 pressed = set(Wishes { no_lengths, ..self.wishes.clone() });
             }
-            says(ui, &mut y, "Small waves make the lines of a pair or a memory equally long, so that all arrives together.");
-            ui.text(Area { h: STEP, ..inner(y) }, Side::Left, "Stop after", body);
+            says(ui, &mut y, &say!("Small waves make the lines of a pair or a memory equally long, so that all arrives together."));
+            ui.text(Area { h: STEP, ..inner(y) }, Side::Left, say!("Stop after"), body);
             y += STEP + 4.0;
             let row = Area { h: theme::BUTTON, ..inner(y) };
             y += theme::BUTTON + 4.0;
@@ -863,15 +864,15 @@ impl Wanted {
             let mut fields = row.inset(2.0, 2.0);
             let wide = fields.w / TIMES.len() as f32;
             for (label, time) in TIMES {
-                if ui.button(&format!("stop {label}"), fields.cut_left(wide), label, minutes == time) && minutes != time {
+                if ui.button(&format!("stop {}", label.english()), fields.cut_left(wide), label, minutes == time) && minutes != time {
                     pressed = Some(Pressed::Minutes(time));
                 }
             }
-            says(ui, &mut y, "It ends with the best it has by then. Preferences say how many processor cores it uses.");
+            says(ui, &mut y, &say!("It ends with the best it has by then. Preferences say how many processor cores it uses."));
             if self.wishes != Wishes::default() {
                 let row = Area { h: theme::BUTTON, ..inner(y) };
                 y += theme::BUTTON + GAP;
-                if ui.side_button("no wishes", row, "Forget all of it") {
+                if ui.side_button("no wishes", row, say!("Forget all of it")) {
                     pressed = set(Wishes::default());
                 }
             }

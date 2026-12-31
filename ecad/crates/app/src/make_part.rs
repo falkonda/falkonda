@@ -1,6 +1,7 @@
 //! Makes a part from what its datasheet says: the table of pins becomes a symbol, the dimensions
 //! of the package become a footprint. Both are shown while one types.
 
+use ecad_say::{Said, Say, say};
 use crate::app::{App, Request};
 use crate::input::{Key, Mods};
 use crate::line::Line;
@@ -216,7 +217,7 @@ impl NewPart {
                             (own, _) => own,
                         }
                     };
-                    let needed = || (None, format!("Still needed: {}", missing.join("; ")));
+                    let needed = || (None, String::from(say!("Still needed: {}", missing.join("; "))));
                     let wrong = form.package("", get).err().map(|m| (m.field, m.why));
                     new.wrong = Some(wrong.unwrap_or_else(needed));
                 }
@@ -253,48 +254,48 @@ impl NewPart {
     }
 
     /// What is missing before the part can be made. `None` if nothing is.
-    fn missing(&self) -> Option<String> {
+    fn missing(&self) -> Option<Said> {
         let r = &self.result;
         if r.table.pins.is_empty() && self.form.is_none() {
-            return Some("Paste the pin table, choose a package, or both".to_owned());
+            return Some(say!("Paste the pin table, choose a package, or both"));
         }
         if let Some(why) = &r.symbol_wrong {
-            return Some(why.clone());
+            return Some(why.clone().into());
         }
         if let Some((_, why)) = &r.wrong {
-            return Some(why.clone());
+            return Some(why.clone().into());
         }
         let is_nameless = self.text(Spot::Name).trim().is_empty();
-        (is_nameless && r.symbol.is_some()).then(|| "Give the part a name".to_owned())
+        (is_nameless && r.symbol.is_some()).then(|| say!("Give the part a name"))
     }
 
     /// What one should look at, though the part can be made.
-    fn hints(&self) -> Vec<String> {
+    fn hints(&self) -> Vec<Said> {
         let r = &self.result;
         let mut all = Vec::new();
         let few = |all: &[String]| match all.len() {
-            0..=6 => all.join(", "),
-            n => format!("{} and {} more", all[..6].join(", "), n - 6),
+            0..=6 => Said::from(all.join(", ")),
+            n => say!("{} and {} more", all[..6].join(", "), n - 6),
         };
         if !r.unmatched.pins.is_empty() {
-            all.push(format!("Pins without a pad: {}", few(&r.unmatched.pins)));
+            all.push(say!("Pins without a pad: {}", few(&r.unmatched.pins)));
         }
         if !r.unmatched.pads.is_empty() {
-            all.push(format!("Pads without a pin: {}", few(&r.unmatched.pads)));
+            all.push(say!("Pads without a pin: {}", few(&r.unmatched.pads)));
         }
         if let Some(inside) = self.inside().filter(|i| !i.fits(&r.table.pins)) {
             let names = inside.names().join(", ");
-            all.push(format!("Name the pins {names} to get its usual symbol"));
+            all.push(say!("Name the pins {names} to get its usual symbol"));
         }
         let lines: Vec<String> = r.table.left_out.iter().map(|(n, _)| n.to_string()).collect();
         if !lines.is_empty() {
-            all.push(format!("Lines of the table without a pin: {}", few(&lines)));
+            all.push(say!("Lines of the table without a pin: {}", few(&lines)));
         }
         let guessed = r.table.pins.iter().filter(|p| !p.is_kind_given).count();
         if guessed > 0 {
             all.push(match guessed {
-                1 => "The kind of 1 pin comes from its name. Look it over in the list".to_owned(),
-                n => format!(
+                1 => say!("The kind of 1 pin comes from its name. Look it over in the list"),
+                n => say!(
                     "The kinds of {n} pins come from their names. Look them over in the list"
                 ),
             });
@@ -323,18 +324,18 @@ impl NewPart {
     }
 }
 
-fn kind_name(kind: Kind) -> &'static str {
+fn kind_name(kind: Kind) -> Said {
     match kind {
-        Kind::Input => "Input",
-        Kind::Output => "Output",
-        Kind::Both => "In and out",
-        Kind::TriState => "Three-state",
-        Kind::Passive => "Passive",
-        Kind::PowerIn => "Power in",
-        Kind::PowerOut => "Power out",
-        Kind::OpenCollector => "Open drain",
-        Kind::OpenEmitter => "Open emitter",
-        Kind::NoConnect => "Not joined",
+        Kind::Input => say!("Input"),
+        Kind::Output => say!("Output"),
+        Kind::Both => say!("In and out"),
+        Kind::TriState => say!("Three-state"),
+        Kind::Passive => say!("Passive"),
+        Kind::PowerIn => say!("Power in"),
+        Kind::PowerOut => say!("Power out"),
+        Kind::OpenCollector => say!("Open drain"),
+        Kind::OpenEmitter => say!("Open emitter"),
+        Kind::NoConnect => say!("Not joined"),
     }
 }
 
@@ -367,7 +368,7 @@ impl App {
 
     /// Looks whether the part in the window about a new one can be made: why not, or what to look
     /// at. `None` if that window is closed.
-    pub fn new_part(&self) -> Option<Result<Vec<String>, String>> {
+    pub fn new_part(&self) -> Option<Result<Vec<Said>, Said>> {
         let new = Some(&self.new_part).filter(|n| n.open)?;
         Some(new.missing().map_or_else(|| Ok(new.hints()), Err))
     }
@@ -431,12 +432,12 @@ impl App {
         let mut foot = rest.cut_bottom(FIELD);
         let missing = new.missing();
         if missing.is_none() {
-            go |= self.ui.main_button("Make the part", foot.cut_right(130.0));
+            go |= self.ui.main_button(say!("Make the part"), foot.cut_right(130.0));
             foot.cut_right(8.0);
         }
-        close |= self.ui.side_button("Cancel new part", foot.cut_right(90.0), "Cancel");
+        close |= self.ui.side_button("Cancel new part", foot.cut_right(90.0), say!("Cancel"));
         rest.cut_bottom(14.0);
-        self.show_result(&mut new, missing.as_deref(), rest);
+        self.show_result(&mut new, missing.as_ref(), rest);
         if go && missing.is_none() {
             let found = new.found();
             new.sent = true;
@@ -451,7 +452,7 @@ impl App {
     /// The fields at the left.
     fn ask_about_part(&mut self, new: &mut NewPart, area: Area) {
         let mut rest = area;
-        let label = |ui: &mut Ui, row: &mut Area, words: &str| {
+        let label = |ui: &mut Ui, row: &mut Area, words: &Said| {
             let style = text(theme::BODY, theme::QUIET);
             ui.text(row.cut_left(NAMES), Side::Left, words, style);
         };
@@ -461,18 +462,18 @@ impl App {
             row
         };
         let mut row = line(FIELD);
-        label(&mut self.ui, &mut row, "Name");
+        label(&mut self.ui, &mut row, &say!("Name"));
         let letter = row.cut_right(52.0);
         row.cut_right(8.0);
-        self.part_field(new, Spot::Name, row, "Such as TPS54331", false);
+        self.part_field(new, Spot::Name, row, say!("Such as TPS54331"), false);
         let usual = new.inside().map_or("U", Inside::reference);
         self.part_field(new, Spot::Letter, letter, usual, false);
         let mut row = line(FIELD);
-        label(&mut self.ui, &mut row, "What it is");
-        self.part_field(new, Spot::About, row, "3 A step-down converter, 28 V", false);
+        label(&mut self.ui, &mut row, &say!("What it is"));
+        self.part_field(new, Spot::About, row, say!("3 A step-down converter, 28 V"), false);
         let mut row = line(FIELD);
-        label(&mut self.ui, &mut row, "Datasheet");
-        self.part_field(new, Spot::Link, row, "Link", false);
+        label(&mut self.ui, &mut row, &say!("Datasheet"));
+        self.part_field(new, Spot::Link, row, say!("Link"), false);
 
         // The dimensions get the room they need, the pins what is left.
         let fields = new.fields();
@@ -482,11 +483,11 @@ impl App {
         let low = room.clamp(20.0, FIELD);
         let below = others + fields.len() as f32 * (low + 2.0);
         let mut row = line(FIELD);
-        label(&mut self.ui, &mut row, "Pins");
+        label(&mut self.ui, &mut row, &say!("Pins"));
         let count = new.result.table.pins.len();
         let choices = [
-            ("Table".to_owned(), false),
-            (if count == 0 { "List".to_owned() } else { format!("List of {count}") }, true),
+            (say!("Table"), false),
+            (if count == 0 { say!("List") } else { say!("List of {count}") }, true),
         ];
         let place = row.cut_left(170.0);
         if let Some(listed) = self.one_of("pins as", place, &choices, new.listed) {
@@ -517,14 +518,14 @@ impl App {
             row
         };
         let mut row = line(FIELD);
-        label(&mut self.ui, &mut row, "Package");
+        label(&mut self.ui, &mut row, &say!("Package"));
         let own = row.cut_right(110.0);
-        self.part_field(new, Spot::Family, own, "Its name", false);
+        self.part_field(new, Spot::Family, own, say!("Its name"), false);
         let quiet = text(theme::SMALL, theme::QUIET);
-        let about = new.form.map_or("Such as TSSOP", Form::about);
+        let about = new.form.map_or(say!("Such as TSSOP"), |f| Said::known(f.about()));
         self.ui.text(row, Side::Left, about, quiet);
-        let mut choices = vec![("None".to_owned(), None)];
-        choices.extend(Form::ALL.map(|f| (f.name().to_owned(), Some(f))));
+        let mut choices = vec![(say!("None"), None)];
+        choices.extend(Form::ALL.map(|f| (Said::known(f.name()), Some(f))));
         // In two rows, as the names need their room.
         let half = choices.len().div_ceil(2);
         let rows = [line(FIELD), line(FIELD)];
@@ -547,9 +548,9 @@ impl App {
             self.ui.text(row, Side::Left, f.label, name);
             let is_wrong = new.result.wrong.as_ref().is_some_and(|w| w.0 == Some(f.key));
             let example = match (f.is_needed, f.example) {
-                _ if matches!(f.key, "skip" | "polar" | "turned" | "flat") => "No".to_owned(),
-                (false, "") => "None".to_owned(),
-                (_, example) => format!("Such as {example}"),
+                _ if matches!(f.key, "skip" | "polar" | "turned" | "flat") => say!("No"),
+                (false, "") => say!("None"),
+                (_, example) => say!("Such as {example}"),
             };
             let is_count = matches!(f.key, "pins" | "without" | "skip" | "polar" | "turned" | "flat");
             self.part_field(new, Spot::Size(f.key), place, &example, is_wrong);
@@ -561,11 +562,11 @@ impl App {
         if new.form.is_some() {
             let mut row = rest.cut_top(FIELD);
             let place = row.cut_right(230.0);
-            self.ui.text(row, Side::Left, "Pads", text(theme::BODY, theme::QUIET));
+            self.ui.text(row, Side::Left, say!("Pads"), text(theme::BODY, theme::QUIET));
             let choices = [
-                ("Small".to_owned(), Density::Least),
-                ("Usual".to_owned(), Density::Nominal),
-                ("By hand".to_owned(), Density::Most),
+                (say!("Small"), Density::Least),
+                (say!("Usual"), Density::Nominal),
+                (say!("By hand"), Density::Most),
             ];
             let density = self.one_of("pads", place, &choices, new.density);
             new.density = density.unwrap_or(new.density);
@@ -578,7 +579,7 @@ impl App {
         new: &mut NewPart,
         spot: Spot,
         area: Area,
-        hint: &str,
+        hint: impl Say,
         is_wrong: bool,
     ) {
         let r = self.ui.feel(id(("new part", spot)), area);
@@ -616,9 +617,9 @@ impl App {
         let style = text(theme::BODY, theme::TEXT);
         if new.text(Spot::Table).is_empty() {
             let faint = text(theme::BODY, theme::FAINT);
-            let words = "Copy the pin table out of the datasheet or a spreadsheet and paste it \
+            let words = say!("Copy the pin table out of the datasheet or a spreadsheet and paste it \
                          here. Each line needs a number and a name, in any order. A column with \
-                         the type helps.";
+                         the type helps.");
             self.ui.paragraph(inner, words, LINE, faint);
         }
         let line = new.line_at(Spot::Table);
@@ -650,7 +651,7 @@ impl App {
         let inner = area.inset(1.0, 1.0);
         if new.result.table.pins.is_empty() {
             let quiet = text(theme::BODY, theme::QUIET);
-            self.ui.text(inner, Side::Center, "No pins yet. Paste the table first", quiet);
+            self.ui.text(inner, Side::Center, say!("No pins yet. Paste the table first"), quiet);
             return;
         }
         let (mut asked, mut said) = (new.asked.clone(), None);
@@ -674,8 +675,8 @@ impl App {
                     ui.text(cells.cut_left(44.0), Side::Left, &pin.number, quiet);
                     let kind = cells.cut_right(160.0);
                     let words = match pin.is_kind_given {
-                        true => kind_name(pin.kind).to_owned(),
-                        false => format!("{}, a guess", kind_name(pin.kind)),
+                        true => Said::from(kind_name(pin.kind).to_owned()),
+                        false => say!("{}, a guess", kind_name(pin.kind)),
                     };
                     let color = if pin.is_kind_given { theme::QUIET } else { theme::WARNING };
                     ui.text(kind, Side::Left, &words, text(theme::BODY, color));
@@ -690,7 +691,7 @@ impl App {
                     let w = row.w / 5.0;
                     for &kind in some {
                         let place = row.cut_left(w).inset(1.0, 1.0);
-                        let name = format!("kind {}", kind_name(kind));
+                        let name = say!("kind {}", kind_name(kind));
                         if ui.button(&name, place, kind_name(kind), kind == pin.kind) {
                             said = Some((pin.number.clone(), kind));
                         }
@@ -707,15 +708,15 @@ impl App {
     }
 
     /// The pictures at the right, and what there is to say.
-    fn show_result(&mut self, new: &mut NewPart, missing: Option<&str>, area: Area) {
+    fn show_result(&mut self, new: &mut NewPart, missing: Option<&Said>, area: Area) {
         let mut rest = area;
         let hints = new.hints();
         let quiet = text(theme::BODY, theme::QUIET);
-        let mut notes: Vec<(&str, Color)> = Vec::new();
+        let mut notes: Vec<(&Said, Color)> = Vec::new();
         let is_wrong = new.result.symbol_wrong.is_some()
             || new.result.wrong.as_ref().is_some_and(|w| w.0.is_some());
         notes.extend(missing.map(|m| (m, if is_wrong { theme::ERROR } else { theme::CONTROL })));
-        notes.extend(hints.iter().map(|h| (h.as_str(), theme::WARNING)));
+        notes.extend(hints.iter().map(|h| (h, theme::WARNING)));
         let above = Area::new(0.0, -1e6, area.w, 0.0);
         let write = |ui: &mut Ui, at: Area| {
             let mut y = at.y;
@@ -738,14 +739,14 @@ impl App {
         let on = |back| text(theme::BODY, theme::QUIET.on(back));
         new.frame = first.inset(12.0, 12.0);
         if new.result.symbol.is_none() {
-            self.ui.text(first, Side::Center, "The symbol appears here", on(theme::PAGE));
+            self.ui.text(first, Side::Center, say!("The symbol appears here"), on(theme::PAGE));
         }
         match &new.result.footprint {
             Some(made) => footprint(&mut self.ui, made, rest),
             None => drop(self.ui.text(
                 rest,
                 Side::Center,
-                "The footprint appears here",
+                say!("The footprint appears here"),
                 on(theme::BOARD),
             )),
         }

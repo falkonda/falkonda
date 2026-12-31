@@ -1,6 +1,7 @@
 //! The tool that makes tracks longer, so that their signals arrive together. The shapes are found
 //! beside the window, see `matcher.rs`.
 
+use ecad_say::{Said, Say, say};
 use crate::app::{App, STEADY};
 use crate::beside::News;
 use crate::camera::Point;
@@ -36,11 +37,11 @@ const HEIGHTS: [Nm; 14] = [
     200_000, 300_000, 400_000, 500_000, 600_000, 800_000, 1_000_000, 1_500_000, 2_000_000,
     3_000_000, 4_000_000, 5_000_000, 7_000_000, 10_000_000,
 ];
-const PATTERNS: [(Pattern, &str); 4] = [
-    (Pattern::Auto, "Auto"),
-    (Pattern::Accordion, "Accordion"),
-    (Pattern::Trombone, "Trombone"),
-    (Pattern::Sawtooth, "Sawtooth"),
+const PATTERNS: [(Pattern, Said); 4] = [
+    (Pattern::Auto, say!("Auto")),
+    (Pattern::Accordion, say!("Accordion")),
+    (Pattern::Trombone, say!("Trombone")),
+    (Pattern::Sawtooth, say!("Sawtooth")),
 ];
 /// Lengths above this are no limits.
 const ENDLESS: i64 = i64::MAX / 8;
@@ -130,16 +131,16 @@ impl Matching {
 }
 
 /// A length or a time as people read it.
-fn say(value: i64, is_time: bool, unit: Unit) -> String {
+fn say(value: i64, is_time: bool, unit: Unit) -> Said {
     if is_time {
         // From attoseconds.
-        return format!("{:.1} ps", value as f64 / 1e6);
+        return say!("{:.1} ps", value as f64 / 1e6);
     }
-    unit.length((value as f64 / 1e3).round() * 1e3)
+    unit.length((value as f64 / 1e3).round() * 1e3).into()
 }
 
 /// Such as `33 to 34 mm`.
-fn range(want: &Want, unit: Unit) -> String {
+fn range(want: &Want, unit: Unit) -> Said {
     let say = |v: i64| say(v, want.is_time, unit);
     match (want.least > 0, want.most < ENDLESS) {
         (true, true) if want.most - want.least < 100_000 => {
@@ -147,12 +148,13 @@ fn range(want: &Want, unit: Unit) -> String {
         }
         (true, true) => {
             let (least, most) = (say(want.least), say(want.most));
-            let bare = least.rsplit_once(' ').map_or(&*least, |w| w.0);
-            format!("{bare} to {most}")
+            let bare = least.english().rsplit_once(' ').map_or(least.english(), |w| w.0);
+            let bare = ecad_say::Measure(bare);
+            say!("{bare} to {most}")
         }
-        (true, false) => format!("at least {}", say(want.least)),
-        (false, true) => format!("at most {}", say(want.most)),
-        (false, false) => "any length".to_owned(),
+        (true, false) => say!("at least {}", say(want.least)),
+        (false, true) => say!("at most {}", say(want.most)),
+        (false, false) => say!("any length"),
     }
 }
 
@@ -181,20 +183,20 @@ impl Shown {
     }
 
     /// In a few words what is wrong and what a click does.
-    fn state(&self, unit: Unit) -> String {
-        let Some((want, after)) = self.worst() else { return String::new() };
+    fn state(&self, unit: Unit) -> Said {
+        let Some((want, after)) = self.worst() else { return Said::default() };
         let size = |v: i64| say(v, want.is_time, unit);
         let wrong = off(want, want.length);
         match () {
-            _ if self.is_open() => "Not connected all the way yet".to_owned(),
-            _ if !self.has_goal => "Nothing says how long it should be".to_owned(),
-            _ if wrong == 0 => "Right".to_owned(),
-            _ if wrong > 0 && self.has > 0 => format!("{} too long, with a shape", size(wrong)),
-            _ if wrong > 0 => format!("{} too long, it needs a shorter way", size(wrong)),
-            _ if self.is_on_shape => format!("{} too short", size(-wrong)),
-            _ if self.new == 0 => format!("{} too short, and no room here", size(-wrong)),
-            _ if self.gets_right() => format!("{} too short, and fits here", size(-wrong)),
-            _ => format!(
+            _ if self.is_open() => say!("Not connected all the way yet"),
+            _ if !self.has_goal => say!("Nothing says how long it should be"),
+            _ if wrong == 0 => say!("Right"),
+            _ if wrong > 0 && self.has > 0 => say!("{} too long, with a shape", size(wrong)),
+            _ if wrong > 0 => say!("{} too long, it needs a shorter way", size(wrong)),
+            _ if self.is_on_shape => say!("{} too short", size(-wrong)),
+            _ if self.new == 0 => say!("{} too short, and no room here", size(-wrong)),
+            _ if self.gets_right() => say!("{} too short, and fits here", size(-wrong)),
+            _ => say!(
                 "{} of {} fit here",
                 size(after - want.length),
                 size(want.best - want.length)
@@ -203,21 +205,21 @@ impl Shown {
     }
 
     /// The same for beside the pointer, and whether it is good.
-    fn tag(&self, unit: Unit) -> (String, bool) {
-        let Some((want, after)) = self.worst() else { return (String::new(), true) };
+    fn tag(&self, unit: Unit) -> (Said, bool) {
+        let Some((want, after)) = self.worst() else { return (Said::default(), true) };
         let size = |v: i64| say(v, want.is_time, unit);
         let wrong = off(want, want.length);
         match () {
-            _ if self.is_open() => ("Not connected yet".to_owned(), false),
+            _ if self.is_open() => (say!("Not connected yet"), false),
             _ if !self.has_goal => (size(want.length), true),
-            _ if wrong == 0 => (format!("{}, right", size(want.length)), true),
-            _ if wrong > 0 => (format!("{} too long", size(wrong)), false),
-            _ if self.is_on_shape => (format!("{} too short", size(-wrong)), false),
-            _ if self.new == 0 => (format!("No room, {} too short", size(-wrong)), false),
-            _ if self.gets_right() => (format!("+{}", size(after - want.length)), true),
+            _ if wrong == 0 => (say!("{}, right", size(want.length)), true),
+            _ if wrong > 0 => (say!("{} too long", size(wrong)), false),
+            _ if self.is_on_shape => (say!("{} too short", size(-wrong)), false),
+            _ if self.new == 0 => (say!("No room, {} too short", size(-wrong)), false),
+            _ if self.gets_right() => (say!("+{}", size(after - want.length)), true),
             _ => {
                 let (fits, needed) = (size(after - want.length), size(want.best - want.length));
-                (format!("Only {fits} of {needed}"), false)
+                (say!("Only {fits} of {needed}"), false)
             }
         }
     }
@@ -367,7 +369,7 @@ impl App {
         match net {
             Some(net) => self.match_goal(Goal::Like(net)),
             None => {
-                self.tell("Click on the track that others should be as long as".to_owned(), false)
+                self.tell(say!("Click on the track that others should be as long as"), false)
             }
         }
     }
@@ -466,7 +468,7 @@ impl App {
         let now = wrong.iter().position(|&i| m.is_held(i));
         match wrong.get(now.map_or(0, |n| (n + 1) % wrong.len())) {
             Some(&next) => self.match_go(next),
-            None => self.tell("Nothing here is too short or too long".to_owned(), false),
+            None => self.tell(say!("Nothing here is too short or too long"), false),
         }
     }
 
@@ -516,7 +518,7 @@ impl App {
                 Err(RecvTimeoutError::Timeout) => break,
                 Err(RecvTimeoutError::Disconnected) => {
                     self.drop_tool();
-                    self.tell("Matching lengths stopped unexpectedly".to_owned(), true);
+                    self.tell(say!("Matching lengths stopped unexpectedly"), true);
                 }
             }
             heard = true;
@@ -543,13 +545,12 @@ impl App {
         (m.shown, m.hidden, m.like) = (a.shown, hidden, a.like);
         if a.refuses {
             let why = match &m.shown {
-                None => "Point at a track, a via or a pad".to_owned(),
+                None => say!("Point at a track, a via or a pad"),
                 Some(s) if !s.has_goal => {
-                    "Nothing says how long this should be. Type a length, or Shift click on a track \
-                     that it should be as long as"
-                        .to_owned()
+                    say!("Nothing says how long this should be. Type a length, or Shift click on a track \
+                     that it should be as long as")
                 }
-                Some(s) => s.state(unit),
+                Some(s) => s.state(unit).into(),
             };
             self.tell(why, false);
         }
@@ -569,7 +570,7 @@ impl App {
                 let Some(doc) = &mut self.doc else { return };
                 let done = doc.put_shapes(&found, along);
                 if let Err(e) = done {
-                    self.tell(format!("The shape could not be laid: {e}"), true);
+                    self.tell(say!("The shape could not be laid: {e}"), true);
                 }
                 self.after_change();
             }
@@ -577,7 +578,7 @@ impl App {
                 let is_whole = self.doc.as_ref().is_some_and(|d| shape.lines(&d.board).is_some());
                 if !is_whole {
                     let words =
-                        "The tracks of this shape were changed by hand. Undo that, or delete them";
+                        say!("The tracks of this shape were changed by hand. Undo that, or delete them");
                     self.tell(words.to_owned(), false);
                 } else {
                     let mut new = Vec::new();
@@ -641,17 +642,17 @@ impl App {
             _ if busy => return,
             Err(TryRecvError::Empty) => return,
             Err(TryRecvError::Disconnected) => {
-                Some(Err("this program has a fault there".to_owned()))
+                Some(Err(say!("this program has a fault there")))
             }
-            Ok(done) => Some(done.map_err(|e| e.to_string())),
+            Ok(done) => Some(done.map_err(|e| e.to_string().into())),
         };
         if let Some(m) = self.matching_mut() {
             m.everything = None;
         }
         match result {
             None => self
-                .tell("The board was changed, so its lengths were not matched".to_owned(), false),
-            Some(Err(e)) => self.tell(format!("The lengths could not be matched: {e}"), true),
+                .tell(say!("The board was changed, so its lengths were not matched"), false),
+            Some(Err(e)) => self.tell(say!("The lengths could not be matched: {e}"), true),
             Some(Ok((board, all))) => {
                 if let Some(doc) = &mut self.doc {
                     doc.take_board(board);
@@ -659,9 +660,9 @@ impl App {
                 self.after_change();
                 let right = all.iter().filter(|t| t.is_good() && !t.want.is_open).count();
                 let words = if right == all.len() {
-                    format!("All {right} connections are as long as they should be")
+                    say!("All {right} connections are as long as they should be")
                 } else {
-                    format!("{right} of {} connections are as long as they should be", all.len())
+                    say!("{right} of {} connections are as long as they should be", all.len())
                 };
                 self.tell(words, false);
             }
@@ -688,32 +689,31 @@ impl App {
     }
 
     /// What the foot says about the tool.
-    pub fn match_note(&self) -> String {
-        let Some(m) = self.matching() else { return String::new() };
+    pub fn match_note(&self) -> Said {
+        let Some(m) = self.matching() else { return Said::default() };
         if m.picks {
-            return "Click on the track that others should be as long as   Esc cancels".to_owned();
+            return say!("Click on the track that others should be as long as   Esc cancels");
         }
         if m.all.is_none() {
-            return "Measuring the tracks…".to_owned();
+            return say!("Measuring the tracks…");
         }
         let Some(s) = &m.shown else {
-            return "Lengths   Point at a track   Type a length, or Shift click on a track to copy it"
-                .to_owned();
+            return say!("Lengths   Point at a track   Type a length, or Shift click on a track to copy it");
         };
         let words = match () {
-            _ if m.taken_up && s.new > 0 => "Click puts it down   S other shape   Esc puts it back",
-            _ if m.taken_up => "No room here, point somewhere else   Esc puts it back",
-            _ if s.is_on_shape => "Click takes this shape up, Del takes it off",
+            _ if m.taken_up && s.new > 0 => say!("Click puts it down   S other shape   Esc puts it back"),
+            _ if m.taken_up => say!("No room here, point somewhere else   Esc puts it back"),
+            _ if s.is_on_shape => say!("Click takes this shape up, Del takes it off"),
             _ if s.new > 0 => {
-                "Click puts it down, or drag along a stretch   S other shape   P push others"
+                say!("Click puts it down, or drag along a stretch   S other shape   P push others")
             }
-            _ if s.is_open() => "Connect it first",
+            _ if s.is_open() => say!("Connect it first"),
             _ if !s.has_goal => {
-                "Type a length, or Shift click on a track that it should be as long as"
+                say!("Type a length, or Shift click on a track that it should be as long as")
             }
-            _ if s.gets_right() => "As long as it should be",
-            _ if s.has > 0 => "Click on its shape to take it up",
-            _ => "Point somewhere else on it   P push others   S other shape",
+            _ if s.gets_right() => say!("As long as it should be"),
+            _ if s.has > 0 => say!("Click on its shape to take it up"),
+            _ => say!("Point somewhere else on it   P push others   S other shape"),
         };
         words.to_owned()
     }
@@ -754,7 +754,7 @@ impl App {
             _ if words.is_empty() => self.match_goal(Goal::Rules),
             Some(to) if to > 0 => self.match_goal(Goal::Length(to)),
             _ => {
-                self.tell(format!("\u{201c}{words}\u{201d} is not a length, such as 25.4 mm"), true)
+                self.tell(say!("\u{201c}{words}\u{201d} is not a length, such as 25.4 mm"), true)
             }
         }
     }
@@ -873,31 +873,31 @@ impl View<'_> {
         self.rest.cut_top(h).inset(theme::PADDING, 0.0)
     }
 
-    fn caption(&mut self, words: &str) {
+    fn caption(&mut self, words: impl Say) {
         let row = self.line(26.0);
         let row = Area { y: row.y + 3.0, ..row };
         self.ui.text(row, Side::Left, words, text(theme::SMALL, theme::QUIET));
     }
 
     /// Words over as many lines as they need.
-    fn words(&mut self, words: &str) {
+    fn words(&mut self, words: impl Say) {
         let place = Area { h: 200.0, ..self.rest.inset(theme::PADDING, 0.0) };
         let used = self.ui.paragraph(place, words, 18.0, text(theme::SMALL, theme::QUIET));
         self.rest.cut_top(used + 6.0);
     }
 
     /// Choices beside each other. Gives the one that was pressed if it is another one.
-    fn choices<T: Copy>(&mut self, all: &[(T, &str, bool)]) -> Option<T> {
+    fn choices<T: Copy>(&mut self, all: &[(T, Said, bool)]) -> Option<T> {
         let frame = self.rest.cut_top(theme::BUTTON + 2.0).inset(theme::PADDING, 0.0);
         self.rest.cut_top(4.0);
         self.ui.frame(frame, theme::SMALL_RADIUS, theme::FIELD, theme::PANEL_EDGE);
         let mut row = frame.inset(2.0, 2.0);
         let w = row.w / all.len() as f32;
         let mut pressed = None;
-        for &(what, label, on) in all {
+        for (what, label, on) in all {
             let place = row.cut_left(w);
-            if self.ui.button(&format!("lengths {label}"), place, label, on) && !on {
-                pressed = Some(what);
+            if self.ui.button(&format!("lengths {}", label.english()), place, label, *on) && !on {
+                pressed = Some(*what);
             }
         }
         pressed
@@ -907,28 +907,28 @@ impl View<'_> {
     fn connection(&mut self) -> Option<Pressed> {
         let Some(shown) = &self.m.shown else {
             self.words(
-                "Point at a track. If it is too short, the shape that is missing shows there, and \
-                 a click puts it down.",
+                say!("Point at a track. If it is too short, the shape that is missing shows there, and \
+                 a click puts it down."),
             );
             return None;
         };
         let unit = self.unit;
         let (want, _) = shown.worst()?;
         let say = |v: i64| say(v, want.is_time, unit);
-        let name = self.doc.name_of_lines(&shown.lines).unwrap_or("No net".to_owned());
+        let name = self.doc.name_of_lines(&shown.lines).map_or(say!("No net"), Said::name);
         let row = self.line(24.0);
         self.ui.text(row, Side::Left, &name, text(theme::TITLE, theme::TEXT).semibold());
         self.rest.cut_top(4.0);
         let lengths = shown.lines.iter().map(|l| l.0.length);
         let apart = lengths.clone().max().zip(lengths.min()).map(|(a, b)| a - b);
         let rows = [
-            Some(("Length", say(want.length))),
-            shown.has_goal.then(|| ("Should be", range(want, unit))),
+            Some((say!("Length"), say(want.length))),
+            shown.has_goal.then(|| (say!("Should be"), range(want, unit))),
             (!want.why.is_empty()).then(|| match want.why.strip_prefix("rule '") {
-                Some(rule) => ("Rule", rule.trim_end_matches('\'').to_owned()),
-                None => ("Because it is a", want.why.clone()),
+                Some(rule) => (say!("Rule"), Said::name(rule.trim_end_matches('\'').to_owned())),
+                None => (say!("Because it is a"), want.why.clone().into()),
             }),
-            apart.filter(|_| shown.lines.len() > 1).map(|a| ("One line is longer by", say(a))),
+            apart.filter(|_| shown.lines.len() > 1).map(|a| (say!("One line is longer by"), say(a))),
         ];
         for (label, value) in rows.into_iter().flatten() {
             let mut row = self.line(theme::ROW);
@@ -944,7 +944,7 @@ impl View<'_> {
         // With the pointer on the board, a click there does it.
         if self.m.held.is_some() && shown.new > 0 {
             let row = self.line(theme::BUTTON);
-            if self.ui.main_button("Put it down", row) {
+            if self.ui.main_button(say!("Put it down"), row) {
                 return Some(Pressed::Put);
             }
             self.rest.cut_top(8.0);
@@ -955,30 +955,30 @@ impl View<'_> {
     /// How all of the board is.
     fn everything(&mut self) -> Option<Pressed> {
         let Some(all) = &self.m.all else {
-            self.words("Measuring the tracks…");
+            self.words(say!("Measuring the tracks…"));
             return None;
         };
         if let Some(running) = &self.m.everything {
             let seconds = running.since.elapsed().as_secs();
-            self.words(&format!("Matching all lengths, {seconds} s"));
+            self.words(&say!("Matching all lengths, {seconds} s"));
             return None;
         }
         let open = all.iter().filter(|w| w.is_open).count();
         let (wrong, count) = (self.m.wrong(), all.len() - open);
         let words = match (count, wrong.len()) {
             (0, _) => {
-                "No rule asks for a length here, and there are no pairs of fast signals.".to_owned()
+                say!("No rule asks for a length here, and there are no pairs of fast signals.")
             }
-            (1, 0) => "The one connection that has to have a certain length is right.".to_owned(),
-            (n, 0) => format!("All {n} connections that have to have a certain length are right."),
-            (n, wrong) => format!("{wrong} of {n} connections are too short or too long."),
+            (1, 0) => say!("The one connection that has to have a certain length is right."),
+            (n, 0) => say!("All {n} connections that have to have a certain length are right."),
+            (n, wrong) => say!("{wrong} of {n} connections are too short or too long."),
         };
         let more = match open {
-            0 => String::new(),
-            1 => " One more is not connected yet.".to_owned(),
-            n => format!(" {n} more are not connected yet."),
+            0 => Said::default(),
+            1 => say!(" One more is not connected yet."),
+            n => say!(" {n} more are not connected yet."),
         };
-        self.words(&(words + &more));
+        self.words(&(words + more));
         if wrong.is_empty() {
             return None;
         }
@@ -987,10 +987,10 @@ impl View<'_> {
         row.cut_right(8.0);
         // What is shown for one of them comes first.
         let all = match self.m.held {
-            None => self.ui.main_button("Match all", row),
-            Some(_) => self.ui.side_button("match all", row, "Match all"),
+            None => self.ui.main_button(say!("Match all"), row),
+            Some(_) => self.ui.side_button("match all", row, say!("Match all")),
         };
-        let next = self.ui.side_button("next wrong length", next, "Next one");
+        let next = self.ui.side_button("next wrong length", next, say!("Next one"));
         self.rest.cut_top(4.0);
         all.then_some(Pressed::Everything).or(next.then_some(Pressed::Next))
     }
@@ -998,15 +998,15 @@ impl View<'_> {
     /// How long they should be.
     fn goal(&mut self, typing: &mut Option<Line>) -> Option<Pressed> {
         let (goal, picks) = (self.m.how.goal, self.m.picks);
-        self.caption("How long tracks should be");
+        self.caption(say!("How long tracks should be"));
         let types = typing.is_some();
         let is_rule = goal == Goal::Rules && !picks && !types;
         let is_length = types || matches!(goal, Goal::Length(_)) && !picks;
         let is_like = picks || matches!(goal, Goal::Like(_)) && !types;
         let pressed = self.choices(&[
-            (0, "By the rules", is_rule),
-            (1, "A length", is_length),
-            (2, "Like another", is_like),
+            (0, say!("By the rules"), is_rule),
+            (1, say!("A length"), is_length),
+            (2, say!("Like another"), is_like),
         ]);
         if is_length {
             self.rest.cut_top(4.0);
@@ -1024,11 +1024,11 @@ impl View<'_> {
                 }
             }
         } else if picks {
-            self.caption("Click on the track that is as long as that");
+            self.caption(say!("Click on the track that is as long as that"));
         } else if let Goal::Like(net) = goal {
             let row = self.line(theme::ROW);
             let name = self.doc.name_of_nets(&[net]).unwrap_or_default();
-            let length = self.m.like.map_or(String::new(), |l| say(l, false, self.unit));
+            let length = self.m.like.map_or(Said::default(), |l| say(l, false, self.unit));
             let mut row = row;
             let style = text(theme::BODY, theme::TEXT);
             let used = self.ui.width(&length, style);
@@ -1045,21 +1045,21 @@ impl View<'_> {
     /// How they get longer.
     fn shape(&mut self) -> Option<Pressed> {
         let tuning = &self.m.how.tuning;
-        self.caption("Shape");
+        self.caption(say!("Shape"));
         let mut pressed = None;
         for two in PATTERNS.chunks(2) {
-            let two: Vec<_> = two.iter().map(|&(p, l)| (p, l, p == tuning.pattern)).collect();
+            let two: Vec<_> = two.iter().map(|(p, l)| (*p, l.clone(), *p == tuning.pattern)).collect();
             pressed = pressed.or(self.choices(&two).map(Pressed::Pattern));
         }
-        let corners = [(Corners::Round, "Round corners"), (Corners::Chamfered, "Cut corners")];
+        let corners = [(Corners::Round, say!("Round corners")), (Corners::Chamfered, say!("Cut corners"))];
         let corners = corners.map(|(c, l)| (c, l, c == tuning.corners));
         pressed = pressed.or(self.choices(&corners).map(Pressed::Corners));
         self.rest.cut_top(4.0);
         let sizes = self.m.shown.as_ref().and_then(|s| s.sizes);
-        let space = self.size("Space", tuning.space, sizes.map(|s| s.0));
-        let height = self.size("Height", tuning.height, sizes.map(|s| s.1));
-        self.caption("Where there is no room");
-        let push = [(false, "Leave others"), (true, "Push others")];
+        let space = self.size(say!("Space"), tuning.space, sizes.map(|s| s.0));
+        let height = self.size(say!("Height"), tuning.height, sizes.map(|s| s.1));
+        self.caption(say!("Where there is no room"));
+        let push = [(false, say!("Leave others")), (true, say!("Push others"))];
         let push = self.choices(&push.map(|(on, l)| (on, l, on == self.m.how.pushes)));
         pressed
             .or(space.map(Pressed::Space))
@@ -1068,29 +1068,29 @@ impl View<'_> {
     }
 
     /// A size with buttons for less and more, and one to go back to what fits.
-    fn size(&mut self, label: &str, chosen: Option<Nm>, now: Option<Nm>) -> Option<Option<bool>> {
+    fn size(&mut self, label: Said, chosen: Option<Nm>, now: Option<Nm>) -> Option<Option<bool>> {
         let mut row = self.rest.cut_top(theme::BUTTON).inset(theme::PADDING, 1.0);
         let more = row.cut_right(24.0);
         let mut place = row;
-        let used = self.ui.text(place, Side::Left, label, text(theme::BODY, theme::QUIET));
+        let used = self.ui.text(place, Side::Left, &label, text(theme::BODY, theme::QUIET));
         place.cut_left(used + 10.0);
         let mut out = None;
         if chosen.is_some() {
             let auto = place.cut_left(40.0);
-            if self.ui.button(&format!("{label} auto"), auto, "Auto", false) {
+            if self.ui.button(&format!("{} auto", label.english()), auto, say!("Auto"), false) {
                 out = Some(None);
             }
         }
-        let value = chosen.or(now).map_or("Auto".to_owned(), |v| self.unit.length(f64::from(v)));
+        let value = chosen.or(now).map_or(say!("Auto"), |v| self.unit.length(f64::from(v)).into());
         let style = text(theme::BODY, theme::TEXT);
         let w = self.ui.width(&value, style) + 8.0;
         let value_at = place.cut_right(w);
         let less = Area { x: value_at.x - 24.0, w: 24.0, ..value_at };
         self.ui.text(value_at, Side::Center, &value, style);
-        if self.ui.button(&format!("{label} less"), less, "−", false) {
+        if self.ui.button(&format!("{} less", label.english()), less, "−", false) {
             out = Some(Some(false));
         }
-        if self.ui.button(&format!("{label} more"), more, "+", false) {
+        if self.ui.button(&format!("{} more", label.english()), more, "+", false) {
             out = Some(Some(true));
         }
         out
@@ -1101,7 +1101,7 @@ impl View<'_> {
         let wrong = self.m.wrong();
         let all = self.m.all.as_ref().filter(|_| !wrong.is_empty())?;
         self.rest.cut_top(6.0);
-        self.caption("Too short or too long. A click goes there.");
+        self.caption(say!("Too short or too long. A click goes there."));
         let mut pressed = None;
         for i in wrong {
             let row = self.rest.cut_top(theme::ROW);
@@ -1117,7 +1117,7 @@ impl View<'_> {
             let mut row = row.inset(theme::PADDING, 0.0);
             let off = off(want, want.length);
             let sign = if off < 0 { "−" } else { "+" };
-            let words = format!("{sign}{}", say(off.abs(), want.is_time, self.unit));
+            let words = say!("{sign}{}", say(off.abs(), want.is_time, self.unit));
             let style = text(theme::BODY, theme::TEXT);
             let used = self.ui.width(&words, style);
             self.ui.text(row.cut_right(used + 10.0), Side::Right, &words, style);

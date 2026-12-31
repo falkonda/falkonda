@@ -1,6 +1,7 @@
 //! Copying what is selected and putting it somewhere else: on this design, in another window, or
 //! in KiCad. The clipboard holds text as KiCad writes it.
 
+use ecad_say::{say, word};
 use crate::app::{App, Request};
 use crate::change::{Kept, middle, nearest};
 use crate::document::{Document, Target};
@@ -86,7 +87,7 @@ impl App {
     /// Puts the selection on the clipboard. Says whether there was anything.
     pub(crate) fn copy(&mut self) -> bool {
         let Some(doc) = self.doc.as_mut().filter(|_| !self.at_start) else { return false };
-        let mut problem = "Select something first";
+        let mut problem = say!("Select something first");
         let (nodes, text) = if let Some(pages) = &doc.pages {
             let mut nodes = doc.wiring(&doc.selection);
             nodes.extend(doc.editable_on_page(&doc.selection, true).nodes);
@@ -94,7 +95,7 @@ impl App {
             let sheets = &pages.page().sheets;
             nodes.retain(|n| !sheets.iter().any(|s| s.node == *n));
             if nodes.len() < all {
-                problem = "A sheet cannot be copied. Ctrl D uses its page once more";
+                problem = say!("A sheet cannot be copied. Ctrl D uses its page once more");
             }
             let text = (!nodes.is_empty()).then(|| pages.design.excerpt(pages.sheet, &nodes));
             (nodes, text)
@@ -111,7 +112,7 @@ impl App {
         doc.laid = Laid { page: doc.page_shown(), nodes: vec![nodes] };
         self.requests.push(Request::Copy(text));
         let keys = self.keys_for(crate::app::Command::Paste);
-        self.tell(format!("Copied. {keys} puts it where the pointer is"), false);
+        self.tell(say!("Copied. {keys} puts it where the pointer is"), false);
         true
     }
 
@@ -119,7 +120,7 @@ impl App {
         if self.copy() {
             self.delete();
             let keys = self.keys_for(crate::app::Command::Paste);
-            self.tell(format!("Cut out. {keys} puts it where the pointer is"), false);
+            self.tell(say!("Cut out. {keys} puts it where the pointer is"), false);
         }
     }
 
@@ -129,15 +130,15 @@ impl App {
         let is_page = doc.is_schematic();
         let clip = match (read(text), is_page) {
             (Some(Clip::Board(_)), true) => {
-                return self.tell("This is from a board. Go to a board to paste it", false);
+                return self.tell(say!("This is from a board. Go to a board to paste it"), false);
             }
             (Some(Clip::Page(_)), false) => {
-                let text = "This is from a schematic. Go to a schematic to paste it";
+                let text = say!("This is from a schematic. Go to a schematic to paste it");
                 return self.tell(text.to_owned(), false);
             }
             (Some(clip), _) => clip,
             (None, _) => {
-                let text = "Nothing to paste. Copy parts, wires or tracks first";
+                let text = say!("Nothing to paste. Copy parts, wires or tracks first");
                 return self.tell(text.to_owned(), false);
             }
         };
@@ -181,7 +182,7 @@ impl App {
         }
         let (mut nodes, mut left_out) = (Vec::new(), 0);
         match clip {
-            Clip::Page(page) => self.change_design("Paste", |all, here| {
+            Clip::Page(page) => self.change_design(word!("Paste"), |all, here| {
                 let design = all.refresh();
                 let shown = design.sheets.iter().filter(|s| s.page == here).count();
                 let taken: HashSet<String> =
@@ -203,7 +204,7 @@ impl App {
                 all.page(here).tidy()?;
                 Ok(Some(nodes.clone()))
             }),
-            Clip::Board(board) => self.change("Paste", |e| {
+            Clip::Board(board) => self.change(word!("Paste"), |e| {
                 let pasted = e.paste(&board)?;
                 e.translate(&pasted.nodes, by)?;
                 e.number_copies(&pasted.nodes)?;
@@ -213,7 +214,7 @@ impl App {
         }
         let Some(doc) = self.doc.as_mut().filter(|_| !nodes.is_empty()) else {
             if left_out > 0 {
-                let text = "This board has none of the layers that this is on";
+                let text = say!("This board has none of the layers that this is on");
                 self.tell(text.to_owned(), false);
             }
             return;
@@ -230,9 +231,9 @@ impl App {
         }
         let keys = self.keys_for(crate::app::Command::Move);
         let text = match left_out {
-            0 => format!("Pasted. {keys} moves it"),
-            1 => "Pasted, but for one thing on a layer that this board does not have".to_owned(),
-            n => format!("Pasted, but for {n} things on layers that this board does not have"),
+            0 => say!("Pasted. {keys} moves it"),
+            1 => say!("Pasted, but for one thing on a layer that this board does not have"),
+            n => say!("Pasted, but for {n} things on layers that this board does not have"),
         };
         self.tell(text, false);
     }

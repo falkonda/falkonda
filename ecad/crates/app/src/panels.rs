@@ -1,5 +1,6 @@
 //! The panels around the board: the bar on top, layers, facts, search, and the status line.
 
+use ecad_say::Said;
 use crate::app::{App, Command};
 use crate::document::{Document, Goal, Target};
 use crate::icons::Icon;
@@ -455,7 +456,7 @@ impl App {
         }
         let (name, keys) = (command.title(self.doc.as_ref()), self.keys_for(command));
         let own = self.ready_words(under);
-        let name = own.as_deref().unwrap_or(name);
+        let name = own.as_ref().map_or(name, |n| n.english());
         let (main, side) = (text(theme::SMALL, theme::TEXT), text(theme::SMALL, theme::QUIET));
         let (a, b) = (self.ui.width(name, main), self.ui.width(keys, side));
         let lacks = self.what_lacks(Does::Run(command));
@@ -835,12 +836,12 @@ impl App {
         self.finding_count(&mut rest);
 
         let hovered = || self.doc.as_ref().and_then(|d| Some(d.brief(d.hover?)));
-        let under = self.moving_note().or_else(|| self.drawing_note());
+        let under = self.moving_note().map(Said::from).or_else(|| self.drawing_note());
         // Whoever points with the arrow keys has no button to click.
         let by_key = self.hand.is_some();
-        let under = under.map(|n| if by_key { n.replace("Click", "Enter") } else { n });
-        let under = under.or_else(|| self.work_note()).or_else(hovered);
-        let lines = [(self.move_warning(), theme::WARNING), (under, theme::TEXT)];
+        let under = under.map(|n| if by_key { Said::from(n.english().replace("Click", "Enter")) } else { n });
+        let under = under.or_else(|| self.work_note().map(Said::from)).or_else(|| hovered().map(Said::from));
+        let lines = [(self.move_warning().map(Said::from), theme::WARNING), (under, theme::TEXT)];
         let mut room = rest.inset(14.0, 0.0);
         let fits = room.w > 260.0;
         let above = rooms.design.bottom() - self.scripts.height();

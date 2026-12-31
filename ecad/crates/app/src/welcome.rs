@@ -176,7 +176,7 @@ impl App {
         if self.line(colors, "Colours", self.shade().name()) {
             click = Some(Click::Run(Command::Colors));
         }
-        if self.line(newer, "New versions", &self.newer_note()) {
+        if self.line(newer, "New versions", self.newer_note().english()) {
             click = Some(Click::Run(Command::Newer));
         }
         if self.line(prefs, "Preferences", "Ctrl ,") {

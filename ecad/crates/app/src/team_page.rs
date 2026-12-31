@@ -1,11 +1,12 @@
 //! The window about part libraries that a team shares: to take part in one, to see who changed which part and when, to say
 //! that a part is good, and to give own parts to the others.
 
+use ecad_say::{Said, Say, say, word};
 use crate::app::{App, Request};
 use crate::icons::Icon;
 use crate::input::Key;
 use crate::line::Line;
-use crate::team::{Reply, Said, by, failed, large, with_team};
+use crate::team::{Reply, Told, by, failed, large, with_team};
 use crate::theme::{self, Color};
 use crate::ui::{Area, Side, Ui, id, text};
 use ecad_library::{Libraries, Places, Scope};
@@ -31,13 +32,13 @@ enum Field {
 }
 
 impl Field {
-    fn name(self) -> &'static str {
+    fn name(self) -> Said {
         match self {
-            Field::Address => "team address",
-            Field::Name => "team name",
-            Field::Who => "team who",
-            Field::Find => "team find",
-            Field::Note => "team note",
+            Field::Address => say!("team address"),
+            Field::Name => say!("team name"),
+            Field::Who => say!("team who"),
+            Field::Find => say!("team find"),
+            Field::Note => say!("team note"),
         }
     }
 }
@@ -55,7 +56,7 @@ enum At {
 }
 
 /// Something that is done with an open library.
-type Act = Box<dyn FnOnce(&mut Team) -> Result<Said, ecad_team::Error> + Send>;
+type Act = Box<dyn FnOnce(&mut Team) -> Result<Told, ecad_team::Error> + Send>;
 
 /// Parts of this person that others don't have yet.
 struct Giving {
@@ -74,7 +75,7 @@ pub(crate) struct Page {
     giving: Option<Giving>,
     /// Somebody waits for an answer.
     is_busy: bool,
-    why: Option<String>,
+    why: Option<Said>,
     /// To leave although others have not got everything.
     leaves: bool,
     tall: f32,
@@ -119,7 +120,7 @@ impl Page {
             Reply::Failed(why) => self.why = Some(why),
             Reply::Put(team, put) => {
                 let is_open = !put.refused.is_empty();
-                self.why = put.notes.first().cloned();
+                self.why = put.notes.first().cloned().map(Said::from);
                 if let Some(giving) = &mut self.giving {
                     giving.ticked.clear();
                     giving.refused = is_open.then_some(put);
@@ -193,7 +194,7 @@ impl Page {
     }
 
     /// A field to type in. `hint` stands there while it is empty.
-    fn field(&mut self, ui: &mut Ui, area: Area, field: Field, hint: &str) {
+    fn field(&mut self, ui: &mut Ui, area: Area, field: Field, hint: impl Say) {
         let r = ui.sense(id(field.name()), area);
         let is_now = self.typing.as_ref().is_some_and(|t| t.0 == field);
         let edge = if is_now { ui.light } else { theme::CONTROL };
@@ -220,19 +221,19 @@ impl Page {
     fn join(&mut self, ui: &mut Ui, at: Area, pressed: &mut Option<Pressed>) -> f32 {
         let (body, small) = (text(theme::BODY, theme::TEXT), text(theme::SMALL, theme::QUIET));
         let mut rest = at;
-        let words = "Everybody in it has the same parts, sees who changed what, and can say that a part is good. It needs no account and no server: only a folder that all of you can open, or a git repository.";
+        let words = say!("Everybody in it has the same parts, sees who changed what, and can say that a part is good. It needs no account and no server: only a folder that all of you can open, or a git repository.");
         let h = ui.paragraph(rest, words, LINE, small);
         rest.cut_top(h + 12.0);
         let mut line = rest.cut_top(theme::BUTTON);
-        ui.text(line.cut_left(NAMES), Side::Left, "Where it is", body);
-        if ui.side_button("team folder", line.cut_right(120.0), "Choose folder…") {
+        ui.text(line.cut_left(NAMES), Side::Left, say!("Where it is"), body);
+        if ui.side_button("team folder", line.cut_right(120.0), say!("Choose folder…")) {
             *pressed = Some(Pressed::Folder);
         }
         line.cut_right(GAP);
-        self.field(ui, line, Field::Address, "A folder, or the address of a repository");
+        self.field(ui, line, Field::Address, say!("A folder, or the address of a repository"));
         for (field, name, hint) in [
-            (Field::Name, "Its name", "Such as Lab. Only for a new one"),
-            (Field::Who, "Your name", "The others read it beside your changes"),
+            (Field::Name, say!("Its name"), say!("Such as Lab. Only for a new one")),
+            (Field::Who, say!("Your name"), say!("The others read it beside your changes")),
         ] {
             rest.cut_top(GAP);
             let mut line = rest.cut_top(theme::BUTTON);
@@ -240,53 +241,56 @@ impl Page {
             self.field(ui, line, field, hint);
         }
         rest.cut_top(12.0);
-        let words = "If there are no shared parts at this place yet, a new library begins there. You get a copy of all of it, so you can go on while the place is away. KiCad 11 opens it, too.";
+        let words = say!("If there are no shared parts at this place yet, a new library begins there. You get a copy of all of it, so you can go on while the place is away. KiCad 11 opens it, too.");
         let h = ui.paragraph(rest, words, LINE, small);
         rest.cut_top(h);
         rest.y - at.y
     }
 
     /// The library that is shown: how it is, and all of its parts.
-    fn parts(&mut self, ui: &mut Ui, at: Area, team: &Team, notes: &[(String, String)], pressed: &mut Option<Pressed>) -> f32 {
+    fn parts(&mut self, ui: &mut Ui, at: Area, team: &Team, notes: &[(String, Said)], pressed: &mut Option<Pressed>) -> f32 {
         let (body, small) = (text(theme::BODY, theme::TEXT), text(theme::SMALL, theme::QUIET));
         let warn = text(theme::SMALL, theme::WARNING);
         let mut rest = at;
         let all = team.parts();
         let mut line = rest.cut_top(theme::BUTTON + 4.0).inset(0.0, 2.0);
-        if ui.side_button("team sync", line.cut_right(140.0), "Bring together") {
+        if ui.side_button("team sync", line.cut_right(140.0), say!("Bring together")) {
             *pressed = Some(Pressed::Sync);
         }
         line.cut_right(GAP);
-        if ui.side_button("team give", line.cut_right(130.0), "Add your parts…") {
+        if ui.side_button("team give", line.cut_right(130.0), say!("Add your parts…")) {
             *pressed = Some(Pressed::To(At::Give));
         }
         line.cut_right(12.0);
         ui.text(line, Side::Left, &team.address, body);
-        let count = |n: usize, what: &str| format!("{n} {what}{}", if n == 1 { "" } else { "s" });
         let symbols = all.iter().filter(|p| p.is_symbol).count();
         let good = all.iter().filter(|p| p.approved.is_some()).count();
-        let mut says = format!("{}, {}, {good} approved", count(symbols, "symbol"), count(all.len() - symbols, "footprint"));
+        let footprints = all.len() - symbols;
+        let mut says = Said::join(
+            [say!("{symbols} symbol|{symbols} symbols"), say!("{footprints} footprint|{footprints} footprints"), say!("{good} approved")],
+            ", ",
+        );
         if let Some(when) = team.synced {
-            says += &format!(". Brought together {}", by("", when));
+            says += say!(". Brought together {}", by("", when));
         }
         if team.waiting() > 0 {
-            says += &format!(". {} of yours not at the others yet", count(team.waiting(), "change"));
+            says += say!(". {} change of yours not at the others yet|. {} changes of yours not at the others yet", team.waiting());
         }
         ui.text(rest.cut_top(LINE + 4.0), Side::Left, &says, small);
-        let away = team.away.as_ref().map(|why| format!("Away just now, and your copy goes on working. {}", large(why)));
+        let away = team.away.as_ref().map(|why| say!("Away just now, and your copy goes on working. {}", large(why.clone())));
         for why in away.iter().chain(notes.iter().filter(|n| n.0 == team.name).map(|n| &n.1)) {
             let h = ui.paragraph(rest, why, LINE, warn);
             rest.cut_top(h + 4.0);
         }
         rest.cut_top(6.0);
         if all.is_empty() && team.gone().is_empty() {
-            let words = "No parts yet. Add some of yours, and the others have them a minute later.";
+            let words = say!("No parts yet. Add some of yours, and the others have them a minute later.");
             let h = ui.paragraph(rest, words, LINE, body);
             rest.cut_top(h);
             return rest.y - at.y;
         }
         let field = rest.cut_top(theme::BUTTON);
-        self.field(ui, field, Field::Find, "Find a part, or who changed it");
+        self.field(ui, field, Field::Find, say!("Find a part, or who changed it"));
         rest.cut_top(6.0);
         let sought = self.value(Field::Find).to_lowercase();
         let is_it = |p: &&PartNow| p.id.to_lowercase().contains(&sought) || p.change.who.to_lowercase().contains(&sought);
@@ -310,8 +314,8 @@ impl Page {
             let mut inner = line.inset(8.0, 5.0);
             let side = inner.cut_right(170.0);
             state(ui, side, p);
-            let kind = if p.is_symbol { "" } else { ", footprint" };
-            ui.text(inner.cut_top(LINE), Side::Left, &format!("{}{kind}", p.id), body.medium());
+            let kind = if p.is_symbol { Said::default() } else { say!(", footprint") };
+            ui.text(inner.cut_top(LINE), Side::Left, &say!("{}{kind}", p.id), body.medium());
             ui.text(inner.cut_top(LINE), Side::Left, &short(&p.change), small);
         }
         for old in team.gone().iter().filter(|c| c.part.to_lowercase().contains(&sought)) {
@@ -323,11 +327,11 @@ impl Page {
             let mut inner = line.inset(8.0, 5.0);
             let name = ecad_team::name_of(&old.part);
             let back = inner.cut_right(110.0).inset(0.0, 5.0);
-            if ui.side_button(&format!("bring back {name}"), back, "Bring it back") {
+            if ui.side_button(&format!("bring back {name}"), back, say!("Bring it back")) {
                 *pressed = Some(Pressed::Take(old.part.clone(), old.id.clone()));
             }
             ui.text(inner.cut_top(LINE), Side::Left, &name, text(theme::BODY, theme::QUIET));
-            let out = team.history(&old.part).into_iter().next().map_or(String::new(), |c| short(&c));
+            let out = team.history(&old.part).into_iter().next().map_or(Said::default(), |c| short(&c));
             ui.text(inner.cut_top(LINE), Side::Left, &out, small);
         }
         rest.y - at.y
@@ -338,23 +342,23 @@ impl Page {
         let (body, small) = (text(theme::BODY, theme::TEXT), text(theme::SMALL, theme::QUIET));
         let mut rest = at;
         let Some(p) = team.part(part) else {
-            let words = "It was taken out of the library in the meantime.";
+            let words = say!("It was taken out of the library in the meantime.");
             return ui.paragraph(rest, words, LINE, body);
         };
         if !p.clashes.is_empty() {
-            ui.text(rest.cut_top(22.0), Side::Left, "Two people changed the same thing", body.semibold());
+            ui.text(rest.cut_top(22.0), Side::Left, say!("Two people changed the same thing"), body.semibold());
             for c in &p.clashes {
-                let words = format!("{}: it is {} now, and the other one made it {}", large(&c.what), c.stays, c.other);
+                let words = say!("{}: it is {} now, and the other one made it {}", large(c.what.clone()), c.stays, c.other);
                 let h = ui.paragraph(rest, &words, LINE, body);
                 rest.cut_top(h);
             }
             rest.cut_top(6.0);
             let mut line = rest.cut_top(theme::BUTTON);
-            if ui.side_button("team keep", line.cut_left(150.0), "Keep it as it is") {
+            if ui.side_button("team keep", line.cut_left(150.0), say!("Keep it as it is")) {
                 *pressed = Some(Pressed::Settle(false));
             }
             line.cut_left(GAP);
-            if ui.side_button("team other", line.cut_left(150.0), "Take the other one") {
+            if ui.side_button("team other", line.cut_left(150.0), say!("Take the other one")) {
                 *pressed = Some(Pressed::Settle(true));
             }
             rest.cut_top(14.0);
@@ -362,53 +366,53 @@ impl Page {
         let mut line = rest.cut_top(theme::BUTTON);
         match &p.approved {
             Some(m) => {
-                if ui.side_button("team not good", line.cut_right(130.0), "Take that back") {
+                if ui.side_button("team not good", line.cut_right(130.0), say!("Take that back")) {
                     *pressed = Some(Pressed::Approve(false));
                 }
                 line.cut_right(12.0);
                 ui.icon(line.cut_left(22.0), Icon::Check, 14.0, theme::TEXT);
                 let note = if m.note.is_empty() { String::new() } else { format!(": {}", m.note) };
-                ui.text(line, Side::Left, &format!("Approved {}{note}", by(&m.who, m.when)), body);
+                ui.text(line, Side::Left, &say!("Approved {}{note}", by(&m.who, m.when)), body);
             }
             None => {
-                let label = if self.is_busy { "Saving…" } else { "Approve it" };
+                let label = if self.is_busy { say!("Saving…") } else { say!("Approve it") };
                 if ui.main_button(label, line.cut_right(130.0)) {
                     self.settle();
                     *pressed = Some(Pressed::Approve(true));
                 }
                 line.cut_right(GAP);
-                self.field(ui, line, Field::Note, "What you checked, such as: pins by the data sheet");
+                self.field(ui, line, Field::Note, say!("What you checked, such as: pins by the data sheet"));
             }
         }
         rest.cut_top(5.0);
         let words = match (&p.approved, p.was_approved) {
-            (Some(_), _) => "This holds until somebody changes the part.",
-            (None, true) => "It was approved, and changed since.",
-            _ => "Then everybody sees that you looked at it. It holds until the part is changed.",
+            (Some(_), _) => say!("This holds until somebody changes the part."),
+            (None, true) => say!("It was approved, and changed since."),
+            _ => say!("Then everybody sees that you looked at it. It holds until the part is changed."),
         };
         let style = if p.approved.is_none() && p.was_approved { text(theme::SMALL, theme::WARNING) } else { small };
         ui.text(rest.cut_top(LINE), Side::Left, words, style);
         rest.cut_top(14.0);
-        ui.text(rest.cut_top(22.0), Side::Left, "What was done to it", body.semibold());
+        ui.text(rest.cut_top(22.0), Side::Left, say!("What was done to it"), body.semibold());
         for (i, c) in team.history(part).iter().enumerate() {
             ui.fill(Area { h: 1.0, ..rest.cut_top(7.0) }, 0.0, theme::PANEL_EDGE);
             let mut line = rest.cut_top(theme::BUTTON);
             let is_other = c.version.is_some() && c.version != p.change.version;
-            if is_other && ui.side_button(&format!("team again {i}"), line.cut_right(130.0), "Take this again") {
+            if is_other && ui.side_button(&format!("team again {i}"), line.cut_right(130.0), say!("Take this again")) {
                 *pressed = Some(Pressed::Take(part.to_owned(), c.id.clone()));
             } else if c.version == p.change.version && c.id == p.change.id {
-                ui.text(line.cut_right(130.0), Side::Right, "As it is now", small);
+                ui.text(line.cut_right(130.0), Side::Right, say!("As it is now"), small);
             }
             if team.approval(c).is_some() {
                 ui.icon(line.cut_left(20.0), Icon::Check, 13.0, theme::TEXT);
             }
-            ui.text(line, Side::Left, &large(&format!("{} {}", c.in_words(), by(&c.who, c.when))), body);
+            ui.text(line, Side::Left, &large(&say!("{} {}", c.in_words(), by(&c.who, c.when))), body);
             for w in &c.what {
-                let h = ui.paragraph(rest, &large(w), LINE, small);
+                let h = ui.paragraph(rest, &large(w.clone()), LINE, small);
                 rest.cut_top(h);
             }
             for c in &c.clashes {
-                let words = format!("{}: {} stayed, and not {}", large(&c.what), c.stays, c.other);
+                let words = say!("{}: {} stayed, and not {}", large(c.what.clone()), c.stays, c.other);
                 let h = ui.paragraph(rest, &words, LINE, text(theme::SMALL, theme::WARNING));
                 rest.cut_top(h);
             }
@@ -423,38 +427,38 @@ impl Page {
         let mut rest = at;
         if let Some(put) = self.giving.as_ref().and_then(|g| g.refused.as_ref()) {
             if !put.done.is_empty() {
-                let words = format!("{} went to the others. These are there already, and are not like yours:", put.done.len());
+                let words = say!("{} went to the others. These are there already, and are not like yours:", put.done.len());
                 let h = ui.paragraph(rest, &words, LINE, body);
                 rest.cut_top(h + 8.0);
             }
             for r in &put.refused {
-                ui.text(rest.cut_top(22.0), Side::Left, &format!("{}, changed {}", r.id, by(&r.who, r.when)), body.medium());
-                ui.text(rest.cut_top(LINE), Side::Left, "With yours it would get:", small);
+                ui.text(rest.cut_top(22.0), Side::Left, &say!("{}, changed {}", r.id, by(&r.who, r.when)), body.medium());
+                ui.text(rest.cut_top(LINE), Side::Left, say!("With yours it would get:"), small);
                 for w in &r.what {
-                    let h = ui.paragraph(rest, &large(w), LINE, small);
+                    let h = ui.paragraph(rest, &large(w.clone()), LINE, small);
                     rest.cut_top(h);
                 }
                 rest.cut_top(8.0);
             }
             return rest.y - at.y;
         }
-        let words = "They go with their footprints and 3D bodies, and without any path of this computer. Yours stay where they are.";
+        let words = say!("They go with their footprints and 3D bodies, and without any path of this computer. Yours stay where they are.");
         let h = ui.paragraph(rest, words, LINE, small);
         rest.cut_top(h + 8.0);
         let all = self.giving.as_ref().and_then(|g| g.all.clone());
         let Some(all) = all else {
-            ui.text(rest.cut_top(LINE), Side::Left, "Reading your parts…", small);
+            ui.text(rest.cut_top(LINE), Side::Left, say!("Reading your parts…"), small);
             return rest.y - at.y;
         };
         if all.is_empty() {
-            let words = "You have no parts of your own yet. Make one from a data sheet, draw one, or add files.";
+            let words = say!("You have no parts of your own yet. Make one from a data sheet, draw one, or add files.");
             let h = ui.paragraph(rest, words, LINE, body);
             rest.cut_top(h);
             return rest.y - at.y;
         }
         if all.len() > 10 {
             let field = rest.cut_top(theme::BUTTON);
-            self.field(ui, field, Field::Find, "Find one of yours");
+            self.field(ui, field, Field::Find, say!("Find one of yours"));
             rest.cut_top(6.0);
         }
         let sought = if all.len() > 10 { self.value(Field::Find).to_lowercase() } else { String::new() };
@@ -470,19 +474,19 @@ impl Page {
 }
 
 /// `Changed by Anna, 2 days ago: pin 3 is called IN+`
-fn short(c: &Change) -> String {
+fn short(c: &Change) -> Said {
     let what = c.what.first().map_or(String::new(), |w| format!(": {w}"));
-    let more = if c.what.len() > 1 { format!(", and {} more", c.what.len() - 1) } else { String::new() };
-    large(&format!("{} {}{what}{more}", c.in_words(), by(&c.who, c.when)))
+    let more = if c.what.len() > 1 { say!(", and {} more", c.what.len() - 1) } else { Said::default() };
+    large(&say!("{} {}{what}{more}", c.in_words(), by(&c.who, c.when))).into()
 }
 
 /// Whether a part is good, at the right of its row.
 fn state(ui: &mut Ui, mut area: Area, p: &PartNow) {
     let (words, color) = match (&p.approved, p.was_approved) {
-        _ if !p.clashes.is_empty() => ("Look at it".to_owned(), theme::WARNING),
-        (Some(m), _) if m.who.is_empty() => ("Approved".to_owned(), theme::TEXT),
-        (Some(m), _) => (format!("Approved by {}", m.who), theme::TEXT),
-        (None, true) => ("Changed since approved".to_owned(), theme::WARNING),
+        _ if !p.clashes.is_empty() => (say!("Look at it"), theme::WARNING),
+        (Some(m), _) if m.who.is_empty() => (say!("Approved"), theme::TEXT),
+        (Some(m), _) => (say!("Approved by {}", m.who), theme::TEXT),
+        (None, true) => (say!("Changed since approved"), theme::WARNING),
         (None, false) => return,
     };
     let used = ui.text(area, Side::Right, &words, text(theme::SMALL, color));
@@ -516,7 +520,7 @@ impl App {
         let first = self.crew.teams.first().map(|t| t.name.clone());
         self.crew.page = Some(Page::new(first.clone().unwrap_or_default(), first.is_none()));
         // It may have been joined with the command, or in another window.
-        self.ask_team(|_| Said::default());
+        self.ask_team(|_| Told::default());
     }
 
     /// A folder was chosen for the field that asks for one.
@@ -536,7 +540,7 @@ impl App {
 
     /// What the window says is wrong.
     pub fn wrong_with_team(&self) -> Option<&str> {
-        self.crew.page.as_ref()?.why.as_deref()
+        self.crew.page.as_ref()?.why.as_ref().map(Said::english)
     }
 
     pub(crate) fn show_team(&mut self, window: Area) {
@@ -574,11 +578,11 @@ impl App {
         self.ui.panel(area);
         let mut rest = area.inset(24.0, 18.0);
         let title = match &page.at {
-            At::Join => crate::tools::Command::Team.name().to_owned(),
-            At::Parts if teams.len() > 1 => "Shared with your team".to_owned(),
-            At::Parts => format!("{}, shared with your team", page.team),
-            At::Part(part) => format!("{}{}", ecad_team::name_of(part), if part.ends_with("kicad_mod") { ", footprint" } else { "" }),
-            At::Give => format!("Add your parts to {}", page.team),
+            At::Join => Said::from(crate::tools::Command::Team.name().to_owned()),
+            At::Parts if teams.len() > 1 => say!("Shared with your team"),
+            At::Parts => say!("{}, shared with your team", page.team),
+            At::Part(part) => say!("{}{}", ecad_team::name_of(part), if part.ends_with("kicad_mod") { say!(", footprint") } else { Said::default() }),
+            At::Give => say!("Add your parts to {}", page.team),
         };
         self.ui.text(rest.cut_top(28.0), Side::Left, &title, text(theme::TITLE, theme::TEXT).semibold());
         rest.cut_top(10.0);
@@ -608,7 +612,7 @@ impl App {
                 (At::Part(part), Some(team)) => page.part(ui, at, team, part, &mut pressed),
                 (At::Give, Some(_)) => page.give(ui, at),
                 (At::Join, _) => page.join(ui, at, &mut pressed),
-                _ => ui.paragraph(at, "Reading…", LINE, text(theme::BODY, theme::QUIET)),
+                _ => ui.paragraph(at, say!("Reading…"), LINE, text(theme::BODY, theme::QUIET)),
             };
             now
         });
@@ -633,39 +637,39 @@ impl App {
                 let is_ready = !page.value(Field::Address).is_empty();
                 let place = foot.cut_right(100.0);
                 if page.is_busy {
-                    ui.text(place, Side::Right, "Fetching…", quiet);
-                } else if is_ready && ui.main_button("Take part", place) {
+                    ui.text(place, Side::Right, say!("Fetching…"), quiet);
+                } else if is_ready && ui.main_button(say!("Take part"), place) {
                     page.settle();
                     pressed = Some(Pressed::Join);
                 } else if !is_ready {
-                    ui.text(place, Side::Right, "Say where it is", quiet);
+                    ui.text(place, Side::Right, say!("Say where it is"), quiet);
                 }
                 foot.cut_right(GAP);
-                let label = if has_team { "Back" } else { "Close" };
+                let label = if has_team { say!("Back") } else { say!("Close") };
                 if ui.side_button("team back", foot.cut_left(80.0), label) {
                     pressed = Some(if has_team { Pressed::To(At::Parts) } else { Pressed::Close });
                 }
             }
             At::Parts => {
-                if ui.main_button("Done", foot.cut_right(80.0)) {
+                if ui.main_button(say!("Done"), foot.cut_right(80.0)) {
                     pressed = Some(Pressed::Close);
                 }
                 foot.cut_right(GAP);
-                if ui.side_button("team more", foot.cut_left(120.0), "Share another…") {
+                if ui.side_button("team more", foot.cut_left(120.0), say!("Share another…")) {
                     pressed = Some(Pressed::To(At::Join));
                 }
                 foot.cut_left(GAP);
-                let label = if page.leaves { "Leave all the same" } else { "Leave it" };
+                let label = if page.leaves { say!("Leave all the same") } else { say!("Leave it") };
                 if ui.side_button("team leave", foot.cut_left(if page.leaves { 150.0 } else { 80.0 }), label) {
                     pressed = Some(Pressed::Leave);
                 }
             }
             At::Part(part) => {
                 let is_there = self.crew.teams.iter().any(|t| t.name == page.team && t.part(part).is_some());
-                if is_there && ui.side_button("team remove", foot.cut_right(130.0), "Take it out") {
+                if is_there && ui.side_button("team remove", foot.cut_right(130.0), say!("Take it out")) {
                     pressed = Some(Pressed::Remove);
                 }
-                if ui.side_button("team back", foot.cut_left(80.0), "Back") {
+                if ui.side_button("team back", foot.cut_left(80.0), say!("Back")) {
                     pressed = Some(Pressed::To(At::Parts));
                 }
             }
@@ -673,22 +677,22 @@ impl App {
                 let ticked = page.giving.as_ref().map_or(0, |g| g.ticked.len());
                 let is_refused = page.giving.as_ref().is_some_and(|g| g.refused.is_some());
                 if page.is_busy {
-                    ui.text(foot.cut_right(130.0), Side::Right, "Saving…", quiet);
+                    ui.text(foot.cut_right(130.0), Side::Right, say!("Saving…"), quiet);
                 } else if is_refused {
-                    if ui.side_button("team replace", foot.cut_right(150.0), "Mine for everybody") {
+                    if ui.side_button("team replace", foot.cut_right(150.0), say!("Mine for everybody")) {
                         pressed = Some(Pressed::Give(Same::Replace));
                     }
                     foot.cut_right(GAP);
-                    if ui.main_button("Keep both", foot.cut_right(110.0)) {
+                    if ui.main_button(say!("Keep both"), foot.cut_right(110.0)) {
                         pressed = Some(Pressed::Give(Same::Both));
                     }
                 } else if ticked > 0 {
-                    let label = if ticked == 1 { "Add 1 part".to_owned() } else { format!("Add {ticked} parts") };
+                    let label = if ticked == 1 { say!("Add 1 part") } else { say!("Add {ticked} parts") };
                     if ui.main_button(&label, foot.cut_right(130.0)) {
                         pressed = Some(Pressed::Give(Same::Ask));
                     }
                 }
-                if ui.side_button("team back", foot.cut_left(80.0), "Back") {
+                if ui.side_button("team back", foot.cut_left(80.0), say!("Back")) {
                     pressed = Some(Pressed::To(At::Parts));
                 }
             }
@@ -713,7 +717,7 @@ impl App {
             At::Part(p) => p.clone(),
             _ => String::new(),
         };
-        let done = || Ok(Said { notice: None, reply: Some(Reply::Done) });
+        let done = || Ok(Told { notice: None, reply: Some(Reply::Done) });
         // What is asked of the library that is shown.
         let act: Act = match pressed {
             Pressed::Close => return self.crew.page = None,
@@ -738,7 +742,7 @@ impl App {
                 return page.team = name;
             }
             Pressed::Folder => {
-                return self.requests.push(Request::ChooseFolder("The folder where your team has its parts"));
+                return self.requests.push(Request::ChooseFolder(word!("The folder where your team has its parts")));
             }
             Pressed::Join => {
                 let of = |f: Field| page.value(f).to_owned();
@@ -749,9 +753,9 @@ impl App {
                 (page.is_busy, page.why) = (true, None);
                 return self.ask_team(move |own| match Team::join(own, &address, &name, &who) {
                     Ok((team, report)) => {
-                        let notes = report.notes.first().cloned().map(|n| (n, true));
-                        let words = format!("You take part in {} now", team.name);
-                        Said { notice: notes.or(Some((words, false))), reply: Some(Reply::Joined(team.name.clone())) }
+                        let notes = report.notes.first().cloned().map(|n| (Said::from(n), true));
+                        let words = say!("You take part in {} now", team.name);
+                        Told { notice: notes.or(Some((words, false))), reply: Some(Reply::Joined(team.name.clone())) }
                     }
                     Err(e) => failed(e),
                 });
@@ -768,16 +772,15 @@ impl App {
                 let team = teams.iter().find(|t| t.name == page.team);
                 if !leaves && let Some(n) = team.map(|t| t.waiting()).filter(|n| *n > 0) {
                     page.leaves = true;
-                    let it = if n == 1 { "1 change of yours is" } else { &format!("{n} changes of yours are") };
-                    return page.why = Some(format!("{it} not at the others yet, and would be lost"));
+                    return page.why = Some(say!("{n} change of yours is not at the others yet, and would be lost|{n} changes of yours are not at the others yet, and would be lost"));
                 }
                 (page.is_busy, page.leaves) = (true, false);
                 return self.ask_team(move |_| {
                     let done = Team::open(&folder).and_then(|t| {
-                        let words = format!("You left {}. Its parts stay at {}", t.name, t.address);
+                        let words = say!("You left {}. Its parts stay at {}", t.name, t.address);
                         t.leave(leaves).map(|()| words)
                     });
-                    done.map_or_else(failed, |words| Said { notice: Some((words, false)), reply: Some(Reply::Done) })
+                    done.map_or_else(failed, |words| Told { notice: Some((words, false)), reply: Some(Reply::Done) })
                 });
             }
             Pressed::Approve(yes) => {
@@ -801,9 +804,9 @@ impl App {
                     let libraries = Libraries::with(&Places { own, ..Places::of_user(Path::new("")) });
                     let put = t.put(&libraries, &ids, None, same, None)?;
                     let n = put.done.len();
-                    let words = format!("{n} {} in {} now", if n == 1 { "part is" } else { "parts are" }, t.name);
+                    let words = say!("{n} part is in {} now|{n} parts are in {} now", t.name);
                     let notice = put.refused.is_empty().then_some((words, false));
-                    Ok(Said { notice, reply: Some(Reply::Put(t.name.clone(), put)) })
+                    Ok(Told { notice, reply: Some(Reply::Put(t.name.clone(), put)) })
                 })
             }
         };
@@ -813,12 +816,11 @@ impl App {
     }
 
     /// For the list of libraries in "Your parts": how many are shared, in words.
-    pub(crate) fn shared_in_words(teams: &Arc<Vec<Team>>) -> String {
+    pub(crate) fn shared_in_words(teams: &Arc<Vec<Team>>) -> Said {
         match &teams[..] {
-            [] => "None yet. Several people can use the same parts, through a folder or git".to_owned(),
+            [] => say!("None yet. Several people can use the same parts, through a folder or git"),
             all => {
-                let names: Vec<String> = all.iter().map(|t| format!("{}, {} parts", t.name, t.parts().len())).collect();
-                names.join("; ")
+                Said::join(all.iter().map(|t| say!("{}, {} part|{}, {} parts", t.name, t.parts().len())), "; ")
             }
         }
     }

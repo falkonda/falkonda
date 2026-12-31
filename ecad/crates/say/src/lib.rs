@@ -44,6 +44,8 @@ enum Made {
     Joined(Arc<(Vec<Said>, String)>),
     /// Another text inside of a sentence.
     Inside(Arc<Said>),
+    /// Another text with a capital in front.
+    Large(Arc<Said>),
     /// Another text as a sentence of its own.
     Sentence(Arc<Said>),
     /// A text that some `word!` holds, see [`Said::known`].
@@ -153,6 +155,11 @@ impl Said {
         Said { english, made: Made::Inside(Arc::new(self)) }
     }
 
+    /// The same with a capital in front, in every language.
+    pub fn large(self) -> Said {
+        Said { english: large(&self.english).into(), made: Made::Large(Arc::new(self)) }
+    }
+
     /// The same as a sentence: with a capital in front and a full stop behind, in every language.
     pub fn sentence(self) -> Said {
         Said { english: sentence(&self.english).into(), made: Made::Sentence(Arc::new(self)) }
@@ -181,6 +188,7 @@ impl Said {
             },
             Made::Inside(_) if language.is_english() => Cow::Borrowed(&self.english),
             Made::Inside(said) => said.shown(language),
+            Made::Large(said) => Cow::Owned(large(&said.shown(language))),
             Made::Sentence(said) => Cow::Owned(sentence(&said.shown(language))),
             Made::Joined(all) => {
                 if language.is_english() {
@@ -196,7 +204,7 @@ impl Said {
     pub fn doubts(&self) -> Vec<&str> {
         match &self.made {
             Made::Known => vec![self.english()],
-            Made::Inside(said) => said.doubts(),
+            Made::Inside(said) | Made::Large(said) => said.doubts(),
             Made::Sentence(said) => said.doubts(),
             Made::Joined(all) => all.0.iter().flat_map(Said::doubts).collect(),
             Made::With(with) => with.values.iter().flat_map(|v| match &v.1 {
@@ -212,7 +220,7 @@ impl Said {
     pub fn is_plain(&self) -> bool {
         match &self.made {
             Made::Plain => true,
-            Made::Inside(said) => said.is_plain(),
+            Made::Inside(said) | Made::Large(said) => said.is_plain(),
             Made::Sentence(said) => said.is_plain(),
             Made::Joined(all) => all.0.iter().any(Said::is_plain),
             _ => false,
@@ -220,10 +228,13 @@ impl Said {
     }
 }
 
-fn sentence(text: &str) -> String {
-    let text = text.trim_end();
+fn large(text: &str) -> String {
     let mut letters = text.chars();
-    let mut out: String = letters.next().into_iter().flat_map(char::to_uppercase).chain(letters).collect();
+    letters.next().into_iter().flat_map(char::to_uppercase).chain(letters).collect()
+}
+
+fn sentence(text: &str) -> String {
+    let mut out = large(text.trim_end());
     match out.chars().last() {
         None | Some('.' | '!' | '?' | ':' | '\u{2026}' | '\u{3002}' | '\u{0964}') => {}
         Some('\u{3400}'..='\u{9fff}') => out.push('\u{3002}'),
