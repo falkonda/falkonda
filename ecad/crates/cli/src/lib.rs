@@ -59,6 +59,10 @@ mod parts;
 mod line_up;
 mod pins;
 mod place;
+mod backdrill;
+mod balance;
+mod probes;
+mod cable;
 mod product;
 mod replace;
 mod table;
@@ -75,6 +79,7 @@ mod impedance;
 mod live;
 mod shift;
 mod signals;
+mod shocks;
 mod simulate;
 pub mod skill;
 mod pdf3d;
@@ -82,6 +87,7 @@ mod remarks;
 mod step;
 mod panel;
 mod suits;
+mod swap;
 mod tidy;
 mod trace;
 mod track;
@@ -176,11 +182,19 @@ ecad: tools for KiCad boards and schematics
       --table FILE.csv          save how all supplies come up when the board is plugged in, and what
                                 happens to them when all chips take their most at once
       --all  --netlist          list every part and its model; write the netlist for SPICE
+      --netlist --over-time     that of the board when it is plugged in
   ecad first BOARD              the first switch-on of the real board: what to look at, where to measure, what
                                 it should be, and what is probably broken if it is not
       +5V=5.02 +3V3=1.1         what your meter showed: names the likely causes, and where to measure next
       --supply VIN=12           a voltage that you know better
-      --netlist --over-time     that of the board when it is plugged in
+  ecad shocks BOARD             sparks from hands and cables at every plug and button, and the kick of relays, motors and
+                                other coils that are switched off: what breaks, which protection is missing, too weak
+                                or too far away, and the smallest thing that helps. No test in a laboratory
+      --kv 8                    how strong the sparks are; 4 kV is what devices for homes and offices must bear
+      --at J1  --at J1.2        only this plug, button, relay or motor, or one pin, with who gets how much of it
+      --table FILE.csv          voltages and currents over time, with --at; --netlist writes it for SPICE
+      --supply VIN=12           a voltage that you know better
+      --all                     also what bears it, and every plug inside of the device in full
   ecad broken BOARD [PART...]   break each part once, open, shorted and turned round: what dies, how hot it gets,
                                 and whether the test of the board finds it. It doesn't make a board safe
       --test +3V3,+5V           where your test measures; else at the test points, or at the supplies
@@ -202,8 +216,8 @@ ecad: tools for KiCad boards and schematics
       --wifi NAME  --password TEXT  another router than the one that the program looks for
       --internet                let the program reach the internet
       --program [U1=]FILE.hex   the program of a processor (ATmega328P, STM32F103, STM32F4,
-                                nRF52, RP2040, ESP32-C6), also .elf, .bin, .uf2 or, for the last three,
-                                main.py.
+                                nRF52, RP2040, ESP32-C3, C6, H2), also .elf, .bin, .uf2 or, for
+                                the last four, main.py.
                                 Without it, the newest one near the board is taken
       --watch A,B               only these nets; --table FILE.csv: save what they do
       --netlist                 write the netlist for SPICE
@@ -442,11 +456,15 @@ ecad: tools for KiCad boards and schematics
   ecad fab BOARD FOLDER         Gerbers, drill files, part positions and test points for making a
                                 board
       --drill-origin            measure from the board's drill and place origin
-  ecad panel BOARD FOLDER       several copies on one sheet with all files for the factory. How many, and
+  ecad panel BOARD FOLDER       several boards on one sheet with all files for the factory. How many, and
                                 whether grooves or bridges hold them, is chosen and explained
       --across N  --down N      how many beside and below each other
+      --with BOARD              another board on the same sheet; give several. All are packed close together
+      --count N  --turned  --upright    how many of the board named last, and which way it lies
       --score  --tabs           grooves (V-cut) to break along, or small bridges with holes
+      --uncut                   nothing is cut, only lines are printed to saw along
       --no-rails                without strips at the edges for the machine that puts parts on
+                                Without options it is as chosen in the window (BOARD's .ecad_panel)
   ecad product FILE             several boards that are one product: how they are joined, and what is wrong
                                 between them. FILE ends in .ecad_product; each board stays a project of its own
       new PROJECT...            makes FILE of these boards and joins the plugs that clearly belong together
@@ -457,7 +475,16 @@ ecad: tools for KiCad boards and schematics
           --wire MM2  --pins 1=2,2=1  --by-name    copper of a wire, which pins, or the pins by their names
       cut Main.J3               takes a connection out
       suggest [--join]          plugs that seem to belong together
-      pins Main.J3              what each pin meets
+      pins Main.J3              what each pin meets, and the wires as they are cut
+      branch Main.J3 Foot.J1    leads the cable at the first plug to one more board; pins go by the names of their
+                                nets, or say --pins 1=1,2=2  [--cable MM]
+      bundle PLUG PLUG...       ties the cables at these plugs into one that branches, and keeps their lengths
+          --ways Main.J3:A=150,A:Eye.J1=50    every way yourself  [--name NAME] [--bare: no sleeve] [--sleeve]
+      way Main.J3 A MM          how long one way of a bundle is, from a plug or a branch to the next
+      unbundle NAME|PLUG        unties a bundle, or takes one cable out of it
+      length PLUG MM            how long a cable is
+      colour PLUG PIN CODE      the colour of a wire: RD, WHBK for white with a black stripe, or auto
+      drawing OUT.pdf|.svg [PLUG|NAME...]    all cables, or only some, drawn for whoever makes them
       follow NET                where a net goes on over all boards
       fix [N...]                puts right what a cable can, all or by the numbers of the findings
       accept N...               says that findings are fine; --not that they are not after all
@@ -465,7 +492,7 @@ ecad: tools for KiCad boards and schematics
       step OUT.step             all boards as they stand, with their parts and cables, for whoever draws the case
       gap Main.J3 MM|usual      how far apart two boards are that are plugged together
       put BOARD X,Y,Z [--turn DEGREES] [--over]    puts a board somewhere, or with free where its plugs want it
-      make FOLDER               files for the factory of each board, one parts list, and tables of the cables
+      make FOLDER               files for the factory of each board, one parts list, tables and drawings of the cables
       --json                    for programs
   ecad line-up BOARD|SCHEMATIC HOW PART...
                                 lines parts up or spreads them evenly, with their tracks or wires. HOW is left,
@@ -496,6 +523,37 @@ ecad: tools for KiCad boards and schematics
       --code                    only write the pins as they are for the program
       --keep 3,4  --free 7      pins that stay, and pins that may move although the schematic does not tell
       --routed-too              also nets that have tracks already; those tracks go
+  ecad swap BOARD [A B]         swaps gates, lines of a buffer, inputs, resistors in one case and pins of an FPGA
+                                that do the same, so that tracks get short. With A and B just these two, such
+                                as U3A U3C, or U5.3 U5.4
+      --write                   change the schematic and the board, and write the pins of an FPGA for its program
+      --keep U3,U4              parts that stay as they are
+      --same U5:1,2,3           these pins do the same, which nothing here knows
+      --routed-too              also nets that have tracks already; those tracks go
+  ecad probes BOARD             which nets needles reach to test the finished board, why not the others, and places
+                                for new spots; for a frame of needles that touches the back
+      --write  -o FILE          put the new spots on the board, with their tracks and vias; into another file
+      --list FILE.csv           all needles with their places, for whoever builds the frame
+      --flying                  for a machine with a few needles that fly
+      --side back|front|both    the sides that needles touch
+      --none-new                only what is there; or --track MM for the longest new track
+      --pad --new --apart --to-part --to-edge MM   other distances, as the test house wants them
+      --without NET,NET         nets that need no needle
+  ecad backdrill BOARD [NET...] ends of plated holes that harm fast signals, and drilling them out with a wider
+                                drill from outside; or those of these nets
+      --write  -o FILE          put it on the board, instead of what was there; into another file
+      --speed GBIT              of the quick serial lines, or of the nets that are named
+      --wider --apart --spare MM   how much wider the drill is, how far from other copper, and how much must lie
+                                between its end and the layer that stays (0.2, 0.2 and 0.15)
+      --all                     also where the calculated signal gets no better by it
+      --none                    no hole is drilled back any more
+  ecad balance BOARD            how evenly the copper lies on each layer, and dots of copper where it is missing, so
+                                that it gets equally thick everywhere and the board stays flat
+      --write  -o FILE          put the dots on the board, instead of earlier ones; into another file
+      --layers F.Cu,B.Cu        these layers, else those that need it
+      --goal 45                 how much of a layer to cover, in %
+      --size MM  --apart MM     how wide a dot is, and how far from everything else (1 and 0.5)
+      --drawn                   each dot drawn, also for KiCad 11. Older boards always get them so
   ecad roles BOARD [SCHEMATIC]  what the parts and nets are for, and what belongs together
   ecad advice BOARD             tips about signals, power and noise
   ecad names BOARD              printed names that are wrong, missing, twice or beside another part,
@@ -755,6 +813,7 @@ pub fn run() -> ExitCode {
         ["new", path] => new::run(path),
         ["netlist", schematic] => netlist::run(schematic),
         ["first", board, options @ ..] => first::run(board, options),
+        ["shocks", board, options @ ..] => shocks::run(board, options),
         ["broken", board, options @ ..] => broken::run(board, options),
         ["simulate", board, options @ ..] if board.ends_with(".kicad_pcb") => bench::run(board, options),
         ["simulate", file, options @ ..] if simulate::is_netlist(file) => {
@@ -775,6 +834,10 @@ pub fn run() -> ExitCode {
         ["replace", file, options @ ..] => replace::run(file, options),
         ["table", file, options @ ..] => table::run(file, options),
         ["pins", file, options @ ..] => pins::run(file, options),
+        ["probes", file, options @ ..] => probes::run(file, options),
+        ["backdrill", file, options @ ..] => backdrill::run(file, options),
+        ["balance", file, options @ ..] => balance::run(file, options),
+        ["swap", file, options @ ..] => swap::run(file, options),
         ["factory", file] => suits::run(file, None),
         ["factory", file, name] => suits::run(file, Some(name)),
         ["odb", file, out, options @ ..] => exchange::odb(file, out, options),

@@ -1,8 +1,8 @@
-//! Runs a program on an ESP32-C6 without a board, and shows what it says:
+//! Runs a program on an ESP32-C6 or ESP32-C3 without a board, and shows what it says:
 //! `esp flash.bin [seconds] [pins] [say TEXT]`. With `pins` every change of a pin is shown. The text is typed
 //! after half a second, with `\n` for the key Enter.
 
-use ecad_mcu::{Esp, Stop};
+use ecad_mcu::{Esp, EspModel, Stop};
 use std::io::Write;
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -11,8 +11,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let seconds: f64 = args.get(1).map_or(Ok(1.0), |s| s.parse())?;
     let shows = args.iter().any(|a| a == "pins");
     let file = std::fs::read(path)?;
+    // Which chip it is for stands in the head of the program.
+    let model = match file.get(12) {
+        Some(5) => EspModel::C3,
+        Some(16) => EspModel::H2,
+        _ => EspModel::C6,
+    };
     let size = file.len().next_power_of_two().max(4 << 20);
-    let mut esp = Esp::new(&file, size, 40e6);
+    let mut esp = Esp::new(model, &file, size, model.quartz());
     if shows {
         esp.watch(0x7FFF_FFFF);
     }

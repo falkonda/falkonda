@@ -34,6 +34,22 @@ Crate `ecad-together`, page `crates/app/src/in_case.rs`, words `together`, `step
   one holds the cables. `set_loose`, `set_place` and the like begin the picture anew: call them only when something has changed.
 - The picture lies under the interface as `Frame::inset`.
 
+## Cables that branch
+- `bundle.rs`: a bundle is a tree of ways between plugs and knots (`A`, `B`). A cable is in it if both its plugs are leaves of it. **The
+  ways are the truth**: `Product::settle` writes `length_mm` of the links by them, so checks, 3D and lists need to know nothing of bundles.
+  It runs after every change and when a file is read, and drops what no cable needs any more.
+- Cables that share a plug are always in one bundle; `settle` makes one where there is none. `join` throws out what was at a plug,
+  `branch` leaves it.
+- `Bundle::take` leads one cable after the other through the tree, the longest first: a new plug gets a tail that keeps the length exactly, and
+  branches closer than 20 mm become one. A length changes only where both plugs are in the tree already.
+- `branch.rs`: which pins a second cable takes. A pin that others use only where the nets are the same; one that led nowhere goes over.
+- `cables.rs`: a `Harness` is what is made in one piece. Strands that share a pin become one wire to a splice at the knot where they part,
+  thick enough for the sum. `judge` tells if the contact is too weak for all of them.
+- `color.rs` has the letters of IEC 60757. Green with yellow is only for nets called PE or EARTH. The 3D picture has the same colours.
+- `plan.rs` draws it with the paper of `ecad-drawing`. `Plan` is only where plugs and knots are, without sizes, so the window draws the same.
+- Thickness: insulated wire is taken as copper times 1.12 plus 0.8 mm, a bundle as 1.2 times the root of the sum of squares. Both are usual
+  values, not read in data sheets, and the drawing says so.
+
 ## A new board from a plug
 Crate `ecad-mate`, word `begin`, and `new_board` on the page.
 - `plug.rs` finds the counterpart in the libraries, those of the other project too. `page.rs` draws the schematic, `board.rs` lays the
@@ -61,5 +77,5 @@ Tried with KiCad's demos: the four-pin I2C plugs of RoyalBlue54L and CM5 Minima 
 No public product with several finished KiCad boards was at hand, so false alarms on real pairs are not counted yet.
 
 ## Next
-The case itself from a STEP file in the same picture, a drawing of each cable, bundles that branch,
+The case itself from a STEP file in the same picture, bundles that branch in 3D (each cable still hangs by itself there), cables with a shield,
 the simulation of all boards at once.

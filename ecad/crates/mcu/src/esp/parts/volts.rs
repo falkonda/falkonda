@@ -1,7 +1,8 @@
-//! The converter that measures voltages at GPIO0 to GPIO6, and the sensor for the temperature of the chip.
+//! The converter that measures voltages at GPIO0 to GPIO6, in the ESP32-C3 at GPIO0 to GPIO5, and the sensor for the temperature of the chip.
 //! It is a typical one, whose errors are those that Espressif gives for all of them, so that a program that
 //! corrects them finds the real voltage.
 
+use super::super::model::Model;
 use super::{Parts, base, carrier, due, source};
 use crate::esp::space::Space;
 use crate::{Reference, Source, Stop};
@@ -11,12 +12,44 @@ const MARKS: [(f64, f64); 4] =
     [(750.0, 2850.0), (1000.0, 2850.0), (1500.0, 2900.0), (2800.0, 2850.0)];
 /// How far off the straight line is in the two large ranges, by powers of the voltage. The figures are
 /// from Espressif's ESP-IDF (Apache-2.0).
-const ERRORS: [[f64; 3]; 4] = [
-    [0.0; 3],
-    [0.0; 3],
-    [-1.221_786_476_438_877_5, -1.954_123_107_752e-4, 6.409_679_727e-7],
-    [-0.391_591_043_704_244_5, -3.153_647_085_756_4e-3, 1.249_387_301_4e-6],
+const ERRORS: [[f64; 5]; 4] = [
+    [0.0; 5],
+    [0.0; 5],
+    [-1.221_786_476_438_877_5, -1.954_123_107_752e-4, 6.409_679_727e-7, 0.0, 0.0],
+    [-0.391_591_043_704_244_5, -3.153_647_085_756_4e-3, 1.249_387_301_4e-6, 0.0, 0.0],
 ];
+/// The same for the ESP32-C3.
+const MARKS_C3: [(f64, f64); 4] = [(400.0, 2000.0), (550.0, 2000.0), (750.0, 2000.0), (1370.0, 2000.0)];
+const ERRORS_C3: [[f64; 5]; 4] = [
+    [-0.225_966_470_500_043, -7.265_418_501_948e-4, 1.094_104_026_81e-5, 0.0, 0.0],
+    [0.422_962_339_260_051_6, -7.315_274_909_03e-5, 8.816_656_252_1e-6, 0.0, 0.0],
+    [-1.017_859_239_236_435, -9.715_926_529_915_3e-3, 1.497_940_280_38e-5, 0.0, 0.0],
+    [
+        -1.491_226_277_285_045_3,
+        -2.285_499_755_640_99e-2,
+        3.563_919_357_17e-5,
+        -1.799_645_82e-8,
+        4.204_6e-12,
+    ],
+];
+/// And for the ESP32-H2.
+const MARKS_H2: [(f64, f64); 4] =
+    [(750.0, 2900.0), (1000.0, 2900.0), (1500.0, 2970.0), (2800.0, 2900.0)];
+const ERRORS_H2: [[f64; 5]; 4] = [
+    [-0.508_199_176_065_888_8, 7.858_995_318_513e-7, 0.0, 0.0, 0.0],
+    [-0.835_923_081_890_127_7, 9.025_419_089_179e-7, 0.0, 0.0, 0.0],
+    [-1.165_668_771_581_976, 8.294_679_249_061e-7, 0.0, 0.0, 0.0],
+    [-0.363_732_962_867_727_3, -1.960_725_973_893_5e-5, 7.871_689_227e-7, 0.0, 0.0],
+];
+
+fn marks(model: Model) -> &'static [(f64, f64); 4] {
+    match model {
+        Model::C6 => &MARKS,
+        Model::C3 => &MARKS_C3,
+        Model::H2 => &MARKS_H2,
+    }
+}
+
 /// The voltage that the answers are given as parts of.
 pub const FULL: f64 = 1.1;
 
@@ -35,14 +68,22 @@ pub struct Volts {
     smooth: [Option<f64>; 2],
 }
 
+fn error(model: Model, range: usize, line: f64) -> f64 {
+    let all = match model {
+        Model::C6 => &ERRORS,
+        Model::C3 => &ERRORS_C3,
+        Model::H2 => &ERRORS_H2,
+    };
+    all[range].iter().rev().fold(0.0, |sum, e| sum * line + e)
+}
+
 /// The number that a typical chip gives.
-fn number(millivolts: f64, range: u8) -> u32 {
+fn number(model: Model, millivolts: f64, range: u8) -> u32 {
     let r = usize::from(range & 3);
-    let (mark, digits) = MARKS[r];
-    let e = ERRORS[r];
+    let (mark, digits) = marks(model)[r];
     let mut line = millivolts;
-    for _ in 0..8 {
-        line = millivolts + e[0] + line * (e[1] + line * e[2]);
+    for _ in 0..12 {
+        line = millivolts + error(model, r, line);
     }
     (line * digits / mark).round().clamp(0.0, 4095.0) as u32
 }
@@ -50,7 +91,8 @@ fn number(millivolts: f64, range: u8) -> u32 {
 impl Parts {
     /// Ticks of a cycle of its clock.
     fn volts_clock(&self) -> f64 {
-        self.clock(0x84, [40e6, 80e6, super::FAST, 40e6], true)
+        let s = self.speeds();
+        self.clock(0x84, [s.quartz, s.light, s.own, s.quartz], true)
     }
 
     pub(super) fn write_volts(&mut self, k: u32, value: u32, now: u64) {
@@ -107,7 +149,7 @@ impl Parts {
     /// The voltage at the pin that was asked for, as a part of [`FULL`].
     pub fn give(&mut self, part: f64, now: u64, space: &mut Space) {
         let Some((channel, range, is_row)) = self.volts.asks else { return };
-        self.volts.found = number(part * FULL * 1000.0, range);
+        self.volts.found = number(self.model(), part * FULL * 1000.0, range);
         if is_row {
             self.volts.asks = None;
             self.row_goes_on(channel, now, space);
@@ -194,22 +236,23 @@ impl Parts {
 
 #[cfg(test)]
 mod tests {
-    use super::number;
+    use super::*;
 
     /// What Espressif's own correction makes of a number.
-    fn corrected(raw: u32, range: usize) -> f64 {
-        let (mark, digits) = super::MARKS[range];
-        let line = f64::from(raw) * mark / digits;
-        let e = super::ERRORS[range];
-        line - (e[0] + line * (e[1] + line * e[2]))
+    fn corrected(model: Model, raw: u32, range: usize) -> f64 {
+        let marks = marks(model);
+        let line = f64::from(raw) * marks[range].0 / marks[range].1;
+        line - error(model, range, line)
     }
 
     #[test]
     fn a_program_that_corrects_finds_the_voltage() {
-        for range in 0..4u8 {
+        for (model, range) in [Model::C6, Model::C3, Model::H2].into_iter().flat_map(|m| (0..4u8).map(move |r| (m, r))) {
             for part in 1..10 {
-                let millivolts = f64::from(part) * [90.0, 120.0, 180.0, 310.0][usize::from(range)];
-                let found = corrected(number(millivolts, range), range.into());
+                // As far as the sheets say that it can be used.
+                let most = if model == Model::C3 { [750.0, 1050.0, 1300.0, 2500.0] } else { [1000.0, 1300.0, 1900.0, 3300.0] };
+                let millivolts = f64::from(part) * most[usize::from(range)] / 10.0;
+                let found = corrected(model, number(model, millivolts, range), range.into());
                 assert!((found - millivolts).abs() < 1.0, "{millivolts} mV became {found}");
             }
         }

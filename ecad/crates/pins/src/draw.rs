@@ -1,13 +1,48 @@
 //! Changes the schematic so that nets are on other pins. Nothing that is drawn moves: a name at a pin gets
 //! another text, and a wire to a pin that is no longer the right one becomes a name at both of its ends.
 
-use crate::uses::Processor;
 use ecad_edit::EditError;
 use ecad_geom::{Pt, format_mm, pt};
 use ecad_schematic::{Design, Item, Label, LabelKind, Nets, Page, Shape};
 use ecad_sexpr::markup::escape_net_name;
 use ecad_sexpr::{NodeId, escape};
 use std::collections::{BTreeMap, BTreeSet};
+
+/// A pin of a part, with what has to be known to give it another net.
+#[derive(Clone, Debug)]
+pub struct Spot {
+    /// Places in `Design::parts` and in the pins of its symbol.
+    pub part: usize,
+    pub index: usize,
+    pub sheet: usize,
+    pub number: String,
+    pub pad: String,
+    pub net: Option<usize>,
+    pub crossed: bool,
+}
+
+/// Some pins of a part.
+#[derive(Clone, Debug)]
+pub struct Spots {
+    pub reference: String,
+    pub pins: Vec<Spot>,
+}
+
+/// Whether the net of each of these pins can go to another one: nothing else sits right on the pin.
+pub fn can_go(design: &Design, spots: &[Spot]) -> Vec<bool> {
+    let mut sheets: BTreeMap<usize, BTreeMap<(i32, i32), usize>> =
+        spots.iter().map(|s| (s.sheet, BTreeMap::new())).collect();
+    for p in &design.parts {
+        if let Some(pins) = sheets.get_mut(&p.sheet) {
+            design.pins(p).for_each(|q| *pins.entry((q.at.x, q.at.y)).or_default() += 1);
+        }
+    }
+    let can = |s: &Spot| {
+        let placed = design.pin(&design.parts[s.part], s.index)?;
+        Some(!matches!(hold(design.page(s.sheet), &sheets[&s.sheet], placed.at), Hold::Direct))
+    };
+    spots.iter().map(|s| can(s).unwrap_or(false)).collect()
+}
 
 /// The name that stands for a net at its new pin.
 #[derive(Clone)]
@@ -144,7 +179,7 @@ fn known(design: &Design, nets: &Nets, net: usize, sheet: usize) -> Option<Tag> 
 }
 
 /// A new name, from what is at the other end.
-fn invent(design: &Design, nets: &Nets, own: &Processor, net: usize, taken: &BTreeSet<String>) -> String {
+fn invent(design: &Design, nets: &Nets, own: &Spots, net: usize, taken: &BTreeSet<String>) -> String {
     let clean = |s: &str| -> String {
         let s = s.replace("~{", "").replace('}', "");
         s.chars().map(|c| if c.is_ascii_alphanumeric() || "+-".contains(c) { c } else { '_' }).collect()
@@ -171,11 +206,12 @@ fn invent(design: &Design, nets: &Nets, own: &Processor, net: usize, taken: &BTr
 /// does.
 ///
 /// `chosen` has the functions that the schematic names for a pin afterwards.
-pub(crate) fn apply(
+pub fn exchange(
     design: &mut Design,
-    own: &Processor,
+    own: &Spots,
     moves: &[(usize, usize)],
     chosen: &BTreeMap<usize, Option<String>>,
+    title: &str,
 ) -> Result<(), EditError> {
     let nets = Nets::new(design);
     let reference = &own.reference;
@@ -277,7 +313,7 @@ pub(crate) fn apply(
         }
         jobs.push((design.sheets[sheet].page, gone, text, new, functions));
     }
-    design.edit_all("Choose better pins", |all| {
+    design.edit_all(title, |all| {
         for (page, gone, text, new, functions) in jobs {
             let mut e = all.page(page);
             for (node, words) in text {

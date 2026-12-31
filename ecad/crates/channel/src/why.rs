@@ -22,14 +22,25 @@ pub struct Change {
 /// What makes the eye less than this part higher is not worth a word.
 const WORTH: f64 = 0.03;
 
+/// Whether an eye of this height, in volts, is worth a change.
+pub fn is_worth(sight: &Sight, height: f64) -> bool {
+    height - sight.height() > WORTH * sight.eye.full.abs()
+}
+
 impl Eyes<'_> {
+    /// How high the eye would be, in volts, with the unused ends of all its holes drilled out.
+    pub fn drilled(&self, board: &Board, sight: &Sight) -> Option<f64> {
+        let part = sight.traffic.limit.map_or(0.0, |l| l.part);
+        self.again(board, sight, &Without { stubs: true, ..Without::default() }).map(|e| e.height_for(part))
+    }
+
     /// What would make an eye better, the best first. Takes some hundredths of a second for each.
     pub fn changes(&self, board: &Board, sight: &Sight) -> Vec<Change> {
         let part = sight.traffic.limit.map_or(0.0, |l| l.part);
         let mut out = Vec::new();
         let mut add = |what: String, height: Option<f64>| {
             let Some(height) = height else { return };
-            if height - sight.height() > WORTH * sight.eye.full.abs() {
+            if is_worth(sight, height) {
                 let is_open = sight.traffic.limit.is_some_and(|l| height >= l.volts);
                 out.push(Change { what, height, is_open });
             }
@@ -48,7 +59,7 @@ impl Eyes<'_> {
             let what = "with the plane below it whole".into();
             add(what, again(&Without { gaps: true, ..Without::default() }));
         }
-        add("with the unused ends of holes drilled out".into(), again(&Without { stubs: true, ..Without::default() }));
+        add("with the unused ends of holes drilled out".into(), self.drilled(board, sight));
         if let Some(&(loudest, volts)) = sight.noises.first() {
             let what = format!("with {} farther away", board.nets[loudest.0 as usize]);
             add(what, Some(sight.height() + volts));

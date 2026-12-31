@@ -57,7 +57,8 @@ fn conf_into(k: usize) -> u32 {
 
 impl Parts {
     fn pulses_clock(&self) -> f64 {
-        self.clock(0x30, [80e6, 80e6, super::FAST, 40e6], true)
+        let s = self.speeds();
+        self.clock(0x30, [s.usual, s.usual, s.own, s.quartz], true)
     }
 
     fn happens_to_pulses(&mut self, bit: u32) {
@@ -106,6 +107,8 @@ impl Parts {
                     }
                     continue;
                 }
+                // It has read the word that ends the row, and stands behind it.
+                self.pulses.out[k].half = (o.half / 2 + 1) % size * 2;
                 self.happens_to_pulses(tells::END + k as u32);
                 return self.pulses_end(k);
             }
