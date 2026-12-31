@@ -87,6 +87,18 @@ impl Page {
         }
     }
 
+    /// The area between corners.
+    pub fn fill(&mut self, corners: &[Point], layer: &str) {
+        self.text.push_str("(fp_poly (pts");
+        for (x, y) in corners {
+            let _ = write!(self.text, " (xy {} {})", mm(*x), mm(*y));
+        }
+        let _ = write!(
+            self.text,
+            ") (stroke (width 0.12) (type solid)) (fill solid) (layer \"{layer}\"))"
+        );
+    }
+
     /// A circle, or what a slot is: two half circles with straight lines between them. `more` is how
     /// far the middles of the two are apart.
     pub fn round(&mut self, radius: f64, more: f64, layer: &str, width: f64) {

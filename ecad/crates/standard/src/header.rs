@@ -1,23 +1,64 @@
-//! Pin headers and the sockets for them, with a pitch of 2.54 mm and leads through the board.
+//! Pin headers and the sockets for them, with leads through the board.
 //!
-//! Pins of 0.64 mm square, holes of 1.0 mm: Harwin M20. Würth 613 xxx 110 21 has the angled ones: the
-//! plastic begins 1.5 mm after the last row, is 2.54 mm deep, and the pins stand out by 6 mm.
+//! - 2.54 mm: pins of 0.64 mm square, holes of 1.0 mm: Harwin M20. Würth 613 xxx 110 21 has the angled ones:
+//!   the plastic begins 1.5 mm after the last row, is 2.54 mm deep, and the pins stand out by 6 mm.
+//! - 2.00 mm: pins of 0.5 mm, holes of 0.8 mm, plastic of 2 mm for each row: Adam Tech 2PH, Würth WR-PHD.
+//! - 1.27 mm, two rows: pins of 0.4 mm, holes of 0.65 mm, for sockets 0.7 mm: Harwin M50, whose sockets
+//!   are 0.5 mm longer than n times the pitch. Plastic 3.4 mm wide, sockets 3.0 mm: Würth 622 xxx 211 21
+//!   and 622 xxx 218 21.
 
 use crate::draw::{Page, Point, mm};
 use std::fmt::Write;
 
-const PITCH: f64 = 2.54;
-const HALF: f64 = PITCH / 2.0;
-const PIN: f64 = 0.64;
-const HOLE: f64 = 1.0;
-/// Leaves a ring of 0.35 mm, and 0.84 mm between two pads.
-const PAD: f64 = 1.7;
+struct Grid {
+    pitch: f64,
+    pin: f64,
+    /// Of the holes for headers and for sockets.
+    hole: [f64; 2],
+    pad: f64,
+    /// How wide the plastic is that stands on one row, and on two. `None` where no source tells.
+    header: [Option<f64>; 2],
+    socket: [Option<f64>; 2],
+    /// A socket is so much longer than its row, at each end.
+    end: f64,
+}
+
+/// The pad leaves a ring of 0.35 mm, and 0.84 mm between two pads. A socket is 2.94 mm longer than its
+/// row: Harwin M20-782.
+const LARGE: Grid = Grid {
+    pitch: 2.54,
+    pin: 0.64,
+    hole: [1.0, 1.0],
+    pad: 1.7,
+    header: [Some(2.54), Some(5.08)],
+    socket: [Some(2.54), Some(5.08)],
+    end: 1.47,
+};
+/// A ring of 0.27 mm, and 0.65 mm between pads.
+const MIDDLE: Grid = Grid {
+    pitch: 2.0,
+    pin: 0.5,
+    hole: [0.8, 0.8],
+    pad: 1.35,
+    header: [Some(2.0), Some(4.0)],
+    socket: [None, None],
+    end: 1.0,
+};
+/// A ring of 0.17 mm, for sockets 0.15 mm, and 0.27 mm between pads.
+const SMALL: Grid = Grid {
+    pitch: 1.27,
+    pin: 0.4,
+    hole: [0.65, 0.7],
+    pad: 1.0,
+    header: [None, Some(3.4)],
+    socket: [None, Some(3.0)],
+    end: 0.885,
+};
+
 /// Around connectors, so that a hand can get at them.
 const ROOM: f64 = 0.5;
 /// From the last row to the plastic of an angled one, how deep that is, and the free pins.
 const ANGLED: [f64; 3] = [1.5, 2.54, 6.0];
-/// A socket is a little longer than its row, by 2.94 mm in all: Harwin M20-782.
-const END: f64 = 1.47;
 const LONGEST: u32 = 40;
 
 #[derive(Clone, Copy, PartialEq)]
@@ -28,48 +69,74 @@ enum Kind {
 }
 
 pub(crate) fn headers() -> Vec<(String, String)> {
-    all(&[Kind::Upright, Kind::Angled])
+    all(&LARGE, &[Kind::Upright, Kind::Angled])
 }
 
 pub(crate) fn sockets() -> Vec<(String, String)> {
-    all(&[Kind::Socket])
+    all(&LARGE, &[Kind::Socket])
 }
 
-fn all(kinds: &[Kind]) -> Vec<(String, String)> {
-    let each = kinds.iter().flat_map(|&k| [1, 2].map(|columns| (k, columns)));
-    each.flat_map(|(k, columns)| (1..=LONGEST).map(move |rows| file(k, columns, rows))).collect()
+pub(crate) fn headers_2_00() -> Vec<(String, String)> {
+    all(&MIDDLE, &[Kind::Upright])
 }
 
-fn file(kind: Kind, columns: u32, rows: u32) -> (String, String) {
+pub(crate) fn headers_1_27() -> Vec<(String, String)> {
+    all(&SMALL, &[Kind::Upright])
+}
+
+pub(crate) fn sockets_1_27() -> Vec<(String, String)> {
+    all(&SMALL, &[Kind::Socket])
+}
+
+fn all(grid: &Grid, kinds: &[Kind]) -> Vec<(String, String)> {
+    let mut out = Vec::new();
+    for &kind in kinds {
+        let widths = if kind == Kind::Socket { grid.socket } else { grid.header };
+        for (columns, width) in [1, 2].into_iter().zip(widths) {
+            let Some(width) = width else { continue };
+            out.extend((1..=LONGEST).map(|rows| file(grid, kind, columns, rows, width)));
+        }
+    }
+    out
+}
+
+/// `width` is that of the plastic, across the rows.
+fn file(grid: &Grid, kind: Kind, columns: u32, rows: u32, width: f64) -> (String, String) {
+    let &Grid { pitch, pin, pad, .. } = grid;
+    let half = pitch / 2.0;
     let (what, way, about) = match kind {
         Kind::Upright => ("PinHeader", "Vertical", "Pin header, upright"),
         Kind::Angled => ("PinHeader", "Horizontal", "Pin header, angled, pins of 6 mm"),
         Kind::Socket => ("PinSocket", "Vertical", "Socket for a pin header, upright"),
     };
-    let name = format!("{what}_{columns}x{rows:02}_P{PITCH}mm_{way}");
+    let name = format!("{what}_{columns}x{rows:02}_P{pitch:.2}mm_{way}");
     // Seen from above, a socket has its second column at the other side: so pin 1 meets pin 1 when a
     // board with a header is put on it from above.
     let side = if kind == Kind::Socket { -1.0 } else { 1.0 };
-    let last = (columns - 1) as f64 * PITCH;
-    let down = (rows - 1) as f64 * PITCH;
+    let last = (columns - 1) as f64 * pitch;
+    let down = (rows - 1) as f64 * pitch;
     // The plastic, from its upper left corner to its lower right one.
     let (from, to): (Point, Point) = match kind {
         Kind::Angled => {
             let x = last + ANGLED[0];
-            ((x, -HALF), (x + ANGLED[1], down + HALF))
+            ((x, -half), (x + ANGLED[1], down + half))
         }
-        Kind::Upright => ((-HALF, -HALF), (last + HALF, down + HALF)),
-        Kind::Socket => ((-last - HALF, -END), (HALF, down + END)),
+        Kind::Upright => {
+            ((last / 2.0 - width / 2.0, -half), (last / 2.0 + width / 2.0, down + half))
+        }
+        Kind::Socket => {
+            ((-last / 2.0 - width / 2.0, -grid.end), (-last / 2.0 + width / 2.0, down + grid.end))
+        }
     };
-    let left = if kind == Kind::Angled { -HALF } else { from.0 };
+    let left = if kind == Kind::Angled { -half } else { from.0 };
     let right = if kind == Kind::Angled { to.0 + ANGLED[2] } else { to.0 };
     let (top, bottom) = (from.1 - ROOM, to.1 + ROOM);
-    let about = format!("{about}, {columns} x {rows}, pitch {PITCH} mm, through the board");
+    let about = format!("{about}, {columns} x {rows}, pitch {pitch} mm, through the board");
     let tags = if kind == Kind::Socket { "pin socket strip" } else { "pin header strip" };
     let mut page = Page::part(&name, &about, tags, (from.0 + to.0) / 2.0, [top, bottom]);
 
     // The plastic, with a corner cut off at the first pin.
-    let cut = HALF / 2.0;
+    let cut = half / 2.0;
     let mark = if kind == Kind::Socket { to.0 } else { from.0 };
     let inner = if kind == Kind::Socket { to.0 - cut } else { from.0 + cut };
     let other = if kind == Kind::Socket { from.0 } else { to.0 };
@@ -81,11 +148,11 @@ fn file(kind: Kind, columns: u32, rows: u32) -> (String, String) {
     let (l, h) = ((from.0 - off, from.1 - off), (to.0 + off, to.1 + off));
     page.shape(&[l, (h.0, l.1), h, (l.0, h.1)], 0.12, "F.SilkS");
     let beside = if kind == Kind::Socket { h.0 + 0.24 } else { left - off - 0.24 };
-    page.line((beside, -HALF), (beside, HALF), 0.12, "F.SilkS");
+    page.line((beside, -half), (beside, half), 0.12, "F.SilkS");
     if kind == Kind::Angled {
-        let half = PIN / 2.0;
+        let half = pin / 2.0;
         for row in 0..rows {
-            let y = row as f64 * PITCH;
+            let y = row as f64 * pitch;
             let end = [(to.0, y - half), (right, y - half), (right, y + half), (to.0, y + half)];
             page.shape(&end, 0.1, "F.Fab");
             let (a, b) = (h.0, right + off);
@@ -98,24 +165,25 @@ fn file(kind: Kind, columns: u32, rows: u32) -> (String, String) {
     let (l, h) = ((left - ROOM, top), (right + ROOM, bottom));
     page.shape(&[l, (h.0, l.1), h, (l.0, h.1)], 0.05, "F.CrtYd");
 
+    let hole = grid.hole[usize::from(kind == Kind::Socket)];
     let mut text = String::new();
     for i in 0..columns * rows {
-        let (x, y) = (side * (i % columns) as f64 * PITCH, (i / columns) as f64 * PITCH);
+        let (x, y) = (side * (i % columns) as f64 * pitch, (i / columns) as f64 * pitch);
         let shape = if i == 0 { "rect" } else { "circle" };
         let _ = write!(
             text,
-            "(pad \"{}\" thru_hole {shape} (at {} {}) (size {PAD} {PAD}) (drill {}) \
+            "(pad \"{}\" thru_hole {shape} (at {} {}) (size {pad} {pad}) (drill {}) \
              (layers \"*.Cu\" \"*.Mask\") (remove_unused_layers no))",
             i + 1,
             mm(x),
             mm(y),
-            mm(HOLE)
+            mm(hole)
         );
     }
     // Where KiCad and this program have the 3D body.
     let _ = write!(
         text,
-        "(model \"${{KICAD10_3DMODEL_DIR}}/Connector_{what}_{PITCH}mm.3dshapes/{name}.step\" \
+        "(model \"${{KICAD10_3DMODEL_DIR}}/Connector_{what}_{pitch:.2}mm.3dshapes/{name}.step\" \
          (offset (xyz 0 0 0)) (scale (xyz 1 1 1)) (rotate (xyz 0 0 0)))"
     );
     page.add(&text);
