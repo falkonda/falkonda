@@ -124,6 +124,7 @@ windows-sys = { version = "0.61", features = ["Win32_UI_WindowsAndMessaging"] }
 winresource = "0.1"
 
 [dev-dependencies]
+ecad-save = { workspace = true, features = ["cut"] }
 earcut = "0.4"
 ecad-altium.workspace = true
 png = "0.18"
