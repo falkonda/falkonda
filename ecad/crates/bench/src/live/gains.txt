@@ -1447,7 +1447,11 @@ feel Movement % 0 100 0
 stage 0.5 0.01 5 100
 gives OUT|VO|IO 0.033*{T}
 
-= AH1902 AH1903 AH1801 AH1802 AH180
+= AH1902
+like AH1802
+nor $T'4.8~3.8,^$T'-3.8~-4.8>VOUT|OUT|OUTPUT
+
+= AH1903 AH1801 AH1802 AH180
 ~ from which field on it switches
 on VCC|VDD 1.6
 feel Magnet mT -50 50 0

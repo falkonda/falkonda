@@ -16,7 +16,7 @@ pub const MODELS: &[Model] = &[
         ..with(|name| on(Eeprom::new(name)))
     },
     Model {
-        names: &["W25Q", "W25X", "GD25Q", "MX25L", "MX25R", "AT25SF", "IS25L", "S25FL", "EN25", "ZD25", "XT25",
+        names: &["W25Q", "W25X", "GD25Q", "GD25LQ", "MX25L", "MX25R", "MX25U", "MX25V", "MX66L", "MX66U", "XM25QH", "AT25SF", "IS25L", "S25FL", "EN25", "ZD25", "XT25",
             "BY25Q", "P25Q", "MT25QL", "MT25QU", "N25Q", "SST26", "SST25", "IS25WP", "AT25DF", "AT25SL", "M25P", "GD25D"],
         pins: &["CS|S|CE|SS", "CLK|SCK|C|SCLK", "DI|SI|IO0|DQ0|D|SDI", "DO|SO|IO1|DQ1|Q|SDO", "WP|IO2|DQ2|W",
             "HOLD|RESET|IO3|DQ3"],
@@ -74,11 +74,27 @@ impl Worn {
 /// program that works here works with each of them.
 const WRITES: f64 = 5e-3;
 
+/// The number of its own that some have.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Number {
+    None,
+    /// 16 bytes at an address of the chip of its own, from this place on.
+    Beside(u32),
+    /// An address for networks, in the upper half of its bytes, from this place on.
+    Within(u32),
+}
+
 #[derive(Clone, Debug)]
 struct Eeprom {
     cells: Cells,
     size: u32,
     page: u32,
+    /// Its own number, which nobody can change, where it has one.
+    number: Number,
+    /// Whether this talk is about that number.
+    is_number: bool,
+    /// By how much the bits that belong to an address of a byte are shifted in that of the chip.
+    high: u8,
     /// Bytes of an address, besides the bits in that of the chip.
     wide: u8,
     straps: u8,
@@ -112,10 +128,26 @@ impl Eeprom {
             512 => 128,
             _ => 256,
         };
+        let number = match () {
+            () if upper.contains("24CS") && kilo > 16 => Number::Beside(0x0800),
+            () if upper.contains("24CS") => Number::Beside(0x80),
+            () if upper.contains("E48") => Number::Within(0xFA),
+            () if upper.contains("E64") => Number::Within(0xF8),
+            () => Number::None,
+        };
+        let mut cells = Cells::default();
+        if let Number::Within(from) = number {
+            // The first three name Microchip.
+            [0x00, 0x04, 0xA3, 0x12, 0x34, 0x56, 0x78, 0x9A].iter().zip(from..0x100).for_each(|(b, at)| cells.set(at, *b));
+        }
         Eeprom {
-            cells: Cells::default(),
+            cells,
             size: kilo * 128,
             page,
+            number,
+            is_number: false,
+            // This one has its bank at the place of A2.
+            high: if upper.contains("1025") { 2 } else { 0 },
             wide: if kilo > 16 { 2 } else { 1 },
             straps: 0,
             is_protected: false,
@@ -130,20 +162,22 @@ impl Eeprom {
 
     /// The bits of the chip's address that belong to that of the byte.
     fn blocks(&self) -> u8 {
-        (self.size >> (8 * self.wide)).max(1) as u8 - 1
+        ((self.size >> (8 * self.wide)).max(1) as u8 - 1) << self.high
     }
 }
 
 impl Talks for Eeprom {
     fn answers(&self, now: f64, address: u8) -> bool {
         let fixed = !self.blocks() & 7;
-        address >> 3 == 0b1010 && address & fixed == self.straps & fixed && now >= self.busy_until
+        let is_own = address >> 3 == 0b1010 || address >> 3 == 0b1011 && matches!(self.number, Number::Beside(_));
+        is_own && address & fixed == self.straps & fixed && now >= self.busy_until
     }
 
     fn begins(&mut self, _now: f64, address: u8, reads: bool) {
         self.told = if reads { self.wide } else { 0 };
+        self.is_number = address >> 3 == 0b1011;
         let wide = 8 * u32::from(self.wide);
-        self.at = self.at & ((1 << wide) - 1) | u32::from(address & self.blocks()) << wide;
+        self.at = self.at & ((1 << wide) - 1) | u32::from((address & self.blocks()) >> self.high) << wide;
         self.new.clear();
     }
 
@@ -154,6 +188,10 @@ impl Talks for Eeprom {
             self.told += 1;
             return true;
         }
+        let is_kept = self.is_number || matches!(self.number, Number::Within(_)) && self.at & 0x80 != 0;
+        if is_kept {
+            return false;
+        }
         self.new.push((self.at, byte));
         // Past the end of a page it goes on at its start.
         self.at = self.at / self.page * self.page + (self.at + 1) % self.page;
@@ -161,6 +199,11 @@ impl Talks for Eeprom {
     }
 
     fn gives(&mut self, _now: f64) -> u8 {
+        if let (true, Number::Beside(from)) = (self.is_number, self.number) {
+            let k = self.at.wrapping_sub(from) as u8;
+            self.at += 1;
+            return if k < 16 { k.wrapping_mul(0x35) ^ 0x5C } else { 0xFF };
+        }
         let byte = self.cells.get(self.at);
         self.at = (self.at + 1) % self.size;
         byte
@@ -228,9 +271,8 @@ struct Flash {
 struct Memory {
     cells: Cells,
     size: u32,
-    maker: [u8; 2],
-    /// The third byte of its number, if it isn't told by its size.
-    own: Option<u8>,
+    /// Maker, kind and size as numbers.
+    id: [u8; 3],
     /// The three bytes of its state.
     state: [u8; 3],
     can_write: bool,
@@ -249,53 +291,110 @@ struct Memory {
     worn: Worn,
 }
 
+/// The numbers by which a flash tells who it is, and its size in bytes. By the tables in
+/// `drivers/mtd/spi-nor` of Linux 7.4, for Puya and Zetta by the library SPIFlash 5.1.4 of Adafruit. Those of
+/// Boya and XTX were compared with nothing.
+fn who(name: &str) -> (u32, [u8; 3]) {
+    let upper = name.to_uppercase();
+    let behind = ["SST26", "MX66", "25"].iter().find_map(|n| upper.split_once(n)).map_or("", |(_, b)| b);
+    let from = behind.find(|c: char| c.is_ascii_digit()).unwrap_or(behind.len());
+    let (family, rest) = behind.split_at(from);
+    let count = rest.find(|c: char| !c.is_ascii_digit()).unwrap_or(rest.len());
+    let (digits, suffix) = rest.split_at(count);
+    let is = |all: &[&str]| all.iter().any(|n| upper.contains(n));
+    let is_first = |all: &[&str]| all.iter().any(|n| suffix.starts_with(n));
+    let mega = 1 << 17;
+    let by_digits = |digits: &str| {
+        let usual = [512, 256, 128, 64, 32, 16, 8, 4, 2, 1];
+        let digits = digits.trim_start_matches('0');
+        usual.into_iter().find(|n| digits.starts_with(&n.to_string())).map_or(32 * mega, |n| n * mega)
+    };
+    let size: u32 = match digits {
+        // Half a megabit. MX25L51245G are 512 of them.
+        "05" | "050" | "512" if is(&["W25X", "M25P", "MX25L512E", "MX25L512C", "MX25V512"]) => mega / 2,
+        "00" | "01" if is(&["W25Q", "MT25Q", "N25Q", "S25FL"]) => 1024 * mega,
+        "02" if is(&["W25Q", "MT25Q", "S25FL"]) => 2048 * mega,
+        "127" | "129" => 128 * mega,
+        // S25FL116K, S25FL204K.
+        _ if is(&["S25FL"]) && suffix.starts_with('K') && digits.len() == 3 => by_digits(&digits[1..]),
+        // MX66L1G45G.
+        _ if suffix.starts_with('G') && is(&["MX66"]) => by_digits(digits) * 1024,
+        _ => by_digits(digits),
+    };
+    // Mostly the third number is the size as a power of two.
+    let two = size.trailing_zeros() as u8;
+    // Some count on from 512 megabits in another way.
+    let jumps = if two >= 0x1A { two + 6 } else { two };
+    let atmel = [0x44, 0x45, 0x46, 0x47, 0x48][usize::from(two.saturating_sub(0x13).min(4))];
+    let id = match () {
+        () if is(&["GD25LQ", "GD25LE", "GD25LB"]) => [0xC8, 0x60, two],
+        () if is(&["GD25"]) => [0xC8, 0x40, two],
+        () if is(&["MX25R"]) => [0xC2, 0x28, two],
+        () if is(&["MX25U", "MX66U"]) => [0xC2, 0x25, two + 0x20],
+        () if is(&["MX25V"]) => [0xC2, 0x23, two],
+        () if is(&["MX25", "MX66"]) => [0xC2, 0x20, two],
+        () if is(&["MT25QL"]) => [0x20, 0xBA, jumps],
+        () if is(&["MT25QU"]) => [0x20, 0xBB, jumps],
+        // N25Q128A11 works with 1.8 V, N25Q128A13 with 3 V.
+        () if is(&["N25Q"]) && !is(&["EN25"]) => [0x20, if is_first(&["A11", "A21"]) { 0xBB } else { 0xBA }, jumps],
+        () if is(&["IS25LQ"]) => [0x9D, 0x40, two],
+        () if is(&["IS25LP"]) => [0x9D, 0x60, two],
+        () if is(&["IS25WP"]) => [0x9D, 0x70, two],
+        () if is(&["AT25SF"]) => [0x1F, atmel + 0x40, 1],
+        () if is(&["AT25DF"]) => [0x1F, atmel, u8::from(suffix.starts_with('A'))],
+        () if is(&["AT25SL"]) => [0x1F, 0x42, two],
+        () if is(&["S25FL"]) => match (two, suffix.chars().next()) {
+            (_, Some('L')) => [0x01, 0x60, two],
+            (_, Some('K')) if digits.starts_with('0') => [0xEF, 0x40, two],
+            (_, Some('K')) => [0x01, 0x40, two],
+            (0x18, _) => [0x01, 0x20, 0x18],
+            (0x19, _) => [0x01, 0x02, 0x19],
+            (0x1A, _) => [0x01, 0x02, 0x20],
+            _ => [0x01, 0x02, two - 1],
+        },
+        () if is(&["SST26VF"]) => [0xBF, 0x26, two.max(0x15) - 0x15 + 0x41],
+        () if is(&["SST26"]) => [0xBF, 0x26, two.max(0x15) - 0x15 + 0x51],
+        () if is(&["SST25WF"]) => [0xBF, 0x25, two.max(0x10) - 0x0F],
+        () if is(&["SST25"]) => {
+            let own = [0x48, 0x49, 0x8C, 0x8D, 0x8E, 0x41, 0x4A, 0x4B];
+            [0xBF, 0x25, own[usize::from(two.saturating_sub(0x10).min(7))]]
+        }
+        () if is(&["M25PX"]) => [0x20, 0x71, two],
+        () if is(&["M25P"]) => [0x20, 0x20, two],
+        () if is(&["XM25QH"]) => [0x20, 0x70, two],
+        () if is(&["EN25QH"]) => [0x1C, 0x70, two],
+        () if is(&["EN25P"]) => [0x1C, 0x20, two],
+        () if is(&["EN25F"]) => [0x1C, 0x31, two],
+        () if is(&["EN25"]) => [0x1C, 0x30, two],
+        () if is(&["BY25"]) => [0x68, 0x40, two],
+        () if is(&["XT25"]) => [0x0B, 0x40, two],
+        () if is(&["ZD25"]) => [0xBA, 0x60, two],
+        () if is(&["P25Q"]) => [0x85, 0x60, two],
+        () if family == "X" => [0xEF, 0x30, two],
+        () => {
+            // Those with 1.8 V, and those that may be used with four lines only once told so.
+            let is_low = is_first(&["DW", "EW", "FW", "JW", "NW", "PW"]);
+            let is_told = suffix.get(3..).is_some_and(|s| s.contains("IM") || s.contains("JM"));
+            let kind = match () {
+                () if is_first(&["BW"]) => 0x50,
+                () if is_low && is_told => 0x80,
+                () if is_low => 0x60,
+                () if is_told => 0x70,
+                () => 0x40,
+            };
+            [0xEF, kind, jumps]
+        }
+    };
+    (size, id)
+}
+
 impl Flash {
     fn new(name: &str) -> Flash {
-        let upper = name.to_uppercase();
-        let starts = ["25Q", "25X", "25L", "25R", "25SF", "25FL", "25VF", "25WF", "25WP", "25DF", "25SL", "25PX", "25P", "25"];
-        let megabits = match number_behind(name, &starts) {
-            // `MX25L3233`, `S25FL064`, `MT25QU512`.
-            Some(n @ (80 | 81)) if !upper.contains("W25Q80") || n == 80 => 8,
-            Some(n) => {
-                let usual = [512, 256, 128, 64, 32, 16, 8, 4, 2, 1];
-                let text = n.to_string();
-                let fits = |u: &&u32| text.starts_with(&u.to_string());
-                *usual.iter().find(fits).unwrap_or(&32)
-            }
-            None => 32,
-        };
-        let maker = match () {
-            () if upper.contains("GD25") => [0xC8, 0x40],
-            () if upper.contains("MX25R") => [0xC2, 0x28],
-            () if upper.contains("MX25") => [0xC2, 0x20],
-            () if upper.contains("MT25QL") || upper.contains("N25Q") => [0x20, 0xBA],
-            () if upper.contains("MT25QU") => [0x20, 0xBB],
-            () if upper.contains("IS25L") => [0x9D, 0x60],
-            () if upper.contains("AT25SF") => [0x1F, 0x84],
-            () if upper.contains("S25FL") => [0x01, 0x40],
-            () if upper.contains("SST26") => [0xBF, 0x26],
-            () if upper.contains("SST25") => [0xBF, 0x25],
-            () if upper.contains("IS25WP") => [0x9D, 0x70],
-            () if upper.contains("AT25DF") => [0x1F, 0x44],
-            () if upper.contains("AT25SL") => [0x1F, 0x42],
-            () if upper.contains("M25PX") => [0x20, 0x71],
-            () if upper.contains("M25P") => [0x20, 0x20],
-            // The kind that works with 1.8 V.
-            () if upper.contains("W25Q") && upper.contains("FW") || upper.contains("JW") => [0xEF, 0x60],
-            () => [0xEF, 0x40],
-        };
+        let (size, id) = who(name);
         let own = Memory {
             cells: Cells::default(),
-            size: megabits * (1 << 17),
-            maker,
-            own: upper.contains("SST25").then_some(match megabits {
-                2 => 0x8C,
-                4 => 0x8D,
-                8 => 0x8E,
-                16 => 0x41,
-                32 => 0x4A,
-                _ => 0x4B,
-            }),
+            size,
+            id,
             state: [0, 0, 0x60],
             can_write: false,
             is_free: true,
@@ -342,8 +441,8 @@ impl Memory {
             0x05 => self.state[0] & 0xFC | u8::from(self.can_write) << 1 | u8::from(self.is_busy(now)),
             0x35 => self.state[1],
             0x15 => self.state[2],
-            0x9F => [self.maker[0], self.maker[1], self.own.unwrap_or(size)][k as usize % 3],
-            0x90 => [self.maker[0], size - 1][(self.at + k) as usize % 2],
+            0x9F => self.id[k as usize % 3],
+            0x90 => [self.id[0], size - 1][(self.at + k) as usize % 2],
             0xAB => size - 1,
             // A number of its own.
             0x4B => [0xD1, 0x62, 0x3C, 0x5A, 0x17, 0x2E, 0x84, 0x39][k as usize % 8],
@@ -594,6 +693,67 @@ mod tests {
         ] {
             assert_eq!(Flash::new(name).own.size, megabytes << 20, "{name}");
         }
+    }
+
+    #[test]
+    fn flash_tells_who_it_is() {
+        for (name, id) in [
+            ("W25Q32JVSSIQ", [0xEF, 0x40, 0x16]),
+            ("W25Q128JVSIM", [0xEF, 0x70, 0x18]),
+            ("W25Q16JWSNIM", [0xEF, 0x80, 0x15]),
+            ("W25Q16DWSSIG", [0xEF, 0x60, 0x15]),
+            ("W25Q512JVEIQ", [0xEF, 0x40, 0x20]),
+            ("W25Q01JVZEIQ", [0xEF, 0x40, 0x21]),
+            ("W25X05CLSNIG", [0xEF, 0x30, 0x10]),
+            ("MX25L25645GM2I", [0xC2, 0x20, 0x19]),
+            ("MX25L51245GMI", [0xC2, 0x20, 0x1A]),
+            ("MX25U3235F", [0xC2, 0x25, 0x36]),
+            ("MX25V8035FM1I", [0xC2, 0x23, 0x14]),
+            ("GD25LQ32E", [0xC8, 0x60, 0x16]),
+            ("MT25QL512ABB", [0x20, 0xBA, 0x20]),
+            ("IS25LQ040B", [0x9D, 0x40, 0x13]),
+            ("IS25LP128F", [0x9D, 0x60, 0x18]),
+            ("AT25DF041A", [0x1F, 0x44, 1]),
+            ("AT25DF321", [0x1F, 0x47, 0]),
+            ("AT25SF321B", [0x1F, 0x87, 1]),
+            ("S25FL064L", [0x01, 0x60, 0x17]),
+            ("S25FL116K", [0x01, 0x40, 0x15]),
+            ("S25FL127S", [0x01, 0x20, 0x18]),
+            ("S25FL256SAGMFI", [0x01, 0x02, 0x19]),
+            ("SST26VF064B", [0xBF, 0x26, 0x43]),
+            ("SST25VF080B", [0xBF, 0x25, 0x8E]),
+            ("SST25WF040", [0xBF, 0x25, 4]),
+            ("EN25QH16A", [0x1C, 0x70, 0x15]),
+            ("XM25QH64C", [0x20, 0x70, 0x17]),
+            ("M25P40", [0x20, 0x20, 0x13]),
+        ] {
+            assert_eq!(who(name).1, id, "{name}");
+        }
+    }
+
+    #[test]
+    fn some_eeproms_have_a_number_of_their_own() {
+        let mut chip = Eeprom::new("AT24CS02-SSHM");
+        assert!(chip.answers(0.0, 0x58) && !chip.answers(0.0, 0x59));
+        chip.begins(0.0, 0x58, false);
+        chip.takes(0.0, 0x80);
+        chip.begins(0.0, 0x58, true);
+        let number: Vec<u8> = (0..17).map(|_| chip.gives(0.0)).collect();
+        assert!(number[0] == 0x5C && number[16] == 0xFF, "{number:X?}");
+        let mut chip = Eeprom::new("24AA025E48T-I/OT");
+        assert!(!chip.answers(0.0, 0x58));
+        chip.begins(0.0, 0x50, false);
+        chip.takes(0.0, 0xFA);
+        assert!(!chip.takes(0.0, 1), "nobody changes it");
+        chip.begins(0.0, 0x50, true);
+        assert_eq!([0; 3].map(|_| chip.gives(0.0)), [0x00, 0x04, 0xA3]);
+        // The bank of this one stands where others have A2.
+        let mut chip = Eeprom::new("24LC1025-I/SM");
+        assert!(chip.answers(0.0, 0x50) && chip.answers(0.0, 0x54) && !chip.answers(0.0, 0x51));
+        chip.begins(0.0, 0x54, false);
+        [0, 7, 9].map(|b| chip.takes(0.0, b));
+        chip.ends(0.0);
+        assert_eq!(chip.cells.get(0x1_0007), 9);
     }
 
     #[test]
