@@ -169,7 +169,7 @@ pub struct Router<'a> {
     /// what does not move.
     no_help: Vec<Vec<(u32, u32)>>,
     /// Who had the points before that the lines of pairs closed.
-    closed: HashMap<u32, Vec<u8>>,
+    closed: HashMap<u32, (Vec<Span>, Vec<u8>)>,
     pub log: bool,
     started: Instant,
 }
@@ -2408,6 +2408,8 @@ impl<'a> Router<'a> {
     /// The same for a pair, once it has its two lines. Next to vias these need more room in some places
     /// than the wide track had, and less in others.
     pub fn set_lines(&mut self, net: u32, lines: &[Vec<Piece>; 2]) {
+        // What it closed for the lines it had would stay closed for good.
+        self.free_lines(net);
         let mut spans = Vec::new();
         for p in lines.iter().flatten() {
             let class = self.task.nets[p.net as usize].class;
@@ -2424,7 +2426,7 @@ impl<'a> Router<'a> {
         self.maps.change(&old, &self.routes[net as usize].spans);
         // They stay there, so nobody needs to try to push them aside.
         let before = self.maps.block(&self.routes[net as usize].spans);
-        self.closed.insert(net, before);
+        self.closed.insert(net, (self.routes[net as usize].spans.clone(), before));
     }
 
     /// Gives a net the ways back that it had before.
@@ -2435,8 +2437,8 @@ impl<'a> Router<'a> {
 
     /// Lets a pair with lines move again.
     pub fn free_lines(&mut self, net: u32) {
-        if let Some(before) = self.closed.remove(&net) {
-            self.maps.unblock(&self.routes[net as usize].spans, &before);
+        if let Some((spans, before)) = self.closed.remove(&net) {
+            self.maps.unblock(&spans, &before);
         }
     }
 
