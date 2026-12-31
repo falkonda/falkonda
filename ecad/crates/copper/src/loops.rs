@@ -133,8 +133,11 @@ impl Grounds {
     /// The coil from a pad to the planes of ground, in nanohenries.
     fn pad(&self, at: Pt, layer: Layer) -> f64 {
         let Some(from) = self.names.iter().position(|&l| l == layer) else { return 1.0 };
-        let [above, below] = self.heights(from, at);
-        let Some(height) = above.into_iter().chain(below).reduce(f64::min) else {
+        // The copper around a pad counts, not a hole in the plane that happens to be below its middle.
+        const AROUND: [(Nm, Nm); 9] = [(0, 0), (1, 0), (0, 1), (-1, 0), (0, -1), (1, 1), (-1, 1), (-1, -1), (1, -1)];
+        let around = AROUND.iter().map(|d| pt(at.x + d.0 * MM / 2, at.y + d.1 * MM / 2));
+        let height = around.flat_map(|at| self.heights(from, at)).flatten().reduce(f64::min);
+        let Some(height) = height else {
             return loop_over_plane(STUB, FAR) * REACH;
         };
         let mut near: Vec<(f64, f64)> = self

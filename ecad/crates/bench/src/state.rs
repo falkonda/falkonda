@@ -177,6 +177,8 @@ impl Bench<'_> {
             for net in nets {
                 let _ = writeln!(text, ".nodeset v(n{})={:.4e}", net.0, near.volts[net.0 as usize]);
             }
+            // Who starts next to the end changes little from the first round on, also where it isn't there yet.
+            text.push_str(".options reltol=1e-6\n");
         }
         // Nets that only hang on capacitors and the like are held at zero.
         text.push_str(".options rshunt=1e10\n.op\n.end\n");
