@@ -43,8 +43,9 @@ pub fn weather(legs: &Legs) -> Result<Ready, Refusal> {
     let mut p = Plate::new(legs);
     let why = "measures air pressure, temperature and humidity (Bosch BME280 data sheet, revision 1.6, pages 38 and 39). I2C address 0x76";
     p.chip(&bit("Sensor:BME280", "BME280", "Package_LGA:Bosch_LGA-8_2.5x2.5mm_P0.65mm_ClockwisePinNumbering", "Pressure sensor", why), &[
-        ("1 7", To::Ground), ("2", V33), ("3", data("SDA")), ("4", into("SCL")), ("5", To::Ground), ("6 8", V33),
+        ("1 7", To::Ground), ("2", V33), ("3", data("SDA")), ("4", into("SCL")), ("5", net("ADDRESS")), ("6 8", V33),
     ])?;
+    p.hang(net("ADDRESS"), vec![(resistor("10k", "Address resistor", "gives the sensor the address 0x76"), To::Ground)])?;
     p.stores(&V33, &[(QUICK, NEAR), (QUICK, NEAR)])?;
     done(p, "Air pressure", "Air pressure, temperature and humidity", &["The hole in its lid must stay open: no glue, no washing."])
 }
@@ -86,7 +87,7 @@ pub fn lamps(all: &[Given], legs: &Legs) -> Result<Ready, Refusal> {
 const DOWN: &str = "keeps the output off until the program says otherwise";
 
 /// Colour lamps in a chain, fed from `five`.
-pub fn pixels(count: usize, five: To, legs: &Legs) -> Result<Ready, Refusal> {
+pub fn pixels(count: usize, five: To, is_boosted: bool, legs: &Legs) -> Result<Ready, Refusal> {
     let mut p = Plate::new(legs);
     let why = "lifts the signal from 3.3 to 5 V, as the lamps want 3.15 V and more (onsemi MC74VHC1GT125, Rev. 15, page 4)";
     p.chip(&bit("74xGxx:74AHCT1G125", "MC74VHC1GT125DT", "Package_TO_SOT_SMD:SOT-23-5", "Level shifter", why), &[
@@ -95,6 +96,11 @@ pub fn pixels(count: usize, five: To, legs: &Legs) -> Result<Ready, Refusal> {
     let damp = "damps the edges on the way to the first lamp";
     p.hang(net("LIFTED"), vec![(resistor("330", "Data resistor", damp), net("DATA1"))])?;
     p.stores(&five, &[(QUICK, NEAR), ("10uF 10V X5R", "gives the current when all lamps change at once")])?;
+    if is_boosted {
+        let why = "a link of no resistance: taken off, the lamps are without current, and it is the place to measure what they take";
+        p.hang(into("LAMPS5V"), vec![(resistor("0", "Link", why), five.clone())])?;
+        p.flag(five.clone());
+    }
     p.next_row();
     p.head("Colour lamps, one after the other. The first gets the data for all");
     for i in 1..=count {
@@ -116,10 +122,8 @@ pub fn pixels(count: usize, five: To, legs: &Legs) -> Result<Ready, Refusal> {
 pub fn buzzer(legs: &Legs) -> Result<Ready, Refusal> {
     let mut p = Plate::new(legs);
     let why = "beeps, loudest at 4 kHz. It needs a wave from the program (Murata PKMCS0909E4000-R1, pages 1 and 10)";
-    p.hang(into("BUZZER"), vec![
-        (resistor("1k", "Buzzer resistor", "keeps the pin safe, as the maker asks for"), net("TONE")),
-        (bit("Device:Buzzer", "PKMCS0909E4000-R1", "Buzzer_Beeper:Buzzer_Murata_PKMCS0909E", "Buzzer", why), To::Ground),
-    ])?;
+    p.chip(&bit("Device:Buzzer", "PKMCS0909E4000-R1", "Buzzer_Beeper:Buzzer_Murata_PKMCS0909E", "Buzzer", why), &[("1", net("TONE")), ("2", To::Ground)])?;
+    p.hang(into("BUZZER"), vec![(resistor("1k", "Buzzer resistor", "keeps the pin safe, as the maker asks for"), net("TONE"))])?;
     done(p, "Buzzer", "Buzzer for beeps", &[])
 }
 

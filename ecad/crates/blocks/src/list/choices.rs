@@ -101,7 +101,7 @@ pub const CHOICES: &[Choice] = &[
     choice(Group::Shows, "lamps", "Lamps", 6, "Small green LEDs", &["lamp", "lamps", "led", "leds", "status led", "status lamp", "indicator"], "a resistor and an LED"),
     choice(
         Group::Shows, "pixels", "Colour lamps", 16, "Any colour, each by itself (WS2812B, NeoPixel)",
-        &["colour lamp", "colour lamps", "color lamp", "color lamps", "color led", "color leds", "colour led", "colour leds", "rgb", "rgb led", "rgb leds", "neopixel", "neopixels", "ws2812", "ws2812b", "colour lights", "color lights"],
+        &["colour lamp", "colour lamps", "color lamp", "color lamps", "color led", "color leds", "colour led", "colour leds", "rgb", "rgb led", "rgb leds", "neopixel", "neopixels", "pixel", "pixels", "ws2812", "ws2812b", "colour lights", "color lights"],
         "Worldsemi WS2812B-V5 data sheet",
     ),
     choice(Group::Shows, "buzzer", "Buzzer", 1, "Beeps and simple tunes", &["buzzer", "beeper", "sound", "beep", "alarm"], "Murata PKMCS0909E4000-R1 data sheet"),
@@ -110,10 +110,10 @@ pub const CHOICES: &[Choice] = &[
         &["switched output", "switched outputs", "output", "outputs", "motor", "motors", "fan", "fans", "pump", "pumps", "valve", "valves", "led strip", "led strips", "strip of lamps"],
         "onsemi NTR4170N data sheet",
     ),
-    choice(Group::Moves, "servos", "Servo", 4, "Plugs for model servos. Needs the power input", &["servo", "servos", "servo motor", "servo motors"], "the usual plug of model servos"),
+    choice(Group::Moves, "servos", "Servo", 3, "Plugs for model servos. Needs the power input", &["servo", "servos", "servo motor", "servo motors"], "the usual plug of model servos"),
     choice(Group::Joins, "card", "Memory card", 1, "Socket for a microSD card", &["memory card", "sd card", "sd", "microsd", "micro sd", "data logger", "microsd card"], "pull-ups on the lines of the card"),
     choice(
-        Group::Joins, "socket", "Socket for more sensors", 1, "Qwiic or STEMMA QT: plug in small boards without solder", &["qwiic", "stemma", "stemma qt", "i2c socket", "i2c", "socket for more sensors", "more sensors", "grove"],
+        Group::Joins, "socket", "Socket for more sensors", 1, "Qwiic or STEMMA QT: plug in small boards without solder", &["qwiic", "stemma", "stemma qt", "i2c socket", "sensor socket", "i2c", "socket for more sensors", "more sensors", "grove"],
         "SparkFun Qwiic and Adafruit STEMMA QT",
     ),
     choice(Group::Joins, "row", "Free pins", 1, "A row of pins with what is left of the processor", &["free pins", "pin header", "pins", "header", "spare pins", "gpio"], "a row of pins"),

@@ -6,7 +6,7 @@
 
 mod brain;
 mod choices;
-mod plate;
+pub(crate) mod plate;
 mod power;
 mod program;
 mod read;
@@ -162,6 +162,9 @@ fn no(e: String) -> Refusal {
     Refusal::Read("list".into(), e)
 }
 
+/// What the supplies that are known here give at 5 V in warm air, in amperes.
+const MOST_FIVE: f64 = 2.8;
+
 /// The air around the board is taken this warm, as the supply designer does by itself.
 const AMBIENT: f64 = 40.0;
 
@@ -205,6 +208,9 @@ fn pieces(list: &List, brain: &Brain, given: &[Given], legs: &Legs, check: &mut 
         let charge = if battery { power::charge(list.cell).0 } else { 0.0 };
         let all = 0.8 * amps + charge + pixels + 0.8 * list.count("servos") as f64;
         let all = ((all * 10.0).ceil() / 10.0).max(1.0);
+        if all > MOST_FIVE {
+            return Err(no(format!("the 5 V supply would have to give {all:.1} A, and {MOST_FIVE} A is the most here. Take fewer servos or colour lamps, or a smaller battery")));
+        }
         add(best((6.5, 26.0), 5.0, all).map_err(no)?.ready, vec![("VIN", power::PLUG), ("VOUT", power::FIVE)], Column::Power);
         add(power::usb_diode(legs)?, Vec::new(), Column::Power);
     }
@@ -215,7 +221,7 @@ fn pieces(list: &List, brain: &Brain, given: &[Given], legs: &Legs, check: &mut 
         add(offer.ready, vec![("VIN", net("VSYS")), ("VOUT", V33)], Column::Power);
         if list.has("pixels") && !plug {
             let ready = best((3.3, 4.2), 5.0, ((pixels * 10.0).ceil() / 10.0).max(0.1)).map_err(no)?.ready;
-            add(ready, vec![("VIN", power::CELL), ("VOUT", power::FIVE)], Column::Power);
+            add(ready, vec![("VIN", power::CELL), ("VOUT", net("LAMPS5V"))], Column::Power);
         }
     } else {
         let input = if plug { (4.0, 5.3) } else { (4.4, 5.5) };
@@ -235,7 +241,7 @@ fn pieces(list: &List, brain: &Brain, given: &[Given], legs: &Legs, check: &mut 
             "dial" => things::dial(legs)?,
             "display" => things::display(legs)?,
             "lamps" => things::lamps(&named("LAMP"), legs)?,
-            "pixels" => things::pixels(list.count("pixels"), five.clone(), legs)?,
+            "pixels" => things::pixels(list.count("pixels"), five.clone(), battery && !plug, legs)?,
             "buzzer" => things::buzzer(legs)?,
             "switches" => things::switches(&named("SWITCH"), legs)?,
             "servos" => things::servos(&named("SERVO"), five.clone(), legs)?,

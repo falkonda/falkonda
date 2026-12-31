@@ -11,19 +11,14 @@ const NUMBERS: [(&str, usize); 14] = [
 /// Words that say nothing here.
 const EMPTY: [&str; 10] = ["the", "with", "and", "for", "my", "small", "of", "please", "sensor", "it"];
 
-/// What a piece of the list is: the choice with the longest name in it. The second is what is left of the piece.
-fn choice(piece: &str) -> Option<(&'static Choice, String)> {
+/// What a piece of the list is: the choice that is named first, by the longest name there. Then what stands before the
+/// name and after it.
+fn choice(piece: &str) -> Option<(&'static Choice, String, String)> {
     let padded = format!(" {piece} ");
-    let mut best: Option<(&'static Choice, &str)> = None;
-    for c in CHOICES {
-        for word in c.words {
-            if padded.contains(&format!(" {word} ")) && best.is_none_or(|b| word.len() > b.1.len()) {
-                best = Some((c, word));
-            }
-        }
-    }
-    let (c, word) = best?;
-    Some((c, padded.replacen(&format!(" {word} "), " ", 1).trim().to_owned()))
+    let names = CHOICES.iter().flat_map(|c| c.words.iter().map(move |w| (c, *w)));
+    let found = names.filter_map(|(c, w)| Some((padded.find(&format!(" {w} "))?, c, w)));
+    let (at, c, word) = found.min_by_key(|(at, _, w)| (*at, usize::MAX - w.len()))?;
+    Some((c, padded[..at].trim().to_owned(), padded[at + word.len() + 1..].trim().to_owned()))
 }
 
 /// The number at the start of a piece, such as `two` or `4x`, and the rest.
@@ -32,7 +27,7 @@ fn number(piece: &str) -> (Option<usize>, &str) {
     let digits = first.trim_end_matches('x');
     let count = digits.parse().ok().or_else(|| NUMBERS.iter().find(|n| n.0 == first).map(|n| n.1));
     match count {
-        Some(n) if !rest.is_empty() => (Some(n), rest.trim_start_matches("x ")),
+        Some(n) if !rest.is_empty() && !rest.starts_with("v ") && rest != "v" && !rest.starts_with("to ") => (Some(n), rest.trim_start_matches("x ")),
         _ => (None, piece),
     }
 }
@@ -70,15 +65,16 @@ pub fn read(typed: &str) -> Result<List, String> {
         let (mut count, after) = number(&rest);
         rest = after.to_owned();
         while !rest.is_empty() {
-            let Some((c, left)) = choice(&rest) else {
-                let left: Vec<&str> = rest.split(' ').filter(|w| !EMPTY.contains(w)).collect();
-                if left == ["esp32"] || left == ["esp"] || left == ["wi-fi"] || left == ["wifi"] || left == ["bluetooth"] {
-                    any_esp = true;
-                } else if !left.is_empty() {
-                    return Err(unknown(&left.join(" ")));
-                }
-                break;
-            };
+            let found = choice(&rest);
+            // What is around the names says nothing, or that any ESP32 will do.
+            let around = found.as_ref().map_or(&rest, |f| &f.1);
+            let words: Vec<&str> = around.split(' ').filter(|w| !w.is_empty() && !EMPTY.contains(w)).collect();
+            match words[..] {
+                [] => {}
+                ["esp32" | "esp" | "wi-fi" | "wifi" | "bluetooth"] => any_esp = true,
+                _ => return Err(unknown(&words.join(" "))),
+            }
+            let Some((c, _, left)) = found else { break };
             let n = count.take().unwrap_or(if c.key == "buttons" && rest.contains("buttons") { 2 } else { 1 });
             list.set(c.key, n)?;
             // `and two lamps` in the same piece has a number of its own.
@@ -87,6 +83,9 @@ pub fn read(typed: &str) -> Result<List, String> {
             count = next;
             rest = after.to_owned();
         }
+    }
+    if any_esp && list.has("RP2040") {
+        return Err("the RP2040 has no radio, and there is one processor on a board. Take an ESP32 for Wi-Fi and Bluetooth".into());
     }
     if list.processor().is_none() {
         if any_esp || !list.is_empty() {
