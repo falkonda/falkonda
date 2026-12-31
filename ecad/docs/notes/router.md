@@ -139,6 +139,7 @@
 | round, before | 0.26 ms | 8.4 ms | 251 ms | 85.0 s | 2 | 3753 |
 | round | 0.40 ms | 5.9 ms | 96 ms | 51.2 s | 3 | 504 |
 
+  The sharp row is slower only by StickHub, the one of these boards that has arcs already (4.0 s, now 4.9 s). The other nine take as long as before or less.
   So pushing round tracks takes 40 % less in all, but a small push takes longer than before, as round tracks are tidied up now. Of the 3 that are worse on round boards, 2 touch the edge of a board whose rule for that is 0 mm, and for the third KiCad 11 finds nothing.
 - Moving parts, 200 moves at 0.5 s: 171 are fine on boards with sharp corners, 160 on the same boards made round.
 
