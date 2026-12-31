@@ -105,6 +105,18 @@ pub fn spread_anew(board: &Board, parts: Option<&HashSet<NodeId>>, pattern: Opti
     Ok(out)
 }
 
+/// All parts of the pattern that these `new` ones belong to, as they are like those that are in it, and how many are new.
+pub fn joins(board: &Board, new: &HashSet<NodeId>) -> Option<(HashSet<NodeId>, usize)> {
+    as_it_is(board).into_iter().find_map(|s| {
+        let old: HashSet<NodeId> = s.parts.into_iter().filter(|n| !new.contains(n)).collect();
+        let like = board.footprints.iter().find(|f| old.contains(&f.node))?;
+        let is_alike = |f: &&Footprint| new.contains(&f.node) && f.lib_id == like.lib_id && f.side == like.side && f.value() == like.value();
+        let fresh: Vec<NodeId> = board.footprints.iter().filter(is_alike).map(|f| f.node).collect();
+        // One alone is a light that has been there before.
+        (old.len() > 1 && !fresh.is_empty()).then(|| (old.into_iter().chain(fresh.iter().copied()).collect(), fresh.len()))
+    })
+}
+
 /// Another place for parts that would lie under a pattern, on the board that has it already. `None` if there is none.
 pub fn make_way(board: &Board, in_way: &[NodeId]) -> Option<crate::Proposal> {
     let only: HashSet<NodeId> = in_way.iter().copied().collect();

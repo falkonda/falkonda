@@ -15,6 +15,7 @@ there), `ecad pattern`, tool `Pattern` in the window (`app/src/pattern.rs`).
   that fits the angle of the LED, 120° if unknown) and says from which distance single lights can't be seen (less than 10 % darker between them).
 - On a new board the parts of a pattern are placed first and fixed; the search places the rest around them. On a board that is
   there, `spread_anew` moves them at once and `make_way` finds new places for parts that are in the way.
+- `F8` with new parts like those of a pattern opens the tool with all of them (`joins`), one Enter puts them there. `ecad update --write` names the command.
 - Words: `ring`, `rings 12 6`, `grid 6 x 3`, `staggered grid`, `row`, `along the edge 4`, `even`, `free`, with `pitch`, `across`, `starts`,
   `turned`, `upright`. If the counts don't fit the number of parts, the kind stays and the counts are made for the real number.
 
@@ -35,5 +36,4 @@ From schematic to factory files, no LED moved by hand, no string crosses another
 
 ## Weak
 - The number of LEDs comes from the schematic. "12 become 16" needs 16 in the schematic; strings don't grow there by themselves yet.
-- New parts that `F8` brings to a finished board don't join the pattern until somebody opens the tool or gives the command.
 - Buttons of a keyboard get a grid, not the shifted rows and wide keys of a real one.

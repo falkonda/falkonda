@@ -360,6 +360,24 @@ impl App {
         self.drawing.as_mut()?.pattern.as_mut()
     }
 
+    /// Shows where parts that have just come from the schematic belong, if they are like those of a pattern that is there:
+    /// all of them move closer together then. The new ones are selected. Says how many there are and will be.
+    pub fn join_pattern(&mut self) -> Option<(usize, usize)> {
+        let doc = self.doc.as_ref().filter(|d| !d.is_schematic() && !board_edge(&d.board).is_empty())?;
+        let board = doc.board.clone();
+        let part = |t: &Target| match *t {
+            Target::Part(i) => board.footprints.get(i as usize).map(|f| f.node),
+            _ => None,
+        };
+        let new = doc.selection.iter().filter_map(part).collect();
+        let (all, count) = ecad_arrange::joins(&board, &new)?;
+        let total = all.len();
+        let places = (0..).zip(&board.footprints).filter(|(_, f)| all.contains(&f.node));
+        self.select(places.map(|(i, _)| Target::Part(i)).collect());
+        self.take_pattern();
+        self.patterning().map(|_| (count, total))
+    }
+
     /// Takes up the tool for the selected parts or for the lights of a lamp, or puts it away.
     pub(crate) fn take_pattern(&mut self) {
         if self.patterning().is_some() {
@@ -404,7 +422,8 @@ impl App {
         if parts.len() < 2 {
             return self.tell(format!("{name} is the only one of its kind. A pattern needs several equal parts"), false);
         }
-        let said = first.and_then(|f| f.field(ecad_pattern::FIELD)).and_then(|t| t.parse::<Pattern>().ok());
+        let own = board.footprints.iter().filter(|f| parts.contains(&f.node));
+        let said = own.filter_map(|f| f.field(ecad_pattern::FIELD)).find_map(|t| t.parse::<Pattern>().ok());
         // Whoever comes here wants a pattern, also if these parts were free before.
         let wish = said.filter(|p| p.kind != Kind::Free).unwrap_or_default();
         let wake = self.wake.clone();

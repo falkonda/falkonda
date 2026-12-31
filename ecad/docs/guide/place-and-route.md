@@ -42,7 +42,8 @@ find their place around them. To change it, or for buttons and sensors:
 3. **Put them there** moves them. One undo takes it back. Lay the tracks again with **Autoroute**.
 
 It says how far it is from one to the next, and from which distance a wall shows no single lights. The pattern is kept: with other numbers
-later, all of them move. How many there are comes from the schematic.
+later, all of them move. How many there are comes from the schematic: draw four more there, press `F8`, and all of them move closer
+together to make room.
 
 As a command: `ecad pattern lamp.kicad_pcb rings 12 6 across 45 --route`. This comes with the version after 0.7.0.
 
@@ -59,7 +60,7 @@ ecad make lamp.kicad_sch --layers aluminium --shape "circle 60"
 - If tracks have to cross, small resistors of 0 Ω lead over them. They are in the list of parts.
 - The files for the factory say what the board is made of.
 
-**Mains on such a board** has only a tenth of a millimetre between it and the metal. No program can tell you that this is safe: someone qualified has to
+**Mains on such a board?** Only a tenth of a millimetre lies between it and the metal. No program can tell you that this is safe: someone qualified has to
 check it.
 
 This comes with the version after 0.7.0.

@@ -179,3 +179,35 @@ fn what_made_way_loses_its_own_tracks_too() {
     assert!(p.doc().board.tracks.is_empty(), "{:?}", p.doc().board.tracks);
     assert!(p.doc().board.footprints.iter().any(|f| f.field("Pattern").is_some()));
 }
+
+#[test]
+fn new_lights_from_the_schematic_join_the_ring() {
+    let mut p = person();
+    p.app.run(Command::Pattern);
+    p.waits_for_the_router();
+    p.clicks_button("pattern 0 Rings");
+    p.waits_for_the_router();
+    p.presses(Key::Enter);
+    p.waits_for_the_router();
+    let six = ring(&p).0;
+    // Two more come over, as F8 leaves them: beside the others and selected.
+    let mut board = Board::parse(p.doc().board.doc.write(Default::default())).unwrap();
+    let count = board.footprints.len() as u32;
+    let light = |i: u32| {
+        format!(
+            r#"(footprint "LED_2835" (layer "F.Cu") (at {} 60) (property "Reference" "D{i}" (at 0 -2) (layer "F.SilkS")) (property "Value" "white" (at 0 2) (layer "F.Fab"))
+            (pad "1" smd rect (at -1.2 0) (size 1 2) (layers "F.Cu" "F.Mask")) (pad "2" smd rect (at 1.2 0) (size 1 2) (layers "F.Cu" "F.Mask")))"#,
+            10 * i
+        )
+    };
+    board.edit("Update", |e| e.add(&light(7)).and_then(|_| e.add(&light(8))).map(|_| ())).unwrap();
+    let mut p = Person::at(Document::new("lamp.kicad_pcb".into(), board));
+    p.app.select(vec![ecad_app::document::Target::Part(count), ecad_app::document::Target::Part(count + 1)]);
+    assert_eq!(p.app.join_pattern(), Some((2, 8)));
+    p.waits_for_the_router();
+    p.presses(Key::Enter);
+    p.waits_for_the_router();
+    let (eight, _) = ring(&p);
+    assert_eq!(eight.len(), 8);
+    assert!(eight.iter().all(|r| (r - eight[0]).abs() < 0.01), "{six:?} {eight:?}");
+}
