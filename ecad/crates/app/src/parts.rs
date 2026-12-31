@@ -1096,7 +1096,7 @@ impl App {
                 }
                 let known = shelf.known(&c.used, hit.at);
                 let plain = is_plain.then(|| crate::usual::plain_name(&known.id)).flatten();
-                let name = plain.as_deref().unwrap_or(&known.info.name);
+                let name = plain.as_ref().map_or(&*known.info.name, |n| n.english());
                 let says = crate::usual::told(&known.info.description);
                 let bare = says.is_empty() || says == name;
                 let mut inner = row.inset(12.0, if bare { 12.0 } else { 4.0 });
@@ -1207,7 +1207,7 @@ impl App {
         rest.cut_top(12.0);
         let title = text(theme::TITLE, theme::TEXT).semibold();
         let plain = (self.origin() != Origin::KiCad).then(|| crate::usual::plain_name(&known.id));
-        let name = plain.flatten().unwrap_or(known.info.name.clone());
+        let name = plain.flatten().map_or(known.info.name.clone(), String::from);
         self.ui.text(rest.cut_top(22.0), Side::Left, &name, title);
         let quiet = text(theme::BODY, theme::QUIET);
         let mut words = rest;

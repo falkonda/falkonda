@@ -282,7 +282,7 @@ impl App {
         if let Some(now) = self.whole_progress() {
             return vec![
                 Piece::Moving,
-                Piece::Head { title: now.time, note: String::new() },
+                Piece::Head { title: now.time.into(), note: String::new() },
                 Piece::Title(now.title.into()),
                 Piece::Says(now.says.into()),
                 Piece::Buttons(vec![(now.button.into(), Click::Stop)]),
@@ -295,7 +295,8 @@ impl App {
         }
         let nowhere = || Piece::Head { title: String::new(), note: String::new() };
         if let Some((title, says, row)) = self.newer_words().filter(|_| self.guide.stage.is_none()) {
-            return vec![nowhere(), Piece::Title(title), Piece::Says(says), Piece::Buttons(row)];
+            let row = row.into_iter().map(|(label, click)| (label.into(), click)).collect();
+            return vec![nowhere(), Piece::Title(title.into()), Piece::Says(says.into()), Piece::Buttons(row)];
         }
         let wrong = self.wrong_in_schematic().map(String::from);
         // Who is in the schematic already sees what to fix there.

@@ -59,7 +59,7 @@ pub struct Making {
     folder: PathBuf,
     order: Option<Order>,
     looking: Option<Receiver<Order>>,
-    writing: Option<Receiver<Result<(), String>>>,
+    writing: Option<Receiver<Result<(), ecad_say::Said>>>,
     /// They are on the disk.
     written: bool,
     /// The factory that a person opened, or none if all were closed.
@@ -281,9 +281,9 @@ impl App {
         }
         if let Some(done) = making.writing.as_ref().and_then(answered) {
             making.writing = None;
-            let done = done.unwrap_or_else(|| Err(FAULT.to_owned()));
+            let done = done.unwrap_or_else(|| Err(FAULT.into()));
             if let Err(e) = done {
-                return self.tell(format!("The files could not be written: {e}"), true);
+                return self.tell(ecad_say::say!("The files could not be written: {e}"), true);
             }
             making.written = true;
             self.made = self.doc.as_ref().map(|d| Arc::downgrade(&d.board));
@@ -349,7 +349,7 @@ impl App {
         let mut rest = area.inset(24.0, 18.0);
         let head = text(theme::TITLE, theme::TEXT).semibold();
         let quiet = text(theme::BODY, theme::QUIET);
-        self.ui.text(rest.cut_top(22.0), Side::Left, crate::app::Command::Make.name(), head);
+        self.ui.text(rest.cut_top(22.0), Side::Left, ecad_say::Word(crate::app::Command::Make.name()), head);
         let is_filling = making.looking.is_none();
         let wait =
             if is_filling { "Filling the copper areas…" } else { "Looking at the board…" };

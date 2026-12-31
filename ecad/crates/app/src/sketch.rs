@@ -768,7 +768,7 @@ impl App {
         if !s.is_busy()
             && let Some(words) = self.plan_words()
         {
-            return Some(words);
+            return Some(words.into());
         }
         let size = s.size(d.tool, self.unit).map_or(String::new(), |s| s + "   ");
         let what = match (d.tool, s.is_busy() || d.words.is_some()) {

@@ -1,6 +1,7 @@
 //! Tools that make new things: wires, labels, text and marks for unused pins on a schematic. Those
 //! for boards are in `sketch.rs`.
 
+use ecad_say::Said;
 use crate::app::{App, Command};
 use crate::camera::Point;
 use crate::document::Document;
@@ -1032,31 +1033,31 @@ impl App {
     }
 
     /// What is said about the tool in the status line.
-    pub(crate) fn drawing_note(&self) -> Option<String> {
+    pub(crate) fn drawing_note(&self) -> Option<Said> {
         let d = self.drawing.as_ref()?;
         if d.part.is_some() {
-            return self.part_note();
+            return self.part_note().map(Said::from);
         }
         if d.sketch.is_some() {
-            return self.sketch_note();
+            return self.sketch_note().map(Said::from);
         }
         if d.laying.is_some() {
-            return self.track_note();
+            return self.track_words();
         }
         if d.matching.is_some() {
             return Some(self.match_note());
         }
         if d.fanout.is_some() {
-            return Some(self.fan_note().into());
+            return Some(self.fan_note());
         }
         if d.rows.is_some() {
-            return Some(self.row_note());
+            return Some(self.row_note().into());
         }
         if d.flexing.is_some() {
             return Some(self.flex_note());
         }
         if d.drawn.is_some() {
-            return Some(self.stroke_note());
+            return Some(self.stroke_note().into());
         }
         let words = match (d.tool, d.is_busy()) {
             (Tool::Wire, false) => "Wire   Click where it starts   Esc puts the tool away",
@@ -1071,7 +1072,7 @@ impl App {
             (Tool::Unused, _) => "Unused pin   Click on a pin to mark it, again to take it back",
             _ => return None,
         };
-        Some(words.to_owned())
+        Some(words.into())
     }
 
     /// The small window that asks for words, next to their place.

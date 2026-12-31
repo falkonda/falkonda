@@ -7,6 +7,7 @@
 
 use crate::document::Document;
 use crate::icons::Icon;
+use ecad_say::word;
 
 /// What one wants to do. In the order of the work, the same as for 3D parts.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
@@ -33,16 +34,16 @@ impl Group {
 
     pub fn name(self) -> &'static str {
         match self {
-            Group::Draw => "Draw and place",
-            Group::Change => "Change",
-            Group::Reuse => "Repeat and reuse",
-            Group::Connect => "Connect",
-            Group::Check => "Check",
-            Group::Simulate => "Simulate",
-            Group::Look => "Look",
-            Group::Make => "Make",
-            Group::File => "File",
-            Group::Help => "Help and settings",
+            Group::Draw => word!("Draw and place"),
+            Group::Change => word!("Change"),
+            Group::Reuse => word!("Repeat and reuse"),
+            Group::Connect => word!("Connect"),
+            Group::Check => word!("Check"),
+            Group::Simulate => word!("Simulate"),
+            Group::Look => word!("Look"),
+            Group::Make => word!("Make"),
+            Group::File => word!("File"),
+            Group::Help => word!("Help and settings"),
         }
     }
 
@@ -361,10 +362,10 @@ impl Command {
             return self.name();
         }
         match self {
-            Command::Switch => "Switch to board",
-            Command::Check => "Electrical rule check (ERC)",
-            Command::Swap => "Mirror horizontally",
-            Command::Follow => "Drag wires along",
+            Command::Switch => word!("Switch to board"),
+            Command::Check => word!("Electrical rule check (ERC)"),
+            Command::Swap => word!("Mirror horizontally"),
+            Command::Follow => word!("Drag wires along"),
             _ => self.name(),
         }
     }
@@ -375,9 +376,9 @@ impl Command {
             return self.says();
         }
         match self {
-            Command::Swap => "Its left side goes to the right",
-            Command::Check => "Looks for pins and wires that are open, joined wrongly or without a name",
-            Command::Pointer => "Click a part or wire, or pull a box around several",
+            Command::Swap => word!("Its left side goes to the right"),
+            Command::Check => word!("Looks for pins and wires that are open, joined wrongly or without a name"),
+            Command::Pointer => word!("Click a part or wire, or pull a box around several"),
             _ => self.says(),
         }
     }

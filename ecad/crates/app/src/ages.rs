@@ -2,6 +2,7 @@
 //! would help. What a data sheet says, and how often something is used, is typed right here. It goes into the
 //! fields of the part, on the board and in the schematic, so that it stays with the design.
 
+use ecad_say::{Said, Say, say, word};
 use crate::app::{App, Command, Request};
 use crate::document::{Document, Target};
 use crate::icons::Icon;
@@ -61,7 +62,7 @@ impl Counted {
 pub struct Page {
     pub open: bool,
     ages: Option<Ages>,
-    trouble: Option<String>,
+    trouble: Option<Said>,
     /// The board that this is about.
     board: Weak<Board>,
     /// The voltages, the air and the wind that it was worked out for.
@@ -201,10 +202,10 @@ impl App {
             None => {}
             Some(answer) => {
                 of.running = None;
-                let fault = |_| Err("the simulation stopped because of a fault in this program".to_owned());
+                let fault = |_| Err(String::from(say!("the simulation stopped because of a fault in this program")));
                 (of.ages, of.trouble) = match answer.unwrap_or_else(fault) {
                     Ok(ages) => (Some(ages), None),
-                    Err(trouble) => (None, Some(trouble)),
+                    Err(trouble) => (None, Some(trouble.into())),
                 };
             }
         }
@@ -250,7 +251,7 @@ impl App {
                 let Some(doc) = &self.doc else { return };
                 let own = doc.board.footprints.iter().filter(|f| parts.iter().any(|p| p == f.reference()));
                 let all = own.map(|f| (f.node, said.clone())).collect();
-                self.write_fields("Say how long a part lasts", field, all, false);
+                self.write_fields(word!("Say how long a part lasts"), field, all, false);
             }
             Some(Pressed::Save) => {
                 let name = self.doc.as_ref().and_then(|d| d.path.file_stem()).unwrap_or_default();
@@ -263,34 +264,29 @@ impl App {
     /// Writes the list for a spreadsheet into the file that was chosen.
     pub(crate) fn save_ages(&mut self, mut file: PathBuf) {
         let Some(ages) = self.ages.ages.as_ref().filter(|_| !self.ages.is_busy()) else {
-            return self.tell("The list is being worked out. Save it in a moment".to_owned(), true);
+            return self.tell(say!("The list is being worked out. Save it in a moment"), true);
         };
         if !file.extension().is_some_and(|e| e.eq_ignore_ascii_case("csv")) {
             file.as_mut_os_string().push(".csv");
         }
         let name = file.file_name().unwrap_or_default().to_string_lossy().into_owned();
         match ecad_save::write(&file, ages.csv(&self.ages.habits)) {
-            Ok(()) => self.tell(format!("{name} is written"), false),
-            Err(e) => self.tell(format!("{name} could not be written: {}", unwritten(&e)), true),
+            Ok(()) => self.tell(say!("{name} is written"), false),
+            Err(e) => self.tell(say!("{name} could not be written: {}", unwritten(&e)), true),
         }
     }
 }
 
-fn capital(words: &str) -> String {
-    let mut letters = words.chars();
-    letters.next().into_iter().flat_map(char::to_uppercase).chain(letters).collect()
-}
-
-fn says(ui: &mut Ui, at: Area, y: &mut f32, words: &str, color: Color) {
+fn says(ui: &mut Ui, at: Area, y: &mut f32, words: impl Say, color: Color) {
     *y += ui.paragraph(Area::new(at.x, *y, at.w, 1e4), words, STEP, text(theme::BODY, color)) + GAP;
 }
 
 /// How long it lasts, in the few words that a row has room for.
-fn short(until: &Until) -> (String, Color) {
+fn short(until: &Until) -> (Said, Color) {
     match until {
-        Until::TooMuch(_) => ("too much".to_owned(), theme::ERROR),
-        Until::Years(y, _) if *y < SOON => (until.says(), theme::WARNING),
-        _ => (until.says(), theme::TEXT),
+        Until::TooMuch(_) => (say!("too much"), theme::ERROR),
+        Until::Years(y, _) if *y < SOON => (until.says().into(), theme::WARNING),
+        _ => (until.says().into(), theme::TEXT),
     }
 }
 
@@ -303,14 +299,14 @@ impl Page {
     fn show(&mut self, ui: &mut Ui, area: Area, doc: &Document) -> Option<Pressed> {
         let mut pressed = self.keys(ui);
         let mut rest = area;
-        let note = if self.is_busy() { "Working…" } else { "" };
-        if ui.closable(rest.cut_top(theme::HEAD_ROW), crate::app::Command::Ages.name(), note, "close what ages") {
+        let note = if self.is_busy() { say!("Working…") } else { Said::default() };
+        if ui.closable(rest.cut_top(theme::HEAD_ROW), ecad_say::Word(crate::app::Command::Ages.name()), note, "close what ages") {
             pressed = Some(Pressed::Close);
         }
         let ages = self.ages.take();
         if ages.as_ref().is_some_and(|a| !a.all.is_empty()) {
             let foot = rest.cut_bottom(theme::BUTTON + 2.0 * GAP).inset(14.0, GAP);
-            if ui.side_button("save ages", foot, "Save as a table") {
+            if ui.side_button("save ages", foot, say!("Save as a table")) {
                 pressed = Some(Pressed::Save);
             }
         }
@@ -319,8 +315,8 @@ impl Page {
             let mut y = at.y + GAP;
             let Some(ages) = &ages else {
                 let words = match &self.trouble {
-                    Some(trouble) => format!("{}.", capital(trouble.trim_end_matches('.'))),
-                    None => "Relays, fans, batteries, lamps, memories and plugs wear out. The board is powered up to see how much each has to bear.".to_owned(),
+                    Some(trouble) => trouble.clone().sentence(),
+                    None => say!("Relays, fans, batteries, lamps, memories and plugs wear out. The board is powered up to see how much each has to bear."),
                 };
                 says(ui, inner, &mut y, &words, theme::QUIET);
                 return y - at.y;
@@ -329,23 +325,23 @@ impl Page {
             if ages.all.is_empty() {
                 return y - at.y;
             }
-            self.field(ui, inner, &mut y, ("On for", "8 hours a day"), Spot::Hours, &format!("{} hours a day", self.habits.hours), &mut pressed);
+            self.field(ui, inner, &mut y, (say!("On for"), say!("8 hours a day")), Spot::Hours, &say!("{} hours a day", self.habits.hours), &mut pressed);
             let first = ages.first(&self.habits);
             let (sure, open): (Vec<_>, Vec<_>) = first.iter().partition(|(_, u)| !matches!(u[0], Until::Times(_)));
-            for (words, all) in [("What goes first", sure), ("How often these can be used", open)] {
+            for (words, all) in [(say!("What goes first"), sure), (say!("How often these can be used"), open)] {
                 if all.is_empty() {
                     continue;
                 }
-                head(ui, at, &mut y, words, Some(all.len()));
+                head(ui, at, &mut y, &words, Some(all.len()));
                 let shown = if self.is_whole || all.len() <= FEW + 1 { all.len() } else { FEW };
                 for (age, until) in &all[..shown] {
                     self.age(ui, at, &mut y, doc, ages, age, until, &mut pressed);
                 }
-                self.rest(ui, at, &mut y, words, all.len() - shown);
+                self.rest(ui, at, &mut y, &words, all.len() - shown);
             }
             self.unknown(ui, at, &mut y, doc, ages, &mut pressed);
             y += GAP;
-            says(ui, inner, &mut y, "These are times that most parts reach, and no promise for a single one. How warm it is around the board can be said under “Power and heat”.", theme::QUIET);
+            says(ui, inner, &mut y, say!("These are times that most parts reach, and no promise for a single one. How warm it is around the board can be said under “Power and heat”."), theme::QUIET);
             y - at.y
         });
         self.ages = ages;
@@ -353,18 +349,18 @@ impl Page {
     }
 
     /// The row for what isn't shown of a list.
-    fn rest(&mut self, ui: &mut Ui, at: Area, y: &mut f32, list: &str, left: usize) {
+    fn rest(&mut self, ui: &mut Ui, at: Area, y: &mut f32, list: impl Say, left: usize) {
         if left == 0 {
             return;
         }
-        let (inner, clicked) = row(ui, at, y, theme::ROW, ("more ages", list));
-        ui.text(inner, Side::Left, &format!("{left} more"), text(theme::SMALL, theme::QUIET));
+        let (inner, clicked) = row(ui, at, y, theme::ROW, ("more ages", list.english()));
+        ui.text(inner, Side::Left, &say!("{left} more"), text(theme::SMALL, theme::QUIET));
         self.is_whole |= clicked;
     }
 
     /// Two lines: the names and a few words on the right, and what wears out below. Gives whether it is open.
     #[allow(clippy::too_many_arguments)]
-    fn line(&mut self, ui: &mut Ui, at: Area, y: &mut f32, names: &[String], value: &str, (right, color): (&str, Color), below: [&str; 2], pressed: &mut Option<Pressed>) -> bool {
+    fn line(&mut self, ui: &mut Ui, at: Area, y: &mut f32, names: &[String], value: &str, (right, color): (Said, Color), below: [Said; 2], pressed: &mut Option<Pressed>) -> bool {
         const HIGH: f32 = 42.0;
         let (inner, clicked) = row(ui, at, y, HIGH, ("age", names[0].as_str()));
         let mut is_open = self.picked.as_ref() == Some(&names[0]);
@@ -383,15 +379,15 @@ impl Page {
         let used = ui.text(top, Side::Right, right, text(theme::BODY, color));
         top.cut_right(used + GAP);
         let words = match names.len() {
-            0..=3 => names.join(", "),
-            n => format!("{}, {} and {} more", names[0], names[1], n - 2),
+            0..=3 => Said::from(names.join(", ")),
+            n => say!("{}, {} and {} more", names[0], names[1], n - 2),
         };
         let used = ui.text(top, Side::Left, &words, text(theme::BODY, theme::TEXT).medium());
         top.cut_left(used + GAP);
         ui.text(top, Side::Left, value, text(theme::SMALL, theme::QUIET));
-        let used = ui.text(lines, Side::Right, below[1], text(theme::SMALL, theme::QUIET));
+        let used = ui.text(lines, Side::Right, &below[1], text(theme::SMALL, theme::QUIET));
         lines.cut_right(used + GAP);
-        ui.text(lines, Side::Left, &capital(below[0]), text(theme::SMALL, theme::QUIET));
+        ui.text(lines, Side::Left, below[0].clone().large(), text(theme::SMALL, theme::QUIET));
         is_open
     }
 
@@ -400,10 +396,10 @@ impl Page {
         let Ok(known) = &age.known else { return };
         let names = [ages.name(age.part).to_owned()];
         let (right, color) = short(normal);
-        let ten = normal.a_day().map_or(String::new(), |d| format!("{} for 10 years", rate(d)));
+        let ten = normal.a_day().map_or(Said::default(), |d| say!("{} for 10 years", rate(d)));
         let is_usual = known.by == By::Usual;
-        let ten = if ten.is_empty() && is_usual { "as usual ones".to_owned() } else { ten };
-        let is_open = self.line(ui, at, y, &names, ages.value(age.part), (&right, color), [age.wears.says(), &ten], pressed);
+        let ten = if ten.is_empty() && is_usual { say!("as usual ones") } else { ten };
+        let is_open = self.line(ui, at, y, &names, ages.value(age.part), (right, color), [Said::known(age.wears.says()), ten], pressed);
         if let Until::Years(years, _) = normal {
             // So one sees at a glance what is far behind the others.
             let full = Area::new(at.x + 30.0, *y - 3.0, at.w - 44.0, 2.0);
@@ -417,17 +413,17 @@ impl Page {
         let inner = Area { x: at.x + 30.0, w: at.w - 44.0, ..at };
         *y += 4.0;
         if let Until::TooMuch(what) = normal {
-            says(ui, inner, y, &format!("{}.", capital(what)), theme::ERROR);
+            says(ui, inner, y, &Said::from(what.to_string()).sentence(), theme::ERROR);
         }
         if most != normal {
-            says(ui, inner, y, &format!("With all chips at their most: {}.", most.says()), theme::TEXT);
+            says(ui, inner, y, &say!("With all chips at their most: {}.", most.says()), theme::TEXT);
         }
         if let Some((often, use_says)) = age.often(&self.habits).zip(age.wears.use_says()) {
-            says(ui, inner, y, &format!("{} {}.", capital(use_says), often.says()), theme::TEXT);
+            says(ui, inner, y, &say!("{} {}.", Said::known(use_says).large(), often.says()), theme::TEXT);
         }
-        says(ui, inner, y, &format!("Made for {}.", known.told), theme::TEXT);
+        says(ui, inner, y, &say!("Made for {}.", known.told), theme::TEXT);
         if !known.under.is_empty() {
-            says(ui, inner, y, &format!("Here: {}.", known.under), theme::TEXT);
+            says(ui, inner, y, &say!("Here: {}.", known.under), theme::TEXT);
         }
         says(ui, inner, y, &known.helps, theme::QUIET);
         self.fields(ui, inner, y, doc, &names, age.wears, pressed);
@@ -439,20 +435,20 @@ impl Page {
         if all.is_empty() {
             return;
         }
-        head(ui, at, y, "Not known, so without a number", Some(all.iter().map(|a| a.2.len()).sum()));
+        head(ui, at, y, say!("Not known, so without a number"), Some(all.iter().map(|a| a.2.len()).sum()));
         for (wears, why, parts) in &all {
             let names: Vec<String> = parts.iter().map(|p| ages.name(*p).to_owned()).collect();
             let value = if let [one] = parts[..] { ages.value(one) } else { "" };
-            if !self.line(ui, at, y, &names, value, ("not known", theme::QUIET), [wears.says(), ""], pressed) {
+            if !self.line(ui, at, y, &names, value, (say!("not known"), theme::QUIET), [Said::known(wears.says()), Said::default()], pressed) {
                 continue;
             }
             let inner = Area { x: at.x + 30.0, w: at.w - 44.0, ..at };
             *y += 4.0;
             // Where to write it is right below.
             let why = why.split(". Write it into").next().unwrap_or(why);
-            says(ui, inner, y, &format!("{}.", capital(why)), theme::TEXT);
+            says(ui, inner, y, &Said::from(why.to_string()).sentence(), theme::TEXT);
             if names.len() > 1 {
-                says(ui, inner, y, &format!("What you type here counts for all {}: {}.", names.len(), names.join(", ")), theme::QUIET);
+                says(ui, inner, y, &say!("What you type here counts for all {}: {}.", names.len(), names.join(", ")), theme::QUIET);
             }
             self.fields(ui, inner, y, doc, &names, *wears, pressed);
         }
@@ -467,37 +463,37 @@ impl Page {
         };
         for (field, example) in wears.fields() {
             let label = match *field {
-                "Life" => "Made for",
-                "Capacity" => "Holds",
-                "Switches" => "Current",
-                other => other,
+                "Life" => say!("Made for"),
+                "Capacity" => say!("Holds"),
+                "Switches" => say!("Current"),
+                other => other.to_owned().into(),
             };
-            self.field(ui, at, y, (label, example), Spot::Field(names.to_vec(), wears, field), &now(field), pressed);
+            self.field(ui, at, y, (label, Said::known(*example)), Spot::Field(names.to_vec(), wears, field), &now(field), pressed);
         }
         if wears.use_says().is_none() {
             return;
         }
-        self.field(ui, at, y, ("How often", "20 a day"), Spot::Field(names.to_vec(), wears, USED), &now(USED), pressed);
+        self.field(ui, at, y, (say!("How often"), say!("20 a day")), Spot::Field(names.to_vec(), wears, USED), &now(USED), pressed);
         if let Some(counted) = self.counted(&names[0]).filter(|_| names.len() == 1) {
             let an_hour = counted.an_hour();
-            let words = format!("The running board did it {} times in {:.0} seconds. That is {}.", counted.count, counted.seconds, Often::AnHour(an_hour).says());
+            let words = say!("The running board did it {} times in {:.0} seconds. That is {}.", counted.count, counted.seconds, Often::AnHour(an_hour).says());
             says(ui, at, y, &words, theme::TEXT);
-            if ui.side_button("take counted", Area::new(at.x, *y, 110.0, theme::BUTTON), "Take that") {
+            if ui.side_button("take counted", Area::new(at.x, *y, 110.0, theme::BUTTON), say!("Take that")) {
                 *pressed = Some(Pressed::Write(names.to_vec(), USED, format!("{an_hour} an hour")));
             }
             *y += theme::BUTTON + GAP;
         } else if matches!(wears, Wears::Contacts | Wears::Memory) && now(USED).is_empty() {
-            says(ui, at, y, "Switch the board on with F11 and let it run for a while. Then its count is offered here.", theme::QUIET);
+            says(ui, at, y, say!("Switch the board on with F11 and let it run for a while. Then its count is offered here."), theme::QUIET);
         }
     }
 
     /// A line with a name and something that can be typed over. An example stands in it while it is empty.
     #[allow(clippy::too_many_arguments)]
-    fn field(&mut self, ui: &mut Ui, at: Area, y: &mut f32, (label, example): (&str, &str), spot: Spot, value: &str, pressed: &mut Option<Pressed>) {
+    fn field(&mut self, ui: &mut Ui, at: Area, y: &mut f32, (label, example): (Said, Said), spot: Spot, value: impl Say, pressed: &mut Option<Pressed>) {
         let mut line = Area::new(at.x, *y, at.w, theme::BUTTON);
         *y += theme::BUTTON + 4.0;
-        ui.text(line.cut_left(LABEL), Side::Left, label, text(theme::BODY, theme::TEXT));
-        let name = format!("{label} {}", if let Spot::Field(parts, ..) = &spot { parts[0].as_str() } else { "" });
+        ui.text(line.cut_left(LABEL), Side::Left, &label, text(theme::BODY, theme::TEXT));
+        let name = format!("{} {}", label.english(), if let Spot::Field(parts, ..) = &spot { parts[0].as_str() } else { "" });
         let r = ui.sense(id(("age field", name.trim())), line);
         let is_now = self.typing.as_ref().is_some_and(|t| t.0 == spot);
         let wrong = self.wrong.as_ref().filter(|w| w.0 == spot).map(|w| w.1.clone());
@@ -509,10 +505,10 @@ impl Page {
         ui.frame(line, theme::SMALL_RADIUS, theme::FIELD, edge);
         let inner = line.inset(8.0, 0.0);
         let style = text(theme::BODY, theme::TEXT);
-        let shown = wrong.as_deref().unwrap_or(value).to_owned();
+        let shown = wrong.as_ref().map_or_else(|| Said::name(value.english().to_owned()), |w| Said::name(w.clone()));
         if let Some((_, line)) = self.typing.as_mut().filter(|_| is_now) {
             if line.text().is_empty() {
-                ui.text(inner, Side::Left, &format!("such as {example}"), text(theme::BODY, theme::FAINT));
+                ui.text(inner, Side::Left, &say!("such as {example}"), text(theme::BODY, theme::FAINT));
             }
             ui.typed(id(("age typed", name.trim())), inner, line, 20.0, style);
             // A click elsewhere is an answer, too.
@@ -521,18 +517,18 @@ impl Page {
             }
         } else {
             match shown.is_empty() {
-                true => ui.text(inner, Side::Left, &format!("such as {example}"), text(theme::BODY, theme::FAINT)),
+                true => ui.text(inner, Side::Left, &say!("such as {example}"), text(theme::BODY, theme::FAINT)),
                 false => ui.text(inner, Side::Left, &shown, style),
             };
             if r.clicked {
                 *pressed = self.settle(false).or(pressed.take());
-                let shown = if spot == Spot::Hours { format!("{}", self.habits.hours) } else { shown };
-                self.typing = Some((spot, Line::new(shown)));
+                let shown = if spot == Spot::Hours { Said::from(format!("{}", self.habits.hours)) } else { shown };
+                self.typing = Some((spot, Line::new(shown.into())));
             }
         }
         if wrong.is_some() {
-            let example = if label == "On for" { "8, and at most 24" } else { example };
-            says(ui, Area { x: line.x, w: line.w, ..at }, y, &format!("This can’t be read. Write it like {example}."), theme::WARNING);
+            let example = if label == "On for" { say!("8, and at most 24") } else { example.to_owned().into() };
+            says(ui, Area { x: line.x, w: line.w, ..at }, y, &say!("This can’t be read. Write it like {example}."), theme::WARNING);
         }
     }
 }

@@ -273,7 +273,7 @@ impl Conducted {
             None => Said::default(),
         };
         let mut asked = None;
-        if ui.closable(rest.cut_top(theme::HEAD_ROW), Command::Conducted.name(), &note, "close conducted emissions") {
+        if ui.closable(rest.cut_top(theme::HEAD_ROW), ecad_say::Word(Command::Conducted.name()), &note, "close conducted emissions") {
             asked = Some(Asked::Close);
         }
         let found = self.found.take();
