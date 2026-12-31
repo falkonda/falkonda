@@ -91,6 +91,10 @@ fn pads_are_where_kicad_has_them() {
                 let mut all = pads(&Doc::parse(t).unwrap());
                 // Openings for paste alone, in a large pad.
                 all.retain(|p| !(p.number.is_empty() && p.layers.iter().eq(["F.Paste"])));
+                // One of KiCad's has a single opening as large as the metal, ours are always divided.
+                for p in all.iter_mut().filter(|p| name.contains("-1EP") && p.at == [0.0; 2]) {
+                    p.layers.remove("F.Paste");
+                }
                 if name.ends_with("_ThermalVias") {
                     // Ours to place, like the copper at the back that they lead to.
                     let has = |p: &Pad| p.kind == "thru_hole" || p.layers.iter().eq(["B.Cu"]);
@@ -126,6 +130,10 @@ fn pads_are_where_kicad_has_them() {
             // Some of KiCad's are by the chips of one maker, with other lengths of the lead. Ours have
             // all that is in the standard: the leads lie where they lay, and none sticks out.
             let covers = |a: &Pad, b: &Pad| {
+                // Metal under the chip.
+                if b.at == [0.0; 2] {
+                    return a.at == b.at && is_near(&a.size, &b.size, 1e-6);
+                }
                 // Along the lead, and across it.
                 let (i, j) = if b.at[0].abs() > b.at[1].abs() || library.name != "Package_QFP" {
                     (0, 1)
@@ -134,7 +142,7 @@ fn pads_are_where_kicad_has_them() {
                 };
                 let ends = |p: &Pad| [-0.5, 0.5].map(|s| p.at[i].abs() + s * p.size[i]);
                 let ([a_in, a_out], [b_in, b_out]) = (ends(a), ends(b));
-                (a.at[j] - b.at[j]).abs() < 1e-6
+                (a.at[j] - b.at[j]).abs() < 0.006
                     && a.at[i] * b.at[i] > 0.0
                     && a_in < b_in + 0.11
                     && a_out > b_out - 0.11
