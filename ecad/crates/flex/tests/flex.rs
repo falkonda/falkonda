@@ -500,7 +500,7 @@ fn solid_copper_becomes_crossed_lines_where_it_bends() {
     moved.line = moved.line.map(|p| pt(p.x + 2 * MM, p.y));
     doit(&mut b, Ok(set_bend(&flex, &moved, moved.way)));
     let wide = |z: &&ecad_board::Zone| matches!(&z.pour, ecad_board::Pour::Hatch(h) if h.line_width == 400_000);
-    assert!(lines(&b).iter().any(|z| wide(z)));
+    assert!(lines(&b).iter().any(wide));
 
     // And back.
     let flex = Flex::of(&b);

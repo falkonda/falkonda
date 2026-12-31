@@ -80,7 +80,6 @@ impl Step {
 }
 
 impl Plan {
-    /// Does it, and brings what follows from it up to date. Gives what was added.
     /// The same with crossed lines of copper in the flexible part that it makes.
     pub fn hatched(mut self) -> Self {
         for s in &mut self.steps {
@@ -92,6 +91,7 @@ impl Plan {
         self
     }
 
+    /// Does it, and brings what follows from it up to date. Gives what was added.
     pub fn apply(&self, e: &mut Edit) -> Result<Vec<NodeId>, EditError> {
         if let Some((text, thickness)) = &self.stack {
             e.set_stackup(text, *thickness)?;
