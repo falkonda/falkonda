@@ -32,9 +32,9 @@ pub(crate) const NONE: u32 = u32::MAX;
 
 /// How well a material passes heat on, along the board and through it.
 #[derive(Clone, Copy, PartialEq, Debug)]
-struct Passes {
-    along: f64,
-    through: f64,
+pub struct Passes {
+    pub along: f64,
+    pub through: f64,
 }
 
 /// Glass and epoxy.
@@ -42,9 +42,10 @@ const FR4: Passes = Passes { along: 0.8e-3, through: 0.3e-3 };
 
 /// A sheet of insulation, or of a metal core.
 #[derive(Clone, Copy, PartialEq, Debug)]
-struct Sheet {
-    height: f64,
-    passes: Passes,
+pub struct Sheet {
+    /// In millimetres.
+    pub height: f64,
+    pub passes: Passes,
 }
 
 /// A level of the board that has places of its own.
@@ -103,7 +104,7 @@ fn passes(material: &str) -> Passes {
 }
 
 /// The sheets of insulation behind each copper layer but the last.
-fn insulation(board: &Board, stack: &Stack) -> Vec<Vec<Sheet>> {
+pub fn insulation(board: &Board, stack: &Stack) -> Vec<Vec<Sheet>> {
     let usual = || {
         let sheets = stack.between.iter();
         sheets.map(|b| vec![Sheet { height: b.height(), passes: FR4 }]).collect()
