@@ -346,12 +346,15 @@ const T5: [f64; 4] = [10.54, 4.57, 15.75, 0.0];
 /// 5.84 mm of that are leads.
 const MULTIWATT: [f64; 4] = [20.2, 5.0, 17.75, 14.7];
 
-const STAGGERED: [Staggered; 9] = [
+const STAGGERED: [Staggered; 11] = [
     Staggered::up("TO-220", 5, ["3.4", "3.7", "3.8"], false, 1.3, T5, "Linear Technology T5"),
     Staggered::up("TO-220", 5, ["3.4", "3.7", "3.8"], true, 1.3, T5, "Linear Technology T5"),
     Staggered::up("TO-220", 7, ["2.54", "3.7", "3.8"], false, 1.2, T5, "Linear Technology T7"),
     Staggered::up("TO-220", 7, ["2.54", "3.7", "3.8"], true, 1.2, T5, "Linear Technology T7"),
     Staggered::up("TO-220", 7, ["2.54", "5.08", "3.08"], false, 1.2, T5, "Linear Technology T7"),
+    // The same body, with leads up to 0.95 by 0.55 mm.
+    Staggered::up("TO-220", 11, ["3.4", "5.08", "4.58"], false, 1.2, MULTIWATT, "Multiwatt11 V"),
+    Staggered::up("TO-220", 11, ["3.4", "5.08", "4.58"], true, 1.2, MULTIWATT, "Multiwatt11 V"),
     Staggered::up("TO-220", 15, ["2.54", "5.08", "4.58"], false, 1.05, MULTIWATT, "Multiwatt15 V"),
     Staggered::up("TO-220", 15, ["2.54", "5.08", "4.58"], true, 1.05, MULTIWATT, "Multiwatt15 V"),
     Staggered {
