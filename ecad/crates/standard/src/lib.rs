@@ -29,7 +29,9 @@ mod power;
 mod probe;
 mod qfn;
 mod qfp;
+mod quartz;
 mod samtec;
+mod slide;
 mod small;
 mod so;
 mod son;
@@ -127,6 +129,11 @@ pub fn libraries() -> Vec<Library> {
             footprints: spacer::all(),
         },
         Library {
+            name: "Button_Switch_SMD",
+            description: "Switches that lie on the board",
+            footprints: slide::all(),
+        },
+        Library {
             name: "NetTie",
             description: "Copper that joins nets at one place",
             footprints: tie::all(),
@@ -187,7 +194,7 @@ pub fn libraries() -> Vec<Library> {
             footprints: diode::all(),
         },
         Library { name: "Diode_THT", description: "Diodes with wires", footprints: wire::diodes() },
-        Library { name: "Crystal", description: "Crystals", footprints: wire::crystals() },
+        Library { name: "Crystal", description: "Crystals", footprints: quartz::all() },
         Library {
             name: "Jumper",
             description: "Places that a drop of solder joins",

@@ -49,7 +49,8 @@ fn is_via(p: &Pad) -> bool {
 }
 
 /// Of these, what only KiCad has is still KiCad's.
-const PARTLY: [&str; 40] = [
+const PARTLY: [&str; 41] = [
+    "Button_Switch_SMD",
     "Mounting_Wuerth",
     "TerminalBlock_Phoenix",
     "Connector_Phoenix_GMSTB",
@@ -162,6 +163,8 @@ fn pads_are_where_kicad_has_them() {
             } else if library.name == "Inductor_SMD" {
                 // KiCad has two that are nearer to each other, or narrower, than Vishay wants them.
                 0.16
+            } else if library.name == "Crystal" {
+                0.051
             } else if is_chip {
                 0.13
             } else if name.contains("Pitch6.35mm") {
@@ -233,6 +236,8 @@ fn pads_are_where_kicad_has_them() {
                 // Makers want pads from 0.2 to 0.35 mm for the same pitch of 0.5 mm.
                 "Package_BGA" => 0.101,
                 "Fuse" => 0.38,
+                // As long as the sheet has them, KiCad's are those of the kind with legs bent inwards.
+                "Button_Switch_SMD" if name.contains("CHS-") => 0.34,
                 // The makers say 1.65 mm for contacts of 1.6 mm, and 2.1 for all that are 2 mm wide.
                 "Inductor_SMD" if name == "L_Taiyo-Yuden_MD-1616" => 1.01,
                 "Inductor_SMD" if name == "L_Vishay_IHLP-5050" => 0.31,
@@ -272,6 +277,19 @@ fn pads_are_where_kicad_has_them() {
                     && a.layers == b.layers
                     && is_near(&a.drill, &b.drill, wider)
                     && match is_so {
+                        // How much longer they are, and the copper under a can, is ours to say.
+                        _ if library.name == "Crystal" && name.ends_with("_HandSoldering") => {
+                            (0..2).all(|i| {
+                                let inner = |p: &Pad| p.at[i].abs() - p.size[i] / 2.0;
+                                (inner(a) - inner(b)).abs() < 0.081 && a.at[i] * b.at[i] >= 0.0
+                                    || a.at[i] == 0.0
+                                        && b.at[i] == 0.0
+                                        && (a.size[i] - b.size[i]).abs() < 0.21
+                            })
+                        }
+                        _ if name.contains("_1EP_style") && a.number == "3" => {
+                            is_near(&a.at, &b.at, 0.31) && is_near(&a.size, &b.size, 0.56)
+                        }
                         _ if ["Package_DFN_QFN", "Package_SON"].contains(&library.name) => {
                             lies_under(a, b)
                         }
