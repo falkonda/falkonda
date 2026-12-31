@@ -112,6 +112,7 @@ stands alone, so the window and the `ecad` command use the same code. How they f
 | `gerber` | Reads Gerber files, drill files, IPC-D-356 and ODB++, makes a board of them, and compares them with each other or with a board |
 | `diptrace` | Reads boards, schematics and libraries of DipTrace |
 | `cadstar` | Reads boards, schematics and libraries of CADSTAR |
+| `pcad` | Reads boards, schematics and libraries of P-CAD, as text |
 | `formats` | Knows the files of other programs and turns them into projects |
 | `migrate` | Brings over whole folders of other programs: every design becomes a project, every library one of the user's own |
 | `link` | Lets an AI program on this computer work on the design that is open in a window: the protocol (MCP), the bridge that `ecad serve` is, and the door that a person opens. Knows nothing about boards |
