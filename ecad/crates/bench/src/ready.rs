@@ -179,6 +179,16 @@ const MINI_C6: &[(&str, &str)] = &[
     ("D15", "GPIO12"), ("D16", "GPIO16"), ("D17", "GPIO17"), ("D18", "GPIO13"), ("D19", "GPIO21"), ("D20", "GPIO22"),
     ("D21", "GPIO23"),
 ];
+/// As its small programs for Arduino name them.
+const PLAIN_H2: &[(&str, &str)] = &[
+    ("TX", "GPIO24"), ("RX", "GPIO23"), ("A0", "GPIO1"), ("A1", "GPIO2"), ("A2", "GPIO3"), ("A3", "GPIO4"), ("A4", "GPIO5"),
+];
+const GLYPH_H2: &[(&str, &str)] = &[
+    ("TX", "GPIO24"), ("RX", "GPIO23"), ("A1", "GPIO1"), ("A2", "GPIO2"), ("A3", "GPIO3"), ("D0", "GPIO0"), ("D1", "GPIO1"), ("D2", "GPIO2"),
+    ("D3", "GPIO3"), ("D4", "GPIO4"), ("D5", "GPIO5"), ("D8", "GPIO8"), ("D9", "GPIO9"), ("D10", "GPIO10"), ("D11", "GPIO11"),
+    ("D12", "GPIO12"), ("D13", "GPIO13"), ("D14", "GPIO14"), ("SDA", "GPIO4"), ("SCL", "GPIO5"), ("SCK", "GPIO11"), ("MISO", "GPIO25"),
+    ("MOSI", "GPIO22"), ("SS", "GPIO3"),
+];
 /// Only those that the maker's own program names. The others are told in a picture alone.
 const LOLIN_C3: &[(&str, &str)] = &[
     ("D1", "GPIO10"), ("D2", "GPIO8"), ("D5", "GPIO2"), ("D6", "GPIO3"), ("D7", "GPIO4"), ("D8", "GPIO5"), ("SCL", "GPIO10"), ("SDA", "GPIO8"),
@@ -507,6 +517,18 @@ const ALL: &[Ready] = &[
         ..esp(&["ESP32C6DEVKITC1", "ESP32C6DEVKITC", "ESP32C6DEVKITM1", "ESP32C6DEVKITM"], "ESP32-C6-N8", PLAIN_C6)
     },
     Ready { glows: Some(8), ..esp(&["ESP32C6ZERO"], "ESP32-C6-N4", ZERO_C6) },
+    Ready {
+        quartz: 32e6,
+        glows: Some(8),
+        rest: Some((0, 1500.0)),
+        lacks: "its radio (Bluetooth, Zigbee, Thread) isn't simulated",
+        ..esp(&["ESP32H2DEVKITM1", "ESP32H2DEVKITM", "ESP32H2DEVKITLIPO"], "ESP32-H2-N4", PLAIN_H2)
+    },
+    Ready {
+        quartz: 32e6,
+        lacks: "its radio (Bluetooth, Zigbee, Thread) and its own lamp at GPIO0 aren't simulated",
+        ..esp(&["GLYPHH2", "PCBCUPIDGLYPHH2"], "ESP32-H2-N4", GLYPH_H2)
+    },
     pill(&["BLACKPILLF401CC", "BLACKPILLSTM32F401CC", "STM32F401CCU6BLACKPILL", "STM32F401CCBLACKPILL", "F401CCBLACKPILL"], "STM32F401CC"),
     pill(&["BLACKPILLF401CE", "BLACKPILLSTM32F401CE", "STM32F401CEU6BLACKPILL", "STM32F401CEBLACKPILL", "F401CEBLACKPILL"], "STM32F401CE"),
     pill(&["BLACKPILL", "WEACTF411", "MINISTM32F4X1", "MINIF4"], "STM32F411CE"),
@@ -805,6 +827,9 @@ mod tests {
             ("WEMOS_C3_MINI", "ESP32-C3-N4"),
             ("XIAO_ESP32C6", "ESP32-C6-N4"),
             ("ESP32-C6-DEVKITC-1", "ESP32-C6-N8"),
+            ("ESP32-H2-DEVKITM-1", "ESP32-H2-N4"),
+            ("ESP32-H2-DEVKIT-LIPO", "ESP32-H2-N4"),
+            ("GLYPH_H2", "ESP32-H2-N4"),
         ] {
             assert_eq!(of_name(names).and_then(Ready::chip), Chip::of(chip), "{names}");
         }
@@ -855,6 +880,8 @@ mod tests {
             ("ESP32-C3-DEVKITM-1", "IO8", 8),
             ("ESP32-C6-DEVKITC-1", "10", 10),
             ("ESP32-C6-DEVKITM-1", "0/N", 0),
+            ("ESP32-H2-DEVKITM-1", "10", 10),
+            ("GLYPH_H2", "SCL", 5),
             ("WEMOS_C3_MINI", "D1", 10),
         ] {
             assert_eq!(of_name(names).unwrap().leg(name, ""), Some(Leg::Pin(pin)), "{names} {name}");

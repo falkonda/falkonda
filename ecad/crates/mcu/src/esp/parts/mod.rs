@@ -7,6 +7,7 @@ pub mod beat;
 mod bridge;
 mod bus;
 mod c3;
+mod h2;
 mod carrier;
 mod ciphers;
 mod clocks;
@@ -30,6 +31,7 @@ mod volts;
 mod wires;
 
 use super::memory::Memory;
+use super::model::{Model, Speeds};
 use super::space::Space;
 use crate::{Pin, Stop};
 use bridge::Bridge;
@@ -54,10 +56,8 @@ use volts::Volts;
 use wires::Wires;
 
 /// Ticks in a second. Each clock of the chip that comes from its quartz is a whole part of it.
-pub const HZ: u64 = 480_000_000;
-/// Ticks of a cycle of the quartz.
-pub const QUARTZ: u64 = 12;
-/// The clocks that it makes without a quartz.
+pub const HZ: u64 = 960_000_000;
+/// The clocks that the ESP32-C6 and C3 make without a quartz.
 pub const FAST: f64 = 17.5e6;
 pub const SLOW: f64 = 136e3;
 
@@ -71,6 +71,8 @@ mod base {
     pub const FLASH_TABLE: u32 = 0x6000_2000;
     pub const FLASH: u32 = 0x6000_3000;
     pub const WIRES: u32 = 0x6000_4000;
+    /// The ESP32-C6 has nothing here, others a second one.
+    pub const MORE_WIRES: u32 = 0x6002_0000;
     pub const PULSES: u32 = 0x6000_6000;
     pub const LIGHT: u32 = 0x6000_7000;
     pub const TIMERS: u32 = 0x6000_8000;
@@ -131,6 +133,8 @@ mod source {
     pub const DIGEST: u8 = 74;
     pub const LONG: u8 = 75;
     pub const CURVE: u8 = 76;
+    /// Not at the ESP32-C6.
+    pub const MORE_WIRES: u8 = 77;
 }
 
 /// Things that happen by themselves at a moment.
@@ -151,7 +155,8 @@ mod due {
     pub const AIR: usize = 18;
     pub const BEAT: usize = 19;
     pub const SOUND: usize = 20;
-    pub const COUNT: usize = 21;
+    pub const MORE_WIRES: usize = 21;
+    pub const COUNT: usize = 22;
 }
 
 /// Why it begins again, as the program can read it.
@@ -192,7 +197,7 @@ pub struct Parts {
     ciphers: Ciphers,
     light: Light,
     pulses: Pulses,
-    wires: Wires,
+    wires: [Wires; 2],
     bus: Bus,
     volts: Volts,
     counts: Counts,
@@ -261,7 +266,7 @@ impl Parts {
             ciphers: Ciphers::default(),
             light: Light::default(),
             pulses: Pulses::default(),
-            wires: Wires::default(),
+            wires: Default::default(),
             bus: Bus::default(),
             volts: Volts::default(),
             counts: Counts::default(),
@@ -271,7 +276,7 @@ impl Parts {
             beats: Default::default(),
             warmth: 25.0,
             analog: Vec::new(),
-            step: QUARTZ as u32,
+            step: 1,
             is_urgent: false,
             stop: None,
             changed: 0,
@@ -292,8 +297,23 @@ impl Parts {
             number: 0,
             is_strapped: false,
         };
+        parts.step = parts.quartz() as u32;
         parts.burn_fuses();
         parts
+    }
+
+    pub fn speeds(&self) -> &'static Speeds {
+        self.model().speeds()
+    }
+
+    /// Ticks of a cycle of the quartz.
+    fn quartz(&self) -> u64 {
+        (HZ as f64 / self.speeds().quartz) as u64
+    }
+
+    /// Ticks of a cycle of a clock that a part takes, if it isn't the usual one.
+    fn odd_step(&self, from: u32) -> u64 {
+        if from == 2 { (HZ as f64 / self.speeds().own) as u64 } else { self.quartz() }
     }
 
     pub fn memory(&mut self) -> &mut Memory {
@@ -360,7 +380,8 @@ impl Parts {
                 due::USB => self.usb_moves(now),
                 due::LIGHT => self.light_moves(now),
                 due::PULSES => self.pulses_move(now),
-                due::WIRES => self.wires_move(now),
+                due::WIRES => self.wires_move(0, now),
+                due::MORE_WIRES => self.wires_move(1, now),
                 due::BUS => self.bus_moves(now, space),
                 due::VOLTS => self.volts_move(now),
                 due::AIR => self.air_moves(now, space),
@@ -407,6 +428,7 @@ impl Parts {
 
     fn read(&mut self, at: u32, now: u64, space: &mut Space) -> Option<u32> {
         match self.front {
+            Some(f) if f.model == Model::H2 && at >> 13 == 0x2000_0000 >> 13 => self.read_here(at, now, space),
             Some(_) if !(FROM..TO + 0x1000).contains(&at) => None,
             Some(front) => self.read_front(front, at, now, space),
             None => self.read_here(at, now, space),
@@ -415,6 +437,7 @@ impl Parts {
 
     fn write(&mut self, at: u32, value: u32, now: u64, space: &mut Space) -> Option<()> {
         match self.front {
+            Some(f) if f.model == Model::H2 && at >> 13 == 0x2000_0000 >> 13 => self.write_here(at, value, now, space),
             Some(_) if !(FROM..TO + 0x1000).contains(&at) => None,
             Some(front) => self.write_front(front, at, value, now, space),
             None => self.write_here(at, value, now, space),
@@ -441,7 +464,7 @@ impl Parts {
             }
             base::TICKS => self.read_ticks(k, now),
             base::USB => self.read_usb(k, now),
-            base::WIRES => self.read_wires(k),
+            t @ (base::WIRES | base::MORE_WIRES) => self.read_wires(usize::from(t != base::WIRES), k),
             base::PULSES => self.read_pulses(k),
             base::LIGHT => self.read_light(k, now),
             base::VOLTS => self.read_volts(k),
@@ -503,7 +526,9 @@ impl Parts {
                 self.set(at, value);
                 self.see_pins(now);
             }
-            base::WIRES => self.write_wires(k, value, now),
+            t @ (base::WIRES | base::MORE_WIRES) => {
+                self.write_wires(usize::from(t != base::WIRES), k, value, now);
+            },
             base::PULSES => self.write_pulses(k, value, now),
             base::LIGHT => self.write_light(k, value, now),
             base::VOLTS => self.write_volts(k, value, now),
@@ -621,11 +646,12 @@ impl Parts {
             return self.see_step();
         }
         let had_power = why != reset::POWER;
-        let is_ours = self.front.is_some();
+        let model = self.model();
         let stays = |at: u32| {
-            had_power && is_ours && c3::stays(at)
+            had_power && model == Model::C3 && c3::stays(at)
+                || had_power && model == Model::H2 && h2::stays(at)
                 || had_power
-                && (base::POWER..base::POWER + 0x4000).contains(&at)
+                    && (base::POWER..base::POWER + 0x4000).contains(&at)
                 && at & !0x3FF != base::LOW_GUARD
         };
         let end = FROM + self.raw.len() as u32;
@@ -665,15 +691,18 @@ impl Parts {
         self.start_pins(now);
         self.is_strapped = false;
         self.start_serials(now);
-        self.start_wires(now);
+        self.start_wires(0, now);
+        if self.model() == Model::H2 {
+            self.start_wires(1, now);
+        }
         self.start_bus(now);
         self.start_usb();
         self.start_ticks(now);
         self.feed(0, now);
         self.feed_low(now);
         self.look_at_low_timer(now);
-        self.step = QUARTZ as u32;
-        if self.front.is_some() {
+        self.step = self.quartz() as u32;
+        if self.model() == Model::C3 {
             self.c3_clocks(now);
         }
     }
@@ -686,7 +715,7 @@ impl Parts {
         let is_high = |p: u32| !is_seen(p) || levels >> p & 1 != 0;
         self.is_strapped = true;
         // The ESP32-C3 shows its pin 2, too.
-        let two = self.front.is_some() && is_high(2);
+        let two = self.model() == Model::C3 && is_high(2);
         let strap = u32::from(two) << 1 | u32::from(is_high(8)) << 2 | u32::from(is_high(9)) << 3;
         self.set(base::PINS + 0x38, strap);
     }

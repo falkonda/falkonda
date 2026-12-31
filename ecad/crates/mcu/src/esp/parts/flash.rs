@@ -208,7 +208,7 @@ impl Parts {
     fn flash_hz(&self) -> f64 {
         let clock = self.get(base::FLASH + 0x14);
         let by = if clock >> 31 != 0 { 1 } else { (clock >> 16 & 0xFF) + 1 };
-        80e6 / f64::from(by)
+        self.speeds().flash / f64::from(by)
     }
 
     // The table.
@@ -247,7 +247,9 @@ impl Parts {
         let value = self.get(base::CACHE + k);
         match k {
             0x2C => value & !(1 << 18) | (value >> 16 & 1) << 18,
+            0x88 => value | 1 << 2,
             0x98 => value | 1 << 4,
+            0x134 => value | 1 << 1,
             0xD8 => value | 1 << 1,
             _ => value,
         }

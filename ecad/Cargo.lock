@@ -967,6 +967,8 @@ dependencies = [
  "ecad-antenna",
  "ecad-arrange",
  "ecad-autoroute",
+ "ecad-backdrill",
+ "ecad-balance",
  "ecad-behaviour",
  "ecad-bench",
  "ecad-blocks",
@@ -1016,6 +1018,7 @@ dependencies = [
  "ecad-pins",
  "ecad-player",
  "ecad-poly",
+ "ecad-probes",
  "ecad-product",
  "ecad-project",
  "ecad-remarks",
@@ -1041,6 +1044,7 @@ dependencies = [
  "ecad-space",
  "ecad-stackup",
  "ecad-step",
+ "ecad-swap",
  "ecad-table",
  "ecad-teardrop",
  "ecad-together",
@@ -1114,6 +1118,41 @@ dependencies = [
  "ecad-tune",
  "rayon",
  "serde_json",
+]
+
+[[package]]
+name = "ecad-backdrill"
+version = "0.2.0"
+dependencies = [
+ "ecad-advice",
+ "ecad-board",
+ "ecad-channel",
+ "ecad-connect",
+ "ecad-geom",
+ "ecad-intent",
+ "ecad-rules",
+ "ecad-shape",
+ "rayon",
+]
+
+[[package]]
+name = "ecad-balance"
+version = "0.2.0"
+dependencies = [
+ "ecad-advice",
+ "ecad-antenna",
+ "ecad-board",
+ "ecad-edit",
+ "ecad-fill",
+ "ecad-geom",
+ "ecad-intent",
+ "ecad-isolation",
+ "ecad-poly",
+ "ecad-roles",
+ "ecad-route",
+ "ecad-rules",
+ "ecad-shape",
+ "rayon",
 ]
 
 [[package]]
@@ -1267,6 +1306,8 @@ dependencies = [
  "ecad-antenna",
  "ecad-arrange",
  "ecad-autoroute",
+ "ecad-backdrill",
+ "ecad-balance",
  "ecad-behaviour",
  "ecad-bench",
  "ecad-blocks",
@@ -1312,6 +1353,7 @@ dependencies = [
  "ecad-paper",
  "ecad-parts",
  "ecad-pins",
+ "ecad-probes",
  "ecad-product",
  "ecad-project",
  "ecad-remarks",
@@ -1336,6 +1378,7 @@ dependencies = [
  "ecad-space",
  "ecad-stackup",
  "ecad-step",
+ "ecad-swap",
  "ecad-table",
  "ecad-teardrop",
  "ecad-together",
@@ -2102,6 +2145,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "ecad-probes"
+version = "0.2.0"
+dependencies = [
+ "ecad-arrange",
+ "ecad-board",
+ "ecad-connect",
+ "ecad-fill",
+ "ecad-geom",
+ "ecad-intent",
+ "ecad-poly",
+ "ecad-roles",
+ "ecad-route",
+ "ecad-rules",
+ "ecad-shape",
+ "ecad-space",
+]
+
+[[package]]
 name = "ecad-product"
 version = "0.2.0"
 dependencies = [
@@ -2483,6 +2544,24 @@ dependencies = [
  "ecad-project",
  "ecad-solid",
  "ecad-space",
+ "rayon",
+]
+
+[[package]]
+name = "ecad-swap"
+version = "0.2.0"
+dependencies = [
+ "ecad-board",
+ "ecad-edit",
+ "ecad-geom",
+ "ecad-helper",
+ "ecad-intent",
+ "ecad-pins",
+ "ecad-roles",
+ "ecad-rules",
+ "ecad-schematic",
+ "ecad-sexpr",
+ "ecad-shape",
  "rayon",
 ]
 
