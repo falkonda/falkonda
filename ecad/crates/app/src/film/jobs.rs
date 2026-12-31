@@ -61,6 +61,7 @@ pub(super) fn film(does: Does) -> Option<(f32, &'static str, Draw)> {
         Command::Product => (4.0, "A plug of one board, then the plug it goes to on the other.", product),
         Command::Probes => (3.6, "Needles touch every net of the finished board at once.", probes),
         Command::Balance => (3.2, "Dots fill what is bare, so that the copper lies evenly.", balance),
+        Command::Backdrill => (3.6, "A wider drill takes away the end that the signal doesn't use.", backdrill),
         Command::Many => (4.0, "The factory makes them together, and you break them apart.", make),
         Command::Drawings => (4.2, "They are there by themselves. Add what is missing.", drawings),
         Command::Names => (3.8, "Where parts crowd, only the names one looks for are left.", printed),
@@ -862,6 +863,25 @@ fn balance(s: &mut Stage) {
             s.dot([58.0 + 8.0 * x as f32, y], 2.4, front().fade(lit));
         }
     }
+}
+
+/// A cut through a board: a wide drill comes from below and takes the lower half of a hole away.
+fn backdrill(s: &mut Stage) {
+    let deep = s.since(0.6, 1.0);
+    let out = s.since(1.9, 0.8);
+    s.field([12.0, 20.0], [124.0, 64.0], 1.0, laminate());
+    let long = 44.0 - 24.0 * deep;
+    // The copper of the hole, a wire to it on the top and one that leaves it inside.
+    for x in [58.0, 72.0] {
+        s.field([x, 20.0], [x + 4.0, 20.0 + long], 0.0, front());
+    }
+    s.field([16.0, 18.0], [62.0, 21.0], 0.5, front());
+    s.field([72.0, 33.0], [120.0, 36.0], 0.5, front());
+    s.field([62.0, 18.0], [72.0, 64.0], 0.0, theme::GROUND);
+    // What the drill took away.
+    s.field([54.0, 64.0 - 24.0 * deep], [80.0, 64.0], 0.0, theme::GROUND);
+    let tip = 66.0 - 26.0 * deep + 26.0 * out;
+    s.field([55.0, tip], [79.0, 88.0], 1.0, theme::QUIET);
 }
 
 /// A frame of needles goes up to the board, and one net after the other is fine.

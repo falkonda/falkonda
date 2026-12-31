@@ -461,6 +461,7 @@ const WORDS: &[(Command, &[Origin], &[&str])] = &[
     (Command::Make, &[], &["Gerber files", "Drill files", "Fabrication", "Order the board"]),
     (Command::Many, &[], &["Panel", "Panelize", "V-cut", "V-score", "Mouse bites", "Tabs", "Array", "Fiducials"]),
     (Command::Balance, &[], &["Copper balancing", "Copper thieving", "Thieving", "Copper balance", "Copper density", "Balance copper", "Warped board"]),
+    (Command::Backdrill, &[], &["Back drilling", "Backdrill", "Backdrilling", "Via stubs", "Controlled depth drilling", "Counterbore"]),
     (Command::Probes, &[], &["Test probes", "Test pads", "In-circuit test", "ICT", "Flying probe", "Bed of nails", "Test coverage", "Testpoints"]),
     (Command::Probes, &[Altium], &["Testpoint Manager", "Assign Testpoints"]),
     (Command::Probes, &[OrCad], &["Testprep"]),

@@ -56,6 +56,7 @@ mod parts;
 mod line_up;
 mod pins;
 mod place;
+mod backdrill;
 mod balance;
 mod probes;
 mod product;
@@ -475,6 +476,14 @@ ecad: tools for KiCad boards and schematics
       --none-new                only what is there; or --track MM for the longest new track
       --pad --new --apart --to-part --to-edge MM   other distances, as the test house wants them
       --without NET,NET         nets that need no needle
+  ecad backdrill BOARD [NET...] ends of plated holes that harm fast signals, and drilling them out with a wider
+                                drill from outside; or those of these nets
+      --write  -o FILE          put it on the board, instead of what was there; into another file
+      --speed GBIT              of the quick serial lines, or of the nets that are named
+      --wider --apart --spare MM   how much wider the drill is, how far from other copper, and how much must lie
+                                between its end and the layer that stays (0.2, 0.2 and 0.15)
+      --all                     also where the calculated signal gets no better by it
+      --none                    no hole is drilled back any more
   ecad balance BOARD            how evenly the copper lies on each layer, and dots of copper where it is missing, so
                                 that it gets equally thick everywhere and the board stays flat
       --write  -o FILE          put the dots on the board, instead of earlier ones; into another file
@@ -738,6 +747,7 @@ pub fn run() -> ExitCode {
         ["table", file, options @ ..] => table::run(file, options),
         ["pins", file, options @ ..] => pins::run(file, options),
         ["probes", file, options @ ..] => probes::run(file, options),
+        ["backdrill", file, options @ ..] => backdrill::run(file, options),
         ["balance", file, options @ ..] => balance::run(file, options),
         ["swap", file, options @ ..] => swap::run(file, options),
         ["factory", file] => suits::run(file, None),

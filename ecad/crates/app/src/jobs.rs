@@ -257,6 +257,11 @@ const MAKE: &[Entry] = &[
         "Shows where a layer has too little, and fills it with dots, so that the board stays flat",
     ),
     run(
+        Command::Backdrill,
+        "Holes drilled back",
+        "Finds holes whose unused ends harm fast signals, and has those drilled away",
+    ),
+    run(
         Command::ForCase,
         "Save it as a STEP file",
         "The board with all parts, for whoever draws its case",
