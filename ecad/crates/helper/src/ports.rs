@@ -151,7 +151,7 @@ impl Drawer<'_> {
                     continue;
                 }
                 let is_input = matches!(p.name.as_str(), "VI" | "VIN" | "IN");
-                let asked = (is_input && chip.library.starts_with("Regulator_")).then(|| made_for(self.design.page(self.design.parts[pin.part].sheet))).flatten();
+                let asked = (is_input && ecad_roles::supply::is_regulator(&chip.library)).then(|| made_for(self.design.page(self.design.parts[pin.part].sheet))).flatten();
                 let Some(range) = asked.map(|a| a.1).or_else(|| needs(self.design, pin.part, &p.name)) else { continue };
                 out.push(Taker { pin, port, range, chip: chip.reference.clone() });
             }

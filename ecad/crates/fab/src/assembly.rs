@@ -1,6 +1,6 @@
 //! What to put on a board, for each of its variants.
 
-use crate::{File, Job, PlaceOptions, parts_list, place};
+use crate::{File, Jlc, Job, PlaceOptions, jlcpcb, parts_list, place};
 use ecad_geom::Pt;
 
 /// The files for putting parts on one variant of a board.
@@ -10,6 +10,8 @@ pub struct Assembly {
     pub variant: String,
     pub places: File,
     pub parts: File,
+    /// The same as JLCPCB wants it, if there is a part to put on.
+    pub jlc: Option<Jlc>,
 }
 
 /// The positions and parts of the board as such, and of each of its variants. If a variant is
@@ -20,6 +22,7 @@ pub fn assembly(job: &Job, origin: Pt) -> Vec<Assembly> {
         variant: job.board.variant().to_owned(),
         places: place(job, &options),
         parts: parts_list(job),
+        jlc: jlcpcb(job, origin),
     };
     let named = |variant: &str| format!("{}-{}", job.name, in_file_name(variant));
     if !job.board.variant().is_empty() {

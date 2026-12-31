@@ -1735,6 +1735,7 @@ dependencies = [
  "ecad-connect",
  "ecad-flex",
  "ecad-geom",
+ "ecad-library",
  "ecad-poly",
  "ecad-project",
  "ecad-rules",

@@ -230,7 +230,7 @@ impl App {
         let (files, folder) = (std::mem::take(&mut order.files), making.folder.clone());
         order.files = files
             .iter()
-            .map(|f| Output { name: f.name.clone(), about: f.about, bytes: Vec::new() })
+            .map(|f| Output { name: f.name.clone(), about: f.about.clone(), bytes: Vec::new() })
             .collect();
         let (send, writing) = channel();
         let wake = self.wake.clone();
@@ -426,8 +426,8 @@ impl App {
             rest.cut_top(14.0);
             for f in files {
                 let mut row = rest.cut_top(SMALL_ROW);
-                let room = ui.width(f.about, small) + 12.0;
-                ui.text(row.cut_right(room), Side::Right, f.about, small);
+                let room = ui.width(&f.about, small) + 12.0;
+                ui.text(row.cut_right(room), Side::Right, &f.about, small);
                 ui.text(row, Side::Left, &f.name, body);
             }
             lists

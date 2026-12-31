@@ -318,6 +318,18 @@ pub fn makes_itself(pin: &str) -> bool {
     OWN.contains(&&*level(pin).to_uppercase())
 }
 
+/// Whether a library, or a symbol with its library, is of regulators and converters: those of KiCad, and those that
+/// makers name like `SGMicro_DC-DC_Converters`.
+pub fn is_regulator(id: &str) -> bool {
+    let library = id.split(':').next().unwrap_or("");
+    library.starts_with("Regulator_") || library.ends_with("_DC-DC_Converters") || library.ends_with("_Regulators")
+}
+
+/// Whether it lowers a voltage by turning the rest into heat.
+fn is_linear(library: &str) -> bool {
+    library == "Regulator_Linear" || library.ends_with("_Linear_Regulators")
+}
+
 /// Regulators that make a voltage below ground, though their names don't say so.
 const BELOW: [&str; 8] = ["ADP718", "LT1964", "LT3015", "LT3090", "LT3091", "TPS723", "TPS7A30", "TPS7A33"];
 
@@ -335,7 +347,7 @@ fn regulators(design: &Design) -> impl Iterator<Item = (usize, String, Option<f6
         let (library, name) = symbol.lib_id.split_once(':')?;
         let is_part = design.page(p.sheet).lib(symbol).is_some_and(|l| l.power == Power::No);
         let is_below = BELOW.iter().any(|b| name.to_uppercase().starts_with(b));
-        if !library.starts_with("Regulator_") || !is_part || is_below {
+        if !is_regulator(library) || !is_part || is_below {
             return None;
         }
         let pin = design.pins(p).find(|q| q.kind == PinKind::PowerOut)?.pin.number.clone();
@@ -364,7 +376,7 @@ pub fn named(design: &Design, nets: &Nets) -> Vec<Rail> {
     let known = rails(design);
     let part_of = |r: &str| design.parts.iter().position(|p| p.reference == r);
     let library = |i: usize| design.symbol(&design.parts[i]).lib_id.split(':').next().unwrap_or("");
-    let is_maker = |i: usize| ["Regulator_", "Converter_"].iter().any(|l| library(i).starts_with(l));
+    let is_maker = |i: usize| is_regulator(library(i)) || library(i).starts_with("Converter_");
     let stem = |r: &str, s: &str| r.strip_prefix(s).is_some_and(|r| r.starts_with(|c: char| c.is_ascii_digit()));
     let mut out: Vec<Rail> = Vec::new();
     for net in &nets.all {
@@ -422,10 +434,10 @@ fn before(volts: f64) -> Range {
 pub fn needs(design: &Design, part: usize, pin: &str) -> Option<Range> {
     let own = design.parts.get(part)?;
     let (library, name) = design.symbol(own).lib_id.split_once(':').unwrap_or(("", &own.value));
-    if library.starts_with("Regulator_") {
+    if is_regulator(library) {
         let is_input = matches!(&*level(pin).to_uppercase(), "VI" | "VIN" | "IN");
         let made = rails(design).into_iter().find(|r| r.reference == own.reference)?.volts;
-        return (is_input && library == "Regulator_Linear").then(|| before(made));
+        return (is_input && is_linear(library)).then(|| before(made));
     }
     takes(name).or_else(|| takes(&own.value)).filter(|_| is_main(pin))
 }
@@ -438,9 +450,9 @@ pub fn source(design: &Design, nets: &Nets, part: usize, pin: &str) -> Source {
     let (library, _) = design.symbol(own).lib_id.split_once(':').unwrap_or(("", &own.value));
     let mut all = rails(design);
     all.extend(named(design, nets));
-    let chained = library.starts_with("Regulator_");
+    let chained = is_regulator(library);
     if chained {
-        if library != "Regulator_Linear" {
+        if !is_linear(library) {
             return Source::None;
         }
         all.retain(|r| r.reference != own.reference);
@@ -471,7 +483,7 @@ fn chips_on(design: &Design, nets: &Nets, rail: &Rail, but: &str) -> usize {
     let Some(net) = nets.all.iter().find(|n| n.nodes.iter().any(is_out)) else { return 0 };
     let is_regulator = |n: &Node| {
         let part = design.parts.iter().find(|p| p.reference == n.reference);
-        part.is_some_and(|p| design.symbol(p).lib_id.starts_with("Regulator_"))
+        part.is_some_and(|p| is_regulator(&design.symbol(p).lib_id))
     };
     let takes = net.nodes.iter().filter(|n| n.kind == PinKind::PowerIn && n.reference != but && !is_regulator(n));
     takes.map(|n| n.reference.as_str()).collect::<BTreeSet<_>>().len()

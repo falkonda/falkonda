@@ -417,7 +417,7 @@ fn idle(nets: &Nets, places: &Places) -> Vec<Tip> {
     let design = places.design;
     let is_chip = |n: &Node| {
         let library = places.of(n).map(|(part, _)| &design.symbol(&design.parts[part]).lib_id);
-        n.kind == PinKind::PowerIn && !is_ground(n, nets) && library.is_some_and(|l| !l.starts_with("Regulator_"))
+        n.kind == PinKind::PowerIn && !is_ground(n, nets) && library.is_some_and(|l| !ecad_roles::supply::is_regulator(l))
     };
     let chips: Vec<&Node> = nets.all.iter().flat_map(|n| &n.nodes).filter(|n| is_chip(n)).collect();
     if chips.is_empty() {

@@ -1,6 +1,6 @@
 //! A USB plug, a supply and a chip, as a beginner puts them on a page one after the other.
 
-use ecad_blocks::ready::{Supply, UsbC, add, supply, usb_c};
+use ecad_blocks::ready::{Supply, UsbC, Wish, add, offers, usb_c};
 use ecad_geom::pt;
 use ecad_helper::feed::{Fed, feed};
 use ecad_schematic::{Design, Nets, Page, Renumber};
@@ -12,11 +12,14 @@ fn empty() -> Design {
 }
 
 fn block(d: &mut Design, kind: &str, x: i32) {
-    let ask = |input: f64| Supply { input: (input, input), output: 3.3, current: 0.5, ambient: 40.0 };
+    let supply = |input: f64| {
+        let ask = Supply { input: (input, input), output: 3.3, current: 0.5, ambient: 40.0 };
+        offers(ask, Wish::Balanced).unwrap().remove(0).ready
+    };
     let ready = match kind {
         "usb" => usb_c(UsbC { data: false }),
-        "12" => supply(ask(12.0)).unwrap(),
-        _ => supply(ask(5.0)).unwrap(),
+        "12" => supply(12.0),
+        _ => supply(5.0),
     };
     add(d, 0, &ready, Some(pt(x * 1_270_000, 90 * 1_270_000))).unwrap();
 }
@@ -60,9 +63,10 @@ fn plug_supply_and_chip_find_each_other_in_any_order() {
         }
         let fed = connect(&mut d);
         let chip = d.parts.iter().find(|p| d.symbol(p).lib_id.contains("ESP32")).unwrap().reference.clone();
-        let regulator = d.parts.iter().find(|p| d.symbol(p).lib_id.starts_with("Regulator_")).unwrap().reference.clone();
+        let regulator = d.parts.iter().find(|p| d.symbol(p).lib_id.contains("Converters")).unwrap().reference.clone();
         let power = on(&d, &format!("{chip}.VDD"));
-        assert!(power.iter().any(|p| p.starts_with(&format!("{regulator}."))), "{order:?} {power:?} {fed:?}");
+        // One that switches gives through its coil.
+        assert!(power.iter().any(|p| p.starts_with(&format!("{regulator}.")) || p == "L1.2"), "{order:?} {power:?} {fed:?}");
         assert!(has(&d, &format!("{chip}.GND"), "J1.GND"), "{order:?} {:?} {fed:?}", on(&d, &format!("{chip}.GND")));
         let input = on(&d, &format!("{regulator}.VIN")).into_iter().chain(on(&d, &format!("{regulator}.IN"))).collect::<Vec<_>>();
         assert!(input.iter().any(|p| p.starts_with("R")), "{order:?} {input:?} {fed:?}");
