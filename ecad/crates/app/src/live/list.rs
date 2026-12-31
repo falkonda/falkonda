@@ -251,7 +251,7 @@ impl Live {
                 ui.text(place, Side::Center, "Press", style);
                 return self.hold(doc, i, r.held, r.clicked);
             }
-            Touch::Knob => {
+            Touch::Knob | Touch::Light => {
                 let mut bar = place;
                 let value = per_cent(hand.value);
                 ui.text(bar.cut_right(40.0), Side::Right, &value, text(theme::SMALL, theme::TEXT));

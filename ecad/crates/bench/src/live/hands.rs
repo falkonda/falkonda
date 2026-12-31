@@ -16,6 +16,8 @@ pub enum Touch {
     Choice,
     /// Turns from 0 to 1, clockwise.
     Knob,
+    /// How much light falls on it, from the dark (0) to the sun (1).
+    Light,
     /// A cable or battery. 1 is plugged in.
     Plug,
 }

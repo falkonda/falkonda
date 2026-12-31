@@ -85,6 +85,8 @@ pub(crate) enum Moves {
     Contacts(Vec<usize>),
     /// Two resistors, and what both resist together.
     Halves([usize; 2], f64),
+    /// A resistor that conducts better in the light.
+    Lit(usize),
     /// A motor that is plugged in, by its place among them.
     Motor(usize),
 }
@@ -246,7 +248,7 @@ impl<'a> Plan<'a> {
             _ if h.part.is_some_and(|p| view.part_kind(p) == Kind::Jumper) => 4,
             Touch::Button => 0,
             Touch::Switch | Touch::Choice => 1,
-            Touch::Knob => 2,
+            Touch::Knob | Touch::Light => 2,
             Touch::Plug => 3,
         });
         plan
@@ -1229,6 +1231,10 @@ impl<'a> Plan<'a> {
     fn knob(&mut self, part: u32) {
         let own = self.bench.elements.iter().enumerate().filter(|e| e.1.part == part);
         let own: Vec<_> = own.collect();
+        if let (&[(i, _)], true) = (&own[..], crate::stand::feels_light(&self.view, part)) {
+            let element = self.elements.at(&format!("r{i}"));
+            return self.handles.push(Handle { part: Some(part), touch: Touch::Light, place: None, net: None, value: 0.5, moves: Moves::Lit(element) });
+        }
         let &[(a, first), (b, second)] = &own[..] else { return };
         let (Does::Resistor { ohms: x }, Does::Resistor { ohms: y }) = (first.does, second.does)
         else {

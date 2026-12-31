@@ -366,8 +366,10 @@ impl Live {
             lamp.element = elements[lamp.element];
         }
         for handle in &mut plan.handles {
-            if let Moves::Halves(halves, _) = &mut handle.moves {
-                *halves = halves.map(|h| elements[h]);
+            match &mut handle.moves {
+                Moves::Halves(halves, _) => *halves = halves.map(|h| elements[h]),
+                Moves::Lit(one) => *one = elements[*one],
+                _ => {}
             }
         }
         let view = bench.view();
@@ -469,7 +471,7 @@ impl Live {
         };
         live.watch(&[]);
         for k in 0..live.handles.len() {
-            if matches!(live.handles[k].moves, Moves::Halves(..)) {
+            if matches!(live.handles[k].moves, Moves::Halves(..) | Moves::Lit(_)) {
                 live.set(k, live.handles[k].value);
             }
         }
@@ -517,6 +519,10 @@ impl Live {
                 let part = value.clamp(END, 1.0 - END);
                 self.host.circuit.set(*a, ohms * part);
                 self.host.circuit.set(*b, ohms * (1.0 - part));
+                handle.value = value;
+            }
+            Moves::Lit(one) => {
+                self.host.circuit.set(*one, crate::stand::lit_ohms(value));
                 handle.value = value;
             }
             Moves::Motor(k) => {

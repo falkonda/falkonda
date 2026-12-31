@@ -643,6 +643,7 @@ pub fn run(file: &str, words: &[&str]) -> crate::Outcome {
             (Touch::Choice, true) => "on the second side".to_owned(),
             (Touch::Choice, false) => "on the first side".to_owned(),
             (Touch::Knob, _) => format!("turned to {} %", three(100.0 * h.value)),
+            (Touch::Light, _) => format!("in light of {} %, from dark to sun", three(100.0 * h.value)),
             (Touch::Plug, true) => "plugged in".to_owned(),
             (Touch::Plug, false) => "pulled out".to_owned(),
         };
