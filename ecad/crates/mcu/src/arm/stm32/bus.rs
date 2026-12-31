@@ -16,7 +16,7 @@ struct Frame {
 }
 
 #[derive(Clone, Copy, Debug)]
-pub(super) struct Bus {
+pub(in crate::arm) struct Bus {
     controls: [u32; 2],
     status: u32,
     check: u32,

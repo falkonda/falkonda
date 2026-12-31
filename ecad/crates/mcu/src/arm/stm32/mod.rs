@@ -1,11 +1,11 @@
 //! What is around the processor in an STM32F1: clocks, pins, and all that works by itself.
 
-mod bus;
+pub(super) mod bus;
 mod mover;
 mod sampler;
-mod serial;
-mod timer;
-mod wire;
+pub(super) mod serial;
+pub(super) mod timer;
+pub(super) mod wire;
 
 use super::around::{Burn, Move, Waits, Why};
 use super::model::Stm32;
@@ -15,7 +15,7 @@ use bus::Bus;
 use mover::Mover;
 use sampler::Sampler;
 use serial::Serial;
-use timer::Timer;
+use timer::{Form, Timer};
 use wire::Wire;
 
 /// Ports A to E.
@@ -26,6 +26,9 @@ const LOCKS: f64 = 100e-6;
 /// The clock that it makes itself, and the slow one for the watchdog.
 const INNER: f64 = 8e6;
 const SLOW: f64 = 40e3;
+
+const FIRST: Form = Form { is_big: true, is_wide: false, channels: 4 };
+const OTHER: Form = Form { is_big: false, is_wide: false, channels: 4 };
 
 /// What comes out at a pin that one of the parts drives.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -147,7 +150,7 @@ impl Parts {
             remap_more: 0,
             edges_from: [0; 4],
             edges: [0; 5],
-            timers: [Timer::new(true), Timer::new(false), Timer::new(false), Timer::new(false)],
+            timers: [Timer::new(FIRST), Timer::new(OTHER), Timer::new(OTHER), Timer::new(OTHER)],
             serials: Default::default(),
             samplers: Default::default(),
             movers: Mover::default(),
@@ -394,14 +397,14 @@ impl Parts {
                 self.samplers[k] = Sampler::default();
             }
             if bit(11) {
-                self.timers[0] = Timer::new(true);
+                self.timers[0] = Timer::new(FIRST);
             }
             if bit(12) {
                 self.buses[0] = Bus::default();
             }
         } else {
             for k in (0..3).filter(|k| bit(*k)) {
-                self.timers[k + 1] = Timer::new(false);
+                self.timers[k + 1] = Timer::new(OTHER);
             }
             if bit(14) {
                 self.buses[1] = Bus::default();
@@ -1066,11 +1069,13 @@ impl Parts {
         /// The channels of the mover for the updates and compares of each timer.
         const MOVES: [[u8; 5]; 4] =
             [[5, 2, 3, 6, 4], [2, 5, 7, 1, 7], [3, 6, 0, 2, 3], [7, 1, 4, 5, 0]];
-        for t in 0..4 {
+        // One that follows another may have something to tell by that.
+        for t in (0..4).chain(0..4) {
             let happened = std::mem::take(&mut self.timers[t].happened);
             if happened == 0 {
                 continue;
             }
+            timer::lead(&mut self.timers, t, happened, now);
             let moves = self.timers[t].transfers(happened);
             for (k, channel) in MOVES[t].into_iter().enumerate() {
                 if moves >> k & 1 != 0 && channel != 0 {
@@ -1091,7 +1096,7 @@ impl Parts {
             }
         }
         let wants = |t: usize| {
-            self.samplers.iter().any(|s| match s.trigger() {
+            timer::leads(&self.timers, t) || self.samplers.iter().any(|s| match s.trigger() {
                 Some(0..=2) => t == 0,
                 Some(3) => t == 1,
                 Some(4) => t == 2,

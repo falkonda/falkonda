@@ -34,7 +34,7 @@ enum Does {
 }
 
 #[derive(Clone, Copy, Debug)]
-pub(super) struct Wire {
+pub(in crate::arm) struct Wire {
     controls: [u32; 2],
     own: [u32; 2],
     speed: u32,

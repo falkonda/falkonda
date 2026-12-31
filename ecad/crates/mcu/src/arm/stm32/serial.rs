@@ -21,7 +21,7 @@ struct Frame {
 }
 
 #[derive(Clone, Debug)]
-pub(super) struct Serial {
+pub(in crate::arm) struct Serial {
     status: u32,
     divider: u32,
     controls: [u32; 3],
@@ -82,7 +82,10 @@ impl Serial {
     }
 
     fn bit(&self) -> u64 {
-        u64::from(self.divider.max(16)) * self.slow
+        let divider = self.divider.max(16);
+        // Those of newer chips can take eight samples of a bit and not sixteen.
+        let is_quick = self.controls[0] & 1 << 15 != 0;
+        u64::from(if is_quick { divider >> 4 << 3 | divider & 7 } else { divider }) * self.slow
     }
 
     /// Bits between the first and the stop.
