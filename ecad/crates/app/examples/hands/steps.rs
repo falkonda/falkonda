@@ -151,6 +151,8 @@ pub struct Hand {
     sizes: [u32; 2],
     /// How long the slowest picture of this step took.
     pub slowest: Duration,
+    /// Another program wrote the open file.
+    is_outside: bool,
 }
 
 impl Hand {
@@ -162,7 +164,7 @@ impl Hand {
         app.home = Some(folder.join("home"));
         app.store = Some(ecad_earlier::Store::at(folder.join("earlier")));
         app.open(board.to_owned());
-        let mut hand = Hand { app, now: 0.0, seed, folder, copied: String::new(), sizes: [1400, 900], slowest: Duration::ZERO };
+        let mut hand = Hand { app, now: 0.0, seed, folder, copied: String::new(), sizes: [1400, 900], slowest: Duration::ZERO, is_outside: false };
         let from = Instant::now();
         while hand.app.is_loading() || hand.app.is_loading_other() {
             std::thread::sleep(Duration::from_millis(1));
@@ -393,6 +395,7 @@ impl Hand {
     }
 
     fn writes_outside(&mut self) {
+        self.is_outside = true;
         let Some(path) = self.app.doc.as_ref().map(|d| d.path.clone()) else { return };
         let Ok(text) = std::fs::read_to_string(&path) else { return };
         let Some(end) = text.rfind(')') else { return };
@@ -431,6 +434,12 @@ impl Hand {
         for _ in 0..12 {
             self.send([Event::Key(Key::Escape)]);
         }
+        // What another program wrote had to wait until nothing was in its way, and may ask something.
+        if self.is_outside {
+            std::thread::sleep(Duration::from_millis(700));
+            self.waits(1.0);
+            (0..12).for_each(|_| self.send([Event::Key(Key::Escape)]));
+        }
         if let Some(wrong) = watch.look(&self.app, true) {
             return Some(wrong);
         }
@@ -446,7 +455,7 @@ impl Hand {
             }
         }
         if self.app.in_window() {
-            return Some(("a window stays open although Esc was pressed 12 times".to_owned(), self.says()));
+            return Some(("a window stays open although Esc was pressed 12 times".to_owned(), format!("{:?} {}", self.app.open_windows(), self.says())));
         }
         let paths: Vec<PathBuf> = halves(&self.app).map(|d| d.path.clone()).collect();
         let were: Vec<bool> = halves(&self.app).map(|d| d.path.exists() || d.is_unsaved()).collect();

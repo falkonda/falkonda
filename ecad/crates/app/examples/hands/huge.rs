@@ -1,14 +1,18 @@
 //! A board that is larger than any real one, to see what gives way first.
 
-use crate::Failure;
 use std::fmt::Write;
+use std::io;
 use std::path::Path;
 
 /// Each part has this many pieces of track.
 const TRACKS: usize = 20;
 
 /// Resistors in rows, all in one long chain, with ground on the back.
-pub fn write(parts: usize, file: &Path) -> Result<(), Failure> {
+pub fn write(parts: usize, file: &Path) -> io::Result<()> {
+    std::fs::write(file, text(parts).map_err(io::Error::other)?)
+}
+
+fn text(parts: usize) -> Result<String, std::fmt::Error> {
     let across = (parts as f64).sqrt().ceil() as usize;
     let mut s = String::from(
         "(kicad_pcb (version 20241229) (generator \"pcbnew\") (generator_version \"9.0\")\n\
@@ -54,5 +58,5 @@ pub fn write(parts: usize, file: &Path) -> Result<(), Failure> {
         "(zone (net 1) (net_name \"GND\") (layer \"B.Cu\") (hatch edge 0.5) (connect_pads (clearance 0.2)) (min_thickness 0.2)\n\
          (fill yes (thermal_gap 0.3) (thermal_bridge_width 0.3)) (polygon (pts (xy 5 5) (xy {end} 5) (xy {end} {end}) (xy 5 {end}))))\n)"
     )?;
-    Ok(std::fs::write(file, s)?)
+    Ok(s)
 }

@@ -15,6 +15,7 @@ each harder than the last. What breaks is mended at its cause, with a test that 
 - **Commands with absurd files:** `cargo test -p ecad-cli --test hard` runs every command with files that are empty, cut in half,
   of another kind, without anything, of sizes beyond all numbers or not there. `ECAD_HARD=1` adds many odd words (45,000 runs,
   2 minutes), `ECAD_HARD=drc` does so for one command.
+- **Large boards:** `hands --huge 10000 FILE` writes a board with 10,000 parts and 200,000 tracks. `cargo test -p ecad-cli --test large` holds that four times the parts take less than eight times as long.
 - **Looks:** the example `shot` with `do COMMAND` for each page, at 720 × 480 (the smallest window), 2560 × 1440 at 200 %, dark and light.
 - **The real window:** Xvfb, openbox, xdotool, libxkbcommon-x11-0. A disk that is full or can only be read: a small `tmpfs`, as root
   gets around the rights of files.
@@ -30,6 +31,8 @@ each harder than the last. What breaks is mended at its cause, with a test that 
 | A value of 5,000 letters stopped the app | round 1 |
 | A file of 2 MB with 200,000 brackets in each other took all memory | round 1 |
 | Small windows: tools of "Drawings" lay over the facts, texts below the bar of a list, signs out of their frame | round 1 |
+| A file that another program destroyed while it was open: the window said "saved", though only the window still had the design | round 1 |
+| `drc`, `advice`, `names`, `judge`, `live`, `shocks`, `simulate`, `first`, `ages`, `broken`, `probes` and `balance` looked at all parts for each part: 5 times the parts took 13 to 25 times as long | round 1 |
 
 ## Rounds
 | Round | Tried | Found |
