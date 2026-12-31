@@ -156,11 +156,14 @@ impl Twi {
             self.go(Does::Ends(0), now + q);
             return 0;
         }
-        if self.is_paused || self.is_refused {
+        if self.is_paused {
             return 0;
         }
         if self.next.is_some() {
             self.go(Does::Begins(0), now + q);
+            return 0;
+        }
+        if self.is_refused {
             return 0;
         }
         match self.way {
@@ -209,7 +212,7 @@ impl Twi {
     fn byte(&mut self, value: u8, hears: bool, now: u64, q: u64) {
         (self.shift, self.hears) = (value, hears);
         self.put(0);
-        self.go(Does::Low(0), now + q);
+        self.go(Does::Low(0), now + 2 * q);
     }
 
     /// Puts a bit on the line while the clock is low.
