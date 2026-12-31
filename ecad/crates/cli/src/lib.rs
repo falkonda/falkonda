@@ -604,9 +604,13 @@ ecad: tools for KiCad boards and schematics
       whole                     the whole board becomes flexible; --thickness 0.11|0.12|0.2
       area X,Y X,Y [X,Y...]     a flexible area in a rigid board: two corners across, or all of them
            [--layers In1.Cu,In2.Cu]   the copper layers that go on through it, the two in the middle if left out
+           --hatched | --solid        crossed lines instead of solid copper, which bend more easily
       bend X,Y [X,Y]            a bend there, straight across the flexible part or along the line of two points
            --angle 90  --up|--down  --radius MM  --moves   the radius that is good if left out; --moves if it bends
                                 again and again, and not only once when it is put together
+           --hatched | --solid        the same for the copper of this bend alone
+      tracks ['Bend 1'...]      lay the tracks over a bend, or through a flexible part, anew: straight across,
+                                beside those of the other layers and round where they turn; all if left out
       stiffener J1              a plate under a part, or X,Y X,Y [X,Y...] with --side front|back
            --of fr4|polyimide|steel|aluminium  --thickness MM
       change 'Bend 1' ...       with the options above

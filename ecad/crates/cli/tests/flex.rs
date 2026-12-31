@@ -59,11 +59,43 @@ fn a_rigid_board_gets_a_neck_that_bends() {
     let (_, says) = ecad(&["route", &file]);
     let (is_fine, all) = ecad(&["drc", &file, "--no-schematic", "--errors"]);
     assert!(is_fine, "{says}{all}");
-    assert!(flex(&[]).0);
+    let (is_fine, says) = flex(&[]);
+    assert!(is_fine && !says.contains("goes over Bend 1 at"), "the program lays its own tracks well: {says}");
+    let (is_fine, says) = flex(&["change", "Bend 1", "--hatched"]);
+    assert!(is_fine, "{says}");
+    assert!(std::fs::read_to_string(&file).unwrap().contains("radius 1.5 mm, hatched copper"));
+    let (is_fine, says) = flex(&["change", "Flex 1", "--hatched"]);
+    assert!(is_fine, "{says}");
+    assert!(std::fs::read_to_string(&file).unwrap().contains("\"Flex 1: hatched copper\""));
+    let (is_fine, says) = ecad(&["drc", &file, "--no-schematic", "--errors"]);
+    assert!(is_fine, "{says}");
+    assert!(!flex(&["tracks", "Bend 7"]).0);
     assert!(!flex(&["bend", "10,10"]).0, "that is rigid");
     assert!(!flex(&["remove", "Bend 7"]).0);
     let (is_fine, says) = flex(&["remove", "Bend 1"]);
     assert!(is_fine && !says.contains("Bend 1"), "{says}");
+    std::fs::remove_dir_all(folder).unwrap();
+}
+
+#[test]
+fn a_crooked_track_is_laid_well_by_one_word() {
+    let folder = std::env::temp_dir().join(format!("ecad-tracks-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&folder);
+    std::fs::create_dir_all(&folder).unwrap();
+    let file = folder.join("neck.kicad_pcb").to_string_lossy().into_owned();
+    board(Path::new(&file), "(4 \"In1.Cu\" signal) (6 \"In2.Cu\" signal) ");
+    let flex = |words: &[&str]| ecad(&[&["flex", &file], words].concat());
+    assert!(flex(&["area", "20,0", "40,20", "--hatched"]).0);
+    assert!(flex(&["bend", "30,10"]).0);
+    let text = std::fs::read_to_string(&file).unwrap();
+    let line = |a: &str, b: &str| format!("(segment (start {a}) (end {b}) (width 0.2) (layer \"In1.Cu\") (net 1))");
+    let way = line("15 6", "28 6") + &line("28 6", "32 10") + &line("32 10", "45 10");
+    std::fs::write(&file, format!("{}{way})", text.trim_end().strip_suffix(')').unwrap())).unwrap();
+    let is_slanted = || flex(&[]).1.contains("straight");
+    assert!(is_slanted(), "{}", flex(&[]).1);
+    let (is_fine, says) = flex(&["tracks"]);
+    assert!(is_fine && !is_slanted(), "{says}");
+    assert!(std::fs::read_to_string(&file).unwrap().contains("(arc"), "its corners are round");
     std::fs::remove_dir_all(folder).unwrap();
 }
 

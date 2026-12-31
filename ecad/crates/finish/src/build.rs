@@ -272,6 +272,7 @@ pub fn complete(
                 break;
             }
         }
+        ecad_flex::lay_new(&mut board, &laid)?;
         if !laid.is_empty() && !watch.is_stopped() && !Wishes::of(&board).0.no_lengths {
             ecad_tune::tune_new(&mut board, laid)?;
         }

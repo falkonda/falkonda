@@ -124,7 +124,7 @@ fn a_bend_that_cracks_is_told_before_the_files_are_made() {
     let told = |radius: i32| -> Vec<String> {
         let mut b = Board::parse(text.replacen("(setup", film, 1)).unwrap();
         let line = [(20, -1), (20, 21)].map(|(x, y)| ecad_geom::pt(x * 1_000_000, y * 1_000_000));
-        let plan = ecad_flex::add_bend(&b, line, ecad_flex::Way { angle: 90.0, radius: Some(radius), moves: false }).unwrap();
+        let plan = ecad_flex::add_bend(&b, line, ecad_flex::Way { angle: 90.0, radius: Some(radius), moves: false, is_hatched: false }).unwrap();
         b.edit(plan.label, |e| plan.apply(e)).unwrap();
         doubts(&b, false).into_iter().filter(|d| d.about == About::Bends).map(|d| d.text).collect()
     };

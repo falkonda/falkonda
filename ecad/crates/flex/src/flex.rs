@@ -17,6 +17,8 @@ pub struct Area {
     /// The rule area, or `None` for a board that is flexible all over.
     pub node: Option<NodeId>,
     pub number: u32,
+    /// Areas of copper in all of it become crossed lines.
+    pub is_hatched: bool,
     /// As it is drawn, which may be more than the board has there.
     pub drawn: PolySet,
     /// The part of the board that is in it.
@@ -29,7 +31,7 @@ pub struct Area {
 
 impl Area {
     pub fn name(&self) -> String {
-        if self.node.is_none() { "The board".to_owned() } else { write(self.number, &Meaning::Area) }
+        if self.node.is_none() { "The board".to_owned() } else { write(self.number, &Meaning::Area(false)) }
     }
 
     /// How sharp it may be bent. `None` if nobody knows how thick it is.
@@ -205,25 +207,23 @@ impl Flex {
         let copper = copper(board);
         let layup = |kept: &[Layer]| Layup::new(&out.sheets, board.thickness, kept);
         for (z, ((number, meaning), ring)) in &zones {
-            if *meaning != Meaning::Area {
-                continue;
-            }
+            let Meaning::Area(is_hatched) = *meaning else { continue };
             // Where nothing is forbidden, the layers are those that go on. This way a board can also have
             // flexible areas with all of its layers.
             let ends = z.keepout.is_some_and(|k| k.tracks || k.copper);
             let kept: Vec<Layer> = copper.iter().copied().filter(|l| z.layers.contains(*l) != ends).collect();
             let drawn = PolySet::from(ring.clone());
             let area = cut(&drawn, &out.board);
-            out.areas.push(Area { node: Some(z.node), number: *number, drawn, area, layup: layup(&kept), kept });
+            out.areas.push(Area { node: Some(z.node), number: *number, is_hatched, drawn, area, layup: layup(&kept), kept });
         }
         if out.areas.is_empty() && is_whole {
             let area = out.board.clone();
-            out.areas.push(Area { node: None, number: 0, drawn: area.clone(), area, layup: layup(&copper), kept: copper });
+            out.areas.push(Area { node: None, number: 0, is_hatched: false, drawn: area.clone(), area, layup: layup(&copper), kept: copper });
         }
         for (z, ((number, meaning), ring)) in zones {
             let (node, drawn) = (z.node, PolySet::from(ring.clone()));
             match meaning {
-                Meaning::Area => {}
+                Meaning::Area(_) => {}
                 Meaning::Bend(way) => out.bends.push(out.bend(node, number, way, ring)),
                 Meaning::Stiffener(material, thickness) => {
                     let side = if z.layers.contains(Layer::B_CU) { Layer::B_CU } else { Layer::F_CU };
