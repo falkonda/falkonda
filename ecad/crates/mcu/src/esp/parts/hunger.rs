@@ -79,7 +79,21 @@ const S3: Figures = Figures {
     deep: 7e-6,
 };
 
-const S2: Figures = S3;
+/// By tables 5-7 to 5-9 of its own sheet, version 1.9: 12, 16 and 23 mA at 80, 160 and 240 MHz at work, 10.5, 14 and 20 mA
+/// while it waits, which a straight line meets within 1.3 mA, and 8 mA for the clocks of all parts. In deep sleep its
+/// memory stays on.
+const S2: Figures = Figures {
+    base: 5.7e-3,
+    works: 0.0706e-9,
+    waits: 0.0571e-9,
+    parts: 8e-3,
+    hears: 63e-3 - 14e-3,
+    sends_old: 310e-3 - 14e-3,
+    sends: 220e-3 - 14e-3,
+    light: 750e-6,
+    lighter: 750e-6,
+    deep: 25e-6,
+};
 
 /// By table 4-2 of its own sheet, version 5.3: 20 to 31 mA at 80 MHz, 27 to 44 mA at 160 MHz and 30 to 68 mA at 240 MHz,
 /// from waiting to both processors at work, and 95 to 100 mA while it hears. What it takes at the moment of sending is from
@@ -153,6 +167,8 @@ const C3_RADIO: u32 = 1;
 /// And in the first ESP32, with the bits that its library sets while the radio is on.
 const FIRST_RADIO_CLOCKS: u32 = START + 0xCC;
 const FIRST_RADIO: u32 = 0x3C9;
+/// The ESP32-S2 has the bits of the first one, at another place.
+const S2_RADIO_CLOCKS: u32 = START + 0x2_6090;
 
 /// Counts the current.
 #[derive(Clone, Copy, Default, Debug)]
@@ -167,7 +183,7 @@ pub struct Hunger {
 impl Parts {
     /// Whether a place has to do with the current.
     pub(super) fn feeds(at: u32) -> bool {
-        matches!(at, RADIO_CLOCKS | RADIO_OFF | C3_RADIO_CLOCKS | FIRST_RADIO_CLOCKS)
+        matches!(at, RADIO_CLOCKS | RADIO_OFF | C3_RADIO_CLOCKS | FIRST_RADIO_CLOCKS | S2_RADIO_CLOCKS)
     }
 
     /// How much of its parts has a clock.
@@ -203,10 +219,11 @@ impl Parts {
         let hz = HZ as f64 / f64::from(self.step);
         let parts = f.parts * self.awake_parts();
         let is_on = match self.model() {
-            Model::C3 | Model::S3 | Model::S2 => self.own(C3_RADIO_CLOCKS) & C3_RADIO != 0,
+            Model::C3 | Model::S3 => self.own(C3_RADIO_CLOCKS) & C3_RADIO != 0,
             // Its radio doesn't run here.
             Model::H2 => false,
             Model::First => self.own(FIRST_RADIO_CLOCKS) & FIRST_RADIO == FIRST_RADIO,
+            Model::S2 => self.own(S2_RADIO_CLOCKS) & FIRST_RADIO == FIRST_RADIO,
             Model::C6 => self.get(RADIO_CLOCKS) & FRONT != 0 && self.get(RADIO_OFF) & IS_OFF == 0,
         };
         let radio = match self.sends_now() {
