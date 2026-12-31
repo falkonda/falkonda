@@ -3,7 +3,8 @@
 #
 # NAMES | KIND | FIGURES, or `-` if none could be read | WHERE THEY STAND
 #
-# `usual` behind the kind: what one part of this kind has, taken for all that say no more.
+# `usual` behind the kind: what one part of this kind has, taken for all that say no more. Where no standard asks for
+# it, only half of it is taken, as others may be made worse.
 #
 # Not in it, as their makers don't let programs read their data sheets: memories and processors of ST,
 # Microchip, Winbond, TI and Nordic. Those are named, so that nobody takes them for lasting for ever.
@@ -44,7 +45,7 @@ CR123A | cell | 1550 mAh | Panasonic CR123A
 BR2032 | cell | 200 mAh | Panasonic BR2032
 #
 # Memories: how often the same place can be written, and how long it remembers.
-CAT24C | memory | 1000000 times, 100 years | onsemi CAT24C256
+CAT24C | memory | 1000000 times at 25 °C, 100 years | onsemi CAT24C256
 GD25Q GD25LQ GD25B | memory | 100000 times, 20 years | GigaDevice SPI NOR flash
 ESP32-C6 | memory | 100000 times, 20 years | Espressif ESP32-C6
 24LC 24AA 24FC 24CS 24CM 24CW AT24C AT24M M24C M245 M242 M241 BR24 24C## | memory | - |
@@ -60,13 +61,13 @@ USB_MICRO USB_B_MICRO MICRO_USB MICROUSB MICRO-USB | plug usual | 10000 times | 
 USB_MINI USB_B_MINI MINI_USB MINIUSB MINI-USB | plug usual | 5000 times | the usual Mini-USB socket, as Hirose UX60
 USB_A USB-A USB_B USB-B USB_3 USB3 | plug usual | 1500 times | USB-IF, Cables and Connectors Class Document
 PJ-002A PJ-102AH | plug | 5000 times | CUI PJ-002A and PJ-102AH
-BARREL BARRELJACK BARREL_JACK DC_JACK DC-005 DC005 | plug usual | 5000 times | the usual barrel jack, as CUI PJ-002A
+BARREL BARRELJACK BARREL_JACK DC_JACK DC-005 DC005 | plug usual | 2500 times | half of what a CUI PJ-002A has, as nothing tells which barrel jack it is
 SJ-352 | plug | 5000 times | CUI SJ-352x-SMT
-JACK_3.5MM AUDIOJACK AUDIO_JACK PJ-320 | plug usual | 5000 times | the usual 3.5 mm jack, as CUI SJ-352x-SMT
+JACK_3.5MM AUDIOJACK AUDIO_JACK PJ-320 | plug usual | 2500 times | half of what a CUI SJ-352x-SMT has, as nothing tells which jack it is
 #
 # What fingers move.
 PTS645 | button | 100000 times | C&K PTS645
-SW_PUSH_6MM TACTILE TACT | button usual | 100000 times | the usual small push button, as C&K PTS645
+SW_PUSH_6MM TACTILE TACT | button usual | 50000 times | half of what a C&K PTS645 has, as nothing tells which button it is
 PEC11R | knob | 30000 times | Bourns PEC11R
 PTV09 | knob | 10000 times | Bourns PTV09
 3296 3296W 3296X 3296Y 3296P 3296Z | knob | 200 times | Bourns 3296
