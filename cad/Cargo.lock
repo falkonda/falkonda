@@ -1917,6 +1917,7 @@ dependencies = [
  "ecad-board",
  "ecad-connect",
  "ecad-drc",
+ "ecad-fill",
  "ecad-geom",
  "ecad-intent",
  "ecad-poly",
