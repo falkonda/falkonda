@@ -6,7 +6,7 @@
 //! current do (partial inductances), and what flows into a square flows out again. Conjugate gradients find the
 //! currents with the least energy among those.
 
-use crate::field::{BY, Wire, between_squares, between_upright};
+use crate::field::{BY, Wire, between_squares, between_upright, between_wires};
 use crate::sheet::{Grid, NONE, Sheet};
 use crate::wave::{C, Transform};
 use ecad_copper::solve::{Solver, Web};
@@ -189,8 +189,7 @@ impl<'a> Copper<'a> {
 
     /// Where a quick current goes that comes back under these wires, from any that fits what comes in and
     /// leaves.
-    pub fn quick(&self, start: Amps, wires: &[Wire], uprights: &[Upright]) -> Amps {
-        let field = Field::new(self);
+    pub fn quick(&self, field: &Field, start: Amps, wires: &[Wire], uprights: &[Upright]) -> Amps {
         let own = 1.5 * BY * self.step();
         let solver = self.solver(1.0 / own, |j| 1.0 / j.coil);
         // The nearest currents that let nothing gather anywhere.
@@ -201,7 +200,7 @@ impl<'a> Copper<'a> {
             };
             let mut gives = rest.clone();
             weigh(&mut gives);
-            let volts = solver.solve_until(vec![0.0; self.count], &self.out(&gives), 1e-6);
+            let volts = solver.solve_until(vec![0.0; self.count], &self.out(&gives), 1e-4);
             rest.each(&self.driven(&volts), |a, b| *a -= b);
             let mut out = rest.clone();
             weigh(&mut out);
@@ -229,6 +228,12 @@ impl<'a> Copper<'a> {
             way.each(&better, |a, b| *a = b + back * *a);
         }
         amps
+    }
+
+    /// The whole loop as a coil, in nanohenries: the signal, and the way back that these currents take.
+    pub fn coil(&self, field: &Field, amps: &Amps, wires: &[Wire], uprights: &[Upright]) -> f64 {
+        let copper = amps.times(&field.of(amps)) + 2.0 * amps.times(&self.over(wires, uprights));
+        copper + own_coil(wires, uprights)
     }
 
     /// The field of the signal over each piece of copper.
@@ -279,19 +284,62 @@ impl<'a> Copper<'a> {
     }
 }
 
+/// The signal alone, without a way back.
+fn own_coil(wires: &[Wire], uprights: &[Upright]) -> f64 {
+    let flat = |i: usize| {
+        let one = &wires[i];
+        let others = wires[i + 1..].iter().map(|w| 2.0 * one.amps * w.amps * between_wires(one, w));
+        one.amps * one.amps * between_wires(one, one) + others.sum::<f64>()
+    };
+    let upright = |a: &Upright| {
+        let each = uprights.iter().map(|b| {
+            let far = (a.0[0] - b.0[0]).hypot(a.0[1] - b.0[1]).max(a.2);
+            a.3 * b.3 * between_upright(far, a.1, b.1)
+        });
+        each.sum::<f64>()
+    };
+    (0..wires.len()).into_par_iter().map(flat).sum::<f64>() + uprights.iter().map(upright).sum::<f64>()
+}
+
+/// The coil if there were endless whole copper at the depth `planes` gives for each wire: the way back is then the
+/// signal as a mirror there would show it.
+pub fn least_coil(wires: &[Wire], planes: &[f64], uprights: &[Upright]) -> f64 {
+    let mirrored = |w: &Wire, z: f64| {
+        let turn = |p: [f64; 3]| [p[0], p[1], 2.0 * z - p[2]];
+        Wire { a: turn(w.a), b: turn(w.b), ..*w }
+    };
+    let flat = |i: usize| {
+        let one = &wires[i];
+        let each = wires.iter().zip(planes).map(|(w, &z)| {
+            // Nothing gets through the copper.
+            let is_apart = (one.a[2] - z) * (w.a[2] - z) < 0.0;
+            let coil = || between_wires(one, w) - between_wires(one, &mirrored(w, z));
+            if is_apart { 0.0 } else { one.amps * w.amps * coil() }
+        });
+        each.sum::<f64>()
+    };
+    // A hole comes back through others about a millimetre away.
+    let upright = |u: &Upright| between_upright(u.2, u.1, u.1) - between_upright(u.2.max(1.0), u.1, u.1);
+    (0..wires.len()).into_par_iter().map(flat).sum::<f64>() + uprights.iter().map(upright).sum::<f64>()
+}
+
 /// What currents in the copper do to each other.
-struct Field<'a> {
+pub struct Field<'a> {
     copper: &'a Copper<'a>,
     transform: Transform,
     side: usize,
     /// For each two sheets.
     waves: Vec<Vec<f64>>,
-    /// Between each two holes.
-    holes: Vec<f64>,
+    /// The rooms between one sheet and the next: for each two of them, what upright currents there do to each other.
+    rooms: Vec<Vec<f64>>,
+    /// For each hole its square and the rooms that it goes through. None for other joints.
+    holes: Vec<Option<(usize, std::ops::Range<usize>)>>,
+    /// What each joint does to itself beyond that.
+    own: Vec<f64>,
 }
 
 impl<'a> Field<'a> {
-    fn new(copper: &'a Copper<'a>) -> Field<'a> {
+    pub fn new(copper: &'a Copper<'a>) -> Field<'a> {
         let [w, h] = copper.grid.count;
         let side = (2 * w.max(h)).next_power_of_two();
         let (transform, step) = (Transform::new(side), copper.step());
@@ -318,17 +366,75 @@ impl<'a> Field<'a> {
             all.into_iter().map(|c| c.re).collect()
         };
         let waves = (0..many * many).into_par_iter().map(pair).collect();
-        let joints = &copper.joints;
-        let between = |i: usize| {
-            let (a, b) = (&joints[i / joints.len()], &joints[i % joints.len()]);
-            let (Some(one), Some(other)) = (a.deep, b.deep) else {
-                return if i / joints.len() == i % joints.len() { a.coil } else { 0.0 };
-            };
-            let far = (a.at[0] - b.at[0]).hypot(a.at[1] - b.at[1]);
-            if i / joints.len() == i % joints.len() { a.coil } else { between_upright(far.max(0.2), one, other) }
+        // Boards have thousands of holes, so what they do to each other goes over the squares, too.
+        let deep = &copper.deep;
+        let near = (0.5 * step).max(0.2);
+        let of_rooms = |far: f64, a: usize, b: usize| between_upright(far.max(near), [deep[a], deep[a + 1]], [deep[b], deep[b + 1]]);
+        let count = many - 1;
+        let room = |i: usize| {
+            let (a, b) = (i / count, i % count);
+            if b < a {
+                return Vec::new();
+            }
+            let turned = |v: usize| v.min(side - v) as f64;
+            let at = |i: usize| C { re: of_rooms(step * turned(i / side).hypot(turned(i % side)), a, b), im: 0.0 };
+            let mut all: Vec<C> = (0..side * side).map(at).collect();
+            transform.to_waves(&mut all);
+            all.into_iter().map(|c| c.re).collect()
         };
-        let holes = (0..joints.len() * joints.len()).into_par_iter().map(between).collect();
-        Field { copper, transform, side, waves, holes }
+        let has_holes = copper.joints.iter().any(|j| j.deep.is_some());
+        let rooms = (0..if has_holes { count * count } else { 0 }).into_par_iter().map(room).collect();
+        let hole = |j: &Joint| {
+            j.deep?;
+            let (a, b) = (j.ends[0].0, j.ends[1].0);
+            Some((j.ends[0].1, a.min(b)..a.max(b)))
+        };
+        let holes: Vec<_> = copper.joints.iter().map(hole).collect();
+        let own = |(j, h): (&Joint, &Option<(usize, std::ops::Range<usize>)>)| {
+            let Some((_, r)) = h else { return j.coil };
+            j.coil - r.clone().flat_map(|a| r.clone().map(move |b| (a, b))).map(|(a, b)| of_rooms(0.0, a.min(b), a.max(b))).sum::<f64>()
+        };
+        let own = copper.joints.iter().zip(&holes).map(own).collect();
+        Field { copper, transform, side, waves, rooms, holes, own }
+    }
+
+    /// What upright currents do to each hole.
+    fn of_holes(&self, amps: &[f64]) -> Vec<f64> {
+        let mut out: Vec<f64> = amps.iter().zip(&self.own).map(|(a, o)| a * o).collect();
+        if self.rooms.is_empty() {
+            return out;
+        }
+        let ([w, _], side) = (self.copper.grid.count, self.side);
+        let place = |square: usize| square / w * side + square % w;
+        let count = self.copper.sheets.len() - 1;
+        let from = |room: usize| {
+            let mut all = vec![C::default(); side * side];
+            for ((square, _), a) in self.holes.iter().zip(amps).filter_map(|(h, a)| Some((h.as_ref().filter(|h| h.1.contains(&room))?, a))) {
+                all[place(*square)].re += a;
+            }
+            self.transform.to_waves(&mut all);
+            all
+        };
+        let waves: Vec<Vec<C>> = (0..count).into_par_iter().map(from).collect();
+        let to = |b: usize| {
+            let mut sum = vec![C::default(); side * side];
+            for (a, from) in waves.iter().enumerate() {
+                let by = &self.rooms[a.min(b) * count + a.max(b)];
+                sum.iter_mut().zip(from).zip(by).for_each(|((s, f), k)| {
+                    s.re += f.re * k;
+                    s.im += f.im * k;
+                });
+            }
+            self.transform.back(&mut sum);
+            sum
+        };
+        let sums: Vec<Vec<C>> = (0..count).into_par_iter().map(to).collect();
+        for (o, h) in out.iter_mut().zip(&self.holes) {
+            if let Some((square, rooms)) = h {
+                *o += rooms.clone().map(|r| sums[r][place(*square)].re).sum::<f64>();
+            }
+        }
+        out
     }
 
     fn of(&self, amps: &Amps) -> Amps {
@@ -359,8 +465,6 @@ impl<'a> Field<'a> {
             rows.zip(&self.copper.sheets[b].goes_on).map(only).collect()
         };
         let flat = (0..many).into_par_iter().map(one).collect();
-        let count = amps.joints.len();
-        let row = |i: usize| self.holes[i * count..][..count].iter().zip(&amps.joints).map(|(m, a)| m * a).sum();
-        Amps { flat, joints: (0..count).into_par_iter().map(row).collect() }
+        Amps { flat, joints: self.of_holes(&amps.joints) }
     }
 }

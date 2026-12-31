@@ -83,6 +83,7 @@ stands alone, so the window and the `ecad` command use the same code. How they f
 | `fields` | Electromagnetic fields in space, followed through time, for antennas |
 | `antenna` | Antennas made of the copper of a board, and what a network analyzer would see of them |
 | `vna` | A network analyzer for boards that are not built yet, and the small parts that match an antenna or tune an NFC coil. In the app with F12: click an antenna or two pads |
+| `returns` | Where the current of a fast signal comes back in the copper below, which gaps it has to go round, and what helps |
 | `noise` | What a board sends out by accident: which signal or regulator, by which cable, and how that stands to the FCC and CE limits. An estimate, never a pass |
 | `channel` | Fast signals of a finished board as such networks: what each receiver sees, whether that is enough, why, and what would make it better |
 | `import` | What designs of other programs become: one model, one writer and a report of what differs, for all formats |

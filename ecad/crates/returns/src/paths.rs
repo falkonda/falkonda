@@ -12,8 +12,8 @@ pub struct Dot {
     pub layer: Layer,
 }
 
-/// How many ways there are.
-const COUNT: usize = 48;
+/// How many ways there are. Fewer are enough to look at, but what half of them do would then be by chance.
+const COUNT: usize = 320;
 /// Over how many squares on both sides corners are made round.
 const ROUND: usize = 3;
 

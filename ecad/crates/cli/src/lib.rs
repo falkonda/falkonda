@@ -332,8 +332,9 @@ ecad: tools for KiCad boards and schematics
   ecad noise BOARD [NET=MHZ...] which signals and regulators a test house would hear, with which cable, against
                                 FCC and CE limits, and what makes them quieter. An estimate, never a pass
       --all                     each of them, not only the ten loudest
-  ecad returns BOARD [NET...]   where the current of a signal comes back: how much of it right below the track, how
-                                far the rest goes aside, and how large that loop is; without NET all fast ones
+  ecad returns BOARD [NET...]   where the current of a signal comes back in the copper below: the gaps it has to go
+                                around, what makes them, whether that does harm, and what to do about it
+      --all                     every fast signal, not only those where it does harm
   ecad impedance BOARD [NET|PART...]
                                 whether each chip gets its current without its supply shaking: the
                                 impedance of the supply from 10 kHz to 1 GHz with all capacitors and

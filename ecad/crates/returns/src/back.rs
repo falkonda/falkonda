@@ -3,9 +3,9 @@
 use crate::field::{Wire, between_upright};
 use crate::paths::{Dot, paths};
 use crate::sheet::{Grid, Sheet};
-use crate::solve::{Amps, Copper, Joint, Upright};
+use crate::solve::{Amps, Copper, Field, Joint, Upright, least_coil};
 use crate::way::{Step, Way};
-use ecad_advice::Advisor;
+use ecad_advice::{Advisor, Trouble};
 use ecad_board::{Board, Layer, NetId, PadKind};
 use ecad_geom::{MM, Pt, Rect};
 use ecad_roles::{Kind, NetKind, PadRef};
@@ -13,6 +13,10 @@ use ecad_signal::Stack;
 
 /// How many squares there are along the longer side.
 const ACROSS: usize = 128;
+/// The same for a single signal that somebody looks at.
+const FINELY: usize = 256;
+/// So many ways are kept for eyes.
+const SHOWN: usize = 48;
 /// The smallest squares, in nanometres.
 const LEAST: f64 = 100_000.0;
 /// How far around the signal the copper is looked at, in millimetres.
@@ -64,10 +68,12 @@ pub struct Spread {
     pub worst: Option<Pt>,
     /// The area of the loop that signal and way back make, in square millimetres.
     pub area: f64,
+    /// That loop as a coil, in nanohenries.
+    pub coil: f64,
 }
 
 /// A signal with its way back.
-#[derive(Clone, PartialEq, Debug)]
+#[derive(Clone, Debug)]
 pub struct Back {
     /// Two for a pair.
     pub ways: Vec<Way>,
@@ -81,6 +87,10 @@ pub struct Back {
     /// The area of the loop if there were copper everywhere on the layer next to the track. That says nothing
     /// about a pair.
     pub least: f64,
+    /// The same loop as a coil, in nanohenries.
+    pub least_coil: f64,
+    /// Where the current has to leave its way, the worst first, also what the signal bears.
+    pub troubles: Vec<Trouble>,
 }
 
 /// Why there is no answer.
@@ -110,11 +120,11 @@ fn mm(p: Pt) -> [f64; 2] {
     [p.x, p.y].map(|v| f64::from(v) / f64::from(MM))
 }
 
-/// How deep the middle of each layer is, in millimetres.
+/// How deep each layer is, in millimetres. Quick currents flow on the faces that look at each other, so what
+/// counts is what lies between those.
 fn depth(stack: &Stack, layer: Layer) -> f64 {
     let first = stack.copper[0].layer;
-    let half = (stack.thickness(first) + stack.thickness(layer)) / 2.0;
-    if first == layer { 0.0 } else { stack.distance(first, layer).unwrap_or(0.0) + half }
+    if first == layer { 0.0 } else { stack.distance(first, layer).unwrap_or(0.0) }
 }
 
 /// The signal as wires, with the current that each line carries.
@@ -124,8 +134,8 @@ fn wires(stack: &Stack, ways: &[Way]) -> (Vec<Wire>, Vec<Upright>) {
         for step in &way.steps {
             let mut line = |from: Pt, to: Pt, layer: Layer, width: f64| {
                 let ([ax, ay], [bx, by], z) = (mm(from), mm(to), depth(stack, layer));
-                // Wires that act on themselves as a flat track does.
-                let thick = 0.2235 * (width + stack.thickness(layer));
+                // Wires that act on themselves as a flat track does whose current is on its outside.
+                let thick = 0.25 * width + 0.34 * stack.thickness(layer);
                 let next = Wire { a: [ax, ay, z], b: [bx, by, z], thick, amps };
                 match flat.last_mut() {
                     // The same way on.
@@ -259,9 +269,40 @@ impl Ground<'_> {
     }
 }
 
+/// The nets that carry one signal: those that small parts join to it, and the other line of a pair.
+pub fn nets_of(advisor: &Advisor, net: NetId) -> Vec<NetId> {
+    let mut out = vec![net];
+    out.extend(advisor.intent.line(net));
+    let partners: Vec<NetId> = out.iter().filter_map(|&n| advisor.intent.net(n).partner).collect();
+    for p in partners {
+        out.push(p);
+        out.extend(advisor.intent.line(p));
+    }
+    out.sort_by_key(|n| n.0);
+    out.dedup();
+    out
+}
+
+/// How many times more a signal throws back somewhere on its way than it bears, from 1 on where that does harm.
+/// This takes no time beside [`Back::of`].
+pub fn harm(advisor: &Advisor, net: NetId) -> f64 {
+    let all = nets_of(advisor, net).into_iter().filter_map(|n| advisor.troubles(n).into_iter().next());
+    all.map(|t| t.part / t.bearable).fold(0.0, f64::max)
+}
+
 impl Back {
     /// Works out one signal: the net, those that small parts join to it, and the other line of a pair.
     pub fn of(advisor: &Advisor, board: &Board, net: NetId) -> Result<Back, Fault> {
+        // Sharing work is cheaper from inside of the threads that do it.
+        rayon::scope(|_| Back::with(advisor, board, net, ACROSS))
+    }
+
+    /// The same with squares half as large, which takes about five times as long.
+    pub fn finely(advisor: &Advisor, board: &Board, net: NetId) -> Result<Back, Fault> {
+        rayon::scope(|_| Back::with(advisor, board, net, FINELY))
+    }
+
+    fn with(advisor: &Advisor, board: &Board, net: NetId, across: usize) -> Result<Back, Fault> {
         let mut way = Way::of(advisor, board, net, None).ok_or(Fault::NoWay)?;
         let mut ways = Vec::new();
         let partner = way.nets.iter().find_map(|&n| advisor.intent.net(n).partner);
@@ -275,14 +316,22 @@ impl Back {
             }
         }
         ways.insert(0, way);
+        let mut troubles: Vec<Trouble> = ways.iter().flat_map(|w| &w.nets).flat_map(|&n| advisor.troubles(n)).collect();
+        troubles.sort_by(|a, b| (b.part / b.bearable).total_cmp(&(a.part / a.bearable)));
         // More of the board only if the way back is not found near the signal.
-        match Back::within(advisor, board, &ways, AROUND) {
-            Err(Fault::Apart | Fault::NoCopper) => Back::within(advisor, board, &ways, f64::INFINITY),
+        let near = match Back::within(advisor, board, &ways, AROUND, across) {
+            Err(Fault::Apart | Fault::NoCopper) => Back::within(advisor, board, &ways, f64::INFINITY, across),
             other => other,
-        }
+        };
+        Ok(Back { troubles, ..near? })
     }
 
-    fn within(advisor: &Advisor, board: &Board, ways: &[Way], around: f64) -> Result<Back, Fault> {
+    /// Whether something about it does harm, and not only looks bad.
+    pub fn is_flaw(&self) -> bool {
+        self.troubles.iter().any(Trouble::is_flaw)
+    }
+
+    fn within(advisor: &Advisor, board: &Board, ways: &[Way], around: f64, across: usize) -> Result<Back, Fault> {
         let stack = &advisor.lines.stack;
         let points = ways.iter().flat_map(|w| &w.steps).flat_map(|s| match *s {
             Step::Track { from, to, .. } | Step::Part { from, to, .. } => [from, to],
@@ -304,7 +353,7 @@ impl Back {
         if area.max.x <= area.min.x || area.max.y <= area.min.y {
             return Err(Fault::NoCopper);
         }
-        let grid = Grid::new(area, ACROSS, LEAST);
+        let grid = Grid::new(area, across, LEAST);
 
         let used: Vec<Layer> = ways.iter().flat_map(|w| &w.steps).filter_map(|s| match s {
             Step::Track { layer, .. } => Some(*layer),
@@ -343,7 +392,15 @@ impl Back {
             feeds = vec![(b, 1.0), (a, -1.0)];
         }
         let slow = copper.slow(&feeds);
-        let quick = copper.quick(slow.clone(), &flat, &upright);
+        let field = Field::new(&copper);
+        let quick = copper.quick(&field, slow.clone(), &flat, &upright);
+        let nearest = |w: &Wire| {
+            let far = |z: &&f64| (**z - w.a[2]).abs();
+            // Its own layer is no plane for it.
+            let others = copper.deep.iter().filter(|z| far(z) > 1e-6);
+            others.min_by(|a, b| far(a).total_cmp(&far(b))).copied().unwrap_or(w.a[2] + 1.5)
+        };
+        let planes: Vec<f64> = flat.iter().map(nearest).collect();
 
         // From a track to the copper next to it.
         let to_copper = |layer: Layer| {
@@ -361,13 +418,16 @@ impl Back {
         let height = least / tracks.iter().map(|t| t.0).sum::<f64>().max(1e-9);
         // Nearly all of it is within three times the height, if nothing is in its way.
         let reach = NEAR.max(3.0 * height);
-        let view = View { copper: &copper, ways, ends, wires: &flat, uprights: &upright, parts: &parts, reach };
+        let view =
+            View { copper: &copper, field: &field, ways, ends, wires: &flat, uprights: &upright, parts: &parts, reach };
         Ok(Back {
             grid,
             quick: view.spread(&quick),
             slow: ends.map(|_| view.spread(&slow)),
             reach,
             least,
+            least_coil: least_coil(&flat, &planes, &upright),
+            troubles: Vec::new(),
             ways: ways.to_vec(),
         })
     }
@@ -381,6 +441,7 @@ impl Back {
 /// All that is needed to say what some currents mean.
 struct View<'a> {
     copper: &'a Copper<'a>,
+    field: &'a Field<'a>,
     ways: &'a [Way],
     ends: Option<[(usize, usize); 2]>,
     wires: &'a [Wire],
@@ -416,13 +477,15 @@ impl View<'_> {
             part,
         };
         let jumps = copper.joints.iter().zip(&amps.joints).zip(self.parts).map(jump).collect();
-        let paths = self.ends.map_or(Vec::new(), |[start, end]| paths(copper, amps, end, start));
+        let mut paths = self.ends.map_or(Vec::new(), |[start, end]| paths(copper, amps, end, start));
         let half = self.half(&paths);
+        paths.truncate(SHOWN);
         Spread {
             near: if self.ends.is_some() { self.near(&flats) } else { self.on_the_other(&flats) },
             aside: half.map_or(0.0, |h| h.0),
             worst: half.map(|h| h.1),
             area: self.area(amps),
+            coil: self.copper.coil(self.field, amps, self.wires, self.uprights),
             flats,
             jumps,
             paths,

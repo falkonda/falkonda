@@ -9,7 +9,9 @@ pub mod sheet;
 pub mod solve;
 mod wave;
 mod way;
+mod words;
 
-pub use back::{Back, Fault, Flat, Jump, Spread};
+pub use back::{Back, Fault, Flat, Jump, Spread, harm, nets_of};
 pub use paths::Dot;
 pub use way::{Step, Way};
+pub use words::{Words, bears};

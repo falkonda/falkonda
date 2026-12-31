@@ -4,45 +4,44 @@
 use crate::app::{App, Command};
 use crate::document::Target;
 use crate::film::Films;
-use crate::icons::Icon;
 use crate::noise::{head, says, short};
 use crate::power::{MAP, row};
 use crate::theme::{self, Color};
 use crate::ui::{Area, Side, Ui, text};
-use ecad_advice::Advisor;
+use ecad_advice::{Advisor, Trouble};
 use ecad_board::{Board, Layer, NetId};
 use ecad_geom::{MM, Pt, Rect};
 use ecad_project::Picture;
-use ecad_returns::{Back, Spread, Step, Way};
+use ecad_guide::{Change, Mark, Shape};
+use ecad_returns::{Back, Spread, Step, Way, nets_of};
 use ecad_roles::NetKind;
 use ecad_rules::Rules;
 use ecad_scene::{Item, Scene, Sheet, Source, Surface, Tile};
 use ecad_shape::Places;
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Receiver, TryRecvError, channel};
 use std::sync::{Arc, Weak};
 
 /// Rows of the list, as long as nobody asks for more.
 const FEW: usize = 12;
-/// So many signals are compared, the longest ones.
-const MOST: usize = 80;
+
+/// Places on the way of a signal that are listed. The worst come first.
+const PLACES: usize = 8;
 /// How many seconds a dot takes from one end to the other.
 const LAP: f64 = 3.2;
 /// Dots on a track are so far apart, in points.
 const APART: f64 = 26.0;
 /// Pixels of the glow for each square of the calculation.
 const FINE: usize = 3;
-/// Where more than this comes back beside the track, it is worth a word.
-const GOOD: f64 = 0.6;
 
 /// What the list says of a signal.
-#[derive(Clone, PartialEq, Debug)]
 struct Brief {
     net: String,
-    near: f64,
-    aside: f64,
-    /// How many times larger the loop is than it had to be. Not for a pair.
-    times: Option<f64>,
+    is_pair: bool,
+    /// Its tracks don't lead from one part to another yet.
+    is_open: bool,
+    length: f64,
+    /// What does harm on its way: how many times more than the signal bears, and how far aside the current goes.
+    harm: Option<(f64, Option<f64>)>,
 }
 
 /// The signal that is shown.
@@ -52,29 +51,16 @@ struct One {
     /// The ends, and the parts between them.
     from: String,
     to: String,
-    /// The name of the ground part near the worst place, and of capacitors that carry much of it.
-    near: Option<String>,
+    /// Capacitors that carry much of it.
     caps: Vec<String>,
 }
 
 enum News {
     One(Box<Result<One, String>>),
-    Brief(Brief),
-    /// How many signals there are to be compared, and of how many.
-    Count(usize, usize),
-    Done,
+    /// All fast signals, the worst first.
+    List(Vec<Brief>),
 }
 
-struct Running {
-    stop: Arc<AtomicBool>,
-    news: Receiver<News>,
-}
-
-impl Drop for Running {
-    fn drop(&mut self) {
-        self.stop.store(true, Ordering::Relaxed);
-    }
-}
 
 #[derive(Default)]
 pub(crate) struct Returns {
@@ -82,14 +68,11 @@ pub(crate) struct Returns {
     /// The board that this is about, and the signal of it.
     board: Weak<Board>,
     net: Option<String>,
-    /// Somebody has picked it.
-    is_picked: bool,
     one: Option<Result<One, String>>,
     list: Vec<Brief>,
-    count: (usize, usize),
     /// The shown signal, and the list of all.
-    running: Option<Running>,
-    listing: Option<Running>,
+    running: Option<Receiver<News>>,
+    listing: Option<Receiver<News>>,
     is_slow: bool,
     is_whole: bool,
     /// The glow is new.
@@ -98,12 +81,16 @@ pub(crate) struct Returns {
 
 enum Pressed {
     Close,
+    /// Look at one of the places where the current leaves its way.
+    Place(Rect),
+    /// Do what is offered for it.
+    Fix(usize),
     Net(String),
     Slow(bool),
 }
 
-fn sent(news: &Option<Running>) -> Result<News, TryRecvError> {
-    news.as_ref().map_or(Err(TryRecvError::Empty), |r| r.news.try_recv())
+fn sent(news: &Option<Receiver<News>>) -> Result<News, TryRecvError> {
+    news.as_ref().map_or(Err(TryRecvError::Empty), |r| r.try_recv())
 }
 
 fn advisor(board: &Board, older: Option<Arc<Advisor>>) -> Advisor {
@@ -126,36 +113,39 @@ fn one(advisor: &Advisor, board: &Board, net: NetId) -> Result<One, String> {
     let mut caps: Vec<String> = caps.filter_map(|j| j.part.map(name)).collect();
     caps.dedup();
     caps.truncate(4);
-    let near = back.quick.worst.and_then(|w| {
-        let far = |p: &u32| mm(board.footprints[*p as usize].transform.translate, w);
-        let parts = (0..board.footprints.len() as u32).filter(|p| far(p) < 6.0);
-        parts.min_by(|a, b| far(a).total_cmp(&far(b))).map(name)
-    });
-    Ok(One { back, net, from, to, near, caps })
+    Ok(One { back, net, from, to, caps })
 }
 
-/// All fast signals of the board, the longest first.
-fn fast(advisor: &Advisor, board: &Board) -> Vec<NetId> {
+/// All fast signals of the board, the worst first, then the longest. What does harm is known at once, only the
+/// picture of the current takes time.
+fn fast(advisor: &Advisor, board: &Board) -> Vec<Brief> {
     let mut length = vec![0.0; board.nets.len()];
     for t in &board.tracks {
         length[t.net.0 as usize] += mm(t.start, t.end);
     }
     let all = (0..board.nets.len() as u32).map(NetId);
     let is_fast = |n: &NetId| length[n.0 as usize] > 0.0 && advisor.intent.net(*n).bus.is_fast();
-    let mut all: Vec<NetId> = all.filter(is_fast).collect();
-    all.sort_by(|a, b| length[b.0 as usize].total_cmp(&length[a.0 as usize]));
-    all
-}
-
-impl Brief {
-    fn is_bad(&self) -> bool {
-        self.times.is_some_and(|t| t > 2.5) && self.aside > 3.0
+    let mut done = vec![false; board.nets.len()];
+    let mut out = Vec::new();
+    for net in all.filter(is_fast) {
+        if done[net.0 as usize] {
+            continue;
+        }
+        let nets = nets_of(advisor, net);
+        nets.iter().for_each(|n| done[n.0 as usize] = true);
+        let parts = nets.iter().filter_map(|&n| advisor.troubles(n).into_iter().next()).filter(|t| t.is_flaw());
+        let harm = parts.map(|t| (t.part / t.bearable, t.aside)).max_by(|a, b| a.0.total_cmp(&b.0));
+        out.push(Brief {
+            net: board.nets[net.0 as usize].to_string(),
+            is_pair: nets.iter().any(|n| advisor.intent.net(*n).partner.is_some()),
+            is_open: Way::of(advisor, board, net, None).is_none(),
+            length: nets.iter().map(|n| length[n.0 as usize]).sum(),
+            harm,
+        });
     }
-}
-
-/// How much one had to look at a signal: the larger, the sooner.
-fn worry(b: &Brief) -> f64 {
-    b.times.unwrap_or(0.0)
+    let worry = |b: &Brief| (b.harm.map_or(0.0, |h| h.0), !b.is_open, b.length);
+    out.sort_by(|a, b| worry(b).partial_cmp(&worry(a)).unwrap_or(std::cmp::Ordering::Equal));
+    out
 }
 
 impl App {
@@ -218,23 +208,10 @@ impl App {
                 }
             }
         }
-        let mut better = None;
-        loop {
-            let of = &mut self.returns;
-            match sent(&of.listing) {
-                Ok(News::Brief(b)) => {
-                    let at = of.list.partition_point(|o| worry(o) >= worry(&b));
-                    of.list.insert(at, b);
-                }
-                Ok(News::Count(shown, all)) => of.count = (shown, all),
-                Ok(_) | Err(TryRecvError::Disconnected) => {
-                    of.listing = None;
-                    // The one with the largest loop is the one to look at.
-                    let worst = of.list.first().filter(|b| b.is_bad() && !of.is_picked);
-                    better = worst.map(|b| b.net.clone());
-                }
-                Err(TryRecvError::Empty) => break,
-            }
+        match sent(&self.returns.listing) {
+            Ok(News::List(all)) => (self.returns.list, self.returns.listing) = (all, None),
+            Ok(_) | Err(TryRecvError::Disconnected) => self.returns.listing = None,
+            Err(TryRecvError::Empty) => {}
         }
         let picked = self.picked_signal();
         let Some(doc) = &self.doc else { return };
@@ -245,14 +222,12 @@ impl App {
         let board = doc.board.clone();
         if is_new {
             self.returns.board = Arc::downgrade(&board);
-            (self.returns.list, self.returns.count) = (Vec::new(), (0, 0));
+            self.returns.list = Vec::new();
             self.returns.listing = Some(self.list_signals(board.clone()));
         }
-        // The first of the list is the one to look at, if nobody has picked one.
-        let first = || self.returns.list.first().map(|b| b.net.clone());
-        let is_picked = picked.is_some();
-        let goal = picked.or(better).or_else(|| self.returns.net.clone()).or_else(first);
-        self.returns.is_picked |= is_picked;
+        // The worst is the one to look at, if nobody has picked one.
+        let first = || self.returns.list.iter().find(|b| !b.is_open).map(|b| b.net.clone());
+        let goal = picked.or_else(|| self.returns.net.clone()).or_else(first);
         if goal.is_some() && (is_new || goal != self.returns.net) {
             let net = goal.as_ref().and_then(|g| board.nets.iter().position(|n| **n == **g));
             self.returns.net = goal;
@@ -265,7 +240,7 @@ impl App {
         }
     }
 
-    fn look_at_signal(&self, board: Arc<Board>, net: NetId) -> Running {
+    fn look_at_signal(&self, board: Arc<Board>, net: NetId) -> Receiver<News> {
         let (send, news) = channel();
         let (older, wake) = (self.guide.advisor(), self.wake.clone());
         self.compute.pool.spawn(move || {
@@ -277,49 +252,20 @@ impl App {
                 wake();
             }
         });
-        Running { stop: Arc::default(), news }
+        news
     }
 
-    fn list_signals(&self, board: Arc<Board>) -> Running {
-        let (sender, news) = channel();
-        let stop: Arc<AtomicBool> = Arc::default();
-        let (older, wake, compute) =
-            (self.guide.advisor(), self.wake.clone(), self.compute.clone());
-        let is_stopped = stop.clone();
-        std::thread::spawn(move || {
+    fn list_signals(&self, board: Arc<Board>) -> Receiver<News> {
+        let (send, news) = channel();
+        let (older, wake) = (self.guide.advisor(), self.wake.clone());
+        self.compute.pool.spawn(move || {
             let own = Board::clone(&board);
             drop(board);
-            let send = |news| {
-                if sender.send(news).is_ok() {
-                    wake();
-                }
-            };
-            let advisor = compute.pool.install(|| advisor(&own, older));
-            let all = fast(&advisor, &own);
-            send(News::Count(all.len().min(MOST), all.len()));
-            let mut done: Vec<NetId> = Vec::new();
-            for &net in &all[..all.len().min(MOST)] {
-                if is_stopped.load(Ordering::Relaxed) {
-                    return;
-                }
-                if done.contains(&net) {
-                    continue;
-                }
-                let Ok(back) = compute.pool.install(|| Back::of(&advisor, &own, net)) else {
-                    continue;
-                };
-                done.extend(back.ways.iter().flat_map(|w| &w.nets));
-                let (q, is_pair) = (&back.quick, back.ways.len() == 2);
-                send(News::Brief(Brief {
-                    net: own.nets[net.0 as usize].to_string(),
-                    near: q.near,
-                    aside: q.aside,
-                    times: (!is_pair).then(|| q.area / back.least.max(1e-6)),
-                }));
+            if send.send(News::List(fast(&advisor(&own, older), &own))).is_ok() {
+                wake();
             }
-            send(News::Done);
         });
-        Running { stop, news }
+        news
     }
 
     /// The glow, if it is another one than before.
@@ -344,7 +290,6 @@ impl App {
         let point = camera.scale() / k * f64::from(MM);
         let is_moving = self.films() == Films::Moving;
         let lap = if is_moving { (self.now / LAP).fract() } else { 0.0 };
-        let is_slow = self.returns.is_slow && one.back.slow.is_some();
         let (back, spread) = (&one.back, one.back.spread(self.returns.is_slow));
         self.ui.clipped(design, |ui| {
             for way in &back.ways {
@@ -367,10 +312,8 @@ impl App {
                     }
                 }
             }
-            if let (true, Some(p)) = (one.is_far() && !is_slow, spread.worst) {
-                let ([x, y], r) = (at(p), 9.0);
-                let ring = Area::new(x - r, y - r, 2.0 * r, 2.0 * r);
-                ui.frame(ring, r, theme::WARNING.fade(0.25), theme::WARNING);
+            for t in back.troubles.iter().rev() {
+                mark_trouble(ui, t, &at, point);
             }
             for (way, sign) in back.ways.iter().zip([1.0, -1.0]) {
                 let line = Lengths::of(points(way).into_iter());
@@ -394,23 +337,15 @@ impl App {
         self.dock(area);
         let mut of = std::mem::take(&mut self.returns);
         let mut pressed = None;
-        let mut helps = Vec::new();
-        if let (Some(Ok(one)), Some(path)) = (&of.one, self.guide.path()) {
-            helps = path
-                .steps
-                .iter()
-                .flat_map(|s| &s.tips)
-                .filter(|t| is_about(t, one, self.doc.as_ref()))
-                .map(|t| t.says.clone())
-                .collect();
-        }
         if let Some(doc) = &self.doc {
-            pressed = of.show(&mut self.ui, doc, area, &helps);
+            pressed = of.show(&mut self.ui, doc, area);
         }
         self.returns = of;
         match pressed {
             None => {}
             Some(Pressed::Close) => self.returns_or_not(),
+            Some(Pressed::Place(area)) => self.zoom_to(area.grown(2 * MM)),
+            Some(Pressed::Fix(i)) => self.mend_way_back(i),
             Some(Pressed::Slow(is_slow)) => {
                 (self.returns.is_slow, self.returns.is_fresh) = (is_slow, true);
                 self.changed.all();
@@ -421,6 +356,25 @@ impl App {
                 self.zoom_to_selection();
             }
         }
+    }
+
+    /// Does what is offered for a place on the way, unless the board has changed since.
+    fn mend_way_back(&mut self, i: usize) {
+        let Some(Ok(one)) = &self.returns.one else { return };
+        let Some(fix) = one.back.troubles.get(i).and_then(|t| t.fix.clone()) else { return };
+        let is_same = self.doc.as_ref().is_some_and(|d| {
+            std::ptr::eq(self.returns.board.as_ptr(), Arc::as_ptr(&d.board)) && self.returns.running.is_none()
+        });
+        if let (true, Change::Board(change)) = (is_same, fix.change) {
+            self.change(&fix.label, |e| change(e).map(|()| None));
+        }
+    }
+
+    /// What is said about the shown signal, whether it does harm, and how many places are marked on its way.
+    pub fn way_back_says(&self) -> Option<(String, bool, usize)> {
+        let one = self.returns.one.as_ref()?.as_ref().ok()?;
+        let words = one.back.words();
+        Some((words.head, words.is_flaw, one.back.troubles.len()))
     }
 
     /// The signal whose way back is shown: its name, the part of the current near the track, and how far
@@ -437,16 +391,39 @@ impl App {
     }
 }
 
-/// A tip about the way back of this signal.
-fn is_about(tip: &ecad_guide::Tip, one: &One, doc: Option<&crate::document::Document>) -> bool {
-    let of = |n: &NetId| {
-        doc.is_some_and(|d| {
-            let name = short(d.net_name(*n));
-            tip.title.split(' ').any(|w| w == name)
-        })
+/// A place with the detour around it.
+fn surroundings(t: &Trouble) -> Rect {
+    let of = |m: &Mark| match &m.shape {
+        Shape::Point(p) => vec![*p],
+        Shape::Line(all) | Shape::Area(all) => all.clone(),
     };
-    matches!(tip.key, "plane-gap" | "return-via")
-        && one.back.ways.iter().flat_map(|w| &w.nets).any(of)
+    Rect::of(t.marks.iter().flat_map(of).chain([t.at]))
+}
+
+/// The colour of a place where the current leaves its way.
+fn of_trouble(t: &Trouble) -> Color {
+    if t.is_flaw() { theme::WARNING } else { theme::TEXT.fade(0.7) }
+}
+
+/// The stretch of the track without copper below it, between two brims, or a ring where it changes the layer.
+fn mark_trouble(ui: &mut Ui, t: &Trouble, at: &impl Fn(Pt) -> [f32; 2], point: f64) {
+    let color = of_trouble(t);
+    let (Some(first), Some(last)) = (t.over.first(), t.over.last()) else {
+        let ([x, y], r) = (at(t.at), 9.0);
+        ui.frame(Area::new(x - r, y - r, 2.0 * r, 2.0 * r), r, color.fade(0.25), color);
+        return;
+    };
+    let wide = (0.5 * point).clamp(7.0, 16.0) as f32;
+    for pair in t.over.windows(2) {
+        ui.line(at(pair[0]), at(pair[1]), wide, color.fade(0.45));
+    }
+    // The brims, across the track.
+    let ([ax, ay], [bx, by]) = (at(*first), at(*last));
+    let long = (bx - ax).hypot(by - ay).max(1e-3);
+    let across = [-(by - ay) / long * wide, (bx - ax) / long * wide];
+    for [x, y] in [[ax, ay], [bx, by]] {
+        ui.line([x - across[0], y - across[1]], [x + across[0], y + across[1]], 2.0, color);
+    }
 }
 
 /// The colour of what flows in a layer.
@@ -589,46 +566,6 @@ fn shares(s: &Spread) -> Vec<(Layer, f64)> {
     out
 }
 
-impl One {
-    /// Whether half of the current goes around something.
-    fn is_far(&self) -> bool {
-        self.back.ways.len() == 1 && self.back.quick.aside > 3.0 * self.back.reach
-    }
-
-    /// What is good or bad about it, in one line, and why that matters.
-    fn verdict(&self, is_slow: bool) -> (String, Color, String) {
-        let s = &self.back.quick;
-        if self.back.ways.len() == 2 {
-            let other = 100.0 * s.near;
-            let head = format!("{other:.0} % comes back on the other line");
-            let why = "The two lines of a pair carry the same current in opposite ways, so they are the way back of each other. Keep them side by side all the way.";
-            return (head, theme::TEXT, why.to_owned());
-        }
-        if is_slow {
-            let head = "A slow signal takes the shortest way".to_owned();
-            let why = "Slow currents go where the resistance is least, all over the copper. Fast ones stay right below their track, as that makes the smallest magnetic field.";
-            return (head, theme::TEXT, why.to_owned());
-        }
-        let far = self.is_far();
-        if !far && s.near >= GOOD {
-            let head = "Good: it comes back right below".to_owned();
-            let why = "Signal and way back are close to each other, so the loop is small. A small loop sends little noise and picks up little.";
-            return (head, theme::TEXT, why.to_owned());
-        }
-        if far {
-            let place = self.near.as_ref().map_or(String::new(), |p| format!(" near {p}"));
-            let head = format!("Half of it goes {:.0} mm aside", s.aside);
-            let why = format!(
-                "The copper below the track does not lead it back, and it takes a detour{place}. Signal and way back make a large loop there, which works like an antenna."
-            );
-            return (head, theme::WARNING, why);
-        }
-        let head = "It spreads beside the track".to_owned();
-        let why = "The copper below is far away or has gaps, so the way back is wider than it could be. A layer of ground right below the track would hold it together.";
-        (head, theme::WARNING, why.to_owned())
-    }
-}
-
 /// A line with a value at the right.
 fn fact(ui: &mut Ui, at: Area, y: &mut f32, words: &str, value: &str, swatch: Option<Color>) {
     let mut line = Area::new(at.x, *y, at.w, theme::ROW).inset(14.0, 0.0);
@@ -646,25 +583,14 @@ fn square_mm(v: f64) -> String {
 }
 
 impl Returns {
-    fn show(
-        &mut self,
-        ui: &mut Ui,
-        doc: &crate::document::Document,
-        area: Area,
-        helps: &[String],
-    ) -> Option<Pressed> {
+    fn show(&mut self, ui: &mut Ui, doc: &crate::document::Document, area: Area) -> Option<Pressed> {
         let mut pressed = None;
         let mut rest = area;
-        let mut top = rest.cut_top(40.0).inset(14.0, 5.0);
-        if ui.icon_button("close returns", top.cut_right(30.0), Icon::Close, false) {
+        let top = rest.cut_top(theme::HEAD_ROW);
+        if ui.closable(top, "Where the current flows", "", "close returns") {
             pressed = Some(Pressed::Close);
         }
-        ui.text(
-            top,
-            Side::Left,
-            "Where the current flows",
-            text(theme::BODY, theme::TEXT).semibold(),
-        );
+        rest.cut_top(8.0);
         let is_busy = self.running.is_some();
         ui.scrolled("returns", rest, |ui, at| {
             let mut y = at.y;
@@ -677,29 +603,30 @@ impl Returns {
                     says(ui, at, &mut y, "Click on another track to see its current.", theme::QUIET);
                 }
                 Some(Ok(one)) => {
-                    if let Some(p) = show_one(ui, doc, at, &mut y, one, self.is_slow, is_busy, helps) {
+                    if let Some(p) = show_one(ui, doc, at, &mut y, one, self.is_slow, is_busy) {
                         pressed = Some(p);
                     }
                 }
             }
             if !self.list.is_empty() || self.listing.is_some() {
-                let (shown, all) = self.count;
-                let count = match self.listing.is_some() {
-                    true => "Working…".to_owned(),
-                    false if shown < all => format!("the {shown} longest of {all}"),
-                    false => String::new(),
+                let bad = self.list.iter().filter(|b| b.harm.is_some()).count();
+                let count = match (self.listing.is_some(), bad) {
+                    (true, _) => "Working…".to_owned(),
+                    (false, 0) => format!("all {} fine", self.list.len()),
+                    (false, n) => format!("{n} of {} not fine", self.list.len()),
                 };
-                head(ui, at, &mut y, "Fast signals, the largest loops first", &count);
+                head(ui, at, &mut y, "Fast signals, the worst first", &count);
             }
             let few = if self.is_whole || self.list.len() <= FEW + 1 { self.list.len() } else { FEW };
             for b in &self.list[..few] {
                 let is_now = self.net.as_ref() == Some(&b.net);
                 let (inner, clicked) = row(ui, at, &mut y, theme::ROW, ("signal back", &b.net));
-                let (value, color) = match b.times {
-                    None => (format!("pair, {:.0} %", 100.0 * b.near), theme::QUIET),
-                    Some(t) if b.is_bad() => (format!("{t:.0}× too large"), theme::WARNING),
-                    Some(_) if b.near < GOOD => (format!("{:.0} % below", 100.0 * b.near), theme::TEXT),
-                    Some(_) => (format!("{:.0} % below", 100.0 * b.near), theme::QUIET),
+                let (value, color) = match b.harm {
+                    Some((_, Some(far))) => (format!("{far:.0} mm aside"), theme::WARNING),
+                    Some((_, None)) => ("no way across".to_owned(), theme::WARNING),
+                    None if b.is_open => ("not connected".to_owned(), theme::QUIET),
+                    None if b.is_pair => ("pair, fine".to_owned(), theme::QUIET),
+                    None => ("fine".to_owned(), theme::QUIET),
                 };
                 let style = text(theme::BODY, theme::TEXT);
                 let used = ui.text(inner, Side::Right, &value, text(theme::BODY, color));
@@ -731,7 +658,6 @@ fn show_one(
     one: &One,
     is_slow: bool,
     is_busy: bool,
-    helps: &[String],
 ) -> Option<Pressed> {
     let mut pressed = None;
     let (back, s) = (&one.back, one.back.spread(is_slow));
@@ -768,13 +694,42 @@ fn show_one(
             }
         }
     }
-    let (words, color, why) = one.verdict(is_slow);
+    let words = if is_slow { Back::slow_words() } else { back.words() };
+    let color = if words.is_flaw { theme::WARNING } else { theme::TEXT };
     let place = Area::new(at.x + 14.0, *y, at.w - 28.0, 1e4);
-    *y += ui.paragraph(place, &words, 20.0, text(theme::BODY, color).semibold()) + 4.0;
-    says(ui, at, y, &why, theme::QUIET);
-    if !is_slow {
-        for words in helps {
-            says(ui, at, y, words, theme::TEXT);
+    *y += ui.paragraph(place, &words.head, 20.0, text(theme::BODY, color).semibold()) + 4.0;
+    says(ui, at, y, &words.why, theme::QUIET);
+    if let Some(help) = &words.help {
+        says(ui, at, y, help, theme::TEXT);
+    }
+    if !is_slow && !back.troubles.is_empty() {
+        for (i, t) in back.troubles.iter().enumerate().take(PLACES) {
+            if let Some(fix) = &t.fix {
+                let place = Area::new(at.x, *y, at.w, 30.0).inset(14.0, 0.0);
+                *y += 38.0;
+                if ui.button("mend way back", place, &fix.label, false) {
+                    pressed = Some(Pressed::Fix(i));
+                }
+                break;
+            }
+        }
+        head(ui, at, y, "Where it leaves its way", "click to look there");
+        for (i, t) in back.troubles.iter().enumerate().take(PLACES) {
+            let (mut inner, clicked) = row(ui, at, y, theme::ROW, ("trouble back", i));
+            let mark = inner.cut_left(20.0);
+            ui.fill(Area::new(mark.x, mark.y + mark.h / 2.0 - 5.0, 10.0, 10.0), 2.0, of_trouble(t));
+            let kind = match t.key {
+                "return-via" => "Change of layer",
+                "no-ground" => "No copper below",
+                _ => "Gap",
+            };
+            let far = t.aside.map_or("no way across".to_owned(), |a| format!("{a:.0} mm aside"));
+            let value = if t.is_flaw() { far } else { format!("{far}, harmless") };
+            ui.text(inner, Side::Right, &value, text(theme::BODY, if t.is_flaw() { theme::WARNING } else { theme::QUIET }));
+            ui.text(inner, Side::Left, kind, text(theme::BODY, theme::TEXT));
+            if clicked {
+                pressed = Some(Pressed::Place(surroundings(t)));
+            }
         }
     }
     if back.ways.len() == 1 {
@@ -803,9 +758,6 @@ fn show_one(
     for (layer, part) in shares(s) {
         let words = format!("Back in {}", doc.layer_name(layer));
         fact(ui, at, y, &words, &format!("{:.0} %", 100.0 * part * whole), Some(glows_in(layer)));
-    }
-    if one.is_far() && !is_slow {
-        fact(ui, at, y, "The largest detour", "", Some(theme::WARNING));
     }
     pressed
 }

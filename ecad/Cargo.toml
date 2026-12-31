@@ -142,6 +142,9 @@ opt-level = 3
 [profile.dev.package.ecad-returns]
 opt-level = 3
 
+[profile.dev.package.ecad-copper]
+opt-level = 3
+
 [profile.download]
 inherits = "release"
 debug = false

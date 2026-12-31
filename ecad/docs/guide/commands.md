@@ -23,6 +23,7 @@ Everything the window does is also a command. `ecad help` lists all of them. The
 | `ecad simulate BOARD` | volts, amps and heat |
 | `ecad simulate SCHEMATIC` | what a circuit does: at rest, over time, at each frequency, with other values or tolerances |
 | `ecad impedance BOARD` | how quiet the supply of each chip is at each frequency, and which capacitor is missing |
+| `ecad returns BOARD [NET]` | where the current of fast signals comes back, and which gaps send it around |
 | `ecad first BOARD` | where to measure on the real board, and what is broken |
 | `ecad live BOARD STEP...` | run the board |
 | `ecad draw FILE PICTURE.png` | a picture of a board or a page |

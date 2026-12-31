@@ -63,11 +63,16 @@ fn chips(net: &str) -> Vec<String> {
 }
 
 fn board(items: &[String]) -> Board {
+    let layers = r#"(0 "F.Cu" signal) (4 "In1.Cu" signal) (6 "In2.Cu" signal) (2 "B.Cu" signal)"#;
+    board_of(items, (60.0, 30.0), layers, STACK)
+}
+
+fn board_of(items: &[String], (width, height): (f64, f64), layers: &str, stack: &str) -> Board {
     let text = format!(
         r#"(kicad_pcb (version 20260206) (generator "x") (general (thickness 1.6))
-        (layers (0 "F.Cu" signal) (4 "In1.Cu" signal) (6 "In2.Cu" signal) (2 "B.Cu" signal) (1 "F.Mask" user) (3 "B.Mask" user) (25 "Edge.Cuts" user))
-        (setup {STACK})
-        (gr_rect (start 0 0) (end 60 30) (stroke (width 0.1) (type solid)) (fill no) (layer "Edge.Cuts"))
+        (layers {layers} (1 "F.Mask" user) (3 "B.Mask" user) (25 "Edge.Cuts" user))
+        (setup {stack})
+        (gr_rect (start 0 0) (end {width} {height}) (stroke (width 0.1) (type solid)) (fill no) (layer "Edge.Cuts"))
         {})"#,
         items.concat(),
     );
@@ -75,10 +80,13 @@ fn board(items: &[String]) -> Board {
 }
 
 fn back(items: &[String], net: &str) -> Result<Back, Fault> {
-    let board = board(items);
-    let advisor = Advisor::new(&board, &Rules::load(&board, &NoShapes));
+    of(&board(items), net)
+}
+
+fn of(board: &Board, net: &str) -> Result<Back, Fault> {
+    let advisor = Advisor::new(board, &Rules::load(board, &NoShapes));
     let net = NetId(board.nets.iter().position(|n| n == net).unwrap() as u32);
-    Back::of(&advisor, &board, net)
+    Back::of(&advisor, board, net)
 }
 
 const SCK: &str = "/SPI_SCK";
@@ -103,7 +111,7 @@ fn over_a_whole_plane_it_comes_back_right_below() {
     let mut items = chips(SCK);
     items.extend([track(SCK, "F.Cu", (15.0, 15.0), (45.0, 15.0)), zone("GND", "In1.Cu", WHOLE)]);
     let back = back(&items, SCK).unwrap();
-    let height: f64 = 0.5 + 0.026;
+    let height: f64 = 0.5;
     for near in [height, 2.0_f64 * height, 5.0 * height] {
         // As in books: the current falls with the square of the distance.
         let wanted = 2.0 / std::f64::consts::PI * (near / height).atan();
@@ -118,6 +126,9 @@ fn over_a_whole_plane_it_comes_back_right_below() {
     // A slow one spreads over the whole board.
     let slow = back.slow.as_ref().unwrap();
     assert!(slow.near < 0.6 * back.quick.near, "{}", slow.near);
+    println!("{:.2} nH, slow {:.2}, over whole copper {:.2}", back.quick.coil, slow.coil, back.least_coil);
+    assert!(back.quick.coil < slow.coil && (back.quick.coil / back.least_coil - 1.0).abs() < 0.1);
+    assert!(back.troubles.is_empty());
 }
 
 #[test]
@@ -141,6 +152,67 @@ fn a_slot_sends_it_around() {
     assert!(through.quick.jumps.iter().any(|j| j.amps.abs() > 0.1));
 }
 
+/// Johnson and Graham, High-Speed Digital Design, 5.3: a slot that sends the current D aside of a track of the
+/// width W is a coil of 5 nH/inch D ln(D / W) in its way. A formula for rough numbers, as they say themselves.
+#[test]
+fn a_slot_is_a_coil_as_in_books() {
+    for aside in [4.0, 10.0] {
+        let (top, x) = (15.0 - aside, [29.5, 30.5]);
+        let slot = [(0.5, 0.5), (59.5, 0.5), (59.5, 29.5), (x[1], 29.5), (x[1], top), (x[0], top), (x[0], 29.5), (0.5, 29.5)];
+        let of = |plane: Corners| {
+            let mut items = chips(SCK);
+            items.extend([track(SCK, "F.Cu", (15.0, 15.0), (45.0, 15.0)), zone("GND", "In1.Cu", plane)]);
+            back(&items, SCK).unwrap()
+        };
+        let (with, without) = (of(&slot), of(WHOLE));
+        let (own, wanted) = (with.quick.coil - without.quick.coil, 0.197 * aside * (aside / 0.2_f64).ln());
+        println!("{aside} mm: {own:.2} nH, in books {wanted:.2}");
+        assert!((0.6..1.4).contains(&(own / wanted)), "{own} and {wanted}");
+        // The slot is where it is said to be. Edges as slow as those of SPI bear it.
+        let [trouble] = &with.troubles[..] else { panic!("{:?}", with.troubles) };
+        assert!(trouble.key == "plane-gap" && (trouble.at.x - 30_000_000).abs() < 100_000 && trouble.at.y == 15_000_000);
+        assert!((trouble.aside.unwrap() - aside).abs() < 0.5 && !with.is_flaw());
+        assert!(!with.words().is_flaw && with.is_far() == (aside > 5.0), "{:?}", with.words());
+    }
+}
+
+/// B. Archambeault, Resistive vs. Inductive Return Current Paths, part II, IEEE EMC Society Newsletter, fall 2008:
+/// a track of 22 inches in the shape of a U, its ends 4 inches apart, 10 mils wide and 1 mil thick, 10 mils above
+/// a plane. IBM's program PowerPEEC finds 845 nH for slow currents, which go straight from one end to the
+/// other, and 220 nH for quick ones, which stay under the track; by the usual formula those have 211 nH.
+#[test]
+fn a_track_like_a_u_as_ibm_worked_it_out() {
+    const INCH: f64 = 25.4;
+    let at = |x: f64, y: f64| (x * INCH, y * INCH);
+    let [a, b, c, d] = [at(1.5, 1.0), at(10.5, 1.0), at(10.5, 5.0), at(1.5, 5.0)];
+    let line = |from: (f64, f64), to: (f64, f64)| {
+        track(SCK, "F.Cu", from, to).replace("(width 0.2)", "(width 0.254)")
+    };
+    let pads = [(0.0, 0.0, SCK, "SCK"), (-0.8, 0.0, "GND", "GND")];
+    let mut items = vec![part("U1", "CHIP", a, &pads), part("U2", "CHIP", d, &pads)];
+    items.extend([line(a, b), line(b, c), line(c, d), via("GND", a.0 - 0.8, a.1), via("GND", d.0 - 0.8, d.1)]);
+    items.push(zone("GND", "B.Cu", &[at(0.02, 0.02), at(11.98, 0.02), at(11.98, 5.98), at(0.02, 5.98)]));
+    let stack = r#"(stackup (layer "F.Cu" (type "copper") (thickness 0.0254))
+        (layer "dielectric 1" (type "core") (thickness 0.254) (epsilon_r 1) (loss_tangent 0))
+        (layer "B.Cu" (type "copper") (thickness 0.0254)))"#;
+    let layers = r#"(0 "F.Cu" signal) (2 "B.Cu" signal)"#;
+    let board = board_of(&items, at(12.0, 6.0), layers, stack);
+    let advisor = Advisor::new(&board, &Rules::load(&board, &NoShapes));
+    let net = NetId(board.nets.iter().position(|n| n == SCK).unwrap() as u32);
+    let back = Back::finely(&advisor, &board, net).unwrap();
+    let slow = back.slow.as_ref().unwrap();
+    println!("quick {:.0} nH, slow {:.0} nH, over endless copper {:.0} nH", back.quick.coil, slow.coil, back.least_coil);
+    println!("quick {:.2} near, {:.1} mm aside; slow {:.2} near, {:.1} mm aside", back.quick.near, back.quick.aside, slow.near, slow.aside);
+    assert!((back.least_coil / 220.0 - 1.0).abs() < 0.03);
+    assert!((back.quick.coil / 220.0 - 1.0).abs() < 0.1);
+    // How large his plane is, he does not say. By his formula for a rectangle of wire it is 733 nH.
+    assert!((733.0..845.0).contains(&slow.coil));
+    // The one under the track, the other straight across.
+    assert!(back.quick.aside < 5.0 && slow.aside > 0.4 * 9.0 * INCH / 2.0);
+    let far_right = |s: &ecad_returns::Spread| s.paths.iter().filter(|p| p.iter().any(|d| f64::from(d.at.x) * 1e-6 > 9.5 * INCH)).count();
+    assert!(far_right(&back.quick) * 10 >= back.quick.paths.len() * 9 && far_right(slow) * 5 < slow.paths.len());
+}
+
 #[test]
 fn from_one_supply_to_another_it_takes_a_capacitor() {
     let left: Corners = &[(0.5, 0.5), (29.8, 0.5), (29.8, 29.5), (0.5, 29.5)];
@@ -150,7 +222,7 @@ fn from_one_supply_to_another_it_takes_a_capacitor() {
     // The second chip only knows ground.
     items.push(part("C1", "100nF", (30.0, 22.0), &[(-1.0, 0.0, "GND", ""), (1.0, 0.0, "+3V3", "")]));
     items.push(part("U3", "CHIP", (50.0, 5.0), &[(0.0, 0.0, "+3V3", "VDD"), (0.0, 1.0, "GND", "GND")]));
-    assert_eq!(back(&items, SCK), Err(Fault::Apart));
+    assert_eq!(back(&items, SCK).unwrap_err(), Fault::Apart);
     items.push(zone("GND", "In2.Cu", WHOLE));
     items.extend([via("GND", 28.5, 22.0), via("+3V3", 31.5, 22.0)]);
     // Another one near the end leads into that area.

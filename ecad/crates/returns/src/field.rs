@@ -67,6 +67,27 @@ impl Wire {
     }
 }
 
+/// What a current in one straight wire does to one in another, or to itself, for an ampere in each.
+pub fn between_wires(one: &Wire, other: &Wire) -> f64 {
+    let (length, along) = (one.length(), other.length());
+    let alike = (0..3).map(|i| (one.b[i] - one.a[i]) * (other.b[i] - other.a[i])).sum::<f64>() / (length * along).max(1e-12);
+    if alike.abs() < 1e-9 {
+        return 0.0;
+    }
+    let at = |t: f64| std::array::from_fn(|i| one.a[i] + (one.b[i] - one.a[i]) * t);
+    // Finer where the other one is near.
+    let far = |t: f64| {
+        let p: [f64; 3] = at(t);
+        let s = (0..3).map(|i| (p[i] - other.a[i]) * (other.b[i] - other.a[i])).sum::<f64>() / (along * along).max(1e-12);
+        let s = s.clamp(0.0, 1.0);
+        (0..3).map(|i| (p[i] - other.a[i] - s * (other.b[i] - other.a[i])).powi(2)).sum::<f64>().sqrt()
+    };
+    let near = [0.0, 0.25, 0.5, 0.75, 1.0].map(far).into_iter().fold(f64::INFINITY, f64::min);
+    let count = (4.0 * length / near.max(0.05 * length).max(0.05)).ceil().clamp(2.0, 80.0) as usize;
+    let sum: f64 = (0..count).map(|i| other.seen_from(at((i as f64 + 0.5) / count as f64))).sum();
+    BY * alike * sum * length / count as f64
+}
+
 /// Between two upright wires `far` apart that go from the first to the second height.
 pub fn between_upright(far: f64, one: [f64; 2], other: [f64; 2]) -> f64 {
     let f = |u: f64| u * (u / far).asinh() - (u * u + far * far).sqrt();
@@ -85,6 +106,21 @@ mod tests {
         // From far away a square is a point, and nothing jumps where the way to work it out changes.
         let near = between_squares(6.0, 2.0, 0.3);
         assert!((near * (36.0f64 + 4.0 + 0.09).sqrt() - 1.0).abs() < 0.003, "{near}");
+    }
+
+    #[test]
+    fn wires_as_in_books() {
+        // Grover: 0.2 l (ln(2 l / d) - 1 + d / l) for two that are d apart and long.
+        let wire = |y: f64| Wire { a: [0.0, y, 0.0], b: [100.0, y, 0.0], thick: 0.2, amps: 1.0 };
+        for far in [1.0f64, 5.0] {
+            let wanted = 20.0 * ((200.0 / far).ln() - 1.0 + far / 100.0);
+            let own = between_wires(&wire(0.0), &wire(far));
+            assert!((own / wanted - 1.0).abs() < 0.01, "{own} and {wanted}");
+        }
+        let own = between_wires(&wire(0.0), &wire(0.0));
+        assert!((own / (20.0 * (1000f64.ln() - 1.0)) - 1.0).abs() < 0.01, "{own}");
+        let across = Wire { a: [0.0; 3], b: [0.0, 5.0, 0.0], ..wire(0.0) };
+        assert_eq!(between_wires(&wire(0.0), &across), 0.0);
     }
 
     #[test]
