@@ -150,9 +150,9 @@ dependencies = [
  "app-ui",
  "arboard",
  "jiff",
- "kern-math 0.3.0",
+ "kern-math 0.4.0",
  "kern-occt",
- "kern-script 0.3.0",
+ "kern-script 0.4.0",
  "miniz_oxide 0.8.9",
  "png",
  "rayon",
@@ -176,7 +176,7 @@ dependencies = [
  "ecad-library",
  "ecad-roles",
  "ecad-space",
- "kern-math 0.3.0",
+ "kern-math 0.4.0",
 ]
 
 [[package]]
@@ -184,7 +184,7 @@ name = "app-bring"
 version = "0.0.1"
 dependencies = [
  "app-sketch",
- "kern-math 0.3.0",
+ "kern-math 0.4.0",
  "roxmltree",
 ]
 
@@ -211,7 +211,7 @@ dependencies = [
  "app-stage",
  "app-ui",
  "bytemuck",
- "kern-math 0.3.0",
+ "kern-math 0.4.0",
  "wgpu",
 ]
 
@@ -224,9 +224,9 @@ dependencies = [
  "app-sketch",
  "app-stage",
  "harfrust 0.7.0",
- "kern-math 0.3.0",
+ "kern-math 0.4.0",
  "kern-occt",
- "kern-script 0.3.0",
+ "kern-script 0.4.0",
  "rayon",
  "skrifa 0.42.1",
 ]
@@ -238,9 +238,9 @@ dependencies = [
  "app-doc",
  "app-picture",
  "app-stage",
- "kern-math 0.3.0",
+ "kern-math 0.4.0",
  "kern-occt",
- "kern-script 0.3.0",
+ "kern-script 0.4.0",
  "png",
 ]
 
@@ -248,7 +248,7 @@ dependencies = [
 name = "app-joint"
 version = "0.0.1"
 dependencies = [
- "kern-math 0.3.0",
+ "kern-math 0.4.0",
 ]
 
 [[package]]
@@ -256,9 +256,9 @@ name = "app-mesh"
 version = "0.0.1"
 dependencies = [
  "flate2",
- "kern-math 0.3.0",
+ "kern-math 0.4.0",
  "kern-occt",
- "kern-script 0.3.0",
+ "kern-script 0.4.0",
  "rayon",
  "roxmltree",
  "zip",
@@ -268,7 +268,7 @@ dependencies = [
 name = "app-paper"
 version = "0.0.1"
 dependencies = [
- "kern-math 0.3.0",
+ "kern-math 0.4.0",
  "miniz_oxide 0.9.1",
 ]
 
@@ -278,7 +278,7 @@ version = "0.0.1"
 dependencies = [
  "app-doc",
  "app-ui",
- "kern-math 0.3.0",
+ "kern-math 0.4.0",
  "miniz_oxide 0.8.9",
  "render-scene",
  "render-studio",
@@ -298,7 +298,7 @@ dependencies = [
 name = "app-sketch"
 version = "0.0.1"
 dependencies = [
- "kern-math 0.3.0",
+ "kern-math 0.4.0",
 ]
 
 [[package]]
@@ -312,7 +312,7 @@ dependencies = [
 name = "app-stage"
 version = "0.0.1"
 dependencies = [
- "kern-math 0.3.0",
+ "kern-math 0.4.0",
 ]
 
 [[package]]
@@ -322,7 +322,7 @@ dependencies = [
  "app-doc",
  "app-solve",
  "app-stage",
- "kern-math 0.3.0",
+ "kern-math 0.4.0",
  "rayon",
 ]
 
@@ -3763,16 +3763,16 @@ source = "git+https://github.com/falkonda/PartScript?rev=313e1607e4995c9f13b70fe
 
 [[package]]
 name = "kern-math"
-version = "0.3.0"
-source = "git+https://github.com/falkonda/PartScript?rev=95d5b2b8f128fdaefd19c6579f225265b3a2a6a8#95d5b2b8f128fdaefd19c6579f225265b3a2a6a8"
+version = "0.4.0"
+source = "git+https://github.com/falkonda/PartScript?rev=535b8f1152ead6097fa4b03a55f4f5181774205a#535b8f1152ead6097fa4b03a55f4f5181774205a"
 
 [[package]]
 name = "kern-occt"
-version = "0.3.0"
-source = "git+https://github.com/falkonda/PartScript?rev=95d5b2b8f128fdaefd19c6579f225265b3a2a6a8#95d5b2b8f128fdaefd19c6579f225265b3a2a6a8"
+version = "0.4.0"
+source = "git+https://github.com/falkonda/PartScript?rev=535b8f1152ead6097fa4b03a55f4f5181774205a#535b8f1152ead6097fa4b03a55f4f5181774205a"
 dependencies = [
- "kern-math 0.3.0",
- "kern-script 0.3.0",
+ "kern-math 0.4.0",
+ "kern-script 0.4.0",
  "occt-approx",
  "occt-bop",
  "occt-brepbuilder",
@@ -3805,10 +3805,10 @@ dependencies = [
 
 [[package]]
 name = "kern-script"
-version = "0.3.0"
-source = "git+https://github.com/falkonda/PartScript?rev=95d5b2b8f128fdaefd19c6579f225265b3a2a6a8#95d5b2b8f128fdaefd19c6579f225265b3a2a6a8"
+version = "0.4.0"
+source = "git+https://github.com/falkonda/PartScript?rev=535b8f1152ead6097fa4b03a55f4f5181774205a#535b8f1152ead6097fa4b03a55f4f5181774205a"
 dependencies = [
- "kern-math 0.3.0",
+ "kern-math 0.4.0",
  "rayon",
 ]
 

@@ -3,6 +3,7 @@
 //!
 //! What is known about the formats is in `docs/EXCHANGE.md`. The records of a file are taken apart by the cadmpeg crates;
 //! this crate turns them into parts and checks every step against the solid that the other program stored after it.
+mod faces;
 mod look;
 mod mates;
 mod mend;
@@ -148,6 +149,9 @@ pub fn glance(bytes: &[u8], name: &str, find: whole::Find<'_>, apart: &Apart) ->
     Ok(Opened { kind, part, report: Report::default(), parts: vec![], whole: None })
 }
 /// The design with the most bodies.
+/// For somebody who looks for the reason of something: with `EXCHANGE_LOUD` set it is told on the other output.
+fn loud(what: impl FnOnce() -> String) { if std::env::var_os("EXCHANGE_LOUD").is_some() { eprintln!("{}", what()); } }
+
 fn main_scope(ir: &CadIr) -> Res<&cadmpeg_ir::design::scope::DesignScope> {
     ir.design.scopes.iter().max_by_key(|s| s.current.iter().map(|c| c.bodies.len()).sum::<usize>()).ok_or_else(|| bad("There is no design in this file."))
 }

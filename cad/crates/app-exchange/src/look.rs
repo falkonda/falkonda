@@ -1,5 +1,6 @@
 //! What a body is made of, what it looks like, and the faces that look different. Fusion keeps every material with its name and its numbers, and
 //! every look as numbers too. SolidWorks names the material of a configuration in [`KEYS`] and has a colour for every face.
+use crate::faces::{became, carried};
 use crate::solid::Solid;
 use crate::unread::blocks;
 use app_doc::materials::{Amount, Material, UNKNOWN};
@@ -14,9 +15,7 @@ use cadmpeg_ir::ids::{AppearanceId, BodyId, FaceId, PhysicalMaterialId};
 use cadmpeg_ir::physics::{PhysicalMaterial, PhysicsTarget};
 use cadmpeg_ir::scalar::PositiveReal;
 use cadmpeg_ir::topology::Color;
-use kern_math::Vec3;
 use kern_occt::Body;
-use kern_script::kernel::{FaceInfo, FaceKind};
 use std::collections::{BTreeMap, HashMap};
 
 /// The colour that SolidWorks gives a part when nobody chose one.
@@ -62,14 +61,16 @@ pub fn paint(t: &mut Topology) {
     for f in &mut t.faces { if let Some(c) = shells.get(&f.shell) { f.color = Some(*c); } }
 }
 
-/// Gives single faces of a body colours of their own, by their place in the solid that it was made of. False if it is not certain which ones they are.
-pub fn spots(t: &mut Topology, id: &BodyId, b: &Body, own: &[(usize, [u8; 3])]) -> bool {
+/// Gives single faces of a body colours of their own, by their place in the solid that it was made of. For how many it is not certain which ones they are.
+pub fn spots(t: &mut Topology, id: &BodyId, b: &Body, own: &[(usize, [u8; 3])]) -> usize {
     let regions: Vec<_> = t.regions.iter().filter(|r| r.body == *id).map(|r| &r.id).collect();
     let shells: Vec<_> = t.shells.iter().filter(|s| regions.contains(&&s.region)).map(|s| &s.id).collect();
     let faces: Vec<FaceId> = t.faces.iter().filter(|f| shells.contains(&&f.shell)).map(|f| f.id.clone()).collect();
-    let Some(at) = became(t, &faces.iter().collect::<Vec<_>>(), b) else { return false };
-    for (k, c) in own { if let Some(f) = at.iter().position(|a| a == k).and_then(|i| t.faces.iter_mut().find(|f| f.id == faces[i])) { f.color = said(*c); } }
-    true
+    let Ok(here) = b.faces() else { return own.len() };
+    let (at, _) = became(t, &faces.iter().collect::<Vec<_>>(), here, b.reach().size().norm(), &(0..faces.len()).map(Some).collect::<Vec<_>>());
+    let mut left = 0;
+    for (k, c) in own { if let Some(f) = at.iter().find(|a| a.0 == *k).and_then(|a| t.faces.iter_mut().find(|f| f.id == faces[a.1])) { f.color = said(*c); } else { left += 1; } }
+    left
 }
 
 /// The material that a SolidWorks part is made of, for [`Looks`] to find it among the records.
@@ -245,58 +246,16 @@ impl<'a> Looks<'a> {
         let usual = || { let mut n: BTreeMap<String, (usize, Option<Wear>)> = BTreeMap::new(); for w in each.iter().flatten() { n.entry(format!("{w:?}")).or_insert((0, *w)).0 += 1; } n.into_values().max_by_key(|n| n.0).map(|n| n.1) };
         let whole = whole.or_else(|| if each.iter().all(Option::is_some) { usual() } else { None }).flatten();
         l.wear = whole.filter(|w| *w != Wear::Paint(PLAIN));
-        let spots: Vec<(usize, Wear)> = each.iter().enumerate().filter_map(|(i, w)| Some((i, (*w)?))).filter(|w| w.1 != whole).filter_map(|(i, w)| Some((i, w.or_else(|| l.material.map(|m| m.look))?))).collect();
-        if !spots.is_empty() {
+        let spots: Vec<Option<Wear>> = each.iter().map(|w| w.filter(|w| *w != whole)?.or_else(|| l.material.map(|m| m.look))).collect();
+        if spots.iter().any(Option::is_some) {
             let order: Vec<&FaceId> = own.map_or(vec![], |l| l.iter().map(|f| f.0).collect());
-            if let Some(at) = became(&self.ir.geometry, &order, &s.body) { l.faces = spots.into_iter().map(|(i, w)| (at[i], w)).collect(); } else { l.lost = spots.len(); }
+            // (the records lie where the file has them, not where a component stands)
+            let b = s.lay.as_ref().unwrap_or(&s.body);
+            (l.faces, l.lost) = b.faces().map_or((vec![], spots.iter().flatten().count()), |here| became(&self.ir.geometry, &order, here, b.reach().size().norm(), &spots));
+            if l.lost > 0 { crate::loud(|| format!("{}: {} faces in the file, {} here, {} have a look of their own, {} found no place", s.name.as_deref().unwrap_or("a body"), order.len(), b.faces().map_or(0, <[_]>::len), spots.iter().flatten().count(), l.lost)); }
         }
         l
     }
-}
-
-/// Which face of a solid each face of the file became. They mostly lie in the same order, else each has to fit on one alone: flat where it is flat
-/// there, with every corner on it. Nothing if that is not certain for all of them.
-fn became(t: &Topology, faces: &[&FaceId], b: &Body) -> Option<Vec<usize>> {
-    let here = b.faces().ok()?;
-    if here.len() != faces.len() { return None; }
-    let points: HashMap<_, _> = t.points.iter().map(|p| (&p.id, p.position())).collect();
-    let corners: HashMap<_, _> = t.vertices.iter().filter_map(|v| Some((&v.id, *points.get(&v.point)?))).collect();
-    let edges: HashMap<_, _> = t.edges.iter().map(|e| (&e.id, e)).collect();
-    let uses: HashMap<_, _> = t.coedges.iter().map(|c| (&c.id, &c.edge)).collect();
-    let mut loops: HashMap<&FaceId, Vec<_>> = HashMap::new();
-    for l in &t.loops { loops.entry(&l.face).or_default().push(l); }
-    let all: HashMap<_, _> = t.faces.iter().map(|f| (&f.id, f)).collect();
-    let flat: HashMap<_, _> = t.surfaces.iter().map(|s| (&s.id, matches!(s.geometry.solved(), Some(cadmpeg_ir::geometry::SolvedSurfaceGeometry::Plane(_))))).collect();
-    let near = 1e-3 + 1e-5 * b.reach().size().norm();
-    let fits = |f: &FaceId, h: &FaceInfo| {
-        if all.get(f).and_then(|f| flat.get(&f.surface)).is_some_and(|f| *f && !matches!(h.kind, FaceKind::Flat { .. })) { return false; }
-        loops.get(f).into_iter().flatten().flat_map(|l| l.coedges()).filter_map(|c| edges.get(*uses.get(c)?)?.ends.as_ref()).flat_map(|n| [&n.start, &n.end]).filter_map(|v| corners.get(v)).all(|p| {
-            let p = [p.x, p.y, p.z];
-            let (lo, hi) = ([h.bounds.min.x, h.bounds.min.y, h.bounds.min.z], [h.bounds.max.x, h.bounds.max.y, h.bounds.max.z]);
-            (0..3).all(|k| p[k] > lo[k] - near && p[k] < hi[k] + near)
-        })
-    };
-    if faces.iter().zip(here).all(|(f, h)| fits(f, h)) { return Some((0..here.len()).collect()); }
-    // (those that fit on one alone take it away from the others, until nothing changes any more)
-    let mut can: Vec<Vec<usize>> = faces.iter().map(|f| (0..here.len()).filter(|k| fits(f, &here[*k])).collect()).collect();
-    let mut is: Vec<Option<usize>> = vec![None; faces.len()];
-    while let Some(i) = (0..can.len()).find(|i| is[*i].is_none() && can[*i].len() == 1) {
-        let k = can[i][0];
-        is[i] = Some(k);
-        for (n, l) in can.iter_mut().enumerate() { if n != i { l.retain(|q| *q != k); } }
-    }
-    is.into_iter().collect()
-}
-
-/// Which face of one body is a certain face of another that has the same shape. Nothing if none is, or if it could be several.
-fn same_face(a: &[FaceInfo], i: usize, b: &[FaceInfo], size: f64) -> Option<usize> {
-    let f = a.get(i)?;
-    let close = |p: Vec3, q: Vec3| p.dist(q) < 1e-4 * size;
-    let mid = |f: &FaceInfo| Vec3::new(f.mid.x, f.mid.y, f.mid.z);
-    let is = |g: &FaceInfo| std::mem::discriminant(&f.kind) == std::mem::discriminant(&g.kind) && (f.area - g.area).abs() < 1e-3 * f.area.max(1e-6) && close(mid(f), mid(g)) && (f.bounds.size().norm() - g.bounds.size().norm()).abs() < 1e-3 * size
-        && match (&f.kind, &g.kind) { (FaceKind::Flat { normal: p }, FaceKind::Flat { normal: q }) => p.dot(*q) > 0.999, _ => true };
-    let mut l = (0..b.len()).filter(|k| is(&b[*k]));
-    match (l.next(), l.next()) { (Some(k), None) => Some(k), _ => None }
 }
 
 fn list(l: &[String]) -> String { match l { [] => String::new(), [a] => a.clone(), [a @ .., b] => if a.len() > 5 { format!("{} and {} more", a[..5].join(", "), a.len() - 4) } else { format!("{} and {b}", a.join(", ")) } } }
@@ -317,12 +276,13 @@ pub fn dress(part: &mut Part, bodies: &[(Name, &Solid, Look)], built: &[app_engi
         lost += l.lost;
         if !l.faces.is_empty() {
             let there = built.iter().find(|b| b.id == *id);
-            let (from, to) = (s.body.faces().ok(), there.and_then(|b| b.body.faces().ok()));
-            let size = s.body.reach().size().norm();
-            for (k, w) in &l.faces {
-                let at = from.zip(to).and_then(|(a, b)| same_face(a, *k, b, size)).and_then(|k| there?.faces.get(k));
-                if let Some(f) = at { part.faces.insert(f.clone(), *w); } else { lost += 1; }
-            }
+            let (from, to) = (s.body.faces().unwrap_or(&[]), there.and_then(|b| b.body.faces().ok()).unwrap_or(&[]));
+            let mut has = vec![None; from.len()];
+            for (k, w) in &l.faces { if let Some(h) = has.get_mut(*k) { *h = Some(*w); } }
+            let (given, but) = carried(from, to, s.body.reach().size().norm(), &has);
+            for (k, w) in given { if let Some(f) = there.and_then(|b| b.faces.get(k)) { part.faces.insert(f.clone(), w); } }
+            if but > 0 { crate::loud(|| format!("{}: {} faces before, {} as built, {} have a look of their own, {but} found no place", s.name.as_deref().unwrap_or("a body"), from.len(), to.len(), l.faces.len())); }
+            lost += but;
         }
         for (what, here) in &l.instead {
             let n = s.name.clone().unwrap_or_else(|| if bodies.len() == 1 { "The body".into() } else { format!("Body {}", i + 1) });
@@ -374,6 +334,7 @@ mod tests {
         // nobody chose one: then water stands there, and it counts as nothing
         let none = Stuff { name: "Material <not specified>".into(), density: Some(1.0), ..Stuff::default() };
         assert!(!none.material().known());
+        for (name, d, known) in [("Malzeme <belirli değil>", 1.0, false), ("材质 <未指定>", 1.0, false), ("PA Type 6 <dry>", 1.12, true)] { assert_eq!(Stuff { name: name.into(), density: Some(d), ..Stuff::default() }.material().known(), known, "{name}"); }
     }
     #[test]
     fn colours_of_fusion_are_light() {
@@ -398,5 +359,30 @@ mod tests {
         // there is no pink metal, so it is painted, and that is said
         let pink = look("PrismMetalSchema", "Anodised pink", [0.8, 0.1, 0.5], 0.2);
         assert!(matches!(pink.wear, Wear::Paint(_)) && pink.off > 0.1 && pink.what == "\"Anodised pink\"");
+    }
+
+    /// Every face of every test file gets a colour of its own, and all of them have to be there when it is opened, on the right faces.
+    #[test]
+    fn no_face_loses_its_colour() {
+        let mut left = vec![];
+        let more = std::env::var("FACES_OF").ok();
+        let dirs = more.map_or_else(|| ["f3d", "f3z", "sldprt"].map(|d| format!("{}/tests/data/{d}", env!("CARGO_MANIFEST_DIR"))).to_vec(), |d| vec![d]);
+        for f in dirs.iter().flat_map(|d| std::fs::read_dir(d).unwrap()) {
+            let path = f.unwrap().path();
+            if path.extension().is_none_or(|e| !["f3d", "f3z", "sldprt"].contains(&&*e.to_string_lossy().to_lowercase())) { continue; }
+            let bytes = std::fs::read(&path).unwrap();
+            let Ok((kind, d)) = crate::decode(&bytes) else { continue };
+            let mut ir = d.ir().clone();
+            ir.model.appearance_bindings.clear();
+            for (i, f) in ir.geometry.faces.iter_mut().enumerate() { f.color = said([(i % 251) as u8, (i / 251) as u8, 77]); }
+            let apart = crate::Apart::default();
+            apart.of("", || Ok(crate::Taken { kind, ir })).unwrap();
+            let Ok(o) = crate::open_after(&bytes, "Test", &|_| None, &|_, _, _| (), &apart) else { continue };
+            let lost: Vec<_> = o.report.notes.iter().chain(o.parts.iter().flat_map(|p| &p.1.notes)).filter(|n| n.contains("of its own") || n.contains("of their own")).cloned().collect();
+            let own = o.part.faces.len() + o.parts.iter().map(|p| p.0.faces.len()).sum::<usize>();
+            println!("{:60} {own:5} faces {lost:?}", path.file_name().unwrap().to_string_lossy());
+            if !lost.is_empty() { left.push(format!("{}: {lost:?}", path.display())); }
+        }
+        assert!(left.is_empty(), "{left:#?}");
     }
 }

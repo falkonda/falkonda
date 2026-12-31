@@ -67,7 +67,11 @@ fn heavy(d: f64, metal: Option<bool>) -> &'static Material {
 
 impl Stuff {
     /// The file only says that nobody chose anything.
-    pub fn nothing(&self) -> bool { NOTHING.contains(&cut(&self.name).join(" ").as_str()) }
+    /// SolidWorks says "Material <not specified>" in the language of whoever saved the file, and counts it as water.
+    pub fn nothing(&self) -> bool {
+        let water = self.density.is_none_or(|d| (d - 1.0).abs() < 1e-6);
+        NOTHING.contains(&cut(&self.name).join(" ").as_str()) || water && self.more.is_empty() && self.name.trim().ends_with('>') && self.name.contains('<')
+    }
     /// The material with the name and the numbers of the file. [`UNKNOWN`] if it says nothing.
     pub fn material(&self) -> &'static Material {
         // a weight without a name comes from somebody who chose something, but "Generic" weighs as much as water in some programs

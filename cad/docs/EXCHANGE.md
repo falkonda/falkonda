@@ -75,11 +75,14 @@ Colours in there are light, not sRGB, whatever cadmpeg says: 0.7014 is 218. `Gen
 A plain colour is kept exactly. Metal and clear looks become the closest `Coat`, and if that is more than a little off, or a picture is left out, the report says so.
 
 **SolidWorks** (`look.rs`): `swXmlContents/KeyWords` names the material of every configuration, and `Contents/Config-N` has its density behind `moDensityParameter_c`. "Material
-<not specified>" with 1000 kg/m³ counts as nothing. Files from before 2015 are packed in another way and stay without a material. Faces are painted, not bodies: the colour
+<not specified>" with 1000 kg/m³ counts as nothing, in every language: what ends in `<…>` and weighs as much as water. Files from before 2015 are packed in another way and stay without a material. Faces are painted, not bodies: the colour
 that all or most of them have is that of the body, and the standard colour (202, 209, 238) counts as none. Materials of single bodies, looks in an assembly and pictures are not read.
 
-Faces are matched by their order in the file, but only if there are as many, flat ones are flat and all corners lie on them, or else each has to fit on one alone (`became`); then to the faces of the finished part by
-kind, place and area, if exactly one fits (`same_face`). All others are counted in the report and stay as they are.
+Faces are matched in two steps (`faces.rs`): the records of the file to the solid that was made of them (`became`: surface and corners), and that solid to the part built here
+(`carried`: kind, place, area, and pieces of one surface that split or grew together). Mostly the order settles it. Else what fits on one alone goes there, and what lies between two
+that are certain follows in order. Where all that could be meant have the same colour, that is certain too. The first step needs the solid where the file has it (`Solid::lay`), not
+where a component stands. What stays open is counted in the report; `EXCHANGE_LOUD=1` says in which body. `FACES_OF=folder cargo test -p app-exchange --lib no_face -- --nocapture`
+gives every face of every file there a colour of its own and says which got lost.
 
 A surface chosen in the app goes out as its colour (`Coat::seen`). SolidWorks files also get the colours of single faces; new Fusion files don't.
 

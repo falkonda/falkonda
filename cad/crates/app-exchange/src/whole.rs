@@ -57,7 +57,7 @@ fn rebuilt(p: &Part) -> Bodies {
         let l = p.look(s.id);
         let faces = s.faces.iter().enumerate().filter_map(|(k, f)| Some((k, *p.faces.get(f)?))).collect();
         let look = Look { material: Some(app_doc::tables::material(p.material_of(s.id))).filter(|m| m.known()), wear: l.wear(), faces, ..Look::default() };
-        Some((Solid { id: BodyId::mint(format!("exchange:whole:body#{i}")).ok()?, name: Some(l.name).filter(|n| !n.is_empty()), hidden: l.hide, body: s.body.clone() }, look))
+        Some((Solid { id: BodyId::mint(format!("exchange:whole:body#{i}")).ok()?, name: Some(l.name).filter(|n| !n.is_empty()), hidden: l.hide, body: s.body.clone(), lay: None }, look))
     }).collect()
 }
 /// Takes the design as it was built, if its own solid could not be read.

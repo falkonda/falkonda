@@ -2591,13 +2591,13 @@ dependencies = [
 
 [[package]]
 name = "kern-math"
-version = "0.3.0"
-source = "git+https://github.com/falkonda/PartScript?rev=95d5b2b8f128fdaefd19c6579f225265b3a2a6a8#95d5b2b8f128fdaefd19c6579f225265b3a2a6a8"
+version = "0.4.0"
+source = "git+https://github.com/falkonda/PartScript?rev=535b8f1152ead6097fa4b03a55f4f5181774205a#535b8f1152ead6097fa4b03a55f4f5181774205a"
 
 [[package]]
 name = "kern-occt"
-version = "0.3.0"
-source = "git+https://github.com/falkonda/PartScript?rev=95d5b2b8f128fdaefd19c6579f225265b3a2a6a8#95d5b2b8f128fdaefd19c6579f225265b3a2a6a8"
+version = "0.4.0"
+source = "git+https://github.com/falkonda/PartScript?rev=535b8f1152ead6097fa4b03a55f4f5181774205a#535b8f1152ead6097fa4b03a55f4f5181774205a"
 dependencies = [
  "kern-math",
  "kern-script",
@@ -2624,8 +2624,8 @@ dependencies = [
 
 [[package]]
 name = "kern-script"
-version = "0.3.0"
-source = "git+https://github.com/falkonda/PartScript?rev=95d5b2b8f128fdaefd19c6579f225265b3a2a6a8#95d5b2b8f128fdaefd19c6579f225265b3a2a6a8"
+version = "0.4.0"
+source = "git+https://github.com/falkonda/PartScript?rev=535b8f1152ead6097fa4b03a55f4f5181774205a#535b8f1152ead6097fa4b03a55f4f5181774205a"
 dependencies = [
  "kern-math",
  "rayon",

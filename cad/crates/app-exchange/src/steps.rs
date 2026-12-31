@@ -1315,7 +1315,7 @@ impl Maker<'_> {
                 let mut s = s.clone();
                 if p.1 != cadmpeg_ir::transform::Transform::identity() {
                     let Some(b) = placed(&s.body, &p.1) else { self.report.notes.push(format!("{} could not be put in its place.", s.name.as_deref().unwrap_or("A body"))); continue };
-                    s.body = b;
+                    s.lay = Some(std::mem::replace(&mut s.body, b));
                 }
                 if let Some(c) = p.2.last() { s.name = Some(match &s.name { Some(n) => format!("{c} {n}"), None => c.clone() }); }
                 s.hidden |= p.3;

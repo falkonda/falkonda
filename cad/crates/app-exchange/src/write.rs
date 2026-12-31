@@ -185,7 +185,7 @@ impl<'a> Sheet<'a> {
         // The solids, exact, from this kernel by way of STEP.
         let list: Vec<solid::Solid> = built.bodies.iter().map(|b| {
             let look = part.bodies.get(&b.id);
-            solid::Solid { id: BodyId::mint(format!("{KIND}:body#{}", b.id.step)).expect("a plain name"), name: look.map(|l| l.name.clone()).filter(|n| !n.is_empty()), hidden: look.is_some_and(|l| l.hide), body: b.body.clone() }
+            solid::Solid { id: BodyId::mint(format!("{KIND}:body#{}", b.id.step)).expect("a plain name"), name: look.map(|l| l.name.clone()).filter(|n| !n.is_empty()), hidden: look.is_some_and(|l| l.hide), body: b.body.clone(), lay: None }
         }).collect();
         let d = cadmpeg_codec_step::StepCodec::default().decode(&mut std::io::Cursor::new(text(&list)?.into_bytes()), &DecodeOptions::default()).map_err(|e| Bad(format!("The solids could not be handed over: {e}")))?;
         let mut ir = CadIr::empty();
@@ -200,7 +200,7 @@ impl<'a> Sheet<'a> {
         let ids: Vec<BodyId> = ir.geometry.bodies.iter().map(|b| b.id.clone()).collect();
         for (id, s) in ids.iter().zip(&built.bodies) {
             let own: Vec<(usize, [u8; 3])> = s.faces.iter().enumerate().filter_map(|(k, f)| Some((k, part.faces.get(f)?.rgb()))).collect();
-            if !own.is_empty() && !(kind == Kind::SolidWorks && crate::look::spots(&mut ir.geometry, id, &s.body, &own)) { left += own.len(); }
+            if !own.is_empty() { left += if kind == Kind::SolidWorks { crate::look::spots(&mut ir.geometry, id, &s.body, &own) } else { own.len() }; }
         }
         if left > 0 { notes.push(format!("The colours of single faces were left out ({left}).")); }
         let mut s = Self { kind, part, ir, notes, params: HashMap::new(), count: 0, whole: steps };
