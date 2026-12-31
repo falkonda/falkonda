@@ -6,7 +6,7 @@
 
 use crate::grid::Maps;
 use crate::solid::Solid;
-use crate::task::{Gap, LEAST_GAP, Task, Thing};
+use crate::task::{Gap, LEAST_GAP, SLACK, Task, Thing};
 use ecad_board::{Board, PadKind};
 use ecad_geom::{Nm, Rect, Vec2};
 use std::collections::HashMap;
@@ -30,6 +30,23 @@ impl Down {
     /// Whether vias are cheap for it on a board that may have some that end inside.
     pub(crate) fn is_on(self, has_short_vias: bool) -> bool {
         self == Down::Always || self == Down::Short && has_short_vias
+    }
+}
+
+/// Where a track of the usual width does not fit between two vias of the last chip, but the thinnest one does, it may get as thin.
+fn make_thin_between(task: &mut Task) {
+    let Some((at, pitch)) = task.sites.last().map(|s| (s.at, s.pitch)) else { return };
+    let most: Vec<Vec<f64>> = (0..task.classes.len()).map(|c| {
+        let via = task.classes[c].small_via.unwrap_or(task.classes[c].via).width;
+        (0..task.layers.len()).map(|l| pitch - via - 2.0 * (task.gap_at([c; 2], 1 << l, at).via + SLACK)).collect()
+    }).collect();
+    for net in &mut task.nets {
+        let Some(class) = task.classes.get(net.class) else { continue };
+        for ((neck, &thinnest), &most) in net.neck.iter_mut().zip(&class.thinnest).zip(&most[net.class]) {
+            if *neck > most && thinnest <= most {
+                *neck = thinnest;
+            }
+        }
     }
 }
 
@@ -71,6 +88,7 @@ pub(crate) fn mark(board: &Board, task: &mut Task) {
             if 2 * with_room > pads.len() {
                 let layers = (0..task.layers.len()).filter(|&l| pads.iter().any(|p| p.layers.contains(task.layers[l]))).fold(0, |all, l| all | 1 << l);
                 find_sites(task, &at, pitch, layers);
+                make_thin_between(task);
             }
             look_ahead(task, &pads.iter().map(|p| (p.position.vec(), p.net.0)).collect::<Vec<_>>());
             let rim = Rect::of(at.iter().map(|b| b.round())).grown((-pitch / 2.0) as Nm);

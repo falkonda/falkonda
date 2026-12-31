@@ -513,6 +513,8 @@ impl<'a> Router<'a> {
             let costs = |n: u32| self.own_costs(n).unwrap_or_else(|| self.costs.clone());
             self.overview = Some(Arc::new(crate::overview::plan(self.task, &self.maps, nets, costs, |what| self.say(|| what.clone()))));
             if std::env::var_os("ONLY_OVERVIEW").is_some() { std::process::exit(0) }
+            // Who goes where is settled, so now they keep out of each other's way from the start.
+            if let Ok(c) = std::env::var("CONFLICT") { self.costs.conflict = c.parse().unwrap(); }
         }
     }
 
@@ -1340,7 +1342,7 @@ impl<'a> Router<'a> {
             }
             self.say(|| format!("round {round}: {} nets, {fights} wires in conflict, {} missing, {:.0} mm, {:.0} s of searches", again.len(), self.missing(), self.length(), self.searching));
             self.say_what_it_holds();
-            if self.log && self.task.is_huge() && round % 4 == 1 {
+            if self.log && (self.task.is_huge() && round % 4 == 1 || std::env::var_os("WAYSALL").is_some()) {
                 self.say_where_all_fight(nets);
             }
             self.watch.set(self.wanted.saturating_sub(self.missing() + fights as u32), self.wanted);
@@ -1926,7 +1928,9 @@ impl<'a> Router<'a> {
         let pins = &task.nets[net as usize].pins;
         let class = task.nets[net as usize].class;
         let own_costs = self.own_costs(net);
-        let corridor = self.overview.as_ref().and_then(|o| o.corridor(net));
+        // Later, they have to find places that the rough plan does not know of.
+        let is_new = self.round < std::env::var("FREE").map_or(usize::MAX, |v| v.parse().unwrap());
+        let corridor = self.overview.as_ref().filter(|_| is_new).and_then(|o| o.corridor(net));
         let grid = &self.maps.grid;
         let sheet = grid.sheet;
         self.trim(pins, &mut wires, islands);

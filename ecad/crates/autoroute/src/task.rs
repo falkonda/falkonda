@@ -1427,10 +1427,30 @@ impl Task {
         const MOST_POINTS: f64 = 60e6;
         let size = self.bounds.size();
         let least = (size.0 as f64 * size.1 as f64 * self.layers.len() as f64 / MOST_POINTS).sqrt();
-        self.pattern().map_or(step.clamp(50_000.0, USUAL).max(least), |s| {
-            let step = step.clamp(50_000.0, USUAL).max(least);
-            s.pitch / (s.pitch / step + 1e-6).floor()
-        })
+        let step = step.clamp(50_000.0, USUAL).max(least);
+        // Below a chip with many balls, what counts is how many tracks find a point between two vias.
+        let Some(site) = self.pattern() else { return step };
+        let most_steps = (site.pitch / least.max(50_000.0) + 1e-6).floor() as usize;
+        let steps = (site.pitch / step + 1e-6).floor() as usize;
+        let lanes = |n: usize| self.lanes(site, most, site.pitch / n as f64);
+        // The first of the best, which is the coarsest: finer ones take more memory and time.
+        let good = (steps..=most_steps.min(steps + 4)).map(|n| (lanes(n), waste(site.pitch / n as f64), n));
+        let best = good.reduce(|a, b| if b.0 > a.0 || b.0 == a.0 && b.1 < 0.93 * a.1 { b } else { a });
+        site.pitch / best.map_or(steps, |b| b.2).max(1) as f64
+    }
+
+    /// How many tracks of a class find room between two vias of a pattern on a grid with these steps, on all layers together.
+    fn lanes(&self, site: &crate::balls::Site, class: usize, step: f64) -> usize {
+        let of = &self.classes[class];
+        let via = of.small_via.unwrap_or(of.via).width / 2.0;
+        let on = |l: usize| {
+            let gap = self.gap_at([class; 2], 1 << l, site.at);
+            let aside = via + gap.via + of.thinnest[l] / 2.0 + SLACK;
+            let (first, last) = ((aside / step).ceil() as i64, ((site.pitch - aside) / step).floor() as i64);
+            let each = ((of.thinnest[l] + gap.track + SLACK) / step).ceil() as i64;
+            if last < first { 0 } else { 1 + (last - first) / each.max(1) }
+        };
+        (0..self.layers.len()).map(|l| on(l) as usize).sum()
     }
 
     /// A place of the chip with the most balls whose places for vias have a pattern.

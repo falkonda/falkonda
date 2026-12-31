@@ -621,7 +621,8 @@ impl<'a> Planner<'a> {
 
 /// Makes the plan for some nets. `costs` says what steps and vias cost each of them.
 pub fn plan(task: &Task, maps: &Maps, nets: &[u32], costs: impl Fn(u32) -> Costs, say: impl Fn(String)) -> Overview {
-    const ROUNDS: usize = 14;
+    #[allow(non_snake_case)]
+    let ROUNDS: usize = std::env::var("PLANROUNDS").map_or(14, |v| v.parse().unwrap());
     let mut planner = Planner::new(task, maps);
     let n = planner.cells.count();
     let grid = &maps.grid;
@@ -756,7 +757,8 @@ pub fn plan(task: &Task, maps: &Maps, nets: &[u32], costs: impl Fn(u32) -> Costs
     }
     // What supplies take anyway is nobody's fault.
     /// So many are searched at the same time, without knowing of each other, however many cores there are.
-    const AT_ONCE: usize = 16;
+    #[allow(non_snake_case)]
+    let AT_ONCE: usize = std::env::var("ATONCE").map_or(16, |v| v.parse().unwrap());
     let mut scratch: Vec<Scratch> = (0..AT_ONCE).map(|_| Scratch { nodes: vec![(0.0, 0, 0); n * planner.layers], search: 0, heap: BinaryHeap::new() }).collect();
     let mut search = |planner: &mut Planner<'_>, found: &mut Vec<Found>, which: &[usize]| {
         // Those next to each other in the list often go the same way, so they take turns.
@@ -831,7 +833,12 @@ fn told(p: &Planner<'_>, what: &str) {
     }
     let mut kinds: std::collections::BTreeMap<(usize, bool, u32), (usize, f32)> = Default::default();
     for &(m, i) in &worst { let e = kinds.entry((i / n / 4, p.all[i] == 0.0, (m * 5.0).min(5.0) as u32)).or_default(); e.0 += 1; e.1 += m; }
-    for (k, v) in kinds { eprintln!("{what}: missing on layer {} {} {:.1}+: {} places {:.1} mm", k.0, if k.1 { "shut" } else { "open" }, k.2 as f32 / 5.0, v.0, v.1); }
+    let mut spots: std::collections::BTreeMap<(usize, usize), f32> = Default::default();
+    for &(m, i) in &worst { if p.all[i] > 0.0 && i / n % 4 < 2 { let c = i % n; *spots.entry((c % p.cells.columns / 10, c / p.cells.columns / 10)).or_default() += m; } }
+    let mut spots: Vec<_> = spots.into_iter().collect();
+    spots.sort_by(|a, b| b.1.total_cmp(&a.1));
+    eprintln!("{what}: spots {:?}", spots.iter().take(16).map(|s| (s.0.0 * 10, s.0.1 * 10, s.1 as i32)).collect::<Vec<_>>());
+    if std::env::var_os("KINDS").is_some() { for (k, v) in kinds { eprintln!("{what}: missing on layer {} {} {:.1}+: {} places {:.1} mm", k.0, if k.1 { "shut" } else { "open" }, k.2 as f32 / 5.0, v.0, v.1); } }
     for (k, v) in sums { eprintln!("{what}: {} {}: {} places, {:.0} missing, {:.0} there, {:.0} taken", k.0, if k.1 { "below chips" } else { "in the open" }, v.0, v.1, v.2, v.3); }
     worst.sort_by(|a, b| b.0.total_cmp(&a.0));
     for (m, i) in worst.iter().step_by(worst.len() / 25 + 1) { let (k, c) = (i / n, i % n); eprintln!("   {m:.2} missing: layer {} kind {} at cell {} {}, there {:.2} taken {:.2} holes {:.2}", k / 4, k % 4, c % p.cells.columns, c / p.cells.columns, p.all[*i], p.taken[*i], p.holes[*i]); }
