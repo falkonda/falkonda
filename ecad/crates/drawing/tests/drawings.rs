@@ -86,7 +86,7 @@ fn neck() -> Board {
     };
     let plan = ecad_flex::add_area(&board, &corners, &ecad_flex::usual_layers(&board));
     take(plan, &mut board);
-    let way = ecad_flex::Way { angle: 90.0, radius: Some(3_000_000), moves: false };
+    let way = ecad_flex::Way { angle: 90.0, radius: Some(3_000_000), moves: false, is_hatched: false };
     let plan = ecad_flex::add_bend(&board, [mm(30, 0), mm(30, 20)], way);
     take(plan, &mut board);
     board

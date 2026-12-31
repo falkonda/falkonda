@@ -1,11 +1,15 @@
 //! Keeps the copper of areas right. After a change it flows around things anew, as a part of that
 //! change. Where that takes long it waits until it is asked for.
 
-use crate::app::App;
-use crate::document::Document;
+use crate::app::{App, Command};
+use crate::document::{Document, Target};
+use crate::ui::Area;
 use ecad_board::{Board, LayerSet};
 use ecad_fill::Refill;
 use ecad_route::{Changes, Rejoined, Settings};
+use ecad_scene::Source;
+use ecad_sexpr::NodeId;
+use std::collections::HashSet;
 use std::sync::mpsc::{Receiver, TryRecvError, channel};
 use std::sync::{Arc, Weak};
 use std::time::{Duration, Instant};
@@ -26,6 +30,8 @@ pub(crate) struct Filling {
     old: bool,
     /// It is to be found as soon as nothing else is going on, and who wants that.
     due: Option<Wish>,
+    /// Only these areas, if a person asked for some.
+    only: Option<HashSet<NodeId>>,
     running: Option<Running>,
     is_slow: bool,
     /// The board before tracks made way for something, and the version of the one after it. What
@@ -44,6 +50,7 @@ struct Running {
     /// Of this state of the board. Weak, so that the next change need not copy the board.
     board: Weak<Board>,
     wish: Wish,
+    is_partial: bool,
     result: Receiver<(Refill, Option<Rejoined>, Duration)>,
 }
 
@@ -58,10 +65,10 @@ impl Filling {
     }
 }
 
-/// Whether there is something to fill.
+/// Whether there is something to fill, areas or teardrops.
 fn has_areas(board: &Board) -> bool {
     let copper = |l: LayerSet| !(l & LayerSet::ALL_COPPER).is_empty();
-    board.zones.iter().any(|z| z.keepout.is_none() && copper(z.layers))
+    board.zones.iter().any(|z| z.keepout.is_none() && copper(z.layers)) || crate::drops::are_wanted(board)
 }
 
 /// Fills the areas, and looks for what they joined in `before`.
@@ -77,6 +84,19 @@ fn find(board: Board, before: Option<&Board>, settings: Settings) -> (Refill, Op
 }
 
 impl Document {
+    /// The copper areas that are selected.
+    pub(crate) fn chosen_areas(&self) -> HashSet<NodeId> {
+        let area = |t: &Target| match *t {
+            Target::Item(i) if !self.is_schematic() => match self.item(i).source {
+                Source::Zone(z) => Some(&self.board.zones[z as usize]),
+                _ => None,
+            },
+            _ => None,
+        };
+        let all = self.selection.iter().filter_map(area);
+        all.filter(|z| z.keepout.is_none() && z.teardrop.is_none()).map(|z| z.node).collect()
+    }
+
     /// The board that tells what the areas join, before a change by the router. That is the one
     /// before an earlier such change, if the copper has not followed that yet.
     pub(crate) fn board_to_join(&self) -> Option<Arc<Board>> {
@@ -164,13 +184,38 @@ impl App {
         }
     }
 
+    /// The areas are what a change was about, so they are filled also where that takes long.
+    pub(crate) fn copper_is_due(&mut self) {
+        if let Some(doc) = self.doc.as_mut().filter(|d| !d.is_schematic() && d.filling.old) {
+            doc.filling.due = doc.filling.due.or(Some(Wish::Change));
+        }
+    }
+
     pub(crate) fn fill_copper(&mut self) {
         let Some(doc) = self.doc.as_mut().filter(|d| !d.is_schematic()) else { return };
         if !has_areas(&doc.board) {
             return self.tell("There is no copper area yet. Press P to draw one".to_owned(), false);
         }
-        doc.filling.due = Some(Wish::Person);
+        (doc.filling.due, doc.filling.only) = (Some(Wish::Person), None);
         self.look_at_copper();
+    }
+
+    /// Fills only the areas that are selected.
+    pub(crate) fn fill_some(&mut self) {
+        let Some(doc) = self.doc.as_mut().filter(|d| !d.is_schematic()) else { return };
+        let some = doc.chosen_areas();
+        if some.is_empty() {
+            return self.tell("Select a copper area first. Click its edge".to_owned(), false);
+        }
+        (doc.filling.due, doc.filling.only) = (Some(Wish::Person), Some(some));
+        self.look_at_copper();
+    }
+
+    /// The button at a selected area.
+    pub(crate) fn offer_filling(&mut self, row: Area) {
+        if self.ui.side_button("fill only this", row, "Fill only what is selected") {
+            self.run(Command::FillSome);
+        }
     }
 
     /// Whether new copper would get in the way now.
@@ -208,11 +253,12 @@ impl App {
                     return self.tell("The copper areas could not be filled".to_owned(), true);
                 }
                 Ok((new, rejoined, took)) => {
-                    let wish = running.wish;
+                    let (wish, is_partial) = (running.wish, running.is_partial);
                     filling.running = None;
-                    filling.is_slow = took > PATIENCE;
+                    filling.is_slow = took > PATIENCE || is_partial && filling.is_slow;
                     if is_same {
-                        filling.old = false;
+                        // The others still have the copper from before.
+                        filling.old &= is_partial;
                         // It may have been asked for in the meantime.
                         let wish =
                             filling.due.take().map_or(wish, |d| if d > wish { d } else { wish });
@@ -238,15 +284,20 @@ impl App {
         let before = doc.filling.before.take().filter(|b| b.0 == now);
         doc.filling.before.clone_from(&before);
         let settings = self.habits.ways.settings();
+        let only = doc.filling.only.take().filter(|_| wish == Wish::Person);
+        let is_partial = only.is_some();
         self.compute.pool.spawn(move || {
             let start = Instant::now();
             let own = Arc::unwrap_or_clone(board);
-            let (found, rejoined) = find(own, before.as_ref().map(|b| &*b.1), settings);
+            let (found, rejoined) = match only {
+                Some(some) => (ecad_fill::refill_only(own, &some), None),
+                None => find(own, before.as_ref().map(|b| &*b.1), settings),
+            };
             if send.send((found, rejoined, start.elapsed())).is_ok() {
                 wake();
             }
         });
-        doc.filling.running = Some(Running { board: Arc::downgrade(&doc.board), wish, result });
+        doc.filling.running = Some(Running { board: Arc::downgrade(&doc.board), wish, is_partial, result });
     }
 
     fn take_copper(&mut self, new: &Refill, wish: Wish) {
@@ -263,9 +314,15 @@ impl App {
         }
         if asked {
             let words = match new.zones.len() {
+                0 if new.changes_teardrops() => "The teardrops are right again".to_owned(),
                 0 => "The copper areas are filled already".to_owned(),
                 1 => "Filled 1 copper area".to_owned(),
                 n => format!("Filled {n} copper areas"),
+            };
+            let words = match new.made_room.len() {
+                0 => words,
+                1 => format!("{words}. One of them only had to make room"),
+                n => format!("{words}. {n} of them only had to make room"),
             };
             self.tell(words, false);
         }

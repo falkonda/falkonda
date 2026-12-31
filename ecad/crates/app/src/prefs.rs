@@ -48,6 +48,8 @@ pub struct Prefs {
     pub renew: bool,
     /// AI programs on this computer may ask to work on a design that is open.
     pub lets_ai_in: bool,
+    /// Under which name one writes remarks. That of git if there is none.
+    pub name: Option<String>,
 }
 
 impl Default for Prefs {
@@ -67,6 +69,7 @@ impl Default for Prefs {
             curves: None,
             renew: true,
             lets_ai_in: false,
+            name: None,
         }
     }
 }
@@ -105,6 +108,7 @@ impl Prefs {
                 "volume" => p.volume = value.parse().ok().filter(|v| *v <= 100).unwrap_or(p.volume),
                 "parts" => p.keep_parts = value != "elsewhere",
                 "ai" => p.lets_ai_in = value == "may ask",
+                "name" => p.name = Some(value.trim().to_owned()).filter(|n| !n.is_empty()),
                 "collection" => p.new_parts = value != "off",
                 "versions" => p.renew = value != "by hand",
                 _ => {}
@@ -124,11 +128,12 @@ impl Prefs {
         let volume = self.volume;
         let renew = if self.renew { "" } else { "versions by hand\n" };
         let ai = if self.lets_ai_in { "ai may ask\n" } else { "" };
+        let name = self.name.as_ref().map_or(String::new(), |n| format!("name {n}\n"));
         let minutes = self.route_minutes.map_or(String::new(), |m| format!("route_minutes {m}\n"));
         let corners = self.curves.map_or(String::new(), |c| {
             format!("corners {}\n", c.radius.map_or("round".to_owned(), format_mm))
         });
-        format!("{keys}unit {unit}\nsize {size}\ncores {cores}\nvolume {volume}\n{minutes}{corners}{films}{parts}{collection}{renew}{ai}{colors}")
+        format!("{keys}unit {unit}\nsize {size}\ncores {cores}\nvolume {volume}\n{minutes}{corners}{films}{parts}{collection}{renew}{ai}{name}{colors}")
     }
 }
 
@@ -358,14 +363,17 @@ mod tests {
                 new_parts: true,
                 volume: 0,
                 route_minutes: Some(5),
+                curves: Some(Curves { radius: Some(1_250_000) }),
                 renew: false,
                 lets_ai_in: true,
+                name: Some("Ann Example".into()),
             },
             Prefs {
                 shade: Shade::Strong,
                 paints: Paints::KiCad,
                 keep_parts: false,
                 new_parts: false,
+                curves: Some(Curves::default()),
                 ..Prefs::default()
             },
         ] {

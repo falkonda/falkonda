@@ -15,7 +15,7 @@ use std::sync::mpsc::{Receiver, TryRecvError, channel};
 
 /// The folder for the program, next to the board.
 const FOLDER: &str = "program-pins";
-const STROKES: usize = 30_000;
+pub(crate) const STROKES: usize = 30_000;
 const STEP: f32 = 18.0;
 /// The column with the list.
 const LIST: f32 = 430.0;
@@ -190,7 +190,10 @@ impl App {
                     }
                     place.cut_top(8.0);
                 }
-                draw(&mut self.ui, place, found, pins.then);
+                let lines = found.plan.lines.iter().map(|l| (if pins.then { l.then } else { l.now }, l.is_moved));
+                let mut seen = Rect::EMPTY;
+                found.plan.lines.iter().flat_map(|l| l.now.iter().chain(&l.then)).for_each(|p| seen.add(*p));
+                draw(&mut self.ui, place, seen, found.mini.as_ref(), &lines.collect::<Vec<_>>());
                 if found.all.len() > 1 {
                     let chips: Vec<_> = found.all.iter().take(4).map(|c| (c.clone(), c.clone())).collect();
                     let now = found.plan.processor.reference.clone();
@@ -372,14 +375,29 @@ fn list(ui: &mut Ui, area: Area, plan: &Plan, wish: &Wish) -> Option<Press> {
     press
 }
 
-/// The board around the processor, with a straight line for each net.
-fn draw(ui: &mut Ui, area: Area, found: &Found, then: bool) {
-    let mut seen = Rect::EMPTY;
-    for l in &found.plan.lines {
-        l.now.iter().chain(&l.then).for_each(|p| seen.add(*p));
-    }
+/// The board where these lines are, with those that move brighter. All of it if there are none.
+pub(crate) fn draw(ui: &mut Ui, area: Area, seen: Rect, mini: Option<&Mini>, lines: &[([Pt; 2], bool)]) {
+    over(ui, area, seen, mini, |ui, at, _| {
+        for moved in [false, true] {
+            for ([a, b], _) in lines.iter().filter(|l| l.1 == moved) {
+                let (wide, color) = if moved { (2.0, theme::TEXT) } else { (1.0, theme::CONTROL) };
+                ui.line(at(*a), at(*b), wide, color);
+            }
+        }
+    });
+}
+
+/// The part of a board that is in `seen`, and something above it, which gets where a point is on the screen and how
+/// many pixels a nanometre has.
+pub(crate) fn over(
+    ui: &mut Ui,
+    area: Area,
+    seen: Rect,
+    mini: Option<&Mini>,
+    above: impl FnOnce(&mut Ui, &dyn Fn(Pt) -> [f32; 2], f64),
+) {
     if seen.is_empty() {
-        return;
+        return mini.into_iter().for_each(|m| m.draw(ui, area));
     }
     let seen = seen.grown(3_000_000);
     let (w, h) = seen.size();
@@ -389,17 +407,11 @@ fn draw(ui: &mut Ui, area: Area, found: &Found, then: bool) {
     let (x, y) = (area.x + area.w / 2.0, area.y + area.h / 2.0);
     let at = |p: Pt| [x + ((f64::from(p.x) - mid[0]) * k) as f32, y + ((f64::from(p.y) - mid[1]) * k) as f32];
     ui.clipped(area, |ui| {
-        if let Some(mini) = &found.mini {
+        if let Some(mini) = mini {
             let size = (mini.long * k) as f32;
             let [a, b] = [0, 1].map(|i| ((mini.middle[i] - mid[i]) * k) as f32);
             mini.draw(ui, Area::new(x + a - size / 2.0, y + b - size / 2.0, size, size));
         }
-        for moved in [false, true] {
-            for l in found.plan.lines.iter().filter(|l| l.is_moved == moved) {
-                let [a, b] = if then { l.then } else { l.now };
-                let (wide, color) = if moved { (2.0, theme::TEXT) } else { (1.0, theme::CONTROL) };
-                ui.line(at(a), at(b), wide, color);
-            }
-        }
+        above(ui, &at, k);
     });
 }

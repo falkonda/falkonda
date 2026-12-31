@@ -1,10 +1,10 @@
 //! All processors of this crate in one form, with what a circuit has to know about them.
 
-use crate::arm::{name_of, pin_of};
+use crate::arm::{Nrf, Why, name_of, nrf, pin_of};
 use crate::esp::{Pad, numbered, pad_of};
 use crate::pico::{self, is_pico};
 use crate::{
-    Arm, Avr, Esp, EspKept, EspKind, Firmware, Frame, Message, Model, Pico, PicoKept, Pin, Place, Stm32, Stop, Tones,
+    Arm, ArmKept, Avr, Esp, EspKept, EspKind, EspModel, Firmware, Frame, Message, Model, Pico, PicoKept, Pin, Place, Stm32, Stop, Tones,
 };
 use std::sync::Arc;
 
@@ -13,6 +13,7 @@ use std::sync::Arc;
 pub enum Chip {
     Avr(Model),
     Stm32(Stm32),
+    Nrf(Nrf),
     Esp(EspKind),
     Pico,
 }
@@ -89,9 +90,26 @@ const STM32F1: Facts = Facts {
     grows: None,
 };
 
+/// From the data sheet of the STM32F411. The thresholds lie in the middle between those that are promised, a tenth of
+/// the supply apart, as its hysteresis is.
+const STM32F4: Facts = Facts {
+    sees: (0.465, 0.365),
+    least: (1.72, 1.68),
+    pin: 25.0,
+    pull: 40e3,
+    reset: 40e3,
+    band: 1.21,
+    warmth: 0.76,
+    inner: 1.6e7,
+    usual: 8e6,
+    quartz: (4e6, 2.6e7),
+    held: 3e-3,
+    grows: None,
+};
+
 /// From the data sheet of the ESP32-C6, version 1.6. The thresholds lie in the middle between those that are
 /// promised, and the sheet promises none for the supply: the one here is that of its guard, about 2.5 V.
-/// A pin gives 40 mA with 0.66 V lost, and nothing holds its reset pin.
+/// A pin gives 40 mA with 0.66 V lost, and nothing holds its reset pin. The ESP32-C3 promises the same.
 const ESP32C6: Facts = Facts {
     sees: (0.54, 0.46),
     least: (2.55, 2.45),
@@ -125,6 +143,24 @@ const RP2040: Facts = Facts {
     grows: None,
 };
 
+/// What a program can know of an nRF52 without its data sheet, which Nordic keeps from programs. So these are from
+/// memory: thresholds between 0.3 and 0.7 of the supply, 0.4 V lost at 2 mA, and 13 kΩ in its weak resistors. Its
+/// reset pin has one of those too. `pin` is the normal strength, also where a program asks for the strong one.
+const NRF52: Facts = Facts {
+    sees: (0.52, 0.48),
+    least: (1.72, 1.7),
+    pin: 200.0,
+    pull: 13e3,
+    reset: 13e3,
+    band: 0.6,
+    warmth: 0.0,
+    inner: 3.2e7,
+    usual: 3.2e7,
+    quartz: (3.2e7, 3.2e7),
+    held: 1e-3,
+    grows: None,
+};
+
 /// How an ELF file names each kind.
 const IS_AVR: u16 = 83;
 const IS_ARM: u16 = 40;
@@ -139,13 +175,15 @@ impl Chip {
     pub fn of(names: &str) -> Option<Chip> {
         let arm = || names.split_whitespace().find_map(Stm32::of).map(Chip::Stm32);
         let esp = || EspKind::of(names).map(Chip::Esp);
-        Model::of(names).map(Chip::Avr).or_else(arm).or_else(esp).or_else(|| is_pico(names).then_some(Chip::Pico))
+        let nrf = || Nrf::of(names).map(Chip::Nrf);
+        Model::of(names).map(Chip::Avr).or_else(arm).or_else(nrf).or_else(esp).or_else(|| is_pico(names).then_some(Chip::Pico))
     }
 
     pub fn name(&self) -> &'static str {
         match self {
             Chip::Avr(m) => m.name,
             Chip::Stm32(c) => c.name,
+            Chip::Nrf(c) => c.name,
             Chip::Esp(c) => c.name,
             Chip::Pico => "RP2040",
         }
@@ -162,7 +200,9 @@ impl Chip {
     pub fn facts(&self) -> &'static Facts {
         match self {
             Chip::Avr(_) => &AVR,
+            Chip::Stm32(c) if c.is_big() => &STM32F4,
             Chip::Stm32(_) => &STM32F1,
+            Chip::Nrf(_) => &NRF52,
             Chip::Esp(_) => &ESP32C6,
             Chip::Pico => &RP2040,
         }
@@ -181,7 +221,10 @@ impl Chip {
             Chip::Stm32(_) if name.contains("BOOT0") => Some(Leg::Boot),
             Chip::Stm32(_) if name.contains("VREF+") => Some(Leg::Reference),
             Chip::Stm32(_) => pin_of(name).map(Leg::Pin),
-            Chip::Esp(_) => pad_of(name).map(Leg::from),
+            Chip::Nrf(_) if name.contains("RESET") => Some(Leg::Reset),
+            Chip::Nrf(_) if matches!(name, "XC1" | "XC2") => Some(Leg::Quartz),
+            Chip::Nrf(_) => nrf::pin_of(name).map(Leg::Pin),
+            Chip::Esp(c) => pad_of(c.model, name).map(Leg::from),
             Chip::Pico => pico::pin_of(name),
         }
     }
@@ -195,8 +238,10 @@ impl Chip {
                 Place::Analog(k) => Some(Leg::Analog(k.into())),
                 Place::Reference => Some(Leg::Reference),
             },
-            Chip::Stm32(_) => self.leg(name_of(number as usize, count)?),
-            Chip::Esp(_) => numbered(number, count).map(Leg::from),
+            Chip::Stm32(c) => self.leg(name_of(*c, number as usize, count)?),
+            Chip::Nrf(c) if c.name == "nRF52832" => self.leg(nrf::name_of(number as usize, count)?),
+            Chip::Nrf(_) => None,
+            Chip::Esp(c) => numbered(c.model, number, count).map(Leg::from),
             Chip::Pico => pico::numbered(number, count),
         }
     }
@@ -205,8 +250,9 @@ impl Chip {
     pub fn is_for_quartz(&self, leg: Leg) -> bool {
         match self {
             Chip::Avr(_) => matches!(leg, Leg::Pin(6 | 7)),
+            Chip::Stm32(c) if c.is_big() => matches!(leg, Leg::Pin(112 | 113)),
             Chip::Stm32(_) => matches!(leg, Leg::Pin(48 | 49)),
-            Chip::Esp(_) | Chip::Pico => leg == Leg::Quartz,
+            Chip::Nrf(_) | Chip::Esp(_) | Chip::Pico => leg == Leg::Quartz,
         }
     }
 
@@ -218,7 +264,13 @@ impl Chip {
             (Chip::Stm32(_), Leg::Pin(k @ 0..=7)) => Some(k),
             (Chip::Stm32(_), Leg::Pin(k @ 16..=17)) => Some(k - 8),
             (Chip::Stm32(_), Leg::Pin(k @ 32..=37)) => Some(k - 22),
-            (Chip::Esp(_), Leg::Pin(k @ 0..=6)) => Some(k),
+            (Chip::Nrf(_), Leg::Pin(k @ 2..=5)) => Some(k - 2),
+            (Chip::Nrf(_), Leg::Pin(k @ 28..=31)) => Some(k - 24),
+            // The third converter has pins of its own at port F, counted from 20 on.
+            (Chip::Stm32(c), Leg::Pin(k @ 83..=90)) if c.is_big() => Some(20 + [9, 14, 15, 4, 5, 6, 7, 8][k - 83]),
+            (Chip::Esp(c), Leg::Pin(k @ 0..=5)) if c.model == EspModel::C3 => Some(k),
+            (Chip::Esp(c), Leg::Pin(k @ 0..=6)) if c.model == EspModel::C6 => Some(k),
+            (Chip::Esp(c), Leg::Pin(k @ 1..=5)) if c.model == EspModel::H2 => Some(k - 1),
             (Chip::Pico, Leg::Pin(k @ 26..=29)) => Some(k - 26),
             _ => None,
         }
@@ -229,15 +281,17 @@ impl Chip {
     pub fn wait(&self, hz: f64, is_power: bool) -> f64 {
         match self {
             Chip::Avr(_) => 65e-3 + 16_384.0 / hz,
-            Chip::Stm32(_) => {
+            Chip::Stm32(c) => {
                 if is_power {
-                    2.5e-3
+                    if c.is_big() { 1.5e-3 } else { 2.5e-3 }
                 } else {
                     20e-6
                 }
             }
             // The least time that the sheet asks for, before what is burnt in begins.
             Chip::Esp(_) => 50e-6,
+            // From memory: it takes a millisecond until its supplies stand, and little after its reset pin.
+            Chip::Nrf(_) => if is_power { 1e-3 } else { 100e-6 },
             // Its own circuits for that. What is burnt in takes its time by itself.
             Chip::Pico => 100e-6,
         }
@@ -249,8 +303,9 @@ impl Chip {
         let (machine, from, size) = match self {
             Chip::Avr(m) => (IS_AVR, 0, m.flash),
             Chip::Stm32(c) => (IS_ARM, FLASH, c.flash),
+            Chip::Nrf(c) => (IS_ARM, 0, c.flash),
             Chip::Esp(kind) => {
-                let esp = Esp::start(firmware, *kind, quartz.unwrap_or(ESP32C6.usual))?;
+                let esp = Esp::start(firmware, *kind, quartz.unwrap_or(kind.model.quartz()))?;
                 return Ok(Core::Esp(Box::new(esp)));
             }
             Chip::Pico => {
@@ -270,6 +325,7 @@ impl Chip {
         let length = match self {
             // An ELF file has what belongs in other memories far behind the program.
             Chip::Avr(_) => firmware.outside(0, 0) - firmware.outside(0, OTHERS as usize),
+            // Nor do the settings of an nRF52 belong to it.
             _ => firmware.outside(0, 0) - firmware.outside(from, 0x100_0000),
         };
         if length > size {
@@ -289,6 +345,15 @@ impl Chip {
                 avr.keep(&firmware.image(KEPT, 1024));
                 Ok(Core::Avr(avr))
             }
+            Chip::Nrf(c) => match nrf::place(firmware, c) {
+                Some((start, flash)) => {
+                    let kept = firmware.image(nrf::SETTINGS, 1024);
+                    let kept = kept.chunks_exact(4).map(|b| u32::from_le_bytes([b[0], b[1], b[2], b[3]])).collect::<Vec<_>>();
+                    Ok(Core::Arm(Box::new(Arm::nrf(&flash, *c, quartz, start, &kept))))
+                }
+                None if firmware.is_plain => Err("This file is no program.".to_owned()),
+                None => other(),
+            },
             Chip::Esp(_) | Chip::Pico => other(),
             Chip::Stm32(c) => {
                 // Every program begins with the end of its memory and where it starts.
@@ -325,8 +390,8 @@ pub enum Core {
 #[derive(Clone, Debug)]
 pub enum Kept {
     Avr(Avr),
-    Arm(Box<Arm>),
     /// Its memory goes back by itself. The levels are those that its pins got since.
+    Arm(Box<ArmKept>, Vec<(usize, bool)>),
     Esp(Box<EspKept>, Vec<(usize, bool)>),
     Pico(Box<PicoKept>, Vec<(usize, bool)>),
 }
@@ -336,8 +401,7 @@ impl Kept {
     pub fn set_level(&mut self, pin: usize, level: bool) {
         match self {
             Kept::Avr(a) => a.set_level(pin, level),
-            Kept::Arm(a) => a.set_level(pin, level),
-            Kept::Esp(_, levels) | Kept::Pico(_, levels) => levels.push((pin, level)),
+            Kept::Arm(_, levels) | Kept::Esp(_, levels) | Kept::Pico(_, levels) => levels.push((pin, level)),
         }
     }
 }
@@ -369,7 +433,7 @@ impl Core {
     pub fn keep(&mut self) -> Kept {
         match self {
             Core::Avr(a) => Kept::Avr(a.clone()),
-            Core::Arm(a) => Kept::Arm(a.clone()),
+            Core::Arm(a) => Kept::Arm(Box::new(a.keep()), Vec::new()),
             Core::Esp(a) => Kept::Esp(Box::new(a.keep()), Vec::new()),
             Core::Pico(a) => Kept::Pico(Box::new(a.keep()), Vec::new()),
         }
@@ -379,7 +443,12 @@ impl Core {
     pub fn go_back(&mut self, kept: &Kept) {
         match (self, kept) {
             (Core::Avr(a), Kept::Avr(k)) => a.clone_from(k),
-            (Core::Arm(a), Kept::Arm(k)) => a.clone_from(k),
+            (Core::Arm(a), Kept::Arm(k, levels)) => {
+                a.go_back(k);
+                for (pin, level) in levels {
+                    a.set_level(*pin, *level);
+                }
+            }
             (Core::Esp(a), Kept::Esp(k, levels)) => {
                 a.go_back(k);
                 for (pin, level) in levels {
@@ -399,6 +468,7 @@ impl Core {
     /// Nobody goes back to before this moment any more.
     pub fn forget(&mut self, before: &Kept) {
         match (self, before) {
+            (Core::Arm(a), Kept::Arm(k, _)) => a.forget(k),
             (Core::Esp(a), Kept::Esp(k, _)) => a.forget(k),
             (Core::Pico(a), Kept::Pico(k, _)) => a.forget(k),
             _ => {}
@@ -449,7 +519,7 @@ impl Core {
     pub fn reset(&mut self, is_power: bool) {
         match self {
             Core::Avr(a) => a.reset(if is_power { 1 } else { 2 }),
-            Core::Arm(a) => a.reset(if is_power { 0x0C00_0000 } else { 0x0400_0000 }),
+            Core::Arm(a) => a.reset(if is_power { Why::Power } else { Why::Pin }),
             // Its reset pin takes the power off as well.
             Core::Esp(a) => a.restart(),
             Core::Pico(a) => a.restart(is_power),
@@ -534,6 +604,13 @@ impl Core {
     pub fn meet(&mut self, near: Arc<[[u8; 6]]>) {
         if let Core::Esp(a) = self {
             a.meet(near);
+        }
+    }
+
+    /// Whether there is a computer at the other end of its USB port. Those that don't ask have one.
+    pub fn plug(&mut self, is_there: bool) {
+        if let Core::Arm(a) = self {
+            a.plug(is_there);
         }
     }
 

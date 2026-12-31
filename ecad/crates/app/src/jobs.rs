@@ -103,6 +103,11 @@ const PLACE: &[Entry] = &[
         "Better pins for the processor",
         "Which ones are free to choose, so that tracks get short. Writes them down for the program",
     ),
+    run(
+        Command::SwapGates,
+        "Swap gates and pins that do the same",
+        "Gates, lines of a buffer, resistors in one case and pins of an FPGA, so that tracks get short",
+    ),
     run(Command::Usual, "Choose the usual footprints", "For all parts that have none yet"),
     run(
         Command::Outline,
@@ -178,6 +183,16 @@ const ROUTE: &[Entry] = &[
         "No tracks, vias or copper there. Around antennas, or below something high",
     ),
     run(Command::Fill, "Fill all copper areas again", "After tracks or parts have moved"),
+    run(
+        Command::FillSome,
+        "Fill only the selected areas",
+        "The others keep their copper. Quicker on large boards",
+    ),
+    run(
+        Command::Teardrops,
+        "Teardrops",
+        "Tracks get wider at pads and vias, so they don’t tear off there",
+    ),
     run(Command::NextLoose, "Go to the next open connection", "What is not joined yet"),
     run(Command::Loose, "Hide or show open connections", "The thin lines from pad to pad"),
 ];
@@ -190,16 +205,18 @@ const CHECK: &[Entry] = &[
     ),
     run(Command::Repair, "Repair mistakes", "All that the app can put right by itself"),
     run(
+        Command::Returns,
+        "Where the current flows",
+        "Every signal sends a current back. See its way, and whether a gap is in it",
+    ),
+    run(
         Command::Signals,
         "Signals and radio noise",
         "Do clocks ring, does fast data arrive, and how loud is it for FCC and CE",
     ),
+    run(Command::Remarks, "Remarks", "Say something about a place. Others answer there, and tick it off"),
+    run(Command::Review, "Review", "The list to go through before the board is made: what no program can see"),
     run(Command::What, "What is this, and why?", "For the part, track or place under the pointer"),
-    run(
-        Command::Many,
-        "Several boards on one sheet",
-        "A panel, with strips and marks for the machine, to break apart later",
-    ),
     run(
         Command::Product,
         "Several boards in one product",
@@ -216,6 +233,11 @@ const SIMULATE: &[Entry] = &[
     ),
     run(Command::Plots, "The circuit, in plots", "Voltages and currents over time and frequency, from the schematic"),
     run(Command::Simulate, "Power and heat", "How warm it gets, and where voltage is lost"),
+    run(
+        Command::Differs,
+        "Compare with an earlier version",
+        "What it does differently: voltages, heat, start, lights",
+    ),
     run(
         Command::Broken,
         "Break each part once",
@@ -253,9 +275,34 @@ const MAKE: &[Entry] = &[
         "Sizes, holes, layers and parts on paper. Add views, sizes and notes",
     ),
     run(
+        Command::Many,
+        "Several boards on one sheet",
+        "A panel of the same or of different boards, to break apart later",
+    ),
+    run(
+        Command::Probes,
+        "Places for test probes",
+        "Which nets the needles of a factory reach, new spots for the others, and a list for the frame",
+    ),
+    run(
+        Command::Balance,
+        "Copper spread evenly",
+        "Shows where a layer has too little, and fills it with dots, so that the board stays flat",
+    ),
+    run(
+        Command::Backdrill,
+        "Holes drilled back",
+        "Finds holes whose unused ends harm fast signals, and has those drilled away",
+    ),
+    run(
         Command::ForCase,
         "Save it as a STEP file",
         "The board with all parts, for whoever draws its case",
+    ),
+    run(
+        Command::Turning,
+        "Save it as a 3D PDF",
+        "To show it to somebody without a program for boards: they turn it in Adobe Acrobat Reader",
     ),
     run(
         Command::Buy,

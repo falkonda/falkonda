@@ -71,6 +71,12 @@ pub(crate) struct Ready {
     pins: &'static [(&'static str, &'static str)],
     /// The names by the numbers of the pads, if those are all that is known.
     numbers: &'static [&'static str],
+    /// Pins of the processor that a resistor on the board holds high, for its button, and how many ohms that has.
+    pub holds: &'static [(usize, f64)],
+    /// Its USB socket leads to the processor itself, and not to a chip beside it.
+    pub talks: bool,
+    /// The pin at which it has a colour lamp with a chip of its own, as a WS2812.
+    pub glows: Option<usize>,
     /// What of it isn't simulated.
     pub lacks: &'static str,
 }
@@ -85,6 +91,142 @@ const ARDUINO: &[(&str, &str)] = &[
     ("D12", "PB4"), ("D13", "PB5"), ("A0", "PC0"), ("A1", "PC1"), ("A2", "PC2"), ("A3", "PC3"), ("A4", "PC4"),
     ("A5", "PC5"), ("A6", "ADC6"), ("A7", "ADC7"), ("RST", "PC6"), ("RESET", "PC6"),
 ];
+
+const PILL_LAMP: &[Lamp] = &[lamp(45, BLUE, 2.8, 510.0, true)];
+const NUCLEO_LAMP: &[Lamp] = &[lamp(5, GREEN, 2.0, 510.0, false)];
+
+/// Those of WeAct with an STM32F4. Their socket for USB gives its 5 V to the pins as they are.
+const fn pill(names: &'static [&'static str], chip: &'static str) -> Ready {
+    Ready {
+        names,
+        chip,
+        quartz: 25e6,
+        rails: &[VOLTS_5, VOLTS_3],
+        ways: &[(0, 1, Way::Linear(3.3, 0.2))],
+        usb: Some(0),
+        core: (1, 0.03, 0.05),
+        rest: Some((1, 1500.0)),
+        gives: 0.3,
+        lamps: PILL_LAMP,
+        pins: &[("R", "NRST"), ("NR", "NRST"), ("RST", "NRST"), ("RESET", "NRST")],
+        numbers: &[],
+        holds: &[],
+        talks: true,
+        lacks: "",
+        glows: None,
+    }
+}
+
+/// What boards with an ESP32 have in common: a regulator behind their USB socket, a button at GPIO9, and a resistor
+/// there that holds it high.
+const fn esp(names: &'static [&'static str], chip: &'static str, pins: &'static [(&'static str, &'static str)]) -> Ready {
+    Ready {
+        names,
+        chip,
+        quartz: 40e6,
+        rails: &[&["5V", "+5V", "VBUS", "VCC", "VUSB", "VIN"], &["3V3", "+3V3", "3.3V", "+3.3V", "3V3_OUT", "3V3(OUT)", "3.3", "3V"]],
+        ways: &[(0, 1, Way::Linear(3.3, 0.25))],
+        usb: Some(0),
+        core: (1, 0.03, 0.35),
+        rest: None,
+        gives: 0.5,
+        lamps: &[],
+        pins,
+        numbers: &[],
+        lacks: "its Bluetooth isn't simulated",
+        glows: None,
+        holds: &[(9, 1e4)],
+        talks: true,
+    }
+}
+
+const XIAO_C3: &[(&str, &str)] = &[
+    ("D0", "GPIO2"), ("D1", "GPIO3"), ("D2", "GPIO4"), ("D3", "GPIO5"), ("D4", "GPIO6"), ("D5", "GPIO7"), ("D6", "GPIO21"),
+    ("D7", "GPIO20"), ("D8", "GPIO8"), ("D9", "GPIO9"), ("D10", "GPIO10"), ("A0", "GPIO2"), ("A1", "GPIO3"), ("A2", "GPIO4"),
+    ("SDA", "GPIO6"), ("SCL", "GPIO7"), ("SCK", "GPIO8"), ("MISO", "GPIO9"), ("MOSI", "GPIO10"), ("TX", "GPIO21"), ("RX", "GPIO20"),
+];
+const XIAO_C6: &[(&str, &str)] = &[
+    ("D0", "GPIO0"), ("D1", "GPIO1"), ("D2", "GPIO2"), ("D3", "GPIO21"), ("D4", "GPIO22"), ("D5", "GPIO23"), ("D6", "GPIO16"),
+    ("D7", "GPIO17"), ("D8", "GPIO19"), ("D9", "GPIO20"), ("D10", "GPIO18"), ("A0", "GPIO0"), ("A1", "GPIO1"), ("A2", "GPIO2"),
+    ("SDA", "GPIO22"), ("SCL", "GPIO23"), ("SCK", "GPIO19"), ("MISO", "GPIO20"), ("MOSI", "GPIO18"), ("TX", "GPIO16"), ("RX", "GPIO17"),
+];
+const PLAIN_C3: &[(&str, &str)] = &[
+    ("TX", "GPIO21"), ("RX", "GPIO20"), ("A0", "GPIO0"), ("A1", "GPIO1"), ("A2", "GPIO2"), ("A3", "GPIO3"), ("A4", "GPIO4"), ("A5", "GPIO5"),
+];
+const PLAIN_C6: &[(&str, &str)] = &[
+    ("TX", "GPIO16"), ("RX", "GPIO17"), ("A0", "GPIO0"), ("A1", "GPIO1"), ("A2", "GPIO2"), ("A3", "GPIO3"), ("A4", "GPIO4"), ("A5", "GPIO5"),
+    ("A6", "GPIO6"),
+];
+const ZERO_C3: &[(&str, &str)] = &[
+    ("TX", "GPIO21"), ("RX", "GPIO20"), ("A0", "GPIO0"), ("A1", "GPIO1"), ("A2", "GPIO2"), ("A3", "GPIO3"),
+    ("A4", "GPIO4"), ("A5", "GPIO5"), ("D0", "GPIO0"), ("D1", "GPIO1"), ("D2", "GPIO2"), ("D3", "GPIO3"),
+    ("D4", "GPIO4"), ("D5", "GPIO5"), ("D6", "GPIO6"), ("D7", "GPIO7"), ("D8", "GPIO8"), ("D9", "GPIO9"),
+    ("D10", "GPIO10"), ("D11", "GPIO20"), ("D12", "GPIO21"),
+];
+const ZERO_C6: &[(&str, &str)] = &[
+    ("TX", "GPIO16"), ("RX", "GPIO17"), ("A0", "GPIO0"), ("A1", "GPIO1"), ("A2", "GPIO2"), ("A3", "GPIO3"),
+    ("A4", "GPIO4"), ("A5", "GPIO5"), ("A6", "GPIO6"), ("D0", "GPIO0"), ("D1", "GPIO1"), ("D2", "GPIO2"),
+    ("D3", "GPIO3"), ("D4", "GPIO4"), ("D5", "GPIO5"), ("D6", "GPIO22"), ("D7", "GPIO21"), ("D8", "GPIO20"),
+    ("D9", "GPIO19"), ("D10", "GPIO18"), ("D11", "GPIO15"), ("D12", "GPIO14"), ("D13", "GPIO8"), ("D14", "GPIO6"),
+    ("D15", "GPIO7"), ("D16", "GPIO16"), ("D17", "GPIO17"), ("D18", "GPIO9"), ("D19", "GPIO23"), ("D20", "GPIO12"),
+    ("D21", "GPIO13"),
+];
+const MINI_C6: &[(&str, &str)] = &[
+    ("TX", "GPIO16"), ("RX", "GPIO17"), ("A0", "GPIO0"), ("A1", "GPIO1"), ("A2", "GPIO2"), ("A3", "GPIO3"),
+    ("A4", "GPIO4"), ("A5", "GPIO5"), ("A6", "GPIO6"), ("D0", "GPIO0"), ("D1", "GPIO1"), ("D2", "GPIO2"),
+    ("D3", "GPIO3"), ("D4", "GPIO4"), ("D5", "GPIO5"), ("D6", "GPIO6"), ("D7", "GPIO7"), ("D8", "GPIO8"),
+    ("D9", "GPIO9"), ("D10", "GPIO14"), ("D11", "GPIO18"), ("D12", "GPIO19"), ("D13", "GPIO15"), ("D14", "GPIO20"),
+    ("D15", "GPIO12"), ("D16", "GPIO16"), ("D17", "GPIO17"), ("D18", "GPIO13"), ("D19", "GPIO21"), ("D20", "GPIO22"),
+    ("D21", "GPIO23"),
+];
+/// As its small programs for Arduino name them.
+const PLAIN_H2: &[(&str, &str)] = &[
+    ("TX", "GPIO24"), ("RX", "GPIO23"), ("A0", "GPIO1"), ("A1", "GPIO2"), ("A2", "GPIO3"), ("A3", "GPIO4"), ("A4", "GPIO5"),
+];
+const GLYPH_H2: &[(&str, &str)] = &[
+    ("TX", "GPIO24"), ("RX", "GPIO23"), ("A1", "GPIO1"), ("A2", "GPIO2"), ("A3", "GPIO3"), ("D0", "GPIO0"), ("D1", "GPIO1"), ("D2", "GPIO2"),
+    ("D3", "GPIO3"), ("D4", "GPIO4"), ("D5", "GPIO5"), ("D8", "GPIO8"), ("D9", "GPIO9"), ("D10", "GPIO10"), ("D11", "GPIO11"),
+    ("D12", "GPIO12"), ("D13", "GPIO13"), ("D14", "GPIO14"), ("SDA", "GPIO4"), ("SCL", "GPIO5"), ("SCK", "GPIO11"), ("MISO", "GPIO25"),
+    ("MOSI", "GPIO22"), ("SS", "GPIO3"),
+];
+/// Only those that the maker's own program names. The others are told in a picture alone.
+const LOLIN_C3: &[(&str, &str)] = &[
+    ("D1", "GPIO10"), ("D2", "GPIO8"), ("D5", "GPIO2"), ("D6", "GPIO3"), ("D7", "GPIO4"), ("D8", "GPIO5"), ("SCL", "GPIO10"), ("SDA", "GPIO8"),
+    ("SCK", "GPIO2"), ("MISO", "GPIO3"), ("MOSI", "GPIO4"), ("SS", "GPIO5"), ("TX", "GPIO21"), ("RX", "GPIO20"),
+];
+/// The small Nucleo boards of ST. A second chip on them gives the clock, and has the USB socket.
+const fn nucleo(names: &'static [&'static str], chip: &'static str) -> Ready {
+    Ready {
+        names,
+        chip,
+        quartz: 8e6,
+        rails: &[&["VIN"], VOLTS_5, &["3V3", "+3V3", "3.3V", "+3.3V", "VDD", "IOREF"], &["U5V"], &["E5V"]],
+        ways: &[
+            (3, 1, Way::Wire),
+            (4, 1, Way::Wire),
+            (0, 1, Way::Linear(5.0, 1.1)),
+            (1, 2, Way::Linear(3.3, 0.2)),
+        ],
+        usb: Some(3),
+        core: (2, 0.02, 0.05),
+        // The chip beside it and its lamps.
+        rest: Some((1, 125.0)),
+        gives: 0.5,
+        lamps: NUCLEO_LAMP,
+        pins: &[
+            ("D0", "PA3"), ("D1", "PA2"), ("D2", "PA10"), ("D3", "PB3"), ("D4", "PB5"), ("D5", "PB4"), ("D6", "PB10"),
+            ("D7", "PA8"), ("D8", "PA9"), ("D9", "PC7"), ("D10", "PB6"), ("D11", "PA7"), ("D12", "PA6"), ("D13", "PA5"),
+            ("D14", "PB9"), ("D15", "PB8"), ("A0", "PA0"), ("A1", "PA1"), ("A2", "PA4"), ("A3", "PB0"), ("A4", "PC1"),
+            ("A5", "PC0"), ("SDA", "PB9"), ("SCL", "PB8"), ("RESET", "NRST"), ("RST", "NRST"),
+        ],
+        numbers: &[],
+        // The button.
+        holds: &[(45, 4700.0)],
+        talks: false,
+        lacks: "",
+        glows: None,
+    }
+}
 
 const ALL: &[Ready] = &[
     Ready {
@@ -104,6 +246,9 @@ const ALL: &[Ready] = &[
             "3V3", "AREF", "A0", "A1", "A2", "A3", "A4", "A5", "A6", "A7", "+5V", "RESET", "GND", "VIN",
         ],
         lacks: "",
+        glows: None,
+        holds: &[],
+        talks: false,
     },
     Ready {
         names: &["ARDUINOUNOR3", "ARDUINOUNOR2", "ARDUINOUNO"],
@@ -122,6 +267,9 @@ const ALL: &[Ready] = &[
             "D2", "D3", "D4", "D5", "D6", "D7", "D8", "D9", "D10", "D11", "D12", "D13", "GND", "AREF", "A4", "A5",
         ],
         lacks: "",
+        glows: None,
+        holds: &[],
+        talks: false,
     },
     Ready {
         names: &["ARDUINOPROMINI", "PROMINI"],
@@ -137,6 +285,9 @@ const ALL: &[Ready] = &[
         pins: ARDUINO,
         numbers: &[],
         lacks: "",
+        glows: None,
+        holds: &[],
+        talks: false,
     },
     Ready {
         names: &["RASPBERRYPIPICOW", "RPIPICOW", "PICOW"],
@@ -151,8 +302,11 @@ const ALL: &[Ready] = &[
         // Its lamp hangs on the chip for Wi-Fi.
         lamps: &[],
         lacks: "its Wi-Fi and the lamp behind that aren't simulated",
+        glows: None,
         pins: &[],
         numbers: &[],
+        holds: &[],
+        talks: true,
     },
     Ready {
         names: &["RASPBERRYPIPICO", "RPIPICO", "PICO"],
@@ -168,6 +322,9 @@ const ALL: &[Ready] = &[
         pins: &[],
         numbers: &[],
         lacks: "",
+        glows: None,
+        holds: &[],
+        talks: true,
     },
     Ready {
         names: &["XIAORP2040"],
@@ -191,6 +348,9 @@ const ALL: &[Ready] = &[
         ],
         numbers: &[],
         lacks: "",
+        glows: None,
+        holds: &[],
+        talks: true,
     },
     Ready {
         names: &["BLUEPILL"],
@@ -206,8 +366,191 @@ const ALL: &[Ready] = &[
         pins: &[("R", "NRST"), ("RST", "NRST"), ("RESET", "NRST"), ("RES", "NRST")],
         numbers: &[],
         lacks: "",
+        glows: None,
+        holds: &[],
+        talks: false,
     },
+    Ready {
+        names: &["ARDUINONANO33BLE", "ARDUINONANO33BLESENSE", "ARDUINONANO33BLESENSEREV2", "NANO33BLE", "NANO33BLESENSE"],
+        chip: "NRF52840",
+        quartz: 32e6,
+        rails: &[&["VIN"], &["5V", "+5V", "VUSB", "VBUS"], VOLTS_3],
+        ways: &[(1, 0, Way::Diode), (0, 2, Way::Coil(3.3))],
+        usb: Some(1),
+        core: (2, 0.005, 0.02),
+        rest: None,
+        gives: 0.5,
+        lamps: &[
+            lamp(13, AMBER, 1.9, 1000.0, false),
+            lamp(24, RED, 1.9, 330.0, true),
+            lamp(16, GREEN, 2.8, 330.0, true),
+            lamp(6, BLUE, 2.8, 330.0, true),
+            lamp(41, GREEN, 2.0, 1000.0, false),
+        ],
+        // On this one the program calls D0 what sends, and D1 what hears.
+        pins: &[
+            ("D1/TX", "P1.03"), ("D0/RX", "P1.10"), ("TX", "P1.03"), ("TX1", "P1.03"), ("RX", "P1.10"),
+            ("RX0", "P1.10"), ("D0", "P1.03"), ("D1", "P1.10"), ("D2", "P1.11"), ("D3", "P1.12"), ("D4", "P1.15"),
+            ("D5", "P1.13"), ("D6", "P1.14"), ("D7", "P0.23"), ("D8", "P0.21"), ("D9", "P0.27"), ("D10", "P1.02"),
+            ("D11", "P1.01"), ("D12", "P1.08"), ("D13", "P0.13"), ("A0", "P0.04"), ("A1", "P0.05"),
+            ("A2", "P0.30"), ("A3", "P0.29"), ("A4", "P0.31"), ("A5", "P0.02"), ("A6", "P0.28"), ("A7", "P0.03"),
+            ("RST", "RESET"), ("RESET", "RESET"),
+        ],
+        numbers: &[
+            "TX", "RX", "RESET", "GND", "D2", "D3", "D4", "D5", "D6", "D7", "D8", "D9", "D10", "D11", "D12", "D13",
+            "3V3", "AREF", "A0", "A1", "A2", "A3", "A4", "A5", "A6", "A7", "+5V", "RESET", "GND", "VIN",
+        ],
+        lacks: "its Bluetooth and the sensors on it aren't simulated",
+        glows: None,
+        holds: &[],
+        talks: true,
+    },
+    Ready {
+        names: &["XIAONRF52840", "XIAONRF52840SENSE", "XIAOBLE", "XIAOBLESENSE"],
+        chip: "NRF52840",
+        quartz: 32e6,
+        rails: &[&["5V", "+5V", "VBUS", "VCC", "VUSB"], VOLTS_3],
+        ways: &[(0, 1, Way::Linear(3.3, 0.2))],
+        usb: Some(0),
+        core: (1, 0.005, 0.02),
+        rest: None,
+        gives: 0.1,
+        lamps: &[
+            lamp(26, RED, 1.9, 1000.0, true),
+            lamp(30, GREEN, 2.8, 1000.0, true),
+            lamp(6, BLUE, 2.8, 1000.0, true),
+        ],
+        pins: &[
+            ("D0", "P0.02"), ("D1", "P0.03"), ("D2", "P0.28"), ("D3", "P0.29"), ("D4", "P0.04"), ("D5", "P0.05"),
+            ("D6", "P1.11"), ("D7", "P1.12"), ("D8", "P1.13"), ("D9", "P1.14"), ("D10", "P1.15"),
+        ],
+        numbers: &[],
+        lacks: "its Bluetooth, sensors, microphone and second flash aren't simulated",
+        glows: None,
+        holds: &[],
+        talks: true,
+    },
+    Ready {
+        names: &["FEATHERNRF52840", "FEATHERNRF52840EXPRESS", "FEATHERNRF52840SENSE"],
+        chip: "NRF52840",
+        quartz: 32e6,
+        rails: &[&["USB", "VBUS", "VUSB", "5V", "+5V"], &["BAT", "VBAT"], &["3V3", "+3V3", "3V", "3.3V", "+3.3V"]],
+        ways: &[(0, 2, Way::Linear(3.3, 0.4)), (1, 2, Way::Linear(3.3, 0.25))],
+        usb: Some(0),
+        core: (2, 0.005, 0.02),
+        rest: None,
+        gives: 0.5,
+        lamps: &[lamp(47, RED, 1.9, 1000.0, false), lamp(42, BLUE, 2.8, 1000.0, false)],
+        pins: &[
+            ("TX", "P0.25"), ("RX", "P0.24"), ("D0", "P0.25"), ("D1", "P0.24"), ("D2", "P0.10"), ("D5", "P1.08"),
+            ("D6", "P0.07"), ("D9", "P0.26"), ("D10", "P0.27"), ("D11", "P0.06"), ("D12", "P0.08"),
+            ("D13", "P1.09"), ("A0", "P0.04"), ("A1", "P0.05"), ("A2", "P0.30"), ("A3", "P0.28"), ("A4", "P0.02"),
+            ("A5", "P0.03"), ("SDA", "P0.12"), ("SCL", "P0.11"), ("SCK", "P0.14"), ("SCLK", "P0.14"),
+            ("MOSI", "P0.13"), ("MO", "P0.13"), ("MISO", "P0.15"), ("MI", "P0.15"), ("RST", "RESET"),
+        ],
+        numbers: &[],
+        lacks: "its Bluetooth, colour lamp and second flash aren't simulated",
+        glows: None,
+        holds: &[],
+        talks: true,
+    },
+    Ready {
+        names: &["NICENANO", "NICENANOV2", "SUPERMININRF52840", "NRF52840SUPERMINI", "PROMICRONRF52840"],
+        chip: "NRF52840",
+        quartz: 32e6,
+        rails: &[&["RAW", "VBUS", "5V", "+5V"], &["B+", "BAT", "BAT+", "VBAT"], &["VCC", "3V3", "+3V3", "3.3V", "+3.3V"]],
+        ways: &[(0, 2, Way::Linear(3.3, 0.3)), (1, 2, Way::Linear(3.3, 0.3))],
+        usb: Some(0),
+        core: (2, 0.005, 0.02),
+        rest: None,
+        gives: 0.1,
+        lamps: &[lamp(15, BLUE, 2.8, 1000.0, false)],
+        // The names of a Pro Micro. What is printed on it are those of the chip: 006 is P0.06.
+        pins: &[
+            ("TX", "P0.06"), ("TX0", "P0.06"), ("TXO", "P0.06"), ("D1", "P0.06"), ("RX", "P0.08"), ("RX1", "P0.08"),
+            ("RXI", "P0.08"), ("D0", "P0.08"), ("D2", "P0.17"), ("D3", "P0.20"), ("D4", "P0.22"), ("D5", "P0.24"),
+            ("D6", "P1.00"), ("D7", "P0.11"), ("D8", "P1.04"), ("D9", "P1.06"), ("D10", "P0.09"), ("D14", "P1.11"),
+            ("D15", "P1.13"), ("D16", "P0.10"), ("A0", "P1.15"), ("A1", "P0.02"), ("A2", "P0.29"), ("A3", "P0.31"),
+            ("006", "P0.06"), ("008", "P0.08"), ("017", "P0.17"), ("020", "P0.20"), ("022", "P0.22"),
+            ("024", "P0.24"), ("100", "P1.00"), ("011", "P0.11"), ("104", "P1.04"), ("106", "P1.06"),
+            ("009", "P0.09"), ("010", "P0.10"), ("111", "P1.11"), ("113", "P1.13"), ("115", "P1.15"),
+            ("002", "P0.02"), ("029", "P0.29"), ("031", "P0.31"), ("101", "P1.01"), ("102", "P1.02"),
+            ("107", "P1.07"), ("RST", "RESET"),
+        ],
+        numbers: &[],
+        lacks: "its Bluetooth and the switch of its VCC at P0.13 aren't simulated",
+        glows: None,
+        holds: &[],
+        talks: true,
+    },
+    esp(&["XIAOESP32C3"], "ESP32-C3-N4", XIAO_C3),
+    Ready {
+        lamps: &[lamp(8, BLUE, 2.8, 1000.0, true)],
+        rest: Some((0, 3000.0)),
+        ..esp(&["ESP32C3SUPERMINI", "SUPERMINIESP32C3", "C3SUPERMINI"], "ESP32-C3-N4", PLAIN_C3)
+    },
+    Ready {
+        glows: Some(8),
+        rest: Some((0, 1500.0)),
+        // A chip beside it has the USB socket.
+        talks: false,
+        ..esp(&["ESP32C3DEVKITM1", "ESP32C3DEVKITM", "ESP32C3DEVKITC02", "ESP32C3DEVKITC"], "ESP32-C3-N4", PLAIN_C3)
+    },
+    Ready { glows: Some(10), ..esp(&["ESP32C3ZERO"], "ESP32-C3-N4", ZERO_C3) },
+    Ready {
+        glows: Some(7),
+        lacks: "its Bluetooth isn't simulated, and D0, D3, D4 and D10 lead nowhere, as its maker tells them only in a picture",
+        ..esp(&["WEMOSC3MINI", "LOLINC3MINI"], "ESP32-C3-N4", LOLIN_C3)
+    },
+    Ready {
+        lamps: &[lamp(15, AMBER, 2.0, 1000.0, true)],
+        ..esp(&["XIAOESP32C6"], "ESP32-C6-N4", XIAO_C6)
+    },
+    Ready {
+        lamps: &[lamp(15, BLUE, 2.8, 1000.0, false)],
+        glows: Some(8),
+        ..esp(&["ESP32C6SUPERMINI", "SUPERMINIESP32C6", "C6SUPERMINI"], "ESP32-C6-N4", MINI_C6)
+    },
+    Ready {
+        glows: Some(8),
+        rest: Some((0, 1500.0)),
+        ..esp(&["ESP32C6DEVKITC1", "ESP32C6DEVKITC", "ESP32C6DEVKITM1", "ESP32C6DEVKITM"], "ESP32-C6-N8", PLAIN_C6)
+    },
+    Ready { glows: Some(8), ..esp(&["ESP32C6ZERO"], "ESP32-C6-N4", ZERO_C6) },
+    Ready {
+        quartz: 32e6,
+        glows: Some(8),
+        rest: Some((0, 1500.0)),
+        lacks: "its radio (Bluetooth, Zigbee, Thread) isn't simulated",
+        ..esp(&["ESP32H2DEVKITM1", "ESP32H2DEVKITM", "ESP32H2DEVKITLIPO"], "ESP32-H2-N4", PLAIN_H2)
+    },
+    Ready {
+        quartz: 32e6,
+        lacks: "its radio (Bluetooth, Zigbee, Thread) and its own lamp at GPIO0 aren't simulated",
+        ..esp(&["GLYPHH2", "PCBCUPIDGLYPHH2"], "ESP32-H2-N4", GLYPH_H2)
+    },
+    pill(&["BLACKPILLF401CC", "BLACKPILLSTM32F401CC", "STM32F401CCU6BLACKPILL", "STM32F401CCBLACKPILL", "F401CCBLACKPILL"], "STM32F401CC"),
+    pill(&["BLACKPILLF401CE", "BLACKPILLSTM32F401CE", "STM32F401CEU6BLACKPILL", "STM32F401CEBLACKPILL", "F401CEBLACKPILL"], "STM32F401CE"),
+    pill(&["BLACKPILL", "WEACTF411", "MINISTM32F4X1", "MINIF4"], "STM32F411CE"),
+    nucleo(&["NUCLEO64F401RE", "NUCLEOF401RE"], "STM32F401RE"),
+    nucleo(&["NUCLEO64F410RB", "NUCLEOF410RB"], "STM32F410RB"),
+    nucleo(&["NUCLEO64F411RE", "NUCLEOF411RE"], "STM32F411RE"),
+    nucleo(&["NUCLEO64F446RE", "NUCLEOF446RE"], "STM32F446RE"),
+    nucleo(&["NUCLEO64F103RB", "NUCLEOF103RB"], "STM32F103RB"),
 ];
+
+/// Whether what stands behind the name of a board with an STM32F4 says only how it is built. There was a black one
+/// with the chip of the blue one, too.
+fn is_only_more(mut rest: &str) -> bool {
+    const MORE: [&str; 23] = [
+        "STM32F411", "STM32", "F411", "F4", "CEU6", "CCU6", "CE", "U6", "T6", "V20", "V30", "V31", "V2", "V3", "2", "WEACT",
+        "BOARD", "MODULE", "SOCKET", "DIP", "PARTLIKE", "ARDUINO", "MORPHO",
+    ];
+    while let Some(less) = MORE.iter().find_map(|m| rest.strip_prefix(m)) {
+        rest = less;
+    }
+    rest.is_empty()
+}
 
 /// The ready board that a part is, by its names in capitals.
 pub(crate) fn of_name(names: &str) -> Option<&'static Ready> {
@@ -218,6 +561,9 @@ pub(crate) fn of_name(names: &str) -> Option<&'static Ready> {
                 // What stands behind says how it is built, or that it is quite another one.
                 let Some(rest) = word.find(name).map(|k| &word[k + name.len()..]) else { return false };
                 let is_whole = name.len() > 5 || word.starts_with(name);
+                if r.chip.starts_with("STM32F4") || name.starts_with("NUCLEO") {
+                    return is_whole && is_only_more(rest);
+                }
                 is_whole && ["", "X", "3X", "0", "W", "H", "WH", "V3", "V30", "SMD", "DIP", "COMMON", "DEBUG", "WDEBUG", "EXTENSIVE", "WEXTENSIVE", "BOARD", "MODULE", "SOCKET", "STM32F103C", "STM32F103C8", "STM32F103C8T6", "STM32"].contains(&rest)
                     || is_whole && rest.starts_with("COMMON")
             })
@@ -242,6 +588,13 @@ impl Ready {
         if self.rails.iter().any(|r| r.contains(&name)) {
             return None;
         }
+        // What the chip calls it says more than a name of the board.
+        if let (Chip::Nrf(_), Some(pin @ Leg::Pin(_))) = (chip, chip.leg(name)) {
+            return Some(pin);
+        }
+        if let Some((_, pin)) = self.pins.iter().find(|p| p.0 == name) {
+            return chip.leg(pin);
+        }
         let words = || name.split(['/', '_', ' ', '(', ')']).filter(|w| !w.is_empty());
         let own = words().find_map(|w| self.pins.iter().find(|p| p.0 == w));
         if let Some((_, pin)) = own {
@@ -253,7 +606,10 @@ impl Ready {
             let is_one = is_port && (2..=3).contains(&w.len()) && w[1..].bytes().all(|b| b.is_ascii_digit());
             is_one.then(|| chip.leg(&format!("P{w}")))?
         });
-        port.or_else(|| chip.leg(name))
+        // Boards with an ESP32 have the bare number printed on them: `8`, `0/N`, `IO8`.
+        let bare = words().next().filter(|w| matches!(chip, Chip::Esp(_)) && w.bytes().all(|b| b.is_ascii_digit()));
+        let bare = bare.and_then(|w| chip.leg(&format!("GPIO{w}")));
+        port.or(bare).or_else(|| chip.leg(name))
     }
 }
 
@@ -364,6 +720,11 @@ impl Builder<'_> {
                 self.add(part, resistor, [middle, ground]);
             }
         }
+        for &(pin, ohms) in own.holds {
+            if let Some(pad) = v.ready_pad(part, own, pin) {
+                self.add(part, Does::Resistor { ohms }, [end(rail), End::Pad(pad)]);
+            }
+        }
         let volts = own.ways.iter().rev().find_map(|w| match w.2 {
             Way::Linear(volts, _) | Way::Coil(volts) => Some(volts),
             _ => None,
@@ -448,12 +809,33 @@ mod tests {
             ("XIAO-RP2040-DIP", "RP2040"),
             ("BLUEPILL_STM32F103C", "STM32F103C8T6"),
             ("BLUE-PILL", "STM32F103C8T6"),
+            ("ARDUINO_NANO_33_BLE", "NRF52840"),
+            ("ARDUINO_NANO_33_BLE_SENSE_REV2", "NRF52840"),
+            ("XIAO-NRF52840-SENSE-SMD", "NRF52840"),
+            ("ADAFRUIT_FEATHER_NRF52840_EXPRESS", "NRF52840"),
+            ("NICE_NANO_V2", "NRF52840"),
+            ("BLACKPILL", "STM32F411CE"),
+            ("WEACT_BLACKPILL_V3.1", "STM32F411CE"),
+            ("BLACKPILL_F411CE_V2.0", "STM32F411CE"),
+            ("BLACKPILL-F401CC", "STM32F401CC"),
+            ("STM32F401CCU6_BLACKPILL", "STM32F401CC"),
+            ("NUCLEO64-F411RE ST_MORPHO_CONNECTOR_144_STLINK", "STM32F411RE"),
+            ("NUCLEO-F446RE", "STM32F446RE"),
+            ("XIAO-ESP32-C3-SMD", "ESP32-C3-N4"),
+            ("ESP32-C3-SUPERMINI", "ESP32-C3-N4"),
+            ("ESP32-C3-DEVKITM-1", "ESP32-C3-N4"),
+            ("WEMOS_C3_MINI", "ESP32-C3-N4"),
+            ("XIAO_ESP32C6", "ESP32-C6-N4"),
+            ("ESP32-C6-DEVKITC-1", "ESP32-C6-N8"),
+            ("ESP32-H2-DEVKITM-1", "ESP32-H2-N4"),
+            ("ESP32-H2-DEVKIT-LIPO", "ESP32-H2-N4"),
+            ("GLYPH_H2", "ESP32-H2-N4"),
         ] {
-            assert_eq!(of_name(names).map(|r| r.chip), Some(chip), "{names}");
+            assert_eq!(of_name(names).and_then(Ready::chip), Chip::of(chip), "{names}");
         }
         for other in [
             "ARDUINO_NANO_EVERY", "ARDUINO_NANO_ESP32", "ARDUINO_NANO_RP2040_CONNECT", "RASPBERRYPI_PICO_2",
-            "RP2040", "PICOBLADE", "ARDUINO_UNO_R4", "ATMEGA328P-PU", "XIAO-RP2350",
+            "RP2040", "PICOBLADE", "ARDUINO_UNO_R4", "ATMEGA328P-PU", "XIAO-RP2350", "BLACKPILL_STM32F103C8T6", "NUCLEO144-F429ZI", "BLACKPILL_H750",
         ] {
             assert!(of_name(other).is_none(), "{other}");
         }
@@ -472,6 +854,10 @@ mod tests {
         assert_eq!((nano.leg("+5V", ""), nano.leg("VIN", ""), nano.leg("GND", "")), (None, None, None));
         let pill = of_name("BLUEPILL").unwrap();
         assert_eq!((pill.leg("PC13", ""), pill.leg("B12", ""), pill.leg("R", "")), (Some(Leg::Pin(45)), Some(Leg::Pin(28)), Some(Leg::Reset)));
+        let nucleo = of_name("NUCLEO64-F411RE").unwrap();
+        assert_eq!(nucleo.leg("STLINK_UART_TX/PA2", "73"), Some(Leg::Pin(2)));
+        assert_eq!((nucleo.leg("A2", ""), nucleo.leg("D13", ""), nucleo.leg("PH0", "")), (Some(Leg::Pin(4)), Some(Leg::Pin(5)), Some(Leg::Pin(112))));
+        assert_eq!((nucleo.leg("RESET", "14"), nucleo.leg("IOREF", "12")), (Some(Leg::Reset), None));
         let xiao = of_name("XIAO-RP2040").unwrap();
         assert_eq!(xiao.leg("GPIO26/ADC0/A0/D0", "1"), Some(Leg::Pin(26)));
         assert_eq!(xiao.leg("D10", ""), Some(Leg::Pin(3)));
@@ -480,6 +866,26 @@ mod tests {
         assert_eq!(pico.leg("", "21"), None);
         let uno = of_name("ARDUINO_UNO_R3").unwrap();
         assert_eq!((uno.leg("", "28"), uno.leg("D13", "28"), uno.leg("", "5")), (pin(b'B', 5), pin(b'B', 5), None));
+        for (names, name, pin) in [
+            ("ARDUINO_NANO_33_BLE", "D13", 13),
+            ("ARDUINO_NANO_33_BLE", "D1/TX", 35),
+            ("ARDUINO_NANO_33_BLE", "SCL/A5", 2),
+            ("XIAO-NRF52840", "D10/MOSI", 47),
+            ("XIAO-NRF52840", "P0.29_D3_A3", 29),
+            ("ADAFRUIT_FEATHER_NRF52840", "SDA", 12),
+            ("NICE_NANO", "006", 6),
+            ("NICE_NANO", "P0.06/D0", 6),
+            ("NICE_NANO", "D9", 38),
+            ("XIAO-ESP32-C3-SMD", "D0", 2),
+            ("ESP32-C3-DEVKITM-1", "IO8", 8),
+            ("ESP32-C6-DEVKITC-1", "10", 10),
+            ("ESP32-C6-DEVKITM-1", "0/N", 0),
+            ("ESP32-H2-DEVKITM-1", "10", 10),
+            ("GLYPH_H2", "SCL", 5),
+            ("WEMOS_C3_MINI", "D1", 10),
+        ] {
+            assert_eq!(of_name(names).unwrap().leg(name, ""), Some(Leg::Pin(pin)), "{names} {name}");
+        }
         let without_lamp = of_name("RASPBERRYPI_PICO_W").unwrap();
         assert!(without_lamp.lamps.is_empty() && !without_lamp.lacks.is_empty() && pico.lacks.is_empty());
     }

@@ -192,6 +192,11 @@ impl Circuit<'_> {
                 if let Some((title, says)) = ecad_flex::explain(&z.name).filter(|_| z.keepout.is_some()) {
                     return Some(Explained { title, says: vec![says.into()], lesson: Some("flexible") });
                 }
+                if z.keepout.is_none() && ecad_flex::is_hatched(&z.name) {
+                    let what = "Crossed lines of copper, as solid copper cracks where the board bends. The program makes them from \
+                                the copper area around them and keeps them up to date.";
+                    return with_net("Hatched copper".into(), what.into(), z.net, "flexible");
+                }
                 if z.keepout.is_some() {
                     return Some(Explained {
                         title: "Keep-out area".into(),

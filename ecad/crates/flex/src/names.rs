@@ -65,18 +65,21 @@ pub struct Way {
     pub radius: Option<Nm>,
     /// Bends again and again while the product is used, and not only once when it is put together.
     pub moves: bool,
+    /// Areas of copper over it become crossed lines, which bend better.
+    pub is_hatched: bool,
 }
 
 impl Default for Way {
     fn default() -> Way {
-        Way { angle: 90.0, radius: None, moves: false }
+        Way { angle: 90.0, radius: None, moves: false, is_hatched: false }
     }
 }
 
 /// What a rule area stands for.
 #[derive(Clone, PartialEq, Debug)]
 pub(crate) enum Meaning {
-    Area,
+    /// With crossed lines in place of solid copper, or not.
+    Area(bool),
     Bend(Way),
     Stiffener(Material, Nm),
     /// Made by [`crate::settle`] around the place where an area goes over into the rigid board.
@@ -115,7 +118,7 @@ pub(crate) fn read(name: &str) -> Option<(u32, Meaning)> {
     let words = || rest.split([' ', ',', ';']).filter(|w| !w.is_empty());
     Some((number, match kind {
         "flex" if is_edge => Meaning::Edge(Free::ALL.into_iter().find(|f| rest.trim() == f.name())?),
-        "flex" => Meaning::Area,
+        "flex" => Meaning::Area(words().any(|w| w == HATCHED)),
         "bend" => Meaning::Bend(way(words())),
         "stiffener" => {
             let material = words().find_map(Material::from_name).unwrap_or_default();
@@ -130,7 +133,7 @@ pub(crate) fn read(name: &str) -> Option<(u32, Meaning)> {
 pub fn explain(name: &str) -> Option<(String, &'static str)> {
     let (number, meaning) = read(name)?;
     Some(match meaning {
-        Meaning::Area => (
+        Meaning::Area(_) => (
             format!("Flexible part {number}"),
             "Only film and the copper layers that go on are here, so the board bends. The layers named here end at its edge.",
         ),
@@ -154,7 +157,7 @@ pub fn explain(name: &str) -> Option<(String, &'static str)> {
 pub fn heading(name: &str) -> Option<(&'static str, String)> {
     let (number, meaning) = read(name)?;
     let (kind, title) = match meaning {
-        Meaning::Area => ("Flexible part", "Flex"),
+        Meaning::Area(_) => ("Flexible part", "Flex"),
         Meaning::Bend(_) => ("Bend of the board", "Bend"),
         Meaning::Stiffener(..) => ("Plate on the film", "Stiffener"),
         Meaning::Edge(_) => ("Kept up to date by the program", "Edge of Flex"),
@@ -164,7 +167,7 @@ pub fn heading(name: &str) -> Option<(&'static str, String)> {
 
 /// Whether a rule area of this name makes a part of a rigid board flexible.
 pub fn is_area(name: &str) -> bool {
-    matches!(read(name), Some((_, Meaning::Area)))
+    matches!(read(name), Some((_, Meaning::Area(_))))
 }
 
 /// Whether it is one of those around a flexible part that the program draws and keeps up to date by itself.
@@ -181,6 +184,7 @@ fn way<'a>(words: impl Iterator<Item = &'a str>) -> Way {
             "down" => is_down = true,
             "radius" | "r" => is_radius = true,
             "moves" | "moving" | "dynamic" => out.moves = true,
+            HATCHED => out.is_hatched = true,
             "mm" | "degrees" | "deg" => {}
             _ if is_radius => {
                 out.radius = parse_mm(w.trim_end_matches("mm")).filter(|r| *r > 0);
@@ -209,14 +213,18 @@ impl fmt::Display for Way {
         if let Some(r) = self.radius {
             write!(f, ", radius {} mm", format_mm(r))?;
         }
-        if self.moves { write!(f, ", moves") } else { Ok(()) }
+        if self.moves {
+            write!(f, ", moves")?;
+        }
+        if self.is_hatched { write!(f, ", {HATCHED} copper") } else { Ok(()) }
     }
 }
 
 /// The name that says it.
 pub(crate) fn write(number: u32, meaning: &Meaning) -> String {
     match meaning {
-        Meaning::Area => format!("Flex {number}"),
+        Meaning::Area(false) => format!("Flex {number}"),
+        Meaning::Area(true) => format!("Flex {number}: {HATCHED} copper"),
         Meaning::Bend(way) => format!("Bend {number}: {way}"),
         Meaning::Stiffener(material, thickness) => {
             format!("Stiffener {number}: {} {} mm", material.name(), format_mm(*thickness))
@@ -225,15 +233,32 @@ pub(crate) fn write(number: u32, meaning: &Meaning) -> String {
     }
 }
 
+/// How crossed lines of copper are asked for in a name.
+const HATCHED: &str = "hatched";
+
+/// The name of an area of crossed lines that [`crate::settle`] makes for a bend or for a flexible part.
+pub(crate) fn hatched_name(is_bend: bool, number: u32) -> String {
+    format!("{} {number} copper: {HATCHED}", if is_bend { "Bend" } else { "Flex" })
+}
+
+/// Whether an area of copper of this name is one of those that the program makes where a board bends, and keeps up to
+/// date by itself.
+pub fn is_hatched(name: &str) -> bool {
+    let mut words = name.split_whitespace();
+    let is_it = matches!(words.next(), Some("Bend" | "Flex")) && words.next().is_some_and(|n| n.parse::<u32>().is_ok());
+    is_it && words.next() == Some("copper:") && words.next() == Some(HATCHED) && words.next().is_none()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
     #[test]
     fn names_are_read_as_they_are_written() {
-        let bend = |angle, radius, moves| Meaning::Bend(Way { angle, radius, moves });
+        let bend = |angle, radius, moves| Meaning::Bend(Way { angle, radius, moves, is_hatched: moves });
         for m in [
-            Meaning::Area,
+            Meaning::Area(false),
+            Meaning::Area(true),
             Meaning::Edge(Free::Vias),
             Meaning::Edge(Free::Copper),
             bend(90.0, Some(2_000_000), false),
@@ -245,7 +270,7 @@ mod tests {
             let name = write(7, &m);
             assert_eq!(read(&name), Some((7, m)), "{name}");
         }
-        assert_eq!(write(1, &bend(-90.0, Some(2_000_000), true)), "Bend 1: 90° down, radius 2 mm, moves");
+        assert_eq!(write(1, &bend(-90.0, Some(2_000_000), true)), "Bend 1: 90° down, radius 2 mm, moves, hatched copper");
     }
 
     #[test]
@@ -256,7 +281,7 @@ mod tests {
         };
         assert_eq!(way("bend 3"), Way::default());
         assert_eq!(way("Bend 3: down").angle, -90.0);
-        assert_eq!(way("Bend 3: 120 deg, r 1.5mm"), Way { angle: 120.0, radius: Some(1_500_000), moves: false });
+        assert_eq!(way("Bend 3: 120 deg, r 1.5mm"), Way { angle: 120.0, radius: Some(1_500_000), ..Way::default() });
         assert_eq!(read("Stiffener 2"), Some((2, Meaning::Stiffener(Material::Fr4, 400_000))));
         // Names that people give their own areas are left alone.
         for name in ["", "Flex", "Flex connector", "Flexible 1", "Bend", "Flex 1 edge", "Flex 1 side: no vias", "max 5 mm", "Flex 1 edge: no parts"] {

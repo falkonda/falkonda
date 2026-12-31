@@ -409,6 +409,10 @@ impl App {
         if lines_up {
             wanted += ACTIONS;
         }
+        let fills = !looks_only && !doc.chosen_areas().is_empty();
+        if fills {
+            wanted += theme::BUTTON + 8.0;
+        }
         let has_alike = doc.has_alike();
         if has_alike {
             wanted += theme::BUTTON + 8.0;
@@ -507,6 +511,11 @@ impl App {
             let row = rest.cut_top(theme::BUTTON).inset(theme::PADDING, 0.0);
             rest.cut_top(8.0);
             self.offer_corners(row);
+        }
+        if fills {
+            let row = rest.cut_top(theme::BUTTON).inset(theme::PADDING, 0.0);
+            rest.cut_top(8.0);
+            self.offer_filling(row);
         }
         if bends {
             let row = rest.cut_top(theme::BUTTON).inset(theme::PADDING, 0.0);

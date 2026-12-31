@@ -5,6 +5,7 @@
 mod aim;
 mod fit;
 mod outline;
+pub mod switch;
 mod tracks;
 
 use aim::{Aim, holds, track_length};

@@ -17,6 +17,8 @@ Everything the window does is also a command. `ecad help` lists all of them. The
 | `ecad keep-out BOARD X,Y X,Y` | an area without tracks, vias and copper; without places it lists those there are |
 | `ecad measure BOARD` | writes the sizes of the board on it, or how far any two places are apart |
 | `ecad erc SCHEMATIC`, `ecad drc BOARD` | check; `--json` for programs |
+| `ecad teardrops BOARD on` | tracks get wider at pads and vias; `off`, or only for some parts, pads or nets |
+| `ecad fill BOARD` | fill the copper areas again; `--only NAME` for one area, net or layer |
 | `ecad repair BOARD` | repair what tracks and vias can repair |
 | `ecad solder BOARD` | small parts that would stand up in the oven, and `--fix all` |
 | `ecad upgrade` | gets the newest Falkonda; `--look` only says what is new, `--back` goes back to the version before |
@@ -25,21 +27,29 @@ Everything the window does is also a command. `ecad help` lists all of them. The
 | `ecad simulate BOARD` | volts, amps and heat, how long capacitors last; `--lost NET` tells where a supply loses voltage |
 | `ecad simulate SCHEMATIC` | what a circuit does: at rest, over time, at each frequency, with other values or tolerances |
 | `ecad impedance BOARD` | how quiet the supply of each chip is at each frequency, and which capacitor is missing |
+| `ecad returns BOARD [NET]` | where the current of fast signals comes back, and which gaps send it around |
 | `ecad first BOARD` | where to measure on the real board, and what is broken |
 | `ecad broken BOARD` | what happens when each part breaks, and whether your test finds it; `--table` for a spreadsheet |
 | `ecad live BOARD STEP...` | run the board |
 | `ecad draw FILE PICTURE.png` | a picture of a board or a page |
 | `ecad factory BOARD` | who can make the board, where it is too fine, and what makes it dearer |
 | `ecad product FILE` | several boards that are one product: how they are joined, and what is wrong between them |
-| `ecad panel BOARD FOLDER` | several boards on one sheet, with all files for the factory |
+| `ecad panel BOARD FOLDER` | several boards on one sheet, with all files for the factory; `--with OTHER` for different ones |
+| `ecad balance BOARD` | how evenly the copper lies on each layer, and dots of copper where it is missing |
+| `ecad backdrill BOARD` | which holes have ends that harm fast signals, and drilling those away from outside |
+| `ecad probes BOARD` | which nets needles reach to test the finished board, new spots for the others, and a list for the test house |
 | `ecad pins BOARD` | better pins for the processor, so that tracks get short, and a file with them for the program |
+| `ecad swap BOARD` | swaps gates, lines of a buffer, resistors in one case and pins of an FPGA, so that tracks get short; `U3A U3C` for just these two |
 | `ecad line-up BOARD left R1 R2` | brings parts to one line, or spreads them evenly, with their tracks. Works for schematics too |
 | `ecad repeat BOARD U1` | lays all equal circuits out like the finished one that `U1` is in, with their tracks |
 | `ecad replace SCHEMATIC SDA SCL` | find and replace on all sheets, or in the texts of a board |
 | `ecad table SCHEMATIC parts.csv` | all parts with their fields for a spreadsheet; `--from parts.csv --write` takes the changes back |
-| `ecad diff BOARD` | what has changed since the last commit or save, or between two files, in words |
+| `ecad diff BOARD` | what has changed since the last commit or save, or between two files, in words; `--does` also says what the board does differently: volts, heat, start, lights, fast signals |
 | `ecad merge BEFORE MINE THEIRS` | puts the work of two people into one file; `ecad merge --git` teaches git to do it |
+| `ecad remarks PROJECT` | what people say about the design and what is open; also adds, answers and ticks off |
+| `ecad review PROJECT` | the list to go through before a board is made |
 | `ecad fab BOARD FOLDER` | files for the factory |
+| `ecad pdf3d BOARD OUT.pdf` | the board as a PDF that can be turned in Adobe Acrobat Reader |
 | `ecad parts buy SCHEMATIC` | what the parts cost and who has them, and a list to order by |
 | `ecad parts instead SCHEMATIC U1` | other parts that fit in its place, and what is worse about them |
 | `ecad parts edit NAME` | shows the pins of a symbol, adds, changes, swaps and arranges them |

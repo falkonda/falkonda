@@ -5,9 +5,10 @@ use crate::change::{Plan, across, is_tail, is_unsettled, set_bend, stiffen_all, 
 use crate::flex::{Area, Bend, Flex, NOTHING, copper, cut, less, size, strip};
 use crate::fold::{Fold, Stuck};
 use crate::limits::{FROM_BEND, FROM_EDGE_HOLES, STIFFENER_FROM_BEND};
-use crate::names::Way;
+use crate::names::{Way, is_hatched};
 use crate::stacks::part_film;
-use ecad_board::{Board, Layer, LayerSet, NetId, PadKind, Pour, Track};
+use crate::tracks::lay_tracks;
+use ecad_board::{Board, Layer, LayerSet, NetId, PadKind, Track};
 pub use ecad_finding::Severity;
 use ecad_geom::{MM, Nm, Pt, Vec2, format_mm};
 use ecad_poly::{Corners, PolySet, Segment};
@@ -96,6 +97,10 @@ pub enum Repair {
     Radius(usize),
     /// A line that reaches from edge to edge.
     Across(usize),
+    /// Crossed lines in place of solid copper, for a bend by its place in [`Flex::bends`].
+    Hatch(usize),
+    /// Tracks straight across and beside each other, for a bend by its place in [`Flex::bends`].
+    Tracks(usize),
     /// Stiffeners under these footprints.
     Stiffen(Vec<usize>),
 }
@@ -103,7 +108,7 @@ pub enum Repair {
 impl Repair {
     /// One of the titles.
     pub fn named(title: &str) -> Option<&'static str> {
-        let all = [Repair::Settle, Repair::Film(0), Repair::Radius(0), Repair::Across(0), Repair::Stiffen(Vec::new())];
+        let all = [Repair::Settle, Repair::Film(0), Repair::Radius(0), Repair::Across(0), Repair::Hatch(0), Repair::Tracks(0), Repair::Stiffen(Vec::new())];
         all.iter().map(Repair::title).find(|t| *t == title)
     }
 
@@ -114,6 +119,8 @@ impl Repair {
             Repair::Film(_) => "Use film there",
             Repair::Radius(_) => "Bend it wider",
             Repair::Across(_) => "Make it reach across",
+            Repair::Hatch(_) => "Hatch the copper there",
+            Repair::Tracks(_) => "Lay these tracks well",
             Repair::Stiffen(_) => "Add stiffeners",
         }
     }
@@ -155,6 +162,10 @@ pub fn repair(board: &Board, repair: &Repair) -> Result<Plan, String> {
             let b = flex.bends.get(*bend).ok_or(gone)?;
             Ok(set_bend(&flex, b, Way { radius: None, ..b.way }))
         }
+        Repair::Hatch(bend) => {
+            let b = flex.bends.get(*bend).ok_or(gone)?;
+            Ok(Plan { label: "Hatched copper", ..set_bend(&flex, b, Way { is_hatched: true, ..b.way }) })
+        }
         Repair::Across(bend) => {
             let b = flex.bends.get(*bend).ok_or(gone)?;
             let middle = middle(b);
@@ -163,6 +174,7 @@ pub fn repair(board: &Board, repair: &Repair) -> Result<Plan, String> {
             let line = line.ok_or("A rigid part is in the way there. Draw the bend again")?;
             Ok(set_bend(&flex, &Bend { line, ..b.clone() }, b.way))
         }
+        Repair::Tracks(bend) => lay_tracks(board, &[*bend], &[]),
         Repair::Stiffen(parts) => stiffen_all(board, parts),
     }
 }
@@ -176,7 +188,7 @@ fn mm(v: Nm) -> String {
 }
 
 /// "R1, R2 and 5 more".
-fn listed(names: &[String]) -> String {
+pub(crate) fn listed(names: &[String]) -> String {
     const MOST: usize = 4;
     match names {
         [] => String::new(),
@@ -218,10 +230,11 @@ pub fn check(board: &Board) -> Vec<Fault> {
         out.extend(bend(&flex, i, b));
         let Some(area) = b.area.map(|a| &flex.areas[a]) else { continue };
         holes_at_bend(board, b, &mut out);
-        out.extend(slant(board, b, area));
+        out.extend(slant(board, b, area).map(|f| f.with(Repair::Tracks(i))));
         if b.way.moves {
-            out.extend(stacked(board, b, area));
-            out.extend(solid(board, b, area));
+            out.extend(stacked(board, b, area).map(|f| f.with(Repair::Tracks(i))));
+            let is_hatched = b.way.is_hatched || area.is_hatched;
+            out.extend(solid(board, b, area).map(|f| if is_hatched { f } else { f.with(Repair::Hatch(i)) }));
         }
     }
     out.extend(folds(&flex));
@@ -236,6 +249,9 @@ fn center(a: &PolySet) -> Pt {
     let r = a.bounds();
     (r.min.vec() + r.max.vec()).scaled(0.5).round()
 }
+
+/// Nobody makes a single film for circuit boards that is thicker.
+const THICK_FILM: Nm = 150_000;
 
 fn area(flex: &Flex, i: usize, a: &Area, copper: &[Layer]) -> Option<Fault> {
     let name = a.name();
@@ -252,11 +268,20 @@ fn area(flex: &Flex, i: usize, a: &Area, copper: &[Layer]) -> Option<Fault> {
         let text = format!("The layers that go on through {name} are not next to each other. A factory can't make that");
         return say(Kind::Layers, Severity::Error, text);
     }
-    if a.layup.as_ref().is_none_or(|l| l.is_film) {
-        return None;
-    }
+    let is_film = a.layup.as_ref()?.is_film;
     let from = |l: Layer| flex.sheets.iter().position(|s| s.layer == Some(l));
     let between = &flex.sheets[from(copper[first])?..=from(copper[last])?];
+    if is_film {
+        let thick = between.iter().find(|s| s.layer.is_none() && s.thickness > THICK_FILM)?;
+        let text = format!(
+            "{} mm of {} lie between the layers that go on through {name}, by the list of materials. Film is a tenth of a millimetre or less, so \
+             the part bends more easily than is said here",
+            mm(thick.thickness),
+            thick.material
+        );
+        // All that is one film has no part of its own to change.
+        return say(Kind::Stack, Severity::Warning, text).map(|f| if a.node.is_some() { f.with(Repair::Film(i)) } else { f });
+    }
     let hard = between.iter().find(|s| s.layer.is_none() && !s.is_film())?;
     let what = if hard.material.is_empty() { "nothing that bends" } else { &hard.material };
     let text = format!("Between the layers that go on through {name} lies {what}, by the list of materials. It has to be film");
@@ -559,11 +584,13 @@ fn solid(board: &Board, b: &Bend, area: &Area) -> Option<Fault> {
             z.fills.iter().filter(|f| area.kept.contains(&f.layer)).for_each(|f| all.push(f.outline.flat(5_000.0)));
             all.simplify();
         }
+        let is_over = |h: &&ecad_board::Zone| h.net == z.net && h.priority > z.priority && h.keepout.is_none() && is_hatched(&h.name);
+        board.zones.iter().filter(is_over).for_each(|h| all.subtract(&crate::hatch::outline(h)));
         // A narrow supply track is no plane.
         size(&cut(&all, &shape)) > whole / 4.0
     };
     let is_plane = |z: &&ecad_board::Zone| {
-        z.keepout.is_none() && z.teardrop.is_none() && z.pour == Pour::Solid && z.layers.iter().any(|l| area.kept.contains(&l))
+        z.keepout.is_none() && z.teardrop.is_none() && z.pour == ecad_board::Pour::Solid && z.layers.iter().any(|l| area.kept.contains(&l))
     };
     let found: Vec<&ecad_board::Zone> = board.zones.iter().filter(is_plane).filter(|z| covers(z)).collect();
     let first = found.first()?;
@@ -575,15 +602,15 @@ fn solid(board: &Board, b: &Bend, area: &Area) -> Option<Fault> {
 
 /// Parts on film without a stiffener: their joints crack.
 fn bare(board: &Board, flex: &Flex) -> Option<Fault> {
-    let outside: Vec<&Area> = flex.areas.iter().filter(|a| a.kept.iter().any(|l| l.is_outer_copper())).collect();
-    if outside.is_empty() {
-        return None;
-    }
-    let mut soft = PolySet::new();
-    outside.iter().for_each(|a| soft.append(a.area.clone()));
-    soft.simplify();
+    // Parts are also soldered right onto the inner layers, where nothing else is above these.
+    let is_on = |f: &ecad_board::Footprint, a: &Area| {
+        a.kept.iter().any(|l| l.is_outer_copper()) || crate::change::has_pad_on(f, &a.kept, &a.area)
+    };
     let is_bare = |(_, f): &(usize, &ecad_board::Footprint)| {
-        f.pads.iter().filter(|p| p.kind != PadKind::Mechanical).count() > 1 && unsupported(flex, f, &soft) > 0.1
+        let mut soft = PolySet::new();
+        flex.areas.iter().filter(|a| is_on(f, a)).for_each(|a| soft.append(a.area.clone()));
+        soft.simplify();
+        !soft.is_empty() && f.pads.iter().filter(|p| p.kind != PadKind::Mechanical).count() > 1 && unsupported(flex, f, &soft) > 0.1
     };
     let found: Vec<(usize, &ecad_board::Footprint)> = board.footprints.iter().enumerate().filter(is_bare).collect();
     let first = found.first()?;

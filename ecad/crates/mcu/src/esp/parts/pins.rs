@@ -1,5 +1,6 @@
 //! The pins, and what leads which signal to which of them.
 
+use super::super::model::Model;
 use super::{Parts, base, pulses, source};
 use crate::{Pin, Stop};
 
@@ -19,23 +20,8 @@ const EACH: u32 = 0x74;
 const FROM: u32 = 0x154;
 const TO: u32 = 0x554;
 
-/// Signals of the ports of the bus that have pins of their own: the pin, and the signal.
-const FAST: [(usize, u8); 12] = [
-    (2, 64),
-    (4, 66),
-    (5, 67),
-    (6, 63),
-    (7, 65),
-    (16, 68),
-    (17, 101),
-    (18, 102),
-    (19, 103),
-    (20, 104),
-    (21, 105),
-    (22, 106),
-];
-/// Pins whose own weak resistor to the supply is on from the start: 9, 13, and the serial port.
-const HELD: [u32; 3] = [9, 16, 17];
+/// The first signal of the serial port.
+const SERIAL: u8 = 6;
 
 #[derive(Clone, Copy, Debug)]
 pub struct Pins {
@@ -88,7 +74,7 @@ impl Parts {
         let old = self.pins;
         self.pins =
             Pins { watched: old.watched, around: old.around, does: old.does, ..Pins::default() };
-        for pin in HELD {
+        for pin in self.wiring().held {
             let at = base::MUX + 4 + pin * 4;
             self.set(at, self.get(at) | 1 << 8 | 1 << 9);
         }
@@ -102,7 +88,7 @@ impl Parts {
         let mux = self.get(base::MUX + 4 + k * 4);
         let bit = |parts: &Parts, at: u32| parts.get(at) >> k & 1 != 0;
         // The small part that stays on in sleep can take over the first eight.
-        if k < 8 && bit(self, base::ALWAYS + 0x28) {
+        if k < 8 && self.model() != Model::H2 && bit(self, base::ALWAYS + 0x28) {
             let pull = self.get(base::LOW_PINS + 0x48 + k * 4);
             let is_open = self.has(base::LOW_PINS + 0x28 + k * 4, 2);
             let level = bit(self, base::LOW_PINS);
@@ -112,7 +98,7 @@ impl Parts {
         let conf = self.get(base::PINS + TO + k * 4);
         let is_open = self.has(base::PINS + EACH + k * 4, 2);
         let (takes, is_on, level) = match mux >> 12 & 7 {
-            f if f == 1 || f == 0 && matches!(p, 0..=3 | 8..=15) => {
+            f if f == 1 || f == 0 && self.wiring().plain >> p & 1 != 0 => {
                 let signal = conf & 0xFF;
                 let own = bit(self, base::PINS + DRIVES);
                 let (takes, is_on, level) = if signal >= OWN {
@@ -123,8 +109,8 @@ impl Parts {
                 };
                 (takes, is_on != (conf >> 10 & 1 != 0), level != (conf >> 8 & 1 != 0))
             }
-            0 if p == 16 => (6, true, self.signal(6)),
-            2 => match FAST.iter().find(|f| f.0 == p) {
+            0 if p == self.wiring().serial.0 => (SERIAL, true, self.signal(SERIAL)),
+            2 => match self.wiring().fast.iter().find(|f| f.0 == p) {
                 Some((_, s)) => (*s, self.drives(*s), self.signal(*s)),
                 None => (NOTHING, false, false),
             },
@@ -243,8 +229,8 @@ impl Parts {
             conf & 63 == p as u32
         } else {
             match signal {
-                6 => p == 17,
-                _ => FAST.iter().any(|f| *f == (p, signal)),
+                SERIAL => p == self.wiring().serial.1,
+                _ => self.wiring().fast.iter().any(|f| *f == (p, signal)),
             }
         }
     }
@@ -260,8 +246,8 @@ impl Parts {
             }
         } else {
             match signal {
-                6 => self.pins.levels >> 17 & 1 != 0,
-                _ => match FAST.iter().find(|f| f.1 == signal) {
+                SERIAL => self.pins.levels >> self.wiring().serial.1 & 1 != 0,
+                _ => match self.wiring().fast.iter().find(|f| f.1 == signal) {
                     Some((p, _)) => self.pins.levels >> p & 1 != 0,
                     None => true,
                 },
@@ -301,7 +287,7 @@ impl Parts {
         let conf = self.get(base::PINS + FROM + u32::from(signal) * 4);
         match conf >> 6 & 3 {
             2 => Some((conf & 63) as usize).filter(|p| *p < COUNT),
-            0 | 1 => FAST.iter().find(|f| f.1 == signal).map(|f| f.0),
+            0 | 1 => self.wiring().fast.iter().find(|f| f.1 == signal).map(|f| f.0),
             _ => None,
         }
     }

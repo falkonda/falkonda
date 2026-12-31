@@ -8,7 +8,7 @@
 | **Routing** | Whole boards by themselves; by hand with push and shove, pairs, buses, length tuning, and all pads of a chip led out at once; parts lined up or spread evenly with their tracks; widths, gaps, vias and net classes with the limits of four factories |
 | **Fast signals** | Layer stack chosen with its reason; widths for each impedance; eye diagrams; a network analyzer for antennas; an estimate of radio noise against FCC and CE limits (never a pass) |
 | **Checks** | KiCad's design rules and more, repairs with a preview, gaps for mains voltage, small parts that would stand up in the oven |
-| **Simulation** | Whole boards without setup: supplies, heat, start-up, buttons, lamps, displays, sensors, motors and sound; programs for ATmega328P, STM32F103, RP2040 and ESP32-C6, with MicroPython on the last two and Wi-Fi on the ESP32-C6; SPICE |
+| **Simulation** | Whole boards without setup: supplies, heat, start-up, buttons, lamps, displays, sensors, motors and sound; programs for ATmega328P, STM32F103, STM32F4, ESP32-H2, nRF52, RP2040, ESP32-C3 and ESP32-C6, with MicroPython on the last four and Wi-Fi on the last two; SPICE |
 | **First switch-on** | Where to measure on the real board, step by step, what it should be, and which part is probably broken if it is not |
 | **Broken on purpose** | Each part open, shorted and turned round once in the simulation: what dies, how hot it gets, and whether your test would find it. A list to check, not a proof that a board is safe |
 | **3D** | Real bodies with colours, in any colour of solder mask |
@@ -16,6 +16,6 @@
 | **Boards that bend** | Rigid boards with flexible parts, and boards of film with stiffeners: drawn on the board, checked for radius, holes and tracks, folded in 3D and as STEP with what is in the way, and in the factory files |
 | **Several boards** | One product of several boards: which plug goes to which, over which cable, what is wrong between them, all of them in 3D with what is in the way, a new board that fits the plugs of another one, and all files in one go |
 | **Factory** | Gerbers, drill files, part positions, parts list, electrical test, PDF, which factories can make the board, and several boards on one sheet |
-| **Earlier versions** | What each save replaces is kept, and comes back with one click or `ecad earlier`. What has changed is told in words and shown in colours, also against git or another file, and the work of two people is put together |
+| **Earlier versions** | What each save replaces is kept, and comes back with one click or `ecad earlier`. What has changed is told in words and shown in colours, also against git or another file, with what the board does differently: volts, heat, start, lights and fast signals, and the work of two people is put together |
 | **Automation** | Scripts in [PartScript](https://github.com/falkonda/PartScript), and a server (MCP) and a [skill](https://github.com/falkonda/falkonda/blob/main/ecad/.agents/skills/ecad/SKILL.md) for language models |
 

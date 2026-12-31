@@ -4,6 +4,7 @@
 //! The bootloader is that of ESP-IDF 5.4.1 with its usual settings (Apache-2.0, by Espressif). It is only
 //! taken where the program comes without its own.
 
+use super::space::Map;
 use crate::Firmware;
 use md5::Md5;
 use sha2::{Digest, Sha256};
@@ -54,9 +55,7 @@ fn chip_name(number: u16) -> &'static str {
 #[derive(Clone, Copy, Debug)]
 pub struct Kind {
     pub number: u16,
-    pub ram: (u32, u32),
-    pub low: (u32, u32),
-    pub flash: (u32, u32),
+    pub map: Map,
     pub bootloader: &'static [u8],
 }
 
@@ -194,13 +193,12 @@ fn table(size: usize, app: usize) -> Vec<u8> {
 /// Makes the file that goes into the flash from an ELF file. Each piece of it that is read from the flash
 /// itself has to lie as far into a page there as in the memory of the chip.
 fn app_of(firmware: &Firmware, kind: &Kind) -> Result<Vec<u8>, String> {
-    let within = |r: (u32, u32), at: u32| (r.0..r.1).contains(&at);
+    let is_flash = |at: u32| kind.map.is_flash(at);
     let mut pieces: Vec<(u32, Vec<u8>)> = Vec::new();
     let mut sorted: Vec<_> = firmware.pieces.iter().collect();
     sorted.sort_by_key(|p| p.0);
     for (at, bytes) in sorted {
-        let is_flash = within(kind.flash, *at);
-        if !is_flash && !within(kind.ram, *at) && !within(kind.low, *at) {
+        if !is_flash(*at) && !kind.map.is_ram(*at) {
             return Err(format!(
                 "This program is for another chip than {}: it has something at {at:#x}.",
                 chip_name(kind.number)
@@ -208,7 +206,7 @@ fn app_of(firmware: &Firmware, kind: &Kind) -> Result<Vec<u8>, String> {
         }
         if let Some((from, last)) = pieces.last_mut() {
             let gap = (at - *from) as usize - last.len().min((at - *from) as usize);
-            if within(kind.flash, *from) == is_flash && gap < 64 && word(bytes, 0) != Some(TOLD) {
+            if is_flash(*from) == is_flash(*at) && gap < 64 && word(bytes, 0) != Some(TOLD) {
                 let end = (at - *from) as usize;
                 last.resize(end, 0);
                 last.extend(bytes);
@@ -219,7 +217,7 @@ fn app_of(firmware: &Firmware, kind: &Kind) -> Result<Vec<u8>, String> {
     }
     let mut entry = firmware.entry;
     let (mut mapped, mut loaded): (Vec<_>, Vec<_>) =
-        pieces.into_iter().partition(|p| within(kind.flash, p.0));
+        pieces.into_iter().partition(|p| is_flash(p.0));
     // The one with the description of the program comes first.
     mapped.sort_by_key(|p| word(&p.1, 0) != Some(TOLD));
     if entry == 0 {
@@ -284,9 +282,7 @@ mod tests {
 
     const KIND: Kind = Kind {
         number: 13,
-        ram: (0x4080_0000, 0x4088_0000),
-        low: (0x5000_0000, 0x5000_4000),
-        flash: (0x4200_0000, 0x4300_0000),
+        map: crate::esp::model::C6,
         bootloader: include_bytes!("../../data/esp32c6.bootloader.gz"),
     };
 
@@ -306,7 +302,7 @@ mod tests {
         for _ in 0..app[1] {
             let (to, long) = (word(&app, at).unwrap(), word(&app, at + 4).unwrap() as usize);
             at += 8;
-            if (KIND.flash.0..KIND.flash.1).contains(&to) {
+            if (KIND.map.flash.0..KIND.map.flash.1).contains(&to) {
                 assert_eq!(at % PAGE, to as usize % PAGE);
                 seen.push(to);
             } else if to != 0 {

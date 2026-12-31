@@ -4,6 +4,7 @@ use crate::design::{
     Design, P2, Package, Run, degrees, dielectrics, facts, flashes, flat, is_fitted, length, lines, middle, number,
 };
 use crate::xml::Xml;
+use crate::zones::{Extra, Kind, Sheet, Zone, Zones};
 use ecad_board::{Layer, PadKind};
 use ecad_fab::gerber::seen::{Flash, Object, Path, Purpose, Shape, What};
 use ecad_fab::gerber::stackup::Level;
@@ -115,10 +116,12 @@ fn shape(x: &mut Xml, shapes: &mut Shapes, f: &Flash) {
 /// The file for a board. Its nets have to be settled, as for all other factory files.
 pub fn ipc2581(job: &Job) -> ecad_fab::File {
     let design = Design::new(job.board);
+    let dielectrics = dielectrics(&design);
+    let zones = Zones::new(&design, &sheets(&design, &dielectrics), STACK);
     // Written first, as the head lists what they use.
     let mut shapes = Shapes::default();
     let mut step = Xml::default();
-    write_step(&mut step, &design, &mut shapes);
+    write_step(&mut step, &design, &zones, &mut shapes);
 
     let mut x = Xml::file();
     x.open(
@@ -129,15 +132,14 @@ pub fn ipc2581(job: &Job) -> ecad_fab::File {
             ("xmlns:xsi", "http://www.w3.org/2001/XMLSchema-instance"),
         ],
     );
-    let dielectrics = dielectrics(&design);
-    content(&mut x, &design, &dielectrics, shapes);
+    content(&mut x, &design, &dielectrics, &zones, shapes);
     heads(&mut x, job, &design);
     let has_parts = bom(&mut x, &design);
     debug_assert_eq!(has_parts, !design.parts.is_empty());
     x.open("Ecad", &[("name", "design")]);
-    specs(&mut x, &design, &dielectrics);
+    specs(&mut x, &design, &dielectrics, &zones);
     x.open("CadData", &[]);
-    layers(&mut x, &design, &dielectrics);
+    layers(&mut x, &design, &dielectrics, &zones);
     x.add(&step);
     x.close();
     x.close();
@@ -145,12 +147,12 @@ pub fn ipc2581(job: &Job) -> ecad_fab::File {
     ecad_fab::File { name: format!("{}-ipc2581.xml", job.name), text: x.finish() }
 }
 
-fn content(x: &mut Xml, d: &Design, between: &[(usize, usize, String)], shapes: Shapes) {
+fn content(x: &mut Xml, d: &Design, between: &[(usize, usize, String)], zones: &Zones, shapes: Shapes) {
     x.open("Content", &[("roleRef", "owner")]);
     x.leaf("FunctionMode", &[("mode", "USERDEF")]);
     x.leaf("StepRef", &[("name", STEP)]);
     let own = d.layers.iter().map(|(_, n)| n).chain(d.runs.iter().map(|r| &r.name));
-    for name in own.chain(between.iter().map(|b| &b.2)) {
+    for name in own.chain(between.iter().map(|b| &b.2)).chain(zones.extras.iter().map(|e| &e.name)) {
         x.leaf("LayerRef", &[("name", name)]);
     }
     if !d.parts.is_empty() {
@@ -239,7 +241,7 @@ fn spec_name(layer: &str) -> String {
     format!("SPEC_{layer}")
 }
 
-fn specs(x: &mut Xml, d: &Design, between: &[(usize, usize, String)]) {
+fn specs(x: &mut Xml, d: &Design, between: &[(usize, usize, String)], zones: &Zones) {
     let property = |x: &mut Xml, value: f64, unit: Option<&str>| match unit {
         Some(unit) => x.leaf("Property", &[("value", &number(value)), ("unit", unit)]),
         None => x.leaf("Property", &[("value", &number(value))]),
@@ -279,6 +281,12 @@ fn specs(x: &mut Xml, d: &Design, between: &[(usize, usize, String)]) {
         material(x, &d.stack.levels[*level], *sheet);
         x.close();
     }
+    zones.extras.iter().for_each(|e| extra_spec(x, e));
+    if let Some(technology) = technology(zones) {
+        x.open("Spec", &[("name", "TECHNOLOGY")]);
+        x.leaf("Technology", &[("type", technology)]);
+        x.close();
+    }
     if !["", "None"].contains(&d.stack.finish.as_str()) {
         x.open("Spec", &[("name", "SURFACE_FINISH")]);
         let finish = finish(&d.stack.finish);
@@ -291,6 +299,29 @@ fn specs(x: &mut Xml, d: &Design, between: &[(usize, usize, String)]) {
         x.leaf("Property", &[("text", "Keep the thickness and material of all insulation")]);
         x.close();
         x.close();
+    }
+    x.close();
+}
+
+/// What kind of board it is, if a part of it bends.
+fn technology(zones: &Zones) -> Option<&'static str> {
+    if zones.list.is_empty() { None } else { Some(if zones.is_whole { "FLEX" } else { "RIGID_FLEX" }) }
+}
+
+/// What a layer is made of that only a part of the board has.
+fn extra_spec(x: &mut Xml, e: &Extra) {
+    let (material, note) = match e.kind {
+        Kind::Cover => ("Polyimide coverlay", ""),
+        Kind::Glue => ("Coverlay adhesive", ""),
+        Kind::Stiffener(m) => (m.name(), "Glued on. The thickness is that of the plate without its glue"),
+    };
+    x.open("Spec", &[("name", &spec_name(&e.name))]);
+    for (kind, what, text) in [("MATERIAL", "material", material), ("INSTRUCTION", "assembly", note)] {
+        if !text.is_empty() {
+            x.open("General", &[("type", kind), ("comment", what)]);
+            x.leaf("Property", &[("text", text)]);
+            x.close();
+        }
     }
     x.close();
 }
@@ -311,13 +342,48 @@ fn finish(name: &str) -> &'static str {
     }
 }
 
-fn layers(x: &mut Xml, d: &Design, between: &[(usize, usize, String)]) {
+/// The pieces of the board that a layer is on, if it is not on all of it.
+fn where_it_is(x: &mut Xml, zones: &Zones, name: &str) {
+    for z in zones.with(name).into_iter().flatten() {
+        profile(x, &z.outline, &z.holes);
+    }
+}
+
+fn profile(x: &mut Xml, outline: &Ring, holes: &[Ring]) {
+    x.open("Profile", &[]);
+    ring(x, "Polygon", outline);
+    holes.iter().for_each(|h| ring(x, "Cutout", h));
+    x.close();
+}
+
+/// The layers of the whole board from the front to the back, with the insulation in between.
+fn sheets(d: &Design, between: &[(usize, usize, String)]) -> Vec<(Option<Layer>, Sheet)> {
+    let mut out = Vec::new();
+    for (i, level) in d.stack.levels.iter().enumerate() {
+        match level.layer {
+            Some(Layer::F_PASTE | Layer::B_PASTE) => {}
+            Some(l) => {
+                let thickness = level.sheets.iter().map(|s| s.thickness).sum();
+                out.extend(d.layer(l).map(|n| (Some(l), Sheet { name: n.to_owned(), thickness })));
+            }
+            None => {
+                let own = between.iter().filter(|b| b.0 == i);
+                out.extend(own.map(|b| (None, Sheet { name: b.2.clone(), thickness: level.sheets[b.1].thickness })));
+            }
+        }
+    }
+    out
+}
+
+fn layers(x: &mut Xml, d: &Design, between: &[(usize, usize, String)], zones: &Zones) {
+    let is_film = |l: &Level| l.sheets.iter().any(|s| ecad_flex::is_film(&s.material));
     let has_spec = |l: Layer| d.stack.levels.iter().any(|s| s.layer == Some(l));
     for (layer, name) in &d.layers {
         let is_plane = d.board.layers.iter().any(|l| l.layer == *layer && l.kind == "power");
         let (function, side) = match *layer {
             Layer::F_SILK | Layer::B_SILK => ("SILKSCREEN", None),
             Layer::F_PASTE | Layer::B_PASTE => ("SOLDERPASTE", None),
+            Layer::F_MASK | Layer::B_MASK if d.stack.levels.iter().any(|l| l.layer == Some(*layer) && is_film(l)) => ("DIELCOVERLAY", None),
             Layer::F_MASK | Layer::B_MASK => ("SOLDERMASK", None),
             Layer::EDGE => ("BOARD_OUTLINE", Some("ALL")),
             l if l.is_outer_copper() => ("CONDUCTOR", None),
@@ -329,17 +395,35 @@ fn layers(x: &mut Xml, d: &Design, between: &[(usize, usize, String)]) {
         if has_spec(*layer) {
             x.open("Layer", &about);
             x.leaf("SpecRef", &[("id", &spec_name(name))]);
+            if layer.is_copper() || [Layer::F_MASK, Layer::B_MASK].contains(layer) {
+                where_it_is(x, zones, name);
+            }
             x.close();
         } else {
             x.leaf("Layer", &about);
         }
     }
-    for (level, _, name) in between {
-        let is_prepreg = d.stack.levels[*level].kind.eq_ignore_ascii_case("prepreg");
-        let function = if is_prepreg { "DIELPREG" } else { "DIELCORE" };
+    for (level, sheet, name) in between {
+        let level = &d.stack.levels[*level];
+        let is_prepreg = level.kind.eq_ignore_ascii_case("prepreg");
+        let is_bondply = level.sheets[*sheet].material.to_lowercase().contains("bondply");
+        let function = if is_bondply { "DIELBONDPLY" } else if is_prepreg { "DIELPREG" } else { "DIELCORE" };
         let about = [("name", &**name), ("layerFunction", function), ("side", "INTERNAL"), ("polarity", "POSITIVE")];
         x.open("Layer", &about);
         x.leaf("SpecRef", &[("id", &spec_name(name))]);
+        where_it_is(x, zones, name);
+        x.close();
+    }
+    for e in &zones.extras {
+        let function = match e.kind {
+            Kind::Cover => "DIELCOVERLAY",
+            Kind::Glue => "DIELADHV",
+            Kind::Stiffener(_) => "STIFFENER",
+        };
+        let side = if e.is_back { "BOTTOM" } else { "TOP" };
+        x.open("Layer", &[("name", &e.name), ("layerFunction", function), ("side", side), ("polarity", "POSITIVE")]);
+        x.leaf("SpecRef", &[("id", &spec_name(&e.name))]);
+        where_it_is(x, zones, &e.name);
         x.close();
     }
     for r in &d.runs {
@@ -356,41 +440,70 @@ fn layers(x: &mut Xml, d: &Design, between: &[(usize, usize, String)]) {
         x.close();
     }
 
-    // From the front to the back, with the insulation in between.
-    let mut sheets: Vec<(&str, Nm)> = Vec::new();
-    for (i, level) in d.stack.levels.iter().enumerate() {
-        match level.layer {
-            Some(Layer::F_PASTE | Layer::B_PASTE) => {}
-            Some(l) => sheets.extend(d.layer(l).map(|n| (n, level.sheets.iter().map(|s| s.thickness).sum()))),
-            None => {
-                let own = between.iter().filter(|b| b.0 == i);
-                sheets.extend(own.map(|b| (&*b.2, level.sheets[b.1].thickness)));
-            }
-        }
-    }
-    let total = length(sheets.iter().map(|s| s.1).sum());
     let none = [("tolPlus", "0"), ("tolMinus", "0")];
     let is_set = ecad_board::has_chosen_stack(&d.board.doc);
     let status = if is_set { "SPECIFIED" } else { "PROPOSED" };
-    let about = [("name", STACK), ("overallThickness", &total), none[0], none[1]];
-    let more = [("whereMeasured", "MASK"), ("stackupStatus", status)];
-    x.open("Stackup", &[&about[..], &more[..]].concat());
-    if !["", "None"].contains(&d.stack.finish.as_str()) {
-        x.leaf("SpecRef", &[("id", "SURFACE_FINISH")]);
-    }
-    if d.stack.controlled_impedance {
-        x.leaf("SpecRef", &[("id", "IMPEDANCE")]);
-    }
-    x.open("StackupGroup", &[("name", "all_layers"), ("thickness", &total), none[0], none[1]]);
-    for (i, (name, thick)) in sheets.iter().enumerate() {
-        let (thick, at) = (length(*thick), (i + 1).to_string());
-        let about = [("layerOrGroupRef", *name), ("thickness", &thick), none[0], none[1], ("sequence", &at)];
-        x.open("StackupLayer", &about);
-        x.leaf("SpecRef", &[("id", &spec_name(name))]);
+    for (i, stack) in zones.stacks.iter().enumerate() {
+        let total = length(stack.sheets.iter().map(|s| s.thickness).sum());
+        let about = [("name", &*stack.name), ("overallThickness", &total), none[0], none[1]];
+        let more = [("whereMeasured", "MASK"), ("stackupStatus", status)];
+        x.open("Stackup", &[&about[..], &more[..]].concat());
+        if i == 0 {
+            if !["", "None"].contains(&d.stack.finish.as_str()) {
+                x.leaf("SpecRef", &[("id", "SURFACE_FINISH")]);
+            }
+            if d.stack.controlled_impedance {
+                x.leaf("SpecRef", &[("id", "IMPEDANCE")]);
+            }
+            if technology(zones).is_some() {
+                x.leaf("SpecRef", &[("id", "TECHNOLOGY")]);
+            }
+        }
+        let group = if i == 0 { "all_layers".to_owned() } else { format!("layers of {}", stack.name) };
+        x.open("StackupGroup", &[("name", &group), ("thickness", &total), none[0], none[1]]);
+        for (i, sheet) in stack.sheets.iter().enumerate() {
+            let (thick, at) = (length(sheet.thickness), (i + 1).to_string());
+            let about = [("layerOrGroupRef", &*sheet.name), ("thickness", &thick), none[0], none[1], ("sequence", &at)];
+            x.open("StackupLayer", &about);
+            x.leaf("SpecRef", &[("id", &spec_name(&sheet.name))]);
+            x.close();
+        }
+        x.close();
         x.close();
     }
-    x.close();
-    x.close();
+}
+
+/// The standard has room for three digits.
+fn angle(degrees: f64) -> String {
+    let places = if degrees >= 100.0 { 1.0 } else { 10.0 };
+    number((degrees * places).round() / places)
+}
+
+/// Where the board is bent, and which layers it has where.
+fn bends_and_zones(x: &mut Xml, zones: &Zones) {
+    for b in &zones.bends {
+        let moves = if b.way.moves { "Bends again and again in use" } else { "Bent once" };
+        x.open("BendArea", &[("name", &b.name()), ("comment", moves)]);
+        // The inside is the side that it comes up to.
+        let side = if b.way.angle < 0.0 { "BOTTOM" } else { "TOP" };
+        let (radius, degrees) = (length(b.radius), angle(b.way.angle.abs()));
+        x.open("CircularBend", &[("innerSide", side), ("innerRadius", &radius), ("innerAngle", &degrees)]);
+        let [from, to] = b.line.map(|p| flat(p).map(number));
+        x.open("BendLine", &[("startX", &from[0]), ("startY", &from[1]), ("endX", &to[0]), ("endY", &to[1])]);
+        pen(x, 0);
+        x.close();
+        x.close();
+        x.open("Outline", &[]);
+        ring(x, "Polygon", &b.drawn);
+        pen(x, 0);
+        x.close();
+        x.close();
+    }
+    for Zone { name, stack, outline, holes } in &zones.list {
+        x.open("StackupZone", &[("name", name), ("stackupRef", &zones.stacks[*stack].name)]);
+        profile(x, outline, holes);
+        x.close();
+    }
 }
 
 /// A hole with the copper around it on each layer.
@@ -461,7 +574,7 @@ fn stacks(d: &Design, shapes: &mut Shapes) -> Stacks {
     out
 }
 
-fn write_step(x: &mut Xml, d: &Design, shapes: &mut Shapes) {
+fn write_step(x: &mut Xml, d: &Design, zones: &Zones, shapes: &mut Shapes) {
     x.open("Step", &[("name", STEP), ("type", "BOARD"), ("stackupRef", STACK)]);
     let stacks = stacks(d, shapes);
     for s in &stacks.list {
@@ -473,10 +586,7 @@ fn write_step(x: &mut Xml, d: &Design, shapes: &mut Shapes) {
     // There can only be one. Boards of several pieces have all their edges on their own layer.
     let largest = d.area.polygons.iter().max_by(|a, b| a.area().total_cmp(&b.area()));
     if let Some(p) = largest {
-        x.open("Profile", &[]);
-        ring(x, "Polygon", &p.outline);
-        p.holes.iter().for_each(|h| ring(x, "Cutout", h));
-        x.close();
+        profile(x, &p.outline, &p.holes);
     }
     d.packages.iter().for_each(|p| package(x, p, shapes));
     components(x, d);
@@ -498,6 +608,11 @@ fn write_step(x: &mut Xml, d: &Design, shapes: &mut Shapes) {
     for (i, run) in d.runs.iter().enumerate() {
         holes(x, d, i, run, &stacks, shapes);
     }
+    for e in &zones.extras {
+        plate(x, e);
+        features(x, d, &e.name, &e.openings, shapes);
+    }
+    bends_and_zones(x, zones);
     x.close();
 }
 
@@ -688,6 +803,22 @@ fn features(x: &mut Xml, d: &Design, layer: &str, objects: &[Object], shapes: &m
         }
         x.close();
     }
+    x.close();
+}
+
+/// Where a stiffener is.
+fn plate(x: &mut Xml, e: &Extra) {
+    if e.area.is_empty() {
+        return;
+    }
+    x.open("LayerFeature", &[("layerRef", &e.name)]);
+    x.open("Set", &[]);
+    for p in &e.area.polygons {
+        x.open("Features", &[]);
+        contour(x, p);
+        x.close();
+    }
+    x.close();
     x.close();
 }
 
