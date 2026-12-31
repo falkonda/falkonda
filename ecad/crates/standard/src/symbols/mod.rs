@@ -1,0 +1,38 @@
+//! Symbols that need no data sheet. Pins have the same numbers, kinds and places as those of KiCad with the
+//! same name, or the wires of a schematic would end beside them. What is drawn between them is our own.
+
+mod generic;
+mod power;
+mod sign;
+
+/// A library of symbols.
+#[derive(Clone, Debug)]
+pub struct Symbols {
+    pub name: &'static str,
+    pub description: &'static str,
+    /// Name and file.
+    pub symbols: Vec<(String, String)>,
+}
+
+/// All of them, by name.
+pub fn symbols() -> Vec<Symbols> {
+    use generic::Extra;
+    vec![
+        Symbols {
+            name: "Connector_Generic",
+            description: "Connectors of one and two rows",
+            symbols: generic::all(Extra::None),
+        },
+        Symbols {
+            name: "Connector_Generic_MountingPin",
+            description: "Connectors of one and two rows with nails that can be connected",
+            symbols: generic::all(Extra::Nails),
+        },
+        Symbols {
+            name: "Connector_Generic_Shielded",
+            description: "Connectors of one and two rows with a shield",
+            symbols: generic::all(Extra::Shield),
+        },
+        Symbols { name: "power", description: "Supplies and grounds", symbols: power::all() },
+    ]
+}

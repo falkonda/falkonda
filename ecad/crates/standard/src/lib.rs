@@ -64,6 +64,7 @@ mod sot89;
 mod spacer;
 mod strip;
 mod switch;
+mod symbols;
 mod tab;
 mod tantalum;
 mod terminal;
@@ -73,6 +74,8 @@ mod usb;
 mod varistor;
 mod vias;
 mod wire;
+
+pub use symbols::{Symbols, symbols};
 
 /// A library as folders have it.
 #[derive(Clone, Debug)]
