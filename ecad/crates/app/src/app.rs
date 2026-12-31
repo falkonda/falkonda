@@ -21,10 +21,12 @@ use crate::document::{Document, Goal, Preset, Target, is_zone};
 use crate::drawing::{Drawing, Habits, Tool};
 use crate::facts::Unit;
 use crate::film::Watched;
+use crate::offers::Offers;
+pub use crate::tools::Command;
 use crate::gpu::{Frame, Grid, Part, Sample, Stage};
 use crate::guide::Guide;
 use crate::input::{Button, Cursor, Event, Key, Mods};
-use crate::jobs::Jobs;
+use crate::jobs::{Job, Jobs};
 use crate::keep::Noted;
 use crate::kept::Kept;
 use crate::lay::{Layouts, Origin};
@@ -146,8 +148,8 @@ pub enum Request {
     ChooseColors,
     /// Wants files with parts, each as `Event::File`.
     ChooseParts,
-    /// Wants a folder with designs of another program, as `Event::File`.
-    ChooseFolder,
+    /// Wants a folder, as `Event::File`, and says what for.
+    ChooseFolder(&'static str),
     /// Wants a file for a script, as `Event::SaveScript`. With a folder and a name to start with.
     NameScript(Option<PathBuf>, String),
     /// Wants a file for a pack of parts, as `Event::SavePack`. With a name to start with.
@@ -186,230 +188,7 @@ pub enum Request {
     Restart { file: Option<PathBuf>, back: bool },
 }
 
-macro_rules! commands {
-    ($($variant:ident $name:literal $keys:literal,)*) => {
-        #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-        pub enum Command { $($variant,)* }
-
-        impl Command {
-            pub const ALL: &[Command] = &[$(Command::$variant,)*];
-
-            pub fn name(self) -> &'static str {
-                match self { $(Command::$variant => $name,)* }
-            }
-
-            pub fn keys(self) -> &'static str {
-                match self { $(Command::$variant => $keys,)* }
-            }
-        }
-    };
-}
-
-commands! {
-    New "New project…" "Ctrl N",
-    Open "Open…" "Ctrl O",
-    Window "Open another window" "Ctrl Shift N",
-    Start "Go to the start screen" "",
-    Search "Search" "Ctrl K",
-    Save "Save" "Ctrl S",
-    Undo "Undo" "Ctrl Z",
-    Redo "Redo" "Ctrl Shift Z",
-    Move "Move" "M",
-    Turn "Rotate" "R",
-    TurnBack "Rotate the other way" "Shift R",
-    Swap "Move to the other side" "F",
-    Replace "Find and replace" "Ctrl H",
-    Table "Table of all parts, to change many at once" "",
-    Alike "Select all that are alike" "Ctrl Shift A",
-    Repeat "Lay equal circuits out like this one" "",
-    LineLeft "Line up on the left" "",
-    LineMiddle "Line up in a column" "",
-    LineRight "Line up on the right" "",
-    LineTop "Line up at the top" "",
-    LineCentre "Line up in a row" "",
-    LineBottom "Line up at the bottom" "",
-    SpreadAcross "Same gaps from left to right" "",
-    SpreadDown "Same gaps from top to bottom" "",
-    Follow "Take tracks along, or leave them" "T",
-    Duplicate "Duplicate" "Ctrl D",
-    Copy "Copy" "Ctrl C",
-    Cut "Cut" "Ctrl X",
-    Paste "Paste" "Ctrl V",
-    Delete "Delete" "Del",
-    Lock "Lock or unlock" "Shift L",
-    Keep "Keep it here, or let it go" "Shift K",
-    Repair "Repair mistakes" "",
-    Pointer "Select and move" "Esc",
-    Part "Place a part" "A",
-    AddParts "Add downloaded parts…" "",
-    Packs "Your parts and packs" "",
-    Give "Give a part to everyone…" "",
-    DrawSymbol "Draw or change a symbol…" "",
-    DrawFootprint "Draw or change a footprint…" "",
-    Buy "Parts to buy: prices, stock and order lists" "",
-    Bring "Bring over a folder from another program…" "",
-    Print "Print or export a PDF" "Ctrl P",
-    Names "Names printed on the board" "",
-    ForCase "Save as a STEP file for the case" "",
-    Turning "Save as a 3D PDF that everybody can turn" "",
-    MakePart "Make a part from its datasheet…" "",
-    Power "Place a power symbol" "P",
-    Wire "Draw a wire" "W",
-    Bus "Draw a bus" "B",
-    Label "Name a net with a label" "L",
-    Unused "Mark a pin as unused" "X",
-    Text "Write a text" "T",
-    Track "Lay a track" "W",
-    Pair "Lay a differential pair" "Alt W",
-    Stroke "Lay tracks along a line" "Q",
-    Lengths "Match the lengths of tracks" "L",
-    Fanout "Lead all pads of a chip out" "X",
-    Rows "Rows of vias, as a wall or all over an area" "",
-    RoundOff "Make the corners of tracks round" "",
-    SquareOff "Make round corners of tracks sharp again" "",
-    Outline "Draw the board's outline" "O",
-    Flex "Flexible parts, bends and stiffeners" "",
-    Zone "Fill an area with copper" "P",
-    Line "Draw a line" "D",
-    Arc "Draw an arc" "Shift D",
-    Rectangle "Draw a rectangle" "S",
-    Circle "Draw a circle" "C",
-    Polygon "Draw a filled shape" "G",
-    BoardText "Write a text" "T",
-    Measure "Write a size, with arrows" "Shift S",
-    Note "Write a note with an arrow" "",
-    KeepOut "Keep an area free of tracks and copper" "Shift O",
-    Fit "Show the whole board" "Home",
-    ZoomToSelection "Zoom to selection" "Z",
-    Closer "Zoom in" "+",
-    Further "Zoom out" "-",
-    Fields "Put the name and value beside the part" "O",
-    Edit "Change the name or text" "E",
-    Value "Change the value" "V",
-    Footprint "Choose a footprint" "Shift P",
-    Flip "Flip the board over" "Shift F",
-    SelectAll "Select everything" "Ctrl A",
-    SelectNet "Select the whole net" "N",
-    Signal "Follow a signal through all sheets" "S",
-    OpenSheet "Open the selected sheet" "Enter",
-    SheetAbove "Go to the sheet above" "Alt Up",
-    NextSheet "Go to the next sheet" "Page Down",
-    PreviousSheet "Go to the previous sheet" "Page Up",
-    Front "Show front layers" "1",
-    Back "Show back layers" "2",
-    Copper "Show all copper" "3",
-    OnFront "Work on the front" "Page Up",
-    OnBack "Work on the back" "Page Down",
-    Default "Show the default layers" "4",
-    Space "Show the board in 3D, or flat again" "Alt 3",
-    Units "Change units" "U",
-    Switch "Go to the schematic" "Tab",
-    Number "Number the parts" "Shift N",
-    Check "Look for mistakes" "F7",
-    Simulate "Power the board up, and see how warm it gets" "F10",
-    Live "Switch the board on and try it out" "F11",
-    Plots "See what the circuit does, in plots" "Shift F11",
-    FirstOn "First switch-on: where to measure on the real board, and what is broken" "Shift F10",
-    Remarks "Remarks: say something about a place, answer, tick off" "Shift F9",
-    Review "Review: the list to go through before the board is made" "",
-    Encase "Check it in its case: openings, parts in the way, and how warm it gets inside" "Shift F5",
-    Broken "Break each part once: what dies, how hot it gets, and whether your test finds it" "Alt F12",
-    Ages "What ages, and when: relays, fans, batteries, lamps, memories, plugs" "Alt A",
-    Analyzer "Measure antennas and lines, as a network analyzer does" "F12",
-    Signals "Check fast signals and radio noise" "Shift F7",
-    Returns "Show where the current of a signal flows" "Shift F12",
-    Pairs "Show where one line of a pair falls behind, and mend it there" "Alt F7",
-    Shocks "Sparks and kicks: what a hand or a coil does to the chips, and what protects them" "Alt F11",
-    Usual "Choose the usual footprints for all parts" "Shift U",
-    Tidy "Tidy up the page" "Shift T",
-    Around "Draw what a chip needs, or join two" "Shift A",
-    Feed "Draw a connector for the power" "",
-    Blocks "Make or place a block" "Shift B",
-    Variants "Choose or make a variant" "Shift V",
-    Update "Update the board from the schematic" "F8",
-    Whole "Place and route in one go" "Shift F8",
-    Compare "Compare with smaller, cheaper and cooler boards" "Alt F8",
-    Arrange "Place all parts, or the selected ones" "Shift M",
-    Route "Route all connections" "Shift W",
-    Wanted "Say what I want of the tracks" "I",
-    Rules "Rules of this board: widths, gaps, vias and net classes" "Shift I",
-    Fill "Fill all copper areas again" "B",
-    FillSome "Fill only the selected copper areas" "",
-    Teardrops "Teardrops: more copper at pads and vias" "",
-    Make "Make the files for the board house" "Ctrl M",
-    Many "Several boards on one sheet (panel)" "",
-    Drawings "Drawings for the board house, assembly and the case" "",
-    Product "Several boards in one product" "",
-    Pins "Choose better pins for the processor" "",
-    SwapGates "Swap gates and pins that do the same" "",
-    Probes "Places for test probes" "",
-    Balance "Copper spread evenly" "",
-    Backdrill "Holes drilled back for fast signals" "",
-    NextLoose "Go to the next open connection" "J",
-    Loose "Hide or show open connections" "K",
-    Panels "Hide or show panels" "H",
-    What "What is this?" "?",
-    Guide "Show the next step, or hide it" "F1",
-    Script "Write and run a script" "F9",
-    Aide "Work with an AI" "",
-    Reload "Read the file again" "F5",
-    Look "Only look, or allow changes" "Ctrl L",
-    Colors "Colours of the window and the design" "",
-    Preferences "Preferences" "Ctrl ,",
-    About "About Falkonda" "",
-    Newer "Look for a new version" "",
-    Earlier "Go back to an earlier version" "",
-    Differs "What has changed" "",
-}
-
 impl Command {
-    /// Whether it can do something for what is open.
-    pub fn fits(self, doc: Option<&Document>) -> bool {
-        use Command::*;
-        match self {
-            New | Open | Window | Start | Search | Units | Colors | Preferences | About | Newer => true,
-            AddParts | Bring | MakePart => true,
-            OpenSheet | SheetAbove | NextSheet | PreviousSheet => {
-                let pages = doc.and_then(|d| d.pages.as_ref());
-                pages.is_some_and(|p| p.design.sheets.len() > 1)
-            }
-            c if c.is_for_board() => doc.is_some_and(|d| !d.is_schematic()),
-            c if c.is_for_schematic() => doc.is_some_and(Document::is_schematic),
-            _ => doc.is_some(),
-        }
-    }
-
-    pub(crate) fn is_for_board(self) -> bool {
-        use Command::*;
-        matches!(self, Lock | Returns | Pairs | Keep | Repeat | Front | Back | Copper | Default | OnFront | OnBack | Outline)
-            || matches!(self, Zone | Line | Arc | Rectangle | Circle | Polygon | BoardText)
-            || matches!(self, RoundOff | SquareOff)
-            || matches!(self, Track | Pair | Stroke | Lengths | Fanout | Rows | Route | NextLoose | Loose | Make | Fill | FillSome | Teardrops)
-            || matches!(self, Simulate | Live | FirstOn | Broken | Encase | Ages | Shocks | Analyzer | Wanted | Rules | Flex | Signals)
-    }
-
-    pub(crate) fn is_for_schematic(self) -> bool {
-        use Command::*;
-        matches!(self, Fields | Part | Power | Wire | Bus | Label | Unused | Text)
-            || matches!(self, Number | Tidy | Usual | Around | Feed | Signal | Blocks | Plots)
-    }
-
-    /// The name that fits what is open.
-    pub fn title(self, doc: Option<&Document>) -> &'static str {
-        if !doc.is_some_and(Document::is_schematic) {
-            return self.name();
-        }
-        match self {
-            Command::Switch => "Go to the board",
-            Command::Fit => "Show the whole page",
-            Command::Swap => "Mirror left to right",
-            Command::Flip => "Mirror top to bottom",
-            Command::Follow => "Take wires along, or leave them",
-            Command::Space => "Show the board in 3D",
-            _ => self.name(),
-        }
-    }
-
     /// Whether it changes the board or the selection, and so ends a move.
     fn edits(self) -> bool {
         use Command::*;
@@ -583,6 +362,8 @@ pub struct App {
     pub(crate) look: Arc<Look>,
     pub(crate) colors: Option<Colors>,
     pub(crate) packs: Option<crate::packs::Packs>,
+    /// Part libraries that this person shares with others.
+    pub(crate) crew: crate::team::Crew,
     pub(crate) buying: Option<crate::buy::Buying>,
     /// The window to draw a symbol.
     pub(crate) desk: Option<crate::draw_part::Desk>,
@@ -702,6 +483,10 @@ pub struct App {
     /// A setting that is being typed in the side panel.
     pub(crate) typing: Option<Typing>,
     pub(crate) menu: Option<Menu>,
+    /// What a right click offers.
+    pub(crate) offers: Option<Offers>,
+    /// Where the right button went down, until it moves away from there.
+    asks_at: Option<Point>,
     /// Keys that began a row of them, as Altium has.
     pub(crate) pressed: Vec<Stroke>,
     /// The key that opened a field. The letter it types is not for the field.
@@ -793,6 +578,7 @@ impl App {
             look: Arc::new(Look::dark()),
             colors: None,
             packs: None,
+            crew: crate::team::Crew::default(),
             buying: None,
             desk: None,
             pad_desk: None,
@@ -886,6 +672,8 @@ impl App {
             loose: true,
             typing: None,
             menu: None,
+            offers: None,
+            asks_at: None,
             pressed: Vec::new(),
             opened_by: None,
             notice: None,
@@ -1151,7 +939,7 @@ impl App {
             doc.selection = targets;
             self.asked = None;
             self.changed.selection = true;
-            (self.typing, self.menu) = (None, None);
+            (self.typing, self.menu, self.offers) = (None, None, None);
         }
     }
 
@@ -1295,6 +1083,9 @@ impl App {
     }
 
     pub fn run(&mut self, command: Command) {
+        // Its key does the like on a page.
+        let is_mirrored = command == Command::Flip && self.on_schematic();
+        let command = if is_mirrored { Command::MirrorDown } else { command };
         if !command.fits(self.doc.as_ref()) {
             return self.run_on_board(command);
         }
@@ -1313,7 +1104,7 @@ impl App {
         if command.is_flat() {
             self.leave_space();
         }
-        let turns = matches!(command, Command::Turn | Command::TurnBack | Command::Swap);
+        let turns = matches!(command, Command::Turn | Command::TurnBack | Command::Swap | Command::MirrorDown);
         if self.moving.is_some() && command.edits() && !turns {
             self.cancel_move();
         }
@@ -1389,6 +1180,7 @@ impl App {
             Command::Repair => self.repair_all(),
             Command::Edit => self.begin_with(&[]),
             Command::Value => self.begin_with(&[Setting::Value, Setting::Width, Setting::Words]),
+            Command::Width => self.begin_with(&[Setting::Width]),
             Command::Pointer => {
                 self.drop_tool();
             }
@@ -1415,7 +1207,7 @@ impl App {
             Command::OnBack => self.activate(Layer::B_CU),
             Command::Footprint => self.choose_footprint(),
             Command::Fields => self.place_fields(),
-            Command::Flip if self.on_schematic() => self.turn_or_flip(Step::Over),
+            Command::MirrorDown => self.turn_or_flip(Step::Over),
             Command::Flip if self.in_space() => self.flip_space(),
             Command::Flip => self.flip(),
             Command::SelectNet => self.select_net(),
@@ -1512,11 +1304,13 @@ impl App {
             Command::Guide => self.guide_or_not(),
             Command::AddParts => self.choose_part_files(),
             Command::Packs => self.open_packs(),
+            Command::Team => self.open_team(),
+            Command::NewerParts => self.open_newer_parts(),
             Command::Give => self.open_giving(),
             Command::Buy => self.open_buying(),
             Command::DrawSymbol => self.draw_symbol(),
             Command::DrawFootprint => self.draw_footprint(),
-            Command::Bring => self.requests.push(Request::ChooseFolder),
+            Command::Bring => self.requests.push(Request::ChooseFolder("A folder with designs and libraries of another program")),
             Command::MakePart => self.make_part(),
             Command::Script => {
                 if self.shows_plots() {
@@ -1560,7 +1354,8 @@ impl App {
     /// Jobs that belong to the board can be asked for in the schematic, too.
     fn run_on_board(&mut self, command: Command) {
         use Command::*;
-        let is_job = matches!(command, Make | Route | Fill | Simulate | Live | FirstOn | Broken | Encase | Ages | Shocks | Analyzer | Signals);
+        let is_job = matches!(command, Make | Route | Fill | Simulate | Live | FirstOn | Broken | Encase | Ages | Shocks | Analyzer | Signals)
+            || matches!(command, Repair | Many | Drawings | Names | ForCase | Turning);
         if !is_job {
             return self.tell_where_it_works(command);
         }
@@ -1757,6 +1552,7 @@ impl App {
         self.look_at_shocks();
         self.look_at_live();
         self.look_at_new_parts();
+        self.look_at_team();
         self.look_at_carried();
         self.look_at_bringing();
         self.look_at_aide();
@@ -1929,6 +1725,7 @@ impl App {
         self.palette.is_some()
             || self.question.is_some()
             || self.menu.is_some()
+            || self.offers.is_some()
             || self.jobs.open.is_some()
             || self.review.is_some()
             || self.making.is_some()
@@ -1957,6 +1754,7 @@ impl App {
             || self.earlier.is_some()
             || self.colors.is_some()
             || self.packs.is_some()
+            || self.has_team_window()
             || self.buying.is_some()
             || self.desk.is_some()
             || self.pad_desk.is_some()
@@ -1988,6 +1786,7 @@ impl App {
             || self.bends.is_typing()
             || self.signals.is_typing()
             || self.packs.as_ref().is_some_and(|p| p.is_typing())
+            || self.crew.page.as_ref().is_some_and(|p| p.is_typing())
             || self.buying.as_ref().is_some_and(|b| b.is_typing())
             || self.desk.as_ref().is_some_and(|d| d.is_typing())
             || self.pad_desk.as_ref().is_some_and(|d| d.is_typing())
@@ -2018,6 +1817,7 @@ impl App {
         let query = query.or(self.replace.as_mut().map(|r| r.line()));
         let query = query.or(self.table.as_mut().and_then(|t| t.line()));
         let query = query.or(self.packs.as_mut().and_then(|p| p.line()));
+        let query = query.or(self.crew.page.as_mut().and_then(|p| p.line()));
         let query = query.or(self.buying.as_mut().and_then(|b| b.line()));
         let query = query.or(self.desk.as_mut().and_then(|d| d.line()));
         let query = query.or(self.pad_desk.as_mut().and_then(|d| d.line()));
@@ -2066,6 +1866,7 @@ impl App {
             || self.earlier.is_some()
             || self.colors.is_some()
             || self.packs.is_some()
+            || self.has_team_window()
             || self.buying.is_some()
             || self.adding.is_open()
             || self.bringing.is_some();
@@ -2108,7 +1909,7 @@ impl App {
             || self.backdrill.is_some()
             || self.printing.is_some();
         let clipboard = matches!(key, Key::Letter('c' | 'v' | 'x'));
-        if (self.packs.is_some() || self.buying.is_some() || self.desk.is_some() || self.pad_desk.is_some() || self.sheets.is_some()) && self.takes_text() && mods.command && clipboard {
+        if (self.packs.is_some() || self.has_team_window() || self.buying.is_some() || self.desk.is_some() || self.pad_desk.is_some() || self.sheets.is_some()) && self.takes_text() && mods.command && clipboard {
             return self.use_clipboard(key);
         }
         if asks
@@ -2126,6 +1927,7 @@ impl App {
             || self.earlier.is_some()
             || self.colors.is_some()
             || self.packs.is_some()
+            || self.has_team_window()
             || self.buying.is_some()
             || self.desk.is_some()
             || self.pad_desk.is_some()
@@ -2202,7 +2004,18 @@ impl App {
             if matches!(key, Up | Down | Left | Right | Enter | Escape) {
                 return self.ui.input.keys.push(key);
             }
+            let was_tools = self.jobs.open == Some(Job::Tools);
             self.open_job(None);
+            // Whoever types there looks for a tool by its name.
+            if was_tools && !mods.command && !mods.alt && matches!(key, Key::Letter(_)) {
+                return self.run(Command::Search);
+            }
+        }
+        if self.offers.is_some() {
+            if matches!(key, Key::Up | Key::Down | Key::Enter | Key::Escape) {
+                return self.ui.input.keys.push(key);
+            }
+            self.offers = None;
         }
         if key == Key::Escape && self.stop_asking() {
             return;
@@ -2465,6 +2278,11 @@ impl App {
         if pressed == Some(Button::Left) && free && !self.space && self.moving.is_none() && self.drawing.is_none() && self.click_remark(p) {
             return;
         }
+        let is_quiet = self.moving.is_none() && self.drawing.is_none() && !self.shows_live() && !self.is_comparing();
+        if pressed == Some(Button::Right) && free && is_quiet {
+            self.asks_at = Some(p);
+        }
+        self.asks_at = self.asks_at.filter(|s| (p[0] - s[0]).hypot(p[1] - s[1]) <= steady);
         match pressed {
             Some(Button::Middle | Button::Right) if free => self.drag = Some(Drag::Pan { last: p }),
             Some(Button::Left) if free && self.space => self.drag = Some(Drag::Pan { last: p }),
@@ -2515,6 +2333,9 @@ impl App {
                 Some(Drag::Press { start }) => self.click(start),
                 Some(Drag::Box { start }) => self.take_box(start, p),
                 _ => {}
+            }
+            if self.asks_at.take().is_some() && released == Some(Button::Right) {
+                self.offer_at(p);
             }
         }
         self.ui.cursor = match self.drag {
@@ -2904,7 +2725,7 @@ impl App {
         let own = own.chain(self.time_to_keep_work()).chain(self.time_to_lay());
         let own = own.chain(self.time_to_make()).chain(self.time_to_compare());
         let own = own.chain(self.time_to_film()).chain(self.time_to_analyze()).chain(self.time_to_plot());
-        let own = own.chain(self.time_to_read_packs()).chain(self.time_to_aide());
+        let own = own.chain(self.time_to_read_packs()).chain(self.time_to_aide()).chain(self.time_to_team());
         let own = own.chain(self.joined.as_ref().and_then(|p| p.case.time_to_refine(self.now)));
         notice.into_iter().chain(own).chain(self.time_to_follow()).reduce(f64::min)
     }

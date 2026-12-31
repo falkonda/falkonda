@@ -17,8 +17,8 @@ const CHECKS: f32 = 300.0;
 const TOOLS: f32 = 44.0;
 /// The copper layers in a row below the board.
 const TABS: f32 = 28.0;
-/// From this width on the jobs have room in the bar.
-const ONE_ROW: f32 = 1160.0;
+/// From this width on the jobs have room in the bar, with their names.
+const ONE_ROW: f32 = 1270.0;
 /// From this width on both panels have room, and from the other one a list between them too.
 const TWO_SIDES: f32 = 1080.0;
 const THREE: f32 = 1360.0;

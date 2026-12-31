@@ -1,24 +1,30 @@
-//! The jobs in their order, from the schematic to the files, in a row of their own under the bar.
-//! Each one opens a list of all it can do, in plain words, so that nothing has to be known by its
-//! key. What is not a job of its own is under "More".
+//! The menus above the design: File, then the jobs in their order from the schematic to the files, then all
+//! tools. A job opens a list of all it can do, in plain words, so that nothing has to be known by its key. The
+//! lines stand by what one wants to do ([`Group`]), and what each is called, says and needs is in `tools.rs`.
 
 use crate::app::{App, Command};
 use crate::document::{Document, Target};
 use crate::icons::Icon;
 use crate::input::Key;
+use crate::settings::Setting;
 use crate::theme;
-use crate::ui::{Area, Side, TextStyle, Ui, id, text};
+use crate::tools::{Group, Need};
+use crate::ui::{Area, Side, TextStyle, id, text};
+use ecad_board::NetId;
 use ecad_guide::{Stage, State};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Job {
+    /// Files, settings and help.
+    File,
     Schematic,
     Place,
     Route,
     Check,
     Simulate,
     Make,
-    More,
+    /// Every tool there is, by its group.
+    Tools,
 }
 
 /// What a line of a list does.
@@ -31,447 +37,173 @@ pub enum Does {
     PlaceSome,
 }
 
-pub struct Entry {
-    pub does: Does,
-    title: &'static str,
-    says: &'static str,
+impl Does {
+    pub fn command(self) -> Command {
+        match self {
+            Does::Run(c) => c,
+            Does::PlaceAll | Does::PlaceSome => Command::Arrange,
+        }
+    }
+
+    fn title(self, doc: Option<&Document>) -> &'static str {
+        match self {
+            Does::PlaceSome => "Place only the selected parts",
+            _ => self.command().title(doc),
+        }
+    }
+
+    fn says(self, doc: Option<&Document>) -> &'static str {
+        match self {
+            Does::PlaceAll => "Finds the best place for each one. Lays no tracks",
+            Does::PlaceSome => "All others stay where they are",
+            Does::Run(c) => c.note(doc),
+        }
+    }
+
+    fn icon(self) -> Icon {
+        match self {
+            Does::PlaceSome => Icon::Move,
+            _ => self.command().icon(),
+        }
+    }
 }
 
-const fn run(command: Command, title: &'static str, says: &'static str) -> Entry {
-    Entry { does: Does::Run(command), title, says }
+/// What each job lists: its own group first, then the others in their order.
+mod lists {
+    use super::Does::{self, PlaceAll, PlaceSome, Run};
+    use crate::tools::Command::*;
+
+    pub const SCHEMATIC: &[Does] = &[
+        Run(Part), Run(Around), Run(Power), Run(Feed), Run(Number), Run(Tidy), Run(Blocks), Run(MakePart), Run(DrawSymbol), Run(DrawFootprint),
+        Run(AddParts), Run(Packs), Run(Team), Run(NewerParts), Run(Give), Run(Wire), Run(Label), Run(Unused), Run(Signal),
+    ];
+    pub const PLACE: &[Does] = &[
+        PlaceAll, PlaceSome, Run(Whole), Run(Update), Run(Outline), Run(Compare), Run(Flex), Run(Keep), Run(Usual), Run(Pins), Run(SwapGates),
+        Run(Repeat), Run(NewerParts),
+    ];
+    pub const ROUTE: &[Does] = &[
+        Run(Route), Run(Wanted), Run(Rules), Run(Track), Run(Pair), Run(Zone), Run(Stroke), Run(Fanout), Run(Lengths), Run(Rows), Run(Fill),
+        Run(FillSome), Run(Teardrops), Run(RoundOff), Run(KeepOut), Run(NextLoose), Run(Loose),
+    ];
+    pub const CHECK: &[Does] = &[
+        Run(Check), Run(Repair), Run(What), Run(Returns), Run(Pairs), Run(Signals), Run(Encase), Run(Product), Run(Remarks), Run(Review), Run(Differs),
+        Run(Space),
+    ];
+    pub const SIMULATE: &[Does] = &[
+        Run(Live), Run(Plots), Run(Simulate), Run(Shocks), Run(Broken), Run(Ages), Run(Analyzer), Run(Differs),
+    ];
+    pub const MAKE: &[Does] = &[
+        Run(Make), Run(Buy), Run(Drawings), Run(Print), Run(Many), Run(Balance), Run(Backdrill), Run(Probes), Run(ForCase), Run(Turning), Run(FirstOn),
+        Run(Measure), Run(Note), Run(Names), Run(Variants), Run(Space),
+    ];
 }
-
-const SCHEMATIC: &[Entry] = &[
-    run(
-        Command::Part,
-        "Place a part",
-        "Search for LED, USB or anything else, and click where it goes",
-    ),
-    run(Command::Wire, "Draw a wire", "Click on one pin, then on the other"),
-    run(
-        Command::Around,
-        "Draw what a chip needs",
-        "Its capacitors and resistors, with their wires",
-    ),
-    run(Command::Power, "Place a power symbol", "Ground, 3V3 and other supplies"),
-    run(Command::Feed, "Draw a connector for the power", "For each supply that nothing feeds yet"),
-    run(Command::Label, "Name a net", "Wires with the same name belong together"),
-    run(Command::Unused, "Mark a pin as unused", "It stays open on purpose"),
-    run(
-        Command::Blocks,
-        "Make or place a block",
-        "A circuit to use again, such as a USB plug with all it needs",
-    ),
-    run(Command::Number, "Number the parts", "R? becomes R1, R2 and so on"),
-    run(Command::Tidy, "Tidy up the page", "Parts and wires in good order"),
-    run(Command::Signal, "Follow a signal", "Through all sheets, from its source to its end"),
-    run(Command::MakePart, "Make a part from its datasheet", "Reads pins and size from the PDF"),
-    run(Command::DrawSymbol, "Draw or change a symbol", "Of the chosen part, of one of yours, or a new one"),
-    run(Command::DrawFootprint, "Draw or change a footprint", "Its pads, holes and print, or a new one"),
-    run(Command::AddParts, "Add downloaded parts", "Files from a maker or a library site"),
-    run(
-        Command::Packs,
-        "Your parts and packs",
-        "What you added, packs from others, and sharing your own",
-    ),
-    run(Command::Give, "Give a part to everyone", "It goes into Falkonda’s collection, once it was checked"),
-];
-
-const PLACE: &[Entry] = &[
-    Entry {
-        does: Does::PlaceAll,
-        title: "Place all parts",
-        says: "Finds the best place for each one. Lays no tracks",
-    },
-    Entry {
-        does: Does::PlaceSome,
-        title: "Place only the selected parts",
-        says: "All others stay where they are",
-    },
-    run(
-        Command::Whole,
-        "Place and route in one go",
-        "Places the parts, lays the tracks and checks the board",
-    ),
-    run(
-        Command::Update,
-        "Bring over what changed in the schematic",
-        "New parts wait beside the board",
-    ),
-    run(
-        Command::Pins,
-        "Better pins for the processor",
-        "Which ones are free to choose, so that tracks get short. Writes them down for the program",
-    ),
-    run(
-        Command::SwapGates,
-        "Swap gates and pins that do the same",
-        "Gates, lines of a buffer, resistors in one case and pins of an FPGA, so that tracks get short",
-    ),
-    run(Command::Usual, "Choose the usual footprints", "For all parts that have none yet"),
-    run(
-        Command::Outline,
-        "Shape and size of the board",
-        "Round, square or any other, also from a drawing of the case",
-    ),
-    run(
-        Command::Flex,
-        "Flexible parts and bends",
-        "Rigid boards joined by film that bends, or a board that is film all over",
-    ),
-    run(Command::Keep, "Keep the selected part here", "All others go around it"),
-    run(
-        Command::Repeat,
-        "Lay equal circuits out like this one",
-        "Select a part of the finished one. The others get the same places and tracks",
-    ),
-    run(
-        Command::Compare,
-        "Smaller, cheaper or cooler boards",
-        "Makes some and shows them side by side",
-    ),
-];
-
-const ROUTE: &[Entry] = &[
-    run(Command::Route, "Route all connections", "Lays the tracks that are missing. Moves no part"),
-    run(
-        Command::Wanted,
-        "What I want of the tracks",
-        "Layers, order, nets to leave alone. Nothing has to be set",
-    ),
-    run(
-        Command::Rules,
-        "Rules of this board",
-        "Track widths, gaps, vias, net classes, and who can make it",
-    ),
-    run(
-        Command::Track,
-        "Lay a track by hand",
-        "Click on a pad and lead the track to the other one",
-    ),
-    run(Command::Pair, "Lay a pair by hand", "Two lines side by side, as USB needs them"),
-    run(
-        Command::Stroke,
-        "Draw a line for many tracks",
-        "From one part to another. All that connects them goes along your line",
-    ),
-    run(
-        Command::Lengths,
-        "Match the lengths of tracks",
-        "For signals that have to arrive together",
-    ),
-    run(
-        Command::Fanout,
-        "Lead all pads of a chip out",
-        "For chips with rows of pads below them. Then the rest is easy to route",
-    ),
-    run(
-        Command::Rows,
-        "Rows of vias",
-        "A wall beside a fast track or at the board's edge, or all over an area",
-    ),
-    run(
-        Command::RoundOff,
-        "Make the corners of tracks round",
-        "Of the selected tracks, or of all. The way back is under More",
-    ),
-    run(Command::Zone, "Fill an area with copper", "Mostly for ground"),
-    run(
-        Command::KeepOut,
-        "Keep an area free",
-        "No tracks, vias or copper there. Around antennas, or below something high",
-    ),
-    run(Command::Fill, "Fill all copper areas again", "After tracks or parts have moved"),
-    run(
-        Command::FillSome,
-        "Fill only the selected areas",
-        "The others keep their copper. Quicker on large boards",
-    ),
-    run(
-        Command::Teardrops,
-        "Teardrops",
-        "Tracks get wider at pads and vias, so they don’t tear off there",
-    ),
-    run(Command::NextLoose, "Go to the next open connection", "What is not joined yet"),
-    run(Command::Loose, "Hide or show open connections", "The thin lines from pad to pad"),
-];
-
-const CHECK: &[Entry] = &[
-    run(
-        Command::Check,
-        "Look for mistakes",
-        "Distances, holes, connections and how it will solder, with a way to put it right",
-    ),
-    run(Command::Repair, "Repair mistakes", "All that the app can put right by itself"),
-    run(
-        Command::Returns,
-        "Where the current flows",
-        "Every signal sends a current back. See its way, and whether a gap is in it",
-    ),
-    run(
-        Command::Pairs,
-        "Pairs, side by side",
-        "Where one line of a pair falls behind, what the glass in the board adds, and buttons that mend it",
-    ),
-    run(
-        Command::Encase,
-        "Check it in its case",
-        "Do plugs and buttons meet their openings, is a part in the way, and how warm does it get inside",
-    ),
-    run(
-        Command::Signals,
-        "Signals and radio noise",
-        "Do clocks ring, does fast data arrive, and how loud is it for FCC and CE",
-    ),
-    run(Command::Remarks, "Remarks", "Say something about a place. Others answer there, and tick it off"),
-    run(Command::Review, "Review", "The list to go through before the board is made: what no program can see"),
-    run(Command::What, "What is this, and why?", "For the part, track or place under the pointer"),
-    run(
-        Command::Product,
-        "Several boards in one product",
-        "Which plug goes to which, the cables between them, and whether all boards fit into one case",
-    ),
-    run(Command::Space, "See the board in 3D", "As it will look when it is made"),
-];
-
-const SIMULATE: &[Entry] = &[
-    run(
-        Command::Live,
-        "Switch the board on and try it out",
-        "Press its buttons, see its lights, measure its voltages",
-    ),
-    run(Command::Plots, "The circuit, in plots", "Voltages and currents over time and frequency, from the schematic"),
-    run(Command::Simulate, "Power and heat", "How warm it gets, and where voltage is lost"),
-    run(
-        Command::Differs,
-        "Compare with an earlier version",
-        "What it does differently: voltages, heat, start, lights",
-    ),
-    run(
-        Command::Shocks,
-        "Sparks and kicks",
-        "What a hand at a plug or a coil that is switched off breaks, and what protects it",
-    ),
-    run(
-        Command::Broken,
-        "Break each part once",
-        "What dies, how hot it gets, and whether your test finds it",
-    ),
-    run(
-        Command::Ages,
-        "What ages, and when",
-        "Relays, fans, batteries, lamps, memories: what goes first, after how many years",
-    ),
-    run(Command::Analyzer, "Network analyzer", "Measures antennas, coils and fast lines"),
-];
-
-const MAKE: &[Entry] = &[
-    run(
-        Command::Make,
-        "Make the files for the board house",
-        "Copper, holes, mask and part places in one folder",
-    ),
-    run(
-        Command::FirstOn,
-        "First switch-on",
-        "The real board is here: where to measure, and what is broken",
-    ),
-    run(Command::Space, "See the board in 3D", "As it will look when it is made"),
-    run(
-        Command::Names,
-        "Choose the names printed on the board",
-        "All, or without those of small resistors and capacitors where there is no room",
-    ),
-    run(
-        Command::Measure,
-        "Write sizes on the board",
-        "With arrows, for whoever makes it or its case. Also all at once",
-    ),
-    run(Command::Note, "Write a note with an arrow", "What somebody has to know about one place"),
-    run(
-        Command::Drawings,
-        "Drawings for the board house and assembly",
-        "Sizes, holes, layers and parts on paper. Add views, sizes and notes",
-    ),
-    run(
-        Command::Many,
-        "Several boards on one sheet",
-        "A panel of the same or of different boards, to break apart later",
-    ),
-    run(
-        Command::Probes,
-        "Places for test probes",
-        "Which nets the needles of a factory reach, new spots for the others, and a list for the frame",
-    ),
-    run(
-        Command::Balance,
-        "Copper spread evenly",
-        "Shows where a layer has too little, and fills it with dots, so that the board stays flat",
-    ),
-    run(
-        Command::Backdrill,
-        "Holes drilled back",
-        "Finds holes whose unused ends harm fast signals, and has those drilled away",
-    ),
-    run(
-        Command::ForCase,
-        "Save it as a STEP file",
-        "The board with all parts, for whoever draws its case",
-    ),
-    run(
-        Command::Turning,
-        "Save it as a 3D PDF",
-        "To show it to somebody without a program for boards: they turn it in Adobe Acrobat Reader",
-    ),
-    run(
-        Command::Buy,
-        "Parts to buy",
-        "What they cost, who has them, and lists to order by",
-    ),
-    run(Command::Print, "Print or export a PDF", "The schematic, or layers of the board"),
-    run(Command::Variants, "Choose or make a variant", "The same board with other parts on it"),
-];
-
-/// What is not a job of its own, in columns.
-const MORE: [(&str, &[Command]); 5] = [
-    (
-        "File",
-        &[
-            Command::New,
-            Command::Open,
-            Command::Window,
-            Command::Start,
-            Command::Save,
-            Command::Earlier,
-            Command::Differs,
-            Command::Reload,
-            Command::Bring,
-            Command::Script,
-            Command::Aide,
-            Command::Look,
-            Command::Units,
-            Command::Colors,
-            Command::Preferences,
-            Command::About,
-            Command::Newer,
-            Command::Guide,
-            Command::Search,
-        ],
-    ),
-    (
-        "Edit",
-        &[
-            Command::Undo,
-            Command::Redo,
-            Command::Copy,
-            Command::Cut,
-            Command::Paste,
-            Command::Duplicate,
-            Command::Delete,
-            Command::Lock,
-            Command::Follow,
-            Command::SelectAll,
-            Command::SelectNet,
-            Command::Alike,
-            Command::Repeat,
-            Command::Replace,
-            Command::Table,
-            Command::SquareOff,
-        ],
-    ),
-    (
-        "Selection",
-        &[
-            Command::Move,
-            Command::Turn,
-            Command::TurnBack,
-            Command::Swap,
-            Command::Edit,
-            Command::Value,
-            Command::Footprint,
-            Command::Fields,
-            Command::ZoomToSelection,
-            Command::OpenSheet,
-        ],
-    ),
-    (
-        "Line up",
-        &[
-            Command::LineLeft,
-            Command::LineMiddle,
-            Command::LineRight,
-            Command::LineTop,
-            Command::LineCentre,
-            Command::LineBottom,
-            Command::SpreadAcross,
-            Command::SpreadDown,
-        ],
-    ),
-    (
-        "View",
-        &[
-            Command::Switch,
-            Command::Fit,
-            Command::Closer,
-            Command::Further,
-            Command::Flip,
-            Command::Front,
-            Command::Back,
-            Command::Copper,
-            Command::Default,
-            Command::OnFront,
-            Command::OnBack,
-            Command::Panels,
-            Command::SheetAbove,
-            Command::NextSheet,
-            Command::PreviousSheet,
-        ],
-    ),
-];
 
 const ROW: f32 = 46.0;
 /// They stand closer before a list has to be scrolled, as what is out of sight isn't found.
 const CLOSE_ROW: f32 = 40.0;
-const WIDE: f32 = 460.0;
-const COLUMN: f32 = 292.0;
+/// The names of the groups, left of the lines.
+const GUTTER: f32 = 112.0;
+/// The sign before a line.
+const SIGNS: f32 = 28.0;
+const WIDE: f32 = GUTTER + SIGNS + 448.0;
+/// A column of all tools.
+const COLUMN: f32 = 232.0;
+const WIDEST_COLUMN: f32 = 300.0;
+/// What the line under the pointer is for, below all of them.
+const FOOT: f32 = 30.0;
+
+/// A line of the menu with all tools.
+#[derive(Clone, Copy)]
+enum Cell {
+    Head(Group),
+    Tool(usize),
+}
+
+/// The groups one after the other, in as many columns as there may be. A head never stands alone at the end, and
+/// stands again over a group that goes on in the next column.
+fn in_columns(groups: &[(Group, Vec<Command>)], most: usize) -> Vec<Vec<Cell>> {
+    let mut all = Vec::new();
+    let mut i = 0;
+    for (group, commands) in groups {
+        all.push(Cell::Head(*group));
+        all.extend((i..i + commands.len()).map(Cell::Tool));
+        i += commands.len();
+    }
+    let split = |tall: usize| {
+        let mut columns: Vec<Vec<Cell>> = vec![Vec::new()];
+        let mut head = None;
+        for (n, cell) in all.iter().enumerate() {
+            let full = columns.last().map_or(0, Vec::len);
+            let is_last_head = matches!(cell, Cell::Head(_)) && full + 2 >= tall && n > 0;
+            if full >= tall || is_last_head {
+                columns.push(match cell {
+                    Cell::Tool(_) => head.into_iter().collect(),
+                    Cell::Head(_) => Vec::new(),
+                });
+            }
+            if matches!(cell, Cell::Head(_)) {
+                head = Some(*cell);
+            }
+            columns.last_mut().expect("one at least").push(*cell);
+        }
+        columns
+    };
+    let least = all.len().div_ceil(most.max(1)).max(3);
+    (least..).map(split).find(|c| c.len() <= most.max(1)).unwrap_or_default()
+}
 
 impl Job {
-    pub const ALL: [Job; 7] =
-        [Job::Schematic, Job::Place, Job::Route, Job::Check, Job::Simulate, Job::Make, Job::More];
+    pub const ALL: [Job; 8] = {
+        use Job::*;
+        [File, Schematic, Place, Route, Check, Simulate, Make, Tools]
+    };
 
     fn name(self) -> &'static str {
         match self {
+            Job::File => "File",
             Job::Schematic => "Schematic",
             Job::Place => "Place",
             Job::Route => "Route",
             Job::Check => "Check",
             Job::Simulate => "Simulate",
             Job::Make => "Make",
-            Job::More => "More",
+            Job::Tools => "All tools",
         }
     }
 
-    /// All it can do, what one most likely wants first.
-    pub fn entries(self) -> &'static [Entry] {
+    /// Whether it is a menu of commands and no step of the way.
+    pub fn is_menu(self) -> bool {
+        matches!(self, Job::File | Job::Tools)
+    }
+
+    /// All it can do. A menu has groups instead.
+    pub fn entries(self) -> &'static [Does] {
         match self {
-            Job::Schematic => SCHEMATIC,
-            Job::Place => PLACE,
-            Job::Route => ROUTE,
-            Job::Check => CHECK,
-            Job::Simulate => SIMULATE,
-            Job::Make => MAKE,
-            Job::More => &[],
+            Job::Schematic => lists::SCHEMATIC,
+            Job::Place => lists::PLACE,
+            Job::Route => lists::ROUTE,
+            Job::Check => lists::CHECK,
+            Job::Simulate => lists::SIMULATE,
+            Job::Make => lists::MAKE,
+            Job::File | Job::Tools => &[],
+        }
+    }
+
+    pub fn groups(self) -> &'static [Group] {
+        match self {
+            Job::File => &Group::OF_FILES,
+            Job::Tools => &Group::OF_TOOLS,
+            _ => &[],
         }
     }
 
     /// The commands that can be reached from the lists.
     pub fn commands() -> impl Iterator<Item = Command> {
-        let own = |e: &Entry| match e.does {
-            Does::Run(c) => c,
-            Does::PlaceAll | Does::PlaceSome => Command::Arrange,
+        let own = |j: Job| {
+            let listed = j.entries().iter().map(|d| d.command());
+            listed.chain(j.groups().iter().flat_map(|g| g.commands()))
         };
-        let more = MORE.iter().flat_map(|(_, all)| all.iter().copied());
-        Job::ALL.into_iter().flat_map(Job::entries).map(own).chain(more)
+        Job::ALL.into_iter().flat_map(own)
     }
 
     /// The steps of the way that belong to it.
@@ -482,7 +214,7 @@ impl Job {
             Job::Route => &[Stage::Tracks],
             Job::Check => &[Stage::Check],
             Job::Make => &[Stage::Make],
-            Job::Simulate | Job::More => &[],
+            Job::Simulate | Job::File | Job::Tools => &[],
         }
     }
 }
@@ -632,9 +364,9 @@ impl App {
             let mut whole = 0.0;
             for s in &all {
                 let is_at = is_at(s);
-                let named = fit != Fit::Signs || is_at || s.job == Job::More;
+                let named = fit != Fit::Signs || is_at || s.job.is_menu();
                 let mut w = if is_close { 2.0 * CLOSE } else { 2.0 * GAP + 4.0 };
-                if s.job != Job::More {
+                if !s.job.is_menu() {
                     w += SIGN;
                 }
                 if named {
@@ -643,7 +375,7 @@ impl App {
                 }
                 whole += w;
                 let sign = match s.state {
-                    _ if s.job == Job::More => None,
+                    _ if s.job.is_menu() => None,
                     State::Done => Some(Sign::Done),
                     State::Open => Some(Sign::Open),
                     _ if !s.note.is_empty() => Some(Sign::On),
@@ -735,35 +467,60 @@ impl App {
 
     /// Why this cannot be done now, if so.
     pub(crate) fn what_lacks(&self, does: Does) -> Option<&'static str> {
-        let board = self.halves().find(|d| !d.is_schematic());
-        let has_pages = self.halves().any(Document::is_schematic) || self.is_loading_other();
-        let has_parts = board.is_some_and(|d| !d.board.footprints.is_empty());
-        let is_part = |t: &Target| matches!(t, Target::Part(_));
-        let on_board = !self.on_schematic();
-        let picked = self.doc.as_ref().is_some_and(|d| d.selection.iter().any(is_part));
-        let command = match does {
-            Does::Run(c) => c,
-            _ => Command::Arrange,
-        };
+        let command = does.command();
         if self.looks_only() && !command.only_looks() {
-            return Some("You only look now. Under More changes are allowed again");
+            return Some("You only look now. Under File you can allow changes again");
         }
         match does {
-            Does::PlaceAll => (!has_parts && !has_pages).then_some("There are no parts yet"),
-            Does::PlaceSome | Does::Run(Command::Keep) => {
-                (!on_board || !picked).then_some("Select one on the board first")
-            }
-            Does::Run(c) if c.is_for_schematic() || c == Command::Whole => {
-                (!has_pages).then_some("This board has no schematic beside it")
-            }
-            Does::Run(Command::Outline | Command::Zone) => {
-                board.is_none().then_some("There is no board yet. Place the parts first")
-            }
-            Does::Run(c) if c.is_for_board() || c == Command::Space => {
-                (!has_parts && !self.is_loading_other()).then_some("Place the parts first")
-            }
-            Does::Run(_) => None,
+            Does::PlaceSome => self.needs(Need::PartOnBoard),
+            Does::PlaceAll => self.needs(Need::SomeParts),
+            Does::Run(c) => self.needs(c.need()),
         }
+    }
+
+    /// Says what has to be there first, or `None` if it is.
+    fn needs(&self, need: Need) -> Option<&'static str> {
+        // What is still read may have it.
+        let waits = self.is_loading_other();
+        let doc = self.doc.as_ref();
+        let board = self.halves().find(|d| !d.is_schematic());
+        let pages = self.halves().find_map(|d| d.pages.as_ref());
+        let has_parts = board.is_some_and(|d| !d.board.footprints.is_empty());
+        let picked = |f: &dyn Fn(&Document, &Target) -> bool| doc.is_some_and(|d| d.selection.iter().any(|t| f(d, t)));
+        let is_part = |_: &Document, t: &Target| matches!(t, Target::Part(_));
+        let in_line = |n: usize| doc.is_some_and(|d| d.selection.len() >= n && d.in_line().len() >= n);
+        let no_pages = "This board has no schematic beside it";
+        let no_board = "There is no board yet. Place the parts first";
+        let (is_there, words) = match need {
+            Need::Nothing => return None,
+            Need::Design => (doc.is_some(), "Open a design first"),
+            Need::SomeParts => (has_parts || pages.is_some() || waits, "There are no parts yet"),
+            Need::Pages => (pages.is_some() || waits, no_pages),
+            Need::Symbols if pages.is_none() => (waits, no_pages),
+            Need::Symbols => (pages.is_some_and(|p| !p.design.parts.is_empty()), "Place a part in the schematic first"),
+            Need::Board => (board.is_some() || waits, no_board),
+            Need::Parts => (has_parts || waits, "Place the parts first"),
+            Need::Tracks | Need::Areas if board.is_none() => (waits, no_board),
+            Need::Tracks => (board.is_some_and(|d| !d.board.tracks.is_empty()), "There are no tracks yet"),
+            Need::Areas => (board.is_some_and(|d| !d.board.zones.is_empty()), "There is no copper zone yet"),
+            Need::Selected => (doc.is_some_and(|d| !d.selection.is_empty()), "Select something first"),
+            Need::PartSelected => (picked(&is_part), "Select a part first"),
+            Need::PartOnBoard => (!self.on_schematic() && picked(&is_part), "Select one on the board first"),
+            Need::Two => (in_line(2), "Select two parts or more first"),
+            Need::Three => (in_line(3), "Select three parts or more first"),
+            Need::TrackSelected => {
+                let has_width = |d: &Document, t: &Target| d.settings(*t).iter().any(|s| s.1 == Setting::Width);
+                (!self.on_schematic() && picked(&has_width), "Select a track or line on the board first")
+            }
+            Need::AreaSelected => (doc.is_some_and(|d| !d.chosen_areas().is_empty()), "Select a copper zone first. Click its edge"),
+            Need::NetSelected => (picked(&|d, t| d.net_of(*t) != NetId::NONE), "Select something that is connected first"),
+            Need::Sheets => (pages.is_some_and(|p| p.design.sheets.len() > 1), "There is only one sheet"),
+            Need::SheetSelected => (self.on_sheet_symbol().is_some(), "Select a sheet first"),
+            // While something is drawn, it takes back its last step.
+            Need::ToUndo => (doc.is_some_and(Document::can_undo) || self.drawing.is_some(), "There is nothing to take back"),
+            Need::ToRedo => (doc.is_some_and(Document::can_redo), "Nothing was taken back"),
+        };
+        (!is_there).then_some(words)
     }
 
     fn does(&mut self, does: Does) {
@@ -795,13 +552,17 @@ impl App {
     /// The middle of a line in the open list, on the screen.
     pub fn place_of_line(&self, does: Does) -> Option<[f64; 2]> {
         let job = self.jobs.open?;
-        let entry = job.entries().iter().position(|e| e.does == does)?;
-        let i = self.jobs.lines.iter().position(|l| *l == Some(entry))?;
+        let i = if job.is_menu() {
+            job.groups().iter().flat_map(|g| g.commands()).position(|c| Does::Run(c) == does)?
+        } else {
+            let entry = job.entries().iter().position(|e| *e == does)?;
+            self.jobs.lines.iter().position(|l| *l == Some(entry))?
+        };
         let r = self.ui.place(id(("job row", job as u8, i)))?;
         Some([r.x + r.w / 2.0, r.y + r.h / 2.0].map(|v| f64::from(v * self.ui.scale)))
     }
 
-    /// The list that is open, over everything else.
+    /// The menu that is open, over everything else.
     pub(crate) fn show_job(&mut self, window: Area) {
         let Some(mut job) = self.jobs.open else { return };
         // As in any menu, the pointer leads from one list to the next.
@@ -815,48 +576,12 @@ impl App {
             return self.open_job(None);
         };
         self.ui.covered = true;
-        let is_long = job == Job::More;
-        let own = job.entries();
-        let left = self.how_it_stands(job).filter(|s| s.stage.is_some() && !s.note.is_empty());
-        let lines = self.jobs.lines.clone();
-        let is_urgent = lines.first() == Some(&None);
-        let columns =
-            if is_long { ((window.w - 24.0) / COLUMN).floor().clamp(1.0, 4.0) } else { 1.0 };
-        let shown: Vec<(&str, Vec<Command>)> = if is_long {
-            let doc = self.doc.as_ref();
-            let fits = |all: &[Command]| all.iter().copied().filter(|c| c.fits(doc)).collect();
-            MORE.iter().map(|(name, all)| (*name, fits(all))).collect()
-        } else {
-            Vec::new()
+        let count = match job.is_menu() {
+            true => job.groups().iter().map(|g| g.commands().count()).sum(),
+            false => self.jobs.lines.len(),
         };
-        let y = under.bottom() + 2.0;
-        let room = window.h - y - 8.0;
-        let each = ((room - 10.0) / lines.len().max(1) as f32).clamp(CLOSE_ROW, ROW);
-        let group = |n: usize| (n as f32 + 1.0) * theme::ROW + 8.0;
-        let tall = if is_long && columns < 4.0 {
-            shown.iter().map(|g| group(g.1.len())).sum()
-        } else if is_long {
-            shown.iter().map(|g| group(g.1.len())).fold(0.0, f32::max)
-        } else {
-            lines.len() as f32 * each
-        };
-        // Where not all columns fit, one below the other is easier to follow than two halves.
-        let columns = if columns < 4.0 { 1.0 } else { columns };
-        let w = if is_long { columns * COLUMN + 10.0 } else { WIDE }.min(window.w - 12.0);
-        let h = (tall + 10.0).min(room);
-        let x = (under.x - 4.0).min(window.w - 6.0 - w).max(6.0);
-        if w < 40.0 || h < 20.0 {
-            return self.open_job(None);
-        }
-        let area = Area::new(x, y, w, h);
-        let mut commands: Vec<Command> = Vec::new();
-        for (_, all) in &shown {
-            commands.extend(all);
-        }
-        let count = if is_long { commands.len() } else { lines.len() };
         let last = count.saturating_sub(1);
         let (mut take, mut done, mut step) = (false, false, 0);
-        let mut pointed = None;
         let before = self.jobs.chosen;
         for key in std::mem::take(&mut self.ui.input.keys) {
             match key {
@@ -870,82 +595,133 @@ impl App {
             }
         }
         std::mem::take(&mut self.ui.input.text);
-        let mut chosen = self.jobs.chosen.min(last);
-        if !is_long {
+        self.jobs.chosen = self.jobs.chosen.min(last);
+        let by_keys = self.jobs.chosen != before;
+        let area = match job.is_menu() {
+            true => self.menu_of_tools(job, under, window, by_keys, &mut take),
+            false => self.list_of_job(job, under, window, by_keys, &mut take),
+        };
+        let Some(area) = area else { return self.open_job(None) };
+        if step > 0 {
+            let all: Vec<Job> = self.jobs.places.iter().map(|p| p.0).collect();
+            let i = all.iter().position(|j| *j == job).unwrap_or(0);
+            return self.open_job(Some(all[(i + step) % all.len()]));
+        }
+        if take {
+            return self.take_line(job);
+        }
+        if done || self.ui.input.pressed.is_some() && !self.ui.hovers(area) {
+            self.open_job(None);
+        }
+    }
+
+    /// Does what the chosen line says, unless something is missing for it.
+    fn take_line(&mut self, job: Job) {
+        let chosen = self.jobs.chosen;
+        let does = if job.is_menu() {
+            job.groups().iter().flat_map(|g| g.commands()).nth(chosen).map(Does::Run)
+        } else {
+            match self.jobs.lines.get(chosen) {
+                Some(Some(i)) => Some(job.entries()[*i]),
+                Some(None) => {
+                    let stage = self.how_it_stands(job).and_then(|l| l.stage);
+                    self.open_job(None);
+                    if let Some(stage) = stage {
+                        self.guide.shown = false;
+                        self.look_at_stage(stage);
+                    }
+                    return;
+                }
+                None => None,
+            }
+        };
+        if let Some(does) = does.filter(|d| self.what_lacks(*d).is_none()) {
+            self.open_job(None);
+            self.does(does);
+        }
+    }
+
+    /// The list of one job, with the names of the groups at its left. Gives its place.
+    fn list_of_job(&mut self, job: Job, under: Area, window: Area, by_keys: bool, take: &mut bool) -> Option<Area> {
+        let left = self.how_it_stands(job).filter(|s| s.stage.is_some() && !s.note.is_empty());
+        let lines = self.jobs.lines.clone();
+        let is_urgent = lines.first() == Some(&None);
+        let y = under.bottom() + 2.0;
+        let room = window.h - y - 8.0;
+        let each = ((room - 10.0) / lines.len().max(1) as f32).clamp(CLOSE_ROW, ROW);
+        let tall = lines.len() as f32 * each;
+        let w = WIDE.min(window.w - 12.0);
+        let h = (tall + 10.0).min(room);
+        let x = (under.x - 4.0).min(window.w - 6.0 - w).max(6.0);
+        if w < 40.0 || h < 20.0 {
+            return None;
+        }
+        let area = Area::new(x, y, w, h);
+        let mut chosen = self.jobs.chosen;
+        if by_keys {
             let top = chosen as f32 * each;
             self.ui.reveal(job.name(), h - 10.0, top, top + each);
         }
         self.ui.panel(area);
+        let doc = self.doc.as_ref();
+        let own: Vec<_> = job
+            .entries()
+            .iter()
+            .map(|e| {
+                let keys = if *e == Does::PlaceSome { "" } else { self.keys_for(e.command()) };
+                (*e, e.title(doc), e.says(doc), keys, self.what_lacks(*e))
+            })
+            .collect();
+        let gutter = GUTTER.min(w * 0.22);
         let title = text(theme::BODY, theme::TEXT).medium();
         let quiet = text(theme::SMALL, theme::QUIET);
         let faint = text(theme::SMALL, theme::FAINT);
-        let lacks: Vec<Option<&str>> = own.iter().map(|e| self.what_lacks(e.does)).collect();
-        let keys = |c: Command| self.keys_for(c);
-        let of_own: Vec<&'static str> = own
-            .iter()
-            .map(|e| match e.does {
-                Does::Run(c) => keys(c),
-                Does::PlaceAll => keys(Command::Arrange),
-                Does::PlaceSome => "",
-            })
-            .collect();
-        let of_more: Vec<&'static str> = commands.iter().map(|c| keys(*c)).collect();
-        let doc = self.doc.as_ref();
-        let place = area.inset(0.0, 5.0);
-        self.ui.scrolled(job.name(), place, |ui, at| {
-            let mut row = |ui: &mut Ui, i: usize, row: Area| {
-                let r = ui.sense(id(("job row", job as u8, i)), row);
+        let mut pointed = None;
+        let mut group = None;
+        self.ui.scrolled(job.name(), area.inset(0.0, 5.0), |ui, at| {
+            for (i, own_line) in lines.iter().enumerate() {
+                let line = Area::new(at.x + 5.0, at.y + i as f32 * each, at.w - 10.0, each);
+                let r = ui.sense(id(("job row", job as u8, i)), line);
                 if r.hovered {
                     pointed = Some(i);
                 }
+                let mut inner = line;
+                let mut head = inner.cut_left(gutter);
                 if r.hovered || i == chosen {
                     let back = if r.hovered { theme::PRESSED } else { theme::HOVER };
-                    ui.fill(row, theme::SMALL_RADIUS, back);
+                    ui.fill(inner, theme::SMALL_RADIUS, back);
                 }
                 if r.clicked {
-                    (chosen, take) = (i, true);
+                    (chosen, *take) = (i, true);
                 }
-                row.inset(12.0, 0.0)
-            };
-            if is_long {
-                let mut i = 0;
-                let mut top = at.y;
-                for (n, (name, all)) in shown.iter().enumerate() {
-                    let x = if columns > 1.0 { at.x + n as f32 * COLUMN } else { at.x };
-                    let mut y = if columns > 1.0 { at.y } else { top };
-                    let head = Area::new(x + 5.0, y, COLUMN - 10.0, theme::ROW);
-                    ui.text(head.inset(12.0, 0.0), Side::Left, name, quiet);
-                    y += theme::ROW;
-                    for c in all {
-                        let line = Area::new(x + 5.0, y, (at.w / columns) - 10.0, theme::ROW);
-                        let mut inner = row(ui, i, line);
-                        let used = ui.text(inner, Side::Right, of_more[i], faint);
-                        inner.cut_right(used + 8.0);
-                        ui.text(inner, Side::Left, c.title(doc), text(theme::BODY, theme::TEXT));
-                        y += theme::ROW;
-                        i += 1;
+                let here = own_line.map(|n| own[n].0.command().group());
+                if here != group || i == 0 {
+                    if i > 0 {
+                        ui.fill(Area { h: 1.0, ..line }.inset(7.0, 0.0), 0.0, theme::PANEL_EDGE);
                     }
-                    top = y + 8.0;
+                    let words = here.map_or(if is_urgent { "To do" } else { "Tips" }, Group::name);
+                    head.cut_top((each - 38.0) / 2.0);
+                    ui.text(head.cut_top(20.0).inset(8.0, 0.0), Side::Left, words, quiet);
+                    group = here;
                 }
-                return tall;
-            }
-            for (i, own_line) in lines.iter().enumerate() {
-                let line = Area::new(at.x + 5.0, at.y + i as f32 * each, at.w - 10.0, each);
-                let mut inner = row(ui, i, line).inset(0.0, (each - 38.0) / 2.0);
-                let (name, says, key, is_off) = match *own_line {
-                    Some(i) => {
-                        let says = lacks[i].unwrap_or(own[i].says);
-                        (own[i].title, says, of_own[i], lacks[i].is_some())
+                inner = inner.inset(8.0, 0.0);
+                let sign = inner.cut_left(SIGNS);
+                let mut inner = inner.inset(4.0, (each - 38.0) / 2.0);
+                let (icon, name, says, key, is_off) = match *own_line {
+                    Some(n) => {
+                        let (does, name, says, key, lacks) = own[n];
+                        (does.icon(), name, lacks.unwrap_or(says), key, lacks.is_some())
                     }
                     None => {
                         let name = if is_urgent { "Show what to fix" } else { "Show the tips" };
-                        (name, left.as_ref().map_or("Nothing any more", |l| &l.note), "", false)
+                        (Icon::Mistake, name, left.as_ref().map_or("Nothing any more", |l| &l.note), "", false)
                     }
                 };
+                let color = if is_off { theme::FAINT } else { theme::TEXT };
+                ui.icon(sign, icon, 18.0, if is_off { theme::FAINT.fade(0.6) } else { theme::QUIET });
                 let mut first = inner.cut_top(20.0);
                 let used = ui.text(first, Side::Right, key, faint);
                 first.cut_right(used + 8.0);
-                let color = if is_off { theme::FAINT } else { theme::TEXT };
                 ui.text(first, Side::Left, name, TextStyle { color, ..title });
                 let is_warning = own_line.is_none() && is_urgent;
                 let color = if is_warning { theme::WARNING } else { quiet.color };
@@ -954,43 +730,102 @@ impl App {
             tall
         });
         // The picture goes with the pointer, and else with the keys.
-        let by_keys = (chosen != before || self.watched().is_none()).then_some(chosen);
-        if let Some(i) = pointed.or(by_keys)
-            && !is_long
-        {
-            self.watch(lines.get(i).copied().flatten().map(|i| own[i].does));
+        let by_keys = (by_keys || self.watched().is_none()).then_some(chosen);
+        if let Some(i) = pointed.or(by_keys) {
+            self.watch(lines.get(i).copied().flatten().map(|n| own[n].0));
         }
         self.jobs.chosen = chosen;
         self.film_at_list(area, window);
-        if step > 0 {
-            let all: Vec<Job> = self.jobs.places.iter().map(|p| p.0).collect();
-            let i = all.iter().position(|j| *j == job).unwrap_or(0);
-            return self.open_job(Some(all[(i + step) % all.len()]));
+        Some(area)
+    }
+
+    /// The menu with commands in columns, by their groups. At its foot stands what the one under the pointer is
+    /// for, or what it needs first. Gives its place.
+    fn menu_of_tools(&mut self, job: Job, under: Area, window: Area, by_keys: bool, take: &mut bool) -> Option<Area> {
+        let groups: Vec<(Group, Vec<Command>)> = job.groups().iter().map(|g| (*g, g.commands().collect())).collect();
+        let commands: Vec<Command> = groups.iter().flat_map(|g| g.1.iter().copied()).collect();
+        let y = under.bottom() + 2.0;
+        let (room, wide) = (window.h - y - 8.0, window.w - 12.0);
+        let most = ((wide - 10.0) / COLUMN).floor().clamp(1.0, 6.0) as usize;
+        let columns = in_columns(&groups, most.min(job.groups().len()));
+        let rows = columns.iter().map(Vec::len).max().unwrap_or(1) as f32;
+        let each = ((room - FOOT - 14.0) / rows).clamp(20.0, theme::ROW);
+        let tall = rows * each + 4.0;
+        let column = ((wide - 10.0) / columns.len() as f32).min(WIDEST_COLUMN);
+        let w = column * columns.len() as f32 + 10.0;
+        let h = (tall + 10.0 + FOOT).min(room);
+        if w < 40.0 || h < 20.0 + FOOT {
+            return None;
         }
-        if take {
-            if is_long {
-                let command = commands.get(chosen).copied();
-                self.open_job(None);
-                if let Some(c) = command {
-                    self.run(c);
+        // From the edge of the window that is nearer, so that it lies under its name.
+        let x = (under.x - 4.0).min(window.w - 6.0 - w).max(6.0);
+        let area = Area::new(x, y, w, h);
+        let mut chosen = self.jobs.chosen;
+        let place_in = |i: usize| columns.iter().find_map(|c| c.iter().position(|c| matches!(c, Cell::Tool(n) if *n == i)));
+        if let Some(row) = place_in(chosen).filter(|_| by_keys) {
+            let top = row as f32 * each;
+            self.ui.reveal(job.name(), h - 10.0 - FOOT, top - each, top + each);
+        }
+        self.ui.panel(area);
+        let doc = self.doc.as_ref();
+        let all: Vec<_> = commands.iter().map(|c| (c.title(doc), self.keys_for(*c), self.what_lacks(Does::Run(*c)))).collect();
+        let notes: Vec<&str> = commands.iter().map(|c| c.note(doc)).collect();
+        let quiet = text(theme::SMALL, theme::QUIET);
+        let faint = text(theme::SMALL, theme::FAINT);
+        let mut pointed = None;
+        let mut list = area.inset(0.0, 5.0);
+        let foot = list.cut_bottom(FOOT - 5.0);
+        self.ui.scrolled(job.name(), list, |ui, at| {
+            for (c, cells) in columns.iter().enumerate() {
+                let x = at.x + 5.0 + c as f32 * column;
+                if c > 0 {
+                    ui.fill(Area::new(x, at.y + 4.0, 1.0, tall - 8.0), 0.0, theme::PANEL_EDGE.fade(0.6));
                 }
-            } else if lines.get(chosen) == Some(&None) {
-                let stage = left.and_then(|l| l.stage);
-                self.open_job(None);
-                if let Some(stage) = stage {
-                    self.guide.shown = false;
-                    self.look_at_stage(stage);
+                for (r, cell) in cells.iter().enumerate() {
+                    let line = Area::new(x + 3.0, at.y + r as f32 * each, column - 6.0, each);
+                    let i = match cell {
+                        Cell::Head(group) => {
+                            let mut place = line.inset(8.0, 0.0);
+                            place.y += 2.0;
+                            ui.text(place, Side::Left, group.name(), quiet.semibold());
+                            continue;
+                        }
+                        Cell::Tool(i) => *i,
+                    };
+                    let r = ui.sense(id(("job row", job as u8, i)), line);
+                    if r.hovered {
+                        pointed = Some(i);
+                    }
+                    if r.hovered || i == chosen {
+                        let back = if r.hovered { theme::PRESSED } else { theme::HOVER };
+                        ui.fill(line, theme::SMALL_RADIUS, back);
+                    }
+                    if r.clicked {
+                        (chosen, *take) = (i, true);
+                    }
+                    let (name, keys, lacks) = all[i];
+                    let mut inner = line.inset(6.0, 0.0);
+                    let is_off = lacks.is_some();
+                    let color = if is_off { theme::FAINT.fade(0.6) } else { theme::QUIET };
+                    ui.icon(inner.cut_left(18.0), commands[i].icon(), 15.0, color);
+                    inner.cut_left(7.0);
+                    let used = ui.text(inner, Side::Right, keys, faint);
+                    inner.cut_right(used + 6.0);
+                    let color = if is_off { theme::FAINT } else { theme::TEXT };
+                    ui.text(inner, Side::Left, name, text(theme::BODY, color));
                 }
-            } else if let Some(Some(i)) = lines.get(chosen).copied()
-                && lacks.get(i).is_some_and(Option::is_none)
-            {
-                self.open_job(None);
-                self.does(own[i].does);
             }
-            return;
+            tall
+        });
+        self.ui.fill(Area { h: 1.0, ..foot }, 0.0, theme::PANEL_EDGE);
+        let said = pointed.unwrap_or(chosen);
+        if let Some((name, _, lacks)) = all.get(said) {
+            let mut inner = foot.inset(14.0, 0.0);
+            let used = self.ui.text(inner, Side::Left, name, text(theme::SMALL, theme::TEXT).medium());
+            inner.cut_left(used + 10.0);
+            self.ui.text(inner, Side::Left, lacks.unwrap_or(notes[said]), quiet);
         }
-        if done || self.ui.input.pressed.is_some() && !self.ui.hovers(area) {
-            self.open_job(None);
-        }
+        self.jobs.chosen = chosen;
+        Some(area)
     }
 }

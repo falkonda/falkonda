@@ -19,7 +19,7 @@ fn main() {
     println!("class {} {:?} wide {:?} neck {:?} goes down {:?}", own.class, task.classes[own.class].name, own.width, own.neck, own.goes_down);
     let sheets = sheets(&task, &router.maps);
     // With the board's tracks as fixed things.
-    let islands = Islands::find(&router.maps, net, &sheets[net as usize], None);
+    let islands = Islands::find(&router.maps, net, &sheets[net as usize], None, true);
     println!("pieces {:?} kept {:?}", islands.sizes, islands.kept);
     let grid = &router.maps.grid;
     let place = ecad_geom::Vec2::new(n[0] * 1e6, n[1] * 1e6);

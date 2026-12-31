@@ -6,7 +6,7 @@ Falkonda looks at all of them together.
 
 ## Join them
 
-1. Open one of the boards. Click **Check** at the top, then **Several boards in one product**.
+1. Open one of the boards. Click **Check** at the top, then **Multi-board assembly**.
 2. Under **Add the other boards** are the projects beside this one. Click one, or take **Choose a file…**
 3. Plugs that clearly belong together are joined at once. Pairs that only seem to are listed with a button to join them.
 4. For the others, click a plug on its board, then the plug it goes to. Falkonda chooses whether one sits in the other or
@@ -84,7 +84,7 @@ case before, that file is offered.
 - Each board finds its place by its screw holes, and boards in each other go together. Click a board, then drag it if it belongs elsewhere.
   **It is not in this case** leaves one out.
 - The list says what does not fit: openings that are off, parts and boards in the way of each other, and cables that are too short or have to
-  bend too hard. A click goes there, and **Make it 50 mm long** mends a short cable.
+  bend too hard. A click goes there, and the button below a cable that is too short makes it long enough.
 - **How warm it gets** is worked out for all boards together: they warm each other through the air, the walls and their plugs, and one may feed
   another. A board that gets warmer than boards stand is named.
 
