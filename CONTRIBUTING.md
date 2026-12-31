@@ -2,7 +2,7 @@
 
 Thank you for helping. From the quickest to the longest:
 
-- **Report what is wrong.** [Open an issue](https://github.com/falkonda/falkonda/issues/new) with what you did, what you expected and what
+- **Report what is wrong.** [Open an issue](https://github.com/falkonda/falkonda/issues/new/choose), whatever part of Falkonda it is about, with what you did, what you expected and what
   happened. Issues are public, so only attach designs that may be seen.
 - **Say what was hard to find or to understand.** That counts as a bug here.
 - **Send a change.** For more than a small fix, open an issue first, so that two people don't do the same work.
@@ -11,7 +11,7 @@ Thank you for helping. From the quickest to the longest:
 
 | It is about | Send it to |
 | --- | --- |
-| circuit boards alone | [falkonda-ecad](https://github.com/falkonda/falkonda-ecad) |
+| circuit boards alone, `ecad/` | here. [How to build and test only them](ecad/CONTRIBUTING.md) |
 | the script for 3D parts | [PartScript](https://github.com/falkonda/PartScript) |
 | the kernel for 3D shapes | [OCCT-Rust](https://github.com/Thrivima-Labs/OCCT-Rust) |
 | the 3D parts, `cad/` | here. We take it into the CAD app's own repository, and it comes back from there with the next update |

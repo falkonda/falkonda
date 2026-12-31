@@ -29,14 +29,15 @@ kern-math = { git = "https://github.com/falkonda/PartScript", rev = "95d5b2b8f12
 kern-occt = { git = "https://github.com/falkonda/PartScript", rev = "95d5b2b8f128fdaefd19c6579f225265b3a2a6a8" }
 kern-script = { git = "https://github.com/falkonda/PartScript", rev = "95d5b2b8f128fdaefd19c6579f225265b3a2a6a8" }
 
-# Falkonda, our program for circuit boards. Only app-board uses it, to read boards and their parts. Its commit stands in Cargo.lock, one for all of it: `cargo update -p ecad-board` takes the newest.
-ecad-board = { git = "https://github.com/falkonda/falkonda-ecad" }
-ecad-compute = { git = "https://github.com/falkonda/falkonda-ecad" }
-ecad-geom = { git = "https://github.com/falkonda/falkonda-ecad" }
-ecad-isolation = { git = "https://github.com/falkonda/falkonda-ecad" }
-ecad-library = { git = "https://github.com/falkonda/falkonda-ecad" }
-ecad-roles = { git = "https://github.com/falkonda/falkonda-ecad" }
-ecad-space = { git = "https://github.com/falkonda/falkonda-ecad" }
+# Falkonda's circuit boards. Only app-board uses them, to read boards and their parts. They lie in the folder beside this one, as in
+# falkonda/falkonda. A clone of this repository alone gets that folder from kernel/setup.sh.
+ecad-board = { path = "../ecad/crates/board" }
+ecad-compute = { path = "../ecad/crates/compute" }
+ecad-geom = { path = "../ecad/crates/geom" }
+ecad-isolation = { path = "../ecad/crates/isolation" }
+ecad-library = { path = "../ecad/crates/library" }
+ecad-roles = { path = "../ecad/crates/roles" }
+ecad-space = { path = "../ecad/crates/space" }
 
 # The same revision with changes that are not public yet, put there by kernel/setup.sh.
 # Goes away once the kernel itself has them: see kernel/README.md.

@@ -1,0 +1,49 @@
+name: Something is wrong
+description: A mistake, a crash, a wrong result, or something that was hard to find
+labels: ["bug"]
+type: Bug
+body:
+  - type: markdown
+    attributes:
+      value: Thank you for telling us. This is the right place for everything about Falkonda. Only the first box has to be filled in.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What did you do, what did you expect, and what happened instead?
+    validations:
+      required: true
+  - type: dropdown
+    id: part
+    attributes:
+      label: What were you working on?
+      options:
+        - I am not sure
+        - A 3D part, a drawing or a picture (CAD)
+        - A schematic or a circuit board (ECAD)
+        - A board and its case together
+        - Installing, starting or updating Falkonda
+        - A PartScript file, or the program kern
+      default: 0
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: In Falkonda it stands under Settings, About.
+      placeholder: "0.6.0"
+  - type: input
+    id: system
+    attributes:
+      label: Computer
+      placeholder: Windows 11, NVIDIA graphics
+  - type: textarea
+    id: file
+    attributes:
+      label: A file or a picture that shows it
+      description: Drop it here, designs as a zip. Everybody can see it, so only add what may be seen.
+  - type: textarea
+    id: log
+    attributes:
+      label: Messages
+      description: If Falkonda showed a report or an error, put the text here.
+      render: text

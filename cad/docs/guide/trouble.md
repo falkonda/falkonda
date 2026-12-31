@@ -21,7 +21,7 @@ has taken away. Click the step: its card says why. Change its number, choose its
 
 ## In a circuit board
 
-See [Check and repair](https://github.com/falkonda/falkonda-ecad/blob/main/docs/guide/check.md).
+See [Check and repair](https://github.com/falkonda/falkonda/blob/main/ecad/docs/guide/check.md).
 
 ## The window
 

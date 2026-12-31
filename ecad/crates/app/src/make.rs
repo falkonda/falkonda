@@ -1,0 +1,492 @@
+//! Writes the files that a board house needs. Shows first what they will hold, and what does not
+//! look finished yet.
+
+use crate::parts::{FAULT, answered};
+use crate::app::{App, Command, Request};
+use crate::facts::Unit;
+use crate::input::Key;
+use crate::icons::Icon;
+use crate::theme::{self, Color};
+use crate::ui::{Area, Side, Ui, id, text};
+use ecad_board::Board;
+use ecad_finish::{About, Doubt, Output, Sizes, Suits, doubts, files, suits};
+use ecad_guide::{Stage, State};
+use ecad_shape::closed::board_area;
+use std::path::{Path, PathBuf};
+use std::sync::mpsc::{Receiver, TryRecvError, channel};
+use std::sync::{Arc, Weak};
+use std::time::Duration;
+
+/// How far curves may be off when the board's edge is worked out.
+const CURVES: i32 = 5_000;
+/// The folder for the files, next to the board.
+const FOLDER: &str = "fabrication";
+/// Files that are written in one go are not further apart.
+const TOGETHER: Duration = Duration::from_secs(5);
+const ROW: f32 = 28.0;
+/// Between the lines of one doubt, and how many it may have.
+const STEP: f32 = 18.0;
+const MOST: usize = 5;
+/// A row of a factory or a file.
+const SMALL_ROW: f32 = 22.0;
+/// For a button at the end of a row.
+const BUTTON: f32 = 60.0;
+
+/// Everything there is to know about a board before it is made.
+struct Order {
+    /// Width and height, in nanometres.
+    size: Option<[i64; 2]>,
+    layers: usize,
+    holes: usize,
+    parts: usize,
+    /// What holes that end inside the board ask of the factory.
+    pressing: Option<String>,
+    doubts: Vec<Doubt>,
+    files: Vec<Output>,
+    /// How each factory suits the board, or why nobody can tell.
+    suits: Result<Vec<Suits>, String>,
+    /// The one whose limits the board has, or else the first that can make it.
+    best: &'static str,
+}
+
+/// The page with the files for the board house.
+pub struct Making {
+    folder: PathBuf,
+    order: Option<Order>,
+    looking: Option<Receiver<Order>>,
+    writing: Option<Receiver<Result<(), String>>>,
+    /// They are on the disk.
+    written: bool,
+    /// The factory that a person opened, or none if all were closed.
+    opened: Option<Option<&'static str>>,
+}
+
+fn count(n: usize, one: &str, many: &str) -> String {
+    format!("{n} {}", if n == 1 { one } else { many })
+}
+
+fn order(board: &Board, name: &str, old: bool) -> Order {
+    let ((mut doubts, files), suits) =
+        rayon::join(|| rayon::join(|| doubts(board, old), || files(board, name)), || suits(board));
+    for d in doubts.iter_mut().filter(|d| d.about == About::Rules && !d.nodes.is_empty()) {
+        d.text += ". F7 lists them";
+    }
+    let places = format!("{name}-all-pos.csv");
+    let places = files.iter().find(|f| f.name == places);
+    let parts = places.map_or(0, |f| f.bytes.iter().filter(|b| **b == b'\n').count() - 1);
+    let edge = board_area(board, CURVES).area;
+    let drilled = board.footprints.iter().flat_map(|f| &f.pads).filter(|p| p.drill.is_some());
+    let layers = board.layers.iter().filter(|l| l.layer.is_copper()).count();
+    let sort = ecad_finish::Sort::of(board);
+    let sizes = Sizes::of(board).ok();
+    let all = suits.as_deref().unwrap_or(&[]);
+    let chosen = all.iter().find(|s| sizes.as_ref().is_some_and(|z| s.factory.is_chosen(z, sort)));
+    let cheapest = || all.iter().filter(|s| s.can()).min_by_key(|s| s.dearer.len());
+    let best = chosen.or_else(cheapest).or(all.first()).map_or("", |s| s.factory.name);
+    Order {
+        size: (!edge.is_empty()).then(|| {
+            let (w, h) = edge.bounds().size();
+            [w, h]
+        }),
+        layers,
+        holes: drilled.count() + board.vias.len(),
+        parts,
+        pressing: ecad_stackup::Pressing::of(board).says_with_price(),
+        doubts,
+        files,
+        suits,
+        best,
+    }
+}
+
+/// A row with a dot before it and buttons after it, and as many lines as its words need.
+struct Told {
+    lines: Vec<String>,
+    height: f32,
+}
+
+impl Told {
+    fn new(ui: &mut Ui, words: &str, room: f32) -> Told {
+        let lines = ui.wrapped(words, room, MOST, text(theme::BODY, theme::TEXT));
+        let height = ROW + lines.len().saturating_sub(1) as f32 * STEP;
+        Told { lines, height }
+    }
+
+    /// Draws the words and gives what is left of the first line for buttons.
+    fn draw(&self, ui: &mut Ui, area: Area, dot: Color) -> Area {
+        let mut row = Area { h: ROW, ..area };
+        let place = row.cut_left(18.0);
+        ui.fill(Area::new(place.x + 1.0, place.y + 11.0, 6.0, 6.0), 3.0, dot);
+        for (n, line) in self.lines.iter().enumerate() {
+            let place = Area { y: row.y + n as f32 * STEP, ..row };
+            ui.text(place, Side::Left, line, text(theme::BODY, theme::TEXT));
+        }
+        row
+    }
+}
+
+impl Order {
+    fn facts(&self, unit: Unit) -> String {
+        // Nobody needs to know a board's size to the nanometre.
+        let step = if unit == Unit::Millimetre { 10_000 } else { 25_400 };
+        let tidy = |nm: i64| ((nm + step / 2) / step * step) as i32;
+        let size = self.size.map(|[w, h]| unit.sides(tidy(w), tidy(h)));
+        let rest = [
+            count(self.layers, "copper layer", "copper layers"),
+            count(self.holes, "hole", "holes"),
+            count(self.parts, "part", "parts"),
+        ];
+        size.into_iter().chain(rest).collect::<Vec<_>>().join("  ·  ")
+    }
+}
+
+/// Whether nothing in the folder would be missed: only files that are made anew, and nobody has
+/// written to one of them since they were made together.
+fn is_ours(folder: &Path, files: &[Output]) -> bool {
+    let Ok(there) = std::fs::read_dir(folder) else { return !folder.exists() };
+    let mut times = Vec::new();
+    for entry in there {
+        let Ok(entry) = entry else { return false };
+        let is_new = files.iter().any(|f| *f.name == *entry.file_name());
+        match entry.metadata().and_then(|m| m.modified()) {
+            Ok(time) if is_new => times.push(time),
+            _ => return false,
+        }
+    }
+    let (first, last) = (times.iter().min(), times.iter().max());
+    first.zip(last).is_none_or(|(a, b)| b.duration_since(*a).is_ok_and(|d| d < TOGETHER))
+}
+
+impl App {
+    /// Opens the page.
+    pub(crate) fn make_files(&mut self) {
+        let Some(doc) = self.doc.as_ref().filter(|d| !d.is_schematic()) else { return };
+        let folder = doc.path.parent().map_or(PathBuf::new(), |p| p.join(FOLDER));
+        self.palette = None;
+        let (order, looking, writing) = (None, None, None);
+        self.making = Some(Making { folder, order, looking, writing, written: false, opened: None });
+    }
+
+    /// Works out in the background what belongs on the page, once the copper is as it will be.
+    fn look_at_order(&self) -> Option<Receiver<Order>> {
+        let doc = self.doc.as_ref().filter(|d| !d.filling.is_busy())?;
+        let name = doc.path.file_stem().unwrap_or_default().to_string_lossy().into_owned();
+        let (send, looking) = channel();
+        let (wake, board, old) = (self.wake.clone(), doc.board.clone(), doc.filling.is_old());
+        self.compute.pool.spawn(move || {
+            let found = order(&board, &name, old);
+            drop(board);
+            if send.send(found).is_ok() {
+                wake();
+            }
+        });
+        Some(looking)
+    }
+
+    /// The board alone cannot tell that the schematic has more parts, or other values.
+    fn not_on_board(&self) -> Vec<Doubt> {
+        let Some(path) = self.guide.path() else { return Vec::new() };
+        let step = path.step(Stage::Parts);
+        let doubt = |text: String| Doubt { text, nodes: Vec::new(), about: About::Schematic };
+        let behind = step.tips.iter().find(|t| t.key == "behind").map(|tip| {
+            // The rest says what an update does, which there is no button for here.
+            let what = tip.says.split_once(". ").map_or(&*tip.says, |(first, _)| first);
+            doubt(what.to_owned())
+        });
+        let left = step.total.saturating_sub(step.done);
+        let text = count(left, "part of the schematic is", "parts of the schematic are");
+        let missing = step.state == State::Open && left > 0;
+        let missing = missing.then(|| doubt(format!("{text} not on the board")));
+        missing.into_iter().chain(behind).collect()
+    }
+
+    /// What does not look finished, once it was looked for.
+    pub fn doubts(&self) -> Option<&[Doubt]> {
+        Some(&self.making.as_ref()?.order.as_ref()?.doubts)
+    }
+
+    /// How each factory suits the board, once that was looked for.
+    pub fn suits(&self) -> Option<&[Suits]> {
+        self.making.as_ref()?.order.as_ref()?.suits.as_deref().ok()
+    }
+
+    /// Whether the files on the disk are those of the board as it is now.
+    pub fn has_made_files(&self) -> bool {
+        let board = self.halves().find(|d| !d.is_schematic());
+        let board = board.map(|d| Arc::downgrade(&d.board));
+        board.zip(self.made.as_ref()).is_some_and(|(now, made)| Weak::ptr_eq(&now, made))
+    }
+
+    /// Whether they are being written.
+    pub fn is_writing_files(&self) -> bool {
+        self.making.as_ref().is_some_and(|m| m.writing.is_some())
+    }
+
+    fn write_files(&mut self, making: &mut Making) {
+        let Some(order) = &mut making.order else { return };
+        let (files, folder) = (std::mem::take(&mut order.files), making.folder.clone());
+        order.files = files
+            .iter()
+            .map(|f| Output { name: f.name.clone(), about: f.about, bytes: Vec::new() })
+            .collect();
+        let (send, writing) = channel();
+        let wake = self.wake.clone();
+        self.compute.pool.spawn(move || {
+            let write = || {
+                std::fs::create_dir_all(&folder)?;
+                files.iter().try_for_each(|f| std::fs::write(folder.join(&f.name), &f.bytes))
+            };
+            if send.send(write().map_err(|e: std::io::Error| crate::unread::unwritten(&e))).is_ok() {
+                wake();
+            }
+        });
+        making.writing = Some(writing);
+    }
+
+    pub(crate) fn show_making(&mut self, window: Area) {
+        let Some(mut making) = self.making.take() else { return };
+        if making.order.is_none() && making.looking.is_none() {
+            making.looking = self.look_at_order();
+        }
+        // What is still missing from the schematic is known once the guide has seen the last change.
+        let looking = making.looking.as_ref().filter(|_| !self.guide.is_behind());
+        match looking.map(Receiver::try_recv) {
+            Some(Ok(mut order)) => {
+                order.doubts.extend(self.not_on_board());
+                let wrong = self.wrong_in_schematic().map(|w| Doubt {
+                    text: format!("In the schematic: {w}"),
+                    nodes: Vec::new(),
+                    about: About::Schematic,
+                });
+                order.doubts.extend(wrong);
+                let is_good = order.doubts.is_empty();
+                let is_safe = is_ours(&making.folder, &order.files);
+                (making.order, making.looking) = (Some(order), None);
+                if is_good && is_safe {
+                    self.write_files(&mut making);
+                }
+            }
+            Some(Err(TryRecvError::Disconnected)) => {
+                return self.tell("The files could not be made".to_owned(), true);
+            }
+            _ => {}
+        }
+        if let Some(done) = making.writing.as_ref().and_then(answered) {
+            making.writing = None;
+            let done = done.unwrap_or_else(|| Err(FAULT.to_owned()));
+            if let Err(e) = done {
+                return self.tell(format!("The files could not be written: {e}"), true);
+            }
+            making.written = true;
+            self.made = self.doc.as_ref().map(|d| Arc::downgrade(&d.board));
+            self.unsettle();
+        }
+        self.ui.covered = true;
+        self.ui.fill(window, 0.0, Color::hex(0).fade(0.45));
+        let (mut go, mut close) = (false, false);
+        for key in std::mem::take(&mut self.ui.input.keys) {
+            match key {
+                Key::Enter => go = true,
+                Key::Escape => close = true,
+                _ => {}
+            }
+        }
+        let order = making.order.as_ref();
+        let doubts = order.map_or(&[][..], |o| &o.doubts);
+        let files = order.map_or(&[][..], |o| &o.files);
+        let w = 600.0f32.min(window.w - 24.0);
+        let body = text(theme::BODY, theme::TEXT);
+        let can_fill = |d: &Doubt| d.about == About::Copper && !making.written;
+        let mut told = Vec::new();
+        for d in doubts {
+            let buttons = u8::from(!d.nodes.is_empty()) + u8::from(can_fill(d));
+            let room = w - 48.0 - 18.0 - 6.0 - f32::from(buttons) * BUTTON;
+            told.push(Told::new(&mut self.ui, &d.text, room));
+        }
+        let suits = order.and_then(|o| o.suits.as_deref().ok()).unwrap_or(&[]);
+        let opened = making.opened.unwrap_or(order.map(|o| o.best));
+        // What the opened factory says, and whether that is outside of its limits.
+        let mut points = Vec::new();
+        for s in suits.iter().filter(|s| Some(s.factory.name) == opened) {
+            let all = s.no.iter().map(|p| (p, true)).chain(s.dearer.iter().map(|p| (p, false)));
+            for (p, is_no) in all {
+                points.push((p, is_no, Told::new(&mut self.ui, &p.text, w - 48.0 - 36.0 - 6.0 - BUTTON)));
+            }
+        }
+        let read = suits.first().map(|s| {
+            format!("From their own pages, read on {}. Look there before you order.", s.factory.read)
+        });
+        let makers = if suits.is_empty() {
+            0.0
+        } else {
+            let points: f32 = points.iter().map(|p| p.2.height).sum();
+            14.0 + 2.0 * SMALL_ROW + suits.len() as f32 * SMALL_ROW + points
+        };
+        let told_height = told.iter().map(|t| t.height).sum::<f32>().max(ROW);
+        let lists = told_height + makers + 14.0 + files.len().max(1) as f32 * SMALL_ROW;
+        let pressing = order.and_then(|o| o.pressing.as_deref()).unwrap_or("");
+        let small = text(theme::SMALL, theme::QUIET);
+        let pressing = self.ui.wrapped(pressing, w - 48.0, MOST, small);
+        let pressing: Vec<String> = pressing.into_iter().filter(|l| !l.is_empty()).collect();
+        // The lists scroll if the window is too low for them.
+        let around = 36.0 + 22.0 + 22.0 + pressing.len() as f32 * STEP + 14.0 + 10.0 + 20.0 + 24.0 + 20.0 + 34.0;
+        let shown = lists.min((window.h - 16.0 - around).max(ROW));
+        let h = around + shown;
+        let area = Area::new((window.w - w) / 2.0, ((window.h - h) * 0.4).max(8.0), w, h);
+        self.ui.panel(area);
+        let mut rest = area.inset(24.0, 18.0);
+        let head = text(theme::TITLE, theme::TEXT).semibold();
+        let quiet = text(theme::BODY, theme::QUIET);
+        self.ui.text(rest.cut_top(22.0), Side::Left, "Files for the board house", head);
+        let is_filling = making.looking.is_none();
+        let wait =
+            if is_filling { "Filling the copper areas…" } else { "Looking at the board…" };
+        let facts = order.map_or(wait.to_owned(), |o| o.facts(self.unit));
+        self.ui.text(rest.cut_top(22.0), Side::Left, &facts, quiet);
+        for line in &pressing {
+            self.ui.text(rest.cut_top(STEP), Side::Left, line, small);
+        }
+        rest.cut_top(14.0);
+
+        let (mut show, mut fill) = (None, false);
+        let mut press = None;
+        let light = self.ui.light;
+        self.ui.scrolled("making", rest.cut_top(shown), |ui, inside| {
+            let mut rest = Area { h: lists, ..inside };
+            for (i, (d, told)) in doubts.iter().zip(&told).enumerate() {
+                let color = if d.about == About::Isolation { theme::ERROR } else { theme::WARNING };
+                let mut row = told.draw(ui, rest.cut_top(told.height), color);
+                if !d.nodes.is_empty() {
+                    let place = row.cut_right(BUTTON).inset(0.0, 1.0);
+                    if ui.button(&format!("show doubt {i}"), place, "Show", false) {
+                        show = Some(d.nodes.clone());
+                    }
+                }
+                if can_fill(d) {
+                    let place = row.cut_right(BUTTON).inset(0.0, 1.0);
+                    fill |= ui.button(&format!("fill {i}"), place, "Fill", false);
+                }
+            }
+            if doubts.is_empty() {
+                let row = rest.cut_top(ROW);
+                if order.is_some() {
+                    let lines = vec!["Everything is connected, and the outline is closed".to_owned()];
+                    Told { lines, height: ROW }.draw(ui, row, light);
+                }
+            }
+
+            if !suits.is_empty() {
+                rest.cut_top(14.0);
+                ui.text(rest.cut_top(SMALL_ROW), Side::Left, "Who can make it", quiet.semibold());
+            }
+            for s in suits {
+                let name = s.factory.name;
+                let is_open = opened == Some(name);
+                let mut row = rest.cut_top(SMALL_ROW);
+                let sign = row.cut_left(18.0);
+                if !s.no.is_empty() || !s.dearer.is_empty() {
+                    let whole = Area { x: sign.x, w: sign.w + row.w, ..row };
+                    let r = ui.sense(id(("factory", name)), whole);
+                    if r.clicked {
+                        press = Some((!is_open).then_some(name));
+                    }
+                    if r.hovered {
+                        ui.fill(whole, theme::SMALL_RADIUS, theme::HOVER);
+                    }
+                    let icon = if is_open { Icon::Below } else { Icon::After };
+                    ui.icon(Area { x: sign.x - 3.0, w: 14.0, ..sign }, icon, 12.0, theme::QUIET);
+                }
+                let color = if s.can() { theme::QUIET } else { theme::WARNING };
+                ui.text(row, Side::Right, s.word(), text(theme::BODY, color));
+                ui.text(row, Side::Left, name, body);
+                for (i, (p, is_no, told)) in points.iter().enumerate().filter(|_| is_open) {
+                    let mut place = rest.cut_top(told.height);
+                    place.cut_left(18.0);
+                    let dot = if *is_no { theme::WARNING } else { theme::CONTROL };
+                    let mut row = told.draw(ui, place, dot);
+                    let place = row.cut_right(BUTTON).inset(0.0, 1.0);
+                    if !p.nodes.is_empty() && ui.button(&format!("show point {i}"), place, "Show", false) {
+                        show = Some(p.nodes.clone());
+                    }
+                }
+            }
+            if let Some(read) = &read {
+                ui.text(rest.cut_top(SMALL_ROW), Side::Left, read, small);
+            }
+
+            rest.cut_top(14.0);
+            for f in files {
+                let mut row = rest.cut_top(SMALL_ROW);
+                let room = ui.width(f.about, small) + 12.0;
+                ui.text(row.cut_right(room), Side::Right, f.about, small);
+                ui.text(row, Side::Left, &f.name, body);
+            }
+            lists
+        });
+        if let Some(now) = press {
+            making.opened = Some(now);
+        }
+        rest.cut_top(10.0);
+        let place = rest.cut_top(20.0);
+        let words = if making.written { "They are in" } else { "They go to" };
+        let words = format!("{words} the folder “{FOLDER}” next to the board");
+        self.ui.text(place, Side::Left, &words, small);
+        let words = "Some kinds of mistakes are not checked yet";
+        let faint = text(theme::SMALL, theme::FAINT);
+        let mut row = rest.cut_top(24.0);
+        let beside = self.ui.width(words, faint) + 8.0;
+        self.ui.text(row.cut_left(beside), Side::Left, words, faint);
+        let which = self.ui.button("see unchecked", row.cut_left(76.0), "See which", false);
+
+        rest.cut_top(20.0);
+        let mut row = rest.cut_top(34.0);
+        if self.ui.side_button("many", row.cut_left(190.0), "Several on one sheet…") {
+            return self.run(Command::Many);
+        }
+        if making.written {
+            close |= self.ui.main_button("Done", row.cut_right(90.0)) || go;
+            row.cut_right(8.0);
+            let place = row.cut_right(120.0);
+            self.ui.frame(place, theme::SMALL_RADIUS, Color::CLEAR, theme::PANEL_EDGE);
+            if self.ui.button("Show the folder", place, "Show the folder", false) {
+                self.requests.push(Request::Show(making.folder.clone()));
+            }
+        } else {
+            let ready = making.order.is_some() && making.writing.is_none();
+            if ready {
+                let label = if doubts.is_empty() { "Make the files" } else { "Make them anyway" };
+                let place = row.cut_right(160.0);
+                // Nothing that can kill is what one does next.
+                go = if doubts.iter().any(|d| d.about == About::Isolation) {
+                    self.ui.frame(place, theme::SMALL_RADIUS, Color::CLEAR, theme::PANEL_EDGE);
+                    self.ui.button(label, place, label, false)
+                } else {
+                    self.ui.main_button(label, place) || go && doubts.is_empty()
+                };
+                row.cut_right(8.0);
+            }
+            let place = row.cut_right(90.0);
+            self.ui.frame(place, theme::SMALL_RADIUS, Color::CLEAR, theme::PANEL_EDGE);
+            close |= self.ui.button("Cancel", place, "Cancel", false);
+            if go && ready {
+                self.write_files(&mut making);
+            }
+        }
+        if let Some(nodes) = show {
+            let targets = self.doc.as_ref().map(|d| d.targets_of(&nodes));
+            self.select(targets.unwrap_or_default());
+            return self.zoom_to_selection();
+        }
+        if which {
+            self.run(Command::Check);
+            return;
+        }
+        if fill {
+            making.order = None;
+            self.fill_copper();
+        }
+        if !close {
+            self.making = Some(making);
+        }
+    }
+}
