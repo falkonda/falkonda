@@ -10,6 +10,7 @@ rust-version = "1.95"
 
 [workspace.dependencies]
 ecad-diptrace = { path = "crates/diptrace" }
+ecad-cadstar = { path = "crates/cadstar" }
 ecad-sexpr = { path = "crates/sexpr" }
 ecad-geom = { path = "crates/geom" }
 ecad-outline = { path = "crates/outline" }
@@ -28,6 +29,7 @@ ecad-replace = { path = "crates/replace" }
 ecad-pairs = { path = "crates/pairs" }
 ecad-returns = { path = "crates/returns" }
 ecad-render = { path = "crates/render" }
+ecad-quality = { path = "crates/quality" }
 ecad-remarks = { path = "crates/remarks" }
 ecad-renew = { path = "crates/renew" }
 ecad-fab = { path = "crates/fab" }
@@ -103,6 +105,7 @@ ecad-package = { path = "crates/package" }
 ecad-pads = { path = "crates/pads" }
 ecad-parts = { path = "crates/parts" }
 ecad-roles = { path = "crates/roles" }
+ecad-keys = { path = "crates/keys" }
 ecad-arrange = { path = "crates/arrange" }
 ecad-pattern = { path = "crates/pattern" }
 ecad-update = { path = "crates/update" }
@@ -124,6 +127,7 @@ ecad-table = { path = "crates/table" }
 ecad-tune = { path = "crates/tune" }
 ecad-helper = { path = "crates/helper" }
 ecad-blocks = { path = "crates/blocks" }
+ecad-ways = { path = "crates/ways" }
 ecad-wave = { path = "crates/wave" }
 ecad-link = { path = "crates/link" }
 # The language of the scripts, without its modelling kernel.

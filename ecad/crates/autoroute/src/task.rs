@@ -460,6 +460,12 @@ pub struct Task {
     pub cuts: Option<Arc<Cuts>>,
     /// Places that others stay out of if they can.
     pub quiet: Vec<Quiet>,
+    /// Lines that belong together, by their numbers on the board, see [`crate::buses`].
+    pub buses: Vec<Vec<u32>>,
+    /// To which of them a net belongs, by its number on the board.
+    pub bus_of: HashMap<u32, usize>,
+    /// Chips and their capacitors, see [`crate::loops`].
+    pub loops: Vec<[ecad_roles::PadRef; 2]>,
     /// Vias that need not go through the whole board, if any may be used.
     pub shorts: Vec<Short>,
 }
@@ -1184,6 +1190,9 @@ impl Task {
             plan,
             cuts,
             quiet: Vec::new(),
+            buses: crate::buses::find(&roles),
+            bus_of: HashMap::new(),
+            loops: crate::loops::find(board, &roles),
         };
         let with_planes = task.planes.iter().fold(task.plane_layers, |l, p| l | p.layers);
         task.pairs = pairs::find(board, &intent, &r.checker, &task.layers, stack, with_planes);
@@ -1211,6 +1220,7 @@ impl Task {
         task.find_necks();
         task.find_cold_pads(board, &roles);
         task.find_ways_down(board, &roles);
+        task.bus_of = task.buses.iter().enumerate().flat_map(|(i, all)| all.iter().map(move |&n| (n, i))).collect();
         task.find_power(board, &roles, &intent);
         let alone = crate::layers::alone(&task, &roles);
         task.nets.iter_mut().filter(|n| n.edge.is_some()).for_each(|n| n.alone = alone);
@@ -1672,10 +1682,13 @@ fn asked(r: &Reader<'_>, item: Item<'_>, nets: &[Net]) -> Asked {
         Some(known) => known.1 |= layers,
         None => all.push((gaps, layers)),
     };
-    let kind = if matches!(item, Item::Pad(_, p) if p.kind == PadKind::Mechanical) { Kind::HoleClearance } else { Kind::Clearance };
+    let is_mechanical = matches!(item, Item::Pad(_, p) if p.kind == PadKind::Mechanical);
     // Only custom rules tell layers apart.
     let by_layer = is_clearance_ruled(r);
     for (layers, solid) in r.copper(item) {
+        // Copper around such a hole counts as any other, without it only the hole is there.
+        let is_bare = is_mechanical && !r.outlines.has_copper(item, r.layers[layers.trailing_zeros() as usize]);
+        let kind = if is_bare { Kind::HoleClearance } else { Kind::Clearance };
         let (at, mut by_gaps) = (middle(&solid), Vec::new());
         for l in (0..r.layers.len()).filter(|l| layers >> l & 1 == 1).take(if by_layer { 32 } else { 1 }) {
             let gaps = r.gaps_to(kind, Some(item), at, r.layers[l]);
@@ -1724,9 +1737,10 @@ fn obstacles(r: &mut Reader<'_>, every: u32, nets: &[Net], through: f64) -> (Vec
             continue;
         }
         let net = item.net().map_or(0, |n| n.0);
-        let is_bare = matches!(item, Item::Pad(_, p) if p.kind == PadKind::Mechanical);
+        let is_mechanical = matches!(item, Item::Pad(_, p) if p.kind == PadKind::Mechanical);
         for (layers, solid, by_gaps) in asked.copper {
-            let net = if is_bare { 0 } else { net };
+            let is_bare = is_mechanical && !r.outlines.has_copper(item, r.layers[layers.trailing_zeros() as usize]);
+            let net = if is_mechanical { 0 } else { net };
             let by_gaps: Vec<(u32, u32)> = by_gaps.into_iter().map(|(gaps, layers)| (r.known_gaps(gaps), layers)).collect();
             for &(gaps, layers) in &by_gaps {
                 if let Some(parts) = tie_parts(r, item, layers, gaps, nets) {
@@ -1762,7 +1776,7 @@ fn obstacles(r: &mut Reader<'_>, every: u32, nets: &[Net], through: f64) -> (Vec
         if let Some((line, width)) = hole(item) {
             let (a, b, radius) = (line.a.vec(), line.b.vec(), width as f64 / 2.0);
             let solid = Arc::new(Solid::new(vec![Part::Bar { a, b, radius }]));
-            let net = if is_bare { 0 } else { net };
+            let net = if is_mechanical { 0 } else { net };
             things.extend(asked.hole.into_iter().map(|(gaps, layers)| Thing { solid: solid.clone(), layers, net, gaps: r.known_gaps(gaps), stops_tracks: true, stops_vias: true, is_copper: false, is_area: false, around: None, spares: 0.0, only_small: false }));
             let gap = r.min(Kind::HoleToHole, item, Some(item), None);
             holes.push(Hole { a, b, radius, gap: gap.max(r.checker.rules.settings.setup.hole_to_hole as f64).max(LEAST_GAP) });
