@@ -68,6 +68,57 @@ fn springs() {
     near(volume(&fine(&led(turns, Sweep { wall: Some(0.3.into()), ..wire(2.0) }))), v * (1.0 - 0.49));
 }
 
+/// In the plane through the axis everything runs around it, so the volume is that of a ring for each turn.
+#[test]
+fn what_stands_in_the_plane_of_the_axis() {
+    let base = Curve { d: 20.0.into(), h: 12.0.into(), pitch: 4.0.into(), turn: 25.0.into(), ..Default::default() };
+    let around = |area: f64, r: f64| area * 2.0 * PI * r * 3.0;
+    for (on, left, flip) in [(On::Top, false, false), (On::Front, true, false), (On::Right, false, true), (On::Top, true, true)] {
+        let c = Curve { on, left, flip, ..base.clone() };
+        let b = fine(&led(c.clone(), Sweep { axial: true, ..wire(2.0) }));
+        near(volume(&b), around(PI, 10.0));
+        // put there, right is away from the axis
+        let mut p = Part::new("t");
+        let mut s = Paper::new();
+        s.rect(Point2::new(0.0, -0.5), Point2::new(3.0, 0.5)).unwrap();
+        let of = p.add(Does::Sketch(Sketch { on: On::Right, draw: Drawing(s), ..Default::default() }));
+        let along = p.add(Does::Curve(c));
+        p.add(Does::Sweep(Sweep { of, along, put: true, axial: true, ..Default::default() }));
+        near(volume(&fine(&p)), around(3.0, 11.5));
+    }
+    // drawn through the axis it stays as it is, and nothing has to be said about it
+    let mut p = Part::new("t");
+    let along = p.add(Does::Curve(Curve { turn: 0.0.into(), ..base.clone() }));
+    let mut s = Paper::new();
+    let k: Vec<_> = [(9.0, -1.0), (12.0, 0.0), (9.0, 1.0)].into_iter().map(|(x, y)| s.add_point(Point2::new(x, y)).unwrap()).collect();
+    for i in 0..3 { s.line(k[i], k[(i + 1) % 3]).unwrap(); }
+    let of = p.add(Does::Sketch(Sketch { on: On::Front, draw: Drawing(s), ..Default::default() }));
+    p.add(Does::Sweep(Sweep { of, along, axial: true, ..Default::default() }));
+    let b = fine(&p);
+    assert!(b.steps[2].remarks.is_empty(), "{:?}", b.steps[2].remarks);
+    near(volume(&b), around(3.0, 10.0));
+    // the same drawn where the helix ends, a quarter of a turn on: it goes back along it from there
+    for (left, side) in [(false, 1.0), (true, -1.0)] {
+        let mut p = Part::new("t");
+        let along = p.add(Does::Curve(Curve { turn: 0.0.into(), left, counted: true, n: 3.25.into(), h: 13.0.into(), ..base.clone() }));
+        let mut s = Paper::new();
+        let k: Vec<_> = [(9.0, 12.0), (12.0, 13.0), (9.0, 14.0)].into_iter().map(|(x, y)| s.add_point(Point2::new(side * x, y)).unwrap()).collect();
+        for i in 0..3 { s.line(k[i], k[(i + 1) % 3]).unwrap(); }
+        let of = p.add(Does::Sketch(Sketch { on: On::Right, draw: Drawing(s), ..Default::default() }));
+        for axial in [true, false] {
+            let mut p = p.clone();
+            p.add(Does::Sweep(Sweep { of, along, axial, ..Default::default() }));
+            let b = fine(&p);
+            if axial { near(volume(&b), around(3.0, 10.0) * 3.25 / 3.0); }
+            let far = b.bodies[0].body.bounds().unwrap();
+            assert!((far.max.z - 14.0).abs() < 0.01 && (far.min.z + 1.0).abs() < 0.01, "{far:?}");
+        }
+    }
+    // a cone has no such plane that stays: there it is as if nothing was said
+    let c = Curve { d2: Some(12.0.into()), ..base };
+    assert_eq!(volume(&fine(&led(c.clone(), Sweep { axial: true, ..wire(2.0) }))), volume(&fine(&led(c, wire(2.0)))));
+}
+
 #[test]
 fn cones_and_spirals() {
     let c = Curve { d: 30.0.into(), d2: Some(12.0.into()), h: 20.0.into(), counted: true, n: 4.5.into(), ..Default::default() };

@@ -302,7 +302,9 @@ on the NVIDIA and 15.2 ms on the Intel card. Start: 0.18 to 0.36 s, and 2 s when
   and which way is out). A helix and a spiral are exact in the kernel, also on a cone. A line through points is one cubic spline whose bend goes on over
   every point, with spans as long as the points are apart; straight ones may have round corners. Numbers are measured from the plane or face it stands on.
   A sweep follows it with a wire, a tube or a sketch. `put` moves the sketch: its zero goes to the start of the way, its x points outwards (helix)
-  or lies level. Closed ways out of plane turn an outline that is not round; the kernel spreads that evenly, but only where no corner is sharp.
+  or lies level. `axial` (31 December, file version 44 where it is used) lets the shape stand in the plane through the axis of a helix (`curve::upright`),
+  exactly as it is drawn: the kernel then carries that plane along. A cone leaves it out. The window switches it on (`Work::lay`) for a sketch that is
+  drawn through the axis. Closed ways out of plane turn an outline that is not round; the kernel spreads that evenly, but only where no corner is sharp.
   SolidWorks and Fusion files get what was swept as an exact solid. Limits: no rules between points, no curve on a face or from two sketches yet.
 - **Curves from a formula** (`app-engine/src/run/formula.rs`, `Bow::Formula`): the sums are texts (`Step::laws`), not numbers, because `t` in them runs and is no
   parameter; `sum_names` leaves it out, and no parameter can be renamed to `t` where a formula uses it. The line is a cubic spline over the length of the way,
