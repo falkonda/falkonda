@@ -49,7 +49,9 @@ fn is_via(p: &Pad) -> bool {
 }
 
 /// Of these, what only KiCad has is still KiCad's.
-const PARTLY: [&str; 26] = [
+const PARTLY: [&str; 28] = [
+    "Connector_IDC",
+    "Connector_Molex",
     "Connector_JST",
     "Package_BGA",
     "Crystal",
@@ -220,6 +222,10 @@ fn pads_are_where_kicad_has_them() {
                 "Capacitor_THT" if ["D4.0", "D5.0"].iter().any(|d| name.contains(d)) => 0.101,
                 _ => 1e-6,
             };
+            // Molex has the pegs of Micro-Fit at 2.15 mm, KiCad at 2.16 mm.
+            let peg = |p: &Pad| -> f64 {
+                if name.contains("Micro-Fit") && p.number.is_empty() { 0.0101 } else { by }
+            };
             // The ring of copper is ours too, so sizes may differ a little: most in the button head of M2.5.
             let is_same = |(a, b): (&Pad, &Pad)| {
                 a.number == b.number
@@ -232,7 +238,9 @@ fn pads_are_where_kicad_has_them() {
                         }
                         _ if is_power || is_wide => lies_on(a, b),
                         true => covers(a, b),
-                        false => is_near(&a.at, &b.at, by) && is_near(&a.size, &b.size, size_by),
+                        false => {
+                            is_near(&a.at, &b.at, peg(a)) && is_near(&a.size, &b.size, size_by)
+                        }
                     }
             };
             match ours.len() == kicads.len() && ours.iter().zip(&kicads).all(is_same) {

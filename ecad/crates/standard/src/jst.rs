@@ -294,6 +294,7 @@ impl Through {
             body: [(-longer / 2.0, depth[0]), (long + longer / 2.0, depth[1])],
             pads,
             has_model: self.has_model,
+            key: 0.0,
         }
     }
 }
@@ -402,6 +403,7 @@ impl Flat {
             body: [(-half, end.min(other)), (half, end.max(other))],
             pads,
             has_model: count <= self.models,
+            key: 0.0,
         }
     }
 }

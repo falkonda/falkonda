@@ -13,8 +13,10 @@ mod draw;
 mod fiducial;
 mod header;
 mod hole;
+mod idc;
 mod jst;
 mod lead;
+mod molex;
 mod plug;
 mod power;
 mod probe;
@@ -81,6 +83,16 @@ pub fn libraries() -> Vec<Library> {
             name: "Connector_PinSocket_2.54mm",
             description: "Sockets for pin headers with a pitch of 2.54 mm",
             footprints: header::sockets(),
+        },
+        Library {
+            name: "Connector_IDC",
+            description: "Box headers for ribbon cables",
+            footprints: idc::all(),
+        },
+        Library {
+            name: "Connector_Molex",
+            description: "Headers of Molex for cables",
+            footprints: molex::all(),
         },
         Library {
             name: "Connector_Wire",

@@ -21,6 +21,8 @@ pub(crate) struct Plug {
     pub body: [Point; 2],
     pub pads: Vec<Pad>,
     pub has_model: bool,
+    /// How wide the slot for the key of the cable is, in the middle of the left side.
+    pub key: f64,
 }
 
 /// Holes for contacts in a row, or in two rows, with as much copper around as the pitch allows.
@@ -145,7 +147,17 @@ impl Plug {
         page.line((x - 0.5, edge), (x, edge + inward), 0.1, "F.Fab");
         page.line((x, edge + inward), (x + 0.5, edge), 0.1, "F.Fab");
         let [a, b] = [(left - 0.11, top - 0.11), (right + 0.11, bottom + 0.11)];
-        for [from, to] in [[a, (b.0, a.1)], [(a.0, b.1), b], [a, (a.0, b.1)], [(b.0, a.1), b]] {
+        // The slot leaves the line on the left open.
+        let slot = [-1.0, 1.0].map(|s| (a.1 + b.1 + s * self.key) / 2.0);
+        if self.key > 0.0 {
+            for y in slot {
+                page.line((left, y), (left + 1.2, y), 0.1, "F.Fab");
+            }
+        }
+        let up = [[a, (a.0, slot[0])], [(a.0, slot[1]), (a.0, b.1)]];
+        let sides = [[a, (b.0, a.1)], [(a.0, b.1), b], [(b.0, a.1), b]];
+        let left = if self.key > 0.0 { up.to_vec() } else { vec![[a, (a.0, b.1)]] };
+        for [from, to] in sides.into_iter().chain(left) {
             for [from, to] in self.clear(from, to) {
                 page.line(from, to, 0.12, "F.SilkS");
             }
