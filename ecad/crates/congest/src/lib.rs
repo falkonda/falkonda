@@ -74,9 +74,11 @@ pub struct Weights {
     pub overflow: f64,
 }
 
+/// Found by placing and routing 33 boards again and again with other numbers, see `docs/notes/learning.md`: with an overflow of 10 and
+/// 0.35 vias for each crossing, parts stood further apart than tracks needed, and there were more vias.
 impl Default for Weights {
     fn default() -> Weights {
-        Weights { via: 3.0, overflow: 10.0 }
+        Weights { via: 3.0, overflow: 3.0 }
     }
 }
 
@@ -100,7 +102,7 @@ pub struct Score {
 
 /// Part of the crossings that end up as a via. Tracks avoid most of them by going around or by
 /// another order.
-const VIAS_PER_CROSSING: f64 = 0.35;
+const VIAS_PER_CROSSING: f64 = 0.8;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
 struct Totals {

@@ -3,11 +3,12 @@
 //!
 //! `layouts run LIST EFFORTS SEEDS BOARD...` adds lines to LIST, EFFORTS are such as `1,4` (how long to search, 0 is the board as people
 //! placed it) and SEEDS such as `1-16`. What is there already stays. Each layout has one core.
+//! `layouts whole FOLDER BOARD...` places and routes boards as the program does and saves them there, with their projects, for KiCad's check.
 //! `layouts table LIST` says what the best layout of many brings, whether the estimate that the search goes by finds it, and what a
 //! longer search brings. `layouts judge LIST` teaches a judge with all boards but one, and sees if it picks better layouts of that one.
 
 use ecad_arrange::review::review;
-use ecad_arrange::{Options, arrange};
+use ecad_arrange::{Options, arrange, place_and_route};
 use ecad_autoroute::wishes::Wishes;
 use ecad_autoroute::{route_as_wished, strip};
 use ecad_board::Board;
@@ -91,6 +92,41 @@ fn run(list: &Path, efforts: &str, seeds: &str, boards: &[String]) {
     };
     let cores = std::env::var("CORES").ok().and_then(|c| c.parse().ok()).unwrap_or(4);
     std::thread::scope(|s| (0..cores).for_each(|_| drop(s.spawn(work))));
+}
+
+/// All as the program does it, one board after the other with all cores (`CORES`): open, vias, track, points, steps, seconds.
+fn whole(folder: &Path, boards: &[String]) {
+    let cores = std::env::var("CORES").ok().and_then(|c| c.parse().ok());
+    let compute = Compute::new(Choice { cores, ..Choice::default() });
+    for path in boards.iter().map(Path::new) {
+        let name = path.file_stem().unwrap().to_string_lossy();
+        let own = folder.join(&*name);
+        if own.join("done.tsv").exists() {
+            continue;
+        }
+        let mut board = Board::open(path).unwrap();
+        strip(&mut board).unwrap();
+        let start = Instant::now();
+        let watch = Watch::default();
+        let found = place_and_route(&board, &Roles::of(&board), &Options::default(), &compute, &watch).unwrap();
+        let Some(best) = found.first() else {
+            println!("{name}\tnothing moves");
+            continue;
+        };
+        let seconds = start.elapsed().as_secs_f64();
+        let copper = &best.routed.copper;
+        let line = format!("{name}\t{}\t{}\t{:.1}\t{:.2}\t{}\t{seconds:.1}", best.left(), copper.vias.len(), copper.length(), review(best.placed(), Roles::of(best.placed())).points(), watch.steps());
+        std::fs::create_dir_all(&own).unwrap();
+        std::fs::write(own.join(path.file_name().unwrap()), best.finished().unwrap().doc.write(Default::default())).unwrap();
+        for end in ["kicad_pro", "kicad_dru"] {
+            let from = path.with_extension(end);
+            if from.exists() {
+                std::fs::copy(&from, own.join(from.file_name().unwrap())).unwrap();
+            }
+        }
+        std::fs::write(own.join("done.tsv"), format!("{line}\n")).unwrap();
+        println!("{line}");
+    }
 }
 
 /// What was estimated and what came out: `cost` is what the program compares layouts by, see `Trial::worth`.
@@ -256,6 +292,7 @@ fn main() {
         [what, list, efforts, seeds, boards @ ..] if what == "run" => run(Path::new(list), efforts, seeds, boards),
         [what, list] if what == "table" => table(Path::new(list)),
         [what, list] if what == "judge" => judge(Path::new(list)),
+        [what, folder, boards @ ..] if what == "whole" => whole(Path::new(folder), boards),
         _ => eprintln!("layouts run LIST EFFORTS SEEDS BOARD..., layouts table LIST, or layouts judge LIST"),
     }
 }
