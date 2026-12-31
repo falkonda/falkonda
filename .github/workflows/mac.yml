@@ -1,10 +1,10 @@
 # The whole program on a Mac with an Apple chip: all tests, the download, and pictures of the window. GitHub gives few Macs, so it never runs for a
-# pull request, only for what is on main and by hand.
+# pull request: by hand, and on main when this file changes. Once all tests pass there it may run for each change of main.
 name: mac
 
 on:
   push:
-    branches: [main, feature/project-thread-khjkus]
+    branches: [main]
     paths: [.github/workflows/mac.yml]
   workflow_dispatch:
 
@@ -79,7 +79,6 @@ jobs:
           path: pictures
 
   test:
-    if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, 'all tests')
     name: ${{ matrix.name }}
     strategy:
       fail-fast: false
