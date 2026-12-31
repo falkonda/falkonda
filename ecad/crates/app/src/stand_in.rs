@@ -1,5 +1,6 @@
 //! What can stand in for a part, on the page with the parts to buy.
 
+use ecad_say::{Said, say};
 use crate::theme;
 use crate::ui::{Area, Side, Ui, text};
 use ecad_instead::{Note, Original, Shelf, StandIn, Unknown};
@@ -26,7 +27,7 @@ struct Found {
     compare: &'static str,
 }
 
-type News = (Arc<Shelf>, Wanted, Result<Found, String>);
+type News = (Arc<Shelf>, Wanted, Result<Found, Said>);
 
 /// The list while the page is open.
 #[derive(Default)]
@@ -34,7 +35,7 @@ pub struct Stands {
     pub is_open: bool,
     shelf: Option<Arc<Shelf>>,
     of: Option<Wanted>,
-    found: Option<Result<Found, String>>,
+    found: Option<Result<Found, Said>>,
     news: Option<Receiver<News>>,
 }
 
@@ -55,15 +56,14 @@ fn look(shelf: &Shelf, design: Option<&Design>, of: &Wanted) -> Result<Found, Un
 }
 
 /// As a person reads it who sees nothing but this.
-fn says(why: Unknown) -> String {
+fn says(why: Unknown) -> Said {
     match why {
-        Unknown::Plain => "Any part with the same value and size will do, if it bears the voltage and power.",
-        Unknown::Missing => "The libraries don’t know this part, so nothing can be compared.",
-        Unknown::NoWords => "No library says what this part does, so nothing can be compared.",
-        Unknown::NoFigure => "No library says its voltage or size, so nothing can be compared.",
-        Unknown::NoPackage => "Give this part a footprint first. Only parts of the same size fit.",
+        Unknown::Plain => say!("Any part with the same value and size will do, if it bears the voltage and power."),
+        Unknown::Missing => say!("The libraries don’t know this part, so nothing can be compared."),
+        Unknown::NoWords => say!("No library says what this part does, so nothing can be compared."),
+        Unknown::NoFigure => say!("No library says its voltage or size, so nothing can be compared."),
+        Unknown::NoPackage => say!("Give this part a footprint first. Only parts of the same size fit."),
     }
-    .to_owned()
 }
 
 impl Stands {
@@ -100,7 +100,7 @@ impl Stands {
             Err(TryRecvError::Empty) => {}
             Err(TryRecvError::Disconnected) => {
                 self.news = None;
-                self.found = Some(Err("The search stopped. Try it with another part.".to_owned()));
+                self.found = Some(Err(say!("The search stopped. Try it with another part.")));
             }
         }
     }
@@ -111,7 +111,7 @@ impl Stands {
 
     /// The symbol of a stand-in.
     pub fn symbol(&self, new: &StandIn) -> Result<Symbol, String> {
-        let shelf = self.shelf.as_ref().ok_or("the libraries are not read yet")?;
+        let shelf = self.shelf.as_ref().ok_or(say!("the libraries are not read yet"))?;
         shelf.symbol(&new.id).map_err(|e| e.to_string())
     }
 
@@ -127,7 +127,7 @@ impl Stands {
         let found = match &self.found {
             Some(found) if self.of.as_ref() == Some(of) => found,
             _ => {
-                ui.text(area.cut_top(LINE), Side::Left, "Looking through the libraries…", quiet);
+                ui.text(area.cut_top(LINE), Side::Left, say!("Looking through the libraries…"), quiet);
                 return None;
             }
         };
@@ -137,13 +137,13 @@ impl Stands {
                 return None;
             }
             Ok(found) if found.all.is_empty() => {
-                let words = "The libraries have no other part with the same pins, size and function.";
+                let words = say!("The libraries have no other part with the same pins, size and function.");
                 ui.paragraph(area, words, LINE, quiet);
                 return None;
             }
             Ok(found) => found,
         };
-        let words = format!("Compare in the data sheets: {}.", found.compare);
+        let words = say!("Compare in the data sheets: {}.", found.compare);
         let h = ui.paragraph(area, &words, LINE, quiet);
         area.cut_top(h + 4.0);
         let mut go = None;
@@ -158,11 +158,11 @@ impl Stands {
                     ui.text(low.inset(16.0, 0.0), Side::Left, note.text(), text(theme::SMALL, color));
                 }
                 let mut row = row.inset(6.0, 1.0);
-                if can_change && ui.button(&format!("take part {i}"), row.cut_right(48.0), "Take", false) {
+                if can_change && ui.button(&format!("take part {i}"), row.cut_right(48.0), say!("Take"), false) {
                     go = Some(Go::Take(new.clone()));
                 }
                 if new.datasheet.starts_with("http")
-                    && ui.button(&format!("sheet of part {i}"), row.cut_right(84.0), "Data sheet", false)
+                    && ui.button(&format!("sheet of part {i}"), row.cut_right(84.0), say!("Data sheet"), false)
                 {
                     go = Some(Go::Sheet(new.datasheet.clone()));
                 }

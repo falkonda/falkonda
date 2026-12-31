@@ -1,6 +1,7 @@
 //! Where a person wants a part: here, at an edge, on the back. Automatic placement works around it.
 //! The board and the schematic both keep it, so a board that is made again has it too.
 
+use ecad_say::{Said, Say, say, word};
 use crate::app::App;
 use crate::document::{Document, Target};
 use crate::facts::Unit;
@@ -19,39 +20,39 @@ use ecad_schematic::Design;
 use ecad_sexpr::{Doc, NodeId};
 use std::collections::HashMap;
 
-pub(crate) const FREE: &str = "wherever it fits";
-pub(crate) const HERE: &str = "here";
-pub(crate) const TYPED: &str = "type a place…";
+pub(crate) const FREE: &str = word!("wherever it fits");
+pub(crate) const HERE: &str = word!("here");
+pub(crate) const TYPED: &str = word!("type a place…");
 const SPOTS: [(&str, Spot); 5] = [
-    ("left edge", Spot::Edge(2, None)),
-    ("right edge", Spot::Edge(0, None)),
-    ("top edge", Spot::Edge(1, None)),
-    ("bottom edge", Spot::Edge(3, None)),
-    ("middle", Spot::Middle),
+    (word!("left edge"), Spot::Edge(2, None)),
+    (word!("right edge"), Spot::Edge(0, None)),
+    (word!("top edge"), Spot::Edge(1, None)),
+    (word!("bottom edge"), Spot::Edge(3, None)),
+    (word!("middle"), Spot::Middle),
 ];
-const SIDES: [&str; 2] = ["on the front", "on the back"];
+const SIDES: [&str; 2] = [word!("on the front"), word!("on the back")];
 /// Shown in the empty field while one types a place.
-pub(crate) const HINT: &str = "left edge 12, or at 10 5";
-const LABEL: &str = "Say where a part has to be";
+pub(crate) const HINT: &str = word!("left edge 12, or at 10 5");
+const LABEL: &str = word!("Say where a part has to be");
 /// Width of the sign at a part, and the least size of a part on screen that gets one.
 const SIGN: f32 = 14.0;
 const SMALLEST: f32 = 12.0;
 
 /// What board and schematic both say about a part.
 #[derive(Clone, PartialEq)]
-pub(crate) enum Said {
+pub(crate) enum Told {
     Field(&'static str),
     /// "yes" or "no".
     Fitted,
     Name,
 }
 
-impl Said {
-    pub(crate) fn of(s: &Setting) -> Option<Said> {
+impl Told {
+    pub(crate) fn of(s: &Setting) -> Option<Told> {
         match s {
-            Setting::Value => Some(Said::Field("Value")),
-            Setting::Fitted => Some(Said::Fitted),
-            Setting::Reference => Some(Said::Name),
+            Setting::Value => Some(Told::Field("Value")),
+            Setting::Fitted => Some(Told::Fitted),
+            Setting::Reference => Some(Told::Name),
             _ => None,
         }
     }
@@ -59,9 +60,9 @@ impl Said {
     fn now(&self, design: &Design, part: &ecad_schematic::Part) -> String {
         let symbol = design.symbol(part);
         match self {
-            Said::Field(name) => symbol.field(name).unwrap_or_default().to_owned(),
-            Said::Fitted => if symbol.dnp { "no" } else { "yes" }.to_owned(),
-            Said::Name => part.reference.clone(),
+            Told::Field(name) => symbol.field(name).unwrap_or_default().to_owned(),
+            Told::Fitted => if symbol.dnp { "no" } else { "yes" }.to_owned(),
+            Told::Name => part.reference.clone(),
         }
     }
 }
@@ -76,7 +77,7 @@ pub(crate) struct Noted {
 /// Of a part in the schematic.
 #[derive(Clone)]
 struct Change {
-    said: Said,
+    said: Told,
     page: usize,
     /// Of the sheet, as a page can be used several times.
     path: String,
@@ -105,26 +106,29 @@ pub(crate) fn choice_of(text: &str) -> &'static str {
 }
 
 /// A wish for people to read.
-pub(crate) fn words(text: &str, unit: Unit) -> String {
-    let Ok(wish) = text.parse::<Wish>() else { return text.to_owned() };
+pub(crate) fn words(text: &str, unit: Unit) -> Said {
+    let Ok(wish) = text.parse::<Wish>() else { return text.to_owned().into() };
     let length = |mm: f64| unit.length(mm * f64::from(MM));
     let spot = wish.spot.map(|s| match s {
         Spot::Edge(quarter, along) => {
-            let edge = Wish { spot: Some(Spot::Edge(quarter, None)), ..Wish::default() };
-            along.map_or(edge.to_string(), |a| format!("{edge}, {}", length(a)))
+            let edge = Said::known(Wish { spot: Some(Spot::Edge(quarter, None)), ..Wish::default() }.to_string());
+            match along {
+                Some(a) => say!("{edge}, {}", length(a)),
+                None => edge,
+            }
         }
         Spot::At(x, y) => {
             let x = length(x);
-            format!("at {}, {}", x.trim_end_matches(unit.name()).trim_end(), length(y))
+            say!("at {}, {}", ecad_say::Measure(x.trim_end_matches(unit.name()).trim_end()), length(y))
         }
-        Spot::Middle => "middle".to_owned(),
+        Spot::Middle => say!("middle"),
     });
     let side = match (wish.side, &spot) {
         (Some(0), Some(_)) | (None, _) => None,
-        (Some(side), _) => Some(SIDES[side].to_owned()),
+        (Some(side), _) => Some(Said::known(SIDES[side])),
     };
-    let all: Vec<String> = spot.into_iter().chain(side).collect();
-    if all.is_empty() { FREE.to_owned() } else { all.join(", ") }
+    let all = Said::join(spot.into_iter().chain(side), ", ");
+    if all.is_empty() { Said::known(FREE) } else { all }
 }
 
 /// Writes a field of a footprint, or takes it away if there is nothing to say.
@@ -171,7 +175,7 @@ impl Document {
 
     /// The symbols of these footprints, for which the schematic says something else. A page that is
     /// used several times can't say it, as each time its parts are somewhere else.
-    fn symbols_to_tell(&self, board: &Document, said: &Said, all: &[(NodeId, String)]) -> Vec<Change> {
+    fn symbols_to_tell(&self, board: &Document, said: &Told, all: &[(NodeId, String)]) -> Vec<Change> {
         let Some(pages) = &self.pages else { return Vec::new() };
         let design = &pages.design;
         let components = self.components();
@@ -186,7 +190,7 @@ impl Document {
                 let (page, symbol) = place(part);
                 let from = said.now(design, part);
                 // Each use has a name of its own.
-                let can_say = uses[&(page, symbol)] == 1 || *said == Said::Name;
+                let can_say = uses[&(page, symbol)] == 1 || *said == Told::Name;
                 if can_say && from != *to {
                     let (said, path) = (said.clone(), design.sheets[part.sheet].path.clone());
                     out.push(Change { said, page, path, symbol, from, to: to.clone() });
@@ -212,7 +216,7 @@ impl Document {
             if c.said.now(design, part) == *from {
                 // Each part has a value, if only an empty one. Other fields go when nothing is said in them.
                 let own = |f: &&ecad_schematic::Field| {
-                    matches!(c.said, Said::Field(name) if name != "Value" && f.name == name)
+                    matches!(c.said, Told::Field(name) if name != "Value" && f.name == name)
                 };
                 let field = design.symbol(part).fields.iter().find(own).map(|f| f.node);
                 todo.push((c, field, to));
@@ -227,9 +231,9 @@ impl Document {
                 let mut e = all.page(c.page);
                 match (&c.said, field.filter(|_| to.is_empty())) {
                     (_, Some(field)) => e.delete(&[field])?,
-                    (Said::Field(name), None) => e.set_field(c.symbol, name, to)?,
-                    (Said::Name, _) => e.set_reference(c.symbol, &c.path, to)?,
-                    (Said::Fitted, _) => {
+                    (Told::Field(name), None) => e.set_field(c.symbol, name, to)?,
+                    (Told::Name, _) => e.set_reference(c.symbol, &c.path, to)?,
+                    (Told::Fitted, _) => {
                         let dnp = if to == "yes" { "no" } else { "yes" };
                         e.change(c.symbol, |doc| set_value(doc, c.symbol, "dnp", dnp))??;
                     }
@@ -339,22 +343,17 @@ impl App {
         let is_there = |f: &Footprint, w: &Wish| here.as_ref().is_some_and(|h| h.holds(f, w));
         let has_to_go = all.iter().any(|(f, w)| !is_there(f, w));
         let is_open = ecad_finish::is_open(&doc.board);
-        let name = match &*all {
-            [(f, _)] => f.reference().to_owned(),
-            all => format!("{} parts", all.len()),
-        };
-        let one = all.len() == 1;
+        let count = all.len();
+        let name = Said::name(if count == 1 { all[0].0.reference().to_owned() } else { String::new() });
         let wishes = all.iter().map(|(f, w)| (f.node, w.to_string())).collect();
         self.write_places(LABEL, wishes, false);
-        let (goes, stays) = if one { ("goes", "stays") } else { ("go", "stay") };
         let text = match new {
-            FREE => {
-                format!("{name} {goes} wherever {} best", if one { "it fits" } else { "they fit" })
-            }
-            _ if !has_to_go => {
-                format!("{name} {stays} here. Automatic placement works around that")
-            }
-            _ if is_open => format!("{name} {goes} there when the parts are placed"),
+            FREE if count == 1 => say!("{name} goes wherever it fits best"),
+            FREE => say!("{count} parts go wherever they fit best"),
+            _ if !has_to_go && count == 1 => say!("{name} stays here. Automatic placement works around that"),
+            _ if !has_to_go => say!("{count} parts stay here. Automatic placement works around that"),
+            _ if is_open && count == 1 => say!("{name} goes there when the parts are placed"),
+            _ if is_open => say!("{count} parts go there when the parts are placed"),
             _ => {
                 self.put_there();
                 return true;
@@ -476,13 +475,13 @@ impl App {
         if let Err(e) = done {
             return self.tell(format!("{label} did not work: {e}"), true);
         }
-        self.tell_schematic(label, &Said::Field(name), &all);
+        self.tell_schematic(label, &Told::Field(name), &all);
         self.after_change();
     }
 
     /// Writes into the schematic what was just said about footprints of the board, or the next update
     /// would take it back. Gives whether something new was said there.
-    pub(crate) fn tell_schematic(&mut self, label: &str, said: &Said, all: &[(NodeId, String)]) -> bool {
+    pub(crate) fn tell_schematic(&mut self, label: &str, said: &Told, all: &[(NodeId, String)]) -> bool {
         let Some(doc) = self.doc.as_ref().filter(|d| !d.is_schematic()) else { return false };
         let version = doc.versions.now();
         self.noted.retain(|n| n.version < version);

@@ -1,9 +1,10 @@
 //! Which names of parts are printed on the board: a choice for all of them, and one for each part.
 
+use ecad_say::{Said, say, word};
 use crate::app::{App, Command};
 use crate::document::Document;
 use crate::input::Key;
-use crate::keep::{Said, put_field};
+use crate::keep::{self, put_field};
 use crate::settings::Setting;
 use crate::theme::{self, Color};
 use crate::ui::{Area, Side, text};
@@ -13,12 +14,12 @@ use ecad_sexpr::NodeId;
 use std::collections::HashSet;
 use std::sync::mpsc::{Receiver, TryRecvError, channel};
 
-const LABEL: &str = "Choose the printed names";
+const LABEL: &str = word!("Choose the printed names");
 
 /// The row in the panel of a part.
-pub(crate) const ROW: &str = "Printed name";
-pub(crate) const CHOICES: [&str; 3] = [AUTOMATIC, "always", "never"];
-const AUTOMATIC: &str = "automatic";
+pub(crate) const ROW: &str = word!("Printed name");
+pub(crate) const CHOICES: [&str; 3] = [AUTOMATIC, word!("always"), word!("never")];
+const AUTOMATIC: &str = word!("automatic");
 
 /// The choice that stands for the field of a part.
 pub(crate) fn choice_of(field: Option<&str>) -> &'static str {
@@ -30,23 +31,22 @@ pub(crate) fn choice_of(field: Option<&str>) -> &'static str {
 }
 
 /// The same for people, with what became of it.
-pub(crate) fn words(f: &Footprint) -> String {
+pub(crate) fn words(f: &Footprint) -> Said {
     let choice = choice_of(f.field(names::FIELD));
     match (choice, names::is_named(f)) {
-        (AUTOMATIC, true) => "automatic: printed",
-        (AUTOMATIC, false) => "automatic: left out",
-        _ => choice,
+        (AUTOMATIC, true) => say!("automatic: printed"),
+        (AUTOMATIC, false) => say!("automatic: left out"),
+        _ => Said::known(choice),
     }
-    .to_owned()
 }
 
 /// What a choice for the whole board means.
-fn meaning(which: Which) -> &'static str {
+fn meaning(which: Which) -> Said {
     match which {
-        Which::Auto => "All names, but where small resistors and capacitors stand too close together, theirs are left out.",
-        Which::All => "Every name that has room beside its part.",
-        Which::Larger => "Plugs, switches and chips, but no small resistors, capacitors or coils.",
-        Which::None => "Only names that you set to “always”. Marks such as pin 1 stay.",
+        Which::Auto => say!("All names, but where small resistors and capacitors stand too close together, theirs are left out."),
+        Which::All => say!("Every name that has room beside its part."),
+        Which::Larger => say!("Plugs, switches and chips, but no small resistors, capacitors or coils."),
+        Which::None => say!("Only names that you set to “always”. Marks such as pin 1 stay."),
     }
 }
 
@@ -72,18 +72,18 @@ impl Printing {
         }
     }
 
-    fn says(&self) -> (String, bool) {
+    fn says(&self) -> (Said, bool) {
         let told = match &self.found {
-            None => return ("Looking for places…".to_owned(), false),
-            Some(Err(e)) => return (format!("This did not work: {e}"), true),
+            None => return (say!("Looking for places…"), false),
+            Some(Err(e)) => return (say!("This did not work: {e}"), true),
             Some(Ok((_, told))) => told,
         };
-        let mut out = format!("{} printed", told.printed);
+        let mut out = say!("{} printed", told.printed);
         if !told.left_out.is_empty() {
-            out += &format!(", {} left out", told.left_out.len());
+            out += say!(", {} left out", told.left_out.len());
         }
         if !told.no_room.is_empty() {
-            out += &format!(", {} without a free place", told.no_room.len());
+            out += say!(", {} without a free place", told.no_room.len());
         }
         (out, false)
     }
@@ -119,10 +119,10 @@ impl App {
             Ok(None)
         });
         if let Err(e) = done {
-            self.tell(format!("{LABEL} did not work: {e}"), true);
+            self.tell(say!("{LABEL} did not work: {e}"), true);
             return false;
         }
-        self.tell_schematic(LABEL, &Said::Field(names::FIELD), &all);
+        self.tell_schematic(LABEL, &keep::Told::Field(names::FIELD), &all);
         self.after_change();
         self.say_no_room(&told, new == "always");
         true
@@ -134,11 +134,11 @@ impl App {
         let all: Vec<&str> = all.map(|f| f.reference()).collect();
         let name = match *all {
             [] => return,
-            [one] => format!("the name {one}"),
-            _ => format!("{} of these names", all.len()),
+            [one] => say!("the name {one}"),
+            _ => say!("{} of these names", all.len()),
         };
-        let then = if is_printed { "Drag it to a better one" } else { "Choose “always” to print it anyway" };
-        self.tell(format!("There is no free place for {name}. {then}"), true);
+        let then = if is_printed { say!("Drag it to a better one") } else { say!("Choose “always” to print it anyway") };
+        self.tell(say!("There is no free place for {name}. {then}"), true);
     }
 
     /// Asks which names the board gets.
@@ -149,7 +149,7 @@ impl App {
         self.settle();
         self.palette = None;
         let Some(doc) = self.doc.as_ref().filter(|d| !d.is_schematic()) else {
-            return self.tell("This is for the board. Tab goes there".to_owned(), false);
+            return self.tell(say!("This is for the board. Tab goes there"), false);
         };
         let which = names::wanted(&doc.board);
         self.printed = Some(self.try_names(which, doc));
@@ -190,9 +190,9 @@ impl App {
         }
         self.after_change();
         match kept {
-            Err(e) => self.tell(format!("The project could not keep this choice: {e}"), true),
-            Ok(()) if is_new => self.tell(format!("{} names are printed. Ctrl Z takes it back", told.printed), false),
-            Ok(()) => self.tell("The names are like that already".to_owned(), false),
+            Err(e) => self.tell(say!("The project could not keep this choice: {e}"), true),
+            Ok(()) if is_new => self.tell(say!("{} names are printed. Ctrl Z takes it back", told.printed), false),
+            Ok(()) => self.tell(say!("The names are like that already"), false),
         }
     }
 
@@ -227,10 +227,10 @@ impl App {
         self.ui.text(rest.cut_top(22.0), Side::Left, Command::Names.name(), head);
         rest.cut_top(14.0);
         let choices = [
-            ("Automatic".to_owned(), Which::Auto),
-            ("All".to_owned(), Which::All),
-            ("No small parts".to_owned(), Which::Larger),
-            ("None".to_owned(), Which::None),
+            (say!("Automatic"), Which::Auto),
+            (say!("All"), Which::All),
+            (say!("No small parts"), Which::Larger),
+            (say!("None"), Which::None),
         ];
         let new = self.one_of("printed names", rest.cut_top(32.0), &choices, page.which);
         rest.cut_top(12.0);
@@ -243,16 +243,16 @@ impl App {
         if page.from.is_some() {
             self.ui.moving_line(Area { y: line.y + 4.0, h: 2.0, ..line }, self.now);
         }
-        let more = "The drawing for assembly has all names in any case. For one part alone, select it and choose under “Printed name”.";
+        let more = say!("The drawing for assembly has all names in any case. For one part alone, select it and choose under “Printed name”.");
         self.ui.paragraph(rest.cut_top(36.0), more, 18.0, quiet);
         rest.cut_top(18.0);
         let mut row = rest.cut_top(34.0);
         let is_ready = matches!(page.found, Some(Ok(_)));
         if is_ready {
-            go |= self.ui.main_button("Print these", row.cut_right(120.0));
+            go |= self.ui.main_button(say!("Print these"), row.cut_right(120.0));
             row.cut_right(8.0);
         }
-        close |= self.ui.side_button("Cancel printed names", row.cut_right(90.0), "Cancel");
+        close |= self.ui.side_button("Cancel printed names", row.cut_right(90.0), say!("Cancel"));
         if let Some(which) = new.filter(|n| *n != page.which)
             && let Some(doc) = &self.doc
         {

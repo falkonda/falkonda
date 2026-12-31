@@ -1,5 +1,6 @@
 //! The versions of a design from before each save, and the page to go back to one of them.
 
+use ecad_say::{Said, say, word};
 use crate::app::App;
 use crate::change::Versions;
 use crate::document::Document;
@@ -17,9 +18,9 @@ use std::sync::mpsc::{Receiver, TryRecvError, channel};
 use std::time::SystemTime;
 
 const ROW: f32 = 92.0;
-const LABEL: &str = "Go back to an earlier version";
+const LABEL: &str = word!("Go back to an earlier version");
 /// Changes that leave little of the board as it was.
-const LARGE: [&str; 2] = ["Place parts", LABEL];
+const LARGE: [&str; 2] = [word!("Place parts"), LABEL];
 
 /// The page with the versions.
 pub(crate) struct Earlier {
@@ -36,7 +37,7 @@ struct Row {
 /// What there is to know a version by.
 struct Seen {
     mini: Option<Mini>,
-    facts: String,
+    facts: Said,
 }
 
 /// The state of a design in the texts of its files.
@@ -49,7 +50,7 @@ impl State {
     fn read(path: &Path, version: &Version) -> Result<State, String> {
         let files = version.read().map_err(|e| e.to_string())?;
         if path.extension().is_none_or(|e| e != "kicad_sch") {
-            let (_, text) = files.into_iter().next().ok_or("nothing was kept")?;
+            let (_, text) = files.into_iter().next().ok_or(say!("nothing was kept"))?;
             return Board::open_as(path, text).map(State::Board).map_err(|e| e.to_string());
         }
         let (mut known, mut names) = (Vec::new(), Vec::new());
@@ -69,13 +70,13 @@ impl State {
                 let [w, h] = crate::lay::size_of(board);
                 let parts = count(board.footprints.len(), "part", "parts");
                 let tracks = count(board.tracks.len(), "track", "tracks");
-                let size = if w * h > 0.0 { format!("{w:.0} × {h:.0} mm, ") } else { String::new() };
-                Seen { mini: Mini::of_board(board), facts: format!("{size}{parts}, {tracks}") }
+                let size = if w * h > 0.0 { say!("{w:.0} × {h:.0} mm, ") } else { Said::default() };
+                Seen { mini: Mini::of_board(board), facts: say!("{size}{parts}, {tracks}") }
             }
             State::Pages(design, _) => {
                 let parts = count(design.real_parts().len(), "part", "parts");
                 let sheets = count(design.sheets.len(), "sheet", "sheets");
-                Seen { mini: Mini::of_design(design), facts: format!("{parts} on {sheets}") }
+                Seen { mini: Mini::of_design(design), facts: say!("{parts} on {sheets}") }
             }
         }
     }
@@ -105,7 +106,7 @@ impl Document {
 impl App {
     /// Keeps what is in the files that are about to be saved over. Gives the words to say once
     /// they are saved.
-    pub(crate) fn keep_earlier(&self) -> std::io::Result<String> {
+    pub(crate) fn keep_earlier(&self) -> std::io::Result<Said> {
         let mut is_large = false;
         if let Some(store) = &self.store {
             for (i, doc) in self.halves().enumerate() {
@@ -117,8 +118,8 @@ impl App {
             }
         }
         Ok(match is_large {
-            true => "Saved. The board from before is under File, Version history".into(),
-            false => "Saved".into(),
+            true => say!("Saved. The board from before is under File, Version history"),
+            false => say!("Saved"),
         })
     }
 
@@ -143,7 +144,7 @@ impl App {
                 let seen = State::read(&path, v).map(|s| s.seen());
                 let seen = seen.unwrap_or_else(|_| Seen {
                     mini: None,
-                    facts: "This one cannot be read".to_owned(),
+                    facts: say!("This one cannot be read"),
                 });
                 // Nobody waits for it once the page is closed.
                 if send.send((i, seen)).is_err() {
@@ -165,7 +166,7 @@ impl App {
             }
         };
         for row in page.rows.iter_mut().filter(|r| is_over && r.seen.is_none()) {
-            row.seen = Some(Seen { mini: None, facts: "This one cannot be read".to_owned() });
+            row.seen = Some(Seen { mini: None, facts: say!("This one cannot be read") });
         }
         self.ui.covered = true;
         self.ui.fill(window, 0.0, Color::hex(0).fade(0.45));
@@ -184,8 +185,8 @@ impl App {
         let quiet = text(theme::BODY, theme::QUIET);
         self.ui.text(head.cut_top(26.0), Side::Left, crate::app::Command::Earlier.name(), title);
         let words = match page.rows.is_empty() {
-            true => "None yet. Each time you save, what was there before is kept here.",
-            false => "Kept each time you saved. Click one to go back. What you have now is not lost.",
+            true => say!("None yet. Each time you save, what was there before is kept here."),
+            false => say!("Kept each time you saved. Click one to go back. What you have now is not lost."),
         };
         self.ui.text(head.cut_top(22.0), Side::Left, words, quiet);
         let mut foot = rest.cut_bottom(34.0).inset(24.0, 0.0);
@@ -220,7 +221,7 @@ impl App {
             }
             page.rows.len() as f32 * ROW
         });
-        close |= self.ui.main_button("Close", foot.cut_right(90.0));
+        close |= self.ui.main_button(say!("Close"), foot.cut_right(90.0));
         if let Some(i) = pick {
             self.go_back_to(i);
         } else if close {
@@ -244,11 +245,11 @@ impl App {
             State::Board(board) => {
                 let old = Board::clone(&doc.board);
                 doc.take_board(board.in_place_of(old, LABEL));
-                Ok(format!("The board as it was {age}. Undo brings back yours"))
+                Ok(say!("The board as it was {age}. Undo brings back yours"))
             }
             State::Pages(design, names) => {
                 doc.take_pages(design, &names, self.store.as_ref(), LABEL)?;
-                Ok(format!("The schematic as it was {age}. Yours is in the same list"))
+                Ok(say!("The schematic as it was {age}. Yours is in the same list"))
             }
         });
         match done {
@@ -259,7 +260,7 @@ impl App {
                 self.run(crate::app::Command::Fit);
                 self.tell(words, false);
             }
-            Err(e) => self.tell(format!("This version cannot be opened: {e}"), true),
+            Err(e) => self.tell(say!("This version cannot be opened: {e}"), true),
         }
     }
 }
@@ -270,7 +271,7 @@ impl Document {
     pub(crate) fn take_pages(&mut self, design: Design, names: &[PathBuf], store: Option<&Store>, label: &str) -> Result<(), String> {
         if let Some(store) = store {
             let kept = store.keep_as(&self.path, &self.texts(), SystemTime::now(), &[label.to_owned()]);
-            kept.map_err(|e| format!("what you have now could not be kept: {e}"))?;
+            kept.map_err(|e| say!("what you have now could not be kept: {e}"))?;
         }
         let mut new = Document::schematic(self.path.clone(), design);
         new.versions = Versions::unsaved();

@@ -99,7 +99,7 @@ impl Document {
         };
         let place = match power || !s.on_board {
             true => String::new(),
-            false => keep::words(s.field(FIELD).unwrap_or_default(), unit),
+            false => keep::words(s.field(FIELD).unwrap_or_default(), unit).into(),
         };
         let printed = match power || !s.on_board {
             true => String::new(),

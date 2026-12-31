@@ -120,7 +120,7 @@ impl Prefs {
     pub fn write(&self) -> String {
         let cores = self.compute.cores.map_or("automatic".to_owned(), |n| n.to_string());
         let keys = self.origin.map_or(String::new(), |o| format!("keys {}\n", o.code()));
-        let films = self.films.map_or(String::new(), |f| format!("pictures {}\n", f.name()));
+        let films = self.films.map_or(String::new(), |f| format!("pictures {}\n", f.name().english()));
         let colors = format!("colors {}\n{}", self.shade.code(), self.paints.write());
         let (unit, size) = (self.unit.name(), self.size);
         let parts = if self.keep_parts { "" } else { "parts elsewhere\n" };

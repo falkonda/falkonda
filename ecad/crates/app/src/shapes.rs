@@ -703,7 +703,7 @@ impl App {
             Some((Err(why), _)) => tell(&Said::known(why.clone()), theme::ERROR),
             Some((_, notes)) => {
                 tell(&words, color);
-                tell(&Said::known(notes.unwrap_or_default()), theme::QUIET);
+                tell(&notes.unwrap_or_default(), theme::QUIET);
             }
             None => tell(&words, color),
         }
