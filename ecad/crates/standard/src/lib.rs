@@ -1,12 +1,17 @@
 //! Footprints that need no data sheet, as a standard or plain geometry fixes them.
 //!
-//! They take the place of KiCad's libraries, one library after the other. Names and the places of
+//! They take the place of KiCad's, one library after the other, or first some parts of a library. Names and the places of
 //! pads are the same as there, so that designs find their parts. All else is our own: sizes come from
 //! the sources that each module names, and nothing is copied from KiCad's files.
 
+mod chip;
+mod dip;
 mod draw;
 mod fiducial;
+mod header;
 mod hole;
+mod probe;
+mod so;
 mod tie;
 
 /// A library as folders have it.
@@ -22,6 +27,21 @@ pub struct Library {
 pub fn libraries() -> Vec<Library> {
     vec![
         Library {
+            name: "Capacitor_SMD",
+            description: "Capacitors for the surface of the board",
+            footprints: chip::capacitors(),
+        },
+        Library {
+            name: "Connector_PinHeader_2.54mm",
+            description: "Pin headers with a pitch of 2.54 mm",
+            footprints: header::headers(),
+        },
+        Library {
+            name: "Connector_PinSocket_2.54mm",
+            description: "Sockets for pin headers with a pitch of 2.54 mm",
+            footprints: header::sockets(),
+        },
+        Library {
             name: "Fiducial",
             description: "Marks by which machines find the board",
             footprints: fiducial::all(),
@@ -35,6 +55,26 @@ pub fn libraries() -> Vec<Library> {
             name: "NetTie",
             description: "Copper that joins nets at one place",
             footprints: tie::all(),
+        },
+        Library {
+            name: "Package_DIP",
+            description: "Chips with two rows of leads through the board",
+            footprints: dip::all(),
+        },
+        Library {
+            name: "Package_SO",
+            description: "Chips with two rows of bent leads that lie on the board",
+            footprints: so::all(),
+        },
+        Library {
+            name: "Resistor_SMD",
+            description: "Resistors for the surface of the board",
+            footprints: chip::resistors(),
+        },
+        Library {
+            name: "TestPoint",
+            description: "Places to measure at",
+            footprints: probe::all(),
         },
     ]
 }
