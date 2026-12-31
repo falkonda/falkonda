@@ -26,7 +26,14 @@ impl Pins {
             name.is_some_and(|a| board.nets.iter().any(|n| n.trim_start_matches('/') == a))
         };
         let named = || footprint.pads.iter().filter(|p| is_named(p));
-        let is_told = named().next().is_some() && (named().count() < 3 || !named().all(is_net));
+        // Or a mix of those and of names of one's own: half of the pins are called like their net.
+        let is_own = |p: &&ecad_board::Pad| {
+            let name = board.doc.find(p.node, "pinfunction").and_then(|n| board.doc.arg(n, 0));
+            let net = board.nets.get(p.net.0 as usize);
+            name.zip(net).is_some_and(|(a, n)| board.doc.text(a) == **n)
+        };
+        let is_net_of_all = || named().all(is_net) || 2 * named().filter(is_own).count() >= named().count();
+        let is_told = named().next().is_some() && (named().count() < 3 || !is_net_of_all());
         numbers.iter().filter(|n| !n.is_empty()).count() >= 2 && !is_told
     }
 
@@ -52,6 +59,20 @@ impl Pins {
         // Symbols write a pin without a name like this.
         let name = if name == "~" { String::new() } else { name };
         self.0.entry(footprint).or_default().insert(number, (name, kind));
+    }
+
+    /// Whether half of the names of a part, or more, are only those of its nets.
+    pub fn are_nets(&self, board: &Board, footprint: usize) -> bool {
+        let Some(own) = self.0.get(&footprint) else { return false };
+        let pads = || {
+            let named = |p: &&ecad_board::Pad| own.get(&p.number).is_some_and(|n| !n.0.is_empty());
+            board.footprints[footprint].pads.iter().filter(named)
+        };
+        let is_net = |p: &&ecad_board::Pad| {
+            let net = board.nets.get(p.net.0 as usize);
+            net.is_some_and(|n| own[&p.number].0 == n.trim_start_matches('/'))
+        };
+        2 * pads().filter(is_net).count() >= pads().count()
     }
 
     /// Whether anything is known about a part.

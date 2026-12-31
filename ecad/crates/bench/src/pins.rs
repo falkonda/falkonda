@@ -28,7 +28,9 @@ pub fn pins(board: &Board, design: Option<&Design>) -> Pins {
     let mut out = design.map_or_else(Pins::default, |d| Pins::of(board, d));
     let mut known: HashMap<String, Option<Symbol>> = HashMap::new();
     for (i, f) in board.footprints.iter().enumerate() {
-        if out.has(i) || !Pins::are_missing(board, f) || f.pads.len() < 3 {
+        // Some people call the pins like the nets. A symbol of that name tells more then.
+        let is_told = out.has(i) && !out.are_nets(board, i);
+        if is_told || !Pins::are_missing(board, f) || f.pads.len() < 3 {
             continue;
         }
         let numbers: HashSet<&str> =
@@ -55,6 +57,11 @@ fn names() -> &'static HashMap<String, Vec<(&'static str, &'static str)>> {
                 if let Some((stem, _)) = name.split_once('_').filter(|s| s.0.len() >= 5) {
                     out.entry(stem.to_owned()).or_default().push((&library.name, &part.name));
                 }
+                // And such letters, as in `ULN2803A`.
+                let stem = name.trim_end_matches(|c: char| c.is_ascii_uppercase());
+                if (6..name.len()).contains(&stem.len()) && name.len() - stem.len() <= 4 {
+                    out.entry(stem.to_owned()).or_default().push((&library.name, &part.name));
+                }
                 out.entry(name).or_default().push((&library.name, &part.name));
             }
         }
@@ -65,7 +72,10 @@ fn names() -> &'static HashMap<String, Vec<(&'static str, &'static str)>> {
 /// Whether a word is what a name stands for in which each `x` can be any letter or digit, as in
 /// `TPS7A20xxxDQN`.
 fn stands_for(name: &str, word: &str) -> bool {
-    name.len() == word.len()
+    // The package may be missing at the end, as in `TPS3823-33` for `TPS3823-xxDBV`.
+    let rest = name.get(word.len()..).unwrap_or("x");
+    let is_package = name[..name.len() - rest.len()].ends_with('x') && rest.len() <= 4;
+    (rest.is_empty() || is_package && rest.bytes().all(|b| b.is_ascii_uppercase()))
         && name.bytes().zip(word.bytes()).all(|(n, w)| match n {
             b'x' => w.is_ascii_alphanumeric(),
             _ => n.eq_ignore_ascii_case(&w),
@@ -102,6 +112,7 @@ fn look_up(f: &Footprint, numbers: &HashSet<&str>) -> Option<Symbol> {
         // Short beginnings mean anything.
         let least = 5.max(word.len() * 6 / 10);
         for end in (least..=word.len()).rev().filter(|&n| word.is_char_boundary(n)) {
+            let length = end;
             let like = patterns().iter().filter(|p| stands_for(p.1, &word[..end]));
             let mut others: Vec<Symbol> = Vec::new();
             for (library, name) in names().get(&word[..end]).into_iter().flatten().chain(like) {
@@ -123,7 +134,8 @@ fn look_up(f: &Footprint, numbers: &HashSet<&str>) -> Option<Symbol> {
                 }
                 // Its whole name, or one with the package that is on the board.
                 let end = name.split_once('_').filter(|s| s.0.len() == end).map(|s| bare(s.1));
-                if end.is_none_or(|e| package.contains(&e)) {
+                let is_whole = end.is_some() || name.contains('x') || name.len() == length;
+                if is_whole && end.is_none_or(|e| package.contains(&e)) {
                     return Some(pins);
                 }
                 others.push(pins);
@@ -168,6 +180,7 @@ mod tests {
         assert!(pins_of("STM32G431CBU6", 49).unwrap().contains(&"VDDA".to_owned()));
         let regulator = ["OUT", "GND", "EN", "IN", "Pad"];
         assert_eq!(pins_of("TPS7A2030PDQNR", 5).unwrap(), regulator);
+        assert_eq!(pins_of("ULN2803 K1-K8", 18).unwrap()[0], "I1");
         assert_eq!(pins_of("LM7812CT", 3).unwrap(), ["VI", "GND", "VO"]);
         assert_eq!(pins_of("LM358", 3), None);
         assert_eq!(pins_of("USB_C", 12), None);
