@@ -2139,6 +2139,7 @@ dependencies = [
  "ecad-easyeda",
  "ecad-erc",
  "ecad-fill",
+ "ecad-geom",
  "ecad-import",
  "ecad-pads",
  "ecad-save",
