@@ -14,6 +14,7 @@ stands alone, so the window and the `ecad` command use the same code. How they f
 | `rules` | Net classes and design rules, and what they mean for actual items |
 | `text` | KiCad's stroke font |
 | `scene`, `render` | Turns boards and schematic pages into shapes and draws them, on the graphics card or on the processor |
+| `say`, `say-macro` | The words of the window in every language, with numbers and plurals, and the tool that finds words written straight into the code |
 | `app` | The desktop window: look around boards and schematics, search them, change and save them, lay tracks, and go from one to the other |
 | `poly` | Joins, cuts and grows polygons, with the same points as KiCad |
 | `shape` | The outlines of everything on a board, the distances between them, the board's edge and courtyards |
