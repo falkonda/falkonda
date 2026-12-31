@@ -100,7 +100,6 @@ pub(crate) fn runs(whole: &Whole, stood: &Stood, tree: &Tree, grid: impl Fn(&[P]
         link: usize,
         cable: Cable,
         mouths: &'a [Mouth; 2],
-        sticks: [f64; 2],
         ends: [P; 2],
         title: String,
         long: f64,
@@ -129,7 +128,12 @@ pub(crate) fn runs(whole: &Whole, stood: &Stood, tree: &Tree, grid: impl Fn(&[P]
                     tips[k],
                 );
             } else if free < needs {
-                let level = if free < least { Level::Wrong } else { Level::Doubt };
+                // Loose wires can also bend one by one, which is tighter than all of them as a bundle.
+                let level = match free {
+                    f if f < least => Level::Wrong,
+                    f if f < (least + needs) / 2.0 => Level::Doubt,
+                    _ => Level::Note,
+                };
                 say(
                     level,
                     format!("The cable has to bend hard at {end}: {} are free before the plug, and it wants {}", mm(tenth(free)), mm(needs.ceil())),
@@ -142,7 +146,7 @@ pub(crate) fn runs(whole: &Whole, stood: &Stood, tree: &Tree, grid: impl Fn(&[P]
             let out = mouths[k].axes[2].map(f64::from);
             along(tips[k], out, (sticks[k] + 0.5 * cable.thick + 0.5).min(0.6 * ahead(tree, &mouths[k])))
         });
-        all.push(Hung { link, cable, mouths, sticks, ends, title, long: is.length_mm });
+        all.push(Hung { link, cable, mouths, ends, title, long: is.length_mm });
     }
     if all.is_empty() {
         return (out, told);
@@ -204,7 +208,6 @@ pub(crate) fn runs(whole: &Whole, stood: &Stood, tree: &Tree, grid: impl Fn(&[P]
         } else {
             say(Level::Good, format!("The cable {} has room: its way is {} long, and it has {}", h.title, mm(long.round()), mm(h.long)), String::new(), middle);
         }
-        let _ = h.sticks;
         heap += HEAP * c.wires as f64 * std::f64::consts::FRAC_PI_4 * c.one * c.one * h.long;
         out.push(Run { link: h.link, way: points, long, thick: c.thick });
     }

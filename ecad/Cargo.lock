@@ -1621,6 +1621,7 @@ dependencies = [
  "ecad-poly",
  "ecad-product",
  "ecad-roles",
+ "ecad-rules",
  "ecad-solid",
  "ecad-space",
  "ecad-step",

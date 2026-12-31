@@ -185,7 +185,7 @@ fn together(product: &Product, boards: Boards, path: &Path, step: Option<&Path>)
     Ok(if is_wrong { ExitCode::FAILURE } else { ExitCode::SUCCESS })
 }
 
-fn no_board(product: &Product, name: &str) -> String {
+pub(crate) fn no_board(product: &Product, name: &str) -> String {
     let names: Vec<&str> = product.boards.iter().map(|b| &*b.name).collect();
     format!("there is no board {name}, but {}", names.join(", "))
 }

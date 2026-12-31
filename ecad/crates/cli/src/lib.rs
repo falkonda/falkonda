@@ -25,6 +25,7 @@ mod erc;
 mod edge;
 mod eye;
 mod noise;
+mod packed;
 mod pairs;
 mod returns;
 mod vna;

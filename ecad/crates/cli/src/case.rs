@@ -10,7 +10,7 @@ use std::path::Path;
 use std::process::ExitCode;
 use std::sync::Arc;
 
-const ABOUT: &str = "\
+pub(crate) const ABOUT: &str = "\
 How sure this is: openings are measured in the STEP file, to a tenth of a millimetre. How far a plug goes in and how thick
 its grip is, is usual for its kind, and cables differ. The warmth was compared with sums by hand and with what a maker of
 cases tells its customers: mostly within 10 %, up to 22 % off for a few watts. That holds for a case, not for each part.";
@@ -34,7 +34,7 @@ fn solids(file: &str, board: &Board) -> Solids {
 }
 
 /// What was said about the case of a board before, or a new one for a STEP file.
-fn setup(file: &str, case: Option<&str>) -> Result<Setup, String> {
+pub(crate) fn setup(file: &str, case: Option<&str>) -> Result<Setup, String> {
     let board = Path::new(file);
     let mut setup = match Setup::load(board) {
         Some(s) => s?,
@@ -210,7 +210,7 @@ pub fn run(file: &str, options: &[&str]) -> crate::Outcome {
     Ok(if is_wrong { ExitCode::FAILURE } else { ExitCode::SUCCESS })
 }
 
-fn mark(level: Level) -> &'static str {
+pub(crate) fn mark(level: Level) -> &'static str {
     match level {
         Level::Good => "fits",
         Level::Note => "note",
@@ -255,12 +255,12 @@ fn print(file: &str, look: &Look, fitted: &Fitted, setup: &Setup, findings: &[Fi
     match heat {
         None => {}
         Some(Err(why)) => println!("\nHow warm it gets can't be told: {why}. Say what gets warm, such as --load U1=2W"),
-        Some(Ok(h)) => warmth(h, fitted, setup, all),
+        Some(Ok(h)) => warmth(h, fitted, &setup.pads, all),
     }
     println!("\n{ABOUT}");
 }
 
-fn warmth(h: &Warm, fitted: &Fitted, setup: &Setup, all: bool) {
+pub(crate) fn warmth(h: &Warm, fitted: &Fitted, pads: &[String], all: bool) {
     let (around, watts) = (&h.around, h.watts);
     let of = if h.is_told { "as you said" } else { "at most" };
     println!("\nWarmth with {} W, {of}", three(watts));
@@ -274,7 +274,7 @@ fn warmth(h: &Warm, fitted: &Fitted, setup: &Setup, all: bool) {
     rows.push(vec!["the outside of the case, at its warmest place".to_owned(), String::new(), degrees(around.touch)]);
     table(&rows);
     println!("  {}", h.says());
-    for name in &setup.pads {
+    for name in pads {
         let of = fitted.board.footprints.iter().position(|f| f.reference() == name);
         match of.and_then(|i| h.about.pad_thick(i)) {
             Some(thick) => println!("  The pad on {name} has to be {} thick.", ecad_enclosure::mm(thick)),
@@ -283,37 +283,57 @@ fn warmth(h: &Warm, fitted: &Fitted, setup: &Setup, all: bool) {
     }
 }
 
+/// A finding for other programs.
+pub(crate) fn as_json<'a>(f: &Finding, meeting: Option<&ecad_enclosure::Meeting>, name: impl Fn(usize) -> &'a str) -> Value {
+    let short = |v: f64| (v * 1000.0).round() / 1000.0;
+    let about = match f.about {
+        About::Place => "place",
+        About::Opening => "opening",
+        About::Clash => "clash",
+        About::Finger => "finger",
+        About::Radio => "radio",
+        About::Heat => "warmth",
+        About::Boards => "boards",
+        About::Cable => "cable",
+    };
+    let level = match f.level {
+        Level::Good => "good",
+        Level::Note => "note",
+        Level::Doubt => "doubt",
+        Level::Wrong => "wrong",
+    };
+    let mut out = json!({ "about": about, "level": level, "title": f.title, "help": f.help, "at": f.at.map(short) });
+    if let Some(i) = f.footprint {
+        out["part"] = json!(name(i));
+    }
+    if let Some(m) = meeting {
+        out["kind"] = json!(m.what);
+        out["gaps"] = json!(m.gaps.map(|g| g.map(|v| if v.is_finite() { Some(short(v)) } else { None })));
+        out["off"] = json!(m.off.map(|o| o.map(short)));
+        out["behind"] = json!(m.behind.map(short));
+    }
+    out
+}
+
+pub(crate) fn warm_json<'a>(h: &Warm, name: impl Fn(usize) -> &'a str) -> Value {
+    let short = |v: f64| (v * 1000.0).round() / 1000.0;
+    let around = &h.around;
+    let parts = h.parts.iter().map(|&(p, a, b)| json!({ "part": name(p as usize), "open": short(a), "in_case": short(b) }));
+    json!({
+        "watts": short(h.watts),
+        "air": short(around.air),
+        "outside": short(around.touch),
+        "litres_a_minute": short(around.flow),
+        "board": h.board.map(short),
+        "parts": parts.collect::<Vec<_>>(),
+    })
+}
+
 /// The same for other programs.
 fn told(look: &Look, fitted: &Fitted, setup: &Setup, findings: &[Finding], heat: &Option<Result<Warm, String>>) -> Value {
     let name = |i: usize| fitted.board.footprints[i].reference();
     let short = |v: f64| (v * 1000.0).round() / 1000.0;
-    let all = findings.iter().map(|f| {
-        let about = match f.about {
-            About::Place => "place",
-            About::Opening => "opening",
-            About::Clash => "clash",
-            About::Finger => "finger",
-            About::Radio => "radio",
-            About::Heat => "warmth",
-        };
-        let level = match f.level {
-            Level::Good => "good",
-            Level::Note => "note",
-            Level::Doubt => "doubt",
-            Level::Wrong => "wrong",
-        };
-        let mut out = json!({ "about": about, "level": level, "title": f.title, "help": f.help, "at": f.at.map(short) });
-        if let Some(i) = f.footprint {
-            out["part"] = json!(name(i));
-        }
-        if let Some(m) = f.meeting.map(|i| &look.meetings[i]) {
-            out["kind"] = json!(m.what);
-            out["gaps"] = json!(m.gaps.map(|g| g.map(|v| if v.is_finite() { Some(short(v)) } else { None })));
-            out["off"] = json!(m.off.map(|o| o.map(short)));
-            out["behind"] = json!(m.behind.map(short));
-        }
-        out
-    });
+    let all = findings.iter().map(|f| as_json(f, f.meeting.map(|i| &look.meetings[i]), name));
     let seat = look.found.seat;
     let mut out = json!({
         "case": setup.file,
@@ -324,18 +344,7 @@ fn told(look: &Look, fitted: &Fitted, setup: &Setup, findings: &[Finding], heat:
     match heat {
         None => {}
         Some(Err(why)) => out["warmth"] = json!({ "unknown": why }),
-        Some(Ok(h)) => {
-            let around = &h.around;
-            let parts = h.parts.iter().map(|&(p, a, b)| json!({ "part": name(p as usize), "open": short(a), "in_case": short(b) }));
-            out["warmth"] = json!({
-                "watts": short(h.watts),
-                "air": short(around.air),
-                "outside": short(around.touch),
-                "litres_a_minute": short(around.flow),
-                "board": h.board.map(short),
-                "parts": parts.collect::<Vec<_>>(),
-            });
-        }
+        Some(Ok(h)) => out["warmth"] = warm_json(h, name),
     }
     out
 }

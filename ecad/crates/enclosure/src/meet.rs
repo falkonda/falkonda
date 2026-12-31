@@ -250,8 +250,13 @@ fn beside(sight: &Sight, least: [f64; 2], others: &[[f64; 2]]) -> Option<Beside>
 /// Looks at everything that wants something of the case. `own` are pieces of the file that are no case.
 pub fn meetings(case: &Case, seat: &Seat, wants: &[Want], own: &[usize]) -> Vec<Meeting> {
     let mut out = in_order(case, seat, wants, own);
-    out.sort_by(|a, b| b.level.cmp(&a.level).then_with(|| a.name.cmp(&b.name)));
+    by_weight(&mut out);
     out
+}
+
+/// The worst first.
+pub(crate) fn by_weight(all: &mut [Meeting]) {
+    all.sort_by(|a, b| b.level.cmp(&a.level).then_with(|| a.name.cmp(&b.name)));
 }
 
 /// The same, one for each want and in their order.

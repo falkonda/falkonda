@@ -6,7 +6,7 @@ use crate::clash::clashes;
 use crate::fitted::{Fitted, Seat};
 use crate::grid::Grid;
 use crate::look::{About, Finding, bends, materials, of_clash, of_matter};
-use crate::meet::{Level, Meeting, in_order};
+use crate::meet::{Level, Meeting, by_weight, in_order};
 use crate::seat::{How, posts, rings};
 use crate::setup::Setup;
 use crate::several::{One, Put, Tie, put};
@@ -141,6 +141,7 @@ impl Packed {
             if there.len() > 1 {
                 hidden(&bare, &with, &guests, b, &p.seat, &wanted[b], &mut own, |g| boards[g].name.as_str());
             }
+            by_weight(&mut own);
             let mut all: Vec<Finding> = own.iter().enumerate().map(|(i, m)| of_meeting(m, i)).collect();
             for c in clashes(&bare, f, &p.seat, &[]) {
                 match all.iter_mut().find(|f| f.level == Level::Wrong && f.footprint == c.footprint) {
