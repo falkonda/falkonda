@@ -19,7 +19,7 @@ pub const GITHUB: &str = "https://api.github.com";
 pub struct Source {
     /// [`GITHUB`], but for tests.
     pub server: &'static str,
-    /// Such as `falkonda/falkonda-ecad`.
+    /// Such as `falkonda/falkonda`.
     pub repository: &'static str,
     /// How the name of the file for this computer begins and ends.
     pub file: (&'static str, &'static str),

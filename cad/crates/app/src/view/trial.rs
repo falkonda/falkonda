@@ -92,7 +92,7 @@ pub fn left(v: &mut V<'_>) -> El {
     for b in w.shown.iter().filter(|b| !w.part.look(b.solid.id).hide) {
         let (id, m) = (b.solid.id, w.part.material_of(b.solid.id));
         let k = ("trial-material", id);
-        let pick = row().id(k).min_h(32.0).pad(9.0, 0.0).gap(8.0).round(R2).fill(t.field).ring(0.5, t.line).cursor(Cursor::Hand).hover_ring(1.0, t.blue_line).click(act(move |a| a.open_stock(if one.is_some() { None } else { Some(id) })))
+        let pick = row().id(k).min_h(32.0).pad(9.0, 0.0).gap(8.0).round(R2).fill(t.field).ring(0.5, t.line).cursor(Cursor::Hand).hover_ring(1.0, t.blue_line).click(act(move |a| a.open_stock(if one.is_some() { vec![] } else { vec![id] })))
             .kid(row().size(13.0, 13.0).shrink(0.0).round(6.5).fill(swatch(m))).kid(line(material(m).name, body(), t.ink).grow(1.0)).kid(icon("down", 15.0).ink(t.ink3));
         s = s.maybe(one.is_none().then(|| label(t, &w.body_name(id)))).kid(pick);
     }
@@ -219,6 +219,7 @@ fn answer_card(v: &V<'_>, p: &Page, tr: &Trial) -> El {
         let (head, say, way) = missing(&l, heat);
         let mut e = section(t, true);
         if let Some((name, k)) = way { e = e.kid(btn(t, Some(k.about().0), name, Look::Main, act(move |a| a.trial_add(k)))); }
+        if matches!(l, app_trial::Lack::Unmade) { e = e.kid(btn(t, None, "Choose a material", Look::Main, act(|a| a.open_stock(vec![])))); }
         if matches!(l, app_trial::Lack::NoLoad) { e = e.kid(link(t, "Only its own weight", act(|a| { a.trial_set(|t| t.case_mut().weight = true); })).margin(10.0, 0.0, 0.0, 0.0)); }
         let mut l = vec![title(t, None, head, Some(para(say, body(), t.ink2))), e];
         if matches!(p.lack_of(q), Some(app_trial::Lack::NoHold)) { l.push(section(t, false).kid(heading(t, "Three steps", None)).kid(para("1. Click what holds the part.\n2. Click what pulls on it, and say how much.\n3. Read here whether it holds.", body(), t.ink2))); }
@@ -241,7 +242,7 @@ fn answer_card(v: &V<'_>, p: &Page, tr: &Trial) -> El {
             e = e.kid(little(t, "More surface helps most: fins, or a larger plate screwed on."));
         } else {
             let list = stronger(q, ans);
-            for (m, r, g) in &list { let id = m.id; e = e.kid(row().id(("better", id)).min_h(40.0).margin(0.0, -8.0, 0.0, -8.0).pad(8.0, 3.0).gap(10.0).round(R2).cursor(Cursor::Hand).hover(t.hover).press(t.press).click(act(move |a| a.set_material(None, id))).kid(row().size(13.0, 13.0).shrink(0.0).round(6.5).fill(swatch(id))).kid(col().grow(1.0).kid(line(m.name, mid(), t.ink)).kid(line(format!("{} × as strong as needed, {}", fmt(*r, 1), grams(*g)), small(), t.ink3)))); }
+            for (m, r, g) in &list { let id = m.id; e = e.kid(row().id(("better", id)).min_h(40.0).margin(0.0, -8.0, 0.0, -8.0).pad(8.0, 3.0).gap(10.0).round(R2).cursor(Cursor::Hand).hover(t.hover).press(t.press).click(act(move |a| a.set_material(&[], id))).kid(row().size(13.0, 13.0).shrink(0.0).round(6.5).fill(swatch(id))).kid(col().grow(1.0).kid(line(m.name, mid(), t.ink)).kid(line(format!("{} × as strong as needed, {}", fmt(*r, 1), grams(*g)), small(), t.ink3)))); }
             if tr.both && !tr.warms.is_empty() { e = e.kid(little(t, "Let it grow: a face that slides instead of being fixed takes the push away.").margin(0.0, 0.0, 6.0, 0.0)); }
             e = e.kid(little(t, if matches!(ans.strain.as_ref().map(|s| s.peak.trust), Some(app_trial::Trust::Sharp)) { "Round the sharp corner at the weakest spot, that costs almost nothing. Then make it thicker there." } else { "Make it thicker at the weakest spot, or hold it closer to the load." }));
         }

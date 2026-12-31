@@ -34,6 +34,7 @@ pub enum On { Comp(CompId), Joint(JointId) }
 
 /// One body of a part, ready to stand anywhere.
 pub struct Form { pub shown: Shown, pub skin: Skin, /** Of its material. */ pub surface: Surface, /** Its appearance in its part, and those of its faces. */ pub wear: Option<Wear>, pub faces: Arc<Vec<(u32, Wear)>>, pub skins: Option<Arc<Skins>>, pub name: String, pub material: String, pub volume: f64, pub grams: f64, pub middle: Vec3, pub hide: bool, /** Threads that are only drawn. */ pub threads: Vec<app_engine::thread::Winding> }
+impl Form { /** Nobody has said what it is made of, so it has no weight. */ pub fn open(&self) -> bool { !self.shown.solid.body.sheet && !material(&self.material).known() } }
 /// What a part came to, and of which state of it.
 #[derive(Clone)]
 pub struct Shape { pub no: u64, pub forms: Arc<Vec<Form>>, pub bad: bool }
@@ -121,6 +122,8 @@ impl Asm {
         }
         (v, g, if g > 0.0 { c / g } else { Vec3::ZERO })
     }
+    /// How many bodies of it nobody has chosen a material for.
+    pub fn open(&self, of: Option<CompId>) -> usize { self.pieces.iter().filter(|p| of.is_none_or(|o| self.doc.mech.is_in(p.comp, o)) && p.is().open()).count() }
     /// As it is saved: without a movement that only shows something.
     pub fn kept(&self) -> Assembly { let mut d = self.doc.clone(); if let Some(p) = &self.play { d.mech = p.before().clone(); } d }
     /// The box around a component as it stands, or around all of them.
