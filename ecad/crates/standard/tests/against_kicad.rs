@@ -49,7 +49,17 @@ fn is_via(p: &Pad) -> bool {
 }
 
 /// Of these, what only KiCad has is still KiCad's.
-const PARTLY: [&str; 42] = [
+const PARTLY: [&str; 52] = [
+    "Connector_Phoenix_SPT",
+    "Connector_Dsub",
+    "Connector_FFC-FPC",
+    "Connector_Hirose_DF40",
+    "Connector_Samtec_EdgeRate",
+    "Connector_Samtec_FSI",
+    "Connector_Samtec_HSEC8",
+    "Button_Switch_THT",
+    "Connector_PinSocket_1.00mm",
+    "Connector_PinSocket_2.00mm",
     "Connector_PinHeader_1.00mm",
     "Button_Switch_SMD",
     "Mounting_Wuerth",
@@ -168,12 +178,23 @@ fn pads_are_where_kicad_has_them() {
                 0.051
             } else if is_chip {
                 0.13
+            } else if name.starts_with("PinSocket_2x") && name.ends_with("P2.54mm_Vertical_SMD") {
+                // Two makers want them to begin 0.8 mm further out than KiCad.
+                0.44
             } else if library.name.starts_with("Connector_Pin") && name.contains("_SMD") {
                 // Pads by the makers' sheets. Some of KiCad's begin nearer to the middle.
                 0.26
             } else if name == "Diode_Bridge_Vishay_KBPC1" {
                 // The sheet has a square; one wire of KiCad's stands 0.1 mm beside it.
                 0.101
+            } else if name.contains("PTS645V") {
+                // The feet are 2.55 mm behind the legs by the sheet, and at 2.49 in KiCad.
+                0.061
+            } else if library.name == "Connector_Dsub" {
+                // The holes for screws, by the makers' tables.
+                0.041
+            } else if name.starts_with("Samtec_FSI") {
+                0.0101
             } else if name.contains("Pitch6.35mm") {
                 0.031
             } else {
@@ -242,6 +263,7 @@ fn pads_are_where_kicad_has_them() {
                 "Diode_SMD" => 0.41,
                 // Makers want pads from 0.2 to 0.35 mm for the same pitch of 0.5 mm.
                 "Package_BGA" => 0.101,
+                _ if name.starts_with("PinSocket_2x") && name.contains("P2.54mm_") => 0.81,
                 _ if library.name.starts_with("Connector_Pin") => 0.51,
                 "Fuse" => 0.38,
                 // As long as the sheet has them, KiCad's are those of the kind with legs bent inwards.
@@ -262,6 +284,10 @@ fn pads_are_where_kicad_has_them() {
                 "Package_TO_SOT_THT" | "Varistor" => 0.201,
                 // The pins of these are as thick as KiCad's holes at most.
                 "Inductor_THT" if name.contains("Schaffner") => 0.151,
+                // The makers want 0.9 to 1.0 mm for their leads of 0.6 mm.
+                "Button_Switch_THT" => 0.151,
+                // Phoenix Contact now wants 1.2 mm for the pins of 0.8 by 0.8 mm, before it was 1.1.
+                "Connector_Phoenix_SPT" => 0.101,
                 // Leads of ceramic ones are up to 0.76 mm from corner to corner.
                 "Package_DIP" if name.contains("SideBrazed") => 0.151,
                 "Capacitor_THT" if ["D4.0", "D5.0"].iter().any(|d| name.contains(d)) => 0.101,
