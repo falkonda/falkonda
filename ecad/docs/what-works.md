@@ -2,7 +2,7 @@
 
 | | |
 | --- | --- |
-| **Schematics** | Several sheets, blocks to use again, variants, electrical check, the parts a chip needs around it drawn for you, tidying up, find and replace, a table to change many parts at once |
+| **Schematics** | Several sheets, blocks to use again, variants, electrical check, the parts a chip needs around it drawn for you, power supplies worked out and laid out, tidying up, find and replace, a table to change many parts at once |
 | **Parts** | KiCad's whole library built in; search by value or order number; parts made from a data sheet (PDF); downloads from part sites |
 | **Placing** | All parts at once, with a reason for each; any board shape, also from a DXF of the case; several finished boards to choose from: smallest, cheapest, coolest; free pins of the processor chosen so that tracks get short, with a file for the program |
 | **Routing** | Whole boards by themselves; by hand with push and shove, pairs, buses, length tuning, and all pads of a chip led out at once; parts lined up or spread evenly with their tracks; widths, gaps, vias and net classes with the limits of four factories |

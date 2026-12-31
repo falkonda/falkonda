@@ -29,6 +29,7 @@ mod earlier;
 mod even;
 mod fanout;
 mod stroke;
+mod supplies;
 mod filling;
 mod film;
 mod fit_case;

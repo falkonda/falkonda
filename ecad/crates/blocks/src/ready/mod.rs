@@ -14,7 +14,7 @@ mod supply;
 mod usb;
 mod values;
 
-pub use offers::{HINT, Offer, Wish, offer_with, offers, read};
+pub use offers::{HINT, Offer, Wish, offer_with, offers, read, table};
 pub use lay::AREA;
 pub use supply::{Figures, HOTTEST, Supply};
 pub use usb::{UsbC, usb_c};

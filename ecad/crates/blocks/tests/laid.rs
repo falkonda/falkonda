@@ -1,0 +1,65 @@
+//! A supply comes to the board with its layout: everything is joined, and the loop that is switched is short.
+
+use ecad_blocks::Layouts;
+use ecad_blocks::ready::{AREA, Supply, add, offer_with};
+use ecad_board::{BLANK, Board, Footprint, Pad};
+use ecad_library::Libraries;
+use ecad_schematic::{Audience, Design, Nets, Page};
+use std::path::Path;
+
+fn laid(chip: &str, input: f64, output: f64, current: f64) -> Board {
+    let offer = offer_with(Supply { input: (input, input), output, current, ambient: 40.0 }, chip).unwrap();
+    let mut design = Design::new(Path::new("none/a.kicad_sch"), Page::parse(ecad_schematic::BLANK).unwrap());
+    add(&mut design, 0, &offer.ready, None).unwrap();
+    let mut board = Board::parse(BLANK).unwrap();
+    let components = design.components(&Nets::new(&design), Audience::Board);
+    let libraries = Libraries::for_project(Path::new("none"));
+    let done = ecad_update::apply(&mut board, &components, &design.variants(), &libraries, &ecad_update::Options::default()).unwrap();
+    let new = done.added.iter().copied().collect();
+    let fresh = Layouts::of(&design, Path::new("none/a.kicad_pcb"), None).lay_out(&mut board, &new, ecad_repeat::Wish::Beside).unwrap();
+    assert_eq!(fresh.len(), 1, "{chip}");
+    assert!(fresh[0].open.is_empty(), "{chip}: {:?}", fresh[0].open);
+    let poured = ecad_fill::refill(board.clone());
+    board.edit("Fill zones", |e| poured.store(e)).unwrap();
+    board
+}
+
+fn open(board: &Board) -> usize {
+    let nets = ecad_connect::anchors(board, 5_000, None);
+    nets.values().map(|all| ecad_connect::missing(&all.iter().map(|a| a.place()).collect::<Vec<_>>()).len()).sum()
+}
+
+/// Millimetres between the middles of the closest pads of these two parts that share a net.
+fn between(a: &Footprint, b: &Footprint, net: &dyn Fn(&Pad) -> bool) -> f64 {
+    let pairs = a.pads.iter().filter(|p| net(p)).flat_map(|p| b.pads.iter().filter(move |q| q.net == p.net).map(move |q| p.position.distance(q.position)));
+    pairs.fold(f64::MAX, f64::min) / 1e6
+}
+
+#[test]
+fn supplies_are_laid_as_their_makers_want() {
+    let all = [("AP63203WU", 12.0, 3.3, 1.0), ("SGM61137A", 12.0, 3.3, 3.0), ("SGM61430", 12.0, 5.0, 3.0), ("SGM61630A", 12.0, 5.0, 3.0), ("SGM66051-ADJ", 3.6, 5.0, 1.0), ("AP2112K-3.3", 5.0, 3.3, 0.3)];
+    for (chip, input, output, current) in all {
+        let board = laid(chip, input, output, current);
+        assert_eq!(open(&board), 0, "{chip}");
+        assert!(board.zones.iter().all(|z| z.name == AREA) && board.zones.len() >= 3, "{chip}");
+        let body = board.footprints.iter().find(|f| f.value() == chip).unwrap();
+        // The capacitor in the loop is the closest one at both ends together.
+        let is_chip = |f: &&Footprint| f.value() != chip;
+        let shares = |f: &Footprint| {
+            let ends: Vec<f64> = f.pads.iter().map(|q| between(f, body, &|p| p.net == q.net)).collect();
+            ends.iter().copied().fold(0.0, f64::max)
+        };
+        let capacitors = board.footprints.iter().filter(is_chip).filter(|f| f.reference().starts_with('C'));
+        let nearest = capacitors.map(shares).fold(f64::MAX, f64::min);
+        println!("{chip}: both ends of the closest capacitor within {nearest:.1} mm of the chip's pins");
+        assert!(nearest < 3.5, "{chip}: {nearest}");
+        // No part lies on another.
+        for (i, a) in board.footprints.iter().enumerate() {
+            for b in &board.footprints[i + 1..] {
+                let (r, s) = (ecad_repeat::extent(a), ecad_repeat::extent(b));
+                let is_apart = r.max.x <= s.min.x || s.max.x <= r.min.x || r.max.y <= s.min.y || s.max.y <= r.min.y;
+                assert!(is_apart, "{chip}: {} and {}", a.reference(), b.reference());
+            }
+        }
+    }
+}

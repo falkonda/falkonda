@@ -1,6 +1,7 @@
 //! Two or three supplies side by side, and what a person writes to ask for them.
 
 use super::Ready;
+use super::chips::Way;
 use super::supply::{Figures, Supply, Worked, work_out, work_out_with};
 
 /// What counts most. Without a word about it, a bit of everything.
@@ -19,6 +20,8 @@ pub enum Wish {
 pub struct Offer {
     /// The name of the chip.
     pub chip: &'static str,
+    /// How it works, in a word or two.
+    pub kind: &'static str,
     /// What it is better at than the others here: `quietest`, `coolest`, `smallest`, `cheapest`.
     pub best: Vec<&'static str>,
     pub figures: Figures,
@@ -82,6 +85,15 @@ pub fn offer_with(ask: Supply, chip: &str) -> Result<Offer, String> {
     work_out_with(&ask, chip).map(|w| told(vec![w]).remove(0))
 }
 
+fn kind(way: Way) -> &'static str {
+    match way {
+        Way::Linear => "Linear",
+        Way::Down => "Switched, down",
+        Way::DownWithDiode => "Switched, diode",
+        Way::Up => "Switched, up",
+    }
+}
+
 fn told(all: Vec<Worked>) -> Vec<Offer> {
     let ways: [(&'static str, fn(&Figures) -> f64); 4] =
         [("coolest", |f| f.loss), ("quietest", |f| f.ripple), ("smallest", |f| f.area), ("cheapest", |f| f64::from(f.price))];
@@ -91,7 +103,7 @@ fn told(all: Vec<Worked>) -> Vec<Offer> {
         ways.iter().filter(|w| wins(w.1)).map(|w| w.0).collect()
     };
     let bests: Vec<Vec<&'static str>> = (0..figures.len()).map(best).collect();
-    all.into_iter().zip(bests).map(|(w, best)| Offer { chip: w.chip.name, best, figures: w.figures, ready: w.ready }).collect()
+    all.into_iter().zip(bests).map(|(w, best)| Offer { chip: w.chip.name, kind: kind(w.chip.way), best, figures: w.figures, ready: w.ready }).collect()
 }
 
 impl Figures {
@@ -99,6 +111,28 @@ impl Figures {
     pub fn price_class(&self) -> &'static str {
         ["low", "medium", "high"][usize::from(self.price.clamp(1, 3)) - 1]
     }
+}
+
+/// What to compare them by, line by line: its name, and what each of them has there.
+pub fn table(all: &[Offer]) -> Vec<(&'static str, Vec<String>)> {
+    let row = |name, of: fn(&Figures) -> String| (name, all.iter().map(|o| of(&o.figures)).collect());
+    let milli = |v: f64| if v > 0.0 { format!("{:.1} mV", 1e3 * v) } else { "None".to_owned() };
+    let quiet: Vec<String> = all.iter().map(|o| milli(o.figures.ripple)).collect();
+    let before: Vec<String> = all.iter().map(|o| milli(o.figures.input_ripple)).collect();
+    vec![
+        ("How it works", all.iter().map(|o| o.kind.to_owned()).collect()),
+        row("Efficiency", |f| {
+            let (a, b) = (100.0 * f.efficiency.0.min(f.efficiency.1), 100.0 * f.efficiency.0.max(f.efficiency.1));
+            if a.round() == b.round() { format!("{a:.0}%") } else { format!("{a:.0} to {b:.0}%") }
+        }),
+        row("Heat", |f| format!("{:.2} W", f.loss)),
+        row("Chip gets", |f| format!("{:.0} °C", f.hot)),
+        ("Output ripple", quiet),
+        ("Input ripple", before),
+        row("Room on the board", |f| format!("{:.0} mm²", f.area)),
+        row("Parts", |f| f.parts.to_string()),
+        row("Price", |f| f.price_class().to_owned()),
+    ]
 }
 
 /// How warm the air around the board is, if nobody says so.

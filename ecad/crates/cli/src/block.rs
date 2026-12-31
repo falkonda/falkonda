@@ -176,22 +176,14 @@ fn supplies(options: &[&str]) -> Result<Vec<Offer>, String> {
 }
 
 fn side_by_side(all: &[Offer]) {
-    let line = |name: &str, of: &dyn Fn(&Offer) -> String| {
-        let cells: Vec<String> = all.iter().map(|o| format!("{:<18}", of(o))).collect();
-        println!("{name:<22}{}", cells.concat().trim_end());
+    let line = |name: &str, cells: &[String]| {
+        let cells: Vec<String> = cells.iter().map(|c| format!("{c:<18}")).collect();
+        println!("{name:<20}{}", cells.concat().trim_end());
     };
-    let milli = |v: f64| if v > 0.0 { format!("{:.1} mV", 1e3 * v) } else { "none".to_owned() };
-    line("", &|o| o.chip.to_owned());
-    line("of these the", &|o| o.best.join(", "));
-    line("comes out of it", &|o| {
-        let (a, b) = o.figures.efficiency;
-        format!("{:.0} to {:.0}%", 100.0 * a.min(b), 100.0 * a.max(b))
-    });
-    line("heat", &|o| format!("{:.2} W", o.figures.loss));
-    line("chip at most", &|o| format!("{:.0} °C", o.figures.hot));
-    line("ripple at the output", &|o| milli(o.figures.ripple));
-    line("ripple at the input", &|o| milli(o.figures.input_ripple));
-    line("room", &|o| format!("{:.0} mm², {} parts", o.figures.area, o.figures.parts));
-    line("price class", &|o| o.figures.price_class().to_owned());
+    line("", &all.iter().map(|o| o.chip.to_owned()).collect::<Vec<_>>());
+    line("The one that is", &all.iter().map(|o| o.best.join(", ")).collect::<Vec<_>>());
+    for (name, cells) in ready::table(all) {
+        line(name, &cells);
+    }
     println!();
 }

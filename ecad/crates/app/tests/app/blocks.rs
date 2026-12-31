@@ -78,7 +78,7 @@ fn a_supply_is_worked_out_while_one_types() {
     p.opens_blocks();
     p.types("12v to 3.3v 1a");
     p.wait(0.05);
-    assert_eq!(p.app.offered_blocks(), ["3.3 V supply"]);
+    assert_eq!(p.app.offered_blocks(), ["3.3 V supply", "Compare 3 supplies for this"]);
     let before = p.sheets().len();
     p.presses(Key::Enter);
     p.wait(0.05);
@@ -93,7 +93,7 @@ fn a_supply_is_worked_out_while_one_types() {
     assert_eq!(p.app.offered_blocks(), ["Supply"]);
     p.presses(Key::Enter);
     p.wait(0.05);
-    assert_eq!(p.app.offered_blocks(), ["3.3 V supply"]);
+    assert!(p.app.offered_blocks().is_empty() && !p.app.offered_supplies().is_empty());
     std::fs::remove_dir_all(dir).unwrap();
 }
 

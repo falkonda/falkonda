@@ -325,6 +325,7 @@ commands! {
     Around "Draw what a chip needs, or join two" "Shift A",
     Feed "Draw a connector for the power" "",
     Blocks "Make or place a block" "Shift B",
+    Supplies "Power supply designer" "",
     Variants "Choose or make a variant" "Shift V",
     Update "Update the board from the schematic" "F8",
     Whole "Place and route in one go" "Shift F8",
@@ -391,7 +392,7 @@ impl Command {
     pub(crate) fn is_for_schematic(self) -> bool {
         use Command::*;
         matches!(self, Fields | Part | Power | Wire | Bus | Label | Unused | Text)
-            || matches!(self, Number | Tidy | Usual | Around | Feed | Signal | Blocks | Plots)
+            || matches!(self, Number | Tidy | Usual | Around | Feed | Signal | Blocks | Supplies | Plots)
     }
 
     /// The name that fits what is open.
@@ -678,6 +679,7 @@ pub struct App {
     pub(crate) made: Option<Weak<Board>>,
     pub(crate) chooser: Option<Chooser>,
     pub(crate) blocks: Option<Blocks>,
+    pub(crate) supplies: Option<crate::supplies::Supplies>,
     pub(crate) variants: Option<Variants>,
     pub(crate) followed: Option<Box<Followed>>,
     pub(crate) shelves: Shelves,
@@ -870,6 +872,7 @@ impl App {
             made: None,
             chooser: None,
             blocks: None,
+            supplies: None,
             variants: None,
             followed: None,
             shelves: Shelves::default(),
@@ -1471,6 +1474,7 @@ impl App {
             Command::Around => self.draw_around(),
             Command::Feed => self.draw_feed(),
             Command::Blocks => self.open_blocks(),
+            Command::Supplies => self.open_supplies("", None),
             Command::Variants => self.open_variants(),
             Command::Usual => self.usual_footprints(),
             Command::Check => {
@@ -1960,6 +1964,7 @@ impl App {
             || self.sheets.is_some()
             || self.followed.is_some()
             || self.blocks.is_some()
+            || self.supplies.is_some()
             || self.variants.is_some()
             || self.chooser.is_some()
     }
@@ -1969,6 +1974,7 @@ impl App {
         self.palette.is_some()
             || self.chooser.is_some()
             || self.blocks.is_some()
+            || self.supplies.is_some()
             || self.variants.is_some()
             || self.typing.is_some()
             || self.menu.as_ref().is_some_and(|m| m.is_long())
@@ -2009,6 +2015,7 @@ impl App {
         let query = self.palette.as_mut().map(|p| p.query_mut());
         let query = query.or(self.chooser.as_mut().map(|c| c.query_mut()));
         let query = query.or(self.blocks.as_mut().map(|b| b.query_mut()));
+        let query = query.or(self.supplies.as_mut().map(|s| s.line()));
         let query = query.or(self.variants.as_mut().map(|v| v.query_mut()));
         let query = query.or(self.new_part.line());
         let query = query.or(self.naming.as_mut().map(|n| n.line()));
@@ -2151,6 +2158,7 @@ impl App {
         }
         if self.chooser.is_some()
             || self.blocks.is_some()
+            || self.supplies.is_some()
             || self.variants.is_some()
             || self.new_part.open
             || self.naming.is_some()

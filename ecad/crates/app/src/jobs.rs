@@ -62,6 +62,11 @@ const SCHEMATIC: &[Entry] = &[
         "Make or place a block",
         "A circuit to use again, such as a USB plug with all it needs",
     ),
+    run(
+        Command::Supplies,
+        "Power supply designer",
+        "Say what goes in and what comes out, and choose among finished supplies",
+    ),
     run(Command::Number, "Number the parts", "R? becomes R1, R2 and so on"),
     run(Command::Tidy, "Tidy up the page", "Parts and wires in good order"),
     run(Command::Signal, "Follow a signal", "Through all sheets, from its source to its end"),

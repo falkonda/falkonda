@@ -37,11 +37,34 @@ that chip with all its lines and parts.
 
 **Mark all** says of all other open pins of a chip that they stay unused.
 
+## Power supply designer
+
+*Schematic → Power supply designer* works out a supply from what you type:
+
+1. Type what goes in and what shall come out: `12 V battery, 5 V at 3 A, quiet`, `usb to 3.3V 500mA` or
+   `9-15V to 1.8V 1A small`. Words that count: quiet, cool, small, cheap.
+2. Two or three finished supplies stand side by side, with their efficiency, heat, ripple, size and price class. Click one, or
+   go through them with the arrow keys. Below is why each part has its value, and what you have to check.
+3. **Put it on the page** adds it as a block with a page of its own. Connect its pins VIN and VOUT.
+
+When you update the board (`F8`), its parts come with a finished layout: the capacitor at the switch and the chip
+closest to each other, wide copper where much current flows, and vias down to the ground.
+
+All numbers are worked out from the makers' data sheets. The coil is taken as a usual one of its size, so compare the
+one you buy with the two limits that stand there. What can't be done says why, and never offers a chip whose data
+sheet was not read. Input voltages that can be above and below the output are not possible yet.
+
+```text
+ecad block my-board.kicad_sch ready supply "12 V battery, 5 V at 3 A, quiet" --try
+```
+
+shows the same table, and without `--try` it puts the first one on the page (`--chip NAME` takes another).
+
 ## Order
 
 - **Tidy up the page** (`Shift T`) puts parts and wires in good order. What is connected stays the same.
 - **Blocks** (`Shift B`) are circuits to use again, also in other projects and
-  [with their finished layout](place-and-route.md#use-a-finished-layout-again). A USB-C input and supplies are ready-made.
+  [with their finished layout](place-and-route.md#use-a-finished-layout-again). A USB-C input and [supplies](#power-supply-designer) are ready-made.
 - **Follow a signal** (`S`) shows its way through all sheets.
 - **Open the file of any sheet** and the whole design opens, at that sheet.
 - **Variants** (`Shift V`) are the same board with other parts on it.
