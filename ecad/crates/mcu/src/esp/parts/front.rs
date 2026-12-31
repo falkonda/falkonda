@@ -113,7 +113,12 @@ impl Front {
 
     /// What all registers hold after a reset: those that the parts look at, and the own ones behind them.
     pub fn resets(&self, usual: &[(u32, u32)], own: &[(u32, u32)]) -> Vec<(u32, u32)> {
-        let is_replaced = |at: u32| self.pieces.contains(&(at & !(PIECE - 1)));
+        // Files say nothing about a few that are the same in both.
+        let is_unknown = |to: u32| self.piece(to) == to && !own.iter().any(|r| r.0 & !(PIECE - 1) == to);
+        let is_replaced = |at: u32| {
+            let to = at & !(PIECE - 1);
+            self.pieces.contains(&to) && !is_unknown(to)
+        };
         let mut all: BTreeMap<u32, u32> =
             usual.iter().copied().filter(|r| !is_replaced(r.0)).collect();
         for (at, value) in own {
@@ -179,6 +184,7 @@ impl Parts {
     ) -> Option<u32> {
         let special = match front.model {
             Model::C3 => self.read_c3(at, now, space),
+            Model::H2 => self.read_h2(at),
             Model::C6 => None,
         };
         if special.is_some() {
@@ -208,6 +214,7 @@ impl Parts {
     ) -> Option<()> {
         let is_done = match front.model {
             Model::C3 => self.write_c3(at, value, now, space),
+            Model::H2 => self.write_h2(at, value, now),
             Model::C6 => false,
         };
         if is_done {

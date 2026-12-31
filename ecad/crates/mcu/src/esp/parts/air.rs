@@ -79,7 +79,8 @@ struct Form {
 impl Form {
     fn of(model: Model) -> Form {
         match model {
-            Model::C6 => Form { bits: 14, before: 8, head: 92, size: 84 },
+            // It has no Wi-Fi, so nothing asks.
+            Model::C6 | Model::H2 => Form { bits: 14, before: 8, head: 92, size: 84 },
             Model::C3 => Form { bits: 12, before: 0, head: 48, size: 44 },
         }
     }
