@@ -316,6 +316,11 @@ const WORDS: &[(Command, &[Origin], &[&str])] = &[
     (Command::Simulate, &[Altium], &["Power Analyzer", "PDN"]),
     (Command::Simulate, &[OrCad], &["IR Drop"]),
     (
+        Command::Ages,
+        &[],
+        &["Lifetime", "Wear", "MTBF", "Reliability", "Battery life", "Endurance", "Derating", "Worn out", "End of life", "Relay life"],
+    ),
+    (
         Command::Broken,
         &[],
         &["FMEA", "Failure modes", "Failure analysis", "Single fault", "Fault injection", "Test coverage", "Safety review"],

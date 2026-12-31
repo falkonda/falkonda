@@ -17,6 +17,7 @@ pub use run::{Shine, Shown, Worker};
 pub use scope::Seen;
 pub use wifi::Radio;
 
+use crate::ages::Counted;
 use crate::app::{App, Command};
 use crate::document::{Document, Target};
 use crate::facts::connected;
@@ -24,7 +25,7 @@ use crate::icons::Icon;
 use crate::line::Line;
 use crate::theme::{self, Color};
 use crate::ui::{Area, Side, Ui, id, text};
-use ecad_bench::{Hand, Loose, Told, Touch, Wifi};
+use ecad_bench::{Hand, Loose, Told, Touch, Wifi, Worn};
 use ecad_board::{Board, Layer, NetId};
 use ecad_geom::{Pt, Rect, pt};
 use ecad_schematic::Design;
@@ -179,6 +180,13 @@ impl Default for Live {
 }
 
 impl Live {
+    /// How often relays switched and memories were written since the board was plugged in.
+    fn counted(&self) -> Vec<Counted> {
+        let seconds = self.shown.time;
+        let own = |w: &Worn| Some(Counted { part: self.parts.get(w.part as usize)?.0.clone(), count: w.count, seconds });
+        self.shown.worn.iter().filter_map(own).collect()
+    }
+
     /// What the board does now.
     pub fn shown(&self) -> &Shown {
         &self.shown
@@ -449,6 +457,10 @@ impl App {
 
     /// Ends the simulation. What was set by hand is kept.
     fn pull_out(&mut self) {
+        let counted = self.live.counted();
+        if !counted.is_empty() {
+            self.ages.counted = counted;
+        }
         let live = &mut self.live;
         (live.table, live.seen, live.shown) = (None, Weak::new(), Shown::default());
         (live.grab, live.pressed, live.knob) = (None, None, None);

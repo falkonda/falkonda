@@ -17,9 +17,13 @@ use crate::made::By;
 use crate::note::{Note, degrees};
 use crate::state::Other;
 use crate::view::View;
-use crate::{Bench, Runs, State, Work, relay, three};
+use crate::{Bench, Runs, Settings, State, Work, all_pins, filled, relay, three};
 use ecad_board::{Board, NetId};
-use ecad_roles::Kind;
+use ecad_heat::Body;
+use ecad_intent::Intent;
+use ecad_roles::{Drawn, Kind, Roles};
+use ecad_rules::{NoShapes, Rules};
+use ecad_schematic::Design;
 use read::{Figures, figures, has_word};
 use rules::YEAR;
 use std::collections::HashMap;
@@ -90,6 +94,41 @@ impl Wears {
             Wears::Plug => "Life = 1500 times",
             Wears::Button | Wears::Knob => "Life = 100000 times",
             Wears::Other => "Life = 10000 h, or 5000 times",
+        }
+    }
+
+    /// The fields of a part that tell it, each with an example.
+    pub fn fields(self) -> &'static [(&'static str, &'static str)] {
+        match self {
+            Wears::Capacitor => &[("Life", "2000 h at 105 °C")],
+            Wears::Contacts => &[("Life", "100000 at 10 A"), ("Switches", "3 A, 2 A motor or 0.5 A lamp")],
+            Wears::Fan => &[("Life", "50000 h at 40 °C")],
+            Wears::Motor => &[("Life", "1000 h")],
+            Wears::Filament => &[("Life", "1500 h at 14 V")],
+            Wears::Light => &[("Life", "50000 h at 85 °C")],
+            Wears::Accumulator => &[("Life", "500 charges"), ("Capacity", "1200 mAh")],
+            Wears::Cell => &[("Capacity", "225 mAh")],
+            Wears::Memory | Wears::Button | Wears::Knob => &[("Life", "100000 times")],
+            Wears::Plug => &[("Life", "1500 times")],
+            Wears::Other => &[("Life", "10000 h, or 5000 times")],
+        }
+    }
+
+    /// Whether what stands in one of these fields, or in `Used`, tells what is needed.
+    pub fn reads(self, field: &str, text: &str) -> bool {
+        let life = |f: Figures| match self {
+            Wears::Capacitor | Wears::Fan | Wears::Light => !f.hours_by_celsius().is_empty(),
+            Wears::Contacts => !f.times_by_amps().is_empty(),
+            Wears::Motor => f.hours().is_some(),
+            Wears::Filament => !f.hours_by_volts().is_empty(),
+            Wears::Other => f.hours().is_some() || f.times().is_some(),
+            _ => f.times().is_some(),
+        };
+        match field {
+            "Life" => figures(text).is_some_and(life),
+            "Capacity" => figures(text).is_some_and(|f| f.capacity.is_some()),
+            "Switches" => switches(text).is_some(),
+            _ => often(text).is_some(),
         }
     }
 
@@ -300,9 +339,27 @@ impl Age {
 #[derive(Clone, PartialEq, Default, Debug)]
 pub struct Ages {
     pub all: Vec<Age>,
+    /// The name and the value of each part of the board.
+    pub parts: Vec<(String, String)>,
 }
 
 impl Ages {
+    /// Works them out for a board. `design` is its schematic, if there is one.
+    pub fn of(board: Board, design: Option<&Design>, know: &Settings) -> Result<Ages, String> {
+        let board = filled(board)?;
+        let roles = Roles::with_pins(&board, &Drawn::default(), &all_pins(&board, design));
+        let intent = Intent::of(&board, &roles, &Rules::load(&board, &NoShapes));
+        let bench = Bench::new(&board, &roles, &intent, know);
+        let body = Body::new(&board).ok_or("this board has no outline yet")?;
+        let runs = bench.run_all(&body)?;
+        Ok(bench.ages(&runs, &bench.lives(&runs)))
+    }
+
+    /// The name of a part.
+    pub fn name(&self, part: u32) -> &str {
+        self.parts.get(part as usize).map_or("", |p| &p.0)
+    }
+
     /// Those with a number, what goes first at the beginning.
     pub fn first(&self, habits: &Habits) -> Vec<(&Age, [Until; 2])> {
         let mut out: Vec<_> = self.all.iter().filter_map(|a| Some((a, a.until(habits)?))).collect();
@@ -326,9 +383,9 @@ impl Ages {
     }
 
     /// One sentence for all of it.
-    pub fn sums_up(&self, board: &Board, habits: &Habits) -> String {
+    pub fn sums_up(&self, habits: &Habits) -> String {
         let first = self.first(habits);
-        let name = |a: &Age| board.footprints[a.part as usize].reference().to_owned();
+        let name = |a: &Age| self.name(a.part);
         let hidden = self.all.len() - first.len();
         let rest = match hidden {
             0 => String::new(),
@@ -351,11 +408,11 @@ impl Ages {
     }
 
     /// A table that other programs open.
-    pub fn csv(&self, board: &Board, habits: &Habits) -> String {
+    pub fn csv(&self, habits: &Habits) -> String {
         let mut out = String::from("Part,Value,What wears,Normal use,All chips at their most,Used,Promised,Here,What helps\n");
         let mut row = |part: u32, cells: [&str; 7]| {
-            let f = &board.footprints[part as usize];
-            let all = [f.reference(), f.value()].into_iter().chain(cells);
+            let (name, value) = &self.parts[part as usize];
+            let all = [name.as_str(), value].into_iter().chain(cells);
             let quoted: Vec<String> = all.map(|c| format!("\"{}\"", c.replace('"', "\"\""))).collect();
             out += &(quoted.join(",") + "\n");
         };
@@ -534,7 +591,8 @@ impl Bench<'_> {
             });
             all.push(Age { part, wears, known });
         }
-        Ages { all }
+        let parts = (0..self.parts.len() as u32).map(|p| (view.name(p), view.footprint(p).value().to_owned())).collect();
+        Ages { all, parts }
     }
 
     fn capacitor(&self, l: &Life) -> Age {

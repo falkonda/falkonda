@@ -133,7 +133,7 @@ pub struct Conflict {
 }
 
 /// What the person knows better.
-#[derive(Clone, Debug)]
+#[derive(Clone, PartialEq, Debug)]
 pub struct Settings {
     /// Voltages of supplies.
     pub volts: Vec<(NetId, f64)>,

@@ -359,6 +359,7 @@ fn about(command: Command) -> Option<&'static str> {
         Arrange | Keep | Repeat => "placement",
         Check => "checks",
         Simulate => "heat",
+        Ages => "heat",
         Live | FirstOn | Broken => "current",
         Make => "files",
         BoardText => "silkscreen",
