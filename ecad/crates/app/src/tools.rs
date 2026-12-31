@@ -249,6 +249,7 @@ commands! {
     Plots "SPICE simulation" "Shift F11" Simulate Plots Page Symbols "The circuit in plots: voltages and currents over time and frequency",
     Simulate "Power and thermal analysis" "F10" Simulate Heat Board Parts "How warm it gets, and where voltage is lost",
     Shocks "ESD and surge" "Alt F11" Simulate Spark Board Parts "What a static spark or a coil that is switched off breaks, and the cure",
+    Conducted "Conducted emissions" "Alt F10" Simulate Quiet Board Parts "Noise on the supply cable against CISPR and FCC, and the filter for it",
     Broken "Failure analysis" "Alt F12" Simulate Broken Board Parts "Breaks each part once: what dies, and whether your test finds it",
     Ages "Lifetime" "Alt A" Simulate Hourglass Board Parts "What ages, and when: relays, fans, batteries, lamps, memories",
     Analyzer "Network analyzer" "F12" Simulate Analyzer Board Parts "Measures antennas, coils and fast lines",

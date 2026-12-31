@@ -74,7 +74,7 @@ Most of what is over 2 % are tables that contradict each other, or steps of up t
 
 ngspice did not come to an end within 100 s with DDR_A0. The loss that this leaves out changes 2 to 7 % on that board.
 
-On that board (its file says no stack, so the usual one) all 162 ways of its fast signals arrive, by the files of both makers. Counted to 0 V, the resistors at the ends of its address lines shut them all.
+On that board (its file says no stack, so the usual one) none of the 162 ways of its fast signals is shut; those of the DDR3 go by the files of both makers. Counted to 0 V, the resistors at the ends of its address lines shut them all.
 
 No eye of these was compared with a measured one.
 
