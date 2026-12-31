@@ -358,3 +358,91 @@ pub(crate) fn micro_mate() -> Vec<(String, String)> {
     }
     out
 }
+
+/// UMPT and UMPS: blades for power from board to board.
+pub(crate) fn micro_power() -> Vec<(String, String)> {
+    // How wide the pads are, how much longer than its contacts the body is, and how wide; how far beyond
+    // the last contact the holes of the tabs are, where they are at the left and at the right, and the
+    // openings for the paste that fills them: how far beyond the contact, and where.
+    let kinds = [
+        (
+            "UMPT",
+            "Terminal",
+            "Blades",
+            1.25,
+            7.3,
+            7.6,
+            3.85,
+            [-1.2, -1.7],
+            3.85,
+            [-1.54, -2.04],
+            2.68,
+        ),
+        (
+            "UMPS",
+            "Socket",
+            "Socket",
+            1.3,
+            5.05,
+            6.2,
+            2.0,
+            [-1.5, -1.0],
+            2.725,
+            [-1.89, -0.89 - 0.5],
+            2.78,
+        ),
+    ];
+    let mut out = Vec::new();
+    for (kind, word, what, wide, more, deep, tab, left, open, paste, apart) in kinds {
+        for count in 2..=10 {
+            let xs: Vec<f64> = row(count, 0).iter().map(|x| x * 2.0).collect();
+            let end = xs[count - 1];
+            for is_welded in [false, true] {
+                let mut pads: Vec<Pad> = xs
+                    .iter()
+                    .enumerate()
+                    .map(|(i, &x)| pad(i + 1, (x, 0.0), (wide, 3.5)))
+                    .collect();
+                if is_welded {
+                    for (side, i) in [(-1.0, 0), (1.0, 1)] {
+                        for y in [left[i], left[i] + 2.0] {
+                            pads.push(Pad {
+                                number: "MP".to_owned(),
+                                at: (side * (end + tab), y),
+                                size: (1.3, 1.3),
+                                hole: Some(0.8),
+                            });
+                        }
+                        for y in [paste[i], paste[i] + apart] {
+                            pads.push(Pad::paste((side * (end + open), y), (2.45, 2.28)));
+                        }
+                    }
+                }
+                let half = end + more / 2.0 + 1.0;
+                let (weld, tabs, end, held) = match is_welded {
+                    true => ("-W", "-1MP", "_WeldTab", ", with tabs to solder"),
+                    false => ("", "", "", ""),
+                };
+                out.push(
+                    Plug {
+                        library: "Connector_Samtec_MicroPower",
+                        name: format!(
+                            "Samtec_{kind}-{count:02}-XX.X-X-V-S{weld}_1x{count:02}{tabs}_P2.0mm_{word}{end}"
+                        ),
+                        about: format!(
+                            "{what} for power from board to board, Samtec {kind}-{count:02}, {count} contacts, \
+                             2 mm pitch{held}"
+                        ),
+                        tags: "samtec mpower board to board power",
+                        body: [(-half, -deep / 2.0), (half, deep / 2.0)],
+                        pads,
+                        has_model: false,
+                        key: 0.0,
+                    }
+                    .file(),
+                );
+            }
+        }
+    }
+    out
+}

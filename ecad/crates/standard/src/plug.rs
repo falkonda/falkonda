@@ -41,9 +41,23 @@ impl Pad {
         Pad { number: String::new(), at, size: (size, size), hole: Some(hole) }
     }
 
+    /// An opening for solder paste alone, that flows into a hole nearby.
+    pub fn paste(at: Point, size: Point) -> Pad {
+        Pad { number: String::new(), at, size, hole: None }
+    }
+
     fn write(&self, is_first: bool) -> String {
         let (x, y) = self.at;
         let (w, h) = self.size;
+        if self.hole.is_none() && self.number.is_empty() {
+            return format!(
+                "(pad \"\" smd rect (at {} {}) (size {} {}) (layers \"F.Paste\"))",
+                mm(x),
+                mm(y),
+                mm(w),
+                mm(h)
+            );
+        }
         let Some(hole) = self.hole else {
             return format!(
                 "(pad \"{}\" smd roundrect (at {} {}) (size {} {}) \

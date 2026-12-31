@@ -209,6 +209,11 @@ pub fn libraries() -> Vec<Library> {
             footprints: samtec_fast::micro_mate(),
         },
         Library {
+            name: "Connector_Samtec_MicroPower",
+            description: "Connectors from board to board for power, 2 mm, Samtec UMPT and UMPS",
+            footprints: samtec_fast::micro_power(),
+        },
+        Library {
             name: "Connector_Samtec_HLE_SMD",
             description: "Low sockets with two rows for the surface, Samtec HLE",
             footprints: samtec::sockets(),
