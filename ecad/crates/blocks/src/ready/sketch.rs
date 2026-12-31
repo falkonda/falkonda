@@ -150,17 +150,29 @@ pub fn sketch(chip: &Chip, why: String, bits: &[Bit]) -> (Drawing, At) {
     }
     d.wire(&[(start, RAIL), (x, RAIL)]);
     // A pin that says it is an output does not go together with the sign for a source.
-    if !chip.symbol.contains(":SGM66") && !chip.symbol.contains("Linear") {
+    if !chip.symbol.contains(":SGM66") && !chip.symbol.contains(":SGM62") && !chip.symbol.contains("Linear") {
         d.flag((x - 4, RAIL));
     }
     d.ports.push(("VOUT".into(), Shape::Output, (x, RAIL), true));
 
     // What only the chip needs.
-    let mut x = 22;
+    let (mut x, mut below) = (22, BELOW + 16);
     for b in bits {
         let (a, z) = b.between;
         match (a, z) {
             (Net::In | Net::Out | Net::Feedback, Net::Ground) | (Net::Switch, Net::Ground | Net::Out) | (Net::Out, Net::Feedback) => {}
+            // The two that set the loop stand on each other.
+            (Net::Compare, Net::Middle) => {
+                d.wire(&[(x, BELOW), (x, BELOW - 2)]);
+                d.label(name(a), (x, BELOW - 2), (0, -1));
+                b.draw(&mut d, (x, BELOW + 3), 0);
+                for c in on(Net::Middle, Net::Ground) {
+                    c.hang(&mut d, (x, BELOW + 6));
+                }
+                below = BELOW + 22;
+                x += GAP;
+            }
+            (Net::Middle, _) => {}
             (_, Net::Ground) => {
                 d.wire(&[(x, BELOW), (x, BELOW - 2)]);
                 d.label(name(a), (x, BELOW - 2), (0, -1));
@@ -178,5 +190,5 @@ pub fn sketch(chip: &Chip, why: String, bits: &[Bit]) -> (Drawing, At) {
             }
         }
     }
-    (d, (12, if x > 22 { BELOW + 16 } else { BELOW }))
+    (d, (12, if x > 22 { below } else { BELOW }))
 }

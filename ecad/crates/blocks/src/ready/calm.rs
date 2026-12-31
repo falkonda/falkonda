@@ -191,6 +191,7 @@ impl Circuit {
 }
 
 /// Whether a part between these two belongs to the loop, and may be changed to calm it.
+#[allow(dead_code)]
 pub fn is_of_loop(between: (Net, Net)) -> bool {
     matches!(between, (Net::Compare, _) | (_, Net::Compare) | (Net::Middle, _) | (_, Net::Middle))
 }

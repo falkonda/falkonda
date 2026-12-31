@@ -582,7 +582,7 @@ impl Plan<'_> {
                 self.at_amplifier(&circuit.parts, usual.crossing);
                 let word = if least >= CALM { "calm" } else { "NOT calm" };
                 self.check.push(format!(
-                    "Its control loop is {word}: it crosses at {} with {:.0}° left, and {least:.0}° at worst, with its parts cold, hot and old, at each \
+                    "Its control loop is {word}: it crosses at {} with a margin of {:.0}°, and {least:.0}° at worst, with its parts cold, hot and old, at each \
                      input and load. Against seven measured loops this was off by 6° on average and 11° at most.",
                     text(usual.crossing.round(), "Hz"),
                     usual.degrees
@@ -594,7 +594,7 @@ impl Plan<'_> {
                 text((hertz / 100.0).round() * 100.0, "Hz")
             )),
             Steady::Silent => self.check.push(
-                "Its control loop is in the chip, and its datasheet does not say how far it is from swinging, so nobody knows it. It rests on staying near \
+                "Its control loop is in the chip, and its datasheet does not say how far it is from swinging, so its margin is not known. It rests on staying near \
                  the coil and capacitors of the datasheet."
                     .into(),
             ),

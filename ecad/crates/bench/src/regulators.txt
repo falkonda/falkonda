@@ -166,7 +166,10 @@ AP3441 switching 0.6 -
 AP62200 switching 0.8 -
 AP62300 switching 0.8 -
 AP63200 switching 0.8 -
+SGM61060 switching 0.6 -
 SGM61137 switching 0.6015 -
+SGM61162 switching 0.604 -
+SGM62112 switching 0.5 -
 SGM61630 switching 0.75 -
 SGM66051 switching 0.495 -
 AP63300 switching 0.8 -
