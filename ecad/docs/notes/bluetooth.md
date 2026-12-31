@@ -36,6 +36,7 @@ Espressif doesn't describe it. This was found by watching what its library write
 - `air/src/sensor.rs`: the phone joins the sensor and understands it.
 - `bench/tests/esp.rs`, `two_chips_find_each_other` (asks for two programs that aren't in the repository): Espressif's examples Client and Server on two chips of one board; one reads "Hello World" and is told each second. 6 s of both took 0.9 s.
 - Espressif's examples Scan and Client with the sensor: found with its name, joined, read, told.
+- MicroPython 1.29 for the ESP32-C6, with its own module `bluetooth`: as the one that offers (joined, listened to, written) and as the one that looks (found the thermometer, joined it, read 21.5).
 - Programs that aren't in the repository, as they hold libraries of others: Espressif's examples Server, MultiService, UART and HID_Keyboard for the Arduino core 4.0.0, and one with a temperature that tells and a lamp that is written. Links stay for minutes without a lost message, at about nine times real time on a whole board.
 
 ## Known gaps
