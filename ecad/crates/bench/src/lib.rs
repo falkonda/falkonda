@@ -37,7 +37,9 @@ mod guard;
 mod heat;
 mod input;
 mod known;
+mod life;
 mod live;
+mod lost;
 mod made;
 mod module;
 mod noise;
@@ -65,6 +67,8 @@ pub use element::{Curve, Does, Element, End};
 pub use fault::{Case, Cases, Fault, Suspect, Verdict};
 pub use first::{Act, First, Step, Tips};
 pub use input::Input;
+pub use life::{Aging, Endures, LONGEST, Lasts, Life, hours, years};
+pub use lost::{Along, Lost, color as color_of_loss, marks};
 pub use ecad_mcu::{Firmware, open as open_firmware, read as read_firmware};
 pub use live::{
     Heard, RATE, together,
