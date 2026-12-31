@@ -18,8 +18,11 @@ use std::time::{Duration, Instant};
 #[global_allocator]
 static MEMORY: Counting = Counting;
 
-/// Seconds that one file may take.
-const SECONDS: u64 = 10;
+/// Seconds that one file may take. This build is about four times slower than the app, on fewer cores.
+fn seconds(reader: &Reader) -> u64 {
+    let set = std::env::var("HARM_SECONDS").ok().and_then(|s| s.parse().ok());
+    set.unwrap_or(if reader.name == "kicad-board-checks" { 40 } else { 10 })
+}
 
 fn main() -> ExitCode {
     let mut args: Vec<String> = std::env::args().skip(1).collect();
@@ -51,7 +54,7 @@ fn main() -> ExitCode {
             let mut done = Ok(());
             on_small_stack(|| {
                 let place = Place::new();
-                let watched = watch::start(&place.0.join("why"), SECONDS);
+                let watched = watch::start(&place.0.join("why"), seconds(reader));
                 done = place.read(reader, file, &data, &watched);
             });
             if let Err(why) = done {
@@ -299,7 +302,7 @@ fn keep(finds: &Path, file: &Path, why: &str) -> Option<String> {
 fn work_on(reader: &Reader, own: &Path, end: Duration) {
     let begin = Instant::now();
     let place = Place::new();
-    let watched = watch::start(&own.join("why"), SECONDS);
+    let watched = watch::start(&own.join("why"), seconds(reader));
     let finds = own.join("finds");
     let mut seen = Seen::new();
     let corpus = own.join("corpus");

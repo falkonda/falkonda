@@ -41,7 +41,14 @@ impl Value {
 
 /// Reads the words of a statement. Parentheses and commas separate words, as spaces do.
 pub(crate) fn scan(text: &str) -> Vec<Item> {
-    let mut scanner = Scanner { text, at: 0, left: 100_000 + 4 * text.len() };
+    scan_at(text, 0)
+}
+
+/// Lists in lists, of which no model has any.
+const DEEPEST: usize = 20;
+
+fn scan_at(text: &str, depth: usize) -> Vec<Item> {
+    let mut scanner = Scanner { text, at: 0, depth, left: 100_000 + 4 * text.len() };
     let mut items = Vec::new();
     while let Some(item) = scanner.item() {
         items.push(item);
@@ -52,6 +59,7 @@ pub(crate) fn scan(text: &str) -> Vec<Item> {
 struct Scanner<'a> {
     text: &'a str,
     at: usize,
+    depth: usize,
     /// So much may still be read in vain. In a line of open brackets each word looks like a long expression.
     left: usize,
 }
@@ -98,12 +106,12 @@ impl<'a> Scanner<'a> {
 
     /// The values after an equals sign.
     fn list(&mut self) -> Value {
-        if self.text[self.at..].starts_with('[') {
+        if self.depth < DEEPEST && self.text[self.at..].starts_with('[') {
             self.at += 1;
             let rest = &self.text[self.at..];
             let end = rest.find(']').unwrap_or(rest.len());
             self.at = (self.at + end + 1).min(self.text.len());
-            let mut values = scan(&rest[..end]).into_iter().map(|item| item.value);
+            let mut values = scan_at(&rest[..end], self.depth + 1).into_iter().map(|item| item.value);
             let mut first = values.next().unwrap_or_else(|| Value::word(""));
             first.more = values.collect();
             return first;
