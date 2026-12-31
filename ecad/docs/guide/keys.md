@@ -37,6 +37,7 @@ Falkonda's own.
 | `Shift F8` | place and route in one go |
 | `Alt F8` | smaller, cheaper or cooler boards |
 | `F9` | scripts |
+| `Shift F9` | remarks on the design, and the review |
 | `F10` | power and heat |
 | `Shift F10` | first switch-on of the real board |
 | `F11` | switch the board on |

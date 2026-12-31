@@ -16,6 +16,7 @@ State: 30 December 2026.
 - The window looks for the state that both started from: the kept one or commit of which theirs has changed the least.
 - `ecad merge --git` writes `.gitattributes` and a merge driver into the settings of that copy. Git does not take drivers from the
   repository itself, so each person runs it once.
+- The same command writes the rule for `NAME.remarks`, which needs no driver: [remarks](remarks.md).
 - Schematics: pages are matched by their place beside the first one (`by_place`).
 
 **Checked** by the tests of both crates, `crates/app/tests/app/differs.rs`, a real git merge, and vme-wren merged with itself changed on two
