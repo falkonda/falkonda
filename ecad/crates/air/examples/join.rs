@@ -11,7 +11,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let seconds: f64 = args.get(1).map_or(Ok(1.0), |s| s.parse())?;
     let has = |word: &str| args.iter().any(|a| a == word);
     let shows = has("frames");
-    let mut esp = Esp::new(&std::fs::read(path)?, 4 << 20, 40e6);
+    let mut esp = Esp::new(ecad_mcu::EspModel::C6, &std::fs::read(path)?, 4 << 20, 40e6);
     let settings = Settings { has_internet: has("internet"), ..Settings::default() };
     let mut world = World::new(settings, Net::today());
     let begun = std::time::Instant::now();
