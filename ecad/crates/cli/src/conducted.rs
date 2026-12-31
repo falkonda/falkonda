@@ -104,7 +104,7 @@ pub fn run(file: &str, options: &[&str]) -> crate::Outcome {
         }
         let filters = entry.filters(rule, room);
         if filters.is_empty() {
-            wrapped(bench.none_says(entry), "  ");
+            wrapped(&bench.none_says(entry, rule, room), "  ");
             continue;
         }
         println!("\n  Filters at the plug, the smallest first, with {} dB of room", ecad_bench::three(room));

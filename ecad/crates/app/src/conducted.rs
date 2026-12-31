@@ -48,7 +48,7 @@ pub struct Item {
     pub restless: Option<Says>,
     pub offers: Vec<Offer>,
     /// Why there is none though it is needed.
-    pub none: Option<&'static str>,
+    pub none: Option<String>,
     lines: Vec<Line>,
 }
 
@@ -84,7 +84,7 @@ impl Found {
                 says: bench.entry_says(&entry, rule),
                 restless: bench.restless_says(&entry),
                 offers: offers.collect(),
-                none: (is_needed && tried.is_empty()).then(|| bench.none_says(&entry)),
+                none: (is_needed && tried.is_empty()).then(|| bench.none_says(&entry, rule, ROOM)),
                 lines: entry.heard(&setup, &Filter::default()),
                 entry,
             }
@@ -380,7 +380,7 @@ impl Conducted {
             says(ui, y, &format!("{}.", restless.head), body.medium());
             says(ui, y, &format!("{} What helps: {}.", restless.what, restless.cure), body);
         }
-        if let Some(why) = item.none {
+        if let Some(why) = &item.none {
             says(ui, y, why, body);
         }
         if item.offers.is_empty() {

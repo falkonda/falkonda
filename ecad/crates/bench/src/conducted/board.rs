@@ -1,7 +1,7 @@
 //! The board as it is seen from its plug.
 
 use super::sender::{Flow, Sender};
-use super::{Conducted, Entry, FROM_STEADY, Ports, limits::TO};
+use super::{Beside, Conducted, Entry, FROM_STEADY, Ports, limits::TO};
 use crate::element::{Does, Element, End};
 use crate::input::Input;
 use crate::known;
@@ -10,10 +10,10 @@ use crate::web::{Link, Web};
 use crate::{Bench, State};
 use ecad_board::NetId;
 use ecad_copper::{Grounds, Picture};
-use ecad_geom::MM;
+use ecad_geom::{MM, Pt};
 use ecad_roles::NetKind;
 use rayon::prelude::*;
-use std::collections::HashSet;
+use std::collections::{BTreeSet, HashSet};
 use std::f64::consts::PI;
 
 const PER_DECADE: f64 = 40.0;
@@ -123,7 +123,10 @@ impl Bench<'_> {
         let own = |end: End| end.net(&view).filter(|n| nets.contains(n));
         let is_low = |end: End| end.net(&view).is_none_or(|n| view.roles.kind(n) == NetKind::Ground);
         let mut web = Web::default();
-        let plug = web.place(part, input.net);
+        // Behind a filter the supply is known by the net that the converters hang on, not by that of the plug.
+        let mut touched = view.footprint(part).pads.iter().map(|p| p.net);
+        let on_plug = if touched.clone().any(|n| n == input.net) { input.net } else { touched.find(|n| nets.contains(n))? };
+        let plug = web.place(part, on_plug);
         let mut senders: Vec<(Sender, usize)> = Vec::new();
         let mut silent: Vec<(u32, usize)> = Vec::new();
         let (mut watts, mut fastest) = (0.0, 0.0f64);
@@ -200,7 +203,19 @@ impl Bench<'_> {
         web.prepare();
         let all: Vec<(u32, usize)> = senders.iter().map(|(s, place)| (s.part, *place)).chain(silent).collect();
         let places: Vec<usize> = [plug].into_iter().chain(all.iter().map(|a| a.1)).collect();
-        let ports = Ports::of(&web, &places);
+        let mut ports = Ports::of(&web, &places);
+        // A converter behind a filter that is on the board already passes its field on in front of the filter.
+        let doors = all.iter().map(|&(_, place)| {
+            let net = web.places[place].1;
+            let ends = web.links.iter().filter_map(|l| Some([l.0, l.1?])).flatten();
+            let own = ends.filter(|&end| net != on_plug && web.places[end].1 == net);
+            own.collect::<BTreeSet<usize>>().into_iter().collect()
+        });
+        let doors: Vec<Vec<usize>> = doors.collect();
+        if doors.iter().any(|d| !d.is_empty()) {
+            let near = all.iter().map(|a| self.near(&web, a.1, on_plug)).collect();
+            ports.beside = Beside { hands: ports.handed(&web, plug, &doors), near };
+        }
         // On a board whose tracks aren't laid yet, nothing leads from the plug to a converter.
         if let Some(i) = (0..all.len()).find(|&i| !ports.is_joined(i)) {
             let plug = view.part(part).reference.clone();
@@ -215,9 +230,9 @@ impl Bench<'_> {
         };
         let amps = most.amps[input.element].iter().fold(0.0f64, |m, a| m.max(a.abs()));
         let mut others = view.footprint(part).pads.iter().map(|p| p.net);
-        let is_alone = others.all(|n| n == input.net || n.0 == 0 || view.roles.kind(n) == NetKind::Ground);
+        let is_alone = others.all(|n| n == on_plug || n.0 == 0 || view.roles.kind(n) == NetKind::Ground);
         Some(Entry {
-            net: input.net,
+            net: on_plug,
             part,
             volts: input.volts,
             lowest,
@@ -251,6 +266,17 @@ impl Bench<'_> {
             (Flow::Steps { amps, more: makes * (1.0 - duty) / (henries * hertz), duty }, takes, duty)
         };
         Some(Sender::new(e.part, told, SWITCHES, flow, jumps, duty))
+    }
+
+    /// How near to a converter the copper between the plug and a filter on the board comes, in millimetres.
+    fn near(&self, web: &Web, converter: usize, on_plug: NetId) -> f64 {
+        let view = self.view();
+        let (part, net) = web.places[converter];
+        let spots = |part: u32, net: NetId| view.footprint(part).pads.iter().filter(move |p| p.net == net).map(|p| p.position);
+        let front = web.places.iter().filter(|p| p.1 == on_plug && p.0 != part && self.board.footprints.get(p.0 as usize).is_some());
+        let front: Vec<_> = front.flat_map(|p| spots(p.0, on_plug)).collect();
+        let apart = |a: Pt| front.iter().map(|b| a.distance(*b) / f64::from(MM)).fold(f64::MAX, f64::min);
+        spots(part, net).map(apart).fold(f64::MAX, f64::min)
     }
 
     /// From what jumps at a converter to the table below the device, in farads.
@@ -298,6 +324,24 @@ impl Ports {
         let count = ((TO / FROM_STEADY).log10() * PER_DECADE).ceil() as usize;
         let hertz: Vec<f64> = (0..=count).map(|i| FROM_STEADY * 10_f64.powf(i as f64 / PER_DECADE)).collect();
         let ohms = hertz.par_iter().map(|&h| web.solve(h, false, places, places).concat()).collect();
-        Ports { hertz, count: places.len(), ohms }
+        Ports { hertz, count: places.len(), ohms, beside: Beside::default() }
+    }
+
+    /// What of a voltage at the inner end of a filter on the board is left at its plug, for each converter and frequency.
+    /// `doors` are these ends.
+    fn handed(&self, web: &Web, plug: usize, doors: &[Vec<usize>]) -> Vec<Vec<f64>> {
+        let mut asked: Vec<usize> = doors.concat();
+        asked.sort_unstable();
+        asked.dedup();
+        let at: Vec<usize> = asked.iter().copied().chain([plug]).collect();
+        let one = |&hertz: &f64| {
+            let ohms = web.solve(hertz, false, &asked, &at);
+            let left = |door: &usize| {
+                let i = asked.binary_search(door).unwrap_or_default();
+                ohms[i][asked.len()].magnitude() / ohms[i][i].magnitude().max(1e-15)
+            };
+            doors.iter().map(|d| d.iter().map(left).reduce(f64::max).map_or(1.0, |m| m.min(1.0))).collect()
+        };
+        self.hertz.par_iter().map(one).collect()
     }
 }

@@ -33,6 +33,22 @@ const TOGETHER: f64 = 9e3;
 /// The loop in which a converter switches lies beside the one that the cable makes, and passes a part of itself on, in
 /// henries. Without it the best capacitors would look far too good.
 const BESIDE: f64 = 1e-9;
+/// Copper so far away from a converter, in millimetres, still gets all of that.
+const NEAR: f64 = 3.0;
+
+/// The part of it that gets so many millimetres far. The field of a small loop falls with the third power of the way.
+fn past(mm: f64) -> f64 {
+    (NEAR / mm.max(NEAR)).powi(3)
+}
+
+/// A converter whose field goes past the filter that is on the board.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub struct Past {
+    pub part: u32,
+    /// How near the copper in front of the filter comes to it, and how far away it had to be, in millimetres.
+    pub mm: f64,
+    pub needs: f64,
+}
 
 /// The board between its plug, which is the first, and its converters: the volts at each for an ampere into each.
 #[derive(Clone, Debug, Default)]
@@ -41,22 +57,45 @@ pub(crate) struct Ports {
     pub count: usize,
     /// For each frequency, one row after the other.
     pub ohms: Vec<Vec<Complex>>,
+    pub beside: Beside,
+}
+
+/// How much of [`BESIDE`] gets to the plug where a filter is on the board already.
+#[derive(Clone, Debug, Default)]
+pub(crate) struct Beside {
+    /// For each frequency and converter, the share that the filter leaves. Empty where there is none: all of it.
+    pub hands: Vec<Vec<f64>>,
+    /// For each converter, how near the copper in front of the filter comes to it, in millimetres.
+    pub near: Vec<f64>,
 }
 
 impl Ports {
     /// All of them at a frequency between those that were solved.
     fn at(&self, hertz: f64, from: usize, to: usize) -> Complex {
-        let grid = &self.hertz;
-        let next = grid.partition_point(|&g| g < hertz).clamp(1, grid.len() - 1);
-        let part = (hertz / grid[next - 1]).ln() / (grid[next] / grid[next - 1]).ln();
-        let part = part.clamp(0.0, 1.0);
+        let (next, part) = self.between(hertz);
         let i = from * self.count + to;
         self.ohms[next - 1][i] * (1.0 - part).into() + self.ohms[next][i] * part.into()
     }
 
+    /// The first frequency above, and how far it is on the way there from the one before.
+    fn between(&self, hertz: f64) -> (usize, f64) {
+        let grid = &self.hertz;
+        let next = grid.partition_point(|&g| g < hertz).clamp(1, grid.len() - 1);
+        let part = (hertz / grid[next - 1]).ln() / (grid[next] / grid[next - 1]).ln();
+        (next, part.clamp(0.0, 1.0))
+    }
+
+    /// The part of its field that a converter passes on to the plug.
+    fn beside(&self, hertz: f64, converter: usize) -> f64 {
+        let Beside { hands, near } = &self.beside;
+        let (next, part) = self.between(hertz);
+        let (Some(low), Some(high)) = (hands.get(next - 1), hands.get(next)) else { return 1.0 };
+        (low[converter] * (1.0 - part) + high[converter] * part + past(near[converter])).min(1.0)
+    }
+
     /// The volts at the plug for an ampere of a converter, with `cable` at the plug.
     fn reaches(&self, hertz: f64, converter: usize, cable: Complex) -> Complex {
-        let passed = self.at(hertz, converter + 1, 0) + turning(hertz) * BESIDE.into();
+        let passed = self.at(hertz, converter + 1, 0) + turning(hertz) * (BESIDE * self.beside(hertz, converter)).into();
         passed * cable / (self.at(hertz, 0, 0) + cable)
     }
 
@@ -152,6 +191,44 @@ impl Entry {
             Line { level, apart: decibels(apart), alike: decibels(alike), ..out[i].0 }
         };
         (0..out.len()).map(whole).collect()
+    }
+
+    /// How far from the converters the copper in front of a filter has to stay, in millimetres, so that their field
+    /// doesn't go past it: what does is then `room` decibels below the limit.
+    pub fn away(&self, rule: Rule, room: f64) -> f64 {
+        let setup = rule.bench();
+        let needs = |sender: &Sender| {
+            let tones = sender.tones().into_iter().filter_map(|tone| {
+                let s = turning(tone.hertz);
+                let wire = setup.ohms(s);
+                let cable = wire + wire + s * setup.cable[0].into();
+                let field = s * BESIDE.into() * wire / cable;
+                let level = decibels(tone.amps * setup.hears(s).magnitude() * field.magnitude());
+                Some(level - (rule.at(tone.hertz)?.mean - room))
+            });
+            tones.fold(0.0, f64::max)
+        };
+        let over = self.senders.iter().map(needs).fold(0.0, f64::max);
+        if over > 0.0 { NEAR * 10_f64.powf(over / 60.0) } else { 0.0 }
+    }
+
+    /// Whether something lies between the plug and its converters already.
+    pub fn has_filter(&self) -> bool {
+        !self.ports.beside.near.is_empty()
+    }
+
+    /// Whether what is loudest goes past the filter that is on the board already. Another filter doesn't help then.
+    pub fn goes_past(&self, rule: Rule, room: f64) -> Option<Past> {
+        let near = &self.ports.beside.near;
+        if !self.has_filter() {
+            return None;
+        }
+        let (line, over) = self.loudest(rule, &Filter::default())?;
+        let mut far = self.clone();
+        far.ports.beside.near.iter_mut().for_each(|mm| *mm = 1e6);
+        let (_, without) = far.loudest(rule, &Filter::default())?;
+        let i = self.senders.iter().position(|s| s.part == line.part)?;
+        (over > -room && over > without + 3.0).then(|| Past { part: line.part, mm: near[i], needs: self.away(rule, room) })
     }
 
     /// The tone that is the farthest above its limit, and by how much.

@@ -65,6 +65,8 @@ const PAST: f64 = 3e-4;
 const LOSES: f64 = 0.015;
 /// Ohms of a coil for each microhenry, in a cubic millimetre.
 const OHMS: f64 = 0.35;
+/// What a coil has at least, in ohms, besides that by its henries.
+const LEAST: f64 = 0.02;
 /// Wider chokes lie on no board by themselves.
 const WIDEST: f64 = 16.0;
 /// A coil has to bear so many times the current that flows.
@@ -215,6 +217,10 @@ pub struct Tried {
     /// How far the loudest tone is above its limit, in decibels. Below zero it is under it.
     pub over: f64,
     pub steady: Steady,
+    /// How far away from the converters it has to be, in millimetres. 0 if that doesn't matter.
+    pub away: f64,
+    /// Whether there is as much room below the limit as was asked for.
+    pub is_enough: bool,
 }
 
 /// Whether the supply of a regulator keeps still. A switching one takes more current when its voltage falls, which
@@ -261,6 +267,11 @@ impl Entry {
     /// Looks no further where there are more ohms than `most`.
     fn steady_until(&self, filter: &Filter, most: f64) -> Steady {
         let takes = self.takes();
+        // Whoever buys a better coil than the usual one of its size gets less resistance, which calms less.
+        let mut filter = *filter;
+        if let Some(coil) = &mut filter.coil {
+            coil.ohms = coil.ohms.min(LEAST + crate::stand::WIRE * coil.henries);
+        }
         let mut worst = Steady { ohms: 0.0, hertz: FROM_STEADY, takes };
         // Above half of its speed a regulator doesn't see what its supply does.
         let to = self.senders.iter().map(|s| s.hertz).fold(self.fastest, f64::max) / 2.0;
@@ -320,6 +331,10 @@ impl Entry {
     /// that is another, and one with much more room. None of them lets the supply swing. If nothing is enough, the
     /// best that there is.
     pub fn filters(&self, rule: Rule, room: f64) -> Vec<Tried> {
+        if self.goes_past(rule, room).is_some() {
+            return Vec::new();
+        }
+        let away = self.away(rule, room);
         let all = self.sold();
         let setup = rule.bench();
         let find = |room: f64, allowed: &(dyn Fn(&Filter) -> bool + Sync)| {
@@ -327,7 +342,7 @@ impl Entry {
             let good = |filter: &Filter| {
                 let over = self.over_with(rule, filter, &setup);
                 let steady = if over <= -room { self.safe(filter)? } else { return None };
-                Some(Tried { filter: *filter, over, steady })
+                Some(Tried { filter: *filter, over, steady, away, is_enough: true })
             };
             all.par_iter().filter(allowed).find_map_first(good)
         };
@@ -337,7 +352,7 @@ impl Entry {
             let least = own.iter().map(|o| o.0).fold(f64::MAX, f64::min);
             own.retain(|o| o.0 < least + 12.0);
             own.sort_by(|a, b| ((a.0 * 2.0).round() + a.1.area() / 100.0).total_cmp(&((b.0 * 2.0).round() + b.1.area() / 100.0)));
-            let safe = |&(over, filter): &(f64, &Filter)| Some(Tried { filter: *filter, over, steady: self.safe(filter)? });
+            let safe = |&(over, filter): &(f64, &Filter)| Some(Tried { filter: *filter, over, steady: self.safe(filter)?, away, is_enough: false });
             let found = own.par_iter().find_map_first(safe);
             let before = self.over_with(rule, &Filter::default(), &setup);
             return found.into_iter().filter(|f| f.over < before - 1.0).collect();

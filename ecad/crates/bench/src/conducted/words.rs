@@ -2,7 +2,7 @@
 //! parts to buy for a filter.
 
 use super::filter::{Coil, Filter, Group, Holds, Steady, Tried, rated};
-use super::{Conducted, Entry, Rule};
+use super::{Conducted, Entry, Past, Rule};
 use crate::{Bench, Says, amps, three};
 use ecad_roles::NetKind;
 
@@ -182,7 +182,12 @@ impl Bench<'_> {
             false => "Most of it goes the same way in both wires: what jumps at its coil pushes a current through the air \
                 into the table, and that comes back through the cable. A smaller area of copper there or a shielded coil helps.",
         };
+        let past = entry.goes_past(rule, 6.0);
+        if let Some(past) = &past {
+            what = format!("Most of it goes past the filter on the board, through the field of {}.", view.part(past.part).reference);
+        }
         let cure = match over {
+            _ if past.is_some() => "more space between the two".to_owned(),
             o if o > 0.0 => "a filter at the plug".to_owned(),
             o if o > -6.0 => "little room for what this doesn't know: a small filter gives more".to_owned(),
             _ => String::new(),
@@ -204,13 +209,17 @@ impl Bench<'_> {
                 three(entry.lowest),
                 three(steady.takes),
             ),
-            cure: "a can of 47 µF or more at the plug, whose resistance calms it".to_owned(),
+            cure: match entry.has_filter() {
+                true => "a can of 47 µF or more behind the coil of the filter, at the converter: its resistance calms the two",
+                false => "a can of 47 µF or more at the plug, whose resistance calms it",
+            }
+            .to_owned(),
         })
     }
 
     /// What a filter does, and why it is safe.
     pub fn filter_says(&self, entry: &Entry, tried: &Tried) -> Says {
-        let Tried { filter, over, steady } = tried;
+        let Tried { filter, over, steady, away, is_enough } = tried;
         let parts = match filter.parts() {
             1 => "1 part".to_owned(),
             n => format!("{n} parts"),
@@ -227,9 +236,17 @@ impl Bench<'_> {
             if steady.times() > 50.0 { "more than 50".to_owned() } else { three(steady.times()) },
             Steady::ROOM
         );
+        if *away >= 5.0 {
+            what += &format!(
+                " Keep its parts and {} at least {away:.0} mm away from {}, or the field there goes past the filter.",
+                self.view().part(entry.part).reference,
+                self.senders_of(entry),
+            );
+        }
         let cure = match *over > 0.0 {
             true => "Not enough by itself, but the most that a filter of common parts does here. Look for the reason at the \
                 converter: more ceramic right at its input, a shorter loop, a slower edge.",
+            false if !is_enough => "Less room than there should be, but the most that a filter of common parts does here.",
             false if filter.choke.is_some() => "Choose the footprint of the choke by its data sheet: makers number its pins \
                 in different ways.",
             false => "",
@@ -237,15 +254,31 @@ impl Bench<'_> {
         Says { head, what, cure: cure.to_owned() }
     }
 
+    /// `U1`, `U1 and U2`.
+    fn senders_of(&self, entry: &Entry) -> String {
+        let mut names: Vec<&str> = entry.senders.iter().map(|s| self.view().part(s.part).reference.as_str()).collect();
+        names.dedup();
+        names.join(" and ")
+    }
+
     /// Why no filter is offered for a place that is over its limit.
-    pub fn none_says(&self, entry: &Entry) -> &'static str {
-        if entry.is_alone {
+    pub fn none_says(&self, entry: &Entry, rule: Rule, room: f64) -> String {
+        if let Some(Past { part, mm, needs }) = entry.goes_past(rule, room) {
+            let (name, plug) = (&self.view().part(part).reference, &self.view().part(entry.part).reference);
+            return format!(
+                "The filter that is on the board already would do, but the field of {name} goes past it: the copper between {plug} \
+                 and the filter begins only {mm:.0} mm away. With {needs:.0} mm in between, or a lid of metal over {name}, too little \
+                 of it gets there. This distance is a rule of thumb."
+            );
+        }
+        let why = if entry.is_alone {
             "No filter of common parts helps here without making the supply swing. Look at the converter itself: more ceramic \
              right at its input, a shorter loop, a slower edge."
         } else {
             "No filter in the supply helps here. Other wires go through the same plug, so that a choke in the supply alone \
              would be passed by. Look at the converter: a smaller area of copper at its coil, a shielded coil, a slower edge."
-        }
+        };
+        why.to_owned()
     }
 
     /// What isn't counted, a line for each.
