@@ -5,13 +5,16 @@
 //! the sources that each module names, and nothing is copied from KiCad's files.
 
 mod chip;
+mod diode;
 mod dip;
 mod draw;
 mod fiducial;
 mod header;
 mod hole;
+mod power;
 mod probe;
 mod so;
+mod sot;
 mod tie;
 
 /// A library as folders have it.
@@ -60,6 +63,22 @@ pub fn libraries() -> Vec<Library> {
             name: "Package_DIP",
             description: "Chips with two rows of leads through the board",
             footprints: dip::all(),
+        },
+        Library {
+            name: "Diode_SMD",
+            description: "Diodes that lie on the board",
+            footprints: diode::all(),
+        },
+        Library { name: "Fuse", description: "Fuses", footprints: chip::fuses() },
+        Library {
+            name: "Inductor_SMD",
+            description: "Inductors that lie on the board",
+            footprints: chip::inductors(),
+        },
+        Library {
+            name: "Package_TO_SOT_SMD",
+            description: "Transistors and small chips that lie on the board",
+            footprints: [sot::all(), power::all()].concat(),
         },
         Library {
             name: "Package_SO",

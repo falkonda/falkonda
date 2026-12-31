@@ -26,6 +26,7 @@ mod otg;
 mod pins;
 mod pulses;
 mod radio;
+pub mod s2;
 pub mod s3;
 mod serial;
 pub mod sleep;
@@ -92,6 +93,7 @@ mod base {
     pub const TICKS: u32 = 0x6000_A000;
     pub const SOUND: u32 = 0x6000_C000;
     pub const VOLTS: u32 = 0x6000_E000;
+    pub const BEAT: u32 = 0x600A_D000;
     pub const USB: u32 = 0x6000_F000;
     pub const COUNTS: u32 = 0x6001_2000;
     pub const BRIDGE: u32 = 0x6001_4000;
@@ -308,7 +310,7 @@ impl Parts {
             low_guard: Guard::default(),
             serials: Default::default(),
             usb: Usb::default(),
-            otg: front.is_some_and(|f| f.model == Model::S3).then(otg::port),
+            otg: front.is_some_and(|f| f.model.is_like_s3()).then(otg::port),
             flash: Flash::default(),
             carrier: Carrier::default(),
             ciphers: Ciphers::default(),
@@ -476,6 +478,7 @@ impl Parts {
     fn place(&self, at: u32) -> u32 {
         match self.front {
             Some(f) if f.model == Model::S3 => s3::as_c3(at),
+            Some(f) if f.model == Model::S2 => s2::as_own(at),
             Some(f) if f.model == Model::First => first::as_own(at),
             _ => at,
         }
@@ -489,8 +492,10 @@ impl Parts {
         now: u64,
         space: &mut Space,
     ) -> Option<()> {
-        if self.has_lines && self.model() == Model::S3 {
-            self.see_missing_s3(at, value);
+        match self.model() {
+            Model::S3 if self.has_lines => self.see_missing_s3(at, value),
+            Model::S2 if self.has_lines => self.see_missing_s2(at, value),
+            _ => {}
         }
         if self.otg.is_some() && OTG.contains(&at) {
             self.latest = self.latest.max(now);
@@ -757,7 +762,7 @@ impl Parts {
         let model = self.model();
         let stays = |at: u32| {
             had_power && model.is_like_c3() && c3::stays(at)
-                || had_power && model == Model::S3 && s3::stays(at)
+                || had_power && model.is_like_s3() && s3::stays(at)
                 || had_power && model == Model::First && first::stays(at)
                 || had_power && model == Model::H2 && h2::stays(at)
                 || had_power
@@ -808,7 +813,7 @@ impl Parts {
         self.is_strapped = false;
         self.start_serials(now);
         self.start_wires(0, now);
-        if matches!(self.model(), Model::H2 | Model::S3 | Model::First) {
+        if matches!(self.model(), Model::H2 | Model::S3 | Model::S2 | Model::First) {
             self.start_wires(1, now);
         }
         self.start_bus(0, now);
@@ -820,6 +825,9 @@ impl Parts {
         self.feed_low(now);
         self.look_at_low_timer(now);
         self.step = self.quartz() as u32;
+        if self.model() == Model::S2 {
+            self.start_s2(now);
+        }
         if self.model().is_like_c3() {
             self.c3_clocks(now);
         }
@@ -837,7 +845,7 @@ impl Parts {
         self.is_strapped = true;
         let strap = if self.model() == Model::First {
             self.first_strap()
-        } else if self.model() == Model::S3 {
+        } else if self.model().is_like_s3() {
             // Pin 0 is held high, 45 and 46 low.
             let is_up = |p: u32| is_seen(p) && is_high(p);
             u32::from(is_up(46)) << 2 | u32::from(is_high(0)) << 3 | u32::from(is_up(45)) << 4
