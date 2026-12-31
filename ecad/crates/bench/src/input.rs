@@ -416,8 +416,8 @@ impl Builder<'_> {
     }
 
     /// Connects power at every connector that seems to bring it. `is_last`: whatever still has none
-    /// gets it out of nowhere.
-    pub fn inputs(&mut self, rails: &mut Rails, inputs: &mut Vec<Input>, is_last: bool) {
+    /// gets it out of nowhere. `later`: what regulators will make whose voltage isn't known yet.
+    pub fn inputs(&mut self, rails: &mut Rails, inputs: &mut Vec<Input>, later: &[NetId], is_last: bool) {
         let v = self.view;
         let mut fed: BTreeSet<u32> = BTreeSet::new();
         let is_source =
@@ -433,6 +433,7 @@ impl Builder<'_> {
             };
             fed.extend(out.net(&v).map(|n| rails.of(n)));
         }
+        fed.extend(later.iter().map(|&n| rails.of(n)));
         // And what one makes that is off has none.
         fed.extend(self.off.iter().map(|&(_, n)| rails.of(n)));
         let made = fed.clone();

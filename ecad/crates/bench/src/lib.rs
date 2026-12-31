@@ -315,7 +315,9 @@ impl<'a> Bench<'a> {
         b.ready_power(&mut rails, &mut inputs, &outs);
         for (guess, connects) in [(false, false), (false, true), (true, true)] {
             if connects {
-                b.inputs(&mut rails, &mut inputs, false);
+                // What a regulator makes comes from no connector, also as long as nobody knows how many volts it is.
+                let made: Vec<NetId> = waiting.iter().filter(|o| is_sure(o)).map(|o| o.sense).collect();
+                b.inputs(&mut rails, &mut inputs, &made, false);
             }
             loop {
                 let before = waiting.len();
@@ -327,7 +329,7 @@ impl<'a> Bench<'a> {
             }
         }
         b.spare_makers();
-        b.inputs(&mut rails, &mut inputs, true);
+        b.inputs(&mut rails, &mut inputs, &[], true);
         let (wanted, _) = input::wanted(&b, &rails);
         let switched = b.turn_on(&mut rails, &wanted);
         told::take(&mut b, &rails);
