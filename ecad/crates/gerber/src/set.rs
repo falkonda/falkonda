@@ -518,35 +518,37 @@ impl Targets {
         all.len() < 3 || wide(own) > wide(a) / 10
     }
 
-    /// How all of them have to be moved to lie on pads.
     fn shift(&self, all: &[Pt]) -> Option<Pt> {
-        const STEP: i64 = 20_000;
-        if all.len() < 5 || self.places.len() < 5 {
-            return None;
-        }
-        let mut votes: HashMap<(i64, i64), u32> = HashMap::new();
-        let some = all.iter().step_by(all.len().div_ceil(60));
-        for p in some.clone() {
-            for t in self.places.iter().step_by(self.places.len().div_ceil(40_000)) {
-                let by = (i64::from(t.x) - i64::from(p.x), i64::from(t.y) - i64::from(p.y));
-                *votes.entry((by.0.div_euclid(STEP), by.1.div_euclid(STEP))).or_default() += 1;
-            }
-        }
-        let best = votes.into_iter().max_by_key(|v| (v.1, v.0))?.0;
-        let near = |v: i64, b: i64| (v - b * STEP - STEP / 2).abs() <= STEP;
-        let mut exact: Vec<(i64, i64)> = Vec::new();
-        for p in some {
-            for t in &self.places {
-                let by = (i64::from(t.x) - i64::from(p.x), i64::from(t.y) - i64::from(p.y));
-                if near(by.0, best.0) && near(by.1, best.1) {
-                    exact.push(by);
-                }
-            }
-        }
-        exact.sort_unstable();
-        let by = *exact.get(exact.len() / 2)?;
-        let by = pt(i32::try_from(by.0).ok()?, i32::try_from(by.1).ok()?);
-        let moved: Vec<Pt> = all.iter().filter_map(|p| Some(pt(p.x.checked_add(by.x)?, p.y.checked_add(by.y)?))).collect();
-        (moved.len() == all.len() && self.score(&moved).0 >= 0.7).then_some(by)
+        shift(&self.places, all).filter(|by| {
+            let moved: Vec<Pt> = all.iter().map(|p| *p + *by).collect();
+            self.score(&moved).0 >= 0.7
+        })
     }
+}
+
+/// How the second places have to be moved so that most of them lie on the first.
+pub fn shift(places: &[Pt], all: &[Pt]) -> Option<Pt> {
+    const STEP: i64 = 20_000;
+    if all.len() < 5 || places.len() < 5 {
+        return None;
+    }
+    let mut votes: HashMap<(i64, i64), u32> = HashMap::new();
+    let some = all.iter().step_by(all.len().div_ceil(60));
+    let by = |p: &Pt, t: &Pt| (i64::from(t.x) - i64::from(p.x), i64::from(t.y) - i64::from(p.y));
+    for p in some.clone() {
+        for t in places.iter().step_by(places.len().div_ceil(40_000)) {
+            let by = by(p, t);
+            *votes.entry((by.0.div_euclid(STEP), by.1.div_euclid(STEP))).or_default() += 1;
+        }
+    }
+    let best = votes.into_iter().max_by_key(|v| (v.1, v.0))?.0;
+    let near = |v: i64, b: i64| (v - b * STEP - STEP / 2).abs() <= STEP;
+    let mut exact: Vec<(i64, i64)> = Vec::new();
+    for p in some {
+        exact.extend(places.iter().map(|t| by(p, t)).filter(|by| near(by.0, best.0) && near(by.1, best.1)));
+    }
+    exact.sort_unstable();
+    let by = *exact.get(exact.len() / 2)?;
+    let by = pt(i32::try_from(by.0).ok()?, i32::try_from(by.1).ok()?);
+    all.iter().all(|p| p.x.checked_add(by.x).is_some() && p.y.checked_add(by.y).is_some()).then_some(by)
 }
