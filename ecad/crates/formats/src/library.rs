@@ -54,28 +54,42 @@ impl From<ecad_import::Library> for Library {
     }
 }
 
-/// Endings of files that can be a piece of a library, as [`is_piece`] tells. All but the last ones
-/// are those of PADS, and some are used for programs in C too.
-pub const PIECES: [&str; 10] = ["p", "d", "c", "l", "pt9", "pd9", "ld9", "ln9", "asc", "txt"];
+/// Endings of files that can be a piece of a library, as [`is_piece`] tells: those of PADS, of which
+/// some are used for programs in C too, and those of CADSTAR.
+pub const PIECES: [&str; 13] =
+    ["p", "d", "c", "l", "pt9", "pd9", "ld9", "ln9", "asc", "txt", "cpa", "csa", "lib"];
 
-/// Whether a file is a piece of a library: PADS keeps footprints, symbols and what ties them in
-/// files of their own.
+/// Whether a file is a piece of a library: PADS and CADSTAR keep footprints, symbols and what ties
+/// them in files of their own.
 pub fn is_piece(name: &str, bytes: &[u8]) -> bool {
     let ending = name.rsplit_once('.').map_or("", |n| n.1);
-    PIECES.iter().any(|e| e.eq_ignore_ascii_case(ending)) && ecad_pads::library::is_one(name, bytes)
+    PIECES.iter().any(|e| e.eq_ignore_ascii_case(ending))
+        && (ecad_pads::library::is_one(name, bytes) || ecad_cadstar::library::is_one(name, bytes))
+}
+
+/// The program whose pieces of libraries have this ending. `.lib` says nothing by itself: old KiCad
+/// and models for simulation have it too.
+pub fn program_of(ending: &str) -> Option<&'static str> {
+    match ending.to_ascii_lowercase().as_str() {
+        "cpa" | "csa" | "lib" => Some(ecad_cadstar::PROGRAM),
+        e if PIECES.contains(&e) => Some(ecad_pads::PROGRAM),
+        _ => None,
+    }
 }
 
 /// Makes libraries of such pieces, each with the path of its first file. Those of the same name in
 /// a folder make up one, and use what they need from others in that folder. `only` is the path of
 /// a file whose library is wanted alone.
 pub fn join(pieces: &[(&str, &[u8])], only: Option<&str>) -> Vec<(String, Library)> {
-    let all = ecad_pads::library::import(pieces, only);
+    let mut all = ecad_pads::library::import(pieces, only);
+    all.extend(ecad_cadstar::library::import(pieces, only));
     all.into_iter().map(|(path, library)| (path, library.into())).collect()
 }
 
 /// Makes one library of such pieces, whatever they are called.
 pub fn join_as_one(pieces: &[(&str, &[u8])]) -> Option<Library> {
-    ecad_pads::library::import_as_one(pieces).map(Library::from)
+    let library = ecad_pads::library::import_as_one(pieces);
+    library.or_else(|| ecad_cadstar::library::import_as_one(pieces)).map(Library::from)
 }
 
 /// Reads the library that a file is a piece of, with those next to it that it needs.
@@ -88,7 +102,10 @@ pub fn read_piece(path: &Path, bytes: &[u8]) -> Option<Library> {
         let done = use_it(&all).then(|| join(&all, Some(&name)));
         done.and_then(|mut d| d.pop()).map(|d| d.1)
     };
-    let is_whole = |all: &[(&str, &[u8])]| ecad_pads::library::is_whole(all, &name);
+    let is_whole = |all: &[(&str, &[u8])]| match ecad_cadstar::library::is_one(&name, bytes) {
+        true => ecad_cadstar::library::is_whole(all, &name),
+        false => ecad_pads::library::is_whole(all, &name),
+    };
     with(&siblings(path, false), &is_whole).or_else(|| with(&siblings(path, true), &|_| true))
 }
 

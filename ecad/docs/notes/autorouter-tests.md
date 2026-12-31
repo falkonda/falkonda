@@ -17,6 +17,8 @@
 - Large runs one at a time, on cores of their own (`taskset`), nothing beside them. How far a run gets depends on the time that it has.
 
 ## Numbers
+- 2026-12-31, tracks judged like an engineer does (`autorouter-contest.md`), pushed vias and room between neighbours, together with the longer boards: the same 41 boards, KiCad 11, 6 open (issue21482) and 8 violations as before the last steps (antenna of issue24951, solder jumper of bb-ch340t, one on issue22475, where the parts themselves overlap: 409 as people laid it). 112.6 m of track, 6,903 vias (6,974),
+  937 s with two boards at a time on two cores each (1,060). `ecad quality`, ours and the engineers in brackets: groups side by side 65 % (52), vias in fast signals 215 (283), loops at capacitors spoiled 3 (4), lengths wrong 0 (4), fast pairs apart 5 (11), bad way back 5 (5), vias without those of the ground 4,465 (6,822).
 - 2026-12-31, three boards of professionals again with the newest version, KiCad 11, three cores with nothing beside it, all complete and without a violation of tracks or vias: CutiePi 6.1 m, 665 vias, 50 of 50 lengths,
   118 s (116 before); BeagleBone Black 7.0 m, 1,475 vias, 28 of 36 lengths, 228 s (320); i.MX8M module 6.3 m, 1,763 vias, 42 of 42 lengths, one gap of a pair out of its range, 147 s (333).
   The first run of the BeagleBone Black had one violation, a track too close to a pad beside an area: `beside_areas` in `autorouter.md`. None of the 41 boards below has rules for areas, so that repair does not touch them.

@@ -173,7 +173,7 @@ pub fn report(problem: &str) {
     // Nobody may be listening any more, which must not stop the rest.
     let _ = writeln!(std::io::stderr(), "error: {problem}");
     // The process of the window leaves it to the one that watches.
-    if is_watched() || !cfg!(any(target_os = "linux", windows)) || std::io::stderr().is_terminal() {
+    if is_watched() || std::io::stderr().is_terminal() {
         return;
     }
     let (text, kept) = keep(problem);
@@ -181,7 +181,7 @@ pub fn report(problem: &str) {
         Some(f) => format!("{text}\nThis text is also in {}", f.display()),
         None => text,
     };
-    if cfg!(windows) {
+    if cfg!(any(windows, target_os = "macos")) {
         let dialog = rfd::MessageDialog::new().set_level(rfd::MessageLevel::Error);
         dialog.set_title(crate::NAME).set_description(text).show();
         return;
@@ -207,7 +207,19 @@ fn computer() -> String {
 }
 
 /// What one has to know about a computer to find the reason.
-#[cfg(not(windows))]
+#[cfg(target_os = "macos")]
+fn computer() -> String {
+    let ask = |program: &str, words: &[&str]| {
+        let said = Command::new(program).args(words).output();
+        said.map(|o| String::from_utf8_lossy(&o.stdout).trim().to_owned()).unwrap_or_default()
+    };
+    let system = ask("sw_vers", &["-productVersion"]);
+    let chip = ask("sysctl", &["-n", "machdep.cpu.brand_string"]);
+    format!("Version: {}\nSystem: macOS {system}\nComputer: {chip}\n", crate::version())
+}
+
+/// What one has to know about a computer to find the reason.
+#[cfg(not(any(windows, target_os = "macos")))]
 fn computer() -> String {
     let read = |f: &str| std::fs::read_to_string(f).unwrap_or_default();
     let system = read("/etc/os-release");

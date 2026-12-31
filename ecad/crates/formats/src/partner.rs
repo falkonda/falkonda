@@ -34,6 +34,11 @@ const PROGRAMS: &[Program] = &[
         begins_well: ecad_diptrace::is_one,
         endings: [&["dch"], &["dip"]],
     },
+    Program {
+        names: ecad_cadstar::names,
+        begins_well: ecad_cadstar::is_one,
+        endings: [&["csa"], &["cpa"]],
+    },
 ];
 
 fn has_ending(path: &Path, endings: &[&str]) -> bool {

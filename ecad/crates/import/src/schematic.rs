@@ -21,6 +21,8 @@ pub struct Schematic {
     pub variants: Vec<String>,
     /// The page frame, as KiCad's files have it. `None` for the usual one.
     pub frame: Option<String>,
+    /// What pins and wires are on. `None` for the usual one, or none at all.
+    pub grid: Option<Nm>,
 }
 
 #[derive(Clone, Debug, Default)]

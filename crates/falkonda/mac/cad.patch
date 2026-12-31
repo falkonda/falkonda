@@ -1,0 +1,650 @@
+diff --git a/Cargo.lock b/Cargo.lock
+index 3c2f3cb5..97953647 100644
+--- a/Cargo.lock
++++ b/Cargo.lock
+@@ -154,6 +154,9 @@ dependencies = [
+  "kern-occt",
+  "kern-script 0.4.0",
+  "miniz_oxide 0.8.9",
++ "objc2 0.6.5",
++ "objc2-app-kit 0.3.2",
++ "objc2-foundation 0.3.2",
+  "png",
+  "rayon",
+  "rfd",
+@@ -330,6 +333,7 @@ dependencies = [
+ name = "app-ui"
+ version = "0.0.1"
+ dependencies = [
++ "ecad-keys",
+  "fontdb",
+  "harfrust 0.7.0",
+  "skrifa 0.42.1",
+diff --git a/cad/Cargo.lock b/cad/Cargo.lock
+index ed8db63a..6a546e6e 100644
+--- a/cad/Cargo.lock
++++ b/cad/Cargo.lock
+@@ -107,6 +107,9 @@ dependencies = [
+  "kern-occt",
+  "kern-script",
+  "miniz_oxide 0.8.9",
++ "objc2 0.6.5",
++ "objc2-app-kit 0.3.2",
++ "objc2-foundation 0.3.2",
+  "png",
+  "rayon",
+  "rfd",
+@@ -314,6 +317,7 @@ dependencies = [
+ name = "app-ui"
+ version = "0.0.1"
+ dependencies = [
++ "ecad-keys",
+  "fontdb",
+  "harfrust",
+  "skrifa",
+@@ -1644,6 +1648,10 @@ dependencies = [
+  "serde_json",
+ ]
+ 
++[[package]]
++name = "ecad-keys"
++version = "0.2.0"
++
+ [[package]]
+ name = "ecad-legacy"
+ version = "0.2.0"
+diff --git a/cad/Cargo.toml b/cad/Cargo.toml
+index 0ad5fcab..bcbb3acf 100644
+--- a/cad/Cargo.toml
++++ b/cad/Cargo.toml
+@@ -35,6 +35,7 @@ ecad-board = { path = "../ecad/crates/board" }
+ ecad-compute = { path = "../ecad/crates/compute" }
+ ecad-geom = { path = "../ecad/crates/geom" }
+ ecad-isolation = { path = "../ecad/crates/isolation" }
++ecad-keys = { path = "../ecad/crates/keys" }
+ ecad-library = { path = "../ecad/crates/library" }
+ ecad-roles = { path = "../ecad/crates/roles" }
+ ecad-space = { path = "../ecad/crates/space" }
+diff --git a/cad/crates/app-ui/Cargo.toml b/cad/crates/app-ui/Cargo.toml
+index a723fc0b..b5f7494b 100644
+--- a/cad/crates/app-ui/Cargo.toml
++++ b/cad/crates/app-ui/Cargo.toml
+@@ -10,6 +10,7 @@ description = "Small interface library: elements, layout, text, icons, input. Kn
+ workspace = true
+ 
+ [dependencies]
++ecad-keys = { workspace = true }
+ fontdb = { version = "0.23", default-features = false, features = ["std", "fs", "memmap", "fontconfig"] }
+ harfrust = "0.7"
+ skrifa = "0.42"
+diff --git a/cad/crates/app-ui/src/el.rs b/cad/crates/app-ui/src/el.rs
+index a82b879a..c1d65466 100644
+--- a/cad/crates/app-ui/src/el.rs
++++ b/cad/crates/app-ui/src/el.rs
+@@ -138,7 +138,12 @@ pub fn col<M>() -> El<M> { let mut e = make(Kind::Box, Dir::Col); e.s.align = Pu
+ pub fn stack<M>() -> El<M> { make(Kind::Box, Dir::Stack) }
+ pub fn space<M>() -> El<M> { row().grow(1.0) }
+ pub fn text<M>(t: impl Into<String>, ty: Type) -> El<M> { rich(vec![span(t, ty)]) }
+-pub fn span(t: impl Into<String>, ty: Type) -> Span { Span { text: t.into(), ty, color: None, under: None } }
++/// Keys in it are called as on this computer: Cmd on a Mac.
++pub fn span(t: impl Into<String>, ty: Type) -> Span {
++    let t = t.into();
++    let here = match ecad_keys::here(&t) { std::borrow::Cow::Owned(s) => Some(s), std::borrow::Cow::Borrowed(_) => None };
++    Span { text: here.unwrap_or(t), ty, color: None, under: None }
++}
+ pub fn rich<M>(spans: Vec<Span>) -> El<M> { make(Kind::Text(Text { spans, wrap: false, high: 1.35, put: Put::Start, strike: false }), Dir::Row) }
+ pub fn icon<M>(name: &'static str, size: f32) -> El<M> { let mut e = make(Kind::Icon { name, size, width: 1.5, inks: None }, Dir::Row); (e.s.w, e.s.h) = (Some(size), Some(size)); e }
+ pub fn draw<M>(f: impl Fn(&mut Brush<'_>, Now) + 'static) -> El<M> { make(Kind::Draw(Rc::new(f)), Dir::Row) }
+diff --git a/cad/crates/app/Cargo.toml b/cad/crates/app/Cargo.toml
+index 69316fbc..ed9e1798 100644
+--- a/cad/crates/app/Cargo.toml
++++ b/cad/crates/app/Cargo.toml
+@@ -39,5 +39,11 @@ smithay-clipboard = "0.7.3"
+ [target.'cfg(windows)'.dependencies]
+ rfd = { version = "0.18", default-features = false }
+ 
++[target.'cfg(target_os = "macos")'.dependencies]
++rfd = { version = "0.18", default-features = false }
++objc2 = "0.6"
++objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSAccessibility", "NSApplication", "NSButton", "NSControl", "NSEvent", "NSMenu", "NSMenuItem", "NSResponder", "NSView", "NSWindow", "NSWorkspace"] }
++objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSArray", "NSEnumerator", "NSGeometry", "NSString", "NSURL", "NSUserDefaults"] }
++
+ [lints]
+ workspace = true
+diff --git a/cad/crates/app/src/app.rs b/cad/crates/app/src/app.rs
+index f1ea9f94..97cb1fb0 100644
+--- a/cad/crates/app/src/app.rs
++++ b/cad/crates/app/src/app.rs
+@@ -70,7 +70,7 @@ pub struct App {
+     pub insert: Option<(u64, String)>,
+     pub wants: Vec<Want>,
+     /// For the settings and the title bar.
+-    pub card: String, /** A faster card was left asleep when the program began. */ pub card_sleeps: bool, /** The fast card was chosen, but only a restart brings it. */ pub card_waits: bool, /** Only a real window has one. */ pub pace: Option<crate::pace::Pace>, pub full: bool, pub active: bool, /** What the desktop asks of every program. */ pub desk: crate::desktop::Asks, /** How large everything can be before it no longer fits the window. */ pub room: f64, pub framed: bool,
++    pub card: String, /** A faster card was left asleep when the program began. */ pub card_sleeps: bool, /** The fast card was chosen, but only a restart brings it. */ pub card_waits: bool, /** Only a real window has one. */ pub pace: Option<crate::pace::Pace>, pub full: bool, pub active: bool, /** What the desktop asks of every program. */ pub desk: crate::desktop::Asks, /** How large everything can be before it no longer fits the window. */ pub room: f64, pub framed: bool, /** The buttons of a Mac's window lie over the left end of the bar. */ pub lights: bool,
+     /// What the tools were set to the last time, and the arrow in the hand.
+     pub last: crate::tools::Last, pub held: Option<crate::tools::Held>,
+     /// The same for the drawing tools.
+@@ -137,7 +137,7 @@ impl App {
+         let moved = [false, true].map(|s| crate::keys::Moved::of(&set.keys, s));
+         Self {
+             wearing: None, stock: None, norms: None, fasten: None, balls: false, t, set, homes, size: pt(1600.0, 940.0), clock: 0.0, works: vec![], tabs: vec![], here: None, file: Default::default(), guests: Default::default(), renews: Default::default(), live: None, typing: None, naming: None, menu: None, sheet: None, say: None, find: None, tip: None, ring: None,
+-            nums: Default::default(), left: true, right: true, film_end: None, debut: false, grab: None, at: None, worker: Worker::new(), hues: vec![], unused: vec![], kept: Default::default(), boards: Default::default(), going: Default::default(), manual: Default::default(), dirty: true, still: false, focus: None, insert: None, wants: vec![], card: String::new(), card_sleeps: false, card_waits: false, pace: None, full: false, active: true, desk: Default::default(), room: 1.0, framed: false, last: Default::default(), held: None, habits: Default::default(), mods: Mods::default(), paper: None, page: None, flat: None, test: None, print: None, sliced: Default::default(), saving: None, dots: 1.0, pic_most: 1024, pic_rough: false, step_drag: None, comp_drag: None, shapes: Default::default(), pointer: pt(-1.0, -1.0), filter: String::new(), keys: KeyPage::default(), moved, used: vec!["hole", "round", "measure"], refill: false, reveal: None, clip: None, shelf: Default::default(), export: None, unseen: false, asking: false, sheet_in: None, fit_soon: false, meshes: Default::default(), script: false, typed: Default::default(), helper: crate::foreign::program(), coming: None, came: None, first: false, asks: None,
++            nums: Default::default(), left: true, right: true, film_end: None, debut: false, grab: None, at: None, worker: Worker::new(), hues: vec![], unused: vec![], kept: Default::default(), boards: Default::default(), going: Default::default(), manual: Default::default(), dirty: true, still: false, focus: None, insert: None, wants: vec![], card: String::new(), card_sleeps: false, card_waits: false, pace: None, full: false, active: true, desk: Default::default(), room: 1.0, framed: false, lights: false, last: Default::default(), held: None, habits: Default::default(), mods: Mods::default(), paper: None, page: None, flat: None, test: None, print: None, sliced: Default::default(), saving: None, dots: 1.0, pic_most: 1024, pic_rough: false, step_drag: None, comp_drag: None, shapes: Default::default(), pointer: pt(-1.0, -1.0), filter: String::new(), keys: KeyPage::default(), moved, used: vec!["hole", "round", "measure"], refill: false, reveal: None, clip: None, shelf: Default::default(), export: None, unseen: false, asking: false, sheet_in: None, fit_soon: false, meshes: Default::default(), script: false, typed: Default::default(), helper: crate::foreign::program(), coming: None, came: None, first: false, asks: None,
+         }
+     }
+ 
+diff --git a/cad/crates/app/src/desktop.rs b/cad/crates/app/src/desktop.rs
+index 705440b0..edadb154 100644
+--- a/cad/crates/app/src/desktop.rs
++++ b/cad/crates/app/src/desktop.rs
+@@ -52,7 +52,9 @@ pub fn listen(on: impl Fn(Asks) + Send + 'static) {
+     };
+     let _ = std::thread::Builder::new().name("desktop".into()).spawn(run);
+ }
+-#[cfg(not(target_os = "linux"))]
++#[cfg(target_os = "macos")]
++pub fn listen(on: impl Fn(Asks) + Send + 'static) { on(crate::mac::asks()); }
++#[cfg(not(any(target_os = "linux", target_os = "macos")))]
+ pub fn listen(_: impl Fn(Asks) + Send + 'static) {}
+ 
+ /// A message of the desktop, for when there is no window that could say it.
+@@ -62,9 +64,9 @@ pub fn message(title: &str, text: &str) {
+     use zbus::zvariant::Value;
+     let _ = zbus::blocking::Connection::session().and_then(|c| c.call_method(Some("org.freedesktop.Notifications"), "/org/freedesktop/Notifications", Some("org.freedesktop.Notifications"), "Notify", &(crate::who().name, 0u32, crate::who().id, title, text, Vec::<&str>::new(), HashMap::<&str, Value<'_>>::new(), -1i32)).map(|_| ()));
+ }
+-#[cfg(windows)]
++#[cfg(any(windows, target_os = "macos"))]
+ pub fn message(title: &str, text: &str) { rfd::MessageDialog::new().set_level(rfd::MessageLevel::Error).set_title(title).set_description(text).show(); }
+-#[cfg(not(any(target_os = "linux", windows)))]
++#[cfg(not(any(target_os = "linux", windows, target_os = "macos")))]
+ pub fn message(_: &str, _: &str) {}
+ 
+ #[cfg(test)]
+diff --git a/cad/crates/app/src/dialog.rs b/cad/crates/app/src/dialog.rs
+index d62b0067..769d19b9 100644
+--- a/cad/crates/app/src/dialog.rs
++++ b/cad/crates/app/src/dialog.rs
+@@ -176,21 +176,21 @@ mod system {
+ mod system {
+     use super::Ask;
+     use std::path::{Path, PathBuf};
+-    /// The one of Windows. It runs on the thread that asks and gives nothing when it is cancelled.
+-    #[cfg(windows)]
++    /// The one of Windows runs on the thread that asks, that of a Mac on the one of the window. They give nothing when they are cancelled.
++    #[cfg(any(windows, target_os = "macos"))]
+     pub fn ask(q: &Ask) -> Result<Option<PathBuf>, String> {
+         let mut d = rfd::FileDialog::new().set_title(&q.title);
+         for (name, ends) in &q.kinds { d = d.add_filter(name, ends); }
+         if let Some(f) = q.folder.as_ref().filter(|f| f.is_dir()) { d = d.set_directory(f); }
+         Ok(match &q.name { Some(n) => d.set_file_name(n).save_file(), None => d.pick_file() })
+     }
+-    #[cfg(not(windows))]
++    #[cfg(not(any(windows, target_os = "macos")))]
+     pub fn ask(_: &Ask) -> Result<Option<PathBuf>, String> { Err("it is not built yet for this system".into()) }
+     pub fn show(p: &Path, file: bool) -> Result<(), String> {
+         // the file manager of Windows opens a folder instead of a page whose address has a "?" in it
+         if cfg!(windows) && p.to_str().is_some_and(|u| u.starts_with("https://")) { return std::process::Command::new("rundll32").arg("url.dll,FileProtocolHandler").arg(p).spawn().map(|_| ()).map_err(|e| e.to_string()); }
+         let mut c = std::process::Command::new(if cfg!(windows) { "explorer" } else { "open" });
+-        if file && cfg!(windows) { c.arg(format!("/select,{}", p.display())); } else { c.arg(if file { p.parent().unwrap_or(p) } else { p }); }
++        if file && cfg!(windows) { c.arg(format!("/select,{}", p.display())); } else if file && cfg!(target_os = "macos") { c.arg("-R").arg(p); } else { c.arg(if file { p.parent().unwrap_or(p) } else { p }); }
+         c.spawn().map(|_| ()).map_err(|e| e.to_string())
+     }
+ }
+diff --git a/cad/crates/app/src/front.rs b/cad/crates/app/src/front.rs
+index 156c0903..e56a370e 100644
+--- a/cad/crates/app/src/front.rs
++++ b/cad/crates/app/src/front.rs
+@@ -77,6 +77,24 @@ impl Front {
+     }
+     pub fn release(&mut self, button: u8) { if self.guest_up(button) { return; } let v = self.ui.release(button); self.run(v); }
+     pub fn wheel(&mut self, by: f32) { if self.guest_wheel(Input::Wheel(-by as f64 / 100.0)) { return; } let v = self.ui.wheel(by); self.run(v); }
++    /// Two fingers moving apart come nearer to what lies between them, whatever the wheel does.
++    pub fn pinched(&mut self, by: f64) {
++        let was = self.ui.mods;
++        self.ui.mods.ctrl = true;
++        // as the stage reckons a wheel with Ctrl
++        self.wheel((-(1.0 + by.max(-0.9)).ln() / 0.006) as f32);
++        self.ui.mods = was;
++    }
++    /// A key as the menus write it, pressed and let go, with nothing else held down.
++    pub fn press(&mut self, name: &str) {
++        if matches!(name, "F1" | "F2" | "F6") && !self.guest_open() { return self.plain(name); }
++        if let Some(n) = name.strip_prefix('F').and_then(|n| n.parse().ok()) { return self.guest(Input::Key(Press::F(n))); }
++        let Some((k, m, t)) = crate::shot::key_of(name) else { return };
++        let was = self.ui.mods;
++        self.mods(m);
++        self.key(Some(k), Some(&t[..]).filter(|t| !t.is_empty()));
++        self.mods(was);
++    }
+     /// Hands can be faster than pictures: a press or a key always meets what the one before it brought about.
+     fn up_to_date(&mut self) { if self.app.dirty { self.view(); } }
+     pub fn mods(&mut self, m: Mods) {
+diff --git a/cad/crates/app/src/guest.rs b/cad/crates/app/src/guest.rs
+index 7b4f9a6b..863fe1d5 100644
+--- a/cad/crates/app/src/guest.rs
++++ b/cad/crates/app/src/guest.rs
+@@ -288,7 +288,7 @@ fn size_of(r: Rect, k: f32) -> Size { Size { w: (r.w * k).round().max(1.0) as u3
+ 
+ /// Hands and keys on their way to a guest.
+ impl Front {
+-    fn guest_open(&self) -> bool { self.app.guests.here.is_some() && !self.app.guest_covered() }
++    pub fn guest_open(&self) -> bool { self.app.guests.here.is_some() && !self.app.guest_covered() }
+     /// Gives it to the guest in front.
+     pub fn guest(&mut self, i: Input) { if let Some(s) = self.app.guests.here_mut() { s.guest.input(i); self.stale = true; } }
+     /// The pointer moved. What lies in the room of a guest is its own, and so is a drag that began there.
+diff --git a/cad/crates/app/src/lib.rs b/cad/crates/app/src/lib.rs
+index 8b0c7179..a28a29e1 100644
+--- a/cad/crates/app/src/lib.rs
++++ b/cad/crates/app/src/lib.rs
+@@ -48,6 +48,8 @@ pub mod shot;
+ mod sight;
+ mod sleeper;
+ mod letter;
++#[cfg(target_os = "macos")]
++mod mac;
+ mod sketch;
+ mod table;
+ pub mod theme;
+diff --git a/cad/crates/app/src/mac.rs b/cad/crates/app/src/mac.rs
+new file mode 100644
+index 00000000..a3c81992
+--- /dev/null
++++ b/cad/crates/app/src/mac.rs
+@@ -0,0 +1,132 @@
++//! What only a Mac has: the menu at the top of the screen, files that are opened with the program while it runs, the three buttons
++//! of the window, and what was chosen in the system's settings.
++#![allow(unsafe_code)]
++use crate::desktop::Asks;
++use crate::window::News;
++use objc2::ffi::class_addMethod;
++use objc2::rc::Retained;
++use objc2::runtime::{AnyClass, AnyObject, Imp, Sel};
++use objc2::{MainThreadMarker, MainThreadOnly, sel};
++use objc2_app_kit::{NSApplication, NSEventModifierFlags, NSMenu, NSMenuItem, NSView, NSWindowButton, NSWorkspace};
++use objc2_foundation::{NSArray, NSPoint, NSString, NSURL, NSUserDefaults, ns_string};
++use std::path::PathBuf;
++use std::sync::OnceLock;
++use winit::event_loop::EventLoopProxy;
++use winit::raw_window_handle::{HasWindowHandle, RawWindowHandle};
++use winit::window::Window;
++
++static MAIL: OnceLock<EventLoopProxy<News>> = OnceLock::new();
++fn tell(n: News) { if let Some(m) = MAIL.get() { let _ = m.send_event(n); } }
++
++/// Hears what the system says to the program itself. winit has the place for that and passes none of it on, so its class learns
++/// it here. It has to be called when the event loop is made and before it runs: files that start the program come at once.
++pub fn attend(mail: EventLoopProxy<News>) {
++    let _ = MAIL.set(mail);
++    let Some(c) = AnyClass::get(c"WinitApplicationDelegate") else { return };
++    let c = std::ptr::from_ref(c).cast_mut();
++    // SAFETY: each function has the arguments that its selector is called with, and the types say the same.
++    unsafe {
++        class_addMethod(c, sel!(application:openURLs:), std::mem::transmute::<extern "C-unwind" fn(&AnyObject, Sel, &AnyObject, &NSArray<NSURL>), Imp>(opened), c"v@:@@".as_ptr());
++        class_addMethod(c, sel!(applicationShouldTerminate:), std::mem::transmute::<extern "C-unwind" fn(&AnyObject, Sel, &AnyObject) -> usize, Imp>(quits), c"Q@:@".as_ptr());
++        class_addMethod(c, sel!(applicationSupportsSecureRestorableState:), std::mem::transmute::<extern "C-unwind" fn(&AnyObject, Sel, &AnyObject) -> objc2::runtime::Bool, Imp>(safely), c"B@:@".as_ptr());
++        for (s, _) in edits().into_iter().chain([(sel!(falkondaPress:), "")]) {
++            class_addMethod(c, s, std::mem::transmute::<extern "C-unwind" fn(&AnyObject, Sel, &NSMenuItem), Imp>(chosen), c"v@:@".as_ptr());
++        }
++    }
++}
++extern "C-unwind" fn opened(_: &AnyObject, _: Sel, _: &AnyObject, l: &NSArray<NSURL>) {
++    for p in l.iter().filter(|u| u.isFileURL()).filter_map(|u| u.path()) { tell(News::Open(PathBuf::from(p.to_string()))); }
++}
++/// The program ends by itself once everybody was asked who would lose something.
++extern "C-unwind" fn quits(_: &AnyObject, _: Sel, _: &AnyObject) -> usize { tell(News::Quit); 0 }
++extern "C-unwind" fn safely(_: &AnyObject, _: Sel, _: &AnyObject) -> objc2::runtime::Bool { objc2::runtime::Bool::YES }
++extern "C-unwind" fn chosen(_: &AnyObject, s: Sel, m: &NSMenuItem) {
++    let key = edits().into_iter().find(|e| e.0 == s).map(|e| e.1.to_string());
++    let key = key.or_else(|| m.representedObject()?.downcast::<NSString>().ok().map(|k| k.to_string()));
++    if let Some(k) = key { tell(News::Press(k)); }
++}
++/// These have names of the system, so that they work in its file dialog as well. In our window nothing knows them, and they arrive here.
++fn edits() -> [(Sel, &'static str); 6] { [(sel!(undo:), "Ctrl Z"), (sel!(redo:), "Ctrl Shift Z"), (sel!(cut:), "Ctrl X"), (sel!(copy:), "Ctrl C"), (sel!(paste:), "Ctrl V"), (sel!(selectAll:), "Ctrl A")] }
++
++/// What a line of the menu does.
++enum Does { /** The same as this key in the window. */ Press(&'static str), /** Something that the system does, with this key. */ System(Sel, &'static str), /** One of `edits`. */ Edit(usize), Line }
++
++/// The menu at the top of the screen. Whatever stands in it can be done in the window too.
++pub fn menu() {
++    use Does::{Edit, Line, Press, System};
++    let Some(m) = MainThreadMarker::new() else { return };
++    let app = NSApplication::sharedApplication(m);
++    let me = crate::who().name;
++    let (about, hide, quit) = (format!("About {me}"), format!("Hide {me}"), format!("Quit {me}"));
++    let bar = NSMenu::new(m);
++    let all: [(&str, &[(&str, Does)]); 6] = [
++        (me, &[(&about, System(sel!(orderFrontStandardAboutPanel:), "")), ("", Line), ("Settings…", Press("Ctrl ,")), ("", Line), (&hide, System(sel!(hide:), "Ctrl H")), ("Hide Others", System(sel!(hideOtherApplications:), "Ctrl Alt H")), ("Show All", System(sel!(unhideAllApplications:), "")), ("", Line), (&quit, System(sel!(terminate:), "Ctrl Q"))]),
++        ("File", &[("New", Press("Ctrl N")), ("Open…", Press("Ctrl O")), ("", Line), ("Save", Press("Ctrl S")), ("Save As…", Press("Ctrl Shift S")), ("Export…", Press("Ctrl E")), ("", Line), ("Close Tab", Press("Ctrl W"))]),
++        ("Edit", &[("Undo", Edit(0)), ("Redo", Edit(1)), ("", Line), ("Cut", Edit(2)), ("Copy", Edit(3)), ("Paste", Edit(4)), ("Select All", Edit(5)), ("", Line), ("Find or Do Anything", Press("Ctrl K"))]),
++        ("View", &[("Enter Full Screen", System(sel!(toggleFullScreen:), "Control Ctrl F"))]),
++        ("Window", &[("Minimize", System(sel!(performMiniaturize:), "Ctrl M")), ("Zoom", System(sel!(performZoom:), ""))]),
++        ("Help", &[("Guides", Press("F1"))]),
++    ];
++    for (name, lines) in all {
++        let sub = NSMenu::initWithTitle(NSMenu::alloc(m), &NSString::from_str(name));
++        for (name, does) in lines {
++            let line: Retained<NSMenuItem> = match does {
++                Line => NSMenuItem::separatorItem(m),
++                Press(k) => {
++                    let i = item(m, name, sel!(falkondaPress:), k);
++                    // SAFETY: `chosen` looks what it is.
++                    unsafe { i.setRepresentedObject(Some(&NSString::from_str(k))); }
++                    i
++                }
++                System(s, k) => item(m, name, *s, k),
++                Edit(n) => { let (s, k) = edits()[*n]; item(m, name, s, k) }
++            };
++            sub.addItem(&line);
++        }
++        let top = NSMenuItem::new(m);
++        top.setSubmenu(Some(&sub));
++        bar.addItem(&top);
++        match name { "Window" => app.setWindowsMenu(Some(&sub)), "Help" => app.setHelpMenu(Some(&sub)), _ => {} }
++    }
++    app.setMainMenu(Some(&bar));
++}
++fn item(m: MainThreadMarker, name: &str, does: Sel, key: &str) -> Retained<NSMenuItem> {
++    let (mut held, mut key) = (NSEventModifierFlags::empty(), key);
++    for (word, flag) in [("Control ", NSEventModifierFlags::Control), ("Ctrl ", NSEventModifierFlags::Command), ("Alt ", NSEventModifierFlags::Option), ("Shift ", NSEventModifierFlags::Shift)] {
++        if let Some(k) = key.strip_prefix(word) { (held, key) = (held | flag, k); }
++    }
++    // F1 is the first of the letters that Apple gives to its keys
++    let sign = if key == "F1" { "\u{F704}".to_string() } else { key.to_lowercase() };
++    // SAFETY: who hears the selector takes one argument, the line of the menu.
++    let i = unsafe { NSMenuItem::initWithTitle_action_keyEquivalent(NSMenuItem::alloc(m), &NSString::from_str(name), Some(does), &NSString::from_str(&sign)) };
++    i.setKeyEquivalentModifierMask(held);
++    i
++}
++
++/// Puts the three buttons of the window into the middle of a bar this high.
++pub fn lights(w: &Window, high: f64) {
++    let Ok(RawWindowHandle::AppKit(h)) = w.window_handle().map(|h| h.as_raw()) else { return };
++    if MainThreadMarker::new().is_none() { return; }
++    // SAFETY: winit gives the view of a window that lives as long as `w`, and this is the thread it belongs to.
++    let view = unsafe { h.ns_view.cast::<NSView>().as_ref() };
++    let Some(win) = view.window() else { return };
++    let all = [NSWindowButton::CloseButton, NSWindowButton::MiniaturizeButton, NSWindowButton::ZoomButton].map(|b| win.standardWindowButton(b));
++    // the bar of the system around them only shows what lies within it
++    // SAFETY: both are asked for on the thread they belong to and not kept.
++    let Some(around) = all[0].as_ref().and_then(|b| unsafe { b.superview()?.superview() }) else { return };
++    // the system puts them back at its next look, as after a new title. So that has to come first
++    around.layoutSubtreeIfNeeded();
++    let top = (high - all[0].as_ref().map_or(0.0, |b| b.frame().size.height)) / 2.0;
++    if around.frame().size.height == high && all[0].as_ref().is_some_and(|b| b.frame().origin == NSPoint::new(14.0, top)) { return; }
++    let mut f = around.frame();
++    (f.origin.y, f.size.height) = (win.frame().size.height - high, high);
++    around.setFrame(f);
++    for (i, b) in all.iter().flatten().enumerate() { b.setFrameOrigin(NSPoint::new(14.0 + 20.0 * i as f64, top)); }
++}
++
++/// What was chosen in the system's settings.
++pub fn asks() -> Asks {
++    let look = NSUserDefaults::standardUserDefaults().stringForKey(ns_string!("AppleInterfaceStyle"));
++    let s = NSWorkspace::sharedWorkspace();
++    Asks { dark: look.is_some_and(|l| l.to_string() == "Dark"), calm: s.accessibilityDisplayShouldReduceMotion(), clear: s.accessibilityDisplayShouldIncreaseContrast(), text: 1.0 }
++}
+diff --git a/cad/crates/app/src/set.rs b/cad/crates/app/src/set.rs
+index 8dfd61fd..59121714 100644
+--- a/cad/crates/app/src/set.rs
++++ b/cad/crates/app/src/set.rs
+@@ -105,6 +105,10 @@ impl Homes {
+             return Self { config: base.join(folder), data: var("LOCALAPPDATA").unwrap_or(base).join(folder) };
+         }
+         let home = var("HOME").unwrap_or_else(std::env::temp_dir);
++        if cfg!(target_os = "macos") {
++            let base = home.join("Library/Application Support").join(folder);
++            return Self { data: base.join("data"), config: base };
++        }
+         Self { config: var("XDG_CONFIG_HOME").unwrap_or_else(|| home.join(".config")).join(folder), data: var("XDG_DATA_HOME").unwrap_or_else(|| home.join(".local/share")).join(folder) }
+     }
+ }
+diff --git a/cad/crates/app/src/view/bar.rs b/cad/crates/app/src/view/bar.rs
+index 17e422c9..9ed3cb8c 100644
+--- a/cad/crates/app/src/view/bar.rs
++++ b/cad/crates/app/src/view/bar.rs
+@@ -30,7 +30,9 @@ pub fn bar(v: &mut V<'_>) -> El {
+         let e = if small { e.w(32.0).tip(format!("{} {n} is ready", crate::who().name), "", "") } else { e.pads(0.0, 13.0, 0.0, 10.0).kid(text(words(&n), mid())) };
+         if on { e.fill(t.hover) } else { e }
+     });
+-    let mut left = row().even().min_w(need.min(a.size.x - 344.0 - if part || a.guests.here.is_some() { 274.0 } else { 174.0 } - sign).max(0.0)).gap(4.0).kid(mark);
++    // a Mac has its own buttons there
++    let lights = if a.lights { LIGHTS / a.set.scale as f32 } else { 0.0 };
++    let mut left = row().even().min_w(need.min(a.size.x - lights - 344.0 - if part || a.guests.here.is_some() { 274.0 } else { 174.0 } - sign).max(0.0)).gap(4.0).kid(mark);
+     let mut tabs = row().gap(4.0).shrink(1.0).clip().pads(2.0, 1.0, 2.0, 1.0);
+     for id in &a.tabs { if let Some(w) = a.works.iter().find(|w| w.id == *id) { tabs = tabs.kid(tab(v, w)); } }
+     for s in &a.guests.seats { tabs = tabs.kid(guest_tab(v, s)); }
+@@ -46,11 +48,14 @@ pub fn bar(v: &mut V<'_>) -> El {
+     right = right.kid(ib(t, "book", matches!(a.sheet, Some(Sheet::Guide)), act(|a| a.open_manual())).tip("Guides", "F1", "Every function, step by step"));
+     right = right.kid(ib(t, "settings", matches!(a.sheet, Some(Sheet::Settings(_))), act(|a| a.sheet = Some(Sheet::Settings("look")))).tip("Settings", "Ctrl ,", ""));
+     right = right.kid(window_buttons(v));
+-    carried(row().pad(8.0, 0.0).gap(14.0).kid(left).kid(find).kid(right))
++    carried(row().pads(0.0, 8.0, 0.0, 8.0 + lights).gap(14.0).kid(left).kid(find).kid(right))
+ }
+-/// The window has no other frame, so its buttons are here.
++/// How wide the buttons of a Mac's window are, with the room around them.
++const LIGHTS: f32 = 72.0;
++/// The window has no other frame, so its buttons are here. Only a Mac draws its own, and hides them in full screen.
+ pub fn window_buttons(v: &V<'_>) -> El {
+     let (a, t) = (v.a, v.t);
++    if a.lights || cfg!(target_os = "macos") && a.full { return row(); }
+     let b = |ic: &'static str, name: &'static str, w: Want| ib_of(t, ic, 30.0, 17.0, false, act(move |a| a.wants.push(w.clone()))).tip(name, "", "");
+     row().gap(1.0).shrink(0.0).margin(0.0, 0.0, 0.0, 4.0).kid(b("low", "Minimise", Want::Small)).kid(b(if a.full { "unfull" } else { "full" }, if a.full { "Restore" } else { "Maximise" }, Want::Large)).kid(ib_of(t, "close", 30.0, 18.0, false, act(|a| a.close())).tip("Close", "Ctrl Q", ""))
+ }
+diff --git a/cad/crates/app/src/view/first.rs b/cad/crates/app/src/view/first.rs
+index 748f0da6..37741824 100644
+--- a/cad/crates/app/src/view/first.rs
++++ b/cad/crates/app/src/view/first.rs
+@@ -17,7 +17,7 @@ pub fn panel(v: &mut V<'_>) -> El {
+     let card = a.set.card;
+     let cores = std::thread::available_parallelism().map_or(4, |n| n.get());
+     let sizes: [(f64, &str, fn(&mut App)); 4] = [(1.0, "100 %", |a| a.sized_by(1.0)), (1.15, "115 %", |a| a.sized_by(1.15)), (1.3, "130 %", |a| a.sized_by(1.3)), (1.5, "150 %", |a| a.sized_by(1.5))];
+-    let head = super::bar::carried(row().align(Put::Start).justify(Put::Between).pads(12.0, 8.0, 0.0, 22.0)
++    let head = super::bar::carried(row().align(Put::Start).justify(Put::Between).pads(if a.lights { 40.0 } else { 12.0 }, 8.0, 0.0, 22.0)
+         .kid(row().gap(11.0).pads(4.0, 0.0, 0.0, 0.0).kid(icon("mark", 32.0).ink(t.ink)).kid(line(crate::who().name, size(27.0).weight(600), t.ink))).kid(super::bar::window_buttons(v)));
+     if a.asks.is_some() { return col().align(Put::Fill).kid(head).kid(crate::uses::ask(a, t)); }
+     let list = col().id("first").grow(1.0).scroll().pads(16.0, 22.0, 14.0, 22.0)
+diff --git a/cad/crates/app/src/view/mod.rs b/cad/crates/app/src/view/mod.rs
+index 0088fd6e..31e1e4db 100644
+--- a/cad/crates/app/src/view/mod.rs
++++ b/cad/crates/app/src/view/mod.rs
+@@ -28,7 +28,7 @@ use app_ui::font::{Fonts, Type};
+ use app_ui::scene::Brush;
+ 
+ pub struct V<'a> { pub a: &'a App, pub t: T, pub f: &'a mut Fonts }
+-impl V<'_> { pub fn wide(&mut self, s: &str, ty: Type) -> f32 { self.f.line(s, ty).width } }
++impl V<'_> { pub fn wide(&mut self, s: &str, ty: Type) -> f32 { self.f.line(&app_ui::el::span(s, ty).text, ty).width } }
+ 
+ /// How round the window is while it does not fill the screen.
+ pub const CORNER: f32 = 12.0;
+diff --git a/cad/crates/app/src/walk_foreign.rs b/cad/crates/app/src/walk_foreign.rs
+index fb676ee8..2190eeba 100644
+--- a/cad/crates/app/src/walk_foreign.rs
++++ b/cad/crates/app/src/walk_foreign.rs
+@@ -36,7 +36,9 @@ fn no_words_are_cut(d: &mut Desk, place: &str, button: &str) {
+     // back to the first size at the end
+     for s in ["1280x720", "960x600", "1600x940"] { let z = crate::shot::size_of(s).unwrap(); d.s.f.resize(z, 1.0); d.s.f.tick(); d.s.f.view(); let c = d.s.cut(); assert!(c.is_empty(), "{place} in {s}: {c:?}"); let b = d.s.place(button, 0).unwrap_or_else(|| panic!("{place} in {s}: no {button}")); assert!(b.bottom() + 6.0 <= z.h as f32 - 24.0, "{place} in {s}: {button} is cut off"); }
+ }
+-fn alive(pid: &Path) -> bool { std::fs::read_to_string(pid).is_ok_and(|p| Path::new("/proc").join(p.trim()).join("cwd").symlink_metadata().is_ok()) }
++fn alive(pid: &Path) -> bool {
++    std::fs::read_to_string(pid).is_ok_and(|p| if cfg!(target_os = "macos") { std::process::Command::new("kill").args(["-0", p.trim()]).output().is_ok_and(|o| o.status.success()) } else { Path::new("/proc").join(p.trim()).join("cwd").symlink_metadata().is_ok() })
++}
+ 
+ const REPORT: &str = r#"say 'step\tsame\tPlate\t'; say 'step\tsolid\tCoil1\tCoils have no match here.'; say 'step\tsolid\tCoil2\tCoils have no match here.'; say 'step\tpiece\tRib1\tRibs have no match here.'; say 'step\tleft\tPoint1\tPoints for construction are not needed here.'; say 'note\t1 surface without a volume was left out.'; say 'done\tyes\t1 step can be edited, 1 came over as an exact piece, 2 came over as exact solids. The solid is the same as in the file.'"#;
+ 
+diff --git a/cad/crates/app/src/window.rs b/cad/crates/app/src/window.rs
+index 02c9f63e..c2e42525 100644
+--- a/cad/crates/app/src/window.rs
++++ b/cad/crates/app/src/window.rs
+@@ -22,7 +22,12 @@ use winit::raw_window_handle::{HasDisplayHandle, RawDisplayHandle};
+ use winit::window::{CursorIcon, ResizeDirection, Window, WindowId};
+ 
+ /// What other threads tell the window.
+-pub enum News { /** Something was built or read. */ Ready, Asks(Asks) }
++pub enum News {
++    /** Something was built or read. */ Ready, Asks(Asks),
++    /** A file was opened with this program. */ #[cfg(target_os = "macos")] Open(std::path::PathBuf),
++    /** A key as the menus write it, from the menu of a Mac. */ #[cfg(target_os = "macos")] Press(String),
++    /** The program is to end. */ #[cfg(target_os = "macos")] Quit,
++}
+ 
+ /// How near to the edge the window can be pulled larger.
+ const EDGE: f64 = 6.0;
+@@ -32,11 +37,15 @@ const LATE: f64 = 60.0;
+ const REST: f64 = 2500.0;
+ 
+ pub fn open(set: Settings, homes: Homes, power: Power, ready: Box<Ready>) -> Result<(), String> {
+-    let l = EventLoop::<News>::with_user_event().build().map_err(|e| format!("no screen to open a window on: {e}"))?;
++    let mut l = EventLoop::<News>::with_user_event();
++    // it has one of its own
++    #[cfg(target_os = "macos")] winit::platform::macos::EventLoopBuilderExtMacOS::with_default_menu(&mut l, false);
++    let l = l.build().map_err(|e| format!("no screen to open a window on: {e}"))?;
+     let mail = l.create_proxy();
++    #[cfg(target_os = "macos")] crate::mac::attend(mail.clone());
+     let q = mail.clone();
+     crate::desktop::listen(move |d| { let _ = q.send_event(News::Asks(d)); });
+-    let mut p = Program { begin: Some(Begin { set, homes, power, ready }), mail, win: None, failed: None, asks: None };
++    let mut p = Program { begin: Some(Begin { set, homes, power, ready }), mail, win: None, failed: None, asks: None, files: vec![] };
+     l.run_app(&mut p).map_err(|e| e.to_string())?;
+     p.failed.map_or(Ok(()), Err)
+ }
+@@ -44,7 +53,7 @@ pub fn open(set: Settings, homes: Homes, power: Power, ready: Box<Ready>) -> Res
+ /// What is opened first. The window and the graphics are for guests that open windows of their own.
+ pub type Ready = dyn FnOnce(Front, Option<(&Arc<Window>, &wgpu::Instance)>) -> Front;
+ struct Begin { set: Settings, homes: Homes, power: Power, ready: Box<Ready> }
+-struct Program { begin: Option<Begin>, mail: EventLoopProxy<News>, win: Option<Win>, failed: Option<String>, asks: Option<Asks> }
++struct Program { begin: Option<Begin>, mail: EventLoopProxy<News>, win: Option<Win>, failed: Option<String>, asks: Option<Asks>, /** Opened before there is a window. */ files: Vec<std::path::PathBuf> }
+ 
+ struct Win {
+     window: Arc<Window>, instance: wgpu::Instance, surface: wgpu::Surface<'static>, config: wgpu::SurfaceConfiguration, draw: Draw, power: Power, /** What the settings said when the card was chosen last. */ picked: Card,
+@@ -65,6 +74,8 @@ struct Win {
+     seen: bool,
+     /// The first picture has been shown.
+     shown: bool,
++    /// On a Mac a click with Control held is one with the right button, until it is let go.
++    control: bool, right: bool,
+ }
+ 
+ /// Copying and pasting: on Wayland through the window's own connection, elsewhere the usual way.
+@@ -90,11 +101,19 @@ impl ApplicationHandler<News> for Program {
+     fn resumed(&mut self, l: &ActiveEventLoop) {
+         let Some(b) = self.begin.take() else { return };
+         match Win::new(l, b, self.mail.clone(), self.asks) { Ok(w) => self.win = Some(w), Err(e) => { self.failed = Some(e); l.exit(); } }
++        for p in std::mem::take(&mut self.files) { self.safe(l, |w| { w.front.dropped(p); w.after(l); }); }
+     }
+     fn user_event(&mut self, l: &ActiveEventLoop, n: News) {
+         if let News::Asks(d) = n { self.asks = Some(d); }
++        #[cfg(target_os = "macos")] if self.win.is_none() && let News::Open(p) = n { self.files.push(p); return; }
+         self.safe(l, |w| {
+-            if let News::Asks(d) = n { w.front.app.desktop_asks(d); }
++            match n {
++                News::Ready => {}
++                News::Asks(d) => w.front.app.desktop_asks(d),
++                #[cfg(target_os = "macos")] News::Open(p) => w.front.dropped(p),
++                #[cfg(target_os = "macos")] News::Press(k) => w.front.press(&k),
++                #[cfg(target_os = "macos")] News::Quit => w.front.app.close(),
++            }
+             w.after(l);
+         });
+     }
+@@ -162,9 +181,13 @@ impl Win {
+         let mut a = Window::default_attributes().with_title(who().name).with_decorations(false).with_transparent(true).with_inner_size(LogicalSize::new(1600f64.min(most.0), 940f64.min(most.1))).with_min_inner_size(LogicalSize::new(LEAST.0, LEAST.1));
+         #[cfg(target_os = "linux")]
+         { a = winit::platform::wayland::WindowAttributesExtWayland::with_name(a, who().id, ""); a = winit::platform::x11::WindowAttributesExtX11::with_name(a, who().id, who().id); }
++        // a Mac draws the frame and its three buttons itself, over the bar of the program
++        #[cfg(target_os = "macos")]
++        { use winit::platform::macos::WindowAttributesExtMacOS; a = a.with_decorations(true).with_transparent(false).with_titlebar_transparent(true).with_title_hidden(true).with_fullsize_content_view(true); }
+         if b.set.full { a = a.with_maximized(true); }
+         let window = Arc::new(l.create_window(a).map_err(|e| format!("no window: {e}"))?);
+         crate::done("window");
++        #[cfg(target_os = "macos")] crate::mac::menu();
+         let instance = Gpu::instance_for(Box::new(l.owned_display_handle()));
+         let surface = instance.create_surface(window.clone()).map_err(|e| format!("nothing can be drawn in the window: {e}"))?;
+         let (power, picked, size, paced) = (b.power, b.set.card, window.inner_size(), on_wayland(&*window));
+@@ -187,7 +210,7 @@ impl Win {
+         (front.app.card, front.app.card_sleeps) = (card_name(&draw), crate::sleeper::sleeps());
+         front.app.pace = Some(Default::default());
+         let front = (b.ready)(front, Some((&window, &instance)));
+-        let mut w = Self { window, instance, surface, config, draw, power, picked, front, clear, at: PhysicalPosition::new(-1.0, -1.0), edge: None, icon: CursorIcon::Default, title: String::new(), ime: false, spot: None, touched: 0.0, falls: vec![], asked: None, busy: false, seen: true, shown: false };
++        let mut w = Self { window, instance, surface, config, draw, power, picked, front, clear, at: PhysicalPosition::new(-1.0, -1.0), edge: None, icon: CursorIcon::Default, title: String::new(), ime: false, spot: None, touched: 0.0, falls: vec![], asked: None, busy: false, seen: true, shown: false, control: false, right: false };
+         w.sized(size);
+         w.after(l);
+         Ok(w)
+@@ -199,9 +222,14 @@ impl Win {
+         let full = self.window.is_maximized() || self.window.fullscreen().is_some();
+         (self.front.app.full, self.front.app.framed, self.front.app.set.full) = (full, !full && self.clear, full);
+         self.front.resize(Size { w: s.width, h: s.height }, self.window.scale_factor());
++        #[cfg(target_os = "macos")]
++        { self.front.app.lights = self.window.fullscreen().is_none(); self.lights(); }
+         self.front.app.dirty = true;
+         self.ask();
+     }
++    /// The three buttons of a Mac stand in the middle of the bar, which is higher than the one of other programs.
++    #[cfg(target_os = "macos")]
++    fn lights(&self) { if self.front.app.lights { crate::mac::lights(&self.window, f64::from(crate::app::BAR) * f64::from(self.front.ui.scale) / self.window.scale_factor()); } }
+     fn ask(&mut self) { if self.asked.is_none() { self.asked = Some(self.front.now()); } self.window.request_redraw(); }
+ 
+     fn event(&mut self, l: &ActiveEventLoop, e: WindowEvent) {
+@@ -212,17 +240,20 @@ impl Win {
+             WindowEvent::ScaleFactorChanged { .. } => { let s = self.window.inner_size(); self.sized(s); }
+             WindowEvent::RedrawRequested => self.redraw(),
+             WindowEvent::Occluded(o) => { self.seen = !o; if self.seen { self.ask(); } }
+-            WindowEvent::Focused(f) => { self.front.app.active = f; if !f { self.front.away(); } }
+-            WindowEvent::ModifiersChanged(m) => { let m = m.state(); self.front.mods(Mods { shift: m.shift_key(), ctrl: m.control_key() || m.super_key() && cfg!(target_os = "macos"), alt: m.alt_key() }); if !self.front.ui.pressed() && self.at.x >= 0.0 { self.front.moved(pt((self.at.x / k) as f32, (self.at.y / k) as f32)); } }
++            WindowEvent::Focused(f) => { self.front.app.active = f; if !f { self.front.away(); } #[cfg(target_os = "macos")] { self.lights(); self.front.app.desktop_asks(crate::mac::asks()); } }
++            #[cfg(target_os = "macos")] WindowEvent::ThemeChanged(_) => { self.lights(); self.front.app.desktop_asks(crate::mac::asks()); }
++            WindowEvent::ModifiersChanged(m) => { let m = m.state(); self.control = m.control_key(); self.front.mods(Mods { shift: m.shift_key(), ctrl: m.control_key() || m.super_key() && cfg!(target_os = "macos"), alt: m.alt_key() }); if !self.front.ui.pressed() && self.at.x >= 0.0 { self.front.moved(pt((self.at.x / k) as f32, (self.at.y / k) as f32)); } }
+             WindowEvent::CursorMoved { position, .. } => { self.touch(); self.at = position; self.edge = self.edge_at(); if self.edge.is_none() || self.front.ui.pressed() { self.front.moved(pt((position.x / k) as f32, (position.y / k) as f32)); } }
+             WindowEvent::CursorLeft { .. } => { self.at = PhysicalPosition::new(-1.0, -1.0); self.edge = None; self.front.left(); }
+             WindowEvent::MouseInput { state, button, .. } => {
+                 self.touch();
+-                let b = match button { MouseButton::Left => 0, MouseButton::Middle => 1, MouseButton::Right => 2, _ => return };
++                let b = match button {
++                    MouseButton::Left if cfg!(target_os = "macos") && if state == ElementState::Pressed { self.right = self.control && self.edge.is_none(); self.right } else { std::mem::take(&mut self.right) } => 2,
++                    MouseButton::Left => 0, MouseButton::Middle => 1, MouseButton::Right => 2, _ => return };
+                 if state == ElementState::Pressed { if b == 0 && let Some(d) = self.edge { let _ = self.window.drag_resize_window(d); return; } self.front.down(b); } else { self.front.release(b); }
+             }
+             WindowEvent::MouseWheel { delta, .. } => { self.touch(); if self.front.guest_wheel(match delta { MouseScrollDelta::LineDelta(_, y) => Input::Wheel(y as f64), MouseScrollDelta::PixelDelta(p) => Input::Scroll(p.x, p.y) }) { self.after(l); return; } let by = match delta { MouseScrollDelta::LineDelta(_, y) => -y * 100.0, MouseScrollDelta::PixelDelta(p) => (-p.y / k) as f32 }; if by != 0.0 { self.front.wheel(by); } }
+-            WindowEvent::PinchGesture { delta, .. } => { self.front.guest_wheel(Input::Pinch(1.0 + delta)); }
++            WindowEvent::PinchGesture { delta, .. } => { self.touch(); if !self.front.guest_wheel(Input::Pinch(1.0 + delta)) && delta.is_finite() { self.front.pinched(delta); } }
+             WindowEvent::KeyboardInput { event, is_synthetic: false, .. } if event.state == ElementState::Released => { if let Some(k) = press_of(&event) { self.front.guest(Input::KeyUp(k)); } }
+             WindowEvent::KeyboardInput { event, is_synthetic: false, .. } if event.state == ElementState::Pressed => { self.touch(); self.key(&event); }
+             WindowEvent::Ime(Ime::Commit(t)) => self.front.key(None, Some(&t)),
+@@ -236,7 +267,7 @@ impl Win {
+     fn touch(&mut self) { self.touched = self.front.now(); }
+ 
+     fn edge_at(&self) -> Option<ResizeDirection> {
+-        if !self.front.app.framed && (self.front.app.full || self.clear) { return None; }
++        if cfg!(target_os = "macos") || !self.front.app.framed && (self.front.app.full || self.clear) { return None; }
+         let (e, w, h) = (EDGE * self.window.scale_factor(), self.config.width as f64, self.config.height as f64);
+         let (x, y) = (self.at.x, self.at.y);
+         // the corners reach a little further
+@@ -294,6 +325,7 @@ impl Win {
+         let a = &self.front.app;
+         let title = a.work().map(|w| w.part.name.clone()).or_else(|| a.guests.here().map(|s| s.guest.name())).map_or(who().name.to_string(), |n| format!("{n} - {}", who().name));
+         if title != self.title { self.window.set_title(&title); self.title = title; }
++        #[cfg(target_os = "macos")] self.lights();
+         // letters that are put together from several keys
+         let typing = self.front.typing();
+         if typing != self.ime { (self.ime, self.spot) = (typing, None); self.window.set_ime_allowed(typing); }
+@@ -417,7 +449,7 @@ pub fn card_name(d: &Draw) -> String { format!("{} ({})", d.gpu.card.name, d.gpu
+ /// as well: with NVIDIA and Intel alike the last picture of a movement was held back until something else moved.
+ fn configure(g: &Gpu, s: &wgpu::Surface<'_>, size: PhysicalSize<u32>, paced: bool) -> (wgpu::SurfaceConfiguration, bool) {
+     let caps = s.get_capabilities(&g.adapter);
+-    let clear = caps.alpha_modes.contains(&wgpu::CompositeAlphaMode::PreMultiplied);
++    let clear = !cfg!(target_os = "macos") && caps.alpha_modes.contains(&wgpu::CompositeAlphaMode::PreMultiplied);
+     let c = wgpu::SurfaceConfiguration {
+         usage: wgpu::TextureUsages::RENDER_ATTACHMENT, format: best(&caps.formats), color_space: Default::default(), width: size.width.max(1), height: size.height.max(1), present_mode: if paced && caps.present_modes.contains(&wgpu::PresentMode::Mailbox) { wgpu::PresentMode::Mailbox } else { wgpu::PresentMode::AutoVsync },
+         desired_maximum_frame_latency: 1, alpha_mode: if clear { wgpu::CompositeAlphaMode::PreMultiplied } else { wgpu::CompositeAlphaMode::Auto }, view_formats: vec![],
+diff --git a/cad/renderer/crates/render-studio/src/card.rs b/cad/renderer/crates/render-studio/src/card.rs
+index b5f46671..da829436 100644
+--- a/cad/renderer/crates/render-studio/src/card.rs
++++ b/cad/renderer/crates/render-studio/src/card.rs
+@@ -38,6 +38,8 @@ fn keep() -> Option<PathBuf> {
+     let folder = |name| std::env::var_os(name).map(PathBuf::from).filter(|path| path.is_absolute());
+     let cache = if cfg!(windows) {
+         folder("LOCALAPPDATA")
++    } else if cfg!(target_os = "macos") {
++        folder("HOME").map(|home| home.join("Library/Caches"))
+     } else {
+         folder("XDG_CACHE_HOME").or_else(|| Some(folder("HOME")?.join(".cache")))
+     };

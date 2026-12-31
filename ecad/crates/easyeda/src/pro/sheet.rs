@@ -334,6 +334,7 @@ pub fn draw(archive: &Archive, all: &Sheets, link: Link, report: &mut Report) ->
     }
     connect(&mut pages, &symbols.all);
     let mut schematic = Schematic {
+        grid: None,
         tops: (0..pages.len()).collect(),
         pages,
         symbols: symbols.all,
