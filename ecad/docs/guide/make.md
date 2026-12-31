@@ -139,6 +139,34 @@ has to ask which one counts. If the factory takes either, choose IPC-2581, which
 
 As commands: `ecad ipc2581 board.kicad_pcb board.xml` and `ecad odb board.kicad_pcb board.tgz`.
 
+## Copper spread evenly
+
+Where a layer has little copper, two things go wrong. In the bath that makes copper thicker, lonely tracks grow more than
+they should. And a board with much copper on one side and little on the other bends in the oven. Dots of copper that touch
+nothing help against both, and they cost nothing.
+
+1. Finish the tracks and the copper areas first. Then open **Make** and take **Copper spread evenly**.
+2. The list says how much of each layer is copper. 40 to 60 % is best, and a full ground is fine. Layers that need more are
+   ticked already, with what the dots bring.
+3. Click a layer to see it: the stronger the colour, the more copper is around that place. White is where dots will be.
+4. The button at the bottom right adds them. Undo takes them back, and so does **Take them away**, also later.
+
+- Dots keep away from tracks and pads, three times as far as a line is wide from fast lines, 10 mm from antennas, and out of the gap
+  between circuits that are isolated from each other.
+- Ask your board house first if you order many boards. Some add dots of their own and want to know if you did. Set their
+  numbers under **Numbers as my board house wants them**.
+- In boards of KiCad 11 the dots are areas: they go around whatever you change later. In older files each dot
+  is drawn and stays where it is, so add them last, and after a change **Renew the dots**.
+
+```text
+$ ecad balance my-board.kicad_pcb
+  Front        8 % copper, which is little
+  Back        77 % copper, which is a lot
+Front: 2091 squares of 1 mm, 0.5 mm apart, bring it from 8 to about 34 %
+```
+
+`--write` adds them. `--layers`, `--goal`, `--size` and `--apart` choose for yourself.
+
 ## Places for test probes
 
 A factory can test each finished board with needles: they touch its nets and measure whether all is soldered and nothing is

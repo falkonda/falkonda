@@ -967,6 +967,7 @@ dependencies = [
  "ecad-antenna",
  "ecad-arrange",
  "ecad-autoroute",
+ "ecad-balance",
  "ecad-bench",
  "ecad-blocks",
  "ecad-board",
@@ -1113,6 +1114,26 @@ dependencies = [
 ]
 
 [[package]]
+name = "ecad-balance"
+version = "0.2.0"
+dependencies = [
+ "ecad-advice",
+ "ecad-antenna",
+ "ecad-board",
+ "ecad-edit",
+ "ecad-fill",
+ "ecad-geom",
+ "ecad-intent",
+ "ecad-isolation",
+ "ecad-poly",
+ "ecad-roles",
+ "ecad-route",
+ "ecad-rules",
+ "ecad-shape",
+ "rayon",
+]
+
+[[package]]
 name = "ecad-barcode"
 version = "0.2.0"
 dependencies = [
@@ -1246,6 +1267,7 @@ dependencies = [
  "ecad-antenna",
  "ecad-arrange",
  "ecad-autoroute",
+ "ecad-balance",
  "ecad-bench",
  "ecad-blocks",
  "ecad-board",

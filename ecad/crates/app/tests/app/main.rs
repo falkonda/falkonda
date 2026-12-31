@@ -72,6 +72,7 @@ mod scripts;
 mod shapes;
 mod sheets;
 mod signal;
+mod balance;
 mod probes;
 mod sketch;
 mod space;

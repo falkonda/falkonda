@@ -60,6 +60,7 @@ pub(super) fn film(does: Does) -> Option<(f32, &'static str, Draw)> {
         Command::SwapGates => (3.8, "Two gates change places, and their tracks no longer cross.", swap),
         Command::Product => (4.0, "A plug of one board, then the plug it goes to on the other.", product),
         Command::Probes => (3.6, "Needles touch every net of the finished board at once.", probes),
+        Command::Balance => (3.2, "Dots fill what is bare, so that the copper lies evenly.", balance),
         Command::Many => (4.0, "The factory makes them together, and you break them apart.", make),
         Command::Drawings => (4.2, "They are there by themselves. Add what is missing.", drawings),
         Command::Names => (3.8, "Where parts crowd, only the names one looks for are left.", printed),
@@ -849,7 +850,20 @@ fn print(s: &mut Stage) {
     s.dot([100.0, 25.0], 2.4, good());
 }
 
-/// A drawing of a board, to which a size and a note come.
+/// Dots appear row by row where a layer is bare.
+fn balance(s: &mut Stage) {
+    s.field([12.0, 10.0], [124.0, 78.0], 2.0, laminate());
+    s.line(&[[18.0, 20.0], [44.0, 20.0], [52.0, 28.0], [118.0, 28.0]], 2.4, front());
+    s.line(&[[18.0, 28.0], [40.0, 28.0], [48.0, 36.0], [48.0, 72.0]], 2.4, front());
+    s.field([18.0, 40.0], [40.0, 72.0], 1.5, front());
+    for (i, y) in [38.0, 46.0, 54.0, 62.0, 70.0].into_iter().enumerate() {
+        let lit = s.since(0.5 + 0.35 * i as f32, 0.3);
+        for x in 0..8 {
+            s.dot([58.0 + 8.0 * x as f32, y], 2.4, front().fade(lit));
+        }
+    }
+}
+
 /// A frame of needles goes up to the board, and one net after the other is fine.
 fn probes(s: &mut Stage) {
     let up = 14.0 * s.since(0.6, 0.8);
@@ -867,6 +881,7 @@ fn probes(s: &mut Stage) {
     }
 }
 
+/// A drawing of a board, to which a size and a note come.
 fn drawings(s: &mut Stage) {
     sheet(s, [10.0, 8.0], [116.0, 80.0], "");
     let dark = PRINT;

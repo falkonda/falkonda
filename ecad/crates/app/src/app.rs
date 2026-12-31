@@ -318,6 +318,7 @@ commands! {
     Pins "Choose better pins for the processor" "",
     SwapGates "Swap gates and pins that do the same" "",
     Probes "Places for test probes" "",
+    Balance "Copper spread evenly" "",
     NextLoose "Go to the next open connection" "J",
     Loose "Hide or show open connections" "K",
     Panels "Hide or show panels" "H",
@@ -580,6 +581,7 @@ pub struct App {
     pub(crate) pins: Option<crate::pins::Pins>,
     pub(crate) swaps: Option<crate::swap::Swaps>,
     pub(crate) probes: Option<crate::probes::Probes>,
+    pub(crate) balance: Option<crate::balance::Balance>,
     pub(crate) printing: Option<Printing>,
     /// The board as a STEP file, while it is written.
     pub(crate) case_file: Option<crate::case_file::Saving>,
@@ -771,6 +773,7 @@ impl App {
             pins: None,
             swaps: None,
             probes: None,
+            balance: None,
             printing: None,
             case_file: None,
             lining: None,
@@ -1398,6 +1401,7 @@ impl App {
             Command::Pins => self.open_pins(),
             Command::SwapGates => self.open_swaps(),
             Command::Probes => self.open_probes(),
+            Command::Balance => self.open_balance(),
             Command::Print => self.print(),
             Command::ForCase => self.save_for_case(),
             Command::Number => self.number_parts(),
@@ -1846,6 +1850,7 @@ impl App {
             || self.pins.is_some()
             || self.swaps.is_some()
             || self.probes.is_some()
+            || self.balance.is_some()
             || self.printing.is_some()
             || self.arrival.is_some()
             || self.bringing.is_some()
@@ -1955,6 +1960,7 @@ impl App {
             || self.pins.is_some()
             || self.swaps.is_some()
             || self.probes.is_some()
+            || self.balance.is_some()
             || self.printing.is_some();
         let is_window = self.prefs_open
             || self.about_open
@@ -2005,6 +2011,7 @@ impl App {
             || self.pins.is_some()
             || self.swaps.is_some()
             || self.probes.is_some()
+            || self.balance.is_some()
             || self.printing.is_some();
         let clipboard = matches!(key, Key::Letter('c' | 'v' | 'x'));
         if (self.packs.is_some() || self.buying.is_some() || self.desk.is_some() || self.pad_desk.is_some() || self.sheets.is_some()) && self.takes_text() && mods.command && clipboard {

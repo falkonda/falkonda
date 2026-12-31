@@ -56,6 +56,7 @@ mod parts;
 mod line_up;
 mod pins;
 mod place;
+mod balance;
 mod probes;
 mod product;
 mod replace;
@@ -474,6 +475,13 @@ ecad: tools for KiCad boards and schematics
       --none-new                only what is there; or --track MM for the longest new track
       --pad --new --apart --to-part --to-edge MM   other distances, as the test house wants them
       --without NET,NET         nets that need no needle
+  ecad balance BOARD            how evenly the copper lies on each layer, and dots of copper where it is missing, so
+                                that it gets equally thick everywhere and the board stays flat
+      --write  -o FILE          put the dots on the board, instead of earlier ones; into another file
+      --layers F.Cu,B.Cu        these layers, else those that need it
+      --goal 45                 how much of a layer to cover, in %
+      --size MM  --apart MM     how wide a dot is, and how far from everything else (1 and 0.5)
+      --drawn                   each dot drawn, also for KiCad 11. Older boards always get them so
   ecad roles BOARD [SCHEMATIC]  what the parts and nets are for, and what belongs together
   ecad advice BOARD             tips about signals, power and noise
   ecad names BOARD              printed names that are wrong, missing, twice or beside another part,
@@ -730,6 +738,7 @@ pub fn run() -> ExitCode {
         ["table", file, options @ ..] => table::run(file, options),
         ["pins", file, options @ ..] => pins::run(file, options),
         ["probes", file, options @ ..] => probes::run(file, options),
+        ["balance", file, options @ ..] => balance::run(file, options),
         ["swap", file, options @ ..] => swap::run(file, options),
         ["factory", file] => suits::run(file, None),
         ["factory", file, name] => suits::run(file, Some(name)),

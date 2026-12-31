@@ -252,6 +252,11 @@ const MAKE: &[Entry] = &[
         "Which nets the needles of a factory reach, new spots for the others, and a list for the frame",
     ),
     run(
+        Command::Balance,
+        "Copper spread evenly",
+        "Shows where a layer has too little, and fills it with dots, so that the board stays flat",
+    ),
+    run(
         Command::ForCase,
         "Save it as a STEP file",
         "The board with all parts, for whoever draws its case",

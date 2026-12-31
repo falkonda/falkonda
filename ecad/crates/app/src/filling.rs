@@ -164,6 +164,13 @@ impl App {
         }
     }
 
+    /// The areas are what a change was about, so they are filled also where that takes long.
+    pub(crate) fn copper_is_due(&mut self) {
+        if let Some(doc) = self.doc.as_mut().filter(|d| !d.is_schematic() && d.filling.old) {
+            doc.filling.due = doc.filling.due.or(Some(Wish::Change));
+        }
+    }
+
     pub(crate) fn fill_copper(&mut self) {
         let Some(doc) = self.doc.as_mut().filter(|d| !d.is_schematic()) else { return };
         if !has_areas(&doc.board) {

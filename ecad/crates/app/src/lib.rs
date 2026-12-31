@@ -50,6 +50,7 @@ mod arrival;
 mod aside;
 mod asked;
 mod auto;
+mod balance;
 mod bends;
 mod beside;
 mod blocks;
