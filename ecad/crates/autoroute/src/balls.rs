@@ -87,6 +87,8 @@ pub struct Site {
     pub pitch: f64,
     /// The layers of the balls.
     pub balls: u32,
+    /// Counts the chips that have such places.
+    pub chip: usize,
 }
 
 /// Finds the middles between the balls of a chip.
@@ -108,7 +110,8 @@ fn find_sites(task: &mut Task, balls: &[Vec2], pitch: f64, layers: u32) {
     }
     let mut at: Vec<Vec2> = around.into_values().filter(|a| a.0 >= LEAST).map(|a| a.1).collect();
     at.sort_by(|a, b| a.x.total_cmp(&b.x).then(a.y.total_cmp(&b.y)));
-    task.sites.extend(at.into_iter().map(|at| Site { at, pitch, balls: layers }));
+    let chip = task.sites.last().map_or(0, |s| s.chip + 1);
+    task.sites.extend(at.into_iter().map(|at| Site { at, pitch, balls: layers, chip }));
 }
 
 /// Makes places beside the pattern a bit dearer for vias, and those in it for tracks. Each of its places will most likely be needed

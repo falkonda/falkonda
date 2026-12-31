@@ -170,6 +170,8 @@ pub struct Router<'a> {
     closed: HashMap<u32, Vec<u8>>,
     pub log: bool,
     started: Instant,
+    /// A rough plan of the whole board, on large ones.
+    overview: Option<Arc<crate::overview::Overview>>,
 }
 
 /// How many points of the grid were looked at for a board.
@@ -278,6 +280,7 @@ impl<'a> Router<'a> {
         let mut new = Router::with_maps(task, Maps::new(task, old.maps.grid.step, Some(&old.maps)), watch);
         new.log = old.log;
         new.effort = old.effort.clone();
+        new.overview = old.overview.clone();
         new.costs.short = old.costs.short;
         let count = new.maps.narrow.len().min(old.maps.narrow.len());
         (0..count).filter(|&n| old.maps.narrow[n] == THIN).for_each(|n| new.maps.narrow[n] = THIN);
@@ -340,6 +343,7 @@ impl<'a> Router<'a> {
             awkward: BTreeSet::new(),
             no_help: Vec::new(),
             closed: HashMap::new(),
+            overview: None,
             log: false,
             started: Instant::now(),
         }
@@ -498,8 +502,18 @@ impl<'a> Router<'a> {
         let nets = self.nets();
         self.wanted = nets.iter().map(|&n| self.connections(n)).sum();
         self.watch.set(0, self.wanted);
+        self.look_over(&nets);
         self.route(&nets.iter().map(|&n| (n, Vec::new())).collect::<Vec<_>>());
         links.iter().copied().filter(|&n| self.routes[n as usize].hopeless() > 0).collect()
+    }
+
+    /// Shares out the layers and lanes of a large board before the exact ways are searched.
+    fn look_over(&mut self, nets: &[u32]) {
+        if self.task.is_huge() {
+            let costs = |n: u32| self.own_costs(n).unwrap_or_else(|| self.costs.clone());
+            self.overview = Some(Arc::new(crate::overview::plan(self.task, &self.maps, nets, costs, |what| self.say(|| what.clone()))));
+            if std::env::var_os("ONLY_OVERVIEW").is_some() { std::process::exit(0) }
+        }
     }
 
     /// Moves the ways of a plan until none are in the way of others.
@@ -1891,6 +1905,7 @@ impl<'a> Router<'a> {
         let pins = &task.nets[net as usize].pins;
         let class = task.nets[net as usize].class;
         let own_costs = self.own_costs(net);
+        let corridor = self.overview.as_ref().and_then(|o| o.corridor(net));
         let grid = &self.maps.grid;
         let sheet = grid.sheet;
         self.trim(pins, &mut wires, islands);
@@ -2011,6 +2026,7 @@ impl<'a> Router<'a> {
                 barred: task.nets[net as usize].barred,
                 no_vias: task.nets[net as usize].no_vias,
                 closed: None,
+                corridor: corridor.as_ref(),
             };
             let own_query = islands.map(|islands| Query { ends: &own_ends, planes: Some(Planes { islands, starts: &start_islands, ends: &own_islands }), ..query });
             // What lost its way so that a pad gets one has to wait until it has it.

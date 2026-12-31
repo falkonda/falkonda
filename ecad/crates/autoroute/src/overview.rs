@@ -126,6 +126,8 @@ struct Planner<'a> {
     /// How much there is, how much is taken, and how much it was fought for. See [`Planner::room`].
     all: Vec<f32>,
     taken: Vec<f32>,
+    /// What vias take of it. Where nothing goes by, they are in nobody's way.
+    holes: Vec<f32>,
     history: Vec<f32>,
     /// What it costs if there is not enough.
     conflict: f32,
@@ -160,6 +162,7 @@ impl<'a> Planner<'a> {
             used,
             all: vec![0.0; (4 * layers + 1) * n],
             taken: vec![0.0; (4 * layers + 1) * n],
+            holes: vec![0.0; (4 * layers + 1) * n],
             history: vec![0.0; (4 * layers + 1) * n],
             conflict: 0.5,
             nodes: vec![(0.0, 0, 0); n * layers],
@@ -236,8 +239,8 @@ impl<'a> Planner<'a> {
             }
         }
         // Vias stand between the balls, one for each, or two or so in a cell elsewhere.
-        let points = maps.via_points(maps.via_of[class][0] as usize);
-        let small = maps.via_points(maps.via_of[class][1] as usize);
+        let points = maps.of_via(maps.via_of[class][0] as usize);
+        let small = maps.of_via(maps.via_of[class][1] as usize);
         let vias: Vec<f32> = (0..n).into_par_iter().map(|c| {
             let (right, below) = (first[0] + c % columns * each, first[1] + c / columns * each);
             if right < each || below < each {
@@ -255,10 +258,19 @@ impl<'a> Planner<'a> {
         self.all[at..].copy_from_slice(&vias);
     }
 
-    /// How much is missing if something more needs it.
+    /// How much is missing if a track needs more of it, and a via.
     #[inline]
-    fn missing(&self, i: usize, more: f32) -> f32 {
-        let one = self.taken[i] + more - self.all[i];
+    fn missing(&self, i: usize, more: f32, hole: f32) -> f32 {
+        let tracks = self.taken[i] + more;
+        if tracks <= 0.001 {
+            return 0.0;
+        }
+        self.beyond(i, tracks, self.holes[i] + hole).min(tracks)
+    }
+
+    #[inline]
+    fn beyond(&self, i: usize, tracks: f32, holes: f32) -> f32 {
+        let one = tracks + holes - self.all[i];
         let n = self.cells.count();
         let (kind, cell) = (i / n, i % n);
         if self.chip[cell] > 0 {
@@ -269,16 +281,22 @@ impl<'a> Planner<'a> {
         if cell < aside || cell + aside >= n || self.chip[cell - aside] > 0 || self.chip[cell + aside] > 0 {
             return (one - 0.25 * self.size).max(0.0);
         }
-        let three = one + self.taken[i - aside] - self.all[i - aside] + self.taken[i + aside] - self.all[i + aside];
+        let three = one + self.taken[i - aside] + self.holes[i - aside] - self.all[i - aside] + self.taken[i + aside] + self.holes[i + aside] - self.all[i + aside];
         three.max(one - 0.5 * self.size).max(0.0)
     }
 
-    /// What it costs to take a part of a room, in millimetres of track.
+    /// How much is missing in a room as it is now.
+    fn lacks(&self, room: usize) -> f32 {
+        if room >= self.vias(0) { (self.taken[room] - self.all[room].max(1.0)).max(0.0) } else { self.missing(room, 0.0, 0.0) }
+    }
+
+    /// What it costs a track or a via to take a part of a room, in millimetres of track.
     #[inline]
-    fn price(&self, i: usize, more: f32) -> f32 {
+    fn price(&self, i: usize, more: f32, hole: f32) -> f32 {
         /// What tracks need on average.
         const TRACK: f32 = 0.5;
-        (self.conflict * self.missing(i, more) + self.history[i] * more) / TRACK * self.size
+        let worse = if hole > 0.0 { self.missing(i, 0.0, hole) - self.missing(i, 0.0, 0.0) } else { self.missing(i, more, 0.0) };
+        (self.conflict * worse + self.history[i] * (more + hole)) / TRACK * self.size
     }
 
     /// The rooms that a step takes, with how much of each. Those in cells with own pads cost nothing.
@@ -311,21 +329,55 @@ impl<'a> Planner<'a> {
         }
     }
 
-    /// The rooms on all layers that a via in a cell takes.
+    /// The rooms on all layers that a via takes in the corner at the bottom right of a cell.
     #[inline]
-    fn via(&self, needs: &Needs, cell: usize, mut take: impl FnMut(usize, f32)) {
-        take(self.vias(cell), 1.0);
-        let half = needs.via[self.chip[cell] as usize] / 2.0;
+    fn via(&self, needs: &Needs, corner: usize, mut take: impl FnMut(usize, f32)) {
+        take(self.vias(corner), 1.0);
+        let half = needs.via[self.chip[corner] as usize] / 2.0;
+        let columns = self.cells.columns;
         for &l in &self.used {
-            take(self.room(Room::Right, l, cell), half);
-            take(self.room(Room::Below, l, cell), half);
-            if cell % self.cells.columns > 0 {
-                take(self.room(Room::Right, l, cell - 1), half);
-            }
-            if cell >= self.cells.columns {
-                take(self.room(Room::Below, l, cell - self.cells.columns), half);
+            take(self.room(Room::Right, l, corner), half);
+            take(self.room(Room::Below, l, corner), half);
+            if corner + columns < self.cells.count() {
+                take(self.room(Room::Right, l, corner + columns), half);
+                take(self.room(Room::Below, l, corner + 1), half);
             }
         }
+    }
+
+    /// The corners of a cell, each named by the cell that has it at its bottom right.
+    #[inline]
+    fn corners(&self, cell: usize) -> impl Iterator<Item = usize> + use<> {
+        let columns = self.cells.columns;
+        let (x, y) = (cell % columns, cell / columns);
+        [(0, 0), (1, 0), (0, 1), (1, 1)].into_iter().filter(move |&(dx, dy)| x >= dx && y >= dy).map(move |(dx, dy)| cell - dx - dy * columns)
+    }
+
+    /// Where a via costs a net least at a cell, and how much, without what each via costs.
+    fn best_corner(&self, needs: &Needs, cell: usize) -> Option<(f32, usize)> {
+        let is_own = needs.own.contains(&(cell as u32)) || needs.own.contains(&(((self.layers - 1) * self.cells.count() + cell) as u32));
+        let mut best: Option<(f32, usize)> = None;
+        for corner in self.corners(cell).filter(|&c| self.all[self.vias(c)] > 0.0 || is_own) {
+            let mut now = 0.0;
+            self.via(needs, corner, |room, more| {
+                now += if room >= self.vias(0) {
+                    let there = self.all[room].max(if is_own { 1.0 } else { 0.0 });
+                    self.conflict * 2.0 * (self.taken[room] + more - there).max(0.0) + self.history[room]
+                } else {
+                    self.price(room, 0.0, more)
+                };
+            });
+            if best.is_none_or(|b| now < b.0) {
+                best = Some((now, corner));
+            }
+        }
+        best
+    }
+
+    /// What is taken by tracks and by vias, or given back.
+    fn take(&mut self, room: usize, more: f32, is_hole: bool) {
+        let of = if is_hole { &mut self.holes } else { &mut self.taken };
+        of[room] += more;
     }
 
     /// The cheapest way from one of some nodes to one of others, and which of these it is.
@@ -393,7 +445,7 @@ impl<'a> Planner<'a> {
                         continue;
                     }
                     if !needs.own.contains(&i) && !needs.own.contains(&(to as u32)) {
-                        self.step(needs, layer, cell, (dx, dy), |room, more| now += self.price(room, more));
+                        self.step(needs, layer, cell, (dx, dy), |room, more| now += self.price(room, more, 0.0));
                     }
                     if old.2 != search || now < old.0 {
                         self.nodes[to] = (now, i, search);
@@ -403,22 +455,9 @@ impl<'a> Planner<'a> {
             }
             if !needs.no_vias && vias_seen.get(&cell).is_none_or(|&c| cost < c) {
                 vias_seen.insert(cell, cost);
-                let mut now = cost;
-                // Its via has a price of its own, and one that is not there cannot be had.
-                let is_own = self.used.iter().chain([&0, &(self.layers - 1)]).any(|&l| needs.own.contains(&((l * n + cell) as u32)));
-                if self.all[self.vias(cell)] == 0.0 && !is_own {
-                    continue;
-                }
+                let Some((more, _)) = self.best_corner(needs, cell) else { continue };
                 let steps_to_mm = self.size / self.cells.each as f32;
-                now += needs.costs.via * steps_to_mm;
-                self.via(needs, cell, |room, more| {
-                    now += if room >= self.vias(0) {
-                        let missing = (self.taken[room] + more - self.all[room].max(if is_own { 1.0 } else { 0.0 })).max(0.0);
-                        self.conflict * 2.0 * missing + self.history[room]
-                    } else {
-                        self.price(room, more)
-                    };
-                });
+                let now = cost + more + needs.costs.via * steps_to_mm;
                 for &l in self.used.iter().filter(|&&l| l != layer && needs.barred >> l & 1 == 0) {
                     let to = l * n + cell;
                     let old = self.nodes[to];
@@ -441,7 +480,7 @@ impl<'a> Planner<'a> {
     }
 
     /// The ways of a net between all places where it has to get, and the rooms that they take.
-    fn route(&mut self, needs: &Needs) -> (Vec<Vec<u32>>, Vec<(usize, f32)>) {
+    fn route(&mut self, needs: &Needs) -> (Vec<Vec<u32>>, Vec<(usize, f32, bool)>) {
         let n = self.cells.count();
         let (mut ways, mut rooms) = (Vec::new(), Vec::new());
         let mut left: Vec<usize> = (1..needs.ends.len()).collect();
@@ -461,15 +500,17 @@ impl<'a> Planner<'a> {
             for w in way.windows(2) {
                 let (a, b) = (w[0] as usize, w[1] as usize);
                 if a / n != b / n {
-                    self.via(needs, a % n, |room, more| took.push((room, more)));
+                    let Some((_, corner)) = self.best_corner(needs, a % n) else { continue };
+                    // How many there are counts like tracks.
+                    self.via(needs, corner, |room, more| took.push((room, more, room < self.vias(0))));
                 } else {
                     let columns = self.cells.columns as i64;
                     let off = (b % n) as i64 - (a % n) as i64;
                     let dy = ((b % n) as i64 / columns - (a % n) as i64 / columns) as i32;
-                    self.step(needs, a / n, a % n, ((off - dy as i64 * columns) as i32, dy), |room, more| took.push((room, more)));
+                    self.step(needs, a / n, a % n, ((off - dy as i64 * columns) as i32, dy), |room, more| took.push((room, more, false)));
                 }
             }
-            took.iter().for_each(|&(room, more)| self.taken[room] += more);
+            took.iter().for_each(|&(room, more, is_hole)| self.take(room, more, is_hole));
             rooms.extend(took);
             reached.extend(way.iter().map(|&i| (i, 0.0)));
             // From the pin itself it goes on, too.
@@ -483,7 +524,7 @@ impl<'a> Planner<'a> {
 
 /// Makes the plan for some nets. `costs` says what steps and vias cost each of them.
 pub fn plan(task: &Task, maps: &Maps, nets: &[u32], costs: impl Fn(u32) -> Costs, say: impl Fn(String)) -> Overview {
-    const ROUNDS: usize = 40;
+    const ROUNDS: usize = 12;
     let mut planner = Planner::new(task, maps);
     let n = planner.cells.count();
     let grid = &maps.grid;
@@ -492,7 +533,7 @@ pub fn plan(task: &Task, maps: &Maps, nets: &[u32], costs: impl Fn(u32) -> Costs
         planner.cells.at(i % grid.columns, i / grid.columns) as u32
     };
     let mut chips: Vec<Vec2> = Vec::new();
-    task.sites.iter().for_each(|s| if s.chip as usize == chips.len() { chips.push(s.at) });
+    task.sites.iter().for_each(|s| if s.chip == chips.len() { chips.push(s.at) });
     let every = (1u32 << task.layers.len()) - 1;
     let mm = |v: f64| (v / MM) as f32;
     let needs_of = |net: u32| {
@@ -531,7 +572,11 @@ pub fn plan(task: &Task, maps: &Maps, nets: &[u32], costs: impl Fn(u32) -> Costs
         let own = &task.nets[needs.net as usize];
         let layers = own.planes.iter().fold(0, |all, &p| all | task.planes[p as usize].layers);
         for pin in own.pins.iter().map(|&p| &task.pins[p as usize]).filter(|p| p.is_pad && p.layers() & layers == 0) {
-            planner.via(&needs, cell_of(pin.center) as usize, |room, more| fixed.push((room, more)));
+            {
+                let cell = cell_of(pin.center) as usize;
+                let corner = planner.corners(cell).find(|&c| planner.all[planner.vias(c)] > 0.0).unwrap_or(cell);
+                planner.via(&needs, corner, |room, more| fixed.push((room, more, room < planner.vias(0))));
+            }
         }
     }
     let far = |n: &Needs| {
@@ -541,21 +586,71 @@ pub fn plan(task: &Task, maps: &Maps, nets: &[u32], costs: impl Fn(u32) -> Costs
         span(all.iter().map(|a| a.0).collect()) + span(all.iter().map(|a| a.1).collect())
     };
     wanted.sort_by_cached_key(|n| (far(n), n.net));
-    fixed.iter().for_each(|&(room, more)| planner.taken[room] += more);
+    fixed.iter().for_each(|&(room, more, is_hole)| planner.take(room, more, is_hole));
+    if let Ok(file) = std::env::var("HUMAN") {
+        told(&planner, "supplies");
+        let before = (planner.taken.clone(), planner.holes.clone());
+        let text = std::fs::read_to_string(file).unwrap();
+        let all: Vec<Vec<f64>> = text.lines().map(|l| l.split(' ').map(|v| v.parse().unwrap()).collect()).collect();
+        let mut own_vias: HashMap<u32, Vec<(f64, f64)>> = HashMap::new();
+        for f in all.iter().filter(|f| f[1] != f[2]) { own_vias.entry(f[0] as u32).or_default().push((f[3], f[4])); }
+        let mut pair_of: HashMap<u32, f32> = HashMap::new();
+        let by_net: HashMap<u32, &Needs> = wanted.iter().map(|w| (w.net, w)).collect();
+        let mut half: HashMap<u32, (&Needs, f32)> = HashMap::new();
+        for w in &wanted {
+            if let Some(p) = task.nets[w.net as usize].of_pair {
+                for n in task.pairs[p].nets { half.insert(n, (w, 0.5)); pair_of.insert(n, 0.5); }
+            } else { half.insert(w.net, (w, 1.0)); }
+        }
+        let _ = by_net;
+        let mut vias = 0;
+        for f in &all {
+            let Some(&(needs, part)) = half.get(&(f[0] as u32)) else { continue };
+            let at = |x: f64, y: f64| { let i = grid.nearest(Vec2::new(x * MM, y * MM)); planner.cells.at(i % grid.columns, i / grid.columns) };
+            let mut took = Vec::new();
+            if f[1] != f[2] {
+                vias += 1;
+                let i = grid.nearest(Vec2::new(f[3] * MM, f[4] * MM)); let h = planner.cells.each / 2;
+                let corner = planner.cells.at((i % grid.columns).saturating_sub(h), (i / grid.columns).saturating_sub(h));
+                planner.via(needs, corner, |r, m| took.push((r, m, r < planner.vias(0))));
+            } else {
+                let long = (f[5] - f[3]).hypot(f[6] - f[4]);
+                let count = (long / 0.02).ceil().max(1.0) as usize;
+                let mut last = at(f[3], f[4]);
+                for k in 1..=count {
+                    let t = k as f64 / count as f64;
+                    let now = at(f[3] + (f[5] - f[3]) * t, f[4] + (f[6] - f[4]) * t);
+                    if now != last {
+                        let c = planner.cells.columns as i64;
+                        let (dx, dy) = ((now as i64 % c - last as i64 % c) as i32, (now as i64 / c - last as i64 / c) as i32);
+                        let here = (f[3] + (f[5] - f[3]) * t, f[4] + (f[6] - f[4]) * t);
+                        let by_own = own_vias.get(&(f[0] as u32)).is_some_and(|v| v.iter().any(|v| (v.0 - here.0).hypot(v.1 - here.1) < 0.35));
+                        if !by_own && dx.abs() <= 1 && dy.abs() <= 1 { planner.step(needs, f[1] as usize, last, (dx, dy), |r, m| took.push((r, m * part, false))); }
+                        last = now;
+                    }
+                }
+            }
+            took.into_iter().for_each(|(r, m, h)| planner.take(r, m, h));
+        }
+        told(&planner, &format!("engineers, {vias} vias"));
+        (planner.taken, planner.holes) = before;
+    }
     // What supplies take anyway is nobody's fault.
-    let mut found: Vec<(Vec<Vec<u32>>, Vec<(usize, f32)>)> = Vec::new();
+    let mut found: Vec<(Vec<Vec<u32>>, Vec<(usize, f32, bool)>)> = Vec::new();
     for needs in &wanted {
         let way = planner.route(needs);
         found.push(way);
     }
     let mut best: (f32, Vec<Vec<Vec<u32>>>) = (f32::INFINITY, Vec::new());
     for round in 1..=ROUNDS {
-        let missing: Vec<f32> = (0..planner.all.len()).into_par_iter().map(|i| if planner.taken[i] > 0.0 { planner.missing(i, 0.0) } else { 0.0 }).collect();
+        let missing: Vec<f32> = (0..planner.all.len()).into_par_iter().map(|i| planner.lacks(i)).collect();
         let sum: f32 = missing.iter().sum();
-        let again: Vec<usize> = (0..wanted.len()).filter(|&i| found[i].1.iter().any(|&(room, _)| missing[room] > 0.02)).collect();
+        if round == 1 && std::env::var_os("HUMAN").is_some() { told(&planner, "ours"); std::process::exit(0) }
+        let again: Vec<usize> = (0..wanted.len()).filter(|&i| found[i].1.iter().any(|&(room, ..)| missing[room] > 0.02)).collect();
         let vias: usize = found.iter().flat_map(|f| &f.0).map(|w| w.windows(2).filter(|s| s[0] as usize / n != s[1] as usize / n).count()).sum();
         let open: usize = wanted.iter().zip(&found).map(|(w, f)| w.ends.len() - 1 - f.0.len()).sum();
         say(format!("overview, round {round}: {} of {} nets where there is no room, {sum:.0} mm of it missing, {vias} vias, {open} open", again.len(), wanted.len()));
+        if std::env::var("TOLD").is_ok_and(|t| t.parse() == Ok(round)) { told(&planner, "ours"); std::process::exit(0) }
         if sum < best.0 {
             best = (sum, found.iter().map(|f| f.0.clone()).collect());
         }
@@ -567,14 +662,33 @@ pub fn plan(task: &Task, maps: &Maps, nets: &[u32], costs: impl Fn(u32) -> Costs
         }
         planner.conflict = (planner.conflict * 1.3).min(50.0);
         for i in again {
-            for &(room, more) in &found[i].1 {
-                planner.taken[room] -= more;
+            for &(room, more, is_hole) in &found[i].1 {
+                planner.take(room, -more, is_hole);
             }
             found[i] = planner.route(&wanted[i]);
         }
     }
     let ways = wanted.iter().zip(best.1).map(|(w, ways)| (w.net, widened(&planner.cells, planner.layers, w, &ways))).collect();
     Overview { layers: planner.layers, cells: planner.cells, ways }
+}
+
+fn told(p: &Planner<'_>, what: &str) {
+    let n = p.cells.count();
+    let mut sums: std::collections::BTreeMap<(String, bool), (usize, f32, f32, f32)> = Default::default();
+    let mut worst: Vec<(f32, usize)> = Vec::new();
+    for i in 0..p.all.len() {
+        let kind = i / n;
+        let name = if kind == 4 * p.layers { "vias".to_owned() } else { format!("{}", ["right", "below", "aside", "down"][kind % 4]) };
+        if kind < 4 * p.layers && !p.used.contains(&(kind / 4)) { continue }
+        let e = sums.entry((name, p.chip[i % n] > 0)).or_default();
+        let m = p.lacks(i);
+        e.0 += usize::from(m > 0.02);
+        e.1 += m; e.2 += p.all[i]; e.3 += p.taken[i];
+        if m > 0.0 { worst.push((m, i)); }
+    }
+    for (k, v) in sums { eprintln!("{what}: {} {}: {} places, {:.0} missing, {:.0} there, {:.0} taken", k.0, if k.1 { "below chips" } else { "in the open" }, v.0, v.1, v.2, v.3); }
+    worst.sort_by(|a, b| b.0.total_cmp(&a.0));
+    for (m, i) in worst.iter().step_by(worst.len() / 25 + 1) { let (k, c) = (i / n, i % n); eprintln!("   {m:.2} missing: layer {} kind {} at cell {} {}, there {:.2} taken {:.2} holes {:.2}", k / 4, k % 4, c % p.cells.columns, c / p.cells.columns, p.all[*i], p.taken[*i], p.holes[*i]); }
 }
 
 fn n_of(p: &Planner<'_>) -> usize {

@@ -6,6 +6,7 @@ use crate::grid::{Maps, STEPS};
 use ecad_geom::Vec2;
 use crate::guide::Guide;
 use crate::joined::ByNode;
+use crate::overview::Corridor;
 use crate::own::Own;
 use crate::pocket::Pocket;
 use crate::plane::Islands;
@@ -408,6 +409,8 @@ pub struct Query<'a> {
     pub no_vias: bool,
     /// Where the net has copper of its own that a way must not touch.
     pub closed: Option<&'a Closed>,
+    /// The cells where a rough plan of the whole board wants it.
+    pub corridor: Option<&'a Corridor<'a>>,
 }
 
 /// The copper of a net's planes, and which pieces of it are a start or an end.
@@ -715,7 +718,8 @@ impl Query<'_> {
                 let history = maps.history[maps.history_at(layer, (nx as usize) + x0, (ny as usize) + y0)];
                 let axis = [0, 2, 1, 2][d & 3];
                 let long = if axis == 2 { std::f32::consts::SQRT_2 } else { 1.0 };
-                let cost = node.cost + long * costs[axis] * f * (1.0 + history) + turn;
+                let outside = self.corridor.map_or(1.0, |c| c.factor(layer, nx as usize + x0, ny as usize + y0));
+                let cost = node.cost + long * costs[axis] * f * (1.0 + history) * outside + turn;
                 if old.mark >> ROUND != round || cost < old.cost {
                     s.nodes.set(n, Node { cost, mark: round << ROUND | d as u32 });
                     s.heap.push((past * cost + s.rest(&guide, n, layer, nx as usize, ny as usize), n as u32));
@@ -828,6 +832,7 @@ impl Query<'_> {
             return;
         }
         let history = maps.history[maps.history_at(grid.layers, x, y)];
+        let outside = self.corridor.map_or(1.0, |c| c.factor(grid.layers, x, y));
         let is_in_pad = maps.is_in_pad(at);
         // Those that go on from this layer, the best first: how good they are, what is spent with them, and what they join.
         let mut kinds = [(f32::INFINITY, f32::INFINITY, 0, 0); MAX_KINDS];
@@ -841,7 +846,7 @@ impl Query<'_> {
             if f < f32::INFINITY {
                 // A short one is filled anyway.
                 let in_pad = if is_in_pad && k < 2 { VIA_IN_PAD } else { 1.0 };
-                let cost = node.cost + (self.costs.via + (f - 1.0) * self.costs.via.max(4.0)) * (1.0 + history) * in_pad;
+                let cost = node.cost + (self.costs.via + (f - 1.0) * self.costs.via.max(4.0)) * (1.0 + history) * outside * in_pad;
                 let place = kinds[..count].iter().position(|o| f < o.0).unwrap_or(count);
                 kinds[place..=count].rotate_right(1);
                 kinds[place] = (f, cost, *joins, k);
