@@ -91,14 +91,30 @@ fn speed(plan: &Plan) -> Option<u32> {
 fn sampling(chip: &str) -> (&'static str, u32) {
     let family = chip.get(5..7).unwrap_or("");
     match family {
-        "F1" => ("CYCLES71_5", 4095),
+        "F0" | "F1" => ("CYCLES71_5", 4095),
         "F3" => ("CYCLES61_5", 4095),
         "F2" | "F4" | "F7" => ("CYCLES84", 4095),
-        "G0" | "L0" | "C0" | "F0" | "WL" => ("CYCLES79_5", 4095),
+        "G0" | "L0" | "WL" => ("CYCLES79_5", 4095),
         "H7" => ("CYCLES64_5", 65535),
-        "U5" => ("CYCLES68", 16383),
+        "U5" => ("CYCLES39_5", 16383),
+        "U3" => ("CYCLES46_5", 4095),
         _ => ("CYCLES47_5", 4095),
     }
+}
+
+/// The interrupt of a converter that can only be asked for through it.
+fn ends(chip: &str, unit: u8) -> Option<&'static str> {
+    Some(match (chip.get(5..8)?, unit) {
+        ("F10", 3) | ("F30", 3) => "ADC3",
+        ("F03" | "F07", _) if chip[5..].starts_with("F030") || chip[5..].starts_with("F070") => "ADC1",
+        ("F03" | "F04" | "F05" | "F07" | "F09", _) => "ADC1_COMP",
+        ("F10", _) if chip[5..].starts_with("F100") => "ADC1",
+        ("F37", _) => "ADC1",
+        ("L01", _) if chip[5..].starts_with("L010") => "ADC1",
+        ("L01" | "L02" | "L03" | "L04" | "L05" | "L06" | "L07" | "L08", _) => "ADC1_COMP",
+        ("F10" | "F30" | "F33", _) => "ADC1_2",
+        _ => return None,
+    })
 }
 
 /// `stm32f411ce` of `STM32F411C_C-E_Ux`, the smaller one of the two.
@@ -331,7 +347,8 @@ fn imports(p: &mut Pen, plan: &Plan) {
         }
         Family::Stm32 => {
             if has_analog {
-                p.line("use embassy_stm32::adc::{Adc, AdcChannel, AnyAdcChannel, SampleTime};");
+                let by = if units(plan).iter().any(|k| ends(&plan.brain.chip, *k).is_some()) { "self, " } else { "" };
+                p.line(format!("use embassy_stm32::adc::{{{by}Adc, AdcChannel, AnyAdcChannel, SampleTime}};"));
             }
             if i2c || spi || uart {
                 p.line("use embassy_stm32::mode::Blocking;");
@@ -382,6 +399,18 @@ fn interrupts(p: &mut Pen, plan: &Plan) {
             }
         }
         _ => {}
+    }
+    if plan.brain.family == Family::Stm32 {
+        let mut names: Vec<(&str, String)> = Vec::new();
+        for k in units(plan) {
+            let Some(name) = ends(&plan.brain.chip, k) else { continue };
+            let own = format!("adc::InterruptHandler<peripherals::ADC{k}>");
+            match names.iter_mut().find(|n| n.0 == name) {
+                Some(n) => n.1 += &format!(", {own}"),
+                None => names.push((name, own)),
+            }
+        }
+        all.extend(names.into_iter().map(|(name, own)| format!("{name} => {own};")));
     }
     if all.is_empty() {
         return;
@@ -525,7 +554,14 @@ fn new(p: &mut Pen, plan: &Plan) {
         for k in units(plan) {
             match family {
                 Family::Rp { .. } => p.line("let adc = adc::Adc::new_blocking(p.ADC, adc::Config::default());"),
-                Family::Stm32 => p.line(format!("let adc{k} = Adc::new(p.ADC{k});")),
+                Family::Stm32 => {
+                    let more = match (plan.brain.chip.get(5..7).unwrap_or(""), ends(&plan.brain.chip, k)) {
+                        ("G4", _) => ", Default::default()",
+                        ("F1", _) | (_, None) => "",
+                        _ => ", Irqs",
+                    };
+                    p.line(format!("let adc{k} = Adc::new(p.ADC{k}{more});"));
+                }
                 Family::Esp(_) => p.line(format!("let mut config{k} = AdcConfig::new();")),
                 _ => {}
             }
@@ -769,7 +805,10 @@ fn measure(p: &mut Pen, plan: &Plan, u: &Use, place: usize, unit: u8, times: f64
         }
         Family::Stm32 => {
             let (time, most) = sampling(&plan.brain.chip);
-            p.line(format!("let found = self.adc{unit}.blocking_read(&mut self.{name}, SampleTime::{time});"));
+            match ends(&plan.brain.chip, unit) {
+                Some(_) => p.line(format!("let found = embassy_futures::block_on(self.adc{unit}.read(&mut self.{name}, SampleTime::{time}));")),
+                None => p.line(format!("let found = self.adc{unit}.blocking_read(&mut self.{name}, SampleTime::{time});")),
+            }
             p.line(format!("f32::from(found) * {:.1} / {most}.0{times}", plan.volts));
         }
         Family::Nrf { .. } => {
@@ -1217,6 +1256,7 @@ pub fn around(plan: &Plan, name: &str) -> Vec<(&'static str, String)> {
                 "embassy-stm32 = {{ version = \"0.6\", features = [\"{}\", \"memory-x\", \"time-driver-any\"] }}",
                 stm32(&plan.brain.chip)
             ));
+            p.line("embassy-futures = \"0.1\"");
             p.line("cortex-m = { version = \"0.7\", features = [\"critical-section-single-core\"] }");
         }
         _ => {
@@ -1261,6 +1301,7 @@ pub fn around(plan: &Plan, name: &str) -> Vec<(&'static str, String)> {
     let (runner, links): (String, &[&str]) = match family {
         Family::Rp { is_new: false } => ("picotool load -u -v -x -t elf".to_owned(), &["--nmagic", "-Tlink.x", "-Tlink-rp.x"]),
         Family::Rp { .. } => ("picotool load -u -v -x -t elf".to_owned(), &["--nmagic", "-Tlink.x"]),
+        Family::Esp(_) if target.starts_with("xtensa") => ("espflash flash --monitor".to_owned(), &["-nostartfiles", "-Tlinkall.x"]),
         Family::Esp(_) => ("espflash flash --monitor".to_owned(), &["-Tlinkall.x"]),
         Family::Stm32 => (format!("probe-rs run --chip {}", stm32(&plan.brain.chip).to_uppercase()), &["--nmagic", "-Tlink.x"]),
         _ => {
@@ -1272,6 +1313,13 @@ pub fn around(plan: &Plan, name: &str) -> Vec<(&'static str, String)> {
     c.line(format!("runner = \"{runner}\""));
     let all: Vec<String> = links.iter().map(|l| format!("\"-C\", \"link-arg={l}\"")).collect();
     c.line(format!("rustflags = [{}]", all.join(", ")));
+    if target.starts_with("xtensa") {
+        c.line("");
+        c.line("# The usual compiler doesn't know this processor. This one does: `cargo install espup`, then `espup install`.");
+        c.line("[unstable]");
+        c.line("build-std = [\"core\"]");
+        files.push(("rust-toolchain.toml", "[toolchain]\nchannel = \"esp\"\n".to_owned()));
+    }
     files.push((".cargo/config.toml", c.text));
 
     let memory = match family {

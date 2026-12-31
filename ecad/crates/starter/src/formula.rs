@@ -196,7 +196,7 @@ fn product(words: &[&str], at: &mut usize) -> Result<Formula, String> {
 fn one(words: &[&str], at: &mut usize) -> Result<Formula, String> {
     let word = *words.get(*at).ok_or("something is missing at the end")?;
     *at += 1;
-    let mut expect = |want: &str, at: &mut usize| {
+    let expect = |want: &str, at: &mut usize| {
         let is_it = words.get(*at) == Some(&want);
         *at += 1;
         if is_it { Ok(()) } else { Err(format!("'{want}' is missing behind '{word}'")) }

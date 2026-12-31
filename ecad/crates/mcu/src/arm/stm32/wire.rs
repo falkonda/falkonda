@@ -327,6 +327,8 @@ impl Wire {
                     self.go_on(now);
                     return value.into();
                 }
+                // While it sends, reading takes back "finished": Zephyr goes on that way before it starts anew.
+                self.status &= !FINISHED;
                 self.data.into()
             }
             0x14 => {
@@ -403,5 +405,116 @@ impl Wire {
         let on = self.controls[1] & 1 << 11 != 0;
         let sends = self.second & SENDS != 0 && self.status & (EMPTY | ADDRESSED) == EMPTY;
         (on && sends, on && self.status & HEARD != 0)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A chip that answers every address, and sends 0x11, 0x22, 0x33 if asked for bytes.
+    #[derive(Default)]
+    struct Chip {
+        clock: bool,
+        line: bool,
+        bits: u8,
+        heard: u8,
+        sent: u8,
+        sends: bool,
+        pulls: bool,
+    }
+
+    impl Chip {
+        fn see(&mut self, clock: bool, line: bool) {
+            if clock && self.clock && line != self.line {
+                // A start, or the end.
+                *self = Chip { bits: 0, sends: false, ..Chip::default() };
+            } else if clock && !self.clock {
+                self.heard = self.heard << 1 | u8::from(line);
+                self.bits += 1;
+            } else if !clock && self.clock {
+                let address = self.sent == 0 && !self.sends;
+                self.pulls = match self.bits {
+                    8 => !self.sends,
+                    9 => {
+                        self.sends |= address && self.heard >> 1 & 1 != 0;
+                        self.sent += 1;
+                        self.bits = 0;
+                        self.sends && (0x11 * self.sent) >> 7 == 0
+                    }
+                    n => self.sends && (0x11 * self.sent) >> (7 - n) & 1 == 0,
+                };
+            }
+            (self.clock, self.line) = (clock, line);
+        }
+    }
+
+    struct Bench {
+        wire: Wire,
+        chip: Chip,
+        now: u64,
+    }
+
+    impl Bench {
+        fn new() -> Bench {
+            let mut wire = Wire { speed: 50, ..Wire::default() };
+            wire.write(0, 1 | ANSWER, 0);
+            Bench { wire, chip: Chip { clock: true, line: true, ..Chip::default() }, now: 0 }
+        }
+
+        /// Runs until all of these flags stand.
+        fn until(&mut self, flags: u32) {
+            for _ in 0..1000 {
+                for _ in 0..3 {
+                    let clock = self.wire.clock;
+                    self.chip.see(clock, self.wire.line && !self.chip.pulls);
+                    for (k, level) in [clock, self.wire.line && !self.chip.pulls].into_iter().enumerate() {
+                        if self.wire.around[k] != level {
+                            self.wire.see(k, level, self.now);
+                        }
+                    }
+                }
+                if self.wire.read(0x14, self.now) & flags == flags {
+                    return;
+                }
+                self.now = self.wire.next();
+                assert!(self.now != u64::MAX, "it stands still at {:?} with {:x}", self.wire.does, self.wire.status);
+                self.wire.look(self.now);
+            }
+            panic!("{flags:x} never came");
+        }
+
+        fn begin(&mut self, address: u32) {
+            self.wire.write(0, self.wire.controls[0] | START, self.now);
+            self.until(STARTED);
+            self.wire.write(0x10, address, self.now);
+            self.until(ADDRESSED);
+        }
+    }
+
+    #[test]
+    fn two_bytes_come_as_the_library_of_the_maker_asks_for_them() {
+        let mut b = Bench::new();
+        b.wire.write(0, 1 | ANSWER | NEXT, 0);
+        b.begin(0x93);
+        // It is told not to answer the second byte only after the address was answered.
+        b.wire.read(0x18, b.now);
+        b.wire.write(0, 1 | NEXT, b.now);
+        b.until(HEARD | FINISHED);
+        b.wire.write(0, 1 | NEXT | STOP, b.now);
+        assert_eq!([b.wire.read(0x10, b.now), b.wire.read(0x10, b.now)], [0x11, 0x22]);
+    }
+
+    #[test]
+    fn reading_takes_back_that_a_byte_is_finished() {
+        let mut b = Bench::new();
+        b.begin(0x92);
+        b.wire.read(0x18, b.now);
+        b.wire.write(0x10, 0, b.now);
+        b.until(EMPTY | FINISHED);
+        b.wire.read(0x10, b.now);
+        assert_eq!(b.wire.read(0x14, b.now) & FINISHED, 0);
+        // And it can begin anew without an end.
+        b.begin(0x93);
     }
 }

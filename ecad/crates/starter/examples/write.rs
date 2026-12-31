@@ -29,4 +29,9 @@ fn main() {
     std::fs::create_dir_all(rs.join("src")).unwrap();
     std::fs::write(rs.join("src/pins.rs"), ecad_starter::rust::pins(&plan, name)).unwrap();
     std::fs::write(rs.join("src/main.rs"), ecad_starter::rust::main(&plan, name)).unwrap();
+    let ze = to.parent().unwrap().join("ze");
+    std::fs::create_dir_all(&ze).unwrap();
+    std::fs::write(ze.join("app.overlay"), ecad_starter::zephyr::overlay(&plan, name)).unwrap();
+    std::fs::write(ze.join("board.conf"), ecad_starter::zephyr::drivers(&plan)).unwrap();
+    println!("{:?}", ecad_starter::zephyr::board(&plan));
 }

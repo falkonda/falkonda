@@ -40,7 +40,7 @@ fn call(plan: &Plan, b: &Bus) -> String {
         (Kind::Spi, _) if place == 0 => "SPI".to_owned(),
         (Kind::Spi, _) => format!("SPI{place}"),
         (_, Family::Stm32) => format!("uart{}", if place == 0 { String::new() } else { (place + 1).to_string() }),
-        (_, Family::Atmega328) => "Serial".to_owned(),
+        (_, Family::Atmega328 | Family::Nrf { is_large: false }) => "Serial".to_owned(),
         _ => format!("Serial{}", place + 1),
     }
 }
@@ -53,7 +53,7 @@ pub fn pins(plan: &Plan, name: &str) -> String {
     p.line(format!("// {} {name}.ino.", NOTE[1]));
     p.line("#pragma once");
     p.line("#include <Arduino.h>");
-    if matches!(plan.brain.family, Family::Nrf { .. }) {
+    if plan.brain.family == (Family::Nrf { is_large: true }) {
         p.line("#include <Adafruit_TinyUSB.h>");
     }
     let has = |kind| plan.buses.iter().any(|b| b.kind == kind);
@@ -235,7 +235,7 @@ fn has_serial(plan: &Plan) -> bool {
 }
 
 fn consoles(plan: &Plan) -> Vec<String> {
-    let own = plan.console().filter(|_| !plan.brain.family.is_esp() && plan.brain.family != Family::Atmega328);
+    let own = plan.console().filter(|b| !plan.brain.family.is_esp() && call(plan, b) != "Serial");
     has_serial(plan).then(|| "Serial".to_owned()).into_iter().chain(own.map(|b| call(plan, b))).collect()
 }
 
@@ -352,8 +352,13 @@ fn begin(p: &mut Pen, plan: &Plan) {
             }
         }
         if has_serial(plan) {
-            let console = plan.console().filter(|_| plan.brain.family.is_esp());
+            let is_small = plan.brain.family == Family::Nrf { is_large: false };
+            let console = plan.console().filter(|_| plan.brain.family.is_esp() || is_small);
             match console.and_then(|b| Some((line(plan, b, Line::Rx)?, line(plan, b, Line::Tx)?))) {
+                Some((rx, tx)) if is_small => {
+                    p.line(format!("Serial.setPins({rx}, {tx});"));
+                    p.line("Serial.begin(115200);");
+                }
                 Some((rx, tx)) if !plan.has_usb => p.line(format!("Serial.begin(115200, SERIAL_8N1, {rx}, {tx});")),
                 _ => p.line("Serial.begin(115200);"),
             }
