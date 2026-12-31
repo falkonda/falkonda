@@ -98,14 +98,14 @@ fn work(
     asked: &Receiver<Ask>,
     tell: &mut dyn FnMut(Answer, usize) -> bool,
 ) {
-    let rules = crate::speed::tm("  rules", || Rules::load(board, &Places::new(board)));
+    let rules = Rules::load(board, &Places::new(board));
     let places = Places::with_rules(board, &rules);
-    let mut router = crate::speed::tm("  router", || Router::new(rules.on(board, &places), settings));
-    crate::speed::tm("  start_carry", || router.start_carry(&load.parts, &load.others));
+    let mut router = Router::new(rules.on(board, &places), settings);
+    router.start_carry(&load.parts, &load.others);
     let mut blank = blank_like(board);
     let mut look = |stand: Stand, patience: Duration| {
         let start = Instant::now();
-        crate::speed::tm(&format!("  carry_to {patience:?}"), || router.carry_to(&stand.pose(load.about), patience));
+        router.carry_to(&stand.pose(load.about), patience);
         // More time only helps if it ran out.
         let is_final = router.is_ok() || start.elapsed() < patience;
         let changes = Arc::new(router.changes());

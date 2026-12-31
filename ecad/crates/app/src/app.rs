@@ -1673,9 +1673,9 @@ impl App {
         self.finish_loading();
         self.finish_loading_other();
         self.fit_to_case();
-        crate::speed::tm("keep_work", || self.keep_work());
+        self.keep_work();
         self.give_usual();
-        crate::speed::tm("follow_path", || self.follow_path());
+        self.follow_path();
         self.finish_script();
         self.finish_case_file();
         self.finish_line();
@@ -1703,7 +1703,7 @@ impl App {
         }
         self.advance_space(dt as f32);
         let before = self.moved_by();
-        crate::speed::tm("pass", || self.pass(dt as f32));
+        self.pass(dt as f32);
         if self.moved_by() != before {
             // What is said about a move, and its lines, were laid out before it went on.
             self.pass(0.0);
@@ -1726,9 +1726,9 @@ impl App {
         }
         self.watch_scripts();
         self.look_at_nets();
-        crate::speed::tm("look_aside", || self.look_aside());
-        crate::speed::tm("look_for_clashes", || self.look_for_clashes());
-        crate::speed::tm("look_for_loose", || self.look_for_loose());
+        self.look_aside();
+        self.look_for_clashes();
+        self.look_for_loose();
         self.hear_router();
         self.hear_matcher();
         self.hear_fanout();
@@ -1737,7 +1737,7 @@ impl App {
         self.hear_corners();
         self.look_for_advice();
         self.hear_why();
-        crate::speed::tm("look_at_copper", || self.look_at_copper());
+        self.look_at_copper();
         self.save_at_last();
         self.look_at_layouts();
         self.look_at_auto();
@@ -1746,7 +1746,7 @@ impl App {
         self.look_at_layers();
         self.finish_tidying();
         self.look_around();
-        crate::speed::tm("look_at_checks", || self.look_at_checks());
+        self.look_at_checks();
         self.look_at_repairs();
         self.look_at_differs();
         self.look_at_case();

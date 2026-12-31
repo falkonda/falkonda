@@ -117,8 +117,7 @@ impl Document {
         let looked = (self.scene.clone(), self.index.clone(), std::mem::replace(&mut self.memory, memory));
         self.show_drawn(drawn, wide);
         self.selection = self.found(&kept);
-        // Giving back this much memory takes a while too.
-        std::thread::spawn(move || drop((before, looked)));
+        let_go((before, looked));
     }
 }
 
@@ -157,4 +156,9 @@ impl App {
             Then::Step { back, label } => self.step_with(back, label, ready.and_then(Result::ok)),
         }
     }
+}
+
+/// Giving back much memory takes a while too, which is not for the window to wait for.
+pub(crate) fn let_go<T: Send + 'static>(old: T) {
+    std::thread::spawn(move || drop(old));
 }

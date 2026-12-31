@@ -382,7 +382,7 @@ impl Looked {
     fn at_board(board: &Board, wanted: Option<Wanted>) -> Looked {
         let components = wanted.as_ref().map(|w| w.1.as_slice());
         let ((warm, oven), checked) =
-            rayon::join(|| crate::speed::tm("oven", || oven::look(board)), || crate::speed::tm("drc", || ecad_drc::check_against(board.clone(), components, false)));
+            rayon::join(|| oven::look(board), || ecad_drc::check_against(board.clone(), components, false));
         let is_blank = is_blank(board);
         // What is still to be connected is work, not a mistake, and has lines and a count.
         let found = checked.findings.into_iter().filter(|f| f.kind != OnBoard::UnconnectedItems);
@@ -736,9 +736,10 @@ impl App {
             Some(Err(TryRecvError::Empty)) => return,
             Some(Err(TryRecvError::Disconnected)) => (list.running, list.found) = (None, None),
             Some(Ok(new)) => {
-                (list.running, list.found, list.shown) = (None, Some(new.found), None);
+                crate::coming::let_go(list.found.replace(new.found));
+                (list.running, list.shown) = (None, None);
                 (list.fine, list.hidden, list.trouble) = (new.fine, new.hidden, new.trouble);
-                list.oven = new.oven;
+                crate::coming::let_go(std::mem::replace(&mut list.oven, new.oven));
                 checks.wanted = new.wanted.or(checks.wanted.take());
                 self.guide.is_checked = true;
             }

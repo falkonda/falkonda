@@ -183,7 +183,7 @@ impl Run {
     /// One turn of the window: what came in, what is laid out for it, and what is sent to the card.
     fn frame(&mut self, events: Vec<Event>) {
         let from = Instant::now();
-        tm("== frame", || self.app.update(events, self.begin.elapsed().as_secs_f64()));
+        self.app.update(events, self.begin.elapsed().as_secs_f64());
         self.app.requests.clear();
         let mut others = Duration::ZERO;
         if let Some(d) = &mut self.drawer {
@@ -308,7 +308,7 @@ impl Run {
         self.app.select(Vec::new());
         self.begin();
         self.run(Command::Space);
-        let shown = self.until(|a| a.depth.has_board());
+        let shown = self.until(|a| a.in_space() && a.depth.has_board());
         self.end("space", "Show it in 3D".to_owned(), Some(shown));
         self.begin();
         let read = self.until(|a| a.depth.waiting() == 0);
@@ -417,11 +417,4 @@ pub fn or_command() -> std::process::ExitCode {
             std::process::ExitCode::FAILURE
         }
     }
-}
-pub(crate) fn tm<T>(name: &str, f: impl FnOnce() -> T) -> T { // TEMP
-    let t = Instant::now();
-    let r = f();
-    let d = t.elapsed().as_secs_f64() * 1e3;
-    if d > 9.0 { eprintln!("      {name} {d:.0} ms"); }
-    r
 }

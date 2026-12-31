@@ -237,12 +237,12 @@ impl Drawn {
             let is_text = |s| pages.is_field(s);
             return Drawn::sort(scene, index, count, |s| pages.part_of(s), is_text);
         }
-        let mut scene = crate::speed::tm("scene", || ecad_scene::build_again(board, memory));
-        crate::speed::tm("edges", || crate::edges::add(board, &mut scene));
-        let index = crate::speed::tm("index", || shapes(&scene));
+        let mut scene = ecad_scene::build_again(board, memory);
+        crate::edges::add(board, &mut scene);
+        let index = shapes(&scene);
         let count = [board.footprints.len(), board.nets.len()];
         let is_text = |s| matches!(s, Source::FootprintText { .. });
-        crate::speed::tm("sort", || Drawn::sort(scene, index, count, footprint_of, is_text))
+        Drawn::sort(scene, index, count, footprint_of, is_text)
     }
 
     /// Finds the items of each part and net, of which there are `count`.

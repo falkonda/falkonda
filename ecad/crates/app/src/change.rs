@@ -196,12 +196,12 @@ impl Document {
         f: impl FnOnce(&mut Edit) -> Result<Option<Vec<NodeId>>, EditError>,
     ) -> Result<(), EditError> {
         let kept = self.kept();
-        let sizes = crate::speed::tm("follow", || Follow::new(&self.board));
-        let board = crate::speed::tm("make_mut", || Arc::make_mut(&mut self.board));
-        let chosen = crate::speed::tm("edit", || board.edit(label, f))?;
-        crate::speed::tm("along", || take_along(&sizes, board, label));
+        let sizes = Follow::new(&self.board);
+        let board = Arc::make_mut(&mut self.board);
+        let chosen = board.edit(label, f)?;
+        take_along(&sizes, board, label);
         self.versions.went_on();
-        crate::speed::tm("redraw", || self.redraw());
+        self.redraw();
         self.selection =
             self.found(&chosen.map_or(kept, |c| c.into_iter().map(Kept::Node).collect()));
         Ok(())
