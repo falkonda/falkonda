@@ -16,6 +16,8 @@ MicroPython 1.29.0 for the ESP32-C6, unchanged, on a board with an SHT31, an SSD
 - Wi-Fi: scan, join, time from the internet, pages with http and https, `mip.install`, a web server that a browser on the computer reaches (33 ms for each page).
 - It runs at about twice real time with the display drawn 12 times a second.
 
+The same version on the ESP32-C3: prompt, pins, PWM, converter within a millivolt, timers, I²C, SPI, sleep, watchdog.
+
 ## Traps
 - `Stream.close()` of its asyncio does nothing, only `wait_closed()` ends the connection. Pages without it load for ever, on real chips too.
 - Text that is still on its way when deep sleep begins is lost, as on real chips.

@@ -234,8 +234,10 @@ fn a_part_deleted_in_the_schematic_leaves_the_board_too() {
 fn the_key_on_the_button_of_the_guide_does_what_the_button_does() {
     let (mut p, dir) = Person::with_schematic("guide-key");
     p.clicks(50.8, 50.8);
-    let all = p.doc().selection.clone();
-    p.app.doc.as_mut().unwrap().set(&all, &Setting::Value, "R", Unit::default()).unwrap();
+    // By the window, as the guide only looks again when that changes something.
+    p.presses(Key::Letter('v'));
+    p.types("R");
+    p.presses(Key::Enter);
     p.presses(Key::Escape);
     p.app.look_at_stage(ecad_guide::Stage::Schematic);
     p.waits_for_the_path();

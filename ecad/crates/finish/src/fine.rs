@@ -151,6 +151,14 @@ pub fn keep_sizes(board: &Board, path: &Path) -> io::Result<()> {
         if from.is_object() {
             copy(&mut new["board"]["design_settings"]["rules"], from, &crate::sizes::limit_keys());
         }
+        let from = &ours["board"]["design_settings"];
+        if from.is_object() {
+            let to = &mut new["board"]["design_settings"];
+            if to["meta"].is_null() && !from["meta"].is_null() {
+                to["meta"] = from["meta"].clone();
+            }
+            copy(to, from, &["teardrop_options", "teardrop_parameters"]);
+        }
         if ours["text_variables"].get(crate::sizes::OLD_SIZES).is_some() || new["text_variables"].is_object() {
             copy(&mut new["text_variables"], &ours["text_variables"], &[crate::sizes::OLD_SIZES]);
         }

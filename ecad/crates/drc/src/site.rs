@@ -129,7 +129,8 @@ impl<'a> Site<'a> {
     pub fn severity(&self, kind: Kind, limit: Option<&Limit>) -> Severity {
         use ecad_rules::Severity as Given;
         let of_rule = limit.map_or(Given::Undefined, Limit::severity);
-        let given = if of_rule == Given::Undefined { self.rules.settings.severity(kind.key()) } else { of_rule };
+        let says_nothing = matches!(of_rule, Given::Undefined | Given::Exclusion);
+        let given = if says_nothing { self.rules.settings.severity(kind.key()) } else { of_rule };
         match given {
             Given::Ignore => Severity::Ignore,
             Given::Warning => Severity::Warning,

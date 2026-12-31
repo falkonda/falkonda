@@ -9,7 +9,8 @@ Goal: a program that uses Wi-Fi works on the simulated board as at home, without
 - The internet is closed until it is allowed ("Let programs use the internet", `--internet`). What a program wanted is listed (`wants`). Then TCP, UDP and names go through this computer.
 - Each board's port 80 is at 127.0.0.1:8080 or one of the next 19, only for this computer. The window has "Open its web page". The command needs the step `serve`, which lets the board run at its real pace.
 - A program that opens its own network, as WiFiManager does: "Join it and open its web page", or the step `join`. Its password is found the same way. Checked with a test program: its page took a name and a password, and the board then joined the router.
-- Several ESP32-C6 on a board have addresses of their own and hear each other. Espressif's ESP-NOW example runs between two.
+- The ESP32-C6 and the ESP32-C3 do all of this.
+- Several of them on a board have addresses of their own and hear each other. Espressif's ESP-NOW example runs between two.
 
 ## How it works
 - The radio is in the chip and goes back in time with it. `World` never does: `Live::carry` gives it only frames that are certain, after each half millisecond while a chip is on the air (`until_air`), after 10 ms while none is.

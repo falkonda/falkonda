@@ -1,15 +1,18 @@
-//! What is around the processor in an ESP32-C6. Registers that nothing special happens at only keep what
+//! What is around the processor in an ESP32-C6. The others of its family are led to the same parts
+//! (`front`). Registers that nothing special happens at only keep what
 //! is written, from the values on that they have after a reset.
 
 pub mod air;
 pub mod beat;
 mod bridge;
 mod bus;
+mod c3;
 mod carrier;
 mod ciphers;
 mod clocks;
 mod counts;
 mod flash;
+pub mod front;
 mod guard;
 mod hunger;
 mod light;
@@ -35,6 +38,7 @@ use carrier::Carrier;
 use ciphers::Ciphers;
 use counts::Counts;
 use flash::Flash;
+use front::{Front, OWN};
 use guard::Guard;
 use light::Light;
 use lines::Lines;
@@ -170,6 +174,8 @@ pub struct Parts {
     /// What the registers hold, and what they hold after a reset.
     raw: Memory,
     resets: Arc<[(u32, u32)]>,
+    /// How the registers of another chip lead to these.
+    front: Option<&'static Front>,
     due: [u64; due::COUNT],
     /// The first of those moments.
     pub next: u64,
@@ -230,14 +236,16 @@ pub struct Parts {
 }
 
 impl Parts {
-    pub fn new(resets: Arc<[(u32, u32)]>) -> Parts {
-        let mut raw = Memory::new((TO - FROM) as usize, 0);
+    pub fn new(resets: Arc<[(u32, u32)]>, front: Option<&'static Front>) -> Parts {
+        let own = if front.is_some() { OWN + 0x1000 } else { 0 };
+        let mut raw = Memory::new((TO - FROM + own) as usize, 0);
         for (at, value) in resets.iter() {
             raw.set_word((at - FROM) as usize, *value);
         }
         let mut parts = Parts {
             raw,
             resets,
+            front,
             due: [u64::MAX; due::COUNT],
             next: u64::MAX,
             lines: Lines::default(),
@@ -387,13 +395,34 @@ impl Parts {
             value
         } else {
             let mask = ((1 << (size * 8)) - 1) << ((at & 3) * 8);
-            let old = if whole >= FROM && whole < TO { self.get(whole) } else { 0 };
+            let old = match self.front {
+                Some(_) if (FROM..TO + 0x1000).contains(&whole) => self.own(whole),
+                None if (FROM..TO).contains(&whole) => self.get(whole),
+                _ => 0,
+            };
             old & !mask | value << ((at & 3) * 8) & mask
         };
         self.write(whole, value, now, space)
     }
 
     fn read(&mut self, at: u32, now: u64, space: &mut Space) -> Option<u32> {
+        match self.front {
+            Some(_) if !(FROM..TO + 0x1000).contains(&at) => None,
+            Some(front) => self.read_front(front, at, now, space),
+            None => self.read_here(at, now, space),
+        }
+    }
+
+    fn write(&mut self, at: u32, value: u32, now: u64, space: &mut Space) -> Option<()> {
+        match self.front {
+            Some(_) if !(FROM..TO + 0x1000).contains(&at) => None,
+            Some(front) => self.write_front(front, at, value, now, space),
+            None => self.write_here(at, value, now, space),
+        }
+    }
+
+    /// As the ESP32-C6 has its registers.
+    fn read_here(&mut self, at: u32, now: u64, space: &mut Space) -> Option<u32> {
         if at & 0xFFFF_E000 == 0x2000_0000 {
             return Some(self.lines.read(at));
         }
@@ -437,7 +466,13 @@ impl Parts {
         })
     }
 
-    fn write(&mut self, at: u32, value: u32, now: u64, space: &mut Space) -> Option<()> {
+    fn write_here(
+        &mut self,
+        at: u32,
+        value: u32,
+        now: u64,
+        space: &mut Space,
+    ) -> Option<()> {
         if at & 0xFFFF_E000 == 0x2000_0000 {
             self.lines.write(at, value);
             self.is_urgent = true;
@@ -583,15 +618,18 @@ impl Parts {
                 | reset::PROCESSOR_LOW_GUARD
         );
         if !is_all {
-            return self.write_clocks(0x110, self.get(base::CLOCKS + 0x110), now);
+            return self.see_step();
         }
         let had_power = why != reset::POWER;
+        let is_ours = self.front.is_some();
         let stays = |at: u32| {
-            had_power
+            had_power && is_ours && c3::stays(at)
+                || had_power
                 && (base::POWER..base::POWER + 0x4000).contains(&at)
                 && at & !0x3FF != base::LOW_GUARD
         };
-        for at in (FROM..TO).step_by(4).filter(|at| !stays(*at)) {
+        let end = FROM + self.raw.len() as u32;
+        for at in (FROM..end).step_by(4).filter(|at| !stays(*at)) {
             if self.get(at) != 0 {
                 self.set(at, 0);
             }
@@ -635,6 +673,9 @@ impl Parts {
         self.feed_low(now);
         self.look_at_low_timer(now);
         self.step = QUARTZ as u32;
+        if self.front.is_some() {
+            self.c3_clocks(now);
+        }
     }
 
     /// The pins that say at the start where the program comes from: 8 and 9, the second one high for the
@@ -644,7 +685,9 @@ impl Parts {
         let is_seen = |p: u32| self.pins.watched >> p & 1 != 0;
         let is_high = |p: u32| !is_seen(p) || levels >> p & 1 != 0;
         self.is_strapped = true;
-        let strap = u32::from(is_high(8)) << 2 | u32::from(is_high(9)) << 3;
+        // The ESP32-C3 shows its pin 2, too.
+        let two = self.front.is_some() && is_high(2);
+        let strap = u32::from(two) << 1 | u32::from(is_high(8)) << 2 | u32::from(is_high(9)) << 3;
         self.set(base::PINS + 0x38, strap);
     }
 

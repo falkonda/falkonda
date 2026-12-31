@@ -4,6 +4,7 @@
 use crate::around::{self, Around, Loss, Way};
 use crate::picture::{Hole, Piece};
 use crate::run::{Run, runs};
+use crate::sheet::between;
 use crate::text::{count, number};
 use crate::{Advisor, mm, route};
 use ecad_board::{Layer, NetId, Track};
@@ -46,15 +47,32 @@ pub(crate) struct Path {
     pub around: Around,
 }
 
-/// A place where the current below a signal has a bad time.
-struct Trouble {
-    /// The part of the signal that is thrown back.
-    part: f64,
-    at: Pt,
-    title: String,
-    says: String,
-    marks: Vec<Mark>,
-    fix: Option<Fix>,
+/// A place where the current below a signal has to leave its way.
+#[derive(Clone, Debug)]
+pub struct Trouble {
+    /// The kind of tip that it makes: `plane-gap`, `return-via` or `no-ground`.
+    pub key: &'static str,
+    /// The part of the signal that is thrown back, and how much of it may be.
+    pub part: f64,
+    pub bearable: f64,
+    pub at: Pt,
+    pub title: String,
+    pub says: String,
+    /// What makes the gap and what to do about that, where it is known.
+    pub cause: Option<String>,
+    /// How far aside the current has to go, in millimetres, if there is a way at all.
+    pub aside: Option<f64>,
+    /// The stretch of the track without copper below.
+    pub over: Vec<Pt>,
+    pub marks: Vec<Mark>,
+    pub fix: Option<Fix>,
+}
+
+impl Trouble {
+    /// Whether it is worth a word, or the signal bears it.
+    pub fn is_flaw(&self) -> bool {
+        self.part >= self.bearable
+    }
 }
 
 impl Advisor {
@@ -85,14 +103,10 @@ impl Advisor {
 
     /// Tips about the copper of one net.
     pub(crate) fn signal(&self, net: Net<'_>, tips: &mut Vec<Tip>) {
-        let paths = runs(net.tracks).into_iter().filter_map(|run| {
-            let around = Around::of(&self.picture, &self.lines.stack, &run)?;
-            Some(Path { run, around })
-        });
-        let paths: Vec<Path> = paths.collect();
+        let paths = self.paths(net.tracks);
         let losses = paths.iter().flat_map(|path| {
             let all = around::losses(&self.picture, &self.lines.stack, &path.run, &path.around);
-            all.into_iter().filter_map(|loss| self.gap(&net, path, &loss))
+            all.into_iter().filter_map(|loss| self.gap(&net, path, &loss)).filter(Trouble::is_flaw)
         });
         tips.extend(together("plane-gap", "return-path", losses.collect()));
         let changes = net.vias.iter().filter_map(|via| self.change(&net, via, &paths));
@@ -128,17 +142,14 @@ impl Advisor {
             around::thrown_back(around::slot_inductance(aside, width), OHMS, needs.edge)
         };
         let (exit, entry) = (loss.gap.exit.as_ref()?, loss.gap.entry.as_ref()?);
-        if part < self.bearable(net.net) {
-            return None;
-        }
         let way = match loss.detour {
             Way::Around(d) => vec![exit.at, d.over, entry.at],
             Way::Through { first, second, .. } => vec![exit.at, first, second, entry.at],
             Way::Cap { at, .. } => vec![exit.at, at, entry.at],
             Way::None => Vec::new(),
         };
-        let at = over.get(over.len() / 2).copied().unwrap_or(exit.at);
-        let mut marks = vec![Mark::line(over).on(path.run.layer)];
+        let at = around::at_place(&over, loss.gap.length() / 2.0).map_or(exit.at, |p| p.0);
+        let mut marks = vec![Mark::line(over.clone()).on(path.run.layer)];
         if !way.is_empty() {
             marks.push(Mark::line(way).on(self.picture.layers[loss.layer]));
         }
@@ -169,7 +180,83 @@ impl Advisor {
                 ),
             )
         };
-        Some(Trouble { part, at, title, says, marks, fix: None })
+        let is_way = !matches!(loss.detour, Way::None);
+        Some(Trouble {
+            key: "plane-gap",
+            part,
+            bearable: self.bearable(net.net),
+            at,
+            title,
+            says,
+            cause: self.cause(loss, exit.at, entry.at),
+            aside: is_way.then_some(aside),
+            over,
+            marks,
+            fix: None,
+        })
+    }
+
+    /// Every place where the current of a signal has to leave its way, also those that it bears. The worst comes
+    /// first.
+    pub fn troubles(&self, net: NetId) -> Vec<Trouble> {
+        let index = net.0 as usize;
+        let tracks = &self.picture.tracks[index];
+        let of = Net { net, tracks, vias: &self.picture.vias[index], partner: self.partner(net) };
+        let paths = self.paths(tracks);
+        let mut out: Vec<Trouble> = Vec::new();
+        for path in &paths {
+            let all = around::losses(&self.picture, &self.lines.stack, &path.run, &path.around);
+            out.extend(all.iter().filter_map(|loss| self.gap(&of, path, loss)));
+        }
+        out.extend(of.vias.iter().filter_map(|via| self.change(&of, via, &paths)));
+        out.extend(self.bare_place(net, tracks));
+        out.sort_by(|a, b| (b.part / b.bearable).total_cmp(&(a.part / a.bearable)));
+        out
+    }
+
+    fn paths(&self, tracks: &[Track]) -> Vec<Path> {
+        let paths = runs(tracks).into_iter().filter_map(|run| {
+            let around = Around::of(&self.picture, &self.lines.stack, &run)?;
+            Some(Path { run, around })
+        });
+        paths.collect()
+    }
+
+    /// What makes a gap, as far as one can see it, and what to do about that.
+    fn cause(&self, loss: &Loss, exit: Pt, entry: Pt) -> Option<String> {
+        /// How far copper of others keeps an area away, at most, in nanometres.
+        const NEAR: f64 = 600_000.0;
+        let net = loss.gap.exit.as_ref()?.net;
+        if net != loss.gap.entry.as_ref()?.net {
+            return None;
+        }
+        let gap = [0.1, 0.3, 0.5, 0.7, 0.9].map(|t| between(exit, entry, t));
+        let near = |p: &&Piece| {
+            p.layer == loss.layer && p.net != net && gap.iter().any(|&g| p.distance(g) < NEAR)
+        };
+        let mut nets: Vec<(NetId, f64)> = Vec::new();
+        for p in self.picture.pieces.iter().flatten().filter(near) {
+            match nets.iter_mut().find(|n| n.0 == p.net) {
+                Some(n) => n.1 += mm(p.a, p.b),
+                None => nets.push((p.net, mm(p.a, p.b))),
+            }
+        }
+        nets.sort_by(|a, b| b.1.total_cmp(&a.1));
+        let layer = self.picture.layers[loss.layer].name();
+        if let Some(&(first, _)) = nets.first() {
+            let (first, others) = (self.name(first), nets.len() - 1);
+            return Some(match others {
+                0 => format!("The track of {first} cuts it open on {layer}. Lay that one on another layer there."),
+                n => format!("Tracks of {first} and {} cut it open on {layer}. Lay those on another layer there.", count(n, "other net")),
+            });
+        }
+        let is_near = |h: &Hole| {
+            let reach = (NEAR + f64::from(h.drill) / 2.0) * 1e-6;
+            h.joins(loss.layer, loss.layer) && h.net != net && gap.iter().any(|&g| mm(h.at, g) < reach)
+        };
+        self.picture.holes.all.iter().any(is_near).then(|| {
+            format!("Holes that stand close together cut it open on {layer}. Leave room for copper between them.")
+        })
     }
 
     /// Where a signal goes to another layer with other planes, its current needs a way there too.
@@ -245,10 +332,15 @@ impl Advisor {
             );
             let title = format!("The return current of {} cannot follow", self.name(net.net));
             return Some(Trouble {
+                key: "return-via",
                 part: worst.part,
+                bearable,
                 at: via.at,
                 title,
                 says,
+                cause: None,
+                aside: worst.away,
+                over: Vec::new(),
                 marks: vec![Mark::point(via.at)],
                 fix: None,
             });
@@ -263,10 +355,15 @@ impl Advisor {
         let fix = place.map(|at| self.add_via(worst.nets[0], at));
         let title = format!("{} needs a {m} via beside it", self.name(net.net));
         Some(Trouble {
+            key: "return-via",
             part: worst.part,
+            bearable,
             at: via.at,
             title,
             says,
+            cause: None,
+            aside: worst.away,
+            over: Vec::new(),
             marks: vec![Mark::point(via.at)],
             fix,
         })

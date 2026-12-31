@@ -21,7 +21,7 @@ use ecad_signal::Place;
 use ecad_wave::beside::{Between, between, silence};
 use ecad_wave::{Beside, Branch, Clocking, Complex, Eye, GROUND, Line, Network, Node, Port, Wave, worst};
 use rayon::prelude::*;
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::{Arc, Mutex, PoisonError};
 
 /// How far a neighbour can be, in heights over the plane, and at most, in millimetres.
@@ -158,6 +158,32 @@ impl<'a> Eyes<'a> {
         let lines: HashMap<Cut, Line> = cuts.par_iter().filter_map(line).collect();
         beside.iter_mut().for_each(|b| b.retain(|n| lines.contains_key(&n.cut)));
         Eyes { advisor, signals, beside, lines, between: Mutex::default(), lasting }
+    }
+
+    /// Only the signals of these nets, and as if they had no neighbours: much quicker, for comparing.
+    pub fn alone(
+        advisor: &'a Advisor,
+        board: &Board,
+        speed: impl Fn(NetId) -> Option<f64> + Sync,
+        nets: &HashSet<NetId>,
+    ) -> Eyes<'a> {
+        let traffic = |net: NetId, duty: Option<Duty>| {
+            let line = advisor.intent.line(net);
+            let partner = line.iter().filter_map(|&n| advisor.intent.net(n).partner);
+            if !line.iter().copied().chain(partner).any(|n| nets.contains(&n)) {
+                return None;
+            }
+            let traffic = line.iter().filter_map(|&n| Traffic::of(advisor.intent.net(n).bus, duty)).next()?;
+            Some(speed(net).map_or(traffic, |s| traffic.at(s)))
+        };
+        let signals = Signal::all(advisor, board, &traffic);
+        let mut lasting: HashMap<(u64, u64), f64> = HashMap::new();
+        for s in &signals {
+            let one = lasting.entry(kind_of(&s.traffic)).or_default();
+            *one = one.max(lasts(s));
+        }
+        let beside = vec![Vec::new(); signals.len()];
+        Eyes { advisor, signals, beside, lines: HashMap::new(), between: Mutex::default(), lasting }
     }
 
     fn clocking(&self, traffic: &Traffic) -> Clocking {

@@ -6,13 +6,13 @@ use ecad_geom::{MM, Nm, Pt, Rect, pt};
 use ecad_poly::{PolySet, Ring};
 
 /// Between boards with bridges, wide enough for the mill.
-const GAP: Nm = 2 * MM;
+pub(crate) const GAP: Nm = 2 * MM;
 /// Between a part that stands out over the edge and the next board.
-const FROM_PART: Nm = MM;
-const RAIL: Nm = 5 * MM;
+pub(crate) const FROM_PART: Nm = MM;
+pub(crate) const RAIL: Nm = 5 * MM;
 /// Bridges: how wide, and how far in an edge may begin where one ends.
-const TAB: Nm = 5 * MM;
-const DEEPEST: Nm = 5 * MM;
+pub(crate) const TAB: Nm = 5 * MM;
+pub(crate) const DEEPEST: Nm = 5 * MM;
 /// There is a bridge about every so many millimetres.
 const EVERY: Nm = 55 * MM;
 /// The holes along which a bridge breaks, five of them.
@@ -21,17 +21,19 @@ const PITCH: Nm = MM;
 /// Copper this close to a groove would be torn.
 const FROM_SCORE: Nm = MM * 4 / 10;
 /// And this close to a milled edge.
-const FROM_MILL: Nm = MM / 5;
+pub(crate) const FROM_MILL: Nm = MM / 5;
 /// Thinner boards can't have grooves.
 const THIN: Nm = MM * 6 / 10;
+/// For sheets that nobody cuts.
+pub(crate) const SAW: &str = "Nothing is cut, so for the board house it is one board. You saw them apart along the printed lines";
 /// The smallest and largest sheet with grooves.
-const SCORED: [Nm; 2] = [70 * MM, 475 * MM];
+pub(crate) const SCORED: [Nm; 2] = [70 * MM, 475 * MM];
 /// Sheets up to this size are the usual small ones, and up to the second, machines place parts on them everywhere.
-const SMALL: Nm = 100 * MM;
-const LARGE: Nm = 250 * MM;
-const MANY: i64 = 50;
+pub(crate) const SMALL: Nm = 100 * MM;
+pub(crate) const LARGE: Nm = 250 * MM;
+pub(crate) const MANY: i64 = 50;
 /// Boards smaller than this cost extra to groove.
-const NARROW: Nm = 15 * MM;
+pub(crate) const NARROW: Nm = 15 * MM;
 /// Marks for the machine and holes to hold the sheet: along the strip, and from its outer edge.
 const MARK: [Nm; 2] = [10 * MM, 3_850_000];
 const PIN: [Nm; 2] = [4 * MM, 2_500_000];
@@ -44,9 +46,23 @@ pub struct Tab {
     pub holes: Vec<Pt>,
 }
 
-/// Where everything is, in the coordinates of the board that is copied. The first copy lies where that board is.
+/// One board on the sheet.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub struct Copy {
+    /// Which of the boards that were given.
+    pub design: usize,
+    /// Turned by a quarter to the left around the zero of its file, before it is moved.
+    pub is_turned: bool,
+    pub by: Pt,
+    /// Where it is then.
+    pub bounds: Rect,
+}
+
+/// Where everything is. Copies of a single board are counted from the coordinates of that board, and the first one lies
+/// where it is.
 #[derive(Clone, PartialEq, Debug)]
 pub struct Plan {
+    /// How many are beside and below each other if they lie in rows, else 0.
     pub across: usize,
     pub down: usize,
     pub cut: Cut,
@@ -54,8 +70,9 @@ pub struct Plan {
     pub bounds: Rect,
     /// The whole sheet, without what is milled away.
     pub sheet: PolySet,
-    /// How far each copy is moved, row by row.
-    pub shifts: Vec<Pt>,
+    pub copies: Vec<Copy>,
+    /// Where to saw a sheet that is not cut, printed on it.
+    pub lines: Vec<Ring>,
     /// The grooves, each from edge to edge.
     pub scores: Vec<[Pt; 2]>,
     pub tabs: Vec<Tab>,
@@ -71,7 +88,17 @@ impl Plan {
     }
 
     pub fn count(&self) -> usize {
-        self.across * self.down
+        self.copies.len()
+    }
+
+    /// Marks and holes for the machine, on strips that go from top to bottom or from left to right.
+    pub(crate) fn mark(&mut self, is_upright: bool) {
+        let (bounds, size) = (self.bounds, self.size());
+        let (long, deep) = if is_upright { (size.y, size.x) } else { (size.x, size.y) };
+        let at = |along: Nm, across: Nm| bounds.min + if is_upright { pt(across, along) } else { pt(along, across) };
+        // Three marks and not four, so that nobody can put the sheet in the wrong way round.
+        self.marks = vec![at(MARK[0], MARK[1]), at(long - MARK[0], MARK[1]), at(MARK[0], deep - MARK[1])];
+        self.pins = [PIN[0], long - PIN[0]].into_iter().flat_map(|a| [at(a, PIN[1]), at(a, deep - PIN[1])]).collect();
     }
 }
 
@@ -100,7 +127,7 @@ impl Room {
     fn rails(&self, inner: Pt) -> [Nm; 4] {
         match (self.rails, self.cut) {
             (false, _) => [0; 4],
-            (true, Cut::Tabs) => [RAIL; 4],
+            (true, Cut::Tabs | Cut::Uncut) => [RAIL; 4],
             (true, Cut::Score) if inner.y > inner.x => [RAIL, RAIL, 0, 0],
             (true, Cut::Score) => [0, 0, RAIL, RAIL],
         }
@@ -123,7 +150,7 @@ impl Room {
 }
 
 /// Why a board can't have grooves, if it can't.
-fn no_score(piece: &Piece) -> Option<String> {
+pub(crate) fn no_score(piece: &Piece) -> Option<String> {
     let copper = Side::ALL.map(|s| piece.copper_to(s)).into_iter().min().unwrap_or(0);
     if !piece.is_box() {
         Some("the board is not a plain rectangle".to_owned())
@@ -147,7 +174,7 @@ fn best_count(piece: &Piece, room: Room, wish: &Wish, most: Nm) -> Option<[usize
             let asked = wish.across.is_some() && wish.down.is_some();
             let Some(size) = room.size(piece.size(), [across, down]) else { continue };
             let (small, large) = (size.x.min(size.y), size.x.max(size.y));
-            let is_right = room.cut == Cut::Tabs || (small >= SCORED[0] && large <= SCORED[1]);
+            let is_right = room.cut != Cut::Score || (small >= SCORED[0] && large <= SCORED[1]);
             if !asked && (across * down < 2 || large > most || !is_right) || across * down > MOST {
                 continue;
             }
@@ -172,7 +199,7 @@ pub(crate) fn plan(piece: &Piece, wish: &Wish) -> Result<(Plan, Vec<String>), St
     if asked == 0 || asked > MOST {
         return Err(format!("A panel holds 1 to {MOST} boards"));
     }
-    let rails = wish.rails.unwrap_or(true);
+    let rails = wish.rails.unwrap_or(wish.cut != Some(Cut::Uncut));
     let not_scored = no_score(piece);
     let cuts = match wish.cut {
         Some(cut) => vec![cut],
@@ -211,6 +238,7 @@ pub(crate) fn plan(piece: &Piece, wish: &Wish) -> Result<(Plan, Vec<String>), St
             short(SCORED[0]), short(SCORED[1])
         ),
         (Cut::Tabs, _) => "Small bridges with holes hold them".to_owned(),
+        (Cut::Uncut, _) => SAW.to_owned(),
     });
     all.append(&mut says);
     if rails {
@@ -231,11 +259,17 @@ pub(crate) fn plan(piece: &Piece, wish: &Wish) -> Result<(Plan, Vec<String>), St
     if large > LARGE {
         all.push(format!("Careful: sheets over {} mm are too large for some machines that put parts on", short(LARGE)));
     }
-    all.push("When you order, say that you bring the panel yourself, with one design in it. The number to order is then that of the sheets".to_owned());
+    if plan.cut != Cut::Uncut {
+        all.push("When you order, say that you bring the panel yourself, with one design in it. The number to order is then that of the sheets".to_owned());
+    }
     Ok((plan, all))
 }
 
-fn rect(a: Pt, b: Pt) -> Ring {
+pub(crate) fn moved(r: Rect, by: Pt) -> Rect {
+    Rect { min: r.min + by, max: r.max + by }
+}
+
+pub(crate) fn rect(a: Pt, b: Pt) -> Ring {
     let r = Rect::of([a, b]);
     vec![r.min, pt(r.max.x, r.min.y), r.max, pt(r.min.x, r.max.y)]
 }
@@ -246,8 +280,7 @@ fn lay(piece: &Piece, room: Room, [across, down]: [usize; 2], says: &mut Vec<Str
     let inner = room.inner(size, [across, down]).ok_or_else(too_large)?;
     let first = piece.bounds.min;
     let step = pt(size.x + room.between[0], size.y + room.between[1]);
-    let shifts: Vec<Pt> =
-        (0..down as i32).flat_map(|j| (0..across as i32).map(move |i| pt(step.x * i, step.y * j))).collect();
+    let shifts = (0..down as i32).flat_map(|j| (0..across as i32).map(move |i| pt(step.x * i, step.y * j)));
     let (rails, around) = (room.rails(inner), room.around);
     // The hole in the middle of the strips, and the whole.
     let hollow = Rect { min: first - pt(around[0], around[2]), max: first + inner + pt(around[1], around[3]) };
@@ -260,7 +293,8 @@ fn lay(piece: &Piece, room: Room, [across, down]: [usize; 2], says: &mut Vec<Str
         has_rails: room.rails,
         bounds,
         sheet: PolySet::new(),
-        shifts,
+        copies: shifts.map(|by| Copy { design: 0, is_turned: false, by, bounds: moved(piece.bounds, by) }).collect(),
+        lines: Vec::new(),
         scores: Vec::new(),
         tabs: Vec::new(),
         marks: Vec::new(),
@@ -268,9 +302,9 @@ fn lay(piece: &Piece, room: Room, [across, down]: [usize; 2], says: &mut Vec<Str
     };
     let copies = |plan: &Plan| {
         let mut all = PolySet::new();
-        for by in &plan.shifts {
+        for c in &plan.copies {
             let mut one = piece.area.clone();
-            one.shift(*by);
+            one.shift(c.by);
             all.append(one);
         }
         all
@@ -290,6 +324,17 @@ fn lay(piece: &Piece, room: Room, [across, down]: [usize; 2], says: &mut Vec<Str
             let mut all = copies(&plan);
             all.simplify();
             open.subtract(&all);
+            sheet.subtract(&open);
+            plan.sheet = sheet;
+        }
+        Cut::Uncut => {
+            let boards = copies(&plan);
+            let mut open = PolySet::new();
+            boards.polygons.iter().for_each(|p| open.push(p.outline.clone()));
+            plan.lines = open.rings().cloned().collect();
+            open.simplify();
+            open.subtract(&boards);
+            let mut sheet = PolySet::from(rect(bounds.min, bounds.max));
             sheet.subtract(&open);
             plan.sheet = sheet;
         }
@@ -326,18 +371,13 @@ fn lay(piece: &Piece, room: Room, [across, down]: [usize; 2], says: &mut Vec<Str
         says.push(format!("Careful: copper lies {} mm from the edge of the board, and the mill needs {} mm", short(copper), short(FROM_MILL)));
     }
     if room.rails {
-        let is_upright = rails[2] == 0;
-        let (long, deep) = if is_upright { (plan.size().y, plan.size().x) } else { (plan.size().x, plan.size().y) };
-        let at = |along: Nm, across: Nm| bounds.min + if is_upright { pt(across, along) } else { pt(along, across) };
-        // Three marks and not four, so that nobody can put the sheet in the wrong way round.
-        plan.marks = vec![at(MARK[0], MARK[1]), at(long - MARK[0], MARK[1]), at(MARK[0], deep - MARK[1])];
-        plan.pins = [PIN[0], long - PIN[0]].into_iter().flat_map(|a| [at(a, PIN[1]), at(a, deep - PIN[1])]).collect();
+        plan.mark(rails[2] == 0);
     }
     Ok(plan)
 }
 
 /// How many bridges one side gets.
-fn wanted(length: Nm) -> usize {
+pub(crate) fn wanted(length: Nm) -> usize {
     match length {
         l if l < TAB + 2 * MM => 0,
         l if l < 20 * MM => 1,
@@ -386,32 +426,35 @@ fn bridges(piece: &Piece, room: Room, count: [usize; 2], hollow: Rect) -> (Bridg
     best
 }
 
+/// One bridge that crosses a gap which goes from top to bottom, or one from left to right. `from` and `to` are the edges, or
+/// solid material if there is no board on that side.
+pub(crate) fn bridge(is_upright: bool, along: Nm, from: (Nm, bool), to: (Nm, bool), into: Nm) -> (Tab, Ring) {
+    let turned = |p: Pt| if is_upright { p } else { pt(p.y, p.x) };
+    let mut holes = Vec::new();
+    let out_by = HOLE / 2 - into;
+    for (edge, sign) in [(from, 1), (to, -1)] {
+        if edge.1 {
+            holes.extend((-2..=2).map(|n| turned(pt(edge.0 + sign * out_by, along + n * PITCH))));
+        }
+    }
+    // It has to overlap where the edge is a little round.
+    let over = |is_board: bool| if is_board { MM * 4 / 10 } else { MM / 10 };
+    let a = turned(pt(from.0 - over(from.1), along - TAB / 2));
+    let b = turned(pt(to.0 + over(to.1), along + TAB / 2));
+    let ends = [from.0, to.0].map(|x| turned(pt(x, along)));
+    (Tab { from: ends[0], to: ends[1], holes }, rect(a, b))
+}
+
 fn bridges_with(piece: &Piece, room: Room, [across, down]: [usize; 2], hollow: Rect, into: Nm) -> Bridges {
     let mut out = Vec::new();
     let (size, first) = (piece.size(), piece.bounds.min);
     let step = pt(size.x + room.between[0], size.y + room.between[1]);
-    let turned = |is_upright: bool, p: Pt| if is_upright { p } else { pt(p.y, p.x) };
-    // `from` and `to` are the edges, or the strip if there is no board on that side.
-    let mut add = |is_upright: bool, along: Nm, from: (Nm, bool), to: (Nm, bool)| {
-        let mut holes = Vec::new();
-        let out_by = HOLE / 2 - into;
-        for (edge, sign) in [(from, 1), (to, -1)] {
-            if edge.1 {
-                holes.extend((-2..=2).map(|n| turned(is_upright, pt(edge.0 + sign * out_by, along + n * PITCH))));
-            }
-        }
-        // It has to overlap where the edge is a little round.
-        let over = |is_board: bool| if is_board { MM * 4 / 10 } else { MM / 10 };
-        let a = turned(is_upright, pt(from.0 - over(from.1), along - TAB / 2));
-        let b = turned(is_upright, pt(to.0 + over(to.1), along + TAB / 2));
-        let ends = [from.0, to.0].map(|x| turned(is_upright, pt(x, along)));
-        out.push((Tab { from: ends[0], to: ends[1], holes }, rect(a, b)));
-    };
+    let mut add = |is_upright: bool, along: Nm, from, to| out.push(bridge(is_upright, along, from, to, into));
     for (is_upright, sides, n, others) in [
         (true, [Side::Left, Side::Right], across as i32, down as i32),
         (false, [Side::Top, Side::Bottom], down as i32, across as i32),
     ] {
-        let read = |p: Pt| turned(is_upright, p);
+        let read = |p: Pt| if is_upright { p } else { pt(p.y, p.x) };
         let (size, first, step) = (read(size), read(first), read(step));
         let between = if n > 1 { places(piece, &[sides[1], sides[0]], into) } else { Vec::new() };
         let ends = if room.rails { sides.map(|s| places(piece, &[s], into)) } else { [Vec::new(), Vec::new()] };

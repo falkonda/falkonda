@@ -23,7 +23,11 @@ struct Cut {
 impl Machining {
     pub fn new(board: &Board) -> Machining {
         let pads = board.footprints.iter().flat_map(|f| &f.pads).map(|p| p.node);
-        let nodes = board.vias.iter().map(|v| v.node).chain(pads);
+        Machining::of(board, board.vias.iter().map(|v| v.node).chain(pads))
+    }
+
+    /// The same for only some holes.
+    pub fn of(board: &Board, nodes: impl IntoIterator<Item = NodeId>) -> Machining {
         let mut stack = None;
         let mut holes = HashMap::new();
         for n in nodes {

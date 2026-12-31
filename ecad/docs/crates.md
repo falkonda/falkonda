@@ -20,7 +20,7 @@ stands alone, so the window and the `ecad` command use the same code. How they f
 | `compute` | How much of the computer heavy work may use |
 | `connect` | What touches what, the nets that copper takes from pads and zones, and connections that are still missing |
 | `fill` | Pours the copper of zones, with the same points as KiCad |
-| `teardrop` | Copper that widens the ends of tracks towards pads, vias and wider tracks, in the same places and shapes as KiCad |
+| `teardrop` | Copper that widens the ends of tracks towards pads, vias and wider tracks, in the same places and shapes as KiCad, switched on and off for all or for some |
 | `drc` | Finds what breaks the design rules of a board, with KiCad's words and numbers |
 | `isolation` | Finds what carries the mains and which parts isolate, how far apart that has to be by IEC 60664-1, keeps new boards to it, and says where a board has less |
 | `route` | Lays and drags tracks, vias and differential pairs that go around others or push them aside, like KiCad's router; moved parts take their tracks along, and all pads of a chip are led out at once |
@@ -35,7 +35,9 @@ stands alone, so the window and the `ecad` command use the same code. How they f
 | `renew` | Finds, fetches and checks new versions of the program, puts them in place, and goes back to the one before |
 | `earlier` | Keeps what a board or schematic was before it is saved over, and goes back to it: in the window and as `ecad earlier` |
 | `diff` | What is different between two boards or schematics, in words, also against a commit of git |
+| `behaviour` | What two versions of a board do differently: both are powered up and run, and voltages, currents, start, lights, heat, limits, noise and fast signals are compared. It knows how much the calculation itself is off, and tells nothing below that |
 | `merge` | Puts what two people changed in the same file into one, by parts and tracks, and says where they disagree |
+| `remarks` | What people say about places of a design, and the list of a review, in a file that git can merge |
 | `guide` | What a design still needs and why: open points as tips, short [lessons](../crates/guide/lessons/en), and courses that build a real board |
 | `fab` | Files for making the board: Gerbers, drill files and part positions |
 | `solid` | Reads the 3D models of parts, STEP and VRML, as triangles with colours |
@@ -45,13 +47,18 @@ stands alone, so the window and the `ecad` command use the same code. How they f
 | `flex` | Boards that bend: flexible parts, bends and stiffeners, what would break, and how the board is folded |
 | `space` | The board as a body in space, folded if it bends, where the models of its parts stand, and what is in the way |
 | `step` | Writes the board with its parts as a STEP file |
+| `u3d` | The board with its parts as a 3D PDF that can be turned in Adobe Acrobat Reader |
 | `drawing` | Drawings of a board for the board house and for assembly, as a PDF, with what a person changes on them |
 | `exchange` | The whole board in one file for a factory: IPC-2581 and ODB++ |
 | `even` | Lines parts up and spreads them evenly. The router takes their tracks along |
 | `table` | The parts of a schematic as a table, to change many at once, and as CSV |
 | `replace` | Finds words in a schematic and on a board, puts others there, and tells which nets that would join |
 | `pins` | Chooses the pins of a processor so that its tracks get short, changes the schematic, and writes the pins for the program |
-| `panel` | Several copies of a board on one sheet: grooves or bridges, strips, marks and holes for the machine |
+| `swap` | Swaps gates, lines of a buffer, resistors in one case and pins of an FPGA that do the same, so that tracks get short, and tells the schematic |
+| `panel` | Several boards on one sheet, the same or different ones: grooves or bridges, strips, marks and holes for the machine |
+| `probes` | Where needles touch a finished board to test it, how many nets they reach, and new spots for the rest |
+| `balance` | How evenly the copper lies on each layer, and dots of copper where it is missing |
+| `backdrill` | Which plated holes have ends that harm fast signals, and drilling those away from outside |
 | `product` | Several boards as one product: plugs, cables, and what is wrong between the boards |
 | `mate` | A new board from the plugs of another one: the plugs that fit, with the same nets, where they meet |
 | `together` | Boards of one product in space: where each stands, what is in the way, and the cables |
@@ -73,7 +80,7 @@ stands alone, so the window and the `ecad` command use the same code. How they f
 | `chips` | What chips around a processor do, from their data sheets: displays (dots, letters and colour), lamps with a chip, sensors, memories, clocks, converters, meters, port expanders |
 | `air` | What a simulated board reaches by Wi-Fi: a router that every program finds, addresses, names, time, a way out if it is allowed, a phone that joins the network of a board |
 | `player` | Plays the sound of a running board through the computer |
-| `mcu` | Processors that run their real program cycle by cycle: the ATmega328P and its smaller relatives, the STM32F103, the STM32F4, the nRF52, the RP2040, and the ESP32-C6 |
+| `mcu` | Processors that run their real program cycle by cycle: the ATmega328P and its smaller relatives, the STM32F103, the STM32F4, the nRF52, the RP2040, and the ESP32-C3 and C6 |
 | `advice` | Tips about signals, power and noise, for a board and for a track that is being drawn, the right widths, and why each part, track and via is as it is |
 | `intent` | What each net carries, and what that asks of its tracks: impedance, speed, current |
 | `stackup` | Which copper layers a board needs, why, what each is for, and how makers build them |
@@ -83,6 +90,7 @@ stands alone, so the window and the `ecad` command use the same code. How they f
 | `fields` | Electromagnetic fields in space, followed through time, for antennas |
 | `antenna` | Antennas made of the copper of a board, and what a network analyzer would see of them |
 | `vna` | A network analyzer for boards that are not built yet, and the small parts that match an antenna or tune an NFC coil. In the app with F12: click an antenna or two pads |
+| `returns` | Where the current of a fast signal comes back in the copper below, which gaps it has to go round, and what helps |
 | `solder` | Which small parts would stand up or sit askew in the oven, because one pad warms up slower or has more paste, and how fast the oven may be. `ecad solder` and in the list of mistakes. An estimate, never a promise |
 | `noise` | What a board sends out by accident: which signal or regulator, by which cable, and how that stands to the FCC and CE limits. An estimate, never a pass |
 | `channel` | Fast signals of a finished board as such networks: what each receiver sees, whether that is enough, why, and what would make it better |

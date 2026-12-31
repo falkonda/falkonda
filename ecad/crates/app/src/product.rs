@@ -374,7 +374,7 @@ impl App {
     /// All boards as they stand, in one file for the case.
     fn save_product_for_case(&mut self, page: &mut Joined) {
         let Some(shown) = page.case.shown.clone() else { return };
-        let file = crate::case_file::free(&page.file);
+        let file = crate::case_file::free(&page.file, crate::case_file::As::Step);
         let (send, saving) = channel();
         let wake = self.wake.clone();
         self.compute.pool.spawn(move || {
