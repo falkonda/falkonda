@@ -149,6 +149,7 @@ impl Desk {
         app.set_prefs(prefs::load());
         app.collection = Some(ecad_collection::ADDRESS.to_owned());
         film::ask_system(app.wants_calm.clone());
+        app.asks_system = true;
         app.kept = Kept::load();
         if let Some(file) = recent::own_file("scripts.json", "XDG_STATE_HOME", ".local/state") {
             app.scripts.load(file);

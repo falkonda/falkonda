@@ -203,6 +203,7 @@ impl App {
         self.show_numbering(window);
         self.show_printed(window);
         self.show_drops(window);
+        self.show_catch(window);
         self.show_naming(window);
         self.show_replace(window);
         self.show_table(window);
@@ -799,11 +800,15 @@ impl App {
             let value = at.map_or("–".to_owned(), |p| unit.place(p[i]));
             self.ui.text(place, Side::Left, &value, number);
         }
-        let grid = match self.in_space() {
-            true => String::new(),
-            false => format!("Grid {}", unit.length(self.grid_step()).replace(unit.name(), "")),
-        };
-        self.ui.text(row, Side::Left, grid.trim(), text(theme::SMALL, theme::QUIET));
+        if !self.in_space() {
+            let is_free = !self.on_schematic() && !self.prefs.catch.to_grid;
+            let step = unit.length(self.grid_step()).replace(unit.name(), "");
+            let grid = if is_free { "Free".to_owned() } else { format!("Grid {}", step.trim()) };
+            let button = Area { x: row.x - 4.0, w: row.w + 4.0, ..row }.inset(0.0, 3.0);
+            if self.ui.button("grid", button, &grid, self.catching) {
+                self.run(Command::Catch);
+            }
+        }
 
         rest.cut_left(6.0);
         // The row of the jobs says it already.

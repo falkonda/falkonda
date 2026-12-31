@@ -522,7 +522,10 @@ ecad: tools for KiCad boards and schematics
   ecad line-up BOARD|SCHEMATIC HOW PART...
                                 lines parts up or spreads them evenly, with their tracks or wires. HOW is left,
                                 right, top, bottom, column (middles one below the other), row (beside each
-                                other), across or down (the same gaps). Locked parts stay, and the others go by them
+                                other), across or down (the same gaps), or grid (each to its next point, 0.5 mm
+                                on boards and 1.27 mm on pages; all instead of names takes every part).
+                                Locked parts stay, and the others go by them
+      --grid MM                 how wide the grid is
       --leave-tracks  --try     leave tracks and wires where they are, only tell what would move
       --anyway                  also if a track finds no way, or a part would lie on another
   ecad repeat BOARD             circuits that are there several times, such as equal channels

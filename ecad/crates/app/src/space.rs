@@ -16,7 +16,7 @@ use ecad_library::Places;
 use ecad_render3d::glam::{Vec2, Vec3, vec2, vec3};
 use ecad_render3d::{Bent, Camera, Hit, Picker, Renderer, Show};
 use ecad_space::{Finder, Folded, Look, Place, Shelf, Space, usual_masks};
-use std::f32::consts::PI;
+use std::f32::consts::{FRAC_PI_2, PI};
 use std::path::PathBuf;
 use wgpu::ErrorFilter;
 
@@ -276,13 +276,19 @@ fn facing(camera: Camera, face: Vec3) -> Camera {
     Camera { turn: to.x.atan2(-to.y).rem_euclid(2.0 * PI), tilt: to.z.clamp(-1.0, 1.0).acos(), ..camera }
 }
 
-fn angled(is_behind: bool) -> Camera {
+fn angled(is_behind: bool, turns: u8) -> Camera {
     let camera = Camera { turn: ANGLE[0], tilt: ANGLE[1], ..Camera::default() };
-    if is_behind { camera.flipped() } else { camera }
+    turned(if is_behind { camera.flipped() } else { camera }, turns)
 }
 
-fn straight(is_behind: bool) -> Camera {
-    if is_behind { Camera::default().flipped() } else { Camera::default() }
+fn straight(is_behind: bool, turns: u8) -> Camera {
+    turned(if is_behind { Camera::default().flipped() } else { Camera::default() }, turns)
+}
+
+/// The board lies as in the flat view, by so many quarters to the right.
+fn turned(camera: Camera, turns: u8) -> Camera {
+    let by = f32::from(turns) * FRAC_PI_2;
+    Camera { turn: camera.turn + if camera.is_behind() { -by } else { by }, ..camera }
 }
 
 impl App {
@@ -350,7 +356,7 @@ impl App {
         let is_behind = self.camera.flipped();
         let start = self.like_flat();
         self.depth.camera = start;
-        let whole = self.whole(angled(is_behind));
+        let whole = self.whole(angled(is_behind, self.camera.turns()));
         // Who looks at a detail goes on looking at it.
         let is_near = start.distance < 0.5 * whole.distance;
         if is_near {
@@ -363,7 +369,7 @@ impl App {
             let near = Camera { target, distance: start.distance, ..whole };
             self.depth.fly(near);
         } else {
-            self.fly_whole(angled(is_behind));
+            self.fly_whole(angled(is_behind, self.camera.turns()));
         }
     }
 
@@ -389,7 +395,7 @@ impl App {
     /// Where the camera stands to show just what the flat board shows.
     fn like_flat(&self) -> Camera {
         let is_behind = self.camera.flipped();
-        let mut out = straight(is_behind);
+        let mut out = straight(is_behind, self.camera.turns());
         let Some(space) = &self.depth.space else { return out };
         let [w, h] = self.camera.size();
         let [x, y] = self.camera.to_board([w / 2.0, h / 2.0]);
@@ -405,7 +411,7 @@ impl App {
     /// Straight above or below what is seen now.
     fn flat_view(&self) -> Camera {
         let now = self.depth.landed();
-        let usual = Camera { target: now.target, distance: now.distance, ..straight(now.is_behind()) };
+        let usual = Camera { target: now.target, distance: now.distance, ..straight(now.is_behind(), self.camera.turns()) };
         if !self.depth.bends() || self.depth.fold.now() == 0.0 {
             return usual;
         }
@@ -416,7 +422,7 @@ impl App {
         let hit = self.depth.picker().filter(|_| !is_whole);
         let ray = goal.ray((low + high) / 2.0, size);
         let Some(hit) = hit.and_then(|p| p.hit(&ray, self.depth.show.parts, self.depth.show.left_out)) else {
-            return self.whole(straight(now.is_behind()));
+            return self.whole(straight(now.is_behind(), self.camera.turns()));
         };
         let is_back = match hit {
             Hit::Board { is_back, .. } => is_back,
@@ -424,7 +430,7 @@ impl App {
         };
         let half = self.depth.space.as_ref().map_or(0.0, |s| s.body.thickness / 2.0);
         let target = hit.flat().extend(if is_back { -half } else { half });
-        let mut out = Camera { target, distance: hit.at().distance(ray.from).max(0.5), ..straight(is_back) };
+        let mut out = Camera { target, distance: hit.at().distance(ray.from).max(0.5), ..straight(is_back, self.camera.turns()) };
         out.pan((low + high - size) / 2.0, size);
         out
     }
@@ -438,9 +444,9 @@ impl App {
     pub(crate) fn look_from(&mut self, command: Command) {
         let is_behind = self.depth.goal().is_behind();
         let to = match command {
-            Command::Front => straight(false),
-            Command::Back => straight(true),
-            _ => angled(is_behind),
+            Command::Front => straight(false, self.camera.turns()),
+            Command::Back => straight(true, self.camera.turns()),
+            _ => angled(is_behind, self.camera.turns()),
         };
         self.fly_whole(to);
     }
@@ -622,7 +628,7 @@ impl App {
             (s.parts_are_new, s.met, s.in_the_way) = (true, None, None);
         }
         if std::mem::take(&mut s.is_new) {
-            let whole = self.whole(angled(false));
+            let whole = self.whole(angled(false, self.camera.turns()));
             self.depth.framed = Some((whole, self.free_room()));
             self.depth.framed_fold = self.depth.fold.goal();
             (self.depth.camera, self.depth.motion) = (whole, Motion::Still);

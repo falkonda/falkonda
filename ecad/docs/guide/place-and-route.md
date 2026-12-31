@@ -280,6 +280,16 @@ right, top, middle, bottom. The last two make the gaps between them the same.
 In a schematic the same buttons line up symbols, with their wires. As a command:
 `ecad line-up my-board.kicad_pcb left R1 R2 R3`.
 
+**Align to grid**, the button after them, brings each selected part to the next point of the grid, also a single one. For a
+whole board: `ecad line-up my-board.kicad_pcb grid all --grid 0.5`.
+
+## Rotate view, snap and grid
+
+- **Rotate view** (`Alt R`) shows the board a quarter further, as if you turned your head. Nothing on the board
+  changes. Arrow keys and the buttons for left and right go by what you see. Four times brings it back.
+- **Snap and grid**: click **Grid** at the foot of the window. Choose how wide the grid is, and whether the pointer goes to
+  points of the grid, and to pads, ends and middles of lines. Hold `Alt` to leave both off for a moment.
+
 ## Why is it like this?
 
 ![A note at a chip says what it does here and why its capacitor is close enough](../pictures/why-it-is-there.webp)

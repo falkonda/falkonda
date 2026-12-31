@@ -613,6 +613,9 @@ impl App {
             return Spot::free(pt(near(at.x), near(at.y)));
         }
         let Some(pages) = self.doc.as_ref().and_then(|d| d.pages.as_ref()) else { return free };
+        if !self.prefs.catch.to_things {
+            return free;
+        }
         spots::find(pages, at, reach).unwrap_or(free)
     }
 

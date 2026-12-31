@@ -43,6 +43,9 @@ pub(super) fn film(does: Does) -> Option<(f32, &'static str, Draw)> {
         Command::Fill => (3.0, "The copper makes room for what has moved.", fill),
         Command::FillSome => (3.0, "Only this area makes room again.", fill),
         Command::Teardrops => (3.4, "The track gets wider where it meets a pad.", teardrops),
+        Command::ToGrid => (3.2, "Parts a little beside the grid go to its next point.", to_grid),
+        Command::TurnView => (3.4, "By a quarter, for your eyes only. The board stays as it is.", turn_view),
+        Command::Catch => (3.8, "How wide the grid is, and whether the pointer goes to it and to pads.", catch),
         Command::NextLoose => (3.4, "Goes from one gap to the next.", next_loose),
         Command::Loose => (3.6, "The thin lines show what still has to be joined.", loose),
         Command::Check => (3.2, "Each mistake is marked, and says what is wrong.", check),
@@ -604,6 +607,60 @@ fn teardrops(s: &mut Stage) {
         s.arc(at, r - 3.0, 0.0, TAU, 6.0, front());
     }
     s.ring(&pulled(BOARD[0], BOARD[1]), 1.6, layer(Layer::EDGE));
+}
+
+/// Points of a grid, 20 apart.
+fn points(s: &mut Stage) {
+    for i in 0..6 {
+        for j in 0..4 {
+            let at = [18.0 + 20.0 * i as f32, 18.0 + 20.0 * j as f32];
+            s.field([at[0] - 0.8, at[1] - 0.8], [at[0] + 0.8, at[1] + 0.8], 0.8, theme::QUIET);
+        }
+    }
+}
+
+fn to_grid(s: &mut Stage) {
+    board(s, BOARD);
+    points(s);
+    let there = s.since(1.3, 0.6);
+    for (from, to) in [([44.0, 41.0], [38.0, 38.0]), ([71.0, 63.0], [78.0, 58.0]), ([103.0, 34.0], [98.0, 38.0])] {
+        put(s, 1, mix(from, to, there));
+    }
+}
+
+fn turn_view(s: &mut Stage) {
+    let by = s.since(1.4, 0.8) * FRAC_PI_2;
+    let (sin, cos) = by.sin_cos();
+    let at = |p: At| {
+        let (x, y) = (0.62 * (p[0] - 68.0), 0.62 * (p[1] - 48.0));
+        [68.0 + x * cos - y * sin, 48.0 + x * sin + y * cos]
+    };
+    let [a, b] = BOARD;
+    area(s, [at(a), at([b[0], a[1]]), at(b), at([a[0], b[1]])], laminate());
+    for net in nets() {
+        s.line(&net.iter().map(|p| at(*p)).collect::<Vec<_>>(), 1.8, front());
+    }
+    for (p, _) in PLACES {
+        let [l, r] = [[p[0] - 10.0, p[1] - 6.0], [p[0] + 10.0, p[1] + 6.0]];
+        s.ring(&pulled(l, r).map(at), 1.2, layer(Layer::F_SILK));
+    }
+    s.key([118.0, 82.0], "Alt R", 1.0);
+}
+
+fn catch(s: &mut Stage) {
+    board(s, BOARD);
+    points(s);
+    let pad = [104.0, 63.0];
+    s.arc(pad, 6.0, 0.0, TAU, 5.0, front());
+    // From point to point, and into the pad beside them.
+    let way = [[38.0, 38.0], [58.0, 38.0], [78.0, 58.0], pad];
+    let legs = [0.6, 1.3, 2.0].map(|t| s.since(t, 0.25));
+    let mut line = vec![way[0]];
+    for (i, leg) in legs.iter().enumerate().filter(|(_, l)| **l > 0.0) {
+        line.push(mix(way[i], way[i + 1], *leg));
+    }
+    s.line(&line, TRACK, front());
+    s.hand(&[(0.6, way[0]), (0.9, way[1]), (1.3, way[1]), (1.6, way[2]), (2.0, way[2]), (2.4, pad)], &[2.6]);
 }
 
 fn next_loose(s: &mut Stage) {

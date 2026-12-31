@@ -411,6 +411,7 @@ impl App {
         }
         let reach = PULL * self.ui.scale as f64 / self.camera.scale();
         let step = self.snap_step();
+        let (to_grid, to_things) = (self.catches_grid(), self.catches_things());
         let (Some(d), Some(doc)) = (&mut self.drawing, &self.doc) else { return (at, false) };
         let tool = d.tool;
         let Some(s) = &mut d.sketch else { return (at, false) };
@@ -428,18 +429,20 @@ impl App {
         });
         let far = |q: &Pt| (q.x as f64 - at.x as f64).hypot(q.y as f64 - at.y as f64);
         let first = s.corners.first().filter(|_| s.corners.len() > 2 && tool.clicks().is_none());
+        let ends = if to_things { &ends[..] } else { &[] };
         let near = ends.iter().chain(first).copied().min_by(|a, b| far(a).total_cmp(&far(b)));
         if let Some(q) = near.filter(|q| far(q) <= reach) {
             return (q, true);
         }
         if tool == Tool::Measure
+            && to_things
             && s.corners.is_empty()
             && let Some((_, on)) = circle_near(&doc.board, at, reach)
         {
             return (on, true);
         }
         let round = |v: i32| crate::change::nearest(v as f64, step);
-        let grid = pt(round(at.x), round(at.y));
+        let grid = if to_grid { pt(round(at.x), round(at.y)) } else { at };
         let from = s.corners.last().filter(|_| mods.shift && tool != Tool::Circle);
         (from.map_or(grid, |from| straight(*from, grid, tool)), false)
     }

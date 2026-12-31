@@ -71,6 +71,7 @@ pub enum Icon {
     LineBottom,
     SpreadAcross,
     SpreadDown,
+    ToGrid,
     Undo,
     What,
 }
@@ -209,6 +210,7 @@ impl Icon {
             Icon::LineCentre => "M3.5 12 L6 12 M10 12 L14 12 M18 12 L20.5 12 M6 5 L10 5 L10 19 L6 19 Z M14 8 L18 8 L18 16 L14 16 Z",
             Icon::LineBottom => "M3.5 20 L20.5 20 M6 4.5 L10 4.5 L10 16.5 L6 16.5 Z M14 9.5 L18 9.5 L18 16.5 L14 16.5 Z",
             Icon::SpreadAcross => "M4 4 L4 20 M20 4 L20 20 M9.5 7 L14.5 7 L14.5 17 L9.5 17 Z",
+            Icon::ToGrid => "M4 8 L20 8 M4 16 L20 16 M8 4 L8 20 M16 4 L16 20 M13.5 13.5 L18.5 13.5 L18.5 18.5 L13.5 18.5 Z",
             Icon::SpreadDown => "M4 4 L20 4 M4 20 L20 20 M7 9.5 L17 9.5 L17 14.5 L7 14.5 Z",
             Icon::Eye => {
                 "M2.5 12 C5 7.2 8.2 5 12 5 C15.8 5 19 7.2 21.5 12 C19 16.8 15.8 19 12 19 \
@@ -277,7 +279,7 @@ mod tests {
         use Icon::*;
         for icon in [
             After, Before, Close, Copy, Delete, Eye, EyeOff, Fit, Flip, Folder, Lock, Move, Panels,
-            Part, Power, Redo, Save, Search, Turn, LineLeft, LineMiddle, LineRight, LineTop, LineCentre, LineBottom, SpreadAcross, SpreadDown, Undo, Check, Update, Bus, Label, Lengths,
+            Part, Power, Redo, Save, Search, Turn, LineLeft, LineMiddle, LineRight, LineTop, LineCentre, LineBottom, SpreadAcross, SpreadDown, ToGrid, Undo, Check, Update, Bus, Label, Lengths,
             Sound, Silent, Pointer, Text, Track, Unused, Wire, Pin, Fanout, Stroke,
         ] {
             assert!(zeno::validate_svg(icon.path()).is_ok(), "{icon:?}");

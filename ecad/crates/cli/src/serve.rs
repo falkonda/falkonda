@@ -204,6 +204,7 @@ fn picture(
             center,
             scale: f64::from(WIDTH) / width,
             flipped: false,
+            turns: 0,
             width: WIDTH,
             height: WIDTH * 5 / 8,
             thinnest: 1.0,

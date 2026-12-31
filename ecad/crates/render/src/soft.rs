@@ -67,6 +67,7 @@ struct Place {
     height: usize,
     center: [i32; 2],
     scale: [f64; 2],
+    turns: u8,
     thinnest: f64,
 }
 
@@ -77,17 +78,20 @@ impl Place {
             height: view.height.max(1) as usize,
             center: [view.center.x, view.center.y],
             scale: [if view.flipped { -view.scale } else { view.scale }, view.scale],
+            turns: view.turns,
             thinnest: f64::from(view.thinnest),
         }
     }
 
     fn point(&self, at: [i32; 2]) -> [f64; 2] {
         let middle = [self.width as f64 / 2.0, self.height as f64 / 2.0];
-        [0, 1].map(|i| (f64::from(at[i]) - f64::from(self.center[i])) * self.scale[i] + middle[i])
+        let by = [0, 1].map(|i| (f64::from(at[i]) - f64::from(self.center[i])) * self.scale[i]);
+        let by = crate::turned(by, self.turns);
+        [0, 1].map(|i| by[i] + middle[i])
     }
 
     fn way(&self, by: [f32; 2]) -> [f64; 2] {
-        [0, 1].map(|i| f64::from(by[i]) * self.scale[i])
+        crate::turned([0, 1].map(|i| f64::from(by[i]) * self.scale[i]), self.turns)
     }
 }
 

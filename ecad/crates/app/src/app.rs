@@ -230,6 +230,7 @@ commands! {
     LineBottom "Line up at the bottom" "",
     SpreadAcross "Same gaps from left to right" "",
     SpreadDown "Same gaps from top to bottom" "",
+    ToGrid "Align to grid" "",
     Follow "Take tracks along, or leave them" "T",
     Duplicate "Duplicate" "Ctrl D",
     Copy "Copy" "Ctrl C",
@@ -288,6 +289,8 @@ commands! {
     Value "Change the value" "V",
     Footprint "Choose a footprint" "Shift P",
     Flip "Flip the board over" "Shift F",
+    TurnView "Rotate view" "Alt R",
+    Catch "Snap and grid" "",
     SelectAll "Select everything" "Ctrl A",
     SelectNet "Select the whole net" "N",
     Signal "Follow a signal through all sheets" "S",
@@ -384,7 +387,7 @@ impl Command {
         matches!(self, Lock | Returns | Pairs | Keep | Repeat | Front | Back | Copper | Default | OnFront | OnBack | Outline)
             || matches!(self, Zone | Line | Arc | Rectangle | Circle | Polygon | BoardText)
             || matches!(self, RoundOff | SquareOff)
-            || matches!(self, Track | Pair | Stroke | Lengths | Fanout | Rows | Route | NextLoose | Loose | Make | Fill | FillSome | Teardrops)
+            || matches!(self, TurnView | Track | Pair | Stroke | Lengths | Fanout | Rows | Route | NextLoose | Loose | Make | Fill | FillSome | Teardrops)
             || matches!(self, Simulate | Live | FirstOn | Broken | Encase | Ages | Shocks | Analyzer | Wanted | Rules | Flex | Signals)
     }
 
@@ -416,7 +419,7 @@ impl Command {
         let looks =
             matches!(
                 self,
-                New | Open | Window | Copy | Search | Fit | Flip | Front | Back | Copper | Default
+                New | Open | Window | Copy | Search | Fit | Flip | TurnView | Catch | Front | Back | Copper | Default
             ) || matches!(self, Units | Colors | Preferences | About | Newer | Earlier | Differs | Panels | Loose | Follow | Start)
                 || matches!(self, ZoomToSelection | Closer | Further | OnFront | OnBack | Returns | Pairs)
                 || matches!(self, What | AddParts | Bring | MakePart | Guide | Script | Aide | Check)
@@ -731,6 +734,15 @@ pub struct App {
     pub(crate) watched: Watched,
     /// The system was told that things should not move.
     pub wants_calm: Arc<AtomicBool>,
+    /// Whether the system shows its windows dark or light.
+    pub system_shade: crate::dark::Said,
+    /// It is asked again now and then. Not in tests, where each says it itself.
+    pub(crate) asks_system: bool,
+    pub(crate) asked_system: f64,
+    /// The colours that were put on last.
+    pub(crate) dressed: Option<theme::Shade>,
+    /// The page with what the pointer catches is open.
+    pub(crate) catching: bool,
     pub(crate) asked: Option<Asked>,
     /// What the reasons of the last answer were worked out from.
     pub(crate) explained: crate::why::Before,
@@ -905,6 +917,11 @@ impl App {
             tipped: None,
             watched: Watched::default(),
             wants_calm: Arc::default(),
+            system_shade: Default::default(),
+            asks_system: false,
+            asked_system: f64::MIN,
+            dressed: None,
+            catching: false,
             asked: None,
             explained: Default::default(),
             space: false,
@@ -1056,6 +1073,7 @@ impl App {
             if doc.is_schematic() && self.camera.flipped() {
                 self.camera.flip();
             }
+            self.camera.turn_to(0);
         }
         self.depth.forget(!again);
         self.at_start = false;
@@ -1385,6 +1403,10 @@ impl App {
             Command::LineBottom => self.line_up(Way::Bottom),
             Command::SpreadAcross => self.line_up(Way::Across),
             Command::SpreadDown => self.line_up(Way::Down),
+            Command::ToGrid => self.line_up(Way::Grid),
+            Command::Catch => self.choose_catch(),
+            Command::TurnView if self.in_space() => self.tell("In 3D you turn the board with the mouse".to_owned(), false),
+            Command::TurnView => self.turn_view(),
             Command::Keep => self.keep_or_free(),
             Command::Repair => self.repair_all(),
             Command::Edit => self.begin_with(&[]),
@@ -1557,6 +1579,19 @@ impl App {
         self.camera.pan([middle[0] - now[0], middle[1] - now[1]]);
     }
 
+    /// Turns the view by a quarter, around the middle of what is seen. The board stays as it is.
+    fn turn_view(&mut self) {
+        let [left, top, right, bottom] = self.insets();
+        let [w, h] = self.camera.size();
+        let middle = [(left + w - right) / 2.0, (top + h - bottom) / 2.0];
+        let under = self.camera.to_board(middle);
+        self.camera.turn(1);
+        let now = self.camera.to_screen(under);
+        self.camera.pan([middle[0] - now[0], middle[1] - now[1]]);
+        self.keep_hand();
+        self.changed.all();
+    }
+
     /// Jobs that belong to the board can be asked for in the schematic, too.
     fn run_on_board(&mut self, command: Command) {
         use Command::*;
@@ -1660,6 +1695,7 @@ impl App {
 
     /// Takes events and moves on to the time `now`, in seconds. Draws nothing yet.
     pub fn update(&mut self, events: impl IntoIterator<Item = Event>, now: f64) {
+        self.go_with_system(now);
         self.wear();
         let dt = (now - self.now).clamp(0.0, 0.05);
         self.now = now;
@@ -2116,6 +2152,7 @@ impl App {
             || self.numbering.is_some()
             || self.printed.is_some()
             || self.dropping.is_some()
+            || self.catching
             || self.prefs_open
             || self.about_open
             || self.newer.is_some()
@@ -2244,6 +2281,7 @@ impl App {
             (true, _) => return,
             (_, Key::Letter('m')) if mods.shift => Command::Arrange,
             (_, Key::Letter('m')) => Command::Move,
+            (_, Key::Letter('r')) if mods.alt => Command::TurnView,
             (_, Key::Letter('r')) if mods.shift => Command::TurnBack,
             (_, Key::Letter('r')) => Command::Turn,
             (_, Key::Letter('l')) if self.on_schematic() => Command::Label,
@@ -2658,6 +2696,9 @@ impl App {
         let k = self.ui.scale as f64;
         if self.on_schematic() {
             return page_grid_step(self.camera.scale(), k);
+        }
+        if let Some(step) = self.prefs.catch.step {
+            return crate::catch::drawn(step, 16.0 * k / self.camera.scale());
         }
         grid_step(self.unit, self.camera.scale(), k)
     }

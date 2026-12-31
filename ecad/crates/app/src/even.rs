@@ -23,7 +23,7 @@ const PATIENCE: Duration = Duration::from_millis(1500);
 const APART: Nm = 2_540_000;
 
 /// The buttons under a selection of several things.
-pub(crate) const TOOLS: [(Icon, Command); 8] = [
+pub(crate) const TOOLS: [(Icon, Command); 9] = [
     (Icon::LineLeft, Command::LineLeft),
     (Icon::LineMiddle, Command::LineMiddle),
     (Icon::LineRight, Command::LineRight),
@@ -32,6 +32,7 @@ pub(crate) const TOOLS: [(Icon, Command); 8] = [
     (Icon::LineBottom, Command::LineBottom),
     (Icon::SpreadAcross, Command::SpreadAcross),
     (Icon::SpreadDown, Command::SpreadDown),
+    (Icon::ToGrid, Command::ToGrid),
 ];
 
 /// The router works on it.
@@ -122,7 +123,8 @@ impl Document {
         let is_sheet = matches!(t, Target::Part(p) if matches!(pages.owner(p), Owner::Sheet(_)));
         let face = if points.is_empty() || is_sheet { body } else { Rect::of(points.iter().copied()) };
         let room = body.union(face).grown(APART / 2);
-        Some(Thing { face, room, sides: [true, false], is_fixed: false })
+        let anchor = points.first().copied().unwrap_or(body.min);
+        Some(Thing { face, room, sides: [true, false], is_fixed: false, anchor })
     }
 
     /// Whether there is something to line up.
@@ -142,19 +144,22 @@ impl App {
             return;
         }
         self.settle();
-        // Seen from the back, left is right.
-        let way = match way {
-            Way::Left if self.camera.flipped() => Way::Right,
-            Way::Right if self.camera.flipped() => Way::Left,
-            way => way,
-        };
+        let way = self.seen_way(way);
         let Some(doc) = &self.doc else { return };
         let (nodes, things): (Vec<NodeId>, Vec<Thing>) = doc.in_line().into_iter().unzip();
         if things.len() < way.least() {
-            let least = if way.is_spread() { "three" } else { "two" };
-            return self.tell(format!("Select at least {least} parts or texts for this"), false);
+            let least = match way.least() {
+                1 => "one part or text",
+                2 => "two parts or texts",
+                _ => "three parts or texts",
+            };
+            return self.tell(format!("Select at least {least} for this"), false);
         }
-        let grid = if doc.is_schematic() { PAGE_GRID as Nm } else { FINE };
+        let grid = match way {
+            _ if doc.is_schematic() => PAGE_GRID as Nm,
+            Way::Grid => self.snap_step().round() as Nm,
+            _ => FINE,
+        };
         let by = match offsets(&things, way, grid) {
             Ok(by) => by,
             Err(why) => {
@@ -165,10 +170,14 @@ impl App {
         };
         let moves: Vec<Move> = order(&things, &by).into_iter().map(|i| Move { node: nodes[i], by: by[i] }).collect();
         if moves.is_empty() {
-            let words = if way.is_spread() { "The gaps are the same already" } else { "They are in line already" };
-            return self.tell(words.to_owned(), false);
+            let words = match way {
+                Way::Grid => format!("All of it is on the grid of {} already", self.unit.length(f64::from(grid))),
+                _ if way.is_spread() => "The gaps are the same already".to_owned(),
+                _ => "They are in line already".to_owned(),
+            };
+            return self.tell(words, false);
         }
-        let label = if way.is_spread() { "Spread evenly" } else { "Line up" };
+        let label = way.label();
         if doc.is_schematic() {
             let what = Several { moves, follow: self.take_tracks };
             return self.commit(label, &what, |_| None);
@@ -187,6 +196,28 @@ impl App {
             }
         });
         self.lining = Some(Lining { from, label, version, nodes: moved, held });
+    }
+
+    /// As one sees it. From the back left is right, and in a turned view up is not up.
+    fn seen_way(&self, way: Way) -> Way {
+        let to = |x: f64, y: f64| match self.camera.way_on_board([x, y]).map(|v| v.round() as i32) {
+            [-1, _] => Way::Left,
+            [1, _] => Way::Right,
+            [_, -1] => Way::Top,
+            _ => Way::Bottom,
+        };
+        let is_aside = self.camera.turns() % 2 == 1;
+        match way {
+            Way::Left => to(-1.0, 0.0),
+            Way::Right => to(1.0, 0.0),
+            Way::Top => to(0.0, -1.0),
+            Way::Bottom => to(0.0, 1.0),
+            Way::Middle if is_aside => Way::Centre,
+            Way::Centre if is_aside => Way::Middle,
+            Way::Across if is_aside => Way::Down,
+            Way::Down if is_aside => Way::Across,
+            way => way,
+        }
     }
 
     /// Takes over what the router made of it.

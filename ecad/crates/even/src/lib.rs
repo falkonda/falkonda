@@ -55,7 +55,7 @@ impl Way {
     pub fn label(self) -> &'static str {
         match self {
             Way::Across | Way::Down => "Spread evenly",
-            Way::Grid => "Put on the grid",
+            Way::Grid => "Align to grid",
             _ => "Line up",
         }
     }

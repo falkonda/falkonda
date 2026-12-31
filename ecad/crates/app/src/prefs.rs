@@ -2,6 +2,7 @@
 //! small text file.
 
 use crate::app::{App, Request};
+use crate::catch::Catch;
 use crate::colors::Paints;
 use crate::facts::Unit;
 use crate::film::Films;
@@ -32,7 +33,11 @@ pub struct Prefs {
     pub films: Option<Films>,
     /// The colours of the window, and of the design in it.
     pub shade: Shade,
+    /// Dark or light as the system is, and `shade` only if it doesn't say.
+    pub as_system: bool,
     pub paints: Paints,
+    /// What the pointer goes to.
+    pub catch: Catch,
     /// The parts that a project uses are copied into its folder when it is saved.
     pub keep_parts: bool,
     /// Whether new parts of the collection on GitHub are looked for.
@@ -61,7 +66,9 @@ impl Default for Prefs {
             compute: Choice::default(),
             films: None,
             shade: Shade::default(),
+            as_system: false,
             paints: Paints::default(),
+            catch: Catch::default(),
             keep_parts: true,
             new_parts: true,
             volume: 80,
@@ -104,6 +111,8 @@ impl Prefs {
                     let shade = Shade::ALL.into_iter().find(|s| s.code() == value);
                     p.shade = shade.unwrap_or_default();
                 }
+                "colors_of" => p.as_system = value == "system",
+                "catch" => p.catch = Catch::read(value),
                 "design" => p.paints = Paints::read(value),
                 "volume" => p.volume = value.parse().ok().filter(|v| *v <= 100).unwrap_or(p.volume),
                 "parts" => p.keep_parts = value != "elsewhere",
@@ -121,7 +130,9 @@ impl Prefs {
         let cores = self.compute.cores.map_or("automatic".to_owned(), |n| n.to_string());
         let keys = self.origin.map_or(String::new(), |o| format!("keys {}\n", o.code()));
         let films = self.films.map_or(String::new(), |f| format!("pictures {}\n", f.name()));
-        let colors = format!("colors {}\n{}", self.shade.code(), self.paints.write());
+        let of = if self.as_system { "colors_of system\n" } else { "" };
+        let catch = self.catch.write();
+        let colors = format!("colors {}\n{of}{catch}{}", self.shade.code(), self.paints.write());
         let (unit, size) = (self.unit.name(), self.size);
         let parts = if self.keep_parts { "" } else { "parts elsewhere\n" };
         let collection = if self.new_parts { "" } else { "collection off\n" };
@@ -358,6 +369,8 @@ mod tests {
                 compute,
                 films: Some(Films::Still),
                 shade: Shade::Light,
+                as_system: true,
+                catch: Catch { step: Some(250_000), to_grid: true, to_things: false },
                 paints: Paints::File("/a b/c d.json".into()),
                 keep_parts: true,
                 new_parts: true,
@@ -370,6 +383,8 @@ mod tests {
             },
             Prefs {
                 shade: Shade::Strong,
+                as_system: true,
+                catch: Catch { step: Some(250_000), to_grid: true, to_things: false },
                 paints: Paints::KiCad,
                 keep_parts: false,
                 new_parts: false,

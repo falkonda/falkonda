@@ -405,6 +405,7 @@ const MORE: [(&str, &[Command]); 5] = [
             Command::LineBottom,
             Command::SpreadAcross,
             Command::SpreadDown,
+            Command::ToGrid,
         ],
     ),
     (
@@ -415,6 +416,8 @@ const MORE: [(&str, &[Command]); 5] = [
             Command::Closer,
             Command::Further,
             Command::Flip,
+            Command::TurnView,
+            Command::Catch,
             Command::Front,
             Command::Back,
             Command::Copper,

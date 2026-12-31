@@ -33,8 +33,8 @@ impl App {
             return false;
         }
         let Some([x, y]) = way_of(key) else { return false };
-        let side = if self.camera.flipped() { -1 } else { 1 };
-        let way = pt(x * side, y);
+        let [x, y] = self.camera.way_on_board([f64::from(x), f64::from(y)]);
+        let way = pt(x.round() as i32, y.round() as i32);
         let step = self.snap_step() * if mods.shift { FAR as f64 } else { 1.0 };
         let by = |way: Pt| pt((way.x as f64 * step) as i32, (way.y as f64 * step) as i32);
         let is_idle = self.moving.is_none() && self.drawing.is_none();

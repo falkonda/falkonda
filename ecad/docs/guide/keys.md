@@ -94,5 +94,6 @@ Falkonda's own.
 | `1`, `2`, `3`, `4` | front, back, copper, usual layers |
 | `Page Up`, `Page Down` | work on the front, on the back |
 | `Alt 3` | the board in 3D |
+| `Alt R` | rotate the view by a quarter; the board stays as it is |
 | `D`, `S`, `C`, `G`, `Shift D` | line, rectangle, circle, polygon, arc |
 | `Shift S` | write a size, with arrows |
