@@ -20,7 +20,7 @@ const ROWS: usize = 0xC00;
 const TOLD: u32 = 0xABCD_5432;
 /// How an ELF file calls the processor, and the older kind that Espressif used.
 pub const RISC: u16 = 243;
-const XTENSA: u16 = 94;
+pub const XTENSA: u16 = 94;
 /// Where the program begins in the flash, and the bytes of a page of it unless the program says otherwise.
 const PAGE: usize = 0x1_0000;
 
@@ -57,6 +57,8 @@ pub struct Kind {
     pub number: u16,
     pub map: Map,
     pub bootloader: &'static [u8],
+    /// How an ELF file calls its processor.
+    pub machine: u16,
 }
 
 fn word(bytes: &[u8], at: usize) -> Option<u32> {
@@ -72,8 +74,9 @@ pub fn image(firmware: &Firmware, kind: &Kind, size: usize) -> Result<Vec<u8>, S
     let beside = Firmware { pieces: firmware.beside.clone(), ..Firmware::default() };
     let mut flash = beside.image(0, usize::MAX);
     let app = match firmware.machine {
-        Some(RISC) => app_of(firmware, kind)?,
-        Some(XTENSA) => return Err("This program is for an ESP32 of the older kind.".to_owned()),
+        Some(m) if m == kind.machine => app_of(firmware, kind)?,
+        Some(RISC) => return Err("This program is for an ESP32 of the newer kind (RISC-V).".to_owned()),
+        Some(XTENSA) => return Err("This program is for an ESP32 of the older kind (Xtensa).".to_owned()),
         Some(_) => return Err("This program is for another kind of processor.".to_owned()),
         None => firmware.image(0, usize::MAX),
     };
@@ -284,6 +287,7 @@ mod tests {
         number: 13,
         map: crate::esp::model::C6,
         bootloader: include_bytes!("../../data/esp32c6.bootloader.gz"),
+        machine: RISC,
     };
 
     #[test]

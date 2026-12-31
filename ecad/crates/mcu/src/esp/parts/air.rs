@@ -81,7 +81,7 @@ impl Form {
         match model {
             // It has no Wi-Fi, so nothing asks.
             Model::C6 | Model::H2 => Form { bits: 14, before: 8, head: 92, size: 84 },
-            Model::C3 => Form { bits: 12, before: 0, head: 48, size: 44 },
+            Model::C3 | Model::S3 => Form { bits: 12, before: 0, head: 48, size: 44 },
         }
     }
 
@@ -117,7 +117,7 @@ impl Parts {
     /// The middle of its channel. With twice the width it listens around the middle of both halves, and
     /// this is that of the first one.
     pub(super) fn megahertz(&self) -> u16 {
-        if self.model() == Model::C3 {
+        if self.model().is_like_c3() {
             return 2400 + (self.own(0x6000_E0C4) >> 1 & 127) as u16;
         }
         let middle = 2400 + (self.get(0x600A_00C0) >> 7 & 127) as u16;

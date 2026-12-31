@@ -62,7 +62,7 @@ placed by hand. A line at the bottom always says what is still open, why it matt
 
 This board has never been built. Here it runs its real STM32 program: the display shows what the sensors
 measure, and the sliders are the weather. Press its buttons, pull its plug, change the program.
-ATmega328P, STM32F103, STM32F4, nRF52, RP2040 (Raspberry Pi Pico), ESP32-C3, C6 and H2 run the same file that you would flash.
+ATmega328P, STM32F103, STM32F4, nRF52, RP2040 (Raspberry Pi Pico), ESP32-S3, C3, C6 and H2 run the same file that you would flash.
 
 ### It shows what you will hold
 
@@ -169,7 +169,7 @@ commands, to look at its own board, and to say what it guessed. An AI that opens
   leaves 1 open after 33 minutes, with laser vias. From the schematic alone, with parts that Falkonda placed itself, 79
   are open after 42 minutes, nearly all at one chip with 784 pins. That is not done yet. A dense Linux module with 12 layers and
   1,641 connections is complete after 16 minutes.
-- **Processors:** ESP32, ESP32-S2, S3 and H2 don't run their programs yet, and no Bluetooth; chips we don't know only draw current.
+- **Processors:** the first ESP32 and the ESP32-S2 don't run their programs yet, and no Bluetooth; chips we don't know only draw current.
 - **Blind, buried and laser vias:** the autorouter takes them where a connection has no room otherwise, and everywhere
   if the board is too full. It doesn't use them yet to make a board smaller or to save layers, and pairs of fast lines stay without.
 - **Next:** buses laid as one, equal circuits laid alike, more import formats.
