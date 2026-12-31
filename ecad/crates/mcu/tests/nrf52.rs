@@ -246,6 +246,8 @@ fn it_writes_its_flash() {
     t.run(0.01);
     assert_eq!(t.said(), "ready 0\r\n");
     assert_eq!(t.ask("F"), format!("[1, 2, 3, 4] {empty:?} [1, 2, 3, 4]"));
+    // It clears the same page each time, and that is counted over a reset.
+    assert_eq!((t.core.worn().most(), t.core.worn().places()), (2, 1));
 }
 
 #[test]
@@ -270,12 +272,14 @@ fn it_goes_back() {
     let kept = t.core.keep();
     let all = ["F", "a", "z", "s", "r"];
     let first = all.map(|l| t.ask(l));
+    let worn = t.core.worn().most();
     let (seen, end) = (std::mem::take(&mut t.seen), t.core.now());
     t.core.go_back(&kept);
     t.pins = (0..48).map(|k| t.core.pin(k)).collect();
     assert_eq!(all.map(|l| t.ask(l)), first);
     assert_eq!((t.core.now(), t.seen.len()), (end, seen.len()));
     assert!(t.seen == seen);
+    assert_eq!(t.core.worn().most(), worn, "what was taken back wears nothing");
 }
 
 #[test]
