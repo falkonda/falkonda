@@ -316,7 +316,7 @@ fn the_drawing_says_all_that_a_workshop_needs() {
     assert_eq!((plan.sides[0].len(), plan.sides[1].len(), plan.knots.len()), (1, 2, 1), "{plan:#?}");
     let sheets = plan::sheets(&whole, h, "2026-12-31");
     let texts: Vec<&str> = sheets.iter().flat_map(|s| s.texts()).collect();
-    for word in ["Cable H1", "Main.J1: JST PH, PHR-6", "INT_A", "S1 S2 S3 S4", "Wires", "What it is made of", "none", "2026-12-31"] {
+    for word in ["Cable H1", "Main.J1: JST PH, PHR-6", "INT_A", "S1 to S4", "Wires", "What it is made of", "none", "2026-12-31"] {
         assert!(texts.iter().any(|t| t.contains(word)), "{word} is not in {texts:#?}");
     }
     for w in &h.tree.ways {

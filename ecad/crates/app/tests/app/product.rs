@@ -225,6 +225,9 @@ fn a_cable_branches_and_is_drawn() {
     clicks(&mut p, "colour pink");
     let product = p.app.shown_product().unwrap().0;
     assert_eq!(product.links[1].colors.values().map(|c| c.code()).collect::<Vec<_>>(), ["PK"]);
+    // It stands at the foot of the page.
+    p.app.ui.scroll_by("product side", 1e9);
+    p.wait(0.2);
     clicks(&mut p, "draw the cable");
     let name = folder.file_name().unwrap().to_string_lossy().into_owned();
     assert!(std::fs::read(folder.join(format!("{name} cable H1.pdf"))).unwrap().starts_with(b"%PDF"));

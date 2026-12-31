@@ -170,7 +170,7 @@ pub(super) fn picture(ui: &mut Ui, area: Area, h: &Harness) {
             let aside = (i as f32 - (runs.len() - 1) as f32 / 2.0) * step;
             let points: Vec<[f32; 2]> = line.iter().map(|p| on(*p)).map(|[x, y]| [x + aside, y + aside]).collect();
             for p in points.windows(2) {
-                // Black wires would be lost on the dark ground.
+                // Black would be lost on the dark ground, and yellow on the light one.
                 let color = paint(dye.looks().0);
                 let color = if color.contrast(theme::GROUND) < 1.6 { color.mix(theme::QUIET, 0.45) } else { color };
                 ui.line(p[0], p[1], (step * 0.72).max(1.0), color);

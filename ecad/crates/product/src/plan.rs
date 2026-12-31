@@ -251,11 +251,21 @@ fn picture(sheet: &mut Sheet, h: &Harness, plan: &Plan, tables: &[Vec<Table>; 2]
         let p = on(*p);
         sheet.canvas.area(&ecad_drawing::around(p, 1.6, 24));
         sheet.canvas.text(name, [p[0] + 3.0, p[1] - 4.2], Stand::left(3.5).bold());
-        let own: Vec<&str> = h.splices.iter().filter(|s| s.at == *node).map(|s| &*s.name).collect();
+        let own: Vec<usize> = (0..h.splices.len()).filter(|s| h.splices[*s].at == *node).collect();
         if !own.is_empty() {
-            sheet.canvas.text(&own.join(" "), [p[0] + 3.0, p[1] + 4.2], Stand::left(LETTER));
+            let names = in_a_row(h, &own);
+            sheet.canvas.text(&names, [p[0] - 3.0 - Pen::width(&names, LETTER), p[1] - 4.2], Stand::left(LETTER));
         }
     }
+}
+
+/// Names of splices as somebody would write them: `S1 to S4, S7`.
+fn in_a_row(h: &Harness, all: &[usize]) -> String {
+    let rows = all.chunk_by(|a, b| a + 1 == *b).map(|row| match row {
+        [first, .., last] => format!("{} to {}", h.splices[*first].name, h.splices[*last].name),
+        _ => h.splices[row[0]].name.clone(),
+    });
+    rows.collect::<Vec<String>>().join(", ")
 }
 
 /// Something that goes below the picture, or on a sheet of its own.

@@ -649,7 +649,7 @@ impl App {
                 self.ui.scroll_by("product side", -1e9);
             }
             Deed::Pick(end) => {
-                (page.picked, page.chosen, page.start, page.begun) = (end, None, None, None);
+                (page.picked, page.chosen, page.start, page.begun, page.branching) = (end, None, None, None, None);
                 page.follow();
                 self.ui.scroll_by("product side", -1e9);
             }
