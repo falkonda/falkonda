@@ -133,6 +133,9 @@ fn main() {
                     }
                 }
             }
+            if corners > 0 {
+                println!("   {corners} mask layers differ by round corners");
+            }
         }
     }
 }

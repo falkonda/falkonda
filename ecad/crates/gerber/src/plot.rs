@@ -395,6 +395,10 @@ impl Reader {
     }
 
     fn of_object(&mut self, text: &str) {
+        // A line that was drawn before still has the old ones.
+        if !self.region {
+            self.end_path();
+        }
         let mut all = text.split(',');
         let key = all.next().unwrap_or("").trim();
         let mut next = || all.next().unwrap_or("").trim().to_owned();
@@ -430,6 +434,10 @@ impl Reader {
     }
 
     fn forget(&mut self, what: &str) {
+        // A line that was drawn before still has the old ones.
+        if !self.region {
+            self.end_path();
+        }
         match what {
             "" => (self.tag, self.function) = (Tag::default(), None),
             ".AperFunction" => self.function = None,
