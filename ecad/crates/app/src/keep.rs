@@ -1,7 +1,7 @@
 //! Where a person wants a part: here, at an edge, on the back. Automatic placement works around it.
 //! The board and the schematic both keep it, so a board that is made again has it too.
 
-use ecad_say::{Said, Say, say, word};
+use ecad_say::{Said, say, word};
 use crate::app::App;
 use crate::document::{Document, Target};
 use crate::facts::Unit;

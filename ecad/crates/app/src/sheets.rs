@@ -159,7 +159,7 @@ pub(crate) struct Sheets {
     pins: String,
     shows_layers: bool,
     why: Option<String>,
-    writing: Option<Receiver<Result<PathBuf, String>>>,
+    writing: Option<Receiver<Result<PathBuf, ecad_say::Said>>>,
 }
 
 enum Pressed {
@@ -380,7 +380,7 @@ impl Sheets {
         }
         match self.changes.save(&self.path) {
             Ok(()) => self.saved = self.changes.clone(),
-            Err(e) => self.why = Some(format!("The drawings could not be saved: {}", crate::unread::unwritten(&e))),
+            Err(e) => self.why = Some(format!("The drawings could not be saved: {}", crate::unread::unwritten(&e).english())),
         }
     }
 
@@ -1294,13 +1294,13 @@ impl App {
         sheets.hear(Instant::now());
         if let Some(done) = sheets.writing.as_ref().and_then(answered) {
             sheets.writing = None;
-            match done.unwrap_or_else(|| Err(FAULT.to_owned())) {
+            match done.unwrap_or_else(|| Err(FAULT.into())) {
                 Ok(file) => {
                     let name = file.file_name().unwrap_or_default().to_string_lossy().into_owned();
                     self.tell(format!("“{name}” is written next to the board"), false);
                     self.requests.push(Request::Show(file));
                 }
-                Err(e) => sheets.why = Some(format!("The PDF could not be written: {e}")),
+                Err(e) => sheets.why = Some(format!("The PDF could not be written: {}", e.english())),
             }
         }
         let board = sheets.board.clone();

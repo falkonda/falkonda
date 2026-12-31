@@ -1,6 +1,7 @@
 //! The tool that lays tracks, and drags them. The router itself works beside the window, see
 //! `lane.rs`.
 
+use ecad_say::{Said, say, word};
 use crate::app::{App, DOUBLE_CLICK, STEADY};
 use crate::beside::News;
 use crate::camera::Point;
@@ -189,20 +190,20 @@ pub(crate) fn step<T: Copy + Ord>(all: &[T], now: T, up: bool) -> Option<T> {
     }
 }
 
-fn why_not(why: Refusal) -> String {
+fn why_not(why: Refusal) -> Said {
     let words = match why {
-        Refusal::NotCopper => "Tracks go on copper layers. Choose one first",
-        Refusal::BareHole => "This hole has no copper to connect to",
-        Refusal::RuleArea(name) if name.is_empty() => "No tracks are allowed in this area",
-        Refusal::RuleArea(name) => return format!("No tracks are allowed in the area {name}"),
-        Refusal::Text => "Tracks cannot start at a text",
-        Refusal::TooClose => "Too close to something else to start here",
+        Refusal::NotCopper => say!("Tracks go on copper layers. Choose one first"),
+        Refusal::BareHole => say!("This hole has no copper to connect to"),
+        Refusal::RuleArea(name) if name.is_empty() => say!("No tracks are allowed in this area"),
+        Refusal::RuleArea(name) => return say!("No tracks are allowed in the area {name}"),
+        Refusal::Text => say!("Tracks cannot start at a text"),
+        Refusal::TooClose => say!("Too close to something else to start here"),
         Refusal::NoPair => {
-            "Start at one half of a pair: nets with the same name but for + and -, or P and N, at the end"
+            say!("Start at one half of a pair: nets with the same name but for + and -, or P and N, at the end")
         }
-        Refusal::NoOtherHalf => "The other net of the pair has nothing to connect here",
-        Refusal::NothingBeside => "Nothing beside it goes to the same part",
-        Refusal::OnOtherLayers => "These tracks start on different layers. Take only those of one",
+        Refusal::NoOtherHalf => say!("The other net of the pair has nothing to connect here"),
+        Refusal::NothingBeside => say!("Nothing beside it goes to the same part"),
+        Refusal::OnOtherLayers => say!("These tracks start on different layers. Take only those of one"),
     };
     words.to_owned()
 }
@@ -482,7 +483,7 @@ impl App {
     }
 
     /// Why the track cannot end at the pad under the pointer.
-    fn wrong_pad(&self, p: Point) -> Option<String> {
+    fn wrong_pad(&self, p: Point) -> Option<Said> {
         let (t, doc) = (self.laying()?, self.doc.as_ref()?);
         let laid = t.laid.as_ref().filter(|l| !l.is_drag)?;
         let pads = self.pick(p).into_iter().filter_map(|target| match target {
@@ -500,8 +501,8 @@ impl App {
         }
         let track = self.laid_name()?;
         Some(match pad.net {
-            NetId::NONE => format!("Nothing goes to this pad in the schematic, so {track} cannot"),
-            net => format!(
+            NetId::NONE => say!("Nothing goes to this pad in the schematic, so {track} cannot"),
+            net => say!(
                 "This pad is {}, the track is {track}. Joined, they would be a short circuit",
                 doc.net_shown(net)
             ),
@@ -615,7 +616,7 @@ impl App {
             Err(RecvTimeoutError::Timeout) => return false,
             Err(RecvTimeoutError::Disconnected) => {
                 self.drop_begun();
-                self.tell("The router stopped unexpectedly".to_owned(), true);
+                self.tell(say!("The router stopped unexpectedly"), true);
                 return false;
             }
         }
@@ -679,9 +680,9 @@ impl App {
         let before = self.laying_mut().and_then(|t| t.lane.take());
         let is_several = self.laying().is_some_and(|t| t.kind() == Kind::Several);
         let label = match (drags, is_several) {
-            (true, _) => "Drag a track",
-            (false, true) => "Lay several tracks",
-            (false, false) => "Lay a track",
+            (true, _) => word!("Drag a track"),
+            (false, true) => word!("Lay several tracks"),
+            (false, false) => word!("Lay a track"),
         };
         // This also puts the tool away if it was only there to drag something.
         self.change(label, |e| {
@@ -863,82 +864,82 @@ impl App {
     }
 
     /// What the track belongs to: `USB_D+` for one net, and `USB_D+ / -` for a pair.
-    fn laid_name(&self) -> Option<String> {
+    fn laid_name(&self) -> Option<Said> {
         let (laid, doc) = (self.laying()?.laid.as_ref()?, self.doc.as_ref()?);
         let nets: Vec<NetId> = laid.lines.iter().map(|l| l.net).collect();
         doc.name_of_nets(&nets)
     }
 
     /// What the foot says about the track.
-    pub fn track_note(&self) -> Option<String> {
+    pub fn track_note(&self) -> Option<Said> {
         let (t, doc) = (self.laying()?, self.doc.as_ref()?);
-        let name = self.laid_name().map_or(String::new(), |n| format!("{n}   "));
+        let name = self.laid_name().map_or(String::new(), |n| format!("{}   ", n.english()));
         let others = match self.habits.ways.mode {
-            Mode::Shove => "Others move aside   ",
-            Mode::WalkAround => "Goes around others   ",
-            Mode::MarkObstacles => "",
+            Mode::Shove => say!("Others move aside   "),
+            Mode::WalkAround => say!("Goes around others   "),
+            Mode::MarkObstacles => Said::default(),
         };
         let (is_pair, kind, count) = (t.takes_pair(), t.kind(), t.count());
         Some(match &t.laid {
             Some(l) if l.is_drag && !l.is_ok => {
-                format!("{name}Too close here, it would go back   Esc cancels")
+                say!("{name}Too close here, it would go back   Esc cancels")
             }
             Some(l) if l.is_drag => {
                 let lines = match (l.is_half, self.habits.ways.pairs) {
-                    (true, true) => "B one line   ",
-                    (true, false) => "B both lines   ",
-                    (false, _) => "",
+                    (true, true) => say!("B one line   "),
+                    (true, false) => say!("B both lines   "),
+                    (false, _) => Said::default(),
                 };
-                format!("{name}{others}{lines}Esc cancels")
+                say!("{name}{others}{lines}Esc cancels")
             }
             Some(l) if l.places_via && !l.has_room => {
                 let what = match kind {
-                    Kind::One => "the via".to_owned(),
-                    Kind::Pair => "both vias".to_owned(),
-                    Kind::Several => format!("{count} vias"),
+                    Kind::One => say!("the via"),
+                    Kind::Pair => say!("both vias"),
+                    Kind::Several => say!("{count} vias"),
                 };
-                format!("{name}No room for {what} here, point somewhere else   V none")
+                say!("{name}No room for {what} here, point somewhere else   V none")
             }
-            Some(l) if !l.is_ok && kind == Kind::Several => format!(
+            Some(l) if !l.is_ok && kind == Kind::Several => say!(
                 "{name}No room for all {count} here   Shift W narrower   V vias   G only one"
             ),
             Some(l) if !l.is_ok => {
-                format!("{name}No room for both lines here   Shift W narrower   B one line")
+                say!("{name}No room for both lines here   Shift W narrower   B one line")
             }
             Some(l) if l.places_via && kind != Kind::One => {
-                format!("{name}Click puts the vias down, V takes them away")
+                say!("{name}Click puts the vias down, V takes them away")
             }
             Some(l) if l.places_via => {
-                format!("{name}Click puts the via down, V takes it away")
+                say!("{name}Click puts the via down, V takes it away")
             }
-            Some(_) if is_pair => format!(
+            Some(_) if is_pair => say!(
                 "{name}Click sets a corner, double click ends   V vias   F other bend   B one line"
             ),
-            Some(_) if kind == Kind::Several => format!(
+            Some(_) if kind == Kind::Several => say!(
                 "{name}Click sets a corner, double click ends   V vias   W wider   G only one"
             ),
-            Some(_) => format!(
+            Some(_) => say!(
                 "{name}Click sets a corner, double click ends   V via   F other bend   W wider"
             ),
             None if t.is_on => return None,
             None => {
                 let layer = doc.layer_in_words(t.layer);
                 match (is_pair, t.only_pairs) {
-                    _ if kind == Kind::Several => format!(
+                    _ if kind == Kind::Several => say!(
                         "{count} tracks   Click lays them side by side, Shift click takes one more or less   On {layer}"
                     ),
-                    (false, false) if t.alike > 1 => format!(
+                    (false, false) if t.alike > 1 => say!(
                         "Track   Click starts it, G takes all {} that go the same way   On {layer}",
                         t.alike
                     ),
-                    (true, true) => format!("Pair   Click lays both lines   On {layer}"),
+                    (true, true) => say!("Pair   Click lays both lines   On {layer}"),
                     (true, false) => {
-                        format!("Pair   Click lays both lines, B only one   On {layer}")
+                        say!("Pair   Click lays both lines, B only one   On {layer}")
                     }
                     (false, true) => {
-                        format!("Pair   Click on one of its pads to start   On {layer}")
+                        say!("Pair   Click on one of its pads to start   On {layer}")
                     }
-                    _ => format!("Track   Click on a pad or track to start   On {layer}"),
+                    _ => say!("Track   Click on a pad or track to start   On {layer}"),
                 }
             }
         })
@@ -971,10 +972,10 @@ impl App {
         let (length, shorter) = (lengths.clone().reduce(f64::max), lengths.reduce(f64::min));
         let apart = length.zip(shorter).filter(|_| kind != Kind::One).map(|(a, b)| a - b);
         let title = match (&t.laid, kind) {
-            (Some(_), _) => self.laid_name().unwrap_or("No net".to_owned()),
-            (None, Kind::Pair) => "New pair".to_owned(),
-            (None, Kind::Several) => "New tracks".to_owned(),
-            (None, Kind::One) => "New track".to_owned(),
+            (Some(_), _) => Said::from(self.laid_name().unwrap_or(say!("No net"))),
+            (None, Kind::Pair) => say!("New pair"),
+            (None, Kind::Several) => say!("New tracks"),
+            (None, Kind::One) => say!("New track"),
         };
         let unit = self.unit;
         let layer = doc.layer_name(t.layer).to_owned();
@@ -983,17 +984,17 @@ impl App {
         let width = ways.wish.width.unwrap_or(t.width);
         let gap = ways.wish.gap.unwrap_or(t.gap);
         let via = ways.wish.via.unwrap_or(t.via);
-        let size = |v: Nm| if v > 0 { unit.length(v as f64) } else { "by the rules".to_owned() };
+        let size = |v: Nm| if v > 0 { Said::from(unit.length(v as f64)) } else { say!("by the rules") };
         let short = |v: Nm| unit.length(v as f64).split(' ').next().unwrap_or("").to_owned();
-        let via = if via.0 > 0 { format!("{} / {}", short(via.0), size(via.1)) } else { size(0) };
+        let via = if via.0 > 0 { Said::from(say!("{} / {}", short(via.0), size(via.1))) } else { size(0) };
 
         let needs = self.needed_sizes().filter(|n| n.sizing.reason != Reason::Class);
         let needs = needs.map(|n| (n.width, n.sizing.reason.says(|l| doc.layer_in_words(l))));
         let mut rest = area;
         let word = match kind {
-            Kind::One => "Track".to_owned(),
-            Kind::Pair => "Pair".to_owned(),
-            Kind::Several => format!("{count} tracks side by side"),
+            Kind::One => say!("Track"),
+            Kind::Pair => say!("Pair"),
+            Kind::Several => say!("{count} tracks side by side"),
         };
         if self.ui.closable(rest.cut_top(theme::HEAD_ROW), &word, "", "no track") {
             self.drop_tool();
@@ -1003,9 +1004,9 @@ impl App {
         self.ui.text(name, Side::Left, &title, text(theme::TITLE, theme::TEXT).semibold());
         let shown = |l: f64| unit.length((l / 1e3).round() * 1e3);
         let rows = [
-            Some(("Layer", layer)),
-            Some(("Length", length.map_or("–".to_owned(), shown))),
-            apart.map(|a| ("One line is longer by", shown(a))),
+            Some((say!("Layer"), layer)),
+            Some((say!("Length"), length.map_or("–".to_owned(), shown))),
+            apart.map(|a| (say!("One line is longer by"), shown(a))),
         ];
         for (label, value) in rows.into_iter().flatten() {
             let row = rest.cut_top(theme::ROW).inset(theme::PADDING, 0.0);
@@ -1014,20 +1015,20 @@ impl App {
         }
         let mut resize = None;
         let sizes = [
-            Some(("Width", size(width), ways.wish.width.is_some())),
-            (kind != Kind::One).then(|| ("Gap", size(gap), ways.wish.gap.is_some())),
-            Some(("Via", via, ways.wish.via.is_some())),
+            Some((say!("Width"), size(width), ways.wish.width.is_some())),
+            (kind != Kind::One).then(|| (say!("Gap"), size(gap), ways.wish.gap.is_some())),
+            Some((say!("Via"), via, ways.wish.via.is_some())),
         ];
         for (label, value, is_chosen) in sizes.into_iter().flatten() {
             let mut row = rest.cut_top(theme::BUTTON).inset(theme::PADDING, 1.0);
             let more = row.cut_right(24.0);
             let mut place = row;
-            let used = self.ui.text(place, Side::Left, label, text(theme::BODY, theme::QUIET));
+            let used = self.ui.text(place, Side::Left, &label, text(theme::BODY, theme::QUIET));
             place.cut_left(used + 10.0);
             if is_chosen {
                 let auto = place.cut_left(40.0);
-                if self.ui.button(&format!("{label} auto"), auto, "Auto", false) {
-                    resize = Some((label, None));
+                if self.ui.button(&format!("{} auto", label.english()), auto, say!("Auto"), false) {
+                    resize = Some((label.clone(), None));
                 }
             }
             let less = place.cut_left(0.0);
@@ -1036,11 +1037,11 @@ impl App {
             let value_at = place.cut_right(w);
             let less = Area { x: value_at.x - 24.0, w: 24.0, ..less };
             self.ui.text(value_at, Side::Center, &value, style);
-            if self.ui.button(&format!("{label} less"), less, "−", false) {
-                resize = Some((label, Some(false)));
+            if self.ui.button(&format!("{} less", label.english()), less, "−", false) {
+                resize = Some((label.clone(), Some(false)));
             }
-            if self.ui.button(&format!("{label} more"), more, "+", false) {
-                resize = Some((label, Some(true)));
+            if self.ui.button(&format!("{} more", label.english()), more, "+", false) {
+                resize = Some((label.clone(), Some(true)));
             }
             // Why it is so wide, or how wide it should be.
             if let Some((needed, why)) = needs.as_ref().filter(|_| label == "Width") {
@@ -1053,12 +1054,12 @@ impl App {
             }
         }
         match resize {
-            Some(("Width", Some(more))) => self.widen(more),
-            Some(("Gap", Some(more))) => self.part_lines(more),
+            Some((label, Some(more))) if label == "Width" => self.widen(more),
+            Some((label, Some(more))) if label == "Gap" => self.part_lines(more),
             Some((_, Some(more))) => self.resize_via(more),
             Some((label, None)) => {
                 let wish = &mut self.habits.ways.wish;
-                match label {
+                match label.english() {
                     "Width" => wish.width = None,
                     "Gap" => wish.gap = None,
                     _ => wish.via = None,
@@ -1073,23 +1074,23 @@ impl App {
             Area { y: row.y + 3.0, ..row }
         };
         if !self.laying().is_some_and(|t| t.only_pairs) {
-            self.ui.text(caption(&mut rest), Side::Left, "At a pair of nets, such as USB", quiet);
+            self.ui.text(caption(&mut rest), Side::Left, say!("At a pair of nets, such as USB"), quiet);
             let mut row = rest.cut_top(theme::BUTTON).inset(theme::PADDING - 2.0, 0.0);
             let w = row.w / 2.0;
-            for (both, label) in [(true, "Lay both lines"), (false, "Lay one line")] {
+            for (both, label) in [(true, say!("Lay both lines")), (false, say!("Lay one line"))] {
                 let place = row.cut_left(w).inset(2.0, 0.0);
-                if self.ui.button(label, place, label, ways.pairs == both) && ways.pairs != both {
+                if self.ui.button(&label, place, &label, ways.pairs == both) && ways.pairs != both {
                     self.use_pairs(both);
                 }
             }
         }
         if alike > 1 && !self.laying().is_some_and(|t| t.only_pairs) {
-            self.ui.text(caption(&mut rest), Side::Left, "Beside it, to the same part", quiet);
+            self.ui.text(caption(&mut rest), Side::Left, say!("Beside it, to the same part"), quiet);
             let mut row = rest.cut_top(theme::BUTTON).inset(theme::PADDING - 2.0, 0.0);
             let w = row.w / 2.0;
             let is_all = kind == Kind::Several;
             for (all, label) in
-                [(true, format!("Lay all {alike}")), (false, "Lay only one".to_owned())]
+                [(true, say!("Lay all {alike}")), (false, say!("Lay only one"))]
             {
                 let place = row.cut_left(w).inset(2.0, 0.0);
                 if self.ui.button(&label, place, &label, is_all == all) && is_all != all {
@@ -1098,46 +1099,46 @@ impl App {
             }
         }
         if copper > 2 {
-            self.ui.text(caption(&mut rest), Side::Left, "Vias go", quiet);
+            self.ui.text(caption(&mut rest), Side::Left, say!("Vias go"), quiet);
             let mut row = rest.cut_top(theme::BUTTON).inset(theme::PADDING - 2.0, 0.0);
             let w = row.w / 2.0;
             let is_short = ways.wish.short_vias;
-            for (short, label) in [(false, "Through the board"), (true, "To the next layer")] {
+            for (short, label) in [(false, say!("Through the board")), (true, say!("To the next layer"))] {
                 let place = row.cut_left(w).inset(2.0, 0.0);
-                if self.ui.button(label, place, label, is_short == short) && is_short != short {
+                if self.ui.button(&label, place, &label, is_short == short) && is_short != short {
                     self.use_short_vias(short);
                 }
             }
             if is_short {
-                let words = "V goes to the next layer for tracks, a click on a layer to that one. The board costs more.";
+                let words = say!("V goes to the next layer for tracks, a click on a layer to that one. The board costs more.");
                 let says = rest.inset(theme::PADDING, 2.0);
                 let used = self.ui.paragraph(says, words, 18.0, quiet);
                 rest.cut_top(used + 6.0);
             }
         }
-        self.ui.text(caption(&mut rest), Side::Left, "At pads smaller than the track", quiet);
+        self.ui.text(caption(&mut rest), Side::Left, say!("At pads smaller than the track"), quiet);
         let mut row = rest.cut_top(theme::BUTTON).inset(theme::PADDING - 2.0, 0.0);
         let w = row.w / 2.0;
-        for (necks, label) in [(true, "Get narrower"), (false, "Keep the width")] {
+        for (necks, label) in [(true, say!("Get narrower")), (false, say!("Keep the width"))] {
             let place = row.cut_left(w).inset(2.0, 0.0);
-            if self.ui.button(label, place, label, ways.necks == necks) && ways.necks != necks {
+            if self.ui.button(&label, place, &label, ways.necks == necks) && ways.necks != necks {
                 self.use_necks(necks);
             }
         }
         if self.choose_corners(&mut rest, width) {
             self.use_ways();
         }
-        self.ui.text(caption(&mut rest), Side::Left, "What is in the way", quiet);
+        self.ui.text(caption(&mut rest), Side::Left, say!("What is in the way"), quiet);
         let mut row = rest.cut_top(theme::BUTTON).inset(theme::PADDING - 2.0, 0.0);
         let modes = [
-            (Mode::Shove, "Push"),
-            (Mode::WalkAround, "Go around"),
-            (Mode::MarkObstacles, "Ignore"),
+            (Mode::Shove, say!("Push")),
+            (Mode::WalkAround, say!("Go around")),
+            (Mode::MarkObstacles, say!("Ignore")),
         ];
         let w = row.w / 3.0;
         for (mode, label) in modes {
             let place = row.cut_left(w).inset(2.0, 0.0);
-            if self.ui.button(label, place, label, ways.mode == mode) && ways.mode != mode {
+            if self.ui.button(&label, place, &label, ways.mode == mode) && ways.mode != mode {
                 self.habits.ways.mode = mode;
                 self.use_ways();
             }
@@ -1161,17 +1162,17 @@ impl App {
 
 impl Document {
     /// `USB_D+` for one net, `USB_D+ / -` for a pair, and `USB_D+ and 2 more` for others.
-    pub(crate) fn name_of_nets(&self, nets: &[NetId]) -> Option<String> {
+    pub(crate) fn name_of_nets(&self, nets: &[NetId]) -> Option<Said> {
         let name = |n: &NetId| ecad_schematic::unescape(&self.net_shown(*n));
         let mut names = nets.iter().filter(|&&n| n != NetId::NONE).map(name);
         let (first, second, more) = (names.next()?, names.next(), names.count());
         Some(match second {
             Some(second) if more == 0 => {
                 let same = first.chars().zip(second.chars()).take_while(|(a, b)| a == b).count();
-                format!("{first} / {}", second.chars().skip(same).collect::<String>())
+                Said::from(format!("{first} / {}", second.chars().skip(same).collect::<String>()))
             }
-            Some(_) => format!("{first} and {} more", more + 1),
-            None => first,
+            Some(_) => say!("{first} and {} more", more + 1),
+            None => first.into(),
         })
     }
 

@@ -853,7 +853,7 @@ impl Matching {
 
 impl Document {
     /// The name of a connection, or of both lines of a pair.
-    fn name_of_lines(&self, lines: &[(Want, i64)]) -> Option<String> {
+    fn name_of_lines(&self, lines: &[(Want, i64)]) -> Option<Said> {
         let nets: Vec<NetId> = lines.iter().filter_map(|l| l.0.nets.first().copied()).collect();
         self.name_of_nets(&nets)
     }
@@ -915,7 +915,7 @@ impl View<'_> {
         let unit = self.unit;
         let (want, _) = shown.worst()?;
         let say = |v: i64| say(v, want.is_time, unit);
-        let name = self.doc.name_of_lines(&shown.lines).map_or(say!("No net"), Said::name);
+        let name = self.doc.name_of_lines(&shown.lines).unwrap_or(say!("No net"));
         let row = self.line(24.0);
         self.ui.text(row, Side::Left, &name, text(theme::TITLE, theme::TEXT).semibold());
         self.rest.cut_top(4.0);

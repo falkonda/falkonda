@@ -55,7 +55,7 @@ pub struct Making {
     folder: PathBuf,
     order: Option<Order>,
     looking: Option<Receiver<Order>>,
-    writing: Option<Receiver<Result<(), String>>>,
+    writing: Option<Receiver<Result<(), ecad_say::Said>>>,
     /// They are on the disk.
     written: bool,
     /// The factory that a person opened, or none if all were closed.
@@ -275,9 +275,9 @@ impl App {
         }
         if let Some(done) = making.writing.as_ref().and_then(answered) {
             making.writing = None;
-            let done = done.unwrap_or_else(|| Err(FAULT.to_owned()));
+            let done = done.unwrap_or_else(|| Err(FAULT.into()));
             if let Err(e) = done {
-                return self.tell(format!("The files could not be written: {e}"), true);
+                return self.tell(ecad_say::say!("The files could not be written: {e}"), true);
             }
             making.written = true;
             self.made = self.doc.as_ref().map(|d| Arc::downgrade(&d.board));

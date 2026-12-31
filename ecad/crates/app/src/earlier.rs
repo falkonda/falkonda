@@ -5,7 +5,6 @@ use crate::app::App;
 use crate::change::Versions;
 use crate::document::Document;
 use crate::input::Key;
-use crate::lay::count;
 use crate::mini::Mini;
 use crate::theme::{self, Color};
 use crate::ui::{Area, Side, id, text};
@@ -68,14 +67,14 @@ impl State {
         match self {
             State::Board(board) => {
                 let [w, h] = crate::lay::size_of(board);
-                let parts = count(board.footprints.len(), "part", "parts");
-                let tracks = count(board.tracks.len(), "track", "tracks");
+                let parts = say!("{} part|{} parts", board.footprints.len());
+                let tracks = say!("{} track|{} tracks", board.tracks.len());
                 let size = if w * h > 0.0 { say!("{w:.0} × {h:.0} mm, ") } else { Said::default() };
                 Seen { mini: Mini::of_board(board), facts: say!("{size}{parts}, {tracks}") }
             }
             State::Pages(design, _) => {
-                let parts = count(design.real_parts().len(), "part", "parts");
-                let sheets = count(design.sheets.len(), "sheet", "sheets");
+                let parts = say!("{} part|{} parts", design.real_parts().len());
+                let sheets = say!("{} sheet|{} sheets", design.sheets.len());
                 Seen { mini: Mini::of_design(design), facts: say!("{parts} on {sheets}") }
             }
         }

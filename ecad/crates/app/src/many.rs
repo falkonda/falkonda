@@ -54,7 +54,7 @@ pub struct Many {
     of: Weak<Board>,
     found: Option<Answer>,
     looking: Option<Receiver<Answer>>,
-    writing: Option<Receiver<Result<(), String>>>,
+    writing: Option<Receiver<Result<(), Said>>>,
     folder: PathBuf,
     written: bool,
 }
@@ -185,7 +185,7 @@ impl App {
         }
         if let Some(done) = many.writing.as_ref().and_then(answered) {
             many.writing = None;
-            let done = done.unwrap_or_else(|| Err(FAULT.to_owned()));
+            let done = done.unwrap_or_else(|| Err(FAULT.into()));
             if let Err(e) = done {
                 return self.tell(say!("The files could not be written: {e}"), true);
             }

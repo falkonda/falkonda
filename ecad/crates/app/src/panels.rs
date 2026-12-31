@@ -743,7 +743,7 @@ impl App {
                 let id = &design.symbol(part).lib_id;
                 let is_own = !id.ends_with(&format!(":{value}"));
                 let plain = (is_plain && !is_own).then(|| crate::usual::short_name(id)).flatten();
-                ui.text(inner, Side::Left, plain.as_deref().unwrap_or(&value), text(theme::BODY, theme::QUIET));
+                ui.text(inner, Side::Left, plain.unwrap_or(value.into()), text(theme::BODY, theme::QUIET));
             }
             all.len() as f32 * theme::ROW
         });

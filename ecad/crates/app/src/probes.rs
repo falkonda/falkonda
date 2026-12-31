@@ -226,7 +226,7 @@ impl App {
         let table = list(&doc.board, plan, ecad_fab::origin(&doc.board));
         match std::fs::write(doc.path.with_file_name(&name), table) {
             Ok(()) => (format!("The list is in {name}, beside the board"), false),
-            Err(e) => (crate::unread::unwritten(&e), true),
+            Err(e) => (crate::unread::unwritten(&e).into(), true),
         }
     }
 }

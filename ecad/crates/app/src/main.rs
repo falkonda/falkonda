@@ -1,16 +1,17 @@
 // Else a black window for text opens too. For terminals there is `ecad`.
 #![cfg_attr(windows, windows_subsystem = "windows")]
 
+use ecad_say::say;
 use ecad_app::install::Reach;
 use ecad_app::{install, start, window};
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode};
 
-const HELP: &str = "\
+const HELP: &str = say!("\
 Falkonda: opens a KiCad project, board or schematic in a window
 
-  ecad-app [--look] [FILE.kicad_pro | FILE.kicad_pcb | FILE.kicad_sch]
-  ecad-app --install | --remove
+  ecad-app [--look] [FILE.kicad_pro || FILE.kicad_pcb || FILE.kicad_sch]
+  ecad-app --install || --remove
   ecad-app serve
 
 With --look nothing can be changed.
@@ -23,7 +24,7 @@ see 'Work with an AI' in the window.
 --install puts the program into the app menu (Linux) and makes the command `ecad`, --remove takes both away
 again. A double click on the program installs it too, while its name begins with \"Install\". Under the name
 `ecad` it is that command, without a window: see `ecad help`.
-";
+");
 
 fn main() -> ExitCode {
     if std::env::args_os().next().is_some_and(|name| install::is_command(Path::new(&name))) {
@@ -64,11 +65,11 @@ fn main() -> ExitCode {
 
 fn put_in_menu(open: bool) -> Result<(), window::Error> {
     if !cfg!(target_os = "linux") {
-        return Err("only Linux has this menu. For Windows there is Falkonda-Setup.exe".into());
+        return Err(say!("only Linux has this menu. For Windows there is Falkonda-Setup.exe"));
     }
-    let data = install::data_folder().ok_or("there is no home folder")?;
+    let data = install::data_folder().ok_or(say!("there is no home folder"))?;
     let program = install::install(&std::env::current_exe()?, &data)
-        .map_err(|e| format!("Falkonda could not be installed in {}: {e}", data.display()))?;
+        .map_err(|e| say!("Falkonda could not be installed in {}: {e}", data.display()))?;
     println!("Falkonda is in the app menu now.");
     if let Some(folder) = install::command_folder() {
         println!("{}", about_command(&program, &folder));
@@ -84,30 +85,30 @@ fn about_command(program: &Path, folder: &Path) -> String {
     let path = std::env::var_os("PATH").unwrap_or_default();
     match install::link(program, folder, &path) {
         Ok(Reach::Ready) => {
-            "The command `ecad` works in every terminal: try `ecad help`.".to_owned()
+            say!("The command `ecad` works in every terminal: try `ecad help`.")
         }
-        Ok(Reach::NotInPath) => format!(
+        Ok(Reach::NotInPath) => say!(
             "The command is {}/ecad. That folder is not in your PATH yet: many systems add it when \
              you log in again.",
             folder.display()
         ),
-        Ok(Reach::Taken(other)) => format!(
+        Ok(Reach::Taken(other)) => say!(
             "Something else is called ecad already: {}. It stays as it is. Our command is this \
              program under the name `ecad`: {}",
             other.display(),
             program.display()
         ),
-        Err(e) => format!("The command `ecad` could not be made in {}: {e}", folder.display()),
+        Err(e) => say!("The command `ecad` could not be made in {}: {e}", folder.display()),
     }
 }
 
 fn take_from_menu() -> Result<(), window::Error> {
-    let data = install::data_folder().ok_or("there is no home folder")?;
+    let data = install::data_folder().ok_or(say!("there is no home folder"))?;
     if let Some(folder) = install::command_folder() {
         install::unlink(&data, &folder)
-            .map_err(|e| format!("the command `ecad` could not be removed: {e}"))?;
+            .map_err(|e| say!("the command `ecad` could not be removed: {e}"))?;
     }
-    install::remove(&data).map_err(|e| format!("Falkonda could not be removed: {e}"))?;
+    install::remove(&data).map_err(|e| say!("Falkonda could not be removed: {e}"))?;
     println!("Falkonda is gone from the app menu. Your designs and settings stay.");
     Ok(())
 }
