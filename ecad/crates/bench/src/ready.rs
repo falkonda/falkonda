@@ -972,7 +972,14 @@ impl View<'_> {
 
     pub(crate) fn ready(&self, part: u32) -> Option<&'static Ready> {
         // Sockets for it are called so as well, but have no chip.
-        of_name(&self.names(part)).filter(|_| self.by_number(part).len() >= 11)
+        let own = of_name(&self.names(part)).filter(|_| self.by_number(part).len() >= 11)?;
+        // On the drawing of such a board itself it is only the row of its pads.
+        let family = own.chip.split("-N").next().unwrap_or(own.chip);
+        let is_same = |p: u32| {
+            let value = self.footprint(p).value().to_uppercase();
+            p != part && self.part(p).kind != Kind::Connector && value.contains(family) && of_name(&value).is_none()
+        };
+        (!(0..self.roles.parts.len() as u32).any(is_same)).then_some(own)
     }
 
     /// The pads of a ready board where a pin of its processor comes out, the best one first.

@@ -91,10 +91,11 @@ fn prefix(reference: &str) -> &str {
     &reference[..end]
 }
 
-const PROTECTION: [&str; 29] = [
+const PROTECTION: [&str; 34] = [
     "TVS", "ESD", "RCLAMP", "PUSB3", "TPD", "USBLC", "PRTR", "SP05", "SRV05", "PESD", "SMBJ", "SMAJ",
     "SMF", "SMCJ", "SMDJ", "SM6T", "P6KE", "P6SMB", "1.5KE", "VARISTOR",
     "CM1213", "UAD8C", "GDT_", "CDSOT", "IP4220", "NUP2", "NUP4", "SM712", "D3V3X",
+    "DF2B", "DF2S", "DF3A", "DF5A", "DF6A",
 ];
 
 /// What names say of parts whose reference tells nothing, as many people call all others `U`.

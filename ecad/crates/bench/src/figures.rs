@@ -2,7 +2,9 @@
 
 use crate::known::{self, Limits, Regulator, Way};
 use crate::view::{View, is_called};
+use ecad_board::NetId;
 use ecad_library::facts::{FIELD, Facts, facts_of};
+use ecad_roles::Kind;
 use std::borrow::Cow;
 
 /// What a switch of a regulator loses while it turns, as seconds at full voltage and current. Sheets
@@ -10,6 +12,18 @@ use std::borrow::Cow;
 const TURNS: f64 = 2e-8;
 /// What the diode takes that some have instead of a second switch, in volts.
 const DIODE: f64 = 0.45;
+
+/// What the two switches of a regulator that steps down lose at the current it is made for, in volts, how often it
+/// switches, in hertz, and what it takes for itself, in amperes, where its sheet isn't known: the middle ones of the 50 to
+/// 70 sheets in our library that say it. Half of them are within a factor of 1.5.
+const HIGH: f64 = 0.22;
+const LOW: f64 = 0.115;
+const OFTEN: f64 = 1.1e6;
+const IDLE: f64 = 1.5e-4;
+/// The current one is made for of which nothing is known, in amperes.
+const AMPS: f64 = 2.0;
+/// What switches outside of the chip resist, in ohms.
+const OUTSIDE: f64 = 0.015;
 
 /// What a regulator with a coil loses.
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -117,6 +131,22 @@ impl View<'_> {
         self.facts(part).map_or(USUAL, |facts| loss(&facts, takes.abs(), makes.abs()))
     }
 
+    /// The same for one whose coil is on the board. `switching` is the net between both. What its sheet would say is
+    /// taken from others of its size.
+    pub fn loss_with_coil(&self, part: u32, switching: NetId, takes: f64, makes: f64) -> Loss {
+        let known = self.facts(part).map(|f| Switches::of(&f));
+        let mut own = known.unwrap_or(Switches { idle: IDLE, most: USUAL.most, ..Switches::default() });
+        let has = |kind: Kind| self.on(switching).iter().any(|r| r.part != part && self.part_kind(r.part) == kind);
+        if own.high.or(own.low).or(own.any).is_none() {
+            let amps = self.rating(part).filter(|a| *a > 0.05).unwrap_or(AMPS);
+            let is_outside = has(Kind::Transistor);
+            own.high = Some(if is_outside { OUTSIDE } else { HIGH / amps });
+            own.low = (!has(Kind::Diode) || is_outside).then_some(if is_outside { OUTSIDE } else { LOW / amps });
+        }
+        own.hertz = own.hertz.or_else(|| self.switches(part)).or(Some(OFTEN));
+        own.loss(takes.abs(), makes.abs())
+    }
+
     /// How much a regulator is made for, in amperes.
     pub fn rating(&self, part: u32) -> Option<f64> {
         if let Some(own) = self.module(part) {
@@ -199,32 +229,54 @@ fn regulator(facts: &Facts, family: Option<Regulator>) -> Option<Regulator> {
     })
 }
 
+/// What decides how much a regulator with a coil loses.
+#[derive(Clone, Copy, Default, Debug)]
+struct Switches {
+    /// What they resist, in ohms: the one to the input, the one to ground, and one that isn't told apart.
+    high: Option<f64>,
+    low: Option<f64>,
+    any: Option<f64>,
+    hertz: Option<f64>,
+    idle: f64,
+    most: f64,
+}
+
+impl Switches {
+    fn of(facts: &Facts) -> Switches {
+        let [high, low, any] = ["ron_high", "ron_low", "ron"].map(|key| facts.usual(key));
+        let most = facts.usual("duty_max").filter(|d| (0.1..=1.0).contains(d)).unwrap_or(USUAL.most);
+        Switches { high, low, any, hertz: facts.usual("fsw"), idle: facts.usual("iq").unwrap_or(0.0), most }
+    }
+
+    fn loss(self, takes: f64, makes: f64) -> Loss {
+        let Switches { high, low, any, idle, most, .. } = self;
+        // The part of the time in which its main switch is on, which takes from the input or fills the
+        // coil.
+        let is_up = makes > takes;
+        let (main, other) = match is_up {
+            true => (low.or(any).or(high), high.filter(|_| low.is_some())),
+            false => (high.or(any).or(low), low.filter(|_| high.is_some())),
+        };
+        let Some(main) = main.filter(|_| takes > 0.1 && makes > 0.1) else {
+            return Loss { idle, most, ..USUAL };
+        };
+        let on = if is_up { 1.0 - takes / makes } else { makes / takes };
+        let hertz = self.hertz.unwrap_or(5e5);
+        // While it turns, a switch has all of the voltage and all of the current. Without a second
+        // switch there is a diode.
+        let diode = if other.is_none() { DIODE } else { 0.0 };
+        let resists = on * main + (1.0 - on) * other.unwrap_or(0.0);
+        let (ohms, lost) = match is_up {
+            // The coil carries more than comes out.
+            true => (resists / (1.0 - on).powi(2), makes * hertz * TURNS / takes + diode / makes),
+            false => (resists, takes * hertz * TURNS / makes + diode * (1.0 - on) / makes),
+        };
+        Loss { efficiency: 1.0 / (1.0 + lost), ohms, idle, most, ..USUAL }
+    }
+}
+
 fn loss(facts: &Facts, takes: f64, makes: f64) -> Loss {
-    let idle = facts.usual("iq").unwrap_or(0.0);
-    let most = facts.usual("duty_max").filter(|d| (0.1..=1.0).contains(d)).unwrap_or(USUAL.most);
-    let [high, low, any] = ["ron_high", "ron_low", "ron"].map(|key| facts.usual(key));
-    // The part of the time in which its main switch is on, which takes from the input or fills the
-    // coil.
-    let is_up = makes > takes;
-    let (main, other) = match is_up {
-        true => (low.or(any).or(high), high.filter(|_| low.is_some())),
-        false => (high.or(any).or(low), low.filter(|_| high.is_some())),
-    };
-    let Some(main) = main.filter(|_| takes > 0.1 && makes > 0.1) else {
-        return Loss { idle, most, ..USUAL };
-    };
-    let on = if is_up { 1.0 - takes / makes } else { makes / takes };
-    let hertz = facts.usual("fsw").unwrap_or(5e5);
-    // While it turns, a switch has all of the voltage and all of the current. Without a second
-    // switch there is a diode.
-    let diode = if other.is_none() { DIODE } else { 0.0 };
-    let resists = on * main + (1.0 - on) * other.unwrap_or(0.0);
-    let (ohms, lost) = match is_up {
-        // The coil carries more than comes out.
-        true => (resists / (1.0 - on).powi(2), makes * hertz * TURNS / takes + diode / makes),
-        false => (resists, takes * hertz * TURNS / makes + diode * (1.0 - on) / makes),
-    };
-    Loss { efficiency: 1.0 / (1.0 + lost), ohms, idle, most, ..USUAL }
+    Switches::of(facts).loss(takes, makes)
 }
 
 #[cfg(test)]

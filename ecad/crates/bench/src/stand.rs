@@ -330,12 +330,42 @@ impl Builder<'_> {
                     }
                     (Some(_), _) => vec![(b, a)],
                     (_, Some(_)) => vec![(a, b)],
+                    _ if self.is_turned(part, b, a) => vec![(a, b)],
                     _ => vec![(b, a)],
                 },
+                (_, [a, b]) if self.is_turned(part, b[0], a[0]) => vec![(a[0], b[0])],
                 (_, [a, b]) => vec![(b[0], a[0])],
                 _ => Vec::new(),
             },
         }
+    }
+
+    /// Whether a diode must point the other way than from `a` to `k`, as nothing would work otherwise: it would short
+    /// a supply, or keep the only power that comes in away from everything.
+    fn is_turned(&self, part: u32, a: PadRef, k: PadRef) -> bool {
+        let v = &self.view;
+        let is_low = |r: PadRef| v.kind(r) == NetKind::Ground || v.is_low(v.net(r));
+        let is_below = |r: PadRef| v.intent.net(v.net(r)).volts.is_some_and(|w| w < 0.0);
+        if is_low(k) {
+            return !is_low(a) && !is_below(a) && v.kind(a) == NetKind::Supply;
+        }
+        if v.kind(a) != NetKind::Supply || v.kind(k) != NetKind::Supply {
+            return false;
+        }
+        // The power of a USB plug comes in at one side, and nothing brings any to the other.
+        let is_plug = |r: PadRef| {
+            let name = v.net_name(v.net(r)).to_uppercase();
+            let name = name.rsplit('/').next().unwrap_or("");
+            name.contains("USB") || is_called(name, &["VBUS"])
+                || v.on(v.net(r)).iter().any(|&p| v.is_entry(p.part) && v.pin(p) == "VBUS")
+        };
+        let is_made = |r: PadRef| {
+            v.on(v.net(r)).iter().any(|&p| {
+                p.part != part
+                    && (v.is_out(p) || v.part_kind(p.part) == Kind::Inductor || v.is_entry(p.part))
+            })
+        };
+        is_plug(k) && !is_plug(a) && !is_made(a)
     }
 
     /// A reference of voltage that takes what is too much.
@@ -360,8 +390,12 @@ impl Builder<'_> {
         if let Some(own) = known::shunt(&v.names(part)) {
             return self.shunt(part, own);
         }
-        let curve = if has(about, &ZENER) {
-            match zener_volts(about) {
+        // `LNZ8F5V6T5G`: only one that holds a voltage has it in its name like this.
+        let value = v.footprint(part).value();
+        let is_held = value.starts_with(|c: char| c.is_ascii_alphabetic())
+            && value.as_bytes().windows(3).any(|w| w[0].is_ascii_digit() && w[1] == b'V' && w[2].is_ascii_digit());
+        let curve = if is_held || has(about, &ZENER) {
+            match zener_volts(if is_held { value } else { about }) {
                 Some(volts) => Curve::Zener(volts),
                 None => return self.say(part, Grade::Out, "the voltage it holds isn't known"),
             }
@@ -373,6 +407,11 @@ impl Builder<'_> {
         let is_named = v.footprint(part).value().chars().filter(char::is_ascii_digit).count() >= 2;
         let found = self.diodes(part, pads);
         for &(a, k) in &found {
+            // One that holds a voltage below a supply has its cathode there. Its band can't tell, as makers differ.
+            let is_named = [a, k].iter().any(|r| v.pin(*r).chars().any(char::is_alphabetic));
+            let is_turned = matches!(curve, Curve::Zener(_)) && !is_named && found.len() == 1
+                && v.kind(a) == NetKind::Supply && v.kind(k) == NetKind::Signal;
+            let (a, k) = if is_turned { (k, a) } else { (a, k) };
             self.add(part, Does::Diode(curve), [End::Pad(a), End::Pad(k)]);
         }
         let grade = if is_named { Grade::Known } else { Grade::Guess };
@@ -454,7 +493,7 @@ impl Builder<'_> {
         let mut says = "";
         for n in ["", "1", "2"] {
             if let (Some(d), Some(g), Some(s)) = (one("D", n), one("G", n), one("S", n)) {
-                let is_p = made.is_p.unwrap_or_else(|| has(about, &P_FIELD));
+                let is_p = made.is_p.unwrap_or_else(|| self.is_p_field(about, d, s));
                 let is_small = has(about, &["2N700", "BSS138", "BS170", "BSS84", "BSS123"]);
                 let is_large = has(about, &["IRF", "TO-220", "TO-247", "IRLZ", "STP"]);
                 let (starts, ohms) = match (is_small, is_large) {
@@ -484,6 +523,18 @@ impl Builder<'_> {
             0 => self.say(part, Grade::Out, "which pin is which isn't known"),
             _ => self.say(part, Grade::Known, says),
         }
+    }
+
+    /// Which kind a transistor is that no list knows. How it is wired says more than its words, as many share the
+    /// footprint of the other kind: the diode inside of it must not short a supply.
+    fn is_p_field(&self, about: &str, d: PadRef, s: PadRef) -> bool {
+        let v = &self.view;
+        let is_low = |r: PadRef| v.kind(r) == NetKind::Ground || v.is_low(v.net(r));
+        let is_below = v.intent.net(v.net(d)).volts.is_some_and(|w| w < 0.0);
+        if is_low(s) && !is_low(d) && !is_below {
+            return false;
+        }
+        has(about, &P_FIELD)
     }
 
     fn relay(&mut self, part: u32) {

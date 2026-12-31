@@ -294,6 +294,12 @@ impl<'a> Bench<'a> {
             }
             waiting.extend(found);
         }
+        // Where a regulator makes a supply already, a row of pads or a chip that is only called so doesn't.
+        let is_sure = |o: &feed::Output| o.has_coil || view.regulator(o.part).is_some();
+        let sure: Vec<(u32, u32)> = waiting.iter().filter(|o| is_sure(o)).map(|o| (o.part, rails.of(o.sense))).collect();
+        waiting.retain(|o| {
+            is_sure(o) || view.module(o.part).is_some() || !sure.iter().any(|s| s.0 != o.part && s.1 == rails.of(o.sense))
+        });
         let mut conflicts = Vec::new();
         let mut inputs = Vec::new();
         let outs: Vec<NetId> = waiting.iter().map(|w: &feed::Output| w.sense).collect();

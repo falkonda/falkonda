@@ -90,6 +90,10 @@ impl<'a> View<'a> {
         if kind == Kind::Chip && count == 2 && has_any(&names, &DIODES) {
             return Kind::Diode;
         }
+        // Many call their buttons `K`.
+        if kind == Kind::Relay && !names.contains("RELAY") && self.by_net(part, |_| true).len() <= 2 {
+            return Kind::Switch;
+        }
         if kind == Kind::Inductor && known::bead(&names).is_some() {
             return Kind::Ferrite;
         }

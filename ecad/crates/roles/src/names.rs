@@ -67,8 +67,8 @@ pub fn zener_volts(text: &str) -> Option<f64> {
         .filter(|v| (1.8..=200.0).contains(v))
 }
 
-const SCHOTTKY: [&str; 17] = [
-    "SCHOTTKY", "BAT", "MBR", "PMEG", "1N58", "STPS", "NSR", "SS1", "SS2", "SS3", "SS5", "SK3",
+const SCHOTTKY: [&str; 21] = [
+    "MSK40", "NRS0", "SDM", "LMBR",    "SCHOTTKY", "BAT", "MBR", "PMEG", "1N58", "STPS", "NSR", "SS1", "SS2", "SS3", "SS5", "SK3",
     "SK5", "RB5", "B58", "DB2", "SB1",
 ];
 pub const ZENER: [&str; 11] =

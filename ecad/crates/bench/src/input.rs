@@ -279,6 +279,8 @@ fn guess(b: &Builder, rails: &Rails, rail: u32, entry: Option<(Kind, &str)>) -> 
         let cell = battery_volts(text);
         let count = match holder(text) {
             Some((_, count)) if count > 1 => count as f64,
+            // One of lithium is above 3.3 V nearly until it is empty.
+            _ if cell > 3.0 => (volts.unwrap_or(least - 0.5) / cell / 1.15).ceil().max(1.0),
             _ => (volts.unwrap_or(least) / cell / 1.15).ceil().max(1.0),
         };
         return cell * count;

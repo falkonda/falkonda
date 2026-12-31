@@ -63,6 +63,24 @@ impl Source {
     pub fn new(part: u32, footprint: &Footprint, watts: f64) -> Source {
         Source { part, watts, paths: Paths::of(footprint) }
     }
+
+    /// A connector with a cable of so many wires, each of which carries this current, in amperes. Copper leads heat so well
+    /// that some centimetres of it cool a small board as much as its own surface does.
+    pub fn cable(part: u32, watts: f64, wires: usize, amps: f64) -> Source {
+        /// What still air takes from a thin wire with its glow, in watts for each square metre and degree. Thin things
+        /// lose more than boards.
+        const ROUND: f64 = 22.0;
+        const COPPER: f64 = 390.0;
+        /// A usual one, AWG 22, in square metres, and the current for which people take a thicker one.
+        const USUAL: f64 = 0.33e-6;
+        const FULL: f64 = 3.0;
+        const COAT: f64 = 0.8e-3;
+        let area = USUAL * (amps / FULL).max(1.0);
+        let around = std::f64::consts::PI * ((4.0 * area / std::f64::consts::PI).sqrt() + COAT);
+        // As a fin that is so long that its end is as cold as the air.
+        let one = (ROUND * around * COPPER * area).sqrt();
+        Source { part, watts, paths: Paths { leads: 4.0, bed: None, air: Some(1.0 / (one * wires.max(1) as f64)) } }
+    }
 }
 
 impl Body<'_> {

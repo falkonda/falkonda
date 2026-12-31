@@ -322,11 +322,18 @@ impl Roles {
             && pads.iter().any(|&r| {
                 r.part != beside
                     && self.part(r).kind == Kind::Inductor
+                    && !self.is_for_radio(r.part)
                     && self.other_side(r).is_some_and(|o| {
                         let far = self.pad(o).net;
                         self.kind(far) == NetKind::Supply || self.is_measured(far, beside)
                     })
             })
+    }
+
+    /// Whether a coil is far too small for a converter, as those in the supply of a radio are. The least that
+    /// converters take are some 70 nH.
+    pub(crate) fn is_for_radio(&self, part: u32) -> bool {
+        self.parts[part as usize].value.is_some_and(|h| (1e-12..40e-9).contains(&h))
     }
 
     /// Whether this net is the supply behind a small resistor in which the part measures its current.

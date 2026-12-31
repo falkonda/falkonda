@@ -458,7 +458,12 @@ impl Builder<'_> {
             Does::Linear { volts, drop, ohms: known.and_then(|k| k.ohms).unwrap_or(0.0) }
         } else {
             let is_up = o.is_up || taken.is_some_and(|t| t < volts);
-            Does::Switching { volts, loss: v.loss(part, taken.unwrap_or(0.0), volts), is_up }
+            let takes = taken.unwrap_or(0.0);
+            let loss = match (o.has_coil, o.out.net(&v)) {
+                (true, Some(switching)) => v.loss_with_coil(part, switching, takes, volts),
+                _ => v.loss(part, takes, volts),
+            };
+            Does::Switching { volts, loss, is_up }
         };
         if is_off(&v, part) {
             self.say(part, Grade::Value, "off, as its enable pin is at ground");
