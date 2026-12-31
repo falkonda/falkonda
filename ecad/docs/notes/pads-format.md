@@ -1,11 +1,27 @@
-# Boards of PADS
+# PADS: boards, schematics, libraries
+
+Everything below comes from files that people published, from Mentor's own printed description of the
+text of libraries (`Plib_ASCII.pdf`) and from comparing. **Write no code here by reading KiCad's source.**
+Its finished program may be used for comparing. No files of others go into this repository: the tests
+make their own.
+
+| What | Read by |
+| --- | --- |
+| Board as text (`.asc`) | `src/text` |
+| Board of PADS Layout itself (`.pcb`) | `src/binary` |
+| Schematic as text (`.txt`) | `src/logic/text.rs` |
+| Schematic of PADS Logic itself (`.sch`) | `src/logic/binary.rs` |
+| Libraries as text (`.p .d .c .l`) | `src/library`, `src/text/library.rs`, `src/logic/library.rs` |
+| Libraries of PADS itself (`.pt9 .pd9 .ld9 .ln9`) | `src/binary/library.rs` |
+
+## Boards as text
 
 What was measured on the test files of KiCad's source (`qa/data/pcbnew/plugins/pads`, 42 `.asc`,
 nine of them with a `.pcb` twin). The reader for text files is `crates/pads/src/text`, the model
 it fills `crates/pads/src/design.rs`, and `cargo run -p ecad-pads --example look -- [-l] [-p] FILE`
 prints what is in a file.
 
-## Text files (`.asc`)
+### The file (`.asc`)
 
 - Head: `!PADS-POWERPCB-V9.5-MILS! DESIGN DATABASE ASCII FILE 1.0`. Units: BASIC (1/38100 mil, or
   2/3 nm), MILS, METRIC, INCHES. `250L` after the version is the mode with 250 layers (EasyEDA
@@ -41,18 +57,6 @@ prints what is in a file.
   almost never on the films of the solder mask, so they are tented.
 - `Geometry.Height` is the height of a part: `0.5mm`, `50.00mil` or `900000dbunit` (2/3 nm).
 - Test points: side 0 is the back, 1 the front.
-
-## Files of the program itself (`.pcb`), not read yet
-
-From KiCad's `pads_binary_parser.cpp`; read it again when writing this.
-
-- `00 FF`, version (u16 at 2: 0x2017, 0x2019, 0x2021, 0x2022, 0x2024 to 0x2027), a directory of
-  16 bytes for each section from 6 on, and 42 bytes at the end. Lengths are BASIC units moved by an
-  origin (head +60, +64), angles 1/1,800,000 degree. Many records are stored rotated.
-- Sections: 1 setup, 4 padstacks, 5 their layers, 8 texts, 9 strings, 10 owners of drawings, 11
-  pieces, 12 corners, 13 arcs, 14 decals, 15 pins, 17 part types, 19 their pins, 22 parts, 23 nets,
-  24 connections, 41 distances, 48 pairs, 49 rules, 52 to 55 pours, 60 vias, 62 to 64 routes, 66
-  classes, 67 rules between classes, 68 clusters, 69 stackup.
 
 ## How a design becomes a board
 
@@ -96,5 +100,60 @@ how far labels start from their point (KiCad moves them by 0.35 mm; that would f
 `COPPER` with a 2 in the place of the flags (two boards, never with a net) lies on several nets; it is
 kept as it is.
 
-Left over: files of the program itself (`.pcb`), schematics, libraries, and wire bridges, which the
-report names as lost.
+Left over in text files: wire bridges, which the report names as lost.
+
+## Boards of PADS Layout itself (`.pcb`)
+
+All twelve files at hand open. Against their export as text (nine have one): pads and vias all the same,
+4,999 of 5,003 tracks. **Not read:** attributes of parts, and which nets a class has. The report says so and names
+the way round, File > Export. Both are in the tail of the file, in serialised objects.
+
+- Head `00 FF`, u16 version 0x2021 to 0x2027. From byte 6 a table of 16 bytes for each list: u32 0, count,
+  bytes, 0. The lists follow each other without a gap. List 1 is the table itself. The lists 41, 42, 45, 46 and 48 have
+  no count and lie between 40 and 49; the classes (280 bytes each, name at 8) lie before 67.
+- Lengths are BASIC (2/3 nm), moved by the origin in words 12 and 13 of list 3. A reference has the list in its
+  high byte and the index in the low 24 bits.
+- List 3 is the setup ([1] layers), 4 and 5 pad stacks (0 oval finger, 1 rectangular finger, 2 round, 3 square, 6 and 7
+  thermal, 8 anti pad), 8 texts, 10 drawings, 11 their pieces, 13 arcs, 14 footprints ([23] bit 0: a via), 17 types
+  (footprints in [14..45], each twice), 22 parts (word 16: cluster), 52 to 55 poured copper, 56 and 57 films, 27, 29, 60, 61, 62 and 64 tracks,
+  68 clusters, 69 layers (31 records: [0] flags, [2] kind, name at 12, [11] direction, [12] to [15] silk, paste, mask,
+  assembly, [16] thickness, [17] copper, [18] epsilon as f32).
+- Rules lie in 26 pages of {start, end, count}; the index of one is (pointer − start − 8) / size, with the sizes 41: 188, 42: 84, 45: 124,
+  46: 40, 48: 864. List 41 has 29 distances, 4 of the same net, three widths; 48 the pairs (longest at word 5, gap 7, number
+  144, width 145 as f64); 67 says what a rule is for (3 all, 22 a part, 23 a net, 24 a connection, 66 a class).
+
+## Schematics
+
+Compared were what the text says, what the file of PADS says, and the nets that our own schematic has at the end. All 23
+files of PADS Logic give the same design as their export as text, and three larger texts have the 51, 28
+and 65 nets of the original with the same pins.
+
+- Text: `*PADS-LOGIC-V9.0*` and `*PADS-POWERLOGIC-…`, from version 5.2 on. Parts are called `U1-A` (gate) or `P1-3`
+  (pin of a connector).
+- File: head `00 FE`, version 0x0D. Tables of 28 bytes for each list: 21 lists for the design, then 24 for each sheet. The unit is
+  2 mil. The byte 22 of a pin has its angle (bit 0) and mirror (1 and 2), 23 and 24 how number and name stand
+  (bit 0 upright, 16 middle, 32 right). Arcs of mirrored drawings can be out of date.
+- Pictures (OLE) lie behind the last sheet: count, class, size, a compound file. The sections 13 and 23 were empty everywhere.
+- `partner.rs` in `ecad-formats` finds the board of a schematic by the names of parts and nets, as neither names the
+  other, and `copies` knows a file and its export as text for the same design.
+
+## Libraries
+
+Several files make up one: `.p` types of parts, `.d` footprints, `.c` drawings of symbols, `.l` lines. `library::import` joins those of
+the same name and takes what they need from others in the folder. The `.c`, `.d` and `.p` of programs in C are told apart by
+their content.
+
+- `.d`: `NAME I|M x y attributes labels pieces texts pins stacks maxlayers`; `I` are mils, `M` millimetres. Pieces are `KIND corners width layer last`
+  (`last` is the line style, the pin of copper, or the bits of a keepout: 1 parts, 2 tracks and copper, 4 poured, 8
+  vias, 16 test points). Rows of a stack: `RF corner angle length offset` has the corner **first**, other than in `.asc`.
+- `.p`: `NAME footprints(with :) I|M family attributes gates signals pinmap flag`. The footprints can be missing.
+- `.c`: as in the text of a schematic. `PIN`, `PINSHORT`, `PINB`, `PINORB` and `PINVRTS` come with PADS and are drawn by us; `PINIEB` is not.
+- The files of PADS itself: 24 bytes of head (u16 6, u32 room, u32 count at 8), a directory of 64 bytes for each room (u32,
+  offset, length, number, time, name), then the records. Deleted records stay without an entry.
+  `.pd9`: name[41], unit, u16 pins, stacks, attributes, labels; then pins 32, stacks 20, rows 24, attributes (`name\x01value\0`), labels 36
+  bytes, then the drawing. `.pt9`: name[41], gates at 48, footprints 52, family 54, prefix 58, from 186 the pins of each gate, then
+  the names of the footprints, 41 bytes each.
+- Measured: all 56 footprints of one `.pd9` to the last byte, 35 types; 446 text files of six public designs. One footprint is there in both forms and
+  differs by 1 nm.
+- **Not read:** the contents of `.ld9` and `.ln9`, as every sample was empty, and names of pins in `.pt9`, never seen filled. Such parts get a plain box as
+  symbol, and the report says to export the library as `.c`.

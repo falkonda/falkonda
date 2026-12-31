@@ -320,6 +320,12 @@ pub struct Design {
 }
 
 impl Design {
+    /// Whether it has types of parts or drawings of them, but nothing on its sheets.
+    pub fn is_bare(&self) -> bool {
+        let is_empty = |s: &Sheet| *s == Sheet { name: s.name.clone(), ..Sheet::default() };
+        !(self.types.is_empty() && self.drawings.is_empty()) && self.sheets.iter().all(is_empty)
+    }
+
     pub fn skip(&mut self, what: &str) {
         *self.skipped.entry(what.to_owned()).or_default() += 1;
     }

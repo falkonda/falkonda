@@ -6,12 +6,13 @@ use crate::design::{Decal, Design, Label, Owner, Part, PartType, Show, Text};
 use crate::logic::design as logic;
 use crate::logic::library::{self as kinds, Kind};
 use crate::logic::symbol::{self, Maker};
+use crate::logic::text as logic_text;
 use crate::{PROGRAM, board, text};
 use ecad_import::board::{Footprint, Layer, LayerSet, Pad};
 use ecad_import::letters::plain;
 use ecad_import::schematic::{Field, Symbol};
 use ecad_import::{Level, Library, Report};
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 /// What a file of a library holds.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -57,6 +58,11 @@ pub fn content(name: &str, data: &[u8]) -> Option<(Content, bool)> {
     all.iter().find(|a| rest.starts_with(a.0)).map(|a| (a.1, true))
 }
 
+/// Whether a file is a library, or belongs to one.
+pub fn is_one(name: &str, data: &[u8]) -> bool {
+    content(name, data).is_some() || Shelf::default().add_bare(data).is_some()
+}
+
 /// A label from its name and flags: what to show, and whether it always is to be read from below.
 pub(crate) fn label(name: &str, look: Text, flags: i32) -> Label {
     let text = match name {
@@ -91,7 +97,7 @@ struct Shelf {
 
 impl Shelf {
     fn add(&mut self, name: &str, data: &[u8]) -> Option<()> {
-        let (content, is_text) = content(name, data)?;
+        let Some((content, is_text)) = content(name, data) else { return self.add_bare(data) };
         if !is_text {
             return self.add_own(content, name, data);
         }
@@ -122,6 +128,18 @@ impl Shelf {
         if odd > 0 {
             *self.odd.entry(what).or_default() += odd;
         }
+        Some(())
+    }
+
+    /// Adds an exported design that has no parts, but what parts are made of.
+    fn add_bare(&mut self, data: &[u8]) -> Option<()> {
+        if let Some(design) = logic_text::read(data).filter(logic::Design::is_bare) {
+            self.drawings.extend(design.drawings);
+            self.kinds.extend(design.types.into_values().map(|of| Kind { of, names: Vec::new() }));
+            return Some(());
+        }
+        let design = text::read(data).filter(Design::is_bare)?;
+        self.footprints.extend(design.decals);
         Some(())
     }
 
@@ -175,24 +193,123 @@ impl Shelf {
     }
 }
 
-/// The parts of a library, which can be in several files. `None` if one of them is something else.
-pub fn import(files: &[(&str, &[u8])]) -> Option<Library> {
+/// Where a file is and what it is called: `Lib/Common`, without the ending and in small letters, as
+/// Windows does not tell them from large ones.
+fn family(path: &str) -> String {
+    let start = path.rfind(['/', '\\']).map_or(0, |i| i + 1);
+    let end = path[start..].rfind('.').map_or(path.len(), |i| start + i);
+    path[..end].to_lowercase()
+}
+
+fn folder(path: &str) -> &str {
+    path.rfind(['/', '\\']).map_or("", |i| &path[..i])
+}
+
+/// The libraries in these files, each with the path of its first file. Files of the same name make
+/// up one library. What it names but does not have comes from the others in its folder. `only` is
+/// the path of a file whose library is wanted alone.
+pub fn import(files: &[(&str, &[u8])], only: Option<&str>) -> Vec<(String, Library)> {
+    let mut shelves: Vec<(String, &str, Shelf)> = Vec::new();
+    for (path, data) in files {
+        let family = family(path);
+        let known = shelves.iter().position(|s| s.0 == family);
+        let mut new = Shelf::default();
+        let shelf = known.map_or(&mut new, |i| &mut shelves[i].2);
+        if shelf.add(path, data).is_some() && known.is_none() {
+            shelves.push((family, path, new));
+        }
+    }
+    let only = only.map(family);
+    let is_wanted = |family: &String| only.as_ref().is_none_or(|o| o == family);
+    let mut fills = Vec::new();
+    // Where each thing is, by the folder and its name.
+    let mut footprints: HashMap<(&str, &str), &Decal> = HashMap::new();
+    let mut drawings: HashMap<(&str, &str), &logic::Drawing> = HashMap::new();
+    for (_, path, shelf) in &shelves {
+        for d in &shelf.footprints {
+            footprints.entry((folder(path), &d.name)).or_insert(d);
+        }
+        for d in shelf.drawings.values() {
+            drawings.entry((folder(path), &d.name)).or_insert(d);
+        }
+    }
+    for (family, path, shelf) in &shelves {
+        if is_wanted(family) {
+            fills.push(shelf.missing(folder(path), &footprints, &drawings));
+        }
+    }
+    let wanted = shelves.into_iter().filter(|s| is_wanted(&s.0));
+    let make = |((_, path, mut shelf), (footprints, drawings)): ((_, &str, Shelf), (Vec<_>, Vec<_>))| {
+        shelf.footprints.extend(footprints);
+        shelf.drawings.extend(drawings);
+        (path.to_owned(), shelf.library())
+    };
+    wanted.zip(fills).map(make).collect()
+}
+
+/// The one library that all these files are, whatever they are called.
+pub fn import_as_one(files: &[(&str, &[u8])]) -> Option<Library> {
     let mut shelf = Shelf::default();
-    for (name, data) in files {
-        shelf.add(name, data)?;
+    let added = files.iter().filter(|(path, data)| shelf.add(path, data).is_some()).count();
+    (added > 0).then(|| shelf.library())
+}
+
+/// Whether the library of this file has all that it names, without others in its folder.
+pub fn is_whole(files: &[(&str, &[u8])], only: &str) -> bool {
+    let own = family(only);
+    let mut shelf = Shelf::default();
+    for (path, data) in files.iter().filter(|f| family(f.0) == own) {
+        shelf.add(path, data);
     }
-    if files.is_empty() {
-        return None;
+    let footprints: HashSet<&str> = shelf.footprints.iter().map(|d| d.name.as_str()).collect();
+    let mut kinds = shelf.kinds.iter();
+    kinds.all(|k| {
+        let mut drawings = k.of.gates.iter().flat_map(|g| &g.variants).map(|v| &v.drawing);
+        k.of.footprints.iter().all(|f| footprints.contains(&**f))
+            && drawings.all(|d| shelf.drawings.contains_key(d))
+    })
+}
+
+impl Shelf {
+    /// What it names without having it, as far as the folder has that.
+    fn missing(
+        &self,
+        folder: &str,
+        footprints: &HashMap<(&str, &str), &Decal>,
+        drawings: &HashMap<(&str, &str), &logic::Drawing>,
+    ) -> (Vec<Decal>, Vec<(String, logic::Drawing)>) {
+        let own: HashSet<&str> = self.footprints.iter().map(|d| d.name.as_str()).collect();
+        let named = self.kinds.iter().flat_map(|k| &k.of.footprints).map(String::as_str);
+        let named: BTreeSet<&str> = named.filter(|n| !own.contains(n)).collect();
+        let more = named.into_iter().filter_map(|n| footprints.get(&(folder, n)));
+        let more: Vec<Decal> = more.map(|d| (*d).clone()).collect();
+        let mut out: BTreeMap<String, logic::Drawing> = BTreeMap::new();
+        let gates = self.kinds.iter().flat_map(|k| &k.of.gates).flat_map(|g| &g.variants);
+        let pins = self.drawings.values().flat_map(|d| &d.pins).map(|p| &p.drawing);
+        let mut open: Vec<&String> = gates.map(|v| &v.drawing).chain(pins).collect();
+        while let Some(name) = open.pop() {
+            if self.drawings.contains_key(name) || out.contains_key(name) {
+                continue;
+            }
+            if let Some(d) = drawings.get(&(folder, name)) {
+                out.insert(name.clone(), (*d).clone());
+                open.extend(d.pins.iter().map(|p| &p.drawing));
+            }
+        }
+        (more, out.into_iter().collect())
     }
-    let mut out = Library { source: PROGRAM.to_owned(), ..Library::default() };
-    shelf.tell(&mut out.report);
-    let pins = shelf.footprints.iter().map(|d| {
-        (d.name.clone(), d.pins.iter().map(|p| p.name.clone()).collect())
-    });
-    let pins = pins.collect();
-    let names = shelf.make_footprints(&mut out);
-    shelf.make_symbols(&names, &pins, &mut out);
-    Some(out)
+
+    fn library(mut self) -> Library {
+        let mut out = Library { source: PROGRAM.to_owned(), ..Library::default() };
+        self.tell(&mut out.report);
+        let pins = self.footprints.iter().map(|d| {
+            (d.name.clone(), d.pins.iter().map(|p| p.name.clone()).collect())
+        });
+        let pins = pins.collect();
+        let names = self.make_footprints(&mut out);
+        self.make_symbols(&names, &pins, &mut out);
+        out
+    }
 }
 
 /// A footprint with the names of its pins, if a type gives them others.
@@ -202,7 +319,14 @@ impl Shelf {
     /// Gives the names that the footprints have here.
     fn make_footprints(&mut self, out: &mut Library) -> HashMap<Key, String> {
         let mut seen = HashSet::new();
-        self.footprints.retain(|d| seen.insert(d.name.clone()));
+        self.footprints.retain(|d| {
+            let is_new = seen.insert(d.name.clone());
+            if !is_new {
+                let text = "Footprints that are there twice, of which only the first one is used";
+                out.report.item(Level::Lost, text, d.name.as_str());
+            }
+            is_new
+        });
         let mut keys: Vec<Key> = Vec::new();
         let mut heights: HashMap<Key, &str> = HashMap::new();
         for k in &self.kinds {
@@ -284,7 +408,13 @@ impl Shelf {
         let mut used: HashSet<String> = HashSet::new();
         for k in &mut self.kinds {
             let is_sign = !matches!(k.of.role, logic::Role::Part | logic::Role::Connector);
-            if is_sign || !taken.insert(k.of.name.to_lowercase()) {
+            if !is_sign && !taken.insert(k.of.name.to_lowercase()) {
+                let text = "Parts that are there twice, of which only the first one is used";
+                out.report.item(Level::Lost, text, k.of.name.as_str());
+                continue;
+            }
+            if is_sign {
+                used.extend(k.of.gates.iter().flat_map(|g| &g.variants).map(|v| v.drawing.clone()));
                 continue;
             }
             if k.of.gates.iter().all(|g| g.pins.is_empty()) && k.of.signals.is_empty() {

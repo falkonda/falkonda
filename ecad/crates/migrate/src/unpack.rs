@@ -11,7 +11,7 @@ const MOST_IN_ALL: u64 = 1 << 32;
 
 /// The files that are designs of other programs. The rest of a project comes along with them.
 const DESIGNS: &[&str] =
-    &["prjpcb", "schdoc", "pcbdoc", "cmpcbdoc", "cspcbdoc", "swpcbdoc", "brd", "sch"];
+    &["prjpcb", "schdoc", "pcbdoc", "cmpcbdoc", "cspcbdoc", "swpcbdoc", "brd", "sch", "pcb"];
 
 /// The content of a zip in a folder of its own, which goes away with this.
 #[derive(Debug)]
@@ -51,7 +51,7 @@ pub fn is_packed(path: &Path) -> bool {
 
 /// Whether there are parts in a zip, as part sites give them.
 pub fn has_parts(path: &Path) -> bool {
-    const PARTS: &[&str] = &["schlib", "pcblib", "intlib", "lbr", "kicad_sym", "kicad_mod"];
+    const PARTS: &[&str] = &["schlib", "pcblib", "intlib", "lbr", "kicad_sym", "kicad_mod", "p", "pt9", "pd9"];
     let zip = File::open(path).map(|f| zip::ZipArchive::new(io::BufReader::new(f)));
     zip.is_ok_and(|zip| zip.is_ok_and(|zip| has(&zip, PARTS)))
 }

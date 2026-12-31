@@ -10,9 +10,14 @@ fn main() {
         args.map(|f| (f.clone(), std::fs::read(&f).expect("a file"))).collect();
     let all: Vec<(&str, &[u8])> =
         files.iter().map(|(name, data)| (name.as_str(), data.as_slice())).collect();
-    let Some(library) = ecad_pads::library::import(&all) else { return println!("no library") };
+    for (path, library) in ecad_pads::library::import(&all, None) {
+        show(&path, &library, &folder);
+    }
+}
+
+fn show(path: &str, library: &ecad_import::Library, folder: &str) {
     let pads: usize = library.board.footprints.iter().map(|f| f.pads.len()).sum();
-    println!("{} symbols, {} footprints, {pads} pads", library.symbols.len(), library.board.footprints.len());
+    println!("{path}: {} symbols, {} footprints, {pads} pads", library.symbols.len(), library.board.footprints.len());
     for n in &library.report.notes {
         println!("  {}", n.line());
     }

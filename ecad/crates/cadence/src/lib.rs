@@ -2,13 +2,13 @@
 
 pub mod allegro;
 pub mod capture;
-mod pair;
+mod names;
 
 use allegro::file::{File, Role};
 use capture::Design;
 use ecad_import::board::Islands;
 use ecad_import::{Compound, Import, Level, Library, Report, Severity};
-pub use pair::Names;
+pub use names::names;
 
 pub const PROGRAM: &str = "Allegro";
 
@@ -80,7 +80,7 @@ pub fn import_pair(
         None => (open(other)?, one),
     };
     let mut out = capture::import(name, design, files)?;
-    pair::add(&mut out, board(name, data)?);
+    ecad_import::pair::add_board(&mut out, board(name, data)?, "OrCAD");
     Some(out)
 }
 

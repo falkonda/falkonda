@@ -6,8 +6,11 @@ pub mod design;
 pub mod library;
 pub mod logic;
 pub mod text;
+#[cfg(test)]
+mod tests;
 mod tree;
 
+use ecad_import::pair::{self, Names};
 use ecad_import::{Import, Level, Severity};
 
 pub const PROGRAM: &str = "PADS";
@@ -26,14 +29,40 @@ pub fn trouble(data: &[u8]) -> Option<String> {
     logic::binary::trouble(data)
 }
 
+/// What a design calls its parts and nets. `None` if the file is something else.
+pub fn names(data: &[u8]) -> Option<Names> {
+    if logic::is_one(data) {
+        let design = logic::read(data)?;
+        let parts = design.sheets.iter().flat_map(|s| &s.parts);
+        let parts = parts.map(|p| design.types.get(&p.kind).map_or(&*p.name, |t| p.reference(t)));
+        let nets = design.sheets.iter().flat_map(|s| &s.nets).map(|n| n.name.as_str());
+        return Some(Names::new(false, parts, nets));
+    }
+    let design = text::read(data).or_else(|| binary::read(data))?;
+    let parts = design.parts.iter().map(|p| p.name.as_str());
+    Some(Names::new(true, parts, design.nets.iter().map(|n| n.name.as_str())))
+}
+
+/// A schematic with its board, whichever of the two is the first.
+pub fn import_pair(name: &str, one: &[u8], other: &[u8]) -> Option<Import> {
+    let (schematic, board) = if logic::is_one(one) { (one, other) } else { (other, one) };
+    if !logic::is_one(schematic) || logic::is_one(board) {
+        return None;
+    }
+    let (mut out, board) = (import(name, schematic)?, import(name, board)?);
+    pair::add_board(&mut out, board, PROGRAM);
+    Some(out)
+}
+
 /// A board or a schematic. `None` if the file is something else.
 pub fn import(name: &str, data: &[u8]) -> Option<Import> {
     if logic::is_one(data) {
-        return Some(logic::convert(name, &logic::read(data)?));
+        let design = logic::read(data).filter(|d| !d.is_bare())?;
+        return Some(logic::convert(name, &design));
     }
     let of_text = text::read(data);
     let is_binary = of_text.is_none();
-    let design = of_text.or_else(|| binary::read(data))?;
+    let design = of_text.or_else(|| binary::read(data)).filter(|d| !d.is_bare())?;
     let mut c = board::convert(&design);
     let mut out = Import { name: name.to_owned(), source: PROGRAM.to_owned(), ..Import::default() };
     for name in c.board.repair_courtyards() {

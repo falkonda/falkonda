@@ -582,6 +582,14 @@ pub struct Design {
 }
 
 impl Design {
+    /// Whether it has footprints, but nothing on the board.
+    pub fn is_bare(&self) -> bool {
+        !self.decals.is_empty()
+            && self.parts.is_empty()
+            && self.items.is_empty()
+            && self.nets.is_empty()
+    }
+
     pub fn values_of<'a>(&'a self, owner: &'a Owner) -> impl Iterator<Item = (&'a str, &'a str)> {
         self.values.iter().filter(move |v| v.0 == *owner).map(|v| (v.1.as_str(), v.2.as_str()))
     }
