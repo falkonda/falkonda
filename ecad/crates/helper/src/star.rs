@@ -177,7 +177,7 @@ pub fn tie(design: &mut Design, sheet: usize, names: &[String], bridge: Bridge) 
         };
         room.take(&shape);
     }
-    let plan = Plan { sheet, things, joins: Vec::new(), names: Default::default() };
+    let plan = Plan { sheet, things, joins: Vec::new(), splits: Vec::new(), names: Default::default() };
     match carry_out(design, "Net tie", &nets, &[plan]) {
         Err(EditError::Unsupported(_, _)) => Ok(Err("There is no room to draw it here without touching other wires".to_owned())),
         all => all.map(Ok),

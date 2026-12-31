@@ -2862,6 +2862,7 @@ dependencies = [
  "ecad-board",
  "ecad-casing",
  "ecad-compute",
+ "ecad-edit",
  "ecad-flex",
  "ecad-geom",
  "ecad-library",

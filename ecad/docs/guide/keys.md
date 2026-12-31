@@ -53,6 +53,7 @@ two buttons at the thumb of a mouse can be chosen like keys. It says at once wha
 | `Shift F9` | comments, and the design review |
 | `F10` | power and thermal analysis |
 | `Shift F10` | bring-up of the real board |
+| `Alt F10` | conducted emissions: noise on the supply cable, and its filter |
 | `F11` | live simulation: switch the board on |
 | `Shift F11` | SPICE simulation, in plots |
 | `Alt F11` | ESD and surge: sparks, and the kick of coils |

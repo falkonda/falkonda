@@ -72,6 +72,7 @@ pub(super) fn film(does: Does) -> Option<(f32, &'static str, Draw)> {
         Command::FirstOn => (4.4, "Measure where it says. If it is wrong, it names the part.", first_on),
         Command::Encase => (4.2, "An opening that is off, and what is too tall for the lid, get a mark.", encase),
         Command::Shocks => (4.8, "A spark breaks the chip, unless a diode at the plug leads it away.", shocks),
+        Command::Conducted => (4.8, "The noise on the cable goes below the red line once a filter is at the plug.", conducted),
         Command::Broken => (4.6, "One part after the other breaks, and the list says what happens then.", broken),
         Command::Ages => (4.4, "The shortest line goes first. It says what would help.", ages),
         Command::Plots => (3.8, "Click a wire to see its voltage.", plots),
@@ -1073,6 +1074,28 @@ fn first_on(s: &mut Stage) {
     }
     let found = s.since(2.4, 0.5);
     s.dot(PLACES[0].0, 11.0, theme::ERROR.fade(0.55 * found));
+}
+
+/// A spectrum on a cable, the limit above which it is too loud, and a coil that brings it below.
+fn conducted(s: &mut Stage) {
+    s.field([10.0, 8.0], [126.0, 64.0], 2.0, theme::GROUND);
+    let quiet = s.since(2.6, 0.7);
+    s.line(&[[10.0, 30.0], [44.0, 40.0], [78.0, 40.0], [78.0, 36.0], [126.0, 36.0]], 1.8, theme::ERROR);
+    let heights = [44.0, 38.0, 33.0, 24.0, 20.0, 23.0, 16.0, 12.0, 14.0, 9.0];
+    for (i, high) in heights.into_iter().enumerate() {
+        let x = 18.0 + 11.0 * i as f32;
+        let up = s.since(0.3 + 0.08 * i as f32, 0.3);
+        let high = high * up * (1.0 - quiet * (0.35 + 0.045 * i as f32));
+        s.line(&[[x, 64.0], [x, 64.0 - high]], 2.2, if quiet > 0.5 { good() } else { theme::TEXT });
+    }
+    // The plug at the left, the converter at the right, and the filter between them.
+    s.line(&[[18.0, 84.0], [112.0, 84.0]], 2.0, front());
+    s.field([8.0, 74.0], [20.0, 94.0], 2.0, theme::CONTROL);
+    chip(s, [114.0, 84.0]);
+    let there = s.since(2.0, 0.4);
+    s.field([54.0, 77.0], [72.0, 91.0], 2.0, Color::hex(0x44506B).fade(there));
+    s.line(&[[40.0, 84.0], [40.0, 94.0]], 2.0, front().fade(there));
+    s.dot([40.0, 88.0], 4.0, good().fade(there));
 }
 
 fn shocks(s: &mut Stage) {
