@@ -1500,6 +1500,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "ecad-diptrace"
+version = "0.2.0"
+dependencies = [
+ "ecad-board",
+ "ecad-geom",
+ "ecad-import",
+ "ecad-poly",
+ "ecad-project",
+ "ecad-schematic",
+ "ecad-text",
+ "encoding_rs",
+]
+
+[[package]]
 name = "ecad-draft"
 version = "0.2.0"
 dependencies = [
