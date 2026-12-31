@@ -112,9 +112,12 @@ pub fn field_name(name: &str, i: usize) -> String {
 fn pattern_of(p: &Part, size: (i64, i64), details: &[PadDetail]) -> Pattern {
     let scaled = |v: i64, size: i64| (v as f64 * size as f64 / 10_000.0).round() as i64;
     let at = |x: i64, y: i64| point(scaled(x, size.0), scaled(y, size.1));
-    let pads = p.pads.iter().enumerate().map(|(i, q)| {
+    // The first and the last one are none.
+    let count = p.pads.len().saturating_sub(1);
+    let pads = p.pads.iter().enumerate().take(count).skip(1).map(|(i, q)| {
         let r = &q.row;
         let more = details.get(i).map(|d| &d.row);
+        let own_turn = quarters(i64::from(r.flag(0)));
         Pad {
             number: r.text(5).to_owned(),
             name: r.text(6).to_owned(),
@@ -124,7 +127,7 @@ fn pattern_of(p: &Part, size: (i64, i64), details: &[PadDetail]) -> Pattern {
             hole: point(r.int(9), if r.int(11) == 1 { r.int(10) } else { r.int(9) }),
             form: form(r.int(13)),
             corner: more.map_or(0.0, |m| real(m.int(0)) / 100.0),
-            angle: more.map_or(Angle::ZERO, |m| radians(m.int(1))),
+            angle: more.map_or(own_turn, |m| radians(m.int(1)) + own_turn),
             offset: more.map_or(pt(0, 0), |m| point(m.int(2), m.int(3))),
             corners: q.corners.iter().map(|c| point(c.int(0), c.int(1))).collect(),
             is_smd: r.flag(12),

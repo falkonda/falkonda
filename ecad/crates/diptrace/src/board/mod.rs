@@ -13,6 +13,7 @@ use crate::pattern::{Pens, arc, keepout};
 use ecad_geom::{Angle, Geometry, Nm, Pt, pt};
 use ecad_import::board::*;
 use ecad_import::{Level, Report, Rules};
+use std::collections::{HashMap, HashSet};
 
 pub struct Converted {
     pub board: Board,
@@ -159,15 +160,23 @@ impl<'a> Converter<'a> {
     fn traces(&mut self) {
         for (net, n) in self.file.nets.iter().enumerate() {
             let net = self.nets[net];
+            // Points keep a via after their track has gone back to one layer. Those are not drilled.
+            let mut layers: HashMap<(i64, i64), HashSet<i64>> = HashMap::new();
+            for w in n.traces.iter().flat_map(|(_, points)| points.windows(2)) {
+                for p in w {
+                    layers.entry((p.int(0), p.int(1))).or_default().insert(w[1].int(2));
+                }
+            }
+            let is_drilled = |p: &Row| layers.get(&(p.int(0), p.int(1))).is_some_and(|l| l.len() > 1);
             for (_, points) in &n.traces {
-                self.trace(points, net);
+                self.trace(points, net, &is_drilled);
             }
         }
     }
 
-    fn trace(&mut self, points: &[Row], net: Net) {
+    fn trace(&mut self, points: &[Row], net: Net, is_drilled: &dyn Fn(&Row) -> bool) {
         let at = |p: &Row| point(p.int(0), p.int(1));
-        for p in points.iter().filter(|p| p.flag(6)) {
+        for p in points.iter().filter(|p| p.flag(6) && is_drilled(p)) {
             self.via(at(p), nm(p.int(5)), nm(p.int(10)), (p.int(11), p.int(12)), net);
         }
         let mut i = 1;
