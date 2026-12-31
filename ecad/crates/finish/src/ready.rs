@@ -207,3 +207,29 @@ fn has_outline(board: &Board) -> bool {
 fn has_stack(board: &Board) -> bool {
     ecad_board::has_chosen_stack(&board.doc)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use ecad_geom::{MM, pt};
+
+    #[test]
+    fn supplies_lie_below_a_chip_that_got_its_place_later() {
+        let ready = ready(crate::share::tests::board(), &Drawn::default(), true, Some(6)).unwrap();
+        let mut board = ready.board.clone();
+        let chip = board.footprints.iter().find(|f| f.reference() == "U1").unwrap().node;
+        board.edit("Place", |e| e.translate(&[chip], pt(7 * MM, 7 * MM))).unwrap();
+        ready.add_ground(&mut board).unwrap();
+        for name in ["+1V0", "+1V8", "+2V5", "+3V3"] {
+            let own: Vec<_> = board.zones.iter().filter(|z| board.nets[z.net.0 as usize] == name).collect();
+            assert!(!own.is_empty(), "{name} has no area");
+            let pads = board.footprints.iter().filter(|f| f.node == chip).flat_map(|f| &f.pads).filter(|p| board.nets[p.net.0 as usize] == name);
+            for pad in pads {
+                assert!(own.iter().any(|z| ecad_poly::ring_contains(z.outline[0].points(), pad.position)), "{name} doesn't reach pin {}", pad.number);
+            }
+        }
+        // The ones from before are gone.
+        let was: Vec<NodeId> = ready.laid.clone();
+        assert!(!was.is_empty() && board.zones.iter().all(|z| !was.contains(&z.node)));
+    }
+}

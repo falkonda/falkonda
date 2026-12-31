@@ -163,7 +163,8 @@ fn finds_a_free_place_near_a_point() {
 
 #[test]
 fn undo_goes_back_exactly() {
-    for board in [board(), channels()] {
+    let rule = r#"(version 1) (rule "x" (constraint length (max 30mm)) (condition "A.fromTo('U1-*','U2-*')"))"#;
+    for board in [board(), channels(), ball_grid(""), far_apart(rule)] {
         undo_goes_back_on(&board);
     }
 }
@@ -1937,4 +1938,26 @@ fn room_for_a_track_costs_only_where_there_is_too_little_or_too_much() {
     let line = |x: [i32; 3]| spans::out_of_line(x.map(|x| pt(x * MM, 0)));
     assert_eq!(line([0, 10, 20]), 0.0);
     assert!(line([0, 20, 10]) > 0.0 && line([10, 0, 20]) > 0.0);
+}
+
+#[test]
+fn room_around_a_chip_with_many_signals_stays_free() {
+    let board = ball_grid("");
+    let problem = Problem::new(&board, Roles::of(&board), &Options { both_sides: true, ..Options::default() });
+    let part = |name: &str| problem.parts.iter().position(|p| p.node == node(&board, name)).unwrap() as u32;
+    let (chip, small) = (part("U1"), part("C1"));
+    let around = problem.throughs.iter().find(|t| t.parts == [chip, small] && matches!(t.kind, through::Way::Around(_))).expect("84 signals on 31 mm");
+    let places = state(&problem).places.clone();
+    let cost = |x: i32| {
+        around.cost(&problem, |i| {
+            let mut at = places[i as usize];
+            at.at = if i == chip { pt(20 * MM, 15 * MM) } else { pt((20 + x) * MM, 15 * MM) };
+            at
+        })
+    };
+    // Right beside it, further away, and out of its way. Below it there is another rule.
+    assert!(cost(5) > cost(7) && cost(7) > 0.0, "{} {}", cost(5), cost(7));
+    assert_eq!([cost(0), cost(12)], [0.0; 2]);
+    // The capacitors don't do it among themselves.
+    assert!(problem.throughs.iter().all(|t| t.parts[0] == chip || !matches!(t.kind, through::Way::Around(_))));
 }
