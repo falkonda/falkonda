@@ -25,7 +25,14 @@ pub enum Kind {
 }
 
 impl Kind {
-    fn new(bytes: &[u8]) -> Option<Kind> {
+    pub fn bytes(&self) -> Vec<u8> {
+        match self {
+            Kind::Known(number) => number.to_le_bytes().to_vec(),
+            Kind::Own(bytes) => bytes.to_vec(),
+        }
+    }
+
+    pub fn new(bytes: &[u8]) -> Option<Kind> {
         /// Long ones that end so are short ones.
         const REST: [u8; 12] = [0xFB, 0x34, 0x9B, 0x5F, 0x80, 0, 0, 0x80, 0, 0x10, 0, 0];
         match bytes {

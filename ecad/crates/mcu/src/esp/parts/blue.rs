@@ -41,6 +41,8 @@ const PLACE: u32 = 0xF_FFFF;
 /// In a link: the message to send isn't there yet, and the buffer is still free.
 const UNSENT: u32 = 1 << 26;
 const FREE: u32 = 1 << 27;
+/// In a link that looks for somebody: it has asked that one to be joined.
+const ASKED: u32 = 1 << 20;
 /// In a link, where the program leaves room: the numbers of what it sends and waits for, and whether something
 /// without content is on its way.
 const SENT_ODD: u32 = 1 << 24;
@@ -267,6 +269,7 @@ impl Parts {
                     self.set(NEXT, next);
                     space.store(plan + 40, 4, 0);
                     let role = word(space, plan + 4) >> 20 & 15;
+                        if !matches!(role, 7) && std::env::var("DBG").is_ok() { let l: Vec<String> = (0..18).map(|k| format!("{:08x}", word(space, plan + 4*k))).collect(); eprintln!("P {at} {}", l.join(" ")); let l: Vec<String> = (0..30).map(|k| format!("{:08x}", word(space, link + 4*k))).collect(); eprintln!("L {}", l.join(" ")); let tx = word(space, link) & PLACE; if tx != 0 { eprintln!("T {:02x?}", message_at(tx, space)); let n = word(space, RAM|tx) & PLACE; if n != 0 { eprintln!("T2 {:02x?}", message_at(n, space)); } } }
                     if late > 60 {
                         // Too late for it.
                         space.store(plan + 40, 4, 1 << 30);
@@ -291,7 +294,7 @@ impl Parts {
                             }
                             None => (self.blue.does, self.blue.at) = (Does::Ends, until),
                         }
-                    } else if role == 7 {
+                    } else if matches!(role, 7 | 8) {
                         // It listens as long as the link says.
                         let until = at + u64::from(word(space, link + 44) & 0x3FFF_FFFF);
                         match self.blue.neighbours.next(channel, at + READY, until) {
@@ -374,6 +377,13 @@ impl Parts {
                     self.blue.does = Does::Ends;
                     if question[0] & 15 == 5 {
                         self.blue.neighbours.join(&question, at);
+                        // The program looks here whether it went out, and there how much later the first talk may begin.
+                        let says = word(space, link + 24) | ASKED;
+                        space.store(link + 24, 4, says);
+                        let chain = RAM | word(space, link) & PLACE;
+                        let buffer = RAM | word(space, chain + 4) & PLACE;
+                        let later = space.load(buffer + 26, 2).unwrap_or(0);
+                        space.store(buffer + 14, 2, later);
                     } else if let Some(who) = question.get(8..14).and_then(|w| w.first_chunk())
                         && let Some(more) = self.blue.neighbours.more(*who)
                     {
@@ -429,10 +439,9 @@ impl Parts {
             return None;
         }
         let (own, is_random) = self.own_address(link, space);
-        question[2..8].copy_from_slice(&own);
-        question[8..14].copy_from_slice(who);
         question[0] = question[0] & 0x3F | u8::from(is_random) << 6 | (message[0] >> 6 & 1) << 7;
-        Some(question)
+        let rest = question.len() - 12;
+        Some([&question[..2], &own, who, &question[2..rest]].concat())
     }
 
     /// Its own address, and whether it was drawn.

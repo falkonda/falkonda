@@ -3,6 +3,7 @@
 
 pub mod frames;
 pub mod handset;
+pub mod sensor;
 pub mod keys;
 pub mod net;
 pub mod phone;
