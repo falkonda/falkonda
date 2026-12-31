@@ -107,8 +107,8 @@ impl Parts {
         let old = self.pins;
         self.pins =
             Pins { watched: old.watched, around: old.around, does: old.does, ..Pins::default() };
-        if self.model() == Model::S3 {
-            // By table 2-1 of its sheet: only those of the flash are held high, and the last two that choose the start low.
+        if self.model().is_like_s3() {
+            // By table 2-1 of their sheets: only those of the flash are held high, and the last two that choose the start low.
             for pin in (0..self.pin_count() as u32).filter(|p| !(26..=32).contains(p)) {
                 let at = base::MUX + 4 + pin * 4;
                 self.set(at, self.get(at) & !(1 << 8) | u32::from(matches!(pin, 45 | 46)) << 7);
@@ -163,7 +163,11 @@ impl Parts {
             }
         }
         // The small part that stays on in sleep can take over the first eight, and more in the older chips.
-        if self.model() == Model::S3 {
+        if self.model().is_like_s3() {
+            if let Some(part) = self.s2_voltage(k).filter(|_| self.model() == Model::S2) {
+                self.pins.takes[p] = NOTHING;
+                return Pin::Part(part);
+            }
             if let Some((is_on, level, is_open, pull)) = self.s3_low_pin(k) {
                 self.pins.takes[p] = NOTHING;
                 return shape(is_on, level, is_open, pull);
@@ -197,6 +201,8 @@ impl Parts {
             _ => (NOTHING, false, false),
         };
         self.pins.takes[p] = takes;
+        // That one of the ESP32-S2 can only listen.
+        let is_on = is_on && !(p == 46 && self.model() == Model::S2);
         shape(is_on, level, is_open, mux)
     }
 
