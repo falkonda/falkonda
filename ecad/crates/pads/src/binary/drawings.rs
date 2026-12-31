@@ -144,7 +144,7 @@ impl Reader<'_> {
             }
             out.push(i);
             let (list, at) = target(r.int(12));
-            next = Some(at).filter(|_| list == list::TEXTS);
+            next = (list == list::TEXTS).then_some(at);
         }
         out
     }

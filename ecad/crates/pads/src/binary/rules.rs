@@ -94,7 +94,7 @@ fn between(i: usize) -> &'static str {
 impl<'a> Reader<'a> {
     /// The classes of nets. Which nets are in one is not known yet.
     fn classes(&mut self) {
-        let all = self.file.classes.chunks_exact(CLASS).map(Record);
+        let all = self.file.classes.as_chunks::<CLASS>().0.iter().map(|r| Record(r));
         self.design.classes = all.map(|r| (r.text(8, 48), Vec::new())).collect();
         if !self.design.classes.is_empty() {
             self.skip("the nets of the classes of nets");

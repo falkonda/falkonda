@@ -74,7 +74,8 @@ pub fn join_as_one(pieces: &[(&str, &[u8])]) -> Option<Library> {
 /// Reads the library that a file is a piece of, with those next to it that it needs.
 pub fn read_piece(path: &Path, bytes: &[u8]) -> Option<Library> {
     let name = path.to_string_lossy();
-    let with = |others: &[(String, Vec<u8>)], use_it: &dyn Fn(&[(&str, &[u8])]) -> bool| {
+    type Test<'a> = &'a dyn Fn(&[(&str, &[u8])]) -> bool;
+    let with = |others: &[(String, Vec<u8>)], use_it: Test<'_>| {
         let others = others.iter().map(|(name, data)| (name.as_str(), data.as_slice()));
         let all: Vec<_> = std::iter::once((&*name, bytes)).chain(others).collect();
         let done = use_it(&all).then(|| join(&all, Some(&name)));

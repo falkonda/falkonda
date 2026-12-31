@@ -140,7 +140,7 @@ impl<'a> File<'a> {
         // Rules have no count, so what comes after them is found by what it must look like.
         let rules = (0..MOST_RULES.min(end)).step_by(4).find(|by| {
             let numbered = |(d, _): (&[u8], usize)| {
-                d.chunks_exact(2).enumerate().all(|(i, b)| b == (i as u16).to_le_bytes())
+                d.as_chunks::<2>().0.iter().enumerate().all(|(i, b)| *b == (i as u16).to_le_bytes())
             };
             shifted(list::COUNT, *by).is_some_and(numbered)
                 && is_tree(shifted(list::TREE, *by), shifted(list::WORDS, *by))
@@ -155,7 +155,7 @@ impl<'a> File<'a> {
         for i in 0..count {
             let by = match i {
                 ..BEHIND_RULES => 0,
-                ..list::RULES => rules,
+                BEHIND_RULES..list::RULES => rules,
                 _ => classes.unwrap_or(rules),
             };
             lists.push(shifted(i, by).unwrap_or_default());
