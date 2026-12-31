@@ -120,6 +120,32 @@ How much its current changes at once is a guess. Your data sheet knows better: t
 It lists the values that nobody has checked against a data sheet. Give it the ones you know:
 `--supply VIN=12`, `--load +3V3=0.5`.
 
+## Sparks and kicks
+
+![A spark at a button: which chip breaks, and what saves it](../pictures/sparks-and-kicks.webp)
+
+You walk over a carpet and touch a plug: several thousand volts jump into your board. And each relay or motor that is switched off
+pushes back with hundreds of volts. **Sparks and kicks** (`Alt F11`, or in the list of *Simulate*) tries both.
+
+- It sends a spark into every pin that a hand or a cable reaches, as the usual test does (IEC 61000-4-2, 4 kV at metal, or choose 2 to 8).
+- It says which chip breaks, whether a protection is missing, too weak or too far away, and the smallest thing that helps.
+- It switches every relay, motor and coil off, and says if the diode for it is missing or the wrong way round.
+- A click on a line shows both places on the board, and the spark over time.
+
+How much a chip bears is taken as usual for chips. If its data sheet says more, write it into its field `ESD`, such as `8kV`.
+
+```text
+$ ecad shocks board.kicad_pcb
+Sparks of 4 kV, as in the test of IEC 61000-4-2 at metal: 5 pins got one of each sign
+
+At the edge, for hands and cables
+  J1: nothing leads sparks away
+```
+
+`--kv 8` takes stronger sparks, `--at J1.2` looks at one pin, `--table spark.csv` saves its curves, `--netlist` prints its circuit for SPICE.
+
+> It doesn't replace a test in a laboratory. It sees what breaks, not chips that only stumble and start again, and it doesn't know your case.
+
 ## First switch-on
 
 Your real board is here. **First switch-on** (`Shift F10`, or in the list of *Make*) takes you through it: what to look at, what to

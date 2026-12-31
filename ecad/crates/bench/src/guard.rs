@@ -32,10 +32,10 @@ const SURGE: [(&str, f64); 9] = [
 /// as the diode stays cooler.
 const SHORT: f64 = 0.45;
 /// Small ones for the lines of a 5 V connector, as USBLC6 and its like.
-const SMALL: (f64, f64) = (7.0, 1.2);
+pub(crate) const SMALL: (f64, f64) = (7.0, 1.2);
 
 /// The voltage from which on it lets current through, and its resistance.
-fn read(names: &str) -> (f64, f64) {
+pub(crate) fn read(names: &str) -> (f64, f64) {
     let surge = SURGE.iter().find_map(|&(family, watts)| {
         let rest = &names[names.find(family)? + family.len()..];
         let is_number = |c: char| c.is_ascii_digit() || c == '.';
