@@ -1,5 +1,6 @@
 //! Switches worked by a voltage or a current.
 
+use super::ideal::limited;
 use super::{Device, Pair, Setup, into};
 use crate::matrix::{Complex, Entry};
 use crate::state::{Phase, Sim, SmallSignal, State};
@@ -161,6 +162,10 @@ pub struct Glide {
     /// The logarithms of its resistance then.
     logs: [f64; 2],
     count: f64,
+    /// Those of LTspice have a voltage in series, which drives a current from the second end to the first
+    /// behind it, and a current that they never let through more of.
+    volts: f64,
+    limit: Option<f64>,
 }
 
 impl Glide {
@@ -184,7 +189,18 @@ impl Glide {
             off,
             logs: [log("ron", 1.0), log("roff", 1e6)],
             count: element.settings.or("m", 1.0),
+            volts: model.or("vser", 0.0),
+            limit: model.get("ilimit").filter(|limit| *limit > 0.0),
         }
+    }
+
+    /// The current through it, and how it changes with its voltage and with what works it.
+    fn law(&self, sim: &Sim) -> [f64; 3] {
+        let (conductance, change) = self.conductance(sim);
+        let volts = self.pair.voltage(sim) + self.volts;
+        let limit = self.limit.map(|limit| limit * self.count);
+        let (current, share) = limited(conductance * volts, 1.0, limit);
+        [current, conductance * share, change * volts * share]
     }
 
     /// The conductance, and how it changes with what works the switch.
@@ -204,22 +220,19 @@ impl Glide {
 
 impl Device for Glide {
     fn load(&mut self, sim: &mut Sim) {
-        let (conductance, change) = self.conductance(sim);
+        let [current, conductance, slope] = self.law(sim);
         self.pair.conduct(sim, conductance);
-        let slope = change * self.pair.voltage(sim);
-        if slope != 0.0 {
-            for (row, sign) in self.entries.iter().zip([1.0, -1.0]) {
-                sim.matrix[row[0]] += sign * slope;
-                sim.matrix[row[1]] -= sign * slope;
-            }
-            self.pair.draw(sim, -slope * sim.voltage(self.control[0], self.control[1]));
+        for (row, sign) in self.entries.iter().zip([1.0, -1.0]) {
+            sim.matrix[row[0]] += sign * slope;
+            sim.matrix[row[1]] -= sign * slope;
         }
+        let by = sim.voltage(self.control[0], self.control[1]);
+        self.pair.draw(sim, current - conductance * self.pair.voltage(sim) - slope * by);
     }
 
     fn load_small(&self, sim: &Sim, small: &mut SmallSignal) {
-        let (conductance, change) = self.conductance(sim);
+        let [_, conductance, slope] = self.law(sim);
         self.pair.small(small, conductance, 0.0);
-        let slope = change * self.pair.voltage(sim);
         for (row, sign) in self.entries.iter().zip([1.0, -1.0]) {
             small.add(row[0], sign * slope, 0.0);
             small.add(row[1], -sign * slope, 0.0);
@@ -227,13 +240,13 @@ impl Device for Glide {
     }
 
     fn current(&self, sim: &Sim, terminal: usize) -> f64 {
-        into(terminal, self.pair.voltage(sim) * self.conductance(sim).0)
+        into(terminal, self.law(sim)[0])
     }
 
     fn small_current(&self, sim: &Sim, _: &SmallSignal, x: &[Complex], terminal: usize) -> Complex {
-        let (conductance, change) = self.conductance(sim);
+        let [_, conductance, slope] = self.law(sim);
         let by = x[self.control[0]] - x[self.control[1]];
-        let slope = Complex::from(change * self.pair.voltage(sim));
-        into(terminal, Complex::from(conductance) * self.pair.small_voltage(x) + slope * by)
+        let own = Complex::from(conductance) * self.pair.small_voltage(x);
+        into(terminal, own + Complex::from(slope) * by)
     }
 }

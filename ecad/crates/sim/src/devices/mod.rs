@@ -8,6 +8,7 @@ mod channel;
 mod diode;
 mod formula;
 mod gain;
+mod ideal;
 mod jfet;
 mod junction;
 mod line;
@@ -262,6 +263,9 @@ impl<'a> Setup<'a> {
             | Kind::CurrentByVoltage { .. }
             | Kind::VoltageByCurrent { .. }
             | Kind::CurrentByCurrent { .. } => Box::new(gain::Gain::new(self, at, element)),
+            Kind::Diode if ideal::is_ideal(self.model(element)) => {
+                Box::new(ideal::Ideal::new(self, element))
+            }
             Kind::Diode => Box::new(diode::Diode::new(self, element)),
             Kind::Bipolar => Box::new(bipolar::Bipolar::new(self, element)?),
             Kind::JunctionFet => Box::new(jfet::JunctionFet::new(self, element)?),

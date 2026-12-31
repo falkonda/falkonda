@@ -488,6 +488,9 @@ impl<'a> Flattener<'a> {
                 }
             };
         }
+        if self.scopes.dialect.ltspice && matches!(kind.as_str(), "sw" | "csw") {
+            glide(&mut settings);
+        }
         let place = model.place.clone();
         self.models.push(Model { name: model.name.clone(), kind, settings, place });
         self.known_models.insert((at, &model.name), self.models.len() - 1);
@@ -504,6 +507,16 @@ impl<'a> Flattener<'a> {
         match kind {
             b'r' | b'c' | b'l' => self.passive(frame, card, &words, kind),
             b'k' => self.coupling(frame, card, &words),
+            b'i' if matches!(words.text(2), "tbl" | "table") => {
+                // A current that depends on its own voltage, in LTspice.
+                let nodes = words.nodes(2)?;
+                let across = Expr::Voltage(nodes[0].to_string(), Some(nodes[1].to_string()));
+                let points = words.words[3..].iter().map(|word| word.expr.clone());
+                let mut args = vec![across];
+                args.extend(points.collect::<Result<Vec<_>, _>>()?);
+                let expr = Expr::Call("table".to_string(), args);
+                self.behaviour(frame, card, &words, &nodes, &expr, false, false)
+            }
             b'v' | b'i' => {
                 let nodes = words.nodes(2)?;
                 let source = self.source(frame, &words)?;
@@ -790,6 +803,15 @@ impl<'a> Flattener<'a> {
         voltage: bool,
     ) -> Result<Element, String> {
         let nodes = words.nodes(2)?;
+        if let Some(table) = words.named("table").filter(|table| !table.more.is_empty()) {
+            // `G1 a b c d table=(0 0, 1 2)` of LTspice.
+            let ends = words.nodes(4)?;
+            let across = Expr::Voltage(ends[2].to_string(), Some(ends[3].to_string()));
+            let mut args = vec![across];
+            args.extend(table.all().map(|v| v.expr.clone()).collect::<Result<Vec<_>, _>>()?);
+            let expr = Expr::Call("table".to_string(), args);
+            return self.behaviour(frame, card, words, &nodes, &expr, voltage, false);
+        }
         let keys = ["value", if voltage { "vol" } else { "cur" }];
         for key in keys {
             if let Some((value, _)) = words.keyed(key, 2) {
@@ -958,6 +980,23 @@ impl<'a> Flattener<'a> {
             source.wave = Some(Wave { shape, args, repeat, delay });
         }
         Ok(source)
+    }
+}
+
+/// Switches of LTspice: below zero, the hysteresis is half of the way over which the resistance changes
+/// slowly. They can have a voltage in series and a limit of their current.
+fn glide(settings: &mut Settings) {
+    let names = if settings.has("it") || settings.has("ih") {
+        ["it", "ih", "ion", "ioff"]
+    } else {
+        ["vt", "vh", "von", "voff"]
+    };
+    let [at, reach] = [names[0], names[1]].map(|name| settings.or(name, 0.0));
+    let is_special = settings.or("vser", 0.0) != 0.0 || settings.or("ilimit", 0.0) > 0.0;
+    if reach < 0.0 || is_special && reach == 0.0 {
+        let reach = reach.abs().max(1e-3);
+        settings.set(names[2], at + reach);
+        settings.set(names[3], at - reach);
     }
 }
 
