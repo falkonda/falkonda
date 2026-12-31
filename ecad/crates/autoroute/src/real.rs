@@ -11,6 +11,7 @@ use crate::world::Piece;
 use ecad_board::{Board, NetId};
 use ecad_connect::Gap;
 use ecad_fill::filled;
+use ecad_geom::Vec2;
 use ecad_poly::{Polygon, PolySet};
 use ecad_rules::Rules;
 use std::collections::BTreeSet;
@@ -36,7 +37,7 @@ pub fn look<'a>(router: &mut Router<'a>, tidy: &Tidy<'a>, board: &Board, rules: 
     let own: BTreeSet<u32> = router.nets().into_iter().map(|n| task.on_board(n)).collect();
     gaps.retain(|g| own.contains(&g.net.0));
     for g in &gaps {
-        router.say(|| format!("open: {} from {:?} to {:?}", board.nets[g.net.0 as usize], g.ends[0], g.ends[1]));
+        router.say(|| format!("open: {} from {:?} to {:?}{}", board.nets[g.net.0 as usize], g.ends[0], g.ends[1], beside(tidy, g)));
     }
     let nets: BTreeSet<NetId> = gaps.iter().map(|g| g.net).collect();
     for net in nets {
@@ -49,4 +50,19 @@ pub fn look<'a>(router: &mut Router<'a>, tidy: &Tidy<'a>, board: &Board, rules: 
     }
     gaps.retain(|g| task.plan.counts(g.ends[0].at, g.ends[1].at));
     Seen { gaps, bridges: bridges(router.task, &board, tidy) }
+}
+
+/// What copper of the net is drawn at a gap that is so short that something must have moved away from there.
+fn beside(tidy: &Tidy, gap: &Gap) -> String {
+    const SHORT: f64 = 500_000.0;
+    let [a, b] = gap.ends.map(|e| e.at.vec());
+    if (b - a).length() > SHORT {
+        return String::new();
+    }
+    let is_own = |n: u32| tidy.task.on_board(n) == gap.net.0;
+    let is_near = |p: &Vec2| (*p - a).length().min((*p - b).length()) < SHORT;
+    let strands = tidy.strands.iter().filter(|s| is_own(s.net) && s.points.iter().any(is_near));
+    let strands = strands.map(|s| format!("\n    track of {} on {} through {:?}", s.net, s.layer, s.points));
+    let vias = tidy.vias.iter().filter(|v| is_own(v.net) && is_near(&v.at));
+    strands.chain(vias.map(|v| format!("\n    via of {} at {:?} on layers {:b}", v.net, v.at, tidy.task.layers_of(v.kind)))).collect()
 }

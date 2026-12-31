@@ -36,6 +36,7 @@ impl Piece {
 
 pub type Handle = u32;
 
+#[derive(Clone)]
 pub struct World<'a> {
     task: &'a Task,
     things: Tree,

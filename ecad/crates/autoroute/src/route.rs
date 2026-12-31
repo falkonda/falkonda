@@ -847,7 +847,7 @@ impl<'a> Router<'a> {
         route.missing - route.hopeless()
     }
 
-    fn is_open(&self, net: u32) -> bool {
+    pub fn is_open(&self, net: u32) -> bool {
         let route = &self.routes[net as usize];
         route.missing > route.hopeless()
     }
@@ -922,7 +922,7 @@ impl<'a> Router<'a> {
         let is_large = self.wanted > crate::laid::LARGE;
         let gives_up = until != GivesUp::Never;
         if lacking(self) as usize > if is_large { 0 } else { MANY } {
-            self.make_room_singly(nets, &lacking);
+            self.make_room_singly(nets, nets, &lacking);
             // The rest takes minutes there, and to move a pair helps more.
             if is_large && until == GivesUp::ForPairs && links.iter().any(|&n| self.missing_of(n) > 0) {
                 return first;
@@ -1001,8 +1001,19 @@ impl<'a> Router<'a> {
         next
     }
 
-    /// Makes room for one net after the other, and takes back what did not help.
-    fn make_room_singly(&mut self, nets: &[u32], lacking: &impl Fn(&Self) -> u32) {
+    /// Looks for ways for a few nets while all others have their copper where it was drawn. Only if more than `allowed` are
+    /// missing then, others make room. Gives the nets whose copper is counted on the grid again.
+    pub fn find_ways(&mut self, nets: &[u32], allowed: u32) -> Vec<u32> {
+        let old = self.routes.clone();
+        self.mend(nets);
+        if self.missing() > allowed {
+            self.make_room_singly(&self.nets(), nets, &|r| r.missing());
+        }
+        (0..old.len() as u32).filter(|&n| nets.contains(&n) || old[n as usize].spans != self.routes[n as usize].spans).collect()
+    }
+
+    /// Makes room for one net after the other, and takes back what did not help. `again` are the nets that may find a way after that.
+    fn make_room_singly(&mut self, nets: &[u32], again: &[u32], lacking: &impl Fn(&Self) -> u32) {
         const PRICES: [f32; 2] = [20.0, 60.0];
         /// So many nets may look for another way, and so many may wait for one.
         const STEPS: usize = 25;
@@ -1045,7 +1056,7 @@ impl<'a> Router<'a> {
                 }
             }
             self.costs.conflict = f32::INFINITY;
-            self.mend(nets);
+            self.mend(again);
             self.say(|| format!("made room one by one: {all} missing to {}", lacking(self)));
         }
         if lacking(self) >= all {
@@ -1670,13 +1681,11 @@ impl<'a> Router<'a> {
                 self.work[net as usize] = work;
                 self.looked += work;
                 self.watch.took(work);
-                self.maps.count(&self.routes[net as usize].spans, false);
-                self.maps.count(&route.spans, true);
+                self.maps.change(&self.routes[net as usize].spans, &route.spans);
                 let old = std::mem::replace(&mut self.routes[net as usize], route);
                 // Another one of the batch may have taken the same place. At first that is fine.
                 if self.round > 0 && i > 0 && self.fights(net).iter().sum::<u32>() > crossed {
-                    self.maps.count(&self.routes[net as usize].spans, false);
-                    self.maps.count(&old.spans, true);
+                    self.maps.change(&self.routes[net as usize].spans, &old.spans);
                     self.routes[net as usize] = old;
                     again.push(job);
                     continue;
@@ -2457,11 +2466,9 @@ impl<'a> Router<'a> {
                 for (&net, new) in batch.iter().zip(better).filter_map(|(net, new)| Some((net, new?))) {
                     // Nets that went before may have taken the same place.
                     let old = std::mem::replace(&mut self.routes[net as usize], new);
-                    self.maps.count(&old.spans, false);
-                    self.maps.count(&self.routes[net as usize].spans, true);
+                    self.maps.change(&old.spans, &self.routes[net as usize].spans);
                     if self.fights(net).iter().any(|&f| f > 0) {
-                        self.maps.count(&self.routes[net as usize].spans, false);
-                        self.maps.count(&old.spans, true);
+                        self.maps.change(&self.routes[net as usize].spans, &old.spans);
                         self.routes[net as usize] = old;
                         again.push(net);
                     }

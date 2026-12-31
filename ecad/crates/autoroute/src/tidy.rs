@@ -38,6 +38,7 @@ pub struct PlacedVia {
     pub(crate) handle: Option<Handle>,
 }
 
+#[derive(Clone)]
 pub struct Tidy<'a> {
     pub(crate) task: &'a Task,
     pub world: World<'a>,
@@ -119,24 +120,37 @@ pub fn finish<'a>(router: &mut Router<'a>, look: impl Fn(&mut Router<'a>, &Tidy<
     const TRIES: usize = 6;
     /// The same if there is hardly any time left.
     const LAST: usize = 2;
+    /// So often single nets are repaired before everything is done again.
+    const SINGLY: usize = 4;
     router.finishes = true;
     let expected = router.routes.iter().map(|r| r.missing as usize).sum();
     let mut best: Option<(Seen, Vec<NetRoute>, Tidy<'a>)> = None;
     for i in 0..TRIES {
-        let tidy = finished(router);
-        if router.is_stopped() {
-            match best {
-                None => return (tidy, None),
-                Some(_) => break,
+        let mut tidy = finished(router);
+        let mut repaired: BTreeSet<u32> = BTreeSet::new();
+        for times in 0.. {
+            if router.is_stopped() {
+                break;
             }
+            let seen = look(router, &tidy);
+            let open = seen.gaps.len();
+            router.say(|| format!("{open} connections are really open, {expected} were expected"));
+            let on_board: BTreeSet<u32> = seen.gaps.iter().map(|g| g.net.0).collect();
+            if best.as_ref().is_none_or(|b| open < b.0.gaps.len()) {
+                best = Some((seen, router.routes.clone(), tidy.clone()));
+            }
+            if open <= expected || times >= SINGLY || router.is_late() {
+                break;
+            }
+            let nets: Vec<u32> = router.nets().into_iter().filter(|&n| on_board.contains(&router.task.on_board(n))).collect();
+            // Where the router sees nothing wrong, it goes wrong when tracks are drawn.
+            let unseen = nets.iter().filter(|&&n| repaired.contains(&n) && !router.is_open(n) && open_of(router, n) == 0);
+            router.stay.extend(unseen.copied().collect::<Vec<_>>());
+            repair(router, &mut tidy, &nets);
+            repaired.extend(nets);
         }
-        let seen = look(router, &tidy);
-        let open = seen.gaps.len();
-        router.say(|| format!("{open} connections are really open, {expected} were expected"));
-        if best.as_ref().is_none_or(|b| open < b.0.gaps.len()) {
-            best = Some((seen, router.routes.clone(), tidy));
-        }
-        if open <= expected || router.is_late() && i + 1 >= LAST {
+        let Some((seen, ..)) = &best else { return (tidy, None) };
+        if seen.gaps.len() <= expected || router.is_stopped() || router.is_late() && i + 1 >= LAST {
             break;
         }
         // Some ways did not fit after all. Now that it knows where, others may be better.
@@ -244,6 +258,36 @@ pub(crate) fn finished<'a>(router: &mut Router<'a>) -> Tidy<'a> {
         lost.iter().for_each(|&n| tidy.tell(router, n));
     }
     guard(router, &mut tidy);
+    refine(router, &mut tidy, nets);
+    tidy
+}
+
+/// Gives a few nets that are really open other ways and draws them again, while all others stay as they are now.
+fn repair<'a>(router: &mut Router<'a>, tidy: &mut Tidy<'a>, nets: &[u32]) {
+    let allowed = router.missing();
+    let before: BTreeMap<u32, usize> = router.nets().into_iter().filter(|&n| router.has_planes(n)).map(|n| (n, if nets.contains(&n) { 0 } else { open_of(router, n) })).collect();
+    let mut all: BTreeSet<u32> = BTreeSet::new();
+    let mut lost = nets.to_vec();
+    for _ in 0..5 {
+        let moved = router.find_ways(&lost, allowed);
+        moved.iter().for_each(|&n| tidy.renew(router, n));
+        tidy.mend();
+        tidy.run(|n| moved.contains(&n) && !router.stay.contains(&n));
+        moved.iter().for_each(|&n| tidy.tell(router, n));
+        lost = guard(router, tidy);
+        all.extend(moved.iter().chain(&lost));
+        lost.extend(before.iter().filter(|(n, open)| open_of(router, **n) > **open).map(|b| *b.0));
+        if lost.is_empty() || router.is_stopped() {
+            break;
+        }
+    }
+    guard(router, tidy);
+    router.say(|| format!("{} nets drawn again for {} that were open", all.len(), nets.len()));
+    refine(router, tidy, all.into_iter().filter(|n| !router.stay.contains(n)).collect());
+}
+
+/// The last steps for some nets: fewer corners, and width where currents need it.
+fn refine<'a>(router: &mut Router<'a>, tidy: &mut Tidy<'a>, nets: Vec<u32>) {
     let open = count_open(router);
     let board = router.task.bounds.grown(1_000_000);
     let (awkward, easy): (Vec<u32>, Vec<u32>) = nets.iter().partition(|n| router.awkward.contains(n));
@@ -258,7 +302,6 @@ pub(crate) fn finished<'a>(router: &mut Router<'a>) -> Tidy<'a> {
     tidy.change(router, &wide, open, board, "widened", &|t, nets, area| t.widen(&planes, nets, area));
     let open = count_open(router);
     tidy.change(router, &power, open, board, "given more vias", &|t, nets, area| t.strengthen(&planes, nets, area));
-    tidy
 }
 
 /// The connections of a net with planes that are open where the copper is now, but could be made.
