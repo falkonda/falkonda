@@ -75,6 +75,8 @@ pub(crate) struct Ready {
     pub holds: &'static [(usize, f64)],
     /// Its USB socket leads to the processor itself, and not to a chip beside it.
     pub talks: bool,
+    /// The pin at which it has a colour lamp with a chip of its own, as a WS2812.
+    pub glows: Option<usize>,
     /// What of it isn't simulated.
     pub lacks: &'static str,
 }
@@ -111,9 +113,55 @@ const fn pill(names: &'static [&'static str], chip: &'static str) -> Ready {
         holds: &[],
         talks: true,
         lacks: "",
+        glows: None,
     }
 }
 
+/// What boards with an ESP32 have in common: a regulator behind their USB socket, a button at GPIO9, and a resistor
+/// there that holds it high.
+const fn esp(names: &'static [&'static str], chip: &'static str, pins: &'static [(&'static str, &'static str)]) -> Ready {
+    Ready {
+        names,
+        chip,
+        quartz: 40e6,
+        rails: &[&["5V", "+5V", "VBUS", "VCC", "VUSB", "VIN"], &["3V3", "+3V3", "3.3V", "+3.3V", "3V3_OUT", "3V3(OUT)", "3.3", "3V"]],
+        ways: &[(0, 1, Way::Linear(3.3, 0.25))],
+        usb: Some(0),
+        core: (1, 0.03, 0.35),
+        rest: None,
+        gives: 0.5,
+        lamps: &[],
+        pins,
+        numbers: &[],
+        lacks: "its Bluetooth isn't simulated",
+        glows: None,
+        holds: &[(9, 1e4)],
+        talks: true,
+    }
+}
+
+const XIAO_C3: &[(&str, &str)] = &[
+    ("D0", "GPIO2"), ("D1", "GPIO3"), ("D2", "GPIO4"), ("D3", "GPIO5"), ("D4", "GPIO6"), ("D5", "GPIO7"), ("D6", "GPIO21"),
+    ("D7", "GPIO20"), ("D8", "GPIO8"), ("D9", "GPIO9"), ("D10", "GPIO10"), ("A0", "GPIO2"), ("A1", "GPIO3"), ("A2", "GPIO4"),
+    ("SDA", "GPIO6"), ("SCL", "GPIO7"), ("SCK", "GPIO8"), ("MISO", "GPIO9"), ("MOSI", "GPIO10"), ("TX", "GPIO21"), ("RX", "GPIO20"),
+];
+const XIAO_C6: &[(&str, &str)] = &[
+    ("D0", "GPIO0"), ("D1", "GPIO1"), ("D2", "GPIO2"), ("D3", "GPIO21"), ("D4", "GPIO22"), ("D5", "GPIO23"), ("D6", "GPIO16"),
+    ("D7", "GPIO17"), ("D8", "GPIO19"), ("D9", "GPIO20"), ("D10", "GPIO18"), ("A0", "GPIO0"), ("A1", "GPIO1"), ("A2", "GPIO2"),
+    ("SDA", "GPIO22"), ("SCL", "GPIO23"), ("SCK", "GPIO19"), ("MISO", "GPIO20"), ("MOSI", "GPIO18"), ("TX", "GPIO16"), ("RX", "GPIO17"),
+];
+const PLAIN_C3: &[(&str, &str)] = &[
+    ("TX", "GPIO21"), ("RX", "GPIO20"), ("A0", "GPIO0"), ("A1", "GPIO1"), ("A2", "GPIO2"), ("A3", "GPIO3"), ("A4", "GPIO4"), ("A5", "GPIO5"),
+];
+const PLAIN_C6: &[(&str, &str)] = &[
+    ("TX", "GPIO16"), ("RX", "GPIO17"), ("A0", "GPIO0"), ("A1", "GPIO1"), ("A2", "GPIO2"), ("A3", "GPIO3"), ("A4", "GPIO4"), ("A5", "GPIO5"),
+    ("A6", "GPIO6"),
+];
+/// Only those that the maker's own program names. The others are told in a picture alone.
+const LOLIN_C3: &[(&str, &str)] = &[
+    ("D1", "GPIO10"), ("D2", "GPIO8"), ("D5", "GPIO2"), ("D6", "GPIO3"), ("D7", "GPIO4"), ("D8", "GPIO5"), ("SCL", "GPIO10"), ("SDA", "GPIO8"),
+    ("SCK", "GPIO2"), ("MISO", "GPIO3"), ("MOSI", "GPIO4"), ("SS", "GPIO5"), ("TX", "GPIO21"), ("RX", "GPIO20"),
+];
 /// The small Nucleo boards of ST. A second chip on them gives the clock, and has the USB socket.
 const fn nucleo(names: &'static [&'static str], chip: &'static str) -> Ready {
     Ready {
@@ -144,6 +192,7 @@ const fn nucleo(names: &'static [&'static str], chip: &'static str) -> Ready {
         holds: &[(45, 4700.0)],
         talks: false,
         lacks: "",
+        glows: None,
     }
 }
 
@@ -165,6 +214,7 @@ const ALL: &[Ready] = &[
             "3V3", "AREF", "A0", "A1", "A2", "A3", "A4", "A5", "A6", "A7", "+5V", "RESET", "GND", "VIN",
         ],
         lacks: "",
+        glows: None,
         holds: &[],
         talks: false,
     },
@@ -185,6 +235,7 @@ const ALL: &[Ready] = &[
             "D2", "D3", "D4", "D5", "D6", "D7", "D8", "D9", "D10", "D11", "D12", "D13", "GND", "AREF", "A4", "A5",
         ],
         lacks: "",
+        glows: None,
         holds: &[],
         talks: false,
     },
@@ -202,6 +253,7 @@ const ALL: &[Ready] = &[
         pins: ARDUINO,
         numbers: &[],
         lacks: "",
+        glows: None,
         holds: &[],
         talks: false,
     },
@@ -218,6 +270,7 @@ const ALL: &[Ready] = &[
         // Its lamp hangs on the chip for Wi-Fi.
         lamps: &[],
         lacks: "its Wi-Fi and the lamp behind that aren't simulated",
+        glows: None,
         pins: &[],
         numbers: &[],
         holds: &[],
@@ -237,6 +290,7 @@ const ALL: &[Ready] = &[
         pins: &[],
         numbers: &[],
         lacks: "",
+        glows: None,
         holds: &[],
         talks: true,
     },
@@ -262,6 +316,7 @@ const ALL: &[Ready] = &[
         ],
         numbers: &[],
         lacks: "",
+        glows: None,
         holds: &[],
         talks: true,
     },
@@ -279,6 +334,7 @@ const ALL: &[Ready] = &[
         pins: &[("R", "NRST"), ("RST", "NRST"), ("RESET", "NRST"), ("RES", "NRST")],
         numbers: &[],
         lacks: "",
+        glows: None,
         holds: &[],
         talks: false,
     },
@@ -313,6 +369,7 @@ const ALL: &[Ready] = &[
             "3V3", "AREF", "A0", "A1", "A2", "A3", "A4", "A5", "A6", "A7", "+5V", "RESET", "GND", "VIN",
         ],
         lacks: "its Bluetooth and the sensors on it aren't simulated",
+        glows: None,
         holds: &[],
         talks: true,
     },
@@ -337,6 +394,7 @@ const ALL: &[Ready] = &[
         ],
         numbers: &[],
         lacks: "its Bluetooth, sensors, microphone and second flash aren't simulated",
+        glows: None,
         holds: &[],
         talks: true,
     },
@@ -360,6 +418,7 @@ const ALL: &[Ready] = &[
         ],
         numbers: &[],
         lacks: "its Bluetooth, colour lamp and second flash aren't simulated",
+        glows: None,
         holds: &[],
         talks: true,
     },
@@ -388,9 +447,44 @@ const ALL: &[Ready] = &[
         ],
         numbers: &[],
         lacks: "its Bluetooth and the switch of its VCC at P0.13 aren't simulated",
+        glows: None,
         holds: &[],
         talks: true,
     },
+    esp(&["XIAOESP32C3"], "ESP32-C3-N4", XIAO_C3),
+    Ready {
+        lamps: &[lamp(8, BLUE, 2.8, 1000.0, true)],
+        rest: Some((0, 3000.0)),
+        ..esp(&["ESP32C3SUPERMINI", "SUPERMINIESP32C3", "C3SUPERMINI"], "ESP32-C3-N4", PLAIN_C3)
+    },
+    Ready {
+        glows: Some(8),
+        rest: Some((0, 1500.0)),
+        // A chip beside it has the USB socket.
+        talks: false,
+        ..esp(&["ESP32C3DEVKITM1", "ESP32C3DEVKITM", "ESP32C3DEVKITC02", "ESP32C3DEVKITC"], "ESP32-C3-N4", PLAIN_C3)
+    },
+    Ready { glows: Some(10), ..esp(&["ESP32C3ZERO"], "ESP32-C3-N4", PLAIN_C3) },
+    Ready {
+        glows: Some(7),
+        lacks: "its Bluetooth isn't simulated, and D0, D3, D4 and D10 lead nowhere, as its maker tells them only in a picture",
+        ..esp(&["WEMOSC3MINI", "LOLINC3MINI"], "ESP32-C3-N4", LOLIN_C3)
+    },
+    Ready {
+        lamps: &[lamp(15, AMBER, 2.0, 1000.0, true)],
+        ..esp(&["XIAOESP32C6"], "ESP32-C6-N4", XIAO_C6)
+    },
+    Ready {
+        lamps: &[lamp(15, BLUE, 2.8, 1000.0, false)],
+        glows: Some(8),
+        ..esp(&["ESP32C6SUPERMINI", "SUPERMINIESP32C6", "C6SUPERMINI"], "ESP32-C6-N4", PLAIN_C6)
+    },
+    Ready {
+        glows: Some(8),
+        rest: Some((0, 1500.0)),
+        ..esp(&["ESP32C6DEVKITC1", "ESP32C6DEVKITC", "ESP32C6DEVKITM1", "ESP32C6DEVKITM"], "ESP32-C6-N8", PLAIN_C6)
+    },
+    Ready { glows: Some(8), ..esp(&["ESP32C6ZERO"], "ESP32-C6-N4", PLAIN_C6) },
     pill(&["BLACKPILLF401CC", "BLACKPILLSTM32F401CC", "STM32F401CCU6BLACKPILL", "STM32F401CCBLACKPILL", "F401CCBLACKPILL"], "STM32F401CC"),
     pill(&["BLACKPILLF401CE", "BLACKPILLSTM32F401CE", "STM32F401CEU6BLACKPILL", "STM32F401CEBLACKPILL", "F401CEBLACKPILL"], "STM32F401CE"),
     pill(&["BLACKPILL", "WEACTF411", "MINISTM32F4X1", "MINIF4"], "STM32F411CE"),
@@ -468,7 +562,10 @@ impl Ready {
             let is_one = is_port && (2..=3).contains(&w.len()) && w[1..].bytes().all(|b| b.is_ascii_digit());
             is_one.then(|| chip.leg(&format!("P{w}")))?
         });
-        port.or_else(|| chip.leg(name))
+        // Boards with an ESP32 have the bare number printed on them: `8`, `0/N`, `IO8`.
+        let bare = words().next().filter(|w| matches!(chip, Chip::Esp(_)) && w.bytes().all(|b| b.is_ascii_digit()));
+        let bare = bare.and_then(|w| chip.leg(&format!("GPIO{w}")));
+        port.or(bare).or_else(|| chip.leg(name))
     }
 }
 
@@ -680,8 +777,14 @@ mod tests {
             ("STM32F401CCU6_BLACKPILL", "STM32F401CC"),
             ("NUCLEO64-F411RE ST_MORPHO_CONNECTOR_144_STLINK", "STM32F411RE"),
             ("NUCLEO-F446RE", "STM32F446RE"),
+            ("XIAO-ESP32-C3-SMD", "ESP32-C3"),
+            ("ESP32-C3-SUPERMINI", "ESP32-C3"),
+            ("ESP32-C3-DEVKITM-1", "ESP32-C3"),
+            ("WEMOS_C3_MINI", "ESP32-C3"),
+            ("XIAO_ESP32C6", "ESP32-C6"),
+            ("ESP32-C6-DEVKITC-1", "ESP32-C6"),
         ] {
-            assert_eq!(of_name(names).map(|r| r.chip), Some(chip), "{names}");
+            assert_eq!(of_name(names).and_then(Ready::chip), Chip::of(chip), "{names}");
         }
         for other in [
             "ARDUINO_NANO_EVERY", "ARDUINO_NANO_ESP32", "ARDUINO_NANO_RP2040_CONNECT", "RASPBERRYPI_PICO_2",
