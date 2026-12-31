@@ -16,7 +16,7 @@ mod space;
 pub mod xtensa;
 
 use cores::{Codes, Cores};
-use crate::{Firmware, Message, Pin, Stop, Tones};
+use crate::{Ask, Told, Firmware, Message, Pin, Stop, Tones};
 pub use legs::{Pad, first_channel, numbered, pad_of};
 pub(crate) use memory::Memory;
 pub use parts::air::Frame;
@@ -43,9 +43,9 @@ impl EspKind {
         let word = names.split_whitespace().find(|w| w.contains("ESP32"))?;
         let (_, rest) = word.split_once("ESP32")?;
         let rest = rest.trim_start_matches(['-', '_']);
-        let models = [("C6", Model::C6), ("C3", Model::C3), ("H2", Model::H2), ("S3", Model::S3), ("", Model::First)];
+        let models = [("C6", Model::C6), ("C3", Model::C3), ("H2", Model::H2), ("S3", Model::S3), ("S2", Model::S2), ("", Model::First)];
         let (model, rest) = models.iter().find_map(|(n, m)| Some((*m, rest.strip_prefix(n)?)))?;
-        // The C61 is another one, and so are the S2 and the P4. The one with the single processor is an S0WD.
+        // The C61 is another one, and so is the P4. The one with the single processor is an S0WD.
         let mut letters = rest.chars();
         let is_other = match (letters.next(), letters.next()) {
             (Some('0'..='9'), _) => true,
@@ -76,16 +76,18 @@ impl EspKind {
         let beside = match model {
             Model::S3 => told.unwrap_or(0),
             // The one with memory in its case, two modules with the same, and the large module, which always has some.
+            Model::S2 => told.unwrap_or(if is("WROVER") { 2 } else { 0 }),
             Model::First if is("R2") || is("V3-02") || is("MINI-02") => 2,
             Model::First if is("WROVER") => told.unwrap_or(8),
             _ => 0,
         };
         // The memory beside it is a part of the name, as its maker has it.
         let name = match beside {
-            0 if is("S0WD") || is("SOLO") => "ESP32-S0WD",
+            0 if model == Model::First && (is("S0WD") || is("SOLO")) => "ESP32-S0WD",
             0 => model.name(),
             ..=2 if model == Model::First => "ESP32-D0WDR2",
             _ if model == Model::First => "ESP32-WROVER",
+            _ if model == Model::S2 => "ESP32-S2R2",
             ..=4 => "ESP32-S3R2",
             ..=8 => "ESP32-S3R8",
             _ => "ESP32-S3R16",
@@ -254,7 +256,7 @@ impl Esp {
         self.cores.pc()
     }
 
-    /// It waits for a new program over a cable, as GPIO9 (GPIO0 in the ESP32-S3) was low when it started.
+    /// It waits for a new program over a cable, as GPIO9 (GPIO0 in the ESP32-S3, S2 and the first one) was low when it started.
     pub fn waits(&self) -> bool {
         self.parts.is_for_download()
     }
@@ -398,6 +400,59 @@ impl Esp {
 
     pub fn is_on_air(&self) -> bool {
         self.parts.is_on_air()
+    }
+
+    /// Whether it uses Bluetooth, or did since it began.
+    pub fn is_near(&self) -> bool {
+        self.parts.blue.is_used
+    }
+
+    /// Whether its program looks for others over Bluetooth, or did since it began.
+    pub fn has_looked(&self) -> bool {
+        self.parts.blue.has_looked
+    }
+
+    /// The long numbers of services and values that are written in its program, as 8-4-4-4-12 digits.
+    pub fn numbers(&self) -> Vec<String> {
+        const LEN: usize = 36;
+        /// The one of web sockets (RFC 6455) is in many programs, too, MicroPython among them.
+        const SOCKETS: &str = "258eafa5-e914-47da-95ca-c5ab0dc85b11";
+        let is_it = |w: &[u8]| {
+            w.iter().enumerate().all(|(k, b)| if matches!(k, 8 | 13 | 18 | 23) { *b == b'-' } else { b.is_ascii_hexdigit() })
+        };
+        let mut out: Vec<String> = Vec::new();
+        let flash = &self.space.flash.bytes;
+        for k in (0..flash.len().saturating_sub(LEN)).filter(|k| flash[k + 8] == b'-') {
+            let word = &flash[k..k + LEN];
+            if is_it(word) && !flash[k + LEN].is_ascii_hexdigit() {
+                let word = String::from_utf8_lossy(word).to_lowercase();
+                if word != SOCKETS && !out.contains(&word) {
+                    out.push(word);
+                }
+            }
+        }
+        out
+    }
+
+    /// Somebody near is asked to do something over Bluetooth.
+    pub fn ask_near(&mut self, ask: Ask) {
+        let blue = &mut self.parts.blue;
+        match ask {
+            Ask::Near(shown) => blue.neighbours.shown = shown,
+            Ask::Answer(who, message) => blue.neighbours.answer(who, &message),
+            Ask::Drop(who) => blue.neighbours.leave(who),
+            ask => blue.central.ask(ask),
+        }
+    }
+
+    /// What came over Bluetooth since the last time.
+    pub fn take_near(&mut self) -> Vec<Told> {
+        let now = self.moment() / (HZ / 1_000_000);
+        let blue = &mut self.parts.blue;
+        blue.central.look(now);
+        blue.neighbours.look(now);
+        let did = blue.neighbours.take_did().into_iter().map(|(who, did)| Told::Did(who, did));
+        blue.central.take_told().into_iter().chain(did).collect()
     }
 
     /// Which one of several on a board it is, so that each has an address of its own on the air.

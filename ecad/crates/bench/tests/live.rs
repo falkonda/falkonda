@@ -360,6 +360,16 @@ fn a_processor_runs_its_program() {
     close(high, 100.0 * 64.0 / 16e6, 1e-5);
 }
 
+/// The footprint of a switch at a cable is that of a plug. The processor sees it all the same.
+#[test]
+fn a_switch_at_a_cable_is_seen() {
+    let free = |more: &[String]| arduino(more).live.pins().len();
+    let far = two("Connector_JST:JST_XH", "SW3", "End", "/SDA", "GND");
+    assert_eq!(free(&[far]), free(&[]) + 1);
+    let plug = two("Connector_JST:JST_XH", "J3", "End", "/SDA", "GND");
+    assert_eq!(free(&[plug]), free(&[]));
+}
+
 #[test]
 fn a_processor_sees_buttons_and_lights_lamps() {
     let mut t = arduino(&[]);
