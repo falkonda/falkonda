@@ -92,6 +92,7 @@ mod step;
 mod panel;
 mod suits;
 mod swap;
+mod team;
 mod tidy;
 mod trace;
 mod track;
@@ -339,6 +340,20 @@ ecad: tools for KiCad boards and schematics
       --room [MM]               draws the free room around it; --middle puts the origin in the middle
       --mount surface|through|other  --description TEXT  --keywords WORDS  --model FILE
       --rename NAME  --try
+  ecad parts team               parts that several people share through a folder or git, without a server
+                            and without an account. Each has a copy, so nothing waits for the others
+      join FOLDER-OR-GIT-ADDRESS [--name NAME] [--as YOUR-NAME]   takes part, or starts one there
+      sync [NAME...]            brings your changes to the others and theirs to you. Two changes of
+                                one part are put together
+      parts [WORD]              all parts: who changed them last, and which are approved
+      put LIBRARY:NAME...       gives parts to the others, with footprint and 3D files
+              [--replace | --both] [--to LIBRARY] [--from PROJECT-FOLDER]
+      approve PART... [--note TEXT] [--no]   says that a part is good, until it is changed
+      history PART              who changed what, and when; take PART VERSION goes back to one
+      settle PART [--other]     decides where two people changed the same thing
+      newer DESIGN [LIBRARY:NAME...] [--write]   parts of a design that are newer in the library,
+                                and takes them in
+      remove PART...  name YOUR-NAME  leave NAME [--even-so]   --team NAME if there are several
   ecad parts give NAME --maker WHO   checks an own part and packs it for everyone, for falkonda/parts
       [--datasheet ADDRESS] [--description TEXT] [--to FILE.zip]
   ecad parts follow             looks for new parts in that collection now

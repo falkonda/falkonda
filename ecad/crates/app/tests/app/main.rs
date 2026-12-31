@@ -91,6 +91,7 @@ mod broken;
 mod encased;
 mod swap;
 mod switch_on;
+mod team;
 mod tiny;
 mod tools;
 mod tracks;

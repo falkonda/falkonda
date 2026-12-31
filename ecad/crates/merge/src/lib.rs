@@ -3,8 +3,11 @@
 //! A part, a track or a value is known by its id or name. What only one of the two changed is taken over. Where both
 //! changed the same thing in another way one of them wins, and that is told. The result can always be opened.
 
+mod part;
 mod settings;
 mod tree;
+
+pub use part::told;
 
 use ecad_sexpr::Doc;
 
@@ -48,21 +51,25 @@ pub fn merge(name: &str, base: &str, mine: &str, theirs: &str, winner: Winner) -
         "kicad_pro" | "kicad_prl" => settings::merge(base, mine, theirs, winner),
         "kicad_sch" | "kicad_pcb" | "kicad_sym" | "kicad_mod" | "kicad_wks" => {
             let read = |who: &str, text: &str| Doc::parse(text).map_err(|e| format!("{who} cannot be read: {e}"));
+            let (mine_text, theirs_text) = (mine, theirs);
             let (mine, theirs) = (read("yours", mine)?, read("the other one", theirs)?);
+            if base.trim().is_empty() && part::is_of_library(&mine) {
+                // Two parts that were drawn apart have nothing in common but the name. Half of each would be neither.
+                return Ok(one_of(name, whole(if winner == Winner::Mine { mine_text } else { theirs_text })));
+            }
             let base = match base.trim() {
                 "" => None,
                 text => Some(read("the one from before", text)?),
             };
             tree::merge(base, mine, theirs, winner)
         }
-        _ => {
-            let mut out = whole(if winner == Winner::Mine { mine } else { theirs });
-            out.clashes.push(Clash {
-                what: name.to_owned(),
-                mine: "changed".to_owned(),
-                theirs: "changed too. Such a file can only be taken as a whole".to_owned(),
-            });
-            Ok(out)
-        }
+        _ => Ok(one_of(name, whole(if winner == Winner::Mine { mine } else { theirs }))),
     }
+}
+
+/// Tells that one of two files was taken as a whole.
+fn one_of(name: &str, mut out: Merged) -> Merged {
+    let theirs = "changed too. Such a file can only be taken as a whole".to_owned();
+    out.clashes.push(Clash { what: name.to_owned(), mine: "changed".to_owned(), theirs });
+    out
 }
