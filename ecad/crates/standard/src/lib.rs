@@ -5,8 +5,10 @@
 //! the sources that each module names, and nothing is copied from KiCad's files.
 
 mod bga;
+mod bite;
 mod can;
 mod chip;
+mod choke;
 mod diode;
 mod dip;
 mod draw;
@@ -15,15 +17,18 @@ mod header;
 mod hole;
 mod idc;
 mod jst;
+mod jumper;
 mod lead;
 mod led;
 mod metal;
 mod molex;
+mod phoenix;
 mod plug;
 mod power;
 mod probe;
 mod qfn;
 mod qfp;
+mod samtec;
 mod small;
 mod so;
 mod son;
@@ -31,7 +36,9 @@ mod sot;
 mod sot89;
 mod tab;
 mod tantalum;
+mod terminal;
 mod tie;
+mod varistor;
 mod vias;
 mod wire;
 
@@ -118,6 +125,46 @@ pub fn libraries() -> Vec<Library> {
             footprints: tie::all(),
         },
         Library {
+            name: "Panelization",
+            description: "Holes along which boards break out of a panel",
+            footprints: bite::all(),
+        },
+        Library {
+            name: "Connector_Phoenix_GMSTB",
+            description: "Headers for plugs with terminals, Phoenix Contact GMSTB 2,5",
+            footprints: phoenix::all("Connector_Phoenix_GMSTB"),
+        },
+        Library {
+            name: "Connector_Phoenix_MC",
+            description: "Headers for plugs with terminals, Phoenix Contact MC 1,5",
+            footprints: phoenix::all("Connector_Phoenix_MC"),
+        },
+        Library {
+            name: "Connector_Phoenix_MC_HighVoltage",
+            description: "Headers for plugs with terminals, Phoenix Contact MC 1,5 with 5.08 mm",
+            footprints: phoenix::all("Connector_Phoenix_MC_HighVoltage"),
+        },
+        Library {
+            name: "Connector_Phoenix_MSTB",
+            description: "Headers for plugs with terminals, Phoenix Contact MSTB 2,5",
+            footprints: phoenix::all("Connector_Phoenix_MSTB"),
+        },
+        Library {
+            name: "Connector_Samtec_HLE_SMD",
+            description: "Low sockets with two rows for the surface, Samtec HLE",
+            footprints: samtec::sockets(),
+        },
+        Library {
+            name: "TerminalBlock_Phoenix",
+            description: "Terminal blocks with screws, Phoenix Contact",
+            footprints: terminal::all(),
+        },
+        Library {
+            name: "Varistor",
+            description: "Varistors with wires",
+            footprints: varistor::all(),
+        },
+        Library {
             name: "Package_BGA",
             description: "Chips with balls of solder below them",
             footprints: bga::all(),
@@ -134,6 +181,16 @@ pub fn libraries() -> Vec<Library> {
         },
         Library { name: "Diode_THT", description: "Diodes with wires", footprints: wire::diodes() },
         Library { name: "Crystal", description: "Crystals", footprints: wire::crystals() },
+        Library {
+            name: "Jumper",
+            description: "Places that a drop of solder joins",
+            footprints: jumper::all(),
+        },
+        Library {
+            name: "Inductor_THT",
+            description: "Inductors with wires",
+            footprints: [wire::inductors(), choke::all()].concat(),
+        },
         Library {
             name: "Resistor_THT",
             description: "Resistors with wires",
