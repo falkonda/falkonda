@@ -4,6 +4,7 @@
 //! What is known about the formats is in `docs/EXCHANGE.md`. The records of a file are taken apart by the cadmpeg crates;
 //! this crate turns them into parts and checks every step against the solid that the other program stored after it.
 mod pace;
+mod race;
 pub mod damage;
 mod faces;
 mod look;

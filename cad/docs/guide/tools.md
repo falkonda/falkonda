@@ -115,16 +115,19 @@ A thread is only drawn at first, which is all a machine shop needs. For a 3D pri
 
 | | Key | What it does |
 | --- | --- | --- |
-| **Round** | `F` | rounds off edges, or all edges of a face; **Smooth** makes light run over them without a break, **Changing** gives them another size along the way |
+| **Fillet** | `F` | rounds off edges, or all edges of a face; **Smooth** makes light run over them without a break, **Changing** gives them another size along the way |
 | **Chamfer** | `Shift F` | cuts edges off straight: by one size, by **Two** sizes, or by a size and an **Angle** |
 | **Shell** | | hollows the part and leaves a wall |
 | **Draft** | | tilts walls so that the part leaves its mould |
 
-A round that is **Changing** has a radius **At the start** and one **At the end**. **One more radius** puts another one between, at a place that is told in percent of the length. On the part each radius has its arrow, and the picked one can be pulled along the edge. **Soft changes** leave no kink in the size, and **Other way** swaps the ends. It goes on over edges that run into each other without a corner. A rim has no end, so there only the radii between count.
+A fillet that is **Changing** has a radius **At the start** and one **At the end**. **One more radius** puts another one between, at a place that is told in percent of the length. On the part each radius has its arrow, and the picked one can be pulled along the edge. **Soft changes** leave no kink in the size, and **Other way** swaps the ends. It goes on over edges that run into each other without a corner. A rim has no end, so there only the radii between count.
 
 The angle of a chamfer lies between the cut and the face that its size is measured on: 45° cuts both sides alike, less cuts flatter. It also holds where the faces do not meet squarely. **Swap sides** measures on the other face; if you picked a whole face, the size is measured on that one. Where the faces lean to each other differently along the edge, an angle does not say enough: give it two sizes there.
 
-If a round fails, try a smaller number, or round first and make holes afterwards.
+A fillet goes on along edges that go over into each other smoothly. **Go on along smooth edges** switches that off, for a chamfer too: then only the edges
+you clicked are taken.
+
+If a fillet fails, try a smaller number. All edges of a part can be taken at once, also beside holes and pockets.
 
 ## Surfaces
 
@@ -177,10 +180,10 @@ leave them out, and say so.
 | **Canvas** | | a photo or a scan in its true size, to [draw over or to trace](sketches.md) |
 
 **Offset face** moves the faces that you click along their own direction, by a number or by the arrow; below zero they go inwards. The faces around grow
-or shrink until they meet them, and rounds beside them keep their radius. On the wall of a hole it makes the hole narrower, or wider below zero. If it goes too far, the card offers
+or shrink until they meet them, and fillets beside them keep their radius. On the wall of a hole it makes the hole narrower, or wider below zero. If it goes too far, the card offers
 the largest distance that works. **Press pull** changes the step behind a face instead, and offers **Offset face** where there is none.
 
-**Delete face** takes holes, rounds and bosses off a part, also off one that came from another program, where `Del` on a face does the same.
+**Delete face** takes holes, fillets and bosses off a part, also off one that came from another program, where `Del` on a face does the same.
 A hole or a boss goes only as a whole: if some of its faces are missing, the card offers to take all of them.
 
 With **Replace face** click the face that should give way, then what stands under "Replace with". That may be curved, and may belong to

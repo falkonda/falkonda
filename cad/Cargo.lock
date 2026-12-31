@@ -134,6 +134,7 @@ dependencies = [
  "ecad-library",
  "ecad-roles",
  "ecad-rules",
+ "ecad-sexpr",
  "ecad-space",
  "kern-math",
 ]
@@ -2610,12 +2611,12 @@ dependencies = [
 [[package]]
 name = "kern-math"
 version = "0.4.0"
-source = "git+https://github.com/falkonda/PartScript?rev=20372ec46f35f3b4aea84e608c87d4e86800d7f9#20372ec46f35f3b4aea84e608c87d4e86800d7f9"
+source = "git+https://github.com/falkonda/PartScript?rev=0a23564ecbd6741ed7833ace4c65c23026aa121e#0a23564ecbd6741ed7833ace4c65c23026aa121e"
 
 [[package]]
 name = "kern-occt"
 version = "0.4.0"
-source = "git+https://github.com/falkonda/PartScript?rev=20372ec46f35f3b4aea84e608c87d4e86800d7f9#20372ec46f35f3b4aea84e608c87d4e86800d7f9"
+source = "git+https://github.com/falkonda/PartScript?rev=0a23564ecbd6741ed7833ace4c65c23026aa121e#0a23564ecbd6741ed7833ace4c65c23026aa121e"
 dependencies = [
  "kern-math",
  "kern-script",
@@ -2643,7 +2644,7 @@ dependencies = [
 [[package]]
 name = "kern-script"
 version = "0.4.0"
-source = "git+https://github.com/falkonda/PartScript?rev=20372ec46f35f3b4aea84e608c87d4e86800d7f9#20372ec46f35f3b4aea84e608c87d4e86800d7f9"
+source = "git+https://github.com/falkonda/PartScript?rev=0a23564ecbd6741ed7833ace4c65c23026aa121e#0a23564ecbd6741ed7833ace4c65c23026aa121e"
 dependencies = [
  "kern-math",
  "rayon",
@@ -3575,6 +3576,7 @@ dependencies = [
  "occt-inttools",
  "occt-libm",
  "occt-math",
+ "occt-parallel",
  "occt-prim",
  "occt-projapprox",
  "occt-sewing",

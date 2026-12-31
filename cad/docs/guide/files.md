@@ -19,7 +19,7 @@ A STEP file has exact faces, but no steps. From Fusion 360 and SolidWorks, Falko
 
 ## Open a mesh
 
-A mesh is only triangles. Falkonda makes a real solid of it: it closes gaps, and finds the exact holes, rounds, balls and cones behind the
+A mesh is only triangles. Falkonda makes a real solid of it: it closes gaps, and finds the exact holes, fillets, balls and cones behind the
 triangles. You can cut it, round it, measure it and export it as STEP.
 
 - Look at its **Size** on the right. An STL file doesn't say its unit, so choose there what **One unit in the file is**.

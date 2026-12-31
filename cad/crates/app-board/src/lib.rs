@@ -52,10 +52,27 @@ fn r3(v: f64) -> f64 { let v = (v * 1e3).round() / 1e3; if v == 0.0 { 0.0 } else
 /// Changes when the file does. Cheap enough to ask every few seconds.
 pub fn stamp(p: &Path) -> Option<String> { let m = std::fs::metadata(p).ok()?; Some(format!("{}-{}", m.len(), m.modified().ok()?.duration_since(std::time::UNIX_EPOCH).ok()?.as_millis())) }
 
+/// Why a board cannot be read, for people who do not know what is in the file. The same words as where boards are opened.
+fn unread(e: &ecad_board::ReadError) -> String {
+    use ecad_board::ReadError as No;
+    use ecad_sexpr::ErrorKind as Kind;
+    match e {
+        No::File(e) if e.kind() == std::io::ErrorKind::PermissionDenied => "you may not read it".into(),
+        No::Syntax(e) => match e.kind {
+            Kind::Empty => "the file is empty".into(),
+            Kind::ExpectedList => "it is not a circuit board".into(),
+            Kind::UnclosedList | Kind::UnterminatedString => "its end is missing, as if it was not copied or saved completely".into(),
+            _ => e.to_string(),
+        },
+        No::NotABoard(_) => "there is no board in it".into(),
+        _ => e.to_string(),
+    }
+}
+
 /// Reads a board. `keep` is a folder for models that took long to read.
 pub fn read(path: &Path, keep: Option<&Path>) -> Result<Read, String> {
     let stamp = stamp(path).ok_or("The file is not there")?;
-    let file = File::open(path).map_err(|e| e.to_string())?;
+    let file = File::open(path).map_err(|e| unread(&e))?;
     let mut finder = Finder::new(ecad_library::Places::of_user(path.parent().unwrap_or(Path::new("."))));
     let space = Space::new(&file, &mut finder);
     let mut shelf = Shelf::new(keep.map(Path::to_path_buf), ecad_compute::Compute::new(Default::default()), || {});

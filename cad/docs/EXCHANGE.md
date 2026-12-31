@@ -202,7 +202,8 @@ before the file is read. `change` works on the file as it is.
 
 ## Limits
 
-- **Time.** One step has 6 seconds, a part 90, and a part of an assembly 20. Pieces that fail may take 24 of these seconds; one piece gets 3, 8 or 18, by how many steps would be lost without it. After that the exact solid of the file stands in.
+- **Time.** One step has 6 seconds, a part 90, and a part of an assembly 20. The first way to read a step runs alone for a quarter of its time, then the others start beside it (`race.rs`); the first exact one stops the rest. Pieces that fail may take 12 seconds in all (`LOST`), twice that where at least 12 steps would be lost with one, and steps where no way fits 9 (`FUTILE`), after which each further one gets a quarter of its time. After that the exact solid of the file stands in.
+- **Rounds.** SolidWorks and Fusion 360 may end one with the picked edge (`ends`), and may mean more edges than the file lists. `steps.rs` tries these ways (`radii`, `lone`). Chamfers along free curves stay exact pieces.
   These are seconds of a quiet computer (`pace.rs`): a small sum measures every fifth of a second how fast this one works, and the clock goes slower with it, down to a third. So a busy or old computer takes longer but keeps the same steps.
   A way of saying a step that takes longer goes on in its thread until the program ends, because the kernel cannot be stopped in the middle.
 - **Memory.** Fusion keeps the solids of every step. With more than 24 MB of them only the last ones are read (`LARGE` in `lib.rs`):

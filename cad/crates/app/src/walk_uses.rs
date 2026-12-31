@@ -67,7 +67,7 @@ fn who_wants_circuit_boards_sees_nothing_of_parts() {
     d.go("right Lamp");
     assert!(d.says("Show it in its folder") && !d.says("Make a case for it"));
     d.go("key Esc; key Ctrl K");
-    assert!(!d.says("Round") && d.says("New circuit board"));
+    assert!(!d.says("Fillet") && d.says("New circuit board"));
     d.go("type extrude");
     assert!(!d.says("Extrude"));
     d.go("key Esc; key Ctrl ,");
@@ -164,4 +164,19 @@ fn pictures_of_the_choice() {
     shot(&mut d, "5-both.png");
     d.s.f.app.use_it(Uses::Parts);
     shot(&mut d, "6-parts.png");
+}
+
+/// All ways to begin can be reached in every window, not only in a wide one.
+#[test]
+fn no_way_to_begin_is_cut_off() {
+    let mut d = with("uses-small", Some(Uses::Both));
+    start(&mut d);
+    d.go("key Enter; home; wait 100");
+    for w in (960..1500).step_by(20) {
+        d.go(&format!("size {w}x700; wait 50"));
+        for name in ["Open a file", "New project"] {
+            let r = d.s.place(name, 0).unwrap();
+            assert!(r.x + r.w + 14.0 <= w as f32 - 8.0, "{name} ends at {} of {w}", r.x + r.w);
+        }
+    }
 }

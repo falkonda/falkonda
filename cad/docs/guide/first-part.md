@@ -24,9 +24,9 @@ Whatever you do, `Ctrl Z` takes it back, and everything is saved by itself.
 
 Are you used to another program? **Settings**, **Mouse and keys** steers like Fusion, SolidWorks, Onshape, Blender or FreeCAD.
 
-## Round its edges
+## Fillet its edges
 
-1. Click **Round** in the bar at the top.
+1. Click **Fillet** in the bar at the top.
 2. Click the top of the plate. All of its edges are chosen.
 3. Type `1` and press `Enter`.
 

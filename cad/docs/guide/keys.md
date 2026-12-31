@@ -30,7 +30,7 @@ another key.
 | `Shift W` | curve in space |
 | `Shift P` | project a sketch onto a face |
 | `H`, `T` | hole, thread |
-| `F`, `Shift F` | round, chamfer |
+| `F`, `Shift F` | fillet, chamfer |
 | `P`, `Shift M` | pattern, mirror |
 | `Q`, `M` | pull a face, move a body |
 | `I`, `X` | measure, cut the view open |
@@ -47,7 +47,7 @@ another key.
 | --- | --- |
 | `L`, `A` | line, arc |
 | `C`, `R` | circle, rectangle |
-| `F`, `T` | round, trim |
+| `F`, `T` | fillet, trim |
 | `O`, `P` | offset, edges of the part |
 | `D` | size |
 | `X` | construction line |

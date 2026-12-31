@@ -141,7 +141,7 @@ fn mouse(v: &V<'_>) -> El {
     let (a, t) = (v.a, v.t);
     col().kid(group(t, "Steer like")).kid(steer_cards(v, false))
         .kid(para("Dragging with the left button on the empty stage always turns the view, and the wheel zooms.", small(), t.ink3).margin(10.0, 0.0, 4.0, 0.0))
-        .kid(group(t, "Keys")).kid(setting(t, if a.set.keys.is_empty() { "Letters as in Fusion 360" } else { "Letters as in Fusion 360, some moved" }, &format!("{} extrudes, {} makes a hole, {} rounds an edge", shown("E"), shown("H"), shown("F")), btn(t, Some("keyboard"), "See them all", Look::Plain, act(|a| a.open_keys()))))
+        .kid(group(t, "Keys")).kid(setting(t, if a.set.keys.is_empty() { "Letters as in Fusion 360" } else { "Letters as in Fusion 360, some moved" }, &format!("{} extrudes, {} makes a hole, {} makes a fillet", shown("E"), shown("H"), shown("F")), btn(t, Some("keyboard"), "See them all", Look::Plain, act(|a| a.open_keys()))))
 }
 
 /// What renders the realistic pictures just now.

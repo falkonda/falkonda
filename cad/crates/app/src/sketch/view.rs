@@ -319,7 +319,7 @@ fn marks(a: &App, s: &Session, f: &Flat, lit: &Lit, plate: &mut Plate) {
         let w = n * 21.0 + (n - 1.0) * 2.0;
         let r = rect((m.x - w / 2.0).round(), (m.y - 10.5).round(), w, 21.0);
         if !plate.room.grow(20.0).has(m) { continue; }
-        let e = row().gap(2.0).kids(o.list.iter().map(|(id, rule)| {
+        let e = row().gap(2.0).through().kids(o.list.iter().map(|(id, rule)| {
             let (id, at, q) = (*id, o.at, Thing::Con(*id));
             let on = s.hot.as_ref() == Some(&q) || s.is_picked(&q);
             // a new one grows out of its place

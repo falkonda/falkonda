@@ -14,7 +14,7 @@ use std::time::{Duration, Instant};
 pub struct Pocket(Option<String>);
 impl Clipboard for Pocket { fn get(&mut self) -> Option<String> { self.0.clone() } fn set(&mut self, t: String) { self.0 = Some(t); } }
 
-pub struct Script { pub f: Front, /** Lines of a table about what runs, if somebody wants them. */ pub table: Option<Vec<String>>, draw: Option<Draw>, pub size: Size, scale: f64, power: Power }
+pub struct Script { pub f: Front, /** The longest the window stood still while it waited for something, and how long it waited in all, in seconds. */ pub held: [f64; 2], /** Lines of a table about what runs, if somebody wants them. */ pub table: Option<Vec<String>>, draw: Option<Draw>, pub size: Size, scale: f64, power: Power }
 
 /// "Ctrl Shift Z" as a key and what is held down with it.
 pub fn key_of(s: &str) -> Option<(Key, Mods, String)> {
@@ -29,10 +29,11 @@ pub fn key_of(s: &str) -> Option<(Key, Mods, String)> {
 /// So often a script looks at a product that runs, in its seconds.
 const LOOK: f64 = 0.01;
 impl Script {
-    pub fn new(app: Front, size: Size, scale: f64, power: Power) -> Self { let mut s = Self { f: app, table: None, draw: None, size, scale, power }; s.f.app.pic_most = 24; s.f.app.unseen = true; s.f.resize(size, scale); s }
+    pub fn new(app: Front, size: Size, scale: f64, power: Power) -> Self { let mut s = Self { f: app, held: [0.0; 2], table: None, draw: None, size, scale, power }; s.f.app.pic_most = 24; s.f.app.unseen = true; s.f.resize(size, scale); s }
 
     /// Waits until everything that was begun is finished, and lets all movements run to their end.
-    pub fn rest(&mut self) -> Result<(), String> {
+    pub fn rest(&mut self) -> Result<(), String> { let from = Instant::now(); let r = self.waits(); self.held[1] += from.elapsed().as_secs_f64(); r }
+    fn waits(&mut self) -> Result<(), String> {
         let from = Instant::now();
         let (mut still, mut swung, mut moves) = (0, 0, false);
         while still < 3 {
@@ -42,7 +43,9 @@ impl Script {
                 return Err(format!("it never comes to rest: builds {}, step {}, other work {}, picture {}, boards {}, guests {}, table {}, moves {moves}, a tool is open {tool}", a.worker.building(), a.worker.at(), a.worker.busy(), a.pic_busy(), a.reads_boards(), a.guests_busy(), a.table_wake().is_some()));
             }
             self.f.ahead += 40.0;
+            let beat = Instant::now();
             moves = self.f.tick();
+            self.held[0] = self.held[0].max(beat.elapsed().as_secs_f64());
             // what can move in a sketch goes to and fro for as long as it is pointed at
             if moves && self.f.app.session().is_some_and(|s| s.ways.shown().is_some()) { swung += 1; moves = swung < 20; }
             if self.f.app.worker.busy() || self.f.app.pic_busy() || self.f.app.paper_busy() || self.f.app.trial_busy() || self.f.app.print_busy() || self.f.app.reads_boards() || self.f.app.guests_busy() || moves || self.f.app.table_wake().is_some() { still = 0; if let Some(o) = self.f.app.worker.wait(if moves { 0 } else { 20 }) { self.f.app.got(o); } } else { still += 1; }

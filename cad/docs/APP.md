@@ -91,6 +91,9 @@ that made them, so a selection survives a rebuild.
   and the kernel complains about those.
 - Corners that lie less than a millionth of a millimetre apart are one (`export::join`), in the files for printing and in "The skin has gaps" (`check.rs`). Two faces of a bent
   tube reach the same corner on different ways, and the last digits differ.
+- A surface is open on purpose, so "Closed" and wall thickness are not looked at for it (`check.rs`).
+- What stands on a `through` element of `app-ui` lets clicks through as well, unless it does something itself (`Ui::takes`).
+- The kernel wants outlines counter-clockwise. Turned the other way an extrusion fails with "The extrusion failed" and nothing else; `KERN_DEBUG=1` says more.
 - The step holds the finished solid as STEP. The triangles stay only in memory (`mesh.rs`, `Held`), so unit and kind of faces can be changed until the app closes.
 - Without a window: `cad-exchange open part.stl part.cad [mm|cm|m|inch] [flat]`.
 - Not there yet: free-form faces from scans, cutting a mesh without making a solid of it, texts of drawings.
@@ -202,13 +205,20 @@ when there are more. At most 2047 copies in one pattern, 31 patterns in a sketch
 - Distances of `Sheet`, `Extend` and `Plane` may be below zero in the window (`num.rs`).
 - A surface that ends inside a body is refused with the place and the way out. All faces of the knife have to look to one side.
 
+**The tool is called Fillet** (31 December), because that is the word people know from other programs. Its id, its key, its step in the file (`round`) and
+`Does::Round` keep their names. The search finds it under "round" too. A step that an older version named "Round" or "Round 2" gets its new name when the file
+is opened (`Part::fillets`).
+
+**Only the edges that were picked** (31 December, file version 45 where it is used). `Round::ends` and `Chamfer::ends`, in the script `chain=False`: the strip ends
+where the picked edge ends, also if the next one goes on smoothly. The switch is only there if there are such edges (`Work::goes_on`).
+
 **Rounds that change their radius** (30 December, file version 18). `Round::vary` has the radius at the end, those between with their places in percent, and `soft` (a monotone curve that is level at the ends, in place of straight pieces). In the script `.fillet(r,sel,to=…,ease=True)`.
 - The kernel makes them by itself (`kern-occt/src/swell.rs`): exact arcs across, along the whole smooth run, without cutting. It works beside flat faces, upright walls of any form and cones; two of them cannot meet in one corner. The own way of OCCT-Rust ignores radii between the ends, without an error.
 - The start is the lower end, else the left one, else the front one. `kern_occt::courses` tells the runs; arrows and labels stand on the one that was picked last (`app/src/rounds.rs`), all others have the same sizes.
 - A run that comes back to its start ends with the radius it began with, so its card has no end (`app-engine/src/vary.rs` makes one law for each kind).
 - When it is too wide the card says how wide the widest place can be, without a button: which number that is, the person decides.
 
-**Smooth rounds** (27 December). The card of Round has the choice "Round, Smooth, Changing" (`Round::smooth`, in the script `.fillet(r,sel,smooth=True)`). Smooth ones start without a jump in curvature; their number is how far they reach from the edge into each face, not a radius. Files with one are version 4 (3 came with pictures).
+**Smooth rounds** (27 December). The card of Fillet has the choice "Constant, Smooth, Changing" (`Round::smooth`, in the script `.fillet(r,sel,smooth=True)`). Smooth ones start without a jump in curvature; their number is how far they reach from the edge into each face, not a radius. Files with one are version 4 (3 came with pictures).
 - They run along lines and arcs, on blocks, pockets, bosses and cones. They also go all around a flat face with upright free-form walls (kernel patch `0025`): the rim of a block with smooth upright edges or of an ellipse, the floor of such a pocket, the foot of such a boss. How far they reach is limited by the tightest bend of the outline. Not yet: along other free-form walls and where two pipes cross; the step then says that it does not work.
 - Where three of them meet they end on one smooth piece, at square corners (kernel patch `0024`) and at any others, also with unequal sizes (`0026`). Where outside and inside edges meet in one corner there are fine lines, and the card says so.
 
@@ -262,7 +272,8 @@ on the NVIDIA and 15.2 ms on the Intel card. Start: 0.18 to 0.36 s, and 2 s when
   "All tools", the ring and the search show every tool in a group by what one wants to do (`GROUPS`). What can not start yet is fainter there and says what it waits for (`table::lacks`).
   Names are those CAD designers know from SolidWorks, Fusion and Onshape (Sphere, Flat pattern, Coincident, Revolute), never made-up easier ones; the everyday word goes into the words for the search and into the tip.
 - **Random hands** (`walk_wild.rs`): presses, types and drags at random on every card of `walk_cards.rs`, and says the shortest list of steps after which something went wrong. A few run
-  with the other tests. Longer: `WILD=0..500 STEPS=80 cargo test --release -p app --lib walk_wild::hunt -- --ignored`, again: `PLAY="card|step; step" ... walk_wild::again`, hurt files: `FILES=0..2000 KIND=step ... walk_wild::files`.
+  with the other tests. Longer: `WILD=0..500 STEPS=80 cargo test --release -p app --lib walk_wild::hunt -- --ignored`, again: `PLAY="card|step; step" ... walk_wild::again`, hurt files: `FILES=0..2000 KIND=step ... walk_wild::files`. A window that
+  stands still for more than 5 s counts as wrong, the kernel at work in the background only after 120 s (`Script::held`).
 - **Large parts** (`walk_heavy.rs`): 100 to 900 holes, 200 steps, 300 bodies, 200 screws, sketches of up to 400 lines (`LINES=1500` for more). It prints what building, pointing, turning, picking, pulling and saving take: `ONLY=sketch cargo test --release -p app --lib walk_heavy -- --ignored --nocapture`, with nothing beside it. 31 December, 4 cores: 900 holes 9 s and 200 boxes on a plate 13.5 s, both in the kernel; every movement of a hand below 10 ms.
 - **Letters** (`app-ui/src/font.rs`, `crates/app/assets/fonts/`): Ubuntu Sans and Ubuntu Sans Mono lie in the program, so it looks the same on every
   computer. The concept uses Sofia Sans; it may take their place later.

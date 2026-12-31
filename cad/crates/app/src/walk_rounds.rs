@@ -47,12 +47,12 @@ fn from_one_end_to_the_other() {
     assert_eq!(d.vary(), ("3".into(), "8".into(), some(&[("75", "2")]), false));
     d.loses(AREA * 60.0 * sum(|x| line(x).powi(2)));
     d.go("key Enter");
-    assert_eq!(d.steps(), ["Box", "Round"]);
+    assert_eq!(d.steps(), ["Box", "Fillet"]);
     // the next one starts as an ordinary round again
     d.hit(0.0, 20.0, 20.0).go("key F");
     assert!(matches!(d.app().work().unwrap().part.steps.last().map(|s| &s.does), Some(Does::Round(Round { vary: None, .. }))));
     // and it becomes one of another kind
-    d.go("key Esc; step Round; key Enter; click Smooth; key Enter");
+    d.go("key Esc; step Fillet; key Enter; click Smooth; key Enter");
     d.loses(0.1 * 9.0 * 60.0);
 }
 
@@ -70,7 +70,7 @@ fn around_a_rim_there_is_no_end() {
     let lost = 2.0 * PI * 20.0 * sum(|x| AREA * r(x).powi(2) * (1.0 - m * r(x) / 20.0));
     assert!((plain - d.volume() - lost).abs() < 0.05, "{} instead of {lost}, said: {}", plain - d.volume(), d.told());
     d.go("key Enter");
-    assert_eq!(d.steps().last().copied(), Some("Round"));
+    assert_eq!(d.steps().last().copied(), Some("Fillet"));
 }
 
 #[test]
@@ -84,4 +84,32 @@ fn too_wide_a_place_is_told() {
     d.go("key Shift Tab; type 10; key Enter");
     assert_eq!(d.vary().1, "10");
     assert!(d.volume() < 48000.0 - 60.0);
+}
+
+#[test]
+fn only_the_edge_that_was_picked() {
+    let mut d = Desk::block("ends", 60.0, 40.0, 20.0);
+    d.hit(0.0, -20.0, 20.0).go("key F; type 2; wait 500");
+    let offered = |d: &Desk| { let w = d.app().work().unwrap(); let Some(Does::Round(q)) = w.part.steps.last().map(|s| &s.does) else { panic!("no round") }; w.goes_on(&q.at) };
+    assert!(!offered(&d), "nothing goes on here");
+    d.go("key Esc; key Esc");
+    assert_eq!(d.steps(), ["Box"]);
+    let p = d.on(30.0, -20.0, 10.0);
+    d.go(&format!("click {} {}; key F; type 10; key Enter", p.x, p.y));
+    let p = d.on(-30.0, -20.0, 10.0);
+    d.go(&format!("click {} {}; key F; type 10; key Enter", p.x, p.y));
+    let was = d.volume();
+    d.hit(0.0, -20.0, 20.0).go("key F; type 1; wait 500");
+    let around = was - d.volume();
+    assert!(offered(&d));
+    d.go("click Go on along smooth edges");
+    let one = was - d.volume();
+    // straight on past both ends, until the round corner has left the strip
+    let left = |e: f64| (1.0 - e) * sum(|u| { let u = e + (1.0 - e) * u; 1.0 - (1.0 - (1.0 - u) * (1.0 - u)).sqrt() });
+    let reach = 19.0f64.sqrt();
+    let want = 40.0 * AREA + 2.0 * reach * sum(|x| left(10.0 - (100.0 - (reach * x).powi(2)).sqrt()));
+    assert!((one - want).abs() < 0.02, "{one} instead of {want}, all around {around}, said: {}", d.told());
+    assert!(around > one + 5.0);
+    d.go("click Go on along smooth edges");
+    assert!((was - d.volume() - around).abs() < 1e-3);
 }

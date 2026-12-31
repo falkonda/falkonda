@@ -12,7 +12,7 @@ no other program and no mesh.
 3. Press **Force** and click the face that is pulled or pushed. Type how much: 10 N is about the weight of 1 kg.
 4. Drag the round knob on the arrow to turn the force.
 5. Read the answer on the right. A first one comes at once, the fine one a few seconds later.
-6. Press **Show the weakest spot**. That is where more material or a larger round helps most.
+6. Press **Show the weakest spot**. That is where more material or a larger fillet helps most.
 
 ![The page Strength and heat](images/strength.png)
 
@@ -56,7 +56,7 @@ The page says it for each answer under **How far to trust it**. In short:
 
 - **Bending** is the surest number, if you hold the part as it is held in reality. A wrong hold is the most common mistake.
 - **Stress:** the program looks closer at the hardest place by itself and says how much that still changed.
-- **Sharp inside corners:** they have no true highest stress. Such a corner is taken as rounded by 0.5 mm, and the page says so. A real round there is better.
+- **Sharp inside corners:** they have no true highest stress. Such a corner is taken as rounded by 0.5 mm, and the page says so. A real fillet there is better.
 - **Right beside a hold:** nothing counts there. Check the screws yourself.
 - **Heat:** the warmth above the air can be a fifth more or less, because air is hard to foresee.
 - **Printed parts:** they are weaker between their layers. Keep more in reserve.

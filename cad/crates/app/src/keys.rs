@@ -16,6 +16,12 @@ const PART: &[OnKey] = &[
 ];
 const SKETCH: &[OnKey] = &[("S", "search", "Quick", "The search, at the pointer"), ("E", "extrude", "Extrude", "Pulls the drawn shape up into a solid"), ("V", "eye", "Constraints", "Shows or hides the signs of the constraints"), ("N", "straight", "Look at it", "Looks straight at the drawing again")];
 
+/// Tools that had another name before. Rules that were made then still count.
+const ONCE: &[(&str, &str)] = &[
+    ("Round", "Fillet"), ("Block", "Box"), ("Ball", "Sphere"), ("Ring", "Torus"), ("Sheet", "Base flange"), ("Unfold", "Flat pattern"), ("Sew", "Stitch"), ("Strip", "Ruled surface"), ("Pull", "Press pull"),
+    ("Base picture", "Canvas"), ("Size", "Dimension"), ("Helper line", "Construction line"), ("Rules", "Constraints"),
+];
+
 /// Everything there is in one place of the program, with a key or without.
 pub fn all(sketch: bool) -> Vec<OnKey> {
     if sketch { DRAW.iter().map(|p| (p.key, p.icon, p.name, p.say)).chain(SKETCH.iter().copied()).collect() } else { TOOLS.iter().map(|q| (q.key, q.icon, q.name, q.say)).chain(PART.iter().copied()).collect() }
@@ -36,6 +42,7 @@ impl Moved {
         let l = all(sketch);
         let mut m = Moved::default();
         for (name, to) in rules.iter().filter(|r| letter(&r.1)) {
+            let name = ONCE.iter().find(|o| o.0 == name).map_or(&name[..], |o| o.1);
             let Some(q) = l.iter().find(|k| k.2 == name) else { continue };
             let other = m.came(to).to_string();
             let own = if q.0.is_empty() { m.given(q.2).map(str::to_string) } else { Some(q.0.to_string()) };
@@ -143,14 +150,20 @@ mod tests {
 
     #[test]
     fn a_rule_counts_wherever_the_tool_is() {
-        let r = rules(&[("Round", "B")]);
-        for s in [false, true] { assert_eq!(name(&Moved::of(&r, s), s, "B"), "Round"); }
+        // also one from before the tool got its name
+        for n in ["Fillet", "Round"] { for s in [false, true] { assert_eq!(name(&Moved::of(&rules(&[(n, "B")]), s), s, "B"), "Fillet"); } }
         // a sketch has no holes
         assert_eq!(Moved::of(&rules(&[("Hole", "B")]), true), Moved::default());
         // a mirror has a key on the part and none in a sketch
         let r = rules(&[("Mirror", "K")]);
         assert_eq!((name(&Moved::of(&r, false), false, "K"), name(&Moved::of(&r, true), true, "K")), ("Mirror", "Mirror"));
         assert_eq!(name(&Moved::of(&r, false), false, "Shift M"), "");
+    }
+
+    #[test]
+    fn an_old_name_leads_to_a_tool_that_is_there() {
+        let names: Vec<&str> = [false, true].into_iter().flat_map(all).map(|q| q.2).collect();
+        for (old, new) in ONCE { assert!(!names.contains(old) && names.contains(new), "{old}, {new}"); }
     }
 
     #[test]

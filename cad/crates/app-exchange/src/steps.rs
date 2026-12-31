@@ -35,6 +35,7 @@ use rayon::prelude::*;
 use std::collections::{BTreeSet, HashMap};
 use std::sync::Arc;
 use crate::pace::{Pace, Tick};
+use crate::race::Race;
 use std::time::Duration;
 
 mod again;
@@ -66,6 +67,8 @@ struct Maker<'a> {
     seen: Vec<String>,
     /// The time that went into pieces that came to nothing.
     lost: Duration,
+    /// The time that went into ways to say a step of which none was right.
+    futile: Duration,
     part: Part,
     built: Arc<Built>,
     sits: HashMap<SketchId, Sit>,
@@ -101,6 +104,9 @@ const WAYS: usize = 72;
 const ONLY_POINTS: &str = "It only has points. The holes that use them know where they are.";
 /// The time for one step. After that, and after the time for the whole part, the exact solids of the file have to do.
 const EACH: Duration = Duration::from_secs(6);
+/// So much time is given to steps of one part that come to nothing. Then every further one gets a quarter of its time: the kernel
+/// takes long for what it cannot do, and where many steps are like that, the part would open after minutes.
+const FUTILE: Duration = Duration::from_secs(9);
 /// The time for all steps of a part by itself, and of one of many.
 pub const ALONE: Duration = Duration::from_secs(90);
 pub const OF_MANY: Duration = Duration::from_secs(20);
@@ -164,7 +170,7 @@ fn maker<'a>(ir: &'a CadIr, scope: &'a DesignScope, name: &str, most: Duration, 
     let engine = Arc::new(Engine::default());
     let built = Arc::new(engine.build(&part, &Order::default()).unwrap_or_else(|| empty(&engine)));
     let pace = Pace::start();
-    let mut m = Maker { begun: pace.now(), pace, most, lost: Duration::ZERO, seen: vec![], ir, sums, past: Past::new(ir, scope, solids), engine, part, built, sits: HashMap::new(), planes: HashMap::new(), made: HashMap::new(), axes: HashMap::new(), extra: BTreeSet::new(), spent: vec![], ahead: None, skins: 0, was: vec![], sure: true, missing: 0, sizes: HashMap::new(), winds: false, report: Report::default(), of: vec![] };
+    let mut m = Maker { begun: pace.now(), pace, most, lost: Duration::ZERO, futile: Duration::ZERO, seen: vec![], ir, sums, past: Past::new(ir, scope, solids), engine, part, built, sits: HashMap::new(), planes: HashMap::new(), made: HashMap::new(), axes: HashMap::new(), extra: BTreeSet::new(), spent: vec![], ahead: None, skins: 0, was: vec![], sure: true, missing: 0, sizes: HashMap::new(), winds: false, report: Report::default(), of: vec![] };
     for l in std::mem::take(&mut m.sums.lost) { m.report.notes.push(format!("The sum of {l} has no match here, so it is a plain number.")); }
     m
 }
@@ -183,7 +189,9 @@ impl Maker<'_> {
         for (i, f) in all.iter().enumerate() {
             tell(i + 1, all.len(), f.name.as_deref().unwrap_or("Step"));
             let (line, step) = (self.report.steps.len(), self.part.last);
+            let begun = std::time::Instant::now();
             self.step(f, &all[i + 1..]);
+            if std::env::var_os("EXCHANGE_LOUD").is_some() { eprintln!("time {:.1} s for {}", begun.elapsed().as_secs_f64(), f.name.as_deref().unwrap_or("a step")); }
             for i in line..self.report.steps.len() { self.of.push((i, step + 1..=self.part.last)); }
         }
     }
@@ -513,44 +521,27 @@ impl Maker<'_> {
     fn pass(&mut self, ways: &[Way], want: Option<&[Solid]>, name: &str) -> Result<Vec<u32>, String> {
         if ways.is_empty() { return Err("What it refers to could not be found here, or it is a form of this step that has no match.".into()); }
         let (mut worst, mut best) = (None, None);
-        // The first way is right most of the time. The others are guesses that know nothing of each other: every core takes one.
-        // They are looked at in their order all the same, so it is always the first one that fits which counts.
-        let mut left = &ways[..];
-        let mut made = vec![];
-        let begun = self.pace.now();
+        let (pace, engine, part, own) = (self.pace.clone(), self.engine.clone(), self.part.clone(), name.to_string());
+        let (begun, most) = (self.pace.now(), if self.futile > FUTILE { EACH / 4 } else { EACH });
+        let mut race = Race::new(&pace, ways.len(), most, move |i, say, cancel| {
+            let (engine, part, w, name, how) = (engine.clone(), part.clone(), ways[i].clone(), own.clone(), Order { cancel, ..Order::default() });
+            let sorry = say.clone();
+            if std::thread::Builder::new().stack_size(16 << 20).spawn(move || { let _ = say.send((i, tried(&engine, &part, &w, &name, &how))); }).is_err() { let _ = sorry.send((i, None)); }
+        });
         loop {
-            if made.is_empty() {
-                if left.is_empty() { break; }
-                let (now, later) = left.split_at(if left.len() == ways.len() { 1 } else { rayon::current_num_threads().clamp(1, left.len()) });
-                left = later;
-                if self.pace.since(begun) > EACH { worst.get_or_insert(TOO_LONG.into()); break; }
-                made = self.tries(now, name, EACH.saturating_sub(self.pace.since(begun)).max(EACH / 4));
-                if made.iter().any(Option::is_none) && self.pace.since(begun) > EACH / 4 { worst.get_or_insert(TOO_LONG.into()); }
-                made.reverse();
-            }
-            let Some(Some((p, ids, b))) = made.pop() else { continue };
+            let Some((p, ids, b)) = race.next() else { if race.slow { worst.get_or_insert(TOO_LONG.into()); } break };
             if let Some(why) = ids.iter().find_map(|i| match &b.step(*i)?.is { Is::Fails(f) => Some(f.why.clone()), Is::Fine => None, _ => Some("It needs a step that is not there".into()) }) { if std::env::var_os("EXCHANGE_LOUD").is_some() { eprintln!("{name}: {why}"); } worst.get_or_insert(why); continue; }
             let fits = match want { None => Some(vec![]), Some(w) if self.same(&b, w) => Some(vec![]), Some(w) => self.eaten(&b, w) };
             if let Some(gone) = fits { self.spent.extend(gone); self.take(p, b); return Ok(ids); }
             if std::env::var_os("EXCHANGE_LOUD").is_some() { self.tell(name, &p, &ids, &b, want.unwrap_or_default()); }
             best.get_or_insert(());
         }
+        drop(race);
+        if std::env::var_os("EXCHANGE_LOUD").is_some() { eprintln!("{name}: {} ways came to nothing in {:.1} of {:.1} s", ways.len(), self.pace.since(begun).as_secs_f64(), most.as_secs_f64()); }
+        self.futile += self.pace.since(begun);
         Err(match (best, worst) { (Some(()), _) => "The same step gives another solid here.".into(), (None, Some(w)) => w, _ => "It could not be built.".into() })
     }
 
-    /// Builds the part with each of these ways, side by side. What takes longer than `most` is left alone: some rounds keep the
-    /// kernel busy for minutes, and cannot be stopped from outside. Its thread ends with the program.
-    fn tries(&self, ways: &[Way], name: &str, most: Duration) -> Vec<Option<Try>> {
-        let begun = self.pace.now();
-        let all: Vec<_> = ways.iter().map(|w| {
-            let (engine, part, w, name, how) = (self.engine.clone(), self.part.clone(), w.clone(), name.to_string(), Order::default());
-            let stop = how.cancel.clone();
-            let (say, hear) = std::sync::mpsc::channel();
-            let made = std::thread::Builder::new().stack_size(16 << 20).spawn(move || { let _ = say.send(tried(&engine, &part, &w, &name, &how)); });
-            made.ok().map(|_| (hear, stop))
-        }).collect();
-        all.into_iter().map(|h| { let (hear, stop) = h?; let r = self.pace.hear(&hear, most.saturating_sub(self.pace.since(begun))); if r.is_err() { stop.cancel(); } r.ok()? }).collect()
-    }
     /// For looking into a step that came out different.
     fn tell(&mut self, name: &str, p: &Part, ids: &[u32], b: &Built, want: &[Solid]) {
         let said: Vec<String> = ids.iter().filter_map(|i| p.step(*i)).map(|s| format!("{:?}", s.does).chars().take(420).collect()).collect();
@@ -560,6 +551,11 @@ impl Maker<'_> {
         here.retain(|h| if let Some(i) = file.iter().position(|f| f.same(h)) { file.swap_remove(i); false } else { true });
         for m in here { eprintln!("   here {m:.6?}"); }
         for m in file { eprintln!("   file {m:.6?}"); }
+        let faces = |l: Vec<&kern_occt::Body>| -> Vec<(String, f64, kern_math::Aabb3)> { l.iter().filter_map(|b| b.faces().ok()).flatten().map(|f| (match f.kind { kern_script::kernel::FaceKind::Flat { .. } => "Flat".into(), k => format!("{k:.4?}") }, f.area, f.bounds)).collect() };
+        let (here, file) = (faces(b.bodies.iter().map(|b| &b.body).collect()), faces(want.iter().map(|w| &w.body).collect()));
+        let before = faces(self.built.bodies.iter().map(|b| &b.body).collect());
+        let same = |a: &(String, f64, kern_math::Aabb3), b: &(String, f64, kern_math::Aabb3)| (a.1 - b.1).abs() < 1e-3 * (1.0 + a.1) && a.2.min.dist(b.2.min) < 0.01 && a.2.max.dist(b.2.max) < 0.01;
+        for (who, l, o) in [("before", &before, &file), ("file, new", &file, &before), ("here", &here, &file), ("file", &file, &here)] { for f in l.iter().filter(|f| !o.iter().any(|g| same(f, g))).take(24) { let (a, z) = (f.2.min, f.2.max); eprintln!("      {who} {} area {:.3}, from {:.3} {:.3} {:.3} to {:.3} {:.3} {:.3}", f.0, f.1, a.x, a.y, a.z, z.x, z.y, z.z); } }
     }
 
     /// Adds the solids that were not there before as they are, beside what the steps have made.
@@ -655,6 +651,7 @@ impl Maker<'_> {
             let Some(p) = w.point.map(point3) else { continue };
             let far = |t: &[Vec3]| t.windows(2).map(|w| { let d = w[1] - w[0]; let k = if d.norm2() > 0.0 { ((p - w[0]).dot(d) / d.norm2()).clamp(0.0, 1.0) } else { 0.0 }; (w[0] + d * k).dist(p) }).fold(f64::INFINITY, f64::min);
             let Some((d, b, i)) = rims.iter().map(|(b, i, t)| (far(t), *b, *i)).min_by(|a, b| a.0.total_cmp(&b.0)) else { continue };
+            if std::env::var_os("EXCHANGE_LOUD").is_some() { let t = &rims[rims.iter().position(|r| (r.0, r.1) == (b, i)).unwrap_or(0)].2; eprintln!("  edge asked at {:.3?} {:?}, {d:.4} from the one {:.3?} to {:.3?}", [p.x, p.y, p.z], w.endpoints.as_ref().map(|e| e.map(|e| { let p = point3(e); [p.x, p.y, p.z].map(|v| (v * 1e3).round() / 1e3) })), { let q = t[0]; [q.x, q.y, q.z] }, { let q = t[t.len() - 1]; [q.x, q.y, q.z] }); }
             if d < 0.05 && let Some(e) = self.edge(b, i) && !v.contains(&e) { v.push(e); }
         }
         v
@@ -665,6 +662,50 @@ impl Maker<'_> {
         let want: Vec<&Solid> = solids_only(want);
         let left: Vec<Vec<Vec3>> = want.par_iter().flat_map_iter(|w| (0..w.body.edges().map_or(0, |e| e.len())).map(|i| trace(&w.body, i))).collect();
         self.rims().into_iter().filter(|(_, _, t)| { let m = t[t.len() / 2]; let m = if t.len() == 2 { (t[0] + t[1]) * 0.5 } else { m }; !left.iter().any(|l| l.windows(2).any(|w| { let d = w[1] - w[0]; let k = if d.norm2() > 0.0 { ((m - w[0]).dot(d) / d.norm2()).clamp(0.0, 1.0) } else { 0.0 }; (w[0] + d * k).dist(m) < 0.02 })) }).filter_map(|(b, i, _)| self.edge(b, i)).collect()
+    }
+    /// Those of `l` that lie deep in the new solid or well outside it over their whole length. An edge that only got shorter, or
+    /// that now lies in a face, still has material on one side of it.
+    fn gone(&self, l: &[Pick], want: Option<&[Solid]>) -> Vec<Pick> {
+        const OFF: f64 = 4e-3;
+        let Some(want) = want else { return vec![] };
+        let want: Vec<&Solid> = solids_only(want);
+        let deep = |p: Vec3| {
+            let in_it = |k: u8| { let s = |b: u8| if k >> b & 1 == 1 { OFF } else { -OFF }; let q = p + Vec3::new(s(0), 0.93 * s(1), 1.07 * s(2)); want.iter().any(|w| kern_occt::Occt.contains(&w.body, q).unwrap_or(false)) };
+            let first = in_it(0);
+            (1..8).all(|k| in_it(k) == first)
+        };
+        let at = |t: &[Vec3], k: f64| { let x = k * (t.len() - 1) as f64; let i = (x as usize).min(t.len() - 2); t[i] + (t[i + 1] - t[i]) * (x - i as f64) };
+        self.rims().into_par_iter().filter_map(|(b, i, t)| { let e = self.edge(b, i)?; (t.len() > 1 && l.contains(&e) && [0.5, 0.12, 0.88].iter().all(|k| deep(at(&t, *k)))).then_some(e) }).collect()
+    }
+    /// The radius of the round that stands at each of these edges in the new solids, where one can be told, and whether that
+    /// round touches both flat faces of the edge.
+    fn radii(&self, l: &[Pick], want: Option<&[Solid]>) -> Vec<Option<(f64, bool)>> {
+        let Some(want) = want else { return vec![None; l.len()] };
+        let same = |a: &Sits, b: &Sits| match (a, b) {
+            (Sits::Cylinder { o, axis, r }, Sits::Cylinder { o: p, axis: x, r: s }) => (r - s).abs() < 1e-5 && axis.cross(*x).norm() < 1e-6 && (*p - *o).cross(*axis).norm() < 1e-4,
+            (Sits::Torus { o, axis, major, minor }, Sits::Torus { o: p, axis: x, major: a, minor: b }) => (minor - b).abs() < 1e-5 && (major - a).abs() < 1e-5 && o.dist(*p) < 1e-4 && axis.cross(*x).norm() < 1e-6,
+            _ => false,
+        };
+        let old: Vec<Sits> = self.built.bodies.iter().flat_map(|b| lies(&b.body).unwrap_or_default()).map(|l| l.sits).collect();
+        let new: Vec<(Sits, kern_math::Aabb3)> = solids_only(want).into_iter().flat_map(|w| lies(&w.body).unwrap_or_default().into_iter().map(|l| l.sits).zip(w.body.faces().unwrap_or_default().iter().map(|f| f.bounds).collect::<Vec<_>>()).collect::<Vec<_>>())
+            .filter(|(s, _)| matches!(s, Sits::Cylinder { .. } | Sits::Torus { .. }) && !old.iter().any(|o| same(o, s))).collect();
+        let rims = self.rims();
+        l.iter().map(|e| {
+            let (b, i, t) = rims.iter().find(|(b, i, _)| self.edge(*b, *i).as_ref() == Some(e))?;
+            let body = &self.built.bodies[*b].body;
+            let flat: Vec<Vec3> = body.edges().ok()?.get(*i)?.faces.iter().filter_map(|f| if let kern_script::kernel::FaceKind::Flat { normal } = &body.faces().ok()?[*f].kind { Some(*normal) } else { None }).collect();
+            let k = (t.len() - 1) / 2;
+            let (m, way) = ((t[k] + t[k + 1]) * 0.5, (t[k + 1] - t[k]).normalized()?);
+            new.iter().filter_map(|(s, room)| {
+                let (d, r) = match s {
+                    Sits::Cylinder { o, axis, r } if axis.cross(way).norm() < 1e-4 => ((m - *o).cross(*axis).norm(), *r),
+                    Sits::Torus { o, axis, major, minor } => { let q = m - *o; let h = q.dot(*axis); (((q - *axis * h).norm() - major).hypot(h), *minor) }
+                    _ => return None,
+                };
+                let both = flat.len() == 2 && if let Sits::Cylinder { o, .. } = s { flat.iter().all(|n| ((m - *o).dot(*n).abs() - r).abs() < 1e-4) } else { false };
+                (d > r && d < 3.0 * r && room.inflate(0.05 * r + 1e-3).contains(m)).then_some((d - r, r, both))
+            }).min_by(|a, b| b.2.cmp(&a.2).then(a.0.total_cmp(&b.0))).map(|x| ((x.1 * 1e6).round() / 1e6, x.2))
+        }).collect()
     }
     /// All edges that go on smoothly from the ones given.
     /// Those of `l` that hang together with `e`.
@@ -1023,10 +1064,16 @@ impl Maker<'_> {
         let make = |on: Vec<Pick>, d: &Does| { let mut d = d.clone(); if let Does::Round(st::Round { at, .. }) | Does::Chamfer(st::Chamfer { at, .. }) = &mut d { *at = on; } d };
         let mut ways = vec![];
         let worn = self.worn(want);
+        let mut lone = None;
         let mut kinds: Vec<Vec<Vec<Pick>>> = vec![sets.iter().map(|s| s.0.clone()).collect(), sets.iter().map(|s| self.chained(&s.0)).collect()];
         if !worn.is_empty() {
             kinds.push(sets.iter().map(|s| { let c = self.chained(&s.0); worn.iter().filter(|w| c.contains(w)).cloned().collect() }).collect());
-            if let [_] = &sets[..] { kinds.push(vec![worn]); }
+            if let [_] = &sets[..] {
+                let gone = self.gone(&worn, want);
+                if !gone.is_empty() { lone = Some(gone.clone()); }
+                if gone.len() < worn.len() { kinds.push(vec![gone]); }
+                kinds.push(vec![worn]);
+            }
         }
         // Edges that do not touch can also be done one row after the other, where all at once is too much.
         let apart: Option<Way> = if let [(at, d, _)] = &sets[..] {
@@ -1040,6 +1087,28 @@ impl Maker<'_> {
             for swap in [false, true] {
                 if swap && sets.iter().all(|s| s.2.is_none()) { continue; }
                 ways.push(k.iter().zip(&sets).map(|(at, (_, d, o))| make(at.clone(), o.as_ref().filter(|_| swap).unwrap_or(d))).collect());
+            }
+        }
+        // Rounds and chamfers can also stop where the chosen edge ends, although it goes on smoothly.
+        let goes_on = sets.iter().any(|s| self.chained(&s.0).len() > s.0.len());
+        if goes_on && let Some(first) = ways.first().filter(|_| sets.iter().all(|s| !s.0.is_empty())) {
+            let stop = |w: &Way| -> Way { w.iter().map(|d| { let mut d = d.clone(); if let Does::Round(st::Round { ends, .. }) | Does::Chamfer(st::Chamfer { ends, .. }) = &mut d { *ends = true; } d }).collect() };
+            let mut more = vec![stop(first)];
+            if sets.iter().any(|s| s.2.is_some()) && let Some(w) = ways.get(1) { more.push(stop(w)); }
+            if let (Some(l), [(at, d, _)]) = (lone, &sets[..]) && l.len() < at.len() { more.push(stop(&vec![make(l, d)])); }
+            ways.splice(1..1, more);
+        }
+        // One round can have a size of its own on every edge, of which the file only tells the first. The new solid shows them.
+        if let [(at, Does::Round(st::Round { r, .. }), _)] = &sets[..] && let Ok(told) = r.0.parse::<f64>() {
+            let mut sizes: Vec<(f64, Vec<Pick>)> = vec![];
+            let radii = self.radii(at, want);
+            // the rest may only have worn away, where the round of another edge runs over them
+            let both: Vec<Pick> = at.iter().zip(&radii).filter(|(_, r)| r.is_some_and(|r| r.1 && (r.0 - told).abs() < 1e-5)).map(|(e, _)| e.clone()).collect();
+            if !both.is_empty() && both.len() < at.len() { ways.insert(1.min(ways.len()), vec![Does::Round(st::Round { at: both, r: r.clone(), ..Default::default() })]); }
+            for (e, s) in at.iter().zip(radii) { let s = s.map_or(told, |s| s.0); match sizes.iter_mut().find(|x| (x.0 - s).abs() < 1e-5) { Some(x) => x.1.push(e.clone()), None => sizes.push((s, vec![e.clone()])) } }
+            if sizes.iter().any(|x| (x.0 - told).abs() > 1e-5) && sizes.len() <= 12 {
+                let each: Way = sizes.into_iter().map(|(s, at)| Does::Round(st::Round { at, r: if (s - told).abs() < 1e-5 { r.clone() } else { Num::from(s) }, ..Default::default() })).collect();
+                ways.insert(1.min(ways.len()), each);
             }
         }
         ways.extend(apart);

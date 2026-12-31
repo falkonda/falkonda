@@ -27,7 +27,7 @@ To change it later, double-click the sketch in the list of steps.
 | **Spline** | `B` | a smooth curve through points, or pulled by them |
 | **Conic** | | leans into a corner: part of an ellipse, parabola or hyperbola |
 | **Text** | | words on a point, or along a line, a circle or a curve |
-| **Round** | `F` | rounds corners |
+| **Fillet** | `F` | rounds corners |
 | **Chamfer** | | cuts corners off straight |
 | **Trim** | `T` | cuts a line off where it crosses others |
 | **Extend** | | lets a line go on to the next one, or two lines meet in a corner |

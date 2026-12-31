@@ -379,7 +379,7 @@ fn every_tool_is_on_the_sheet() {
     // the strip above shows some of them too, so this one is only on the sheet
     assert!(d.says("Cylinder"));
     d.go("type fillet");
-    assert!(d.says("Round") && !d.says("Cylinder"));
+    assert!(d.says("Fillet") && !d.says("Cylinder"));
     d.go("key Enter");
     assert_eq!(d.app().tool().map(|t| t.id), Some("round"));
     // Enter takes what was meant, not what stands first
@@ -501,7 +501,7 @@ fn the_keyboard_reaches_everything() {
     d.go("key Enter");
     assert!(d.app().tool().is_none() && round(&d).left);
     // a click on a button in the bar leaves the keyboard there, and Tab still goes to the card
-    d.go("click Round").hit(0.0, -10.0, 30.0);
+    d.go("click Fillet").hit(0.0, -10.0, 30.0);
     d.go("key Tab; type 2; key Enter; key Enter");
     assert!(d.app().left && d.app().right && d.app().tool().is_none());
     let (all, off) = (PI * 100.0 * 30.0, (4.0 - PI) * TAU * (10.0 - 2.0 * (10.0 - 3.0 * PI) / (12.0 - 3.0 * PI)));

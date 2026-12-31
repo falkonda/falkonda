@@ -132,11 +132,11 @@ fn a_round_at_the_bottom() {
     let mut d = Desk::new("print-round");
     d.go("sample; wait 300; click Print it; wait 900");
     let told = crate::print::report(d.app()).unwrap();
-    assert!(told.contains("The round at the bottom starts almost flat") && !told.contains("hangs out"), "{told}");
+    assert!(told.contains("The fillet at the bottom starts almost flat") && !told.contains("hangs out"), "{told}");
     assert_eq!(d.page().done.as_ref().unwrap().print.sum(Kind::Support).vol, 0.0);
     d.go("click Chamfer it instead; wait 1500");
     let told = crate::print::report(d.app()).unwrap();
-    assert!(!told.contains("The round at the bottom") && told.contains("No overhang"), "{} {told}", d.told());
+    assert!(!told.contains("The fillet at the bottom") && told.contains("No overhang"), "{} {told}", d.told());
     d.go("key Ctrl Z; wait 1500");
-    assert!(crate::print::report(d.app()).unwrap().contains("The round at the bottom"));
+    assert!(crate::print::report(d.app()).unwrap().contains("The fillet at the bottom"));
 }

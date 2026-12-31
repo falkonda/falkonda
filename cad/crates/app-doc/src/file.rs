@@ -39,7 +39,8 @@ use std::sync::Arc;
 /// 42 with bridges between curves.
 /// 43 with lines in space whose points hold on to something or go on in their own way.
 /// 44 with shapes that stand in the plane through the axis of the helix they are led along.
-/// 46 with assemblies that run together with the circuit board in them. 45 is taken by another change.
+/// 45 with rounds and chamfers that end with the chosen edges.
+/// 46 with assemblies that run together with the circuit board in them.
 /// 51 with parts that push each other there. 47 to 50 are taken by other changes.
 const VERSION: u32 = 51;
 const HEAD: &str = "cad-project";
@@ -68,7 +69,7 @@ impl Project {
     pub fn write(&self) -> String {
         // the oldest that can hold what is in it
         let worn = |p: &Part| !p.faces.is_empty() || p.pic.covers() || !long_known(&p.material) || p.bodies.values().any(|l| l.coat.is_some() || !long_known(&l.material));
-        let part = |p: &Part| p.steps.iter().map(|s| match &s.does { Does::Sweep(e) if e.axial => 44, _ if s.skin() => 20, Does::Ruled(_) => 26, Does::Patch(_) => 24, Does::Extend(_) => 23, Does::Sheet(q) if q.d.0 != "0" => 23, Does::Split(q) if q.with.is_some() => 23, Does::Sheet(_) | Does::Thicken(_) | Does::Sew(_) => 20, Does::Erase(_) | Does::Swap(_) => 19, Does::Push(_) => 37, Does::Score(_) => 39, Does::Meet(_) => 41, Does::Bridge(_) => 42,
+        let part = |p: &Part| p.steps.iter().map(|s| match &s.does { Does::Round(r) if r.ends => 45, Does::Chamfer(c) if c.ends => 45, Does::Sweep(e) if e.axial => 44, _ if s.skin() => 20, Does::Ruled(_) => 26, Does::Patch(_) => 24, Does::Extend(_) => 23, Does::Sheet(q) if q.d.0 != "0" => 23, Does::Split(q) if q.with.is_some() => 23, Does::Sheet(_) | Does::Thicken(_) | Does::Sew(_) => 20, Does::Erase(_) | Does::Swap(_) => 19, Does::Push(_) => 37, Does::Score(_) => 39, Does::Meet(_) => 41, Does::Bridge(_) => 42,
             Does::Curve(c) if c.stops.iter().any(|s| s.tie.is_some() || s.leg.is_some() || s.round.is_some()) => 43, Does::Move(m) if m.each => 38, Does::Chamfer(c) if c.angle.is_some() || c.turn => 36, Does::Round(r) if r.vary.is_some() => 18, Does::Round(r) if r.smooth => 4, Does::Case(c) if c.leads() => 5, Does::Case(_) => 2, Does::File(f) if f.seen => 40, Does::Circuit(_) => 8, Does::Norm(_) => 21, Does::Plate(_) | Does::Flange(_) | Does::Hem(_) | Does::Fold(_) => 25, Does::Project(_) => 12, Does::Image(_) => 22, Does::Rib(_) => 17, Does::Extrude(e) if e.thin.is_some() || e.start.0 != "0" => 16, Does::Revolve(e) if e.thin.is_some() => 16, Does::Curve(c) if c.how == crate::steps::Bow::Formula => 31, Does::Curve(_) => 15, Does::Sweep(e) if e.wire.is_some() || e.put => 15, Does::Sketch(k) if k.follows_curves() => 35, Does::Sketch(k) if k.draw.0.bends() => 34, Does::Sketch(k) if k.draw.0.entities().iter().any(|e| e.what.beside().is_some()) => 33, Does::Sketch(k) if k.ties.iter().any(|t| matches!(t.1, Source::Cast(Cast::Line(((_, 0), _))))) => 32, Does::Sketch(k) if k.ties.iter().any(|t| matches!(t.1, Source::Cast(Cast::Cut(_)))) => 30, Does::Sketch(k) if !k.repeats.is_empty() => 29, Does::Sketch(k) if !k.texts.is_empty() => 27, Does::Sketch(k) if k.draw.0.entities().iter().any(|e| e.what.is_curve()) => 14, Does::Sketch(k) if k.ties.iter().any(|t| matches!(t.1, Source::Cast(_))) => 12, _ => 1 }).max().unwrap_or(1).max(if p.pic.newest() { 11 } else if p.trial != Trial::default() { 10 } else if p.pic.reel != crate::reel::Reel::default() || p.pic.newer() { 7 } else if p.pic.photo.is_some() { 6 } else if p.pic != Pic::default() { 3 } else { 1 }).max(if p.sheets.is_empty() { 1 } else { 9 }).max(if worn(p) { 13 } else { 1 }).max(if lent(&p.material) || p.bodies.values().any(|l| lent(&l.material)) { 40 } else { 1 }).max(if p.print == Print::default() { 1 } else { 28 });
         let version = self.items.iter().map(|i| match &i.what { What::Part(p) => part(p), What::Assembly(a) => if a.runs.touches() { 51 } else if !a.runs.none() { 46 } else if a.comps.values().any(Comp::newest) || a.pic.covers() { 13 } else if a.pic.newest() { 11 } else if a.sheets.is_empty() { 8 } else { 9 } }).max().unwrap_or(1);
         let mut out = format!("({HEAD} {version} ");
@@ -132,6 +133,7 @@ impl Project {
         for i in &mut p.items { if let What::Assembly(a) = &mut i.what { a.sweep(); } }
         // before, a ready look lay over the colours of the design without anybody asking for that
         if old { for i in &mut p.items { let q = match &mut i.what { What::Part(p) => &mut p.pic, What::Assembly(a) => &mut a.pic }; q.keep |= q.coat.is_some(); } }
+        for i in &mut p.items { if let What::Part(p) = &mut i.what { p.fillets(); } }
         p.last = p.items.iter().map(|i| i.id).max().unwrap_or(0).max(p.last);
         Ok(p)
     }
@@ -507,6 +509,19 @@ mod tests {
         let t = p.write();
         assert!(t.starts_with("(cad-project 43 "), "older programs could not");
         assert_eq!(Project::read(&t).unwrap(), p, "{t}");
+    }
+
+    #[test]
+    fn rounds_that_end_with_the_edge_come_back_as_they_were() {
+        for does in [Does::Round(Round::default()), Does::Chamfer(crate::steps::Chamfer::default())] {
+            let mut p = project();
+            let id = p.items[1].part_mut().unwrap().add(does);
+            assert!(!p.write().starts_with("(cad-project 45 "), "a plain one is still for older programs");
+            match &mut p.items[1].part_mut().unwrap().step_mut(id).unwrap().does { Does::Round(r) => r.ends = true, Does::Chamfer(c) => c.ends = true, _ => {} }
+            let t = p.write();
+            assert!(t.starts_with("(cad-project 45 "), "older programs could not");
+            assert_eq!(Project::read(&t).unwrap(), p, "{t}");
+        }
     }
 
     #[test]

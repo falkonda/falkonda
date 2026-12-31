@@ -205,7 +205,7 @@ fn begin(a: &App, near: bool) -> Vec<(Option<&'static str>, Vec<Hit>)> {
     let used = a.used.iter().map(|id| { let t = tool(id); let id = t.id; hit(t.icon, t.name, t.say, &t.key(), act(move |a| a.start(id))) }).collect();
     let mut l = vec![(Some("Used lately"), used)];
     if near { return l; }
-    let mut tries = vec![hit("round", "round 3", "Rounds the edges you click with 3 mm", "", write("round 3".into()))];
+    let mut tries = vec![hit("round", "fillet 3", "Rounds the edges you click with 3 mm", "", write("fillet 3".into()))];
     if let Some(w) = a.work() && let Some(p) = w.part.params.first() { let v = w.vals.of(&p.id).unwrap_or(10.0); let s = format!("{} {}", p.id, fmt((v * 1.2).round(), 0)); tries.push(hit("params", &s.clone(), "Changes a parameter", "", write(s))); }
     tries.push(hit("hole", "m4 hole", "Drill sizes, and places it", "", write("m4 hole".into())));
     tries.push(hit("ask", "5/8 in to mm", "Sums and units", "", write("5/8 in to mm".into())));
@@ -294,9 +294,9 @@ mod tests {
     use super::*;
     #[test]
     fn words_are_found_where_they_begin() {
-        assert!(score("round", "Round") > score("round", "Round off edges or whole faces"));
+        assert!(score("fillet", "Fillet") > score("fillet", "A fillet of edges or whole faces"));
         assert!(score("po", "Pocket") > 0.0 && score("ck", "Pocket") == 0.0 && score("cket", "Pocket") > 0.0);
-        assert_eq!(score("round hole", "Round"), 0.0);
+        assert_eq!(score("round hole", "Fillet"), 0.0);
         assert!(score("Fläche", "flache") > 0.0);
     }
     #[test]
@@ -305,7 +305,7 @@ mod tests {
         let p = app_doc::file::Project::read(include_str!("../../app-doc/assets/upper-link.cad")).unwrap();
         a.take_project(p, None);
         let first = |a: &App, s: &str| answers(a, s).first().map(|h| h.name.clone()).unwrap_or_default();
-        for (ask, is) in [("fillet", "Round"), ("round 3", "Round with 3 mm"), ("bevel 1.5", "Chamfer with 1.5 mm"), ("5/8 in to mm", "15.875 mm"), ("25.4*3", "= 76.2"), ("m4 hole", "M4 hole: ⌀4.5"), ("pocket", "Pockets"), ("boss", "Extrude"), ("dark", "Dark look"), ("hollow", "Shell"), ("ring", "Torus"), ("ball", "Sphere"), ("sew", "Stitch"), ("unfold", "Flat pattern"), ("base picture", "Canvas"), ("dimension", "Dimension"), ("weight", "Mass"), ("export", "Export"), ("press pull", "Press pull"), ("reach 180", "Set reach to 180")] { assert_eq!(first(&a, ask), is, "{ask}"); }
+        for (ask, is) in [("fillet", "Fillet"), ("round", "Fillet"), ("fillet 3", "Fillet with 3 mm"), ("round 3", "Fillet with 3 mm"), ("bevel 1.5", "Chamfer with 1.5 mm"), ("5/8 in to mm", "15.875 mm"), ("25.4*3", "= 76.2"), ("m4 hole", "M4 hole: ⌀4.5"), ("pocket", "Pockets"), ("boss", "Extrude"), ("dark", "Dark look"), ("hollow", "Shell"), ("ring", "Torus"), ("ball", "Sphere"), ("sew", "Stitch"), ("unfold", "Flat pattern"), ("base picture", "Canvas"), ("dimension", "Dimension"), ("weight", "Mass"), ("export", "Export"), ("press pull", "Press pull"), ("reach 180", "Set reach to 180")] { assert_eq!(first(&a, ask), is, "{ask}"); }
         assert!(answers(&a, "qqxz").is_empty());
     }
 }

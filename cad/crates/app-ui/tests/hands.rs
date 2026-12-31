@@ -375,3 +375,15 @@ fn a_new_view_keeps_what_is_typed_and_scrolled() {
     u.show(row());
     assert!(!u.typing() && u.focused().is_none());
 }
+
+/// Words and signs on something that lets clicks through let them through as well, but not a button on it.
+#[test]
+fn what_stands_on_something_open_is_open_too() {
+    let sign = || row().size(40.0, 40.0).kid(row().size(20.0, 20.0));
+    let over = row().cover().through().kid(sign().click(say("quiet")).through()).kid(sign()).kid(sign().kid(row().size(20.0, 20.0)).click(say("button")));
+    let (mut u, _) = ui(row().size(400.0, 300.0).kid(row().cover().click(say("behind"))).kid(over));
+    let y = (0..300).step_by(4).map(|y| y as f32).find(|y| press(&mut u, 90.0, *y, 0) == ["button"]).unwrap() + 4.0;
+    assert_eq!(press(&mut u, 90.0, y, 0).last().map(String::as_str), Some("button"));
+    assert_eq!(press(&mut u, 5.0, y, 0), ["behind"]);
+    assert_eq!(press(&mut u, 45.0, y, 0), ["behind"]);
+}

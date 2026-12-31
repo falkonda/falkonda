@@ -33,7 +33,7 @@ fn a_part_made_of_typed_lines() {
     d.holds(24000.0);
     assert!(d.script().contains("b=box(60,40,10)"), "{}", d.script());
     d.good("b.fillet(5,Z)", "4 edges rounded").good("b+=cylinder(d=20,h=8).at(0,0,10)", "Added").good("b.hole(6,at=[0,0],name=\"bore\")", "1 hole").good("wall=3", "New: wall is 3");
-    assert_eq!(d.steps(), ["Box", "Round", "Cylinder", "Bore"]);
+    assert_eq!(d.steps(), ["Box", "Fillet", "Cylinder", "Bore"]);
     // the step it made is picked, and its line shines
     assert!(matches!(d.app().work().unwrap().sel[0].what, Sel::Step(_)));
     // questions change nothing

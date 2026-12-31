@@ -32,6 +32,8 @@ fn lines_leave_a_surface_and_it_becomes_solid() {
     // it weighs nothing
     d.go("wait 200");
     assert!(d.says("Area") && !d.says("Mass"));
+    // it is open on purpose, which is no mistake
+    assert!(d.says("A surface, open and without thickness") && !d.says("The skin has gaps"));
     // the only one there is needs no click
     d.tool("thicken").go("type 2; key Enter");
     d.covers(0.0);

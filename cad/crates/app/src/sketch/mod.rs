@@ -53,7 +53,7 @@ pub const DRAW: &[Pencil] = &[
     p("spline", "spline", "Spline", "B", "A smooth curve through points, or pulled by them. A click on the first point closes it.", "free curve, bezier, NURBS, control point spline, fit point spline"),
     p("conic", "conic", "Conic", "", "A curve that leans into a corner: ellipse, parabola or hyperbola", "conic curve, parabola, hyperbola, rho"),
     p("text", "text3d", "Text", "", "Words on a point, or along a line, a circle or a curve. Their letters are closed shapes.", "sketch text, text on path, lettering, engraving, label, font"),
-    p("round", "round", "Round", "F", "Rounds corners", "sketch fillet"),
+    p("round", "round", "Fillet", "F", "Rounds corners", "sketch round"),
     p("chamfer", "chamfer", "Chamfer", "", "Cuts corners off straight, by one size, two, or a size and an angle", "sketch chamfer, bevel, cut corner"),
     p("trim", "trim", "Trim", "T", "Cuts a line off where it crosses others", "break, power trim"),
     p("extend", "extend", "Extend", "", "Lets a line, an arc or a curve go on to the next one, or two lines meet in a corner", "trim to corner, lengthen, join, extend entities"),

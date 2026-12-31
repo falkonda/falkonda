@@ -185,7 +185,7 @@ impl Round {
                 return match self.cut(t, c, slant.how(r, flip)) { Err(e) if e.most.is_some_and(|m| nice(m) > 0.0) => { r = nice(e.most.unwrap_or(r)); tight = Some(r); self.cut(t, c, slant.how(r, flip)) } o => o };
             }
             let made = match t.fillet(&[c.p], r) { Err(e) if e.most.is_some_and(|m| nice(m) > 0.0) => { r = nice(e.most.unwrap_or(r)); tight = Some(r); t.fillet(&[c.p], r)? } o => o? };
-            let Some(arc) = made.ents.first().copied() else { return Err(Refusal { why: "There is no corner to round here".into(), ..Default::default() }) };
+            let Some(arc) = made.ents.first().copied() else { return Err(Refusal { why: "There is no corner to fillet here".into(), ..Default::default() }) };
             if let (Some(l), Some(k)) = (lead, made.size) && matches!(t.entity(l), Some(Entity::Arc { .. })) && t.radius(l).is_some_and(|x| (x - r).abs() < 1e-6) {
                 let mut q = t.clone();
                 q.remove(&[], &[k]);
@@ -616,7 +616,7 @@ impl Changer {
             Job::Round(ref r) if r.flat => &[("Click", "Cut off a corner"), ("Pull", "Set the size by hand"), ("0–9", "Type the size"), ("Enter", "Keep it")],
             Job::Reach(_) => &[("Click", "Goes on to the next line"), ("Drag", "From one line to another: both meet in a corner")],
             Job::Halve(_) => &[("Click", "Cuts it in two, without a gap")],
-            Job::Round(_) => &[("Click", "Round a corner"), ("Pull", "Set the radius by hand"), ("0–9", "Type the radius"), ("Enter", "Keep it")],
+            Job::Round(_) => &[("Click", "Fillet a corner"), ("Pull", "Set the radius by hand"), ("0–9", "Type the radius"), ("Enter", "Keep it")],
             Job::Trim(_) => &[("Click", "Cuts off up to the next line"), ("Drag", "Cuts off everything you cross")],
             Job::Offset(_) => &[("Click", "A copy of the whole outline"), ("Pull", "Set the distance by hand"), ("0–9", "Type the distance"), ("Enter", "Keep it")],
             Job::Mirror(_) => &[("Click", "What to mirror, then the line"), ("Enter", "That is all, now the line")],

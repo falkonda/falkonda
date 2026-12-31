@@ -22,5 +22,6 @@ ecad-isolation = { workspace = true }
 ecad-library = { workspace = true }
 ecad-roles = { workspace = true }
 ecad-rules = { workspace = true }
+ecad-sexpr = { workspace = true }
 ecad-space = { workspace = true }
 kern-math.workspace = true

@@ -27,7 +27,7 @@ fn a_round_is_deleted_by_a_click() {
     d.hit(q, 10.0 - q, 10.0);
     d.is(48000.0);
     d.go("key Enter");
-    assert_eq!(d.steps(), ["Box", "Round", "Deleted faces"]);
+    assert_eq!(d.steps(), ["Box", "Fillet", "Deleted faces"]);
     d.is(48000.0);
     d.go("key Ctrl Z; wait 300");
     d.is(less);

@@ -308,7 +308,7 @@ fn picked(v: &mut V<'_>, w: &Work, s: &Session) -> Vec<El> {
                 if s.sk.rho(c).is_none() { acts.push(bin("Take it off the curve")); }
             } else if curves::handle_of(&s.sk, *p).is_some() { acts.push(bin(if curves::bend_of(&s.sk, *p).is_some() { "Let the bend go" } else { "Let the direction go" })); }
             let at = s.sk.point(*p);
-            if corners(&s.sk).iter().any(|c| c.p == *p || s.sk.point(c.p).zip(at).is_some_and(|(a, b)| a.dist(b) < 1e-4)) { acts.push(tool("Round this corner", "round")); acts.push(tool("Chamfer this corner", "chamfer")); }
+            if corners(&s.sk).iter().any(|c| c.p == *p || s.sk.point(c.p).zip(at).is_some_and(|(a, b)| a.dist(b) < 1e-4)) { acts.push(tool("Fillet this corner", "round")); acts.push(tool("Chamfer this corner", "chamfer")); }
         }
         [Thing::Con(id)] => if let Some(c) = s.con(*id) {
             let id = *id;

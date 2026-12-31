@@ -194,7 +194,7 @@ pub const CARDS: &[(&str, Setup)] = &[
     ("extrude 9", |d| { angle(d); }),
     ("extrude wall", |d| { sheet(d); d.go("key R").click(-20.0, -10.0).go("type 40; key Tab; type 20; key Enter; key Esc; key E; wait 300"); press(d, "Wall"); press(d, "Outside"); }),
     ("extrude wall start", |d| { angle(d); d.go("key Tab; key Tab; key Tab; type 5; key Tab; wait 300"); }),
-    ("round changing", |d| { block(d); d.hit(0.0, -20.0, 12.0).go("key F; type 8; click Changing; click One more radius; key Enter; step Round; key Enter; wait 300"); }),
+    ("round changing", |d| { block(d); d.hit(0.0, -20.0, 12.0).go("key F; type 8; click Changing; click One more radius; key Enter; step Fillet; key Enter; wait 300"); }),
     ("rib", |d| { slanted(d); d.tool("rib").go("wait 300"); }),
     ("rib grid", |d| { tray(d); d.tool("rib").go("wait 300"); }),
     ("revolve wall", |d| { new(d); d.go("key Shift S; key 2; key L").click(10.0, 0.0).click(10.0, 20.0).click(20.0, 30.0).go("key Esc; key Esc; key Enter").tool("revolve").go("wait 300"); }),

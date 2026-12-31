@@ -172,6 +172,8 @@ fn checks(t: T, w: &Work, passed: bool) -> El {
     if passed { e = e.kid(check(t, Mood::Warn, format!("The file says what it is made of, but it counts as {}", material(&w.part.material).name), Some(link(t, "Use the file's", act(App::take_passed)).id("take-materials")))); }
     let Some(c) = &w.checks else { return e };
     if let Some(ok) = c.closed { e = e.kid(check(t, if ok { Mood::Good } else { Mood::Bad }, if ok { "Closed solid, no gaps" } else { "The skin has gaps" }, None)); }
+    let open = w.shown.iter().filter(|s| s.solid.body.sheet).count();
+    if open > 0 { e = e.kid(check(t, Mood::Plain, if open == 1 { "A surface, open and without thickness".into() } else { format!("{open} surfaces, open and without thickness") }, None)); }
     if let Some((wall, ..)) = &c.thin {
         let least = if material(&w.part.material).plastic() { 0.8 } else { 1.0 };
         e = e.kid(check(t, if *wall < least { Mood::Warn } else { Mood::Good }, format!("Thinnest wall {} mm", fmt(*wall, 2)), Some(link(t, "Show", act(|a| a.show_thin())))));
@@ -205,7 +207,7 @@ fn face(v: &mut V<'_>, w: &Work, f: &Face) -> Vec<El> {
     if w.round_of(f).is_some() { e = e.kid(does(t, "thread", "Thread")); }
     if w.sheet_of(&app_doc::steps::On::Face(*f)).is_some() { e = e.kid(does(t, "text3d", "Write on it")); }
     if flat && w.metal() { e = e.kid(does(t, "flange", "Fold sides up from it")).kid(does(t, "hem", "Hem its edges")); }
-    e = e.kid(does(t, "round", "Round its edges")).kid(does(t, "chamfer", "Chamfer its edges")).kid(does(t, "measure", "Measure from it"));
+    e = e.kid(does(t, "round", "Fillet its edges")).kid(does(t, "chamfer", "Chamfer its edges")).kid(does(t, "measure", "Measure from it"));
     if w.part.step(f.step).is_some_and(|s| matches!(s.does, Does::Hole(_) | Does::Pattern(_) | Does::Round(_) | Does::Chamfer(_) | Does::Letters(_))) { e = e.kid(action(t, "trash", "Remove it", "Del", act(|a| a.delete_picked()))); } else { e = e.kid(does(t, "erase", "Delete the face")); }
     e = e.kid(does(t, "push", "Move it out or in")).kid(does(t, "sheet", "Copy it as a surface"));
     l.push(e.kid(action(t, "straight", "Look at it", "N", act(|a| a.look_at_it()))));
@@ -217,7 +219,7 @@ fn edge(v: &mut V<'_>, w: &Work, e: &Edge) -> Vec<El> {
     let mut q = section(t, true);
     for (k, s) in crate::measure::alone(w, &Sel::Edge(*e)) { q = q.kid(kv(t, k, value(t, s))); }
     vec![title(t, None, &up(&about::edge_name(w, e)), made(t, w.made_by(&Sel::Edge(*e)).and_then(|id| w.part.step(id)).map(|s| &**s))), q,
-        if w.find_edge(e).is_some_and(|(b, i)| w.shown[b].is_rim(i)) { list(t).kid(does(t, "patch", "Close this opening")).kid(does(t, "extend", "Let the surface go on")).kid(does(t, "ruled", "Put a strip on it")) } else { list(t).kid(does(t, "round", "Round it")).kid(does(t, "chamfer", "Chamfer it")) }.kid(does(t, "measure", "Measure from it"))]
+        if w.find_edge(e).is_some_and(|(b, i)| w.shown[b].is_rim(i)) { list(t).kid(does(t, "patch", "Close this opening")).kid(does(t, "extend", "Let the surface go on")).kid(does(t, "ruled", "Put a strip on it")) } else { list(t).kid(does(t, "round", "Fillet it")).kid(does(t, "chamfer", "Chamfer it")) }.kid(does(t, "measure", "Measure from it"))]
 }
 
 /// All numbers of a step: its sizes first, then where it stands.
@@ -324,7 +326,7 @@ fn several(v: &mut V<'_>, w: &Work) -> Vec<El> {
     let bodies = w.sel.iter().all(|p| matches!(p.what, Sel::Body(_)));
     let steps = w.sel.iter().all(|p| matches!(p.what, Sel::Step(_)));
     let mut e = list(t);
-    if edges { e = e.kid(does(t, "round", "Round them")).kid(does(t, "chamfer", "Chamfer them")); }
+    if edges { e = e.kid(does(t, "round", "Fillet them")).kid(does(t, "chamfer", "Chamfer them")); }
     if bodies { e = e.kid(does(t, "combine", "Combine them")).kid(does(t, "move", "Move them")); }
     if steps { e = e.kid(does(t, "pattern", "Repeat them")).kid(does(t, "mirror", "Mirror them")).kid(action(t, "trash", "Delete them", "Del", act(|a| a.delete_picked()))); }
     e = e.kid(action(t, "close", "Clear the selection", "Esc", act(|a| a.pick_at(None, false))));

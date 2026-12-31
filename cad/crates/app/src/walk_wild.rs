@@ -114,10 +114,14 @@ fn play(card: usize, name: &str, given: Option<&[String]>, mut dice: Dice, steps
             done.push(line.clone());
             if std::env::var_os("LOUD").is_some() { eprintln!("  {line}"); }
             let from = Instant::now();
+            d.s.held = [0.0; 2];
             does(&mut d, &line)?;
             sound(&d)?;
             let took = from.elapsed().as_secs_f64();
-            if took > 20.0 { return Err(format!("{took:.0} seconds for one step")); }
+            // the kernel may take its time in the background, and the window has to stay awake meanwhile
+            let still = d.s.held[0].max(took - d.s.held[1]);
+            if still > 5.0 { return Err(format!("the window stands still for {still:.0} seconds")); }
+            if took > 120.0 { return Err(format!("{took:.0} seconds for one step")); }
         }
         whole(&mut d)
     }));

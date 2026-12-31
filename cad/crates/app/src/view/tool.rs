@@ -243,7 +243,7 @@ fn fields(v: &mut V<'_>, w: &Work, s: &Step) -> El {
             e = e.kid(row().wrap().gap(2.0).margin(6.0, -8.0, 2.0, -8.0).kid(many("All outside edges", true)).kid(many("All inside edges", false)));
             if let Does::Round(q) = d {
                 let kind = |name: &str, smooth: bool| (None, name.to_string(), q.vary.is_none() && q.smooth == smooth, set(move |d| if let Does::Round(q) = d { q.smooth = smooth; q.vary = None; }));
-                e = e.kid(seg(t, "curve", true, vec![kind("Round", false), kind("Smooth", true), (None, "Changing".into(), q.vary.is_some(), act(|a: &mut App| a.round_varies()))]).margin(8.0, 0.0, 0.0, 0.0));
+                e = e.kid(seg(t, "curve", true, vec![kind("Constant", false), kind("Smooth", true), (None, "Changing".into(), q.vary.is_some(), act(|a: &mut App| a.round_varies()))]).margin(8.0, 0.0, 0.0, 0.0));
                 if q.smooth { e = e.kid(para("Reflections run across it without a break. The size is how far it reaches from the edge.", size(13.0), t.ink3).margin(6.0, 0.0, 0.0, 0.0)); }
             }
             e = e.kid(main("r", None).margin(4.0, 0.0, 0.0, 0.0));
@@ -258,6 +258,10 @@ fn fields(v: &mut V<'_>, w: &Work, s: &Step) -> El {
                 let swap = |e: El| e.kid(row().margin(8.0, 0.0, 0.0, 0.0).kid(chip(t, Some("flip"), "Swap sides", set(|d| if let Does::Chamfer(c) = d { if c.angle.is_some() { c.turn = !c.turn; } else if let Some(o) = &mut c.other { std::mem::swap(&mut c.r, o); } }))));
                 if c.other.is_some() { e = swap(e.kid(num("r2"))); }
                 if c.angle.is_some() { e = swap(e.kid(num("angle"))); }
+            }
+            if let Does::Round(Round { at, ends, smooth: false, vary: None, .. }) | Does::Chamfer(Chamfer { at, ends, .. }) = d && (*ends || w.goes_on(at)) {
+                let ends = *ends;
+                e = e.kid(switch(t, "Go on along smooth edges", !ends, set(move |d| if let Does::Round(Round { ends: e, .. }) | Does::Chamfer(Chamfer { ends: e, .. }) = d { *e = !ends; })).margin(8.0, 0.0, 0.0, 0.0));
             }
         }
         Does::Shell(_) => e = e.kid(slot(v, w, d, Slot::Open, "Open faces")).kid(main("t", None)),
@@ -299,7 +303,7 @@ fn fields(v: &mut V<'_>, w: &Work, s: &Step) -> El {
             let on = q.whole;
             e = if both { e.kid(switch(t, "One curve with both", on, set(move |d| if let Does::Bridge(q) = d { q.whole = !on; })).margin(4.0, 0.0, 0.0, 0.0)) } else { e.kid(para("Both ends of the same curve close it.", size(13.0), t.ink3).margin(6.0, 0.0, 0.0, 0.0)) };
         }
-        Does::Push(_) => e = e.kid(slot(v, w, d, Slot::Faces, "Faces")).kid(main("d", None)).kid(para("Below zero they move inwards. Rounds beside them keep their radius.", size(13.0), t.ink3).margin(6.0, 0.0, 0.0, 0.0)),
+        Does::Push(_) => e = e.kid(slot(v, w, d, Slot::Faces, "Faces")).kid(main("d", None)).kid(para("Below zero they move inwards. Fillets beside them keep their radius.", size(13.0), t.ink3).margin(6.0, 0.0, 0.0, 0.0)),
         Does::Sheet(_) => e = e.kid(slot(v, w, d, Slot::Faces, "Faces")).kid(slot(v, w, d, Slot::Shapes, "Closed shapes")).kid(num("d").margin(8.0, 0.0, 0.0, 0.0)),
         Does::Thicken(q) => e = e.kid(slot(v, w, d, Slot::Bodies, "Surfaces")).kid(main("t", None)).kid(stands(t, "Side", &q.stands)).maybe(result(v, w, &q.result)),
         Does::Sew(_) => e = e.kid(slot(v, w, d, Slot::Bodies, "Surfaces")).kid(num("gap").margin(8.0, 0.0, 0.0, 0.0)).kid(para("What closes all round becomes solid.", size(13.0), t.ink3).margin(6.0, 0.0, 0.0, 0.0)),
