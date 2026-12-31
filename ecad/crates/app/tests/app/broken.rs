@@ -131,11 +131,15 @@ fn the_list_goes_into_a_file() {
 #[test]
 fn a_changed_board_is_tried_again_when_one_asks() {
     let mut p = person();
+    let r2 = p.app.broken.trials().unwrap().parts.iter().position(|n| n == "R2").unwrap() as u32;
+    let what = p.app.broken.trials().unwrap().all.iter().find(|t| t.part == r2 && t.how == How::Open).unwrap().what.clone();
+    clicks(&mut p, ("broken", r2, what.as_str()));
     let r1 = p.doc().board.footprints.iter().position(|f| f.reference() == "R1").unwrap() as u32;
     p.app.select(vec![Target::Part(r1)]);
     p.app.run(Command::Delete);
     p.wait(0.5);
     assert!(!p.app.broken.is_busy(), "nobody asked");
+    assert_eq!(p.app.broken.picked().map(|t| t.how), Some(How::Open), "the old list still names its parts");
     p.clicks_button("break again");
     waits(&mut p);
     assert!(p.app.broken.trials().unwrap().all.iter().all(|t| p.doc().board.footprints[t.part as usize].reference() != "R1"));

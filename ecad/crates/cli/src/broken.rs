@@ -93,8 +93,8 @@ fn show(board: &Board, trials: &Trials, is_all: bool) {
                 println!("      Warmest: {} at {}{from}", part(p), degrees(celsius));
             }
             println!("      Found by the test? {}", trials.finds(t));
-            if let Some(r) = t.noticed.filter(|_| !matches!(t.found, Found::Volts { .. })) {
-                println!("      {} could notice it at pin {}", part(r.part), board.footprints[r.part as usize].pads[r.pad as usize].number);
+            if let Some((p, pin)) = t.noticed.as_ref().filter(|_| !matches!(t.found, Found::Volts { .. })) {
+                println!("      {} could notice it at pin {pin}", part(*p));
             }
         }
     }

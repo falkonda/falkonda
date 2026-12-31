@@ -120,7 +120,7 @@ pub struct Trial {
     /// What the supplies of the board give together, and what is usual, if that tells it.
     pub takes: Option<(f64, f64)>,
     /// The pin at which a processor of the board could notice it by itself, if its program looks.
-    pub noticed: Option<PadRef>,
+    pub noticed: Option<(u32, String)>,
     /// Nets that change the most: what they have on a good board, and now.
     pub nets: Vec<(NetId, f64, f64)>,
 }
@@ -176,6 +176,10 @@ pub struct Trials {
     pub assumes: Vec<String>,
     /// What people call the nets, by their numbers.
     pub names: Vec<String>,
+    /// And as they are written in the board.
+    pub nets: Vec<String>,
+    /// What the parts of the board are called.
+    pub parts: Vec<String>,
     /// The test that counts if nobody says another.
     usual: (Vec<NetId>, Tested),
     /// What each part is, so that equal ones come into one row.
@@ -1164,7 +1168,8 @@ impl Bench<'_> {
             let pads = pads.filter(|r| far(r) > (OFF * g.normal.volts[view.net(*r).0 as usize].abs()).max(0.1));
             pads.max_by(|a, b| far(a).total_cmp(&far(b))).filter(|_| is_fed)
         };
-        trial.noticed = g.programs.iter().find_map(sees);
+        let pin = |r: PadRef| (r.part, self.board.footprints[r.part as usize].pads[r.pad as usize].number.to_string());
+        trial.noticed = g.programs.iter().find_map(sees).map(pin);
         trial
     }
 
@@ -1248,6 +1253,8 @@ impl Bench<'_> {
         let names = (0..self.board.nets.len() as u32).map(|n| shown(&view, NetId(n))).collect();
         let kinds = (0..self.board.footprints.len() as u32).map(|p| (view.part_kind(p), self.board.footprints[p as usize].value().to_owned())).collect();
         let mut trials = Trials {
+            nets: self.board.nets.clone(),
+            parts: self.board.footprints.iter().map(|f| f.reference().to_owned()).collect(),
             cautions, all, skipped, assumes, names, kinds, rows: Vec::new(), more: Vec::new(), places: ground.probes,
             test: Vec::new(), tested: usual.1, usual,
         };
@@ -1429,7 +1436,7 @@ impl Trials {
         ];
         let mut rows: Vec<Vec<String>> = vec![head.iter().map(|h| (*h).to_owned()).collect()];
         rows.extend(self.all.iter().map(|t| {
-            let pin = t.noticed.map(|r| format!("{} pin {}", name(r.part), board.footprints[r.part as usize].pads[r.pad as usize].number));
+            let pin = t.noticed.as_ref().map(|(p, pin)| format!("{} pin {pin}", name(*p)));
             vec![
                 name(t.part), board.footprints[t.part as usize].value().to_owned(), t.what.clone(), t.level.says().to_owned(), t.happens.clone(),
                 names(&t.harmed), t.hottest.map(|h| name(h.0)).unwrap_or_default(), t.hottest.map(|h| format!("{:.0}", h.1)).unwrap_or_default(),

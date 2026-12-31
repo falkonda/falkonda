@@ -25,8 +25,8 @@ const NAMES: usize = 12;
 /// So hot that nothing lasts, in °C.
 const HOT: f64 = 150.0;
 
-/// A fault, as it is found again in a new list: the part and what is done to it.
-type Which = (u32, String);
+/// A fault, as it is found again in a new list: the name of the part and what is done to it.
+type Which = (String, String);
 
 /// What can be shown whole.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
@@ -76,7 +76,8 @@ enum Pressed {
     Close,
     Again,
     Save,
-    Part(u32),
+    /// By its name, as the list can be older than the board.
+    Part(String),
 }
 
 impl Broken {
@@ -90,16 +91,20 @@ impl Broken {
 
     /// The fault that is shown whole.
     pub fn picked(&self) -> Option<&Trial> {
-        let (part, what) = self.picked.as_ref()?;
-        self.trials.as_ref()?.all.iter().find(|t| t.part == *part && t.what == *what)
+        let trials = self.trials.as_ref()?;
+        trials.all.iter().find(|t| self.is_picked(trials, t))
     }
 
-    fn take(&mut self, answer: Result<Trials, String>, doc: &Document) {
+    fn is_picked(&self, trials: &Trials, t: &Trial) -> bool {
+        self.picked.as_ref().is_some_and(|(part, what)| trials.parts[t.part as usize] == *part && t.what == *what)
+    }
+
+    fn take(&mut self, answer: Result<Trials, String>) {
         match answer {
             Ok(trials) => {
                 (self.trials, self.trouble) = (Some(trials), None);
                 if self.test.is_some() {
-                    self.judge(doc);
+                    self.judge();
                 }
             }
             Err(trouble) => (self.trials, self.trouble) = (None, Some(trouble)),
@@ -107,18 +112,17 @@ impl Broken {
     }
 
     /// Finds out anew what the test finds.
-    fn judge(&mut self, doc: &Document) {
-        let nets = self.test.as_ref().map(|all| all.iter().filter_map(|n| doc.net_named(n)).collect::<Vec<_>>());
-        if let Some(trials) = &mut self.trials {
-            trials.measure_at(nets.as_deref());
-        }
+    fn judge(&mut self) {
+        let Some(trials) = &mut self.trials else { return };
+        let nets = self.test.as_ref().map(|all| all.iter().filter_map(|n| named(trials, n)).collect::<Vec<_>>());
+        trials.measure_at(nets.as_deref());
     }
 
     /// Puts a net into the test, or takes it out.
-    fn tick(&mut self, net: NetId, doc: &Document) {
+    fn tick(&mut self, net: NetId) {
         let Some(trials) = &self.trials else { return };
-        let name = doc.net_name(net).to_owned();
-        let now = || trials.test.iter().map(|n| doc.net_name(*n).to_owned()).collect();
+        let name = trials.nets[net.0 as usize].clone();
+        let now = || trials.test.iter().map(|n| trials.nets[n.0 as usize].clone()).collect();
         let test = self.test.get_or_insert_with(now);
         match test.iter().position(|n| *n == name) {
             Some(i) => drop(test.remove(i)),
@@ -127,8 +131,13 @@ impl Broken {
         if !self.ticked.contains(&name) {
             self.ticked.push(name);
         }
-        self.judge(doc);
+        self.judge();
     }
+}
+
+/// A net of the board that was tried.
+fn named(trials: &Trials, name: &str) -> Option<NetId> {
+    trials.nets.iter().position(|n| n == name).map(|i| NetId(i as u32))
 }
 
 impl App {
@@ -164,7 +173,7 @@ impl App {
             Some(answer) => {
                 of.running = None;
                 let fault = |_| Err("the simulation stopped because of a fault in this program".to_owned());
-                of.take(answer.unwrap_or_else(fault), doc);
+                of.take(answer.unwrap_or_else(fault));
             }
         }
         let settings = self.power.settings(doc);
@@ -209,7 +218,12 @@ impl App {
             None => {}
             Some(Pressed::Close) => self.broken_or_not(),
             Some(Pressed::Again) => self.broken.board = Weak::new(),
-            Some(Pressed::Part(part)) => self.go_to_warm(Target::Part(part)),
+            Some(Pressed::Part(name)) => {
+                let part = self.doc.as_ref().and_then(|d| d.board.footprints.iter().position(|f| f.reference() == name));
+                if let Some(part) = part {
+                    self.go_to_warm(Target::Part(part as u32));
+                }
+            }
             Some(Pressed::Save) => {
                 let name = self.doc.as_ref().and_then(|d| d.path.file_stem()).unwrap_or_default();
                 let name = name.to_string_lossy().into_owned();
@@ -353,18 +367,18 @@ impl Broken {
             says(ui, inner, &mut y, &format!("{words}."), theme::TEXT);
             to_judge = self.places(ui, at, &mut y, doc, trials, selected);
             for level in Level::ALL {
-                self.level(ui, at, &mut y, doc, trials, level, &mut pressed);
+                self.level(ui, at, &mut y, trials, level, &mut pressed);
             }
-            self.skipped(ui, at, &mut y, doc, trials, &mut pressed);
+            self.skipped(ui, at, &mut y, trials, &mut pressed);
             self.assumed(ui, at, &mut y, trials, &mut pressed);
             y + GAP - at.y
         });
         self.trials = trials;
         match to_judge {
-            Some(Some(net)) => self.tick(net, doc),
+            Some(Some(net)) => self.tick(net),
             Some(None) => {
                 (self.test, self.ticked) = (None, Vec::new());
-                self.judge(doc);
+                self.judge();
             }
             None => {}
         }
@@ -384,7 +398,7 @@ impl Broken {
         };
         says(ui, inner, y, words, theme::QUIET);
         let mut nets: Vec<NetId> = trials.usual().to_vec();
-        for net in self.ticked.iter().filter_map(|n| doc.net_named(n)) {
+        for net in self.ticked.iter().filter_map(|n| named(trials, n)) {
             if !nets.contains(&net) {
                 nets.push(net);
             }
@@ -399,6 +413,7 @@ impl Broken {
             }
         }
         self.rest(ui, at, y, List::Test, nets.len());
+        let selected = selected.and_then(|n| named(trials, doc.board.nets.get(n.0 as usize)?));
         if let Some(net) = selected.filter(|n| !nets.contains(n) && trials.places.contains(n)) {
             let place = Area::new(inner.x, *y, inner.w, theme::ROW);
             *y += theme::ROW;
@@ -428,8 +443,7 @@ impl Broken {
         pressed
     }
 
-    #[allow(clippy::too_many_arguments)]
-    fn level(&mut self, ui: &mut Ui, at: Area, y: &mut f32, doc: &Document, trials: &Trials, level: Level, pressed: &mut Option<Pressed>) {
+    fn level(&mut self, ui: &mut Ui, at: Area, y: &mut f32, trials: &Trials, level: Level, pressed: &mut Option<Pressed>) {
         let rows: Vec<&Row> = trials.rows.iter().filter(|r| trials.all[r.trials[0]].level == level).collect();
         if rows.is_empty() {
             return;
@@ -439,23 +453,22 @@ impl Broken {
             says(ui, at.inset(14.0, 0.0), y, "A fault that nobody sees waits for a second one.", theme::QUIET);
         }
         for r in &rows[..self.shown(List::Level(level), rows.len())] {
-            self.fault(ui, at, y, doc, trials, r, pressed);
+            self.fault(ui, at, y, trials, r, pressed);
         }
         self.rest(ui, at, y, List::Level(level), rows.len());
     }
 
     /// One row: the parts, what is done to them, how hot it gets and whether the test finds it.
-    #[allow(clippy::too_many_arguments)]
-    fn fault(&mut self, ui: &mut Ui, at: Area, y: &mut f32, doc: &Document, trials: &Trials, own: &Row, pressed: &mut Option<Pressed>) {
+    fn fault(&mut self, ui: &mut Ui, at: Area, y: &mut f32, trials: &Trials, own: &Row, pressed: &mut Option<Pressed>) {
         const HIGH: f32 = 42.0;
-        let name = |p: u32| doc.board.footprints.get(p as usize).map_or("", |f| f.reference());
+        let name = |p: u32| trials.parts.get(p as usize).map_or("", String::as_str);
         let first = &trials.all[own.trials[0]];
-        let picked = own.trials.iter().position(|i| self.picked.as_ref().is_some_and(|(part, what)| trials.all[*i].part == *part && trials.all[*i].what == *what));
+        let picked = own.trials.iter().position(|i| self.is_picked(trials, &trials.all[*i]));
         let (inner, clicked) = row(ui, at, y, HIGH, ("broken", first.part, first.what.as_str()));
         if clicked {
-            self.picked = if picked.is_some() { None } else { Some((first.part, first.what.clone())) };
+            self.picked = if picked.is_some() { None } else { Some((name(first.part).to_owned(), first.what.clone())) };
             if picked.is_none() {
-                *pressed = Some(Pressed::Part(first.part));
+                *pressed = Some(Pressed::Part(name(first.part).to_owned()));
             }
         }
         let mut lines = inner.inset(0.0, 3.0);
@@ -484,13 +497,13 @@ impl Broken {
         }
         ui.text(lines, Side::Left, &capital(&first.what), text(theme::SMALL, theme::QUIET));
         if let Some(i) = picked {
-            self.details(ui, at.inset(14.0, 0.0), y, doc, trials, own, i, pressed);
+            self.details(ui, at.inset(14.0, 0.0), y, trials, own, i, pressed);
         }
     }
 
     #[allow(clippy::too_many_arguments)]
-    fn details(&mut self, ui: &mut Ui, at: Area, y: &mut f32, doc: &Document, trials: &Trials, own: &Row, i: usize, pressed: &mut Option<Pressed>) {
-        let name = |p: u32| doc.board.footprints.get(p as usize).map_or("", |f| f.reference());
+    fn details(&mut self, ui: &mut Ui, at: Area, y: &mut f32, trials: &Trials, own: &Row, i: usize, pressed: &mut Option<Pressed>) {
+        let name = |p: u32| trials.parts.get(p as usize).map_or("", String::as_str);
         let at = Area { x: at.x + 16.0, w: at.w - 16.0, ..at };
         let trial = &trials.all[own.trials[i]];
         *y += 4.0;
@@ -499,8 +512,9 @@ impl Broken {
             let shown = if is_whole { own.trials.len() } else { NAMES.max(i + 1) };
             let all: Vec<(&str, usize)> = own.trials[..shown].iter().map(|t| (name(trials.all[*t].part), *t)).collect();
             if let Some(t) = names(ui, at, y, "broken one", &all, Some(i)) {
-                self.picked = Some((trials.all[t].part, trials.all[t].what.clone()));
-                *pressed = Some(Pressed::Part(trials.all[t].part));
+                let part = name(trials.all[t].part).to_owned();
+                self.picked = Some((part.clone(), trials.all[t].what.clone()));
+                *pressed = Some(Pressed::Part(part));
             }
             if shown < own.trials.len() {
                 says(ui, at, y, &format!("And {} more, which are all in the table.", own.trials.len() - shown), theme::QUIET);
@@ -518,22 +532,20 @@ impl Broken {
             let color = if trial.level == Level::Hidden || trial.found.is_by_test() { theme::TEXT } else { theme::WARNING };
             says(ui, at, y, &format!("Does the test find it? {}.", trials.finds(trial)), color);
         }
-        if let Some(r) = trial.noticed.filter(|_| !trial.found.is_by_test()) {
-            let pad = doc.board.footprints.get(r.part as usize).and_then(|f| f.pads.get(r.pad as usize));
-            let pad = pad.map_or("", |p| p.number.as_str());
-            says(ui, at, y, &format!("{} could notice it at pin {pad}, if its program looks.", name(r.part)), theme::TEXT);
+        if let Some((part, pin)) = trial.noticed.as_ref().filter(|_| !trial.found.is_by_test()) {
+            says(ui, at, y, &format!("{} could notice it at pin {pin}, if its program looks.", name(*part)), theme::TEXT);
         }
         if !trial.harmed.is_empty() {
             says(ui, at, y, "Takes harm too:", theme::QUIET);
             *y -= 4.0;
             let all: Vec<(&str, u32)> = trial.harmed.iter().take(NAMES).map(|p| (name(*p), *p)).collect();
             if let Some(part) = names(ui, at, y, "harmed", &all, None) {
-                *pressed = Some(Pressed::Part(part));
+                *pressed = Some(Pressed::Part(name(part).to_owned()));
             }
         }
     }
 
-    fn skipped(&mut self, ui: &mut Ui, at: Area, y: &mut f32, doc: &Document, trials: &Trials, pressed: &mut Option<Pressed>) {
+    fn skipped(&mut self, ui: &mut Ui, at: Area, y: &mut f32, trials: &Trials, pressed: &mut Option<Pressed>) {
         if trials.skipped.is_empty() {
             return;
         }
@@ -542,7 +554,7 @@ impl Broken {
         if !self.whole.contains(&List::Skipped) {
             return;
         }
-        let name = |p: u32| doc.board.footprints.get(p as usize).map_or("", |f| f.reference());
+        let name = |p: u32| trials.parts.get(p as usize).map_or("", String::as_str);
         let mut whys: Vec<&str> = trials.skipped.iter().map(|s| s.1).collect();
         whys.sort_unstable();
         whys.dedup();
@@ -551,7 +563,7 @@ impl Broken {
             *y -= 4.0;
             let all: Vec<(&str, u32)> = trials.skipped.iter().filter(|s| s.1 == why).map(|s| (name(s.0), s.0)).collect();
             if let Some(part) = names(ui, at.inset(14.0, 0.0), y, why, &all, None) {
-                *pressed = Some(Pressed::Part(part));
+                *pressed = Some(Pressed::Part(name(part).to_owned()));
             }
         }
     }
