@@ -129,15 +129,15 @@ fn group(board: &Board, roles: &Roles, parts: &[usize], pattern: Pattern, is_ask
     }
 }
 
-/// The patterns of a board, those that people asked for first. Parts with a place of their own are left out, and so are
-/// locked ones.
-pub fn groups(board: &Board, roles: &Roles, has_place: &dyn Fn(&Footprint) -> bool) -> Vec<Group> {
+/// The patterns of a board, those that people asked for first. Those that `is_out` says are left out, such
+/// as parts with a place of their own.
+pub fn groups(board: &Board, roles: &Roles, is_out: &dyn Fn(&Footprint) -> bool) -> Vec<Group> {
     let mut asked: Vec<((&str, &str), Pattern, Vec<usize>)> = Vec::new();
     let mut open: HashMap<(&str, &str), Vec<usize>> = HashMap::new();
     let mut counted = 0;
     for (i, f) in board.footprints.iter().enumerate() {
         counted += usize::from(!f.pads.is_empty() && !roles.parts[i].kind.is_mechanical());
-        if f.locked || has_place(f) {
+        if is_out(f) {
             continue;
         }
         let said = f.field(FIELD).filter(|t| !t.trim().is_empty()).and_then(|t| Some((t, t.parse::<Pattern>().ok()?)));

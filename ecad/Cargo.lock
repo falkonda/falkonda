@@ -1082,6 +1082,7 @@ dependencies = [
  "ecad-edit",
  "ecad-geom",
  "ecad-intent",
+ "ecad-pattern",
  "ecad-poly",
  "ecad-project",
  "ecad-repeat",

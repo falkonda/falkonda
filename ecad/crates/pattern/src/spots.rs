@@ -93,7 +93,7 @@ fn disc(area: &PolySet) -> Option<Disc> {
 }
 
 /// The radius and the middle of a line that is round all over.
-fn round(ring: &Ring) -> Option<(f64, Vec2)> {
+pub fn round(ring: &Ring) -> Option<(f64, Vec2)> {
     let b = ecad_geom::Rect::of(ring.iter().copied());
     let middle = (mm(b.min) + mm(b.max)).scaled(0.5);
     let radius = (mm(b.max).x - mm(b.min).x) / 2.0;
@@ -233,7 +233,7 @@ fn rings(pattern: &Pattern, ask: &Ask, wanted: &[usize]) -> Option<Laid> {
     // Strings run to and fro, so that two of them begin side by side and need one track for that.
     let mut spots = Vec::with_capacity(n);
     let mut string = ask.strings.iter().copied().enumerate().flat_map(|(s, n)| (0..n).map(move |k| (s, k, n)));
-    for (i, (&c, &radius)) in counts.iter().zip(&r).enumerate() {
+    for (&c, &radius) in counts.iter().zip(&r) {
         let step = TAU / c as f64;
         // The first gap is at the top. A person may turn it.
         let first = pattern.starts.map_or(PI / 2.0 + step / 2.0, f64::to_radians);

@@ -257,8 +257,8 @@ fn search_on(
             break;
         }
         match is_complete(&all) {
-            // A board that is to stay cool keeps its room.
-            true if is_new && options.warmth <= 1.0 && is_shrunk(board) => {
+            // A board that is to stay cool keeps its room, and so does one whose lights say how large it is.
+            true if is_new && options.warmth <= 1.0 && is_shrunk(board) && all[0].proposal.spreads.is_empty() => {
                 let next = |part: &f64| area(&all[0].proposal) * part;
                 // What was too small twice need not be tried again.
                 let is_open = |m: &usize| failed.iter().filter(|&&f| f >= next(&MISSES[*m])).count() < 2;

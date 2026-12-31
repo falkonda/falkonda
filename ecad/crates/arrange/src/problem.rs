@@ -27,7 +27,7 @@ use ecad_rules::{NoShapes, Rules, Size};
 use ecad_sexpr::NodeId;
 use ecad_shape::closed::{board_area, board_area_with, courtyard};
 use ecad_shape::item::{self, drawing, pad_copper, ring_of};
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 pub const FRONT: usize = 0;
 pub const BACK: usize = 1;
@@ -183,6 +183,8 @@ pub struct Problem {
     pub has_no_outline: bool,
     /// Nothing at all of an outline was drawn, so this can become it.
     pub new_outline: Option<Outline>,
+    /// Equal parts that are spread evenly. They have their places before the search begins.
+    pub spreads: Vec<crate::pattern::Spread>,
     /// How far a new board reaches around its parts, once they have their places. What is left over is cut off.
     pub margin: Option<Nm>,
     /// Circuits that move as one piece with their tracks.
@@ -742,7 +744,20 @@ impl Problem {
                 loose.iter().for_each(|&i| stays[i] = true);
             }
         }
-        let mut parts = parts_of(board, &roles, options, &stays, &keep, &Builder { via: (!options.tight).then_some(via), ..builder }, has_no_outline);
+        let spacious = Builder { via: (!options.tight).then_some(via), ..builder };
+        let edge_gap = (setup.edge_clearance - clearance / 2).max(0);
+        let wanted = crate::pattern::wanted(board, &roles, options, &stays);
+        let (mut spreads, mut spread, mut pattern_board) = (Vec::new(), HashMap::new(), None);
+        if !wanted.is_empty() {
+            let parts = parts_of(board, &roles, options, &stays, &keep, &spacious, has_no_outline, &spread);
+            pattern_board = crate::pattern::new_board(&wanted, &parts, options).filter(|_| crate::frame::drawn(board).is_none());
+            let area = match pattern_board {
+                Some(own) if has_no_outline => Outline::sized(own).polygon(),
+                _ => closed.area.clone(),
+            };
+            (spreads, spread) = crate::pattern::spread(board, &wanted, &parts, &area, options, f64::from(setup.edge_clearance.max(0)) / f64::from(MM));
+        }
+        let mut parts = parts_of(board, &roles, options, &stays, &keep, &spacious, has_no_outline, &spread);
         if options.grown != 1.0 && !has_no_outline {
             closed.area = grown(&closed.area, options.grown);
         }
@@ -755,12 +770,12 @@ impl Problem {
         };
         let mut could_spill = false;
         if covered(&parts) > CROWDED {
-            parts = parts_of(board, &roles, options, &stays, &keep, &builder, has_no_outline);
+            parts = parts_of(board, &roles, options, &stays, &keep, &builder, has_no_outline, &spread);
             heights.choose_sides(&mut parts);
             let is_full = options.only.is_none() && covered(&parts) > FULL;
             if !options.tight {
                 // Tracks from fine pins find no other way, those from small parts mostly do.
-                let mut with_room = parts_of(board, &roles, options, &stays, &keep, &Builder { via: Some(via), only_chips: true, ..builder }, has_no_outline);
+                let mut with_room = parts_of(board, &roles, options, &stays, &keep, &Builder { via: Some(via), only_chips: true, ..builder }, has_no_outline, &spread);
                 heights.choose_sides(&mut with_room);
                 if covered(&with_room) < CROWDED_AT_CHIPS {
                     parts = with_room;
@@ -772,7 +787,6 @@ impl Problem {
             }
         }
         front_only(board, &roles, &mut parts);
-        let edge_gap = (setup.edge_clearance - clearance / 2).max(0);
         let wholes = crate::whole::join(board, &mut parts, wholes, &rows, options, edge_gap);
         if options.only.is_none() {
             join_units(board, &mut parts, has_no_outline);
@@ -820,7 +834,7 @@ impl Problem {
         let apart = Apart::new(board, &rules, &parts, clearance);
         let mut new_outline = None;
         let area = if has_no_outline {
-            let (outline, is_new) = frame(board, &parts, options, apart.as_ref().map_or(0.0, |a| a.room(&parts)));
+            let (outline, is_new) = frame(board, &parts, options, pattern_board.filter(|_| !spreads.is_empty()), apart.as_ref().map_or(0.0, |a| a.room(&parts)));
             new_outline = is_new.then_some(outline);
             outline.polygon()
         } else {
@@ -841,7 +855,7 @@ impl Problem {
         let low = heights.regions(&area, &blocked);
         crate::wish::settle(&mut parts, &region);
         if options.only.is_none() {
-            holes_to_corners(&mut parts, &region);
+            holes_to_corners(&mut parts, &region, crate::pattern::round(&area));
         }
         let intent = Intent::of(board, &roles, &rules);
         let buses: Vec<Bus> = intent.nets.iter().map(|n| if n.kind == NetKind::Signal { n.bus } else { Bus::Slow }).collect();
@@ -898,6 +912,7 @@ impl Problem {
             apart,
             has_no_outline,
             new_outline,
+            spreads,
             guesses,
             // A board that is to stay cool keeps its room.
             margin: (options.warmth <= 1.0).then_some(if options.tight { 0 } else { crate::frame::MARGIN }),
@@ -988,7 +1003,10 @@ fn covers_of(covers: &[Cover], parts: usize) -> Vec<Vec<u32>> {
 }
 
 /// The parts as they are before any of them moves.
-fn parts_of(board: &Board, roles: &Roles, options: &Options, stays: &[bool], keep: &HashSet<usize>, builder: &Builder, is_new: bool) -> Vec<Part> {
+#[allow(clippy::too_many_arguments)]
+fn parts_of(
+    board: &Board, roles: &Roles, options: &Options, stays: &[bool], keep: &HashSet<usize>, builder: &Builder, is_new: bool, spread: &HashMap<usize, Wish>,
+) -> Vec<Part> {
     let mut parts: Vec<Part> = Vec::with_capacity(board.footprints.len());
     let words = crate::signs::rows(board, roles);
     // A board that is drawn already is as large as it is, and a lamp may have to do without its word there.
@@ -1007,7 +1025,7 @@ fn parts_of(board: &Board, roles: &Roles, options: &Options, stays: &[bool], kee
         // A part that lies aslant stays so if it stays, and is put straight if it moves.
         let quarters = (angle / 90.0).round();
         let stays = is_fixed || options.keep_angles || keep.contains(&parts.len());
-        let wish = wish(f).and_then(Result::ok).filter(|_| !is_fixed);
+        let wish = spread.get(&parts.len()).copied().or_else(|| wish(f).and_then(Result::ok)).filter(|_| !is_fixed);
         // On the other side the same angle looks mirrored.
         let is_over = wish.and_then(|w| w.side).is_some_and(|s| s != side);
         let wanted = wish.and_then(|w| w.turned).map(|a| if is_over { -a } else { a }.rem_euclid(90.0));

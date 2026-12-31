@@ -16,6 +16,7 @@ ecad-connect.workspace = true
 ecad-edit.workspace = true
 ecad-geom.workspace = true
 ecad-intent.workspace = true
+ecad-pattern.workspace = true
 ecad-poly.workspace = true
 ecad-project.workspace = true
 ecad-repeat.workspace = true

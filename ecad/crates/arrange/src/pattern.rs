@@ -1,0 +1,181 @@
+//! Equal parts that are spread evenly, such as the LEDs of a lamp: their places are worked out before the search for
+//! all others begins, and the search leaves them where they are. How they are spread is worked out by [`ecad_pattern`].
+
+use crate::Options;
+use crate::frame::{Form, Outline};
+use crate::problem::Part;
+use crate::wish::{Spot as At, Wish, wish};
+use ecad_board::{Board, Footprint, Layer};
+use ecad_geom::{Angle, MM, Pt, Rect, Vec2};
+use ecad_pattern::{Ask, Even, Group, Kind as How, Pattern, Spot, groups, lay, size};
+use ecad_poly::PolySet;
+use ecad_roles::{Kind, Roles};
+use ecad_shape::closed::courtyard;
+use ecad_sexpr::NodeId;
+use std::collections::HashMap;
+
+/// Equal parts that got their places together.
+#[derive(Clone, Debug)]
+pub struct Spread {
+    /// One string after the other.
+    pub parts: Vec<NodeId>,
+    /// How many are in each string.
+    pub strings: Vec<usize>,
+    /// Everything about it that a person left open is said here.
+    pub pattern: Pattern,
+    pub even: Even,
+    /// Where they are, counted from the upper left corner of the board, and which way the string runs.
+    pub spots: Vec<Spot>,
+    /// A person asked for it. Otherwise the board looked like a lamp.
+    pub is_asked: bool,
+}
+
+impl Spread {
+    /// Why its parts are where they are, as the rest of a sentence.
+    pub fn reason(&self) -> String {
+        let how = match &self.pattern.kind {
+            How::Rings(n) if n.len() > 1 => "in rings".to_owned(),
+            How::Rings(_) => "in a ring".to_owned(),
+            How::Grid { size: Some([c, r]), .. } => format!("in a grid of {c} x {r}"),
+            How::Grid { .. } => "in a grid".to_owned(),
+            How::Edge(_) => "along the edge".to_owned(),
+            How::Row => "in a row".to_owned(),
+            _ => "in equal shares of the board".to_owned(),
+        };
+        let [near, far] = self.even.next;
+        let next = if far - near < 0.05 { format!("{near:.1} mm") } else { format!("{near:.1} to {far:.1} mm") };
+        format!("{how} with {} others, {next} from the next, so that they are spread evenly", self.parts.len() - 1)
+    }
+}
+
+/// How far a part of a pattern keeps from the edge at least, in millimetres: a track fits in between.
+const MARGIN: f64 = 1.0;
+/// On a new board, equal parts are so many times as far apart as they are long, and at least this much more.
+const APART: (f64, f64) = (3.0, 5.0);
+/// The same on a board that has to be small.
+const CLOSE: (f64, f64) = (1.3, 1.0);
+
+/// A group and how large its parts are.
+pub(crate) struct Wanted {
+    group: Group,
+    /// Along the string and across it.
+    size: [f64; 2],
+    /// From a part's origin to the middle of its pads, before it is turned.
+    middle: Pt,
+}
+
+fn mm(v: i64) -> f64 {
+    v as f64 / f64::from(MM)
+}
+
+/// The patterns of a board, with only such parts that may move.
+pub(crate) fn wanted(board: &Board, roles: &Roles, options: &Options, stays: &[bool]) -> Vec<Wanted> {
+    if options.keep_angles || options.keeps_patterns {
+        return Vec::new();
+    }
+    let fixed: std::collections::HashSet<NodeId> = board.footprints.iter().zip(stays).filter(|(_, s)| **s).map(|(f, _)| f.node).collect();
+    let mut all = groups(board, roles, &|f| fixed.contains(&f.node) || has_place(f));
+    // Whoever moves only some of them does not want the others to move.
+    if let Some(only) = &options.only {
+        all.retain(|g| g.parts.iter().all(|&i| only.contains(&board.footprints[i].node)));
+    }
+    all.into_iter().map(|group| {
+        let f = &board.footprints[group.parts[0]];
+        let own = Angle(-group.own.unwrap_or(0.0));
+        let local = |p: Pt| f.transform.invert(p);
+        let side = if f.side == Layer::B_CU { Layer::B_COURTYARD } else { Layer::F_COURTYARD };
+        let yard = courtyard(f, side).area;
+        let corners: Vec<Pt> = yard.rings().flatten().copied().map(local).collect();
+        let corners = if corners.is_empty() { f.pads.iter().map(|p| local(p.position)).collect() } else { corners };
+        let (long, wide) = Rect::of(corners.into_iter().map(|p| p.rotated(own))).size();
+        let pads = Rect::of(f.pads.iter().map(|p| local(p.position)));
+        Wanted { size: [mm(long).max(0.5), mm(wide).max(0.5)], middle: crate::state::middle(&pads), group }
+    }).collect()
+}
+
+/// The place is up to a person.
+pub(crate) fn has_place(f: &Footprint) -> bool {
+    wish(f).is_some_and(|w| w.is_ok_and(|w| w.spot.is_some()))
+}
+
+/// The parts that are not in a pattern: how much room they need in square millimetres, and the longest side of the
+/// largest one. Holes stand at the edge.
+fn others(parts: &[Part], all: &[Wanted]) -> (f64, f64) {
+    let is_other = |i: &usize| parts[*i].kind != Kind::MountingHole && !all.iter().any(|w| w.group.parts.contains(i));
+    let own = (0..parts.len()).filter(is_other).filter(|&i| !parts[i].is_fixed && parts[i].ride.is_none());
+    own.fold((0.0, 0.0f64), |(area, long), i| {
+        let (w, h) = parts[i].shapes[0].extent.size();
+        (area + parts[i].area, long.max(mm(w.max(h))))
+    })
+}
+
+fn ask<'a>(w: &'a Wanted, area: &'a PolySet, others: (f64, f64), options: &Options, gap: f64) -> Ask<'a> {
+    let margin = MARGIN.max(gap);
+    Ask { area, strings: &w.group.strings, size: w.size, margin, others: others.0, longest: others.1, round: options.pattern_round }
+}
+
+/// Which form a new board gets for its patterns, and its width and height in millimetres.
+pub(crate) fn new_board(all: &[Wanted], parts: &[Part], options: &Options) -> Option<(Form, [f64; 2])> {
+    let main = all.iter().max_by_key(|w| w.group.parts.len())?;
+    let form = match main.group.pattern.kind {
+        How::Rings(_) => Form::Round,
+        How::Row | How::Grid { .. } => Form::Rectangle,
+        _ => options.form,
+    };
+    let (times, more) = if options.tight { CLOSE } else { APART };
+    let long = main.size[0].max(main.size[1]);
+    // Every other try gives all of it more room.
+    let pitch = (long * times).max(long + more) * (options.room / Options::default().room).sqrt();
+    let none = PolySet::default();
+    let ask = ask(main, &none, others(parts, all), options, 0.0);
+    let mut own = size(&main.group.pattern, &ask, form == Form::Round, pitch);
+    if let Some(area) = options.area {
+        let full = Outline::sized((form, own)).area();
+        own = own.map(|v| (v * (area / full).sqrt() * 2.0).ceil() / 2.0);
+    }
+    Some((form, own))
+}
+
+/// Works out the places on a board of a given shape. The second is what each part is to do.
+pub(crate) fn spread(board: &Board, all: &[Wanted], parts: &[Part], area: &PolySet, options: &Options, gap: f64) -> (Vec<Spread>, HashMap<usize, Wish>) {
+    let others = others(parts, all);
+    let (mut out, mut places) = (Vec::new(), HashMap::new());
+    let corner = area.bounds().min.vec().scaled(1.0 / f64::from(MM));
+    for w in all {
+        let Some(mut laid) = lay(&w.group.pattern, &ask(w, area, others, options, gap)) else { continue };
+        for (s, &i) in laid.spots.iter_mut().zip(&w.group.parts) {
+            s.at = s.at - corner;
+            let f = &board.footprints[i];
+            // Without a way through it, a part stays as straight as it is.
+            let turned = w.group.own.map_or(f.transform.rotate.0, |own| fine(s.way - own, 100.0).rem_euclid(360.0));
+            let to = s.at - w.middle.rotated(Angle(turned)).vec().scaled(1.0 / f64::from(MM));
+            let spot = At::At(fine(to.x, 1000.0), fine(to.y, 1000.0));
+            places.insert(i, Wish { spot: Some(spot), side: None, turned: Some(turned) });
+        }
+        out.push(Spread {
+            parts: w.group.parts.iter().map(|&i| board.footprints[i].node).collect(),
+            strings: w.group.strings.clone(),
+            pattern: laid.pattern,
+            even: laid.even,
+            spots: laid.spots,
+            is_asked: w.group.is_asked,
+        });
+    }
+    (out, places)
+}
+
+fn fine(v: f64, steps: f64) -> f64 {
+    (v * steps).round() / steps
+}
+
+/// All parts of patterns, also those that a person locked. They are lights or keys, not single lamps with a meaning.
+pub(crate) fn members(board: &Board, roles: &Roles) -> std::collections::HashSet<NodeId> {
+    let all = groups(board, roles, &|_| false);
+    all.into_iter().flat_map(|g| g.parts).map(|i| board.footprints[i].node).collect()
+}
+
+/// The middle and the radius of a board that is round all over.
+pub(crate) fn round(area: &PolySet) -> Option<(Vec2, f64)> {
+    let r = ecad_pattern::round(&area.polygons.first()?.outline)?;
+    (area.polygons.len() == 1).then_some((r.1.scaled(f64::from(MM)), r.0 * f64::from(MM)))
+}
