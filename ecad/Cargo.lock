@@ -1845,6 +1845,7 @@ dependencies = [
  "ecad-pcad",
  "ecad-schematic",
  "ecad-sexpr",
+ "ecad-sprint",
 ]
 
 [[package]]
@@ -2648,6 +2649,16 @@ dependencies = [
 [[package]]
 name = "ecad-spice"
 version = "0.2.0"
+
+[[package]]
+name = "ecad-sprint"
+version = "0.2.0"
+dependencies = [
+ "ecad-geom",
+ "ecad-import",
+ "ecad-poly",
+ "ecad-text",
+]
 
 [[package]]
 name = "ecad-stackup"

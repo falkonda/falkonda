@@ -2,7 +2,8 @@
 
 use crate::board::*;
 use crate::copper::touch;
-use ecad_geom::{Geometry, Rect};
+use crate::present::{allowed, nearer};
+use ecad_geom::{Geometry, Nm, Rect};
 use ecad_poly::PolySet;
 use std::collections::{BTreeMap, HashMap};
 
@@ -16,6 +17,15 @@ enum Thing {
     Zone(usize),
 }
 
+/// The copper of something on one layer.
+struct Copper {
+    thing: Thing,
+    net: Net,
+    layer: Layer,
+    bounds: Rect,
+    area: PolySet,
+}
+
 fn root(of: &mut [usize], mut i: usize) -> usize {
     while of[i] != i {
         of[i] = of[of[i]];
@@ -25,47 +35,102 @@ fn root(of: &mut [usize], mut i: usize) -> usize {
 }
 
 impl Board {
+    /// All copper of the nets that are wanted.
+    fn areas(&self, wanted: impl Fn(Net) -> bool) -> Vec<Copper> {
+        let layers: Vec<Layer> = self.copper_layers().collect();
+        let depth = |l: Layer| layers.iter().position(|c| *c == l);
+        let mut all = Vec::new();
+        let mut add = |thing: Thing, net: Net, layer: Layer, area: PolySet| {
+            if !area.is_empty() {
+                all.push(Copper { thing, net, layer, bounds: area.bounds(), area });
+            }
+        };
+        for (i, f) in self.footprints.iter().enumerate() {
+            for (k, p) in f.pads.iter().enumerate().filter(|p| wanted(p.1.net) && p.1.kind != PadKind::Mechanical) {
+                for l in layers.iter().filter(|l| p.layers.contains(**l)) {
+                    let mut area = p.area_on(*l);
+                    area.map(|p| f.global(p));
+                    add(Thing::Pad(i, k), p.net, *l, area);
+                }
+            }
+        }
+        for (i, t) in self.tracks.iter().enumerate().filter(|t| wanted(t.1.net)) {
+            let way = match t.mid {
+                Some(mid) => Geometry::Arc(ecad_geom::Arc { start: t.start, mid, end: t.end }),
+                None => Geometry::Line(t.start, t.end),
+            };
+            add(Thing::Track(i), t.net, t.layer, crate::outline::stroke(&way, t.width));
+        }
+        for (i, v) in self.vias.iter().enumerate().filter(|v| wanted(v.1.net)) {
+            let (Some(top), Some(bottom)) = (depth(v.top), depth(v.bottom)) else { continue };
+            let area = crate::outline::filled(&Geometry::Circle { center: v.position, radius: v.size / 2 });
+            layers[top.min(bottom)..=top.max(bottom)].iter().for_each(|l| add(Thing::Via(i), v.net, *l, area.clone()));
+        }
+        for (i, d) in self.drawings.iter().enumerate().filter(|d| wanted(d.1.net)) {
+            d.layers.iter().filter(|l| l.is_copper()).for_each(|l| add(Thing::Drawing(i), d.net, l, d.area()));
+        }
+        for (i, z) in self.zones.iter().enumerate().filter(|z| wanted(z.1.net) && z.1.keepout.is_none()) {
+            z.fills.iter().for_each(|(l, ring)| add(Thing::Zone(i), z.net, *l, ring.clone().into()));
+        }
+        all
+    }
+
+    /// Makes one net out of two. The first one keeps its name.
+    pub fn join_nets(&mut self, keep: Net, gone: Net) {
+        let pads = self.footprints.iter_mut().flat_map(|f| f.pads.iter_mut().map(|p| &mut p.net));
+        let tracks = self.tracks.iter_mut().map(|t| &mut t.net).chain(self.vias.iter_mut().map(|v| &mut v.net));
+        let areas = self.zones.iter_mut().map(|z| &mut z.net).chain(self.drawings.iter_mut().map(|d| &mut d.net));
+        pads.chain(tracks).chain(areas).filter(|n| **n == gone).for_each(|n| *n = keep);
+    }
+
+    /// A rule for the smallest distance between the copper of two nets, if it is less than `below`.
+    pub fn closest_nets(&self, below: Nm) -> Option<Nm> {
+        let mut all = self.areas(|_| true);
+        all.sort_by_key(|a| a.bounds.min.x);
+        let mut least = f64::from(below);
+        for (i, a) in all.iter().enumerate() {
+            let near = all[i + 1..].iter().take_while(|b| f64::from(b.bounds.min.x) - f64::from(a.bounds.max.x) < f64::from(below));
+            for b in near.filter(|b| a.layer == b.layer && (a.net != b.net || a.net == 0)) {
+                least = nearer((&a.bounds, &a.area), (&b.bounds, &b.area), least).filter(|d| *d > 0.0).unwrap_or(least);
+            }
+        }
+        (least < f64::from(below)).then(|| allowed(least))
+    }
+
+    /// Whether copper is closer than `below` to a hole without copper in it.
+    pub fn has_copper_at_holes(&self, below: Nm) -> bool {
+        let all = self.areas(|_| true);
+        let mut pads = self.footprints.iter().flat_map(|f| f.pads.iter().map(move |p| (f, p))).filter(|(_, p)| p.kind == PadKind::Mechanical);
+        pads.any(|(f, p)| {
+            let Some(h) = p.hole else { return false };
+            let (at, radius) = (f.global(p.position), h.size.x.min(h.size.y) / 2);
+            let area = crate::outline::filled(&Geometry::Circle { center: at, radius });
+            let bounds = area.bounds();
+            all.iter().any(|c| c.area.contains(at) || nearer((&bounds, &area), (&c.bounds, &c.area), f64::from(below) - 5_000.0).is_some())
+        })
+    }
+
+    /// The same for all copper and the edge of the board.
+    pub fn closest_copper_to_edge(&self, below: Nm) -> Option<Nm> {
+        let edge = self.edge();
+        let mut least = f64::from(below);
+        for c in self.areas(|_| true) {
+            let near = |s: &&ecad_poly::Segment| {
+                let (own, b) = (Rect::of([s.a, s.b]), &c.bounds);
+                own.max.x >= b.min.x - below && own.min.x <= b.max.x + below && own.max.y >= b.min.y - below && own.min.y <= b.max.y + below
+            };
+            least = edge.iter().filter(near).map(|s| (c.area.distance_sq(s) as f64).sqrt()).fold(least, f64::min);
+        }
+        (least < f64::from(below)).then(|| allowed(least))
+    }
+
     /// Finds the nets by what the copper joins, for things that have none. The nets get the names
     /// that KiCad gives to nets without one. Gives back how many there are.
     pub fn find_nets(&mut self) -> usize {
         if self.nets.is_empty() {
             self.nets.push(String::new());
         }
-        let layers: Vec<Layer> = self.copper_layers().collect();
-        let depth = |l: Layer| layers.iter().position(|c| *c == l);
-        let mut all: Vec<(Thing, Layer, Rect, PolySet)> = Vec::new();
-        let mut add = |t: Thing, l: Layer, area: PolySet| {
-            if !area.is_empty() {
-                all.push((t, l, area.bounds(), area));
-            }
-        };
-        for (i, f) in self.footprints.iter().enumerate() {
-            for (k, p) in f.pads.iter().enumerate().filter(|p| p.1.net == 0 && p.1.kind != PadKind::Mechanical) {
-                for l in layers.iter().filter(|l| p.layers.contains(**l)) {
-                    let mut area = p.area_on(*l);
-                    area.map(|p| f.global(p));
-                    add(Thing::Pad(i, k), *l, area);
-                }
-            }
-        }
-        for (i, t) in self.tracks.iter().enumerate().filter(|t| t.1.net == 0) {
-            let way = match t.mid {
-                Some(mid) => Geometry::Arc(ecad_geom::Arc { start: t.start, mid, end: t.end }),
-                None => Geometry::Line(t.start, t.end),
-            };
-            add(Thing::Track(i), t.layer, crate::outline::stroke(&way, t.width));
-        }
-        for (i, v) in self.vias.iter().enumerate().filter(|v| v.1.net == 0) {
-            let (Some(top), Some(bottom)) = (depth(v.top), depth(v.bottom)) else { continue };
-            let area = crate::outline::filled(&Geometry::Circle { center: v.position, radius: v.size / 2 });
-            layers[top.min(bottom)..=top.max(bottom)].iter().for_each(|l| add(Thing::Via(i), *l, area.clone()));
-        }
-        for (i, d) in self.drawings.iter().enumerate().filter(|d| d.1.net == 0) {
-            d.layers.iter().filter(|l| l.is_copper()).for_each(|l| add(Thing::Drawing(i), l, d.area()));
-        }
-        for (i, z) in self.zones.iter().enumerate().filter(|z| z.1.net == 0 && z.1.keepout.is_none()) {
-            z.fills.iter().for_each(|(l, ring)| add(Thing::Zone(i), *l, ring.clone().into()));
-        }
+        let all: Vec<(Thing, Layer, Rect, PolySet)> = self.areas(|net| net == 0).into_iter().map(|c| (c.thing, c.layer, c.bounds, c.area)).collect();
         // The same thing on several layers is joined with itself.
         let mut of: Vec<usize> = (0..all.len()).collect();
         let mut first: HashMap<(u8, usize, usize), usize> = HashMap::new();

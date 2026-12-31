@@ -10,7 +10,7 @@ const SLACK: f64 = 4_000.0;
 const ROUND: Nm = 5_000;
 
 /// What is allowed so that `found` is.
-fn allowed(found: f64) -> Nm {
+pub fn allowed(found: f64) -> Nm {
     (found - SLACK).max(0.0) as Nm / ROUND * ROUND
 }
 
@@ -48,15 +48,18 @@ fn spots(f: &Footprint, is_front_and_back_only: bool, holes: bool) -> Vec<Spot> 
 
 /// The distance of two areas if it is less than `least`.
 fn closer(a: &Spot, b: &Spot, least: f64) -> Option<f64> {
+    nearer((&a.bounds, &a.area), (&b.bounds, &b.area), least)
+}
+
+pub fn nearer((p, a): (&Rect, &PolySet), (q, b): (&Rect, &PolySet), least: f64) -> Option<f64> {
     let gap = |a: (Nm, Nm), b: (Nm, Nm)| f64::from((b.0 - a.1).max(a.0 - b.1).max(0));
-    let (p, q) = (&a.bounds, &b.bounds);
     let far = gap((p.min.x, p.max.x), (q.min.x, q.max.x))
         .hypot(gap((p.min.y, p.max.y), (q.min.y, q.max.y)));
     if far >= least {
         return None;
     }
-    let sides = b.area.rings().flat_map(|r| edges(r));
-    let near = sides.map(|s| a.area.distance_sq(&s)).min()?;
+    let sides = b.rings().flat_map(|r| edges(r));
+    let near = sides.map(|s| a.distance_sq(&s)).min()?;
     Some((near as f64).sqrt()).filter(|d| *d < least)
 }
 

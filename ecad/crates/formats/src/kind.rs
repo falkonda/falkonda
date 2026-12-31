@@ -41,6 +41,7 @@ const OTHERS: &[(&str, &str)] = &[
     ("t3001", "TARGET 3001!"),
     ("lay", "Sprint-Layout"),
     ("lay6", "Sprint-Layout"),
+    ("lmk", "Sprint-Layout"),
     ("fzz", "Fritzing"),
     ("pdsprj", "Proteus"),
     ("pdsbak", "Proteus"),
@@ -129,6 +130,8 @@ pub fn kind(path: &Path) -> io::Result<Option<Kind>> {
             let with = with.iter().filter_map(|f| find(folder, f)).collect();
             Kind::Design(Files { with, order: 2 })
         }
+        "lay6" | "lay" if ecad_sprint::is_one(&head()?) => Kind::Design(Files::default()),
+        "lmk" if ecad_sprint::is_one(&head()?) => Kind::Library,
         "epro" | "epro2" | "epcb" | "esch" => Kind::Design(Files::default()),
         "json" => {
             // Many programs write such files, and some are large.
