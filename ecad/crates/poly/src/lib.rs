@@ -193,6 +193,15 @@ pub fn ring_contains(ring: &[Pt], p: Pt) -> bool {
     inside
 }
 
+/// Where the edges cross a height. A point there is in the ring if an odd number of them is to its right.
+pub fn ring_crossings(ring: &[Pt], y: i32) -> impl Iterator<Item = i32> {
+    let edges = edges(ring).filter(move |e| ring.len() > 2 && (e.a.y >= y) != (e.b.y >= y));
+    edges.map(move |Segment { a, b }| {
+        let (dx, dy) = (b.x as i64 - a.x as i64, b.y as i64 - a.y as i64);
+        (a.x as i64 + segment::rescale(dx, y as i64 - a.y as i64, dy)) as i32
+    })
+}
+
 /// Leaves out points closer than `tolerance` nm to the line between their neighbours.
 pub fn simplify_ring(ring: &[Pt], tolerance: i32) -> Ring {
     let n = ring.len();
