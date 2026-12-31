@@ -51,6 +51,52 @@ pub(crate) fn differences(a: &Side, b: &Side, name: &dyn Fn(Item) -> String) -> 
     counted(out)
 }
 
+/// What is different between a footprint of a board and one from a library, in the words of the check. Models in 3D are
+/// looked at too, as a check has no reason to.
+pub fn differs_from(board: &Board, footprint: &Footprint, library: &Doc) -> Vec<String> {
+    let version = library.find(library.root(), "version").and_then(|n| library.arg(n, 0));
+    let version = version.and_then(|a| library.raw(a).parse().ok()).unwrap_or(0);
+    let other = Footprint::of_library(library);
+    let own = Side { board, doc: &board.doc, version: board.version, footprint };
+    let theirs = Side { board, doc: library, version, footprint: &other };
+    let name = |item: Item| match item {
+        Item::Barcode(..) => "A barcode",
+        Item::Zone(..) => "A rule area",
+        _ => "A drawing",
+    };
+    let mut out = differences(&own, &theirs, &|i| name(i).to_owned());
+    if bodies(&board.doc, footprint.node) != bodies(library, library.root()) {
+        out.push("3D model differs.".to_owned());
+    }
+    out
+}
+
+/// The 3D models of a footprint: their files, how they stand, and the sums of those that are inside of it.
+fn bodies(doc: &Doc, footprint: NodeId) -> Vec<(String, [i64; 9], String)> {
+    let files = doc.find(footprint, "embedded_files").into_iter().flat_map(|l| doc.find_all(l, "file"));
+    let word = |n: NodeId, head: &str| {
+        let value = doc.find(n, head).and_then(|c| doc.arg(c, 0));
+        value.map_or(String::new(), |a| doc.text(a).into_owned())
+    };
+    let sums: Vec<(String, String)> = files.map(|f| (word(f, "name"), word(f, "checksum"))).collect();
+    let one = |m: NodeId| {
+        let file = doc.arg(m, 0).map_or(String::new(), |a| doc.text(a).into_owned());
+        let mut places = [0; 9];
+        for (k, head) in ["offset", "scale", "rotate"].into_iter().enumerate() {
+            let Some(xyz) = doc.find(m, head).and_then(|n| doc.find(n, "xyz")) else { continue };
+            for (i, a) in doc.args(xyz).take(3).enumerate() {
+                places[k * 3 + i] = doc.raw(a).parse::<f64>().map_or(0, |v| (v * 1e5).round() as i64);
+            }
+        }
+        let sum = file.strip_prefix("kicad-embed://").and_then(|f| sums.iter().find(|s| s.0 == f));
+        let sum = sum.map_or(String::new(), |s| s.1.clone());
+        (file, places, sum)
+    };
+    let mut all: Vec<_> = doc.find_all(footprint, "model").map(one).collect();
+    all.sort();
+    all
+}
+
 /// Tells each thing once, and how often it was there.
 fn counted(all: Vec<String>) -> Vec<String> {
     let mut out: Vec<(String, usize)> = Vec::new();

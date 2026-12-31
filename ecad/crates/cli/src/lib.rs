@@ -11,10 +11,12 @@ mod draw_pads;
 mod draw_part;
 mod instead;
 mod arrange;
+mod conducted;
 mod convert;
 mod curve;
 mod coil;
 mod drag;
+mod build;
 mod drawing;
 mod exchange;
 mod diff;
@@ -26,17 +28,21 @@ mod edge;
 mod eye;
 mod noise;
 mod quality;
+mod packed;
 mod pairs;
 mod returns;
 mod vna;
 mod fab;
 mod fanout;
 mod feed;
+mod factory;
 mod files;
 mod fill;
 mod first;
 mod flex;
 mod fix;
+mod ibis;
+pub use ibis::shared as shared_models;
 mod import;
 mod info;
 mod intent;
@@ -53,6 +59,7 @@ mod keep_out;
 mod layers;
 mod layouts;
 mod measure;
+mod model;
 mod merge;
 mod mistakes;
 mod netlist;
@@ -60,6 +67,7 @@ mod new;
 mod number;
 mod parts;
 mod line_up;
+mod phone;
 mod pins;
 mod place;
 mod backdrill;
@@ -92,6 +100,7 @@ mod step;
 mod panel;
 mod suits;
 mod swap;
+mod team;
 mod tidy;
 mod trace;
 mod track;
@@ -111,10 +120,15 @@ ecad: tools for KiCad boards and schematics
 
   ecad roundtrip [-v] PATH...   read and write files, and check that nothing changes
   ecad new FOLDER/NAME          a new project: an empty schematic, and an empty board beside it
-  ecad info PATH...             what is on a board, or what we cannot read on many
+  ecad info PATH...             what is on a board, or what we cannot read on many. Of Gerber files or ODB++:
+                                which file is which layer, and what a board of them would have
   ecad import FILE [FOLDER]     make a project of a design from another program: Altium, Eagle,
-                                Allegro, OrCAD, PADS, or EasyEDA (.epro, .epro2, or
-                                the .json files that EasyEDA Standard exports, or a zip of them)
+                                Allegro, OrCAD, PADS, DipTrace, CADSTAR (.cpa, .csa), P-CAD
+                                (.pcb and .sch as ASCII), or EasyEDA
+                                (.epro, .epro2, or the .json files that EasyEDA Standard exports,
+                                or a zip of them).
+                                Also Gerber files with their drill files, or ODB++: one of them, their folder,
+                                or a packed one. Tracks, pads and nets come back as far as the files say
   ecad import OLD [FOLDER]      a folder or a zip: all designs in it and below become projects, and
                                 its libraries become your own, for every project
       --no-parts                only the designs
@@ -130,6 +144,9 @@ ecad: tools for KiCad boards and schematics
       --layers F.Cu,Edge.Cuts   these layers on one page, the last on top; --back: from behind
       --black  --scale NUMBER   without colours; larger or smaller
       --no-frame                boards without the page frame and title block
+  ecad build BOARD [OUT.html]   a page for soldering by hand, for any browser and without a network: the board from both
+                                sides, the parts in the order that is easiest, which way round each goes, and ticks for
+                                what is placed and soldered. It has all variants; --variant NAME takes only one
   ecad drawing BOARD OUT.pdf    drawings for the board house and for assembly: sizes, layers, holes, notes, and
                                 where each part goes; OUT.svg makes a file for each sheet
   ecad drawing BOARD            what is on each sheet, with its name. What you change is kept beside the board and
@@ -169,10 +186,19 @@ ecad: tools for KiCad boards and schematics
       --input V1               for .ac: where a signal of 1 V comes in, if no source says it
       --supply /VIN=12         feed a net with a steady voltage, as through a plug; repeat it for more
       --signal /in=0.1,1k      put a sine in at a net: volts from the middle to the top, and hertz
+      --board [FILE.kicad_pcb]  the same once more with the copper of its board in the circuit: what each
+                               signal loses there, at which pin, and why
       --table FILE.csv          save all values
       --signals                 list the signals that there are
       --netlist                 write the netlist for SPICE instead
   ecad simulate FILE.cir        the same for a netlist for SPICE (.cir .ckt .sp .spi .spice .net)
+  ecad model SCHEMATIC U1 FILE [NAME]
+                                give a part the SPICE model that its maker offers (.lib .mod .cir .sub …): its
+                                pins are found by what the maker calls them, the file goes into models/
+      --pins 3=inp,2=inn        join these yourself: a pin of the part and one of the model; -=trim leaves one
+                                open that the part doesn't have
+      --try                     only show which pins would belong together
+      --usual                   take it away: the usual model for its kind again
   ecad simulate BOARD           power up a whole board: voltages, currents and heat. Parts without
                                 a model get one that is common for their kind
       --supply VIN=12           a voltage that you know better
@@ -203,6 +229,21 @@ ecad: tools for KiCad boards and schematics
       --load U1=2W              and --supply, --around, --wind and --variant, as for `ecad simulate`
       --no-warmth  --all        only what fits; also all pieces, places and parts
       --keep  --json            keep it beside the board (BOARD.ecad_case); all of it for other programs
+  ecad case PRODUCT.ecad_product [CASE.step]   all boards of a product in one case: also what boards do to each other,
+                                which cable is too short or has no room, and how they warm each other
+      --board eye               which board --place, --find, --move, --turn, --flip and --at mean
+      --outside eye  --inside eye   a board that is not in this case; one that is after all
+      --pad main.U1  --load main.U1=2W   parts are named with their board
+  ecad conducted BOARD          noise that switching converters send back into the supply cable, from 150 kHz to
+                                30 MHz, against the limits of CISPR 32 and 25, and the smallest EMI filter that
+                                brings it below without making the supply unstable. An estimate, never a pass
+      --limit b                 for homes (also FCC part 15 class B); a for offices, 25-1 to 25-5 for cars
+      --room 6                  so many dB below the limit a filter has to bring it
+      --draw  --draw 2          draws the first or second filter into the schematic, at the plug. The schematic
+                                lies beside the board with the same name, or comes with --into SCHEMATIC
+      --at J1                   only what comes in at this plug
+      --supply VIN=12           a voltage that you know better
+      --all  --table FILE.csv   every tone; before and after the filter as a table
   ecad shocks BOARD             sparks from hands and cables at every plug and button, and the kick of relays, motors and
                                 other coils that are switched off: what breaks, which protection is missing, too weak
                                 or too far away, and the smallest thing that helps. No test in a laboratory
@@ -239,6 +280,13 @@ ecad: tools for KiCad boards and schematics
       serve                     let it run at its real pace until Ctrl+C, so that a browser can open
                                 its web page; serve 60 for a minute
       join                      join the Wi-Fi network that the board opens itself
+      phone                     what a phone near a board with Bluetooth does. It joins the board first:
+                                phone join; phone read NAME; phone write NAME=TEXT, or NAME=\\x01 for a
+                                byte; phone listen NAME, to be told when it changes; phone leave
+      sensor                    a sensor near a board that looks for one over Bluetooth. It fits the
+                                program by itself. sensor Temperature=30, or sensor 1=TEXT for its first
+                                value; sensor name=TEXT; sensor service=NUMBER; sensor add=NUMBER for
+                                one more value; sensor off and sensor on
       --wifi NAME  --password TEXT  another router than the one that the program looks for
       --internet                let the program reach the internet
       --program [U1=]FILE.hex   the program of a processor (ATmega328P, STM32F103, STM32F4,
@@ -275,9 +323,13 @@ ecad: tools for KiCad boards and schematics
                             add a block that was kept; `ecad block list` shows them
   ecad block SCHEMATIC ready usb-c [--power-only]
                             add a USB-C input with all that belongs to it
-  ecad block SCHEMATIC ready supply --in LOW[-HIGH] --out VOLTS --current AMPS [--air DEGREES]
-                            work out a supply from the datasheets, say why, and add it
-      --try                     only show it
+  ecad block SCHEMATIC ready supply \"12 V battery, 5 V at 3 A, quiet\"
+                            work out a supply from the datasheets, say why, and add the best one.
+                            Its parts come to the board with a finished layout
+      --try                     only show two or three of them side by side
+      --chip NAME               take this one of them
+      or --in LOW[-HIGH] --out VOLTS --current AMPS [--air DEGREES]
+         [--wish quiet|cool|small|cheap]   the same in numbers
   ecad trace SCHEMATIC NET PAGE.kicad_sch
                             draw one signal through all sheets on a page of its own
   ecad place SCHEMATIC LIBRARY:NAME [X Y]
@@ -285,7 +337,7 @@ ecad: tools for KiCad boards and schematics
   ecad parts find WORDS...      look for a part in all libraries, also those inside the program
       --footprints  --project FOLDER
   ecad parts add FILE...        add parts from zips of part sites, and libraries of KiCad, Altium,
-                                Eagle and EasyEDA
+                                Eagle, EasyEDA, PADS, DipTrace, CADSTAR and P-CAD
       --replace                 instead of parts with the same name
       --to FOLDER               and not to the library of your own
   ecad parts read SHEET.pdf...  make parts from data sheets alone: symbol, footprint, 3D body
@@ -332,6 +384,20 @@ ecad: tools for KiCad boards and schematics
       --room [MM]               draws the free room around it; --middle puts the origin in the middle
       --mount surface|through|other  --description TEXT  --keywords WORDS  --model FILE
       --rename NAME  --try
+  ecad parts team               parts that several people share through a folder or git, without a server
+                            and without an account. Each has a copy, so nothing waits for the others
+      join FOLDER-OR-GIT-ADDRESS [--name NAME] [--as YOUR-NAME]   takes part, or starts one there
+      sync [NAME...]            brings your changes to the others and theirs to you. Two changes of
+                                one part are put together
+      parts [WORD]              all parts: who changed them last, and which are approved
+      put LIBRARY:NAME...       gives parts to the others, with footprint and 3D files
+              [--replace | --both] [--to LIBRARY] [--from PROJECT-FOLDER]
+      approve PART... [--note TEXT] [--no]   says that a part is good, until it is changed
+      history PART              who changed what, and when; take PART VERSION goes back to one
+      settle PART [--other]     decides where two people changed the same thing
+      newer DESIGN [LIBRARY:NAME...] [--write]   parts of a design that are newer in the library,
+                                and takes them in
+      remove PART...  name YOUR-NAME  leave NAME [--even-so]   --team NAME if there are several
   ecad parts give NAME --maker WHO   checks an own part and packs it for everyone, for falkonda/parts
       [--datasheet ADDRESS] [--description TEXT] [--to FILE.zip]
   ecad parts follow             looks for new parts in that collection now
@@ -400,6 +466,14 @@ ecad: tools for KiCad boards and schematics
                                 and what would make it better
       --speed GBIT              other than the usual speed of each kind, in Gbit/s
       --all                     each way, not only those that are too bad
+  ecad ibis BOARD              which chips have a signal model of their maker (an .ibs file beside the board), what each
+                                pin does by it, and who has one. `eye` and `edge` go by these files
+      --take U3=FILE[:CHIP]     gives a chip a file, whatever it is called
+      --pin U3.A5=MODEL         one of several settings for a pin
+      --usual U3 | --again U3   back to usual values, or look for a file again
+      --chips slow              the slowest chips the maker sells, or \"fast\", or \"usual\"
+      --all                     each group of pins
+  ecad ibis FILE [MODEL]        what is in such a file, or the numbers of one pin
   ecad noise BOARD [NET=MHZ...] which signals and regulators a test house would hear, with which cable, against
                                 FCC and CE limits, and what makes them quieter. An estimate, never a pass
       --all                     each of them, not only the ten loudest
@@ -614,6 +688,8 @@ ecad: tools for KiCad boards and schematics
                                 the colour of the solder mask: green, red, yellow, blue, white,
                                 black, purple, or your own as #RRGGBB
   ecad diff OLD NEW             what is different between two boards or two schematics, in words
+                                Also Gerber files or ODB++, with others or with a board: every layer and all holes,
+                                to 0.005 mm. A folder, a packed file, or one of the files
   ecad diff FILE                what is different since the last commit of git, or else since the last save
       --git v1.0                since this commit, tag or branch
       --back 3                  since the third of the earlier versions (ecad earlier)
@@ -853,6 +929,7 @@ pub fn run() -> ExitCode {
         ["netlist", schematic] => netlist::run(schematic),
         ["first", board, options @ ..] => first::run(board, options),
         ["ages", board, options @ ..] => ages::run(board, options),
+        ["conducted", board, options @ ..] => conducted::run(board, options),
         ["shocks", board, options @ ..] => shocks::run(board, options),
         ["broken", board, options @ ..] => broken::run(board, options),
         ["simulate", board, options @ ..] if board.ends_with(".kicad_pcb") => bench::run(board, options),
@@ -881,6 +958,7 @@ pub fn run() -> ExitCode {
         ["factory", file] => suits::run(file, None),
         ["factory", file, name] => suits::run(file, Some(name)),
         ["odb", file, out, options @ ..] => exchange::odb(file, out, options),
+        ["build", file, words @ ..] => build::run(file, words),
         ["drawing", file, words @ ..] => drawing::run(file, words),
         ["step", file, out, options @ ..] => step::run(file, out, options),
         ["remarks", file, words @ ..] => remarks::run(file, words),
@@ -892,6 +970,7 @@ pub fn run() -> ExitCode {
         ["layouts", schematic, options @ ..] => layouts::run(schematic, options),
         ["layers", path, options @ ..] => layers::run(path, options),
         ["signals", board, options @ ..] => signals::run(board, options),
+        ["ibis", path, options @ ..] => ibis::run(path, options),
         ["edge", board, options @ ..] => edge::run(board, options),
         ["eye", board, options @ ..] => eye::run(board, options),
         ["impedance", board, options @ ..] => impedance::run(board, options),
@@ -946,6 +1025,7 @@ pub fn run() -> ExitCode {
         ["script", board, script, options @ ..] => script::run(board, script, options),
         ["tidy", schematic, options @ ..] => tidy::run(schematic, options),
         ["around", schematic, words @ ..] => around::run(schematic, words),
+        ["model", schematic, part, words @ ..] => model::run(schematic, part, words),
         ["feed", schematic] => feed::run(schematic, false),
         ["feed", schematic, "--add"] => feed::run(schematic, true),
         ["join", schematic, a, b, words @ ..] => join::run(schematic, a, b, words),

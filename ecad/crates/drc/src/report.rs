@@ -5,6 +5,10 @@ use ecad_board::Layer;
 use ecad_finding::{Finding, Involved};
 use ecad_geom::{Nm, Pt};
 use ecad_rules::{Item, Limit};
+use std::sync::atomic::Ordering::Relaxed;
+
+/// Nobody reads more, and each of them takes memory.
+const MOST_IN_ALL: usize = 200_000;
 
 /// Collects what a check finds.
 pub(crate) struct Report<'s, 'a> {
@@ -42,6 +46,11 @@ impl<'s, 'a> Report<'s, 'a> {
     ) -> Option<&mut Finding<Kind>> {
         let is_ignored = limit.is_some_and(|l| l.severity() == ecad_rules::Severity::Ignore);
         if is_ignored || !self.site.wants(kind) {
+            return None;
+        }
+        // A thousand holes in one place are half a million pairs.
+        if self.site.said.fetch_add(1, Relaxed) >= MOST_IN_ALL {
+            self.site.left_out.fetch_add(1, Relaxed);
             return None;
         }
         let severity = self.site.severity(kind, limit);

@@ -32,7 +32,7 @@ pub const MODELS: &[Model] = &[
         ..PLAIN
     },
     Model {
-        names: &["SH1106", "SH1107", "GME12864-7"],
+        names: &["SH1106", "GME12864-7"],
         pins: PINS,
         numbers: ROWS,
         listens: &[1, 2, 3, 4, 5, 6, 7],

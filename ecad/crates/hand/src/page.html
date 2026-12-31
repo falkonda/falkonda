@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src {{SCRIPT SUM}}; style-src {{STYLE SUM}}; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark light">
+{{MARK}}
+<title>{{TITLE}}: soldering</title>
+<style>{{STYLE}}</style>
+</head>
+<body>
+<header>
+  <div id="name"><h1></h1><span id="about"></span></div>
+  <label id="variant" hidden>Variant <select></select></label>
+  <div id="copies" title="Building several? Each board has its own ticks">
+    <button id="copy-less" aria-label="The board before">‹</button><span></span><button id="copy-more" aria-label="The next board">›</button>
+  </div>
+  <div id="done"><div id="bar"><i></i></div><span></span></div>
+  <button id="save" title="One file with your ticks, for another phone or computer">Save a copy</button>
+</header>
+<p id="warning" role="alert" hidden></p>
+<main>
+  <section id="board" aria-label="The board">
+    <div id="views"><canvas data-side="0"></canvas><canvas data-side="1"></canvas></div>
+    <div id="tools">
+      <span class="group" id="sides"><button data-view="0">Front</button><button data-view="1">Back</button><button data-view="2">Both</button></span>
+      <button id="turn" title="A quarter turn, as the board lies before you (R)">Turn</button>
+      <button id="fit" title="The whole board (0)">Fit</button>
+      <span class="group" id="layers"><button data-layer="print">Print</button><button data-layer="names">Names</button><button data-layer="tracks">Tracks</button></span>
+    </div>
+  </section>
+  <section id="card" aria-live="polite"></section>
+  <section id="parts" aria-label="The parts">
+    <div id="find">
+      <input type="search" placeholder="Find 100nF, R12 or a net" aria-label="Find a part, value or net" autocomplete="off" spellcheck="false">
+      <select id="only" aria-label="Which side"><option value="2">Both sides</option><option value="0">Front only</option><option value="1">Back only</option></select>
+      <select id="order" aria-label="Order"><option value="step">Easiest order</option><option value="name">By name</option><option value="count">Most first</option><option value="open">What is left</option></select>
+    </div>
+    <div id="list"></div>
+  </section>
+</main>
+<noscript><p>This page needs a browser that runs scripts. The file preview of an iPhone does not: open it on a computer or an Android phone.</p></noscript>
+<script type="application/json" id="plan">{{PLAN}}</script>
+<script type="application/json" id="ticks">null</script>
+<script>{{SCRIPT}}</script>
+</body>
+</html>

@@ -1,5 +1,6 @@
 //! Gives the parts of a schematic their numbers, and shows first which ones change.
 
+use ecad_say::say;
 use crate::app::{App, Command};
 use crate::document::Document;
 use crate::input::Key;
@@ -41,7 +42,7 @@ impl App {
             if self.give_numbers(&page)
                 && let Some(notice) = &mut self.notice
             {
-                notice.text += &format!(". {keys} again numbers all anew");
+                notice.add(say!(". {keys} again numbers all anew"));
             }
             return;
         }
@@ -128,7 +129,7 @@ impl App {
         let mut rest = area.inset(24.0, 18.0);
         let head = text(theme::TITLE, theme::TEXT).semibold();
         let (body, quiet) = (text(theme::BODY, theme::TEXT), text(theme::BODY, theme::QUIET));
-        self.ui.text(rest.cut_top(22.0), Side::Left, "Number the parts", head);
+        self.ui.text(rest.cut_top(22.0), Side::Left, crate::app::Command::Number.name(), head);
         rest.cut_top(14.0);
 
         let (which, rules) = (page.which, page.rules.clone());

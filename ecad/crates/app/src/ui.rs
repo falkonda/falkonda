@@ -1,6 +1,7 @@
 //! A small immediate-mode interface: each frame says what is there, and gets back what was done
 //! with it. All sizes are in points; the drawing list is in pixels.
 
+use ecad_say::{Language, Name, Said, Say};
 use crate::icons::Icon;
 use crate::input::{Button, Cursor, Key, Mods};
 use crate::line::Line;
@@ -184,6 +185,21 @@ pub struct Ui {
     nudged: f32,
     /// Something still moves, so another frame is needed.
     pub moving: bool,
+    /// In which all is shown.
+    pub language: Arc<Language>,
+    /// What this pass wrote, if somebody wants to know.
+    pub written: Option<Vec<Written>>,
+}
+
+/// A text of the window, to find what was forgotten in other languages and what is cut off.
+#[derive(Clone, Debug)]
+pub struct Written {
+    pub english: String,
+    pub shown: String,
+    /// Nobody said what it is, see [`ecad_say::Say::is_plain`].
+    pub is_plain: bool,
+    /// So much wider than its place, in points.
+    pub over: f32,
 }
 
 /// Something that can be pressed, for the keyboard.
@@ -210,18 +226,34 @@ const BAR_HEIGHT: f32 = 0.84;
 /// Height of a capital letter, times the letter size.
 const CAPITALS: f32 = 0.698;
 
-/// The words of a text. A number and its unit are one, so they stay on one line.
-fn words(text: &str) -> Vec<String> {
+/// The pieces of a text between which a line may end, and whether a space stands before each. A number and its unit are one, so
+/// they stay on one line. Chinese and Japanese have no spaces: a line may end after each character, but none begins with a comma.
+fn words(text: &str) -> Vec<(String, bool)> {
     const UNITS: [&str; 10] = ["mm", "µm", "A", "mA", "V", "W", "Ω", "°C", "ms", "s"];
-    let mut all: Vec<String> = Vec::new();
+    let is_wide = |c: char| matches!(c, '\u{2E80}'..='\u{9FFF}' | '\u{F900}'..='\u{FAFF}' | '\u{FF00}'..='\u{FFEF}');
+    let ends = |c: char| "，。、；：？！）》」』”’％".contains(c);
+    let opens = |c: char| "（《「『“‘".contains(c);
+    let mut all: Vec<(String, bool)> = Vec::new();
     for word in text.split_whitespace() {
         let is_unit = UNITS.contains(&word.trim_end_matches(['.', ',', ':', ';', ')']));
         match all.last_mut() {
-            Some(last) if is_unit && last.ends_with(|c: char| c.is_ascii_digit()) => {
+            Some((last, _)) if is_unit && last.ends_with(|c: char| c.is_ascii_digit()) => {
                 last.push(' ');
                 last.push_str(word);
             }
-            _ => all.push(word.to_owned()),
+            _ => all.push((String::new(), true)),
+        }
+        if is_unit && all.last().is_some_and(|l| !l.0.is_empty()) {
+            continue;
+        }
+        let mut before = None;
+        for c in word.chars() {
+            let breaks = before.is_some_and(|b| (is_wide(c) || is_wide(b)) && !ends(c) && !opens(b));
+            match all.last_mut() {
+                Some((last, _)) if !breaks => last.push(c),
+                _ => all.push((c.to_string(), false)),
+            }
+            before = Some(c);
         }
     }
     all
@@ -253,6 +285,8 @@ impl Ui {
             sliders: Vec::new(),
             nudged: 0.0,
             moving: false,
+            language: Arc::new(Language::english()),
+            written: None,
         }
     }
 
@@ -265,6 +299,9 @@ impl Ui {
         self.covered = false;
         self.moving = false;
         self.picture_at = None;
+        if let Some(written) = &mut self.written {
+            written.clear();
+        }
         self.dt = dt;
         self.pass = self.pass.wrapping_add(1);
     }
@@ -333,6 +370,11 @@ impl Ui {
     pub(crate) fn end_list(&mut self) {
         self.lists.pop();
         self.clips.pop();
+    }
+
+    /// Whether anything of it is seen, in a list that scrolls.
+    pub fn is_in_view(&self, area: Area) -> bool {
+        self.clip().overlap(area).h > 0.0
     }
 
     pub fn hovers(&self, area: Area) -> bool {
@@ -530,8 +572,16 @@ impl Ui {
         self.letters.run(text, font)
     }
 
-    pub fn width(&mut self, text: &str, style: TextStyle) -> f32 {
-        self.layout(&names::read(text).text, style).width / self.scale
+    pub fn width(&mut self, text: impl Say, style: TextStyle) -> f32 {
+        let language = self.language.clone();
+        self.layout(&names::read(&ecad_keys::here(&text.shown(&language))).text, style).width / self.scale
+    }
+
+    fn note(&mut self, text: &impl Say, shown: &str, over: f32) {
+        if let Some(written) = &mut self.written {
+            let (english, shown) = (text.english().to_owned(), shown.to_owned());
+            written.push(Written { english, shown, is_plain: text.is_plain(), over });
+        }
     }
 
     /// Where the letter at byte `at` starts, from the start of the text.
@@ -541,13 +591,15 @@ impl Ui {
 
     /// Writes one line in the middle of `area`'s height. What does not fit is cut with dots.
     /// Gives the width that was used.
-    pub fn text(&mut self, area: Area, side: Side, text: &str, style: TextStyle) -> f32 {
-        let name = names::read(text);
-        let text = name.text.as_str();
-        let mut run = self.layout(text, style);
+    pub fn text(&mut self, area: Area, side: Side, text: impl Say, style: TextStyle) -> f32 {
+        let language = self.language.clone();
+        let shown = text.shown(&language);
+        let name = names::read(&ecad_keys::here(&shown));
+        let mut run = self.layout(&name.text, style);
         let room = area.w * self.scale;
+        self.note(&text, &shown, (run.width - room - 0.5) / self.scale);
         if run.width > room + 0.5 {
-            run = self.shorten(text, style, room);
+            run = self.shorten(&name.text, style, room);
         }
         let k = self.scale;
         let x = match side {
@@ -568,15 +620,18 @@ impl Ui {
     }
 
     /// Writes text as it is, without marks for names, around the height `y`.
-    pub fn plain(&mut self, x: f32, y: f32, text: &str, style: TextStyle) {
-        let run = self.layout(text, style);
+    pub fn plain(&mut self, x: f32, y: f32, text: impl Say, style: TextStyle) {
+        let language = self.language.clone();
+        let shown = text.shown(&language);
+        self.note(&text, &shown, 0.0);
+        let run = self.layout(&shown, style);
         let k = self.scale;
         self.glyphs(&run, x * k, y * k + style.size * k * CAPITALS / 2.0, style.color);
     }
 
     /// Writes text in as many lines as it needs, `step` apart, but not below the area. Gives the
     /// height that was used.
-    pub fn paragraph(&mut self, area: Area, text: &str, step: f32, style: TextStyle) -> f32 {
+    pub fn paragraph(&mut self, area: Area, text: impl Say, step: f32, style: TextStyle) -> f32 {
         let mut rest = area;
         let most = (area.h / step).max(1.0) as usize;
         for line in self.wrapped(text, area.w, most, style) {
@@ -586,21 +641,24 @@ impl Ui {
     }
 
     /// Splits text into lines that fit. If there would be more than `most`, the last one is too
-    /// long.
-    pub fn wrapped(&mut self, text: &str, w: f32, most: usize, style: TextStyle) -> Vec<String> {
+    /// long. The lines are in the language that is shown.
+    pub fn wrapped(&mut self, text: impl Say, w: f32, most: usize, style: TextStyle) -> Vec<Said> {
+        let language = self.language.clone();
+        let shown = text.shown(&language);
+        self.note(&text, &shown, 0.0);
         let mut lines: Vec<String> = Vec::new();
-        for word in words(text) {
+        for (word, has_space) in words(&shown) {
             let n = lines.len();
             if let Some(line) = lines.last_mut() {
-                let longer = format!("{line} {word}");
-                if n >= most || self.width(&longer, style) <= w {
+                let longer = format!("{line}{}{word}", if has_space { " " } else { "" });
+                if n >= most || self.width(Name(&longer), style) <= w {
                     *line = longer;
                     continue;
                 }
             }
             lines.push(word);
         }
-        lines
+        lines.into_iter().map(Said::name).collect()
     }
 
     /// Text that is being typed, with its caret. Takes the pointer to put the caret and to pick.
@@ -681,9 +739,10 @@ impl Ui {
     }
 
     /// Writes text around a point on the board, in pixels, turned by a direction of length 1.
-    pub fn label(&mut self, at: [f32; 2], along: [f32; 2], text: &str, size: f32, color: Color) {
+    pub fn label(&mut self, at: [f32; 2], along: [f32; 2], text: impl Say, size: f32, color: Color) {
         let font = Font { size, boldness: Boldness::Medium };
-        let name = names::read(text);
+        let language = self.language.clone();
+        let name = names::read(&text.shown(&language));
         let run = self.letters.run(&name.text, font);
         let clip = self.clip();
         let k = self.scale;
@@ -785,7 +844,7 @@ impl Ui {
     }
 
     /// The head of a part of a panel, with something short at its right end.
-    pub fn head(&mut self, area: Area, title: &str, note: &str) {
+    pub fn head(&mut self, area: Area, title: impl Say, note: impl Say) {
         self.fill(area, 0.0, theme::HEAD);
         self.fill(Area { y: area.bottom() - 1.0, h: 1.0, ..area }, 0.0, theme::GROUND);
         let mut inner = area.inset(theme::PADDING, 0.0);
@@ -795,7 +854,7 @@ impl Ui {
     }
 
     /// The head of a panel that can be put away. Gives whether that was clicked.
-    pub fn closable(&mut self, area: Area, title: &str, note: &str, close: &str) -> bool {
+    pub fn closable(&mut self, area: Area, title: impl Say, note: impl Say, close: &str) -> bool {
         self.head(area, title, "");
         let mut inner = area.inset(theme::PADDING, 0.0);
         let mark = inner.cut_right(20.0);
@@ -805,8 +864,8 @@ impl Ui {
     }
 
     /// A square button with an icon.
-    pub fn icon_button(&mut self, name: &str, area: Area, icon: Icon, on: bool) -> bool {
-        let id = id(name);
+    pub fn icon_button(&mut self, name: impl Say, area: Area, icon: Icon, on: bool) -> bool {
+        let id = id(name.english());
         let r = self.sense(id, area);
         let lit = self.glide(id, if r.held { 1.0 } else { r.hovered as u8 as f32 * 0.7 });
         self.fill(area, theme::SMALL_RADIUS, theme::PRESSED.fade(if on { 1.0 } else { lit }));
@@ -816,8 +875,8 @@ impl Ui {
     }
 
     /// A button with a word on it.
-    pub fn button(&mut self, name: &str, area: Area, label: &str, on: bool) -> bool {
-        let id = id(name);
+    pub fn button(&mut self, name: impl Say, area: Area, label: impl Say, on: bool) -> bool {
+        let id = id(name.english());
         let r = self.sense(id, area);
         let lit = self.glide(id, if r.held { 1.0 } else { r.hovered as u8 as f32 * 0.7 });
         let (back, color) = if on {
@@ -831,14 +890,14 @@ impl Ui {
     }
 
     /// The button for what one most likely wants.
-    pub fn main_button(&mut self, label: &str, area: Area) -> bool {
+    pub fn main_button(&mut self, label: impl Say, area: Area) -> bool {
         self.main_button_wide(label, area, 0.0)
     }
 
     /// The same with room at the right for something else.
-    pub fn main_button_wide(&mut self, label: &str, area: Area, extra: f32) -> bool {
-        let r = self.sense(id(("main", label)), area);
-        let lit = self.glide(id(("main lit", label)), r.hovered as u8 as f32);
+    pub fn main_button_wide(&mut self, label: impl Say, area: Area, extra: f32) -> bool {
+        let r = self.sense(id(("main", label.english())), area);
+        let lit = self.glide(id(("main lit", label.english())), r.hovered as u8 as f32);
         self.fill(area, theme::SMALL_RADIUS, theme::QUIET.mix(theme::TEXT, 0.75 + lit * 0.25));
         let words = Area { w: area.w - extra, ..area };
         self.text(words, Side::Center, label, text(theme::BODY, theme::INK).semibold());
@@ -846,7 +905,7 @@ impl Ui {
     }
 
     /// A button beside the main one.
-    pub fn side_button(&mut self, name: &str, area: Area, label: &str) -> bool {
+    pub fn side_button(&mut self, name: impl Say, area: Area, label: impl Say) -> bool {
         self.frame(area, theme::SMALL_RADIUS, Color::CLEAR, theme::CONTROL);
         self.button(name, area, label, false)
     }
@@ -856,7 +915,7 @@ impl Ui {
         &mut self,
         name: &str,
         mut area: Area,
-        choices: &[(String, T)],
+        choices: &[(impl Say, T)],
         now: T,
     ) -> Option<T> {
         self.frame(area, theme::SMALL_RADIUS, theme::FIELD, theme::PANEL_EDGE);
@@ -865,7 +924,7 @@ impl Ui {
         let mut chosen = None;
         for (label, value) in choices {
             let place = area.cut_left(w);
-            if self.button(&format!("{name} {label}"), place, label, *value == now) {
+            if self.button(&format!("{name} {}", label.english()), place, label, *value == now) {
                 chosen = Some(*value);
             }
         }
@@ -873,9 +932,9 @@ impl Ui {
     }
 
     /// A line with a box that can be ticked. Gives `true` if it was clicked.
-    pub fn check(&mut self, name: &str, area: Area, label: &str, on: bool) -> bool {
-        let r = self.sense(id(("check", name)), area);
-        let lit = self.glide(id(("check lit", name)), r.hovered as u8 as f32);
+    pub fn check(&mut self, name: impl Say, area: Area, label: impl Say, on: bool) -> bool {
+        let r = self.sense(id(("check", name.english())), area);
+        let lit = self.glide(id(("check lit", name.english())), r.hovered as u8 as f32);
         let square = Area::new(area.x, area.y + (area.h - 16.0) / 2.0, 16.0, 16.0);
         let edge = theme::CONTROL.mix(theme::TEXT, lit);
         let (back, edge) = if on { (theme::TEXT, theme::TEXT) } else { (theme::FIELD, edge) };

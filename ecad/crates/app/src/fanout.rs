@@ -1,6 +1,7 @@
 //! The tool that leads all pads of a chip out at once. What it found lies on the board as a
 //! picture until one takes it. The search runs beside the window.
 
+use ecad_say::{Said, say, word};
 use crate::app::{App, Command, Wake};
 use crate::beside::{self, News};
 use crate::camera::Point;
@@ -23,7 +24,7 @@ use std::sync::Arc;
 use std::sync::mpsc::{Receiver, RecvTimeoutError};
 use std::time::{Duration, Instant};
 
-const LABEL: &str = "Lead pads out";
+const LABEL: &str = word!("Fanout");
 /// How long the search may take. The largest chips need a few seconds.
 const PATIENCE: Duration = Duration::from_secs(30);
 /// How long a frame waits for it, so that small chips are there at once.
@@ -44,7 +45,7 @@ const NEAR: f64 = 0.4;
 pub(crate) struct Fanout {
     /// None until a chip is chosen.
     pads: Vec<Place>,
-    name: String,
+    name: Said,
     /// What the user wants to be otherwise than it came out.
     wish: Escape,
     lane: Option<beside::Lane<Escape, Heard, ()>>,
@@ -138,14 +139,14 @@ impl Fanout {
         Ghost { head, pushed: None, hidden: &[], is_ok: true, is_on: head.is_some() }
     }
 
-    fn begin(board: Arc<Board>, pads: Vec<Place>, name: String, wake: Wake) -> Fanout {
+    fn begin(board: Arc<Board>, pads: Vec<Place>, name: impl Into<Said>, wake: Wake) -> Fanout {
         let own = pads.clone();
         let mut lane = beside::Lane::new(wake, move |asked, tell| {
             work(&board, &own, asked, tell);
             None
         });
         lane.ask(Escape::default());
-        Fanout { pads, name, lane: Some(lane), ..Fanout::default() }
+        Fanout { pads, name: name.into(), lane: Some(lane), ..Fanout::default() }
     }
 }
 
@@ -203,9 +204,9 @@ impl App {
         let is_whole =
             parts.iter().map(|&p| pads_of(&doc.board, p).len()).sum::<usize>() == pads.len();
         let name = match (is_whole, pads.len()) {
-            (true, _) => names.join(", "),
-            (false, 1) => format!("1 pad of {}", names.join(", ")),
-            (false, n) => format!("{n} pads of {}", names.join(", ")),
+            (true, _) => Said::name(names.join(", ")),
+            (false, 1) => say!("1 pad of {}", names.join(", ")),
+            (false, n) => say!("{n} pads of {}", names.join(", ")),
         };
         let at = pads.iter().filter_map(|p| match p.on(&doc.board) {
             Item::Pad(_, pad) => Some(pad.position),
@@ -250,7 +251,7 @@ impl App {
         let Some(doc) = &self.doc else { return };
         let Some(chip) = self.chip_at(p) else {
             if self.fanout().is_some_and(|f| f.pads.is_empty()) {
-                self.tell("Click on a chip".to_owned(), false);
+                self.tell(say!("Click on a chip"), false);
             }
             return;
         };
@@ -260,7 +261,7 @@ impl App {
         }
         if pads.is_empty() {
             let name = doc.board.footprints[chip as usize].reference();
-            return self.tell(format!("The pads of {name} are connected to nothing"), false);
+            return self.tell(say!("The pads of {name} are connected to nothing"), false);
         }
         self.hover(None);
         self.fan(pads);
@@ -326,7 +327,7 @@ impl App {
                 Ok(News::Done(..)) | Err(RecvTimeoutError::Timeout) => break,
                 Err(RecvTimeoutError::Disconnected) => {
                     self.drop_tool();
-                    self.tell("The search for ways out stopped unexpectedly".to_owned(), true);
+                    self.tell(say!("The search for ways out stopped unexpectedly"), true);
                 }
             }
             heard = true;
@@ -341,15 +342,15 @@ impl App {
     fn put_fanout(&mut self) {
         let Some(f) = self.drawing.as_mut().and_then(|d| d.fanout.as_mut()) else { return };
         if f.is_looking() {
-            return self.tell("Still looking for ways out".to_owned(), false);
+            return self.tell(say!("Still looking for ways out"), false);
         }
         let Some(found) = f.found.take() else { return };
         if found.out.changes.is_empty() {
-            let words = format!("{}: {}", f.name, found.out.headline());
+            let words = say!("{}: {}", f.name, found.out.headline());
             f.found = Some(found);
             return self.tell(words, false);
         }
-        let words = format!("{}: {}. Shift W routes the rest", f.name, found.out.headline());
+        let words = say!("{}: {}. Shift W routes the rest", f.name, found.out.headline());
         self.drop_tool();
         self.change(LABEL, |e| {
             found.out.changes.apply(e)?;
@@ -359,15 +360,15 @@ impl App {
     }
 
     /// What the foot says about the tool.
-    pub fn fan_note(&self) -> String {
-        let Some(f) = self.fanout() else { return String::new() };
+    pub fn fan_note(&self) -> Said {
+        let Some(f) = self.fanout() else { return Said::default() };
         let words = match &f.found {
-            _ if f.pads.is_empty() => "Lead pads out   Click on a chip   Esc puts the tool away",
-            _ if f.is_looking() => "Looking for a way out for each pad…",
+            _ if f.pads.is_empty() => say!("Lead pads out   Click on a chip   Esc puts the tool away"),
+            _ if f.is_looking() => say!("Looking for a way out for each pad…"),
             Some(found) if !found.out.changes.is_empty() => {
-                "Enter puts it on the board   W width   V vias in pads   Esc leaves the board as it was"
+                say!("Enter puts it on the board   W width   V vias in pads   Esc leaves the board as it was")
             }
-            _ => "Click on another chip   Esc puts the tool away",
+            _ => say!("Click on another chip   Esc puts the tool away"),
         };
         words.to_owned()
     }
@@ -400,11 +401,11 @@ impl App {
             return;
         };
         let mut pressed = None;
-        if self.ui.closable(rest.cut_top(theme::HEAD_ROW), LABEL, "", "no way out") {
+        if self.ui.closable(rest.cut_top(theme::HEAD_ROW), Said::known(LABEL), "", "no way out") {
             pressed = Some(Pressed::Close);
         }
         let title = rest.cut_top(theme::TOOL_TITLE).inset(theme::PADDING, 0.0);
-        let name = if f.pads.is_empty() { "Which chip?" } else { &f.name };
+        let name = if f.pads.is_empty() { say!("Which chip?") } else { f.name.clone().into() };
         self.ui.text(title, Side::Left, name, text(theme::TITLE, theme::TEXT).semibold());
         let looks_only = self.looks_only();
         let unit = self.unit;
@@ -450,7 +451,7 @@ impl App {
 
     /// The button that takes the tool up for the chip that is selected.
     pub(crate) fn offer_fanout(&mut self, row: Area) {
-        if self.ui.side_button("lead pads out", row, "Lead all pads out") {
+        if self.ui.side_button("lead pads out", row, say!("Lead all pads out")) {
             self.run(Command::Fanout);
         }
     }
@@ -479,14 +480,14 @@ fn sentence(words: &str) -> String {
 }
 
 impl View<'_> {
-    fn words(&mut self, words: &str, size: f32, color: theme::Color) {
+    fn words(&mut self, words: impl ecad_say::Say, size: f32, color: theme::Color) {
         let place = Area { h: 400.0, ..self.rest.inset(theme::PADDING, 0.0) };
         let step = if size > theme::SMALL { 20.0 } else { 18.0 };
         let used = self.ui.paragraph(place, words, step, text(size, color));
         self.rest.cut_top(used + 6.0);
     }
 
-    fn caption(&mut self, words: &str) {
+    fn caption(&mut self, words: impl ecad_say::Say) {
         let row = self.rest.cut_top(26.0).inset(theme::PADDING, 0.0);
         let row = Area { y: row.y + 3.0, ..row };
         self.ui.text(row, Side::Left, words, text(theme::SMALL, theme::QUIET));
@@ -495,21 +496,21 @@ impl View<'_> {
     fn outcome(&mut self, looks_only: bool) {
         if self.f.pads.is_empty() {
             return self.words(
-                "Click on a chip. Every pad gets a short way out: supplies down to the copper that \
-                 fills a layer, signals past the last pads, where the next tracks find them.",
+                say!("Click on a chip. Every pad gets a short way out: supplies down to the copper that \
+                 fills a layer, signals past the last pads, where the next tracks find them."),
                 theme::SMALL,
                 theme::QUIET,
             );
         }
         if self.f.is_looking() {
-            self.words("Looking for a way out for each pad…", theme::SMALL, theme::QUIET);
+            self.words(say!("Looking for a way out for each pad…"), theme::SMALL, theme::QUIET);
         }
         let Some(found) = &self.f.found else { return };
         let color = if found.open.is_empty() { theme::TEXT } else { theme::WARNING };
         self.words(&sentence(&found.out.headline()), theme::BODY, color);
         if !found.out.changes.is_empty() && !looks_only && !self.f.is_looking() {
             let row = self.rest.cut_top(theme::BUTTON).inset(theme::PADDING, 0.0);
-            if self.ui.main_button("Put it on the board", row) {
+            if self.ui.main_button(say!("Put it on the board"), row) {
                 self.pressed = Some(Pressed::Put);
             }
             self.rest.cut_top(8.0);
@@ -523,7 +524,7 @@ impl View<'_> {
     fn ideas(&mut self) {
         let Some(found) = self.f.found.as_ref().filter(|f| !f.open.is_empty()) else { return };
         match &found.ideas {
-            None => self.words("Trying what would help…", theme::SMALL, theme::QUIET),
+            None => self.words(say!("Trying what would help…"), theme::SMALL, theme::QUIET),
             Some(ideas) if ideas.is_empty() => {
                 self.words(&sentence(found.out.last_word()), theme::SMALL, theme::QUIET);
             }
@@ -531,13 +532,13 @@ impl View<'_> {
                 for idea in ideas {
                     self.words(&sentence(&idea.says()), theme::SMALL, theme::TEXT);
                     let label = match idea.what {
-                        What::ViasInPads => "Put vias in the pads",
-                        What::OwnVia => "Take vias that fit",
-                        What::OwnWidth => "Take tracks that fit",
-                        What::AllLayers => "Use all layers",
+                        What::ViasInPads => say!("Put vias in the pads"),
+                        What::OwnVia => say!("Take vias that fit"),
+                        What::OwnWidth => say!("Take tracks that fit"),
+                        What::AllLayers => say!("Use all layers"),
                     };
                     let row = self.rest.cut_top(theme::BUTTON).inset(theme::PADDING, 0.0);
-                    if self.ui.side_button(label, row, label) {
+                    if self.ui.side_button(&label, row, &label) {
                         self.pressed = Some(Pressed::Wish(idea.wish.clone()));
                     }
                     self.rest.cut_top(8.0);
@@ -552,9 +553,9 @@ impl View<'_> {
         for open in open {
             self.rest.cut_top(10.0);
             let n = open.pads.len();
-            let count = if n == 1 { "1 pad stays".to_owned() } else { format!("{n} pads stay") };
+            let count = if n == 1 { say!("1 pad stays") } else { say!("{n} pads stay") };
             self.words(
-                &format!("{count} open, as {}. A click goes there.", open.why),
+                &say!("{count} open, as {}. A click goes there.", open.why),
                 theme::SMALL,
                 theme::QUIET,
             );
@@ -581,28 +582,28 @@ impl View<'_> {
         let (out, wish) = (&found.out, &self.f.wish);
         let mut new = wish.clone();
         self.rest.cut_top(4.0);
-        self.caption("If you want it otherwise");
+        self.caption(say!("If you want it otherwise"));
         let width = wish.width.unwrap_or(out.widths[0]);
-        if let Some(to) = self.size("Track width", wish.width.is_some(), &say(width)) {
+        if let Some(to) = self.size(say!("Track width"), wish.width.is_some(), &say(width)) {
             new.width = to.and_then(|up| step(&WIDTHS, width, up).or(wish.width));
         }
         let via = wish.via.unwrap_or(out.via);
         let bare = say(via.0);
         let bare = bare.split(' ').next().unwrap_or("");
-        if let Some(to) = self.size("Via", wish.via.is_some(), &format!("{bare} / {}", say(via.1)))
+        if let Some(to) = self.size(say!("Via"), wish.via.is_some(), &format!("{bare} / {}", say(via.1)))
         {
             new.via = to.and_then(|up| step(&VIAS, via, up).or(wish.via));
         }
-        let beyond = wish.beyond.map_or("Auto".to_owned(), &say);
-        if let Some(to) = self.size("Past the last pads", wish.beyond.is_some(), &beyond) {
+        let beyond = wish.beyond.map_or(say!("Auto"), |v| Said::measure(say(v)));
+        if let Some(to) = self.size(say!("Past the last pads"), wish.beyond.is_some(), &beyond) {
             let now = wish.beyond.unwrap_or(out.pitch * 3 / 2);
             new.beyond = to.and_then(|up| step(&BEYOND, now, up).or(wish.beyond));
         }
         let row = self.rest.cut_top(theme::ROW).inset(theme::PADDING, 0.0);
-        if self.ui.check("vias in pads", row, "Vias may stand in the pads", wish.vias_in_pads) {
+        if self.ui.check("vias in pads", row, say!("Vias may stand in the pads"), wish.vias_in_pads) {
             new.vias_in_pads = !wish.vias_in_pads;
         }
-        self.caption("Tracks may run on");
+        self.caption(say!("Tracks may run on"));
         let used = wish.layers.clone().unwrap_or(out.layers.clone());
         for layer in self.doc.board.layers.iter().map(|l| l.layer).filter(|l| l.is_copper()) {
             let row = self.rest.cut_top(theme::ROW).inset(theme::PADDING, 0.0);
@@ -621,7 +622,7 @@ impl View<'_> {
         }
         if wish.layers.is_some() {
             let row = self.rest.cut_top(theme::BUTTON).inset(theme::PADDING, 1.0);
-            if self.ui.side_button("own layers", row, "Choose the layers itself") {
+            if self.ui.side_button("own layers", row, say!("Choose the layers itself")) {
                 new.layers = None;
             }
         }
@@ -631,7 +632,7 @@ impl View<'_> {
     }
 
     /// A size with buttons for less and more, and one to go back to what fits.
-    fn size(&mut self, label: &str, is_chosen: bool, value: &str) -> Option<Option<bool>> {
+    fn size(&mut self, label: impl ecad_say::Say, is_chosen: bool, value: impl ecad_say::Say) -> Option<Option<bool>> {
         let row = self.rest.cut_top(theme::BUTTON).inset(theme::PADDING, 1.0);
         size_row(self.ui, row, label, is_chosen, value)
     }
@@ -641,30 +642,30 @@ impl View<'_> {
 pub(crate) fn size_row(
     ui: &mut Ui,
     mut row: Area,
-    label: &str,
+    label: impl ecad_say::Say,
     is_chosen: bool,
-    value: &str,
+    value: impl ecad_say::Say,
 ) -> Option<Option<bool>> {
     let more = row.cut_right(24.0);
     let mut place = row;
-    let used = ui.text(place, Side::Left, label, text(theme::BODY, theme::QUIET));
+    let used = ui.text(place, Side::Left, &label, text(theme::BODY, theme::QUIET));
     place.cut_left(used + 10.0);
     let mut out = None;
     let style = text(theme::BODY, theme::TEXT);
-    let w = ui.width(value, style) + 8.0;
+    let w = ui.width(&value, style) + 8.0;
     let value_at = place.cut_right(w);
     let less = place.cut_right(24.0);
     if is_chosen {
         let auto = place.cut_right(40.0);
-        if ui.button(&format!("{label} way auto"), auto, "Auto", false) {
+        if ui.button(&format!("{} way auto", label.english()), auto, say!("Auto"), false) {
             out = Some(None);
         }
     }
     ui.text(value_at, Side::Center, value, style);
-    if ui.button(&format!("{label} way less"), less, "−", false) {
+    if ui.button(&format!("{} way less", label.english()), less, "−", false) {
         out = Some(Some(false));
     }
-    if ui.button(&format!("{label} way more"), more, "+", false) {
+    if ui.button(&format!("{} way more", label.english()), more, "+", false) {
         out = Some(Some(true));
     }
     out

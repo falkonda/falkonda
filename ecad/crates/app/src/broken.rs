@@ -269,7 +269,7 @@ impl App {
             file.as_mut_os_string().push(".csv");
         }
         let name = file.file_name().unwrap_or_default().to_string_lossy().into_owned();
-        match std::fs::write(&file, trials.csv(&board)) {
+        match ecad_save::write(&file, trials.csv(&board)) {
             Ok(()) => self.tell(format!("{name} is written, with an empty column for who has checked each line"), false),
             Err(e) => self.tell(format!("{name} could not be written: {}", unwritten(&e)), true),
         }
@@ -353,7 +353,7 @@ impl Broken {
             Some([now, all]) => format!("{now} of {all}"),
             None => String::new(),
         };
-        if ui.closable(rest.cut_top(theme::HEAD_ROW), "Break each part once", &note, "close break each part") {
+        if ui.closable(rest.cut_top(theme::HEAD_ROW), crate::app::Command::Broken.name(), &note, "close break each part") {
             pressed = Some(Pressed::Close);
         }
         if let Some([now, all]) = done {

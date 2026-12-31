@@ -7,8 +7,12 @@ license.workspace = true
 rust-version.workspace = true
 
 [dependencies]
+ecad-save.workspace = true
 dunce.workspace = true
 flate2 = "1"
+
+[dev-dependencies]
+ecad-save = { workspace = true, features = ["cut"] }
 
 [lints]
 workspace = true

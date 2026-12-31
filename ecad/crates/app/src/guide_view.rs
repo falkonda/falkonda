@@ -1,6 +1,7 @@
 //! What the guide shows: a line above the foot of the window
 //! that says what to do next, and marks where something is open.
 
+use ecad_say::Said;
 use crate::app::{App, Command};
 use crate::guide::{Run, points};
 use crate::icons::Icon;
@@ -47,6 +48,9 @@ pub(crate) enum Click {
     EndCourse,
     /// Ends the work on the whole board.
     Stop,
+    /// Takes the newer parts of a shared library into the design, or leaves them for now.
+    TakeNewer,
+    LaterNewer,
 }
 
 /// A part of the prompt.
@@ -97,7 +101,7 @@ struct Prompt {
     moves: bool,
     title: String,
     /// Lines of text.
-    says: Vec<String>,
+    says: Vec<Said>,
     part: Option<String>,
     /// With their widths, and the room for their keys.
     buttons: Vec<(String, Click, &'static str, f32, f32)>,
@@ -279,9 +283,9 @@ impl App {
             return vec![
                 Piece::Moving,
                 Piece::Head { title: now.time, note: String::new() },
-                Piece::Title(now.title.to_owned()),
-                Piece::Says(now.says),
-                Piece::Buttons(vec![(now.button.to_owned(), Click::Stop)]),
+                Piece::Title(now.title.into()),
+                Piece::Says(now.says.into()),
+                Piece::Buttons(vec![(now.button.into(), Click::Stop)]),
             ];
         }
         let Some(path) = self.guide.path() else { return Vec::new() };
@@ -290,11 +294,14 @@ impl App {
             return self.course_pieces(run);
         }
         let nowhere = || Piece::Head { title: String::new(), note: String::new() };
-        let wrong = self.wrong_in_schematic();
+        if let Some((title, says, row)) = self.newer_words().filter(|_| self.guide.stage.is_none()) {
+            return vec![nowhere(), Piece::Title(title), Piece::Says(says), Piece::Buttons(row)];
+        }
+        let wrong = self.wrong_in_schematic().map(String::from);
         // Who is in the schematic already sees what to fix there.
         let is_there = wrong.is_some() && self.on_schematic();
         let is_told = self.guide.stage.is_none() && !is_there;
-        if let Some(facts) = self.finished_whole().filter(|_| is_told) {
+        if let Some(facts) = self.finished_whole().map(String::from).filter(|_| is_told) {
             let undo = self.keys_for(Command::Undo);
             if let Some(wrong) = &wrong {
                 let says = format!(
@@ -596,7 +603,12 @@ impl App {
         }
         match click {
             None => {}
-            Some(Click::Close) => self.guide.shown = false,
+            Some(Click::Close) => {
+                self.leave_newer();
+                self.guide.shown = false;
+            }
+            Some(Click::TakeNewer) => self.take_easy(),
+            Some(Click::LaterNewer) => self.leave_newer(),
             Some(Click::List) => self.guide.list = !self.guide.list,
             Some(Click::Run(c)) => self.do_next(c),
             Some(Click::Look(stage)) => self.look_at_stage(stage),

@@ -22,17 +22,21 @@ Everything the window does is also a command. `ecad help` lists all of them. The
 | `ecad repair BOARD` | repair what tracks and vias can repair |
 | `ecad solder BOARD` | small parts that would stand up in the oven, and `--fix all` |
 | `ecad upgrade` | gets the newest Falkonda; `--look` only says what is new, `--back` goes back to the version before |
+| `ecad block SCHEMATIC ready supply "12V to 5V 3A" --try` | power supplies worked out, side by side; without `--try` the best one is added |
 | `ecad earlier FILE` | what a board or schematic was before each save; `--back 1` goes back to the newest of them |
 | `ecad why BOARD [PLACE]` | why things are as they are |
 | `ecad simulate BOARD` | volts, amps and heat, how long capacitors last; `--lost NET` tells where a supply loses voltage |
-| `ecad simulate SCHEMATIC` | what a circuit does: at rest, over time, at each frequency, with other values or tolerances |
+| `ecad simulate SCHEMATIC` | what a circuit does: at rest, over time, at each frequency, with other values or tolerances; `--board` the same once more with the copper of its board (with the version after 0.7.0) |
+| `ecad model SCHEMATIC U1 FILE` | gives a part the SPICE model of its maker; `--try` only shows which pins belong together (with the version after 0.7.0) |
 | `ecad impedance BOARD` | how quiet the supply of each chip is at each frequency, and which capacitor is missing |
 | `ecad returns BOARD [NET]` | where the current of fast signals comes back, and which gaps send it around |
 | `ecad quality BOARD [OTHER]` | whether the tracks are good for currents and signals, and not only allowed; two boards side by side |
 | `ecad pairs BOARD [NET]` | where one line of a pair falls behind, `--mend` puts it right there; `--zigzag` or `--turn 10` against the glass in the board, `--material` for another one |
 | `ecad first BOARD` | where to measure on the real board, and what is broken |
 | `ecad case BOARD CASE.step` | whether plugs, buttons and lamps meet their openings, what is in the way, and how warm it gets in the case |
+| `ecad case PRODUCT CASE.step` | all boards of a product in one case: what is in the way, which cable is too short, and how they warm each other |
 | `ecad ages BOARD` | what wears out first and when: relays, fans, batteries, lamps, memories, plugs; `--often K1=20/day`, `--on 8` hours a day |
+| `ecad conducted BOARD` | noise that switching supplies send back into the cable, and the smallest filter against it; `--draw` puts it into the schematic. Comes with the version after 0.7.0 |
 | `ecad shocks BOARD` | what sparks from hands and coils that are switched off break, and what protects it |
 | `ecad broken BOARD` | what happens when each part breaks, and whether your test finds it; `--table` for a spreadsheet |
 | `ecad live BOARD STEP...` | run the board |
@@ -54,9 +58,11 @@ Everything the window does is also a command. `ecad help` lists all of them. The
 | `ecad remarks PROJECT` | what people say about the design and what is open; also adds, answers and ticks off |
 | `ecad review PROJECT` | the list to go through before a board is made |
 | `ecad fab BOARD FOLDER` | files for the factory |
+| `ecad build BOARD [OUT.html]` | a page for the browser for soldering by hand: where each part goes, and what is done (after 0.7.0) |
 | `ecad pdf3d BOARD OUT.pdf` | the board as a PDF that can be turned in Adobe Acrobat Reader |
 | `ecad parts buy SCHEMATIC` | what the parts cost and who has them, and a list to order by |
 | `ecad parts instead SCHEMATIC U1` | other parts that fit in its place, and what is worse about them |
+| `ecad parts team` | one part library for several people, through a folder or git: who changed what, what is approved, what is newer than on your board |
 | `ecad parts edit NAME` | shows the pins of a symbol, adds, changes, swaps and arranges them |
 | `ecad parts pads NAME` | shows the pads of a footprint, changes, adds, copies and counts them, and draws lines and texts |
 | `ecad parts give NAME --maker WHO` | checks a part of yours and packs it for everyone |

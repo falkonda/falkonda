@@ -180,7 +180,7 @@ fn what_is_not_as_wanted_is_in_the_list() {
     let found = |p: &mut Person, wanted: &[&str]| {
         p.waits_until(&format!("{wanted:?}"), |p| {
             let all = p.app.checks.found().unwrap_or_default();
-            let own = all.iter().map(|f| f.kind.title()).filter(|t| t.starts_with("Part "));
+            let own = all.iter().map(|f| f.kind.title()).filter(|t| t.english().starts_with("Part "));
             own.collect::<Vec<_>>() == wanted
         });
     };
@@ -277,7 +277,7 @@ fn a_module_that_does_not_fit_is_in_the_list() {
     p.waits_until("the guess is found", |p| own(p) == [1]);
 
     // Somebody measured it, and it is something else.
-    p.app.show_finding(p.app.checks.found().unwrap().iter().position(|f| f.kind.title().starts_with("Size")).unwrap());
+    p.app.show_finding(p.app.checks.found().unwrap().iter().position(|f| f.kind.title().english().starts_with("Size")).unwrap());
     p.wait(0.5);
     p.clicks_button("Other size");
     p.command('a');

@@ -23,6 +23,7 @@ use std::sync::Arc;
 use std::sync::mpsc::{Receiver, channel};
 
 mod cable;
+mod fits;
 
 /// The column at the right.
 const SIDE: f32 = 372.0;
@@ -52,8 +53,8 @@ pub struct Joined {
     /// Whether the file is there, or will be with the first change.
     is_kept: bool,
     product: Product,
-    /// Before each change.
-    before: Vec<Product>,
+    /// Before each change, with what was said about the case.
+    before: Vec<(Product, Option<ecad_enclosure::Setup>)>,
     /// Boards that have just come. Their plugs are joined once it is sure where they go.
     fresh: Vec<String>,
     read: Vec<Read>,
@@ -75,6 +76,9 @@ pub struct Joined {
     /// The same in 3D, and the board that is chosen there.
     pub(crate) case: InCase,
     board: Option<usize>,
+    /// The part that was clicked on it, and whether all that fits in the case is told.
+    part: Option<(usize, u32)>,
+    is_long: bool,
     saving: Option<Receiver<Result<(PathBuf, usize), String>>>,
     /// A new board for the plug that is picked, while it is described and made, and then what came of it.
     start: Option<Start>,
@@ -122,6 +126,7 @@ enum Deed {
     By(usize, By),
     ByName(usize, Option<Vec<[String; 2]>>),
     Cable(cable::Do),
+    Case(fits::Do),
     /// So far two boards are from each other that are plugged together.
     Gap(usize, Option<f64>),
     ChooseBoard(Option<usize>),
@@ -198,8 +203,15 @@ impl Joined {
         if before == self.product {
             return;
         }
-        self.before.push(before);
+        self.before.push((before, self.case.around.setup.clone()));
         self.keep();
+    }
+
+    /// Goes by other words about the case.
+    fn say_of_case(&mut self, setup: Option<ecad_enclosure::Setup>) {
+        self.before.push((self.product.clone(), self.case.around.setup.clone()));
+        self.trouble = self.case.around.say(&self.file, setup).err();
+        self.follow();
     }
 
     /// Writes the file. One board alone needs none.
@@ -268,6 +280,8 @@ impl App {
             trouble: None,
             case: InCase::default(),
             board: None,
+            part: None,
+            is_long: false,
             saving: None,
             start: None,
             starting: None,
@@ -294,6 +308,12 @@ impl App {
     /// Where the middle of a board of the product is on screen, while all are shown in 3D.
     pub fn board_in_case(&self, board: usize) -> Option<[f32; 2]> {
         self.joined.as_ref()?.case.middle_of(board)
+    }
+
+    /// All boards of the product in their case, once it was looked at, and how warm they get, once that is known.
+    pub fn boards_in_case(&self) -> Option<(&ecad_enclosure::Packed, Option<&Result<ecad_enclosure::Shared, String>>)> {
+        let around = &self.joined.as_ref()?.case.around;
+        Some((&around.seen()?.packed, around.warm.as_ref()))
     }
 
     /// The folder with everything for the factory, once it was written.
@@ -420,7 +440,9 @@ impl App {
         if page.reading.is_none() {
             let board = self.halves().find(|d| !d.is_schematic()).map(|d| d.board.clone());
             let own = page.own.clone().zip(board);
-            if page.case.follow(&page.product, &page.file, page.members(), own, self.tools_for_case()) {
+            let tools = self.tools_for_case();
+            let is_other = page.case.follow_case(&page.product, &page.file, self.now, &tools);
+            if page.case.follow(&page.product, &page.file, page.members(), own, tools) || is_other {
                 page.follow();
             }
         }
@@ -506,10 +528,11 @@ impl App {
         } else {
             page.case.is_open = false;
         }
-        self.ui.text(head, Side::Left, "Several boards in one product", text(theme::TITLE, theme::TEXT).semibold());
+        self.ui.text(head, Side::Left, crate::app::Command::Product.name(), text(theme::TITLE, theme::TEXT).semibold());
         let quiet = text(theme::BODY, theme::QUIET);
         let words = match page.picked {
             Some(ref end) => format!("{end} is picked. Click the plug it goes to"),
+            None if page.case.is_open && page.case.around.has_case() => "In their case. What does not fit has a mark, and is told at the right".to_owned(),
             None if page.case.is_open => "As they stand in their case. What is in the way of something else is told at the right".to_owned(),
             None => "Click a plug, then the one it goes to. Each board stays a project of its own".to_owned(),
         };
@@ -525,7 +548,20 @@ impl App {
         if page.case.is_open {
             let (board, now) = (page.board, self.now);
             match page.case.show(&mut self.ui, rest.inset(1.0, 1.0), board, now) {
-                Some(Did::Chose(board)) => deeds.push(Deed::ChooseBoard(board)),
+                Some(Did::Chose(board, part)) => {
+                    page.part = board.zip(part);
+                    deeds.push(Deed::ChooseBoard(board));
+                }
+                Some(Did::Marked(i)) => deeds.push(Deed::Case(fits::Do::Pick(Some(i)))),
+                Some(Did::Shift(board, by)) => {
+                    let around = &page.case.around;
+                    if let (Some(seen), Some(mut setup)) = (around.seen(), around.setup.clone())
+                        && let Some(put) = &seen.packed.boards[board]
+                    {
+                        seen.packed.say_seat(&mut setup, board, put.seat.moved(by.map(f64::from)));
+                        deeds.push(Deed::Case(fits::Do::Say(setup)));
+                    }
+                }
                 Some(Did::Put(all)) => deeds.push(Deed::Put(all)),
                 None => {}
             }
@@ -586,8 +622,11 @@ impl App {
         };
         self.ui.text(foot, Side::Left, &words, text(theme::SMALL, color));
 
-        if undo && page.starting.is_none() && let Some(before) = page.before.pop() {
+        if undo && page.starting.is_none() && let Some((before, setup)) = page.before.pop() {
             page.product = before;
+            if page.case.around.setup != setup {
+                page.trouble = page.case.around.say(&page.file, setup).err();
+            }
             (page.picked, page.begun, page.start) = (None, None, None);
             page.keep();
         }
@@ -701,6 +740,7 @@ impl App {
             Deed::Begin => self.begin_board(page),
             Deed::Read => page.begun = None,
             Deed::Cable(what) => self.do_with_cable(page, what),
+            Deed::Case(what) => self.do_with_case(page, what),
             Deed::ByName(i, pins) => page.change(|p| p.links[i].pins = pins),
             Deed::TakeOut(name) => {
                 page.chosen = None;
@@ -721,6 +761,48 @@ impl App {
             }
         }
         false
+    }
+
+    fn do_with_case(&mut self, page: &mut Joined, what: fits::Do) {
+        match what {
+            fits::Do::Open => {
+                page.case.is_open = true;
+                (page.picked, page.now.partners, page.board) = (None, Vec::new(), None);
+                self.ui.scroll_by("product side", -1e9);
+            }
+            fits::Do::Choose => self.requests.push(Request::ChooseCase(page.file.parent().map(Path::to_owned))),
+            fits::Do::Take(case) => {
+                let mut setup = ecad_enclosure::Setup::default();
+                setup.choose(&page.file, &case);
+                page.say_of_case(Some(setup));
+            }
+            fits::Do::TakeAway => {
+                page.say_of_case(None);
+                page.case.go_back();
+            }
+            fits::Do::Say(setup) => page.say_of_case(Some(setup)),
+            fits::Do::All(is_long) => page.is_long = is_long,
+            fits::Do::Pick(i) => {
+                page.case.around.picked = i;
+                let at = i.and_then(|i| Some(page.case.around.seen()?.packed.findings.get(i)?.finding.clone()));
+                match at.filter(|f| f.about != ecad_enclosure::About::Place) {
+                    Some(f) => page.case.go_to(f.at),
+                    None => page.case.go_back(),
+                }
+            }
+        }
+    }
+
+    /// Takes the STEP file of a case for the product that is shown. Tells whether there is one.
+    pub(crate) fn take_case_of_product(&mut self, file: &Path) -> bool {
+        let Some(page) = self.joined.as_mut().filter(|p| p.product.boards.len() > 1) else { return false };
+        let mut setup = page.case.around.setup.clone().unwrap_or_default();
+        setup.choose(&page.file, file);
+        page.say_of_case(Some(setup));
+        page.case.is_open = true;
+        (page.picked, page.now.partners, page.board, page.chosen) = (None, Vec::new(), None, None);
+        page.case.go_back();
+        true
     }
 
     /// Selects parts and nets by their names, as far as what is shown has them.
@@ -1004,6 +1086,9 @@ fn what_there_is(ui: &mut Ui, at: Area, y: &mut f32, page: &Joined, deeds: &mut 
     if let (Some(b), true) = (page.board, page.case.is_open) {
         return about_board(ui, at, y, page, b, deeds);
     }
+    if page.case.is_open {
+        fits::about_case(ui, at, y, page, deeds);
+    }
     if let Some(begun) = &page.begun {
         section(ui, at, y, &format!("{} has begun", begun.name));
         for words in &begun.doubts {
@@ -1054,6 +1139,9 @@ fn what_there_is(ui: &mut Ui, at: Area, y: &mut f32, page: &Joined, deeds: &mut 
                 deeds.push(Deed::Choose(Some(i)));
             }
         }
+    }
+    if !page.case.is_open && page.product.boards.len() > 1 {
+        fits::leads_there(ui, at, y, page, deeds);
     }
     if !fine.is_empty() {
         section(ui, at, y, "Said to be fine");
@@ -1259,6 +1347,9 @@ fn about_board(ui: &mut Ui, at: Area, y: &mut f32, page: &Joined, board: usize, 
         deeds.push(Deed::ChooseBoard(None));
     }
     section(ui, at, y, &used.name);
+    if page.case.around.has_case() {
+        return fits::about_board(ui, at, y, page, board, deeds);
+    }
     let Some(shown) = &page.case.shown else { return };
     if let Some(Err(why)) = shown.bodies.get(board) {
         return says(ui, at, y, why, theme::WARNING);

@@ -2,8 +2,8 @@
 
 use crate::bench::{hertz, known, seconds, table, volts};
 use ecad_bench::{
-    Bench, Doing, Drive, Heard, Joins, Likeness, Live, Loose, Processor, Screen, Settings, Sort, State, Told, Touch, Trace,
-    Turning, Visit, Wifi, Wireless, Work, amps, programs_near, Lack, Program, RATE, three, together,
+    Bench, Doing, Drive, Heard, Joins, Likeness, Live, Loose, Mark, Processor, Screen, Settings, Sort, State, Told, Touch, Trace,
+    Turning, Visit, Wifi, Wireless, Work, typed, amps, programs_near, Lack, Program, RATE, three, together,
 };
 use ecad_board::{Board, NetId};
 use ecad_roles::Roles;
@@ -148,7 +148,7 @@ fn write(file: &str, names: &[&str], trace: &Trace) -> std::io::Result<()> {
         text += &format!("\n{t:e}");
         trace.volts.iter().for_each(|v| text += &format!(",{:.5}", v[i]));
     }
-    std::fs::write(file, text + "\n")
+    ecad_save::write(file, text + "\n")
 }
 
 /// Writes sound that players know, with 16 bits. Several parts are heard together, as in a room.
@@ -169,7 +169,7 @@ fn write_sound(file: &str, samples: &[[f32; 2]]) -> std::io::Result<()> {
     for v in samples.iter().flatten() {
         out.extend(((v.clamp(-1.0, 1.0) * 32767.0).round() as i16).to_le_bytes());
     }
-    std::fs::write(file, out)
+    ecad_save::write(file, out)
 }
 
 /// A row for a loudspeaker or buzzer.
@@ -269,7 +269,9 @@ fn serve(live: &mut Live, names: &Names, time: Option<f64>) -> Result<(), String
         let states = live.wireless();
         let states: Vec<String> = states.iter().flat_map(|w| wireless(names, live, w)).collect();
         let wants = live.wanted().iter().map(|w| format!("The program wants to reach {w}. Allow it with --internet"));
-        let states: Vec<String> = states.into_iter().chain(wants).collect();
+        let near = live.phones().flat_map(|p| crate::phone::shown(&names.part(p.part), p));
+        let sensors = live.sensors().iter().flat_map(|s| crate::phone::sensor(&names.part(s.part), s));
+        let states: Vec<String> = states.into_iter().chain(wants).chain(near).chain(sensors).collect();
         states.iter().filter(|s| !known.contains(s)).for_each(|s| println!("[{s}]"));
         known = states;
         // What was lost isn't made up for.
@@ -281,29 +283,6 @@ fn serve(live: &mut Live, names: &Names, time: Option<f64>) -> Result<(), String
         }
     }
     Ok(())
-}
-
-/// Text with `\n`, `\r`, `\t` and bytes such as `\x03` in it.
-fn typed(text: &str) -> Vec<u8> {
-    let mut out = Vec::new();
-    let mut rest = text;
-    while let Some(k) = rest.find('\\') {
-        out.extend(rest[..k].bytes());
-        rest = &rest[k + 1..];
-        let byte = |from: &str| u8::from_str_radix(from.get(1..3)?, 16).ok();
-        let (new, used) = match rest.bytes().next() {
-            Some(b'n') => (b'\n', 1),
-            Some(b'r') => (b'\r', 1),
-            Some(b't') => (b'\t', 1),
-            Some(b'\\') => (b'\\', 1),
-            Some(b'x') if byte(rest).is_some() => (byte(rest).unwrap_or(0), 3),
-            _ => (b'\\', 0),
-        };
-        out.push(new);
-        rest = &rest[used..];
-    }
-    out.extend(rest.bytes());
-    out
 }
 
 /// Does one thing after the other.
@@ -346,6 +325,14 @@ fn act(live: &mut Live, names: &Names, steps: &[&str]) -> Result<(), String> {
                     live.run(LOOKS)?;
                 };
                 live.visit(Some(part));
+                rest
+            }
+            ["phone", rest @ ..] => {
+                let used = crate::phone::act(live, rest)?;
+                &rest[used..]
+            }
+            ["sensor", what, rest @ ..] => {
+                crate::phone::adjust(live, what)?;
                 rest
             }
             ["serve", rest @ ..] => {
@@ -456,12 +443,18 @@ fn likeness(live: &Live, names: &Names) {
     for (like, words) in [
         (Likeness::Program, "Run their real program"),
         (Likeness::Sheet, "Work by their data sheet, compared with it"),
-        (Likeness::Typical, "Work by their data sheet, with typical values that nobody has checked"),
+        (Likeness::Typical, "Work by their data sheet, with typical values that were compared in part or not at all"),
         (Likeness::Near, "Approximated"),
         (Likeness::Not, "Not simulated"),
     ] {
         let own = marks.iter().filter(|m| m.like == like);
-        let rows: Vec<_> = own.map(|m| vec![names.part(m.part), m.says.clone()]).collect();
+        let with = |m: &Mark| match (&m.sheet, &m.partly, like) {
+            (_, _, Likeness::Program | Likeness::Not) => String::new(),
+            (Some(sheet), ..) => format!("compared with {sheet}"),
+            (_, Some(own), _) => format!("{} compared with {}", own.what, own.with),
+            _ => "not checked".to_owned(),
+        };
+        let rows: Vec<_> = own.map(|m| vec![names.part(m.part), m.says.clone(), with(m)]).collect();
         if !rows.is_empty() {
             println!("\n{words}");
             table(&rows);
@@ -711,6 +704,15 @@ pub fn run(file: &str, words: &[&str]) -> crate::Outcome {
     }
     for w in live.wireless() {
         println!("\n{}", wireless(&names, &live, &w).join("\n"));
+    }
+    for phone in live.phones() {
+        println!("\n{}", crate::phone::shown(&names.part(phone.part), phone).join("\n"));
+    }
+    for beside in live.sensors() {
+        println!("\n{}", crate::phone::sensor(&names.part(beside.part), beside).join("\n"));
+    }
+    for (from, to) in live.joined_chips() {
+        println!("\n{} has joined {} over Bluetooth", names.part(from), names.part(to));
     }
     if !live.wanted().is_empty() {
         println!("\nThe program wanted to reach these, and may only with --internet:");

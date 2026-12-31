@@ -1,6 +1,7 @@
 //! "First switch-on": the real board lies on the table. Step by step the panel says what to look at and where to
 //! measure, marks both tips of the meter on the board, takes what was read, and says what is probably broken.
 
+use ecad_say::{Said, say};
 use crate::app::{App, Command};
 use crate::document::{Document, Target};
 use crate::icons::Icon;
@@ -51,7 +52,7 @@ enum Went {
 pub struct SwitchOn {
     pub open: bool,
     first: Option<First>,
-    trouble: Option<String>,
+    trouble: Option<Said>,
     seen: Weak<Board>,
     running: Option<Receiver<Result<First, String>>>,
     page: Page,
@@ -113,7 +114,7 @@ impl SwitchOn {
         }
     }
 
-    fn leads(&self) -> [&'static str; 2] {
+    fn leads(&self) -> [Said; 2] {
         let step = match self.page {
             Page::Step(i) => self.first.as_ref().and_then(|f| f.steps.get(i)),
             _ => None,
@@ -127,7 +128,7 @@ impl SwitchOn {
         self.first.as_ref().map(|f| f.judge(&read)).unwrap_or_default()
     }
 
-    fn take(&mut self, answer: Result<First, String>) {
+    fn take(&mut self, answer: Result<First, Said>) {
         match answer {
             Ok(first) => {
                 // A change of the board may have other steps.
@@ -226,11 +227,11 @@ impl App {
             Some(Err(TryRecvError::Empty)) => return,
             Some(Err(TryRecvError::Disconnected)) => {
                 self.switch_on.running = None;
-                self.switch_on.take(Err("the simulation stopped because of a fault in this program".to_owned()));
+                self.switch_on.take(Err(say!("the simulation stopped because of a fault in this program")));
             }
             Some(Ok(answer)) => {
                 self.switch_on.running = None;
-                self.switch_on.take(answer);
+                self.switch_on.take(answer.map_err(Said::from));
             }
             None => {}
         }
@@ -303,7 +304,7 @@ impl App {
             for (r, color) in [(11.0, theme::TEXT), (9.5, color), (4.0, theme::TEXT)] {
                 self.ui.fill(Area::new(x - r, y - r, 2.0 * r, 2.0 * r), r, color);
             }
-            let words = if is_back == self.camera.flipped() { words.to_owned() } else { format!("{words}, other side") };
+            let words = if is_back == self.camera.flipped() { words.clone() } else { say!("{words}, other side") };
             let style = text(theme::SMALL, theme::TEXT).medium();
             let w = self.ui.width(&words, style) + 12.0;
             let is_right = if color == RED { across >= 0.0 } else { across < 0.0 };
@@ -331,15 +332,15 @@ impl App {
 }
 
 /// What goes to the two places that are marked: the tips of the meter, or the supply.
-fn leads(act: Act) -> [&'static str; 2] {
-    if act == Act::Feed { ["Plus", "Minus"] } else { ["Red tip", "Black tip"] }
+fn leads(act: Act) -> [Said; 2] {
+    if act == Act::Feed { [say!("Plus"), say!("Minus")] } else { [say!("Red tip"), say!("Black tip")] }
 }
 
 /// `3.3`, with a unit that a person reads on the meter.
-fn between((low, high): (f64, f64), unit: &str) -> String {
+fn between((low, high): (f64, f64), unit: &str) -> Said {
     match high.is_finite() {
-        true => format!("{} to {} {unit}", three(low), three(high)),
-        false => format!("More than {} {unit}", three(low)),
+        true => say!("{} to {} {unit}", three(low), three(high)),
+        false => say!("More than {} {unit}", three(low)),
     }
 }
 
@@ -353,10 +354,10 @@ impl SwitchOn {
         let mut pressed = None;
         let mut rest = area;
         let note = match (&self.first, self.page) {
-            (Some(f), Page::Step(i) | Page::Between(_, i)) => format!("{} of {}", i + 1, f.steps.len()),
-            _ => String::new(),
+            (Some(f), Page::Step(i) | Page::Between(_, i)) => say!("{} of {}", i + 1, f.steps.len()),
+            _ => Said::default(),
         };
-        if ui.closable(rest.cut_top(theme::HEAD_ROW), "First switch-on", &note, "close first switch-on") {
+        if ui.closable(rest.cut_top(theme::HEAD_ROW), crate::app::Command::FirstOn.name(), &note, "close first switch-on") {
             pressed = Some(Pressed::Close);
         }
         self.hear(ui, doc);
@@ -367,8 +368,8 @@ impl SwitchOn {
             let small = text(theme::SMALL, theme::QUIET);
             let Some(first) = &first else {
                 let words = match &self.trouble {
-                    Some(trouble) => format!("{}.", capital(trouble.trim_end_matches('.'))),
-                    None => "Working out what to measure, and what each broken part would do. Large boards take up to a minute.".to_owned(),
+                    Some(trouble) => trouble.clone().sentence(),
+                    None => say!("Working out what to measure, and what each broken part would do. Large boards take up to a minute."),
                 };
                 y += ui.paragraph(Area::new(inner.x, y, inner.w, 1e4), &words, STEP, small);
                 return y - at.y;
@@ -387,27 +388,27 @@ impl SwitchOn {
 
     fn cautions(&mut self, ui: &mut Ui, at: Area, y: &mut f32, first: &First) {
         let body = text(theme::BODY, theme::TEXT);
-        let words = "Your real board is here. Go through this once before you use it: it takes some minutes, a meter, and best a supply that limits its current.";
+        let words = say!("Your real board is here. Go through this once before you use it: it takes some minutes, a meter, and best a supply that limits its current.");
         *y += ui.paragraph(Area::new(at.x, *y, at.w, 1e4), words, STEP, body) + GAP;
         for caution in &first.cautions {
             ui.text(Area::new(at.x, *y, 14.0, STEP), Side::Left, "!", text(theme::BODY, theme::WARNING).medium());
             *y += ui.paragraph(Area::new(at.x + 14.0, *y, at.w - 14.0, 1e4), caution, STEP, body) + GAP;
         }
-        if ui.main_button("Begin", Area::new(at.x, *y, 90.0, theme::BUTTON)) {
+        if ui.main_button(say!("Begin"), Area::new(at.x, *y, 90.0, theme::BUTTON)) {
             self.go(Page::Step(0), first);
         }
         *y += theme::BUTTON + GAP;
     }
 
     /// Where the tips go, in words.
-    fn places(ui: &mut Ui, at: Area, y: &mut f32, doc: &Document, tips: &Tips, [plus, minus]: [&str; 2]) {
+    fn places(ui: &mut Ui, at: Area, y: &mut f32, doc: &Document, tips: &Tips, [plus, minus]: [Said; 2]) {
         for (r, words, color) in [(tips.red, plus, RED), (tips.black, minus, BLACK)] {
             let Some(part) = doc.board.footprints.get(r.part as usize) else { continue };
             let Some(pad) = part.pads.get(r.pad as usize) else { continue };
             let row = Area::new(at.x, *y, at.w, STEP);
             ui.frame(Area::new(row.x, row.y + 4.0, 10.0, 10.0), 5.0, color, theme::CONTROL);
-            let side = if part.side == Layer::B_CU { ", on the back" } else { "" };
-            let words = format!("{words} on {} pin {}{side}", part.reference(), pad.number);
+            let side = if part.side == Layer::B_CU { say!(", on the back") } else { Said::default() };
+            let words = say!("{words} on {} pin {}{side}", part.reference(), pad.number);
             ui.text(Area { x: row.x + 16.0, w: row.w - 16.0, ..row }, Side::Left, &words, text(theme::BODY, theme::TEXT));
             *y += STEP;
         }
@@ -422,7 +423,7 @@ impl SwitchOn {
         let mut row = Area::new(at.x, *y, at.w, theme::BUTTON);
         *y += theme::BUTTON + GAP;
         let field = row.cut_right(FIELD);
-        ui.text(row, Side::Left, "Your meter shows", body);
+        ui.text(row, Side::Left, say!("Your meter shows"), body);
         let r = ui.sense(id("meter shows"), field);
         let is_now = self.typing.is_some();
         ui.frame(field, theme::SMALL_RADIUS, theme::FIELD, if is_now { ui.light } else { theme::CONTROL });
@@ -447,11 +448,11 @@ impl SwitchOn {
         *y += theme::BUTTON + GAP;
         let is_last = i + 1 >= first.steps.len();
         let words = match (is_well, is_last) {
-            (_, true) => "Finish",
-            (true, false) => "Next step",
-            (false, false) => "Repaired, go on",
+            (_, true) => say!("Finish"),
+            (true, false) => say!("Next step"),
+            (false, false) => say!("Repaired, go on"),
         };
-        let w = ui.width(words, text(theme::BODY, theme::TEXT).medium()) + 28.0;
+        let w = ui.width(&words, text(theme::BODY, theme::TEXT).medium()) + 28.0;
         if ui.main_button(words, row.cut_left(w)) {
             self.went[i] = Some(Went::Well);
             self.go(if is_last { Page::Cautions } else { Page::Step(i + 1) }, first);
@@ -473,11 +474,11 @@ impl SwitchOn {
             let words = between(range, if step.act == Act::Ohms { "Ω" } else { "V" });
             let w = ui.width(&words, body.medium()) + 4.0;
             ui.text(row.cut_right(w), Side::Right, &words, body.medium());
-            ui.text(row, Side::Left, "Should be", body);
+            ui.text(row, Side::Left, say!("Should be"), body);
         }
         if let (Act::Volts, Some(net)) = (step.act, step.net) {
             let Some(read) = self.field(ui, at, y, doc, net) else {
-                let words = "Type what you read and press Enter.";
+                let words = say!("Type what you read and press Enter.");
                 *y += ui.paragraph(Area::new(at.x, *y, at.w, 1e4), words, STEP, small) + GAP;
                 return;
             };
@@ -498,22 +499,22 @@ impl SwitchOn {
             return self.onward(ui, at, y, first, i, false);
         }
         let (good, bad) = match step.act {
-            Act::Ohms => ("It does", "It shows less"),
-            Act::Feed => ("It has power", "It goes to its limit"),
-            Act::Warm => ("Nothing gets hot", "Something gets hot"),
-            _ => ("All is right", "Something is wrong"),
+            Act::Ohms => (say!("It does"), say!("It shows less")),
+            Act::Feed => (say!("It has power"), say!("It goes to its limit")),
+            Act::Warm => (say!("Nothing gets hot"), say!("Something gets hot")),
+            _ => (say!("All is right"), say!("Something is wrong")),
         };
         let mut row = Area::new(at.x, *y, at.w, theme::BUTTON);
         *y += theme::BUTTON + GAP;
-        let w = |ui: &mut Ui, words: &str| ui.width(words, text(theme::BODY, theme::TEXT).medium()) + 28.0;
-        let wide = w(ui, good);
+        let w = |ui: &mut Ui, words: &Said| ui.width(words, text(theme::BODY, theme::TEXT).medium()) + 28.0;
+        let wide = w(ui, &good);
         if ui.main_button(good, row.cut_left(wide)) {
             self.went[i] = Some(Went::Well);
             let is_last = i + 1 >= first.steps.len();
             self.go(if is_last { Page::Cautions } else { Page::Step(i + 1) }, first);
         }
         row.cut_left(8.0);
-        let wide = w(ui, bad).min(row.w);
+        let wide = w(ui, &bad).min(row.w);
         if ui.side_button("step went badly", row.cut_left(wide), bad) {
             self.went[i] = Some(Went::Badly);
         }
@@ -522,7 +523,7 @@ impl SwitchOn {
     fn fine(&self, ui: &mut Ui, at: Area, y: &mut f32) {
         let row = Area::new(at.x, *y, at.w, STEP);
         ui.icon(Area { w: 16.0, ..row }, Icon::Check, 14.0, theme::TEXT);
-        ui.text(Area { x: row.x + 20.0, w: row.w - 20.0, ..row }, Side::Left, "As it should be", text(theme::BODY, theme::TEXT).medium());
+        ui.text(Area { x: row.x + 20.0, w: row.w - 20.0, ..row }, Side::Left, say!("As it should be"), text(theme::BODY, theme::TEXT).medium());
         *y += STEP + GAP;
     }
 
@@ -532,14 +533,14 @@ impl SwitchOn {
         let (body, small) = (text(theme::BODY, theme::TEXT), text(theme::SMALL, theme::QUIET));
         let read: Vec<(NetId, f64)> = self.read.iter().filter_map(|r| Some((doc.net_named(&r.0)?, r.1))).collect();
         let verdict = first.judge(&read);
-        ui.text(Area::new(at.x, *y, at.w, STEP), Side::Left, "Not as it should be", text(theme::BODY, theme::ERROR).medium());
+        ui.text(Area::new(at.x, *y, at.w, STEP), Side::Left, say!("Not as it should be"), text(theme::BODY, theme::ERROR).medium());
         *y += STEP + 4.0;
         if verdict.suspects.is_empty() {
             let words = first.otherwise(&read);
             *y += ui.paragraph(Area::new(at.x, *y, at.w, 1e4), &words, STEP, body) + GAP;
             return;
         }
-        *y += ui.paragraph(Area::new(at.x, *y, at.w, 1e4), "Switch off. Probably one of these, the likeliest first:", STEP, small) + 4.0;
+        *y += ui.paragraph(Area::new(at.x, *y, at.w, 1e4), say!("Switch off. Probably one of these, the likeliest first:"), STEP, small) + 4.0;
         for (n, s) in verdict.suspects.iter().take(FEW).enumerate() {
             let case = &first.cases.all[s.case];
             let words = format!("{}. {}.", n + 1, capital(&case.says));
@@ -556,18 +557,18 @@ impl SwitchOn {
             *y += h;
         }
         if verdict.suspects.len() > FEW {
-            ui.text(Area::new(at.x, *y, at.w, STEP), Side::Left, &format!("{} more would fit too", verdict.suspects.len() - FEW), small);
+            ui.text(Area::new(at.x, *y, at.w, STEP), Side::Left, &say!("{} more would fit too", verdict.suspects.len() - FEW), small);
             *y += STEP;
         }
         *y += GAP;
         if let Some(next) = verdict.next {
-            let words = format!("Measure {} next", doc.net_shown(next));
+            let words = say!("Measure {} next", doc.net_shown(next));
             let w = (ui.width(&words, body.medium()) + 28.0).min(at.w);
             if ui.side_button("measure next", Area::new(at.x, *y, w, theme::BUTTON), &words) {
                 self.go(Page::Between(next, i), first);
             }
             *y += theme::BUTTON + 4.0;
-            *y += ui.paragraph(Area::new(at.x, *y, at.w, 1e4), "That tells them apart.", STEP, small) + GAP;
+            *y += ui.paragraph(Area::new(at.x, *y, at.w, 1e4), say!("That tells them apart."), STEP, small) + GAP;
         }
     }
 
@@ -575,9 +576,9 @@ impl SwitchOn {
     #[allow(clippy::too_many_arguments)]
     fn between(&mut self, ui: &mut Ui, at: Area, y: &mut f32, doc: &Document, first: &First, net: NetId, i: usize, pressed: &mut Option<Pressed>) {
         let (body, small) = (text(theme::BODY, theme::TEXT), text(theme::SMALL, theme::QUIET));
-        let title = format!("Measure {}", doc.net_shown(net));
+        let title = say!("Measure {}", doc.net_shown(net));
         *y += ui.paragraph(Area::new(at.x, *y, at.w, 1e4), &title, 21.0, text(theme::TITLE, theme::TEXT).medium()) + 4.0;
-        let words = "Switch on again, with little current, and measure here. The meter stays on direct volts.";
+        let words = say!("Switch on again, with little current, and measure here. The meter stays on direct volts.");
         *y += ui.paragraph(Area::new(at.x, *y, at.w, 1e4), words, STEP, body) + GAP;
         if let Some(tips) = first.tips.get(&net) {
             SwitchOn::places(ui, at, y, doc, tips, leads(Act::Volts));
@@ -587,9 +588,9 @@ impl SwitchOn {
         let words = between(first.cases.range(net), "V");
         let w = ui.width(&words, body.medium()) + 4.0;
         ui.text(row.cut_right(w), Side::Right, &words, body.medium());
-        ui.text(row, Side::Left, "On a good board", body);
+        ui.text(row, Side::Left, say!("On a good board"), body);
         if self.field(ui, at, y, doc, net).is_none() {
-            *y += ui.paragraph(Area::new(at.x, *y, at.w, 1e4), "Type what you read and press Enter.", STEP, small) + GAP;
+            *y += ui.paragraph(Area::new(at.x, *y, at.w, 1e4), say!("Type what you read and press Enter."), STEP, small) + GAP;
             return;
         }
         self.suspects(ui, at, y, doc, first, i, pressed);
@@ -622,7 +623,7 @@ impl SwitchOn {
             }
         }
         if first.is_stopped {
-            let words = "This help ends here, as the rest is work on the mains. Leave that to somebody who is trained.";
+            let words = say!("This help ends here, as the rest is work on the mains. Leave that to somebody who is trained.");
             *y += GAP + ui.paragraph(Area::new(at.x + 14.0, *y + GAP, at.w - 28.0, 1e4), words, STEP, text(theme::SMALL, theme::WARNING));
         }
         *y += GAP;

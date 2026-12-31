@@ -24,6 +24,7 @@ solver, as one place that touches everything makes it slow: `warmth.rs` solves o
 | Compared with | Result |
 | --- | --- |
 | A flat closed case, board of 150 × 150 mm with 3 mm of air on each side, 5 W, by hand | 36.7 instead of 36.3 °C: +2.5 % of the rise |
+| Two such boards over each other, only the lower one makes 5 W, by hand | 34.8 and 28.4 instead of 35.1 and 29.0 °C: −2 and −7 % of the rise |
 | nVent Hoffman's curve for closed cases, painted steel, 2, 6, 10 and 14 W per square foot | +17, −2, +1, +5 % |
 | The same, plastic | +22, +2, +5, +9 % |
 | The same, bare stainless steel | +5, −3, −2, −1 % |
@@ -33,16 +34,37 @@ solver, as one place that touches everything makes it slow: `warmth.rs` solves o
 - **No small case with a real board was measured.** All of this is about the air inside. A single part can be further off, as its own model and the copper count too.
 - Sources: nVent Spec-00488 "Heat dissipation in electrical enclosures"; M. Ishizuka, electronics-cooling.com 1997/09; P. Teertstra, M. Yovanovich and J. Culham 2006 for standing and moving air together. Touch limits: IEC 62368-1, class 1.
 
+## Several boards in one case
+`ecad case PRODUCT.ecad_product`, and "In 3D" on the page of the product (`cased.rs`, `product/fits.rs`, `in_case.rs`). What is said is in
+`PRODUCT.ecad_product.ecad_case`, with the names of the boards; renaming a board renames it there.
+- `several.rs` finds the places. Boards in each other are a group and have one place together. What each board alone would like is tried for its whole
+  group, and then the best way is taken in which all groups have room and cables reach. `packed.rs` holds the result with all findings, the worst first.
+- What boards do to each other: parts in the way (`ecad-together`), a board in front of a lamp or an opening, posts that end below a board, a plug
+  outside that another board blocks.
+- `cable.rs` looks for the shortest way of the cable through the air of the case, with its thickness, and only inside. Free space before a plug is
+  measured against how hard the cable may bend: three times its thickness, one wire twice (NASA workmanship standards, book 12). Too short is wrong,
+  under 5 % spare is a doubt. The window makes it longer with one click.
+- `shared.rs`: each board is worked out by itself, with the others in the case as plates and boxes that make their heat, and again until it
+  stays (four rounds at most). Pins between boards carry warmth as brass. `Feed` is the current that a board gives another through a plug: a load on one, a
+  supply on the other. Unlike for one board it tells which board gets warmer than it stands (`hot`).
+- A product of one board gives the same as the board alone. A test holds both against each other to the last digit.
+- Usual values, not measured: how high plugs hold boards apart without 3D models, how far the housing of a cable's plug sticks out, half of the
+  brass in a pin counts. Cables carry no warmth. What is said in "Power and heat" about one board (other supplies, more load) does not count on the page of the product.
+
 ## Openings
 `tests/openings.rs`: a device with 7 openings for plugs, a button, a lamp and a screen, each moved by 0.5 mm to all four sides, cut
 with 0.3, 0.5, 0.75 and 1 mm of room: 112 of 112 are found, and none of those that stay is blamed. The device was made for this test, so real cases may show more. `tests/risks.rs`: ribs and lids that are 0.5 mm in the way, fingers, antennas.
 
 Three cases that the CAD app makes for a board by itself (its own test board, and two boards of the simulation without screw
-holes), read back as STEP: the place is right in all three, no opening is blamed wrongly. One fault was found and it is real: the CAD app cuts the
-opening of a round power plug around the middle of the socket's front, 0.6 mm above the axis of the plug, so that a thick plug stops 2.6 mm early.
+holes), read back as STEP: the place is right in all three, no opening is blamed wrongly. One fault was found and it was real: the CAD app cut the
+opening of a round power plug around the middle of the socket's front, 0.6 mm above the axis of the plug, so that thick plugs stopped 2.6 and 2.4 mm early.
+With the CAD app mended (31 December 2026) new cases for both boards let the plug in, with 0.2 mm of room.
 A real board of 0.43 W in such a case of 51 × 39 × 24 mm gets 15 K warmer than in the open. Nobody measured that.
 
 ## Traps
+- Whoever makes a body for warmth in `ecad-bench` puts it into the case with `in_case`, also a rough one: `ecad broken --case` once took its quick
+  sums in the open air, and said 57 °C for a chip that has 68 °C in its case when all is well.
+- A board in a case is always worked out anew, nothing of it goes into the memory of earlier runs.
 - Rays count how often they go in and out of each body. Two bodies with the same number look like one with holes.
 - Glow between lumps must go in the same few directions everywhere, or neighbours see different things and the solver gets very slow.
 - Shiny metal gives a part less help than plastic: it hardly glows. Painted metal is the best case.
@@ -51,6 +73,6 @@ A real board of 0.43 W in such a case of 51 × 39 × 24 mm gets 15 K warmer than
 
 ## Not done
 - A board that bends is looked at flat, and the list says so.
-- Seals, light guides, cables inside, and how the lid is put on.
-- Sun on the case, several boards in one case, wind from outside that goes through the openings.
+- Seals, light guides, cables that are not between two boards of the product, and how the lid is put on.
+- Sun on the case, wind from outside that goes through the openings.
 - The openings can't be moved from here. The case comes from its own program, and the page reads it again when it is saved.

@@ -225,6 +225,47 @@ fn entity(text: &str) -> Entity<'_> {
     Entity(parts)
 }
 
+/// So many lists may lie in each other. Real files have three.
+const DEEPEST: usize = 50;
+
+/// Whether a record holds a number that no part needs, or too many lists in lists.
+pub fn is_wild(text: &str) -> bool {
+    let b = text.as_bytes();
+    let (mut at, mut depth) = (0, 0usize);
+    while at < b.len() {
+        match b[at] {
+            b'(' => {
+                (at, depth) = (at + 1, depth + 1);
+                if depth > DEEPEST {
+                    return true;
+                }
+            }
+            b')' => (at, depth) = (at + 1, depth.saturating_sub(1)),
+            b'\'' => at = skip_quotes(b, at),
+            b'#' | b'_' | b'A'..=b'Z' | b'a'..=b'z' => {
+                at += 1;
+                while b.get(at).is_some_and(|c| c.is_ascii_alphanumeric() || *c == b'_') {
+                    at += 1;
+                }
+            }
+            b'0'..=b'9' => {
+                let start = at;
+                while b.get(at).is_some_and(|c| matches!(c, b'0'..=b'9' | b'.' | b'e' | b'E' | b'+' | b'-')) {
+                    at += 1;
+                }
+                if text[start..at].parse().is_ok_and(|n: f64| n > HUGE) {
+                    return true;
+                }
+            }
+            _ => at += 1,
+        }
+    }
+    false
+}
+
+/// Ten kilometres, if the file is in millimetres.
+const HUGE: f64 = 1e7;
+
 struct Parser<'a> {
     text: &'a str,
     at: usize,
@@ -283,6 +324,8 @@ impl<'a> Parser<'a> {
                         None => return Vec::new(),
                     }
                 }
+                // Dropping lists in lists does use our stack.
+                Some(b'(') if open.len() > DEEPEST => return Vec::new(),
                 Some(b'(') => {
                     self.at += 1;
                     open.push((None, Vec::new()));
@@ -314,7 +357,7 @@ impl<'a> Parser<'a> {
                 Some(c) if c.is_ascii_alphabetic() => {
                     let name = self.name().unwrap_or("");
                     self.space();
-                    if self.eat(b'(') {
+                    if open.len() <= DEEPEST && self.eat(b'(') {
                         open.push((Some(name), Vec::new()));
                         continue;
                     }

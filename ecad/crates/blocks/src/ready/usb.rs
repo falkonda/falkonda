@@ -54,7 +54,7 @@ pub fn usb_c(ask: UsbC) -> Ready {
     let at = (60, top);
     let role = "Inrush resistor";
     d.part("Device:R", at, "0.47 1%".into(), "Resistor_SMD:R_1206_3216Metric", role, why.into())
-        .lies = true;
+        .turns = 1;
     d.wire(&[(63, top), (102, top)]);
     d.part(
         "Device:C",

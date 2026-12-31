@@ -1,5 +1,8 @@
 <p align="center">
-  <img src="docs/pictures/engine.webp" width="100%" alt="A radial engine with seven finned cylinders, two of them cut open so that their pistons show, orange covers and a copper exhaust ring, on a dark ground">
+  <picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="docs/pictures/engine.webp">
+    <img src="docs/pictures/engine-turning.webp" width="100%" alt="A radial engine with seven finned cylinders runs: its crank turns, and in two cylinders that are cut open the pistons go up and down">
+  </picture>
 </p>
 
 <h1 align="center">Falkonda</h1>
@@ -18,7 +21,7 @@
 
 <p align="center"><sub>
   The engine has 85 parts and was drawn for this page, in <a href="https://github.com/falkonda/PartScript/blob/main/examples/radial-engine.kern">a script</a>.
-  Falkonda made the picture. Nobody has built the engine.
+  Falkonda made the film. Nobody has built the engine.
 </sub></p>
 
 > [!WARNING]
@@ -36,15 +39,25 @@
 <p align="center"><i>The same board, close to its processor and memory.</i></p>
 
 - **From the schematic to the board:** Falkonda places the parts and lays the tracks by itself, or you do it by hand.
-- **It opens and saves KiCad's own files**, and reads those of Altium, Eagle, OrCAD, Allegro, PADS and EasyEDA.
+- **It opens and saves KiCad's own files**, and reads those of Altium, Eagle, OrCAD, Allegro, PADS, EasyEDA, DipTrace, CADSTAR and P-CAD.
 - **It checks** the rules of the board, its supply, fast signals and heat, and says how to repair what is wrong.
 - **It makes the files for the factory**, also for boards that bend and for several boards in one product.
 
-![From the schematic of a weather station, Falkonda places the parts, makes the board smaller, lays its tracks, shows it in 3D and switches it on](docs/pictures/schematic-to-board.gif)
+<p align="center">
+  <picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="docs/pictures/schematic-to-board-still.webp">
+    <img src="docs/pictures/schematic-to-board.webp" width="100%" alt="A film of Falkonda's window: the schematic of a weather station, its parts find their places, the board gets smaller, tracks appear, the board stands there in 3D, and then its display counts the seconds">
+  </picture>
+</p>
 
-<p align="center"><i>From the schematic to the board: parts placed, tracks laid, shown in 3D, switched on.</i></p>
+<p align="center"><i>From the schematic to the board: parts placed, tracks laid, shown in 3D, switched on. The waiting is cut out.</i></p>
 
-![The weather station running in Falkonda: its display shows the time and the weather, a blue lamp glows, and sliders set what the sensors feel](docs/pictures/station-runs.webp)
+<p align="center">
+  <picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="docs/pictures/station-runs.webp">
+    <img src="docs/pictures/station-running.webp" width="100%" alt="The weather station running in Falkonda: the clock on its display counts, a blue lamp blinks, and sliders set what the sensors feel">
+  </picture>
+</p>
 
 <p align="center"><i>The board runs its real program before it is built. The sliders are the weather.</i></p>
 
@@ -52,16 +65,32 @@
 
 ## 3D parts
 
-![The engine in Falkonda's window, with the list of its parts on the left. On the right it says: no part runs into another, everything is held](docs/pictures/engine-in-falkonda.webp)
+<p align="center">
+  <picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="docs/pictures/sketch-to-part-still.webp">
+    <img src="docs/pictures/sketch-to-part.webp" width="100%" alt="A film of Falkonda's window: a slot and two circles are drawn, pulled up into a solid, and its edges get round">
+  </picture>
+</p>
 
-<p align="center"><i>The same engine in the window. Falkonda looks whether parts run into each other.</i></p>
+<p align="center"><i>Draw a shape, pull it up, round its edges.</i></p>
+
+<p align="center">
+  <picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="docs/pictures/engine-in-falkonda.webp">
+    <img src="docs/pictures/engine-in-window.webp" width="100%" alt="The engine turning in Falkonda's window, with the list of its parts on the left and its mass and size on the right">
+  </picture>
+</p>
+
+<p align="center"><i>The engine from the top of this page in the window, turning. Falkonda looks whether parts run into each other.</i></p>
 
 | | |
 | --- | --- |
-| ![An arm under load, coloured from blue to red. It says: does not hold](cad/docs/guide/images/strength.png) | ![The arm on the plate of a 3D printer, built up in layers, with time and cost beside it](cad/docs/guide/images/printing.png) |
+| <picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/pictures/strength-still.webp"><img src="docs/pictures/strength.webp" alt="A force pulls on an arm. It bends, and colours from blue to red show where the load is high"></picture> | <picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/pictures/printing-still.webp"><img src="docs/pictures/printing.webp" alt="The arm grows on the plate of a 3D printer, layer by layer"></picture> |
 | **Does it hold?** Strength and heat, before it is made | **Print it.** The slicer is built in |
-| ![A sheet metal part laid flat, with its bends and sizes](cad/docs/guide/images/sheet-metal.png) | ![The arm in blue anodised aluminium, with other looks to choose from](cad/docs/guide/images/picture.png) |
+| <picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/pictures/sheet-metal-still.webp"><img src="docs/pictures/sheet-metal.webp" alt="A tray of sheet metal folds flat and up again"></picture> | <picture><source media="(prefers-reduced-motion: reduce)" srcset="docs/pictures/picture-still.webp"><img src="docs/pictures/picture.webp" alt="The arm in blue anodised aluminium turns on a dark ground, as in a photo"></picture> |
 | **Bend it** from sheet metal, and save the flat shape for the laser | **Show it.** Realistic pictures and product videos |
+
+<p align="center"><i>The arm bends 1,000 times less than the first of these shows. Nobody has printed or folded these parts.</i></p>
 
 - **Draw it:** sketches with rules, extrude, revolve, sweep, loft, holes, threads, rounds, shells and patterns, or a [script](cad/docs/guide/partscript.md).
 - **Put it together:** joints that move, screws that fit their holes, a parts list and workshop drawings.
@@ -103,7 +132,7 @@ If the graphics card makes trouble, Falkonda tries other ways to draw by itself 
 
 ## What is missing
 
-- **Windows** was hardly tried on real computers so far. **macOS** has never been tried.
+- **Windows** was hardly tried on real computers so far. On a **Mac** nobody has tried it yet: it only runs on GitHub's test machines, and [you have to build it yourself](docs/guide/install.md#mac).
 - **3D parts:** strength and heat are an estimate for single parts, not for assemblies. Some rounds fail where many edges meet;
   Falkonda says so then. A ball cut by a rod that just touches its pole can come out empty or whole without a warning.
 - **3D printing, sheet metal and boards that bend** were checked by calculation and tests only. Nothing was made from them yet.
@@ -129,7 +158,7 @@ cargo run --release -- board.kicad_pcb
 cargo test
 ```
 
-`cargo xtask package` makes the download for Linux, `cargo xtask windows` the one for Windows (needs Inno Setup 6). The first needs `zig` and `cargo-zigbuild`, both more than an hour and 8 GB of memory, most of it for the
+`cargo xtask package` makes the download for Linux, `cargo xtask windows` the one for Windows (needs Inno Setup 6), `cargo xtask mac` the one for a Mac (on a Mac). The first needs `zig` and `cargo-zigbuild`, both more than an hour and 8 GB of memory, most of it for the
 small program that opens Fusion 360 and SolidWorks.
 
 ## Where to change what
