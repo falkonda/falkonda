@@ -29,6 +29,8 @@ const C6: Kind =
     Kind { name: "ESP32-C6", program: include_bytes!("c6.elf"), hears: 17, wave: 15, lamp: 8, channel: 2, steps: 0.01, reference: 1.1 };
 const H2: Kind =
     Kind { name: "ESP32-H2", program: include_bytes!("h2.elf"), hears: 23, wave: 13, lamp: 8, channel: 1, steps: 0.08, reference: 1.1 };
+const S3: Kind =
+    Kind { name: "ESP32-S3", program: include_bytes!("s3.elf"), hears: 44, wave: 15, lamp: 48, channel: 1, steps: 0.01, reference: 1.1 };
 
 struct Table {
     kind: Kind,
@@ -48,11 +50,11 @@ impl Table {
     fn ready(kind: Kind) -> Table {
         let core = Chip::of(kind.name).unwrap().start(&read(kind.program).unwrap(), None).unwrap();
         let (seen, sent) = (Vec::new(), Vec::new());
-        let mut t = Table { kind, core, sensor: None, wires: [3, 4], seen, pins: vec![Pin::Free; 31], volts: 0.0, sent };
+        let mut t = Table { kind, core, sensor: None, wires: [3, 4], seen, pins: vec![Pin::Free; 49], volts: 0.0, sent };
         for pin in [t.kind.hears, BUTTON, 3, 4, 12, 22] {
             t.core.set_level(pin, true);
         }
-        t.core.watch((1 << 31) - 1);
+        t.core.watch((1 << 49) - 1);
         t.run(0.3);
         let said = t.said();
         assert!(said.ends_with("ready Some(1)\r\n"), "{said}");
@@ -144,6 +146,10 @@ fn works(kind: Kind) {
         t.sensor = Some(Sensor::new());
         assert_eq!(t.ask("j"), "true [30, 30] true");
     }
+    if t.kind.name == S3.name {
+        // Its two processors, each a thousand times.
+        assert_eq!(t.ask("c"), "2000");
+    }
     assert_eq!(t.ask("s"), "sent");
     assert_eq!(t.sent, [0xA5, 0x3C, 0x01]);
     // The first example of FIPS 197 and the first of FIPS 180-2.
@@ -210,4 +216,14 @@ fn the_h2_does_its_work() {
 #[test]
 fn the_h2_sleeps_and_wakes() {
     sleeps(H2);
+}
+
+#[test]
+fn the_s3_does_its_work() {
+    works(S3);
+}
+
+#[test]
+fn the_s3_sleeps_and_wakes() {
+    sleeps(S3);
 }

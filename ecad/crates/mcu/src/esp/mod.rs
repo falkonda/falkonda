@@ -41,7 +41,7 @@ impl EspKind {
         let word = names.split_whitespace().find(|w| w.contains("ESP32"))?;
         let (_, rest) = word.split_once("ESP32")?;
         let rest = rest.trim_start_matches(['-', '_']);
-        let models = [("C6", Model::C6), ("C3", Model::C3), ("H2", Model::H2)];
+        let models = [("C6", Model::C6), ("C3", Model::C3), ("H2", Model::H2), ("S3", Model::S3)];
         let (model, rest) = models.iter().find_map(|(n, m)| Some((*m, rest.strip_prefix(n)?)))?;
         // The C61 is another one.
         if rest.starts_with(|c: char| c.is_ascii_digit()) {
@@ -203,7 +203,7 @@ impl Esp {
         self.cores.pc()
     }
 
-    /// It waits for a new program over a cable, as GPIO9 was low when it started.
+    /// It waits for a new program over a cable, as GPIO9 (GPIO0 in the ESP32-S3) was low when it started.
     pub fn waits(&self) -> bool {
         self.parts.is_for_download()
     }
