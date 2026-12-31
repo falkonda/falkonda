@@ -162,7 +162,7 @@ which way round, and what is done already.
 - **Do not fit** are places that stay empty. They stand at the end of the list, crossed out on the board. If the design has
   variants, choose yours at the top.
 - **Find** takes a value, a name such as `R12`, or a net. A click on a pad shows everything it is joined to.
-- **Your ticks stay** in this browser. **Save a copy** makes a file with the ticks inside, for another
+- Your ticks stay in this browser. **Save a copy** makes a file with the ticks inside, for another
   computer. If you make the page again after a change, the ticks stay too. A part that has another value now says
   **Look again**.
 - **Several boards of the same kind:** the arrows at the top give each its own ticks.

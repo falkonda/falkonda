@@ -118,7 +118,7 @@ fn names_of_the_design_stay_names() {
     let bad = "</script><script>alert(1)</script><!--<img src=x onerror=alert(2)>{{SCRIPT}}\u{2028}";
     let b = board(&[part("R1", bad, "R:R_0603", "20 20", "F", 2, "(attr smd)")]);
     let html = page(&b, bad, "2026-12-31");
-    let plain = page(&b, "a", "2026-12-31");
+    let plain = page(&board(&[part("R1", "10k", "R:R_0603", "20 20", "F", 2, "(attr smd)")]), "a", "2026-12-31");
     let count = |t: &str, what: &str| t.to_lowercase().matches(what).count();
     assert_eq!(count(&html, "<script"), 3);
     assert_eq!(count(&html, "</script"), 3);
