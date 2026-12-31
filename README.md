@@ -6,7 +6,7 @@
 
 <p align="center">
   <b>Circuit boards and 3D parts in one fast, native program written in Rust.</b><br>
-  Draw a schematic, and Falkonda places and routes the board. Draw a part, and it holds, moves and gets its picture.<br>
+  Draw a schematic, and Falkonda places and routes the board. Draw a part, see whether it holds, let it move, print it or show it in a picture.<br>
   Free and open source. No cloud, no account.
 </p>
 
