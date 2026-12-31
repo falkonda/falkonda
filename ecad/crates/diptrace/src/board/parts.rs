@@ -148,12 +148,20 @@ fn pattern_of(p: &Part, size: (i64, i64), details: &[PadDetail]) -> Pattern {
         name: p.place.text(14).trim().to_owned(),
         pads: pads.collect(),
         shapes: shapes.collect(),
-        bores: p.holes.iter().map(|h| Bore { at: point(h.int(1), h.int(2)), outer: nm(h.int(3)), size: nm(h.int(4)) }).collect(),
+        bores: p.holes.iter().map(bore).collect(),
         dimensions: p.dimensions.len(),
         model: model(&p.model),
         fields: p.fields.iter().enumerate().map(|(i, f)| (field_name(f.text(0), i), f.text(1).to_owned())).collect(),
         ..Pattern::default()
     }
+}
+
+/// A hole. The larger circle only counts where it is switched on: there it keeps copper away and
+/// opens the solder mask.
+pub fn bore(h: &crate::binary::bytes::Row) -> Bore {
+    let size = nm(h.int(4));
+    let outer = if h.flag(0) { nm(h.int(3)) } else { size };
+    Bore { at: point(h.int(1), h.int(2)), outer, size }
 }
 
 pub fn form(n: i64) -> PadForm {

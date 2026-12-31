@@ -288,9 +288,11 @@ pub fn pad(p: &Pad, back: bool, inner: LayerSet) -> Option<board::Pad> {
 
 pub fn bore(b: &Bore) -> board::Pad {
     let size = pt(b.size, b.size);
-    let mut layers: LayerSet = LayerSet::of(&[Layer::F_MASK, Layer::B_MASK]);
-    layers.insert(Layer::F_CU);
-    layers.insert(Layer::B_CU);
+    let mut layers = LayerSet::of(&[Layer::F_CU, Layer::B_CU]);
+    if b.outer > b.size {
+        layers.insert(Layer::F_MASK);
+        layers.insert(Layer::B_MASK);
+    }
     board::Pad {
         kind: PadKind::Mechanical,
         hole: Some(Hole { size, slot: false }),
