@@ -92,12 +92,15 @@ fn an_extrude_from_a_leaning_face_is_an_exact_piece() {
     for n in ["WS", "Extrude1"] { assert_eq!(*how(n), How::Same, "{n}: {}", o.report); }
     assert!(o.report.short().starts_with("3 steps can be edited, 1 came over as an exact piece"), "{}", o.report.short());
 }
-/// There is no step for a coil, but what it cut away comes along, and the steps before it can still be edited.
+/// A coil comes over as a helix and a wire along it. It stands in the plane through the axis there.
 #[test]
-fn a_coil_is_an_exact_piece() {
+fn a_coil_can_be_edited() {
+    use app_doc::steps::Does;
     use app_exchange::How;
     let o = open(&file("coil_face_cut"), "coil").unwrap();
     let how = |n: &str| &o.report.steps.iter().find(|l| l.name == n).unwrap_or_else(|| panic!("{n} is not in {}", o.report)).how;
-    assert!(o.report.exact && matches!(how("CoilPrimitive1"), How::Piece(_)), "{}", o.report);
-    for n in ["Sketch1", "Extrude1", "CentreMark"] { assert_eq!(*how(n), How::Same, "{n}: {}", o.report); }
+    assert!(o.report.exact, "{}", o.report);
+    let last: Vec<&Does> = o.part.steps.iter().rev().take(2).map(|s| &s.does).collect();
+    assert!(matches!(&last[..], [Does::Sweep(e), Does::Curve(_)] if e.axial && e.wire.is_some()), "{last:?}");
+    for n in ["Sketch1", "Extrude1", "CentreMark", "CoilPrimitive1"] { assert_eq!(*how(n), How::Same, "{n}: {}", o.report); }
 }

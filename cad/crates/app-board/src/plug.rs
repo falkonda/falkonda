@@ -3,25 +3,26 @@ use crate::{Body, r3};
 use app_doc::case::{Board, Kind, Look, Mouth, Thing};
 use ecad_board::Footprint;
 
-/// A plug as its maker draws it. `up` is its middle above the board, if not that of the socket.
-struct Plug { words: &'static [&'static str], say: &'static str, nose: Option<[f64; 3]>, grip: Option<[f64; 3]>, reach: f64 }
+/// A plug as its maker draws it. `up` is its middle above the board, if not that of the socket: the housing of a round power socket goes
+/// higher above its opening than below it.
+struct Plug { words: &'static [&'static str], say: &'static str, nose: Option<[f64; 3]>, grip: Option<[f64; 3]>, reach: f64, up: Option<f64> }
 
 /// USB-C, the round plug and the small ones are those of the approved concept. The grips of the others are what cables
 /// usually have; nothing depends on them that cannot be changed for one opening.
 const PLUGS: [Plug; 13] = [
-    Plug { words: &["USB_C", "USB-C", "TYPE-C", "TYPEC", "USB3.1_C"], say: "USB-C", nose: Some([8.25, 2.4, 1.2]), grip: Some([12.35, 6.5, 2.6]), reach: 0.5 },
-    Plug { words: &["USB_MICRO", "MICRO-USB", "MICRO_USB", "USB_MICROB", "MICROUSB"], say: "Micro USB", nose: Some([6.9, 1.9, 0.5]), grip: Some([10.6, 8.5, 1.5]), reach: 0.5 },
-    Plug { words: &["USB_MINI", "MINI-USB", "MINI_USB", "MINIUSB"], say: "Mini USB", nose: Some([6.9, 3.1, 0.5]), grip: Some([11.0, 8.5, 1.5]), reach: 0.5 },
-    Plug { words: &["USB_A", "USB-A", "USB3_A"], say: "USB", nose: Some([12.1, 4.6, 0.3]), grip: Some([16.0, 8.0, 1.5]), reach: 0.8 },
-    Plug { words: &["USB_B", "USB-B"], say: "USB-B", nose: Some([8.5, 7.8, 1.0]), grip: Some([12.5, 11.0, 1.5]), reach: 0.8 },
-    Plug { words: &["HDMI"], say: "HDMI", nose: Some([14.0, 4.6, 1.0]), grip: Some([21.0, 12.0, 2.0]), reach: 0.8 },
-    Plug { words: &["BARREL"], say: "Power plug", nose: Some([5.5, 5.5, 2.75]), grip: Some([10.0, 10.0, 5.0]), reach: 1.0 },
-    Plug { words: &["JACK_3.5", "JACK_2.5", "CONNECTOR_AUDIO"], say: "Audio plug", nose: Some([3.6, 3.6, 1.8]), grip: Some([8.0, 8.0, 4.0]), reach: 0.5 },
-    Plug { words: &["RJ45", "RJ11", "RJ12", "MAGJACK"], say: "Network plug", nose: None, grip: None, reach: 0.0 },
-    Plug { words: &["MICROSD", "MICRO_SD", "MICRO-SD", "SD_CARD", "CONNECTOR_CARD"], say: "Memory card", nose: None, grip: None, reach: 0.0 },
-    Plug { words: &["TERMINALBLOCK", "TERMINAL_BLOCK"], say: "Screw terminal", nose: None, grip: None, reach: 0.0 },
-    Plug { words: &["COAXIAL", "SMA_", "BNC"], say: "Antenna plug", nose: None, grip: None, reach: 0.0 },
-    Plug { words: &["PINHEADER", "PINSOCKET"], say: "Pin row", nose: None, grip: None, reach: 0.0 },
+    Plug { words: &["USB_C", "USB-C", "TYPE-C", "TYPEC", "USB3.1_C"], say: "USB-C", nose: Some([8.25, 2.4, 1.2]), grip: Some([12.35, 6.5, 2.6]), reach: 0.5, up: None },
+    Plug { words: &["USB_MICRO", "MICRO-USB", "MICRO_USB", "USB_MICROB", "MICROUSB"], say: "Micro USB", nose: Some([6.9, 1.9, 0.5]), grip: Some([10.6, 8.5, 1.5]), reach: 0.5, up: None },
+    Plug { words: &["USB_MINI", "MINI-USB", "MINI_USB", "MINIUSB"], say: "Mini USB", nose: Some([6.9, 3.1, 0.5]), grip: Some([11.0, 8.5, 1.5]), reach: 0.5, up: None },
+    Plug { words: &["USB_A", "USB-A", "USB3_A"], say: "USB", nose: Some([12.1, 4.6, 0.3]), grip: Some([16.0, 8.0, 1.5]), reach: 0.8, up: None },
+    Plug { words: &["USB_B", "USB-B"], say: "USB-B", nose: Some([8.5, 7.8, 1.0]), grip: Some([12.5, 11.0, 1.5]), reach: 0.8, up: None },
+    Plug { words: &["HDMI"], say: "HDMI", nose: Some([14.0, 4.6, 1.0]), grip: Some([21.0, 12.0, 2.0]), reach: 0.8, up: None },
+    Plug { words: &["BARREL"], say: "Power plug", nose: Some([5.5, 5.5, 2.75]), grip: Some([10.0, 10.0, 5.0]), reach: 1.0, up: Some(6.5) },
+    Plug { words: &["JACK_3.5", "JACK_2.5", "CONNECTOR_AUDIO"], say: "Audio plug", nose: Some([3.6, 3.6, 1.8]), grip: Some([8.0, 8.0, 4.0]), reach: 0.5, up: None },
+    Plug { words: &["RJ45", "RJ11", "RJ12", "MAGJACK"], say: "Network plug", nose: None, grip: None, reach: 0.0, up: None },
+    Plug { words: &["MICROSD", "MICRO_SD", "MICRO-SD", "SD_CARD", "CONNECTOR_CARD"], say: "Memory card", nose: None, grip: None, reach: 0.0, up: None },
+    Plug { words: &["TERMINALBLOCK", "TERMINAL_BLOCK"], say: "Screw terminal", nose: None, grip: None, reach: 0.0, up: None },
+    Plug { words: &["COAXIAL", "SMA_", "BNC"], say: "Antenna plug", nose: None, grip: None, reach: 0.0, up: None },
+    Plug { words: &["PINHEADER", "PINSOCKET"], say: "Pin row", nose: None, grip: None, reach: 0.0, up: None },
 ];
 /// Sockets with one of these in their name look to the side.
 const SIDEWAYS: [&str; 10] = ["HORIZONTAL", "RIGHTANGLE", "RIGHT_ANGLE", "RIGHT-ANGLE", "ANGLED", "SIDE", "EDGE", "RECEPTACLE", "_RA", "BARREL"];
@@ -77,8 +78,9 @@ pub fn look(t: &mut Thing, f: &Footprint, body: &Body, b: &Board, pads: &[[f64; 
             if q[5] - q[2] < 1.0 { (q[2], q[5]) = if under { (-b.t - a[4], -b.t) } else { (0.0, a[4]) }; }
             let along = |x: f64, y: f64| x * u[0].abs() + y * u[1].abs();
             let (s0, s1, z0, z1) = (along(q[0], q[1]), along(q[3], q[4]), q[2], q[5]);
+            let up = plug.and_then(|p| p.up).map_or((z0 + z1) / 2.0, |u| if under { -b.t - u } else { u });
             let nose = plug.and_then(|p| p.nose).unwrap_or([r3(s1 - s0), r3(z1 - z0), 0.5]);
-            t.mouth = Some(Mouth { look: l, at: r3((s0 + s1) / 2.0), up: r3((z0 + z1) / 2.0), over: r3(out(l)), nose, grip: plug.and_then(|p| p.grip), reach: plug.map_or(0.0, |p| p.reach) });
+            t.mouth = Some(Mouth { look: l, at: r3((s0 + s1) / 2.0), up: r3(up), over: r3(out(l)), nose, grip: plug.and_then(|p| p.grip), reach: plug.map_or(0.0, |p| p.reach) });
             t.kind = Kind::Plug;
         }
         // it lies in the middle of the board and looks at other parts: nobody plugs from outside
