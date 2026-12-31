@@ -1,7 +1,7 @@
 //! What a board does when it is powered up: how warm it gets, drawn on the board itself, and a
 //! list of what needs a look, the warmest parts and the supplies. It follows each change.
 
-use ecad_say::Said;
+use ecad_say::{Said, Say, say};
 use crate::app::{App, Command};
 use crate::course;
 use crate::document::{Document, Target};
@@ -122,7 +122,7 @@ pub struct Power {
     /// Of the board that is shown, or of the one before the last change.
     report: Option<Report>,
     /// Why there is none.
-    trouble: Option<String>,
+    trouble: Option<Said>,
     /// The front and the back, ready to be drawn.
     scenes: Option<[Scene; 2]>,
     /// The side that is on the graphics card. True for the back.
@@ -165,7 +165,7 @@ pub struct Power {
 }
 
 /// What is under the pointer: its place on the scale, if it has one, and words.
-pub(crate) type Here = Option<(Option<f64>, String)>;
+pub(crate) type Here = Option<(Option<f64>, Said)>;
 
 /// What a click in the list asks for.
 pub(crate) enum Goal {
@@ -194,7 +194,7 @@ impl Power {
     }
 
     pub fn trouble(&self) -> Option<&str> {
-        self.trouble.as_deref()
+        self.trouble.as_ref().map(Said::english)
     }
 
     /// Whether the answer for the board that is shown is still to come.
@@ -301,7 +301,7 @@ impl Power {
         }
     }
 
-    fn take(&mut self, answer: Result<Report, String>) {
+    fn take(&mut self, answer: Result<Report, Said>) {
         self.answers += 1;
         match answer {
             Ok(mut report) => {
@@ -506,12 +506,12 @@ impl App {
             Some(Err(TryRecvError::Empty)) => return,
             Some(Err(TryRecvError::Disconnected)) => {
                 self.power.running = None;
-                let words = "the simulation stopped because of a fault in this program";
-                self.power.take(Err(words.to_owned()));
+                let words = say!("the simulation stopped because of a fault in this program");
+                self.power.take(Err(words));
             }
             Some(Ok(answer)) => {
                 self.power.running = None;
-                self.power.take(answer);
+                self.power.take(answer.map_err(Said::from));
                 self.changed.all();
             }
             None => {}
@@ -609,7 +609,7 @@ impl App {
     }
 
     /// A ring around a place on the board, with words beside it.
-    pub(crate) fn ring(&mut self, Pt { x, y }: Pt, words: impl ecad_say::Say) {
+    pub(crate) fn ring(&mut self, Pt { x, y }: Pt, words: impl Say) {
         let words = &words;
         let k = self.ui.scale;
         let [x, y] = self.camera.to_screen([f64::from(x), f64::from(y)]).map(|v| v as f32 / k);
@@ -635,7 +635,7 @@ impl App {
         let in_space = self.in_space();
         let here = match (in_space, self.power.view) {
             (true, _) => self.felt_in_space(),
-            (_, View::Warmth) => self.warmth_here().map(|c| (Some(c), format!("{} here", degrees(c)))),
+            (_, View::Warmth) => self.warmth_here().map(|c| (Some(c), say!("{} here", degrees(c)))),
             (_, View::Lost) => {
                 let lost = self.shown_loss();
                 self.loss_here().zip(lost).map(|(volts, lost)| {
@@ -677,9 +677,9 @@ impl App {
             if !self.set(&Setting::Value, &new) {
                 return;
             }
-            done.push(format!("{name} is {new} now"));
+            done.push(say!("{name} is {new} now"));
         }
-        self.tell(done.join(", "), false);
+        self.tell(Said::join(done, ", "), false);
     }
 
     pub(crate) fn go_to_warm(&mut self, target: Target) {
@@ -703,7 +703,7 @@ impl App {
 }
 
 /// The head of a part of the list, with how many there are.
-pub(crate) fn head(ui: &mut Ui, at: Area, y: &mut f32, words: impl ecad_say::Say, count: Option<usize>) {
+pub(crate) fn head(ui: &mut Ui, at: Area, y: &mut f32, words: impl Say, count: Option<usize>) {
     *y += GAP;
     let row = Area::new(at.x, *y, at.w, theme::ROW).inset(14.0, 0.0);
     *y += theme::ROW;
@@ -740,7 +740,7 @@ impl Power {
         let shown = self.shown(list, all);
         if shown < all {
             let (inner, clicked) = row(ui, at, y, theme::ROW, ("more power", list as u8));
-            let words = format!("{} more", all - shown);
+            let words = say!("{} more", all - shown);
             ui.text(inner, Side::Left, &words, text(theme::SMALL, theme::QUIET));
             if clicked {
                 self.whole.push(list);
@@ -752,7 +752,7 @@ impl Power {
         let mut goal = None;
         let mut rest = area;
         let top = rest.cut_top(theme::HEAD_ROW);
-        let note = if self.is_busy() { "Working…" } else { "" };
+        let note = if self.is_busy() { say!("Working…") } else { Said::default() };
         if ui.closable(top, ecad_say::Word(crate::app::Command::Simulate.name()), note, "close power") {
             self.open = false;
         }
@@ -762,14 +762,14 @@ impl Power {
         let report = self.report.take();
         let views = rest.cut_top(theme::BUTTON).inset(14.0, 0.0);
         rest.cut_top(6.0);
-        let choices = [("Warmth".to_owned(), View::Warmth), ("Lost voltage".to_owned(), View::Lost)];
+        let choices = [(say!("Warmth"), View::Warmth), (say!("Lost voltage"), View::Lost)];
         if let Some(view) = ui.one_of("picture of power", views, &choices, self.view) {
             self.view = view;
         }
         self.views = Some([views.x + 0.75 * views.w, views.y + views.h / 2.0].map(|v| f64::from(v * ui.scale)));
         if let Some(case) = self.case.as_ref().filter(|_| self.view == View::Warmth) {
             let is_in = self.is_in_case();
-            if ui.check("in its case", rest.cut_top(theme::ROW).inset(14.0, 0.0), &format!("In its case, {}", case.name), is_in) {
+            if ui.check("in its case", rest.cut_top(theme::ROW).inset(14.0, 0.0), &say!("In its case, {}", case.name), is_in) {
                 self.conditions.is_open = is_in;
                 self.seen = Weak::new();
             }
@@ -792,39 +792,37 @@ impl Power {
                 let list = if self.view == View::Lost { "loss" } else { "power" };
         ui.scrolled(list, rest, |ui, at| {
             let mut y = at.y;
-            let says = |ui: &mut Ui, y: &mut f32, words: &str| {
+            let says = |ui: &mut Ui, y: &mut f32, words: &Said| {
                 let place = Area::new(at.x + 14.0, *y, at.w - 28.0, 1e4);
                 *y += ui.paragraph(place, words, STEP, text(theme::SMALL, theme::QUIET)) + GAP;
             };
             let Some(report) = &report else {
                 let words = match &self.trouble {
                     Some(trouble) => {
-                        let mut letters = trouble.chars();
-                        let first = letters.next().into_iter().flat_map(char::to_uppercase);
-                        format!("{}{}.", first.collect::<String>(), letters.as_str())
+                        trouble.clone().sentence()
                     }
-                    None => "Powering the board up. Large boards take some seconds.".to_owned(),
+                    None => say!("Powering the board up. Large boards take some seconds."),
                 };
                 says(ui, &mut y, &words);
                 return y - at.y;
             };
             if in_space {
                 let grey = match self.view {
-                    View::Warmth => "Grey ones can't be simulated yet, so nobody knows how warm they get",
-                    View::Lost => "Grey ones take nothing from this supply",
+                    View::Warmth => say!("Grey ones can't be simulated yet, so nobody knows how warm they get."),
+                    View::Lost => say!("Grey ones take nothing from this supply."),
                 };
                 let is_grey = self.view == View::Lost || report.inside.contains(&None);
-                let grey = if is_grey { format!(" {grey}.") } else { String::new() };
+                let grey = if is_grey { grey } else { Said::default() };
                 let own = match self.view {
-                    View::Warmth => "Each part has the colour of its inside.",
-                    View::Lost => "Each part has the colour of what it is short of.",
+                    View::Warmth => say!("Each part has the colour of its inside."),
+                    View::Lost => say!("Each part has the colour of what it is short of."),
                 };
-                says(ui, &mut y, &format!("{own}{grey}"));
+                says(ui, &mut y, &own.then(grey, " "));
             } else {
                 y += GAP / 2.0;
                 let button = Area { y, h: theme::BUTTON, ..at.inset(14.0, 0.0) };
                 y += theme::BUTTON;
-                if ui.side_button("power in 3D", button, "See it in 3D") {
+                if ui.side_button("power in 3D", button, say!("See it in 3D")) {
                     goal = Some(Goal::Space);
                 }
             }
@@ -842,7 +840,7 @@ impl Power {
             let own_name = |net: NetId| doc.board.nets[net.0 as usize].as_str();
 
             if !report.notes.is_empty() {
-                head(ui, at, &mut y, "To look at", Some(report.notes.len()));
+                head(ui, at, &mut y, say!("To look at"), Some(report.notes.len()));
                 let few = self.shown(List::Notes, report.notes.len());
                 for (i, note) in report.notes[..few].iter().enumerate() {
                     let was_clicked = self.note(ui, at, &mut y, i, note);
@@ -864,7 +862,7 @@ impl Power {
             }
 
             let hot: Vec<&Hot> = report.hot.iter().filter(|h| is_there(h.part)).collect();
-            head(ui, at, &mut y, "Warmest inside, all at their most", Some(hot.len()));
+            head(ui, at, &mut y, say!("Warmest inside, all at their most"), Some(hot.len()));
             for h in &hot[..self.shown(List::Hot, hot.len())] {
                 let (mut inner, clicked) = row(ui, at, &mut y, theme::ROW, ("hot", h.part));
                 if clicked {
@@ -888,20 +886,20 @@ impl Power {
             if report.ages.all.iter().any(|a| a.wears != Wears::Capacitor) {
                 let place = Area::new(at.x + 14.0, y, at.w - 28.0, theme::BUTTON);
                 y += theme::BUTTON + GAP;
-                if ui.side_button("what else ages", place, "What else ages, and when") {
+                if ui.side_button("what else ages", place, say!("What else ages, and when")) {
                     goal = Some(Goal::Ages);
                 }
             }
             self.strains(ui, at, &mut y, doc, report, &mut goal);
 
-            head(ui, at, &mut y, "Power comes from", None);
+            head(ui, at, &mut y, say!("Power comes from"), None);
             self.places.clear();
             for f in report.fed.iter().filter(|f| has_net(f.net)) {
                 self.fed(ui, at, &mut y, doc, f);
             }
 
             let rails: Vec<&Rail> = report.rails.iter().filter(|r| has_net(r.net)).collect();
-            head(ui, at, &mut y, "Supplies, at most", Some(rails.len()));
+            head(ui, at, &mut y, say!("Supplies, at most"), Some(rails.len()));
             self.rails.clear();
             for r in &rails[..self.shown(List::Rails, rails.len())] {
                 let course = course_of(report, r.net);
@@ -909,15 +907,15 @@ impl Power {
                 let can_open = course.is_some() || hum.is_some();
                 let is_watched = can_open && watched.as_deref() == Some(own_name(r.net));
                 let lost = r.lost.filter(|l| l.0 > 0.01 * r.volts.abs() && is_there(l.1));
-                let mut words: Vec<String> = Vec::new();
+                let mut words: Vec<Said> = Vec::new();
                 match course.map(|c| c.1.up) {
-                    Some(Some(up)) => words.push(format!("Up after {}", seconds(up))),
-                    Some(None) => words.push("Doesn't come up".to_owned()),
+                    Some(Some(up)) => words.push(say!("Up after {}", seconds(up))),
+                    Some(None) => words.push(say!("Doesn't come up")),
                     None => {}
                 }
                 let loud = hum.and_then(hum::worst).filter(|c| c.is_over() && is_there(c.part));
-                words.extend(loud.map(|c| format!("Not quiet enough for {}", name(c.part))));
-                words.extend(lost.map(|(v, part)| format!("{} less at {}", volts(v), name(part))));
+                words.extend(loud.map(|c| say!("Not quiet enough for {}", name(c.part))));
+                words.extend(lost.map(|(v, part)| say!("{} less at {}", volts(v), name(part))));
                 let h = theme::ROW + if words.is_empty() { 0.0 } else { STEP - 3.0 };
                 let (mut inner, clicked) = row(ui, at, &mut y, h, ("rail", r.net.0));
                 let middle = [inner.x + inner.w / 2.0, inner.y + inner.h / 2.0];
@@ -944,7 +942,7 @@ impl Power {
                 ui.text(line, Side::Left, &doc.net_shown(r.net), body);
                 if !words.is_empty() {
                     let line = Area { y: inner.y - 4.0, h: STEP, ..inner };
-                    ui.text(line, Side::Left, &words.join(". "), small);
+                    ui.text(line, Side::Left, &Said::join(words, ". "), small);
                 }
                 if !is_watched {
                     continue;
@@ -954,7 +952,7 @@ impl Power {
                 if report.lost.iter().any(|l| l.net == r.net) {
                     let button = Area { y, h: theme::BUTTON, ..place };
                     y += theme::BUTTON + GAP;
-                    if ui.side_button("where it is lost", button, "Show where its voltage is lost") {
+                    if ui.side_button("where it is lost", button, say!("Show where its voltage is lost")) {
                         (self.view, self.lost, self.layer) = (View::Lost, Some(own_name(r.net).to_owned()), None);
                     }
                 }
@@ -963,7 +961,7 @@ impl Power {
                     let own = story.plugged.iter().find(|p| p.net == r.net);
                     let first = own.map_or(0.0, |p| p.peak);
                     if first > 1.5 * r.most {
-                        let words = format!("Takes up to {} at first.", amps(first));
+                        let words = say!("Takes up to {} at first.", amps(first));
                         let place = Area { y, h: STEP, ..place };
                         ui.text(place, Side::Left, &words, small);
                         y += STEP + GAP;
@@ -989,12 +987,12 @@ impl Power {
 
             self.spreads(ui, at, &mut y, doc, report, &mut goal);
 
-            head(ui, at, &mut y, "Around the board", None);
+            head(ui, at, &mut y, say!("Around the board"), None);
             let now = &self.conditions;
-            let around = (Spot::Around, "Air", degrees(now.around));
+            let around = (Spot::Around, say!("Air"), degrees(now.around).into());
             let wind =
-                if now.wind > 0.0 { format!("{} m/s", three(now.wind)) } else { "None".into() };
-            for (spot, words, value) in [around, (Spot::Wind, "Wind from a fan", wind)] {
+                if now.wind > 0.0 { Said::from(format!("{} m/s", three(now.wind))) } else { say!("None") };
+            for (spot, words, value) in [around, (Spot::Wind, say!("Wind from a fan"), wind)] {
                 let mut line = Area::new(at.x, y, at.w, theme::BUTTON + 4.0).inset(14.0, 2.0);
                 y += theme::BUTTON + 4.0;
                 self.field(ui, line.cut_right(FIELD), spot, &value);
@@ -1032,7 +1030,7 @@ impl Power {
     }
 
     /// A value that can be typed over.
-    fn field(&mut self, ui: &mut Ui, area: Area, spot: Spot, value: &str) {
+    fn field(&mut self, ui: &mut Ui, area: Area, spot: Spot, value: impl Say) {
         let name = format!("{spot:?}");
         let r = ui.sense(id(("power field", &name)), area);
         let is_now = self.typing.as_ref().is_some_and(|t| t.0 == spot);
@@ -1048,11 +1046,12 @@ impl Power {
             }
             return;
         }
-        ui.text(inner, Side::Right, value, style);
+        ui.text(inner, Side::Right, &value, style);
         if r.clicked {
             self.settle();
             // Currents are of any size, so their unit stays.
             let has_unit = matches!(spot, Spot::Step(_));
+            let value = value.english();
             let bare = if has_unit { value } else { value.trim_end_matches(|c: char| !c.is_ascii_digit()) };
             self.typing = Some((spot, Line::new(bare.to_owned())));
         }
@@ -1081,9 +1080,9 @@ impl Power {
         let from = from.map(|p| doc.board.footprints[p as usize].reference().to_owned());
         let shown = if is_usb { "USB".to_owned() } else { doc.net_shown(f.net) };
         let name = match &from {
-            Some(part) if shown.starts_with(&format!("{part} pin ")) => shown,
-            Some(part) => format!("{shown} at {part}"),
-            None => shown,
+            Some(part) if shown.starts_with(&format!("{part} pin ")) => Said::from(shown),
+            Some(part) => say!("{shown} at {part}"),
+            None => shown.into(),
         };
         ui.text(
             place.cut_top(theme::BUTTON - 4.0),
@@ -1093,12 +1092,12 @@ impl Power {
         );
         let is_guess = f.is_guess && known.is_none();
         let color = if is_guess { theme::WARNING } else { theme::QUIET };
-        let sure = match (is_guess, f.is_mains && known.is_none()) {
-            (true, _) => ". The voltage is a guess",
-            (_, true) => ". The mains, 120 V in some countries",
-            _ => "",
+        let most = amps(f.amps.abs());
+        let words = match (is_guess, f.is_mains && known.is_none()) {
+            (true, _) => say!("{most} at most. The voltage is a guess"),
+            (_, true) => say!("{most} at most. The mains, 120 V in some countries"),
+            _ => say!("{most} at most"),
         };
-        let words = format!("{} at most{sure}", amps(f.amps.abs()));
         let line = Area { h: STEP - 3.0, w: at.w - 28.0, ..place };
         ui.text(line, Side::Left, &words, text(theme::SMALL, color));
     }
@@ -1163,8 +1162,8 @@ impl Power {
         let all = report.noise.supplies.iter().flat_map(|s| &s.chips).filter(|c| c.part == part);
         let step = known.unwrap_or_else(|| all.map(|c| c.step).sum());
         let rows = [
-            (Spot::Step(name.to_owned()), format!("Steps of the current of {name}"), amps(step)),
-            (Spot::Allowed, "May shake by".to_owned(), format!("{} %", three(100.0 * self.conditions.allowed))),
+            (Spot::Step(name.to_owned()), say!("Steps of the current of {name}"), amps(step)),
+            (Spot::Allowed, say!("May shake by"), format!("{} %", three(100.0 * self.conditions.allowed))),
         ];
         for (spot, words, value) in rows {
             let mut line = Area::new(at.x, *y, at.w, theme::BUTTON + 4.0).inset(14.0, 2.0);
@@ -1191,19 +1190,19 @@ impl Power {
             return;
         }
         let (body, small) = (text(theme::BODY, theme::TEXT), text(theme::SMALL, theme::QUIET));
-        head(ui, at, y, "How long capacitors last, always on", Some(all.len()));
+        head(ui, at, y, say!("How long capacitors last, always on"), Some(all.len()));
         for l in &all[..self.shown(List::Lives, all.len())] {
             let (mut inner, clicked) = row(ui, at, y, theme::ROW, ("life", l.part));
             if clicked {
                 *goal = Some(Goal::Part(l.part));
             }
             let (words, style) = match (l.endures, l.normal.hours) {
-                (None, _) => ("not known".to_owned(), small),
-                (_, None) => ("too hot".to_owned(), text(theme::BODY, theme::ERROR)),
-                (_, Some(hours)) => (years(hours), body),
+                (None, _) => (say!("not known"), small),
+                (_, None) => (say!("too hot"), text(theme::BODY, theme::ERROR)),
+                (_, Some(hours)) => (years(hours).into(), body),
             };
             ui.text(inner.cut_right(78.0), Side::Right, &words, style);
-            let warm = format!("at {}", degrees(l.normal.celsius + l.normal.warmer));
+            let warm = say!("at {}", degrees(l.normal.celsius + l.normal.warmer));
             ui.text(inner.cut_right(62.0), Side::Right, &warm, small);
             let f = &doc.board.footprints[l.part as usize];
             ui.text(inner.cut_left(50.0), Side::Left, f.reference(), body);
@@ -1211,15 +1210,15 @@ impl Power {
             ui.text(inner, Side::Left, f.value(), small);
         }
         self.rest(ui, at, y, List::Lives, all.len());
-        let mut words = String::new();
+        let mut words = Said::default();
         if all.iter().any(|l| l.endures.is_some()) {
-            words += "In normal use, by the rule of Nippon Chemi-Con: twice as long for each 10 °C less, and never more than 15 years.";
+            words += say!("In normal use, by the rule of Nippon Chemi-Con: twice as long for each 10 °C less, and never more than 15 years.");
         }
         if all.iter().any(|l| l.endures.is_none()) {
-            words += " Where it is not known, nothing tells the hours that the part is made for. Write them into a field Life of the part, such as 2000 h at 105 °C.";
+            words = words.then(say!("Where it is not known, nothing tells the hours that the part is made for. Write them into a field Life of the part, such as 2000 h at 105 °C."), " ");
         }
         let place = Area::new(at.x + 14.0, *y, at.w - 28.0, 1e4);
-        *y += ui.paragraph(place, words.trim(), STEP, small) + GAP;
+        *y += ui.paragraph(place, &words, STEP, small) + GAP;
     }
 
     /// What parts have to bear, and which voltage to buy where the drawing tells none.
@@ -1238,11 +1237,11 @@ impl Power {
             report.strains.iter().filter(|s| is_there(s.part) && s.share() >= HALF).collect();
         let (body, small) = (text(theme::BODY, theme::TEXT), text(theme::SMALL, theme::QUIET));
         if !report.strains.is_empty() {
-            head(ui, at, y, "Closest to what they are made for", Some(near.len()));
+            head(ui, at, y, say!("Closest to what they are made for"), Some(near.len()));
         }
         if near.is_empty() && !report.strains.is_empty() {
             let place = Area::new(at.x + 14.0, *y, at.w - 28.0, 1e4);
-            let words = format!("None of the {} limits that are known is used by more than half.", report.strains.len());
+            let words = say!("None of the {} limits that are known is used by more than half.", report.strains.len());
             *y += ui.paragraph(place, &words, STEP, small) + GAP;
         }
         for (i, s) in near[..self.shown(List::Strains, near.len())].iter().enumerate() {
@@ -1266,17 +1265,18 @@ impl Power {
         if report.choices.is_empty() {
             return;
         }
-        head(ui, at, y, "Buy capacitors for this voltage or more", None);
+        head(ui, at, y, say!("Buy capacitors for this voltage or more"), None);
         let is_whole = self.whole.contains(&List::Choices);
         for c in &report.choices {
             let parts: Vec<&str> =
                 c.parts.iter().filter(|p| is_there(**p)).map(|p| doc.board.footprints[*p as usize].reference()).collect();
             let shown = if is_whole { parts.len() } else { parts.len().min(12) };
-            let more = if shown < parts.len() { format!(" and {} more", parts.len() - shown) } else { String::new() };
+            let names = parts[..shown].join(", ");
+            let words = if shown < parts.len() { say!("{names} and {} more", parts.len() - shown) } else { Said::name(names) };
             let top = *y;
             ui.text(Area::new(at.x + 14.0, top, 50.0, STEP), Side::Left, &format!("{} V", three(c.volts)), body);
             let place = Area::new(at.x + 64.0, top, at.w - 78.0, 1e4);
-            *y += ui.paragraph(place, &(parts[..shown].join(", ") + &more), STEP, small);
+            *y += ui.paragraph(place, &words, STEP, small);
             if shown < parts.len() && ui.sense(id(("choice", c.volts.to_bits())), Area { h: *y - top, ..place }).clicked {
                 self.whole.push(List::Choices);
             }
@@ -1300,9 +1300,9 @@ impl Power {
         if own.is_empty() {
             return;
         }
-        head(ui, at, y, "How far off they can be, as parts differ", Some(own.len()));
+        head(ui, at, y, say!("How far off they can be, as parts differ"), Some(own.len()));
         let (body, small) = (text(theme::BODY, theme::TEXT), text(theme::SMALL, theme::QUIET));
-        let range = |s: &Spread, off: f64| format!("{} to {} V", three(s.volts - off), three(s.volts + off));
+        let range = |s: &Spread, off: f64| say!("{} to {} V", three(s.volts - off), three(s.volts + off));
         for s in &own[..self.shown(List::Spreads, own.len())] {
             let (inner, clicked) = row(ui, at, y, theme::ROW + STEP - 3.0, ("spread", s.net.0));
             if clicked {
@@ -1313,23 +1313,23 @@ impl Power {
             line.cut_right(6.0);
             ui.text(line, Side::Left, &doc.net_shown(s.net), body);
             let by = s.by.iter().filter(|b| b.1 > 0.1).filter_map(|b| match b.0 {
-                Some(part) => doc.board.footprints.get(part as usize).map(|f| f.reference()),
-                None => Some("what comes in"),
+                Some(part) => doc.board.footprints.get(part as usize).map(|f| Said::name(f.reference().to_owned())),
+                None => Some(say!("what comes in")),
             });
             let mut words = match s.knob.and_then(|k| doc.board.footprints.get(k as usize)) {
-                Some(knob) => format!("Turn {} to set it", knob.reference()),
-                None => format!("Because of {}", by.collect::<Vec<_>>().join(", ")),
+                Some(knob) => say!("Turn {} to set it", knob.reference()),
+                None => say!("Because of {}", Said::join(by, ", ")),
             };
             if s.worst > 1.02 * s.likely {
-                words += &format!("; at worst {}", range(s, s.worst));
+                words = say!("{words}; at worst {}", range(s, s.worst));
             }
             let line = Area { y: inner.y + theme::ROW - 4.0, h: STEP, ..inner };
             ui.text(line, Side::Left, &words, small);
         }
         self.rest(ui, at, y, List::Spreads, own.len());
         let place = Area::new(at.x + 14.0, *y, at.w - 28.0, 1e4);
-        let words = format!(
-            "997 of 1,000 boards stay within this. {} parts don't say their tolerance, so a usual one is taken. Write it into the value, such as 10k 1%.",
+        let words = say!(
+            "997 of 1,000 boards stay within this. {} part doesn't say its tolerance, so a usual one is taken. Write it into the value, such as 10k 1%.|997 of 1,000 boards stay within this. {} parts don't say their tolerance, so a usual one is taken. Write it into the value, such as 10k 1%.",
             report.spreads.guessed
         );
         *y += ui.paragraph(place, &words, STEP, small) + GAP;
@@ -1342,20 +1342,20 @@ impl Power {
             all.map(|f| f.reference()).collect::<Vec<_>>().join(", ")
         };
         let lists = [
-            ("Take a guessed current", &report.guessed),
+            (say!("Take a guessed current"), &report.guessed),
             (
-                "Have typical values that nobody has checked against their data sheet",
+                say!("Have typical values that nobody has checked against their data sheet"),
                 &report.typical,
             ),
-            ("Left out", &report.left_out),
-            ("Run a program, which is not simulated", &report.programs),
+            (say!("Left out"), &report.left_out),
+            (say!("Run a program, which is not simulated"), &report.programs),
         ];
         let is_open = self.whole.contains(&List::Guessed);
         let (mut inner, clicked) = row(ui, at, y, theme::ROW, "power models");
         let sign = if is_open { Icon::Below } else { Icon::After };
         ui.icon(inner.cut_left(16.0), sign, 14.0, theme::QUIET);
         let small = text(theme::SMALL, theme::QUIET);
-        ui.text(inner, Side::Left, "How sure this is", small);
+        ui.text(inner, Side::Left, say!("How sure this is"), small);
         match (clicked, is_open) {
             (true, true) => self.whole.retain(|l| *l != List::Guessed),
             (true, false) => self.whole.push(List::Guessed),
@@ -1366,7 +1366,7 @@ impl Power {
         }
         for (words, parts) in lists.into_iter().filter(|l| !l.1.is_empty()) {
             let place = Area::new(at.x + 30.0, *y, at.w - 44.0, 1e4);
-            let words = format!("{words}: {}", names(parts));
+            let words = say!("{words}: {}", names(parts));
             *y += ui.paragraph(place, &words, STEP, small) + GAP;
         }
     }

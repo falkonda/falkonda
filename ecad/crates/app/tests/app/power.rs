@@ -308,9 +308,9 @@ fn the_board_in_3d_tells_how_warm_it_is() {
         p.app.felt_in_space()
     };
     let (celsius, words) = felt(35.0, 10.0).expect("the resistor is there");
-    assert!((celsius.unwrap() - hot.celsius).abs() < 1e-9 && words.starts_with("R1: ") && words.ends_with(" inside"), "{words}");
+    assert!((celsius.unwrap() - hot.celsius).abs() < 1e-9 && words.starts_with("R1: ") && words.ends_with(" inside"), "{words:?}");
     let (board, words) = felt(20.0, 16.0).expect("the board is there");
-    assert!((25.0..hot.celsius).contains(&board.unwrap()) && words.ends_with(" here"), "{words}");
+    assert!((25.0..hot.celsius).contains(&board.unwrap()) && words.ends_with(" here"), "{words:?}");
     assert_eq!(felt(20.0, 40.0), None);
 
     // What it loses is told there, too.
@@ -320,7 +320,7 @@ fn the_board_in_3d_tells_how_warm_it_is() {
     let s = p.app.depth.camera.clip(size, Vec2::ZERO).project_point3(vec3(0.0, 1.5, 0.8));
     p.does(Event::Pointer([(s.x + 1.0) / 2.0 * size.x, (1.0 - s.y) / 2.0 * size.y].map(f64::from)));
     let (volts, words) = p.app.felt_in_space().expect("a track is there");
-    assert!((0.001..0.002).contains(&volts.unwrap()) && words.ends_with(" lost here"), "{words}");
+    assert!((0.001..0.002).contains(&volts.unwrap()) && words.ends_with(" lost here"), "{words:?}");
     p.presses(Key::F(10));
     assert_eq!(p.app.felt_in_space(), None);
 }

@@ -1,6 +1,7 @@
 //! What "Power and heat" found, in colours on the board in 3D: the board with its warmth or the voltage that a
 //! supply loses, and each part in the colour of what it gets itself.
 
+use ecad_say::{Said, say};
 use crate::app::App;
 use crate::plot::volts;
 use crate::power::{View, degrees};
@@ -130,7 +131,7 @@ impl App {
     }
 
     /// What is under the pointer in 3D: its place on the scale, if it has one, and words.
-    pub fn felt_in_space(&mut self) -> Option<(Option<f64>, String)> {
+    pub fn felt_in_space(&mut self) -> Option<(Option<f64>, Said)> {
         self.wanted_dye()?;
         let p = self.pointer.filter(|_| !self.over_ui())?;
         let hit = self.meets(p)?;
@@ -141,18 +142,19 @@ impl App {
         match (self.power.view, hit) {
             (View::Warmth, Hit::Part { footprint, .. }) => {
                 let celsius = report.inside.get(footprint as usize).copied().flatten();
-                let words = celsius.map_or("not known".to_owned(), |c| format!("{} inside", degrees(c)));
-                Some((celsius, format!("{}: {words}", name(footprint)?)))
+                let words = celsius.map_or(say!("not known"), |c| say!("{} inside", degrees(c)));
+                Some((celsius, say!("{}: {words}", name(footprint)?)))
             }
             (View::Warmth, Hit::Board { is_back, .. }) => {
                 let celsius = report.maps[usize::from(is_back)].at(at)?;
-                Some((Some(celsius), format!("{} here", degrees(celsius))))
+                Some((Some(celsius), say!("{} here", degrees(celsius))))
             }
             (View::Lost, Hit::Part { footprint, .. }) => {
                 let lost = self.shown_loss()?;
                 let volt = lost.to.iter().find(|r| r.part == footprint)?.volts.abs();
-                let words = if lost.volts == 0.0 { "more" } else { "less" };
-                Some((Some(volt), format!("{}: {} {words}", name(footprint)?, volts(volt))))
+                let name = name(footprint)?;
+                let words = if lost.volts == 0.0 { say!("{name}: {} more", volts(volt)) } else { say!("{name}: {} less", volts(volt)) };
+                Some((Some(volt), words))
             }
             (View::Lost, Hit::Board { is_back, .. }) => {
                 let lost = self.shown_loss()?;

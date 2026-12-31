@@ -1,6 +1,7 @@
 //! Saves the board with its parts next to it: as a STEP file for whoever draws its case, as a PDF that can be turned,
 //! or as a page for whoever solders it by hand.
 
+use ecad_say::{Said, say};
 use crate::app::{App, Request};
 use ecad_board::Board;
 use ecad_compute::Compute;
@@ -39,7 +40,7 @@ impl As {
 pub(crate) struct Written {
     file: PathBuf,
     parts: usize,
-    says: Vec<String>,
+    says: Vec<Said>,
     has_outline: bool,
 }
 
@@ -64,9 +65,9 @@ fn save_page(board: &Board, path: &Path) -> std::io::Result<Written> {
     let [parts, off] = plan.count();
     let mut says = Vec::new();
     if off > 0 {
-        says.push(format!("{off} more stay off"));
+        says.push(say!("{off} more stay off"));
     }
-    says.push("It works without a network and keeps what you tick".to_owned());
+    says.push(say!("It works without a network and keeps what you tick"));
     // Without an outline the page takes the box round all parts.
     Ok(Written { file, parts, says, has_outline: true })
 }
@@ -87,7 +88,7 @@ fn save(board: &Board, path: &Path, kind: As, folder: Option<PathBuf>, compute: 
         As::Step => {
             let w = ecad_step::write(board, &space, &shelf, &name, &time, Default::default());
             ecad_save::write(&file, &w.text)?;
-            let mut says = w.says();
+            let mut says: Vec<Said> = w.says().into_iter().map(Said::from).collect();
             // The last line is only where zero is.
             says.pop();
             Ok(Written { file, parts: w.parts, says, has_outline: w.has_outline })
@@ -95,8 +96,8 @@ fn save(board: &Board, path: &Path, kind: As, folder: Option<PathBuf>, compute: 
         As::Pdf => {
             let w = ecad_u3d::write(board, &space, &shelf, &name, &time[..10], Default::default());
             ecad_save::write(&file, &w.pdf)?;
-            let mut says = w.says();
-            says.push("Adobe Acrobat Reader turns it. Other programs show a still picture".to_owned());
+            let mut says: Vec<Said> = w.says().into_iter().map(Said::from).collect();
+            says.push(say!("Adobe Acrobat Reader turns it. Other programs show a still picture"));
             Ok(Written { file, parts: w.parts, says, has_outline: w.has_outline })
         }
         As::Page => unreachable!("it needs no bodies"),
@@ -107,7 +108,7 @@ impl App {
     pub(crate) fn save_whole(&mut self, kind: As) {
         self.settle();
         let Some(doc) = self.doc.as_ref().filter(|d| !d.is_schematic()) else {
-            return self.tell("Open the board first. The schematic has no shape".to_owned(), true);
+            return self.tell(say!("Open the board first. The schematic has no shape"), true);
         };
         if self.case_file.is_some() {
             return;
@@ -124,7 +125,7 @@ impl App {
             }
         });
         self.case_file = Some(saving);
-        self.tell("Writing the board with all its parts…".to_owned(), false);
+        self.tell(say!("Writing the board with all its parts…"), false);
     }
 
     /// Says what has been written once it is there.
@@ -137,19 +138,19 @@ impl App {
         match done {
             Ok(Ok(w)) => {
                 let name = w.file.file_name().unwrap_or_default().to_string_lossy();
-                let parts = if w.parts == 1 { "1 part".to_owned() } else { format!("{} parts", w.parts) };
-                let mut words = format!("“{name}” is written next to the board, with {parts}");
+                let parts = say!("{} part|{} parts", w.parts);
+                let mut words = say!("“{name}” is written next to the board, with {parts}");
                 for line in &w.says {
-                    words = format!("{words}. {line}");
+                    words = say!("{words}. {line}");
                 }
                 self.tell(words, !w.has_outline);
                 self.requests.push(Request::Show(w.file));
             }
             Ok(Err(e)) => {
                 let why = crate::unread::unwritten(&e);
-                self.tell(format!("This could not be written: {}", why.english()), true);
+                self.tell(say!("This could not be written: {}", why.english()), true);
             }
-            Err(_) => self.tell("The board could not be written".to_owned(), true),
+            Err(_) => self.tell(say!("The board could not be written"), true),
         }
     }
 }

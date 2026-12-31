@@ -1,6 +1,7 @@
 //! A large plot with several traces, for measuring in: a scale of tens where it helps, a pointer that reads
 //! all of them, and the wheel to look closer.
 
+use ecad_say::Say;
 use crate::plot::{step, thinned};
 use crate::theme::{self, Color};
 use crate::ui::{Area, Side, Ui, text};
@@ -152,7 +153,7 @@ pub(crate) fn heights(unit: Unit, along: &Along, traces: &[Trace]) -> [f64; 2] {
 pub(crate) fn chart(
     ui: &mut Ui,
     area: Area,
-    words: &str,
+    words: impl Say,
     unit: Unit,
     along: &mut Along,
     traces: &[Trace],

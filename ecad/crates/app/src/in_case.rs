@@ -1,6 +1,7 @@
 //! All boards of a product in 3D, as they stand in their case. It is a part of the page of a product. Models are read and
 //! collisions looked for in the background, also while the page shows the plugs, so that what is wrong is told there.
 
+use ecad_say::{Said, say};
 use crate::app::{App, Wake};
 use crate::cased::{Around, Cased};
 use crate::gpu::Stage;
@@ -386,7 +387,7 @@ impl InCase {
         }
         let quiet = text(theme::BODY, theme::QUIET);
         let Some(shown) = self.shown.clone() else {
-            ui.text(area, Side::Center, "Reading the shapes of all parts…", quiet);
+            ui.text(area, Side::Center, say!("Reading the shapes of all parts…"), quiet);
             return None;
         };
         if self.is_whole {
@@ -479,13 +480,13 @@ impl InCase {
             tip = self.met.and_then(|m| m.2).and_then(|(b, part)| {
                 let name = &shown.product.boards.get(b)?.name;
                 let own = part.and_then(|f| Some(shown.bodies[b].as_ref().ok()?.board.footprints[f as usize].reference()));
-                Some((p, own.map_or(name.clone(), |r| format!("{r} of {name}"))))
+                Some((p, own.map_or_else(|| Said::name(name.clone()), |r| say!("{r} of {name}"))))
             });
         } else if self.met.take().is_some_and(|m| m.2.is_some()) {
             self.touched = now;
         }
         if let Some(Hold::Move { by, .. }) = self.hold {
-            tip = pointer.map(|p| (p, format!("{:+.0} mm, {:+.0} mm", by.x, by.y)));
+            tip = pointer.map(|p| (p, Said::name(format!("{:+.0} mm, {:+.0} mm", by.x, by.y))));
         }
         if let Some((p, words)) = tip {
             let style = text(theme::SMALL, theme::TEXT);
@@ -505,11 +506,11 @@ impl InCase {
             did = Some(Did::Marked(mark));
         }
         let words = if self.reading.is_some() || self.around.is_looking() {
-            "Working out where everything is…"
+            say!("Working out where everything is…")
         } else if chosen.is_some() {
-            "Drag the chosen board to move it, or anything else to turn the view"
+            say!("Drag the chosen board to move it, or anything else to turn the view")
         } else {
-            "Drag to turn, scroll to come closer. Click a board to move it"
+            say!("Drag to turn, scroll to come closer. Click a board to move it")
         };
         ui.text(hint, Side::Left, words, text(theme::SMALL, theme::QUIET));
         did

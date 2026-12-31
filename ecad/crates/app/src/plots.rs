@@ -2,6 +2,7 @@
 //! with one value swept. It follows each change of the schematic. What is asked and what is found is in
 //! `ecad_simulate::Found`, the panel in `plots_view.rs`.
 
+use ecad_say::{Said, say};
 use crate::app::{App, Command};
 use crate::chart::Along;
 use crate::document::{Document, Target};
@@ -88,7 +89,7 @@ pub struct Plots {
     pub(crate) part: String,
     pub(crate) values: String,
     pub(crate) found: Option<Found>,
-    pub(crate) trouble: Option<String>,
+    pub(crate) trouble: Option<Said>,
     /// What the last answer is for, or the one that is on its way.
     nets: Weak<Nets>,
     /// The nets by what SPICE calls them.
@@ -138,9 +139,9 @@ impl Plots {
         self.found.as_ref()
     }
 
-    pub fn trouble(&self) -> Option<&str> {
-        let own = self.found.as_ref().and_then(|f| f.trouble.as_deref());
-        self.trouble.as_deref().or(own)
+    pub fn trouble(&self) -> Option<Said> {
+        let own = || self.found.as_ref().and_then(|f| f.trouble.clone()).map(Said::from);
+        self.trouble.clone().or_else(own)
     }
 
     /// What is asked for. The next frame begins to look for the answer.
@@ -148,7 +149,7 @@ impl Plots {
         &mut self.ask
     }
 
-    pub(crate) fn plainly(&self, signal: &str) -> String {
+    pub(crate) fn plainly(&self, signal: &str) -> Said {
         plainly(signal, &self.names)
     }
 
@@ -280,7 +281,7 @@ impl Plots {
         }
         // One that is not on the scale any more says nothing.
         if spot == Spot::Values && Case::values(&self.values).is_err() {
-            self.trouble = Case::values(&self.values).err();
+            self.trouble = Case::values(&self.values).err().map(Said::from);
         }
     }
 
@@ -292,7 +293,7 @@ impl Plots {
         }
     }
 
-    fn take(&mut self, answer: Result<Found, String>) {
+    fn take(&mut self, answer: Result<Found, Said>) {
         match answer {
             Ok(found) => {
                 let axis = &found.runs.base.axis;
@@ -320,20 +321,20 @@ fn read(words: &str) -> Option<f64> {
 }
 
 /// A signal as people read it: `out`, `Current in R1`. `names` has the nets by what SPICE calls them.
-fn plainly(signal: &str, names: &HashMap<String, String>) -> String {
+fn plainly(signal: &str, names: &HashMap<String, String>) -> Said {
     let inside = |head: &str| signal.strip_prefix(head).and_then(|s| s.strip_suffix(')'));
     if let Some(net) = inside("V(") {
-        return crate::facts::connected(names.get(net).map_or(net, |n| n)).into_owned();
+        return crate::facts::connected(names.get(net).map_or(net, |n| n)).into_owned().into();
     }
     if let Some(part) = inside("I(") {
         return match part.split_once(':') {
-            Some((part, pin)) => format!("Current in {part}, pin {pin}"),
-            None => format!("Current in {part}"),
+            Some((part, pin)) => say!("Current in {part}, pin {pin}"),
+            None => say!("Current in {part}"),
         };
     }
     match inside("P(") {
-        Some(part) => format!("Power of {part}"),
-        None => signal.to_owned(),
+        Some(part) => say!("Power of {part}"),
+        None => Said::name(signal.to_owned()),
     }
 }
 
@@ -400,7 +401,7 @@ impl App {
         match answer {
             Some(Err(TryRecvError::Disconnected)) => {
                 self.plots.running = None;
-                self.plots.take(Err("the simulation stopped because of a fault in this program".to_owned()));
+                self.plots.take(Err(say!("the simulation stopped because of a fault in this program")));
             }
             Some(Ok(News::Found(answer))) => {
                 let next = self.plots.running.as_ref().and_then(|r| r.result.try_recv().ok());
@@ -409,7 +410,7 @@ impl App {
                     Some(r) => (r.is_half, _) = (true, r.done.store(0, Ordering::Relaxed)),
                     None => self.plots.running = None,
                 }
-                self.plots.take(*answer);
+                self.plots.take(answer.map_err(Said::from));
                 if let Some(News::Laid(laid, on_board)) = next {
                     self.plots.take_board(laid, *on_board);
                 }
