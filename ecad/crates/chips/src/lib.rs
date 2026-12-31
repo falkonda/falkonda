@@ -281,6 +281,24 @@ pub trait Act: Debug + Send + Sync {
         None
     }
 
+    /// How fast it turns now, in degrees a second.
+    fn turns_at(&self, _now: f64) -> f64 {
+        0.0
+    }
+
+    /// The most that it can move, in Nm, for what turns.
+    fn strength(&self) -> f64 {
+        0.0
+    }
+
+    fn strengthen(&mut self, _now: f64, _most: f64) {}
+
+    /// From now on this hangs on its shaft: what turns it on or back and what brakes it, in Nm, and
+    /// whether it gets no further back or on. Gives whether it has a shaft.
+    fn burden(&mut self, _now: f64, _torque: f64, _friction: f64, _ends: [bool; 2]) -> bool {
+        false
+    }
+
     /// The light that it gives, with 255 for the most of each colour.
     fn light(&self) -> Option<[u8; 3]> {
         None

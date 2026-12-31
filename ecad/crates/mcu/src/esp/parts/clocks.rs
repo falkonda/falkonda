@@ -13,7 +13,7 @@ impl Parts {
     fn processor_step(&self) -> u32 {
         match self.model() {
             Model::C6 => {}
-            Model::C3 | Model::S3 => return self.c3_step(),
+            Model::C3 | Model::S3 | Model::S2 => return self.c3_step(),
             Model::H2 => return self.h2_step(),
             Model::First => return self.first_step(),
         }
@@ -195,6 +195,7 @@ impl Parts {
             Model::C6 => {}
             Model::C3 => return self.burn_c3(),
             Model::S3 => return self.burn_s3(),
+            Model::S2 => return self.burn_s2(),
             Model::H2 => return self.burn_h2(),
             Model::First => return self.burn_first(),
         }

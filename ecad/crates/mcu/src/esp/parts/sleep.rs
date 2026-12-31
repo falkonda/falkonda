@@ -98,7 +98,7 @@ impl Parts {
         if chosen & !(levels ^ wanted) != 0 {
             out |= by::FIRST_PINS;
         }
-        if self.model() == Model::S3 {
+        if self.model().is_like_s3() {
             out |= self.s3_pins_wake();
         }
         if self.model() == Model::First {
@@ -139,7 +139,7 @@ impl Parts {
         if why == 0 {
             return false;
         }
-        if self.model() == Model::S3 {
+        if self.model().is_like_s3() {
             self.s3_woke(why & by::FIRST_PINS != 0);
         } else if self.model() == Model::First {
             self.older_woke(why & by::FIRST_PINS != 0);
