@@ -1,5 +1,5 @@
 //! Headers of Molex for cables: KK 396, Mega-Fit, PicoBlade, Pico-Clasp, CLIK-Mate, DuraClik, MicroClasp,
-//! Micro-Latch, Mini-SPOX and Micro-Fit 3.0.
+//! Micro-Latch, Mini-SPOX, Micro-Fit 3.0, Nano-Fit and SL.
 //!
 //! All sizes are those that Molex prints in the drawing for customers of the series (SD-43045-001,
 //! 532610000-SD, ...): the table with the length of the body, its views, and the layout for the board.
@@ -36,6 +36,8 @@ impl Kind {
         let long = (places - 1) as f64 * pitch;
         // Mega-Fit with two contacts has walls that are 1 mm thicker.
         let longer = if family == "Mega-Fit" && places == 1 { longer + 2.0 } else { longer };
+        // SL with two is 7.38 mm long, all others 5 mm more than their contacts.
+        let longer = if family == "SL" && places == 2 { 4.84 } else { longer };
         Plug {
             library: "Connector_Molex",
             name: format!("Molex_{family}_{part}_{grid}{tabs}_P{pitch:.2}mm_{side}"),
@@ -81,7 +83,28 @@ enum Pegs {
 const TO_12: &[usize] = &[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
 const TO_15: &[usize] = &[2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15];
 
-const THROUGH: [Through; 12] = [
+const TO_25: &[usize] =
+    &[2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25];
+
+const THROUGH: [Through; 13] = [
+    Through {
+        // 1719710000-SD: 5.1 mm deep, 6.6 with the place for the latch.
+        kind: Kind {
+            family: "SL",
+            series: "171971",
+            end: "",
+            places: TO_25,
+            pitch: 2.54,
+            longer: 5.0,
+            depth: [-2.55, 4.05],
+            is_flat: false,
+            models: 0,
+        },
+        second: None,
+        hole: 1.09,
+        pad: Some((1.74, 1.74)),
+        pegs: Pegs::None,
+    },
     Through {
         kind: Kind {
             family: "KK-396",
@@ -574,9 +597,51 @@ impl Rows {
     }
 }
 
+/// Nano-Fit, with its contacts one below the other: two rows upright (SD-105310), or one row that lies
+/// (SD-105313).
+fn nano(places: usize, is_flat: bool) -> Plug {
+    const PITCH: f64 = 2.5;
+    let rows = if is_flat { 1 } else { 2 };
+    let long = (places - 1) as f64 * PITCH;
+    let size = if is_flat { (2.2, 1.7) } else { (1.7, 1.7) };
+    let mut pads: Vec<Pad> = (0..rows * places)
+        .map(|i| Pad {
+            number: (i + 1).to_string(),
+            at: ((i / places) as f64 * PITCH, (i % places) as f64 * PITCH),
+            size,
+            hole: Some(1.2),
+        })
+        .collect();
+    if is_flat {
+        pads.extend([0.0, long].map(|y| Pad::boss((7.18, y), 1.6)));
+    } else {
+        // Between two contacts: with an odd number of them that is half a step above the middle.
+        let y = if places % 2 == 1 { (long - PITCH) / 2.0 } else { long / 2.0 };
+        pads.push(Pad::boss((-1.34, y), 1.3));
+    }
+    let count = rows * places;
+    let (series, side) = if is_flat { ("105313", "Horizontal") } else { ("105310", "Vertical") };
+    // The one that lies must keep 12 mm free, 10.38 of them in front of the contacts.
+    let [back, front] = if is_flat { [-1.62, 10.38] } else { [-4.6, 4.24] };
+    Plug {
+        library: "Connector_Molex",
+        name: format!("Molex_Nano-Fit_{series}-xx{count:02}_{rows}x{places:02}_P2.50mm_{side}"),
+        about: format!(
+            "Header of Molex, Nano-Fit, {series}, {count} contacts, pitch 2.5 mm, {}, sizes by Molex",
+            if is_flat { "the cable leaves along the board" } else { "the cable goes up" }
+        ),
+        tags: "connector Molex header",
+        body: [(back, -1.72), (front, long + 1.72)],
+        pads,
+        has_model: false,
+        key: 0.0,
+    }
+}
+
 pub(crate) fn all() -> Vec<(String, String)> {
     let through = THROUGH.iter().flat_map(|t| t.kind.places.iter().map(|&n| t.plug(n)));
     let flat = FLAT.iter().flat_map(|f| f.kind.places.iter().map(|&n| f.plug(n)));
     let rows = ROWS.iter().flat_map(|r| r.kind.places.iter().map(|&n| r.plug(n)));
-    through.chain(flat).chain(rows).map(Plug::file).collect()
+    let nano = (2..=8).flat_map(|n| [false, true].map(|is_flat| nano(n, is_flat)));
+    through.chain(flat).chain(rows).chain(nano).map(Plug::file).collect()
 }

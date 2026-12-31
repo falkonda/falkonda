@@ -12,6 +12,9 @@ fn every_footprint_is_whole() {
             let id = format!("{}:{name}", library.name);
             assert!(names.insert(name.to_lowercase()), "{id} is there twice");
             let draft = FootprintDraft::read(text).unwrap_or_else(|e| panic!("{id}: {e:?}"));
+            // At the top, and as the value that is drawn.
+            let named = text.matches(&format!("\"{name}\"")).count();
+            assert!(named >= 2, "{id} has another name in it");
             // Pads of a net tie touch, that is what it is for.
             let found: Vec<_> = draft.mistakes().into_iter().filter(|m| m.is_bad).collect();
             assert!(found.is_empty() || library.name == "NetTie", "{id}: {found:?}");
