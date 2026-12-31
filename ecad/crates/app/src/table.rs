@@ -536,7 +536,7 @@ impl App {
         let small = text(theme::SMALL, theme::QUIET);
         let mut pressed = None;
 
-        ui.text(rest.cut_top(22.0), Side::Left, "All parts", text(theme::TITLE, theme::TEXT).semibold());
+        ui.text(rest.cut_top(22.0), Side::Left, crate::app::Command::Table.name(), text(theme::TITLE, theme::TEXT).semibold());
         rest.cut_top(8.0);
         let mut row = rest.cut_top(theme::BUTTON);
         let field = row.cut_left(240.0f32.min(row.w * 0.4));

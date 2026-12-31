@@ -353,7 +353,7 @@ impl Broken {
             Some([now, all]) => format!("{now} of {all}"),
             None => String::new(),
         };
-        if ui.closable(rest.cut_top(theme::HEAD_ROW), "Break each part once", &note, "close break each part") {
+        if ui.closable(rest.cut_top(theme::HEAD_ROW), crate::app::Command::Broken.name(), &note, "close break each part") {
             pressed = Some(Pressed::Close);
         }
         if let Some([now, all]) = done {

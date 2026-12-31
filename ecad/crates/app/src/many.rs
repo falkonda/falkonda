@@ -206,7 +206,7 @@ impl App {
         let mut rest = area.inset(24.0, 18.0);
         let head = text(theme::TITLE, theme::TEXT).semibold();
         let quiet = text(theme::BODY, theme::QUIET);
-        self.ui.text(rest.cut_top(22.0), Side::Left, "Several boards on one sheet", head);
+        self.ui.text(rest.cut_top(22.0), Side::Left, crate::app::Command::Many.name(), head);
         let words = "The factory makes them together. You break them apart, or the factory does";
         self.ui.text(rest.cut_top(22.0), Side::Left, words, quiet);
         rest.cut_top(12.0);

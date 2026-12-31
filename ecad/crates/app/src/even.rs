@@ -73,7 +73,7 @@ impl Attempt for Several {
 
 impl Document {
     /// What of the selection can be lined up, and where it is.
-    fn in_line(&self) -> Vec<(NodeId, Thing)> {
+    pub(crate) fn in_line(&self) -> Vec<(NodeId, Thing)> {
         let found = self.editable(&self.selection, true).targets;
         match &self.pages {
             Some(pages) => {

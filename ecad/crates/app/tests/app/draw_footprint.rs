@@ -9,7 +9,7 @@ use ecad_app::input::{Button, Event, Key};
 use ecad_app::settings::Setting;
 
 impl Person {
-    fn clicks_on_footprint(&mut self, x: f64, y: f64) {
+    pub fn clicks_on_footprint(&mut self, x: f64, y: f64) {
         self.drags_on_footprint([x, y], [x, y]);
     }
 
@@ -21,14 +21,14 @@ impl Person {
         }
     }
 
-    fn fills(&mut self, field: &str, words: &str) {
+    pub fn fills(&mut self, field: &str, words: &str) {
         self.clicks_button(field);
         self.command('a');
         self.types(words);
         self.presses(Key::Enter);
     }
 
-    fn pads(&self) -> Vec<(String, [f64; 2], [f64; 2])> {
+    pub fn pads(&self) -> Vec<(String, [f64; 2], [f64; 2])> {
         self.app.drawn_pads()
     }
 }

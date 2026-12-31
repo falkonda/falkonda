@@ -247,12 +247,14 @@ impl Expr {
         }
     }
 
-    /// Whether it only depends on where the items are, and on nothing else about them.
+    /// Whether it only depends on where the items are and whether they are tracks, pads or vias of some kind.
     pub(crate) fn is_about_places(&self) -> bool {
+        use Function::*;
         match self {
             Expr::Number(..) | Expr::Text { .. } | Expr::Null | Expr::Layer => true,
-            Expr::Field(..) | Expr::Item(_) | Expr::Named(_) => false,
-            Expr::Call(place, f, args) => place.up == 0 && matches!(f, Function::IntersectsArea | Function::EnclosedByArea) && args.iter().all(Expr::is_about_places),
+            Expr::Field(place, field) => place.up == 0 && matches!(field, Field::Type),
+            Expr::Item(_) | Expr::Named(_) => false,
+            Expr::Call(place, f, args) => place.up == 0 && matches!(f, IntersectsArea | EnclosedByArea | IsMicroVia | IsBlindVia | IsBuriedVia | IsBlindBuriedVia) && args.iter().all(Expr::is_about_places),
             Expr::Not(x) => x.is_about_places(),
             Expr::Binary(_, sides) => sides.0.is_about_places() && sides.1.is_about_places(),
         }

@@ -243,14 +243,15 @@ pub(crate) fn write(path: &Path, bytes: &[u8]) -> io::Result<()> {
 }
 
 /// A name that every system takes for a file, and that cannot lead to another folder.
-pub(crate) fn file_name(name: &str) -> String {
+pub fn file_name(name: &str) -> String {
     let safe = |c: char| if c.is_control() || "/\\:*?\"<>|".contains(c) { '_' } else { c };
     let name: String = name.chars().map(safe).take(120).collect();
     let name = name.trim_matches([' ', '.']);
     if name.is_empty() { "part".to_owned() } else { name.to_owned() }
 }
 
-fn renamed(symbol: &Doc, name: &str) -> Doc {
+/// The symbol of a library with one symbol under another name.
+pub fn renamed(symbol: &Doc, name: &str) -> Doc {
     let mut doc = symbol.clone();
     let Some(root) = doc.find(doc.root(), "symbol") else { return doc };
     let own = name.replace('/', "{slash}").replace(':', "{colon}");

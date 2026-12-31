@@ -288,6 +288,26 @@ impl Edit<'_> {
         Ok(new)
     }
 
+    /// [`Edit::replace_footprint`] for a newer form of the same part. What was done to it on this board stays: its
+    /// fields and how they look, own texts, and own clearances and the like. `base` is the form that it came from.
+    pub fn renew_footprint(
+        &mut self,
+        old: NodeId,
+        source: &Doc,
+        base: Option<&Doc>,
+        lib_id: &str,
+    ) -> Result<NodeId, EditError> {
+        self.touch(old)?;
+        let was = self.footprint(old).transform;
+        let kept = OfBoard::read(&mut self.board.doc, old, source, base);
+        let new = self.replace_footprint(old, source, lib_id)?;
+        let is_moved = self.footprint(new).transform != was;
+        self.forget(new);
+        kept.give(&mut self.board.doc, new, is_moved);
+        self.know(new);
+        Ok(new)
+    }
+
     /// Gives a field of a footprint this text. A field that is not there yet is added, hidden.
     pub fn set_field(
         &mut self,
@@ -331,6 +351,132 @@ impl Edit<'_> {
             None => doc.append(footprint, new),
         }
         Ok(())
+    }
+}
+
+/// What a board can say about a footprint, or one of its pads, over what its library says.
+const OWN: [&str; 9] = [
+    "clearance",
+    "solder_mask_margin",
+    "solder_paste_margin",
+    "solder_paste_margin_ratio",
+    "solder_paste_ratio",
+    "zone_connect",
+    "thermal_bridge_width",
+    "thermal_width",
+    "thermal_gap",
+];
+
+/// What belongs to a board in one of its footprints, as copies.
+struct OfBoard {
+    fields: Vec<(String, NodeId)>,
+    texts: Vec<NodeId>,
+    own: Vec<NodeId>,
+    /// By the id of a pad.
+    pads: Vec<(String, Vec<NodeId>)>,
+    /// That it is not put on, or not bought.
+    words: Vec<&'static str>,
+}
+
+impl OfBoard {
+    fn read(doc: &mut Doc, old: NodeId, source: &Doc, base: Option<&Doc>) -> OfBoard {
+        let words = |doc: &Doc, n: NodeId| doc.args(n).map(|a| doc.text(a).into_owned()).collect::<Vec<_>>();
+        let own = |doc: &mut Doc, n: NodeId, from: Option<(&Doc, NodeId)>| {
+            let all: Vec<NodeId> = OWN.iter().filter_map(|name| doc.find(n, name)).collect();
+            let is_own = |c: &NodeId| {
+                let there = from.and_then(|(b, n)| Some(words(b, b.find(n, doc.head(*c)?)?)));
+                there.as_ref() != Some(&words(doc, *c))
+            };
+            let all: Vec<NodeId> = all.into_iter().filter(is_own).collect();
+            all.into_iter().map(|c| doc.copy(c)).collect::<Vec<_>>()
+        };
+        let mut fields = Vec::new();
+        let mut texts = Vec::new();
+        let user_text = |doc: &Doc, n: NodeId| {
+            let is_it = doc.head(n) == Some("fp_text") && doc.arg(n, 0).is_some_and(|a| doc.text(a) == "user");
+            is_it.then(|| doc.arg(n, 1).map(|a| doc.text(a).into_owned())).flatten()
+        };
+        let has_text = |lib: &Doc, text: &str| lib.args(lib.root()).any(|n| user_text(lib, n).as_deref() == Some(text));
+        for n in children(doc, old) {
+            if let Some(name) = field_name(doc, n).filter(|name| name != "ki_fp_filters") {
+                fields.push((name, doc.copy(n)));
+            } else if user_text(doc, n).is_some_and(|t| !has_text(source, &t) && !base.is_some_and(|b| has_text(b, &t))) {
+                texts.push(doc.copy(n));
+            }
+        }
+        let mut left: Vec<(NodeId, String)> = Vec::new();
+        if let Some(b) = base {
+            left = pads(b, b.root()).into_iter().map(|(n, number, _)| (n, number)).collect();
+        }
+        let mut own_pads = Vec::new();
+        for (pad, number, _) in pads(doc, old) {
+            let same = left.iter().position(|(_, n)| *n == number).map(|i| left.remove(i).0);
+            let all = own(doc, pad, base.zip(same));
+            if let Some(id) = id(doc, pad).filter(|_| !all.is_empty()) {
+                own_pads.push((id, all));
+            }
+        }
+        let has = |doc: &Doc, n: NodeId, word: &str| doc.find(n, "attr").is_some_and(|a| words(doc, a).iter().any(|w| w == word));
+        let said = ["exclude_from_bom", "dnp"].into_iter().filter(|w| has(doc, old, w)).collect();
+        let own = own(doc, old, base.map(|b| (b, b.root())));
+        OfBoard { fields, texts, own, pads: own_pads, words: said }
+    }
+
+    fn give(self, doc: &mut Doc, new: NodeId, is_moved: bool) {
+        for (name, copy) in self.fields {
+            let found = doc.args(new).find(|&n| field_name(doc, n).as_ref() == Some(&name));
+            let Some(field) = found else {
+                let last = doc.args(new).filter(|&n| field_name(doc, n).is_some()).last();
+                match last {
+                    Some(last) => doc.insert_after(last, copy),
+                    None => doc.append(new, copy),
+                }
+                continue;
+            };
+            let value = |doc: &Doc, n| doc.arg(n, 1).map_or(String::new(), |a| doc.text(a).into_owned());
+            // The value was seen to already, and nothing stands in the way of something.
+            let text = value(doc, field);
+            if let Some(a) = doc.arg(copy, 1).filter(|a| name == "Value" || matches!(&*doc.text(*a), "" | "~")) {
+                doc.set_str(a, &text);
+            }
+            if let (true, Some(from), Some(to)) = (is_moved, doc.find(field, "at"), doc.find(copy, "at")) {
+                let at = doc.copy(from);
+                doc.insert_after(to, at);
+                doc.remove(copy, to);
+            }
+            doc.insert_after(field, copy);
+            doc.remove(new, field);
+        }
+        for text in self.texts {
+            doc.append(new, text);
+        }
+        let put = |doc: &mut Doc, n: NodeId, all: Vec<NodeId>| {
+            for own in all {
+                let there = doc.head(own).and_then(|h| doc.find(n, h));
+                match there.or_else(|| doc.find(n, "layers")).or_else(|| doc.find(n, "at")) {
+                    Some(before) => doc.insert_after(before, own),
+                    None => doc.append(n, own),
+                }
+                if let Some(there) = there {
+                    doc.remove(n, there);
+                }
+            }
+        };
+        put(doc, new, self.own);
+        for (of, all) in self.pads {
+            let pad = doc.find_all(new, "pad").find(|&p| id(doc, p).as_ref() == Some(&of));
+            if let Some(pad) = pad {
+                put(doc, pad, all);
+            }
+        }
+        for word in self.words {
+            if let Some(attr) = doc.find(new, "attr")
+                && !doc.args(attr).any(|a| doc.raw(a) == word)
+            {
+                let word = doc.new_atom(word);
+                doc.append(attr, word);
+            }
+        }
     }
 }
 

@@ -174,7 +174,7 @@ fn a_sign_in_the_bar_says_it_once_and_waits() {
 #[test]
 fn the_sign_moves_nothing_but_the_search() {
     let mut p = person();
-    let names = ["Show the whole board", "Flip the board over", "Hide or show panels"];
+    let names = ["Zoom to fit", "Flip board view", "Hide or show panels"];
     let places = |p: &Person| names.map(|n| p.app.place_of_button(n));
     let before = places(&p);
     assert!(before.iter().all(Option::is_some), "{before:?}");
@@ -191,7 +191,7 @@ fn the_sign_moves_nothing_but_the_search() {
 fn the_sign_stays_under_the_pointer_when_the_next_step_changes() {
     let (mut p, home) = with_new_version("stays");
     let at = p.app.place_of_button("ready").unwrap();
-    let bar = p.app.place_of_button("Show the whole board").unwrap();
+    let bar = p.app.place_of_button("Zoom to fit").unwrap();
     p.does(Event::Pointer(at));
     draws_a_line(&mut p);
     // Until the checks are through, which work beside the window.
@@ -200,7 +200,7 @@ fn the_sign_stays_under_the_pointer_when_the_next_step_changes() {
         assert_eq!(p.app.place_of_button("ready"), Some(at));
         std::thread::sleep(std::time::Duration::from_millis(2));
     }
-    assert_eq!(p.app.place_of_button("Show the whole board"), Some(bar));
+    assert_eq!(p.app.place_of_button("Zoom to fit"), Some(bar));
     std::fs::remove_dir_all(home).unwrap();
 }
 

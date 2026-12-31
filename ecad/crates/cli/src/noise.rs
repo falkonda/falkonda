@@ -73,7 +73,7 @@ pub fn run(path: &str, options: &[&str]) -> crate::Outcome {
         println!("  and {} more; --all shows them", noise.signals.len() - shown);
     }
     println!("{ABOUT}");
-    println!("Not in it: supply planes that ring, regulators that ring at each edge, cables that carry\nsignals themselves, and what goes back into the supply below 30 MHz.");
+    println!("Not in it: supply planes that ring, regulators that ring at each edge, cables that carry\nsignals themselves. What goes back into the supply cable below 30 MHz: `ecad conducted`.");
     if !noise.unknown.is_empty() {
         let some: Vec<&str> = noise.unknown.iter().take(5).map(|n| name(*n)).collect();
         println!(

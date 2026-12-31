@@ -4,7 +4,7 @@ use super::Parts;
 use super::first::START;
 use super::older::SENS;
 
-const NAMES: [&str; 26] = [
+const NAMES: [&str; 28] = [
     "microphones over I2S",
     "the CAN bus",
     "sleep that keeps the radio in step",
@@ -31,6 +31,8 @@ const NAMES: [&str; 26] = [
     "sound that goes to the pins for voltages",
     "fast readings of voltages that go to memory by themselves",
     "SDIO as the one that is asked",
+    "the wave that the pins for voltages make by themselves",
+    "Bluetooth in ways other than showing itself, looking for others and talking to them",
 ];
 
 impl Parts {
@@ -53,7 +55,6 @@ impl Parts {
             0x6009_1F30..=0x6009_1F4C if has(0) => 9,
             0x6008_C000..=0x6008_DFFF if value != 0 => 10,
             0x600B_1804 if has(5) => 11,
-            0x600A_1000..=0x600A_27FF if value != 0 => 12,
             _ => return,
         };
         self.missing |= 1 << what;
@@ -71,6 +72,29 @@ impl Parts {
             0x6008_0440 if has(12) => 20,
             0x6002_B000 if !has(0) => 1,
             0x6003_1000..=0x6003_1FFF => 12,
+            _ => return,
+        };
+        self.missing |= 1 << what;
+    }
+
+    /// And for the ESP32-S2, whose parts stand at two addresses.
+    pub(super) fn see_missing_s2(&mut self, at: u32, value: u32) {
+        let has = |bit: u32| value >> bit & 1 != 0;
+        let part = |k: u32| self.own(super::older::SOUNDS[0] + k);
+        let what = match at & 0xF_FFFF {
+            _ if !matches!(at >> 20, 0x3F4 | 0x600) => return,
+            0x0_F030 if has(29) && part(0xA8) >> 5 & 1 != 0 => 17,
+            0x0_F030 if has(29) && part(0x08) >> 6 & 1 != 0 => 14,
+            0x0_F034 if has(29) => if part(0xA8) & 1 != 0 { 16 } else { 0 },
+            0x0_4F00..=0x0_4F1C if value & 0xFF != 0 => 8,
+            0x0_80F8 if has(31) => 3,
+            0x0_8108 if has(31) => 19,
+            0x0_891C if has(16) => 26,
+            0x1_3010 | 0x2_7010 if value & 0x7FFF != 0 => 7,
+            0x2_4030 | 0x2_5030 if has(30) => 6,
+            0x2_B000 if !has(0) => 1,
+            0x3_D000..=0x3_EFFF if value != 0 => 10,
+            0x4_0060 if has(12) => 23,
             _ => return,
         };
         self.missing |= 1 << what;
@@ -99,6 +123,7 @@ impl Parts {
             }
             0x4_8478 if has(31) => 22,
             0x4_8018 if has(24) => 3,
+            0x4_8898 if has(16) => 26,
             0x4_8884 if has(12) => 19,
             0x4_4F00..=0x4_4F1C if value & 0xFF != 0 => 8,
             0x5_3010 | 0x6_7010 if value & 0x7FFF != 0 => 7,
@@ -115,6 +140,10 @@ impl Parts {
 
     pub(super) fn see_bluetooth(&mut self) {
         self.missing |= 1 << 12;
+    }
+
+    pub(super) fn see_other_bluetooth(&mut self) {
+        self.missing |= 1 << 27;
     }
 
     pub fn see_vectors(&mut self) {

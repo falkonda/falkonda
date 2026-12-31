@@ -1,7 +1,7 @@
 //! What a net itself has in the maps, so that ways for many nets can be searched at the same time
 //! while all are counted.
 
-use crate::grid::{BLOCKED, FREE, Maps, NO_SHEET, Rough, SQUARE, Span, USE_BITS};
+use crate::grid::{Maps, NO_SHEET, Rough, SQUARE, Span};
 
 const NONE: usize = usize::MAX;
 
@@ -24,6 +24,27 @@ pub struct Own {
 }
 
 impl Own {
+    /// Only where a net is counted in the maps of its planes on their layers, to look at these.
+    pub fn of_planes(maps: &Maps, planes: impl Iterator<Item = (usize, usize)>, spans: &[Span]) -> Own {
+        let grid = &maps.grid;
+        let mut own = Own { tracks: vec![NONE; maps.sheets.len()], ..Own::default() };
+        let mut end = 0;
+        for sheet in planes.map(|(map, layer)| maps.number_of(map, layer)) {
+            if own.tracks[sheet] == NONE {
+                own.tracks[sheet] = end;
+                end += grid.sheet;
+            }
+        }
+        own.bits = vec![0; end.div_ceil(64)];
+        for s in spans {
+            if let Some(&start) = own.tracks.get(s.map as usize).filter(|&&t| t != NONE) {
+                let row = start + s.row as usize * grid.columns;
+                fill(&mut own.bits, row + s.from as usize, row + s.to as usize, true);
+            }
+        }
+        own
+    }
+
     /// Notes the cells of a net that were counted with `spans`. `planes` are the maps of its planes.
     pub fn mark(&mut self, maps: &Maps, net: u32, class: usize, planes: impl Iterator<Item = usize>, spans: &[Span]) {
         self.clear();
@@ -109,10 +130,7 @@ impl Own {
                 }
                 k => (maps.of_via(vias[k - 2]), self.vias[k - 2]),
             };
-            let others = |cell: usize| {
-                let owner = cells[cell] & BLOCKED;
-                (owner == FREE || owner == net).then(|| self.others(cells[cell], start + cell))
-            };
+            let others = |cell: usize| cells.is_open(cell, net).then(|| self.others(cells.uses(cell), start + cell));
             self.rough[slot][i as usize] = grid.rough(at, others);
             self.special[(slot > 1) as usize][i as usize / 64] |= 1 << (i % 64);
         }
@@ -139,10 +157,9 @@ impl Own {
         self.vias[kind]
     }
 
-    /// How many other nets are in the way in a cell, given its bit.
+    /// How many other nets are in the way in a cell, given how many are counted there and its bit.
     #[inline]
-    pub fn others(&self, cell: u32, bit: usize) -> u32 {
-        let all = cell >> USE_BITS;
+    pub fn others(&self, all: u32, bit: usize) -> u32 {
         if all == 0 { 0 } else { all - (self.bits[bit / 64] >> (bit % 64) & 1) as u32 }
     }
 

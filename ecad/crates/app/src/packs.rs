@@ -92,6 +92,9 @@ struct Sharing {
 pub(crate) struct Packs {
     rows: Vec<Row>,
     wrong: Vec<String>,
+    /// The libraries that are shared with others, in words.
+    team: String,
+    has_team: bool,
     own: Option<Result<(usize, usize), String>>,
     address: String,
     typing: Option<(Field, Line)>,
@@ -110,6 +113,7 @@ enum Pressed {
     Out(usize, bool),
     Share,
     Give,
+    Team,
     /// To write the zip and open the form.
     Form,
     Pack,
@@ -286,6 +290,16 @@ impl Packs {
             Some(Ok((s, f))) => format!("{} and {}", count(*s, "part"), count(*f, "footprint")),
         };
         ui.text(line, Side::Left, &words, text(theme::BODY, theme::QUIET));
+
+        rest.cut_top(14.0);
+        ui.text(rest.cut_top(22.0), Side::Left, "Shared with your team", body.semibold());
+        let mut line = rest.cut_top(theme::BUTTON + 4.0).inset(0.0, 2.0);
+        let label = if self.has_team { "Open…" } else { "Share with a team…" };
+        if ui.side_button("open team", line.cut_right(150.0), label) {
+            *pressed = Some(Pressed::Team);
+        }
+        line.cut_right(GAP);
+        ui.text(line, Side::Left, &self.team, text(theme::BODY, theme::QUIET));
 
         rest.cut_top(14.0);
         ui.text(rest.cut_top(22.0), Side::Left, "Packs from others", body.semibold());
@@ -507,6 +521,8 @@ impl App {
         self.packs = Some(Packs {
             rows: Vec::new(),
             wrong: Vec::new(),
+            team: App::shared_in_words(&self.crew.teams),
+            has_team: !self.crew.teams.is_empty(),
             own: None,
             address: String::new(),
             typing: None,
@@ -793,6 +809,11 @@ impl App {
                 });
             }
             Pressed::Out(i, is_out) => packs.rows[i].is_out = is_out,
+            Pressed::Team => {
+                self.close_packs();
+                self.open_team();
+            }
+
             Pressed::Share => {
                 let all = store.and_then(|s| s.libraries().ok()).unwrap_or_default();
                 packs.typing = None;
