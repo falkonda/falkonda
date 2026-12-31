@@ -109,6 +109,8 @@ Falkonda's own.
 
 *Comes after 0.8.0.*
 
+![The slot gets the keys Y and S, and they work at once](../pictures/own-keys.webp)
+
 1. Open **Keyboard shortcuts** with `Ctrl K` and "keys". It shows the keys of every tool.
 2. Click on them and press others: one, or up to three one after the other, such as `P` and then `W`.
 
