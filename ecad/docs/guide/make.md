@@ -148,8 +148,8 @@ shorted. A net that no needle can touch stays untested. It pays for larger numbe
 2. Choose who tests. **A frame of needles** touches all nets at once, in seconds, but it is made and paid for this one
    board. **Flying needles** touch a few at a time. That takes minutes for each board and needs no frame.
 3. Look at the picture and the list: how many nets are reached, and why not the others.
-4. **Add new spots** puts bare spots of copper where nothing can be touched yet, with a short track or a via if one is
-   needed. Undo takes them back.
+4. The button at the bottom right adds new spots: bare copper where nothing can be touched yet, with a short track or a
+   via if one is needed. Undo takes them back.
 5. **Save the list** writes all needles with their places into `my-board-probes.csv`, for whoever builds the frame.
 
 - A frame mostly touches the back. **The front** and **Both** are there too, but a frame for both sides costs more.
