@@ -16,5 +16,5 @@ lazy_async_image = true
 [extra]
 repository = "https://github.com/falkonda/falkonda"
 # What Google Search Console and Bing Webmaster Tools give to prove whose website this is: the text in `content="..."`. Empty: no tag.
-google = ""
+google = "FZomub9A7LqTxblFqjuGA_foDMw1yCeTNYa-bA6Lm2A"
 bing = ""
