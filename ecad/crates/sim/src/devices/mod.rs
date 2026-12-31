@@ -4,6 +4,7 @@
 //! side. The equations of the semiconductors are those of ngspice.
 
 mod bipolar;
+mod bsim3;
 mod channel;
 mod diode;
 mod formula;
@@ -292,6 +293,10 @@ impl<'a> Setup<'a> {
             return Ok(Box::new(vdmos::Vdmos::new(self, element)));
         }
         let level = self.model(element).or("level", 1.0) as i64;
+        // The usual numbers of BSIM3: of PSpice, of others, and of HSPICE.
+        if [7, 8, 49].contains(&level) {
+            return Ok(Box::new(bsim3::Bsim3::new(self, element)?));
+        }
         Ok(Box::new(mosfet::Mosfet::new(self, element, level)?))
     }
 
