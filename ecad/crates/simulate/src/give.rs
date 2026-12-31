@@ -187,6 +187,7 @@ impl Offer {
             (r, true) if r == "ANODE" => "A".to_owned(),
             (r, _) => r,
         };
+        let has_pair = self.sockets.iter().any(|s| role(&s.name) == "IN-") || self.joints.iter().any(|j| role(&j.says) == "IN-" || role(&j.name) == "IN-");
         // First by what they are called, then by what they are for.
         for step in 0..3 {
             for at in 0..self.joints.len() {
@@ -201,8 +202,12 @@ impl Offer {
                     let is_same = match step {
                         0 => s.name.eq_ignore_ascii_case(&j.name) && !s.name.is_empty() && s.name != "~",
                         1 => own.contains(&theirs),
-                        // A chip with one supply has its ground where another one has the lower supply.
-                        _ => ["GND", "V-"].contains(&&*theirs) && own.iter().any(|o| ["GND", "V-"].contains(&&**o)),
+                        // A chip with one supply has its ground where another one has the lower supply, and one
+                        // without a second input is fed by its only one.
+                        _ => {
+                            let both = |all: &[&str]| all.contains(&&*theirs) && own.iter().any(|o| all.contains(&&**o));
+                            both(&["GND", "V-"]) || !has_pair && both(&["IN", "IN+", "V+"])
+                        }
                     };
                     is_same && free(&self.joints, i)
                 };
@@ -427,11 +432,11 @@ fn role(text: &str) -> String {
     let plain: String = upper.chars().filter(|c| c.is_ascii_alphanumeric() || matches!(c, '+' | '-')).collect();
     let bare = plain.replace(['+', '-'], "");
     let has = |words: &[&str]| words.iter().any(|w| bare.contains(w));
-    if has(&["NONINV"]) {
-        return "IN+".to_owned();
-    }
-    if has(&["INVERTING"]) {
-        return "IN-".to_owned();
+    // Not `feedback for the inverting input`, which is another pin.
+    match &*bare {
+        "NONINVERTINGINPUT" | "NONINVERTING" | "NONINVINPUT" | "NONINV" => return "IN+".to_owned(),
+        "INVERTINGINPUT" | "INVERTING" | "INVINPUT" => return "IN-".to_owned(),
+        _ => {}
     }
     if has(&["SUPPLY", "POWER", "RAIL"]) {
         if has(&["POS"]) || plain.starts_with('+') || plain.ends_with('+') || has(&["VCC", "VDD"]) {
@@ -487,6 +492,7 @@ fn labels(text: &str, name: &str, nodes: &[String]) -> Vec<String> {
             ladder(&all, nodes.len())
                 .or_else(|| below_each_other(&all, nodes))
                 .or_else(|| in_order(&all, nodes.len()))
+                .or_else(|| last_line(&all, nodes.len()))
                 .or_else(|| one_by_one(&all, nodes))
         })
         .unwrap_or(none)
@@ -547,6 +553,14 @@ fn in_order(lines: &[String], count: usize) -> Option<Vec<String>> {
     (out.len() == count).then_some(out)
 }
 
+/// Names right above the nodes themselves. Any sentence could stand there, so some have to be known.
+fn last_line(lines: &[String], count: usize) -> Option<Vec<String>> {
+    const KNOWN: [&str; 14] = ["IN+", "IN-", "V+", "V-", "GND", "OUT", "IN", "C", "B", "E", "G", "D", "S", "EN"];
+    let names: Vec<String> = lines.last()?.split_whitespace().map(str::to_owned).collect();
+    let known = names.iter().filter(|n| KNOWN.contains(&&*role(n))).count();
+    (names.len() == count && known >= 2 && 3 * known >= count).then_some(names)
+}
+
 /// `IN1: Noninverting input 1`, `1 = +IN`, `Pin 3 OUT`, a line for each node.
 fn one_by_one(lines: &[String], nodes: &[String]) -> Option<Vec<String>> {
     let mut out = vec![String::new(); nodes.len()];
@@ -586,6 +600,9 @@ mod tests {
         assert_eq!(read(lines, "AMP", "1 2 3 33 12 9"), ["+IN", "-IN", "CL", "OUT", "+VS", "-VS"]);
         let bare = "* BEGIN OPAMP MACROMODEL A5\n* PINOUT ORDER  +IN -IN OUT\n* PINOUT ORDER CONTINUED  +VS -VS\n.SUBCKT A5 1 2 3 36 37\n";
         assert_eq!(read(bare, "A5", "1 2 3 36 37"), ["+IN", "-IN", "OUT", "+VS", "-VS"]);
+        let above = "* MODELS BY SOMEBODY\n***   NC1 CLMINUS VSMINUS OUT VSPLUS INN INP  ****\n.SUBCKT A9 1 2 3 4 5 6 7\n";
+        assert_eq!(read(above, "A9", "1 2 3 4 5 6 7")[4..], ["VSPLUS", "INN", "INP"]);
+        assert_eq!(role("Feedback pin for Inverting input"), "FEEDBACKPINFORINVERTINGINPUT");
         let list = "* --- IN1: Noninverting input 1\n* --- OUT1: Output 1\n* --- V+ (VCC): Positive power supply\n.subckt T IN1 OUT1 V+\n";
         assert_eq!(read(list, "T", "IN1 OUT1 V+")[..2], ["Noninverting input 1", "Output 1"]);
         assert_eq!(read("* Revision 2 of 2009\n.subckt T 1 2\n", "T", "1 2"), ["", ""]);
