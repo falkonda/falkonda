@@ -67,7 +67,7 @@ fn write(out: &str, pages: Vec<Page>) -> crate::Outcome {
     let path = Path::new(out);
     match path.extension().and_then(|e| e.to_str()) {
         Some("pdf") => {
-            std::fs::write(path, pdf(&pages))?;
+            ecad_sexpr::save(path, pdf(&pages))?;
             println!("wrote {out}: {} pages", pages.len());
         }
         Some("svg") => {
@@ -78,7 +78,7 @@ fn write(out: &str, pages: Vec<Page>) -> crate::Outcome {
                     1 => path.to_path_buf(),
                     _ => path.with_file_name(format!("{name}-{}.svg", i + 1)),
                 };
-                std::fs::write(&path, svg(page))?;
+                ecad_sexpr::save(&path, svg(page))?;
                 println!("wrote {}: {}", path.display(), page.title);
             }
         }

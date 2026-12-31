@@ -325,7 +325,7 @@ fn list(ui: &mut Ui, area: Area, page: &mut Balance, found: &Found, plan: &Plan,
     ui.scrolled("balance", area, |ui, mut inside| {
         let top = inside.y;
         inside.w -= 10.0;
-        ui.text(inside.cut_top(22.0), Side::Left, "LAYERS THAT GET DOTS", small.semibold());
+        ui.text(inside.cut_top(22.0), Side::Left, "Layers that get dots", small.semibold());
         for s in &plan.look.sheets {
             let mut row = inside.cut_top(42.0);
             let name = found.name(s.layer);

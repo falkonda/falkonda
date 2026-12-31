@@ -3,12 +3,12 @@
 use crate::choose::Chosen;
 use crate::{ERROR, MM, Machine, New, On, Probe, Why, Wish};
 use ecad_arrange::labels;
-use ecad_board::{Board, Footprint, Layer, NetId, Pad, PadKind, PadShape, Zone};
+use ecad_board::{Board, Footprint, Layer, NetId, Pad, PadKind, PadShape, Track, Via, Zone};
 use ecad_geom::{Nm, Pt, Rect, pt};
 use ecad_poly::{Segment, edges};
 use ecad_route::Router;
 use ecad_shape::item::{Outlines, pad_center, poured};
-use ecad_shape::{Area, Shape};
+use ecad_shape::{Area, Shape, Tree};
 use std::collections::{BTreeMap, HashMap, HashSet};
 
 /// Needles need no hole, but a wide one takes the point of a needle in.
@@ -34,6 +34,14 @@ struct Body {
     mm: f64,
 }
 
+/// The copper of a net.
+#[derive(Default)]
+struct Own<'a> {
+    tracks: Vec<&'a Track>,
+    vias: Vec<&'a Via>,
+    pads: Vec<&'a Pad>,
+}
+
 pub(crate) struct Field<'a> {
     board: &'a Board,
     wish: &'a Wish,
@@ -42,8 +50,12 @@ pub(crate) struct Field<'a> {
     outline: ecad_poly::PolySet,
     /// The copper of poured areas on each layer.
     poured: Vec<(Layer, NetId, Area)>,
-    /// What is printed on each side, with its bounds.
-    print: Vec<(Layer, Rect, Shape)>,
+    /// What is printed on each side.
+    print: Vec<(Layer, Vec<Shape>, Tree)>,
+    /// Where the bodies on each side keep needles away.
+    kept: Vec<(Layer, Vec<usize>, Tree)>,
+    /// The tracks, vias and pads of each net.
+    nets: HashMap<NetId, Own<'a>>,
 }
 
 /// A place, and how much there is against it. Less is better.
@@ -104,11 +116,21 @@ impl<'a> Field<'a> {
         let mut print = Vec::new();
         for (side, silk) in [(Layer::F_CU, Layer::F_SILK), (Layer::B_CU, Layer::B_SILK)] {
             if wish.sides.layers().contains(&side) {
-                let shapes = outlines.on(silk).map(|i| outlines.shape(i, silk));
-                print.extend(shapes.map(|s| (side, s.bounds(), s)).filter(|p| !p.1.is_empty()));
+                let shapes: Vec<Shape> = outlines.on(silk).map(|i| outlines.shape(i, silk)).collect();
+                let bounds: Vec<Rect> = shapes.iter().map(Shape::bounds).collect();
+                print.push((side, shapes, Tree::new(&bounds)));
             }
         }
-        Field { board, wish, bodies, edge, outline, poured, print }
+        let kept = [Layer::F_CU, Layer::B_CU].map(|side| {
+            let own: Vec<usize> = (0..bodies.len()).filter(|&i| bodies[i].side == side).collect();
+            let around: Vec<Rect> = own.iter().map(|&i| bodies[i].around.grown(bodies[i].off)).collect();
+            (side, own, Tree::new(&around))
+        });
+        let mut nets: HashMap<NetId, Own> = HashMap::new();
+        board.tracks.iter().for_each(|t| nets.entry(t.net).or_default().tracks.push(t));
+        board.vias.iter().for_each(|v| nets.entry(v.net).or_default().vias.push(v));
+        board.footprints.iter().flat_map(|f| &f.pads).for_each(|p| nets.entry(p.net).or_default().pads.push(p));
+        Field { board, wish, bodies, edge, outline, poured, print, kept: kept.into(), nets }
     }
 
     /// Parts that the frame has to make room for.
@@ -129,7 +151,9 @@ impl<'a> Field<'a> {
             }
             distance(&b.around, at) < f64::from(b.off)
         };
-        if let Some(b) = self.bodies.iter().filter(|b| b.side == side).find(is_in) {
+        let kept = self.kept.iter().filter(|k| k.0 == side);
+        let near = kept.flat_map(|(_, own, tree)| tree.find(&Rect { min: at, max: at }).into_iter().map(|k| &self.bodies[own[k]]));
+        if let Some(b) = near.into_iter().find(is_in) {
             return Err(Why::Part(self.board.footprints[b.part].reference().to_owned()));
         }
         if !self.outline.is_empty()
@@ -166,12 +190,13 @@ impl<'a> Field<'a> {
     fn is_printed(&self, side: Layer, at: Pt, wide: Nm) -> bool {
         let spot = Shape::Circle { center: at, radius: wide / 2 + 50_000 };
         let around = spot.bounds();
-        self.print.iter().any(|(on, bounds, s)| *on == side && bounds.touches(&around) && s.touches(&spot, 0))
+        let on_side = self.print.iter().filter(|p| p.0 == side);
+        on_side.into_iter().any(|(_, shapes, tree)| tree.find(&around).into_iter().any(|i| shapes[i].touches(&spot, 0)))
     }
 
     /// Whether a track of the net runs through this place anyway.
     fn is_on_track(&self, net: NetId, layer: Layer, at: Pt) -> bool {
-        let own = self.board.tracks.iter().filter(|t| t.net == net && t.layer == layer && t.mid.is_none());
+        let own = self.nets.get(&net).map_or(&[][..], |n| &n.tracks).iter().filter(|t| t.layer == layer && t.mid.is_none());
         own.into_iter().any(|t| Segment { a: t.start, b: t.end }.distance_to(at) <= t.width / 4)
     }
 
@@ -255,7 +280,8 @@ impl<'a> Field<'a> {
     /// Where a new spot can begin: along tracks, at vias and at pads, on this side.
     fn copper(&self, net: NetId, side: Layer) -> Vec<(Pt, Option<Nm>)> {
         let mut out: Vec<(Pt, Option<Nm>)> = Vec::new();
-        for t in self.board.tracks.iter().filter(|t| t.net == net && t.layer == side) {
+        let Some(own) = self.nets.get(&net) else { return out };
+        for t in own.tracks.iter().filter(|t| t.layer == side) {
             let mid = t.mid.unwrap_or(t.end);
             for (a, b) in [(t.start, mid), (mid, t.end)] {
                 let long = (b - a).vec().length();
@@ -269,10 +295,10 @@ impl<'a> Field<'a> {
                 }
             }
         }
-        let vias = self.board.vias.iter().filter(|v| v.net == net && (v.top == side || v.bottom == side));
+        let vias = own.vias.iter().filter(|v| v.top == side || v.bottom == side);
         out.extend(vias.filter(|v| v.drill <= HOLE).map(|v| (v.position, None)));
-        for p in self.board.footprints.iter().flat_map(|f| &f.pads) {
-            if p.net == net && p.layers.contains(side) && p.kind != PadKind::Mechanical {
+        for p in &own.pads {
+            if p.layers.contains(side) && p.kind != PadKind::Mechanical {
                 out.push((pad_center(p, p.stack.on(side)), None));
             }
         }
@@ -291,6 +317,7 @@ impl<'a> Field<'a> {
         let all: Vec<Layer> = self.board.layers.iter().map(|l| l.layer).filter(|l| l.is_copper()).collect();
         let wish = self.wish;
         let mut clear: HashMap<(Layer, Nm, Nm), Option<(New, f64)>> = HashMap::new();
+        let copper: Vec<(Layer, Vec<(Pt, Option<Nm>)>)> = all.iter().map(|&l| (l, self.copper(net, l))).collect();
         let mut best: Option<(f64, Probe)> = None;
         // Straight out, and in between.
         let ways: Vec<(f64, f64)> = (0..16).map(|i| (f64::from(i) * std::f64::consts::PI / 8.0).sin_cos()).collect();
@@ -298,8 +325,8 @@ impl<'a> Field<'a> {
         let rings = std::iter::once(0.0).chain((0..).map(|i| first + f64::from(i) * STEP).take_while(|r| *r <= f64::from(reach)));
         for ring in rings {
             for &side in wish.sides.layers() {
-                let from = all.iter().copied().filter(|l| (*l != side) == over);
-                for (layer, (from, track)) in from.flat_map(|l| self.copper(net, l).into_iter().map(move |c| (l, c))) {
+                let from = copper.iter().filter(|(l, _)| (*l != side) == over);
+                for (layer, (from, track)) in from.flat_map(|(l, all)| all.iter().map(move |c| (*l, *c))) {
                     let ways = if ring == 0.0 { &ways[..1] } else { &ways[..] };
                     for (dy, dx) in ways {
                         let at = pt(from.x + (dx * ring).round() as Nm, from.y + (dy * ring).round() as Nm);

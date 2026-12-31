@@ -51,8 +51,8 @@ impl BarcodeDrawing {
             let area = bounds(&strokes);
             if !area.is_empty() {
                 let by = pt(
-                    (symbol.min.x + symbol.max.x) / 2 - (area.min.x + area.max.x) / 2,
-                    symbol.max.y - area.min.y + TEXT_GAP,
+                    symbol.min.x.midpoint(symbol.max.x) - area.min.x.midpoint(area.max.x),
+                    symbol.max.y.saturating_sub(area.min.y) + TEXT_GAP,
                 );
                 for p in strokes.iter_mut().flatten() {
                     (p.x, p.y) = (p.x + by.x as i64, p.y + by.y as i64);

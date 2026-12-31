@@ -22,7 +22,7 @@ pub fn run(file: &str, words: &[&str]) -> crate::Outcome {
     let Some(from) = from else {
         let all = write_csv(&table(&design, &groups(&design, !each)));
         match out {
-            Some(out) => std::fs::write(out, all).map_err(|e| format!("{out}: {e}"))?,
+            Some(out) => ecad_sexpr::save(out, all).map_err(|e| format!("{out}: {e}"))?,
             None => print!("{all}"),
         }
         match without_number(&design) {

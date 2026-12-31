@@ -250,7 +250,7 @@ fn write_points(doc: &mut Doc, mark: &Mark, to: &[Pt]) {
         }
         ("circle", &[m, on]) => {
             set("center", m);
-            let radius = f64::from(on.x - m.x).hypot(f64::from(on.y - m.y)).round() as i32;
+            let radius = (f64::from(on.x) - f64::from(m.x)).hypot(f64::from(on.y) - f64::from(m.y)).round() as i32;
             set_number(doc, node, "radius", 0, &format_mm(radius.max(1)));
         }
         ("text", &[a]) => set("at", a),
@@ -695,7 +695,7 @@ impl SymbolDraft {
                 format!("(rectangle (start {}) (end {}) {line})", xy(*a), xy(*b))
             }
             NewShape::Circle(m, on) => {
-                let radius = f64::from(on.x - m.x).hypot(f64::from(on.y - m.y)).round() as i32;
+                let radius = (f64::from(on.x) - f64::from(m.x)).hypot(f64::from(on.y) - f64::from(m.y)).round() as i32;
                 if radius == 0 {
                     return wrong("This circle has no size");
                 }

@@ -236,7 +236,7 @@ fn overlap(level: Level, [a, b]: [&Footprint; 2], [ra, rb]: [Rect; 2]) -> Tip {
         min: pt(ra.min.x.max(rb.min.x), ra.min.y.max(rb.min.y)),
         max: pt(ra.max.x.min(rb.max.x), ra.max.y.min(rb.max.y)),
     };
-    let at = pt((common.min.x + common.max.x) / 2, (common.min.y + common.max.y) / 2);
+    let at = pt(common.min.x.midpoint(common.max.x), common.min.y.midpoint(common.max.y));
     Tip::new("overlap", level, title).says(says).lesson("courtyard").about([a.node, b.node]).at(at)
 }
 

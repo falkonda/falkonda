@@ -184,8 +184,8 @@ impl Piece {
                 if a.x == b.x || at < a.x.min(b.x) || at > a.x.max(b.x) {
                     continue;
                 }
-                let part = f64::from(at - a.x) / f64::from(b.x - a.x);
-                let y = a.y + (f64::from(b.y - a.y) * part).round() as Nm;
+                let part = (f64::from(at) - f64::from(a.x)) / (f64::from(b.x) - f64::from(a.x));
+                let y = a.y + ((f64::from(b.y) - f64::from(a.y)) * part).round() as Nm;
                 let deep = match side {
                     Side::Left => y - self.bounds.min.x,
                     Side::Right => self.bounds.max.x - y,

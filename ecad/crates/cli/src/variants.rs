@@ -108,7 +108,7 @@ pub fn run(schematic: &str, words: &[&str]) -> crate::Outcome {
     }
     crate::files::keep_pages(&design);
     for (path, page) in design.changed_pages() {
-        std::fs::write(path, page.doc.write(Default::default()))?;
+        ecad_sexpr::save(path, page.doc.write(Default::default()))?;
     }
     design.save_variants()?;
     list(&design)

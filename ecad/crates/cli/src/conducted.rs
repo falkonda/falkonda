@@ -168,7 +168,7 @@ fn write_table(file: &str, entry: &Entry, rule: Rule, filter: Option<Filter>) ->
         let limit = rule.at(l.hertz).map_or(String::new(), |l| format!("{:.1}", l.mean));
         let _ = writeln!(text, "{:.4},{:.1},{:.1},{:.1},{after},{limit}", l.hertz / 1e6, l.level, l.apart, l.alike);
     }
-    std::fs::write(file, text)?;
+    ecad_sexpr::save(file, text)?;
     println!("\nSaved {file}");
     Ok(())
 }

@@ -107,7 +107,7 @@ pub fn run(words: &[&str]) -> Outcome {
     crate::files::keep_pages(&design);
     for (i, (path, _)) in design.pages.iter().enumerate() {
         if design.is_used(i) && old.get(i) != Some(&new[i]) {
-            std::fs::write(path, &new[i])?;
+            ecad_sexpr::save(path, &new[i])?;
             eprintln!("saved {}", path.display());
         }
     }

@@ -8,10 +8,12 @@ mod ids;
 pub mod markup;
 mod parse;
 mod string;
+mod save;
 mod write;
 
 pub use ids::id_from;
 pub use parse::{Error, ErrorKind};
+pub use save::{save, save_all};
 pub use string::{escape, is_atom, unescape};
 pub use write::Style;
 

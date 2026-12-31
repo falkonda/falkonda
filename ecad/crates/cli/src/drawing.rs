@@ -24,11 +24,11 @@ fn write(board: &Board, name: &str, day: &str, out: &str) -> Outcome {
     let all = ecad_drawing::drawings(board, name, day);
     let path = Path::new(out);
     if out.to_lowercase().ends_with(".pdf") {
-        std::fs::write(path, ecad_drawing::as_pdf(&all))?;
+        ecad_sexpr::save(path, ecad_drawing::as_pdf(&all))?;
     } else {
         let stem = path.file_stem().unwrap_or_default().to_string_lossy();
         for (i, d) in all.iter().enumerate() {
-            std::fs::write(path.with_file_name(format!("{stem}-{}.svg", i + 1)), d.svg())?;
+            ecad_sexpr::save(path.with_file_name(format!("{stem}-{}.svg", i + 1)), d.svg())?;
         }
     }
     println!("wrote {out}");
