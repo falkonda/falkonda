@@ -70,6 +70,9 @@ impl Converter<'_> {
         f.key = format!("part {i}");
         f.position = point(p.place.int(4), p.place.int(5));
         f.angle = angle.normalized();
+        for t in &mut f.texts {
+            t.angle = (t.angle + f.angle).normalized();
+        }
         if back {
             // Theirs are turned over from left to right, ours from top to bottom.
             turn_half(&mut f);
@@ -204,6 +207,7 @@ pub fn pattern_shape(kind: i64, own: Vec<ecad_geom::Pt>, fixed: [ecad_geom::Pt; 
             scale: real(r.int(13)),
             angle: Angle::ZERO,
             inverted: false,
+            mirror: None,
         },
     })
 }
@@ -222,7 +226,6 @@ fn turn_half(f: &mut Footprint) {
     }
     for t in f.fields.iter_mut().map(|f| &mut f.text).chain(&mut f.texts) {
         t.position = turn(t.position);
-        t.angle = (t.angle + half).normalized();
     }
     for z in &mut f.zones {
         z.outline.iter_mut().for_each(|c| *c = map_chain(c, &turn));

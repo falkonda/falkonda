@@ -2,7 +2,7 @@
 //! turned.
 
 use crate::design::{Bore, Kind, Lettering, Pad, PadForm, Pattern, Place, Shape};
-use ecad_geom::{Arc, Chain, Fill, Geometry, HAlign, Nm, Pt, VAlign, pt};
+use ecad_geom::{Angle, Arc, Chain, Fill, Geometry, HAlign, Nm, Pt, VAlign, pt};
 use ecad_import::board::{self, *};
 use ecad_import::{Level, Report, file_name, letters};
 use ecad_poly::PolySet;
@@ -50,20 +50,30 @@ impl Lettering {
         let words = letters::plain(self.text.trim_end());
         let mut wide = high as f64 * self.scale.clamp(0.1, 10.0);
         let longest = |x: Nm| {
-            let all = words.lines().map(|l| ecad_text::advance(l, pt(x, high)));
-            all.max().unwrap_or(0)
+            let style = ecad_text::Style {
+                size: pt(x, high),
+                pen: 0,
+                angle: Angle::ZERO,
+                mirror: false,
+                italic: false,
+                h_align: ecad_text::Align::Center,
+                v_align: ecad_text::Align::Center,
+                line_spacing: 1.0,
+            };
+            let room = ecad_text::bounds(&words, Pt::default(), &style);
+            room.max.x - room.min.x
         };
         let own = longest(wide as Nm);
         if let Some(width) = width.filter(|w| *w > 0 && own > 0) {
             // Other letters are a little wider or narrower, but not by much more than this.
-            wide *= (f64::from(width) / f64::from(own)).clamp(0.6, 1.6);
+            wide *= ((f64::from(width) - em * PEN) / f64::from(own)).clamp(0.6, 1.6);
         }
         let rise = pt(0, -(em * RISE).round() as Nm).rotated(self.angle);
         Text {
             angle: self.angle,
             size: pt(wide.round() as Nm, high),
             thickness: Some((em * PEN).round() as Nm),
-            mirror: layer.is_back(),
+            mirror: self.mirror.unwrap_or(layer.is_back()),
             knockout: self.inverted,
             h_align: HAlign::Center,
             v_align: VAlign::Center,

@@ -2,7 +2,7 @@ use ecad_diptrace::binary::{board, bytes::Bytes, details};
 fn main() {
     for f in std::env::args().skip(1) {
         let data = std::fs::read(&f).unwrap();
-        let mut b = Bytes { data: &data, at: 8, wide: false };
+        let mut b = Bytes { data: &data, at: 8, wide: true };
         let Some(d) = board::read(&mut b) else { println!("{f} no"); continue };
         let e = details::read(&mut b, &d);
         println!("== {} v{} layers {} widths {:?}", f.rsplit('/').next().unwrap(), d.version, d.layers.len(), e.widths);

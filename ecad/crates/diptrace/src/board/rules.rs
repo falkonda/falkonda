@@ -33,18 +33,26 @@ impl Converter<'_> {
             let via = c.vias.first().map_or(0, |v| v.int(0)).max(0) as usize;
             let via = self.file.vias.get(via).or(self.file.vias.first());
             let name = c.row.text(0).trim();
+            let checked = out.minimum.clearance;
+            let mut clearance = get(3).or(checked);
+            if i == 0 && checked.is_some_and(|c| clearance > Some(c)) {
+                let text = "DipTrace routes with a larger distance than it checks for. The one that it checks is the rule here";
+                let mm = |v: Option<Nm>| ecad_geom::format_mm(v.unwrap_or(0));
+                self.report.item(Level::Changed, text, format!("{} mm, {} mm", mm(clearance), mm(checked)));
+                clearance = checked;
+            }
             let nets = self.file.nets.iter().enumerate().filter(|(_, n)| i > 0 && n.row.int(6) == i as i64);
             let nets: Vec<String> = nets.map(|(n, _)| self.board.nets[self.nets[n]].clone()).collect();
             out.classes.push(NetClass {
                 name: if i == 0 { "Default".to_owned() } else { name.to_owned() },
-                clearance: get(3).or(out.minimum.clearance),
+                clearance,
                 track_width: get(0).or_else(|| self.usual_width(i)),
                 via_diameter: via.and_then(|v| length(v, 2)),
                 via_hole: via.and_then(|v| length(v, 3)),
                 nets,
                 ..NetClass::default()
             });
-            if c.layers.len() > 1 && c.layers.iter().any(|l| (0..25).any(|n| l.int(n) != c.layers[0].int(n))) {
+            if !c.row.flag(2) && c.layers.iter().any(|l| (0..25).any(|n| l.int(n) != c.layers[0].int(n))) {
                 let text = "Net classes with other widths and distances on each layer. The first ones are used";
                 self.report.item(Level::Lost, text, name);
             }

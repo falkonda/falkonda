@@ -153,6 +153,8 @@ pub struct Lettering {
     pub scale: f64,
     pub angle: Angle,
     pub inverted: bool,
+    /// Reads from the other side. Without it texts go by their layer.
+    pub mirror: Option<bool>,
 }
 
 impl Default for Lettering {
@@ -165,6 +167,7 @@ impl Default for Lettering {
             scale: 1.0,
             angle: Angle::ZERO,
             inverted: false,
+            mirror: None,
         }
     }
 }

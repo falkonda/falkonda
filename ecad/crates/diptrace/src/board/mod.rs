@@ -65,7 +65,10 @@ impl<'a> Converter<'a> {
             nets: vec![String::new()],
             precision: 100,
             thickness: 1_600_000,
-            tented: (false, false),
+            tented: (true, true),
+            // The program asks for it when it makes Gerber files, and this is what it proposes.
+            mask_margin: 100_000,
+            paste_margin: -100_000,
             origin: Some(Pt::default()),
             ..Board::default()
         };
@@ -377,7 +380,8 @@ fn free_shape(s: &Item) -> Option<Shape> {
             is_vector: s.text.flag(4),
             size: s.row.int(7) as f64,
             scale: real(s.text.int(6)),
-            angle: quarters(s.row.int(5)),
+            angle: quarters(s.row.int(2)),
+            mirror: Some(s.row.int(5) != 0),
             inverted: s.text.flag(2),
         },
     })

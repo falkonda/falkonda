@@ -12,7 +12,7 @@ use ecad_import::board::{Footprint, Layer};
 struct Mark {
     field: &'static str,
     align: i64,
-    /// Turns with the part. Otherwise it is always horizontal.
+    /// Can stand upright beside a tall part. Otherwise it is always horizontal.
     turns: bool,
     /// To the right and up.
     shift: (Nm, Nm),
@@ -72,17 +72,14 @@ impl Converter<'_> {
             let mut letters = Lettering { text: field.text.text.clone(), size: s.int(5) as f64, is_vector: true, ..Lettering::default() };
             letters.scale = 1.0;
             let (w, h) = (f64::from(nm(size.0)), f64::from(nm(size.1)));
-            // Texts are never upside down.
-            let turned = Angle((angle.0 + 89.99).rem_euclid(180.0) - 89.99);
-            let (frame, w, h) = if m.turns {
-                (turned, w, h)
-            } else {
-                let (sin, cos) = angle.0.to_radians().sin_cos();
-                let (sin, cos) = (sin.abs(), cos.abs());
-                (Angle::ZERO, w * cos + h * sin, w * sin + h * cos)
-            };
             let size = letters.text(Pt::default(), None, layer).size;
             let wide = f64::from(ecad_text::advance(&letters.text, size));
+            let (sin, cos) = angle.0.to_radians().sin_cos();
+            let (sin, cos) = (sin.abs(), cos.abs());
+            let (w, h) = (w * cos + h * sin, w * sin + h * cos);
+            // A name that is longer than the part goes along its longer side.
+            let is_upright = m.turns && h > w && wide > w;
+            let (frame, w, h) = if is_upright { (Angle(90.0), h, w) } else { (Angle::ZERO, w, h) };
             let line = f64::from(letters.line());
             let (x, y) = match m.align {
                 CENTER => (0.0, 0.0),
@@ -91,12 +88,11 @@ impl Converter<'_> {
                 RIGHT => ((w + wide) / 2.0, 0.0),
                 _ => (0.0, -(h + line) / 2.0),
             };
-            let shift = pt(m.shift.0, -m.shift.1).rotated(if m.turns { angle } else { Angle::ZERO });
+            let shift = pt(m.shift.0, -m.shift.1).rotated(frame);
             let at = pt(x.round() as Nm, y.round() as Nm).rotated(frame) + shift;
             letters.angle = frame;
             let mut text = letters.text(at, None, layer);
             text.position = text.position.rotated(-f.angle);
-            text.angle = (text.angle - f.angle).normalized();
             field.text = text;
         }
     }
