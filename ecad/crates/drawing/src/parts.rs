@@ -34,7 +34,16 @@ struct Part<'a> {
     body: Rect,
 }
 
-fn part(index: usize, f: &Footprint, side: Layer) -> Part<'_> {
+/// The body of a part, as seen from above it.
+pub struct Body {
+    /// In the file's coordinates.
+    pub lines: Vec<Vec<Pt>>,
+    pub bounds: Rect,
+    /// Whether it is drawn as such, on the Fab layer. Else it is the courtyard, or a box round the pads.
+    pub is_drawn: bool,
+}
+
+pub fn body(f: &Footprint, side: Layer) -> Body {
     let front = side == Layer::F_CU;
     let (fab, yard) = if front { (Layer::F_FAB, Layer::F_COURTYARD) } else { (Layer::B_FAB, Layer::B_COURTYARD) };
     let on = |layer: Layer| -> Vec<Vec<Pt>> {
@@ -48,7 +57,8 @@ fn part(index: usize, f: &Footprint, side: Layer) -> Part<'_> {
         !r.is_empty() && w.min(h) > 0.1 && w * h >= 0.2 * pw * ph
     };
     let mut drawn = on(fab);
-    if !is_body(box_of(&drawn)) {
+    let is_drawn = is_body(box_of(&drawn));
+    if !is_drawn {
         drawn = on(yard);
     }
     let mut body = box_of(&drawn);
@@ -60,7 +70,12 @@ fn part(index: usize, f: &Footprint, side: Layer) -> Part<'_> {
         let (a, b) = (body.min, body.max);
         drawn = vec![vec![a, Pt { x: b.x, y: a.y }, b, Pt { x: a.x, y: b.y }, a]];
     }
-    Part { index, footprint: f, lines: drawn, body }
+    Body { lines: drawn, bounds: body, is_drawn }
+}
+
+fn part(index: usize, f: &Footprint, side: Layer) -> Part<'_> {
+    let Body { lines, bounds, .. } = body(f, side);
+    Part { index, footprint: f, lines, body: bounds }
 }
 
 /// How large the name can be inside of a body of this size on paper, and whether it stands upright.
@@ -132,7 +147,7 @@ impl<'a> Side<'a> {
             for line in &p.lines {
                 s.canvas.line(&v.all(line), THIN * 0.7);
             }
-            if let Some(ends) = bar(f, side) {
+            if let Some(ends) = bar(facts.board, f, side) {
                 s.canvas.line(&ends.map(|p| v.at(p)), THICK);
             }
             if f.pads.len() > 2
@@ -202,13 +217,11 @@ pub fn draw(facts: &Facts, side: Layer, page: [usize; 2], change: &SheetChange) 
 }
 
 /// A line beside the first pad of a diode or a capacitor with a plus side, away from the other pad.
-fn bar(f: &Footprint, side: Layer) -> Option<[Vec2; 2]> {
+fn bar(board: &Board, f: &Footprint, side: Layer) -> Option<[Vec2; 2]> {
     let pads: Vec<_> = f.pads.iter().filter(|p| p.kind != PadKind::Mechanical).collect();
     let [a, b] = pads[..] else { return None };
-    let name = f.lib_id.rsplit(':').next().unwrap_or("");
-    let has_sides = f.reference().trim_end_matches(|c: char| c.is_ascii_digit()) == "D"
-        || ["CP_", "D_", "LED"].iter().any(|n| name.starts_with(n));
-    let first = [a, b].into_iter().find(|p| matches!(p.number.as_str(), "1" | "K" | "+")).filter(|_| has_sides)?;
+    let mark = crate::mark(board, f).filter(|m| matches!(m.sign.as_str(), "K" | "+"))?;
+    let first = f.pads.get(*mark.pads.first()?)?;
     let other = if first.position == a.position { b } else { a };
     let way = first.position.vec() - other.position.vec();
     let length = way.x.hypot(way.y);

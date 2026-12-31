@@ -4,6 +4,7 @@
 use crate::fields::{
     DEVICE, Fields, LIBRARY, NAME, NODES, PARAMS, PINS, SUBTYPE, UNITS, pins as read_pins,
 };
+use crate::give::is_locked;
 use crate::infer::infer;
 use crate::kind::{Family, Kind};
 use crate::legacy;
@@ -13,7 +14,7 @@ use crate::nodes::{fill, node_name};
 use crate::run::Study;
 use crate::several::{shared_pins, wrap};
 use crate::sources::Sources;
-use crate::stand_in;
+use crate::usual;
 use ecad_schematic::{
     Design, DrawingKind, Item as OnNet, Nets, PinKind, Simulated, natural_order, stacked_numbers, unescape,
 };
@@ -146,6 +147,30 @@ impl Circuit {
             self.directives.push(format!("Vfalkonda_supply{} {net} 0 {volts}", i + 1));
         }
         all
+    }
+
+    /// Leaves out parts that can't be read, such as a resistor whose value is `LDR`, so that one of them
+    /// doesn't stop all the others. [`Circuit::problems`] then tells which, and why.
+    pub fn leave_out_wrong(&mut self, sources: &Sources) {
+        while let Err(why) = Study::new(self, sources, Some(".op")).and_then(|s| s.simulation().map(|_| ())) {
+            // `d1: there is no model`, and for something inside of a part `x1.r5: ...`.
+            let Some((name, text)) = why.split_once(": ") else { return };
+            let name = name.split(['.', '#']).next().unwrap_or_default();
+            let Some(i) = self.items.iter().position(|i| i.name.eq_ignore_ascii_case(name)) else { return };
+            let item = self.items.remove(i);
+            // A part number where a value should be looks like the name of a parameter to SPICE.
+            let named = text.strip_prefix("there is no parameter `").and_then(|t| t.strip_suffix('`'));
+            let text = match named {
+                Some(name) => format!("it has no simulation model, and `{}` is no value", name.to_uppercase()),
+                None => text.to_owned(),
+            };
+            self.usual.retain(|u| u.0 != item.part);
+            self.problems.push(Problem {
+                part: Some(item.part),
+                text: format!("{}: {text}", item.reference),
+                is_left_out: true,
+            });
+        }
     }
 
     /// Feeds a net with a steady voltage, as a battery at a plug would. Comes before [`Circuit::feed`], which
@@ -376,8 +401,9 @@ impl<'a> Reader<'a> {
         if renewed.is_none() {
             fields.set("Value", unescape(&part.value));
         }
-        let is_bare = [DEVICE, LIBRARY, PARAMS, PINS].iter().all(|name| fields.get(name).is_empty());
-        if self.adds_usual && is_bare && let Some(own) = stand_in::of(self.design, index) {
+        // Symbols of KiCad often name the pins, or say `D`, and no more: which one it is stands in the value.
+        let is_bare = [LIBRARY, NAME, PARAMS].iter().all(|name| fields.get(name).is_empty());
+        if self.adds_usual && is_bare && let Some(own) = usual::of(self.design, index) {
             own.fields.into_iter().for_each(|(name, value)| fields.set(name, value));
             self.says.insert(index, own.says);
         }
@@ -390,6 +416,10 @@ impl<'a> Reader<'a> {
             return Err("models of IBIS files can't be simulated yet".to_owned());
         }
         if !self.libraries.contains_key(&path) {
+            let text = self.sources.read(&path).map(ecad_spice::decode);
+            if text.is_ok_and(|t| is_locked(&t)) {
+                return Err(format!("`{name}` is locked by its maker, so that only one program can read it"));
+            }
             let library = Library::read(&path, self.sources);
             let library = library.map_err(|e| format!("can't read `{name}`: {e}"))?;
             for text in &library.warnings {

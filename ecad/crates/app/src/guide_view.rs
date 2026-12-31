@@ -1,6 +1,7 @@
 //! What the guide shows: a line above the foot of the window
 //! that says what to do next, and marks where something is open.
 
+use ecad_say::Said;
 use crate::app::{App, Command};
 use crate::guide::{Run, points};
 use crate::icons::Icon;
@@ -117,7 +118,7 @@ struct Prompt {
     moves: bool,
     title: String,
     /// Lines of text.
-    says: Vec<String>,
+    says: Vec<Said>,
     part: Option<String>,
     /// With their widths, and the room for their keys.
     buttons: Vec<(String, Click, &'static str, f32, f32)>,
@@ -310,9 +311,9 @@ impl App {
             return vec![
                 Piece::Moving,
                 Piece::Head { title: now.time, note: String::new() },
-                Piece::Title(now.title.to_owned()),
-                Piece::Says(now.says),
-                Piece::Buttons(vec![(now.button.to_owned(), Click::Stop)]),
+                Piece::Title(now.title.into()),
+                Piece::Says(now.says.into()),
+                Piece::Buttons(vec![(now.button.into(), Click::Stop)]),
             ];
         }
         if let Some((chip, count)) = self.lacks_around() {
@@ -338,11 +339,11 @@ impl App {
         if let Some((title, says, row)) = self.newer_words().filter(|_| self.guide.stage.is_none()) {
             return vec![nowhere(), Piece::Title(title), Piece::Says(says), Piece::Buttons(row)];
         }
-        let wrong = self.wrong_in_schematic();
+        let wrong = self.wrong_in_schematic().map(String::from);
         // Who is in the schematic already sees what to fix there.
         let is_there = wrong.is_some() && self.on_schematic();
         let is_told = self.guide.stage.is_none() && !is_there;
-        if let Some(facts) = self.finished_whole().filter(|_| is_told) {
+        if let Some(facts) = self.finished_whole().map(String::from).filter(|_| is_told) {
             let undo = self.keys_for(Command::Undo);
             if let Some(wrong) = &wrong {
                 let says = format!(

@@ -17,7 +17,16 @@ pub enum Kind {
     Own,
     /// A file of a program that we cannot read, by the name of the program.
     Other(&'static str),
+    /// A file for a factory, such as a Gerber file. All in a folder are one board.
+    Factory(ecad_gerber::open::Kind),
 }
+
+/// Endings of large or common files that no factory gets, so that they are not even opened.
+const NEVER: &[&str] = &[
+    "step", "stp", "wrl", "stl", "pdf", "png", "jpg", "jpeg", "gif", "svg", "bmp", "exe", "dll", "so", "o", "a",
+    "rlib", "json", "html", "js", "ts", "rs", "cpp", "h", "hpp", "py", "docx", "xlsx", "pptx", "mp3", "mp4", "mov",
+    "avi", "mkv", "iso", "kicad_sym", "kicad_mod", "kicad_pro",
+];
 
 /// Which files belong to a design besides the one that was asked for.
 #[derive(Clone, PartialEq, Eq, Debug, Default)]
@@ -38,8 +47,6 @@ const OTHERS: &[(&str, &str)] = &[
     ("mcm", "Allegro"),
     ("max", "OrCAD Layout"),
     ("ddb", "Protel 99"),
-    ("cpa", "CADSTAR"),
-    ("csa", "CADSTAR"),
     ("t3001", "TARGET 3001!"),
     ("lay", "Sprint-Layout"),
     ("lay6", "Sprint-Layout"),
@@ -66,6 +73,15 @@ const HEAD: u64 = 1 << 16;
 
 /// Looks at a file. `None` if it has nothing to do with boards, as far as we know.
 pub fn kind(path: &Path) -> io::Result<Option<Kind>> {
+    let by_program = of_a_program(path)?;
+    let ending = path.extension().unwrap_or_default().to_string_lossy().to_lowercase();
+    if by_program.is_some() || NEVER.contains(&ending.as_str()) {
+        return Ok(by_program);
+    }
+    Ok(ecad_gerber::open::kind(path)?.map(Kind::Factory))
+}
+
+fn of_a_program(path: &Path) -> io::Result<Option<Kind>> {
     let ending = path.extension().unwrap_or_default().to_string_lossy().to_lowercase();
     let head = || {
         let mut head = Vec::new();
@@ -105,7 +121,24 @@ pub fn kind(path: &Path) -> io::Result<Option<Kind>> {
             let with = partner(path, &fs::read(path)?).map(|p| p.0);
             Kind::Design(Files { with: with.into_iter().collect(), order: if ending == "dip" { 1 } else { 2 } })
         }
-        "lib" if is_library(&head()?) => Kind::Library,
+        "lib" => {
+            let head = head()?;
+            if !is_library(&head) && !is_piece(&path.to_string_lossy(), &head) {
+                return Ok(None);
+            }
+            Kind::Library
+        }
+        "cpa" | "csa" => {
+            let data = fs::read(path)?;
+            if is_piece(&path.to_string_lossy(), &data) {
+                Kind::Library
+            } else if ecad_cadstar::is_one(&data) {
+                let with = partner(path, &data).map(|p| p.0);
+                Kind::Design(Files { with: with.into_iter().collect(), order: if ending == "cpa" { 1 } else { 2 } })
+            } else {
+                Kind::Other("another program")
+            }
+        }
         "epro" | "epro2" | "epcb" | "esch" => Kind::Design(Files::default()),
         "json" => {
             // Many programs write such files, and some are large.

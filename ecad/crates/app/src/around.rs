@@ -1,6 +1,7 @@
 //! What belongs around a chip: with one selected, the parts that it still needs, and with two,
 //! the interfaces that can join them. One click draws them, with their wires.
 
+use ecad_say::{Said, say};
 use crate::app::{App, Command};
 use crate::document::Target;
 use crate::pages::{Owner, Pages};
@@ -46,7 +47,7 @@ struct Asked {
 /// The pages that changed, what to say, and what to show.
 pub(crate) struct Outcome {
     pub pages: Vec<usize>,
-    pub words: String,
+    pub words: Said,
     /// References of new parts.
     pub parts: Vec<String>,
 }
@@ -80,34 +81,34 @@ impl Around {
 }
 
 /// `100nF`, or what it is.
-fn name(a: &Advice) -> String {
+fn name(a: &Advice) -> Said {
     let word = match a.kind {
-        Kind::Capacitor => "Capacitor",
-        Kind::Resistor => "Resistor",
-        Kind::Inductor => "Inductor",
-        Kind::Ferrite => "Ferrite bead",
-        Kind::Diode => "Diode",
-        Kind::Led => "LED",
-        Kind::Crystal => "Crystal",
+        Kind::Capacitor => say!("Capacitor"),
+        Kind::Resistor => say!("Resistor"),
+        Kind::Inductor => say!("Inductor"),
+        Kind::Ferrite => say!("Ferrite bead"),
+        Kind::Diode => say!("Diode"),
+        Kind::Led => say!("LED"),
+        Kind::Crystal => say!("Crystal"),
     };
     let one = match a.value_text() {
-        Some(value) if a.kind == Kind::Crystal => format!("Crystal {value}"),
-        Some(value) => value,
+        Some(value) if a.kind == Kind::Crystal => say!("Crystal {value}"),
+        Some(value) => value.into(),
         None => word.to_owned(),
     };
-    if a.count > 1 { format!("{} × {one}", a.count) } else { one }
+    if a.count > 1 { say!("{} × {one}", a.count) } else { one }
 }
 
-fn ends(a: &Advice) -> String {
+fn ends(a: &Advice) -> Said {
     let to = match &a.end {
-        End::Ground => "ground".to_owned(),
-        End::Supply(_) => "supply".to_owned(),
-        End::Pin(n) => format!("pin {n}"),
-        End::Signal => "signal".to_owned(),
+        End::Ground => Said::from("ground".to_owned()),
+        End::Supply(_) => say!("supply"),
+        End::Pin(n) => say!("pin {n}"),
+        End::Signal => say!("signal"),
     };
     let from =
-        if a.name.is_empty() || a.name == "~" { format!("pin {}", a.pin) } else { a.name.clone() };
-    format!("{from} to {to}")
+        if a.name.is_empty() || a.name == "~" { say!("pin {}", a.pin) } else { a.name.clone().into() };
+    say!("{from} to {to}")
 }
 
 pub(crate) fn first_large(words: &str) -> String {
@@ -241,8 +242,8 @@ impl App {
         if count > 0 && self.notice.is_none() {
             let keys = self.keys_for(Command::Around);
             let text = match count {
-                1 => format!("This usually has a part around it. {keys} draws it"),
-                n => format!("This usually has {n} parts around it. {keys} draws them"),
+                1 => say!("This usually has a part around it. {keys} draws it"),
+                n => say!("This usually has {n} parts around it. {keys} draws them"),
             };
             self.tell(text, false);
         }
@@ -252,12 +253,12 @@ impl App {
         let Some(known) = &self.around.known else { return };
         let text = match &known.found {
             Found::Parts(all) if all.iter().any(|a| a.1) => return self.draw_parts(),
-            Found::Parts(all) if !all.is_empty() => "Tick what to draw in the list at the right",
-            Found::Parts(_) => "Nothing is missing around this chip",
+            Found::Parts(all) if !all.is_empty() => say!("Tick what to draw in the list at the right"),
+            Found::Parts(_) => say!("Nothing is missing around this chip"),
             Found::Links(all) => match all.iter().find(|l| !l.is_there()).cloned() {
                 Some(link) => return self.draw_link(link),
-                None if all.is_empty() => "No pins of these two belong together",
-                None => "These two are joined already",
+                None if all.is_empty() => say!("No pins of these two belong together"),
+                None => say!("These two are joined already"),
             },
         };
         self.tell(text.to_owned(), false);
@@ -334,7 +335,7 @@ impl App {
             self.around.fresh = self.only_chip();
         }
         if self.chips().is_none() {
-            let text = "Select a chip to draw the parts it needs, or two chips to join them";
+            let text = say!("Select a chip to draw the parts it needs, or two chips to join them");
             return self.tell(text.to_owned(), false);
         }
         self.around.at_once = true;
@@ -356,21 +357,21 @@ impl App {
                 words => format!(". {words}"),
             };
             let mut words = match count {
-                0 => String::new(),
-                1 => format!("Drew {}{runs}. Ctrl Z takes it back", added.parts[0]),
+                0 => Said::default(),
+                1 => say!("Drew {}{runs}. Ctrl Z takes it back", added.parts[0]),
                 2..=4 => {
                     let (last, first) = (&added.parts[count - 1], added.parts[..count - 1].join(", "));
-                    format!("Drew {first} and {last}{runs}. Ctrl Z takes them back")
+                    say!("Drew {first} and {last}{runs}. Ctrl Z takes them back")
                 }
-                _ => format!("Drew {count} parts{runs}. Ctrl Z takes them back"),
+                _ => say!("Drew {count} parts{runs}. Ctrl Z takes them back"),
             };
             if let Some((i, reason)) = added.left.first() {
                 let gap = if words.is_empty() { "" } else { ". " };
                 let more = match added.left.len() {
-                    1 => String::new(),
-                    n => format!(", and {} more", n - 1),
+                    1 => Said::default(),
+                    n => say!(", and {} more", n - 1),
                 };
-                words += &format!("{gap}Draw {} yourself{more}: {reason}", name(&chosen[*i]));
+                words += say!("{gap}Draw {} yourself{more}: {reason}", name(&chosen[*i]));
             }
             let now = symbols(design);
             let pages = (0..now.len()).filter(|&p| before.get(p) != Some(&now[p])).collect();
@@ -382,13 +383,13 @@ impl App {
         self.draw_with(move |design| {
             join::connect(design, &link)?;
             let count = link.wires.iter().filter(|w| !w.is_there).count();
-            let wires = if count == 1 { "1 wire".to_owned() } else { format!("{count} wires") };
+            let wires = if count == 1 { say!("1 wire") } else { say!("{count} wires") };
             let ends = link.wires.iter().filter(|w| !w.is_there).flat_map(|w| [&w.from, &w.to]);
             let mut pages: Vec<usize> =
                 ends.map(|e| design.sheets[design.parts[e.part].sheet].page).collect();
             pages.sort_unstable();
             pages.dedup();
-            let words = format!("Joined over {} with {wires}. Ctrl Z takes it back", link.name);
+            let words = say!("Joined over {} with {wires}. Ctrl Z takes it back", link.name);
             Ok(Outcome { pages, words, parts: Vec::new() })
         });
     }
@@ -400,24 +401,24 @@ impl App {
         // Those of the sheet that is seen come first, as a connector is drawn on one sheet.
         pins.sort_by_key(|p| p.0 != pages.sheet);
         if pins.is_empty() {
-            return self.tell("Every supply is fed by something already".to_owned(), false);
+            return self.tell(say!("Every supply is fed by something already"), false);
         }
         self.draw_with(move |design| {
             let fed = ecad_helper::feed::feed(design, &pins)?;
             let page = design.sheets[fed.sheet].page;
-            let mut said: Vec<String> = Vec::new();
+            let mut said: Vec<Said> = Vec::new();
             match (&fed.part, fed.left) {
-                (Some(name), _) => said.push(format!("Drew {name}, where the power comes in")),
-                (None, Some(why)) => said.push(format!("Draw it yourself: {why}")),
-                (None, None) if fed.is_grounded => said.push("Connected to ground".to_owned()),
-                (None, None) if fed.runs.is_empty() && fed.notes.is_empty() => said.push("Draw it yourself".to_owned()),
+                (Some(name), _) => said.push(say!("Drew {name}, where the power comes in")),
+                (None, Some(why)) => said.push(say!("Draw it yourself: {why}")),
+                (None, None) if fed.is_grounded => said.push(say!("Connected to ground")),
+                (None, None) if fed.runs.is_empty() && fed.notes.is_empty() => said.push(say!("Draw it yourself")),
                 (None, None) => {}
             }
             let is_drawn = fed.part.is_some() || fed.is_grounded || !fed.runs.is_empty();
-            said.extend(Some(ecad_helper::rail::words(&fed.runs)).filter(|w| !w.is_empty()));
-            said.extend(fed.notes.iter().take(1).cloned());
-            said.extend(is_drawn.then(|| "Ctrl Z takes it back".to_owned()));
-            let words = said.join(". ");
+            said.extend(Some(ecad_helper::rail::words(&fed.runs)).filter(|w| !w.is_empty()).map(Said::from));
+            said.extend(fed.notes.iter().take(1).cloned().map(Said::from));
+            said.extend(is_drawn.then(|| say!("Ctrl Z takes it back")));
+            let words = Said::join(said, ". ");
             let pages = if is_drawn { vec![page] } else { Vec::new() };
             Ok(Outcome { pages, words, parts: fed.part.into_iter().collect() })
         });
@@ -440,12 +441,12 @@ impl App {
             Ok(match ecad_helper::memory::add_memory(design, part) {
                 Ok(memory) => Outcome {
                     pages: vec![page],
-                    words: format!("Drew {memory}, where {chip} keeps its program. Ctrl Z takes it back"),
+                    words: say!("Drew {memory}, where {chip} keeps its program. Ctrl Z takes it back"),
                     parts: vec![memory],
                 },
                 Err(_) => Outcome {
                     pages: Vec::new(),
-                    words: format!("There is no room for it on this page, or pins of {chip} are in use already"),
+                    words: say!("There is no room for it on this page, or pins of {chip} are in use already"),
                     parts: Vec::new(),
                 },
             })
@@ -469,21 +470,23 @@ impl App {
             let list = match &plugs.parts[..] {
                 [] => return Ok(Outcome {
                     pages: Vec::new(),
-                    words: format!("There is no room for it on this page. Move something away from {chip}"),
+                    words: say!("There is no room for it on this page. Move something away from {chip}"),
                     parts: Vec::new(),
                 }),
                 [one] => one.clone(),
                 [first @ .., last] => format!("{} and {last}", first.join(", ")),
             };
             let what = match plug {
-                ecad_guide::Plug::Program => format!("Drew {list}, where the program goes into {chip}"),
-                ecad_guide::Plug::Motors => format!("Drew {list} for the motors and for what steers them"),
-                ecad_guide::Plug::Pins(_) => format!("Drew {list} with all open pins of {chip}"),
+                ecad_guide::Plug::Program => say!("Drew {list}, where the program goes into {chip}"),
+                ecad_guide::Plug::Motors => say!("Drew {list} for the motors and for what steers them"),
+                ecad_guide::Plug::Pins(_) => say!("Drew {list} with all open pins of {chip}"),
             };
-            let short = if plugs.is_short { ". There was no room for the rest" } else { "" };
+            let mut said = vec![what];
+            said.extend(plugs.is_short.then(|| say!("There was no room for the rest")));
+            said.push(say!("Ctrl Z takes it back"));
             Ok(Outcome {
                 pages: vec![design.sheets[plugs.sheet].page],
-                words: format!("{what}{short}. Ctrl Z takes it back"),
+                words: Said::join(said, ". "),
                 parts: plugs.parts,
             })
         });
@@ -517,14 +520,14 @@ impl App {
         }
         let done = match drawn.result.try_recv() {
             Err(TryRecvError::Empty) => return,
-            Err(TryRecvError::Disconnected) => Err("this program has a fault there".to_owned()),
-            Ok(done) => done.map_err(|e| e.to_string()),
+            Err(TryRecvError::Disconnected) => Err(say!("this program has a fault there")),
+            Ok(done) => done.map_err(|e| e.to_string()).map_err(Said::from),
         };
         self.around.drawn = None;
         let (design, Outcome { pages, words, parts }) = match done {
-            Err(e) => return self.tell(format!("This could not be drawn: {e}"), true),
+            Err(e) => return self.tell(say!("This could not be drawn: {e}"), true),
             Ok(_) if !is_same || self.looks_only() => {
-                let text = "The schematic changed meanwhile, so nothing was drawn";
+                let text = say!("The schematic changed meanwhile, so nothing was drawn");
                 return self.tell(text.to_owned(), false);
             }
             Ok(done) => done,
@@ -570,7 +573,7 @@ impl App {
     /// What is offered for the selected chips.
     pub fn offers_around(&self) -> Vec<String> {
         match self.known_around().map(|k| &k.found) {
-            Some(Found::Parts(all)) => all.iter().map(|a| name(&a.0)).collect(),
+            Some(Found::Parts(all)) => all.iter().map(|a| name(&a.0).into()).collect(),
             Some(Found::Links(all)) => all.iter().map(|l| l.name.clone()).collect(),
             None => Vec::new(),
         }
@@ -626,7 +629,7 @@ impl App {
         let (mut note, mut draw, mut chosen) = (None, false, None);
         match &mut known.found {
             Found::Parts(all) => {
-                self.ui.text(head, Side::Left, "Missing around it", quiet);
+                self.ui.text(head, Side::Left, say!("Missing around it"), quiet);
                 let count: usize = all.iter().filter(|a| a.1).map(|a| a.0.count).sum();
                 let foot = rest.cut_bottom(theme::BUTTON + 18.0).inset(theme::PADDING, 0.0);
                 let mut pressed = None;
@@ -655,11 +658,11 @@ impl App {
                 });
                 let button = Area { y: foot.y + 8.0, h: theme::BUTTON, ..foot };
                 let label = match count {
-                    1 => "Draw this part".to_owned(),
-                    n => format!("Draw these {n} parts"),
+                    1 => say!("Draw this part"),
+                    n => say!("Draw these {n} parts"),
                 };
                 draw = if is_busy {
-                    self.ui.text(button, Side::Left, "Drawing…", text(theme::BODY, theme::QUIET));
+                    self.ui.text(button, Side::Left, say!("Drawing…"), text(theme::BODY, theme::QUIET));
                     false
                 } else {
                     count > 0 && self.ui.main_button(&label, button)
@@ -669,7 +672,7 @@ impl App {
                 }
             }
             Found::Links(all) => {
-                self.ui.text(head, Side::Left, "Join them over", quiet);
+                self.ui.text(head, Side::Left, say!("Join them over"), quiet);
                 self.ui.scrolled("links between chips", rest, |ui, at| {
                     let mut y = at.y;
                     for (i, l) in all.iter().enumerate() {
@@ -693,9 +696,9 @@ impl App {
                         let color = if is_there { theme::QUIET } else { theme::TEXT };
                         ui.text(inner, Side::Left, &l.name, text(theme::BODY, color).medium());
                         let words = match l.wires.iter().filter(|w| !w.is_there).count() {
-                            0 => "joined".to_owned(),
-                            1 => "1 wire".to_owned(),
-                            n => format!("{n} wires"),
+                            0 => Said::from("joined".to_owned()),
+                            1 => say!("1 wire"),
+                            n => say!("{n} wires"),
                         };
                         ui.text(inner, Side::Right, &words, quiet);
                     }

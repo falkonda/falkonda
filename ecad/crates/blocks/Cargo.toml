@@ -8,21 +8,32 @@ rust-version.workspace = true
 
 [dependencies]
 dunce.workspace = true
+ecad-autoroute.workspace = true
 ecad-board.workspace = true
+ecad-compute.workspace = true
+ecad-connect.workspace = true
 ecad-edit.workspace = true
+ecad-fill.workspace = true
 ecad-geom.workspace = true
 ecad-helper.workspace = true
 ecad-library.workspace = true
 ecad-neat.workspace = true
+ecad-poly.workspace = true
 ecad-project.workspace = true
 ecad-repeat.workspace = true
+ecad-rules.workspace = true
 ecad-scene.workspace = true
 ecad-schematic.workspace = true
 ecad-sexpr.workspace = true
+ecad-shape.workspace = true
 ecad-update.workspace = true
+rayon.workspace = true
 
 [dev-dependencies]
+ecad-bench.workspace = true
 ecad-guide.workspace = true
+ecad-intent.workspace = true
+ecad-roles.workspace = true
 
 [lints]
 workspace = true

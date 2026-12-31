@@ -303,6 +303,17 @@ impl Desk {
                     };
                     self.ask(dialog, None);
                 }
+                Request::ChooseModel(folder) => {
+                    let dialog = rfd::AsyncFileDialog::new()
+                        .set_title("The model that the maker offers")
+                        .add_filter("Models for SPICE", &crate::maker::endings())
+                        .add_filter("All files", &["*"]);
+                    let dialog = match folder {
+                        Some(folder) => dialog.set_directory(folder),
+                        None => dialog,
+                    };
+                    self.ask(dialog, None);
+                }
                 Request::ChooseDrawing(folder) => {
                     let dialog = rfd::AsyncFileDialog::new()
                         .set_title("A drawing of the case or the board")
@@ -375,7 +386,9 @@ impl Desk {
                 }
                 Request::ChooseOther => {
                     let dialog = rfd::AsyncFileDialog::new().set_title("The design to compare with");
-                    self.ask(dialog.add_filter("Boards and schematics", &["kicad_pcb", "kicad_sch"]), None);
+                    let dialog = dialog.add_filter("Boards and schematics", &["kicad_pcb", "kicad_sch"]);
+                    let all = [ecad_formats::FOR_FACTORY, &["art", "pho", "gbx", "GTL", "GBL", "GBR", "TXT", "ART"]].concat();
+                    self.ask(dialog.add_filter("Gerber and drill files, ODB++, or a zip of them", &all).add_filter("All files", &["*"]), None);
                 }
                 Request::NameTable(name) => {
                     let dialog = rfd::AsyncFileDialog::new().set_title("Save the table of parts");
@@ -630,7 +643,8 @@ pub fn translate(event: WindowEvent) -> Option<Event> {
 }
 
 pub fn mods(m: ModifiersState) -> input::Mods {
-    let command = if cfg!(target_os = "macos") { m.super_key() } else { m.control_key() };
+    // On a Mac both do the same, as it keeps a few keys with Cmd for itself.
+    let command = m.control_key() || cfg!(target_os = "macos") && m.super_key();
     input::Mods { command, shift: m.shift_key(), alt: m.alt_key() }
 }
 

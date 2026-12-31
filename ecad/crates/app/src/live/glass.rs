@@ -1,6 +1,7 @@
 //! What the displays of a running board show, on the board and larger in the list, and what its
 //! sensors feel, to be set by hand.
 
+use ecad_say::{Said, say};
 use super::Live;
 use super::list::{GAP, List, STEP, head};
 use super::run::Order;
@@ -173,14 +174,14 @@ impl Live {
     pub(super) fn clashes(&mut self, ui: &mut Ui, doc: &Document, at: Area, y: &mut f32) {
         let name = |p: &u32| doc.board.footprints[*p as usize].reference();
         let clashes = self.shown.clashes.iter().map(|(parts, address)| {
-            format!(
+            say!(
                 "{} answer to the same address, 0x{address:02X}, on the same bus. A program hears \
                  them at once, so give each its own.",
                 parts.iter().map(name).collect::<Vec<_>>().join(" and ")
             )
         });
         let others =
-            self.shown.warnings.iter().map(|(part, says)| format!("{} {says}.", name(part)));
+            self.shown.warnings.iter().map(|(part, says)| say!("{} {says}.", name(part)));
         for words in clashes.chain(others).collect::<Vec<_>>() {
             *y += GAP;
             let place = Area::new(at.x + 14.0, *y, at.w - 28.0, 1e4);
@@ -192,7 +193,7 @@ impl Live {
         for (part, screen) in &self.shown.screens {
             let screen = &screen.upright();
             let own = &doc.board.footprints[*part as usize];
-            head(ui, at, y, &format!("{} shows", own.reference()));
+            head(ui, at, y, &say!("{} shows", own.reference()));
             let room = at.inset(20.0, 0.0);
             let shape = screen.height as f32 / screen.width as f32;
             let h = room.w * shape.min(TALLEST);
@@ -213,7 +214,7 @@ impl Live {
         if all.is_empty() {
             return;
         }
-        head(ui, at, y, "What the sensors feel");
+        head(ui, at, y, say!("What the sensors feel"));
         for own in all.iter().take(self.few(List::Feels, all.len())) {
             let name = feels[own[0]].1.name;
             let is_open = self.apart == Some(name) && own.len() > 1;
@@ -268,7 +269,7 @@ impl Live {
             feel.most = feel.most.max(feels[*i].1.most);
         }
         let is_one = own.iter().all(|i| (feels[*i].1.value - feel.value).abs() < 1e-9);
-        let words = if is_one { words(&feel) } else { "Several".to_owned() };
+        let words = if is_one { Said::from(words(&feel)) } else { say!("Several") };
         ui.text(bar.cut_right(VALUE), Side::Right, &words, text(theme::SMALL, theme::TEXT));
         self.mark(ui, format!("feel {parts}.{}", feel.name), bar);
         let slider = format!("feel {name} {parts} {}", own[0]);
