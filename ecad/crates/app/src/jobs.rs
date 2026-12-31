@@ -239,7 +239,7 @@ const MAKE: &[Entry] = &[
     run(
         Command::Drawings,
         "Drawings for the board house and assembly",
-        "Sizes, holes, layers and parts on paper. Change them, and add views, sizes and notes",
+        "Sizes, holes, layers and parts on paper. Add views, sizes and notes",
     ),
     run(
         Command::ForCase,

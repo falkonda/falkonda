@@ -843,12 +843,12 @@ fn drawings(s: &mut Stage) {
         s.line(&[[96.0, y], [120.0, y]], 0.8, dark.fade(0.6));
     }
     let size = s.since(0.8, 0.8);
-    s.line(&begun(&[[40.0, 54.0], [40.0, 70.0]], size), 0.6, dark);
-    s.line(&begun(&[[78.0, 54.0], [78.0, 70.0]], size), 0.6, dark);
+    s.line(&begun(&[[40.0, 54.0], [40.0, 74.0]], size), 0.6, dark);
+    s.line(&begun(&[[78.0, 54.0], [78.0, 74.0]], size), 0.6, dark);
     let across = s.since(1.5, 0.6);
-    s.line(&begun(&[[40.0, 67.0], [78.0, 67.0]], across), 0.8, dark);
+    s.line(&begun(&[[40.0, 71.5], [78.0, 71.5]], across), 0.8, dark);
     if across >= 1.0 {
-        s.words([54.0, 58.5], "38", 7.0, dark);
+        s.words([54.0, 65.0], "38", 7.0, dark);
     }
     let arrow = s.since(2.4, 0.6);
     s.line(&begun(&[[98.0, 60.0], [80.0, 52.5]], arrow), 0.8, dark);

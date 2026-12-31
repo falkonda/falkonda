@@ -96,7 +96,7 @@ only add what is missing or move what is in the way:
   how far it may be off, or write a text around the number: `2 × <>`.
 - **Note:** click what it is about, then where it goes, and type.
 - **Detail:** drag a box around a part of the board, and it is drawn larger beside it, with a letter that says where it is.
-- **More views and tables** are at the right: the board, its parts, the board from its edge with how tall it is, a single
+- **More views and tables:** they are at the right. The board, its parts, the board from its edge with how tall it is, a single
   layer, all parts, or the pins of a plug.
 - **New sheet** begins an empty one, for example for whoever makes the case.
 
