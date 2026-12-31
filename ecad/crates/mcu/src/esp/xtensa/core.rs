@@ -141,7 +141,7 @@ impl Code {
             let Some(word) = more else { break };
             let op = decode(word, at);
             // What was just loaded comes a cycle too late for the next one.
-            if loaded != 0xFF && op.high > 0 | u8::from(loaded < 4) && (op.a == loaded || op.b == loaded) {
+            if loaded != 0xFF && op.high > u8::from(loaded < 4) && (op.a == loaded || op.b == loaded) {
                 spent += 1;
             }
             let is_load = matches!(op.kind, Kind::LoadW | Kind::LoadBu | Kind::LoadHu | Kind::LoadH | Kind::Literal);
@@ -1018,11 +1018,12 @@ impl Cpu {
                         return self.go(BREAK);
                     }
                 }
-                Kind::System => match v {
-                    0 => fail!(cause::SYSTEM, 0),
-                    // A question to a program around the simulation: nobody is there.
-                    _ => {}
-                },
+                // Otherwise it is a question to a program around the simulation: nobody is there.
+                Kind::System => {
+                    if v == 0 {
+                        fail!(cause::SYSTEM, 0);
+                    }
+                }
                 Kind::Unknown => fail!(cause::INSTRUCTION, 0),
             }
             if count <= k + 1 {

@@ -64,7 +64,14 @@ impl EspKind {
             digits.parse().ok().filter(|n| is_size(before) && [2, 4, 8, 16, 32].contains(n))
         };
         let beside = if model == Model::S3 { rest.split(['-', '_']).find_map(beside).unwrap_or(0) } else { 0 };
-        Some(EspKind { name: model.name(), model, flash, beside: beside << 20 })
+        // The memory beside it is a part of the name, as its maker has it.
+        let name = match beside {
+            0 => model.name(),
+            ..=4 => "ESP32-S3R2",
+            ..=8 => "ESP32-S3R8",
+            _ => "ESP32-S3R16",
+        };
+        Some(EspKind { name, model, flash, beside: beside << 20 })
     }
 }
 

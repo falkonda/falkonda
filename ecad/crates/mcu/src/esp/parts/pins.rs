@@ -277,7 +277,7 @@ impl Parts {
         } else {
             match signal {
                 SERIAL => p == self.wiring().serial.1,
-                _ => self.wiring().fast.iter().any(|f| *f == (p, signal)),
+                _ => self.wiring().fast.contains(&(p, signal)),
             }
         }
     }

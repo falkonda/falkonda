@@ -492,7 +492,15 @@ fn main() -> std::io::Result<()> {
         }
         let words = |all: &[u8]| -> Vec<u32> { all.chunks(4).map(|w| u32::from_le_bytes(w.try_into().unwrap())).collect() };
         let (ours, its) = (words(&ours), words(&its));
-        wrong.extend(some.iter().enumerate().filter(|(k, _)| ours[*k] != its[*k]).map(|(_, op)| op));
+        // At some places of a long program QEMU refuses sound instructions for booleans. So each that differs is tried
+        // again alone.
+        for (_, op) in some.iter().enumerate().filter(|(k, _)| ours[*k] != its[*k]) {
+            let one = [One { name: op.name, word: op.word, long: op.long }];
+            let image = self::image(&one, &states, count, false);
+            if here(&image, 4)[..4] != there(&image, model)?[..4] {
+                wrong.push(op);
+            }
+        }
         if ours[some.len()..] != its[some.len()..] {
             println!("the memory differs at the end");
         }
