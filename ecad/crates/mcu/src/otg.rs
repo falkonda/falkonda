@@ -1,14 +1,23 @@
-//! The USB port of an STM32F4 (OTG_FS) as a device at full speed. The computer at its other end is [`Host`], whose
-//! time is counted in nanoseconds, because the clock of the processor may change.
+//! The USB port that STM32F4 (OTG_FS), ESP32-S2 and S3 have in common, as a device at full speed. The computer at
+//! its other end is [`Host`].
 
-use crate::arm::model::Kind;
 use crate::host::{Came, Device, Host};
 use std::collections::VecDeque;
 
-const US: u64 = 1000;
-/// From the lines held low until the speed is known.
-const SPEED_KNOWN: u64 = 9_000 * US;
-const ENDS: usize = 6;
+/// From the lines held low until the speed is known, in microseconds.
+const SPEED_KNOWN: u64 = 9_000;
+const ENDS: usize = 7;
+
+/// How the chips differ.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(crate) enum Make {
+    /// The first STM32F4.
+    Old,
+    /// The later ones have another way to see whether the plug is in, and more ends.
+    New,
+    /// ESP32-S2 and S3, which take the plug to be in.
+    Esp,
+}
 
 /// What the whole port tells.
 mod tells {
@@ -105,7 +114,7 @@ enum Word {
 /// The side of the chip.
 #[derive(Clone, Debug)]
 struct Wires {
-    is_new: bool,
+    make: Make,
     setup: u32,
     config: u32,
     power: u32,
@@ -133,11 +142,9 @@ struct Wires {
 }
 
 impl Wires {
-    fn new(kind: Kind) -> Wires {
-        // The later ones have another way to see whether the plug is in, and more ends.
-        let is_new = matches!(kind, Kind::F446 | Kind::F469 | Kind::F412 | Kind::F413);
+    fn new(make: Make) -> Wires {
         let mut wires = Wires {
-            is_new,
+            make,
             setup: 0,
             config: 0x1440,
             power: 0,
@@ -157,11 +164,15 @@ impl Wires {
             came: VecDeque::new(),
             ins: Default::default(),
             outs: Default::default(),
-            count: if is_new { 6 } else { 4 },
+            count: match make {
+                Make::Old => 4,
+                Make::New => 6,
+                Make::Esp => 7,
+            },
             resets: false,
         };
         // A device is not on the lines before its program says so, but the first ones begin with it.
-        wires.control = if is_new { 2 } else { 0 };
+        wires.control = if make == Make::New { 2 } else { 0 };
         (wires.ins[0].control, wires.outs[0].control) = (LIVES, LIVES);
         wires
     }
@@ -211,16 +222,22 @@ impl Wires {
 
     /// Whether the voltage of the plug is there, for it.
     fn is_in(&self, pin: bool) -> bool {
-        if self.is_new {
-            if self.session >> 6 & 1 != 0 { self.session >> 7 & 1 != 0 } else { self.power >> 21 & 1 != 0 && pin }
-        } else {
-            self.power >> 21 & 1 != 0 || self.power >> 19 & 1 != 0 && pin
+        match self.make {
+            Make::New if self.session >> 6 & 1 != 0 => self.session >> 7 & 1 != 0,
+            Make::New => self.power >> 21 & 1 != 0 && pin,
+            Make::Old => self.power >> 21 & 1 != 0 || self.power >> 19 & 1 != 0 && pin,
+            Make::Esp => true,
         }
+    }
+
+    fn is_on(&self) -> bool {
+        // An ESP32 begins with it on the lines, so what counts is that its program has set up a queue.
+        if self.make == Make::Esp { self.setup & 1 != 0 } else { self.power >> 16 & 1 != 0 }
     }
 
     /// Whether it shows itself on the lines.
     fn shows(&self, pin: bool) -> bool {
-        self.power >> 16 & 1 != 0 && self.control >> 1 & 1 == 0 && self.saves & 1 == 0 && self.is_in(pin)
+        self.is_on() && self.control >> 1 & 1 == 0 && self.saves & 1 == 0 && self.is_in(pin)
     }
 
     fn put(&mut self, k: usize, kind: u32, bytes: &[u8]) {
@@ -342,10 +359,12 @@ impl Device for Wires {
 }
 
 #[derive(Clone, Debug)]
-pub(super) struct Usb {
+pub(crate) struct Usb {
     wires: Wires,
     host: Host,
-    kind: Kind,
+    make: Make,
+    /// Steps of time in a microsecond.
+    us: u64,
     /// There is a computer at the other end.
     pub has_computer: bool,
     /// The voltage of the plug at its pin.
@@ -357,11 +376,12 @@ pub(super) struct Usb {
 }
 
 impl Usb {
-    pub fn new(kind: Kind) -> Usb {
+    pub fn new(make: Make, us: u64) -> Usb {
         Usb {
-            wires: Wires::new(kind),
-            host: Host::new(US),
-            kind,
+            wires: Wires::new(make),
+            host: Host::new(us),
+            make,
+            us,
             has_computer: true,
             level: false,
             speed_at: u64::MAX,
@@ -372,7 +392,7 @@ impl Usb {
 
     /// Back to how it begins. What was said stays.
     pub fn renew(&mut self) {
-        let mut new = Usb::new(self.kind);
+        let mut new = Usb::new(self.make, self.us);
         (new.has_computer, new.level) = (self.has_computer, self.level);
         new.host.said = std::mem::take(&mut self.host.said);
         *self = new;
@@ -393,7 +413,7 @@ impl Usb {
 
     /// Whether it is switched on, for what it draws.
     pub fn is_used(&self) -> bool {
-        self.is_plugged || self.wires.power >> 16 & 1 != 0
+        self.is_plugged || self.wires.is_on()
     }
 
     pub fn next(&self) -> u64 {
@@ -404,7 +424,7 @@ impl Usb {
     pub fn look(&mut self, now: u64) {
         self.host.look(now, &mut self.wires);
         if std::mem::take(&mut self.wires.resets) {
-            self.speed_at = now + SPEED_KNOWN;
+            self.speed_at = now + SPEED_KNOWN * self.us;
         }
         if self.speed_at <= now {
             self.speed_at = u64::MAX;
@@ -459,12 +479,14 @@ impl Usb {
             0x028 => w.rooms[0],
             0x02C => 8 << 16 | w.space(0) as u32,
             0x038 => w.power,
-            0x03C => {
-                if w.is_new {
-                    0x2000
-                } else {
-                    0x1200
-                }
+            0x03C => match w.make {
+                Make::Old => 0x1200,
+                Make::New => 0x2000,
+                Make::Esp => 0,
+            },
+            // What it is and what it can do.
+            0x040..=0x050 if w.make == Make::Esp => {
+                [0x4F54_400A, 0, 0x224D_D930, 0x0100_04B5, 0xD3F0_A030][(at as usize - 0x40) / 4]
             }
             0x104..=0x114 => w.rooms[(at as usize - 0x100) / 4],
             0x800 => w.device,
@@ -512,7 +534,7 @@ impl Usb {
             0x010 => {
                 if value & 1 != 0 {
                     // A new start of its core. How it is powered stays.
-                    let new = Wires::new(self.kind);
+                    let new = Wires::new(self.make);
                     let (power, session, setup) = (w.power, w.session, w.setup);
                     *w = Wires { power, session, setup, ..new };
                 }
@@ -579,9 +601,11 @@ impl Usb {
 mod tests {
     use super::*;
 
+    const US: u64 = 1000;
+
     /// As far as the first question of the computer.
     fn plugged() -> (Usb, u64) {
-        let mut usb = Usb::new(Kind::F411);
+        let mut usb = Usb::new(Make::Old, US);
         usb.write(0x038, 1 << 16 | 1 << 21);
         usb.write(0x018, !0);
         usb.write(0x008, 1);
@@ -637,7 +661,7 @@ mod tests {
 
     #[test]
     fn without_the_voltage_of_the_plug_it_stays_away() {
-        let mut usb = Usb::new(Kind::F411);
+        let mut usb = Usb::new(Make::Old, US);
         usb.write(0x038, 1 << 16 | 1 << 19);
         usb.stir(true, 0);
         assert_eq!(usb.next(), u64::MAX);

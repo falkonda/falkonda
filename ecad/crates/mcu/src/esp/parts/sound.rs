@@ -7,10 +7,13 @@ use crate::esp::space::Space;
 use crate::{Stop, Tones};
 
 /// Signals: the clock of the bits, the side, and the data.
-const CLOCK: u8 = 13;
-const SIDE: u8 = 14;
-const DATA: u8 = 15;
-const CONF: u32 = base::SOUND + 0x24;
+const CLOCK: [u8; 2] = [13, 152];
+const SIDE: [u8; 2] = [14, 153];
+const DATA: [u8; 2] = [15, 154];
+/// Where each of the two has its registers and its clock. Only the ESP32-S3 has a second one.
+const BASES: [u32; 2] = [base::SOUND, base::MORE_SOUND];
+const CLOCKS: [u32; 2] = [0x70, 0x210];
+const DUES: [usize; 2] = [due::SOUND, due::MORE_SOUND];
 /// So many frames are taken out of memory at once. The real one has room for 64 words.
 const FRAMES: u32 = 16;
 
@@ -45,15 +48,15 @@ pub struct Sound {
 }
 
 impl Parts {
-    fn has_sound(&self, bit: u32) -> bool {
-        self.has(CONF, bit)
+    fn has_sound(&self, u: usize, bit: u32) -> bool {
+        self.has(BASES[u] + 0x24, bit)
     }
 
     /// Ticks of its clock, from the source and a division that isn't whole.
-    fn sound_clock(&self) -> f64 {
-        let conf = self.get(base::CLOCKS + 0x70);
+    fn sound_clock(&self, u: usize) -> f64 {
+        let conf = self.get(base::CLOCKS + CLOCKS[u]);
         let hz = self.speeds().sound[(conf >> 20 & 3) as usize];
-        let parts = self.get(base::CLOCKS + 0x74);
+        let parts = self.get(base::CLOCKS + CLOCKS[u] + 4);
         let (z, y, x) = (parts & 0x1FF, parts >> 9 & 0x1FF, parts >> 18 & 0x1FF);
         let part = if z == 0 {
             0.0
@@ -64,43 +67,43 @@ impl Parts {
         HZ as f64 / hz * (f64::from((conf >> 12 & 0xFF).max(1)) + part)
     }
 
-    fn sound_shape(&self) -> Shape {
-        let conf = self.get(base::SOUND + 0x2C);
+    fn sound_shape(&self, u: usize) -> Shape {
+        let conf = self.get(BASES[u] + 0x2C);
         let room = (conf >> 24 & 31) + 1;
         Shape {
-            slots: self.bits(base::SOUND + 0x54, 16, 4) + 1,
+            slots: self.bits(BASES[u] + 0x54, 16, 4) + 1,
             room,
             bits: ((conf >> 13 & 31) + 1).min(room),
-            bit: self.sound_clock() * f64::from((conf >> 7 & 63) + 1),
+            bit: self.sound_clock(u) * f64::from((conf >> 7 & 63) + 1),
             first: (conf & 0x7F) + 1,
-            first_level: self.has_sound(17),
+            first_level: self.has_sound(u, 17),
             late: conf >> 29 & 1 != 0,
         }
     }
 
     /// Takes the numbers of the next frames out of memory.
-    fn take_sound(&mut self, space: &mut Space) {
-        let shape = self.sound_shape();
-        self.sound.shape = shape;
-        let enabled = self.get(base::SOUND + 0x54) & 0xFFFF;
+    fn take_sound(&mut self, u: usize, space: &mut Space) {
+        let shape = self.sound_shape(u);
+        self.sounds[u].shape = shape;
+        let enabled = self.get(BASES[u] + 0x54) & 0xFFFF;
         let is_on = |k: u32| enabled >> k & 1 != 0;
-        let (is_mono, is_same) = (self.has_sound(5), self.has_sound(6));
-        let skips = self.has(base::SOUND + 0x54, 20);
+        let (is_mono, is_same) = (self.has_sound(u, 5), self.has_sound(u, 6));
+        let skips = self.has(BASES[u] + 0x54, 20);
         // With one number for all, the others are only told what the first one is.
         let takes = |k: u32| if is_mono { k == enabled.trailing_zeros() } else { skips || is_on(k) };
         let size = match shape.bits {
             0..=8 => 1,
             9..=16 => 2,
-            17..=24 if !self.has_sound(16) => 3,
+            17..=24 if !self.has_sound(u, 16) => 3,
             _ => 4,
         };
         let count = (0..shape.slots).filter(|k| takes(*k)).count() * size * FRAMES as usize;
-        let mut bytes = self.fetch(carrier::SOUND, count, space).unwrap_or_default();
+        let mut bytes = self.fetch(carrier::SOUND + u as u32, count, space).unwrap_or_default();
         bytes.resize(count, 0);
         let mut bytes = bytes.chunks_exact(size);
-        let single = self.get(base::SOUND + 0x68);
-        let (is_big, is_low_first) = (self.has_sound(7), self.has_sound(18));
-        let is_left = self.has_sound(15);
+        let single = self.get(BASES[u] + 0x68);
+        let (is_big, is_low_first) = (self.has_sound(u, 7), self.has_sound(u, 18));
+        let is_left = self.has_sound(u, 15);
         let raise = |value: u32| {
             let value = value << (32 - shape.bits);
             let value = if is_low_first { value.reverse_bits() << (32 - shape.bits) } else { value };
@@ -119,16 +122,16 @@ impl Parts {
                 words.push(own.or(before.filter(|_| is_same)).unwrap_or_else(|| raise(single)));
             }
         }
-        self.sound.words = words;
+        self.sounds[u].words = words;
     }
 
-    fn sound_bits(&self) -> u32 {
-        self.sound.words.len() as u32 * self.sound.shape.room
+    fn sound_bits(&self, u: usize) -> u32 {
+        self.sounds[u].words.len() as u32 * self.sounds[u].shape.room
     }
 
     /// The level of the data and of the side at a bit.
-    fn sound_levels(&self, bit: u32) -> (bool, bool) {
-        let Sound { shape, words, last, .. } = &self.sound;
+    fn sound_levels(&self, u: usize, bit: u32) -> (bool, bool) {
+        let Sound { shape, words, last, .. } = &self.sounds[u];
         let is_first = bit % (shape.slots * shape.room) < shape.first;
         let own = |bit: u32| words[(bit / shape.room) as usize] >> (31 - bit % shape.room) & 1 != 0;
         let data = match (shape.late, bit) {
@@ -141,15 +144,16 @@ impl Parts {
 
     /// What goes out now, for those who can take it at once.
     pub fn tones(&self, speed: f64) -> Option<Tones> {
-        let Sound { shape, words, .. } = &self.sound;
+        let u = self.tones_of;
+        let Sound { shape, words, .. } = &self.sounds[u];
         let is_even = shape.slots * shape.room == 2 * shape.first;
-        if self.sound.half != Some(0) || !self.sound.runs || !is_even {
+        if self.sounds[u].half != Some(0) || !self.sounds[u].runs || !is_even {
             return None;
         }
         Some(Tones {
-            clock: self.only_pin(CLOCK)?,
-            side: self.only_pin(SIDE)?,
-            data: self.only_pin(DATA)?,
+            clock: self.only_pin(CLOCK[u])?,
+            side: self.only_pin(SIDE[u])?,
+            data: self.only_pin(DATA[u])?,
             words: words.clone(),
             slots: shape.slots as usize,
             room: shape.room,
@@ -161,75 +165,77 @@ impl Parts {
 
     /// Whoever is on the wires has them all.
     pub fn tones_are_taken(&mut self, now: u64) {
-        self.sound.half = None;
-        self.set_due(due::SOUND, self.sound_ends().max(now + 1));
+        let u = self.tones_of;
+        self.sounds[u].half = None;
+        self.set_due(DUES[u], self.sound_ends(u).max(now + 1));
     }
 
-    fn sound_ends(&self) -> u64 {
-        (self.sound.begun + f64::from(self.sound_bits()) * self.sound.shape.bit) as u64
+    fn sound_ends(&self, u: usize) -> u64 {
+        (self.sounds[u].begun + f64::from(self.sound_bits(u)) * self.sounds[u].shape.bit) as u64
     }
 
-    pub(super) fn sound_moves(&mut self, now: u64, space: &mut Space) {
-        if !self.sound.runs {
+    pub(super) fn sound_moves(&mut self, u: usize, now: u64, space: &mut Space) {
+        if !self.sounds[u].runs {
             return;
         }
-        let Some(half) = self.sound.half else {
+        let Some(half) = self.sounds[u].half else {
             // The next ones, right behind the last.
-            self.sound.begun += f64::from(self.sound_bits()) * self.sound.shape.bit;
-            return self.begin_sound(now, space);
+            self.sounds[u].begun += f64::from(self.sound_bits(u)) * self.sounds[u].shape.bit;
+            return self.begin_sound(u, now, space);
         };
-        if half == 0 && !self.sound.has_asked {
+        if half == 0 && !self.sounds[u].has_asked {
             if self.stop.is_some() {
                 // First what else has just happened has to be seen.
-                return self.set_due(due::SOUND, now + 1);
+                return self.set_due(DUES[u], now + 1);
             }
-            self.sound.has_asked = true;
+            self.sounds[u].has_asked = true;
             self.stop = Some(Stop::Tones);
+            self.tones_of = u;
             self.is_urgent = true;
             // Without somebody who takes them it goes on by itself.
-            return self.set_due(due::SOUND, now + 1);
+            return self.set_due(DUES[u], now + 1);
         }
-        if half >= self.sound_bits() * 2 {
-            self.sound.last = self.sound.words.last().is_some_and(|w| {
-                w >> (32 - self.sound.shape.room) & 1 != 0
+        if half >= self.sound_bits(u) * 2 {
+            self.sounds[u].last = self.sounds[u].words.last().is_some_and(|w| {
+                w >> (32 - self.sounds[u].shape.room) & 1 != 0
             });
-            self.sound.half = None;
-            return self.sound_moves(now, space);
+            self.sounds[u].half = None;
+            return self.sound_moves(u, now, space);
         }
         if half % 2 == 0 {
-            let (data, side) = self.sound_levels(half / 2);
-            self.put_signal(CLOCK, false, now);
-            self.put_signal(SIDE, side, now);
-            self.put_signal(DATA, data, now);
+            let (data, side) = self.sound_levels(u, half / 2);
+            self.put_signal(CLOCK[u], false, now);
+            self.put_signal(SIDE[u], side, now);
+            self.put_signal(DATA[u], data, now);
         } else {
-            self.put_signal(CLOCK, true, now);
+            self.put_signal(CLOCK[u], true, now);
         }
-        self.sound.half = Some(half + 1);
-        let next = self.sound.begun + f64::from(half + 1) * self.sound.shape.bit / 2.0;
-        self.set_due(due::SOUND, (next as u64).max(now + 1));
+        self.sounds[u].half = Some(half + 1);
+        let next = self.sounds[u].begun + f64::from(half + 1) * self.sounds[u].shape.bit / 2.0;
+        self.set_due(DUES[u], (next as u64).max(now + 1));
     }
 
-    fn begin_sound(&mut self, now: u64, space: &mut Space) {
-        self.take_sound(space);
-        self.sound.has_asked = false;
-        let is_seen = [CLOCK, SIDE, DATA].iter().any(|s| self.is_listened(*s));
-        self.sound.half = is_seen.then_some(0);
-        let next = if is_seen { now + 1 } else { self.sound_ends().max(now + 1) };
-        self.set_due(due::SOUND, next);
+    fn begin_sound(&mut self, u: usize, now: u64, space: &mut Space) {
+        self.take_sound(u, space);
+        self.sounds[u].has_asked = false;
+        let is_seen = [CLOCK[u], SIDE[u], DATA[u]].iter().any(|s| self.is_listened(*s));
+        self.sounds[u].half = is_seen.then_some(0);
+        let next = if is_seen { now + 1 } else { self.sound_ends(u).max(now + 1) };
+        self.set_due(DUES[u], next);
     }
 
-    pub(super) fn read_sound(&self, k: u32) -> u32 {
+    pub(super) fn read_sound(&self, u: usize, k: u32) -> u32 {
         match k {
-            0x10 => self.get(base::SOUND + 0x0C) & self.get(base::SOUND + 0x14),
-            0x6C => u32::from(!self.sound.runs),
-            _ => self.get(base::SOUND + k),
+            0x10 => self.get(BASES[u] + 0x0C) & self.get(BASES[u] + 0x14),
+            0x6C => u32::from(!self.sounds[u].runs),
+            _ => self.get(BASES[u] + k),
         }
     }
 
-    pub(super) fn write_sound(&mut self, k: u32, value: u32, now: u64, space: &mut Space) {
-        let at = base::SOUND + k;
+    pub(super) fn write_sound(&mut self, u: usize, k: u32, value: u32, now: u64, space: &mut Space) {
+        let at = BASES[u] + k;
         match k {
-            0x18 => self.set(base::SOUND + 0x0C, self.get(base::SOUND + 0x0C) & !value),
+            0x18 => self.set(BASES[u] + 0x0C, self.get(BASES[u] + 0x0C) & !value),
             0x0C | 0x10 => {}
             // The settings are taken over at once.
             0x20 => self.set(at, value & !(1 << 8)),
@@ -237,19 +243,19 @@ impl Parts {
                 self.set(at, value & !(1 << 8));
                 // It runs by its own clock, and with plain numbers.
                 let runs = value & 1 << 2 != 0 && value & (1 << 3 | 1 << 20 | 1) == 0;
-                if runs && !self.sound.runs {
-                    self.sound = Sound { runs, begun: now as f64, ..Sound::default() };
-                    self.begin_sound(now, space);
+                if runs && !self.sounds[u].runs {
+                    self.sounds[u] = Sound { runs, begun: now as f64, ..Sound::default() };
+                    self.begin_sound(u, now, space);
                 } else if !runs {
-                    self.stop_sound();
+                    self.stop_sound(u);
                 }
             }
             _ => self.set(at, value),
         }
     }
 
-    pub(super) fn stop_sound(&mut self) {
-        self.sound = Sound::default();
-        self.set_due(due::SOUND, u64::MAX);
+    pub(super) fn stop_sound(&mut self, u: usize) {
+        self.sounds[u] = Sound::default();
+        self.set_due(DUES[u], u64::MAX);
     }
 }
