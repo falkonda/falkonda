@@ -292,7 +292,7 @@ fn through_a_step_file() {
     let parts: Vec<_> = b.bodies.iter().map(|s| kern_script::kernel::Part { name: "x", bodies: std::slice::from_ref(&s.body) }).collect();
     let text = String::from_utf8(Occt.write(&cx, kern_script::kernel::Format::Step, &parts).unwrap()).unwrap();
     let mut r = Part::new("back");
-    r.add(Does::File(File { name: "x.step".into(), data: std::sync::Arc::new(text) }));
+    r.add(Does::File(File { name: "x.step".into(), data: std::sync::Arc::new(text), seen: true }));
     let a = amounts(&built(&r));
     assert_eq!(a.iter().map(|a| a.0).collect::<Vec<_>>(), [false, true], "{:?}", built(&r).steps[0].is);
     near(a[0].1, 8000.0);

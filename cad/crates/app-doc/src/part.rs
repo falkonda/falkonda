@@ -1,5 +1,6 @@
 //! A part: its steps in order, its parameters, and every change that can be made to it.
 use crate::braces;
+use crate::materials::{Material, UNKNOWN};
 use crate::names::{Body, Edge, Face, Side};
 use crate::pic::{Coat, Pic, Wear};
 use crate::print::Print;
@@ -8,7 +9,7 @@ use crate::record;
 use crate::steps::*;
 use crate::sums::{evaluate, good_name, names_in, number, plain, rename, shift};
 use app_sketch::{ConId, Refusal};
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::sync::Arc;
 
 record! { pub struct Param { pub id: String = String::new(), pub v: Num = Num::from(10.0), pub note: String = String::new() } }
@@ -196,7 +197,10 @@ impl Part {
                 Does::Shell(q) => { q.open.retain(|f| !gone.contains(&f.step)); true }
                 Does::Flange(q) => { q.edges.retain(left); !q.edges.is_empty() }
                 Does::Hem(q) => { q.edges.retain(left); !q.edges.is_empty() }
-                Does::Erase(Erase { faces }) | Does::Swap(Swap { faces, .. }) | Does::Push(Push { faces, .. }) => { faces.retain(|f| !gone.contains(&f.step)); !faces.is_empty() }
+                Does::Erase(Erase { faces }) | Does::Swap(Swap { faces, .. }) | Does::Push(Push { faces, .. }) | Does::Score(Score { faces, .. }) => { faces.retain(|f| !gone.contains(&f.step)); !faces.is_empty() }
+                Does::Meet(q) => { for p in [&mut q.a, &mut q.b] { p.faces.retain(|f| !gone.contains(&f.step)); } !q.a.is_empty() && !q.b.is_empty() }
+                // a point that has lost what it held on to is nowhere
+                Does::Curve(Curve { how: Bow::Through, stops, .. }) => { stops.retain(|s| s.tie.as_ref().is_none_or(|t| !gone.contains(&t.of) && t.edge.as_ref().is_none_or(left))); stops.len() > 1 }
                 Does::Draft(q) => { q.faces.retain(|f| !gone.contains(&f.step)); !q.faces.is_empty() }
                 Does::Project(q) => { q.onto.retain(|f| !gone.contains(&f.step)); true }
                 Does::Thread(q) => { q.on.retain(|f| !gone.contains(&f.step)); !q.on.is_empty() }
@@ -368,18 +372,49 @@ impl Part {
     /// and what somebody has chosen for a body already stays.
     pub fn name_solids(&mut self, step: u32, said: &[crate::stepfile::Said]) {
         self.color_faces(step, said);
-        for (i, s) in said.iter().enumerate() {
+        if !said.is_empty() && let Some(Does::File(f)) = self.step_mut(step).map(|s| &mut s.does) { f.seen = true; }
+        let of = materials_of(said);
+        self.made_of(&of);
+        for (i, (s, m)) in said.iter().zip(of).enumerate() {
             if self.bodies.contains_key(&Body { step, piece: i as u32 }) { continue; }
             let name = if said.len() > 1 { s.name.clone() } else { String::new() };
-            self.set_look(Body { step, piece: i as u32 }, BodyLook { name, color: s.color.map_or(String::new(), |[r, g, b]| format!("#{r:02x}{g:02x}{b:02x}")), ..BodyLook::default() });
+            let material = if m.known() && m.id != self.material { m.id.into() } else { String::new() };
+            let mut l = BodyLook { name, material, ..BodyLook::default() };
+            l.set_wear(s.color);
+            self.set_look(Body { step, piece: i as u32 }, l);
         }
     }
+    /// Whether a file says what its solids are made of, and all of them only count as what every new part is made of. Projects from
+    /// before version 40 of the file are like that.
+    pub fn passes_over(&self, said: &[crate::stepfile::Said]) -> bool { self.material == Part::default().material && self.bodies.values().all(|l| l.material.is_empty()) && materials_of(said).iter().any(|m| m.known()) }
+    /// Takes the materials that the file has.
+    pub fn take_materials(&mut self, step: u32, said: &[crate::stepfile::Said]) {
+        let of = materials_of(said);
+        self.material = UNKNOWN.id.into();
+        self.made_of(&of);
+        if let Some(Does::File(f)) = self.step_mut(step).map(|s| &mut s.does) { f.seen = true; }
+        for (i, m) in of.into_iter().enumerate().filter(|(_, m)| m.known()) {
+            let b = Body { step, piece: i as u32 };
+            let mut l = self.look(b);
+            if l.material.is_empty() && m.id != self.material { l.material = m.id.into(); self.set_look(b, l); }
+        }
+    }
+    /// What most bodies of a file are made of is the material of a part that has none yet. If some of them have none it stays open, and
+    /// what is chosen for the part then goes to those.
+    pub fn made_of(&mut self, bodies: &[&'static Material]) {
+        if self.material != UNKNOWN.id || bodies.is_empty() || bodies.iter().any(|m| !m.known()) { return; }
+        let mut many: BTreeMap<&str, usize> = BTreeMap::new();
+        for m in bodies { *many.entry(m.id).or_default() += 1; }
+        if let Some((m, _)) = many.into_iter().max_by_key(|m| m.1) { self.material = m.into(); }
+    }
+    /// What comes out of a file is only aluminium if the file says so. Called before the first step of it is there.
+    pub fn from_file(&mut self) { if self.steps.is_empty() && self.material == Part::default().material { self.material = UNKNOWN.id.into(); } }
     /// Gives the faces of an opened file the colours that the file has for them, except where somebody has chosen one already.
     pub fn color_faces(&mut self, step: u32, said: &[crate::stepfile::Said]) {
         // faces of a file are counted through all of its solids
         let mut from = 0;
         for s in said {
-            for (k, c) in &s.faces { self.faces.entry(Face { step, side: Side::Piece((from + k) as u32), copy: 0, near: [0.0; 3] }).or_insert(Wear::Paint(*c)); }
+            for (k, c) in &s.faces { self.faces.entry(Face { step, side: Side::Piece((from + k) as u32), copy: 0, near: [0.0; 3] }).or_insert(*c); }
             from += s.count;
         }
     }
@@ -391,9 +426,48 @@ impl Part {
     }
 }
 
+/// What each solid of a file is made of. Many parts of a machine are made of the same.
+fn materials_of(said: &[crate::stepfile::Said]) -> Vec<&'static Material> {
+    let mut met: HashMap<String, &'static Material> = HashMap::new();
+    said.iter().map(|s| s.stuff.as_ref().map_or(&UNKNOWN, |s| *met.entry(format!("{s:?}")).or_insert_with(|| s.material()))).collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// What a file says of its solids, also in a project from before that was asked.
+    #[test]
+    fn materials_of_a_file() {
+        use crate::meant::Stuff;
+        let one = |name: &str, of: &str, d: f64| crate::stepfile::Said { name: name.into(), color: Some(Wear::Paint([1, 2, 3])), faces: vec![], count: 6, stuff: Some(Stuff { name: of.into(), density: Some(d), ..Stuff::default() }) };
+        let mut said = vec![one("A", "SAE 1020", 7.84), one("B", "Rubber", 0.93), one("C", "SAE 1020", 7.84)];
+        let file = || { let mut p = Part::default(); (p.add(Does::File(File::default())), p) };
+        let name = |p: &Part, step, piece| crate::materials::material(p.material_of(Body { step, piece })).name;
+        // opened anew: the commonest is the one of the part
+        let mut p = Part::default();
+        p.from_file();
+        let s = p.add(Does::File(File::default()));
+        p.name_solids(s, &said);
+        assert_eq!([name(&p, s, 0), name(&p, s, 1), name(&p, s, 2)], ["SAE 1020", "Rubber", "SAE 1020"]);
+        assert!(p.look(Body { step: s, piece: 0 }).material.is_empty() && !p.passes_over(&said));
+        // an old project keeps its weight until somebody says so
+        let (s, mut p) = file();
+        let mut plain = said.clone();
+        for q in &mut plain { q.stuff = None; }
+        p.name_solids(s, &plain);
+        assert!(p.passes_over(&said) && p.look(Body { step: s, piece: 1 }).name == "B" && p.material == Part::default().material);
+        p.take_materials(s, &said);
+        assert_eq!([name(&p, s, 0), name(&p, s, 1)], ["SAE 1020", "Rubber"]);
+        assert!(!p.passes_over(&said) && p.look(Body { step: s, piece: 1 }).name == "B");
+        // one without any stays open, and what is chosen for the part goes to it alone
+        said[1].stuff = None;
+        let (s, mut p) = file();
+        p.take_materials(s, &said);
+        assert_eq!([name(&p, s, 0), name(&p, s, 1)], ["SAE 1020", "Not chosen yet"]);
+        p.material = "brass".into();
+        assert_eq!([name(&p, s, 0), name(&p, s, 1)], ["SAE 1020", crate::materials::material("brass").name]);
+    }
     use crate::names::{Face, Side};
 
     fn face(step: u32, side: Side) -> Face { Face { step, side, copy: 0, near: [0.0; 3] } }

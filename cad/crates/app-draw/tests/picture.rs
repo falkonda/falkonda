@@ -1,6 +1,6 @@
 //! Draws real pictures without a window and looks at their pixels. `SHOT=folder` keeps them.
 use app_draw::{Behind, Draw, Gpu, Power, Size};
-use app_stage::{Cut, EdgeLine, Item, Look, Mesh, Mode, Scene, Tris, corner};
+use app_stage::{Bent, Cut, EdgeLine, Item, Look, Mesh, Mode, Scene, Skins, Surface, Tris, corner};
 use app_ui::font::{Fonts, Type};
 use app_ui::geom::{Color, pt, rect, rgb, rgba};
 use app_ui::scene::{Brush, Icons, Inks, Quad, Studio};
@@ -268,4 +268,43 @@ fn a_thing_can_be_drawn_in_part() {
     let top = off(&shot(Some(vec![0..n / 4])), &none);
     assert!(top > 1000 && top < off(&all, &none));
     assert_eq!(off(&shot(Some(vec![0..n / 2, n / 2..n])), &all), 0);
+}
+
+/// Many parts with colours, surfaces of single faces and bending: lists far longer than one row of the picture that holds them on old cards.
+fn colourful() -> Scene {
+    let mut s = Scene::default();
+    for k in 0..16usize {
+        let mut i = Item::new(Arc::new(washer(4.0, 1.8, 2.0, 90)));
+        i.place = kern_math::Transform::translation(Vec3::new((k % 4) as f64 * 10.0, (k / 4) as f64 * 10.0, 0.0));
+        let c = k as f32 / 15.0;
+        i.faces.set([(k % 4, [c, 0.3, 1.0 - c, 1.0])], true);
+        i.edges.set([((k + 1) % 4, [1.0 - c, 0.1, c, 1.0])], true);
+        if k % 3 == 1 { i.skins = Skins::new((0..4).map(|f| (f != k % 4).then_some(Surface { color: [0.1, c, 0.2], metal: 0.2, rough: 0.7 })).collect()); }
+        if k % 2 == 1 {
+            let by = |p: Point3| { let w = (p.x / 4.0) as f32; [w.abs(), 0.0, 0.0, w * w * 2.0] };
+            let b = Bent::new(i.mesh.v.iter().map(|c| by(Point3::new(c[0] as f64, c[1] as f64, c[2] as f64))).collect(), i.mesh.edges.iter().flat_map(|e| e.pts.iter().map(|p| by(*p))).collect());
+            (i.bent, i.swell, i.mode) = (Some(Arc::new(b)), 1.0, if k % 4 == 1 { Mode::Values } else { Mode::Normal });
+        }
+        s.items.push(i);
+    }
+    s.cam = s.cam.fit(s.bounds(), 640.0, 480.0, [0.0; 4], 1.28);
+    s
+}
+
+/// Cards with OpenGL 3.3 get their lists another way, and show the same.
+#[test]
+fn old_cards_show_the_same_colours_and_bending() {
+    let mut got = vec![];
+    for old in [false, true] {
+        let Some(Draw { gpu, .. }) = card() else { return };
+        let mut d = Draw::new(if old { gpu.as_bare() } else { gpu }, wgpu::TextureFormat::Rgba8Unorm);
+        let (mut st, all) = (studio(), colourful());
+        // few first, so that the lists have to grow
+        let few = Scene { items: all.items[..2].to_vec(), cam: all.cam, ..Scene::default() };
+        got.push([stage_of(&mut d, &mut st, &few), stage_of(&mut d, &mut st, &all), stage_of(&mut d, &mut st, &few)]);
+        keep(if old { "colourful-old" } else { "colourful" }, Size { w: 640, h: 480 }, &got[old as usize][1]);
+    }
+    assert!(far(&got[0][0], &got[0][1]) > 10_000);
+    assert!(got[0][0] == got[0][2]);
+    assert!(got[0] == got[1], "{:?} spots differ", [0, 1, 2].map(|k| far(&got[0][k], &got[1][k])));
 }

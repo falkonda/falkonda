@@ -259,6 +259,7 @@ fn about(v: &V<'_>) -> El {
     let row_of = |name: &str, law: &str, say: &str| col().pad(0.0, 8.0).line_top(t.line2).kid(row().gap(10.0).justify(Put::Between).kid(line(name, bold(), t.ink)).kid(text(law, small()).ink(t.ink3))).kid(para(say, size(14.0), t.ink2));
     // no logo here: the one in the bar stays in sight, and one is enough
     col().kid(row().margin(8.0, 0.0, 14.0, 0.0).kid(col().kid(text(crate::who().name, size(20.0).weight(600)).ink(t.ink)).kid(text(format!("Version {}", crate::who().version), body()).ink(t.ink2))))
+        .kid(row().margin(0.0, 0.0, 14.0, 0.0).kid(link(t, "Report a problem", act(|a| a.open_page(&crate::fault::form())))))
         .kid(group(t, "What it is made of"))
         .kid(row_of("OCCT-Rust", "LGPL 2.1 with exception", "The kernel. It builds the exact shapes and reads and writes STEP. A project of its own, by Thrivima-Labs: any program can use it."))
         .kid(row_of("Everything around it", "GPL 3 or later", "The window, the drawing of parts, the sketches and the steps."))
@@ -291,7 +292,7 @@ fn all_tools(v: &V<'_>) -> Vec<El> {
         }))
     })));
     let inside = if list.is_empty() { row().h(90.0).justify(Put::Center).kid(text("No tool matches", body()).ink(t.ink3)) } else { row().align(Put::Start).gap(8.0).kids(cols) };
-    let e = col().w(720.0).round(R3).floats(t).solid().clip().kid(head).kid(col().id("tools").scroll().shrink(1.0).line_top(t.line2).pads(8.0, 10.0, 14.0, 10.0).kid(inside));
+    let e = col().w(760.0).round(R3).floats(t).solid().clip().kid(head).kid(col().id("tools").scroll().shrink(1.0).line_top(t.line2).pads(8.0, 10.0, 14.0, 10.0).kid(inside));
     vec![cover, e.hang(To::Key(key(("tool", "all"))), Side::BelowEnd, 4.0)]
 }
 fn of_group(g: &str, filter: &str) -> Vec<&'static crate::table::Tool> { TOOLS.iter().filter(|q| q.group == g && fits(q, filter)).collect() }

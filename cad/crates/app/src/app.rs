@@ -58,6 +58,8 @@ pub struct App {
     pub worker: Worker,
     /// Colours of faces that wait until their file is read.
     pub hues: Vec<crate::files::Hues>,
+    /// Materials that files of an old project have, and that it does not use.
+    pub unused: Vec<crate::files::Unused>,
     /// How often the settings were written.
     pub kept: Arc<std::sync::atomic::AtomicU64>,
     /// The view has to be made again. An act that changes nothing visible sets `still`.
@@ -135,7 +137,7 @@ impl App {
         let moved = [false, true].map(|s| crate::keys::Moved::of(&set.keys, s));
         Self {
             wearing: None, stock: None, norms: None, fasten: None, balls: false, t, set, homes, size: pt(1600.0, 940.0), clock: 0.0, works: vec![], tabs: vec![], here: None, file: Default::default(), guests: Default::default(), renews: Default::default(), live: None, typing: None, naming: None, menu: None, sheet: None, say: None, find: None, tip: None, ring: None,
-            nums: Default::default(), left: true, right: true, film_end: None, debut: false, grab: None, at: None, worker: Worker::new(), hues: vec![], kept: Default::default(), boards: Default::default(), going: Default::default(), manual: Default::default(), dirty: true, still: false, focus: None, insert: None, wants: vec![], card: String::new(), card_sleeps: false, card_waits: false, pace: None, full: false, active: true, desk: Default::default(), room: 1.0, framed: false, last: Default::default(), held: None, habits: Default::default(), mods: Mods::default(), paper: None, page: None, flat: None, test: None, print: None, sliced: Default::default(), saving: None, dots: 1.0, pic_most: 1024, pic_rough: false, step_drag: None, comp_drag: None, shapes: Default::default(), pointer: pt(-1.0, -1.0), filter: String::new(), keys: KeyPage::default(), moved, used: vec!["hole", "round", "measure"], refill: false, reveal: None, clip: None, shelf: Default::default(), export: None, unseen: false, asking: false, sheet_in: None, fit_soon: false, meshes: Default::default(), script: false, typed: Default::default(), helper: crate::foreign::program(), coming: None, came: None, first: false, asks: None,
+            nums: Default::default(), left: true, right: true, film_end: None, debut: false, grab: None, at: None, worker: Worker::new(), hues: vec![], unused: vec![], kept: Default::default(), boards: Default::default(), going: Default::default(), manual: Default::default(), dirty: true, still: false, focus: None, insert: None, wants: vec![], card: String::new(), card_sleeps: false, card_waits: false, pace: None, full: false, active: true, desk: Default::default(), room: 1.0, framed: false, last: Default::default(), held: None, habits: Default::default(), mods: Mods::default(), paper: None, page: None, flat: None, test: None, print: None, sliced: Default::default(), saving: None, dots: 1.0, pic_most: 1024, pic_rough: false, step_drag: None, comp_drag: None, shapes: Default::default(), pointer: pt(-1.0, -1.0), filter: String::new(), keys: KeyPage::default(), moved, used: vec!["hole", "round", "measure"], refill: false, reveal: None, clip: None, shelf: Default::default(), export: None, unseen: false, asking: false, sheet_in: None, fit_soon: false, meshes: Default::default(), script: false, typed: Default::default(), helper: crate::foreign::program(), coming: None, came: None, first: false, asks: None,
         }
     }
 
@@ -572,7 +574,7 @@ impl App {
             "N" => { self.look_at_it(); return true; }
             "S" => { self.open_quick(); return true; }
             "L" | "C" | "R" => { self.draw_with(match k { "L" => "line", "C" => "circle", _ => "rect" }); return true; }
-            "A" => { let b = match self.work().and_then(|w| w.one()).map(|p| p.what.clone()) { Some(Sel::Body(b)) => Some(b), _ => None }; if b.is_none() { self.pick_at(None, false); } self.open_stock(b); return true; }
+            "A" => { let b = match self.work().and_then(|w| w.one()).map(|p| p.what.clone()) { Some(Sel::Body(b)) => vec![b], _ => self.work().map_or(vec![], |w| w.sel.iter().filter_map(|p| if let Sel::Body(b) = p.what { Some(b) } else { None }).collect()) }; if b.is_empty() { self.pick_at(None, false); } self.open_stock(b); return true; }
             "F6" => { self.see_all(); return true; }
             "Home" | "0" if k == "Home" || !self.has_big() => { self.see_all(); return true; }
             "V" => { self.flip_seen(); return true; }
@@ -681,8 +683,9 @@ impl App {
         let t = self.t;
         if let Some(w) = self.work_mut() { w.dress(t); w.paint(t, true); }
     }
-    pub fn set_material(&mut self, b: Option<names::Body>, m: &'static str) {
-        self.alter(|p| match b { Some(b) => { let mut l = p.look(b); l.material = if p.material == m { String::new() } else { m.into() }; p.set_look(b, l); } None => p.material = m.into() });
+    /// Of these bodies, or of the part, where a body has none of its own.
+    pub fn set_material(&mut self, of: &[names::Body], m: &'static str) {
+        self.alter(|p| { if of.is_empty() { p.material = m.into(); } for b in of { let mut l = p.look(*b); l.material = if p.material == m { String::new() } else { m.into() }; p.set_look(*b, l); } });
         let t = self.t;
         if let Some(w) = self.work_mut() { w.dress(t); w.paint(t, true); }
     }

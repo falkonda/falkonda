@@ -137,7 +137,7 @@ impl App {
 fn go(all: &[Page], from: &str, to: &str) -> Option<Act> {
     match leads(all, from, to)? {
         To::Page(id) => Some(act(move |a| a.open_guide(id))),
-        To::Web(w) => { let w = w.to_string(); Some(act(move |a| a.open_folder(std::path::Path::new(&w)))) }
+        To::Web(w) => { let w = w.to_string(); Some(act(move |a| a.open_page(&w))) }
         To::Here => None,
     }
 }

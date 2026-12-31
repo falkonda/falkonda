@@ -6,8 +6,8 @@ use kern_script::{Kernel, kernel};
 use std::sync::Arc;
 
 impl Desk {
-    fn last(&self) -> &Does { &self.app().work().unwrap().part.steps.last().unwrap().does }
-    fn waits(&self) -> &'static str { let w = self.app().work().unwrap(); waits(w, w.tool.as_ref().unwrap()) }
+    pub fn last(&self) -> &Does { &self.app().work().unwrap().part.steps.last().unwrap().does }
+    pub fn waits(&self) -> &'static str { let w = self.app().work().unwrap(); waits(w, w.tool.as_ref().unwrap()) }
     #[track_caller]
     fn is(&self, v: f64) { let is = self.volume(); assert!((is - v).abs() < 1e-6 * v, "{is} instead of {v}, said: {}, {:?} {:?}", self.told(), self.last(), self.app().work().unwrap().built.as_ref().unwrap().steps.last().map(|s| &s.is)); }
 }
@@ -53,7 +53,7 @@ fn a_part_of_another_program_loses_a_face_with_del() {
     let data = { let w = a.app().work().unwrap(); let cx = kernel::Ctx::new(1, Default::default()); String::from_utf8(kern_occt::Occt.write(&cx, kernel::Format::Step, &[kernel::Part { name: "t", bodies: &[w.shown[0].solid.body.clone()] }]).unwrap()).unwrap() };
     let mut d = Desk::new("to");
     d.go("click New project; key Enter");
-    d.s.f.app.edit(|q| { q.add(Does::File(File { name: "a.step".into(), data: Arc::new(data) })); Ok(()) }).unwrap();
+    d.s.f.app.edit(|q| { q.add(Does::File(File { name: "a.step".into(), data: Arc::new(data), seen: true })); Ok(()) }).unwrap();
     d.go("wait 300; key 0; wait 300");
     d.is(48000.0 - hole);
     // the floor of the seat is a ring around the bore
@@ -161,9 +161,102 @@ fn pull_offers_to_offset_what_no_number_moves() {
     a.go("key Esc");
     let mut d = Desk::new("to push");
     d.go("click New project; key Enter");
-    d.s.f.app.edit(|q| { q.add(Does::File(File { name: "a.step".into(), data: Arc::new(data) })); Ok(()) }).unwrap();
+    d.s.f.app.edit(|q| { q.add(Does::File(File { name: "a.step".into(), data: Arc::new(data), seen: true })); Ok(()) }).unwrap();
     d.go("wait 300; key 0; wait 300; key Q").hit(0.0, 0.0, 20.0);
     assert!(d.told().starts_with("No single number moves this face"), "{}", d.told());
     d.go("click Offset face; wait 300; type 4; key Enter");
     d.is(2400.0 * 24.0);
+}
+
+#[test]
+fn a_body_grows_by_another_size_in_each_direction() {
+    let mut d = Desk::block("grow", 60.0, 40.0, 20.0);
+    d.go("key M; wait 300; click Each direction; wait 300");
+    d.is(48000.0);
+    let id = d.app().work().unwrap().part.steps.last().unwrap().id;
+    let n = |k| crate::num::N::Doc(app_doc::At::Step(id, app_doc::Key::new(k)));
+    assert_eq!(d.app().info(&n("sz")).map(|i| (i.value, i.name)), Some((100.0, "Size along Z".into())));
+    assert!(d.app().info(&n("scale")).is_none());
+    // shrinkage of plastic has decimals
+    d.s.f.app.set_num(&n("sx"), 101.5, true).unwrap();
+    d.s.f.app.set_num(&n("sz"), 250.0, true).unwrap();
+    d.go("wait 300");
+    d.is(48000.0 * 1.015 * 2.5);
+    assert_eq!(crate::num::shown(&d.app().info(&n("sx")).unwrap()).0, "101.5");
+    d.go("click One size; wait 300");
+    d.is(48000.0 * 1.015f64.powi(3));
+    d.go("click Each direction; wait 300; key Enter");
+    assert_eq!(d.steps(), ["Block", "Move"]);
+    d.go("key Ctrl Z; wait 300");
+    d.is(48000.0);
+}
+
+fn parts(d: &Desk) -> Vec<f64> { let w = d.app().work().unwrap(); let mut v: Vec<f64> = w.shown[0].solid.body.faces().unwrap().iter().filter(|f| matches!(f.kind, kernel::FaceKind::Flat { normal } if normal.z > 0.9)).map(|f| f.area).collect(); v.sort_by(f64::total_cmp); v }
+/// A sketch with this in it on the top of the block, as if it had been drawn.
+pub fn drawn(d: &mut Desk, f: impl FnOnce(&mut app_doc::app_sketch::Sketch)) -> u32 {
+    let mut k = app_doc::app_sketch::Sketch::new();
+    f(&mut k);
+    let on = { let w = d.app().work().unwrap(); w.shown[0].solid.faces.iter().zip(&w.shown[0].seen.faces).find(|x| x.1.out.z > 0.9).map(|x| *x.0).unwrap() };
+    let mut id = 0;
+    d.s.f.app.edit(|q| { id = q.add(Does::Sketch(Sketch { on: On::Face(on), draw: Drawing(k), ..Default::default() })); Ok(()) }).unwrap();
+    d.go("wait 300");
+    id
+}
+fn at(x: f64, y: f64) -> kern_math::Point2 { kern_math::Point2::new(x, y) }
+
+#[test]
+fn a_face_is_divided_by_what_is_drawn_on_it() {
+    let mut d = Desk::block("score", 60.0, 40.0, 20.0);
+    let k = drawn(&mut d, |s| { s.circle(at(10.0, 0.0), 6.0).unwrap(); });
+    d.go("key Esc");
+    // the sketch on the face says it all
+    d.tool("score").go("wait 300");
+    assert!(matches!(d.last(), Does::Score(q) if q.of == k && q.faces.len() == 1), "{:?}", d.last());
+    assert_eq!(parts(&d).len(), 2);
+    d.go("key Enter; wait 300");
+    assert_eq!(d.steps().last(), Some(&"Split face"));
+    d.is(48000.0);
+    // the marked part moves alone, and it can still be told from the rest
+    d.hit(10.0, 0.0, 20.0).tool("push").go("wait 300; key Ctrl A; type 5; key Enter; wait 300");
+    d.is(48000.0 + 36.0 * std::f64::consts::PI * 5.0);
+    d.go("key Ctrl Z; wait 300");
+    // both parts are chosen together, each with one click, and each leaves again alone
+    d.go("key Esc").tool("push").hit(10.0, 0.0, 20.0).go("wait 300").hit(-15.0, 0.0, 20.0).go("wait 300");
+    assert!(matches!(d.last(), Does::Push(q) if q.faces.len() == 2), "{:?}", d.last());
+    d.is(2400.0 * 22.0);
+    // the moved one is the same face still
+    d.hit(10.0, 0.0, 22.0).go("wait 300");
+    d.is(48000.0 + (2400.0 - 36.0 * std::f64::consts::PI) * 2.0);
+    d.go("key Esc");
+}
+
+#[test]
+fn lines_and_planes_divide_what_is_clicked() {
+    let mut d = Desk::block("score by hand", 60.0, 40.0, 20.0);
+    d.tool("score");
+    assert_eq!(d.waits(), "Click the faces to divide");
+    assert_eq!(d.app().work().unwrap().failed(), 0);
+    d.hit(0.0, 0.0, 20.0);
+    assert_eq!((d.waits(), d.app().tool().unwrap().slot), ("Click a line of a sketch, a plane, a face or a surface", Some(Slot::By)));
+    d.s.f.app.give(&crate::work::Sel::Plane(On::Right));
+    d.go("wait 300; key Enter; wait 300");
+    assert_eq!(parts(&d).len(), 2);
+    d.go("key Ctrl Z; wait 300");
+    // two lines: the first click takes both, the next one takes one of them
+    let k = drawn(&mut d, |s| { s.line(at(-10.0, -30.0), at(-10.0, 30.0)).unwrap(); s.line(at(12.0, -30.0), at(12.0, 30.0)).unwrap(); });
+    d.go("key Esc");
+    d.tool("score").go("wait 300");
+    assert_eq!(parts(&d).len(), 3);
+    d.s.f.app.set_slot(Slot::By);
+    d.hit(12.0, 5.0, 20.0).go("wait 300");
+    assert!(matches!(d.last(), Does::Score(q) if q.of == k && q.lines.len() == 1), "{:?}", d.last());
+    assert_eq!(parts(&d).iter().map(|a| a.round()).collect::<Vec<_>>(), [720.0, 1680.0]);
+    // the sketch lies on the face, so that is met both ways
+    d.go("click One way; wait 300");
+    assert_eq!(parts(&d).len(), 2);
+    d.go("click The other way; wait 300");
+    assert_eq!((d.app().work().unwrap().failed(), parts(&d).len()), (0, 2));
+    d.go("click Both ways; wait 300; key Enter; wait 300");
+    assert_eq!(parts(&d).len(), 2);
+    d.is(48000.0);
 }

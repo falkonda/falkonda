@@ -34,6 +34,8 @@ impl Kernel for Pencil {
     fn remove(&self, cx: &Ctx, b: &Solid, f: &[usize]) -> KResult<Vec<Solid>> { self.hand.remove(cx, b, f) }
     fn replace(&self, cx: &Ctx, b: &Solid, f: &[usize], by: &By<'_, Solid>) -> KResult<Vec<Solid>> { self.hand.replace(cx, b, f, by) }
     fn push(&self, cx: &Ctx, b: &Solid, f: &[usize], d: f64) -> KResult<Vec<Solid>> { self.hand.push(cx, b, f, d) }
+    fn score(&self, cx: &Ctx, b: &Solid, f: &[usize], by: &[By<'_, Solid>]) -> KResult<Solid> { self.hand.score(cx, b, f, by) }
+    fn scale(&self, cx: &Ctx, b: &Solid, at: Vec3, k: Vec3) -> KResult<Solid> { self.hand.scale(cx, b, at, k) }
     fn pull(&self, cx: &Ctx, l: &Path, d: Vec3) -> KResult<Solid> { self.hand.pull(cx, l, d) }
     fn spin(&self, cx: &Ctx, l: &Path, o: Point3, axis: Vec3, angle: f64) -> KResult<Solid> { self.hand.spin(cx, l, o, axis, angle) }
     fn carry(&self, cx: &Ctx, l: &Path, way: &Path) -> KResult<Solid> { self.hand.carry(cx, l, way) }

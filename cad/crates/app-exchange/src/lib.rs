@@ -81,6 +81,7 @@ impl Taken {
         if Kind::of(bytes) != Some(Kind::SolidWorks) { let (kind, d) = decode(bytes)?; return Ok(Self { kind, ir: d.into_parts().0 }); }
         let (kind, d) = decode(&unread::known(bytes))?;
         let mut ir = d.into_parts().0;
+        look::of_part(bytes, &mut ir);
         ir.model.tessellations.extend(mesh::all(bytes).iter().enumerate().filter_map(|(i, m)| mesh::kept(i, m)));
         Ok(Self { kind, ir })
     }

@@ -23,6 +23,7 @@ pub use knows::{Lines, mark};
 pub use place::flat;
 pub use run::Found;
 pub use run::project::{Trail, smooth};
+pub use run::bridge::ends;
 pub use run::curve::length;
 pub use shown::{Fine, Seen, fine_for, fine_for_all, rough};
 use shown::MANY;
@@ -129,7 +130,13 @@ pub struct Did {
     pub span: Option<(f64, f64)>,
     /// A point on each line it goes by, and its direction.
     pub axes: Vec<(Vec3, Vec3)>,
+    /// Where bodies grew or shrank from.
+    pub middle: Option<Vec3>,
     pub way: Option<Path>,
+    /// Where a bridge begins and ends, and which way the curves there would go on.
+    pub ends: Vec<(Vec3, Vec3)>,
+    /// The curves to choose from where two things meet, as they are seen.
+    pub choice: Arc<Vec<Vec<Vec3>>>,
     /// The edges or the faces it works on.
     pub on: Vec<(Name, Vec<usize>)>,
     /// The faces that the first of two sizes is measured on.

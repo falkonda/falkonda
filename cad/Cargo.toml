@@ -25,9 +25,9 @@ occt-topo = { git = "https://github.com/Thrivima-Labs/OCCT-Rust", rev = "bace758
 
 # PartScript: the language, what connects it to the kernel, and vectors. One revision for all of it. It has to pin the same revision of
 # the kernel as this file, with the same patches: `kernel/README.md`.
-kern-math = { git = "https://github.com/falkonda/PartScript", rev = "7c730af013344ef9ba94c693f549b910ccf6dbc3" }
-kern-occt = { git = "https://github.com/falkonda/PartScript", rev = "7c730af013344ef9ba94c693f549b910ccf6dbc3" }
-kern-script = { git = "https://github.com/falkonda/PartScript", rev = "7c730af013344ef9ba94c693f549b910ccf6dbc3" }
+kern-math = { git = "https://github.com/falkonda/PartScript", rev = "95d5b2b8f128fdaefd19c6579f225265b3a2a6a8" }
+kern-occt = { git = "https://github.com/falkonda/PartScript", rev = "95d5b2b8f128fdaefd19c6579f225265b3a2a6a8" }
+kern-script = { git = "https://github.com/falkonda/PartScript", rev = "95d5b2b8f128fdaefd19c6579f225265b3a2a6a8" }
 
 # Falkonda, our program for circuit boards. Only app-board uses it, to read boards and their parts. Its commit stands in Cargo.lock, one for all of it: `cargo update -p ecad-board` takes the newest.
 ecad-board = { git = "https://github.com/falkonda/falkonda-ecad" }

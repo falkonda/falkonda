@@ -10,7 +10,7 @@ Click the sliders at the top right, or press `Ctrl ,`.
 | **Speed** | which graphics card draws, how many cores build |
 | **Files** | where your projects are, save one elsewhere |
 | **New versions** | look for a new version, or go back to the one before |
-| **About** | the version, and whose work is in it |
+| **About** | the version, whose work is in it, and **Report a problem** |
 
 ## Often looked for
 

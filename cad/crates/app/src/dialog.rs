@@ -91,6 +91,11 @@ impl App {
         ask(self, Ask { title: "Choose a circuit board".into(), name: None, kinds: vec![("Circuit boards of KiCad".into(), vec![app_board::END.into()])], folder: (!folder.is_empty()).then(|| folder.into()) }, then);
     }
     pub fn open_folder(&mut self, p: &Path) { self.show_place(p.to_path_buf(), false); }
+    /// Opens a page of the web in the browser.
+    pub fn open_page(&mut self, url: &str) {
+        let u = url.to_string();
+        self.worker.later(move |_| { let r = system::show(Path::new(&u), false); move |a: &mut App| if let Err(e) = r { a.tell(&format!("The page cannot be opened: {e}"), Some(("Copy its address", act(move |a| a.clip = Some(u.clone()))))); } });
+    }
     /// Opens the folder a file lies in, with the file picked.
     pub fn show_file(&mut self, p: &Path) { self.show_place(p.to_path_buf(), true); }
     fn show_place(&mut self, p: PathBuf, file: bool) {
@@ -182,6 +187,8 @@ mod system {
     #[cfg(not(windows))]
     pub fn ask(_: &Ask) -> Result<Option<PathBuf>, String> { Err("it is not built yet for this system".into()) }
     pub fn show(p: &Path, file: bool) -> Result<(), String> {
+        // the file manager of Windows opens a folder instead of a page whose address has a "?" in it
+        if cfg!(windows) && p.to_str().is_some_and(|u| u.starts_with("https://")) { return std::process::Command::new("rundll32").arg("url.dll,FileProtocolHandler").arg(p).spawn().map(|_| ()).map_err(|e| e.to_string()); }
         let mut c = std::process::Command::new(if cfg!(windows) { "explorer" } else { "open" });
         if file && cfg!(windows) { c.arg(format!("/select,{}", p.display())); } else { c.arg(if file { p.parent().unwrap_or(p) } else { p }); }
         c.spawn().map(|_| ()).map_err(|e| e.to_string())

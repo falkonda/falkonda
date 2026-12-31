@@ -33,5 +33,9 @@ See [Check and repair](https://github.com/falkonda/falkonda-ecad/blob/main/docs/
 
 ## Tell us
 
-[Write what happened](https://github.com/falkonda/falkonda/issues/new): what you did, what you expected, and whether you use Windows or
-Linux. Things that were hard to find count too. Everybody can read it, so attach only designs that may be seen.
+Click **Find or do anything** at the top, type `report`, and choose **Report a problem**. Your browser opens a form that knows your version
+already, and only its first box has to be filled in. Nothing is sent before you say so there. You can also
+[open the form yourself](https://github.com/falkonda/falkonda/issues/new/choose).
+
+Things that were hard to find count too, and so do ideas and questions. It is the same place for boards, parts and scripts. Everybody can read
+it, so attach only designs that may be seen. If Falkonda showed you a report, open it and put its text into the box "Messages".

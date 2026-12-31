@@ -3199,10 +3199,10 @@ jiff-static 0.2.46  Unlicense OR MIT  https://github.com/BurntSushi/jiff
 jiff-tzdb 0.1.10  Unlicense OR MIT  https://github.com/BurntSushi/jiff
 jiff-tzdb-platform 0.1.3  Unlicense OR MIT  https://github.com/BurntSushi/jiff
 kern-math 0.1.0  Apache-2.0  https://github.com/falkonda/PartScript 313e1607e4995c9f13b70fe4b592a983b02d83c7
-kern-math 0.3.0  Apache-2.0  https://github.com/falkonda/PartScript 7c730af013344ef9ba94c693f549b910ccf6dbc3
-kern-occt 0.3.0  Apache-2.0  https://github.com/falkonda/PartScript 7c730af013344ef9ba94c693f549b910ccf6dbc3
+kern-math 0.3.0  Apache-2.0  https://github.com/falkonda/PartScript 95d5b2b8f128fdaefd19c6579f225265b3a2a6a8
+kern-occt 0.3.0  Apache-2.0  https://github.com/falkonda/PartScript 95d5b2b8f128fdaefd19c6579f225265b3a2a6a8
 kern-script 0.1.0  Apache-2.0  https://github.com/falkonda/PartScript 313e1607e4995c9f13b70fe4b592a983b02d83c7
-kern-script 0.3.0  Apache-2.0  https://github.com/falkonda/PartScript 7c730af013344ef9ba94c693f549b910ccf6dbc3
+kern-script 0.3.0  Apache-2.0  https://github.com/falkonda/PartScript 95d5b2b8f128fdaefd19c6579f225265b3a2a6a8
 khronos-egl 6.0.0  MIT/Apache-2.0  https://github.com/timothee-haudebourg/khronos-egl
 kurbo 0.13.2  Apache-2.0 OR MIT  https://github.com/linebender/kurbo
 libc 0.2.192  MIT OR Apache-2.0  https://github.com/rust-lang/libc

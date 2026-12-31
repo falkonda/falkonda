@@ -32,6 +32,8 @@ pub struct Ask { pub bodies: Vec<Body>, pub trial: Trial }
 pub enum Lack {
     /// There is nothing solid.
     Empty,
+    /// Nobody has said what one of the bodies is made of.
+    Unmade,
     NoHold, NoLoad,
     /// The part was changed and no longer has the faces.
     GoneHold, GoneLoad,
@@ -130,6 +132,7 @@ impl Ask {
     pub fn lacks(&self) -> Option<Lack> {
         let t = &self.trial;
         if self.bodies.is_empty() { return Some(Lack::Empty); }
+        if self.bodies.iter().any(|b| !b.material.known()) { return Some(Lack::Unmade); }
         if t.asks == Asks::Heat {
             if !t.warms.iter().any(|w| w.kind != app_doc::trial::Warmth::Covered && !self.on(&w.faces).is_empty()) { return Some(Lack::NoHeat); }
             return None;

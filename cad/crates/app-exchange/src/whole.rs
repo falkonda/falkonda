@@ -55,7 +55,8 @@ fn rebuilt(p: &Part) -> Bodies {
     let Some(b) = Engine::default().build(p, &Order::default()) else { return vec![] };
     b.bodies.iter().enumerate().filter_map(|(i, s)| {
         let l = p.look(s.id);
-        let look = Look { material: Some(app_doc::tables::material(p.material_of(s.id)).id), color: l.rgb().map(app_doc::pic::hex), ..Look::default() };
+        let faces = s.faces.iter().enumerate().filter_map(|(k, f)| Some((k, *p.faces.get(f)?))).collect();
+        let look = Look { material: Some(app_doc::tables::material(p.material_of(s.id))).filter(|m| m.known()), wear: l.wear(), faces, ..Look::default() };
         Some((Solid { id: BodyId::mint(format!("exchange:whole:body#{i}")).ok()?, name: Some(l.name).filter(|n| !n.is_empty()), hidden: l.hide, body: s.body.clone() }, look))
     }).collect()
 }
@@ -167,7 +168,7 @@ pub fn open(bytes: &[u8], kind: Kind, ir: &CadIr, name: &str, find: Find<'_>, te
     for d in &kinds {
         let mut made: Ready = if d.bodies.is_empty() { Ok((vec![], None)) } else {
             let (good, lost, _) = solids.read(&ir.geometry, &d.bodies);
-            or_some(good.into_iter().map(|s| { let l = looks.body(&s.id); (s, l) }).collect(), &lost)
+            or_some(good.into_iter().map(|s| { let l = looks.body(&s); (s, l) }).collect(), &lost)
         };
         if let Some((p, outside)) = path(d) {
             let name = called(d);
@@ -210,7 +211,7 @@ pub(crate) fn solids_of(ir: &CadIr) -> Res<(Ready, Option<String>)> {
     let (now, lost, _) = crate::solid::Past::new(ir, scope, &solids).now();
     let looks = Looks::new(ir);
     let form = scope.active_configuration.as_ref().and_then(|a| ir.design.configurations.iter().find(|c| c.id == *a)).and_then(|c| c.name.as_ref()).map(|n| n.as_str().to_string());
-    Ok((or_some(now.into_iter().map(|s| { let l = looks.body(&s.id); (s, l) }).collect(), &lost), form))
+    Ok((or_some(now.into_iter().map(|s| { let l = looks.body(&s); (s, l) }).collect(), &lost), form))
 }
 
 /// Puts every component in its place and looks whether it is there afterwards.
@@ -228,7 +229,7 @@ fn put(all: &[Stand], of: &HashMap<&ProductDefinitionId, &ProductDefinition>, re
         }).collect();
         let Some(moved) = moved else { report.exact = false; report.add(&label, How::Lost("It could not be put in its place.".into())); continue };
         let bodies: Vec<Solid> = moved.iter().map(|m| m.0.clone()).collect();
-        let id = part.add(Does::File(st::File { name: format!("{}.step", called(d)), data: Arc::new(text(&bodies)?) }));
+        let id = part.add(Does::File(st::File { name: format!("{}.step", called(d)), data: Arc::new(text(&bodies)?), seen: true }));
         if let Some(q) = part.step_mut(id) { q.name = label.clone(); q.note = "A component of the assembly, as an exact solid in its place.".into(); }
         wanted.push((id, report.steps.len(), moved));
         report.exact &= but.is_none();
@@ -245,7 +246,7 @@ fn put(all: &[Stand], of: &HashMap<&ProductDefinitionId, &ProductDefinition>, re
         if std::env::var_os("EXCHANGE_LOUD").is_some() { for l in &left { eprintln!("  wanted {:?}", l.1); } for h in &here { eprintln!("  here   {:?}", h.1); } }
         if !fine || !left.is_empty() || here.len() != want.len() { report.exact = false; report.steps[*line].how = How::Lost("It did not come out the same.".into()); }
     }
-    dress(&mut part, &looks, &mut report.notes);
+    dress(&mut part, &looks, &built.bodies, &mut report.notes);
     report.solids = built.bodies.len();
     if report.solids == 0 { return Err(nothing(&report)); }
     report.designs = Some(parts.len());
@@ -265,7 +266,7 @@ mod tests {
         let f = std::fs::read(format!("{}/tests/data/f3d/box_edited.f3d", env!("CARGO_MANIFEST_DIR"))).unwrap();
         let p = crate::open(&f, "Box").unwrap().part;
         let b = rebuilt(&p);
-        assert_eq!((b.len(), b[0].1.material), (1, Some("steel")));
+        assert_eq!((b.len(), b[0].1.material.map(|m| m.name)), (1, Some("Steel, mill finish")));
         let (b, why) = or_rebuilt(Err("Body could not be read: 2 wires: not closed.".into()), b).unwrap();
         assert_eq!(b.len(), 1);
         assert_eq!(why.unwrap(), "This is how it was after an earlier step. The last solid in its file cannot be read: 2 wires: not closed.");

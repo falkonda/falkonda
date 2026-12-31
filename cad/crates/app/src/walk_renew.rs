@@ -56,6 +56,19 @@ fn without_one_nothing_shows() {
     assert!(!d.says("New versions"));
 }
 
+/// The form itself opens in the browser, which no test does.
+#[test]
+fn a_problem_can_be_told() {
+    let mut d = Desk::new("tell-us");
+    d.go("key Ctrl ,; click About");
+    assert!(d.says("Report a problem"));
+    for w in ["report", "bug", "feedback"] {
+        d.go(&format!("key Esc; click Find or do anything; type {w}"));
+        assert!(d.says("Report a problem"), "{w}");
+        d.go("key Esc");
+    }
+}
+
 #[test]
 fn a_new_version_comes_and_opens() {
     let (mut d, n) = with("renew-comes");
@@ -201,10 +214,13 @@ fn a_card_that_needs_a_restart_says_so() {
 #[test]
 fn the_settings_say_what_draws_and_what_renders() {
     let mut d = Desk::new("renew-cards");
+    // Whether a card renders is one answer for the whole program, and a test next to this one may have its page for pictures open.
+    // So the card is laid to rest right before each look.
+    let rests = |d: &mut Desk, what: &str| (0..50).any(|_| { app_picture::use_card(false); d.s.f.app.dirty = true; d.go("wait 20"); d.says(what) });
     (d.s.f.app.card, d.s.f.app.card_sleeps) = ("Small one".into(), true);
     d.go("key Ctrl ,; click Speed");
     assert!(d.says("Now drawn by Small one. The fast card was asleep when the program began, and Automatic does not wake it. Choose \"The fast card\" to wake it now."));
-    assert!(d.says("Nothing is rendered now, so the graphics card rests. It starts by itself when you open Picture. It takes a card from NVIDIA, from 2018 or later."));
+    assert!(rests(&mut d, "Nothing is rendered now, so the graphics card rests. It starts by itself when you open Picture. It takes a card from NVIDIA, from 2018 or later."));
     d.go("click Render on the graphics card");
-    assert!(d.says("The processor renders them alone."));
+    assert!(rests(&mut d, "The processor renders them alone."));
 }
