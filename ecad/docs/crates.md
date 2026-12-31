@@ -80,7 +80,7 @@ stands alone, so the window and the `ecad` command use the same code. How they f
 | `chips` | What chips around a processor do, from their data sheets: displays (dots, letters and colour), lamps with a chip, sensors, memories, clocks, converters, meters, port expanders |
 | `air` | What a simulated board reaches by Wi-Fi: a router that every program finds, addresses, names, time, a way out if it is allowed, a phone that joins the network of a board |
 | `player` | Plays the sound of a running board through the computer |
-| `mcu` | Processors that run their real program cycle by cycle: the ATmega328P and its smaller relatives, the STM32F103, the STM32F4, the nRF52, the RP2040, and the ESP32, ESP32-S3, C3, C6 and H2 |
+| `mcu` | Processors that run their real program cycle by cycle: the ATmega328P and its smaller relatives, the STM32F103, the STM32F4, the nRF52, the RP2040, and the ESP32, ESP32-S2, S3, C3, C6 and H2 |
 | `advice` | Tips about signals, power and noise, for a board and for a track that is being drawn, the right widths, and why each part, track and via is as it is |
 | `intent` | What each net carries, and what that asks of its tracks: impedance, speed, current |
 | `stackup` | Which copper layers a board needs, why, what each is for, and how makers build them |
