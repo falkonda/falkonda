@@ -86,7 +86,7 @@ Everything it can do, with measured numbers: [falkonda-ecad](https://github.com/
 To be sure that a file is the one built here, compare it with `SHA256SUMS` on the [release](https://github.com/falkonda/falkonda/releases/latest),
 or ask GitHub: `gh attestation verify Falkonda-Setup.exe -R falkonda/falkonda`.
 
-**New versions come by themselves.** Falkonda looks for one once a day, tells you what is new, and puts it in when you say so. If the new one does
+**New versions come by themselves.** Falkonda looks for one every few hours, tells you what is new, and puts it in when you say so. If the new one does
 not start, the old one comes back. You can switch that off under Settings.
 
 ## First steps

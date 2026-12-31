@@ -54,6 +54,8 @@ pub struct Renews {
     later: Option<String>,
     /// The window closes to restart: back into the version before, or else into the new one. And what was in front.
     restart: Option<(bool, Option<PathBuf>)>,
+    /// The window closes to open the same version again, with this.
+    pub anew: Option<Option<PathBuf>>,
 }
 
 impl App {
@@ -90,8 +92,12 @@ impl App {
     }
     pub fn renew(&mut self, f: impl FnOnce(&mut dyn Renewal)) { if let Some(r) = &mut self.renews.from { f(&mut **r); } self.renews_tick(); self.dirty = true; }
     /// Closes everything as usual, and opens the other version then.
-    pub fn restart(&mut self, back: bool) { self.sheet = None; let open = self.guests.here().and_then(|s| s.guest.path()).or_else(|| self.file.path.clone()); self.renews.restart = Some((back, open)); self.go_close(); }
-    pub fn stay(&mut self) { self.renews.restart = None; }
+    pub fn restart(&mut self, back: bool) { self.stay(); self.renews.restart = Some((back, self.in_front())); self.leave(); }
+    /// Closes everything as usual, and opens this version again.
+    pub fn restart_same(&mut self) { self.stay(); self.renews.anew = Some(self.in_front()); self.leave(); }
+    fn in_front(&self) -> Option<PathBuf> { self.guests.here().and_then(|s| s.guest.path()).or_else(|| self.file.path.clone()) }
+    fn leave(&mut self) { self.sheet = None; self.go_close(); }
+    pub fn stay(&mut self) { (self.renews.restart, self.renews.anew) = (None, None); }
     /// Nothing would be lost any more.
     pub fn closes(&mut self) {
         if let Some((back, open)) = self.renews.restart.take() && let Some(r) = &mut self.renews.from && let Err(e) = r.install(back, open.as_deref()) {
@@ -100,6 +106,16 @@ impl App {
         }
         self.wants.push(Want::Close);
     }
+}
+/// Opens this program once more, for when its window is about to go. What only the process of now was told, or was tried with, does not count for it.
+pub fn open_anew(p: Option<&Path>) -> std::io::Result<()> {
+    let own = std::env::current_exe()?;
+    // a new version was put in its place meanwhile
+    let own = own.to_str().and_then(|s| s.strip_suffix(" (deleted)")).filter(|_| !own.exists()).map_or(own.clone(), PathBuf::from);
+    let mut c = std::process::Command::new(own);
+    for n in [crate::sleeper::HIDE, "ECAD_SHOWN", "ECAD_SMALL_CARD"] { c.env_remove(n); }
+    #[cfg(unix)] std::os::unix::process::CommandExt::process_group(&mut c, 0);
+    c.args(p).stdin(std::process::Stdio::null()).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null()).spawn().map(drop)
 }
 /// A few points of what is new, out of all lines of the notes. Those also say how to install and what does not work yet,
 /// which is not what somebody asks who has the program already.

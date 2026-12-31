@@ -177,3 +177,37 @@ fn pictures_of_the_sign() {
     d.go("click newer; move 300 500");
     shot(&mut d, "cad-small-2.png");
 }
+
+/// If the fast card cannot take over, that is said at once, with a way to get it.
+#[test]
+fn a_card_that_needs_a_restart_says_so() {
+    let mut d = Desk::new("renew-card");
+    d.s.f.app.card_needs_restart("the driver did not answer");
+    d.go("wait 50");
+    assert!(d.says("Restart to use the fast card") && d.says("Falkonda CAD could not switch to it while it is open: the driver did not answer. A restart begins with the fast card, and your project opens again."));
+    // whoever wants it later finds it where the card is chosen
+    d.go("click Later; key Ctrl ,; click Speed");
+    assert!(d.says("The fast card needs a restart") && d.app().wants.is_empty());
+    d.go("click Restart now");
+    assert!(d.app().renews.anew.is_some());
+    // the script takes away what is asked of the window, so once more without it
+    d.s.f.app.restart_same();
+    assert_eq!(d.app().wants, [Want::Close]);
+    // closing afterwards is only closing
+    d.s.f.app.close();
+    assert!(d.app().renews.anew.is_none());
+}
+
+#[test]
+fn the_settings_say_what_draws_and_what_renders() {
+    let mut d = Desk::new("renew-cards");
+    // Whether a card renders is one answer for the whole program, and a test next to this one may have its page for pictures open.
+    // So the card is laid to rest right before each look.
+    let rests = |d: &mut Desk, what: &str| (0..50).any(|_| { app_picture::use_card(false); d.s.f.app.dirty = true; d.go("wait 20"); d.says(what) });
+    (d.s.f.app.card, d.s.f.app.card_sleeps) = ("Small one".into(), true);
+    d.go("key Ctrl ,; click Speed");
+    assert!(d.says("Now drawn by Small one. The fast card was asleep when the program began, and Automatic does not wake it. Choose \"The fast card\" to wake it now."));
+    assert!(rests(&mut d, "Nothing is rendered now, so the graphics card rests. It starts by itself when you open Picture. It takes a card from NVIDIA, from 2018 or later."));
+    d.go("click Render on the graphics card");
+    assert!(rests(&mut d, "The processor renders them alone."));
+}
