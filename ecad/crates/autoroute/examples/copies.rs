@@ -29,7 +29,7 @@ fn main() {
         let of = |c: &Copper| format!("{:.0} mm, {} vias", c.length(), c.vias.len());
         let before = of(&found.copper);
         let start = Instant::now();
-        let told = if set("ONLY_LOOK") { alike::sameness(&board, &found.copper) } else { alike::make(&board, &rules, &plan, &Watch::default(), &mut found, set("LOG")) };
+        let told = if set("ONLY_LOOK") { alike::sameness(&board, &found.copper) } else { alike::make(&board, &rules, &plan, &Watch::default(), std::env::var("STEPS").ok().and_then(|s| s.parse().ok()).unwrap_or(10_000_000), &mut found, set("LOG")) };
         println!("{}: {before} before, {} now, {} open, {:.1} s", path.file_stem().unwrap().display(), of(&found.copper), found.open.len(), start.elapsed().as_secs_f64());
         for a in told {
             println!("  {}", a.name);

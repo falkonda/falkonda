@@ -32,7 +32,7 @@ fn main() {
             let first = &twins[0];
             println!("  {} and {} others, {} parts: {}", first.name, twins.len() - 1, first.all().count(), first.all().take(6).map(|p| board.footprints[p].reference()).collect::<Vec<_>>().join(" "));
             for t in &twins[1..] {
-                let same = same_copper(&network, first, t);
+                let same = same_copper(&network, first, t).0;
                 sum.add(&same);
                 copies += 1;
                 whole += usize::from(same.is_all());
