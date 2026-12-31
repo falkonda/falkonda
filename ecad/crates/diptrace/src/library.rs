@@ -2,7 +2,7 @@
 
 use crate::binary::library::{Part, Parts, Patterns};
 use crate::pattern::{Pens, footprint};
-use crate::schematic::drawing::{Drawing, has_sign};
+use crate::schematic::drawing::{Drawing, has_sign, join};
 use crate::schematic::shelf::{self, PORT};
 use crate::{PROGRAM, design, rows};
 use ecad_geom::{HAlign, VAlign, pt};
@@ -21,15 +21,16 @@ fn empty() -> Library {
 
 /// Footprints with the names that they have here.
 #[derive(Default)]
-struct Footprints {
-    board: Board,
-    report: Report,
+pub struct Footprints {
+    pub board: Board,
+    pub report: Report,
     /// Where those of a name are.
     known: HashMap<String, Vec<usize>>,
 }
 
 impl Footprints {
-    fn add(&mut self, p: &design::Pattern) -> String {
+    /// The name that a pattern has here. Those that are the same are there once.
+    pub fn add(&mut self, p: &design::Pattern) -> String {
         let mut f = footprint(p, false, LayerSet::default(), Pens::default(), &mut self.report);
         marks(&mut f, p);
         let key = f.name.to_lowercase();
@@ -126,7 +127,9 @@ fn symbol(units: &[Part], footprint: Option<String>, report: &mut Report) -> to:
         let what = "Signs of pins that we don't have, such as the one for hysteresis, are left out";
         report.item(Level::Lost, what, format!("{name} pin {}", p.text(8)));
     }
-    let drawings: Vec<Drawing> = units.iter().map(drawing).collect();
+    let mut drawings: Vec<Drawing> = units.iter().map(drawing).collect();
+    let pads = units.iter().flat_map(|u| &u.pattern.pads).map(|p| (p.row.int(1), p.row.text(4).trim())).collect();
+    join(&mut drawings, units.iter().flat_map(|u| &u.joined), &pads);
     let mut out = shelf::symbol(shelf::Look {
         name: &name,
         prefix: Some(text(10)).filter(|p| !p.is_empty()).unwrap_or("U"),

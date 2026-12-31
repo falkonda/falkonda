@@ -1778,6 +1778,7 @@ dependencies = [
  "ecad-altium",
  "ecad-board",
  "ecad-cadence",
+ "ecad-diptrace",
  "ecad-eagle",
  "ecad-easyeda",
  "ecad-erc",

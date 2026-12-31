@@ -1,7 +1,7 @@
 //! The symbols of a schematic. A file holds every part drawn out as it is turned; here parts that
 //! look the same get one symbol, and parts of one component are its units.
 
-use super::drawing::{Drawing, has_sign};
+use super::drawing::{Drawing, has_sign, join};
 use crate::binary::schematic::{Part, Schematic};
 use ecad_import::letters::plain;
 use ecad_import::schematic::{
@@ -56,6 +56,14 @@ pub fn is_sign(p: &Part) -> bool {
 
 pub fn drawing(p: &Part) -> Drawing {
     Drawing::of_part(&p.pins, &p.shapes)
+}
+
+/// Those of all units of a component.
+fn drawings(parts: &[&Part]) -> Vec<Drawing> {
+    let mut all: Vec<Drawing> = parts.iter().map(|p| drawing(p)).collect();
+    let pads = parts.iter().flat_map(|p| &p.pattern.pads).map(|p| (p.row.int(1), p.row.text(4).trim())).collect();
+    join(&mut all, parts.iter().flat_map(|p| &p.joined), &pads);
+    all
 }
 
 /// The letters of a designator.
@@ -136,10 +144,9 @@ fn turns(p: &Part) -> impl Iterator<Item = Turn> {
 fn fit(known: &[Unit], parts: &[&Part]) -> Option<Fit> {
     let mut units = known.to_vec();
     let mut places = Vec::new();
-    for p in parts {
+    for (p, own) in parts.iter().zip(drawings(parts)) {
         let label = p.row.text(24).trim();
         let name = p.row.text(23).trim();
-        let own = drawing(p);
         match units.iter().position(|u| u.label == label && u.name == name) {
             Some(i) => {
                 let turn = turns(p).find(|t| units[i].drawing.turned(*t).is_like(&own))?;
@@ -161,12 +168,12 @@ fn fit_new(parts: &[&Part]) -> Fit {
     if let Some(fit) = fit(&[], parts) {
         return fit;
     }
-    let one = |p: &&Part| {
+    let one = |(p, own): (&&Part, Drawing)| {
         let turn = Turn::new(turn_of(p), None);
-        let drawing = drawing(p).turned(turn.back());
+        let drawing = own.turned(turn.back());
         (Unit { label: String::new(), name: p.row.text(23).trim().to_owned(), drawing }, turn)
     };
-    let (units, turns): (Vec<Unit>, Vec<Turn>) = parts.iter().map(one).unzip();
+    let (units, turns): (Vec<Unit>, Vec<Turn>) = parts.iter().zip(drawings(parts)).map(one).unzip();
     (units, turns.into_iter().enumerate().collect())
 }
 

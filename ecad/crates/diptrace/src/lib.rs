@@ -7,8 +7,11 @@ pub mod library;
 pub mod pattern;
 pub mod rows;
 pub mod schematic;
+#[cfg(test)]
+mod tests;
 
 use binary::bytes::Bytes;
+use ecad_import::pair::{self, Names};
 use ecad_import::{Import, Level, Library, Severity};
 
 pub const PROGRAM: &str = "DipTrace";
@@ -35,6 +38,68 @@ pub fn kind(data: &[u8]) -> Option<(FileKind, usize)> {
         _ => return None,
     };
     Some((kind, 1 + word.len()))
+}
+
+/// Whether a file that begins like this is a board or a schematic of DipTrace.
+pub fn is_one(head: &[u8]) -> bool {
+    matches!(kind(head), Some((FileKind::Board | FileKind::Schematic, _)))
+}
+
+/// Whether a file that begins like this is a library of DipTrace.
+pub fn is_library(head: &[u8]) -> bool {
+    matches!(kind(head), Some((FileKind::Parts | FileKind::Patterns, _)))
+}
+
+/// Why a file of DipTrace can't be read, in words for its owner. `None` if it can, or if it is not
+/// one of DipTrace.
+pub fn trouble(data: &[u8]) -> Option<String> {
+    let head = &data[..data.len().min(1_000)];
+    if head.windows(15).any(|w| w == b"Type=\"DipTrace-") {
+        return Some("This is an XML export of DipTrace. Open the file that DipTrace itself saves (.dip, .dch, .eli or .lib) instead".to_owned());
+    }
+    let (kind, at) = kind(data)?;
+    let mut bytes = Bytes { data, at, wide: true };
+    let can = match kind {
+        FileKind::Board => binary::board::read(&mut bytes).is_some(),
+        FileKind::Schematic => binary::schematic::read(&mut bytes).is_some(),
+        FileKind::Parts => binary::library::parts(&mut bytes).is_some(),
+        FileKind::Patterns => binary::library::patterns(&mut bytes).is_some(),
+    };
+    let version = Bytes { data, at, wide: true }.int().unwrap_or_default();
+    (!can).then(|| format!("This file of DipTrace is damaged, or its version ({version}) is one that cannot be read yet. Saving it with another version of DipTrace can help"))
+}
+
+/// What a design calls its parts and nets. `None` if the file is something else.
+pub fn names(data: &[u8]) -> Option<Names> {
+    let (kind, at) = kind(data)?;
+    let mut bytes = Bytes { data, at, wide: true };
+    match kind {
+        FileKind::Board => {
+            let file = binary::board::read(&mut bytes)?;
+            let parts = file.parts.iter().filter(|p| board::parts::is_part(p));
+            let parts = parts.map(|p| p.place.text(24));
+            Some(Names::new(true, parts, file.nets.iter().map(|n| n.row.text(9))))
+        }
+        FileKind::Schematic => {
+            let file = binary::schematic::read(&mut bytes)?;
+            let parts = file.parts.iter().filter(|p| !schematic::shelf::is_sign(p)).map(|p| p.row.text(14));
+            Some(Names::new(false, parts, file.nets.iter().map(|n| n.row.text(8))))
+        }
+        FileKind::Parts | FileKind::Patterns => None,
+    }
+}
+
+/// A schematic with its board, whichever of the two is the first.
+pub fn import_pair(name: &str, one: &[u8], other: &[u8]) -> Option<Import> {
+    let is_schematic = |data: &[u8]| Some(kind(data)?.0 == FileKind::Schematic);
+    let (schematic, board) = if is_schematic(one)? { (one, other) } else { (other, one) };
+    if !is_schematic(schematic)? || is_schematic(board)? {
+        return None;
+    }
+    let (mut out, board) = (import(name, schematic)?, import(name, board)?);
+    pair::add_board(&mut out, board, PROGRAM);
+    out.footprints = None;
+    Some(out)
 }
 
 /// A board or a schematic. `None` if the file is something else.

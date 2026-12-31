@@ -11,7 +11,8 @@ pub use drawing::Drawing;
 use crate::PROGRAM;
 use crate::binary::bytes::Row;
 use crate::binary::schematic::{Net, Part, Schematic as File};
-use crate::rows::field_name;
+use crate::library::Footprints;
+use crate::rows::{self, field_name};
 use crate::design::{barred, nm};
 use crate::pattern::Letters;
 use drawing::{figures, here, raws, step};
@@ -45,6 +46,8 @@ pub fn convert(name: &str, file: &File) -> Import {
     let shelf = Shelf::new(file, &mut report);
     let names = nets::names(file, &mut report);
     let nets: HashMap<i64, usize> = file.nets.iter().enumerate().map(|(i, n)| (n.row.int(6), i)).collect();
+    let mut footprints = Footprints::default();
+    let links: Vec<String> = file.parts.iter().map(|p| link(name, p, &mut footprints)).collect();
     let mut titles = PageNames::default();
     let (mut pages, mut keys) = (Vec::new(), vec![None; file.parts.len()]);
     let count = file.pages.len().max(1);
@@ -56,7 +59,7 @@ pub fn convert(name: &str, file: &File) -> Import {
         };
         let title = titles.take(&title);
         let to = Builder::new(&title, &shelf.symbols.all, &mut report);
-        let mut d = Drawer { file, sheet: i as i64, names: &names, nets: &nets, shelf: &shelf, to, keys: &mut keys };
+        let mut d = Drawer { file, sheet: i as i64, names: &names, nets: &nets, shelf: &shelf, links: &links, to, keys: &mut keys };
         d.draw();
         let mut page = d.to.page;
         sheet::settle(&mut page, file.pages.get(i).map(|p| &p.row), &shelf.symbols.all);
@@ -83,6 +86,11 @@ pub fn convert(name: &str, file: &File) -> Import {
     schematic.frame = Some(frame(FrameLook { border: false, title: false, margin: 0 }));
     schematic.number_power();
     said(file, &mut report);
+    if !footprints.board.footprints.is_empty() {
+        footprints.board.footprints.iter_mut().for_each(|f| f.library = name.to_owned());
+        report.append(footprints.report);
+        out.footprints = Some(footprints.board);
+    }
     out.schematic = Some(schematic);
     out.report = report;
     nets::check(&mut out, file, &names, &keys);
@@ -123,6 +131,21 @@ fn spread(file: &File, names: &[String], pages: &mut [Page], symbols: &[Symbol])
         }
     }
     pages.iter_mut().for_each(|p| labels::raise(p, symbols, &shared, LabelKind::Global));
+}
+
+/// The footprint of a part, which comes along.
+fn link(library: &str, p: &Part, all: &mut Footprints) -> String {
+    let mut pattern = rows::pattern(&p.pattern);
+    if pattern.pads.is_empty() {
+        return file_name(&pattern.name);
+    }
+    if pattern.name.is_empty() {
+        pattern.name = p.row.text(13).trim().to_owned();
+    }
+    pattern.prefix = p.row.text(16).trim().to_owned();
+    // What belongs to the part and not to its footprint.
+    pattern.fields.clear();
+    format!("{library}:{}", all.add(&pattern))
 }
 
 /// What the file holds that has no place here.
@@ -166,6 +189,8 @@ struct Drawer<'a, 'b> {
     sheet: i64,
     names: &'a [String],
     shelf: &'b Shelf,
+    /// The footprint of each part.
+    links: &'b [String],
     to: Builder<'b>,
     /// Where each net is in the list. The rest of the file calls it by a number.
     nets: &'b HashMap<i64, usize>,
@@ -196,7 +221,7 @@ impl<'a> Drawer<'a, '_> {
             let at = here(pt_of(&p.row, 9));
             let name = p.row.text(14).trim();
             let is_sign = shelf::is_sign(p);
-            let fields = if is_sign { self.sign_fields(p, at) } else { fields(self.file, p, at) };
+            let fields = if is_sign { self.sign_fields(p, at) } else { fields(self.file, p, &self.links[i], at) };
             let placed = Placed { symbol: stand.symbol, unit: stand.unit, style: 1, at, turn: stand.turn };
             let part = self.to.add(if name.is_empty() { "part" } else { name }, placed, fields);
             let is_drawing = p.row.int(22) >= shelf::PORT;
@@ -332,7 +357,9 @@ impl<'a> Drawer<'a, '_> {
             let own = wires.get(&i).cloned().unwrap_or_default();
             let open = self.unreached(&pins[i], &own);
             let is_elsewhere = pins[i].iter().any(|(p, _)| self.file.parts[*p].row.int(5) != self.sheet);
-            let list = if !open.is_empty() || is_elsewhere { &mut unseen } else { &mut whole };
+            // DipTrace calls them so by itself. Any other name was given by somebody.
+            let is_plain = name.strip_prefix("Net ").is_some_and(|n| n.bytes().all(|b| b.is_ascii_digit()));
+            let list = if !open.is_empty() || is_elsewhere || !is_plain { &mut unseen } else { &mut whole };
             if !own.is_empty() {
                 list.push((name.clone(), own));
             }
@@ -441,7 +468,7 @@ fn label(name: String, at: Pt, way: Way) -> Label {
 }
 
 /// What is written beside a part and in its list.
-fn fields(file: &File, p: &Part, at: Pt) -> Vec<Field> {
+fn fields(file: &File, p: &Part, link: &str, at: Pt) -> Vec<Field> {
     let hidden = |name: &str, value: String| Field {
         name: name.to_owned(),
         value,
@@ -451,11 +478,10 @@ fn fields(file: &File, p: &Part, at: Pt) -> Vec<Field> {
     };
     let (name, value) = (p.row.text(13).trim(), p.row.text(15).trim());
     let reference = p.row.text(14).trim();
-    let pattern = file_name(p.pattern.name.text(0).trim());
     let mut out = vec![
         hidden("Reference", if reference.is_empty() { "?" } else { reference }.to_owned()),
         hidden("Value", plain(if value.is_empty() { name } else { value })),
-        hidden("Footprint", pattern),
+        hidden("Footprint", link.to_owned()),
         hidden("Datasheet", p.sheet_of_data.text(1).trim().to_owned()),
         hidden("Description", String::new()),
     ];

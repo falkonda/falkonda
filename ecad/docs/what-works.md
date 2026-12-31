@@ -13,7 +13,7 @@
 | **First switch-on** | Where to measure on the real board, step by step, what it should be, and which part is probably broken if it is not |
 | **Broken on purpose** | Each part open, shorted and turned round once in the simulation: what dies, how hot it gets, and whether your test would find it. A list to check, not a proof that a board is safe |
 | **3D** | Real bodies with colours, in any colour of solder mask |
-| **Import** | Altium, Eagle, EasyEDA (Standard and Pro), Allegro, OrCAD, PADS, and KiCad back to version 4 |
+| **Import** | Altium, Eagle, EasyEDA (Standard and Pro), Allegro, OrCAD, PADS, DipTrace, and KiCad back to version 4 |
 | **Boards that bend** | Rigid boards with flexible parts, and boards of film with stiffeners: drawn on the board, checked for radius, holes and tracks, folded in 3D and as STEP with what is in the way, and in the factory files |
 | **Several boards** | One product of several boards: which plug goes to which, over which cable, what is wrong between them, all of them in 3D with what is in the way, a new board that fits the plugs of another one, and all files in one go |
 | **Factory** | Gerbers, drill files, part positions, parts list, electrical test, PDF, which factories can make the board, and several boards on one sheet |

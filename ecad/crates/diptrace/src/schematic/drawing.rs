@@ -8,6 +8,7 @@ use ecad_import::schematic::{
     self as to, Figure, Paint, Pen, PinKind, PinShape, Shape, SymbolThing, TextStyle, Turn, Way,
 };
 use crate::pattern::Letters;
+use std::collections::{BTreeSet, HashMap};
 
 /// A drawing with the places as they are in the file, so that turning it is exact.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -31,6 +32,8 @@ pub struct Pin {
     pub electric: i64,
     /// Of the letters of its name, in points.
     pub size: i64,
+    /// Other pads that the part connects with it inside.
+    pub others: Vec<String>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -78,6 +81,7 @@ impl Drawing {
             shows_name: p.flag(11),
             electric: p.int(16),
             size: p.int(21),
+            others: Vec::new(),
         });
         Drawing { pins: pins.collect(), lines: shapes.iter().map(Line::of).collect() }
     }
@@ -94,6 +98,7 @@ impl Drawing {
             shows_name: p.flag(9),
             electric: p.int(14),
             size: p.int(17),
+            others: Vec::new(),
         });
         Drawing { pins: pins.collect(), lines: shapes.iter().filter(|s| s.0.flag(0)).map(Line::of).collect() }
     }
@@ -147,7 +152,31 @@ impl Drawing {
         let figures = self.lines.iter().flat_map(Line::figures).map(SymbolThing::Figure);
         let texts = self.lines.iter().filter_map(Line::label).map(SymbolThing::Text);
         let pins = self.pins.iter().map(|p| SymbolThing::Pin(p.pin()));
-        figures.chain(texts).chain(pins).collect()
+        // They lie on the pin, where KiCad takes them as connected. Those of the file stay in front.
+        let others = self.pins.iter().flat_map(|p| {
+            let hidden = move |n: &String| to::Pin { number: n.clone(), kind: PinKind::Passive, hidden: true, ..p.pin() };
+            p.others.iter().map(hidden).map(SymbolThing::Pin)
+        });
+        figures.chain(texts).chain(pins).chain(others).collect()
+    }
+}
+
+/// Gives pins the pads without a pin that their part connects with them inside. `pads` are the
+/// numbers of the pads by those in the file.
+pub fn join<'a>(units: &mut [Drawing], joined: impl Iterator<Item = &'a Row>, pads: &HashMap<i64, &str>) {
+    let mut groups: Vec<BTreeSet<&str>> = Vec::new();
+    for pair in joined {
+        let (Some(a), Some(b)) = (pads.get(&pair.int(0)), pads.get(&pair.int(1))) else { continue };
+        let (own, others) = groups.into_iter().partition(|g: &BTreeSet<&str>| g.contains(a) || g.contains(b));
+        groups = others;
+        groups.push(own.into_iter().flatten().chain([*a, *b]).filter(|n| !n.is_empty()).collect());
+    }
+    let known: BTreeSet<String> = units.iter().flat_map(|u| &u.pins).map(|p| p.number.clone()).collect();
+    for group in groups {
+        let pin = units.iter_mut().flat_map(|u| &mut u.pins).find(|p| group.contains(p.number.as_str()));
+        if let Some(pin) = pin {
+            pin.others = group.into_iter().filter(|n| !known.contains(*n)).map(str::to_owned).collect();
+        }
     }
 }
 

@@ -8,6 +8,8 @@ use super::schematic::{Drawn, Pattern, drawing};
 #[derive(Debug, Default)]
 pub struct Part {
     pub row: Row,
+    /// Two pads each that are one inside of the part, by their numbers in the file.
+    pub joined: Vec<Row>,
     pub pattern: Pattern,
     pub other_names: Vec<Row>,
     pub pins: Vec<Row>,
@@ -86,7 +88,7 @@ pub fn parts(b: &mut Bytes) -> Option<Parts> {
 fn part(b: &mut Bytes, version: i64) -> Option<Part> {
     let new = version >= 26;
     let row = b.row("b i s i4 r2 s3 b")?;
-    b.rows("i2")?;
+    let joined = b.rows("i2")?;
     let mut pattern = Pattern { row: b.row("i b4 i2 r2 b r b i r4 i b r2 i")?, name: b.row("s r4")?, ..Pattern::default() };
     b.rows("r2")?;
     pattern.pads = b.many(|b| {
@@ -118,7 +120,7 @@ fn part(b: &mut Bytes, version: i64) -> Option<Part> {
     b.rows("b")?;
     let source = b.row("s2")?;
     category(b)?;
-    Some(Part { row, pattern, other_names, pins, shapes, fields, spice, source })
+    Some(Part { row, joined, pattern, other_names, pins, shapes, fields, spice, source })
 }
 
 pub fn patterns(b: &mut Bytes) -> Option<Patterns> {

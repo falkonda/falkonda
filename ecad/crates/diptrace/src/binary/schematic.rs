@@ -42,6 +42,8 @@ pub struct Part {
     pub sheet_of_data: Row,
     pub pins: Vec<Row>,
     pub shapes: Vec<Drawn>,
+    /// Two pads each that are one inside of the part, by their numbers in the file.
+    pub joined: Vec<Row>,
     pub pattern: Pattern,
 }
 
@@ -151,7 +153,7 @@ fn part(b: &mut Bytes) -> Option<Part> {
     let sheet_of_data = b.row("s2 b2")?;
     let pins = b.rows("b i4 r3 s2 b2 r4 i b2 s b i r2")?;
     let shapes = drawing(b)?;
-    b.rows("i2")?;
+    let joined = b.rows("i2")?;
     let pattern = Pattern {
         row: b.row("i b4 i2 r2 b r b i r4 i b r2 i")?,
         name: b.row("s r4 b")?,
@@ -172,5 +174,5 @@ fn part(b: &mut Bytes) -> Option<Part> {
         dimensions: b.rows("b2 i10 r7 i b s i r2 b r i2 s")?,
         model: b.row("s r9 b2")?,
     };
-    Some(Part { row, fields, source, spice, sheet_of_data, pins, shapes, pattern })
+    Some(Part { row, fields, source, spice, sheet_of_data, pins, shapes, joined, pattern })
 }

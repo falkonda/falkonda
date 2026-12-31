@@ -14,6 +14,11 @@ use ecad_import::{Level, letters, map_chain, map_geometry};
 const PAD: i64 = 14;
 const HOLE: i64 = 15;
 const VIA: i64 = 16;
+
+/// Whether it is one of the schematic too. Holes, pads and vias that stand alone are parts there.
+pub fn is_part(p: &Part) -> bool {
+    !matches!(p.row.int(2), PAD | HOLE | VIA | FIDUCIAL)
+}
 const FIDUCIAL: i64 = 20;
 
 impl Converter<'_> {
@@ -59,7 +64,7 @@ impl Converter<'_> {
         }
         let angle = turn.map_or(quarter, |t| radians(t.int(2)));
         let kind = p.row.int(2);
-        let is_part = !matches!(kind, PAD | HOLE | VIA | FIDUCIAL);
+        let is_part = is_part(p);
         f.key = format!("part {i}");
         f.position = point(p.place.int(4), p.place.int(5));
         f.angle = angle.normalized();
