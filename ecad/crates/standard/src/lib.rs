@@ -11,6 +11,7 @@ mod draw;
 mod fiducial;
 mod header;
 mod hole;
+mod power;
 mod probe;
 mod so;
 mod sot;
@@ -77,7 +78,7 @@ pub fn libraries() -> Vec<Library> {
         Library {
             name: "Package_TO_SOT_SMD",
             description: "Transistors and small chips that lie on the board",
-            footprints: sot::all(),
+            footprints: [sot::all(), power::all()].concat(),
         },
         Library {
             name: "Package_SO",
