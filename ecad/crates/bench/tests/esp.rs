@@ -13,12 +13,13 @@ const C3: &[u8] = include_bytes!("../../mcu/tests/c3.elf");
 const C6: &[u8] = include_bytes!("../../mcu/tests/c6.elf");
 const H2: &[u8] = include_bytes!("../../mcu/tests/h2.elf");
 const FIRST: &[u8] = include_bytes!("../../mcu/tests/esp32.elf");
+const S2: &[u8] = include_bytes!("../../mcu/tests/s2.elf");
 const S3: &[u8] = include_bytes!("../../mcu/tests/s3.elf");
 
 /// A board with these pins on another one, half a supply at one of them and its wave at another.
 fn table(value: &str, program: &[u8], pins: &[(&str, &str)]) -> Table {
     let own = |name: &str| pins.iter().find(|p| p.0 == name).map_or("", |p| p.1);
-    let names = ["5V", "GND", "3V3", "D0", "D1", "D2", "D3", "D4", "D5", "D6", "D7", "D8", "D9", "D10", "10", "15", "2", "13", "34", "25"];
+    let names = ["5V", "GND", "3V3", "D0", "D1", "D2", "D3", "D4", "D5", "D6", "D7", "D8", "D9", "D10", "10", "15", "2", "13", "34", "25", "17"];
     let numbers: Vec<String> = (1..=names.len()).map(|n| n.to_string()).collect();
     let pads: Vec<_> =
         numbers.iter().zip(names).map(|(number, name)| (&**number, own(name), name, "passive")).collect();
@@ -49,18 +50,15 @@ fn ask(t: &mut Table, letter: &[u8]) -> String {
 }
 
 fn waves_and_reads(t: &mut Table) {
-    waves_and_says(t, false);
+    waves_and_says(t, |n| n);
 }
 
-fn waves_and_says(t: &mut Table, is_first: bool) {
+/// `turn` makes millivolts of what the program says.
+fn waves_and_says(t: &mut Table, turn: fn(f64) -> f64) {
     close(t.volts("+3.3V"), 3.3, 0.01);
     let [up, _] = t.edges("/WAVE", 1.6, 0.01);
     close(period(&up), 1e-3, 1e-4);
-    let mut got: f64 = ask(t, b"a").parse().unwrap();
-    if is_first {
-        // The program for the first one says the number itself, so this is the line of Espressif for its converter.
-        got = got * 1100.0 * 196602.0 / 4095.0 / 65536.0 + 142.0;
-    }
+    let got = turn(ask(t, b"a").parse().unwrap());
     assert!((got - 1e3 * t.volts("/HALF")).abs() < 15.0, "{got}");
 }
 
@@ -128,11 +126,33 @@ fn boards_with_an_s3_blink_and_read() {
 #[test]
 fn boards_with_a_first_esp32_blink_read_and_give_a_voltage() {
     let pins = [("GND", "GND"), ("3V3", "+3.3V"), ("34", "/HALF"), ("15", "/WAVE"), ("25", "/ANY")];
+    // The program says the number itself, so this is the line of Espressif for its converter.
+    let turn = |n: f64| n * 1100.0 * 196602.0 / 4095.0 / 65536.0 + 142.0;
     for name in ["ESP32-DevKit-V1", "ESP32-DevKitC-32E"] {
         let mut t = table(name, FIRST, &pins);
-        waves_and_says(&mut t, true);
+        waves_and_says(&mut t, turn);
         assert!(t.volts("/ANY") < 0.05);
         assert_eq!(ask(&mut t, b"v"), "given");
         close(t.volts("/ANY"), 3.3 * 100.0 / 255.0, 0.01);
     }
+}
+
+/// A LOLIN S2 mini shines by a high GPIO15, and a kit of Espressif has its colour lamp at GPIO18, where the program sends
+/// nothing. The pin at GPIO17 gives any voltage.
+#[test]
+fn boards_with_an_s2_blink_read_and_give_a_voltage() {
+    // The typical numbers at 250 mV and at 2 V.
+    let turn = |n: f64| 250.0 + (n - 701.0) * 1750.0 / (6209.0 - 701.0);
+    let pins = [("GND", "GND"), ("3V3", "+3.3V"), ("2", "/HALF"), ("15", "/WAVE"), ("17", "/ANY")];
+    let mut t = table("LOLIN_S2_Mini", S2, &pins);
+    waves_and_says(&mut t, turn);
+    assert_eq!(ask(&mut t, b"v"), "given");
+    close(t.volts("/ANY"), 3.3 * 100.0 / 255.0, 0.01);
+    t.run(0.02);
+    // A quarter of the time 0.5 V over a thousand ohms.
+    let own = t.live.lights()[0].amps;
+    assert!((0.05e-3..0.3e-3).contains(&own), "{own}");
+    let mut t = table("ESP32-S2-DevKitC-1", S2, &pins);
+    waves_and_says(&mut t, turn);
+    assert_eq!(t.live.lights()[0].amps, 0.0);
 }

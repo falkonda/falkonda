@@ -3,8 +3,9 @@
 use super::super::model::Model;
 use super::{HZ, Parts, base, due, source};
 
-/// Ticks of the system timer, which counts at 16 MHz.
+/// Ticks of the system timer, which counts at 16 MHz, and at 80 MHz in the ESP32-S2.
 const STEP: u64 = HZ / 16_000_000;
+const QUICK_STEP: u64 = HZ / 80_000_000;
 /// It has 52 bits.
 const WHOLE: u64 = (1 << 52) - 1;
 
@@ -13,13 +14,14 @@ const WHOLE: u64 = (1 << 52) - 1;
 struct Counter {
     value: u64,
     since: u64,
+    step: u64,
     runs: bool,
     read: u64,
 }
 
 impl Counter {
     fn at(&self, now: u64) -> u64 {
-        let more = if self.runs { now.saturating_sub(self.since) / STEP } else { 0 };
+        let more = if self.runs { now.saturating_sub(self.since) / self.step } else { 0 };
         (self.value + more) & WHOLE
     }
 }
@@ -36,6 +38,8 @@ impl Parts {
     /// After a reset both counters are as they are switched on in their register.
     pub(super) fn start_ticks(&mut self, now: u64) {
         self.ticks = Ticks::default();
+        let step = if self.model() == Model::S2 { QUICK_STEP } else { STEP };
+        self.ticks.counters.iter_mut().for_each(|c| c.step = step);
         self.see_ticks(now);
     }
 
@@ -53,6 +57,11 @@ impl Parts {
         }
     }
 
+    /// How long an alarm waits that comes again and again.
+    fn period(&self, conf: u32) -> u64 {
+        u64::from(conf & if self.model() == Model::S2 { 0x3FFF_FFFF } else { 0x3FF_FFFF })
+    }
+
     fn look_at_alarm(&mut self, k: usize, now: u64) {
         let conf = self.get(base::TICKS + 0x34 + k as u32 * 4);
         let is_on = self.has(base::TICKS, 24 - k as u32);
@@ -62,8 +71,8 @@ impl Parts {
         } else {
             let left = self.ticks.targets[k].saturating_sub(c.at(now));
             // Counting is in step with when it began, not with now.
-            let into = now.saturating_sub(c.since) % STEP;
-            if left == 0 { now + 1 } else { now - into + left * STEP }
+            let into = now.saturating_sub(c.since) % c.step;
+            if left == 0 { now + 1 } else { now - into + left * c.step }
         };
         self.set_due(due::TICKS + k, at);
     }
@@ -71,8 +80,8 @@ impl Parts {
     pub(super) fn tick(&mut self, k: usize, now: u64) {
         let conf = self.get(base::TICKS + 0x34 + k as u32 * 4);
         self.ticks.rang |= 1 << k;
-        if conf >> 30 & 1 != 0 && conf & 0x3FF_FFFF != 0 {
-            let period = u64::from(conf & 0x3FF_FFFF);
+        let period = self.period(conf);
+        if conf >> 30 & 1 != 0 && period != 0 {
             let value = self.ticks.counters[(conf >> 31) as usize].at(now);
             let target = &mut self.ticks.targets[k];
             *target += period * ((value.saturating_sub(*target)) / period + 1);
@@ -129,7 +138,7 @@ impl Parts {
                 let conf = self.get(base::TICKS + 0x34 + which * 4);
                 let target = if conf >> 30 & 1 != 0 {
                     let c = self.ticks.counters[(conf >> 31) as usize];
-                    c.at(now) + u64::from(conf & 0x3FF_FFFF)
+                    c.at(now) + self.period(conf)
                 } else {
                     let at = 0x1C + which * 8;
                     (word(self, at) & 0xF_FFFF) << 32 | word(self, at + 4)
@@ -270,7 +279,7 @@ impl Parts {
         self.raise(source::TIMERS + group as u8 * 3, on & 1 != 0);
         self.raise(source::TIMERS + group as u8 * 3 + 2, on & 2 != 0);
         self.raise(source::TIMERS + group as u8 * 3 + 1, on & 4 != 0);
-        if self.model() == Model::First {
+        if self.model().is_older() {
             self.raise(source::LONG_TIMERS + group as u8, on & 8 != 0);
         }
     }

@@ -4,6 +4,8 @@
 use ecad_bench::{Memory, Report, Settings};
 use ecad_board::{Board, NetId};
 use ecad_geom::pt;
+use ecad_heat::shell::{Enclose, Face, Shell, Skin};
+use ecad_heat::Body;
 use std::sync::Arc;
 
 fn blinker() -> Board {
@@ -71,4 +73,35 @@ fn a_run_without_a_change_has_nothing_to_work_out() {
     for _ in 0..6 {
         assert!(run() == first && memory.len() == count, "{} things in place of {count}", memory.len());
     }
+}
+
+/// A box of plastic, as large as `long` in metres.
+#[derive(Debug)]
+struct Box(f64);
+
+impl Enclose for Box {
+    fn shell(&self, body: &Body) -> Shell {
+        let face = Face { gap: 5.0, to: 0, sees: [0; 4], glows: 0.9, is_out: false };
+        let area = 6.0 * self.0 * self.0 * 1e6;
+        let skin = Skin { lump: 0, area, up: 0.0, gap: 5.0, glows: 0.9, passes: 2.0, long: self.0, sees: [0; 4], is_shut: false };
+        let faces = [(); 2].map(|_| vec![face; body.numbered().len()]);
+        Shell { count: 1, faces, inner: vec![skin], outer: vec![skin], front: 1.0, stands: self.0, ..Shell::default() }
+    }
+}
+
+#[test]
+fn a_case_is_never_mixed_up_with_what_is_known_without_one() {
+    let (mut board, runs) = (blinker(), Runs(Arc::default()));
+    let open = Settings::default();
+    let within = |long| Settings { case: Some(Arc::new(Box(long)) as Arc<dyn Enclose>), ..Settings::default() };
+    let (small, large) = (within(0.08), within(0.3));
+    let free = runs.check("without a case", &board, &open);
+    let tight = runs.check("in a case", &board, &small);
+    let wide = runs.check("in a larger case", &board, &large);
+    assert!(free != tight && tight != wide && free != wide);
+    let node = board.tracks[0].node;
+    board.edit("track", |e| e.translate(&[node], pt(30_000, 0))).unwrap();
+    runs.check("a track moved in the case", &board, &small);
+    runs.check("out of the case", &board, &open);
+    runs.check("in again", &board, &small);
 }
