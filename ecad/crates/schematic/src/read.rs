@@ -483,6 +483,7 @@ impl Reader<'_> {
             reference: self.text_of(path, "reference"),
             unit: self.int(path, "unit").unwrap_or(1),
             value: self.maybe_empty(self.text_of(path, "value")),
+            footprint: self.maybe_empty(self.text_of(path, "footprint")),
             variants: differences(self.doc, path, self.version),
         }
     }

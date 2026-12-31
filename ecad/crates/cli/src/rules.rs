@@ -9,7 +9,7 @@ use std::process::ExitCode;
 pub fn run(path: &str, words: &[&str]) -> crate::Outcome {
     let mut board = Board::open(Path::new(path))?;
     let sort = Sort::of(&board);
-    let mut sizes = Sizes::of(&board)?;
+    let mut sizes = Sizes::of(&board);
     let before = sizes.clone();
     let mut words = words.iter();
     while let Some(word) = words.next() {

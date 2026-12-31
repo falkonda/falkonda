@@ -1,8 +1,10 @@
 //! Changes to the pages of a design, each one step to undo, whatever pages it is on.
 
 use crate::edit::Edit;
+use crate::design::list_path;
 use crate::{Design, Page};
 use ecad_edit::EditError;
+use ecad_sexpr::NodeId;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -19,6 +21,27 @@ pub struct EditAll<'a> {
     uses: Vec<(String, String)>,
     /// What [`EditAll::add_page`] wrote over.
     replaced: Vec<(usize, Page)>,
+    /// Values and footprints from before the edit, in designs that have them in a list too.
+    listed: Vec<Listed>,
+}
+
+/// A symbol with its value and footprint.
+struct Listed {
+    page: usize,
+    symbol: NodeId,
+    uuid: String,
+    texts: [Option<String>; 2],
+}
+
+const LISTED: [(&str, &str); 2] = [("Value", "value"), ("Footprint", "footprint")];
+
+fn listed_texts(page: &Page, symbol: NodeId) -> [Option<String>; 2] {
+    let doc = &page.doc;
+    LISTED.map(|(name, _)| {
+        let is_it = |p: &NodeId| doc.arg(*p, 0).is_some_and(|a| doc.text(a) == name);
+        let value = doc.find_all(symbol, "property").find(is_it).and_then(|p| doc.arg(p, 1))?;
+        Some(doc.text(value).into_owned())
+    })
 }
 
 /// Another design that stands in the place of this one, and what that change is called.
@@ -46,6 +69,16 @@ impl EditAll<'_> {
         if !self.pages.contains(&page) {
             design.pages[page].1.doc.record_changes();
             self.pages.push(page);
+            if design.page_with_references().is_some() {
+                let own = &design.pages[page].1;
+                let all = own.symbols.iter().map(|s| Listed {
+                    page,
+                    symbol: s.node,
+                    uuid: s.uuid.clone(),
+                    texts: listed_texts(own, s.node),
+                });
+                self.listed.extend(all);
+            }
         }
         if !self.old.contains(&page) {
             self.old.push(page);
@@ -72,6 +105,26 @@ impl EditAll<'_> {
         };
         self.replaced.push((i, std::mem::replace(&mut design.pages[i].1, page)));
         Some(i)
+    }
+
+    /// The page of all references also has values and footprints, and there they count more than in the symbols.
+    /// So what changed in a symbol changes there too.
+    fn bring_to_list(&mut self) -> Result<(), EditError> {
+        let Some(root) = self.design.page_with_references() else { return Ok(()) };
+        let mut new = Vec::new();
+        for l in std::mem::take(&mut self.listed) {
+            let now = listed_texts(&self.design.pages[l.page].1, l.symbol);
+            for (((_, key), now), before) in LISTED.iter().zip(now).zip(l.texts) {
+                if let Some(now) = now.filter(|n| before.as_ref() != Some(n)) {
+                    let sheets = self.design.sheets.iter().filter(|s| s.page == l.page);
+                    new.extend(sheets.map(|s| (list_path(&s.path, &l.uuid), *key, now.clone())));
+                }
+            }
+        }
+        if new.is_empty() {
+            return Ok(());
+        }
+        self.page(root).put_in_list(&new)
     }
 
     /// Brings all lists up to date with what was done so far, so that the edit can go on from it.
@@ -136,8 +189,8 @@ impl Design {
         let (pages, old, uses) = Default::default();
         let count = self.pages.len();
         let replaced = Vec::new();
-        let mut all = EditAll { design: self, pages, old, arranged: false, uses, replaced };
-        let result = f(&mut all);
+        let mut all = EditAll { design: self, pages, old, arranged: false, uses, replaced, listed: Vec::new() };
+        let result = f(&mut all).and_then(|r| all.bring_to_list().map(|()| r));
         let EditAll { mut pages, old, arranged, replaced, .. } = all;
         let label = result.is_ok().then(|| label.into());
         let new: Vec<usize> =
