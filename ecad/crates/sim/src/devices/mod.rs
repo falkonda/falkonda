@@ -231,6 +231,12 @@ impl<'a> Setup<'a> {
             Kind::JunctionFet => Box::new(jfet::JunctionFet::new(self, element)?),
             Kind::Line => Box::new(line::Line::new(self, element)?),
             Kind::Mosfet => self.mosfet(element)?,
+            Kind::Switch { .. } if switch::is_gliding(self.model(element)) => {
+                Box::new(switch::Glide::new(self, element, None))
+            }
+            Kind::CurrentSwitch { through, .. } if switch::is_gliding(self.model(element)) => {
+                Box::new(switch::Glide::new(self, element, Some(*through)))
+            }
             Kind::Switch { on } => Box::new(switch::Switch::new(self, element, None, *on)),
             Kind::CurrentSwitch { through, on } => {
                 Box::new(switch::Switch::new(self, element, Some(*through), *on))

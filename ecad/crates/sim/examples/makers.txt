@@ -1,0 +1,624 @@
+# Circuits around models of chip makers. The models are not here: their makers give them out.
+# A line that starts with `=` begins a circuit: kind | maker | name | template. What follows is added to the
+# template, which begins with `:`. See docs/notes/chip-makers-models.md for where the files come from.
+
+:amp
+Vp vp 0 {vs}
+Vn vn 0 {-vs}
+Vin in 0 dc 0 ac 1 pulse(0 {a} 2u 100n 100n 30u 60u)
+Rin in inn 10k
+Rf out inn 100k
+Rload out 0 {rl}
+.save v(out) i(vp) i(vn)
+.op
+.ac dec 10 10 10meg
+.tran 100n 100u
+
+:pwm
+Vs vs 0 40
+Vcc vcc 0 12
+La a x 100u
+Rl x b 8
+.save v(a) v(b) v(x) i(vs) i(vcc)
+.tran 100n 200u 0 100n
+
+:logic
+.save v(*)
+.tran 1n 1u
+
+= amplifier | Apex | PA01 | amp
+.include PA01.LIB
+.param vs=28 a=1 rl=10
+Xu 0 inn cp cc cn out vp vn PA01
+Rp cp cc 0.1
+Rn cn cc 0.1
+
+= amplifier | Apex | PA04 | amp
+.include PA04.LIB
+.param vs=75 a=3 rl=20
+Xu 0 inn out out lim vp vn c1 c2 vp vn PA04
+Rl lim 0 1meg
+Cc c1 cr 470p
+Rc cr c2 120
+
+= amplifier | Apex | PA08 | amp
+.include PA08.LIB
+.param vs=100 a=5 rl=1k
+Xu 0 inn cp cc cn out vp vn PA08
+Rp cp cc 4
+Rn cn cc 4
+
+= amplifier | Apex | PA10 | amp
+.include PA10.LIB
+.param vs=28 a=1 rl=20
+Xu 0 inn out vp vn cp cn fo PA10
+Rp cp out 0.2
+Rn cn out 0.2
+Rfo fo 0 1meg
+
+= amplifier | Apex | PA21 | amp
+.include PA21.LIB
+.param vs=15 a=0.5 rl=20
+Xu 0 inn out vp vn PA21
+
+= amplifier | Apex | PA50 | amp
+.include PA50.LIB
+.param vs=30 a=1 rl=10
+Xu 0 inn out vp vn vp vn PA50
+
+= amplifier | Apex | PA60 | amp
+.include PA60.LIB
+.param vs=15 a=0.5 rl=50
+Xu 0 inn out vp vn PA60
+
+= amplifier | Apex | PA95 | amp
+.include PA95.LIB
+.param vs=300 a=10 rl=20k
+Xu 0 inn cl out vp vn c1 c2 PA95
+Rcl cl out 10
+Cc c1 c2 10p
+
+= amplifier | Apex | PA98 | amp
+.include PA98.LIB
+.param vs=150 a=5 rl=2k
+Xu 0 inn cl out vp vn c1 c2 PA98
+Rcl cl out 4
+Cc c1 cr 10p
+Rc cr c2 100
+
+= amplifier | Apex | PA99 | amp
+.include PA99.lib
+.param vs=1000 a=20 rl=100k
+Xu 0 0 cl vn cc cl out ta tb vp inn 0 PA99
+Rcl cl out 20
+Cc cc out 50p
+Rta ta 0 1meg
+Rtb tb 0 1meg
+
+= amplifier | Apex | PA107 | amp
+.include PA107R01.LIB
+.param vs=40 a=1 rl=20
+Xu inn 0 out ap vp vn an vp vn PA107
+Vap ap 0 15
+Van an 0 -15
+
+= amplifier | Apex | PA194 | amp
+.include PA194.lib
+.param vs=400 a=10 rl=10k
+Xu 0 inn vn cc cl out vp vn PA194
+Rcl cl out 5
+Cc cc out 10p
+
+= amplifier | Apex | PA340 | amp
+.include PA340P.LIB
+.param vs=150 a=5 rl=5k
+Xu 0 inn vp vn out c1 c2 PA340
+Cc c1 cr 10p
+Rc cr c2 10k
+
+= amplifier | Apex | MP38 | amp
+.include MP38.LIB
+.param vs=50 a=2 rl=20
+Xu 0 inn out out out vp vn c1 c2 vp vn MP38
+Cc c1 c2 100p
+
+= amplifier | Apex | MP108 | amp
+.include MP108.LIB
+.param vs=75 a=3 rl=20
+Xu 0 inn out out out vp vn c1 c2 vp vn MP108
+Cc c1 c2 100p
+
+= pulse amplifier | Apex | SA01 averaged | none
+.include SA01TOOL.LIB
+Vs vs 0 40
+Vin ref 0 dc 5 ac 1 pulse(4 6 10u 1u 1u 40u 90u)
+Xu ea ref ea 0 r a vs is b fl SA01TOOL
+Rr r 0 10k
+Ris is 0 0.1
+La a b 100u
+Rl a b 8
+.save v(a) v(b) v(fl) i(vs)
+.op
+.ac dec 10 10 1meg
+.tran 100n 100u
+
+= pulse amplifier | Apex | SA50 | pwm
+.include SA50.LIB
+Vin in 0 7
+Xu sb b vs a sa vcc 0 in SA50
+Rsa sa 0 0.02
+Rsb sb 0 0.02
+
+= pulse amplifier | Apex | SA12 | pwm
+.include SA12.LIB
+Vin in 0 6
+Xu ck ck in ref 0 lim sb b vs vcc a sa SA12
+Rref ref 0 1meg
+Rlim lim 0 1k
+Rsa sa 0 0.02
+Rsb sb 0 0.02
+
+= pulse amplifier | Apex | SA08 | pwm
+.include SA08.LIB
+Vin in 0 6
+Xu ck ck in 0 lim sb b vs vcc a sa SA08
+Rlim lim 0 1k
+Rsa sa 0 0.02
+Rsb sb 0 0.02
+
+= pulse amplifier | Apex | SA60 | pwm
+.include SA60.LIB
+Vin in 0 7
+Xu 0 cf 0 in 0 vcc sa a vs b sb SA60
+Cf cf 0 470p ic=0
+Rsa sa 0 0.02
+Rsb sb 0 0.02
+
+= pulse amplifier | Apex | SA160 | pwm
+.include SA160.LIB
+Vin in 0 7
+Xu 0 cf 0 in 0 vcc sa a vs b sb SA160
+Cf cf 0 470p ic=0
+Rsa sa 0 0.02
+Rsb sb 0 0.02
+
+= pulse amplifier | Apex | SA56 | pwm
+.include SA56.LIB
+Vdd vdd 0 5
+Vpwm pw 0 pulse(0 5 1u 50n 50n 12u 20u)
+Xu b is 0 cp vdd ref vdd pw 0 vs a 0 SA56
+Ris is 0 1k
+Rcp cp 0 1k
+Rref ref 0 10k
+
+= pulse amplifier | Apex | MSA240 | pwm
+.include MSA240.LIB
+Vck ck 0 pulse(0 5 0 30n 30n 22u 44u)
+Vin ip 0 6
+Xu r5 ea1 ea2 ea1 ip ck 0 vcc sa a vs b sb lb la MSA240
+Rea ea2 r5 10k
+Reb ea2 0 10k
+Rsa sa 0 0.02
+Rsb sb 0 0.02
+Rla la 0 1k
+Rlb lb 0 1k
+
+= reference | Apex | VRE202C | none
+.include VRE202C.LIB
+Vp vp 0 pulse(15 18 20u 1u 1u 40u 200u)
+Vn vn 0 -15
+Xu vp vn 0 tr out VRE202C
+Rt tr 0 1g
+Rl out 0 1k
+.save v(out) i(vp) i(vn)
+.op
+.tran 100n 100u
+
+= reference | Apex | VRE204M | none
+.include VRE204M.LIB
+Vp vp 0 pulse(15 18 20u 1u 1u 40u 200u)
+Xu vp 0 tr out VRE204M
+Rt tr 0 1g
+Rl out 0 1k
+.save v(out) i(vp)
+.op
+.tran 100n 100u
+
+= reference | Apex | VRE205C | none
+.include VRE205C.LIB
+Vp vp 0 pulse(15 18 20u 1u 1u 40u 200u)
+Xu vp 0 tr out VRE205C
+Rt tr 0 1g
+Rl out 0 1k
+.save v(out) i(vp)
+.op
+.tran 100n 100u
+
+= reference | Apex | VRE210C | none
+.include VRE210C.LIB
+Vp vp 0 pulse(15 18 20u 1u 1u 40u 200u)
+Xu vp 0 tr out VRE210C
+Rt tr 0 1g
+Rl out 0 1k
+.save v(out) i(vp)
+.op
+.tran 100n 100u
+
+:audio
+Vp vp 0 15
+Vn vn 0 -15
+Vin in 0 dc 0 ac 1 sin(0 0.1 10k)
+.save v(out) v(out2) i(vp) i(vn)
+.op
+.ac dec 10 10 10meg
+.tran 500n 200u
+
+= audio chip | THAT | 1510 | audio
+.include 1510_Macro_01.lib
+Xu in r1 r2 0 0 out vp vn THAT1510
+Rg r1 r2 100
+Rl out 0 2k
+R2 out2 0 1k
+
+= audio chip | THAT | 1512 | audio
+.include 1512_Macro_01.lib
+Xu in r1 r2 0 0 out vp vn THAT1512
+Rg r1 r2 100
+Rl out 0 2k
+R2 out2 0 1k
+
+= audio chip | THAT | 1570 | audio
+.include 1570_Macro_02.lib
+Xu in r1 r2 0 out out2 vp vn THAT1570
+Rg r1 r2 200
+Rf1 r1 out 2.2k
+Rf2 r2 out2 2.2k
+Rl out out2 2k
+
+= audio chip | THAT | 1580 | audio
+.include 1580_Macro_01.lib
+Xu in r1 r2 0 out out2 vp vn THAT1580
+Rg r1 r2 200
+Rf1 r1 out 2.2k
+Rf2 r2 out2 2.2k
+Rl out out2 2k
+
+= audio chip | THAT | 1583 | audio
+.include 1583_Macro_02.lib
+Xu in r1 r2 0 out out2 vp vn THAT1583
+Rg r1 r2 200
+Rf1 r1 out 2.2k
+Rf2 r2 out2 2.2k
+Rl out out2 2k
+
+= audio chip | THAT | 1206 | audio
+.include 120x_Macro_02.lib
+Xu in 0 vp vn out 0 ci co THAT1206
+Cb ci co 220u
+Rl out 0 2k
+R2 out2 0 1k
+
+= audio chip | THAT | 1240 | audio
+.include 124x_Macro_01.lib
+Xu in 0 vp vn out 0 out THAT1240
+Rl out 0 2k
+R2 out2 0 1k
+
+= audio chip | THAT | 1606 | audio
+.include 1606_Macro_02.lib
+Xu out c1 0 0 in vn vp c2 out2 THAT1606
+Cc c1 c2 10u
+Rl out out2 600
+
+= audio chip | THAT | 1646 | audio
+.include 1646_Macro_02.lib
+Xu out out 0 in vn vp out2 out2 THAT1646
+Rl out out2 600
+
+= audio chip | THAT | 2180 | audio
+.include 2180_Macro_01.lib
+Rin in i 20k
+Vc ec 0 -0.06
+Xu i ec 0 vn2 0 vp o THAT2180A
+Ree vn vn2 5.1k
+Eo out 0 0 o 1e5
+Rf o out 20k
+Rl out 0 2k
+R2 out2 0 1k
+
+= audio chip | THAT | 2181 | audio
+.include 2181_Macro_01.lib
+Rin in i 20k
+Vc ec 0 -0.06
+Xu i ec 0 sy vn2 0 vp o THAT2181A
+Rsy sy 0 50
+Ree vn vn2 5.1k
+Eo out 0 0 o 1e5
+Rf o out 20k
+Rl out 0 2k
+R2 out2 0 1k
+
+= audio chip | THAT | 4305 | audio
+.include 4305_Macro_02.lib
+Rin in ri 10k
+Rv in vi 20k
+Ct ct 0 10n
+Vc ec 0 0.06
+Xu ri ct out2 0 vn vp vi vo 0 ec THAT4305
+Eo out 0 0 vo 1e5
+Rf vo out 20k
+Rl out 0 2k
+Rr out2 0 100k
+
+= audio chip | THAT | 4301 | audio
+.include 4301_Macro_01.lib
+Rin in vi 20k
+Rr in ri 10k
+Rit it vn 2meg
+Ct ct 0 10n
+Vc ec 0 0.06
+Rsy sy 0 50
+Xu vi ec 0 sy vo vp vn 0 0 n1 out 0 o2 o2 vo ri it ct out2 THAT4301
+Ra vo n1 1k
+Rf n1 out 10k
+Rl out 0 2k
+
+= audio chip | THAT | 5171 servo | audio
+.include 5171-5173-Servo_Macro_03.lib
+Xu in c1 out 0 c2 out2 vp vn 0 517xSERVO
+C1 c1 out 100n
+C2 c2 out2 100n
+Rl out out2 10k
+
+= audio chip | THAT | 6261 | none
+.include 6261_Macro_02.lib
+Vp vp 0 5
+Vn vn 0 -5
+Vd vd 0 5
+Vm vm 0 2.5
+Vin in 0 dc 0 ac 1 sin(0 0.1 10k)
+Xu 0 cp cn g1 g2 pp pn in 0 out out2 pp pn cp cn vp vn vd vm 0 THAT6261
+Cg g1 gx 10u
+Rg gx g2 1k
+C1 cp out2 100p
+C2 cn out 100p
+.save v(out) v(out2) v(pp) i(vp)
+.op
+.ac dec 10 10 10meg
+.tran 500n 200u
+
+= transistor | MicroSim | Q2N3904 | none
+.include eval_lib
+Vcc c 0 10
+Vin in 0 dc 0 ac 1 pulse(0 5 10n 2n 2n 200n 1u)
+Rb in b 4.7k
+Rc c o 1k
+Q1 o b 0 Q2N3904
+.save v(o) v(b) i(vcc)
+.dc Vin 0 5 0.05
+.tran 1n 500n
+
+= transistor | MicroSim | Q2N2907A | none
+.include eval_lib
+Vcc c 0 10
+Vin in 0 dc 10 ac 1 pulse(10 5 10n 2n 2n 200n 1u)
+Rb in b 4.7k
+Rc o 0 1k
+Q1 o b c Q2N2907A
+.save v(o) v(b) i(vcc)
+.dc Vin 5 10 0.05
+.tran 1n 500n
+
+= transistor | MicroSim | J2N3819 | none
+.include eval_lib
+Vdd d 0 15
+Vin g 0 dc -1 ac 1 sin(-1 0.5 1meg)
+Rd d o 1k
+J1 o g 0 J2N3819
+.save v(o) i(vdd)
+.dc Vin -4 0 0.05
+.ac dec 10 1k 100meg
+.tran 10n 3u
+
+= transistor | MicroSim | IRF150 | none
+.include eval_lib
+Vdd d 0 30
+Vin g 0 dc 0 pulse(0 10 100n 20n 20n 1u 5u)
+Rg g gg 10
+Rd d o 5
+M1 o gg 0 0 IRF150
+.save v(o) v(gg) i(vdd)
+.dc Vin 0 10 0.1
+.tran 5n 3u
+
+= transistor | MicroSim | IRF9140 | none
+.include eval_lib
+Vdd d 0 30
+Vin g 0 dc 30 pulse(30 20 100n 20n 20n 1u 5u)
+Rg g gg 10
+Rd o 0 5
+M1 o gg d d IRF9140
+.save v(o) v(gg) i(vdd)
+.dc Vin 20 30 0.1
+.tran 5n 3u
+
+= transistor | FUNET | IRF430 | none
+.include gen/irf430.cir
+Vdd d 0 100
+Vin g 0 dc 0 pulse(0 10 100n 20n 20n 1u 5u)
+Rg g gg 10
+Rd d o 50
+X1 o gg 0 IRF430
+.save v(o) v(gg) i(vdd)
+.dc Vin 0 10 0.1
+.tran 5n 3u
+
+= diode | MicroSim | D1N750 | none
+.include eval_lib
+Vin in 0 dc 10 sin(0 10 100k)
+R1 in o 470
+D1 0 o D1N750
+.save v(o) i(vin)
+.dc Vin -5 12 0.1
+.tran 50n 20u
+
+= diode | MicroSim | D1N4148 | none
+.include eval_lib
+Vin in 0 dc 1 pulse(-5 5 10n 1n 1n 100n 200n)
+R1 in o 1k
+D1 o 0 D1N4148
+.save v(o) i(vin)
+.dc Vin -5 5 0.1
+.tran 0.5n 400n
+
+= thyristor | MicroSim | 2N1595 | none
+.include eval_lib
+Vin in 0 sin(0 30 1k)
+Vg gg 0 pulse(0 3 100u 1u 1u 20u 1m)
+Rg gg g 100
+Rl in a 100
+Xs a g 0 2N1595
+.save v(a) v(g) i(vin)
+.tran 1u 2m 0 1u
+
+= optocoupler | MicroSim | 4N25A | none
+.include eval_lib
+Vin in 0 dc 5 pulse(0 5 10u 100n 100n 40u 100u)
+Vcc c 0 5
+R1 in l 330
+Rc c o 1k
+Rb b 0 1meg
+Xo l 0 0 o b A4N25A
+.save v(o) v(l) i(vcc)
+.op
+.tran 100n 150u
+
+= magnetic core | MicroSim | K502T300_3C8 | none
+.include eval_lib
+Vin in 0 sin(0 10 10k)
+R1 in a 1
+L1 a 0 20
+L2 b 0 10
+K1 L1 L2 0.999 K502T300_3C8
+Rl b 0 100
+.save v(b) i(vin)
+.tran 200n 300u
+
+= amplifier | MicroSim | LM324 | amp
+.include eval_lib
+.param vs=12 a=0.5 rl=2k
+Xu 0 inn vp vn out LM324
+
+= amplifier | MicroSim | uA741 | amp
+.include eval_lib
+.param vs=15 a=0.5 rl=2k
+Xu 0 inn vp vn out uA741
+
+= amplifier | FUNET | LF356 | amp
+.include gen/lf356.cir
+.param vs=15 a=0.5 rl=2k
+Xu 0 inn out vp vn LF356
+
+= comparator | MicroSim | LM111 | none
+.include eval_lib
+Vp vp 0 15
+Vn vn 0 -15
+Vin in 0 dc 0 pulse(-0.1 0.1 1u 10n 10n 5u 10u)
+Rc vp out 1k
+Xu in 0 vp vn out 0 LM111
+.save v(out) i(vp)
+.op
+.tran 10n 20u
+
+= digital | MicroSim | 7402 | logic
+.include eval_lib
+Va a 0 pulse(0 3.5 50n 5n 5n 200n 400n)
+Vb b 0 pulse(0 3.5 150n 5n 5n 200n 400n)
+Xu a b y 7402
+Rl y 0 2k
+
+= digital | MicroSim | 7404 | logic
+.include eval_lib
+Va a 0 pulse(0 3.5 50n 5n 5n 200n 400n)
+Xu a y 7404
+Rl y 0 2k
+
+= digital | MicroSim | 7405 | logic
+.include eval_lib
+Vcc vcc 0 5
+Va a 0 pulse(0 3.5 50n 5n 5n 200n 400n)
+Xu a y 7405
+Rl y vcc 2k
+
+= digital | MicroSim | 7414 | logic
+.include eval_lib
+Va a 0 pulse(0 3.5 50n 100n 100n 100n 400n)
+Xu a y 7414
+Rl y 0 2k
+
+= digital | MicroSim | 7474 | logic
+.include eval_lib
+Vc ck 0 pulse(0 3.5 50n 5n 5n 95n 200n)
+Vr clr 0 pulse(0 3.5 20n 5n 5n 10u 20u)
+Vs pre 0 3.5
+Xu clr qb ck pre q qb 7474
+Rl q 0 2k
+
+= digital | MicroSim | 74107 | logic
+.include eval_lib
+Vc ck 0 pulse(0 3.5 50n 5n 5n 95n 200n)
+Vr clr 0 pulse(0 3.5 20n 5n 5n 10u 20u)
+Vh h 0 3.5
+Xu ck clr h h q qb 74107
+Rl q 0 2k
+
+= digital | MicroSim | 74393 | logic
+.include eval_lib
+Vc ck 0 pulse(0 3.5 50n 5n 5n 25n 60n)
+Vr clr 0 pulse(3.5 0 20n 5n 5n 10u 20u)
+Xu ck clr qa qb qc qd 74393
+Rl qd 0 2k
+
+= controller | independent | SG3525A | none
+.include SG3525A.lib
+Vin vin 0 15
+Vfb inv 0 2.4
+Xu inv ni 0 osc ct rt ct ss cmp 0 oa 0 vin ob vin ref sg3525a
+Rn ni ref 5.1k
+Rm ni 0 5.1k
+Rt rt 0 5.1k
+Ct ct 0 2.2n
+Css ss 0 10n
+Rf cmp inv2 100k
+R2 inv2 0 1meg
+Ra oa 0 1k
+Rb ob 0 1k
+Ro osc 0 10k
+.save v(oa) v(ob) v(ct) v(ref) i(vin)
+.tran 100n 400u 0 100n
+
+= switched converter | Georgia Tech | diode-switched stage | file
+rin/sl_mdl_do.cir
+
+= switched converter | Georgia Tech | buck model | file
+rin/sl_mdl_bk.cir
+
+= logic from switches | Georgia Tech | SR latch and delay | none
+.include rin/lib.txt
+Vs s 0 pulse(0 1 100n 1n 1n 50n 1u)
+Vr r 0 pulse(0 1 500n 1n 1n 50n 1u)
+Xl s r q qn srs
+Xd q o dly
+Xi o n inv
+.save v(q) v(qn) v(o) v(n)
+.tran 1n 2u
+
+= comparator | Georgia Tech | cphys200m | none
+.include rin/lib.txt
+Vdd vdd 0 3
+Vp a 0 dc 1 pwl(0 0 1m 3 2m 0)
+Vn b 0 1.5
+Xc a b o vdd 0 cphys200m
+Rl o 0 1k
+.save v(o) i(vdd)
+.tran 2u 2m

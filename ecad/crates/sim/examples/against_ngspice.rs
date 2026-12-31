@@ -4,12 +4,19 @@
 //!
 //! `NGSPICE` names the program, `BEHAVIOUR` the dialect (`ltpsa` as in KiCad, or empty).
 //! With `LIST=1` all quantities are listed, not only the worst.
+//!
+//! `-- --makers FOLDER [WORD]` does it with the circuits of `makers.txt` around models of chip makers, which
+//! lie in the folder, and sums up how many run and how far they are from ngspice.
 
 use ecad_sim::{Error, Failure, Probe, Results, Samples, Simulation};
 use ecad_spice::{Analysis, Dialect, Netlist};
 use std::path::Path;
 use std::process::{Command, Stdio};
-use std::time::Instant;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::time::{Duration, Instant};
+
+/// How long each side may take for one file.
+const PATIENCE: Duration = Duration::from_secs(90);
 
 /// One table of a raw file. Complex numbers have two values.
 struct Plot {
@@ -90,7 +97,7 @@ fn between(axis: &[f64], values: &[[f64; 2]], at: f64) -> [f64; 2] {
     [low[0] + part * (high[0] - low[0]), low[1] + part * (high[1] - low[1])]
 }
 
-fn compare(analysis: &Analysis, results: &Results, plot: &Plot, places: &[usize], list: bool) {
+fn compare(analysis: &Analysis, results: &Results, plot: &Plot, places: &[usize], list: bool) -> f64 {
     let axis: Vec<f64> = plot.values[0].iter().map(|v| v[0]).collect();
     let mine = &results.axis;
     let mut same_axis = mine.len() == axis.len();
@@ -182,12 +189,29 @@ fn compare(analysis: &Analysis, results: &Results, plot: &Plot, places: &[usize]
     for (most, average, name) in worst.iter().take(shown) {
         println!("    {most:.2e} {average:.2e} {name}");
     }
+    average
 }
 
-fn run(file: &str) -> Result<(), String> {
+/// What came of a file.
+#[derive(Default)]
+struct Outcome {
+    /// How far the results are from ngspice, the worst quantity of all analyses, on average over its points.
+    /// Nothing if ngspice has none.
+    away: Option<f64>,
+    /// Why there are no or not all results here, and why in ngspice.
+    fault: Option<String>,
+    fault_there: Option<String>,
+    seconds: [f64; 2],
+}
+
+fn run(file: &str) -> Result<Outcome, String> {
+    let mut outcome = Outcome::default();
     let behaviour = std::env::var("BEHAVIOUR").unwrap_or("ltpsa".to_string());
     let list = std::env::var_os("LIST").is_some();
-    let raw = std::env::temp_dir().join(format!("against-{}.raw", std::process::id()));
+    let raw = std::env::temp_dir().join({
+        static COUNT: AtomicUsize = AtomicUsize::new(0);
+        format!("against-{}-{}.raw", std::process::id(), COUNT.fetch_add(1, Ordering::Relaxed))
+    });
     let folder = Path::new(file).parent().filter(|p| !p.as_os_str().is_empty());
     let name = Path::new(file).file_name().unwrap();
     let mut command = Command::new(std::env::var("NGSPICE").unwrap_or("ngspice".to_string()));
@@ -196,16 +220,29 @@ fn run(file: &str) -> Result<(), String> {
     }
     command.arg("-b").arg("-r").arg(&raw).arg(name).current_dir(folder.unwrap_or(Path::new(".")));
     let began = Instant::now();
-    let output = command.stdin(Stdio::null()).output().map_err(|e| e.to_string())?;
+    let errors = raw.with_extension("txt");
+    let to = std::fs::File::create(&errors).map_err(|e| e.to_string())?;
+    command.stdin(Stdio::null()).stdout(to.try_clone().map_err(|e| e.to_string())?).stderr(to);
+    let mut child = command.spawn().map_err(|e| e.to_string())?;
+    while child.try_wait().map_err(|e| e.to_string())?.is_none() {
+        if began.elapsed() > PATIENCE {
+            let _ = child.kill();
+            let _ = child.wait();
+            outcome.fault_there = Some("takes too long".to_string());
+        }
+        std::thread::sleep(Duration::from_millis(5));
+    }
     let time = began.elapsed().as_secs_f64();
     let plots = plots(&std::fs::read(&raw).unwrap_or_default());
     let _ = std::fs::remove_file(&raw);
     if plots.is_empty() {
-        let text = String::from_utf8_lossy(&output.stderr).to_string();
+        let text = String::from_utf8_lossy(&std::fs::read(&errors).unwrap_or_default()).to_string();
         let lines: Vec<&str> =
             text.lines().filter(|l| l.to_ascii_lowercase().contains("error")).take(3).collect();
         println!("  ngspice gives nothing: {}", lines.join(" | "));
+        outcome.fault_there.get_or_insert_with(|| lines.join(" | "));
     }
+    let _ = std::fs::remove_file(&errors);
 
     let dialect = if behaviour.is_empty() { Dialect::NGSPICE } else { Dialect::LTSPICE_PSPICE };
     let began = Instant::now();
@@ -244,10 +281,11 @@ fn run(file: &str) -> Result<(), String> {
                 }
             }
         }
-        let results = match simulation.run(&analysis, &probes, &mut |_| true) {
+        let results = match simulation.run(&analysis, &probes, &mut |_| began.elapsed() < PATIENCE) {
             Ok(results) => results,
             Err(Error::Partly(failure, results)) => {
                 println!("  {word}: ended early: {failure}");
+                outcome.fault = Some(format!("{word}: {failure}"));
                 if matches!(failure, Failure::NoSolution(_)) && results.axis.is_empty() {
                     continue;
                 }
@@ -255,22 +293,130 @@ fn run(file: &str) -> Result<(), String> {
             }
             Err(error) => {
                 println!("  {word}: {error}");
+                outcome.fault = Some(format!("{word}: {error}"));
                 continue;
             }
         };
         match plot {
-            Some(plot) => compare(&analysis, &results, plot, &places, list),
-            None => println!("  {word}: ngspice has no results, here {}", results.axis.len()),
+            Some(plot) => {
+                let away = compare(&analysis, &results, plot, &places, list);
+                outcome.away = Some(outcome.away.map_or(away, |other: f64| other.max(away)));
+            }
+            None => {
+                println!("  {word}: ngspice has no results, here {}", results.axis.len());
+                outcome.fault_there.get_or_insert_with(|| format!("nothing for {word}"));
+            }
         }
         if list {
             println!("    solved {} times", results.rounds);
         }
     }
     println!("  {:.2} s here, {time:.2} s in ngspice", began.elapsed().as_secs_f64());
-    Ok(())
+    outcome.seconds = [began.elapsed().as_secs_f64(), time];
+    Ok(outcome)
+}
+
+/// Runs the circuits of `makers.txt` whose line has a word in it.
+fn makers(folder: &Path, word: &str) {
+    let text = include_str!("makers.txt");
+    let mut templates = std::collections::HashMap::<&str, String>::new();
+    let mut circuits: Vec<(Vec<&str>, String)> = Vec::new();
+    let mut template = None;
+    for line in text.lines().filter(|line| !line.is_empty() && !line.starts_with('#')) {
+        if let Some(name) = line.strip_prefix(':') {
+            template = Some(name);
+        } else if let Some(head) = line.strip_prefix('=') {
+            template = None;
+            circuits.push((head.split('|').map(str::trim).collect(), String::new()));
+        } else {
+            let into = match template {
+                Some(name) => templates.entry(name).or_default(),
+                None => &mut circuits.last_mut().unwrap().1,
+            };
+            *into += line;
+            into.push('\n');
+        }
+    }
+    circuits.retain(|(head, _)| head[..3].concat().contains(word));
+    let one = |(head, body): &(Vec<&'static str>, String), at: usize| {
+        let [kind, maker, name, template] = head[..] else { panic!("a line is wrong: {head:?}") };
+        println!("{kind}, {maker}, {name}");
+        let file = match template {
+            "file" => folder.join(body.trim()),
+            _ => {
+                let common = templates.get(template).map_or("", String::as_str);
+                let file = folder.join(format!("circuit-{}-{at}.cir", std::process::id()));
+                std::fs::write(&file, format!("{name}\n{body}{common}.end\n")).unwrap();
+                file
+            }
+        };
+        let outcome = run(&file.to_string_lossy()).unwrap_or_else(|error| {
+            println!("  {error}");
+            Outcome { fault: Some(error), ..Outcome::default() }
+        });
+        if template != "file" {
+            let _ = std::fs::remove_file(&file);
+        }
+        (at, kind, maker, name, outcome)
+    };
+    // Several at once, unless one wants to read about a single one.
+    let next = AtomicUsize::new(0);
+    let many = std::thread::available_parallelism().map_or(1, |n| n.get()).min(circuits.len());
+    let work = || {
+        let mut rows = Vec::new();
+        loop {
+            let at = next.fetch_add(1, Ordering::Relaxed);
+            let Some(circuit) = circuits.get(at) else { return rows };
+            rows.push(one(circuit, at));
+        }
+    };
+    let mut rows = std::thread::scope(|scope| {
+        let threads: Vec<_> = (0..many).map(|_| scope.spawn(work)).collect();
+        threads.into_iter().flat_map(|thread| thread.join().unwrap()).collect::<Vec<_>>()
+    });
+    rows.sort_by_key(|row| row.0);
+    println!("\n| Kind | Maker | Model | Here | ngspice | Difference | Seconds here, there |");
+    println!("| --- | --- | --- | --- | --- | --- | --- |");
+    for (_, kind, maker, name, o) in &rows {
+        let says = |fault: &Option<String>| fault.clone().unwrap_or("runs".to_string());
+        let away = o.away.map_or("".to_string(), |away| format!("{:.3} %", 100.0 * away));
+        let [here, there] = o.seconds;
+        let (ours, theirs) = (says(&o.fault), says(&o.fault_there));
+        println!("| {kind} | {maker} | {name} | {ours} | {theirs} | {away} | {here:.2}, {there:.2} |");
+    }
+    let mut kinds: Vec<&str> = rows.iter().map(|row| row.1).collect();
+    kinds.dedup();
+    println!("\n| Kind | Tried | Run here | Run in ngspice | Within 0.1 % | Within 1 % | Within 5 % |");
+    println!("| --- | --- | --- | --- | --- | --- | --- |");
+    let sum = |kind: &str, is_in: &dyn Fn(&str) -> bool| {
+        let all: Vec<&Outcome> = rows.iter().filter(|r| is_in(r.1)).map(|r| &r.4).collect();
+        let count = |f: &dyn Fn(&Outcome) -> bool| all.iter().filter(|o| f(o)).count();
+        let within = |part: f64| count(&|o| o.fault.is_none() && o.away.is_some_and(|a| a <= part));
+        println!(
+            "| {kind} | {} | {} | {} | {} | {} | {} |",
+            all.len(),
+            count(&|o| o.fault.is_none()),
+            count(&|o| o.fault_there.is_none()),
+            within(1e-3),
+            within(1e-2),
+            within(5e-2)
+        );
+    };
+    let mut seen = Vec::new();
+    for kind in kinds {
+        if !seen.contains(&kind) {
+            seen.push(kind);
+            sum(kind, &|other| other == kind);
+        }
+    }
+    sum("all", &|_| true);
 }
 
 fn main() {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    if let ["--makers", folder, rest @ ..] = &args.iter().map(String::as_str).collect::<Vec<_>>()[..] {
+        return makers(Path::new(folder), rest.first().unwrap_or(&""));
+    }
     for file in std::env::args().skip(1) {
         println!("{file}");
         if let Err(error) = run(&file) {
