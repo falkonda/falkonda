@@ -364,10 +364,6 @@ pub fn smallest(
             true => Vec::new(),
             false => try_soon(board, Some(roles), layouts, Some(Race::new(best.as_ref().map_or(u64::MAX, |b| HARDER.saturating_mul(b.steps)))), compute, watch, prepare)?,
         };
-        // Some were only looked at for a short time.
-        if !found.iter().any(Trial::is_good) {
-            take_time(&mut found, compute, watch)?;
-        }
         found.retain(Trial::is_good);
         found.sort_by(|a, b| area(&a.proposal).total_cmp(&area(&b.proposal)));
         match found.into_iter().next() {

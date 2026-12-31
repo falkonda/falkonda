@@ -23,7 +23,7 @@
 - **Vias that end inside** (2026-12-31): at least four layers, with thin sheets outside (`for_lasers`), so that the router may use laser vias where usual ones do not do. All small boards before this step are made with `ROUTE_SHORT_VIAS = no`, but only while they are searched, so they are what every factory makes. A wish against either kind in the project leaves its step out.
 - These two come last, so the best board with usual vias is always made first, and it is named beside them (`Aim::Plain`, "smallest with usual vias").
 - Packages (`smaller.rs`): only resistors that take less than 30 mW, and capacitors up to 1 µF, as larger ones lose too much of their capacitance in small packages.
-- `ecad_arrange::smallest` tries three proportions at once, halves the way between "fits" and "does not", and routes only what can beat the last board (`below`). Such a size is tried from three seeds (`CHANCES`) before a step is given up, and layouts that were only looked at for a short time get the full time if none is complete: often only 2 or 3 connections were left.
+- `ecad_arrange::smallest` tries three proportions at once, halves the way between "fits" and "does not", and routes only what can beat the last board (`below`). Such a size is tried from three seeds (`CHANCES`) before a step is given up. What stops sidloc-rffe one size smaller are always its radio lines (`RFIO`, `ANT`, `TX_RF_IN`), 1 to 3 of them; more time for the router doesn't help, it had tried everything.
 - Not given up: supply, cooling and free space of antennas are judged as on any board. Tips about signals are counted and reported if there are more of them.
 - Costs (`making.rs`) are the prices of one maker, read on 26 December 2026: they only serve to compare boards.
 
