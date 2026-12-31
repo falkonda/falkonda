@@ -112,7 +112,7 @@ impl Giver {
 
 /// The current of a chip, as a resistor from its supply to its ground.
 #[derive(Clone, Debug)]
-pub(super) struct Load {
+pub(crate) struct Load {
     pub supply: usize,
     pub ground: usize,
     pub element: usize,

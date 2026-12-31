@@ -17,7 +17,7 @@ mod program;
 mod stm32;
 
 use crate::esp::Memory;
-use crate::meter::{Meter, Spent};
+use crate::meter::{Meter, Phase, Spent};
 use crate::{Pin, Stop};
 use interrupts::Interrupts;
 use memory::{Guard, Tick};
@@ -1001,6 +1001,11 @@ impl Arm {
     pub fn spent(&mut self) -> Spent {
         self.weigh();
         self.meter.spent(self.now(), self.waited)
+    }
+
+    pub fn phase(&mut self) -> Phase {
+        self.weigh();
+        self.meter.phase(self.core.sleeps)
     }
 
     // The world around it.

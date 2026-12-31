@@ -22,19 +22,19 @@ const BUSY: usize = 20_000;
 /// How long the network of a board may take to come, in seconds.
 const PATIENCE: f64 = 15.0;
 
-struct Names<'a> {
-    board: &'a Board,
-    roles: &'a Roles,
+pub struct Names<'a> {
+    pub board: &'a Board,
+    pub roles: &'a Roles,
 }
 
 impl Names<'_> {
-    fn net(&self, name: &str) -> Result<NetId, String> {
+    pub fn net(&self, name: &str) -> Result<NetId, String> {
         let is_it = |n: &String| n == name || n.rsplit('/').next() == Some(name);
         let found = self.board.nets.iter().position(is_it);
         found.map(|i| NetId(i as u32)).ok_or_else(|| format!("there is no net {name}"))
     }
 
-    fn part(&self, part: u32) -> String {
+    pub fn part(&self, part: u32) -> String {
         let value = self.board.footprints[part as usize].value();
         format!("{} ({value})", self.roles.parts[part as usize].reference)
     }
@@ -395,7 +395,7 @@ fn opened(path: &Path, chip: &str) -> Result<Program, String> {
 }
 
 /// Gives the processors their programs: those that were named, or the newest one near the board.
-fn load(live: &mut Live, names: &Names, file: &str, named: &[&str]) -> Result<(), String> {
+pub fn load(live: &mut Live, names: &Names, file: &str, named: &[&str]) -> Result<(), String> {
     let all = live.processors();
     let from = |p: &Processor, path: &Path, live: &mut Live| {
         let result = opened(path, p.name).and_then(|f| live.begin(p.part, &f));

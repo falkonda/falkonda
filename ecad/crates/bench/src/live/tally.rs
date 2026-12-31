@@ -3,7 +3,7 @@
 //! [`crate::drain`] gets its numbers from.
 
 use super::brain::Brain;
-use ecad_mcu::Spent;
+use ecad_mcu::{Phase, Spent};
 use ecad_sim::Live as Circuit;
 
 /// All that was counted up to a moment.
@@ -50,6 +50,10 @@ pub(crate) struct Tally {
     pub first: Option<Count>,
     pub last: Option<Count>,
     pub falls: usize,
+    /// What the processors fell into then. Another kind of sleep belongs to the same round.
+    kind: Vec<Phase>,
+    /// How it stood a while after the start, for those that never sleep.
+    pub early: Option<Count>,
     /// Whether all of them sleep now, and since when by the clock of the circuit.
     pub is_quiet: bool,
     since: f64,
@@ -72,7 +76,7 @@ impl Tally {
         let mut count = Count { charge: [vec![0.0; ends], vec![0.0; ends]], volts: [vec![0.0; nodes], vec![0.0; nodes]], ..Count::default() };
         count.brains = spent(circuit, brains);
         let time = circuit.time();
-        Tally { count, first: None, last: None, falls: 0, is_quiet: false, since: time, at: time, now: vec![0.0; ends], then: Vec::new(), places }
+        Tally { count, first: None, last: None, falls: 0, kind: Vec::new(), early: None, is_quiet: false, since: time, at: time, now: vec![0.0; ends], then: Vec::new(), places }
     }
 
     /// After a step of the circuit.
@@ -121,12 +125,16 @@ impl Tally {
         self.is_quiet = is_quiet;
         self.since = circuit.time();
         if is_quiet {
-            self.falls += 1;
             self.count.brains = spent(circuit, brains);
+            let kind: Vec<Phase> = brains.iter_mut().filter_map(|b| Some(b.core.as_mut()?.phase())).collect();
             if self.first.is_none() {
                 self.first = Some(self.count.clone());
+                self.kind.clone_from(&kind);
             }
-            self.last = Some(self.count.clone());
+            if kind == self.kind {
+                self.falls += 1;
+                self.last = Some(self.count.clone());
+            }
         }
     }
 

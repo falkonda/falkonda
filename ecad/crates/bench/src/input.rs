@@ -41,7 +41,7 @@ const CABLE: f64 = 0.01;
 /// That of the mains up to a plug.
 const WIRES: f64 = 0.4;
 /// That of a cell with its contacts and what is inside.
-const CELL: f64 = 0.08;
+pub(crate) const CELL: f64 = 0.08;
 
 /// The rails that an element passes power between, and whether it does so both ways.
 fn passes(b: &Builder, rails: &Rails, e: &Element) -> Option<(u32, u32, bool)> {
@@ -206,8 +206,18 @@ fn battery_volts(text: &str) -> f64 {
     }
 }
 
+/// The voltage of one cell of a battery and how many are in a row, if all together have so many volts.
+pub(crate) fn cells_of(text: &str, volts: Option<f64>) -> (f64, u32) {
+    let one = battery_volts(text);
+    let count = match volts {
+        Some(volts) => (volts / one).round().max(1.0) as u32,
+        None => holder(text).map_or(1, |h| h.1),
+    };
+    (one, count)
+}
+
 /// Whether a battery is plugged in at a connector.
-fn is_cell(v: &View, r: PadRef) -> bool {
+pub(crate) fn is_cell(v: &View, r: PadRef) -> bool {
     let text = v.about(r.part);
     v.by_number(r.part).len() <= 3
         && (["BATT", "LI-ION", "LIION", "LIPO", "18650", "21700"].iter().any(|w| text.contains(w))

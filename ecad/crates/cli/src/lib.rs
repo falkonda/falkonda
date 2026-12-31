@@ -77,6 +77,7 @@ mod script;
 pub mod serve;
 mod bench;
 mod ages;
+mod battery;
 mod broken;
 mod impedance;
 mod live;
@@ -226,6 +227,14 @@ ecad: tools for KiCad boards and schematics
                                 relays and writes to memories; --program FILE if it isn't beside the board
       --supply VIN=12           and --load, --around, --wind and --variant, as for `ecad simulate`
       --case [CASE.step]        in its case, where it gets warmer and lasts less long
+      --all  --table FILE.csv   all of them; save the list
+  ecad battery BOARD            how long a battery lasts while the board runs its program: what it takes awake, asleep
+                                and while it sends, which part eats the most, and what would help most
+      --battery 'LiPo 1200 mAh' what feeds it, also CR2032 or 3xAA; else its field Capacity
+      --from J2                 the battery, the plug for it, or a net; else the one found
+      --program FILE.elf        if it isn't beside the board; --wifi, --password and --internet, as for `ecad live`
+      --run 60                  watch it for so many seconds at least; else 10, and three rounds of sleep
+      --supply VIN=12           and --load, --around and --variant, as for `ecad simulate`
       --all  --table FILE.csv   all of them; save the list
   ecad live BOARD STEP...       run the board as if it lay on the table: which lights shine, what swings
       press SW1  release SW1    a button; on SW2 and off SW2 for a switch
@@ -849,6 +858,7 @@ pub fn run() -> ExitCode {
         ["netlist", schematic] => netlist::run(schematic),
         ["first", board, options @ ..] => first::run(board, options),
         ["ages", board, options @ ..] => ages::run(board, options),
+        ["battery", board, options @ ..] => battery::run(board, options),
         ["shocks", board, options @ ..] => shocks::run(board, options),
         ["broken", board, options @ ..] => broken::run(board, options),
         ["simulate", board, options @ ..] if board.ends_with(".kicad_pcb") => bench::run(board, options),

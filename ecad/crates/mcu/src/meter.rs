@@ -122,6 +122,11 @@ impl Meter {
         spent
     }
 
+    /// What it is at now.
+    pub fn phase(&self, only_waits: bool) -> Phase {
+        if only_waits && self.need.phase == Phase::Works { self.need.waits_as() } else { self.need.phase }
+    }
+
     /// From this moment on it needs something else. Whether that is much more or less.
     pub fn change(&mut self, now: f64, waited: f64, need: Need) -> bool {
         self.charge = self.charge(now, waited);

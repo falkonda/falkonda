@@ -400,6 +400,11 @@ impl Avr {
         self.meter.spent(self.now as f64 / self.hz, self.waited as f64 / self.hz)
     }
 
+    pub fn phase(&mut self) -> Phase {
+        self.weigh();
+        self.meter.phase(self.sleeps)
+    }
+
     fn interrupt(&mut self, reason: u8) {
         self.answered(reason);
         self.push_place();

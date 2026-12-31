@@ -16,7 +16,7 @@ mod space;
 pub mod xtensa;
 
 use cores::{Codes, Cores};
-use crate::meter::Spent;
+use crate::meter::{Phase, Spent};
 use crate::{Firmware, Message, Pin, Stop, Tones};
 pub use legs::{Pad, first_channel, numbered, pad_of};
 pub(crate) use memory::Memory;
@@ -332,6 +332,12 @@ impl Esp {
     pub fn spent(&mut self) -> Spent {
         self.weigh();
         self.parts.hunger.meter.spent(self.now(), self.waited())
+    }
+
+    pub fn phase(&mut self) -> Phase {
+        self.weigh();
+        let sleeps = self.cores.sleeps();
+        self.parts.hunger.meter.phase(sleeps)
     }
 
     /// Whether nearly all of it is off until something wakes it.
