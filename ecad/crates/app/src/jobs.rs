@@ -204,6 +204,11 @@ const CHECK: &[Entry] = &[
         "Every signal sends a current back. See its way, and whether a gap is in it",
     ),
     run(
+        Command::Encase,
+        "Check it in its case",
+        "Do plugs and buttons meet their openings, is a part in the way, and how warm does it get inside",
+    ),
+    run(
         Command::Signals,
         "Signals and radio noise",
         "Do clocks ring, does fast data arrive, and how loud is it for FCC and CE",

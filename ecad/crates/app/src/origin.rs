@@ -316,6 +316,12 @@ const WORDS: &[(Command, &[Origin], &[&str])] = &[
     (Command::Simulate, &[Altium], &["Power Analyzer", "PDN"]),
     (Command::Simulate, &[OrCad], &["IR Drop"]),
     (
+        Command::Encase,
+        &[],
+        &["Enclosure", "Housing", "Case", "STEP", "Openings", "Cutouts", "Mechanical check", "Collision", "Does it fit", "Lid", "Vents", "Heat in the case", "Thermal pad", "Fan"],
+    ),
+    (Command::Encase, &[Altium], &["MCAD CoDesigner"]),
+    (
         Command::Broken,
         &[],
         &["FMEA", "Failure modes", "Failure analysis", "Single fault", "Fault injection", "Test coverage", "Safety review"],

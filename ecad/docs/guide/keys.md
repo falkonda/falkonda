@@ -44,6 +44,7 @@ Falkonda's own.
 | `Shift F11` | what the circuit does, in plots |
 | `F12` | network analyzer |
 | `Shift F12` | where the current of a fast signal flows |
+| `Alt F11` | check the board in its case |
 | `Alt F12` | break each part once |
 | `Ctrl M` | files for the factory |
 | `Ctrl P` | print, or make a PDF |

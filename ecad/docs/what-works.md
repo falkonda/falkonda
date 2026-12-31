@@ -11,6 +11,7 @@
 | **Simulation** | Whole boards without setup: supplies, heat, start-up, buttons, lamps, displays, sensors, motors and sound; programs for ATmega328P, STM32F103, STM32F4, nRF52, RP2040, ESP32-C3 and ESP32-C6, with MicroPython on the last four and Wi-Fi on the last two; SPICE |
 | **First switch-on** | Where to measure on the real board, step by step, what it should be, and which part is probably broken if it is not |
 | **Broken on purpose** | Each part open, shorted and turned round once in the simulation: what dies, how hot it gets, and whether your test would find it. A list to check, not a proof that a board is safe |
+| **In its case** | A case from a STEP file around the board: plugs, buttons, lamps and screens that miss their openings, parts in the way, fingers near the mains, antennas in metal, and how warm it gets inside |
 | **3D** | Real bodies with colours, in any colour of solder mask |
 | **Import** | Altium, Eagle, EasyEDA (Standard and Pro), Allegro, OrCAD, PADS, and KiCad back to version 4 |
 | **Boards that bend** | Rigid boards with flexible parts, and boards of film with stiffeners: drawn on the board, checked for radius, holes and tracks, folded in 3D and as STEP with what is in the way, and in the factory files |

@@ -67,6 +67,7 @@ use crate::ruled::Ruled;
 use crate::remarks::Tab;
 use crate::switch_on::SwitchOn;
 use crate::broken::Broken;
+use crate::encased::Encased;
 use crate::wanted::Wanted;
 use crate::whole::Whole;
 use ecad_earlier::Store;
@@ -133,6 +134,8 @@ pub enum Request {
     ChooseScript(Option<PathBuf>),
     /// Wants a drawing of a case, as `Event::File`. Starts in this folder.
     ChooseDrawing(Option<PathBuf>),
+    /// Wants the STEP file of a case, as `Event::File`. Starts in this folder.
+    ChooseCase(Option<PathBuf>),
     /// Wants the program of a processor, as `Event::File`. Starts in this folder.
     ChooseProgram(Option<PathBuf>),
     /// A file of a network analyzer.
@@ -303,6 +306,7 @@ commands! {
     FirstOn "First switch-on: where to measure on the real board, and what is broken" "Shift F10",
     Remarks "Remarks: say something about a place, answer, tick off" "Shift F9",
     Review "Review: the list to go through before the board is made" "",
+    Encase "Check it in its case: openings, parts in the way, and how warm it gets inside" "Alt F11",
     Broken "Break each part once: what dies, how hot it gets, and whether your test finds it" "Alt F12",
     Analyzer "Measure antennas and lines, as a network analyzer does" "F12",
     Signals "Check fast signals and radio noise" "Shift F7",
@@ -371,7 +375,7 @@ impl Command {
         matches!(self, Lock | Returns | Keep | Repeat | Front | Back | Copper | Default | OnFront | OnBack | Outline)
             || matches!(self, Zone | Line | Arc | Rectangle | Circle | Polygon | BoardText)
             || matches!(self, Track | Pair | Stroke | Lengths | Fanout | Rows | Route | NextLoose | Loose | Make | Fill | FillSome | Teardrops)
-            || matches!(self, Simulate | Live | FirstOn | Broken | Analyzer | Wanted | Rules | Flex | Signals)
+            || matches!(self, Simulate | Live | FirstOn | Broken | Encase | Analyzer | Wanted | Rules | Flex | Signals)
     }
 
     pub(crate) fn is_for_schematic(self) -> bool {
@@ -407,7 +411,7 @@ impl Command {
                 || matches!(self, ZoomToSelection | Closer | Further | OnFront | OnBack | Returns)
                 || matches!(self, What | AddParts | Bring | MakePart | Guide | Script | Aide | Check)
                 || matches!(self, Route | Compare | Arrange | Look | Signal | Print | ForCase | Turning | Many | Drawings | Product | Pins | SwapGates | Probes | Simulate)
-                || matches!(self, Balance | Backdrill | Live | FirstOn | Broken | Remarks | Review | Analyzer | Signals | Plots);
+                || matches!(self, Balance | Backdrill | Live | FirstOn | Broken | Encase | Remarks | Review | Analyzer | Signals | Plots);
         !looks
     }
 
@@ -427,7 +431,7 @@ impl Command {
             || matches!(self, ZoomToSelection | Closer | Further | OnFront | OnBack | Returns | Panels)
             || matches!(self, OpenSheet | SheetAbove | NextSheet | PreviousSheet | SelectNet | SelectAll)
             || matches!(self, Loose | NextLoose | Check | Guide | Units | Pointer | Simulate)
-            || matches!(self, Live | FirstOn | Broken | Remarks | Review | Analyzer | Signals | Plots);
+            || matches!(self, Live | FirstOn | Broken | Encase | Remarks | Review | Analyzer | Signals | Plots);
         views
             || matches!(self, New | Open | Window | Start | Search | Save | Copy | Reload | Aide)
             || matches!(
@@ -641,6 +645,7 @@ pub struct App {
     pub switch_on: SwitchOn,
     pub remarks: crate::remarks::Panel,
     pub broken: Broken,
+    pub(crate) encased: Encased,
     pub(crate) analyzer: Analyzer,
     pub(crate) signals: Signals,
     pub(crate) returns: Returns,
@@ -828,6 +833,7 @@ impl App {
             switch_on: SwitchOn::default(),
             remarks: Default::default(),
             broken: Broken::default(),
+            encased: Encased::default(),
             analyzer: Analyzer::default(),
             signals: Signals::default(),
             returns: Returns::default(),
@@ -1056,6 +1062,7 @@ impl App {
         self.forget_switch_on();
         self.forget_remarks();
         self.forget_broken();
+        self.forget_encased();
         self.forget_analyzer();
         self.forget_signals();
         self.forget_returns();
@@ -1456,6 +1463,7 @@ impl App {
             Command::Remarks => self.remarks_or_not(Tab::Remarks),
             Command::Review => self.remarks_or_not(Tab::Review),
             Command::Broken => self.broken_or_not(),
+            Command::Encase => self.encase_or_not(),
             Command::Live => self.plug_in_or_not(),
             Command::Plots => self.plots_or_not(),
             Command::Analyzer => self.analyzer_or_not(),
@@ -1524,7 +1532,7 @@ impl App {
     /// Jobs that belong to the board can be asked for in the schematic, too.
     fn run_on_board(&mut self, command: Command) {
         use Command::*;
-        let is_job = matches!(command, Make | Route | Fill | Simulate | Live | FirstOn | Broken | Analyzer | Signals);
+        let is_job = matches!(command, Make | Route | Fill | Simulate | Live | FirstOn | Broken | Encase | Analyzer | Signals);
         if !is_job {
             return self.tell_where_it_works(command);
         }
@@ -1569,7 +1577,7 @@ impl App {
             self.tell(format!("There are no parts yet. {} places one", self.keys_for(Part)), false);
             return true;
         }
-        if !matches!(command, Route | Arrange | Fill | Make | Space | Simulate | Live | FirstOn | Broken | Analyzer | Signals) || self.in_space() {
+        if !matches!(command, Route | Arrange | Fill | Make | Space | Simulate | Live | FirstOn | Broken | Encase | Analyzer | Signals) || self.in_space() {
             return false;
         }
         let Some(board) = self.halves().find(|d| !d.is_schematic()) else { return false };
@@ -1706,6 +1714,7 @@ impl App {
         self.look_at_checks();
         self.look_at_repairs();
         self.look_at_differs();
+        self.look_at_case();
         self.look_at_power();
         self.look_at_plots();
         self.look_at_switch_on();
@@ -1836,6 +1845,9 @@ impl App {
                 }
                 if crate::analyzer::is_measured(&path) {
                     return self.open_measured(&path);
+                }
+                if self.shows_encased() && crate::encased::is_case(&path) {
+                    return self.take_case(&path);
                 }
                 if crate::plans::is_drawing(&path) {
                     return self.open_drawing(&path);
@@ -2260,6 +2272,7 @@ impl App {
             (_, Key::F9) => Command::Script,
             (_, Key::F(10)) if mods.shift => Command::FirstOn,
             (_, Key::F(10)) => Command::Simulate,
+            (_, Key::F(11)) if mods.alt => Command::Encase,
             (_, Key::F(11)) if mods.shift => Command::Plots,
             (_, Key::F(11)) => Command::Live,
             (_, Key::F(12)) if mods.shift => Command::Returns,
@@ -2301,8 +2314,8 @@ impl App {
             _ => return,
         };
         // What a finished board does is asked for from its pages, too.
-        use Command::{Analyzer, Broken, FirstOn, Live, Returns, Signals, Simulate};
-        if self.on_schematic() && matches!(command, Simulate | Live | FirstOn | Broken | Analyzer | Signals | Returns) {
+        use Command::{Analyzer, Broken, Encase, FirstOn, Live, Returns, Signals, Simulate};
+        if self.on_schematic() && matches!(command, Simulate | Live | FirstOn | Broken | Encase | Analyzer | Signals | Returns) {
             if self.lacks_something(command) {
                 return;
             }
@@ -2364,6 +2377,7 @@ impl App {
         self.mark_tips();
         self.draw_live(window);
         self.draw_returns(window);
+        self.draw_case_marks(window);
         self.clash_marks();
         self.plan_lines();
         self.cross_out();

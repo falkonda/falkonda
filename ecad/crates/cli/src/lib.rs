@@ -174,6 +174,7 @@ ecad: tools for KiCad boards and schematics
                                 Q1=2.6W is the heat of a part that takes nothing by itself
                                 (a field Load of the part keeps it: 2A, 5W, 1A 3A or +1V0=3A +1V8=1A)
       --around 40  --wind 1     the temperature around the board, and moving air in m/s
+      --case [CASE.step]        in its case, as `ecad case` finds or has kept it
       --picture WARM.png        a picture of how warm both sides get
       --lost +3V3               how much of this supply is lost on the way to each part, or of the voltage of
                                 GND; with --picture its copper in colours
@@ -185,11 +186,22 @@ ecad: tools for KiCad boards and schematics
       +5V=5.02 +3V3=1.1         what your meter showed: names the likely causes, and where to measure next
       --supply VIN=12           a voltage that you know better
       --netlist --over-time     that of the board when it is plugged in
+  ecad case BOARD [CASE.step]   the board in its case: do plugs, buttons, lamps and screens meet their openings, is
+                                anything in the way, can a finger reach the mains, do antennas get out, and how
+                                warm it gets inside. The place of the board is found by its screw holes
+      --place 2  --find         another place that fits; look for it again
+      --move 0,1.5,0  --turn 90 --flip   move the board (mm, in the axes of the case) or turn it; --at X,Y,Z
+      --made-of [lid=]aluminium what the case or a piece of it is made of
+      --up -z  --hangs          which way is up, and that it doesn't stand on a table; --stands
+      --pad U1 U2  --fan 10     parts with a pad to the case, a fan with 10 m³ an hour; --no-pads, --no-screws
+      --load U1=2W              and --supply, --around, --wind and --variant, as for `ecad simulate`
+      --no-warmth  --all        only what fits; also all pieces, places and parts
+      --keep  --json            keep it beside the board (BOARD.ecad_case); all of it for other programs
   ecad broken BOARD [PART...]   break each part once, open, shorted and turned round: what dies, how hot it gets,
                                 and whether the test of the board finds it. It doesn't make a board safe
       --test +3V3,+5V           where your test measures; else at the test points, or at the supplies
       --limit 1A                the most that the supply of the board gives
-      --supply VIN=12           and --load, --around, --wind and --variant, as for `ecad simulate`
+      --supply VIN=12           and --load, --around, --wind, --case and --variant, as for `ecad simulate`
       --all                     also the faults that nobody sees
       --table FILE.csv          the whole list, with an empty column for who has checked each line
   ecad live BOARD STEP...       run the board as if it lay on the table: which lights shine, what swings

@@ -5,7 +5,9 @@ use crate::tree::{NOWHERE, P, Room, Tree, Triangle, both, meet, with};
 use ecad_board::{Board, Footprint, Layer};
 use ecad_geom::{MM, Pt, pt};
 use ecad_roles::{Kind, Roles};
-use ecad_space::{Place, Shelf, Space};
+use ecad_compute::Compute;
+use ecad_space::{Finder, Place, Shelf, Space};
+use std::path::PathBuf;
 
 /// The body of a part.
 #[derive(Clone, Debug)]
@@ -187,5 +189,26 @@ impl Seat {
 
     pub fn moved(&self, by: P) -> Seat {
         Seat { origin: crate::tree::add(self.origin, by), ..*self }
+    }
+}
+
+/// The models of the parts of a board, which [`Fitted`] borrows.
+pub struct Solids {
+    pub space: Space,
+    pub shelf: Shelf,
+}
+
+impl Solids {
+    /// Waits until all models are read. They are kept in `models`, if there is such a folder.
+    pub fn new(board: &Board, finder: &mut Finder, models: Option<PathBuf>, compute: Compute) -> Solids {
+        let space = Space::new(board, finder);
+        let mut shelf = Shelf::new(models, compute, || {});
+        shelf.fetch(board, &space);
+        shelf.finish();
+        Solids { space, shelf }
+    }
+
+    pub fn fitted<'a>(&'a self, board: &'a Board, roles: &'a Roles) -> Fitted<'a> {
+        Fitted::new(board, roles, &self.space, &self.shelf)
     }
 }

@@ -59,6 +59,7 @@ pub(super) fn film(does: Does) -> Option<(f32, &'static str, Draw)> {
         Command::Simulate => (3.6, "The brighter, the hotter.", heat),
         Command::Differs => (3.8, "Both versions run, and it says what is different.", versions),
         Command::FirstOn => (4.4, "Measure where it says. If it is wrong, it names the part.", first_on),
+        Command::Encase => (4.2, "An opening that is off, and what is too tall for the lid, get a mark.", encase),
         Command::Broken => (4.6, "One part after the other breaks, and the list says what happens then.", broken),
         Command::Plots => (3.8, "Click a wire to see its voltage.", plots),
         Command::Analyzer => (3.8, "How well an antenna takes its frequency.", analyzer),
@@ -890,6 +891,35 @@ fn first_on(s: &mut Stage) {
 }
 
 /// One part after the other gets a cross, and a line says what comes of it.
+fn encase(s: &mut Stage) {
+    // A case cut open, seen from the side: the board comes in, and its plug is not where the opening is.
+    let down = 1.0 - s.since(0.3, 0.9);
+    let y = -46.0 * down;
+    let wall = theme::TEXT;
+    s.line(&[[14.0, 34.0], [14.0, 88.0], [122.0, 88.0], [122.0, 70.0]], 2.4, wall);
+    s.line(&[[122.0, 54.0], [122.0, 34.0]], 2.4, wall);
+    for x in [34.0, 102.0] {
+        s.line(&[[x, 88.0], [x, 80.0]], 2.4, wall);
+    }
+    let green = Color::hex(0x1F6B4A);
+    area(s, [[20.0, 75.0 + y], [116.0, 75.0 + y], [116.0, 79.0 + y], [20.0, 79.0 + y]], green);
+    area(s, [[98.0, 65.0 + y], [120.0, 65.0 + y], [120.0, 75.0 + y], [98.0, 75.0 + y]], theme::QUIET);
+    area(s, [[40.0, 38.0 + y], [54.0, 38.0 + y], [54.0, 75.0 + y], [40.0, 75.0 + y]], Color::hex(0x44506B));
+    area(s, [[66.0, 69.0 + y], [86.0, 69.0 + y], [86.0, 75.0 + y], [66.0, 75.0 + y]], Color::hex(0x2B2B2E));
+    // The lid closes, and meets the tall part.
+    let lid = 12.0 + 30.0 * s.since(1.4, 0.6);
+    s.line(&[[12.0, lid], [124.0, lid]], 2.4, wall);
+    for (from, at, words) in [(2.1, [47.0, 42.0], "too tall"), (2.9, [121.0, 66.0], "0.5 mm off")] {
+        let lit = s.since(from, 0.3);
+        if lit > 0.0 {
+            s.dot(at, 11.0, theme::ERROR.fade(0.35 * lit));
+            s.dot(at, 3.0, theme::ERROR.fade(lit));
+            let gone = if from < 2.5 { s.since(2.8, 0.2) } else { 0.0 };
+            s.words([68.0, 100.0], words, 12.0, theme::ERROR.fade(lit * (1.0 - gone)));
+        }
+    }
+}
+
 fn broken(s: &mut Stage) {
     board(s, BOARD);
     for (i, p) in PLACES.iter().enumerate() {

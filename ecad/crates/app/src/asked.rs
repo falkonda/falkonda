@@ -358,7 +358,7 @@ fn about(command: Command) -> Option<&'static str> {
         Flex => "flexible",
         Arrange | Keep | Repeat => "placement",
         Check => "checks",
-        Simulate => "heat",
+        Simulate | Encase => "heat",
         Live | FirstOn | Broken => "current",
         Make => "files",
         BoardText => "silkscreen",

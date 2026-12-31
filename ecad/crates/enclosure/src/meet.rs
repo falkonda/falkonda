@@ -202,7 +202,7 @@ fn narrowest(g: &[f64; 4]) -> (usize, f64) {
 /// `0.1 mm at the left, 1.1 mm at the right`.
 fn around(g: &[f64; 4]) -> String {
     let near = g.iter().zip(SIDES).filter(|(g, _)| **g < LOOSE);
-    near.map(|(g, side)| format!("{g:.1} mm {side}")).collect::<Vec<_>>().join(", ")
+    near.map(|(g, side)| format!("{:.1} mm {side}", tenths(*g))).collect::<Vec<_>>().join(", ")
 }
 
 /// An opening that is somewhere else than it should be.
@@ -582,6 +582,11 @@ impl Look<'_> {
 }
 
 /// How far, along the longer way.
+/// Tenths, without the sign of a nothing.
+fn tenths(v: f64) -> f64 {
+    (v * 10.0).round() / 10.0 + 0.0
+}
+
 fn mm1(d: [f64; 2]) -> String {
     format!("{:.1} mm", if d[0].abs() >= d[1].abs() { d[0].abs() } else { d[1].abs() })
 }

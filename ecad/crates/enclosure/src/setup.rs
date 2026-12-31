@@ -4,6 +4,8 @@
 use crate::fitted::Seat;
 use crate::inside::Use;
 use crate::tree::{P, cross, dot, length, unit};
+use ecad_bench::Settings;
+use ecad_board::Board;
 use serde_json::{Map, Value, json};
 use std::path::{Path, PathBuf};
 
@@ -28,13 +30,15 @@ pub struct Setup {
     pub screws: bool,
     /// Parts with a pad to the case.
     pub pads: Vec<String>,
+    /// How many watts of heat parts make, where that is not what the simulation finds.
+    pub heat: Vec<(String, f64)>,
     rest: Map<String, Value>,
 }
 
 impl Default for Setup {
     fn default() -> Setup {
         let u = Use::default();
-        Setup { file: String::new(), seat: None, made_of: Vec::new(), up: u.up, on_table: u.on_table, fan: u.fan, screws: u.screws, pads: Vec::new(), rest: Map::new() }
+        Setup { file: String::new(), seat: None, made_of: Vec::new(), up: u.up, on_table: u.on_table, fan: u.fan, screws: u.screws, pads: Vec::new(), heat: Vec::new(), rest: Map::new() }
     }
 }
 
@@ -92,6 +96,7 @@ impl Setup {
         take("fan", &mut |v| Some(out.fan = v.as_f64().filter(|f| *f >= 0.0)?));
         take("screws", &mut |v| Some(out.screws = v.as_bool()?));
         take("pads", &mut |v| Some(out.pads = v.as_array()?.iter().filter_map(|p| Some(p.as_str()?.to_owned())).collect()));
+        take("heat", &mut |v| Some(out.heat = v.as_object()?.iter().filter_map(|(k, w)| Some((k.clone(), w.as_f64().filter(|w| *w >= 0.0)?))).collect()));
         take("made_of", &mut |v| Some(out.made_of = v.as_object()?.iter().filter_map(|(k, m)| Some((k.clone(), m.as_str()?.to_owned()))).collect()));
         out.rest = all;
         Ok(out)
@@ -118,6 +123,7 @@ impl Setup {
         put("fan", self.fan != usual.fan, json!(self.fan));
         put("screws", self.screws != usual.screws, json!(self.screws));
         put("pads", !self.pads.is_empty(), json!(self.pads));
+        put("heat", !self.heat.is_empty(), Value::Object(self.heat.iter().map(|(k, w)| (k.clone(), json!(w))).collect()));
         for (k, v) in &self.rest {
             all.entry(k.clone()).or_insert_with(|| v.clone());
         }
@@ -145,7 +151,23 @@ impl Setup {
         let file = name_from(board, case);
         if file != self.file {
             (self.file, self.seat) = (file, None);
+            self.made_of.retain(|m| m.0.is_empty());
         }
+    }
+
+    /// Puts the heat that was said for parts into how the board is used. What is there already counts more.
+    pub fn heats(&self, board: &Board, settings: &mut Settings) {
+        for (name, watts) in &self.heat {
+            let part = board.footprints.iter().position(|f| f.reference() == name).map(|i| i as u32);
+            if let Some(part) = part.filter(|p| settings.heat.iter().all(|h| h.0 != *p)) {
+                settings.heat.push((part, *watts));
+            }
+        }
+    }
+
+    /// The same with the board somewhere else, or with a place that is looked for.
+    pub fn with_seat(&self, seat: Option<Seat>) -> Setup {
+        Setup { seat, ..self.clone() }
     }
 
     /// Says what the pieces with a word in their name are made of, or all others with an empty word.
@@ -183,7 +205,8 @@ mod tests {
 
     #[test]
     fn keeps_what_was_said() {
-        let mut s = Setup::parse(r#"{"ecad_case": 1, "case": "../case/box.step", "fan": 12.5, "later": {"a": [1]}, "pads": ["U1"]}"#).unwrap();
+        let mut s = Setup::parse(r#"{"ecad_case": 1, "case": "../case/box.step", "fan": 12.5, "later": {"a": [1]}, "pads": ["U1"], "heat": {"U1": 2.5}}"#).unwrap();
+        assert_eq!(s.heat, [("U1".to_owned(), 2.5)]);
         assert_eq!((s.file.as_str(), s.fan, s.pads.len(), s.on_table), ("../case/box.step", 12.5, 1, true));
         s.seat = Some(Seat { axes: [[0.0, 1.0, 0.0], [-1.0, 0.0, 0.0], [0.0, 0.0, 1.0]], origin: [1.25, -3.0, 0.1] });
         s.say_made_of("", "plastic");

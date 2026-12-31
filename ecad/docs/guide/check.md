@@ -40,6 +40,27 @@ ecad returns board.kicad_pcb SPI_SCK   # one signal, more exactly
 
 It is worked out from the copper as it is filled now. What happens inside the chips it can't know.
 
+## Does it fit its case, and how warm does it get inside?
+
+1. Open *Check → Check it in its case* (`Alt F11`) and choose the case as a STEP file. Every mechanical program can save one.
+2. The case stands around the board, and one sees through it. The place of the board is found by its screw holes. If it
+   is wrong, turn the board, take the next place, or move it by hand.
+3. The list says what doesn’t fit: an opening that is off, with how far and which way, a button that doesn’t reach, a part
+   under the lid, a finger that could touch the mains, an antenna in metal. Click a line to go there.
+4. Below is how warm the parts, the air and the outside of the case get. Say what the case is made of, whether it stands on
+   a table, which side is up, and whether a fan blows through it. Select a part to lead its heat to the case with a pad.
+
+Save the case again in the other program, and the list follows by itself. What you said is kept beside the board.
+
+```sh
+ecad case board.kicad_pcb case.step          # what doesn’t fit, and how warm it gets
+ecad case board.kicad_pcb case.step --keep   # remember the case for this board
+ecad simulate board.kicad_pcb --case         # the whole simulation, in the case
+```
+
+The air inside was within a few percent to 22 % of what makers of cases publish. **It doesn’t replace a
+thermometer in the first real device**, and it never says that a device is safe.
+
 ## Fast signals and radio noise
 
 *Check → Signals and radio noise* (`Shift F7`) says whether clocks ring, whether fast data arrives, and how loud the

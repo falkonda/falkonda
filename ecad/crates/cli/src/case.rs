@@ -1,12 +1,10 @@
 use crate::bench::{Options, known, table};
-use ecad_bench::{Bench, Settings, degrees, three};
-use ecad_board::{Board, Layer};
+use ecad_bench::{Settings, degrees, three};
+use ecad_board::Board;
 use ecad_compute::{Choice, Compute};
-use ecad_enclosure::{About, Case, Finding, Fitted, Inside, Level, Look, Matter, P, Seat, Setup, of_heat, turned};
-use ecad_heat::{Air, Around, Body, Enclose, Flow, Source, Warmth};
-use ecad_intent::Intent;
+use ecad_enclosure::{About, Case, Finding, Fitted, Level, Look, Matter, P, Seat, Setup, Solids, Warm, turned};
 use ecad_roles::Roles;
-use ecad_space::{Finder, Shelf, Space};
+use ecad_space::Finder;
 use serde_json::{Value, json};
 use std::path::Path;
 use std::process::ExitCode;
@@ -30,25 +28,9 @@ fn way(text: &str) -> Option<P> {
     Some(std::array::from_fn(|i| if i == k { sign } else { 0.0 }))
 }
 
-/// The board as it stands in space, with the models of its parts.
-pub struct Solids {
-    space: Space,
-    shelf: Shelf,
-}
-
-impl Solids {
-    pub fn new(file: &str, board: &Board) -> Solids {
-        let folder = Path::new(file).parent().unwrap_or(Path::new("."));
-        let space = Space::new(board, &mut Finder::new(ecad_library::Places::of_user(folder)));
-        let mut shelf = Shelf::new(None, Compute::new(Choice::default()), || {});
-        shelf.fetch(board, &space);
-        shelf.finish();
-        Solids { space, shelf }
-    }
-
-    pub fn fitted<'a>(&'a self, board: &'a Board, roles: &'a Roles) -> Fitted<'a> {
-        Fitted::new(board, roles, &self.space, &self.shelf)
-    }
+fn solids(file: &str, board: &Board) -> Solids {
+    let folder = Path::new(file).parent().unwrap_or(Path::new("."));
+    Solids::new(board, &mut Finder::new(ecad_library::Places::of_user(folder)), None, Compute::new(Choice::default()))
 }
 
 /// What was said about the case of a board before, or a new one for a STEP file.
@@ -67,14 +49,16 @@ fn setup(file: &str, case: Option<&str>) -> Result<Setup, String> {
     Ok(setup)
 }
 
-/// The case for `ecad simulate BOARD --case [CASE.step]`.
-pub fn around(file: &str, case: Option<&str>, board: &Board, roles: &Roles) -> Result<Arc<dyn Enclose>, String> {
+/// Puts the board into its case, for `ecad simulate BOARD --case [CASE.step]`.
+pub fn into(settings: &mut Settings, file: &str, case: Option<&str>, board: &Board, roles: &Roles) -> Result<(), String> {
     let setup = setup(file, case)?;
-    let solids = Solids::new(file, board);
+    let solids = solids(file, board);
     let fitted = solids.fitted(board, roles);
     let look = Look::new(Case::open(&setup.case_path(Path::new(file)))?, &fitted, &setup)?;
     println!("In the case {}. Place of the board: {}", setup.file, look.found.how.says(&look.case));
-    Ok(Arc::new(look.inside(&fitted, &setup)?))
+    setup.heats(board, settings);
+    settings.case = Some(Arc::new(look.inside(&fitted, &setup)?));
+    Ok(())
 }
 
 /// `ecad case BOARD [CASE.step] [options]`
@@ -146,7 +130,7 @@ pub fn run(file: &str, options: &[&str]) -> crate::Outcome {
         board = ecad_bench::filled(board)?;
     }
     let (roles, intent) = known(file, &board);
-    let solids = Solids::new(file, &board);
+    let solids = solids(file, &board);
     let fitted = solids.fitted(&board, &roles);
     let case = Case::open(&setup.case_path(Path::new(file)))?;
     let mut look = Look::new(case.clone(), &fitted, &setup)?;
@@ -161,7 +145,10 @@ pub fn run(file: &str, options: &[&str]) -> crate::Outcome {
         look = Look::new(case, &fitted, &setup)?;
     }
     let mut findings = look.findings.clone();
-    let heat = if warm { Some(Heat::new(&look, &fitted, &setup, &intent, &simulated, &mut findings)) } else { None };
+    let heat = warm.then(|| Ok(Warm::of(&look, &fitted, &setup, &intent, simulated.settings(fitted.board, fitted.roles)?)?));
+    if let Some(Ok(heat)) = &heat {
+        findings.extend(heat.findings());
+    }
     findings.sort_by(|a, b| b.level.cmp(&a.level));
     let is_wrong = findings.iter().any(|f| f.level == Level::Wrong);
     if as_json {
@@ -178,75 +165,6 @@ pub fn run(file: &str, options: &[&str]) -> crate::Outcome {
     Ok(if is_wrong { ExitCode::FAILURE } else { ExitCode::SUCCESS })
 }
 
-/// The board powered up in the open air and in its case.
-struct Heat {
-    watts: f64,
-    around: Around,
-    /// Of each part, in the open air and in the case.
-    parts: Vec<(u32, f64, f64)>,
-    /// The warmest place of the board itself, the same way.
-    board: [f64; 2],
-    about: Arc<Inside>,
-    /// Only the heat that somebody told, as nothing feeds the board.
-    is_told: bool,
-}
-
-/// Parts with their warmth, that of the board, and what became of the case.
-type Warm = (Vec<(u32, f64)>, f64, f64, Option<Around>);
-
-impl Heat {
-    fn new(look: &Look, fitted: &Fitted, setup: &Setup, intent: &Intent, simulated: &Options, findings: &mut Vec<Finding>) -> Result<Heat, String> {
-        let about = Arc::new(look.inside(fitted, setup)?);
-        let mut settings = simulated.settings(fitted.board, fitted.roles)?;
-        // Wind outside is no wind for the board, so there is none in the open air either.
-        let wind = std::mem::replace(&mut settings.wind, 0.0);
-        let is_told = Bench::new(fitted.board, fitted.roles, intent, &settings).inputs.is_empty();
-        if is_told && settings.heat.is_empty() {
-            return Err("nothing was found that feeds this board. Say what gets warm, such as --load U1=2W".to_owned());
-        }
-        let run = |settings: &Settings| if is_told { by_word(fitted, settings) } else { powered(fitted, intent, settings) };
-        let (first, open, _, _) = run(&settings)?;
-        settings.wind = wind;
-        settings.case = Some(about.clone());
-        let (second, inside, watts, around) = run(&settings)?;
-        let around = around.ok_or("the case has no size")?;
-        let open_at = |part: u32| first.iter().find(|f| f.0 == part).map_or(settings.around, |f| f.1);
-        let mut parts: Vec<(u32, f64, f64)> = second.iter().map(|&(p, c)| (p, open_at(p), c)).collect();
-        parts.sort_by(|a, b| b.2.total_cmp(&a.2));
-        findings.extend(of_heat(&about, &around, settings.around));
-        Ok(Heat { watts, around, parts, board: [open, inside], about, is_told })
-    }
-}
-
-fn warmest(warmth: &Warmth, body: &Body, around: f64) -> f64 {
-    [Layer::F_CU, Layer::B_CU].iter().filter_map(|l| warmth.warmest(body, *l)).map(|w| w.1).fold(around, f64::max)
-}
-
-fn powered(fitted: &Fitted, intent: &Intent, settings: &Settings) -> Result<Warm, String> {
-    let bench = Bench::new(fitted.board, fitted.roles, intent, settings);
-    let body = bench.warm_body().ok_or(NO_OUTLINE)?;
-    let runs = bench.run_all(&body)?;
-    let hot = bench.hot(&runs).iter().map(|h| (h.part, h.celsius)).collect();
-    let board = warmest(&runs.warmth, &body, settings.around);
-    Ok((hot, board, runs.warmth.watts, runs.warmth.around))
-}
-
-/// Only with the heat of parts that somebody told.
-fn by_word(fitted: &Fitted, settings: &Settings) -> Result<Warm, String> {
-    let mut body = Body::new(fitted.board).ok_or(NO_OUTLINE)?;
-    if let Some(case) = &settings.case {
-        body = body.within(&**case);
-    }
-    let sources: Vec<Source> = settings.heat.iter().map(|&(p, watts)| Source::new(p, &fitted.board.footprints[p as usize], watts)).collect();
-    let flow = if settings.wind > 0.0 { Flow::Wind(settings.wind) } else { Flow::Still };
-    let warmth = body.warmth(Air { celsius: settings.around, flow }, &sources, &[]);
-    let hot = settings.heat.iter().filter_map(|h| Some((h.0, *warmth.parts.get(&h.0)?))).collect();
-    let board = warmest(&warmth, &body, settings.around);
-    Ok((hot, board, warmth.watts, warmth.around))
-}
-
-const NO_OUTLINE: &str = "this board has no outline yet";
-
 fn mark(level: Level) -> &'static str {
     match level {
         Level::Good => "fits",
@@ -256,7 +174,7 @@ fn mark(level: Level) -> &'static str {
     }
 }
 
-fn print(file: &str, look: &Look, fitted: &Fitted, setup: &Setup, findings: &[Finding], heat: &Option<Result<Heat, String>>, all: bool) {
+fn print(file: &str, look: &Look, fitted: &Fitted, setup: &Setup, findings: &[Finding], heat: &Option<Result<Warm, String>>, all: bool) {
     let of_case: Vec<usize> = (0..look.case.pieces.len()).filter(|i| !look.found.own.contains(i)).collect();
     let wide = ecad_enclosure::size(look.case.room).map(|v| three(v));
     println!("{file} in {}: {} pieces, {} mm", setup.file, of_case.len(), wide.join(" × "));
@@ -291,13 +209,13 @@ fn print(file: &str, look: &Look, fitted: &Fitted, setup: &Setup, findings: &[Fi
     }
     match heat {
         None => {}
-        Some(Err(why)) => println!("\nHow warm it gets can't be told: {why}"),
+        Some(Err(why)) => println!("\nHow warm it gets can't be told: {why}. Say what gets warm, such as --load U1=2W"),
         Some(Ok(h)) => warmth(h, fitted, setup, all),
     }
     println!("\n{ABOUT}");
 }
 
-fn warmth(h: &Heat, fitted: &Fitted, setup: &Setup, all: bool) {
+fn warmth(h: &Warm, fitted: &Fitted, setup: &Setup, all: bool) {
     let (around, watts) = (&h.around, h.watts);
     let of = if h.is_told { "as you said" } else { "at most" };
     println!("\nWarmth with {} W, {of}", three(watts));
@@ -310,19 +228,7 @@ fn warmth(h: &Heat, fitted: &Fitted, setup: &Setup, all: bool) {
     rows.push(vec!["the air inside".to_owned(), String::new(), degrees(around.air)]);
     rows.push(vec!["the outside of the case, at its warmest place".to_owned(), String::new(), degrees(around.touch)]);
     table(&rows);
-    let by = |w: f64| format!("{} %", (100.0 * w / watts.max(1e-9)).round());
-    let open = h.about.open_area();
-    match around.flow > 0.001 {
-        true => println!(
-            "  {} litres of air a minute go through openings of {} cm², and take {} of the warmth. The walls take {}.",
-            three(around.flow),
-            three(open / 100.0),
-            by(around.by_air),
-            by(around.by_walls)
-        ),
-        false if open > 5.0 => println!("  Air hardly goes through its openings of {} cm², as they are all at one height. Some below and some above let it through.", three(open / 100.0)),
-        false => println!("  All warmth goes through the walls, as there are no openings for air."),
-    }
+    println!("  {}", h.says());
     for name in &setup.pads {
         let of = fitted.board.footprints.iter().position(|f| f.reference() == name);
         match of.and_then(|i| h.about.pad_thick(i)) {
@@ -333,7 +239,7 @@ fn warmth(h: &Heat, fitted: &Fitted, setup: &Setup, all: bool) {
 }
 
 /// The same for other programs.
-fn told(look: &Look, fitted: &Fitted, setup: &Setup, findings: &[Finding], heat: &Option<Result<Heat, String>>) -> Value {
+fn told(look: &Look, fitted: &Fitted, setup: &Setup, findings: &[Finding], heat: &Option<Result<Warm, String>>) -> Value {
     let name = |i: usize| fitted.board.footprints[i].reference();
     let short = |v: f64| (v * 1000.0).round() / 1000.0;
     let all = findings.iter().map(|f| {

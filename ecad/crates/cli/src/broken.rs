@@ -33,6 +33,16 @@ pub fn run(file: &str, options: &[&str]) -> crate::Outcome {
                 rest.extend([*option, *value]);
                 more
             }
+            ["--case", more @ ..] => {
+                rest.push("--case");
+                match more {
+                    [file, more @ ..] if file.to_ascii_lowercase().ends_with(".step") || file.to_ascii_lowercase().ends_with(".stp") => {
+                        rest.push(file);
+                        more
+                    }
+                    _ => more,
+                }
+            }
             ["--all", more @ ..] => {
                 rest.push("--all");
                 more
@@ -48,7 +58,11 @@ pub fn run(file: &str, options: &[&str]) -> crate::Outcome {
         };
     }
     let options = Options::read(&rest)?;
-    let bench = Bench::new(&board, &roles, &intent, &options.settings(&board, &roles)?);
+    let mut settings = options.settings(&board, &roles)?;
+    if let Some(case) = options.case {
+        crate::case::into(&mut settings, file, case, &board, &roles)?;
+    }
+    let bench = Bench::new(&board, &roles, &intent, &settings);
     let body = bench.warm_body().ok_or("this board has no size")?;
     let runs = bench.run_all(&body)?;
     // Large boards take minutes, so somebody who waits sees how far it is.

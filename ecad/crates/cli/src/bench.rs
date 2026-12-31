@@ -23,7 +23,7 @@ pub(crate) struct Options<'a> {
     pub table: Option<&'a str>,
     pub all: bool,
     /// The case that it is in: its STEP file, or what was kept beside the board.
-    case: Option<Option<&'a str>>,
+    pub case: Option<Option<&'a str>>,
 }
 
 /// Takes `+3V3=1.2` or `U1=80m` apart.
@@ -186,7 +186,7 @@ pub fn run(file: &str, options: &[&str]) -> crate::Outcome {
     let (roles, intent) = known(file, &board);
     let mut settings = options.settings(&board, &roles)?;
     if let Some(case) = options.case.filter(|_| !options.only_netlist) {
-        settings.case = Some(crate::case::around(file, case, &board, &roles)?);
+        crate::case::into(&mut settings, file, case, &board, &roles)?;
     }
     let bench = Bench::new(&board, &roles, &intent, &settings);
     if options.only_netlist {
