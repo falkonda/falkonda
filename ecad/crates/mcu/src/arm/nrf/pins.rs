@@ -260,14 +260,6 @@ impl Pins {
         std::mem::replace(&mut self.does[pin], does) != does
     }
 
-    /// Whether a pin drives with its strong transistor.
-    pub fn is_strong(&self, pin: usize) -> bool {
-        match (self.does[pin], self.set[pin] >> 8 & 7) {
-            (Pin::Low, drive) => matches!(drive, 1 | 3 | 7),
-            (_, drive) => matches!(drive, 2 | 3 | 5),
-        }
-    }
-
     pub fn set_around(&mut self, pin: usize, level: bool) {
         self.around = self.around & !(1 << pin) | u64::from(level) << pin;
     }

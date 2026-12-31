@@ -377,6 +377,7 @@ impl Brain {
                     Source::Warmth => warmth,
                     Source::Band => band,
                     Source::Ground => 0.0,
+                    Source::Supply => volts(self.supply) - ground,
                 };
                 core.give(volts.max(0.0) / full.max(1e-6));
                 Vec::new()

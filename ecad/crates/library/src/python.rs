@@ -19,7 +19,7 @@ pub struct Python {
     sha256: &'static str,
 }
 
-const ALL: [Python; 2] = [
+const ALL: [Python; 4] = [
     Python {
         chip: "ESP32-C6",
         version: "1.29.0",
@@ -33,6 +33,20 @@ const ALL: [Python; 2] = [
         address: "https://micropython.org/resources/firmware/RPI_PICO-20260824-v1.29.0.uf2",
         size: 680_960,
         sha256: "e1160e602e277d85920adb5fe741435edccba9ba6ecadc85fdab75252eeff4e9",
+    },
+    Python {
+        chip: "nRF52840",
+        version: "1.29.0",
+        address: "https://micropython.org/resources/firmware/PCA10056-20260824-v1.29.0.hex",
+        size: 725_723,
+        sha256: "8067ac11b3a8a6aace7ca66b72a3cac27dff6a1255f0f22e8234908f6f69be2f",
+    },
+    Python {
+        chip: "nRF52832",
+        version: "1.29.0",
+        address: "https://micropython.org/resources/firmware/PCA10040-20260824-v1.29.0.hex",
+        size: 548_263,
+        sha256: "d4338097c0dff153dd6650b1f08df6bef343fa05e4576e87bc6b9bd2b54ab3aa",
     },
 ];
 

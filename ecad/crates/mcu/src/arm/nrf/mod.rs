@@ -11,6 +11,7 @@ mod small;
 mod spi;
 mod timer;
 mod twi;
+mod twins;
 mod usb;
 mod volts;
 mod wave;
@@ -242,6 +243,9 @@ pub(in crate::arm) struct Parts {
     is_far: bool,
     is_off: bool,
     typed: Vec<u8>,
+    /// What it said before it began anew.
+    said: Vec<u8>,
+    twins: twins::Twins,
 }
 
 impl Parts {
@@ -297,18 +301,19 @@ impl Parts {
             is_far: false,
             is_off: false,
             typed: Vec::new(),
+            said: Vec::new(),
+            twins: Default::default(),
         }
     }
 
     pub fn reset(&mut self, now: u64, why: Why) {
+        let said = self.said();
         let mut new = Parts::new(self.chip, self.clocks.has_quartz.then_some(32e6), &self.kept[..], self.has_calls);
         new.clocks.begin(&self.clocks, why, self.is_off, now);
         new.pins.keep(&self.pins);
         new.busy = if why == Why::Power { 0 } else { self.busy };
         new.typed = std::mem::take(&mut self.typed);
-        for (new, old) in new.serials.iter_mut().zip(&mut self.serials) {
-            new.said = std::mem::take(&mut old.said);
-        }
+        new.said = said;
         new.usb.keep(&mut self.usb);
         new.dice.begin(&self.dice);
         *self = new;
@@ -878,16 +883,13 @@ impl Parts {
         self.asks.into()
     }
 
-    /// Nothing goes on until a pin wakes it.
-    pub fn stands(&self) -> bool {
-        self.is_off && !self.wants_reset
-    }
-
     // The world.
 
     pub fn said(&mut self) -> Vec<u8> {
-        let mut said: Vec<u8> = self.serials.iter_mut().flat_map(|s| std::mem::take(&mut s.said)).collect();
-        said.append(self.usb.said());
+        let wired = self.serials.iter_mut().flat_map(|s| std::mem::take(&mut s.said)).collect();
+        let mut said = std::mem::take(&mut self.said);
+        said.extend(self.twins.hear(false, wired));
+        said.extend(self.twins.hear(true, std::mem::take(self.usb.said())));
         said
     }
 

@@ -98,11 +98,6 @@ impl Nrf {
         self.number == 0x52832
     }
 
-    /// The pin that can be its reset.
-    pub(crate) fn reset(&self) -> usize {
-        if matches!(self.number, 0x52820 | 0x52833 | 0x52840) { 18 } else { 21 }
-    }
-
     /// What its maker wrote about each chip.
     pub(super) fn made(&self, at: u32) -> u32 {
         /// The sensor for the temperature: six slopes, six offsets, and where each line ends.

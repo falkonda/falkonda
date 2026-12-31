@@ -128,7 +128,7 @@ const RP2040: Facts = Facts {
 
 /// What a program can know of an nRF52 without its data sheet, which Nordic keeps from programs. So these are from
 /// memory: thresholds between 0.3 and 0.7 of the supply, 0.4 V lost at 2 mA, and 13 kΩ in its weak resistors. Its
-/// reset pin has one of those too. `pin` is the normal strength, and [`Core::resists`] knows the strong one.
+/// reset pin has one of those too. `pin` is the normal strength, also where a program asks for the strong one.
 const NRF52: Facts = Facts {
     sees: (0.52, 0.48),
     least: (1.72, 1.7),
