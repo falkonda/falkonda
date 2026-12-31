@@ -780,7 +780,7 @@ impl Signals {
         let mut pressed = None;
         let mut rest = area;
         let top = rest.cut_top(theme::HEAD_ROW);
-        if ui.closable(top, "Signals and radio noise", "", "close signals") {
+        if ui.closable(top, crate::app::Command::Signals.name(), "", "close signals") {
             pressed = Some(Pressed::Close);
         }
         rest.cut_top(8.0);

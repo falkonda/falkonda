@@ -30,7 +30,11 @@ fn pads(doc: &Doc) -> Vec<Pad> {
         let layers = doc.find(pad, "layers").unwrap();
         let layers = doc.children(layers).skip(1).map(|c| doc.text(c).into_owned()).collect();
         let drill = numbers(doc.find(pad, "drill"));
-        Pad { number: word(0), kind: word(1), at: two("at"), size: two("size"), drill, layers }
+        let (mut size, turned) = (two("size"), numbers(doc.find(pad, "at")).get(2) == Some(&90.0));
+        if turned {
+            size.reverse();
+        }
+        Pad { number: word(0), kind: word(1), at: two("at"), size, drill, layers }
     };
     let mut all: Vec<Pad> = doc.find_all(doc.root(), "pad").map(read).collect();
     all.sort_by(|a, b| {
@@ -45,7 +49,11 @@ fn is_via(p: &Pad) -> bool {
 }
 
 /// Of these, what only KiCad has is still KiCad's.
-const PARTLY: [&str; 7] = [
+const PARTLY: [&str; 11] = [
+    "Fuse",
+    "Inductor_SMD",
+    "Diode_SMD",
+    "Package_TO_SOT_SMD",
     "Package_SO",
     "Package_DIP",
     "Connector_PinHeader_2.54mm",
@@ -78,6 +86,8 @@ fn pads_are_where_kicad_has_them() {
             let file = std::fs::read_to_string(folder.join(format!("{name}.kicad_mod"))).unwrap();
             let [ours, kicads] = [text.clone(), file].map(|t| {
                 let mut all = pads(&Doc::parse(t).unwrap());
+                // Openings for paste alone, in a large pad.
+                all.retain(|p| !(p.number.is_empty() && p.layers.iter().eq(["F.Paste"])));
                 if library.name == "MountingHole" {
                     let count = all.len();
                     all.retain(|p| !is_via(p));
@@ -89,8 +99,14 @@ fn pads_are_where_kicad_has_them() {
                 a.len() == b.len() && a.iter().zip(b).all(|(a, b)| (a - b).abs() < by)
             };
             // KiCad's has 6.38 mm where its name says 6.35.
-            let is_chip = library.name.ends_with("_SMD");
-            let by = if is_chip {
+            let is_chip = library.name.ends_with("_SMD") || library.name == "Fuse";
+            let by = if library.name == "Fuse" {
+                // Two makers want the pads of resettable fuses further apart.
+                0.17
+            } else if library.name == "Inductor_SMD" {
+                // KiCad has two that are nearer to each other, or narrower, than Vishay wants them.
+                0.16
+            } else if is_chip {
                 0.13
             } else if name.contains("Pitch6.35mm") {
                 0.031
@@ -108,7 +124,27 @@ fn pads_are_where_kicad_has_them() {
                     && a_out > b_out - 0.11
                     && (a.size[1] - b.size[1]).abs() < 0.11
             };
-            let is_so = library.name == "Package_SO";
+            // Power parts differ by a millimetre from maker to maker. Three quarters of the smaller pad
+            // lie on the other one.
+            let lies_on = |a: &Pad, b: &Pad| {
+                let shared = |i: usize| {
+                    let end = |p: &Pad, side: f64| p.at[i] + side * p.size[i] / 2.0;
+                    (end(a, 1.0).min(end(b, 1.0)) - end(a, -1.0).max(end(b, -1.0))).max(0.0)
+                };
+                let area = |p: &Pad| p.size[0] * p.size[1];
+                (a.at[1] - b.at[1]).abs() < 0.01
+                    && shared(0) * shared(1) > 0.75 * area(a).min(area(b))
+            };
+            let is_power = ["SOT-223", "TO-252", "TO-263"].iter().any(|n| name.starts_with(n));
+            let is_so = ["Package_SO", "Package_TO_SOT_SMD"].contains(&library.name);
+            // KiCad's pads for diodes are not by the leads: SOD-123 is 1.2 mm wide
+            // for 0.65 mm, SOD-323 0.6 mm long where leads can lie on 0.8 mm.
+            let size_by = match library.name {
+                "Diode_SMD" => 0.41,
+                "Fuse" => 0.38,
+                "Inductor_SMD" => 0.26,
+                _ => 0.21,
+            };
             // The ring of copper is ours too, so sizes may differ a little: most in the button head of M2.5.
             let is_same = |(a, b): (&Pad, &Pad)| {
                 a.number == b.number
@@ -116,8 +152,9 @@ fn pads_are_where_kicad_has_them() {
                     && a.layers == b.layers
                     && is_near(&a.drill, &b.drill, 1e-6)
                     && match is_so {
+                        true if is_power => lies_on(a, b),
                         true => covers(a, b),
-                        false => is_near(&a.at, &b.at, by) && is_near(&a.size, &b.size, 0.21),
+                        false => is_near(&a.at, &b.at, by) && is_near(&a.size, &b.size, size_by),
                     }
             };
             match ours.len() == kicads.len() && ours.iter().zip(&kicads).all(is_same) {

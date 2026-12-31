@@ -1,11 +1,11 @@
 # Signal models of chip makers (IBIS)
 
-Makers give out `.ibs` files that say how hard a pin drives, how steep it is, what it takes, and what its case adds. With one, `ecad eye`, `ecad edge` and the page "Signals and radio noise" go by it, and say so. Without one they go by usual values, and say that.
+Makers give out `.ibs` files that say how hard a pin drives, how steep it is, what it takes, and what its case adds. With one, `ecad eye`, `ecad edge` and the page "Signal integrity and EMC" go by it, and say so. Without one they go by usual values, and say that.
 
 ## How it goes together
 - `ecad-ibis` knows nothing of boards. `file.rs` reads (a zip too), `buffer.rs` is a pin at work (`Buffer`), `meet.rs` puts pins on a `Network` of `ecad-wave` (`Meeting`), `spice.rs` writes a pin for ngspice.
 - `ecad-channel`: `models.rs` finds which chip takes which file and which model each pin has, `choices.rs` keeps what a person chose, `pins.rs` lets two pins play (`Ends`).
-- `ecad ibis BOARD` lists the chips, `ecad ibis FILE [MODEL]` shows a file. In the window: Check, "Signals and radio noise" (`Shift F7`), "Chips, by their makers" (`chip_models.rs`).
+- `ecad ibis BOARD` lists the chips, `ecad ibis FILE [MODEL]` shows a file. In the window: Check, "Signal integrity and EMC" (`Shift F7`), "Chips, by their makers" (`chip_models.rs`).
 - Files are looked for beside the board and in the folders below it, and in `ibis` beside the folder of your own library, which counts for every board. Choices lie in `NAME.ecad_ibis` beside the board; keys of a later version stay in it.
 
 ## Choices

@@ -13,7 +13,7 @@ Falkonda opens your KiCad board, lays all its tracks and saves it as a KiCad fil
 
 1. [Install Falkonda](@/docs/install.md) and make a copy of your project.
 2. Open the `.kicad_pcb` file.
-3. Press `Shift` `W`, **Route all connections**. No part moves.
+3. Press `Shift` `W`, **Autoroute**. No part moves.
 4. Press `F7` for the list of mistakes, and look through the board.
 5. Save it with `Ctrl` `S`, and go on in KiCad if you like.
 
@@ -27,7 +27,7 @@ ecad route my-board.kicad_pcb
 
 ## No places for the parts yet?
 
-**Place and route in one go** (`Shift` `F8`) makes the whole board from the schematic: the places of the parts, the tracks and the copper areas. [Place and route](@/docs/place-and-route.md)
+**Auto-place and autoroute** (`Shift` `F8`) makes the whole board from the schematic: the places of the parts, the tracks and the copper areas. [Place and route](@/docs/place-and-route.md)
 
 ## How well does it work?
 

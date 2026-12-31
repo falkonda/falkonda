@@ -1,6 +1,8 @@
-# Keys for circuit boards
+# Keys and names for circuit boards
 
-`Ctrl K` finds everything by name, so you need none of these. Pointing at a tool shows its key.
+`Ctrl K` finds everything by name, so you need none of these. Say it in your own words: "make this track wider" finds
+**Track width**. Pointing at a tool shows its key. A right click on a part, track or pin offers what fits it, and
+*All tools* at the top has every tool by what it does. A grey one says what it needs first.
 
 If you know another program, *Keys and names as in* on the start screen switches to its keys. This page lists
 Falkonda's own.
@@ -31,25 +33,25 @@ Falkonda's own.
 
 | Key | What it does |
 | --- | --- |
-| `F7` | look for mistakes |
-| `Shift F7` | signals and radio noise |
-| `Alt F7` | pairs, side by side |
-| `F8` | bring over what changed in the schematic |
-| `Shift F8` | place and route in one go |
-| `Alt F8` | smaller, cheaper or cooler boards |
+| `F7` | design rule check: look for mistakes |
+| `Shift F7` | signal integrity and radio noise |
+| `Alt F7` | check differential pairs |
+| `F8` | update the board from the schematic |
+| `Shift F8` | auto-place and autoroute in one go |
+| `Alt F8` | compare layouts: smaller, cheaper or cooler |
 | `F9` | scripts |
-| `Shift F9` | remarks on the design, and the review |
-| `F10` | power and heat |
-| `Shift F10` | first switch-on of the real board |
-| `F11` | switch the board on |
-| `Shift F11` | what the circuit does, in plots |
-| `Alt F11` | sparks from hands, and the kick of coils |
+| `Shift F9` | comments, and the design review |
+| `F10` | power and thermal analysis |
+| `Shift F10` | bring-up of the real board |
+| `F11` | live simulation: switch the board on |
+| `Shift F11` | SPICE simulation, in plots |
+| `Alt F11` | ESD and surge: sparks, and the kick of coils |
 | `F12` | network analyzer |
-| `Shift F12` | where the current of a fast signal flows |
-| `Shift F5` | check the board in its case |
-| `Alt A` | what ages, and when |
-| `Alt F12` | break each part once |
-| `Ctrl M` | files for the factory |
+| `Shift F12` | return current path |
+| `Shift F5` | check in enclosure |
+| `Alt A` | lifetime: what ages, and when |
+| `Alt F12` | failure analysis: break each part once |
+| `Ctrl M` | fabrication files (Gerber) |
 | `Ctrl P` | print, or make a PDF |
 
 ## Schematic
@@ -59,36 +61,36 @@ Falkonda's own.
 | `A` | place a part |
 | `W`, `B` | wire, bus |
 | `P` | ground or a supply |
-| `L`, `T` | name a net, text |
-| `X` | mark a pin as unused |
-| `S` | follow a signal |
-| `O` | put the name and value beside the part |
-| `Shift A` | what a chip needs around it |
-| `Shift B` | blocks |
-| `Shift N` | number the parts |
+| `L`, `T` | net label, text |
+| `X` | no connect: a pin that stays open |
+| `S` | trace a signal through all sheets |
+| `O` | autoplace fields: name and value beside the part |
+| `Shift A` | application circuit: what a chip needs |
+| `Shift B` | design blocks |
+| `Shift N` | annotate: number the parts |
 | `Shift T` | tidy up the page |
-| `Shift P`, `Shift U` | choose a footprint, the usual ones for all |
-| `Shift V` | variants |
+| `Shift P`, `Shift U` | change the footprint, assign the usual ones to all |
+| `Shift V` | assembly variants |
 | `Page Up`, `Page Down` | sheet before, sheet after |
 
 ## Board
 
 | Key | What it does |
 | --- | --- |
-| `Shift M` | place all parts |
-| `Shift W` | route all connections |
-| `W`, `Alt W` | lay a track, a pair |
-| `J`, `K` | next open connection, hide or show them |
-| `X` | lead all pads of a chip out |
-| `L` | match the lengths of tracks |
-| `P`, `B` | draw a copper area, fill all again |
-| `Shift O` | keep an area free of tracks and copper |
-| `I` | what I want of the tracks |
-| `Shift I` | widths, gaps, vias and net classes |
-| `O` | shape and size of the board |
-| `Shift K` | keep this part here |
+| `Shift M` | auto-place parts |
+| `Shift W` | autoroute |
+| `W`, `Alt W` | route a track, a differential pair |
+| `J`, `K` | next unrouted connection, ratsnest |
+| `X` | fanout: lead all pads of a chip out |
+| `L` | tune length |
+| `P`, `B` | copper zone, refill all zones |
+| `Shift O` | keepout area |
+| `I` | autorouter settings |
+| `Shift I` | design rules: widths, gaps, vias and net classes |
+| `O` | board outline: shape and size |
+| `Shift K` | fix a part in place |
 | `Shift L` | lock |
-| `F` | move the selected part to the other side |
+| `F` | flip the selected part to the other side |
 | `Shift F` | turn the board over |
 | `N` | select the whole net |
 | `1`, `2`, `3`, `4` | front, back, copper, usual layers |
@@ -96,3 +98,27 @@ Falkonda's own.
 | `Alt 3` | the board in 3D |
 | `D`, `S`, `C`, `G`, `Shift D` | line, rectangle, circle, polygon, arc |
 | `Shift S` | write a size, with arrows |
+
+## New names
+
+From the version after 0.7.0 on, tools have the names that other CAD programs use, and their note says in plain words what
+they do. The search finds the names from before, too.
+
+| Before | Now |
+| --- | --- |
+| Place all parts, route all connections | Auto-place parts, Autoroute |
+| What I want of the tracks | Autorouter settings |
+| Lead all pads of a chip out | Fanout |
+| Rows of vias | Via stitching |
+| Make the corners of tracks round | Fillet tracks |
+| Lay equal circuits out like this one | Replicate layout |
+| Look for mistakes | Design rule check (DRC) |
+| Check it in its case | Check in enclosure |
+| Where the current flows | Return current path |
+| Switch the board on and try it out | Live simulation |
+| The circuit, in plots | SPICE simulation |
+| Sparks and kicks | ESD and surge |
+| Break each part once | Failure analysis |
+| Parts to buy | Bill of materials (BOM) |
+| Several boards on one sheet | Panelize |
+| First switch-on | Board bring-up |

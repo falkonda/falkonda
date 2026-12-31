@@ -56,6 +56,7 @@ Everything the window does is also a command. `ecad help` lists all of them. The
 | `ecad pdf3d BOARD OUT.pdf` | the board as a PDF that can be turned in Adobe Acrobat Reader |
 | `ecad parts buy SCHEMATIC` | what the parts cost and who has them, and a list to order by |
 | `ecad parts instead SCHEMATIC U1` | other parts that fit in its place, and what is worse about them |
+| `ecad parts team` | one part library for several people, through a folder or git: who changed what, what is approved, what is newer than on your board |
 | `ecad parts edit NAME` | shows the pins of a symbol, adds, changes, swaps and arranges them |
 | `ecad parts pads NAME` | shows the pads of a footprint, changes, adds, copies and counts them, and draws lines and texts |
 | `ecad parts give NAME --maker WHO` | checks a part of yours and packs it for everyone |

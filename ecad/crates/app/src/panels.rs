@@ -4,6 +4,7 @@ use crate::app::{App, Command};
 use crate::document::{Document, Goal, Target};
 use crate::icons::Icon;
 use crate::input::Key;
+use crate::jobs::Does;
 use crate::line::Line;
 use crate::rooms::{Rooms, SIDE};
 use crate::search::{self, Action, Entry, Names};
@@ -82,6 +83,7 @@ impl App {
             || self.earlier.is_some()
             || self.colors.is_some()
             || self.packs.is_some()
+            || self.has_team_window()
             || self.buying.is_some()
             || self.desk.is_some()
             || self.pad_desk.is_some()
@@ -106,6 +108,7 @@ impl App {
             || self.variants.is_some()
             || self.question.is_some()
             || self.menu.is_some()
+            || self.offers.is_some()
             || self.jobs.open.is_some();
         if self.is_at_start() {
             self.start(window);
@@ -172,6 +175,7 @@ impl App {
         self.ui.blocked = false;
         self.ask_for_words(window);
         self.choose_from_menu(window);
+        self.show_offers(window);
         self.show_job(window);
         self.show_review(window);
         self.show_chooser(window);
@@ -183,6 +187,8 @@ impl App {
         self.show_colors(window);
         self.hear_collection();
         self.show_packs(window);
+        self.show_team(window);
+        self.show_newer_parts(window);
         self.show_buying(window);
         self.show_desk(window);
         self.show_pad_desk(window);
@@ -409,17 +415,24 @@ impl App {
         let only_nets = doc.selection.iter().all(|t| matches!(t, Target::Net(_)));
         let locked = matches!(*doc.selection.as_slice(), [t] if doc.is_locked(t));
         let free = !only_nets && !locked;
-        let mut tools = vec![
-            (Icon::Move, free, self.moving.is_some(), Command::Move),
-            (Icon::Turn, free, false, Command::Turn),
-            (Icon::Flip, free, false, Command::Swap),
-            (Icon::Copy, free, false, Command::Duplicate),
-        ];
+        let mut tools = Vec::new();
+        if !only_nets {
+            tools.extend([
+                (Icon::Move, free, self.moving.is_some(), Command::Move),
+                (Icon::Turn, free, false, Command::Turn),
+                (Icon::Flip, free, false, Command::Swap),
+                (Icon::Copy, free, false, Command::Duplicate),
+            ]);
+        }
         if !doc.is_schematic() {
             let is_part = |t: &Target| matches!(t, Target::Part(_));
             let has_parts = doc.selection.iter().any(is_part);
-            tools.push((Icon::Pin, has_parts, self.has_place(), Command::Keep));
-            tools.push((Icon::Lock, !only_nets, locked, Command::Lock));
+            if has_parts {
+                tools.push((Icon::Pin, true, self.has_place(), Command::Keep));
+            }
+            if !only_nets {
+                tools.push((Icon::Lock, true, locked, Command::Lock));
+            }
         }
         tools.push((Icon::Delete, !locked, false, Command::Delete));
         tools.push((Icon::What, true, self.asked.is_some(), Command::What));
@@ -429,11 +442,12 @@ impl App {
     /// Lines up what is selected.
     pub(crate) fn line_tools(&mut self, row: Area) {
         let is_free = !self.is_lining_up();
-        let tools = crate::even::TOOLS.map(|(icon, command)| (icon, is_free, false, command));
+        let all = crate::even::TOOLS.into_iter().filter(|t| self.what_lacks(Does::Run(t.1)).is_none());
+        let tools: Vec<_> = all.map(|(icon, command)| (icon, is_free, false, command)).collect();
         self.tools(row.inset(6.0, 5.0), &tools);
     }
 
-    /// Says what a button does, below it.
+    /// Says what a button does and when one needs it, or what is missing for it, below it.
     fn hint(&mut self, under: Area, command: Command, window: Area) {
         if self.film_beside(under, command, window) {
             return;
@@ -443,18 +457,25 @@ impl App {
         let name = own.as_deref().unwrap_or(name);
         let (main, side) = (text(theme::SMALL, theme::TEXT), text(theme::SMALL, theme::QUIET));
         let (a, b) = (self.ui.width(name, main), self.ui.width(keys, side));
-        let w = a + b + 32.0;
+        let lacks = self.what_lacks(Does::Run(command));
+        let note = lacks.unwrap_or(command.note(self.doc.as_ref()));
+        let note = if own.is_some() { "" } else { note };
+        let w = (a + b + 32.0).max(self.ui.width(note, side) + 20.0).min(window.w - 12.0);
         let most = window.w - 6.0 - w;
         let x = (under.x + under.w / 2.0 - w / 2.0).min(most).max(6.0);
-        let mut area = Area::new(x, under.bottom() + 8.0, w, 26.0);
+        let h = if note.is_empty() { 26.0 } else { 44.0 };
+        let mut area = Area::new(x, under.bottom() + 8.0, w, h);
         // Next to the tools on the left.
         if under.right() < 60.0 && under.y > under.h {
-            area = Area { x: under.right() + 8.0, y: under.y + 1.0, ..area };
+            let y = (under.y + 1.0).min(window.h - 6.0 - h);
+            area = Area { x: under.right() + 8.0, y, ..area };
         }
         self.ui.frame(area, theme::SMALL_RADIUS, theme::PRESSED, theme::GROUND);
-        let inner = area.inset(10.0, 0.0);
-        self.ui.text(inner, Side::Left, name, main);
-        self.ui.text(inner, Side::Right, keys, side);
+        let mut inner = area.inset(10.0, if note.is_empty() { 0.0 } else { 3.0 });
+        let first = if note.is_empty() { inner } else { inner.cut_top(20.0) };
+        self.ui.text(first, Side::Left, name, main);
+        self.ui.text(first, Side::Right, keys, side);
+        self.ui.text(inner, Side::Left, note, side);
     }
 
     /// What the design is made of: its layers, or its sheets and parts.
@@ -963,6 +984,19 @@ impl App {
             let hint = "Try a part like R1, a net like GND, or a word like wire.";
             self.ui.text(place, Side::Left, hint, text(theme::BODY, theme::QUIET));
         }
+        let doc = self.doc.as_ref();
+        // What a command is for, or what is missing for it.
+        let told: Vec<(&str, bool)> = palette
+            .found
+            .iter()
+            .map(|e| match e.action {
+                Action::Run(c) | Action::There(c) => {
+                    let lacks = self.what_lacks(Does::Run(c));
+                    (lacks.unwrap_or(c.note(doc)), lacks.is_some())
+                }
+                _ => ("", false),
+            })
+            .collect();
         let mut chosen = palette.chosen;
         let moved = self.ui.input.pointer != self.palette_pointer;
         self.palette_pointer = self.ui.input.pointer;
@@ -983,8 +1017,9 @@ impl App {
                     ui.fill(row, theme::SMALL_RADIUS, theme::PRESSED);
                 }
                 let mut inner = row.inset(12.0, 0.0);
-                let title = text(theme::BODY, theme::TEXT).medium();
-                let used = ui.text(inner, Side::Left, &e.title, title);
+                let (says, is_off) = told[i];
+                let color = if is_off { theme::FAINT } else { theme::TEXT };
+                let used = ui.text(inner, Side::Left, &e.title, text(theme::BODY, color).medium());
                 inner.cut_left(used + 12.0);
                 if !e.also.is_empty() {
                     let used =
@@ -995,7 +1030,11 @@ impl App {
                 let faint = text(theme::SMALL, theme::FAINT);
                 match e.action {
                     Action::Run(_) | Action::There(_) => {
-                        ui.text(inner, Side::Right, &e.note, text(theme::BODY, theme::QUIET));
+                        let used = ui.text(inner, Side::Right, &e.note, text(theme::BODY, theme::QUIET));
+                        inner.cut_right(used + 12.0);
+                        if e.also.is_empty() || is_off {
+                            ui.text(inner, Side::Left, says, text(theme::SMALL, theme::QUIET));
+                        }
                     }
                     _ => {
                         let used = ui.text(inner, Side::Right, e.kind, faint);
@@ -1019,6 +1058,10 @@ impl App {
         if let Some(entry) = run {
             self.hover(None);
             match entry.action {
+                Action::Run(c) | Action::There(c) if self.what_lacks(Does::Run(c)).is_some() => {
+                    let lacks = self.what_lacks(Does::Run(c)).unwrap_or_default();
+                    self.tell(lacks.to_owned(), false);
+                }
                 Action::Run(c) => self.run(c),
                 Action::There(c) => {
                     self.run(Command::Switch);

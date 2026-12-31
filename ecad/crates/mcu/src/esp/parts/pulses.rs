@@ -110,6 +110,9 @@ const EIGHT: Form = Form {
     heard_part: UNTOLD,
 };
 
+/// The ESP32-S2, which can also count how often it sends the same.
+const FOUR_OLDER: Form = Form { ways: 4, rounds: 28, ..EIGHT };
+
 #[derive(Clone, Copy, Debug, Default)]
 struct Out {
     runs: bool,
@@ -141,6 +144,7 @@ impl Parts {
     fn pulses_form(&self) -> &'static Form {
         match self.model() {
             Model::First => &EIGHT,
+            Model::S2 => &FOUR_OLDER,
             Model::S3 => &FOUR,
             _ => &TWO,
         }
@@ -164,8 +168,10 @@ impl Parts {
     }
 
     fn pulses_clock(&self, k: usize) -> f64 {
-        if self.model() == Model::First {
-            return self.older_pulse_clock(k);
+        match self.model() {
+            Model::First => return self.older_pulse_clock(k),
+            Model::S2 => return self.s2_pulse_clock(k),
+            _ => {}
         }
         let s = self.speeds();
         self.clock(0x30, [s.usual, s.usual, s.own, s.quartz], true)

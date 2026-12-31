@@ -74,7 +74,7 @@ const ERRORS_S3: [[[f64; 5]; 4]; 2] = [
 fn marks(model: Model) -> &'static [(f64, f64); 4] {
     match model {
         // The first one has lines of its own.
-        Model::S3 | Model::First => &MARKS_S3,
+        Model::S3 | Model::S2 | Model::First => &MARKS_S3,
         Model::C6 => &MARKS,
         Model::C3 => &MARKS_C3,
         Model::H2 => &MARKS_H2,
@@ -109,7 +109,7 @@ pub struct Volts {
 
 fn error(model: Model, is_second: bool, range: usize, line: f64) -> f64 {
     let all = match model {
-        Model::S3 | Model::First => &ERRORS_S3[usize::from(is_second)],
+        Model::S3 | Model::S2 | Model::First => &ERRORS_S3[usize::from(is_second)],
         Model::C6 => &ERRORS,
         Model::C3 => &ERRORS_C3,
         Model::H2 => &ERRORS_H2,
@@ -159,6 +159,15 @@ fn first_millivolts(is_second: bool, range: usize, raw: f64) -> f64 {
     if k == 0 { line + (bent - line) * part } else { bent }
 }
 
+/// The ESP32-S2 has 13 bits. The factory measures each at a low voltage and at a high one, and these are the numbers of a
+/// typical one there, from Espressif's ESP-IDF (Apache-2.0).
+const S2_LOW: f64 = 250.0;
+const S2_TOPS: [f64; 4] = [600.0, 800.0, 1000.0, 2000.0];
+const S2_LINES: [[(f64, f64); 4]; 2] = [
+    [(2231.0, 5775.0), (1643.0, 5693.0), (1290.0, 5723.0), (701.0, 6209.0)],
+    [(2305.0, 5817.0), (1693.0, 5703.0), (1343.0, 5731.0), (723.0, 6157.0)],
+];
+
 /// The number that a typical chip gives.
 fn number(model: Model, is_second: bool, millivolts: f64, range: u8) -> u32 {
     let r = usize::from(range & 3);
@@ -169,6 +178,11 @@ fn number(model: Model, is_second: bool, millivolts: f64, range: u8) -> u32 {
             if first_millivolts(is_second, r, middle) < millivolts { low = middle } else { high = middle }
         }
         return f64::round(low) as u32;
+    }
+    if model == Model::S2 {
+        let ((low, high), (_, top)) = (S2_LINES[usize::from(is_second)][r], (0, S2_TOPS[r]));
+        let slope = (high - low) / (top - S2_LOW);
+        return (low + (millivolts - S2_LOW) * slope).round().clamp(0.0, 8191.0) as u32;
     }
     let (mark, digits) = marks(model)[r];
     let mut line = millivolts;
@@ -234,7 +248,7 @@ impl Parts {
         self.volts.asks = Some((channel, range, is_row));
         let first = if self.volts.is_second { SECOND } else { 0 };
         let most = match self.model() {
-            Model::S3 => SECOND - 1,
+            Model::S3 | Model::S2 => SECOND - 1,
             Model::First if self.volts.is_second => SECOND - 1,
             _ => 7,
         };
@@ -255,7 +269,7 @@ impl Parts {
     pub(super) fn volts_move(&mut self, now: u64) {
         if let Some((_, _, false)) = self.volts.asks {
             self.volts.asks = None;
-            if self.model() == Model::S3 {
+            if self.model().is_like_s3() {
                 let second = self.volts.is_second;
                 return self.s3_measured(self.volts.found, second);
             }
@@ -270,7 +284,7 @@ impl Parts {
         if !self.has(base::VOLTS + 0x04, 24) {
             return;
         }
-        if self.model() == Model::S3 {
+        if self.model().is_like_s3() {
             let (channel, range) = self.s3_next();
             self.ask(channel, range, true);
         } else {
@@ -290,7 +304,7 @@ impl Parts {
     fn row_goes_on(&mut self, channel: u8, now: u64, space: &mut Space) {
         let mut found = self.volts.found;
         // The ESP32-S3 has room for 16 channels, and says which of its two converters it was.
-        let is_wide = self.model() == Model::S3;
+        let is_wide = self.model().is_like_s3();
         let second = u32::from(self.volts.is_second);
         let name = if is_wide { (second + 1) << 3 | u32::from(channel & 7) } else { 8 | u32::from(channel) };
         for (k, (which, by)) in [(22, 29), (18, 26)].into_iter().enumerate() {
@@ -317,6 +331,16 @@ impl Parts {
             let is_end = self.volts.count >= self.bits(base::VOLTS + 0x50, 0, 16);
             if is_end {
                 self.volts.count = 0;
+            }
+            if self.model() == Model::S2 {
+                // Two bytes each: 12 bits and the channel, or 11 with the converter too.
+                let word = if self.has_both_volts() {
+                    found >> 2 | u32::from(channel) << 11 | second << 15
+                } else {
+                    found >> 1 | u32::from(channel) << 12
+                };
+                self.deliver(carrier::VOLTS, &(word as u16).to_le_bytes(), is_end, space);
+                return;
             }
             let word = found | u32::from(channel) << 13 | second << 17;
             self.deliver(carrier::VOLTS, &word.to_le_bytes(), is_end, space);

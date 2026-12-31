@@ -30,6 +30,7 @@ State: 31 December 2026.
   as `ecad eye` says the same. A schematic alone does nothing.
 
 **Merging** (`crates/merge`, `ecad merge`, "Put both together")
+- Parts of a library are merged by the same code, see [team-library](team-library.md).
 - By the tree of the file: a part, track or value is known by its id or name. What one side changed is taken over. Where both
   changed the same, one wins and that is told (`Clash`). A name given twice by two people is told (`twice`).
 - The window looks for the state that both started from: the kept one or commit of which theirs has changed the least.

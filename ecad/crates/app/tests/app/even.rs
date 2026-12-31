@@ -34,7 +34,7 @@ fn a_row_of_parts_becomes_a_column_with_its_tracks() {
     let (before, old) = (p.doc().board.clone(), parts(&p));
     takes(&mut p, &[(10.0, 10.0), (30.0, 10.0)]);
     assert_eq!(p.has(), ["Part on the front  R1", "Part on the front  R2"]);
-    p.clicks_button("Line up on the left");
+    p.clicks_button("Align left");
     waits(&mut p);
     let new = parts(&p);
     assert_eq!((new[0].x, new[1].x), (old[0].x, old[0].x));
@@ -47,7 +47,7 @@ fn a_row_of_parts_becomes_a_column_with_its_tracks() {
     // One alone can't be lined up, and is not offered it.
     takes(&mut p, &[(10.0, 10.0)]);
     p.wait(0.1);
-    assert!(p.app.place_of_button("Line up on the left").is_none());
+    assert!(p.app.place_of_button("Align left").is_none());
     p.app.run(Command::LineLeft);
     waits(&mut p);
     assert_eq!(parts(&p), old);

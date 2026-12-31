@@ -335,6 +335,11 @@ impl Ui {
         self.clips.pop();
     }
 
+    /// Whether anything of it is seen, in a list that scrolls.
+    pub fn is_in_view(&self, area: Area) -> bool {
+        self.clip().overlap(area).h > 0.0
+    }
+
     pub fn hovers(&self, area: Area) -> bool {
         let area = self.clip().overlap(area);
         !self.blocked && self.input.pointer.is_some_and(|p| area.has(p))

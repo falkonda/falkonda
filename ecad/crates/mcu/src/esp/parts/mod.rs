@@ -4,6 +4,7 @@
 
 pub mod air;
 pub mod beat;
+mod blue;
 mod bridge;
 mod bus;
 mod c3;
@@ -26,6 +27,7 @@ mod otg;
 mod pins;
 mod pulses;
 mod radio;
+pub mod s2;
 pub mod s3;
 mod serial;
 pub mod sleep;
@@ -92,6 +94,7 @@ mod base {
     pub const TICKS: u32 = 0x6000_A000;
     pub const SOUND: u32 = 0x6000_C000;
     pub const VOLTS: u32 = 0x6000_E000;
+    pub const BEAT: u32 = 0x600A_D000;
     pub const USB: u32 = 0x6000_F000;
     pub const COUNTS: u32 = 0x6001_2000;
     pub const BRIDGE: u32 = 0x6001_4000;
@@ -123,6 +126,7 @@ mod base {
 mod source {
     pub const AIR: u8 = 0;
     pub const BEAT: u8 = 2;
+    pub const BLUE: u8 = 4;
     pub const POWER: u8 = 13;
     pub const LOW_TIMER: u8 = 15;
     pub const LOW_GUARD: u8 = 18;
@@ -183,7 +187,8 @@ mod due {
     pub const MORE_BRIDGE: usize = 27;
     pub const OTG: usize = 28;
     pub const LONG_TIMERS: usize = 29;
-    pub const COUNT: usize = 31;
+    pub const BLUE: usize = 31;
+    pub const COUNT: usize = 32;
 }
 
 /// Why it begins again, as the program can read it.
@@ -244,6 +249,7 @@ pub struct Parts {
     message_of: usize,
     tones_of: usize,
     air: air::Air,
+    pub blue: blue::Blue,
     beats: [beat::Clock; 4],
     /// Degrees of the chip.
     pub warmth: f64,
@@ -308,7 +314,7 @@ impl Parts {
             low_guard: Guard::default(),
             serials: Default::default(),
             usb: Usb::default(),
-            otg: front.is_some_and(|f| f.model == Model::S3).then(otg::port),
+            otg: front.is_some_and(|f| f.model.is_like_s3()).then(otg::port),
             flash: Flash::default(),
             carrier: Carrier::default(),
             ciphers: Ciphers::default(),
@@ -324,6 +330,7 @@ impl Parts {
             message_of: 0,
             tones_of: 0,
             air: Default::default(),
+            blue: Default::default(),
             beats: Default::default(),
             warmth: 25.0,
             analog: Vec::new(),
@@ -429,7 +436,7 @@ impl Parts {
                 due::TICKS..due::TIMERS => self.tick(k - due::TICKS, now),
                 due::TIMERS..due::GUARDS => self.timer_rings(k - due::TIMERS, now),
                 due::MORE_TIMERS..due::MORE_SERIAL => self.timer_rings(k - due::MORE_TIMERS + 2, now),
-                due::LONG_TIMERS..due::COUNT => self.timer_rings(k - due::LONG_TIMERS + 4, now),
+                due::LONG_TIMERS..due::BLUE => self.timer_rings(k - due::LONG_TIMERS + 4, now),
                 due::MORE_SERIAL => self.serial_moves(2, now),
                 due::GUARDS..due::LOW_GUARD => self.guard_bites(k - due::GUARDS, now),
                 due::LOW_GUARD => self.low_guard_bites(now),
@@ -444,6 +451,7 @@ impl Parts {
                 due::MORE_BUS => self.bus_moves(1, now, space),
                 due::VOLTS => self.volts_move(now),
                 due::AIR => self.air_moves(now, space),
+                due::BLUE => self.blue_moves(now, space),
                 due::BEAT => self.beat(now),
                 due::SOUND => self.sound_moves(0, now, space),
                 due::MORE_SOUND => self.sound_moves(1, now, space),
@@ -476,6 +484,7 @@ impl Parts {
     fn place(&self, at: u32) -> u32 {
         match self.front {
             Some(f) if f.model == Model::S3 => s3::as_c3(at),
+            Some(f) if f.model == Model::S2 => s2::as_own(at),
             Some(f) if f.model == Model::First => first::as_own(at),
             _ => at,
         }
@@ -489,8 +498,10 @@ impl Parts {
         now: u64,
         space: &mut Space,
     ) -> Option<()> {
-        if self.has_lines && self.model() == Model::S3 {
-            self.see_missing_s3(at, value);
+        match self.model() {
+            Model::S3 if self.has_lines => self.see_missing_s3(at, value),
+            Model::S2 if self.has_lines => self.see_missing_s2(at, value),
+            _ => {}
         }
         if self.otg.is_some() && OTG.contains(&at) {
             self.latest = self.latest.max(now);
@@ -574,6 +585,7 @@ impl Parts {
                 _ => self.get(at),
             },
             0x600A_D000 if at > 0x600A_D000 => self.read_beat(at),
+            0x600A_1000 | 0x600A_8000 | 0x600A_9000 | 0x600A_E000 if self.is_blue(at) => self.read_blue(at, now),
             0x600A_0000..=0x600A_E000 => self.read_radio(at, now),
             base::CACHE => self.read_cache(k),
             _ => self.get(at),
@@ -659,6 +671,9 @@ impl Parts {
             }
             0x600A_4000..=0x600A_5000 => self.write_air(at, value, now, space),
             0x600A_D000 => self.write_beat(at, value, now),
+            0x600A_1000 | 0x600A_8000 | 0x600A_9000 | 0x600A_E000 if self.is_blue(at) => {
+                self.write_blue(at, value, now, space)
+            }
             0x600A_0000..=0x600A_E000 => {
                 self.write_radio(at, value);
                 if Parts::feeds(at) {
@@ -757,7 +772,7 @@ impl Parts {
         let model = self.model();
         let stays = |at: u32| {
             had_power && model.is_like_c3() && c3::stays(at)
-                || had_power && model == Model::S3 && s3::stays(at)
+                || had_power && model.is_like_s3() && s3::stays(at)
                 || had_power && model == Model::First && first::stays(at)
                 || had_power && model == Model::H2 && h2::stays(at)
                 || had_power
@@ -802,13 +817,14 @@ impl Parts {
         self.stop_sound(0);
         self.stop_sound(1);
         self.air = Default::default();
+        self.blue.stop();
         self.beats = Default::default();
         self.measured = [(0, 0); 2];
         self.start_pins(now);
         self.is_strapped = false;
         self.start_serials(now);
         self.start_wires(0, now);
-        if matches!(self.model(), Model::H2 | Model::S3 | Model::First) {
+        if matches!(self.model(), Model::H2 | Model::S3 | Model::S2 | Model::First) {
             self.start_wires(1, now);
         }
         self.start_bus(0, now);
@@ -820,6 +836,9 @@ impl Parts {
         self.feed_low(now);
         self.look_at_low_timer(now);
         self.step = self.quartz() as u32;
+        if self.model() == Model::S2 {
+            self.start_s2(now);
+        }
         if self.model().is_like_c3() {
             self.c3_clocks(now);
         }
@@ -837,7 +856,7 @@ impl Parts {
         self.is_strapped = true;
         let strap = if self.model() == Model::First {
             self.first_strap()
-        } else if self.model() == Model::S3 {
+        } else if self.model().is_like_s3() {
             // Pin 0 is held high, 45 and 46 low.
             let is_up = |p: u32| is_seen(p) && is_high(p);
             u32::from(is_up(46)) << 2 | u32::from(is_high(0)) << 3 | u32::from(is_up(45)) << 4

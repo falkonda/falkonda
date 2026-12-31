@@ -357,7 +357,7 @@ impl Desk {
                     self.ask(script_dialog(dialog, folder), None);
                 }
                 Request::ChooseParts => self.choose_parts(),
-                Request::ChooseFolder => self.choose_folder(),
+                Request::ChooseFolder(what) => self.choose_folder(what),
                 Request::NameScript(folder, name) => {
                     let dialog = rfd::AsyncFileDialog::new().set_title("Save the script");
                     let dialog = dialog.set_file_name(format!("{name}.kern"));
@@ -523,13 +523,13 @@ impl Desk {
     }
 
     /// Asks for a folder with designs of another program.
-    fn choose_folder(&mut self) {
+    fn choose_folder(&mut self, what: &str) {
         if self.choosing {
             return;
         }
         self.choosing = true;
-        let dialog = rfd::AsyncFileDialog::new()
-            .set_title("A folder with designs and libraries of another program");
+        let dialog = rfd::AsyncFileDialog::new().set_title(what);
+
         let answer = self.over_window(dialog).pick_folder();
         let mail = self.mail.clone();
         std::thread::spawn(move || {
