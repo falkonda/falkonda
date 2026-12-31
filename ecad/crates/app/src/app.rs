@@ -313,6 +313,7 @@ commands! {
     Fill "Fill all copper areas again" "B",
     Make "Make the files for the board house" "Ctrl M",
     Many "Several boards on one sheet (panel)" "",
+    Drawings "Drawings for the board house, assembly and the case" "",
     Product "Several boards in one product" "",
     Pins "Choose better pins for the processor" "",
     NextLoose "Go to the next open connection" "J",
@@ -389,7 +390,7 @@ impl Command {
             ) || matches!(self, Units | Colors | Preferences | About | Newer | Earlier | Differs | Panels | Loose | Follow | Start)
                 || matches!(self, ZoomToSelection | Closer | Further | OnFront | OnBack)
                 || matches!(self, What | AddParts | Bring | MakePart | Guide | Script | Aide | Check)
-                || matches!(self, Route | Compare | Arrange | Look | Signal | Print | ForCase | Many | Product | Pins | Simulate)
+                || matches!(self, Route | Compare | Arrange | Look | Signal | Print | ForCase | Many | Drawings | Product | Pins | Simulate)
                 || matches!(self, Live | FirstOn | Analyzer | Signals | Plots);
         !looks
     }
@@ -428,6 +429,7 @@ impl Command {
                     | Print
                     | ForCase
                     | Many
+                    | Drawings
                     | Product
             )
     }
@@ -569,6 +571,7 @@ pub struct App {
     pub review: Option<Review>,
     pub(crate) making: Option<Making>,
     pub(crate) many: Option<crate::many::Many>,
+    pub(crate) sheets: Option<crate::sheets::Sheets>,
     pub(crate) joined: Option<crate::product::Joined>,
     /// Where to go on a board once it is open.
     pub(crate) wanted_places: Option<(PathBuf, Vec<ecad_product::Place>)>,
@@ -758,6 +761,7 @@ impl App {
             review: None,
             making: None,
             many: None,
+            sheets: None,
             joined: None,
             wanted_places: None,
             pins: None,
@@ -1012,6 +1016,7 @@ impl App {
         // They show parts of the design from before.
         (self.followed, self.buying, self.desk) = (None, None, None);
         self.pad_desk = None;
+        self.sheets = None;
         self.forget_checks();
         self.forget_power();
         self.forget_plots();
@@ -1382,6 +1387,7 @@ impl App {
             Command::Compare => self.compare(),
             Command::Make => self.make_files(),
             Command::Many => self.open_many(),
+            Command::Drawings => self.open_sheets(),
             Command::Product => self.open_product(),
             Command::Pins => self.open_pins(),
             Command::Print => self.print(),
@@ -1850,6 +1856,7 @@ impl App {
             || self.buying.is_some()
             || self.desk.is_some()
             || self.pad_desk.is_some()
+            || self.sheets.is_some()
             || self.followed.is_some()
             || self.blocks.is_some()
             || self.variants.is_some()
@@ -1878,6 +1885,7 @@ impl App {
             || self.buying.as_ref().is_some_and(|b| b.is_typing())
             || self.desk.as_ref().is_some_and(|d| d.is_typing())
             || self.pad_desk.as_ref().is_some_and(|d| d.is_typing())
+            || self.sheets.as_ref().is_some_and(|s| s.is_typing())
             || self.live.is_typing()
             || self.types_length()
             || self.types_size()
@@ -1907,6 +1915,7 @@ impl App {
         let query = query.or(self.buying.as_mut().and_then(|b| b.line()));
         let query = query.or(self.desk.as_mut().and_then(|d| d.line()));
         let query = query.or(self.pad_desk.as_mut().and_then(|d| d.line()));
+        let query = query.or(self.sheets.as_mut().and_then(|s| s.line()));
         let script = self.scripts.line();
         let Some(line) = query.or(typing).or(words).or(script) else {
             return;
@@ -1984,7 +1993,7 @@ impl App {
             || self.pins.is_some()
             || self.printing.is_some();
         let clipboard = matches!(key, Key::Letter('c' | 'v' | 'x'));
-        if (self.packs.is_some() || self.buying.is_some() || self.desk.is_some() || self.pad_desk.is_some()) && self.takes_text() && mods.command && clipboard {
+        if (self.packs.is_some() || self.buying.is_some() || self.desk.is_some() || self.pad_desk.is_some() || self.sheets.is_some()) && self.takes_text() && mods.command && clipboard {
             return self.use_clipboard(key);
         }
         if asks
@@ -2004,6 +2013,7 @@ impl App {
             || self.buying.is_some()
             || self.desk.is_some()
             || self.pad_desk.is_some()
+            || self.sheets.is_some()
         {
             self.ui.input.keys.push(key);
             return;
@@ -2563,6 +2573,9 @@ impl App {
         if let Some(scene) = self.pad_desk.as_mut().and_then(|d| d.new_scene()) {
             stage.set(Part::Sample, Some(scene));
         }
+        if let Some(scene) = self.sheets.as_mut().and_then(|s| s.new_scene()) {
+            stage.set(Part::Sample, Some(scene));
+        }
         if let Some(scene) = self.new_map() {
             stage.set(Part::Map, Some(scene));
         }
@@ -2709,6 +2722,7 @@ impl App {
         let thinnest = if self.on_schematic() { self.ui.scale } else { 0.0 };
         let followed = self.followed.as_ref().and_then(|f| f.sample(self.ui.scale));
         let followed = followed.or(self.pad_desk.as_ref().and_then(|d| d.sample(self.ui.scale)));
+        let followed = followed.or(self.sheets.as_ref().and_then(|s| s.sample(self.ui.scale)));
         let sample = followed.or_else(|| {
             let (view, corner) = self.sample_view()?;
             // They were made on another thread, which knows no theme.

@@ -196,7 +196,7 @@ fn one(
         }
         if !part.words.is_empty() {
             text += "BT 3 Tr\n";
-            part.words.iter().for_each(|word| self::word(&mut text, word, min));
+            part.words.iter().for_each(|word| self::word(&mut text, word, min, part.flipped));
             text += "ET\n";
         }
         text += "Q\n";
@@ -274,7 +274,7 @@ fn path(out: &mut String, points: &[At]) {
 }
 
 /// Text that is not to be seen, over the lines that show it.
-fn word(out: &mut String, word: &Word, min: [i32; 2]) {
+fn word(out: &mut String, word: &Word, min: [i32; 2], flipped: bool) {
     let letters: Vec<u16> = word.text.encode_utf16().collect();
     let size = f64::from(word.height) / 1e3;
     if letters.is_empty() || size <= 0.0 || word.width <= 0 {
@@ -282,20 +282,29 @@ fn word(out: &mut String, word: &Word, min: [i32; 2]) {
     }
     // Every letter is half as wide as it is high before it is stretched.
     let stretch = f64::from(word.width) / 1e3 / (letters.len() as f64 * 0.5 * size) * 100.0;
-    let along = Vec2::new(1.0, 0.0).rotated(word.angle);
-    let (x, y) = (word.at.x - f64::from(min[0]), word.at.y - f64::from(min[1]));
+    let up = Vec2::new(0.0, -1.0).rotated(word.angle);
+    let (at, along) = word.seen(flipped);
+    let (x, y) = (at.x - f64::from(min[0]), at.y - f64::from(min[1]));
+    // Readers take text that is neither level nor upright apart, unless they are told what it says.
+    let is_slanted = along.x.abs().min(along.y.abs()) > 0.01;
+    if is_slanted {
+        _ = writeln!(out, "/Span<</ActualText{}>>BDC", string(&word.text));
+    }
     _ = write!(
         out,
         "/T {size:.1} Tf {stretch:.2} Tz {:.5} {:.5} {:.5} {:.5} {:.1} {:.1} Tm <",
         along.x,
         along.y,
-        along.y,
-        -along.x,
+        up.x,
+        up.y,
         x / 1e3,
         y / 1e3
     );
     letters.iter().for_each(|l| _ = write!(out, "{l:04X}"));
     out.push_str("> Tj\n");
+    if is_slanted {
+        *out += "EMC\n";
+    }
 }
 
 fn picture(w: &mut Writer, t: &Tile) -> Option<usize> {
