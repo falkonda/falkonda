@@ -289,7 +289,12 @@ impl Broken {
         if left == 0 {
             return;
         }
-        let words = if left == all { format!("Show {}", if all == 1 { "it".to_owned() } else { format!("the {all}") }) } else { format!("{left} more") };
+        // A line stands for several faults, so their number would look wrong beside that of the faults.
+        let words = match list {
+            _ if left == all => if all == 1 { "Show it".to_owned() } else { "Show them".to_owned() },
+            List::Level(_) => format!("{left} more {}", if left == 1 { "line" } else { "lines" }),
+            _ => format!("{left} more"),
+        };
         let (inner, clicked) = row(ui, at, y, theme::ROW, ("more broken", list));
         ui.text(inner, Side::Left, &words, text(theme::SMALL, theme::QUIET));
         if clicked {

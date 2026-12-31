@@ -111,9 +111,9 @@ board with mains it ends before the power: that is work for somebody who is trai
 
 **Break each part once** (`Shift F12`, or in the list of *Simulate*) opens every part, shorts it and turns it round, one at a
 time, and works the board out again each time. The list says what dies, how hot it gets, and whether your test finds it.
-The worst comes first. Some 150 faults take a few seconds, large boards up to a minute.
+The worst comes first. A board with 50 parts takes a few seconds, a large one up to a minute.
 
-![Break each part once: what a shorted part does](../pictures/broken-parts.webp)
+![Break each part once: what a chip that sits the wrong way round does](../pictures/broken-parts.webp)
 
 - A click on a line shows the part and what happens.
 - **Where your test measures** begins with the test points of the board, or with its supplies if it has none. Tick others and

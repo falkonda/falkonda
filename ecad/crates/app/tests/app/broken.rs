@@ -42,7 +42,7 @@ fn clicks(p: &mut Person, name: impl std::hash::Hash) {
     p.app.ui.scroll_by("broken parts", at.y - 300.0);
     p.wait(1.0);
     let at = p.app.ui.place(name).expect("its row");
-    p.clicks(f64::from(at.x) + 30.0, f64::from(at.y + at.h / 2.0));
+    p.clicks_at(f64::from(at.x) + 30.0, f64::from(at.y + at.h / 2.0));
 }
 
 fn waits(p: &mut Person) {
@@ -95,7 +95,7 @@ fn a_fault_opens_and_shows_its_part() {
 fn a_place_less_to_measure_finds_less() {
     let mut p = person();
     let before = found(&p);
-    let half = p.doc().net_named("HALF").unwrap();
+    let half = ecad_board::NetId(p.doc().board.nets.iter().position(|n| n == "HALF").unwrap() as u32);
     let trials = p.app.broken.trials().unwrap();
     assert!(trials.tested == Tested::SwitchOn && trials.test.contains(&half), "{:?}", trials.test);
     let name = format!("test {}", half.0);
