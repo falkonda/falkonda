@@ -7,6 +7,7 @@ mod pads;
 pub mod parts;
 mod rules;
 
+use crate::attributes::{attribute_names, net_name};
 use crate::path::{Frame, nm};
 use crate::text::{self, Letters};
 use crate::tree::Node;
@@ -16,9 +17,6 @@ use ecad_import::{Level, Report, Rules};
 use layers::Layers;
 use pads::Code;
 use std::collections::{HashMap, HashSet};
-
-/// Where the texts of a new part go that the archive says nothing about.
-pub const ABSENT: &str = "(CTF_OLD_NAME_INVALID)";
 
 pub struct Converted {
     pub board: Board,
@@ -53,12 +51,6 @@ pub fn version(root: &Node) -> i64 {
     root.at(&["HEADER", "FORMAT"]).map_or(0, |f| f.int(2))
 }
 
-/// The names of all attributes by their ids.
-pub fn attribute_names(root: &Node) -> HashMap<&str, &str> {
-    let codes = root.at(&["ASSIGNMENTS", "CODEDEFS"]);
-    codes.into_iter().flat_map(|c| c.all("ATTRNAME")).map(|a| (a.text(0), a.text(1))).collect()
-}
-
 pub fn convert(root: &Node) -> Converted {
     let mut c = Converter::new(root);
     c.nets();
@@ -72,42 +64,6 @@ pub fn convert(root: &Node) -> Converted {
     c.untold();
     let rules = c.rules();
     Converted { board: c.board, rules, report: c.report }
-}
-
-/// The name of a net. Those without one are called by their number, as CADSTAR shows them.
-pub fn net_name(n: &Node) -> String {
-    match n.get("SIGNAME").map(|s| s.text(0).trim()) {
-        Some(name) if !name.is_empty() => ecad_import::letters::net(&bars(name)),
-        _ => format!("${}", n.get("SIGNUM").map_or("", |s| s.text(0))),
-    }
-}
-
-/// A bar over letters is a quote on each side of them.
-pub fn bars(name: &str) -> String {
-    let count = name.matches('\'').count();
-    if count < 2 {
-        return name.to_owned();
-    }
-    let mut out = String::new();
-    let mut open = false;
-    let mut left = count;
-    for c in name.chars() {
-        if c != '\'' {
-            out.push(c);
-            continue;
-        }
-        left -= 1;
-        if open {
-            out.push('}');
-        } else if left > 0 {
-            out.push_str("~{");
-        } else {
-            out.push(c);
-            continue;
-        }
-        open = !open;
-    }
-    out
 }
 
 impl<'a> Converter<'a> {

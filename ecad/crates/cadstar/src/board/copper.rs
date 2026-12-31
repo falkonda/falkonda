@@ -156,7 +156,7 @@ impl<'a> Converter<'a> {
             edges.extend(Shape::of(b, Frame::default()).and_then(|s| s.chains()));
         }
         for (layer, name) in self.layers.planes.clone() {
-            let wanted = ecad_import::letters::net(&super::bars(name.trim()));
+            let wanted = ecad_import::letters::net(&crate::attributes::bars(name.trim()));
             let net = self.board.nets.iter().position(|n| !n.is_empty() && n.eq_ignore_ascii_case(&wanted));
             if net.is_none() {
                 let text = "Planes that no net has the name of, so nothing is joined to them";

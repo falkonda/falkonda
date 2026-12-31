@@ -1,7 +1,10 @@
 //! Reads the archives of CADSTAR: boards (`.cpa`), schematics (`.csa`) and libraries.
 
+mod attributes;
 pub mod board;
 pub mod path;
+pub mod pins;
+pub mod schematic;
 pub mod text;
 pub mod tree;
 
@@ -43,7 +46,8 @@ fn read(data: &[u8]) -> Option<Node> {
 pub fn import(name: &str, data: &[u8]) -> Option<Import> {
     match kind(data)? {
         FileKind::Board => Some(import_board(name, board::convert(&read(data)?))),
-        _ => None,
+        FileKind::Schematic => Some(schematic::convert(name, &read(data)?)),
+        FileKind::Footprints | FileKind::Symbols => None,
     }
 }
 

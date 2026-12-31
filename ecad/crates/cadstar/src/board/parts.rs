@@ -1,8 +1,10 @@
 //! Parts, and the footprints of the library.
 
 use super::pads::{self, Side};
-use super::{ABSENT, Converter, bars};
+use super::Converter;
+use crate::pins::{is_number, pad_names};
 use crate::path::{Frame, Shape, nm};
+use crate::attributes::{self, bars};
 use crate::text;
 use crate::tree::Node;
 use ecad_geom::Angle;
@@ -11,27 +13,6 @@ use ecad_import::polygon_pad;
 use ecad_import::Sides;
 use ecad_import::{Level, letters};
 use std::collections::HashMap;
-
-/// What the pins of a part are called, by their numbers in the file.
-pub fn pin_names(part: Option<&Node>) -> HashMap<i64, String> {
-    let mut out = HashMap::new();
-    let Some(part) = part else { return out };
-    // The part can have names of its own beside those of its definition.
-    for (from, name) in [(part.get("PARTDEFINITION"), "PARTDEFINITIONPIN"), (Some(part), "PARTPIN")] {
-        for p in from.into_iter().flat_map(|n| n.all(name)) {
-            let get = |k: &str| p.get(k).map(|n| n.text(0).trim()).filter(|n| !n.is_empty());
-            // Identifiers that are numbers only count the lines of the part.
-            if let Some(own) = get("PINNAME").or_else(|| get("PINIDENTIFIER").filter(|n| !is_number(n))) {
-                out.insert(p.int(0), own.to_owned());
-            }
-        }
-    }
-    out
-}
-
-fn is_number(s: &str) -> bool {
-    s.bytes().all(|b| b.is_ascii_digit())
-}
 
 /// What a pad on its own calls itself.
 fn own_name(p: &Node) -> String {
@@ -54,9 +35,10 @@ struct Exception<'a> {
 
 /// Pads that lie on each other join their nets on purpose, as in the middle of a star.
 fn join_stars(f: &mut Footprint) {
+    let least = |p: &Pad| f64::from(p.copper.front().size.x.min(p.copper.front().size.y));
     for (i, a) in f.pads.iter().enumerate() {
         for b in &f.pads[i + 1..] {
-            let is_near = a.position.distance(b.position) < f64::from(a.copper.front().size.x.min(b.copper.front().size.x)) / 2.0;
+            let is_near = a.position.distance(b.position) < least(a).min(least(b)) / 2.0;
             if a.net != b.net && a.net != 0 && b.net != 0 && is_near && a.number != b.number {
                 let pair = format!("{}, {}", a.number, b.number);
                 if !f.net_ties.contains(&pair) {
@@ -98,7 +80,7 @@ impl<'a> Converter<'a> {
             };
             let part = parts.get(c.text(2)).copied();
             let wanted = Wanted {
-                pins: pin_names(part),
+                pins: pad_names(part),
                 nets: nets.remove(c.text(0)).unwrap_or_default(),
                 exceptions: self.exceptions(c),
             };
@@ -278,18 +260,7 @@ impl<'a> Converter<'a> {
 
     /// The attributes of a part, first its own and then those of its kind.
     pub fn fields(&self, c: &Node, part: Option<&Node>) -> Vec<(String, String)> {
-        let mut out: Vec<(String, String)> = Vec::new();
-        let definition = part.and_then(|p| p.get("PARTDEFINITION"));
-        for a in [Some(c), part, definition].into_iter().flatten().flat_map(|n| n.all("ATTR")) {
-            let name = field_name(self.attributes.get(a.text(0)).copied().unwrap_or_default());
-            let text = text::plain(a.text(1)).trim().to_owned();
-            if let Some(name) = name.filter(|_| !text.is_empty() && text != ABSENT)
-                && !out.iter().any(|o| o.0.eq_ignore_ascii_case(&name))
-            {
-                out.push((name, text));
-            }
-        }
-        out
+        attributes::fields(&self.attributes, c, part)
     }
 }
 
@@ -297,20 +268,6 @@ fn letters_of(name: &str) -> String {
     letters::plain(&bars(name))
 }
 
-/// What we call an attribute. `None` for those that only CADSTAR itself has a use for.
-pub fn field_name(name: &str) -> Option<String> {
-    let name = name.trim();
-    match name {
-        "" => None,
-        "(PartDescription)" => Some("Description".to_owned()),
-        "(PartNumber)" => Some("Part Number".to_owned()),
-        "(PartDefinitionValue)" => Some("Value".to_owned()),
-        _ if name.starts_with('(') => None,
-        // Names of ours, for something else.
-        _ if ["reference", "footprint"].contains(&name.to_lowercase().as_str()) => Some(format!("Own {name}")),
-        _ => Some(name.to_owned()),
-    }
-}
 
 /// A footprint for the library, which names its pads as the library does.
 pub fn library_footprint<'a>(c: &mut Converter<'a>, s: &'a Node, pins: HashMap<i64, String>) -> Footprint {

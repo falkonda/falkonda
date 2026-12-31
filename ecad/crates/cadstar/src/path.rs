@@ -45,7 +45,7 @@ pub fn angle(n: &Node, version: i64) -> Angle {
 }
 
 pub fn turn(v: i64, version: i64) -> Angle {
-    Angle(v as f64 / if version < 14 { 10.0 } else { 1000.0 }).normalized()
+    Angle(v as f64 / if version < 13 { 10.0 } else { 1000.0 }).normalized()
 }
 
 /// Which point of a text is at its place. Without a word it is the bottom left.

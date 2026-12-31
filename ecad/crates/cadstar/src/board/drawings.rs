@@ -83,7 +83,7 @@ impl<'a> Converter<'a> {
                 let name = self.attributes.get(a.text(0)).copied().unwrap_or_default();
                 if SIGNALS.contains(&name) {
                     self.report.item(Level::Lost, "Values of the board for calculations of signals. The layers of the board say most of that here", name);
-                } else if !a.text(1).trim().is_empty() && a.text(1) != super::ABSENT && !name.starts_with('(') {
+                } else if !a.text(1).trim().is_empty() && a.text(1) != crate::attributes::ABSENT && !name.starts_with('(') {
                     self.board.title.comments.push(format!("{name}: {}", text::plain(a.text(1))));
                 }
             }
