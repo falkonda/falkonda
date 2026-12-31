@@ -1260,9 +1260,16 @@ const BME680: Kind = Kind {
             let mut own = [0_u8; 41];
             let mut two = |at: usize, value: f64| own[at..at + 2].copy_from_slice(&(value as i32 as u16).to_le_bytes());
             let [t, p, h] = GAS;
-            (two(33, t[0]), two(1, t[1]), two(5, p[0]), two(7, p[1]), two(11, p[3]), two(13, p[4])).0;
-            (two(19, p[7]), two(21, p[8])).0;
-            (two(35, -1000.0), two(33, t[0])).0;
+            two(33, t[0]);
+            two(1, t[1]);
+            two(5, p[0]);
+            two(7, p[1]);
+            two(11, p[3]);
+            two(13, p[4]);
+            two(19, p[7]);
+            two(21, p[8]);
+            two(35, -1000.0);
+            two(33, t[0]);
             let one = [(3, t[2]), (9, p[2]), (15, p[6]), (16, p[5]), (23, p[9]), (28, h[2]), (29, h[3]), (30, h[4]),
                 (31, h[5]), (32, h[6]), (37, -30.0), (38, 18.0)];
             one.into_iter().for_each(|(at, value)| own[at] = value as i32 as u8);
@@ -1304,9 +1311,12 @@ const BME680: Kind = Kind {
             let humid = undo(0.0, 65535.0, humid, |raw| gas_damp(raw, fine)).round() as u64;
             let warm = warm as u64;
             for (at, value) in [(0x1F, press), (0x22, warm)] {
-                (r.set(at, value >> 12), r.set(at + 1, value >> 4 & 255), r.set(at + 2, (value & 15) << 4)).0;
+                r.set(at, value >> 12);
+                r.set(at + 1, value >> 4 & 255);
+                r.set(at + 2, (value & 15) << 4);
             }
-            (r.set(0x25, humid >> 8), r.set(0x26, humid & 255)).0;
+            r.set(0x25, humid >> 8);
+            r.set(0x26, humid & 255);
             if r.has(0x71, 0x10) {
                 // Whichever of its ranges fits, with the exact factor of each.
                 let ohms = w.feels(3, 0.0, 0.05) * 1000.0;
@@ -1315,7 +1325,8 @@ const BME680: Kind = Kind {
                 };
                 let range = (0..16).rev().find(|k| of(*k, 200.0) >= ohms).unwrap_or(0);
                 let raw = undo(0.0, 1023.0, ohms, |raw| of(range, raw)).round() as u64;
-                (r.set(0x2A, raw >> 2), r.set(0x2B, (raw & 3) << 6 | 0x30 | range as u64)).0;
+                r.set(0x2A, raw >> 2);
+                r.set(0x2B, (raw & 3) << 6 | 0x30 | range as u64);
             } else {
                 r.set(0x2B, 0);
             }
@@ -1338,7 +1349,9 @@ const LPS22: Kind = Kind {
         is_fixed: |at| matches!(at, 0x0F | 0x24..=0x2C),
         wrote: |r, at, _| {
             if at == 0x11 && r.has(0x11, 4) {
-                (r.set(0x10, 0), r.set(0x11, 0x10), r.set(0x12, 0)).0;
+                r.set(0x10, 0);
+                r.set(0x11, 0x10);
+                r.set(0x12, 0);
             } else if at == 0x11 && r.has(0x11, 1) {
                 r.once = r.now + 0.014;
             }
@@ -1415,9 +1428,12 @@ const MPL: Kind = Kind {
                 false => press * 100.0 * 64.0,
             };
             let value = whole(value, 24) & !15;
-            (r.set(0x01, value >> 16), r.set(0x02, value >> 8 & 255), r.set(0x03, value & 255)).0;
+            r.set(0x01, value >> 16);
+            r.set(0x02, value >> 8 & 255);
+            r.set(0x03, value & 255);
             r.high_first(0x04, &[(warm * 16.0).round() * 16.0]);
-            (r.set(0x00, 0x0E), r.set(0x06, 0x0E)).0;
+            r.set(0x00, 0x0E);
+            r.set(0x06, 0x0E);
             r.clear(0x26, 2);
         },
         was_read: |r, at| if at == 0x01 || at == 0x05 { (r.set(0x00, 0), r.set(0x06, 0)).0 },
@@ -1503,7 +1519,8 @@ const TMP421: Kind = Kind {
             let far = [0, 1, 2].map(|_| w.feels(1, 0.5, 0.02));
             for (k, warm) in (0..).zip([own, far[0], far[1], far[2]]) {
                 let word = whole(((warm + moves) * 16.0).floor() * 16.0, 16);
-                (r.set(k, word >> 8), r.set(0x10 + k, word & 255)).0;
+                r.set(k, word >> 8);
+                r.set(0x10 + k, word & 255);
             }
         },
         ..DIE
@@ -1556,7 +1573,8 @@ const MAX44009: Kind = Kind {
             let steps = (w.felt[0] * (1.0 + 0.05 * w.own(0)) / 0.045).max(0.0);
             let power = (0..14).find(|k| steps / 2f64.powi(*k) < 255.5).unwrap_or(14);
             let part = (steps / 2f64.powi(power)).round().min(255.0) as u64;
-            (r.set(3, (power as u64) << 4 | part >> 4), r.set(4, part & 15)).0;
+            r.set(3, (power as u64) << 4 | part >> 4);
+            r.set(4, part & 15);
         },
         ..DIE
     }],
@@ -1609,7 +1627,8 @@ const VEML: Kind = Kind {
             let step = 0.0042 * (0.8 / veml_time(r)) * (2.0 / gain);
             let steps = (w.felt[0] * (1.0 + 0.05 * w.own(0)) / step).round().clamp(0.0, 65535.0);
             // The other one sees more of the light that people don't.
-            (r.set(4, steps as u64), r.set(5, (steps * 1.8).min(65535.0) as u64)).0;
+            r.set(4, steps as u64);
+            r.set(5, (steps * 1.8).min(65535.0) as u64);
         },
         ..WORDS
     }],
@@ -1643,7 +1662,8 @@ const MT6701: Kind = Kind {
         measure: |r, w| {
             let part = (w.feels(0, 0.0, 0.01) / 360.0).rem_euclid(1.0);
             let word = (part * 16384.0) as u64;
-            (r.set(3, word >> 6), r.set(4, (word & 63) << 2)).0;
+            r.set(3, word >> 6);
+            r.set(4, (word & 63) << 2);
         },
         ..DIE
     }],
@@ -1665,12 +1685,14 @@ const AS5600: Kind = Kind {
         rate: |_| 1000.0,
         measure: |r, w| {
             let raw = ((w.feels(0, 0.0, 0.03) / 360.0).rem_euclid(1.0) * 4096.0) as u64;
-            (r.set(0x0C, raw >> 8), r.set(0x0D, raw & 255)).0;
+            r.set(0x0C, raw >> 8);
+            r.set(0x0D, raw & 255);
             let of = |at| r.get(at) << 8 & 0xF00 | r.get(at + 1);
             let (from, to) = (of(1), of(3));
             let wide = if to == from { 4096 } else { (to + 4096 - from) % 4096 };
             let moved = ((raw + 4096 - from) % 4096 * 4096 / wide).min(4095);
-            (r.set(0x0E, moved >> 8), r.set(0x0F, moved & 255)).0;
+            r.set(0x0E, moved >> 8);
+            r.set(0x0F, moved & 255);
         },
         ..DIE
     }],
@@ -1836,7 +1858,8 @@ mod tests {
     #[test]
     fn a_bmp388_tells_the_pressure() {
         let mut line = Line::new("BMP388");
-        (line.chip.feel(0, 31.0), line.chip.feel(1, 950.0)).0;
+        line.chip.feel(0, 31.0);
+        line.chip.feel(1, 950.0);
         line.write(0x76, &[0x1B, 0x13]);
         assert_eq!(line.read(0x76, &[0x03], 1)[0] & 0x60, 0);
         line.rests(0.05);

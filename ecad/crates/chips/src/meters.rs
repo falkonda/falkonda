@@ -260,7 +260,8 @@ const INA228: Kind = Kind {
                 r.put(&[(0, 0), (1, 0xFB68), (2, 0x1000)]);
             } else if at == 0 && r.has(0, 0x4000) {
                 r.clear(0, 0x4000);
-                (r.set(0x49, 0), r.set(0x4A, 0)).0;
+                r.set(0x49, 0);
+                r.set(0x4A, 0);
             }
             if at == 1 && matches!(r.get(1) >> 12, 1..=7) {
                 r.once = r.now + ina228_time(r);
@@ -278,7 +279,8 @@ const INA228: Kind = Kind {
                 let current = raw * 4096.0 / r.get(2).max(1) as f64;
                 put_long(r, 0x07, current);
                 let power = current.abs() * w.at(6) / steps(3.2, 0.2);
-                (r.set(0x08, power.min(16_777_215.0) as u64), r.set(0x48, power.min(16_777_215.0) as u64)).0;
+                r.set(0x08, power.min(16_777_215.0) as u64);
+                r.set(0x48, power.min(16_777_215.0) as u64);
                 let time = 1.0 / (INA228.dies[0].rate)(r).max(1e-3);
                 if is_fine {
                     r.set(0x49, (r.get(0x49) + (power * time / 16.0) as u64) & 0xFF_FFFF_FFFF);
@@ -392,12 +394,14 @@ const MAX9611: Kind = Kind {
             for (k, (raw, is_wanted)) in (0..).zip(all) {
                 if is_wanted {
                     let word = (raw.round().clamp(0.0, 4095.0) as u64) << 4;
-                    (r.set(2 * k, word >> 8), r.set(2 * k + 1, word & 255)).0;
+                    r.set(2 * k, word >> 8);
+                    r.set(2 * k + 1, word & 255);
                 }
             }
             if set >= 6 {
                 let word = whole(w.felt[0] / 0.48, 9) << 7;
-                (r.set(8, word >> 8), r.set(9, word & 255)).0;
+                r.set(8, word >> 8);
+                r.set(9, word & 255);
             }
         },
         ..DIE
@@ -436,9 +440,11 @@ const GAUGE: Kind = Kind {
             let volts = w.supply() * factor(w, 0.002) / (r.kept & 255) as f64;
             let step = if r.kept >> 8 != 0 { 16.0 } else { 1.0 };
             let raw = ((volts / 78.125e-6 / step).floor() * step).clamp(0.0, 65535.0) as u64;
-            (r.set(2, raw >> 8), r.set(3, raw & 255)).0;
+            r.set(2, raw >> 8);
+            r.set(3, raw & 255);
             let full = (fullness(volts) * 256.0) as u64;
-            (r.set(4, full >> 8), r.set(5, full & 255)).0;
+            r.set(4, full >> 8);
+            r.set(5, full & 255);
         },
         ..DIE
     }],
@@ -464,7 +470,8 @@ const BIG_GAUGE: Kind = Kind {
                 r.set(at, value);
             }
             let left = r.get(0x18) * full / 25600;
-            (r.set(0x05, left), r.set(0x0F, left)).0;
+            r.set(0x05, left);
+            r.set(0x0F, left);
             r.set(0x08, whole(w.felt[0] * 256.0, 16));
         },
         ..WORDS
@@ -1021,11 +1028,13 @@ impl Swaps for Sampled {
             0b1101010 => self.regs[place] = value as u8,
             0b1101100 => {
                 let [low, high] = value.to_le_bytes();
-                (self.regs[place] |= low, self.regs[place + 1] |= high).0;
+                self.regs[place] |= low;
+                self.regs[place + 1] |= high;
             }
             0b1100000 => {
                 let [low, high] = value.to_le_bytes();
-                (self.regs[place] &= !low, self.regs[place + 1] &= !high).0;
+                self.regs[place] &= !low;
+                self.regs[place + 1] &= !high;
             }
             _ => {}
         }
@@ -1217,7 +1226,8 @@ mod tests {
         line.volts[3..7].copy_from_slice(&[1.0, 0.0, 4.0, 5.0]);
         assert_eq!(bits(&mut line, 15) & 0xFFF, 1024);
         let mut line = Line::new("MAX31855KASA+T");
-        (line.chip.feel(0, 30.0), line.chip.feel(1, 512.25)).0;
+        line.chip.feel(0, 30.0);
+        line.chip.feel(1, 512.25);
         let word = bits(&mut line, 32);
         assert_eq!((word >> 18, word >> 4 & 0xFFF, word & 7), (2049, 480, 0));
         let mut line = Line::new("MAX6675ISA");

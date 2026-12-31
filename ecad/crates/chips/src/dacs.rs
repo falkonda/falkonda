@@ -143,7 +143,8 @@ impl Outs {
 
     fn power(&mut self, now: f64, is_on: bool, starts: Level) {
         self.has_power = is_on;
-        (self.told.fill(starts), self.used.fill(starts)).0;
+        self.told.fill(starts);
+        self.used.fill(starts);
         self.due = now;
     }
 
