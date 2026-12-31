@@ -397,6 +397,18 @@ impl Esp {
         self.parts.is_on_air()
     }
 
+    /// Somebody near is asked to do something over Bluetooth.
+    pub fn ask_near(&mut self, ask: crate::central::Ask) {
+        self.parts.blue.central.ask(ask);
+    }
+
+    /// What came over Bluetooth since the last time.
+    pub fn take_near(&mut self) -> Vec<crate::central::Told> {
+        let now = self.moment() / (HZ / 1_000_000);
+        self.parts.blue.central.look(now);
+        self.parts.blue.central.take_told()
+    }
+
     /// Which one of several on a board it is, so that each has an address of its own on the air.
     pub fn be_one_of(&mut self, number: u32) {
         self.parts.be_one_of(number);
