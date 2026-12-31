@@ -128,8 +128,13 @@ impl Parts {
         let k = p as u32;
         let mux = self.get(base::MUX + 4 + k * 4);
         let bit = |parts: &Parts, at: u32| parts.get(at) >> k & 1 != 0;
-        // The small part that stays on in sleep can take over the first eight.
-        if k < 8 && self.model() != Model::H2 && bit(self, base::ALWAYS + 0x28) {
+        // The small part that stays on in sleep can take over the first eight, and more in the older chips.
+        if self.model() == Model::S3 {
+            if let Some((is_on, level, is_open, pull)) = self.s3_low_pin(k) {
+                self.pins.takes[p] = NOTHING;
+                return shape(is_on, level, is_open, pull);
+            }
+        } else if k < 8 && self.model() != Model::H2 && bit(self, base::ALWAYS + 0x28) {
             let pull = self.get(base::LOW_PINS + 0x48 + k * 4);
             let is_open = self.has(base::LOW_PINS + 0x28 + k * 4, 2);
             let level = bit(self, base::LOW_PINS);

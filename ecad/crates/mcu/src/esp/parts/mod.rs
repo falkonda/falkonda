@@ -730,6 +730,7 @@ impl Parts {
         let model = self.model();
         let stays = |at: u32| {
             had_power && model.is_like_c3() && c3::stays(at)
+                || had_power && model == Model::S3 && s3::stays(at)
                 || had_power && model == Model::H2 && h2::stays(at)
                 || had_power
                     && (base::POWER..base::POWER + 0x4000).contains(&at)

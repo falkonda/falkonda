@@ -174,8 +174,8 @@ const LIGHT_INTS: &[Bits] = &[(0, 10, 0), (10, 6, 12)];
 pub(super) const WHOLE: &[Bits] = &[(0, 32, 0)];
 
 /// What can wake it, and the same in the ESP32-C6.
-const WAKERS: [(u32, u32); 6] =
-    [(2, 0b110), (3, 1 << 4), (5, 1 << 3 | 1 << 5), (6, 1 << 6), (7, 1 << 7), (10, 1 << 10)];
+const WAKERS: &[(u32, u32)] =
+    &[(2, 0b110), (3, 1 << 4), (5, 1 << 3 | 1 << 5), (6, 1 << 6), (7, 1 << 7), (10, 1 << 10)];
 
 /// Places that the parts of the program for the radio ask again and again.
 fn is_radio(at: u32) -> bool {
@@ -675,6 +675,14 @@ impl Parts {
             }
             0x100 => return self.write_c3_ints(self.own(LOW + 0x40) | value, now),
             0x104 => return self.write_c3_ints(self.own(LOW + 0x40) & !value, now),
+            0xD0 | 0xD4 if self.model() == Model::S3 => {
+                self.set_own(at, value);
+                // The first 22 have a register of their own, and the others stand in the second one from bit 1 on.
+                let held = u64::from(self.own(LOW + 0xD0) & 0x3F_FFFF) | u64::from(self.own(LOW + 0xD4) >> 1) << 22;
+                self.set(base::ALWAYS + 0x2C, held as u32);
+                self.set(base::ALWAYS + 0x30, (held >> 32) as u32);
+                self.see_pins(now);
+            }
             0xD0 | 0xD4 => {
                 self.set_own(at, value);
                 let held = self.own(LOW + 0xD0) & 0x3F | self.own(LOW + 0xD4);
@@ -708,8 +716,9 @@ impl Parts {
     /// The program lets it sleep: says what may wake it, and what speaks against it.
     fn c3_sleeps(&mut self) {
         let is_deep = self.own(LOW + 0x88) >> 31 != 0;
+        let wakers = if self.model() == Model::S3 { s3::WAKERS } else { WAKERS };
         let all = |chosen: u32| {
-            WAKERS.iter().filter(|w| chosen >> w.0 & 1 != 0).fold(0, |all, w| all | w.1)
+            wakers.iter().filter(|w| chosen >> w.0 & 1 != 0).fold(0, |all, w| all | w.1)
         };
         // Of the pins only the first ones have a say while the rest is off.
         let off = if is_deep { 0b100 } else { 0 };

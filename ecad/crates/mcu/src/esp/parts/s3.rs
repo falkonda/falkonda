@@ -5,7 +5,7 @@
 use super::super::model::Model;
 use super::super::space::{BESIDE, Space, VALID};
 use super::c3::{self, WHOLE};
-use super::front::{Bits, Front, Row, Wiring, row};
+use super::front::{Bits, Front, OWN, Row, Wiring, row};
 use super::{Parts, base, due, otg, source};
 
 const SERIAL: [u32; 3] = [0x6000_0000, 0x6001_0000, 0x6002_E000];
@@ -99,6 +99,19 @@ pub(super) const RENEWS: [(u32, u32, u32); 5] = [
     (18, 0x1E0, 0x6002_7000),
     (20, 0x204, 0x6002_C000),
 ];
+
+/// What can wake it, and the same in the ESP32-C6.
+pub(super) const WAKERS: &[(u32, u32)] =
+    &[(0, 1), (1, 1 << 1), (2, 1 << 2), (3, 1 << 4), (5, 1 << 3 | 1 << 5), (6, 1 << 6), (7, 1 << 7), (10, 1 << 10)];
+
+/// Whether a register that the ESP32-C3 lacks keeps its value in deep sleep.
+pub(super) fn stays(at: u32) -> bool {
+    (LOW_MORE..LOW_MORE + 0x200).contains(&at.wrapping_sub(OWN))
+}
+
+/// The first 22 pins in the part that stays on in sleep.
+const LOW_PADS: u32 = 0x6000_8400;
+const LOW_COUNT: u32 = 22;
 
 /// Whether a register chooses the clock of a part that only this one has.
 pub(super) fn chooses_clock(at: u32) -> bool {
@@ -324,6 +337,7 @@ impl Parts {
                 page | u32::from(row & VALID == 0) << 14 | u32::from(row & BESIDE != 0) << 15
             }
             TABLE => self.own(at),
+            LOW if k == 0x424 => (self.levels() as u32) << 10,
             SENS => match k {
                 0x50 => self.own(at) & !0x1FF | 1 << 8 | self.warmth_number(),
                 _ => self.own(at),
@@ -397,6 +411,22 @@ impl Parts {
                 return at != LOW || self.write_c3(at, value & !(1 << 4), now, space);
             }
             SENS => self.write_s3_sens(at, k, value, now),
+            LOW if (0x400..0x800).contains(&k) => {
+                // Written as they are, or only the ones that stand in the value set or cleared.
+                let (to, set) = match k - 0x400 {
+                    0x04 => (at - 4, Some(true)),
+                    0x10 => (at - 4, Some(true)),
+                    0x08 | 0x14 => (at - 8, Some(false)),
+                    _ => (at, None),
+                };
+                let old = self.own(to);
+                self.set_own(to, match set {
+                    Some(true) => old | value,
+                    Some(false) => old & !value,
+                    None => value,
+                });
+                self.see_pins(now);
+            }
             _ => {
                 let is_done = self.write_c3(at, value, now, space);
                 if otg::is_chosen_by(at) {
@@ -406,6 +436,39 @@ impl Parts {
             }
         }
         true
+    }
+
+    /// What the part that stays on does with one of its pins, if the program gave it to that: whether it drives it, the
+    /// level, whether only a low one, and what pulls, as the usual register has it.
+    pub(super) fn s3_low_pin(&self, k: u32) -> Option<(bool, bool, bool, u32)> {
+        let pad = if k < LOW_COUNT { self.own(LOW_PADS + 0x84 + k * 4) } else { 0 };
+        if pad >> 19 & 1 == 0 {
+            return None;
+        }
+        let bit = |at: u32| self.own(LOW_PADS + at) >> (10 + k) & 1 != 0;
+        let is_open = self.own(LOW_PADS + 0x28 + k * 4) >> 2 & 1 != 0;
+        let pull = (pad >> 28 & 1) << 7 | (pad >> 27 & 1) << 8 | (pad >> 13 & 1) << 9;
+        Some((bit(0x0C), bit(0), is_open, pull))
+    }
+
+    /// The pins that may wake it by their level: a single one, and any of some.
+    pub(super) fn s3_pins_wake(&self) -> u32 {
+        let (one, conf) = (self.own(LOW_PADS + 0xDC) >> 27, self.own(as_c3(0x6000_8064)));
+        let is_one = one < LOW_COUNT && self.levels() >> one & 1 == u64::from(conf >> 30 & 1);
+        u32::from(is_one) | u32::from(self.s3_chosen() != 0) << 1
+    }
+
+    /// Those of the chosen pins that are at the level that wakes it.
+    fn s3_chosen(&self) -> u32 {
+        let chosen = self.own(as_c3(0x6000_80E0)) & 0x3F_FFFF;
+        let is_high = self.own(as_c3(0x6000_8064)) >> 31 != 0;
+        let levels = self.levels() as u32;
+        chosen & if is_high { levels } else { !levels }
+    }
+
+    pub(super) fn s3_woke(&mut self, is_by_pins: bool) {
+        let found = if is_by_pins { self.s3_chosen() } else { 0 };
+        self.set_own(as_c3(0x6000_80E4), found);
     }
 
     /// A single measurement: for each converter the channels as bits, and their ranges.

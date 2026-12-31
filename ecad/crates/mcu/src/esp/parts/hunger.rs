@@ -8,6 +8,7 @@ use crate::meter::{Meter, Need};
 struct Figures {
     /// The processor with the clocks of all parts off, and what each hertz adds while it works and waits.
     base: f64,
+    /// For all processors together.
     works: f64,
     waits: f64,
     /// What the clocks of all parts add.
@@ -60,6 +61,21 @@ const H2: Figures = Figures {
     sends: 140e-3,
     light: 85e-6,
     lighter: 25e-6,
+    deep: 7e-6,
+};
+
+/// By tables 5-7 to 5-10 of its own sheet, version 2.2: 49.6 mA at 160 MHz and 33.1 mA at 80 MHz with both processors at
+/// work, and 27.6 and 22 mA while they wait. In deep sleep its memory stays on.
+const S3: Figures = Figures {
+    base: 16.6e-3,
+    works: 0.206e-9,
+    waits: 0.069e-9,
+    parts: 14.5e-3,
+    hears: 88e-3 - 27.6e-3,
+    sends_old: 340e-3 - 27.6e-3,
+    sends: 283e-3 - 27.6e-3,
+    light: 240e-6,
+    lighter: 240e-6,
     deep: 7e-6,
 };
 
@@ -120,7 +136,7 @@ const C3_RADIO: u32 = 1;
 #[derive(Clone, Copy, Default, Debug)]
 pub struct Hunger {
     pub meter: Meter,
-    /// Ticks in which the processor only waited.
+    /// Ticks in which the processor only waited, or of two half of what each of them did.
     pub waited: u64,
     /// Something may have changed it.
     pub is_new: bool,
@@ -149,7 +165,8 @@ impl Parts {
     pub fn need(&self) -> Need {
         let f = match self.model() {
             Model::C6 => &C6,
-            Model::C3 | Model::S3 => &C3,
+            Model::C3 => &C3,
+            Model::S3 => &S3,
             Model::H2 => &H2,
         };
         match self.rest.sleep {

@@ -156,15 +156,18 @@ impl Pair {
         if self.is_on {
             limit = limit.min(if other_rests { own(other, usize::from(!is_second)) } else { other.now + AHEAD });
         }
+        let from = cpu.now;
         if cpu_rests {
-            let to = limit.max(cpu.now);
-            parts.hunger.waited += to - cpu.now;
-            cpu.now = to;
+            cpu.now = limit.max(cpu.now);
+            parts.hunger.waited += (cpu.now - from) / 2;
         } else {
             cpu.piece(code, space, parts, limit);
         }
-        if self.is_on && other_rests {
-            other.now = other.now.max(cpu.now);
+        if !self.is_on {
+            parts.hunger.waited += (cpu.now - from) / 2;
+        } else if other_rests && other.now < cpu.now {
+            parts.hunger.waited += (cpu.now - other.now) / 2;
+            other.now = cpu.now;
         }
     }
 }
