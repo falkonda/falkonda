@@ -1,5 +1,5 @@
 //! Headers of Molex for cables: KK 396, Mega-Fit, PicoBlade, Pico-Clasp, CLIK-Mate, DuraClik, MicroClasp,
-//! Micro-Latch, Mini-SPOX, Micro-Fit 3.0 and Nano-Fit.
+//! Micro-Latch, Mini-SPOX, Micro-Fit 3.0, Nano-Fit and SL.
 //!
 //! All sizes are those that Molex prints in the drawing for customers of the series (SD-43045-001,
 //! 532610000-SD, ...): the table with the length of the body, its views, and the layout for the board.
@@ -36,6 +36,8 @@ impl Kind {
         let long = (places - 1) as f64 * pitch;
         // Mega-Fit with two contacts has walls that are 1 mm thicker.
         let longer = if family == "Mega-Fit" && places == 1 { longer + 2.0 } else { longer };
+        // SL with two is 7.38 mm long, all others 5 mm more than their contacts.
+        let longer = if family == "SL" && places == 2 { 4.84 } else { longer };
         Plug {
             library: "Connector_Molex",
             name: format!("Molex_{family}_{part}_{grid}{tabs}_P{pitch:.2}mm_{side}"),
@@ -81,7 +83,28 @@ enum Pegs {
 const TO_12: &[usize] = &[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
 const TO_15: &[usize] = &[2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15];
 
-const THROUGH: [Through; 12] = [
+const TO_25: &[usize] =
+    &[2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25];
+
+const THROUGH: [Through; 13] = [
+    Through {
+        // 1719710000-SD: 5.1 mm deep, 6.6 with the place for the latch.
+        kind: Kind {
+            family: "SL",
+            series: "171971",
+            end: "",
+            places: TO_25,
+            pitch: 2.54,
+            longer: 5.0,
+            depth: [-2.55, 4.05],
+            is_flat: false,
+            models: 0,
+        },
+        second: None,
+        hole: 1.09,
+        pad: Some((1.74, 1.74)),
+        pegs: Pegs::None,
+    },
     Through {
         kind: Kind {
             family: "KK-396",

@@ -268,7 +268,12 @@ pub fn libraries() -> Vec<Library> {
         Library {
             name: "Connector_FFC-FPC",
             description: "Connectors for flat cables",
-            footprints: flat::all(),
+            footprints: [flat::all(), hirose::flat()].concat(),
+        },
+        Library {
+            name: "Connector_Hirose",
+            description: "Connectors of Hirose",
+            footprints: hirose::boxes(),
         },
         Library {
             name: "Connector_Hirose_DF40",
