@@ -5,10 +5,12 @@
 //! the board heats up.
 
 mod dots;
+mod look;
 mod oven;
 mod small;
 
-pub use oven::{Bed, Ends, Oven};
+pub use look::{Fault, Hangs, Kind, Look, Memory, Seen, ends};
+pub use oven::{Bed, Ends, Grain, Oven};
 pub use small::{Made, Size, Small};
 
 use ecad_board::{Board, Footprint, Pad, PadShape};

@@ -31,10 +31,21 @@ const PRINTED: f64 = 0.12;
 const PIECE: f64 = 0.25;
 /// The board is looked at so far around a part, in millimetres.
 pub const REACH: f64 = 10.0;
-/// Cells grow by this much from one to the next.
-const GROWS: f64 = 1.35;
-/// The part of all heat that may be missing.
-const GOOD: f64 = 1e-4;
+/// How finely a part is looked at.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub struct Grain {
+    /// The smallest cells are so many dots wide, and half of that for tiny pads.
+    pub step: usize,
+    /// Cells grow by this much from one to the next.
+    pub grows: f64,
+    /// The part of all heat that may be missing.
+    pub good: f64,
+}
+
+impl Grain {
+    pub const FINE: Grain = Grain { step: 2, grows: 1.35, good: 1e-4 };
+    pub const COARSE: Grain = Grain { step: 4, grows: 1.7, good: 1e-3 };
+}
 /// The way up is done in so many steps.
 const STEPS: usize = 1;
 
@@ -70,9 +81,10 @@ impl Oven {
 }
 
 impl Default for Oven {
-    /// Solder of tin, silver and copper. Factories use 1 to 3 °C a second.
+    /// Solder of tin, silver and copper. Factories use 1 to 3 °C a second, so this is the worst that
+    /// a board has to expect.
     fn default() -> Oven {
-        Oven { ramp: 2.0, soak: 175.0, melts: 217.0, gives: 50.0, wind: 2.0 }
+        Oven { ramp: 3.0, soak: 175.0, melts: 217.0, gives: 50.0, wind: 2.0 }
     }
 }
 
@@ -179,6 +191,11 @@ impl<'a> Bed<'a> {
         self.whole
     }
 
+    /// How thick the board is, in millimetres.
+    pub fn high(&self) -> f64 {
+        self.floors.iter().map(|f| f.thick + f.high).sum()
+    }
+
     /// How much hotter than the board the air is, in watts for what takes one watt for each degree.
     fn each(&self, oven: &Oven) -> f64 {
         let parts = self.bulks.iter().flatten();
@@ -187,14 +204,14 @@ impl<'a> Bed<'a> {
     }
 
     /// Where the cells begin and end along one side, in dots: small ones from `near` to `far`.
-    fn cuts([near, far]: [f64; 2], step: usize, all: usize) -> Vec<usize> {
+    fn cuts([near, far]: [f64; 2], step: usize, grows: f64, all: usize) -> Vec<usize> {
         let clamp = |v: f64| v.clamp(0.0, all as f64) as usize;
         let count = ((far - near) / step as f64).ceil() as usize;
         let mut out: Vec<usize> = (0..=count).map(|i| clamp(near + (i * step) as f64)).collect();
         let reach = REACH / DOT_MM;
         let (mut side, mut away) = (step as f64, 0.0);
         while away < reach {
-            side *= GROWS;
+            side *= grows;
             away += side;
             out.push(clamp(near - away));
             out.push(clamp(near + (count * step) as f64 + away));
@@ -205,8 +222,49 @@ impl<'a> Bed<'a> {
     }
 
     /// The pads of a part as they come out of the soaking and get to where solder melts.
-    pub fn ends(&self, small: &Small, oven: &Oven) -> Ends {
-        Window::new(self, small).ends(oven, STEPS)
+    pub fn ends(&self, small: &Small, oven: &Oven, grain: Grain) -> Ends {
+        Window::new(self, small, grain).ends(oven, STEPS)
+    }
+
+    /// A number that stays the same as long as nothing around a part changes that matters to it.
+    pub fn mark(&self, small: &Small, oven: &Oven) -> u64 {
+        use std::hash::{DefaultHasher, Hash, Hasher};
+        let mut out = DefaultHasher::new();
+        let near = self.around(small);
+        // The whole board hardly changes with one track.
+        let whole = (self.each(oven).ln() * 100.0).round() as i64;
+        let oven = [oven.ramp, oven.soak, oven.melts, oven.gives, oven.wind].map(f64::to_bits);
+        (small.size, small.made as u8, whole, oven).hash(&mut out);
+        for p in small.ends(self.board) {
+            let copper = p.stack.on(self.board.footprints[small.part as usize].side);
+            (p.position, p.angle.0.to_bits(), copper.size).hash(&mut out);
+        }
+        let field = self.picture.field;
+        let [a, b] = [near.min, near.max].map(|p| {
+            let dots = |v: i32, from: i32, all: usize| ((v - from) / DOT).clamp(0, all as i32) as usize;
+            [dots(p.x, field.from.x, field.across), dots(p.y, field.from.y, field.down)]
+        });
+        self.picture.board.mark(a, b, &mut out);
+        for (_, copper) in &self.picture.copper {
+            copper.mark(a, b, &mut out);
+        }
+        for v in self.board.vias.iter().filter(|v| near.contains(v.position)) {
+            (v.position, v.drill, v.largest_size(), v.top, v.bottom).hash(&mut out);
+        }
+        for (f, bulk) in self.board.footprints.iter().zip(&self.bulks) {
+            for p in f.pads.iter().filter(|p| p.drill.is_some() && near.contains(p.position)) {
+                p.position.hash(&mut out);
+            }
+            if let Some(bulk) = bulk.as_ref().filter(|b| Rect::of(b.corners).touches(&near)) {
+                (bulk.corners, bulk.capacity.to_bits(), f.side).hash(&mut out);
+            }
+        }
+        out.finish()
+    }
+
+    /// What is looked at around a part.
+    fn around(&self, small: &Small) -> Rect {
+        Rect::of(small.ends(self.board).map(|p| p.position)).grown(((REACH + 2.0) * 1e6) as i32)
     }
 }
 
@@ -222,6 +280,9 @@ impl Whole {
         Whole { open: (2.0 * area - covered).max(area), holds: insulation + copper.sum::<f64>() + parts }
     }
 }
+
+/// Rows or columns of dots: those with board, and those with copper.
+type Lines<'a> = (&'a Bits, Option<&'a Bits>);
 
 /// The surroundings of one part.
 struct Window<'a, 'b> {
@@ -239,21 +300,22 @@ struct Window<'a, 'b> {
     /// The cells of each pad with their share of it, and the end of the part on it.
     pads: [(Vec<(u32, f64)>, u32); 2],
     side: Layer,
+    grain: Grain,
 }
 
 impl<'a, 'b> Window<'a, 'b> {
-    fn new(bed: &'b Bed<'a>, small: &Small) -> Window<'a, 'b> {
+    fn new(bed: &'b Bed<'a>, small: &Small, grain: Grain) -> Window<'a, 'b> {
         let f = &bed.board.footprints[small.part as usize];
         let field = bed.picture.field;
         let ends = small.ends(bed.board);
         let shapes = ends.map(|p| bed.outlines.polygons(Item::Pad(f, p), f.side, 0, Fit::Inside));
         let room = shapes.iter().map(|s| s.bounds()).fold(Rect::EMPTY, Rect::union).grown(500_000);
         let least = ends.iter().map(|p| p.stack.on(f.side).size).map(|s| s.x.min(s.y)).min();
-        let step = if least.unwrap_or(0) < 400_000 { 1 } else { 2 };
+        let step = if least.unwrap_or(0) < 400_000 { grain.step / 2 } else { grain.step };
         let dots = |v: i32, from: i32| (f64::from(v) - f64::from(from)) / f64::from(DOT);
         let across = [dots(room.min.x, field.from.x), dots(room.max.x, field.from.x)].map(f64::round);
         let down = [dots(room.min.y, field.from.y), dots(room.max.y, field.from.y)].map(f64::round);
-        let cuts = [Bed::cuts(across, step, field.across), Bed::cuts(down, step, field.down)];
+        let cuts = [Bed::cuts(across, step, grain.grows, field.across), Bed::cuts(down, step, grain.grows, field.down)];
         let mut out = Window {
             bed,
             cuts,
@@ -264,6 +326,7 @@ impl<'a, 'b> Window<'a, 'b> {
             holds: Vec::new(),
             pads: Default::default(),
             side: f.side,
+            grain,
         };
         out.cells();
         for floor in 0..bed.floors.len() {
@@ -331,8 +394,7 @@ impl<'a, 'b> Window<'a, 'b> {
         for y in self.cuts[1].windows(2) {
             for x in self.cuts[0].windows(2) {
                 let count = |bits: &Bits| {
-                    let row = |y| (x[0]..x[1]).filter(|&x| bits.is_on(x, y)).count();
-                    (y[0]..y[1]).map(row).sum::<usize>() as f64 * square
+                    f64::from((y[0]..y[1]).map(|y| bits.run(y, x[0], x[1])).sum::<u32>()) * square
                 };
                 let area = count(&picture.board);
                 if area == 0.0 {
@@ -387,32 +449,34 @@ impl<'a, 'b> Window<'a, 'b> {
     fn along(&mut self, floor: usize) {
         let picture = &self.bed.picture;
         let f = self.bed.floors[floor];
-        let copper = f.copper.map(|c| &picture.copper[c].1);
         let covered = f.along + COPPER * f.thick;
-        let value = |x: usize, y: usize| match () {
-            () if !picture.board.is_on(x, y) => 0.0,
-            () if copper.is_some_and(|c| c.is_on(x, y)) => covered,
-            () => f.along,
-        };
+        let rows = (&picture.board, f.copper.map(|c| &picture.copper[c].1));
+        let columns = (&picture.turned.0, f.copper.map(|c| &picture.turned.1[c]));
         // From the middle of one cell to that of the next, in halves of dots, and over the width of
-        // both.
-        let between = |way: &[usize], side: &[usize], is_down: bool| {
+        // both. `lanes` go that way, `steps` across.
+        let between = |way: &[usize], side: &[usize], lanes: Lines, steps: Lines| {
             let (from, to) = (way[0] + way[1], way[1] + way[2]);
-            let steps: Vec<(usize, f64)> = (from / 2..to.div_ceil(2))
-                .map(|d| (d, ((2 * d + 2).min(to) - (2 * d).max(from)) as f64 / 2.0))
-                .collect();
-            let mut together = vec![0.0; steps.len()];
+            let (first, last) = (from / 2, to.div_ceil(2));
             let mut apart = 0.0;
             for s in side[0]..side[1] {
-                let mut way = 0.0;
-                for (&(d, long), sum) in steps.iter().zip(&mut together) {
-                    let value = if is_down { value(s, d) } else { value(d, s) };
-                    way += long / value;
-                    *sum += value;
+                // No heat goes over a gap in the board.
+                if lanes.0.run(s, first, last) as usize == last - first {
+                    let half = |bits: &Bits| {
+                        let ends = [(from % 2 == 1, first), (to % 2 == 1, last - 1)];
+                        ends.iter().filter(|(is_half, d)| *is_half && bits.is_on(*d, s)).count() as f64 / 2.0
+                    };
+                    let copper = lanes.1.map_or(0.0, |c| f64::from(c.run(s, first, last)) - half(c));
+                    let bare = (to - from) as f64 / 2.0 - copper;
+                    apart += 1.0 / (copper / covered + bare / f.along);
                 }
-                apart += 1.0 / way;
             }
-            let way: f64 = steps.iter().zip(&together).map(|(s, sum)| s.1 / sum).sum();
+            let mut way = 0.0;
+            for d in first..last {
+                let long = ((2 * d + 2).min(to) - (2 * d).max(from)) as f64 / 2.0;
+                let board = f64::from(steps.0.run(d, side[0], side[1]));
+                let copper = steps.1.map_or(0.0, |c| f64::from(c.run(d, side[0], side[1])));
+                way += long / (copper * covered + (board - copper) * f.along);
+            }
             (apart + 1.0 / way) / 2.0
         };
         let wide = self.width();
@@ -421,7 +485,7 @@ impl<'a, 'b> Window<'a, 'b> {
             for (column, x) in self.cuts[0].windows(3).enumerate() {
                 let at = row * wide + column;
                 if let (Some(a), Some(b)) = (self.places[at], self.places[at + 1]) {
-                    links.push((self.node(a, floor), self.node(b, floor), between(x, y, false)));
+                    links.push((self.node(a, floor), self.node(b, floor), between(x, y, rows, columns)));
                 }
             }
         }
@@ -429,7 +493,7 @@ impl<'a, 'b> Window<'a, 'b> {
             for (column, x) in self.cuts[0].windows(2).enumerate() {
                 let at = row * wide + column;
                 if let (Some(a), Some(b)) = (self.places[at], self.places[at + wide]) {
-                    links.push((self.node(a, floor), self.node(b, floor), between(y, x, true)));
+                    links.push((self.node(a, floor), self.node(b, floor), between(y, x, columns, rows)));
                 }
             }
         }
@@ -581,7 +645,7 @@ impl<'a, 'b> Window<'a, 'b> {
         for _ in 0..steps {
             let kept = lead.iter().zip(&self.holds).map(|(l, holds)| l * holds / seconds);
             let now: Vec<f64> = watts.iter().zip(kept).map(|(w, k)| w + k).collect();
-            lead = solver.solve_until(lead, &now, GOOD);
+            lead = solver.solve_until(lead, &now, self.grain.good);
         }
         let side = |i: usize| -> f64 {
             let (cells, end) = &self.pads[i];

@@ -53,6 +53,48 @@ impl Bits {
         self.words[y * self.wide + x / 64] >> (x % 64) & 1 == 1
     }
 
+    /// Hashes the words that hold a rectangle, from one corner to the other.
+    pub fn mark(&self, [left, top]: [usize; 2], [right, bottom]: [usize; 2], to: &mut impl std::hash::Hasher) {
+        for y in top..bottom {
+            for word in &self.words[y * self.wide + left / 64..y * self.wide + right.div_ceil(64)] {
+                to.write_u64(*word);
+            }
+        }
+    }
+
+    /// How many dots of a row are covered between two places.
+    pub fn run(&self, row: usize, from: usize, to: usize) -> u32 {
+        if from >= to {
+            return 0;
+        }
+        let row = &self.words[row * self.wide..(row + 1) * self.wide];
+        let (first, last) = (from / 64, (to - 1) / 64);
+        let start = !0_u64 << (from % 64);
+        let end = !0_u64 >> (63 - (to - 1) % 64);
+        if first == last {
+            return (row[first] & start & end).count_ones();
+        }
+        let between: u32 = row[first + 1..last].iter().map(|w| w.count_ones()).sum();
+        (row[first] & start).count_ones() + between + (row[last] & end).count_ones()
+    }
+
+    /// The same with rows and columns swapped.
+    fn turned(&self) -> Bits {
+        let field = Field { across: self.field.down, down: self.field.across, ..self.field };
+        let mut out = Bits::new(field);
+        for y in 0..self.field.down {
+            for (i, &word) in self.words[y * self.wide..(y + 1) * self.wide].iter().enumerate() {
+                let mut left = word;
+                while left != 0 {
+                    let x = i * 64 + left.trailing_zeros() as usize;
+                    out.words[x * out.wide + y / 64] |= 1 << (y % 64);
+                    left &= left - 1;
+                }
+            }
+        }
+        out
+    }
+
     /// How many dots are covered.
     pub fn count(&self) -> u64 {
         self.words.iter().map(|w| u64::from(w.count_ones())).sum()
@@ -82,6 +124,8 @@ pub struct Picture {
     /// Where there is board at all.
     pub board: Bits,
     pub copper: Vec<(Layer, Bits)>,
+    /// Both with rows and columns swapped, to count along columns as fast as along rows.
+    pub turned: (Bits, Vec<Bits>),
 }
 
 impl Picture {
@@ -120,10 +164,13 @@ impl Picture {
                     let shape = outlines.polygons(item, c.layer, 0, Fit::Inside);
                     shape.polygons.iter().for_each(|p| bits.cover(p));
                 }
+                // What hangs over the edge is cut off.
+                bits.words.iter_mut().zip(&inside.words).for_each(|(w, i)| *w &= i);
                 (c.layer, bits)
             })
-            .collect();
-        Some(Picture { field, board: inside, copper })
+            .collect::<Vec<_>>();
+        let turned = (inside.turned(), copper.par_iter().map(|c| c.1.turned()).collect());
+        Some(Picture { field, board: inside, copper, turned })
     }
 
     pub fn on(&self, layer: Layer) -> Option<&Bits> {

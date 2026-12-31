@@ -18,7 +18,7 @@ fn main() {
     let bed = Bed::new(&board, None).unwrap();
     let made = start.elapsed();
     let small = Small::all(&board);
-    let mut all: Vec<_> = small.par_iter().map(|s| (s, bed.ends(s, &oven))).collect();
+    let mut all: Vec<_> = small.par_iter().map(|s| (s, bed.ends(s, &oven, ecad_solder::Grain::FINE))).collect();
     all.sort_by(|a, b| b.1.apart().total_cmp(&a.1.apart()));
     let mut over = 0;
     for (s, e) in &all {

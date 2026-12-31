@@ -34,8 +34,8 @@ fn main() {
             let b = board(layers, vias, pour, spokes, name, x, w, h, thick);
             let bed = Bed::new(&b, None).unwrap();
             let s = Small::of(&b, 0).unwrap();
-            let e = |ramp: f64, gives: f64, wind: f64| { let e = bed.ends(&s, &Oven { ramp, gives, wind, ..Oven::default() }); e.apart() };
-            let u = bed.ends(&s, &Oven::default());
+            let e = |ramp: f64, gives: f64, wind: f64| { let e = bed.ends(&s, &Oven { ramp, gives, wind, ..Oven::default() }, ecad_solder::Grain::FINE); e.apart() };
+            let u = bed.ends(&s, &Oven::default(), ecad_solder::Grain::FINE);
             println!("{name} {layers} layers {vias} vias pour {pour} spokes {spokes}: 1 °C/s {:.2}, 2 {:.2} {:.2?} (h 25 {:.2}, h 100 {:.2}, wind 0.5 {:.2}, 5 {:.2}), 3 {:.2}", e(1.0, 50.0, 2.0), e(2.0, 50.0, 2.0), u.lead, e(2.0, 25.0, 2.0), e(2.0, 100.0, 2.0), e(2.0, 50.0, 0.5), e(2.0, 50.0, 5.0), e(3.0, 50.0, 2.0));
         }
     }
