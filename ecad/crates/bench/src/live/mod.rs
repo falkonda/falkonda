@@ -13,9 +13,11 @@ mod hands;
 mod logic;
 mod mark;
 pub(crate) mod motor;
+mod near;
 mod ports;
 mod python;
 mod rule;
+mod shaft;
 mod sound;
 mod web;
 pub(crate) mod wired;
@@ -23,6 +25,8 @@ mod world;
 
 pub use air::{Joins, Own, Visit, Wireless};
 pub use ecad_air::Settings as Wifi;
+pub use near::{Address, Adjust, Beside, Nearby, Phone, Service, Stage, Tap, Value, typed};
+pub use ecad_air::handset::Kind as BlueKind;
 pub use find::{is_program, programs_near};
 pub use hands::Touch;
 pub(crate) use wired::is_known as is_wired;
@@ -30,6 +34,7 @@ pub use mark::{Likeness, Mark};
 pub use motor::{Sort, Turning};
 pub use ecad_chips::{Edge, Feel, Screen};
 pub use ports::Drive;
+pub use shaft::{Burden, Shaft};
 pub use python::{Lack, Program, Python, Script, changed as program_changed, is_python};
 
 pub use sound::{Heard, RATE, together};
@@ -279,6 +284,7 @@ pub struct Live {
     spins: Vec<Spin>,
     voices: Vec<Voice>,
     air: air::Air,
+    phones: near::Phones,
     /// Those that put files onto processors now, and what processors said that nobody has read yet.
     teachers: Vec<python::Teacher>,
     left: Vec<(u32, Vec<u8>)>,
@@ -457,6 +463,7 @@ impl Live {
             spins,
             voices: plan.voices,
             air: air::Air::default(),
+            phones: near::Phones::default(),
             teachers: Vec::new(),
             left: Vec::new(),
         };
@@ -835,6 +842,7 @@ impl Live {
             }
             result = self.stretch(until, &mut last);
             self.carry();
+            self.carry_near();
             self.teach();
             if until >= end {
                 break;

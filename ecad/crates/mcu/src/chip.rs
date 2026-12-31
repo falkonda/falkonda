@@ -4,7 +4,7 @@ use crate::arm::{Nrf, Why, name_of, nrf, pin_of};
 use crate::esp::{Pad, first_channel, numbered, pad_of};
 use crate::pico::{self, is_pico};
 use crate::{
-    Arm, ArmKept, Avr, Esp, EspKept, EspKind, EspModel, Firmware, Frame, Message, Model, Pico, PicoKept, Pin, Place, Stm32, Stop, Tones,
+    Ask, Arm, ArmKept, Avr, Esp, EspKept, EspKind, EspModel, Firmware, Frame, Message, Model, Pico, PicoKept, Pin, Place, Stm32, Stop, Told, Tones,
     Worn,
 };
 use std::sync::Arc;
@@ -194,7 +194,7 @@ impl Chip {
     pub fn button(&self) -> &'static str {
         match self {
             Chip::Pico => "QSPI_SS",
-            Chip::Esp(c) if matches!(c.model, EspModel::S3 | EspModel::First) => "GPIO0",
+            Chip::Esp(c) if matches!(c.model, EspModel::S3 | EspModel::S2 | EspModel::First) => "GPIO0",
             _ => "GPIO9",
         }
     }
@@ -274,7 +274,7 @@ impl Chip {
             (Chip::Esp(c), Leg::Pin(k @ 0..=6)) if c.model == EspModel::C6 => Some(k),
             (Chip::Esp(c), Leg::Pin(k @ 1..=5)) if c.model == EspModel::H2 => Some(k - 1),
             // Both its converters, one after the other.
-            (Chip::Esp(c), Leg::Pin(k @ 1..=20)) if c.model == EspModel::S3 => Some(k - 1),
+            (Chip::Esp(c), Leg::Pin(k @ 1..=20)) if c.model.is_like_s3() => Some(k - 1),
             (Chip::Esp(c), Leg::Pin(k)) if c.model == EspModel::First => first_channel(k),
             (Chip::Pico, Leg::Pin(k @ 26..=29)) => Some(k - 26),
             _ => None,
@@ -284,6 +284,7 @@ impl Chip {
     /// Whether a pin can give any voltage, from a converter behind it.
     pub fn gives_volts(&self, leg: Leg) -> bool {
         matches!((self, leg), (Chip::Esp(c), Leg::Pin(25 | 26)) if c.model == EspModel::First)
+            || matches!((self, leg), (Chip::Esp(c), Leg::Pin(17 | 18)) if c.model == EspModel::S2)
     }
 
     /// Seconds from power, or from the end of a reset, until the program begins. An AVR as an Arduino
@@ -627,6 +628,36 @@ impl Core {
     pub fn plug(&mut self, is_there: bool) {
         if let Core::Arm(a) = self {
             a.plug(is_there);
+        }
+    }
+
+    /// Whether its program uses Bluetooth, or did since it began.
+    pub fn is_near(&self) -> bool {
+        matches!(self, Core::Esp(a) if a.is_near())
+    }
+
+    /// Whether its program looks for others over Bluetooth, or did since it began.
+    pub fn has_looked(&self) -> bool {
+        matches!(self, Core::Esp(a) if a.has_looked())
+    }
+
+    /// The long numbers of services and values that are written in its program.
+    pub fn numbers(&self) -> Vec<String> {
+        if let Core::Esp(a) = self { a.numbers() } else { Vec::new() }
+    }
+
+    /// Somebody near is asked to do something over Bluetooth.
+    pub fn ask_near(&mut self, ask: Ask) {
+        if let Core::Esp(a) = self {
+            a.ask_near(ask);
+        }
+    }
+
+    /// What came over Bluetooth since the last time.
+    pub fn take_near(&mut self) -> Vec<Told> {
+        match self {
+            Core::Esp(a) => a.take_near(),
+            _ => Vec::new(),
         }
     }
 

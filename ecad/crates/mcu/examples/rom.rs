@@ -35,6 +35,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     // The first ESP32 does that with another piece.
     let whole = |at: u32| match at >> 16 {
         0x3FF0 | 0x3FF1 => at - 0x3FF0_0000 + 0x4004_0000,
+        // The ESP32-S2, which has only 128 KB of it.
+        0x3FFA if size == 0x2_0000 => at - 0x3FFA_0000 + 0x4001_0000,
         0x3FF9 => at - 0x3FF9_0000 + 0x4006_0000,
         _ => at,
     };

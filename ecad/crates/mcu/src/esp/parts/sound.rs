@@ -2,7 +2,6 @@
 //! wire that says which side is meant, and one with the numbers, which it takes from memory by itself.
 //! Listening and quick pulses (PDM) are missing.
 
-use super::super::model::Model;
 use super::{HZ, Parts, base, carrier, due};
 use crate::esp::space::Space;
 use crate::{Stop, Tones};
@@ -61,7 +60,7 @@ impl Parts {
 
     /// Ticks of its clock, from the source and a division that isn't whole.
     fn sound_clock(&self, u: usize) -> f64 {
-        if self.model() == Model::First {
+        if self.model().is_older() {
             return self.older_sound_clock(u);
         }
         let conf = self.get(base::CLOCKS + CLOCKS[u]);
@@ -101,7 +100,7 @@ impl Parts {
         let skips = self.has(BASES[u] + 0x54, 20);
         // With one number for all, the others are only told what the first one is.
         let takes = |k: u32| if is_mono { k == enabled.trailing_zeros() } else { skips || is_on(k) };
-        let is_first = self.model() == Model::First;
+        let is_first = self.model().is_older();
         let size = match shape.bits {
             0..=16 if is_first => 2,
             _ if is_first => 4,
@@ -255,9 +254,10 @@ impl Parts {
             0x18 => self.set(BASES[u] + 0x0C, self.get(BASES[u] + 0x0C) & !value),
             0x0C | 0x10 => {}
             // The settings are taken over at once.
-            0x20 => self.set(at, value & !(1 << 8)),
+            // Its orders to begin anew go away by themselves.
+            0x20 => self.set(at, value & !(1 << 8 | 3)),
             0x24 => {
-                self.set(at, value & !(1 << 8));
+                self.set(at, value & !(1 << 8 | 3));
                 // It runs by its own clock, and with plain numbers.
                 let runs = value & 1 << 2 != 0 && value & (1 << 3 | 1 << 20 | 1) == 0;
                 if runs && !self.sounds[u].runs {
@@ -274,5 +274,24 @@ impl Parts {
     pub(super) fn stop_sound(&mut self, u: usize) {
         self.sounds[u] = Sound::default();
         self.set_due(DUES[u], u64::MAX);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::super::{memory::Memory, model};
+    use super::*;
+    use std::sync::Arc;
+
+    /// Libraries in Rust set the bit that begins anew and never take it away, as it goes away by itself.
+    #[test]
+    fn it_runs_after_an_order_to_begin_anew() {
+        let mut parts = Parts::new(Arc::new([]), None);
+        let mut space = Space::new(model::C6, Arc::new([]), Memory::new(0, 0));
+        parts.write_sound(0, 0x24, 1, 0, &mut space);
+        assert!(!parts.sounds[0].runs);
+        let kept = parts.read_sound(0, 0x24);
+        parts.write_sound(0, 0x24, kept | 1 << 2, 0, &mut space);
+        assert!(parts.sounds[0].runs);
     }
 }

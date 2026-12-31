@@ -1,4 +1,5 @@
 use crate::pack::{Pack, PackedLibrary};
+use crate::team::Shared;
 use crate::{Places, kept};
 use ecad_sexpr::Doc;
 use std::path::{Path, PathBuf};
@@ -13,6 +14,8 @@ pub enum Scope {
     BuiltIn,
     /// In a pack that the user added, see [`crate::outside`].
     Outside,
+    /// Shared with others, see [`crate::team`].
+    Team,
 }
 
 /// A line of a library table.
@@ -73,14 +76,8 @@ pub const OWN_LIBRARY: &str = "My_Parts";
 /// Adds the parts of the user if there are any, before all but the libraries of the project: first
 /// those that were added one by one, then whole libraries that came from other programs.
 pub(crate) fn add_own(places: &Places, list: &mut Vec<Library>, ending: &str) {
-    let all =
-        Some(&places.own).filter(|p| !p.as_os_str().is_empty()).and_then(|p| p.read_dir().ok());
-    let paths = all.into_iter().flatten().filter_map(|f| Some(f.ok()?.path()));
-    let mut own: Vec<(String, PathBuf)> = paths
-        .filter(|p| p.extension().is_some_and(|e| e == ending) && p.is_dir())
-        .filter_map(|p| Some((p.file_stem()?.to_str()?.to_owned(), p)))
-        .filter(|(name, _)| !list.iter().any(|l| l.name == *name))
-        .collect();
+    let folder = Some(&places.own).filter(|p| !p.as_os_str().is_empty());
+    let mut own = folder.map_or(Vec::new(), |f| new_in(f, list, ending));
     own.sort_by_key(|(name, _)| (name != OWN_LIBRARY, name.to_lowercase()));
     let number = kept::number_of(&places.own);
     let origin = if number.is_empty() { number } else { kept::of_user(&number) };
@@ -88,21 +85,52 @@ pub(crate) fn add_own(places: &Places, list: &mut Vec<Library>, ending: &str) {
     let library = |(name, path): (String, PathBuf)| {
         let is_first = name == OWN_LIBRARY;
         let about = if is_first { "Parts that you added" } else { "A library that you added" };
-        Library {
-            name,
-            uri: path.to_string_lossy().into_owned(),
-            kind: "KiCad".to_owned(),
-            description: about.to_owned(),
-            scope: Scope::User,
-            disabled: false,
-            hidden: false,
-            path: Some(path),
-            pack: None,
-            origin: origin.clone(),
-            kept: None,
-        }
+        in_folder(Scope::User, name, path, about, &origin)
     };
     list.splice(at..at, own.into_iter().map(library));
+}
+
+/// Adds the libraries of a team, behind those of the tables. Their parts come from the copy on this
+/// computer, so nothing here waits for a folder that is away. For the same reason it takes the place of
+/// lines that lead to the shared folder itself, as the user's table has them for KiCad.
+pub(crate) fn add_team(shared: &Shared, list: &mut Vec<Library>, ending: &str) {
+    let is_here = |name: &str| shared.folder.join(format!("{name}.{ending}")).is_dir();
+    let is_of_team = |l: &Library| {
+        let above = l.path.as_ref().and_then(|p| p.parent());
+        let leads_there = above.is_some_and(|p| p == shared.folder || !shared.place.as_os_str().is_empty() && p == shared.place);
+        l.scope == Scope::User && leads_there && is_here(&l.name)
+    };
+    list.retain(|l| !is_of_team(l));
+    let mut all = new_in(&shared.folder, list, ending);
+    all.sort_by_key(|(name, _)| name.to_lowercase());
+    let (about, origin) = (format!("Shared with {}", shared.name), format!("team {}", shared.id));
+    let library = |(name, path)| in_folder(Scope::Team, name, path, &about, &origin);
+    list.extend(all.into_iter().map(library));
+}
+
+/// The libraries in a folder whose names are still free.
+fn new_in(folder: &Path, list: &[Library], ending: &str) -> Vec<(String, PathBuf)> {
+    let all = folder.read_dir().into_iter().flatten().filter_map(|f| Some(f.ok()?.path()));
+    all.filter(|p| p.extension().is_some_and(|e| e == ending) && p.is_dir())
+        .filter_map(|p| Some((p.file_stem()?.to_str()?.to_owned(), p)))
+        .filter(|(name, _)| !list.iter().any(|l| l.name == *name))
+        .collect()
+}
+
+fn in_folder(scope: Scope, name: String, path: PathBuf, about: &str, origin: &str) -> Library {
+    Library {
+        name,
+        uri: path.to_string_lossy().into_owned(),
+        kind: "KiCad".to_owned(),
+        description: about.to_owned(),
+        scope,
+        disabled: false,
+        hidden: false,
+        path: Some(path),
+        pack: None,
+        origin: origin.to_owned(),
+        kept: None,
+    }
 }
 
 /// Adds the libraries of the program that no table has. They also stand in for those that KiCad

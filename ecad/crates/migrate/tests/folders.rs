@@ -135,7 +135,7 @@ fn every_design_is_there_once() {
     f.has("clock.sch", eagle("schematic"));
     f.has("own.sch", "EESchema Schematic File Version 4");
     f.has(".hidden/x.brd", eagle("board"));
-    f.has("Radio.dip", "?");
+    f.has("Radio.pdsprj", "?");
     f.has("Empty.PrjPcb", project(&["Gone.SchDoc"]));
     let plan = f.look();
     assert_eq!(
@@ -148,7 +148,7 @@ fn every_design_is_there_once() {
         ]
     );
     assert_eq!((plan.own.len(), plan.unreadable.len()), (1, 1));
-    assert_eq!(plan.others["DipTrace"], [Path::new("Radio.dip")]);
+    assert_eq!(plan.others["Proteus"], [Path::new("Radio.pdsprj")]);
 
     let done = f.run();
     assert_eq!(done.projects().count(), 4, "{done}");
@@ -158,7 +158,7 @@ fn every_design_is_there_once() {
     }
     assert!(f.there("Loose/Main/Main.kicad_sch") && f.there("clock/clock.kicad_pcb"));
     let notes = plain(fs::read_to_string(f.0.join("new/import-notes.txt")).unwrap());
-    assert!(notes.contains("Files of DipTrace, which cannot be brought over yet: Radio.dip"));
+    assert!(notes.contains("Files of Proteus, which cannot be brought over yet: Radio.pdsprj"));
     assert!(notes.contains("Lamp/Lamp.kicad_pro, from Lamp/Lamp.PrjPcb (Altium Designer)"));
     assert!(notes.contains("names is there: Empty.PrjPcb"), "{notes}");
 }

@@ -20,6 +20,7 @@ pub mod search;
 mod skim;
 mod symbols;
 mod table;
+pub mod team;
 pub mod usual;
 
 pub use facts::{Fact, Facts, facts, facts_of};
@@ -61,6 +62,12 @@ impl Libraries {
         let (mut symbols, kept_symbols) = read("sym-lib-table");
         table::add_own(places, &mut footprints, "pretty");
         table::add_own(places, &mut symbols, "kicad_symdir");
+        if !places.own.as_os_str().is_empty() {
+            for shared in team::teams(&places.own) {
+                table::add_team(&shared, &mut footprints, "pretty");
+                table::add_team(&shared, &mut symbols, "kicad_symdir");
+            }
+        }
         if places.built_in {
             let pack = pack::built_in();
             table::add_built_in(places, &mut footprints, pack, &pack.footprints);
