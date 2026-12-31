@@ -71,6 +71,10 @@ pub(crate) struct Ready {
     pins: &'static [(&'static str, &'static str)],
     /// The names by the numbers of the pads, if those are all that is known.
     numbers: &'static [&'static str],
+    /// Pins of the processor that a resistor on the board holds high, for its button, and how many ohms that has.
+    pub holds: &'static [(usize, f64)],
+    /// Its USB socket leads to the processor itself, and not to a chip beside it.
+    pub talks: bool,
     /// What of it isn't simulated.
     pub lacks: &'static str,
 }
@@ -85,6 +89,63 @@ const ARDUINO: &[(&str, &str)] = &[
     ("D12", "PB4"), ("D13", "PB5"), ("A0", "PC0"), ("A1", "PC1"), ("A2", "PC2"), ("A3", "PC3"), ("A4", "PC4"),
     ("A5", "PC5"), ("A6", "ADC6"), ("A7", "ADC7"), ("RST", "PC6"), ("RESET", "PC6"),
 ];
+
+const PILL_LAMP: &[Lamp] = &[lamp(45, BLUE, 2.8, 510.0, true)];
+const NUCLEO_LAMP: &[Lamp] = &[lamp(5, GREEN, 2.0, 510.0, false)];
+
+/// Those of WeAct with an STM32F4. Their socket for USB gives its 5 V to the pins as they are.
+const fn pill(names: &'static [&'static str], chip: &'static str) -> Ready {
+    Ready {
+        names,
+        chip,
+        quartz: 25e6,
+        rails: &[VOLTS_5, VOLTS_3],
+        ways: &[(0, 1, Way::Linear(3.3, 0.2))],
+        usb: Some(0),
+        core: (1, 0.03, 0.05),
+        rest: Some((1, 1500.0)),
+        gives: 0.3,
+        lamps: PILL_LAMP,
+        pins: &[("R", "NRST"), ("NR", "NRST"), ("RST", "NRST"), ("RESET", "NRST")],
+        numbers: &[],
+        holds: &[],
+        talks: true,
+        lacks: "",
+    }
+}
+
+/// The small Nucleo boards of ST. A second chip on them gives the clock, and has the USB socket.
+const fn nucleo(names: &'static [&'static str], chip: &'static str) -> Ready {
+    Ready {
+        names,
+        chip,
+        quartz: 8e6,
+        rails: &[&["VIN"], VOLTS_5, &["3V3", "+3V3", "3.3V", "+3.3V", "VDD", "IOREF"], &["U5V"], &["E5V"]],
+        ways: &[
+            (3, 1, Way::Wire),
+            (4, 1, Way::Wire),
+            (0, 1, Way::Linear(5.0, 1.1)),
+            (1, 2, Way::Linear(3.3, 0.2)),
+        ],
+        usb: Some(3),
+        core: (2, 0.02, 0.05),
+        // The chip beside it and its lamps.
+        rest: Some((1, 125.0)),
+        gives: 0.5,
+        lamps: NUCLEO_LAMP,
+        pins: &[
+            ("D0", "PA3"), ("D1", "PA2"), ("D2", "PA10"), ("D3", "PB3"), ("D4", "PB5"), ("D5", "PB4"), ("D6", "PB10"),
+            ("D7", "PA8"), ("D8", "PA9"), ("D9", "PC7"), ("D10", "PB6"), ("D11", "PA7"), ("D12", "PA6"), ("D13", "PA5"),
+            ("D14", "PB9"), ("D15", "PB8"), ("A0", "PA0"), ("A1", "PA1"), ("A2", "PA4"), ("A3", "PB0"), ("A4", "PC1"),
+            ("A5", "PC0"), ("SDA", "PB9"), ("SCL", "PB8"), ("RESET", "NRST"), ("RST", "NRST"),
+        ],
+        numbers: &[],
+        // The button.
+        holds: &[(45, 4700.0)],
+        talks: false,
+        lacks: "",
+    }
+}
 
 const ALL: &[Ready] = &[
     Ready {
@@ -104,6 +165,8 @@ const ALL: &[Ready] = &[
             "3V3", "AREF", "A0", "A1", "A2", "A3", "A4", "A5", "A6", "A7", "+5V", "RESET", "GND", "VIN",
         ],
         lacks: "",
+        holds: &[],
+        talks: false,
     },
     Ready {
         names: &["ARDUINOUNOR3", "ARDUINOUNOR2", "ARDUINOUNO"],
@@ -122,6 +185,8 @@ const ALL: &[Ready] = &[
             "D2", "D3", "D4", "D5", "D6", "D7", "D8", "D9", "D10", "D11", "D12", "D13", "GND", "AREF", "A4", "A5",
         ],
         lacks: "",
+        holds: &[],
+        talks: false,
     },
     Ready {
         names: &["ARDUINOPROMINI", "PROMINI"],
@@ -137,6 +202,8 @@ const ALL: &[Ready] = &[
         pins: ARDUINO,
         numbers: &[],
         lacks: "",
+        holds: &[],
+        talks: false,
     },
     Ready {
         names: &["RASPBERRYPIPICOW", "RPIPICOW", "PICOW"],
@@ -153,6 +220,8 @@ const ALL: &[Ready] = &[
         lacks: "its Wi-Fi and the lamp behind that aren't simulated",
         pins: &[],
         numbers: &[],
+        holds: &[],
+        talks: true,
     },
     Ready {
         names: &["RASPBERRYPIPICO", "RPIPICO", "PICO"],
@@ -168,6 +237,8 @@ const ALL: &[Ready] = &[
         pins: &[],
         numbers: &[],
         lacks: "",
+        holds: &[],
+        talks: true,
     },
     Ready {
         names: &["XIAORP2040"],
@@ -191,6 +262,8 @@ const ALL: &[Ready] = &[
         ],
         numbers: &[],
         lacks: "",
+        holds: &[],
+        talks: true,
     },
     Ready {
         names: &["BLUEPILL"],
@@ -206,8 +279,31 @@ const ALL: &[Ready] = &[
         pins: &[("R", "NRST"), ("RST", "NRST"), ("RESET", "NRST"), ("RES", "NRST")],
         numbers: &[],
         lacks: "",
+        holds: &[],
+        talks: false,
     },
+    pill(&["BLACKPILLF401CC", "BLACKPILLSTM32F401CC", "STM32F401CCU6BLACKPILL", "STM32F401CCBLACKPILL", "F401CCBLACKPILL"], "STM32F401CC"),
+    pill(&["BLACKPILLF401CE", "BLACKPILLSTM32F401CE", "STM32F401CEU6BLACKPILL", "STM32F401CEBLACKPILL", "F401CEBLACKPILL"], "STM32F401CE"),
+    pill(&["BLACKPILL", "WEACTF411", "MINISTM32F4X1", "MINIF4"], "STM32F411CE"),
+    nucleo(&["NUCLEO64F401RE", "NUCLEOF401RE"], "STM32F401RE"),
+    nucleo(&["NUCLEO64F410RB", "NUCLEOF410RB"], "STM32F410RB"),
+    nucleo(&["NUCLEO64F411RE", "NUCLEOF411RE"], "STM32F411RE"),
+    nucleo(&["NUCLEO64F446RE", "NUCLEOF446RE"], "STM32F446RE"),
+    nucleo(&["NUCLEO64F103RB", "NUCLEOF103RB"], "STM32F103RB"),
 ];
+
+/// Whether what stands behind the name of a board with an STM32F4 says only how it is built. There was a black one
+/// with the chip of the blue one, too.
+fn is_only_more(mut rest: &str) -> bool {
+    const MORE: [&str; 23] = [
+        "STM32F411", "STM32", "F411", "F4", "CEU6", "CCU6", "CE", "U6", "T6", "V20", "V30", "V31", "V2", "V3", "2", "WEACT",
+        "BOARD", "MODULE", "SOCKET", "DIP", "PARTLIKE", "ARDUINO", "MORPHO",
+    ];
+    while let Some(less) = MORE.iter().find_map(|m| rest.strip_prefix(m)) {
+        rest = less;
+    }
+    rest.is_empty()
+}
 
 /// The ready board that a part is, by its names in capitals.
 pub(crate) fn of_name(names: &str) -> Option<&'static Ready> {
@@ -218,6 +314,9 @@ pub(crate) fn of_name(names: &str) -> Option<&'static Ready> {
                 // What stands behind says how it is built, or that it is quite another one.
                 let Some(rest) = word.find(name).map(|k| &word[k + name.len()..]) else { return false };
                 let is_whole = name.len() > 5 || word.starts_with(name);
+                if r.chip.starts_with("STM32F4") || name.starts_with("NUCLEO") {
+                    return is_whole && is_only_more(rest);
+                }
                 is_whole && ["", "X", "3X", "0", "W", "H", "WH", "V3", "V30", "SMD", "DIP", "COMMON", "DEBUG", "WDEBUG", "EXTENSIVE", "WEXTENSIVE", "BOARD", "MODULE", "SOCKET", "STM32F103C", "STM32F103C8", "STM32F103C8T6", "STM32"].contains(&rest)
                     || is_whole && rest.starts_with("COMMON")
             })
@@ -364,6 +463,11 @@ impl Builder<'_> {
                 self.add(part, resistor, [middle, ground]);
             }
         }
+        for &(pin, ohms) in own.holds {
+            if let Some(pad) = v.ready_pad(part, own, pin) {
+                self.add(part, Does::Resistor { ohms }, [end(rail), End::Pad(pad)]);
+            }
+        }
         let volts = own.ways.iter().rev().find_map(|w| match w.2 {
             Way::Linear(volts, _) | Way::Coil(volts) => Some(volts),
             _ => None,
@@ -448,12 +552,19 @@ mod tests {
             ("XIAO-RP2040-DIP", "RP2040"),
             ("BLUEPILL_STM32F103C", "STM32F103C8T6"),
             ("BLUE-PILL", "STM32F103C8T6"),
+            ("BLACKPILL", "STM32F411CE"),
+            ("WEACT_BLACKPILL_V3.1", "STM32F411CE"),
+            ("BLACKPILL_F411CE_V2.0", "STM32F411CE"),
+            ("BLACKPILL-F401CC", "STM32F401CC"),
+            ("STM32F401CCU6_BLACKPILL", "STM32F401CC"),
+            ("NUCLEO64-F411RE ST_MORPHO_CONNECTOR_144_STLINK", "STM32F411RE"),
+            ("NUCLEO-F446RE", "STM32F446RE"),
         ] {
             assert_eq!(of_name(names).map(|r| r.chip), Some(chip), "{names}");
         }
         for other in [
             "ARDUINO_NANO_EVERY", "ARDUINO_NANO_ESP32", "ARDUINO_NANO_RP2040_CONNECT", "RASPBERRYPI_PICO_2",
-            "RP2040", "PICOBLADE", "ARDUINO_UNO_R4", "ATMEGA328P-PU", "XIAO-RP2350",
+            "RP2040", "PICOBLADE", "ARDUINO_UNO_R4", "ATMEGA328P-PU", "XIAO-RP2350", "BLACKPILL_STM32F103C8T6", "NUCLEO144-F429ZI", "BLACKPILL_H750",
         ] {
             assert!(of_name(other).is_none(), "{other}");
         }
@@ -472,6 +583,10 @@ mod tests {
         assert_eq!((nano.leg("+5V", ""), nano.leg("VIN", ""), nano.leg("GND", "")), (None, None, None));
         let pill = of_name("BLUEPILL").unwrap();
         assert_eq!((pill.leg("PC13", ""), pill.leg("B12", ""), pill.leg("R", "")), (Some(Leg::Pin(45)), Some(Leg::Pin(28)), Some(Leg::Reset)));
+        let nucleo = of_name("NUCLEO64-F411RE").unwrap();
+        assert_eq!(nucleo.leg("STLINK_UART_TX/PA2", "73"), Some(Leg::Pin(2)));
+        assert_eq!((nucleo.leg("A2", ""), nucleo.leg("D13", ""), nucleo.leg("PH0", "")), (Some(Leg::Pin(4)), Some(Leg::Pin(5)), Some(Leg::Pin(112))));
+        assert_eq!((nucleo.leg("RESET", "14"), nucleo.leg("IOREF", "12")), (Some(Leg::Reset), None));
         let xiao = of_name("XIAO-RP2040").unwrap();
         assert_eq!(xiao.leg("GPIO26/ADC0/A0/D0", "1"), Some(Leg::Pin(26)));
         assert_eq!(xiao.leg("D10", ""), Some(Leg::Pin(3)));

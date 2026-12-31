@@ -1422,6 +1422,8 @@ impl<'a> Plan<'a> {
         let (up, down) = facts.sees;
         let sense =
             |node| Sense { node, ground, scale: Scale::Of(supply), up, down, is_high: false };
+        // D+ of those that need to know.
+        let is_data = |r: &PadRef| matches!(chip, Processor::Stm32(_)) && leg(*r) == Some(Leg::Pin(12));
         let mut brain = Brain {
             part,
             chip,
@@ -1437,7 +1439,8 @@ impl<'a> Plan<'a> {
             boot: None,
             joints: Vec::new(),
             tied: Vec::new(),
-            analog: [None; 16],
+            analog: [None; 40],
+            talks: ready.is_some_and(|own| own.talks) || pads.iter().any(|r| is_data(r) && v.on(v.net(*r)).len() > 1),
             reference: None,
             supply,
             load,
@@ -1489,6 +1492,11 @@ impl<'a> Plan<'a> {
                     let _ = writeln!(self.text, "Ra{part}r {node} {} 32k", power.low);
                     brain.reference = Some(self.nodes.at(&node));
                 }
+            }
+        }
+        for &(pin, _) in ready.iter().flat_map(|own| own.holds) {
+            if brain.joints.iter().all(|j| j.pin != pin) {
+                brain.tied.push((pin, true));
             }
         }
         // Lamps of a ready board at pins that don't come out.

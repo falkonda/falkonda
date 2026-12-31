@@ -83,6 +83,39 @@ enum Place {
     Other,
 }
 
+/// What a kind of chip takes: in milliamperes always and for each megahertz, while it works, while it waits, and
+/// for all of its parts. Then in microamperes in a deep sleep, with less of it awake, and switched off.
+struct Takes {
+    base: f64,
+    works: f64,
+    waits: f64,
+    parts: f64,
+    stops: f64,
+    rests: f64,
+    off: f64,
+}
+
+const fn takes(milli: [f64; 4], micro: [f64; 3]) -> Takes {
+    let ([base, works, waits, parts], [stops, rests, off]) = (milli, micro);
+    Takes { base, works, waits, parts, stops, rests, off }
+}
+
+/// In the order of [`Kind`], at 25 °C, with the program in the flash and its cache on.
+const TAKES: [Takes; 11] = [
+    // An F1 has its own.
+    takes([0.0; 4], [0.0; 3]),
+    takes([0.8, 0.128, 0.03, 0.10], [42.0, 10.0, 2.4]),
+    takes([2.0, 0.226, 0.065, 0.28], [450.0, 280.0, 2.5]),
+    takes([2.0, 0.226, 0.065, 0.28], [450.0, 280.0, 2.5]),
+    takes([0.8, 0.089, 0.025, 0.07], [48.0, 10.0, 2.4]),
+    takes([0.8, 0.1, 0.028, 0.10], [42.0, 9.0, 1.8]),
+    takes([0.8, 0.112, 0.03, 0.12], [50.0, 18.0, 2.4]),
+    takes([0.8, 0.112, 0.03, 0.14], [42.0, 15.0, 2.0]),
+    takes([2.0, 0.233, 0.06, 0.30], [400.0, 110.0, 2.5]),
+    takes([2.0, 0.167, 0.05, 0.22], [230.0, 50.0, 2.0]),
+    takes([2.0, 0.265, 0.06, 0.32], [400.0, 110.0, 2.5]),
+];
+
 #[derive(Clone, Debug)]
 pub(super) struct Parts {
     chip: Stm32,
@@ -266,6 +299,12 @@ impl Parts {
         }
     }
 
+    /// Whether there is a computer at the other end of its USB port.
+    pub fn plug(&mut self, is_there: bool, now: u64) {
+        self.usb.has_computer = is_there;
+        self.see_usb(now);
+    }
+
     /// What the computer at the USB port may see has changed.
     fn see_usb(&mut self, now: u64) {
         if self.usb.is_used() {
@@ -425,12 +464,15 @@ impl Parts {
     }
 
     pub fn need(&self, is_deep: bool) -> Need {
+        let takes = &TAKES[self.chip.kind as usize];
         if is_deep {
             let is_resting = self.power & 1 != 0;
-            return Need::flat(if self.is_off { 1.8e-6 } else if is_resting { 12e-6 } else { 42e-6 });
+            return Need::flat(1e-6 * if self.is_off { takes.off } else if is_resting { takes.rests } else { takes.stops });
         }
-        let parts = 0.05e-9 * self.clocks.clocked() * self.hz;
-        Need { works: 1.2e-3 + 0.1e-9 * self.hz + parts, waits: 0.6e-3 + 0.028e-9 * self.hz + parts }
+        let mega = self.hz / 1e6;
+        let parts = takes.parts * self.clocks.clocked() * mega;
+        let works = takes.works * if self.chip.kind == Kind::F401 && self.chip.flash > 0x4_0000 { 1.14 } else { 1.0 };
+        Need { works: 1e-3 * (takes.base + works * mega + parts), waits: 1e-3 * (takes.base / 2.0 + takes.waits * mega + parts) }
     }
 
     // Registers.

@@ -987,6 +987,12 @@ impl Arm {
     }
 
     /// Whether it does nothing until something wakes it.
+    /// Whether there is a computer at the other end of its USB port.
+    pub fn plug(&mut self, is_there: bool) {
+        self.parts.plug(is_there, self.core.now);
+        self.after();
+    }
+
     pub fn sleeps(&self) -> bool {
         self.core.sleeps
     }

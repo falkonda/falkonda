@@ -468,7 +468,7 @@ impl Usb {
             }
             0x104..=0x114 => w.rooms[(at as usize - 0x100) / 4],
             0x800 => w.device,
-            0x804 => w.control & 0x3 | (w.control & 0xC) | w.control & 0x870,
+            0x804 => w.control,
             0x808 => 3 << 1 | u32::from(!self.host.has_frames()) | (self.host.frame as u32 & 0x3FFF) << 8,
             0x810 => w.listens_in,
             0x814 => w.listens_out,

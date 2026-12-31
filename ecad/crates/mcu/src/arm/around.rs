@@ -193,6 +193,13 @@ impl Around {
         }
     }
 
+    /// Whether there is a computer at the other end of its USB port.
+    pub fn plug(&mut self, is_there: bool, now: u64) {
+        if let Around::Four(p) = self {
+            p.plug(is_there, now);
+        }
+    }
+
     /// The moment at which something happens while its clock stands still.
     pub fn next_moment(&self) -> f64 {
         match self {
