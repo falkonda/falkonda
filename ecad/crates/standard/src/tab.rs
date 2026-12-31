@@ -1,5 +1,5 @@
 //! Power parts with leads through the board and a tab for the screw: TO-220, the same all in plastic
-//! (TO-220F), and TO-247. Upright, or lying with the tab down or up.
+//! (TO-220F), TO-247 and TO-126. Upright, or lying with the tab down or up. TO-251 and TO-262 are upright only.
 
 use crate::draw::{Page, ROOM, mm};
 use std::fmt::Write;
@@ -23,12 +23,21 @@ struct Case {
     /// part of the leads.
     bend: f64,
     screw: [f64; 2],
+    /// How thick the metal at the back is.
+    metal: f64,
+    leads: &'static [u32],
+    ways: &'static [&'static str],
 }
+
+const UP: &[&str] = &["Vertical"];
+const WAYS: &[&str] = &["Vertical", "Horizontal_TabDown", "Horizontal_TabUp"];
 
 /// Vishay TO-220AB (92506) and TO-220AC (95221), JEDEC; Alpha & Omega TO-220F (PO-00059) and TO-247
 /// (PO-00146) with Nexperia SOT429-2. The sheets don't say in words whether they measure to the
 /// middle or to the face of a lead, so the body reaches as far as either would let it.
-const CASES: [Case; 3] = [
+/// TO-126: Diodes TO126 and NXP SOT32, leads up to 0.88 by 0.60 mm, 1.07 mm from corner to corner, too much for
+/// KiCad's holes of 1.0 mm. TO-251 and TO-262: MCC.
+const CASES: [Case; 6] = [
     Case {
         name: "TO-220",
         pitch: 2.54,
@@ -41,6 +50,9 @@ const CASES: [Case; 3] = [
         tab: Some(9.02),
         bend: 4.05,
         screw: [16.66, 3.5],
+        metal: 1.34,
+        leads: &[2, 3],
+        ways: WAYS,
     },
     Case {
         name: "TO-220F",
@@ -54,6 +66,9 @@ const CASES: [Case; 3] = [
         tab: None,
         bend: 3.0,
         screw: [15.8, 3.5],
+        metal: 1.34,
+        leads: &[2, 3],
+        ways: WAYS,
     },
     Case {
         name: "TO-247",
@@ -67,14 +82,64 @@ const CASES: [Case; 3] = [
         tab: None,
         bend: 4.5,
         screw: [19.86, 3.6],
+        metal: 1.34,
+        leads: &[2, 3],
+        ways: WAYS,
+    },
+    Case {
+        name: "TO-126",
+        pitch: 2.28,
+        lead: [0.88, 0.6],
+        hole: 1.2,
+        pad: [1.71, 1.8],
+        wide: 8.2,
+        high: 11.2,
+        reach: [1.84, 1.84],
+        tab: None,
+        bend: 3.8,
+        screw: [11.1, 3.2],
+        metal: 0.0,
+        leads: &[3],
+        ways: WAYS,
+    },
+    Case {
+        name: "TO-251",
+        pitch: 2.29,
+        lead: [0.7, 0.58],
+        hole: 1.1,
+        pad: [1.7175, 1.8],
+        wide: 6.65,
+        high: 7.0,
+        reach: [1.35, 1.35],
+        tab: None,
+        bend: 0.0,
+        screw: [0.0, 0.0],
+        metal: 0.58,
+        leads: &[2, 3],
+        ways: UP,
+    },
+    Case {
+        name: "TO-262",
+        pitch: 2.54,
+        lead: [0.8, 0.47],
+        hole: 1.1,
+        pad: [1.905, 2.0],
+        wide: 10.2,
+        high: 10.0,
+        reach: [3.2, 2.1],
+        tab: None,
+        bend: 0.0,
+        screw: [0.0, 0.0],
+        metal: 1.3,
+        leads: &[3],
+        ways: UP,
     },
 ];
 
 pub(crate) fn all() -> Vec<(String, String)> {
-    let ways = ["Vertical", "Horizontal_TabDown", "Horizontal_TabUp"];
     let one = |case: &Case| {
-        let file = |leads: u32| ways.map(|way| case.file(leads, way));
-        [file(2), file(3)].concat()
+        let file = |&leads: &u32| case.ways.iter().map(move |way| case.file(leads, way));
+        case.leads.iter().flat_map(file).collect::<Vec<_>>()
     };
     CASES.iter().flat_map(one).collect()
 }
@@ -118,8 +183,10 @@ impl Case {
         let clear = tall / 2.0 + 0.26;
         if is_up {
             // The metal at the back.
-            let metal = from + 1.34;
-            page.line((left, metal), (right, metal), 0.1, "F.Fab");
+            let metal = from + self.metal;
+            if self.metal > 0.0 {
+                page.line((left, metal), (right, metal), 0.1, "F.Fab");
+            }
             let (a, b) = (left - 0.11, right + 0.11);
             let (up, down) = (from - 0.11, to + 0.11);
             // The large pads reach out from under the body.
@@ -138,7 +205,7 @@ impl Case {
             page.line((a, up), (a, down), 0.12, "F.SilkS");
             page.line((b, up), (b, down), 0.12, "F.SilkS");
             // The back, where the pads leave room for it.
-            if -metal >= clear {
+            if self.metal > 0.0 && -metal >= clear {
                 page.line((a, metal), (b, metal), 0.12, "F.SilkS");
             }
         } else {

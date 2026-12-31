@@ -16,12 +16,15 @@ mod hole;
 mod idc;
 mod jst;
 mod lead;
+mod led;
+mod metal;
 mod molex;
 mod plug;
 mod power;
 mod probe;
 mod qfn;
 mod qfp;
+mod small;
 mod so;
 mod son;
 mod sot;
@@ -152,6 +155,7 @@ pub fn libraries() -> Vec<Library> {
             description: "LEDs that lie on the board",
             footprints: chip::leds(),
         },
+        Library { name: "LED_THT", description: "LEDs with legs", footprints: led::all() },
         Library {
             name: "Package_TO_SOT_SMD",
             description: "Transistors and small chips that lie on the board",
@@ -160,7 +164,7 @@ pub fn libraries() -> Vec<Library> {
         Library {
             name: "Package_TO_SOT_THT",
             description: "Transistors with leads through the board",
-            footprints: tab::all(),
+            footprints: [tab::all(), metal::all(), small::all()].concat(),
         },
         Library {
             name: "Package_DFN_QFN",
