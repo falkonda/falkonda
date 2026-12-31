@@ -199,6 +199,7 @@ mod stand_in;
 pub mod remarks;
 pub mod switch_on;
 pub mod broken;
+mod cased;
 mod encased;
 pub mod start;
 pub mod text;

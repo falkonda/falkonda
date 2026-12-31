@@ -33,6 +33,7 @@ Everything the window does is also a command. `ecad help` lists all of them. The
 | `ecad pairs BOARD [NET]` | where one line of a pair falls behind, `--mend` puts it right there; `--zigzag` or `--turn 10` against the glass in the board, `--material` for another one |
 | `ecad first BOARD` | where to measure on the real board, and what is broken |
 | `ecad case BOARD CASE.step` | whether plugs, buttons and lamps meet their openings, what is in the way, and how warm it gets in the case |
+| `ecad case PRODUCT CASE.step` | all boards of a product in one case: what is in the way, which cable is too short, and how they warm each other |
 | `ecad ages BOARD` | what wears out first and when: relays, fans, batteries, lamps, memories, plugs; `--often K1=20/day`, `--on 8` hours a day |
 | `ecad conducted BOARD` | noise that switching supplies send back into the cable, and the smallest filter against it; `--draw` puts it into the schematic. Comes with the version after 0.7.0 |
 | `ecad shocks BOARD` | what sparks from hands and coils that are switched off break, and what protects it |

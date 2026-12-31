@@ -240,7 +240,7 @@ commands! {
     Pairs "Differential pair check" "Alt F7" Check Pairs Board Parts "Where one line of a pair falls behind, and buttons that mend it",
     Signals "Signal integrity and EMC" "Shift F7" Check Radio Board Parts "Do clocks ring, does fast data arrive, and how loud is it for FCC and CE",
     Encase "Check in enclosure" "Shift F5" Check Encase Board Parts "Do plugs meet their openings, is a part in the way, how warm does it get",
-    Product "Multi-board assembly" "" Check Product Any Design "Which plug goes to which board, and the cables between them",
+    Product "Multi-board assembly" "" Check Product Any Design "Which plug goes to which, the cables, and whether all boards fit into one case",
     Remarks "Comments" "Shift F9" Check Remark Any Design "Say something about a place. Others answer there, and tick it off",
     Review "Design review" "" Check Review Any Design "The list to go through before the board is made: what no program can see",
     Differs "Compare versions" "" Check Differs Any Design "What has changed against an earlier version or another file",

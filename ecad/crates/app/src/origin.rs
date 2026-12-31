@@ -526,7 +526,7 @@ const WORDS: &[(Command, &[Origin], &[&str])] = &[
     (Command::Drawings, &[], &["Fabrication drawing", "Assembly drawing", "Drill drawing", "Dimension drawing", "Fab notes", "Title block"]),
     (Command::Drawings, &[Altium], &["Draftsman", "Board Assembly View"]),
     (Command::Drawings, &[OrCad], &["Drill Chart", "Cross Section Chart"]),
-    (Command::Product, &[], &["Multi-board", "System", "Harness", "Cable", "Wiring", "Interconnect", "Backplane", "Board to board"]),
+    (Command::Product, &[], &["Multi-board", "System", "Harness", "Cable", "Wiring", "Interconnect", "Backplane", "Board to board", "Several boards in one case", "Enclosure", "Stacked boards", "Assembly"]),
     (Command::Product, &[Altium], &["Multi-board Schematic", "Multi-board Assembly", "Harness Design"]),
     (Command::Product, &[Pads], &["System Designer"]),
     (Command::Make, &[KiCad], &["Plot"]),

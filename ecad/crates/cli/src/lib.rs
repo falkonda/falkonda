@@ -28,6 +28,7 @@ mod edge;
 mod eye;
 mod noise;
 mod quality;
+mod packed;
 mod pairs;
 mod returns;
 mod vna;
@@ -211,6 +212,11 @@ ecad: tools for KiCad boards and schematics
       --load U1=2W              and --supply, --around, --wind and --variant, as for `ecad simulate`
       --no-warmth  --all        only what fits; also all pieces, places and parts
       --keep  --json            keep it beside the board (BOARD.ecad_case); all of it for other programs
+  ecad case PRODUCT.ecad_product [CASE.step]   all boards of a product in one case: also what boards do to each other,
+                                which cable is too short or has no room, and how they warm each other
+      --board eye               which board --place, --find, --move, --turn, --flip and --at mean
+      --outside eye  --inside eye   a board that is not in this case; one that is after all
+      --pad main.U1  --load main.U1=2W   parts are named with their board
   ecad conducted BOARD          noise that switching converters send back into the supply cable, from 150 kHz to
                                 30 MHz, against the limits of CISPR 32 and 25, and the smallest EMI filter that
                                 brings it below without making the supply unstable. An estimate, never a pass
