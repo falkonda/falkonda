@@ -36,6 +36,8 @@ enum Base {
     /// What git could not merge by itself.
     Other(String),
     File(PathBuf),
+    /// Gerber files, drill files or ODB++: one of them, all packed, or their folder.
+    Factory(PathBuf),
 }
 
 impl Base {
@@ -49,6 +51,7 @@ impl Base {
             }
             Base::Other(id) => ("The other side of the merge".to_owned(), format!("git {id}. The file has yours where both changed the same")),
             Base::File(f) => (f.file_name().unwrap_or_default().to_string_lossy().into_owned(), "Another file".to_owned()),
+            Base::Factory(f) => (f.file_name().unwrap_or_default().to_string_lossy().into_owned(), "Files for a factory, beside those that would be made of yours".to_owned()),
         }
     }
 
@@ -59,6 +62,7 @@ impl Base {
             Base::Commit(c) => State::of_git(path, &c.id),
             Base::Other(id) => State::of_git(path, id),
             Base::File(f) => State::open(f),
+            Base::Factory(_) => Err("this has no design in it".to_owned()),
         }
     }
 
@@ -69,20 +73,23 @@ impl Base {
             Base::Commit(c) => ecad_diff::git_texts(path, &c.id),
             Base::Other(id) => ecad_diff::git_texts(path, id),
             Base::File(f) => ecad_diff::file_texts(f),
+            Base::Factory(_) => Err("files for a factory have no design in them".to_owned()),
         }
     }
 
     /// Somebody else's work, and not an earlier state of this one.
     fn is_theirs(&self) -> bool {
-        matches!(self, Base::File(_) | Base::Other(_))
+        matches!(self, Base::File(_) | Base::Other(_) | Base::Factory(_))
     }
 }
 
 /// What the design was like, ready to be drawn.
 struct Old {
     base: Base,
+    /// Of files for a factory, the areas that differ, those on both sides.
     doc: Document,
     project: Option<String>,
+    layers: Option<Box<ecad_gerber::set::Set>>,
 }
 
 type Content = (PathBuf, String);
@@ -166,7 +173,17 @@ enum Now {
     Pages(Box<ecad_schematic::Design>),
 }
 
-fn compare(old: &Old, now: &Now, path: &Path) -> (Vec<Change>, Vec<(usize, usize)>) {
+fn compare(old: &mut Old, now: &Now, path: &Path) -> Result<(Vec<Change>, Vec<(usize, usize)>), String> {
+    if let (Some(layers), Now::Board(board)) = (&old.layers, now) {
+        let name = path.file_stem().unwrap_or_default().to_string_lossy();
+        let found = ecad_diff::beside(board, &name, layers)?;
+        old.doc = Document::new(path.to_owned(), found.board);
+        return Ok((found.changes, vec![(0, 0)]));
+    }
+    Ok(designs(old, now, path))
+}
+
+fn designs(old: &Old, now: &Now, path: &Path) -> (Vec<Change>, Vec<(usize, usize)>) {
     match (now, &old.doc.pages) {
         (Now::Pages(new), Some(p)) => (ecad_diff::designs(&p.design, new), ecad_diff::same_sheets(&p.design, new)),
         (Now::Board(new), None) => {
@@ -182,6 +199,15 @@ fn compare(old: &Old, now: &Now, path: &Path) -> (Vec<Change>, Vec<(usize, usize
 }
 
 fn load(base: Base, path: &Path) -> Result<Box<Old>, (Base, String)> {
+    if let Base::Factory(files) = &base {
+        return match layers(files) {
+            Ok(set) => {
+                let doc = Document::new(path.to_owned(), set.1);
+                Ok(Box::new(Old { base, doc, project: None, layers: Some(Box::new(set.0)) }))
+            }
+            Err(e) => Err((base, e)),
+        };
+    }
     let state = match base.read(path) {
         Ok(state) => state,
         Err(e) => return Err((base, e)),
@@ -190,7 +216,18 @@ fn load(base: Base, path: &Path) -> Result<Box<Old>, (Base, String)> {
         What::Board(b) => Document::new(path.to_owned(), *b),
         What::Pages(d) => Document::schematic(path.to_owned(), *d),
     };
-    Ok(Box::new(Old { base, doc, project: state.project }))
+    Ok(Box::new(Old { base, doc, project: state.project, layers: None }))
+}
+
+/// What is in files for a factory, with an empty board to draw on.
+fn layers(files: &Path) -> Result<(ecad_gerber::set::Set, Board), String> {
+    let all = ecad_gerber::open::open(files).map_err(|e| e.to_string())?.unwrap_or_default();
+    let mut all = all.into_iter();
+    match (all.next(), all.next()) {
+        (Some(one), None) => Ok((one, Board::parse("(kicad_pcb (version 20241229) (layers (0 \"F.Cu\" signal) (2 \"B.Cu\" signal)))".to_owned()).map_err(|e| e.to_string())?)),
+        (None, _) => Err("there are no Gerber files, drill files or ODB++ in it".to_owned()),
+        _ => Err("it has the files of several boards. Take the folder or the zip of one".to_owned()),
+    }
 }
 
 /// Files by their places beside the first one, which can have another name on the other side.
@@ -280,9 +317,14 @@ impl Differs {
         note.clashes.iter().filter(|c| !is_settled(c)).collect()
     }
 
+    /// Whether it is compared with files for a factory.
+    fn is_factory(&self) -> bool {
+        self.old.as_ref().is_some_and(|o| o.layers.is_some())
+    }
+
     /// Whether anything differs that a board could behave differently by.
     fn does_other(&self) -> bool {
-        self.found.iter().flatten().any(|c| !c.only_looks && c.kind != Kind::Drawings)
+        !self.is_factory() && self.found.iter().flatten().any(|c| !c.only_looks && c.kind != Kind::Drawings)
     }
 
     fn visible(&self, c: &Change) -> bool {
@@ -336,10 +378,15 @@ impl App {
     /// Compares with this file, if one was asked for.
     pub(crate) fn take_other(&mut self, file: &Path) -> bool {
         let is_design = file.extension().is_some_and(|e| e == "kicad_pcb" || e == "kicad_sch");
-        if !std::mem::take(&mut self.differs.asks) || !self.shows_differs() || !is_design {
+        if !std::mem::take(&mut self.differs.asks) || !self.shows_differs() {
             return false;
         }
-        self.begin_differs(Some(Base::File(file.to_owned())));
+        let base = match () {
+            () if is_design => Base::File(file.to_owned()),
+            () if ecad_formats::goes_to_factory(file) => Base::Factory(file.to_owned()),
+            () => return false,
+        };
+        self.begin_differs(Some(base));
         true
     }
 
@@ -442,7 +489,7 @@ impl App {
         let is_new = self.differs.found.is_none() || !self.differs.seen.is(doc, None);
         if is_new
             && !self.has_hands_full()
-            && let Some(old) = self.differs.old.take()
+            && let Some(mut old) = self.differs.old.take()
         {
             if old.doc.is_schematic() != doc.is_schematic() {
                 self.differs.trouble = Some("A board and a schematic cannot be compared".to_owned());
@@ -456,10 +503,13 @@ impl App {
             let (send, work) = channel();
             let (wake, path) = (self.wake.clone(), doc.path.clone());
             std::thread::spawn(move || {
-                let (found, sheets) = compare(&old, &now, &path);
+                let found = compare(&mut old, &now, &path);
                 // Whoever changes the board next need not copy it.
                 drop(now);
-                let _ = send.send(News::Found(old, found, sheets));
+                let _ = send.send(match found {
+                    Ok((found, sheets)) => News::Found(old, found, sheets),
+                    Err(why) => News::No(old.base, why),
+                });
                 drop(send);
                 wake();
             });
@@ -556,7 +606,12 @@ impl App {
         if d.found.is_none() || d.drawn.as_ref().is_some_and(|l| l.sheet == sheet) {
             return;
         }
-        let new = doc.drawn_as(&d.places(sheet, true));
+        let is_factory = d.is_factory();
+        let new = d.places(sheet, true);
+        let new = match &d.old {
+            Some(old) if is_factory => old.doc.drawn_as(&new),
+            _ => doc.drawn_as(&new),
+        };
         let before = d.sheets.iter().find(|s| s.1 == sheet).map(|s| s.0);
         let nodes = before.map(|s| d.places(s, false)).unwrap_or_default();
         let mut gone = Vec::new();
@@ -569,6 +624,7 @@ impl App {
         let scene = |doc: &Document, t: &[Target]| (!t.is_empty()).then(|| doc.extract(t));
         let fills = |doc: &Document, t: &[Target]| t.iter().any(|t| doc.is_fill(*t));
         let old = d.old.as_ref().map(|o| &o.doc);
+        let doc = old.filter(|_| is_factory).unwrap_or(doc);
         d.drawn = Some(Lit {
             sheet,
             new: scene(doc, &new),
@@ -611,6 +667,7 @@ impl App {
         self.show_sheet(sheet);
         self.light_differs();
         let (Some(doc), Some(old)) = (&self.doc, &self.differs.old) else { return };
+        let doc = if self.differs.is_factory() { &old.doc } else { doc };
         let nodes = self.differs.places(sheet, true);
         let mut area = doc.bounds_of(&doc.drawn_as(&nodes));
         if let Some(before) = self.differs.sheets.iter().find(|s| s.1 == sheet) {
@@ -631,7 +688,8 @@ impl App {
             tree.args(tree.root()).any(|n| n == p.node)
         };
         let has_page = |p: &Place| self.differs.sheets.iter().any(|s| s.0 == p.sheet);
-        !matches!(c.kind, Kind::Connections | Kind::Sheets | Kind::Rules | Kind::Build)
+        old.layers.is_none()
+            && !matches!(c.kind, Kind::Connections | Kind::Sheets | Kind::Rules | Kind::Build)
             && !(c.old.is_empty() && c.new.is_empty())
             && c.old.iter().all(|p| is_item(&old.doc, p) && has_page(p))
             && c.new.iter().all(|p| is_item(doc, p))
@@ -746,7 +804,7 @@ impl App {
                 pressed = Some(Pressed::Choose);
             }
             let words = match d.choices.is_empty() {
-                true => "There is no earlier state yet. Each time you save, what was there before is kept. Until then, take another file.",
+                true => "There is no earlier state yet. Each time you save, what was there before is kept. Until then, take another file: a board, or what a factory got.",
                 false => "Compare with which state?",
             };
             let h = ui.paragraph(rest.inset(14.0, 0.0), words, STEP, small);
@@ -837,7 +895,9 @@ impl App {
         }
         let mut key = rest.cut_top(STEP).inset(14.0, 0.0);
         rest.cut_top(GAP);
-        let labels = if is_theirs { ["Yours", "Theirs"] } else { ["New", "As it was"] };
+        let labels = if d.is_factory() {
+            ["Only on yours", "Only in the files"]
+        } else if is_theirs { ["Yours", "Theirs"] } else { ["New", "As it was"] };
         for (color, label) in [theme::FRESH, theme::GONE].into_iter().zip(labels) {
             let dot = key.cut_left(16.0);
             ui.fill(Area::new(dot.x, dot.y + 4.0, 8.0, 8.0), 2.0, color.on_panel());

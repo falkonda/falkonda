@@ -45,6 +45,7 @@ ecad-fill.workspace = true
 ecad-finish.workspace = true
 ecad-flex.workspace = true
 ecad-formats.workspace = true
+ecad-gerber.workspace = true
 ecad-migrate.workspace = true
 ecad-geom.workspace = true
 ecad-guide.workspace = true

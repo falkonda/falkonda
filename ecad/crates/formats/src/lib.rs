@@ -34,6 +34,9 @@ pub const ENDINGS: &[&str] = &[
     "gbr", "gtl", "gbl", "drl", "xln", "gbrjob", "tgz", "gz", "tar",
 ];
 
+/// The usual endings of files for a factory, alone or packed. Many programs have others.
+pub const FOR_FACTORY: &[&str] = &["gbr", "ger", "gtl", "gbl", "drl", "xln", "gbrjob", "zip", "tgz", "gz", "tar"];
+
 /// The report, in the folder of the project.
 const NOTES: &str = "import-notes.txt";
 
@@ -112,6 +115,11 @@ pub fn is_design(path: &Path) -> bool {
 /// Whether a packed file holds the files of a board for a factory.
 pub fn is_for_factory(path: &Path) -> bool {
     matches!(ecad_gerber::open::kind(path), Ok(Some(ecad_gerber::open::Kind::Packed)))
+}
+
+/// Whether a file or folder is for a factory: a layer, holes, or all of them packed.
+pub fn goes_to_factory(path: &Path) -> bool {
+    path.is_dir() || matches!(ecad_gerber::open::kind(path), Ok(Some(_)))
 }
 
 /// EasyEDA exports the schematic and the board of a design as `SCH_Name_2023-09-02.json` and

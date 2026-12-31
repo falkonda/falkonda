@@ -998,6 +998,7 @@ dependencies = [
  "ecad-flex",
  "ecad-formats",
  "ecad-geom",
+ "ecad-gerber",
  "ecad-guide",
  "ecad-heat",
  "ecad-helper",
@@ -1500,7 +1501,10 @@ version = "0.2.0"
 dependencies = [
  "dunce",
  "ecad-board",
+ "ecad-fab",
  "ecad-geom",
+ "ecad-gerber",
+ "ecad-poly",
  "ecad-schematic",
  "ecad-sexpr",
  "ecad-shape",

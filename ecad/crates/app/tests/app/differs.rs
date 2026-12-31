@@ -244,3 +244,44 @@ fn what_a_board_does_differently_stands_above_the_list() {
     assert!(does(&p).iter().any(|s| s == half), "{:#?}", does(&p));
     let _ = std::fs::remove_dir_all(folder);
 }
+
+/// The files for a factory of a board, as they lie in a folder.
+fn made(board: &str, folder: &std::path::Path) {
+    let board = ecad_board::Board::parse(board.to_owned()).unwrap();
+    let stamp = ecad_fab::Stamp::at(0);
+    let job = ecad_fab::Job { board: &board, name: "pair", stamp: &stamp };
+    std::fs::create_dir_all(folder).unwrap();
+    for file in ecad_fab::gerbers(&job, &ecad_fab::GerberOptions::to_make()) {
+        std::fs::write(folder.join(file.name), file.text).unwrap();
+    }
+}
+
+#[test]
+fn a_board_is_compared_with_what_a_factory_got() {
+    let folder = folder("factory");
+    let path = folder.join("pair.kicad_pcb");
+    std::fs::write(&path, PAIR).unwrap();
+    // They were made when one pad was larger.
+    made(&PAIR.replacen("(size 1 1)", "(size 1 1.5)", 1), &folder.join("sent"));
+    let mut p = Person::at(Document::open(&path).unwrap());
+    p.app.store = Some(Store::at(folder.join("kept")));
+    p.app.run(Command::Differs);
+    p.waits_until("one can choose", |p| p.app.place_of_button("compare with a file").is_some());
+    p.clicks_button("compare with a file");
+    p.does(Event::File(folder.join("sent")));
+    p.waits_until("it is compared", |p| p.app.differences().is_some());
+    assert_eq!(p.said(), ["F.Cu at 9.00, 30.00 mm: 0.000 mm² only on yours, 0.500 mm² only in the files"]);
+    let before = p.app.camera.pose();
+    p.app.show_difference(0);
+    p.wait(1.0);
+    assert!(p.app.camera.pose() != before);
+    assert!(p.app.place_of_button("bring back").is_none() && p.app.place_of_button("put together").is_none());
+
+    // One of the files brings the others along. Without the larger pad there is nothing to say.
+    made(PAIR, &folder.join("same"));
+    p.clicks_button("choose a state");
+    p.clicks_button("compare with a file");
+    p.does(Event::File(folder.join("same").join("pair-F_Cu.gtl")));
+    p.waits_until("it is the same", |p| p.app.differences().is_some_and(|d| d.is_empty()));
+    let _ = std::fs::remove_dir_all(folder);
+}

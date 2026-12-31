@@ -375,7 +375,9 @@ impl Desk {
                 }
                 Request::ChooseOther => {
                     let dialog = rfd::AsyncFileDialog::new().set_title("The design to compare with");
-                    self.ask(dialog.add_filter("Boards and schematics", &["kicad_pcb", "kicad_sch"]), None);
+                    let dialog = dialog.add_filter("Boards and schematics", &["kicad_pcb", "kicad_sch"]);
+                    let all = [ecad_formats::FOR_FACTORY, &["art", "pho", "gbx", "GTL", "GBL", "GBR", "TXT", "ART"]].concat();
+                    self.ask(dialog.add_filter("Gerber and drill files, ODB++, or a zip of them", &all).add_filter("All files", &["*"]), None);
                 }
                 Request::NameTable(name) => {
                     let dialog = rfd::AsyncFileDialog::new().set_title("Save the table of parts");
