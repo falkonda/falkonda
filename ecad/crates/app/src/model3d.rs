@@ -80,7 +80,7 @@ impl App {
         let name = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
         let read = match result.try_recv() {
             Err(TryRecvError::Empty) => return,
-            Err(TryRecvError::Disconnected) => Err("it could not be read".to_owned()),
+            Err(TryRecvError::Disconnected) => Err(crate::parts::FAULT.to_owned()),
             Ok(read) => read,
         };
         self.loosely.coming = None;

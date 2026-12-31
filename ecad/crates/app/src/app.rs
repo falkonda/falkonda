@@ -1232,7 +1232,7 @@ impl App {
             Command::ToGrid => self.line_up(Way::Grid),
             Command::PushAside => self.push_selected(),
             Command::Catch => self.choose_catch(),
-            Command::TurnView if self.in_space() => self.tell("In 3D you turn the board with the mouse".to_owned(), false),
+            Command::TurnView if self.in_space() => self.tell(say!("In 3D you turn the board with the mouse"), false),
             Command::TurnView => self.turn_view(),
             Command::Keep => self.keep_or_free(),
             Command::Repair => self.repair_all(),

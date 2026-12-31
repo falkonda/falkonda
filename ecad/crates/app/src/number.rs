@@ -167,7 +167,7 @@ impl App {
         page.rules.range = range.unwrap_or(rules.range);
         let choices = [("R1".to_owned(), 1), ("R01".to_owned(), 2), ("R001".to_owned(), 3), ("R0001".to_owned(), 4)];
         let (place, name) = line();
-        self.ui.text(name, Side::Left, "Leading zeros", body);
+        self.ui.text(name, Side::Left, say!("Leading zeros"), body);
         let digits = self.one_of("digits", place, &choices, rules.digits.max(1));
         page.rules.digits = digits.unwrap_or(rules.digits);
         if (page.which != which || page.rules != rules)

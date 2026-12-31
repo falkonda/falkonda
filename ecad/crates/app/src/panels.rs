@@ -1071,7 +1071,7 @@ impl App {
                         }
                     }
                     _ => {
-                        let used = ui.text(inner, Side::Right, e.kind, faint);
+                        let used = ui.text(inner, Side::Right, &e.kind, faint);
                         inner.cut_right(used + 12.0);
                         ui.text(inner, Side::Left, &e.note, text(theme::BODY, theme::QUIET));
                     }

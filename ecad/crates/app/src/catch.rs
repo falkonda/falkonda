@@ -1,6 +1,7 @@
 //! What the pointer catches: the points of the grid, how far apart they are, and pads, ends and middles near it.
 //! Alt leaves all of that off for a moment. Here it is said on the screen, and can be switched for good.
 
+use ecad_say::{Said, say};
 use crate::app::App;
 use crate::facts::Unit;
 use crate::input::Key;
@@ -104,39 +105,38 @@ impl App {
         let mut new = self.prefs.catch;
         let mut rest = area.inset(16.0, 14.0);
         let (body, quiet) = (text(theme::BODY, theme::TEXT), text(theme::SMALL, theme::QUIET));
-        self.ui.text(rest.cut_top(20.0), Side::Left, "Snap and grid", body.semibold());
+        self.ui.text(rest.cut_top(20.0), Side::Left, say!("Snap and grid"), body.semibold());
         rest.cut_top(8.0);
         if is_page {
-            let words = "Symbols and wires stay on a grid of 1.27 mm, as they meet nowhere else.";
+            let words = say!("Symbols and wires stay on a grid of 1.27 mm, as they meet nowhere else.");
             self.ui.paragraph(rest.cut_top(34.0), words, 17.0, quiet);
         } else {
-            if self.ui.check("catch the grid", rest.cut_top(26.0), "Points of the grid", new.to_grid) {
+            if self.ui.check("catch the grid", rest.cut_top(26.0), say!("Points of the grid"), new.to_grid) {
                 new.to_grid = !new.to_grid;
             }
             rest.cut_top(6.0);
             let is_mm = self.prefs.unit == Unit::Millimetre;
             let steps = if is_mm { STEPS_MM } else { STEPS_IN };
             let name = |s: Nm| if is_mm { format_mm(s) } else { format!("{:.0}", f64::from(s) / 25_400.0) };
-            let mut choices = vec![("Auto".to_owned(), None)];
-            choices.extend(steps.map(|s| (name(s), Some(s))));
+            let mut choices = vec![(say!("Auto"), None)];
+            choices.extend(steps.map(|s| (Said::measure(name(s)), Some(s))));
             if let Some(step) = self.one_of("grid step", rest.cut_top(30.0), &choices, new.step) {
                 new.step = step;
             }
-            let unit = if is_mm { "mm" } else { "thousandths of an inch" };
-            let words = format!("How far apart, in {unit}. Auto goes with the zoom.");
+            let words = if is_mm { say!("How far apart, in mm. Auto goes with the zoom.") } else { say!("How far apart, in thousandths of an inch. Auto goes with the zoom.") };
             self.ui.text(rest.cut_top(24.0), Side::Left, &words, quiet);
             rest.cut_top(4.0);
         }
-        let label = if is_page { "Pins, and ends of wires" } else { "Pads, and ends and middles of lines" };
+        let label = if is_page { say!("Pins, and ends of wires") } else { say!("Pads, and ends and middles of lines") };
         if self.ui.check("catch things", rest.cut_top(26.0), label, new.to_things) {
             new.to_things = !new.to_things;
         }
         rest.cut_top(6.0);
-        let words = "Hold Alt to leave both off for a moment.";
+        let words = say!("Hold Alt to leave both off for a moment.");
         self.ui.text(rest.cut_top(20.0), Side::Left, words, text(theme::SMALL, Color::from(theme::QUIET)));
         if !is_page {
             rest.cut_top(10.0);
-            if self.ui.check("push parts", rest.cut_top(26.0), "Parts make way for one that is put down", new.pushes) {
+            if self.ui.check("push parts", rest.cut_top(26.0), say!("Parts make way for one that is put down"), new.pushes) {
                 new.pushes = !new.pushes;
             }
         }

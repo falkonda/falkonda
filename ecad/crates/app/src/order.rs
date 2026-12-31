@@ -1,5 +1,6 @@
 //! The order of the sheets: numbered as they lie in each other, moved in the list, or typed at the box of a sheet.
 
+use ecad_say::{say, word};
 use crate::app::App;
 use crate::document::Document;
 use ecad_board::EditError;
@@ -32,12 +33,12 @@ impl App {
         let count = pages.design.sheets.len();
         let order = pages.design.sheets_by_depth();
         if count == 1 {
-            return self.tell("There is only one page".to_owned(), false);
+            return self.tell(say!("There is only one page"), false);
         }
         if self.put_sheets(&order) {
-            self.tell(format!("The {count} pages are numbered in their order. Drag one in the list of sheets to move it"), false);
+            self.tell(say!("The {count} pages are numbered in their order. Drag one in the list of sheets to move it"), false);
         } else if !self.refuses() {
-            self.tell("The pages are in their order already. Drag one in the list of sheets to move it".to_owned(), false);
+            self.tell(say!("The pages are in their order already. Drag one in the list of sheets to move it"), false);
         }
     }
 
@@ -51,7 +52,7 @@ impl App {
         let order = pages.design.sheets_with(sheet, to.max(1) + 1);
         if self.put_sheets(&order) {
             let number = to.max(1) + 1;
-            self.tell(format!("That is page {number} now. All others stay in their order"), false);
+            self.tell(say!("That is page {number} now. All others stay in their order"), false);
         }
     }
 
@@ -60,7 +61,7 @@ impl App {
             return false;
         }
         let Some(doc) = &mut self.doc else { return false };
-        match doc.order_sheets(order, "Order of the pages") {
+        match doc.order_sheets(order, word!("Order of the pages")) {
             Ok(false) => false,
             Ok(true) => {
                 self.behind = true;
@@ -68,7 +69,7 @@ impl App {
                 true
             }
             Err(e) => {
-                self.tell(format!("The order did not change: {e}"), true);
+                self.tell(say!("The order did not change: {e}"), true);
                 false
             }
         }

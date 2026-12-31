@@ -1,6 +1,7 @@
 //! The page with colours to choose from, for the window and for the design in it. Each choice is
 //! seen at once.
 
+use ecad_say::{Said, say};
 use crate::app::{App, Request};
 use crate::input::Key;
 use crate::prefs::Prefs;
@@ -131,7 +132,7 @@ impl Places {
         std::fs::create_dir_all(own).ok()?;
         let stem = path.file_stem()?.to_str()?;
         for n in 1..100 {
-            let name = if n == 1 { format!("{stem}.json") } else { format!("{stem} {n}.json") };
+            let name = if n == 1 { format!("{stem}.json") } else { ecad_say::plain!("{stem} {n}.json") };
             let to = own.join(name);
             match std::fs::read(&to) {
                 Ok(there) if there == text => return Some(to),
@@ -164,11 +165,11 @@ pub(crate) fn holds_colors(path: &Path) -> bool {
     is_colors(path) && read(path).is_ok()
 }
 
-fn read(path: &Path) -> Result<Look, String> {
+fn read(path: &Path) -> Result<Look, Said> {
     // Nothing that holds colours is that large.
     let size = std::fs::metadata(path).map_err(|e| e.to_string())?.len();
     if size > 1 << 20 {
-        return Err("This file is too large to hold colours".to_owned());
+        return Err(say!("This file is too large to hold colours"));
     }
     let mut look = Look::read(&std::fs::read_to_string(path).map_err(|e| e.to_string())?)?;
     if look.name == Look::kicad().name
@@ -191,7 +192,7 @@ impl App {
             Paints::File(path) => read(path),
         };
         self.look = Arc::new(look.unwrap_or_else(|e| {
-            self.tell(format!("The colours of the design could not be read: {e}"), true);
+            self.tell(say!("The colours of the design could not be read: {e}"), true);
             shade.look()
         }));
         self.wear();
@@ -216,7 +217,7 @@ impl App {
                 let path = self.color_places.keep(path).unwrap_or(path.to_owned());
                 self.set_colors(self.shade(), Paints::File(path));
                 self.open_colors();
-                self.tell(format!("The design has the colours of \"{}\" now", look.name), false);
+                self.tell(say!("The design has the colours of “{}” now", look.name), false);
             }
             Err(e) => self.tell(e, true),
         }
@@ -296,17 +297,17 @@ impl App {
         let w = (3.0 * CARD[0] + 2.0 * GAP + 44.0).min(window.w - 16.0);
         let across = (((w - 44.0 + GAP) / (CARD[0] + GAP)) as usize).max(1);
         let mut all = vec![
-            (Paints::Window, "As the window".to_owned(), Arc::new(self.shade().look())),
-            (Paints::KiCad, "KiCad".to_owned(), Arc::new(Look::kicad())),
+            (Paints::Window, say!("As the window"), Arc::new(self.shade().look())),
+            (Paints::KiCad, Said::same("KiCad"), Arc::new(Look::kicad())),
         ];
         all.extend(
             page.found
                 .iter()
-                .map(|f| (Paints::File(f.path.clone()), f.look.name.clone(), f.look.clone())),
+                .map(|f| (Paints::File(f.path.clone()), Said::name(f.look.name.clone()), f.look.clone())),
         );
         // One that is in use and lies elsewhere.
         if !all.iter().any(|a| a.0 == self.prefs.paints) {
-            all.push((self.prefs.paints.clone(), self.look.name.clone(), self.look.clone()));
+            all.push((self.prefs.paints.clone(), Said::name(self.look.name.clone()), self.look.clone()));
         }
         let rows = |n: usize| n.div_ceil(across) as f32 * (CARD[1] + GAP);
         // The program around this one goes with the system by itself.
@@ -322,12 +323,12 @@ impl App {
         let mut rest = area.inset(22.0, 16.0);
         let head = text(theme::BODY, theme::TEXT).semibold();
         let title = text(theme::TITLE, theme::TEXT).semibold();
-        self.ui.text(rest.cut_top(28.0), Side::Left, "Colours", title);
+        self.ui.text(rest.cut_top(28.0), Side::Left, say!("Colours"), title);
         let mut foot = rest.cut_bottom(theme::BUTTON);
         rest.cut_bottom(12.0);
-        close |= self.ui.main_button("Done", foot.cut_right(76.0));
+        close |= self.ui.main_button(say!("Done"), foot.cut_right(76.0));
         foot.cut_right(8.0);
-        let label = "Open a colour file…";
+        let label = say!("Open a colour file…");
         let open = Area { w: 160.0f32.min(foot.w), ..foot };
         if self.ui.side_button("open colours", open, label) {
             self.requests.push(Request::ChooseColors);
@@ -341,20 +342,20 @@ impl App {
                 let x = at.x + (i % across) as f32 * (CARD[0] + GAP);
                 Area::new(x, y + (i / across) as f32 * (CARD[1] + GAP), CARD[0], CARD[1])
             };
-            ui.text(Area::new(at.x, y, at.w, 20.0), Side::Left, "Window", head);
+            ui.text(Area::new(at.x, y, at.w, 20.0), Side::Left, say!("Window"), head);
             y += 26.0;
             if has_system {
                 let row = Area::new(at.x, y - 2.0, at.w, 26.0);
-                as_system ^= ui.check("as the system", row, "Dark or light, as the system is", as_system);
+                as_system ^= ui.check("as the system", row, say!("Dark or light, as the system is"), as_system);
                 y += line;
             }
             for (i, s) in Shade::ALL.into_iter().enumerate() {
-                if card(ui, place(i, y), s.name(), now.0 == s, |ui, a| window_sample(ui, a, s)) {
+                if card(ui, place(i, y), &Said::known(s.name()), now.0 == s, |ui, a| window_sample(ui, a, s)) {
                     shade = s;
                 }
             }
             y += rows(Shade::ALL.len()) + 4.0;
-            ui.text(Area::new(at.x, y, at.w, 20.0), Side::Left, "Schematic and board", head);
+            ui.text(Area::new(at.x, y, at.w, 20.0), Side::Left, say!("Schematic and board"), head);
             y += 26.0;
             for (i, (p, name, look)) in all.iter().enumerate() {
                 if card(ui, place(i, y), name, now.1 == *p, |ui, a| design_sample(ui, a, look)) {
@@ -362,7 +363,7 @@ impl App {
                 }
             }
             y += rows(all.len());
-            let note = "Colour files of KiCad on this computer are found automatically.";
+            let note = say!("Colour files of KiCad on this computer are found automatically.");
             let small = text(theme::SMALL, theme::QUIET);
             y += ui.paragraph(Area::new(at.x, y, at.w, 1e3), note, 17.0, small);
             y - at.y
@@ -383,8 +384,8 @@ impl App {
 }
 
 /// A picture with its name below. Gives `true` if it is clicked.
-fn card(ui: &mut Ui, area: Area, name: &str, on: bool, draw: impl FnOnce(&mut Ui, Area)) -> bool {
-    let r = ui.sense(id(("colours", name)), area);
+fn card(ui: &mut Ui, area: Area, name: &Said, on: bool, draw: impl FnOnce(&mut Ui, Area)) -> bool {
+    let r = ui.sense(id(("colours", name.english())), area);
     let mut words = area;
     let picture = words.cut_top(HIGH);
     let edge = if on || r.hovered { theme::TEXT } else { theme::CONTROL };
@@ -393,8 +394,8 @@ fn card(ui: &mut Ui, area: Area, name: &str, on: bool, draw: impl FnOnce(&mut Ui
     ui.clipped(picture, |ui| draw(ui, picture));
     let style = text(theme::SMALL, if on { theme::TEXT } else { theme::QUIET });
     words.cut_top(6.0);
-    let mut shown = name.to_owned();
-    while ui.width(&shown, style) > area.w && shown.pop().is_some() {
+    let mut shown = name.shown(&ui.language.clone()).into_owned();
+    while ui.width(ecad_say::Name(&shown), style) > area.w && shown.pop().is_some() {
         shown.truncate(shown.trim_end_matches(['…', ' ']).len());
         shown.push('…');
         if shown.chars().count() < 3 {

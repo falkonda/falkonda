@@ -25,7 +25,7 @@ impl Person {
 
     fn finds(&self, query: &str) -> Vec<(String, String)> {
         let found = search::find(self.app.doc.as_ref(), None, &self.app.names(), query);
-        found.into_iter().map(|e| (e.title, e.also)).collect()
+        found.into_iter().map(|e| (e.title.english().to_owned(), e.also.english().to_owned())).collect()
     }
 
     fn wires(&self) -> usize {

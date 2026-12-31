@@ -61,3 +61,13 @@ fn a_wrong_word_is_told_on_a_page_that_is_filled_in() {
     assert!(page.contains("File") && page.contains("Datei") && page.contains("language%20de"), "{page}");
     assert!(!p.app.reports_words());
 }
+
+#[test]
+fn a_tool_is_found_by_both_its_names() {
+    use ecad_app::search::{self, Action};
+    let mut p = person();
+    p.app.speak("de");
+    let first = |p: &Person, query: &str| search::find(p.app.doc.as_ref(), None, &p.app.names(), query)[0].action.clone();
+    assert_eq!(first(&p, "leiterbahn verlegen"), Action::Run(Command::Track));
+    assert_eq!(first(&p, "route track"), Action::Run(Command::Track));
+}

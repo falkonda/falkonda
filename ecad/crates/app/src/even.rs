@@ -1,6 +1,6 @@
 //! Lines up what is selected and spreads it evenly. Tracks and wires go along.
 
-use ecad_say::{Said, say};
+use ecad_say::{Said, say, word};
 use crate::app::{App, Command};
 use crate::document::{Document, Target};
 use crate::icons::Icon;
@@ -228,7 +228,7 @@ impl App {
         let joins = before.is_some();
         if chosen.is_empty() {
             if !joins {
-                self.tell("Select the parts that stay. All that lies on them makes way".to_owned(), false);
+                self.tell(say!("Select the parts that stay. All that lies on them makes way"), false);
             }
             return;
         }
@@ -236,12 +236,12 @@ impl App {
         if pushed.moves.is_empty() {
             match pushed.stuck.as_slice() {
                 [] if joins => {}
-                [] => self.tell("Nothing lies on it".to_owned(), false),
+                [] => self.tell(say!("Nothing lies on it"), false),
                 stuck => self.tell(stuck_words(stuck), true),
             }
             return;
         }
-        let label = "Push aside";
+        let label = word!("Push aside");
         let (board, version) = (doc.board.clone(), doc.versions.now());
         let moved: Vec<NodeId> = pushed.moves.iter().map(|m| m.node).collect();
         let held = self.held(&moved);

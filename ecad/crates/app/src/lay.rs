@@ -1454,7 +1454,7 @@ impl App {
             rest.cut_top(8.0);
             let has_vias = |l: &Layout| l.routed.as_ref().is_some_and(|r| r.vias > 0);
             if choice.all.iter().any(has_vias) {
-                two_lines(&mut self.ui, &mut rest, "Vias are the small holes that lead a track to the other side.", quiet);
+                two_lines(&mut self.ui, &mut rest, say!("Vias are the small holes that lead a track to the other side."), quiet);
                 rest.cut_top(8.0);
             }
         }

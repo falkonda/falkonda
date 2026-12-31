@@ -1,6 +1,7 @@
 //! How near to the real ones the chips of a running board are: a sign on the board for those that
 //! are simpler or missing, and a list with the reasons.
 
+use ecad_say::{Said, say};
 use super::Live;
 use super::list::{GAP, List, head, note};
 use crate::app::App;
@@ -17,14 +18,14 @@ const LEAST: f32 = 22.0;
 const NAMES: usize = 3;
 
 /// In one or two words.
-fn word(mark: &Mark) -> &'static str {
+fn word(mark: &Mark) -> Said {
     match mark.like {
-        Likeness::Typical if mark.partly.is_some() => "Checked in part",
-        Likeness::Program => "Real program",
-        Likeness::Sheet => "By data sheet",
-        Likeness::Typical => "Not checked",
-        Likeness::Near => "Approximated",
-        Likeness::Not => "Not simulated",
+        Likeness::Typical if mark.partly.is_some() => say!("Checked in part"),
+        Likeness::Program => say!("Real program"),
+        Likeness::Sheet => say!("By data sheet"),
+        Likeness::Typical => say!("Not checked"),
+        Likeness::Near => say!("Approximated"),
+        Likeness::Not => say!("Not simulated"),
     }
 }
 
@@ -63,30 +64,30 @@ fn alike<'a>(doc: &Document, marks: &'a [Mark]) -> Vec<(&'a Mark, Vec<u32>)> {
 }
 
 /// What is said of a part, as a sentence.
-fn sentence(mark: &Mark) -> String {
+fn sentence(mark: &Mark) -> Said {
     let first = match mark.like {
-        Likeness::Program => "Runs its real program, instruction by instruction",
-        Likeness::Sheet => "Works as its data sheet says",
-        Likeness::Typical if mark.sheet.is_some() => "Works by its data sheet as far as that goes",
-        Likeness::Typical if mark.partly.is_some() => "Works as its data sheet says",
+        Likeness::Program => say!("Runs its real program, instruction by instruction"),
+        Likeness::Sheet => say!("Works as its data sheet says"),
+        Likeness::Typical if mark.sheet.is_some() => say!("Works by its data sheet as far as that goes"),
+        Likeness::Typical if mark.partly.is_some() => say!("Works as its data sheet says"),
         Likeness::Typical => {
-            "Works as its data sheet says, but with typical values that nobody has checked against it yet"
+            say!("Works as its data sheet says, but with typical values that nobody has checked against it yet")
         }
-        Likeness::Near => "Works in a simpler way than the real one",
-        Likeness::Not => "What it does is missing here",
+        Likeness::Near => say!("Works in a simpler way than the real one"),
+        Likeness::Not => say!("What it does is missing here"),
     };
     let mut all = first.to_owned();
     if !mark.says.is_empty() {
-        all = format!("{all}: {}", mark.says);
+        all = say!("{all}: {}", mark.says);
     }
     if let Some(own) = &mark.partly {
         let open = own.open.unwrap_or_default();
-        return format!("{all}. Compared with {}: {}. Not compared: {open}.", own.with, own.what);
+        return say!("{all}. Compared with {}: {}. Not compared: {open}.", own.with, own.what);
     }
     match (mark.like, &mark.sheet) {
-        (Likeness::Near, None) => format!("{all}. Its values are typical ones, not checked."),
-        (_, Some(sheet)) => format!("{all}. Compared with {sheet}."),
-        _ => format!("{all}."),
+        (Likeness::Near, None) => say!("{all}. Its values are typical ones, not checked."),
+        (_, Some(sheet)) => say!("{all}. Compared with {sheet}."),
+        _ => say!("{all}."),
     }
 }
 
@@ -96,7 +97,7 @@ impl Live {
         if marks.is_empty() {
             return;
         }
-        head(ui, at, y, "How real the chips are");
+        head(ui, at, y, say!("How real the chips are"));
         let all = alike(doc, &marks);
         for (mark, parts) in all.iter().take(self.few(List::Chips, all.len())) {
             let row = Area::new(at.x, *y, at.w, theme::ROW);
@@ -146,7 +147,7 @@ impl App {
         marks: &[Mark],
         design: Area,
         pointer: Option<[f32; 2]>,
-    ) -> Option<(Area, String)> {
+    ) -> Option<(Area, Said)> {
         let mut near = None;
         for mark in marks.iter().filter(|m| m.like >= Likeness::Near) {
             let Some(footprint) = doc.board.footprints.get(mark.part as usize) else { continue };
@@ -161,7 +162,7 @@ impl App {
             self.ui.clipped(design, |ui| sign(ui, at, mark.like));
             let area = Area::new(at[0] - SIGN / 2.0, at[1] - SIGN / 2.0, SIGN, SIGN);
             if pointer.is_some_and(|p| area.has(p)) {
-                near = Some((area, format!("{}: {}", footprint.reference(), sentence(mark))));
+                near = Some((area, say!("{}: {}", footprint.reference(), sentence(mark))));
             }
         }
         near

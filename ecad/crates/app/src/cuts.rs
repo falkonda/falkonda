@@ -1,5 +1,6 @@
 //! Slots, square ends of tracks, and areas to keep free that are made out of drawings.
 
+use ecad_say::{say, word};
 use crate::app::App;
 use crate::document::{Document, Target};
 use crate::drawing::Tool;
@@ -12,9 +13,9 @@ use ecad_sexpr::NodeId;
 use std::collections::HashSet;
 
 /// The row at a track.
-pub(crate) const ENDS: &str = "Square ends";
+pub(crate) const ENDS: &str = word!("Square ends");
 /// The row at a slot that says to which net the metal inside belongs.
-pub(crate) const PLATED: &str = "Metal inside";
+pub(crate) const PLATED: &str = word!("Metal inside");
 /// Every selected track is asked by itself, and looks at all others.
 const MANY: usize = 40;
 
@@ -94,19 +95,24 @@ impl App {
         let Some(doc) = self.doc.as_ref().filter(|d| !d.is_schematic()) else { return };
         let tracks = doc.tracks_here(&doc.selection);
         if tracks.is_empty() {
-            return self.tell("Select a track first. Its ends get square where nothing goes on".to_owned(), false);
+            return self.tell(say!("Select a track first. Its ends get square where nothing goes on"), false);
         }
         let square = make_square(&doc.board, &tracks);
         let is_square = !square.is_empty();
         let change = if is_square { square } else { make_round(&doc.board, &tracks) };
         let count = change.len();
         if count == 0 {
-            let why = "These tracks go on at both ends: into another track, a via or a wider pad";
+            let why = say!("These tracks go on at both ends: into another track, a via or a wider pad");
             return self.tell(why.to_owned(), false);
         }
-        self.change(if is_square { "Square track ends" } else { "Round track ends" }, |e| change.apply(e).map(|()| None));
-        let ends = if count == 1 { "1 end is".to_owned() } else { format!("{count} ends are") };
-        self.tell(format!("{ends} {} now", if is_square { "square" } else { "round again" }), false);
+        self.change(if is_square { word!("Square track ends") } else { word!("Round track ends") }, |e| change.apply(e).map(|()| None));
+        let words = match (is_square, count) {
+            (true, 1) => say!("1 end is square now"),
+            (true, _) => say!("{count} ends are square now"),
+            (false, 1) => say!("1 end is round again now"),
+            (false, _) => say!("{count} ends are round again now"),
+        };
+        self.tell(words, false);
     }
 
     /// Makes areas to keep free out of the selected drawings.
@@ -120,16 +126,16 @@ impl App {
         };
         let drawings: Vec<Target> = doc.selection.iter().filter(is_drawing).copied().collect();
         if drawings.is_empty() {
-            let how = "Select lines or shapes first, on any layer. They become areas without tracks, vias and copper";
+            let how = say!("Select lines or shapes first, on any layer. They become areas without tracks, vias and copper");
             return self.tell(how.to_owned(), false);
         }
         if drawings.iter().any(is_edge) {
-            return self.tell("The edge of the board stays what it is. Copper keeps away from it already".to_owned(), true);
+            return self.tell(say!("The edge of the board stays what it is. Copper keeps away from it already"), true);
         }
         let nodes: Vec<NodeId> = drawings.iter().map(|t| doc.node(*t)).collect();
         let areas = areas_of(&doc.board, &nodes, 0);
         let count = areas.len();
-        self.change("Keep-out from drawings", |e| {
+        self.change(word!("Keep-out from drawings"), |e| {
             let mut new = Vec::new();
             for area in &areas {
                 let text = area.text(|l| e.layer_name(l));
@@ -138,8 +144,12 @@ impl App {
             e.delete(&nodes)?;
             Ok(Some(new))
         });
-        let areas = if count == 1 { "1 area is".to_owned() } else { format!("{count} areas are") };
-        self.tell(format!("{areas} kept free now. At the right you choose what they forbid"), false);
+        let words = if count == 1 {
+            say!("1 area is kept free now. At the right you choose what it forbids")
+        } else {
+            say!("{count} areas are kept free now. At the right you choose what they forbid")
+        };
+        self.tell(words, false);
     }
 
     /// The width of the slot that was changed last is that of the next one.

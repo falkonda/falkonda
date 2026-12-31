@@ -1,5 +1,6 @@
 //! The board in 3D: its own camera, what the pointer does there, and the panel beside it.
 
+use ecad_say::{Said, say, word};
 use crate::app::{App, Command, Drag};
 use crate::camera::Point;
 use crate::document::Target;
@@ -30,9 +31,9 @@ const ZOOM_RATE: f32 = 28.0;
 /// Seconds without a movement after which the picture gets finer.
 const REST: f64 = 0.12;
 /// The tick that opens "Power and heat", which colours the board.
-const WARMTH: &str = "How warm it gets";
-const MASK: &str = "Solder mask";
-const CASE: &str = "Its case";
+const WARMTH: Said = say!("How warm it gets");
+const MASK: &str = word!("Solder mask");
+const CASE: Said = say!("Its case");
 /// The room for one colour to pick.
 const DOT: f32 = 22.0;
 
@@ -788,7 +789,7 @@ impl App {
         self.leave_space();
         self.depth.renderer = None;
         (self.depth.board_is_new, self.depth.parts_are_new, self.depth.fold_is_new) = (true, true, true);
-        self.tell("The graphics card cannot show this board in 3D".to_owned(), true);
+        self.tell(say!("The graphics card cannot show this board in 3D"), true);
         None
     }
 
@@ -899,9 +900,9 @@ impl App {
             return;
         }
         let Some(doc) = self.doc.as_mut().filter(|d| !d.is_schematic()) else { return };
-        let label = "Colour of the solder mask";
+        let label = word!("Colour of the solder mask");
         if let Err(e) = doc.change(label, |e| e.set_mask_color(color).map(|()| None)) {
-            return self.tell(format!("{label} did not work: {e}"), true);
+            return self.tell(say!("{} did not work: {e}", ecad_say::Word(label)), true);
         }
         self.after_change();
     }
@@ -909,8 +910,8 @@ impl App {
     /// How far the board is folded.
     fn fold_row(&mut self, mut row: Area) {
         let words = text(theme::BODY, theme::TEXT);
-        self.ui.text(row.cut_left(26.0), Side::Left, "Flat", text(theme::BODY, theme::QUIET));
-        self.ui.text(row.cut_right(48.0), Side::Right, "Folded", words);
+        self.ui.text(row.cut_left(26.0), Side::Left, say!("Flat"), text(theme::BODY, theme::QUIET));
+        self.ui.text(row.cut_right(48.0), Side::Right, say!("Folded"), words);
         let now = self.depth.fold.goal();
         if let Some(to) = self.ui.slider("fold", row.inset(8.0, 0.0), now as f32) {
             self.fold_to(f64::from(to));
@@ -930,15 +931,15 @@ impl App {
     pub(crate) fn space_panel(&mut self, area: Area) {
         let mut rest = area;
         let head = rest.cut_top(theme::HEAD_ROW);
-        self.ui.head(head, "View in 3D", "");
+        self.ui.head(head, say!("View in 3D"), "");
         rest.cut_top(6.0);
         let mut tabs = rest.cut_top(30.0).inset(theme::PADDING - 2.0, 1.0);
         let width = tabs.w / 3.0;
         for (command, label) in
-            [(Command::Front, "Front"), (Command::Back, "Back"), (Command::Default, "Angled")]
+            [(Command::Front, say!("Front")), (Command::Back, say!("Back")), (Command::Default, say!("Angled"))]
         {
             let place = tabs.cut_left(width).inset(2.0, 0.0);
-            if self.ui.button(label, place, label, false) {
+            if self.ui.button(&label.english().to_owned(), place, label, false) {
                 self.run(command);
             }
         }
@@ -953,13 +954,13 @@ impl App {
         let mut paint = None;
         let mut show = self.depth.show;
         let rows = [
-            ("Parts", &mut show.parts),
-            ("Parts that are not fitted", &mut show.left_out),
-            ("Boxes for missing models", &mut show.rooms),
-            ("Copper", &mut show.copper),
-            (MASK, &mut show.mask),
-            ("Silkscreen", &mut show.silk),
-            ("Solder paste", &mut show.paste),
+            (say!("Parts"), &mut show.parts),
+            (say!("Parts that are not fitted"), &mut show.left_out),
+            (say!("Boxes for missing models"), &mut show.rooms),
+            (say!("Copper"), &mut show.copper),
+            (Said::known(MASK), &mut show.mask),
+            (say!("Silkscreen"), &mut show.silk),
+            (say!("Solder paste"), &mut show.paste),
         ];
         let (has_case, mut case) = (self.has_case_in_space(), self.encased.is_shown);
         let is_warm = self.power.open && self.power.view == View::Warmth;
@@ -969,19 +970,20 @@ impl App {
             let mut left = at;
             for (label, on) in rows {
                 let row = left.cut_top(theme::ROW).inset(theme::PADDING, 0.0);
-                if ui.check(label, row, label, *on) {
+                let is_mask = label.english() == MASK;
+                if ui.check(&label.english().to_owned(), row, label, *on) {
                     *on = !*on;
                 }
-                if let (MASK, Some(now)) = (label, painted) {
+                if let (true, Some(now)) = (is_mask, painted) {
                     let mut dots = left.cut_top(theme::ROW).inset(theme::PADDING, 0.0);
                     dots.cut_left(26.0 - DOT / 2.0 + 4.0);
-                    let named = usual_masks().find(|m| m.1 == now).map_or("Own colour", |m| m.0);
+                    let named = usual_masks().find(|m| m.1 == now).map_or(say!("Own colour"), |m| m.0.to_owned().into());
                     let mut name = (named, theme::QUIET);
                     for (color, look) in usual_masks() {
                         let place = dots.cut_left(DOT);
                         let r = ui.sense(id(("mask", color)), place);
                         if r.hovered {
-                            name = (color, theme::TEXT);
+                            name = (color.to_owned().into(), theme::TEXT);
                         }
                         let [red, green, blue, _] = look;
                         let size = if look == now { 14.0 } else { 12.0 };
@@ -1034,8 +1036,7 @@ impl App {
         let small = text(theme::SMALL, theme::QUIET);
         let waiting = self.depth.waiting();
         if waiting > 0 {
-            let s = if waiting == 1 { "model" } else { "models" };
-            let note = format!("Reading {waiting} {s}…");
+            let note = if waiting == 1 { say!("Reading 1 model…") } else { say!("Reading {waiting} models…") };
             self.ui.text(foot.inset(6.0, 0.0), Side::Left, &note, small);
             return;
         }
@@ -1047,10 +1048,12 @@ impl App {
         if r.hovered {
             self.ui.fill(foot, theme::SMALL_RADIUS, theme::HOVER);
         }
-        let s = if missing.len() == 1 { "body is an estimate" } else { "bodies are estimates" };
-        let note = format!("{} {s}", missing.len());
+        let note = match missing.len() {
+            1 => say!("1 body is an estimate"),
+            n => say!("{n} bodies are estimates"),
+        };
         self.ui.text(foot.inset(6.0, 0.0), Side::Left, &note, small);
-        self.ui.text(foot.inset(6.0, 0.0), Side::Right, "Select", text(theme::SMALL, theme::FAINT));
+        self.ui.text(foot.inset(6.0, 0.0), Side::Right, say!("Select"), text(theme::SMALL, theme::FAINT));
         if r.clicked {
             self.select(missing.into_iter().map(Target::Part).collect());
         }

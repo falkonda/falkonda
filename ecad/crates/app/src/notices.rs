@@ -1,6 +1,7 @@
 //! The notices of everybody whose work is in the program, as a list to read. They come from
 //! `NOTICES.txt`, which `cargo run -p xtask -- notices` makes.
 
+use ecad_say::say;
 use crate::app::App;
 use crate::input::Key;
 use crate::theme::{self, Color};
@@ -111,7 +112,7 @@ impl App {
         let mut foot = rest.cut_bottom(34.0);
         rest.cut_bottom(12.0);
         let title = text(theme::LARGE, theme::TEXT).semibold();
-        self.ui.text(rest.cut_top(28.0), Side::Left, "Notices of others", title);
+        self.ui.text(rest.cut_top(28.0), Side::Left, say!("Notices of others"), title);
         rest.cut_top(8.0);
         self.ui.scrolled("notices", rest, |ui, at| {
             let first = ((rest.y - at.y) / STEP).max(0.0) as usize;
@@ -124,7 +125,7 @@ impl App {
             }
             notices.0.len() as f32 * STEP
         });
-        close |= self.ui.main_button("Back", foot.cut_right(90.0));
+        close |= self.ui.main_button(say!("Back"), foot.cut_right(90.0));
         if !close {
             self.notices = Some(notices);
         }

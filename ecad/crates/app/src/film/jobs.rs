@@ -1,5 +1,6 @@
 //! The pictures of the jobs that are no tools: what the app does then, as one would see it.
 
+use ecad_say::{say, word};
 use super::{At, Stage, THIN, TRACK, WIRE, bend, ink, laminate, layer, mix, on_way, pulled, soft};
 use crate::app::Command;
 use crate::jobs::Does;
@@ -334,7 +335,7 @@ fn keep(s: &mut Stage) {
         s.arc([45.0, 55.5], 3.0, PI, TAU, 1.4, theme::TEXT);
         s.field([40.5, 55.5], [49.5, 62.0], 1.0, theme::TEXT);
     }
-    s.key([98.0, 74.0], "Shift K", 1.2);
+    s.key([98.0, 74.0], say!("Shift K"), 1.2);
     s.hand(&[(0.1, [70.0, 86.0]), (0.7, own)], &[0.8]);
 }
 
@@ -412,7 +413,7 @@ fn compare(s: &mut Stage) {
             s.field([x + 3.0, y - 1.5], [x + 7.0, y + 1.5], 0.0, front());
         }
         let color = if picked && i == 0 { theme::TEXT } else { theme::QUIET };
-        s.words([x - 14.0, 82.0], ["Small", "Cheap", " Cool"][i], 10.0, color);
+        s.words([x - 14.0, 82.0], [word!("Small"), word!("Cheap"), word!("Cool")][i], 10.0, color);
     }
     s.hand(&[(2.0, [96.0, 90.0]), (2.8, [21.0, 42.0])], &[3.0]);
 }
@@ -463,10 +464,10 @@ fn wanted(s: &mut Stage) {
     s.pad(a, front());
     s.pad(b, front());
     if s.t > 1.0 {
-        s.words([16.0, 77.0], "Width", 11.0, theme::QUIET);
+        s.words([16.0, 77.0], say!("Width"), 11.0, theme::QUIET);
         s.typing([52.0, 68.0], 62.0, "1.5 mm", 1.6);
     }
-    s.key([100.0, 57.0], "Enter", 2.6);
+    s.key([100.0, 57.0], say!("Enter"), 2.6);
     s.hand(&[(0.1, [70.0, 60.0]), (0.7, a)], &[0.8]);
 }
 
@@ -478,13 +479,13 @@ fn rules(s: &mut Stage) {
         s.pad(a, front());
         s.pad(b, front());
     }
-    s.words([16.0, 77.0], "Track width", 11.0, theme::QUIET);
+    s.words([16.0, 77.0], say!("Track width"), 11.0, theme::QUIET);
     if s.t > 1.0 {
         s.typing([78.0, 68.0], 50.0, "0.4 mm", 1.4);
     } else {
         s.typing([78.0, 68.0], 50.0, "0.2 mm", 0.0);
     }
-    s.key([100.0, 57.0], "Enter", 2.5);
+    s.key([100.0, 57.0], say!("Enter"), 2.5);
     s.hand(&[(0.1, [60.0, 50.0]), (0.7, [96.0, 74.0])], &[0.9]);
 }
 
@@ -715,7 +716,7 @@ fn turn_view(s: &mut Stage) {
         let [l, r] = [[p[0] - 10.0, p[1] - 6.0], [p[0] + 10.0, p[1] + 6.0]];
         s.ring(&pulled(l, r).map(at), 1.2, layer(Layer::F_SILK));
     }
-    s.key([118.0, 82.0], "Alt R", 1.0);
+    s.key([118.0, 82.0], say!("Alt R"), 1.0);
 }
 
 fn catch(s: &mut Stage) {
@@ -790,7 +791,7 @@ fn check(s: &mut Stage) {
     if s.t > 1.5 {
         note(s, [22.0, 64.0], [114.0, 86.0], 1.0);
         s.field([22.0, 64.0], [24.5, 86.0], 0.0, theme::ERROR);
-        s.words([31.0, 75.0], "Too close: 0.1 mm", 10.0, theme::TEXT);
+        s.words([31.0, 75.0], say!("Too close: 0.1 mm"), 10.0, theme::TEXT);
     }
 }
 
@@ -911,8 +912,8 @@ fn what(s: &mut Stage) {
     let near = s.since(1.5, 0.3);
     if near > 0.0 {
         note(s, [20.0, 58.0], [122.0, 90.0], near);
-        s.words([26.0, 67.0], "1.5 mm wide, as it", 10.0, theme::TEXT.fade(near));
-        s.words([26.0, 80.0], "carries 2 A", 10.0, theme::TEXT.fade(near));
+        s.words([26.0, 67.0], say!("For 2 A:"), 10.0, theme::TEXT.fade(near));
+        s.words([26.0, 80.0], say!("1.5 mm wide"), 10.0, theme::TEXT.fade(near));
     }
     s.key([98.0, 22.0], "?", 1.2);
     s.hand(&[(0.1, [70.0, 86.0]), (0.8, [62.0, 20.0])], &[]);
@@ -1011,7 +1012,7 @@ fn heat(s: &mut Stage) {
 fn versions(s: &mut Stage) {
     let warm = s.since(0.4, 1.6);
     let (hot, mild) = (Color::hex(0xFFD35A), Color::hex(0xD0402A));
-    for (x, name, most) in [(36.0, "Before", 43.0), (100.0, "Now", 19.0)] {
+    for (x, name, most) in [(36.0, say!("Before"), 43.0), (100.0, say!("Now"), 19.0)] {
         board(s, [[x - 26.0, 18.0], [x + 26.0, 62.0]]);
         let size = 20.0 * most / 43.0 * (0.4 + 0.6 * warm);
         for i in (1..=10).rev() {
@@ -1023,7 +1024,7 @@ fn versions(s: &mut Stage) {
         s.words([x - 14.0, 74.0], &format!("{:.0} °C", 25.0 + most * warm), 11.0, theme::TEXT);
     }
     if s.t > 2.4 {
-        s.words([42.0, 88.0], "24 °C cooler", 10.0, theme::TEXT);
+        s.words([42.0, 88.0], say!("24 °C cooler"), 10.0, theme::TEXT);
     }
 }
 
@@ -1041,14 +1042,14 @@ fn remarks(s: &mut Stage) {
         note(s, [20.0, 58.0], [120.0, 94.0], s.since(0.9, 0.3));
         let typed = s.typed("Too close to the edge?", 1.2).to_owned();
         s.words([25.0, 68.0], &typed, 9.0, theme::TEXT);
-        s.words([25.0, 84.0], "Moved it 2 mm", 9.0, theme::QUIET.fade(s.since(2.9, 0.4)));
+        s.words([25.0, 84.0], say!("Moved it 2 mm"), 9.0, theme::QUIET.fade(s.since(2.9, 0.4)));
     }
     s.hand(&[(0.1, [110.0, 86.0]), (0.7, [x, y - 14.0])], &[0.8]);
 }
 
 /// Points that get their ticks, one after the other.
 fn review(s: &mut Stage) {
-    for (i, words) in ["Plugs are at the edge", "Holes fit the case", "Parts can be bought"].into_iter().enumerate() {
+    for (i, words) in [say!("Plugs are at the edge"), say!("Holes fit the case"), say!("Parts can be bought")].into_iter().enumerate() {
         let y = 24.0 + 24.0 * i as f32;
         s.ring(&pulled([16.0, y - 5.0], [26.0, y + 5.0]), 1.0, theme::CONTROL);
         let near = s.since(0.7 + 0.9 * i as f32, 0.3);
@@ -1073,7 +1074,7 @@ fn first_on(s: &mut Stage) {
     s.dot([b[0], b[1] - away], 5.0, Color::hex(0x101214));
     if s.t > 1.4 {
         s.words([20.0, 80.0], "0.9 V", 12.0, theme::ERROR);
-        s.words([64.0, 80.0], "should be 3.3 V", 9.0, theme::QUIET);
+        s.words([64.0, 80.0], say!("should be 3.3 V"), 9.0, theme::QUIET);
     }
     let found = s.since(2.4, 0.5);
     s.dot(PLACES[0].0, 11.0, theme::ERROR.fade(0.55 * found));
@@ -1123,7 +1124,7 @@ fn shocks(s: &mut Stage) {
     s.line(&[[26.0, 50.0], [26.0 + (end - 26.0) * runs, 50.0]], 3.4, bolt);
     if is_saved {
         s.line(&[[40.0, 50.0], [40.0, 50.0 + 30.0 * s.since(start + 0.4, 0.3)]], 3.4, bolt);
-        s.words([90.0, 78.0], "bears it", 9.0, theme::QUIET.fade(s.since(start + 0.9, 0.3)));
+        s.words([90.0, 78.0], say!("bears it"), 9.0, theme::QUIET.fade(s.since(start + 0.9, 0.3)));
     } else {
         let gone = s.since(start + 0.6, 0.3);
         s.dot([107.0, 50.0], 17.0, theme::ERROR.fade(0.6 * gone));
@@ -1150,7 +1151,7 @@ fn encase(s: &mut Stage) {
     // The lid closes, and meets the tall part.
     let lid = 12.0 + 30.0 * s.since(1.4, 0.6);
     s.line(&[[12.0, lid], [124.0, lid]], 2.4, wall);
-    for (from, at, words) in [(2.1, [47.0, 42.0], "too tall"), (2.9, [121.0, 66.0], "0.5 mm off")] {
+    for (from, at, words) in [(2.1, [47.0, 42.0], say!("too tall")), (2.9, [121.0, 66.0], say!("0.5 mm off"))] {
         let lit = s.since(from, 0.3);
         if lit > 0.0 {
             s.dot(at, 11.0, theme::ERROR.fade(0.35 * lit));
@@ -1166,7 +1167,7 @@ fn broken(s: &mut Stage) {
     for (i, p) in PLACES.iter().enumerate() {
         put(s, i, p.0);
     }
-    let all = [(0, "dies", theme::ERROR), (1, "212 °C", theme::ERROR), (2, "goes on", theme::QUIET)];
+    let all = [(0, word!("dies"), theme::ERROR), (1, "212 °C", theme::ERROR), (2, word!("goes on"), theme::QUIET)];
     for (i, (part, words, color)) in all.into_iter().enumerate() {
         let from = 0.4 + 1.3 * i as f32;
         let (now, gone) = (s.since(from, 0.3), s.since(from + 1.1, 0.2));
@@ -1186,7 +1187,7 @@ fn broken(s: &mut Stage) {
 /// A line for each part grows, year after year, until it is worn out.
 fn ages(s: &mut Stage) {
     let years = s.since(0.4, 3.0);
-    for (i, (name, lasts, words)) in [("Fan", 0.3, "4 years"), ("Relay", 0.62, "9 years"), ("Battery", 0.7, "10 years")].into_iter().enumerate() {
+    for (i, (name, lasts, words)) in [(say!("Fan"), 0.3, say!("4 years")), (say!("Relay"), 0.62, say!("9 years")), (say!("Battery"), 0.7, say!("10 years"))].into_iter().enumerate() {
         let y = 22.0 + 28.0 * i as f32;
         s.words([14.0, y - 6.0], name, 9.0, theme::QUIET);
         s.line(&[[14.0, y + 4.0], [126.0, y + 4.0]], 1.0, theme::CONTROL);
@@ -1384,7 +1385,7 @@ fn variants(s: &mut Stage) {
         }
     }
     let is_few = few > 0.5;
-    for (name, x, is_on) in [("Full", 30.0, !is_few), ("Lite", 78.0, is_few)] {
+    for (name, x, is_on) in [(say!("Full"), 30.0, !is_few), (say!("Lite"), 78.0, is_few)] {
         if is_on {
             note(s, [x - 6.0, 75.0], [x + 34.0, 91.0], 1.0);
         }
@@ -1503,7 +1504,7 @@ fn circuit(s: &mut Stage, [x, y]: At) {
 }
 
 fn supplies(s: &mut Stage) {
-    let said = "12 V to 5 V, 3 A";
+    let said = "5 V, 3 A";
     let letters = ((s.t / 0.07) as usize).min(said.len());
     s.words([10.0, 14.0], &said[..letters], 9.0, theme::TEXT);
     // Three answers, as long bars where more is lost.
