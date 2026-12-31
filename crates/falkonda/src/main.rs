@@ -31,7 +31,8 @@ fn main() -> ExitCode {
 /// The window, in a program of its own: what breaks there is told here, and other ways to draw are tried if it never shows a picture.
 fn window() -> Result<(), String> {
     let mut words: Vec<String> = std::env::args_os().skip(1).map(|a| a.to_string_lossy().into_owned()).collect();
-    if !words.iter().any(|w| NO_WINDOW.contains(&w.as_str())) {
+    let no_window = words.first().is_some_and(|w| w == "run" || w == "film") || words.iter().any(|w| NO_WINDOW.contains(&w.as_str()));
+    if !no_window {
         let all: Vec<_> = std::env::args_os().skip(1).collect();
         // a new version that never showed a window goes, and the one before opens
         if let Some(end) = start::watch(&all) { return ended(end, &all).map_err(|e| e.to_string()); }

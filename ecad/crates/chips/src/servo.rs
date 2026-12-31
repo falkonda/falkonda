@@ -15,16 +15,29 @@ const SURE: u32 = 3;
 const LETS_GO: f64 = 0.1;
 /// A tenth of a second for 60°, as small ones need at 5 V, in degrees a second.
 const SPEED: f64 = 600.0;
-/// What it takes at rest and while it turns, in amperes.
+/// What it takes at rest, while it turns and while something holds it, in amperes.
 const RESTS: f64 = 0.008;
 const TURNS: f64 = 0.25;
+const STALLS: f64 = 0.7;
+/// The most that some usual ones move, in Nm at about 5 V by their data sheets. The first stands for all others.
+const STRONG: [(&str, f64); 8] = [
+    ("SG90", 0.18), ("MG90", 0.18), ("ES08", 0.18), ("FS90", 0.13), ("SG5010", 0.54), ("S3003", 0.31), ("MG99", 0.92),
+    ("DS3218", 1.86),
+];
+/// Slower than this part of its speed it doesn't move at all.
+const CREEPS: f64 = 0.02;
 /// It doesn't move for less than that, in degrees.
 const NEAR: f64 = 0.5;
 
 /// A servo at a plug. `is_told`: whether the board says that it is one, or only its pulses.
-pub fn servo(is_told: bool) -> Box<dyn Act> {
+/// `names` say how strong it is.
+pub fn servo(is_told: bool, names: &str) -> Box<dyn Act> {
     let rose = f64::NEG_INFINITY;
-    Box::new(Servo { is_told, has_power: false, rose, pulses: 0, from: 90.0, since: 0.0, to: 90.0 })
+    let names = names.to_uppercase();
+    let most = STRONG.iter().find(|s| names.contains(s.0)).unwrap_or(&STRONG[0]).1;
+    Box::new(Servo {
+        is_told, has_power: false, rose, pulses: 0, from: 90.0, since: 0.0, to: 90.0, most, paces: [SPEED; 2],
+    })
 }
 
 #[derive(Clone, Debug)]
@@ -39,6 +52,10 @@ struct Servo {
     from: f64,
     since: f64,
     to: f64,
+    /// The most that it can move, in Nm.
+    most: f64,
+    /// How fast it gets back and on with what hangs on it, in degrees a second.
+    paces: [f64; 2],
 }
 
 impl Servo {
@@ -48,12 +65,16 @@ impl Servo {
 
     fn at(&self, now: f64) -> f64 {
         let way = self.to - self.from;
-        self.from + way.signum() * way.abs().min(SPEED * (now - self.since).max(0.0))
+        self.from + way.signum() * way.abs().min(self.pace() * (now - self.since).max(0.0))
     }
 
-    /// When it gets there.
+    fn pace(&self) -> f64 {
+        self.paces[usize::from(self.to > self.from)]
+    }
+
+    /// When it gets there. Never, if it is held.
     fn there(&self) -> f64 {
-        self.since + (self.to - self.from).abs() / SPEED
+        if self.to == self.from { self.since } else { self.since + (self.to - self.from).abs() / self.pace() }
     }
 
     fn go(&mut self, now: f64, to: f64) {
@@ -115,7 +136,10 @@ impl Act for Servo {
     fn amps(&self, now: f64) -> f64 {
         match self.has_power && self.is_sure() {
             false => 0.0,
-            true if self.to != self.from && now < self.there() => TURNS,
+            true if self.to != self.from && now < self.there() => {
+                // The slower for its load, the more it takes.
+                TURNS + (STALLS - TURNS) * (1.0 - self.pace() / SPEED)
+            }
             true => RESTS,
         }
     }
@@ -126,6 +150,34 @@ impl Act for Servo {
 
     fn turned(&self, now: f64) -> Option<f64> {
         self.is_sure().then(|| self.at(now))
+    }
+
+    fn turns_at(&self, now: f64) -> f64 {
+        let is_moving = self.to != self.from && now < self.there();
+        if is_moving { self.pace() * (self.to - self.from).signum() } else { 0.0 }
+    }
+
+    fn strength(&self) -> f64 {
+        self.most
+    }
+
+    fn strengthen(&mut self, _: f64, most: f64) {
+        self.most = most.max(1e-6);
+    }
+
+    fn burden(&mut self, now: f64, torque: f64, friction: f64, ends: [bool; 2]) -> bool {
+        // What helps it doesn't make it faster.
+        let pace = |against: f64, is_end: bool| {
+            let part = 1.0 - (against + friction).max(0.0) / self.most;
+            if is_end || part < CREEPS { 0.0 } else { SPEED * part }
+        };
+        let paces = [pace(torque, ends[0]), pace(-torque, ends[1])];
+        if paces != self.paces {
+            let to = self.to;
+            self.go(now, to);
+            self.paces = paces;
+        }
+        self.is_sure()
     }
 }
 
@@ -149,7 +201,7 @@ mod tests {
 
     #[test]
     fn goes_where_its_pulses_say_as_fast_as_it_can() {
-        let mut servo = servo(true);
+        let mut servo = servo(true, "");
         servo.power(0.0, true, &mut Vec::new());
         assert_eq!(servo.turned(0.0), Some(90.0));
         // 90° take 0.15 s.
@@ -163,7 +215,7 @@ mod tests {
 
     #[test]
     fn a_plug_is_one_only_once_its_pulses_say_so() {
-        let mut servo = servo(false);
+        let mut servo = servo(false, "");
         servo.power(0.0, true, &mut Vec::new());
         // A light that is dimmed gets quicker and longer ones.
         for k in 0..100 {
