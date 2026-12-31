@@ -93,8 +93,30 @@ You want to know if a filter filters, long before you place a single part.
 **Which value is best?** **Values** tries several values of a part at once and draws all curves. **Tolerances** shows how far real parts move the result, and
 which one matters. So you pay for one good resistor, and not for ten.
 
-Diodes, LEDs, transistors, operational amplifiers, comparators and simple regulators without a model get a usual one. The list at the left says which, and what
-is not simulated.
+Parts without a model get a usual one: diodes, LEDs, transistors, operational amplifiers, comparators and simple regulators. With the next version also logic,
+converters, batteries, and several transistors in one package. The list at the left says which, and what is not simulated.
+
+### The model of the maker
+
+*Comes with the next version.*
+
+A usual amplifier is good enough to see whether a filter filters. How near to the supply its output comes, only its maker knows, and many offer a file with
+that (`.lib`, `.mod`, `.cir`, `.sub`).
+
+1. Get the file from the page of the chip on its maker's website.
+2. Right-click the part and choose **Assign SPICE model…**. The button for it also stands beside the plots.
+3. The pins find each other by what the maker wrote. Compare them with the data sheet, then press **Use this model**.
+
+The file is copied into your project. One that is locked for a single other program can't be read.
+
+### The same on its board
+
+*Comes with the next version.*
+
+Copper costs voltage and time. Once the board of the schematic has tracks, each plot has a second one beside it: the same circuit with the copper of the board.
+The list says how far each signal is off, at which pin, and why.
+
+**When you need it:** the circuit worked on the page, and the finished board doesn't do quite the same.
 
 ## Is it true?
 
@@ -126,4 +148,10 @@ It also lists all that you can press, plug in or set, such as `set U3.Temperatur
 ecad simulate amplifier.kicad_sch --signal /in=10m,1k
 ecad simulate filter.kicad_sch --run ".ac dec 20 10 100k" --step C1=10n,22n,47n
 ecad simulate supply.kicad_sch --supply /VIN=12
+
+# the same once more, with the copper of its board
+ecad simulate supply.kicad_sch --board
+
+# the model of its maker for a part
+ecad model supply.kicad_sch U1 lm358.lib
 ```

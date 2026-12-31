@@ -153,6 +153,7 @@ Try the board before it exists. How to use them: [Run your board](run.md), [Powe
 | --- | --- | --- |
 | **Live simulation** | `F11` | Switch the board on and try it out: buttons, lights, voltages |
 | **SPICE simulation** | `Shift F11` | The circuit in plots: voltages and currents over time and frequency |
+| **Assign SPICE model** |  | The file that the maker of a chip offers, for the selected part. *Next version* |
 | **Power and thermal analysis** | `F10` | How warm it gets, and where voltage is lost |
 | **ESD and surge** | `Alt F11` | What a static spark or a coil that is switched off breaks, and the cure. *Next version* |
 | **Conducted emissions** | `Alt F10` | Noise on the supply cable against CISPR and FCC, and the filter for it. *Next version* |

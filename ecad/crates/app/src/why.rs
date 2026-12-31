@@ -1,6 +1,7 @@
 //! "Why is it like this?" Reasons for a part, a track or a via, worked out from the board in the
 //! background while the answer to "What is this?" is already there.
 
+use ecad_say::{Said, say};
 use crate::app::App;
 use crate::theme::{self, Color};
 use crate::ui::Ui;
@@ -77,18 +78,15 @@ impl Why {
 }
 
 /// What a whole board is like.
-pub(crate) fn summary(j: &Judgement) -> String {
-    let count = |n: usize| match n {
-        1 => "1 thing".to_owned(),
-        n => format!("{n} parts, tracks and vias"),
-    };
+pub(crate) fn summary(j: &Judgement) -> Said {
+    let fine = j.fine;
     let mut says = match (j.fine + j.open, j.flawed) {
-        (0, 0) => return "There is nothing on it yet.".to_owned(),
-        (_, 0) => format!("{} are fine, and none could be better.", count(j.fine)),
-        (_, flawed) => format!("{} are fine, {flawed} could be better.", count(j.fine)),
+        (0, 0) => return say!("There is nothing on it yet."),
+        (_, 0) => say!("1 thing is fine, and none could be better.|{fine} parts, tracks and vias are fine, and none could be better."),
+        (_, flawed) => say!("1 thing is fine, {flawed} could be better.|{fine} parts, tracks and vias are fine, {flawed} could be better."),
     };
     if j.open > 0 {
-        says += &format!(" {} can't be judged from the board alone.", j.open);
+        says += say!(" {} can't be judged from the board alone.", j.open);
     }
     says
 }

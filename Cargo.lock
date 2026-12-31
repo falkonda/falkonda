@@ -1405,6 +1405,7 @@ dependencies = [
  "ecad-roles",
  "ecad-route",
  "ecad-rules",
+ "ecad-say",
  "ecad-scene",
  "ecad-schematic",
  "ecad-script",
@@ -2797,6 +2798,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "ecad-say"
+version = "0.2.0"
+dependencies = [
+ "ecad-say-macro",
+]
+
+[[package]]
+name = "ecad-say-macro"
+version = "0.2.0"
+
+[[package]]
 name = "ecad-scene"
 version = "0.2.0"
 dependencies = [
@@ -2901,10 +2913,17 @@ dependencies = [
 name = "ecad-simulate"
 version = "0.2.0"
 dependencies = [
+ "ecad-advice",
+ "ecad-bench",
+ "ecad-board",
+ "ecad-channel",
+ "ecad-copper",
+ "ecad-geom",
  "ecad-library",
  "ecad-project",
  "ecad-roles",
  "ecad-schematic",
+ "ecad-sexpr",
  "ecad-sim",
  "ecad-spice",
  "ecad-text",

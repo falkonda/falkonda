@@ -219,6 +219,7 @@ Words in capitals are yours to fill in. What says *next version* is not in 0.7.0
 | Command | What it does |
 | --- | --- |
 | `ecad simulate SCHEMATIC` | what a circuit does: at rest, over time, at each frequency, with other values |
+| `ecad model SCHEMATIC U1 FILE` | gives a part the SPICE model of its maker; `--try` only shows which pins belong together. *Next version* |
 | `ecad simulate BOARD` | volts, amps and heat of the whole board; `--lost NET` tells where a supply loses voltage |
 | `ecad live BOARD STEP` | runs the board as if it lay on the table: which lamps shine, what turns |
 | `ecad shocks BOARD` | what sparks from hands and coils that are switched off break. *Next version* |

@@ -1,7 +1,7 @@
 //! From copper and parts to a circuit.
 
 use ecad_advice::Advisor;
-use ecad_advice::wiring::{Barrel, Joint, Wiring};
+use ecad_advice::wiring::{Barrel, Joint, Stretch, Wiring};
 use ecad_board::{Board, NetId};
 use ecad_geom::{Nm, Pt};
 use ecad_roles::{Kind, NetKind, PadRef};
@@ -10,7 +10,8 @@ use ecad_signal::current::PLATING;
 use ecad_signal::hole;
 use ecad_signal::loss::Surface;
 use ecad_wave::{Branch, GROUND, Line, Network, Node};
-use std::collections::HashMap;
+use rayon::prelude::*;
+use std::collections::{HashMap, HashSet};
 
 /// Of a small part on its pads with the way to the plane, in henries.
 const PART: f64 = 0.5e-9;
@@ -262,4 +263,65 @@ fn pad_farads(advisor: &Advisor, wiring: &Wiring, j: &Joint) -> f64 {
     let Some(height) = plane.and_then(|p| advisor.lines.stack.distance(layer, p)) else { return 0.0 };
     let [w, l] = j.size.map(|v| v + BRIM * height);
     8.854e-15 * 4.3 * w * l / height
+}
+
+/// The small capacitors that the copper of some signals is, by the places of their wiring.
+#[derive(Clone, PartialEq, Debug, Default)]
+pub struct Held {
+    /// Of each place in [`Wiring::spots`] to the planes, in farads.
+    pub spots: Vec<f64>,
+    /// Between places of two signals that lie side by side.
+    pub between: Vec<(usize, usize, f64)>,
+}
+
+impl Held {
+    pub fn of(advisor: &Advisor, wiring: &Wiring) -> Held {
+        let mut out = Held { spots: vec![0.0; wiring.spots.len()], between: Vec::new() };
+        // To solve a field takes long, and a little more or less changes nothing here.
+        let even = |v: Nm, step: Nm| ((v + step / 2) / step).max(1) * step;
+        let kind = |s: &Stretch| {
+            let sizes: Vec<Nm> = s.sizes.iter().map(|&v| even(v, 10_000)).collect();
+            (Place { beside: s.place.beside.map(|v| even(v, 50_000)), ..s.place }, sizes)
+        };
+        let kinds: HashSet<(Place, Vec<Nm>)> = wiring.stretches.iter().map(kind).collect();
+        let lines: HashMap<_, _> = kinds
+            .into_par_iter()
+            .map(|(place, sizes)| {
+                let line = advisor.lines.per_metre(&place, &sizes);
+                ((place, sizes), line)
+            })
+            .collect();
+        for s in &wiring.stretches {
+            let metres = s.length * 1e-3;
+            let Some(line) = &lines[&kind(s)] else {
+                let farads = s.length * NO_PLANE.1 / NO_PLANE.0;
+                s.ends.iter().flatten().for_each(|&e| out.spots[e] += farads / 2.0);
+                continue;
+            };
+            for (i, a) in s.ends.iter().enumerate() {
+                let row = &line.capacitance[i];
+                // What is not between the tracks goes to the planes.
+                let own = row.iter().sum::<f64>().max(0.0) * metres / 2.0;
+                a.iter().for_each(|&e| out.spots[e] += own);
+                for (j, b) in s.ends.iter().enumerate().skip(i + 1) {
+                    let each = -row[j] * metres / 2.0;
+                    out.between.extend((0..2).map(|k| (a[k], b[k], each)));
+                }
+            }
+        }
+        let of = |b: &Barrel| {
+            let first = advisor.lines.stack.position(advisor.layers()[b.layers[0]]).unwrap_or(b.layers[0]);
+            advisor.lines.hole(b.drill + 2.0 * PLATING, first, &b.on).iter().sum::<f64>() * 1e-12
+        };
+        let barrels: Vec<f64> = wiring.barrels.par_iter().map(of).collect();
+        for (b, farads) in wiring.barrels.iter().zip(barrels) {
+            for &(_, spot) in &b.taps {
+                out.spots[spot] += farads / b.taps.len() as f64;
+            }
+        }
+        for j in &wiring.joints {
+            out.spots[j.spot] += pad_farads(advisor, wiring, j);
+        }
+        out
+    }
 }

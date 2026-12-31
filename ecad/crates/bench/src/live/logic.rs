@@ -1,12 +1,14 @@
 //! What logic chips do with their inputs. The pins of each are in `logic.txt`.
 
-use super::ports::Drive;
-use super::rule::{self, LETTERS, Rule};
+pub use super::ports::Drive;
+use super::rule::{self, Rule};
+pub use ecad_spice::DIGITS;
+use ecad_spice::LETTERS;
 use std::collections::HashMap;
 use std::sync::LazyLock;
 
 /// Where an input or output of a unit is.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
 pub enum Pin {
     Number(u32),
     /// Nothing there: an input that is always high or low, or an output that isn't led out.
@@ -107,8 +109,8 @@ pub enum Does {
     Follow,
     /// Whether the other side has power, and its input. High if it has none.
     Across,
-    /// What a formula says.
-    Rule(&'static Rule),
+    /// What a formula says, and how it is written.
+    Rule(&'static (Rule, String)),
 }
 
 impl Does {
@@ -177,9 +179,6 @@ impl Does {
             .or_else(|| Some((whole(name.strip_prefix('o')?)?, false, true)))
     }
 }
-
-/// The segments of a digit, from a to g, the first in the lowest bit.
-pub(super) const DIGITS: [u8; 10] = [0x3f, 0x06, 0x5b, 0x4f, 0x66, 0x6d, 0x7d, 0x07, 0x7f, 0x6f];
 
 /// What a unit remembers.
 #[derive(Clone, Default, Debug)]
@@ -385,7 +384,10 @@ impl Unit {
                     false => vec![Drive::Off; 2],
                 }
             }
-            Does::Rule(rule) => rule.react(now, (!is_new).then_some(&last), &mut m.letters),
+            Does::Rule((rule, _)) => {
+                let out = rule.react(now, (!is_new).then_some(&last), &mut m.letters);
+                out.into_iter().map(|o| o.map_or(Drive::Off, Drive::of)).collect()
+            }
             Does::Across => one(!now[0] || now[1]),
             Does::Way => {
                 let at = number(&now[1..]);
@@ -399,6 +401,11 @@ static CHIPS: LazyLock<HashMap<&'static str, Vec<Unit>>> = LazyLock::new(|| {
     let lines = include_str!("logic.txt").lines().filter(|l| !l.starts_with('#'));
     lines.filter_map(read).collect()
 });
+
+/// The names that are known, without their families.
+pub fn names() -> impl Iterator<Item = &'static str> {
+    CHIPS.keys().copied()
+}
 
 fn read(line: &'static str) -> Option<(&'static str, Vec<Unit>)> {
     let mut words = line.split(' ');
