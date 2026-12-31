@@ -8,8 +8,11 @@ use crate::balls::Down;
 use crate::task::Task;
 use ecad_geom::{MM, Vec2};
 
-/// What a line on an outer layer costs, in millimetres: parts stand there, and their pads.
-const OUTSIDE: f64 = 3.0;
+/// What a line on an outer layer costs, in millimetres: parts stand there, and their pads. And what a via costs, and a ball between
+/// others whose line should get out on its layer.
+const OUTSIDE: f64 = 1.0;
+const VIA: f64 = 3.0;
+const DEEP: f64 = 20.0;
 /// What it costs to cross another one on the same layer. One of them has to go around, or down and up again.
 const CROSSING: f64 = 4.0;
 /// What it is worth to lie on the same layer as another line of the group, for each part of the shorter one, and at most.
@@ -22,6 +25,8 @@ struct Line {
     bus: usize,
     pieces: Vec<[Vec2; 2]>,
     length: f64,
+    /// What its own vias cost on each layer.
+    vias: Vec<f64>,
 }
 
 /// Gives each line of a group below a large chip its layer.
@@ -47,7 +52,7 @@ pub(crate) fn choose(task: &mut Task) {
         for &i in &order {
             let cost = |l: usize| {
                 let others: f64 = (0..lines.len()).filter(|&j| j != i && of_line[j] == Some(l)).map(|j| costs[i][j]).sum();
-                others + if l == 0 || l == last { OUTSIDE } else { 0.0 }
+                others + lines[i].vias[l] + if l == 0 || l == last { OUTSIDE } else { 0.0 }
             };
             let best = layers.iter().copied().min_by(|&a, &b| cost(a).total_cmp(&cost(b)));
             if best != of_line[i] && of_line[i].is_none_or(|old| cost(best.unwrap()) < cost(old) - 1e-9) {
@@ -82,7 +87,8 @@ fn lines(task: &Task) -> Vec<Line> {
             let at: Vec<Vec2> = net.pins.iter().map(|&p| task.pins[p as usize].center).collect();
             let pieces = tree(&at);
             let length = pieces.iter().map(|[a, b]| (*b - *a).length()).sum::<f64>() / MM as f64;
-            out.push(Line { nets: std::iter::once(n).chain(mate).collect(), bus, pieces, length });
+            let vias = (0..task.layers.len()).map(|l| net.pins.iter().map(|&p| down(task, p, l)).sum()).collect();
+            out.push(Line { nets: std::iter::once(n).chain(mate).collect(), bus, pieces, length, vias });
         }
     }
     out
@@ -113,4 +119,11 @@ fn do_cross([a, b]: &[Vec2; 2], [c, d]: &[Vec2; 2]) -> bool {
         u.x * v.y - u.y * v.x
     };
     side(*a, *b, *c) * side(*a, *b, *d) < 0.0 && side(*c, *d, *a) * side(*c, *d, *b) < 0.0
+}
+
+/// What it costs to get from a pin to a layer.
+fn down(task: &Task, pin: u32, layer: usize) -> f64 {
+    let pin = &task.pins[pin as usize];
+    let is_there = pin.copper.iter().any(|c| c.0 >> layer & 1 == 1);
+    if !is_there { VIA } else if pin.is_deep { DEEP } else { 0.0 }
 }

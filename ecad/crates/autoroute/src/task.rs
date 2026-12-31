@@ -171,6 +171,8 @@ pub struct Pin {
     pub is_contact: bool,
     /// It carries heat away below a chip, and has more solder than it needs.
     pub is_below_chip: bool,
+    /// A ball of a large chip that has two rows of others between it and the rim, so that no track gets out on its layer.
+    pub is_deep: bool,
     /// How many vias it should have to the areas of its net on other layers, if there are some.
     pub ways_down: usize,
     /// Where tracks end best.
@@ -1105,7 +1107,7 @@ impl Task {
             };
             let node = if let Item::Pad(_, p) = c.item { Some(p.node) } else { None };
             let takes_vias = plan.vias_in_pads && matches!(c.item, Item::Pad(_, p) if p.kind == PadKind::Smd && p.drill.is_none());
-            pins.push(Pin { net: c.net.0, node, copper, center, width, is_pad, takes_vias, keeps_solder: false, is_contact: false, is_below_chip: false, ways_down: 1, middle, group: groups.of(i) as u32, joints, gates: Vec::new() });
+            pins.push(Pin { net: c.net.0, node, copper, center, width, is_pad, takes_vias, keeps_solder: false, is_contact: false, is_below_chip: false, is_deep: false, ways_down: 1, middle, group: groups.of(i) as u32, joints, gates: Vec::new() });
         }
         if rules.has_custom(Kind::TrackWidth) {
             r.thin_as_asked();
