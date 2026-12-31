@@ -1,0 +1,24 @@
+[package]
+name = "ecad-behaviour"
+description = "Says what two versions of a board do differently: voltages, currents, start, heat, noise and fast signals"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+ecad-advice.workspace = true
+ecad-bench.workspace = true
+ecad-board.workspace = true
+ecad-channel.workspace = true
+ecad-diff.workspace = true
+ecad-intent.workspace = true
+ecad-rules.workspace = true
+ecad-schematic.workspace = true
+ecad-shape.workspace = true
+
+[lints]
+workspace = true
+
+[dev-dependencies]
+ecad-geom.workspace = true
