@@ -1,5 +1,5 @@
 # Autorouter
-How it is measured, and the numbers: `autorouter-tests.md`.
+How it is measured, and the numbers: `autorouter-tests.md`. What learning would bring (nothing beyond luck, as measured): `learning.md`.
 
 ## Goals
 - The best autorouter there is, not only better than Altium's. Report the numbers honestly.

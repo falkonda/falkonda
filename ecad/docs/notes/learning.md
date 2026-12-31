@@ -70,7 +70,6 @@ estimate counted missing room too much and crossings too little. Two better numb
   What is left open is the same few boards each time, where a part has no room within the edge. KiCad's other findings are there too: pads of parts that lie on others
   (shorts 9, 13 and 13, clearance 6, 5 and 5). The more rounds end by themselves on boards that take long to route (`QUICK`).
 
-
 ## Boards
 - Public boards with a free licence, the list is in [autorouter-contest](autorouter-contest.md). They are not in this repository. Learned from every fourth of the 112 middle ones
   (0, 4, 8 and so on) and every sixth of the large ones. Tested on the others only.
