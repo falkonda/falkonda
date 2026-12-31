@@ -1,6 +1,7 @@
 //! The other USB port of the ESP32-S3, with which a program can be any device. It shares its two pins with the
 //! serial port in `usb.rs`, and the program chooses which of them is on the lines.
 
+use super::super::model::Model;
 use super::{HZ, Parts, due, s3, source};
 use crate::otg::{Make, Usb};
 use std::ops::Range;
@@ -42,7 +43,8 @@ impl Parts {
         }
         let own = |at: u32| self.own(s3::as_c3(at));
         let has_clock = own(CLOCK) >> BIT & 1 != 0 && own(RESET) >> BIT & 1 == 0;
-        let is_chosen = has_clock && own(CHOICE) >> 19 & 3 == 3;
+        // The ESP32-S2 has no other one.
+        let is_chosen = has_clock && (self.model() == Model::S2 || own(CHOICE) >> 19 & 3 == 3);
         let Some(otg) = &mut self.otg else { return };
         otg.has_computer = is_chosen;
         if !has_clock {
