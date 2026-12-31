@@ -387,7 +387,7 @@ impl Win {
                 self.draw = Draw::new(g, c.format);
                 (self.config, self.clear) = (c, clear);
                 self.front.fresh_card();
-                let name = self.draw.gpu.card.name.clone();
+                let name = if self.draw.gpu.card.kind == "Cpu" { PROCESSOR.into() } else { self.draw.gpu.card.name.clone() };
                 self.front.app.tell(&format!("Now drawn by {name}"), None);
             }
             Err(e) if card == Card::Fast => self.front.app.card_needs_restart(&e),
@@ -421,7 +421,9 @@ impl Win {
 }
 
 /// The name of the card that draws, for the settings.
-pub fn card_name(d: &Draw) -> String { format!("{} ({})", d.gpu.card.name, d.gpu.card.driver.trim()) }
+pub fn card_name(d: &Draw) -> String { let c = &d.gpu.card; if c.kind == "Cpu" { format!("{PROCESSOR} ({})", c.name.split(" (").next().unwrap_or_default()) } else { format!("{} ({})", c.name, c.driver.trim()) } }
+/// Draws where no graphics card can.
+pub const PROCESSOR: &str = "the processor";
 
 /// How the window's picture is handed over: as soon as the screen takes the next one, with see-through corners where that is possible.
 ///

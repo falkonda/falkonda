@@ -180,3 +180,12 @@ fn no_way_to_begin_is_cut_off() {
         }
     }
 }
+
+/// Where nothing but the processor can draw, the settings say so, and not the name of a library.
+#[test]
+fn a_computer_without_a_card_is_told() {
+    let mut d = Desk::new("no-card");
+    d.s.f.app.card = format!("{} (llvmpipe)", crate::window::PROCESSOR);
+    d.go("key Enter; home; wait 100; key Ctrl ,; click Speed; wait 100");
+    assert!(d.says("Now drawn by the processor (llvmpipe). No graphics card can be used here, so large parts move slowly. Often only its driver is missing."));
+}

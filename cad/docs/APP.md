@@ -41,6 +41,8 @@ that made them, so a selection survives a rebuild.
    While a number is dragged, the last finished shape stays visible and new ones appear as they are ready.
    A file with more than 3,000 faces is shown while it is read: each body gets its triangles on the core that read it (`Order::eyes`, `Glimpse`), as finely as it
    stays, and stands on the stage without being picked (`Work::glimpse`) until the whole is there. Names and colours of large files come beside it (`App::name_later`).
+   Springs, sweeps and lofts get a grid of triangles (kernel patch 0042, `occt-mesh/src/grid.rs`): a spring with a wire of 1 mm takes 0.09 s in place of 2.45 s and has a ninth of
+   the triangles, one of 0.01 mm 0.18 s in place of a minute. `app-engine/tests/wires.rs` holds them to the exactness asked for, without gaps.
    Everything goes to the disk beside the window (`Worker::save`), settings too: a slow disk that has 400 MB to write lets even these wait for seconds.
    What was only just opened is written once, when it is there, and what takes long to write is written less often (`Kept::touch`).
 2. **State, then picture.** `view(state)` makes the tree of elements; what an element does when it is used is a small function

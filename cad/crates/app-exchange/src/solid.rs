@@ -44,6 +44,8 @@ impl Measure {
         let a = |p: kern_math::Vec3| [p.x, p.y, p.z];
         Ok(Self { volume: m.volume, area: m.area, center: a(m.center), low: a(x.min), high: a(x.max), loose: loose(b), free: b.faces().is_ok_and(|f| f.iter().any(|f| matches!(f.kind, FaceKind::Other))), wavy: false })
     }
+    /// How much volume a wrong place of its surface could make.
+    pub fn room(&self) -> f64 { self.area.max(1e-6) * (0..3).map(|i| self.high[i] - self.low[i]).fold(1e-3, f64::max) }
     /// The same shape, as well as two kernels agree about numbers.
     pub fn same(&self, o: &Self) -> bool {
         let size = (0..3).map(|i| self.high[i] - self.low[i]).fold(0.0, f64::max).max(1e-3);

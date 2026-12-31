@@ -121,7 +121,8 @@ fn play(card: usize, name: &str, given: Option<&[String]>, mut dice: Dice, steps
             // the kernel may take its time in the background, and the window has to stay awake meanwhile
             let still = d.s.held[0].max(took - d.s.held[1]);
             if still > 5.0 { return Err(format!("the window stands still for {still:.0} seconds")); }
-            if took > 120.0 { return Err(format!("{took:.0} seconds for one step")); }
+            // a picture that is being made without a graphics card takes as long as it takes
+            if took > 120.0 && d.app().page().is_none() { return Err(format!("{took:.0} seconds for one step")); }
         }
         whole(&mut d)
     }));

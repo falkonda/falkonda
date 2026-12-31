@@ -160,7 +160,7 @@ fn speed(v: &V<'_>) -> El {
     let (a, t) = (v.a, v.t);
     let card = a.set.card;
     col().kid(group(t, "Drawing this window")).kid(seg(t, "card", true, vec![(None, "Automatic".into(), card == Card::Auto, change(|a| { a.set.card = Card::Auto; a.wants.push(Want::Again); })), (None, "The fast card".into(), card == Card::Fast, change(|a| { a.set.card = Card::Fast; a.wants.push(Want::Again); })), (None, "The one that saves power".into(), card == Card::Thrifty, change(|a| { a.set.card = Card::Thrifty; a.wants.push(Want::Again); }))]))
-        .kid(para(format!("Now drawn by {}. {}", a.card, if a.card_sleeps && !a.card_waits { "The fast card was asleep when the program began, and Automatic does not wake it. Choose \"The fast card\" to wake it now." } else { "Automatic takes the fast card, but does not wake it when it sleeps, since that takes two seconds." }), small(), t.ink3).margin(7.0, 0.0, 0.0, 0.0))
+        .kid(para(format!("Now drawn by {}. {}", a.card, if a.card.starts_with(crate::window::PROCESSOR) { "No graphics card can be used here, so large parts move slowly. Often only its driver is missing." } else if a.card_sleeps && !a.card_waits { "The fast card was asleep when the program began, and Automatic does not wake it. Choose \"The fast card\" to wake it now." } else { "Automatic takes the fast card, but does not wake it when it sleeps, since that takes two seconds." }), small(), t.ink3).margin(7.0, 0.0, 0.0, 0.0))
         .maybe(a.card_waits.then(|| setting(t, "The fast card needs a restart", "Your project opens again afterwards", btn(t, None, "Restart now", Look::Main, act(|a| a.restart_same())))))
         .maybe(a.has_parts().then(|| building(v)))
         .maybe(a.pace.as_ref().map(|p| pace(t, p)))

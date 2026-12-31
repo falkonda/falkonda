@@ -11,15 +11,17 @@ better [printed](printing.md): a tool only gets in from outside.
 
 ## Your first part
 
+![A warning is repaired with one click, then the part is milled from both sides in the simulation](images/milling/simulate.webp)
+
 1. Open a part and click the milling cutter beside the part, or **Mill it** at the right.
 2. Choose your **Machine** and the **Material** at the left.
 3. Look at **Will it work?** at the right. A button beside a warning repairs it.
 4. Press **Simulate** and watch it being cut.
 5. Press **Save the G-code**. The setup sheet beside it says what to clamp, where zero is, and which tools come in which order.
 
-![A part in the vise, half milled](images/milling.png)
-
 ## Look before you mill
+
+![A part in the vise, half milled](images/milling.png)
 
 - Drag the scale below the part to any moment. Each colour is one tool.
 - `Up` and `Down` go from step to step, `Left` and `Right` move by move, with `Shift` 25 moves.

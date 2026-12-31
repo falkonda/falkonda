@@ -133,5 +133,5 @@ them by both names.
 | Box, Sphere, Torus | Block, Ball, Ring |
 | Construction line and Dimension in a sketch | Helper line, Size |
 | Offset face, Split face, Bridge curve, Intersection curve | not there yet |
-| Simulate in an assembly | not there yet |
+| Simulate in an assembly, and milling | not there yet |
 | Go on along smooth edges | not there yet |

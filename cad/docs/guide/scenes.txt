@@ -481,6 +481,15 @@ click Print it; wait 6000; move 640 690
 film
 hold 600; key O; hold 3000
 
+(mount)
+click New project; wait 300; type Mount; key Enter; wait 500
+code b=box(80,56,22); code b.fillet(8,Z); code c=box(44,30,30).at(z=8); code c.fillet(7,Z); code b-=c; code b.hole(6.6,at=[[-32,-20],[32,-20],[32,20],[-32,20]]); key Esc; key Esc; wait 700; move 640 640
+
+[milling/simulate]
+use mount
+film
+hold 400; tap Mill it; hold 1500; tap Use the Bench mill; hold 1500; tap Simulate; hold 3000; go 420 690; glide 420 690 462 0 6000; hold 1500
+
 [numbers/parameter]
 use rounded
 move 640 690

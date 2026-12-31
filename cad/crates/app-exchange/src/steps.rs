@@ -215,6 +215,20 @@ impl Maker<'_> {
         there && left.is_empty()
     }
 
+    /// Whether a round or a chamfer cuts away clearly more or less than in the file. Beside a large part one is so small that this does
+    /// not show in the whole: a chamfer that runs on around a corner would count as the same. What was off before it is not its fault.
+    fn astray(&mut self, p: &Part, b: &Built, ids: &[u32], want: &[Solid]) -> bool {
+        if self.missing > 0 || !self.sure || !ids.iter().all(|i| p.step(*i).is_some_and(|s| matches!(s.does, Does::Round(_) | Does::Chamfer(_)))) { return false; }
+        let of = |l: &[Solid]| solids_only(l).iter().map(|s| Measure::of(&s.body).ok()).collect::<Option<Vec<_>>>();
+        let sum = |l: &[Measure]| l.iter().map(|m| m.volume).sum::<f64>();
+        let before = self.built.clone();
+        let here = |me: &mut Self, b: &Built| b.bodies.iter().map(|b| me.measure(b)).collect::<Option<Vec<_>>>();
+        let (Some(was), Some(will), Some(had), Some(has)) = (of(&self.was), of(want), here(self, &before), here(self, b)) else { return false };
+        let (told, made) = (sum(&will) - sum(&was), sum(&has) - sum(&had));
+        let unsure = 1e-8 * will.iter().map(Measure::room).sum::<f64>();
+        if std::env::var_os("EXCHANGE_LOUD").is_some() { eprintln!("takes {:.3e} mm³, in the file {:.3e}, unsure {unsure:.1e}", -made, -told); }
+        (made - told).abs() > unsure.max(0.05 * told.abs())
+    }
     /// The solids of the file without the ones that a step used up before.
     fn alive(&self, l: Vec<Solid>) -> Vec<Solid> { l.into_iter().filter(|s| !self.spent.iter().any(|(id, m)| *id == s.id && Measure::of(&s.body).is_ok_and(|n| n.same(m)))).collect() }
     /// Some files go on listing a body that was joined to another one. If all that is built is right and only such bodies are left
@@ -531,7 +545,7 @@ impl Maker<'_> {
         loop {
             let Some((p, ids, b)) = race.next() else { if race.slow { worst.get_or_insert(TOO_LONG.into()); } break };
             if let Some(why) = ids.iter().find_map(|i| match &b.step(*i)?.is { Is::Fails(f) => Some(f.why.clone()), Is::Fine => None, _ => Some("It needs a step that is not there".into()) }) { if std::env::var_os("EXCHANGE_LOUD").is_some() { eprintln!("{name}: {why}"); } worst.get_or_insert(why); continue; }
-            let fits = match want { None => Some(vec![]), Some(w) if self.same(&b, w) => Some(vec![]), Some(w) => self.eaten(&b, w) };
+            let fits = match want { None => Some(vec![]), Some(w) if self.same(&b, w) => (!self.astray(&p, &b, &ids, w)).then(Vec::new), Some(w) => self.eaten(&b, w) };
             if let Some(gone) = fits { self.spent.extend(gone); self.take(p, b); return Ok(ids); }
             if std::env::var_os("EXCHANGE_LOUD").is_some() { self.tell(name, &p, &ids, &b, want.unwrap_or_default()); }
             best.get_or_insert(());

@@ -111,3 +111,25 @@ fn heavy() {
         hands(&mut d, "screws");
     }
 }
+
+/// What every tool makes, built and drawn anew: the slowest ones first.
+#[test]
+#[ignore = "measures, and wants the computer for itself"]
+fn each_tool() {
+    let mut l = vec![];
+    for (name, open) in crate::walk_cards::CARDS {
+        let Ok(p) = std::panic::catch_unwind(|| { let mut d = Desk::new("heavy-tool"); open(&mut d); d.go("key Enter"); d.app().work().map(|w| w.part.clone()) }) else { continue };
+        let Some(p) = p else { continue };
+        let e = app_engine::Engine::default();
+        let t = Instant::now();
+        let Some(b) = e.build(&p, &app_engine::Order::default()) else { continue };
+        let made = ms(t);
+        for (i, b) in b.bodies.iter().enumerate() {
+            let t = Instant::now();
+            let Ok(s) = e.seen(b, app_engine::shown::fine_for(50.0)) else { println!("{name}: body {i} cannot be drawn"); continue };
+            l.push((made, ms(t), s.mesh.tri.len(), s.faces.len(), *name));
+        }
+    }
+    l.sort_by(|a, b| (b.0 + b.1).total_cmp(&(a.0 + a.1)));
+    for (made, drawn, n, faces, name) in l { println!("{name:<24} made {made:7.1} ms, drawn {drawn:7.1} ms, {n:>7} triangles, {faces:>4} faces"); }
+}
