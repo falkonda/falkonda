@@ -3,8 +3,6 @@
 A battery gives 12 V, the chip wants 3.3 V. Between them belongs a power supply, and it is the circuit that most first boards get wrong. Here you say
 what goes in and what comes out, and Falkonda works out the rest.
 
-*This page comes after 0.8.0.*
-
 ![Finished supplies are compared, and one goes on the page](../pictures/supply-designer.webp)
 
 ## Let it work one out

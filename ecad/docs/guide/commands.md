@@ -106,7 +106,7 @@ Words in capitals are yours to fill in. What says *After 0.8.0* comes with the v
 | `ecad join SCHEMATIC U1 U2` | which pins of two chips belong together, such as I2C or USB; `--add` connects them |
 | `ecad feed SCHEMATIC` | which supplies nothing feeds |
 | `ecad block SCHEMATIC ready usb-c` | adds a finished block, such as a USB-C input or a supply; `make`, `keep` and `put` are for blocks of your own |
-| `ecad block SCHEMATIC ready supply "12V to 5V 3A"` | works out power supplies and adds the best one; `--try` shows them side by side. *After 0.8.0* |
+| `ecad block SCHEMATIC ready supply "12V to 5V 3A"` | works out power supplies and adds the best one; `--try` shows them side by side. |
 | `ecad number SCHEMATIC` | gives a number to the parts that have none |
 | `ecad tidy SCHEMATIC` | makes the pages easier to read; what is connected stays the same |
 | `ecad trace SCHEMATIC NET PAGE.kicad_sch` | one signal through all sheets, on a page of its own |
@@ -189,7 +189,7 @@ Words in capitals are yours to fill in. What says *After 0.8.0* comes with the v
 | `ecad repair BOARD` | repairs what tracks and vias can repair |
 | `ecad why BOARD PLACE` | why things are as they are; without a place, what could be better |
 | `ecad advice BOARD` | tips about signals, power and noise |
-| `ecad quality BOARD` | whether the tracks are good for currents and signals, and not only allowed; with a second board both side by side. *After 0.8.0* |
+| `ecad quality BOARD` | whether the tracks are good for currents and signals, and not only allowed; with a second board both side by side. |
 | `ecad solder BOARD` | small parts that would stand up in the oven, and `--fix all`. |
 | `ecad case BOARD CASE.step` | whether plugs, buttons and lamps meet their openings, and how warm it gets in the case. |
 | `ecad case PRODUCT CASE.step` | all boards of a product in one case: what is in the way, which cable is too short, and how they warm each other. *After 0.8.0* |

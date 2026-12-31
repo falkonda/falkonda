@@ -18,7 +18,7 @@ What you put on the page or on the board. In the schematic a part is a symbol, o
 | **Application circuit** | `Shift A` | What a chip needs around it: its capacitors and resistors, with their wires |
 | **Place power symbol** | `P` | Ground, 3V3 and other supplies |
 | **Power connector** |  | For each supply that nothing feeds yet |
-| **Power supply designer** |  | Say what goes in and what comes out, and choose among finished supplies. *After 0.8.0* |
+| **Power supply designer** |  | Say what goes in and what comes out, and choose among finished supplies. |
 | **Text** | `T` | A title, or what somebody has to know |
 | **Auto-place parts** | `Shift M` | Finds the best place for each one, or for the selected ones. Lays no tracks |
 | **Auto-place and autoroute** | `Shift F8` | Places the parts, lays the tracks and checks the board, all in one go |

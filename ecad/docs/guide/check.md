@@ -28,8 +28,6 @@ it is so wide or so close, and what would be better.
 
 ## Are the tracks good, not only allowed?
 
-*Comes after 0.8.0.*
-
 A board can keep every rule and still work badly: a supply track that gets warm, a capacitor that is close to its chip but far away along the copper, a pair
 whose lines go separate ways.
 
