@@ -1,0 +1,639 @@
+//! Finds out what each regulator makes from what.
+
+use crate::element::{Curve, Does, End};
+use crate::fault::Fault;
+use crate::figures::{Loss, USUAL};
+use crate::known::{self, Way};
+use crate::module::Makes;
+use crate::spread::Set;
+use crate::stand::{Builder, is_supply};
+use crate::view::{Rails, View, is_called};
+use crate::{Conflict, Grade};
+use ecad_board::NetId;
+use ecad_roles::{BondKind, Kind, NetKind, PadRef};
+use ecad_schematic::PinKind;
+
+/// What one loses that turns the sign of its input round with capacitors.
+const MIRROR: Loss = Loss { efficiency: 0.95, ..USUAL };
+/// What a linear regulator needs over itself, where it isn't known.
+const DROP: f64 = 0.25;
+
+const RESTS: &str = "a charger, taken as at rest, so that the battery feeds the board";
+
+/// One output of a regulator.
+#[derive(Clone, Debug)]
+pub(crate) struct Output {
+    pub part: u32,
+    pub inputs: Vec<PadRef>,
+    /// Where the current comes out.
+    pub out: End,
+    /// Where the voltage is made, which is behind the coil if there is one.
+    pub sense: NetId,
+    pub has_coil: bool,
+    /// Whether the coil is before the switch, so that more comes out than goes in.
+    pub is_up: bool,
+    /// Whether the part has other outputs, so that its name says nothing about this one.
+    pub is_one_of_many: bool,
+}
+
+const INPUTS: [&str; 7] = ["VIN", "IN", "PVIN", "VI", "INPUT", "AVIN", "VCCIN"];
+const OTHER_INPUTS: [&str; 9] = ["V+", "VDD", "VCC", "VBUS", "D", "VBAT", "VS", "VSYS", "VCHG"];
+const OUTPUTS: [&str; 10] =
+    ["VOUT", "OUT", "VO", "OUTPUT", "VBUSOUT", "VREG", "LDO", "VSYS", "SYS", "VDDOUT"];
+const NOT_POWER: [&str; 13] =
+    ["SENSE", "SNS", "FB", "PG", "EN", "PGOOD", "FAULT", "ILIM", "SET", "VSET", "ADJ", "SS", "INT"];
+
+/// The pads where a regulator takes its power from. The widest first, by net. `gives` are the nets
+/// that it brings power to.
+fn inputs(v: &View, part: u32, gives: &[NetId]) -> Vec<Vec<PadRef>> {
+    let of = |names: &'static [&'static str]| {
+        let mut found = v.by_net(part, |r| {
+            let name = v.pin(r);
+            let is_signal = matches!(v.roles.pad(r).pin, Some(PinKind::Output | PinKind::PowerOut));
+            v.kind(r) != NetKind::Ground
+                && !is_signal
+                && !gives.contains(&v.net(r))
+                && is_called(&name, names)
+                && !is_called(&name, &NOT_POWER)
+        });
+        found.sort_by_key(|pads| std::cmp::Reverse(pads.len()));
+        found
+    };
+    let found = of(&INPUTS);
+    if found.is_empty() { of(&OTHER_INPUTS) } else { found }
+}
+
+/// What a regulator, or a chip that also makes a supply, has at its outputs.
+pub(crate) fn outputs(v: &View, rails: &Rails, part: u32) -> Vec<Output> {
+    if let Some(own) = v.module(part) {
+        let output = |m: &Makes| Output {
+            part,
+            inputs: vec![own.input[0]],
+            out: End::Pad(m.out),
+            sense: v.net(m.out),
+            has_coil: false,
+            is_up: true,
+            is_one_of_many: own.makes.len() > 1,
+        };
+        return own.makes.iter().map(output).collect();
+    }
+    let known = v.regulator(part);
+    let is_regulator = v.part_kind(part) == Kind::Regulator;
+    let gives = v.by_net(part, |r| {
+        let name = v.pin(r);
+        let is_named = is_regulator && is_called(&name, &OUTPUTS)
+            || known.is_some_and(|k| k.way == Way::Switch) && name == "S";
+        // Chips with a regulator inside, `3V3_OUT` or `VREG_VOUT`.
+        let is_inside = is_supply(v, v.net(r)) && is_called(&name, &["OUT", "VOUT", "OUTPUT"]);
+        (v.is_out(r) && is_supply(v, v.net(r)) || is_named || is_inside)
+            && v.kind(r) != NetKind::Ground
+            && !is_called(&name, &NOT_POWER)
+            && !is_called(&name, &["V-", "V+"])
+    });
+    let nets: Vec<NetId> = gives.iter().map(|pads| v.net(pads[0])).collect();
+    // One module can sit on two connectors.
+    let mut takes: Vec<Vec<PadRef>> = v.twins(part).flat_map(|p| inputs(v, p, &nets)).collect();
+    // Of several, the highest wins.
+    let volts = |pads: &[PadRef]| rails.volts(v.net(pads[0])).unwrap_or(0.0);
+    takes.sort_by(|a, b| volts(b).total_cmp(&volts(a)));
+    let input: Vec<PadRef> = takes.iter().map(|pads| pads[0]).collect();
+    let is_input = |rail: u32| input.iter().any(|&r| rails.of(v.net(r)) == rail);
+    let mut out: Vec<Output> = Vec::new();
+    let mut add = |out_end: End, sense: NetId, has_coil: bool, is_up: bool| {
+        let is_new = !out.iter().any(|o| rails.of(o.sense) == rails.of(sense));
+        if is_new && v.roles.kind(sense) != NetKind::Ground {
+            let inputs = input.clone();
+            out.push(Output {
+                part,
+                inputs,
+                out: out_end,
+                sense,
+                has_coil,
+                is_up,
+                is_one_of_many: false,
+            });
+        }
+    };
+    let bonds = v.roles.bonds.iter();
+    let coils = bonds.filter(|b| b.kind == BondKind::Switching && b.to.part == part);
+    let mut steps_up = false;
+    for bond in coils {
+        let Some(far) = v.roles.other_side(bond.from) else { continue };
+        let switching = v.net(bond.to);
+        if !is_input(rails.of(v.net(far))) {
+            add(End::Pad(bond.to), v.net(far), true, false);
+            continue;
+        }
+        steps_up = true;
+        // Behind the diode at the switching pin.
+        for &r in v.on(switching).iter().filter(|r| v.part(r.part).kind == Kind::Diode) {
+            for far in v.pads(r.part).filter(|&far| v.net(far) != switching) {
+                let net = v.net(far);
+                if net != NetId::NONE && v.roles.kind(net) != NetKind::Ground {
+                    add(End::Pad(far), net, true, true);
+                }
+            }
+        }
+    }
+    for pads in gives {
+        let net = v.net(pads[0]);
+        if !is_input(rails.of(net)) {
+            add(End::Pad(pads[0]), net, steps_up, steps_up);
+        }
+    }
+    let many = out.len() > 1;
+    out.iter_mut().for_each(|o| o.is_one_of_many = many);
+    out
+}
+
+/// The part of the voltage at `goal` that arrives at a net through resistors, some of which lead to
+/// ground. `None` if none does.
+fn divided(b: &Builder, rails: &Rails, net: NetId, goal: u32) -> Option<f64> {
+    /// More would be something else than a divider.
+    const MOST: usize = 12;
+    enum At {
+        Goal,
+        Ground,
+        Inside(usize),
+    }
+    let v = &b.view;
+    let mut nets = vec![net];
+    let mut joins: Vec<(At, At, f64)> = Vec::new();
+    let mut next = 0;
+    while next < nets.len() {
+        let here = nets[next];
+        for e in &b.elements {
+            let Does::Resistor { ohms } = e.does else { continue };
+            let (Some(x), Some(y)) = (e.ends[0].net(v), e.ends[1].net(v)) else { continue };
+            let far = if x == here {
+                y
+            } else if y == here {
+                x
+            } else {
+                continue;
+            };
+            let known = nets.iter().position(|n| *n == far);
+            // From the other side it was seen before.
+            if known.is_some_and(|k| k < next) || far == here {
+                continue;
+            }
+            let at = if v.roles.kind(far) == NetKind::Ground {
+                At::Ground
+            } else if rails.of(far) == goal {
+                At::Goal
+            } else if let Some(k) = known {
+                At::Inside(k)
+            } else if nets.len() < MOST {
+                nets.push(far);
+                At::Inside(nets.len() - 1)
+            } else {
+                return None;
+            };
+            joins.push((At::Inside(next), at, 1.0 / ohms));
+        }
+        next += 1;
+    }
+    // Conductances, with the current from the goal in the last column.
+    let n = nets.len();
+    let mut m = vec![vec![0.0; n + 1]; n];
+    for (a, b, g) in &joins {
+        let At::Inside(a) = *a else { continue };
+        m[a][a] += g;
+        match *b {
+            At::Goal => m[a][n] += g,
+            At::Ground => {}
+            At::Inside(b) => {
+                m[b][b] += g;
+                m[a][b] -= g;
+                m[b][a] -= g;
+            }
+        }
+    }
+    for i in 0..n {
+        let best = (i..n).max_by(|&a, &b| m[a][i].abs().total_cmp(&m[b][i].abs()))?;
+        m.swap(i, best);
+        if m[i][i].abs() < 1e-15 {
+            return None;
+        }
+        for k in (0..n).filter(|&k| k != i) {
+            let part = m[k][i] / m[i][i];
+            for column in i..=n {
+                m[k][column] -= part * m[i][column];
+            }
+        }
+    }
+    Some(m[0][n] / m[0][0]).filter(|part| b.is_loose && *part >= 0.0 || (1e-3..0.9999).contains(part))
+}
+
+/// The voltage that the resistors at the feedback pin set.
+fn by_feedback(b: &Builder, rails: &Rails, o: &Output, known: known::Regulator) -> Option<f64> {
+    let v = &b.view;
+    let held = known.feedback?;
+    let names = ["FB", "VFB", "ADJ", "FEEDBACK", "FB+", "ADJUST"];
+    let mut pins =
+        v.pads(o.part).filter(|&r| is_called(&v.pin(r), &names) && v.net(r) != NetId::NONE);
+    let net = v.net(pins.next()?);
+    let goal = rails.of(o.sense);
+    if rails.of(net) == goal {
+        return None;
+    }
+    let part = divided(b, rails, net, goal)?;
+    let volts = match known.way {
+        Way::Adjust => held / (1.0 - part),
+        _ => held / part,
+    };
+    // One that is broken makes as much as it can.
+    if b.is_loose { Some(volts) } else { (volts < 200.0).then_some(volts) }
+}
+
+/// The net where a regulator sends its set current through a resistor.
+pub(crate) fn set_net(v: &View, part: u32) -> Option<NetId> {
+    let pin = v.pads(part).find(|&r| is_called(&v.pin(r), &["SET", "VSET"]))?;
+    let own = v.regulator(part).filter(|k| k.way == Way::Set)?;
+    own.feedback?;
+    Some(v.net(pin)).filter(|n| *n != NetId::NONE)
+}
+
+/// The voltage that a set current makes at the resistors from there to ground.
+fn by_current(b: &Builder, o: &Output, known: known::Regulator) -> Option<f64> {
+    let v = &b.view;
+    let net = set_net(v, o.part)?;
+    let ohms = |e: &crate::Element| {
+        let Does::Resistor { ohms } = e.does else { return None };
+        let ends = [e.ends[0].net(v)?, e.ends[1].net(v)?];
+        let is_low = |n: NetId| v.roles.kind(n) == NetKind::Ground;
+        (ends == [net, ends[1]] && is_low(ends[1]) || ends == [ends[0], net] && is_low(ends[0])).then_some(ohms)
+    };
+    let sum: f64 = b.elements.iter().filter_map(ohms).map(|r| 1.0 / r.max(1e-3)).sum();
+    // Several share one resistor to stand side by side.
+    let count = v.on(net).iter().filter(|r| set_net(v, r.part) == Some(net)).count().max(1);
+    let volts = known.feedback? * count as f64 / sum;
+    // Those for voltages below ground have a name for it.
+    let is_below = v.intent.net(o.sense).volts.is_some_and(|w| w < 0.0);
+        (sum > 0.0 && (b.is_loose || volts < 200.0)).then_some(if is_below { -volts } else { volts })
+}
+
+/// Whether the pin that turns a regulator on is held at ground.
+fn is_off(v: &View, part: u32) -> bool {
+    v.pads(part).any(|r| {
+        let name = v.pin(r);
+        let is_inverted = v.roles.pad(r).function.contains("~{");
+        let turns_on = match &*name {
+            "EN" | "ENABLE" | "CE" | "ON" => !is_inverted,
+            "SHDN" | "SD" | "SHUTDOWN" => is_inverted,
+            _ => false,
+        };
+        turns_on && v.kind(r) == NetKind::Ground
+    })
+}
+
+impl Builder<'_> {
+    /// Adds the outputs whose voltages are clear by now, and gives back the others. `guess`:
+    /// nothing more will become clear.
+    pub fn regulators(
+        &mut self,
+        rails: &mut Rails,
+        waiting: Vec<Output>,
+        conflicts: &mut Vec<Conflict>,
+        guess: bool,
+    ) -> Vec<Output> {
+        let mut left = Vec::new();
+        for o in waiting {
+            if !self.regulator(rails, &o, conflicts, guess) {
+                left.push(o);
+            }
+        }
+        left
+    }
+
+    fn regulator(
+        &mut self,
+        rails: &mut Rails,
+        o: &Output,
+        conflicts: &mut Vec<Conflict>,
+        guess: bool,
+    ) -> bool {
+        let v = self.view;
+        let part = o.part;
+        if let (Some(own), End::Pad(out)) = (v.module(part), o.out) {
+            self.module(rails, part, &own, out, conflicts);
+            return true;
+        }
+        let about = v.about(part);
+        let known = v.regulator(part);
+        // Whether it does something else as well, for which it takes current.
+        let is_chip =
+            self.elements.iter().any(|e| e.part == part && matches!(e.does, Does::Load { .. }));
+        let Some(&input) = o.inputs.first() else {
+            if !is_chip {
+                self.say(part, Grade::Out, "which pin its power comes in at isn't known");
+            }
+            return true;
+        };
+        if known.is_some_and(|k| k.way == Way::Charger) {
+            self.charger(part);
+            let battery = v.by_net(part, |r| is_called(&v.pin(r), &["BAT", "VBAT", "BATT"]));
+            if let Some(&battery) = battery.first().and_then(|pads| pads.first())
+                && rails.of(v.net(battery)) != rails.of(o.sense)
+            {
+                self.add(part, Does::Switch { ohms: 0.03 }, [End::Pad(battery), o.out]);
+            }
+            return true;
+        }
+        // Half of the supply of a memory, for the ends of its lines.
+        let is_half = is_called(&v.net_name(o.sense).to_uppercase(), &["VTT"]);
+        if is_half {
+            // Of what the memory gets, not of what feeds the chip itself.
+            let own = ["VLDOIN", "VDDQSNS", "VDDQ", "PVIN", "VTTIN"];
+            let whole = v.pads(part).find(|&r| is_called(&v.pin(r), &own)).map(|r| v.net(r));
+            if whole.is_some_and(|net| rails.volts(net).is_none()) && !guess {
+                return false;
+            }
+            let least = || {
+                let all = o.inputs.iter().filter_map(|&r| rails.volts(v.net(r)));
+                all.min_by(f64::total_cmp)
+            };
+            if let Some(volts) = whole.and_then(|net| rails.volts(net)).or_else(least) {
+                rails.learn(o.sense, volts / 2.0);
+            }
+        }
+        let taken = o.inputs.iter().find_map(|&r| rails.volts(v.net(r)));
+        let named = rails.volts(o.sense);
+        let is_same =
+            matches!((taken, named), (Some(a), Some(b)) if (a - b).abs() <= 0.05 * a.abs());
+        let is_switch = known.is_some_and(|k| k.way == Way::Switch)
+            || known.is_none() && ecad_intent::is_load_switch(v.footprint(part))
+            || known.is_none() && is_same && !o.has_coil && !is_chip;
+        if is_switch {
+            // Only one that is made for that chooses among its inputs.
+            let several = known.is_some();
+            let inputs = if several { o.inputs.clone() } else { vec![input] };
+            return self.load_switch(rails, &Output { inputs, ..o.clone() });
+        }
+        if known.is_some_and(|k| k.way == Way::Mirror) {
+            let Some(taken) = taken.or(guess.then_some(5.0)) else { return false };
+            rails.learn(o.sense, -taken);
+            let does = Does::Switching { volts: -taken, loss: MIRROR, is_up: true };
+            self.add(part, does, [End::Pad(input), o.out, v.ground(part), End::Net(o.sense)]);
+            self.say(part, Grade::Known, format!("makes {:.3} V from its input", -taken));
+            return true;
+        }
+        // What the part itself says counts, as the name of a net is only a wish.
+        let fixed =
+            known::fixed_volts(v.footprint(part).value()).filter(|_| !o.is_one_of_many && !is_chip);
+        let divided = known
+            .and_then(|k| match k.way {
+                Way::Set => by_current(self, o, k),
+                _ => by_feedback(self, rails, o, k),
+            })
+            .filter(|_| !o.is_one_of_many);
+        // Only one that makes a single voltage has it in its sheet.
+        let told = || v.facts(part).filter(|f| f.all("vout").len() == 1)?.usual("vout");
+        let made = divided.or(fixed).or_else(|| told().filter(|_| !o.is_one_of_many && !is_chip));
+        let (volts, grade, why) = match (made, named) {
+            (Some(made), Some(named)) if (made - named).abs() > 0.08 * named.abs() => {
+                conflicts.push(Conflict {
+                    part,
+                    net: o.sense,
+                    made,
+                    named,
+                    by_resistors: divided.is_some(),
+                });
+                (named, Grade::Guess, "as its net is called")
+            }
+            (Some(made), _) if divided.is_some() => (made, Grade::Known, "set by its resistors"),
+            (Some(made), _) => (made, Grade::Known, "as its name says"),
+            (None, Some(named)) if is_half => (named, Grade::Known, "half of what the memory gets"),
+            (None, Some(named)) => (named, Grade::Known, "as its net is called"),
+            // The cores of chips that make their own supply.
+            (None, None) if is_chip && guess => (1.2, Grade::Guess, ""),
+            (None, None) if guess && is_supply(&v, o.sense) && !o.is_up => {
+                (3.3, Grade::Guess, "which is a guess")
+            }
+            (None, None) if guess => {
+                if !is_chip {
+                    self.say(part, Grade::Out, "the voltage it makes isn't known");
+                }
+                return true;
+            }
+            (None, None) => return false,
+        };
+        rails.learn(o.sense, volts);
+        let is_said = |words: &[&str]| words.iter().any(|w| about.contains(w));
+        // Modules have their coil inside. Nobody burns the power of some amperes.
+        let is_module = match known.map(|k| k.way) {
+            Some(way) => way == Way::Switching,
+            None if is_said(&["LDO", "LINEAR", "LOW DROPOUT", "LOW-DROPOUT"]) => false,
+            None if is_said(&[
+                "BUCK",
+                "BOOST",
+                "STEP-DOWN",
+                "STEP DOWN",
+                "DC-DC",
+                "DC/DC",
+                "SWITCHING",
+            ]) =>
+            {
+                true
+            }
+            None => ecad_intent::regulator_amps(v.footprint(part)).is_some_and(|amps| amps > 1.5),
+        };
+        let is_known = known.is_some_and(|k| matches!(k.way, Way::Linear | Way::Adjust | Way::Set));
+        let is_linear =
+            !o.has_coil && !is_module && (is_known || taken.is_none_or(|t| t.abs() > volts.abs()));
+        let does = if is_linear {
+            let drop = known.and_then(|k| k.drop).unwrap_or(DROP);
+            Does::Linear { volts, drop, ohms: known.and_then(|k| k.ohms).unwrap_or(0.0) }
+        } else {
+            let is_up = o.is_up || taken.is_some_and(|t| t < volts);
+            Does::Switching { volts, loss: v.loss(part, taken.unwrap_or(0.0), volts), is_up }
+        };
+        if is_off(&v, part) {
+            self.say(part, Grade::Value, "off, as its enable pin is at ground");
+            self.off.push((part, o.sense));
+            return true;
+        }
+        let (own, is_told) = v.accuracy(part);
+        // If its net is called otherwise, the resistors didn't decide.
+        let is_set = divided.is_some_and(|d| (d - volts).abs() < 1e-9);
+        let (by, broken) = if is_set { self.set_by(rails, o, known) } else { Default::default() };
+        self.sets.push(Set { element: self.elements.len(), own, is_told, by, broken });
+        self.add(part, does, [End::Pad(input), o.out, v.ground(part), End::Net(o.sense)]);
+        if let Some((normal, most)) = v.idle(part).filter(|_| is_linear && !is_chip) {
+            self.add(part, Does::Load { normal, most, volts: 1.0 }, [End::Pad(input), v.ground(part)]);
+        }
+        let way = if is_linear { "linear" } else { "switching, on average" };
+        if !is_chip {
+            self.say(part, grade, format!("{way}, makes {} V, {why}", crate::three(volts)));
+        }
+        true
+    }
+
+    /// The resistors that set the voltage of a regulator, and by which part of it that changes if one of
+    /// them does. And what it makes if one of them is broken: all that its input has, if nothing holds it back.
+    fn set_by(&mut self, rails: &Rails, o: &Output, known: Option<known::Regulator>) -> (Vec<(u32, f64)>, Vec<(Fault, f64)>) {
+        /// So much each is changed, to see what happens.
+        const STEP: f64 = 1e-3;
+        /// No regulator makes more than so many times what it should.
+        const LIMIT: f64 = 8.0;
+        let Some(known) = known else { return Default::default() };
+        let volts = |b: &Builder| match known.way {
+            Way::Set => by_current(b, o, known),
+            _ => by_feedback(b, rails, o, known),
+        };
+        let Some(before) = volts(self) else { return Default::default() };
+        let v = self.view;
+        // Those at pins of the regulator that are no supply, and their neighbours.
+        let mut near: Vec<NetId> = v.pads(o.part).map(|r| v.net(r)).collect();
+        near.retain(|&n| n != NetId::NONE && v.roles.kind(n) == NetKind::Signal);
+        let mut found: Vec<usize> = Vec::new();
+        for _ in 0..2 {
+            for (i, e) in self.elements.iter().enumerate() {
+                let ends = || e.ends.iter().filter_map(|end| end.net(&v));
+                let is_new = matches!(e.does, Does::Resistor { .. }) && !found.contains(&i);
+                if is_new && ends().any(|n| near.contains(&n)) {
+                    found.push(i);
+                    near.extend(ends().filter(|n| v.roles.kind(*n) == NetKind::Signal));
+                }
+            }
+        }
+        let mut out = Vec::new();
+        for &i in &found {
+            let Does::Resistor { ohms } = self.elements[i].does else { continue };
+            self.elements[i].does = Does::Resistor { ohms: ohms * (1.0 + STEP) };
+            let after = volts(self);
+            self.elements[i].does = Does::Resistor { ohms };
+            let slope = after.map_or(0.0, |a| (a / before - 1.0) / STEP);
+            if slope.abs() > 1e-3 {
+                out.push((self.elements[i].part, slope));
+            }
+        }
+        let mut broken = Vec::new();
+        let own: Vec<(usize, u32, f64)> = found.iter().filter_map(|&i| {
+            let e = &self.elements[i];
+            let Does::Resistor { ohms } = e.does else { return None };
+            out.iter().any(|o: &(u32, f64)| o.0 == e.part).then_some((i, e.part, ohms))
+        }).collect();
+        self.is_loose = true;
+        let mut with = |b: &mut Self, fault: Fault, changed: &[(usize, f64)]| {
+            let was: Vec<Does> = changed.iter().map(|c| b.elements[c.0].does).collect();
+            changed.iter().for_each(|c| b.elements[c.0].does = Does::Resistor { ohms: c.1 });
+            // Most have a limit against far too much.
+            let most = LIMIT * before.abs();
+            broken.extend(volts(b).map(|volts| (fault, volts.clamp(-most, most))));
+            changed.iter().zip(was).for_each(|(c, does)| b.elements[c.0].does = does);
+        };
+        for (k, &(i, part, ohms)) in own.iter().enumerate() {
+            with(self, Fault::Open(part), &[(i, 1e9)]);
+            with(self, Fault::Shorted(part), &[(i, 0.01)]);
+            for times in [10.0, 0.1] {
+                with(self, Fault::Wrong(part, times), &[(i, ohms * times)]);
+            }
+            for &(j, other, far) in own[k + 1..].iter().filter(|o| o.1 != part && (o.2 - ohms).abs() > 0.01 * ohms) {
+                with(self, Fault::Swapped(part, other), &[(i, far), (j, ohms)]);
+            }
+        }
+        self.is_loose = false;
+        (out, broken)
+    }
+
+    /// A chip whose use isn't known gets a load by its size. One that turns out to feed other chips is
+    /// a converter, which loses what its efficiency says and takes only a little for itself.
+    pub fn spare_makers(&mut self) {
+        /// What a converter with several outputs takes for itself.
+        const OWN: (f64, f64) = (0.01, 0.03);
+        let v = self.view;
+        let has_load = |part: u32, net: NetId| {
+            self.elements.iter().any(|e| {
+                e.part != part
+                    && matches!(e.does, Does::Load { .. })
+                    && e.ends[0].net(&v) == Some(net)
+            })
+        };
+        let mut makers: Vec<(u32, Vec<f64>)> = Vec::new();
+        for e in &self.elements {
+            let Does::Switching { volts, .. } = e.does else { continue };
+            let is_unknown = v.known(e.part).is_none() && v.module(e.part).is_none();
+            if is_unknown && e.ends[3].net(&v).is_some_and(|net| has_load(e.part, net)) {
+                match makers.iter_mut().find(|m| m.0 == e.part) {
+                    Some(maker) => maker.1.push(volts),
+                    None => makers.push((e.part, vec![volts])),
+                }
+            }
+        }
+        for (part, made) in makers {
+            let loads = self.elements.iter_mut().filter(|e| e.part == part);
+            let mut loads: Vec<_> = loads
+                .filter_map(|e| match &mut e.does {
+                    Does::Load { normal, most, .. } => Some((normal, most)),
+                    _ => None,
+                })
+                .collect();
+            if loads.is_empty() {
+                continue;
+            }
+            let count = loads.len() as f64;
+            for (normal, most) in &mut loads {
+                (**normal, **most) = (OWN.0 / count, OWN.1 / count);
+            }
+            let made: Vec<String> = made.iter().map(|&volts| crate::three(volts)).collect();
+            self.say(
+                part,
+                Grade::Guess,
+                format!("switching, on average, makes {} V, with usual losses", made.join(", ")),
+            );
+        }
+    }
+
+    /// Something that fills a battery. It only does so when [`crate::Bench::charging`] asks.
+    pub fn charger(&mut self, part: u32) {
+        let v = self.view;
+        let pad = |names: &[&str]| v.pads(part).find(|&r| is_called(&v.pin(r), names));
+        let input = pad(&["VCC", "VIN", "IN", "VDD"]).filter(|&r| v.kind(r) != NetKind::Ground);
+        let battery = pad(&["BAT", "VBAT", "BATT"]);
+        // A resistor sets the current.
+        let gain = v.regulator(part).and_then(|k| k.feedback);
+        let set = pad(&["PROG", "ISET", "IPROG"]).map(|r| v.net(r)).and_then(|net| {
+            self.elements.iter().find_map(|e| match e.does {
+                Does::Resistor { ohms } => {
+                    let ends = [e.ends[0].net(&v)?, e.ends[1].net(&v)?];
+                    let is_low = |n: &NetId| v.roles.kind(*n) == NetKind::Ground;
+                    (ends.contains(&net) && ends.iter().any(is_low)).then_some(ohms)
+                }
+                _ => None,
+            })
+        });
+        let (Some(input), Some(battery), Some(gain), Some(ohms)) = (input, battery, gain, set)
+        else {
+            return self.say(part, Grade::Guess, RESTS);
+        };
+        let amps = gain / ohms;
+        self.add(
+            part,
+            Does::Charger { amps },
+            [End::Pad(input), End::Pad(battery), v.ground(part)],
+        );
+        let amps = crate::amps(amps);
+        self.say(part, Grade::Known, format!("charges with {amps}, set by its resistor"));
+    }
+
+    /// Passes on the highest of its inputs.
+    fn load_switch(&mut self, rails: &mut Rails, o: &Output) -> bool {
+        let v = self.view;
+        if let Some(volts) = o.inputs.iter().find_map(|&r| rails.volts(v.net(r))) {
+            rails.learn(o.sense, volts);
+        } else if let (Some(volts), &[input]) = (rails.volts(o.sense), &o.inputs[..]) {
+            rails.learn(v.net(input), volts);
+        }
+        match o.inputs[..] {
+            [input] => self.add(o.part, Does::Switch { ohms: 0.06 }, [End::Pad(input), o.out]),
+            _ => {
+                for &input in &o.inputs {
+                    self.add(o.part, Does::Diode(Curve::Ideal(0.05)), [End::Pad(input), o.out]);
+                }
+            }
+        }
+        self.say(o.part, Grade::Guess, "a switch for a supply, taken as on, with 0.06 Ω");
+        true
+    }
+}

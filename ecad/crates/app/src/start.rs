@@ -1,0 +1,236 @@
+//! Starts the window and watches over it. A driver of a graphics card can end the whole program,
+//! so on Linux and Windows the window runs in a process of its own. If it never shows a picture,
+//! other ways to draw are tried, and if none works the user is told why.
+
+use crate::recent::own_file;
+use crate::window;
+use std::ffi::OsString;
+use std::fmt::Write as _;
+use std::fs::File;
+use std::io::{IsTerminal, Write as _};
+use std::path::{Path, PathBuf};
+use std::process::{Command, ExitStatus};
+
+/// Tells the process of the window which file it makes once there is a picture.
+const SHOWN: &str = "ECAD_SHOWN";
+/// Asks for the graphics card that needs less power.
+const SMALL_CARD: &str = "ECAD_SMALL_CARD";
+
+/// Opens the window and stays until it is closed.
+pub fn run(file: Option<PathBuf>, looks_only: bool) -> Result<(), window::Error> {
+    let look = looks_only.then(|| OsString::from("--look"));
+    let args: Vec<OsString> = look.into_iter().chain(file.clone().map(PathBuf::into)).collect();
+    let end = watch(&args).unwrap_or_else(|| window::run(file, looks_only));
+    crate::newer::settle(ecad_renew::installed().as_ref(), end, &args)
+}
+
+/// Starts this program again with these arguments and watches over it, for any program with this
+/// app inside. `None` if the window is to be opened by the caller itself, which then calls
+/// [`shown`] at its first picture and asks [`wants_small_card`] before it picks a card.
+pub fn watch(args: &[OsString]) -> Option<Result<(), window::Error>> {
+    // In a terminal one sees for oneself what is wrong.
+    let watch = cfg!(any(target_os = "linux", windows))
+        && !is_watched()
+        && !std::io::stderr().is_terminal();
+    let folder = own_file("start", "XDG_STATE_HOME", ".local/state")
+        .filter(|f| watch && std::fs::create_dir_all(f).is_ok())?;
+    Some(watched(&folder, args))
+}
+
+/// Another process watches over this one, and tells the user what goes wrong.
+pub fn is_watched() -> bool {
+    std::env::var_os(SHOWN).is_some()
+}
+
+pub fn wants_small_card() -> bool {
+    std::env::var_os(SMALL_CARD).is_some()
+}
+
+/// Called by the window when its first picture is on screen.
+pub fn shown() {
+    if let Some(file) = std::env::var_os(SHOWN) {
+        let _ = File::create(file);
+    }
+}
+
+/// Written down for the case that something goes wrong later.
+pub(crate) fn note(text: &str) {
+    if is_watched() {
+        eprintln!("{text}");
+    }
+}
+
+/// Where this program is. If a new version has taken its place, that one.
+fn own_program() -> std::io::Result<PathBuf> {
+    let own = std::env::current_exe()?;
+    let name = own.to_string_lossy();
+    Ok(match name.strip_suffix(" (deleted)") {
+        Some(path) if !own.exists() => path.into(),
+        _ => own,
+    })
+}
+
+/// Another window is not part of this one: it is watched by itself.
+pub(crate) fn another() -> std::io::Result<Command> {
+    let mut call = Command::new(own_program()?);
+    call.env_remove(SHOWN);
+    Ok(call)
+}
+
+struct Way {
+    name: &'static str,
+    set: Option<&'static str>,
+    value: &'static str,
+    without: &'static [&'static str],
+}
+
+fn ways() -> Vec<Way> {
+    let has = |name| std::env::var_os(name).is_some_and(|v: std::ffi::OsString| !v.is_empty());
+    let way = |name, set, value| Way { name, set, value, without: &[] };
+    let mut all = vec![
+        way("The usual way", None, ""),
+        way("The graphics card that needs less power", Some(SMALL_CARD), "1"),
+    ];
+    if has("DISPLAY") && (has("WAYLAND_DISPLAY") || has("WAYLAND_SOCKET")) {
+        let without = &["WAYLAND_DISPLAY", "WAYLAND_SOCKET"];
+        all.push(Way { name: "X11 instead of Wayland", set: None, value: "", without });
+    }
+    if cfg!(windows) {
+        all.push(way("DirectX instead of Vulkan", Some("WGPU_BACKEND"), "dx12"));
+    }
+    all.push(way("OpenGL instead of Vulkan", Some("WGPU_BACKEND"), "gl"));
+    all
+}
+
+fn watched(folder: &Path, args: &[OsString]) -> Result<(), window::Error> {
+    let id = std::process::id();
+    let (log, seen) = (folder.join(format!("{id}.log")), folder.join(format!("{id}.shown")));
+    let mut tried = String::new();
+    let mut result = Ok(());
+    for way in ways() {
+        let _ = std::fs::remove_file(&seen);
+        let mut call = Command::new(own_program()?);
+        call.args(args).env(SHOWN, &seen).stderr(File::create(&log)?);
+        call.envs(way.set.map(|name| (name, way.value)));
+        for name in way.without {
+            call.env_remove(name);
+        }
+        #[cfg(windows)]
+        crate::windows::let_come_forward();
+        let end = call.status()?;
+        if end.success() {
+            result = Ok(());
+            break;
+        }
+        let said = std::fs::read(&log).unwrap_or_default();
+        let said = last_lines(&String::from_utf8_lossy(&said));
+        let _ = write!(tried, "\n{}: {}\n{said}\n", way.name, ending(end));
+        if seen.exists() {
+            result = Err("Falkonda had to close because of a mistake in it or in the graphics \
+                driver. Work that was not saved is offered at the next start."
+                .into());
+            break;
+        }
+        result = Err("Falkonda cannot open its window on this computer.".into());
+    }
+    let _ = std::fs::remove_file(&log);
+    let _ = std::fs::remove_file(&seen);
+    result.map_err(|e: window::Error| format!("{e}\n{tried}").into())
+}
+
+fn ending(end: ExitStatus) -> String {
+    #[cfg(unix)]
+    if let Some(signal) = std::os::unix::process::ExitStatusExt::signal(&end) {
+        return format!("ended by the system (signal {signal})");
+    }
+    match end.code() {
+        Some(101) => "stopped by a mistake".to_owned(),
+        // Windows gives the reason as a number, such as 0xC0000005 for wrong use of memory.
+        Some(code) if cfg!(windows) && code < 0 => format!("ended by the system ({code:#X})"),
+        _ => "did not work".to_owned(),
+    }
+}
+
+/// The end of what was said, as that is where the reason is.
+fn last_lines(text: &str) -> String {
+    let lines: Vec<&str> = text.lines().filter(|l| !l.trim().is_empty()).collect();
+    lines[lines.len().saturating_sub(12)..].join("\n")
+}
+
+/// Writes down what went wrong, to pass it on. Gives the text, and the file if it could be made.
+pub(crate) fn keep(problem: &str) -> (String, Option<PathBuf>) {
+    let file = own_file("problem.txt", "XDG_STATE_HOME", ".local/state");
+    let text = format!("{}\n\n{}", problem.trim_end(), computer());
+    let kept = file.filter(|f| {
+        f.parent().is_some_and(|d| std::fs::create_dir_all(d).is_ok())
+            && std::fs::write(f, &text).is_ok()
+    });
+    (text, kept)
+}
+
+/// Shows what went wrong to someone who has no terminal, and keeps it in a file to pass on.
+pub fn report(problem: &str) {
+    // Nobody may be listening any more, which must not stop the rest.
+    let _ = writeln!(std::io::stderr(), "error: {problem}");
+    // The process of the window leaves it to the one that watches.
+    if is_watched() || !cfg!(any(target_os = "linux", windows)) || std::io::stderr().is_terminal() {
+        return;
+    }
+    let (text, kept) = keep(problem);
+    let text = match &kept {
+        Some(f) => format!("{text}\nThis text is also in {}", f.display()),
+        None => text,
+    };
+    if cfg!(windows) {
+        let dialog = rfd::MessageDialog::new().set_level(rfd::MessageLevel::Error);
+        dialog.set_title(crate::NAME).set_description(text).show();
+        return;
+    }
+    let zenity = ["--error", "--no-markup", "--width=640", "--title=Falkonda", "--text"];
+    let kdialog = ["--title", crate::NAME, "--error"];
+    let mut dialogs = [("zenity", &zenity[..]), ("kdialog", &kdialog[..])];
+    if std::env::var("XDG_CURRENT_DESKTOP").is_ok_and(|d| d.contains("KDE")) {
+        dialogs.reverse();
+    }
+    let asked = dialogs
+        .iter()
+        .any(|(program, args)| Command::new(program).args(*args).arg(&text).status().is_ok());
+    if let (false, Some(file)) = (asked, kept) {
+        let _ = Command::new("xdg-open").arg(file).status();
+    }
+}
+
+/// What one has to know about a computer to find the reason.
+#[cfg(windows)]
+fn computer() -> String {
+    format!("Version: {}\nSystem: {}\n", crate::version(), crate::windows::version())
+}
+
+/// What one has to know about a computer to find the reason.
+#[cfg(not(windows))]
+fn computer() -> String {
+    let read = |f: &str| std::fs::read_to_string(f).unwrap_or_default();
+    let system = read("/etc/os-release");
+    let system = system.lines().find_map(|l| l.strip_prefix("PRETTY_NAME=")).unwrap_or("Linux");
+    let var = |name| std::env::var(name).unwrap_or_else(|_| "unknown".to_owned());
+    let mut out = format!(
+        "Version: {}\nSystem: {}\nDesktop: {}, {}\n",
+        crate::version(),
+        system.trim_matches('"'),
+        var("XDG_CURRENT_DESKTOP"),
+        var("XDG_SESSION_TYPE"),
+    );
+    for card in std::fs::read_dir("/sys/class/drm").into_iter().flatten().flatten() {
+        let device = card.path().join("device");
+        let name = card.file_name().to_string_lossy().into_owned();
+        if name.starts_with("card") && !name.contains('-') {
+            let driver = std::fs::read_link(device.join("driver")).unwrap_or_default();
+            let driver = driver.file_name().unwrap_or_default().to_string_lossy();
+            let _ = writeln!(out, "Graphics card: driver {driver}");
+        }
+    }
+    if let Some(line) = read("/proc/driver/nvidia/version").lines().next() {
+        let _ = writeln!(out, "{line}");
+    }
+    out
+}

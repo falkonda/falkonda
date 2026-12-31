@@ -1,0 +1,25 @@
+[package]
+name = "ecad-draft"
+description = "Changes symbols and footprints by hand: pins, pads and shapes, with undo, and looks for mistakes"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+ecad-board.workspace = true
+ecad-edit.workspace = true
+ecad-geom.workspace = true
+ecad-package.workspace = true
+ecad-poly.workspace = true
+ecad-rules.workspace = true
+ecad-scene.workspace = true
+ecad-sexpr.workspace = true
+ecad-shape.workspace = true
+
+[dev-dependencies]
+rayon.workspace = true
+ecad-library.workspace = true
+
+[lints]
+workspace = true
