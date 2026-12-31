@@ -1,0 +1,28 @@
+[package]
+name = "ecad-balance"
+description = "How evenly the copper lies on each layer of a board, and dots of copper where it is missing"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+ecad-advice.workspace = true
+ecad-antenna.workspace = true
+ecad-board.workspace = true
+ecad-edit.workspace = true
+ecad-geom.workspace = true
+ecad-intent.workspace = true
+ecad-isolation.workspace = true
+ecad-poly.workspace = true
+ecad-roles.workspace = true
+ecad-route.workspace = true
+ecad-rules.workspace = true
+ecad-shape.workspace = true
+rayon.workspace = true
+
+[dev-dependencies]
+ecad-fill.workspace = true
+
+[lints]
+workspace = true
