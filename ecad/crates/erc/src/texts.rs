@@ -95,9 +95,10 @@ fn text(
     }
     let shown = shown(raw);
     // `${OP}` and `${OP.3mV}` get their values from the simulator, and `${KICAD10_SYMBOL_DIR}` is
-    // a folder that another computer can have.
+    // a folder that another computer can have, `${KIPRJMOD}` that of the project.
     let is_other = |name: &str| {
         name == "OP"
+            || name == "KIPRJMOD"
             || name.starts_with("OP.")
             || (name.starts_with("KICAD") && name.ends_with("_DIR"))
     };

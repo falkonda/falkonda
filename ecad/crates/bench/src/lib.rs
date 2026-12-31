@@ -85,7 +85,7 @@ pub use noise::{ABOVE, Held, Hum, Noise, Quiet, Ripple};
 pub use shock::{Bare, Catcher, Fails, Flash, Hit, Jump, Kick, KickFault, Kicks, Load, MOST, NO_LAB, Near, Pins, Reach, Says, Shield, Spark, Sparks, USUAL, standard};
 pub use web::Cause;
 pub use note::{During, Note, degrees, watts};
-pub use pins::pins;
+pub use pins::{drawn_beside, pins};
 pub use report::{Fed, Hot, Rail, Report, Runs, all_pins, filled};
 pub use made::By;
 pub use state::{State, Supply};

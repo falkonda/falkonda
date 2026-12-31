@@ -1,21 +1,22 @@
 //! How many chips of KiCad's libraries do their work on a running board: `known [LIBRARY]`. With the
-//! name of a library, it lists its chips that don't.
+//! name of a library, it lists its chips that don't with their pins, and with `all` those of every
+//! library.
 
 use ecad_bench::work_of;
 use ecad_library::{Libraries, Places, pack::built_in};
 use ecad_schematic::PinKind;
+use rayon::prelude::*;
 use std::collections::BTreeMap;
 
 fn main() {
-    let only = std::env::args().nth(1);
+    let word = std::env::args().nth(1);
+    let is_told = word.is_some();
+    let only = word.filter(|w| w != "all");
     let libraries = Libraries::with(&Places { built_in: true, ..Places::default() });
-    let mut all: Vec<(usize, usize, &str)> = Vec::new();
-    let mut by_work: BTreeMap<&str, usize> = BTreeMap::new();
-    for library in &built_in().symbols {
-        if only.as_ref().is_some_and(|o| *o != library.name) {
-            continue;
-        }
+    let of = |library: &ecad_library::pack::PackedLibrary| {
         let (mut done, mut count) = (0, 0);
+        let mut by_work: BTreeMap<&str, usize> = BTreeMap::new();
+        let mut lost = Vec::new();
         for part in library.parts.iter().filter(|p| p.info.reference == "U") {
             let Ok(symbol) = libraries.symbol(&format!("{}:{}", library.name, part.name)) else {
                 continue;
@@ -36,25 +37,34 @@ fn main() {
             }
             pins.sort_by(|a, b| (&a.0, &a.1).cmp(&(&b.0, &b.1)));
             pins.dedup();
-            let pins: Vec<_> = pins.iter().map(|(a, b, k)| (&**a, &**b, *k)).collect();
+            let own: Vec<_> = pins.iter().map(|(a, b, k)| (&**a, &**b, *k)).collect();
             count += 1;
-            match work_of(&part.name, &part.info.description, &pins) {
+            match work_of(&part.name, &part.info.description, &own) {
                 Some(work) => {
                     done += 1;
                     *by_work.entry(work).or_default() += 1;
                 }
-                None if only.is_some() => println!("{}", part.name),
-                None => {}
+                None => {
+                    let pins: Vec<String> = pins.iter().map(|p| format!("{}={}", p.0, p.1)).collect();
+                    lost.push(format!("{}\t{}\t{}\t{}", library.name, part.name, part.info.description, pins.join(" ")));
+                }
             }
         }
-        if count > 0 {
-            all.push((count, done, &library.name));
+        (count, done, library.name.clone(), by_work, lost)
+    };
+    let is_asked = |l: &&ecad_library::pack::PackedLibrary| only.as_ref().is_none_or(|o| *o == l.name);
+    let mut all: Vec<_> = built_in().symbols.par_iter().filter(is_asked).map(of).filter(|a| a.0 > 0).collect();
+    all.sort_by_key(|a| std::cmp::Reverse(a.0 - a.1));
+    let mut by_work: BTreeMap<&str, usize> = BTreeMap::new();
+    for (count, done, name, own, lost) in &all {
+        if is_told {
+            lost.iter().for_each(|l| println!("{l}"));
+        }
+        println!("{done:5} of {count:5}  {name}");
+        for (work, count) in own {
+            *by_work.entry(work).or_default() += count;
         }
     }
-    all.sort_unstable_by_key(|a| std::cmp::Reverse(a.0 - a.1));
-    for (count, done, name) in &all {
-        println!("{done:5} of {count:5}  {name}");
-    }
-    let sum = |k: fn(&(usize, usize, &str)) -> usize| all.iter().map(k).sum::<usize>();
-    println!("{} of {}: {by_work:?}", sum(|a| a.1), sum(|a| a.0));
+    let (count, done) = all.iter().fold((0, 0), |s, a| (s.0 + a.0, s.1 + a.1));
+    println!("{done} of {count}: {by_work:?}");
 }

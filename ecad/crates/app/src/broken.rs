@@ -10,7 +10,6 @@ use crate::ui::{Area, Side, Ui, text};
 use crate::unread::unwritten;
 use ecad_bench::{Ask, Level, Row, Settings, Tested, Trial, Trials, degrees, watts};
 use ecad_board::{Board, NetId};
-use ecad_schematic::Design;
 use std::path::PathBuf;
 use std::sync::mpsc::{Receiver, TryRecvError, channel};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
@@ -202,7 +201,7 @@ impl App {
         if !is_new || of.running.is_some() || self.moving.is_some() || self.copper_is_coming() || self.auto.is_busy() {
             return;
         }
-        let design: Option<Design> = self.halves().find_map(|d| Some(d.pages.as_ref()?.design.clone()));
+        let design = self.drawing();
         let board = self.doc.as_ref().map(|d| d.board.clone());
         let Some(board) = board else { return };
         let (send, answer) = channel();

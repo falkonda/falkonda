@@ -19,7 +19,6 @@ use ecad_geom::{Pt, Rect, pt};
 use ecad_project::Picture;
 use ecad_render::{Only, Paint};
 use ecad_scene::{Ink, Item, Scene, Sheet, Source, Surface, Tile};
-use ecad_schematic::Design;
 use std::path::PathBuf;
 use std::sync::mpsc::{Receiver, TryRecvError, channel};
 use std::sync::{Arc, Weak};
@@ -479,8 +478,7 @@ impl App {
             return;
         }
         let settings = self.power.settings(doc);
-        let design: Option<Design> =
-            self.halves().find_map(|d| Some(d.pages.as_ref()?.design.clone()));
+        let design = self.drawing();
         let board = doc.board.clone();
         let (send, running) = channel();
         let wake = self.wake.clone();
