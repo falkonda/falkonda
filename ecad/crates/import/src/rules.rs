@@ -252,7 +252,7 @@ mod tests {
     fn classes_get_the_vias_of_their_nets() {
         use crate::board::{Unconnected, Via};
         use ecad_geom::Pt;
-        let via = |net, size, micro| Via { net, size, hole: size / 2, top: Layer::F_CU, bottom: if micro { Layer::F_CU } else { Layer::B_CU }, micro, position: Pt::default(), sizes: Vec::new(), locked: false, tented: (None, None), filled: false, capped: false, unconnected: Unconnected::Keep, group: None };
+        let via = |net, size, micro| Via { net, size, hole: size / 2, joined: Default::default(), top: Layer::F_CU, bottom: if micro { Layer::F_CU } else { Layer::B_CU }, micro, position: Pt::default(), sizes: Vec::new(), locked: false, tented: (None, None), filled: false, capped: false, unconnected: Unconnected::Keep, group: None };
         let vias = vec![via(0, 500, false), via(0, 500, false), via(0, 700, false), via(1, 400, false), via(2, 500, false), via(0, 300, true)];
         let board = Board { nets: ["A", "B", "C"].map(String::from).to_vec(), vias, ..Board::default() };
         let class = |net: &str| NetClass { nets: vec![net.into()], ..NetClass::default() };
