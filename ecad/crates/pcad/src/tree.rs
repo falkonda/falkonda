@@ -191,7 +191,13 @@ impl Node {
         self.nodes.iter().filter(move |n| n.name == name)
     }
 
+    /// The node behind several names.
+    pub fn at(&self, path: &[&str]) -> Option<&Node> {
+        path.iter().try_fold(self, |n, name| n.get(name))
+    }
+
     /// The attributes of something with their names.
+
     pub fn attributes(&self) -> impl Iterator<Item = (&str, &str)> {
         self.all("attr").map(|a| (a.text(0), a.text(1)))
     }
