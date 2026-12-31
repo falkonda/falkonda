@@ -1,0 +1,126 @@
+use super::*;
+use ecad_geom::{MM, Vec2, pt};
+use ecad_poly::{PolySet, Ring};
+
+fn disc(across: f64) -> PolySet {
+    circle(Vec2::new(100.0, 100.0), across / 2.0).into()
+}
+
+fn plate(w: i32, h: i32) -> PolySet {
+    let ring: Ring = vec![pt(0, 0), pt(w * MM, 0), pt(w * MM, h * MM), pt(0, h * MM)];
+    ring.into()
+}
+
+fn ask<'a>(area: &'a PolySet, strings: &'a [usize], others: f64) -> Ask<'a> {
+    Ask { area, strings, size: [3.0, 2.0], margin: 1.0, others, longest: 8.0, round: 0 }
+}
+
+fn read(text: &str) -> Pattern {
+    text.parse().unwrap()
+}
+
+/// How far the most distant pair of neighbours is apart, compared with the nearest.
+fn ratio(l: &Laid) -> f64 {
+    l.even.next[1] / l.even.next[0]
+}
+
+#[test]
+fn a_bulb_gets_two_rings_with_whole_strings_and_room_in_the_middle() {
+    let area = disc(60.0);
+    let laid = lay(&read(""), &ask(&area, &[6, 6, 6], 130.0)).unwrap();
+    assert_eq!(laid.pattern.to_string(), "rings 12 6");
+    assert_eq!(crossings(&laid.spots, &[6, 6, 6]), 0);
+    assert!(laid.even.next[0] > 10.0 && ratio(&laid) < 1.15, "{:?}", laid.even);
+    // Two strings on one ring begin side by side.
+    let first = |i: usize| laid.spots[i].at;
+    assert!((first(0) - first(11)).length() < 1.05 * laid.even.next[1] || (first(5) - first(11)).length() < 1.05 * laid.even.next[1]);
+    // The strings on the ring run through the parts, so each step goes the way that its part lies.
+    for w in laid.spots[..6].windows(2) {
+        let step = w[1].at - w[0].at;
+        let along = Vec2::new(1.0, 0.0).rotated(ecad_geom::Angle(w[0].way));
+        assert!(step.dot(along) > 0.9 * step.length(), "{w:?}");
+    }
+}
+
+#[test]
+fn other_numbers_need_no_new_words() {
+    let area = disc(80.0);
+    for n in [12, 13, 16, 17, 24, 36, 61] {
+        let strings = [n];
+        let laid = lay(&read(""), &ask(&area, &strings, 0.0)).unwrap();
+        assert_eq!(laid.spots.len(), n);
+        assert_eq!(crossings(&laid.spots, &strings), 0, "{n}");
+        // A perfect honeycomb would be this far apart.
+        let ideal = (2.0 * std::f64::consts::PI * 1600.0 / 3f64.sqrt() / n as f64).sqrt();
+        assert!(laid.even.next[0] > 0.6 * ideal, "{n}: {:?} of {ideal:.1}, {}", laid.even, laid.pattern);
+    }
+    // Rings that somebody numbered go on for more parts.
+    let more = lay(&read("rings 12 6"), &ask(&area, &[24], 0.0)).unwrap();
+    assert_eq!(more.pattern.to_string(), "rings 16 8");
+}
+
+#[test]
+fn a_panel_gets_rows_that_all_begin_at_one_side() {
+    let area = plate(80, 80);
+    let laid = lay(&read(""), &ask(&area, &[4; 4], 0.0)).unwrap();
+    assert_eq!(laid.pattern.to_string(), "grid 4 x 4");
+    assert_eq!(laid.even.next, [20.0, 20.0]);
+    assert!((0..4).all(|s| laid.spots[4 * s].at.x == 10.0 && laid.spots[4 * s].way == 0.0));
+    // Strings of 8 take two rows each, and come back to where they began.
+    let long = lay(&read(""), &ask(&area, &[8, 8], 0.0)).unwrap();
+    assert!((0..2).all(|s| long.spots[8 * s].at.x == 10.0 && long.spots[8 * s + 7].at.x == 10.0));
+    assert_eq!(crossings(&long.spots, &[8, 8]), 0);
+    let staggered = lay(&read("staggered grid 4 x 4"), &ask(&area, &[4; 4], 0.0)).unwrap();
+    assert!(staggered.even.next[0] >= 20.0);
+}
+
+#[test]
+fn a_strip_gets_one_row_that_goes_on_on_the_next_strip() {
+    let area = plate(200, 12);
+    let laid = lay(&read(""), &ask(&area, &[12], 0.0)).unwrap();
+    let step = 200.0 / 12.0;
+    assert!((laid.spots[0].at.x - step / 2.0).abs() < 1e-6 && laid.spots.iter().all(|s| (s.at.y - 6.0).abs() < 1e-6));
+    assert!((laid.even.next[1] - step).abs() < 1e-6);
+}
+
+#[test]
+fn any_shape_and_any_number_gets_even_shares() {
+    // An L.
+    let ring: Ring = [(0, 0), (80, 0), (80, 30), (30, 30), (30, 80), (0, 80)].map(|(x, y)| pt(x * MM, y * MM)).to_vec();
+    let area: PolySet = ring.into();
+    let strings = [5, 5, 5];
+    let laid = lay(&read(""), &ask(&area, &strings, 0.0)).unwrap();
+    assert_eq!(laid.pattern.to_string(), "even");
+    assert_eq!(crossings(&laid.spots, &strings), 0);
+    assert!(laid.even.next[0] > 11.0 && ratio(&laid) < 1.6, "{:?}", laid.even);
+    // A prime number on a square plate.
+    let laid = lay(&read(""), &ask(&plate(60, 60), &[17], 0.0)).unwrap();
+    assert!(laid.even.next[0] > 11.0, "{:?} {}", laid.even, laid.pattern);
+    assert_eq!(crossings(&laid.spots, &[17]), 0);
+}
+
+#[test]
+fn along_the_edge_all_steps_are_equal() {
+    let area = plate(100, 60);
+    let laid = lay(&read("along the edge 5"), &ask(&area, &[20], 0.0)).unwrap();
+    let on_edge = |p: &Spot| (p.at.x - 5.0).abs().min((95.0 - p.at.x).abs()).min((p.at.y - 5.0).abs()).min((55.0 - p.at.y).abs()) < 0.01;
+    assert!(laid.spots.iter().all(on_edge), "{:?}", laid.spots);
+    assert!(laid.even.next[0] > 9.0, "{:?}", laid.even);
+}
+
+#[test]
+fn a_new_board_is_as_large_as_the_pattern_needs() {
+    let none = PolySet::new();
+    let ask = ask(&none, &[6, 6, 6], 130.0);
+    let [round, _] = size(&read("rings"), &ask, true, 12.0);
+    assert!((50.0..70.0).contains(&round), "{round}");
+    assert_eq!(size(&read("grid 6 x 3 pitch 10"), &ask, false, 12.0), [60.0, 30.0]);
+    let [w, h] = size(&read("row pitch 15"), &ask, false, 12.0);
+    assert!(w == 270.0 && h < 25.0, "{w} {h}");
+}
+
+#[test]
+fn what_has_no_room_says_so() {
+    let area = plate(10, 10);
+    assert!(lay(&read("grid"), &ask(&area, &[100], 0.0)).is_none());
+}

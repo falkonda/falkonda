@@ -2164,6 +2164,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "ecad-pattern"
+version = "0.2.0"
+dependencies = [
+ "ecad-board",
+ "ecad-geom",
+ "ecad-poly",
+ "ecad-roles",
+]
+
+[[package]]
 name = "ecad-pins"
 version = "0.2.0"
 dependencies = [
