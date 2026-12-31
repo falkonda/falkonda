@@ -4,6 +4,7 @@
 //! memory, one after the other: when, on which channel, and for which link. The link says who and what, with one chain
 //! of messages to send and one of buffers for what comes. When a plan is done, the program looks what became of it.
 
+use super::super::model::Model;
 use super::{HZ, Parts, Space, due, source};
 use crate::central::{self, Central, GAP};
 use crate::neighbour::{Neighbours, answered};
@@ -119,7 +120,7 @@ impl Blue {
 
 impl Parts {
     pub(super) fn is_blue(&self, at: u32) -> bool {
-        !(0x600A_9800..0x600A_A000).contains(&at) && !(0x600A_8000..0x600A_8800).contains(&at)
+        matches!(self.model(), Model::C6 | Model::H2) && !(0x600A_9800..0x600A_A000).contains(&at) && !(0x600A_8000..0x600A_8800).contains(&at)
     }
 
     pub(super) fn read_blue(&mut self, at: u32, now: u64) -> u32 {

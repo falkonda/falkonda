@@ -7,7 +7,15 @@ use super::{HZ, Parts, base, source};
 
 const MATRIX: u32 = base::MATRIX;
 const MODEM: u32 = 0x600A_D000;
-const RADIOS: [std::ops::Range<u32>; 2] = [0x6004_0000..0x6004_8000, 0x600A_0000..0x600A_5400];
+const RADIOS: [std::ops::Range<u32>; 3] =
+    [0x6004_0000..0x6004_8000, 0x600A_0000..0x600A_1000, 0x600A_2000..0x600A_4000];
+/// The parts of its Bluetooth, and where the ESP32-C6 has them.
+const BLUE: [(u32, u32); 4] = [
+    (0x600A_1000, 0x600A_1000),
+    (0x600A_1800, 0x600A_1800),
+    (0x600A_4000, 0x600A_8800),
+    (0x600A_5000, 0x600A_9400),
+];
 
 const WHOLE: &[Bits] = &[(0, 32, 0)];
 
@@ -37,7 +45,7 @@ const SAME: [(u32, u32); 9] = [
 ];
 
 /// A source of interrupts, and what the ESP32-C6 has for it.
-const SOURCES: [(u8, u8); 38] = [
+const SOURCES: [(u8, u8); 39] = [
     (0, source::POWER),
     (2, source::LOW_TIMER),
     (4, source::LOW_GUARD),
@@ -46,6 +54,7 @@ const SOURCES: [(u8, u8); 38] = [
     (9, source::PROCESSOR + 2),
     (10, source::PROCESSOR + 3),
     (13, 28),
+    (15, source::BLUE),
     (22, source::PINS),
     (23, source::PINS_URGENT),
     (30, 40),
@@ -147,6 +156,7 @@ impl Front {
             pieces.extend([(from, to), (from + 0x800, to + 0x800)]);
         }
         pieces.push((MODEM + 0x800, base::ANALOG));
+        pieces.extend(BLUE);
         let mut rows: Vec<Row> = Vec::new();
         // One more register stands before these of the power, and before these of the watchdog.
         rows.push(row(base::POWER + 0x158, base::POWER + 0x1B0, &[]));
@@ -223,10 +233,6 @@ impl Parts {
             _ if RADIOS.iter().any(|r| r.contains(&at)) => {
                 self.asked.forget();
                 self.set_own(at, value);
-                // The converter of voltages has a register among them too.
-                if value != 0 && k != 0x810 {
-                    self.see_bluetooth();
-                }
             }
             _ => return false,
         }

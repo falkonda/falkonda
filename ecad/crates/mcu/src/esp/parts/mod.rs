@@ -585,7 +585,7 @@ impl Parts {
                 _ => self.get(at),
             },
             0x600A_D000 if at > 0x600A_D000 => self.read_beat(at),
-            0x600A_1000 | 0x600A_8000 | 0x600A_9000 | 0x600A_E000 if self.model() == Model::C6 && self.is_blue(at) => self.read_blue(at, now),
+            0x600A_1000 | 0x600A_8000 | 0x600A_9000 | 0x600A_E000 if self.is_blue(at) => self.read_blue(at, now),
             0x600A_0000..=0x600A_E000 => self.read_radio(at, now),
             base::CACHE => self.read_cache(k),
             _ => self.get(at),
@@ -671,7 +671,7 @@ impl Parts {
             }
             0x600A_4000..=0x600A_5000 => self.write_air(at, value, now, space),
             0x600A_D000 => self.write_beat(at, value, now),
-            0x600A_1000 | 0x600A_8000 | 0x600A_9000 | 0x600A_E000 if self.model() == Model::C6 && self.is_blue(at) => {
+            0x600A_1000 | 0x600A_8000 | 0x600A_9000 | 0x600A_E000 if self.is_blue(at) => {
                 self.write_blue(at, value, now, space)
             }
             0x600A_0000..=0x600A_E000 => {
