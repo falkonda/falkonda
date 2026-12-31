@@ -34,7 +34,7 @@ for example: "Make a small lamp with an LED and a battery plug, and show it to m
 
 To connect it, once for each AI program:
 
-1. Open any design and press the star at the top right. It is under *More → Work with an AI*, too.
+1. Open any design and press the star at the top right. It is under *File → Work with an AI*, too.
 2. Press **Let an AI in**.
 3. Press **Connect** beside your AI program. Claude Code, Claude Desktop, Codex, Gemini CLI and Cursor are in the list if
    you have them. For any other program that speaks MCP, press **Copy the setup** and add it there.
