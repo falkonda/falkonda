@@ -93,6 +93,8 @@ pub struct Plan {
     pub brain: Brain,
     /// Cycles per second of its crystal, if it has one.
     pub quartz: Option<f64>,
+    /// It has a watch crystal of 32,768 Hz as well.
+    pub has_watch: bool,
     pub uses: Vec<Use>,
     pub buses: Vec<Bus>,
     pub devices: Vec<Device>,
@@ -156,6 +158,7 @@ pub fn plan(design: &Design, nets: &Nets, reference: &str) -> Result<Plan, Strin
     })?;
     let plan = Plan {
         quartz: brain.made.map(|m| m.quartz()),
+        has_watch: false,
         brain,
         uses: Vec::new(),
         buses: Vec::new(),
@@ -252,7 +255,9 @@ impl Reader<'_> {
             }
             if self.c.has_crystal(net) {
                 let hz = self.c.view.supports.iter().find(|s| s.kind == ecad_helper::view::Kind::Crystal && s.nets.contains(&net));
-                let hz = hz.and_then(|s| s.value).filter(|hz| *hz > 1e6);
+                let hz = hz.and_then(|s| s.value);
+                self.plan.has_watch |= hz.is_some_and(|hz| hz < 1e6);
+                let hz = hz.filter(|hz| *hz > 1e6);
                 self.plan.quartz = self.plan.quartz.or(hz);
                 continue;
             }

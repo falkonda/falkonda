@@ -67,18 +67,49 @@ const PARTS: &[(&str, &str, &str)] = &[
     ("AS5600", "ams,as5600", ""),
 ];
 
-/// A board of Zephyr with this STM32, for its memory and its clock.
-const STM32: &[(&str, &str)] = &[
-    ("F411C", "blackpill_f411ce"), ("F401C", "blackpill_f401cc"), ("F103", "stm32_min_dev"), ("F405", "adafruit_feather_stm32f405"),
-    ("F407", "stm32f4_disco"), ("F446", "nucleo_f446re"), ("F401", "nucleo_f401re"), ("F411", "nucleo_f411re"),
-    ("F412", "nucleo_f412zg"), ("F429", "nucleo_f429zi"), ("G431", "nucleo_g431rb"), ("G474", "nucleo_g474re"),
-    ("G071", "nucleo_g071rb"), ("G0B1", "nucleo_g0b1re"), ("G031", "nucleo_g031k8"), ("L476", "nucleo_l476rg"),
-    ("L432", "nucleo_l432kc"), ("L452", "nucleo_l452re"), ("L496", "nucleo_l496zg"), ("L053", "nucleo_l053r8"),
-    ("L073", "nucleo_l073rz"), ("L152", "nucleo_l152re"), ("C031", "nucleo_c031c6"), ("F030", "nucleo_f030r8"),
-    ("F072", "nucleo_f072rb"), ("F303", "nucleo_f303re"), ("F746", "nucleo_f746zg"), ("F767", "nucleo_f767zi"),
-    ("H743", "nucleo_h743zi"), ("H503", "nucleo_h503rb"), ("H563", "nucleo_h563zi"), ("U575", "nucleo_u575zi_q"),
-    ("WB55", "nucleo_wb55rg"), ("WL55", "nucleo_wl55jc"),
+
+/// A board of Zephyr with this STM32, for its memory and its clock. Then the MHz of its crystal, or 0 where it goes
+/// without one, by what it divides that first, or 0 where that is done otherwise, and whether it has a watch crystal.
+const STM32: &[(&str, &str, u32, u32, bool)] = &[
+    ("F411C", "blackpill_f411ce", 25, 25, false),
+    ("F401C", "blackpill_f401cc", 25, 25, false),
+    ("F103", "stm32_min_dev/stm32f103x8", 8, 0, false),
+    ("F405", "adafruit_feather_stm32f405", 12, 12, false),
+    ("F407", "stm32f4_disco", 8, 8, false),
+    ("F446", "nucleo_f446re", 8, 8, false),
+    ("F401", "nucleo_f401re", 8, 8, false),
+    ("F411", "nucleo_f411re", 8, 8, false),
+    ("F412", "nucleo_f412zg", 8, 8, false),
+    ("F429", "nucleo_f429zi", 8, 8, false),
+    ("G431", "nucleo_g431rb", 24, 6, true),
+    ("G474", "nucleo_g474re", 24, 6, false),
+    ("G071", "nucleo_g071rb", 0, 0, false),
+    ("G0B1", "nucleo_g0b1re", 0, 0, false),
+    ("G031", "nucleo_g031k8", 0, 0, false),
+    ("L476", "nucleo_l476rg", 0, 0, true),
+    ("L432", "nucleo_l432kc", 0, 0, false),
+    ("L452", "nucleo_l452re", 0, 0, false),
+    ("L496", "nucleo_l496zg", 0, 0, false),
+    ("L053", "nucleo_l053r8", 8, 0, false),
+    ("L073", "nucleo_l073rz", 8, 0, false),
+    ("L152", "nucleo_l152re", 0, 0, false),
+    ("C031", "nucleo_c031c6", 48, 0, true),
+    ("F030", "nucleo_f030r8", 8, 0, false),
+    ("F072", "nucleo_f072rb", 8, 0, true),
+    ("F303", "nucleo_f303re", 8, 0, false),
+    ("F746", "nucleo_f746zg", 8, 4, false),
+    ("F767", "nucleo_f767zi", 8, 4, false),
+    ("H743", "nucleo_h743zi", 8, 2, false),
+    ("H503", "nucleo_h503rb", 24, 2, false),
+    ("H563", "nucleo_h563zi", 8, 2, true),
+    ("U575", "nucleo_u575zi_q", 0, 0, true),
+    ("WB55", "nucleo_wb55rg", 32, 0, true),
+    ("WL55", "nucleo_wl55jc", 0, 0, true),
 ];
+
+fn stm32(plan: &Plan) -> Option<&'static (&'static str, &'static str, u32, u32, bool)> {
+    STM32.iter().find(|s| plan.brain.chip.get(5..).is_some_and(|c| c.starts_with(s.0)))
+}
 
 /// The board of Zephyr that the overlay goes onto, or nothing if it has none with this processor.
 pub fn board(plan: &Plan) -> Option<&'static str> {
@@ -96,7 +127,7 @@ pub fn board(plan: &Plan) -> Option<&'static str> {
             Esp::C6 => "esp32c6_devkitc/esp32c6/hpcore",
             Esp::H2 => "esp32h2_devkitm",
         },
-        Family::Stm32 => STM32.iter().find(|s| plan.brain.chip.get(5..).is_some_and(|c| c.starts_with(s.0)))?.1,
+        Family::Stm32 => stm32(plan)?.1,
         Family::Atmega328 => return None,
     })
 }
@@ -185,7 +216,19 @@ fn lines(plan: &Plan, b: &Bus) -> [Vec<String>; 2] {
                     Line::Rx => "rx",
                     _ => continue,
                 };
-                format!("&{}_{l}_{}", unit.to_lowercase(), plan.brain.call(plan.uses[*k].pin).to_lowercase())
+                let (unit, pin) = (unit.to_lowercase(), plan.brain.call(plan.uses[*k].pin).to_lowercase());
+                if plan.brain.chip.get(5..7) == Some("F1") {
+                    // The first kind says as well where a line was moved to.
+                    let moved = match (unit.as_str(), pin.as_str()) {
+                        ("spi1", "pa15" | "pb3" | "pb4" | "pb5") | ("i2c1", "pb8" | "pb9") | ("usart1", "pb6" | "pb7") => "_remap1",
+                        ("usart2", "pd5" | "pd6") | ("usart3", "pc10" | "pc11") => "_remap1",
+                        ("usart3", "pd8" | "pd9") => "_remap2",
+                        _ => "",
+                    };
+                    format!("&{unit}_{l}{moved}{}_{pin}", if b.kind == Kind::Spi { "_master" } else { "" })
+                } else {
+                    format!("&{unit}_{l}_{pin}")
+                }
             }
             (_, l) => {
                 let unit = if b.kind == Kind::Spi { unit.replace("SPI", "SPIM") } else { unit.clone() };
@@ -242,11 +285,88 @@ pub fn overlay(plan: &Plan, name: &str) -> String {
         interface(&mut p, plan, b);
     }
     voltages(&mut p, plan);
+    clocks(&mut p, plan);
     if says_by_usb(plan) {
         p.line("");
         node(&mut p, "&zephyr_udc0", |p| node(p, "usb_serial: usb_serial", |p| p.line("compatible = \"zephyr,cdc-acm-uart\";")));
     }
     p.text
+}
+
+/// The board of Zephyr has crystals that this one may not have. It would wait for them forever.
+fn clocks(p: &mut Pen, plan: &Plan) {
+    if matches!(plan.brain.family, Family::Nrf { .. }) && !plan.has_watch {
+        p.line("");
+        p.line("/* No watch crystal here, so the clock inside of the chip has to do. */");
+        node(p, "&lfclk", |p| p.line("k32src = \"rc\";"));
+        return;
+    }
+    let Some(&(chip, _, usual, divided, has_watch)) = stm32(plan).filter(|_| plan.brain.family == Family::Stm32) else { return };
+    if has_watch && !plan.has_watch {
+        p.line("");
+        p.line("/* There is no watch crystal here. */");
+        node(p, "&clk_lse", |p| p.line("status = \"disabled\";"));
+        if chip == "U575" {
+            node(p, "&clk_msis", |p| p.line("/delete-property/ msi-pll-mode;"));
+        }
+        if !matches!(chip, "G431" | "L476") {
+            node(p, "&rtc", |p| p.line("status = \"disabled\";"));
+        }
+    }
+    let own = plan.quartz.map(|hz| (hz / 1e6).round() as u32);
+    if usual == 0 || own == Some(usual) && !matches!(chip.as_bytes()[0], b'F' | b'L' | b'H') {
+        return;
+    }
+    let after = |mhz: u32| (divided > 0 && divided * mhz % usual == 0).then(|| divided * mhz / usual);
+    p.line("");
+    let more: &[&str] = match chip {
+        "H743" | "H563" => &["&fdcan1", "&pll2"],
+        "F407" => &["&i2s3", "&plli2s"],
+        _ => &[],
+    };
+    if own != Some(usual) && !more.is_empty() {
+        p.line("/* What else of the board of Zephyr goes by its crystal. */");
+        for m in more {
+            node(p, m, |p| p.line("status = \"disabled\";"));
+        }
+    }
+    if let Some(own) = own.filter(|own| *own == usual || after(*own).is_some()) {
+        p.line(format!("/* The crystal here has {own} MHz. */"));
+        node(p, "&clk_hse", |p| {
+            p.line("/delete-property/ hse-bypass;");
+            p.line(format!("clock-frequency = <{own}000000>;"));
+        });
+        if let Some(by) = after(own).filter(|_| own != usual) {
+            node(p, "&pll", |p| p.line(format!("div-m = <{by}>;")));
+        }
+        return;
+    }
+    let inner = match chip.get(..2) {
+        Some("F0" | "F1" | "F3") => 8,
+        Some("H7" | "H5") => 64,
+        Some("C0") => 48,
+        _ => 16,
+    };
+    p.line(match own {
+        None => "/* There is no crystal here, so the clock inside of the chip has to do. */".to_owned(),
+        Some(own) => format!("/* The speed that Zephyr wants can't be made from {own} MHz, so the clock inside of the chip has to do. */"),
+    });
+    node(p, "&clk_hsi", |p| p.line("status = \"okay\";"));
+    if let Some(by) = after(inner) {
+        node(p, "&pll", |p| {
+            p.line("clocks = <&clk_hsi>;");
+            p.line(format!("div-m = <{by}>;"));
+        });
+    } else {
+        if !matches!(chip, "C031" | "WB55") {
+            node(p, "&pll", |p| p.line("status = \"disabled\";"));
+        }
+        node(p, "&rcc", |p| {
+            p.line("clocks = <&clk_hsi>;");
+            p.line(format!("clock-frequency = <{inner}000000>;"));
+        });
+    }
+    node(p, "&clk_hse", |p| p.line("status = \"disabled\";"));
 }
 
 fn node(p: &mut Pen, head: impl AsRef<str>, f: impl FnOnce(&mut Pen)) {
@@ -383,6 +503,32 @@ fn measured(plan: &Plan) -> impl Iterator<Item = (&Use, String, u8)> {
     })
 }
 
+/// How fast a converter of an STM32 goes. That is set for a group of them, and not every board of Zephyr does so.
+fn divider(p: &mut Pen, plan: &Plan, converter: &str) {
+    let kind = plan.brain.chip.get(5..7).unwrap_or_default();
+    let number = converter.trim_start_matches("adc");
+    let (group, by, is_told) = match (kind, number) {
+        ("F0" | "G0" | "C0" | "L0" | "WB", _) => ("adc1", 4, true),
+        ("L1", _) => ("adc1", 4, false),
+        ("F1", "1" | "2") => ("adc12", 0, false),
+        ("F4" | "F7", _) => ("adc123", 4, false),
+        ("L4", _) => ("adc123", 4, true),
+        ("F3" | "G4" | "H5" | "H7", "1" | "2") => ("adc12", 4, true),
+        ("G4", _) => ("adc345", 4, true),
+        ("H7" | "F1", "3") => ("adc3", if kind == "H7" { 4 } else { 0 }, kind == "H7"),
+        _ => return,
+    };
+    node(p, format!("&{group}_common"), |p| {
+        p.line("status = \"okay\";");
+        if by > 0 {
+            p.line(format!("st,adc-prescaler = <{by}>;"));
+        }
+        if is_told {
+            p.line("st,adc-clock-source = \"SYNC\";");
+        }
+    });
+}
+
 fn voltages(p: &mut Pen, plan: &Plan) {
     let mut nodes: Vec<String> = measured(plan).map(|m| m.1).collect();
     nodes.sort();
@@ -413,7 +559,12 @@ fn voltages(p: &mut Pen, plan: &Plan) {
                     p.line("pinctrl-names = \"default\";");
                 }
                 Family::Stm32 => {
-                    let all: Vec<String> = own.iter().map(|(u, k)| format!("&{n}_in{k}_{}", plan.brain.call(u.pin).to_lowercase())).collect();
+                    let line = match plan.brain.chip.get(5..7) {
+                        Some("F0" | "L0" | "L1") => "adc_in".to_owned(),
+                        Some("H5" | "H7") => format!("{n}_inp"),
+                        _ => format!("{n}_in"),
+                    };
+                    let all: Vec<String> = own.iter().map(|(u, k)| format!("&{line}{k}_{}", plan.brain.call(u.pin).to_lowercase())).collect();
                     p.line(format!("pinctrl-0 = <{}>;", all.join(" ")));
                     p.line("pinctrl-names = \"default\";");
                 }
@@ -438,6 +589,9 @@ fn voltages(p: &mut Pen, plan: &Plan) {
                 });
             }
         });
+        if family == Family::Stm32 {
+            divider(p, plan, &n);
+        }
     }
 }
 
