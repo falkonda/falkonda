@@ -4,7 +4,7 @@ use crate::doubts::{About, Doubt, count, doubts};
 use crate::ground::add_ground_inside;
 use crate::holes::widen_holes;
 use crate::trim::trim_print;
-use crate::ready::{marked, ready as prepared};
+use crate::ready::{marked, ready_with as prepared};
 use crate::smaller::{Heat, Swap, shrink};
 use ecad_arrange::title::print_title;
 use ecad_arrange::{Form, Options, Trial, fit, names, signs, place_and_route_with, place_art, smallest};
@@ -67,6 +67,10 @@ pub struct How<'a> {
     pub below: Option<f64>,
     /// Parts may go to both sides.
     pub both_sides: bool,
+    /// The factory fills and caps vias, so they may be in the pads of parts.
+    pub vias_in_pads: bool,
+    /// The outer sheets are thin enough for a laser, so that vias may end inside the board.
+    pub lasers: bool,
     /// The parts get more room and hot ones keep away from each other.
     pub cool: bool,
     /// Resistors and capacitors get the smallest package that does, by the heat they make.
@@ -87,7 +91,7 @@ impl How<'_> {
             _ => usual.room,
         };
         let warmth = if self.cool { COOL.1 } else { usual.warmth };
-        Options { form: self.form, both_sides: self.both_sides, room, warmth, ..usual }
+        Options { form: self.form, both_sides: self.both_sides, vias_in_pads: self.vias_in_pads, room, warmth, ..usual }
     }
 }
 
@@ -144,9 +148,9 @@ pub fn build_with(
         // Tracks of a finished layout may lie on inner layers.
         let most = if is_new && wish.layers.is_none() && !wish.how.small { wish.layouts.layers() } else { 0 };
         let first = (most > 2).then(|| board.clone());
-        let mut ready = prepared(board, &drawn, is_new, wish.layers)?;
+        let mut ready = prepared(board, &drawn, is_new, wish.layers, wish.how.lasers)?;
         if let Some(board) = first.filter(|_| copper_layers(&ready.board) < most) {
-            ready = prepared(board, &drawn, is_new, Some(most))?;
+            ready = prepared(board, &drawn, is_new, Some(most), wish.how.lasers)?;
         }
         let bare = ready.board.clone();
         before = bare.clone();

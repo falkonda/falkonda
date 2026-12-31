@@ -866,10 +866,14 @@ impl Problem {
                 pins_of[net as usize].push(i as u32);
             }
         }
-        let throughs = throughs(&parts, &layout, &pins_of, &owner);
+        let mut throughs = throughs(&parts, &layout, &pins_of, &owner);
+        if options.vias_in_pads {
+            throughs.retain(|t| !matches!(t.kind, crate::through::Way::Pair(_)));
+        }
+        throughs.extend(crate::spans::spans(board, &rules, &parts));
         let mut throughs_of = vec![Vec::new(); parts.len()];
         for (i, t) in throughs.iter().enumerate() {
-            t.parts.iter().for_each(|&p| throughs_of[p as usize].push(i as u32));
+            t.all_parts().for_each(|p| throughs_of[p as usize].push(i as u32));
         }
         let mut problem = Problem {
             throughs,

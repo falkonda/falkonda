@@ -13,7 +13,7 @@ use ecad_schematic::Design;
 use ecad_sexpr::NodeId;
 use ecad_shape::Places;
 use ecad_shape::closed::board_area;
-use ecad_stackup::{offer, with_layers};
+use ecad_stackup::{for_lasers, offer, with_layers};
 use std::collections::HashSet;
 
 /// A board that is ready for placing: with all its layers, and with ground if it has an outline.
@@ -36,10 +36,22 @@ pub struct Ready {
 /// somebody drew an outline and said how the board is made. `wish` is the number of copper layers that a person wants, whatever we
 /// think of it.
 pub fn ready(
+    board: Board,
+    drawn: &Drawn,
+    is_new: bool,
+    wish: Option<usize>,
+) -> Result<Ready, EditError> {
+    ready_with(board, drawn, is_new, wish, false)
+}
+
+/// The same. With `lasers`, a new board of four layers or more gets thin sheets outside, if there are such, so that vias
+/// may end inside of it.
+pub fn ready_with(
     mut board: Board,
     drawn: &Drawn,
     is_new: bool,
     wish: Option<usize>,
+    lasers: bool,
 ) -> Result<Ready, EditError> {
     let mut roles = Roles::with_hints(&board, drawn);
     let mut layers = None;
@@ -55,6 +67,10 @@ pub fn ready(
         }
     }
     let is_bare = is_bare(&board);
+    if let Some(thin) = Some(&board).filter(|_| lasers && is_new && is_bare).and_then(for_lasers) {
+        board = with_layers(&board, &thin);
+        roles = Roles::with_hints(&board, drawn);
+    }
     let signals = if is_bare { plan(&board, Scope::Open) } else { Plan::default() };
     if !signals.is_empty() {
         signals.try_on(&mut board);

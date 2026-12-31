@@ -45,6 +45,7 @@ pub mod review;
 pub mod region;
 pub mod shield;
 pub mod signs;
+pub mod spans;
 pub mod spot;
 pub mod state;
 pub mod tall;
@@ -107,6 +108,9 @@ pub struct Options {
     pub aspect: f64,
     /// The board has to be small, so nothing is left free around few parts and beside connectors.
     pub tight: bool,
+    /// The factory fills and caps vias, so they may be in the pads of parts, and two connected pads on
+    /// different sides may cover each other.
+    pub vias_in_pads: bool,
     /// A board that somebody drew counts as so many times as long and wide, to see what would fit then.
     pub grown: f64,
     /// How much it matters that parts warm each other, compared with usual boards.
@@ -139,6 +143,7 @@ impl Default for Options {
             form: Form::Rectangle,
             aspect: 1.4,
             tight: false,
+            vias_in_pads: false,
             grown: 1.0,
             warmth: 1.0,
             effort: 1.0,

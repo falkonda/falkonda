@@ -3,7 +3,9 @@
 //! And behind a chip with a field of pins, parts belong behind those that need no via of their own.
 //! Beside that, the room that weak signals need around the coils of converters.
 
+use crate::Place;
 use crate::problem::{Part, PinShape, Problem, Pull};
+use crate::spans::{Span, out_of_line};
 use ecad_congest::Layout;
 use ecad_geom::{MM, Nm, Pt, Rect};
 use ecad_roles::{BondKind, Kind};
@@ -37,6 +39,10 @@ pub enum Way {
     Field(Vec<u32>),
     /// The first part carries a weak signal, and the second one is a coil that is switched.
     Quiet,
+    /// Rules say how much track there may be between them.
+    Spans(Vec<Span>),
+    /// The rules want a line from the first part over the second one to this third one: a pin of each.
+    Line(u32, Vec<[u32; 3]>),
 }
 
 /// Parts with weak signals and the coils that do not belong to them. A regulator listens beside its own coil,
@@ -123,11 +129,27 @@ fn gap(a: &PinShape, b: &PinShape, by: Pt) -> Option<f64> {
 }
 
 impl Through {
-    /// What it costs with the two parts at these places.
-    pub(crate) fn cost(&self, problem: &Problem, at: [crate::Place; 2]) -> f64 {
+    pub(crate) fn all_parts(&self) -> impl Iterator<Item = u32> {
+        let third = if let Way::Line(c, _) = self.kind { Some(c) } else { None };
+        self.parts.into_iter().chain(third)
+    }
+
+    /// What it costs with the parts at these places.
+    pub(crate) fn cost(&self, problem: &Problem, place: impl Fn(u32) -> Place) -> f64 {
+        let at = self.parts.map(&place);
         let [a, b] = [0, 1].map(|k| problem.shape(self.parts[k] as usize, at[k]));
         let (by, via) = (at[0].at - at[1].at, f64::from(problem.via_size));
         match &self.kind {
+            Way::Spans(all) => {
+                let ends = |s: &Span| [a.pins[s.pins[0] as usize].at + at[0].at, b.pins[s.pins[1] as usize].at + at[1].at];
+                all.iter().map(|s| (s, ends(s))).map(|(s, [p, q])| s.cost(p, q)).sum()
+            }
+            Way::Line(third, pins) => {
+                let last = place(*third);
+                let c = problem.shape(*third as usize, last);
+                let ends = |p: &[u32; 3]| [a.pins[p[0] as usize].at + at[0].at, b.pins[p[1] as usize].at + at[1].at, c.pins[p[2] as usize].at + last.at];
+                pins.iter().map(|p| out_of_line(ends(p))).sum()
+            }
             Way::Quiet => {
                 let far = |a_min: Nm, a_max: Nm, b_min: Nm, b_max: Nm| f64::from((b_min - a_max).max(a_min - b_max).max(0)) / f64::from(MM);
                 let (p, q) = (a.copper, b.copper);

@@ -327,7 +327,8 @@ ecad: tools for KiCad boards and schematics
       --to FOLDER  --seconds NUMBER
       --round                   circles instead of rectangles
       --keep WHAT               what not to give up for a small board: packages, one-side, tracks,
-                                layers, or all
+                                layers, pads (no vias in them), through-vias (none that end inside
+                                the board), or all
   ecad shape BOARD [SHAPE]      the shape of the board and its sizes, or another one for it:
                                 40x30, 40x30 r3, circle 50, ring 60/20, L 60x40/30x20 bottom left
                                 or from a drawing of its case, a DXF file
