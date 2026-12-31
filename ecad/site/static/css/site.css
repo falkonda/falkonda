@@ -207,3 +207,13 @@ html:not(.js) .needs-js { display: none; }
   .prose table { display: block; overflow-x: auto; }
 }
 @media (prefers-reduced-motion: no-preference) { ::view-transition-old(root), ::view-transition-new(root) { animation-duration: .2s; } }
+
+/* Films of the guide: they play while they can be seen */
+.film { margin-inline: 0; position: relative; border-radius: 12px; overflow: hidden; background: #26272b; border: 1px solid var(--line); }
+.film video { display: block; width: 100%; height: auto; cursor: pointer; }
+.film button { position: absolute; right: 12px; bottom: 12px; width: 44px; height: 44px; border: 0; border-radius: 50%; background: #141413cc; color: #f1efe8; cursor: pointer; opacity: 0; transition: opacity .15s; display: grid; place-items: center; }
+.film:hover button, .film button:focus-visible, .film.waits button { opacity: 1; }
+.film.waits button { width: 72px; height: 72px; right: calc(50% - 36px); bottom: calc(50% - 36px); }
+.film svg { width: 40%; fill: currentColor; }
+.film i { position: absolute; left: 0; bottom: 0; height: 3px; width: 100%; background: var(--stone); transform-origin: left; transform: scaleX(var(--p, 0)); }
+@media (hover: none) { .film button { opacity: .85; } }
