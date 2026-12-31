@@ -119,7 +119,9 @@ pub fn read(data: &[u8]) -> Result<Plot, String> {
             rest = &rest[c.len_utf8()..];
         } else {
             // A forgotten star before a command ends the word too.
-            let end = rest.find(['*', '%']).unwrap_or(rest.len());
+            let is_remark = rest.starts_with("G04") || rest.starts_with("G4 ");
+            let end = if is_remark { rest.find('*').into_iter().chain(rest.find("\n%")).min() } else { rest.find(['*', '%']) };
+            let end = end.unwrap_or(rest.len());
             r.word(&rest[..end])?;
             if end == rest.len() && !rest.trim().starts_with('M') {
                 r.fault("the file ends in the middle of a command");
@@ -289,6 +291,7 @@ impl Reader {
             },
             "SR" => self.step_and_repeat(rest)?,
             "AB" => self.block(rest)?,
+            "TJ" => {}
             "TF" => self.of_file(rest),
             "TA" => {
                 if let Some(f) = rest.strip_prefix(".AperFunction,") {
@@ -570,7 +573,7 @@ impl Reader {
         let text = text.trim();
         // Attributes for programs that do not know them stand in remarks.
         if let Some(own) = text.strip_prefix("#@!") {
-            let own = own.trim();
+            let own = own.trim().trim_matches('%');
             if let (Some(name), Some(rest)) = (own.get(..2), own.get(2..)) {
                 match name {
                     "TF" => self.of_file(rest),

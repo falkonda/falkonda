@@ -75,7 +75,9 @@ fn read_one(name: &str, data: &[u8]) -> Read {
         return job::read(data).map_or(Read::Nothing, Read::Job);
     }
     if plot::is_one(data) {
-        return or_broken(plot::read(data).map(|p| if is_drill_plot(name, &p) { Read::Drills(drills_of(&p)) } else { Read::Plot(p) }));
+        return or_broken(plot::read(data).map(|p| if p.function.as_deref().is_some_and(|f| f.starts_with("JobInfo")) {
+            Read::Nothing
+        } else if is_drill_plot(name, &p) { Read::Drills(drills_of(&p)) } else { Read::Plot(p) }));
     }
     if drill::is_one(data) {
         return or_broken(drill::read(data, None).map(Read::Drills));
@@ -322,6 +324,17 @@ impl Set {
         }
     }
 
+    /// Leaves out holes that several files have.
+    fn once(&mut self) {
+        for i in 1..self.bores.len() {
+            let (before, own) = self.bores.split_at_mut(i);
+            let own = &mut own[0];
+            let known = Grid::new(before.iter().flat_map(|b| &b.drills.holes).map(|h| (middle(h), h.size)));
+            own.drills.holes.retain(|h| !known.at(middle(h)).iter().any(|k| (k.1 - h.size).abs() < 60_000));
+        }
+        self.bores.retain(|b| !b.drills.holes.is_empty() || !b.drills.faults.is_empty());
+    }
+
     pub fn copper(&self) -> impl Iterator<Item = &Sheet> {
         self.sheets.iter().filter(|s| matches!(s.role, Some(Role::Copper(_))))
     }
@@ -329,6 +342,13 @@ impl Set {
     /// Brings holes and test points to where the pads are, whatever the files say about numbers.
     /// `again` reads a drill file in another form.
     pub fn align(&mut self, again: &(dyn Fn(&str, drill::Form) -> Option<Drills> + Sync)) {
+        self.bring(again);
+        // The file that says more about them counts.
+        self.bores.sort_by_key(|b| (b.drills.holes.iter().all(|h| h.plated.is_none()), !b.drills.is_sure));
+        self.once();
+    }
+
+    fn bring(&mut self, again: &(dyn Fn(&str, drill::Form) -> Option<Drills> + Sync)) {
         let targets = Targets::new(self);
         if targets.places.is_empty() {
             return;
@@ -350,7 +370,9 @@ impl Set {
                     let Some(other) = again(&bore.file, f) else { continue };
                     let score = targets.score(&places(&other));
                     let better = |a: (f64, f64), b: (f64, f64)| a.0 + a.1 > b.0 + b.1 + 0.05;
-                    if better(score, best.0) {
+                    // Read in too small a form, all of them lie on one spot, which may be on the board.
+                    let is_likely = score.0 >= 0.3 || !bore.drills.is_sure && targets.is_spread(&places(&other));
+                    if is_likely && better(score, best.0) {
                         best = (score, Some((other, f)));
                     }
                     if score.0 > 0.6 && score.1 > 0.99 {
@@ -487,6 +509,13 @@ impl Targets {
             part(&|p| !self.grid.at(*p).is_empty()),
             part(&|p| (a.min.x..=a.max.x).contains(&p.x) && (a.min.y..=a.max.y).contains(&p.y)),
         )
+    }
+
+    /// Whether they lie as far apart as holes of a board do.
+    fn is_spread(&self, all: &[Pt]) -> bool {
+        let (own, a) = (Rect::of(all.iter().copied()), self.around);
+        let wide = |r: Rect| (i64::from(r.max.x) - i64::from(r.min.x)).max(i64::from(r.max.y) - i64::from(r.min.y));
+        all.len() < 3 || wide(own) > wide(a) / 10
     }
 
     /// How all of them have to be moved to lie on pads.
