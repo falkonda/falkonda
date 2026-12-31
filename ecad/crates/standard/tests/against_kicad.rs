@@ -49,7 +49,8 @@ fn is_via(p: &Pad) -> bool {
 }
 
 /// Of these, what only KiCad has is still KiCad's.
-const PARTLY: [&str; 14] = [
+const PARTLY: [&str; 15] = [
+    "Package_SON",
     "LED_SMD",
     "Package_DFN_QFN",
     "Package_QFP",
@@ -159,6 +160,8 @@ fn pads_are_where_kicad_has_them() {
                 (a.at[1] - b.at[1]).abs() < 0.01
                     && shared(0) * shared(1) > 0.75 * area(a).min(area(b))
             };
+            // Where contacts are under two edges only, one maker wants pads that end 0.13 mm nearer.
+            let by_two = |name: &str| if name.contains("QFN") { 0.11 } else { 0.13 };
             // Contacts under the edge are as long as each maker likes. The pads end at the same place
             // outside, and three quarters of the shorter one lie on the other.
             let lies_under = |a: &Pad, b: &Pad| {
@@ -172,7 +175,8 @@ fn pads_are_where_kicad_has_them() {
                 let shared = a_out.min(b_out) - a_in.max(b_in);
                 (a.at[1 - i] - b.at[1 - i]).abs() < 1e-6
                     && a.at[i] * b.at[i] >= 0.0
-                    && (a_out - b_out).abs() < 0.11
+                    && a_out > b_out - 0.11
+                    && a_out < b_out + by_two(name)
                     && shared > 0.75 * a.size[i].min(b.size[i])
                     && (a.size[1 - i] - b.size[1 - i]).abs() < 0.11
             };
@@ -193,7 +197,9 @@ fn pads_are_where_kicad_has_them() {
                     && a.layers == b.layers
                     && is_near(&a.drill, &b.drill, 1e-6)
                     && match is_so {
-                        _ if library.name == "Package_DFN_QFN" => lies_under(a, b),
+                        _ if ["Package_DFN_QFN", "Package_SON"].contains(&library.name) => {
+                            lies_under(a, b)
+                        }
                         true if is_power => lies_on(a, b),
                         true => covers(a, b),
                         false => is_near(&a.at, &b.at, by) && is_near(&a.size, &b.size, size_by),

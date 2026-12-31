@@ -330,26 +330,68 @@ const BODIES: &[&str] = &[
 
 pub(crate) fn all() -> Vec<(String, String)> {
     let mut out = Vec::new();
-    for &(contacts, body, pitch, kinds) in CHIPS {
-        out.extend(kinds.iter().flat_map(|&kind| files(contacts, body, pitch, kind)));
+    for &(contacts, body @ [across, down], pitch, kinds) in CHIPS {
+        let (_, width, length) =
+            CONTACTS.into_iter().find(|(p, ..)| *p == pitch).expect("a pitch of the standard");
+        // A longer side has as many more contacts as fit. A shorter one has as many less.
+        let more = ((down - across) / pitch).round() as i32;
+        let rows = ((contacts as i32 / 2 - more) / 2 + more) as u32;
+        let same = format!("-{contacts}-1EP_{across}x{down}mm_P{pitch}mm_");
+        for &(first, metal) in kinds {
+            // QFN and VQFN are both 0.9 mm thick, WQFN 0.75 mm.
+            let near: &[&str] = match first {
+                "QFN" | "VQFN" => &["QFN", "VQFN"],
+                "WQFN" => &["WQFN", "QFN", "VQFN"],
+                _ => &["UQFN"],
+            };
+            let own = format!("{first}{same}EP{}x{}mm", metal[0], metal[1]);
+            let like = |kind: &&str| {
+                let is_like = |b: &&str| b.strip_prefix(kind).is_some_and(|b| b.starts_with(&same));
+                BODIES.iter().copied().find(is_like)
+            };
+            let model = BODIES.iter().copied().find(|b| *b == own);
+            let model =
+                model.or_else(|| near.iter().find_map(like)).map(|b| ("Package_DFN_QFN", b));
+            out.extend(files(&Look {
+                first,
+                contacts,
+                body,
+                pitch,
+                metal,
+                width,
+                length,
+                rows,
+                standard: "MO-220",
+                model,
+            }));
+        }
     }
     out
 }
 
+/// What makes one chip without leads.
+pub(crate) struct Look {
+    pub first: &'static str,
+    pub contacts: u32,
+    /// Across and down, as the metal.
+    pub body: [f64; 2],
+    pub pitch: f64,
+    pub metal: [f64; 2],
+    /// Of a contact.
+    pub width: [f64; 2],
+    pub length: [f64; 2],
+    /// Contacts at the left, and as many at the right. The others are at the top and bottom.
+    pub rows: u32,
+    pub standard: &'static str,
+    /// Library and name of a 3D file.
+    pub model: Option<(&'static str, &'static str)>,
+}
+
 /// Without vias in the metal, and with them.
-fn files(
-    contacts: u32,
-    body: [f64; 2],
-    pitch: f64,
-    (first, metal): Middle,
-) -> Vec<(String, String)> {
+pub(crate) fn files(chip: &Look) -> Vec<(String, String)> {
+    let Look { first, contacts, body, pitch, metal, width, length, rows, standard, model } = *chip;
     let ([across, down], [x, y]) = (body, metal);
     let name = format!("{first}-{contacts}-1EP_{across}x{down}mm_P{pitch}mm_EP{x}x{y}mm");
-    let (_, width, length) =
-        CONTACTS.into_iter().find(|(p, ..)| *p == pitch).expect("a pitch of the standard");
-    // A longer side has as many more contacts as fit. A shorter one has as many less.
-    let more = ((down - across) / pitch).round() as i32;
-    let columns = (contacts as i32 / 2 - more) / 2;
     let package = Package::NoLead {
         name: first.to_owned(),
         body: body.map(|b| Size::within(b, 0.1)),
@@ -357,29 +399,18 @@ fn files(
         lead_width: Size::between(width[0], width[1]),
         inset: Size::default(),
         pitch,
-        pins: Pins { rows: (columns + more) as u32, columns: columns as u32, ..Pins::default() },
+        pins: Pins { rows, columns: contacts / 2 - rows, ..Pins::default() },
         middle: Some(metal.map(Size::exact)),
         is_turned: false,
     };
     let made = package.footprint(Density::Nominal).expect("the sizes above are those of chips");
     let about = format!(
         "{first}, {contacts} contacts, {across} x {down} mm, pitch {pitch} mm, metal of {x} x {y} mm in the middle, \
-         JEDEC MO-220, pads by IPC-7351B"
+         JEDEC {standard}, pads by IPC-7351B"
     );
-    let same = format!("-{contacts}-1EP_{across}x{down}mm_P{pitch}mm_");
-    // QFN and VQFN are both 0.9 mm thick, WQFN 0.75 mm.
-    let near: &[&str] = match first {
-        "QFN" | "VQFN" => &["QFN", "VQFN"],
-        "WQFN" => &["WQFN", "QFN", "VQFN"],
-        _ => &["UQFN"],
-    };
-    let like = |kind: &&str| {
-        BODIES.iter().copied().find(|b| b.strip_prefix(kind).is_some_and(|b| b.starts_with(&same)))
-    };
-    let body = BODIES.iter().copied().find(|b| *b == name).or_else(|| near.iter().find_map(like));
-    let model = body.map_or(String::new(), |body| {
+    let model = model.map_or(String::new(), |(library, body)| {
         format!(
-            "(model \"${{KICAD10_3DMODEL_DIR}}/Package_DFN_QFN.3dshapes/{body}.step\" \
+            "(model \"${{KICAD10_3DMODEL_DIR}}/{library}.3dshapes/{body}.step\" \
              (offset (xyz 0 0 0)) (scale (xyz 1 1 1)) (rotate (xyz 0 0 0)))"
         )
     });

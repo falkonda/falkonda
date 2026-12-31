@@ -16,6 +16,7 @@ mod probe;
 mod qfn;
 mod qfp;
 mod so;
+mod son;
 mod sot;
 mod sot89;
 mod tie;
@@ -92,7 +93,7 @@ pub fn libraries() -> Vec<Library> {
         Library {
             name: "Package_DFN_QFN",
             description: "Flat chips with contacts under their edges",
-            footprints: qfn::all(),
+            footprints: [qfn::all(), son::dfn()].concat(),
         },
         Library {
             name: "Package_QFP",
@@ -103,6 +104,11 @@ pub fn libraries() -> Vec<Library> {
             name: "Package_SO",
             description: "Chips with two rows of bent leads that lie on the board",
             footprints: so::all(),
+        },
+        Library {
+            name: "Package_SON",
+            description: "Flat chips with contacts under two edges",
+            footprints: son::son(),
         },
         Library {
             name: "Resistor_SMD",
