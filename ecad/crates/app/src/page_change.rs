@@ -188,9 +188,14 @@ impl Document {
         let before = pages.design.steps_back();
         let count = new.steps_back().saturating_sub(before);
         let changed = [new.last_pages(count).as_slice(), changed].concat();
+        let text = |d: &Design, i: usize| d.pages.get(i).map(|p| p.1.doc.write(Style::Normal));
+        let is_other = count == 0 && changed.iter().any(|&i| text(&new, i) != text(&pages.design, i));
         pages.replace(new);
         self.changed_pages(&changed);
-        self.versions.went_on_by(count.max(1));
+        self.versions.went_on_by(count);
+        if is_other {
+            self.versions.became_another();
+        }
         self.selection = self.found_on_page(&kept);
     }
 

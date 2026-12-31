@@ -308,17 +308,13 @@ fn counted(kinds: &[String]) -> String {
 
 impl Document {
     /// Takes the place of the last change, or is one more.
-    fn take_ai(&mut self, after: After, replaces: bool, changed: bool) {
+    fn take_ai(&mut self, after: After, replaces: bool) {
         if replaces {
-            self.versions.went_back();
+            self.undo();
         }
         match after {
             After::Board(new) => self.take_moved(*new, "Change"),
             After::Sheets(new, pages) => self.take_design(*new, &pages),
-        }
-        if !changed {
-            // It is only taken back.
-            self.versions.went_back();
         }
     }
 
@@ -827,7 +823,7 @@ impl App {
             let is_shown = self.on_schematic() == on_page;
             let was_whole = self.shows_whole();
             if let Some(doc) = self.half_mut(on_page) {
-                doc.take_ai(after, replaces, answer.changed);
+                doc.take_ai(after, replaces);
             }
             self.behind |= on_page;
             if is_shown {
