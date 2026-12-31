@@ -103,6 +103,14 @@
 - After that, 206 more:
   - `Connector_Samtec_HLE_THT` (141) and `Connector_Samtec_LTMM` (26) in `samtec.rs`, both complete. The board drawing of HLE with leads (`hle-thru.pdf`) is a picture without text, so its holes are ours: 0.71 mm for the leads, 1.25 mm for pins from below (KiCad 1.4). LTMM is proven by a sum: 1.27 mm between the pads of 3.39 mm makes the 8.05 mm of the sheet.
   - `Package_CSP` (39) in `bga.rs` (`CHIPS`): pads by NXP's AN3846, 0.22 mm for a pitch of 0.4 mm and 0.28 mm for 0.5 mm. In a staggered grid the body tells which way the longer steps go, and an odd number of places tells whether A1 has a ball. Missing: staggered ones with an even number, those with gaps or off the middle, those named after a die of ST (no body in the name), and LFCSP, which is a QFN.
+- After that, 458 more:
+  - `named.rs` (117): QFN, DFN, SON and LFCSP that carry a maker's name or a name of their own. The name tells all but the contacts, which are those of the standard for the pitch.
+  - `Package_SO` in `so.rs`: chips whose metal reaches under the lacquer (`Mask…`, with copper that is larger than the opening), those with leads left out, and those with a name of their own. Missing: `Texas_HTSOP-8` and what only TI, ST and Microchip draw.
+  - `Package_QFP` in `qfp.rs`: metal below, and the thick PQFP of MS-022, MS-029 and MO-112. Missing: PQFP-112, 132, 168, 240, 256.
+  - Transistors: `little.rs` (SOT-143, 523, 553, 563, 665, 666, 883, 963, pads by Diodes and Nexperia), staggered leads of TO-220 with 5, 7, 11 and 15 (`tab.rs`; holes as wide as the leads need, up to 0.2 mm more than KiCad's), TO-263-7, more metal cans.
+  - `Package_LCC` in `plcc.rs` (24): PLCC and their sockets, for the surface and with holes. Only `Analog_LCC-8` is missing. KiCad has no 3D bodies of them.
+  - `Resistor_SMD` in `array.rs` (20): arrays by Vishay CRA, CRAS and Bourns CAT16, CAY16, shunts WSR, WSK, WSKW. Three quarters of each pad lie on KiCad's, which go by other makers. Missing: 2x1206 and 5x0603 (ROHM MNR), WSR with contacts for the voltage.
+- The value of a footprint is its own name, also where another chip's drawing is used: the test `rules` holds every footprint to that. Before, some SO chips showed the name of a relative.
 - Trap: the text of a maker's drawing often comes without its letters (Vishay). Take tables with letters (MCC, Alpha & Omega) and use the others to confirm them.
 - Trap: the second column of a socket is at the left of pin 1, that of a header at the right.
 - Sizes come from standards and data sheets, each found in two places, never from KiCad's files. KiCad's are only compared with.
