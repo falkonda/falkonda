@@ -114,6 +114,10 @@ places of their pads (`stand.rs`), moved, turned, mirrored or on the other side:
   the circuit with the *most* copper, as others had left the same to areas: 43 vias more on issue14559 instead of 9 less.
 - Each piece of the model that keeps all rules in a copy (`World::fits`) replaces the copy's own. Pieces without room are left out, and both lines of a pair with them. What is in the way of
   new pieces goes, loose ends are cut, and the usual router lays what is open then, with all equal copper fixed.
+- Where most of a board is equal circuits (at least half of its tracks), the second round for fewer vias (`fewer.rs`) starts with the tracks of one circuit in all of them, and only the rest is
+  laid anew. That takes less time and costs less on multichannel_mixer. With fewer equal tracks it was slower and not better (issue22826 10 s, issue14559 19 s more).
+- The router that lays the rest places the points of its grid between tracks only within 2 mm of what is missing (`Task::missing`). With the whole board, garland took 47 s for it.
+  Most of that were its mains with 8 mm distance to all else: maps are now drawn only where somebody could still be. With the same tracks, that board takes 38 s in all instead of 70.
 - If something stays open, the copies give up tracks near those places, 0.5 mm around them first, then 1.5, 5 and all of them. If the board got more than 1 % dearer, the
   nets that cost most do. A net that was given up keeps what it had before. So in the end it is the old board at worst, and never one with more open.
 - What differs is told with its reason (`Copied::why`): no room, another way out, a part that stands differently.

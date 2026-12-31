@@ -630,7 +630,7 @@ const WORDS: &[(Command, &[Origin], &[&str])] = &[
     (Command::Bus, &[], &["Bundle", "Draw a bus"]),
     (Command::Unused, &[], &["Not connected", "NC", "Cross", "Mark a pin as unused"]),
     (Command::Route, &[], &["Route", "Connect everything", "Automatic tracks", "Route all connections"]),
-    (Command::Wanted, &[], &["What I want of the tracks", "Say what I want of the tracks"]),
+    (Command::Wanted, &[], &["What I want of the tracks", "Say what I want of the tracks", "Equal tracks for equal circuits", "Same routing for all channels"]),
     (Command::Rules, &[], &["Minimum width", "Net classes", "Rules of this board"]),
     (Command::Track, &[], &["Track", "Draw a track", "Copper line", "Connect", "Lay a track by hand", "Lay a track"]),
     (Command::Pair, &[], &["USB", "Differential", "D+ and D-", "Lay a pair by hand", "Lay a differential pair"]),
