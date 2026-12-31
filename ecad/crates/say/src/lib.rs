@@ -170,6 +170,19 @@ impl Said {
         &self.english
     }
 
+    /// Whether the English text begins so. For tests and for texts that begin with a name.
+    pub fn starts_with(&self, words: &str) -> bool {
+        self.english.starts_with(words)
+    }
+
+    pub fn ends_with(&self, words: &str) -> bool {
+        self.english.ends_with(words)
+    }
+
+    pub fn contains(&self, words: &str) -> bool {
+        self.english.contains(words)
+    }
+
     pub fn is_empty(&self) -> bool {
         self.english.is_empty()
     }

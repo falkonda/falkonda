@@ -871,7 +871,11 @@ impl App {
     }
 
     /// What the foot says about the track.
-    pub fn track_note(&self) -> Option<Said> {
+    pub fn track_note(&self) -> Option<String> {
+        self.track_words().map(String::from)
+    }
+
+    pub(crate) fn track_words(&self) -> Option<Said> {
         let (t, doc) = (self.laying()?, self.doc.as_ref()?);
         let name = self.laid_name().map_or(String::new(), |n| format!("{}   ", n.english()));
         let others = match self.habits.ways.mode {

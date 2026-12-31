@@ -197,7 +197,7 @@ mod tests {
         assert_eq!(plain_name("Connector_Generic:Conn_01x02_Pin"), None);
         // The list of the usual parts and the list of parts below it call a part alike.
         for (name, id) in FIRST {
-            assert_eq!(short_name(id).as_deref(), Some(name));
+            assert_eq!(short_name(id).as_ref().map(Said::english), Some(name));
         }
         assert_eq!(plain_name("Timer:NE555P"), None);
         assert_eq!(by_name("R"), Some(("Resistor", "Device:R")));

@@ -1034,7 +1034,7 @@ impl App {
             return self.sketch_note().map(Said::from);
         }
         if d.laying.is_some() {
-            return self.track_note().map(Said::from);
+            return self.track_words();
         }
         if d.matching.is_some() {
             return Some(self.match_note());

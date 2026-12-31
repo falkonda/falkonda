@@ -247,7 +247,7 @@ impl Choice {
     }
 
     /// What each of the layouts is best at, once the router has tried them.
-    fn strengths(&self) -> Vec<Option<Said>> {
+    fn strengths(&self) -> Vec<Option<&'static str>> {
         let measure = |(i, l): (usize, &Layout)| {
             let r = l.routed.as_ref().filter(|r| r.open == 0)?;
             let is_right = l.doubts.is_some() && !is_wrong(&l.doubts) && l.proposal.no_room.is_empty();
@@ -260,13 +260,13 @@ impl Choice {
         };
         let all: Vec<_> = self.all.iter().enumerate().map(measure).collect();
         let first = match (&self.own, &self.trial) {
-            (Some(_), _) => say!("Best new one"),
-            (None, Some(_)) => say!("Best so far"),
-            (None, None) => say!("Best"),
+            (Some(_), _) => word!("Best new one"),
+            (None, Some(_)) => word!("Best so far"),
+            (None, None) => word!("Best"),
         };
         let is_choice = self.own.is_some() || (0..all.len()).filter(|i| self.is_offered(*i)).count() > 1;
         if !is_choice {
-            return vec![None; all.len()] as Vec<Option<Said>>;
+            return vec![None; all.len()];
         }
         strengths(&all, self.own_measure(), first)
     }
@@ -283,11 +283,11 @@ impl Choice {
     fn against_own(&self) -> Option<Said> {
         let own = self.own_measure()?;
         let review = self.own.as_ref()?.review.as_ref();
-        let words = |(l, name): (&Layout, Option<Said>)| {
+        let words = |(l, name): (&Layout, Option<&'static str>)| {
             let (name, r, [w, h]) = (name?, l.routed.as_ref()?, l.size);
             let new = Measure { area: w * h, length: r.length, vias: r.vias };
             let points = review.map_or(0.0, |r| l.review.points() - r.points());
-            Some(compared(name, new, own, points))
+            Some(compared(Said::known(name), new, own, points))
         };
         let all: Vec<_> = self.all.iter().zip(self.strengths()).filter_map(words).collect();
         let best = all.iter().find(|w| w.0).or(all.first())?;
@@ -680,13 +680,13 @@ fn compared(name: Said, new: Measure, own: Measure, points: f64) -> (bool, Said)
 
 /// What each layout is best at, for those that are without mistakes. The first one of them is the best. None is
 /// called the best at what the board as it was does as well.
-fn strengths(all: &[Option<Measure>], own: Option<Measure>, first: Said) -> Vec<Option<Said>> {
+fn strengths(all: &[Option<Measure>], own: Option<Measure>, first: &'static str) -> Vec<Option<&'static str>> {
     let mut out = vec![None; all.len()];
     if let Some(i) = all.iter().position(Option::is_some) {
         out[i] = Some(first);
     }
     // Only what can be seen counts, so nobody has to think about half a millimetre.
-    let mut least = |name: Said, value: &dyn Fn(Measure) -> f64| {
+    let mut least = |name: &'static str, value: &dyn Fn(Measure) -> f64| {
         let values = || all.iter().enumerate().filter_map(|(i, m)| Some((value((*m)?), i)));
         let own = own.map(value);
         let low = values().map(|v| v.0).fold(f64::INFINITY, f64::min);
@@ -698,9 +698,9 @@ fn strengths(all: &[Option<Measure>], own: Option<Measure>, first: Said) -> Vec<
             out[alike[0]] = Some(name);
         }
     };
-    least(say!("Smallest"), &|m| m.area);
-    least(say!("Short tracks"), &|m| m.length);
-    least(say!("Fewest vias"), &|m| m.vias as f64);
+    least(word!("Smallest"), &|m| m.area);
+    least(word!("Short tracks"), &|m| m.length);
+    least(word!("Fewest vias"), &|m| m.vias as f64);
     out
 }
 
@@ -741,7 +741,7 @@ fn wrong_with_it(ui: &mut Ui, choice: &Choice, said: &[Said], is_bad: bool, rest
     if is_bad && let Some(l) = choice.all.iter().find(is_right) {
         let i = choice.all.iter().position(|o| std::ptr::eq(o, l));
         let [w, h] = l.size;
-        let words = match i.and_then(|i| choice.strengths().swap_remove(i)) {
+        let words = match i.and_then(|i| choice.strengths()[i]).map(Said::known) {
             Some(name) => say!("The one called \u{201c}{name}\u{201d} has no mistakes."),
             None => say!("The one of {w:.0} × {h:.0} mm has no mistakes."),
         };
@@ -784,13 +784,13 @@ impl App {
     }
 
     /// The work on the board that one waits for, if there is any.
-    pub fn works_on(&self) -> Option<Said> {
+    pub fn works_on(&self) -> Option<&'static str> {
         let tries = self.layouts.choice.as_ref().is_some_and(|c| c.trial.is_some());
         [
-            (self.is_making_whole(), say!("making the board")),
-            (self.layouts.is_placing(), say!("placing")),
-            (self.auto.is_busy(), say!("routing")),
-            (tries, say!("trying the layouts")),
+            (self.is_making_whole(), word!("making the board")),
+            (self.layouts.is_placing(), word!("placing")),
+            (self.auto.is_busy(), word!("routing")),
+            (tries, word!("trying the layouts")),
         ]
         .into_iter()
         .find_map(|(is, what)| is.then_some(what))
@@ -1508,8 +1508,8 @@ impl App {
                 let [w, h] = l.size;
                 let size = say!("{w:.0} × {h:.0} mm");
                 let line = inner.cut_top(20.0);
-                let strength = strengths[i].clone();
-                ui.text(line, Side::Left, strength.unwrap_or(&size), name);
+                let strength = strengths[i];
+                ui.text(line, Side::Left, strength.map_or(size.clone(), Said::known), name);
                 points(ui, line, Some(&l.review));
                 if let Some(r) = &l.routed {
                     let (words, style) = match r.open {
@@ -1664,7 +1664,7 @@ mod tests {
     fn the_best_new_one_is_compared_with_yours() {
         let m = |area, length, vias| Measure { area, length, vias };
         let own = m(100.0, 388.0, 56);
-        let of = |new, points| compared("Smallest", new, own, points);
+        let of = |new, points| compared("Smallest".into(), new, own, points);
         assert_eq!(of(m(100.0, 386.0, 56), 0.0), (false, "The best new one is as good as yours.".into()));
         assert_eq!(of(m(100.0, 386.0, 59), 0.0), (false, "Yours is still the best. The new one: 3 more vias.".into()));
         let words = "Smallest against yours: 10 % smaller, 23 mm less track, 1 fewer via.";
