@@ -1,4 +1,5 @@
-//! Parts that move, with the tracks that go along and those that make way.
+//! Par    let is_old = |t: &ecad_board::Track| t.start.y == 10 * MM && t.end.y == 10 * MM && t.start.distance(t.end) > 14.9e6;
+    assert!(!new.tracks.iter().any(is_old));s that move, with the tracks that go along and those that make way.
 
 use ecad_board::{Board, NetId};
 use ecad_geom::{Pt, pt};
@@ -138,6 +139,19 @@ fn new_tracks_are_as_wide_as_the_old_ones() {
         Copper::Via(_) => false,
     });
     assert_eq!(wrong.count(), 0);
+}
+
+/// Boards have the same track twice now and then. One of them stayed where it was.
+#[test]
+fn a_track_that_is_there_twice_goes_as_one() {
+    let twin = r#"(segment (start 20 10) (end 5 10) (width 0.3) (layer "F.Cu") (net "A") (uuid "s2"))"#;
+    let board = board(&format!("{B} {twin}"));
+    let by = pt(0, 8 * MM);
+    let m = moved(&board, by);
+    assert!(m.is_ok);
+    let new = after(&board, &m.changes, by);
+    assert_eq!(faults(&new), Vec::<String>::new());
+    assert_eq!(new.tracks.iter().filter(|t| (t.end.y - t.start.y, t.start.y) == (0, 10 * MM) && t.start.distance(t.end) > 14.9e6).count(), 0);
 }
 
 /// J2 with a row of so many pads, which is part 2, and tracks straight on to the same row at J1.
