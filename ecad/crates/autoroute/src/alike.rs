@@ -32,8 +32,9 @@ const BLOCKED: f64 = 10.0;
 const TRIED: usize = 4;
 /// Alike tracks may cost so many times more on the whole board.
 const WORTH_IT: f64 = 1.01;
-/// So many steps the router may take in any case, and else as many as it took for the whole board.
-const LEAST: u64 = 2_000_000;
+/// So many steps the router may take in any case, and else this part of what it took for the whole board. What works takes a sixth.
+const LEAST: u64 = 500_000;
+const PART: u64 = 4;
 /// The same for each track of a board that was routed before.
 const STEPS: u64 = 5_000;
 const MAX_ERROR: Nm = 5_000;
@@ -617,6 +618,27 @@ fn ban_dear(board: &Board, task: &Task, state: &State, old: &Copper, new: &Coppe
     banned.len() - count
 }
 
+/// The board with the tracks that circuits have alike, those of the best ones in `out`, and these. All others are not there.
+pub(crate) fn only_alike(board: &Board, task: &Task, out: &Outcome) -> Option<(Board, Copper)> {
+    if task.plan.no_alike {
+        return None;
+    }
+    let roles = Roles::of(board);
+    let groups = standing_alike(&Wiring::new(board, &roles));
+    let fixed = (!groups.is_empty()).then(|| World::new(task))?;
+    let mut state = State::of(out);
+    for (i, twins) in groups.iter().enumerate() {
+        lay_alike(board, task, &fixed, i, twins, &Banned::new(), &mut state);
+    }
+    state.tracks.retain(|t| t.of.is_some());
+    state.vias.retain(|v| v.of.is_some());
+    clear(board, task, &fixed, &mut state);
+    let (copper, _) = state.copper();
+    let mut with = board.clone();
+    copper.add_to(&mut with).ok().filter(|()| !copper.tracks.is_empty())?;
+    Some((with, copper))
+}
+
 /// Makes the tracks of circuits that stand alike the same, if the board is as good with them as without. `out` is all that was
 /// routed on the board, with its ground vias, and that took so many `steps`.
 pub fn make(board: &Board, rules: &Rules, plan: &Arc<Plan>, watch: &Watch, steps: u64, out: &mut Outcome, log: bool) -> Vec<Alike> {
@@ -648,7 +670,7 @@ pub fn make(board: &Board, rules: &Rules, plan: &Arc<Plan>, watch: &Watch, steps
         }
         let gone = clear(board, &task, &fixed, &mut state);
         say(format!("{} groups are alike, {gone} pieces are in the way", kept.len()));
-        let own = Race::new(steps.max(LEAST)).part(&watch.quiet_part());
+        let own = Race::new((steps / PART).max(LEAST)).part(&watch.quiet_part());
         let new = finished(board, rules, &task, plan, &own, &state, out);
         if let Some(new) = &new {
             let now = (new.open.len(), cost(&task, &new.copper));

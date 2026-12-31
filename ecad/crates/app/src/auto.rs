@@ -59,6 +59,8 @@ struct Found {
     is_normal: bool,
     /// Why there are areas of copper for supplies.
     areas: Option<String>,
+    /// Which circuits have equal tracks.
+    alike: Option<String>,
     /// Copper areas came with the tracks.
     has_ground: bool,
     /// How many fast connections are as long as they should be, and how many there are.
@@ -115,6 +117,7 @@ pub struct Outcome {
     pub short_vias: Option<Short>,
     is_normal: bool,
     pub areas: Option<String>,
+    pub alike: Option<String>,
     cost: Cost,
     /// The one that was gone to last.
     shown: Option<usize>,
@@ -261,6 +264,7 @@ fn work(
         short_vias,
         is_normal,
         areas,
+        alike: ecad_autoroute::alike::told(&found.alike),
         has_ground,
         lengths,
         faults,
@@ -476,6 +480,7 @@ impl App {
             short_vias: found.short_vias,
             is_normal: found.is_normal,
             areas: found.areas,
+            alike: found.alike,
             cost,
             shown: None,
         });
@@ -545,6 +550,7 @@ impl App {
             more.push((format!("All vias go through the whole board. {keys} brings the others back."), theme::TEXT));
         }
         more.extend(o.areas.iter().map(|n| (format!("{n}."), theme::QUIET)));
+        more.extend(o.alike.iter().map(|n| (format!("{n}."), theme::QUIET)));
         if o.wanted == 0 && !self.doc.as_ref().is_some_and(|d| has_nets(&d.board)) {
             more.push(("Wires in the schematic say which do.".to_owned(), theme::QUIET));
         }

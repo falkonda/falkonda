@@ -202,6 +202,12 @@ many, only at some parts, or only in an area.
 Around the pads and tracks of a supply it lays an area of copper on the outer layers where there is room for one. That
 carries more current and stays cooler. It goes away with the tracks, and *Areas of copper for supplies* switches it off.
 
+Circuits that stand alike, such as the channels of an amplifier or a row of lights, get the same tracks, also if they are
+turned, mirrored or on the other side of the board. Falkonda takes those of the best one. If you have routed one of them
+yourself, the others get yours: route one channel, choose **Autoroute**, and all of them look like it. Afterwards it says how
+much is the same. *Equal tracks for equal circuits* in *Autorouter settings* switches it off, and as a command it is
+`ecad route my-board.kicad_pcb --alike no`. This comes with the version after 0.7.0.
+
 ### Round corners
 
 New tracks turn at 45 degrees. Choose **Round** under *Corners* in the panel beside the track, and they bend in arcs

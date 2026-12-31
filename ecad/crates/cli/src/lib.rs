@@ -715,6 +715,8 @@ ecad: tools for KiCad boards and schematics
                                 several of these with ; between them
       --supply-areas no         no areas of copper around the pads and tracks of supplies on the outer
                                 layers
+      --alike no                circuits that stand alike need not have the same tracks. Without it, the
+                                others get those of the best one, or of the one you routed by hand
       --gaps-through MM         gaps from so many millimetres on hold through all layers, 4 if left
                                 out; \"no\" is on the same layer only
       --save                    keep all this in the project, for the next time and the window

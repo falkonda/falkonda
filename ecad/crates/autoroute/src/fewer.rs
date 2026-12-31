@@ -3,8 +3,9 @@
 //! with vias that are much dearer, and the better one of the two is taken.
 
 use crate::task::Task;
-use crate::{Outcome, Trial, laid};
+use crate::{Outcome, Trial, alike, laid};
 use ecad_compute::{Race, Watch};
+use ecad_shape::Places;
 use std::collections::BTreeMap;
 
 /// What a via costs the second time, in millimetres of track.
@@ -45,16 +46,32 @@ impl Trial<'_> {
         if !is_easy || !is_free || first.copper.vias.is_empty() {
             return first;
         }
+        // Where circuits have equal tracks there is less to do.
+        if let Some((with, copper)) = alike::only_alike(self.board, self.task, &first) {
+            let task = Task::planned(&with, self.rules, &Places::new(&with), self.task.plan.clone());
+            let own = Race::new(TIMES * steps).part(&watch.quiet_part());
+            let (mut second, _) = Trial { task: &task, board: &with, ..self }.run_at(PRICE, false, false, &own, &Default::default());
+            second.copper.tracks.extend(copper.tracks);
+            second.copper.vias.extend(copper.vias);
+            second.wanted = first.wanted;
+            if self.is_better(&first, &second, steps, &own) {
+                return second;
+            }
+        }
         let own = Race::new(TIMES * steps).part(&watch.quiet_part());
         let (second, _) = self.run_at(PRICE, false, false, &own, &Default::default());
+        if self.is_better(&first, &second, steps, &own) { second } else { first }
+    }
+
+    fn is_better(&self, first: &Outcome, second: &Outcome, steps: u64, own: &Watch) -> bool {
         // Fast signals and pairs keep the short way, whatever that takes.
         let longer = |old: f64| FAST * old + 1.0;
-        let is_as_fast = fast_ones(&first, self.task).into_iter().zip(fast_ones(&second, self.task)).all(|(a, b)| b.1 <= longer(a.1));
-        let is_better = is_as_fast && !own.is_late() && second.rank() <= first.rank() && cost(&second, self.task) < cost(&first, self.task);
+        let is_as_fast = fast_ones(first, self.task).into_iter().zip(fast_ones(second, self.task)).all(|(a, b)| b.1 <= longer(a.1));
+        let is_better = is_as_fast && !own.is_late() && second.rank() <= first.rank() && cost(second, self.task) < cost(first, self.task);
         if self.log {
-            let (vias, dear) = ([&first, &second].map(|o| o.copper.vias.len()), [&first, &second].map(|o| cost(o, self.task)));
+            let (vias, dear) = ([first, second].map(|o| o.copper.vias.len()), [first, second].map(|o| cost(o, self.task)));
             eprintln!("dearer vias: {steps} steps and {}, vias {vias:?}, cost {dear:.0?}, {} open, as fast: {is_as_fast}, taken: {is_better}", own.steps(), second.open.len());
         }
-        if is_better { second } else { first }
+        is_better
     }
 }

@@ -850,6 +850,13 @@ impl Wanted {
             says(ui, &mut y, "On the outer layers, around their pads and tracks. They carry more current and stay cooler.");
             let row = Area { h: theme::BUTTON, ..inner(y) };
             y += theme::BUTTON + 2.0;
+            if ui.check("alike", row, "Equal tracks for equal circuits", !self.wishes.no_alike) {
+                let no_alike = !self.wishes.no_alike;
+                pressed = set(Wishes { no_alike, ..self.wishes.clone() });
+            }
+            says(ui, &mut y, "Channels that stand alike get the tracks of the best one. If you have routed one by hand, they get those.");
+            let row = Area { h: theme::BUTTON, ..inner(y) };
+            y += theme::BUTTON + 2.0;
             if ui.check("lengths", row, "Equal lengths of fast signals", !self.wishes.no_lengths) {
                 let no_lengths = !self.wishes.no_lengths;
                 pressed = set(Wishes { no_lengths, ..self.wishes.clone() });
