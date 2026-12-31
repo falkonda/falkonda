@@ -181,7 +181,7 @@ pub struct Parts {
     low_guard: Guard,
     serials: [Serial; 2],
     usb: Usb,
-    flash: Flash,
+    pub flash: Flash,
     carrier: Carrier,
     ciphers: Ciphers,
     light: Light,

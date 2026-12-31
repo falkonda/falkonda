@@ -4,7 +4,7 @@
 use super::super::space::{Space, VALID};
 use super::{HZ, Parts, base, ticks_of};
 
-#[derive(Clone, Copy, Default, Debug)]
+#[derive(Clone, Default, Debug)]
 pub struct Flash {
     may_write: bool,
     status: [u8; 3],
@@ -12,6 +12,7 @@ pub struct Flash {
     busy: u64,
     sends: u64,
     row: u32,
+    pub worn: crate::Worn,
 }
 
 /// Typical times from the data sheet of a W25Q32JV: a page, a sector, half a block, a block, all of it.
@@ -96,6 +97,7 @@ impl Parts {
         }
         if let (Some((from, length, takes)), true) = (wiped, f.may_write) {
             space.flash.fill(from & !(length - 1), length, 0xFF);
+            (0..length).step_by(0x1000).for_each(|k| f.worn.add(((from & !(length - 1)) + k) as u32));
             f.busy = now + takes;
             f.may_write = false;
         }

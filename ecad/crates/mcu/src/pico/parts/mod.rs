@@ -140,6 +140,8 @@ pub(super) struct Parts {
     pub meter: Meter,
     pub waited: u64,
     pub need_is_new: bool,
+    /// How often the program has erased its flash.
+    pub worn: crate::Worn,
 }
 
 impl Parts {
@@ -189,6 +191,7 @@ impl Parts {
             meter: Meter::default(),
             waited: 0,
             need_is_new: true,
+            worn: crate::Worn::default(),
         };
         parts.see_clocks(0);
         parts
@@ -216,6 +219,7 @@ impl Parts {
         (new.watched, new.meter, new.waited) = (self.watched, self.meter, self.waited);
         (new.done, new.starts, new.changed) = (now, now + LOOKS_AFTER, now);
         new.timer = Timer::new(now, None);
+        new.worn = std::mem::take(&mut self.worn);
         new.stop = Some(Stop::Pins);
         *self = new;
         self.see_clocks(now);

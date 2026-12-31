@@ -8,7 +8,7 @@ use super::logic::{self, Family, Memory, Out, Pin as Place};
 use super::mark::{Mark, marks};
 use super::motor::{self, Arm, Motor, Stepper};
 use super::sound::{self, From, Voice, Way};
-use super::ports::{self, Acts, Chip, Drive, Input, OFF, Output, Scale, Sense, Turns};
+use super::ports::{self, Acts, Chip, Drive, Input, OFF, Output, Pulled, Scale, Sense, Turns};
 use super::web;
 use super::wired::{self, Fit};
 use super::world::{Device, Giver, Load};
@@ -1231,9 +1231,10 @@ impl<'a> Plan<'a> {
             let scale = Scale::Volts;
             inputs.push(Input::Senses(Sense { node, ground, scale, up, down, is_high: false }));
         }
+        let pulled = Pulled { part, is_on: false, count: 0 };
         let acts = match own.rest {
-            Rest::Falls => Acts::Relay,
-            _ => Acts::Latch(false),
+            Rest::Falls => Acts::Relay(pulled),
+            _ => Acts::Latch(pulled),
         };
         self.chips.push(Chip { power: None, inputs, outputs, acts, delay: RELAY, wait: None });
         self.works.push(part);
