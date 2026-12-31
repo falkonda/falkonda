@@ -271,6 +271,39 @@ fn files_of_kicad_in_a_zip_win_over_those_of_others() {
 }
 
 #[test]
+fn libraries_of_pads_are_joined() {
+    let kind = "*PADS-LIBRARY-PART-TYPES-V9*\n\nR1K R0603 I RES 1 1 0 0 0\n\
+        TIMESTAMP 2026.01.01.00.00.00\nGATE 0 2 0\n1 1 L \n2 1 L \n\n*END*\n";
+    let shape = "*PADS-LIBRARY-PCB-DECALS-V9*\n\nR0603 M 0 0 0 0 0 0 2 1 0\n\
+        TIMESTAMP 2026.01.01.00.00.00\nT-1 0 -1 0 1\nT1 0 1 0 2\n\
+        PAD 0 3 P 0\n-2 0.9 R\n-1 0 R\n0 0 R\n\n*END*\n";
+    let whole = |found: &Found| {
+        let parts = found.parts();
+        assert_eq!((parts.len(), found.left_out.len()), (1, 0), "{:?}", found.left_out);
+        assert_eq!(parts[0].symbol.as_deref(), Some("R1K"));
+        assert_eq!(parts[0].footprint.as_deref(), Some("R0603"));
+        assert!(parts[0].without_pad.is_empty());
+    };
+    let f = Folder::new("pads");
+    std::fs::create_dir_all(&f.0).unwrap();
+    std::fs::write(f.0.join("R1K.p"), kind).unwrap();
+    std::fs::write(f.0.join("R0603.d"), shape).unwrap();
+    std::fs::write(f.0.join("main.c"), "int main(void) { return 0; }").unwrap();
+    // One file brings the other along, and both at once are no more than that.
+    let mut found = Found::default();
+    found.open(&f.0.join("R1K.p"));
+    whole(&found);
+    found.open(&f.0.join("R0603.d"));
+    whole(&found);
+    let mut found = Found::default();
+    found.open(&f.0);
+    whole(&found);
+    let mut found = Found::default();
+    found.add("part.zip", &zip(&[("PADS/R1K.p", kind), ("PADS/R0603.d", shape)]));
+    whole(&found);
+}
+
+#[test]
 fn a_library_of_easyeda_pro_is_one_file() {
     let line = |kind: &str, id: &str, values: &str| {
         format!("{{\"type\":\"{kind}\",\"id\":\"{id}\"}}||{values}|\n")

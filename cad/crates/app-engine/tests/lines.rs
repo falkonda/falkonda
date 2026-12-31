@@ -199,7 +199,7 @@ fn what_does_not_work_says_why() {
     no("box(3,4,5)", "Add it or cut it away: b+=box(3,4,5) or b-=box(3,4,5)");
     no("b-=box(5,5,5).at(100,0,0)", "");
     no("for i in range(3): b.hole(1,at=[i,0])", "A loop has no step of its own");
-    no("b.scale(2)", "no step for .scale yet");
+    no("b.section(Z,2)", "no step for .section");
     no("b.hole(5,at=[50,0])", "The hole at [50,0] is beside the part");
     no("b+=rect(5,5)", "is flat. Pull it up with .extrude(h).");
     no("b.fillet(1,circle,n=7)", "not 7");
@@ -229,4 +229,17 @@ fn questions_are_answered() {
     let e = q("dist(b,box(3,3))").unwrap_err();
     assert!(e.contains("Box needs h"), "{e}");
     let _ = &mut t;
+}
+
+#[test]
+fn bodies_grow() {
+    let mut t = all(&["b=box(20,30,5)", "b+=cylinder(4,6).at(5,0,5)", "b.scale(2)", "b.scale([1,1,1.5])", "b.scale([0.5,2,1],at=[10,0,4])", "c=b.scale([2,1,1],at=[100,0,0])", "c.scale(0.5,at=[0,0,3])", "c.hole(3)"]);
+    let v = t.volume();
+    t.say("k=1.5").unwrap();
+    t.say("b.scale([k,1,2*k])").unwrap();
+    let Does::Move(m) = t.last() else { panic!() };
+    assert!(m.each && m.sx.0.contains('k') && m.sz.0.contains('k') && m.sy.0 == "100", "{m:?}");
+    assert!(t.volume() > v);
+    assert_eq!(t.say("b.scale([1,0,1])").unwrap_err(), "Every factor has to be more than zero");
+    assert!(t.say("b.scale()").unwrap_err().contains("b.scale(2)"));
 }

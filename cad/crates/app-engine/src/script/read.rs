@@ -6,6 +6,7 @@ use super::pencil::shapes;
 use super::pick::topo;
 use super::write::{copies, marks, write_named};
 use super::{Script, num, sentence};
+use crate::run::middle;
 use crate::{Built, Engine, Is, Order, Solid, fine_for, flat, pick_edge};
 use app_doc::names::{Body as Name, Face};
 use app_doc::steps::*;
@@ -294,7 +295,7 @@ impl<'a> Reader<'a> {
         }
         self.name = (word != "b").then(|| word.replace('_', " "));
         // a copy of a body that is moved
-        if let Ex::Method { recv, name, args } = &e.kind && let Some(of) = self.bodies(recv) && matches!(&**name, "at" | "rotate") { return self.moved(of, name, args.as_deref().unwrap_or(&[]), Some(word)); }
+        if let Ex::Method { recv, name, args } = &e.kind && let Some(of) = self.bodies(recv) && matches!(&**name, "at" | "rotate" | "scale") { return self.moved(of, name, args.as_deref().unwrap_or(&[]), Some(word)); }
         // a surface aside of another one
         if let Ex::Method { recv, name, args } = &e.kind && &**name == "offset" && (matches!(&recv.kind, Ex::Method { name, .. } if &**name == "surface") || self.bodies(recv).is_some_and(|l| self.solids(&l).iter().all(|b| b.body.sheet))) {
             let mut a = Args::new(args.as_deref().unwrap_or(&[]));
@@ -343,7 +344,7 @@ impl<'a> Reader<'a> {
     /// The new body gets the name of its variable as well, unless that is the usual one.
     fn christen(&mut self, word: &str) {
         if word == "b" { return; }
-        let Some(id) = self.made.iter().copied().find(|id| self.next.step(*id).is_some_and(|s| !matches!(s.does, Does::Sketch(_) | Does::Plane(_) | Does::Image(_) | Does::Curve(_)))) else { return };
+        let Some(id) = self.made.iter().copied().find(|id| self.next.step(*id).is_some_and(|s| !matches!(s.does, Does::Sketch(_) | Does::Plane(_) | Does::Image(_) | Does::Curve(_) | Does::Meet(_) | Does::Bridge(_)))) else { return };
         let b = Name { step: id, piece: 0 };
         let look = app_doc::BodyLook { name: sentence(&word.replace('_', " "), None), ..self.next.look(b) };
         self.next.set_look(b, look);
@@ -410,14 +411,16 @@ impl<'a> Reader<'a> {
                     ("fillet" | "chamfer", _) => self.blended(&of, &**name == "fillet", args, first.map(|f| f.1)),
                     ("shell" | "draft", _) => self.walls(&of, &**name == "shell", args, first.map(|f| f.1)),
                     ("remove" | "replace", _) => self.gone(&of, &**name == "replace", args, first.map(|f| f.1)),
+                    ("score", _) => self.divided(&of, args, first.map(|f| f.1)),
+                    ("offset", _) => self.moved_faces(&of, args, first.map(|f| f.1)),
                     ("hole", _) => self.hole(&of, args, first.map(|f| f.1)),
                     ("thicken", None) => self.thicker(of, args),
                     ("extend", _) => self.further(of, args, first.map(|f| f.1)),
                     ("split", None) => Err(format!("Give both parts a name: low,high={}", self.text(e))),
                     ("surface", _) => Err(format!("Give it a name: s={}", self.text(e))),
-                    ("at" | "rotate", None) => self.moved(of, name, args, None),
+                    ("at" | "rotate" | "scale", None) => self.moved(of, name, args, None),
                     ("mirror", None) => Err(format!("To keep both halves write {}+={}", self.text(recv), self.text(e))),
-                    ("offset" | "scale" | "section" | "cut" | "union" | "intersect" | "around" | "on", _) => Err(match &**name { "cut" => "Write b-=… to cut something away".into(), "union" => "Write b+=… to add something".into(), "intersect" => "Write b&=… to keep the common part".into(), n => format!("A part has no step for .{n} yet") }),
+                    ("section" | "cut" | "union" | "intersect" | "around" | "on", _) => Err(match &**name { "cut" => "Write b-=… to cut something away".into(), "union" => "Write b+=… to add something".into(), "intersect" => "Write b&=… to keep the common part".into(), n => format!("A part has no step for .{n} yet") }),
                     _ => Ok(Said::Ask),
                 };
             }
@@ -655,6 +658,63 @@ impl<'a> Reader<'a> {
         Ok(self.ready(format!("{} {} tilted", hit.len(), if hit.len() == 1 { "face" } else { "faces" })))
     }
 
+    /// Moves faces along their normals. Without any named, all of them.
+    fn moved_faces(mut self, of: &[Name], args: &[Arg], first: Option<&[Arg]>) -> Say<Said> {
+        let mut a = Args::new(args);
+        self.called(&mut a)?;
+        let own = a.rest.iter().position(|e| self.is_number(e)).map(|i| a.rest.remove(i)).or(a.take("d"));
+        let d = self.num(own.ok_or("How far? For example b.offset(2,top)")?)?;
+        let l = self.look(of)?;
+        let first = first.map(|f| self.said(&l, &Args::new(f))).transpose()?.flatten();
+        let s = match (self.said(&l, &a)?, first) { (Some(a), Some(b)) => Sel::And(vec![b, a]), (a, b) => a.or(b).unwrap_or(Sel::Word(Word::All)) };
+        let hit = self.fits(&l, &s, What::Faces)?;
+        let n = format!("{} {} moved", hit.len(), if hit.len() == 1 { "face" } else { "faces" });
+        self.make(Does::Push(Push { faces: hit.iter().filter_map(|i| Self::face_of(&l, *i)).collect(), d }));
+        Ok(self.ready(n))
+    }
+
+    /// Divides faces: by a plane, a face, a surface, or a flat shape that becomes a sketch.
+    fn divided(mut self, of: &[Name], args: &[Arg], first: Option<&[Arg]>) -> Say<Said> {
+        let mut a = Args::new(args);
+        self.called(&mut a)?;
+        let by = a.next("by").ok_or("What divides them? For example b.score(circle(5),top) or b.score(Z,front,pos=5)")?;
+        let pos = a.take("pos").map(|e| self.num(e)).transpose()?;
+        let l = self.look(of)?;
+        let first = first.map(|f| self.said(&l, &Args::new(f))).transpose()?.flatten();
+        let s = match (self.said(&l, &a)?, first) { (Some(a), Some(b)) => Sel::And(vec![b, a]), (a, b) => a.or(b).ok_or("Which faces? For example b.score(circle(5),top)")? };
+        let hit = self.fits(&l, &s, What::Faces)?;
+        let faces: Vec<Face> = hit.iter().filter_map(|i| Self::face_of(&l, *i)).collect();
+        let n = format!("{} {} divided", hit.len(), if hit.len() == 1 { "face" } else { "faces" });
+        let mut q = Score { faces, ..Score::default() };
+        if let Some(with) = self.bodies(by) {
+            let [one] = with[..] else { return Err("One surface can divide them, and these are several".into()) };
+            q.with = Some(one);
+        } else if let Ex::Method { recv, name, args } = &by.kind && &**name == "faces" {
+            let [one] = self.some_faces(recv, args.as_deref().unwrap_or(&[]))?[..] else { return Err("One face can divide them. For more make a surface of its own: s=….surface()".into()) };
+            q.by = Some(On::Face(one));
+        } else if let Ok(d) = self.dir(by) {
+            let (k, up) = main(d).ok_or("Draw this plane with Plane first, it leans")?;
+            let at = pos.unwrap_or_else(|| exact(0.0));
+            q.by = Some(self.plane(k, &if up { at } else { neg(&at) }).0);
+        } else {
+            let (form, at, u, n) = self.flat(by)?;
+            let l = Lump { form, h: zero(), both: false, u, n, at, more: None };
+            let (k, _) = main(l.n).ok_or("Draw this shape in a sketch first, it leans")?;
+            let list = self.outline(&l)?;
+            let drawn = matches!(l.form, Form::Drawn(_));
+            let c = if drawn { Vec3::new(self.v(&l.at[0]), self.v(&l.at[1]), self.v(&l.at[2])) } else { Vec3::ZERO };
+            let base = if drawn { add(&exact(part_of(list[0].frame.origin(), k)), &l.at[k]) } else { l.at[k].clone() };
+            let (on, up) = self.plane(k, &base);
+            let paper = draw(&list, &flat(Vec3::ZERO, axis_of(k) * if up { 1.0 } else { -1.0 }), c)?;
+            let name = self.name.take();
+            self.name = name.as_ref().map(|n| format!("{n} outline"));
+            q.of = self.make(Does::Sketch(app_doc::steps::Sketch { on, draw: Drawing(paper), ..Default::default() }));
+            self.name = name;
+        }
+        self.make(Does::Score(q));
+        Ok(self.ready(n))
+    }
+
     /// Takes faces away, or lets the surface of another face or a plane take their place.
     fn gone(mut self, of: &[Name], swap: bool, args: &[Arg], first: Option<&[Arg]>) -> Say<Said> {
         let mut a = Args::new(args);
@@ -837,6 +897,21 @@ impl<'a> Reader<'a> {
         if what == "at" {
             let p = self.offset(&mut a)?;
             [m.x, m.y, m.z] = p;
+        } else if what == "scale" {
+            let k = a.next("k").ok_or("How large? For example b.scale(2) or b.scale([1,1,2])")?;
+            let k = if self.is_number(k) { let k = self.more(Some(k), "")?; m.size = times(&k, 100.0); [k.clone(), k.clone(), k] } else {
+                let k = self.point(k)?;
+                if k.iter().any(|k| self.v(k) <= 1e-9) { return Err("Every factor has to be more than zero".into()); }
+                m.each = true;
+                [m.sx, m.sy, m.sz] = [&k[0], &k[1], &k[2]].map(|k| times(k, 100.0));
+                k
+            };
+            let at = a.next("at").map(|e| self.point(e)).transpose()?.map_or([0.0; 3], |p| [0, 1, 2].map(|i| self.v(&p[i])));
+            a.end("scale")?;
+            // a body grows away from its middle, so it is moved to where that is meant to be
+            let c = middle(self.solids(&of).iter().map(|s| &s.body)).map_err(odd)?;
+            let by = [c.x, c.y, c.z].iter().zip(at).zip(&k).map(|((c, at), k)| (at - c) * (1.0 - self.v(k))).map(|v| exact(if v.abs() < 1e-10 { 0.0 } else { v })).collect::<Vec<_>>();
+            [m.x, m.y, m.z] = [by[0].clone(), by[1].clone(), by[2].clone()];
         } else {
             let d = self.dir(a.next("axis").ok_or("Around what? For example b.rotate(Z,90)")?)?;
             let (k, up) = main(d).ok_or("It turns around X, Y or Z")?;

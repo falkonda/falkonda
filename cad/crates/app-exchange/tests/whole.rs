@@ -205,10 +205,54 @@ fn screws_stand_in_their_plate() {
 }
 
 #[test]
-fn a_material_is_found_by_its_weight() {
+fn a_material_comes_with_its_name_and_numbers() {
     let o = open(&data("f3d/box_edited.f3d"), "Box").unwrap();
-    assert_eq!(o.part.material, "steel");
-    assert!(o.part.bodies.values().all(|b| b.color.is_empty()));
+    let m = app_doc::materials::material(&o.part.material);
+    assert_eq!((m.name, m.density, m.stiffness, m.yields, m.leads, m.group.metal()), ("Steel, mill finish", 7.85, 210_000.0, 207.0, 56.0, true));
+    assert!(o.part.bodies.values().all(|b| b.color.is_empty() && b.coat.is_none()), "it looks like its material");
+    assert!(o.report.notes.is_empty(), "{:?}", o.report.notes);
+}
+
+/// The lid of a real case is clear black plastic, and what it is made of says glass.
+#[test]
+fn a_look_lies_over_the_material() {
+    use app_doc::pic::{Skin, Tint, Wear};
+    let o = open(&data("f3d/1WireRGBWController.f3d"), "Case").unwrap();
+    let l: Vec<_> = there(&o.part).iter().map(|b| { let l = o.part.look(b.id); (l.name.clone(), l.wear(), app_doc::materials::material(o.part.material_of(b.id)).name) }).collect();
+    let of = |n: &str| l.iter().find(|l| l.0 == n).unwrap_or_else(|| panic!("{n} is missing: {l:?}"));
+    assert_eq!((of("Bottom").2, of("Top").2), ("Cast glass, transparent gray", "Cast glass, transparent gray"));
+    for n in ["Bottom", "Top"] { if let Some(Wear::Coat(c)) = of(n).1 { assert_eq!((c.skin, c.tint), (Skin::Clear, Tint::Black)); } }
+    assert!([of("Bottom").1, of("Top").1].iter().flatten().count() == 1, "one of them looks like the material: {l:?}");
+}
+
+/// Nobody chose a material in these, so none is made up.
+#[test]
+fn without_a_material_none_is_made_up() {
+    let o = open(&data("sldprt/plane_front_blind.SLDPRT"), "Plate").unwrap();
+    assert!(!app_doc::materials::material(&o.part.material).known());
+    assert!(o.part.bodies.values().all(|b| b.wear().is_none()) && o.part.faces.is_empty());
+}
+
+/// One face red, one blue, on a body in a colour: in the file of SolidWorks, and on the same faces when it is opened.
+#[test]
+fn faces_keep_their_colours() {
+    use app_doc::pic::Wear;
+    let mut p = open(&data("f3d/box_edited.f3d"), "Box").unwrap().part;
+    let look = |p: &app_doc::Part| { let b = app_engine::Engine::default().build(p, &app_engine::Order::default()).unwrap(); let b = &b.bodies[0]; let mids: Vec<_> = b.body.faces().unwrap().iter().map(|f| Vec3::new(f.mid.x, f.mid.y, f.mid.z)).collect(); (b.id, b.faces.to_vec(), mids) };
+    let (id, faces, mids) = look(&p);
+    let mut l = p.look(id);
+    l.color = "#c8372d".into();
+    p.set_look(id, l);
+    for (k, c) in [(1, [10, 20, 30]), (4, [40, 90, 200])] { p.faces.insert(faces[k].clone(), Wear::Paint(c)); }
+    let f = app_exchange::save(&p, Kind::SolidWorks).unwrap();
+    assert!(f.notes.iter().all(|n| !n.contains("faces")), "{:?}", f.notes);
+    let o = open(&f.bytes, "Box").unwrap();
+    let (id, there, now) = look(&o.part);
+    assert_eq!((o.part.look(id).color.as_str(), o.part.faces.len()), ("#c8372d", 2), "{:?}", o.report.notes);
+    for (k, c) in [(1, [10, 20, 30]), (4, [40, 90, 200])] {
+        let at = now.iter().position(|m| m.dist(mids[k]) < 1e-3).expect("the same place");
+        assert_eq!(o.part.faces.get(&there[at]), Some(&Wear::Paint(c)));
+    }
 }
 
 // ---- as an assembly of ours ----

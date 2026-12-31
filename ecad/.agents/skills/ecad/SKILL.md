@@ -154,6 +154,7 @@ ecad advice X.kicad_pcb        # signals, power, noise
 ecad why X.kicad_pcb U1        # why a part, net or track is as it is
 ```
 
+Small parts that would stand up in the oven: `ecad solder X.kicad_pcb`, and `--fix all` changes the copper around them.
 `ecad repair X.kicad_pcb` mends what tracks and vias can mend. Before `route`, `drc` lists all connections as missing; that is normal. Connections still open: `route` again with
 more room (a larger `shape`, or more layers). Fast signals (USB, Ethernet, memory): `ecad signals X.kicad_pcb`
 and `ecad eye X.kicad_pcb`; clocks and other logic that ring: `ecad edge X.kicad_pcb`. Antennas: `ecad vna X.kicad_pcb`.
@@ -176,6 +177,9 @@ ecad simulate X.kicad_pcb --load +3V3=0.5          # with what hangs on it; with
 ecad live X.kicad_pcb press SW1 wait 0.5           # runs the board: buttons, knobs, lights, chips
 ecad live X.kicad_pcb --watch OUT --table out.csv wait 3
 ```
+
+`ecad broken X.kicad_pcb` breaks each part once (open, shorted, turned round) and lists what dies, how hot it gets and whether the test
+of the board finds it (`--test NET,NET` for where it measures, `--table FILE.csv`). A start for a review by a person, no proof of safety.
 
 When the real board is there, `ecad first X.kicad_pcb` says step by step where to measure and what it should be, and
 `ecad first X.kicad_pcb +5V=5.02 +3V3=1.1` what is probably broken. It is a simulation, no proof: never call a board safe because of it.

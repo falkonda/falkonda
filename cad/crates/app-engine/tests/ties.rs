@@ -407,7 +407,7 @@ mod ways {
     #[test]
     fn all_curves_from_all_sides() {
         let e = Engine::default();
-        let q = |l: &[[f64; 3]]| l.iter().map(|p| Stop { x: p[0].into(), y: p[1].into(), z: p[2].into() }).collect::<Vec<_>>();
+        let q = |l: &[[f64; 3]]| l.iter().map(|p| Stop { x: p[0].into(), y: p[1].into(), z: p[2].into(), ..Default::default() }).collect::<Vec<_>>();
         let zig = [[0.0, 0.0, 0.0], [30.0, 0.0, 5.0], [30.0, 20.0, 12.0], [-5.0, 25.0, 3.0]];
         let helix = Curve { d: 20.0.into(), h: 30.0.into(), pitch: 5.0.into(), ..Default::default() };
         let all = [

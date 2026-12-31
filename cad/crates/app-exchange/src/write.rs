@@ -178,14 +178,14 @@ impl<'a> Sheet<'a> {
     fn new(kind: Kind, part: &'a Part, built: &Built, steps: bool) -> Res<Self> {
         let live: Vec<_> = part.steps.iter().take(part.now).filter(|s| !s.off).collect();
         let fresh = |s: &app_doc::Step, first: bool| match &s.does { Does::Extrude(e) => (e.result == Blend::New || first && e.result != Blend::Skin) && matches!(e.to, To::Far) && e.thin.is_none() && [&e.taper, &e.start].into_iter().all(|n| built.values.num(n).is_ok_and(|t| t.abs() < 1e-9)), _ => false };
-        let solid: Vec<_> = live.iter().filter(|s| !matches!(s.does, Does::Sketch(_) | Does::Plane(_) | Does::Image(_) | Does::Curve(_))).collect();
+        let solid: Vec<_> = live.iter().filter(|s| !matches!(s.does, Does::Sketch(_) | Does::Plane(_) | Does::Image(_) | Does::Curve(_) | Does::Meet(_) | Does::Bridge(_))).collect();
         if steps && !solid.iter().enumerate().all(|(i, s)| fresh(s, i == 0)) { return Err(bad("Not all steps have a match in a new file.")); }
         // SolidWorks files made here hold one pulled body at most.
         if steps && kind == Kind::SolidWorks && solid.len() != 1 { return Err(bad("Only a single extrude can be a step in a new SolidWorks file.")); }
         // The solids, exact, from this kernel by way of STEP.
         let list: Vec<solid::Solid> = built.bodies.iter().map(|b| {
             let look = part.bodies.get(&b.id);
-            solid::Solid { id: BodyId::mint(format!("{KIND}:body#{}", b.id.step)).expect("a plain name"), name: look.map(|l| l.name.clone()).filter(|n| !n.is_empty()), hidden: look.is_some_and(|l| l.hide), body: b.body.clone() }
+            solid::Solid { id: BodyId::mint(format!("{KIND}:body#{}", b.id.step)).expect("a plain name"), name: look.map(|l| l.name.clone()).filter(|n| !n.is_empty()), hidden: look.is_some_and(|l| l.hide), body: b.body.clone(), lay: None }
         }).collect();
         let d = cadmpeg_codec_step::StepCodec::default().decode(&mut std::io::Cursor::new(text(&list)?.into_bytes()), &DecodeOptions::default()).map_err(|e| Bad(format!("The solids could not be handed over: {e}")))?;
         let mut ir = CadIr::empty();
@@ -195,8 +195,15 @@ impl<'a> Sheet<'a> {
         if ir.geometry.bodies.len() != list.len() { return Err(bad("Not every solid could be handed over.")); }
         for (b, s) in ir.geometry.bodies.iter_mut().zip(&built.bodies) { b.color = part.bodies.get(&s.id).and_then(app_doc::BodyLook::rgb).and_then(crate::look::said); }
         // SolidWorks paints faces, not bodies.
+        let (mut notes, mut left) = (vec![], 0);
         if kind == Kind::SolidWorks { crate::look::paint(&mut ir.geometry); }
-        let mut s = Self { kind, part, ir, notes: vec![], params: HashMap::new(), count: 0, whole: steps };
+        let ids: Vec<BodyId> = ir.geometry.bodies.iter().map(|b| b.id.clone()).collect();
+        for (id, s) in ids.iter().zip(&built.bodies) {
+            let own: Vec<(usize, [u8; 3])> = s.faces.iter().enumerate().filter_map(|(k, f)| Some((k, part.faces.get(f)?.rgb()))).collect();
+            if !own.is_empty() { left += if kind == Kind::SolidWorks { crate::look::spots(&mut ir.geometry, id, &s.body, &own) } else { own.len() }; }
+        }
+        if left > 0 { notes.push(format!("The colours of single faces were left out ({left}).")); }
+        let mut s = Self { kind, part, ir, notes, params: HashMap::new(), count: 0, whole: steps };
         s.parameters(built)?;
         // In the order they were made, each with the state after it.
         let mut members = vec![];

@@ -3,7 +3,7 @@
 use crate::app::{App, Named};
 use crate::fault::guard;
 use crate::kit::*;
-use crate::work::{Work, coat, mass_of};
+use crate::work::{Work, coat, mass_of, open_of};
 use crate::worker::{Shown, whole};
 use app_doc::{At, Part, Values};
 use app_engine::{Engine, Is};
@@ -121,7 +121,7 @@ fn comes_to(engine: &Engine, part: &Part, no: u64, stop: &Cancel) -> Option<Size
     let name = |id: u32| part.step(id).map_or_else(String::new, |s| s.name.clone());
     let bad = part.values().bad.into_iter().next().or_else(|| built.steps.iter().find_map(|s| if let Is::Fails(f) = &s.is { Some((name(s.id), f.why.clone())) } else { None }));
     let bounds = shown.iter().filter(|s| !part.look(s.solid.id).hide).fold(Aabb3::EMPTY, |b, s| b.union(s.seen.mesh.bounds));
-    Some(Size { no, mass: mass_of(part, &shown).map(|m| m.1), bounds, bad, shown })
+    Some(Size { no, mass: mass_of(part, &shown).map(|m| m.1).filter(|g| *g > 0.0 && open_of(part, &shown) == 0), bounds, bad, shown })
 }
 
 impl App {

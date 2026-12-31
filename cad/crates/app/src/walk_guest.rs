@@ -11,7 +11,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 #[derive(Default)]
-struct Notes { asked: Option<app_case::Order>, came: Vec<Input>, room: Option<(Size, f64)>, dress: Option<Dress>, unsaved: bool, asks: bool, wishes: Vec<Wish>, gone: usize, drawn: usize, found: usize }
+pub struct Notes { asked: Option<app_case::Order>, came: Vec<Input>, room: Option<(Size, f64)>, dress: Option<Dress>, unsaved: bool, asks: bool, wishes: Vec<Wish>, gone: usize, drawn: usize, found: usize }
 struct Fake { bye: bool, path: Option<PathBuf>, n: Rc<RefCell<Notes>> }
 impl Drop for Fake { fn drop(&mut self) { self.n.borrow_mut().gone += 1; } }
 impl Guest for Fake {
@@ -33,7 +33,7 @@ impl Guest for Fake {
     fn leave(&mut self) { let mut n = self.n.borrow_mut(); if n.unsaved { n.asks = true; } else { self.bye = true; } }
     fn asks(&self) -> bool { self.n.borrow().asks }
 }
-struct Shop { n: Rc<RefCell<Notes>>, list: Vec<Old> }
+pub struct Shop { pub n: Rc<RefCell<Notes>>, pub list: Vec<Old> }
 impl Maker for Shop {
     fn what(&self) -> &'static str { "circuit board" }
     fn takes(&self, p: &Path) -> bool { p.extension().is_some_and(|e| e == "kicad_pcb") }

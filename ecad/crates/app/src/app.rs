@@ -64,6 +64,7 @@ use crate::variants::Variants;
 use crate::bends::Bends;
 use crate::ruled::Ruled;
 use crate::switch_on::SwitchOn;
+use crate::broken::Broken;
 use crate::wanted::Wanted;
 use crate::whole::Whole;
 use ecad_earlier::Store;
@@ -154,6 +155,8 @@ pub enum Request {
     ChooseOther,
     /// Wants a file for the table of parts, as `Event::SaveTable`. With a name to start with.
     NameTable(String),
+    /// Wants a file for the list of broken parts, as `Event::SaveFaults`. With a name to start with.
+    NameFaults(String),
     /// `App::scripts` is to be written down.
     KeepScripts,
     /// `App::kept` is another now.
@@ -295,6 +298,7 @@ commands! {
     Live "Switch the board on and try it out" "F11",
     Plots "See what the circuit does, in plots" "Shift F11",
     FirstOn "First switch-on: where to measure on the real board, and what is broken" "Shift F10",
+    Broken "Break each part once: what dies, how hot it gets, and whether your test finds it" "Alt F12",
     Analyzer "Measure antennas and lines, as a network analyzer does" "F12",
     Signals "Check fast signals and radio noise" "Shift F7",
     Usual "Choose the usual footprints for all parts" "Shift U",
@@ -359,7 +363,7 @@ impl Command {
         matches!(self, Lock | Keep | Repeat | Front | Back | Copper | Default | OnFront | OnBack | Outline)
             || matches!(self, Zone | Line | Arc | Rectangle | Circle | Polygon | BoardText)
             || matches!(self, Track | Pair | Stroke | Lengths | Fanout | Rows | Route | NextLoose | Loose | Make | Fill)
-            || matches!(self, Simulate | Live | FirstOn | Analyzer | Wanted | Rules | Flex | Signals)
+            || matches!(self, Simulate | Live | FirstOn | Broken | Analyzer | Wanted | Rules | Flex | Signals)
     }
 
     pub(crate) fn is_for_schematic(self) -> bool {
@@ -395,7 +399,7 @@ impl Command {
                 || matches!(self, ZoomToSelection | Closer | Further | OnFront | OnBack)
                 || matches!(self, What | AddParts | Bring | MakePart | Guide | Script | Aide | Check)
                 || matches!(self, Route | Compare | Arrange | Look | Signal | Print | ForCase | Many | Drawings | Product | Pins | SwapGates | Probes | Simulate)
-                || matches!(self, Live | FirstOn | Analyzer | Signals | Plots);
+                || matches!(self, Balance | Backdrill | Live | FirstOn | Broken | Analyzer | Signals | Plots);
         !looks
     }
 
@@ -415,7 +419,7 @@ impl Command {
             || matches!(self, ZoomToSelection | Closer | Further | OnFront | OnBack | Panels)
             || matches!(self, OpenSheet | SheetAbove | NextSheet | PreviousSheet | SelectNet | SelectAll)
             || matches!(self, Loose | NextLoose | Check | Guide | Units | Pointer | Simulate)
-            || matches!(self, Live | FirstOn | Analyzer | Signals | Plots);
+            || matches!(self, Live | FirstOn | Broken | Analyzer | Signals | Plots);
         views
             || matches!(self, New | Open | Window | Start | Search | Save | Copy | Reload | Aide)
             || matches!(
@@ -626,6 +630,7 @@ pub struct App {
     pub power: Power,
     pub plots: Plots,
     pub switch_on: SwitchOn,
+    pub broken: Broken,
     pub(crate) analyzer: Analyzer,
     pub(crate) signals: Signals,
     pub(crate) wanted: Wanted,
@@ -809,6 +814,7 @@ impl App {
             power: Power::default(),
             plots: Plots::default(),
             switch_on: SwitchOn::default(),
+            broken: Broken::default(),
             analyzer: Analyzer::default(),
             signals: Signals::default(),
             wanted: Wanted::default(),
@@ -1033,6 +1039,7 @@ impl App {
         self.forget_power();
         self.forget_plots();
         self.forget_switch_on();
+        self.forget_broken();
         self.forget_analyzer();
         self.forget_signals();
         self.forget_wanted();
@@ -1428,6 +1435,7 @@ impl App {
             }
             Command::Simulate => self.power_up_or_not(),
             Command::FirstOn => self.switch_on_or_not(),
+            Command::Broken => self.broken_or_not(),
             Command::Live => self.plug_in_or_not(),
             Command::Plots => self.plots_or_not(),
             Command::Analyzer => self.analyzer_or_not(),
@@ -1493,7 +1501,7 @@ impl App {
     /// Jobs that belong to the board can be asked for in the schematic, too.
     fn run_on_board(&mut self, command: Command) {
         use Command::*;
-        let is_job = matches!(command, Make | Route | Fill | Simulate | Live | FirstOn | Analyzer | Signals);
+        let is_job = matches!(command, Make | Route | Fill | Simulate | Live | FirstOn | Broken | Analyzer | Signals);
         if !is_job {
             return self.tell_where_it_works(command);
         }
@@ -1538,7 +1546,7 @@ impl App {
             self.tell(format!("There are no parts yet. {} places one", self.keys_for(Part)), false);
             return true;
         }
-        if !matches!(command, Route | Arrange | Fill | Make | Space | Simulate | Live | FirstOn | Analyzer | Signals) || self.in_space() {
+        if !matches!(command, Route | Arrange | Fill | Make | Space | Simulate | Live | FirstOn | Broken | Analyzer | Signals) || self.in_space() {
             return false;
         }
         let Some(board) = self.halves().find(|d| !d.is_schematic()) else { return false };
@@ -1678,6 +1686,7 @@ impl App {
         self.look_at_power();
         self.look_at_plots();
         self.look_at_switch_on();
+        self.look_at_broken();
         self.look_at_analyzer();
         self.look_at_signals();
         self.look_at_live();
@@ -1782,6 +1791,7 @@ impl App {
             Event::SavePack(file) => self.save_pack(file),
             Event::SaveOrder(file) => self.save_order(file),
             Event::SaveTable(file) => self.save_table(file),
+            Event::SaveFaults(file) => self.save_faults(file),
             Event::Cards(cards) => self.cards = Some(cards),
             Event::FileOver(over) => self.file_over = over,
             Event::File(path) => {
@@ -2222,6 +2232,7 @@ impl App {
             (_, Key::F(10)) => Command::Simulate,
             (_, Key::F(11)) if mods.shift => Command::Plots,
             (_, Key::F(11)) => Command::Live,
+            (_, Key::F(12)) if mods.alt => Command::Broken,
             (_, Key::F(12)) => Command::Analyzer,
             (_, Key::Tab) => Command::Switch,
             (_, Key::Letter('h')) => Command::Panels,
@@ -2258,8 +2269,8 @@ impl App {
             _ => return,
         };
         // What a finished board does is asked for from its pages, too.
-        use Command::{Analyzer, FirstOn, Live, Signals, Simulate};
-        if self.on_schematic() && matches!(command, Simulate | Live | FirstOn | Analyzer | Signals) {
+        use Command::{Analyzer, Broken, FirstOn, Live, Signals, Simulate};
+        if self.on_schematic() && matches!(command, Simulate | Live | FirstOn | Broken | Analyzer | Signals) {
             if self.lacks_something(command) {
                 return;
             }

@@ -7,6 +7,7 @@ use crate::document::{Document, Goal, Target};
 use crate::guide::Checked;
 use crate::icons::Icon;
 use crate::keep;
+use crate::oven;
 use crate::plain;
 use crate::repair::{self, State};
 use crate::theme;
@@ -25,6 +26,7 @@ use ecad_guide::{Level, Tip};
 use ecad_helper::join::{self, Slip};
 use ecad_scene::Source;
 use ecad_sexpr::NodeId;
+use ecad_solder::Kind as InOven;
 use ecad_schematic::{Audience, Component, Design, Nets, natural_order};
 use std::ops::Range;
 use std::cmp::Reverse;
@@ -43,6 +45,8 @@ pub enum Kind {
     Wish(Unmet),
     /// What would break when the board is bent.
     Bend(OnBend),
+    /// Small parts that would not stay where they are while they are soldered.
+    Solder(InOven),
 }
 
 /// What is not as a person wants it.
@@ -70,6 +74,7 @@ impl Kind {
             Kind::Wish(Unmet::Guess) => "Size of a module is a guess",
             Kind::Wish(Unmet::Under) => "Part is hidden under a module",
             Kind::Bend(k) => k.title(),
+            Kind::Solder(k) => k.title(),
         }
     }
 
@@ -87,9 +92,11 @@ impl Kind {
         match self {
             Kind::Page(k) => (1, OnPage::ALL.iter().position(|a| *a == k)),
             Kind::Join(k) => (0, Slip::ALL.iter().position(|a| *a == k)),
-            Kind::Board(k) => (0, OnBoard::ALL.iter().position(|a| *a == k)),
-            Kind::Wish(k) => (2, Some(k as usize)),
-            Kind::Bend(k) => (1, Some(k as usize)),
+            // Among all that is no error, these matter more than how the print looks.
+            Kind::Solder(k) => (0, Some(k as usize)),
+            Kind::Board(k) => (1, OnBoard::ALL.iter().position(|a| *a == k)),
+            Kind::Bend(k) => (2, Some(k as usize)),
+            Kind::Wish(k) => (3, Some(k as usize)),
         }
     }
 }
@@ -169,6 +176,8 @@ struct List {
     whole: Vec<Kind>,
     /// Something is wrong with the rules themselves.
     trouble: Option<String>,
+    /// How the small parts do in the oven, and what to tell the factory for them.
+    oven: Vec<String>,
     /// The state that was looked at last.
     seen: Seen,
     running: Option<Receiver<Looked>>,
@@ -228,6 +237,7 @@ struct Looked {
     fine: Vec<Finding>,
     hidden: Vec<Kind>,
     trouble: Option<String>,
+    oven: Vec<String>,
     wanted: Option<Wanted>,
 }
 
@@ -326,7 +336,10 @@ fn size_words(f: &Finding) -> Option<String> {
 fn says_of(f: &Finding) -> String {
     let name = name_of(f).replace("  ·  ", " and ");
     let off = off_words(f).is_none().then(|| size_words(f)).flatten().map_or(String::new(), |w| format!("{w}. "));
-    let help = remedy_of(f).unwrap_or_default();
+    let help = match f.kind {
+        Kind::Solder(_) => &f.message,
+        _ => remedy_of(f).unwrap_or_default(),
+    };
     format!("{name}. {off}{help}").trim_end().to_owned()
 }
 
@@ -357,23 +370,19 @@ impl Looked {
         let decided = Decided::of(design);
         for f in join::slips(design, nets) {
             let slip = f.kind;
-            let f = renamed(f, Kind::Join(slip));
-            match decided.is_fine(slip, &f) {
-                _ if decided.is_hidden(slip) => {}
-                true => fine.push(f),
-                false => found.push(f),
-            }
+            decided.sort(renamed(f, Kind::Join(slip)), &mut found, &mut fine);
         }
         let usual = Settings::default();
         let is_hidden = |k: &OnPage| usual.wants(*k) && !settings.wants(*k);
         let hidden = OnPage::ALL.iter().copied().filter(is_hidden).map(Kind::Page);
-        let hidden = hidden.chain(decided.hidden()).collect();
+        let hidden = hidden.chain(decided.hidden(Slip::ALL.map(Kind::Join))).collect();
         Looked { found, fine, hidden, ..Looked::default() }.sorted()
     }
 
     fn at_board(board: &Board, wanted: Option<Wanted>) -> Looked {
         let components = wanted.as_ref().map(|w| w.1.as_slice());
-        let checked = ecad_drc::check_against(board.clone(), components, false);
+        let ((warm, oven), checked) =
+            rayon::join(|| oven::look(board), || ecad_drc::check_against(board.clone(), components, false));
         let is_blank = is_blank(board);
         // What is still to be connected is work, not a mistake, and has lines and a count.
         let found = checked.findings.into_iter().filter(|f| f.kind != OnBoard::UnconnectedItems);
@@ -386,16 +395,19 @@ impl Looked {
             let kind = Kind::Board(f.kind);
             renamed(f, kind)
         });
-        let (fine, mut found): (Vec<_>, Vec<_>) = found.partition(|f| f.excluded.is_some());
+        let (mut fine, mut found): (Vec<_>, Vec<_>) = found.partition(|f| f.excluded.is_some());
         found.extend(unmet(board));
         found.extend(on_bends(board));
+        let decided = Decided::at(board);
+        warm.into_iter().for_each(|f| decided.sort(f, &mut found, &mut fine));
         let trouble =
             checked.rule_error.map(|e| format!("The file with the rules is not used: {e}"));
         let more = checked.left_out;
         let too_many = format!("{more} more things are too close to each other than listed here");
         let trouble = trouble.or((more > 0).then_some(too_many));
-        let hidden = checked.hidden.into_iter().map(Kind::Board).collect();
-        Looked { found, fine, hidden, trouble, wanted }.sorted()
+        let hidden = checked.hidden.into_iter().map(Kind::Board);
+        let hidden = hidden.chain(decided.hidden(InOven::ALL.map(Kind::Solder))).collect();
+        Looked { found, fine, hidden, trouble, oven, wanted }.sorted()
     }
 }
 
@@ -497,7 +509,7 @@ fn remedy(kind: Kind) -> Option<&'static str> {
         Kind::Join(k) => return Some(k.remedy()),
         Kind::Board(k) => return remedy_on_board(k),
         // These say themselves what helps.
-        Kind::Bend(_) | Kind::Wish(Unmet::Place | Unmet::Rows | Unmet::Guess | Unmet::Under) => return None,
+        Kind::Bend(_) | Kind::Solder(_) | Kind::Wish(Unmet::Place | Unmet::Rows | Unmet::Guess | Unmet::Under) => return None,
         Kind::Wish(Unmet::Height) => {
             return Some(
                 "Take a lower part, put it on the other side, or allow more height at the board's edge (O).",
@@ -726,6 +738,7 @@ impl App {
             Some(Ok(new)) => {
                 (list.running, list.found, list.shown) = (None, Some(new.found), None);
                 (list.fine, list.hidden, list.trouble) = (new.fine, new.hidden, new.trouble);
+                list.oven = new.oven;
                 checks.wanted = new.wanted.or(checks.wanted.take());
                 self.guide.is_checked = true;
             }
@@ -816,14 +829,18 @@ impl App {
         let found: Vec<&Finding> = found.iter().filter(|f| !is_told(f)).collect();
         let tips = found.chunk_by(|a, b| a.kind == b.kind).filter_map(|group| {
             let first = group[0];
-            let Kind::Board(kind) = first.kind else { return None };
+            let key = match first.kind {
+                Kind::Board(k) => k.key(),
+                Kind::Solder(k) => k.key(),
+                _ => return None,
+            };
             let is_error = first.severity == Severity::Error;
             let level = if is_error { Level::Problem } else { Level::Advice };
             let title = match group.len() {
                 1 => first.kind.title().to_owned(),
                 n => format!("{}, {n} times", first.kind.title()),
             };
-            let mut tip = Tip::new(kind.key(), level, title).lesson("checks");
+            let mut tip = Tip::new(key, level, title).lesson("checks");
             tip.says = says_of(first);
             tip.nodes = first.items.iter().map(|i| i.node).collect();
             tip.at = Some(first.at);
@@ -1176,7 +1193,7 @@ impl App {
                     }
                     let own = state.as_ref().filter(|_| is_shown);
                     let repair = match own {
-                        Some(State::Ready(words)) => ui.wrapped(words, wide, 4, light),
+                        Some(State::Ready(words)) => ui.wrapped(words, wide, 8, light),
                         Some(State::Working) => vec!["Looking for a repair…".to_owned()],
                         Some(State::No(why)) => ui.wrapped(why, wide, 4, small),
                         None => Vec::new(),
@@ -1301,8 +1318,11 @@ impl App {
                 }
             }
 
-            let left_out = list.fine.len() + list.hidden.len();
             y += GAP;
+            for words in &list.oven {
+                says(ui, &mut y, words, theme::QUIET);
+            }
+            let left_out = list.fine.len() + list.hidden.len();
             if left_out > 0
                 && fold(ui, at, &mut y, &format!("{left_out} left out"), &mut shows_fine)
             {

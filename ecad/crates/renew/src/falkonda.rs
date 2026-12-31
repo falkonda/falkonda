@@ -1,4 +1,5 @@
-//! Falkonda for circuit boards: where its versions come from, and where they are installed.
+//! Falkonda for circuit boards alone: where its versions come from, and where they are installed. It has no releases of its own
+//! any more, so its next version is the whole Falkonda, which shows only circuit boards then.
 
 use crate::{GITHUB, Place, Source, Version, Way};
 use std::path::PathBuf;
@@ -7,8 +8,8 @@ use std::path::PathBuf;
 /// inside of the whole Falkonda, which says itself where its versions are.
 pub const FALKONDA: Source = Source {
     server: GITHUB,
-    repository: "falkonda/falkonda-ecad",
-    file: if cfg!(windows) { ("Falkonda-Setup", ".exe") } else { ("ecad-linux", ".tar.xz") },
+    repository: "falkonda/falkonda",
+    file: if cfg!(windows) { ("Falkonda-Setup", ".exe") } else { ("falkonda-linux", ".tar.xz") },
     key: None,
     signers: crate::signed::SIGNERS,
 };

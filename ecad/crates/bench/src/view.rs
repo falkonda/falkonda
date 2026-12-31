@@ -14,6 +14,8 @@ pub struct View<'a> {
     pub board: &'a Board,
     pub roles: &'a Roles,
     pub intent: &'a Intent,
+    /// What each part is, where that is worked out already. Empty else.
+    pub kinds: &'a [Kind],
 }
 
 /// What a pin is called, in capitals, without marks and without the number that KiCad may add.
@@ -70,6 +72,10 @@ impl<'a> View<'a> {
 
     /// What kind of part it is. Names of regulators tell more than the letters of a reference.
     pub fn part_kind(&self, part: u32) -> Kind {
+        self.kinds.get(part as usize).copied().unwrap_or_else(|| self.find_kind(part))
+    }
+
+    fn find_kind(&self, part: u32) -> Kind {
         let kind = self.part(part).kind;
         let names = self.names(part);
         let count = self.by_number(part).len();
@@ -110,6 +116,16 @@ impl<'a> View<'a> {
             let amps = f64::from(count) * 1e-3;
             Some(known::Chip { kind, amps: (amps, 3.0 * amps) })
         })
+    }
+
+    /// Whether chips talk over this net with I2C, where everybody only pulls down.
+    pub fn is_bus(&self, net: NetId) -> bool {
+        self.on(net).iter().any(|&r| crate::view::is_called(&self.pin(r), &["SDA", "SCL"]))
+    }
+
+    /// The same, and none for what belongs to no part.
+    pub fn part_kind_of(&self, part: u32) -> Option<Kind> {
+        ((part as usize) < self.roles.parts.len()).then(|| self.part_kind(part))
     }
 
     pub fn footprint(&self, part: u32) -> &'a Footprint {
