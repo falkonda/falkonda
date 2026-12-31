@@ -13,7 +13,7 @@ An ATmega328P, STM32F103, STM32F4, nRF52, RP2040, ESP32, ESP32-S2, S3, C3, C6 or
 - What it prints stands below the program, and you can type to its serial port.
 - **Wi-Fi** of the ESP32, ESP32-S2, S3, C3 and C6 needs no setup: your program joins, and you open the web page of the board in your browser. The
   internet stays closed until you allow it.
-- **Bluetooth** of the ESP32-C6: a phone lies beside your board. Under *Phone (Bluetooth)* press *Join it and see what it offers*. Then you see its
+- **Bluetooth** of the ESP32-C6 and ESP32-H2: a phone lies beside your board. Under *Phone (Bluetooth)* press *Join it and see what it offers*. Then you see its
   values, write to them, and are told when they change, as in the app on a real phone. Does your program look for a sensor instead?
   One lies near under *Sensor nearby (Bluetooth)*. It has the services that your program names, and you type what it says. Two of these chips
   on one board find each other. Pairing doesn't work yet.

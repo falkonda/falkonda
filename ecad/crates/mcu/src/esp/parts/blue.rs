@@ -122,7 +122,8 @@ impl Blue {
 
 impl Parts {
     pub(super) fn is_blue(&self, at: u32) -> bool {
-        matches!(self.model(), Model::C6 | Model::H2) && !(0x600A_9800..0x600A_A000).contains(&at) && !(0x600A_8000..0x600A_8800).contains(&at)
+        let is_other = (0x600A_9800..0x600A_A000).contains(&at) || (0x600A_8000..0x600A_8800).contains(&at);
+        matches!(self.model(), Model::C6 | Model::H2) && !is_other
     }
 
     pub(super) fn read_blue(&mut self, at: u32, now: u64) -> u32 {

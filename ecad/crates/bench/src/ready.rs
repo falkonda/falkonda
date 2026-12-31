@@ -203,7 +203,7 @@ const XIAO_C3: &[(&str, &str)] = &[
     ("SDA", "GPIO6"), ("SCL", "GPIO7"), ("SCK", "GPIO8"), ("MISO", "GPIO9"), ("MOSI", "GPIO10"), ("TX", "GPIO21"), ("RX", "GPIO20"),
 ];
 /// Its Bluetooth is.
-const C6_LACKS: &str = "its Zigbee and Thread aren't simulated";
+const BLUE_LACKS: &str = "its Zigbee and Thread aren't simulated";
 
 const XIAO_C6: &[(&str, &str)] = &[
     ("D0", "GPIO0"), ("D1", "GPIO1"), ("D2", "GPIO2"), ("D3", "GPIO21"), ("D4", "GPIO22"), ("D5", "GPIO23"), ("D6", "GPIO16"),
@@ -674,32 +674,32 @@ const ALL: &[Ready] = &[
     },
     Ready {
         lamps: &[lamp(15, AMBER, 2.0, 1000.0, true)],
-        lacks: C6_LACKS,
+        lacks: BLUE_LACKS,
         ..esp(&["XIAOESP32C6"], "ESP32-C6-N4", XIAO_C6)
     },
     Ready {
         lamps: &[lamp(15, BLUE, 2.8, 1000.0, false)],
         glows: Some(8),
-        lacks: C6_LACKS,
+        lacks: BLUE_LACKS,
         ..esp(&["ESP32C6SUPERMINI", "SUPERMINIESP32C6", "C6SUPERMINI"], "ESP32-C6-N4", MINI_C6)
     },
     Ready {
         glows: Some(8),
         rest: Some((0, 1500.0)),
-        lacks: C6_LACKS,
+        lacks: BLUE_LACKS,
         ..esp(&["ESP32C6DEVKITC1", "ESP32C6DEVKITC", "ESP32C6DEVKITM1", "ESP32C6DEVKITM"], "ESP32-C6-N8", PLAIN_C6)
     },
-    Ready { glows: Some(8), is_red_first: true, lacks: C6_LACKS, ..esp(&["ESP32C6ZERO"], "ESP32-C6-N4", ZERO_C6) },
+    Ready { glows: Some(8), is_red_first: true, lacks: BLUE_LACKS, ..esp(&["ESP32C6ZERO"], "ESP32-C6-N4", ZERO_C6) },
     Ready {
         quartz: 32e6,
         glows: Some(8),
         rest: Some((0, 1500.0)),
-        lacks: "its radio (Bluetooth, Zigbee, Thread) isn't simulated",
+        lacks: BLUE_LACKS,
         ..esp(&["ESP32H2DEVKITM1", "ESP32H2DEVKITM", "ESP32H2DEVKITLIPO"], "ESP32-H2-N4", PLAIN_H2)
     },
     Ready {
         quartz: 32e6,
-        lacks: "its radio (Bluetooth, Zigbee, Thread) and its own lamp at GPIO0 aren't simulated",
+        lacks: "its Zigbee and Thread and its own lamp at GPIO0 aren't simulated",
         ..esp(&["GLYPHH2", "PCBCUPIDGLYPHH2"], "ESP32-H2-N4", GLYPH_H2)
     },
     Ready { lamps: XIAO_S3_LAMP, ..esp_s3(&["XIAOESP32S3"], "ESP32-S3-N8R8", XIAO_S3) },

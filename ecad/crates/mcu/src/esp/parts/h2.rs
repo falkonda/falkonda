@@ -278,3 +278,26 @@ impl Parts {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::super::super::memory::Memory;
+    use super::super::Space;
+    use super::*;
+    use std::sync::Arc;
+
+    #[test]
+    fn its_bluetooth_has_a_counter_and_gives_its_clock() {
+        let burnt = Model::H2.burnt();
+        let mut parts = Parts::new(burnt.resets.clone(), burnt.front);
+        let mut space = Space::new(super::super::super::model::C6, Arc::new([]), Memory::new(0, 0));
+        let mut at = |parts: &mut Parts, us: u64| parts.load(0x600B_3044, 4, us * HZ / 1_000_000, &mut space).unwrap();
+        let (first, later) = (at(&mut parts, 1000), at(&mut parts, 11_000));
+        assert!((later - first).abs_diff((parts.slow() / 100.0) as u32) <= 1, "{first} {later}");
+        // The program asks for the clock with this bit, and waits until it is gone.
+        let now = 11_000 * HZ / 1_000_000;
+        parts.store(0x600A_1928, 4, 1 << 27, now, &mut space).unwrap();
+        assert_eq!(parts.load(0x600A_1928, 4, now, &mut space), Some(0));
+        assert_eq!(parts.load(0x600A_1924, 4, now, &mut space), Some(11_000));
+    }
+}
