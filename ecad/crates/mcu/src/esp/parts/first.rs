@@ -102,7 +102,7 @@ const SOURCES: [(u8, u8); 42] = [
     (56, source::VOLTS),
 ];
 
-const CONF: &[Bits] =
+pub(super) const CONF: &[Bits] =
     &[(0, 6, 0), (6, 1, 21), (8, 9, 6), (17, 1, 22), (18, 1, 23), (19, 1, 15), (22, 1, 16)];
 const RINGS: &[Bits] = &[(0, 1, 0), (1, 1, 2), (2, 1, 1), (3, 1, 3)];
 /// Its first processor hears a pin by another bit than its second.
@@ -124,9 +124,9 @@ fn serial_rows() -> Vec<Row> {
     rows
 }
 
-fn timer_rows() -> Vec<Row> {
+pub(super) fn timer_rows(timers: [u32; 2]) -> Vec<Row> {
     let mut rows = Vec::new();
-    for (k, at) in TIMERS.into_iter().enumerate() {
+    for (k, at) in timers.into_iter().enumerate() {
         let to = base::TIMERS + k as u32 * 0x1000;
         // A third one in each group, which the system counts by.
         rows.push(row(at + 0x70, to + super::ticks::LONG, WHOLE));
@@ -167,25 +167,44 @@ pub(super) fn stays(at: u32) -> bool {
     (LOW..LOW + 0x800).contains(&own) && !(LOW + 0x8C..LOW + 0xA8).contains(&own)
 }
 
+/// Where the older part for Wi-Fi has what differs from chip to chip.
+pub(super) struct AirPlaces {
+    pub from: u32,
+    /// Whether it hears, and the chain of what it hears.
+    pub hears: u32,
+    /// What it tells of, what happened, and what is seen.
+    pub events: [u32; 3],
+    /// What was sent: seen, and there.
+    pub done: [u32; 2],
+    pub ready: u32,
+    pub queue: u32,
+}
+
+const AIR_PLACES: AirPlaces = AirPlaces {
+    from: AIR,
+    hears: 0x84,
+    events: [0xC40, 0xC48, 0xC4C],
+    done: [0xCC4, 0xCC8],
+    ready: 0xD24,
+    queue: 0xD20,
+};
+
 /// The part for Wi-Fi is an older form of that of the ESP32-C6.
-fn air() -> Vec<Row> {
+pub(super) fn air(own: AirPlaces) -> Vec<Row> {
     const LOW: &[Bits] = &[(0, 16, 0)];
     // Something was sent, and something came.
     const EVENTS: &[Bits] = &[(7, 1, 7), (5, 1, 14)];
-    let (from, to) = (AIR, 0x600A_4000);
+    let (from, to) = (own.from, 0x600A_4000);
     let mut rows = vec![
-        row(from + 0x84, to + 0x80, WHOLE),
-        row(from + 0x88, to + 0x84, WHOLE),
-        row(from + 0x8C, to + 0x88, WHOLE),
-        row(from + 0x90, to + 0x8C, WHOLE),
-        row(from + 0xC40, to + 0xC40, EVENTS),
-        row(from + 0xC48, to + 0xC48, EVENTS),
-        row(from + 0xC4C, to + 0xC4C, EVENTS),
-        row(from + 0xCC4, to + 0xCB4, WHOLE),
-        row(from + 0xCC8, to + 0xCB8, WHOLE),
-        row(from + 0xD24, to + 0xDDC, WHOLE),
+        row(from + own.events[0], to + 0xC40, EVENTS),
+        row(from + own.events[1], to + 0xC48, EVENTS),
+        row(from + own.events[2], to + 0xC4C, EVENTS),
+        row(from + own.done[0], to + 0xCB4, WHOLE),
+        row(from + own.done[1], to + 0xCB8, WHOLE),
+        row(from + own.ready, to + 0xDDC, WHOLE),
         row(from + 0x814, to + 0x814, WHOLE),
     ];
+    rows.extend((0..16).step_by(4).map(|k| row(from + own.hears + k, to + 0x80 + k, WHOLE)));
     // Whom it listens to, and who it is, both twice.
     for k in [0, 8] {
         rows.extend([
@@ -201,7 +220,7 @@ fn air() -> Vec<Row> {
     for q in 0..5 {
         let (short, long) = (q * 60, q * 116);
         rows.extend([
-            row(from + 0xD20 - q * 8, to + 0xD6C - q * 16, WHOLE),
+            row(from + own.queue - q * 8, to + 0xD6C - q * 16, WHOLE),
             row(from + 0x1258 - short, to + 0x1488 - long, WHOLE),
             row(from + 0x1270 - short, to + 0x14EC - long, &[(12, 4, 12), (16, 8, 24)]),
         ]);
@@ -235,10 +254,10 @@ fn flash_rows() -> Vec<Row> {
 impl Front {
     pub fn first() -> Front {
         let mut rows = serial_rows();
-        rows.extend(timer_rows());
+        rows.extend(timer_rows(TIMERS));
         rows.extend(low_rows());
         rows.extend(flash_rows());
-        rows.extend(air());
+        rows.extend(air(AIR_PLACES));
         rows.extend(older::rows());
         rows.extend((0..40).map(|p| row(PINS + 0x88 + p * 4, base::PINS + 0x74 + p * 4, LISTENS)));
         // Which pins have told, for the first processor and for the second.

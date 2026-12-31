@@ -208,7 +208,7 @@ impl Search<'_> {
                 corners.into_iter().find(|&c| [(pin.center, c), (c, to)].iter().all(|&(a, b)| a == b || world.fits(&track(a, b))))
             };
             let known = self.through.near(net, pin.center, reach + NEAR).filter(|&t| solid.distance(t, NEAR) < NEAR && ways(&self.world, t).is_some()).take(count).count();
-            if known >= count || own.barred & layers != 0 {
+            if known >= count || own.forbidden() & layers != 0 {
                 continue;
             }
             let rings = (0..((reach + FAR) / STEP) as usize).flat_map(|r| (0..TURNS).map(move |t| (r, t)));
@@ -248,7 +248,7 @@ impl Search<'_> {
         let own = &self.task.nets[net as usize];
         let (layers, solid) = &pin.copper[0];
         let layer = layers.trailing_zeros() as usize;
-        if own.barred & layers != 0 {
+        if own.forbidden() & layers != 0 {
             return;
         }
         let half = own.width[layer].min(pin.width).max(own.neck[layer]) / 2.0;

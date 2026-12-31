@@ -31,6 +31,8 @@ before, 22 from KiCad 6 and 7, 46 newer. 70 have a schematic that belongs to the
 | `ecad judge` crashed where channels of a panel are not all alike | 1 | judged |
 | `ecad why BOARD` never ended on 24,000 tracks | 1 | 0.3 s |
 | `ecad noise` took over 150 s beside other work | 5 | a third less work, the same numbers to the last digit |
+| "What has changed" got stuck in the window if opened during a turn or move | any | waits for it |
+| A short behind thin copper: `simulate` ended with an error (address links that are all fitted) or showed up to 2.7 million A | 1 and 4 | the copper decides how much a short draws; 94 boards show exactly what they did |
 
 ## Good
 - Opening and saving: all 100 boards and their schematics come back byte for byte. Of 386 files with one changed thing, no other
@@ -43,6 +45,18 @@ before, 22 from KiCad 6 and 7, 46 newer. 70 have a schematic that belongs to the
 - Copper: teardrops 3,623 of 3,623 and joined holes 3,733 of 3,733 are the same. Areas: 1,804 of 2,030 are the same to the
   last corner, most others differ by less than 0.1 mm², 8 layers by 1 to 7 mm² and one by 72 mm² (see below).
 
+## The whole run (2026-12-31)
+4,800 commands, three at a time on four cores. The first time 13 ended badly: 2 crashes, 10 took over 150 s, 1 false alarm of the comparison
+itself. After the repairs 1 was left, `ecad live` on a board with flip-flops that lack the second output; it is gone since the next chips
+of the simulation came in.
+
+| Answer | Commands |
+| --- | --- |
+| No answer, and said why | `simulate`, `first`: no supply found (11 boards); `noise`: no filled ground (18) or no closed outline (3); `pins`: no known processor (80); `live`: an audio amplifier of 400 W, no solution after 11 µs (1) |
+| Hardly right | `simulate`: over 80 A in supplies on 4 boards (a carrier for a switch 1,097 A, one for motors 203 A at most), more likely a part taken wrongly than a real short; not looked into |
+| Slow | the board with 1,566 parts on 12 layers: `first` 211 s, `simulate` 100 s, 3 GB; `noise` 70 to 150 s on four large boards |
+| Always | all else on all 100 boards |
+
 ## Bad, and why it stays
 - KiCad 11 rc1 keeps necks of copper between two round holes that are up to 8 % narrower than the least width of the area, older
   versions of KiCad 11 and we cut them. That is nearly all that differs: at most 72 mm² on one board, else less than 7 mm².
@@ -52,5 +66,6 @@ before, 22 from KiCad 6 and 7, 46 newer. 70 have a schematic that belongs to the
 - 2 projects name files in other letters than they have (`Power.kicad_sch`, `power.kicad_sch`). KiCad on Linux does not
   find them, we do.
 - Texts in fonts that the machine lacks are measured with another one.
+- `ecad broken` tries each part and `ecad repair` each finding: minutes on large boards. `broken` takes over 10 minutes with 1,566 parts. `repair --seconds` ends it and keeps what is done.
 - `isolated_pin_label`: 3 are missing on one board, where a bus group comes through the sheet above.
 - 6 old areas lie 6 µm inside of forbidden places. We say so, KiCad does not.

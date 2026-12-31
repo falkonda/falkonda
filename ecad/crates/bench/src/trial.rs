@@ -1223,7 +1223,7 @@ impl Bench<'_> {
         let list: Vec<Element> = self.elements.iter().chain(&meters).cloned().collect();
         let good = |work| self.run_with(work, false, &Other { list: Some(&list), keeps: false, ..Other::of(&|_| None) }, &HashMap::new());
         let [normal, mut most] = [good(Work::Normal)?, good(Work::Most)?];
-        let rough = Body::rough(self.board).ok_or("this board has no outline yet")?;
+        let rough = self.in_case(Body::rough(self.board).ok_or("this board has no outline yet")?);
         let heats = [&rough, body].map(|body| {
             let warmth = self.warm_about(body, &mut most, None);
             Heat { body, warmth, celsius: most.celsius.clone() }

@@ -30,6 +30,7 @@ mod rank;
 mod report;
 pub mod rules;
 pub mod schematic;
+pub mod stale;
 mod symbols;
 mod tidy;
 mod write;

@@ -20,7 +20,7 @@ use crate::web::{Brings, Cause, Link, Web};
 use crate::{Bench, State};
 use ecad_board::NetId;
 use ecad_copper::memory::Digest;
-use ecad_copper::{Grounds, Picture};
+use ecad_copper::{Grounds, Loops, Picture};
 use ecad_geom::MM;
 use ecad_roles::{Kind, NetKind, PadRef};
 use ecad_signal::current::{Barrel, loop_over_plane};
@@ -28,6 +28,7 @@ use ecad_sim::Complex;
 use rayon::prelude::*;
 use std::collections::{BTreeMap, HashSet};
 use std::f64::consts::TAU;
+use std::sync::Arc;
 
 /// From where to where is looked, in hertz, and how closely.
 const FROM: f64 = 1e4;
@@ -40,15 +41,15 @@ pub const ABOVE: f64 = 3e7;
 /// The part of its most that a chip takes in one step.
 const STEP: f64 = 0.5;
 /// How often regulators switch if it isn't known.
-const SWITCHES: f64 = 5e5;
+pub(crate) const SWITCHES: f64 = 5e5;
 /// How fast they switch from on to off, in seconds.
-const EDGE: f64 = 1e-8;
+pub(crate) const EDGE: f64 = 1e-8;
 /// How far the first plate of a ceramic capacitor is above the board, in millimetres.
 const LIFTED: f64 = 0.15;
 /// Ripple is told without the spikes of each switching, which are much faster than this, in hertz.
 const SEEN: f64 = 1e7;
 /// What modules have inside: the capacitors that are left under voltage, and their coil.
-const INSIDE: (f64, f64) = (5e-6, 1.5e-9);
+pub(crate) const INSIDE: (f64, f64) = (5e-6, 1.5e-9);
 /// So many cells all copper areas of a supply are split into, at most.
 const CELLS: usize = 160;
 /// So many capacitors and chips are looked at for what could be better.
@@ -210,7 +211,7 @@ fn triangle(amps: f64, duty: f64) -> Vec<f64> {
 }
 
 /// A current that flows for `duty` of a turn, and rises by `more` while it does.
-fn pulse(amps: f64, more: f64, duty: f64) -> Vec<f64> {
+pub(crate) fn pulse(amps: f64, more: f64, duty: f64) -> Vec<f64> {
     let at = |i: usize| {
         let t = i as f64 / TURN as f64;
         if t < duty { amps + more * (t / duty - 0.5) } else { 0.0 }
@@ -219,7 +220,7 @@ fn pulse(amps: f64, more: f64, duty: f64) -> Vec<f64> {
 }
 
 /// One of the waves that a shape is made of: the one that turns `k` times while the shape does once.
-fn part_of(shape: &[f64], k: usize, hertz: f64) -> Complex {
+pub(crate) fn part_of(shape: &[f64], k: usize, hertz: f64) -> Complex {
     let mut own = Complex::default();
     for (i, amps) in shape.iter().enumerate() {
         let (sin, cos) = (TAU * ((k * i) % TURN) as f64 / TURN as f64).sin_cos();
@@ -271,7 +272,7 @@ fn swing(volts: &[f64]) -> f64 {
 }
 
 /// A value between those of a grid.
-fn between(grid: &[f64], values: &[Complex], hertz: f64) -> Complex {
+pub(crate) fn between(grid: &[f64], values: &[Complex], hertz: f64) -> Complex {
     let next = grid.partition_point(|&g| g < hertz).clamp(1, grid.len() - 1);
     let part = (hertz / grid[next - 1]).ln() / (grid[next] / grid[next - 1]).ln();
     let part = part.clamp(0.0, 1.0);
@@ -395,10 +396,7 @@ impl Bench<'_> {
             match e.does {
                 Does::Capacitor { farads } => {
                     let (a, b) = (own(e.ends[0]), own(e.ends[1]));
-                    let make = make(&view, e.part, farads);
-                    let (own_ohms, own_henries) = told(&view, e.part);
-                    let ohms = own_ohms.unwrap_or_else(|| make.ohms(farads));
-                    let henries = own_henries.unwrap_or_else(|| self.body(grounds, e) * 1e-9);
+                    let (make, ohms, henries) = self.made_as(grounds, e, farads);
                     let link = |volts: f64| Link::Series {
                         ohms,
                         henries,
@@ -438,20 +436,7 @@ impl Bench<'_> {
                 | Does::Field { .. } => {
                     let last = e.ends.len() - 1;
                     let amps = most.amps[i][0].abs();
-                    let series = |ohms, henries| Link::Series { ohms, henries, farads: 0.0 };
-                    let link = match e.does {
-                        Does::Coil { henries, ohms } => series(ohms, henries),
-                        Does::Resistor { ohms } if view.part_kind(e.part) == Kind::Ferrite => {
-                            Link::Bead { ohms, most: bead(&view, e.part) }
-                        }
-                        Does::Resistor { ohms }
-                        | Does::Switch { ohms }
-                        | Does::Field { ohms, .. } => series(ohms, 1e-9),
-                        // Those that hardly conduct aren't a way.
-                        _ => series(0.05 + 0.04 / amps.max(1e-9), 1e-9),
-                    };
-                    let is_way =
-                        matches!(e.does, Does::Resistor { .. } | Does::Coil { .. }) || amps > 1e-6;
+                    let (link, is_way) = self.way_through(e, amps);
                     match (own(e.ends[0]), own(e.ends[last])) {
                         (Some(a), Some(b)) if a != b && is_way => {
                             let (a, b) = (web.place(e.part, a), web.place(e.part, b));
@@ -530,31 +515,7 @@ impl Bench<'_> {
             return None;
         }
 
-        // The copper of each net between its places. The more area one has, the more cells it gets.
-        let mut nets: Vec<NetId> = web.places.iter().map(|p| p.1).collect();
-        nets.sort_unstable();
-        nets.dedup();
-        let areas = |net: NetId| {
-            let own = self.board.zones.iter().filter(|z| z.net == net && z.keepout.is_none());
-            let boxes = own.flat_map(|z| &z.fills).map(|f| f.outline.signed_area().abs());
-            boxes.sum::<f64>().max(1.0)
-        };
-        let whole: f64 = nets.iter().map(|&n| areas(n)).sum();
-        let cells = |net: NetId| ((areas(net) / whole * CELLS as f64) as usize).max(4);
-        let coppers = nets.into_par_iter().filter_map(|net| {
-            let own: Vec<usize> =
-                (0..web.places.len()).filter(|&i| web.places[i].1 == net).collect();
-            let pads = |&i: &usize| {
-                let part = web.places[i].0;
-                let on = view.pads(part).filter(|&r| view.net(r) == net).collect();
-                let low = view.pads(part).filter(|&r| view.kind(r) == NetKind::Ground).collect();
-                (on, low)
-            };
-            let places: Vec<(Vec<PadRef>, Vec<PadRef>)> = own.iter().map(pads).collect();
-            let loops = picture.loops_and_plates(grounds, net, &places, cells(net))?;
-            Some((net, own, loops))
-        });
-        let coppers: Vec<_> = coppers.collect();
+        let coppers = self.coppers(picture, grounds, &web);
         for (_, own, loops) in &coppers {
             // The way to each of them, with everything else on the net held still.
             for (i, place) in own.iter().enumerate() {
@@ -686,6 +647,67 @@ impl Bench<'_> {
         Some((hum, Solved { web, below, wants }))
     }
 
+    /// How a capacitor is made, its resistance, and the coil that it is, in henries.
+    pub(crate) fn made_as(&self, grounds: &Grounds, e: &Element, farads: f64) -> (Make, f64, f64) {
+        let view = self.view();
+        let make = make(&view, e.part, farads);
+        let (ohms, henries) = told(&view, e.part);
+        let ohms = ohms.unwrap_or_else(|| make.ohms(farads));
+        (make, ohms, henries.unwrap_or_else(|| self.body(grounds, e) * 1e-9))
+    }
+
+    /// What a part in a supply is for fast currents, and whether anything gets through it. `amps` flow
+    /// through it now.
+    pub(crate) fn way_through(&self, e: &Element, amps: f64) -> (Link, bool) {
+        let view = self.view();
+        let series = |ohms, henries| Link::Series { ohms, henries, farads: 0.0 };
+        let link = match e.does {
+            Does::Coil { henries, ohms } => series(ohms, henries),
+            Does::Resistor { ohms } if view.part_kind(e.part) == Kind::Ferrite => {
+                Link::Bead { ohms, most: bead(&view, e.part) }
+            }
+            Does::Resistor { ohms } | Does::Switch { ohms } | Does::Field { ohms, .. } => series(ohms, 1e-9),
+            // Those that hardly conduct aren't a way.
+            _ => series(0.05 + 0.04 / amps.max(1e-9), 1e-9),
+        };
+        (link, matches!(e.does, Does::Resistor { .. } | Does::Coil { .. }) || amps > 1e-6)
+    }
+
+    /// The copper of all nets of a supply between its places.
+    pub(crate) fn coppers(
+        &self,
+        picture: &Picture,
+        grounds: &Grounds,
+        web: &Web,
+    ) -> Vec<(NetId, Vec<usize>, Arc<Loops>)> {
+        let view = self.view();
+        // The copper of each net between its places. The more area one has, the more cells it gets.
+        let mut nets: Vec<NetId> = web.places.iter().map(|p| p.1).collect();
+        nets.sort_unstable();
+        nets.dedup();
+        let areas = |net: NetId| {
+            let own = self.board.zones.iter().filter(|z| z.net == net && z.keepout.is_none());
+            let boxes = own.flat_map(|z| &z.fills).map(|f| f.outline.signed_area().abs());
+            boxes.sum::<f64>().max(1.0)
+        };
+        let whole: f64 = nets.iter().map(|&n| areas(n)).sum();
+        let cells = |net: NetId| ((areas(net) / whole * CELLS as f64) as usize).max(4);
+        let coppers = nets.into_par_iter().filter_map(|net| {
+            let own: Vec<usize> =
+                (0..web.places.len()).filter(|&i| web.places[i].1 == net).collect();
+            let pads = |&i: &usize| {
+                let part = web.places[i].0;
+                let on = view.pads(part).filter(|&r| view.net(r) == net).collect();
+                let low = view.pads(part).filter(|&r| view.kind(r) == NetKind::Ground).collect();
+                (on, low)
+            };
+            let places: Vec<(Vec<PadRef>, Vec<PadRef>)> = own.iter().map(pads).collect();
+            let loops = picture.loops_and_plates(grounds, net, &places, cells(net))?;
+            Some((net, own, loops))
+        });
+        coppers.collect()
+    }
+
     /// How many times the guessed step of a chip the one that was told is.
     fn step_of(&self, part: u32) -> Option<f64> {
         let told = self.steps.iter().find(|s| s.0 == part)?.1;
@@ -749,7 +771,7 @@ impl Bench<'_> {
     }
 
     /// The coil of a switching regulator, and how much it is.
-    fn coil_of(&self, e: &Element) -> Option<(u32, f64)> {
+    pub(crate) fn coil_of(&self, e: &Element) -> Option<(u32, f64)> {
         let view = self.view();
         let Does::Switching { is_up, .. } = e.does else { return None };
         let (a, b) = (e.ends[1].net(&view)?, e.ends[3].net(&view)?);
@@ -769,7 +791,7 @@ impl Bench<'_> {
     }
 
     /// The net between a regulator and its coil.
-    fn switched(&self, e: &Element) -> Option<NetId> {
+    pub(crate) fn switched(&self, e: &Element) -> Option<NetId> {
         let (coil, _) = self.coil_of(e)?;
         let view = self.view();
         let ends = [e.ends[0].net(&view), e.ends[3].net(&view)];
@@ -780,7 +802,7 @@ impl Bench<'_> {
 
     /// How much the current of a switching regulator goes up and down where it comes out or goes in,
     /// and its shape. None if its coil isn't known.
-    fn ripple(
+    pub(crate) fn ripple(
         &self,
         i: usize,
         e: &Element,

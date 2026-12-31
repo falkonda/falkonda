@@ -2,7 +2,7 @@
 //! often easy to get close to and hard to reach: a search from the other side then looks at everything that is as
 //! close, up to the whole board, before it pays for the last bit. From the end, that bit is found after few points.
 
-use crate::grid::{BLOCKED, FREE, STEPS};
+use crate::grid::STEPS;
 use crate::search::{MAX_KINDS, Nodes, Query, Queue, VIA_IN_PAD, View, step_factor};
 
 /// Room for such looks, kept from one search to the next.
@@ -149,8 +149,7 @@ impl Pocket {
                 continue;
             }
             let is_in_pad = maps.is_in_pad(at);
-            let owner = views[layer].1.cells[at] & BLOCKED;
-            if q.barred >> layer & 1 == 1 && !is_in_pad || owner != FREE && owner != q.net {
+            if q.barred >> layer & 1 == 1 && !is_in_pad || !views[layer].1.cells.is_open(at, q.net) {
                 continue;
             }
             let side = copy & 1;
