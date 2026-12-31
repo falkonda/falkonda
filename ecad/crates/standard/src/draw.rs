@@ -26,6 +26,21 @@ impl Page {
         Page::with(attr, name, about, tags, middle, 1.0, ends)
     }
 
+    /// For holes that are no part: nothing is printed beside them.
+    pub fn silent(name: &str, about: &str, tags: &str, ends: [f64; 2]) -> Page {
+        let attr = "board_only exclude_from_pos_files exclude_from_bom dnp";
+        let mut page = Page::with(attr, name, about, tags, 0.0, 0.5, ends);
+        let printed = "(layer \"F.SilkS\") ";
+        page.text = page.text.replacen(printed, &format!("{printed}(hide yes) "), 1);
+        page
+    }
+
+    /// For pads that solder is meant to join.
+    pub fn bridge(name: &str, about: &str, tags: &str, ends: [f64; 2]) -> Page {
+        let attr = "exclude_from_pos_files exclude_from_bom allow_soldermask_bridges";
+        Page::with(attr, name, about, tags, 0.0, 0.5, ends)
+    }
+
     /// The same for something that is bought and soldered through the board.
     pub fn part(name: &str, about: &str, tags: &str, middle: f64, ends: [f64; 2]) -> Page {
         Page::with("through_hole", name, about, tags, middle, 1.0, ends)
@@ -34,6 +49,11 @@ impl Page {
     /// For a part that is soldered to the surface. `inside` is the size of the text in its body.
     pub fn flat(name: &str, about: &str, tags: &str, inside: f64, ends: [f64; 2]) -> Page {
         Page::with("smd", name, about, tags, 0.0, inside, ends)
+    }
+
+    /// The same, where the middle of the part is not at 0.
+    pub fn flat_at(name: &str, about: &str, tags: &str, middle: f64, ends: [f64; 2]) -> Page {
+        Page::with("smd", name, about, tags, middle, 1.0, ends)
     }
 
     fn with(
@@ -87,6 +107,18 @@ impl Page {
         }
     }
 
+    /// The area between corners.
+    pub fn fill(&mut self, corners: &[Point], layer: &str) {
+        self.text.push_str("(fp_poly (pts");
+        for (x, y) in corners {
+            let _ = write!(self.text, " (xy {} {})", mm(*x), mm(*y));
+        }
+        let _ = write!(
+            self.text,
+            ") (stroke (width 0.12) (type solid)) (fill solid) (layer \"{layer}\"))"
+        );
+    }
+
     /// A circle, or what a slot is: two half circles with straight lines between them. `more` is how
     /// far the middles of the two are apart.
     pub fn round(&mut self, radius: f64, more: f64, layer: &str, width: f64) {
@@ -133,4 +165,23 @@ pub(crate) fn renamed(text: &str, name: [&str; 2], about: [&str; 2], model: &str
     let end = text.rfind(')').expect("it is a file with brackets");
     let doc = Doc::parse(format!("{}{model})", &text[..end])).expect("brackets are in pairs");
     doc.write(Style::Normal)
+}
+
+/// Number 1 at the left and number 2 at the right, from `inner` to `outer`, with round corners.
+pub(crate) fn two_pads(inner: f64, outer: f64, wide: f64) -> String {
+    let long = outer - inner;
+    let round = f64::min(0.25 / long.min(wide), 0.25);
+    let mut out = String::new();
+    for (number, side) in [("1", -1.0), ("2", 1.0)] {
+        let _ = write!(
+            out,
+            "(pad \"{number}\" smd roundrect (at {} 0) (size {} {}) \
+             (layers \"F.Cu\" \"F.Mask\" \"F.Paste\") (roundrect_rratio {}))",
+            mm(side * (inner + outer) / 2.0),
+            mm(long),
+            mm(wide),
+            mm(round)
+        );
+    }
+    out
 }

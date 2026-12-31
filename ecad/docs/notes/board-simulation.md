@@ -26,6 +26,7 @@ Goal: any normal board gives a useful result without setup, and later with every
 - How long capacitors last that dry out (`life.rs`): `Bench::lives`, in the list of the window and as a table of the command. The rule is that of Nippon Chemi-Con ("Lifetime Estimation", CAT. No. E1001A, https://www.chemi-con.co.jp/products/relatedfiles/capacitor/catalog/al-technote-e.pdf): L = L0 · 2^((T0 − T)/10), and for the capacitor's own warmth another factor; never more than 15 years, as it says. How much warmer the core gets by its ripple comes from the size of the can (Nichicon, "Application Guidelines for Aluminum Electrolytic Capacitors", CAT. 8101C, table 2-4). The hours come from the fields `Life`, `Lifetime`, `Endurance` or `Load life`, from value and description, or from a short list of series of Panasonic. Nothing of it there: `endures` is `None`, and no number is ever shown.
   - What to know about these numbers: the ripple is that of all chips at their most, so real ones last longer; how much warmer the maker's test already was isn't known and is taken as nothing, which is the worse case; polymer ones go by the slower rule of 10 °C, although tenfold for 20 °C is often told for them, which would promise more; ripple of 100 Hz behind a rectifier for mains is not in it.
   - Relays, fans, batteries, lamps and memories: see [ageing](ageing.md).
+- The running board in 3D (`crates/app/src/live/shine.rs`): lamps and displays shine, see [board-3d](board-3d.md). A board that is folded, and the other boards of a product, stay dark.
 - In 3D (`crates/app/src/dye.rs`): the same colours lie on the board and the parts, see [board-3d](board-3d.md). `Report::inside` has the warmth inside of every part, `None` for those without a model. The scale goes up to the warmest inside there, not only to the warmest place of the board.
 
 ## Principles
@@ -74,7 +75,8 @@ Goal: any normal board gives a useful result without setup, and later with every
 
 ## Where things are
 - `ecad-copper`: `mesh.rs` makes squares over all copper of a net on a layer (tracks, pads, areas as one shape, so overlaps count once), small at edges and large inside. Sides that an edge cuts count in part, which keeps slanted tracks right. `net.rs` joins the layers by vias and pads, which have one voltage each. `pieces.rs` solves them directly, piece by piece (nested dissection): the board is halved at the same lines again and again, each half is taken out of the web by itself, and what is left at its rim is put together. `solve.rs` is the solver in steps (multigrid) that the warmth uses.
-- `bench/src/copper.rs` puts both together: circuit, copper, circuit again, until the currents stay the same.
+- `bench/src/copper.rs` puts both together: circuit, copper, circuit again, until the currents stay the same. If copper would
+  take more than there is (a short), rounds only swing up: `behind_a_short` halves the drops until the current of the short fits them. Copper is never warmer than where it melts, 1,085 °C.
 - `ecad-heat`: `body.rs` cuts the board into cells of 0.2 to 1 mm, one floor for each copper layer and for each 0.8 mm of insulation. How well a cell passes heat on comes from a picture of the copper with much smaller dots (`dots.rs`). `air.rs` is the flow of the air (Holman) and radiation. `package.rs` has the ways out of parts: through a large pad (from its size), through the leads (a table), to the air (parts that stand, and modules on connectors). Metal cores, ceramic and polyimide are known by the `material` of the stack.
 - `live/logic.txt`: what logic chips do, with the numbers of their pins; one line makes one known. Its share on real boards stands in [chips-by-pins](chips-by-pins.md). `crates/roles/src/amps.txt`: speed and limits of amplifiers, typical figures from memory of their data sheets, not checked one by one. `live/build.rs` finds what is on the board, `hands.rs` which contacts a switch has.
 - `chips.txt`, `regulators.txt`: currents and kinds by the start of a name. Typical figures, rounded. One line makes a family known.
@@ -157,7 +159,7 @@ Large boards of professionals (KiCad's demos have three: baseboards for a Jetson
 
 Known gaps over time: the soft start of most chips is a guess of 1 ms, as only `limits.txt` knows more; load switches and hot-plug controllers come up at a guessed speed; boost regulators take their current at the chip and not through their coil; a USB port that switches its power on slowly makes no jump at all, and the text doesn't tell that apart.
 
-In the window of the running board: lights in 3D, probes on the pages of the schematic, copper coloured by its voltage, displays of seven segments.
+In the window of the running board: probes on the pages of the schematic, copper coloured by its voltage, displays of seven segments.
 
 Known gaps of the running board: chips that no table knows ([chips-by-pins](chips-by-pins.md)) only take current; vacuum tubes and rotary encoders are left out; inputs have no diodes to their supply; coils make no kick ([sparks-and-kicks](sparks-and-kicks.md) tells it beside); a motor or another load that is switched at some kHz makes it slower than real time ([motors](motors.md)).
 

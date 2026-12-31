@@ -630,7 +630,7 @@ impl Encased {
             (Some(_), None) => "Reading the case…",
             (Some(_), Some(_)) => "Working…",
         };
-        if ui.closable(rest.cut_top(theme::HEAD_ROW), "Check in its case", note, "close check in its case") {
+        if ui.closable(rest.cut_top(theme::HEAD_ROW), crate::app::Command::Encase.name(), note, "close check in its case") {
             pressed = Some(Pressed::Close);
         }
         let Some(setup) = self.setup.clone().filter(|s| !s.file.is_empty()) else {

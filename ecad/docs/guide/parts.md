@@ -11,18 +11,18 @@ Sensor:BME280	3-in-1 sensor, humidity, pressure, temperature, I2C and SPI interf
 
 ## A part that is missing
 
-- **From its data sheet:** *Schematic → Make a part from its datasheet* reads the pins and the size from the PDF
+- **From its data sheet:** *Schematic → Part from datasheet* reads the pins and the size from the PDF
   and makes the symbol, the footprint and a 3D body. As a command: `ecad parts read SHEET.pdf`.
 - **From an order number:** `ecad parts get TPS54331DR` opens the page with its data sheet in your browser. Save
   the PDF, and the part is made.
-- **From a part site:** *Schematic → Add downloaded parts*, or `ecad parts add FILE.zip`. It also takes libraries
+- **From a part site:** *Schematic → Import parts*, or `ecad parts add FILE.zip`. It also takes libraries
   of KiCad, Altium, Eagle and EasyEDA.
 
 Compare a new part with its data sheet before you order. `ecad parts read SHEET.pdf --look` lists what to look at.
 
 ## Draw or change a symbol
 
-Select a part in the schematic and press *Change its symbol*, or choose *Schematic → Draw or change a symbol* to
+Select a part in the schematic and press *Change its symbol*, or choose *Schematic → Symbol editor* to
 start with an empty box.
 
 - **Add a pin:** choose *Pin* and click an edge of the box, then type its name. What it does (input, supply, ground)
@@ -41,8 +41,8 @@ $ ecad parts edit AP2112K-3.3 --pin 3 --name ON --add-pin --name SENSE --kind in
 
 ## Draw or change a footprint
 
-Select a part on the board and press *Change its pads*, or choose *Schematic → Draw or change a footprint* to
-start with an empty one. If your part comes in a usual package, *Make a part from its datasheet* is
+Select a part on the board and press *Change its pads*, or choose *Schematic → Footprint editor* to
+start with an empty one. If your part comes in a usual package, *Part from datasheet* is
 faster.
 
 - **Move and change:** drag a pad, or type its place, size, hole and form on the right. What you type goes to all
@@ -63,7 +63,7 @@ $ ecad parts pads Sensor --new --add-pad --size 1.5 0.6 --at -2.7 -1.9 --copies 
 
 ## Buy the parts
 
-*Make → Parts to buy* lists every part with what it costs and who has it, for as many boards as you like.
+*Make → Bill of materials (BOM)* lists every part with what it costs and who has it, for as many boards as you like.
 
 1. **Order numbers.** A shop needs the number of the maker, such as `RC0603FR-0710KL`. *Fill in order numbers*
    gives one to all plain resistors and capacitors. For other parts, the buttons beside *Look at* search the
@@ -88,7 +88,7 @@ Prices change, and what fits on paper may be sold out: look at the cart before y
 ## Another part in its place
 
 Is a part sold out or too dear? Select it and press *Other parts that fit*, or choose *What else fits* beside it in
-*Parts to buy*. Falkonda looks for parts with the same pins, the same size and the same function, the best first, and
+*Bill of materials (BOM)*. Falkonda looks for parts with the same pins, the same size and the same function, the best first, and
 says in yellow what is worse: `800 mA instead of 1 A`. *Take* puts one into your schematic. Undo brings the old one
 back.
 
@@ -107,7 +107,7 @@ whether it has new parts, and shows them in the same search as all others. A par
 stays on your computer, so it also works without internet. Nothing about you or your project is sent. As with every
 download, GitHub sees which file was asked for. *Preferences → Projects* switches it off.
 
-**Give yours to everyone:** *Schematic → Give a part to everyone*. Say who makes it, where its data sheet is and what
+**Give yours to everyone:** *Schematic → Share a part*. Say who makes it, where its data sheet is and what
 it is. Falkonda looks for mistakes, such as a pin without a pad. **Give it** puts a small file among your downloads and
 opens a page: drop the file there and press the button. You need a free account at GitHub, but no Git. A program checks
 the part again, then a person looks at it.
@@ -120,7 +120,39 @@ $ ecad parts give XY1234 --maker "Example Semiconductor"
 $ ecad parts follow
 ```
 
+## One library for a team
+
+This comes with the version after 0.7.0.
+
+Several people use the same parts, without a server and without an account. All it needs is a folder that all of you can
+open, or a git repository.
+
+1. *Schematic → Team library*. Choose the folder or paste the address, and write your name. The first one
+   gives the library a name, such as `Lab`. The others choose the same place.
+2. **Add your parts…** and tick what the others should have. They go along with their footprints and 3D bodies.
+3. The parts stand in the same search as all others.
+
+The list says who changed which part and when, and **Approve it** tells the others that you checked one. If it is changed
+later, that mark is gone until somebody looks again. Open a part to see all that was done to it, and to go back.
+
+**When a part changes,** each design with the older one says so below the board or the page. **Take it in** changes all
+parts of that kind, and Ctrl Z takes it back. Places, order numbers and names stay. If a wire would end in the open,
+you are asked to look first.
+
+**When two people change the same part,** both changes are put together. If both changed the very same thing, such as the
+name of one pin, the list says **Look at it**, and you choose.
+
+Each of you has a copy of everything. Without the network you go on working, and your changes go out later. KiCad 11
+opens the same library: add the folder that `ecad parts team join` names.
+
+```text
+$ ecad parts team join /shared/parts --name Lab --as Anna
+$ ecad parts team put My_Parts:XY1234
+$ ecad parts team approve XY1234 --note "Pins checked"
+$ ecad parts team newer board.kicad_pcb --write
+```
+
 ## Share your own
 
-*Schematic → Your parts and packs* loads packs of others and makes one of yours. Your projects keep a copy of the
+*Schematic → Part libraries* loads packs of others and makes one of yours. Your projects keep a copy of the
 parts they use, so they open anywhere, also in KiCad.

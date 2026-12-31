@@ -5,7 +5,7 @@ use crate::meter::{Phase, Spent};
 use crate::esp::{Pad, first_channel, numbered, pad_of};
 use crate::pico::{self, is_pico};
 use crate::{
-    Arm, ArmKept, Avr, Esp, EspKept, EspKind, EspModel, Firmware, Frame, Message, Model, Pico, PicoKept, Pin, Place, Stm32, Stop, Tones,
+    Ask, Arm, ArmKept, Avr, Esp, EspKept, EspKind, EspModel, Firmware, Frame, Message, Model, Pico, PicoKept, Pin, Place, Stm32, Stop, Told, Tones,
     Worn,
 };
 use std::sync::Arc;
@@ -639,6 +639,36 @@ impl Core {
     pub fn plug(&mut self, is_there: bool) {
         if let Core::Arm(a) = self {
             a.plug(is_there);
+        }
+    }
+
+    /// Whether its program uses Bluetooth, or did since it began.
+    pub fn is_near(&self) -> bool {
+        matches!(self, Core::Esp(a) if a.is_near())
+    }
+
+    /// Whether its program looks for others over Bluetooth, or did since it began.
+    pub fn has_looked(&self) -> bool {
+        matches!(self, Core::Esp(a) if a.has_looked())
+    }
+
+    /// The long numbers of services and values that are written in its program.
+    pub fn numbers(&self) -> Vec<String> {
+        if let Core::Esp(a) = self { a.numbers() } else { Vec::new() }
+    }
+
+    /// Somebody near is asked to do something over Bluetooth.
+    pub fn ask_near(&mut self, ask: Ask) {
+        if let Core::Esp(a) = self {
+            a.ask_near(ask);
+        }
+    }
+
+    /// What came over Bluetooth since the last time.
+    pub fn take_near(&mut self) -> Vec<Told> {
+        match self {
+            Core::Esp(a) => a.take_near(),
+            _ => Vec::new(),
         }
     }
 
