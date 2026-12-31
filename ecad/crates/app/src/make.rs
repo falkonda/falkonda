@@ -78,9 +78,9 @@ fn order(board: &Board, name: &str, old: bool) -> Order {
     let drilled = board.footprints.iter().flat_map(|f| &f.pads).filter(|p| p.drill.is_some());
     let layers = board.layers.iter().filter(|l| l.layer.is_copper()).count();
     let sort = ecad_finish::Sort::of(board);
-    let sizes = Sizes::of(board).ok();
+    let sizes = Sizes::of(board);
     let all = suits.as_deref().unwrap_or(&[]);
-    let chosen = all.iter().find(|s| sizes.as_ref().is_some_and(|z| s.factory.is_chosen(z, sort)));
+    let chosen = all.iter().find(|s| s.factory.is_chosen(&sizes, sort));
     let cheapest = || all.iter().filter(|s| s.can()).min_by_key(|s| s.dearer.len());
     let best = chosen.or_else(cheapest).or(all.first()).map_or("", |s| s.factory.name);
     Order {

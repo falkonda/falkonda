@@ -1,0 +1,56 @@
+# A board in its real case
+
+Crate `ecad-enclosure`, command `ecad case`, page "Check in its case" (`crates/app/src/encased.rs`, `Shift F5`).
+`ecad simulate`, `ecad broken` and `ecad ages` take the case with `--case`; in the window "Power and heat" goes by it by itself, and what ages with it.
+
+The case is a STEP file from any program. What a person says about it is in `BOARD.ecad_case` beside the board (`setup.rs`,
+JSON; what a version doesn't know stays in it).
+
+## How it goes
+- `case.rs` reads each body by itself (`ecad_solid::read_apart`), with its name and its material if the file has them.
+- `seat.rs` finds the board: drawn into the case, else screw holes over posts, else the same zero point, else the middle, which it calls a guess.
+- `want.rs` says for each plug, button, lamp, screen and sound hole what it needs: the shape of its mouth from its own model, and by its kind how thick the grip of a cable is. `meet.rs` sends rays through that shape and measures the room around it.
+- `clash.rs` finds parts that are in the case, `risks.rs` fingers that reach the mains (test finger of IEC 61032: 12 mm wide, 80 mm long) and antennas in metal.
+- If all openings are off the same way, the board lies elsewhere. Then one line says so, with a button that moves it.
+- `grid.rs` and `inside.rs` cut case and air into lumps for the warmth, `ecad_heat::shell` does the sums, `warm.rs` runs the board in the open and in the case.
+
+## Warmth
+Four ways out of a part: standing air to a near wall, glow to the walls, air that moves inside, and screws and pads. Walls
+lead warmth along themselves and give it away outside, or not where they stand on a table. Openings let air through by
+its own lift, or a fan pushes it. The air inside is one place with one temperature. It is not in the web of the
+solver, as one place that touches everything makes it slow: `warmth.rs` solves once without it and once for it alone.
+
+## How far off it is
+| Compared with | Result |
+| --- | --- |
+| A flat closed case, board of 150 × 150 mm with 3 mm of air on each side, 5 W, by hand | 36.7 instead of 36.3 °C: +2.5 % of the rise |
+| nVent Hoffman's curve for closed cases, painted steel, 2, 6, 10 and 14 W per square foot | +17, −2, +1, +5 % |
+| The same, plastic | +22, +2, +5, +9 % |
+| The same, bare stainless steel | +5, −3, −2, −1 % |
+| Openings for 10 W and 30 K after M. Ishizuka's measurements | 608 instead of 643 mm² on each side: −5 % |
+
+- The maker calls its curves an approximation and wants 25 % on top for safety. These are cases of 12 × 8 × 6 inches; one of 24 × 16 × 8 is 0 to 22 % too warm here.
+- **No small case with a real board was measured.** All of this is about the air inside. A single part can be further off, as its own model and the copper count too.
+- Sources: nVent Spec-00488 "Heat dissipation in electrical enclosures"; M. Ishizuka, electronics-cooling.com 1997/09; P. Teertstra, M. Yovanovich and J. Culham 2006 for standing and moving air together. Touch limits: IEC 62368-1, class 1.
+
+## Openings
+`tests/openings.rs`: a device with 7 openings for plugs, a button, a lamp and a screen, each moved by 0.5 mm to all four sides, cut
+with 0.3, 0.5, 0.75 and 1 mm of room: 112 of 112 are found, and none of those that stay is blamed. The device was made for this test, so real cases may show more. `tests/risks.rs`: ribs and lids that are 0.5 mm in the way, fingers, antennas.
+
+Three cases that the CAD app makes for a board by itself (its own test board, and two boards of the simulation without screw
+holes), read back as STEP: the place is right in all three, no opening is blamed wrongly. One fault was found and it is real: the CAD app cuts the
+opening of a round power plug around the middle of the socket's front, 0.6 mm above the axis of the plug, so that a thick plug stops 2.6 mm early.
+A real board of 0.43 W in such a case of 51 × 39 × 24 mm gets 15 K warmer than in the open. Nobody measured that.
+
+## Traps
+- Rays count how often they go in and out of each body. Two bodies with the same number look like one with holes.
+- Glow between lumps must go in the same few directions everywhere, or neighbours see different things and the solver gets very slow.
+- Shiny metal gives a part less help than plastic: it hardly glows. Painted metal is the best case.
+- A flat place is no rest for a board just because it looks up: sills of openings do too, and posts that go on into the board.
+- An opening that is large on purpose is no mistake: only plugs that can't go in, hidden lamps and rubbing buttons are.
+
+## Not done
+- A board that bends is looked at flat, and the list says so.
+- Seals, light guides, cables inside, and how the lid is put on.
+- Sun on the case, several boards in one case, wind from outside that goes through the openings.
+- The openings can't be moved from here. The case comes from its own program, and the page reads it again when it is saved.

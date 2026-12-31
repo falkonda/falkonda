@@ -50,7 +50,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let copper = picture.net(net, celsius).ok_or("the net has no copper")?;
     println!("{} voltages, built in {:?}", copper.size(), start.elapsed());
     let start = Instant::now();
-    let flow = copper.flow(&given, from, None);
+    let flow = copper.flow(&given, from);
     println!("solved in {:?}", start.elapsed());
     for (pad, amps) in &given {
         let name = format!(
@@ -58,10 +58,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             board.footprints[pad.part as usize].reference(),
             board.footprints[pad.part as usize].pads[pad.pad as usize].number
         );
-        let volts = copper.pads.get(pad).map_or(f64::NAN, |&n| flow.volts[n as usize]);
+        let volts = copper.pads.get(pad).map_or(f64::NAN, |&n| flow.volts(n));
         println!("{name:10} {amps} A  {:9.3} mV", volts * 1e3);
     }
-    let mut holes: Vec<_> = copper.holes.iter().map(|h| (copper.through(h, &flow), h)).collect();
+    let mut holes: Vec<_> = copper.holes().iter().map(|h| (copper.through(h, &flow), h)).collect();
     holes.sort_by(|a, b| b.0.abs().total_cmp(&a.0.abs()));
     println!("{:.1} mW", copper.watts(&given, &flow) * 1e3);
     for (amps, h) in holes.into_iter().take(4) {

@@ -12,7 +12,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let shows = args.iter().any(|a| a == "pins");
     let file = std::fs::read(path)?;
     // Which chip it is for stands in the head of the program.
+    let first = file.first() != Some(&0xE9);
     let model = match file.get(12) {
+        _ if first => EspModel::First,
+        Some(0) => EspModel::First,
         Some(5) => EspModel::C3,
         Some(9) => EspModel::S3,
         Some(16) => EspModel::H2,
@@ -28,7 +31,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         None => Esp::new(model, &file, size, model.quartz()),
     };
     if shows {
-        esp.watch(u128::MAX);
+        // Nobody holds up the pin that asks for a program at the start.
+        esp.watch(if model == EspModel::First { !1 } else { u128::MAX });
     }
     let mut typed = args.iter().position(|a| a == "say").and_then(|k| args.get(k + 1));
     let mut pins = [ecad_mcu::Pin::Free; 49];

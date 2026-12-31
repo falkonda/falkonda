@@ -1,0 +1,17 @@
+[package]
+name = "ecad-standard"
+description = "Footprints that follow from standards alone, made by the program: holes for screws, fiducials, net ties"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+ecad-sexpr.workspace = true
+
+[dev-dependencies]
+ecad-draft.workspace = true
+ecad-library.workspace = true
+
+[lints]
+workspace = true

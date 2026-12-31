@@ -225,8 +225,9 @@ impl<'a> Finder<'a> {
                     continue;
                 }
                 let coil = self.on(net).iter().copied().find(|r| {
-                    let far = self.roles.other_side(*r).map(|o| self.net_kind(o));
-                    self.kind(r.part) == Kind::Inductor && far == Some(NetKind::Supply)
+                    let Some(far) = self.roles.other_side(*r) else { return false };
+                    self.kind(r.part) == Kind::Inductor
+                        && (self.net_kind(far) == NetKind::Supply || self.is_behind_sense(chip, far))
                 });
                 let Some(coil) = coil else { continue };
                 switching.push(net);
@@ -262,6 +263,18 @@ impl<'a> Finder<'a> {
                 }
             }
         }
+    }
+
+    /// Whether a coil starts behind the resistor in which a regulator measures its current, as that of the
+    /// MC34063.
+    fn is_behind_sense(&self, chip: u32, far: PadRef) -> bool {
+        let pads = self.on(self.net(far));
+        pads.len() <= 5
+            && pads.iter().any(|r| r.part == chip)
+            && pads.iter().any(|&r| {
+                let other = self.roles.other_side(r).filter(|_| self.kind(r.part) == Kind::Resistor);
+                other.is_some_and(|o| self.net_kind(o) == NetKind::Supply)
+            })
     }
 
     /// The input of a switching regulator jumps between nothing and full current. Its capacitor

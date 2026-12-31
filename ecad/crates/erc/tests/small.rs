@@ -109,3 +109,43 @@ fn decisions_are_saved() {
         assert_eq!(file["erc"]["erc_exclusions"], json!([strange]));
     }
 }
+
+/// What a page says that also has these items.
+fn found_with(items: &str) -> Vec<Finding<Kind>> {
+    let path = std::env::temp_dir().join(format!("ecad-erc-more-{}-{:?}.kicad_sch", std::process::id(), std::thread::current().id()));
+    std::fs::write(&path, PAGE.replace("GATES", items)).unwrap();
+    let design = Design::load(&path).unwrap();
+    std::fs::remove_file(&path).unwrap();
+    check(&design, &Settings::default(), None)
+}
+
+#[test]
+fn a_dot_alone_connects_no_wire() {
+    let wires = "(wire (pts (xy 10.16 10.16) (xy 20.32 10.16))) (wire (pts (xy 20.32 10.1854) (xy 20.32 20.32)))
+        (label \"A\" (at 10.16 10.16 0)) (label \"A\" (at 20.32 20.32 0))";
+    let ends = |more: &str| {
+        let found = found_with(&format!("{wires} {more}"));
+        of_kind(&found, Kind::UnconnectedWireEndpoint).iter().filter(|f| f.at.y < 30_000_000).count()
+    };
+    assert_eq!(ends(""), 2);
+    // The two wires miss each other by a hair, and the dot hides it.
+    assert_eq!(ends("(junction (at 20.32 10.16))"), 2);
+}
+
+#[test]
+fn a_bus_without_a_name_has_no_members() {
+    let bus = "(bus (pts (xy 10.16 10.16) (xy 10.16 30.48))) (bus_entry (at 10.16 15.24) (size 2.54 2.54))
+        (wire (pts (xy 12.7 17.78) (xy 20.32 17.78))) (label \"D0\" (at 15.24 17.78 0))";
+    let found = found_with(bus);
+    let [one] = of_kind(&found, Kind::NetNotBusMember)[..] else { panic!("{found:#?}") };
+    assert!(one.message.starts_with("Net /D0 is graphically connected to bus "));
+    let named = found_with(&format!("{bus} (label \"D[0..3]\" (at 10.16 20.32 0))"));
+    assert!(of_kind(&named, Kind::NetNotBusMember).is_empty());
+}
+
+#[test]
+fn the_folder_of_the_project_is_a_known_name() {
+    let text = |t: &str| found_with(&format!("(text \"{t}\" (at 10 10 0))"));
+    assert!(of_kind(&text("${KIPRJMOD}/sheets/a.pdf"), Kind::UnresolvedVariable).is_empty());
+    assert_eq!(of_kind(&text("${NOBODY}"), Kind::UnresolvedVariable).len(), 1);
+}

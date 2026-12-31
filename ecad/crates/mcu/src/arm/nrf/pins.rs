@@ -270,6 +270,7 @@ impl Pins {
         let new = match self.does[pin] {
             Pin::High => true,
             Pin::Low => false,
+            Pin::Part(part) => part > 127,
             _ if self.watched >> pin & 1 != 0 => self.around >> pin & 1 != 0,
             Pin::Up => true,
             Pin::Down => false,

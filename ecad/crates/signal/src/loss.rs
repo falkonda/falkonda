@@ -5,6 +5,7 @@
 //! the usual first order: right as long as the loss of each wavelength is small, as on all boards.
 
 use crate::field::{PerMetre, Section};
+use crate::material::{Curve, Made};
 use std::f64::consts::PI;
 
 /// Of copper foil, in ohm metres. Foil is a little worse than pure copper.
@@ -21,11 +22,11 @@ pub struct Losses {
     pub narrow: Vec<Vec<f64>>,
     /// The cut through the copper of each track.
     pub area: Vec<f64>,
-    /// The insulating materials, those with the same loss tangent together.
+    /// The insulating materials, those that lose the same together.
     pub shares: Vec<Share>,
 }
 
-/// What insulating materials of one loss tangent do to a line.
+/// What insulating materials that lose the same do to a line.
 #[derive(Clone, PartialEq, Debug)]
 pub struct Share {
     /// The loss tangent.
@@ -33,6 +34,8 @@ pub struct Share {
     /// How much capacitance changes with these materials, for a change by their whole permittivity.
     /// In farads per metre.
     pub capacitance: Vec<Vec<f64>>,
+    /// How the materials change with frequency.
+    pub curve: Curve,
 }
 
 /// The surface of the copper.
@@ -57,12 +60,26 @@ impl Surface {
         (self.resistivity / (PI * hertz * MU_0)).sqrt()
     }
 
-    /// The resistance of a square at a frequency. Rough copper has a longer way for the current, by
-    /// the formula of Hammerstad and Jensen, which ends at twice the resistance.
-    pub fn square(&self, hertz: f64) -> f64 {
+    /// The resistance of a square at a frequency, and what the field inside of the copper adds to its inductance,
+    /// both in ohms. They are equal for smooth copper.
+    ///
+    /// Rough copper is a floor with little balls on it, as cannon balls are piled: 14 of them on each tile, after
+    /// Huray and Simonovich. It loses more than the formula of Hammerstad and Jensen says, which ends at twice the
+    /// resistance, and what is measured above 15 GHz goes on. The balls add even more to the inductance, after
+    /// Bracken, so rough copper also makes a line slower.
+    pub fn square(&self, hertz: f64) -> [f64; 2] {
+        /// The surface of 14 balls against that of their tile of six by six radii, one and a half times.
+        const BALLS: f64 = 1.5 * 14.0 * 4.0 * PI / 36.0;
         let skin = self.skin(hertz);
-        let rough = 1.4 * (self.roughness * 1e-6 / skin).powi(2);
-        self.resistivity / skin * (1.0 + 2.0 / PI * rough.atan())
+        let smooth = self.resistivity / skin;
+        if self.roughness <= 0.0 {
+            return [smooth; 2];
+        }
+        let ball = self.roughness * 1e-6 / (2.0 * (1.0 + std::f64::consts::SQRT_2));
+        // Far beyond all sizes for direct current.
+        let deep = (skin / (2.0 * ball)).min(1e9);
+        let more = BALLS / ((1.0 + deep).powi(2) + deep * deep);
+        [smooth * (1.0 + more), smooth * (1.0 + more * (1.0 + 2.0 * deep))]
     }
 }
 
@@ -117,28 +134,29 @@ impl Section {
 
     /// How the capacitance follows the materials, found by changing those of one loss after the others.
     fn shares(&self, base: &PerMetre) -> Option<Vec<Share>> {
-        let sheets = self.below.iter().chain(&self.above).map(|s| (s.permittivity, s.loss));
-        let coat = self.coat.iter().map(|c| (c.permittivity, c.loss));
-        let mut losses: Vec<f64> = Vec::new();
-        for (_, loss) in sheets.chain(coat).filter(|k| k.0 > 1.0 && k.1 > 0.0) {
-            if !losses.contains(&loss) {
-                losses.push(loss);
+        let sheets = self.below.iter().chain(&self.above).map(|s| (s.permittivity, s.loss, s.made));
+        let coat = self.coat.iter().map(|c| (c.permittivity, c.loss, Made::PLAIN));
+        let same = |a: (f64, Made), b: (f64, Made)| a.0 == b.0 && a.1.key() == b.1.key();
+        let mut losses: Vec<(f64, Made)> = Vec::new();
+        for (_, loss, made) in sheets.chain(coat).filter(|k| k.0 > 1.0 && k.1 > 0.0) {
+            if !losses.iter().any(|&l| same(l, (loss, made))) {
+                losses.push((loss, made));
             }
         }
-        let change = |wanted: f64| {
+        let change = |wanted: (f64, Made)| {
             let mut other = self.clone();
-            let more = |permittivity: &mut f64, loss: f64| {
-                if loss == wanted && *permittivity > 1.0 {
+            let more = |permittivity: &mut f64, loss: f64, made: Made| {
+                if same((loss, made), wanted) && *permittivity > 1.0 {
                     *permittivity *= 1.0 + NUDGE;
                 }
             };
-            other.below.iter_mut().chain(&mut other.above).for_each(|s| more(&mut s.permittivity, s.loss));
-            other.coat.iter_mut().for_each(|c| more(&mut c.permittivity, c.loss));
+            other.below.iter_mut().chain(&mut other.above).for_each(|s| more(&mut s.permittivity, s.loss, s.made));
+            other.coat.iter_mut().for_each(|c| more(&mut c.permittivity, c.loss, Made::PLAIN));
             let mut change = other.capacitance()?;
             for (row, base) in change.iter_mut().zip(&base.capacitance) {
                 row.iter_mut().zip(base).for_each(|(v, b)| *v = (*v - b) / NUDGE);
             }
-            Some(Share { loss: wanted, capacitance: change })
+            Some(Share { loss: wanted.0, capacitance: change, curve: Curve::new(wanted.0, &wanted.1) })
         };
         losses.into_iter().map(change).collect()
     }

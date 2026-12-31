@@ -3,7 +3,7 @@
 //! `shot BOARD WIDTH HEIGHT SCALE STEP...` where a step is one of
 //! `at X Y`, `press`, `release`, `click`, `middle`, `wheel N`, `key NAME`, `do COMMAND`, `type TEXT`, `new FOLDER/NAME`, `drop FILE`,
 //! `ctrl`, `shift`, `alt`, `up`, `wait SECONDS`, `sleep SECONDS` for work in the background, `models` until all 3D models
-//! are read, `router` until the router is done, `whole` until the whole board is made, `power` until the simulation is, `broken` until each part was broken, `shocks` until the sparks are, `layouts` until those to choose from are known, `layout N` to take one, `live` until the board runs, `save FILE`, `time`, and `took` for the step before
+//! are read, `router` until the router is done, `whole` until the whole board is made, `power` until the simulation is, `broken` until each part was broken, `case` until the board was looked at in its case, `shocks` until the sparks are, `layouts` until those to choose from are known, `layout N` to take one, `live` until the board runs, `save FILE`, `time`, and `took` for the step before
 //! it. `button NAME` clicks one by its name. `ai TOOL JSON` calls a tool as an AI program does, through the real
 //! command `ecad serve` in `ECAD_COMMAND`, and `heard` waits for the answer. `strip X Y WIDTH HEIGHT N SECONDS` takes N pictures of a place while something moves, and `sheet FILE` saves
 //! all strips below each other. `film FILE X Y WIDTH HEIGHT` records a place from here on until `cut`, 30 pictures for each second of the app, with the
@@ -263,6 +263,15 @@ fn main() -> Outcome<()> {
                     run.settle(0.02);
                 }
                 run.settle(0.2);
+            }
+            // Until the board was looked at in its case.
+            "case" => {
+                run.settle(0.1);
+                while run.app.is_busy_with_case() {
+                    std::thread::sleep(std::time::Duration::from_millis(5));
+                    run.settle(0.02);
+                }
+                run.settle(0.6);
             }
             // Until the board is plugged in.
             "live" => {

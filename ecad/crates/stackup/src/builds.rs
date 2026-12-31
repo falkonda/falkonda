@@ -2,6 +2,7 @@
 
 use ecad_board::Layer;
 use ecad_signal::field::{Coat, Sheet};
+use ecad_signal::material::Made;
 use ecad_signal::{Copper, Insulation, Known, Stack};
 
 const LIST: &str = include_str!("builds.txt");
@@ -72,7 +73,10 @@ impl Build {
 
     /// For working out lines on it. `layers` are the copper layers of the board.
     pub fn stack(&self, layers: &[Layer]) -> Stack {
-        let sheet = |p: &Ply| Sheet { permittivity: p.permittivity, loss: p.loss, height: p.height };
+        let sheet = |p: &Ply| Sheet {
+            made: Made::of(p.kind, p.permittivity, p.loss, None),
+            ..Sheet::new(p.permittivity, p.loss, p.height)
+        };
         let copper = layers.iter().enumerate();
         Stack {
             copper: copper.map(|(i, &layer)| Copper { layer, thickness: self.copper_of(i) }).collect(),
@@ -86,6 +90,7 @@ impl Build {
                 .collect(),
             masks: [Some(MASK); 2],
             known: Known::Described,
+            foil: None,
         }
     }
 }

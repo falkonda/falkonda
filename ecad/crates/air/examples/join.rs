@@ -14,6 +14,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let file = std::fs::read(path)?;
     // Which chip it is for stands in the head of the program.
     let model = match file.get(12) {
+        _ if file.first() != Some(&0xE9) => EspModel::First,
+        Some(0) => EspModel::First,
         Some(5) => EspModel::C3,
         Some(9) => EspModel::S3,
         _ => EspModel::C6,

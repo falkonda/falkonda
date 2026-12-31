@@ -624,3 +624,29 @@ fn bodies_grow_together_by_direction() {
     assert_eq!((b.bodies.len(), b.bodies[0].faces.len()), (1, 6));
     near(volume(&b), 12000.0 * 0.7 * 1.3 * 2.0);
 }
+
+/// Cut off down to a face that was there before: nothing new is left to see but less of the part.
+#[test]
+fn a_cut_may_end_in_an_old_face() {
+    for beside in [false, true] {
+        let mut p = Part::new("t");
+        block(&mut p, 40.0, 40.0, 10.0);
+        // on the block, or standing beside it on the same floor and only touching it
+        let (x, z, h) = if beside { (30.0, 0.0, 15.0) } else { (0.0, 10.0, 5.0) };
+        let on = p.add(Does::Plane(Plane { d: Num::from(z), ..Default::default() }));
+        p.add(Does::Simple(Simple { on: On::Plane(on), x: x.into(), w: 20.0.into(), l: 20.0.into(), h: h.into(), result: Blend::Join, ..Default::default() }));
+        let was = volume(&fine(&p));
+        let (a, b) = if beside { (Point2::new(20.0, -5.0), Point2::new(50.0, 20.0)) } else { (Point2::new(-30.0, 10.0), Point2::new(30.0, 20.0)) };
+        let mut d = Paper::new();
+        let c = [a, Point2::new(b.x, a.y), b, Point2::new(a.x, b.y)].map(|q| d.add_point(q).unwrap());
+        for i in 0..4 { d.line(c[i], c[(i + 1) % 4]).unwrap(); }
+        let s = p.add(Does::Sketch(Sketch { on: On::Front, draw: Drawing(d), ..Default::default() }));
+        let cut = p.add(Does::Extrude(Extrude { of: s, to: To::Both, h: 100.0.into(), result: Blend::Cut, ..Default::default() }));
+        let b = fine(&p);
+        near(volume(&b), 16000.0);
+        assert!(was > 17000.0 && b.bodies.len() == 1 && b.bodies[0].faces.len() == 6 && b.step(cut).unwrap().remarks.is_empty(), "{:?}", b.step(cut).unwrap().remarks);
+        // beside the part there is nothing to cut
+        let far = p.add(Does::Simple(Simple { on: On::Top, x: 200.0.into(), w: 5.0.into(), l: 5.0.into(), h: 50.0.into(), to: To::Both, result: Blend::Cut, ..Default::default() }));
+        assert_eq!(why(&build(&Engine::default(), &p), far), "It cuts nothing: the shape lies beside the part");
+    }
+}

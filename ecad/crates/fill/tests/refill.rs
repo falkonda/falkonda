@@ -150,6 +150,27 @@ fn copper_for_a_zone_that_is_gone_is_an_error() {
     assert!(b.edit("Fill zones", |e| new.store(e)).is_err());
 }
 
+/// As KiCad 11 does it. Only a hole without copper is kept away from by its edge.
+#[test]
+fn the_pad_of_a_plated_hole_is_on_every_layer() {
+    let part = |x: f64, kind: &str, layers: &str, net: &str| {
+        let pad = format!(r#"(pad "1" {kind} circle (at 0 0) (size 3 3) (drill 1) (layers "{layers}") (net "{net}"))"#);
+        format!(r#"(footprint "x" (layer "F.Cu") (at {x} 5) {pad})"#)
+    };
+    let items = [
+        solid("GND", (0.5, 19.5)),
+        part(3.0, "thru_hole", "B.Cu", "A"),
+        part(8.0, "np_thru_hole", "B.Cu", "A"),
+        part(13.0, "thru_hole", "F.Mask", "GND"),
+    ];
+    let mut b = board(&items);
+    let copper = &fill(&mut b)[0];
+    assert!(!has_copper(copper, 3.0, 6.9) && has_copper(copper, 3.0, 7.1));
+    assert!(has_copper(copper, 8.0, 6.2));
+    // A gap with spokes, which stand askew at a round pad.
+    assert!(!has_copper(copper, 13.0, 6.7) && has_copper(copper, 14.2, 6.2));
+}
+
 #[test]
 fn holes_note_where_zones_join_them() {
     let via = |x: f64, net: &str| {
