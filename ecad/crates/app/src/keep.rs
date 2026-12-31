@@ -485,6 +485,8 @@ impl App {
 
     /// Lets one type which part the selected ones have to be far from.
     pub fn type_far(&mut self, under: Area) {
+        // Layouts to choose from would hide the field.
+        self.end_layouts();
         self.type_setting(Setting::Place, under);
         if let Some(typing) = &mut self.typing {
             // The name is typed behind it.

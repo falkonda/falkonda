@@ -154,11 +154,13 @@ fn a_place_is_chosen_or_typed() {
     assert!(!p.app.set_place("far from X9 20"));
     assert_eq!(far(&p), None);
     picks(&mut p, "R1");
+    p.wait(0.5);
     p.app.type_far(Default::default());
+    p.wait(0.1);
     p.types("R2 7");
     p.presses(Key::Enter);
     p.wait(0.2);
-    assert_eq!(far(&p).as_deref(), Some("R2 7 mm"));
+    assert_eq!(far(&p).as_deref(), Some("R2 7 mm"), "{:?}", p.app.notice.as_ref().map(|n| &n.text));
     p.command('z');
     assert_eq!(far(&p), None);
 

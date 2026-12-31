@@ -34,7 +34,7 @@ compass are those of a straight wire, 0.2 µT·m/A ([NXP AN4247](https://communi
 
 ## Checked (31 December 2026)
 - **The board of the task**, a buck converter with a filter, by `ecad make`: the filter was 5 mm from the converter and the cable 12 dB over
-  the limit. Now they are 11 mm apart and it is 7 dB under it, at 15 x 15 mm, with every connection. Forced onto 14 x 9 mm it says
+  the limit. Now they are 11 mm apart and it is 7 dB under it, on 2.3 cm² instead of 2.5, with every connection. Forced onto 14 x 9 mm it says
   that L2 is 8.0 mm away instead of 9.2 and what is left to the limit. Calculated, never measured on a real board.
 - **120 real boards**, 100 public ones from GitLab and 20 of KiCad: no crash. Only 6 have one of the four searched distances. The people who
   drew them keep nearly all of them; one antenna has 9.2 mm to a coil instead of 15.
