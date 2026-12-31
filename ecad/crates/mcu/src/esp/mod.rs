@@ -12,6 +12,7 @@ pub mod model;
 mod ops;
 mod parts;
 mod space;
+pub mod xtensa;
 
 use self::core::{Code, Cpu};
 use crate::{Firmware, Message, Pin, Stop, Tones};

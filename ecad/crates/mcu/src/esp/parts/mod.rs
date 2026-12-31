@@ -584,6 +584,11 @@ impl Parts {
         self.lines.first()
     }
 
+    /// The lines that are up for an Xtensa processor, for the first one of the chip or the second.
+    pub fn outside(&self, _is_second: bool) -> u32 {
+        0
+    }
+
     pub fn lines(&self) -> u32 {
         self.lines.pending()
     }
