@@ -26,7 +26,7 @@
 
 ## Not in it
 - Supply planes that ring, regulators that ring at each edge, cables that carry signals themselves, chips and heat sinks that radiate, losses of cables, cases of metal.
-- What goes back into the supply cable below 30 MHz.
+- What goes back into the supply cable below 30 MHz: that is [conducted-emissions](conducted-emissions.md).
 - A track without a plane is only a rough number; one between two planes sends nothing.
 
 ## Good to know

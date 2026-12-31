@@ -5,6 +5,14 @@ struct Light {
     power: f32,
 }
 
+// A lamp of the board that is lit.
+struct Lamp {
+    // Where its light comes from, and whether there is one.
+    at: vec4<f32>,
+    // The last number tells on which side of the board it is.
+    color: vec4<f32>,
+}
+
 struct Frame {
     clip: mat4x4<f32>,
     eye: vec3<f32>,
@@ -29,6 +37,7 @@ struct Frame {
     // Where the picture that lies on this side starts, and one through its size. All zero without one.
     coat: vec4<f32>,
     lights: array<Light, 16>,
+    lamps: array<Lamp, 32>,
 }
 
 @group(0) @binding(0) var<uniform> frame: Frame;
