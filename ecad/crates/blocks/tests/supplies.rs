@@ -116,3 +116,16 @@ fn one_step_back_takes_a_block_and_its_wires_away() {
     d.undo();
     assert_eq!(Nets::new(&d).all.len(), before);
 }
+#[test]
+fn a_supply_reaches_a_chip_whose_parts_are_drawn_already() {
+    let mut d = empty();
+    chip(&mut d, "RF_Module:ESP32-WROOM-32E", 70);
+    let helper = ecad_helper::Helper::built_in();
+    let missing = helper.missing(&d, &Nets::new(&d), None);
+    ecad_helper::add(&mut d, &missing).unwrap();
+    // Its supply has a symbol of its own now, `VDD`, on this page, and the regulator is on another.
+    block(&mut d, "usb", 170);
+    block(&mut d, "5", 230);
+    assert!(on(&d, "U1.VDD").iter().any(|p| p.starts_with("L1.")), "{:?}", on(&d, "U1.VDD"));
+    assert!(ecad_guide::unfed_pins(&d, &Nets::new(&d)).is_empty());
+}
