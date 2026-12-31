@@ -8,7 +8,7 @@ mod step;
 mod traffic;
 mod why;
 
-pub use channel::{Channel, End, Held, SURFACE, Without, branch, is_small};
+pub use channel::{Channel, End, Held, Without, branch, is_small};
 pub use eye::{Eyes, Sight};
 pub use flow::{Flow, Mode, Talk};
 pub use step::{Drive, Shape, Step, calming, steps};

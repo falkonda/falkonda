@@ -322,6 +322,7 @@ fn find(
     names: &str,
     about: &str,
     pins: &[(String, Option<PinKind>)],
+    nets: impl Fn([usize; 2], &[(usize, usize)]) -> Option<Told>,
 ) -> Option<(Told, [usize; 2], Vec<(usize, usize, f64)>)> {
     // Amplifiers have such names at inputs and outputs of signals.
     let is_power = |k: Option<PinKind>| {
@@ -361,7 +362,8 @@ fn find(
         .iter()
         .any(|w| about.contains(w));
     let told = is_said.then(|| by_words(about, is_mains, is_dual)).flatten();
-    let told = told.or_else(|| by_name(names, is_mains, is_dual))?;
+    let told = told.or_else(|| by_name(names, is_mains, is_dual));
+    let told = told.or_else(|| nets(input, &places).filter(|_| !is_mains))?;
     let makes = places.iter().zip(&told.makes).map(|(&(a, b), &volts)| {
         // Two of the same kind both are above.
         let volts = if makes_two.is_some() && plus.is_none() { volts.abs() } else { volts };
@@ -376,7 +378,7 @@ pub type Out = (usize, usize, f64);
 
 /// The same for others, with the part of the power that comes out.
 pub fn supplies(names: &str, about: &str, pins: &[(String, Option<PinKind>)]) -> Option<(Told, [usize; 2], Vec<Out>, f64)> {
-    let (told, input, makes) = find(names, about, pins)?;
+    let (told, input, makes) = find(names, about, pins, |_, _| None)?;
     let watts = makes.iter().map(|m| m.2.abs() * told.amps).sum();
     let part = efficiency(told.takes, watts);
     Some((told, input, makes, part))
@@ -386,7 +388,7 @@ pub fn supplies(names: &str, about: &str, pins: &[(String, Option<PinKind>)]) ->
 pub fn is_module(names: &str, about: &str, pins: &[(&str, &str, PinKind)]) -> bool {
     let bare = |name: &str| name.replace(['{', '}', '~', '$'], "").replace("_", "").to_uppercase();
     let own: Vec<_> = pins.iter().map(|(_, name, kind)| (bare(name), Some(*kind))).collect();
-    find(names, &about.to_uppercase(), &own).is_some()
+    find(names, &about.to_uppercase(), &own, |_, _| None).is_some()
 }
 
 impl View<'_> {
@@ -407,7 +409,22 @@ impl View<'_> {
         if !pins.iter().any(|(name, _)| matches!(pin(name), Some(Pin::Plus | Pin::First))) {
             return None;
         }
-        let (told, input, places) = find(&self.names(part), &self.about(part), &pins)?;
+        // Without a word on it, its nets tell what it is meant to make.
+        let by_nets = |input: [usize; 2], places: &[(usize, usize)]| {
+            let is_named = pins[input[0]].0.contains('V') && pin(&pins[input[1]].0) == Some(Pin::Low);
+            let volts = |i: usize| match self.kind(pads[i]) {
+                NetKind::Ground => Some(0.0),
+                _ => self.intent.net(self.net(pads[i])).volts,
+            };
+            let over = |a: usize, b: usize| Some(volts(a)? - volts(b)?).filter(|v| v.abs() > 0.5);
+            let makes: Vec<f64> = places.iter().map(|&(a, b)| over(a, b)).collect::<Option<_>>()?;
+            let from = over(input[0], input[1]).map_or(12.0, f64::abs);
+            let takes = Takes::Volts([0.5 * from, from, 1.5 * from]);
+            let amps = 10.0 / makes[0].abs() / makes.len() as f64;
+            let told = Told { takes, makes, amps, is_loose: false, is_named: true };
+            (is_named && pads.len() <= 20).then_some(told)
+        };
+        let (told, input, places) = find(&self.names(part), &self.about(part), &pins, by_nets)?;
         let is_low = |r: PadRef| self.kind(r) == NetKind::Ground;
         let makes = places.into_iter().filter_map(|(a, b, volts)| {
             let (out, low) = (pads[a], pads[b]);
@@ -443,6 +460,9 @@ impl View<'_> {
     /// Whether the current of a module goes back through a net that has no name of a ground. What is
     /// isolated has its own.
     pub fn is_return(&self, net: NetId) -> bool {
+        if let Some(known) = self.returns.get(net.0 as usize) {
+            return *known;
+        }
         let is_named = || self.intent.net(net).volts.is_some_and(|v| v != 0.0);
         if self.roles.kind(net) == NetKind::Ground {
             return false;

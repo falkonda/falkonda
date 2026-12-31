@@ -1354,6 +1354,7 @@ dependencies = [
  "ecad-drc",
  "ecad-earlier",
  "ecad-edit",
+ "ecad-enclosure",
  "ecad-erc",
  "ecad-even",
  "ecad-fab",
@@ -1379,6 +1380,7 @@ dependencies = [
  "ecad-noise",
  "ecad-outline",
  "ecad-package",
+ "ecad-pairs",
  "ecad-panel",
  "ecad-paper",
  "ecad-parts",
@@ -1681,6 +1683,7 @@ dependencies = [
  "ecad-drawing",
  "ecad-drc",
  "ecad-earlier",
+ "ecad-enclosure",
  "ecad-erc",
  "ecad-even",
  "ecad-exchange",
@@ -1706,6 +1709,7 @@ dependencies = [
  "ecad-noise",
  "ecad-outline",
  "ecad-package",
+ "ecad-pairs",
  "ecad-panel",
  "ecad-paper",
  "ecad-parts",
@@ -1923,6 +1927,26 @@ dependencies = [
  "ecad-geom",
  "ecad-sexpr",
  "uuid",
+]
+
+[[package]]
+name = "ecad-enclosure"
+version = "0.2.0"
+dependencies = [
+ "ecad-bench",
+ "ecad-board",
+ "ecad-compute",
+ "ecad-flex",
+ "ecad-geom",
+ "ecad-heat",
+ "ecad-intent",
+ "ecad-isolation",
+ "ecad-poly",
+ "ecad-roles",
+ "ecad-solid",
+ "ecad-space",
+ "rayon",
+ "serde_json",
 ]
 
 [[package]]
@@ -2390,6 +2414,27 @@ dependencies = [
 ]
 
 [[package]]
+name = "ecad-pairs"
+version = "0.2.0"
+dependencies = [
+ "ecad-advice",
+ "ecad-board",
+ "ecad-channel",
+ "ecad-geom",
+ "ecad-intent",
+ "ecad-returns",
+ "ecad-roles",
+ "ecad-route",
+ "ecad-rules",
+ "ecad-sexpr",
+ "ecad-shape",
+ "ecad-signal",
+ "ecad-stackup",
+ "ecad-tune",
+ "rayon",
+]
+
+[[package]]
 name = "ecad-panel"
 version = "0.2.0"
 dependencies = [
@@ -2482,11 +2527,14 @@ version = "0.2.0"
 dependencies = [
  "ecad-board",
  "ecad-connect",
+ "ecad-drawing",
+ "ecad-fab",
  "ecad-finish",
  "ecad-geom",
  "ecad-intent",
  "ecad-roles",
  "ecad-rules",
+ "ecad-scene",
  "ecad-schematic",
  "ecad-sexpr",
  "ecad-shops",
@@ -2902,7 +2950,6 @@ dependencies = [
  "ecad-compute",
  "ecad-library",
  "ecad-product",
- "ecad-roles",
  "ecad-solid",
  "ecad-space",
 ]
@@ -3943,12 +3990,12 @@ source = "git+https://github.com/falkonda/PartScript?rev=313e1607e4995c9f13b70fe
 [[package]]
 name = "kern-math"
 version = "0.4.0"
-source = "git+https://github.com/falkonda/PartScript?rev=535b8f1152ead6097fa4b03a55f4f5181774205a#535b8f1152ead6097fa4b03a55f4f5181774205a"
+source = "git+https://github.com/falkonda/PartScript?rev=4566b4fb8e7d0933d0daad9079dbaa5f1463e7eb#4566b4fb8e7d0933d0daad9079dbaa5f1463e7eb"
 
 [[package]]
 name = "kern-occt"
 version = "0.4.0"
-source = "git+https://github.com/falkonda/PartScript?rev=535b8f1152ead6097fa4b03a55f4f5181774205a#535b8f1152ead6097fa4b03a55f4f5181774205a"
+source = "git+https://github.com/falkonda/PartScript?rev=4566b4fb8e7d0933d0daad9079dbaa5f1463e7eb#4566b4fb8e7d0933d0daad9079dbaa5f1463e7eb"
 dependencies = [
  "kern-math 0.4.0",
  "kern-script 0.4.0",
@@ -3985,7 +4032,7 @@ dependencies = [
 [[package]]
 name = "kern-script"
 version = "0.4.0"
-source = "git+https://github.com/falkonda/PartScript?rev=535b8f1152ead6097fa4b03a55f4f5181774205a#535b8f1152ead6097fa4b03a55f4f5181774205a"
+source = "git+https://github.com/falkonda/PartScript?rev=4566b4fb8e7d0933d0daad9079dbaa5f1463e7eb#4566b4fb8e7d0933d0daad9079dbaa5f1463e7eb"
 dependencies = [
  "kern-math 0.4.0",
  "rayon",

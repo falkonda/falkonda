@@ -23,7 +23,7 @@ const WARM: f64 = 25.0;
 /// Nets with more places than this have one coil at each place instead of one between each two.
 const PAIRS: usize = 8;
 /// A link that leads so much less than all others at one of its ends is as good as none.
-const LEAST: f64 = 1e-7;
+const LEAST: f64 = 1e-6;
 /// Coils and capacitors from here on, in henries and farads.
 const COIL: f64 = 1e-11;
 const HOLDS: f64 = 1e-15;
@@ -31,8 +31,8 @@ const HOLDS: f64 = 1e-15;
 const QUICKEST: f64 = 2e9;
 /// Between places that no copper joins, in ohms, so that nothing hangs in the air.
 const OPEN: f64 = 1e12;
-/// Areas are split into so many plates at most.
-const PLATES: usize = 40;
+/// Of more places than this on a net, only so many are linked with each other.
+const MANY: usize = 120;
 
 /// A pin of a part on a net.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
@@ -380,76 +380,84 @@ impl Wire {
         if count < 2 {
             return Vec::new();
         }
-        let pads: Vec<Vec<PadRef>> = self.places.iter().map(|p| p.pads.clone()).collect();
         let mut joined: Vec<usize> = (0..count).collect();
-        if count > PAIRS {
-            joined = self.spread_out(picture, grounds, net, &pads);
-            return self.open(&joined);
-        }
+        let pads: Vec<Vec<PadRef>> = self.places.iter().map(|p| p.pads.clone()).collect();
         let Some(ways) = picture.ways(net, WARM, &pads) else { return self.open(&joined) };
+        let ways: Vec<([usize; 2], f64)> = ways.into_iter().map(|(a, b, v)| ([a as usize, b as usize], v)).collect();
+        let mut sums = vec![0.0; count];
+        for ([a, b], value) in &ways {
+            sums[*a] += value;
+            sums[*b] += value;
+            let (a, b) = (joined[*a], joined[*b]);
+            joined.iter_mut().filter(|g| **g == b).for_each(|g| *g = a);
+        }
+        let mut ways: Vec<_> =
+            ways.into_iter().filter(|([a, b], value)| *value > LEAST * sums[*a].min(sums[*b])).collect();
         let loops = grounds.and_then(|g| {
             let places: Vec<_> = pads.into_iter().map(|own| (own, Vec::new())).collect();
-            picture.loops_and_plates(g, net, &places, PLATES)
+            // Areas are wide, so all pins feel all of them.
+            let farads = picture.farads(g, net);
+            self.farads.iter_mut().for_each(|f| *f += farads / count as f64);
+            picture.loops(g, net, &places)
         });
-        if let Some(l) = &loops {
-            for p in &l.plates {
-                // Areas are wide, so all pins feel all of them.
-                self.farads.iter_mut().for_each(|f| *f += p.farads / count as f64);
+        let growth = |i: usize, j: usize| loops.as_ref().map_or(0.0, |l| l.growth[i * l.count + j]);
+        let one_over = |v: f64| if v > 0.0 { 1.0 / v } else { 0.0 };
+        // With many places, each has one coil instead.
+        let coil = |a: usize, b: usize| if count > PAIRS { 0.0 } else { one_over(-growth(a, b)) };
+        if count > PAIRS {
+            self.coils = (0..count).map(|i| one_over(growth(i, i))).collect();
+            if count > MANY {
+                ways = self.few(&ways, &sums);
             }
         }
-        let growth = |i: usize, j: usize| loops.as_ref().map_or(0.0, |l| -l.growth[i * l.count + j]);
-        for i in 0..count {
-            for j in i + 1..count {
-                let own = -ways[i * count + j];
-                if own <= LEAST * ways[i * count + i].min(ways[j * count + j]) || own <= 0.0 {
-                    continue;
-                }
-                let quick = growth(i, j);
-                let henries = if quick > 0.0 { 1.0 / quick } else { 0.0 };
-                self.links.push(Link { ends: [i, j], ohms: 1.0 / own, henries });
-                let (a, b) = (joined[i], joined[j]);
-                joined.iter_mut().filter(|g| **g == b).for_each(|g| *g = a);
-            }
-        }
+        self.links = ways
+            .into_iter()
+            .map(|([a, b], value)| Link { ends: [a, b], ohms: 1.0 / value, henries: coil(a, b) })
+            .collect();
         self.open(&joined)
     }
 
-    /// The same for a net with many places. Gives which of them hang together.
-    fn spread_out(
-        &mut self,
-        picture: &Picture,
-        grounds: Option<&ecad_copper::Grounds>,
-        net: NetId,
-        pads: &[Vec<PadRef>],
-    ) -> Vec<usize> {
-        let count = self.places.len();
+    /// Links for a net with very many places: some that are spread all over the board stand for those near
+    /// them, each of which hangs on the nearest one by all that leads away from it.
+    fn few(&self, ways: &[([usize; 2], f64)], sums: &[f64]) -> Vec<([usize; 2], f64)> {
         let at: Vec<Pt> = self.places.iter().map(|p| p.at[0]).collect();
-        let Some(web) = picture.web(net, WARM, pads, &at) else { return (0..count).collect() };
-        self.links = web
-            .iter()
-            .filter(|l| l.2 > 0.0)
-            .map(|&(a, b, value)| Link { ends: [a as usize, b as usize], ohms: 1.0 / value, henries: 0.0 })
-            .collect();
-        if let Some((coils, farads)) = grounds.and_then(|g| picture.coils(g, net, pads)) {
-            self.coils = coils;
-            self.farads.iter_mut().for_each(|f| *f += farads / count as f64);
+        let count = at.len();
+        let mut chosen = vec![0];
+        let mut far: Vec<f64> = at.iter().map(|p| p.distance(at[0])).collect();
+        while chosen.len() < MANY {
+            let furthest = (0..count).max_by(|&a, &b| far[a].total_cmp(&far[b]));
+            let Some(next) = furthest.filter(|&n| far[n] > 0.0) else { break };
+            chosen.push(next);
+            far.iter_mut().zip(&at).for_each(|(f, p)| *f = f.min(p.distance(at[next])));
         }
-        let mut near: Vec<Vec<usize>> = vec![Vec::new(); count];
-        for l in &self.links {
-            near[l.ends[0]].push(l.ends[1]);
-            near[l.ends[1]].push(l.ends[0]);
+        let mut table = vec![0.0; count * count];
+        for &([a, b], value) in ways {
+            table[a * count + b] = value;
+            table[b * count + a] = value;
         }
-        let mut group = vec![usize::MAX; count];
-        for start in 0..count {
-            let mut due = vec![start];
-            while let Some(node) = due.pop() {
-                if group[node] == usize::MAX {
-                    group[node] = start;
-                    due.extend(&near[node]);
-                }
+        // The others are taken out: what they led goes between those that stay.
+        let mut is_there = vec![true; count];
+        for out in (0..count).filter(|p| !chosen.contains(p)) {
+            is_there[out] = false;
+            let row: Vec<(usize, f64)> =
+                (0..count).filter(|&k| is_there[k]).map(|k| (k, table[out * count + k])).filter(|r| r.1 > 0.0).collect();
+            let sum: f64 = row.iter().map(|r| r.1).sum();
+            for &(a, one) in &row {
+                row.iter().filter(|r| r.0 != a).for_each(|&(b, other)| table[a * count + b] += one * other / sum);
             }
         }
-        group
+        let mut links = Vec::new();
+        for (k, &a) in chosen.iter().enumerate() {
+            let own = |b: &usize| table[a * count + b];
+            let sum: f64 = chosen.iter().map(own).sum();
+            let strong = chosen[k + 1..].iter().filter(|b| own(b) > LEAST * sum);
+            links.extend(strong.map(|&b| ([a, b], own(&b))));
+        }
+        for p in (0..count).filter(|&p| !is_there[p] && sums[p] > 0.0) {
+            let nearest = chosen.iter().min_by(|a, b| at[**a].distance(at[p]).total_cmp(&at[**b].distance(at[p])));
+            links.extend(nearest.map(|&c| ([p, c], sums[p])));
+        }
+        links
     }
 
     /// Holds places that no copper joins to the first one, and names them.

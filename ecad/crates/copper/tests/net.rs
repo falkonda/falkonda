@@ -55,9 +55,9 @@ fn net(board: &Board) -> Net {
 /// From one pad to the other.
 fn ohms(copper: &str) -> f64 {
     let net = net(&board(copper));
-    let flow = net.flow(&[(PADS[1], 1.0)], PADS[0], None);
+    let flow = net.flow(&[(PADS[1], 1.0)], PADS[0]);
     assert!(flow.apart.is_empty());
-    let volts = -flow.volts[net.pads[&PADS[1]] as usize];
+    let volts = -flow.volts(net.pads[&PADS[1]]);
     assert!((net.watts(&[(PADS[1], 1.0)], &flow) - volts).abs() < 1e-12);
     volts
 }
@@ -120,8 +120,8 @@ fn an_area_and_what_flows_in_it() {
     .concat();
     let board = board(&copper);
     let net = net(&board);
-    let flow = net.flow(&[(PADS[1], 2.0)], PADS[0], None);
-    let sheet = &net.sheets[0];
+    let flow = net.flow(&[(PADS[1], 2.0)], PADS[0]);
+    let sheet = &net.sheets()[0];
     let currents = sheet.currents(&flow);
     // All of it crosses each line through the area and through the tracks.
     for (x, high) in [(2.5, 0.5), (15.0, 10.0), (25.0, 10.0), (40.0, 10.0), (47.0, 0.5)] {
@@ -139,9 +139,9 @@ fn an_area_and_what_flows_in_it() {
 #[test]
 fn pads_without_a_way_are_named() {
     let net = net(&board(&track((0.0, 0.0), (20.0, 0.0), 0.25, "F.Cu")));
-    let flow = net.flow(&[(PADS[1], 1.0)], PADS[0], None);
+    let flow = net.flow(&[(PADS[1], 1.0)], PADS[0]);
     assert_eq!(flow.apart, [PADS[1]]);
-    assert!(flow.volts.iter().all(|v| v.abs() < 1e-12));
+    assert!((0..net.size() as u32).all(|n| flow.volts(n).abs() < 1e-12));
 }
 
 #[test]
@@ -155,7 +155,7 @@ fn warmth_is_where_the_current_is() {
         + &track((50.0, 10.0), (50.0, 0.0), 1.0, "F.Cu");
     let net = net(&board(&copper));
     let takes = [(PADS[1], 2.0)];
-    let flow = net.flow(&takes, PADS[0], None);
+    let flow = net.flow(&takes, PADS[0]);
     let warms = net.warms(&flow);
     let all: f64 = warms.iter().map(|w| w.2).sum();
     assert!((all / net.watts(&takes, &flow) - 1.0).abs() < 0.03, "{all}");
@@ -172,11 +172,10 @@ fn the_ways_between_pads_are_those_of_a_current() {
     let own = board(&copper);
     let number = own.nets.iter().position(|n| n == "+5V").unwrap();
     let ways = Picture::new(&own).ways(NetId(number as u32), 20.0, &[vec![PADS[0]], vec![PADS[1]]]).unwrap();
-    assert_eq!(ways.len(), 4);
+    assert_eq!(ways.len(), 1);
     // Solder at both ends.
-    near(-1.0 / ways[1], ohms(&copper) + 2e-4, 0.002);
-    near(ways[0], -ways[1], 1e-9);
+    near(1.0 / ways[0].2, ohms(&copper) + 2e-4, 0.002);
     // Nothing leads from one to the other.
     let ways = Picture::new(&board("")).ways(NetId(number as u32), 20.0, &[vec![PADS[0]], vec![PADS[1]]]).unwrap();
-    assert_eq!(ways[1], 0.0);
+    assert_eq!(ways, []);
 }

@@ -120,7 +120,12 @@ pub(crate) fn outputs(v: &View, rails: &Rails, part: u32) -> Vec<Output> {
     for bond in coils {
         let Some(far) = v.roles.other_side(bond.from) else { continue };
         let switching = v.net(bond.to);
-        if !is_input(rails.of(v.net(far))) {
+        // Some measure their current in a small resistor before the coil.
+        let is_behind = v.on(v.net(far)).iter().any(|&r| {
+            let other = v.roles.other_side(r).filter(|_| v.part(r.part).kind == Kind::Resistor);
+            other.is_some_and(|o| is_input(rails.of(v.net(o)))) && v.on(v.net(far)).iter().any(|r| r.part == part)
+        });
+        if !is_input(rails.of(v.net(far))) && !is_behind {
             add(End::Pad(bond.to), v.net(far), true, false);
             continue;
         }
@@ -225,11 +230,18 @@ fn divided(b: &Builder, rails: &Rails, net: NetId, goal: u32) -> Option<f64> {
     Some(m[0][n] / m[0][0]).filter(|part| b.is_loose && *part >= 0.0 || (1e-3..0.9999).contains(part))
 }
 
+/// Whether an output is below ground: its net is called so, or what it takes is.
+fn is_below(b: &Builder, rails: &Rails, o: &Output) -> bool {
+    let v = &b.view;
+    let takes = || o.inputs.iter().find_map(|&r| rails.volts(v.net(r)));
+    v.intent.net(o.sense).volts.or_else(takes).is_some_and(|w| w < 0.0)
+}
+
 /// The voltage that the resistors at the feedback pin set.
 fn by_feedback(b: &Builder, rails: &Rails, o: &Output, known: known::Regulator) -> Option<f64> {
     let v = &b.view;
     let held = known.feedback?;
-    let names = ["FB", "VFB", "ADJ", "FEEDBACK", "FB+", "ADJUST"];
+    let names = ["FB", "VFB", "ADJ", "FEEDBACK", "FB+", "ADJUST", "CINV", "GND/ADJ", "ADJ/GND", "VADJ"];
     let mut pins =
         v.pads(o.part).filter(|&r| is_called(&v.pin(r), &names) && v.net(r) != NetId::NONE);
     let net = v.net(pins.next()?);
@@ -242,8 +254,9 @@ fn by_feedback(b: &Builder, rails: &Rails, o: &Output, known: known::Regulator) 
         Way::Adjust => held / (1.0 - part),
         _ => held / part,
     };
+    let volts = if is_below(b, rails, o) { -volts } else { volts };
     // One that is broken makes as much as it can.
-    if b.is_loose { Some(volts) } else { (volts < 200.0).then_some(volts) }
+    if b.is_loose { Some(volts) } else { (volts.abs() < 200.0).then_some(volts) }
 }
 
 /// The net where a regulator sends its set current through a resistor.
@@ -255,7 +268,7 @@ pub(crate) fn set_net(v: &View, part: u32) -> Option<NetId> {
 }
 
 /// The voltage that a set current makes at the resistors from there to ground.
-fn by_current(b: &Builder, o: &Output, known: known::Regulator) -> Option<f64> {
+fn by_current(b: &Builder, rails: &Rails, o: &Output, known: known::Regulator) -> Option<f64> {
     let v = &b.view;
     let net = set_net(v, o.part)?;
     let ohms = |e: &crate::Element| {
@@ -268,9 +281,7 @@ fn by_current(b: &Builder, o: &Output, known: known::Regulator) -> Option<f64> {
     // Several share one resistor to stand side by side.
     let count = v.on(net).iter().filter(|r| set_net(v, r.part) == Some(net)).count().max(1);
     let volts = known.feedback? * count as f64 / sum;
-    // Those for voltages below ground have a name for it.
-    let is_below = v.intent.net(o.sense).volts.is_some_and(|w| w < 0.0);
-        (sum > 0.0 && (b.is_loose || volts < 200.0)).then_some(if is_below { -volts } else { volts })
+    (sum > 0.0 && (b.is_loose || volts < 200.0)).then_some(if is_below(b, rails, o) { -volts } else { volts })
 }
 
 /// Whether the pin that turns a regulator on is held at ground.
@@ -381,9 +392,10 @@ impl Builder<'_> {
         // What the part itself says counts, as the name of a net is only a wish.
         let fixed =
             known::fixed_volts(v.footprint(part).value()).filter(|_| !o.is_one_of_many && !is_chip);
+        let fixed = fixed.map(|w| if is_below(self, rails, o) { -w.abs() } else { w });
         let divided = known
             .and_then(|k| match k.way {
-                Way::Set => by_current(self, o, k),
+                Way::Set => by_current(self, rails, o, k),
                 _ => by_feedback(self, rails, o, k),
             })
             .filter(|_| !o.is_one_of_many);
@@ -478,7 +490,7 @@ impl Builder<'_> {
         const LIMIT: f64 = 8.0;
         let Some(known) = known else { return Default::default() };
         let volts = |b: &Builder| match known.way {
-            Way::Set => by_current(b, o, known),
+            Way::Set => by_current(b, rails, o, known),
             _ => by_feedback(b, rails, o, known),
         };
         let Some(before) = volts(self) else { return Default::default() };

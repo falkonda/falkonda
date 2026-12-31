@@ -926,6 +926,7 @@ impl Parts {
         match self.pins[pin] {
             Pin::High => true,
             Pin::Low => false,
+            Pin::Part(part) => part > 127,
             _ if is_analog => false,
             _ if is_watched => self.around[p] >> k & 1 != 0,
             Pin::Up => true,

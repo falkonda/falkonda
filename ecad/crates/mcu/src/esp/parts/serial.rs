@@ -1,13 +1,16 @@
-//! The two serial ports.
+//! The two serial ports, or three.
 
 use super::{HZ, Parts, base, due, source};
 use std::collections::VecDeque;
 
 /// Bytes that wait, on each side.
 const ROOM: usize = 128;
-/// The numbers of the signals of the first port, and how far those of the second are away.
-const LINE: u8 = 6;
-const NEXT: u8 = 3;
+/// The signals of their lines, and where each has its registers and its clock.
+pub const LINES: [u8; 3] = [6, 9, 129];
+const PORTS: [u32; 3] = [base::UART, base::UART + 0x1000, base::MORE_SERIAL];
+pub const CLOCKS: [u32; 3] = [base::CLOCKS + 0x04, base::CLOCKS + 0x10, base::CLOCKS + 0x1F4];
+const DUES: [usize; 3] = [due::SERIAL, due::SERIAL + 1, due::MORE_SERIAL];
+const SOURCES: [u8; 3] = [source::UART, source::UART + 1, source::MORE_SERIAL];
 
 /// What the port tells of.
 mod tells {
@@ -40,13 +43,13 @@ pub struct Serial {
 
 impl Parts {
     fn port(which: usize) -> u32 {
-        base::UART + which as u32 * 0x1000
+        PORTS[which]
     }
 
     /// Ticks of a bit.
     fn bit(&self, which: usize) -> f64 {
         let at = Self::port(which);
-        let clock = self.get(base::CLOCKS + 4 + which as u32 * 0x0C);
+        let clock = self.get(CLOCKS[which]);
         let from = match clock >> 20 & 3 {
             1 => self.speeds().usual,
              2 => self.speeds().own,
@@ -55,7 +58,7 @@ impl Parts {
         let (a, b) = (f64::from(clock & 63), f64::from(clock >> 6 & 63));
         let by = f64::from((clock >> 12 & 0xFF) + 1) + if a > 0.0 { b / a } else { 0.0 };
         let div = self.get(at + 0x14);
-        let div = f64::from(div & 0xFFF) + f64::from(div >> 20 & 15) / 16.0;
+        let div = f64::from(div & 0xF_FFFF) + f64::from(div >> 20 & 15) / 16.0;
         div.max(1.0) * by * HZ as f64 / from
     }
 
@@ -71,7 +74,7 @@ impl Parts {
     }
 
     pub(super) fn see_serials(&mut self, now: u64) {
-        for k in 0..2 {
+        for k in 0..PORTS.len() {
             self.plan_serial(k, now);
         }
     }
@@ -88,13 +91,13 @@ impl Parts {
         if s.quiet_at != 0 {
             at = at.min(s.quiet_at);
         }
-        self.set_due(due::SERIAL + which, at.max(now.min(at)));
+        self.set_due(DUES[which], at.max(now.min(at)));
     }
 
     /// Takes the next byte that waits and sends it.
     fn send_next(&mut self, which: usize, at: u64) {
         let (bits, has_parity, stops) = self.shape(which);
-        let is_seen = self.is_listened(LINE + which as u8 * NEXT);
+        let is_seen = self.is_listened(LINES[which]);
         let step = self.bit(which);
         let Some(byte) = self.serials[which].out.pop_front() else {
             self.serials[which].sends = None;
@@ -144,12 +147,12 @@ impl Parts {
                 *next += step as u64;
             }
             s.level = level;
-            self.put_signal(LINE + which as u8 * NEXT, level, at);
+            self.put_signal(LINES[which], level, at);
         }
     }
 
     /// A byte has come in.
-    fn take(&mut self, which: usize, byte: u8, now: u64) {
+    pub(super) fn take(&mut self, which: usize, byte: u8, now: u64) {
         let conf = self.get(Self::port(which) + 0x64);
         let quiet = (self.bit(which) * f64::from(conf >> 2 & 0x3FF)) as u64;
         let s = &mut self.serials[which];
@@ -197,7 +200,7 @@ impl Parts {
     /// Looks at a pin in the middle of a bit that comes in.
     fn hear_bit(&mut self, which: usize, at: u64) {
         let (bits, has_parity, _) = self.shape(which);
-        let level = self.input(LINE + which as u8 * NEXT);
+        let level = self.input(LINES[which]);
         let step = self.bit(which) as u64;
         let whole = 1 + bits + u32::from(has_parity) + 1;
         let Some((mut line, left, _)) = self.serials[which].comes else { return };
@@ -242,6 +245,11 @@ impl Parts {
         self.plan_serial(0, now);
     }
 
+    /// Bytes that have come in and nobody has read.
+    pub(super) fn waiting(&self, which: usize) -> u32 {
+        self.serials[which].into.len() as u32
+    }
+
     pub(super) fn is_quiet(&self) -> bool {
         self.serials[0].sends.is_none()
     }
@@ -257,7 +265,7 @@ impl Parts {
             s.tells |= tells::EMPTY;
         }
         let is_on = s.tells & self.get(at + 0x0C) != 0;
-        self.raise(source::UART + which as u8, is_on);
+        self.raise(SOURCES[which], is_on);
     }
 
     pub(super) fn read_serial(&mut self, which: usize, k: u32, now: u64) -> u32 {
@@ -273,7 +281,7 @@ impl Parts {
             0x08 => self.serials[which].tells & self.get(at + 0x0C),
             0x1C => {
                 let s = &self.serials[which];
-                let hears = u32::from(self.input(LINE + which as u8 * NEXT));
+                let hears = u32::from(self.input(LINES[which]));
                 (s.into.len() as u32).min(255)
                     | hears << 15
                     | (s.out.len() as u32) << 16
@@ -311,7 +319,7 @@ impl Parts {
                 }
                 // It sends nothing but holds the line, as long as the program wants.
                 let level = value >> 6 & 1 == 0;
-                self.put_signal(LINE + which as u8 * NEXT, level, now);
+                self.put_signal(LINES[which], level, now);
             }
             _ => self.set(at + k, value),
         }
@@ -319,10 +327,10 @@ impl Parts {
     }
 
     pub(super) fn start_serials(&mut self, now: u64) {
-        for k in 0..2 {
+        for k in 0..PORTS.len() {
             let typed = std::mem::take(&mut self.serials[k].typed);
             self.serials[k] = Serial { typed, typed_at: now, ..Serial::default() };
-            self.put_signal(LINE + k as u8 * NEXT, true, now);
+            self.put_signal(LINES[k], true, now);
             self.plan_serial(k, now);
         }
     }

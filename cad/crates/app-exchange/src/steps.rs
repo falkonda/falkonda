@@ -34,7 +34,8 @@ use kern_script::Kernel;
 use rayon::prelude::*;
 use std::collections::{BTreeSet, HashMap};
 use std::sync::Arc;
-use std::time::{Duration, Instant};
+use crate::pace::{Pace, Tick};
+use std::time::Duration;
 
 mod again;
 mod measured;
@@ -42,8 +43,10 @@ mod apart;
 mod went;
 mod piece;
 mod places;
+mod rib;
 mod seek;
 mod thin;
+mod winds;
 
 type Made = app_engine::Solid;
 
@@ -56,7 +59,8 @@ struct Maker<'a> {
     sums: Sums,
     past: Past<'a>,
     engine: Arc<Engine>,
-    begun: Instant,
+    pace: Pace,
+    begun: Tick,
     most: Duration,
     /// Steps whose reach was measured on the solid.
     seen: Vec<String>,
@@ -82,11 +86,15 @@ struct Maker<'a> {
     /// How many bodies of the state at hand could not be read. What is built has them too, and nothing to hold them against.
     missing: usize,
     sizes: HashMap<app_engine::Key, Measure>,
+    /// Whether something was led along a helix.
+    winds: bool,
     report: Report,
     /// The steps of the part that belong to a line of the report.
     of: Vec<(usize, std::ops::RangeInclusive<u32>)>,
 }
 
+use thin::{Thin, Walls};
+use cadmpeg_ir::design::options::BodyForm;
 /// One way to say a step: what is added to the part.
 type Way = Vec<Does>;
 const WAYS: usize = 72;
@@ -101,7 +109,7 @@ const NO_MATCH: &str = "Steps of this kind have no match here.";
 /// For a solid without steps, as long as it is not there. When all solids are, it is what it was in the file.
 const BROUGHT: &str = "A solid that was brought into the file there, too.";
 const NO_PLANE: &str = "Its plane is not known.";
-/// Stands for the body that the step before in the same way has made.
+/// Stands for the step before in the same way.
 const BEFORE: u32 = u32::MAX;
 
 /// The part with one way to say a step added to it, the numbers of its new steps, and what comes of it.
@@ -112,6 +120,8 @@ fn tried(engine: &Engine, part: &Part, w: &Way, name: &str, how: &Order) -> Opti
     for d in w {
         let mut d = d.clone();
         if let (Does::Combine(c), Some(last)) = (&mut d, ids.last()) { for b in &mut c.with { if b.step == BEFORE { b.step = *last; } } }
+        // a sweep goes along the first step of the way, with the drawing in the one before
+        if let (Does::Sweep(c), [first, .., last] | [first @ last]) = (&mut d, &ids[..]) { if c.along == BEFORE { c.along = *first; } if c.of == BEFORE { c.of = *last; } }
         ids.push(p.add(d));
     }
     for (i, id) in ids.iter().enumerate() { let label = p.free_name(&if i > 0 { format!("{name} {}", i + 1) } else { name.to_string() }); if let Some(s) = p.step_mut(*id) { s.name = label; } }
@@ -140,9 +150,8 @@ fn order<'a>(ir: &'a CadIr, scope: &DesignScope) -> (Vec<&'a Feature>, usize) {
 }
 
 /// Makes a part out of a design.
-pub fn part(ir: &CadIr, scope: &DesignScope, name: &str, most: Duration, tell: &dyn Fn(usize, usize, &str)) -> (Part, Report) {
-    let solids = Solids::default();
-    let mut m = maker(ir, scope, name, most, &solids);
+pub fn part(ir: &CadIr, scope: &DesignScope, solids: &Solids, name: &str, most: Duration, tell: &dyn Fn(usize, usize, &str)) -> (Part, Report) {
+    let mut m = maker(ir, scope, name, most, solids);
     m.run(scope, tell);
     m.finish(scope);
     m.behind();
@@ -154,7 +163,8 @@ fn maker<'a>(ir: &'a CadIr, scope: &'a DesignScope, name: &str, most: Duration, 
     part.params = sums.params.clone();
     let engine = Arc::new(Engine::default());
     let built = Arc::new(engine.build(&part, &Order::default()).unwrap_or_else(|| empty(&engine)));
-    let mut m = Maker { begun: Instant::now(), most, lost: Duration::ZERO, seen: vec![], ir, sums, past: Past::new(ir, scope, solids), engine, part, built, sits: HashMap::new(), planes: HashMap::new(), made: HashMap::new(), axes: HashMap::new(), extra: BTreeSet::new(), spent: vec![], ahead: None, skins: 0, was: vec![], sure: true, missing: 0, sizes: HashMap::new(), report: Report::default(), of: vec![] };
+    let pace = Pace::start();
+    let mut m = Maker { begun: pace.now(), pace, most, lost: Duration::ZERO, seen: vec![], ir, sums, past: Past::new(ir, scope, solids), engine, part, built, sits: HashMap::new(), planes: HashMap::new(), made: HashMap::new(), axes: HashMap::new(), extra: BTreeSet::new(), spent: vec![], ahead: None, skins: 0, was: vec![], sure: true, missing: 0, sizes: HashMap::new(), winds: false, report: Report::default(), of: vec![] };
     for l in std::mem::take(&mut m.sums.lost) { m.report.notes.push(format!("The sum of {l} has no match here, so it is a plain number.")); }
     m
 }
@@ -183,10 +193,8 @@ impl Maker<'_> {
     fn take(&mut self, p: Part, b: Arc<Built>) { self.part = p; self.built = b; }
     fn bodies(&self) -> &[Made] { &self.built.bodies }
     fn measure(&mut self, b: &Made) -> Option<Measure> {
-        if let Some(m) = self.sizes.get(&b.key) { return Some(*m); }
-        let m = Measure::of(&b.body).ok()?;
-        self.sizes.insert(b.key, m);
-        Some(m)
+        let m = if let Some(m) = self.sizes.get(&b.key) { *m } else { let m = Measure::of(&b.body).ok()?; self.sizes.insert(b.key, m); m };
+        Some(Measure { wavy: self.winds, ..m })
     }
     /// Whether what is built is what the file has.
     fn same(&mut self, b: &Built, want: &[Solid]) -> bool {
@@ -332,11 +340,14 @@ impl Maker<'_> {
         let Ok(data) = text(&l) else { return How::Lost("Its triangles could not be made into a solid.".into()) };
         let id = p.add(Does::File(st::File { name: format!("{name}.step"), data: Arc::new(data), seen: true }));
         let label = p.free_name(name);
-        if let Some(s) = p.step_mut(id) { s.name = label; s.note = "Triangles from the file, made into a solid with flat faces.".into(); }
+        if let Some(s) = p.step_mut(id) { s.name = label; s.note = "Triangles from the file, made into a solid.".into(); }
         let Some(b) = self.build(&p).filter(|b| b.steps.iter().any(|s| s.id == id && matches!(s.is, Is::Fine))) else { return How::Lost("Its triangles could not be made into a solid.".into()) };
         self.take(p, b);
         self.was.extend(l);
-        How::Solid(format!("It was a mesh of triangles. Now it is a solid with {faces} flat faces."))
+        How::Solid(match self.past.meshes().iter().flatten().map(|m| m.3).sum::<usize>() {
+            0 => format!("It was a mesh of triangles. Now it is a solid with {faces} flat faces."),
+            round => format!("It was a mesh of triangles. Now it is a solid with {faces} faces, {round} of them round."),
+        })
     }
 
     // ---- one step after the other ----
@@ -380,11 +391,12 @@ impl Maker<'_> {
             }
             // In SolidWorks a thread is a mark on a round face, and the hole is as wide as the drill for it. So it is in the solid here.
             Op::Thread(t) if !t.spec.modeled.as_ref().is_some_and(|m| self.sums.is(m)) => return self.report.add(&name, How::Left("It marks a thread and does not change the solid.".into())),
+            Op::Curve(c) if let Some(how) = self.bow(&name, &f.id, c) => return self.report.add(&name, how),
             Op::Mesh(_) => { let how = self.mesh(&name); return self.report.add(&name, how); }
             Op::Place(_) | Op::PlaceSet(_) | Op::Joint(_) | Op::RigidGroup(_) => return self.report.add(&name, How::Left("It places components. They stand where Fusion has them.".into())),
             _ => {}
         }
-        if self.begun.elapsed() > self.most {
+        if self.pace.since(self.begun) > self.most {
             // The solid at the end is put in place of all that is left. Even to read the solids in between takes too long.
             self.sure = false;
             return self.report.add(&name, How::Lost(TOO_LONG.into()));
@@ -438,7 +450,16 @@ impl Maker<'_> {
         let kept = (self.part.clone(), self.built.clone());
         self.ahead = Some(want.map_or_else(|| self.past.now().0, |w| w.to_vec()));
         let mut ways: Vec<Way> = match &f.definition.operation {
-            Op::Extrude(e) => { let l = self.extrude(e, want, name, &f.id, false); self.apart(l, &e.output, want) }
+            Op::Extrude(e) => {
+                // A thin wall has the same setting here. Only what that cannot say is drawn as a wall.
+                let l = self.extrude(e, want, name, &f.id, Walls::Own);
+                let mut l = self.apart(l, &e.output, want);
+                l.extend(self.two_walls(e));
+                l.truncate(WAYS);
+                if !l.is_empty() && let Ok(ids) = self.pass(&l, want, name) { return Ok(ids); }
+                let l = self.extrude(e, want, name, &f.id, Walls::Told);
+                self.apart(l, &e.output, want)
+            }
             Op::Revolve(e) => { let l = self.revolve(e, want); self.apart(l, &e.output, want) }
             Op::Primitive(p) => { let l = self.primitive(p); self.apart(l, &p.output, want) }
             Op::Fillet(e) => self.fillet(e, want),
@@ -449,6 +470,8 @@ impl Maker<'_> {
             Op::Combine(c) => self.combine(c),
             Op::Split(s) => self.split(s),
             Op::Pattern(p) => self.pattern(p, &f.id),
+            Op::Rib(e) => self.rib(e, &f.id),
+            Op::HelicalSweep(e) => { self.winds = true; let l = self.coil(e); self.apart(l, &e.output, want) }
             Op::Extract(x) => self.double(target(&x.source), want),
             Op::Sweep(s) => self.sweep(s, want),
             Op::Loft(l) => self.loft(l),
@@ -469,12 +492,12 @@ impl Maker<'_> {
             (Err(why), Op::Extrude(e)) if want.is_some() => {
                 let more: Vec<Way> = self.measured(e, want.unwrap_or_default()).into_iter().filter(|w| !seen.contains(w)).collect();
                 let more = self.apart(more, &e.output, want);
-                let begun = Instant::now();
+                let begun = self.pace.now();
                 let r = if more.is_empty() { Err(why) } else { self.pass(&more, want, name).inspect(|_| self.seen.push(name.into())).map_err(|_| why) };
                 // It may be a thin wall without a mark that says so.
                 match r {
-                    Err(why) if begun.elapsed() < EACH / 4 => {
-                        let l = self.extrude(e, want, name, &f.id, true);
+                    Err(why) if self.pace.since(begun) < EACH / 4 => {
+                        let l = self.extrude(e, want, name, &f.id, Walls::Guessed);
                         let mut l = self.apart(l, &e.output, want);
                         l.truncate(WAYS);
                         if l.is_empty() { Err(why) } else { self.pass(&l, want, name).map_err(|_| why) }
@@ -494,15 +517,15 @@ impl Maker<'_> {
         // They are looked at in their order all the same, so it is always the first one that fits which counts.
         let mut left = &ways[..];
         let mut made = vec![];
-        let begun = Instant::now();
+        let begun = self.pace.now();
         loop {
             if made.is_empty() {
                 if left.is_empty() { break; }
                 let (now, later) = left.split_at(if left.len() == ways.len() { 1 } else { rayon::current_num_threads().clamp(1, left.len()) });
                 left = later;
-                if begun.elapsed() > EACH { worst.get_or_insert(TOO_LONG.into()); break; }
-                made = self.tries(now, name, EACH.saturating_sub(begun.elapsed()).max(EACH / 4));
-                if made.iter().any(Option::is_none) && begun.elapsed() > EACH / 4 { worst.get_or_insert(TOO_LONG.into()); }
+                if self.pace.since(begun) > EACH { worst.get_or_insert(TOO_LONG.into()); break; }
+                made = self.tries(now, name, EACH.saturating_sub(self.pace.since(begun)).max(EACH / 4));
+                if made.iter().any(Option::is_none) && self.pace.since(begun) > EACH / 4 { worst.get_or_insert(TOO_LONG.into()); }
                 made.reverse();
             }
             let Some(Some((p, ids, b))) = made.pop() else { continue };
@@ -518,7 +541,7 @@ impl Maker<'_> {
     /// Builds the part with each of these ways, side by side. What takes longer than `most` is left alone: some rounds keep the
     /// kernel busy for minutes, and cannot be stopped from outside. Its thread ends with the program.
     fn tries(&self, ways: &[Way], name: &str, most: Duration) -> Vec<Option<Try>> {
-        let begun = Instant::now();
+        let begun = self.pace.now();
         let all: Vec<_> = ways.iter().map(|w| {
             let (engine, part, w, name, how) = (self.engine.clone(), self.part.clone(), w.clone(), name.to_string(), Order::default());
             let stop = how.cancel.clone();
@@ -526,7 +549,7 @@ impl Maker<'_> {
             let made = std::thread::Builder::new().stack_size(16 << 20).spawn(move || { let _ = say.send(tried(&engine, &part, &w, &name, &how)); });
             made.ok().map(|_| (hear, stop))
         }).collect();
-        all.into_iter().map(|h| { let (hear, stop) = h?; let r = hear.recv_timeout(most.saturating_sub(begun.elapsed())); if r.is_err() { stop.cancel(); } r.ok()? }).collect()
+        all.into_iter().map(|h| { let (hear, stop) = h?; let r = self.pace.hear(&hear, most.saturating_sub(self.pace.since(begun))); if r.is_err() { stop.cancel(); } r.ok()? }).collect()
     }
     /// For looking into a step that came out different.
     fn tell(&mut self, name: &str, p: &Part, ids: &[u32], b: &Built, want: &[Solid]) {
@@ -774,18 +797,24 @@ impl Maker<'_> {
     }
 
     // ---- the steps ----
-    fn extrude(&mut self, e: &Extrude, want: Option<&[Solid]>, name: &str, id: &FeatureId, thin: bool) -> Vec<Way> {
+    fn extrude(&mut self, e: &Extrude, want: Option<&[Solid]>, name: &str, id: &FeatureId, thin: Walls) -> Vec<Way> {
         let mut result = self.result(&e.output);
         // The other side of a cut: what lies around the drawing goes.
         if result == Blend::Cut && e.outside.as_ref().is_some_and(|o| self.sums.is(o)) { result = Blend::Common; }
         let lean = |m: &Self, a: Option<&cadmpeg_ir::design::dimension::Dimension<cadmpeg_ir::scalar::Angle>>| a.and_then(|a| m.sums.angle(a)).filter(|t| t.v.abs() > 1e-9);
         let taper = lean(self, e.draft.as_ref().and_then(|d| d.end.as_ref()));
         let other = lean(self, e.draft.as_ref().and_then(|d| d.start.as_ref()));
-        let mut looks_at: Vec<(Sit, Option<Vec<st::Region>>)> = match self.walls(e, name) { Some(l) => l.into_iter().map(|s| (s, None)).collect(), None => self.profile(target(&e.profile)) };
-        if thin { looks_at.clear(); }
-        if (thin || e.output.body.is_none() && looks_at.len() == 1) && want.is_some() { looks_at.extend(self.maybe_walls(e, name, id, thin).into_iter().map(|s| (s, None))); }
+        let guess = thin == Walls::Guessed;
+        let mut looks_at: Vec<(Sit, Option<Vec<st::Region>>, Option<Thin>)> = if thin == Walls::Own { self.own_walls(e, name, id) } else {
+            let plain = |l: Vec<Sit>| l.into_iter().map(|s| (s, None, None));
+            let mut l: Vec<_> = match self.walls(e, name) { Some(l) => plain(l).collect(), None => self.profile(target(&e.profile)).into_iter().map(|(s, p)| (s, p, None)).collect() };
+            if guess { l.clear(); }
+            if (guess || e.output.body.is_none() && l.len() == 1) && want.is_some() { l.extend(plain(self.maybe_walls(e, name, id, guess))); }
+            l
+        };
         let mut ways = vec![];
-        for (sit, picked) in looks_at.drain(..) {
+        for (sit, picked, wall) in looks_at.drain(..) {
+            let before = ways.len();
             let mut d = vec3(sit.plane.z_axis.as_raw());
             match &e.direction { Some(ExtrudeDirection::ProfileNormal { reversed: Some(r) }) if self.sums.is(r) => d = -d, Some(ExtrudeDirection::Along { direction, .. }) => { let Some(v) = direction.resolved.as_ref().map(|v| vec3(v.as_raw())) else { continue }; if v.cross(d).norm() > 1e-7 { continue; } d = v; } _ => {} }
             let up = d.dot(sit.frame.z()) > 0.0;
@@ -832,7 +861,7 @@ impl Maker<'_> {
             let v = self.part.values();
             let mut looks: Vec<f64> = vec![];
             for (h, to, along) in spans.iter().take(4) { let h = v.num(h).unwrap_or(1.0); let s = if *along == up { 1.0 } else { -1.0 }; for k in [0.02, 0.3, 0.7, 0.98] { looks.push(s * h * k * if *to == To::Both { 0.5 } else { 1.0 }); if *to == To::Both { looks.push(-s * h * k * 0.5); } } }
-            let guess = if picked.is_none() || regions.list.len() > 1 { self.seen(&sit, &regions, &looks, want) } else { vec![] };
+            let guess = if wall.is_none() && (picked.is_none() || regions.list.len() > 1) { self.seen(&sit, &regions, &looks, want) } else { vec![] };
             let mut shapes: Vec<Vec<st::Region>> = picked.into_iter().filter(|p| !p.is_empty()).collect();
             if !guess.is_empty() && !shapes.contains(&guess) { shapes.push(guess); }
             shapes.push(vec![]);
@@ -856,6 +885,8 @@ impl Maker<'_> {
                     ways.splice(0..0, pairs);
                 }
             }
+            // a wall along the lines is a setting of the step itself
+            if let Some(w) = &wall { for d in ways[before..].iter_mut().flatten() { if let Does::Extrude(e) = d { w.put(e); } } }
             let turned: Vec<Way> = ways.iter().filter(|w| w.len() == 1).filter(|w| !matches!(&w[0], Does::Extrude(e) if matches!(e.to, To::Both | To::Face(_)))).cloned().map(|mut w| { if let Does::Extrude(e) = &mut w[0] { e.flip = !e.flip; } w }).collect();
             ways.extend(turned);
         }
@@ -869,6 +900,13 @@ impl Maker<'_> {
         let deg = |m: &Self, l: &Limit<cadmpeg_ir::scalar::Angle>| match l { Limit::Amount(a) => m.sums.angle(a), Limit::AtOrigin => Some(Said::plain(0.0)), _ => None };
         let angle = match &e.span { None => Some(Said::plain(360.0)), Some(Span::Between { start, end }) => deg(self, end).filter(|_| matches!(**start, Limit::AtOrigin)), Some(Span::Symmetric { amount: Some(a), measure, .. }) => self.sums.angle(a).map(|a| if *measure == Some(SymmetricMeasure::Total) { a } else { a.times(2.0) }).filter(|a| a.v.abs() >= 360.0 - 1e-9), _ => None };
         let Some(angle) = angle.filter(|a| a.v.abs() > 1e-9) else { return ways };
+        // a wall along the lines
+        let walls = if let Some(BodyForm::Thin(w)) = &e.output.body { self.turned_walls(target(&e.profile), &w.thickness) } else { vec![] };
+        for (sit, wall) in walls {
+            let axes: Vec<Axis> = match said { Some((o, d)) => self.line(&sit, o, d).into_iter().collect(), None => self.spindles(&sit, want) };
+            let full = angle.v.abs() >= 360.0 - 1e-9;
+            for axis in axes { for flip in if full { &[false][..] } else { &[false, true] } { let mut r = st::Revolve { of: sit.step, axis: axis.clone(), angle: angle.num(), flip: *flip, result: result.clone(), ..Default::default() }; wall.turn(&mut r); ways.push(vec![Does::Revolve(r)]); } }
+        }
         for (sit, picked) in self.profile(target(&e.profile)) {
             let axes: Vec<Axis> = match said { Some((o, d)) => self.line(&sit, o, d).into_iter().collect(), None => self.spindles(&sit, want) };
             let regions = sit.drawn.sketch.regions();
@@ -1164,6 +1202,13 @@ impl Maker<'_> {
         let edges: Vec<app_doc::Edge> = if way.is_empty() { self.edges(target(&s.path)).into_iter().filter_map(|p| if let Pick::Edge(e) = p { Some(e) } else { None }).collect() } else { vec![] };
         let mut ways = vec![];
         let told = self.profile(target(p));
+        // along a helix or another curve in space that is a step of its own
+        let bow = target(&s.path).iter().find_map(|q| if let PickTarget::FeatureResult(f) = &q.target { self.made.get(f)?.iter().copied().find(|k| self.part.step(*k).is_some_and(|s| matches!(s.does, Does::Curve(_)))) } else { None });
+        if let Some(along) = bow {
+            self.winds = true;
+            let of: Vec<u32> = if told.is_empty() { self.free().iter().filter(|s| !s.drawn.sketch.regions().list.is_empty()).map(|s| s.step).collect() } else { told.iter().map(|t| t.0.step).collect() };
+            return of.into_iter().flat_map(|of| [(false, false), (false, true), (true, false), (true, true)].map(|(put, axial)| vec![Does::Sweep(st::Sweep { of, along, put, axial, result: result.clone(), ..Default::default() })])).collect();
+        }
         if told.is_empty() || way.is_empty() && edges.is_empty() { return self.swept(told, &result); }
         for (sit, picked) in told {
             let (along, lines) = match way.first() {
@@ -1183,12 +1228,17 @@ impl Maker<'_> {
         ways
     }
 
-    /// Without a word about the drawings of a sweep they are ones that nothing has used yet, most likely the last two.
-    fn swept(&mut self, told: Vec<(Sit, Option<Vec<st::Region>>)>, result: &Blend) -> Vec<Way> {
+    /// Drawings that nothing has used yet, the last one first.
+    fn free(&self) -> Vec<Sit> {
         let used: BTreeSet<u32> = self.part.steps.iter().flat_map(|s| s.uses()).collect();
         let mut free: Vec<Sit> = self.sits.values().filter(|s| !used.contains(&s.step) && self.part.step(s.step).is_some_and(|q| !q.off)).cloned().collect();
         free.sort_by_key(|s| std::cmp::Reverse(s.step));
         free.truncate(4);
+        free
+    }
+    /// Without a word about the drawings of a sweep they are ones that nothing has used yet, most likely the last two.
+    fn swept(&mut self, told: Vec<(Sit, Option<Vec<st::Region>>)>, result: &Blend) -> Vec<Way> {
+        let free = self.free();
         let of: Vec<Sit> = if told.is_empty() { free.iter().filter(|s| !s.drawn.sketch.regions().list.is_empty()).cloned().collect() } else { told.into_iter().map(|t| t.0).collect() };
         let mut ways = vec![];
         for s in &of { for by in free.iter().filter(|b| b.step != s.step) { ways.push(vec![Does::Sweep(st::Sweep { of: s.step, shapes: vec![], along: by.step, lines: vec![], edges: vec![], result: result.clone(), ..Default::default() })]); } }
@@ -1228,7 +1278,7 @@ impl Maker<'_> {
         // Without a name it is all of them.
         if named.is_empty() { named = self.bodies().iter().map(|b| b.id).collect(); }
         let [TransformStep::Scale { center: Some(Locus::Centroid), factors: Some(by) }] = &t.transformation.steps[..] else { return vec![] };
-        let mut size = |k| self.sums.len(k).filter(|k| k.v > 0.0).map(|k| k.times(100.0).num());
+        let size = |k| self.sums.len(k).filter(|k| k.v > 0.0).map(|k| k.times(100.0).num());
         let sized = match by {
             ScaleFactors::Uniform(k) => size(k).map(|size| st::Move { size, ..Default::default() }),
             // along the axes of the part
@@ -1407,5 +1457,66 @@ mod tests {
         for l in &m.report.steps { assert_eq!(l.how == How::Behind, l.name != "T", "{}", m.report); }
         assert!(m.report.short().contains("3 are only to look at"), "{}", m.report.short());
         assert!(m.part.steps.iter().any(|s| matches!(s.does, Does::File(_)) && !s.off));
+    }
+
+    /// Goes through a file up to the first step that `change` makes another one of, with the solid of what `made` makes of our own
+    /// step in place of that in the file. Gives what the step has become.
+    fn changed(file: &str, change: impl Fn(&Op) -> Option<Op>, made: impl Fn(&mut Does)) -> Does {
+        let bytes = std::fs::read(format!("{}/tests/data/{file}", env!("CARGO_MANIFEST_DIR"))).unwrap();
+        let (_, d) = crate::decode(&bytes).unwrap();
+        let ir = d.ir();
+        let (scope, solids) = (crate::main_scope(ir).unwrap(), Solids::default());
+        let mut m = maker(ir, scope, "changed", ALONE, &solids);
+        for f in order(ir, scope).0 {
+            let Some(op) = change(&f.definition.operation) else { m.step(f, &[]); continue };
+            let kept = (m.part.clone(), m.built.clone());
+            m.step(f, &[]);
+            let mut p = m.part.clone();
+            let last = p.last; made(&mut p.step_mut(last).unwrap().does);
+            m.take(kept.0, kept.1);
+            let id = BodyId::from(cadmpeg_ir::ids::Identity::new("test:body:made#1").unwrap());
+            let want: Vec<Solid> = m.build(&p).unwrap().bodies.iter().map(|b| Solid { id: id.clone(), name: None, hidden: false, body: b.body.clone(), lay: None }).collect();
+            assert!(!want.is_empty(), "nothing was made");
+            let ways = match &op { Op::Extrude(e) => m.extrude(e, Some(&want), "Wall", &f.id, Walls::Own), Op::Revolve(e) => m.revolve(e, Some(&want)), _ => panic!("no such step") };
+            let ids = m.pass(&ways, Some(&want), "Wall").unwrap();
+            return m.part.step(*ids.last().unwrap()).unwrap().does.clone();
+        }
+        panic!("{file} has no such step")
+    }
+    fn wall(t: Thickness) -> Option<BodyForm> { Some(BodyForm::Thin(cadmpeg_ir::design::options::ThinWall { thickness: t, start: None, corner_round: None, ends: None })) }
+    fn long(v: f64) -> cadmpeg_ir::design::dimension::Dimension<cadmpeg_ir::scalar::PositiveLength> { cadmpeg_ir::design::dimension::Dimension::Literal(cadmpeg_ir::scalar::PositiveLength::new(v).unwrap()) }
+    #[test]
+    fn a_thin_wall_is_a_setting_of_the_step() {
+        for (t, stands, v) in [(Thickness::OneSide { value: Some(long(2.0)), side: None }, st::Stands::In, 2.0), (Thickness::OneSide { value: Some(long(2.0)), side: None }, st::Stands::Out, 2.0), (Thickness::Symmetric(long(3.0)), st::Stands::Middle, 3.0)] {
+            let does = changed("sldprt/plane_front_blind.SLDPRT", |o| if let Op::Extrude(e) = o { let mut e = e.clone(); e.output.body = wall(t.clone()); Some(Op::Extrude(e)) } else { None }, |d| if let Does::Extrude(e) = d { (e.thin, e.stands, e.shapes) = (Some(v.into()), stands.clone(), vec![]); });
+            let Does::Extrude(e) = &does else { panic!("{does:?}") };
+            assert!(e.thin == Some(v.into()) && e.stands == stands && !e.lines.is_empty(), "{e:?}");
+        }
+    }
+    /// Ribs of both programs are in no file here: what is told of one has to reach the step.
+    #[test]
+    fn a_rib_becomes_a_rib() {
+        use cadmpeg_ir::design::ops::swept::{Rib, RibGrowth};
+        let bytes = std::fs::read(format!("{}/tests/data/sldprt/plane_front_blind.SLDPRT", env!("CARGO_MANIFEST_DIR"))).unwrap();
+        let (_, d) = crate::decode(&bytes).unwrap();
+        let ir = d.ir();
+        let (scope, solids) = (crate::main_scope(ir).unwrap(), Solids::default());
+        let mut m = maker(ir, scope, "rib", ALONE, &solids);
+        m.run(scope, &|_, _, _| {});
+        let (f, e) = order(ir, scope).0.into_iter().find_map(|f| if let Op::Extrude(e) = &f.definition.operation { Some((f, e)) } else { None }).unwrap();
+        let sketch = m.part.steps.iter().find(|s| s.sketch().is_some()).unwrap().id;
+        for (growth, grows) in [(RibGrowth::InPlane, st::Grows::Along), (RibGrowth::Normal, st::Grows::Down)] {
+            let told = Rib { profile: e.profile.clone(), thickness: Some(Thickness::Symmetric(long(2.5))), growth: Some(growth), flipped: Some(cadmpeg_ir::design::dimension::Dimension::Literal(true)), extent: None, draft: None, thickness_at: None, root_fillet: None, extend_profile: None, boolean: None, native_options: Default::default(), source_settings: Default::default() };
+            let ways = m.rib(&told, &f.id);
+            assert_eq!(ways.len(), 2, "one for each side: {ways:?}");
+            let [Does::Rib(r)] = &ways[0][..] else { panic!("{ways:?}") };
+            assert!(r.of == sketch && r.t == 2.5.into() && r.grows == grows && r.stands == st::Stands::Middle && r.flip && !r.lines.is_empty(), "{r:?}");
+        }
+    }
+    #[test]
+    fn a_thin_wall_can_be_turned() {
+        let does = changed("sldprt/revolve_90_flipped.SLDPRT", |o| if let Op::Revolve(e) = o { let mut e = e.clone(); e.output.body = wall(Thickness::Symmetric(long(1.0))); Some(Op::Revolve(e)) } else { None }, |d| if let Does::Revolve(e) = d { (e.thin, e.shapes) = (Some(1.0.into()), vec![]); });
+        let Does::Revolve(e) = &does else { panic!("{does:?}") };
+        assert!(e.thin == Some(1.0.into()) && e.stands == st::Stands::Middle, "{e:?}");
     }
 }

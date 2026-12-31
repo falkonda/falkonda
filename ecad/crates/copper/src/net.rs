@@ -1,8 +1,8 @@
 //! All the copper of one net: a mesh for each layer, joined by vias and by the pads of parts.
 
-use crate::mesh::{Mesh, NONE, outline};
-use crate::reduce::{alone, reduce, thin};
-use crate::solve::{Solver, Web};
+use crate::memory::{Digest, Key, Memory};
+use crate::mesh::{Joined, Mesh, NONE, outline};
+use crate::pieces::{Node, Pieces};
 use ecad_board::{Board, Layer, NetId};
 use ecad_geom::{MM, Nm, Pt, Rect, pt};
 use ecad_poly::{Fit, PolySet, Segment, edges};
@@ -14,6 +14,7 @@ use ecad_signal::current::{Bar, Barrel, PLATING};
 use ecad_signal::{Known, Stack};
 use rayon::prelude::*;
 use std::collections::HashMap;
+use std::sync::Arc;
 
 /// How far a curve may be off.
 const ERROR: Nm = 5000;
@@ -29,38 +30,54 @@ const MOST: f64 = 600_000.0;
 /// The most of the smallest squares that fit into the box around the copper of a layer.
 const MOST_IN_BOX: f64 = 25e6;
 
-/// The part of all currents that may be left over. Drops are right to a much smaller part than what is
-/// known about copper.
-const GOOD: f64 = 1e-6;
+/// Meshes and what flows in them are worked out for copper that is so warm, in °C. What is warmer loses so
+/// much more for each degree, everywhere alike.
+const CELSIUS: f64 = 20.0;
+const PER_DEGREE: f64 = 0.00393;
+
+/// Currents are rounded to a part of all in their net: one over two to the power of this. So a change that
+/// means nothing to a net doesn't make all of it be worked out anew. Nobody knows currents any better.
+const ROUNDED: i32 = 16;
+/// Squares get larger by steps of one over this many of a doubling, so that they mostly stay when a net gets
+/// a bit more copper.
+const STEPS: f64 = 4.0;
 
 /// Inner copper of boards that say nothing about it. Many makers use half of the outer thickness if
 /// nothing else is ordered.
 const INNER: f64 = 0.0175;
 
-/// Between a pad and what stands on it, in siemens: a tenth of a milliohm, as solder has.
+/// What the solder of a pad leads, in siemens.
 const SOLDER: f64 = 1e4;
-
-/// In a web that is only thinned out, nodes with no more neighbours than this go.
-pub(crate) const NEIGHBOURS: usize = 10;
-/// Of more places than this on a net, only so many are linked with each other.
-const MANY: usize = 120;
-/// Links that are so much weaker than all others at both of their ends change nothing.
-const NOTHING: f64 = 1e-6;
 
 /// What all nets of a board have in common.
 pub struct Picture<'a> {
     pub board: &'a Board,
     pub stack: Stack,
     outlines: Outlines<'a>,
+    /// Everything with copper of each net, by its number.
+    items: Vec<Vec<Item<'a>>>,
+    pub memory: Arc<Memory>,
+}
+
+/// The copper of some nets on one layer.
+#[derive(Debug)]
+pub(crate) struct Poured {
+    pub copper: PolySet,
+    /// Stands for all of it.
+    pub key: Key,
+    /// How wide the narrowest track is.
+    narrowest: Nm,
+    /// The length of all its edges, in millimetres.
+    edges: f64,
 }
 
 /// The copper of a net on one layer.
 #[derive(Debug)]
 pub struct Sheet {
     pub layer: Layer,
-    pub mesh: Mesh,
-    /// The resistance of a square of any size.
-    pub ohms: f64,
+    pub mesh: Arc<Mesh>,
+    /// The resistance of a square of any size, at 20 °C.
+    ohms: f64,
     /// The node of each square. Squares under the same contact share one.
     pub nodes: Vec<u32>,
 }
@@ -76,42 +93,103 @@ pub struct Hole {
     pub(crate) nodes: (u32, u32),
 }
 
+/// Everything about the copper of a net that doesn't depend on what else is on the board.
+struct Web {
+    key: Key,
+    sheets: Vec<Sheet>,
+    holes: Vec<Hole>,
+    /// The nodes of the pads, in the order of the parts.
+    pads: Vec<u32>,
+    /// Which nodes hang together.
+    part: Vec<u32>,
+    pieces: Pieces,
+}
+
 /// The copper of a net, ready for any currents.
 pub struct Net {
     pub net: NetId,
-    pub sheets: Vec<Sheet>,
-    pub holes: Vec<Hole>,
     pub pads: HashMap<PadRef, u32>,
-    /// Which nodes hang together.
-    part: Vec<u32>,
-    solver: Solver,
+    pub celsius: f64,
+    web: Arc<Web>,
+    memory: Arc<Memory>,
 }
 
 /// What some currents do in the copper of a net.
 #[derive(Clone, Debug)]
 pub struct Flow {
-    /// Of each node, compared with the pad that everything comes from.
-    pub volts: Vec<f64>,
+    /// Stands for these currents in this copper.
+    pub key: Key,
+    /// Of each node, compared with the pad that everything comes from, at 20 °C.
+    cold: Arc<Vec<f64>>,
+    /// How much more is lost, as the copper is warmer.
+    more: f64,
     /// Pads that should get a current, but have no copper to the pad where it comes from.
     pub apart: Vec<PadRef>,
+}
+
+impl Flow {
+    /// How much more is lost than at 20 °C.
+    pub fn more(&self) -> f64 {
+        self.more
+    }
+
+    /// The voltage of a node, compared with the pad that everything comes from.
+    pub fn volts(&self, node: u32) -> f64 {
+        self.cold[node as usize] * self.more
+    }
+
+    /// The same currents in copper that is 20 °C warm.
+    pub fn cold(&self) -> Flow {
+        Flow { more: 1.0, ..self.clone() }
+    }
+}
+
+/// A mesh with the contacts on it.
+#[derive(Debug)]
+pub(crate) struct Meshed {
+    mesh: Arc<Mesh>,
+    joined: Joined,
 }
 
 /// The copper of a net on one layer, before it is said what it does to currents.
 pub(crate) struct Layered {
     pub layer: Layer,
-    pub mesh: Mesh,
-    pub links: Vec<(u32, u32, f64)>,
+    pub meshed: Arc<Meshed>,
     /// The node of each square, and after those of each contact.
     pub nodes: Vec<u32>,
+}
+
+impl Layered {
+    pub fn mesh(&self) -> &Mesh {
+        &self.meshed.mesh
+    }
+
+    pub fn links(&self) -> &[(u32, u32, f64)] {
+        &self.meshed.joined.links
+    }
+}
+
+/// All that makes up the copper of a net, before there are any squares.
+pub(crate) struct Plan {
+    /// Stands for all of it. Parts and pads count by what they are, not by their numbers.
+    pub key: Key,
+    layers: Vec<Arc<Poured>>,
+    contacts: Vec<Contact>,
+    pub pads: Vec<(PadRef, u32)>,
+    joints: Vec<Node>,
+    holes: Vec<Hole>,
 }
 
 /// The copper of a net, before it is said what it does to currents.
 pub(crate) struct Joints {
     pub count: u32,
+    /// Of each node the place, and a name that it keeps for as long as nothing about it changes.
+    pub nodes: Vec<Node>,
     pub layers: Vec<Layered>,
     /// Without their resistance.
     pub holes: Vec<Hole>,
-    pub pads: HashMap<PadRef, u32>,
+    /// The nodes of the pads, in the order of the plan.
+    pub pads: Vec<u32>,
 }
 
 /// How fine the squares are.
@@ -172,15 +250,66 @@ fn rim(shape: &Shape, apart: f64) -> Vec<Pt> {
     out
 }
 
+/// Everything about a shape that counts.
+fn describe(shape: &Shape, to: &mut Digest) {
+    match shape {
+        Shape::Circle { center, radius } => _ = to.all(&(1_u8, center, radius)),
+        Shape::Track { line, width } => _ = to.all(&(2_u8, line.a, line.b, width)),
+        Shape::Arc(arc) => _ = to.word(3).shown(arc),
+        Shape::Rect(r) => _ = to.all(&(4_u8, r.min, r.max)),
+        Shape::Polygon(ring) => _ = to.all(&(5_u8, ring)),
+        Shape::Area(area) => {
+            to.word(6);
+            describe_all(area.polygons(), to);
+        }
+        Shape::Group(shapes) => {
+            to.word(7).word(shapes.len() as u64);
+            shapes.iter().for_each(|s| describe(s, to));
+        }
+    }
+}
+
+/// Puts the places of all corners into a key.
+pub fn describe_all(polygons: &PolySet, to: &mut Digest) {
+    for p in &polygons.polygons {
+        to.word(p.holes.len() as u64);
+        for ring in p.rings() {
+            to.word(ring.len() as u64);
+            ring.iter().for_each(|p| _ = to.word(u64::from(p.x as u32) << 32 | u64::from(p.y as u32)));
+        }
+    }
+}
+
+/// The next of a few fixed sizes that is not smaller, from 1 on.
+fn next_size(size: f64) -> f64 {
+    ((size.max(1.0).log2() * STEPS).ceil() / STEPS).exp2()
+}
+
 impl<'a> Picture<'a> {
     pub fn new(board: &'a Board) -> Picture<'a> {
+        Picture::with(board, Arc::default())
+    }
+
+    /// Takes what didn't change since the last time from `memory`.
+    pub fn with(board: &'a Board, memory: Arc<Memory>) -> Picture<'a> {
         let mut stack = Stack::of(board);
         if stack.known == Known::Assumed {
             let last = stack.copper.len().saturating_sub(1);
             let inner = stack.copper.iter_mut().enumerate().filter(|c| c.0 != 0 && c.0 != last);
             inner.for_each(|c| c.1.thickness = INNER);
         }
-        Picture { board, stack, outlines: Outlines::without_rules(board, ERROR) }
+        let mut items = vec![Vec::new(); board.nets.len()];
+        for item in Item::all(board) {
+            if let Some(own) = item.net().and_then(|n| items.get_mut(n.0 as usize)) {
+                own.push(item);
+            }
+        }
+        Picture { board, stack, outlines: Outlines::without_rules(board, ERROR), items, memory }
+    }
+
+    /// Everything with copper of a net.
+    pub(crate) fn items(&self, net: NetId) -> &[Item<'a>] {
+        self.items.get(net.0 as usize).map_or(&[], |i| i)
     }
 
     /// Whether the net has areas on a board where none was ever filled, so that copper is missing.
@@ -190,9 +319,9 @@ impl<'a> Picture<'a> {
             && self.board.zones.iter().all(|z| z.fills.is_empty())
     }
 
-    /// The copper of a net on a layer, and how wide its narrowest track is.
-    pub(crate) fn copper(&self, items: &[Item<'a>], layer: Layer) -> (PolySet, Nm) {
-        let mut out = PolySet::new();
+    /// The copper of some things on a layer.
+    pub(crate) fn copper(&self, items: &[Item<'a>], layer: Layer) -> Arc<Poured> {
+        let mut all = PolySet::new();
         let mut narrowest = Nm::MAX;
         for &item in items.iter().filter(|i| i.layers(self.board).contains(layer)) {
             if matches!(item, Item::Pad(..) | Item::Via(_))
@@ -203,16 +332,22 @@ impl<'a> Picture<'a> {
             if let Item::Track(t) = item {
                 narrowest = narrowest.min(t.width);
             }
-            out.append(self.outlines.polygons(item, layer, 0, Fit::Inside));
+            all.append(self.outlines.polygons(item, layer, 0, Fit::Inside));
         }
-        out.simplify();
-        (out, narrowest)
+        let mut key = Digest::new("copper");
+        key.all(&narrowest);
+        describe_all(&all, &mut key);
+        let key = key.done();
+        self.memory.or(key, || {
+            all.simplify();
+            let edges = outline(&all);
+            Poured { copper: all, key, narrowest, edges }
+        })
     }
 
     /// The copper of a net on a layer.
     pub fn copper_of(&self, net: NetId, layer: Layer) -> PolySet {
-        let items: Vec<Item<'a>> = Item::all(self.board).filter(|i| i.net() == Some(net)).collect();
-        self.copper(&items, layer).0
+        self.copper(self.items(net), layer).copper.clone()
     }
 
     /// How near the copper of some nets comes to that of all others on the same layer, and where. `None`
@@ -223,7 +358,7 @@ impl<'a> Picture<'a> {
         let (own, others): (Vec<Item>, Vec<Item>) = all.into_iter().partition(is_own);
         let of = |layer: Layer| {
             let sides = |items: &[Item<'a>]| -> Vec<Segment> {
-                self.copper(items, layer).0.rings().flat_map(|r| edges(r)).collect()
+                self.copper(items, layer).copper.rings().flat_map(|r| edges(r)).collect()
             };
             let (own, others) = (sides(&own), sides(&others));
             let nearest = |a: &Segment| others.iter().map(|b| a.distance_sq(b)).min();
@@ -235,129 +370,119 @@ impl<'a> Picture<'a> {
 
     /// The copper of a net at a temperature. `None` if there is none.
     pub fn net(&self, net: NetId, celsius: f64) -> Option<Net> {
-        let Joints { count, layers, mut holes, pads } = self.joints(net, Fine::Tracks)?;
-        let mut links: Vec<(u32, u32, f64)> = Vec::new();
-        let mut sheets = Vec::new();
-        for Layered { layer, mesh, links: own, mut nodes } in layers {
-            let bar = Bar { width: 1.0, thickness: self.stack.thickness(layer), is_inner: false };
-            let ohms = bar.ohms_per_mm(celsius);
-            let node = |n: u32| nodes[n as usize];
-            links.extend(own.iter().map(|&(a, b, value)| (node(a), node(b), value / ohms)));
-            nodes.truncate(mesh.squares.len());
-            sheets.push(Sheet { layer, mesh, ohms, nodes });
-        }
-        for h in &mut holes {
-            h.ohms = h.barrel.ohms(celsius);
-            links.push((h.nodes.0, h.nodes.1, 1.0 / h.ohms));
-        }
-        let (part, ground) = held(count, &links);
-        let solver = Solver::new(Web::new(count as usize, &links, ground));
-        Some(Net { net, sheets, holes, pads, part, solver })
+        let plan = self.plan(net)?;
+        let mut key = Digest::new("net");
+        key.key(plan.key);
+        self.stack.copper.iter().for_each(|c| _ = key.number(c.thickness));
+        let key = key.done();
+        let web = self.memory.get(key).unwrap_or_else(|| {
+            let (web, made_of) = self.web(&plan, key);
+            let web = Arc::new(web);
+            self.memory.keep_with(key, &web, made_of);
+            web
+        });
+        let pads = plan.pads.iter().zip(&web.pads).map(|(p, node)| (p.0, *node)).collect();
+        Some(Net { net, pads, celsius, web, memory: self.memory.clone() })
     }
 
     /// How well the copper of a net leads a steady current between some places, each given by its pads on
-    /// the net: a row for each place, in siemens, with the sum of its links on the diagonal and the links
-    /// themselves below zero. Places that no copper joins have nothing between them.
-    pub fn ways(&self, net: NetId, celsius: f64, places: &[Vec<PadRef>]) -> Option<Vec<f64>> {
-        let (count, links) = self.ohmic(net, celsius, places)?;
-        Some(reduce(count as usize + places.len(), &links, count as usize))
-    }
-
-    /// The same as [`Picture::ways`] for any number of places, as links between them in siemens. Of very many,
-    /// some that are spread all over the board stand for those near them. `at` is where the places are.
-    pub fn web(&self, net: NetId, celsius: f64, places: &[Vec<PadRef>], at: &[Pt]) -> Option<Vec<(u32, u32, f64)>> {
-        let (count, links) = self.ohmic(net, celsius, places)?;
-        let (first, all) = (count as usize, places.len());
-        let chosen: Vec<usize> = if all <= MANY { (0..all).collect() } else { spread(at, MANY) };
-        let mut out: Vec<(u32, u32, f64)> = Vec::new();
-        // The chosen ones become the last nodes, and all others are only copper.
-        let mut place: Vec<u32> = (0..(first + all) as u32).collect();
-        let mut rank = vec![usize::MAX; all];
-        chosen.iter().enumerate().for_each(|(i, &p)| rank[p] = i);
-        let mut inner = count;
-        for (p, rank) in rank.iter().enumerate() {
-            place[first + p] = match *rank {
-                usize::MAX => {
-                    inner += 1;
-                    inner - 1
-                }
-                rank => (first + all - chosen.len() + rank) as u32,
-            };
-        }
-        let turned: Vec<(u32, u32, f64)> =
-            links.iter().map(|l| (place[l.0 as usize], place[l.1 as usize], l.2)).collect();
-        let n = chosen.len();
-        let table = reduce(first + all, &turned, first + all - n);
-        for i in 0..n {
-            for j in i + 1..n {
-                let value = -table[i * n + j];
-                if value > NOTHING * table[i * n + i].min(table[j * n + j]) {
-                    out.push((chosen[i] as u32, chosen[j] as u32, value));
-                }
-            }
-        }
-        if n < all {
-            let (size, thinned) = thin(first + all, &links, first, NEIGHBOURS);
-            let own = alone(size, all, &thinned);
-            for p in (0..all).filter(|&p| rank[p] == usize::MAX && own[p] > 0.0) {
-                let nearest = chosen.iter().min_by(|a, b| at[**a].distance(at[p]).total_cmp(&at[**b].distance(at[p])));
-                out.extend(nearest.map(|&c| (p as u32, c as u32, own[p])));
-            }
-        }
-        Some(out)
-    }
-
-    /// All links of the copper of a net with its places behind it.
-    fn ohmic(&self, net: NetId, celsius: f64, places: &[Vec<PadRef>]) -> Option<(u32, Vec<(u32, u32, f64)>)> {
-        let Joints { count, layers, holes, pads } = self.joints(net, Fine::Tracks)?;
+    /// the net: links between two places each, in siemens, as if nothing else were there. Places that no
+    /// copper joins have none.
+    pub fn ways(&self, net: NetId, celsius: f64, places: &[Vec<PadRef>]) -> Option<Vec<(u32, u32, f64)>> {
+        let plan = self.plan(net)?;
+        let Joints { count, nodes: mut spots, layers, holes, pads } = self.joints(&plan, Fine::Tracks);
         let mut links: Vec<(u32, u32, f64)> = Vec::new();
-        for Layered { layer, links: own, nodes, .. } in &layers {
-            let bar = Bar { width: 1.0, thickness: self.stack.thickness(*layer), is_inner: false };
+        for own in &layers {
+            let bar = Bar { width: 1.0, thickness: self.stack.thickness(own.layer), is_inner: false };
             let ohms = bar.ohms_per_mm(celsius);
-            links.extend(own.iter().map(|&(a, b, value)| (nodes[a as usize], nodes[b as usize], value / ohms)));
+            let node = |n: u32| own.nodes[n as usize];
+            links.extend(own.links().iter().map(|&(a, b, value)| (node(a), node(b), value / ohms)));
         }
         links.extend(holes.iter().map(|h| (h.nodes.0, h.nodes.1, 1.0 / h.barrel.ohms(celsius))));
+        let number: HashMap<PadRef, u32> = plan.pads.iter().zip(&pads).map(|(p, node)| (p.0, *node)).collect();
         for (own, place) in places.iter().zip(count..) {
-            links.extend(own.iter().filter_map(|r| pads.get(r)).map(|&n| (n, place, SOLDER)));
+            let nodes: Vec<u32> = own.iter().filter_map(|r| number.get(r).copied()).collect();
+            let at = nodes.first().map_or([0, 0], |&n| spots[n as usize].at);
+            spots.push(Node { at, name: 0 });
+            links.extend(nodes.into_iter().map(|n| (n, place, SOLDER)));
         }
-        Some((count, links))
+        let stays: Vec<u32> = (count..count + places.len() as u32).collect();
+        let pieces = Pieces::new(&spots, &links, &stays, &self.memory);
+        let all = pieces.left().filter(|l| l.2 > 0.0);
+        Some(all.map(|(a, b, value)| (a.min(b) - count, a.max(b) - count, value)).collect())
     }
 
-    /// The copper of a net with everything that hangs together in it. `None` if there is none.
-    pub(crate) fn joints(&self, net: NetId, fine: Fine) -> Option<Joints> {
-        let board = self.board;
-        let items: Vec<Item<'a>> = Item::all(board).filter(|i| i.net() == Some(net)).collect();
-        let layers: Vec<Layer> = self.stack.copper.iter().map(|c| c.layer).collect();
-        let copper: Vec<(PolySet, Nm)> =
-            layers.par_iter().map(|&layer| self.copper(&items, layer)).collect();
+    fn web(&self, plan: &Plan, key: Key) -> (Web, Vec<Arc<Meshed>>) {
+        let Joints { count, nodes: spots, layers, mut holes, pads } = self.joints(plan, Fine::Tracks);
+        let mut links: Vec<(u32, u32, f64)> = Vec::new();
+        let (mut sheets, mut made_of) = (Vec::new(), Vec::new());
+        for own in layers {
+            let bar = Bar { width: 1.0, thickness: self.stack.thickness(own.layer), is_inner: false };
+            let ohms = bar.ohms_per_mm(CELSIUS);
+            let node = |n: u32| own.nodes[n as usize];
+            links.extend(own.links().iter().map(|&(a, b, value)| (node(a), node(b), value / ohms)));
+            let mesh = own.meshed.mesh.clone();
+            let mut nodes = own.nodes;
+            nodes.truncate(mesh.squares.len());
+            nodes.shrink_to_fit();
+            sheets.push(Sheet { layer: own.layer, mesh, ohms, nodes });
+            made_of.push(own.meshed);
+        }
+        for h in &mut holes {
+            h.ohms = h.barrel.ohms(CELSIUS);
+            links.push((h.nodes.0, h.nodes.1, 1.0 / h.ohms));
+        }
+        let mut groups = Groups::new(count as usize);
+        links.iter().for_each(|l| groups.join(l.0, l.1));
+        let part = (0..count).map(|i| groups.of(i)).collect();
+        let pieces = Pieces::new(&spots, &links, &[], &self.memory);
+        (Web { key, sheets, holes, pads, part, pieces }, made_of)
+    }
 
+    /// All that makes up the copper of a net. `None` if there is none.
+    pub(crate) fn plan(&self, net: NetId) -> Option<Plan> {
+        let board = self.board;
+        let items = self.items(net);
+        let names: Vec<Layer> = self.stack.copper.iter().map(|c| c.layer).collect();
+        let layers: Vec<Arc<Poured>> = names.par_iter().map(|&layer| self.copper(items, layer)).collect();
+
+        let mut key = Digest::new("plan");
+        layers.iter().for_each(|l| _ = key.key(l.key));
         let mut contacts: Vec<Contact> = Vec::new();
+        let mut add = |key: &mut Digest, layer: usize, joint: usize, shape: Shape| {
+            key.all(&(layer, joint));
+            describe(&shape, key);
+            contacts.push(Contact { layer, joint: joint as u32, shape });
+        };
         let mut pads: Vec<(PadRef, u32)> = Vec::new();
-        let mut joints = 0_u32;
+        let mut joints: Vec<Node> = Vec::new();
         let mut holes = Vec::new();
         for (part, f) in board.footprints.iter().enumerate() {
             for (pad, p) in f.pads.iter().enumerate().filter(|(_, p)| p.net == net) {
                 let item = Item::Pad(f, p);
-                let on = layers.iter().enumerate();
+                let on = names.iter().enumerate();
                 let mut on = on.filter(|&(_, &l)| self.outlines.has_copper(item, l)).peekable();
                 if on.peek().is_none() {
                     continue;
                 }
                 for (layer, &l) in on {
                     let shape = Shape::Group(pad_copper(p, p.stack.on(l), ERROR));
-                    contacts.push(Contact { layer, joint: joints, shape });
+                    add(&mut key, layer, joints.len(), shape);
                 }
-                pads.push((PadRef { part: part as u32, pad: pad as u32 }, joints));
-                joints += 1;
+                pads.push((PadRef { part: part as u32, pad: pad as u32 }, joints.len() as u32));
+                let name = Digest::new("pad").all(&p.number).done().0;
+                joints.push(Node { at: [p.position.x, p.position.y], name });
             }
         }
+        key.word(pads.len() as u64);
         for v in board.vias.iter().filter(|v| v.net == net) {
             let hole = (f64::from(v.drill) / f64::from(MM)).max(0.05 + 2.0 * PLATING);
             let shape = Shape::Circle { center: v.position, radius: (v.drill / 2).max(FINEST) };
             let on = v.layers();
             let mut last: Option<Layer> = None;
-            for (layer, &l) in layers.iter().enumerate().filter(|(_, l)| on.contains(**l)) {
-                contacts.push(Contact { layer, joint: joints, shape: shape.clone() });
+            for (layer, &l) in names.iter().enumerate().filter(|(_, l)| on.contains(**l)) {
+                let joint = joints.len() as u32;
+                add(&mut key, layer, joints.len(), shape.clone());
                 if let Some(above) = last {
                     let barrel = Barrel {
                         hole: hole - 2.0 * PLATING,
@@ -366,54 +491,54 @@ impl<'a> Picture<'a> {
                         length: self.stack.distance(above, l).unwrap_or(0.2)
                             + (self.stack.thickness(above) + self.stack.thickness(l)) / 2.0,
                     };
-                    holes.push(Hole {
-                        at: v.position,
-                        barrel,
-                        from: above,
-                        to: l,
-                        ohms: 0.0,
-                        nodes: (joints - 1, joints),
-                    });
+                    key.number(barrel.hole).number(barrel.length);
+                    let nodes = (joint - 1, joint);
+                    holes.push(Hole { at: v.position, barrel, from: above, to: l, ohms: 0.0, nodes });
                 }
                 last = Some(l);
-                joints += 1;
+                let name = Digest::new("via").word(layer as u64).done().0;
+                joints.push(Node { at: [v.position.x, v.position.y], name });
             }
         }
-        if joints == 0 && copper.iter().all(|c| c.0.is_empty()) {
-            return None;
-        }
+        joints.iter().for_each(|j| _ = key.all(&j.at).word(j.name));
+        let is_empty = joints.is_empty() && layers.iter().all(|l| l.copper.is_empty());
+        (!is_empty).then(|| Plan { key: key.done(), layers, contacts, pads, joints, holes })
+    }
 
+    /// The copper of a net with everything that hangs together in it.
+    pub(crate) fn joints(&self, plan: &Plan, fine: Fine) -> Joints {
+        let Plan { layers: copper, contacts, .. } = plan;
         // How fine each layer has to be, and what can be paid for.
         let mut steps: Vec<f64> = copper
             .iter()
-            .map(|(copper, narrowest)| {
-                let bounds = copper.bounds();
+            .map(|own| {
+                let Rect { min, max } = own.copper.bounds();
                 let box_size = |a: Nm, b: Nm| (f64::from(b) - f64::from(a)).max(0.0);
-                let area =
-                    box_size(bounds.min.x, bounds.max.x) * box_size(bounds.min.y, bounds.max.y);
+                let area = box_size(min.x, max.x) * box_size(min.y, max.y);
                 let side = match fine {
                     Fine::Side(side) => f64::from(side),
                     Fine::Tracks => {
-                        (f64::from(*narrowest) / ACROSS).clamp(f64::from(FINEST), f64::from(STEP))
+                        let side = f64::from(own.narrowest) / ACROSS;
+                        side.clamp(f64::from(FINEST), f64::from(STEP))
                     }
                 };
-                side.max((area / MOST_IN_BOX).sqrt())
+                side * next_size((area / MOST_IN_BOX).sqrt() / side)
             })
             .collect();
-        let mut edges: Vec<f64> = copper.iter().map(|c| outline(&c.0)).collect();
+        let mut edges: Vec<f64> = copper.iter().map(|c| c.edges).collect();
         // Squares are small on both sides of the rim of a contact.
-        for c in &contacts {
+        for c in contacts {
             let Rect { min, max } = c.shape.bounds();
             edges[c.layer] +=
                 4.0 * (f64::from(max.x - min.x) + f64::from(max.y - min.y)) / f64::from(MM);
         }
         let count: f64 =
             edges.iter().zip(&steps).map(|(e, step)| PER_EDGE * e * f64::from(MM) / step).sum();
-        steps.iter_mut().for_each(|s| *s *= (count / MOST).max(1.0));
+        steps.iter_mut().for_each(|s| *s *= next_size(count / MOST));
 
         // Contacts that touch each other are one.
-        let mut groups = Groups::new(joints as usize);
-        let mut on_layer: Vec<Vec<usize>> = vec![Vec::new(); layers.len()];
+        let mut groups = Groups::new(plan.joints.len());
+        let mut on_layer: Vec<Vec<usize>> = vec![Vec::new(); copper.len()];
         contacts.iter().enumerate().for_each(|(i, c)| on_layer[c.layer].push(i));
         for own in &on_layer {
             let boxes: Vec<Rect> = own.iter().map(|&i| contacts[i].shape.bounds()).collect();
@@ -433,7 +558,7 @@ impl<'a> Picture<'a> {
         let bodies: Vec<(usize, Vec<(u32, Shape)>)> = on_layer
             .iter()
             .enumerate()
-            .filter(|(layer, _)| !copper[*layer].0.is_empty())
+            .filter(|(layer, _)| !copper[*layer].copper.is_empty())
             .map(|(layer, own)| {
                 let mut by_joint: Vec<(u32, Vec<Shape>)> = Vec::new();
                 let mut place: HashMap<u32, usize> = HashMap::new();
@@ -452,138 +577,133 @@ impl<'a> Picture<'a> {
             .into_par_iter()
             .map(|(layer, bodies)| {
                 let step = steps[layer];
-                let marks: Vec<Pt> =
-                    bodies.iter().flat_map(|(_, shape)| rim(shape, 2.0 * step)).collect();
-                let mesh = Mesh::new(&copper[layer].0, step as Nm, &marks);
                 let (numbers, shapes): (Vec<u32>, Vec<Shape>) = bodies.into_iter().unzip();
-                let joined = mesh.with_contacts(&shapes);
-                (layers[layer], mesh, numbers, joined)
+                let mut key = Digest::new("mesh");
+                key.key(copper[layer].key).number(step);
+                shapes.iter().for_each(|s| describe(s, &mut key));
+                let meshed = self.memory.or(key.done(), || {
+                    let marks: Vec<Pt> = shapes.iter().flat_map(|s| rim(s, 2.0 * step)).collect();
+                    let mesh = Mesh::new(&copper[layer].copper, step as Nm, &marks);
+                    let joined = mesh.with_contacts(&shapes);
+                    Meshed { mesh: Arc::new(mesh), joined }
+                });
+                (layer, meshed, numbers)
             })
             .collect();
 
-        let mut count = joints;
-        let mut out = Vec::new();
-        for (layer, mesh, numbers, joined) in meshes {
-            let mut nodes: Vec<u32> = joined
-                .under
-                .iter()
-                .map(|&contact| {
+        let mut nodes = plan.joints.clone();
+        let mut layers = Vec::new();
+        for (layer, meshed, numbers) in meshes {
+            let mesh = &meshed.mesh;
+            let under = meshed.joined.under.iter().zip(0..);
+            let mut own: Vec<u32> = under
+                .map(|(&contact, square)| {
                     if contact != NONE {
                         return numbers[contact as usize];
                     }
-                    count += 1;
-                    count - 1
+                    let (at, side) = (mesh.center(square), mesh.squares[square as usize].side);
+                    let name = Digest::default().word(layer as u64).word(u64::from(side)).done().0;
+                    nodes.push(Node { at: [at.x, at.y], name });
+                    nodes.len() as u32 - 1
                 })
                 .collect();
-            nodes.extend(numbers);
-            out.push(Layered { layer, mesh, links: joined.links, nodes });
+            own.extend(numbers);
+            layers.push(Layered { layer: self.stack.copper[layer].layer, meshed, nodes: own });
         }
+        let mut holes = plan.holes.clone();
         for h in &mut holes {
             h.nodes = (groups.of(h.nodes.0), groups.of(h.nodes.1));
         }
-        let pads = pads.into_iter().map(|(pad, joint)| (pad, groups.of(joint))).collect();
-        Some(Joints { count, layers: out, holes, pads })
+        let pads = plan.pads.iter().map(|p| groups.of(p.1)).collect();
+        Joints { count: nodes.len() as u32, nodes, layers, holes, pads }
     }
-}
-
-/// Some of many places, always the one that is furthest from all before.
-fn spread(at: &[Pt], count: usize) -> Vec<usize> {
-    let mut out = vec![0];
-    let mut far: Vec<f64> = at.iter().map(|p| p.distance(at[0])).collect();
-    while out.len() < count {
-        let Some(next) = (0..at.len()).max_by(|&a, &b| far[a].total_cmp(&far[b])).filter(|&n| far[n] > 0.0) else { break };
-        out.push(next);
-        far.iter_mut().zip(at).for_each(|(f, p)| *f = f.min(p.distance(at[next])));
-    }
-    out
-}
-
-/// Which nodes hang together, and the way to ground of each node: each piece of copper is held at
-/// one place, through which nothing flows in the end.
-fn held(count: u32, links: &[(u32, u32, f64)]) -> (Vec<u32>, Vec<f64>) {
-    let mut pieces = Groups::new(count as usize);
-    let mut all = vec![0.0; count as usize];
-    for &(a, b, value) in links.iter().filter(|l| l.0 != l.1) {
-        pieces.join(a, b);
-        all[a as usize] += value;
-        all[b as usize] += value;
-    }
-    let part: Vec<u32> = (0..count).map(|i| pieces.of(i)).collect();
-    let ground = (0..count as usize)
-        .map(|i| match (part[i] as usize == i, all[i] > 0.0) {
-            (true, true) => all[i],
-            (true, false) => 1.0,
-            _ => 0.0,
-        })
-        .collect();
-    (part, ground)
 }
 
 impl Net {
     /// The number of voltages that are solved for.
     pub fn size(&self) -> usize {
-        self.part.len()
+        self.web.part.len()
+    }
+
+    pub fn sheets(&self) -> &[Sheet] {
+        &self.web.sheets
+    }
+
+    pub fn holes(&self) -> &[Hole] {
+        &self.web.holes
+    }
+
+    /// How much more is lost than at 20 °C.
+    fn more(&self) -> f64 {
+        1.0 + PER_DEGREE * (self.celsius - CELSIUS)
     }
 
     /// Whether copper joins two pads.
     pub fn is_joined(&self, a: PadRef, b: PadRef) -> bool {
-        let part = |r: PadRef| self.pads.get(&r).map(|&n| self.part[n as usize]);
+        let part = |r: PadRef| self.pads.get(&r).map(|&n| self.web.part[n as usize]);
         part(a).is_some() && part(a) == part(b)
     }
 
     /// Whether copper joins the squares of a sheet to a pad, square by square.
     pub fn reaches<'s>(&'s self, sheet: &'s Sheet, pad: PadRef) -> impl Iterator<Item = bool> + 's {
-        let part = self.pads.get(&pad).map(|&n| self.part[n as usize]);
-        sheet.nodes.iter().map(move |&n| Some(self.part[n as usize]) == part)
+        let part = self.pads.get(&pad).map(|&n| self.web.part[n as usize]);
+        sheet.nodes.iter().map(move |&n| Some(self.web.part[n as usize]) == part)
     }
 
-    /// Currents that pads take out of the copper. All of it comes in at `from`. `before` is a flow
-    /// that is nearly the same, if there is one.
-    pub fn flow(&self, takes: &[(PadRef, f64)], from: PadRef, before: Option<Flow>) -> Flow {
-        let mut amps = vec![0.0; self.size()];
-        let mut apart = Vec::new();
+    /// Currents that pads take out of the copper. All of it comes in at `from`.
+    pub fn flow(&self, takes: &[(PadRef, f64)], from: PadRef) -> Flow {
+        let more = self.more();
         let Some(&source) = self.pads.get(&from) else {
-            return Flow { volts: amps, apart: takes.iter().map(|t| t.0).collect() };
+            let cold = Arc::new(vec![0.0; self.size()]);
+            let key = Digest::new("no flow").key(self.web.key).done();
+            return Flow { key, cold, more, apart: takes.iter().map(|t| t.0).collect() };
         };
+        let mut apart = Vec::new();
+        let all: f64 = takes.iter().map(|t| t.1.abs()).sum();
+        let grid = (all.max(1e-30).log2().ceil() - f64::from(ROUNDED)).exp2();
+        let mut own: Vec<(u32, f64)> = Vec::new();
         for &(pad, taken) in takes.iter().filter(|t| t.0 != from) {
             match self.pads.get(&pad) {
-                Some(&node) if self.is_joined(pad, from) => {
-                    amps[node as usize] -= taken;
-                    amps[source as usize] += taken;
-                }
+                Some(&node) if self.is_joined(pad, from) => own.push((node, (taken / grid).round() * grid)),
                 _ if taken != 0.0 => apart.push(pad),
                 _ => {}
             }
         }
-        let mut volts = match before {
-            Some(mut before) => {
-                // Each piece is at zero where it is held.
-                let held: Vec<f64> = self.part.iter().map(|&p| before.volts[p as usize]).collect();
-                before.volts.iter_mut().zip(held).for_each(|(v, held)| *v -= held);
-                self.solver.solve_until(before.volts, &amps, GOOD)
+        own.retain(|t| t.1 != 0.0);
+        own.sort_unstable_by_key(|t| (t.0, t.1.to_bits()));
+        let mut key = Digest::new("flow");
+        key.key(self.web.key).word(u64::from(source));
+        own.iter().for_each(|t| _ = key.word(u64::from(t.0)).number(t.1));
+        let key = key.done();
+        let cold = self.memory.or(key, || {
+            let mut amps = vec![0.0; self.size()];
+            for &(node, taken) in &own {
+                amps[node as usize] -= taken;
+                amps[source as usize] += taken;
             }
-            None => self.solver.solve_until(vec![0.0; amps.len()], &amps, GOOD),
-        };
-        let at_source = volts[source as usize];
-        volts.iter_mut().for_each(|v| *v -= at_source);
-        Flow { volts, apart }
+            let mut volts = self.web.pieces.solve(&amps);
+            let at_source = volts[source as usize];
+            volts.iter_mut().for_each(|v| *v -= at_source);
+            volts
+        });
+        Flow { key, cold, more, apart }
     }
 
     /// The current down through a via, in amperes.
     pub fn through(&self, hole: &Hole, flow: &Flow) -> f64 {
         let (from, to) = hole.nodes;
-        (flow.volts[from as usize] - flow.volts[to as usize]) / hole.ohms
+        (flow.cold[from as usize] - flow.cold[to as usize]) / hole.ohms
     }
 
     /// The voltage lost on the way down through a via.
     pub fn over(&self, hole: &Hole, flow: &Flow) -> f64 {
-        self.through(hole, flow) * hole.ohms
+        self.through(hole, flow) * hole.ohms * flow.more
     }
 
     /// The voltage on a layer. `None` where there is no copper.
     pub fn at(&self, p: Pt, layer: Layer, flow: &Flow) -> Option<f64> {
-        let sheet = self.sheets.iter().find(|s| s.layer == layer)?;
-        Some(flow.volts[sheet.nodes[sheet.mesh.at(p)? as usize] as usize])
+        let sheet = self.sheets().iter().find(|s| s.layer == layer)?;
+        Some(flow.volts(sheet.nodes[sheet.mesh.at(p)? as usize]))
     }
 
     /// Where the copper turns how many watts into heat, gathered in squares of a fifth of a
@@ -592,10 +712,10 @@ impl Net {
         const SIDE: Nm = 200_000;
         let on_sheet = |sheet: &Sheet| {
             let mut found: HashMap<(Nm, Nm), f64> = HashMap::new();
-            let volts = |n: u32| flow.volts[sheet.nodes[n as usize] as usize];
+            let volts = |n: u32| flow.cold[sheet.nodes[n as usize] as usize];
             for &(a, b, value) in &sheet.mesh.links {
                 let over = volts(a) - volts(b);
-                let watts = value / sheet.ohms * over * over / 2.0;
+                let watts = value / sheet.ohms * over * over * flow.more / 2.0;
                 for n in [a, b].into_iter().filter(|_| watts > 0.0) {
                     let at = sheet.mesh.center(n);
                     *found.entry((at.x.div_euclid(SIDE), at.y.div_euclid(SIDE))).or_default() +=
@@ -608,8 +728,8 @@ impl Net {
             let place = |((x, y), watts)| (sheet.layer, pt(middle(x), middle(y)), watts);
             found.into_iter().map(place).collect::<Vec<_>>()
         };
-        let mut out: Vec<(Layer, Pt, f64)> = self.sheets.par_iter().flat_map(on_sheet).collect();
-        for h in &self.holes {
+        let mut out: Vec<(Layer, Pt, f64)> = self.sheets().par_iter().flat_map(on_sheet).collect();
+        for h in self.holes() {
             let half = self.over(h, flow) * self.through(h, flow) / 2.0;
             out.extend([h.from, h.to].map(|layer| (layer, h.at, half)));
         }
@@ -618,7 +738,7 @@ impl Net {
 
     /// All that the copper turns into heat, in watts.
     pub fn watts(&self, takes: &[(PadRef, f64)], flow: &Flow) -> f64 {
-        let at = |r: &PadRef| self.pads.get(r).map_or(0.0, |&n| flow.volts[n as usize]);
+        let at = |r: &PadRef| self.pads.get(r).map_or(0.0, |&n| flow.volts(n));
         takes.iter().filter(|t| !flow.apart.contains(&t.0)).map(|(r, amps)| -at(r) * amps).sum()
     }
 }
@@ -629,7 +749,7 @@ impl Sheet {
         let step = self.mesh.step();
         let mut sum = vec![[0.0; 2]; self.nodes.len()];
         let mut open = vec![[0.0; 2]; self.nodes.len()];
-        let volts = |n: u32| flow.volts[self.nodes[n as usize] as usize];
+        let volts = |n: u32| flow.cold[self.nodes[n as usize] as usize];
         for &(a, b, value) in self.mesh.links.iter().filter(|l| l.2 > 0.0) {
             let (one, other) = (self.mesh.squares[a as usize], self.mesh.squares[b as usize]);
             let middle = |at: u32, side: u32| f64::from(2 * at + side) / 2.0;

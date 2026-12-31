@@ -222,6 +222,8 @@ const WORDS: &[(Command, &[Origin], &[&str])] = &[
     (Command::Fanout, &[], &["Fanout", "BGA escape", "Escape routing", "Dog bone", "Breakout"]),
     (Command::Fanout, &[Altium], &["Fanout Component"]),
     (Command::Fanout, &[OrCad], &["Create Fanout"]),
+    (Command::RoundOff, &[], &["Curved tracks", "Arcs", "Rounded traces"]),
+    (Command::RoundOff, &[KiCad], &["Fillet Tracks"]),
     (Command::Rows, &[], &["Via stitching", "Via fence", "Via shielding", "Stitching vias", "Guard ring"]),
     (Command::Label, &[KiCad, Altium, EasyEda], &["Net Label"]),
     (Command::Label, &[OrCad], &["Net Alias"]),
@@ -316,6 +318,22 @@ const WORDS: &[(Command, &[Origin], &[&str])] = &[
     (Command::Simulate, &[Altium], &["Power Analyzer", "PDN"]),
     (Command::Simulate, &[OrCad], &["IR Drop"]),
     (
+        Command::Encase,
+        &[],
+        &["Enclosure", "Housing", "Case", "STEP", "Openings", "Cutouts", "Mechanical check", "Collision", "Does it fit", "Lid", "Vents", "Heat in the case", "Thermal pad", "Fan"],
+    ),
+    (Command::Encase, &[Altium], &["MCAD CoDesigner"]),
+    (
+        Command::Ages,
+        &[],
+        &["Lifetime", "Wear", "MTBF", "Reliability", "Battery life", "Endurance", "Derating", "Worn out", "End of life", "Relay life"],
+    ),
+    (
+        Command::Shocks,
+        &[],
+        &["ESD", "Static discharge", "Electrostatic discharge", "Lightning", "Surge", "TVS diode", "IEC 61000-4-2", "Protection", "Flyback diode", "Freewheeling diode", "Snubber", "Back EMF"],
+    ),
+    (
         Command::Broken,
         &[],
         &["FMEA", "Failure modes", "Failure analysis", "Single fault", "Fault injection", "Test coverage", "Safety review"],
@@ -355,6 +373,11 @@ const WORDS: &[(Command, &[Origin], &[&str])] = &[
         &["Return path", "Return current", "Ground loop", "Loop area", "Current", "Way back"],
     ),
     (Command::Returns, &[Altium], &["Return Path"]),
+    (
+        Command::Pairs,
+        &[],
+        &["Skew", "Intra-pair skew", "Phase tuning", "Phase match", "Differential pair", "Fiber weave", "Glass weave", "Laminate", "Material"],
+    ),
     (
         Command::Analyzer,
         &[],

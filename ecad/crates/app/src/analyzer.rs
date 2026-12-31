@@ -13,7 +13,6 @@ use crate::ui::{Area, Side, Ui, id, text};
 use ecad_advice::Advisor;
 use ecad_antenna::{Band, Coil, Found, Model, NFC, Options, coils, find};
 use ecad_board::{Board, NetId};
-use ecad_channel::SURFACE;
 use ecad_geom::Pt;
 use ecad_roles::PadRef;
 use ecad_rules::Rules;
@@ -381,7 +380,7 @@ impl Known {
                     to,
                     step: None,
                     case: [None, None],
-                    surface: SURFACE,
+                    surface: self.advisor.lines.surface(),
                     listen: vec![middle],
                 };
                 let model = Model::new(&self.advisor, &self.board, copper, options)?;
@@ -467,7 +466,7 @@ impl Known {
             to: 3.1 * middle,
             step: None,
             case: [None, None],
-            surface: SURFACE,
+            surface: self.advisor.lines.surface(),
             listen: vec![2.0 * middle, 3.0 * middle],
         };
         let model = Model::new(&self.advisor, &self.board, copper, options)?;

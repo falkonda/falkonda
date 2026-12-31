@@ -1,4 +1,4 @@
-//! Runs a program on an ESP32-C6 without a board, beside a router, and shows what goes over the air:
+//! Runs a program on an ESP32 without a board, beside a router, and shows what goes over the air:
 //! `join flash.bin [seconds] [frames] [current] [internet] [phone] [real]`.
 
 use ecad_air::{World, net::Net, router::Settings};
@@ -13,7 +13,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let shows = has("frames");
     let file = std::fs::read(path)?;
     // Which chip it is for stands in the head of the program.
-    let model = if file.get(12) == Some(&5) { EspModel::C3 } else { EspModel::C6 };
+    let model = match file.get(12) {
+        _ if file.first() != Some(&0xE9) => EspModel::First,
+        Some(0) => EspModel::First,
+        Some(5) => EspModel::C3,
+        Some(9) => EspModel::S3,
+        _ => EspModel::C6,
+    };
     let mut esp = Esp::new(model, &file, 4 << 20, 40e6);
     let settings = Settings { has_internet: has("internet"), ..Settings::default() };
     let mut world = World::new(settings, Net::today());

@@ -41,7 +41,7 @@ fn sizes(name: &str) -> Option<usize> {
         | "xora" | "nxora" | "buf3a" | "inv3a" | "xor3a" | "nxor3a" | "dff" | "jkff" | "dffde"
         | "jkffde" | "srff" | "dltch" | "pullup" | "pulldn" | "constraint" => 1,
         "anda" | "nanda" | "ora" | "nora" | "and3a" | "nand3a" | "or3a" | "nor3a" | "ao" | "oa"
-        | "aoi" | "oai" | "logicexp" | "stim" => 2,
+        | "aoi" | "oai" | "logicexp" | "stim" | "rule" => 2,
         "pindly" => 3,
         _ => return None,
     })
@@ -242,6 +242,15 @@ impl<'a> Flattener<'a> {
                 });
                 let gives = gives.collect::<Result<_, _>>()?;
                 gate(Does::Logic { steps, gives, enable: None }, first, second)
+            }
+            "rule" => {
+                let (_, text) = card.text.split_once("rule:").ok_or("the part `RULE:` is missing")?;
+                let (rule, inputs, outputs) =
+                    crate::rule::Rule::read(text.split_whitespace()).ok_or("its rule can't be read")?;
+                if [inputs.len(), outputs.len()] != [first, second] {
+                    return Err(format!("its rule has {} inputs and {} outputs", inputs.len(), outputs.len()));
+                }
+                gate(Does::Rule(Box::new(rule)), first, second)
             }
             "pindly" => {
                 timings = 0;

@@ -22,6 +22,13 @@ impl Said {
         let sum = (self.sum.is_some() || o.sum.is_some()).then(|| { let t = |s: &Said| s.sum.clone().unwrap_or_else(|| exact(s.v)); format!("{} + ({})", t(self), t(o)) });
         Self { v: self.v + o.v, sum }
     }
+    /// Two numbers together, `*` or `/`.
+    pub fn by(&self, o: &Said, how: char) -> Self {
+        let sum = (self.sum.is_some() || o.sum.is_some()).then(|| { let t = |s: &Said| s.sum.as_ref().map_or_else(|| exact(s.v), |t| if t.chars().all(|c| c.is_alphanumeric() || c == '_') { t.clone() } else { format!("({t})") }); format!("{} {how} {}", t(self), t(o)) });
+        Self { v: if how == '/' { self.v / o.v } else { self.v * o.v }, sum }
+    }
+    /// What a function makes of it.
+    pub fn map(&self, f: impl Fn(f64) -> f64, name: &str) -> Self { Self { v: f(self.v), sum: self.sum.as_ref().map(|s| format!("{name}({s})")) } }
     pub fn times(&self, k: f64) -> Self { Self { v: self.v * k, sum: self.sum.as_ref().map(|s| format!("({s}) * {}", exact(k))) } }
 }
 
@@ -130,6 +137,7 @@ impl Sums {
     pub fn len<T: Copy + Into<f64>>(&self, d: &Dimension<T>) -> Option<Said> { self.take(d, 1.0) }
     pub fn angle<T: Copy + Into<f64>>(&self, d: &Dimension<T>) -> Option<Said> { self.take(d, 180.0 / std::f64::consts::PI) }
     pub fn take_count(&self, d: &Dimension<i64>) -> Option<Said> { match d { Dimension::Literal(v) => Some(Said::plain(*v as f64)), Dimension::Parameter(p) => self.said(p), Dimension::Negated(_) => None } }
+    pub fn count_of<T: Copy + Into<f64>>(&self, d: &Dimension<T>) -> Option<Said> { self.take(d, 1.0) }
     pub fn count(&self, d: &Dimension<u32>) -> Option<Said> { self.take(d, 1.0) }
     pub fn is(&self, d: &Dimension<bool>) -> bool {
         let of = |p: &ParameterId| matches!(self.all.get(p).and_then(|p| p.value.as_ref()), Some(ParameterValue::Boolean(true)));

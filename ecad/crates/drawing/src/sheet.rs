@@ -227,9 +227,9 @@ impl Sheet {
         };
         cell(0.0, 154.0, 0, "Title", &about.name, 7.0);
         cell(154.0, 180.0, 0, "Revision", &about.revision, 5.0);
-        cell(0.0, 52.0, 1, "Board", &about.made_of, LARGE);
+        cell(0.0, 52.0, 1, about.what, &about.made_of, LARGE);
         cell(52.0, 78.0, 1, "Unit", "mm", LARGE);
-        cell(78.0, 104.0, 1, "Scale", &scale.text(), LARGE);
+        cell(78.0, 104.0, 1, "Scale", &if about.is_to_scale { scale.text() } else { "none".to_owned() }, LARGE);
         cell(104.0, 143.0, 1, "Drawn by", &about.company, LARGE);
         cell(143.0, 180.0, 1, "Date", &about.date, LARGE);
         cell(0.0, 104.0, 2, "Drawing", title, LARGE);
@@ -247,6 +247,13 @@ impl Sheet {
             doubts: Vec::new(),
             change: change.clone(),
         }
+    }
+
+    /// The sheet as it is, with nothing more to come.
+    pub fn finish(self) -> crate::Drawing {
+        let Sheet { key, canvas, title, paper, size, scale, pieces, hidden, doubts, .. } = self;
+        let (scene, words) = canvas.finish();
+        crate::Drawing { key, title, paper, size, scale, pieces, hidden, doubts, scene, words }
     }
 
     /// Draws something that is there by itself, where it would be or where a person put it.

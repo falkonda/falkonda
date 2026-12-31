@@ -289,13 +289,6 @@ impl Writer {
                 let q = self.flops(&set, &clear, &i[1], &i[..1]).remove(0);
                 self.both_ways(unit, q, set, clear);
             }
-            Does::Turn { when } => {
-                let (set, clear) = (self.low(&i[3], when), self.low(&i[4], when));
-                let clock = if when { self.one(&i[2..3], not(&i[2])) } else { i[2].clone() };
-                let (name, q) = (self.new("Uturn"), self.new("q"));
-                let _ = writeln!(self.text, "{name} jkff(1) vcc vss {set} {clear} {clock} {} {} {q} $d_nc takes io", i[0], i[1]);
-                self.both_ways(unit, q, set, clear);
-            }
             Does::Keep { follows } => {
                 let held = if follows {
                     let (name, q) = (self.new("Uhold"), self.new("q"));
@@ -307,23 +300,15 @@ impl Writer {
                 let enable = self.one(&i[..1], not(&i[0]));
                 self.lets(&held, &enable, &unit.outputs[0], false);
             }
-            Does::Decode { is_turned } => {
+            Does::Decode => {
                 let on = format!("{} & ~{} & ~{}", i[0], i[1], i[2]);
-                let sign = if is_turned { "" } else { "~" };
-                let says = (0..unit.outputs.len()).map(|k| format!("{sign}({on} & {})", is(&i[3..], k))).collect();
+                let says = (0..unit.outputs.len()).map(|k| format!("~({on} & {})", is(&i[3..], k))).collect();
                 self.gives(unit, &i, says);
             }
-            Does::Choose { lets_go } => {
+            Does::Choose => {
                 let bits = (1..i.len()).find(|n| i.len() == 1 + n + (1 << n)).unwrap_or(1);
                 let ways = (0..1 << bits).map(|k| format!("({} & {})", is(&i[1..=bits], k), i[1 + bits + k]));
                 let value = format!("(~{} & {})", i[0], any(ways));
-                if lets_go {
-                    let (node, enable) = (self.one(&i, value), self.one(&i[..1], not(&i[0])));
-                    for (out, is_turned) in unit.outputs.iter().zip([false, true]) {
-                        self.lets(&node, &enable, out, is_turned);
-                    }
-                    return;
-                }
                 self.gives(unit, &i, vec![value.clone(), format!("~{value}")]);
             }
             Does::Count { to, clears_at_once } => {
@@ -360,10 +345,13 @@ impl Writer {
                 }
                 self.gives(unit, &[before.clone()], vec![before.clone(), not(&before)]);
             }
-            Does::Store => {
+            Does::Store { clears } => {
                 let inner = self.row(hi, &i[2], &i[1], i[0].clone(), 8);
-                let outer = self.flops(hi, hi, &i[3], &inner);
-                let enable = self.one(&i[4..5], not(&i[4]));
+                let (clear, enable) = match clears {
+                    true => (i[4].clone(), hi.to_owned()),
+                    false => (hi.to_owned(), self.one(&i[4..5], not(&i[4]))),
+                };
+                let outer = self.flops(hi, &clear, &i[3], &inner);
                 for (node, out) in outer.iter().zip(&unit.outputs) {
                     self.lets(node, &enable, out, false);
                 }
@@ -439,6 +427,17 @@ impl Writer {
                     self.logic(&i, &[(node.clone(), format!("~{} & {}", i[0], is(&i[1..], k)))], "late");
                     let at = self.count;
                     let _ = writeln!(self.text, "Nway{at} w{at} vss one opens dgtlnet={node}\nSway{at} p{a} p{b} w{at} vss way");
+                }
+            }
+            Does::Rule((_, rule)) => {
+                let nodes: Vec<String> = unit.outputs.iter().map(|_| self.new("o")).collect();
+                let name = self.new("Urule");
+                let _ = write!(self.text, "{name} rule({},{}) vcc vss {}", i.len(), nodes.len(), i.join(" "));
+                let _ = writeln!(self.text, " {} late io rule: {rule}", nodes.join(" "));
+                for (out, node) in unit.outputs.iter().zip(&nodes) {
+                    if let Out::Pin(pin) = out {
+                        self.output(*pin, node, false);
+                    }
                 }
             }
             // The others are no logic chips: they drive motors and lamps.
@@ -528,6 +527,7 @@ mod tests {
         let mut seen = 0;
         for unit in units {
             let mut memory = Memory::default();
+            let is_ruled = matches!(unit.does, Does::Rule(_));
             for (k, all) in history.iter().enumerate() {
                 let given: Vec<bool> = unit.inputs.iter().map(|p| match p {
                     Pin::Always(is_high) => *is_high,
@@ -535,6 +535,13 @@ mod tests {
                 }).collect();
                 let drives = unit.react(&given, &mut memory);
                 let time = (k as f64 + 0.9) * STEP;
+                // Open both ways at once, such a chip hears itself and holds what it says.
+                let drives_inputs = unit.outputs.iter().zip(&drives).filter(|(o, d)| {
+                    matches!(o, Out::Pin(p) if unit.inputs.contains(p)) && **d != ecad_bench::logic::Drive::Off
+                });
+                if is_ruled && 2 * drives_inputs.count() > unit.outputs.len() {
+                    break;
+                }
                 for (out, drive) in unit.outputs.iter().zip(&drives) {
                     use ecad_bench::logic::Drive;
                     let (pin, wanted) = match (*out, drive) {
@@ -563,7 +570,12 @@ mod tests {
     fn all_chips_do_what_the_board_says() {
         let all: Vec<&str> = names().collect();
         let wrong: Vec<String> = all.par_iter().filter_map(|name| {
-            let name = if name.len() >= 4 && name.starts_with('4') { (*name).to_owned() } else { format!("74HC{name}") };
+            let is_whole = name.starts_with(|c: char| c.is_ascii_alphabetic()) || name.len() >= 4 && name.starts_with('4');
+            let name = match is_whole {
+                true if name.starts_with('4') => (*name).to_owned(),
+                true => format!("74{name}"),
+                false => format!("74HC{name}"),
+            };
             compare(&name).err().map(|e| format!("{name}: {e}"))
         }).collect();
         assert!(all.len() > 100);

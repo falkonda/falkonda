@@ -1,6 +1,7 @@
 //! Sleep. In light sleep all stands still but the small part that stays on, and goes on afterwards as if
 //! nothing had been. From deep sleep the program begins anew.
 
+use super::super::model::Model;
 use super::{Parts, base, due, source};
 
 const WANTS: u32 = 0x120;
@@ -16,7 +17,7 @@ const CLEAR: u32 = 0x168;
 
 /// What can wake it, as the registers count it.
 mod by {
-    /// Levels of the first eight pins.
+    /// Levels of the first eight pins, and of the ones that the older chips choose.
     pub const FIRST_PINS: u32 = 1 << 1;
     pub const PINS: u32 = 1 << 2;
     pub const CLOCK: u32 = 1 << 4;
@@ -90,12 +91,18 @@ impl Parts {
 
     /// Everything that would wake it now, whether it may or not.
     fn wakers(&self) -> u32 {
-        let levels = self.levels();
+        let levels = self.levels() as u32;
         let first = self.get(base::ALWAYS + 0x40);
         let (chosen, wanted) = (first >> 15 & 0xFF, first >> 23 & 0xFF);
         let mut out = 0;
         if chosen & !(levels ^ wanted) != 0 {
             out |= by::FIRST_PINS;
+        }
+        if self.model() == Model::S3 {
+            out |= self.s3_pins_wake();
+        }
+        if self.model() == Model::First {
+            out |= self.older_pins_wake();
         }
         if self.pins_wake() {
             out |= by::PINS;
@@ -132,9 +139,13 @@ impl Parts {
         if why == 0 {
             return false;
         }
-        if why & by::FIRST_PINS != 0 {
+        if self.model() == Model::S3 {
+            self.s3_woke(why & by::FIRST_PINS != 0);
+        } else if self.model() == Model::First {
+            self.older_woke(why & by::FIRST_PINS != 0);
+        } else if why & by::FIRST_PINS != 0 {
             let at = base::ALWAYS + 0x40;
-            let (conf, levels) = (self.get(at), self.levels());
+            let (conf, levels) = (self.get(at), self.levels() as u32);
             let right = conf >> 15 & !(levels ^ conf >> 23) & 0xFF;
             self.set(at, conf & !0xFF | right);
         }

@@ -173,12 +173,16 @@ fn bus_entries(r: &mut Report) {
         let Some(net) = nets.get(isle.whole) else { continue };
         for (entry, bus) in buses {
             let of_bus = &facts.isles[facts.sheets[isle.sheet].isle[bus]];
-            let Some(whole) = nets.get(of_bus.whole).filter(|_| of_bus.is_bus) else { continue };
+            if !of_bus.is_bus {
+                continue;
+            }
+            // A bus without a name has no members.
+            let whole = nets.get(of_bus.whole);
             // The bus can know the net by another of its names.
             let called = |i: &usize| facts.isles[*i].island.drivers.iter().map(|d| d.name.as_str());
             let mut names = facts.wholes[&isle.whole].iter().flat_map(called);
             let bus_name = of_bus.names.first().and_then(|d| facts.wiring.buses.get(&d.name));
-            if whole.members.contains(&net.name)
+            if whole.is_some_and(|w| w.members.contains(&net.name))
                 || bus_name.is_some_and(|b| names.any(|n| b.members.contains(n)))
             {
                 continue;
@@ -188,7 +192,7 @@ fn bus_entries(r: &mut Report) {
             let message = format!(
                 "Net {} is graphically connected to bus {} but is not a member of that bus",
                 unescape(&net.name),
-                unescape(&whole.name)
+                whole.map_or(String::new(), |w| unescape(&w.name))
             );
             let items = vec![r.item(isle.sheet, entry), r.item(isle.sheet, bus)];
             r.say(Kind::NetNotBusMember, message, isle.sheet, entry.at, items);

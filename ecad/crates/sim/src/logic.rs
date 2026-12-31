@@ -4,7 +4,7 @@
 //! nothing has to be taken back: what comes from a voltage is known when the step is final, and what
 //! comes of it begins there.
 
-use ecad_spice::{Clock, Does, Gate, Level, Levels, Takes};
+use ecad_spice::{Clock, Does, Gate, LETTERS, Level, Levels, Takes};
 use std::cmp::Reverse;
 use std::collections::{BinaryHeap, VecDeque};
 
@@ -76,6 +76,9 @@ struct State {
     changes: Vec<[f64; 2]>,
     /// What the bits of a flip-flop hold.
     holds: Vec<Level>,
+    /// What a rule remembers, and its inputs as they were.
+    letters: [u32; LETTERS],
+    last: Option<Vec<bool>>,
     is_waiting: bool,
     /// The next step that it plays, and how often it began again.
     plays: (usize, f64),
@@ -133,6 +136,8 @@ impl World {
         for &net in outputs {
             let net = net.map(|net| {
                 self.nets[net].farads += gate.load[1];
+                // Nobody drives it as long as all of its gates let go.
+                self.nets[net].level = Level::Open;
                 (net, self.add_driver(net))
             });
             let coming = VecDeque::new();
@@ -147,6 +152,8 @@ impl World {
             before: vec![Level::Unknown; inputs.len()],
             changes: vec![[f64::NEG_INFINITY; 2]; inputs.len()],
             holds: bits,
+            letters: [0; LETTERS],
+            last: None,
             is_waiting: true,
             plays: (0, 0.0),
             gate: gate.clone(),
@@ -232,6 +239,7 @@ impl World {
                 let level = self.nets[net].level;
                 state.before[2] = if is_turned { level.inverted() } else { level };
             }
+            (state.letters, state.last) = ([0; LETTERS], None);
             let values = self.calculate(at, 0.0);
             for (output, (level, _)) in values.into_iter().enumerate() {
                 let state = &mut self.gates[at];
@@ -417,6 +425,27 @@ impl World {
                     _ => Level::Unknown,
                 };
                 gives.iter().map(give).enumerate().map(usual).collect()
+            }
+            Does::Rule(rule) => {
+                // What isn't known is as it was. Outputs that it matters for aren't known then either.
+                let last = state.last.take();
+                let now = |at: usize| match levels[at] {
+                    Level::Low => false,
+                    Level::High => true,
+                    _ => last.as_ref().is_some_and(|l| l[at]),
+                };
+                let now: Vec<bool> = (0..count).map(now).collect();
+                let mut other = state.letters;
+                let given = rule.react(&now, last.as_deref(), &mut state.letters);
+                let turned: Vec<bool> = now.iter().zip(&levels).map(|(n, l)| if l.is_known() { *n } else { !n }).collect();
+                let or = if turned == now { given.clone() } else { rule.react(&turned, last.as_deref(), &mut other) };
+                state.last = Some(now);
+                let level = |(a, b): (Option<bool>, Option<bool>)| match a {
+                    _ if a != b => Level::Unknown,
+                    Some(is_high) => Level::from_bool(is_high),
+                    None => Level::Open,
+                };
+                given.into_iter().zip(or).map(level).enumerate().map(usual).collect()
             }
             Does::Pull(level) => vec![(*level, 0.0); gate.outputs],
             Does::Plays(plays) => {

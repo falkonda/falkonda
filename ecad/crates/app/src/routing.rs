@@ -17,7 +17,7 @@ use crate::ui::{Area, Side, text};
 use ecad_advice::Reason;
 use ecad_board::{Layer, LayerSet, NetId};
 use ecad_geom::{Nm, Pt, pt};
-use ecad_route::{Changes, Grid, Mode, Place, Pointer, Refusal, Settings, Wish};
+use ecad_route::{Changes, Curves, Grid, Mode, Place, Pointer, Refusal, Settings, Wish};
 use ecad_rules::Item;
 use ecad_scene::{Scene, Source, Surface};
 use std::collections::HashSet;
@@ -59,18 +59,20 @@ pub(crate) struct Ways {
     pub pairs: bool,
     /// Make tracks narrower at small pads.
     pub necks: bool,
+    /// Tracks get round corners.
+    pub curves: Option<Curves>,
 }
 
 impl Default for Ways {
     fn default() -> Ways {
-        Ways { mode: Mode::Shove, wish: Wish::default(), pairs: true, necks: true }
+        Ways { mode: Mode::Shove, wish: Wish::default(), pairs: true, necks: true, curves: None }
     }
 }
 
 impl Ways {
     pub(crate) fn settings(&self) -> Settings {
         let allow_violations = self.mode == Mode::MarkObstacles;
-        Settings { mode: self.mode, allow_violations, necks: self.necks, ..Settings::default() }
+        Settings { mode: self.mode, allow_violations, necks: self.necks, curves: self.curves, ..Settings::default() }
     }
 
     fn lines(&self) -> Lines {
@@ -1121,6 +1123,9 @@ impl App {
             if self.ui.button(label, place, label, ways.necks == necks) && ways.necks != necks {
                 self.use_necks(necks);
             }
+        }
+        if self.choose_corners(&mut rest, width) {
+            self.use_ways();
         }
         self.ui.text(caption(&mut rest), Side::Left, "What is in the way", quiet);
         let mut row = rest.cut_top(theme::BUTTON).inset(theme::PADDING - 2.0, 0.0);

@@ -173,6 +173,8 @@ pub enum Does {
     Pull(Level),
     /// Levels at given times.
     Plays(Plays),
+    /// What a formula says.
+    Rule(Box<crate::rule::Rule>),
     /// Delays that depend on what changed.
     PinDelays(Box<PinDelays>),
 }

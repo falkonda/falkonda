@@ -19,6 +19,7 @@ use crate::view::View;
 use crate::web::{Brings, Cause, Link, Web};
 use crate::{Bench, State};
 use ecad_board::NetId;
+use ecad_copper::memory::Digest;
 use ecad_copper::{Grounds, Picture};
 use ecad_geom::MM;
 use ecad_roles::{Kind, NetKind, PadRef};
@@ -346,7 +347,8 @@ impl Bench<'_> {
         let hertz: Vec<f64> =
             (0..=count).map(|i| FROM * 10_f64.powf(i as f64 / PER_DECADE)).collect();
         let view = self.view();
-        let picture = Picture::new(self.board);
+        let most = &most.rounded();
+        let picture = Picture::with(self.board, self.memory.clone());
         let nets = (0..self.board.nets.len() as u32).map(NetId);
         let ground: Vec<NetId> = nets.filter(|&n| view.roles.kind(n) == NetKind::Ground).collect();
         let grounds = picture.grounds(&ground);
@@ -584,11 +586,16 @@ impl Bench<'_> {
             ages.clear();
         }
         at.extend(ages.iter().map(|a| capacitors[a.0].1));
-        let solved: Vec<Vec<Vec<Complex>>> =
-            hertz.par_iter().map(|&f| web.solve(f, false, &from, &at)).collect();
         let below: Vec<f64> = hertz.iter().copied().filter(|&f| f <= ABOVE).collect();
-        let fading: Vec<Vec<Vec<Complex>>> =
-            hertz.par_iter().map(|&f| web.solve(f, true, &from[..loads.len()], &at[..first_aging])).collect();
+        let web_key = web.key();
+        let key = Digest::new("solved").key(web_key).all(&from).all(&at).all(&(loads.len(), first_aging)).done();
+        let both = self.memory.or(key, || {
+            let of = |fades: bool, from: &[usize], at: &[usize]| -> Vec<Vec<Vec<Complex>>> {
+                hertz.par_iter().map(|&f| web.solve(f, fades, from, at)).collect()
+            };
+            rayon::join(|| of(false, &from, &at), || of(true, &from[..loads.len()], &at[..first_aging]))
+        });
+        let (solved, fading) = &*both;
         let mut wants: Vec<Wants> = Vec::new();
         let mut chips: Vec<Quiet> = Vec::new();
         for (i, &(place, most)) in loads.iter().enumerate() {
@@ -635,12 +642,15 @@ impl Bench<'_> {
         }
         for own in asked.values() {
             let places: Vec<usize> = own.iter().map(|&i| wants[i].place).collect();
-            let causes = web.causes(chips[own[0]].worst.0, &places);
-            own.iter().zip(causes).for_each(|(&i, causes)| chips[i].causes = causes);
+            let hertz = chips[own[0]].worst.0;
+            let key = Digest::new("causes").key(web_key).number(hertz).all(&places).done();
+            let causes = self.memory.or(key, || web.causes(hertz, &places));
+            own.iter().zip(&*causes).for_each(|(&i, causes)| chips[i].causes.clone_from(causes));
         }
         let cure = if chips.iter().any(Quiet::is_over) {
             let tries = self.tries(&web, grounds, volts, &wants, &chips, &capacitors);
-            cure(&web, &below, &wants, &tries)
+            let key = Digest::new("cure").key(web_key).shown(&wants).shown(&tries).done();
+            (*self.memory.or(key, || cure(&web, &below, &wants, &tries))).clone()
         } else {
             None
         };
@@ -818,7 +828,7 @@ impl Bench<'_> {
     }
 
     /// The coil that the body of a capacitor is, over the plane below it, in nanohenries.
-    fn body(&self, grounds: &Grounds, e: &Element) -> f64 {
+    pub(crate) fn body(&self, grounds: &Grounds, e: &Element) -> f64 {
         let (End::Pad(a), End::Pad(b)) = (e.ends[0], e.ends[1]) else { return 1.0 };
         let f = self.view().footprint(e.part);
         let (Some(a), Some(b)) = (f.pads.get(a.pad as usize), f.pads.get(b.pad as usize)) else {
@@ -851,7 +861,7 @@ fn mounted(size: &str, height: f64) -> f64 {
 }
 
 /// Ohms of a bead at 100 MHz, by its value or its name.
-fn bead(view: &View, part: u32) -> f64 {
+pub(crate) fn bead(view: &View, part: u32) -> f64 {
     let value = view.footprint(part).value();
     let first = value.split(['@', ' ', '/', ',']).next().unwrap_or(value);
     let told = crate::stand::ohms(first).filter(|o| (5.0..5000.0).contains(o));

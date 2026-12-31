@@ -14,6 +14,7 @@ mod logic;
 mod netlist;
 mod number;
 mod reader;
+mod rule;
 mod scan;
 mod scope;
 mod transfer;
@@ -31,6 +32,7 @@ pub use logic::{
 };
 pub use netlist::Netlist;
 pub use reader::{Files, Place, decode, statements};
+pub use rule::{DIGITS, LETTERS, Rule};
 
 /// What is wrong with a netlist, and where.
 #[derive(Clone, PartialEq, Debug)]

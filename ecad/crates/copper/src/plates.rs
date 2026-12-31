@@ -51,7 +51,8 @@ pub(crate) fn plates(stack: &Stack, grounds: &Grounds, layers: &[Layered], most:
     // Of each layer the squares over ground, with their place and what they hold.
     let mut all: Vec<Vec<(Pt, f64, f64, u32)>> = Vec::new();
     let (mut sum, mut longest) = (0.0, 0.0_f64);
-    for Layered { layer, mesh, nodes, .. } in layers {
+    for of in layers {
+        let (Layered { layer, nodes, .. }, mesh) = (of, of.mesh());
         let mut own = Vec::new();
         let (mut low, mut high) = ([f64::MAX; 2], [f64::MIN; 2]);
         for n in 0..mesh.squares.len() as u32 {

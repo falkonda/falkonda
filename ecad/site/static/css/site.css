@@ -107,10 +107,10 @@ html:not(.js) .needs-js { display: none; }
 .warn b { color: var(--text); }
 
 .foot { margin-top: clamp(72px, 9vw, 128px); border-top: 1px solid var(--line); font-size: 15px; color: var(--faint); }
-.foot__in { max-width: 1328px; margin: auto; padding: 40px 24px 56px; display: flex; flex-wrap: wrap; gap: 24px 64px; justify-content: space-between; }
-.foot p { max-width: 34em; }
+.foot__in { max-width: 1328px; margin: auto; padding: 40px 24px 56px; display: flex; flex-wrap: wrap; gap: 24px 48px; justify-content: space-between; }
+.foot p { max-width: 28em; }
 .foot a { color: var(--soft); }
-.foot nav { display: grid; grid-template-columns: auto auto; gap: 4px 40px; }
+.foot nav { display: grid; grid-template-columns: auto auto; gap: 4px 32px; }
 .foot nav a { padding: 4px 0; text-decoration: none; }
 .foot nav a:hover { color: var(--text); text-decoration: underline; }
 .lost { max-width: 720px; margin: 18vh auto; padding: 0 24px; display: grid; gap: 16px; }
@@ -161,6 +161,12 @@ html:not(.js) .needs-js { display: none; }
 .next .on { grid-column: 2; text-align: right; }
 .edit { font-size: 14px; }
 .edit a { color: var(--faint); }
+
+/* A page of its own, outside of the guide */
+.topic { max-width: calc(45rem + 48px); margin: auto; padding-inline: 24px; }
+.topic .acts { margin-top: 56px; }
+.topic .btn { color: var(--text); }
+.topic .btn--main { color: var(--on-btn); }
 
 /* Search */
 .find { width: min(640px, calc(100vw - 32px)); margin: 12vh auto auto; padding: 0; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); color: var(--text); }

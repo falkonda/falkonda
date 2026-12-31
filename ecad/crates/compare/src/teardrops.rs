@@ -8,6 +8,7 @@ use ecad_board::{Board, Layer, Teardrop, Zone};
 use ecad_geom::{Pt, Rect, format_mm};
 use ecad_poly::ring_area;
 use ecad_rules::Item;
+use ecad_shape::item::poured;
 use std::collections::BTreeMap;
 use std::path::Path;
 
@@ -62,8 +63,9 @@ pub fn compare(file: &Path, saved: Option<&Path>) -> Result<Tallies, Failure> {
         let net = |b: &Board, z: &Zone| b.nets[z.net.0 as usize].clone();
         let has_id = |o: &Zone| id(&ours, z).is_some_and(|i| Some(i) == id(&theirs, o));
         let is_same = |o: &&Zone| has_id(o) && net(&ours, z) == net(&theirs, o);
-        let same_id = others().find(is_same);
-        let same = same_id.or_else(|| others().find(|o| o.outline == z.outline && o.layers == z.layers));
+        let is_alike = |o: &&Zone| o.outline == z.outline && o.layers == z.layers;
+        let same = others().find(|o| is_alike(o) && net(&ours, z) == net(&theirs, o));
+        let same = same.or_else(|| others().find(is_same)).or_else(|| others().find(is_alike));
         match same {
             Some(other) => compare_copper(&mut all, "copper of other zones", z, other),
             None => count(&mut all, "other zones", "here", "none", || describe(z)),
@@ -135,5 +137,23 @@ fn compare_copper(all: &mut Tallies, topic: &str, ours: &Zone, theirs: &Zone) {
     };
     let (mine, kicads) = (copper(ours), copper(theirs));
     let kicads = if is_same || mine != kicads { kicads } else { format!("{kicads} ") };
-    count(all, topic, &mine, &kicads, || format!("zone {} on {:?}, {}", ours.name, ours.layers, describe(ours)));
+    count(all, topic, &mine, &kicads, || format!("zone {} on {:?}, {}{}", ours.name, ours.layers, describe(ours), apart(ours, theirs)));
+}
+
+/// How much copper only one of them has, and where most of it is.
+fn apart(ours: &Zone, theirs: &Zone) -> String {
+    let mut text = String::new();
+    for layer in ours.layers.iter().filter(|&l| ours.fills.iter().chain(&theirs.fills).any(|f| f.layer == l)) {
+        let (a, b) = (poured(ours, layer), poured(theirs, layer));
+        for (who, mut one, other) in [("ours", a.clone(), &b), ("KiCad", b.clone(), &a)] {
+            one.subtract(other);
+            let Some(most) = one.polygons.iter().max_by(|a, b| a.area().total_cmp(&b.area())) else { continue };
+            let at = Rect::of(most.outline.iter().copied());
+            let (from, to) = (at.min, at.max);
+            let [x, y, u, v] = [from.x, from.y, to.x, to.y].map(format_mm);
+            let area = one.area() / 1e12;
+            text += &format!("\n        only {who} on {}: {area:.4} mm², most {:.4} in {x} {y} to {u} {v}", layer.name(), most.area() / 1e12);
+        }
+    }
+    text
 }

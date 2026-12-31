@@ -3,12 +3,20 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{% block title %}Falkonda: circuit boards from the schematic to the factory{% endblock title %}</title>
-<meta name="description" content="{% block description %}{{ config.description }}{% endblock description %}">
-<meta property="og:title" content="Falkonda: circuit boards from the schematic to the factory">
-<meta property="og:image" content="{{ get_url(path='pictures/falkonda-on-dark.webp') }}">
+{% block about %}
+{% set name = "Falkonda: free PCB design and 3D CAD that routes your board" %}{% set about = config.description %}
+{% include "about.html" %}
+{% endblock about %}
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Falkonda">
+<meta property="og:image" content="{{ get_url(path='share.jpg') }}">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="One board in four views: placed, routed, built in 3D, switched on">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="color-scheme" content="dark light">
+{% if config.extra.google %}<meta name="google-site-verification" content="{{ config.extra.google }}">
+{% endif %}{% if config.extra.bing %}<meta name="msvalidate.01" content="{{ config.extra.bing }}">
+{% endif %}<meta name="color-scheme" content="dark light">
 <link rel="icon" href="{{ get_url(path='favicon.svg') }}" type="image/svg+xml">
 <link rel="preload" href="{{ get_url(path='fonts/plex-400.woff2') }}" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="{{ get_url(path='fonts/plex-600.woff2') }}" as="font" type="font/woff2" crossorigin>
@@ -54,6 +62,11 @@
 <footer class="foot">
   <div class="foot__in">
     <p>Falkonda is free and open source, under the GPL. It grew out of <a href="https://www.kicad.org">KiCad</a> and reads and writes its files. It is not made or endorsed by the KiCad project.</p>
+    {% set start = get_section(path="_index.md") %}
+    {% if start.pages %}<nav aria-label="What it is for">
+      {% for p in start.pages %}<a href="{{ p.permalink }}">{{ p.extra.menu | default(value=p.title) }}</a>
+      {% endfor %}
+    </nav>{% endif %}
     <nav aria-label="More">
       <a href="{{ config.base_url }}/docs/">Guide</a>
       <a href="{{ config.base_url }}/docs/what-works/">What works today</a>

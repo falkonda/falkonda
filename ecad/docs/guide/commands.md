@@ -12,6 +12,7 @@ Everything the window does is also a command. `ecad help` lists all of them. The
 | `ecad rules BOARD` | widths, gaps, vias, net classes, and who can make them |
 | `ecad route BOARD` | lay the missing tracks |
 | `ecad along BOARD U1 20,8 40,8 J1` | lay all tracks between two parts along a rough line |
+| `ecad curve BOARD` | makes the corners of tracks round, or sharp again with `--sharp`; `--curved` does it for new tracks |
 | `ecad vias BOARD beside NET` | a wall of vias beside tracks; also at the `edge`, `along` a line or all over an area (`in`) |
 | `ecad keep-out BOARD X,Y X,Y` | an area without tracks, vias and copper; without places it lists those there are |
 | `ecad measure BOARD` | writes the sizes of the board on it, or how far any two places are apart |
@@ -27,12 +28,16 @@ Everything the window does is also a command. `ecad help` lists all of them. The
 | `ecad simulate SCHEMATIC` | what a circuit does: at rest, over time, at each frequency, with other values or tolerances |
 | `ecad impedance BOARD` | how quiet the supply of each chip is at each frequency, and which capacitor is missing |
 | `ecad returns BOARD [NET]` | where the current of fast signals comes back, and which gaps send it around |
+| `ecad pairs BOARD [NET]` | where one line of a pair falls behind, `--mend` puts it right there; `--zigzag` or `--turn 10` against the glass in the board, `--material` for another one |
 | `ecad first BOARD` | where to measure on the real board, and what is broken |
+| `ecad case BOARD CASE.step` | whether plugs, buttons and lamps meet their openings, what is in the way, and how warm it gets in the case |
+| `ecad ages BOARD` | what wears out first and when: relays, fans, batteries, lamps, memories, plugs; `--often K1=20/day`, `--on 8` hours a day |
+| `ecad shocks BOARD` | what sparks from hands and coils that are switched off break, and what protects it |
 | `ecad broken BOARD` | what happens when each part breaks, and whether your test finds it; `--table` for a spreadsheet |
 | `ecad live BOARD STEP...` | run the board |
 | `ecad draw FILE PICTURE.png` | a picture of a board or a page |
 | `ecad factory BOARD` | who can make the board, where it is too fine, and what makes it dearer |
-| `ecad product FILE` | several boards that are one product: how they are joined, and what is wrong between them |
+| `ecad product FILE` | several boards that are one product: how they are joined, and what is wrong between them; cables that branch, and their drawings |
 | `ecad panel BOARD FOLDER` | several boards on one sheet, with all files for the factory; `--with OTHER` for different ones |
 | `ecad balance BOARD` | how evenly the copper lies on each layer, and dots of copper where it is missing |
 | `ecad backdrill BOARD` | which holes have ends that harm fast signals, and drilling those away from outside |

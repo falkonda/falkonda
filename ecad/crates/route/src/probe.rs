@@ -161,6 +161,7 @@ fn settings(json: &Value) -> Settings {
     let is = |name: &str, usual: bool| json[name].as_bool().unwrap_or(usual);
     let number = |name: &str, usual: u64| json[name].as_u64().unwrap_or(usual);
     Settings {
+        curves: None,
         mode: [Mode::MarkObstacles, Mode::Shove, Mode::WalkAround][number("mode", 2) as usize],
         tidying: [Tidying::Low, Tidying::Medium, Tidying::Full][number("effort", 1) as usize],
         remove_loops: is("remove_loops", true),

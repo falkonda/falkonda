@@ -12,8 +12,6 @@ use ecad_signal::loss::Surface;
 use ecad_wave::{Branch, GROUND, Line, Network, Node};
 use std::collections::HashMap;
 
-/// Copper as cheap boards have it.
-pub const SURFACE: Surface = Surface { resistivity: 1.8e-8, roughness: 1.5 };
 /// Of a small part on its pads with the way to the plane, in henries.
 const PART: f64 = 0.5e-9;
 /// How far a gap goes on in the insulation of a pad, for the field at its brim, as parts of its height.

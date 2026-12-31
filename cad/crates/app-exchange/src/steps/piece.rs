@@ -163,11 +163,13 @@ impl Act {
 impl Maker<'_> {
     /// Puts what a step changed in as a piece. `false` if this does not lead to the solids of the file.
     pub(super) fn piece(&mut self, name: &str, want: &[Solid]) -> bool {
-        let begun = Instant::now();
-        let most = (if self.part.steps.len() > 8 { EACH * 4 / 3 } else { EACH / 2 }).min(LOST.min(self.most * 2 / 5).saturating_sub(self.lost));
+        let begun = self.pace.now();
+        // The more steps are lost without it, the longer it is worth to wait. Sketches, planes and solids of the file stay in any case.
+        let live = self.part.steps.iter().filter(|s| !matches!(s.does, Does::Sketch(_) | Does::Plane(_) | Does::File(_))).count();
+        let most = (match live { 0..=3 => EACH / 2, 4..=7 => EACH * 4 / 3, _ => EACH * 3 }).min(LOST.min(self.most * 2 / 5).saturating_sub(self.lost));
         if self.missing > 0 || most.is_zero() { return false; }
         let made = self.pieces(name, want, most);
-        if !made { self.lost += begun.elapsed(); }
+        if !made { self.lost += self.pace.since(begun); }
         made
     }
     fn pieces(&mut self, name: &str, want: &[Solid], most: Duration) -> bool {
@@ -182,7 +184,7 @@ impl Maker<'_> {
         let (engine, how) = (self.engine.clone(), Order::default());
         let stop = how.cancel.clone();
         let (say, hear) = std::sync::mpsc::channel();
-        let end = Instant::now() + most;
+        let begun = self.pace.now();
         let (ask, asked) = std::sync::mpsc::channel();
         // A large solid takes long as a whole.
         let faces: usize = change.own.iter().map(|b| b.1.parts.faces.len()).sum();
@@ -191,7 +193,7 @@ impl Maker<'_> {
         if run.is_err() { return false; }
         for by in order {
             if ask.send(by).is_err() { break; }
-            let made = match hear.recv_timeout(end.saturating_duration_since(Instant::now())) { Ok(m) => m, Err(e) => { stop.cancel(); if let std::sync::mpsc::RecvTimeoutError::Timeout = e { loud(|| format!("piece of {name}: takes too long")); } break } };
+            let made = match self.pace.hear(&hear, most.saturating_sub(self.pace.since(begun))) { Ok(m) => m, Err(e) => { stop.cancel(); if let std::sync::mpsc::RecvTimeoutError::Timeout = e { loud(|| format!("piece of {name}: takes too long")); } break } };
             for (p, _, b) in made { if self.same(&b, want) { stop.cancel(); self.take(p, b); return true; }
                 loud(|| format!("piece of {name}: another solid: {:?}\n   not {:?}", b.bodies.iter().map(|b| Measure::of(&b.body).ok()).collect::<Vec<_>>(), want.iter().map(|b| Measure::of(&b.body).ok()).collect::<Vec<_>>())); }
         }

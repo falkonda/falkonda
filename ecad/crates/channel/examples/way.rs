@@ -3,7 +3,7 @@
 
 use ecad_advice::Advisor;
 use ecad_board::Board;
-use ecad_channel::{Channel, SURFACE};
+use ecad_channel::Channel;
 use ecad_rules::Rules;
 use ecad_shape::Places;
 use ecad_wave::Port;
@@ -17,7 +17,7 @@ fn main() {
     let time = std::time::Instant::now();
     for (i, name) in board.nets.iter().enumerate().filter(|n| n.1.contains(&args[1])) {
         let net = ecad_board::NetId(i as u32);
-        let channel = Channel::of(&advisor, &board, net, SURFACE);
+        let channel = Channel::of(&advisor, &board, net, advisor.lines.surface());
         let names: Vec<&str> = channel.nets.iter().map(|n| &*board.nets[n.0 as usize]).collect();
         println!("{name} with {names:?}: {} points, {} stretches, {} holes", channel.network.points(), channel.wiring.stretches.len(), channel.wiring.barrels.len());
         let length: f64 = channel.wiring.stretches.iter().filter(|s| s.sizes.len() == 1).map(|s| s.length).sum();
@@ -26,7 +26,7 @@ fn main() {
         // Where the loss is: each kind of track with its length.
         let mut kinds: std::collections::BTreeMap<String, (f64, f64, f64)> = Default::default();
         for s in &channel.wiring.stretches {
-            let Some(line) = ecad_wave::Line::of(&advisor.lines, &s.place, &s.sizes, SURFACE) else { continue };
+            let Some(line) = ecad_wave::Line::of(&advisor.lines, &s.place, &s.sizes, advisor.lines.surface()) else { continue };
             let is_pair = s.sizes.len() == 3;
             let each = if is_pair { line.loss_of_pair(2.5e9) } else { line.loss(2.5e9) };
             let at = line.at(2.5e9);
