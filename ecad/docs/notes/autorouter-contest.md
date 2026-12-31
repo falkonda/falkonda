@@ -61,6 +61,6 @@ On a 23rd, the Jetson Thor baseboard of Antmicro, Freerouting had nothing to sho
 | Weak signals disturbed | 1 | 0 | 0 |
 
 - Bold is where ours is worse than the engineers. Nearly all of it comes from the two BeagleBones: 285 beside 218 vias in fast signals on the Black, 660 beside 382 on the AI, whose memory chips we join on more layers. Without the two, ours has 251 beside 299.
-- The engineers' open ones: 110 on issue24951, a board sent in half finished with a report of a fault, 15 on BeagleBone AI (partly from the import), and 5 more.
+- The engineers' open ones: 110 on issue24951, an unfinished board from a report of a fault, 15 on BeagleBone AI (partly from the import), and 5 more.
 - Our open ones are all on issue21482, whose rules ask for 20 and 40 mm along the surface, more than its own pads have. Freerouting joins four of them all the same: KiCad tells only one place for two nets, and that one is told already because of the pads.
 - One board, one run: a difference of a few signals says nothing.

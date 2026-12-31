@@ -104,6 +104,7 @@ How it is measured, and the numbers: `autorouter-tests.md`.
 
 ## A better way at the expense of others (`trade`)
 - When ways get better, each net looks only between all others. So a line stays below the board because of a neighbour that could just as well go elsewhere. Now a net that would have a much better way alone gets it, up to ten others in its way look for a new one, and all that is kept only if the sum is better.
+- (`buses.rs`: places close to a line are counted, not collected again for each. On two-layer boards with a plug of 40 pins that had taken 6 s of 7.)
 - It is worth most on full boards (BeagleBone Black: 1,157 to 1,114 vias, 25 s) and may look at no more than twice as many points as all before it.
 - Vias in fast signals below large chips are still behind people: 285 beside 218 there, 660 beside 382 on BeagleBone AI. The rounds that look for room decide which layer a line is on, with cheap vias, and what comes after moves few of them.
 
