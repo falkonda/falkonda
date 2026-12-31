@@ -65,7 +65,7 @@ impl Clocking {
 }
 
 /// The sum of all frequencies at each time. The number of values is a power of two.
-fn transform(values: &mut [Complex]) {
+pub fn transform(values: &mut [Complex]) {
     let n = values.len();
     assert!(n.is_power_of_two());
     let mut j = 0;
