@@ -1834,6 +1834,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "ecad-diptrace"
+version = "0.2.0"
+dependencies = [
+ "ecad-geom",
+ "ecad-import",
+ "ecad-poly",
+ "ecad-text",
+ "encoding_rs",
+]
+
+[[package]]
 name = "ecad-draft"
 version = "0.2.0"
 dependencies = [
@@ -2112,6 +2123,7 @@ dependencies = [
  "ecad-altium",
  "ecad-board",
  "ecad-cadence",
+ "ecad-diptrace",
  "ecad-eagle",
  "ecad-easyeda",
  "ecad-erc",
@@ -2968,7 +2980,9 @@ dependencies = [
 name = "ecad-tune"
 version = "0.2.0"
 dependencies = [
+ "ecad-autoroute",
  "ecad-board",
+ "ecad-compute",
  "ecad-connect",
  "ecad-drc",
  "ecad-fill",

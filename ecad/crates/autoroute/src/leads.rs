@@ -4,7 +4,7 @@
 //! if there is room for both of these ways, so they are there from the beginning: others see that the room
 //! is taken, and the pair starts elsewhere if others need it more.
 
-use crate::grid::{BLOCKED, FREE, Maps, STEPS};
+use crate::grid::{Maps, STEPS};
 use crate::joined::ByNode;
 use crate::pairs::{Gate, GateId};
 use crate::search::Queue;
@@ -164,8 +164,7 @@ impl<'a> Look<'a> {
     }
 
     fn is_free(&self, node: u32) -> bool {
-        let owner = self.maps.cell(self.track, node as usize) & BLOCKED;
-        owner == FREE || owner == self.net
+        self.maps.is_open(self.track, node as usize, self.net)
     }
 
     fn step(&self, from: u32, to: u32) -> Piece {
@@ -227,8 +226,7 @@ impl<'a> Look<'a> {
 
     /// Whether the smallest via has room.
     fn takes_via(&self, i: usize) -> bool {
-        let owner = self.maps.of_via(self.via)[i] & BLOCKED;
-        !self.task.nets[self.net as usize].no_vias && (owner == FREE || owner == self.net)
+        !self.task.nets[self.net as usize].no_vias && self.maps.of_via(self.via).is_open(i, self.net)
     }
 
     /// The points next to one on its layer.

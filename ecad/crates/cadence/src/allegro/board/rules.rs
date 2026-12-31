@@ -6,7 +6,7 @@ use crate::allegro::blocks::{Block, Constraints, Definitions, Key, Spacing, Valu
 use crate::allegro::reader::Version::{V172, V175};
 
 use ecad_geom::Nm;
-use ecad_import::board::{Layer, LayerSet, PadKind};
+use ecad_import::board::{self, Layer, LayerSet, PadKind};
 use ecad_import::rules::{Constraint, Minimum, RuleLayer};
 use ecad_import::{Level, NetClass, Rule, Rules, is_pair};
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
@@ -493,8 +493,7 @@ impl<'a> Converter<'a> {
             }
         }
         self.distance_rules(&sets, &by_distances, &base, &used, &mut out.custom, &mut lowest);
-        self.pair_rules(&sets, &pairs, &by_widths, &out.classes, &mut out.custom);
-        self.length_rules(&lengths, &phases, &mut out.custom);
+        self.length_rules(&lengths, &phases, &pairs, &mut out.custom);
         for key in matched {
             if let Some(Block::Table(t)) = file.get(key) {
                 let text = "Groups of nets that were to have the same length. Please tell the lengths again";
@@ -502,6 +501,7 @@ impl<'a> Converter<'a> {
             }
         }
         self.region_rules(&sets, &usual, [&used, &tracked], &mut out.custom, &mut lowest);
+        self.pair_rules(&sets, &pairs, &by_widths, &out.classes, &mut out.custom);
         self.own_pads(&mut out.custom, &sets, &usual.0, &used);
         let holes: Vec<Nm> =
             used.iter().flat_map(|l| HOLES.map(|at| sets.distance(&usual.0, at, *l))).collect();
@@ -664,7 +664,8 @@ impl<'a> Converter<'a> {
         out.extend(rules.into_iter().map(|(_, r)| r));
     }
 
-    /// The tracks of a pair are closer to each other than to all others.
+    /// The tracks of a pair are closer to each other than to all others. This comes after the rules for regions, as a region
+    /// says how far from others a pair has to stay, not how far its lines are from each other.
     fn pair_rules(
         &mut self,
         sets: &Sets,
@@ -677,37 +678,61 @@ impl<'a> Converter<'a> {
             .iter()
             .flat_map(|c| c.nets.iter().map(|n| (n.as_str(), c.name.as_str())))
             .collect();
-        let mut by_gap: BTreeMap<Nm, Vec<String>> = BTreeMap::new();
+        let mut tracks: HashMap<&str, Vec<&board::Track>> = HashMap::new();
+        for t in self.board.tracks.iter().filter(|t| t.mid.is_none()) {
+            tracks.entry(self.board.nets[t.net].as_str()).or_default().push(t);
+        }
+        // Tracks in a region may have the gap that is said there.
+        let in_regions = self.file.all().filter_map(|(key, b)| match b {
+            Block::Table(t) if t.kind == REGION => Some(self.said(sets, t.fields, key).1),
+            _ => None,
+        });
+        let layers = 0..sets.layers.len();
+        let tights = |by: &Widths| layers.clone().map(|l| sets.width(by, l).tight).filter(|v| *v > 0).min();
+        let in_region = in_regions.filter_map(|w| tights(&w)).min();
+        let mut by_gap: BTreeMap<(Nm, Option<Nm>), Vec<String>> = BTreeMap::new();
         for (key, nets) in pairs {
-            let [a, b] = &nets[..] else { continue };
             let title = match self.file.get(*key) {
                 Some(Block::Table(t)) => self.file.string(t.name),
                 _ => "",
             };
-            if !is_pair(a, b) {
-                let text = "Differential pairs whose nets KiCad does not take for one, as their names have to end in P and N or + and -";
-                self.report.item(Level::Lost, text, format!("{title}: {a}, {b}"));
+            let found = couples(nets);
+            if found.is_empty() {
+                self.report.item(Level::Lost, "Differential pairs without two nets that belong together", title);
             }
-            let class = class_of.get(a.as_str()).copied().unwrap_or("Default");
-            let Some((by, _)) = by_widths.iter().find(|(_, c)| c.iter().any(|c| c == class)) else {
-                continue;
-            };
-            let gaps = (0..sets.layers.len()).map(|l| sets.width(by, l).tight);
-            if let Some(gap) = gaps.filter(|v| *v > 0).min() {
+            for [a, b] in found {
+                if !is_pair(a, b) {
+                    let text = "Differential pairs whose nets KiCad does not take for one, as their names have to end in P and N or + and -";
+                    self.report.item(Level::Lost, text, format!("{title}: {a}, {b}"));
+                }
+                let class = class_of.get(a).copied().unwrap_or("Default");
+                let by = by_widths.iter().find(|(_, c)| c.iter().any(|c| c == class));
+                let said = by.and_then(|(by, _)| tights(by));
+                let of = |n: &str| tracks.get(n).map_or(&[][..], Vec::as_slice);
+                let drawn = beside(of(a), of(b));
+                let all = [said, in_region.filter(|_| said.is_some()), drawn.map(|d| d.closest)];
+                let Some(gap) = all.into_iter().flatten().min() else { continue };
+                // Where nobody said how far apart they are, the ones on the board tell it.
+                let wish = drawn.map(|d| d.usual).filter(|_| said.is_none());
                 let both = format!("A.NetName == {} && B.NetName == {}", quoted(a), quoted(b));
-                by_gap.entry(gap).or_default().push(both);
+                by_gap.entry((gap, wish)).or_default().push(both);
             }
         }
-        for (gap, pairs) in by_gap {
-            for (i, some) in pairs.chunks(16).enumerate() {
-                let count = if i > 0 { format!(" ({})", i + 1) } else { String::new() };
+        let mut names: HashMap<Nm, usize> = HashMap::new();
+        for ((gap, wish), pairs) in by_gap {
+            for some in pairs.chunks(16) {
+                let number = names.entry(gap).or_default();
+                *number += 1;
+                let count = if *number > 1 { format!(" ({number})") } else { String::new() };
+                let mut constraints = vec![Constraint::min("clearance", gap)];
+                constraints.extend(wish.map(|w| Constraint::range("diff_pair_gap", Some(gap), Some(w), None)));
                 out.push(Rule {
                     name: format!("Within pairs {}{count}", millimetres(gap)),
                     condition: format!(
                         "A.Type == 'Track' && B.Type == 'Track' && ({})",
                         some.iter().map(|p| format!("({p})")).collect::<Vec<_>>().join(" || ")
                     ),
-                    constraints: vec![Constraint::min("clearance", gap)],
+                    constraints,
                     ..Rule::default()
                 });
             }
@@ -718,6 +743,7 @@ impl<'a> Converter<'a> {
         &mut self,
         lengths: &BTreeMap<String, BTreeSet<String>>,
         phases: &BTreeMap<String, BTreeSet<String>>,
+        pairs: &BTreeMap<Key, Vec<String>>,
         out: &mut Vec<Rule>,
     ) {
         let mut pads: HashMap<&str, usize> = HashMap::new();
@@ -757,6 +783,12 @@ impl<'a> Converter<'a> {
         for (said, nets) in phases {
             let Some(max) = length(said).filter(|v| *v > 0) else { continue };
             let mut skew = Constraint::range("skew", None, None, Some(max));
+            out.extend(pairs.values().flat_map(|p| odd_couples(p)).filter(|p| p.iter().all(|n| nets.contains(*n))).map(|[a, b]| Rule {
+                name: format!("{a} as long as {b} to {}", said.to_lowercase()),
+                condition: format!("A.NetName == {} || A.NetName == {}", quoted(a), quoted(b)),
+                constraints: vec![skew.clone()],
+                ..Rule::default()
+            }));
             skew.words = vec!["(within_diff_pairs)".to_owned()];
             out.push(Rule {
                 name: format!("Pairs as long as each other to {}", said.to_lowercase()),
@@ -832,6 +864,82 @@ impl<'a> Converter<'a> {
             _ => None,
         })
     }
+}
+
+/// The nets of a pair that belong together. With capacitors in its lines a pair has more than two: `TX_P`, `TX_C_P` and theirs.
+fn couples(nets: &[String]) -> Vec<[&str; 2]> {
+    if let [a, b] = nets {
+        return vec![[a, b]];
+    }
+    // The names of two that belong together differ in one letter.
+    let are_twins = |a: &str, b: &str| {
+        a.len() == b.len() && a.bytes().zip(b.bytes()).filter(|(a, b)| a != b).count() == 1
+    };
+    let mut out: Vec<[&str; 2]> = Vec::new();
+    for (test, i) in [0, 1].into_iter().flat_map(|t| (0..nets.len()).map(move |i| (t, i))) {
+        let is_free = |n: &str| !out.iter().flatten().any(|o| *o == n);
+        let own = nets[i].as_str();
+        if !is_free(own) {
+            continue;
+        }
+        let mut others = nets[i + 1..].iter().map(String::as_str).filter(|n| is_free(n));
+        if let Some(other) = others.find(|o| if test == 0 { is_pair(own, o) } else { are_twins(own, o) }) {
+            out.push([own, other]);
+        }
+    }
+    out
+}
+
+/// Those that KiCad does not take for pairs, because of their names. It needs a rule for each of them to compare their lengths.
+fn odd_couples(nets: &[String]) -> impl Iterator<Item = [&str; 2]> {
+    couples(nets).into_iter().filter(|[a, b]| !is_pair(a, b))
+}
+
+/// How far apart the lines of a pair are on the board.
+#[derive(Clone, Copy, PartialEq, Debug)]
+struct Beside {
+    /// The least that at least a millimetre of it has.
+    closest: Nm,
+    /// Half of it is closer.
+    usual: Nm,
+}
+
+fn beside(own: &[&board::Track], other: &[&board::Track]) -> Option<Beside> {
+    /// Lines farther apart than this only pass each other.
+    const FAR: f64 = 600_000.0;
+    let mut found: Vec<(f64, f64)> = Vec::new();
+    for a in own {
+        let (ax, ay) = (a.start.x as f64, a.start.y as f64);
+        let (ux, uy) = (a.end.x as f64 - ax, a.end.y as f64 - ay);
+        let long = ux.hypot(uy);
+        if long < 1.0 {
+            continue;
+        }
+        let (ux, uy) = (ux / long, uy / long);
+        for b in other.iter().filter(|b| b.layer == a.layer) {
+            // Along the first one, and beside it.
+            let at = |p: ecad_geom::Pt| {
+                let (x, y) = (p.x as f64 - ax, p.y as f64 - ay);
+                (x * ux + y * uy, y * ux - x * uy)
+            };
+            let ((from, side), (to, end)) = (at(b.start), at(b.end));
+            let is_parallel = (end - side).abs() <= 0.02 * (to - from).abs();
+            let shared = to.max(from).min(long) - to.min(from).max(0.0);
+            let gap = (side + end).abs() / 2.0 - (a.width + b.width) as f64 / 2.0;
+            if is_parallel && shared > 0.0 && (0.0..FAR).contains(&gap) {
+                found.push((gap, shared));
+            }
+        }
+    }
+    found.sort_by(|a, b| a.0.total_cmp(&b.0));
+    let all: f64 = found.iter().map(|f| f.1).sum();
+    let after = |least: f64| {
+        let mut sum = 0.0;
+        let mut gaps = found.iter().filter(|f| { sum += f.1; sum >= least });
+        // Both are rounded to a hundredth of a micrometre.
+        gaps.next().map(|f| ((f.0 / 10.0).floor() * 10.0) as Nm)
+    };
+    (all >= 1e6).then(|| Some(Beside { closest: after(1e6)?, usual: after(all / 2.0)? }))?
 }
 
 /// The least of all limits, which a board has for everything.
@@ -1006,6 +1114,7 @@ fn length(text: &str) -> Option<Nm> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use ecad_geom::Pt;
 
     #[test]
     fn lengths_with_units() {
@@ -1020,5 +1129,46 @@ mod tests {
         let codes: Vec<u16> = PAIRS.iter().map(|p| p.3).collect();
         assert!(codes.windows(2).all(|w| w[1] == w[0] + 1));
         assert!(PAIRS.windows(2).all(|w| w[1].2 > w[0].2));
+    }
+
+    #[test]
+    fn capacitors_make_two_pairs_of_one() {
+        let names = |n: &[&str]| n.iter().map(|n| n.to_string()).collect::<Vec<_>>();
+        let nets = names(&["TX_C_N", "TX_C_P", "TX_N", "TX_P"]);
+        assert_eq!(couples(&nets), [["TX_C_N", "TX_C_P"], ["TX_N", "TX_P"]]);
+        let nets = names(&["CK_C", "CK_T", "R_CK_C", "R_CK_T"]);
+        assert_eq!(couples(&nets), [["CK_C", "CK_T"], ["R_CK_C", "R_CK_T"]]);
+        // Two that the file calls a pair are one, by any name.
+        assert_eq!(couples(&names(&["A", "OTHER"])), [["A", "OTHER"]]);
+        assert!(couples(&names(&["A"])).is_empty());
+    }
+
+    #[test]
+    fn pairs_by_other_names_are_told_apart() {
+        let nets = |all: &[&str]| all.iter().map(|n| n.to_string()).collect::<Vec<_>>();
+        assert_eq!(odd_couples(&nets(&["DDR_CLK", "DDR_CLKN"])).collect::<Vec<_>>(), [["DDR_CLK", "DDR_CLKN"]]);
+        assert_eq!(odd_couples(&nets(&["USB_P", "USB_N"])).count(), 0);
+    }
+
+    #[test]
+    fn a_pair_tells_how_far_apart_it_is() {
+        let track = |x: [i32; 4], net| board::Track {
+            start: Pt { x: x[0] * 1_000, y: x[1] * 1_000 },
+            mid: None,
+            end: Pt { x: x[2] * 1_000, y: x[3] * 1_000 },
+            width: 100_000,
+            layer: Layer::F_CU,
+            net,
+            locked: false,
+            mask_opening: None,
+            group: None,
+        };
+        let own = [track([0, 0, 10_000, 0], 1), track([10_000, 0, 10_000, 3_000], 1)];
+        // Two millimetres are closer, the other way round. The end only crosses.
+        let other = [track([8_000, 250, 0, 250], 2), track([8_000, 200, 10_000, 200], 2), track([5_000, 0, 5_000, 900], 2)];
+        let refs = |t: &'static [board::Track]| t.iter().collect::<Vec<_>>();
+        let (own, other) = (refs(Vec::from(own).leak()), refs(Vec::from(other).leak()));
+        assert_eq!(beside(&own, &other), Some(Beside { closest: 100_000, usual: 150_000 }));
+        assert_eq!(beside(&own, &own[..0]), None);
     }
 }

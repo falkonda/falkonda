@@ -282,11 +282,14 @@ pub fn elsewhere(router: &mut Router<'_>, made: &mut Vec<Laid>, stuck: &[Stuck])
 
 /// Routes everything but the pairs around them. If that does not work and pairs may be to blame, it only says
 /// what is stuck. `hopeless` is how many connections are so without the pairs. `last` are the ways of the last
-/// time, when a few pairs were elsewhere: to begin anew would take as long as the first time.
-pub fn around(router: &Router<'_>, made: &[Laid], board: &Board, rules: &Rules, hopeless: usize, best: &mut Option<Kept>, last: &mut Option<Ways>) -> Option<Result<Outcome, Vec<Stuck>>> {
+/// time, when a few pairs were elsewhere: to begin anew would take as long as the first time. The router has to be
+/// [woken](Router::wake) after it.
+pub fn around(router: &mut Router<'_>, made: &[Laid], board: &Board, rules: &Rules, hopeless: usize, best: &mut Option<Kept>, last: &mut Option<Ways>) -> Option<Result<Outcome, Vec<Stuck>>> {
     let base = Base::new(router, made, board, rules)?;
     let task = &base.task;
-    let mut own = Router::after(router, task, router.watch);
+    let watch = router.watch;
+    let mut own = Router::after(router, task, watch);
+    let router = &*router;
     own.goes_less_deep = router.goes_less_deep;
     let mut keep = |own: &Router<'_>| {
         let missing = own.missing() as usize;
@@ -350,9 +353,10 @@ pub fn around(router: &Router<'_>, made: &[Laid], board: &Board, rules: &Rules, 
 }
 
 /// Finishes what was the best before it had to stop.
-pub fn finish(router: &Router<'_>, kept: Kept, board: &Board, rules: &Rules) -> Option<Outcome> {
+pub fn finish(router: &mut Router<'_>, kept: Kept, board: &Board, rules: &Rules) -> Option<Outcome> {
     let base = Base::new(router, &kept.made, board, rules)?;
-    let mut own = Router::after(router, &base.task, router.watch);
+    let watch = router.watch;
+    let mut own = Router::after(router, &base.task, watch);
     own.goes_less_deep = router.goes_less_deep;
     own.take_back(kept.routes);
     Some(base.finish(&mut own, &kept.made, rules))

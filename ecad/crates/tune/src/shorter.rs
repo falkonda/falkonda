@@ -114,7 +114,7 @@ fn length(track: &Track) -> f64 {
 }
 
 /// How much longer some nets are after changes.
-fn length_of(board: &Board, changes: &Changes, nets: &[NetId]) -> f64 {
+pub fn length_of(board: &Board, changes: &Changes, nets: &[NetId]) -> f64 {
     let own = |t: &&Track| nets.contains(&t.net);
     let gone = changes.hidden().filter_map(|p| match p {
         Place::Track(i) => Some(&board.tracks[i as usize]),
