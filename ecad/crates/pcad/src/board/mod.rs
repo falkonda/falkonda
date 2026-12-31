@@ -170,7 +170,7 @@ impl<'a> Converter<'a> {
     }
 }
 
-fn title(root: &Node, header: Option<&Node>) -> TitleBlock {
+pub fn title(root: &Node, header: Option<&Node>) -> TitleBlock {
     let info = header.and_then(|h| h.get("designinfo"));
     let field = |name: &str, old: &str| {
         let sets = info.into_iter().flat_map(|i| i.all("fieldset")).flat_map(|s| s.all("fielddef"));

@@ -44,6 +44,7 @@ pub(crate) const ENDINGS: [&str; 24] = [
     "efoo",
     "dra",
     "eli",
+    "lia",
 ];
 
 const ROW: f32 = 44.0;

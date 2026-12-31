@@ -196,10 +196,21 @@ impl Node {
         path.iter().try_fold(self, |n, name| n.get(name))
     }
 
-    /// The attributes of something with their names.
+    /// A name and what belongs to it. Some files have both in one pair of quotes.
+    pub fn pair(&self) -> (String, String) {
+        let (name, value) = self.pair_of();
+        (name.to_owned(), value.to_owned())
+    }
 
+    fn pair_of(&self) -> (&str, &str) {
+        let is_one = self.atoms.len() == 1;
+        let (name, value) = self.text(0).split_once(' ').filter(|_| is_one).unwrap_or((self.text(0), self.text(1)));
+        (name.trim(), value)
+    }
+
+    /// The attributes of something with their names.
     pub fn attributes(&self) -> impl Iterator<Item = (&str, &str)> {
-        self.all("attr").map(|a| (a.text(0), a.text(1)))
+        self.all("attr").map(Node::pair_of)
     }
 
     pub fn attribute(&self, name: &str) -> Option<&str> {

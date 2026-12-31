@@ -2,11 +2,14 @@
 
 pub mod board;
 pub mod letters;
+pub mod library;
 pub mod names;
+pub mod schematic;
 pub mod shape;
 pub mod text;
 pub mod tree;
 
+use ecad_import::pair::{self, Names};
 use ecad_import::{Import, Level, Severity};
 use tree::Node;
 
@@ -25,8 +28,9 @@ pub fn is_one(head: &[u8]) -> bool {
     let head = String::from_utf8_lossy(&head[..head.len().min(400)]).to_ascii_lowercase();
     let start = head.trim_start_matches(|c: char| c == '\u{feff}' || c.is_whitespace());
     let programs = ["accel_ascii", "pcad_ascii", "tangopro_ascii"];
-    programs.iter().any(|p| start.starts_with(p)) || (start.starts_with("(asciiheader") && start.contains("(asciiversion"))
+    programs.iter().any(|p| start.starts_with(p)) || start.starts_with("(asciiheader")
 }
+
 
 fn read(data: &[u8]) -> Option<Node> {
     is_one(data).then(|| tree::read(&letters::text(data)))?
@@ -42,13 +46,72 @@ fn kind_of(root: &Node) -> Option<FileKind> {
     }
 }
 
+#[cfg(test)]
+mod tests;
+
 /// A board or a schematic. `None` if the file is something else or damaged.
 pub fn import(name: &str, data: &[u8]) -> Option<Import> {
     let root = read(data)?;
     match kind_of(&root)? {
         FileKind::Board => Some(import_board(name, board::convert(&root))),
-        FileKind::Schematic | FileKind::Library => None,
+        FileKind::Schematic => Some(schematic::convert(name, &root)),
+        FileKind::Library => None,
     }
+}
+
+pub fn import_library(data: &[u8]) -> Option<ecad_import::Library> {
+    library::import(data)
+}
+
+/// Why a file of P-CAD can't be read, in words for its owner. `None` if it can, or if it is not one
+/// of P-CAD.
+pub fn trouble(data: &[u8]) -> Option<String> {
+    let head = &data[..data.len().min(400)];
+    if is_one(head) {
+        return match read(data).as_ref().and_then(kind_of) {
+            Some(FileKind::Library) => Some("This is a library of P-CAD. Drop it on the window while a project is open, or add it with: ecad parts add FILE".to_owned()),
+            Some(_) => None,
+            None => Some("This file of P-CAD is damaged, or ends too early. Save it again: File, Save As, with ASCII Files as the type".to_owned()),
+        };
+    }
+    if head.starts_with(b"Personal CAD Systems") {
+        return Some("This file is from P-CAD for DOS. Later versions of P-CAD open it and save it as ASCII, which can be read here".to_owned());
+    }
+    let has = |word: &[u8]| head.windows(word.len()).any(|w| w == word);
+    let is_binary = head.starts_with(b"II") && (has(b"P-CAD") || has(b"ACCEL"));
+    is_binary.then(|| {
+        "This file of P-CAD is not a text. Open it in P-CAD and save it as one: File, Save As, with ASCII Files as the type. Libraries: Library Manager, Library, Save As, ASCII".to_owned()
+    })
+}
+
+/// What the parts and nets are called, for finding the board of a schematic. `None` if it is
+/// neither.
+pub fn names(data: &[u8]) -> Option<Names> {
+    let root = read(data)?;
+    let is_board = match kind_of(&root)? {
+        FileKind::Board => true,
+        FileKind::Schematic => false,
+        FileKind::Library => return None,
+    };
+    let lists = || root.all("netlist").flat_map(|l| &l.nodes);
+    // Signs are only in the schematic.
+    let shop = schematic::shelf::Shop::new(&root);
+    let is_part = |c: &&Node| !schematic::shelf::is_power(shop.component(c.word("compref")));
+    let parts: Vec<&str> = lists().filter(|n| n.name == "compinst").filter(is_part).map(|c| c.text(0)).collect();
+    let nets: Vec<String> = lists().filter(|n| n.name == "net").map(|n| names::net(n.text(0))).collect();
+    Some(Names::new(is_board, parts, nets.iter().map(String::as_str)))
+}
+
+/// A schematic with its board, whichever of the two is the first.
+pub fn import_pair(name: &str, one: &[u8], other: &[u8]) -> Option<Import> {
+    let (one, other) = (import(name, one)?, import(name, other)?);
+    let (mut out, board) = match (one.schematic.is_some(), other.schematic.is_some()) {
+        (true, false) => (one, other),
+        (false, true) => (other, one),
+        _ => return None,
+    };
+    pair::add_board(&mut out, board, PROGRAM);
+    Some(out)
 }
 
 fn import_board(name: &str, mut c: board::Converted) -> Import {
