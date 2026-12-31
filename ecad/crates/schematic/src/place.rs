@@ -72,6 +72,63 @@ impl Edit<'_> {
             return Ok(false);
         }
         let (_, lib_name) = self.define(source, lib_id)?;
+        self.lead_to(node, lib_id, lib_name.as_deref())?;
+        Ok(true)
+    }
+
+    /// Gives symbols of the page a newer form of the one that they have, as the library `source` has it now. Pins may be
+    /// new, gone or at another place: wires stay where they are. The fields stay as they are, too.
+    ///
+    /// Gives `false` and changes nothing if one of them is a unit that is not there any more.
+    pub fn renew_symbols(&mut self, nodes: &[NodeId], source: &Doc, lib_id: &str) -> Result<bool, EditError> {
+        let Some((new, _)) = read_lib_symbol(source) else {
+            return Err(EditError::NotAnItem(source.root()));
+        };
+        let units = |s: &crate::Symbol| s.instances.iter().map(|i| i.unit).chain([s.unit]).max().unwrap_or(1);
+        let (mine, others): (Vec<_>, Vec<_>) = self.page.symbols.iter().partition(|s| nodes.contains(&s.node));
+        if mine.len() != nodes.len() {
+            return Err(EditError::NotAnItem(nodes.iter().copied().next().unwrap_or(source.root())));
+        }
+        if mine.iter().any(|s| units(s) > new.units.max(1)) {
+            return Ok(false);
+        }
+        // The old form goes if nobody has it any more, or the new one could not have its name.
+        let is_free = |lib: &usize| others.iter().all(|s| s.lib != Some(*lib));
+        let old: Vec<NodeId> = mine.iter().filter_map(|s| s.lib).filter(is_free).map(|l| self.page.library[l].node).collect();
+        let library = self.library()?;
+        self.page.doc.remove_where(library, |_, c| old.contains(&c));
+        let (_, lib_name) = self.define(source, lib_id)?;
+        for &node in nodes {
+            self.lead_to(node, lib_id, lib_name.as_deref())?;
+            if self.page.version >= PIN_IDS {
+                self.match_pins(node, &new)?;
+            }
+        }
+        Ok(true)
+    }
+
+    /// Each pin of a symbol on a page has an id of its own.
+    fn match_pins(&mut self, node: NodeId, new: &LibSymbol) -> Result<(), EditError> {
+        let doc = &mut self.page.doc;
+        let number = |doc: &Doc, p: NodeId| doc.arg(p, 0).map_or(String::new(), |a| doc.text(a).into_owned());
+        doc.remove_where(node, |doc, c| doc.head(c) == Some("pin") && !new.pins.iter().any(|p| p.number == number(doc, c)));
+        let mut known: Vec<String> = doc.find_all(node, "pin").map(|p| number(doc, p)).collect();
+        for pin in &new.pins {
+            if known.contains(&pin.number) {
+                continue;
+            }
+            known.push(pin.number.clone());
+            let id = doc.new_from_text(&format!("(pin {} (uuid \"{}\"))", quoted(&pin.number), new_id()))?;
+            let before = doc.find_all(node, "pin").last().or_else(|| doc.find_all(node, "property").last());
+            match before {
+                Some(before) => doc.insert_after(before, id),
+                None => doc.append(node, id),
+            }
+        }
+        Ok(())
+    }
+
+    fn lead_to(&mut self, node: NodeId, lib_id: &str, lib_name: Option<&str>) -> Result<(), EditError> {
         let doc = &mut self.page.doc;
         let Some(id) = doc.find(node, "lib_id") else { return Err(EditError::NotAnItem(node)) };
         let new_id = doc.new_from_text(&format!("(lib_id {})", quoted(lib_id)))?;
@@ -79,10 +136,10 @@ impl Edit<'_> {
         doc.remove(node, id);
         doc.remove_where(node, |doc, c| doc.head(c) == Some("lib_name"));
         if let Some(name) = lib_name {
-            let name = doc.new_from_text(&format!("(lib_name {})", quoted(&name)))?;
+            let name = doc.new_from_text(&format!("(lib_name {})", quoted(name)))?;
             doc.insert_after(new_id, name);
         }
-        Ok(true)
+        Ok(())
     }
 
     /// Makes sure that the page's own library has this symbol. Gives the name it has there, if

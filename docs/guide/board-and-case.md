@@ -25,7 +25,7 @@ Does the case have to fit into something?
    **Move it along the wall**, and say how far it is from the left end.
 2. Falkonda says how large the board becomes and which plugs move.
 3. Click **Change the board**. The tab of the board opens, and its edge, screw holes and plugs are in their new places.
-4. Look at the board. Its tracks may have to be laid again: **Route all connections** (`Shift W`).
+4. Look at the board. Its tracks may have to be laid again: **Autoroute** (`Shift W`).
 5. Save it. The case takes this over by itself, as you asked for it there.
 
 `Ctrl Z` in the board takes all of it back. **Let the board decide again** in the case gives up the size you asked for.

@@ -331,7 +331,7 @@ fn a_command_of_the_other_side_says_where_it_works() {
         p.app.run(c);
         p.app.notice.as_ref().map(|n| n.text.clone()).unwrap_or_default()
     };
-    assert_eq!(says(&mut p, Command::Track), "“Lay a track” works on the board. Tab goes there");
+    assert_eq!(says(&mut p, Command::Track), "“Route track” works on the board. Tab goes there");
     assert_eq!(says(&mut p, Command::ZoomToSelection), "Select something first");
     assert!(!p.sees_board());
     p.presses(Key::Tab);
@@ -339,7 +339,7 @@ fn a_command_of_the_other_side_says_where_it_works() {
     p.app.notice = None;
     p.presses(Key::Letter('a'));
     let told = p.app.notice.as_ref().map(|n| n.text.as_str());
-    assert_eq!(told, Some("“Place a part” works in the schematic. Tab goes there"));
+    assert_eq!(told, Some("“Place part” works in the schematic. Tab goes there"));
     // Hidden lines are not forgotten.
     assert_eq!(says(&mut p, Command::Loose), "Open connections are hidden. K shows them again");
     assert_eq!(says(&mut p, Command::Loose), "Open connections are shown");

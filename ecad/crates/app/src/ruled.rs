@@ -323,7 +323,7 @@ impl Ruled {
         let warning = text(theme::SMALL, theme::WARNING);
         let mut rest = area;
         let mut pressed = None;
-        if ui.closable(rest.cut_top(theme::HEAD_ROW), "Rules of this board", "", "close rules") {
+        if ui.closable(rest.cut_top(theme::HEAD_ROW), crate::app::Command::Rules.name(), "", "close rules") {
             pressed = Some(Pressed::Close);
         }
         rest.cut_top(8.0);

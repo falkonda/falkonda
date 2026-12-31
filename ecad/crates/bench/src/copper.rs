@@ -23,6 +23,12 @@ const WARMER: f64 = 20.0;
 /// Currents that change by less than this part of all in a net are settled.
 const SETTLED: f64 = 0.003;
 const ROUNDS: usize = 4;
+/// So much may be lost on the way to a part even where a net has next to no voltage.
+const LEAST_VOLTS: f64 = 0.1;
+/// Between a dead short and copper that takes everything, the middle is tried so many times.
+const HALVINGS: usize = 14;
+/// Copper melts at this temperature. What it would lose beyond that is nothing anybody could measure.
+const MELTS: f64 = 1085.0;
 /// Nets that are this many degrees warmer than thought are worth a new round.
 const DEGREES: f64 = 3.0;
 
@@ -37,6 +43,8 @@ pub struct Copper<'a> {
     pub(crate) flows: HashMap<NetId, Flow>,
     /// What pads lose, as it came out last.
     drops: Option<(Work, HashMap<PadRef, f64>)>,
+    /// A supply feeds a short, and its copper decides how much.
+    is_short: bool,
     /// How the board was last. The next state is probably near to it, whatever its chips do.
     near: Option<State>,
 }
@@ -104,6 +112,7 @@ impl Copper<'_> {
     pub(crate) fn learn(&mut self, warm: impl Iterator<Item = (NetId, f64)>) -> bool {
         let mut is_new = false;
         for (net, celsius) in warm {
+            let celsius = if celsius < MELTS { celsius } else { MELTS };
             is_new |= (celsius - self.celsius(net)).abs() > DEGREES;
             self.known.insert(net, celsius);
             self.nets.get_mut(&net).into_iter().flatten().for_each(|n| n.celsius = celsius);
@@ -178,6 +187,7 @@ impl Bench<'_> {
             nets: HashMap::new(),
             flows: HashMap::new(),
             drops: None,
+            is_short: false,
             near: None,
         }
     }
@@ -290,7 +300,9 @@ impl Bench<'_> {
         let mut state = self.run_with(work, false, &Other::near(copper.near.as_ref()), drops)?;
         let mut unfilled = Vec::new();
         let mut done: Vec<Solved> = Vec::new();
-        for _ in 0..ROUNDS {
+        let mut is_short = false;
+        let mut rounds = 0..ROUNDS;
+        while is_short || rounds.next().is_some() {
             let mut takes = self.takes(&state);
             unfilled.clear();
             takes.retain(|t| {
@@ -343,7 +355,16 @@ impl Bench<'_> {
                     drops.extend(own.map(|r| (r, volts)));
                 }
             }
-            state = self.run_with(work, false, &Other::near(Some(&state)), &drops)?;
+            if is_short {
+                break;
+            }
+            is_short = copper.is_short || self.loses_too_much(&state, &drops);
+            if is_short {
+                (state, drops) = self.behind_a_short(&done, state, drops, work)?;
+                copper.is_short = true;
+            } else {
+                state = self.run_with(work, false, &Other::near(Some(&state)), &drops)?;
+            }
             copper.drops = Some((work, drops));
         }
         copper.near = Some(state.clone());
@@ -369,6 +390,49 @@ impl Bench<'_> {
         let lost = |w: &Way| w.to.first().map_or(0.0, |r| r.volts.abs());
         ways.sort_by(|a, b| lost(b).total_cmp(&lost(a)));
         Ok((state, Losses { ways, unfilled, spots }))
+    }
+
+    /// Whether copper takes more than there is, as it does with the current of a short that knows nothing of it.
+    fn loses_too_much(&self, state: &State, drops: &HashMap<PadRef, f64>) -> bool {
+        let view = self.view();
+        let volts = |net: NetId| state.volts[net.0 as usize].abs();
+        let most = (0..state.volts.len() as u32).map(|n| volts(NetId(n))).fold(LEAST_VOLTS, f64::max);
+        let has = |net: NetId| if view.roles.kind(net) == NetKind::Ground { most } else { volts(net).max(LEAST_VOLTS) };
+        drops.iter().any(|(&r, v)| v.is_nan() || v.abs() > has(view.net(r)))
+    }
+
+    /// The more a short draws, the more its copper takes, and the less it draws: the part of these drops at which
+    /// both agree. One round after the other would only swing up.
+    fn behind_a_short(
+        &self,
+        done: &[Solved],
+        state: State,
+        drops: HashMap<PadRef, f64>,
+        work: Work,
+    ) -> Result<(State, HashMap<PadRef, f64>), String> {
+        let view = self.view();
+        let most = done.iter().filter(|s| view.roles.kind(s.takes.net) != NetKind::Ground);
+        let Some(Solved { takes: full, .. }) = most.max_by(|a, b| a.takes.amps().total_cmp(&b.takes.amps())) else {
+            return Ok((state, HashMap::new()));
+        };
+        let less = |part: f64| -> HashMap<PadRef, f64> { drops.iter().map(|(&r, v)| (r, v * part)).collect() };
+        // What still flows the same way.
+        let amps = |t: &Takes| t.parts.iter().filter(|p| p.part != t.from).map(|p| p.amps).sum::<f64>();
+        let (mut low, mut high) = ((0.0, state), 1.0);
+        for _ in 0..HALVINGS {
+            let part = (low.0 + high) / 2.0;
+            let next = self.run_with(work, false, &Other::near(Some(&low.1)), &less(part)).ok();
+            let drawn = next.as_ref().and_then(|s| {
+                let all = self.takes(s);
+                all.iter().find(|t| (t.net, t.from) == (full.net, full.from)).map(amps)
+            });
+            match next {
+                Some(state) if drawn.is_some_and(|d| d >= part * amps(full)) => low = (part, state),
+                _ => high = part,
+            }
+        }
+        let drops = less(low.0);
+        Ok((low.1, drops))
     }
 
     fn flow(&self, t: &Takes, net: &Net) -> (Flow, Vec<(PadRef, f64)>) {

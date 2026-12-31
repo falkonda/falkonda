@@ -3,7 +3,7 @@
 
 use crate::current::Planes;
 use crate::polish::Joint;
-use crate::task::{MOST_WISHED, Wide};
+use crate::task::{MOST_WISHED, SLACK, Wide};
 use crate::tidy::{Strand, Tidy, track_piece};
 use crate::world::Piece;
 use ecad_geom::{Rect, Vec2};
@@ -59,11 +59,12 @@ impl Tidy<'_> {
         let usual = task.supply_width(net, s.layer);
         let wish = match net.wished {
             Some(Wide::Asked(w)) => w,
+            Some(Wide::Room(_)) => return None,
             Some(Wide::Before(w)) => w.max(needed.max(usual).min(WIDEST)),
             None => needed.max(usual).min(WIDEST),
         };
         let wish = wish.min(class.widest[s.layer]).min(MOST_WISHED);
-        let is_wished = net.wished.is_some_and(|(Wide::Asked(w) | Wide::Before(w))| w == wish);
+        let is_wished = net.wished.is_some_and(|(Wide::Asked(w) | Wide::Before(w) | Wide::Room(w))| w == wish);
         let wish = if is_wished { wish } else { (wish / STEP).ceil() * STEP };
         if wish > class.widest[s.layer] || wish <= 2.0 * s.half {
             return None;
@@ -99,21 +100,27 @@ impl Tidy<'_> {
         pieces.iter_mut().for_each(|p| p.2 = p.2.max(now));
         // A wish is worth a change of width.
         self.calm(&mut pieces, now, if is_wished { 1.0 } else { 0.8 });
-        if pieces.iter().all(|p| p.2 <= now) {
-            return None;
-        }
-        let mut out: Vec<Strand> = Vec::new();
-        for (a, b, width) in pieces {
-            let half = width / 2.0;
-            match out.last_mut() {
-                Some(l) if l.half == half => l.points.push(b),
-                _ => out.push(Strand { half, points: vec![a, b], handles: Vec::new(), ..s.clone() }),
+        loop {
+            if pieces.iter().all(|p| p.2 <= now) {
+                return None;
             }
+            let runs: Vec<&[(Vec2, Vec2, f64)]> = pieces.chunk_by(|a, b| a.2 == b.2).collect();
+            let strand = |run: &&[(Vec2, Vec2, f64)]| {
+                let points = std::iter::once(run[0].0).chain(run.iter().map(|p| p.1)).collect();
+                Strand { half: run[0].2 / 2.0, points: crate::route::straightened(points), handles: Vec::new(), ..s.clone() }
+            };
+            let out: Vec<Strand> = runs.iter().map(strand).collect();
+            // A rule for an area holds for all of a track that reaches into it. A part that does not may need more room there.
+            let fits = |s: &Strand| s.points.windows(2).all(|w| self.world.missing(&track_piece(s, w[0], w[1]), true) <= SLACK);
+            let Some(bad) = out.iter().position(|s| !fits(s)) else { return Some(out) };
+            let from = runs[..bad].iter().map(|r| r.len()).sum::<usize>();
+            let to = from + runs[bad].len();
+            let (from, to) = (from.saturating_sub(1), (to + 1).min(pieces.len()));
+            if pieces[from..to].iter().all(|p| p.2 <= now) {
+                return None;
+            }
+            pieces[from..to].iter_mut().for_each(|p| p.2 = now);
         }
-        for s in &mut out {
-            s.points = crate::route::straightened(std::mem::take(&mut s.points));
-        }
-        Some(out)
     }
 
     /// Takes back width where it would change too often, or everywhere if the least one is `enough` of the

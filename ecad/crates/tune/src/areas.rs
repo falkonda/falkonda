@@ -74,6 +74,13 @@ pub fn keep_whole(
     Ok(gone)
 }
 
+/// Whether more connections are open than before, once the areas are filled.
+pub fn is_cut(board: &Board, known: &Known, before: &Board) -> bool {
+    let count = |b: &Board| ecad_fill::gaps(b, &known.rules).len();
+    let now = count(board);
+    now > 0 && now > count(before)
+}
+
 /// From the closest end of a track of the shape to one of the points.
 fn distance(board: &Board, shape: &SavedShape, points: [Pt; 2]) -> f64 {
     let ends = shape.tracks.iter().flat_map(|&t| [board.tracks[t].start, board.tracks[t].end]);
