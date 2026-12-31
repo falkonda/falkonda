@@ -13,6 +13,7 @@ mod bends;
 mod changes;
 pub mod edit;
 mod facts;
+mod model;
 mod parts;
 mod pen;
 mod plate;
@@ -31,6 +32,7 @@ pub use views::Shows;
 
 use ecad_board::{Board, Layer};
 use ecad_paper::{Page, pdf, svg};
+pub use model::for_model;
 use ecad_scene::{Scene, Surface, TABLE, Word};
 use pen::PALE;
 use sheet::Sheet;
@@ -156,6 +158,10 @@ fn one(facts: &Facts, change: &SheetChange, number: [usize; 2]) -> Drawing {
     }
     .unwrap_or_else(|| empty(facts, number, change));
     added::draw(&mut sheet, facts);
+    finished(sheet)
+}
+
+fn finished(sheet: Sheet) -> Drawing {
     let Sheet { key, canvas, title, paper, size, scale, pieces, hidden, doubts, .. } = sheet;
     let (scene, words) = canvas.finish();
     Drawing { key, title, paper, size, scale, pieces, hidden, doubts, scene, words }
@@ -174,7 +180,8 @@ fn empty(facts: &Facts, number: [usize; 2], change: &SheetChange) -> Sheet {
 }
 
 impl Drawing {
-    fn page(&self) -> Page<'_> {
+    /// Ready to be written.
+    pub fn page(&self) -> Page<'_> {
         let [w, h] = self.size.map(|v| ecad_geom::round(v * 1e6));
         Page {
             scene: &self.scene,

@@ -28,7 +28,7 @@ use ecad_sexpr::NodeId;
 use ecad_shape::item::{Outlines, poured};
 use site::{Site, Unpoured};
 pub use joined::{filled, gaps};
-pub use store::{Refill, refill};
+pub use store::{Refill, refill, refill_only};
 use std::collections::{BTreeSet, HashMap};
 use std::sync::OnceLock;
 
@@ -61,6 +61,8 @@ pub struct Poured {
     pub fills: Vec<Filled>,
     /// The holes that the zones join.
     pub joins: Joins,
+    /// If only some zones were filled: others whose copper is too close to theirs now.
+    crowded: Vec<usize>,
 }
 
 /// A teardrop that is not wanted if one piece of another zone joins the pad and the track.
@@ -74,15 +76,17 @@ struct Doubt {
 
 /// Fills every zone of a board. `shapes` answers for the rules.
 pub fn pour(outlines: &Outlines, shapes: &dyn Shapes, rules: &Rules) -> Poured {
-    pour_unless(outlines, shapes, rules, &[]).0
+    pour_unless(outlines, shapes, rules, &[], None).0
 }
 
-/// The same, but takes teardrops away again that are not wanted. Gives their places, too.
+/// The same, but takes teardrops away again that are not wanted. Gives their places, too. With `only`,
+/// other zones than these keep the copper that they have.
 fn pour_unless(
     outlines: &Outlines,
     shapes: &dyn Shapes,
     rules: &Rules,
     doubts: &[Doubt],
+    only: Option<&BTreeSet<usize>>,
 ) -> (Poured, BTreeSet<usize>) {
     let shapes = Unpoured(shapes);
     let check = rules.on(outlines.board, &shapes);
@@ -91,18 +95,20 @@ fn pour_unless(
     let board = site.board;
     let own = board.zones.len();
     let is_filled = |i: usize| !site.plots[i].is_area() && !site.plots[i].is_broken;
-    let zones = (0..own).filter(|&i| is_filled(i));
+    let is_new = |i: usize| only.is_none_or(|all| all.contains(&i));
+    let zones = (0..own).filter(|&i| is_filled(i) && is_new(i));
     let order: Vec<Key> = zones.flat_map(|i| site.plots[i].layers.iter().map(move |l| (i, l))).collect();
     let mut slots: Slots = order.iter().map(|&k| (k, OnceLock::new())).collect();
-    for (i, p) in site.plots.iter().enumerate().skip(own) {
+    let is_kept = |i: usize| i >= own || is_filled(i) && !is_new(i);
+    for (i, p) in site.plots.iter().enumerate().filter(|(i, _)| is_kept(*i)) {
         for layer in p.layers.iter() {
             slots.insert((i, layer), poured(p.zone, layer).into());
         }
     }
     let drafts = site.pour_all(&order, &joins, &slots);
     let mut fills: Fills = slots.into_iter().filter_map(|(k, copper)| Some((k, copper.into_inner()?))).collect();
-    let mut kept = site.settle_islands(&mut fills, &drafts, &joins);
-    site.drop_outside(&mut fills, &mut kept);
+    let mut kept = site.settle_islands(&mut fills, &drafts, &joins, &is_new);
+    site.drop_outside(&mut fills, &mut kept, &is_new);
     flash::settle(&site, &fills, &mut joins);
     let unwanted = site.unwanted(&fills, &joins, doubts);
     if !unwanted.is_empty() {
@@ -110,6 +116,7 @@ fn pour_unless(
         site.drop_lost(&mut fills, &mut kept, &joins, &unwanted);
         flash::settle(&site, &fills, &mut joins);
     }
+    let crowded = if only.is_some() { site.crowded(&fills, &is_new) } else { Vec::new() };
     let filled = |key: Key| {
         let copper = fills.remove(&key).unwrap_or_default();
         let has_net = board.zones[key.0].net != NetId::NONE;
@@ -118,6 +125,6 @@ fn pour_unless(
         Filled { zone: key.0, layer: key.1, copper, islands }
     };
     let fills = order.into_iter().filter(|k| !unwanted.contains(&k.0)).map(filled).collect();
-    (Poured { fills, joins }, unwanted)
+    (Poured { fills, joins, crowded }, unwanted)
 }
 

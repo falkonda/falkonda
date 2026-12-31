@@ -172,6 +172,16 @@ const ROUTE: &[Entry] = &[
         "No tracks, vias or copper there. Around antennas, or below something high",
     ),
     run(Command::Fill, "Fill all copper areas again", "After tracks or parts have moved"),
+    run(
+        Command::FillSome,
+        "Fill only the selected areas",
+        "The others keep their copper. Quicker on large boards",
+    ),
+    run(
+        Command::Teardrops,
+        "Teardrops",
+        "Tracks get wider at pads and vias, so they don’t tear off there",
+    ),
     run(Command::NextLoose, "Go to the next open connection", "What is not joined yet"),
     run(Command::Loose, "Hide or show open connections", "The thin lines from pad to pad"),
 ];
@@ -188,6 +198,8 @@ const CHECK: &[Entry] = &[
         "Signals and radio noise",
         "Do clocks ring, does fast data arrive, and how loud is it for FCC and CE",
     ),
+    run(Command::Remarks, "Remarks", "Say something about a place. Others answer there, and tick it off"),
+    run(Command::Review, "Review", "The list to go through before the board is made: what no program can see"),
     run(Command::What, "What is this, and why?", "For the part, track or place under the pointer"),
     run(
         Command::Many,
@@ -250,6 +262,11 @@ const MAKE: &[Entry] = &[
         Command::ForCase,
         "Save it as a STEP file",
         "The board with all parts, for whoever draws its case",
+    ),
+    run(
+        Command::Turning,
+        "Save it as a 3D PDF",
+        "To show it to somebody without a program for boards: they turn it in Adobe Acrobat Reader",
     ),
     run(
         Command::Buy,

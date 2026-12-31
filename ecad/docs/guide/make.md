@@ -165,6 +165,19 @@ change, do it again: Falkonda writes over its own file, and never over one from 
 
 As a command: `ecad step board.kicad_pcb board.step`. `--no-parts` gives the bare board, `--vias` also the holes of vias.
 
+## To show it to somebody
+
+A **3D PDF** shows the board to people who have no program for boards. They can turn it, come closer and hide parts.
+
+1. Open the board, click **Make** at the top and then **Save it as a 3D PDF**. The file `NAME 3D.pdf` lies next to your
+   board.
+2. It has to be opened in Adobe Acrobat Reader on a computer, and the picture clicked. If Acrobat asks, allow 3D
+   content for the file. Browsers, phones and other readers show a still picture of the board.
+3. At the left of Acrobat is the list of parts, with their names from the board, and five ready views.
+
+As a command: `ecad pdf3d board.kicad_pcb board.pdf`. `--no-parts` gives the bare board, `--fold 50` a flexible board half
+folded.
+
 ## Write sizes on the board
 
 `Shift S` measures and leaves the size on the board, with arrows:
