@@ -26,7 +26,7 @@ An older version finds this one by itself.
 - **Power supplies:** type "12 V battery, 5 V at 3 A, quiet", and finished ones stand side by side to choose from, with a finished layout.
 - **The autorouter** needs about half as many vias where there is room, and lays laser vias in the pads of very small chips. Buses move with their chip.
 - **PADS, DipTrace and CADSTAR** designs open: boards, schematics and libraries.
-- **One part library for a team**, in a folder or a git repository. More than 8,500 footprints in the built-in library are our own now.
+- **One part library for a team**, in a folder or a git repository. More than 9,000 footprints in the built-in library are our own now.
 - **Faster:** large sketches, springs, lofts and assemblies with many holes. After a change to a board the simulation works out only what is different.
 - **A full disk no longer costs work:** a command that saves a board used to empty the old file first. Now the old one stays until the new one is complete.
 - **Old computers:** the window opens on graphics cards that only know OpenGL 3.3, and sooner than before.
