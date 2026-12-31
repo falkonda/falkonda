@@ -77,7 +77,7 @@ pub use rejoin::{Rejoined, rejoin, torn};
 pub use row::{Along, Row, Rowed, apart_for, good_to};
 pub use router::{JoinEnd, Refusal, Router, Starts, Wish};
 pub use settings::{Mode, Settings, Sizes, Tidying};
-pub use sketch::{End, Meaning, NoTie, Sketch, Sketched, Stroke, Tie};
+pub use sketch::{End, Meaning, NoTie, Sketch, Sketched, Stroke, Thinner, Tie};
 pub use tune::{
     Corners, Near, Pattern, Purpose, Reason, SavedShape, Shaped, Side, Task, Tuner, Tuning,
 };

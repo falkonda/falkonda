@@ -428,6 +428,10 @@ impl App {
         if fans {
             wanted += theme::BUTTON + 8.0;
         }
+        let turns = !looks_only && self.doc.as_ref().is_some_and(Document::has_only_tracks);
+        if turns {
+            wanted += theme::BUTTON + 8.0;
+        }
         let bends = !looks_only && self.has_bend();
         if bends {
             wanted += theme::BUTTON + 8.0;
@@ -498,6 +502,11 @@ impl App {
             let row = rest.cut_top(theme::BUTTON).inset(theme::PADDING, 0.0);
             rest.cut_top(8.0);
             self.offer_fanout(row);
+        }
+        if turns {
+            let row = rest.cut_top(theme::BUTTON).inset(theme::PADDING, 0.0);
+            rest.cut_top(8.0);
+            self.offer_corners(row);
         }
         if bends {
             let row = rest.cut_top(theme::BUTTON).inset(theme::PADDING, 0.0);

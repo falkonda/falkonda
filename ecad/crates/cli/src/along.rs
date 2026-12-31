@@ -3,7 +3,7 @@ use crate::fanout::pads_of;
 use crate::track::{copper_layer, place, put};
 use ecad_advice::{Advisor, Reason};
 use ecad_board::{Board, Layer, NetId};
-use ecad_geom::{Nm, Pt, Rect, parse_mm};
+use ecad_geom::{Nm, Pt, Rect, format_mm, parse_mm};
 use ecad_roles::NetKind;
 use ecad_route::{Curves, End, Mode, NoTie, Place, Router, Settings, Sketch, Stroke, Wish};
 use ecad_rules::Rules;
@@ -37,8 +37,13 @@ pub fn run(file: &str, words: &[&str]) -> crate::Outcome {
     let places = Places::with_rules(&board, &rules);
     let advisor = Advisor::new(&board, &rules);
     let mode = if options.around { Mode::WalkAround } else { Mode::Shove };
-    let mut router = Router::new(rules.on(&board, &places), Settings { mode, curves: options.curves, ..Settings::default() });
-    router.add_pairs(advisor.intent.pairs());
+    let settings = Settings { mode, curves: options.curves, ..Settings::default() };
+    let new = || {
+        let mut router = Router::new(rules.on(&board, &places), settings.clone());
+        router.add_pairs(advisor.intent.pairs());
+        router
+    };
+    let mut router = new();
     let is_supply = |net: NetId| advisor.intent.net(net).kind != NetKind::Signal;
     let meant = router.meaning(&ends[0], &ends[1], &is_supply).map_err(|why| match why {
         NoTie::Nowhere => "the line has to start at a part or a pad",
@@ -69,6 +74,14 @@ pub fn run(file: &str, words: &[&str]) -> crate::Outcome {
     }
     if !out.left.is_empty() {
         println!("  no room was left for {}", list(&out.left));
+        // Those that need their width for their signal keep it.
+        let is_free = |n: &NetId| advisor.sizes(*n, sketch.strokes[0].layer).reason == Reason::Class;
+        if out.laid.iter().chain(&out.left).all(is_free)
+            && let Some(thinner) = out.thinner(&new, &meant.ties, &sketch, &wish, PATIENCE)
+        {
+            let (laid, width) = (thinner.laid, format_mm(thinner.width));
+            println!("  with --width {width} there is room for {laid} of {all}");
+        }
     }
     if !meant.left_out.is_empty() {
         println!("  left out, as copper areas are better for them: {}", list(&meant.left_out));

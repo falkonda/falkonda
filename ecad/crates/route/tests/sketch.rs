@@ -130,7 +130,7 @@ fn lays_what_was_drawn() {
     let files: Vec<&str> = files.lines().filter(|l| !l.is_empty()).collect();
     let next = AtomicUsize::new(0);
     // Tracks, how many of them were laid, with other layers, off the line, and what broke rules.
-    let sums = Mutex::new(([0usize; 5], Vec::<Duration>::new()));
+    let sums = Mutex::new(([0usize; 6], Vec::<Duration>::new()));
     let work = || {
         while let Some(file) = files.get(next.fetch_add(1, Ordering::Relaxed)) {
             let board = Board::open(std::path::Path::new(file)).unwrap();
@@ -164,6 +164,8 @@ fn lays_what_was_drawn() {
                 let wish = |_, _| Wish::default();
                 let done = router.follow_sketch(&ties, &sketch, &wish, patience);
                 let took = begin.elapsed();
+                let new = || Router::new(rules.on(&bare, &places), Settings { curves: curves(), ..Settings::default() });
+                let thinner = done.thinner(&new, &ties, &sketch, &wish, Duration::from_secs(1));
                 let changes = router.changes();
                 let mut after = bare.clone();
                 after.edit("Route", |e| changes.apply(e)).unwrap();
@@ -204,11 +206,13 @@ fn lays_what_was_drawn() {
                         nets.len(),
                         done.changed_layer,
                     );
+                    thinner.iter().for_each(|t| println!("    {} of them with {} nm", t.laid, t.width));
                     broken.iter().take(3).for_each(|b| println!("    {b}"));
                 }
                 let mut sums = sums.lock().unwrap();
                 sums.0[0] += nets.len();
                 sums.0[1] += done.laid.len();
+                sums.0[5] += thinner.map_or(done.laid.len(), |t| t.laid);
                 sums.0[2] += done.changed_layer;
                 sums.0[3] += usize::from(farthest > 4.0);
                 sums.0[4] += usize::from(!broken.is_empty());
@@ -218,10 +222,10 @@ fn lays_what_was_drawn() {
     };
     let threads = std::env::var("ROUTE_THREADS").map_or(3, |t| t.parse().unwrap());
     std::thread::scope(|s| (0..threads).for_each(|_| drop(s.spawn(work))));
-    let ([all, laid, vias, far, worse], mut took) = sums.into_inner().unwrap();
+    let ([all, laid, vias, far, worse, thin], mut took) = sums.into_inner().unwrap();
     took.sort_unstable();
     let part = |part: usize| took.get((took.len().max(1) - 1) * part / 100).copied().unwrap_or_default();
-    println!("{} lines for {all} tracks: {laid} laid, {vias} of them with vias", took.len());
+    println!("{} lines for {all} tracks: {laid} laid, {vias} of them with vias; {thin} with a thinner width", took.len());
     println!("{far} lines with a track far off; {worse} break rules");
     println!("half {:.0?}, 90% {:.0?}, slowest {:.0?}", part(50), part(90), part(100));
 }

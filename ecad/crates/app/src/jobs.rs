@@ -165,6 +165,12 @@ const ROUTE: &[Entry] = &[
         "Rows of vias",
         "A wall beside a fast track or at the board's edge, or all over an area",
     ),
+    run(
+        Command::RoundOff,
+        "Make the corners of tracks round",
+        "Of the selected tracks, or of all. Tracks side by side bend around one middle",
+    ),
+    run(Command::SquareOff, "Make round corners sharp again", "Of the selected tracks, or of all"),
     run(Command::Zone, "Fill an area with copper", "Mostly for ground"),
     run(
         Command::KeepOut,

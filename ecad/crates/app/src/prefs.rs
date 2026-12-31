@@ -11,6 +11,8 @@ use crate::recent::own_file;
 use crate::theme::{self, Color, Shade};
 use crate::ui::{Area, Side, id, text};
 use ecad_compute::Choice;
+use ecad_geom::{format_mm, parse_mm};
+use ecad_route::Curves;
 use std::num::NonZeroUsize;
 use std::path::PathBuf;
 
@@ -40,6 +42,8 @@ pub struct Prefs {
     /// After so many minutes the autorouter stops, with the best that it has. `None` if it may take as long as it
     /// likes.
     pub route_minutes: Option<u32>,
+    /// New tracks get round corners.
+    pub curves: Option<Curves>,
     /// New versions of the app are looked for and fetched by itself.
     pub renew: bool,
     /// AI programs on this computer may ask to work on a design that is open.
@@ -60,6 +64,7 @@ impl Default for Prefs {
             new_parts: true,
             volume: 80,
             route_minutes: None,
+            curves: None,
             renew: true,
             lets_ai_in: false,
         }
@@ -90,6 +95,7 @@ impl Prefs {
                 "size" => p.size = value.parse().ok().filter(|s| SIZES.contains(s)).unwrap_or(100),
                 "cores" => p.compute.cores = value.parse().ok(),
                 "route_minutes" => p.route_minutes = value.parse().ok().filter(|m| *m > 0),
+                "corners" => p.curves = Some(Curves { radius: parse_mm(value).filter(|&r| r > 0) }),
                 "pictures" => p.films = Films::ALL.into_iter().find(|f| f.name() == value),
                 "colors" => {
                     let shade = Shade::ALL.into_iter().find(|s| s.code() == value);
@@ -119,7 +125,10 @@ impl Prefs {
         let renew = if self.renew { "" } else { "versions by hand\n" };
         let ai = if self.lets_ai_in { "ai may ask\n" } else { "" };
         let minutes = self.route_minutes.map_or(String::new(), |m| format!("route_minutes {m}\n"));
-        format!("{keys}unit {unit}\nsize {size}\ncores {cores}\nvolume {volume}\n{minutes}{films}{parts}{collection}{renew}{ai}{colors}")
+        let corners = self.curves.map_or(String::new(), |c| {
+            format!("corners {}\n", c.radius.map_or("round".to_owned(), format_mm))
+        });
+        format!("{keys}unit {unit}\nsize {size}\ncores {cores}\nvolume {volume}\n{minutes}{corners}{films}{parts}{collection}{renew}{ai}{colors}")
     }
 }
 

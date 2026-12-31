@@ -15,6 +15,7 @@ use crate::carry::Carry;
 use crate::checks::{Checks, is_blank};
 use crate::colors::Colors;
 use crate::compare::{Along, Compared};
+use crate::corners::Turning;
 use crate::desk::Beside;
 use crate::document::{Document, Goal, Preset, Target, is_zone};
 use crate::drawing::{Drawing, Habits, Tool};
@@ -255,6 +256,8 @@ commands! {
     Lengths "Match the lengths of tracks" "L",
     Fanout "Lead all pads of a chip out" "X",
     Rows "Rows of vias, as a wall or all over an area" "",
+    RoundOff "Make the corners of tracks round" "",
+    SquareOff "Make round corners of tracks sharp again" "",
     Outline "Draw the board's outline" "O",
     Flex "Flexible parts, bends and stiffeners" "",
     Zone "Fill an area with copper" "P",
@@ -358,7 +361,7 @@ impl Command {
         use Command::*;
         matches!(self, Lock | Keep | Repeat | Front | Back | Copper | Default | OnFront | OnBack | Outline)
             || matches!(self, Zone | Line | Arc | Rectangle | Circle | Polygon | BoardText)
-            || matches!(self, Track | Pair | Stroke | Lengths | Fanout | Rows | Route | NextLoose | Loose | Make | Fill)
+            || matches!(self, Track | Pair | Stroke | Lengths | Fanout | Rows | RoundOff | SquareOff | Route | NextLoose | Loose | Make | Fill)
             || matches!(self, Simulate | Live | FirstOn | Broken | Analyzer | Wanted | Rules | Flex | Signals)
     }
 
@@ -653,6 +656,8 @@ pub struct App {
     /// The tool in use, if things are drawn and not selected.
     pub(crate) drawing: Option<Drawing>,
     pub(crate) habits: Habits,
+    /// Corners of tracks that are becoming round or sharp.
+    pub(crate) turning: Option<Turning>,
     /// Tracks stay joined to what moves.
     pub take_tracks: bool,
     pub unit: Unit,
@@ -828,6 +833,7 @@ impl App {
             advice: Advice::default(),
             drawing: None,
             habits: Habits::default(),
+            turning: None,
             take_tracks: true,
             unit: Unit::default(),
             panels: true,
@@ -888,6 +894,7 @@ impl App {
             renewal.looks_alone(prefs.renew);
         }
         self.unit = prefs.unit;
+        self.habits.ways.curves = prefs.curves;
         self.ui.scale = self.system_scale * prefs.size as f32 / 100.0;
         // Whoever wants the collection again has it at once.
         self.has_followed &= self.prefs.new_parts;
@@ -1339,6 +1346,8 @@ impl App {
             Command::Outline | Command::Zone | Command::Line | Command::Arc => {}
             Command::Track | Command::Pair | Command::Lengths | Command::Fanout => {}
             Command::Rows => {}
+            Command::RoundOff => self.turn_corners(true),
+            Command::SquareOff => self.turn_corners(false),
             Command::Stroke => {}
             Command::Rectangle | Command::Circle | Command::Polygon | Command::BoardText => {}
             Command::Measure | Command::Note | Command::KeepOut => {}
@@ -1653,6 +1662,7 @@ impl App {
         self.hear_fanout();
         self.hear_rows();
         self.hear_stroke();
+        self.hear_corners();
         self.look_for_advice();
         self.hear_why();
         self.look_at_copper();
