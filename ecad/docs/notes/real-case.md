@@ -37,9 +37,16 @@ solver, as one place that touches everything makes it slow: `warmth.rs` solves o
 `tests/openings.rs`: a device with 7 openings for plugs, a button, a lamp and a screen, each moved by 0.5 mm to all four sides, cut
 with 0.3, 0.5, 0.75 and 1 mm of room: 112 of 112 are found, and none of those that stay is blamed. The device was made for this test, so real cases may show more. `tests/risks.rs`: ribs and lids that are 0.5 mm in the way, fingers, antennas.
 
+Three cases that the CAD app makes for a board by itself (its own test board, and two boards of the simulation without screw
+holes), read back as STEP: the place is right in all three, no opening is blamed wrongly. One fault was found and it is real: the CAD app cuts the
+opening of a round power plug around the middle of the socket's front, 0.6 mm above the axis of the plug, so that a thick plug stops 2.6 mm early.
+A real board of 0.43 W in such a case of 51 × 39 × 24 mm gets 15 K warmer than in the open. Nobody measured that.
+
 ## Traps
 - Rays count how often they go in and out of each body. Two bodies with the same number look like one with holes.
 - Glow between lumps must go in the same few directions everywhere, or neighbours see different things and the solver gets very slow.
+- Shiny metal gives a part less help than plastic: it hardly glows. Painted metal is the best case.
+- A flat place is no rest for a board just because it looks up: sills of openings do too, and posts that go on into the board.
 - An opening that is large on purpose is no mistake: only plugs that can't go in, hidden lamps and rubbing buttons are.
 
 ## Not done

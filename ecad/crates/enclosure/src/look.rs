@@ -228,10 +228,15 @@ pub fn of_heat(inside: &Inside, around: &ecad_heat::Around, outside: f64) -> Vec
         Level::Doubt => "too warm to touch for some seconds",
         _ => "too warm to hold in the hand for long",
     };
+    // On a table the warmth stays under the case, where nobody holds it.
+    let up = inside.used.up;
+    let deep = |p: P| dot(p, up);
+    let lowest = deep(inside.case.room[0]).min(deep(inside.case.room[1]));
+    let side = if inside.used.on_table && deep(at) - lowest < 2.0 { "underside" } else { "outside" };
     out.push(Finding {
         about: About::Heat,
         level,
-        title: format!("The outside of the case gets {:.0} °C at its warmest place, {words}", around.touch),
+        title: format!("The {side} of the case gets {:.0} °C at its warmest place, {words}", around.touch),
         help: format!("At {outside:.0} °C around it. Openings below and above, more distance to the warm part, or a case of metal spread the warmth"),
         footprint: None,
         at,
