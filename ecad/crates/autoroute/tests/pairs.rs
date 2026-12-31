@@ -84,11 +84,13 @@ fn beside(found: &Outcome, b: &Board) -> (f64, [f64; 2]) {
     (beside / long[0], long)
 }
 
-/// Tracks of a net that go back to where they come from.
+/// Tracks of a net that go back to where they come from. Below their vias, which stand on the grid, the lines of a pair step aside by less
+/// than a micrometre: that is no way back.
 fn turns_back(found: &Outcome) -> usize {
     let mut count = 0;
-    for (i, a) in found.copper.tracks.iter().enumerate() {
-        for b in found.copper.tracks[..i].iter().filter(|b| b.net == a.net && b.layer == a.layer) {
+    let tracks: Vec<_> = found.copper.tracks.iter().filter(|t| t.a.distance(t.b) > 1000.0).collect();
+    for (i, a) in tracks.iter().enumerate() {
+        for b in tracks[..i].iter().filter(|b| b.net == a.net && b.layer == a.layer) {
             for (p, from) in [(a.a, a.b), (a.b, a.a)] {
                 for (q, to) in [(b.a, b.b), (b.b, b.a)] {
                     let (u, v): (Vec2, Vec2) = ((from - p).vec(), (to - q).vec());

@@ -93,6 +93,8 @@ stands alone, so the window and the `ecad` command use the same code. How they f
 | `fields` | Electromagnetic fields in space, followed through time, for antennas |
 | `antenna` | Antennas made of the copper of a board, and what a network analyzer would see of them |
 | `vna` | A network analyzer for boards that are not built yet, and the small parts that match an antenna or tune an NFC coil. In the app with F12: click an antenna or two pads |
+| `ways` | How far a current goes from pad to pad through all copper of a net |
+| `quality` | How good the tracks of a board are for its currents and signals, measured alike for people and programs |
 | `returns` | Where the current of a fast signal comes back in the copper below, which gaps it has to go round, and what helps |
 | `pairs` | Where along its way one line of a pair falls behind, teeth that put it right there, and what the glass in the board adds |
 | `solder` | Which small parts would stand up or sit askew in the oven, because one pad warms up slower or has more paste, and how fast the oven may be. `ecad solder` and in the list of mistakes. An estimate, never a promise |

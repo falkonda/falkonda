@@ -226,6 +226,13 @@ pub fn run(words: &[&str]) -> crate::Outcome {
     if !pads.is_empty() {
         println!("vias in pads, which the factory has to fill and cap: {}", pads.join(", "));
     }
+    if is_whole && open == 0 {
+        let quality = ecad_quality::Quality::when_filled(board.clone());
+        if !quality.faults.is_empty() {
+            println!("all is joined, but this is not good for its currents and signals:");
+            crate::quality::tell(&quality, false);
+        }
+    }
     println!("wrote {out}");
     if wishes.shape_tracks() && !is_stopped && !costs && start.elapsed() > QUICK {
         println!("add --costs to lay it a second time and see what your wishes cost");
