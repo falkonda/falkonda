@@ -434,7 +434,7 @@ fn start(p: &Pair, out: &mut Vec<Shift>) {
     }
 }
 
-fn pace(p: &Pair, out: &mut Vec<Shift>) {
+fn pace(p: &Pair, all: bool, out: &mut Vec<Shift>) {
     let (a, b) = match (&p.old.pace, &p.new.pace) {
         (Ok(a), Ok(b)) => (a, b),
         (Err(_), Err(_)) => return,
@@ -451,6 +451,7 @@ fn pace(p: &Pair, out: &mut Vec<Shift>) {
         h => with(h, "Hz"),
     };
     let faster = |a: f64, b: f64| format!("{} % {}", three(100.0 * (b / a - 1.0).abs()), if b > a { "faster" } else { "slower" });
+    let mut blinks = Vec::new();
     let (pairs, gone, fresh) = Pair::paired(&a.shines, &b.shines, |s| p.part(s.part), |s| s.part);
     for (x, y) in pairs {
         let name = Pair::part_name(p.new, y.part);
@@ -460,6 +461,7 @@ fn pace(p: &Pair, out: &mut Vec<Shift>) {
         out.push(p.at_part(shift.numbers(x.amps, y.amps, "A", Least::LIGHT), x.part, y.part));
         let shift = match (x.blinks, y.blinks) {
             (Some(s), Some(t)) => {
+                blinks.push((s, t));
                 let more = format!("{}, was {}", often(t), often(s));
                 Shift::new(Kind::Pace, name, format!("blinks {}", faster(s, t)), more).numbers(s, t, "Hz", Least::HERTZ)
             }
@@ -486,6 +488,8 @@ fn pace(p: &Pair, out: &mut Vec<Shift>) {
     let wide = |b: &Beat| b.high - b.low;
     let is_like = |a: f64, b: f64| (a - b).abs() < 0.01 * a.max(b);
     let mut rest: Vec<(&Beat, &Beat)> = pairs;
+    // A light that blinks says it for the nets that make it blink.
+    rest.retain(|(s, t)| all || !blinks.iter().any(|b| is_like(s.hertz, b.0) && is_like(t.hertz, b.1)));
     rest.sort_by(|a, b| wide(b.1).total_cmp(&wide(a.1)));
     while !rest.is_empty() {
         let (x, y) = rest.remove(0);
@@ -714,7 +718,7 @@ pub fn shifts(old: &Behaviour, new: &Behaviour, same: &Same, all: bool) -> Vec<S
             troubles(&p, &mut out);
             supplies(&p, &mut out);
             start(&p, &mut out);
-            pace(&p, &mut out);
+            pace(&p, all, &mut out);
             heat(&p, all, &mut out);
             limits(&p, &mut out);
             noise(&p, &mut out);
@@ -748,7 +752,7 @@ pub fn headline(all: &[Shift]) -> String {
     if shown.is_empty() {
         return "Does the same as before.".to_owned();
     }
-    let mut out = Vec::new();
+    let mut out: Vec<String> = Vec::new();
     let count = |turn: Turn| shown.iter().filter(|s| s.kind == Kind::Troubles && s.turn == turn).count();
     let words = |n: usize| if n == 1 { "mistake" } else { "mistakes" };
     let (new, gone) = (count(Turn::Worse), count(Turn::Better));
@@ -758,8 +762,10 @@ pub fn headline(all: &[Shift]) -> String {
         (0, n) => out.push(format!("{n} {} less in simulation.", words(n))),
         (n, m) => out.push(format!("{n} new {} in simulation, {m} gone.", words(n))),
     }
+    let mut said = out.len();
+    let mut last = "";
     for kind in [Kind::Pace, Kind::Heat, Kind::Start, Kind::Supplies, Kind::Signals, Kind::Noise] {
-        if out.len() == 3 {
+        if said == 3 {
             break;
         }
         // Without its value, as one says it.
@@ -771,7 +777,12 @@ pub fn headline(all: &[Shift]) -> String {
             () if name.ends_with(" more parts") => "are ",
             () => "is ",
         };
-        out.push(format!("{name} {is}{}.", s.short));
+        said += 1;
+        match out.last_mut().filter(|_| last == name) {
+            Some(line) => *line = format!("{} and {is}{}.", line.trim_end_matches('.'), s.short),
+            None => out.push(format!("{name} {is}{}.", s.short)),
+        }
+        last = name;
     }
     if out.is_empty() {
         out.push(format!("{} {}.", three(shown.len() as f64), if shown.len() == 1 { "difference" } else { "differences" }));

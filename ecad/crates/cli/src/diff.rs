@@ -55,6 +55,9 @@ pub fn run(file: &str, words: &[&str]) -> crate::Outcome {
     let doing = if does { Some(doing(old, new, path, &told, all)?) } else { None };
     let shown: Vec<&Change> = found.iter().filter(|c| all || !c.only_looks).collect();
     if json {
+        if let Some(why) = doing.as_ref().and_then(|d| d.trouble.as_ref()) {
+            eprintln!("Neither can be powered up: {why}");
+        }
         println!("{}", as_json(&shown, doing.as_ref().map_or(&[], |d| &d.shifts)));
         return Ok(ExitCode::SUCCESS);
     }

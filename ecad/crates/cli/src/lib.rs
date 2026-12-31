@@ -472,6 +472,9 @@ ecad: tools for KiCad boards and schematics
       --git v1.0                since this commit, tag or branch
       --back 3                  since the third of the earlier versions (ecad earlier)
       --all                     also what only looks different, such as a part that moved on its page
+      --does                    also what the new board does differently, powered up in simulation: volts, currents,
+                                start, lights, heat, noise and fast signals. --supply NET=VOLTS, --load NET|PART=AMPS,
+                                --around CELSIUS and --wind M/S tell what it can't know, for both
       --json                    for other programs
   ecad merge BEFORE MINE THEIRS puts what two people changed into MINE, and says where they disagree
       -o FILE                   into this file instead

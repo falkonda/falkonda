@@ -1334,6 +1334,7 @@ dependencies = [
  "ecad-antenna",
  "ecad-arrange",
  "ecad-autoroute",
+ "ecad-behaviour",
  "ecad-bench",
  "ecad-blocks",
  "ecad-board",
@@ -1479,6 +1480,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "ecad-behaviour"
+version = "0.2.0"
+dependencies = [
+ "ecad-advice",
+ "ecad-bench",
+ "ecad-board",
+ "ecad-channel",
+ "ecad-diff",
+ "ecad-intent",
+ "ecad-roles",
+ "ecad-rules",
+ "ecad-schematic",
+ "ecad-shape",
+]
+
+[[package]]
 name = "ecad-bench"
 version = "0.2.0"
 dependencies = [
@@ -1602,6 +1619,7 @@ dependencies = [
  "ecad-antenna",
  "ecad-arrange",
  "ecad-autoroute",
+ "ecad-behaviour",
  "ecad-bench",
  "ecad-blocks",
  "ecad-board",

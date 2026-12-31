@@ -178,3 +178,68 @@ fn the_file_of_a_colleague_is_put_together_with_mine() {
     assert_eq!(p.doc().board.footprints[of(&p, "R2") as usize].value(), "10k");
     let _ = std::fs::remove_dir_all(folder);
 }
+
+/// 5 V from a plug, a regulator for 3.3 V, and a resistor in place of a circuit.
+fn supplied(load: &str) -> String {
+    let part = |lib: &str, name: &str, value: &str, x: usize, pads: &[(&str, &str, &str)]| {
+        let pads = pads.iter().zip(1..).map(|((net, function, kind), i)| {
+            format!(
+                r#"(pad "{i}" smd rect (at {} 0) (size 1 1) (layers "F.Cu") (net "{net}") (pinfunction "{function}") (pintype "{kind}"))"#,
+                2 * i
+            )
+        });
+        format!(
+            r#"(footprint "{lib}" (layer "F.Cu") (uuid "{name}") (at {x} 10) (property "Reference" "{name}" (at 0 0) (layer "F.SilkS"))
+            (property "Value" "{value}" (at 0 0) (layer "F.Fab")) {})"#,
+            pads.collect::<String>()
+        )
+    };
+    let two = |a| [(a, "1", "passive"), ("GND", "2", "passive")];
+    let pins = [("GND", "GND", "power_in"), ("+3V3", "VO", "power_out"), ("+5V", "VI", "power_in")];
+    format!(
+        r#"(kicad_pcb (version 20260206) (generator "x") (general (thickness 1.6))
+        (layers (0 "F.Cu" signal) (2 "B.Cu" signal) (5 "F.SilkS" user) (25 "Edge.Cuts" user))
+        (gr_rect (start 0 0) (end 60 40) (stroke (width 0.1) (type solid)) (fill no) (layer "Edge.Cuts") (uuid "e")) {}{}{})"#,
+        part("Connector_BarrelJack:BarrelJack", "J1", "5V", 5, &two("+5V")),
+        part("Package_TO_SOT_SMD:SOT-223-3", "U1", "AMS1117-3.3", 20, &pins),
+        part("Resistor_SMD:R_2512", "R1", load, 45, &two("+3V3")),
+    )
+}
+
+#[test]
+fn what_a_board_does_differently_stands_above_the_list() {
+    let folder = folder("behaviour");
+    let (path, other) = (folder.join("new.kicad_pcb"), folder.join("old.kicad_pcb"));
+    std::fs::write(&path, supplied("66")).unwrap();
+    std::fs::write(&other, supplied("33")).unwrap();
+    let mut p = Person::at(Document::open(&path).unwrap());
+    p.app.store = Some(Store::at(folder.join("kept")));
+    p.app.run(Command::Differs);
+    p.waits_until("one can choose", |p| p.app.place_of_button("compare with a file").is_some());
+    p.clicks_button("compare with a file");
+    p.does(Event::File(other));
+    p.waits_until("it is powered up", |p| p.app.behaves().is_some());
+    // 3.3 V at 33 and at 66 ohms.
+    let does = |p: &Person| -> Vec<String> {
+        p.app.behaves().unwrap().iter().map(|s| format!("{}: {}", s.name, s.words())).collect()
+    };
+    let half = "+3V3: gives 49.9 mA less: 50 mA in normal use, was 99.8 mA; 50 mA at most, was 99.8 mA";
+    assert!(does(&p).iter().any(|s| s == half), "{:#?}", does(&p));
+    let place = |p: &Person, name: &str| p.app.behaves().unwrap().iter().position(|s| s.name.starts_with(name)).unwrap();
+
+    // A click shows the part or the net on the board, and another one lets go of it.
+    let regulator = p.doc().board.footprints.iter().position(|f| f.reference() == "U1").unwrap() as u32;
+    let i = place(&p, "U1");
+    p.app.show_behaviour(i);
+    assert_eq!(p.doc().selection, [ecad_app::document::Target::Part(regulator)]);
+    p.app.show_behaviour(i);
+    assert!(p.doc().selection.is_empty());
+
+    // It follows the board: with the resistor of before, it does the same as before.
+    let resistor = p.doc().board.footprints.iter().position(|f| f.reference() == "R1").unwrap();
+    p.app.show_difference(0);
+    assert_eq!(p.doc().selection, [ecad_app::document::Target::Part(resistor as u32)]);
+    p.clicks_button("bring back");
+    p.waits_until("it is powered up again", |p| p.app.behaves().is_some_and(<[_]>::is_empty));
+    let _ = std::fs::remove_dir_all(folder);
+}

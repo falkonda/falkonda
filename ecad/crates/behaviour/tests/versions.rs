@@ -190,7 +190,9 @@ fn a_demo_board_blinks_faster_with_another_resistor() {
     };
     let old = with(&[("C1", "10uF"), ("C2", "10nF"), ("R3", "1k")]);
     let new = with(&[("C1", "10uF"), ("C2", "10nF"), ("R3", "1k"), ("R2", "4k7")]);
-    let all = told(&old, &new, false);
+    let all = told(&old, &new, true);
+    // The light says it for the nets, too.
+    assert_eq!(told(&old, &new, false).iter().filter(|s| s.kind == Kind::Pace).count(), 1);
     assert!(headline(&all).starts_with("D1 blinks 54.7 % faster."), "{}", headline(&all));
     // A 555 charges through both resistors and discharges through the second one.
     let hertz = |r1: f64, r2: f64| 1.0 / (2f64.ln() * (r1 + 2.0 * r2) * 10e-6);
