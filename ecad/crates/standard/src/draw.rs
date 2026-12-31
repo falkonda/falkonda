@@ -146,3 +146,22 @@ pub(crate) fn renamed(text: &str, name: [&str; 2], about: [&str; 2], model: &str
     let doc = Doc::parse(format!("{}{model})", &text[..end])).expect("brackets are in pairs");
     doc.write(Style::Normal)
 }
+
+/// Number 1 at the left and number 2 at the right, from `inner` to `outer`, with round corners.
+pub(crate) fn two_pads(inner: f64, outer: f64, wide: f64) -> String {
+    let long = outer - inner;
+    let round = f64::min(0.25 / long.min(wide), 0.25);
+    let mut out = String::new();
+    for (number, side) in [("1", -1.0), ("2", 1.0)] {
+        let _ = write!(
+            out,
+            "(pad \"{number}\" smd roundrect (at {} 0) (size {} {}) \
+             (layers \"F.Cu\" \"F.Mask\" \"F.Paste\") (roundrect_rratio {}))",
+            mm(side * (inner + outer) / 2.0),
+            mm(long),
+            mm(wide),
+            mm(round)
+        );
+    }
+    out
+}
