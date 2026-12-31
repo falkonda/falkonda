@@ -7,6 +7,7 @@ mod clocks;
 mod legs;
 mod mover;
 mod sampler;
+mod usb;
 
 use super::around::{Burn, Move, Waits, Why};
 use super::model::{Kind, Stm32};
@@ -22,9 +23,11 @@ use clocks::{Clocks, Set, bits};
 use legs::{PINS, PORTS, Role, role};
 use mover::{Ask, Mover, asks};
 use sampler::Sampler;
+use usb::Usb;
 
 /// Bits of the second fast way, and of the first way to the parts.
 const RANDOM: u32 = 6;
+const USB: u32 = 7;
 const WINDOW: u32 = 11;
 const POWER: u32 = 28;
 
@@ -75,6 +78,7 @@ enum Place {
     Kept,
     Mover(usize),
     Random,
+    Usb,
     /// It is there, but not simulated.
     Other,
 }
@@ -126,6 +130,7 @@ pub(super) struct Parts {
     /// Why it woke, and whether a pin may do that.
     wakes: u32,
     random: (u32, u64),
+    usb: Usb,
     /// Its clock stands still, and it is switched off apart from what a battery keeps.
     stands: bool,
     is_off: bool,
@@ -185,6 +190,7 @@ impl Parts {
             power: if chip.kind == Kind::F405 || chip.kind == Kind::F407 { 0x4000 } else { 0xC000 },
             wakes: 0,
             random: (0, 0x9E37_79B9_7F4A_7C15),
+            usb: Usb::new(chip.kind),
             stands: false,
             is_off: false,
             changed: 0,
@@ -221,6 +227,8 @@ impl Parts {
             new.said = std::mem::take(&mut old.said);
         }
         new.typed = std::mem::take(&mut self.typed);
+        std::mem::swap(&mut new.usb, &mut self.usb);
+        new.usb.renew();
         (new.begun, new.hz, new.changed) = (self.begun, self.hz, self.changed);
         *self = new;
         self.see_clocks(now);
@@ -245,6 +253,26 @@ impl Parts {
     /// A little later than a cycle, so that what is due at it is due.
     fn late(&self, now: u64) -> f64 {
         self.moment(now) + 1e-10
+    }
+
+    fn nanoseconds(&self, now: u64) -> u64 {
+        (self.late(now) * 1e9) as u64
+    }
+
+    fn next_usb(&self) -> u64 {
+        match self.usb.next() {
+            u64::MAX => u64::MAX,
+            at => self.cycle(at as f64 * 1e-9),
+        }
+    }
+
+    /// What the computer at the USB port may see has changed.
+    fn see_usb(&mut self, now: u64) {
+        if self.usb.is_used() {
+            self.usb.level = self.levels[0] >> 9 & 1 != 0;
+            let moment = self.late(now);
+            self.usb.stir(self.clocks.usb(moment) > 0.0, self.nanoseconds(now));
+        }
     }
 
     pub fn set_moment(&mut self, begun: (u64, f64)) {
@@ -310,6 +338,7 @@ impl Parts {
         let slow = two * u64::from((self.samplers_control >> 16 & 3) * 2 + 2);
         self.samplers.iter_mut().for_each(|s| s.slow = slow);
         self.calendar.feed(self.clocks.calendar(), self.moment(now));
+        self.see_usb(now);
     }
 
     /// Puts parts back to how they begin.
@@ -407,7 +436,7 @@ impl Parts {
     // Registers.
 
     fn place(at: u32) -> Option<Place> {
-        use Place::{Bus, Calendar, Choices, Edges, Guard, Mover, Other, Port, Power, Random, Samplers, Serial, Timer, Window, Wire};
+        use Place::{Bus, Calendar, Choices, Edges, Guard, Mover, Other, Port, Power, Random, Samplers, Serial, Timer, Usb, Window, Wire};
         Some(match at.wrapping_sub(0x4000_0000) >> 10 {
             k @ 0x00..=0x05 => Timer(k as usize + 1),
             k @ 0x06..=0x08 => Timer(k as usize + 5),
@@ -443,7 +472,7 @@ impl Parts {
             0x90..=0x93 => Place::Kept,
             k @ (0x98 | 0x99) => Mover(k as usize - 0x98),
             0xA0..=0xAF | 0x100..=0x1FF => Other,
-            0x4_0000..=0x4_00FF => Other,
+            0x4_0000..=0x4_00FF => Usb,
             0x4_0182 => Random,
             0x4_0140 => Other,
             _ => return None,
@@ -466,6 +495,7 @@ impl Parts {
             Place::Sum => self.clocks.is_fast_on(12),
             Place::Kept => self.clocks.is_fast_on(18),
             Place::Random => self.clocks.is_on(1, RANDOM),
+            Place::Usb => self.clocks.is_on(1, USB) && self.chip.kind != Kind::F410,
             _ => true,
         }
     }
@@ -532,6 +562,7 @@ impl Parts {
             Place::Flash => self.burner.read(k, now),
             Place::Kept => self.kept.get((at & 0xFFF) as usize / 4).copied().unwrap_or(0),
             Place::Mover(m) => self.movers[m].read(k),
+            Place::Usb => self.usb.read(at & 0x3_FFFF, self.nanoseconds(now)),
             Place::Random => match k {
                 0x00 => self.random.0,
                 // Without its clock there are none.
@@ -631,6 +662,9 @@ impl Parts {
                 if k == 0x70 && value >> 16 & 1 != 0 {
                     self.calendar = Calendar::new();
                 }
+                if k == 0x14 && value >> USB & 1 != 0 {
+                    self.usb.renew();
+                }
                 if renewed != Set::default() {
                     self.renew(renewed, now);
                 }
@@ -645,6 +679,10 @@ impl Parts {
                 self.kept[(at & 0xFFF) as usize / 4] = value;
             }
             Place::Mover(m) => self.movers[m].write(k, value),
+            Place::Usb => {
+                self.usb.write(at & 0x3_FFFF, value);
+                self.see_usb(now);
+            }
             Place::Random if k == 0 => self.random.0 = value & 0xC,
             _ => {}
         }
@@ -661,6 +699,7 @@ impl Parts {
             Place::Wire(_) if is_read => k == 0x14 || k < 0x10,
             Place::Timer(_) => is_read && k == 0,
             Place::Samplers => is_read && k & 0xFF != 0x4C,
+            Place::Usb => false,
             _ => is_read,
         }
     }
@@ -897,6 +936,9 @@ impl Parts {
         let new = self.level_at(p, k);
         if new != (self.levels[p] >> k & 1 != 0) {
             self.levels[p] ^= 1 << k;
+            if pin == 9 {
+                self.see_usb(now);
+            }
             self.see_edge(p, k, new, now);
         }
     }
@@ -974,7 +1016,7 @@ impl Parts {
         next = bits(on.wires.into()).fold(next, |n, k| n.min(self.wires[k].next()));
         next = bits(on.samplers.into()).fold(next, |n, k| n.min(self.samplers[k].next()));
         let [early, bites] = self.window_ends();
-        next.min(early).min(bites).min(self.burner.ends.unwrap_or(u64::MAX))
+        next.min(early).min(bites).min(self.next_usb()).min(self.burner.ends.unwrap_or(u64::MAX))
     }
 
     /// Does all that is due.
@@ -991,6 +1033,9 @@ impl Parts {
             return;
         }
         self.burner.look(now);
+        if self.next_usb() <= now {
+            self.usb.look(self.nanoseconds(now));
+        }
         self.busy = self.burner.ends.unwrap_or(0);
         let on = self.clocks.on;
         let mut is_other = false;
@@ -1251,6 +1296,7 @@ impl Parts {
         }
         ask(18, bits(on.samplers.into()).any(|k| self.samplers[k].asks()));
         ask(80, self.random.0 & 12 == 12);
+        ask(67, self.usb.asks());
         lines
     }
 
@@ -1259,10 +1305,15 @@ impl Parts {
     }
 
     pub fn said(&mut self) -> Vec<u8> {
-        self.serials.iter_mut().flat_map(|s| std::mem::take(&mut s.said)).collect()
+        let mut said: Vec<u8> = self.serials.iter_mut().flat_map(|s| std::mem::take(&mut s.said)).collect();
+        // Many programs say all of it on both, so the port that a computer has opened goes first.
+        if self.usb.is_open() {
+            said = self.usb.said();
+        }
+        said
     }
 
-    /// Types something, to the first serial port that listens.
+    /// Types something: to a computer at its USB port if the program uses that, or to the first serial port that listens.
     pub fn hear(&mut self, bytes: &[u8], now: u64) {
         self.typed.extend(bytes);
         self.pass_on(now);
@@ -1270,6 +1321,14 @@ impl Parts {
 
     pub fn pass_on(&mut self, now: u64) {
         if self.typed.is_empty() {
+            return;
+        }
+        // With a computer at its USB port that has not opened it yet, it waits for that.
+        if self.usb.has_computer && self.usb.is_used() {
+            if self.usb.is_open() {
+                let at = self.nanoseconds(now);
+                self.usb.hear(&std::mem::take(&mut self.typed), at);
+            }
             return;
         }
         if let Some(k) = bits(self.clocks.on.serials.into()).find(|k| self.serials[*k].hears_on()) {
