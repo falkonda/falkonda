@@ -296,9 +296,13 @@ ecad: tools for KiCad boards and schematics
                             add a block that was kept; `ecad block list` shows them
   ecad block SCHEMATIC ready usb-c [--power-only]
                             add a USB-C input with all that belongs to it
-  ecad block SCHEMATIC ready supply --in LOW[-HIGH] --out VOLTS --current AMPS [--air DEGREES]
-                            work out a supply from the datasheets, say why, and add it
-      --try                     only show it
+  ecad block SCHEMATIC ready supply \"12 V battery, 5 V at 3 A, quiet\"
+                            work out a supply from the datasheets, say why, and add the best one.
+                            Its parts come to the board with a finished layout
+      --try                     only show two or three of them side by side
+      --chip NAME               take this one of them
+      or --in LOW[-HIGH] --out VOLTS --current AMPS [--air DEGREES]
+         [--wish quiet|cool|small|cheap]   the same in numbers
   ecad trace SCHEMATIC NET PAGE.kicad_sch
                             draw one signal through all sheets on a page of its own
   ecad place SCHEMATIC LIBRARY:NAME [X Y]

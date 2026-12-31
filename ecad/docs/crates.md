@@ -65,7 +65,7 @@ stands alone, so the window and the `ecad` command use the same code. How they f
 | `mate` | A new board from the plugs of another one: the plugs that fit, with the same nets, where they meet |
 | `together` | Boards of one product in space: where each stands, what is in the way, and the cables |
 | `render3d` | Draws the board in 3D on the graphics card, with shadows; says what the pointer meets |
-| `blocks` | Turns parts of a schematic into a block with pins, uses blocks again, and keeps them for other projects in KiCad's own form, with their finished layout. Has ready blocks with calculated values: a USB-C input and supplies |
+| `blocks` | Turns parts of a schematic into a block with pins, uses blocks again, and keeps them for other projects in KiCad's own form, with their finished layout. Has ready blocks with calculated values: a USB-C input, and supplies with two or three answers side by side, which it also lays out |
 | `library` | All symbols and footprints of the KiCad libraries in one small file inside the program, a search that understands order numbers and typing mistakes, and the libraries of a project |
 | `package` | Footprints from the dimensions of a package and symbols from a pasted table of pins, as datasheets give them |
 | `parts` | The parts of the user: takes over downloaded zips and KiCad files, new and old, and keeps symbol, footprint and 3D model together |
