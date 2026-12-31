@@ -52,6 +52,7 @@ pub struct Socket {
     pub name: String,
     unit: u32,
     is_supply: bool,
+    is_output: bool,
 }
 
 /// Whether a maker has locked a file for one program.
@@ -87,7 +88,8 @@ pub fn offers(file: &Path, design: &Design, part: usize) -> Result<Vec<Offer>, S
     for p in lib.pins.iter().filter(|p| p.body <= 1 && p.kind != PinKind::NoConnect) {
         if !sockets.iter().any(|s| s.number == p.number) {
             let is_supply = matches!(p.kind, PinKind::PowerIn | PinKind::PowerOut);
-            sockets.push(Socket { number: p.number.clone(), name: p.name.clone(), unit: p.unit, is_supply });
+            let is_output = matches!(p.kind, PinKind::Output | PinKind::OpenCollector | PinKind::TriState);
+            sockets.push(Socket { number: p.number.clone(), name: p.name.clone(), unit: p.unit, is_supply, is_output });
         }
     }
     let value = owner.value.to_uppercase();
@@ -194,6 +196,12 @@ impl Offer {
                 let found = among.iter().find(fits).copied();
                 self.joints[at].socket = found;
             }
+        }
+        // The output of an amplifier has no name on most symbols.
+        let is_out = |j: &Joint| j.socket.is_none() && [&j.says, &j.name].into_iter().any(|t| role(t) == "OUT");
+        let outs: Vec<usize> = among.iter().copied().filter(|&i| self.sockets[i].is_output && free(&self.joints, i)).collect();
+        if let ([i], Some(at)) = (&outs[..], self.joints.iter().position(is_out)) {
+            self.joints[at].socket = Some(*i);
         }
         // A maker who says nothing may have numbered them as the package does.
         let is_silent = |j: &Joint| j.says.is_empty() && j.name.bytes().all(|b| b.is_ascii_digit());
@@ -564,6 +572,7 @@ mod tests {
             name: name.to_owned(),
             unit,
             is_supply,
+            is_output: name == "~",
         };
         Offer {
             name: "M".to_owned(),
