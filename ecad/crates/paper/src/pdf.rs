@@ -139,7 +139,7 @@ fn turned(w: &mut Writer, t: &Turning, page: usize, paper: Rect) -> usize {
         format!("q {wide:.4} 0 0 {high:.4} 0 0 cm /I Do Q").as_bytes(),
     );
     w.add(format!(
-        "<</Type/Annot/Subtype/3D/Rect[{x0:.4} {:.4} {x1:.4} {:.4}]/P {page} 0 R/F 4/NM(model)/Contents{}/3DD {model} 0 R/3DV 0\
+        "<</Type/Annot/Subtype/3D/Rect[{x0:.4} {:.4} {x1:.4} {:.4}]/P {page} 0 R/F 4/NM(Falkonda model)/Contents{}/3DD {model} 0 R/3DV 0\
          /3DA<</A/XA/AIS/L/D/PI/DIS/U/TB true/NP false>>/3DI true/AP<</N {face} 0 R>>>>",
         height - y1, height - y0, string(&t.title)
     ))

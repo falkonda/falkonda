@@ -242,6 +242,11 @@ const MAKE: &[Entry] = &[
         "The board with all parts, for whoever draws its case",
     ),
     run(
+        Command::Turning,
+        "Save it as a 3D PDF",
+        "To show it to somebody without a program for boards: they turn it in Adobe Acrobat Reader",
+    ),
+    run(
         Command::Buy,
         "Parts to buy",
         "What they cost, who has them, and lists to order by",

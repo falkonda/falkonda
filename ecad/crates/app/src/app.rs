@@ -239,6 +239,7 @@ commands! {
     Print "Print or export a PDF" "Ctrl P",
     Names "Names printed on the board" "",
     ForCase "Save as a STEP file for the case" "",
+    Turning "Save as a 3D PDF that everybody can turn" "",
     MakePart "Make a part from its datasheet…" "",
     Power "Place a power symbol" "P",
     Wire "Draw a wire" "W",
@@ -389,7 +390,7 @@ impl Command {
             ) || matches!(self, Units | Colors | Preferences | About | Newer | Earlier | Differs | Panels | Loose | Follow | Start)
                 || matches!(self, ZoomToSelection | Closer | Further | OnFront | OnBack)
                 || matches!(self, What | AddParts | Bring | MakePart | Guide | Script | Aide | Check)
-                || matches!(self, Route | Compare | Arrange | Look | Signal | Print | ForCase | Many | Product | Pins | Simulate)
+                || matches!(self, Route | Compare | Arrange | Look | Signal | Print | ForCase | Turning | Many | Product | Pins | Simulate)
                 || matches!(self, Live | FirstOn | Analyzer | Signals | Plots);
         !looks
     }
@@ -427,6 +428,7 @@ impl Command {
                     | Variants
                     | Print
                     | ForCase
+                    | Turning
                     | Many
                     | Product
             )
@@ -574,7 +576,7 @@ pub struct App {
     pub(crate) wanted_places: Option<(PathBuf, Vec<ecad_product::Place>)>,
     pub(crate) pins: Option<crate::pins::Pins>,
     pub(crate) printing: Option<Printing>,
-    /// The board as a STEP file, while it is written.
+    /// The board as a STEP file or a PDF, while it is written.
     pub(crate) case_file: Option<crate::case_file::Saving>,
     /// Parts on their way to one line.
     pub(crate) lining: Option<crate::even::Lining>,
@@ -1385,7 +1387,8 @@ impl App {
             Command::Product => self.open_product(),
             Command::Pins => self.open_pins(),
             Command::Print => self.print(),
-            Command::ForCase => self.save_for_case(),
+            Command::ForCase => self.save_whole(crate::case_file::As::Step),
+            Command::Turning => self.save_whole(crate::case_file::As::Pdf),
             Command::Number => self.number_parts(),
             Command::Names => self.choose_names(),
             Command::Tidy => self.tidy_page(),
