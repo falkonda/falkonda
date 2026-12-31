@@ -214,7 +214,7 @@ const CHECK: &[Entry] = &[
     run(
         Command::Product,
         "Several boards in one product",
-        "Which plug goes to which, over which cable, and whether they fit together",
+        "Which plug goes to which, whether they fit together, and the cables between them with their drawings",
     ),
     run(Command::Space, "See the board in 3D", "As it will look when it is made"),
 ];
@@ -241,6 +241,11 @@ const SIMULATE: &[Entry] = &[
         Command::Broken,
         "Break each part once",
         "What dies, how hot it gets, and whether your test finds it",
+    ),
+    run(
+        Command::Ages,
+        "What ages, and when",
+        "Relays, fans, batteries, lamps, memories: what goes first, after how many years",
     ),
     run(Command::Analyzer, "Network analyzer", "Measures antennas, coils and fast lines"),
 ];

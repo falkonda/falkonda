@@ -168,6 +168,7 @@ impl World {
     pub fn erase(&mut self, at: u32, count: u32) -> u64 {
         let from = at as usize & !0xFFF;
         self.flash.fill(from, count as usize, 0xFF);
+        (0..count).step_by(0x1000).for_each(|k| self.parts.worn.add(from as u32 + k));
         let long = f64::from(count >> 16) * 150e-3 + f64::from(count >> 12 & 15) * 45e-3;
         (long * self.parts.hz()) as u64
     }
@@ -343,6 +344,11 @@ impl Pico {
 
     pub fn changed(&self) -> f64 {
         self.w.parts.changed as f64 / TICKS
+    }
+
+    /// How often the program has erased places of its flash.
+    pub fn worn(&self) -> &crate::Worn {
+        &self.w.parts.worn
     }
 
     pub fn hz(&self) -> f64 {

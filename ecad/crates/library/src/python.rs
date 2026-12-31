@@ -19,7 +19,7 @@ pub struct Python {
     sha256: &'static str,
 }
 
-const ALL: [Python; 5] = [
+const ALL: [Python; 7] = [
     Python {
         chip: "ESP32-C6",
         version: "1.29.0",
@@ -33,6 +33,21 @@ const ALL: [Python; 5] = [
         address: "https://micropython.org/resources/firmware/ESP32_GENERIC_C3-20260824-v1.29.0.bin",
         size: 1_754_736,
         sha256: "bf72ed9eb88ad3a8f49d02c3d371f9ea34c90a8a303aeb9e324d8efd4a2a655a",
+    },
+    Python {
+        chip: "ESP32-S3",
+        version: "1.29.0",
+        address: "https://micropython.org/resources/firmware/ESP32_GENERIC_S3-20260824-v1.29.0.bin",
+        size: 1_783_296,
+        sha256: "1dd9dcd27ba2d6a1cb7f7b49a063f46d3d807d68b0151161233920228285e300",
+    },
+    // For the memory with eight lines.
+    Python {
+        chip: "ESP32-S3R8",
+        version: "1.29.0",
+        address: "https://micropython.org/resources/firmware/ESP32_GENERIC_S3-SPIRAM_OCT-20260824-v1.29.0.bin",
+        size: 1_786_704,
+        sha256: "ab24eadfe3ef0e6ee38834d730e648def7cd82f3fa51ee0bbc59c29a6e1bd176",
     },
     Python {
         chip: "RP2040",
@@ -59,6 +74,11 @@ const ALL: [Python; 5] = [
 
 impl Python {
     pub fn of(chip: &str) -> Option<&'static Python> {
+        let chip = match chip {
+            "ESP32-S3R2" => "ESP32-S3",
+            "ESP32-S3R16" => "ESP32-S3R8",
+            _ => chip,
+        };
         ALL.iter().find(|p| p.chip == chip)
     }
 

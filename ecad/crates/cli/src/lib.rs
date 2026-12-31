@@ -61,6 +61,7 @@ mod place;
 mod backdrill;
 mod balance;
 mod probes;
+mod cable;
 mod product;
 mod replace;
 mod table;
@@ -72,6 +73,7 @@ mod roundtrip;
 mod script;
 pub mod serve;
 mod bench;
+mod ages;
 mod broken;
 mod impedance;
 mod live;
@@ -200,6 +202,15 @@ ecad: tools for KiCad boards and schematics
       --supply VIN=12           and --load, --around, --wind and --variant, as for `ecad simulate`
       --all                     also the faults that nobody sees
       --table FILE.csv          the whole list, with an empty column for who has checked each line
+  ecad ages BOARD               what wears out or gets empty first, in years, and what would help: capacitors,
+                                relays, fans, lamps, batteries, memories, plugs and buttons. A part of which
+                                nothing is known is named
+      --often K1=20/day         how often a part is used: /day, /week, /month, or /hour while it is on (field Used)
+      --on 8                    hours a day that the board is on; else it is always on
+      --run 20                  let its program run for so many seconds, and count how often it switches
+                                relays and writes to memories; --program FILE if it isn't beside the board
+      --supply VIN=12           and --load, --around, --wind and --variant, as for `ecad simulate`
+      --all  --table FILE.csv   all of them; save the list
   ecad live BOARD STEP...       run the board as if it lay on the table: which lights shine, what swings
       press SW1  release SW1    a button; on SW2 and off SW2 for a switch
       set RV1=0.3               a knob, from 0 to 1
@@ -214,8 +225,8 @@ ecad: tools for KiCad boards and schematics
       --wifi NAME  --password TEXT  another router than the one that the program looks for
       --internet                let the program reach the internet
       --program [U1=]FILE.hex   the program of a processor (ATmega328P, STM32F103, STM32F4,
-                                nRF52, RP2040, ESP32-C3, C6, H2), also .elf, .bin, .uf2 or, for
-                                the last four, main.py.
+                                nRF52, RP2040, ESP32-S3, C3, C6, H2), also .elf, .bin, .uf2 or,
+                                for nRF52, RP2040, ESP32-S3, C3 and C6, main.py.
                                 Without it, the newest one near the board is taken
       --watch A,B               only these nets; --table FILE.csv: save what they do
       --netlist                 write the netlist for SPICE
@@ -460,7 +471,16 @@ ecad: tools for KiCad boards and schematics
           --wire MM2  --pins 1=2,2=1  --by-name    copper of a wire, which pins, or the pins by their names
       cut Main.J3               takes a connection out
       suggest [--join]          plugs that seem to belong together
-      pins Main.J3              what each pin meets
+      pins Main.J3              what each pin meets, and the wires as they are cut
+      branch Main.J3 Foot.J1    leads the cable at the first plug to one more board; pins go by the names of their
+                                nets, or say --pins 1=1,2=2  [--cable MM]
+      bundle PLUG PLUG...       ties the cables at these plugs into one that branches, and keeps their lengths
+          --ways Main.J3:A=150,A:Eye.J1=50    every way yourself  [--name NAME] [--bare: no sleeve] [--sleeve]
+      way Main.J3 A MM          how long one way of a bundle is, from a plug or a branch to the next
+      unbundle NAME|PLUG        unties a bundle, or takes one cable out of it
+      length PLUG MM            how long a cable is
+      colour PLUG PIN CODE      the colour of a wire: RD, WHBK for white with a black stripe, or auto
+      drawing OUT.pdf|.svg [PLUG|NAME...]    all cables, or only some, drawn for whoever makes them
       follow NET                where a net goes on over all boards
       fix [N...]                puts right what a cable can, all or by the numbers of the findings
       accept N...               says that findings are fine; --not that they are not after all
@@ -468,7 +488,7 @@ ecad: tools for KiCad boards and schematics
       step OUT.step             all boards as they stand, with their parts and cables, for whoever draws the case
       gap Main.J3 MM|usual      how far apart two boards are that are plugged together
       put BOARD X,Y,Z [--turn DEGREES] [--over]    puts a board somewhere, or with free where its plugs want it
-      make FOLDER               files for the factory of each board, one parts list, and tables of the cables
+      make FOLDER               files for the factory of each board, one parts list, tables and drawings of the cables
       --json                    for programs
   ecad line-up BOARD|SCHEMATIC HOW PART...
                                 lines parts up or spreads them evenly, with their tracks or wires. HOW is left,
@@ -789,6 +809,7 @@ pub fn run() -> ExitCode {
         ["new", path] => new::run(path),
         ["netlist", schematic] => netlist::run(schematic),
         ["first", board, options @ ..] => first::run(board, options),
+        ["ages", board, options @ ..] => ages::run(board, options),
         ["shocks", board, options @ ..] => shocks::run(board, options),
         ["broken", board, options @ ..] => broken::run(board, options),
         ["simulate", board, options @ ..] if board.ends_with(".kicad_pcb") => bench::run(board, options),

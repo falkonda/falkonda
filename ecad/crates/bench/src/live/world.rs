@@ -329,6 +329,7 @@ impl World {
             return;
         }
         own.now = drive;
+        own.fell += u32::from(drive == Drive::Low);
         match own.place {
             Place::Circuit { .. } => self.changes.push((output, drive)),
             Place::Web { spot, .. } => {

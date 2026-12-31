@@ -13,7 +13,7 @@ impl Parts {
     fn processor_step(&self) -> u32 {
         match self.model() {
             Model::C6 => {}
-            Model::C3 => return self.c3_step(),
+            Model::C3 | Model::S3 => return self.c3_step(),
             Model::H2 => return self.h2_step(),
         }
         let from = self.bits(base::CLOCKS + 0x110, 16, 2);
@@ -53,13 +53,15 @@ impl Parts {
 
     /// A part begins anew, because the program pulls its reset.
     pub(super) fn renew(&mut self, k: u32, now: u64) {
-        // Its registers, how many bytes of them, its interrupt, its moment, and its wires with their rest.
+        // Its registers, how many bytes of them, its interrupt, its moment, and its signals with their rest.
         let (at, size, source, moment, wires, rest) = match k {
             0x20 => (base::WIRES, 0x100, source::WIRES, Some(due::WIRES), 45..47, true),
             0x1E0 => (base::MORE_WIRES, 0x100, source::MORE_WIRES, Some(due::MORE_WIRES), 55..57, true),
             // What is in the memory of the pulses stays.
             0x2C => (base::PULSES, 0x100, source::PULSES, Some(due::PULSES), 71..73, false),
             0x34 => (base::LIGHT, 0x1000, source::LIGHT, Some(due::LIGHT), 0..6, false),
+            0x204 => (base::MORE_BRIDGE, 0x1000, source::MORE_BRIDGE, Some(due::MORE_BRIDGE), 140..146, false),
+            0x21C => (base::MORE_BUS, 0x1000, source::MORE_BUS, Some(due::MORE_BUS), 0..0, false),
             0x80 => (base::VOLTS, 0x1000, source::VOLTS, Some(due::VOLTS), 0..0, false),
             0x94 => (base::COUNTS, 0x1000, source::COUNTS, None, 0..0, false),
             0x9C => (base::BRIDGE, 0x1000, source::BRIDGE, Some(due::BRIDGE), 87..93, false),
@@ -82,8 +84,10 @@ impl Parts {
             0x34 => self.light = Default::default(),
             0x80 => self.volts = Default::default(),
             0x94 => self.counts = Default::default(),
-            0x9C => self.bridge = Default::default(),
-            _ => self.bus = Default::default(),
+            0x9C => self.bridges[0] = Default::default(),
+            0x204 => self.bridges[1] = Default::default(),
+            0x21C => self.buses[1] = Default::default(),
+            _ => self.buses[0] = Default::default(),
         }
         if let Some(moment) = moment {
             self.set_due(moment, u64::MAX);
@@ -99,7 +103,7 @@ impl Parts {
         match self.bits(base::LOW_CLOCKS, 0, 2) {
             1 => WATCH,
             // The ESP32-C3 can take a part of its fast one.
-            2 if self.model() == Model::C3 => FAST / 256.0,
+            2 if self.model().is_like_c3() => FAST / 256.0,
             _ => SLOW,
         }
     }
@@ -180,6 +184,7 @@ impl Parts {
         match self.model() {
             Model::C6 => {}
             Model::C3 => return self.burn_c3(),
+            Model::S3 => return self.burn_s3(),
             Model::H2 => return self.burn_h2(),
         }
         self.set(base::FUSES + 0x48, 0xFFFE_0242);
@@ -255,7 +260,7 @@ impl Parts {
             base::LOW_PARTS if k == 0x08 || k == 0x0C && self.model() == Model::H2 => {
                 self.any_number(now)
             }
-            base::LOW_PINS if k == 0x24 => self.levels() & 0xFF,
+            base::LOW_PINS if k == 0x24 => self.levels() as u32 & 0xFF,
             _ => self.get(at),
         }
     }

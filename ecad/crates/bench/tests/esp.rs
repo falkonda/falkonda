@@ -12,6 +12,7 @@ use table::{Table, close, period, resistor};
 const C3: &[u8] = include_bytes!("../../mcu/tests/c3.elf");
 const C6: &[u8] = include_bytes!("../../mcu/tests/c6.elf");
 const H2: &[u8] = include_bytes!("../../mcu/tests/h2.elf");
+const S3: &[u8] = include_bytes!("../../mcu/tests/s3.elf");
 
 /// A board with these pins on another one, half a supply at one of them and its wave at another.
 fn table(value: &str, program: &[u8], pins: &[(&str, &str)]) -> Table {
@@ -66,7 +67,8 @@ fn a_small_board_blinks_and_reads() {
     assert!((0.8e-3..1.1e-3).contains(&own.amps), "{}", own.amps);
 }
 
-/// With names that are only numbers, and a lamp for all colours at GPIO10, which comes out as well.
+/// With names that are only numbers, and a lamp for all colours at GPIO10, which comes out as well. On this board it
+/// is told red first, and the program says green first, as most lamps need it: so what it calls red is green.
 #[test]
 fn a_colour_lamp_on_a_board_shines() {
     let pins = [("GND", "GND"), ("3V3", "+3.3V"), ("D2", "/HALF"), ("D8", "/WAVE")];
@@ -76,7 +78,7 @@ fn a_colour_lamp_on_a_board_shines() {
     assert_eq!(ask(&mut t, b"p"), "red");
     t.run(0.01);
     let (amps, colour) = light(&t);
-    assert!(amps > 1e-3 && colour == [255, 0, 0], "{amps} {colour:?}");
+    assert!(amps > 1e-3 && colour == [0, 255, 0], "{amps} {colour:?}");
 }
 
 /// By the names of the board: D0 of a XIAO ESP32-C3 is GPIO2.
@@ -91,6 +93,20 @@ fn names_of_the_board_lead_to_its_pins() {
 fn a_board_with_an_h2_blinks_and_reads() {
     let pins = [("GND", "GND"), ("3V3", "+3.3V"), ("2", "/HALF"), ("13", "/WAVE")];
     let mut t = table("ESP32-H2-DevKitM-1", H2, &pins);
+    waves_and_reads(&mut t);
+    assert_eq!(ask(&mut t, b"p"), "red");
+    t.run(0.01);
+    assert_eq!(t.live.lights()[0].colour, [255, 0, 0]);
+}
+
+/// Boards with an ESP32-S3: D1 of a XIAO is GPIO2, and one with plain numbers and a colour lamp at GPIO48.
+#[test]
+fn boards_with_an_s3_blink_and_read() {
+    let mut t = table("XIAO_ESP32S3", S3, &[("GND", "GND"), ("3V3", "+3.3V"), ("D1", "/HALF")]);
+    let got: f64 = ask(&mut t, b"a").parse().unwrap();
+    assert!((got - 1e3 * t.volts("/HALF")).abs() < 15.0, "{got}");
+    let pins = [("GND", "GND"), ("3V3", "+3.3V"), ("2", "/HALF"), ("15", "/WAVE")];
+    let mut t = table("ESP32-S3-DevKitC-1", S3, &pins);
     waves_and_reads(&mut t);
     assert_eq!(ask(&mut t, b"p"), "red");
     t.run(0.01);

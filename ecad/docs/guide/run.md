@@ -7,16 +7,16 @@ and displays. Sliders set what its sensors feel. There is nothing to set up.
 
 ## With your program
 
-An ATmega328P, STM32F103, STM32F4, nRF52, RP2040, ESP32-C3, C6 or H2 runs the file that you would flash: `.hex`, `.elf`, `.bin` or
-`.uf2`, and `main.py` on an RP2040, ESP32-C3, ESP32-C6, nRF52840 or nRF52832. Falkonda takes the newest one near the board, or choose one under *Program*.
+An ATmega328P, STM32F103, STM32F4, nRF52, RP2040, ESP32-S3, C3, C6 or H2 runs the file that you would flash: `.hex`, `.elf`, `.bin` or
+`.uf2`, and `main.py` on an RP2040, ESP32-S3, ESP32-C3, ESP32-C6, nRF52840 or nRF52832. Falkonda takes the newest one near the board, or choose one under *Program*.
 
 - What it prints stands below the program, and you can type to its serial port.
-- **Wi-Fi** of the ESP32-C3 and C6 needs no setup: your program joins, and you open the web page of the board in your browser. The
+- **Wi-Fi** of the ESP32-S3, C3 and C6 needs no setup: your program joins, and you open the web page of the board in your browser. The
   internet stays closed until you allow it.
 
 Modules plugged onto your board run too: Raspberry Pi Pico, XIAO RP2040, Arduino Nano, Uno, Pro Mini and Nano 33 BLE, Blue Pill,
 Black Pill, Nucleo-64 with an STM32F4 or STM32F103, XIAO, Feather and nice!nano with an nRF52840, and XIAO, SuperMini, Zero and
-DevKit with an ESP32-C3, C6 or H2. Their colour lamps shine, too. Bluetooth, Zigbee and Thread do not run yet.
+DevKit with an ESP32-S3, C3, C6 or H2, also the Arduino Nano ESP32, Feather, QT Py and LOLIN with an S3. Their colour lamps shine, too. Bluetooth, Zigbee and Thread do not run yet.
 If nothing else brings power, their own USB cable does. Pull it out and plug it in like any other.
 
 Programs of other processors do not run yet. Those chips only draw their current.
@@ -180,6 +180,25 @@ time and looks at the board at rest: what a program does, tracks that burn, and 
 What hangs on the mains is not tried at all.
 
 As a command: `ecad broken board.kicad_pcb --test +3V3,+5V --table faults.csv`. With names of parts, only those are broken.
+
+## What ages, and when
+
+**What ages, and when** (`Alt A`, or in the list of *Simulate*) tells which part goes first, after how many years, and what
+would help: relays, fans, batteries, lamps, LEDs, memories, plugs, buttons and capacitors. The shortest line is at the top.
+
+![What ages, and when: a motor, a fan, a plug and a button of a board](../pictures/what-ages.webp)
+
+- **On for** is how many hours a day the board is on.
+- A click on a part shows what its maker promises, what it has to bear here, and what helps.
+- A relay or a plug lasts so many uses. Type how often it is used, such as `20 a day`, and it becomes years. `3 an hour` counts
+  only while the board is on. If you let the board run (`F11`) first, its count is offered.
+- **Not known** lists the parts that nothing is known of. Type what the data sheet says right there, such as `100000 at 10 A`.
+  It is kept in the part, on the board and in the schematic.
+- **Save as a table** writes all of it for a spreadsheet.
+
+These are times that most parts reach, and no promise for a single one.
+
+As a command: `ecad ages board.kicad_pcb --often K1=20/day --on 8`. `--run 10` lets the board run for ten seconds and counts.
 
 ## Antennas
 
