@@ -104,7 +104,7 @@ pub struct Mend {
     tips: Vec<(Pt, i16, Net)>,
     /// Stand for loose ends of tracks.
     marks: Vec<ItemId>,
-    until: Instant,
+    pub until: Instant,
 }
 
 /// How long a track may be for the price of a via.
@@ -588,7 +588,9 @@ impl Mend {
             let is_free = |t: &Thing| world.hits(node, t, &Search::any(Kinds::ANY)).is_empty();
             let has_room =
                 is_free(&(&via).into()) && Thing::hole_of(&via).is_none_or(|h| is_free(&h));
-            has_room.then_some(via)
+            // Two alike on the same spot don't see each other.
+            let joint = world.joint_of(node, via.pos, &via);
+            (has_room && joint.is_none_or(|j| world.via_at(j).is_none())).then_some(via)
         });
         place.map(|via| world.add(node, via)).is_some()
     }

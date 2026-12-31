@@ -21,8 +21,8 @@ pub(crate) struct Options<'a> {
     lost: Option<&'a str>,
     only_netlist: bool,
     over_time: bool,
-    table: Option<&'a str>,
-    all: bool,
+    pub table: Option<&'a str>,
+    pub all: bool,
 }
 
 /// Takes `+3V3=1.2` or `U1=80m` apart.

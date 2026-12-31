@@ -119,6 +119,20 @@ fn a_track_makes_way_for_a_part() {
     assert_eq!(p.doc().board.tracks.len(), 1);
 }
 
+/// A track that only followed would get a bend, and run over the other pad.
+#[test]
+fn what_the_router_lays_anew_is_not_judged_as_it_followed() {
+    let more = r#"(footprint "P" (layer "F.Cu") (at 8 2)
+    (pad "1" smd rect (at 0 0) (size 0.6 0.6) (layers "F.Cu") (net 2 "GND")))
+  (segment (start 8 10) (end 8 2) (width 0.25) (layer "F.Cu") (net 2))
+  (gr_rect "#;
+    let board = Board::parse(&BOARD.replacen("(gr_rect ", more, 1)).unwrap();
+    let mut p = Person::at(Document::new(PathBuf::from("test.kicad_pcb"), board));
+    p.clicks(10.0, 10.0);
+    p.presses(Key::Letter('m'));
+    assert_eq!(p.holds_it_at(4.0, 4.0), nothing());
+}
+
 #[test]
 fn a_locked_track_does_not_make_way() {
     let locked = BOARD.replace("(width 0.5) (layer \"F.Cu\") (net 3)", "(width 0.5) (locked yes) (layer \"F.Cu\") (net 3)");

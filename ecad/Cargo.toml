@@ -70,6 +70,7 @@ ecad-heat = { path = "crates/heat" }
 ecad-connect = { path = "crates/connect" }
 ecad-congest = { path = "crates/congest" }
 ecad-autoroute = { path = "crates/autoroute" }
+ecad-solder = { path = "crates/solder" }
 ecad-spice = { path = "crates/spice" }
 ecad-stackup = { path = "crates/stackup" }
 ecad-classes = { path = "crates/classes" }

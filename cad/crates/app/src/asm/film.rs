@@ -162,7 +162,7 @@ impl App {
         let s = a.bounds(None).size();
         let grams_all = a.mass(None).1;
         let (goes, goes_for) = a.shows();
-        Some(Facts { name: w.part.name.clone(), size: if a.pieces.is_empty() { String::new() } else { format!("{} × {} × {} mm", fmt(s.x, 1), fmt(s.y, 1), fmt(s.z, 1)) }, made: if grams_all > 0.0 { grams(grams_all) } else { String::new() }, bodies: self.asm_lines().iter().map(|l| l.count).sum(), goes, goes_for })
+        Some(Facts { name: w.part.name.clone(), size: if a.pieces.is_empty() { String::new() } else { format!("{} × {} × {} mm", fmt(s.x, 1), fmt(s.y, 1), fmt(s.z, 1)) }, made: if grams_all > 0.0 && a.open(None) == 0 { grams(grams_all) } else { String::new() }, bodies: self.asm_lines().iter().map(|l| l.count).sum(), goes, goes_for })
     }
 }
 /// The lines around the body that is picked, where they show in the window.

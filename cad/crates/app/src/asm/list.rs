@@ -12,7 +12,7 @@ use app_ui::el::{Cursor, Put, col, icon, row, text};
 
 /// A line of the list, in words and numbers.
 #[derive(Clone, Debug, PartialEq)]
-pub struct Told { pub of: u32, pub row: Option<usize>, pub only: Option<Body>, pub name: String, pub material: String, pub count: usize, /** Of one, in grams. */ pub grams: Option<f64> }
+pub struct Told { pub of: u32, pub row: Option<usize>, pub only: Option<Body>, pub name: String, pub material: String, pub count: usize, /** Of one, in grams. */ pub grams: Option<f64>, /** Something of it has no material yet, so nobody knows what it weighs. */ pub open: bool }
 
 /// One body of a part that stands in the assembly. Copies of a part have the same `of` and `row`.
 pub struct Placed { pub comp: CompId, pub of: u32, pub row: Option<usize>, /** Its own among all, for other programs. */ pub name: String, pub material: String, pub color: Option<[u8; 3]>, /** Faces that look different, and how many there are. */ pub faces: Vec<(usize, [u8; 3])>, pub count: usize, pub place: kern_math::Transform, /** As its part has it, not yet moved to the place. */ pub body: kern_occt::Body }
@@ -48,13 +48,14 @@ impl App {
             let w = self.works.iter().find(|w| w.id == l.of)?;
             let shape = self.shapes.done.get(&(l.of, l.row));
             let own: Vec<&super::Form> = shape.map_or(vec![], |s| s.forms.iter().filter(|f| l.only.is_none_or(|o| o == f.shown.solid.id)).collect());
+            let open = own.iter().any(|f| f.open());
             let mut kinds: Vec<String> = own.iter().map(|f| material(&f.material).finished(f.wear)).collect();
             kinds.sort_unstable();
             kinds.dedup();
             let kind = match &kinds[..] { [] => material(&w.part.material).name.to_string(), [one] => one.clone(), _ => "Several".into() };
             let size = l.row.and_then(|r| w.part.variants.get(r)).map_or(String::new(), |v| format!(", {}", v.name));
             let name = l.only.map_or_else(|| w.part.name.clone(), |o| { let n = w.body_name(o); if l.count > 1 { app_film::same::one_of_many(&n).into() } else { plain_name(&n).to_string() } });
-            Some(Told { of: l.of, row: l.row, only: l.only, name: format!("{name}{size}"), material: kind, count: l.count, grams: shape.map(|_| own.iter().map(|f| f.grams).sum()) })
+            Some(Told { of: l.of, row: l.row, only: l.only, name: format!("{name}{size}"), material: kind, count: l.count, grams: shape.map(|_| own.iter().map(|f| f.grams).sum()).filter(|_| !open), open })
         }).collect();
         l.sort_by(|a, b| b.count.cmp(&a.count).then_with(|| a.name.to_lowercase().cmp(&b.name.to_lowercase())));
         l
@@ -82,12 +83,12 @@ pub fn page(v: &mut V<'_>) -> El {
     let num = |s: String, w: f32, c| row().w(w).shrink(0.0).justify(Put::End).kid(text(s, body().even()).ink(c));
     let top = |s: &str, w: f32| row().w(w).shrink(0.0).justify(Put::End).kid(line(s, small(), t.ink3));
     let mut e = col().id("parts-list").cover().scroll().solid().fill(t.case).pads(14.0, 24.0, 30.0, 24.0)
-        .kid(row().min_h(44.0).gap(8.0).kid(col().grow(1.0).kid(line("Parts list", size(20.0).weight(600), t.ink)).kid(line(format!("{}, {} different, {} together", count(all, "part", "parts"), l.len(), grams(sum)), body(), t.ink2)))
+        .kid(row().min_h(44.0).gap(8.0).kid(col().grow(1.0).kid(line("Parts list", size(20.0).weight(600), t.ink)).kid(line(format!("{}, {} different, {} together", count(all, "part", "parts"), l.len(), if l.iter().any(|q| q.open) { format!("{} without those that have no material", grams(sum)) } else { grams(sum) }), body(), t.ink2)))
             .kid(btn(t, Some("export"), "Save as a table", Look::Plain, act(|a| a.save_list())).tip("Save as a table", "", "A CSV file that every spreadsheet opens")).kid(ib(t, "close", false, act(|a| a.show_list(false))).tip("Close", "Esc", "")))
         .kid(row().min_h(30.0).margin(10.0, 0.0, 0.0, 0.0).pad(8.0, 0.0).gap(12.0).kid(top("", 24.0)).kid(line("Part", small(), t.ink3).grow(1.0)).kid(row().w(140.0).shrink(1.0).kid(line("Material", small(), t.ink3))).kid(top("Count", 52.0)).kid(top("One", 76.0)).kid(top("All", 76.0)));
     for (i, q) in l.into_iter().enumerate() {
         let (of, only) = (q.of, q.only);
-        let g = |k: f64| q.grams.map_or("…".to_string(), |g| grams(g * k));
+        let g = |k: f64| q.grams.map_or(if q.open { "–" } else { "…" }.to_string(), |g| grams(g * k));
         e = e.kid(row().id(("list", i)).min_h(38.0).pad(8.0, 0.0).gap(12.0).round(R2).line_top(t.line2).hover(t.hover).cursor(Cursor::Hand).click(act(move |a| a.pick_all(of, only))).double(act(move |a| a.go(Some(of))))
             .kid(num((i + 1).to_string(), 24.0, t.ink3)).kid(row().grow(1.0).gap(8.0).kid(icon(a.sign_of(q.of), 18.0).ink(t.ink2)).kid(line(q.name.clone(), mid(), t.ink))).kid(row().w(140.0).shrink(1.0).kid(line(q.material.clone(), body(), t.ink2)))
             .kid(num(q.count.to_string(), 52.0, t.ink)).kid(num(g(1.0), 76.0, t.ink2)).kid(num(g(q.count as f64), 76.0, t.ink)).tip("Click shows where they are", "", "Double-click opens the part"));
@@ -109,7 +110,7 @@ mod tests {
     use super::*;
     #[test]
     fn a_table_for_spreadsheets() {
-        let l = [Told { of: 1, row: None, only: None, name: "Arm, long".into(), material: "Steel".into(), count: 2, grams: Some(12.5) }, Told { of: 2, row: None, only: None, name: "Pin".into(), material: "Steel".into(), count: 1, grams: None }];
+        let l = [Told { of: 1, row: None, only: None, name: "Arm, long".into(), material: "Steel".into(), count: 2, grams: Some(12.5), open: false }, Told { of: 2, row: None, only: None, name: "Pin".into(), material: "Steel".into(), count: 1, grams: None, open: false }];
         assert_eq!(csv(&l), "No,Part,Count,Material,Mass of one (g),Mass of all (g)\n1,\"Arm, long\",2,Steel,12.50,25.00\n2,Pin,1,Steel,,\n");
     }
 }

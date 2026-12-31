@@ -228,6 +228,7 @@ impl Front {
         for _ in 0..4 {
             self.app.dirty = false;
             self.app.sketch_ready();
+            if let Some(w) = self.app.work_mut() { w.bar_ready(); }
             self.ui.look = look(self.app.t);
             self.ui.lit = self.app.menu.as_ref().map(|m| m.of);
             self.app.nums.borrow_mut().clear();

@@ -100,14 +100,23 @@ fn body_facts(t: T, w: &Work, b: Option<names::Body>) -> Vec<El> {
         return vec![kv(t, "Area", value(t, if area < 1000.0 { format!("{} mm²", wide(area)) } else { format!("{} cm²", wide(area / 100.0)) })), size(size3)];
     }
     let Some((vol, g, c)) = mass else { return vec![] };
-    let mut l = vec![kv(t, "Mass", value(t, grams(g))), size(size3), kv(t, "Volume", value(t, if vol < 1000.0 { format!("{} mm³", wide(vol)) } else { format!("{} cm³", wide(vol / 1000.0)) }))];
-    if b.is_none() {
+    let open = match s { Some(s) => crate::work::open_of(&w.part, std::slice::from_ref(s)), None => crate::work::open_of(&w.part, &w.shown) };
+    // half of a weight is not to be taken for all of it
+    let mass = if g <= 0.0 && open > 0 { value(t, "needs a material") } else { value(t, grams(g)) };
+    let mut l = vec![kv(t, if open > 0 && g > 0.0 { "Mass so far" } else { "Mass" }, mass), size(size3), kv(t, "Volume", value(t, if vol < 1000.0 { format!("{} mm³", wide(vol)) } else { format!("{} cm³", wide(vol / 1000.0)) }))];
+    if b.is_none() && (open == 0 || g <= 0.0) {
         l.push(kv(t, "Centre of mass", row().gap(2.0).margin(0.0, -5.0, 0.0, 0.0).kid(value(t, format!("{}, {}, {}", fmt(c.x, 1), fmt(c.y, 1), fmt(c.z, 1)))).kid(ib_small(t, if w.heart { "eye" } else { "eyeoff" }, false, act(|a| if let Some(w) = a.work_mut() { w.heart = !w.heart; w.moved = true; })).tip(if w.heart { "Hide it" } else { "Show it on the part" }, "", ""))));
     }
     l
 }
-fn material_row(t: T, key: &'static str, m: &str, b: Option<names::Body>) -> El {
-    row().min_h(36.0).gap(8.0).justify(Put::Between).kid(line("Material", body(), t.ink2)).kid(select(t, key, Some(swatch(m)), material(m).name, 30.0, move |a, _| a.open_stock(b)).max_w(196.0))
+/// What these bodies are made of, or without any the whole part.
+fn material_row(t: T, key: &'static str, w: &Work, of: Vec<names::Body>) -> El {
+    let mut kinds: Vec<&str> = if of.is_empty() { w.shown.iter().map(|s| w.part.material_of(s.solid.id)).collect() } else { of.iter().map(|b| w.part.material_of(*b)).collect() };
+    let m = kinds.first().copied().filter(|_| !of.is_empty()).unwrap_or(&w.part.material);
+    kinds.sort_unstable();
+    kinds.dedup();
+    let name = if kinds.len() > 1 { "Several" } else { material(kinds.first().copied().unwrap_or(m)).name };
+    row().min_h(36.0).gap(8.0).justify(Put::Between).kid(line("Material", body(), t.ink2)).kid(select(t, key, (kinds.len() < 2).then(|| swatch(kinds.first().copied().unwrap_or(m))), name, 30.0, move |a, _| a.open_stock(of.clone())).max_w(196.0))
 }
 
 /// Colours a body can have instead of the one of its material.
@@ -117,7 +126,7 @@ pub const COLORS: [(&str, &str); 10] = [("White", "#f2f2f0"), ("Grey", "#8b9097"
 fn part(v: &mut V<'_>, w: &Work) -> Vec<El> {
     let t = v.t;
     // a single body is not in a list of its own where it could be picked
-    let mut l = vec![title(t, None, &w.part.name, None), section(t, true).kid(material_row(t, "material", &w.part.material, None)).maybe(crate::wear::line_now(v)).kids(body_facts(t, w, None))];
+    let mut l = vec![title(t, None, &w.part.name, None), section(t, true).kid(material_row(t, "material", w, vec![])).maybe(crate::wear::line_now(v)).kids(body_facts(t, w, None))];
     if !w.part.variants.is_empty() {
         let now = w.part.variant;
         let names: Vec<(usize, String)> = w.part.variants.iter().enumerate().map(|(i, q)| (i, q.name.clone())).collect();
@@ -134,7 +143,7 @@ fn part(v: &mut V<'_>, w: &Work) -> Vec<El> {
         if v.a.news_of(id).is_some() { e = e.kid(note(t, Mood::Plain, "The board file changed", vec![chip(t, None, "Show what", act(move |a| a.edit_step(id)))]).margin(8.0, 0.0, 0.0, 0.0)); }
         l.push(e);
     }
-    l.push(checks(t, w));
+    l.push(checks(t, w, v.a.passed_over().is_some()));
     if !w.shown.is_empty() {
         let id = w.id;
         let many = w.shown.len();
@@ -144,7 +153,7 @@ fn part(v: &mut V<'_>, w: &Work) -> Vec<El> {
     l
 }
 
-fn checks(t: T, w: &Work) -> El {
+fn checks(t: T, w: &Work, passed: bool) -> El {
     let mut e = section(t, false).kid(head(t, "Checks"));
     let Some(b) = &w.built else { return e.kid(check(t, Mood::Plain, "Being built", None)) };
     let bad: Vec<&app_engine::Done> = b.steps.iter().filter(|s| matches!(s.is, Is::Fails(_))).collect();
@@ -158,6 +167,9 @@ fn checks(t: T, w: &Work) -> El {
     if waits > 0 { e = e.kid(check(t, Mood::Plain, format!("{} for it", count(waits, "step waits", "steps wait")), None)); }
     if w.pale { return e.kid(check(t, Mood::Plain, "Shown pale: the last shape that worked", None)); }
     if w.shown.is_empty() { return e.kid(check(t, Mood::Plain, "Nothing solid yet", None)); }
+    let open = crate::work::open_of(&w.part, &w.shown);
+    if open > 0 { e = e.kid(check(t, Mood::Warn, if open == 1 && w.shown.len() == 1 { "The file does not say what it is made of".into() } else if open == w.shown.len() { "The file does not say what the bodies are made of".into() } else { format!("{} no material", count(open, "body has", "bodies have")) }, Some(link(t, "Choose", act(|a| a.open_stock(vec![])))))); }
+    if passed { e = e.kid(check(t, Mood::Warn, format!("The file says what it is made of, but it counts as {}", material(&w.part.material).name), Some(link(t, "Use the file's", act(App::take_passed)).id("take-materials")))); }
     let Some(c) = &w.checks else { return e };
     if let Some(ok) = c.closed { e = e.kid(check(t, if ok { Mood::Good } else { Mood::Bad }, if ok { "Closed solid, no gaps" } else { "The skin has gaps" }, None)); }
     if let Some((wall, ..)) = &c.thin {
@@ -195,7 +207,7 @@ fn face(v: &mut V<'_>, w: &Work, f: &Face) -> Vec<El> {
     if flat && w.metal() { e = e.kid(does(t, "flange", "Fold sides up from it")).kid(does(t, "hem", "Hem its edges")); }
     e = e.kid(does(t, "round", "Round its edges")).kid(does(t, "chamfer", "Chamfer its edges")).kid(does(t, "measure", "Measure from it"));
     if w.part.step(f.step).is_some_and(|s| matches!(s.does, Does::Hole(_) | Does::Pattern(_) | Does::Round(_) | Does::Chamfer(_) | Does::Letters(_))) { e = e.kid(action(t, "trash", "Remove it", "Del", act(|a| a.delete_picked()))); } else { e = e.kid(does(t, "erase", "Delete the face")); }
-    e = e.kid(does(t, "sheet", "Copy it as a surface"));
+    e = e.kid(does(t, "push", "Move it out or in")).kid(does(t, "sheet", "Copy it as a surface"));
     l.push(e.kid(action(t, "straight", "Look at it", "N", act(|a| a.look_at_it()))));
     l
 }
@@ -262,7 +274,13 @@ fn step(v: &mut V<'_>, w: &Work, id: u32) -> (Vec<El>, Option<El>) {
     } else { l.push(numbers(v, s)); }
     let mut e = list(t);
     match &s.does {
-        Does::Sketch(_) => { e = e.kid(action(t, "sketch", "Open the sketch", "Enter", act(move |a| a.edit_step(id)))).kid(does(t, "extrude", "Pull it up or cut with it")); }
+        Does::Sketch(_) => {
+            e = e.kid(action(t, "sketch", "Open the sketch", "Enter", act(move |a| a.edit_step(id)))).kid(does(t, "extrude", "Pull it up or cut with it"));
+            // what takes a drawing and does not stand in the bar
+            if w.free_sketches(true).contains(&id) { e = e.kid(does(t, "revolve", "Turn it around a line")); }
+            if !w.shown.is_empty() { e = e.kid(does(t, "project", "Put it onto a face")).kid(does(t, "rib", "Make ribs from its lines")); }
+        }
+        Does::Curve(_) | Does::Meet(_) | Does::Bridge(_) => { e = e.kid(action(t, "settings", "Edit", "Enter", act(move |a| a.edit_step(id)))).kid(does(t, "sweep", "Lead a wire or a shape along it")).kid(does(t, "bridge", "Go on to another curve")); }
         Does::File(_) => {}
         Does::Image(_) => { e = e.kid(action(t, "settings", "Edit", "Enter", act(move |a| a.edit_step(id)))).kid(action(t, "sketch", "Trace it", "", act(move |a| a.trace_image(id)))).kid(does(t, "sketch", "Draw over it")); }
         Does::Circuit(c) => { let p = std::path::PathBuf::from(&c.board.file); e = e.kid(action(t, "case", "Make a case around it", "", act(move |a| a.bring_board(p.clone())))); }
@@ -295,7 +313,8 @@ fn several(v: &mut V<'_>, w: &Work) -> Vec<El> {
         let p2 = p.clone();
         e = e.kid(row().id(("picked", i)).min_h(30.0).gap(8.0).kid(line(up(&about::name(w, &p.what)), body(), t.ink).grow(1.0)).kid(ib_small(t, "close", false, act(move |a| a.pick_at(Some(p2.clone()), true))).tip("Take it out", "", "")));
     }
-    l.push(e.maybe(crate::wear::line_now(v)));
+    let of: Vec<names::Body> = w.sel.iter().filter_map(|p| if let Sel::Body(b) = p.what { Some(b) } else { None }).collect();
+    l.push(e.maybe((of.len() == w.sel.len()).then(|| material_row(t, "material-bodies", w, of))).maybe(crate::wear::line_now(v)));
     if let [a, b] = &w.sel[..] && let Some(r) = crate::measure::between(w, a, b) {
         let mut e = section(t, false).kid(row().min_h(36.0).gap(10.0).justify(Put::Between).kid(line(up(&r.say), mid(), t.ink)).kid(text(if r.unit == "°" { format!("{}°", fmt(r.value, 3)) } else { format!("{} {}", fmt(r.value, 3), r.unit) }, size(20.0).weight(600).even()).ink(t.ink)));
         for (k, s) in r.rows { e = e.kid(kv(t, k, value(t, s))); }
@@ -321,7 +340,7 @@ fn body_panel(v: &mut V<'_>, w: &Work, b: names::Body) -> Vec<El> {
     let sheet = w.skins().contains(&b);
     if sheet { e = e.kid(does(t, "thicken", "Give it a thickness")); if w.skins().len() > 1 { e = e.kid(does(t, "sew", "Sew it to others")); } e = e.kid(does(t, "extend", "Let it go on")).kid(does(t, "patch", "Close its openings")); if w.shown.len() > 1 { e = e.kid(does(t, "split", "Split others with it")); } } else if w.shown.len() > 1 { e = e.kid(does(t, "combine", "Join it with another")); }
     e = e.kid(does(t, "move", "Move or turn it")).kid(action(t, if hide { "eye" } else { "eyeoff" }, if hide { "Show it" } else { "Hide it" }, "V", act(move |a| a.show_body(b)))).kid(action(t, "text", "Rename it", "F2", act(move |a| a.rename(Named::Body(b)))));
-    vec![title(t, None, &w.body_name(b), made(t, w.part.step(b.step).map(|s| &**s))), section(t, true).kid(material_row(t, "material-body", w.part.material_of(b), Some(b))).maybe(crate::wear::line_now(v)).kids(body_facts(t, w, Some(b))), e]
+    vec![title(t, None, &w.body_name(b), made(t, w.part.step(b.step).map(|s| &**s))), section(t, true).kid(material_row(t, "material-body", w, vec![b])).maybe(crate::wear::line_now(v)).kids(body_facts(t, w, Some(b))), e]
 }
 
 fn plane(t: T, w: &Work, o: &On) -> Vec<El> {

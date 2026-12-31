@@ -34,12 +34,12 @@ pub fn bar(v: &mut V<'_>) -> El {
     let mut tabs = row().gap(4.0).shrink(1.0).clip().pads(2.0, 1.0, 2.0, 1.0);
     for id in &a.tabs { if let Some(w) = a.works.iter().find(|w| w.id == *id) { tabs = tabs.kid(tab(v, w)); } }
     for s in &a.guests.seats { tabs = tabs.kid(guest_tab(v, s)); }
-    left = left.kid(tabs).kid(ib(t, "plus", false, act(|a| a.new_menu())).id("new").tip("New", "", "A part, or an assembly of parts"));
+    left = left.kid(tabs).kid(ib(t, "plus", false, act(|a| a.new_menu())).id("new").tip("New", "", if a.has_parts() { "A part, or an assembly of parts" } else { "A circuit board" }));
     let find = row().id("find").w(300.0).h(32.0).shrink(1.0).pads(0.0, 9.0, 0.0, 10.0).gap(8.0).round(R2).fill(t.well).hover_ring(0.5, t.line).cursor(Cursor::Text).click(act(|a| a.find_here()))
         .kid(icon("search", 17.0).ink(t.ink3)).kid(line("Find or do anything", body(), t.ink3).grow(1.0)).kid(keys(t, "Ctrl K"));
     let mut right = row().even().gap(6.0).justify(Put::End).maybe(new);
     if part { right = right.kid(btn(t, Some("export"), "Export", Look::Plain, act(|a| a.open_export())).tip("Export", "Ctrl E", "For a printer, a workshop or another program")); }
-    if let Some(p) = a.guests.here().and_then(|s| s.guest.board()) {
+    if let Some(p) = a.guests.here().and_then(|s| s.guest.board()).filter(|_| a.has_parts()) {
         let has = a.case_around(&p).is_some();
         right = right.kid(btn(t, Some("case"), if has { "Its case" } else { "Make a case" }, Look::Plain, act(move |a| a.go_case(&p))).id("its case").tip(if has { "The case around this board" } else { "Make a case for this board" }, "", "Openings for its plugs, posts for its screws, and a lid. It follows the board when that changes"));
     }
@@ -82,7 +82,7 @@ fn guest_tab(v: &V<'_>, s: &Seat) -> El {
 }
 
 /// Tools that step aside first when there is little room. They are still in "All tools".
-const ASIDE: &[&str] = &["plate", "ruled", "patch", "extend", "sew", "thicken", "sheet", "split", "combine", "rib", "project", "curve", "loft", "draft", "move", "sweep", "mirror", "section", "shell", "measure", "revolve", "pattern", "chamfer", "thread", "round", "hole", "extrude"];
+pub const ASIDE: &[&str] = &["ruled", "patch", "extend", "sew", "thicken", "sheet", "split", "combine", "loft", "draft", "move", "sweep", "mirror", "section", "shell", "measure", "revolve", "pattern", "chamfer", "thread", "round", "hole", "plate", "flat", "hem", "fold", "flange", "extrude"];
 
 pub fn strip(v: &mut V<'_>) -> El {
     let (a, t) = (v.a, v.t);
@@ -102,17 +102,16 @@ pub fn strip(v: &mut V<'_>) -> El {
     if w.asm.is_some() { return crate::asm::stage::strip(v, r, &tool, &rule); }
     let open = w.tool.as_ref().map(|t| t.id);
     // what fits, from the most used tool to the least used
-    let metal = w.metal();
     let wide = |v: &mut V<'_>, id: &str| (v.wide(table::tool(id).name, size(13.0)) + 12.0).max(52.0) + 1.0;
-    let mut all: Vec<Vec<&'static str>> = table::STRIP.iter().map(|g| g.iter().copied().filter(|id| metal || !table::of_metal(id)).collect()).collect();
+    let mut all = table::strip(&w.has);
     let mut need: f32 = all.iter().flatten().copied().collect::<Vec<_>>().iter().map(|id| wide(v, id)).sum::<f32>() + all.len() as f32 * 13.0 + 74.0;
     let room = a.size.x - LEFT - 16.0;
-    for id in ASIDE.iter().skip(usize::from(metal)) { if need <= room { break; } if Some(*id) == open { continue; } for g in &mut all { if let Some(i) = g.iter().position(|x| x == id) { g.remove(i); need -= wide(v, id) + if g.is_empty() { 13.0 } else { 0.0 }; } } }
+    for id in ASIDE { if need <= room { break; } if Some(*id) == open { continue; } for g in &mut all { if let Some(i) = g.iter().position(|x| x == id) { g.remove(i); need -= wide(v, id) + if g.is_empty() { 13.0 } else { 0.0 }; } } }
     for (i, g) in all.iter().filter(|g| !g.is_empty()).enumerate() {
         if i > 0 { r = r.kid(rule()); }
-        for id in g { let q = table::tool(id); let id = q.id; r = r.kid(tool(q.icon, q.name.into(), open == Some(id), act(move |a| a.start(id))).id(("tool", id)).tip(q.name, q.key(), if q.also.is_empty() { q.say.to_string() } else { format!("{}\nAlso known as {}", q.say, q.also) })); }
+        for id in g { let q = table::tool(id); let id = q.id; r = r.kid(tool(q.icon, q.name.into(), open == Some(id), act(move |a| a.start(id))).id(("tool", id)).tip(q.name, q.key(), if id == "sketch" { format!("{}\n{}, {} and {} begin one with a line, a circle or a rectangle", q.say, crate::keys::shown("L"), crate::keys::shown("C"), crate::keys::shown("R")) } else if q.also.is_empty() { q.say.to_string() } else { format!("{}\nAlso known as {}", q.say, q.also) })); }
     }
-    r.kid(rule()).kid(tool("all", "All tools".into(), matches!(a.sheet, Some(Sheet::Tools)), act(|a| a.open_tools())).id(("tool", "all")).tip("All tools", "Shift A", ""))
+    r.kid(rule()).kid(tool("all", "All tools".into(), matches!(a.sheet, Some(Sheet::Tools)), act(|a| a.open_tools())).id(("tool", "all")).tip("All tools", "Shift A", "The rest too: curves, ribs, surfaces, sheet metal. Those for surfaces, sheets and several bodies come into the bar once you have them"))
 }
 
 /// The name of the part and what is saved, with undo and redo beside it.

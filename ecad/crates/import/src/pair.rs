@@ -1,10 +1,7 @@
-//! Schematics of Capture and boards of Allegro that belong together. Neither file names the other,
-//! so what both call their parts and nets has to tell.
+//! Schematics and boards that belong together where neither file names the other, so what both call
+//! their parts and nets has to tell.
 
-use crate::allegro::blocks::Block;
-use crate::allegro::file::{File, Role};
-use crate::capture::{Design, Scope};
-use ecad_import::{Import, Level, Report, join};
+use crate::{Import, Level, Report, join};
 use std::collections::{BTreeSet, HashMap};
 
 /// What the parts and nets of a design are called, in capital letters.
@@ -21,43 +18,13 @@ fn large(name: &str) -> Option<String> {
 }
 
 impl Names {
-    /// The names in a schematic or a board. `None` if the file is something else.
-    pub fn read(data: &[u8]) -> Option<Names> {
-        if let Some(design) = crate::open(data) {
-            return design.settings.design.then(|| Names::of_design(&design));
-        }
-        if !crate::allegro::is_one(data) {
-            return None;
-        }
-        File::read(data).filter(|f| f.head.role != Role::Footprint).map(|f| Names::of_board(&f))
-    }
-
-    fn of_board(file: &File) -> Names {
-        let mut out = Names { is_board: true, ..Names::default() };
-        for (_, b) in file.all() {
-            match b {
-                Block::Instance(i) => out.parts.extend(large(file.string(i.reference))),
-                Block::Net(n) => out.nets.extend(large(file.string(n.name))),
-                _ => {}
-            }
-        }
-        out
-    }
-
-    fn of_design(design: &Design) -> Names {
-        let mut out = Names::default();
-        out.add(&design.scope);
-        if out.parts.is_empty() {
-            let parts = design.folders.iter().flat_map(|f| &f.pages).flat_map(|p| &p.parts);
-            out.parts.extend(parts.filter_map(|p| large(&p.reference)));
-        }
-        out
-    }
-
-    fn add(&mut self, scope: &Scope) {
-        self.parts.extend(scope.parts.values().filter_map(|u| large(&u.reference)));
-        self.nets.extend(scope.nets.values().filter_map(|n| large(n)));
-        scope.blocks.iter().for_each(|b| self.add(&b.2));
+    pub fn new<'a>(
+        is_board: bool,
+        parts: impl IntoIterator<Item = &'a str>,
+        nets: impl IntoIterator<Item = &'a str>,
+    ) -> Names {
+        let parts = parts.into_iter().filter_map(large).collect();
+        Names { is_board, parts, nets: nets.into_iter().filter_map(large).collect() }
     }
 
     pub fn is_board(&self) -> bool {
@@ -75,10 +42,16 @@ impl Names {
         let is_same = if is_named { parts > 0.5 } else { parts > 0.7 && nets > 0.5 };
         (self.is_board != other.is_board && is_same).then_some(parts + nets)
     }
+
+    /// Whether both are the same schematic or the same board, saved in two ways.
+    pub fn is_same(&self, other: &Names) -> bool {
+        let is_same = self.is_board == other.is_board && self.parts == other.parts;
+        is_same && (!self.parts.is_empty() || self.nets == other.nets)
+    }
 }
 
-/// Adds the board to the schematic it was made of.
-pub fn add(out: &mut Import, board: Import) {
+/// Adds the board to the schematic it was made of. The program is that of both.
+pub fn add_board(out: &mut Import, board: Import, program: &str) {
     let Some(schematic) = out.schematic.as_mut() else { return };
     out.report.append(board.report);
     let Some(mut own) = board.board else { return };
@@ -116,7 +89,7 @@ pub fn add(out: &mut Import, board: Import) {
         }
         _ => {}
     }
-    out.source = "OrCAD".to_owned();
+    out.source = program.to_owned();
     out.board = Some(own);
     out.models.extend(board.models);
     out.severities.extend(board.severities);

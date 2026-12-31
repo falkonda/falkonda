@@ -99,6 +99,7 @@ impl App {
     }
     /// The button with the plus in the bar at the top.
     pub fn new_menu(&mut self) {
+        if !self.has_parts() { self.new_here(); return; }
         let mut l = vec![entry(Some("part"), "Part", act(|a| a.new_part())).key("Ctrl N").hint("One thing, made step by step"), entry(Some("asm"), "Assembly", act(|a| a.new_assembly(None))).hint("Parts put together, with joints that move")];
         if let Some((id, name)) = self.work().filter(|w| w.asm.is_none() && !w.shown.is_empty()).map(|w| (w.id, w.part.name.clone())) { l.push(entry(Some("insert"), format!("Assembly with {name}"), act(move |a| a.new_assembly(Some(id)))).hint("It is the first part in it")); }
         self.open_menu(To::Key(key("new")), Side::Below, l);

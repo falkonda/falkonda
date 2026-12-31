@@ -1,4 +1,5 @@
 //! The 3D picture: shadow, dark corners, faces, cuts, edges, see-through things. See `stage.wgsl`.
+use crate::list::List;
 use crate::room::{Room, Spot};
 use crate::{Gpu, Size};
 use app_stage::{EdgeLine, Item, Mesh, Mode, Print, Scene, corner};
@@ -26,7 +27,7 @@ pub struct Stage {
     solids: HashMap<u64, Solid>, corners: Room, triangles: Room, lines: Room, block: Option<Solid>,
     /// Shapes the card has no room for.
     left: HashSet<u64>, short: usize,
-    slots: Vec<Slot>, ways: Vec<Way>, items: Option<Buffer>, paint: Option<Buffer>, shifts: Option<Buffer>, group: Option<BindGroup>, step: u32,
+    slots: Vec<Slot>, ways: Vec<Way>, items: Option<Buffer>, paint: List, shifts: List, group: Option<BindGroup>, step: u32,
     views: Option<Views>, free: Option<Buffer>, one: TextureView, prints: HashMap<u64, BindGroup>, sheet_at: Option<Buffer>,
     shadow: [TextureView; 2], shadow_g: [BindGroup; 2], shadow_depth: TextureView, shadow_of: Vec<(u64, [f32; 16], bool)>,
 }
@@ -36,14 +37,15 @@ impl Stage {
         let d = &g.device;
         let plain = g.plain();
         let buffer = |binding, ty| BindGroupLayoutEntry { binding, visibility: ShaderStages::VERTEX_FRAGMENT, ty: BindingType::Buffer { ty, has_dynamic_offset: false, min_binding_size: None }, count: None };
-        let read = BufferBindingType::Storage { read_only: true };
+        let list = |binding| BindGroupLayoutEntry { binding, visibility: ShaderStages::VERTEX_FRAGMENT, ty: List::kind(g), count: None };
         let frame_l = d.create_bind_group_layout(&BindGroupLayoutDescriptor { label: Some("frame"), entries: &[buffer(0, BufferBindingType::Uniform), BindGroupLayoutEntry { binding: 1, visibility: ShaderStages::FRAGMENT, ty: BindingType::Sampler(SamplerBindingType::Filtering), count: None }] });
-        let item_l = d.create_bind_group_layout(&BindGroupLayoutDescriptor { label: Some("item"), entries: &[BindGroupLayoutEntry { binding: 0, visibility: ShaderStages::VERTEX_FRAGMENT, ty: BindingType::Buffer { ty: BufferBindingType::Uniform, has_dynamic_offset: true, min_binding_size: None }, count: None }, buffer(1, read), buffer(2, read)] });
+        let item_l = d.create_bind_group_layout(&BindGroupLayoutDescriptor { label: Some("item"), entries: &[BindGroupLayoutEntry { binding: 0, visibility: ShaderStages::VERTEX_FRAGMENT, ty: BindingType::Buffer { ty: BufferBindingType::Uniform, has_dynamic_offset: true, min_binding_size: None }, count: None }, list(1), list(2)] });
         let tex = |binding, sample_type| BindGroupLayoutEntry { binding, visibility: ShaderStages::FRAGMENT, ty: BindingType::Texture { sample_type, view_dimension: TextureViewDimension::D2, multisampled: false }, count: None };
         let float = TextureSampleType::Float { filterable: true };
         let pic_l = d.create_bind_group_layout(&BindGroupLayoutDescriptor { label: Some("pictures"), entries: &[tex(0, float), tex(1, if plain { float } else { TextureSampleType::Depth }), tex(2, float)] });
         let mut look = include_str!("stage.wgsl").to_string();
         if plain { look = look.replace("var deep: texture_depth_2d", "var deep: texture_2d<f32>").replace("textureLoad(deep, p, 0)", "textureLoad(deep, p, 0).r"); }
+        if g.bare() { look = List::as_rows(&look); }
         let m = d.create_shader_module(ShaderModuleDescriptor { label: Some("stage"), source: ShaderSource::Wgsl(look.into()) });
         // a pass only has to bring what its shader reads
         let layout = |item: bool, pic: bool| d.create_pipeline_layout(&PipelineLayoutDescriptor { label: Some("stage"), bind_group_layouts: &[Some(&frame_l), item.then_some(&item_l), pic.then_some(&pic_l)], immediate_size: 0 });
@@ -57,7 +59,7 @@ impl Stage {
         let shadow_depth = g.texture("shadow depth", SHADOW, 1, DEEP, both).create_view(&Default::default());
         let one = g.texture("one", Size { w: 1, h: 1 }, 1, DEEP, both).create_view(&Default::default());
         let shadow_g = [0, 1].map(|i| pictures(g, &pic_l, &shadow[i], &one, &shadow[i]));
-        Self { p, item_l, pic_l, frame, frame_g, solids: HashMap::new(), corners: Room::new("corners", BufferUsages::VERTEX), triangles: Room::new("triangles", BufferUsages::INDEX), lines: Room::new("lines", BufferUsages::VERTEX), block: None, left: HashSet::new(), short: 0, slots: vec![], ways: vec![], items: None, paint: None, shifts: None, group: None, step: (ITEM as u32 * 4).next_multiple_of(d.limits().min_uniform_buffer_offset_alignment), views: None, free: None, one, prints: HashMap::new(), sheet_at: None, shadow, shadow_g, shadow_depth, shadow_of: vec![] }
+        Self { p, item_l, pic_l, frame, frame_g, solids: HashMap::new(), corners: Room::new("corners", BufferUsages::VERTEX), triangles: Room::new("triangles", BufferUsages::INDEX), lines: Room::new("lines", BufferUsages::VERTEX), block: None, left: HashSet::new(), short: 0, slots: vec![], ways: vec![], items: None, paint: List::new(g, "colours"), shifts: List::new(g, "bending"), group: None, step: (ITEM as u32 * 4).next_multiple_of(d.limits().min_uniform_buffer_offset_alignment), views: None, free: None, one, prints: HashMap::new(), sheet_at: None, shadow, shadow_g, shadow_depth, shadow_of: vec![] }
     }
 
     pub fn picture(&self) -> Option<&TextureView> { self.views.as_ref().map(|v| &v.out) }
@@ -155,7 +157,7 @@ impl Stage {
         self.slots.resize(list.len(), Slot::default());
         let mut paint: Vec<[f32; 4]> = vec![[0.0; 4]];
         let mut shifts: Vec<[f32; 4]> = vec![[0.0; 4]];
-        let mut fresh = self.paint.is_none() || self.shifts.is_none();
+        let mut fresh = self.paint.is_empty() || self.shifts.is_empty();
         let mut cuts = 0;
         for (n, i) in list.iter().enumerate() {
             let solid = self.solids.get(&i.mesh.kin.0);
@@ -194,18 +196,18 @@ impl Stage {
             if i.cut && i.cap { cuts += 1; }
         }
         // what is too much for the card at once goes without its colours
-        let most = g.device.limits().max_storage_buffer_binding_size as usize / 32;
+        let most = List::most(g);
         if paint.len() > most { paint.truncate(1); }
         if shifts.len() > most { shifts.truncate(1); }
         let mut new = g.fill(&mut self.items, "items", BufferUsages::UNIFORM, &data);
         if fresh {
-            new |= g.fill(&mut self.paint, "colours", BufferUsages::STORAGE, bytemuck::cast_slice(&paint));
-            new |= g.fill(&mut self.shifts, "bending", BufferUsages::STORAGE, bytemuck::cast_slice(&shifts));
+            new |= self.paint.fill(g, &paint);
+            new |= self.shifts.fill(g, &shifts);
         }
         if g.was_full() { return false; }
-        if (new || self.group.is_none()) && let (Some(i), Some(p), Some(s)) = (&self.items, &self.paint, &self.shifts) {
+        if (new || self.group.is_none()) && let (Some(i), Some(p), Some(s)) = (&self.items, self.paint.bound(), self.shifts.bound()) {
             let one = BindingResource::Buffer(BufferBinding { buffer: i, offset: 0, size: BufferSize::new(ITEM as u64 * 4) });
-            self.group = Some(g.device.create_bind_group(&BindGroupDescriptor { label: Some("item"), layout: &self.item_l, entries: &[BindGroupEntry { binding: 0, resource: one }, BindGroupEntry { binding: 1, resource: p.as_entire_binding() }, BindGroupEntry { binding: 2, resource: s.as_entire_binding() }] }));
+            self.group = Some(g.device.create_bind_group(&BindGroupDescriptor { label: Some("item"), layout: &self.item_l, entries: &[BindGroupEntry { binding: 0, resource: one }, BindGroupEntry { binding: 1, resource: p }, BindGroupEntry { binding: 2, resource: s }] }));
         }
         true
     }
@@ -217,7 +219,9 @@ impl Stage {
         self.shapes(g, &list);
         if !self.numbers(g, &list, s, &e.matrix(), size) {
             // not even that: only boxes from now on, until something is closed
-            (self.items, self.paint, self.shifts, self.group) = (None, None, None, None);
+            (self.items, self.group) = (None, None);
+            self.paint.clear();
+            self.shifts.clear();
             for k in self.solids.keys().copied().collect::<Vec<_>>() { self.drop(k); self.left.insert(k); }
             self.short = list.len();
             return;

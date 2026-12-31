@@ -57,7 +57,7 @@ impl Strain {
         }
     }
 
-    fn amount(&self, value: f64) -> String {
+    pub(crate) fn amount(&self, value: f64) -> String {
         match self.what {
             What::Amps | What::Contact => amps(value),
             What::Watts => crate::note::watts(value),
