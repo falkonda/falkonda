@@ -49,7 +49,13 @@ fn is_via(p: &Pad) -> bool {
 }
 
 /// Of these, what only KiCad has is still KiCad's.
-const PARTLY: [&str; 32] = [
+const PARTLY: [&str; 38] = [
+    "Connector_Phoenix_GMSTB",
+    "Connector_Phoenix_MC",
+    "Connector_Phoenix_MC_HighVoltage",
+    "Connector_Phoenix_MSTB",
+    "Connector_Samtec_HLE_SMD",
+    "Varistor",
     "Panelization",
     "Jumper",
     "Inductor_THT",
@@ -222,7 +228,8 @@ fn pads_are_where_kicad_has_them() {
             // Wires of 0.5 mm are tight in KiCad's holes of 0.6 mm, and so are the widest leads of TO-220
             // (1.01 by 0.61 mm) in 1.1 mm and of TO-247 in 1.5 mm.
             let wider = match library.name {
-                "Package_TO_SOT_THT" => 0.201,
+                // Wires of up to 0.65, 0.85 and 1.05 mm do not go through KiCad's holes.
+                "Package_TO_SOT_THT" | "Varistor" => 0.201,
                 // The pins of these are as thick as KiCad's holes at most.
                 "Inductor_THT" if name.contains("Schaffner") => 0.151,
                 // Leads of ceramic ones are up to 0.76 mm from corner to corner.
@@ -232,7 +239,14 @@ fn pads_are_where_kicad_has_them() {
             };
             // Molex has the pegs of Micro-Fit at 2.15 mm, KiCad at 2.16 mm.
             let peg = |p: &Pad| -> f64 {
-                if name.contains("Micro-Fit") && p.number.is_empty() { 0.0101 } else { by }
+                if name.contains("Micro-Fit") && p.number.is_empty() {
+                    0.0101
+                } else if library.name == "Varistor" {
+                    // The mean of several voltages, of which KiCad takes other ones.
+                    0.051
+                } else {
+                    by
+                }
             };
             // The ring of copper is ours too, so sizes may differ a little: most in the button head of M2.5.
             let is_same = |(a, b): (&Pad, &Pad)| {

@@ -22,11 +22,13 @@ mod lead;
 mod led;
 mod metal;
 mod molex;
+mod phoenix;
 mod plug;
 mod power;
 mod probe;
 mod qfn;
 mod qfp;
+mod samtec;
 mod small;
 mod so;
 mod son;
@@ -35,6 +37,7 @@ mod sot89;
 mod tab;
 mod tantalum;
 mod tie;
+mod varistor;
 mod vias;
 mod wire;
 
@@ -124,6 +127,36 @@ pub fn libraries() -> Vec<Library> {
             name: "Panelization",
             description: "Holes along which boards break out of a panel",
             footprints: bite::all(),
+        },
+        Library {
+            name: "Connector_Phoenix_GMSTB",
+            description: "Headers for plugs with terminals, Phoenix Contact GMSTB 2,5",
+            footprints: phoenix::all("Connector_Phoenix_GMSTB"),
+        },
+        Library {
+            name: "Connector_Phoenix_MC",
+            description: "Headers for plugs with terminals, Phoenix Contact MC 1,5",
+            footprints: phoenix::all("Connector_Phoenix_MC"),
+        },
+        Library {
+            name: "Connector_Phoenix_MC_HighVoltage",
+            description: "Headers for plugs with terminals, Phoenix Contact MC 1,5 with 5.08 mm",
+            footprints: phoenix::all("Connector_Phoenix_MC_HighVoltage"),
+        },
+        Library {
+            name: "Connector_Phoenix_MSTB",
+            description: "Headers for plugs with terminals, Phoenix Contact MSTB 2,5",
+            footprints: phoenix::all("Connector_Phoenix_MSTB"),
+        },
+        Library {
+            name: "Connector_Samtec_HLE_SMD",
+            description: "Low sockets with two rows for the surface, Samtec HLE",
+            footprints: samtec::sockets(),
+        },
+        Library {
+            name: "Varistor",
+            description: "Varistors with wires",
+            footprints: varistor::all(),
         },
         Library {
             name: "Package_BGA",
