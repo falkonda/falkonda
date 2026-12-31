@@ -121,6 +121,9 @@ fn mm(mils: f64) -> String {
     format!("{}", if v == 0.0 { 0.0 } else { v })
 }
 
+/// The largest chips have some dozens.
+const MOST_UNITS: f64 = 2000.0;
+
 fn symbol(body: &[&str], base: &str, name: &str) -> Result<String, String> {
     let def = Line(words(body[0]));
     let own = quote_name(name);
@@ -135,7 +138,11 @@ fn symbol(body: &[&str], base: &str, name: &str) -> Result<String, String> {
     let hidden = if def.word(6) == "N" { "(hide yes)" } else { "" };
     let _ = write!(out, "(pin_names (offset {}){hidden})", def.mm(4)?);
     out.push_str("(exclude_from_sim no) (in_bom yes) (on_board yes)");
-    let units = def.number(7).unwrap_or(1.0).max(1.0) as u32;
+    let units = def.number(7).unwrap_or(1.0).max(1.0);
+    if units > MOST_UNITS {
+        return Err(format!("it says that it has {units} units"));
+    }
+    let units = units as u32;
     let mut parts: BTreeMap<(u32, u32), String> = BTreeMap::new();
     let mut filters: Vec<&str> = Vec::new();
     let (mut in_filters, mut in_drawing) = (false, false);

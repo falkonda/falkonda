@@ -56,7 +56,7 @@ impl Expr {
     /// Parses the expression at the start of `text` and says where it ends. It ends where no
     /// operator follows, as before `b` in `a=1 b=2`.
     pub fn prefix(text: &str) -> Result<(Expr, usize), String> {
-        let mut parser = Parser { text, at: 0, depth: 0 };
+        let mut parser = Parser { text, at: 0, depth: 0, links: 0 };
         let expr = parser.choice()?;
         Ok((expr, parser.at))
     }
@@ -64,11 +64,14 @@ impl Expr {
 
 /// Deep enough for real models, and low enough to keep the stack safe.
 const MAX_DEPTH: usize = 200;
+/// As many operators may be in one expression.
+const MOST_LINKS: usize = 2000;
 
 struct Parser<'a> {
     text: &'a str,
     at: usize,
     depth: usize,
+    links: usize,
 }
 
 /// Operators by how tightly they hold their operands, loosest first. Longer spellings come first.
@@ -128,6 +131,12 @@ impl<'a> Parser<'a> {
         }
     }
 
+    /// One more operator. Those in a row lie in each other, too.
+    fn link(&mut self) -> Result<(), String> {
+        self.links += 1;
+        if self.links > MOST_LINKS { Err("the expression is too long".into()) } else { Ok(()) }
+    }
+
     fn choice(&mut self) -> Result<Expr, String> {
         self.depth += 1;
         if self.depth > MAX_DEPTH {
@@ -149,6 +158,7 @@ impl<'a> Parser<'a> {
         while let Some(op) = self.operator(operators) {
             let right = self.level(level + 1)?;
             left = Expr::Binary(op, Box::new(left), Box::new(right));
+            self.link()?;
         }
         Ok(left)
     }
@@ -193,6 +203,7 @@ impl<'a> Parser<'a> {
             let signed = matches!(self.rest().trim_start().chars().next(), Some('-' | '+'));
             let exponent = if signed { self.unary()? } else { self.atom()? };
             base = Expr::Binary(Binary::Power, Box::new(base), Box::new(exponent));
+            self.link()?;
         }
         Ok(base)
     }

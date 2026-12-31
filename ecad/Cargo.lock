@@ -1823,6 +1823,41 @@ dependencies = [
 ]
 
 [[package]]
+name = "ecad-harm"
+version = "0.2.0"
+dependencies = [
+ "ecad-board",
+ "ecad-connect",
+ "ecad-datasheet",
+ "ecad-draft",
+ "ecad-drawing",
+ "ecad-drc",
+ "ecad-enclosure",
+ "ecad-erc",
+ "ecad-formats",
+ "ecad-library",
+ "ecad-mcu",
+ "ecad-migrate",
+ "ecad-outline",
+ "ecad-parts",
+ "ecad-product",
+ "ecad-project",
+ "ecad-remarks",
+ "ecad-rules",
+ "ecad-scene",
+ "ecad-schematic",
+ "ecad-sexpr",
+ "ecad-shape",
+ "ecad-shops",
+ "ecad-solid",
+ "ecad-spice",
+ "ecad-table",
+ "ecad-wave",
+ "flate2",
+ "zip",
+]
+
+[[package]]
 name = "ecad-heat"
 version = "0.2.0"
 dependencies = [
