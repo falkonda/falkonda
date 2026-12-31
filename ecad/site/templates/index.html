@@ -1,5 +1,23 @@
 {% extends "base.html" %}
 {% block main %}
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "Falkonda",
+  "url": "{{ config.base_url }}/",
+  "description": "{{ config.description }}",
+  "applicationCategory": "DesignApplication",
+  "applicationSubCategory": "PCB design, electronic design automation, 3D CAD",
+  "operatingSystem": "Windows 10, Windows 11, Linux",
+  "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+  "license": "https://www.gnu.org/licenses/gpl-3.0.html",
+  "image": "{{ get_url(path='share.jpg') }}",
+  "downloadUrl": "{{ config.extra.repository }}/releases/latest",
+  "softwareHelp": "{{ config.base_url }}/docs/",
+  "sameAs": ["{{ config.extra.repository }}"]
+}
+</script>
 <section class="story" aria-label="How a board is made">
   <div class="stage" aria-hidden="true">
     <div class="board">
@@ -54,18 +72,36 @@
   <img src="{{ get_url(path='pictures/board-running.webp') }}" alt="The weather station running in Falkonda: the display shows time and weather, and sliders set what the sensors feel" width="1400" height="875" loading="lazy">
 </section>
 
+<section class="band" aria-labelledby="case-title">
+  <div class="band__text">
+    <h2 id="case-title">Then make its case.</h2>
+    <p>One click on a finished board. The plug, the button, the lights and the screws have their openings already. Change the board, and the case follows.</p>
+    <p><a href="{{ config.base_url }}/docs/board-and-case/">A board and its case</a></p>
+  </div>
+  <img src="{{ get_url(path='pictures/board-and-case.webp') }}" alt="The case that Falkonda made around a weather station: its lid lifted, holes for the screws, the plug, the lights and a button" width="2000" height="1200" loading="lazy">
+</section>
+
+<section class="band" aria-labelledby="parts-title">
+  <div class="band__text">
+    <h2 id="parts-title">Or draw anything else in 3D.</h2>
+    <p>Sketches, solids, sheet metal and assemblies that move. See whether a part holds, print it, or show it in a picture. This engine has 85 parts. Nobody has built it.</p>
+    <p><a href="{{ config.base_url }}/docs/first-part/">Your first part</a></p>
+  </div>
+  <img src="{{ get_url(path='pictures/engine-in-falkonda.webp') }}" alt="A radial engine with seven cylinders in Falkonda's window. On the right it says: no part runs into another, everything is held" width="2400" height="1400" loading="lazy">
+</section>
+
 <section class="band" id="measured" aria-labelledby="measured-title">
   <div class="band__text">
     <h2 id="measured-title">Measured, not promised.</h2>
-    <p>We took the tracks off 41 boards from KiCad's demos and tests and let the autorouter lay them again: 12,088 connections, in 19 minutes.</p>
+    <p>We took the tracks off 44 boards from KiCad's demos and tests and let the autorouter lay them again: 12,065 connections, in about 21 minutes.</p>
   </div>
   <div class="bars">
     <p class="bars__key"><span>Falkonda</span><span>As people laid them</span></p>
     <dl>
-      <div><dt>Connections left open</dt><dd style="--v:1.6%"><b>6</b></dd><dd style="--v:100%">381</dd></div>
-      <div><dt>Rule violations<small>found by KiCad 11</small></dt><dd style="--v:.3%"><b>4</b></dd><dd style="--v:100%">1,650</dd></div>
-      <div><dt>Length of track</dt><dd style="--v:80.1%"><b>110.5 m</b></dd><dd style="--v:100%">138.0 m</dd></div>
-      <div><dt>Vias</dt><dd style="--v:57.8%"><b>7,244</b></dd><dd style="--v:100%">12,524</dd></div>
+      <div><dt>Connections left open</dt><dd style="--v:1.5%"><b>6</b></dd><dd style="--v:100%">388</dd></div>
+      <div><dt>Rule violations<small>found by KiCad 11</small></dt><dd style="--v:.2%"><b>4</b></dd><dd style="--v:100%">1,666</dd></div>
+      <div><dt>Length of track</dt><dd style="--v:80.2%"><b>111.1 m</b></dd><dd style="--v:100%">138.6 m</dd></div>
+      <div><dt>Vias</dt><dd style="--v:58.2%"><b>7,278</b></dd><dd style="--v:100%">12,505</dd></div>
     </dl>
     <p class="fine">Some of these boards were never finished, and people add vias and length on purpose, so fewer is not always better. For 9 boards the rules were worked out from the old tracks. <a href="{{ config.extra.repository }}/blob/main/ecad/docs/notes/autorouter-tests.md">How it was measured</a></p>
   </div>

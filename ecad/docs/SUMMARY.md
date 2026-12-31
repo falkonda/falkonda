@@ -1,13 +1,14 @@
 # Falkonda
 
-[Welcome](README.md)
+[Welcome](../../docs/guide/README.md)
 
 # Start
 
-- [Install](guide/install.md)
+- [Install and update](../../docs/guide/install.md)
 - [Your first board](guide/first-board.md)
+- [Your first part](../../cad/docs/guide/first-part.md)
 
-# Make a board
+# Circuit boards
 
 - [Schematics](guide/schematics.md)
 - [Parts](guide/parts.md)
@@ -19,11 +20,35 @@
 - [Boards that bend](guide/flexible-boards.md)
 - [Several boards in one product](guide/several-boards.md)
 - [Compare two versions](guide/compare.md)
+- [Other programs](guide/import.md)
+
+# A board and its case
+
+- [A board and its case](../../docs/guide/board-and-case.md)
+- [A case for a circuit board](../../cad/docs/guide/case.md)
+
+# 3D parts
+
+- [Sketches](../../cad/docs/guide/sketches.md)
+- [Tools for parts](../../cad/docs/guide/tools.md)
+- [Numbers and variants](../../cad/docs/guide/numbers-and-variants.md)
+- [PartScript](../../cad/docs/guide/partscript.md)
+- [Sheet metal](../../cad/docs/guide/sheet-metal.md)
+- [Assemblies](../../cad/docs/guide/assemblies.md)
+- [Strength and heat](../../cad/docs/guide/strength-and-heat.md)
+- [Workshop drawings](../../cad/docs/guide/drawings.md)
+- [Pictures and product videos](../../cad/docs/guide/pictures-and-videos.md)
+- [Pictures from a script](../../cad/docs/guide/videos-from-a-script.md)
+- [3D printing](../../cad/docs/guide/printing.md)
+- [Files, printing and saving](../../cad/docs/guide/files.md)
 
 # Look up
 
-- [Other programs](guide/import.md)
+- [What works on boards](what-works.md)
 - [Work with an AI](guide/work-with-an-ai.md)
 - [Commands and scripts](guide/commands.md)
 - [Keys for circuit boards](guide/keys.md)
-- [What works today](what-works.md)
+- [Keys for parts](../../cad/docs/guide/keys.md)
+- [Settings](../../cad/docs/guide/settings.md)
+- [The command alone](guide/install.md)
+- [When something goes wrong](../../cad/docs/guide/trouble.md)
