@@ -180,6 +180,14 @@ const COILS: &[Coil] = &[
     coil("Sunlord", "MWSA2213S", [23.5, 22.0], [5.75, 12.5, 19.6]),
     bare("SXN", "SMNR4030", [4.0, 4.0], [1.1, 1.9, 3.7]),
     // Coilcraft documents 806, 1529 and 745; 887 and 801; 804, 812 and 962; 863 and 856; 947 and 891; 1032;
+    // Coilcraft documents 844E, 843, 287 and 1027: 9.4, 5.71 and 10.6 mm from middle to middle.
+    coil("Coilcraft", "MSS1038T-XXX MSS1048T-XXX", [10.0, 10.2], apart(1.78, 9.4, 3.56)),
+    coil("Coilcraft", "MOS6020-XXX", [6.8, 6.0], apart(1.39, 5.71, 2.54)),
+    coil("Coilcraft", "XAL1513-153", [15.2, 16.2], apart(3.18, 10.6, 13.2)),
+    // Sheet SMDRI: F, G and H are length, distance and width of the pads.
+    coil("SXN", "SMDRI62 SMDRI64", [6.8, 6.5], [1.4, 4.6, 1.9]),
+    coil("SXN", "SMDRI73 SMDRI74", [7.5, 7.5], [1.6, 4.8, 2.2]),
+    coil("SXN", "SMDRI124 SMDRI125 SMDRI127", [12.3, 12.3], [2.9, 7.0, 5.4]),
     // 1576.
     coil("Coilcraft", "XAL4020-XXX XAL4030-XXX XAL4040-XXX", [4.0, 4.0], apart(0.98, 2.37, 3.4)),
     bare("Coilcraft", "XxL4020 XxL4030 XxL4040", [4.0, 4.0], apart(0.98, 2.37, 3.4)),
