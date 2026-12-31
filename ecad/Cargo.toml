@@ -117,6 +117,7 @@ ecad-formats = { path = "crates/formats" }
 ecad-migrate = { path = "crates/migrate" }
 ecad-neat = { path = "crates/neat" }
 ecad-trace = { path = "crates/trace" }
+ecad-team = { path = "crates/team" }
 ecad-table = { path = "crates/table" }
 ecad-tune = { path = "crates/tune" }
 ecad-helper = { path = "crates/helper" }

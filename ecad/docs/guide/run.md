@@ -2,8 +2,8 @@
 
 ![The weather station running](../pictures/station-runs.webp)
 
-**Switch the board on and try it out** (`F11`). Press its buttons, turn its knobs, pull its plug, and watch its lamps
-and displays. Sliders set what its sensors feel. There is nothing to set up. In 3D (`Alt 3`) they light up on the real shape of the board.
+**Live simulation** (`F11`) switches the board on. Press its buttons, turn its knobs, pull its plug, and watch its lamps and
+displays. Sliders set what its sensors feel. There is nothing to set up. In 3D (`Alt 3`) they light up on the real shape of the board.
 
 ## With your program
 
@@ -49,7 +49,7 @@ It also lists all that you can press, plug in or set, such as `set U3.Temperatur
 
 ![A filter, its circuit above and how it damps below](../pictures/circuit-plots.webp)
 
-**The circuit, in plots** (`Shift F11`, on the schematic) shows its voltages at rest, over time, at each frequency, or while
+**SPICE simulation** (`Shift F11`, on the schematic) shows its voltages at rest, over time, at each frequency, or while
 one value changes. The voltages stand on the wires, too, and follow each change that you make.
 
 - A supply called `+5V` has 5 V. Does the power come through a plug? Click a wire and feed it with a voltage.
@@ -68,7 +68,7 @@ $ ecad simulate supply.kicad_sch --supply /VIN=12
 
 ![The board in the colours of its warmth](../pictures/power-and-heat.webp)
 
-**Power and heat** (`F10`) shows how warm each chip gets, where voltage is lost, and what happens in the first
+**Power and thermal analysis** (`F10`) shows how warm each chip gets, where voltage is lost, and what happens in the first
 microseconds after you plug it in. As a command: `ecad simulate board.kicad_pcb`.
 
 ![The same board in 3D, each part in the colour of its inside](../pictures/warmth-in-3d.webp)
@@ -131,7 +131,7 @@ It lists the values that nobody has checked against a data sheet. Give it the on
 ![A spark at a button: which chip breaks, and what saves it](../pictures/sparks-and-kicks.webp)
 
 You walk over a carpet and touch a plug: several thousand volts jump into your board. And each relay or motor that is switched off
-pushes back with hundreds of volts. **Sparks and kicks** (`Alt F11`, or in the list of *Simulate*) tries both.
+pushes back with hundreds of volts. **ESD and surge** (`Alt F11`, or in the list of *Simulate*) tries both.
 
 - It sends a spark into every pin that a hand or a cable reaches, as the usual test does (IEC 61000-4-2, 4 kV at metal, or choose 2 to 8).
 - It says which chip breaks, whether a protection is missing, too weak or too far away, and the smallest thing that helps.
@@ -152,9 +152,31 @@ At the edge, for hands and cables
 
 > It doesn't replace a test in a laboratory. It sees what breaks, not chips that only stumble and start again, and it doesn't know your case.
 
+## Conducted emissions: noise on the supply cable
+
+This comes with the version after 0.7.0.
+
+A switching supply takes its current in blocks. What its capacitors don't deliver comes through the cable, and disturbs whatever else
+hangs on it. **Conducted emissions** (`Alt F10`, or in the list of *Simulate*) shows how much, from 150 kHz to 30 MHz.
+
+- Choose whose limit counts: homes, offices or cars (CISPR 32 and 25, FCC part 15).
+- It offers the smallest filter that is enough, with values and footprints. None is offered that makes the supply swing.
+- **Draw it into the schematic** puts it between the plug and the supply. *Update the board* brings the parts to the board.
+- Place them at the plug, and as far from the converter as it says. Its field goes past a filter that is too near.
+
+```text
+$ ecad conducted board.kicad_pcb
+  J1 (+12V): 38 dB over the limit at 3.3 MHz
+  1. 4.7 µF ceramic, 1.5 µH: 7 dB under the limit
+```
+
+`--limit 25-5` takes the strictest limit for cars, `--draw` draws the first filter, `--table noise.csv` saves all tones.
+
+> An estimate, never a pass. Against published measurements it was 3 to 11 dB off in the mean. Only a laboratory can tell.
+
 ## First switch-on
 
-Your real board is here. **First switch-on** (`Shift F10`, or in the list of *Make*) takes you through it: what to look at, what to
+Your real board is here. **Board bring-up** (`Shift F10`, or in the list of *Make*) takes you through it: what to look at, what to
 measure without power, how to give it power with little current, then each voltage in the order in which it comes up.
 
 ![First switch-on: a wrong voltage and its likely causes](../pictures/first-switch-on.webp)
@@ -169,7 +191,7 @@ board with mains it ends before the power: that is work for somebody who is trai
 
 ## Break each part once
 
-**Break each part once** (`Alt F12`, or in the list of *Simulate*) opens every part, shorts it and turns it round, one at a
+**Failure analysis** (`Alt F12`, or in the list of *Simulate*) opens every part, shorts it and turns it round, one at a
 time, and works the board out again each time. The list says what dies, how hot it gets, and whether your test finds it.
 The worst comes first. A board with 50 parts takes a few seconds, a large one up to some minutes.
 
@@ -189,7 +211,7 @@ As a command: `ecad broken board.kicad_pcb --test +3V3,+5V --table faults.csv`. 
 
 ## What ages, and when
 
-**What ages, and when** (`Alt A`, or in the list of *Simulate*) tells which part goes first, after how many years, and what
+**Lifetime** (`Alt A`, or in the list of *Simulate*) tells which part goes first, after how many years, and what
 would help: relays, fans, batteries, lamps, LEDs, memories, plugs, buttons and capacitors. The shortest line is at the top.
 
 ![What ages, and when: a motor, a fan, a plug and a button of a board](../pictures/what-wears-out.webp)

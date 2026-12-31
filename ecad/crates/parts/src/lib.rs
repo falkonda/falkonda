@@ -21,5 +21,5 @@ mod store;
 
 pub use found::{Found, LeftOut, Part};
 pub use keep::{Kept, keep};
-pub use share::{FOLDER_VARIABLE, Shared, is_local};
-pub use store::{Added, Same, Store, set_field};
+pub use share::{FOLDER_VARIABLE, Shared, for_others, is_local};
+pub use store::{Added, Same, Store, file_name, renamed, set_field};
