@@ -53,6 +53,7 @@ pub(super) fn film(does: Does) -> Option<(f32, &'static str, Draw)> {
         Command::Returns => {
             (4.8, "It comes back below the track, or goes around a gap there.", returns)
         }
+        Command::Pairs => (5.2, "In a bend the outer line falls behind. Teeth right there put them side by side again.", pairs),
         Command::What => (3.4, "Point at something and ask why it is like that.", what),
         Command::Space => (4.0, "Turn it with the mouse.", space),
         Command::Live => (4.6, "Press its buttons and see what happens.", live),
@@ -686,6 +687,32 @@ fn along(way: &[At], part: f32) -> At {
         left -= l;
     }
     way[way.len() - 1]
+}
+
+/// Two signals side by side: one falls behind in a bend, until the other line gets teeth there.
+fn pairs(s: &mut Stage) {
+    let is_even = s.t > 2.6;
+    let outer: &[At] = &[[12.0, 22.0], [92.0, 22.0], [114.0, 44.0], [114.0, 92.0]];
+    let plain: &[At] = &[[12.0, 34.0], [87.0, 34.0], [102.0, 49.0], [102.0, 92.0]];
+    let teeth: &[At] = &[
+        [12.0, 34.0], [44.0, 34.0], [47.0, 41.0], [53.0, 41.0], [56.0, 34.0], [62.0, 34.0], [65.0, 41.0], [71.0, 41.0],
+        [74.0, 34.0], [87.0, 34.0], [102.0, 49.0], [102.0, 92.0],
+    ];
+    let inner = if is_even { teeth } else { plain };
+    s.line(outer, 4.0, front().fade(0.75));
+    s.line(inner, 4.0, front().fade(0.75));
+    let long = |w: &[At]| w.windows(2).map(|w| (w[1][0] - w[0][0]).hypot(w[1][1] - w[0][1])).sum::<f32>();
+    for i in 0..4 {
+        let far = (s.t * 46.0 + i as f32 * 41.0) % 164.0;
+        for (way, is_outer) in [(outer, true), (inner, false)] {
+            if far > long(way) {
+                continue;
+            }
+            // The outer one is behind from the bend on.
+            let is_late = is_outer && !is_even && far > 92.0;
+            s.dot(along(way, far / long(way)), 3.0, if is_late { theme::WARNING } else { theme::TEXT });
+        }
+    }
 }
 
 /// A current and its way back, first around a gap in the ground, then without one.

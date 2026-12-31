@@ -40,6 +40,32 @@ ecad returns board.kicad_pcb SPI_SCK   # one signal, more exactly
 
 It is worked out from the copper as it is filled now. What happens inside the chips it can't know.
 
+## Pairs, side by side
+
+Fast plugs such as USB 3, HDMI and PCI Express send each signal over two lines. Both have to arrive together, and run
+side by side all the way. In a bend the outer line falls behind.
+
+1. Open *Check → Pairs, side by side* (`Alt F7`). The worst pair is shown first. Click on any track to see its pair.
+2. The curve shows how far one line is behind, from chip to chip. Point at it to see the place on the board.
+3. Click **Mend it where it happens**. Small teeth on the line that is ahead put both side by side again. If a rule of
+   the board stops it, you can do it anyway.
+
+Boards have woven glass inside, and a line over a thread is slower than one between two. The panel says how much that
+can be. A **slight zigzag** or a board that **the factory turns by 10°** makes it small. Say the turn in your order too:
+some factories want more money for it.
+
+At the end of the panel you choose how fast the signals are, and the material, the glass and the copper of the board.
+
+```sh
+ecad pairs board.kicad_pcb                    # pairs with a line that is behind, and where
+ecad pairs board.kicad_pcb --mend             # put them right there
+ecad pairs board.kicad_pcb USB3 --zigzag      # one pair in a slight zigzag over the glass
+ecad pairs board.kicad_pcb --turn 10          # ask the factory to turn the board
+ecad pairs board.kicad_pcb --material "Megtron 6 1078" --foil hvlp
+```
+
+What the glass does is an estimate: nobody knows where its threads will lie under your pair.
+
 ## Fast signals and radio noise
 
 *Check → Signals and radio noise* (`Shift F7`) says whether clocks ring, whether fast data arrives, and how loud the

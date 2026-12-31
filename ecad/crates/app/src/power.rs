@@ -372,6 +372,7 @@ impl App {
             (self.shocks.open, Command::Shocks),
             (self.aide.open, Command::Aide),
             (self.returns.open, Command::Returns),
+            (self.pairs.open, Command::Pairs),
         ];
         all.into_iter().filter(|a| a.0).map(|a| a.1).collect()
     }
@@ -409,6 +410,9 @@ impl App {
         }
         if self.returns.open && keep != Command::Returns {
             self.returns_or_not();
+        }
+        if self.pairs.open && keep != Command::Pairs {
+            self.pairs_or_not();
         }
     }
 

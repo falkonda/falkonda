@@ -181,7 +181,7 @@ impl App {
     }
 
     /// The signal that is selected, if it is one with tracks.
-    fn picked_signal(&self) -> Option<String> {
+    pub(crate) fn picked_signal(&self) -> Option<String> {
         let doc = self.doc.as_ref()?;
         let net = doc.selection.iter().map(|t| doc.net_of(*t)).find(|n| *n != NetId::NONE)?;
         let has_track = doc.board.tracks.iter().any(|t| t.net == net);

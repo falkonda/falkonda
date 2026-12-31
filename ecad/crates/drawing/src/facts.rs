@@ -154,6 +154,9 @@ pub fn notes(board: &Board, size: Option<[f64; 2]>, is_chosen: bool) -> Vec<Stri
     if word("dielectric_constraints").as_deref() == Some("yes") {
         out.push("The thickness and material of the insulation have to be kept, as fast signals need them.".to_owned());
     }
+    if let Some((angle, _)) = ecad_stackup::turned(board) {
+        out.push(format!("Turn the board by {angle} degrees on the production panel, against the threads of the glass."));
+    }
     if let Some(finish) = word("copper_finish") {
         out.push(format!("Surface of the pads: {finish}."));
     }

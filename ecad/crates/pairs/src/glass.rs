@@ -126,11 +126,17 @@ impl Glass {
     pub fn new(advisor: &Advisor, told: Option<&'static Cloth>, all: &[Along]) -> Glass {
         let mut stack: Stack = advisor.lines.stack.clone();
         let mut known = if told.is_some() { Known::Told } else { Known::Board };
-        for sheet in stack.between.iter_mut().flat_map(|b| &mut b.sheets).filter(|s| s.height > 0.02) {
+        // Nobody names the glass in a thick core, and it matters only to tracks beside it.
+        let layers: Vec<Layer> = all.iter().flat_map(|a| a.marks.iter().map(|m| m.place.layer)).collect();
+        let is_beside: Vec<bool> = stack.copper.windows(2).map(|c| c.iter().any(|c| layers.contains(&c.layer))).collect();
+        let sheets = stack.between.iter_mut().enumerate().flat_map(|(i, b)| b.sheets.iter_mut().map(move |s| (i, s)));
+        for (i, sheet) in sheets.filter(|s| s.1.height > 0.02) {
             if let Some(cloth) = told {
                 sheet.made.cloth = Some(cloth);
             } else if sheet.made.cloth.is_none() {
-                known = Known::Guess;
+                if is_beside.get(i) == Some(&true) {
+                    known = Known::Guess;
+                }
                 sheet.made.cloth = Some(Cloth::usual(sheet.height).0);
             }
         }

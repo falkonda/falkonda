@@ -4,7 +4,7 @@ use crate::write::{number, stackup};
 use ecad_board::{Board, Edit, EditError, Layer, has_chosen_stack, set_stackup};
 use ecad_geom::{Nm, Pt, Rect, format_mm};
 use ecad_shape::closed::board_area;
-use ecad_sexpr::{Doc, NodeId};
+use ecad_sexpr::{Doc, Kind, NodeId};
 use ecad_signal::material::{Cloth, Foil, Laminate};
 
 /// A material to build a board of. What is `None` stays as it is.
@@ -24,7 +24,8 @@ const THIN: f64 = 0.26;
 fn written(doc: &Doc, node: NodeId, out: &mut String) {
     let children: Vec<NodeId> = doc.children(node).collect();
     if children.is_empty() {
-        out.push_str(doc.raw(node));
+        let quote = if doc.kind(node) == Kind::Str { "\"" } else { "" };
+        out.extend([quote, doc.raw(node), quote]);
         return;
     }
     out.push('(');

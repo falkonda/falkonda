@@ -1012,6 +1012,7 @@ dependencies = [
  "ecad-noise",
  "ecad-outline",
  "ecad-package",
+ "ecad-pairs",
  "ecad-panel",
  "ecad-paper",
  "ecad-parts",
