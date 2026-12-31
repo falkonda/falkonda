@@ -81,3 +81,10 @@ fn background(at: vec2<f32>) -> vec3<f32> {
     let noise = fract(52.9829189 * fract(dot(floor(at), vec2(0.06711056, 0.00583715)))) - 0.5;
     return mix(frame.high.rgb, frame.low.rgb, smoothstep(0.0, 1.0, away)) + noise / 255.0;
 }
+
+// A colour that stands for a number. Light and shadow still show the shape, but only so much that the
+// colour can be read.
+fn tell(light: vec3<f32>, color: vec3<f32>, part: f32) -> vec3<f32> {
+    let bright = dot(light, vec3(0.2126, 0.7152, 0.0722)) / max(dot(color, vec3(0.2126, 0.7152, 0.0722)), 1e-3);
+    return mix(light, color * clamp(0.55 + 0.34 * bright, 0.4, 0.95), part);
+}

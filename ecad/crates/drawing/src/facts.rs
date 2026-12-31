@@ -1,6 +1,6 @@
 //! What the drawings say in words.
 
-use crate::table::Table;
+use crate::table::{Table, words};
 use ecad_board::{Board, Layer};
 use ecad_shape::Stack;
 use ecad_stackup::Pressing;
@@ -59,7 +59,7 @@ pub fn layers(board: &Board) -> (Table, bool) {
         let copper: Vec<Layer> = Stack::new(board).copper().collect();
         let rows = copper.iter().enumerate();
         let rows = rows.map(|(i, l)| vec![(i + 1).to_string(), name(*l), "copper".to_owned()]).collect();
-        return (Table { title, head: vec!["", "Layer", "Made of"], rows }, false);
+        return (Table { title, head: words(&["", "Layer", "Made of"]), rows }, false);
     };
     let mut rows = Vec::new();
     let mut number = 0;
@@ -94,7 +94,7 @@ pub fn layers(board: &Board) -> (Table, bool) {
             word("epsilon_r").unwrap_or_default(),
         ]);
     }
-    (Table { title, head: vec!["", "Layer", "Made of", "Thick", "Er"], rows }, true)
+    (Table { title, head: words(&["", "Layer", "Made of", "Thick", "Er"]), rows }, true)
 }
 
 /// All holes by their run and size.
@@ -115,7 +115,7 @@ pub fn holes(board: &Board) -> Vec<Table> {
         };
         Table {
             title: run.title.clone(),
-            head: vec!["Diameter", "Count", "Copper inside", "Used for"],
+            head: words(&["Diameter", "Count", "Copper inside", "Used for"]),
             rows: run.tools.iter().map(row).collect(),
         }
     })

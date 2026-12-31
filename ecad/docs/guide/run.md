@@ -65,6 +65,32 @@ $ ecad simulate supply.kicad_sch --supply /VIN=12
 **Power and heat** (`F10`) shows how warm each chip gets, where voltage is lost, and what happens in the first
 microseconds after you plug it in. As a command: `ecad simulate board.kicad_pcb`.
 
+![The same board in 3D, each part in the colour of its inside](../pictures/warmth-in-3d.webp)
+
+**See it in 3D**, or the tick **How warm it gets** in the 3D view, puts the same colours on the board in 3D. There each
+part has the colour of its inside, and the pointer tells its temperature. A grey part can't be simulated yet, so nobody
+knows how warm it gets.
+
+### Where voltage is lost
+
+![The copper of a supply in the colours of what is lost along it](../pictures/lost-voltage.webp)
+
+Copper is no perfect wire. **Lost voltage** at the top of the list colours the copper of one supply by what is lost up to
+each place: dark blue where the current comes in, yellow where the most is missing. Click another supply in the list, or a
+layer to see only that one. The pointer tells the volts, and the list tells what each part is short of and where most of
+it is lost, so that you know which track to widen. On a ground it is the other way round: its voltage rises.
+
+As a command: `ecad simulate board.kicad_pcb --lost +5V`, with `--picture loss.png` for the colours.
+
+### How long capacitors last
+
+Electrolytic capacitors dry out, twice as fast for every 10 °C more. **How long capacitors last** tells the years for each
+of them if the board is always on, from its simulated warmth and the hours that its maker promises. These hours have to be
+on the board, in a field `Life` such as `2000 h at 105 °C`, or in the value or description. Without them the list says
+**not known** and shows no number. More than 15 years are never told, as makers don't promise more.
+
+### What each part has to bear
+
 It also compares every part with what it is made for: a capacitor for 16 V at 24 V, a transistor with too much at its gate,
 a thin contact with a large current. **Closest to what they are made for** lists them, and **Buy capacitors for this
 voltage or more** tells what to order where the drawing says nothing. Write the voltage into the value, `10uF 50V`, and it is checked.

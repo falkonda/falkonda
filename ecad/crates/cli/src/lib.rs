@@ -115,6 +115,19 @@ ecad: tools for KiCad boards and schematics
       --no-frame                boards without the page frame and title block
   ecad drawing BOARD OUT.pdf    drawings for the board house and for assembly: sizes, layers, holes, notes, and
                                 where each part goes; OUT.svg makes a file for each sheet
+  ecad drawing BOARD            what is on each sheet, with its name. What you change is kept beside the board and
+                                follows it; --sheet NAME says on which sheet, or it is the first
+      add size J1.1 H1          a size between two places: pads, parts, holes, \"edge left bottom\" or 12.5,30;
+                                --level  --upright  --off MM from the board  --tolerance 0.1 or 0.2,0
+      add diameter|radius|angle PLACE...   an angle needs three places, the second is its corner
+      add note \"TEXT\" [X,Y]     --to PLACE gives it an arrow, --letters MM makes it larger
+      add view NAME [X,Y]       board, front, back, side, \"right side\" or a layer; --scale 2:1  --title TEXT
+                                --area J1, or X,Y X,Y: only this part of the board, larger
+      add table NAME [X,Y]      layers, holes, screws, parts, or pins J1
+      add sheet TITLE           an empty sheet of your own; --paper A4
+      move NAME X,Y | --by X,Y  change NAME --scale --words --tolerance --off
+      remove NAME | sheet       back NAME | back sheet NAME brings back what was there by itself
+      paper A2   title TEXT     again: the sheet as it was made by itself
   ecad factory BOARD [NAME]     which factory can make what is on the board, what is outside its limits, and what
                                 costs extra
   ecad ipc2581 BOARD OUT.xml    the whole board in one file for a factory (IPC-2581 C): copper, holes, layers,
@@ -149,6 +162,8 @@ ecad: tools for KiCad boards and schematics
                                 (a field Load of the part keeps it: 2A, 5W, 1A 3A or +1V0=3A +1V8=1A)
       --around 40  --wind 1     the temperature around the board, and moving air in m/s
       --picture WARM.png        a picture of how warm both sides get
+      --lost +3V3               how much of this supply is lost on the way to each part, or of the voltage of
+                                GND; with --picture its copper in colours
       --table FILE.csv          save how all supplies come up when the board is plugged in, and what
                                 happens to them when all chips take their most at once
       --all  --netlist          list every part and its model; write the netlist for SPICE
@@ -696,7 +711,7 @@ pub fn run() -> ExitCode {
         ["factory", file] => suits::run(file, None),
         ["factory", file, name] => suits::run(file, Some(name)),
         ["odb", file, out, options @ ..] => exchange::odb(file, out, options),
-        ["drawing", file, out, options @ ..] => drawing::run(file, out, options),
+        ["drawing", file, words @ ..] => drawing::run(file, words),
         ["step", file, out, options @ ..] => step::run(file, out, options),
         ["make", schematic, options @ ..] => make::run(schematic, options),
         ["fix", file, options @ ..] => fix::run(file, options),
