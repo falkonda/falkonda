@@ -61,7 +61,7 @@ fn on_sheets(top: &str, script: &str, only_try: bool) -> Outcome {
         for (i, new) in texts(&design).iter().enumerate() {
             if before.get(i) != Some(new) {
                 let path = &design.pages[i].0;
-                std::fs::write(path, new)?;
+                ecad_sexpr::save(path, new)?;
                 eprintln!("saved {}", path.display());
             }
         }

@@ -25,7 +25,7 @@ pub fn run(file: &str, options: &[&str]) -> crate::Outcome {
             // The one of now must not get lost either, so without it nothing is written.
             store.keep(path, &paths, &["Go back to an earlier version".to_owned()])?;
             for (path, text) in files {
-                std::fs::write(&path, text)?;
+                ecad_sexpr::save(&path, text)?;
                 println!("wrote {}, as it was {}", path.display(), version.age().to_lowercase());
             }
         }

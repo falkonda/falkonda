@@ -170,21 +170,32 @@ impl Document {
         let kept = self.kept_on_page();
         let Some(pages) = &mut self.pages else { return Ok(()) };
         let page = pages.design.sheets[pages.sheet].page;
-        let chosen = pages.edit(label, |all| f(all, page))?;
-        self.changed_pages(&[page]);
-        self.versions.went_on();
+        let (chosen, changed) = pages.edit(label, |all| f(all, page))?;
+        self.changed_pages(&changed);
+        if !changed.is_empty() {
+            self.versions.went_on();
+        }
         let kept = chosen.map_or(kept, |c| c.into_iter().map(Kept::Node).collect());
         self.selection = self.found_on_page(&kept);
         Ok(())
     }
 
-    /// Goes on with a copy of the design that has one more change, on these pages.
+    /// Goes on with a copy of the design that has one more change, on these pages and those that the
+    /// change itself names.
     pub(crate) fn take_design(&mut self, new: Design, changed: &[usize]) {
         let kept = self.kept_on_page();
         let Some(pages) = &mut self.pages else { return };
+        let before = pages.design.steps_back();
+        let count = new.steps_back().saturating_sub(before);
+        let changed = [new.last_pages(count).as_slice(), changed].concat();
+        let text = |d: &Design, i: usize| d.pages.get(i).map(|p| p.1.doc.write(Style::Normal));
+        let is_other = count == 0 && changed.iter().any(|&i| text(&new, i) != text(&pages.design, i));
         pages.replace(new);
-        self.changed_pages(changed);
-        self.versions.went_on();
+        self.changed_pages(&changed);
+        self.versions.went_on_by(count);
+        if is_other {
+            self.versions.became_another();
+        }
         self.selection = self.found_on_page(&kept);
     }
 
@@ -214,14 +225,15 @@ impl Document {
     pub(crate) fn change_many(
         &mut self,
         label: &str,
-        changed: &[usize],
         f: impl FnOnce(&mut EditAll) -> Result<(), EditError>,
     ) -> Result<(), EditError> {
         let kept = self.kept_on_page();
         let Some(pages) = &mut self.pages else { return Ok(()) };
-        pages.edit(label, f)?;
-        self.changed_pages(changed);
-        self.versions.went_on();
+        let ((), changed) = pages.edit(label, f)?;
+        self.changed_pages(&changed);
+        if !changed.is_empty() {
+            self.versions.went_on();
+        }
         self.selection = self.found_on_page(&kept);
         Ok(())
     }

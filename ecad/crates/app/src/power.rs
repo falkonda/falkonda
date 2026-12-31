@@ -881,6 +881,7 @@ impl Power {
 
             self.lives(ui, at, &mut y, doc, report, &mut goal);
             if report.ages.all.iter().any(|a| a.wears != Wears::Capacitor) {
+                y += 6.0;
                 let place = Area::new(at.x + 14.0, y, at.w - 28.0, theme::BUTTON);
                 y += theme::BUTTON + GAP;
                 if ui.side_button("what else ages", place, "What else ages, and when") {

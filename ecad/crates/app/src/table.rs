@@ -210,7 +210,7 @@ impl App {
         self.settle();
         self.cancel_move();
         if !self.halves().any(|d| d.pages.is_some()) {
-            return self.tell("The table is for a schematic. This board has none".to_owned(), true);
+            return self.tell("The table is for a schematic. This board has none".to_owned(), false);
         }
         if !self.on_schematic() {
             self.switch();
@@ -330,7 +330,7 @@ impl App {
             file.as_mut_os_string().push(".csv");
         }
         let name = file.file_name().unwrap_or_default().to_string_lossy().into_owned();
-        match std::fs::write(&file, write_csv(&t.table)) {
+        match ecad_sexpr::save(&file, write_csv(&t.table)) {
             Ok(()) => t.tell(format!("{name} is written. Change it in a spreadsheet, then open it here"), false),
             Err(e) => t.tell(format!("{name} could not be written: {e}"), true),
         }

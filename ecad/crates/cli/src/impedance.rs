@@ -139,7 +139,7 @@ pub fn run(file: &str, options: &[&str]) -> crate::Outcome {
                 text += &format!(",{:.6},{:.2}", c.measured[i].magnitude(), c.measured[i].phase());
             });
         }
-        std::fs::write(file, text + "\n")?;
+        ecad_sexpr::save(file, text + "\n")?;
         println!("{file} has the impedance at each frequency.");
     }
     if let Some(file) = wanted.to {
@@ -149,7 +149,7 @@ pub fn run(file: &str, options: &[&str]) -> crate::Outcome {
         let to_wave = |z: &Complex| (*z - 50.0.into()) / (*z + 50.0.into());
         let values = chip.measured.iter().map(|z| Square::from_fn(1, |_, _| to_wave(z))).collect();
         let seen = Touchstone { hertz: noise.hertz.clone(), values, ohms: vec![50.0] };
-        std::fs::write(file, seen.write(&[&format!("Impedance of {}", title(chip))]))?;
+        ecad_sexpr::save(file, seen.write(&[&format!("Impedance of {}", title(chip))]))?;
         println!("{file} has the supply as {} sees it.", name(chip.part));
     }
     if let Some(file) = wanted.picture {
@@ -157,7 +157,7 @@ pub fn run(file: &str, options: &[&str]) -> crate::Outcome {
         shown.sort_by(|a, b| share(b.1).total_cmp(&share(a.1)));
         shown.truncate(COLOURS.len());
         let curves: Vec<(String, &Quiet)> = shown.iter().map(|(_, c)| (title(c), *c)).collect();
-        std::fs::write(file, picture(&noise.hertz, &curves))?;
+        ecad_sexpr::save(file, picture(&noise.hertz, &curves))?;
         let which = if chips.len() > shown.len() { " the worst chips" } else { "" };
         println!("{file} shows{which} the impedance at each frequency.");
     }

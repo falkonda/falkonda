@@ -33,7 +33,7 @@ pub fn run(schematic: &str, options: &[&str]) -> crate::Outcome {
         crate::files::keep_pages(&design);
         for page in pages {
             let (path, page) = &design.pages[page];
-            std::fs::write(path, page.doc.write(Default::default()))?;
+            ecad_sexpr::save(path, page.doc.write(Default::default()))?;
         }
     }
     let done = if write { "given" } else { "to give" };

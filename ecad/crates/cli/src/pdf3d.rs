@@ -33,7 +33,7 @@ pub fn run(file: &str, out: &str, words: &[&str]) -> crate::Outcome {
     }
     let name = Path::new(file).file_stem().unwrap_or_default().to_string_lossy();
     let done = ecad_u3d::write(&board, &space, &shelf, &name, &ecad_fab::Stamp::now().time[..10], o);
-    std::fs::write(out, &done.pdf)?;
+    ecad_sexpr::save(out, &done.pdf)?;
     let size = done.pdf.len() as f64 / 1e6;
     println!("wrote {}: the board and {} parts, {} triangles, {size:.1} MB", out.display(), done.parts, done.triangles);
     println!("  To turn it, open it in Adobe Acrobat Reader and click the picture. Other programs show a still picture");

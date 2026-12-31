@@ -871,7 +871,7 @@ impl<'a> Reader<'a> {
         /// No rule asks for more, as far as this matters.
         const FAR: f64 = 1_000_000.0;
         let Rect { min, max } = solid.bounds;
-        let (x, y) = ([min.x as f64, (min.x + max.x) as f64 / 2.0, max.x as f64], [min.y as f64, (min.y + max.y) as f64 / 2.0, max.y as f64]);
+        let (x, y) = ([f64::from(min.x), (f64::from(min.x) + f64::from(max.x)) / 2.0, f64::from(max.x)], [f64::from(min.y), (f64::from(min.y) + f64::from(max.y)) / 2.0, f64::from(max.y)]);
         for s in &self.spaces {
             if s.layers >> l & 1 == 0 || !s.solid.bounds.grown(FAR as Nm).touches(&solid.bounds) {
                 continue;

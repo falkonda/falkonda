@@ -306,7 +306,7 @@ impl Edit<'_> {
             let (a, b) = if f.motion.is_mirror() {
                 (f.stored(a), f.stored(b))
             } else {
-                let middle = pt((a.x + b.x) / 2, (a.y + b.y) / 2);
+                let middle = pt(a.x.midpoint(b.x), a.y.midpoint(b.y));
                 let by = f.stored(middle) - middle;
                 (a + by, b + by)
             };
@@ -509,7 +509,7 @@ impl Edit<'_> {
         let (a, b) = (point(doc, start), point(doc, end));
         let (min, max) = (pt(a.x.min(b.x), a.y.min(b.y)), pt(a.x.max(b.x), a.y.max(b.y)));
         let radius = doc.find(n, "radius").and_then(|r| parse_mm(doc.raw(doc.arg(r, 0)?)));
-        let radius = radius.unwrap_or(0).clamp(0, (max.x - min.x).min(max.y - min.y) / 2);
+        let radius = radius.unwrap_or(0).clamp(0, max.x.saturating_sub(min.x).min(max.y.saturating_sub(min.y)) / 2);
         let show = |p: Pt| {
             let p = f.stored(p);
             format!("{} {}", format_mm(p.x), format_mm(p.y))
@@ -747,7 +747,7 @@ fn mirror_covered(doc: &mut Doc, part: &[NodeId]) {
     let width = size.x - covered.iter().map(|(a, b)| b.x - a.x).sum::<Nm>();
     let height = covered[0].1.y - covered[0].0.y;
     let to_first = pt((width - size.x) / 2, (height - size.y) / 2);
-    let middle = pt((wide.0.x + wide.1.x) / 2, (wide.0.y + wide.1.y) / 2)
+    let middle = pt(wide.0.x.midpoint(wide.1.x), wide.0.y.midpoint(wide.1.y))
         + to_first.rotated(number(doc, part[0], "angle"));
     let corner = middle - pt(width / 2, height / 2);
     boxes[0] = (corner, corner + pt(width, height));

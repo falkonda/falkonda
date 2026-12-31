@@ -879,7 +879,7 @@ impl App {
             file.as_mut_os_string().push(".pack");
         }
         let name = file.file_name().unwrap_or_default().to_string_lossy().into_owned();
-        match std::fs::write(&file, &made.bytes) {
+        match ecad_sexpr::save(&file, &made.bytes) {
             Ok(()) => {
                 if let Some(packs) = &mut self.packs {
                     packs.sharing = None;

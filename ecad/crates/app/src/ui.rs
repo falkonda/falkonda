@@ -345,6 +345,11 @@ impl Ui {
         !self.blocked && self.input.pointer.is_some_and(|p| area.has(p))
     }
 
+    /// All that can be pressed and is seen, and where it was drawn last.
+    pub fn places(&self) -> impl Iterator<Item = (Id, Area)> + '_ {
+        self.stops.iter().filter(|s| s.is_seen).map(|s| (s.id, s.area))
+    }
+
     /// Where something that can be pressed was drawn last.
     pub fn place(&self, id: Id) -> Option<Area> {
         self.stops.iter().find(|s| s.id == id && s.is_seen).map(|s| s.area)

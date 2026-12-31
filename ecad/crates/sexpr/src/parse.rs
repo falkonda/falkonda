@@ -10,6 +10,7 @@ pub enum ErrorKind {
     UnterminatedString,
     UnclosedList,
     TrailingText,
+    TooDeep,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -29,12 +30,17 @@ impl fmt::Display for Error {
             ErrorKind::UnterminatedString => "this quoted text never ends",
             ErrorKind::UnclosedList => "this '(' is never closed",
             ErrorKind::TrailingText => "there is text after the end of the file's list",
+            ErrorKind::TooDeep => "more than 1000 brackets are open here",
         };
         write!(f, "line {}, column {}: {what}", self.line, self.column)
     }
 }
 
 impl std::error::Error for Error {}
+
+/// Real files have some twenty. Each level is written one step further in, so that a file of 2 MB would need
+/// gigabytes.
+const DEEPEST: usize = 1000;
 
 fn error(kind: ErrorKind, src: &[u8], at: usize) -> Error {
     let before = &src[..at.min(src.len())];
@@ -110,6 +116,10 @@ pub(crate) fn parse(text: String, many: bool) -> Result<(Doc, Vec<NodeId>), Erro
             i += 1;
             nodes[list as usize].end = i as u32;
             continue;
+        }
+
+        if open.len() >= DEEPEST {
+            return Err(error(ErrorKind::TooDeep, src, i));
         }
 
         let id = nodes.len() as u32;

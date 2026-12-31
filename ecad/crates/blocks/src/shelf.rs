@@ -120,20 +120,20 @@ impl Shelf {
         std::fs::create_dir_all(&folder).map_err(io_error(&folder))?;
         let path = folder.join(format!("{name}.kicad_pcb"));
         match layout {
-            Some(b) => std::fs::write(&path, b.doc.write(Default::default())).map_err(io_error(&path))?,
+            Some(b) => ecad_sexpr::save(&path, b.doc.write(Default::default())).map_err(io_error(&path))?,
             // An older one may not fit any longer.
             None if path.exists() => std::fs::remove_file(&path).map_err(io_error(&path))?,
             None => {}
         }
         for (path, text) in texts {
-            std::fs::write(&path, text).map_err(io_error(&path))?;
+            ecad_sexpr::save(&path, text).map_err(io_error(&path))?;
         }
         let words = format!(
             "{{\n  \"description\": {},\n  \"fields\": {{}},\n  \"keywords\": \"\"\n}}\n",
             json(description)
         );
         let path = folder.join(format!("{name}.json"));
-        std::fs::write(&path, words).map_err(io_error(&path))?;
+        ecad_sexpr::save(&path, words).map_err(io_error(&path))?;
         Kept::read(&folder).ok_or(Refusal::No("the block was not kept"))
     }
 

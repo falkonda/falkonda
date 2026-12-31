@@ -198,7 +198,7 @@ impl App {
                 self.ui.text(foot, Side::Left, words, text(theme::SMALL, color));
             }
             None if page.found.as_ref().is_some_and(|f| f.plan.new_spots() > 0) => {
-                let words = "New spots are bare copper, with a track or via where one is needed";
+                let words = "New spots are bare copper with a track or a via";
                 self.ui.text(foot, Side::Left, words, small);
             }
             None => {}
@@ -224,7 +224,7 @@ impl App {
         let name = doc.path.file_stem().unwrap_or_default().to_string_lossy();
         let name = format!("{name}-probes.csv");
         let table = list(&doc.board, plan, ecad_fab::origin(&doc.board));
-        match std::fs::write(doc.path.with_file_name(&name), table) {
+        match ecad_sexpr::save(doc.path.with_file_name(&name), table) {
             Ok(()) => (format!("The list is in {name}, beside the board"), false),
             Err(e) => (crate::unread::unwritten(&e), true),
         }
@@ -302,11 +302,13 @@ fn picture(ui: &mut Ui, mut area: Area, found: &Found) {
     let mut key = area.cut_bottom(20.0);
     area.cut_bottom(6.0);
     let signs = [(true, true, "touches what is there"), (true, false, "new spot"), (false, false, "not reached")];
+    let used: f32 = signs.iter().map(|s| 14.0 + ui.width(s.2, small)).sum();
+    let gap = ((key.w - used) / 2.0).clamp(4.0, 18.0);
     for (is_reached, is_old, words) in signs {
         let at = key.cut_left(14.0);
         sign(ui, [at.x + 6.0, at.y + at.h / 2.0], 4.5, is_reached, is_old);
         let wide = ui.width(words, small);
-        ui.text(key.cut_left(wide + 18.0), Side::Left, words, small);
+        ui.text(key.cut_left(wide + gap), Side::Left, words, small);
     }
     over(ui, area, found.seen, found.mini.as_ref(), |ui, at, k| {
         ui.fill(area, 0.0, theme::GROUND.fade(0.55));

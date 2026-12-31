@@ -316,7 +316,7 @@ impl Open {
         let (k, m) = self.view();
         let a = self.area;
         let one = |v: f32, middle: f32, m: f64| {
-            let v = f64::from(v - middle) / k + m;
+            let v = (f64::from(v) - f64::from(middle)) / k + m;
             ((v / f64::from(grid)).round() * f64::from(grid)) as i32
         };
         pt(one(x, a.x + a.w / 2.0, m[0]), one(y, a.y + a.h / 2.0, m[1]))
@@ -840,7 +840,8 @@ impl Desk {
         let step = open.grid();
         match key {
             Key::Escape if open.step_back() => {}
-            Key::Escape => return Some(Pressed::Close),
+            // What was drawn goes only with the button.
+            Key::Escape => return (!self.is_warned).then_some(Pressed::Close),
             Key::Letter('s') if mods.command => return Some(Pressed::Save),
             Key::Letter('z') if mods.command && mods.shift => self.back(false),
             Key::Letter('y') if mods.command => self.back(false),
@@ -1148,6 +1149,23 @@ impl Desk {
     }
 }
 
+/// Cuts the list, the tools and the facts off, and leaves the canvas. In a small window the tools stand above
+/// all of them, and the list is narrower.
+pub(crate) fn parted(rest: &mut Area, facts: f32, tools: f32) -> [Area; 3] {
+    let is_narrow = rest.w < LIST + facts + tools + 24.0;
+    let above = |rest: &mut Area| {
+        let tools = rest.cut_top(theme::BUTTON);
+        rest.cut_top(GAP);
+        tools
+    };
+    let tools = is_narrow.then(|| above(rest));
+    let list = rest.cut_left(if is_narrow { 180.0 } else { LIST });
+    rest.cut_left(12.0);
+    let facts = rest.cut_right(facts);
+    rest.cut_right(12.0);
+    [list, tools.unwrap_or_else(|| above(rest)), facts]
+}
+
 impl App {
     /// Opens the window: with the symbol that is chosen in the schematic, or with the question which.
     pub(crate) fn draw_symbol(&mut self) {
@@ -1249,7 +1267,7 @@ impl App {
         }
         let mut pressed = desk.hear(ui);
         let is_open = desk.open.is_some();
-        let (w, h) = if is_open { (1240.0_f32, 860.0_f32) } else { (560.0, 460.0) };
+        let (w, h) = if is_open { (1240.0_f32, 860.0_f32) } else if desk.own.is_empty() { (560.0, 212.0) } else { (560.0, 460.0) };
         let (w, h) = (w.min(window.w - 24.0), h.min(window.h - 24.0));
         let area = Area::new((window.w - w) / 2.0, ((window.h - h) * 0.4).max(8.0), w, h);
         ui.panel(area);
@@ -1274,12 +1292,8 @@ impl App {
         let mut foot = rest.cut_bottom(30.0);
         rest.cut_bottom(10.0);
         if is_open {
-            let list = rest.cut_left(LIST);
-            rest.cut_left(12.0);
-            let facts = rest.cut_right(FACTS);
-            rest.cut_right(12.0);
-            desk.tools(ui, rest.cut_top(theme::BUTTON));
-            rest.cut_top(GAP);
+            let [list, tools, facts] = parted(&mut rest, FACTS, 610.0);
+            desk.tools(ui, tools);
             let hint = rest.cut_bottom(22.0);
             ui.frame(rest, theme::SMALL_RADIUS, theme::PAGE, theme::PANEL_EDGE);
             if let Some(open) = &mut desk.open {

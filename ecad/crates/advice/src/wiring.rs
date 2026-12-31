@@ -119,13 +119,13 @@ impl Segment {
 
     fn along(&self) -> (f64, f64) {
         let length = self.length().max(1.0);
-        (f64::from(self.b.x - self.a.x) / length, f64::from(self.b.y - self.a.y) / length)
+        ((f64::from(self.b.x) - f64::from(self.a.x)) / length, (f64::from(self.b.y) - f64::from(self.a.y)) / length)
     }
 
     /// How far along and how far aside a point is.
     fn place(&self, p: Pt) -> (f64, f64) {
         let (x, y) = self.along();
-        let (dx, dy) = (f64::from(p.x - self.a.x), f64::from(p.y - self.a.y));
+        let (dx, dy) = ((f64::from(p.x) - f64::from(self.a.x)), (f64::from(p.y) - f64::from(self.a.y)));
         (dx * x + dy * y, dx * y - dy * x)
     }
 

@@ -498,7 +498,7 @@ impl Lengths {
             return (0, self.0.first().map_or(Pt { x: 0, y: 0 }, |p| p.1));
         };
         let t = (far - a.0) / (b.0 - a.0).max(1e-9);
-        let on = |a: i32, b: i32| a + (f64::from(b - a) * t) as i32;
+        let on = |a: i32, b: i32| a + ((f64::from(b) - f64::from(a)) * t) as i32;
         (next - 1, Pt { x: on(a.1.x, b.1.x), y: on(a.1.y, b.1.y) })
     }
 }
@@ -648,7 +648,8 @@ impl Returns {
                 self.is_whole |= clicked;
             }
             y += 10.0;
-            says(ui, at, &mut y, "Click on any track to see its current. Worked out from the copper as it is filled. What it can't know is how the current goes on inside of the chips.", theme::QUIET);
+            let any = if self.one.is_some() { "Click on any track to see its current. " } else { "" };
+            says(ui, at, &mut y, &format!("{any}Worked out from the copper as it is filled. What it can't know is how the current goes on inside of the chips."), theme::QUIET);
             y - at.y
         });
         pressed

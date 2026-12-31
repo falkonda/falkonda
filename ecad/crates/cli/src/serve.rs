@@ -428,7 +428,7 @@ fn read(file: &Path) -> Result<(Work, Vec<Held>), String> {
 fn write(file: &Path, text: &str) -> std::io::Result<()> {
     let new = file.with_file_name(format!(".{}.{}.new", name(file), std::process::id()));
     let put = || {
-        std::fs::write(&new, text)?;
+        ecad_sexpr::save(&new, text)?;
         if let Ok(m) = std::fs::metadata(file) {
             std::fs::set_permissions(&new, m.permissions())?;
         }

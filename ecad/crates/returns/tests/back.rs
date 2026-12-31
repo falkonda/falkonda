@@ -261,3 +261,15 @@ fn it_goes_over_holes_and_small_parts() {
     println!("area {} and {}, aside {} and {}", alone.quick.area, with.quick.area, alone.quick.aside, with.quick.aside);
     assert!(with.quick.aside < 0.6 * alone.quick.aside);
 }
+
+/// A chip was moved 2 m away by mistake: more than the 2.1 m a number holds from end to end.
+#[test]
+fn a_part_metres_away_is_no_crash() {
+    let mut items = chips(SCK);
+    items.push(track(SCK, "F.Cu", (15.0, 15.0), (45.0, 15.0)));
+    items.push(zone("GND", "In1.Cu", WHOLE));
+    items.push(part("U3", "CHIP", (2000.0, 15.0), &[(0.0, 0.0, "GND", "GND")]));
+    items.push(part("U4", "CHIP", (-2000.0, 15.0), &[(0.0, 0.0, "GND", "GND")]));
+    items.push(track("GND", "F.Cu", (-2000.0, 15.0), (2000.0, 16.0)));
+    let _ = back(&items, SCK);
+}
