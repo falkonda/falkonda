@@ -205,7 +205,7 @@ impl<'a> Converter<'a> {
             return;
         };
         match self.via(kind, place(p.at), net) {
-            Some(v) => self.board.vias.push(Via { locked: p.fixed, ..v }),
+            Some(v) => self.board.vias.push(Via { locked: p.glued, ..v }),
             None => self.lone_pad(&kind.stack, place(p.at), net),
         }
     }

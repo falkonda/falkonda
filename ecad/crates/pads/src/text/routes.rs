@@ -6,7 +6,9 @@ use crate::design::*;
 use ecad_geom::Vec2;
 
 /// A part of a track that nobody shall move.
-const FIXED: i32 = 0x800;
+const FIXED: i32 = 0x80;
+/// The same for a via. On points without a via it says something else.
+const GLUED: i32 = 0x800;
 
 impl Reader {
     /// The name of a net if the next line begins one.
@@ -104,6 +106,7 @@ impl Reader {
             center: None,
             via: None,
             fixed: flags & FIXED != 0,
+            glued: false,
             drops: (None, None),
             jumper: None,
             reuse: None,
@@ -143,6 +146,7 @@ impl Reader {
                 _ => {}
             }
         }
+        out.glued = flags & GLUED != 0 && out.via.is_some();
         Some(out)
     }
 

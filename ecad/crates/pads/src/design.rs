@@ -297,7 +297,10 @@ pub struct Point {
     /// This point is the center of an arc, which goes against the clock if this is true.
     pub center: Option<bool>,
     pub via: Option<String>,
+    /// The way to the next point must stay as it is.
     pub fixed: bool,
+    /// The via must stay where it is.
+    pub glued: bool,
     /// Drops towards the last point and towards the next one: width and length in hundredths.
     pub drops: (Option<Drop>, Option<Drop>),
     pub jumper: Option<String>,

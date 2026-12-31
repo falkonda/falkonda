@@ -1,0 +1,140 @@
+//! Reads the boards that PADS Layout itself saves (`.pcb`).
+//!
+//! After the version comes a table of lists: how many records each one holds and their bytes. The
+//! lists follow right behind it, but the ones about rules are not counted there. Lengths are in
+//! units of BASIC, places are measured from a corner far away and angles are 1/1 800 000 degree.
+//! All this was learned by comparing files with their text form.
+
+mod drawings;
+mod file;
+mod parts;
+mod pours;
+mod tracks;
+
+use crate::design::{Design, Unit};
+use crate::text::BASIC;
+use crate::tree::{Node, Tree};
+use ecad_geom::Vec2;
+use file::{File, Record, list};
+
+const DEGREE: f64 = 1_800_000.0;
+
+/// Whether a file that begins like this is a board as PADS Layout saves it.
+pub fn is_board(head: &[u8]) -> bool {
+    head.starts_with(&file::HEAD) && head.len() > 8
+}
+
+/// Why a file can't be read, in words for its owner.
+pub fn trouble(data: &[u8]) -> Option<String> {
+    let version = file::version(data);
+    let why = match (file::is_known(version), File::open(data)) {
+        (_, Some(_)) => return None,
+        (true, None) => "is damaged or not complete".to_owned(),
+        (false, None) => format!("is of version {version:x}, and only 2021 to 2027 can be read so far"),
+    };
+    Some(format!(
+        "This board of PADS Layout {why}. In PADS Layout, File > Export saves it as text (.asc), which can be read"
+    ))
+}
+
+pub fn read(data: &[u8]) -> Option<Design> {
+    let file = File::open(data)?;
+    let setup = file.get(list::SETUP, 0)?;
+    let mut r = Reader {
+        origin: Vec2::new(f64::from(setup.int(12)), f64::from(setup.int(13))),
+        design: Design {
+            version: format!("{:x}", file.version),
+            unit: Unit::Mil,
+            step: BASIC,
+            copper: setup.int(1).clamp(1, 64),
+            job: setup.text(132, 64),
+            ..Design::default()
+        },
+        file,
+        tags: 0,
+    };
+    r.settings(setup);
+    r.drawings();
+    r.vias();
+    r.decals();
+    r.types();
+    r.parts();
+    r.nets();
+    r.tracks();
+    r.pours();
+    let nodes = r.nodes(None, 0);
+    Tree { design: &mut r.design, unit: BASIC }.read(&nodes);
+    Some(r.design)
+}
+
+struct Reader<'a> {
+    file: File<'a>,
+    /// Where the user put the corner of the board's coordinates.
+    origin: Vec2,
+    design: Design,
+    /// How many groups of pieces there were.
+    tags: u32,
+}
+
+fn length(n: i32) -> f64 {
+    f64::from(n) * BASIC
+}
+
+fn angle(n: i32) -> f64 {
+    f64::from(n) / DEGREE
+}
+
+fn offset(r: Record, i: usize) -> Vec2 {
+    Vec2::new(length(r.int(i)), length(r.int(i + 1)))
+}
+
+/// Deeper than any tree goes.
+const DEEPEST: usize = 40;
+
+impl Reader<'_> {
+    fn skip(&mut self, what: &str) {
+        *self.design.skipped.entry(what.to_owned()).or_default() += 1;
+    }
+
+    fn place(&self, x: i32, y: i32) -> Vec2 {
+        Vec2::new(
+            (f64::from(x) - self.origin.x) * BASIC,
+            (f64::from(y) - self.origin.y) * BASIC,
+        )
+    }
+
+    fn settings(&mut self, _setup: Record) {}
+
+    /// The words below one of the tree, or those at its foot.
+    fn nodes(&self, parent: Option<usize>, depth: usize) -> Vec<Node> {
+        const NONE: usize = 0xffff;
+        let short = |r: Record, at: usize| {
+            usize::from(u16::from_le_bytes([r.byte(at), r.byte(at + 1)]))
+        };
+        let count = self.file.count(list::TREE);
+        let mut out = Vec::new();
+        let mut at = match parent {
+            Some(p) => self.file.get(list::TREE, p).map_or(NONE, |r| short(r, 10)),
+            None => 0,
+        };
+        while at != NONE && out.len() <= count {
+            let Some(r) = self.file.get(list::TREE, at) else { break };
+            let (from, long) = (r.index(0).unwrap_or(usize::MAX), short(r, 4));
+            let key = self.file.text(list::WORDS, from, long);
+            let behind = key.chars().count() + 1;
+            let value = self.file.text(
+                list::WORDS,
+                from.saturating_add(behind),
+                long.saturating_sub(behind),
+            );
+            let children = match short(r, 10) {
+                NONE => Vec::new(),
+                _ if depth >= DEEPEST => Vec::new(),
+                _ => self.nodes(Some(at), depth + 1),
+            };
+            out.push(Node { key, value: value.trim().to_owned(), children });
+            at = short(r, 8);
+        }
+        out
+    }
+}
