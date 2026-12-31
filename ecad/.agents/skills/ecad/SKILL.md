@@ -179,6 +179,9 @@ ecad live X.kicad_pcb press SW1 wait 0.5           # runs the board: buttons, kn
 ecad live X.kicad_pcb --watch OUT --table out.csv wait 3
 ```
 
+Before the board is ordered, `ecad shocks X.kicad_pcb` tells which plugs and buttons need a diode against sparks from hands, and which
+relay or motor has none for its kick. It is no replacement for a test in a laboratory: say so.
+
 `ecad broken X.kicad_pcb` breaks each part once (open, shorted, turned round) and lists what dies, how hot it gets and whether the test
 of the board finds it (`--test NET,NET` for where it measures, `--table FILE.csv`). A start for a review by a person, no proof of safety.
 

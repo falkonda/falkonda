@@ -12,7 +12,6 @@ Worked off from the top. One is finished, with window, command, guide and tests,
 | --- | --- | --- | --- |
 | 1 | Blind, buried and laser vias as a choice, with what they gain and cost | all | Laid by hand and checked, with a choice where they may be; the autorouter's part and the price are in work. See [short-vias](short-vias.md) |
 | 15 | Rigid-flex: zones with their own layers, bends, bending radius | Altium, Allegro, Xpedition | Areas with their own layers, bends, stiffeners, checks, folded in 3D and STEP, Gerber and a drawing (`ecad flex`). Hatched copper, and tracks laid straight, beside each other and round by one click. Areas in ODB++ are missing. See [rigid-flex](rigid-flex.md) |
-| 16 | Several boards in one product, and the cables between | Altium, Xpedition | Joined, checked, shown in 3D with what is in the way, a new board begun from the plugs of another one, and made together, with tables of the cables (`ecad product`). Drawings of cables and bundles that branch are missing. See [products](products.md) |
 | 19 | Several people on one board at once | Altium, Allegro (Symphony), Xpedition | Missing. Needs a server, which people would run themselves: only a plan for now |
 | 20 | Parts inside the board, bare chips with bond wires, circuits on bodies | Altium, Allegro | Missing. Few need it |
 
