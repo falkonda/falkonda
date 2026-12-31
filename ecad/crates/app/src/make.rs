@@ -256,7 +256,7 @@ impl App {
                 order.doubts.extend(self.not_on_board());
                 order.doubts.extend(self.open_remarks());
                 let wrong = self.wrong_in_schematic().map(|w| Doubt {
-                    text: format!("In the schematic: {w}"),
+                    text: format!("In the schematic: {}", w.english()),
                     nodes: Vec::new(),
                     about: About::Schematic,
                 });

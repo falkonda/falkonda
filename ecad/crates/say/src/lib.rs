@@ -42,6 +42,8 @@ enum Made {
     With(Arc<With>),
     /// Several after another, with something between them.
     Joined(Arc<(Vec<Said>, String)>),
+    /// Another text inside of a sentence.
+    Inside(Arc<Said>),
     /// Another text as a sentence of its own.
     Sentence(Arc<Said>),
     /// A text that some `word!` holds, see [`Said::known`].
@@ -144,6 +146,13 @@ impl Said {
         Said::join([self, next], between)
     }
 
+    /// The same inside of a sentence: small letters in English, except for LED. Other languages have their own rule for that.
+    pub fn inside(self) -> Said {
+        let is_short = self.english.len() < 5 && self.english.chars().all(char::is_uppercase);
+        let english = if is_short { self.english.clone() } else { self.english.to_lowercase().into() };
+        Said { english, made: Made::Inside(Arc::new(self)) }
+    }
+
     /// The same as a sentence: with a capital in front and a full stop behind, in every language.
     pub fn sentence(self) -> Said {
         Said { english: sentence(&self.english).into(), made: Made::Sentence(Arc::new(self)) }
@@ -170,6 +179,8 @@ impl Said {
                 Some(text) => Cow::Owned(text),
                 None => Cow::Borrowed(&self.english),
             },
+            Made::Inside(_) if language.is_english() => Cow::Borrowed(&self.english),
+            Made::Inside(said) => said.shown(language),
             Made::Sentence(said) => Cow::Owned(sentence(&said.shown(language))),
             Made::Joined(all) => {
                 if language.is_english() {
@@ -185,6 +196,7 @@ impl Said {
     pub fn doubts(&self) -> Vec<&str> {
         match &self.made {
             Made::Known => vec![self.english()],
+            Made::Inside(said) => said.doubts(),
             Made::Sentence(said) => said.doubts(),
             Made::Joined(all) => all.0.iter().flat_map(Said::doubts).collect(),
             Made::With(with) => with.values.iter().flat_map(|v| match &v.1 {
@@ -200,6 +212,7 @@ impl Said {
     pub fn is_plain(&self) -> bool {
         match &self.made {
             Made::Plain => true,
+            Made::Inside(said) => said.is_plain(),
             Made::Sentence(said) => said.is_plain(),
             Made::Joined(all) => all.0.iter().any(Said::is_plain),
             _ => false,
@@ -273,6 +286,18 @@ impl PartialEq<&str> for Said {
 impl PartialEq<String> for Said {
     fn eq(&self, other: &String) -> bool {
         self.english == *other
+    }
+}
+
+impl PartialEq<Said> for &str {
+    fn eq(&self, other: &Said) -> bool {
+        *self == other.english
+    }
+}
+
+impl PartialEq<Said> for String {
+    fn eq(&self, other: &Said) -> bool {
+        *self == other.english
     }
 }
 
@@ -439,6 +464,11 @@ macro_rules! word {
     ($text:literal) => {
         $text
     };
+}
+
+/// Marks a text that only the program reads: words of KiCad that are looked for in a report, and names of fields.
+pub const fn code(text: &str) -> &str {
+    text
 }
 
 /// Reads a number that somebody typed, with a point or a comma.

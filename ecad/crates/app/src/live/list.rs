@@ -158,10 +158,7 @@ impl Live {
         ui.scrolled("live", rest, |ui, at| {
             let mut y = at.y;
             if let Some(trouble) = &self.shown.trouble {
-                let mut letters = trouble.chars();
-                let first = letters.next().into_iter().flat_map(char::to_uppercase);
-                let words = format!("{}{}.", first.collect::<String>(), letters.as_str());
-                note(ui, at, &mut y, &words);
+                note(ui, at, &mut y, &trouble.clone().sentence());
             }
             if !is_on {
                 if self.shown.trouble.is_none() {

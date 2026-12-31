@@ -1,5 +1,6 @@
 //! "What is this?" A small window beside whatever is under the pointer says what it is.
 
+use ecad_say::Said;
 use crate::app::{App, Command};
 use crate::document::Target;
 use crate::explain::{CLOSE, Explained};
@@ -61,8 +62,8 @@ impl App {
         if let Some((area, command)) = self.tipped.filter(|(_, c)| *c != Command::What) {
             let lesson = about(command).and_then(lesson);
             let what = Explained {
-                title: command.title(self.doc.as_ref()).to_owned(),
-                says: lesson.map(|l| l.short.clone()).into_iter().collect(),
+                title: Said::known(command.title(self.doc.as_ref())),
+                says: lesson.map(|l| Said::known(l.short.clone())).into_iter().collect(),
                 lesson: lesson.map(|l| l.id),
             };
             let at = Place::Window(area);
@@ -101,7 +102,7 @@ impl App {
         };
         if why.as_ref().is_some_and(|w| w.is_part) {
             // The reasons say better what it is close to, and whether that is close enough.
-            what.says.retain(|s| !s.ends_with(CLOSE));
+            what.says.retain(|s| !s.english().ends_with(CLOSE));
         }
         let is_edge = match target {
             Target::Item(i) => match doc.item(i).source {
@@ -180,12 +181,12 @@ impl App {
         let heads = self.ui.wrapped(&what.title, w, 3, title).len() as f32;
         let reasons = why.as_ref().map_or(&[][..], |w| &w.all);
         // The reasons say in detail what follows the first sentence.
-        let first = what.says.first().map(|s| s.split_once(". ").map_or(&**s, |s| s.0));
+        let first = what.says.first();
         let judged = why.as_ref().and_then(|w| w.judged.as_ref());
-        let says: Vec<String> = match (first, reasons.is_empty()) {
+        let says: Vec<Said> = match (first, reasons.is_empty()) {
             _ if judged.is_some() => judged.map(crate::why::summary).into_iter().collect(),
             (Some(first), false) if !is_part => {
-                vec![format!("{}.", first.trim_end_matches('.'))]
+                vec![first.clone().sentence()]
             }
             _ => what.says.clone(),
         };

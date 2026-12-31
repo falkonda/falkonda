@@ -1,6 +1,7 @@
 //! The router around a running board: which chips have joined it, their web pages, and its name and
 //! password for who wants others than those in the program.
 
+use ecad_say::{Said, say};
 use super::list::{GAP, head, note};
 use super::run::Order;
 use super::{Live, Typed};
@@ -28,27 +29,27 @@ const WORDS: f32 = 76.0;
 impl Live {
     pub(super) fn wifi(&mut self, ui: &mut Ui, doc: &Document, at: Area, y: &mut f32) {
         let Some(radio) = self.shown.radio.clone() else { return };
-        head(ui, at, y, "Wi-Fi");
+        head(ui, at, y, say!("Wi-Fi"));
         for chip in &radio.chips {
             self.chip_with_wifi(ui, doc, at, y, chip, &radio);
         }
         if !radio.wants.is_empty() && !self.wifi.has_internet {
-            let mut all = radio.wants[..radio.wants.len().min(NAMED)].join(", ");
+            let mut all = Said::name(radio.wants[..radio.wants.len().min(NAMED)].join(", "));
             if radio.wants.len() > NAMED {
-                all += &format!(" and {} more", radio.wants.len() - NAMED);
+                all += say!(" and {} more", radio.wants.len() - NAMED);
             }
-            note(ui, at, y, &format!("The program wants to reach {all}. That needs the internet."));
+            note(ui, at, y, &say!("The program wants to reach {all}. That needs the internet."));
         }
         let row = Area::new(at.x, *y, at.w, theme::ROW).inset(14.0, 0.0);
         *y += theme::ROW + GAP;
         self.mark(ui, "internet", Area { w: 16.0, ..row });
-        if ui.check("wifi internet", row, "Let programs use the internet", self.wifi.has_internet) {
+        if ui.check("wifi internet", row, say!("Let programs use the internet"), self.wifi.has_internet) {
             self.wifi.has_internet ^= true;
             self.send(Order::Wifi(self.wifi.clone()));
         }
         let own = self.wifi.clone();
-        self.field(ui, at, y, Typed::Name, ["Network", "as the program wants it"], own.name.as_deref());
-        self.field(ui, at, y, Typed::Password, ["Password", "as the program has it"], own.password.as_deref());
+        self.field(ui, at, y, Typed::Name, [say!("Network"), say!("as the program wants it")], own.name.as_deref());
+        self.field(ui, at, y, Typed::Password, [say!("Password"), say!("as the program has it")], own.password.as_deref());
     }
 
     fn chip_with_wifi(
@@ -65,11 +66,11 @@ impl Live {
         let mut row = Area::new(at.x, *y, at.w, theme::ROW).inset(14.0, 0.0);
         *y += theme::ROW;
         let (state, address) = match &chip.does {
-            Joins::Joined { name, address, .. } => (format!("in {name}"), *address),
-            Joins::Wrong(_) => ("wrong password".into(), None),
-            Joins::Not(Some(wanted)) => (format!("looks for {wanted}"), None),
-            Joins::Not(None) if chip.own.is_some() => ("looks for no other network".into(), None),
-            Joins::Not(None) => ("in no network".into(), None),
+            Joins::Joined { name, address, .. } => (say!("in {name}"), *address),
+            Joins::Wrong(_) => (say!("wrong password"), None),
+            Joins::Not(Some(wanted)) => (say!("looks for {wanted}"), None),
+            Joins::Not(None) if chip.own.is_some() => (say!("looks for no other network"), None),
+            Joins::Not(None) => (say!("in no network"), None),
         };
         if let Some(address) = address {
             ui.text(row.cut_right(110.0), Side::Right, &address.to_string(), small);
@@ -81,20 +82,20 @@ impl Live {
             Joins::Joined { page: Some(port), address: Some(_), .. } => {
                 let row = Area::new(at.x, *y, at.w, theme::BUTTON).inset(14.0, 0.0);
                 *y += theme::BUTTON + GAP;
-                self.mark(ui, format!("page of {name}"), row);
-                if ui.side_button(&format!("page of {name}"), row, "Open its web page") {
+                self.mark(ui, say!("page of {name}"), row);
+                if ui.side_button(&format!("page of {name}"), row, say!("Open its web page")) {
                     self.opens = Some(format!("http://127.0.0.1:{port}"));
                 }
             }
             Joins::Wrong(network) => {
-                let words = format!(
+                let words = say!(
                     "The program has another password for {network} than the one below. Empty the field \
                      to take that of the program."
                 );
                 note(ui, at, y, &words);
             }
             Joins::Not(Some(wanted)) if !radio.networks.contains(wanted) => {
-                let words = format!(
+                let words = say!(
                     "There is no network {wanted} here. Empty the field below, and the router takes the \
                      name that the program looks for."
                 );
@@ -118,20 +119,20 @@ impl Live {
         own: &Own,
     ) {
         let words = match own.visit {
-            Visit::Never => format!(
+            Visit::Never => say!(
                 "The program opens a network of its own, {}. It only lets in who can do WPA3, and that \
                  isn't simulated yet.",
                 own.name
             ),
-            Visit::Wrong => format!(
+            Visit::Wrong => say!(
                 "The program opens a network of its own, {}. Its password wasn't found in the program.",
                 own.name
             ),
-            Visit::Comes => format!("This computer joins {}, the network of {name}.", own.name),
+            Visit::Comes => say!("This computer joins {}, the network of {name}.", own.name),
             Visit::In { address, .. } => {
-                format!("This computer has joined {}. {name} is {address} there.", own.name)
+                say!("This computer has joined {}. {name} is {address} there.", own.name)
             }
-            Visit::Not => format!("The program opens a network of its own, {}.", own.name),
+            Visit::Not => say!("The program opens a network of its own, {}.", own.name),
         };
         note(ui, at, y, &words);
         if self.visits == Some(part)
@@ -141,13 +142,13 @@ impl Live {
             self.opens = Some(format!("http://127.0.0.1:{port}"));
         }
         let label = match own.visit {
-            Visit::Not => "Join it and open its web page",
-            Visit::In { page: Some(_), .. } => "Open its web page",
+            Visit::Not => say!("Join it and open its web page"),
+            Visit::In { page: Some(_), .. } => say!("Open its web page"),
             _ => return,
         };
         let row = Area::new(at.x, *y, at.w, theme::BUTTON).inset(14.0, 0.0);
         *y += theme::BUTTON + GAP;
-        self.mark(ui, format!("join {name}"), row);
+        self.mark(ui, say!("join {name}"), row);
         if ui.side_button(&format!("join {name}"), row, label) {
             self.visits = Some(part);
             if own.visit == Visit::Not {
@@ -163,14 +164,14 @@ impl Live {
         at: Area,
         y: &mut f32,
         what: Typed,
-        [words, empty]: [&str; 2],
+        [words, empty]: [Said; 2],
         own: Option<&str>,
     ) {
         let mut row = Area::new(at.x, *y, at.w, theme::BUTTON).inset(14.0, 0.0);
         *y += theme::BUTTON + GAP;
         let small = text(theme::SMALL, theme::QUIET);
-        ui.text(row.cut_left(WORDS), Side::Left, words, small);
-        self.mark(ui, words.to_lowercase(), row);
+        ui.text(row.cut_left(WORDS), Side::Left, &words, small);
+        self.mark(ui, words.english().to_lowercase(), row);
         let r = ui.sense(id(("field", format!("{what:?}"))), row);
         let is_now = self.typing.as_ref().is_some_and(|t| t.0 == what);
         let edge = if is_now { ui.light } else { theme::CONTROL };

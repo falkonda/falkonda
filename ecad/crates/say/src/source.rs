@@ -35,8 +35,8 @@ const SILENT: [&str; 22] = [
     "include_bytes", "env", "option_env", "concat", "matches", "println", "eprintln", "print", "eprint", "cfg", "compile_error", "json",
 ];
 /// Functions that take a name for the program, for a file or for the owner of a thread, not for people.
-const NAMED: [&str; 15] = [
-    "Name", "expect", "id", "name", "contains", "starts_with", "ends_with", "strip_prefix", "strip_suffix", "split", "split_once", "find",
+const NAMED: [&str; 17] = [
+    "Name", "code", "same", "expect", "id", "name", "contains", "starts_with", "ends_with", "strip_prefix", "strip_suffix", "split", "split_once", "find",
     "replace", "replacen", "report",
 ];
 /// Functions that take the name of a step, which is shown later: see `Said::known`.
