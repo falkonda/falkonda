@@ -4,7 +4,7 @@
 //! `layouts run LIST EFFORTS SEEDS BOARD...` adds lines to LIST, EFFORTS are such as `1,4` (how long to search, 0 is the board as people
 //! placed it) and SEEDS such as `1-16`. What is there already stays. Each layout has one core.
 //! `layouts table LIST` says what the best layout of many brings, whether the estimate that the search goes by finds it, and what a
-//! longer search brings.
+//! longer search brings. `layouts judge LIST` teaches a judge with all boards but one, and sees if it picks better layouts of that one.
 
 use ecad_arrange::review::review;
 use ecad_arrange::{Options, arrange};
@@ -94,10 +94,12 @@ fn run(list: &Path, efforts: &str, seeds: &str, boards: &[String]) {
     std::thread::scope(|s| (0..cores).for_each(|_| drop(s.spawn(work))));
 }
 
-/// What was estimated and what came out, both without open connections in the first place and then in millimetres.
+/// What was estimated and what came out: `cost` is what the program compares layouts by, see `Trial::worth`.
 #[derive(Clone, Copy)]
 struct Layout {
     guess: f64,
+    /// The parts of the estimate: track, crossings, vias, track without room, fast signals, pulls.
+    parts: [f64; 6],
     open: f64,
     cost: f64,
     vias: f64,
@@ -119,15 +121,80 @@ fn order(a: &[f64], b: &[f64]) -> f64 {
     of(&a, &b) / (of(&a, &a) * of(&b, &b)).sqrt().max(1e-9)
 }
 
-fn table(list: &Path) {
+type All = BTreeMap<String, BTreeMap<String, Vec<(u64, Layout)>>>;
+
+fn layouts(list: &Path) -> All {
     let via = Weights::default().via;
-    let mut all: BTreeMap<String, BTreeMap<String, Vec<(u64, Layout)>>> = BTreeMap::new();
+    let mut all = All::new();
     for l in lines(list).iter().filter(|l| l.len() > 12) {
         let n = |i: usize| l[i].parse::<f64>().unwrap();
-        let own = n(7) + n(9);
-        let layout = Layout { guess: n(8) + n(9), open: n(12), cost: n(14) + via * n(13) + own, vias: n(13), track: n(14) };
+        let (own, habits) = (n(7) + n(9), 1.0 + 0.1 * (10.0 - n(16)));
+        let layout = Layout { guess: n(8) + n(9), parts: [n(3), n(4), n(5), n(6), n(7), n(9)], open: n(12), cost: (n(14) + via * n(13) + own) * habits, vias: n(13), track: n(14) };
         all.entry(l[0].clone()).or_default().entry(l[1].clone()).or_default().push((l[2].parse().unwrap(), layout));
     }
+    // They come in the order in which cores were done.
+    all.values_mut().flat_map(BTreeMap::values_mut).for_each(|v| v.sort_by_key(|l| l.0));
+    all
+}
+
+/// The numbers that tell best what comes out, by least squares with a small price for large ones.
+fn learned(rows: &[([f64; 6], f64)]) -> [f64; 6] {
+    let mut m = [[0.0; 7]; 6];
+    for (x, y) in rows {
+        for i in 0..6 {
+            (0..6).for_each(|j| m[i][j] += x[i] * x[j]);
+            m[i][6] += x[i] * y;
+        }
+    }
+    let most = (0..6).map(|i| m[i][i]).fold(0.0, f64::max);
+    (0..6).for_each(|i| m[i][i] += 1e-3 * most);
+    for i in 0..6 {
+        let by = m[i][i];
+        (0..7).for_each(|j| m[i][j] /= by);
+        for k in (0..6).filter(|&k| k != i) {
+            let times = m[k][i];
+            (0..7).for_each(|j| m[k][j] -= times * m[i][j]);
+        }
+    }
+    std::array::from_fn(|i| m[i][6])
+}
+
+/// Whether a judge that has learned from the other boards finds better layouts than the estimate does.
+fn judge(list: &Path) {
+    let all = layouts(list);
+    let boards: Vec<(&String, Vec<Layout>)> = all.iter().filter_map(|(n, e)| Some((n, e.get("1")?.iter().map(|l| l.1).collect::<Vec<_>>()))).filter(|b| b.1.len() >= 6).collect();
+    // Against the mean of the board, in parts of what it costs.
+    let rows = |v: &[Layout]| -> Vec<([f64; 6], f64)> {
+        let count = v.len() as f64;
+        let mean = v.iter().map(|l| l.cost).sum::<f64>() / count;
+        let means: [f64; 6] = std::array::from_fn(|i| v.iter().map(|l| l.parts[i]).sum::<f64>() / count);
+        v.iter().map(|l| (std::array::from_fn(|i| (l.parts[i] - means[i]) / mean), l.rank().min(mean * 1.5) / mean - 1.0)).collect()
+    };
+    let mut sums = [0.0; 7];
+    for (i, (name, v)) in boards.iter().enumerate() {
+        let others: Vec<_> = boards.iter().enumerate().filter(|b| b.0 != i).flat_map(|b| rows(&b.1.1)).collect();
+        let by = learned(&others);
+        let says: Vec<f64> = rows(v).iter().map(|r| r.0.iter().zip(by).map(|(x, b)| x * b).sum()).collect();
+        let guess: Vec<f64> = v.iter().map(|l| l.guess).collect();
+        let ranks: Vec<f64> = v.iter().map(Layout::rank).collect();
+        let mean = v.iter().map(|l| l.cost).sum::<f64>() / v.len() as f64;
+        // The best of so many that this order puts first.
+        let picked = |by: &[f64], count: usize| {
+            let mut order: Vec<usize> = (0..v.len()).collect();
+            order.sort_by(|&a, &b| by[a].total_cmp(&by[b]));
+            order[..count].iter().map(|&i| v[i]).min_by(|a, b| a.rank().total_cmp(&b.rank())).unwrap().cost / mean
+        };
+        let now = [order(&guess, &ranks), order(&says, &ranks), picked(&guess, 1), picked(&says, 1), picked(&guess, 3), picked(&says, 3), picked(&ranks, 1)];
+        println!("{name}: {}", now.map(|n| format!("{n:.3}")).join(" "));
+        now.iter().zip(&mut sums).for_each(|(n, s)| *s += n / boards.len() as f64);
+    }
+    println!("Mean of {} boards, against their mean layout. Order told by the estimate {:.2}, by the learned judge {:.2}. First one: {:.3} and {:.3}. Best of the first three: {:.3} and {:.3}. Best of all: {:.3}", boards.len(), sums[0], sums[1], sums[2], sums[3], sums[4], sums[5], sums[6]);
+    println!("What it learned from all boards for a millimetre of track, a crossing, a via, a millimetre without room, a millimetre of fast signals and of pulls: {:.2?}", learned(&boards.iter().flat_map(|b| rows(&b.1)).collect::<Vec<_>>()));
+}
+
+fn table(list: &Path) {
+    let via = Weights::default().via;
+    let all = layouts(list);
     let least = |v: &[Layout], by: fn(&Layout) -> f64| *v.iter().min_by(|a, b| by(a).total_cmp(&by(b))).unwrap();
     let mean = |v: &[Layout], of: fn(&Layout) -> f64| v.iter().map(of).sum::<f64>() / v.len() as f64;
     println!("Three layouts are what the program routes today. Costs are millimetres of track, with {via} for a via, and what fast signals and helpers at their pins count more.");
@@ -168,6 +235,7 @@ fn main() {
     match &args[..] {
         [what, list, efforts, seeds, boards @ ..] if what == "run" => run(Path::new(list), efforts, seeds, boards),
         [what, list] if what == "table" => table(Path::new(list)),
-        _ => eprintln!("layouts run LIST EFFORTS SEEDS BOARD..., or layouts table LIST"),
+        [what, list] if what == "judge" => judge(Path::new(list)),
+        _ => eprintln!("layouts run LIST EFFORTS SEEDS BOARD..., layouts table LIST, or layouts judge LIST"),
     }
 }

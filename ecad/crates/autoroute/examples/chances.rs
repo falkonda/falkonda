@@ -5,6 +5,8 @@
 //! `0-15`. What is there already stays. Four lines on four cores at a time (`CORES`), each router has one core.
 //! `chances table LIST [BOARD...]` says what the best of them gains. `chances make BOARD SITE SEED OUT` writes one of them down.
 //! `LUCK=n` adds [luck](Site::Luck) of that number to all of them, which shows whether a gain stays when something else changes.
+//! `chances climb LIST SITES STEPS BOARD...` looks for good choices step by step, judged by the mean of two routes with different luck,
+//! and then routes with what it found under other luck: what is left of the gain there is what knowledge could bring.
 
 use ecad_autoroute::hints::{Field, Hints};
 use ecad_autoroute::wishes::Wishes;
@@ -121,6 +123,32 @@ fn hints(site: Site, seed: u64, task: &Task) -> Hints {
     out
 }
 
+/// Hints that change nothing, but have all that [`hints`] has for this site.
+fn neutral(site: Site, task: &Task) -> Hints {
+    let mut out = hints(site, 0, task);
+    out.turn.fill(0.5);
+    out.rescue.fill(0.5);
+    out.yields.fill(1.0);
+    out.via.fill(1.0);
+    out.layers.iter_mut().for_each(|l| l.fill(1.0));
+    out.places.iter_mut().for_each(|p| p.dear.fill(0.0));
+    out
+}
+
+/// Takes a part of the numbers from others.
+fn mixed(mut own: Hints, others: &Hints, part: f32, dice: &mut Dice) -> Hints {
+    let mut mix = |own: &mut Vec<f32>, others: &Vec<f32>| own.iter_mut().zip(others).for_each(|(o, n)| if dice.next() < part { *o = *n });
+    mix(&mut own.turn, &others.turn);
+    mix(&mut own.rescue, &others.rescue);
+    mix(&mut own.yields, &others.yields);
+    mix(&mut own.via, &others.via);
+    own.layers.iter_mut().zip(&others.layers).for_each(|(o, n)| mix(o, n));
+    if let (Some(o), Some(n)) = (&mut own.places, &others.places) {
+        mix(&mut o.dear, &n.dear);
+    }
+    own
+}
+
 /// The same with a little luck on top.
 fn with_luck(mut hints: Hints, luck: &Hints) -> Hints {
     if hints.layers.is_empty() {
@@ -234,8 +262,85 @@ fn run(list: &Path, sites: &str, seeds: &str, boards: &[String]) {
     std::thread::scope(|s| (0..number("CORES").unwrap_or(4)).for_each(|_| drop(s.spawn(work))));
 }
 
+/// Which luck counts while climbing, and which after it.
+const CLIMB: [u64; 2] = [101, 102];
+const AFTER: std::ops::RangeInclusive<u64> = 1..=6;
+
+fn climb(list: &Path, sites: &str, steps: u64, boards: &[String]) {
+    let done: BTreeSet<[String; 3]> = lines(list).iter().map(|l| [0, 1, 2].map(|i| l[i].clone())).collect();
+    let file = Mutex::new(std::fs::OpenOptions::new().create(true).append(true).open(list).unwrap());
+    let name = |b: &String| Path::new(b).file_stem().unwrap().to_string_lossy().into_owned();
+    let jobs: Vec<(&String, &str)> = boards.iter().flat_map(|b| sites.split(',').map(move |s| (b, s))).filter(|(b, s)| !done.contains(&[name(b), s.to_string(), steps.to_string()])).collect();
+    let next = AtomicUsize::new(0);
+    let work = || {
+        let own = rayon::ThreadPoolBuilder::new().num_threads(1).build().unwrap();
+        while let Some((board, s)) = jobs.get(next.fetch_add(1, Relaxed)) {
+            own.install(|| {
+                let (case, site) = (Case::open(Path::new(board)), site(s));
+                let lucks: BTreeMap<u64, Hints> = CLIMB.into_iter().chain(AFTER).map(|n| (n, hints(Site::Luck, n, &case.task))).collect();
+                let route = |h: &Hints, luck: u64| {
+                    let watch = Watch::default();
+                    let out = case.route(Some(with_luck(h.clone(), &lucks[&luck])), &watch);
+                    (case.sizes(&out), watch.steps(), out.wanted)
+                };
+                let rank = |h: &Hints| CLIMB.iter().map(|&n| route(h, n).0).map(|s| s.0 as f64 * 1e6 + s.4).sum::<f64>();
+                let mut best = neutral(site, &case.task);
+                let mut least = if site == Site::Base { 0.0 } else { rank(&best) };
+                let mut dice = Dice::new(site, 77);
+                for step in 0..if site == Site::Base { 0 } else { steps } {
+                    let part = [0.5, 0.2, 0.08][(step % 3) as usize];
+                    let part = if site == Site::Price { 1.0 } else { part };
+                    let tried = mixed(best.clone(), &hints(site, 1000 + step, &case.task), part, &mut dice);
+                    let now = rank(&tried);
+                    if now < least {
+                        (best, least) = (tried, now);
+                    }
+                }
+                let mut text = String::new();
+                for n in CLIMB.into_iter().chain(AFTER) {
+                    let start = Instant::now();
+                    let ((open, never, vias, track, cost), steps_done, wanted) = route(&best, n);
+                    text += &format!("{}\t{s}\t{steps}\t{n}\tok\t{open}\t{never}\t{vias}\t{track:.1}\t{cost:.1}\t{steps_done}\t{:.2}\t{wanted}\n", name(board), start.elapsed().as_secs_f64());
+                }
+                file.lock().unwrap().write_all(text.as_bytes()).unwrap();
+            });
+        }
+    };
+    let cores = std::env::var("CORES").ok().and_then(|c| c.parse().ok()).unwrap_or(4);
+    std::thread::scope(|s| (0..cores).for_each(|_| drop(s.spawn(work))));
+}
+
+/// What a climb found, and what is left of it under other luck.
+fn stays(list: &Path) {
+    let mut all: BTreeMap<String, BTreeMap<Site, [Run; 2]>> = BTreeMap::new();
+    for l in lines(list) {
+        let n = |i: usize| l[i].parse::<f64>().unwrap();
+        let after = AFTER.contains(&l[3].parse().unwrap());
+        let of = if after { AFTER.count() } else { CLIMB.len() } as f64;
+        let sum = &mut all.entry(l[0].clone()).or_default().entry(site(&l[1])).or_insert([Run::default(); 2])[after as usize];
+        for (sum, i) in [(&mut sum.open, 5), (&mut sum.cost, 9), (&mut sum.vias, 7), (&mut sum.track, 8), (&mut sum.steps, 10)] {
+            *sum += n(i) / of;
+        }
+    }
+    println!("| Choice | Boards | Cost: found | stays | Better on | Vias: stays | Track: stays | Steps: stays | Open: now | stays |");
+    println!("| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |");
+    for (name, s) in SITES.iter().filter(|s| s.1 != Site::Base) {
+        let boards: Vec<([Run; 2], [Run; 2])> = all.values().filter_map(|b| Some((*b.get(&Site::Base)?, *b.get(s)?))).collect();
+        if boards.is_empty() {
+            continue;
+        }
+        let change = |f: fn(&Run) -> f64, after: usize| {
+            let sum = |ours: bool| boards.iter().map(|b| f(&if ours { b.1 } else { b.0 }[after])).sum::<f64>();
+            format!("{:+.1} %", 100.0 * (sum(true) / sum(false) - 1.0))
+        };
+        let open = |ours: bool| boards.iter().map(|b| if ours { b.1 } else { b.0 }[1].open).sum::<f64>();
+        let better = boards.iter().filter(|b| b.1[1].rank() < b.0[1].rank() * 0.999).count();
+        println!("| {name} | {} | {} | {} | {better} | {} | {} | {} | {:.1} | {:.1} |", boards.len(), change(|r| r.cost, 0), change(|r| r.cost, 1), change(|r| r.vias, 1), change(|r| r.track, 1), change(|r| r.steps, 1), open(false), open(true));
+    }
+}
+
 /// One line: open, cost, vias, millimetres, steps.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, Default)]
 struct Run {
     open: f64,
     cost: f64,
@@ -290,6 +395,8 @@ fn main() {
     match &words[..] {
         ["run", list, sites, seeds, ..] => run(Path::new(list), sites, seeds, &args[4..]),
         ["table", list, ..] => table(Path::new(list), &args[2..]),
+        ["climb", list, sites, steps, ..] => climb(Path::new(list), sites, steps.parse().unwrap(), &args[4..]),
+        ["stays", list] => stays(Path::new(list)),
         ["make", board, name, seed, out] => {
             let case = Case::open(Path::new(board));
             let found = case.route(case.with(site(name), seed.parse().unwrap(), None), &Watch::default());
