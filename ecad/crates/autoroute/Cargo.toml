@@ -29,6 +29,7 @@ serde_json = "1"
 ecad-advice.workspace = true
 ecad-drc.workspace = true
 ecad-guide.workspace = true
+ecad-quality.workspace = true
 ecad-tune.workspace = true
 
 [lints]

@@ -270,7 +270,7 @@ impl<'a> Router<'a> {
             const OTHER_WAY: f32 = 1.2;
             wished_way(task, l).unwrap_or_else(|| by_way(task.prices[l], OTHER_WAY, l % 2 == 0))
         });
-        let costs = Costs { via: (task.via_price * MM / step) as f32, layers: layers.collect(), conflict: 0.5, short: f32::INFINITY, stacks: task.stacks() };
+        let costs = Costs { via: (task.via_price * MM / step) as f32, layers: layers.collect(), conflict: 0.5, short: f32::INFINITY, stacks: task.stacks(), least: 1.0 };
         let threads = rayon::current_num_threads() + 1;
         let mut maps = maps;
         let mut sheets = sheets(task, &maps);
@@ -798,13 +798,15 @@ impl<'a> Router<'a> {
         let dear = &self.task.nets[net as usize].dear;
         /// A step where a fast signal has no plane beside it.
         const ALONE: f32 = 2.0;
+        /// A via of a fast signal: it sends back a part of it, and leaves its plane.
+        const FAST_VIA: f32 = 2.0;
         let alone = self.task.nets[net as usize].alone;
         let times = |l: usize| dear.get(l).copied().unwrap_or(if alone >> l & 1 == 1 { ALONE } else { 1.0 });
         let layers = self.costs.layers.iter().enumerate().map(|(l, costs)| costs.map(|c| c * times(l))).collect();
         let goes_down = self.task.nets[net as usize].goes_down.is_on(!self.task.shorts.is_empty());
         let via = if goes_down { self.costs.via.min((crate::balls::PRICE * MM / self.maps.grid.step) as f32) } else { self.costs.via };
         let is_fast = !goes_down && (self.task.nets[net as usize].edge.is_some() || self.task.nets[net as usize].partner.is_some());
-        let via = if is_fast { via * std::env::var("FAST_VIA").map_or(1.0, |v| v.parse().unwrap()) } else { via };
+        let via = if is_fast { via * FAST_VIA } else { via };
         (is_fast || !dear.is_empty() || alone != 0 || goes_down).then(|| Costs { via, layers, ..self.costs })
     }
 

@@ -64,10 +64,12 @@ impl Router<'_> {
             return;
         }
         let (before, part) = (self.length(), self.share(&groups));
+        self.costs.least = BESIDE;
         for round in 0..ROUNDS {
             for group in &groups {
                 for (i, &net) in group.iter().enumerate() {
                     if self.is_stopped() {
+                        self.costs.least = 1.0;
                         return;
                     }
                     // At first only beside those that have their way already, or each would go to another one.
@@ -85,6 +87,7 @@ impl Router<'_> {
                 }
             }
         }
+        self.costs.least = 1.0;
         let beside = self.share(&groups);
         self.mend(nets);
         self.say(|| format!("{} groups laid together: {before:.0} to {:.0} mm, beside each other {part:.2} to {beside:.2}", groups.len(), self.length()));

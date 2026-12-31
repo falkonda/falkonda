@@ -20,6 +20,8 @@ pub struct Costs {
     pub conflict: f32,
     /// How much worse than the usual via those are that do not go through the board. Infinite if none may be used.
     pub short: f32,
+    /// The least that a step costs anywhere, compared with one on empty ground: less than 1 where some places are made cheaper.
+    pub least: f32,
     /// A bit for each kind that is two holes on top of each other.
     pub stacks: u32,
 }

@@ -54,7 +54,7 @@ struct Goal {
 
 impl Goal {
     fn new(q: &Query<'_>, columns: usize, rows: usize, starts: &[(u32, f32)]) -> Goal {
-        let least = |axis: usize| q.costs.layers.iter().map(|l| l[axis]).fold(f32::INFINITY, f32::min) * SQUARE as f32;
+        let least = |axis: usize| q.costs.layers.iter().map(|l| l[axis]).fold(f32::INFINITY, f32::min) * q.costs.least * SQUARE as f32;
         let (across, down) = (least(0), least(1));
         let costs = [across, down, (least(2) * std::f32::consts::SQRT_2).min(across + down)];
         let has_planes = q.planes.as_ref().is_some_and(|p| p.starts.contains(&true));
