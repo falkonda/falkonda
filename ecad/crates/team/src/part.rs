@@ -35,7 +35,7 @@ pub(crate) fn join(is_symbol: bool, library: &str, name: &str) -> String {
 }
 
 /// `Library:Name`, as designs name a part.
-pub(crate) fn id(part: &str) -> String {
+pub fn id(part: &str) -> String {
     split(part).map_or_else(|| part.to_owned(), |p| format!("{}:{}", p.library, p.name))
 }
 

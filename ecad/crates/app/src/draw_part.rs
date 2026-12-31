@@ -7,12 +7,13 @@ use crate::icons::Icon;
 use crate::input::{Button, Key, Mods};
 use crate::line::Line;
 use crate::pages::Owner;
+use crate::team::Lent;
 use crate::theme::{self, Color};
 use crate::ui::{Area, Side, Ui, id, text};
 use ecad_draft::{Mark, Mistake, NewShape, PinChange, SymbolDraft, SymbolPin, Words, Wrong};
 use ecad_geom::{Pt, format_mm, parse_mm, pt};
 use ecad_package::{Kind, Pin, Side as Beside};
-use ecad_parts::{Found, Same, Store};
+use ecad_parts::{Found, Same};
 use ecad_scene::{Ink, Surface};
 use ecad_schematic::EditError;
 use ecad_sexpr::{Doc, NodeId, Style};
@@ -126,6 +127,8 @@ struct Open {
     origin: Option<String>,
     /// It is in the own library already.
     is_own: bool,
+    /// It is in a library that is shared with others.
+    lent: Option<Lent>,
     pins: Vec<SymbolPin>,
     marks: Vec<Mark>,
     mistakes: Vec<Mistake>,
@@ -246,6 +249,7 @@ impl Open {
             draft,
             origin,
             is_own,
+            lent: None,
             pins: Vec::new(),
             marks: Vec::new(),
             mistakes: Vec::new(),
@@ -1151,8 +1155,10 @@ impl App {
             // The library may have a newer one than the page.
             let mine = own.and_then(|(s, name)| std::fs::read_to_string(s.symbol_file(name)).ok());
             let is_own = mine.is_some();
+            let lent = self.lent(&lib_id, true);
+            let mine = mine.or(lent.as_ref().map(|l| l.text.clone()));
             match SymbolDraft::read(mine.as_ref().unwrap_or(&text), None) {
-                Ok(draft) => desk.open = Some(Open::new(draft, Some(lib_id), is_own)),
+                Ok(draft) => desk.open = Some(Open { lent, ..Open::new(draft, Some(lib_id), is_own) }),
                 Err(e) => return self.tell(e.0, true),
             }
         }
@@ -1250,6 +1256,9 @@ impl App {
             row.cut_left(used + 14.0);
             let words = match (&o.origin, o.is_own) {
                 (Some(_), true) => "One of your own parts".to_owned(),
+                _ if o.lent.as_ref().is_some_and(|l| l.is_called(&o.draft.name())) => {
+                    "Shared with your team. Your change is for all of you".to_owned()
+                }
                 (Some(from), false) => format!("From {}. Your change is saved as a part of your own", from.split(':').next().unwrap_or_default()),
                 (None, _) => "A new part".to_owned(),
             };
@@ -1360,6 +1369,14 @@ impl App {
         let name = open.draft.name();
         let was = open.origin.as_ref().and_then(|o| o.rsplit(':').next());
         let is_same = open.is_own && was == Some(&*name);
+        // For everybody, unless it is another part now.
+        if let (Some(lent), Some(id)) = (open.lent.clone().filter(|l| l.is_called(&name)), open.origin.clone()) {
+            let new = open.draft.draft.write();
+            self.desk = None;
+            let source = Doc::parse(new.as_str()).ok();
+            let (changed, kept) = source.map(|s| self.put_drawn(&s, &id, &id)).unwrap_or_default();
+            return self.save_lent(lent, &id, new, words_for(&id, &changed, &kept));
+        }
         let mut found = Found::default();
         found.add("drawn.kicad_sym", open.draft.draft.write().as_bytes());
         let added = store.add(&found, if is_same { Same::Replace } else { Same::KeepBoth });
@@ -1374,28 +1391,17 @@ impl App {
         let origin = open.origin.clone();
         self.desk = None;
         self.shelves.renew(self.own_parts.as_deref(), &self.compute, &self.wake);
-        let (changed, kept) = origin.map(|o| self.put_drawn(&store, &o, &id)).unwrap_or_default();
-        let mut words = format!("{id} is saved");
-        if !changed.is_empty() {
-            words += &format!(". {} now {} it", few(&changed), if changed.len() == 1 { "has" } else { "have" });
-        }
-        if !kept.is_empty() {
-            words += &format!(
-                ". {} {} the old symbol, as pins moved and wires would end in the open. Place the new one there",
-                few(&kept),
-                if kept.len() == 1 { "keeps" } else { "keep" }
-            );
-        }
-        self.tell(words, !kept.is_empty());
+        let source = std::fs::read_to_string(store.symbol_file(id.rsplit(':').next().unwrap_or_default()));
+        let source = source.ok().and_then(|t| Doc::parse(t).ok());
+        let both = origin.and_then(|o| Some(self.put_drawn(&source?, &o, &id)));
+        let (changed, kept) = both.unwrap_or_default();
+        self.tell(words_for(&id, &changed, &kept), !kept.is_empty());
     }
 
     /// Gives all symbols of the schematic that were drawn from `old` the new one. Gives those that have
     /// it now, and those whose wires would not meet the pins any more.
-    fn put_drawn(&mut self, store: &Store, old: &str, id: &str) -> (Vec<String>, Vec<String>) {
+    fn put_drawn(&mut self, source: &Doc, old: &str, id: &str) -> (Vec<String>, Vec<String>) {
         let none = || (Vec::new(), Vec::new());
-        let name = id.rsplit(':').next().unwrap_or_default();
-        let source = std::fs::read_to_string(store.symbol_file(name)).ok().and_then(|t| Doc::parse(t).ok());
-        let Some(source) = source else { return none() };
         if self.refuses() {
             return none();
         }
@@ -1411,7 +1417,7 @@ impl App {
                     .map(|s| (s.node, reference(s)))
                     .collect();
                 for (node, reference) in mine {
-                    let is_done = all.page(i).exchange_symbol(node, &source, id)?;
+                    let is_done = all.page(i).exchange_symbol(node, source, id)?;
                     if is_done { &mut changed } else { &mut kept }.push(reference);
                 }
             }
@@ -1432,7 +1438,24 @@ impl App {
     }
 }
 
+/// What is said once a symbol is saved: which parts have it now, and which could not take it.
+fn words_for(id: &str, changed: &[String], kept: &[String]) -> String {
+    let mut words = format!("{id} is saved");
+    if !changed.is_empty() {
+        words += &format!(". {} now {} it", few(changed), if changed.len() == 1 { "has" } else { "have" });
+    }
+    if !kept.is_empty() {
+        words += &format!(
+            ". {} {} the old symbol, as pins moved and wires would end in the open. Place the new one there",
+            few(kept),
+            if kept.len() == 1 { "keeps" } else { "keep" }
+        );
+    }
+    words
+}
+
 fn reference(s: &ecad_schematic::Symbol) -> String {
+
     s.fields.iter().find(|f| f.name == "Reference").map_or_else(String::new, |f| f.value.clone())
 }
 

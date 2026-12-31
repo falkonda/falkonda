@@ -4,7 +4,7 @@ use crate::Outcome;
 use ecad_board::Board;
 use ecad_library::{Libraries, own_folder};
 use ecad_schematic::Design;
-use ecad_team::{Change, Mark, Newer, News, PartNow, Report, Same, Team, Way};
+use ecad_team::{Change, Mark, Newer, News, PartNow, Report, Same, Team};
 use std::error::Error;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
@@ -236,16 +236,6 @@ fn by(who: &str, when: u64) -> String {
     if who.is_empty() { format!(", {}", ago(when)) } else { format!(" by {who}, {}", ago(when)) }
 }
 
-fn way(c: &Change) -> &'static str {
-    match (c.way, &c.version) {
-        (Way::Together, None) | (_, None) => "taken out",
-        (Way::Together, _) => "two changes put together",
-        (Way::Outside, _) => "changed with another program",
-        (Way::Back, _) => "an older version again",
-        (Way::Made, _) if c.after.is_empty() => "new",
-        (Way::Made, _) => "changed",
-    }
-}
 
 fn approved(mark: &Mark) -> String {
     let note = if mark.note.is_empty() { String::new() } else { format!(": {}", mark.note) };
@@ -254,7 +244,7 @@ fn approved(mark: &Mark) -> String {
 
 fn told(team: &Team, c: &Change) -> String {
     let good = team.approval(c).map_or(String::new(), |m| format!("  ({})", approved(m)));
-    format!("{}  {}{}{good}", &c.id[..10], way(c), by(&c.who, c.when))
+    format!("{}  {}{}{good}", &c.id[..10], c.in_words(), by(&c.who, c.when))
 }
 
 fn line_of(p: &PartNow) -> String {
@@ -265,7 +255,7 @@ fn line_of(p: &PartNow) -> String {
         (None, true) => "changed since it was approved".to_owned(),
         (None, false) => String::new(),
     };
-    format!("{}{kind}\t{}{}\t{state}", p.id, way(&p.change), by(&p.change.who, p.change.when)).trim_end().to_owned()
+    format!("{}{kind}\t{}{}\t{state}", p.id, p.change.in_words(), by(&p.change.who, p.change.when)).trim_end().to_owned()
 }
 
 fn counted(team: &Team) -> String {

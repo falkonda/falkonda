@@ -75,6 +75,12 @@ const SCHEMATIC: &[Entry] = &[
         "What you added, packs from others, and sharing your own",
     ),
     run(Command::Give, "Give a part to everyone", "It goes into Falkonda’s collection, once it was checked"),
+    run(
+        Command::Team,
+        "Share parts with a team",
+        "Through a folder or git. Who changed what, and which parts are approved",
+    ),
+    run(Command::NewerParts, "Newer parts of your team", "What was changed in the shared library since you took it"),
 ];
 
 const PLACE: &[Entry] = &[
@@ -98,6 +104,8 @@ const PLACE: &[Entry] = &[
         "Bring over what changed in the schematic",
         "New parts wait beside the board",
     ),
+    run(Command::NewerParts, "Newer parts of your team", "What was changed in the shared library since you took it"),
+
     run(
         Command::Pins,
         "Better pins for the processor",

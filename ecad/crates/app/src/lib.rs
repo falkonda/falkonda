@@ -169,6 +169,8 @@ mod repair;
 mod repeats;
 mod replace;
 mod table;
+pub mod team;
+mod team_page;
 pub mod rescue;
 mod returns;
 mod rooms;

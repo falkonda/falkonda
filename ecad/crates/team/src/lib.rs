@@ -29,6 +29,7 @@ pub use acts::{Placed, Put, Refused, Same};
 pub use join::usual_name;
 pub use ledger::{Change, Clash, Mark, Say, Way};
 pub use newer::{Newer, News, of_board, of_design, take_in_board, take_in_design, teams_of};
+pub use part::id as name_of;
 pub use sync::{Brought, Report};
 
 use ledger::{Known, Ledger, write};
@@ -266,7 +267,18 @@ impl Team {
         self.known.parts.keys().find(is_it).cloned()
     }
 
+    /// Those that were taken out: the last change of each that still had it. [`Team::take`] brings it back.
+    pub fn gone(&self) -> Vec<Change> {
+        let last = |l: &ledger::Line| {
+            let is_out = l.now()?.version.is_none();
+            let before = l.changes.iter().filter(|c| c.version.is_some()).max_by_key(|c| (c.when, &c.id));
+            before.filter(|_| is_out).cloned()
+        };
+        self.known.parts.values().filter_map(last).collect()
+    }
+
     /// All that was done to a part, the newest first.
+
     pub fn history(&self, part: &str) -> Vec<Change> {
         let Some(line) = self.known.parts.get(part) else { return Vec::new() };
         let mut all = line.changes.clone();

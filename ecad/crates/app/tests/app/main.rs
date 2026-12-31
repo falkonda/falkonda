@@ -87,6 +87,7 @@ mod start;
 mod broken;
 mod swap;
 mod switch_on;
+mod team;
 mod tiny;
 mod tracks;
 mod typing;

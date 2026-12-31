@@ -1046,6 +1046,7 @@ dependencies = [
  "ecad-step",
  "ecad-swap",
  "ecad-table",
+ "ecad-team",
  "ecad-teardrop",
  "ecad-together",
  "ecad-trace",

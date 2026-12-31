@@ -154,10 +154,11 @@ impl App {
     /// The same without words, for these parts. Gives the pads that are missing now, and whether the
     /// schematic was told.
     fn exchange_parts(&mut self, parts: &[u32], id: &str) -> Result<(Vec<String>, bool), String> {
+        let Some(doc) = &self.doc else { return Ok((Vec::new(), false)) };
+        let source = self.footprint_doc(doc.path.parent().unwrap_or(Path::new("")), id);
+        let source = source.map_err(|e| format!("This footprint cannot be read: {e}"))?;
         let Some(doc) = &mut self.doc else { return Ok((Vec::new(), false)) };
-        let folder = doc.path.parent().unwrap_or(Path::new("")).to_owned();
-        let source = crate::shelf::libraries(&folder, self.own_parts.as_deref()).footprint(id);
-        let source = source.map_err(|e| format!("This footprint cannot be read: {e}"))?.doc;
+
         let names = |components: &[ecad_schematic::Component], board: &Board, parts: &[u32]| {
             let is_one = |n: NodeId| parts.iter().any(|&p| board.footprints[p as usize].node == n);
             let links = ecad_update::links(board, components).into_iter();
@@ -211,14 +212,14 @@ impl App {
                 self.after_change();
             }
             let folder = self.doc.as_ref().and_then(|d| d.path.parent()).unwrap_or(Path::new("")).to_owned();
-            let own = self.own_parts.clone();
+            let source = self.footprint_doc(&folder, id);
             let half = self.other.as_mut().map(|o| &mut o.doc).filter(|d| !d.is_schematic());
             if let Some(board) = half {
                 let (free, held) = board.with_footprint(old, |r| parts.contains(r));
                 locked = held;
-                let source = crate::shelf::libraries(&folder, own.as_deref()).footprint(id);
                 if let (Ok(source), false) = (source, free.is_empty()) {
-                    match board.exchange(&free, &source.doc, id) {
+                    match board.exchange(&free, &source, id) {
+
                         Ok(gone) => lost = gone,
                         Err(why) => return self.tell(format!("{words}. {why}"), true),
                     }

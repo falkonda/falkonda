@@ -9,6 +9,7 @@ use crate::icons::Icon;
 use crate::input::{Button, Key, Mods};
 use crate::line::Line;
 use crate::measure;
+use crate::team::Lent;
 use crate::theme::{self, Color};
 use crate::ui::{Area, Side, Ui, id, text};
 use ecad_board::{Layer, PadKind};
@@ -191,6 +192,8 @@ struct Open {
     origin: Option<String>,
     /// It is in the own library already.
     is_own: bool,
+    /// It is in a library that is shared with others.
+    lent: Option<Lent>,
     /// It was taken from the board, as it is not the same as in its library.
     is_of_board: bool,
     pads: Vec<DrawnPad>,
@@ -311,6 +314,7 @@ impl Open {
             draft,
             origin,
             is_own,
+            lent: None,
             is_of_board: false,
             pads: Vec::new(),
             drawn: Vec::new(),
@@ -1736,6 +1740,8 @@ impl App {
         let own = store.as_ref().and_then(|s| Some((s, id.strip_prefix(&format!("{}:", s.name()))?)));
         let mine = own.and_then(|(s, name)| std::fs::read_to_string(s.footprint_file(name)).ok());
         let is_own = mine.is_some();
+        let lent = self.lent(id, false);
+        let mine = mine.or(lent.as_ref().map(|l| l.text.clone()));
         let doc = self.doc.as_ref();
         let folder = doc.and_then(|d| d.path.parent()).unwrap_or(std::path::Path::new(""));
         let of_library = || {
@@ -1766,6 +1772,8 @@ impl App {
         };
         let mut open = Open::new(draft, Some(id.to_owned()), is_own);
         open.is_of_board = is_of_board;
+        // What only the board has is no change of the part that all have.
+        open.lent = lent.filter(|_| !is_of_board);
         if let Some(pins) = pins.filter(|p| !p.is_empty()) {
             open.pins = pins;
             open.look();
@@ -1819,6 +1827,9 @@ impl App {
             let words = match (&o.origin, o.is_own) {
                 _ if o.is_of_board => "As it is on this board. Your change is saved as a part of your own".to_owned(),
                 (Some(_), true) => "One of your own parts".to_owned(),
+                _ if o.lent.as_ref().is_some_and(|l| l.is_called(&o.draft.name())) && desk.for_all => {
+                    "Shared with your team. Your change is for all of you".to_owned()
+                }
                 (Some(from), false) => {
                     let library = from.split(':').next().unwrap_or_default();
                     format!("From {library}. Your change is saved as a part of your own")
@@ -1954,7 +1965,18 @@ impl App {
         let name = open.draft.name();
         let was = open.origin.as_ref().and_then(|o| o.rsplit(':').next());
         let is_same = open.is_own && was == Some(&*name) && desk.for_all;
+        // For everybody, unless it is another part now.
+        let lent = open.lent.clone().filter(|l| l.is_called(&name) && desk.for_all);
+        if let (Some(lent), Some(id)) = (lent, open.origin.clone()) {
+            let new = open.draft.write();
+            self.pad_desk = None;
+            self.crew.saved = ecad_sexpr::Doc::parse(new.as_str()).ok().map(|d| (id.clone(), d));
+            self.give_footprint(&id, &id, true);
+            let words = self.notice.take().map_or_else(|| format!("{id} is saved"), |n| n.text);
+            return self.save_lent(lent, &id, new, words);
+        }
         let mut found = ecad_parts::Found::default();
+
         found.add(&format!("{name}.kicad_mod"), open.draft.write().as_bytes());
         let same = if is_same { ecad_parts::Same::Replace } else { ecad_parts::Same::KeepBoth };
         let added = match store.add(&found, same) {

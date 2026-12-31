@@ -76,7 +76,23 @@ pub struct Change {
     pub clashes: Vec<Clash>,
 }
 
+impl Change {
+    /// What was done, before the name of who did it.
+    pub fn in_words(&self) -> &'static str {
+        match self.way {
+            _ if self.version.is_none() => "taken out",
+            Way::Together => "two changes put together",
+            Way::Outside if self.after.is_empty() => "new, from another program",
+            Way::Outside => "changed with another program",
+            Way::Back => "an older version again",
+            Way::Made if self.after.is_empty() => "new",
+            Way::Made => "changed",
+        }
+    }
+}
+
 /// What somebody says about a version of a part.
+
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Say {
     Approved,
