@@ -1932,7 +1932,7 @@ fn rules_about_lengths_pull_parts_together() {
 #[test]
 fn room_for_a_track_costs_only_where_there_is_too_little_or_too_much() {
     let span = spans::Span { pins: [0, 0], least: 20.0, most: 40.0 };
-    let cost = |mm: i32| span.cost(pt(0, 0), pt(mm * MM, 0));
+    let cost = |mm: i32| span.cost(pt(0, 0), pt(mm * MM, 0), 1);
     assert_eq!(cost(25), 0.0);
     assert!(cost(50) > cost(40) && cost(40) > 0.0 && cost(5) > cost(10) && cost(10) > 0.0);
     let line = |x: [i32; 3]| spans::out_of_line(x.map(|x| pt(x * MM, 0)));

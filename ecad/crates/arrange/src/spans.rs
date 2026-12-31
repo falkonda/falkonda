@@ -13,8 +13,14 @@ use std::collections::{BTreeMap, HashMap};
 /// others, and how much more for its way down to an inner layer and up again, in millimetres.
 const DETOUR: f64 = 1.2;
 const DOWN_AND_UP: f64 = 1.5;
-/// What a millimetre beyond that costs, in millimetres of track. More than the few other wires of a part that pull it away.
-const TOO_FAR: f64 = 3.5;
+/// What a millimetre beyond that costs, in millimetres of track, and how many of them do. From there on it is
+/// one, as for any other track: else a search that begins with parts anywhere knows nothing but these rules, and
+/// ends worse (one start of vme-wren: 124 instead of 98 m).
+const TOO_FAR: f64 = 4.0;
+const STEEP: f64 = 8.0;
+/// All connections with rules between two parts pull at least like so many tracks, or a few of them would lose against the other
+/// wires of a part.
+const AT_LEAST: f64 = 12.0;
 /// What a millimetre costs that a track gets too short and has to go to and fro for. It is there either way, so to be nearer
 /// gains nothing, and takes the room beside the chips.
 const TOO_NEAR: f64 = 3.0;
@@ -40,11 +46,12 @@ pub(crate) fn way(a: Pt, b: Pt) -> f64 {
 }
 
 impl Span {
-    /// What it costs with the two pins there.
-    pub(crate) fn cost(&self, a: Pt, b: Pt) -> f64 {
+    /// What it costs with the two pins there. `count` is how many of these there are between the same two parts.
+    pub(crate) fn cost(&self, a: Pt, b: Pt, count: usize) -> f64 {
         let length = way(a, b) * DETOUR + DOWN_AND_UP;
         let far = (length - self.most).max(0.0);
-        TOO_FAR * far + TOO_NEAR * (self.least - length).max(0.0)
+        let all = (AT_LEAST / count as f64).max(1.0);
+        all * far + (TOO_FAR - all).max(0.0) * far.min(STEEP) + TOO_NEAR * (self.least - length).max(0.0)
     }
 }
 

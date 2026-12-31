@@ -160,7 +160,7 @@ impl Through {
         match &self.kind {
             Way::Spans(all) => {
                 let ends = |s: &Span| [a.pins[s.pins[0] as usize].at + at[0].at, b.pins[s.pins[1] as usize].at + at[1].at];
-                all.iter().map(|s| (s, ends(s))).map(|(s, [p, q])| s.cost(p, q)).sum()
+                all.iter().map(|s| (s, ends(s))).map(|(s, [p, q])| s.cost(p, q, all.len())).sum()
             }
             Way::Line(third, pins) => {
                 let last = place(*third);
