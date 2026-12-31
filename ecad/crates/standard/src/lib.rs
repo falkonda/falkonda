@@ -5,14 +5,22 @@
 //! the sources that each module names, and nothing is copied from KiCad's files.
 
 mod chip;
+mod diode;
 mod dip;
 mod draw;
 mod fiducial;
 mod header;
 mod hole;
+mod power;
 mod probe;
+mod qfn;
+mod qfp;
 mod so;
+mod son;
+mod sot;
+mod sot89;
 mod tie;
+mod vias;
 
 /// A library as folders have it.
 #[derive(Clone, Debug)]
@@ -30,6 +38,21 @@ pub fn libraries() -> Vec<Library> {
             name: "Capacitor_SMD",
             description: "Capacitors for the surface of the board",
             footprints: chip::capacitors(),
+        },
+        Library {
+            name: "Connector_PinHeader_1.27mm",
+            description: "Pin headers with a pitch of 1.27 mm",
+            footprints: header::headers_1_27(),
+        },
+        Library {
+            name: "Connector_PinHeader_2.00mm",
+            description: "Pin headers with a pitch of 2.00 mm",
+            footprints: header::headers_2_00(),
+        },
+        Library {
+            name: "Connector_PinSocket_1.27mm",
+            description: "Sockets for pin headers with a pitch of 1.27 mm",
+            footprints: header::sockets_1_27(),
         },
         Library {
             name: "Connector_PinHeader_2.54mm",
@@ -62,9 +85,45 @@ pub fn libraries() -> Vec<Library> {
             footprints: dip::all(),
         },
         Library {
+            name: "Diode_SMD",
+            description: "Diodes that lie on the board",
+            footprints: diode::all(),
+        },
+        Library { name: "Fuse", description: "Fuses", footprints: chip::fuses() },
+        Library {
+            name: "Inductor_SMD",
+            description: "Inductors that lie on the board",
+            footprints: chip::inductors(),
+        },
+        Library {
+            name: "LED_SMD",
+            description: "LEDs that lie on the board",
+            footprints: chip::leds(),
+        },
+        Library {
+            name: "Package_TO_SOT_SMD",
+            description: "Transistors and small chips that lie on the board",
+            footprints: [sot::all(), sot89::all(), power::all()].concat(),
+        },
+        Library {
+            name: "Package_DFN_QFN",
+            description: "Flat chips with contacts under their edges",
+            footprints: [qfn::all(), son::dfn()].concat(),
+        },
+        Library {
+            name: "Package_QFP",
+            description: "Chips with bent leads at all four sides",
+            footprints: qfp::all(),
+        },
+        Library {
             name: "Package_SO",
             description: "Chips with two rows of bent leads that lie on the board",
             footprints: so::all(),
+        },
+        Library {
+            name: "Package_SON",
+            description: "Flat chips with contacts under two edges",
+            footprints: son::son(),
         },
         Library {
             name: "Resistor_SMD",
