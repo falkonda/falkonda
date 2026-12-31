@@ -1251,6 +1251,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "ecad-cadstar"
+version = "0.2.0"
+dependencies = [
+ "ecad-geom",
+ "ecad-import",
+ "ecad-poly",
+ "ecad-text",
+]
+
+[[package]]
 name = "ecad-casing"
 version = "0.2.0"
 dependencies = [
@@ -1804,6 +1814,7 @@ dependencies = [
  "ecad-altium",
  "ecad-board",
  "ecad-cadence",
+ "ecad-cadstar",
  "ecad-diptrace",
  "ecad-eagle",
  "ecad-easyeda",

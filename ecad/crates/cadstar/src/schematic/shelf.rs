@@ -351,6 +351,18 @@ pub fn pin(at: Pt, way: Way, length: Nm, number: String, name: String, kind: Pin
     })
 }
 
+/// A drawing of a library with its pins.
+pub fn drawn(d: &Design, symbol: &Node, of: impl Fn(i64) -> Option<Terminal>) -> Vec<SymbolThing> {
+    let mut things = things(d, symbol, Warp { angle: 0.0, scale: 1.0 });
+    for t in symbol.all("TERMINAL") {
+        let at = round(Frame::at(symbol.get("PT")).of(t));
+        let (way, length) = take_line(&mut things, at).unwrap_or((Way::Up, 0));
+        let own = of(t.int(0)).unwrap_or(Terminal { number: t.text(0).to_owned(), name: String::new(), kind: PinKind::Passive });
+        things.push(pin(at, way, length, own.number, own.name, own.kind));
+    }
+    things
+}
+
 /// The gates of a part in their order, with what stands on the sheets for them.
 fn gates<'a>(d: &Design<'a>, all: &[&'a Node], part: Option<&'a Node>, report: &mut Report) -> Vec<Gate<'a>> {
     let defined = part.and_then(|p| p.get("PARTDEFINITION")).into_iter().flat_map(|p| p.all("GATEDEFINITION"));
@@ -400,10 +412,11 @@ fn shown_pins(s: &Node) -> impl Iterator<Item = &str> {
 }
 
 /// What a terminal of a symbol is.
-struct Terminal {
-    number: String,
-    name: String,
-    kind: PinKind,
+#[derive(Clone, Debug)]
+pub struct Terminal {
+    pub number: String,
+    pub name: String,
+    pub kind: PinKind,
 }
 
 impl Terminal {

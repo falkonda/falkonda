@@ -67,6 +67,11 @@ pub fn convert(root: &Node) -> Converted {
 }
 
 impl<'a> Converter<'a> {
+    /// The board without anything on it, for a library.
+    pub fn finish(self) -> (Board, Report) {
+        (self.board, self.report)
+    }
+
     pub fn new(root: &'a Node) -> Converter<'a> {
         static NONE: Node = Node { name: String::new(), atoms: Vec::new(), nodes: Vec::new() };
         let mut report = Report::default();
@@ -293,12 +298,21 @@ impl<'a> Converter<'a> {
                     }
                 }
                 out.sort_unstable();
-                let text = "Variants of the assembly, with the parts that they leave out. The board has all parts as the main one has them";
-                self.report.item(Level::Lost, text, format!("{} ({})", v.text(2).trim(), out.join(", ")));
+                let named = |v: &Node| v.text(2).trim() != "";
+                if out.is_empty() && !named(v) {
+                    continue;
+                }
+                if out.is_empty() {
+                    out.push("none");
+                }
+                self.report.item(Level::Lost, VARIANTS, format!("{} ({})", v.text(2).trim(), out.join(", ")));
             }
         }
     }
 }
+
+/// Said of variants when only the board is there.
+pub const VARIANTS: &str = "Variants of the assembly, with the parts that they leave out. The board has all parts as the main one has them";
 
 /// The place of something as one reads it in the report.
 pub fn said(p: Pt) -> String {
