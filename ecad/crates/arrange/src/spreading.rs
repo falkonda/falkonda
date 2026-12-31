@@ -12,7 +12,7 @@ use ecad_shape::closed::{board_area, courtyard};
 use std::collections::HashSet;
 
 /// The name of areas that take the heat of lights away. They are made anew for each layout.
-pub const HEAT: &str = "Spreads heat";
+pub use ecad_autoroute::HEAT_AREA as HEAT;
 
 /// Where the parts of patterns are to go on a board.
 #[derive(Clone, Debug)]

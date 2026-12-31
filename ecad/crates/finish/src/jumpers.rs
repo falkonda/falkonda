@@ -80,14 +80,50 @@ pub fn bridge(board: &mut Board, open: &[Open], fixed: &HashSet<NodeId>, compute
     Ok(open.to_vec())
 }
 
+/// Areas of copper that are off while tracks are laid, as those would lean on them.
+#[derive(Default)]
+pub struct Lifted {
+    had_heat: bool,
+    /// Those that come back as they were.
+    kept: Option<Board>,
+}
+
+impl Lifted {
+    /// Takes them off: those that take heat away, as they are made anew. If all tracks are laid `again` on a single
+    /// layer, also all others, as tracks may cut these into pieces then and no via leads around.
+    pub fn off(board: &mut Board, again: bool) -> Result<Lifted, EditError> {
+        let heat = ecad_autoroute::heat_areas(board);
+        let mut others: Vec<NodeId> = Vec::new();
+        if again && ecad_board::is_on_metal(&board.doc) {
+            let is_other = |z: &&ecad_board::Zone| z.keepout.is_none() && !heat.contains(&z.node) && z.name != ecad_autoroute::SUPPLY_AREA;
+            others.extend(board.zones.iter().filter(is_other).map(|z| z.node));
+        }
+        let kept = if others.is_empty() { None } else { Board::parse(board.excerpt(&others)).ok() };
+        if kept.is_none() {
+            others.clear();
+        }
+        others.extend(&heat);
+        if !others.is_empty() {
+            board.edit("Route", |e| e.delete(&others))?;
+        }
+        Ok(Lifted { had_heat: !heat.is_empty(), kept })
+    }
+
+    /// Whether any were taken off.
+    pub fn is_any(&self) -> bool {
+        self.had_heat || self.kept.is_some()
+    }
+}
+
 /// What tracks need once a router that knows nothing of it has laid them: bridges where one layer on metal is not enough,
-/// and copper that takes the heat of lights away. Of `open` stays what is still open. `is_first` if the board had no
-/// copper before. Says whether anything has changed, and what there is to know about bridges.
+/// and copper that takes the heat of lights away, if there was some before or the board is new. What was
+/// `lifted` comes back. Of `open` stays what is still open. `is_first` if the board had no copper before. Says whether anything has changed, and what there is to know about bridges.
 pub fn after_routes(
-    board: &mut Board, open: &mut Vec<Open>, fixed: &HashSet<NodeId>, is_first: bool, compute: &Compute, watch: &Watch,
+    board: &mut Board, open: &mut Vec<Open>, fixed: &HashSet<NodeId>, is_first: bool, lifted: &Lifted, compute: &Compute,
+    watch: &Watch,
 ) -> Result<(bool, Option<String>), EditError> {
     let is_metal = ecad_board::is_on_metal(&board.doc);
-    let mut is_changed = false;
+    let mut is_changed = lifted.is_any();
     let mut said = None;
     if is_metal && !open.is_empty() && !watch.is_stopped() {
         watch.begin("putting bridges where one layer is not enough");
@@ -95,7 +131,10 @@ pub fn after_routes(
         said = told_of_jumpers(board, !open.is_empty());
         is_changed = true;
     }
-    if is_metal || is_first || board.zones.iter().any(|z| z.name == crate::spread::HEAT) {
+    if let Some(kept) = &lifted.kept {
+        board.edit("Route", |e| e.paste(kept).map(|_| ()))?;
+    }
+    if is_metal || is_first || lifted.had_heat {
         let roles = ecad_roles::Roles::of(board);
         if is_metal && is_first {
             is_changed |= crate::ground::add_ground(board, &roles)?;

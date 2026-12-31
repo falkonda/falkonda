@@ -196,11 +196,18 @@ fn work(
     if !strong.is_empty() {
         was.get_or_insert_with(|| plain.clone());
     }
-    let old = if again { loose_copper(&board) } else { Vec::new() };
-    let mut bare = board.clone();
-    if again {
-        wishes.before = strip(&mut bare)?;
+    let is_whole = wishes.only.is_empty() && wishes.parts.is_empty() && wishes.area.is_none();
+    let lifted = if is_whole { ecad_finish::Lifted::off(&mut board, again)? } else { Default::default() };
+    if lifted.is_any() {
+        was.get_or_insert_with(|| plain.clone());
     }
+    let mut bare = board.clone();
+    let old = if again {
+        wishes.before = strip(&mut bare)?;
+        loose_copper(&board)
+    } else {
+        Vec::new()
+    };
     let rules = Rules::load(&bare, &Places::new(&bare));
     let strong_note = (!strong.is_empty()).then(|| format!("The areas of copper join {} well, for much current or heat", strong.join(", ")));
     let mut found = route_as_wished(&bare, &rules, &wishes, compute, watch);
@@ -214,12 +221,11 @@ fn work(
         watch.begin("matching the lengths of fast signals");
         lengths = ecad_tune::tune_new(&mut board, found.copper.nets())?;
     }
-    let is_whole = wishes.only.is_empty() && wishes.parts.is_empty() && wishes.area.is_none();
     let mut bridges = None;
-    if is_whole && !watch.is_stopped() {
+    if is_whole {
         let mut done = board.clone();
         let fixed = bare.tracks.iter().map(|t| t.node).collect();
-        let (is_changed, said) = ecad_finish::after_routes(&mut done, &mut found.open, &fixed, is_bare, compute, watch)?;
+        let (is_changed, said) = ecad_finish::after_routes(&mut done, &mut found.open, &fixed, is_bare, &lifted, compute, watch)?;
         bridges = said;
         if is_changed {
             was.get_or_insert_with(|| plain.clone());

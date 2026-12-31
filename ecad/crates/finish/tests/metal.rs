@@ -55,7 +55,7 @@ fn one_bridge_leads_over_a_track_straight_or_aslant() {
 fn a_router_that_leaves_something_open_gets_bridges() {
     let (mut board, mut open) = cut_in_two([20.0, 0.7, 20.0, 39.3]);
     let fixed = board.tracks.iter().map(|t| t.node).collect();
-    let mut after = |board: &mut Board| after_routes(board, &mut open, &fixed, false, &Compute::new(Default::default()), &Watch::default()).unwrap();
+    let mut after = |board: &mut Board| after_routes(board, &mut open, &fixed, false, &Default::default(), &Compute::new(Default::default()), &Watch::default()).unwrap();
     let (is_changed, said) = after(&mut board);
     assert!(is_changed && said.unwrap().contains("JP1"));
     // Nothing more to do then.
