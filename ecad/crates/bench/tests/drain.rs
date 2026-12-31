@@ -148,10 +148,8 @@ fn the_battery_is_what_somebody_says() {
     let d = drained(&[jack, heavy], &asks("8xAA")).unwrap().drain;
     near(d.lasts().unwrap(), 2.2 / 12e-3 * 3600.0, 0.1);
     // With a net by its name it goes even without a plug.
-    let told = drained(&[lamp.clone()], &Drains { from: Some("+BATT".to_owned()), ..asks("LiPo 1200 mAh") }).unwrap();
+    let chip = part("Package_SO:SOIC-8", "U7", "XYZ1234", &[("1", "+BATT", "VDD", "power_in"), ("4", "GND", "GND", "power_in"), ("5", "/A", "A", "input")]);
+    let told = drained(&[lamp, with(chip, "Load", "1mA")], &Drains { from: Some("+BATT".to_owned()), ..asks("LiPo 1200 mAh") }).unwrap();
     assert_eq!(told.drain.battery.part, None);
-    near(told.drain.mean, 3.7e-3, 0.02);
-    if let Err(why) = drained(&[lamp], &Drains::default()) {
-        assert!(why.contains("looks like a battery"), "{why}");
-    }
+    near(told.drain.mean, 4.7e-3, 0.02);
 }

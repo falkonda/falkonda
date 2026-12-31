@@ -644,6 +644,9 @@ impl Bench<'_> {
             found.into_iter().map(|((sort, parts), (amps, says))| Eater { parts, sort, amps: two(&amps), mean: mean_of(&amps), says }).collect();
         eaters.retain(|e| e.mean >= 1e-8);
         eaters.sort_by(|a, b| b.mean.total_cmp(&a.mean));
+        if eaters.is_empty() {
+            return Err("nothing on this board takes a current from there".to_owned());
+        }
         let amps: [f64; 2] = std::array::from_fn(|k| eaters.iter().map(|e| e.amps[k]).sum());
         let mean = eaters.iter().map(|e| e.mean).sum();
         let usual = battery.volts;
