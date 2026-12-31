@@ -33,11 +33,15 @@ struct Bridge {
     price: f64,
 }
 
-/// The longer one only where the shorter one doesn't get across.
-const BRIDGES: [Bridge; 2] = [
+/// The smallest one leads over a single track and is for thin ones only. The longest one is for where no other gets across.
+const BRIDGES: [Bridge; 3] = [
+    Bridge { name: "0603_1608Metric", reach: 825, pad: [800, 950], room: [1480, 730], price: 12.0 },
     Bridge { name: "1206_3216Metric", reach: 1462, pad: [1125, 1750], room: [2280, 1120], price: 10.0 },
     Bridge { name: "2512_6332Metric", reach: 2962, pad: [1225, 3350], room: [3820, 1920], price: 30.0 },
 ];
+
+/// Usual resistors of 0 ohm carry 1 A in the smallest size, and 2 A in the others. Wider tracks get no small one.
+const THIN: Nm = 400_000;
 
 /// The finest grid that ways are searched on, and how many places it has at most.
 const STEP: f64 = 50_000.0;
@@ -59,11 +63,14 @@ fn is_jumper(f: &Footprint) -> bool {
 pub fn bridge(board: &mut Board, open: &[Open], fixed: &HashSet<NodeId>, compute: &Compute, watch: &Watch) -> Result<usize, EditError> {
     /// What it is worth to leave the tracks of a net where they are, in millimetres of a way. Which one works best is luck,
     /// so all are tried at once.
-    const MOVED: [f64; 4] = [30.0, 15.0, 60.0, 120.0];
+    const MOVED: [f64; 4] = [60.0, 120.0, 200.0, 90.0];
     let before = jumpers(board).len();
     let one = |(i, moved): (usize, &f64)| {
         let mut order = open.to_vec();
         order.rotate_left(i % open.len().max(1));
+        if i % 2 == 1 {
+            order.reverse();
+        }
         try_bridges(board, order, fixed, *moved, watch)
     };
     let all: Result<Vec<_>, EditError> = compute.pool.install(|| MOVED.par_iter().enumerate().map(one).collect());
@@ -79,7 +86,7 @@ fn try_bridges(board: &Board, open: Vec<Open>, fixed: &HashSet<NodeId>, moved: f
     const TRIES: usize = 200;
     const MOST_TRIES: usize = 1000;
     /// Looking takes longer on a large grid, so there are fewer.
-    const MOST_PLACES: usize = 200_000_000;
+    const MOST_PLACES: usize = 20_000_000;
     let tries = MOST_TRIES.min(TRIES * open.len());
     let mut left = VecDeque::from(open);
     let mut board = board.clone();
@@ -306,8 +313,8 @@ fn is_free(sums: &[u32], map: &Map, x: i64, y: i64, half: [i64; 2]) -> bool {
 struct Found {
     width: Nm,
     tracks: Vec<[Pt; 2]>,
-    /// Which one, its middle, and whether it stands upright.
-    part: Option<(usize, Pt, bool)>,
+    /// Which one, its middle, and its angle.
+    part: Option<(usize, Pt, i32)>,
     /// Tracks that have to go for it.
     away: Vec<NodeId>,
 }
@@ -378,9 +385,8 @@ struct Site<'a> {
 }
 
 fn search(site: &Site, net: NetId, ends: &[Vec<Item>; 2], width: Nm, fought: &mut Vec<u32>) -> Option<(Found, bool)> {
-    /// What each place costs more after each fight about it, how much at most, and how far around.
-    const DEARER: u32 = 10;
-    const MOST_DEAR: u32 = 2000;
+    /// How much of the price for moving a track each place costs more after each fight about it, and how far around.
+    const DEARER: f64 = 0.02;
     const NEAR: f64 = 200_000.0;
     let &Site { board, rules, outlines, contacts, fixed, moved } = site;
     const F: Layer = Layer::F_CU;
@@ -480,7 +486,7 @@ fn search(site: &Site, net: NetId, ends: &[Vec<Item>; 2], width: Nm, fought: &mu
     let [start, goal] = [paint(&ends[0]), paint(&ends[1])];
     let (pad_sums, part_sums, soft_sums) = (pads.sums(), parts.sums(), soft_pads.sums());
     let under_pads = (10.0 * moved * f64::from(MM) / step) as u32;
-    let hops = hops(step);
+    let hops = hops(step, width);
 
     fought.resize(soft.len(), 0);
 
@@ -535,8 +541,8 @@ fn search(site: &Site, net: NetId, ends: &[Vec<Item>; 2], width: Nm, fought: &mu
         for (n, hop) in hops.iter().enumerate() {
             let (tx, ty) = (x + hop.by[0], y + hop.by[1]);
             let (mx, my) = (x + hop.by[0] / 2, y + hop.by[1] / 2);
-            if is_free(&part_sums, &parts, mx, my, hop.room) && is_free(&pad_sums, &pads, x, y, hop.pad) && is_free(&pad_sums, &pads, tx, ty, hop.pad) {
-                let on = [[x, y], [tx, ty]].iter().filter(|p| !is_free(&soft_sums, &pads, p[0], p[1], hop.pad)).count();
+            if hop.pad.fits(&pad_sums, &pads, x, y) && hop.pad.fits(&pad_sums, &pads, tx, ty) && hop.room.fits(&part_sums, &parts, mx, my) {
+                let on = [[x, y], [tx, ty]].iter().filter(|p| !hop.pad.fits(&soft_sums, &soft_pads, p[0], p[1])).count();
                 go(tx, ty, hop.price + on as u32 * under_pads, n as u8);
             }
         }
@@ -552,25 +558,27 @@ fn search(site: &Site, net: NetId, ends: &[Vec<Item>; 2], width: Nm, fought: &mu
     let first = chain.iter().position(|c| c.1 != u8::MAX);
     let run: Vec<usize> = chain[..first.unwrap_or(chain.len())].iter().map(|c| c.0).collect();
     let mut found = Found { width, tracks: pulled(&run, &stops, &soft), ..Found::default() };
-    let mut pads_at = Vec::new();
+    let mut pads_at: Vec<Pt> = Vec::new();
     if let Some(n) = first {
         let hop = &hops[chain[n].1 as usize];
         let (a, b) = (stops.at(chain[n - 1].0), stops.at(chain[n].0));
-        found.part = Some((hop.which, pt((a.x + b.x) / 2, (a.y + b.y) / 2), hop.by[0] == 0));
-        let half = hop.pad.map(|n| (n as f64 * step) as Nm);
-        pads_at = [a, b].map(|p| Rect::of([p - pt(half[0], half[1]), p + pt(half[0], half[1])])).to_vec();
+        found.part = Some((hop.which, pt((a.x + b.x) / 2, (a.y + b.y) / 2), hop.angle));
+        let at = |i: usize, p: &[i64; 2]| stops.at(((i as i64 / across + p[1]) * across + i as i64 % across + p[0]) as usize);
+        pads_at = [n - 1, n].iter().flat_map(|&k| hop.pad.points.iter().map(move |p| (k, p))).map(|(k, p)| at(chain[k].0, p)).collect();
     }
     let is_hit = |item: Item, gap: Nm| {
         let near = outlines.polygons(item, F, gap + width / 2, Fit::Outside);
         let bounds = near.bounds();
         let lines = found.tracks.iter().any(|[a, b]| places_on(*a, *b, step).any(|p| bounds.contains(p) && near.contains(p)));
-        lines || pads_at.iter().any(|r| touches(&outlines.polygons(item, F, gap, Fit::Outside), r, step))
+        let near = outlines.polygons(item, F, gap, Fit::Outside);
+        lines || pads_at.iter().any(|&p| near.contains(p))
     };
     found.away = others.iter().filter(|(_, item, gap)| is_hit(*item, *gap)).map(|o| o.0).collect();
     // What was fought about: where the way leads over what others have, and around there.
+    let dearer = (DEARER * f64::from(under_pads)).max(10.0) as u32;
     let around = (NEAR / step) as i64;
     for &(i, hop) in &chain {
-        let half = if hop == u8::MAX { [around, around] } else { hops[hop as usize].pad };
+        let half = if hop == u8::MAX { [around, around] } else { hops[hop as usize].pad.half };
         if soft[i] == 0 && hop == u8::MAX {
             continue;
         }
@@ -579,7 +587,7 @@ fn search(site: &Site, net: NetId, ends: &[Vec<Item>; 2], width: Nm, fought: &mu
             for x in (x - half[0]).max(0)..=(x + half[0]).min(across - 1) {
                 let place = &mut fought[(y * across + x) as usize];
                 if soft_pads.is_set[(y * across + x) as usize] {
-                    *place = (*place + DEARER).min(MOST_DEAR);
+                    *place = (*place + dearer).min(under_pads);
                 }
             }
         }
@@ -595,27 +603,69 @@ fn places_on(a: Pt, b: Pt, step: f64) -> impl Iterator<Item = Pt> {
     (0..=count).map(move |n| pt(part(a.x, b.x, n), part(a.y, b.y, n)))
 }
 
-fn touches(area: &PolySet, r: &Rect, step: f64) -> bool {
-    let mut rows = places_on(r.min, pt(r.min.x, r.max.y), step);
-    rows.any(|p| places_on(p, pt(r.max.x, p.y), step).any(|q| area.contains(q)))
-}
-
 struct Hop {
     which: usize,
     by: [i64; 2],
-    pad: [i64; 2],
-    room: [i64; 2],
+    /// How the part lies then.
+    angle: i32,
+    pad: Print,
+    room: Print,
     price: u32,
 }
 
-fn hops(step: f64) -> Vec<Hop> {
-    let count = |v: i32| (f64::from(v) * 1000.0 / step).ceil() as i64;
-    let all = BRIDGES.iter().enumerate().flat_map(|(which, b)| {
-        [[1, 0], [0, 1], [-1, 0], [0, -1]].into_iter().map(move |way: [i64; 2]| {
-            let far = (f64::from(b.reach) * 2000.0 / step).round() as i64;
-            let turned = |v: [i32; 2]| if way[0] == 0 { [count(v[1]), count(v[0])] } else { [count(v[0]), count(v[1])] };
-            let price = 10.0 * (far as f64 + b.price * f64::from(MM) / step);
-            Hop { which, by: [way[0] * far, way[1] * far], pad: turned(b.pad.map(|v| v / 2)), room: turned(b.room), price: price as u32 }
+/// A rectangle that may lie at 45 degrees, in places of the grid from its middle.
+struct Print {
+    /// Of the upright box around it, and of one that lies within it.
+    half: [i64; 2],
+    inner: [i64; 2],
+    /// Its edge, and some places within. Nothing that keeps a distance to it is small enough to lie between them.
+    points: Vec<[i64; 2]>,
+    is_aslant: bool,
+}
+
+impl Print {
+    /// Half the size is given in micrometres.
+    fn new(half: [i32; 2], angle: i32, step: f64) -> Print {
+        const WITHIN: f64 = 6.0;
+        let half = half.map(|v| (f64::from(v) * 1000.0 / step).ceil());
+        let turned = |x: f64, y: f64| ecad_poly::angle::turned(Vec2::new(x, y), f64::from(angle));
+        let line = |half: f64, by: f64| {
+            let count = (2.0 * half / by).ceil();
+            (0..=count as i32).map(move |i| half * (2.0 * f64::from(i) / count - 1.0))
+        };
+        let edge = line(half[0], 2.0).flat_map(|x| [[x, -half[1]], [x, half[1]]]);
+        let sides = line(half[1], 2.0).flat_map(|y| [[-half[0], y], [half[0], y]]);
+        let within = line(half[0], WITHIN).flat_map(|x| line(half[1], WITHIN).map(move |y| [x, y]));
+        let all = edge.chain(sides).chain(within).map(|[x, y]| turned(x, y));
+        let points: Vec<[i64; 2]> = all.map(|p| [p.x.round() as i64, p.y.round() as i64]).collect();
+        let most = |k: usize| points.iter().map(|p| p[k].abs()).max().unwrap_or(0);
+        let is_aslant = angle % 90 != 0;
+        let least = (half[0].min(half[1]) / std::f64::consts::SQRT_2) as i64;
+        Print { half: [most(0), most(1)], inner: [least, least], is_aslant, points }
+    }
+
+    /// Whether its places are free when its middle is here.
+    fn fits(&self, sums: &[u32], map: &Map, x: i64, y: i64) -> bool {
+        if is_free(sums, map, x, y, self.half) {
+            return true;
+        }
+        let is_set = |p: &[i64; 2]| {
+            let (x, y) = (x + p[0], y + p[1]);
+            x < 0 || y < 0 || x >= map.across as i64 || y >= map.down as i64 || map.is_set[(y * map.across as i64 + x) as usize]
+        };
+        self.is_aslant && is_free(sums, map, x, y, self.inner) && !self.points.iter().any(is_set)
+    }
+}
+
+fn hops(step: f64, width: Nm) -> Vec<Hop> {
+    const WAYS: [([i64; 2], i32); 4] = [([1, 0], 0), ([0, -1], 90), ([1, -1], 45), ([-1, -1], 135)];
+    let all = BRIDGES.iter().enumerate().skip(usize::from(width > THIN)).flat_map(|(which, b)| {
+        WAYS.into_iter().flat_map(|w| [1, -1].map(|s| (w.0.map(|v| v * s), w.1))).map(move |(way, angle)| {
+            let length = f64::from(b.reach) * 2000.0 / step;
+            let far = (length / if angle % 90 == 0 { 1.0 } else { std::f64::consts::SQRT_2 }).round() as i64;
+            let price = (10.0 * (length + b.price * f64::from(MM) / step)) as u32;
+            let pad = Print::new(b.pad.map(|v| v / 2), angle, step);
+            Hop { which, by: way.map(|v| v * far), angle, pad, room: Print::new(b.room, angle, step), price }
         })
     });
     all.collect()
@@ -623,6 +673,8 @@ fn hops(step: f64) -> Vec<Hop> {
 
 /// A way over the grid as few tracks, each straight or at 45 degrees.
 fn pulled(run: &[usize], stops: &Map, soft: &[u32]) -> Vec<[Pt; 2]> {
+    let mut is_on_way = vec![false; soft.len()];
+    run.iter().for_each(|&i| is_on_way[i] = true);
     let place = |i: usize| [(i % stops.across) as i64, (i / stops.across) as i64];
     let is_clear = |a: [i64; 2], b: [i64; 2]| {
         let (dx, dy) = (b[0] - a[0], b[1] - a[1]);
@@ -630,7 +682,7 @@ fn pulled(run: &[usize], stops: &Map, soft: &[u32]) -> Vec<[Pt; 2]> {
         (0..=dx.abs().max(dy.abs())).all(|n| {
             let i = (((a[1] + way[1] * n) * stops.across as i64 + a[0] + way[0] * n)) as usize;
             // Tracks move only where the way leads over them already.
-            !stops.is_set[i] && (soft[i] == 0 || run.contains(&i))
+            !stops.is_set[i] && (soft[i] == 0 || is_on_way[i])
         })
     };
     // Two pieces at most: first aslant, then straight, or the other way around.
@@ -673,8 +725,8 @@ impl Found {
                 let node = e.add(&text)?;
                 e.set_net(node, &name)?;
             }
-            if let Some((which, at, is_upright)) = self.part {
-                let node = e.add(&footprint(&BRIDGES[which], &free, at, is_upright))?;
+            if let Some((which, at, angle)) = self.part {
+                let node = e.add(&footprint(&BRIDGES[which], &free, at, angle))?;
                 let pads: Vec<NodeId> = e.board().doc.find_all(node, "pad").collect();
                 pads.into_iter().try_for_each(|p| e.set_net(p, &name))?;
             }
@@ -684,9 +736,8 @@ impl Found {
 }
 
 /// Both pads have the same number, and the file says that they are joined inside, so KiCad knows it as well.
-fn footprint(b: &Bridge, name: &str, at: Pt, is_upright: bool) -> String {
+fn footprint(b: &Bridge, name: &str, at: Pt, turn: i32) -> String {
     let mm = |v: i32| f64::from(v) / 1000.0;
-    let turn = if is_upright { 90 } else { 0 };
     let [x, y] = b.room.map(mm);
     let [w, h] = b.pad.map(mm);
     let words = "(effects (font (size 1 1) (thickness 0.15)))";
@@ -726,7 +777,7 @@ pub fn told_of_jumpers(board: &Board, is_open: bool) -> Option<String> {
         return Some(format!("One layer is not enough here, also not with bridges of 0 Ω. {TWO}"));
     }
     let text = format!(
-        "{} of 0 Ω ({}) {} over other tracks, as one layer is not enough. Usual ones are made for 2 A. {TWO}",
+        "{} of 0 Ω ({}) {} over other tracks, as one layer is not enough. Usual ones carry 1 A in the size 0603 and 2 A in 1206 and 2512. {TWO}",
         crate::doubts::count(names.len(), "bridge", "bridges"),
         names.join(", "),
         if names.len() == 1 { "leads" } else { "lead" }
