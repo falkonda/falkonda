@@ -247,10 +247,10 @@ index 8b0c717..a28a29e 100644
  pub mod theme;
 diff --git a/cad/crates/app/src/mac.rs b/cad/crates/app/src/mac.rs
 new file mode 100644
-index 0000000..6fcff45
+index 0000000..a3c8199
 --- /dev/null
 +++ b/cad/crates/app/src/mac.rs
-@@ -0,0 +1,128 @@
+@@ -0,0 +1,132 @@
 +//! What only a Mac has: the menu at the top of the screen, files that are opened with the program while it runs, the three buttons
 +//! of the window, and what was chosen in the system's settings.
 +#![allow(unsafe_code)]
@@ -367,10 +367,14 @@ index 0000000..6fcff45
 +    // the bar of the system around them only shows what lies within it
 +    // SAFETY: both are asked for on the thread they belong to and not kept.
 +    let Some(around) = all[0].as_ref().and_then(|b| unsafe { b.superview()?.superview() }) else { return };
++    // the system puts them back at its next look, as after a new title. So that has to come first
++    around.layoutSubtreeIfNeeded();
++    let top = (high - all[0].as_ref().map_or(0.0, |b| b.frame().size.height)) / 2.0;
++    if around.frame().size.height == high && all[0].as_ref().is_some_and(|b| b.frame().origin == NSPoint::new(14.0, top)) { return; }
 +    let mut f = around.frame();
 +    (f.origin.y, f.size.height) = (win.frame().size.height - high, high);
 +    around.setFrame(f);
-+    for (i, b) in all.iter().flatten().enumerate() { b.setFrameOrigin(NSPoint::new(14.0 + 20.0 * i as f64, (high - b.frame().size.height) / 2.0)); }
++    for (i, b) in all.iter().flatten().enumerate() { b.setFrameOrigin(NSPoint::new(14.0 + 20.0 * i as f64, top)); }
 +}
 +
 +/// What was chosen in the system's settings.
@@ -395,7 +399,7 @@ index 8dfd61f..5912171 100644
      }
  }
 diff --git a/cad/crates/app/src/view/bar.rs b/cad/crates/app/src/view/bar.rs
-index 17e422c..045f6ee 100644
+index 17e422c..9ed3cb8 100644
 --- a/cad/crates/app/src/view/bar.rs
 +++ b/cad/crates/app/src/view/bar.rs
 @@ -30,7 +30,9 @@ pub fn bar(v: &mut V<'_>) -> El {
@@ -419,10 +423,10 @@ index 17e422c..045f6ee 100644
 -/// The window has no other frame, so its buttons are here.
 +/// How wide the buttons of a Mac's window are, with the room around them.
 +const LIGHTS: f32 = 72.0;
-+/// The window has no other frame, so its buttons are here. Only a Mac draws its own.
++/// The window has no other frame, so its buttons are here. Only a Mac draws its own, and hides them in full screen.
  pub fn window_buttons(v: &V<'_>) -> El {
      let (a, t) = (v.a, v.t);
-+    if a.lights { return row(); }
++    if a.lights || cfg!(target_os = "macos") && a.full { return row(); }
      let b = |ic: &'static str, name: &'static str, w: Want| ib_of(t, ic, 30.0, 17.0, false, act(move |a| a.wants.push(w.clone()))).tip(name, "", "");
      row().gap(1.0).shrink(0.0).margin(0.0, 0.0, 0.0, 4.0).kid(b("low", "Minimise", Want::Small)).kid(b(if a.full { "unfull" } else { "full" }, if a.full { "Restore" } else { "Maximise" }, Want::Large)).kid(ib_of(t, "close", 30.0, 18.0, false, act(|a| a.close())).tip("Close", "Ctrl Q", ""))
  }
@@ -455,7 +459,7 @@ index fb676ee..2190eeb 100644
  const REPORT: &str = r#"say 'step\tsame\tPlate\t'; say 'step\tsolid\tCoil1\tCoils have no match here.'; say 'step\tsolid\tCoil2\tCoils have no match here.'; say 'step\tpiece\tRib1\tRibs have no match here.'; say 'step\tleft\tPoint1\tPoints for construction are not needed here.'; say 'note\t1 surface without a volume was left out.'; say 'done\tyes\t1 step can be edited, 1 came over as an exact piece, 2 came over as exact solids. The solid is the same as in the file.'"#;
  
 diff --git a/cad/crates/app/src/window.rs b/cad/crates/app/src/window.rs
-index 02c9f63..4d6bea2 100644
+index 02c9f63..c2e4252 100644
 --- a/cad/crates/app/src/window.rs
 +++ b/cad/crates/app/src/window.rs
 @@ -22,7 +22,12 @@ use winit::raw_window_handle::{HasDisplayHandle, RawDisplayHandle};
@@ -601,7 +605,15 @@ index 02c9f63..4d6bea2 100644
          let (e, w, h) = (EDGE * self.window.scale_factor(), self.config.width as f64, self.config.height as f64);
          let (x, y) = (self.at.x, self.at.y);
          // the corners reach a little further
-@@ -417,7 +448,7 @@ pub fn card_name(d: &Draw) -> String { format!("{} ({})", d.gpu.card.name, d.gpu
+@@ -294,6 +325,7 @@ impl Win {
+         let a = &self.front.app;
+         let title = a.work().map(|w| w.part.name.clone()).or_else(|| a.guests.here().map(|s| s.guest.name())).map_or(who().name.to_string(), |n| format!("{n} - {}", who().name));
+         if title != self.title { self.window.set_title(&title); self.title = title; }
++        #[cfg(target_os = "macos")] self.lights();
+         // letters that are put together from several keys
+         let typing = self.front.typing();
+         if typing != self.ime { (self.ime, self.spot) = (typing, None); self.window.set_ime_allowed(typing); }
+@@ -417,7 +449,7 @@ pub fn card_name(d: &Draw) -> String { format!("{} ({})", d.gpu.card.name, d.gpu
  /// as well: with NVIDIA and Intel alike the last picture of a movement was held back until something else moved.
  fn configure(g: &Gpu, s: &wgpu::Surface<'_>, size: PhysicalSize<u32>, paced: bool) -> (wgpu::SurfaceConfiguration, bool) {
      let caps = s.get_capabilities(&g.adapter);

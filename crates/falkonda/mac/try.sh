@@ -17,7 +17,7 @@ time ecad make blinker/blinker.kicad_sch
 ecad draw blinker/blinker.kicad_pcb pictures/board-by-command.png
 
 echo "== without a window"
-Falkonda --do "open blinker/blinker.kicad_pcb; click Make a case; wait 500; shot pictures/case-by-command.png"
+CAD_HOME="$PWD/other" Falkonda --do "open blinker/blinker.kicad_pcb; click Make a case; wait 500; shot pictures/case-by-command.png"
 
 echo "== the first start"
 open -a Falkonda

@@ -29,12 +29,7 @@ defaults:
 jobs:
   # One Mac does it all: GitHub has so few that a second job often gets none and is given up.
   app:
-    name: app on ${{ matrix.mac }}
-    strategy:
-      fail-fast: false
-      matrix:
-        mac: [macos-15, macos-14]
-    runs-on: ${{ matrix.mac }}
+    runs-on: macos-15
     timeout-minutes: 240
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -50,13 +45,19 @@ jobs:
         with:
           path: cad-exchange
           key: mac-reader-${{ hashFiles('cad/kernel/**', 'cad/crates/app-exchange/**', 'cad/crates/app-engine/**', 'cad/crates/app-doc/**', 'cad/crates/app-case/**', 'cad/crates/app-sketch/**', 'cad/crates/app-stage/**') }}
-      # TRIAL: while the window is worked on, nothing real is needed here
       - if: steps.kept.outputs.cache-hit != 'true'
-        run: cp /usr/bin/true cad-exchange
+        run: |
+          MACOSX_DEPLOYMENT_TARGET=12.0 cargo build --release --locked -j 2 --manifest-path cad/Cargo.toml --target-dir target -p app-exchange --bin cad-exchange
+          cp target/release/cad-exchange .
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: steps.kept.outputs.cache-hit != 'true'
+        with:
+          path: cad-exchange
+          key: ${{ steps.kept.outputs.cache-primary-key }}
       - run: cargo xtask mac cad-exchange
       - uses: actions/upload-artifact@v7
         with:
-          name: ${{ matrix.mac }}
+          name: mac
           path: dist/Falkonda-Mac.dmg
           if-no-files-found: error
       - name: Install
@@ -74,7 +75,7 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: pictures-${{ matrix.mac }}
+          name: pictures
           path: pictures
 
   test:
