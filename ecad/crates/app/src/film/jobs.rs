@@ -62,6 +62,7 @@ pub(super) fn film(does: Does) -> Option<(f32, &'static str, Draw)> {
         Command::Encase => (4.2, "An opening that is off, and what is too tall for the lid, get a mark.", encase),
         Command::Shocks => (4.8, "A spark breaks the chip, unless a diode at the plug leads it away.", shocks),
         Command::Broken => (4.6, "One part after the other breaks, and the list says what happens then.", broken),
+        Command::Ages => (4.4, "The shortest line goes first. It says what would help.", ages),
         Command::Plots => (3.8, "Click a wire to see its voltage.", plots),
         Command::Analyzer => (3.8, "How well an antenna takes its frequency.", analyzer),
         Command::Make => (3.8, "One file for each layer, all in one folder.", make),
@@ -970,6 +971,23 @@ fn broken(s: &mut Stage) {
             s.line(&[[x + a, y - 6.0], [x + b, y + 6.0]], 2.0, theme::TEXT.fade(lit));
         }
         s.words([42.0, 88.0], words, 12.0, color.fade(lit));
+    }
+}
+
+/// A line for each part grows, year after year, until it is worn out.
+fn ages(s: &mut Stage) {
+    let years = s.since(0.4, 3.0);
+    for (i, (name, lasts, words)) in [("Fan", 0.3, "4 years"), ("Relay", 0.62, "9 years"), ("Battery", 0.7, "10 years")].into_iter().enumerate() {
+        let y = 22.0 + 28.0 * i as f32;
+        s.words([14.0, y - 6.0], name, 9.0, theme::QUIET);
+        s.line(&[[14.0, y + 4.0], [126.0, y + 4.0]], 1.0, theme::CONTROL);
+        let is_gone = years >= lasts;
+        let color = if is_gone && i == 0 { theme::ERROR } else { good() };
+        let part = years.min(lasts).max(0.01);
+        s.line(&[[14.0, y + 4.0], [14.0 + 112.0 * part, y + 4.0]], 3.0, color);
+        if is_gone {
+            s.words([88.0, y - 6.0], words, 9.0, if i == 0 { theme::ERROR } else { theme::TEXT });
+        }
     }
 }
 

@@ -74,6 +74,7 @@ mod roundtrip;
 mod script;
 pub mod serve;
 mod bench;
+mod ages;
 mod broken;
 mod impedance;
 mod live;
@@ -214,6 +215,16 @@ ecad: tools for KiCad boards and schematics
       --supply VIN=12           and --load, --around, --wind, --case and --variant, as for `ecad simulate`
       --all                     also the faults that nobody sees
       --table FILE.csv          the whole list, with an empty column for who has checked each line
+  ecad ages BOARD               what wears out or gets empty first, in years, and what would help: capacitors,
+                                relays, fans, lamps, batteries, memories, plugs and buttons. A part of which
+                                nothing is known is named
+      --often K1=20/day         how often a part is used: /day, /week, /month, or /hour while it is on (field Used)
+      --on 8                    hours a day that the board is on; else it is always on
+      --run 20                  let its program run for so many seconds, and count how often it switches
+                                relays and writes to memories; --program FILE if it isn't beside the board
+      --supply VIN=12           and --load, --around, --wind and --variant, as for `ecad simulate`
+      --case [CASE.step]        in its case, where it gets warmer and lasts less long
+      --all  --table FILE.csv   all of them; save the list
   ecad live BOARD STEP...       run the board as if it lay on the table: which lights shine, what swings
       press SW1  release SW1    a button; on SW2 and off SW2 for a switch
       set RV1=0.3               a knob, from 0 to 1
@@ -812,6 +823,7 @@ pub fn run() -> ExitCode {
         ["new", path] => new::run(path),
         ["netlist", schematic] => netlist::run(schematic),
         ["first", board, options @ ..] => first::run(board, options),
+        ["ages", board, options @ ..] => ages::run(board, options),
         ["shocks", board, options @ ..] => shocks::run(board, options),
         ["broken", board, options @ ..] => broken::run(board, options),
         ["simulate", board, options @ ..] if board.ends_with(".kicad_pcb") => bench::run(board, options),

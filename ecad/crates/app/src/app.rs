@@ -162,6 +162,8 @@ pub enum Request {
     NameTable(String),
     /// Wants a file for the list of broken parts, as `Event::SaveFaults`. With a name to start with.
     NameFaults(String),
+    /// Wants a file for the list of what ages, as `Event::SaveAges`. With a name to start with.
+    NameAges(String),
     /// `App::scripts` is to be written down.
     KeepScripts,
     /// `App::kept` is another now.
@@ -308,6 +310,7 @@ commands! {
     Review "Review: the list to go through before the board is made" "",
     Encase "Check it in its case: openings, parts in the way, and how warm it gets inside" "Shift F5",
     Broken "Break each part once: what dies, how hot it gets, and whether your test finds it" "Alt F12",
+    Ages "What ages, and when: relays, fans, batteries, lamps, memories, plugs" "Alt A",
     Analyzer "Measure antennas and lines, as a network analyzer does" "F12",
     Signals "Check fast signals and radio noise" "Shift F7",
     Returns "Show where the current of a signal flows" "Shift F12",
@@ -376,7 +379,7 @@ impl Command {
         matches!(self, Lock | Returns | Keep | Repeat | Front | Back | Copper | Default | OnFront | OnBack | Outline)
             || matches!(self, Zone | Line | Arc | Rectangle | Circle | Polygon | BoardText)
             || matches!(self, Track | Pair | Stroke | Lengths | Fanout | Rows | Route | NextLoose | Loose | Make | Fill | FillSome | Teardrops)
-            || matches!(self, Simulate | Live | FirstOn | Broken | Encase | Shocks | Analyzer | Wanted | Rules | Flex | Signals)
+            || matches!(self, Simulate | Live | FirstOn | Broken | Encase | Ages | Shocks | Analyzer | Wanted | Rules | Flex | Signals)
     }
 
     pub(crate) fn is_for_schematic(self) -> bool {
@@ -412,7 +415,7 @@ impl Command {
                 || matches!(self, ZoomToSelection | Closer | Further | OnFront | OnBack | Returns)
                 || matches!(self, What | AddParts | Bring | MakePart | Guide | Script | Aide | Check)
                 || matches!(self, Route | Compare | Arrange | Look | Signal | Print | ForCase | Turning | Many | Drawings | Product | Pins | SwapGates | Probes | Simulate)
-                || matches!(self, Balance | Backdrill | Live | FirstOn | Broken | Encase | Shocks | Remarks | Review | Analyzer | Signals | Plots);
+                || matches!(self, Balance | Backdrill | Live | FirstOn | Broken | Encase | Ages | Shocks | Remarks | Review | Analyzer | Signals | Plots);
         !looks
     }
 
@@ -432,7 +435,7 @@ impl Command {
             || matches!(self, ZoomToSelection | Closer | Further | OnFront | OnBack | Returns | Panels)
             || matches!(self, OpenSheet | SheetAbove | NextSheet | PreviousSheet | SelectNet | SelectAll)
             || matches!(self, Loose | NextLoose | Check | Guide | Units | Pointer | Simulate)
-            || matches!(self, Live | FirstOn | Broken | Encase | Shocks | Remarks | Review | Analyzer | Signals | Plots);
+            || matches!(self, Live | FirstOn | Broken | Encase | Ages | Shocks | Remarks | Review | Analyzer | Signals | Plots);
         views
             || matches!(self, New | Open | Window | Start | Search | Save | Copy | Reload | Aide)
             || matches!(
@@ -647,6 +650,7 @@ pub struct App {
     pub remarks: crate::remarks::Panel,
     pub broken: Broken,
     pub(crate) encased: Encased,
+    pub ages: crate::ages::Page,
     pub(crate) analyzer: Analyzer,
     pub(crate) signals: Signals,
     pub(crate) returns: Returns,
@@ -836,6 +840,7 @@ impl App {
             remarks: Default::default(),
             broken: Broken::default(),
             encased: Encased::default(),
+            ages: Default::default(),
             analyzer: Analyzer::default(),
             signals: Signals::default(),
             returns: Returns::default(),
@@ -1066,6 +1071,7 @@ impl App {
         self.forget_remarks();
         self.forget_broken();
         self.forget_encased();
+        self.forget_ages();
         self.forget_analyzer();
         self.forget_signals();
         self.forget_returns();
@@ -1468,6 +1474,7 @@ impl App {
             Command::Review => self.remarks_or_not(Tab::Review),
             Command::Broken => self.broken_or_not(),
             Command::Encase => self.encase_or_not(),
+            Command::Ages => self.ages_or_not(),
             Command::Live => self.plug_in_or_not(),
             Command::Plots => self.plots_or_not(),
             Command::Analyzer => self.analyzer_or_not(),
@@ -1537,7 +1544,7 @@ impl App {
     /// Jobs that belong to the board can be asked for in the schematic, too.
     fn run_on_board(&mut self, command: Command) {
         use Command::*;
-        let is_job = matches!(command, Make | Route | Fill | Simulate | Live | FirstOn | Broken | Encase | Shocks | Analyzer | Signals);
+        let is_job = matches!(command, Make | Route | Fill | Simulate | Live | FirstOn | Broken | Encase | Ages | Shocks | Analyzer | Signals);
         if !is_job {
             return self.tell_where_it_works(command);
         }
@@ -1582,7 +1589,7 @@ impl App {
             self.tell(format!("There are no parts yet. {} places one", self.keys_for(Part)), false);
             return true;
         }
-        if !matches!(command, Route | Arrange | Fill | Make | Space | Simulate | Live | FirstOn | Broken | Encase | Shocks | Analyzer | Signals) || self.in_space() {
+        if !matches!(command, Route | Arrange | Fill | Make | Space | Simulate | Live | FirstOn | Broken | Encase | Ages | Shocks | Analyzer | Signals) || self.in_space() {
             return false;
         }
         let Some(board) = self.halves().find(|d| !d.is_schematic()) else { return false };
@@ -1725,6 +1732,7 @@ impl App {
         self.look_at_switch_on();
         self.look_at_remarks();
         self.look_at_broken();
+        self.look_at_ages();
         self.look_at_analyzer();
         self.look_at_signals();
         self.look_at_returns();
@@ -1832,6 +1840,7 @@ impl App {
             Event::SaveOrder(file) => self.save_order(file),
             Event::SaveTable(file) => self.save_table(file),
             Event::SaveFaults(file) => self.save_faults(file),
+            Event::SaveAges(file) => self.save_ages(file),
             Event::Cards(cards) => self.cards = Some(cards),
             Event::FileOver(over) => self.file_over = over,
             Event::File(path) => {
@@ -1948,6 +1957,7 @@ impl App {
             || self.asks_for_words()
             || self.scripts.has_focus()
             || self.power.is_typing()
+            || self.ages.is_typing()
             || self.plots.is_typing()
             || self.switch_on.is_typing()
             || self.remarks.is_typing()
@@ -2103,7 +2113,7 @@ impl App {
             self.ui.input.keys.push(key);
             return;
         }
-        let types = self.power.is_typing() || self.switch_on.is_typing() || self.live.is_typing() || self.remarks.is_typing();
+        let types = self.power.is_typing() || self.ages.is_typing() || self.switch_on.is_typing() || self.live.is_typing() || self.remarks.is_typing();
         let types = types
             || self.types_length()
             || self.types_size()
@@ -2226,6 +2236,7 @@ impl App {
             (_, Key::Letter('t')) if self.on_schematic() => Command::Text,
             (_, Key::Letter('t')) if self.has_selection() => Command::Follow,
             (_, Key::Letter('t')) => Command::BoardText,
+            (_, Key::Letter('a')) if mods.alt => Command::Ages,
             (_, Key::Letter('a')) if mods.shift && self.on_schematic() => Command::Around,
             (_, Key::Letter('a')) => Command::Part,
             (_, Key::Letter('d')) if mods.shift => Command::Arc,
@@ -2321,8 +2332,8 @@ impl App {
             _ => return,
         };
         // What a finished board does is asked for from its pages, too.
-        use Command::{Analyzer, Broken, Encase, FirstOn, Live, Returns, Shocks, Signals, Simulate};
-        if self.on_schematic() && matches!(command, Simulate | Live | FirstOn | Broken | Encase | Shocks | Analyzer | Signals | Returns) {
+        use Command::{Ages, Analyzer, Broken, Encase, FirstOn, Live, Returns, Shocks, Signals, Simulate};
+        if self.on_schematic() && matches!(command, Simulate | Live | FirstOn | Broken | Encase | Ages | Shocks | Analyzer | Signals | Returns) {
             if self.lacks_something(command) {
                 return;
             }

@@ -46,6 +46,7 @@ Falkonda's own.
 | `F12` | network analyzer |
 | `Shift F12` | where the current of a fast signal flows |
 | `Shift F5` | check the board in its case |
+| `Alt A` | what ages, and when |
 | `Alt F12` | break each part once |
 | `Ctrl M` | files for the factory |
 | `Ctrl P` | print, or make a PDF |

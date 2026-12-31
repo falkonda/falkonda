@@ -18,6 +18,13 @@ pub trait Enclose: Send + Sync + std::fmt::Debug {
     fn shell(&self, body: &Body) -> Shell;
 }
 
+/// Two are the same only if they are one: what is known about a case is looked up once and shared.
+impl PartialEq for dyn Enclose {
+    fn eq(&self, other: &dyn Enclose) -> bool {
+        std::ptr::addr_eq(self, other)
+    }
+}
+
 pub const NONE: u32 = u32::MAX;
 
 /// What one cell of a board has before it, on one side.

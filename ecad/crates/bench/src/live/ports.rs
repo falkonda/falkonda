@@ -92,6 +92,8 @@ pub(crate) struct Output {
     pub now: Drive,
     /// How long it stays high and low, if it switches by itself.
     pub clock: Option<[f64; 2]>,
+    /// How often it went low so far.
+    pub fell: u32,
 }
 
 /// The bits of inputs and outputs that are turned around, and whether outputs pull up and down.
@@ -113,9 +115,23 @@ pub(crate) enum Acts {
     /// Whether the minus is above the plus. The output of most only pulls down.
     Compare,
     /// The coil of a relay. Its contacts are joined to the upper side while it is off.
-    Relay,
+    Relay(Pulled),
     /// A relay that stays: what brings it over, and what back.
-    Latch(bool),
+    Latch(Pulled),
+}
+
+/// Whether the coil of a relay is pulled. Its contacts follow a little later, and not each bounce of a button.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Pulled {
+    pub part: u32,
+    pub is_on: bool,
+}
+
+impl Pulled {
+    fn set(&mut self, is_on: bool) -> Drive {
+        self.is_on = is_on;
+        Drive::of(!is_on)
+    }
 }
 
 /// A chip, or a part of one that works by itself.
@@ -171,7 +187,7 @@ impl Chip {
             match &mut self.acts {
                 Acts::Logic(_, memory) | Acts::Wired(_, memory, _) => *memory = Memory::default(),
                 Acts::Timer(is_set) => *is_set = false,
-                Acts::Relay | Acts::Latch(_) | Acts::Compare => {}
+                Acts::Relay(_) | Acts::Latch(_) | Acts::Compare => {}
             }
             return vec![Drive::Off; self.outputs.len()];
         }
@@ -204,11 +220,8 @@ impl Chip {
                 vec![Drive::of(*is_set), if *is_set { Drive::Off } else { Drive::Low }]
             }
             Acts::Compare => vec![if now[0] { Drive::Low } else { Drive::High }],
-            Acts::Relay => vec![Drive::of(!now[0]); self.outputs.len()],
-            Acts::Latch(is_over) => {
-                *is_over = now[0] || *is_over && !now[1];
-                vec![Drive::of(!*is_over); self.outputs.len()]
-            }
+            Acts::Relay(own) => vec![own.set(now[0]); self.outputs.len()],
+            Acts::Latch(own) => vec![own.set(now[0] || own.is_on && !now[1]); self.outputs.len()],
         }
     }
 }
