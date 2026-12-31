@@ -4,10 +4,12 @@
 //! balls that it passes, so in the end most of them fight for the top layer. And what goes down below the chip
 //! has to come up again elsewhere, so vias are cheap for the whole net, not only below the chip.
 
+use crate::grid::Maps;
 use crate::solid::Solid;
 use crate::task::{Gap, LEAST_GAP, Task, Thing};
 use ecad_board::{Board, PadKind};
 use ecad_geom::{Nm, Rect, Vec2};
+use std::collections::HashMap;
 use std::sync::Arc;
 
 /// What a via costs such nets, in millimetres of track.
@@ -56,18 +58,86 @@ pub(crate) fn mark(board: &Board, task: &mut Task) {
         let places = (width as f64 / pitch + 1.0) * (height as f64 / pitch + 1.0);
         if pitch < PITCH && pads.len() as f64 > FULL * places {
             let ball = pads.iter().map(|p| p.stack.on(task.layers[0]).size).map(|s| s.x.min(s.y) as f64 / 2.0).fold(f64::INFINITY, f64::min);
+            let mut with_room = 0;
             for p in pads.iter().filter(|p| p.net.0 != 0) {
                 let class = task.nets[p.net.0 as usize].class;
                 let via = task.classes[class].small_via.unwrap_or(task.classes[class].via);
                 let gap = task.gap_at([class; 2], 1, p.position.vec()).via.max(LEAST_GAP);
                 let has_room = pitch * std::f64::consts::FRAC_1_SQRT_2 >= via.width / 2.0 + gap + ball;
+                with_room += usize::from(has_room);
                 let net = &mut task.nets[p.net.0 as usize];
                 net.goes_down = net.goes_down.max(if has_room { Down::Always } else { Down::Short });
+            }
+            if 2 * with_room > pads.len() {
+                let layers = (0..task.layers.len()).filter(|&l| pads.iter().any(|p| p.layers.contains(task.layers[l]))).fold(0, |all, l| all | 1 << l);
+                find_sites(task, &at, pitch, layers);
             }
             look_ahead(task, &pads.iter().map(|p| (p.position.vec(), p.net.0)).collect::<Vec<_>>());
             let rim = Rect::of(at.iter().map(|b| b.round())).grown((-pitch / 2.0) as Nm);
             pads.iter().filter(|p| rim.contains(p.position)).for_each(|p| lead_between(task, p.position.vec(), p.net.0, pitch, ball));
         }
+    }
+}
+
+/// A place in the middle of four balls, where a via for one of them leaves the lanes between them free.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Site {
+    pub at: Vec2,
+    /// From one to the next.
+    pub pitch: f64,
+    /// The layers of the balls.
+    pub balls: u32,
+}
+
+/// Finds the middles between the balls of a chip.
+fn find_sites(task: &mut Task, balls: &[Vec2], pitch: f64, layers: u32) {
+    /// So many of the four balls around it have to be there.
+    const LEAST: usize = 3;
+    // The chip may be turned by any angle.
+    let near = |a: Vec2| balls.iter().map(move |&b| b - a).filter(|d| (0.95..1.05).contains(&(d.length() / pitch)));
+    let Some(u) = balls.iter().find_map(|&a| near(a).next()) else { return };
+    let v = Vec2::new(-u.y, u.x);
+    let mut around: HashMap<(i64, i64), (usize, Vec2)> = HashMap::new();
+    for &b in balls {
+        for (i, k) in [(0.5, 0.5), (0.5, -0.5), (-0.5, 0.5), (-0.5, -0.5)] {
+            let at = b + Vec2::new(i * u.x + k * v.x, i * u.y + k * v.y);
+            let from = at - balls[0];
+            let key = |w: Vec2| (2.0 * (from.x * w.x + from.y * w.y) / (u.x * u.x + u.y * u.y)).round() as i64;
+            around.entry((key(u), key(v))).or_insert((0, at)).0 += 1;
+        }
+    }
+    let mut at: Vec<Vec2> = around.into_values().filter(|a| a.0 >= LEAST).map(|a| a.1).collect();
+    at.sort_by(|a, b| a.x.total_cmp(&b.x).then(a.y.total_cmp(&b.y)));
+    task.sites.extend(at.into_iter().map(|at| Site { at, pitch, balls: layers }));
+}
+
+/// Makes places beside the pattern a bit dearer for vias, and those in it for tracks. Each of its places will most likely be needed
+/// by one of the balls around it, and without this it takes many rounds until all have found that out.
+pub(crate) fn learn(task: &Task, maps: &mut Maps) {
+    const ASIDE: f32 = 1.5;
+    const IN_THE_WAY: f32 = 1.0;
+    /// How far tracks stay away from the middle of a via, so that one lane is left between two of them.
+    const REACH: f64 = 0.36;
+    let layers = task.layers.len();
+    // For vias the least of all places near a block counts, for tracks how many points of a block are in the way.
+    let (mut vias, mut tracks): (HashMap<usize, f32>, HashMap<usize, f32>) = Default::default();
+    for s in &task.sites {
+        let own = maps.grid.nearest(s.at);
+        let [x0, y0, x1, y1] = maps.grid.around(&Rect::of([s.at.round()]), s.pitch / 2.0);
+        for (x, y) in (y0..y1).flat_map(|y| (x0..x1).map(move |x| (x, y))) {
+            let i = y * maps.grid.columns + x;
+            let price = if i == own { 0.0 } else { ASIDE };
+            let all = vias.entry(maps.history_at(layers, x, y)).or_insert(price);
+            *all = all.min(price);
+            if (maps.grid.point(i) - s.at).length() < REACH * s.pitch {
+                for l in (0..layers).filter(|l| s.balls >> l & 1 == 0) {
+                    *tracks.entry(maps.history_at(l, x, y)).or_default() += IN_THE_WAY / 4.0;
+                }
+            }
+        }
+    }
+    for (i, price) in vias.into_iter().chain(tracks) {
+        maps.history[i] = maps.history[i].max(price);
     }
 }
 

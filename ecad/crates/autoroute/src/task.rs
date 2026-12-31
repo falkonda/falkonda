@@ -442,6 +442,8 @@ pub struct Task {
     /// Where vias inside the board will go down from pads of fine chips. They stop nothing, but the points of the grid are placed so
     /// that tracks get between them.
     pub ahead: Vec<Thing>,
+    /// Where vias stand best below chips with many balls.
+    pub sites: Vec<crate::balls::Site>,
     /// What is only there while ways are searched: the first bit of these.
     pub kept: Vec<Thing>,
     pub holes: Vec<Hole>,
@@ -1169,6 +1171,7 @@ impl Task {
             things,
             exits: Vec::new(),
             ahead: Vec::new(),
+            sites: Vec::new(),
             kept: Vec::new(),
             holes,
             gaps: r.gaps,
@@ -1419,7 +1422,16 @@ impl Task {
         const MOST_POINTS: f64 = 60e6;
         let size = self.bounds.size();
         let least = (size.0 as f64 * size.1 as f64 * self.layers.len() as f64 / MOST_POINTS).sqrt();
-        step.clamp(50_000.0, USUAL).max(least)
+        self.pattern().map_or(step.clamp(50_000.0, USUAL).max(least), |s| {
+            let step = step.clamp(50_000.0, USUAL).max(least);
+            s.pitch / (s.pitch / step + 1e-6).floor()
+        })
+    }
+
+    /// A place of the chip with the most balls whose places for vias have a pattern.
+    pub fn pattern(&self) -> Option<&crate::balls::Site> {
+        let same = |a: &crate::balls::Site, b: &crate::balls::Site| (a.pitch - b.pitch).abs() < 1_000.0;
+        self.sites.iter().step_by(100).max_by_key(|s| self.sites.iter().filter(|o| same(s, o)).count())
     }
 
     /// How far two classes have to stay away from each other on some layers, outside of areas with gaps of their own.

@@ -305,6 +305,7 @@ impl<'a> Router<'a> {
             maps.history[i] = 0.7;
         }
         crate::quiet::learn(task, &mut maps);
+        crate::balls::learn(task, &mut maps);
         Router {
             task,
             sheets,

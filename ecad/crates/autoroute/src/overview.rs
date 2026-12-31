@@ -1,0 +1,609 @@
+//! A rough plan of all ways on a large board, made within seconds before the exact ones are searched.
+//!
+//! An exact search sees only what is right beside a way. On a board with thousands of them, each finds some place between its
+//! neighbours and pushes them on to the next layer, so layers and the lanes out of large chips are never shared out well. Here the
+//! board is cut into cells as wide as the balls of the largest chip are apart, and what counts is only how much room there is between
+//! two of them on each layer, and how much of it is taken. Such ways take a fraction of a millisecond, so they can go around each other many
+//! times until everything has room. The exact searches then find it cheaper to stay in the cells that their net has got.
+
+use crate::cells::FREE;
+use crate::grid::Maps;
+use crate::search::Costs;
+use crate::task::Task;
+use ecad_geom::Vec2;
+use rayon::prelude::*;
+use std::collections::{BinaryHeap, HashMap, HashSet};
+
+const MM: f64 = 1e6;
+
+/// How the points of the grid are put into cells.
+#[derive(Clone, Debug)]
+pub struct Cells {
+    pub columns: usize,
+    pub rows: usize,
+    /// Of each column and row of the grid.
+    of_x: Vec<u16>,
+    of_y: Vec<u16>,
+    /// The last column and row of the grid in the first cell, and how many each cell has.
+    first: [usize; 2],
+    each: usize,
+}
+
+impl Cells {
+    fn new(task: &Task, maps: &Maps) -> Cells {
+        /// How large they are where no chip says it.
+        const USUAL: f64 = MM;
+        let grid = &maps.grid;
+        let site = task.pattern();
+        let each = (site.map_or(USUAL, |s| s.pitch) / grid.step).round() as usize;
+        let first = site.map_or([each; 2], |s| {
+            let i = grid.nearest(s.at);
+            [i % grid.columns, i / grid.columns].map(|v| (v - 1) % each + 1)
+        });
+        let of = |count: usize, first: usize| (0..count).map(|v| ((v + each - first) / each) as u16).collect::<Vec<u16>>();
+        let (of_x, of_y) = (of(grid.columns, first[0]), of(grid.rows, first[1]));
+        Cells { columns: of_x[of_x.len() - 1] as usize + 1, rows: of_y[of_y.len() - 1] as usize + 1, of_x, of_y, first, each }
+    }
+
+    #[inline]
+    pub fn at(&self, x: usize, y: usize) -> usize {
+        self.of_y[y] as usize * self.columns + self.of_x[x] as usize
+    }
+
+    fn count(&self) -> usize {
+        self.columns * self.rows
+    }
+}
+
+/// The cells that a net should stay in, for all layers, and those for its vias after them.
+pub struct Corridor<'a> {
+    cells: &'a Cells,
+    bits: Vec<u64>,
+}
+
+impl Corridor<'_> {
+    /// How much worse it is elsewhere.
+    pub const OUTSIDE: f32 = 2.0;
+
+    #[inline]
+    pub fn factor(&self, layer: usize, x: usize, y: usize) -> f32 {
+        let i = layer * self.cells.count() + self.cells.at(x, y);
+        if self.bits[i / 64] >> (i % 64) & 1 == 1 { 1.0 } else { Corridor::OUTSIDE }
+    }
+}
+
+pub struct Overview {
+    cells: Cells,
+    layers: usize,
+    /// For each net that has some, the cells of [`Corridor`].
+    ways: HashMap<u32, Vec<u32>>,
+}
+
+impl Overview {
+    pub fn corridor(&self, net: u32) -> Option<Corridor<'_>> {
+        let way = self.ways.get(&net)?;
+        let mut bits = vec![0; (self.cells.count() * (self.layers + 1)).div_ceil(64)];
+        way.iter().for_each(|&i| bits[i as usize / 64] |= 1 << (i % 64));
+        Some(Corridor { cells: &self.cells, bits })
+    }
+}
+
+/// What a net needs of the room on each layer, in millimetres.
+struct Needs {
+    net: u32,
+    /// Beside others, first where there are no chips with many balls, then below each of these.
+    track: Vec<Vec<f32>>,
+    via: Vec<f32>,
+    costs: Costs,
+    barred: u32,
+    no_vias: bool,
+    /// Where it has to get, as nodes with what the way to them costs. One of each is enough.
+    ends: Vec<Vec<(u32, f32)>>,
+    /// Cells with own pads, whose copper is not in its way.
+    own: HashSet<u32>,
+}
+
+/// Which room it is, on each layer.
+#[derive(Clone, Copy)]
+enum Room {
+    /// Between a cell and the one on its right, and the one below.
+    Right,
+    Below,
+    /// Within the cell, for those that go to the side, and those that go down.
+    Aside,
+    Down,
+}
+
+struct Planner<'a> {
+    cells: Cells,
+    layers: usize,
+    /// How large a cell is.
+    size: f32,
+    /// The chip with many balls that a cell is below, counted from 1.
+    chip: Vec<u8>,
+    /// The layers that tracks may use at all.
+    used: Vec<usize>,
+    /// How much there is, how much is taken, and how much it was fought for. See [`Planner::room`].
+    all: Vec<f32>,
+    taken: Vec<f32>,
+    history: Vec<f32>,
+    /// What it costs if there is not enough.
+    conflict: f32,
+    task: &'a Task,
+    /// For the searches: what each node costs, from where, and in which search.
+    nodes: Vec<(f32, u32, u32)>,
+    search: u32,
+    heap: BinaryHeap<(std::cmp::Reverse<u32>, u32)>,
+}
+
+const START: u32 = u32::MAX;
+
+impl<'a> Planner<'a> {
+    fn new(task: &'a Task, maps: &Maps) -> Planner<'a> {
+        let cells = Cells::new(task, maps);
+        let (n, layers, grid) = (cells.count(), task.layers.len(), &maps.grid);
+        let mut chip = vec![0; n];
+        for s in &task.sites {
+            // The four cells around it.
+            let i = grid.nearest(s.at);
+            let (x, y) = (i % grid.columns, i / grid.columns);
+            for (x, y) in [(x - 1, y - 1), (x - 1, y), (x, y - 1), (x, y)] {
+                chip[cells.at(x, y)] = s.chip as u8 + 1;
+            }
+        }
+        let is_free = |n: &&crate::task::Net| n.pins.len() > 1;
+        let barred = task.nets.iter().filter(is_free).fold(u32::MAX, |all, n| all & n.barred);
+        let used: Vec<usize> = (0..layers).filter(|l| barred >> l & 1 == 0).collect();
+        let mut out = Planner {
+            size: (cells.each as f64 * grid.step / MM) as f32,
+            chip,
+            used,
+            all: vec![0.0; (4 * layers + 1) * n],
+            taken: vec![0.0; (4 * layers + 1) * n],
+            history: vec![0.0; (4 * layers + 1) * n],
+            conflict: 0.5,
+            nodes: vec![(0.0, 0, 0); n * layers],
+            search: 0,
+            heap: BinaryHeap::new(),
+            cells,
+            layers,
+            task,
+        };
+        out.measure(maps);
+        out
+    }
+
+    #[inline]
+    fn room(&self, which: Room, layer: usize, cell: usize) -> usize {
+        (4 * layer + which as usize) * self.cells.count() + cell
+    }
+
+    #[inline]
+    fn vias(&self, cell: usize) -> usize {
+        4 * self.layers * self.cells.count() + cell
+    }
+
+    /// Finds out how much room there is between all that does not move.
+    fn measure(&mut self, maps: &Maps) {
+        let (task, grid, each) = (self.task, &maps.grid, self.cells.each);
+        // What most tracks need says it for all.
+        let mut pins: HashMap<u16, usize> = HashMap::new();
+        for (n, of) in task.nets.iter().zip(&maps.of_net).filter(|(n, _)| n.pins.len() > 1 && n.planes.is_empty()) {
+            *pins.entry(of.1).or_default() += n.pins.len();
+        }
+        let Some((&map, _)) = pins.iter().max_by_key(|(map, count)| (**count, u16::MAX - **map)) else { return };
+        let class = maps.tracks[map as usize].class;
+        let step = (grid.step / MM) as f32;
+        let is_open = |points: &crate::cells::Points<'_>, x: usize, y: usize| x < grid.columns && y < grid.rows && points.owner(y * grid.columns + x) == FREE;
+        // Along a line of points from a corner of a cell to the next one.
+        let along = |points: &crate::cells::Points<'_>, need: f32, x: usize, y: usize, is_down: bool| {
+            let at = |k: usize| if is_down { is_open(points, x, y + k) } else { is_open(points, x + k, y) };
+            let mut room = 0.0;
+            let mut before = at(0);
+            for k in 1..=each {
+                let now = at(k);
+                room += match (before, now) {
+                    (true, true) => step,
+                    (true, false) | (false, true) => need / 2.0,
+                    _ => 0.0,
+                };
+                before = now;
+            }
+            room.min(each as f32 * step)
+        };
+        let n = self.cells.count();
+        let (columns, first) = (self.cells.columns, self.cells.first);
+        for &layer in &self.used {
+            let points = maps.on(map as usize, layer);
+            let need = ((2.0 * maps.tracks[map as usize].half[layer] + task.usual_gap(class, class, 1 << layer).track) / MM) as f32;
+            let rooms: Vec<[f32; 4]> = (0..n).into_par_iter().map(|c| {
+                // The corner at the bottom right of the cell, and the one at its top left. Cells at the rim are not whole.
+                let (right, below) = (first[0] + c % columns * each, first[1] + c / columns * each);
+                if right < each || below < each {
+                    return [0.0; 4];
+                }
+                let (left, top) = (right - each, below - each);
+                let within = |is_down: bool| {
+                    let lines = [each / 4, each / 2, each - each / 4];
+                    lines.into_iter().map(|k| if is_down { along(&points, need, left + k, top, true) } else { along(&points, need, left, top + k, false) }).fold(f32::INFINITY, f32::min)
+                };
+                [along(&points, need, right, top, true), along(&points, need, left, below, false), within(true), within(false)]
+            }).collect();
+            for (c, rooms) in rooms.into_iter().enumerate() {
+                for (k, room) in rooms.into_iter().enumerate() {
+                    self.all[(4 * layer + k) * n + c] = room;
+                }
+            }
+        }
+        // Vias stand between the balls, one for each, or two or so in a cell elsewhere.
+        let points = maps.via_points(maps.via_of[class][0] as usize);
+        let small = maps.via_points(maps.via_of[class][1] as usize);
+        let vias: Vec<f32> = (0..n).into_par_iter().map(|c| {
+            let (right, below) = (first[0] + c % columns * each, first[1] + c / columns * each);
+            if right < each || below < each {
+                return 0.0;
+            }
+            let places = (0..=each).flat_map(|y| (0..=each).map(move |x| (right - each + x, below - each + y)));
+            let count = places.filter(|&(x, y)| is_open(&points, x, y) || is_open(&small, x, y)).count();
+            match count {
+                0 => 0.0,
+                _ if self.chip[c] > 0 => 1.0,
+                _ => (3.0 * count as f32 / ((each + 1) * (each + 1)) as f32).max(1.0),
+            }
+        }).collect();
+        let at = self.vias(0);
+        self.all[at..].copy_from_slice(&vias);
+    }
+
+    /// How much is missing if something more needs it.
+    #[inline]
+    fn missing(&self, i: usize, more: f32) -> f32 {
+        let one = self.taken[i] + more - self.all[i];
+        let n = self.cells.count();
+        let (kind, cell) = (i / n, i % n);
+        if self.chip[cell] > 0 {
+            return one.max(0.0);
+        }
+        // In the open, tracks move aside a bit into the room of the next cells.
+        let aside = if kind % 2 == 0 { self.cells.columns } else { 1 };
+        if cell < aside || cell + aside >= n || self.chip[cell - aside] > 0 || self.chip[cell + aside] > 0 {
+            return (one - 0.25 * self.size).max(0.0);
+        }
+        let three = one + self.taken[i - aside] - self.all[i - aside] + self.taken[i + aside] - self.all[i + aside];
+        three.max(one - 0.5 * self.size).max(0.0)
+    }
+
+    /// What it costs to take a part of a room, in millimetres of track.
+    #[inline]
+    fn price(&self, i: usize, more: f32) -> f32 {
+        /// What tracks need on average.
+        const TRACK: f32 = 0.5;
+        (self.conflict * self.missing(i, more) + self.history[i] * more) / TRACK * self.size
+    }
+
+    /// The rooms that a step takes, with how much of each. Those in cells with own pads cost nothing.
+    #[inline]
+    fn step(&self, needs: &Needs, layer: usize, from: usize, (dx, dy): (i32, i32), mut take: impl FnMut(usize, f32)) {
+        let columns = self.cells.columns;
+        let to = (from as i64 + dy as i64 * columns as i64 + dx as i64) as usize;
+        let need = needs.track[self.chip[from].max(self.chip[to]) as usize][layer];
+        match (dx, dy) {
+            (_, 0) => {
+                take(self.room(Room::Right, layer, from.min(to)), need);
+                take(self.room(Room::Aside, layer, from), need / 2.0);
+                take(self.room(Room::Aside, layer, to), need / 2.0);
+            }
+            (0, _) => {
+                take(self.room(Room::Below, layer, from.min(to)), need);
+                take(self.room(Room::Down, layer, from), need / 2.0);
+                take(self.room(Room::Down, layer, to), need / 2.0);
+            }
+            _ => {
+                // It goes through the corner between four cells.
+                let half = need * std::f32::consts::FRAC_1_SQRT_2;
+                let (x, y) = ((from % columns).min(to % columns), (from / columns).min(to / columns));
+                let corner = y * columns + x;
+                take(self.room(Room::Right, layer, corner), half);
+                take(self.room(Room::Right, layer, corner + columns), half);
+                take(self.room(Room::Below, layer, corner), half);
+                take(self.room(Room::Below, layer, corner + 1), half);
+            }
+        }
+    }
+
+    /// The rooms on all layers that a via in a cell takes.
+    #[inline]
+    fn via(&self, needs: &Needs, cell: usize, mut take: impl FnMut(usize, f32)) {
+        take(self.vias(cell), 1.0);
+        let half = needs.via[self.chip[cell] as usize] / 2.0;
+        for &l in &self.used {
+            take(self.room(Room::Right, l, cell), half);
+            take(self.room(Room::Below, l, cell), half);
+            if cell % self.cells.columns > 0 {
+                take(self.room(Room::Right, l, cell - 1), half);
+            }
+            if cell >= self.cells.columns {
+                take(self.room(Room::Below, l, cell - self.cells.columns), half);
+            }
+        }
+    }
+
+    /// The cheapest way from one of some nodes to one of others, and which of these it is.
+    fn find(&mut self, needs: &Needs, starts: &[(u32, f32)], ends: &HashMap<u32, (usize, f32)>) -> Option<(Vec<u32>, usize)> {
+        const STEPS: [(i32, i32); 8] = [(1, 0), (0, 1), (-1, 0), (0, -1), (1, 1), (-1, 1), (-1, -1), (1, -1)];
+        let (n, columns, rows) = (self.cells.count(), self.cells.columns, self.cells.rows);
+        self.search += 1;
+        let search = self.search;
+        let place = |i: usize| (i % n % columns, i % n / columns);
+        let (mut from, mut to) = ((usize::MAX, usize::MAX), (0, 0));
+        for (x, y) in ends.keys().map(|&i| place(i as usize)) {
+            (from, to) = ((from.0.min(x), from.1.min(y)), (to.0.max(x), to.1.max(y)));
+        }
+        let size = self.size;
+        let left = |i: usize| {
+            let (x, y) = place(i);
+            let dx = from.0.saturating_sub(x).max(x.saturating_sub(to.0)) as f32;
+            let dy = from.1.saturating_sub(y).max(y.saturating_sub(to.1)) as f32;
+            size * (dx.max(dy) + (std::f32::consts::SQRT_2 - 1.0) * dx.min(dy))
+        };
+        let mut heap = std::mem::take(&mut self.heap);
+        heap.clear();
+        // Whole numbers have an order.
+        let key = |cost: f32| std::cmp::Reverse((cost * 1024.0) as u32);
+        for &(i, cost) in starts {
+            let node = &mut self.nodes[i as usize];
+            if node.2 != search || cost < node.0 {
+                *node = (cost, START, search);
+                heap.push((key(cost + left(i as usize)), i));
+            }
+        }
+        let mut best: (f32, u32) = (f32::INFINITY, START);
+        let mut vias_seen: HashMap<usize, f32> = HashMap::new();
+        while let Some((total, i)) = heap.pop() {
+            let cost = self.nodes[i as usize].0;
+            if total < key(cost + left(i as usize)) {
+                continue;
+            }
+            if total <= key(best.0) {
+                break;
+            }
+            if let Some(end) = ends.get(&i) && cost + end.1 < best.0 {
+                best = (cost + end.1, i);
+            }
+            let (layer, cell) = (i as usize / n, i as usize % n);
+            let (x, y) = place(i as usize);
+            let prices = needs.costs.layers[layer];
+            if needs.barred >> layer & 1 == 0 {
+                for (dx, dy) in STEPS {
+                    let (tx, ty) = (x as i32 + dx, y as i32 + dy);
+                    if tx < 0 || ty < 0 || tx as usize >= columns || ty as usize >= rows {
+                        continue;
+                    }
+                    let there = ty as usize * columns + tx as usize;
+                    let is_slanted = dx != 0 && dy != 0;
+                    // Between balls there are only straight lanes.
+                    if is_slanted && [cell, there, y * columns + tx as usize, ty as usize * columns + x].iter().any(|&c| self.chip[c] > 0) {
+                        continue;
+                    }
+                    let to = layer * n + there;
+                    let long = if is_slanted { std::f32::consts::SQRT_2 * prices[2] } else { prices[usize::from(dx == 0)] };
+                    let mut now = cost + size * long;
+                    let old = self.nodes[to];
+                    if old.2 == search && old.0 <= now {
+                        continue;
+                    }
+                    if !needs.own.contains(&i) && !needs.own.contains(&(to as u32)) {
+                        self.step(needs, layer, cell, (dx, dy), |room, more| now += self.price(room, more));
+                    }
+                    if old.2 != search || now < old.0 {
+                        self.nodes[to] = (now, i, search);
+                        heap.push((key(now + left(to)), to as u32));
+                    }
+                }
+            }
+            if !needs.no_vias && vias_seen.get(&cell).is_none_or(|&c| cost < c) {
+                vias_seen.insert(cell, cost);
+                let mut now = cost;
+                // Its via has a price of its own, and one that is not there cannot be had.
+                let is_own = self.used.iter().chain([&0, &(self.layers - 1)]).any(|&l| needs.own.contains(&((l * n + cell) as u32)));
+                if self.all[self.vias(cell)] == 0.0 && !is_own {
+                    continue;
+                }
+                let steps_to_mm = self.size / self.cells.each as f32;
+                now += needs.costs.via * steps_to_mm;
+                self.via(needs, cell, |room, more| {
+                    now += if room >= self.vias(0) {
+                        let missing = (self.taken[room] + more - self.all[room].max(if is_own { 1.0 } else { 0.0 })).max(0.0);
+                        self.conflict * 2.0 * missing + self.history[room]
+                    } else {
+                        self.price(room, more)
+                    };
+                });
+                for &l in self.used.iter().filter(|&&l| l != layer && needs.barred >> l & 1 == 0) {
+                    let to = l * n + cell;
+                    let old = self.nodes[to];
+                    if old.2 != search || now < old.0 {
+                        self.nodes[to] = (now, i, search);
+                        heap.push((key(now + left(to)), to as u32));
+                    }
+                }
+            }
+        }
+        self.heap = heap;
+        if best.1 == START {
+            return None;
+        }
+        let mut way = vec![best.1];
+        while let (_, before, _) = self.nodes[way[way.len() - 1] as usize] && before != START {
+            way.push(before);
+        }
+        Some((way, ends[&best.1].0))
+    }
+
+    /// The ways of a net between all places where it has to get, and the rooms that they take.
+    fn route(&mut self, needs: &Needs) -> (Vec<Vec<u32>>, Vec<(usize, f32)>) {
+        let n = self.cells.count();
+        let (mut ways, mut rooms) = (Vec::new(), Vec::new());
+        let mut left: Vec<usize> = (1..needs.ends.len()).collect();
+        let mut reached = needs.ends[0].clone();
+        while !left.is_empty() {
+            let mut ends: HashMap<u32, (usize, f32)> = HashMap::new();
+            for &e in &left {
+                for &(node, cost) in &needs.ends[e] {
+                    let known = ends.entry(node).or_insert((e, cost));
+                    if cost < known.1 {
+                        *known = (e, cost);
+                    }
+                }
+            }
+            let Some((way, end)) = self.find(needs, &reached, &ends) else { break };
+            let mut took = Vec::new();
+            for w in way.windows(2) {
+                let (a, b) = (w[0] as usize, w[1] as usize);
+                if a / n != b / n {
+                    self.via(needs, a % n, |room, more| took.push((room, more)));
+                } else {
+                    let columns = self.cells.columns as i64;
+                    let off = (b % n) as i64 - (a % n) as i64;
+                    let dy = ((b % n) as i64 / columns - (a % n) as i64 / columns) as i32;
+                    self.step(needs, a / n, a % n, ((off - dy as i64 * columns) as i32, dy), |room, more| took.push((room, more)));
+                }
+            }
+            took.iter().for_each(|&(room, more)| self.taken[room] += more);
+            rooms.extend(took);
+            reached.extend(way.iter().map(|&i| (i, 0.0)));
+            // From the pin itself it goes on, too.
+            reached.extend(&needs.ends[end]);
+            left.retain(|&e| e != end);
+            ways.push(way);
+        }
+        (ways, rooms)
+    }
+}
+
+/// Makes the plan for some nets. `costs` says what steps and vias cost each of them.
+pub fn plan(task: &Task, maps: &Maps, nets: &[u32], costs: impl Fn(u32) -> Costs, say: impl Fn(String)) -> Overview {
+    const ROUNDS: usize = 40;
+    let mut planner = Planner::new(task, maps);
+    let n = planner.cells.count();
+    let grid = &maps.grid;
+    let cell_of = |p: Vec2| {
+        let i = grid.nearest(p);
+        planner.cells.at(i % grid.columns, i / grid.columns) as u32
+    };
+    let mut chips: Vec<Vec2> = Vec::new();
+    task.sites.iter().for_each(|s| if s.chip as usize == chips.len() { chips.push(s.at) });
+    let every = (1u32 << task.layers.len()) - 1;
+    let mm = |v: f64| (v / MM) as f32;
+    let needs_of = |net: u32| {
+        let own = &task.nets[net as usize];
+        let (class, c) = (&task.classes[own.class], own.class);
+        let open = (0..task.layers.len()).map(|l| mm(own.width[l] + task.usual_gap(c, c, 1 << l).track)).collect();
+        let below = chips.iter().map(|&at| (0..task.layers.len()).map(|l| mm(own.neck[l] + task.gap_at([c; 2], 1 << l, at).track)).collect());
+        let small = class.small_via.unwrap_or(class.via);
+        let via = std::iter::once(mm(class.via.width + task.usual_gap(c, c, every).via)).chain(chips.iter().map(|&at| mm(small.width + task.gap_at([c; 2], every, at).via))).collect();
+        let mut groups: Vec<(u32, Vec<(u32, f32)>)> = Vec::new();
+        let mut cells = HashSet::new();
+        for &p in &own.pins {
+            let pin = &task.pins[p as usize];
+            let mut nodes = Vec::new();
+            if pin.gates.is_empty() {
+                let here = cell_of(pin.center);
+                for l in (0..task.layers.len()).filter(|&l| pin.layers() >> l & 1 == 1) {
+                    nodes.push(((l * n) as u32 + here, 0.0));
+                }
+                cells.extend(nodes.iter().map(|n| n.0));
+            } else {
+                nodes.extend(pin.gates.iter().map(|g| ((g.layer * n) as u32 + cell_of(g.at), mm(g.cost()))));
+            }
+            match groups.iter_mut().find(|g| g.0 == pin.group) {
+                Some(g) => g.1.extend(nodes),
+                None => groups.push((pin.group, nodes)),
+            }
+        }
+        Needs { net, track: std::iter::once(open).chain(below).collect(), via, costs: costs(net), barred: own.barred, no_vias: own.no_vias, ends: groups.into_iter().map(|g| g.1).collect(), own: cells }
+    };
+    // Supplies go down to their planes right beside each pad.
+    let supplies: Vec<u32> = nets.iter().copied().filter(|&n| !task.nets[n as usize].planes.is_empty()).collect();
+    let mut wanted: Vec<Needs> = nets.iter().copied().filter(|&n| task.nets[n as usize].planes.is_empty()).map(needs_of).filter(|n| n.ends.len() > 1).collect();
+    let mut fixed = Vec::new();
+    for needs in supplies.iter().map(|&n| needs_of(n)) {
+        let own = &task.nets[needs.net as usize];
+        let layers = own.planes.iter().fold(0, |all, &p| all | task.planes[p as usize].layers);
+        for pin in own.pins.iter().map(|&p| &task.pins[p as usize]).filter(|p| p.is_pad && p.layers() & layers == 0) {
+            planner.via(&needs, cell_of(pin.center) as usize, |room, more| fixed.push((room, more)));
+        }
+    }
+    let far = |n: &Needs| {
+        let at = |e: &Vec<(u32, f32)>| (e[0].0 as usize % n_of(&planner) % planner.cells.columns, e[0].0 as usize % n_of(&planner) / planner.cells.columns);
+        let all: Vec<(usize, usize)> = n.ends.iter().filter(|e| !e.is_empty()).map(at).collect();
+        let span = |v: Vec<usize>| v.iter().max().unwrap_or(&0) - v.iter().min().unwrap_or(&0);
+        span(all.iter().map(|a| a.0).collect()) + span(all.iter().map(|a| a.1).collect())
+    };
+    wanted.sort_by_cached_key(|n| (far(n), n.net));
+    fixed.iter().for_each(|&(room, more)| planner.taken[room] += more);
+    // What supplies take anyway is nobody's fault.
+    let mut found: Vec<(Vec<Vec<u32>>, Vec<(usize, f32)>)> = Vec::new();
+    for needs in &wanted {
+        let way = planner.route(needs);
+        found.push(way);
+    }
+    let mut best: (f32, Vec<Vec<Vec<u32>>>) = (f32::INFINITY, Vec::new());
+    for round in 1..=ROUNDS {
+        let missing: Vec<f32> = (0..planner.all.len()).into_par_iter().map(|i| if planner.taken[i] > 0.0 { planner.missing(i, 0.0) } else { 0.0 }).collect();
+        let sum: f32 = missing.iter().sum();
+        let again: Vec<usize> = (0..wanted.len()).filter(|&i| found[i].1.iter().any(|&(room, _)| missing[room] > 0.02)).collect();
+        let vias: usize = found.iter().flat_map(|f| &f.0).map(|w| w.windows(2).filter(|s| s[0] as usize / n != s[1] as usize / n).count()).sum();
+        let open: usize = wanted.iter().zip(&found).map(|(w, f)| w.ends.len() - 1 - f.0.len()).sum();
+        say(format!("overview, round {round}: {} of {} nets where there is no room, {sum:.0} mm of it missing, {vias} vias, {open} open", again.len(), wanted.len()));
+        if sum < best.0 {
+            best = (sum, found.iter().map(|f| f.0.clone()).collect());
+        }
+        if again.is_empty() || round == ROUNDS {
+            break;
+        }
+        for (i, m) in missing.iter().enumerate().filter(|m| *m.1 > 0.0) {
+            planner.history[i] += 0.5 * m.min(1.0);
+        }
+        planner.conflict = (planner.conflict * 1.3).min(50.0);
+        for i in again {
+            for &(room, more) in &found[i].1 {
+                planner.taken[room] -= more;
+            }
+            found[i] = planner.route(&wanted[i]);
+        }
+    }
+    let ways = wanted.iter().zip(best.1).map(|(w, ways)| (w.net, widened(&planner.cells, planner.layers, w, &ways))).collect();
+    Overview { layers: planner.layers, cells: planner.cells, ways }
+}
+
+fn n_of(p: &Planner<'_>) -> usize {
+    p.cells.count()
+}
+
+/// The cells of some ways and those right around them. Around its pins, a net may go where it wants.
+fn widened(cells: &Cells, layers: usize, needs: &Needs, ways: &[Vec<u32>]) -> Vec<u32> {
+    let (n, columns, rows) = (cells.count(), cells.columns, cells.rows);
+    let mut out = HashSet::new();
+    let mut add = |layer: usize, cell: usize| {
+        let (x, y) = (cell % columns, cell / columns);
+        for (x, y) in (y.saturating_sub(1)..(y + 2).min(rows)).flat_map(|y| (x.saturating_sub(1)..(x + 2).min(columns)).map(move |x| (x, y))) {
+            out.insert((layer * n + y * columns + x) as u32);
+        }
+    };
+    for way in ways {
+        for (k, &i) in way.iter().enumerate() {
+            let (layer, cell) = (i as usize / n, i as usize % n);
+            add(layer, cell);
+            if way.get(k + 1).is_some_and(|&b| b as usize / n != layer) {
+                add(layers, cell);
+            }
+        }
+    }
+    for &(i, _) in needs.ends.iter().flatten() {
+        add(i as usize / n, i as usize % n);
+    }
+    let mut out: Vec<u32> = out.into_iter().collect();
+    out.sort_unstable();
+    out
+}
