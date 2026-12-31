@@ -45,8 +45,9 @@ fn years(ages: &Ages, name: &str, habits: &Habits) -> f64 {
     }
 }
 
-/// The sheet of the Panasonic JW has 30,000 switchings at 10 A, and at 5 A at least 100,000. What flows here
-/// is found by closing the contact in the simulation.
+/// The sheet of the Panasonic JW has 30,000 switchings at 10 A, and at 5 A at least 100,000. Of what the rule gains
+/// from less current only a part is counted, so that nobody is promised too much. What flows here is found by closing
+/// the contact in the simulation.
 #[test]
 fn a_relay_lasts_as_its_current_lets_it() {
     let of = |ohms: &str, fields: &[(&str, &str)]| {
@@ -58,8 +59,8 @@ fn a_relay_lasts_as_its_current_lets_it() {
     };
     let half = of("2.4", &[]);
     let known = age(&half, "K1").known.as_ref().unwrap();
-    assert!(known.under.ends_with("as simulated"), "{known:?}");
-    close(times(&half, "K1"), 100_000.0, 0.05);
+    assert!(known.under.contains("as simulated. Counted for neither a motor nor a lamp"), "{known:?}");
+    close(times(&half, "K1"), 60_600.0, 0.02);
     // Nothing lasts longer than its spring.
     close(times(&of("1k", &[("Life", "30000 at 10 A, 50000 mechanical")]), "K1"), 50e3, 1e-6);
     let too_much = of("0.6", &[]);
@@ -67,7 +68,7 @@ fn a_relay_lasts_as_its_current_lets_it() {
     assert!(why.contains("made for 10 A"), "{why}");
     // What a person says counts more than what is found, and a motor wears contacts more.
     let [plain, motor] = ["5 A", "5 A motor"].map(|s| times(&of("1k", &[("Switches", s)]), "K1"));
-    close(plain, 100_000.0, 0.05);
+    close(plain, 60_600.0, 0.01);
     assert!(motor < 0.7 * plain, "{motor} and {plain}");
     let used = of("2.4", &[("Used", "100 a day")]);
     let habits = Habits::default();
@@ -83,17 +84,21 @@ fn a_relay_lasts_as_its_current_lets_it() {
     }
 }
 
-/// Sparks of direct current last longer above 30 V, which no rule here knows. So it is said.
+/// Sparks of direct current last longer above 30 V, which no rule here knows. So there is a number only if the data
+/// sheet has one for as many volts.
 #[test]
-fn a_relay_with_much_direct_current_says_so() {
-    let life = [("Life", "100000 at 10 A")];
-    let of = |rail: &str| {
+fn a_relay_with_much_direct_current_needs_a_number_for_it() {
+    let of = |rail: &str, life: &str| {
+        let life = [("Life", life)];
         let nets = |part: String| part.replace("+12V", &format!("+{rail}"));
         let own = ages(&[plug(rail), nets(relay("SRD-12VDC-SL-C", "/COIL", &life)), resistor("R1", "48", "/WORK", "GND")]);
-        age(&own, "K1").known.clone().unwrap().under
+        age(&own, "K1").known.as_ref().map(|_| times(&own, "K1")).map_err(String::clone)
     };
-    assert!(of("48V").contains("48 V of direct current"), "{}", of("48V"));
-    assert!(!of("12V").contains("direct"));
+    let why = of("48V", "100000 at 10 A 250 V AC").unwrap_err();
+    assert!(why.contains("48 V of direct current") && why.contains("Life = 100000 at 0.3 A 48 V DC"), "{why}");
+    assert!(of("48V", "100000 at 10 A, 100000 at 10 A 30 V DC").is_err());
+    close(of("48V", "100000 at 10 A, 20000 at 1 A 60 V DC").unwrap(), 20_000.0, 0.03);
+    assert!(of("12V", "100000 at 10 A, 20000 at 1 A 60 V DC").unwrap() > 100_000.0);
 }
 
 /// Without anything that hangs on it, the most that it is made for is taken, and that is said.
@@ -120,6 +125,7 @@ fn a_coin_cell_gets_empty_as_in_its_sheet() {
     let own = ages(&[two("Battery:BatteryHolder_Keystone_3034_1x20mm", "BT1", "CR2032", "+3V0", "GND"), resistor("R1", "15k", "+3V0", "GND")]);
     let hours = |habits: &Habits| years(&own, "BT1", habits) * 8766.0;
     // For so small a current more is in it than the 225 mAh that are told, so this is 7 % too short.
+    assert!(hours(&Habits::default()) < 1200.0);
     close(hours(&Habits::default()), 1200.0, 0.07);
     // It gives nothing while the board is off.
     let half = Habits { hours: 12.0, ..Habits::default() };

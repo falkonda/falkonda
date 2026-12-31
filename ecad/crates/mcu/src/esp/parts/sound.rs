@@ -2,7 +2,6 @@
 //! wire that says which side is meant, and one with the numbers, which it takes from memory by itself.
 //! Listening and quick pulses (PDM) are missing.
 
-use super::super::model::Model;
 use super::{HZ, Parts, base, carrier, due};
 use crate::esp::space::Space;
 use crate::{Stop, Tones};
@@ -61,7 +60,7 @@ impl Parts {
 
     /// Ticks of its clock, from the source and a division that isn't whole.
     fn sound_clock(&self, u: usize) -> f64 {
-        if self.model() == Model::First {
+        if self.model().is_older() {
             return self.older_sound_clock(u);
         }
         let conf = self.get(base::CLOCKS + CLOCKS[u]);
@@ -101,7 +100,7 @@ impl Parts {
         let skips = self.has(BASES[u] + 0x54, 20);
         // With one number for all, the others are only told what the first one is.
         let takes = |k: u32| if is_mono { k == enabled.trailing_zeros() } else { skips || is_on(k) };
-        let is_first = self.model() == Model::First;
+        let is_first = self.model().is_older();
         let size = match shape.bits {
             0..=16 if is_first => 2,
             _ if is_first => 4,

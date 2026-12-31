@@ -68,7 +68,7 @@ impl Parts {
     /// Whether the bytes come out of memory or go there by themselves. The first ESP32 does that if a list waits.
     fn is_carried(&self, u: usize, is_out: bool) -> bool {
         match self.model() {
-            Model::First => self.carrier.runs(u, is_out),
+            Model::First | Model::S2 => self.carrier.runs(u, is_out),
             _ => self.has_bus(u, 0x30, if is_out { 28 } else { 27 }),
         }
     }
@@ -78,7 +78,7 @@ impl Parts {
         let ctrl = self.get(BASES[u] + 0x08);
         let length = (self.get(BASES[u] + 0x1C) & 0x3_FFFF) + 1;
         // The first ESP32 has another number for what comes in.
-        let is_first = self.model() == Model::First;
+        let is_first = self.model().is_older();
         let length_into = if is_first { (self.get(BASES[u] + 0xF4) & 0x3_FFFF) + 1 } else { length };
         let is = |bit: u32| user >> bit & 1 != 0;
         let lanes = |two: bool, four: bool| {
