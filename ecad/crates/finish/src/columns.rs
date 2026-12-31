@@ -25,7 +25,7 @@ pub fn field_names(board: &Board) -> Vec<String> {
     let mut all: BTreeMap<&str, usize> = BTreeMap::new();
     for f in &board.footprints {
         for (name, value) in f.texts.iter().filter_map(|t| Some((t.field.as_ref()?, &t.text))) {
-            let is_usual = matches!(&**name, "Reference" | "Value" | "Footprint") || name.starts_with("ki_");
+            let is_usual = matches!(&**name, "Reference" | "Value" | "Footprint") || name.starts_with("ki_") || **name == *"Model box";
             if !is_usual && !value.is_empty() {
                 *all.entry(name).or_default() += 1;
             }
