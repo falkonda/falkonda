@@ -1301,7 +1301,7 @@ fn a_review_tells_good_places_from_bad_ones() {
     board.edit("Place", |e| best.apply(e)).unwrap();
     let good = review(&board, Roles::of(&board));
     // Ten parts on 40 x 30 mm: how empty the board is does not count here.
-    let placed = review::Review { checks: good.checks.iter().filter(|c| c.habit != Habit::Size).cloned().collect() };
+    let placed = review::Review { checks: good.checks.iter().filter(|c| c.habit != Habit::Size).cloned().collect(), ..Default::default() };
     assert!(placed.points() > 9.0, "{good:#?}");
     // A capacitor far away from its pin, at the edge.
     let c1 = node(&board, "C1");

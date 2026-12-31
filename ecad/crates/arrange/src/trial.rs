@@ -60,7 +60,7 @@ impl Trial {
     /// The same together with the area of a new board: people pay for that and not for tracks, so these may
     /// grow twice as much as the area shrinks.
     fn worth(&self) -> f64 {
-        let habits = (1.0 + POINT * (10.0 - self.points)) * self.price;
+        let habits = (1.0 + POINT * (10.0 - self.points)) * (1.0 + self.price);
         match area(&self.proposal) {
             0.0 => self.cost() * habits,
             area => self.cost().sqrt() * with_names(area, self.astray) * habits,

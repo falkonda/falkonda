@@ -37,6 +37,8 @@ const ROOM: f64 = 6.0;
 /// So many degrees more make a sensor wrong, and so many cost a capacitor half of its life.
 const WRONG: f64 = 2.0;
 const WARM: f64 = 10.0;
+/// So many degrees at the edge of a part are a mistake of the simulation.
+const UNBELIEVABLE: f64 = 200.0;
 /// Nobody asks for more than this because of warmth, in millimetres, as boards end before.
 const FARTHEST: f64 = 60.0;
 
@@ -366,6 +368,10 @@ fn warmth(board: &Board, roles: &Roles, parts: &[Part], known: &Known, belongs: 
         let hours = known.ages.get(&i);
         let limit = if is_sensor { WRONG } else if hours.is_some() { WARM } else { continue };
         for (hot, &watts) in (0u32..).zip(&known.watts).filter(|(o, w)| *o != i && is_there(*o) && !belongs(i, *o) && **w > 0.0) {
+            // Nothing gets so hot. The simulation takes a wrong value for something there, and says so about the part itself.
+            if spread.degrees(watts, half(hot)) > UNBELIEVABLE {
+                continue;
+            }
             // Side by side is the worst that can be.
             if roles.parts[hot as usize].kind == Kind::Connector || spread.degrees(watts, half(hot) + half(i)) < limit {
                 continue;
@@ -448,9 +454,9 @@ fn loses(d: &Distance, is: f64, [own, other]: &[String; 2], spread: &Spread) -> 
     }
 }
 
-/// How much more a layout may cost that gives up less, see [`Distance::price`].
+/// By how many times more a layout may cost that gives up less, see [`Distance::price`].
 pub(crate) fn price(all: &[Kept]) -> f64 {
-    1.0 + all.iter().map(|k| k.price).sum::<f64>().min(6.0)
+    all.iter().map(|k| k.price).sum::<f64>().min(6.0)
 }
 
 /// All distances of a finished board, those that are not kept first. `roles` are best made with the schematic, see

@@ -129,7 +129,7 @@ pub struct Check {
 pub struct Review {
     /// Only habits that there is something to say about.
     pub checks: Vec<Check>,
-    /// How many times as large or as long everything else may be for a layout that gives up less of the distances.
+    /// By how much everything else may be larger or longer for a layout that keeps to all distances, as a share.
     pub(crate) price: f64,
 }
 
