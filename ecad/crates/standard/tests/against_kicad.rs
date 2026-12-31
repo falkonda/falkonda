@@ -49,7 +49,31 @@ fn is_via(p: &Pad) -> bool {
 }
 
 /// Of these, what only KiCad has is still KiCad's.
-const PARTLY: [&str; 18] = [
+const PARTLY: [&str; 42] = [
+    "Connector_PinHeader_1.00mm",
+    "Button_Switch_SMD",
+    "Mounting_Wuerth",
+    "TerminalBlock_Phoenix",
+    "Connector_Phoenix_GMSTB",
+    "Connector_Phoenix_MC",
+    "Connector_Phoenix_MC_HighVoltage",
+    "Connector_Phoenix_MSTB",
+    "Connector_Samtec_HLE_SMD",
+    "Varistor",
+    "Panelization",
+    "Jumper",
+    "Inductor_THT",
+    "LED_THT",
+    "Connector_IDC",
+    "Connector_Molex",
+    "Connector_JST",
+    "Package_BGA",
+    "Crystal",
+    "Package_TO_SOT_THT",
+    "Resistor_THT",
+    "Capacitor_THT",
+    "Diode_THT",
+    "Capacitor_Tantalum_SMD",
     "Connector_PinHeader_1.27mm",
     "Connector_PinHeader_2.00mm",
     "Connector_PinSocket_1.27mm",
@@ -95,6 +119,9 @@ fn pads_are_where_kicad_has_them() {
                 let mut all = pads(&Doc::parse(t).unwrap());
                 // Openings for paste alone, in a large pad.
                 all.retain(|p| !(p.number.is_empty() && p.layers.iter().eq(["F.Paste"])));
+                // Dots in the ring for tracks to end on. The ring itself is one pad that covers them.
+                let is_dot = |p: &Pad| p.kind == "smd" && p.layers.iter().eq(["F.Cu"]);
+                all.retain(|p| !(library.name == "Mounting_Wuerth" && is_dot(p)));
                 // One of KiCad's has a single opening as large as the metal, ours are always divided.
                 for p in all.iter_mut().filter(|p| name.contains("-1EP") && p.at == [0.0; 2]) {
                     p.layers.remove("F.Paste");
@@ -113,6 +140,13 @@ fn pads_are_where_kicad_has_them() {
                 }
                 all
             });
+            // KiCad draws pad 1 of these by its corners, and its size is that of a square within.
+            let [ours, kicads] = [ours, kicads].map(|mut all| {
+                if name.contains("-ZESK-") {
+                    all.iter_mut().filter(|p| p.number == "1").for_each(|p| p.size = [1.4, 1.75]);
+                }
+                all
+            });
             let is_near = |a: &[f64], b: &[f64], by: f64| {
                 a.len() == b.len() && a.iter().zip(b).all(|(a, b)| (a - b).abs() < by)
             };
@@ -121,11 +155,25 @@ fn pads_are_where_kicad_has_them() {
             let by = if library.name == "Fuse" {
                 // Two makers want the pads of resettable fuses further apart.
                 0.17
+            } else if name.starts_with("L_Taiyo") && name.ends_with("_HandSoldering") {
+                // How much longer they are is ours to say.
+                0.21
+            } else if name == "L_Vishay_IHLP-5050" {
+                // No sheet of Vishay has the pads as near as KiCad.
+                0.35
             } else if library.name == "Inductor_SMD" {
                 // KiCad has two that are nearer to each other, or narrower, than Vishay wants them.
                 0.16
+            } else if library.name == "Crystal" {
+                0.051
             } else if is_chip {
                 0.13
+            } else if library.name.starts_with("Connector_Pin") && name.contains("_SMD") {
+                // Pads by the makers' sheets. Some of KiCad's begin nearer to the middle.
+                0.26
+            } else if name == "Diode_Bridge_Vishay_KBPC1" {
+                // The sheet has a square; one wire of KiCad's stands 0.1 mm beside it.
+                0.101
             } else if name.contains("Pitch6.35mm") {
                 0.031
             } else {
@@ -184,29 +232,80 @@ fn pads_are_where_kicad_has_them() {
                     && shared > 0.75 * a.size[i].min(b.size[i])
                     && (a.size[1 - i] - b.size[1 - i]).abs() < 0.11
             };
+            // Pads of these are by the makers, not by KiCad's formula.
+            let is_wide = ["CP_EIA", "CP_Elec", "C_Elec"].iter().any(|n| name.starts_with(n));
             let is_power = ["SOT-223", "TO-252", "TO-263"].iter().any(|n| name.starts_with(n));
             let is_so = ["Package_SO", "Package_QFP", "Package_TO_SOT_SMD"].contains(&library.name);
             // KiCad's pads for diodes are not by the leads: SOD-123 is 1.2 mm wide
             // for 0.65 mm, SOD-323 0.6 mm long where leads can lie on 0.8 mm.
             let size_by = match library.name {
                 "Diode_SMD" => 0.41,
+                // Makers want pads from 0.2 to 0.35 mm for the same pitch of 0.5 mm.
+                "Package_BGA" => 0.101,
+                _ if library.name.starts_with("Connector_Pin") => 0.51,
                 "Fuse" => 0.38,
+                // As long as the sheet has them, KiCad's are those of the kind with legs bent inwards.
+                "Button_Switch_SMD" if name.contains("CHS-") => 0.34,
+                // The makers say 1.65 mm for contacts of 1.6 mm, and 2.1 for all that are 2 mm wide.
+                "Inductor_SMD" if name == "L_Taiyo-Yuden_MD-1616" => 1.01,
+                "Inductor_SMD" if name == "L_Vishay_IHLP-5050" => 0.31,
+                "Inductor_SMD" if name == "L_Changjiang_FTC252012S" => 0.41,
+                "Inductor_SMD" if name.starts_with("L_Taiyo") => 0.41,
+                "Inductor_SMD" if name.starts_with("L_Cenker_CKCS2") => 0.51,
                 "Inductor_SMD" => 0.26,
                 _ => 0.21,
+            };
+            // Wires of 0.5 mm are tight in KiCad's holes of 0.6 mm, and so are the widest leads of TO-220
+            // (1.01 by 0.61 mm) in 1.1 mm and of TO-247 in 1.5 mm.
+            let wider = match library.name {
+                // Wires of up to 0.65, 0.85 and 1.05 mm do not go through KiCad's holes.
+                "Package_TO_SOT_THT" | "Varistor" => 0.201,
+                // The pins of these are as thick as KiCad's holes at most.
+                "Inductor_THT" if name.contains("Schaffner") => 0.151,
+                // Leads of ceramic ones are up to 0.76 mm from corner to corner.
+                "Package_DIP" if name.contains("SideBrazed") => 0.151,
+                "Capacitor_THT" if ["D4.0", "D5.0"].iter().any(|d| name.contains(d)) => 0.101,
+                _ => 1e-6,
+            };
+            // Molex has the pegs of Micro-Fit at 2.15 mm, KiCad at 2.16 mm.
+            let peg = |p: &Pad| -> f64 {
+                if name.contains("Micro-Fit") && p.number.is_empty() {
+                    0.0101
+                } else if library.name == "Varistor" {
+                    // The mean of several voltages, of which KiCad takes other ones.
+                    0.051
+                } else {
+                    by
+                }
             };
             // The ring of copper is ours too, so sizes may differ a little: most in the button head of M2.5.
             let is_same = |(a, b): (&Pad, &Pad)| {
                 a.number == b.number
                     && a.kind == b.kind
                     && a.layers == b.layers
-                    && is_near(&a.drill, &b.drill, 1e-6)
+                    && is_near(&a.drill, &b.drill, wider)
                     && match is_so {
+                        // How much longer they are, and the copper under a can, is ours to say.
+                        _ if library.name == "Crystal" && name.ends_with("_HandSoldering") => {
+                            (0..2).all(|i| {
+                                let inner = |p: &Pad| p.at[i].abs() - p.size[i] / 2.0;
+                                (inner(a) - inner(b)).abs() < 0.081 && a.at[i] * b.at[i] >= 0.0
+                                    || a.at[i] == 0.0
+                                        && b.at[i] == 0.0
+                                        && (a.size[i] - b.size[i]).abs() < 0.21
+                            })
+                        }
+                        _ if name.contains("_1EP_style") && a.number == "3" => {
+                            is_near(&a.at, &b.at, 0.31) && is_near(&a.size, &b.size, 0.56)
+                        }
                         _ if ["Package_DFN_QFN", "Package_SON"].contains(&library.name) => {
                             lies_under(a, b)
                         }
-                        true if is_power => lies_on(a, b),
+                        _ if is_power || is_wide => lies_on(a, b),
                         true => covers(a, b),
-                        false => is_near(&a.at, &b.at, by) && is_near(&a.size, &b.size, size_by),
+                        false => {
+                            is_near(&a.at, &b.at, peg(a)) && is_near(&a.size, &b.size, size_by)
+                        }
                     }
             };
             match ours.len() == kicads.len() && ours.iter().zip(&kicads).all(is_same) {

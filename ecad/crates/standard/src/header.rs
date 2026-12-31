@@ -5,7 +5,11 @@
 //! - 2.00 mm: pins of 0.5 mm, holes of 0.8 mm, plastic of 2 mm for each row: Adam Tech 2PH, Würth WR-PHD.
 //! - 1.27 mm, two rows: pins of 0.4 mm, holes of 0.65 mm, for sockets 0.7 mm: Harwin M50, whose sockets
 //!   are 0.5 mm longer than n times the pitch. Plastic 3.4 mm wide, sockets 3.0 mm: Würth 622 xxx 211 21
-//!   and 622 xxx 218 21.
+//!   and 622 xxx 218 21. One row has plastic of 2.1 mm: Adam Tech HPH1.
+//! - 1.00 mm: pins of 0.3 mm, holes of 0.5 mm, plastic of 1.3 mm for one row and 2.3 mm for two: GCT BC020,
+//!   BC025 and BC035, Chip Quik HDR100MET40M.
+//! - 2.00 mm, angled: the plastic begins 1.5 mm after the last row, is 2 mm deep, and the pins stand out by
+//!   4 mm: TE 2823090, Adam Tech 2PH1R (3.9 mm).
 
 use crate::draw::{Page, Point, mm};
 use std::fmt::Write;
@@ -21,6 +25,8 @@ struct Grid {
     socket: [Option<f64>; 2],
     /// A socket is so much longer than its row, at each end.
     end: f64,
+    /// Of angled ones: from the last row to the plastic, how deep that is, and the free pins.
+    angled: [f64; 3],
 }
 
 /// The pad leaves a ring of 0.35 mm, and 0.84 mm between two pads. A socket is 2.94 mm longer than its
@@ -33,6 +39,7 @@ const LARGE: Grid = Grid {
     header: [Some(2.54), Some(5.08)],
     socket: [Some(2.54), Some(5.08)],
     end: 1.47,
+    angled: [1.5, 2.54, 6.0],
 };
 /// A ring of 0.27 mm, and 0.65 mm between pads.
 const MIDDLE: Grid = Grid {
@@ -43,6 +50,7 @@ const MIDDLE: Grid = Grid {
     header: [Some(2.0), Some(4.0)],
     socket: [None, None],
     end: 1.0,
+    angled: [1.5, 2.0, 4.0],
 };
 /// A ring of 0.17 mm, for sockets 0.15 mm, and 0.27 mm between pads.
 const SMALL: Grid = Grid {
@@ -50,15 +58,25 @@ const SMALL: Grid = Grid {
     pin: 0.4,
     hole: [0.65, 0.7],
     pad: 1.0,
-    header: [None, Some(3.4)],
+    header: [Some(2.1), Some(3.4)],
     socket: [None, Some(3.0)],
     end: 0.885,
+    angled: [0.0; 3],
+};
+/// A ring of 0.17 mm, and 0.15 mm between pads.
+const TINY: Grid = Grid {
+    pitch: 1.0,
+    pin: 0.3,
+    hole: [0.5, 0.5],
+    pad: 0.85,
+    header: [Some(1.3), Some(2.3)],
+    socket: [None, None],
+    end: 0.5,
+    angled: [0.0; 3],
 };
 
 /// Around connectors, so that a hand can get at them.
 const ROOM: f64 = 0.5;
-/// From the last row to the plastic of an angled one, how deep that is, and the free pins.
-const ANGLED: [f64; 3] = [1.5, 2.54, 6.0];
 const LONGEST: u32 = 40;
 
 #[derive(Clone, Copy, PartialEq)]
@@ -77,7 +95,11 @@ pub(crate) fn sockets() -> Vec<(String, String)> {
 }
 
 pub(crate) fn headers_2_00() -> Vec<(String, String)> {
-    all(&MIDDLE, &[Kind::Upright])
+    all(&MIDDLE, &[Kind::Upright, Kind::Angled])
+}
+
+pub(crate) fn headers_1_00() -> Vec<(String, String)> {
+    all(&TINY, &[Kind::Upright])
 }
 
 pub(crate) fn headers_1_27() -> Vec<(String, String)> {
@@ -106,7 +128,7 @@ fn file(grid: &Grid, kind: Kind, columns: u32, rows: u32, width: f64) -> (String
     let half = pitch / 2.0;
     let (what, way, about) = match kind {
         Kind::Upright => ("PinHeader", "Vertical", "Pin header, upright"),
-        Kind::Angled => ("PinHeader", "Horizontal", "Pin header, angled, pins of 6 mm"),
+        Kind::Angled => ("PinHeader", "Horizontal", "Pin header, angled"),
         Kind::Socket => ("PinSocket", "Vertical", "Socket for a pin header, upright"),
     };
     let name = format!("{what}_{columns}x{rows:02}_P{pitch:.2}mm_{way}");
@@ -118,8 +140,8 @@ fn file(grid: &Grid, kind: Kind, columns: u32, rows: u32, width: f64) -> (String
     // The plastic, from its upper left corner to its lower right one.
     let (from, to): (Point, Point) = match kind {
         Kind::Angled => {
-            let x = last + ANGLED[0];
-            ((x, -half), (x + ANGLED[1], down + half))
+            let x = last + grid.angled[0];
+            ((x, -half), (x + grid.angled[1], down + half))
         }
         Kind::Upright => {
             ((last / 2.0 - width / 2.0, -half), (last / 2.0 + width / 2.0, down + half))
@@ -129,9 +151,13 @@ fn file(grid: &Grid, kind: Kind, columns: u32, rows: u32, width: f64) -> (String
         }
     };
     let left = if kind == Kind::Angled { -half } else { from.0 };
-    let right = if kind == Kind::Angled { to.0 + ANGLED[2] } else { to.0 };
+    let right = if kind == Kind::Angled { to.0 + grid.angled[2] } else { to.0 };
     let (top, bottom) = (from.1 - ROOM, to.1 + ROOM);
     let about = format!("{about}, {columns} x {rows}, pitch {pitch} mm, through the board");
+    let about = match kind {
+        Kind::Angled => format!("{about}, pins of {} mm", grid.angled[2]),
+        _ => about,
+    };
     let tags = if kind == Kind::Socket { "pin socket strip" } else { "pin header strip" };
     let mut page = Page::part(&name, &about, tags, (from.0 + to.0) / 2.0, [top, bottom]);
 

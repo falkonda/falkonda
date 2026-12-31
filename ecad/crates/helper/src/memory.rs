@@ -58,7 +58,7 @@ pub fn add_memory(design: &mut Design, part: usize) -> Result<String, EditError>
             return Err(unfit());
         }
         drawer.ground_pins(memory);
-        let plan = Plan { sheet, things: drawer.things, joins: drawer.joins, names: drawer.names };
+        let plan = Plan { sheet, things: drawer.things, joins: drawer.joins, splits: Vec::new(), names: drawer.names };
         carry_out(design, "Connect the memory", &nets, &[plan])?;
 
         let nets = Nets::new(design);
