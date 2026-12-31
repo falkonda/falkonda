@@ -531,7 +531,7 @@ impl Ui {
     }
 
     pub fn width(&mut self, text: &str, style: TextStyle) -> f32 {
-        self.layout(&names::read(text).text, style).width / self.scale
+        self.layout(&names::read(&ecad_keys::here(text)).text, style).width / self.scale
     }
 
     /// Where the letter at byte `at` starts, from the start of the text.
@@ -542,7 +542,7 @@ impl Ui {
     /// Writes one line in the middle of `area`'s height. What does not fit is cut with dots.
     /// Gives the width that was used.
     pub fn text(&mut self, area: Area, side: Side, text: &str, style: TextStyle) -> f32 {
-        let name = names::read(text);
+        let name = names::read(&ecad_keys::here(text));
         let text = name.text.as_str();
         let mut run = self.layout(text, style);
         let room = area.w * self.scale;

@@ -27,6 +27,7 @@ stands alone, so the window and the `ecad` command use the same code. How they f
 | `tune` | Makes tracks of a whole board as long as its rules and its fast pairs need, with calm shapes where there is room |
 | `autoroute` | Routes whole boards by itself: plans all nets at once, settles their fights, pulls the tracks tight, and says what could not be connected and where |
 | `roles` | What the parts and nets of a board are for, and which parts belong together |
+| `keys` | What keys are called on the computer in use: `Cmd Z` on a Mac |
 | `congest` | A quick estimate of how well the parts can be connected where they stand, for placement |
 | `arrange` | Finds good places for the parts: searches many layouts at once and gives the best few, with a reason for each part. New boards get an outline, connectors at its edge and holes in its corners. Circuits that repeat are laid out alike, also without a repeated sheet, radio parts go under their metal shield, and knobs and connectors stand in rows. The names of the parts go where they can be read. Can route the best few to see which one really is the best |
 | `repeat` | Finds circuits that are on a board several times, by their sheets or their wiring, and lays them out like the finished one: parts, tracks, vias, areas and names |

@@ -80,6 +80,7 @@ ecad-player.workspace = true
 ecad-render = { workspace = true, features = ["card"] }
 ecad-renew.workspace = true
 ecad-roles.workspace = true
+ecad-keys.workspace = true
 ecad-simulate.workspace = true
 ecad-stackup.workspace = true
 ecad-render3d.workspace = true

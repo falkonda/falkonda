@@ -1004,6 +1004,7 @@ dependencies = [
  "ecad-instead",
  "ecad-intent",
  "ecad-isolation",
+ "ecad-keys",
  "ecad-library",
  "ecad-link",
  "ecad-mate",
@@ -1917,6 +1918,10 @@ dependencies = [
  "ecad-signal",
  "serde_json",
 ]
+
+[[package]]
+name = "ecad-keys"
+version = "0.2.0"
 
 [[package]]
 name = "ecad-legacy"
