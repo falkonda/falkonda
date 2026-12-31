@@ -97,6 +97,7 @@ impl Severity {
 
 /// Violations that are only warnings unless the project says otherwise.
 const WARNINGS: &[&str] = &[
+    "generic_warning",
     "holes_co_located",
     "hole_to_hole",
     "track_dangling",
