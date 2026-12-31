@@ -5,7 +5,12 @@
 mod address;
 mod brain;
 mod circuit;
+mod formula;
+mod known;
 mod plan;
 
 pub use brain::{Brain, Esp, Family, Pin};
 pub use plan::{Bus, Device, Job, Plan, Pull, Trouble, Use, brains, plan};
+
+#[cfg(test)]
+mod tried;
