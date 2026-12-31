@@ -60,6 +60,7 @@ How to get a KiCad 11 to compare with: [build-kicad-11](docs/notes/build-kicad-1
 | Libraries | [part-library](docs/notes/part-library.md), [datasheets](docs/notes/datasheets.md) |
 | Files of other programs and old KiCad | [importers](docs/notes/importers.md), [allegro-format](docs/notes/allegro-format.md), [pads-format](docs/notes/pads-format.md), [easyeda-import](docs/notes/easyeda-import.md), [easyeda-pro-format](docs/notes/easyeda-pro-format.md), [old-kicad-files](docs/notes/old-kicad-files.md) |
 | Two versions of a design | [compare-and-merge](docs/notes/compare-and-merge.md) |
+| Remarks and review | [remarks](docs/notes/remarks.md) |
 | Several boards in one product, cables | [products](docs/notes/products.md) |
 | Boards that bend | [rigid-flex](docs/notes/rigid-flex.md) |
 | Factory files, PDF | [schematic-to-factory](docs/notes/schematic-to-factory.md), [panels](docs/notes/panels.md), [probes](docs/notes/probes.md), [copper-balance](docs/notes/copper-balance.md), [back-drilling](docs/notes/back-drilling.md), [fabrication-output](docs/notes/fabrication-output.md) |

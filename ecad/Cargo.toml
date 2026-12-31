@@ -25,6 +25,7 @@ ecad-teardrop = { path = "crates/teardrop" }
 ecad-scene = { path = "crates/scene" }
 ecad-replace = { path = "crates/replace" }
 ecad-render = { path = "crates/render" }
+ecad-remarks = { path = "crates/remarks" }
 ecad-renew = { path = "crates/renew" }
 ecad-fab = { path = "crates/fab" }
 ecad-paper = { path = "crates/paper" }
@@ -44,6 +45,7 @@ ecad-solid = { path = "crates/solid" }
 ecad-models = { path = "crates/models" }
 ecad-space = { path = "crates/space" }
 ecad-step = { path = "crates/step" }
+ecad-u3d = { path = "crates/u3d" }
 ecad-drawing = { path = "crates/drawing" }
 ecad-even = { path = "crates/even" }
 ecad-repeat = { path = "crates/repeat" }

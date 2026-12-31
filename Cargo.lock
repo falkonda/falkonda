@@ -1387,6 +1387,7 @@ dependencies = [
  "ecad-probes",
  "ecad-product",
  "ecad-project",
+ "ecad-remarks",
  "ecad-render",
  "ecad-render3d",
  "ecad-renew",
@@ -1413,6 +1414,7 @@ dependencies = [
  "ecad-together",
  "ecad-trace",
  "ecad-tune",
+ "ecad-u3d",
  "ecad-update",
  "ecad-vna",
  "ecad-wave",
@@ -1691,6 +1693,7 @@ dependencies = [
  "ecad-probes",
  "ecad-product",
  "ecad-project",
+ "ecad-remarks",
  "ecad-render",
  "ecad-renew",
  "ecad-repeat",
@@ -1716,6 +1719,7 @@ dependencies = [
  "ecad-together",
  "ecad-trace",
  "ecad-tune",
+ "ecad-u3d",
  "ecad-update",
  "ecad-vna",
  "ecad-wave",
@@ -2484,6 +2488,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "ecad-remarks"
+version = "0.2.0"
+dependencies = [
+ "ecad-board",
+ "ecad-edit",
+ "ecad-fab",
+ "ecad-geom",
+ "ecad-schematic",
+ "ecad-sexpr",
+ "rayon",
+]
+
+[[package]]
 name = "ecad-render"
 version = "0.2.0"
 dependencies = [
@@ -2877,6 +2894,22 @@ dependencies = [
  "ecad-rules",
  "ecad-sexpr",
  "ecad-shape",
+ "rayon",
+]
+
+[[package]]
+name = "ecad-u3d"
+version = "0.2.0"
+dependencies = [
+ "earcut",
+ "ecad-board",
+ "ecad-drawing",
+ "ecad-fab",
+ "ecad-geom",
+ "ecad-paper",
+ "ecad-poly",
+ "ecad-solid",
+ "ecad-space",
  "rayon",
 ]
 
