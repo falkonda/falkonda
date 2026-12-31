@@ -33,6 +33,8 @@ pub struct EspKind {
     pub model: Model,
     /// Bytes of its flash, if the name tells. Otherwise it is as large as the program needs.
     pub flash: Option<usize>,
+    /// Bytes of the memory beside it (PSRAM), if the name tells of one.
+    pub beside: usize,
 }
 
 impl EspKind {
@@ -54,7 +56,15 @@ impl EspKind {
             digits.parse().ok().filter(|n| [2, 4, 8, 16, 32].contains(n))
         };
         let flash = rest.split(['-', '_']).find_map(size).map(|n: usize| n << 20);
-        Some(EspKind { name: model.name(), model, flash })
+        // `N16R8`, `R2` or `FH4R2`, with the megabytes behind the R.
+        let beside = |w: &str| {
+            let (before, w) = w.split_once('R')?;
+            let is_size = |b: &str| b.is_empty() || b.starts_with(['N', 'H', 'F']) && b.ends_with(|c: char| c.is_ascii_digit());
+            let digits: String = w.chars().take_while(char::is_ascii_digit).collect();
+            digits.parse().ok().filter(|n| is_size(before) && [2, 4, 8, 16, 32].contains(n))
+        };
+        let beside = if model == Model::S3 { rest.split(['-', '_']).find_map(beside).unwrap_or(0) } else { 0 };
+        Some(EspKind { name: model.name(), model, flash, beside: beside << 20 })
     }
 }
 
@@ -105,7 +115,9 @@ impl Esp {
         let wants = if firmware.machine.is_some() { 0 } else { wants.max().unwrap_or(0) };
         let size = kind.flash.unwrap_or_else(|| wants.next_power_of_two().clamp(4 << 20, 16 << 20));
         let flash = image::image(firmware, &kind.model.files(), size)?;
-        Ok(Esp::new(kind.model, &flash, size, quartz))
+        let mut esp = Esp::new(kind.model, &flash, size, quartz);
+        esp.space.beside = Memory::new(kind.beside, 0);
+        Ok(esp)
     }
 
     fn memories(&mut self) -> [&mut Memory; 5] {

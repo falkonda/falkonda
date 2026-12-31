@@ -2,7 +2,7 @@
 //! `esp flash.bin [seconds] [pins] [say TEXT]`. With `pins` every change of a pin is shown. The text is typed
 //! after half a second, with `\n` for the key Enter.
 
-use ecad_mcu::{Esp, EspModel, Stop};
+use ecad_mcu::{Esp, EspKind, EspModel, Stop};
 use std::io::Write;
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -19,7 +19,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         _ => EspModel::C6,
     };
     let size = file.len().next_power_of_two().max(4 << 20);
-    let mut esp = Esp::new(model, &file, size, model.quartz());
+    let mut esp = match args.iter().find(|a| a.starts_with("ESP32")) {
+        // By the name of a module, with all that is in it.
+        Some(name) => {
+            let kind = EspKind::of(name).ok_or("This is no such module.")?;
+            Esp::start(&ecad_mcu::read(&file)?, kind, kind.model.quartz())?
+        }
+        None => Esp::new(model, &file, size, model.quartz()),
+    };
     if shows {
         esp.watch(u128::MAX);
     }

@@ -12,7 +12,13 @@ pub struct Flash {
     busy: u64,
     sends: u64,
     row: u32,
+    /// Registers of the memory beside it, if that has eight data lines.
+    beside: [u8; 9],
 }
+
+/// From the data sheets of an APS6408L: its registers after power. They tell the maker, that it is good, and that it
+/// takes 200 MHz. The size is put in from the real one.
+const REGISTERS: [u8; 9] = [0x09, 0x8D, 0xD0, 0xA0, 0x40, 0, 0, 0, 0x05];
 
 /// Typical times from the data sheet of a W25Q32JV: a page, a sector, half a block, a block, all of it.
 const PAGE: u64 = HZ / 2500;
@@ -22,10 +28,56 @@ const BLOCK: u64 = HZ * 150 / 1000;
 const ALL: u64 = HZ * 10;
 const STATUS: u64 = HZ / 100;
 
+/// The largest memory beside a chip that has only four data lines.
+const SMALL: usize = 2 << 20;
+
 /// What the bus has for the words that go out and come in.
 const WORDS: u32 = 0x58;
 
 impl Parts {
+    /// Does what the memory beside the chip (PSRAM) is told over the same bus. The small one has four data lines and
+    /// commands of a byte, the larger ones eight and two bytes that are the same.
+    fn tell_beside(&mut self, command: u16, at: u32, out: &[u8], count: usize, space: &mut Space) -> Vec<u8> {
+        let size = space.beside.len();
+        if size == 0 {
+            return vec![0xFF; count];
+        }
+        let place = |k: usize| (at as usize + k) % size;
+        if size <= SMALL {
+            return match command as u8 {
+                0x9F => [0x0D, 0x5D, 0x0B, 1, 2, 3, 4, 5].into_iter().cycle().take(count).collect(),
+                0x03 | 0x0B | 0xEB => (0..count).map(|k| space.beside.byte(place(k)) as u8).collect(),
+                0x02 | 0x38 => {
+                    (0..).zip(out).for_each(|(k, b)| space.beside.set_byte(place(k), (*b).into()));
+                    Vec::new()
+                }
+                _ => vec![0xFF; count],
+            };
+        }
+        let registers = &mut self.flash.beside;
+        if registers[1] == 0 {
+            *registers = REGISTERS;
+            // 1, 3, 5 and 7 stand for 4, 8, 16 and 32 MB.
+            registers[2] |= (size.trailing_zeros() as u8).saturating_sub(22) * 2 + 1;
+        }
+        match command {
+            0x4040 => (0..count).map(|k| registers[(at as usize + k) % 9]).collect(),
+            0xC0C0 => {
+                // The maker, the size and what it is made of stay.
+                if let (Some(new), 0 | 4 | 8) = (out.first(), at) {
+                    registers[at as usize] = *new;
+                }
+                Vec::new()
+            }
+            0x0000 | 0x2020 => (0..count).map(|k| space.beside.byte(place(k)) as u8).collect(),
+            0x8080 | 0xA0A0 => {
+                (0..).zip(out).for_each(|(k, b)| space.beside.set_byte(place(k), (*b).into()));
+                Vec::new()
+            }
+            _ => vec![0xFF; count],
+        }
+    }
+
     /// Does what the flash is told, and gives what it answers.
     fn tell_flash(
         &mut self,
@@ -137,13 +189,19 @@ impl Parts {
         if value >> 18 & 1 != 0 {
             let user = self.get(base::FLASH + 0x18);
             let has = |bit: u32| user >> bit & 1 != 0;
-            let command = if has(31) { self.get(base::FLASH + 0x20) as u8 } else { 0 };
+            let command = if has(31) { self.get(base::FLASH + 0x20) as u16 } else { 0 };
             let length = (self.get(base::FLASH + 0x1C) >> 26) + 1;
             // The address stands there as it is; bits of the length beyond it are the mode of the flash.
             let at = if has(30) { near } else { 0 };
             let out = if has(27) { self.words(out_count) } else { Vec::new() };
             let count = if has(28) { in_count } else { 0 };
-            let answer = self.tell_flash(command, at, &out, count, now, space);
+            // The second of its two lines chooses the memory beside the chip.
+            let is_beside = self.get(base::FLASH + 0x34) & 3 == 1;
+            let answer = if is_beside {
+                self.tell_beside(command, if has(30) { address } else { 0 }, &out, count, space)
+            } else {
+                self.tell_flash(command as u8, at, &out, count, now, space)
+            };
             self.answer_words(&answer);
             bits += if has(30) { length } else { 0 };
             bits += if has(29) { (self.get(base::FLASH + 0x1C) & 63) + 1 } else { 0 };
