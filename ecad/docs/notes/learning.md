@@ -54,7 +54,13 @@ CLIMB
   3 / 0.8 is taken for its vias. Weights of its own for each board, chosen by half of the runs and judged by the other half, are no better than one set for all (0.980 and 0.981 against the
   mean of all sets; large boards 0.988 and 0.985). So there is nothing for a network to say here.
 - **On boards that nothing was learned from**, the same seeds with and without:
-TESTS
+  | Boards | Runs | Cost of a layout | Cost of the best of three | Better on | Open | Vias | Track |
+  | --- | --- | --- | --- | --- | --- | --- | --- |
+  | 56 middle ones | 6 each | -3.7 % | -3.7 % | 43 of 54 | 17 (18) | 1,547 (1,660) | 117.3 m (121.5) |
+  | 17 large ones | 3 each | -3.4 % | -3.7 % | 11 of 17 | 10 (13) | 1,895 (1,850) | 80.7 m (83.8) |
+
+  In brackets as it was before. Two of the 56 have nothing that moves. Points went from 9.22 to 9.26 and from 9.21 to 9.25. The router needed a quarter fewer steps on the middle ones. On the large ones it needed 70 % more, all of it in one layout of one board (0609) that left 3 open.
+WHOLE
 
 ## Boards
 - Public boards with a free licence, the list is in [autorouter-contest](autorouter-contest.md). They are not in this repository. Learned from every fourth of the 112 middle ones
