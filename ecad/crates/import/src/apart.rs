@@ -95,6 +95,17 @@ pub fn keep_apart(segments: &mut [Segment], open: &[Pt], parts: &[Rect]) -> Apar
 
     for i in 0..segments.len() {
         let others = Others::of(segments, &nets, open, nets[i]);
+        for at in 0..segments[i].wires.len() {
+            for far in [false, true] {
+                if move_corner(&mut segments[i], at, far, &others) {
+                    tell(&mut out.around, i);
+                }
+            }
+        }
+    }
+
+    for i in 0..segments.len() {
+        let others = Others::of(segments, &nets, open, nets[i]);
         let mut wires = Vec::new();
         for w in std::mem::take(&mut segments[i].wires) {
             let spans = spans(&w, &others);
@@ -133,6 +144,53 @@ pub fn keep_apart(segments: &mut [Segment], open: &[Pt], parts: &[Rect]) -> Apar
         }
     }
     out
+}
+
+/// Two nets may turn at the same place. Moves one of the wires that meet there to the side.
+fn move_corner(own: &mut Segment, at: usize, far: bool, others: &Others) -> bool {
+    let w = own.wires[at];
+    let (corner, end) = if far { (w.to, w.from) } else { (w.from, w.to) };
+    let near = |v: &Wire| is_near(v.from, corner) || is_near(v.to, corner);
+    if own.pins.iter().any(|p| is_near(*p, corner)) || !others.hot.iter().any(|h| is_near(*h, corner)) {
+        return false;
+    }
+    let mut meeting = (0..own.wires.len()).filter(|k| *k != at && touches(&own.wires[*k], corner));
+    let (Some(k), None) = (meeting.next(), meeting.next()) else { return false };
+    let v = own.wires[k];
+    let start = if is_near(v.from, corner) { v.to } else { v.from };
+    let (d, up) = (end - corner, start - corner);
+    let is_straight = |d: Pt| (d.x == 0) != (d.y == 0);
+    if !near(&v) || !is_straight(d) || !is_straight(up) || (d.x == 0) == (up.x == 0) {
+        return false;
+    }
+    let long = up.x.abs().max(up.y.abs());
+    for by in [STEP, STEP / 2, 2 * STEP, -STEP, -STEP / 2] {
+        if by >= long {
+            continue;
+        }
+        let side = pt(up.x.signum() * by, up.y.signum() * by);
+        for part in [0.25, 0.5, 0.75, 0.1, 0.9] {
+            let back = pt((f64::from(d.x) * part) as Nm, (f64::from(d.y) * part) as Nm);
+            let line = [start, corner + side, end - back + side, end - back, end];
+            // What hangs on the wires has to stay on them.
+            let pieces: Vec<Wire> =
+                line.windows(2).map(|p| Wire { from: p[0], to: p[1], ..w }).collect();
+            let hangs = |p: &Pt| touches(&w, *p) || touches(&v, *p);
+            let ends = (0..own.wires.len()).filter(|n| *n != at && *n != k);
+            let ends = ends.flat_map(|n| [own.wires[n].from, own.wires[n].to]);
+            let mut all = ends.chain(own.pins.iter().copied()).filter(hangs);
+            if is_clear(&w, &line[..4], others)
+                && is_clear(&w, &line[3..], others)
+                && all.all(|p| pieces.iter().any(|w| touches(w, p)))
+            {
+                own.wires[k] = pieces[0];
+                own.wires[at] = pieces[1];
+                own.wires.extend(&pieces[2..]);
+                return true;
+            }
+        }
+    }
+    false
 }
 
 /// Places on a wire where a label can be.
@@ -297,6 +355,17 @@ mod tests {
             whole.first().unwrap().from == pt(0, -8 * MM)
                 && whole.last().unwrap().to == pt(0, 8 * MM)
         );
+    }
+
+    #[test]
+    fn a_corner_on_a_corner_moves() {
+        let mut all = [
+            segment("A", &[wire((0, 0), (10, 0)), wire((10, 0), (10, -8))], &[(0, 0), (10, -8)]),
+            segment("B", &[wire((4, 0), (10, 0)), wire((10, 0), (10, 8))], &[(4, 0), (10, 8)]),
+        ];
+        let out = keep_apart(&mut all, &[], &[]);
+        assert!(out.touching.is_empty() && !out.around.is_empty());
+        assert!(!meet(&all[0], &all[1]), "{all:?}");
     }
 
     #[test]

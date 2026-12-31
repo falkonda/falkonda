@@ -7,7 +7,15 @@ use super::{HZ, Parts, base, source};
 
 const MATRIX: u32 = base::MATRIX;
 const MODEM: u32 = 0x600A_D000;
-const RADIOS: [std::ops::Range<u32>; 2] = [0x6004_0000..0x6004_8000, 0x600A_0000..0x600A_5400];
+const RADIOS: [std::ops::Range<u32>; 3] =
+    [0x6004_0000..0x6004_8000, 0x600A_0000..0x600A_1000, 0x600A_2000..0x600A_4000];
+/// The parts of its Bluetooth, and where the ESP32-C6 has them.
+const BLUE: [(u32, u32); 4] = [
+    (0x600A_1000, 0x600A_1000),
+    (0x600A_1800, 0x600A_1800),
+    (0x600A_4000, 0x600A_8800),
+    (0x600A_5000, 0x600A_9400),
+];
 
 const WHOLE: &[Bits] = &[(0, 32, 0)];
 
@@ -37,7 +45,7 @@ const SAME: [(u32, u32); 9] = [
 ];
 
 /// A source of interrupts, and what the ESP32-C6 has for it.
-const SOURCES: [(u8, u8); 38] = [
+const SOURCES: [(u8, u8); 39] = [
     (0, source::POWER),
     (2, source::LOW_TIMER),
     (4, source::LOW_GUARD),
@@ -46,6 +54,7 @@ const SOURCES: [(u8, u8); 38] = [
     (9, source::PROCESSOR + 2),
     (10, source::PROCESSOR + 3),
     (13, 28),
+    (15, source::BLUE),
     (22, source::PINS),
     (23, source::PINS_URGENT),
     (30, 40),
@@ -147,6 +156,7 @@ impl Front {
             pieces.extend([(from, to), (from + 0x800, to + 0x800)]);
         }
         pieces.push((MODEM + 0x800, base::ANALOG));
+        pieces.extend(BLUE);
         let mut rows: Vec<Row> = Vec::new();
         // One more register stands before these of the power, and before these of the watchdog.
         rows.push(row(base::POWER + 0x158, base::POWER + 0x1B0, &[]));
@@ -182,7 +192,7 @@ impl Parts {
         one * by
     }
 
-    pub(super) fn read_h2(&mut self, at: u32) -> Option<u32> {
+    pub(super) fn read_h2(&mut self, at: u32, now: u64) -> Option<u32> {
         let k = at & 0xFFF;
         Some(match at & 0xFFFF_F000 {
             MATRIX => match k {
@@ -192,6 +202,8 @@ impl Parts {
                 _ => self.own(at),
             },
             base::CLOCKS => self.own(at),
+            // Its Bluetooth has a counter of 24 bits, which goes by the slow clock.
+            0x600B_3000 if k == 0x44 => (now as f64 / HZ as f64 * self.slow()) as u64 as u32 & 0xFF_FFFF,
             // A measurement of the radio is done at once.
             _ if RADIOS.iter().any(|r| r.contains(&at)) => {
                 let value = self.own(at);
@@ -223,10 +235,6 @@ impl Parts {
             _ if RADIOS.iter().any(|r| r.contains(&at)) => {
                 self.asked.forget();
                 self.set_own(at, value);
-                // The converter of voltages has a register among them too.
-                if value != 0 && k != 0x810 {
-                    self.see_bluetooth();
-                }
             }
             _ => return false,
         }
@@ -268,5 +276,28 @@ impl Parts {
         for k in 0..4 {
             self.burn(k * 32, 0x5A17_0000 | k);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::super::memory::Memory;
+    use super::super::Space;
+    use super::*;
+    use std::sync::Arc;
+
+    #[test]
+    fn its_bluetooth_has_a_counter_and_gives_its_clock() {
+        let burnt = Model::H2.burnt();
+        let mut parts = Parts::new(burnt.resets.clone(), burnt.front);
+        let mut space = Space::new(super::super::super::model::C6, Arc::new([]), Memory::new(0, 0));
+        let mut at = |parts: &mut Parts, us: u64| parts.load(0x600B_3044, 4, us * HZ / 1_000_000, &mut space).unwrap();
+        let (first, later) = (at(&mut parts, 1000), at(&mut parts, 11_000));
+        assert!((later - first).abs_diff((parts.slow() / 100.0) as u32) <= 1, "{first} {later}");
+        // The program asks for the clock with this bit, and waits until it is gone.
+        let now = 11_000 * HZ / 1_000_000;
+        parts.store(0x600A_1928, 4, 1 << 27, now, &mut space).unwrap();
+        assert_eq!(parts.load(0x600A_1928, 4, now, &mut space), Some(0));
+        assert_eq!(parts.load(0x600A_1924, 4, now, &mut space), Some(11_000));
     }
 }

@@ -574,7 +574,7 @@ impl App {
         self.ui.panel(area);
         let mut rest = area.inset(24.0, 18.0);
         let title = match &page.at {
-            At::Join => "Share parts with a team".to_owned(),
+            At::Join => crate::tools::Command::Team.name().to_owned(),
             At::Parts if teams.len() > 1 => "Shared with your team".to_owned(),
             At::Parts => format!("{}, shared with your team", page.team),
             At::Part(part) => format!("{}{}", ecad_team::name_of(part), if part.ends_with("kicad_mod") { ", footprint" } else { "" }),

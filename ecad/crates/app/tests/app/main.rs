@@ -93,6 +93,7 @@ mod swap;
 mod switch_on;
 mod team;
 mod tiny;
+mod tools;
 mod tracks;
 mod typing;
 mod update;

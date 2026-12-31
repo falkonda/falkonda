@@ -59,6 +59,7 @@ mod new;
 mod number;
 mod parts;
 mod line_up;
+mod phone;
 mod pins;
 mod place;
 mod backdrill;
@@ -113,7 +114,7 @@ ecad: tools for KiCad boards and schematics
   ecad new FOLDER/NAME          a new project: an empty schematic, and an empty board beside it
   ecad info PATH...             what is on a board, or what we cannot read on many
   ecad import FILE [FOLDER]     make a project of a design from another program: Altium, Eagle,
-                                Allegro, OrCAD, PADS, or EasyEDA (.epro, .epro2, or
+                                Allegro, OrCAD, PADS, DipTrace, or EasyEDA (.epro, .epro2, or
                                 the .json files that EasyEDA Standard exports, or a zip of them)
   ecad import OLD [FOLDER]      a folder or a zip: all designs in it and below become projects, and
                                 its libraries become your own, for every project
@@ -239,10 +240,17 @@ ecad: tools for KiCad boards and schematics
       serve                     let it run at its real pace until Ctrl+C, so that a browser can open
                                 its web page; serve 60 for a minute
       join                      join the Wi-Fi network that the board opens itself
+      phone                     what a phone near a board with Bluetooth does. It joins the board first:
+                                phone join; phone read NAME; phone write NAME=TEXT, or NAME=\\x01 for a
+                                byte; phone listen NAME, to be told when it changes; phone leave
+      sensor                    a sensor near a board that looks for one over Bluetooth. It fits the
+                                program by itself. sensor Temperature=30, or sensor 1=TEXT for its first
+                                value; sensor name=TEXT; sensor service=NUMBER; sensor add=NUMBER for
+                                one more value; sensor off and sensor on
       --wifi NAME  --password TEXT  another router than the one that the program looks for
       --internet                let the program reach the internet
       --program [U1=]FILE.hex   the program of a processor (ATmega328P, STM32F103, STM32F4,
-                                nRF52, RP2040, ESP32, S3, C3, C6, H2), also .elf, .bin, .uf2
+                                nRF52, RP2040, ESP32, S2, S3, C3, C6, H2), also .elf, .bin, .uf2
                                 or, for nRF52, RP2040 and ESP32 but the H2, main.py.
                                 Without it, the newest one near the board is taken
       --watch A,B               only these nets; --table FILE.csv: save what they do

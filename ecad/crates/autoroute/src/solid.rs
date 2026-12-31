@@ -99,6 +99,11 @@ impl Outline {
         inside
     }
 
+    /// The lowest and the highest place that it reaches.
+    pub fn heights(&self) -> (f64, f64) {
+        self.sides.iter().fold((f64::INFINITY, f64::NEG_INFINITY), |(l, h), s| (l.min(s.0.y), h.max(s.0.y)))
+    }
+
     /// Where a level line crosses the sides, from left to right.
     pub fn crossings(&self, y: f64) -> Vec<f64> {
         let mut out = Vec::new();
@@ -113,8 +118,7 @@ impl Outline {
 
     /// A point inside, in the widest place at half the height.
     pub fn any_inside(&self) -> Option<Pt> {
-        let heights = self.sides.iter().map(|s| s.0.y);
-        let (low, high) = heights.fold((f64::INFINITY, f64::NEG_INFINITY), |(l, h), y| (l.min(y), h.max(y)));
+        let (low, high) = self.heights();
         let y = (low + high) / 2.0;
         let widest = self.crossings(y).chunks_exact(2).map(|c| (c[1] - c[0], c[0])).max_by(|a, b| a.0.total_cmp(&b.0));
         widest.map(|(wide, x)| Vec2::new(x + wide / 2.0, y).round())

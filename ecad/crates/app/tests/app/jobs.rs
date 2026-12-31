@@ -9,16 +9,27 @@ use ecad_app::jobs::{Does, Job};
 #[test]
 fn nothing_is_only_behind_a_key() {
     let shown: Vec<Command> = Job::commands().collect();
-    // These have a button with their name at the left.
-    use Command::{Arc, BoardText, Bus, Circle, Line, Pointer, Polygon, Rectangle, Text};
-    let tools = [Arc, BoardText, Bus, Circle, Line, Pointer, Polygon, Rectangle, Text];
-    let hidden = Command::ALL.iter().filter(|c| !shown.contains(c) && !tools.contains(c));
+    let hidden = Command::ALL.iter().filter(|c| !shown.contains(c));
     assert_eq!(hidden.collect::<Vec<_>>(), Vec::<&Command>::new());
+}
+
+/// Its own group comes first, then the others in the one order they have everywhere.
+#[test]
+fn the_lists_go_by_the_groups() {
+    for job in Job::ALL.into_iter().filter(|j| !j.is_menu()) {
+        let groups: Vec<_> = job.entries().iter().map(|e| e.command().group()).collect();
+        let others = groups.iter().position(|g| *g != groups[0]).unwrap_or(groups.len());
+        assert!(groups[others..].is_sorted() && !groups[others..].contains(&groups[0]), "{job:?}: {groups:?}");
+        for (i, e) in job.entries().iter().enumerate() {
+            assert!(!job.entries()[..i].contains(e), "{e:?} is twice in {job:?}");
+        }
+    }
+    assert_eq!((Job::ALL[0], Job::ALL[7]), (Job::File, Job::Tools));
 }
 
 #[test]
 fn the_simulation_is_where_one_looks_for_it() {
-    let own = |j: Job| j.entries().iter().map(|e| e.does).collect::<Vec<_>>();
+    let own = |j: Job| j.entries().to_vec();
     for c in [Command::Live, Command::Simulate, Command::Analyzer] {
         assert!(own(Job::Simulate).contains(&Does::Run(c)));
     }
