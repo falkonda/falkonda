@@ -4,6 +4,11 @@ A camera on a hinge, a watch, a board that is folded into a small case: instead 
 board can have a part of thin film in its middle that bends. That is called rigid-flex. Or all of the board is film, which
 costs much less, and gets plates glued on where its parts are.
 
+![A board gets a bend, and folds up in 3D](../pictures/fold-it.webp)
+
+**When it is worth it:** where a cable and two plugs would cost room, money or trust. A rigid-flex board costs several times as much as a normal one, so for a
+first try two boards with a flat cable are often the better way: [Several boards in one product](several-boards.md).
+
 ## A flexible part in a rigid board
 
 1. Click **Place** at the top, then **Rigid-flex**. The page opens beside your board.
@@ -20,12 +25,16 @@ where the film begins.
 
 ### Tracks that last
 
+*Comes with the next version.*
+
 Tracks last longest when they go straight over a bend, don't lie above each other on both sides of the film, and turn in round
 corners. Click a bend or a flexible part in the list, then **Lay its tracks well**: all of that is done at once, and nothing
 else on the board moves. What finds no room stays as it was, and you are told which tracks and what is in their way. The
 autorouter does it by itself with the tracks that it lays.
 
 ### Copper areas that bend
+
+*Comes with the next version.*
 
 Solid copper makes film stiff. Tick **hatched copper** at a bend, or at the flexible part for all of it, and the copper areas there
 become crossed lines at 45° to the bend. The areas that do it are copper areas of their own (`Bend 1 copper: hatched`), so you can

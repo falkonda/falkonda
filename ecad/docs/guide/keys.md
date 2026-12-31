@@ -4,8 +4,12 @@
 **Track width**. Pointing at a tool shows its key. A right click on a part, track or pin offers what fits it, and
 *All tools* at the top has every tool by what it does. A grey one says what it needs first.
 
+![A tool is found by saying what it should do](../pictures/find-anything.webp)
+
 If you know another program, *Keys and names as in* on the start screen switches to its keys. This page lists
 Falkonda's own.
+
+**Learn five first:** `Ctrl K` finds, `Ctrl Z` takes back, `M` moves, `W` draws a wire or a track, `F7` checks. The others come by themselves, because each tool shows its key.
 
 ## Everywhere
 
@@ -98,6 +102,12 @@ Falkonda's own.
 | `Alt 3` | the board in 3D |
 | `D`, `S`, `C`, `G`, `Shift D` | line, rectangle, circle, polygon, arc |
 | `Shift S` | write a size, with arrows |
+
+## Dark or light
+
+![The window changes from dark to light](../pictures/dark-or-light.webp)
+
+Press `Ctrl ,` for the **Preferences**. There you also choose the colours, the size of the interface, millimetres or inches, and the keys of another program.
 
 ## New names
 

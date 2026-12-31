@@ -2,22 +2,26 @@
 
 You changed a lot and want to know what. Or two people worked on the same board, and both changes should be in it.
 
+![A part has moved: where it was is red, where it is now is green](../pictures/what-has-changed.webp)
+
 ## See what has changed
 
-Open the board or the schematic, then *Check → Compare versions*. It begins with what fits best: the last save, or
-the last commit if the project is in git.
+1. Open the board or the schematic, then *Check → Compare versions*.
+2. It begins with what fits best: the last save, or the last commit if the project is in git. **Compare with something else** takes any earlier save, any commit
+   of git, or **Another file**, such as the one that a colleague sent.
+3. Click a line to go there. Click it again to see all changes.
+
+**When you need it:** before each order. "What is different from the board that worked?" is the best question of all.
 
 - The list says in words what is different: "R1: Value 4k7 → 10k", "U3: Turned by 90°", a new track, another rule.
 - On the design, what is new is green, and what was there before is red. All else is dark.
-- Click a line to go there. Click it again to see all changes.
 - The list goes along while you work, so you always see what you did since.
 - What only looks different, such as a part that moved on its page, is left out. Tick **Also what only looks different** to
   see it, too.
 
-Press **Compare with something else** for any earlier save, any commit of git, or **Another file**, such as the one that
-a colleague sent.
-
 ## See what the board does differently
+
+*Comes with the next version.*
 
 For a board, **What it does** stands above that list. *Simulate → Compare versions* leads there, too. Falkonda powers up both versions in simulation and says what is different:
 
@@ -72,7 +76,7 @@ ecad merge --git
 From then on `git merge` and `git pull` put both sides together by parts and tracks. If both changed the same, git stops
 as it always does: open the design, and *Compare versions* shows the other side. When it is as you want it, save, then `git add` and `git commit`.
 
-## With commands
+## As a command
 
 ```sh
 ecad diff board.kicad_pcb                  # since the last commit, or else since the last save

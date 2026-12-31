@@ -158,7 +158,7 @@ ecad arrange board.kicad_pcb                 # place the parts
 ecad route board.kicad_pcb                   # lay the tracks that are missing
 ecad layouts my-board.kicad_sch              # several boards to choose from
 ecad judge board.kicad_pcb                   # points for the places of the parts, for any board
-ecad update my-board.kicad_pcb               # bring over what changed in the schematic
+ecad update my-board.kicad_sch board.kicad_pcb # bring over what changed in the schematic
 ecad pins my-board.kicad_pcb                 # better pins, and --write does it
 ecad why my-board.kicad_pcb U1               # why it is there
 ```

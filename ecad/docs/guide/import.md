@@ -1,4 +1,6 @@
-# Other programs
+# Designs from other programs
+
+You have boards already, made in another program. Bring them over: parts, tracks, rules and libraries come along, and your old files are never changed.
 
 ## KiCad
 
@@ -7,17 +9,17 @@ What Falkonda does not understand, it keeps and writes back. For files of KiCad 
 
 ## Altium, Eagle, EasyEDA, Allegro, OrCAD, PADS
 
-Drop a file or a whole folder on the start screen, or press **Bring over a folder**. With a command:
+1. Drop a file or a whole folder on the start screen, or press **Bring over a folder**.
+2. Every design in it becomes a project, and its libraries become your own.
+3. Press `F7` in each of them, and compare the result with the original before you order.
 
-```sh
-ecad import design.zip my-folder
-```
+**Try it with your whole folder,** not only with one design. Then the parts that you made over the years are in the search of `A`.
 
-Every design in it becomes a project, and its libraries become your own. Your old files are not changed.
-
-Compare the result with the original before you order.
+As a command: `ecad import design.zip my-folder`.
 
 ### PADS
+
+*Boards as text come in with 0.7.0. The rest comes with the next version.*
 
 | | As text | As PADS saves it |
 | --- | --- | --- |

@@ -4,6 +4,10 @@ A robot has a main board, a sensor and two motor drivers. Each of them is a proj
 itself while the product still doesn't work: the sensor has its pins in another order, or nobody gave it a ground.
 Falkonda looks at all of them together.
 
+![Two boards stand over each other, and turn in 3D](../pictures/boards-in-one-product.webp)
+
+**When you need it:** as soon as two of your boards meet. The most common mistake there is also the most annoying one: both boards are perfect, and TX goes to TX.
+
 ## Join them
 
 1. Open one of the boards. Click **Check** at the top, then **Multi-board assembly**.
@@ -48,6 +52,8 @@ your plugs, and it finds more. How much a contact carries is a usual value for i
 maker before a cable carries as much as it can.
 
 ## One cable for several boards
+
+*Comes with the next version.*
 
 Click a cable, or its line at the right. Below the boards you see it with each wire in its colour.
 
