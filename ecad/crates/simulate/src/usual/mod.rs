@@ -225,6 +225,13 @@ fn amplifier(about: &About, pins: &[&LibPin], is_whole: bool) -> Option<StandIn>
 /// Parts that pass current from one pin to the other, but have letters that SPICE knows nothing of.
 fn two_pins(about: &About, pins: &[&LibPin]) -> Option<StandIn> {
     let [a, b] = pins else { return None };
+    if about.is_called(&["BATTERY", "CELL"]) || about.reference.starts_with("BT") {
+        let plus = number_of(pins, &["+"]).unwrap_or(a.number.clone());
+        let minus = if plus == a.number { &b.number } else { &a.number };
+        let (volts, ohms) = battery(&about.value)?;
+        let says = format!("a battery of {volts} V with {ohms} Ω inside");
+        return Some(made(&format!("battery/{volts}/{ohms}"), told(&[("plus", &plus), ("minus", minus)]), says));
+    }
     let resistor = |ohms: f64, says: String| {
         device("R", "", told(&[("+", &a.number), ("-", &b.number)]), format!("r={ohms}"), says)
     };
@@ -238,8 +245,47 @@ fn two_pins(about: &About, pins: &[&LibPin]) -> Option<StandIn> {
         let ohms = value::number(&about.value).filter(|v| *v > 0.0)?;
         return Some(resistor(ohms, format!("a resistor of {ohms} Ω, as it is at 25 °C")));
     }
+    let by_light = BY_LIGHT.iter().find(|l| about.value.strip_prefix("GL").is_some_and(|v| v.starts_with(l.0)));
+    if by_light.is_some() || about.is_called(&["LDR", "PHOTORESISTOR"]) || about.all.contains("LIGHT DEPENDENT") {
+        let ohms = by_light.map(|l| l.1).or(value::number(&about.value).filter(|v| *v > 0.0)).unwrap_or(15e3);
+        return Some(resistor(ohms, format!("a resistor of {} kΩ, as it is in dim light of ten lux", ohms / 1e3)));
+    }
     None
 }
+
+/// The voltage of a battery and the resistance inside of a fresh one, by its usual name or the voltage that its
+/// value says. One that says nothing is taken for a lithium cell, as when a board is simulated.
+fn battery(value: &str) -> Option<(f64, f64)> {
+    const KINDS: [(&[&str], f64, f64); 9] = [
+        (&["CR123", "CR2"], 3.0, 0.3),
+        (&["CR", "ML", "VL", "BR"], 3.0, 12.0),
+        (&["LR44", "AG13", "SR44", "LR41"], 1.5, 5.0),
+        (&["6LR61", "PP3", "9V"], 9.0, 1.7),
+        (&["LR6", "LR03", "AAA", "AA", "MIGNON", "ALKALI"], 1.5, 0.15),
+        (&["LIFEPO"], 3.2, 0.05),
+        (&["NIMH", "NICD"], 1.2, 0.05),
+        (&["LIPO", "LI-PO", "LI-ION", "LIION", "18650", "21700", "14500", "16340", "LP"], 3.7, 0.05),
+        (&["BATTERY", "CELL"], 3.7, 0.05),
+    ];
+    // `2xAA` are two in a row.
+    let several = value.split_once('X').and_then(|(n, rest)| Some((n.trim().parse::<u32>().ok()?, rest.trim())));
+    let (count, value) = several.filter(|s| (1..=24).contains(&s.0)).unwrap_or((1, value));
+    let count = f64::from(count);
+    // `CR20…` are flat cells, and a `CR2` is a thick one.
+    let is_flat = value.starts_with("CR2") && value.as_bytes().get(3).is_some_and(u8::is_ascii_digit);
+    let kinds = KINDS.iter().filter(|k| !(is_flat && k.1 == 3.0 && k.2 < 1.0 && !value.starts_with("CR123")));
+    let named = kinds.clone().find(|k| k.0.iter().any(|n| value.split_whitespace().any(|w| w.starts_with(n))));
+    let volts = value::number(value).filter(|v| *v > 0.0 && *v < 1000.0);
+    match (named, volts) {
+        (Some(k), _) => Some((count * k.1, count * k.2)),
+        (None, Some(v)) => Some((v, 0.05)),
+        _ => None,
+    }
+}
+
+/// Light dependent resistors in dim light, ten lux, from the middle of what their data sheet allows.
+const BY_LIGHT: [(&str, f64); 6] =
+    [("5506", 3.5e3), ("5516", 7.5e3), ("5528", 15e3), ("5537", 25e3), ("5539", 75e3), ("5549", 150e3)];
 
 fn potentiometer(about: &About, pins: &[&LibPin]) -> Option<StandIn> {
     let [_, _, _] = pins else { return None };
@@ -273,6 +319,7 @@ pub(crate) fn library(name: &str) -> Option<String> {
             let body = "B1 x 0 V=v(low)+v(high,low)*(0.5+0.5*tanh(1e4*v(plus,minus)))\nR1 x out 50\n";
             ("plus minus out high low", body.to_owned())
         }
+        ["battery", volts, ohms] => ("plus minus", format!("V1 x minus {volts}\nR1 plus x {ohms}\n")),
         ["potentiometer", ohms] => {
             let half = ohms.parse::<f64>().ok()? / 2.0;
             ("a wiper b", format!("R1 a wiper {half}\nR2 wiper b {half}\n"))
@@ -292,4 +339,28 @@ pub(crate) fn library(name: &str) -> Option<String> {
         _ => return None,
     };
     Some(format!(".subckt {called} {pins}\n{body}.ends\n"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::battery;
+
+    #[test]
+    fn batteries_are_known_by_their_names() {
+        for (name, wanted) in [
+            ("CR2032", Some((3.0, 12.0))),
+            ("CR2", Some((3.0, 0.3))),
+            ("CR123A", Some((3.0, 0.3))),
+            ("ML2020", Some((3.0, 12.0))),
+            ("2X AA", Some((3.0, 0.3))),
+            ("9V", Some((9.0, 1.7))),
+            ("18650", Some((3.7, 0.05))),
+            ("LIPO 500MAH", Some((3.7, 0.05))),
+            ("BATTERY_CELL", Some((3.7, 0.05))),
+            ("12V", Some((12.0, 0.05))),
+            ("KEYSTONE", None),
+        ] {
+            assert_eq!(battery(name), wanted, "{name}");
+        }
+    }
 }

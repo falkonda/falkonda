@@ -4,6 +4,7 @@ use crate::person::Person;
 use ecad_app::app::Command;
 use ecad_app::document::{Document, Target};
 use ecad_app::input::{Event, Key, Mods};
+use ecad_board::Board;
 use ecad_schematic::Design;
 use ecad_simulate::{Also, Found, Unit, View};
 use std::fmt::Write;
@@ -208,5 +209,106 @@ fn a_click_in_the_lists_finds_it_on_the_page() {
     p.does(Event::Press(ecad_app::input::Button::Left));
     p.does(Event::Release(ecad_app::input::Button::Left));
     assert!(matches!(p.doc().selection[..], [Target::Part(_)]) && p.has()[0].contains("C1"), "{:?}", p.has());
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+/// `J1` brings +5V, 100 mm of a thin track away from the divider.
+fn board_of_divider() -> Board {
+    let pad = |n: u32, x: f64, net: &str| {
+        format!(r#"(pad "{n}" smd rect (at {x} 0) (size 1 1) (layers "F.Cu") (net "{net}"))"#)
+    };
+    let part = |name: &str, x: i32, pads: String| {
+        format!(r#"(footprint "Pad" (layer "F.Cu") (at {x} 0) (property "Reference" "{name}" (at 0 0) (layer "F.SilkS")) {pads})"#)
+    };
+    let two = |a: &str, b: &str| format!("{}{}", pad(1, 0.0, a), pad(2, 5.0, b));
+    let parts = [
+        part("J1", 0, pad(1, 0.0, "+5V")),
+        part("R1", 100, two("+5V", "/MID")),
+        part("R2", 110, two("/MID", "GND")),
+        part("C1", 120, two("/MID", "GND")),
+    ];
+    let track = |from: i32, to: i32, net: &str| {
+        format!(r#"(segment (start {from} 0) (end {to} 0) (width 0.15) (layer "F.Cu") (net "{net}"))"#)
+    };
+    let tracks = [track(0, 100, "+5V"), track(105, 110, "/MID")].concat();
+    let layers = r#"(layers (0 "F.Cu" signal) (2 "B.Cu" signal))"#;
+    Board::parse(format!(r#"(kicad_pcb (version 20260206) (generator "test") {layers} {}{tracks})"#, parts.concat())).unwrap()
+}
+
+#[test]
+fn the_circuit_stands_beside_the_same_on_its_board() {
+    let parts = [("R1", "10", ["+5V", "MID"]), ("R2", "10", ["MID", "GND"]), ("C1", "100n", ["MID", "GND"])];
+    let (mut p, dir) = open("board", &parts);
+    p.opens_plots();
+    // Without a board there is nothing to compare with.
+    assert!(p.found().on_board.is_none());
+    p.app.meet(Document::new(dir.join("t.kicad_pcb"), board_of_divider()));
+    p.wait(0.1);
+    p.waits_for_plots();
+    let changed = |p: &Person, signal: &str| {
+        let board = p.found().on_board.as_ref().expect("the board counts by itself").as_ref().unwrap();
+        board.apart(signal).unwrap_or_else(|| panic!("no {signal} in {:?}, {:?}", board.apart, board.problems)).clone()
+    };
+    // A quarter of an ampere through a third of an ohm.
+    let ohms = 1.724e-5 * (1.0 + 0.00393 * 5.0) * 100.0 / (0.15 * 0.035);
+    let lost = 5.0 * (1.0 - 20.0 / (20.0 + ohms));
+    let supply = changed(&p, "V(/+5V)");
+    assert!((supply.by + lost).abs() < 0.03 * lost, "{supply:?}, not {lost}");
+    assert_eq!(supply.at, Some(["R1".to_owned(), "1".to_owned()]));
+    // The same over time, in plots.
+    p.clicks_button("plots view Over time");
+    p.waits_for_plots();
+    assert!((changed(&p, "V(/MID)").by + lost / 2.0).abs() < 0.03 * lost, "{:?}", changed(&p, "V(/MID)"));
+    let odd = &p.found().on_board.as_ref().unwrap().as_ref().unwrap().problems;
+    assert!(odd.iter().any(|o| o.contains("MID") && o.contains("C1 pin 1")), "{odd:?}");
+    // One can do without.
+    p.clicks_button("plots view At rest");
+    p.waits_for_plots();
+    let place = p.app.ui.place(ecad_app::ui::id(("check", "plots board"))).unwrap();
+    p.does(Event::Pointer([place.x + 8.0, place.y + 8.0].map(f64::from)));
+    p.does(Event::Press(ecad_app::input::Button::Left));
+    p.does(Event::Release(ecad_app::input::Button::Left));
+    p.waits_for_plots();
+    assert!(p.found().on_board.is_none());
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn a_part_gets_the_model_of_its_maker() {
+    let (mut p, dir) = open("maker", &DIVIDER);
+    p.opens_plots();
+    let shop = dir.with_extension("downloads");
+    std::fs::create_dir_all(&shop).unwrap();
+    let file = shop.join("half.lib");
+    std::fs::write(&file, "* HALF, 1 kilohm\n* connections: one end\n*   | other end\n.subckt HALF 7 9\nR1 7 9 1k\n.ends\n").unwrap();
+    p.clicks(60.0, 50.0);
+    p.wait(0.1);
+    p.clicks_button("give model");
+    assert!(p.app.requests.iter().any(|r| matches!(r, ecad_app::app::Request::ChooseModel(Some(_)))));
+    p.does(Event::File(file));
+    p.wait(0.1);
+    // Nothing says which end is which, so the numbers of the part are open.
+    for (joint, socket) in [(0usize, 0usize), (1, 1)] {
+        for place in [ecad_app::ui::id(("model pin", joint)), ecad_app::ui::id(("part pin", socket))] {
+            p.wait(0.1);
+            let place = p.app.ui.place(place).unwrap();
+            p.does(Event::Pointer([place.x + 20.0, place.y + 8.0].map(f64::from)));
+            p.does(Event::Press(ecad_app::input::Button::Left));
+            p.does(Event::Release(ecad_app::input::Button::Left));
+        }
+    }
+    p.clicks_button("Use this model");
+    p.wait(0.1);
+    p.waits_for_plots();
+    std::fs::remove_dir_all(shop).unwrap();
+    assert!(dir.join("models/half.lib").exists());
+    // Before, both were alike.
+    let volts = |p: &Person| p.volts_at_rest("/MID");
+    let with = volts(&p);
+    assert!((with - 5.0 / 11.0).abs() < 1e-3, "{with}");
+    p.clicks_button("usual model");
+    p.wait(0.1);
+    p.waits_for_plots();
+    assert!((volts(&p) - 2.5).abs() < 1e-3, "{}", volts(&p));
     std::fs::remove_dir_all(dir).unwrap();
 }

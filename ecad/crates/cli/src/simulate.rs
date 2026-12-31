@@ -270,7 +270,10 @@ fn analyse(
         println!();
         let driven = options.changes.driven(study, command)?;
         let shown = &signals[..shown_count];
-        let board = OnBoard::of(circuit, sources, laid, &record, command, driven.as_deref(), shown, &mut |_| true)?;
+        // Where the search for the voltages at rest begins. Without it, it begins at nothing.
+        let all = study.signals(".op")?;
+        let rest = study.run(".op", &all, &mut |_| true).unwrap_or_default();
+        let board = OnBoard::of(circuit, sources, laid, &record, &rest, command, driven.as_deref(), shown, &mut |_| true)?;
         is_whole &= board.record.stopped.is_none();
         print_board(&record, &board, laid);
         for curve in &board.record.curves {

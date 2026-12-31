@@ -52,6 +52,7 @@ mod keep_out;
 mod layers;
 mod layouts;
 mod measure;
+mod model;
 mod merge;
 mod mistakes;
 mod netlist;
@@ -174,6 +175,12 @@ ecad: tools for KiCad boards and schematics
       --signals                 list the signals that there are
       --netlist                 write the netlist for SPICE instead
   ecad simulate FILE.cir        the same for a netlist for SPICE (.cir .ckt .sp .spi .spice .net)
+  ecad model SCHEMATIC U1 FILE [NAME]
+                                give a part the SPICE model that its maker offers (.lib .mod .cir .sub …): its
+                                pins are found by what the maker calls them, the file goes into models/
+      --pins 3=inp,2=inn        join these yourself: a pin of the part and one of the model
+      --try                     only show which pins would belong together
+      --usual                   take it away: the usual model for its kind again
   ecad simulate BOARD           power up a whole board: voltages, currents and heat. Parts without
                                 a model get one that is common for their kind
       --supply VIN=12           a voltage that you know better
@@ -943,6 +950,7 @@ pub fn run() -> ExitCode {
         ["script", board, script, options @ ..] => script::run(board, script, options),
         ["tidy", schematic, options @ ..] => tidy::run(schematic, options),
         ["around", schematic, words @ ..] => around::run(schematic, words),
+        ["model", schematic, part, words @ ..] => model::run(schematic, part, words),
         ["feed", schematic] => feed::run(schematic, false),
         ["feed", schematic, "--add"] => feed::run(schematic, true),
         ["join", schematic, a, b, words @ ..] => join::run(schematic, a, b, words),

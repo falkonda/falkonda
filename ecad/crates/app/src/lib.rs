@@ -121,6 +121,7 @@ mod loose;
 mod lost;
 mod dye;
 pub mod make;
+mod maker;
 mod many;
 mod product;
 mod pins;

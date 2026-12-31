@@ -140,6 +140,8 @@ pub enum Request {
     ChooseCase(Option<PathBuf>),
     /// Wants the program of a processor, as `Event::File`. Starts in this folder.
     ChooseProgram(Option<PathBuf>),
+    /// Wants a file with a model for SPICE, as `Event::File`. Starts in this folder.
+    ChooseModel(Option<PathBuf>),
     /// A file of a network analyzer.
     ChooseMeasured(Option<PathBuf>),
     /// A file with colours of KiCad, as `Event::File`.
@@ -1866,7 +1868,7 @@ impl App {
                 if self.take_panel_board(&path) || self.take_table(&path) || self.take_other(&path) || self.take_shop_list(&path) {
                     return;
                 }
-                if self.take_board(&path) {
+                if self.take_model(&path) || self.take_board(&path) {
                     return;
                 }
                 // It lies over what is open, so nothing has to be left for it.

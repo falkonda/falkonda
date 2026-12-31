@@ -303,6 +303,17 @@ impl Desk {
                     };
                     self.ask(dialog, None);
                 }
+                Request::ChooseModel(folder) => {
+                    let dialog = rfd::AsyncFileDialog::new()
+                        .set_title("The model that the maker offers")
+                        .add_filter("Models for SPICE", &crate::maker::endings())
+                        .add_filter("All files", &["*"]);
+                    let dialog = match folder {
+                        Some(folder) => dialog.set_directory(folder),
+                        None => dialog,
+                    };
+                    self.ask(dialog, None);
+                }
                 Request::ChooseDrawing(folder) => {
                     let dialog = rfd::AsyncFileDialog::new()
                         .set_title("A drawing of the case or the board")

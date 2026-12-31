@@ -4,6 +4,7 @@
 use crate::fields::{
     DEVICE, Fields, LIBRARY, NAME, NODES, PARAMS, PINS, SUBTYPE, UNITS, pins as read_pins,
 };
+use crate::give::is_locked;
 use crate::infer::infer;
 use crate::kind::{Family, Kind};
 use crate::legacy;
@@ -157,6 +158,12 @@ impl Circuit {
             let name = name.split(['.', '#']).next().unwrap_or_default();
             let Some(i) = self.items.iter().position(|i| i.name.eq_ignore_ascii_case(name)) else { return };
             let item = self.items.remove(i);
+            // A part number where a value should be looks like the name of a parameter to SPICE.
+            let named = text.strip_prefix("there is no parameter `").and_then(|t| t.strip_suffix('`'));
+            let text = match named {
+                Some(name) => format!("it has no simulation model, and `{}` is no value", name.to_uppercase()),
+                None => text.to_owned(),
+            };
             self.usual.retain(|u| u.0 != item.part);
             self.problems.push(Problem {
                 part: Some(item.part),
@@ -409,6 +416,10 @@ impl<'a> Reader<'a> {
             return Err("models of IBIS files can't be simulated yet".to_owned());
         }
         if !self.libraries.contains_key(&path) {
+            let text = self.sources.read(&path).map(ecad_spice::decode);
+            if text.is_ok_and(|t| is_locked(&t)) {
+                return Err(format!("`{name}` is locked by its maker, so that only one program can read it"));
+            }
             let library = Library::read(&path, self.sources);
             let library = library.map_err(|e| format!("can't read `{name}`: {e}"))?;
             for text in &library.warnings {

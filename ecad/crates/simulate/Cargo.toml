@@ -20,6 +20,7 @@ ecad-library.workspace = true
 ecad-project.workspace = true
 ecad-roles.workspace = true
 ecad-schematic.workspace = true
+ecad-sexpr.workspace = true
 ecad-sim.workspace = true
 ecad-spice.workspace = true
 ecad-text.workspace = true
