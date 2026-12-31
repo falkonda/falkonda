@@ -3,7 +3,7 @@
 use crate::diode::{two_leads, under};
 
 /// The size as KiCad writes it, half of the body, the widest lead. All are Kemet's cases (T491), with the
-/// same sizes at Vishay (TL3, TM3).
+/// same sizes at Vishay (TL3, TM3), or Kyocera AVX's (TAJ, TPS).
 struct Case {
     name: &'static str,
     long: [f64; 2],
@@ -25,7 +25,14 @@ const fn case(
 const SHORT: [f64; 2] = [0.5, 1.1];
 const LONG: [f64; 2] = [1.0, 1.6];
 
-const CASES: [Case; 12] = [
+const CASES: [Case; 19] = [
+    case("2012-12_Kemet-R", [1.85, 2.25], [1.2, 1.5], 1.1, [0.3, 0.8]),
+    case("2012-15_AVX-P", [1.85, 2.25], [1.25, 1.55], 1.1, [0.3, 0.8]),
+    case("3216-10_Kemet-I", [3.0, 3.4], [1.4, 1.8], 1.4, SHORT),
+    case("3528-15_AVX-H", [3.3, 3.7], [2.6, 3.0], 2.4, SHORT),
+    case("6032-20_AVX-F", [5.7, 6.3], [2.9, 3.5], 2.4, LONG),
+    case("7361-38_AVX-V", [7.0, 7.6], [5.9, 6.4], 3.3, LONG),
+    case("7361-438_AVX-U", [7.0, 7.6], [5.9, 6.4], 3.3, LONG),
     case("3216-12_Kemet-S", [3.0, 3.4], [1.4, 1.8], 1.3, SHORT),
     case("3216-18_Kemet-A", [3.0, 3.4], [1.4, 1.8], 1.3, SHORT),
     case("3528-12_Kemet-T", [3.3, 3.7], [2.6, 3.0], 2.3, SHORT),
@@ -54,10 +61,11 @@ impl Case {
     fn file(&self, by_hand: bool) -> (String, String) {
         let model = format!("CP_EIA-{}", self.name);
         let name = if by_hand { format!("{model}_HandSolder") } else { model.clone() };
-        let (size, letter) = self.name.split_once("_Kemet-").expect("both are there");
+        let (size, letter) = self.name.split_once('_').expect("both are there");
+        let (maker, letter) = letter.split_once('-').expect("both are there");
         let hand = if by_hand { ", long pads for soldering by hand" } else { "" };
         let about = format!(
-            "Tantalum capacitor, EIA {size}, case {letter} of Kemet, plus at 1, pads by IPC-7351B{hand}"
+            "Tantalum capacitor, EIA {size}, case {letter} of {maker}, plus at 1, pads by IPC-7351B{hand}"
         );
         let half = [self.long, self.wide].map(|[least, most]| (least + most) / 4.0);
         let model = format!("Capacitor_Tantalum_SMD.3dshapes/{model}");

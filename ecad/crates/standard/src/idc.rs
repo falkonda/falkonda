@@ -26,7 +26,23 @@ pub(crate) fn all() -> Vec<(String, String)> {
             header(n, name, 21.84 + 2.0 * open, levers)
         })
     });
-    plain.chain(levers).map(Plug::file).collect()
+    // 3M series 3000: a hole for a bolt #2-56 at each end, by the plan for the board (TS-0771, TS-0772).
+    let held = LEVERS.iter().flat_map(|&n| {
+        LEVER.iter().map(move |&(name, open)| {
+            let more = ", with levers and holes for bolts #2-56";
+            let mut plug = header(n, name, 21.84 + 2.0 * open, more.to_owned());
+            plug.name = plug.name.replace("_P2.54mm", "-1MP_P2.54mm");
+            let long = (n - 1) as f64 * PITCH;
+            plug.pads.extend([-8.94, long + 8.94].map(|y| Pad {
+                number: "MP".to_owned(),
+                at: (PITCH - 1.52, y),
+                size: (8.0, 8.0),
+                hole: Some(2.69),
+            }));
+            plug
+        })
+    });
+    plain.chain(levers).chain(held).map(Plug::file).collect()
 }
 
 fn header(rows: usize, levers: &str, longer: f64, more: String) -> Plug {
