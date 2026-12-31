@@ -1,6 +1,7 @@
 //! The parts of the first ESP32 that lead buses, make pulses, count them and measure voltages. Most do the same as those
 //! of its followers and have other registers; those that move bytes by themselves have a small carrier of their own.
 
+use super::super::model::Model;
 use super::c3::WHOLE;
 use super::first::{LOW, START};
 use super::front::{Bits, Row, row};
@@ -103,25 +104,39 @@ pub(super) const PULSE_WAVES: u32 = 0x200;
 pub(super) const PULSE_LIMITS: u32 = 0x220;
 
 /// The registers of a carrier: where they stand, and what they tell.
-struct Ways {
-    way: u32,
-    out: u32,
-    into: u32,
-    resets: u32,
+pub(super) struct Ways {
+    pub way: u32,
+    pub out: u32,
+    pub into: u32,
+    pub resets: u32,
     /// Bits of the last for the ways into memory and out of it, and for giving back what is done with.
-    reset_bits: &'static [Bits],
-    out_bits: &'static [Bits],
+    pub reset_bits: &'static [Bits],
+    pub out_bits: &'static [Bits],
     /// What was done, the interrupts chosen, both, and what is forgotten.
-    ints: [u32; 4],
-    into_ints: &'static [Bits],
-    out_ints: &'static [Bits],
-    ends: [u32; 2],
+    pub ints: [u32; 4],
+    pub into_ints: &'static [Bits],
+    pub out_ints: &'static [Bits],
+    pub ends: [u32; 2],
 }
+
+/// How the carrier of a bus has its bits.
+pub(super) const BUS_WAY: Ways = Ways {
+    way: 0,
+    out: 0,
+    into: 0,
+    resets: 0,
+    reset_bits: &[(2, 1, 0)],
+    out_bits: &[(3, 1, 0), (8, 1, 2)],
+    ints: [0; 4],
+    into_ints: &[(0, 1, 4), (2, 1, 3), (3, 1, 0), (4, 1, 2), (5, 1, 1)],
+    out_ints: &[(1, 1, 2), (6, 2, 0), (8, 1, 3)],
+    ends: [0; 2],
+};
 
 const TO_OUT: &[Bits] = &[(0, 20, 0), (28, 3, 20)];
 const TO_INTO: &[Bits] = &[(0, 20, 0), (28, 3, 21)];
 
-fn carrier_rows(w: &Ways) -> Vec<Row> {
+pub(super) fn carrier_rows(w: &Ways) -> Vec<Row> {
     let to = base::CARRIER + w.way * 0xC0;
     let told = base::CARRIER + if w.way < 3 { w.way * 0x10 } else { 0x500 + (w.way - 3) * 0x10 };
     let mut rows = vec![
@@ -168,28 +183,12 @@ pub(super) fn rows() -> Vec<Row> {
             out: at + 0x104,
             into: at + 0x108,
             resets: at + 0x100,
-            reset_bits: &[(2, 1, 0)],
-            out_bits: &[(3, 1, 0), (8, 1, 2)],
             ints: [at + 0x114, at + 0x110, at + 0x118, at + 0x11C],
-            into_ints: &[(0, 1, 4), (2, 1, 3), (3, 1, 0), (4, 1, 2), (5, 1, 1)],
-            out_ints: &[(1, 1, 2), (6, 2, 0), (8, 1, 3)],
             ends: [at + 0x124, at + 0x138],
+            ..BUS_WAY
         }));
     }
-    for (u, at) in SOUNDS.into_iter().enumerate() {
-        rows.extend(carrier_rows(&Ways {
-            way: SOUND_WAYS[u],
-            out: at + 0x30,
-            into: at + 0x34,
-            resets: at + 0x60,
-            reset_bits: &[(0, 1, 0)],
-            out_bits: &[(1, 1, 0), (6, 1, 2)],
-            ints: [at + 0x0C, at + 0x14, at + 0x10, at + 0x18],
-            into_ints: &[(8, 3, 0), (13, 1, 3), (15, 1, 4)],
-            out_ints: &[(11, 2, 0), (14, 1, 2), (16, 1, 3)],
-            ends: [at + 0x3C, at + 0x38],
-        }));
-    }
+    rows.extend((0..2).flat_map(sound_rows));
     rows.extend(light_rows());
     for k in 0..8 {
         rows.push(row(COUNTS + 0x60 + k * 4, base::COUNTS + 0x100 + k * 4, WHOLE));
@@ -203,6 +202,23 @@ pub(super) fn rows() -> Vec<Row> {
     }
     rows.push(row(COUNTS + 0xB0, base::COUNTS + 0x160, WHOLE));
     rows
+}
+
+/// The part for sound, which the ESP32-S2 has once.
+pub(super) fn sound_rows(u: usize) -> Vec<Row> {
+    let at = SOUNDS[u];
+    carrier_rows(&Ways {
+        way: SOUND_WAYS[u],
+        out: at + 0x30,
+        into: at + 0x34,
+        resets: at + 0x60,
+        reset_bits: &[(0, 1, 0)],
+        out_bits: &[(1, 1, 0), (6, 1, 2)],
+        ints: [at + 0x0C, at + 0x14, at + 0x10, at + 0x18],
+        into_ints: &[(8, 3, 0), (13, 1, 3), (15, 1, 4)],
+        out_ints: &[(11, 2, 0), (14, 1, 2), (16, 1, 3)],
+        ends: [at + 0x3C, at + 0x38],
+    })
 }
 
 fn light_rows() -> Vec<Row> {
@@ -229,6 +245,9 @@ fn light_rows() -> Vec<Row> {
 impl Parts {
     /// The clock that most parts have.
     pub(super) fn first_bus(&self) -> f64 {
+        if self.model() == Model::S2 {
+            return self.s2_bus();
+        }
         if self.own(LOW + 0x70) >> 27 & 3 == 1 { 80e6 } else { self.speeds().quartz }
     }
 
@@ -375,10 +394,16 @@ impl Parts {
 
     fn older_pulses(&mut self, way: usize, does: u32, now: u64) {
         let at = PULSES + 0x20 + way as u32 * 8;
-        let (first, second) = (self.own(at), self.own(at + 4));
         let wraps = self.own(PULSES + 0xF0) >> 1 & 1;
+        self.pulses_as_older(way, [self.own(at), self.own(at + 4)], does, wraps, 0, now);
+    }
+
+    /// Settings of a way for pulses in the older form, and what else to say to one that sends.
+    pub(super) fn pulses_as_older(&mut self, way: usize, set: [u32; 2], does: u32, wraps: u32, more: u32, now: u64) {
+        let [first, second] = set;
         let size = first >> 24 & 15;
-        let out = does & 1
+        let out = more
+            | does & 1
             | (does >> 3 & 1) << 1
             | (second >> 6 & 1) << 3
             | wraps << 4
