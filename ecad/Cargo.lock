@@ -2575,6 +2575,25 @@ dependencies = [
 ]
 
 [[package]]
+name = "ecad-team"
+version = "0.2.0"
+dependencies = [
+ "ecad-board",
+ "ecad-drc",
+ "ecad-edit",
+ "ecad-erc",
+ "ecad-library",
+ "ecad-merge",
+ "ecad-parts",
+ "ecad-schematic",
+ "ecad-sexpr",
+ "rayon",
+ "ruzstd",
+ "serde_json",
+ "sha2 0.10.9",
+]
+
+[[package]]
 name = "ecad-teardrop"
 version = "0.2.0"
 dependencies = [

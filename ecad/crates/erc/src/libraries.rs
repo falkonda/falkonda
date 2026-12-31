@@ -256,6 +256,38 @@ fn is_same(theirs: &Side, own: &Side, rules: &SymbolRules) -> bool {
         && same_fields(theirs, own, rules)
 }
 
+/// Whether a page has a symbol as a library has it, also in what the check leaves out by itself.
+pub fn is_as_in_library(page: &Page, symbol: &LibSymbol, library: &Doc) -> bool {
+    let Some((theirs, fields)) = read_lib_symbol(library) else { return false };
+    let theirs = Side { doc: library, symbol: &theirs, fields };
+    let own = Side { doc: &page.doc, symbol, fields: page.lib_fields(symbol) };
+    let rules = SymbolRules {
+        missing_fields: true,
+        extra_fields: true,
+        field_texts: true,
+        field_visibility: false,
+        field_styles: false,
+        field_positions: false,
+        pin_visibility: true,
+        alternate_pins: true,
+        board_flag: true,
+        dnp_flag: true,
+        bom_flag: true,
+        position_file_flag: true,
+    };
+    is_same(&theirs, &own, &rules) && same_names(theirs.symbol, symbol)
+}
+
+/// Pins called the same. KiCad's check looks at their numbers only.
+fn same_names(a: &LibSymbol, b: &LibSymbol) -> bool {
+    let all = |s: &LibSymbol| {
+        let mut all: Vec<_> = s.pins.iter().map(|p| (p.number.clone(), p.name.clone())).collect();
+        all.sort();
+        all
+    };
+    all(a) == all(b)
+}
+
 /// What there is to compare about a figure, in the order in which KiCad sorts them.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
 struct Outline {
