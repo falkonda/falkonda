@@ -123,7 +123,7 @@
 - All tools lay and push tracks with sharp corners of 45 degrees. Arcs are put in at the very end (`curve.rs`), when it is known what stands where. `Settings::curves` is the wish for new tracks. **What was round stays round and what was sharp stays sharp**, whatever the setting is.
 - A round track that is pushed is first laid with its corners (`Bent::sharp`), then pushed and tidied up like any other, and rounded again with its old radii (`Bent::fitted_along`). KiCad's own way (`like_kicad`) is as it was.
 - The radius is 2 mm or three times the width, whichever is more, and less where there is no room, down to half the width. Tracks side by side bend around one middle, so they keep their distance: the outer ones get a larger radius.
-- `Router::round_off` and `square_off` do the same for tracks that are on the board. Locked tracks and length patterns stay as they are. A quarter of a circle becomes two corners of 45 degrees.
+- `Router::round_off` and `square_off` do the same for tracks that are on the board. In the window: two buttons at selected tracks, `RoundOff` in the list of Route, `SquareOff` under More. Locked tracks and length patterns stay as they are. A quarter of a circle becomes two corners of 45 degrees.
 - `Router::shown` gives the changes and the new track together. Whoever shows both has to use it: rounded one by one they would not fit.
 - Trap: a line that folds back on itself, as where two tracks lie on each other, must not be rounded (`Way::of`). It left a loose end behind.
 - Trap: a via at the end of a dragged line that an earlier step pushed away has to go back first (`Shove::start_over`). Otherwise the line left it. That was so with sharp corners too.
