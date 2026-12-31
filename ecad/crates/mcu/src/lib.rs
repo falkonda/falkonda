@@ -5,6 +5,7 @@ mod avr;
 pub mod ccmp;
 mod chip;
 mod esp;
+mod host;
 mod load;
 mod meter;
 mod pico;
