@@ -117,7 +117,7 @@ impl App {
             }
         }
         Ok(match is_large {
-            true => "Saved. The board from before is under More, Go back to an earlier version".into(),
+            true => "Saved. The board from before is under File, Version history".into(),
             false => "Saved".into(),
         })
     }
@@ -182,7 +182,7 @@ impl App {
         let mut head = rest.cut_top(66.0).inset(24.0, 0.0);
         let title = text(theme::TITLE, theme::TEXT).semibold();
         let quiet = text(theme::BODY, theme::QUIET);
-        self.ui.text(head.cut_top(26.0), Side::Left, "Earlier versions", title);
+        self.ui.text(head.cut_top(26.0), Side::Left, crate::app::Command::Earlier.name(), title);
         let words = match page.rows.is_empty() {
             true => "None yet. Each time you save, what was there before is kept here.",
             false => "Kept each time you saved. Click one to go back. What you have now is not lost.",

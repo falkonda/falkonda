@@ -97,6 +97,7 @@ mod model3d;
 mod tie;
 mod push;
 mod tiny;
+mod tools;
 mod tracks;
 mod typing;
 mod update;

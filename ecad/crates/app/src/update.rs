@@ -443,7 +443,7 @@ impl App {
         self.ui.panel(area);
         let mut rest = area.inset(24.0, 18.0);
         let head = text(theme::TITLE, theme::TEXT).semibold();
-        self.ui.text(rest.cut_top(22.0), Side::Left, "Update the board from the schematic", head);
+        self.ui.text(rest.cut_top(22.0), Side::Left, crate::app::Command::Update.name(), head);
         let problems = review.rows.iter().filter(|r| r.weight == Weight::Problem).count();
         let changes = review.rows.iter().filter(|r| r.weight == Weight::Change).count();
         let count = |n: usize, one: &str| format!("{n} {one}{}", if n == 1 { "" } else { "s" });

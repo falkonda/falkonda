@@ -98,16 +98,25 @@ A part that a person gave a place has a pin on its upper edge: a small disc of `
 Only parts on the side one looks at, and none that are too small to see.
 
 ## The jobs
-In the bar stand the main jobs in the order one does them, in plain words: Schematic, Place, Route,
-Check, Simulate, Make, and More for the rest (`jobs.rs`). They are the steps of the way, too: a tick is what is done,
+In the bar stand File, then the main jobs in the order one does them: Schematic, Place, Route,
+Check, Simulate, Make, and All tools at the right end (`jobs.rs`). The jobs are the steps of the way, too: a tick is what is done,
 a line below is where one is, and a short note says what is open. Windows below 1160 have them in a row of their
 own. Schematic on a board, and Place or Route on a page, go to the other half first. Else a click opens a list of all that belongs to the job, each with a name, one line that says
 what it does, and its key. What can't be done yet stays in the list and says what is missing.
 
-- **Nothing is only behind a key.** A new command goes into one of these lists, or has a button with its name;
-  the test `nothing_is_only_behind_a_key` fails otherwise.
+- **Every tool has its line in `tools.rs`:** name, key, group, sign, where it works, what it needs, and when somebody
+  wants it. Menus, search, the bar on the left and the right click are made from this table. A line without one of
+  them does not compile, and `every_tool_is_finished` fails without other words to find it by (`WORDS` in `origin.rs`).
+- **The groups say what one wants to do**, always in this order: Draw and place, Change, Repeat and reuse, Connect, Check,
+  Simulate, Look, Make. In a group what is used most comes first. The list of a job begins with its own group. No group
+  is called "More" or "Extras": a tool that fits nowhere is not finished.
+- **The name is the word designers know** from KiCad, Altium, SolidWorks or Fusion (Fanout, Fillet, Ratsnest). The note
+  says in plain words when one needs it, and the search knows everyday words and whole sentences.
+- **What can do nothing now** is not in the bar on the left. In the menus it is grey and says in one line what it
+  needs (`Need`, `what_lacks`). Tools that come and go stand at the end of their group.
+- **A right click offers what fits the thing** (`tools::on`, `offers.rs`), and nothing that can't be used there.
 - **One thing does one thing.** "Place" moves parts and lays no tracks, "Route" lays tracks and moves no part.
-  What does both says so in its name: "Place and route".
+  What does both says so in its name: "Auto-place and autoroute".
 - The next step is the main button in the bar, left of the tools and of the sign that a new version is ready. The tools keep their place at the right end when
   it comes, goes or changes its words: **nothing moves away from under the pointer.** It goes away while the line above the foot, or a
   panel that is open, has the same button.

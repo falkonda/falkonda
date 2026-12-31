@@ -12,7 +12,7 @@
 
 ## Let Falkonda draw the boring parts
 
-**Draw what a chip needs** (`Shift A`) adds the capacitors and resistors that belong around a chip, already
+**Application circuit** (`Shift A`) adds the capacitors and resistors that belong around a chip, already
 wired. It says why, and how sure it is:
 
 ```text
@@ -39,20 +39,20 @@ that chip with all its lines and parts.
 
 ## Order
 
-- **Tidy up the page** (`Shift T`) puts parts and wires in good order. What is connected stays the same.
+- **Tidy up page** (`Shift T`) puts parts and wires in good order. What is connected stays the same.
 - **Blocks** (`Shift B`) are circuits to use again, also in other projects and
   [with their finished layout](place-and-route.md#use-a-finished-layout-again). A USB-C input and supplies are ready-made.
-- **Follow a signal** (`S`) shows its way through all sheets.
+- **Trace signal** (`S`) shows its way through all sheets.
 - **Open the file of any sheet** and the whole design opens, at that sheet.
 - **Variants** (`Shift V`) are the same board with other parts on it.
 
 ## Numbers of parts and order of pages
 
-**Number the parts** (`Shift N`) also writes the numbers your way: `R001` with leading zeros, `R201` or `R2.1` for the first
+**Annotate** (`Shift N`) also writes the numbers your way: `R001` with leading zeros, `R201` or `R2.1` for the first
 one on sheet 2. New parts go on in the style that a design has. As a command: `ecad number FILE --digits 3`, `--dotted`.
 
-**Drag a sheet up or down** in the list on the left to change the order of pages. Click a sheet and type under **Page** to
-give one page any name. **Number the pages in order** in the list of all commands makes them 1, 2, 3 again. As a
+Drag a sheet up or down in the list on the left to change the order of pages. Click a sheet and type under **Page** to
+give one page any name. **Renumber sheets** makes them 1, 2, 3 again. As a
 command: `ecad sheets FILE`, `ecad sheets FILE in-order`, `ecad sheets FILE Power 2`.
 
 ## Grounds that meet at one place
@@ -82,12 +82,12 @@ As a command: `ecad replace my-board.kicad_sch SDA I2C_SDA` shows it, and `--wri
 
 ## Change many parts at once
 
-Select a part and click **Select all that are alike** (`Ctrl Shift A`), for example all with the same value. What you change at the right then
+Select a part and click **Select similar** (`Ctrl Shift A`), for example all with the same value. What you change at the right then
 changes for all of them. On the board this works for tracks, vias and texts too.
 
 ## All parts in a table
 
-**Table of all parts, to change many at once** in the list of all commands shows every part of every sheet, with its value, footprint and all its fields.
+**Symbol fields table** in the list of all commands shows every part of every sheet, with its value, footprint and all its fields.
 
 1. Parts that are alike share a line. Take the tick away at **One line for all that are alike** to see each part.
 2. Click a cell and type. `Enter` goes down, `Tab` to the right. Drag over several cells first, and all of them change.
