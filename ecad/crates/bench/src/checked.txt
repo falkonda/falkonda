@@ -3,3 +3,18 @@
 #
 # NAMES, as the starts of names (`#` is a digit) | WHOSE SHEET, and its number or date | WHAT was compared
 ULN2003A ULQ2003A MC1413 NCV1413 | onsemi ULN2003A/D, June 2025 | what the outputs lose, input current, delay
+NL27WZ17 | onsemi NL27WZ17/D, Rev. 16, August 2023 | pins (page 2), where its inputs turn, what its outputs lose (page 4), delay (page 5)
+NL27WZ07 | onsemi NL27WZ07/D, Rev. 19, February 2026 | supply, inputs, what its outputs lose (page 4), delay (page 5)
+NC7WZ07 | onsemi NC7WZ07/D, Rev. 7, August 2024 | inputs, what its outputs lose, delay (page 4)
+74HC4051 MC74HC4051 CD74HC4051 SN74HC4051 | onsemi MC74HC4051A/D, Rev. 17, July 2026 | inputs (page 4), what a way resists (60 Ω at 4.5 V, page 7)
+MC100EPT21 | onsemi MC100EPT21/D, Rev. 23, June 2024 | what its output loses, its current, delay (page 4)
+FXLA108 | onsemi FXLA108/D, Rev. 2, July 2022 | inputs, how strongly it holds a level (page 6)
+MOCD223 MOC223 | onsemi MOCD223M/D, Rev. 7, December 2023 | pins (page 2), what it lets through (page 3)
+NB7V52 | onsemi NB7V52M/D, Rev. 5, October 2023 | supply, current, outputs (page 4), delay (page 5)
+NIS6150 | onsemi NIS6150/D, Rev. 5, April 2026 | resistance, enable, supply, delay (page 4)
+CAT24M01 | onsemi CAT24M01/D, Rev. 6, March 2023 | current, inputs (page 2), time of writing (page 3), pages and addresses (page 6)
+CAT9532 PCA9532 | onsemi CAT9532/D, Rev. 6, November 2024 | registers and rhythms (pages 5 to 9)
+TL431 | onsemi TL431/D, Rev. 45, November 2025 | voltage, least current (page 3)
+LM393 LM293 LM2903 NCV2903 | onsemi LM393/D, Rev. 35, November 2026 | highest supply (page 2), current, delay, what its output takes (page 3)
+LM358 LM258 | onsemi LM358/D, Rev. 36, September 2024 | highest supply (page 3), current, how far its output goes (page 4); its speed isn't in the tables and is a typical figure
+MC34063 MC33063 | onsemi MC34063A/D, Rev. 27, August 2026 | voltage at its feedback, highest supply (page 3)

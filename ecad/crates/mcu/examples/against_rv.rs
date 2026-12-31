@@ -201,7 +201,7 @@ fn chip(model: EspModel) -> Machine {
         EspModel::C6 => (0x4081_0000, 0x6000_8048, [0x600B_1C18, 0x600B_1C00]),
         // Less memory, and the end of it belongs to what is burnt in.
         EspModel::H2 => (0x4080_0000, 0x6000_9048, [0x600B_1C1C, 0x600B_1C00]),
-        EspModel::S3 => unreachable!("its processors are compared by against_xt"),
+        EspModel::S3 | EspModel::First => unreachable!("its processors are compared by against_xt"),
     };
     let first = [[guard + 0x1C, KEY], [guard, 0], [small[0], KEY], [small[1], 0]];
     Machine { base, port: [0x6000_0000, 0x6000_001C, 0, 0], first }
@@ -241,6 +241,7 @@ fn here(image: &[u8], model: EspModel) -> String {
         EspModel::C6 => 13,
         EspModel::H2 => 16,
         EspModel::S3 => 9,
+        EspModel::First => 0,
     };
     let base = chip(model).base;
     let words = [0x2002_01E9u32, base, 0xEE, number, 0, 0, base, image.len() as u32];

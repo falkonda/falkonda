@@ -539,6 +539,7 @@ impl Cpu {
         let (ram_from, ram_size) = (space.map.ram.0, (space.map.ram.1 - space.map.ram.0) - 3);
         let window = self.window as usize * 4;
         let has_floats = self.parts & 1 != 0;
+        let is_second = self.who == SECOND;
         macro_rules! x {
             ($k:expr) => {
                 self.all[(window + usize::from($k)) & 63]
@@ -566,6 +567,7 @@ impl Cpu {
                         space.ram.$get(near as usize)
                     } else {
                         match space.load(from, $size) {
+                            Some(value) if $size == 4 && is_second => space.second(from, value),
                             Some(value) => value,
                             None => match parts.load(from, $size, at(k), space) {
                                 Some(value) => {

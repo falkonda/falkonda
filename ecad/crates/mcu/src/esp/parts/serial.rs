@@ -58,7 +58,7 @@ impl Parts {
         let (a, b) = (f64::from(clock & 63), f64::from(clock >> 6 & 63));
         let by = f64::from((clock >> 12 & 0xFF) + 1) + if a > 0.0 { b / a } else { 0.0 };
         let div = self.get(at + 0x14);
-        let div = f64::from(div & 0xFFF) + f64::from(div >> 20 & 15) / 16.0;
+        let div = f64::from(div & 0xF_FFFF) + f64::from(div >> 20 & 15) / 16.0;
         div.max(1.0) * by * HZ as f64 / from
     }
 
@@ -152,7 +152,7 @@ impl Parts {
     }
 
     /// A byte has come in.
-    fn take(&mut self, which: usize, byte: u8, now: u64) {
+    pub(super) fn take(&mut self, which: usize, byte: u8, now: u64) {
         let conf = self.get(Self::port(which) + 0x64);
         let quiet = (self.bit(which) * f64::from(conf >> 2 & 0x3FF)) as u64;
         let s = &mut self.serials[which];
@@ -243,6 +243,11 @@ impl Parts {
         s.typed.extend(bytes);
         s.typed_at = s.typed_at.max(now);
         self.plan_serial(0, now);
+    }
+
+    /// Bytes that have come in and nobody has read.
+    pub(super) fn waiting(&self, which: usize) -> u32 {
+        self.serials[which].into.len() as u32
     }
 
     pub(super) fn is_quiet(&self) -> bool {

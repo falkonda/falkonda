@@ -31,6 +31,7 @@
 Jitter and noise of the chips, equalizers in receivers, holes beside holes, and tracks on the next signal layer without a plane between. Where a track has no plane at all, it is taken for one of 90 Ω, and the length of that is told.
 
 ## Good to know
+- What materials lose at each frequency, and what rough copper adds, is in [exact-pairs](exact-pairs.md) with its measurements.
 - KiCad keeps an area with holes as one ring that is cut open from hole to hole. A current that has to go around a hole then seems to go past all others (200 nH where there are none), so `Sheet::new` puts such rings together again.
 - KiCad's own proposal for the layers has all insulation equally thick, of 4.5 and 0.02 (`Known::Untouched`). Impedances from it mean nothing: `advice` then says only that the stack is missing, and `eye` and `signals` say it first.
 - The time goes into cuts through neighbours. Gaps are rounded to 6 % and turned cuts count as one, so that many are the same.

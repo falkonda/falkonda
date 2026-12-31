@@ -14,6 +14,8 @@ const OFF: Nm = 3;
 const BEND: f64 = 2.0;
 /// Arcs that turn more degrees have no useful corner. They are never changed.
 const LARGEST: f64 = 150.0;
+/// So often arcs get half as large to find room.
+const SMALLER_ARCS: usize = 4;
 
 /// The arc of a corner, and the corner that it was made for.
 #[derive(Clone, Copy, Debug)]
@@ -226,6 +228,50 @@ impl Bent {
             rounds: (0..points.len()).map(round_at).collect(),
             stiff: (0..points.len()).map(stiff_from).collect(),
         }
+    }
+
+    /// The corners alone, if the line has arcs and all of them round one.
+    pub fn sharp(chain: &Chain) -> Option<(Bent, Chain)> {
+        if chain.arcs().is_empty() {
+            return None;
+        }
+        let bent = Bent::of(chain);
+        if bent.stiff.iter().any(Option::is_some) || bent.points.len() < 2 {
+            return None;
+        }
+        let corners = bent.points.iter().copied().collect();
+        Some((bent, corners))
+    }
+
+    /// The line along other corners with arcs of the same sizes, or of smaller ones at the corners
+    /// that are not where they were, until it fits. `is_free` is not asked for corners alone. None
+    /// if not even they fit.
+    pub fn fitted_along(
+        &self,
+        corners: &Chain,
+        width: Nm,
+        is_free: impl Fn(&Chain) -> bool,
+    ) -> Option<Chain> {
+        let mut along = self.along(corners.points());
+        for _ in 0..SMALLER_ARCS {
+            let chain = along.chain(width);
+            if is_free(&chain) {
+                return Some(chain);
+            }
+            let mut any = false;
+            for (round, at) in along.rounds.iter_mut().zip(&along.points) {
+                if let Some(round) = round.as_mut().filter(|r| distance(r.corner, *at) > OFF) {
+                    round.arc.radius /= 2.0;
+                    any = true;
+                }
+            }
+            if !any {
+                break;
+            }
+        }
+        let still = |round: &Option<Round>, at: &Pt| round.filter(|r| distance(r.corner, *at) <= OFF);
+        along.rounds = along.rounds.iter().zip(&along.points).map(|(r, p)| still(r, p)).collect();
+        Some(along.chain(width)).filter(|c| is_free(c))
     }
 
     /// The line with its rounded corners, for tracks of some width.

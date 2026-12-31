@@ -19,7 +19,6 @@ use crate::state::Other;
 use crate::view::View;
 use crate::{Bench, Runs, Settings, State, Work, all_pins, filled, relay, three};
 use ecad_board::{Board, NetId};
-use ecad_heat::Body;
 use ecad_intent::Intent;
 use ecad_roles::{Drawn, Kind, PadRef, Roles};
 use ecad_rules::{NoShapes, Rules};
@@ -354,7 +353,7 @@ impl Ages {
         let roles = Roles::with_pins(&board, &Drawn::default(), &all_pins(&board, design));
         let intent = Intent::of(&board, &roles, &Rules::load(&board, &NoShapes));
         let bench = Bench::new(&board, &roles, &intent, know);
-        let body = Body::new(&board).ok_or("this board has no outline yet")?;
+        let body = bench.warm_body().ok_or("this board has no outline yet")?;
         let runs = bench.run_all(&body)?;
         Ok(bench.ages(&runs, &bench.lives(&runs)))
     }

@@ -20,7 +20,8 @@ use crate::outside::Far;
 use crate::{SymbolInfo, SymbolLibrary, skim};
 use ecad_sexpr::{Doc, Kind, Style};
 use sha2::{Digest, Sha256};
-use std::collections::HashMap;
+use std::collections::btree_map::Entry;
+use std::collections::{BTreeMap, HashMap};
 use std::io::{Error, ErrorKind, Read, Result};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, OnceLock};
@@ -44,6 +45,8 @@ const LONGEST: u64 = 1 << 28;
 static KICAD: &[u8] = include_bytes!("../data/parts.pack");
 /// Parts made from the data sheets of their makers, see `docs/notes/datasheets.md`.
 static SHEETS: &[u8] = include_bytes!("../data/sheets.pack");
+/// What we have in place of parts of KiCad, under the same names, see `ecad-standard`.
+static STANDARD: &[u8] = include_bytes!("../data/standard.pack");
 
 /// A file of libraries.
 pub struct Pack {
@@ -188,19 +191,23 @@ impl PackedLibrary {
     }
 }
 
-/// The libraries that are part of the program: KiCad's, then those made from data sheets.
+/// The libraries that are part of the program: those with KiCad's names, then those made from data
+/// sheets.
 pub fn built_in() -> &'static Arc<Pack> {
     static PACK: OnceLock<Arc<Pack>> = OnceLock::new();
     PACK.get_or_init(|| {
         let open = |bytes| Pack::open(bytes).expect("the program's own libraries are whole");
-        Arc::new(open(KICAD).and(open(SHEETS)))
+        Arc::new(open(KICAD).with_ours(open(STANDARD)).and(open(SHEETS)))
     })
 }
 
-/// Only KiCad's libraries, to compare other parts with.
+/// Only the libraries that KiCad has too, by their names. Some of the parts in them are ours by now.
 pub fn of_kicad() -> &'static Pack {
     static PACK: OnceLock<Pack> = OnceLock::new();
-    PACK.get_or_init(|| Pack::open(KICAD).expect("the program's own libraries are whole"))
+    PACK.get_or_init(|| {
+        let open = |bytes| Pack::open(bytes).expect("the program's own libraries are whole");
+        open(KICAD).with_ours(open(STANDARD))
+    })
 }
 
 pub(crate) fn broken() -> Error {
@@ -276,6 +283,30 @@ impl Pack {
         self.symbols.extend(other.symbols);
         self.footprints.extend(other.footprints);
         self
+    }
+
+    /// Both as one, by the names of libraries. A part that both have is that of the other one.
+    fn with_ours(self, ours: Pack) -> Pack {
+        let mut all = self.and(ours);
+        for list in [&mut all.symbols, &mut all.footprints] {
+            // The later ones first, as they count.
+            let mut whole: BTreeMap<String, PackedLibrary> = BTreeMap::new();
+            for library in list.drain(..).rev() {
+                match whole.entry(library.name.clone()) {
+                    Entry::Vacant(place) => drop(place.insert(library)),
+                    Entry::Occupied(mut place) => {
+                        let there = place.get_mut();
+                        let more = library.parts.into_iter().filter(|p| there.find(&p.name).is_none());
+                        let mut parts: Vec<Packed> = more.collect();
+                        parts.append(&mut there.parts);
+                        parts.sort_by(|a, b| a.name.cmp(&b.name));
+                        *there = PackedLibrary::new(library.name, library.description, parts);
+                    }
+                }
+            }
+            list.extend(whole.into_values());
+        }
+        all
     }
 
     /// The file of a part.

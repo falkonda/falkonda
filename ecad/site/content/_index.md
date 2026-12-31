@@ -1,4 +1,5 @@
 +++
-title = "Circuit boards from the schematic to the factory"
+title = "Free PCB design and 3D CAD"
 template = "index.html"
+sort_by = "title"
 +++

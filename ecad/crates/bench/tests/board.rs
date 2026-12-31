@@ -80,7 +80,7 @@ fn power_up(board: &Board, change: impl Fn(&mut Settings, &dyn Fn(&str) -> NetId
     let normal = bench.run(Work::Normal).unwrap();
     let most = bench.run(Work::Most).unwrap();
     let notes = bench
-        .notes(&normal, &most, bench.charging().unwrap().as_ref())
+        .notes(&normal, &most, bench.charging(&normal).unwrap().as_ref())
         .into_iter()
         .map(|n| n.text)
         .collect();
