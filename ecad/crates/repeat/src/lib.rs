@@ -26,7 +26,7 @@ pub use lay::{Laid, Motion, Source};
 pub use new::{Fresh, Kept, cut_out, lay_new};
 pub use room::{Place, Spot, Wish, is_alike};
 pub use take::{Copper, Layout, Run};
-pub use whole::{Whole, wholes};
+pub use whole::{Whole, are_waiting, wholes};
 pub use wiring::{Circuit, Wiring};
 pub use words::{is_or_are, listed, told};
 

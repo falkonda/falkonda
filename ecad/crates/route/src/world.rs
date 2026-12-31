@@ -11,6 +11,7 @@ use crate::index::Index;
 use crate::item::{HEAD, Item, Kinds, LOCKED, Layers, Net, Origin, Thing, VIOLATION};
 use crate::line::{Line, LineVia};
 use crate::seg::seg;
+use crate::stack::Stack;
 use ecad_geom::{self as geom, Nm, Pt, Rect};
 use ecad_shape::{ArcLine, Shape};
 use std::cell::RefCell;
@@ -82,9 +83,9 @@ struct Node {
     children: Vec<NodeId>,
     /// On a branch: the places that differ from the board. The latest joint of a place comes
     /// first.
-    joints: FastMap<Place, Vec<Joint>>,
+    joints: Stack<Place, Vec<Joint>>,
     /// What a branch takes away from the board.
-    hidden: BTreeSet<ItemId>,
+    hidden: Stack<ItemId, ()>,
     index: Index,
 }
 
@@ -369,9 +370,15 @@ impl<'a> World<'a> {
 
     /// Makes a branch that starts out like `node`.
     pub fn branch(&mut self, node: NodeId) -> NodeId {
-        let mut child = if node == ROOT { Node::default() } else { self.node(node).clone() };
+        let mut child = Node::default();
+        if node != ROOT {
+            let own = self.node_mut(node);
+            own.joints.share();
+            own.hidden.share();
+            own.index.share();
+            (child.joints, child.hidden, child.index) = (own.joints.clone(), own.hidden.clone(), own.index.clone());
+        }
         child.parent = Some(node);
-        child.children.clear();
         let id = NodeId(self.nodes.len() as u32);
         self.nodes.push(Some(Box::new(child)));
         self.node_mut(node).children.push(id);
@@ -406,7 +413,7 @@ impl<'a> World<'a> {
         if let Some(Some(parent)) = node.parent.map(|p| &mut self.nodes[p.0 as usize]) {
             parent.children.retain(|&c| c != id);
         }
-        for item in node.index.added() {
+        for item in node.index.latest() {
             if !item.is_hole() && self.owner(item) == Some(id) {
                 self.drop_item(item);
             }
@@ -463,12 +470,16 @@ impl<'a> World<'a> {
     /// The joint that covers all of `layers`. Joints it touches are joined into it.
     fn touch_joint(&mut self, node: NodeId, pos: Pt, layers: Layers, net: Net) -> &mut Joint {
         let place = (pos, net);
-        if node != ROOT && !self.node(node).joints.contains_key(&place) {
+        if node != ROOT && !self.node(node).joints.has(&place) {
             let copy = self.node(ROOT).joints.get(&place);
             let copy = copy.map(|j| j.iter().rev().cloned().collect()).unwrap_or_default();
             self.node_mut(node).joints.insert(place, copy);
         }
-        let all = self.node_mut(node).joints.entry(place).or_default();
+        let joints = &mut self.node_mut(node).joints;
+        if !joints.has(&place) {
+            joints.insert(place, Vec::new());
+        }
+        let all = joints.get_mut(&place).expect("it was just put there");
         let mut joint = Joint { pos, net, layers, links: Vec::new(), locked: false };
         while let Some(i) = all.iter().position(|j| j.layers.touch(layers)) {
             let old = all.remove(i);
@@ -515,7 +526,7 @@ impl<'a> World<'a> {
             all.retain(|j| !j.layers.touch(layers));
         }
         // The empty list hides the joints of the board.
-        let is_gone = node != ROOT && joints.get(&place).is_none_or(Vec::is_empty);
+        let is_gone = node != ROOT && joints.get(&place).is_none_or(|j| j.is_empty());
         if is_gone {
             joints.insert(place, Vec::new());
         }
@@ -678,13 +689,15 @@ impl<'a> World<'a> {
         }
         let entry = self.node_mut(node);
         if node != ROOT && owner == Some(ROOT) {
-            entry.hidden.insert(id);
+            entry.hidden.insert(id, ());
             if has_hole {
-                entry.hidden.insert(id.hole());
+                entry.hidden.insert(id.hole(), ());
             }
         } else {
             entry.index.remove(id);
-            entry.index.remove(id.hole());
+            if has_hole {
+                entry.index.remove(id.hole());
+            }
         }
         if owner == Some(node) {
             if let Some(slot) = self.slot_mut(id) {
@@ -716,7 +729,10 @@ impl<'a> World<'a> {
             return Default::default();
         }
         let node = self.node(node);
-        (node.hidden.iter().copied().collect(), node.index.added())
+        let mut hidden: Vec<ItemId> = node.hidden.keys().collect();
+        hidden.sort_unstable();
+        hidden.dedup();
+        (hidden, node.index.added())
     }
 
     /// How a branch differs from what the world was filled with: the things that lost a part,
@@ -808,7 +824,7 @@ impl<'a> World<'a> {
         let mut found: Vec<ItemId> = own.index.in_net(net).filter(is_wanted).collect();
         if node != ROOT {
             let root = self.node(ROOT).index.in_net(net);
-            found.extend(root.filter(|id| !own.hidden.contains(id)).filter(is_wanted));
+            found.extend(root.filter(|id| !own.hidden.has(id)).filter(is_wanted));
         }
         found.sort_unstable();
         found.dedup();
@@ -1098,7 +1114,7 @@ impl<'a> World<'a> {
             if !thing.kind().any_of(search.kinds)
                 || thing.is_same(head)
                 || search.filter.is_some_and(|f| !f(id, &thing))
-                || (is_root && node != ROOT && own.hidden.contains(&id))
+                || (is_root && node != ROOT && own.hidden.has(&id))
             {
                 return true;
             }
@@ -1177,7 +1193,7 @@ impl<'a> World<'a> {
         });
         if node != ROOT {
             self.node(ROOT).index.visit(&area, layers, |id| {
-                if self.owner(id) == Some(ROOT) && !own.hidden.contains(&id) {
+                if self.owner(id) == Some(ROOT) && !own.hidden.has(&id) {
                     found.push(id);
                 }
                 true
@@ -1256,7 +1272,7 @@ impl<'a> World<'a> {
 
     /// Whether a branch has removed something that is on the board.
     pub fn is_hidden(&self, node: NodeId, id: ItemId) -> bool {
-        node != ROOT && self.node(node).hidden.contains(&id)
+        node != ROOT && self.node(node).hidden.has(&id)
     }
 
     /// The outline around a placed item. They are kept, because the same ones are needed again
@@ -1391,7 +1407,7 @@ impl<'a> World<'a> {
         for (from, is_root) in [(node, node == ROOT), (ROOT, true)] {
             self.node(from).index.visit(&near, Layers::ALL, |id| {
                 let is_there = !is_root || self.owner(id) == Some(ROOT);
-                if is_there && !own.hidden.contains(&id) && self.thing(id).shape(0).contains(p) {
+                if is_there && !own.hidden.has(&id) && self.thing(id).shape(0).contains(p) {
                     found.push(id);
                 }
                 true
@@ -1411,7 +1427,7 @@ impl<'a> World<'a> {
 
             self.node(from).index.visit(&near, item.layers, |id| {
                 let is_there = !is_root || self.owner(id) == Some(ROOT);
-                if id.is_hole() || !is_there || own.hidden.contains(&id) {
+                if id.is_hole() || !is_there || own.hidden.has(&id) {
                     return true;
                 }
                 let other = self.item(id);
@@ -1435,7 +1451,7 @@ impl<'a> World<'a> {
     pub fn mark_junctions(&mut self) {
         const MARGIN: Nm = 10;
         let mut vias = Vec::new();
-        for joint in self.node(ROOT).joints.values().flatten() {
+        for joint in self.node(ROOT).joints.own().flatten() {
             if joint.layers.is_several() {
                 continue;
             }
