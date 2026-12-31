@@ -31,6 +31,9 @@ mod way {
 /// Bits of its state.
 const HOLDS: u32 = 1 << 4;
 const USER: u32 = 1 << 5;
+/// The name of the second processor for itself, and the register with the levels of the pins that each has.
+const SECOND: u32 = 0xABAB;
+const OWN_PINS: i32 = 12;
 const WINDOWS: u32 = 1 << 18;
 /// The level up to which exceptions hold interrupts back, and that of the break.
 const HELD: u32 = 3;
@@ -204,6 +207,8 @@ pub struct Cpu {
     pub next: u64,
     pub floats: [u32; 16],
     thread: u32,
+    /// The levels it gives to its own eight pins.
+    own_pins: u32,
     who: u32,
     others: Vec<(u16, u32)>,
     /// The lines from the parts as it saw them last.
@@ -246,7 +251,8 @@ impl Cpu {
             next: u64::MAX,
             floats: [0; 16],
             thread: 0,
-            who: if is_second { 0xABAB } else { 0xCDCD },
+            own_pins: 0,
+            who: if is_second { SECOND } else { 0xCDCD },
             others: Vec::new(),
             outside: 0,
             sleeps: false,
@@ -488,6 +494,15 @@ impl Cpu {
             Some(o) => o.1 = value,
             None => self.others.push((number, value)),
         }
+    }
+
+    fn is_second(&self) -> bool {
+        self.who == SECOND
+    }
+
+    fn put_own(&mut self, levels: u32, now: u64, parts: &mut Parts) {
+        self.own_pins = levels;
+        parts.drive_own(levels, self.is_second(), now);
     }
 
     /// Runs a piece of the program, but nothing that would begin at the limit or later.
@@ -781,11 +796,13 @@ impl Cpu {
                 Kind::ReadUser => {
                     x!(d) = match v {
                         231 => self.thread,
+                        OWN_PINS => self.own_pins,
                         _ => self.others.iter().find(|o| i32::from(o.0) == v + 256).map_or(0, |o| o.1),
                     };
                 }
                 Kind::WriteUser => match v {
                     231 => self.thread = x!(a),
+                    OWN_PINS => self.put_own(x!(a), at(k), parts),
                     _ => self.keep_other(v as u16 + 256, x!(a)),
                 },
                 Kind::ReadFar => x!(d) = 0,
@@ -860,8 +877,23 @@ impl Cpu {
                         self.floats[usize::from(d)] = self.floats[usize::from(a)];
                     }
                 }
-                Kind::OwnIn | Kind::OwnOut => {}
-                Kind::Vector => fail!(if self.parts & 8 == 0 { cause::NO_VECTOR } else { cause::INSTRUCTION }, 0),
+                Kind::OwnIn => {
+                    x!(d) = parts.own_inputs(self.is_second());
+                }
+                Kind::OwnOut | Kind::OwnSet => {
+                    let bits = v as u32 & 0xFF;
+                    let own = match (kind, v >> 8) {
+                        (Kind::OwnOut, _) => self.own_pins & !x!(b) | x!(a) & x!(b),
+                        (_, 0) => self.own_pins & !bits,
+                        _ => self.own_pins | bits,
+                    };
+                    self.put_own(own, at(k), parts);
+                }
+                Kind::Vector if self.parts & 8 == 0 => fail!(cause::NO_VECTOR, 0),
+                Kind::Vector => {
+                    parts.see_vectors();
+                    fail!(cause::INSTRUCTION, 0);
+                }
                 Kind::Beqz => jump_if!(x!(a) == 0),
                 Kind::Bnez => jump_if!(x!(a) != 0),
                 Kind::Bltz => jump_if!((x!(a) as i32) < 0),

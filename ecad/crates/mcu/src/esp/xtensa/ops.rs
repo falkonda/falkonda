@@ -141,6 +141,7 @@ pub enum Kind {
     /// Pins that belong to the processor itself.
     OwnIn,
     OwnOut,
+    OwnSet,
     /// Many numbers at once, only in the ESP32-S3. `v` is the whole instruction.
     Vector,
     // What a piece of the program ends with.
@@ -232,7 +233,6 @@ pub mod special {
     pub const BACK: u8 = 177;
     pub const DOUBLE: u8 = 192;
     pub const STATES: u8 = 194;
-    pub const SAVED: u8 = 209;
     pub const ENABLED: u8 = 224;
     pub const RAISED: u8 = 226;
     pub const CLEARED: u8 = 227;
@@ -421,6 +421,7 @@ pub fn decode(word: u32, pc: u32) -> Op {
                 match op2 {
                     0 => op(Kind::LoadW, t, s, 0, v),
                     4 => op(Kind::StoreW, 0, s, t, v),
+                    5 => op(Kind::StoreW, 0, s, t, i32::from(r) << 2),
                     _ => unknown,
                 }
             }
@@ -515,18 +516,34 @@ pub fn decode(word: u32, pc: u32) -> Op {
             other(kind, t, s, 0, imm8 * 4, s)
         }
         4 => {
+            // The eight pins of the processor itself, in the ESP32-S3.
+            match (op2, op1, r) {
+                (6, 5, 0) if s == 8 => return op(Kind::OwnIn, t, 0, 0, 0),
+                (7, 2, 4) => return op(Kind::OwnOut, 0, t, s, 0),
+                (7, 5 | 6, 4) => return other(Kind::OwnSet, 0, 0, 0, i32::from(op1 == 5) << 8 | i32::from(s) << 4 | i32::from(t), 0),
+                _ => {}
+            }
             // How the products are made, and what is loaded besides.
+            // What names no register has to be zero, or it is an instruction for many numbers.
+            let is_half = |f: u8| f & 0b1011 == 0;
             let is_known = match op2 {
-                0 | 1 | 4 | 5 => op1 >> 2 == 2,
-                2 | 3 | 6 => op1 >> 2 != 0,
-                7 => true,
-                8 | 9 => op1 == 0,
+                0 | 1 => op1 >> 2 == 2 && r < 8 && is_half(t),
+                2 => op1 >> 2 != 0 && s == 0 && is_half(r) && is_half(t),
+                3 => op1 >> 2 != 0 && r == 0 && is_half(t),
+                4 | 5 => op1 >> 2 == 2 && r < 8,
+                6 => op1 >> 2 != 0 && s == 0 && is_half(r),
+                7 => r == 0,
+                8 | 9 => op1 == 0 && t == 0 && r < 4,
                 _ => false,
             };
             let has_load = matches!(op2, 0 | 1 | 4 | 5 | 8 | 9);
             let mut uses = if has_load || matches!(op2, 3 | 7) { s } else { 0 };
             uses = uses.max(if matches!(op2, 4..=7) { t } else { 0 });
-            if is_known { other(Kind::Mac, r, s, t, i32::from(op2) << 4 | i32::from(op1), uses) } else { unknown }
+            if is_known {
+                other(Kind::Mac, r, s, t, i32::from(op2) << 4 | i32::from(op1), uses)
+            } else {
+                other(Kind::Vector, 0, 0, 0, (word & 0xFF_FFFF) as i32, 0)
+            }
         }
         5 => {
             let to = (pc & !3).wrapping_add_signed((word as i32) << 8 >> 14 << 2).wrapping_add(4);

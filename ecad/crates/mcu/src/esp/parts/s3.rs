@@ -123,7 +123,7 @@ fn signals(rows: &[(u8, u8, u8)]) -> Vec<(u8, u8)> {
     rows.iter().flat_map(|(own, count, to)| (0..*count).map(move |k| (own + k, to + k))).collect()
 }
 
-const BOTH: [(u8, u8, u8); 13] = [
+const BOTH: [(u8, u8, u8); 16] = [
     (12, 1, 6),
     (15, 1, 9),
     (18, 1, 129),
@@ -137,6 +137,10 @@ const BOTH: [(u8, u8, u8); 13] = [
     (104, 1, 66),
     (105, 1, 67),
     (221, 8, 28),
+    // Those of the second processor.
+    (129, 3, 200),
+    (252, 4, 203),
+    (54, 1, 207),
 ];
 const INTO: [(u8, u8, u8); 3] = [(33, 16, 101), (160, 9, 87), (169, 9, 140)];
 const OUT: [(u8, u8, u8); 17] = [

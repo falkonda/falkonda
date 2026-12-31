@@ -247,7 +247,7 @@ impl Cpu {
             // Counters of cycles, also those that Espressif has added.
             0x7E2 | 0x802 | 0xB00 | 0xC00 => self.counted(now),
             0x803 => self.own_pins[0],
-            0x804 => parts.own_inputs(),
+            0x804 => parts.own_inputs(false),
             0x805 => self.own_pins[1],
             0xF11 => 0x612,
             0xF12 if parts.model() == Model::C3 => 0x8000_0001,
@@ -270,7 +270,7 @@ impl Cpu {
             0x7E2 | 0x802 | 0xB00 => self.count = (value, now),
             0x803 | 0x805 => {
                 self.own_pins[usize::from(number == 0x805)] = value;
-                parts.drive_own(self.own_pins, now);
+                parts.drive_own(self.own_pins[1], false, now);
             }
             0x301 | 0x344 | 0xF00.. => {}
             _ => match self.others.iter_mut().find(|o| u32::from(o.0) == number) {

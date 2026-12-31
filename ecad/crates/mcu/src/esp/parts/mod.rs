@@ -149,7 +149,6 @@ mod source {
     pub const MORE_WIRES: u8 = 77;
     pub const MORE_SERIAL: u8 = 82;
     pub const MORE_BUS: u8 = 83;
-    pub const MORE_SOUND: u8 = 84;
     pub const MORE_BRIDGE: u8 = 85;
     pub const OTG: u8 = 86;
 }
@@ -466,6 +465,9 @@ impl Parts {
         now: u64,
         space: &mut Space,
     ) -> Option<()> {
+        if self.has_lines {
+            self.see_missing_s3(at, value);
+        }
         if self.otg.is_some() && OTG.contains(&at) {
             self.latest = self.latest.max(now);
             self.write_otg(at - OTG.start & !3, value, self.latest);

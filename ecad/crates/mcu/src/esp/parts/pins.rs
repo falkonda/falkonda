@@ -36,6 +36,8 @@ impl Signals {
 
 /// The signal of a pin that the program drives itself.
 const OWN: u32 = 128;
+/// The first of the eight that a processor reaches with instructions of their own, for each of the two.
+const BY_WORD: [u8; 2] = [28, 200];
 /// Places in the table of the inputs that aren't pins.
 const HIGH: u32 = 0x38;
 const LOW: u32 = 0x3C;
@@ -147,7 +149,7 @@ impl Parts {
             f if f == 1 || f == 0 && self.wiring().plain >> p & 1 != 0 => {
                 let signal = conf & 0xFF;
                 let own = self.pin_bit(DRIVES, p);
-                let (takes, is_on, level) = if signal >= OWN {
+                let (takes, is_on, level) = if signal == OWN || signal > OWN && self.model() != Model::S3 {
                     (NOTHING, own, self.pin_bit(OUT, p))
                 } else {
                     let is_on = if conf >> 9 & 1 != 0 { own } else { self.drives(signal as u8) };
@@ -301,13 +303,15 @@ impl Parts {
         level != (turns && conf >> 7 & 1 != 0)
     }
 
-    pub fn own_inputs(&self) -> u32 {
-        (0..8).map(|k| u32::from(self.input(28 + k)) << k).sum()
+    /// The eight pins that a processor reads and writes with instructions of their own.
+    pub fn own_inputs(&self, is_second: bool) -> u32 {
+        let first = BY_WORD[usize::from(is_second)];
+        (0..8).map(|k| u32::from(self.input(first + k)) << k).sum()
     }
 
-    pub fn drive_own(&mut self, own: [u32; 2], now: u64) {
+    pub fn drive_own(&mut self, levels: u32, is_second: bool, now: u64) {
         for k in 0..8u8 {
-            self.put_signal(28 + k, own[1] >> k & 1 != 0, now);
+            self.put_signal(BY_WORD[usize::from(is_second)] + k, levels >> k & 1 != 0, now);
         }
     }
 

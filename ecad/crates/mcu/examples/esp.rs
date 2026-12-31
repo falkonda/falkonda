@@ -77,6 +77,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         until / took,
         esp.hz() / 1e6
     );
+    let missing = esp.misses();
+    if !missing.is_empty() {
+        eprintln!("not simulated: {}", missing.join(", "));
+    }
     eprintln!("{}", esp.state());
     Ok(())
 }
