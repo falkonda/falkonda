@@ -299,7 +299,7 @@ impl Esp {
     }
 
     pub fn watch(&mut self, pins: u128) {
-        self.parts.watch(pins);
+        self.parts.watch(pins, self.moment());
     }
 
     pub fn set_level(&mut self, pin: usize, level: bool) {

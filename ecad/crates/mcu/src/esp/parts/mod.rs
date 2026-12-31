@@ -679,8 +679,9 @@ impl Parts {
         self.pins.does(pin)
     }
 
-    pub fn watch(&mut self, pins: u128) {
+    pub fn watch(&mut self, pins: u128, now: u64) {
         self.pins.watched = pins as u64;
+        self.see_levels(now);
     }
 
     /// Takes a line of the other port, if this one didn't have it.

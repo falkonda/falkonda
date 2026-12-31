@@ -241,6 +241,10 @@ impl Parts {
         self.signal_comes(p, now);
     }
 
+    pub(super) fn see_levels(&mut self, now: u64) {
+        (0..COUNT).for_each(|p| self.see_level(p, now));
+    }
+
     /// Leads a change of a pin to the parts that take it in.
     fn signal_comes(&mut self, p: usize, now: u64) {
         for signal in self.pins.into[p].all() {

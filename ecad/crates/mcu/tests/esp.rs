@@ -51,7 +51,7 @@ impl Table {
         let core = Chip::of(kind.name).unwrap().start(&read(kind.program).unwrap(), None).unwrap();
         let (seen, sent) = (Vec::new(), Vec::new());
         let mut t = Table { kind, core, sensor: None, wires: [3, 4], seen, pins: vec![Pin::Free; 49], volts: 0.0, sent };
-        for pin in [t.kind.hears, BUTTON, 3, 4, 12, 22] {
+        for pin in [0, t.kind.hears, BUTTON, 3, 4, 12, 22] {
             t.core.set_level(pin, true);
         }
         t.core.watch((1 << 49) - 1);
