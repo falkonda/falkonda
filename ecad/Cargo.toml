@@ -68,6 +68,7 @@ ecad-chips = { path = "crates/chips" }
 ecad-mcu = { path = "crates/mcu" }
 ecad-copper = { path = "crates/copper" }
 ecad-heat = { path = "crates/heat" }
+ecad-enclosure = { path = "crates/enclosure" }
 ecad-connect = { path = "crates/connect" }
 ecad-congest = { path = "crates/congest" }
 ecad-autoroute = { path = "crates/autoroute" }

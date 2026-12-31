@@ -1535,6 +1535,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "ecad-enclosure"
+version = "0.2.0"
+dependencies = [
+ "ecad-board",
+ "ecad-compute",
+ "ecad-geom",
+ "ecad-heat",
+ "ecad-isolation",
+ "ecad-poly",
+ "ecad-roles",
+ "ecad-solid",
+ "ecad-space",
+ "rayon",
+ "serde_json",
+]
+
+[[package]]
 name = "ecad-erc"
 version = "0.2.0"
 dependencies = [

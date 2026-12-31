@@ -1,0 +1,23 @@
+[package]
+name = "ecad-enclosure"
+description = "A board in its real case: whether plugs, buttons, lamps and screens meet their openings, and how warm it gets"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+ecad-board.workspace = true
+ecad-compute.workspace = true
+ecad-geom.workspace = true
+ecad-heat.workspace = true
+ecad-isolation.workspace = true
+ecad-poly.workspace = true
+ecad-roles.workspace = true
+ecad-solid.workspace = true
+ecad-space.workspace = true
+rayon.workspace = true
+serde_json = "1"
+
+[lints]
+workspace = true
