@@ -208,7 +208,7 @@ impl Bench<'_> {
                 let Some(net) = end.net(&v) else { continue };
                 let pad = match end {
                     End::Pad(r) => Some(r),
-                    _ => v.on(net).iter().copied().find(|r| r.part == e.part),
+                    _ => v.pads_of(e.part, net).next(),
                 };
                 let Some(r) = pad else {
                     *nowhere.entry(net).or_insert(0.0) += amps;
@@ -223,16 +223,18 @@ impl Bench<'_> {
         }
         // Where currents go back to: ground, and the lower side of a battery.
         let is_back = |net: NetId| v.roles.kind(net) == NetKind::Ground || v.is_low(net);
-        let is_input = |net: NetId, part: u32| {
-            self.inputs.iter().any(|i| i.part == Some(part) && (i.net == net || is_back(net)))
-        };
+
         let mut out = Vec::new();
         for (net, mut parts) in nets {
             let net = NetId(net);
+            let is_way_back = is_back(net);
+            let is_input = |part: u32| {
+                self.inputs.iter().any(|i| i.part == Some(part) && (i.net == net || is_way_back))
+            };
             if let Some(&amps) = nowhere.get(&net) {
                 // Loads outside of the board hang on a connector.
                 let plugs = v.on(net).iter().filter(|r| v.part(r.part).kind == Kind::Connector);
-                let mut plugs = plugs.filter(|r| !is_input(net, r.part));
+                let mut plugs = plugs.filter(|r| !is_input(r.part));
                 match plugs.next() {
                     Some(&r) if amps > 0.0 => {
                         let own = parts.entry(r.part).or_default();
@@ -244,10 +246,10 @@ impl Bench<'_> {
                 }
             }
             // A supply has one part that brings its current, and ground one that takes it all back.
-            let is_up = is_back(net) || state.volts[net.0 as usize] < 0.0;
+            let is_up = is_way_back || state.volts[net.0 as usize] < 0.0;
             let brings = |(&part, own): (&u32, &(f64, Vec<PadRef>))| {
                 let amps = if is_up { own.0 } else { -own.0 };
-                (is_back(net) && amps > 0.0 && is_input(net, part), amps)
+                (is_way_back && amps > 0.0 && is_input(part), amps)
             };
             let from = parts.iter().max_by(|a, b| {
                 let (a, b) = (brings(*a), brings(*b));

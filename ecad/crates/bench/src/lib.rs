@@ -96,6 +96,7 @@ use ecad_board::{Board, NetId};
 use ecad_intent::Intent;
 use ecad_roles::{Kind, Roles};
 use stand::Builder;
+use rayon::prelude::*;
 use std::sync::Arc;
 use view::{Rails, View};
 
@@ -208,6 +209,8 @@ pub struct Bench<'a> {
     rails: Rails,
     /// What each part is. It is asked for all the time, and takes a while to tell from its names.
     kinds: Vec<Kind>,
+    /// Which nets are the way back into a module.
+    returns: Vec<bool>,
     /// What was worked out before, maybe for the board as it was before a change.
     memory: Arc<Memory>,
 }
@@ -219,7 +222,12 @@ impl<'a> Bench<'a> {
         intent: &'a Intent,
         settings: &Settings,
     ) -> Bench<'a> {
-        let view = View { board, roles, intent, kinds: &[] };
+        let first = View { board, roles, intent, kinds: &[], returns: &[] };
+        let kinds: Vec<Kind> = (0..roles.parts.len() as u32).into_par_iter().map(|p| first.part_kind(p)).collect();
+        let first = View { kinds: &kinds, ..first };
+        let nets = (0..board.nets.len() as u32).into_par_iter();
+        let returns: Vec<bool> = nets.map(|n| first.is_return(NetId(n))).collect();
+        let view = View { returns: &returns, ..first };
         let plain = Stand { grade: Grade::Value, says: String::new() };
         let parts = vec![plain; roles.parts.len()];
         let mut b = Builder { view, elements: Vec::new(), parts, off: Vec::new(), heat: Vec::new(), sets: Vec::new(), gated: Vec::new(), leads: Vec::new(), is_loose: false };
@@ -329,7 +337,8 @@ impl<'a> Bench<'a> {
             heat,
             sets,
             gated,
-            kinds: (0..roles.parts.len() as u32).map(|p| view.part_kind(p)).collect(),
+            kinds,
+            returns,
             rails,
             memory: Arc::default(),
         }
@@ -365,7 +374,7 @@ impl<'a> Bench<'a> {
     }
 
     pub(crate) fn view(&self) -> View<'_> {
-        View { board: self.board, roles: self.roles, intent: self.intent, kinds: &self.kinds }
+        View { board: self.board, roles: self.roles, intent: self.intent, kinds: &self.kinds, returns: &self.returns }
     }
 }
 
@@ -436,7 +445,7 @@ pub struct Sides {
 /// The sides of a power module or a relay: its input before its output, its coil before its contacts.
 /// `None` for all others, also if they isolate something.
 pub fn sides(board: &Board, roles: &Roles, intent: &Intent, part: u32) -> Option<Sides> {
-    let view = View { board, roles, intent, kinds: &[] };
+    let view = View { board, roles, intent, kinds: &[], returns: &[] };
     if let Some(own) = view.module(part) {
         let mains = (own.told.takes == module::Takes::Mains).then_some(0);
         return Some(Sides { pads: view.module_sides(part).to_vec(), mains });

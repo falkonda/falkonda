@@ -233,65 +233,143 @@ impl Web {
         let (others, asked): (Vec<usize>, Vec<usize>) = (0..n).partition(|&i| !is_asked[i]);
         let first = others.len();
         others.iter().chain(&asked).enumerate().for_each(|(row, &i)| row_of[i] = row);
-        // The lower half of a matrix that is the same along both sides of its diagonal.
-        let mut m = vec![Complex::default(); n * n];
+        // The half from the diagonal on of a matrix that is the same along both sides of it.
+        let mut m = Table::new(n);
         for i in 0..n {
-            m[i * n + i] = 1e-9.into();
+            m.add(i, i, 1e-9.into());
         }
         for (own, loops) in &self.coppers {
             let factor = copper_gives(loops, hertz, s);
             for (i, a) in own.iter().map(|&a| row_of[a]).enumerate() {
-                for (j, b) in own.iter().map(|&b| row_of[b]).enumerate().filter(|b| b.1 <= a) {
-                    m[a * n + b] += factor * loops.growth[i * loops.count + j].into();
+                for (j, b) in own.iter().map(|&b| row_of[b]).enumerate().filter(|b| b.1 >= a) {
+                    m.add(a, b, factor * loops.growth[i * loops.count + j].into());
                 }
             }
         }
         for &(a, plate) in &self.plates {
-            m[row_of[a] * n + row_of[a]] += plate_gives(plate, s);
+            m.add(row_of[a], row_of[a], plate_gives(plate, s));
         }
         for &(a, b, link) in &self.links {
             let (a, gives) = (row_of[a], link.gives(s));
-            m[a * n + a] += gives;
+            m.add(a, a, gives);
             if let Some(b) = b.map(|b| row_of[b]) {
-                m[b * n + b] += gives;
-                m[a.max(b) * n + a.min(b)] -= gives;
+                m.add(b, b, gives);
+                m.add(a.min(b), a.max(b), Complex::default() - gives);
             }
         }
-        // Into a lower half with ones on its diagonal, and what stands on the diagonal.
-        let mut own = vec![Complex::default(); n];
-        for i in 0..n {
-            let (above, row) = m.split_at_mut(i * n);
-            for j in 0..i {
-                let other = &above[j * n..j * n + j];
-                let done = dot(&row[..j], other);
-                row[j] -= done;
-            }
-            let mut sum = row[i];
-            for j in 0..i {
-                let scaled = row[j] / own[j];
-                sum -= scaled * row[j];
-                row[j] = scaled;
-            }
-            own[i] = sum;
-        }
+        m.take_apart();
         let column = |&from: &usize| {
-            let from = row_of[from];
-            let mut x = vec![Complex::default(); n];
-            x[from] = 1.0.into();
-            for i in from + 1..n {
-                let done = dot(&m[i * n + from..i * n + i], &x[from..i]);
-                x[i] -= done;
-            }
-            x[from..].iter_mut().zip(&own[from..]).for_each(|(x, own)| *x = *x / *own);
-            for i in (first..n).rev() {
-                let value = x[i];
-                for (x, factor) in x[first..i].iter_mut().zip(&m[i * n + first..i * n + i]) {
-                    *x -= *factor * value;
-                }
-            }
-            at.iter().map(|&a| x[row_of[a]]).collect()
+            let x = m.solve(row_of[from], first);
+            at.iter().map(|&a| Complex::new(x[0][row_of[a]], x[1][row_of[a]])).collect()
         };
         from.iter().map(column).collect()
+    }
+}
+
+/// Rows are taken out in blocks of so many, which stay close at hand for the processor.
+const BLOCK: usize = 48;
+const AT_ONCE: usize = 4;
+
+/// The upper half of a table of complex numbers that is the same along both sides of its diagonal, its two
+/// parts apart, as a processor works on many numbers of one kind together.
+struct Table {
+    n: usize,
+    re: Vec<f64>,
+    im: Vec<f64>,
+}
+
+impl Table {
+    fn new(n: usize) -> Table {
+        Table { n, re: vec![0.0; n * n], im: vec![0.0; n * n] }
+    }
+
+    fn at(&self, row: usize, column: usize) -> Complex {
+        Complex::new(self.re[row * self.n + column], self.im[row * self.n + column])
+    }
+
+    fn add(&mut self, row: usize, column: usize, what: Complex) {
+        self.re[row * self.n + column] += what.re;
+        self.im[row * self.n + column] += what.im;
+    }
+
+    /// Into an upper half with ones on its diagonal, and what stands on the diagonal, which is kept there.
+    fn take_apart(&mut self) {
+        let n = self.n;
+        for from in (0..n).step_by(BLOCK) {
+            let to = (from + BLOCK).min(n);
+            for i in from..n {
+                let last = i.min(to);
+                self.take_from(i, from..last);
+                if i < to {
+                    let one = Complex::from(1.0) / self.at(i, i);
+                    let own = i * n + i + 1..(i + 1) * n;
+                    for (re, im) in self.re[own.clone()].iter_mut().zip(&mut self.im[own]) {
+                        (*re, *im) = (*re * one.re - *im * one.im, *re * one.im + *im * one.re);
+                    }
+                }
+            }
+        }
+    }
+
+    /// Takes what the rows of a range that are done pass on to row `i` out of it.
+    fn take_from(&mut self, i: usize, done: std::ops::Range<usize>) {
+        let n = self.n;
+        let factors: [Complex; BLOCK] = std::array::from_fn(|k| match done.start + k < done.end {
+            true => self.at(done.start + k, i) * self.at(done.start + k, done.start + k),
+            false => Complex::default(),
+        });
+        let ((above_re, re), (above_im, im)) = (self.re.split_at_mut(i * n), self.im.split_at_mut(i * n));
+        let (re, im) = (&mut re[i..n], &mut im[i..n]);
+        let row = |p: usize| (&above_re[p * n + i..(p + 1) * n], &above_im[p * n + i..(p + 1) * n]);
+        let mut p = done.start;
+        while p + AT_ONCE <= done.end {
+            let f: [Complex; AT_ONCE] = std::array::from_fn(|k| factors[p - done.start + k]);
+            let [a, b, c, d] = std::array::from_fn(|k| row(p + k));
+            let size = re.len();
+            let im = &mut im[..size];
+            let [(ar, ai), (br, bi), (cr, ci), (dr, di)] = [a, b, c, d].map(|r| (&r.0[..size], &r.1[..size]));
+            for j in 0..size {
+                re[j] -= (f[0].re * ar[j] - f[0].im * ai[j]) + (f[1].re * br[j] - f[1].im * bi[j])
+                    + ((f[2].re * cr[j] - f[2].im * ci[j]) + (f[3].re * dr[j] - f[3].im * di[j]));
+                im[j] -= (f[0].re * ai[j] + f[0].im * ar[j]) + (f[1].re * bi[j] + f[1].im * br[j])
+                    + ((f[2].re * ci[j] + f[2].im * cr[j]) + (f[3].re * di[j] + f[3].im * dr[j]));
+            }
+            p += AT_ONCE;
+        }
+        for p in p..done.end {
+            let (f, (or, oi)) = (factors[p - done.start], row(p));
+            for ((re, im), (or, oi)) in re.iter_mut().zip(&mut *im).zip(or.iter().zip(oi)) {
+                *re -= f.re * or - f.im * oi;
+                *im -= f.re * oi + f.im * or;
+            }
+        }
+    }
+
+    /// What comes out for a one in row `from`, from row `first` on. Not before that `from`.
+    fn solve(&self, from: usize, first: usize) -> [Vec<f64>; 2] {
+        let n = self.n;
+        let (mut re, mut im) = (vec![0.0; n], vec![0.0; n]);
+        re[from] = 1.0;
+        for i in from..n {
+            let (own, own_im) = (re[i], im[i]);
+            let row = i * n + i + 1..(i + 1) * n;
+            let row = self.re[row.clone()].iter().zip(&self.im[row]);
+            for ((re, im), (a, b)) in re[i + 1..].iter_mut().zip(&mut im[i + 1..]).zip(row) {
+                *re -= own * a - own_im * b;
+                *im -= own * b + own_im * a;
+            }
+        }
+        for i in from..n {
+            let own = Complex::new(re[i], im[i]) / self.at(i, i);
+            (re[i], im[i]) = (own.re, own.im);
+        }
+        for i in (first..n).rev() {
+            let row = i * n + i + 1..(i + 1) * n;
+            let done = dot([&self.re[row.clone()], &self.im[row]], [&re[i + 1..], &im[i + 1..]]);
+            re[i] -= done.re;
+            im[i] -= done.im;
+        }
+        [re, im]
     }
 }
 
@@ -442,20 +520,20 @@ fn copper_gives(loops: &Loops, hertz: f64, s: Complex) -> Complex {
 }
 
 /// The sum of all products. In four rows at once, so that a processor can work on them together.
-fn dot(a: &[Complex], b: &[Complex]) -> Complex {
-    let size = a.len().min(b.len());
-    let (a, b) = (&a[..size], &b[..size]);
+fn dot([a, ai]: [&[f64]; 2], [b, bi]: [&[f64]; 2]) -> Complex {
     let (mut re, mut im) = ([0.0; 4], [0.0; 4]);
-    let (a, b) = (a.chunks_exact(4), b.chunks_exact(4));
-    let rest = a.remainder().iter().zip(b.remainder());
-    let rest = rest.fold(Complex::default(), |sum, (a, b)| sum + *a * *b);
-    for (a, b) in a.zip(b) {
+    let [(a, a_rest), (ai, ai_rest), (b, b_rest), (bi, bi_rest)] = [a, ai, b, bi].map(|v| v.as_chunks::<4>());
+    for ((a, ai), (b, bi)) in a.iter().zip(ai).zip(b.iter().zip(bi)) {
         for k in 0..4 {
-            re[k] += a[k].re * b[k].re - a[k].im * b[k].im;
-            im[k] += a[k].re * b[k].im + a[k].im * b[k].re;
+            re[k] += a[k] * b[k] - ai[k] * bi[k];
+            im[k] += a[k] * bi[k] + ai[k] * b[k];
         }
     }
-    Complex::new(re.iter().sum(), im.iter().sum()) + rest
+    for ((a, ai), (b, bi)) in a_rest.iter().zip(ai_rest).zip(b_rest.iter().zip(bi_rest)) {
+        re[0] += a * b - ai * bi;
+        im[0] += a * bi + ai * b;
+    }
+    Complex::new(re.iter().sum(), im.iter().sum())
 }
 
 

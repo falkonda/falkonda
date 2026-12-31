@@ -47,7 +47,8 @@ fn main() -> Result<(), String> {
         let run = |board: &Board, memory: &Arc<Memory>| {
             let start = Instant::now();
             let report = Report::again(board.clone(), None, &know, memory);
-            (report.map(|r| format!("{r:?}")), start.elapsed().as_millis())
+            let time = start.elapsed().as_millis();
+            (report.map(|r| format!("{r:?}")), time)
         };
         let (first, time) = run(&board, &memory);
         println!("  {time:6} ms at first");

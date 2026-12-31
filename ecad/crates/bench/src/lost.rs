@@ -4,11 +4,13 @@
 use crate::copper::{Copper, Losses, Mostly, Reached, Way};
 use crate::{Bench, State};
 use ecad_board::{Layer, NetId};
+use ecad_copper::memory::Digest;
 use ecad_copper::{Flow, Net, PolySet, Sheet};
 use ecad_geom::{MM, Nm, Pt, Rect};
 use ecad_heat::{Body, Dots, Field, Picture, Shown};
 use ecad_roles::NetKind;
 use rayon::prelude::*;
+use std::sync::Arc;
 
 /// From nothing lost to the most, each a little lighter than the one before. They have nothing of the
 /// colours of warmth, so that nobody takes one for the other.
@@ -60,7 +62,7 @@ pub struct Lost {
     /// Parts that no copper reaches.
     pub apart: Vec<u32>,
     /// From the front to the back.
-    pub layers: Vec<Along>,
+    pub layers: Vec<Arc<Along>>,
     /// The most that is lost anywhere.
     pub most: f64,
 }
@@ -174,7 +176,7 @@ impl Lost {
 
     /// The part where a layer's copper is.
     pub fn along(&self, layer: Layer) -> Option<&Along> {
-        self.layers.iter().find(|l| l.layer == layer)
+        self.layers.iter().map(|l| &**l).find(|l| l.layer == layer)
     }
 
     /// What is lost at a place on the first of some layers that has copper there. `Some(None)` where
@@ -294,11 +296,17 @@ impl Bench<'_> {
             let flow = copper.flows.get(&way.net)?;
             // Along a supply the voltage falls, along a ground it grows.
             let sign = if way.to.first()?.volts > 0.0 { 1.0 } else { -1.0 };
-            let along = |sheet: &Sheet| {
-                let own = copper.picture.copper_of(way.net, sheet.layer);
-                Along::new(own, net, sheet, flow, way, sign)
-            };
-            let layers: Vec<Along> = net.sheets().iter().map(along).collect();
+            let mut key = Digest::new("lost");
+            key.key(flow.key).word(net.pads.get(&way.source.0).map_or(u64::MAX, |n| u64::from(*n)));
+            key.number(flow.more()).number(way.source.1).number(sign);
+            let layers = self.memory.or(key.done(), || {
+                let along = |sheet: &Sheet| {
+                    let own = copper.picture.copper_of(way.net, sheet.layer);
+                    Arc::new(Along::new(own, net, sheet, flow, way, sign))
+                };
+                net.sheets().iter().map(along).collect::<Vec<_>>()
+            });
+            let layers = Vec::clone(&layers);
             Some(Lost {
                 net: way.net,
                 volts: if is_ground(way.net) { 0.0 } else { state.volts[way.net.0 as usize] },
@@ -308,7 +316,7 @@ impl Bench<'_> {
                 to: way.to.clone(),
                 mostly: way.mostly,
                 apart: way.apart.clone(),
-                most: layers.iter().map(Along::most).fold(0.0, f64::max),
+                most: layers.iter().map(|l| l.most()).fold(0.0, f64::max),
                 layers,
             })
         };

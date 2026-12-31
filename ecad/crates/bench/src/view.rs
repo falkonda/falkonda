@@ -3,7 +3,7 @@
 use crate::element::{Does, Element, End};
 use crate::known::{self, ChipKind};
 use crate::triangle;
-use ecad_board::{Board, Footprint, NetId};
+use ecad_board::{Board, Footprint, NetId, PadKind};
 use ecad_intent::Intent;
 use ecad_roles::{Kind, NetKind, Pad, PadRef, Part, Roles};
 use ecad_schematic::PinKind;
@@ -16,6 +16,8 @@ pub struct View<'a> {
     pub intent: &'a Intent,
     /// What each part is, where that is worked out already. Empty else.
     pub kinds: &'a [Kind],
+    /// The same for [`View::is_return`] of each net.
+    pub returns: &'a [bool],
 }
 
 /// What a pin is called, in capitals, without marks and without the number that KiCad may add.
@@ -134,6 +136,13 @@ impl<'a> View<'a> {
 
     pub fn pads(&self, part: u32) -> impl Iterator<Item = PadRef> + use<> {
         (0..self.part(part).pads.len() as u32).map(move |pad| PadRef { part, pad })
+    }
+
+    /// The pads of a part on a net, in the same order as those of the net.
+    pub fn pads_of(&self, part: u32, net: NetId) -> impl Iterator<Item = PadRef> {
+        let count = self.roles.parts.get(part as usize).map_or(0, |p| p.pads.len() as u32);
+        let all = (0..count).map(move |pad| PadRef { part, pad });
+        all.filter(move |&r| self.net(r) == net && self.footprint(part).pads[r.pad as usize].kind != PadKind::Mechanical)
     }
 
     pub fn net(&self, r: PadRef) -> NetId {

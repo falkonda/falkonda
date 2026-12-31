@@ -125,6 +125,11 @@ pub struct Flow {
 }
 
 impl Flow {
+    /// How much more is lost than at 20 °C.
+    pub fn more(&self) -> f64 {
+        self.more
+    }
+
     /// The voltage of a node, compared with the pad that everything comes from.
     pub fn volts(&self, node: u32) -> f64 {
         self.cold[node as usize] * self.more
@@ -614,7 +619,8 @@ impl Net {
         let more = self.more();
         let Some(&source) = self.pads.get(&from) else {
             let cold = Arc::new(vec![0.0; self.size()]);
-            return Flow { key: Key::default(), cold, more, apart: takes.iter().map(|t| t.0).collect() };
+            let key = Digest::new("no flow").key(self.web.key).done();
+            return Flow { key, cold, more, apart: takes.iter().map(|t| t.0).collect() };
         };
         let mut apart = Vec::new();
         let all: f64 = takes.iter().map(|t| t.1.abs()).sum();

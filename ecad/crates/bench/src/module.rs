@@ -432,6 +432,9 @@ impl View<'_> {
     /// Whether the current of a module goes back through a net that has no name of a ground. What is
     /// isolated has its own.
     pub fn is_return(&self, net: NetId) -> bool {
+        if let Some(known) = self.returns.get(net.0 as usize) {
+            return *known;
+        }
         let is_named = || self.intent.net(net).volts.is_some_and(|v| v != 0.0);
         if self.roles.kind(net) == NetKind::Ground {
             return false;
