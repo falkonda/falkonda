@@ -51,6 +51,8 @@ pub(crate) enum Click {
     Without,
     /// Draws plugs for the pins of the part that a tip is about.
     Plugs(usize),
+    /// Draws a supply that makes the second voltage out of the first.
+    Supply(f64, f64),
     /// Ends the work on the whole board.
     Stop,
 }
@@ -165,6 +167,9 @@ fn buttons(tip: &Tip, i: usize) -> Vec<(String, Click)> {
     all.extend(tip.fix_all.as_ref().map(|f| (f.label.clone(), Click::FixAll(i))));
     if tip.key == "no-supply" {
         all.push(("Draw a connector".to_owned(), Click::Run(Command::Feed)));
+    }
+    if let Some((from, to)) = tip.supply {
+        all.insert(0, (format!("Draw a {to} V supply"), Click::Supply(from, to)));
     }
     if tip.key == "open-power" {
         all.insert(0, ("Connect the power".to_owned(), Click::Run(Command::Feed)));
@@ -655,6 +660,7 @@ impl App {
             Some(Click::EndCourse) => self.end_course(),
             Some(Click::Without) => self.leave_around(),
             Some(Click::Plugs(i)) => self.draw_plugs(i),
+            Some(Click::Supply(from, to)) => self.draw_supply(from, to),
             Some(Click::Stop) => self.stop_whole(),
         }
     }

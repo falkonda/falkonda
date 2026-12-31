@@ -189,10 +189,14 @@ impl Attempt for NewWire {
 
 /// Joining is what wires and labels are for. Only two nets with names of their own are worth a
 /// word.
-pub(crate) fn only_named(mut r: Rewired) -> Rewired {
+pub(crate) fn only_named(r: Rewired) -> Rewired {
     // The pin of a box gives its net a path as a name, which nobody chose for this wire.
     let is_of_box = |n: &str| n.rfind('/').is_some_and(|i| i > 0);
-    let named = |n: &&String| !n.starts_with("Net-(") && !n.starts_with("unconnected-(") && !is_of_box(n);
+    worth_a_word(r, |n| !is_of_box(n))
+}
+
+fn worth_a_word(mut r: Rewired, counts: impl Fn(&str) -> bool) -> Rewired {
+    let named = |n: &&String| !n.starts_with("Net-(") && !n.starts_with("unconnected-(") && counts(n);
     r.joined.retain(|names| names.iter().filter(named).count() > 1);
     r
 }
@@ -225,7 +229,8 @@ impl Attempt for NewItem {
     }
 
     fn judge(&self, r: Rewired) -> Rewired {
-        only_named(r)
+        // A name put on a net that has one is worth a word in any case.
+        worth_a_word(r, |_| true)
     }
 }
 

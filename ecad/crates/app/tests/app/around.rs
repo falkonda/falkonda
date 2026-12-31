@@ -305,3 +305,12 @@ fn a_motor_driver_and_a_processor_get_their_plugs_by_a_click() {
     p.command('z');
     assert_eq!(p.parts().len(), 1);
 }
+
+#[test]
+fn a_chip_that_needs_less_than_there_is_gets_a_supply_by_a_click() {
+    let mut p = with_parts(&[("Regulator_Linear:L7805", 76.2), ("RF_Module:ESP32-WROOM-32E", 177.8)]);
+    takes(&mut p, "no-supply", "Draw a 3.3 V supply");
+    let pages = p.doc().pages.as_ref().unwrap();
+    assert!(pages.design.sheets.iter().any(|s| s.path.len() > 1), "it is a box of its own");
+    assert!(p.parts().len() > 3, "{:?}", p.parts());
+}

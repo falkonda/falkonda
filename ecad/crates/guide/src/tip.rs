@@ -139,6 +139,8 @@ pub struct Tip {
     pub fix_all: Option<Fix>,
     /// A plug that would settle it.
     pub plug: Option<Plug>,
+    /// A supply that would settle it: what is there and what it has to make, in volts.
+    pub supply: Option<(f64, f64)>,
 }
 
 /// Plugs that bring pins of a chip out.
@@ -168,6 +170,7 @@ impl Tip {
             fix: None,
             fix_all: None,
             plug: None,
+            supply: None,
         }
     }
 

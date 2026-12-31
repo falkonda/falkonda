@@ -64,6 +64,15 @@ pub enum Source {
 }
 
 impl Source {
+    /// The supply that is missing, as the voltage that is there and the usual one that the chip can run from. Only
+    /// if it can be made by stepping down.
+    pub fn missing(&self) -> Option<(f64, f64)> {
+        let Source::Unfit(range, rails) = self else { return None };
+        let volts = [3.3, 5.0, 2.5, 1.8, 1.2, 12.0].into_iter().find(|v| range.fits(*v))?;
+        let above = rails.iter().map(|r| r.volts).filter(|v| *v > volts + 0.5);
+        above.min_by(f64::total_cmp).map(|from| (from, volts))
+    }
+
     /// Why a chip does not run from the regulators that are there, without a full stop. Nothing if it can, or if
     /// there is none.
     pub fn why_not(&self, reference: &str) -> Option<String> {

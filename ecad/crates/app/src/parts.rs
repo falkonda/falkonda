@@ -1148,7 +1148,9 @@ impl App {
                 let mut inner = row.inset(12.0, 4.0);
                 let mut first = inner.cut_top(18.0);
                 let faint = text(theme::SMALL, theme::FAINT);
-                ui.text(first.cut_right(40.0), Side::Right, "Block", faint);
+                // What is ready with everything it needs says so. "Block" alone would tell a beginner nothing.
+                let kind = if matches!(deed, Deed::Ready(_)) { "Ready circuit" } else { "Block" };
+                ui.text(first.cut_right(80.0), Side::Right, kind, faint);
                 ui.text(first, Side::Left, &title, text(theme::BODY, theme::TEXT).medium());
                 let quiet = text(theme::SMALL, theme::QUIET);
                 ui.text(inner.cut_top(16.0), Side::Left, &note, quiet);

@@ -224,6 +224,17 @@ impl App {
         b.found.iter().map(|d| b.words(d).0).collect()
     }
 
+    /// Draws a supply that makes one voltage out of another, for a usual current.
+    pub(crate) fn draw_supply(&mut self, from: f64, to: f64) {
+        let ask = Supply { input: (from, from), output: to, current: CURRENT, ambient: AMBIENT };
+        let typed = format!("{from}V to {to}V");
+        let deed = match ready::supply(ask) {
+            Ok(ready) => Deed::Ready(Box::new(ready)),
+            Err(why) => Deed::Unready(why),
+        };
+        self.use_block(&deed, &typed, None);
+    }
+
     /// Does one of them. Gives the list back if that did not work, and says why.
     fn do_with_block(&mut self, mut b: Blocks, deed: &Deed) {
         let Some(pages) = self.doc.as_ref().and_then(|d| d.pages.as_ref()) else { return };

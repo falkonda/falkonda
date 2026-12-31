@@ -358,10 +358,12 @@ fn unfed(net: &Net, nets: &Nets, places: &Places) -> Option<Tip> {
         );
         (format!("Nothing feeds {name}"), says)
     };
-    if let Some(why) = places.source(taker, nets).why_not(&taker.reference) {
+    let source = places.source(taker, nets);
+    if let Some(why) = source.why_not(&taker.reference) {
         says += &format!(" {why}.");
     }
-    let tip = Tip::new("no-supply", Level::Problem, title).says(says).lesson("power");
+    let mut tip = Tip::new("no-supply", Level::Problem, title).says(says).lesson("power");
+    tip.supply = source.missing();
     Some(places.point(tip, taker))
 }
 
@@ -398,7 +400,7 @@ fn idle(nets: &Nets, places: &Places) -> Vec<Tip> {
     }
     // The first chip that wants another voltage than all of them make.
     let other = chips.iter().find_map(|n| match places.source(n, nets) {
-        Source::Unfit(range, _) => Some(format!("{} needs {}", n.reference, range.words())),
+        own @ Source::Unfit(range, _) => Some((format!("{} needs {}", n.reference, range.words()), own.missing())),
         _ => None,
     });
     let tip = |rail: ecad_roles::supply::Rail| {
@@ -411,7 +413,7 @@ fn idle(nets: &Nets, places: &Places) -> Vec<Tip> {
         }
         let title = format!("Nothing runs from {}", rail.reference);
         let says = match &other {
-            Some(other) => format!(
+            Some((other, _)) => format!(
                 "It makes {} V, but {other}. Take a regulator that makes that, or connect a chip for {} V to this one.",
                 rail.volts, rail.volts
             ),
@@ -420,7 +422,8 @@ fn idle(nets: &Nets, places: &Places) -> Vec<Tip> {
                 rail.volts
             ),
         };
-        let tip = Tip::new("idle-regulator", Level::Advice, title).says(says).lesson("power");
+        let mut tip = Tip::new("idle-regulator", Level::Advice, title).says(says).lesson("power");
+        tip.supply = other.as_ref().and_then(|o| o.1).filter(|(from, _)| *from == rail.volts);
         Some(places.point(tip, net.nodes.iter().find(|n| is_out(n))?))
     };
     rails(design).into_iter().filter_map(tip).collect()
