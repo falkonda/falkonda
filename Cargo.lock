@@ -1391,6 +1391,7 @@ dependencies = [
  "ecad-probes",
  "ecad-product",
  "ecad-project",
+ "ecad-quality",
  "ecad-remarks",
  "ecad-render",
  "ecad-render3d",
@@ -2566,6 +2567,7 @@ version = "0.2.0"
 dependencies = [
  "ecad-advice",
  "ecad-board",
+ "ecad-fill",
  "ecad-geom",
  "ecad-roles",
  "ecad-rules",
