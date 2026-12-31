@@ -2,7 +2,7 @@
 //! converters on I²C and SPI.
 //!
 //! No data sheet of these was read for this file. The registers are those that the usual programs for
-//! them use, and errors are the usual size of their kind.
+//! them use, compared with the drivers of Linux 7.4 (`checked.txt` of `ecad-bench` says which), and errors are the usual size of their kind.
 
 use crate::air::warmth;
 use crate::cards::{DIE, Die, Kind, Regs, World, card, whole};

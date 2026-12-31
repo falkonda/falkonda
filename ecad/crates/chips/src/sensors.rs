@@ -1,7 +1,7 @@
 //! Sensors that are a set of registers: motion, magnetism, pressure, warmth, light and angles.
 //!
 //! No data sheet of these was read for this file. The registers are those that the usual programs for
-//! them use, and errors and noise are the usual size of their kind.
+//! them use, compared with the drivers of Linux 7.4 (`checked.txt` of `ecad-bench` says which), and errors and noise are the usual size of their kind.
 
 use crate::air::{damp, warmth};
 use crate::cards::{Card, DIE, Die, Kind, NONE, Regs, Serial, World, card, whole};

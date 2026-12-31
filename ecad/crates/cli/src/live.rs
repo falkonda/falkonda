@@ -2,7 +2,7 @@
 
 use crate::bench::{hertz, known, seconds, table, volts};
 use ecad_bench::{
-    Bench, Doing, Drive, Heard, Joins, Likeness, Live, Loose, Processor, Screen, Settings, Sort, State, Told, Touch, Trace,
+    Bench, Doing, Drive, Heard, Joins, Likeness, Live, Loose, Mark, Processor, Screen, Settings, Sort, State, Told, Touch, Trace,
     Turning, Visit, Wifi, Wireless, Work, amps, programs_near, Lack, Program, RATE, three, together,
 };
 use ecad_board::{Board, NetId};
@@ -456,12 +456,18 @@ fn likeness(live: &Live, names: &Names) {
     for (like, words) in [
         (Likeness::Program, "Run their real program"),
         (Likeness::Sheet, "Work by their data sheet, compared with it"),
-        (Likeness::Typical, "Work by their data sheet, with typical values that nobody has checked"),
+        (Likeness::Typical, "Work by their data sheet, with typical values that were compared in part or not at all"),
         (Likeness::Near, "Approximated"),
         (Likeness::Not, "Not simulated"),
     ] {
         let own = marks.iter().filter(|m| m.like == like);
-        let rows: Vec<_> = own.map(|m| vec![names.part(m.part), m.says.clone()]).collect();
+        let with = |m: &Mark| match (&m.sheet, &m.partly, like) {
+            (_, _, Likeness::Program | Likeness::Not) => String::new(),
+            (Some(sheet), ..) => format!("compared with {sheet}"),
+            (_, Some(own), _) => format!("{} compared with {}", own.what, own.with),
+            _ => "not checked".to_owned(),
+        };
+        let rows: Vec<_> = own.map(|m| vec![names.part(m.part), m.says.clone(), with(m)]).collect();
         if !rows.is_empty() {
             println!("\n{words}");
             table(&rows);

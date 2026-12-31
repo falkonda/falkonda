@@ -48,9 +48,9 @@ MC78 linear - 2
 UA78 linear - 2
 KA78 linear - 2
 LM340 linear - 2
-LM79 linear - 2
-L79 linear - 2
-MC79 linear - 2
+LM79 linear - 1.3
+L79 linear - 1.3
+MC79 linear - 1.3
 7905 linear - 2
 7912 linear - 2
 7915 linear - 2

@@ -202,7 +202,7 @@ fn an_optocoupler_takes_its_time() {
         resistor("R2", "100", "/E", "GND"),
         knob("RV1", "/K", "+5V"),
     ]);
-    let mut time = |t: &mut Table, knob: u8, parts: [f64; 2]| {
+    let time = |t: &mut Table, knob: u8, parts: [f64; 2]| {
         let from = t.volts("/E");
         t.turn(&[knob], 0.0);
         let mut at = [0.0; 2];

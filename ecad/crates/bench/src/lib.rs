@@ -376,7 +376,7 @@ impl<'a> Bench<'a> {
         let is_one = |part: &u32| {
             self.parts[*part as usize].grade == Grade::Known
                 && matches!(view.part_kind(*part), Kind::Chip | Kind::Regulator)
-                && checked::checked(&view.names(*part)).is_none()
+                && checked::checked(&view.names(*part)).is_none_or(|c| c.open.is_some())
                 && view.facts(*part).is_none()
         };
         (0..self.parts.len() as u32).filter(is_one).collect()

@@ -1,7 +1,9 @@
-# Chips whose figures here were compared with a data sheet, line by line. All others have typical
-# figures from memory, and the app says that they weren't checked.
+# Chips whose figures or registers were compared with something real, line by line. All others have typical
+# ones from memory, and the app says that they weren't checked.
 #
-# NAMES, as the starts of names (`#` is a digit) | WHOSE SHEET, and its number or date | WHAT was compared
+# NAMES, as the starts of names (`#` is a digit, `*` at the end: whatever follows) | WHAT IT WAS COMPARED WITH, and
+# its number, version or date | WHAT was compared | WHAT wasn't. A chip with something in the last place counts as
+# checked in part, and not as one whose sheet was read.
 ULN2003A ULQ2003A MC1413 NCV1413 | onsemi ULN2003A/D, June 2025 | what the outputs lose, input current, delay
 NL27WZ17 | onsemi NL27WZ17/D, Rev. 16, August 2023 | pins (page 2), where its inputs turn, what its outputs lose (page 4), delay (page 5)
 NL27WZ07 | onsemi NL27WZ07/D, Rev. 19, February 2026 | supply, inputs, what its outputs lose (page 4), delay (page 5)
@@ -18,3 +20,180 @@ TL431 | onsemi TL431/D, Rev. 45, November 2025 | voltage, least current (page 3)
 LM393 LM293 LM2903 NCV2903 | onsemi LM393/D, Rev. 35, November 2026 | highest supply (page 2), current, delay, what its output takes (page 3)
 LM358 LM258 | onsemi LM358/D, Rev. 36, September 2024 | highest supply (page 3), current, how far its output goes (page 4); its speed isn't in the tables and is a typical figure
 MC34063 MC33063 | onsemi MC34063A/D, Rev. 27, August 2026 | voltage at its feedback, highest supply (page 3)
+
+# Registers, addresses, commands and values after switch-on, against the drivers of others.
+TMP102* TMP112* | Linux 7.4, drivers/hwmon/tmp102.c | registers, resolution and times | its currents and its usual error
+LM75* TMP75* TMP175* DS1775* TCN75* TMP1075* TMP100* TMP101* MCP980* DS75* STLM75* PCT2075* | Linux 7.4, drivers/hwmon/lm75.c | registers, resolution, times and limits | its currents and its usual error
+MCP9808* | Linux 7.4, drivers/hwmon/jc42.c | registers and values after switch-on | its currents and its usual error
+SHT30* SHT31* SHT35* SHT3X* SHT85* | Linux 7.4, drivers/hwmon/sht3x.c | commands, scale and check sum | its currents and its usual error
+SHT4* | Linux 7.4, drivers/hwmon/sht4x.c | commands, scale and check sum | its currents and its usual error
+SHTC1* SHTC3* | Linux 7.4, drivers/hwmon/shtc1.c | commands, number and scale | its currents and its usual error
+SI702* HTU21* SHT21* SHT20* | Linux 7.4, drivers/iio/humidity/si7020.c | commands and scale | its currents and its usual error
+AHT1* AHT2* DHT20* | Linux 7.4, drivers/hwmon/aht10.c | commands, times and scale | its currents and its usual error
+BH1750* | Linux 7.4, drivers/iio/light/bh1750.c | commands, times and scale | its currents and its usual error
+BME280* BMP280* | Linux 7.4, drivers/iio/pressure/bmp280.h | registers, their numbers and its name | its currents and its usual error
+BMP38* BMP390* | Linux 7.4, drivers/iio/pressure/bmp280.h | registers, their numbers and its name | its currents and its usual error
+BME680* | Linux 7.4, drivers/iio/chemical/bme680_core.c | registers, their numbers and its name | its currents and its usual error
+BME688* | Bosch library BME68x 1.3.40408, bme68x.c | registers and the formula of its gas sensor | its currents and its usual error
+INA219* INA220* INA226* INA23# | Linux 7.4, drivers/hwmon/ina2xx.c | registers, steps and values after switch-on | its currents and its usual error
+INA3221* | Linux 7.4, drivers/hwmon/ina3221.c | registers, steps, times and averages | its currents and its usual error
+INA228* INA237* INA238* | Linux 7.4, drivers/hwmon/ina238.c | registers and steps | its currents and its usual error
+LTC2990* | Linux 7.4, drivers/hwmon/ltc2990.c | registers and steps | its currents and its usual error
+LTC2991* | Linux 7.4, drivers/hwmon/ltc2991.c | registers and steps | its currents and its usual error
+MAX9611* MAX9612* | Linux 7.4, drivers/iio/adc/max9611.c | registers, gains, offsets and times | its currents
+MAX17043* MAX17044* MAX17048* MAX17049* MAX17058* | Linux 7.4, drivers/power/supply/max17040_battery.c | registers and steps | its currents
+MAX17047* MAX17050* | Linux 7.4, include/linux/power/max17042_battery.h | registers | its currents
+MCP342# | Linux 7.4, drivers/iio/adc/mcp3422.c | its register, gains, resolutions and times | its currents
+ADS7828* ADS7830* | Linux 7.4, drivers/hwmon/ads7828.c | commands and reference | its currents
+ADS7866* ADS7867* ADS7868* | Linux 7.4, drivers/iio/adc/ad7476.c | the order of its bits | its currents
+MCP3221* | Linux 7.4, drivers/hwmon/mcp3021.c | the order of its bits | its currents
+MCP3002* MCP3004* MCP3008* MCP3201* MCP3202* MCP3204* MCP3208* | Linux 7.4, drivers/iio/adc/mcp320x.c | commands and the order of its bits | its currents
+ADS101# ADS111# | Linux 7.4, drivers/iio/adc/ti-ads1015.c | registers, ranges and rates | its currents
+MAX31855* MAX6675* | Linux 7.4, drivers/iio/temperature/maxim_thermocouple.c | the order of its bits and steps | its currents
+ADXRS45# | Linux 7.4, drivers/iio/gyro/adxrs450.c | commands and steps | its currents
+DS3231* DS3232* | Linux 7.4, drivers/rtc/rtc-ds3232.c | registers and values after switch-on | its currents
+DS1307* DS1338* DS1337* DS1339* MCP7940* MCP7941* | Linux 7.4, drivers/rtc/rtc-ds1307.c | registers and values after switch-on | its currents
+PCF8563* BM8563* HYM8563* | Linux 7.4, drivers/rtc/rtc-pcf8563.c | registers and values after switch-on | its currents
+PCF85063* | Linux 7.4, drivers/rtc/rtc-pcf85063.c | registers and values after switch-on | its currents
+PCF8523* | Linux 7.4, drivers/rtc/rtc-pcf8523.c | registers and values after switch-on | its currents
+ISL1208* ISL1219* | Linux 7.4, drivers/rtc/rtc-isl1208.c | registers and values after switch-on | its currents
+RV-3028* RV3028* | Linux 7.4, drivers/rtc/rtc-rv3028.c | registers and values after switch-on | its currents
+PCF8574* PCA8574* PCF8575* TCA8574* | Linux 7.4, drivers/gpio/gpio-pcf857x.c | how it is read and written | its currents
+PCA953# PCA9554* PCA9555* TCA953# TCA9554* TCA9555* TCA640# TCA6416* PCA640# PCA6416* PCAL640# PCAL6416* TCAL640# TCAL6416* CAT9555* MAX7311* XL9555* | Linux 7.4, drivers/gpio/gpio-pca953x.c | registers and values after switch-on | its currents
+MCP2300# MCP2301# MCP23S0# MCP23S1# | Linux 7.4, drivers/pinctrl/pinctrl-mcp23s08.c | registers and values after switch-on | its currents
+PCA9530* PCA9531* PCA9533* | Linux 7.4, drivers/leds/leds-pca9532.c | registers and rhythms | its currents
+PCA955# | Linux 7.4, drivers/leds/leds-pca955x.c | registers and rhythms | its currents
+PCA963# | Linux 7.4, drivers/leds/leds-pca963x.c | registers | its currents
+TLC59108* TLC59116* | Linux 7.4, drivers/leds/leds-tlc591xx.c | registers | its currents
+TCA954# PCA954# PCA984# TCA9848* | Linux 7.4, drivers/i2c/muxes/i2c-mux-pca954x.c | its register | its currents
+W25Q* W25X* GD25* MX25* MX66* IS25* S25FL* MT25Q* N25Q* M25P* SST25* SST26* AT25SF* AT25SL* AT25DF* EN25* XM25* | Linux 7.4, drivers/mtd/spi-nor | the numbers by which it is known, sizes and commands | its currents and times
+24C* 24LC* 24AA* 24FC* 24CS* 24CM* 24CW* 24XX* AT24* M24C* M24M* M24##* M24###* CAT24* BR24* | Linux 7.4, drivers/nvmem/at24.c | sizes, pages and addresses | its currents and times
+25LC* 25AA* 25C##* AT25###* CAT25* BR25* M95* | Linux 7.4, drivers/nvmem/at25.c | commands and addresses | its currents and times
+93C* 93LC* 93AA* AT93C* M93C* CAT93C* BR93* | Linux 7.4, drivers/nvmem/eeprom_93xx46.c | commands and addresses | its currents and times
+LIS3DH* LIS2DH* LIS2DE12* LIS3DE* LIS2DW12* LSM303C* | Linux 7.4, drivers/iio/accel/st_accel_core.c | registers, rates and scales | its currents and its usual error
+LSM6DS* ISM330D* | Linux 7.4, drivers/iio/imu/st_lsm6dsx | registers, rates, scales and its name | its currents and its usual error
+LSM9DS0* | Linux 7.4, drivers/iio/imu/st_lsm9ds0 | registers, scales and its names | its currents and its usual error
+BMI270* | Linux 7.4, drivers/iio/imu/bmi270 | registers, scales and its name | its currents and its usual error
+BMI160* | Linux 7.4, drivers/iio/imu/bmi160 | registers, scales and its name | its currents and its usual error
+BNO055* | Linux 7.4, drivers/iio/imu/bno055/bno055.c | registers, scales and its name | its currents and its usual error
+MPU60* MPU-60* MPU6500* MPU-6500* MPU925# MPU-925# ICM206* ICM-206* | Linux 7.4, drivers/iio/imu/inv_mpu6050 | registers, scales and its name | its currents and its usual error
+ICM20948* ICM-20948* | SparkFun library ICM-20948 1.3.2 | registers, scales and its name | its currents and its usual error
+ADXL34# | Linux 7.4, drivers/iio/accel/adxl345_core.c | registers, rates and scale | its currents and its usual error
+MMA845#* MMA865#* | Linux 7.4, drivers/iio/accel/mma8452.c | registers, scales and its name | its currents and its usual error
+HMC5883* | Linux 7.4, drivers/iio/magnetometer/hmc5843_core.c | registers and scales | its currents and its usual error
+QMC5883* | Linux 7.4, drivers/iio/magnetometer/qmc5883l.c | registers and scales | its currents and its usual error
+LIS3MDL* LIS2MDL* IIS2MDC* | Linux 7.4, drivers/iio/magnetometer/st_magn_core.c | registers, scales and its name | its currents and its usual error
+L3GD20* | Linux 7.4, drivers/iio/gyro/st_gyro_core.c | registers, rates, scales and its name | its currents and its usual error
+LPS22H* LPS25H* LPS33HW* LPS35HW* | Linux 7.4, drivers/iio/pressure/st_pressure_core.c | registers, scale and its name | its currents and its usual error
+MPL3115* | Linux 7.4, drivers/iio/pressure/mpl3115.c | registers and scale | its currents and its usual error
+TMP116* TMP117* | Linux 7.4, drivers/iio/temperature/tmp117.c | registers, scale and its name | its currents and its usual error
+TMP42# TMP44# | Linux 7.4, drivers/hwmon/tmp421.c | registers, scale and its name | its currents and its usual error
+HDC1080* HDC1000* HDC1008* HDC1010* | Linux 7.4, drivers/iio/humidity/hdc100x.c | registers, scale and times | its currents and its usual error
+MAX44009* | Linux 7.4, drivers/iio/light/max44009.c | registers and scale | its currents and its usual error
+OPT300# | Linux 7.4, drivers/iio/light/opt3001.c | registers and scale | its currents and its usual error
+VEML6030* VEML7700* | Linux 7.4, drivers/iio/light/veml6030.c | registers and scale | its currents and its usual error
+MCP48#1* MCP48#2* MCP49#1* MCP49#2* | Linux 7.4, drivers/iio/dac/mcp4821.c and mcp4922.c | the order of its bits and its gain | its currents
+MCP4725* | Linux 7.4, drivers/iio/dac/mcp4725.c | commands | its currents
+MCP4728* | Linux 7.4, drivers/iio/dac/mcp4728.c | commands | its currents
+DAC5311* DAC6311* DAC7311* DAC8311* DAC8411* | Linux 7.4, drivers/iio/dac/ti-dac7311.c | the order of its bits | its currents
+DAC081C* DAC101C* DAC121C* | Linux 7.4, drivers/iio/dac/ti-dac5571.c | the order of its bits | its currents
+AD5625* AD5627* AD5645* AD5647* AD5665* AD5667* | Linux 7.4, drivers/iio/dac/ad5064.c | commands | its currents
+DS18B20* MAX31820* | Linux 7.4, drivers/w1/slaves/w1_therm.c | commands, times and scale | its currents
+DHT11* DHT21* DHT22* AM2301* AM2302* RHT03* | Linux 7.4, drivers/iio/humidity/dht11.c | its pulses and the order of its bits | its currents
+PCA9685* | Linux 7.4, drivers/pwm/pwm-pca9685.c | registers and the speed of its waves | its currents
+MAX7219* MAX7221* | Arduino library LedControl 1.0.6 | registers | its currents
+SSD1306* | Adafruit library SSD1306 2.5.18 | commands | its currents
+SH1106* | Adafruit library SH110X 2.1.15 | commands | its currents
+ILI9341* | Adafruit library ILI9341 1.7.1 | commands | its currents
+ST7735* ST7789* ST7796* | Adafruit library ST7735 and ST7789 1.12.0 | commands | its currents
+GC9A01* | Adafruit library GC9A01A 1.2.0 | commands | its currents
+HD44780* | Arduino library LiquidCrystal 1.0.7 | commands and times | its currents
+AS5600* | Adafruit library AS5600 1.0.0 | registers | its currents
+MT6701* | Arduino library MT6701 1.0.2 of noranraskin | registers | its currents
+
+# Figures of the product pages of the shop LCSC (www.lcsc.com/product-detail/C38380.html), read on 31 December 2026.
+# It copies them from the sheets of the makers. That is less than the sheet itself.
+LTV-817* | LCSC C62715 | what it lets through, its light, its times | what it loses at other currents
+EL817* | LCSC C14210 | what it lets through, its light, its times | what it loses at other currents
+EL357N* | LCSC C29981 | its light and its times. By its letter it lets through 2 to 4 times as much, here 1.3 times | what it lets through
+TS321* | LCSC C38380 | speed, current, what its output gives, supply | how near its output gets to the supply
+LT1012* | LCSC C661954 | how fast it rises, current | its bandwidth and how near its output gets to the supply
+LT1360* | LCSC C663509 | speed, current, what its output gives | how near its output gets to the supply
+LTC2054* | LCSC C580502 | speed, current, supply | what its output gives
+TL072* | LCSC C67473 | speed, current | how near its output gets to the supply
+OPA192* OPA2192* | LCSC C110074 | speed, current, what its output gives, supply | how near its output gets to the supply
+LMV324* | LCSC C7974 | speed, current, what its output gives, supply | how near its output gets to the supply
+NJM4558* | LCSC C7598 | speed, current | how near its output gets to the supply
+TLV9062* | LCSC C398355 | speed, current, what its output gives, supply | how near its output gets to the supply
+ADA4817* | LCSC C208248 | how fast it rises, what its output gives | how near its output gets to the supply
+ADA4932* | LCSC C206666 | current, what its outputs give | its bandwidth
+LT3045* | LCSC C514420 | highest supply, current | its drop
+LT3040* | LCSC C666555 | highest supply, current | its drop
+LTC6655* | LCSC C107984 | voltage, supply, current | its drop
+LT1764* | LCSC C459712 | voltage at its feedback, highest supply | its drop
+LD39100* | LCSC C155664 | voltage at its feedback, highest supply | its drop
+LP5907* | LCSC C80670 | highest supply | its drop
+SPX3819* | LCSC C9055 | highest supply | its drop
+LD1117* | LCSC C134077 | highest supply | its drop
+LM1117* | onsemi LM1117/D, Rev. 2, June 2023, the twin of the one by TI | voltage at its feedback, drop, current (page 3) | highest supply, which is 20 V there and 15 V here
+TPS7A47* | LCSC C114839 | voltage at its feedback, highest supply | its drop
+TPS7A49* | LCSC C16430 | voltage at its feedback, highest supply | its drop
+TPS7A33* | LCSC C90082 | voltage at its feedback, highest supply | its drop
+TPS796* | LCSC C206191 | highest supply | voltage at its feedback, its drop
+ADP7118* | LCSC C141943 | voltage, highest supply | its drop
+ADP1755* | LCSC C403695 | highest supply | voltage at its feedback, its drop
+TLV62569* | LCSC C141836 | voltage at its feedback, speed, highest supply | its losses
+TPS54531* | LCSC C50605 | voltage at its feedback, speed, highest supply | its losses
+TPS62913* | LCSC C5189914 | voltage at its feedback, speeds, highest supply | its losses
+L7980* | LCSC C222241 | speed, highest supply | voltage at its feedback, its losses
+LT8610* | LCSC C459897 | voltage at its feedback, highest supply | its speed, which a resistor sets, and its losses
+LTM4622* | LCSC C514447 | voltage at its feedback, speed, highest supply | its losses
+TPS259470* | LCSC C3662799 | what it resists, supply | where it limits the current
+SN74LVC1G14* 74LVC1G14* | LCSC C7835, onsemi NC7SZ14/D, Rev. 7, August 2024, its twin | where its input turns, what its output loses, delay, supply | its current
+74LVC1G17* SN74LVC1G17* | LCSC C426705 | what its output gives, delay | where its input turns
+SN74LVC1T45* | LCSC C7843 | supply, speed | where its inputs turn, what its outputs lose
+SN74ABT541* | LCSC C131956 | supply, delay, what its outputs give | where its inputs turn
+74AUP2G14* | LCSC C546083 | supply, where its inputs turn, delay | what its outputs lose
+SN74AVC2T245* | LCSC C128418 | supply, delay | where its inputs turn, what its outputs lose
+SN74AXC8T245* | LCSC C882718 | supply, speed | where its inputs turn, what its outputs lose
+SN74LV1T125* | LCSC C473338 | supply, delay, what its output gives | where its input turns
+SN74LV4T125* | LCSC C90755 | supply, delay, what its outputs give | where its inputs turn
+SN74LV1T34* | LCSC C100024 | supply, delay, what its output gives | where its input turns
+74AHC1G04* SN74AHC1G04* | LCSC C7465, onsemi MC74VHC1G04/D, Rev. 25, January 2026, its twin | supply, delay, what its output loses | its current
+74AHC1G14* SN74AHC1G14* | onsemi MC74VHC1G14/D, Rev. 30, January 2026, its twin | where its input turns, delay, what its output loses (pages 4 and 5) | its current
+74AHC1G09* SN74AHC1G09* | onsemi MC74VHC1G09/D, Rev. 26, December 2026, its twin | delay, what its output loses (page 4) | its current
+74AHC1G32* SN74AHC1G32* | onsemi MC74VHC1G32/D, Rev. 28, January 2026, its twin | delay, what its output loses (page 4) | its current
+74HC08* SN74HC08* MC74HC08* CD74HC08* | onsemi MC74HC08A/D, Rev. 17, September 2026 | inputs, what its outputs lose, delay (page 4) | its current
+SI8621* | LCSC C461874 | supply, which way its halves go | delay, what its outputs lose
+ISO1641* | LCSC C5216235 | supply, what its outputs take, which way its clock goes | delay
+ISO7720* | LCSC C486037 | supply, delay, which way its halves go | what its outputs lose
+ISO7762* | LCSC C2868090 | supply, delay, which way its halves go | what its outputs lose
+ADUM1201* | LCSC C9669 | supply, delay, which way its halves go | what its outputs lose
+TCAN33#* | LCSC C191004 | supply, what it takes while it pulls | delay, what its outputs lose
+TLC555* | LCSC C6986 | supply, current, what its output takes | delay
+UCC27517* | LCSC C2653784 | where its inputs turn, delay, what its output gives, supply | its current
+UCC27524* | LCSC C465729 | where its inputs turn, what its outputs give, supply | delay
+L6498* | LCSC C2970059 | where its inputs turn, what its outputs give | delay
+TS3A27518* | LCSC C443721 | what a way resists, delay, supply | where its inputs turn
+RS2228* | LCSC C783420 | what a way resists, delay, supply | where its inputs turn
+TS5A23157* | LCSC C11133 | what a way resists, delay, supply | where its inputs turn
+AH1902* | LCSC C239188 | from which field on it switches, supply | delay
+LM334* | LCSC C36892 | supply, highest current | how its current goes with the temperature
+A4988* | LCSC C38437 | what it resists, highest current, steps | its times
+ULN2803* | LCSC C9683 | what its inputs take, what its outputs lose | delay
+TPS3895* | LCSC C135984 | supply, what its output does | where it switches, delay
+LMT70* | LCSC C2862351 | supply | its voltage at a temperature
+NB4L52* | onsemi NB4L52/D, Rev. 4, January 2024 | supply, current, delay (pages 3 and 4) | the levels of its outputs, 1 and 1.8 V below the supply
+LM324* | onsemi LM324/D, Rev. 31, October 2021 | highest supply, current, how far its outputs go, what they give (pages 3 and 5) | its speed
+LMP7732* LMP7731* | LCSC C202252, the LMP7731, which is one of its two halves | speed, current, what its output gives | how near its output gets to the supply
+TLV2254* TLV2252* | LCSC C353016, the TLV2252, which has two of its four | speed | current, how near its outputs get to the supply
+SN74AHCT541* 74AHCT541* | LCSC C50989 | supply, delay, what its outputs give | where its inputs turn
+SN74CBT3253* | LCSC C2653292 | supply, delay | what a way resists
+74LVC594A* 74LVC595A* | LCSC C458228 (74LVC595A), onsemi MC74HC595A/D, Rev. 27, February 2025, for the pins | pins, delay, what its outputs give | where its inputs turn
+SN74LVC165A* 74LVC165A* 74HC165* SN74HC165* MC74HC165* | onsemi MC74HC165A/D, Rev. 13, April 2025 | pins and what it does (page 2) | its times and what its outputs lose
+74HC595* SN74HC595* MC74HC595* | onsemi MC74HC595A/D, Rev. 27, February 2025 | pins and what it does (page 2) | its times and what its outputs lose
+LM339* LM2901* | onsemi LM339/D, Rev. 29, September 2025 | highest supply, current, delay, what its outputs lose and take (page 3) | its usual error
+NE5532* | onsemi NE5532/D, Rev. 2, September 2013 | speed, current, how far its outputs go, what they give (pages 3 and 4) | its usual error
+LM78## L78## MC78## LM7805* L7805* LM7812* L7812* | onsemi MC7800/D, Rev. 29, November 2021, the twin of all of them | highest supply, drop, current (pages 2 and 3) | how fast it follows its load
+LM79## L79## MC79## LM7905* L7905* LM7912* L7912* | onsemi MC7900/D, Rev. 21, October 2021, the twin of all of them | highest supply, drop, current (pages 2 and 3) | how fast it follows its load
+NCP163* | onsemi NCP163/D, Rev. 16, June 2024 | highest supply, drop, current (pages 4 and 5) | how fast it follows its load
