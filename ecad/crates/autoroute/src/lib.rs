@@ -277,7 +277,7 @@ impl Trial<'_> {
             task.make_tight();
         }
         effort.is_repeated.store(!is_last, Relaxed);
-        let (out, hopeless) = with_pairs(task, board, rules, watch, log, effort, is_last).unwrap_or_else(|task| {
+        let (out, hopeless) = with_pairs(task, self.task, board, rules, watch, log, effort, is_last).unwrap_or_else(|task| {
             let mut router = Router::new(&task, task.grid_step(), watch);
             (router.log, router.effort) = (log, effort.clone());
             router.run();
@@ -361,23 +361,23 @@ fn find_reasons(task: &Task, open: &mut [Open], watch: &Watch) {
 
 /// Routes pairs side by side along with all others, and then the rest again around their lines.
 /// Also says how many connections cannot be made whatever it does. If `gives_up`, also fast pairs
-/// that are in the way are routed like other nets. Gives the task back if there are none.
-fn with_pairs(mut task: Task, board: &Board, rules: &Rules, watch: &Watch, log: bool, effort: &Arc<Effort>, gives_up: bool) -> Result<(Outcome, usize), Box<Task>> {
+/// that are in the way are routed like other nets. Gives the task back if there are none. `fresh` is the task as it was made.
+fn with_pairs(mut task: Task, fresh: &Task, board: &Board, rules: &Rules, watch: &Watch, log: bool, effort: &Arc<Effort>, gives_up: bool) -> Result<(Outcome, usize), Box<Task>> {
     /// So many times pairs may go elsewhere without fewer open connections. On a large board one such time takes minutes.
     const IN_VAIN: usize = 6;
     if task.pairs.is_empty() {
         return Err(Box::new(task));
     }
     let mut links = task.join_pairs();
-    let (via_price, plan) = (task.via_price, task.plan.clone());
-    let again = || Task { via_price, ..Task::planned(board, rules, &Places::new(board), plan.clone()) };
-    let (mut slim, whole, mut apart) = (again(), again(), again());
+    // Making it anew takes a minute on a board with a thousand rules.
+    let whole = Task { via_price: task.via_price, ..fresh.clone() };
+    let (mut slim, mut apart) = (whole.clone(), whole.clone());
     // Thinner lines may fit where these do not. Where pads leave no room to begin with, that is known before anything is planned.
     let has_link = |links: &[Link], p: usize| links.iter().any(|l| l.pair == p);
     let thin: Vec<usize> = (0..task.pairs.len()).filter(|&p| !has_link(&links, p) && slim.pairs[p].slim()).collect();
     if !thin.is_empty() {
         thin.iter().for_each(|&p| _ = apart.pairs[p].slim());
-        task = std::mem::replace(&mut slim, again());
+        task = std::mem::replace(&mut slim, whole.clone());
         thin.iter().for_each(|&p| _ = slim.pairs[p].slim());
         links = task.join_pairs();
     }

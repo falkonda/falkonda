@@ -13,7 +13,9 @@ use ecad_board::{Board, Layer, NetId, Track};
 use ecad_geom::{Angle, Nm, Rect, Vec2};
 use ecad_intent::{Bus, Intent};
 use ecad_rules::{Checker, Item, Kind, Size, Source};
+use ecad_shape::Tree;
 use ecad_signal::{Lines, Place, Stack};
+use rayon::prelude::*;
 use std::cmp::Reverse;
 use std::collections::{BinaryHeap, HashMap};
 use std::sync::Arc;
@@ -302,12 +304,10 @@ impl Task {
             self.keep_out(class, areas);
         }
         let world = World::new(self);
-        for (i, net, stations) in &mut plans {
-            for s in stations.iter_mut() {
-                s.gates = self.gates(&world, &self.pairs[*i], *net, s.pins);
-            }
+        plans.par_iter_mut().for_each(|(i, net, stations)| {
+            stations.par_iter_mut().for_each(|s| s.gates = self.gates(&world, &self.pairs[*i], *net, s.pins));
             stations.retain(|s| !s.gates.is_empty());
-        }
+        });
         for (pair, first, stations) in plans {
             // A tree of the shortest links.
             let far = |a: usize, b: usize| (stations[a].middle - stations[b].middle).length();
@@ -459,18 +459,34 @@ pub fn rivals(task: &Task) -> HashMap<GateId, Vec<(u32, GateId)>> {
             all.push((p.net, (i as u32, k as u32), g, Rect::of(points).grown(g.both as Nm)));
         }
     }
-    let mut out: HashMap<GateId, Vec<(u32, GateId)>> = HashMap::new();
-    for (i, a) in all.iter().enumerate() {
-        for b in &all[i + 1..] {
+    let boxes: Vec<Rect> = all.iter().map(|a| a.3).collect();
+    let tree = Tree::new(&boxes);
+    let widest = task.all_between().map(|g| g.track).fold(0.0, f64::max);
+    let of = |i: usize| -> Vec<usize> {
+        let a = &all[i];
+        let mut near = Vec::new();
+        tree.visit(&a.3.grown(widest as Nm + 1), |j| {
+            near.extend((j > i).then_some(j));
+            true
+        });
+        near.retain(|&j| {
+            let b = &all[j];
             if a.0 == b.0 || a.2.layer != b.2.layer {
-                continue;
+                return false;
             }
             let gap = task.gap_at([a, b].map(|x| task.nets[x.0 as usize].class), 1 << a.2.layer, a.2.at).track;
             let is_same_pair = task.nets[a.0 as usize].of_pair == task.nets[b.0 as usize].of_pair;
-            if a.3.grown(gap as Nm).touches(&b.3) && a.2.is_rival(b.2, is_same_pair, gap) {
-                out.entry(a.1).or_default().push((b.0, b.1));
-                out.entry(b.1).or_default().push((a.0, a.1));
-            }
+            a.3.grown(gap as Nm).touches(&b.3) && a.2.is_rival(b.2, is_same_pair, gap)
+        });
+        near.sort_unstable();
+        near
+    };
+    let found: Vec<Vec<usize>> = (0..all.len()).into_par_iter().map(of).collect();
+    let mut out: HashMap<GateId, Vec<(u32, GateId)>> = HashMap::new();
+    for (a, rivals) in all.iter().zip(found) {
+        for b in rivals.into_iter().map(|j| &all[j]) {
+            out.entry(a.1).or_default().push((b.0, b.1));
+            out.entry(b.1).or_default().push((a.0, a.1));
         }
     }
     out

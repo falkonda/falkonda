@@ -40,7 +40,7 @@ mod value;
 
 pub use context::side;
 pub use dru::RuleError;
-pub use engine::{Checker, Looks, Rules};
+pub use engine::{Checker, Looker, Looks, Rules};
 pub use expr::{Expr, ExprError, Units};
 pub use function::Function;
 pub use item::Item;
