@@ -30,6 +30,40 @@ best new one has over yours, such as *8 % smaller, but 3 more vias*, or that you
 board too, with how many parts go there and what soldering both sides costs more. Plugs, buttons, lamps and large parts
 stay on top. *Top only* hides it.
 
+## Lamps, buttons and other equal parts
+
+![The tool Pattern on a round lamp](../pictures/pattern.webp)
+
+A board with many LEDs is taken for a lamp: they are spread evenly by themselves, one string after the other, and all other parts
+find their place around them. To change it, or for buttons and sensors:
+
+1. Choose the parts, or none for the LEDs of a lamp, and take **Pattern** in the step *Place*.
+2. Pick rings, grid, row, along the edge or even, and set the numbers, or pull at one of the parts. The picture follows.
+3. **Put them there** moves them. One undo takes it back. Lay the tracks again with **Autoroute**.
+
+It says how far it is from one to the next, and from which distance a wall shows no single lights. The pattern is kept: with other numbers
+later, all of them move. How many there are comes from the schematic.
+
+As a command: `ecad pattern lamp.kicad_pcb rings 12 6 across 45 --route`. This comes with the version after 0.7.0.
+
+## A board on aluminium
+
+Bright LEDs and power parts get hot. A sheet of aluminium behind the board takes that away. In *Copper layers*, tick **One layer on aluminium**
+and pick the thickness, how well it conducts, and white or black. Or from the schematic:
+
+```sh
+ecad make lamp.kicad_sch --layers aluminium --shape "circle 60"
+```
+
+- All parts lie flat on the front. Legs, vias and copper at the edge would touch the metal, and are marked as faults.
+- If tracks have to cross, small resistors of 0 Ω lead over them. They are in the list of parts.
+- The files for the factory say what the board is made of.
+
+**Mains on such a board** has only a tenth of a millimetre between it and the metal. No program can tell you that this is safe: someone qualified has to
+check it.
+
+This comes with the version after 0.7.0.
+
 ## A module on two rows of pins
 
 An ESP32 board, a Pico or a Nano often sits on two headers. Falkonda sees that from their names, such as `U1A` and
