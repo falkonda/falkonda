@@ -79,8 +79,10 @@ const START: u32 = 6;
 
 impl Parts {
     fn wires_step(&self, n: usize) -> f64 {
-        if self.model() == Model::First {
-            return super::HZ as f64 / self.first_bus();
+        if self.model().is_older() {
+            // The ESP32-S2 can choose a clock of 1 MHz.
+            let is_slow = self.model() == Model::S2 && !self.has(WAYS[n].at + 0x04, 11);
+            return super::HZ as f64 / if is_slow { 1e6 } else { self.first_bus() };
         }
         let from = self.has(base::CLOCKS + WAYS[n].clock, 20);
         let from = if from { self.speeds().own } else { self.speeds().quartz };
@@ -92,14 +94,14 @@ impl Parts {
 
     /// Ticks of what a register says, in cycles of its clock.
     fn wires_time(&self, n: usize, k: u32, more: u32) -> u64 {
-        let most = if self.model() == Model::First { 0x3FFF } else { 0x1FF };
+        let most = if self.model().is_older() { 0x3FFF } else { 0x1FF };
         let cycles = (self.get(WAYS[n].at + k) & most) + more;
         (f64::from(cycles) * self.wires_step(n)).max(1.0) as u64
     }
 
     fn command(&self, n: usize) -> u32 {
         let command = self.get(WAYS[n].at + 0x58 + self.wires[n].command * 4);
-        if self.model() != Model::First {
+        if !self.model().is_older() {
             return command;
         }
         let does = [START, WRITE, READ, STOP, END, 0, 0, 0][(command >> 11 & 7) as usize];
@@ -108,13 +110,14 @@ impl Parts {
 
     /// How many commands there is room for.
     fn commands(&self) -> u32 {
-        if self.model() == Model::First { 16 } else { 8 }
+        if self.model().is_older() { 16 } else { 8 }
     }
 
     fn high_time(&self, n: usize) -> u64 {
         let high = self.get(WAYS[n].at + 0x38);
         let cycles = match self.model() {
             Model::First => (high & 0x3FFF) + 1,
+            Model::S2 => (high & 0x3FFF) + (high >> 14 & 0x3FFF) + 1,
             _ => (high & 0x1FF) + (high >> 9 & 0x7F) + 1,
         };
         (f64::from(cycles) * self.wires_step(n)) as u64
@@ -263,6 +266,7 @@ impl Parts {
                 let limit = self.get(WAYS[n].at + 0x0C);
                 let (cycles, is_on) = match self.model() {
                     Model::First => (limit & 0xF_FFFF, limit & 0xF_FFFF != 0),
+                    Model::S2 => (limit & 0xFF_FFFF, limit >> 24 & 1 != 0),
                     _ => (1u32 << (limit & 31).min(22), limit >> 5 & 1 != 0),
                 };
                 let ticks = f64::from(cycles) * self.wires_step(n);

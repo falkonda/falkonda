@@ -4,8 +4,7 @@
 use super::super::model::Model;
 use super::super::space::{Space, VALID};
 use super::front::{Bits, Front, OWN, Row, Wiring, row};
-use super::s3;
-use super::{HZ, Parts, base, reset, source};
+use super::{HZ, Parts, base, older, reset, s2, s3, source};
 
 const SERIAL: [u32; 2] = [0x6000_0000, 0x6001_0000];
 const PINS: u32 = 0x6000_4000;
@@ -20,8 +19,8 @@ const CHANCE: u32 = 0x6002_60B0;
 const SOUND: u32 = 0x6002_D000;
 const CARRIER: u32 = 0x6003_F000;
 const BLUETOOTH: u32 = 0x6003_1000;
-const AIR: u32 = 0x6003_3000;
-const BEAT: u32 = 0x6003_5000;
+pub(super) const AIR: u32 = 0x6003_3000;
+pub(super) const BEAT: u32 = 0x6003_5000;
 const VOLTS: u32 = 0x6004_0000;
 const SYSTEM: u32 = 0x600C_0000;
 const MATRIX: u32 = 0x600C_2000;
@@ -168,8 +167,8 @@ const CONF: &[Bits] = &[
     (26, 1, 18),
     (27, 1, 19),
 ];
-const IN_INTS: &[Bits] = &[(0, 3, 0), (5, 1, 3), (7, 1, 4), (9, 2, 5)];
-const OUT_INTS: &[Bits] = &[(3, 2, 0), (6, 1, 2), (8, 1, 3), (11, 2, 4)];
+pub(super) const IN_INTS: &[Bits] = &[(0, 3, 0), (5, 1, 3), (7, 1, 4), (9, 2, 5)];
+pub(super) const OUT_INTS: &[Bits] = &[(3, 2, 0), (6, 1, 2), (8, 1, 3), (11, 2, 4)];
 const LIGHT_INTS: &[Bits] = &[(0, 10, 0), (10, 6, 12)];
 pub(super) const WHOLE: &[Bits] = &[(0, 32, 0)];
 
@@ -242,7 +241,11 @@ fn air() -> Vec<Row> {
 
 /// The rows that the ESP32-S3 has too.
 pub(super) fn shared() -> Vec<Row> {
-    let mut rows = air();
+    shared_but(air())
+}
+
+/// The same with another part for Wi-Fi.
+pub(super) fn shared_but(mut rows: Vec<Row>) -> Vec<Row> {
     for t in 0..4 {
         let bits = &[(0, 4, 0), (4, 18, 5), (22, 4, 23)];
         rows.push(row(LIGHT + 0xA0 + t * 8, base::LIGHT + 0xA0 + t * 8, bits));
@@ -344,7 +347,11 @@ impl Parts {
     }
 
     fn c3_volts_clock(&self) -> u32 {
-        if self.model() == Model::S3 { 0x70 } else { 0x54 }
+        match self.model() {
+            Model::S3 => 0x70,
+            Model::S2 => 0x5C,
+            _ => 0x54,
+        }
     }
 
     /// Each part chooses its clock with a register of its own. The ESP32-C6 has them all in one place.
@@ -353,6 +360,9 @@ impl Parts {
         // The bus of the parts has 80 MHz, and only the quartz until the fast clock is chosen.
         let bus = if is_fast { 1 } else { 3 };
         let choice = |c: u32| if c == 1 { bus } else { c };
+        if self.model() == Model::S2 {
+            return self.take_clocks(self.s2_clocks(bus, is_fast), now);
+        }
         let is_quartz = |has: bool| u32::from(!has && is_fast) << 20;
         let own = |at: u32| self.own(at);
         let pulses = self.c3_pulses_clock();
@@ -383,6 +393,10 @@ impl Parts {
         if self.model() == Model::S3 {
             all.extend(self.s3_clocks(bus, is_fast));
         }
+        self.take_clocks(all, now);
+    }
+
+    fn take_clocks(&mut self, all: Vec<(u32, u32)>, now: u64) {
         for (k, value) in all {
             if self.get(base::CLOCKS + k) != value {
                 self.write_clocks(k, value, now);
@@ -460,7 +474,7 @@ impl Parts {
     /// Why it woke, or why it didn't sleep.
     pub(super) fn woke(&self, at: u32) -> u32 {
         let why = self.get(at);
-        let wakers = if matches!(self.model(), Model::S3 | Model::First) { s3::WAKERS } else { WAKERS };
+        let wakers = if self.model().is_like_s3() || self.model() == Model::First { s3::WAKERS } else { WAKERS };
         wakers.iter().filter(|w| w.1 & why != 0).fold(0, |all, w| all | 1 << w.0)
     }
 
@@ -553,7 +567,7 @@ impl Parts {
                 self.set_own(at, value);
                 let signal = u32::from(front.signals[((k - 0x154) / 4) as usize]);
                 // The ESP32-S3 has a bit more for the number of the pin.
-                let bits = if front.model == Model::S3 { 6 } else { 5 };
+                let bits = if front.model.is_like_s3() { 6 } else { 5 };
                 let from = match value & ((1 << bits) - 1) {
                     0x1E if bits == 5 => 0x38,
                     0x1F if bits == 5 => 0x3C,
@@ -564,7 +578,7 @@ impl Parts {
             0x554..=0x614 => {
                 self.set_own(at, value);
                 // With one bit more its number for the program itself is 256.
-                let (value, signal) = if front.model == Model::S3 {
+                let (value, signal) = if front.model.is_like_s3() {
                     (value >> 1, value & 0x1FF)
                 } else {
                     (value, value & 0xFF)
@@ -592,13 +606,17 @@ impl Parts {
             0x10 | 0x14 => (self.hunger.is_new, self.is_urgent) = (true, true),
             0x18 => {
                 let all = [
-                    (6, 0xC0, BUS),
+                    (6, 0xC0, if self.model() == Model::S2 { older::BUSES[0] } else { BUS }),
                     (7, 0x20, WIRES),
                     (9, 0x2C, PULSES),
                     (11, 0x34, LIGHT),
                     (28, 0x80, VOLTS),
                 ];
-                let more = if self.model() == Model::S3 { &s3::RENEWS[..] } else { &[] };
+                let more = match self.model() {
+                    Model::S3 => &s3::RENEWS[..],
+                    Model::S2 => &s2::RENEWS[..],
+                    _ => &[],
+                };
                 for (bit, part, from) in all.into_iter().chain(more.iter().copied()) {
                     if value & !old & 1 << bit != 0 {
                         self.forget_own(from, 0x400);
@@ -676,7 +694,7 @@ impl Parts {
             }
             0x100 => return self.write_c3_ints(self.own(LOW + 0x40) | value, now),
             0x104 => return self.write_c3_ints(self.own(LOW + 0x40) & !value, now),
-            0xD0 | 0xD4 if self.model() == Model::S3 => {
+            0xD0 | 0xD4 if self.model().is_like_s3() => {
                 self.set_own(at, value);
                 // The first 22 have a register of their own, and the others stand in the second one from bit 1 on.
                 let held = u64::from(self.own(LOW + 0xD0) & 0x3F_FFFF) | u64::from(self.own(LOW + 0xD4) >> 1) << 22;
@@ -724,7 +742,7 @@ impl Parts {
 
     /// Goes to sleep with what may wake it and what speaks against it, as the older chips count that.
     pub(super) fn lies_down(&mut self, is_deep: bool, wakes: u32, refuses: u32, may_refuse: bool) {
-        let wakers = if matches!(self.model(), Model::S3 | Model::First) { s3::WAKERS } else { WAKERS };
+        let wakers = if self.model().is_like_s3() || self.model() == Model::First { s3::WAKERS } else { WAKERS };
         let all = |chosen: u32| {
             wakers.iter().filter(|w| chosen >> w.0 & 1 != 0).fold(0, |all, w| all | w.1)
         };

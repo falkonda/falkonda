@@ -5,7 +5,7 @@
 use core::fmt::Write;
 use esp_hal::aes::Aes;
 use esp_hal::analog::adc::{Adc, AdcConfig, Attenuation};
-#[cfg(not(feature = "first"))]
+#[cfg(not(any(feature = "first", feature = "s2")))]
 use esp_hal::{analog::adc::AdcCalCurve, peripherals::ADC1};
 use esp_hal::gpio::{DriveMode, Input, InputConfig, Level, Output, OutputConfig, Pull};
 use esp_hal::i2c::master::{Config as Wires, I2c};
@@ -69,6 +69,8 @@ fn main() -> ! {
     let (tx, rx, wave, lamp, mark) = (p.GPIO24, p.GPIO23, p.GPIO13, p.GPIO8, p.GPIO5);
     #[cfg(feature = "s3")]
     let (tx, rx, wave, lamp, mark) = (p.GPIO43, p.GPIO44, p.GPIO15, p.GPIO48, p.GPIO5);
+    #[cfg(feature = "s2")]
+    let (tx, rx, wave, lamp, mark) = (p.GPIO43, p.GPIO44, p.GPIO15, p.GPIO21, p.GPIO5);
     // The first one has its flash and its serial port where the others have free pins, and hears voltages elsewhere.
     #[cfg(feature = "first")]
     let (tx, rx, wave, lamp, mark) = (p.GPIO1, p.GPIO3, p.GPIO15, p.GPIO27, p.GPIO5);
@@ -96,9 +98,9 @@ fn main() -> ! {
     one.configure(channel::config::Config { timer: &beat, duty_pct: 25, drive_mode: DriveMode::PushPull }).unwrap();
 
     let mut ends = AdcConfig::new();
-    #[cfg(not(feature = "first"))]
+    #[cfg(not(any(feature = "first", feature = "s2")))]
     let mut turn = ends.enable_pin_with_cal::<_, AdcCalCurve<ADC1>>(voltage, Attenuation::_11dB).unwrap();
-    #[cfg(feature = "first")]
+    #[cfg(any(feature = "first", feature = "s2"))]
     let mut turn = ends.enable_pin(voltage, Attenuation::_11dB);
     let mut adc = Adc::new(p.ADC1, ends).unwrap();
     let mut i2c = I2c::new(p.I2C0, Wires::default().with_frequency(Rate::from_khz(400))).unwrap().with_sda(sda).with_scl(scl);
@@ -115,6 +117,8 @@ fn main() -> ! {
 
     #[cfg(feature = "first")]
     let mut giver = esp_hal::analog::dac::Dac::new(p.DAC1, p.GPIO25);
+    #[cfg(feature = "s2")]
+    let mut giver = esp_hal::analog::dac::Dac::new(p.DAC1, p.GPIO17);
     #[cfg(any(feature = "first", feature = "s3"))]
     let mut second = esp_hal::system::CpuControl::new(p.CPU_CTRL);
 
@@ -176,7 +180,7 @@ fn main() -> ! {
                 write!(uart, "{:08x}\r\n", u32::from_be_bytes([out[0], out[1], out[2], out[3]]))
             }
             // A voltage of 100 parts of 255.
-            #[cfg(feature = "first")]
+            #[cfg(any(feature = "first", feature = "s2"))]
             b'v' => {
                 giver.write(100);
                 write!(uart, "given\r\n")

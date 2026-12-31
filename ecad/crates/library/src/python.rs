@@ -19,7 +19,7 @@ pub struct Python {
     sha256: &'static str,
 }
 
-const ALL: [Python; 10] = [
+const ALL: [Python; 11] = [
     Python {
         chip: "ESP32-C6",
         version: "1.29.0",
@@ -55,6 +55,13 @@ const ALL: [Python; 10] = [
         address: "https://micropython.org/resources/firmware/ESP32_GENERIC-20260824-v1.29.0.bin",
         size: 1_790_544,
         sha256: "e67ad6015a0a504c1fec9aa9bbf589d0432ed28e62546f4f8dd8a147f8bd95f6",
+    },
+    Python {
+        chip: "ESP32-S2",
+        version: "1.29.0",
+        address: "https://micropython.org/resources/firmware/ESP32_GENERIC_S2-20260824-v1.29.0.bin",
+        size: 1_535_312,
+        sha256: "c7e30ea6978437432cbb6233886a8037db766e84d6ae844acb6ed20d00cf5873",
     },
     // For memory beside the chip, and for the one with a single processor.
     Python {
@@ -98,6 +105,7 @@ impl Python {
     pub fn of(chip: &str) -> Option<&'static Python> {
         let chip = match chip {
             "ESP32-S3R2" => "ESP32-S3",
+            "ESP32-S2R2" => "ESP32-S2",
             "ESP32-D0WDR2" => "ESP32-WROVER",
             "ESP32-S3R16" => "ESP32-S3R8",
             _ => chip,
