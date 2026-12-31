@@ -3,10 +3,11 @@
 
 use super::glass::Felt;
 use super::scope::{SPAN, Seen, Track};
+use super::phone::Phone;
 use super::wifi::Radio;
 use crate::app::Wake;
 use ecad_bench::{
-    Bench, Feel, Hand, Live, Loose, Mark, Processor, Screen, Settings, Told, Touch, Turning, Wifi, Work,
+    Bench, Feel, Hand, Live, Loose, Mark, Processor, Screen, Settings, Tap, Told, Touch, Turning, Wifi, Work,
     all_pins, filled, programs_near, Lack, Program, Python, program_changed, together,
 };
 use ecad_player::Player;
@@ -59,6 +60,8 @@ pub(crate) enum Order {
     Wifi(Wifi),
     /// Lets this computer join the network that a chip opens.
     Visit(u32),
+    /// Does something with the phone beside a chip.
+    Tap(u32, Tap),
     /// How loud the board is played, from 0 to 1.
     Volume(f32),
     /// Seconds on the board for each second at the wall. 0 stops it.
@@ -168,6 +171,8 @@ pub struct Shown {
     pub warnings: Vec<(u32, String)>,
     /// What is on the air, if a chip uses Wi-Fi.
     pub radio: Option<Radio>,
+    /// The phones beside the chips that use Bluetooth.
+    pub phones: Vec<Phone>,
     /// Why it stopped.
     pub trouble: Option<String>,
 }
@@ -193,6 +198,7 @@ impl Shown {
             && self.mute == other.mute
             && self.warnings == other.warnings
             && self.radio == other.radio
+            && self.phones == other.phones
             && self.workers == other.workers
             && self.trouble == other.trouble
             && self
@@ -489,6 +495,7 @@ impl Runner {
             Order::Say(part, text) => self.live.say(part, text.as_bytes()),
             Order::Wifi(settings) => self.live.set_wifi(settings),
             Order::Visit(part) => drop(self.live.visit(Some(part))),
+            Order::Tap(part, tap) => drop(self.live.tap(part, tap)),
             Order::Volume(volume) => {
                 self.volume = volume;
                 if let Some(player) = &self.player {
@@ -733,6 +740,7 @@ impl Runner {
                 networks: live.networks(),
                 wants: live.wanted().to_vec(),
             }),
+            phones: live.phones().iter().map(Phone::of).collect(),
             trouble: None,
         }
     }

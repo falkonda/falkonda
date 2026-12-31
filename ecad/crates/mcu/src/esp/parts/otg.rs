@@ -1,5 +1,5 @@
 //! The other USB port of the ESP32-S3, with which a program can be any device. It shares its two pins with the
-//! serial port of `usb.rs`, and the program chooses which of them is on the lines.
+//! serial port in `usb.rs`, and the program chooses which of them is on the lines.
 
 use super::super::model::Model;
 use super::{HZ, Parts, due, s3, source};

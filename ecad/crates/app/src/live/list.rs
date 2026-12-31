@@ -174,6 +174,7 @@ impl Live {
             self.hands(ui, doc, at, &mut y);
             self.sounds(ui, doc, at, &mut y);
             self.wifi(ui, doc, at, &mut y);
+            self.phones(ui, doc, at, &mut y);
             self.motors(ui, doc, at, &mut y);
             self.feels(ui, doc, at, &mut y);
             self.workers(ui, doc, at, &mut y);

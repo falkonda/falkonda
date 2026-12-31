@@ -330,6 +330,13 @@ impl Handset {
 
     /// What it wants to be done, after it has thought about what comes next.
     pub fn go_on(&mut self, now: f64) -> Vec<Ask> {
+        // One that is joined doesn't show itself, and yet is there.
+        let joined = self.stage.map(|s| match s {
+            Stage::Joins(who) | Stage::Looks(who) | Stage::Ready(who) => who,
+        });
+        for near in self.near.iter_mut().filter(|n| Some(n.who) == joined) {
+            near.heard = now;
+        }
         self.near.retain(|n| now < n.heard + GONE);
         if self.now.as_ref().is_some_and(|t| now > t.1 + PATIENCE) {
             self.now = None;
@@ -679,7 +686,7 @@ mod tests {
                     let mut rows: Vec<Vec<u8>> = Vec::new();
                     for n in from..=to {
                         let (own, bytes) = &self.has[usize::from(n) - 1];
-                        if *own != kind || rows.first().is_some_and(|r| r[r.len() - bytes.len()..].len() != bytes.len()) {
+                        if *own != kind {
                             continue;
                         }
                         let end = (usize::from(n) + 1..).find(is_end).unwrap() - 1;

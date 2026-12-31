@@ -420,7 +420,9 @@ mod tests {
         }
 
         fn put(space: &mut Space, at: u32, words: &[u32]) {
-            (0u32..).zip(words).for_each(|(k, w)| space.store(RAM | at + 4 * k, 4, *w));
+            for (k, w) in (0u32..).zip(words) {
+                space.store(RAM | at + 4 * k, 4, *w);
+            }
         }
 
         fn word(&mut self, at: u32) -> u32 {
@@ -493,10 +495,10 @@ mod tests {
         Bench::put(&mut b.space, PLACES + 0x40, &[PLACES + 0x20]);
         b.text(2, PLACES + 0x30, 3, 1, &[0x12]);
         b.text(3, 0, 2, 7, &[3, 0, 4, 0, 7, 8, 9]);
-        let first = b.us - 190 + 1250 + 6 * 1250;
+        let first = b.us + 1250 + 6 * 1250;
         let mhz = 2 * (u32::from(wish[35] & 31) + 1);
         b.parts.blue.central.ask(Ask::Say(vec![1, 0, 4, 0, 0x55]));
-        b.plan(2, mhz, first, 2500);
+        b.plan(2, mhz, first, 2500 * 16);
         // It has sent both, in one talk, and heard two messages.
         assert_eq!(b.parts.blue.central.take_told(), [Told::Says(vec![3, 0, 4, 0, 7, 8, 9])]);
         assert_eq!(b.word(PLAN + 40), 1 << 11);
@@ -505,7 +507,7 @@ mod tests {
         assert_eq!((heard[1][0] & 3, &heard[1][2..]), (2, &[1, 0, 4, 0, 0x55][..]));
         // Nothing comes on another channel.
         let next = first + 30_000;
-        b.plan(2, 2, next, 2500);
+        b.plan(2, 2, next, 2500 * 16);
         assert_eq!(b.word(PLAN + 40), 0);
     }
 }

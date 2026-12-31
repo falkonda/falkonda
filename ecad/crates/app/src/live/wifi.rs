@@ -193,7 +193,7 @@ impl Live {
         let own = match what {
             Typed::Name => &mut self.wifi.name,
             Typed::Password => &mut self.wifi.password,
-            Typed::Say(_) => return,
+            Typed::Say(_) | Typed::Write(..) => return,
         };
         if *own != new {
             *own = new;

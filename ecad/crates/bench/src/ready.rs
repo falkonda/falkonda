@@ -202,6 +202,9 @@ const XIAO_C3: &[(&str, &str)] = &[
     ("D7", "GPIO20"), ("D8", "GPIO8"), ("D9", "GPIO9"), ("D10", "GPIO10"), ("A0", "GPIO2"), ("A1", "GPIO3"), ("A2", "GPIO4"),
     ("SDA", "GPIO6"), ("SCL", "GPIO7"), ("SCK", "GPIO8"), ("MISO", "GPIO9"), ("MOSI", "GPIO10"), ("TX", "GPIO21"), ("RX", "GPIO20"),
 ];
+/// Its Bluetooth is.
+const C6_LACKS: &str = "its Zigbee and Thread aren't simulated";
+
 const XIAO_C6: &[(&str, &str)] = &[
     ("D0", "GPIO0"), ("D1", "GPIO1"), ("D2", "GPIO2"), ("D3", "GPIO21"), ("D4", "GPIO22"), ("D5", "GPIO23"), ("D6", "GPIO16"),
     ("D7", "GPIO17"), ("D8", "GPIO19"), ("D9", "GPIO20"), ("D10", "GPIO18"), ("A0", "GPIO0"), ("A1", "GPIO1"), ("A2", "GPIO2"),
@@ -671,19 +674,22 @@ const ALL: &[Ready] = &[
     },
     Ready {
         lamps: &[lamp(15, AMBER, 2.0, 1000.0, true)],
+        lacks: C6_LACKS,
         ..esp(&["XIAOESP32C6"], "ESP32-C6-N4", XIAO_C6)
     },
     Ready {
         lamps: &[lamp(15, BLUE, 2.8, 1000.0, false)],
         glows: Some(8),
+        lacks: C6_LACKS,
         ..esp(&["ESP32C6SUPERMINI", "SUPERMINIESP32C6", "C6SUPERMINI"], "ESP32-C6-N4", MINI_C6)
     },
     Ready {
         glows: Some(8),
         rest: Some((0, 1500.0)),
+        lacks: C6_LACKS,
         ..esp(&["ESP32C6DEVKITC1", "ESP32C6DEVKITC", "ESP32C6DEVKITM1", "ESP32C6DEVKITM"], "ESP32-C6-N8", PLAIN_C6)
     },
-    Ready { glows: Some(8), is_red_first: true, ..esp(&["ESP32C6ZERO"], "ESP32-C6-N4", ZERO_C6) },
+    Ready { glows: Some(8), is_red_first: true, lacks: C6_LACKS, ..esp(&["ESP32C6ZERO"], "ESP32-C6-N4", ZERO_C6) },
     Ready {
         quartz: 32e6,
         glows: Some(8),

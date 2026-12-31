@@ -13,11 +13,13 @@ An ATmega328P, STM32F103, STM32F4, nRF52, RP2040, ESP32, ESP32-S2, S3, C3, C6 or
 - What it prints stands below the program, and you can type to its serial port.
 - **Wi-Fi** of the ESP32, ESP32-S2, S3, C3 and C6 needs no setup: your program joins, and you open the web page of the board in your browser. The
   internet stays closed until you allow it.
+- **Bluetooth** of the ESP32-C6: a phone lies beside your board. Under *Phone (Bluetooth)* press *Join it and see what it offers*. Then you see its
+  values, write to them, and are told when they change, as in the app on a real phone. Pairing, and programs that look for others, don't work yet.
 
 Modules plugged onto your board run too: Raspberry Pi Pico, XIAO RP2040, Arduino Nano, Uno, Pro Mini and Nano 33 BLE, Blue Pill,
 Black Pill, Nucleo-64 with an STM32F4 or STM32F103, XIAO, Feather and nice!nano with an nRF52840, and XIAO, SuperMini, Zero and
 DevKit with an ESP32-S3, C3, C6 or H2, also the Arduino Nano ESP32, Feather, QT Py and LOLIN with an S3. With an ESP32-S2 it is the DevKitC, DevKitM, Saola, LOLIN S2 mini, Feather and QT Py. With the first ESP32 it
-is the DevKitC, the DevKit V1, NodeMCU-32S, D1 mini, LOLIN32 and D32, ESP32-CAM, Feather HUZZAH32, Feather V2, QT Py, FireBeetle 2 and PICO-KIT. Their colour lamps shine, too. Bluetooth, Zigbee and Thread do not run yet.
+is the DevKitC, the DevKit V1, NodeMCU-32S, D1 mini, LOLIN32 and D32, ESP32-CAM, Feather HUZZAH32, Feather V2, QT Py, FireBeetle 2 and PICO-KIT. Their colour lamps shine, too. Bluetooth of the others, Zigbee and Thread do not run yet.
 If nothing else brings power, their own USB cable does. Pull it out and plug it in like any other.
 
 Programs of other processors do not run yet. Those chips only draw their current.

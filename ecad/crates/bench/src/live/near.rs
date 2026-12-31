@@ -2,9 +2,9 @@
 //! and reads, writes and listens to what it offers.
 
 use super::Live;
-use ecad_air::Address;
 use ecad_air::handset::Handset;
-pub use ecad_air::handset::{Near, Stage};
+pub use ecad_air::Address;
+pub use ecad_air::handset::{Near, Service, Stage, Value};
 
 /// What somebody does with the phone. Values are named by the places of their service and of themselves.
 #[derive(Clone, PartialEq, Eq, Debug)]
@@ -78,4 +78,27 @@ impl Phone {
     pub fn is_ready(&self) -> bool {
         matches!(self.hand.stage(), Some(Stage::Ready(_)))
     }
+}
+
+/// Text with `\n`, `\r`, `\t` and bytes such as `\x03` in it.
+pub fn typed(text: &str) -> Vec<u8> {
+    let mut out = Vec::new();
+    let mut rest = text;
+    while let Some(k) = rest.find('\\') {
+        out.extend(rest[..k].bytes());
+        rest = &rest[k + 1..];
+        let byte = |from: &str| u8::from_str_radix(from.get(1..3)?, 16).ok();
+        let (new, used) = match rest.bytes().next() {
+            Some(b'n') => (b'\n', 1),
+            Some(b'r') => (b'\r', 1),
+            Some(b't') => (b'\t', 1),
+            Some(b'\\') => (b'\\', 1),
+            Some(b'x') if byte(rest).is_some() => (byte(rest).unwrap_or(0), 3),
+            _ => (b'\\', 0),
+        };
+        out.push(new);
+        rest = &rest[used..];
+    }
+    out.extend(rest.bytes());
+    out
 }

@@ -1,6 +1,6 @@
 //! The phone beside a board with Bluetooth, by the command line: `ecad live BOARD phone write Lamp=1`.
 
-use ecad_bench::{Live, Near, Phone, Stage, Tap};
+use ecad_bench::{Live, Near, Phone, Stage, Tap, typed};
 
 /// How long the board may take to show itself, to be joined, and to answer, in seconds.
 const PATIENCE: f64 = 15.0;
@@ -52,7 +52,7 @@ fn value(live: &Live, part: u32, name: &str) -> Result<(usize, usize), String> {
 }
 
 /// Does one thing with the phone, and gives how many words that took.
-pub fn act(live: &mut Live, words: &[&str], typed: impl Fn(&str) -> Vec<u8>) -> Result<usize, String> {
+pub fn act(live: &mut Live, words: &[&str]) -> Result<usize, String> {
     let part = joined(live)?;
     let (tap, used) = match words {
         ["leave", ..] => (Tap::Leave, 1),

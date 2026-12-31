@@ -3,7 +3,7 @@
 use crate::bench::{hertz, known, seconds, table, volts};
 use ecad_bench::{
     Bench, Doing, Drive, Heard, Joins, Likeness, Live, Loose, Processor, Screen, Settings, Sort, Told, Touch, Trace,
-    Turning, Visit, Wifi, Wireless, Work, amps, programs_near, Lack, Program, RATE, three, together,
+    Turning, Visit, Wifi, Wireless, Work, typed, amps, programs_near, Lack, Program, RATE, three, together,
 };
 use ecad_board::{Board, NetId};
 use ecad_roles::Roles;
@@ -284,29 +284,6 @@ fn serve(live: &mut Live, names: &Names, time: Option<f64>) -> Result<(), String
     Ok(())
 }
 
-/// Text with `\n`, `\r`, `\t` and bytes such as `\x03` in it.
-fn typed(text: &str) -> Vec<u8> {
-    let mut out = Vec::new();
-    let mut rest = text;
-    while let Some(k) = rest.find('\\') {
-        out.extend(rest[..k].bytes());
-        rest = &rest[k + 1..];
-        let byte = |from: &str| u8::from_str_radix(from.get(1..3)?, 16).ok();
-        let (new, used) = match rest.bytes().next() {
-            Some(b'n') => (b'\n', 1),
-            Some(b'r') => (b'\r', 1),
-            Some(b't') => (b'\t', 1),
-            Some(b'\\') => (b'\\', 1),
-            Some(b'x') if byte(rest).is_some() => (byte(rest).unwrap_or(0), 3),
-            _ => (b'\\', 0),
-        };
-        out.push(new);
-        rest = &rest[used..];
-    }
-    out.extend(rest.bytes());
-    out
-}
-
 /// Does one thing after the other.
 fn act(live: &mut Live, names: &Names, steps: &[&str]) -> Result<(), String> {
     let mut steps = steps;
@@ -350,7 +327,7 @@ fn act(live: &mut Live, names: &Names, steps: &[&str]) -> Result<(), String> {
                 rest
             }
             ["phone", rest @ ..] => {
-                let used = crate::phone::act(live, rest, typed)?;
+                let used = crate::phone::act(live, rest)?;
                 &rest[used..]
             }
             ["serve", rest @ ..] => {

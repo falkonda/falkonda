@@ -23,7 +23,7 @@ mod world;
 
 pub use air::{Joins, Own, Visit, Wireless};
 pub use ecad_air::Settings as Wifi;
-pub use near::{Near, Phone, Stage, Tap};
+pub use near::{Address, Near, Phone, Service, Stage, Tap, Value, typed};
 pub use find::{is_program, programs_near};
 pub use hands::Touch;
 pub(crate) use wired::is_known as is_wired;
