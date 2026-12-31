@@ -19,6 +19,8 @@ const FLASH: u32 = START + 0x4_2000;
 pub(super) const PINS: u32 = START + 0x4_4000;
 pub(super) const LOW: u32 = START + 0x4_8000;
 const MUX: u32 = START + 0x4_9000;
+/// The memory that stays on in sleep, as the processor sees it.
+const QUICK_MEMORY: u32 = START + 0x8_0000;
 const FUSES: u32 = START + 0x5_A000;
 const TIMERS: [u32; 2] = [START + 0x5_F000, START + 0x6_0000];
 pub(super) const BUS_CLOCK: u32 = START + 0x6_6000;
@@ -338,7 +340,7 @@ impl Parts {
             PINS => return self.write_first_pins(at, k, value, now),
             FUSES if k == 0x104 => self.fuses_ready = now + HZ / 1_000_000,
             FUSES if k < 0x98 => {}
-            LOW if k < 0x400 => return self.write_first_low(at, k, value, now),
+            LOW if k < 0x400 => return self.write_first_low(at, k, value, now, space),
             FLASH if k == 0 => {
                 // It takes the address from the highest bit on, but not for its short commands.
                 let address = self.own(FLASH + 4);
@@ -413,7 +415,7 @@ impl Parts {
         true
     }
 
-    fn write_first_low(&mut self, at: u32, k: u32, value: u32, now: u64) -> bool {
+    fn write_first_low(&mut self, at: u32, k: u32, value: u32, now: u64, space: &Space) -> bool {
         match k {
             0x00 => {
                 self.set_own(at, value & !(1 << 31 | 1 << 5 | 1 << 4));
@@ -435,6 +437,11 @@ impl Parts {
                 self.set_own(at, value & !(1 << 31));
                 if value >> 31 != 0 {
                     let is_deep = self.own(LOW + 0x84) >> 31 != 0;
+                    if self.own(LOW + 0x38) >> 14 & 1 != 0 {
+                        // Its clock wakes it without being told to ring.
+                        let to = base::LOW_TIMER + 0x04;
+                        self.write_low(to, self.get(to) | 1 << 31, now);
+                    }
                     // Only its pins may speak against sleep.
                     let conf = self.own(LOW + 0x64);
                     let may_refuse = conf >> if is_deep { 27 } else { 26 } & 1 != 0;
@@ -445,6 +452,17 @@ impl Parts {
                 self.set_own(at, value);
                 self.first_clocks(now);
                 return false;
+            }
+            0x100 if value >> 8 & 1 != 0 => {
+                // A sum over the memory that stays on, by which the start sees if it is still whole. Which one Espressif
+                // took isn't told. The start only compares it with an earlier one.
+                let (from, words) = (value >> 9 & 0x7FF, (value >> 20 & 0x7FF) + 1);
+                let bytes = space.read(QUICK_MEMORY + from * 4, words as usize * 4);
+                let sum = bytes.iter().fold(!0u32, |sum, b| {
+                    (0..8).fold(sum ^ u32::from(*b), |s, _| s >> 1 ^ if s & 1 != 0 { 0xEDB8_8320 } else { 0 })
+                });
+                self.set_own(at, value | 1 << 31);
+                self.set_own(at + 4, !sum);
             }
             0xAC => {
                 self.set_own(at, value);
