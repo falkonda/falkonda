@@ -9,6 +9,8 @@
 mod case;
 mod clash;
 mod fitted;
+mod grid;
+mod inside;
 mod matter;
 mod meet;
 mod seat;
@@ -18,6 +20,7 @@ mod want;
 pub use case::{Case, Piece};
 pub use clash::{Clash, clashes};
 pub use fitted::{Fitted, PartBody, ScrewHole, Seat};
+pub use inside::{Inside, Use};
 pub use matter::{Matter, PLASTIC};
 pub use meet::{Level, Meeting, meetings};
 pub use seat::{Found, How, seats};

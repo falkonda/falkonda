@@ -66,6 +66,8 @@ pub struct Vent {
     /// How wide one hole is and how thick the wall, in millimetres.
     pub hole: f64,
     pub thick: f64,
+    /// The part of the wall that is open around it: small for one hole alone, about a half for a grille.
+    pub open: f64,
 }
 
 /// A case, cut into lumps.
@@ -155,7 +157,8 @@ fn shines(a: f64, b: f64) -> f64 {
 
 /// How many cubic metres a second go through openings if the air inside is so much warmer: in at the lower ones and
 /// out at the upper ones. (M. Ishizuka and others measured how much holes hold back air that moves by its own warmth:
-/// far more than a fan would feel.)
+/// far more than a fan would feel. M. Ishizuka and T. Hatakeyama: K = 40 (Re β² / (1 - β))^-0.63, here for the speed
+/// in the holes.)
 pub fn flows(vents: &[Vent], warmer: f64) -> f64 {
     if warmer < 0.01 || vents.len() < 2 {
         return 0.0;
@@ -170,8 +173,9 @@ pub fn flows(vents: &[Vent], warmer: f64) -> f64 {
         let lift = FALLS * warmer / 313.0 * (v.high - at) * 1e-3;
         let mut speed = (2.0 * lift.abs() / 2.5).sqrt();
         for _ in 0..12 {
+            let shut = 1.0 - v.open.clamp(0.0, 0.8);
             let number = (speed * v.hole * 1e-3 / THICK).max(0.05);
-            let holds = (35.0 * number.powf(-0.63)).max(2.5) * (0.33 * (v.thick / v.hole.max(0.1)).min(6.0) + 0.835);
+            let holds = (40.0 * v.open.clamp(0.05, 0.8).powf(0.11) * (shut / number).powf(0.63)).max(2.5 * shut) * (0.33 * (v.thick / v.hole.max(0.1)).min(6.0) + 0.835);
             speed = (speed + (2.0 * lift.abs() / holds).sqrt()) / 2.0;
         }
         lift.signum() * speed * v.area * 1e-6
@@ -375,7 +379,7 @@ mod tests {
 
     #[test]
     fn air_goes_in_below_and_out_above() {
-        let vent = |high: f64, area: f64| Vent { area, high, hole: 1000.0, thick: 0.0 };
+        let vent = |high: f64, area: f64| Vent { area, high, hole: 1000.0, thick: 0.0, open: 0.0 };
         // Two large openings: v = sqrt(2 g dT/T h/2 / K), with K = 2.5 · 0.835.
         let v = flows(&[vent(0.0, 1000.0), vent(200.0, 1000.0)], 30.0);
         let speed = (2.0 * FALLS * 30.0 / 313.0 * 0.1 / (2.5 * 0.835)).sqrt();
@@ -385,5 +389,19 @@ mod tests {
         let small = |high: f64| Vent { hole: 2.0, ..vent(high, 1000.0) };
         let few = flows(&[small(0.0), small(200.0)], 30.0);
         assert!(few < 0.9 * v && few > 0.1 * v, "{few} {v}");
+    }
+
+    /// The example of M. Ishizuka, A practical formula for air cooled boards in ventilated enclosures (1997), whose formula
+    /// goes by his measurements: 10 W leave with the air, which is 30 K warmer than outside in the middle, 0.2 m from the
+    /// lower openings to the upper ones, round holes of 5 mm. He gets 643 mm² for each side.
+    #[test]
+    fn vents_are_as_large_as_ishizuka_says() {
+        let watts = |area: f64| {
+            let vent = |high: f64| Vent { area, high, hole: 5.0, thick: 1.0, open: 0.4 };
+            flows(&[vent(0.0), vent(200.0)], 30.0) * HOLDS * LAYERS * 30.0
+        };
+        let ours = 643.0 * 10.0 / watts(643.0);
+        println!("{ours:.0} mm²");
+        assert!((ours / 643.0 - 1.0).abs() < 0.2, "{ours}");
     }
 }
