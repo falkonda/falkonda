@@ -1,7 +1,7 @@
 //! Symbols from the types of parts and their drawings.
 
 use super::design::*;
-use ecad_geom::{HAlign, LineStyle, Nm, Pt, Rect, VAlign, pt};
+use ecad_geom::{HAlign, LineStyle, Nm, Pt, Rect, VAlign, Vec2, pt};
 use ecad_import::letters::{self, plain};
 use ecad_import::schematic::{
     self as to, Field, Figure, Paint, Pen, PinKind, PinShape, Power, Shape, Symbol, SymbolItem,
@@ -117,8 +117,8 @@ pub fn figures(p: &Piece, to: &dyn Fn(Pt) -> Pt, body: bool) -> Vec<Figure> {
             continue;
         };
         if whole {
-            let steps = (arc.sweep.abs() / 50).max(1);
-            let part = |i: i32| to(arc.point(f64::from(i) / f64::from(steps)));
+            let steps = 36;
+            let part = |i: i32| to(arc.point(f64::from(i) / f64::from(steps), w[1].at));
             line.extend((1..steps).map(part));
             line.push(to(w[1].at));
             continue;
@@ -127,7 +127,7 @@ pub fn figures(p: &Piece, to: &dyn Fn(Pt) -> Pt, body: bool) -> Vec<Figure> {
             out.push(of(Shape::Lines(std::mem::take(&mut line)), paint));
         }
         let (start, end) = (to(w[0].at), to(w[1].at));
-        out.push(of(Shape::Arc { start, mid: to(arc.point(0.5)), end }, paint));
+        out.push(of(Shape::Arc { start, mid: to(arc.point(0.5, w[1].at)), end }, paint));
         line = vec![end];
     }
     if line.len() > 1 {
@@ -138,13 +138,18 @@ pub fn figures(p: &Piece, to: &dyn Fn(Pt) -> Pt, body: bool) -> Vec<Figure> {
 
 impl Arc {
     /// A place on it, from 0 at its begin to 1 at its end.
-    fn point(self, part: f64) -> Pt {
+    fn point(self, part: f64, end: Pt) -> Pt {
         let (a, b) = self.square;
-        let angle = (f64::from(self.begin) + f64::from(self.sweep) * part) / 10.0;
-        let (sin, cos) = angle.to_radians().sin_cos();
         let half = |a: i32, b: i32| (f64::from(a) + f64::from(b)) / 2.0;
+        let middle = Vec2::new(half(a.x, b.x), half(a.y, b.y));
+        // How far it goes is not always written right, but where it ends is.
+        let begin = f64::from(self.begin) / 10.0;
+        let to = end.vec() - middle;
+        let sweep = to.y.atan2(to.x).to_degrees() - begin;
+        let sweep = if self.sweep < 0 { -(-sweep).rem_euclid(360.0) } else { sweep.rem_euclid(360.0) };
+        let (sin, cos) = (begin + sweep * part).to_radians().sin_cos();
         let radius = (f64::from(b.x) - f64::from(a.x)).abs() / 2.0;
-        pt((half(a.x, b.x) + radius * cos).round() as i32, (half(a.y, b.y) + radius * sin).round() as i32)
+        pt((middle.x + radius * cos).round() as i32, (middle.y + radius * sin).round() as i32)
     }
 }
 

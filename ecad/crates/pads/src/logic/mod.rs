@@ -1,5 +1,6 @@
 //! Schematics of PADS Logic, once called PowerLogic.
 
+pub mod binary;
 mod convert;
 pub mod design;
 mod mend;
@@ -13,10 +14,10 @@ use design::Design;
 
 /// Whether a file that begins like this is a schematic.
 pub fn is_one(head: &[u8]) -> bool {
-    text::is_schematic(head)
+    text::is_schematic(head) || binary::is_schematic(head)
 }
 
 /// A schematic of any kind. `None` if the file is something else.
 pub fn read(data: &[u8]) -> Option<Design> {
-    text::read(data)
+    text::read(data).or_else(|| binary::read(data))
 }
