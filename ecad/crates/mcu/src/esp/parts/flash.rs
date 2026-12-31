@@ -1,6 +1,7 @@
 //! The flash behind its own bus, with the commands that all makers share, and the table that shows it to
 //! the processor.
 
+use super::super::model::Model;
 use super::super::space::{Space, VALID};
 use super::{HZ, Parts, base, ticks_of};
 
@@ -43,9 +44,10 @@ impl Parts {
             return vec![0xFF; count];
         }
         let place = |k: usize| (at as usize + k) % size;
-        if size <= SMALL {
+        if size <= SMALL || self.model() == Model::First {
             return match command as u8 {
-                0x9F => [0x0D, 0x5D, 0x0B, 1, 2, 3, 4, 5].into_iter().cycle().take(count).collect(),
+                // The maker, that it is good, and in the upper bits how large it is: 2, 4 or 8 MB.
+                0x9F => [0x0D, 0x5D, 0x0B | (size.trailing_zeros() as u8).saturating_sub(21) << 5, 1, 2, 3, 4, 5].into_iter().cycle().take(count).collect(),
                 0x03 | 0x0B | 0xEB => (0..count).map(|k| space.beside.byte(place(k)) as u8).collect(),
                 0x02 | 0x38 => {
                     (0..).zip(out).for_each(|(k, b)| space.beside.set_byte(place(k), (*b).into()));

@@ -275,6 +275,8 @@ pub struct Parts {
     asked_analog: radio::Asked,
     /// What it has turned on that isn't simulated, bit by bit.
     missing: u32,
+    /// What is burnt into the first ESP32 about its case and its processors.
+    case: u32,
     /// Which one of several chips it is.
     number: u32,
     /// When the first ESP32 has read what is burnt in.
@@ -343,6 +345,7 @@ impl Parts {
             asked: Default::default(),
             asked_analog: Default::default(),
             missing: 0,
+            case: 0,
             number: 0,
             fuses_ready: 0,
             is_strapped: false,

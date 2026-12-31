@@ -581,6 +581,11 @@ impl Parts {
 
     /// What is burnt in: its address with a sum, revision 3.1, the package of the usual modules, and the voltage that the
     /// factory measured at a typical one.
+    pub fn burn_case(&mut self, case: u32, is_single: bool) {
+        self.case = case << 9 | u32::from(is_single);
+        self.burn_first();
+    }
+
     pub(super) fn burn_first(&mut self) {
         let low = 0xCAFE_0001 + self.number * 4;
         let mac = [0x02, 0x42, (low >> 24) as u8, (low >> 16) as u8, (low >> 8) as u8, low as u8];
@@ -590,7 +595,7 @@ impl Parts {
         self.older_carriers();
         self.set_own(FUSES + 0x04, low);
         self.set_own(FUSES + 0x08, 0x0242 | u32::from(sum) << 16);
-        self.set_own(FUSES + 0x0C, 1 << 15 | 1 << 13 | 1 << 9);
+        self.set_own(FUSES + 0x0C, 1 << 15 | 1 << 13 | if self.case == 0 { 1 << 9 } else { self.case });
         // How fast its own clock is, in 100 kHz, by which the start finds out which quartz it has.
         self.set_own(FUSES + 0x10, 85 | 0x10 << 8);
         self.set_own(FUSES + 0x14, 1 << 20 | 1 << 24);
