@@ -3,7 +3,7 @@
 
 use super::super::model::Model;
 use super::super::space::{Space, VALID};
-use super::front::{Bits, Front, OWN, Wiring, row};
+use super::front::{Bits, Front, OWN, Row, Wiring, row};
 use super::{HZ, Parts, QUARTZ, base, reset, source};
 
 const SERIAL: [u32; 2] = [0x6000_0000, 0x6001_0000];
@@ -18,6 +18,8 @@ const BUS: u32 = 0x6002_4000;
 const CHANCE: u32 = 0x6002_60B0;
 const SOUND: u32 = 0x6002_D000;
 const CARRIER: u32 = 0x6003_F000;
+const AIR: u32 = 0x6003_3000;
+const BEAT: u32 = 0x6003_5000;
 const VOLTS: u32 = 0x6004_0000;
 const SYSTEM: u32 = 0x600C_0000;
 const MATRIX: u32 = 0x600C_2000;
@@ -114,7 +116,9 @@ const SIGNALS: [(u8, u8); 32] = [
 ];
 
 /// A source of interrupts, and what the ESP32-C6 has for it. Some of those are one here.
-const SOURCES: [(u8, u8); 34] = [
+const SOURCES: [(u8, u8); 36] = [
+    (0, source::AIR),
+    (2, source::BEAT),
     (16, source::PINS),
     (17, source::PINS_URGENT),
     (19, source::BUS),
@@ -173,13 +177,65 @@ const WAKERS: [(u32, u32); 6] =
 
 /// Places that the parts of the program for the radio ask again and again.
 fn is_radio(at: u32) -> bool {
-    matches!(at >> 12, 0x60005..=0x60007 | 0x6001C..=0x6001E | 0x60033..=0x60035)
+    matches!(at >> 12, 0x60005..=0x60007 | 0x6001C..=0x6001E)
 }
 
 /// Whether a register keeps its value in deep sleep.
 pub(super) fn stays(at: u32) -> bool {
     let own = at.wrapping_sub(OWN);
     (LOW..LOW + 0x1000).contains(&own) && !(LOW + 0x90..LOW + 0xB8).contains(&own)
+}
+
+/// The part for Wi-Fi is the same in a smaller form, and its registers stand closer together.
+fn air() -> Vec<Row> {
+    const LOW: &[Bits] = &[(0, 16, 0)];
+    let (from, to) = (AIR, 0x600A_4000);
+    let mut rows = vec![
+        row(from + 0x84, to + 0x80, WHOLE),
+        row(from + 0x88, to + 0x84, WHOLE),
+        row(from + 0x8C, to + 0x88, WHOLE),
+        row(from + 0x90, to + 0x8C, WHOLE),
+        row(from + 0xC34, to + 0xC40, WHOLE),
+        row(from + 0xC3C, to + 0xC48, WHOLE),
+        row(from + 0xC40, to + 0xC4C, WHOLE),
+        row(from + 0xC64, to + 0xC70, WHOLE),
+        row(from + 0xCAC, to + 0xCB4, WHOLE),
+        row(from + 0xCB0, to + 0xCB8, WHOLE),
+        row(from + 0xD14, to + 0xDDC, WHOLE),
+        row(from + 0x814, to + 0x814, WHOLE),
+        row(from + 0x400, to + 0x400, WHOLE),
+    ];
+    // Whom it listens to, and who it is, both twice.
+    for k in [0, 8] {
+        rows.extend([
+            row(from + k, to + k, WHOLE),
+            row(from + 0x04 + k, to + 0x04 + k, LOW),
+            row(from + 0x24 + k, to + 0x04 + k, &[(16, 1, 31)]),
+            row(from + 0x40 + k, to + 0x5C + k, WHOLE),
+            row(from + 0x44 + k, to + 0x60 + k, LOW),
+            row(from + 0x64 + k, to + 0x60 + k, &[(16, 1, 16)]),
+        ]);
+    }
+    // The queues, and what became of a frame.
+    for q in 0..5 {
+        let (short, long) = (q * 76, q * 116);
+        rows.extend([
+            row(from + 0xD08 - q * 8, to + 0xD6C - q * 16, WHOLE),
+            row(from + 0x12F8 - short, to + 0x1488 - long, WHOLE),
+            row(from + 0x1320 - short, to + 0x14EC - long, &[(12, 4, 12), (16, 8, 24)]),
+        ]);
+    }
+    rows.extend((0..25 * 10).map(|k| row(from + 0x1400 + k * 4, to + 0x1800 + k * 4, WHOLE)));
+    // Its clocks. What they tell stands one bit higher.
+    let (from, to) = (BEAT, 0x600A_D000);
+    let every = [(0x0C, 0x14), (0x10, 0x18), (0x14, 0x1C), (0x18, 0x20), (0x1C, 0x24), (0x20, 0x2C)];
+    rows.extend(every.map(|(a, b)| row(from + a, to + b, WHOLE)));
+    for k in 0..4 {
+        rows.push(row(from + 0x28 + k * 12, to + 0x50 + k * 8, &[(26, 1, 26), (28, 1, 19)]));
+        rows.push(row(from + 0x30 + k * 12, to + 0x54 + k * 8, WHOLE));
+    }
+    rows.extend((0..4).map(|k| row(from + 0x110 + k * 4, to + 0xA8 + k * 4, &[(1, 8, 0)])));
+    rows
 }
 
 impl Front {
@@ -227,6 +283,7 @@ impl Front {
         for k in 0..4 {
             rows.push(row(SYSTEM + 0x28 + k * 4, base::PRIORITY + 0x90 + k * 4, &[(0, 1, 0)]));
         }
+        rows.extend(air());
         // What stays on. Its sleep, its clock and its watchdog tell with one interrupt.
         for (at, sleep, guard, clock) in
             [(0x40, 0x164, 0x2C, 0x30), (0x44, 0x15C, 0x24, 0x28), (0x48, 0x160, 0x28, 0x2C), (0x4C, 0x168, 0x30, 0x34)]
@@ -325,6 +382,12 @@ impl Parts {
             },
             // The clock of 480 MHz is always tuned already.
             ANALOG if k == 0x40 => self.own(at) | 1 << 24,
+            // The converter of the radio is always done, and the rest after it was asked for a while.
+            ANALOG if k == 0x50 => self.own(at) | 7 << 24,
+            ANALOG if k > 0x40 => {
+                let value = self.own(at);
+                self.asked.answer(at, value)
+            }
             MATRIX => match k {
                 0xF8 => self.c3_wants(0),
                 0xFC => self.c3_wants(32),
@@ -353,6 +416,10 @@ impl Parts {
                 u32::from(row & 0xFF) | u32::from(row & VALID == 0) << 8
             }
             _ if at == CHANCE => self.any_number(now),
+            BEAT if k == 0 => (now / (HZ / 1_000_000)) as u32,
+            BEAT if k == 0x7C => self.any_number(now),
+            // A measurement is done at once.
+            0x6000_6000 if k == 0x174 => self.own(at) | 1 << 16,
             _ if is_radio(at) => {
                 let value = self.own(at);
                 self.asked.answer(at, value)
@@ -417,6 +484,9 @@ impl Parts {
                 return true;
             }
             _ => {}
+        }
+        if at & !0xFFF == ANALOG {
+            self.asked.forget();
         }
         if is_radio(at) {
             self.asked.forget();
