@@ -186,7 +186,7 @@ As a command: `ecad broken board.kicad_pcb --test +3V3,+5V --table faults.csv`. 
 **What ages, and when** (`Alt A`, or in the list of *Simulate*) tells which part goes first, after how many years, and what
 would help: relays, fans, batteries, lamps, LEDs, memories, plugs, buttons and capacitors. The shortest line is at the top.
 
-![What ages, and when: a motor, a fan, a plug and a button of a board](../pictures/what-ages.webp)
+![What ages, and when: a motor, a fan, a plug and a button of a board](../pictures/what-wears-out.webp)
 
 - **On for** is how many hours a day the board is on.
 - A click on a part shows what its maker promises, what it has to bear here, and what helps.
@@ -196,7 +196,9 @@ would help: relays, fans, batteries, lamps, LEDs, memories, plugs, buttons and c
   It is kept in the part, on the board and in the schematic.
 - **Save as a table** writes all of it for a spreadsheet.
 
-These are times that most parts reach, and no promise for a single one.
+These are times that most parts reach, and no promise for a single one. Where a number is unsure, the shorter one is taken. A relay
+that switches more than 30 V of direct current gets a number only if its data sheet has one for that. Tell if it switches a motor or
+a lamp, such as `2 A motor`, as they wear it faster.
 
 As a command: `ecad ages board.kicad_pcb --often K1=20/day --on 8`. `--run 10` lets the board run for ten seconds and counts.
 

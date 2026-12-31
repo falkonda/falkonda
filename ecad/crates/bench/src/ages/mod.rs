@@ -30,7 +30,7 @@ use std::collections::HashMap;
 
 /// Contacts that carry less than this, in amperes, lead to something that the simulation doesn't know.
 const SWITCHES: f64 = 1e-3;
-/// Data sheets count on no more direct current than this for a full life, in volts.
+/// Above so many volts of direct current sparks last longer, and what data sheets say for less doesn't count.
 const CALM: f64 = 30.0;
 /// The resistance of a closed contact, in ohms.
 const CONTACT: f64 = 0.02;
@@ -325,7 +325,7 @@ impl Age {
                     Some(often) => cap(times / often.max(1e-9) / 365.25),
                     None => Until::Times(times),
                 },
-                Store::Cell { ah, amps, celsius } => cap(rules::empties(ah, amps * on, celsius) / YEAR),
+                Store::Cell { ah, amps, celsius } => cap(rules::empties(ah * rules::gives(ah, amps), amps * on, celsius) / YEAR),
                 Store::Accumulator { ah, amps, charges, celsius } => {
                     let often = often.unwrap_or(24.0 * on * amps / ah);
                     match rules::fades(charges, often, celsius) {
@@ -440,6 +440,8 @@ impl Ages {
 /// What a part promises.
 struct Told {
     figures: Figures,
+    /// Its capacity stands on the drawing, where it is what most have and not the least.
+    is_mean: bool,
     by: By,
     /// Behind what it promises.
     from: String,
@@ -465,7 +467,7 @@ fn told(view: &View, part: u32, wears: Wears) -> Result<Told, String> {
                 let is_hint = !matches!(wears, Wears::Plug | Wears::Button) && !own.is_some_and(|own| read::row(own, wears.word()).is_some());
                 let by = if row.is_usual || is_hint { By::Usual } else { By::Library };
                 let hint = if is_hint { "only by the name of its footprint: " } else { "" };
-                Some(Told { figures: figures.clone(), by, from: format!("{hint}{}", row.source) })
+                Some(Told { figures: figures.clone(), is_mean: false, by, from: format!("{hint}{}", row.source) })
             }
             None => None,
         },
@@ -478,13 +480,14 @@ fn told(view: &View, part: u32, wears: Wears) -> Result<Told, String> {
             drawn.remembers = drawn.remembers.or(own.figures.remembers);
             drawn.capacity = drawn.capacity.or(own.figures.capacity);
         }
-        own = Some(Told { figures: drawn, by: By::Drawing, from: "its field Life".to_owned() });
+        own = Some(Told { is_mean: false, figures: drawn, by: By::Drawing, from: "its field Life".to_owned() });
     }
     let capacity = view.footprint(part).field("Capacity").and_then(figures).and_then(|f| f.capacity);
     let capacity = capacity.or_else(|| figures(&view.about(part))?.capacity);
     if let Some(ah) = capacity {
-        let base = || Told { figures: Figures::default(), by: By::Drawing, from: "as drawn".to_owned() };
-        own.get_or_insert_with(base).figures.capacity = Some(ah);
+        let base = || Told { figures: Figures::default(), is_mean: true, by: By::Drawing, from: "as drawn".to_owned() };
+        let own = own.get_or_insert_with(base);
+        (own.figures.capacity, own.is_mean) = (Some(ah), true);
     }
     own.ok_or_else(|| missing(view, part, wears))
 }
@@ -667,7 +670,14 @@ impl Bench<'_> {
         let mut longest = None;
         let (promises, fates, under, helps): (String, [Fate; 2], String, String) = match wears {
             Wears::Contacts => {
-                let points = f.times_by_amps();
+                let volts = self.contact_volts(runs, part);
+                let points = f.times_by_amps_at(volts, CALM);
+                if points.is_empty() && !f.times_by_amps().is_empty() {
+                    let v = three(volts);
+                    return Err(format!(
+                        "it switches {v} V of direct current. Above {CALM} V sparks last longer, and its figure is not for that. Write what its data sheet says for it into a field, as Life = 100000 at 0.3 A {v} V DC"
+                    ));
+                }
                 let rated = points.iter().map(|p| p.1).reduce(f64::max).ok_or_else(lacks)?;
                 let drawn = match view.footprint(part).field("Switches").map(str::trim).filter(|t| !t.is_empty()) {
                     Some(text) => Some(switches(text).ok_or_else(|| format!("its field Switches says \"{text}\", which can't be read as 3 A, 2 A motor or 0.5 A lamp"))?),
@@ -690,10 +700,10 @@ impl Bench<'_> {
                     (None, Some(_)) => ", as simulated",
                     (None, None) => ", the most it is made for, as nothing tells what hangs on it. A field Switches = 3 A does",
                 };
-                let volts = self.contact_volts(runs, part);
-                let sparks = match volts > CALM {
-                    true => format!(". There are {} V of direct current: above {CALM} V the sparks last longer, so count on less", three(volts)),
-                    false => String::new(),
+                // Nobody has said what it is, and a motor or a lamp wears them faster.
+                let but = match (drawn, load) {
+                    (None, Load::Plain) => ". Counted for neither a motor nor a lamp, which wear them faster: say so with Switches = 2 A motor",
+                    _ => "",
                 };
                 let fate = |k: usize| match bears(amps[k]) {
                     Some(n) => Fate::Wears(Store::Times(n)),
@@ -705,7 +715,7 @@ impl Bench<'_> {
                     None => "Switch it less often, or take one without contacts, such as a solid state relay.".to_owned(),
                 };
                 let promises: Vec<String> = points.iter().map(|(n, a)| format!("{} times at {a} A", count(*n))).collect();
-                (promises.join(", "), both(&fate), format!("switches {}{what}{from}{sparks}", crate::amps(amps[0])), helps)
+                (promises.join(", "), both(&fate), format!("switches {}{what}{from}{but}", crate::amps(amps[0])), helps)
             }
             Wears::Fan => {
                 let points = f.hours_by_celsius();
@@ -755,6 +765,7 @@ impl Bench<'_> {
                 if !is_cell && charges.is_none() {
                     return Err(format!("nothing tells how often it can be charged. Write it into a field, as {}", wears.asks()));
                 }
+                let ah = if is_cell && own.is_mean { ah * rules::LEAST } else { ah };
                 let fate = |k: usize| Fate::Wears(match charges {
                     None => Store::Cell { ah, amps: amps[k], celsius: celsius[k] },
                     Some(charges) => Store::Accumulator { ah, amps: amps[k], charges, celsius: celsius[k] },
@@ -780,17 +791,22 @@ impl Bench<'_> {
             Wears::Memory | Wears::Plug | Wears::Button | Wears::Knob => {
                 let times = f.times().ok_or_else(lacks)?;
                 longest = f.remembers;
-                let fate = |_| Fate::Wears(Store::Times(times));
                 let (under, helps) = match wears {
-                    Wears::Memory => ("counted for the place that is written most", "Write to ten places by turns, and it lasts ten times as long. Collect what is new, and write less often."),
-                    Wears::Plug => ("", "A short cable that stays in it takes the wear."),
-                    _ => ("", "One that is made for more."),
+                    Wears::Memory => (format!("counted for the place that is written most, at {warm}"), "Write to ten places by turns, and it lasts ten times as long. Collect what is new, and write less often."),
+                    Wears::Plug => (String::new(), "A short cable that stays in it takes the wear."),
+                    _ => (String::new(), "One that is made for more."),
                 };
                 let mut promises = format!("{} times", count(times));
+                let told_at = f.points.first().and_then(|p| p.celsius).unwrap_or(25.0);
+                let bears = |k: usize| match wears {
+                    Wears::Memory => (rules::writes(celsius[k]) / rules::writes(told_at)).min(1.0),
+                    _ => 1.0,
+                };
+                let fate = |k: usize| Fate::Wears(Store::Times(times * bears(k)));
                 if let Some(years) = f.remembers {
                     promises += &format!(", and remembers for {years} years");
                 }
-                (promises, both(&fate), under.to_owned(), helps.to_owned())
+                (promises, both(&fate), under, helps.to_owned())
             }
             Wears::Other | Wears::Capacitor => {
                 let store = f.hours().map(Store::Hours).or(f.times().map(Store::Times)).ok_or_else(lacks)?;
