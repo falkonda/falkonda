@@ -498,7 +498,7 @@ impl Parts {
             Place::Power => match k {
                 0x00 => self.power,
                 // The regulator is always ready, and so is what gives it more speed.
-                0x04 => self.wakes | 1 << 14 | (self.power >> 16 & 3) << 16,
+                0x04 => self.wakes | self.wakes >> 6 & 8 | 1 << 14 | (self.power >> 16 & 3) << 16,
                 _ => 0,
             },
             Place::Choices => match k {
