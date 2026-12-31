@@ -3,7 +3,7 @@
 use ecad_board::{Board, NetId};
 use ecad_rules::Rules;
 use ecad_shape::Places;
-use ecad_tune::tune_new;
+use ecad_tune::{Ask, Options, tune, tune_new};
 use std::path::Path;
 
 /// A track of 30 mm that has to be 3 mm longer. Below it is no room, above it a corridor of 2 mm
@@ -51,19 +51,24 @@ fn board(name: &str, wall: f64) -> Board {
 }
 
 /// Whether the length is right after tuning, and whether everything is still connected.
-fn tuned(name: &str, wall: f64) -> (bool, bool) {
+fn tuned(name: &str, wall: f64, may_move: bool) -> (bool, bool) {
     let mut b = board(name, wall);
     let is_whole = |b: &Board| ecad_fill::gaps(b, &Rules::load(b, &Places::new(b))).is_empty();
     assert!(is_whole(&b));
     let net = NetId(b.nets.iter().position(|m| &**m == "LONG").unwrap() as u32);
-    let (right, all) = tune_new(&mut b, [net].into()).unwrap();
-    assert_eq!(all, 1);
-    (right == 1, is_whole(&b))
+    let is_right = if may_move {
+        tune_new(&mut b, [net].into()).unwrap() == (1, 1)
+    } else {
+        tune(&mut b, &Ask::Rules, &Options::default()).unwrap().all.iter().all(|t| t.is_good())
+    };
+    (is_right, is_whole(&b))
 }
 
 #[test]
 fn a_shape_that_cuts_an_area_goes_again() {
-    assert_eq!(tuned("cut", 13.0), (false, true));
+    assert_eq!(tuned("cut", 13.0, false), (false, true));
     // With more room above, the area goes around it.
-    assert_eq!(tuned("around", 9.0), (true, true));
+    assert_eq!(tuned("around", 9.0, false), (true, true));
+    // Where the track may go another way, it has the length and the area stays whole.
+    assert_eq!(tuned("moved", 13.0, true), (true, true));
 }
