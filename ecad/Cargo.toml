@@ -96,6 +96,7 @@ ecad-guide = { path = "crates/guide" }
 ecad-sim = { path = "crates/sim" }
 ecad-simulate = { path = "crates/simulate" }
 ecad-library = { path = "crates/library" }
+ecad-measured = { path = "crates/measured" }
 ecad-merge = { path = "crates/merge" }
 ecad-mate = { path = "crates/mate" }
 ecad-mend = { path = "crates/mend" }

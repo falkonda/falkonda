@@ -2027,6 +2027,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "ecad-measured"
+version = "0.2.0"
+dependencies = [
+ "flate2",
+ "rayon",
+ "zip",
+]
+
+[[package]]
 name = "ecad-mend"
 version = "0.2.0"
 dependencies = [
