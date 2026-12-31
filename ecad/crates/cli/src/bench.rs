@@ -1,4 +1,4 @@
-use ecad_bench::{Bench, By, Choice, Grade, Hum, Mostly, Quiet, Reached, Runs, Settings, State, Switched, Way, Work, amps, three};
+use ecad_bench::{Bench, By, Choice, Grade, Hum, Lasts, Life, Mostly, Quiet, Reached, Runs, Settings, State, Switched, Way, Work, amps, three};
 use ecad_board::{Board, Layer, NetId};
 use ecad_heat::Body;
 use ecad_intent::Intent;
@@ -17,6 +17,8 @@ pub(crate) struct Options<'a> {
     around: Option<f64>,
     wind: f64,
     picture: Option<&'a str>,
+    /// The net whose losses are asked for.
+    lost: Option<&'a str>,
     only_netlist: bool,
     over_time: bool,
     pub table: Option<&'a str>,
@@ -61,6 +63,10 @@ impl<'a> Options<'a> {
                     out.picture = Some(file);
                     rest
                 }
+                ["--lost", net, rest @ ..] => {
+                    out.lost = Some(net);
+                    rest
+                }
                 ["--netlist", rest @ ..] => {
                     out.only_netlist = true;
                     rest
@@ -84,10 +90,7 @@ impl<'a> Options<'a> {
     }
 
     pub fn settings(&self, board: &Board, roles: &Roles) -> Result<Settings, String> {
-        let net = |name: &str| {
-            let is_it = |n: &String| n == name || n.rsplit('/').next() == Some(name);
-            board.nets.iter().position(is_it).map(|i| NetId(i as u32))
-        };
+        let net = |name: &str| net_of(board, name);
         let part = |name: &str| roles.parts.iter().position(|p| p.reference.eq_ignore_ascii_case(name));
         let mut out = Settings::default();
         for &(name, volts) in &self.supplies {
@@ -107,6 +110,20 @@ impl<'a> Options<'a> {
         out.around = self.around.unwrap_or(out.around);
         out.wind = self.wind;
         Ok(out)
+    }
+}
+
+/// The net that a person means by a name, with or without the sheet it is on.
+fn net_of(board: &Board, name: &str) -> Option<NetId> {
+    let is_it = |n: &String| n == name || n.rsplit('/').next() == Some(name);
+    board.nets.iter().position(is_it).map(|i| NetId(i as u32))
+}
+
+fn mostly(mostly: Mostly) -> String {
+    match mostly {
+        Mostly::Tracks { layer, width } => format!("tracks of {} mm on {}", three(width), layer.name()),
+        Mostly::Vias => "vias".to_owned(),
+        Mostly::Areas => "areas".to_owned(),
     }
 }
 
@@ -290,17 +307,12 @@ pub fn run(file: &str, options: &[&str]) -> crate::Outcome {
         println!("\nLost in the copper, at most");
         let says = |r: &Reached| format!("{} at {}", volts(r.volts.abs()), roles.parts[r.part as usize].reference);
         let rows: Vec<Vec<String>> = ways.iter().take(if options.all { ways.len() } else { 8 }).map(|w| {
-            let mostly = match w.mostly {
-                Mostly::Tracks { layer, width } => format!("tracks of {} mm on {}", three(width), layer.name()),
-                Mostly::Vias => "vias".to_owned(),
-                Mostly::Areas => "areas".to_owned(),
-            };
             vec![
                 net(w.net).to_owned(),
                 w.to.first().map_or(String::new(), says),
                 format!("{} from {}", amps(w.amps), roles.parts[w.from as usize].reference),
                 watts(w.watts),
-                format!("mostly in {mostly}"),
+                format!("mostly in {}", mostly(w.mostly)),
             ]
         }).collect();
         table(&rows);
@@ -352,6 +364,37 @@ pub fn run(file: &str, options: &[&str]) -> crate::Outcome {
             mm(at.x), mm(at.y), layer.name(), watts(warmth.watts)
         );
     }
+    let lives = bench.lives(&runs);
+    if !lives.is_empty() {
+        println!("\nHow long parts last that dry out, if the board is on all the time");
+        let shown = if options.all { lives.len() } else { 12 };
+        let (told, unknown): (Vec<&Life>, Vec<&Life>) = lives.iter().partition(|l| l.endures.is_some());
+        let rows: Vec<Vec<String>> = told.iter().take(shown).map(|l| {
+            let of = |s: &Lasts| match s.hours {
+                Some(hours) => format!("{} at {:.0} °C", ecad_bench::years(hours), s.celsius + s.warmer),
+                None => format!("no number at {:.0} °C", s.celsius + s.warmer),
+            };
+            let by = l.endures.map_or(String::new(), |e| {
+                let by = if e.by == By::Library { ", by its order number" } else { "" };
+                format!("made for {} hours at {} °C{by}", e.hours, e.celsius)
+            });
+            vec![part(l.part), of(&l.normal), format!("at most {}", of(&l.most)), by]
+        }).collect();
+        table(&rows);
+        if rows.len() < told.len() {
+            println!("  {} more with --all.", told.len() - rows.len());
+        }
+        if !unknown.is_empty() {
+            let mut names: Vec<&str> = unknown.iter().map(|l| roles.parts[l.part as usize].reference.as_str()).collect();
+            let more = names.len().saturating_sub(shown);
+            names.truncate(shown);
+            let more = if more > 0 { format!(" and {more} more") } else { String::new() };
+            println!("  Not known for {}{more}: nothing tells their hours. Write them into a field Life, such as 2000 h at 105 °C.", names.join(", "));
+        }
+        if !told.is_empty() {
+            println!("  Twice as long for each 10 °C less, by the rule of Nippon Chemi-Con (CAT. No. E1001A), and never more than 15 years.");
+        }
+    }
     let states = runs.states();
     let strains = bench.strains(&states);
     // From half on it is worth a look.
@@ -384,7 +427,38 @@ pub fn run(file: &str, options: &[&str]) -> crate::Outcome {
         };
         table(&choices.iter().map(names).collect::<Vec<_>>());
     }
-    if let Some(file) = options.picture {
+    let lost = match options.lost {
+        Some(name) => {
+            let own = net_of(&board, name).ok_or_else(|| format!("there is no net {name}"))?;
+            if losses.unfilled.contains(&own) {
+                return Err(format!("the areas of {name} aren't filled, so nothing is known about its copper").into());
+            }
+            let found = runs.lost.iter().find(|l| l.net == own);
+            let found = found.ok_or_else(|| format!("{name} carries no current that is worth a look, or no copper joins its parts"))?;
+            println!("\nLost along {}, with all chips at their most", net(own));
+            let arrives = |r: &Reached| match found.volts {
+                0.0 => String::new(),
+                all => format!("{} of {} V arrive, {} % less", three(all + r.volts), three(all), three(100.0 * r.volts.abs() / all.abs())),
+            };
+            let rows: Vec<Vec<String>> = found.to.iter().map(|r| {
+                vec![part(r.part), format!("takes {}", amps(r.amps.abs())), format!("{} lost", volts(r.volts.abs())), arrives(r)]
+            }).collect();
+            table(&rows);
+            println!("  From {}, mostly lost in {}.", part(found.from), mostly(found.mostly));
+            if !found.apart.is_empty() {
+                let names: Vec<String> = found.apart.iter().map(|&p| part(p)).collect();
+                println!("  No copper reaches {}.", names.join(", "));
+            }
+            Some(found)
+        }
+        None => None,
+    };
+    if let Some((file, lost)) = options.picture.zip(lost) {
+        let picture = lost.picture(&body, 1800);
+        let png = crate::draw::png(&picture.dots, picture.width as u32, picture.height as u32)?;
+        std::fs::write(file, png)?;
+        println!("  {file} shows how much is lost where.");
+    } else if let Some(file) = options.picture {
         let picture = warmth.picture(&body, around, 1800);
         let png = crate::draw::png(&picture.dots, picture.width as u32, picture.height as u32)?;
         std::fs::write(file, png)?;

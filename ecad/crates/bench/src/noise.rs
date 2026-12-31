@@ -148,6 +148,9 @@ pub struct Held {
     pub ohms: f64,
     /// Of its body and the way to it, in henries.
     pub henries: f64,
+    /// The current that regulators send through it all the time, in amperes as an instrument for heat
+    /// would show it. Only told for those that age by it.
+    pub ripple: f64,
 }
 
 impl Held {
@@ -214,22 +217,42 @@ fn pulse(amps: f64, more: f64, duty: f64) -> Vec<f64> {
     (0..TURN).map(at).collect()
 }
 
+/// One of the waves that a shape is made of: the one that turns `k` times while the shape does once.
+fn part_of(shape: &[f64], k: usize, hertz: f64) -> Complex {
+    let mut own = Complex::default();
+    for (i, amps) in shape.iter().enumerate() {
+        let (sin, cos) = (TAU * ((k * i) % TURN) as f64 / TURN as f64).sin_cos();
+        own += Complex::new(amps * cos, -amps * sin);
+    }
+    // Steps take their time.
+    let edge = TAU / 2.0 * k as f64 * hertz * EDGE;
+    let soft = if edge > 1e-6 { edge.sin() / edge } else { 1.0 };
+    own * (2.0 * soft / TURN as f64).into()
+}
+
+/// The number of waves of a shape that count.
+fn last_of(hertz: f64) -> usize {
+    ((FASTEST / hertz) as usize).min(TURN / 4)
+}
+
+/// The current through `link` that warms it, squared, from a current with a shape somewhere on its supply. `ohms`
+/// makes that a voltage at the link, at each frequency of a grid.
+fn squared(shape: &[f64], hertz: f64, grid: &[f64], ohms: &[Complex], link: Link) -> f64 {
+    let one = |k: usize| {
+        let own = k as f64 * hertz;
+        let volts = part_of(shape, k, hertz) * between(grid, ohms, own);
+        (volts * link.gives(Complex::new(0.0, TAU * own))).magnitude().powi(2) / 2.0
+    };
+    (1..=last_of(hertz)).map(one).sum()
+}
+
 /// A voltage over one turn, from a current with a shape through `ohms` at each frequency
 /// of a grid.
 fn wave(shape: &[f64], hertz: f64, grid: &[f64], ohms: &[Complex]) -> Vec<f64> {
     let mut volts = vec![0.0; TURN];
-    let last = ((FASTEST / hertz) as usize).min(TURN / 4);
-    for k in 1..=last {
+    for k in 1..=last_of(hertz) {
         let turns = |i: usize| TAU * ((k * i) % TURN) as f64 / TURN as f64;
-        let mut own = Complex::default();
-        for (i, amps) in shape.iter().enumerate() {
-            let (sin, cos) = turns(i).sin_cos();
-            own += Complex::new(amps * cos, -amps * sin);
-        }
-        // Steps take their time.
-        let edge = TAU / 2.0 * k as f64 * hertz * EDGE;
-        let soft = if edge > 1e-6 { edge.sin() / edge } else { 1.0 };
-        let own = own * between(grid, ohms, k as f64 * hertz) * (2.0 * soft / TURN as f64).into();
+        let own = part_of(shape, k, hertz) * between(grid, ohms, k as f64 * hertz);
         let slower = Complex::new(1.0, k as f64 * hertz / SEEN);
         let made = own / (slower * slower);
         for (i, v) in volts.iter_mut().enumerate() {
@@ -364,6 +387,8 @@ impl Bench<'_> {
         let mut pulses: Vec<Pulse> = Vec::new();
         let mut largest: Option<(f64, usize)> = None;
         let mut capacitors: Vec<(Held, usize)> = Vec::new();
+        // Those that ripple wears out, by their number.
+        let mut ages: Vec<(usize, Link)> = Vec::new();
         for (i, e) in self.elements.iter().enumerate() {
             match e.does {
                 Does::Capacitor { farads } => {
@@ -391,7 +416,10 @@ impl Bench<'_> {
                             web.links.push((place, None, link(volts)));
                             let left = farads * make.left(volts.abs());
                             let held =
-                                Held { part: e.part, net, told: farads, farads: left, ohms, henries };
+                                Held { part: e.part, net, told: farads, farads: left, ohms, henries, ripple: 0.0 };
+                            if matches!(make, Make::Aluminium | Make::Polymer) {
+                                ages.push((capacitors.len(), link(volts)));
+                            }
                             capacitors.push((held, place));
                             if largest.is_none_or(|l| farads > l.0) {
                                 largest = Some((farads, place));
@@ -551,11 +579,16 @@ impl Bench<'_> {
         from.extend(pulses.iter().map(|p| p.place));
         let mut at: Vec<usize> = loads.iter().map(|l| l.0).collect();
         at.extend(largest.map(|l| l.1));
+        let first_aging = at.len();
+        if pulses.is_empty() {
+            ages.clear();
+        }
+        at.extend(ages.iter().map(|a| capacitors[a.0].1));
         let solved: Vec<Vec<Vec<Complex>>> =
             hertz.par_iter().map(|&f| web.solve(f, false, &from, &at)).collect();
         let below: Vec<f64> = hertz.iter().copied().filter(|&f| f <= ABOVE).collect();
         let fading: Vec<Vec<Vec<Complex>>> =
-            hertz.par_iter().map(|&f| web.solve(f, true, &from[..loads.len()], &at)).collect();
+            hertz.par_iter().map(|&f| web.solve(f, true, &from[..loads.len()], &at[..first_aging])).collect();
         let mut wants: Vec<Wants> = Vec::new();
         let mut chips: Vec<Quiet> = Vec::new();
         for (i, &(place, most)) in loads.iter().enumerate() {
@@ -611,6 +644,14 @@ impl Bench<'_> {
         } else {
             None
         };
+        for (j, &(held, link)) in ages.iter().enumerate() {
+            let of = |(k, p): (usize, &Pulse)| {
+                let ohms: Vec<Complex> =
+                    solved.iter().map(|s| s[loads.len() + k][first_aging + j]).collect();
+                squared(&p.shape, p.ripple.hertz, hertz, &ohms, link)
+            };
+            capacitors[held].0.ripple = pulses.iter().enumerate().map(of).sum::<f64>().sqrt();
+        }
         chips.sort_by(|a, b| b.volts().total_cmp(&a.volts()));
         let ripples = pulses.into_iter().enumerate().map(|(k, p)| {
             let of = |j: usize| {

@@ -15,7 +15,10 @@ ecad-paper.workspace = true
 ecad-poly.workspace = true
 ecad-scene.workspace = true
 ecad-shape.workspace = true
+ecad-space.workspace = true
 ecad-stackup.workspace = true
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
 
 [lints]
 workspace = true

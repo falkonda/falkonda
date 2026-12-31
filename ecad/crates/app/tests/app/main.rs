@@ -70,6 +70,7 @@ mod schematic;
 mod ruled;
 mod scripts;
 mod shapes;
+mod sheets;
 mod signal;
 mod sketch;
 mod space;

@@ -85,6 +85,7 @@ impl App {
             || self.buying.is_some()
             || self.desk.is_some()
             || self.pad_desk.is_some()
+            || self.sheets.is_some()
             || self.making.is_some()
             || self.many.is_some()
             || self.joined.is_some()
@@ -178,6 +179,7 @@ impl App {
         self.show_buying(window);
         self.show_desk(window);
         self.show_pad_desk(window);
+        self.show_sheets(window);
         self.show_making(window);
         self.show_many(window);
         self.show_joined(window);
