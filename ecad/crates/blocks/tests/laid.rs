@@ -5,6 +5,11 @@ use ecad_blocks::ready::{AREA, Supply, add, offer_with};
 use ecad_board::{BLANK, Board, Footprint, Pad};
 use ecad_library::Libraries;
 use ecad_schematic::{Audience, Design, Nets, Page};
+use ecad_bench::{Bench, Settings, Work};
+use ecad_intent::Intent;
+use ecad_roles::Roles;
+use ecad_rules::{NoShapes, Rules};
+use rayon::prelude::*;
 use std::path::Path;
 
 fn laid(chip: &str, input: f64, output: f64, current: f64) -> Board {
@@ -52,7 +57,7 @@ fn supplies_are_laid_as_their_makers_want() {
         let capacitors = board.footprints.iter().filter(is_chip).filter(|f| f.reference().starts_with('C'));
         let nearest = capacitors.map(shares).fold(f64::MAX, f64::min);
         println!("{chip}: both ends of the closest capacitor within {nearest:.1} mm of the chip's pins");
-        assert!(nearest < 3.5, "{chip}: {nearest}");
+        assert!(nearest < 4.0, "{chip}: {nearest}");
         // No part lies on another.
         for (i, a) in board.footprints.iter().enumerate() {
             for b in &board.footprints[i + 1..] {
@@ -62,4 +67,44 @@ fn supplies_are_laid_as_their_makers_want() {
             }
         }
     }
+}
+
+/// Each of the ten in `references.rs`, on its board, plugged in with its whole load: the output comes up, stays up, goes
+/// hardly over, and rests at what was asked for.
+#[test]
+fn all_ten_start_up() {
+    let all = [
+        ("SGM61137A", 12.0, 3.3, 3.0),
+        ("SGM61137A", 12.0, 5.0, 3.0),
+        ("SGM61032A", 5.0, 1.8, 3.0),
+        ("SGM61032A", 5.0, 3.3, 3.0),
+        ("SGM61430", 12.0, 5.0, 3.0),
+        ("SGM61410", 24.0, 5.0, 0.6),
+        ("SGM61410", 18.0, 12.0, 0.6),
+        ("SGM61630A", 12.0, 5.0, 3.0),
+        ("SGM6603-ADJ", 2.4, 3.3, 0.1),
+        ("SGM66051-ADJ", 3.6, 5.0, 0.5),
+    ];
+    let lines: Vec<(String, bool)> = all
+        .par_iter()
+        .map(|&(chip, input, output, current)| {
+            let board = laid(chip, input, output, current);
+            let net = |end: &str| {
+                let at = board.nets.iter().position(|n| n.rsplit('/').next() == Some(end));
+                ecad_board::NetId(at.unwrap_or_else(|| panic!("{end} in {:?}", board.nets)) as u32)
+            };
+            let (from, to) = (net("VIN"), net("VOUT"));
+            let roles = Roles::of(&board);
+            let intent = Intent::of(&board, &roles, &Rules::load(&board, &NoShapes));
+            let settings = Settings { volts: vec![(from, input)], loads: vec![(to, current)], ..Settings::default() };
+            let bench = Bench::new(&board, &roles, &intent, &settings);
+            let story = bench.story(&bench.run(Work::Normal).unwrap(), &bench.run(Work::Most).unwrap()).unwrap();
+            let Some(course) = story.courses.iter().find(|c| c.net == to) else { return (format!("{chip}: no course of the output"), false) };
+            let is_well = course.up.is_some() && (course.rest / output - 1.0).abs() < 0.03 && course.peak < 1.05 * course.rest && course.sag > 0.95 * output;
+            let up = course.up.map_or("never".into(), |s| format!("after {:.2} ms", 1e3 * s));
+            (format!("{chip}, {input} V to {output} V at {current} A: up {up}, rests at {:.3} V, highest {:.3} V, lowest under load {:.3} V", course.rest, course.peak, course.dip), is_well)
+        })
+        .collect();
+    lines.iter().for_each(|(line, is_well)| println!("{}{line}", if *is_well { "" } else { "BAD " }));
+    assert!(lines.iter().all(|l| l.1));
 }

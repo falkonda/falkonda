@@ -76,11 +76,11 @@ pub struct Switches {
     /// Ohms of the upper and the lower switch, usually, at 25 °C.
     pub upper: f64,
     pub lower: f64,
-    /// Seconds that turning costs at full voltage and current, and the charge that each turn takes from the higher
+    /// Seconds that turning costs at full voltage and current, and the capacitance that each turn charges to the higher
     /// voltage. No sheet says them. They are found from two points of the maker's curves of efficiency, and tried at
-    /// others: see `tests/supplies.rs`.
+    /// others: see the test in `power.rs`.
     pub turns: f64,
-    pub charge: f64,
+    pub farads: f64,
     /// Whether these two come from the curves of this chip.
     pub from_curves: bool,
     /// From the switched pin to the boost pin. Zero if there is none.
@@ -199,7 +199,7 @@ const fn ap6320(name: &'static str, symbol: &'static str, volts: Option<f64>, he
             lower: 0.068,
             // As the others in this list have on average.
             turns: 8e-9,
-            charge: 5e-9,
+            farads: 420e-12,
             from_curves: false,
             boost: 100e-9,
             near: 0.0,
@@ -293,7 +293,7 @@ pub const CHIPS: &[Chip] = &[
             upper: 0.058,
             lower: 0.027,
             turns: 4e-9,
-            charge: 4e-9,
+            farads: 790e-12,
             from_curves: true,
             boost: 0.0,
             near: 0.0,
@@ -335,7 +335,7 @@ pub const CHIPS: &[Chip] = &[
             upper: 0.056,
             lower: 0.035,
             turns: 6e-9,
-            charge: 6e-9,
+            farads: 350e-12,
             from_curves: true,
             boost: 100e-9,
             near: 0.0,
@@ -375,8 +375,8 @@ pub const CHIPS: &[Chip] = &[
             limit: Limit::Peak(0.9),
             upper: 0.7,
             lower: 0.3,
-            turns: 3e-9,
-            charge: 4.75e-9,
+            turns: 4e-9,
+            farads: 120e-12,
             from_curves: true,
             boost: 470e-9,
             near: 0.0,
@@ -417,7 +417,7 @@ pub const CHIPS: &[Chip] = &[
             upper: 0.115,
             lower: 0.090,
             turns: 16e-9,
-            charge: 19.5e-9,
+            farads: 540e-12,
             from_curves: true,
             boost: 470e-9,
             near: 0.0,
@@ -461,7 +461,7 @@ pub const CHIPS: &[Chip] = &[
             upper: 0.140,
             lower: 0.0,
             turns: 13e-9,
-            charge: 9.75e-9,
+            farads: 410e-12,
             from_curves: true,
             boost: 100e-9,
             near: 0.0,
@@ -503,8 +503,8 @@ pub const CHIPS: &[Chip] = &[
             limit: Limit::Peak(0.75),
             upper: 0.6,
             lower: 0.48,
-            turns: 5e-9,
-            charge: 2e-9,
+            turns: 9e-9,
+            farads: 320e-12,
             from_curves: true,
             boost: 0.0,
             near: 0.94,
@@ -545,7 +545,7 @@ pub const CHIPS: &[Chip] = &[
             upper: 0.110,
             lower: 0.100,
             turns: 13e-9,
-            charge: 0.5e-9,
+            farads: 90e-12,
             from_curves: true,
             boost: 0.0,
             near: 0.9,

@@ -1,4 +1,4 @@
-//! Shows the supplies that are offered for some words, and with a folder as the last one puts the first of them on a page there.
+//! Shows the supplies that are offered for some words.
 //! `cargo run -p ecad-blocks --example offers -- "12V battery, 5V at 3A, quiet" "usb to 3.3V 500mA"`
 
 use ecad_blocks::ready::{offers, read};

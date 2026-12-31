@@ -29,5 +29,10 @@ ecad-shape.workspace = true
 ecad-update.workspace = true
 rayon.workspace = true
 
+[dev-dependencies]
+ecad-bench.workspace = true
+ecad-intent.workspace = true
+ecad-roles.workspace = true
+
 [lints]
 workspace = true

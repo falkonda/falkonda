@@ -75,7 +75,7 @@ pub fn point(chip: &Chip, input: f64, output: f64, current: f64, (henries, ohms)
 }
 
 fn turning(s: &Switches, volts: f64, amps: f64) -> f64 {
-    volts * s.hertz * (amps * s.turns + s.charge)
+    volts * s.hertz * (amps * s.turns + s.farads * volts)
 }
 
 /// Ceramic capacitors by their size in inches, with the room inside in cubic millimetres, the largest value that is
@@ -244,16 +244,16 @@ mod tests {
             let Some(s) = own.switches.as_ref().filter(|_| !points.is_empty()) else { continue };
             let mut best = (f64::MAX, 0.0, 0.0);
             for turns in (0..=40).map(|n| f64::from(n) * 1e-9) {
-                for charge in (0..=100).map(|n| f64::from(n) * 0.25e-9) {
-                    let chip = Chip { switches: Some(Switches { turns, charge, ..*s }), ..*own };
+                for farads in (0..=100).map(|n| f64::from(n) * 10e-12) {
+                    let chip = Chip { switches: Some(Switches { turns, farads, ..*s }), ..*own };
                     let off = |c: &&(&str, f64, f64, f64, f64, (f64, f64), bool)| (efficiency(&chip, (c.1, c.2, c.3), c.5) - c.4).powi(2);
                     let off: f64 = points.iter().map(|c| off(c)).sum();
                     if off < best.0 {
-                        best = (off, turns, charge);
+                        best = (off, turns, farads);
                     }
                 }
             }
-            println!("{}: turns {:.0} ns, charge {:.2} nC, off by {:.2}", own.name, best.1 * 1e9, best.2 * 1e9, best.0.sqrt());
+            println!("{}: turns {:.0} ns, {:.0} pF, off by {:.2}", own.name, best.1 * 1e9, best.2 * 1e12, best.0.sqrt());
         }
     }
 }

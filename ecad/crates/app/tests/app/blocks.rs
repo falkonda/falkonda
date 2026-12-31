@@ -88,7 +88,7 @@ fn a_supply_is_worked_out_while_one_types() {
     p.presses(Key::Escape);
     p.presses(Key::Escape);
     p.opens_blocks();
-    p.types("3v to 5v");
+    p.types("70v to 5v");
     p.wait(0.05);
     assert_eq!(p.app.offered_blocks(), ["Supply"]);
     p.presses(Key::Enter);
