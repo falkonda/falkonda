@@ -77,7 +77,7 @@ pub use ecad_mcu::{Firmware, open as open_firmware, read as read_firmware};
 pub use live::{
     Heard, RATE, together,
     Doing, Drive, Edge, Feel, Hand, Light, Likeness, Live, Loose, Mark, Processor, Screen, Sort, Told, Touch, Trace, Turning, Worn,
-    work_of, Joins, Own, Visit, Wifi, Wireless,
+    work_of, Burden, Shaft, Joins, Own, Visit, Wifi, Wireless,
     is_program, programs_near, Lack, Program, Python, Script, is_python, program_changed,
 };
 pub use cure::{Change, Cure};
@@ -202,6 +202,8 @@ pub struct Bench<'a> {
     pub off: Vec<(u32, NetId)>,
     /// Supplies that chips turn on, which are taken as on.
     pub switched: Vec<Switched>,
+    /// Motors whose shafts move something outside of the board, which [`Live::burden`] tells of.
+    pub joined: Vec<u32>,
     /// Parts whose heat is told, with their watts normally and at most.
     pub heat: Vec<(u32, f64, f64)>,
     sets: Vec<spread::Set>,
@@ -325,6 +327,7 @@ impl<'a> Bench<'a> {
             conflicts,
             off,
             switched,
+            joined: Vec::new(),
             heat,
             sets,
             gated,

@@ -194,6 +194,7 @@ impl<'a> Plan<'a> {
         let arms;
         plan.steppers = parts.iter().filter_map(|p| Stepper::find(&plan.view, &bench.elements, *p)).collect();
         (plan.motors, arms) = motor::find(&plan.view, &bench.elements, &plan.wired, &plan.steppers, rest);
+        plan.motors.iter_mut().for_each(|m| m.is_joined = bench.joined.contains(&m.part));
         plan.find_quiet(&parts, wakers);
         plan.turn();
         arms.iter().for_each(|a| plan.arm(a));
@@ -828,7 +829,7 @@ impl<'a> Plan<'a> {
         self.works.push(part);
         self.devices.push(Device {
             part,
-            act: ecad_chips::servo(arm.is_told),
+            act: ecad_chips::servo(arm.is_told, &self.view.names(part)),
             power: Some(sees(supply, 3.0, 2.7)),
             supply: Some(supply),
             ground: Some(ground),
