@@ -1,0 +1,27 @@
+# Tries what the setup of Windows asks and remembers. The programs in it are stand-ins, so it takes a few minutes and no build.
+name: setup
+
+on:
+  pull_request:
+    paths: [crates/falkonda/windows/**, .github/setup.ps1, .github/workflows/setup.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  setup:
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Get Inno Setup
+        run: if (!(Test-Path "C:\Program Files (x86)\Inno Setup 6\ISCC.exe")) { choco install innosetup -y --no-progress }
+      - run: .github/setup.ps1
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: pictures
+          path: "*.png"
