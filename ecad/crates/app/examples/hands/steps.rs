@@ -446,13 +446,13 @@ impl Hand {
         // What was drawn there and is not saved goes only with its own button.
         // Drawn and not saved, it has to be pressed twice.
         for name in ["close footprint", "close symbol", "close footprint", "close symbol"] {
-            if let Some(at) = self.app.place_of_button(name) {
+            for _ in 0..2 {
+                let Some(at) = self.app.place_of_button(name) else { break };
                 self.clicks(at, Click::Once);
-                // Something else can have lain behind it.
-                for _ in 0..12 {
-                    self.send([Event::Key(Key::Escape)]);
-                }
+                self.waits(0.6);
             }
+            // Something else can have lain behind it.
+            (0..12).for_each(|_| self.send([Event::Key(Key::Escape)]));
         }
         if self.app.in_window() {
             return Some(("a window stays open although Esc was pressed 12 times".to_owned(), format!("{:?} {}", self.app.open_windows(), self.says())));

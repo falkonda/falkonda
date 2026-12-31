@@ -509,7 +509,7 @@ impl Edit<'_> {
         let (a, b) = (point(doc, start), point(doc, end));
         let (min, max) = (pt(a.x.min(b.x), a.y.min(b.y)), pt(a.x.max(b.x), a.y.max(b.y)));
         let radius = doc.find(n, "radius").and_then(|r| parse_mm(doc.raw(doc.arg(r, 0)?)));
-        let radius = radius.unwrap_or(0).clamp(0, (max.x - min.x).min(max.y - min.y) / 2);
+        let radius = radius.unwrap_or(0).clamp(0, max.x.saturating_sub(min.x).min(max.y.saturating_sub(min.y)) / 2);
         let show = |p: Pt| {
             let p = f.stored(p);
             format!("{} {}", format_mm(p.x), format_mm(p.y))

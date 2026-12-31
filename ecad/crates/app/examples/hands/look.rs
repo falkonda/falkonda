@@ -155,7 +155,9 @@ impl Watch {
 
 /// Whether all of it is as its files are.
 fn is_on_disk(d: &Document) -> bool {
-    let is = |path: &Path, text: String| std::fs::read_to_string(path).is_ok_and(|t| t == text);
+    // Another program lays its lines out in its own way.
+    let same = |a: &str, b: &str| a.split_whitespace().flat_map(str::chars).eq(b.split_whitespace().flat_map(str::chars));
+    let is = |path: &Path, text: String| std::fs::read_to_string(path).is_ok_and(|t| same(&t, &text));
     match &d.pages {
         Some(p) => p.design.pages.iter().all(|(path, page)| is(path, page.doc.write(Style::Normal))),
         None => is(&d.path, text(&d.board)),

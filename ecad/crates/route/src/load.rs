@@ -439,7 +439,7 @@ fn net(net: NetId) -> Net {
 fn middle(r: Rect) -> Pt {
     pt(
         (r.min.x as i64 + (r.max.x as i64 - r.min.x as i64) / 2) as Nm,
-        r.min.y + (r.max.y - r.min.y) / 2,
+        r.min.y + r.max.y.saturating_sub(r.min.y) / 2,
     )
 }
 

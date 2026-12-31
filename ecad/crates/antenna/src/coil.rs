@@ -218,7 +218,7 @@ fn wound(advisor: &Advisor, board: &Board, outlines: &Outlines, pieces: &[Piece]
     if bounds.is_empty() {
         return None;
     }
-    let size = [bounds.max.x - bounds.min.x, bounds.max.y - bounds.min.y].map(mm);
+    let size = [bounds.max.x.saturating_sub(bounds.min.x), bounds.max.y.saturating_sub(bounds.min.y)].map(mm);
     // Before all parts are asked whether they are joined to it.
     if turns < TURNS.min(NAMED) || size[0].min(size[1]) < SMALL {
         return None;

@@ -89,7 +89,8 @@ fn run(args: &[String]) -> Result<ExitCode, Failure> {
             "--seed" => seed = next()?.parse()?,
             "--at-once" => at_once = next()?.parse()?,
             "--out" => out = next()?.into(),
-            _ => boards.push(PathBuf::from(a)),
+            _ if std::path::Path::new(a).is_file() => boards.push(PathBuf::from(a)),
+            _ => return Err(format!("there is no file {a}").into()),
         }
     }
     if boards.is_empty() {

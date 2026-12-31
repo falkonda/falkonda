@@ -149,8 +149,8 @@ pub fn barcode_area(board: &Board, b: &Barcode, fp: Option<&Footprint>, error: N
         let mut letters = letters(&b.text, &text, Detail { error, fit: Fit::Inside }).0;
         let (code, area) = (out.bounds(), letters.bounds());
         if !area.is_empty() {
-            let middle = |r: Rect| r.min.x + (r.max.x - r.min.x) / 2;
-            let y = code.max.y - area.min.y + BARCODE_GAP;
+            let middle = |r: Rect| r.min.x + r.max.x.saturating_sub(r.min.x) / 2;
+            let y = code.max.y.saturating_sub(area.min.y) + BARCODE_GAP;
             letters.shift(pt(middle(code) - middle(area), y));
             out.append(letters);
         }
