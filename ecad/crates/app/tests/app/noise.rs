@@ -164,7 +164,7 @@ fn a_chip_goes_by_the_file_of_its_maker() {
     p.waits_until("edges", |p| p.app.edges_found().is_some() && p.app.models_found().is_some());
     assert_eq!(p.app.models_found().unwrap(), [("U1", None), ("U2", None)]);
 
-    p.app.take_model(&folder.join("downloads/made_up.ibs"));
+    p.app.take_signal_model(&folder.join("downloads/made_up.ibs"));
     p.waits_until("the file", |p| p.app.models_found().is_some_and(|m| m[0].1.is_some()));
     assert_eq!(p.app.models_found().unwrap(), [("U1", Some("MADE1")), ("U2", None)]);
     assert!(folder.join("board/ibis/made_up.ibs").exists(), "it goes where the board goes");

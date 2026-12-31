@@ -2,6 +2,7 @@
 //! collisions looked for in the background, also while the page shows the plugs, so that what is wrong is told there.
 
 use crate::app::{App, Wake};
+use crate::cased::{Around, Cased};
 use crate::gpu::Stage;
 use crate::input::{Button, Cursor};
 use crate::parts::answered;
@@ -26,6 +27,8 @@ const ANGLE: [f32; 2] = [0.42, 0.95];
 const REST: f64 = 0.12;
 /// So far the pointer may move in a click, in points.
 const STEADY: f32 = 4.0;
+/// So much around a place is seen when one goes there, in millimetres.
+const CLOSE: f32 = 16.0;
 
 type Members = Vec<Option<Arc<Member>>>;
 
@@ -33,7 +36,7 @@ type Members = Vec<Option<Arc<Member>>>;
 pub(crate) struct Shown {
     /// For what it was worked out, without what is said to be fine.
     pub(crate) product: Product,
-    members: Members,
+    pub(crate) members: Members,
     pub(crate) bodies: Vec<Result<Arc<Body>, String>>,
     known: Known,
     pub(crate) stood: Stood,
@@ -42,30 +45,31 @@ pub(crate) struct Shown {
     wires: Option<[[f32; 3]; 2]>,
 }
 
+/// Where everything is while the boards of a group are moved.
+fn shifted(product: &Product, stood: &Stood, shift: Option<(usize, [f32; 3])>) -> Stood {
+    let groups = stood.groups.clone();
+    let mut stood = stood.clone();
+    let Some((group, by)) = shift else { return stood };
+    let by = Place::shift(by);
+    for (place, g) in stood.places.iter_mut().zip(&groups) {
+        if let (Some(place), true) = (place, *g == group) {
+            *place = by.after(place);
+        }
+    }
+    let place_of = |name: &str| product.place_of(name);
+    for (link, mouths) in product.links.iter().zip(&mut stood.mouths) {
+        for (end, mouth) in link.ends.iter().zip(mouths.iter_mut().flatten()) {
+            if place_of(&end.board).is_some_and(|b| groups[b] == group) {
+                *mouth = mouth.moved(&by);
+            }
+        }
+    }
+    stood
+}
+
 impl Shown {
     fn cables(&self) -> Vec<(String, Solid)> {
         cables(&Whole::new(&self.product, self.members.clone()), &self.stood)
-    }
-
-    /// Where everything is while the boards of a group are moved.
-    fn shifted(&self, shift: Option<(usize, [f32; 3])>) -> Stood {
-        let mut stood = self.stood.clone();
-        let Some((group, by)) = shift else { return stood };
-        let by = Place::shift(by);
-        for (place, g) in stood.places.iter_mut().zip(&self.stood.groups) {
-            if let (Some(place), true) = (place, *g == group) {
-                *place = by.after(place);
-            }
-        }
-        let place_of = |name: &str| self.product.place_of(name);
-        for (link, mouths) in self.product.links.iter().zip(&mut stood.mouths) {
-            for (end, mouth) in link.ends.iter().zip(mouths.iter_mut().flatten()) {
-                if place_of(&end.board).is_some_and(|b| self.stood.groups[b] == group) {
-                    *mouth = mouth.moved(&by);
-                }
-            }
-        }
-        stood
     }
 
     /// What has to be kept once a board was moved, together with those it is plugged to.
@@ -127,6 +131,9 @@ pub(crate) struct InCase {
     /// What the renderer has, and which boards are shifted there while somebody moves them.
     drawn: Option<Arc<Shown>>,
     shifted: Option<(usize, [f32; 3])>,
+    /// The case around the boards, and the one that the renderer has.
+    pub(crate) around: Around,
+    cased: Option<Arc<Cased>>,
     /// Where the picture is, in points.
     area: Option<Area>,
     pressed: Option<[f32; 2]>,
@@ -148,6 +155,8 @@ impl Default for InCase {
             renderer: None,
             drawn: None,
             shifted: None,
+            around: Around::default(),
+            cased: None,
             area: None,
             pressed: None,
             hold: None,
@@ -160,8 +169,12 @@ impl Default for InCase {
 
 /// What somebody did there.
 pub(crate) enum Did {
-    /// Clicked a board, or beside all.
-    Chose(Option<usize>),
+    /// Clicked a board, or beside all. With the part of it that was hit.
+    Chose(Option<usize>, Option<u32>),
+    /// Clicked the mark of something that is wrong in the case.
+    Marked(usize),
+    /// Moved a board in the case, in millimetres.
+    Shift(usize, [f32; 3]),
     /// Moved boards. All others stay where they are now, too. Boards that are plugged together are one group, of which
     /// one is told, so that the others go with it.
     Put(Vec<(Vec<usize>, usize, Spot)>),
@@ -186,6 +199,10 @@ impl InCase {
 
     /// What is in the way, if it is still about these links.
     pub(crate) fn findings(&self, product: &Product) -> Vec<Finding> {
+        // In a case, the boards stand somewhere else, and all of it is told there.
+        if self.around.has_case() {
+            return Vec::new();
+        }
         let Some(shown) = &self.shown else { return Vec::new() };
         let is_same = shown.product.boards.len() == product.boards.len() && shown.product.links.len() == product.links.len();
         let mut out = if is_same { shown.findings.clone() } else { Vec::new() };
@@ -199,13 +216,14 @@ impl InCase {
         if let Some(done) = self.reading.as_ref().and_then(answered) {
             self.reading = None;
             if let Some(shown) = done {
+                self.around.fits_to(&shown);
                 self.shown = Some(Arc::new(shown));
                 self.met = None;
                 is_new = true;
             }
         }
         // While only plugs are shown, it matters as soon as something can be in the way.
-        let is_wanted = self.is_open || product.links.iter().any(|l| l.by == By::Plugged) || product.boards.iter().any(|b| b.spot.is_some());
+        let is_wanted = self.is_open || self.around.has_case() || product.links.iter().any(|l| l.by == By::Plugged) || product.boards.iter().any(|b| b.spot.is_some());
         if self.reading.is_some() || !is_wanted || self.is_for(product) || product.boards.len() < 2 || members.iter().all(Option::is_none) {
             return is_new;
         }
@@ -240,11 +258,39 @@ impl InCase {
         self.met = None;
     }
 
+    /// Where the boards are: in their case, if there is one, or as they hold each other.
+    pub(crate) fn stood(&self) -> Option<&Stood> {
+        let shown = self.shown.as_ref()?;
+        Some(self.around.seen().map_or(&shown.stood, |c| &c.packed.stood))
+    }
+
+    /// Where a place in space is on screen.
+    pub(crate) fn seen_at(&self, at: Vec3) -> Option<[f32; 2]> {
+        let area = self.area?;
+        let p = self.camera.clip(vec2(area.w, area.h), Vec2::ZERO) * at.extend(1.0);
+        (p.w > 0.0).then(|| [area.x + (p.x / p.w + 1.0) * 0.5 * area.w, area.y + (1.0 - p.y / p.w) * 0.5 * area.h])
+    }
+
+    /// Comes close to a place.
+    pub(crate) fn go_to(&mut self, at: [f64; 3]) {
+        let Some(area) = self.area else { return };
+        let at = Vec3::from_array(at.map(|v| v as f32));
+        self.camera.fit(at - Vec3::splat(CLOSE), at + Vec3::splat(CLOSE), vec2(area.w, area.h));
+        self.is_whole = false;
+        self.touched = f64::INFINITY;
+    }
+
+    /// Shows everything again.
+    pub(crate) fn go_back(&mut self) {
+        self.is_whole = true;
+        self.touched = f64::INFINITY;
+    }
+
     /// The board and the part below a point.
     fn hit(&self, at: [f32; 2]) -> Option<(usize, Option<u32>)> {
         let (shown, ray) = (self.shown.as_ref()?, self.ray(at)?);
         let mut best: Option<(f32, usize, Option<u32>)> = None;
-        for (i, (body, place)) in shown.bodies.iter().zip(&shown.stood.places).enumerate() {
+        for (i, (body, place)) in shown.bodies.iter().zip(&self.stood()?.places).enumerate() {
             let (Ok(body), Some(place)) = (body, place) else { continue };
             let Some(back) = place.back() else { continue };
             let own = Ray { from: Vec3::from_array(back.point(ray.from.to_array())), way: Vec3::from_array(back.direction(ray.way.to_array())) };
@@ -280,16 +326,17 @@ impl InCase {
         let body = shown.bodies.get(board)?.as_ref().ok()?;
         let [min, max] = body.space.body.bounds;
         let middle = [(min[0] + max[0]) / 2.0, (min[1] + max[1]) / 2.0, 0.0];
-        let at = Vec3::from_array((*shown.stood.places.get(board)?)?.point(middle));
+        let at = Vec3::from_array((*self.stood()?.places.get(board)?)?.point(middle));
         let p = self.camera.clip(vec2(area.w, area.h), Vec2::ZERO) * at.extend(1.0);
         Some([area.x + (p.x / p.w + 1.0) * 0.5 * area.w, area.y + (1.0 - p.y / p.w) * 0.5 * area.h])
     }
 
     /// Draws a line around a board.
     fn edge(&self, ui: &mut Ui, shown: &Shown, board: usize, color: Color) {
-        let (Some(area), Some(Ok(body)), Some(Some(place))) = (self.area, shown.bodies.get(board), shown.stood.places.get(board)) else { return };
+        let Some(stood) = self.stood() else { return };
+        let (Some(area), Some(Ok(body)), Some(Some(place))) = (self.area, shown.bodies.get(board), stood.places.get(board)) else { return };
         let shift = match self.hold {
-            Some(Hold::Move { board: b, by, .. }) if shown.stood.groups[b] == shown.stood.groups[board] => by,
+            Some(Hold::Move { board: b, by, .. }) if stood.groups[b] == stood.groups[board] => by,
             _ => Vec3::ZERO,
         };
         let size = vec2(area.w, area.h);
@@ -312,9 +359,9 @@ impl InCase {
     }
 
     fn fit(&mut self) {
-        let (Some(shown), Some(area)) = (&self.shown, self.area) else { return };
+        let (Some(shown), Some(area), Some(stood)) = (&self.shown, self.area, self.stood()) else { return };
         let mut ends = [Vec3::INFINITY, Vec3::NEG_INFINITY];
-        for (body, place) in shown.bodies.iter().zip(&shown.stood.places) {
+        for (body, place) in shown.bodies.iter().zip(&stood.places) {
             let (Ok(body), Some(place)) = (body, place) else { continue };
             let room = body.bounds();
             for i in 0..8 {
@@ -322,7 +369,8 @@ impl InCase {
                 ends = [ends[0].min(p), ends[1].max(p)];
             }
         }
-        for p in shown.wires.iter().flatten() {
+        let case = self.around.seen().map(|c| c.packed.case.room.map(|p| p.map(|v| v as f32)));
+        for p in case.or(shown.wires).iter().flatten() {
             ends = [ends[0].min(Vec3::from_array(*p)), ends[1].max(Vec3::from_array(*p))];
         }
         if ends[0].x <= ends[1].x {
@@ -366,10 +414,10 @@ impl InCase {
             && (p[0] - start[0]).hypot(p[1] - start[1]) > STEADY
         {
             let board = self.hit(start).map(|h| h.0).filter(|b| Some(*b) == chosen);
-            let from = board.and_then(|b| Some((b, self.at_height(start, shown.stood.places[b]?.origin[2])?)));
+            let from = board.and_then(|b| Some((b, self.at_height(start, self.stood()?.places[b]?.origin[2])?)));
             self.hold = Some(match from {
                 _ if ui.input.mods.shift => Hold::Pan(start),
-                Some((board, from)) if spot_of(&shown.stood.places[board]?).is_some() => Hold::Move { board, from, by: Vec3::ZERO },
+                Some((board, from)) if self.stood().and_then(|s| spot_of(&s.places[board]?)).is_some() => Hold::Move { board, from, by: Vec3::ZERO },
                 _ => Hold::Orbit(start),
             });
         }
@@ -399,9 +447,15 @@ impl InCase {
         if ui.input.released.is_some() {
             match self.hold.take() {
                 Some(Hold::Move { board, by, .. }) if by != Vec3::ZERO => {
-                    did = Some(Did::Put(shown.put(board, by.to_array())));
+                    did = Some(match self.around.has_case() {
+                        true => Did::Shift(board, by.to_array()),
+                        false => Did::Put(shown.put(board, by.to_array())),
+                    });
                 }
-                None if self.pressed.is_some() && r.clicked => did = Some(Did::Chose(pointer.and_then(|p| self.hit(p)).map(|h| h.0))),
+                None if self.pressed.is_some() && r.clicked => {
+                    let hit = pointer.and_then(|p| self.hit(p));
+                    did = Some(Did::Chose(hit.map(|h| h.0), hit.and_then(|h| h.1)));
+                }
                 _ => {}
             }
             self.pressed = None;
@@ -447,7 +501,10 @@ impl InCase {
             }
         }
         let hint = Area { y: area.bottom() - 28.0, h: 22.0, ..area.inset(12.0, 0.0) };
-        let words = if self.reading.is_some() {
+        if let Some(mark) = self.marks(ui, area) {
+            did = Some(Did::Marked(mark));
+        }
+        let words = if self.reading.is_some() || self.around.is_looking() {
             "Working out where everything is…"
         } else if chosen.is_some() {
             "Drag the chosen board to move it, or anything else to turn the view"
@@ -460,8 +517,17 @@ impl InCase {
 
     fn picture(&mut self, stage: &Stage, now: f64, scale: f32) -> Option<(wgpu::TextureView, bool)> {
         let (shown, area) = (self.shown.clone()?, self.area?);
+        let shift = match self.hold {
+            Some(Hold::Move { board, by, .. }) => Some((self.stood()?.groups[board], by.to_array())),
+            _ => None,
+        };
+        let cased = self.around.seen().cloned();
         let renderer = self.renderer.get_or_insert_with(|| Renderer::new(stage.device().clone(), stage.queue().clone()));
         let boards = shown.bodies.len();
+        // From outside: somebody clicked something that is told at the right.
+        if self.touched.is_infinite() {
+            self.touched = now;
+        }
         let mut is_new = false;
         if self.drawn.as_ref().is_none_or(|d| !Arc::ptr_eq(d, &shown)) {
             // Boards that are the same as before stay on the graphics card.
@@ -470,12 +536,12 @@ impl InCase {
                 old.is_some_and(|o| shown.bodies[i].as_ref().is_ok_and(|n| Arc::ptr_eq(o, n)))
             };
             let is_same: Vec<bool> = (0..boards).map(same).collect();
-            // The last one holds the cables, and is another one if there are more boards now.
+            // The last two hold the cables and the case, and are others if there are more boards now.
             if self.drawn.as_ref().is_some_and(|d| d.bodies.len() != boards) {
                 renderer.set_count(1);
             }
             let all_same = self.drawn.as_ref().is_some_and(|d| d.bodies.len() == boards);
-            renderer.set_count(boards + 1);
+            renderer.set_count(boards + 2);
             for (i, body) in shown.bodies.iter().enumerate() {
                 if let Ok(b) = body
                     && !(all_same && is_same[i])
@@ -487,21 +553,27 @@ impl InCase {
             self.drawn = Some(shown.clone());
             is_new = true;
         }
-        let shift = match self.hold {
-            Some(Hold::Move { board, by, .. }) => Some((shown.stood.groups[board], by.to_array())),
-            _ => None,
+        let is_other_case = match (&cased, &self.cased) {
+            (Some(a), Some(b)) => !Arc::ptr_eq(a, b),
+            (a, b) => a.is_some() != b.is_some(),
         };
+        if is_new || is_other_case {
+            renderer.set_loose(boards + 1, cased.as_ref().map_or(&Solid::default(), |c| &c.glass));
+            self.cased = cased.clone();
+        }
         // Only then, as the picture begins anew with it.
-        if is_new || self.shifted != shift {
+        if is_new || is_other_case || self.shifted != shift {
             self.shifted = shift;
-            let stood = shown.shifted(shift);
+            let stood = shifted(&shown.product, cased.as_ref().map_or(&shown.stood, |c| &c.packed.stood), shift);
             for (i, place) in stood.places.iter().enumerate() {
-                if let Some(place) = place {
-                    renderer.set_place(i, place);
-                }
+                // One that is not in the case is so small that nobody sees it.
+                renderer.set_place(i, &place.unwrap_or(Place { axes: [[0.0; 3]; 3], origin: [0.0; 3] }));
             }
             let whole = Whole::new(&shown.product, shown.members.clone());
-            let all = cables(&whole, &stood).into_iter().flat_map(|c| c.1.pieces).collect();
+            let all = match cased.as_ref().filter(|_| shift.is_none()) {
+                Some(c) => c.cables(&whole),
+                None => cables(&whole, &stood).into_iter().flat_map(|c| c.1.pieces).collect(),
+            };
             renderer.set_loose(boards, &Solid { pieces: all, ..Solid::default() });
         }
         let pointed = self.met.and_then(|m| m.2);

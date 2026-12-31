@@ -52,6 +52,7 @@ impl Reader<'_> {
         let file: Arc<str> = name.into();
         let mut inside = section.is_none();
         let mut control = false;
+        let is_start = |c: char| c.is_ascii_alphabetic() || c == '.';
         for (line, statement) in statements(text, skip, self.dialect) {
             let place = Place { file: file.clone(), line };
             let (command, rest) = split(&statement);
@@ -59,6 +60,8 @@ impl Reader<'_> {
                 ".control" => control = true,
                 ".endc" => control = false,
                 _ if control => {}
+                // Some libraries have a title too, or a date that somebody left there.
+                _ if depth > 0 && line == 1 && !command.starts_with(is_start) => {}
                 ".end" if depth == 0 => break,
                 ".end" | ".title" | ".backanno" | ".distribution" | ".enddistribution" => {}
                 ".endl" if section.is_some() && inside => break,
@@ -122,7 +125,8 @@ pub fn statements(text: &str, skip: usize, dialect: Dialect) -> Vec<(u32, String
     // Whether the last line said that it goes on.
     let mut open = false;
     for (index, raw) in text.lines().enumerate().skip(skip) {
-        let line = uncomment(raw, dialect).trim();
+        // Old files end with the character that DOS put there.
+        let line = uncomment(raw.trim_matches(is_nothing), dialect).trim();
         let (line, goes_on) = match line.strip_suffix("\\\\") {
             Some(line) => (line.trim_end(), true),
             None => (line, false),
@@ -142,6 +146,11 @@ pub fn statements(text: &str, skip: usize, dialect: Dialect) -> Vec<(u32, String
         open = goes_on;
     }
     all
+}
+
+/// Marks of the encoding, and what DOS wrote at the end of a file.
+fn is_nothing(c: char) -> bool {
+    matches!(c, '\u{feff}' | '\u{1a}' | '\0')
 }
 
 /// Model libraries come in all sorts of encodings. Those that are not UTF-8 are read as Latin-1.

@@ -58,6 +58,8 @@ struct Lamps {
     count: usize,
     /// PCA9552: slower, and on and off have the other numbers.
     is_blinker: bool,
+    /// Of its two rhythms.
+    steps_a_second: f64,
     /// The part of its address that is fixed, and how many pins tell the rest.
     first: u8,
     straps: u8,
@@ -97,6 +99,11 @@ impl Lamps {
             is_shared,
             count,
             is_blinker: is(&["955"]),
+            steps_a_second: match () {
+                () if is(&["9551"]) => 38.0,
+                () if is(&["955"]) => 44.0,
+                () => 152.0,
+            },
             first,
             wide,
             straps: 0,
@@ -152,7 +159,7 @@ impl Lamps {
         if self.is_shared {
             let of = |n: usize| {
                 let [scale, on] = [self.regs[from - 4 + 2 * n], self.regs[from - 3 + 2 * n]];
-                Goes::Round((f64::from(scale) + 1.0) / if self.is_blinker { 38.0 } else { 152.0 }, part(on))
+                Goes::Round((f64::from(scale) + 1.0) / self.steps_a_second, part(on))
             };
             return match way {
                 0 | 1 => if (way == 1) != self.is_blinker { Goes::On } else { Goes::Off },

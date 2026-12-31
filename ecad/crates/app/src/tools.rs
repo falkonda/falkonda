@@ -138,6 +138,7 @@ commands! {
     Around "Application circuit" "Shift A" Draw Around Page Symbols "What a chip needs around it: its capacitors and resistors, with their wires",
     Power "Place power symbol" "P" Draw Power Page Pages "Ground, 3V3 and other supplies",
     Feed "Power connector" "" Draw Plug Page Symbols "For each supply that nothing feeds yet",
+    Supplies "Power supply designer" "" Draw Coil Page Pages "Say what goes in and what comes out, and choose among finished supplies",
     Text "Text" "T" Draw Text Page Pages "A title, or what somebody has to know",
     Arrange "Auto-place parts" "Shift M" Draw Arrange Any SomeParts "Finds the best place for each one, or for the selected ones. Lays no tracks",
     Whole "Auto-place and autoroute" "Shift F8" Draw Whole Any Pages "Places the parts, lays the tracks and checks the board, all in one go",
@@ -239,7 +240,7 @@ commands! {
     Pairs "Differential pair check" "Alt F7" Check Pairs Board Parts "Where one line of a pair falls behind, and buttons that mend it",
     Signals "Signal integrity and EMC" "Shift F7" Check Radio Board Parts "Do clocks ring, does fast data arrive, and how loud is it for FCC and CE",
     Encase "Check in enclosure" "Shift F5" Check Encase Board Parts "Do plugs meet their openings, is a part in the way, how warm does it get",
-    Product "Multi-board assembly" "" Check Product Any Design "Which plug goes to which board, and the cables between them",
+    Product "Multi-board assembly" "" Check Product Any Design "Which plug goes to which, the cables, and whether all boards fit into one case",
     Remarks "Comments" "Shift F9" Check Remark Any Design "Say something about a place. Others answer there, and tick it off",
     Review "Design review" "" Check Review Any Design "The list to go through before the board is made: what no program can see",
     Differs "Compare versions" "" Check Differs Any Design "What has changed against an earlier version or another file",
@@ -247,6 +248,7 @@ commands! {
     // Simulate
     Live "Live simulation" "F11" Simulate SwitchOn Board Parts "Switch the board on and try it out: buttons, lights, voltages",
     Plots "SPICE simulation" "Shift F11" Simulate Plots Page Symbols "The circuit in plots: voltages and currents over time and frequency",
+    Model "Assign SPICE model…" "" Simulate Part Page PartSelected "The file that the maker of a chip offers, for the selected part",
     Simulate "Power and thermal analysis" "F10" Simulate Heat Board Parts "How warm it gets, and where voltage is lost",
     Shocks "ESD and surge" "Alt F11" Simulate Spark Board Parts "What a static spark or a coil that is switched off breaks, and the cure",
     Conducted "Conducted emissions" "Alt F10" Simulate Quiet Board Parts "Noise on the supply cable against CISPR and FCC, and the filter for it",
@@ -280,6 +282,7 @@ commands! {
     // Make
     Make "Fabrication files (Gerber)" "Ctrl M" Make Factory Board Parts "Copper, holes, mask and part places in one folder",
     Buy "Bill of materials (BOM)" "" Make Buy Any Design "Parts to buy: what they cost, who has them, and lists to order by",
+    Soldering "Interactive BOM" "" Make Soldering Board Parts "For soldering by hand: a page that shows where each part goes",
     Drawings "Fabrication drawings" "" Make Drawing Board Parts "For the board house and assembly: sizes, holes, layers and parts on paper",
     Print "Print or export a PDF" "Ctrl P" Make Print Any Design "The schematic, or layers of the board",
     Many "Panelize" "" Make Panel Board Parts "Several boards on one sheet, the same or different ones, to break apart later",
@@ -374,7 +377,7 @@ pub(crate) mod on {
         Move, Turn, Swap, Delete, Edit, Value, Footprint, Lock, Keep, Alike, Duplicate, Repeat, Track, What, ZoomToSelection,
     ];
     pub const SYMBOL: &[Command] = &[
-        Around, Move, Turn, Swap, MirrorDown, Delete, Edit, Value, Footprint, Fields, Alike, Duplicate, Blocks, DrawSymbol, What, ZoomToSelection, OpenSheet,
+        Around, Move, Turn, Swap, MirrorDown, Delete, Edit, Value, Footprint, Fields, Alike, Duplicate, Blocks, DrawSymbol, What, Model, ZoomToSelection, OpenSheet,
     ];
     pub const PAD: &[Command] = &[SelectNet, Track, Pair, Fanout, What, Returns, ZoomToSelection];
     pub const TRACK: &[Command] = &[
