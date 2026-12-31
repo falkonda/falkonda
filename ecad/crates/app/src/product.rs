@@ -506,7 +506,7 @@ impl App {
         } else {
             page.case.is_open = false;
         }
-        self.ui.text(head, Side::Left, crate::app::Command::Product.name(), text(theme::TITLE, theme::TEXT).semibold());
+        self.ui.text(head, Side::Left, ecad_say::Word(crate::app::Command::Product.name()), text(theme::TITLE, theme::TEXT).semibold());
         let quiet = text(theme::BODY, theme::QUIET);
         let words = match page.picked {
             Some(ref end) => format!("{end} is picked. Click the plug it goes to"),

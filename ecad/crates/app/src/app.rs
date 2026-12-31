@@ -1,6 +1,6 @@
 //! The app itself, without a window: takes events, gives frames.
 
-use ecad_say::Said;
+use ecad_say::{Said, say, word};
 use crate::add_parts::{self, Adding};
 use crate::advice::Advice;
 use crate::aide::Aide;
@@ -795,7 +795,7 @@ impl App {
         let Some(loading) = &self.loading else { return };
         let result = match loading.result.try_recv() {
             Err(TryRecvError::Empty) => return,
-            Err(TryRecvError::Disconnected) => Err("reading it failed unexpectedly".to_owned()),
+            Err(TryRecvError::Disconnected) => Err(ecad_say::code("reading it failed unexpectedly").to_owned()),
             Ok(r) => r,
         };
         let Some(loading) = self.loading.take() else { return };
@@ -810,10 +810,10 @@ impl App {
                     self.begin_at_sheet(file);
                 }
                 if is_back {
-                    self.tell("Your changes are back. Ctrl S saves them".to_owned(), false);
+                    self.tell(say!("Your changes are back. Ctrl S saves them"), false);
                 } else if is_old {
                     let text =
-                        "From an old KiCad. Ctrl S writes it as new files, the old ones stay";
+                        say!("From an old KiCad. Ctrl S writes it as new files, the old ones stay");
                     self.tell(text.to_owned(), false);
                 }
                 self.go_to_wanted_places();
@@ -825,7 +825,7 @@ impl App {
                 let name = loading.path.file_name().unwrap_or_default().to_string_lossy();
                 self.recent.retain(|p| *p != loading.path);
                 self.stays_lost();
-                self.tell(format!("Could not open {name}: {e}"), true);
+                self.tell(say!("Could not open {name}: {e}"), true);
             }
         }
     }
@@ -838,7 +838,7 @@ impl App {
         let Some(page) = pages.design.pages.iter().position(|(p, _)| same(p)) else { return };
         let Some(sheet) = pages.design.sheets.iter().position(|s| s.page == page) else { return };
         let name = file.file_stem().unwrap_or_default().to_string_lossy();
-        let words = format!("{name} is a sheet of {}, so all of it is open", doc.name());
+        let words = say!("{name} is a sheet of {}, so all of it is open", doc.name());
         self.show_sheet(sheet);
         self.tell(words, false);
     }
@@ -868,8 +868,7 @@ impl App {
         let warnings = doc.pages.as_ref().map_or(0, |p| p.design.warnings.len());
         let unread = doc.board.warnings.len() + warnings;
         if unread > 0 {
-            let s = if unread == 1 { "part" } else { "parts" };
-            self.tell(format!("{unread} {s} of this file could not be read"), false);
+            self.tell(say!("{unread} part of this file could not be read|{unread} parts of this file could not be read"), false);
         }
         let view = doc.first_view();
         self.doc = Some(doc);
@@ -926,7 +925,7 @@ impl App {
         let new = self.compute.take_faults();
         self.faults += new;
         if new > 0 && self.notice.as_ref().is_none_or(|n| !n.error) {
-            let text = "This program has a fault, and something could not be worked out. Your work is still here.";
+            let text = say!("This program has a fault, and something could not be worked out. Your work is still here.");
             self.tell(text.to_owned(), true);
         }
     }
@@ -1008,7 +1007,7 @@ impl App {
     fn open_selected_sheet(&mut self) {
         match self.on_sheet_symbol() {
             Some(sheet) => self.show_sheet(sheet),
-            None => self.tell("Select a sheet first".to_owned(), false),
+            None => self.tell(say!("Select a sheet first"), false),
         }
     }
 
@@ -1021,7 +1020,7 @@ impl App {
                 // Sheets come first among the parts of a page.
                 self.select(vec![Target::Part(symbol as u32)]);
             }
-            None => self.tell("This is the top sheet".to_owned(), false),
+            None => self.tell(say!("This is the top sheet"), false),
         }
     }
 
@@ -1079,7 +1078,7 @@ impl App {
         }
         let Some(doc) = &self.doc else { return };
         if doc.selection.is_empty() {
-            return self.tell("Select something first".to_owned(), false);
+            return self.tell(say!("Select something first"), false);
         }
         self.zoom_to(doc.bounds_of(&doc.selection));
     }
@@ -1326,7 +1325,7 @@ impl App {
             Command::Buy => self.open_buying(),
             Command::DrawSymbol => self.draw_symbol(),
             Command::DrawFootprint => self.draw_footprint(),
-            Command::Bring => self.requests.push(Request::ChooseFolder("A folder with designs and libraries of another program")),
+            Command::Bring => self.requests.push(Request::ChooseFolder(word!("A folder with designs and libraries of another program"))),
             Command::MakePart => self.make_part(),
             Command::Script => {
                 if self.shows_plots() {
@@ -1395,16 +1394,16 @@ impl App {
             return;
         }
         if matches!(command, OpenSheet | SheetAbove | NextSheet | PreviousSheet) {
-            let words = if self.on_schematic() { "There is only one sheet" } else { "Sheets are in the schematic" };
-            return self.tell(words.to_owned(), false);
+            let words = if self.on_schematic() { say!("There is only one sheet") } else { say!("Sheets are in the schematic") };
+            return self.tell(words, false);
         }
-        let place = if command.is_for_board() { "on the board" } else { "in the schematic" };
+        let place = if command.is_for_board() { say!("on the board") } else { say!("in the schematic") };
         let keys = self.keys_for(Switch);
         let way = match self.halves().nth(1) {
-            Some(_) if !keys.is_empty() => format!(". {keys} goes there"),
-            _ => String::new(),
+            Some(_) if !keys.is_empty() => say!(". {keys} goes there"),
+            _ => Said::default(),
         };
-        self.tell(format!("“{}” works {place}{way}", command.name()), false);
+        self.tell(say!("“{}” works {place}{way}", ecad_say::Word(command.name())), false);
     }
 
     /// Says it where a command would do its work on nothing.
@@ -1413,7 +1412,7 @@ impl App {
         if matches!(command, Number | Tidy | Usual)
             && self.doc.as_ref().and_then(|d| d.pages.as_ref()).is_some_and(|p| p.design.parts.is_empty())
         {
-            self.tell(format!("There are no parts yet. {} places one", self.keys_for(Part)), false);
+            self.tell(say!("There are no parts yet. {} places one", self.keys_for(Part)), false);
             return true;
         }
         if !matches!(command, Route | Arrange | Fill | Make | Space | Simulate | Live | FirstOn | Broken | Encase | Ages | Shocks | Conducted | Analyzer | Signals) || self.in_space() {
@@ -1425,8 +1424,8 @@ impl App {
         }
         let has_parts = self.halves().filter_map(|d| d.pages.as_ref()).any(|p| !p.design.parts.is_empty());
         let words = match has_parts {
-            true => format!("The board is still empty. {} makes it from the schematic", self.keys_for(Whole)),
-            false => "The board is still empty. Begin with a part in the schematic".to_owned(),
+            true => say!("The board is still empty. {} makes it from the schematic", self.keys_for(Whole)),
+            false => say!("The board is still empty. Begin with a part in the schematic"),
         };
         self.tell(words, false);
         true
@@ -1439,8 +1438,8 @@ impl App {
         nets.sort_unstable_by_key(|n| n.0);
         nets.dedup();
         if nets.is_empty() {
-            let what = if doc.is_schematic() { "wire, pin or label" } else { "track, pad or via" };
-            self.tell(format!("Select a {what} first, then press N"), false);
+            let what = if doc.is_schematic() { say!("wire, pin or label") } else { say!("track, pad or via") };
+            self.tell(say!("Select a {what} first, then press N"), false);
         } else {
             self.select(nets.into_iter().map(Target::Net).collect());
         }
@@ -1451,10 +1450,10 @@ impl App {
         let Some(doc) = &self.doc else { return };
         let (all, hidden) = doc.pick_all(flipped);
         let words = match hidden {
-            _ if all.is_empty() => "There is nothing to select yet".to_owned(),
-            0 => String::new(),
-            1 => "One of them is on a hidden layer".to_owned(),
-            n => format!("{n} of them are on hidden layers"),
+            _ if all.is_empty() => say!("There is nothing to select yet"),
+            0 => Said::default(),
+            1 => say!("One of them is on a hidden layer"),
+            n => say!("{n} of them are on hidden layers"),
         };
         if !words.is_empty() {
             self.tell(words, false);
@@ -2680,7 +2679,7 @@ impl App {
         let inset = match self.joined.as_mut().map(|p| p.case.draw(stage, now, scale)) {
             Some(Err(why)) => {
                 eprintln!("3D view: {why}");
-                self.tell("The graphics card cannot show these boards in 3D".to_owned(), true);
+                self.tell(say!("The graphics card cannot show these boards in 3D"), true);
                 None
             }
             Some(Ok(inset)) => inset,

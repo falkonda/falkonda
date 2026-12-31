@@ -282,7 +282,7 @@ impl App {
         if let Some(now) = self.whole_progress() {
             return vec![
                 Piece::Moving,
-                Piece::Head { title: now.time, note: String::new() },
+                Piece::Head { title: now.time.into(), note: String::new() },
                 Piece::Title(now.title.into()),
                 Piece::Says(now.says.into()),
                 Piece::Buttons(vec![(now.button.into(), Click::Stop)]),

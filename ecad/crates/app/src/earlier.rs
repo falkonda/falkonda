@@ -182,7 +182,7 @@ impl App {
         let mut head = rest.cut_top(66.0).inset(24.0, 0.0);
         let title = text(theme::TITLE, theme::TEXT).semibold();
         let quiet = text(theme::BODY, theme::QUIET);
-        self.ui.text(head.cut_top(26.0), Side::Left, crate::app::Command::Earlier.name(), title);
+        self.ui.text(head.cut_top(26.0), Side::Left, ecad_say::Word(crate::app::Command::Earlier.name()), title);
         let words = match page.rows.is_empty() {
             true => say!("None yet. Each time you save, what was there before is kept here."),
             false => say!("Kept each time you saved. Click one to go back. What you have now is not lost."),

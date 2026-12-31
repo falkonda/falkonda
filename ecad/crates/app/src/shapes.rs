@@ -584,7 +584,7 @@ impl App {
         let ui = &mut self.ui;
         let (mut pressed, mut is_in_field) = (None, false);
         let mut rest = area;
-        if ui.closable(rest.cut_top(theme::HEAD_ROW), crate::app::Command::Outline.name(), "", "no shape") {
+        if ui.closable(rest.cut_top(theme::HEAD_ROW), ecad_say::Word(crate::app::Command::Outline.name()), "", "no shape") {
             pressed = Some(Pressed::Close);
         }
         let head = rest.cut_top(theme::TOOL_TITLE);

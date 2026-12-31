@@ -578,7 +578,7 @@ impl App {
         self.ui.panel(area);
         let mut rest = area.inset(24.0, 18.0);
         let title = match &page.at {
-            At::Join => Said::from(crate::tools::Command::Team.name().to_owned()),
+            At::Join => Said::known(crate::tools::Command::Team.name()),
             At::Parts if teams.len() > 1 => say!("Shared with your team"),
             At::Parts => say!("{}, shared with your team", page.team),
             At::Part(part) => say!("{}{}", ecad_team::name_of(part), if part.ends_with("kicad_mod") { say!(", footprint") } else { Said::default() }),

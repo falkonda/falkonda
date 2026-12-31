@@ -422,7 +422,7 @@ impl App {
         self.ui.panel(area);
         let mut rest = area.inset(24.0, 18.0);
         let head = text(theme::TITLE, theme::TEXT).semibold();
-        self.ui.text(rest.cut_top(22.0), Side::Left, crate::app::Command::MakePart.name(), head);
+        self.ui.text(rest.cut_top(22.0), Side::Left, ecad_say::Word(crate::app::Command::MakePart.name()), head);
         rest.cut_top(12.0);
         let left = rest.cut_left((rest.w * 0.54).floor());
         rest.cut_left(20.0);

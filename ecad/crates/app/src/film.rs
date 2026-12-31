@@ -169,7 +169,7 @@ impl App {
         if self.film_shown() != Some(Does::Run(command)) {
             return false;
         }
-        let head = (command.title(self.doc.as_ref()), self.keys_for(command));
+        let head = (ecad_say::Word(command.title(self.doc.as_ref())), self.keys_for(command));
         self.film_panel(under, Some(head), window)
     }
 
@@ -179,7 +179,7 @@ impl App {
     }
 
     /// To the right of something, or else to its left. Gives `false` if it fits nowhere.
-    fn film_panel(&mut self, by: Area, head: Option<(&str, &str)>, window: Area) -> bool {
+    fn film_panel(&mut self, by: Area, head: Option<(ecad_say::Word, &str)>, window: Area) -> bool {
         const K: f32 = 1.6;
         let Some(film) = self.film_shown().and_then(|d| self.film_of(d)) else { return false };
         let (main, side) = (text(theme::BODY, theme::TEXT), text(theme::SMALL, theme::QUIET));
@@ -458,7 +458,7 @@ impl Stage<'_> {
 
 fn film(does: Does, turn: &str) -> Option<Film> {
     let of_job =
-        |(seconds, words, draw): (f32, &str, _)| Film { seconds, words: words.to_owned().into(), draw };
+        |(seconds, words, draw): (f32, &'static str, _)| Film { seconds, words: Said::known(words), draw };
     let Does::Run(command) = does else { return jobs::film(does).map(of_job) };
     let (seconds, words, draw): (f32, Said, fn(&mut Stage)) = match command {
         Command::Pointer => {

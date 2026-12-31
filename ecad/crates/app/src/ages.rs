@@ -300,7 +300,7 @@ impl Page {
         let mut pressed = self.keys(ui);
         let mut rest = area;
         let note = if self.is_busy() { say!("Working…") } else { Said::default() };
-        if ui.closable(rest.cut_top(theme::HEAD_ROW), crate::app::Command::Ages.name(), note, "close what ages") {
+        if ui.closable(rest.cut_top(theme::HEAD_ROW), ecad_say::Word(crate::app::Command::Ages.name()), note, "close what ages") {
             pressed = Some(Pressed::Close);
         }
         let ages = self.ages.take();

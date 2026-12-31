@@ -372,6 +372,10 @@ impl From<&Said> for Said {
 #[derive(Clone, Copy, Debug)]
 pub struct Name<'a>(pub &'a str);
 
+/// A text that the code made with [`word!`], or that stands in a table the tool knows, without keeping it.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Word<'a>(pub &'a str);
+
 /// A number with its unit, without keeping it.
 #[derive(Clone, Copy, Debug)]
 pub struct Measure<'a>(pub &'a str);
@@ -383,6 +387,12 @@ impl fmt::Display for Name<'_> {
 }
 
 impl fmt::Display for Measure<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        self.0.fmt(f)
+    }
+}
+
+impl fmt::Display for Word<'_> {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
         self.0.fmt(f)
     }
@@ -416,6 +426,18 @@ impl Say for Name<'_> {
     }
     fn shown<'a>(&'a self, _: &'a Language) -> Cow<'a, str> {
         Cow::Borrowed(self.0)
+    }
+    fn is_plain(&self) -> bool {
+        false
+    }
+}
+
+impl Say for Word<'_> {
+    fn english(&self) -> &str {
+        self.0
+    }
+    fn shown<'a>(&'a self, language: &'a Language) -> Cow<'a, str> {
+        language.words(&pattern::plain_key(self.0), "", self.0)
     }
     fn is_plain(&self) -> bool {
         false
@@ -508,7 +530,7 @@ pub fn number(text: &str) -> Option<f64> {
 /// Which [`Value`] something is, for the macro.
 #[doc(hidden)]
 pub mod worth {
-    use super::{Measure, Said, Value};
+    use super::{Measure, Said, Value, Word};
 
     pub struct Worth<'a, T: ?Sized>(pub &'a T);
 
@@ -541,6 +563,12 @@ pub mod worth {
     impl Known for Said {
         fn value(&self, _: String) -> Value {
             Value::Said(self.clone())
+        }
+    }
+
+    impl Known for Word<'_> {
+        fn value(&self, english: String) -> Value {
+            Value::Said(Said::known(english))
         }
     }
 

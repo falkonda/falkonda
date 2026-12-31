@@ -771,7 +771,7 @@ impl App {
         let was_typing = typing.is_some();
         let mut pressed = None;
         let mut rest = area;
-        if self.ui.closable(rest.cut_top(theme::HEAD_ROW), crate::app::Command::Lengths.name(), "", "no lengths") {
+        if self.ui.closable(rest.cut_top(theme::HEAD_ROW), ecad_say::Word(crate::app::Command::Lengths.name()), "", "no lengths") {
             pressed = Some(Pressed::Close);
         }
         rest.cut_top(8.0);

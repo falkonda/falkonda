@@ -1255,7 +1255,7 @@ impl App {
     /// What is said about the search for a better layout, for tests. Nothing if there is none.
     pub fn layouts_search(&self) -> Option<[String; 2]> {
         let trial = self.layouts.choice.as_ref()?.trial.as_ref()?;
-        Some(words_of_search(&trial.watch, None))
+        Some(words_of_search(&trial.watch, None).map(String::from))
     }
 
     /// What is said about each layout, for tests and trials without a screen.
@@ -1406,7 +1406,7 @@ impl App {
                 false => say!("Trying which one routes best"),
             };
             let then = (edge == FOLLOWS).then_some(say!("After that it tries a new edge"));
-            let [what, ends] = words_of_search(&trial.watch, then.as_ref().map(Said::english));
+            let [what, ends] = words_of_search(&trial.watch, then);
             let mut row = rest.cut_top(20.0);
             self.ui.text(row.cut_right(70.0), Side::Right, &time(trial.since.elapsed()), quiet);
             self.ui.text(row, Side::Left, title, text(theme::BODY, theme::TEXT).medium());

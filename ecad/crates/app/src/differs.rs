@@ -731,7 +731,7 @@ impl App {
         let (ui, d) = (&mut self.ui, &self.differs);
         let mut pressed = None;
         let (body, small) = (text(theme::BODY, theme::TEXT), text(theme::SMALL, theme::QUIET));
-        if ui.closable(rest.cut_top(theme::HEAD_ROW), crate::app::Command::Differs.name(), "", "close differences") {
+        if ui.closable(rest.cut_top(theme::HEAD_ROW), ecad_say::Word(crate::app::Command::Differs.name()), "", "close differences") {
             pressed = Some(Pressed::Close);
         }
         rest.cut_top(GAP);

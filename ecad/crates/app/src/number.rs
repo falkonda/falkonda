@@ -129,7 +129,7 @@ impl App {
         let mut rest = area.inset(24.0, 18.0);
         let head = text(theme::TITLE, theme::TEXT).semibold();
         let (body, quiet) = (text(theme::BODY, theme::TEXT), text(theme::BODY, theme::QUIET));
-        self.ui.text(rest.cut_top(22.0), Side::Left, crate::app::Command::Number.name(), head);
+        self.ui.text(rest.cut_top(22.0), Side::Left, ecad_say::Word(crate::app::Command::Number.name()), head);
         rest.cut_top(14.0);
 
         let (which, rules) = (page.which, page.rules.clone());

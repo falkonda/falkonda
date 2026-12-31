@@ -535,7 +535,7 @@ impl Wanted {
         let mut pressed = self.hear(ui).and_then(set);
         let mut rest = area;
         let top = rest.cut_top(theme::HEAD_ROW);
-        if ui.closable(top, crate::app::Command::Wanted.name(), "", "close wishes") {
+        if ui.closable(top, ecad_say::Word(crate::app::Command::Wanted.name()), "", "close wishes") {
             pressed = Some(Pressed::Close);
         }
         rest.cut_top(8.0);

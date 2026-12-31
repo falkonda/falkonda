@@ -224,7 +224,7 @@ impl App {
         let mut rest = area.inset(24.0, 20.0);
         let (body, quiet) = (text(theme::BODY, theme::TEXT), text(theme::BODY, theme::QUIET));
         let head = text(theme::TITLE, theme::TEXT).semibold();
-        self.ui.text(rest.cut_top(22.0), Side::Left, Command::Names.name(), head);
+        self.ui.text(rest.cut_top(22.0), Side::Left, ecad_say::Word(Command::Names.name()), head);
         rest.cut_top(14.0);
         let choices = [
             (say!("Automatic"), Which::Auto),

@@ -1,6 +1,6 @@
 //! The panels around the board: the bar on top, layers, facts, search, and the status line.
 
-use ecad_say::Said;
+use ecad_say::{Measure, Said, say};
 use crate::app::{App, Command};
 use crate::document::{Document, Goal, Target};
 use crate::icons::Icon;
@@ -223,7 +223,7 @@ impl App {
             let area = window.inset(6.0, 6.0);
             self.ui.frame(area, theme::RADIUS, theme::GROUND.fade(0.6), theme::TEXT);
             let style = text(theme::LARGE, theme::TEXT).semibold();
-            let label = "Drop a design to open it, parts to add them, a drawing for the board's edge, or a whole folder";
+            let label = say!("Drop a design to open it, parts to add them, a drawing for the board's edge, or a whole folder");
             self.ui.text(area, Side::Center, label, style);
         }
     }
@@ -356,12 +356,12 @@ impl App {
         self.ui.icon(inner.cut_left(30.0f32.min(field.w)), Icon::Search, 14.0, theme::QUIET);
         inner.cut_right(10.0);
         if field.w > 220.0 {
-            self.ui.text(inner, Side::Right, "Ctrl K", text(theme::SMALL, theme::FAINT));
+            self.ui.text(inner, Side::Right, say!("Ctrl K"), text(theme::SMALL, theme::FAINT));
         }
         if field.w > 80.0 {
             let quiet = text(theme::BODY, theme::QUIET);
             // Whole words, whatever the room.
-            let hint = if field.w > 180.0 { "Part, net or command" } else { "Search" };
+            let hint = if field.w > 180.0 { say!("Part, net or command") } else { say!("Search") };
             self.ui.text(inner, Side::Left, hint, quiet);
         }
         if r.clicked {
@@ -382,7 +382,7 @@ impl App {
         let shown = Area::new(area.x + at * a, area.y, a + (b - a) * at, area.h);
         self.ui.fill(shown, 0.0, theme::PRESSED);
         self.ui.fill(Area { y: shown.bottom() - 2.0, h: 2.0, ..shown }, 0.0, self.ui.light);
-        for (label, lit, w) in [("Schematic", !on_board, a), ("Board", on_board, b)] {
+        for (label, lit, w) in [(say!("Schematic"), !on_board, a), (say!("Board"), on_board, b)] {
             let color = if lit || r.hovered { theme::TEXT } else { theme::QUIET };
             let style = text(theme::BODY, color).medium();
             self.ui.text(row.cut_left(w), Side::Center, label, style);
@@ -494,7 +494,7 @@ impl App {
                     self.first_parts(rest.cut_top(App::FIRST_PARTS));
                 }
                 if n > 1 {
-                    self.ui.head(rest.cut_top(theme::HEAD_ROW), "Sheets", &n.to_string());
+                    self.ui.head(rest.cut_top(theme::HEAD_ROW), say!("Sheets"), &n.to_string());
                     let tall = n as f32 * theme::ROW + 8.0;
                     let list = rest.cut_top(tall.min(rest.h * 0.4));
                     self.sheets(list);
@@ -538,7 +538,7 @@ impl App {
             _ if is_split => {}
             Some(1) => {}
             Some(n) => {
-                self.ui.head(upper.cut_top(theme::HEAD_ROW), "Sheets", &n.to_string());
+                self.ui.head(upper.cut_top(theme::HEAD_ROW), say!("Sheets"), &n.to_string());
                 self.sheets(upper);
             }
             None if self.in_space() => self.space_panel(upper),
@@ -597,7 +597,7 @@ impl App {
         let (title, rows) = match &doc.pages {
             Some(p) => {
                 let parts = p.design.parts.iter().filter(|p| !p.reference.starts_with('#')).count();
-                ("Schematic", vec![("Parts", number(parts)), ("Sheets", number(p.design.sheets.len()))])
+                (say!("Schematic"), vec![(say!("Parts"), number(parts)), (say!("Sheets"), number(p.design.sheets.len()))])
             }
             None => {
                 let so_far = self.board_so_far();
@@ -607,18 +607,18 @@ impl App {
                 if !edge.is_empty() {
                     let (w, h) = edge.size();
                     let short = |v: i64| unit.length(v as f64).replace(&format!(" {}", unit.name()), "");
-                    rows.push(("Size", format!("{} × {}", short(w), unit.length(h as f64))));
+                    rows.push((say!("Size"), format!("{} × {}", short(w), unit.length(h as f64))));
                 }
-                rows.push(("Copper layers", number(crate::layers::count(b))));
-                rows.push(("Parts", number(b.footprints.len())));
-                rows.push(("Vias", number(b.vias.len())));
+                rows.push((say!("Copper layers"), number(crate::layers::count(b))));
+                rows.push((say!("Parts"), number(b.footprints.len())));
+                rows.push((say!("Vias"), number(b.vias.len())));
                 if let Some(loose) = doc.loose.as_ref().filter(|l| l.has_nets() && so_far.is_none()) {
-                    rows.push(("To connect", match loose.lines.len() {
+                    rows.push((say!("To connect"), match loose.lines.len() {
                         0 => "nothing".to_owned(),
                         n => number(n),
                     }));
                 }
-                (if so_far.is_some() { "Board so far" } else { "Board" }, rows)
+                (if so_far.is_some() { say!("Board so far") } else { say!("Board") }, rows)
             }
         };
         let mut rest = area;
@@ -635,10 +635,10 @@ impl App {
             None => doc.board.footprints.is_empty(),
         };
         let hint = match is_empty {
-            _ if !doc.is_schematic() && self.board_so_far().is_some() => "It is still being made.",
-            true if doc.is_schematic() => "Begin with a part from the list on the left.",
-            true => "The parts come from the schematic.",
-            false => "Click anything to see and change it.",
+            _ if !doc.is_schematic() && self.board_so_far().is_some() => say!("It is still being made."),
+            true if doc.is_schematic() => say!("Begin with a part from the list on the left."),
+            true => say!("The parts come from the schematic."),
+            false => say!("Click anything to see and change it."),
         };
         self.ui.paragraph(rest.inset(theme::PADDING, 0.0), hint, 16.0, text(theme::SMALL, theme::FAINT));
     }
@@ -655,7 +655,7 @@ impl App {
         let done = own.iter().filter(|&&i| run.done.get(i).is_some_and(|d| *d)).count();
         let head = rest.cut_top(theme::HEAD_ROW);
         // How far one is comes a moment later than the tasks.
-        let far = self.guide.path().map_or(String::new(), |_| format!("{done} of {count} done"));
+        let far = self.guide.path().map_or(Said::default(), |_| say!("{done} of {count} done"));
         self.ui.head(head, &run.course.title, &far);
         rest.cut_top(6.0);
         // The pads are drawn with the panel's own colour in them, so the track goes first.
@@ -719,7 +719,7 @@ impl App {
         }
         all.sort_by(|a, b| natural_order(&a.0, &b.0));
         let mut rest = area;
-        self.ui.head(rest.cut_top(theme::HEAD_ROW), "Parts", &all.len().to_string());
+        self.ui.head(rest.cut_top(theme::HEAD_ROW), say!("Parts"), &all.len().to_string());
         rest.cut_top(4.0);
         let mut go = None;
         let is_plain = self.origin() != crate::origin::Origin::KiCad;
@@ -823,10 +823,10 @@ impl App {
             self.ui.text(place, Side::Left, &value, number);
         }
         let grid = match self.in_space() {
-            true => String::new(),
-            false => format!("Grid {}", unit.length(self.grid_step()).replace(unit.name(), "")),
+            true => Said::default(),
+            false => say!("Grid {}", Measure(unit.length(self.grid_step()).replace(unit.name(), "").trim())),
         };
-        self.ui.text(row, Side::Left, grid.trim(), text(theme::SMALL, theme::QUIET));
+        self.ui.text(row, Side::Left, grid, text(theme::SMALL, theme::QUIET));
 
         rest.cut_left(6.0);
         // The row of the jobs says it already.
@@ -869,8 +869,8 @@ impl App {
         };
         let count = loose.lines.len();
         let words = match count {
-            0 => "All connected".to_owned(),
-            n => format!("{n} to connect"),
+            0 => say!("All connected"),
+            n => say!("{n} to connect"),
         };
         let style = text(theme::SMALL, theme::TEXT);
         let place = rest.cut_left(self.ui.width(&words, style) + 38.0);
@@ -891,7 +891,7 @@ impl App {
         if time < 0.25 {
             return;
         }
-        let label = format!("Opening {name}");
+        let label = say!("Opening {name}");
         let style = text(theme::BODY, theme::TEXT).medium();
         let w = self.ui.width(&label, style).max(160.0) + 40.0;
         let area = Area::new((window.w - w) / 2.0, window.h / 2.0 - 30.0, w, 60.0);
@@ -970,7 +970,7 @@ impl App {
         field.cut_right(16.0);
         let style = text(16.0, theme::TEXT);
         if palette.query.text().is_empty() {
-            let hint = "Find a part, value, net or command";
+            let hint = say!("Find a part, value, net or command");
             self.ui.text(field, Side::Left, hint, text(16.0, theme::FAINT));
         }
         self.ui.typed(id("query"), field, &mut palette.query, field.h, style);
@@ -981,9 +981,9 @@ impl App {
         if palette.found.is_empty() {
             let mut place = rest.cut_top(RESULT).inset(18.0, 0.0);
             let style = text(theme::BODY, theme::TEXT);
-            let used = self.ui.text(place, Side::Left, "Nothing found.", style);
+            let used = self.ui.text(place, Side::Left, say!("Nothing found."), style);
             place.cut_left(used + 8.0);
-            let hint = "Try a part like R1, a net like GND, or a word like wire.";
+            let hint = say!("Try a part like R1, a net like GND, or a word like wire.");
             self.ui.text(place, Side::Left, hint, text(theme::BODY, theme::QUIET));
         }
         let doc = self.doc.as_ref();
