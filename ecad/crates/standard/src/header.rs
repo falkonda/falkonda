@@ -8,7 +8,8 @@
 //!   and 622 xxx 218 21. One row has plastic of up to 2.5 mm: GCT BD020 and
 //!   Connfly; that of Adam Tech HPH1 is 2.1 mm.
 //! - 1.00 mm: pins of 0.3 mm, holes of 0.5 mm, plastic of 1.3 mm for one row and 2.3 mm for two: GCT BC020,
-//!   BC025 and BC035, Chip Quik HDR100MET40M.
+//!   BC025 and BC035, Chip Quik HDR100MET40M. Sockets with one row: GCT BC065, plastic of 1.5 mm that begins
+//!   0.46 mm beside the row and is 0.5 mm longer than n times the pitch.
 //! - 2.00 mm, angled: the plastic begins 1.5 mm after the last row, is 2 mm deep, and the pins stand out by
 //!   4 mm: TE 2823090, Adam Tech 2PH1R (3.9 mm).
 
@@ -26,6 +27,8 @@ struct Grid {
     socket: [Option<f64>; 2],
     /// A socket is so much longer than its row, at each end.
     end: f64,
+    /// The plastic of a socket with one row has its middle so far beside the row.
+    aside: f64,
     /// Of angled ones: from the last row to the plastic, how deep that is, and the free pins.
     angled: [f64; 3],
 }
@@ -40,6 +43,7 @@ const LARGE: Grid = Grid {
     header: [Some(2.54), Some(5.08)],
     socket: [Some(2.54), Some(5.08)],
     end: 1.47,
+    aside: 0.0,
     angled: [1.5, 2.54, 6.0],
 };
 /// A ring of 0.27 mm, and 0.65 mm between pads.
@@ -51,6 +55,7 @@ const MIDDLE: Grid = Grid {
     header: [Some(2.0), Some(4.0)],
     socket: [None, None],
     end: 1.0,
+    aside: 0.0,
     angled: [1.5, 2.0, 4.0],
 };
 /// A ring of 0.17 mm, for sockets 0.15 mm, and 0.27 mm between pads.
@@ -62,6 +67,7 @@ const SMALL: Grid = Grid {
     header: [Some(2.5), Some(3.4)],
     socket: [None, Some(3.0)],
     end: 0.885,
+    aside: 0.0,
     angled: [0.0; 3],
 };
 /// A ring of 0.17 mm, and 0.15 mm between pads.
@@ -71,8 +77,9 @@ const TINY: Grid = Grid {
     hole: [0.5, 0.5],
     pad: 0.85,
     header: [Some(1.3), Some(2.3)],
-    socket: [None, None],
-    end: 0.5,
+    socket: [Some(1.5), None],
+    end: 0.75,
+    aside: -0.29,
     angled: [0.0; 3],
 };
 
@@ -107,6 +114,10 @@ pub(crate) fn headers_1_27() -> Vec<(String, String)> {
     all(&SMALL, &[Kind::Upright])
 }
 
+pub(crate) fn sockets_1_00() -> Vec<(String, String)> {
+    all(&TINY, &[Kind::Socket])
+}
+
 pub(crate) fn sockets_1_27() -> Vec<(String, String)> {
     all(&SMALL, &[Kind::Socket])
 }
@@ -117,7 +128,9 @@ fn all(grid: &Grid, kinds: &[Kind]) -> Vec<(String, String)> {
         let widths = if kind == Kind::Socket { grid.socket } else { grid.header };
         for (columns, width) in [1, 2].into_iter().zip(widths) {
             let Some(width) = width else { continue };
-            out.extend((1..=LONGEST).map(|rows| file(grid, kind, columns, rows, width)));
+            // There is no socket of 1.00 mm with a single contact.
+            let least = if kind == Kind::Socket && grid.pitch == 1.0 { 2 } else { 1 };
+            out.extend((least..=LONGEST).map(|rows| file(grid, kind, columns, rows, width)));
         }
     }
     out
@@ -148,7 +161,8 @@ fn file(grid: &Grid, kind: Kind, columns: u32, rows: u32, width: f64) -> (String
             ((last / 2.0 - width / 2.0, -half), (last / 2.0 + width / 2.0, down + half))
         }
         Kind::Socket => {
-            ((-last / 2.0 - width / 2.0, -grid.end), (-last / 2.0 + width / 2.0, down + grid.end))
+            let middle = if columns == 1 { grid.aside } else { -last / 2.0 };
+            ((middle - width / 2.0, -grid.end), (middle + width / 2.0, down + grid.end))
         }
     };
     let left = if kind == Kind::Angled { -half } else { from.0 };

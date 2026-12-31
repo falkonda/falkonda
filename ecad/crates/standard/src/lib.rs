@@ -94,7 +94,7 @@ pub fn libraries() -> Vec<Library> {
         Library {
             name: "Connector_PinSocket_1.00mm",
             description: "Sockets for pin headers with a pitch of 1.00 mm",
-            footprints: strip::all(1.0, true),
+            footprints: [header::sockets_1_00(), strip::all(1.0, true)].concat(),
         },
         Library {
             name: "Connector_PinSocket_2.00mm",
