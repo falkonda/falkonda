@@ -49,7 +49,8 @@ fn is_via(p: &Pad) -> bool {
 }
 
 /// Of these, what only KiCad has is still KiCad's.
-const PARTLY: [&str; 18] = [
+const PARTLY: [&str; 19] = [
+    "Capacitor_Tantalum_SMD",
     "Connector_PinHeader_1.27mm",
     "Connector_PinHeader_2.00mm",
     "Connector_PinSocket_1.27mm",
@@ -184,6 +185,8 @@ fn pads_are_where_kicad_has_them() {
                     && shared > 0.75 * a.size[i].min(b.size[i])
                     && (a.size[1 - i] - b.size[1 - i]).abs() < 0.11
             };
+            // Pads of these are by the makers, not by KiCad's formula.
+            let is_wide = ["CP_EIA", "CP_Elec", "C_Elec"].iter().any(|n| name.starts_with(n));
             let is_power = ["SOT-223", "TO-252", "TO-263"].iter().any(|n| name.starts_with(n));
             let is_so = ["Package_SO", "Package_QFP", "Package_TO_SOT_SMD"].contains(&library.name);
             // KiCad's pads for diodes are not by the leads: SOD-123 is 1.2 mm wide
@@ -204,7 +207,7 @@ fn pads_are_where_kicad_has_them() {
                         _ if ["Package_DFN_QFN", "Package_SON"].contains(&library.name) => {
                             lies_under(a, b)
                         }
-                        true if is_power => lies_on(a, b),
+                        _ if is_power || is_wide => lies_on(a, b),
                         true => covers(a, b),
                         false => is_near(&a.at, &b.at, by) && is_near(&a.size, &b.size, size_by),
                     }

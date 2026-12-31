@@ -4,6 +4,7 @@
 //! pads are the same as there, so that designs find their parts. All else is our own: sizes come from
 //! the sources that each module names, and nothing is copied from KiCad's files.
 
+mod can;
 mod chip;
 mod diode;
 mod dip;
@@ -19,6 +20,7 @@ mod so;
 mod son;
 mod sot;
 mod sot89;
+mod tantalum;
 mod tie;
 mod vias;
 
@@ -37,7 +39,12 @@ pub fn libraries() -> Vec<Library> {
         Library {
             name: "Capacitor_SMD",
             description: "Capacitors for the surface of the board",
-            footprints: chip::capacitors(),
+            footprints: [chip::capacitors(), can::all()].concat(),
+        },
+        Library {
+            name: "Capacitor_Tantalum_SMD",
+            description: "Tantalum capacitors that lie on the board",
+            footprints: tantalum::all(),
         },
         Library {
             name: "Connector_PinHeader_1.27mm",
