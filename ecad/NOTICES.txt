@@ -393,8 +393,8 @@ Symbols and footprints of the KiCad libraries, and names of pins counted in them
 
 # The libraries that are part of the program
 
-`parts.pack` has all symbols and footprints of the KiCad libraries, by the KiCad library team and its
-contributors:
+`parts.pack` has the symbols and footprints of the KiCad libraries, by the KiCad library team and its
+contributors, but for those that `standard.pack` replaces:
 
 | | Source | Commit |
 | --- | --- | --- |
@@ -409,6 +409,17 @@ To make it again from newer checkouts of both:
 
 ```sh
 cargo run --release -p xtask --features pack -- pack ../kicad-symbols ../kicad-footprints
+```
+
+## Parts that follow from standards
+
+`standard.pack` has footprints that are our own work and take the place of KiCad's under the same names:
+screw holes, tooling holes, fiducials and net ties. Crate `ecad-standard` draws them from the sizes in
+standards (ISO 273, ISO 7380, DIN 965, ISO 14580, ISO 7089) and rules of thumb, nothing is taken from
+KiCad's files. They have the licence of this program.
+
+```sh
+cargo run --release -p xtask --features pack -- standard
 ```
 
 ## Parts made from data sheets

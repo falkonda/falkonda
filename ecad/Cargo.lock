@@ -2534,6 +2534,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "ecad-standard"
+version = "0.2.0"
+dependencies = [
+ "ecad-draft",
+ "ecad-library",
+ "ecad-sexpr",
+]
+
+[[package]]
 name = "ecad-step"
 version = "0.2.0"
 dependencies = [
@@ -6969,6 +6978,7 @@ dependencies = [
  "ecad-renew",
  "ecad-sexpr",
  "ecad-solid",
+ "ecad-standard",
  "rayon",
  "resvg",
  "serde_json",
