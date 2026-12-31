@@ -151,10 +151,10 @@ fn maker(head: &str) -> &'static str {
         () if has(&["lecroy"]) => "LeCroy",
         () if has(&["model number,sds", "siglent"]) => "Siglent",
         () if has(&["infiniium", "keysight", "agilent", "x-axis,"]) => "Keysight",
-        () if has(&["tektronix", "model,mdo", "model,mso", "model,dpo", "model,tbs", "model,tds", "firmware version,fv"]) => "Tektronix",
+        () if has(&["tektronix", "pt fmt,", "yzero,", "probe atten,", "model,mdo", "model,mso", "model,dpo", "model,tbs", "model,tds", "firmware version,fv"]) => "Tektronix",
         () if has(&["\nin s,", "ch1 in v", "c1 in v", "signalresolution", "hardwarexstart"]) || small.starts_with("in s,") => "Rohde & Schwarz",
         () if has(&["#channel:", "#clock="]) => "Hantek",
-        () if has(&["rigol", "number of data points", "x,ch", "tinc =", "increment,", "\nsecond,volt"]) => "Rigol",
+        () if has(&["rigol", "number of data points", "x,ch", "time(s),ch1v", "tinc =", "increment,", "\nsecond,volt"]) => "Rigol",
         () if has(&["time,channel ", "time;channel ", "time, channel "]) => "PicoScope",
         () if has(&["trigger [s],", "time [s],", "time[s],"]) => "Saleae",
         () if has(&["memory length", "gds-"]) => "GW Instek",
@@ -424,7 +424,7 @@ fn evened(times: Vec<f64>, known: Option<f64>) -> Times {
     // Times before and after a power of ten have digits of another worth.
     let same = times.windows(2).filter(|w| w[1] == w[0]).count();
     let longest = times.windows(2).map(|w| w[1] - w[0]).fold(0.0, f64::max);
-    let coarse = if 2 * same > count { COARSE * longest } else if digit > 1.5 * step { COARSE * digit } else { 0.6 * step };
+    let coarse = if 2 * same > count { COARSE * longest } else if digit > 1.5 * step { COARSE * digit } else if count > 50 { 0.6 * step } else { 0.01 * step };
     if let Some(known) = known
         && (known / step - 1.0).abs() < 0.01
         && off(known) < coarse

@@ -72,7 +72,7 @@ pub fn read(text: &str) -> Result<Measured, String> {
             "$upscope" => drop(scopes.pop()),
             "$var" => {
                 let [kind, wide, short, name, more @ ..] = &own[..] else { return Err("A signal of this file has no name.".into()) };
-                let wide: usize = wide.parse().map_err(|_| format!("{name} has no width."))?;
+                let wide: usize = wide.parse().map_err(|_| format!("The signal {name} of this file has no width."))?;
                 let is_real = matches!(*kind, "real" | "realtime");
                 let count = if is_real { 1 } else { wide };
                 if signals.len() + count > MOST {

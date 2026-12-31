@@ -16,7 +16,12 @@ const OVER: f64 = 0.4;
 const ALIKE: f64 = 0.75;
 const NAMED: f64 = 0.4;
 /// Places that are as good as the best one, if a signal repeats.
-const EQUAL: f64 = 0.02;
+const EQUAL: f64 = 0.002;
+/// Those that are looked at closely: so near to the best one at the first look, and so many.
+const CLOSE: f64 = 0.1;
+const TRIED: usize = 24;
+/// What it costs if a gain is off by a factor of 2.7 from what probes do.
+const ODD: f64 = 0.05;
 /// Points of each curve that the exact place is found with.
 const POINTS: usize = 40_000;
 /// A curve that moves less than this many volts, and this part of its height, stands still.
@@ -262,7 +267,7 @@ impl Close<'_> {
 }
 
 /// The least of a function around a place: first in steps, then by the golden section.
-fn least(at: f64, wide: f64, steps: i32, of: &(dyn Fn(f64) -> f64 + Sync)) -> f64 {
+pub(crate) fn least(at: f64, wide: f64, steps: i32, of: &(dyn Fn(f64) -> f64 + Sync)) -> f64 {
     let places: Vec<f64> = (-steps..=steps).map(|i| at + wide * f64::from(i) / f64::from(steps)).collect();
     let values: Vec<f64> = places.par_iter().map(|x| of(*x)).collect();
     // Of equal ones the one that is nearest.
@@ -371,6 +376,19 @@ pub fn line_up(measured: &Measured, signals: &[Simulated], told: &[(usize, usize
     Ok(fit)
 }
 
+struct Place {
+    sum: f64,
+    /// Pieces that both have in common.
+    over: f64,
+    place: usize,
+    taken: Vec<(usize, usize)>,
+}
+
+fn thinned(all: Vec<(f64, f64)>) -> Vec<(f64, f64)> {
+    let step = all.len().div_ceil(8_000).max(1);
+    all.into_iter().step_by(step).collect()
+}
+
 struct Rough {
     shift: f64,
     pace: f64,
@@ -447,7 +465,7 @@ fn rough(
             }
         }
         let shift_of = |place: usize| from + (place as f64 - (count as f64 - 1.0)) * step - pace * first;
-        let judged: Vec<(f64, f64, usize, Vec<(usize, usize)>)> = places.par_iter().map(|place| {
+        let judged: Vec<Place> = places.par_iter().flat_map_iter(|place| {
             let shift = shift_of(*place);
             let mut pairs: Vec<(f64, usize, usize)> = Vec::new();
             let mut over = 0.0;
@@ -468,33 +486,59 @@ fn rough(
             }
             // The best pairs first, each channel and each signal once.
             pairs.sort_by(|a, b| b.0.total_cmp(&a.0));
-            let mut taken: Vec<(usize, usize)> = Vec::new();
-            let mut sum = 0.0;
-            for (r, c, s) in pairs {
-                if r > NAMED && taken.iter().all(|t| t.0 != c && t.1 != s) {
-                    taken.push((c, s));
-                    sum += r;
+            let choose = |not: Option<(usize, usize)>| {
+                let mut taken: Vec<(usize, usize)> = Vec::new();
+                let mut sum = 0.0;
+                for (r, c, s) in pairs.iter().filter(|p| Some((p.1, p.2)) != not) {
+                    if *r > NAMED && taken.iter().all(|t| t.0 != *c && t.1 != *s) {
+                        taken.push((*c, *s));
+                        sum += r;
+                    }
                 }
-            }
-            (sum, over, *place, taken)
+                Place { sum, over, place: *place, taken }
+            };
+            // Signals of one circuit are often alike, so each is tried with its next best one as well.
+            let first = choose(None);
+            let others: Vec<Place> = first.taken.iter().map(|t| choose(Some(*t))).collect();
+            std::iter::once(first).chain(others).collect::<Vec<_>>()
         }).collect();
-        let top = judged.iter().map(|j| j.0).fold(0.0, f64::max);
+        let top = judged.iter().map(|j| j.sum).fold(0.0, f64::max);
         if top <= 0.0 {
             continue;
         }
+        let mut good: Vec<&Place> = judged.iter().filter(|j| j.sum > top * (1.0 - CLOSE)).collect();
+        good.sort_by(|a, b| b.sum.total_cmp(&a.sum));
+        let latest = good.iter().max_by_key(|g| g.place).copied();
+        good.truncate(TRIED);
+        good.extend(latest);
+        let within = (first, first + step / pace * count as f64);
+        // Looked at closely: what each leaves unexplained, and whether the heights make sense.
+        let costs: Vec<f64> = good.par_iter().map(|g| {
+            let near = Close { pairs: g.taken.iter().map(|(c, s)| (thinned(points(&measured.channels[*c].curve, within)), &signals[*s].curve)).collect() };
+            let shift = least(shift_of(g.place), 1.5 * step, 12, &|x| near.rest(x, pace, within));
+            let odd = |((points, signal), (c, _)): (&(Vec<(f64, f64)>, &Curve), &(usize, usize))| {
+                let gain = line(points, signal, shift, pace).solve().0;
+                let from = |probe: f64| (gain / probe).max(1e-9).ln().abs();
+                let off = [0.01, 0.1, 1.0, 10.0, 100.0].into_iter().map(from).fold(f64::INFINITY, f64::min);
+                if measured.channels[*c].unit == Unit::Volts { ODD * off.min(1.0) } else { 0.0 }
+            };
+            let missing = (live.len() - g.taken.len()) as f64;
+            near.rest(shift, pace, within) + missing + near.pairs.iter().zip(&g.taken).map(odd).sum::<f64>()
+        }).collect();
+        let least_cost = costs.iter().copied().fold(f64::INFINITY, f64::min);
         // Of equally good ones that with the most in common, then the last one, when all has settled.
-        let equal: Vec<&(f64, f64, usize, Vec<(usize, usize)>)> = judged.iter().filter(|j| j.0 > top * (1.0 - EQUAL)).collect();
-        let most = equal.iter().map(|j| j.1).fold(0.0, f64::max);
-        let Some(chosen) = equal.iter().filter(|j| j.1 > 0.98 * most).max_by_key(|j| j.2) else { continue };
-        let mut near: Vec<usize> = equal.iter().map(|j| j.2.abs_diff(chosen.2)).filter(|d| *d > 2).collect();
+        let equal: Vec<&Place> = good.iter().zip(&costs).filter(|(_, c)| **c < 1.1 * least_cost + EQUAL).map(|(g, _)| *g).collect();
+        let most = equal.iter().map(|j| j.over).fold(0.0, f64::max);
+        let Some(chosen) = equal.iter().filter(|j| j.over > 0.98 * most).max_by_key(|j| j.place) else { continue };
+        let mut near: Vec<usize> = equal.iter().map(|j| j.place.abs_diff(chosen.place)).filter(|d| *d > 2).collect();
         near.sort_unstable();
         let score = top / live.len() as f64;
         let rough = Rough {
-            shift: shift_of(chosen.2),
+            shift: shift_of(chosen.place),
             step,
-            pairs: chosen.3.clone(),
+            pairs: chosen.taken.clone(),
             repeats: near.first().map(|d| *d as f64 * step),
-            within: (first, first + step / pace * count as f64),
+            within,
             pace,
         };
         if best.as_ref().is_none_or(|b| score > b.0 + 0.1) {

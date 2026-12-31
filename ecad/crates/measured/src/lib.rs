@@ -2,7 +2,9 @@
 //! ([`open`]), lined up with simulated curves by themselves ([`line_up`]), compared in numbers ([`shape`]), and the
 //! likely reason for a difference is told ([`why`]). Buses are read out as text ([`bus`]).
 
+pub mod beside;
 pub mod bus;
+pub mod cause;
 mod curve;
 pub mod line_up;
 mod open;
