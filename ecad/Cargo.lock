@@ -1822,6 +1822,7 @@ dependencies = [
  "ecad-fill",
  "ecad-import",
  "ecad-pads",
+ "ecad-pcad",
  "ecad-schematic",
  "ecad-sexpr",
 ]

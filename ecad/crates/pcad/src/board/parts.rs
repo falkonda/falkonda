@@ -149,7 +149,8 @@ impl<'a> Converter<'a> {
                         f.drawings.extend(shape::stroke(d).map(|g| Drawing::line(g, shape::width(d), layer)));
                     }
                     "pcbpoly" | "poly" => f.drawings.extend(shape::area(d).map(|c| Drawing::filled(Geometry::Polygon(c), layer))),
-                    "polykeepout" => f.zones.extend(self.keepout(d, self.barred(layer))),
+                    "polykeepout" if !layer.is_copper() => *self.unknown.entry(OTHER_KEEPOUTS.to_owned()).or_default() += 1,
+                    "polykeepout" => f.zones.extend(self.keepout(d, LayerSet::of(&[layer]))),
                     "polycutout" if layer == Layer::EDGE => {
                         let ring = d.get("pcbpoly").or(d.get("poly")).and_then(shape::area);
                         f.drawings.extend(ring.map(|c| Drawing::line(Geometry::Polygon(c), 50_000, layer)));
@@ -201,13 +202,14 @@ impl<'a> Converter<'a> {
     fn place(&mut self, f: &mut Footprint, p: &'a Node, part: Option<&Listed>, sides: &Sides) {
         let back = p.is("isflipped");
         f.position = p.place();
-        f.angle = shape::angle(p);
         f.locked = p.is("isfixed");
+        f.angle = shape::angle(p);
         if back {
             // Theirs are turned over from left to right, ours from top to bottom.
             f.flip(sides);
             f.angle = (f.angle + Angle(180.0)).normalized();
         }
+
         let angle = f.angle;
         f.texts.iter_mut().chain(f.fields.iter_mut().map(|f| &mut f.text)).for_each(|t| t.angle = (t.angle + angle).normalized());
         // The part says anew where the texts of its attributes are, by where they are seen from it.
@@ -272,15 +274,13 @@ impl<'a> Converter<'a> {
         }
     }
 
-    /// The copper that an area on a layer keeps free.
-    pub fn barred(&self, layer: Layer) -> LayerSet {
-        if layer.is_copper() { LayerSet::of(&[layer]) } else { self.layers.all_copper() }
-    }
-
     pub fn style(&self, n: &Node) -> text::Letters {
         self.letters.get(n.word("textstyleref")).cloned().unwrap_or_default()
     }
 }
+
+/// Said of keepouts that are only for the printed letters.
+pub const OTHER_KEEPOUTS: &str = "keepout on a layer without copper";
 
 /// What vias are called until their pads are known.
 const VIA: &str = "\u{1}via";

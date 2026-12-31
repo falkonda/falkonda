@@ -1,6 +1,5 @@
 //! Tracks, vias, lines, texts and dimensions that belong to no part.
 
-use super::layers::Kind;
 use super::{Converter, said};
 use crate::names::plain;
 use crate::shape::{self, ERROR};
@@ -77,7 +76,9 @@ impl<'a> Converter<'a> {
             self.board.drawings.push(Drawing::line(g, width.clamp(10_000, 200_000), layer));
             return;
         }
-        if !layer.is_copper() || net == 0 {
+        // A file without nets has its tracks without them.
+        if !layer.is_copper() || (net == 0 && self.board.nets.len() > 1) {
+
             self.board.drawings.push(Drawing::line(g, width, layer));
             return;
         }
@@ -114,7 +115,8 @@ impl<'a> Converter<'a> {
         let largest = here.iter().map(|h| h.1).max().unwrap_or(0);
         let usual = if here[0].1 > 0 { here[0].1 } else { largest };
         let hole = style.hole.max(1_000);
-        let is_open = |n: i64| style.on(n, Kind::Other).is_some_and(|f| f.copper.is_some());
+        let is_open = |n: i64| style.is_open(n);
+
         self.board.vias.push(Via {
             position,
             hole,

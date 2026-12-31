@@ -67,7 +67,11 @@ fn import_board(name: &str, mut c: board::Converted) -> Import {
             out.severities.push((kind.to_owned(), Severity::Ignore));
         }
     }
+    // It does not measure how much solder mask is left between openings.
+    out.severities.push(("solder_mask_bridge".to_owned(), Severity::Warning));
     out.rules.minimum.allow_present(&c.board);
+    out.rules.minimum.track_width = c.board.tracks.iter().map(|t| t.width).min().filter(|w| *w < 200_000);
+
     out.board = Some(c.board);
     out.report.append(c.report);
     out

@@ -74,7 +74,11 @@ pub fn read(path: &Path) -> io::Result<Option<Import>> {
     if let Some(design) = ecad_cadstar::import(&name, &data) {
         return Ok(Some(design));
     }
-    let trouble = ecad_pads::trouble(&data).or_else(|| ecad_diptrace::trouble(&data));
+    if let Some(design) = ecad_pcad::import(&name, &data) {
+        return Ok(Some(design));
+    }
+    let trouble = ecad_pads::trouble(&data)
+.or_else(|| ecad_diptrace::trouble(&data));
     if let Some(why) = trouble.or_else(|| ecad_cadstar::trouble(&data)) {
         return Err(io::Error::other(why));
     }

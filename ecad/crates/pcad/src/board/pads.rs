@@ -89,6 +89,12 @@ impl Style {
         planes.find_map(|c| self.on(c.number, c.kind)?.reach)
     }
 
+    /// Whether the solder mask is open over it. Without a shape of its own it is, unless the style
+    /// says that nothing is there.
+    pub fn is_open(&self, number: i64) -> bool {
+        !self.on(number, Kind::Other).is_some_and(|f| f.reach == Some(Reach::Never))
+    }
+
     pub fn is_apart(&self) -> bool {
         self.layers.values().any(|f| f.is_apart)
     }
@@ -225,7 +231,8 @@ fn openings(style: &Style, pad: &mut Pad, copper: &[(Layer, &Copper)]) -> Vec<Pa
         let Some((_, own)) = copper.iter().find(|c| c.0 == outer) else { continue };
         let mut open = |(number, layer): (i64, Layer), margin: fn(&mut Pad) -> &mut Option<Nm>, usual: bool| {
             let Some(wanted) = style.copper(number, Kind::Other) else {
-                if usual {
+                if usual && style.is_open(number) {
+
                     pad.layers.insert(layer);
                 }
                 return;

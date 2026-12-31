@@ -1,7 +1,9 @@
 //! Poured copper, planes, areas that forbid something, and places where nets are joined on purpose.
 
 use super::layers::Kind;
+use super::parts::OTHER_KEEPOUTS;
 use super::{Converter, said};
+
 use crate::shape::{self, ERROR};
 use crate::tree::Node;
 use ecad_geom::{Chain, Geometry, Nm, Pt, pt};
@@ -108,17 +110,30 @@ impl<'a> Converter<'a> {
             let text = "Copper areas that run over other nets in the original, as something was moved after they were poured. They are poured anew here";
             self.report.item(Level::Changed, text, zone);
         }
-        for (k, layer) in self.drawn_on("polykeepout").into_iter().chain(self.drawn_all("polykeepout").into_iter().map(|k| (k, Layer::CMTS))) {
-            let zone = self.keepout(k, self.barred(layer));
-            self.board.zones.extend(zone);
+        let all = self.layers.all_copper();
+        let mut keepouts: Vec<(&Node, LayerSet)> = Vec::new();
+        for name in ["polykeepout", "linekeepout"] {
+            keepouts.extend(self.drawn_all(name).into_iter().map(|k| (k, all)));
+            for (k, layer) in self.drawn_on(name) {
+                if layer.is_copper() {
+                    keepouts.push((k, LayerSet::of(&[layer])));
+                } else {
+                    *self.unknown.entry(OTHER_KEEPOUTS.to_owned()).or_default() += 1;
+                }
+            }
         }
-        for (k, layer) in self.drawn_on("linekeepout") {
+        for (k, layers) in keepouts {
+            if k.name == "polykeepout" {
+                let zone = self.keepout(k, layers);
+                self.board.zones.extend(zone);
+                continue;
+            }
             // As wide as the thinnest line, which is enough for no track to get across.
             let points: Vec<Pt> = k.all("pt").map(Node::point).collect();
             let [a, b, ..] = points[..] else { continue };
             for p in &outline::stroke(&Geometry::Line(a, b), 100_000).polygons {
                 let what = Keepout { tracks: true, vias: true, ..NO_COPPER };
-                self.board.zones.push(Zone { keepout: Some(what), ..Zone::new(outline::chains(p), self.barred(layer)) });
+                self.board.zones.push(Zone { keepout: Some(what), ..Zone::new(outline::chains(p), layers) });
             }
         }
         for (k, layer) in self.drawn_on("polycutout") {

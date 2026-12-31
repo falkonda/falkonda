@@ -51,7 +51,15 @@ pub fn convert(root: &Node) -> Converted {
     c.ties();
     c.copper();
     c.dimensions();
-    let rules = c.rules();
+    let had_nets = c.board.nets.len() > 1;
+    let found = c.board.find_nets();
+    if found > 0 {
+        let text = if had_nets { "Copper without a net that joins pads without one. These are nets now, with a name like Net-(R1-Pad1)" } else { "The file has no nets. What copper joins is one net now, with a name like Net-(R1-Pad1)" };
+        c.report.item(Level::Changed, text, format!("{found} nets"));
+    }
+
+    let rules
+ = c.rules();
     c.untold();
     Converted { board: c.board, rules, report: c.report }
 }
@@ -151,6 +159,7 @@ impl<'a> Converter<'a> {
         }
         for (name, count) in std::mem::take(&mut self.unknown) {
             let (level, text) = match name.as_str() {
+                parts::OTHER_KEEPOUTS => (Level::Info, "Areas that keep printed letters away, which our boards do not have"),
                 n if MARKS.contains(&n) => (Level::Info, "Points for machines and errors, which our boards do not have"),
                 "table" | "metafile" | "detail" | "diagram" => (Level::Lost, "Tables and pictures"),
                 "room" => (Level::Lost, "Rooms, which say where parts are to be placed"),

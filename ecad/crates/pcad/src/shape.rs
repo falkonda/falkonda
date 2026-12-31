@@ -17,8 +17,11 @@ pub fn degrees(n: &Node, name: &str) -> f64 {
     n.get(name).map_or(0.0, |a| a.number(0))
 }
 
+/// How far something is turned as one sees it from the front. What is on the back is turned first and
+/// then mirrored.
 pub fn angle(n: &Node) -> Angle {
-    Angle(degrees(n, "rotation")).normalized()
+    let turn = degrees(n, "rotation");
+    Angle(if n.is("isflipped") { -turn } else { turn }).normalized()
 }
 
 fn on_circle(center: Pt, radius: f64, degrees: f64) -> Pt {
