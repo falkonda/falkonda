@@ -7,7 +7,7 @@ use ecad_app::input::Key;
 use ecad_board::Board;
 
 /// Six lights in two strings, in a heap on a round board, a track between two of them, and a capacitor in the middle.
-fn person() -> Person {
+pub fn person() -> Person {
     let light = |i: usize| {
         let net = |n: usize| if n == 0 { "+12V".to_owned() } else { format!("S{}_{n}", i / 3) };
         format!(

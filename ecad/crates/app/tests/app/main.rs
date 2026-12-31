@@ -45,6 +45,7 @@ mod live;
 mod looking;
 mod loose;
 mod make;
+mod metal;
 mod many;
 mod make_part;
 mod newer;

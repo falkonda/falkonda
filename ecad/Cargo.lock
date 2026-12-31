@@ -1009,6 +1009,7 @@ dependencies = [
  "ecad-mate",
  "ecad-mend",
  "ecad-merge",
+ "ecad-metal",
  "ecad-migrate",
  "ecad-neat",
  "ecad-noise",

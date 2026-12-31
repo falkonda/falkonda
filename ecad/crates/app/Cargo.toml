@@ -13,6 +13,7 @@ path = "src/main.rs"
 [dependencies]
 dunce.workspace = true
 ecad-arrange.workspace = true
+ecad-metal.workspace = true
 ecad-pattern.workspace = true
 ecad-autoroute.workspace = true
 ecad-advice.workspace = true

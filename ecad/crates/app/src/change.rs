@@ -354,6 +354,8 @@ impl Document {
             ecad_finish::keep_sizes(&self.board, &path)?;
             ecad_finish::keep(Arc::make_mut(&mut self.board), &path)?;
         }
+        // The rules of a board on aluminium come and go with it.
+        ecad_metal::keep(&self.board, &path)?;
         self.versions.stamp = Stamp::of(&path);
         self.versions.saved = Saved::At(self.versions.now);
         Ok(())
