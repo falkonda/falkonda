@@ -5,7 +5,8 @@
 //! first, and `ffmpeg` in the PATH, and itself `--features pictures`. A scene is a line with a name in brackets, the board, the size of the window and which
 //! piece of it shows, all in points, then lines with steps for the example `shot`. A line `film` among them begins a film.
 //! Every picture is 1440 pixels wide, and a film is `NAME.mp4`, with `NAME-still.webp` until it plays and the moving
-//! `NAME.webp` for GitHub, which plays no films.
+//! `NAME.webp` for GitHub, which plays no films. `still 7` takes the still from second 7 instead of the end. `pictures film FILE NAME` makes
+//! the three files out of a film that was recorded elsewhere.
 
 use std::error::Error;
 use std::fs;
@@ -27,6 +28,8 @@ struct Scene {
     /// What happens before the film, or all of it for a picture.
     before: Vec<String>,
     film: Option<Vec<String>>,
+    /// From which second of the film the picture is that shows until it plays, if not the last one.
+    still: Option<String>,
 }
 
 /// Pixels of the window for each point, before the picture is made smaller.
@@ -36,6 +39,9 @@ const WIDTH: u32 = 1440;
 const FILM: [u32; 2] = [960, 600];
 
 pub fn make(root: &Path, args: &[&str]) -> Outcome<()> {
+    if let ["film", made, name] = args {
+        return film(Path::new(made), &root.join("docs/pictures").join(name), None);
+    }
     let [boards, names @ ..] = args else { return Err("usage: xtask pictures BOARDS [NAME...]".into()) };
     let boards = dunce::canonicalize(boards)?;
     let folder = root.join("docs/pictures");
@@ -80,12 +86,14 @@ fn scenes(text: &str) -> Outcome<Vec<Scene>> {
                 return Err(format!("{name}: the piece is larger than the window").into());
             }
             let (name, board) = (name.to_owned(), board.to_owned());
-            all.push(Scene { name, board, window: [w, h], piece, before: Vec::new(), film: None });
+            all.push(Scene { name, board, window: [w, h], piece, before: Vec::new(), film: None, still: None });
             continue;
         }
         let scene = all.last_mut().ok_or("a step before the first scene")?;
         if line == "film" {
             scene.film = Some(Vec::new());
+        } else if let Some(second) = line.strip_prefix("still ") {
+            scene.still = Some(second.to_owned());
         } else {
             scene.film.as_mut().unwrap_or(&mut scene.before).extend(steps(line));
         }
@@ -136,27 +144,40 @@ fn take(root: &Path, boards: &Path, folder: &Path, scene: &Scene) -> Outcome<()>
     }
     run(&mut shot)?;
 
-    let cut = if scene.film.is_some() { String::new() } else { format!("crop={}:{}:{}:{},", w * SCALE, h * SCALE, x * SCALE, y * SCALE) };
-    let smaller = format!("{cut}scale={WIDTH}:-2:flags=lanczos");
-    let to = |end: &str| folder.join(format!("{}{end}", scene.name));
-    let ffmpeg = |filter: &str, more: &[&str], to: &Path| {
-        // A film stands at its end until it plays: that is what the page is about.
-        let from: &[&str] = if scene.film.is_some() && more.contains(&"-frames:v") { &["-sseof", "-0.12"] } else { &[] };
-        run(Command::new("ffmpeg").args(["-y", "-loglevel", "error"]).args(from).arg("-i").arg(&made).args(["-vf", filter]).args(more).arg(to))
-    };
-    let still = ["-frames:v", "1", "-c:v", "libwebp", "-quality", "86"];
+    let to = folder.join(&scene.name);
     if scene.film.is_some() {
-        let film = ["-c:v", "libx264", "-preset", "veryslow", "-crf", "24", "-pix_fmt", "yuv420p", "-movflags", "+faststart", "-an"];
-        ffmpeg(&smaller, &film, &to(".mp4"))?;
-        ffmpeg(&smaller, &still, &to("-still.webp"))?;
-        let frames = room.join("frames");
-        fs::create_dir_all(&frames)?;
-        ffmpeg("fps=12,scale=960:-2:flags=lanczos", &[], &frames.join("%05d.png"))?;
-        fs::write(to(".webp"), moving(&frames)?)?;
+        film(&made, &to, scene.still.as_deref())?;
     } else {
-        ffmpeg(&smaller, &still, &to(".webp"))?;
+        let smaller = format!("crop={}:{}:{}:{},{}", w * SCALE, h * SCALE, x * SCALE, y * SCALE, smaller());
+        ffmpeg(&[], &made, &smaller, &STILL, &to.with_extension("webp"))?;
     }
     fs::remove_dir_all(&room)?;
+    Ok(())
+}
+
+const STILL: [&str; 6] = ["-frames:v", "1", "-c:v", "libwebp", "-quality", "86"];
+
+fn smaller() -> String {
+    format!("scale={WIDTH}:-2:flags=lanczos")
+}
+
+fn ffmpeg(from: &[&str], made: &Path, filter: &str, more: &[&str], to: &Path) -> Outcome<()> {
+    run(Command::new("ffmpeg").args(["-y", "-loglevel", "error"]).args(from).arg("-i").arg(made).args(["-vf", filter]).args(more).arg(to))
+}
+
+/// The three files of a film, out of one that was recorded: here, or elsewhere, such as in a browser.
+fn film(made: &Path, to: &Path, still: Option<&str>) -> Outcome<()> {
+    let film = ["-c:v", "libx264", "-preset", "veryslow", "-crf", "24", "-pix_fmt", "yuv420p", "-movflags", "+faststart", "-an"];
+    ffmpeg(&[], made, &smaller(), &film, &to.with_extension("mp4"))?;
+    // It stands at its end until it plays: that is what the page is about.
+    let from = still.map_or(["-sseof", "-0.12"], |second| ["-ss", second]);
+    let name = to.file_name().ok_or("a film has a name")?.to_string_lossy();
+    ffmpeg(&from, made, &smaller(), &STILL, &to.with_file_name(format!("{name}-still.webp")))?;
+    let frames = std::env::temp_dir().join(format!("falkonda-frames-{}-{name}", std::process::id()));
+    fs::create_dir_all(&frames)?;
+    ffmpeg(&[], made, "fps=12,scale=960:-2:flags=lanczos", &[], &frames.join("%05d.png"))?;
+    fs::write(to.with_extension("webp"), moving(&frames)?)?;
+    fs::remove_dir_all(&frames)?;
     Ok(())
 }
 
@@ -194,14 +215,15 @@ mod tests {
 
     #[test]
     fn a_scene_is_read() {
-        let all = scenes("# words\n[a] x/x.kicad_pcb 1280x800 160,100\nbutton \"Route all\" wait 1\nfilm\nclick\n[b] - 960x600 0,0,480,300\n").unwrap();
+        let all = scenes("# words\n[a] x/x.kicad_pcb 1280x800 160,100\nbutton \"Route all\" wait 1\nfilm\nclick\nstill 0.5\n[b] - 960x600 0,0,480,300\n").unwrap();
         assert_eq!(all[0].before, ["button", "Route all", "wait", "1"]);
         assert_eq!((all[0].piece, all[0].film.as_deref()), ([160, 100, 960, 600], Some(&["click".to_owned()][..])));
+        assert_eq!(all[0].still.as_deref(), Some("0.5"));
         assert_eq!((all[1].piece, &all[1].film), ([0, 0, 480, 300], &None));
         assert!(scenes("[a] - 960x600 10,0").is_err());
     }
 
-    /// The scenes that the repository has can be read, and all they make is there.
+/// The scenes that the repository has can be read, and all they make is there.
     #[test]
     fn every_scene_has_its_picture() {
         let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs/pictures");

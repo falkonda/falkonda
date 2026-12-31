@@ -5,7 +5,7 @@ what goes in and what comes out, and Falkonda works out the rest.
 
 *This page comes with the next version.*
 
-![Three finished supplies are compared, and one goes on the page](../pictures/supply-designer.webp)
+![Finished supplies are compared, and one goes on the page](../pictures/supply-designer.webp)
 
 ## Let it work one out
 

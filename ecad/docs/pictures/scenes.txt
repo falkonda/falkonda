@@ -14,6 +14,12 @@ at 500 460
 film
 wait 0.4 shift key b up wait 0.4 type 12V wait 0.2 type " to " wait 0.2 type 3.3V wait 0.2 type " 1A" sleep 2 wait 1.4 key enter sleep 1 glide 340 250 0.6 click sleep 1 wait 0.6 glide 766 144 0.8 click sleep 1 wait 2.5
 
+[supply-designer] empty/lamp.kicad_sch 960x600 0,0
+at 500 420
+still 7
+film
+wait 0.4 ctrl key k up wait 0.4 type "supply d" wait 0.7 key enter wait 0.8 type 12V wait 0.2 type " to " wait 0.2 type 5V wait 0.2 type " 3A" wait 1.6 key down wait 1.2 key down wait 1.2 key up wait 0.8 key enter sleep 1 glide 340 250 0.6 click sleep 1 wait 2.5
+
 [what-a-chip-needs] empty/lamp.kicad_sch 960x600 0,0
 at 500 420
 film
@@ -31,6 +37,7 @@ film
 wait 0.4 glide 200 235 0.7 press glide 200 262 0.4 release wait 0.3 type 220uF wait 0.3 key enter wait 1.5
 
 [find-and-replace] pic_programmer/pic_programmer.kicad_sch 960x600 0,0
+still 3.6
 at 480 500
 film
 wait 0.4 ctrl key h up wait 0.4 type V wait 0.1 type P wait 0.1 type P sleep 1 wait 0.5 key tab type V wait 0.1 type C wait 0.1 type C wait 0.1 type P sleep 1 wait 0.8 glide 836 557 0.8 click sleep 1 wait 1.5

@@ -14,7 +14,7 @@ beside the soldering iron.
 
 ## Solder with it
 
-1. Click a line, such as *14 × 100 nF*. All its places light up.
+1. Click a line, such as *8 × 100nF*. All its places light up.
 2. Put these parts on, then tick the first box: placed.
 3. Solder them, and tick the second box. *Done, next* ticks the line and goes to the next one.
 

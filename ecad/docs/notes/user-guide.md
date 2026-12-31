@@ -55,7 +55,8 @@ Traps:
 - The moving WebP is made by `moving.rs`: only blocks that changed are sent, always against the picture they were sent from. ffmpeg's own leaves ghosts.
 - A film with a running simulation is recorded alone, with nothing else on the machine: it runs in real time, and under load it stands still.
 - Look at each film after it was made (a sheet of six of its pictures is enough). A renamed button leaves a film in which nothing happens, and no error.
-- A film that ends on an empty page or a closed dialog needs a still from its middle, made by hand with `ffmpeg -ss`: `find-and-replace` has one.
+- A film that ends on an empty page or a closed dialog has a line `still 7` in its scene: the still is then from second 7.
+- What a browser shows, such as `soldering-page`, is recorded by hand with its own means and handed over: `xtask pictures film FILE NAME`.
 
 The older ones:
 
