@@ -50,10 +50,14 @@ pub(super) fn film(does: Does) -> Option<(f32, &'static str, Draw)> {
             "Clocks that ring, the resistor that calms them, and what is too loud for a radio.",
             signals,
         ),
+        Command::Returns => {
+            (4.8, "It comes back below the track, or goes around a gap there.", returns)
+        }
         Command::What => (3.4, "Point at something and ask why it is like that.", what),
         Command::Space => (4.0, "Turn it with the mouse.", space),
         Command::Live => (4.6, "Press its buttons and see what happens.", live),
         Command::Simulate => (3.6, "The brighter, the hotter.", heat),
+        Command::Differs => (3.8, "Both versions run, and it says what is different.", versions),
         Command::FirstOn => (4.4, "Measure where it says. If it is wrong, it names the part.", first_on),
         Command::Broken => (4.6, "One part after the other breaks, and the list says what happens then.", broken),
         Command::Plots => (3.8, "Click a wire to see its voltage.", plots),
@@ -669,6 +673,46 @@ fn signals(s: &mut Stage) {
     }
 }
 
+/// The place that a part of a way is behind of.
+fn along(way: &[At], part: f32) -> At {
+    let far = |w: &[At]| (w[1][0] - w[0][0]).hypot(w[1][1] - w[0][1]);
+    let mut left = part * way.windows(2).map(far).sum::<f32>();
+    for w in way.windows(2) {
+        let l = far(w);
+        if left <= l {
+            return mix(w[0], w[1], left / l.max(1e-6));
+        }
+        left -= l;
+    }
+    way[way.len() - 1]
+}
+
+/// A current and its way back, first around a gap in the ground, then without one.
+fn returns(s: &mut Stage) {
+    let is_whole = s.t > 2.6;
+    let ground = layer(Layer::B_CU);
+    s.field([10.0, 10.0], [130.0, 92.0], 3.0, ground.fade(0.28));
+    if !is_whole {
+        s.field([66.0, 10.0], [74.0, 70.0], 0.0, theme::GROUND);
+    }
+    let (a, b) = ([22.0, 30.0], [118.0, 30.0]);
+    let around = [b, [82.0, 34.0], [78.0, 72.0], [70.0, 79.0], [62.0, 72.0], [58.0, 34.0], a];
+    let back: &[At] = if is_whole { &[b, a] } else { &around };
+    s.line(back, 9.0, ground.fade(0.45));
+    s.line(&[a, b], 3.0, front());
+    s.pad(a, front());
+    s.pad(b, front());
+    for i in 0..9 {
+        let part = (s.t / 2.4 + i as f32 / 9.0).fract();
+        if i % 2 == 0 {
+            s.dot(along(&[a, b], part), 1.9, theme::TEXT);
+        }
+        let mut p = along(back, part);
+        p[1] += if is_whole { 7.0 } else { 0.0 };
+        s.dot(p, 1.7, ground.mix(theme::TEXT, 0.45));
+    }
+}
+
 fn what(s: &mut Stage) {
     let (a, b) = ([18.0, 20.0], [118.0, 44.0]);
     s.line(&bend(a, b), 6.0, front());
@@ -771,6 +815,26 @@ fn heat(s: &mut Stage) {
     }
     let degrees = 25.0 + 43.0 * warm;
     s.words([52.0, 78.0], &format!("{degrees:.0} °C"), 11.0, theme::TEXT);
+}
+
+/// The same board twice, and one of them stays cooler.
+fn versions(s: &mut Stage) {
+    let warm = s.since(0.4, 1.6);
+    let (hot, mild) = (Color::hex(0xFFD35A), Color::hex(0xD0402A));
+    for (x, name, most) in [(36.0, "Before", 43.0), (100.0, "Now", 19.0)] {
+        board(s, [[x - 26.0, 18.0], [x + 26.0, 62.0]]);
+        let size = 20.0 * most / 43.0 * (0.4 + 0.6 * warm);
+        for i in (1..=10).rev() {
+            let far = i as f32 / 10.0;
+            s.dot([x, 40.0], size * far, hot.mix(mild, far).fade(0.15 * warm));
+        }
+        s.field([x - 6.0, 34.0], [x + 6.0, 46.0], 1.0, theme::CONTROL);
+        s.words([x - 14.0, 10.0], name, 9.0, theme::QUIET);
+        s.words([x - 14.0, 74.0], &format!("{:.0} °C", 25.0 + most * warm), 11.0, theme::TEXT);
+    }
+    if s.t > 2.4 {
+        s.words([42.0, 88.0], "24 °C cooler", 10.0, theme::TEXT);
+    }
 }
 
 /// The two tips of a meter find a voltage that is wrong, and the part that is the cause lights up.

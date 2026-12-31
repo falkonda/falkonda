@@ -23,6 +23,7 @@ mod erc;
 mod edge;
 mod eye;
 mod noise;
+mod returns;
 mod vna;
 mod fab;
 mod fanout;
@@ -365,6 +366,9 @@ ecad: tools for KiCad boards and schematics
   ecad noise BOARD [NET=MHZ...] which signals and regulators a test house would hear, with which cable, against
                                 FCC and CE limits, and what makes them quieter. An estimate, never a pass
       --all                     each of them, not only the ten loudest
+  ecad returns BOARD [NET...]   where the current of a signal comes back in the copper below: the gaps it has to go
+                                around, what makes them, whether that does harm, and what to do about it
+      --all                     every fast signal, not only those where it does harm
   ecad impedance BOARD [NET|PART...]
                                 whether each chip gets its current without its supply shaking: the
                                 impedance of the supply from 10 kHz to 1 GHz with all capacitors and
@@ -552,6 +556,9 @@ ecad: tools for KiCad boards and schematics
       --git v1.0                since this commit, tag or branch
       --back 3                  since the third of the earlier versions (ecad earlier)
       --all                     also what only looks different, such as a part that moved on its page
+      --does                    also what the new board does differently, powered up in simulation: volts, currents,
+                                start, lights, heat, noise and fast signals. --supply NET=VOLTS, --load NET|PART=AMPS,
+                                --around CELSIUS and --wind M/S tell what it can't know, for both
       --json                    for other programs
   ecad merge BEFORE MINE THEIRS puts what two people changed into MINE, and says where they disagree
       -o FILE                   into this file instead
@@ -815,6 +822,7 @@ pub fn run() -> ExitCode {
         ["eye", board, options @ ..] => eye::run(board, options),
         ["impedance", board, options @ ..] => impedance::run(board, options),
         ["noise", board, options @ ..] => noise::run(board, options),
+        ["returns", board, nets @ ..] => returns::run(board, nets),
         ["vna", board, options @ ..] => vna::run(board, options),
         ["update", schematic, board, options @ ..] => update::run(schematic, board, options),
         ["fill", board, options @ ..] => fill::run(board, options),

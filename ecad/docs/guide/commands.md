@@ -26,6 +26,7 @@ Everything the window does is also a command. `ecad help` lists all of them. The
 | `ecad simulate BOARD` | volts, amps and heat, how long capacitors last; `--lost NET` tells where a supply loses voltage |
 | `ecad simulate SCHEMATIC` | what a circuit does: at rest, over time, at each frequency, with other values or tolerances |
 | `ecad impedance BOARD` | how quiet the supply of each chip is at each frequency, and which capacitor is missing |
+| `ecad returns BOARD [NET]` | where the current of fast signals comes back, and which gaps send it around |
 | `ecad first BOARD` | where to measure on the real board, and what is broken |
 | `ecad broken BOARD` | what happens when each part breaks, and whether your test finds it; `--table` for a spreadsheet |
 | `ecad live BOARD STEP...` | run the board |
@@ -42,7 +43,7 @@ Everything the window does is also a command. `ecad help` lists all of them. The
 | `ecad repeat BOARD U1` | lays all equal circuits out like the finished one that `U1` is in, with their tracks |
 | `ecad replace SCHEMATIC SDA SCL` | find and replace on all sheets, or in the texts of a board |
 | `ecad table SCHEMATIC parts.csv` | all parts with their fields for a spreadsheet; `--from parts.csv --write` takes the changes back |
-| `ecad diff BOARD` | what has changed since the last commit or save, or between two files, in words |
+| `ecad diff BOARD` | what has changed since the last commit or save, or between two files, in words; `--does` also says what the board does differently: volts, heat, start, lights, fast signals |
 | `ecad merge BEFORE MINE THEIRS` | puts the work of two people into one file; `ecad merge --git` teaches git to do it |
 | `ecad remarks PROJECT` | what people say about the design and what is open; also adds, answers and ticks off |
 | `ecad review PROJECT` | the list to go through before a board is made |

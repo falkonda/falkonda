@@ -158,6 +158,7 @@ Small parts that would stand up in the oven: `ecad solder X.kicad_pcb`, and `--f
 `ecad repair X.kicad_pcb` mends what tracks and vias can mend. Before `route`, `drc` lists all connections as missing; that is normal. Connections still open: `route` again with
 more room (a larger `shape`, or more layers). Fast signals (USB, Ethernet, memory): `ecad signals X.kicad_pcb`
 and `ecad eye X.kicad_pcb`; clocks and other logic that ring: `ecad edge X.kicad_pcb`. Antennas: `ecad vna X.kicad_pcb`.
+Fast signals whose current can't come back below them, and what cuts the copper: `ecad returns X.kicad_pcb`.
 Noise against FCC and CE limits: `ecad noise X.kicad_pcb` (an estimate; never call it a pass). If it is over a limit, say so when you hand over, with the net that it
 names, and look at what `advice` proposes for it.
 
