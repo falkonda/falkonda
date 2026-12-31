@@ -3,7 +3,8 @@
 
 use crate::curve::{Curve, Measured, Unit};
 use crate::beside::Compared;
-use crate::line_up::{Fit, Pair, Simulated, least};
+use crate::line_up::{Fit, Pair, Simulated, least, moves};
+use crate::shape::Shape;
 use crate::why::Around;
 use crate::why::with_unit;
 use ecad_simulate::{Case, Circuit, Sources, Study, Vary, node_name};
@@ -120,6 +121,21 @@ fn like(measured: &Measured, signals: &[Simulated], fit: &Fit, pair: &Pair) -> V
     all.into_iter().take_while(|a| a.0 > ALIKE).take(OTHERS).map(|a| a.1).collect()
 }
 
+/// If nothing changes in a circuit, as its supplies are steady, something was measured while it was switched on. Gives that
+/// analysis, with all capacitors empty at first, and its voltages.
+pub fn switched_on(circuit: &Circuit, sources: &Sources, command: &str, signals: &[Simulated]) -> Option<(String, Vec<Simulated>)> {
+    if signals.iter().any(|s| moves(&s.curve)) || command.to_lowercase().contains("uic") {
+        return None;
+    }
+    let command = format!("{command} uic");
+    let study = Study::new(circuit, sources, Some(&command)).ok()?;
+    let names: Vec<String> = signals.iter().map(|s| s.name.clone()).collect();
+    let record = study.run_with(None, &command, &names, &mut |_| true).ok()?;
+    let one = |name: String| Some(Simulated { curve: of_record(&record.axis, &record.curve(&name)?.samples)?, name });
+    let all: Vec<Simulated> = names.into_iter().filter_map(one).collect();
+    all.iter().any(|s| moves(&s.curve)).then_some((command, all))
+}
+
 /// Gives the causes, and what is left with the best of them, as a part of the height.
 fn tried(
     circuit: &Circuit, sources: &Sources, command: &str, measured: &Measured, signals: &[Simulated], fit: &Fit, progress: &(dyn Fn(f64) -> bool + Sync),
@@ -143,7 +159,11 @@ fn tried(
         };
         let points: Vec<(f64, f64)> = (0..POINTS).map(|i| (at(i), channel.at(at(i)) / probe)).collect();
         floor += (noise(channel) / probe / height).powi(2);
-        slip = slip.max((to - from) / 400.0);
+        // A slower edge looks like a later one, by up to as long as it takes. But no turn is taken for the next.
+        let (real, ideal) = (Shape::of(channel, from, to), Shape::of(&signal.curve, fit.shift + fit.pace * from, fit.shift + fit.pace * to));
+        let edge = [real.rise, real.fall, ideal.rise, ideal.fall].into_iter().flatten().fold(0.0, f64::max);
+        let turn = real.beat.or(ideal.beat).map_or(to - from, |b| 1.0 / b.0);
+        slip = slip.max((to - from) / 400.0).max(edge.min(turn / 5.0));
         wanted.push(Wanted { points, signal: &signal.name, height });
     }
     if wanted.is_empty() {

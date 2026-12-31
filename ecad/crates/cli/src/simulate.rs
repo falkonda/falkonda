@@ -1,7 +1,7 @@
 use crate::cases::Changes;
 use ecad_schematic::Nets;
 use ecad_measured::beside::Compared;
-use ecad_measured::cause::{explained, of_record};
+use ecad_measured::cause::{explained, of_record, switched_on};
 use ecad_measured::line_up::{Simulated, same_name};
 use ecad_measured::why::Around;
 use ecad_measured::Measured;
@@ -160,10 +160,15 @@ fn beside(study: &Study, circuit: &Circuit, sources: &Sources, command: &str, me
     names.retain(|s| s.starts_with("V(") || options.measured.told.iter().any(|t| t.1 == *s));
     let input = options.changes.input(study, command)?;
     let record = study.run_with(input.as_ref(), command, &names, &mut |_| true)?;
-    let signals: Vec<Simulated> = names.iter().filter_map(|name| {
+    let mut signals: Vec<Simulated> = names.iter().filter_map(|name| {
         let curve = of_record(&record.axis, &record.curve(name)?.samples)?;
         Some(Simulated { name: name.clone(), curve })
     }).collect();
+    let mut command = command.to_owned();
+    if let Some(on) = switched_on(circuit, sources, &command, &signals).filter(|_| input.is_none()) {
+        (command, signals) = on;
+        println!("\nNothing changes in the circuit, so it was compared with how it is switched on.");
+    }
     let told = options.measured.told.iter().map(|(channel, net)| {
         let c = measured.channel(channel).ok_or_else(|| format!("The file has no channel {channel}"))?;
         let s = signals.iter().position(|s| s.name == *net || same_name(net, &s.name)).ok_or_else(|| format!("There is no signal {net}"))?;
@@ -171,7 +176,7 @@ fn beside(study: &Study, circuit: &Circuit, sources: &Sources, command: &str, me
     }).collect::<Result<Vec<_>, String>>()?;
     let around = |_| Around::default();
     let (compared, causes) = match input {
-        None => explained(circuit, sources, command, measured, &signals, &told, &around, &|_| true)?,
+        None => explained(circuit, sources, &command, measured, &signals, &told, &around, &|_| true)?,
         Some(_) => (Compared::of(measured, &signals, &told, &around)?, Vec::new()),
     };
     crate::measured::compared(measured, &signals, &compared, &causes);

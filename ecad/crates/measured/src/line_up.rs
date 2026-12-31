@@ -370,7 +370,7 @@ pub fn line_up(measured: &Measured, signals: &[Simulated], told: &[(usize, usize
     if fit.pairs.is_empty() {
         return Err(match live.is_empty() {
             true => "Nothing moves on any channel, so it can't be found by itself which signals these are. Say it, such as CH1=/OUT.".into(),
-            false => "None of the channels looks like a simulated signal. Say which signal each one is, such as CH1=/OUT, and check that the board does the same in both.".to_owned(),
+            false => "None of the channels looks like a simulated signal. Say which signal each one is, and check that the board does the same in both.".to_owned(),
         });
     }
     Ok(fit)

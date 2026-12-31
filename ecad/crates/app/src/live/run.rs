@@ -321,9 +321,7 @@ pub(crate) fn beside(start: Start, measured: &Measured, told: &[(String, String)
     let mut recorder = Recorder::new(&mut runner.live, &roles, &nets, named.len() == measured.channels.len());
     let until = Instant::now() + MEASURING;
     recorder.run(&mut runner.live, SETTLES, until, &mut |part| progress(0.2 * part))?;
-    let is_whole = recorder.run_as_long(&mut runner.live, measured, MEASURING, &mut |part| progress(0.2 + 0.7 * part))?;
-    let short = (!is_whole).then(|| runner.live.time());
-    recorder.lay(&board, &roles, measured, &named, short)
+    recorder.compare(&mut runner.live, &board, &roles, measured, &named, MEASURING, &mut |part| progress(0.2 + 0.8 * part))
 }
 
 struct Runner {

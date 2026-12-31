@@ -4,7 +4,7 @@
 use crate::live::Live;
 use ecad_board::{Board, NetId};
 use ecad_measured::beside::Compared;
-use ecad_measured::line_up::{Simulated, same_name};
+use ecad_measured::line_up::{Simulated, moves, same_name};
 use ecad_measured::why::Around;
 use ecad_measured::shape::Shape;
 use ecad_measured::{Curve, Measured, Unit};
@@ -20,6 +20,24 @@ const FINE: f64 = 1e-3;
 const ROOM: usize = 30_000_000;
 /// The board goes on for so much longer than was measured.
 const SPARE: f64 = 1.15;
+
+/// If nothing fits, it goes on by so much, and up to so much in all.
+const MORE: f64 = 0.1;
+const LATER: f64 = 3.0;
+/// What is as alike as this lies right.
+const FITS: f64 = 0.9;
+
+/// How alike what moves is on average, from 0 to 1. A channel that fits nothing counts as nothing.
+fn worth(laid: &Result<Laid, String>, measured: &Measured) -> f64 {
+    let Ok(laid) = laid else { return -1.0 };
+    let all: Vec<f64> = laid.compared.rows.iter().filter_map(|r| r.alike).collect();
+    // A steady voltage could be anywhere, so waiting longer finds it no better.
+    let left = laid.compared.fit.left.iter().filter(|c| moves(&measured.channels[**c].curve)).count();
+    match all.len() + left {
+        0 => 1.0,
+        n => all.iter().sum::<f64>() / n as f64,
+    }
+}
 
 /// What one net did, without what says nothing.
 #[derive(Default)]
@@ -98,24 +116,45 @@ impl Recorder {
         Ok(true)
     }
 
-    /// Goes on until as much has been simulated as was measured.
-    pub fn run_as_long(&mut self, live: &mut Live, measured: &Measured, patience: Duration, progress: &mut dyn FnMut(f64) -> bool) -> Result<bool, String> {
+    /// Goes on for as long as was measured, and lays the measurement over it. An instrument may have waited for something
+    /// that the board does only later, so as long as nothing fits well the board goes on.
+    #[allow(clippy::too_many_arguments)]
+    pub fn compare(
+        mut self, live: &mut Live, board: &Board, roles: &Roles, measured: &Measured, told: &[(usize, NetId)], patience: Duration,
+        progress: &mut dyn FnMut(f64) -> bool,
+    ) -> Result<Laid, String> {
+        let begun = Instant::now();
         let (from, to) = measured.span();
-        self.run(live, SPARE * (to - from), Instant::now() + patience, progress)
+        let is_whole = self.run(live, SPARE * (to - from), begun + patience, &mut |part| progress(0.6 * part))?;
+        let mut best = self.lay(board, roles, measured, told, (!is_whole).then(|| live.time()));
+        let end = live.time() + LATER.max(3.0 * (to - from));
+        let mut more = MORE.max(0.5 * (to - from));
+        while is_whole && worth(&best, measured) < FITS && live.time() < end && begun.elapsed() < patience / 2 {
+            if !self.run(live, more, begun + patience, &mut |part| progress(0.6 + 0.3 * part))? {
+                break;
+            }
+            more *= 2.0;
+            let new = self.lay(board, roles, measured, told, None);
+            if worth(&new, measured) > worth(&best, measured) + 0.01 {
+                best = new;
+            }
+        }
+        best
     }
 
     /// Lays the measurement over what was remembered. `told` are channels with their nets.
-    pub fn lay(self, board: &Board, roles: &Roles, measured: &Measured, told: &[(usize, NetId)], short: Option<f64>) -> Result<Laid, String> {
+    fn lay(&self, board: &Board, roles: &Roles, measured: &Measured, told: &[(usize, NetId)], short: Option<f64>) -> Result<Laid, String> {
         let mut nets = Vec::new();
         let mut signals = Vec::new();
-        for (net, mut track) in self.nets.into_iter().zip(self.tracks) {
-            track.held.take().into_iter().for_each(|(t, v)| {
-                track.times.push(t);
-                track.volts.push(v);
+        for (net, track) in self.nets.iter().zip(&self.tracks) {
+            let (mut times, mut volts) = (track.times.clone(), track.volts.clone());
+            track.held.iter().for_each(|(t, v)| {
+                times.push(*t);
+                volts.push(*v);
             });
-            if track.times.len() > 1 {
-                nets.push(net);
-                signals.push(Simulated { name: board.nets[net.0 as usize].clone(), curve: Curve::of(track.times, &track.volts) });
+            if times.len() > 1 {
+                nets.push(*net);
+                signals.push(Simulated { name: board.nets[net.0 as usize].clone(), curve: Curve::of(times, &volts) });
             }
         }
         let place = |n: NetId| nets.iter().position(|own| *own == n);

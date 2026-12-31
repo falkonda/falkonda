@@ -11,7 +11,7 @@ use crate::theme::{self, Color};
 use crate::ui::{Area, Side, Ui, id, text};
 use ecad_board::{Board, NetId};
 use ecad_measured::beside::{Compared, Row};
-use ecad_measured::cause::{Cause, explained, of_record};
+use ecad_measured::cause::{Cause, explained, of_record, switched_on};
 use ecad_measured::line_up::{Simulated, drawn_as, moves};
 use ecad_measured::why::{Around, three, with_unit};
 use ecad_measured::{Measured, Settings, is_one, open};
@@ -49,6 +49,8 @@ pub struct Answer {
     pub causes: Vec<Cause>,
     /// The simulation is shorter than what was measured, in seconds.
     pub short: Option<f64>,
+    /// Nothing changes in the circuit, so this is how it is switched on.
+    pub is_on: bool,
 }
 
 struct Running {
@@ -293,7 +295,7 @@ fn picked_net(doc: &Document) -> Option<String> {
 
 fn on_board(start: Start, measured: &Measured, told: &[(String, String)], progress: &(dyn Fn(f64) -> bool + Sync)) -> Result<Answer, String> {
     let laid = beside(start, measured, told, progress)?;
-    Ok(Answer { signals: laid.signals, compared: laid.compared, causes: Vec::new(), short: laid.short })
+    Ok(Answer { signals: laid.signals, compared: laid.compared, causes: Vec::new(), short: laid.short, is_on: false })
 }
 
 fn on_circuit(design: &Design, nets: &Nets, mut ask: Ask, measured: &Measured, told: &[(String, String)], progress: &(dyn Fn(f64) -> bool + Sync)) -> Result<Answer, String> {
@@ -309,16 +311,22 @@ fn on_circuit(design: &Design, nets: &Nets, mut ask: Ask, measured: &Measured, t
     }
     let record = &found.runs.base;
     let volts = record.curves.iter().filter(|c| c.name.starts_with("V("));
-    let signals: Vec<Simulated> = volts.filter_map(|c| Some(Simulated { name: c.name.clone(), curve: of_record(&record.axis, &c.samples)? })).collect();
+    let mut signals: Vec<Simulated> = volts.filter_map(|c| Some(Simulated { name: c.name.clone(), curve: of_record(&record.axis, &c.samples)? })).collect();
+    let (circuit, sources) = &*found.circuit;
+    let mut command = found.command.clone();
+    let on = switched_on(circuit, sources, &command, &signals);
+    let is_on = on.is_some();
+    if let Some(on) = on {
+        (command, signals) = on;
+    }
     let place = |net: &str| {
         let own = format!("V({})", node_name(net));
         signals.iter().position(|s| s.name.eq_ignore_ascii_case(&own)).ok_or_else(|| format!("Nothing is known about {net} in the simulation."))
     };
     let told = told.iter().filter_map(|(c, net)| Some((measured.channel(c)?, net))).map(|(c, net)| Ok((c, place(net)?))).collect::<Result<Vec<_>, String>>()?;
-    let (circuit, sources) = &*found.circuit;
     let on = |part: f64| progress(0.3 + 0.7 * part);
-    let (compared, causes) = explained(circuit, sources, &found.command, measured, &signals, &told, &|_| Around::default(), &on)?;
-    Ok(Answer { signals, compared, causes, short: None })
+    let (compared, causes) = explained(circuit, sources, &command, measured, &signals, &told, &|_| Around::default(), &on)?;
+    Ok(Answer { signals, compared, causes, short: None, is_on })
 }
 
 impl Beside {
@@ -445,6 +453,9 @@ impl Beside {
         if let Some(why) = self.trouble.as_deref().filter(|_| self.running.is_none()) {
             says(ui, at, y, &format!("{}.", why.trim_end_matches('.')), theme::WARNING);
         }
+        if answer.is_some_and(|a| a.is_on) {
+            says(ui, at, y, "Nothing changes in the circuit, so this is how it is switched on.", theme::QUIET);
+        }
         if let Some(short) = answer.and_then(|a| a.short) {
             says(ui, at, y, &format!("Only {} were simulated, as more would take too long. The rest is not compared.", with_unit(short, "s")), theme::WARNING);
         }
@@ -465,7 +476,7 @@ impl Beside {
             ui.text(line, Side::Left, &c.name, text(theme::BODY, theme::TEXT).semibold());
             let words = match &signal {
                 Some(s) => format!("At {}", self.plainly(s)),
-                None if answer.is_none() => "Is looked for…".to_owned(),
+                None if answer.is_none() && self.running.is_some() => "Is looked for…".to_owned(),
                 None => "Say where it was".to_owned(),
             };
             let is_open = self.chooses.as_ref() == Some(&c.name);
@@ -477,7 +488,10 @@ impl Beside {
             }
             let (Some(row), Some(answer)) = (row, answer) else {
                 if answer.is_some() {
-                    says(ui, at, y, "It fits no signal of the simulation.", theme::WARNING);
+                    match moves(&c.curve) {
+                        true => says(ui, at, y, "It fits no signal of the simulation.", theme::WARNING),
+                        false => says(ui, at, y, "A steady voltage could be at many places, so say where it was.", theme::QUIET),
+                    }
                 }
                 continue;
             };
@@ -636,8 +650,8 @@ impl Beside {
                     last = b;
                     let place = Area::new(a, lane.y + 1.0, (b - a).max(1.5), lane.h - 2.0);
                     ui.fill(place, theme::SMALL_RADIUS.min(place.w / 2.0), theme::PRESSED);
-                    if ui.width(&w.text, small(theme::TEXT)) + 6.0 < place.w {
-                        ui.text(place, Side::Center, &w.text, small(theme::TEXT));
+                    if place.w > 28.0 {
+                        ui.text(place.inset(3.0, 0.0), Side::Center, &w.text, small(theme::TEXT));
                     }
                 }
             });

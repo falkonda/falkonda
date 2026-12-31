@@ -383,14 +383,13 @@ fn beside(live: &mut Live, names: &Names, measured: &ecad_measured::Measured, to
     recorder.run(live, SETTLES, Instant::now() + MEASURING, &mut progress)?;
     act(live, names, steps)?;
     recorder.take(live);
-    let is_whole = recorder.run_as_long(live, measured, MEASURING, &mut progress)?;
+    let laid = recorder.compare(live, names.board, names.roles, measured, &named, MEASURING, &mut progress);
     if is_watched {
         eprint!("\r     \r");
     }
-    let short = (!is_whole).then(|| live.time());
-    let laid = recorder.lay(names.board, names.roles, measured, &named, short)?;
+    let laid = laid.map_err(|why| format!("{why} A channel is told with --as CH1=NET, and what is pressed on the board as a step"))?;
     println!("{} of the board were simulated from the moment it is plugged in", seconds(live.time()));
-    if short.is_some() {
+    if laid.short.is_some() {
         println!("  The measurement is longer. More would take too long, so only a part of it is compared.");
     }
     crate::measured::compared(measured, &laid.signals, &laid.compared, &[]);
