@@ -25,3 +25,12 @@ Three boards made by hand in the real window (Xvfb), only by what the screen say
 - esp: a right wire from VOUT to VDD gets a red message, as if it were a mistake
 - esp WORST: the sensor's 100nF goes to a net of its own 'U3_VDD' and 'Nothing feeds U3_VDD - Draw a connector' would give the sensor its own plug; 3.3 V is on the page
 - esp: DS18B20 needs a pull-up at DQ, nobody says so
+- esp WORST: 'Mark all 26 of U1' leaves the ESP32 with no way to get a program in (TXD0, RXD0, IO0); nobody ever says so
+- esp WRONG CLICK: 'Draw a wire' zooms so far into the pin that the chip to wire it to is out of view, and does not begin the wire
+- esp: a wire drawn to a pin marked as unused leaves the cross there; schematic counts as done
+- esp WORST/STUCK: main button 'Place the parts' answers 'The board is still empty. Shift F8 makes it from the schematic' and nothing happens
+- motor WORST: 'Connect the power' wires VINT of the DRV8833 (the output of its own regulator, wants only a capacitor) to a pin of the plug
+- motor WORST: 'Mark all 13 of U1' marks the motor's own pins and all inputs as unused, and the page counts as done; nothing offers a plug for them
+- motor: no word on the capacitor at VCP, on AISEN and BISEN (to ground) and on SLEEP (must be high)
+- motor STUCK: 'Place the parts' again does nothing
+- motor WORST: 'Your board is ready to make', though SLEEP is off and AISEN, BISEN are open: it can never turn a motor
