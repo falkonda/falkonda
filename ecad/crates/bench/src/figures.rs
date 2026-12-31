@@ -19,7 +19,7 @@ const DIODE: f64 = 0.45;
 const HIGH: f64 = 0.22;
 const LOW: f64 = 0.115;
 const OFTEN: f64 = 1.1e6;
-const IDLE: f64 = 1.5e-4;
+pub(crate) const IDLE: f64 = 1.5e-4;
 /// The current one is made for of which nothing is known, in amperes.
 const AMPS: f64 = 2.0;
 /// What switches outside of the chip resist, in ohms.

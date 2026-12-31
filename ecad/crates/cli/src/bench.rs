@@ -246,6 +246,7 @@ pub fn run(file: &str, options: &[&str]) -> crate::Outcome {
         ]);
     }
     table(&rows);
+    asleep(&bench, options.all, &net, &part)?;
 
     match &runs.story {
         Ok(story) => {
@@ -527,4 +528,26 @@ pub fn run(file: &str, options: &[&str]) -> crate::Outcome {
         println!("--all lists every part. --supply NAME=VOLTS and --load NAME=AMPS replace a guess.");
     }
     Ok(ExitCode::SUCCESS)
+}
+
+/// What the board takes while all of its programs sleep, and who takes it.
+fn asleep(bench: &Bench, is_all: bool, net: &dyn Fn(NetId) -> String, part: &dyn Fn(u32) -> String) -> Result<(), String> {
+    let Some(own) = bench.asleep()? else { return Ok(()) };
+    let title = if bench.programs().is_empty() { "With nothing to do" } else { "Asleep" };
+    let feeds = if own.is_battery { "from the battery alone, " } else { "" };
+    println!("\n{title}, {feeds}{} from {} at {} V", amps(own.amps), net(own.net), three(own.volts));
+    let count = if is_all { usize::MAX } else { 5 };
+    let rows: Vec<Vec<String>> = own.takers.iter().filter(|t| is_all || t.amps > 0.02 * own.amps).take(count).map(|t| {
+        let how = match t.how {
+            Rests::Known => "",
+            Rests::Guess => "a guess, a field Sleep such as 5uA tells it",
+            Rests::Follows => "always on",
+        };
+        vec![part(t.part), amps(t.amps), how.to_owned()]
+    }).collect();
+    table(&rows);
+    if own.is_battery {
+        println!("  1,000 mAh last {} like this.", ecad_bench::lasts(own.days(1.0)));
+    }
+    Ok(())
 }

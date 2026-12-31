@@ -255,6 +255,16 @@ fn find<T: Copy>(table: &HashMap<&'static str, T>, text: &str) -> Option<T> {
     })
 }
 
+static ASLEEP: Table<f64> = LazyLock::new(|| {
+    let read = |words: Vec<&'static str>| Some((words[0], words.get(1)?.parse::<f64>().ok()? * 1e-6));
+    entries(include_str!("asleep.txt")).filter_map(read).collect()
+});
+
+/// What a chip takes asleep, or a regulator without a load, in amperes.
+pub fn asleep(name: &str) -> Option<f64> {
+    find(&ASLEEP, name)
+}
+
 pub fn chip(name: &str) -> Option<Chip> {
     find(&CHIPS, name)
 }

@@ -22,6 +22,7 @@
 //! # Ok::<(), Box<dyn std::error::Error>>(())
 //! ```
 
+mod asleep;
 mod ages;
 mod capacitor;
 mod cell;
@@ -42,6 +43,7 @@ pub mod known;
 mod life;
 mod live;
 /// What logic chips do.
+pub use asleep::{Asleep, Rests, Taker, lasts};
 pub use live::logic;
 mod lost;
 mod made;
