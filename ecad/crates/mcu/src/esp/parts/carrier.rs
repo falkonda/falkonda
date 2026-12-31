@@ -1,5 +1,5 @@
 //! What moves bytes between memory and the other parts without the processor (Espressif calls it GDMA):
-//! three ways out of memory and three into it, each along a chain of descriptors in memory.
+//! three ways out of memory and three into it, or five in the ESP32-S3, each along a chain of descriptors in memory.
 
 use super::{Parts, base, source};
 use crate::esp::space::Space;
@@ -11,7 +11,7 @@ pub const CIPHER: u32 = 6;
 pub const DIGEST: u32 = 7;
 pub const VOLTS: u32 = 8;
 
-const WAYS: u32 = 3;
+const WAYS: u32 = 5;
 /// Bits of a descriptor: it is the last of a message, and it belongs to this part.
 const LAST: u32 = 1 << 30;
 const OWNED: u32 = 1 << 31;
@@ -26,8 +26,8 @@ pub struct Link {
 
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Carrier {
-    out: [Link; 3],
-    into: [Link; 3],
+    out: [Link; WAYS as usize],
+    into: [Link; WAYS as usize],
 }
 
 const IN_INTS: u32 = 0x00;
@@ -35,22 +35,31 @@ const OUT_INTS: u32 = 0x30;
 /// The settings of a way, 0xC0 bytes each.
 const IN: u32 = 0x70;
 const OUT: u32 = 0xD0;
+/// The first one behind the settings of the last way.
+const END: u32 = IN + WAYS * 0xC0;
+/// What the ways tell that the ESP32-C6 doesn't have.
+const MORE_INTS: u32 = 0x500;
 
 fn conf(base_of: u32, way: u32) -> u32 {
     base::CARRIER + base_of + way * 0xC0
+}
+
+/// Where a way tells what happened.
+fn ints(kind: u32, way: u32) -> u32 {
+    base::CARRIER + kind + if way < 3 { way * 0x10 } else { MORE_INTS + (way - 3) * 0x10 }
 }
 
 impl Parts {
     pub(super) fn read_carrier(&self, k: u32) -> u32 {
         let at = base::CARRIER + k;
         match k {
-            0x00..=0x5F if k & 0xF == 4 => self.get(at - 4) & self.get(at + 4),
+            0x00..=0x5F | MORE_INTS..=0x55F if k & 0xF == 4 => self.get(at - 4) & self.get(at + 4),
             // It is parked while nothing runs.
-            IN..=0x2A0 if (k - IN) % 0xC0 == 0x10 => {
+            IN..END if (k - IN) % 0xC0 == 0x10 => {
                 let way = ((k - IN) / 0xC0) as usize;
                 self.get(at) & !(1 << 24) | u32::from(!self.carrier.into[way].runs) << 24
             }
-            IN..=0x2A0 if (k - IN) % 0xC0 == 0x70 => {
+            IN..END if (k - IN) % 0xC0 == 0x70 => {
                 let way = ((k - IN) / 0xC0) as usize;
                 self.get(at) & !(1 << 23) | u32::from(!self.carrier.out[way].runs) << 23
             }
@@ -61,7 +70,7 @@ impl Parts {
     pub(super) fn write_carrier(&mut self, k: u32, value: u32, space: &mut Space) {
         let at = base::CARRIER + k;
         match k {
-            0x00..=0x5F => {
+            0x00..=0x5F | MORE_INTS..=0x55F => {
                 match k & 0xF {
                     0x0 | 0x8 => self.set(at, value),
                     0xC => self.set(at - 12, self.get(at - 12) & !value),
@@ -69,7 +78,7 @@ impl Parts {
                 }
                 self.tell_carrier();
             }
-            IN..=0x2A0 => {
+            IN..END => {
                 let (way, r) = ((k - IN) / 0xC0, (k - IN) % 0xC0);
                 let w = way as usize;
                 // Only the lower bits of an address are given.
@@ -109,18 +118,18 @@ impl Parts {
 
     fn tell_carrier(&mut self) {
         for way in 0..WAYS {
-            let is_told = |p: &Parts, ints: u32| {
-                let at = base::CARRIER + ints + way * 0x10;
+            let is_told = |p: &Parts, kind: u32| {
+                let at = ints(kind, way);
                 p.get(at) & p.get(at + 8) != 0
             };
             let (into, out) = (is_told(self, IN_INTS), is_told(self, OUT_INTS));
-            self.raise(source::CARRIER_IN + way as u8, into);
-            self.raise(source::CARRIER_OUT + way as u8, out);
+            self.raise(source::CARRIER_INS[way as usize], into);
+            self.raise(source::CARRIER_OUTS[way as usize], out);
         }
     }
 
-    fn happens(&mut self, ints: u32, way: u32, bits: u32) {
-        let at = base::CARRIER + ints + way * 0x10;
+    fn happens(&mut self, kind: u32, way: u32, bits: u32) {
+        let at = ints(kind, way);
         self.set(at, self.get(at) | bits);
         self.tell_carrier();
     }

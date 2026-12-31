@@ -18,6 +18,8 @@ MicroPython 1.29.0 for the ESP32-C6, unchanged, on a board with an SHT31, an SSD
 
 The same version on the ESP32-C3: prompt, pins, PWM, converter within a millivolt, timers, I²C, SPI, sleep, watchdog.
 
+On the ESP32-S3 the same version, or its build for memory with eight lines (names with R8 and R16): prompt, both processors with threads, pins, PWM, converter, timers, I²C, SPI, UART, I²S, RTC, counters, light and deep sleep by clock and by pins, files, 2 or 8 MB of memory beside it.
+
 ## Traps
 - `Stream.close()` of its asyncio does nothing, only `wait_closed()` ends the connection. Pages without it load for ever, on real chips too.
 - Text that is still on its way when deep sleep begins is lost, as on real chips.

@@ -74,6 +74,7 @@ mod roundtrip;
 mod script;
 pub mod serve;
 mod bench;
+mod ages;
 mod broken;
 mod impedance;
 mod live;
@@ -202,6 +203,15 @@ ecad: tools for KiCad boards and schematics
       --supply VIN=12           and --load, --around, --wind and --variant, as for `ecad simulate`
       --all                     also the faults that nobody sees
       --table FILE.csv          the whole list, with an empty column for who has checked each line
+  ecad ages BOARD               what wears out or gets empty first, in years, and what would help: capacitors,
+                                relays, fans, lamps, batteries, memories, plugs and buttons. A part of which
+                                nothing is known is named
+      --often K1=20/day         how often a part is used: /day, /week, /month, or /hour while it is on (field Used)
+      --on 8                    hours a day that the board is on; else it is always on
+      --run 20                  let its program run for so many seconds, and count how often it switches
+                                relays and writes to memories; --program FILE if it isn't beside the board
+      --supply VIN=12           and --load, --around, --wind and --variant, as for `ecad simulate`
+      --all  --table FILE.csv   all of them; save the list
   ecad live BOARD STEP...       run the board as if it lay on the table: which lights shine, what swings
       press SW1  release SW1    a button; on SW2 and off SW2 for a switch
       set RV1=0.3               a knob, from 0 to 1
@@ -216,8 +226,8 @@ ecad: tools for KiCad boards and schematics
       --wifi NAME  --password TEXT  another router than the one that the program looks for
       --internet                let the program reach the internet
       --program [U1=]FILE.hex   the program of a processor (ATmega328P, STM32F103, STM32F4,
-                                nRF52, RP2040, ESP32-C3, C6, H2), also .elf, .bin, .uf2 or, for
-                                the last four, main.py.
+                                nRF52, RP2040, ESP32-S3, C3, C6, H2), also .elf, .bin, .uf2 or,
+                                for nRF52, RP2040, ESP32-S3, C3 and C6, main.py.
                                 Without it, the newest one near the board is taken
       --watch A,B               only these nets; --table FILE.csv: save what they do
       --netlist                 write the netlist for SPICE
@@ -810,6 +820,7 @@ pub fn run() -> ExitCode {
         ["new", path] => new::run(path),
         ["netlist", schematic] => netlist::run(schematic),
         ["first", board, options @ ..] => first::run(board, options),
+        ["ages", board, options @ ..] => ages::run(board, options),
         ["shocks", board, options @ ..] => shocks::run(board, options),
         ["broken", board, options @ ..] => broken::run(board, options),
         ["simulate", board, options @ ..] if board.ends_with(".kicad_pcb") => bench::run(board, options),

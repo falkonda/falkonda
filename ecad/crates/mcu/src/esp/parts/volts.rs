@@ -42,13 +42,46 @@ const ERRORS_H2: [[f64; 5]; 4] = [
     [-0.363_732_962_867_727_3, -1.960_725_973_893_5e-5, 7.871_689_227e-7, 0.0, 0.0],
 ];
 
+/// And for the ESP32-S3, whose two converters differ a little.
+const MARKS_S3: [(f64, f64); 4] = [(850.0, 3664.0), (850.0, 2784.0), (850.0, 1990.0), (850.0, 1080.0)];
+const ERRORS_S3: [[[f64; 5]; 4]; 2] = [
+    [
+        [-2.785_653_141_953_834_4, -5.087_154_056_952_8e-3, 9.798_249_589e-6, 0.0, 0.0],
+        [-2.983_102_291_502_869_5, -4.939_318_586_880_6e-3, 1.013_794_305_48e-5, 0.0, 0.0],
+        [-2.328_554_574_629_641_7, -1.476_401_810_474_14e-2, 2.083_855_253_14e-5, 0.0, 0.0],
+        [
+            -0.644_403_418_269_478,
+            -6.443_348_886_475_36e-2,
+            1.297_891_447_611e-4,
+            -7.076_971_8e-8,
+            1.351_5e-11,
+        ],
+    ],
+    [
+        [-2.566_865_165_432_892_7, 1.353_548_869_615e-4, 3.661_526_518_9e-6, 0.0, 0.0],
+        [-2.369_018_469_029_840_4, -6.631_989_422_618_5e-3, 1.189_649_959_59e-5, 0.0, 0.0],
+        [-0.945_249_939_702_061_7, -2.009_967_739_543_87e-2, 2.590_114_679_56e-5, 0.0, 0.0],
+        [
+            1.224_771_976_433_692_4,
+            -7.557_179_049_434_62e-2,
+            1.478_791_187_119e-4,
+            -7.967_252_8e-8,
+            1.503_8e-11,
+        ],
+    ],
+];
+
 fn marks(model: Model) -> &'static [(f64, f64); 4] {
     match model {
+        Model::S3 => &MARKS_S3,
         Model::C6 => &MARKS,
         Model::C3 => &MARKS_C3,
         Model::H2 => &MARKS_H2,
     }
 }
+
+/// The inputs of the second converter come behind those of the first one.
+const SECOND: u8 = 10;
 
 /// The voltage that the answers are given as parts of.
 pub const FULL: f64 = 1.1;
@@ -60,16 +93,19 @@ const DONE: u32 = 1 << 31;
 pub struct Volts {
     /// The channel and the range that are measured now, and whether it is one of a row.
     asks: Option<(u8, u8, bool)>,
+    /// The second converter of a chip that has two is asked, and which one is next if both are.
+    pub(super) is_second: bool,
     found: u32,
     /// The place in the pattern, and how many have been measured since the last message ended.
-    step: u32,
+    pub(super) step: u32,
     count: u32,
     next: f64,
     smooth: [Option<f64>; 2],
 }
 
-fn error(model: Model, range: usize, line: f64) -> f64 {
+fn error(model: Model, is_second: bool, range: usize, line: f64) -> f64 {
     let all = match model {
+        Model::S3 => &ERRORS_S3[usize::from(is_second)],
         Model::C6 => &ERRORS,
         Model::C3 => &ERRORS_C3,
         Model::H2 => &ERRORS_H2,
@@ -78,12 +114,12 @@ fn error(model: Model, range: usize, line: f64) -> f64 {
 }
 
 /// The number that a typical chip gives.
-fn number(model: Model, millivolts: f64, range: u8) -> u32 {
+fn number(model: Model, is_second: bool, millivolts: f64, range: u8) -> u32 {
     let r = usize::from(range & 3);
     let (mark, digits) = marks(model)[r];
     let mut line = millivolts;
     for _ in 0..12 {
-        line = millivolts + error(model, r, line);
+        line = millivolts + error(model, is_second, r, line);
     }
     (line * digits / mark).round().clamp(0.0, 4095.0) as u32
 }
@@ -140,16 +176,18 @@ impl Parts {
         f64::from(target) * 2.0 * self.volts_clock()
     }
 
-    fn ask(&mut self, channel: u8, range: u8, is_row: bool) {
+    pub(super) fn ask(&mut self, channel: u8, range: u8, is_row: bool) {
         self.volts.asks = Some((channel, range, is_row));
-        self.stop = Some(Stop::Sample(Source::Pin(channel.min(7)), Reference::Band));
+        let first = if self.volts.is_second { SECOND } else { 0 };
+        let most = if self.model() == Model::S3 { SECOND - 1 } else { 7 };
+        self.stop = Some(Stop::Sample(Source::Pin(first + channel.min(most)), Reference::Band));
         self.is_urgent = true;
     }
 
     /// The voltage at the pin that was asked for, as a part of [`FULL`].
     pub fn give(&mut self, part: f64, now: u64, space: &mut Space) {
         let Some((channel, range, is_row)) = self.volts.asks else { return };
-        self.volts.found = number(self.model(), part * FULL * 1000.0, range);
+        self.volts.found = number(self.model(), self.volts.is_second, part * FULL * 1000.0, range);
         if is_row {
             self.volts.asks = None;
             self.row_goes_on(channel, now, space);
@@ -159,6 +197,10 @@ impl Parts {
     pub(super) fn volts_move(&mut self, now: u64) {
         if let Some((_, _, false)) = self.volts.asks {
             self.volts.asks = None;
+            if self.model() == Model::S3 {
+                let second = self.volts.is_second;
+                return self.s3_measured(self.volts.found, second);
+            }
             self.set(base::VOLTS + 0x2C, self.volts.found);
             self.set(INTS + 4, self.get(INTS + 4) | DONE);
             self.tell_volts();
@@ -166,11 +208,16 @@ impl Parts {
         if !self.has(base::VOLTS + 0x04, 24) {
             return;
         }
-        // The next of the row: 6 bits in the table, four to a register, from the top down.
-        let k = self.volts.step;
-        let row = self.get(base::VOLTS + 0x18 + k / 4 * 4) >> (18 - k % 4 * 6) & 63;
-        self.volts.step = if k >= self.bits(base::VOLTS, 15, 3) { 0 } else { k + 1 };
-        self.ask((row >> 2 & 7) as u8, (row & 3) as u8, true);
+        if self.model() == Model::S3 {
+            let (channel, range) = self.s3_next();
+            self.ask(channel, range, true);
+        } else {
+            // The next of the row: 6 bits in the table, four to a register, from the top down.
+            let k = self.volts.step;
+            let row = self.get(base::VOLTS + 0x18 + k / 4 * 4) >> (18 - k % 4 * 6) & 63;
+            self.volts.step = if k >= self.bits(base::VOLTS, 15, 3) { 0 } else { k + 1 };
+            self.ask((row >> 2 & 7) as u8, (row & 3) as u8, true);
+        }
         self.volts.next += self.row_step();
         if self.volts.next < now as f64 {
             self.volts.next = now as f64 + self.row_step();
@@ -180,10 +227,13 @@ impl Parts {
 
     fn row_goes_on(&mut self, channel: u8, now: u64, space: &mut Space) {
         let mut found = self.volts.found;
-        let name = 8 | u32::from(channel);
+        // The ESP32-S3 has room for 16 channels, and says which of its two converters it was.
+        let is_wide = self.model() == Model::S3;
+        let second = u32::from(self.volts.is_second);
+        let name = if is_wide { (second + 1) << 3 | u32::from(channel & 7) } else { 8 | u32::from(channel) };
         for (k, (which, by)) in [(22, 29), (18, 26)].into_iter().enumerate() {
             let power = self.bits(base::VOLTS + 0x08, by, 3);
-            if self.bits(base::VOLTS + 0x28, which, 4) == name && power > 0 {
+            if self.bits(base::VOLTS + 0x28, which, 4) == name & 15 && power > 0 {
                 let new = f64::from(found);
                 let old = self.volts.smooth[k].unwrap_or(new);
                 let smooth = old + (new - old) / f64::from(1 << power.min(6));
@@ -193,7 +243,7 @@ impl Parts {
         }
         for (k, is_on, low, high) in [(0, 31, 27, 29), (1, 30, 26, 28)] {
             let limits = self.get(base::VOLTS + 0x34 + k * 4);
-            if self.has(base::VOLTS + 0x3C, is_on) && limits & 15 == u32::from(channel) {
+            if self.has(base::VOLTS + 0x3C, is_on) && limits & 31 == u32::from(channel) | second << 4 {
                 let bits = u32::from(found > limits >> 5 & 0x1FFF) << high
                     | u32::from(found < limits >> 18 & 0x1FFF) << low;
                 self.set(INTS + 4, self.get(INTS + 4) | bits);
@@ -206,7 +256,7 @@ impl Parts {
             if is_end {
                 self.volts.count = 0;
             }
-            let word = found | u32::from(channel) << 13;
+            let word = found | u32::from(channel) << 13 | second << 17;
             self.deliver(carrier::VOLTS, &word.to_le_bytes(), is_end, space);
         }
         let _ = now;
@@ -220,17 +270,20 @@ impl Parts {
     pub(super) fn read_volts(&self, k: u32) -> u32 {
         match k {
             0x48 => self.get(INTS) & self.get(INTS + 4),
-            0x58 => {
+            0x58 => self.get(base::VOLTS + k) & !0xFF | self.warmth_number(),
+            _ => self.get(base::VOLTS + k),
+        }
+    }
+
+    /// What the sensor for the temperature says.
+    pub(super) fn warmth_number(&self) -> u32 {
                 // 0.4386 °C for each step, and the range moves it.
                 let ranges = [(5, -2.0), (7, -1.0), (15, 0.0), (11, 1.0), (10, 2.0)];
                 let chosen = self.analog.iter().find(|a| a.0 == 0x69 && a.1 == 0x6);
                 let chosen = chosen.map_or(15, |a| a.2 & 15);
                 let by = ranges.iter().find(|r| r.0 == chosen).map_or(0.0, |r| r.1);
                 let out = (self.warmth + 20.52 + 27.88 * by) / 0.4386;
-                self.get(base::VOLTS + k) & !0xFF | out.round().clamp(0.0, 255.0) as u32
-            }
-            _ => self.get(base::VOLTS + k),
-        }
+                out.round().clamp(0.0, 255.0) as u32
     }
 }
 
@@ -239,20 +292,25 @@ mod tests {
     use super::*;
 
     /// What Espressif's own correction makes of a number.
-    fn corrected(model: Model, raw: u32, range: usize) -> f64 {
+    fn corrected(model: Model, second: bool, raw: u32, range: usize) -> f64 {
         let marks = marks(model);
         let line = f64::from(raw) * marks[range].0 / marks[range].1;
-        line - error(model, range, line)
+        line - error(model, second, range, line)
     }
 
     #[test]
     fn a_program_that_corrects_finds_the_voltage() {
-        for (model, range) in [Model::C6, Model::C3, Model::H2].into_iter().flat_map(|m| (0..4u8).map(move |r| (m, r))) {
+        let all = [(Model::C6, false), (Model::C3, false), (Model::H2, false), (Model::S3, false), (Model::S3, true)];
+        for ((model, second), range) in all.into_iter().flat_map(|m| (0..4u8).map(move |r| (m, r))) {
             for part in 1..10 {
                 // As far as the sheets say that it can be used.
-                let most = if model == Model::C3 { [750.0, 1050.0, 1300.0, 2500.0] } else { [1000.0, 1300.0, 1900.0, 3300.0] };
+                let most = match model {
+                    Model::C3 => [750.0, 1050.0, 1300.0, 2500.0],
+                    Model::S3 => [900.0, 1200.0, 1700.0, 3000.0],
+                    _ => [1000.0, 1300.0, 1900.0, 3300.0],
+                };
                 let millivolts = f64::from(part) * most[usize::from(range)] / 10.0;
-                let found = corrected(model, number(model, millivolts, range), range.into());
+                let found = corrected(model, second, number(model, second, millivolts, range), range.into());
                 assert!((found - millivolts).abs() < 1.0, "{millivolts} mV became {found}");
             }
         }

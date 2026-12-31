@@ -8,7 +8,7 @@ use super::logic::{self, Family, Memory, Out, Pin as Place};
 use super::mark::{Mark, marks};
 use super::motor::{self, Arm, Motor, Stepper};
 use super::sound::{self, From, Voice, Way};
-use super::ports::{self, Acts, Chip, Drive, Input, OFF, Output, Scale, Sense, Turns};
+use super::ports::{self, Acts, Chip, Drive, Input, OFF, Output, Pulled, Scale, Sense, Turns};
 use super::web;
 use super::wired::{self, Fit};
 use super::world::{Device, Giver, Load};
@@ -437,7 +437,7 @@ impl<'a> Plan<'a> {
                 Some((self.nodes.at(to), ohms, drop * f64::from(diodes)))
             };
             let place = ports::Place::Web { spot, high: side(high, DROP), low: side(low, -DROP) };
-            self.outputs.push(Output { place, now, clock: None });
+            self.outputs.push(Output { place, now, clock: None, fell: 0 });
             return k;
         }
         let mut side = |letter: char, side: Side, is_on: bool| {
@@ -460,7 +460,7 @@ impl<'a> Plan<'a> {
         let high = side('h', high, now == Drive::High);
         let low = side('l', low, now == Drive::Low);
         let place = ports::Place::Circuit { high, low };
-        self.outputs.push(Output { place, now, clock: None });
+        self.outputs.push(Output { place, now, clock: None, fell: 0 });
         k
     }
 
@@ -1231,9 +1231,10 @@ impl<'a> Plan<'a> {
             let scale = Scale::Volts;
             inputs.push(Input::Senses(Sense { node, ground, scale, up, down, is_high: false }));
         }
+        let pulled = Pulled { part, is_on: false };
         let acts = match own.rest {
-            Rest::Falls => Acts::Relay,
-            _ => Acts::Latch(false),
+            Rest::Falls => Acts::Relay(pulled),
+            _ => Acts::Latch(pulled),
         };
         self.chips.push(Chip { power: None, inputs, outputs, acts, delay: RELAY, wait: None });
         self.works.push(part);
@@ -1267,7 +1268,7 @@ impl<'a> Plan<'a> {
             let element = self.elements.at(&format!("r{}", input.element));
             let place = ports::Place::Circuit { high: Some((element, ohms)), low: None };
             let output =
-                Output { place, now: Drive::High, clock: None };
+                Output { place, now: Drive::High, clock: None, fell: 0 };
             self.outputs.push(output);
             let new = self.outputs.len() - 1;
             // A plug takes all that comes through it along.
@@ -1546,7 +1547,7 @@ impl<'a> Plan<'a> {
         let wakes = self.wakes(power, 2.7);
         self.devices.push(Device {
             part,
-            act: (model.make)("WS2812"),
+            act: (model.make)(if own.is_red_first { "WS2811" } else { "WS2812" }),
             power: wakes,
             supply: Some(supply),
             ground: Some(ground),

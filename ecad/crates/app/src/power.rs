@@ -13,7 +13,7 @@ use crate::plot::{seconds, volts};
 use crate::settings::Setting;
 use crate::theme::{self, Color};
 use crate::ui::{Area, Side, Ui, id, text};
-use ecad_bench::{Change, Course, During, Fed, Hot, Life, Note, Rail, Report, Settings, Spread, Story, Strain, amps, three, years};
+use ecad_bench::{Change, Course, During, Fed, Hot, Life, Note, Rail, Report, Settings, Spread, Story, Strain, Wears, amps, three, years};
 use ecad_board::{Board, Layer, NetId};
 use ecad_geom::{Pt, Rect, pt};
 use ecad_project::Picture;
@@ -158,6 +158,8 @@ pub(crate) enum Goal {
     Net(NetId),
     /// The board in 3D.
     Space,
+    /// All that wears out.
+    Ages,
 }
 
 impl From<Asked> for Goal {
@@ -367,6 +369,7 @@ impl App {
             (self.switch_on.open, Command::FirstOn),
             (self.remarks.open, Command::Remarks),
             (self.broken.open, Command::Broken),
+            (self.ages.open, Command::Ages),
             (self.analyzer.open, Command::Analyzer),
             (self.signals.open, Command::Signals),
             (self.shocks.open, Command::Shocks),
@@ -389,6 +392,9 @@ impl App {
         self.remarks.open &= keep == Command::Remarks;
         if self.broken.open && keep != Command::Broken {
             self.broken_or_not();
+        }
+        if self.ages.open && keep != Command::Ages {
+            self.ages_or_not();
         }
         if self.differs.open && keep != Command::Differs {
             self.differs = Default::default();
@@ -606,6 +612,7 @@ impl App {
             Some(Goal::Values(all)) => self.change_values(&all),
             Some(Goal::Net(net)) => self.select(vec![Target::Net(net)]),
             Some(Goal::Space) => self.run(Command::Space),
+            Some(Goal::Ages) => self.run(Command::Ages),
             None => {}
         }
     }
@@ -823,6 +830,13 @@ impl Power {
             self.rest(ui, at, &mut y, List::Hot, hot.len());
 
             self.lives(ui, at, &mut y, doc, report, &mut goal);
+            if report.ages.all.iter().any(|a| a.wears != Wears::Capacitor) {
+                let place = Area::new(at.x + 14.0, y, at.w - 28.0, theme::BUTTON);
+                y += theme::BUTTON + GAP;
+                if ui.side_button("what else ages", place, "What else ages, and when") {
+                    goal = Some(Goal::Ages);
+                }
+            }
             self.strains(ui, at, &mut y, doc, report, &mut goal);
 
             head(ui, at, &mut y, "Power comes from", None);

@@ -179,6 +179,9 @@ ecad live X.kicad_pcb press SW1 wait 0.5           # runs the board: buttons, kn
 ecad live X.kicad_pcb --watch OUT --table out.csv wait 3
 ```
 
+`ecad ages X.kicad_pcb` tells which part wears out or gets empty first and after how many years. `--often K1=20/day` and `--on 8` (hours a day)
+say how the board is used. Parts without data are named with the field to fill in: look into their data sheets, don't guess.
+
 Before the board is ordered, `ecad shocks X.kicad_pcb` tells which plugs and buttons need a diode against sparks from hands, and which
 relay or motor has none for its kick. It is no replacement for a test in a laboratory: say so.
 
@@ -193,10 +196,10 @@ What a part takes is guessed by its size where nobody knows it. Its field `Load`
 heat, on a connector `+5V=2A` is what hangs on it.
 
 `live` shows the lights at the **last** moment only, so for something that blinks look at the table. An
-ATmega328P, STM32F103, STM32F4, nRF52, RP2040, ESP32-C3, C6 or H2 runs its real program: `--program FILE.hex` (or
-`.elf`, `.bin`, `.uf2`; on an RP2040, nRF52, ESP32-C3 or C6 also `.py`, for which MicroPython is loaded once from its site).
+ATmega328P, STM32F103, STM32F4, nRF52, RP2040, ESP32-S3, C3, C6 or H2 runs its real program: `--program FILE.hex` (or
+`.elf`, `.bin`, `.uf2`; on an RP2040, nRF52, ESP32-S3, C3 or C6 also `.py`, for which MicroPython is loaded once from its site).
 
-Wi-Fi of an ESP32-C3 or C6 works without setup: a simulated router takes the name and password that the program has.
+Wi-Fi of an ESP32-S3, C3 or C6 works without setup: a simulated router takes the name and password that the program has.
 `ecad live X.kicad_pcb serve 60` lets the board run for a minute and prints where its web page is. `join serve 60`
 does so for a program that opens a network of its own. The program reaches the internet only with `--internet`:
 ask the user first.

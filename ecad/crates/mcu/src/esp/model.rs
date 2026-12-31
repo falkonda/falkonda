@@ -3,6 +3,7 @@
 
 use super::image;
 use super::parts::front::Front;
+use super::parts::s3;
 use super::space::Map;
 use std::sync::{Arc, OnceLock};
 
@@ -11,6 +12,13 @@ pub enum Model {
     C6,
     C3,
     H2,
+    S3,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Processors {
+    Risc,
+    Two,
 }
 
 /// Hertz of the clocks that its parts can choose from.
@@ -49,6 +57,7 @@ const H2_SPEEDS: Speeds = Speeds {
 
 pub const C6: Map = Map {
     rom: 0x4000_0000,
+    start: 0x4000_0000,
     ram: (0x4080_0000, 0x4088_0000),
     low: (0x5000_0000, 0x5000_4000),
     flash: (0x4200_0000, 0x4300_0000),
@@ -60,6 +69,7 @@ pub const C6: Map = Map {
 /// program, as those are what the cache leaves over.
 const C3: Map = Map {
     rom: 0x4000_0000,
+    start: 0x4000_0000,
     ram: (0x3FC7_C000, 0x3FCE_0000),
     low: (0x5000_0000, 0x5000_2000),
     flash: (0x4200_0000, 0x4280_0000),
@@ -73,10 +83,28 @@ const C3: Map = Map {
 
 const H2: Map = Map {
     rom: 0x4000_0000,
+    start: 0x4000_0000,
     ram: (0x4080_0000, 0x4085_0000),
     low: (0x5000_0000, 0x5000_1000),
     flash: (0x4200_0000, 0x4300_0000),
     also: &[],
+    has_atomics: true,
+};
+
+/// Both names of the memory are 512 KB long here, though its first 32 KB are only there for the program and its last 64 KB
+/// only for data. The two small ones that stay on stand one behind the other.
+const S3: Map = Map {
+    rom: 0x4000_0000,
+    start: 0x4000_0400,
+    ram: (0x3FC8_0000, 0x3FD0_0000),
+    low: (0x5000_0000, 0x5000_4000),
+    flash: (0x4200_0000, 0x4400_0000),
+    also: &[
+        (0x4037_0000, 0x403E_0000, 0x3FC8_0000),
+        (0x3C00_0000, 0x3E00_0000, 0x4200_0000),
+        (0x3FF0_0000, 0x3FF2_0000, 0x4004_0000),
+        (0x600F_E000, 0x6010_0000, 0x5000_2000),
+    ],
     has_atomics: true,
 };
 
@@ -102,6 +130,7 @@ impl Model {
             Model::C6 => "ESP32-C6",
             Model::C3 => "ESP32-C3",
             Model::H2 => "ESP32-H2",
+            Model::S3 => "ESP32-S3",
         }
     }
 
@@ -110,6 +139,19 @@ impl Model {
             Model::C6 => C6,
             Model::C3 => C3,
             Model::H2 => H2,
+            Model::S3 => S3,
+        }
+    }
+
+    /// Whether its parts are led as those of the ESP32-C3: sleep, clocks, interrupts and the cache.
+    pub fn is_like_c3(self) -> bool {
+        matches!(self, Model::C3 | Model::S3)
+    }
+
+    pub fn processors(self) -> Processors {
+        match self {
+            Model::S3 => Processors::Two,
+            _ => Processors::Risc,
         }
     }
 
@@ -120,7 +162,7 @@ impl Model {
 
     pub fn speeds(self) -> &'static Speeds {
         match self {
-            Model::C6 | Model::C3 => &C6_SPEEDS,
+            Model::C6 | Model::C3 | Model::S3 => &C6_SPEEDS,
             Model::H2 => &H2_SPEEDS,
         }
     }
@@ -130,12 +172,14 @@ impl Model {
             Model::C6 => (13, include_bytes!("../../data/esp32c6.bootloader.gz")),
             Model::C3 => (5, include_bytes!("../../data/esp32c3.bootloader.gz")),
             Model::H2 => (16, include_bytes!("../../data/esp32h2.bootloader.gz")),
+            Model::S3 => (9, include_bytes!("../../data/esp32s3.bootloader.gz")),
         };
-        image::Kind { number, map: self.map(), bootloader }
+        let machine = if self.processors() == Processors::Risc { image::RISC } else { image::XTENSA };
+        image::Kind { number, map: self.map(), bootloader, machine }
     }
 
     pub fn burnt(self) -> &'static Burnt {
-        static ALL: [OnceLock<Burnt>; 3] = [const { OnceLock::new() }; 3];
+        static ALL: [OnceLock<Burnt>; 4] = [const { OnceLock::new() }; 4];
         ALL[self as usize].get_or_init(|| {
             let usual = rows(include_str!("../../data/esp32c6.registers"));
             match self {
@@ -147,11 +191,16 @@ impl Model {
                 _ => {
                     let (own, rom, front) = match self {
                         Model::H2 => (include_str!("../../data/esp32h2.registers"), &include_bytes!("../../data/esp32h2.rom.gz")[..], Front::h2()),
+                        Model::S3 => (include_str!("../../data/esp32s3.registers"), &include_bytes!("../../data/esp32s3.rom.gz")[..], Front::s3()),
                         _ => (include_str!("../../data/esp32c3.registers"), &include_bytes!("../../data/esp32c3.rom.gz")[..], Front::c3()),
                     };
+                    let mut own = rows(own);
+                    if self == Model::S3 {
+                        own.iter_mut().for_each(|r| r.0 = s3::as_c3(r.0));
+                    }
                     Burnt {
                         rom: image::unpack(rom).into(),
-                        resets: front.resets(&usual, &rows(own)).into(),
+                        resets: front.resets(&usual, &own).into(),
                         front: Some(Box::leak(Box::new(front))),
                     }
                 }

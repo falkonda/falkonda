@@ -29,6 +29,23 @@ fn panic(_: &core::panic::PanicInfo) -> ! {
     loop {}
 }
 
+#[cfg(feature = "s3")]
+mod second {
+    use core::sync::atomic::{AtomicBool, AtomicU32, Ordering::SeqCst};
+
+    pub static COUNT: AtomicU32 = AtomicU32::new(0);
+    pub static IS_DONE: AtomicBool = AtomicBool::new(false);
+    pub static mut ITS_STACK: esp_hal::system::Stack<4096> = esp_hal::system::Stack::new();
+
+    pub fn count() {
+        for _ in 0..1000 {
+            COUNT.fetch_add(1, SeqCst);
+        }
+    }
+}
+#[cfg(feature = "s3")]
+use {core::sync::atomic::Ordering::SeqCst, second::{COUNT, IS_DONE, ITS_STACK, count}};
+
 /// Three bytes for a colour lamp, as pulses of 100 ns steps.
 fn colour(green: u8, red: u8, blue: u8) -> [PulseCode; 25] {
     let bits = u32::from_be_bytes([green, red, blue, 0]);
@@ -49,6 +66,8 @@ fn main() -> ! {
     let (tx, rx, wave, lamp, mark) = (p.GPIO16, p.GPIO17, p.GPIO15, p.GPIO8, p.GPIO5);
     #[cfg(feature = "h2")]
     let (tx, rx, wave, lamp, mark) = (p.GPIO24, p.GPIO23, p.GPIO13, p.GPIO8, p.GPIO5);
+    #[cfg(feature = "s3")]
+    let (tx, rx, wave, lamp, mark) = (p.GPIO43, p.GPIO44, p.GPIO15, p.GPIO48, p.GPIO5);
 
     let mut uart = Uart::new(p.UART0, Config::default()).unwrap().with_tx(tx).with_rx(rx);
     let _ = write!(uart, "ready {:?}\r\n", reset_reason(Cpu::ProCpu).map(|r| r as u32));
@@ -82,6 +101,9 @@ fn main() -> ! {
     let rmt = Rmt::new(p.RMT, RmtConfig::default()).unwrap();
     let mut pixel = rmt.tx_channel(p.RMT_CH0, steps).unwrap().with_pin(lamp);
     let (mut aes, mut sha, mut low) = (Aes::new(p.AES), Sha::new(p.SHA), LowPower::new(p.LPWR));
+
+    #[cfg(feature = "s3")]
+    let mut second = esp_hal::system::CpuControl::new(p.CPU_CTRL);
 
     loop {
         let mut byte = [0];
@@ -139,6 +161,21 @@ fn main() -> ! {
                 }
                 while sum.finish(&mut out).is_err() {}
                 write!(uart, "{:08x}\r\n", u32::from_be_bytes([out[0], out[1], out[2], out[3]]))
+            }
+            #[cfg(feature = "s3")]
+            b'c' => {
+                // Both processors count at the same number, a thousand times each.
+                COUNT.store(0, SeqCst);
+                let other = || {
+                    count();
+                    IS_DONE.store(true, SeqCst);
+                    loop {}
+                };
+                let guard = second.start_app_core(unsafe { &mut *core::ptr::addr_of_mut!(ITS_STACK) }, other).unwrap();
+                count();
+                while !IS_DONE.load(SeqCst) {}
+                drop(guard);
+                write!(uart, "{}\r\n", COUNT.load(SeqCst))
             }
             b'r' => write!(uart, "{} {}\r\n", Rng::new().random(), Rng::new().random()),
             b'b' => {
