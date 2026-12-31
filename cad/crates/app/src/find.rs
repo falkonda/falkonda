@@ -78,6 +78,7 @@ const COMMANDS: &[Command] = &[
     ("insert", "Insert a part", "Component, place component, into the assembly", "", |a| if a.asm().is_some() { let at = a.stage().mid(); a.insert_menu(app_ui::el::To::Box(app_ui::geom::rect(at.x, at.y, 0.0, 0.0)), app_ui::el::Side::Below); } else { a.new_assembly(None); }),
     ("board", "Insert a circuit board", "PCB, KiCad, board as a part, into the assembly", "", |a| a.ask_board(|a, p| a.bring_circuit(p))),
     ("joint", "Join two parts", "Joint, mate, constraint, hinge, connect, motion, revolute, slider, rigid", "", |a| if a.asm().is_some() { a.join_start(); } else { a.tell("Joints hold parts together in an assembly", Some(("New assembly", act(|a| a.new_assembly(None))))); }),
+    ("motor", "Simulate the product", "Run, simulation, motion study, motion analysis, digital twin, mechatronics, co-simulation, multibody, dynamics, physics, contact, collision, gravity, friction, falling, drop, motor, servo, firmware, program, limit switch, does it move, whole product", "", |a| a.open_run()),
     ("fasten", "Fasten", "Screws into all holes, insert fastener, bolted connection, fill holes, drill and screw together, fix parts", "", |a| if a.asm().is_some() { a.open_fasten(); } else { a.tell("Screws hold parts together in an assembly", Some(("New assembly", act(|a| a.new_assembly(None))))); }),
     ("explode", "Pull an assembly apart", "Exploded view, explosion", "", |a| if a.asm().is_some() { a.explode(); } else { a.tell("Open an assembly first", None); }),
     ("list", "Parts list", "Bill of materials, BOM, how many parts", "", |a| if a.asm().is_some() { a.show_list(true); } else { a.tell("Open an assembly first", None); }),
@@ -94,7 +95,7 @@ const COMMANDS: &[Command] = &[
     ("part", "Mass", "Weight, volume, size, centre of mass", "", |a| { a.right = true; a.sized(); a.pick_at(None, false); }),
     ("steps", "Steps", "Timeline, feature tree, history, rollback", "", |a| { a.left = true; a.script = false; a.sized(); }),
     ("script", "Script", "Code, text, program, command line, console, PartScript, macro", "", |a| a.show_script(true)),
-    ("folder", "Save it elsewhere", "Save as", "Ctrl Shift S", |a| a.save_as()),
+    ("folder", "Save as", "Save it elsewhere, save a copy", "Ctrl Shift S", |a| a.save_as()),
 ];
 
 fn answers(a: &App, raw: &str) -> Vec<Hit> {
@@ -142,13 +143,14 @@ fn answers(a: &App, raw: &str) -> Vec<Hit> {
     for t in TOOLS.iter().filter(|_| parts).filter(|t| !here || crate::sketch::DRAW.iter().all(|d| d.name != t.name)) {
         let id = t.id;
         let other = [t.also].into_iter().chain(OTHER.iter().filter(|o| o.1 == id).map(|o| o.0)).find(|l| score(raw, l) > 0.0);
-        add(of_tool(raw, t), t.icon, t.name.into(), match other { Some(l) if score(raw, t.name) == 0.0 => format!("Known elsewhere as {}", known(raw, l)), _ => t.say.into() }, &t.key(), act(move |a| a.start(id)));
+        add(of_tool(raw, t), t.icon, t.name.into(), match other { Some(l) if score(raw, t.name) == 0.0 => format!("Known elsewhere as {}", known(raw, l)), _ => match a.lacks(id) { Some(w) => format!("{w}. {}", t.say), None => t.say.into() } }, &t.key(), act(move |a| a.start(id)));
     }
     for t in crate::sketch::DRAW.iter().filter(|_| parts).filter(|t| here || TOOLS.iter().all(|q| q.name != t.name)) {
         let (n, al) = (score(raw, t.name), score_of(raw, t.also));
         let s = (n * if here { 3.0 } else { 2.0 }).max(al * if here { 1.1 } else { 0.9 }).max(score(raw, t.say) * 0.5);
         let id = t.id;
         let say = if n == 0.0 && al > 0.0 { format!("Known elsewhere as {}", known(raw, t.also)) } else { t.say.to_string() };
+        let say = match a.session().and_then(|q| crate::sketch::waits(id, q)) { Some(w) => format!("{w}. {say}"), None => say };
         add(s, t.icon, t.name.into(), if here { say } else { format!("In a sketch. {say}") }, &if here { t.key() } else { String::new() }, act(move |a| a.draw_with(id)));
     }
     if let Some(w) = a.work() {
@@ -203,7 +205,7 @@ fn begin(a: &App, near: bool) -> Vec<(Option<&'static str>, Vec<Hit>)> {
     let used = a.used.iter().map(|id| { let t = tool(id); let id = t.id; hit(t.icon, t.name, t.say, &t.key(), act(move |a| a.start(id))) }).collect();
     let mut l = vec![(Some("Used lately"), used)];
     if near { return l; }
-    let mut tries = vec![hit("round", "round 3", "Rounds the edges you click with 3 mm", "", write("round 3".into()))];
+    let mut tries = vec![hit("round", "fillet 3", "Rounds the edges you click with 3 mm", "", write("fillet 3".into()))];
     if let Some(w) = a.work() && let Some(p) = w.part.params.first() { let v = w.vals.of(&p.id).unwrap_or(10.0); let s = format!("{} {}", p.id, fmt((v * 1.2).round(), 0)); tries.push(hit("params", &s.clone(), "Changes a parameter", "", write(s))); }
     tries.push(hit("hole", "m4 hole", "Drill sizes, and places it", "", write("m4 hole".into())));
     tries.push(hit("ask", "5/8 in to mm", "Sums and units", "", write("5/8 in to mm".into())));
@@ -292,9 +294,9 @@ mod tests {
     use super::*;
     #[test]
     fn words_are_found_where_they_begin() {
-        assert!(score("round", "Round") > score("round", "Round off edges or whole faces"));
+        assert!(score("fillet", "Fillet") > score("fillet", "A fillet of edges or whole faces"));
         assert!(score("po", "Pocket") > 0.0 && score("ck", "Pocket") == 0.0 && score("cket", "Pocket") > 0.0);
-        assert_eq!(score("round hole", "Round"), 0.0);
+        assert_eq!(score("round hole", "Fillet"), 0.0);
         assert!(score("Fläche", "flache") > 0.0);
     }
     #[test]
@@ -303,7 +305,7 @@ mod tests {
         let p = app_doc::file::Project::read(include_str!("../../app-doc/assets/upper-link.cad")).unwrap();
         a.take_project(p, None);
         let first = |a: &App, s: &str| answers(a, s).first().map(|h| h.name.clone()).unwrap_or_default();
-        for (ask, is) in [("fillet", "Round"), ("round 3", "Round with 3 mm"), ("bevel 1.5", "Chamfer with 1.5 mm"), ("5/8 in to mm", "15.875 mm"), ("25.4*3", "= 76.2"), ("m4 hole", "M4 hole: ⌀4.5"), ("pocket", "Pockets"), ("boss", "Extrude"), ("dark", "Dark look"), ("hollow", "Shell"), ("torus", "Ring"), ("weight", "Mass"), ("export", "Export"), ("press pull", "Pull"), ("reach 180", "Set reach to 180")] { assert_eq!(first(&a, ask), is, "{ask}"); }
+        for (ask, is) in [("fillet", "Fillet"), ("round", "Fillet"), ("fillet 3", "Fillet with 3 mm"), ("round 3", "Fillet with 3 mm"), ("bevel 1.5", "Chamfer with 1.5 mm"), ("5/8 in to mm", "15.875 mm"), ("25.4*3", "= 76.2"), ("m4 hole", "M4 hole: ⌀4.5"), ("pocket", "Pockets"), ("boss", "Extrude"), ("dark", "Dark look"), ("hollow", "Shell"), ("ring", "Torus"), ("ball", "Sphere"), ("sew", "Stitch"), ("unfold", "Flat pattern"), ("base picture", "Canvas"), ("dimension", "Dimension"), ("weight", "Mass"), ("export", "Export"), ("press pull", "Press pull"), ("reach 180", "Set reach to 180")] { assert_eq!(first(&a, ask), is, "{ask}"); }
         assert!(answers(&a, "qqxz").is_empty());
     }
 }

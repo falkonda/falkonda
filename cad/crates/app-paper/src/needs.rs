@@ -263,7 +263,7 @@ impl Sheet {
             // of equal ones the first that can be seen as an arc speaks for all
             if v.is_none() && f.rounds.iter().any(|o| (o.r - r.r).abs() < SAME && o.hollow == r.hollow && best(o.wall, &|v| if matches!(f.walls[o.wall].sits, Sits::Torus { .. }) { v.across(f.walls[o.wall].axis) } else { v.along(f.walls[o.wall].axis) }).is_some()) { continue; }
             had.push((r.r, r.hollow));
-            lack("The radius of a rounded edge is missing", "It decides which cutter is used", face(r.wall), v.map(|v| (v.id, Measure::Radius { of: face(r.wall) })));
+            lack("The radius of a fillet is missing", "It decides which cutter is used", face(r.wall), v.map(|v| (v.id, Measure::Radius { of: face(r.wall) })));
         }
         let cut: Vec<(f64, f64)> = self.sizes.iter().filter_map(|q| if let Measure::Chamfer { of } = &q.what { let i = match find(of)? { crate::refs::Found::Face(_, i) => vec![i as u32], crate::refs::Found::Edge(_, e) => s.edges[e].faces.to_vec(), _ => vec![] }; f.bevels.iter().find(|b| i.iter().any(|i| *i == b.face || (f.of.get(*i as usize).is_some_and(|w| *w != NONE && f.of.get(b.face as usize) == Some(w))))).map(|b| (b.size, b.angle)) } else { None }).collect();
         let mut had = cut;

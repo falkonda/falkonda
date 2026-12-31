@@ -467,8 +467,8 @@ impl Work {
                 _ => return None,
             },
             (Slot::Through, Does::Loft(e)) => { let id = match s { Sel::Step(id) | Sel::Shape(id, _) => *id, _ => return None }; self.part.step(id)?.sketch()?; flip(&mut e.through, id); }
-            (Slot::Edges, Does::Round(Round { at, .. }) | Does::Chamfer(Chamfer { at, .. })) => match s {
-                Sel::Edge(e) => { let i = at.iter().position(|p| matches!(p, Pick::Edge(q) if self.same(&Sel::Edge(*q), s))); if let Some(i) = i { at.remove(i); } else { at.push(Pick::Edge(*e)); } }
+            (Slot::Edges, Does::Round(Round { at, ends, .. }) | Does::Chamfer(Chamfer { at, ends, .. })) => match s {
+                Sel::Edge(e) => { let i = at.iter().position(|p| matches!(p, Pick::Edge(q) if if *ends { q == e } else { self.same(&Sel::Edge(*q), s) })); if let Some(i) = i { at.remove(i); } else { at.push(Pick::Edge(*e)); } }
                 Sel::Face(f) => { let i = at.iter().position(|p| matches!(p, Pick::Face(q) if q == f)); if let Some(i) = i { at.remove(i); } else { at.push(Pick::Face(*f)); } }
                 _ => return None,
             },
@@ -752,7 +752,7 @@ impl App {
             "cone" | "ball" | "ring" => { let on = on.unwrap_or(On::Top); let (x, y) = at(&on); let shape = match id { "cone" => Round3::Cone, "ball" => Round3::Ball, _ => Round3::Ring }; let d2 = Num::from(match id { "cone" => 10.0, "ring" => 6.0, _ => 0.0 }); Does::Solid(Solid { on, x, y, shape, d: Num::from(if id == "ring" { 40.0 } else { 30.0 }), d2, result: join, ..Default::default() }) }
             "hole" => match on { Some(o) => { let (x, y) = at(&o); Does::Hole(Hole { on: o, spots: vec![Spot { x, y }], ..last.hole }) } None => { self.pick_at(None, false); self.look_only(id, Some(Slot::Spots)); return; } },
             "text3d" => { let one = one.cloned(); self.begin_text(one); return; }
-            "round" => Does::Round(Round { at: picks, r: Num::from(last.r), smooth: last.smooth, vary: None }),
+            "round" => Does::Round(Round { at: picks, r: Num::from(last.r), smooth: last.smooth, ..Default::default() }),
             "chamfer" => Does::Chamfer(Chamfer { at: picks, r: Num::from(last.bevel), ..Default::default() }),
             "shell" => Does::Shell(Shell { open: faces, t: Num::from(last.wall) }),
             "thread" => { let on: Vec<Face> = faces.into_iter().filter(|f| w.round_of(f).is_some()).collect(); let size = on.first().and_then(|f| w.round_of(f)).map_or(String::new(), |(d, hollow)| app_engine::thread::fitting(d, hollow).name.into()); Does::Thread(Thread { on, size, real: last.real, ..Default::default() }) }
@@ -1363,7 +1363,7 @@ pub fn grips(a: &App) -> Vec<Grip> {
     if w.sketch.is_some() || w.flight.is_some() { return vec![]; }
     let val = |id: u32, k: &'static str| { let n = crate::num::doc(id, Key::new(k)); a.info(&n).map(|i| (n, i.value)) };
     if let Some(t) = &w.tool {
-        if t.id == "section" && w.cut.open { return vec![grip(N::Own("cut"), w.cut_frame().1, w.cut.dir(), 1.0, None)]; }
+        if t.id == "section" && w.cut.open && !w.bounds().is_empty() { return vec![grip(N::Own("cut"), w.cut_frame().1, w.cut.dir(), 1.0, None)]; }
         let Some(id) = t.step else { return vec![] };
         let Some(s) = w.part.step(id) else { return vec![] };
         let one = |g: Option<Grip>| g.into_iter().collect::<Vec<_>>();
@@ -1469,6 +1469,7 @@ impl Work {
             for (n, b) in self.before.iter().enumerate() { if bodies.contains(&b.solid.id) { v.extend((0..b.seen.mesh.edges.len()).filter(|i| b.is_rim(*i)).map(|i| (n, i))); } }
             return v.into_iter().filter_map(|(b, j)| self.before[b].seen.mesh.edges.get(j).map(|e| e.pts.clone())).collect();
         }
+        if let Does::Round(Round { at, ends: true, smooth: false, vary: None, .. }) | Does::Chamfer(Chamfer { at, ends: true, .. }) = &s.does { return self.chosen_edges(at, false).into_iter().filter_map(|(b, j)| self.before[b].seen.mesh.edges.get(j).map(|e| e.pts.clone())).collect(); }
         let at: Vec<Pick> = match &s.does { Does::Round(Round { at, .. }) | Does::Chamfer(Chamfer { at, .. }) => at.clone(), Does::Flange(Flange { edges, .. }) | Does::Hem(Hem { edges, .. }) => edges.iter().map(|e| Pick::Edge(*e)).collect(), _ => return vec![] };
         self.picked_edges(&at).into_iter().filter_map(|(b, j)| self.before[b].seen.mesh.edges.get(j).map(|e| e.pts.clone())).collect()
     }
@@ -1534,7 +1535,9 @@ impl Work {
         Some((0..s.chains.len()).filter(|x| s.chains[*x] == k && s.is_rim(*x)).filter_map(|x| match app_engine::pick_edge(&s.solid, x) { Some(Pick::Edge(e)) => Some(e), _ => None }).collect())
     }
     /// The edges that picks stand for, as bodies and edges there were before the step in hand.
-    pub fn picked_edges(&self, at: &[Pick]) -> Vec<(usize, usize)> {
+    pub fn picked_edges(&self, at: &[Pick]) -> Vec<(usize, usize)> { self.chosen_edges(at, true) }
+    /// The same, with those that go on smoothly from them or without.
+    pub fn chosen_edges(&self, at: &[Pick], on: bool) -> Vec<(usize, usize)> {
         let mut out = vec![];
         for (n, b) in self.before.iter().enumerate() {
             let Ok(all) = b.solid.body.edges() else { continue };
@@ -1542,7 +1545,7 @@ impl Work {
             let mut hit: Vec<bool> = vec![false; all.len()];
             for p in at {
                 match p {
-                    Pick::Edge(e) => { let i = all.iter().enumerate().filter(|(_, q)| match (names.get(q.faces[0]), names.get(q.faces[1])) { (Some(a), Some(b)) => *a == e.a && *b == e.b || *a == e.b && *b == e.a, _ => false }).min_by(|a, b| a.1.mid.dist(vec(e.near)).total_cmp(&b.1.mid.dist(vec(e.near)))).map(|x| x.0); if let Some(i) = i { let k = b.chains[i]; for (j, c) in b.chains.iter().enumerate() { hit[j] |= *c == k; } } }
+                    Pick::Edge(e) => { let i = all.iter().enumerate().filter(|(_, q)| match (names.get(q.faces[0]), names.get(q.faces[1])) { (Some(a), Some(b)) => *a == e.a && *b == e.b || *a == e.b && *b == e.a, _ => false }).min_by(|a, b| a.1.mid.dist(vec(e.near)).total_cmp(&b.1.mid.dist(vec(e.near)))).map(|x| x.0); if let Some(i) = i { let k = b.chains[i]; for (j, c) in b.chains.iter().enumerate() { hit[j] |= if on { *c == k } else { i == j }; } } }
                     Pick::Face(f) => for (j, q) in all.iter().enumerate() { hit[j] |= q.faces.iter().any(|i| names.get(*i) == Some(f)); },
                 }
             }

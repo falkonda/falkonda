@@ -183,6 +183,19 @@ impl Part {
         (2..).map(|i| format!("{base} {i}")).find(|n| !taken(n)).unwrap_or_default()
     }
 
+    /// Steps that an older version named "Round" or "Round 2" are called fillets, as all others are.
+    pub fn fillets(&mut self) {
+        for i in 0..self.steps.len() {
+            let s = &self.steps[i];
+            let old = matches!(s.does, Does::Round(_)) && s.name.strip_prefix("Round").is_some_and(|n| n.is_empty() || n.strip_prefix(' ').is_some_and(|n| n.parse::<u32>().is_ok()));
+            if !old { continue; }
+            let new = s.name.replacen("Round", "Fillet", 1);
+            let new = if self.steps.iter().any(|s| s.name == new) { self.free_name("Fillet") } else { new };
+            let id = s.id;
+            if let Some(s) = self.step_mut(id) { s.name = new; }
+        }
+    }
+
     /// Deletes steps and what cannot be without them. A round only loses the edges that go.
     pub fn remove(&mut self, ids: &[u32]) -> Gone {
         let asked: BTreeSet<u32> = ids.iter().copied().filter(|i| self.step(*i).is_some()).collect();
@@ -596,7 +609,10 @@ mod tests {
         assert_eq!(p.remove_param("reach").unwrap_err(), "2 steps use it");
         p.rename_param("reach", "arm").unwrap();
         assert_eq!(p.remove_param("thick").unwrap_err(), "1 step uses it");
-        assert_eq!(p.free_name("Round"), "Round 2");
+        assert_eq!(p.free_name("Fillet"), "Fillet 2");
+        // names of older versions
+        let id = p.steps.iter().find(|s| matches!(s.does, Does::Round(_))).unwrap().id;
+        for (was, is) in [("Round", "Fillet"), ("Round 7", "Fillet 7"), ("Round rim", "Round rim")] { p.step_mut(id).unwrap().name = was.into(); p.fillets(); assert_eq!(p.step(id).unwrap().name, is); }
     }
 
     #[test]

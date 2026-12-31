@@ -373,7 +373,9 @@ impl Work {
         Some(Under { what: Sel::Face(name), at: f.p, body: f.item, face: Some(f.face as usize), edge: None })
     }
     /// Where a place shows in the window.
-    pub fn seen_at(&self, p: Vec3) -> Pt { let (x, y, _) = self.eye().project(p); pt(self.room.x + x as f32, self.room.y + y as f32) }
+    /// Where a point stands on the screen. What else is on the stage only decides how deep the picture reaches, so nobody asks for it here:
+    /// this is called for thousands of points of one picture.
+    pub fn seen_at(&self, p: Vec3) -> Pt { let (x, y, _) = self.scene.cam.eye(self.room.w as f64, self.room.h as f64, kern_math::Aabb3::from_points([])).project(p); pt(self.room.x + x as f32, self.room.y + y as f32) }
 
     // ---- the view ----
 

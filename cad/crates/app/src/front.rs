@@ -28,6 +28,8 @@ pub struct Front {
     start: Instant,
     /// Milliseconds added by a script that lets time pass at once.
     pub ahead: f64,
+    /// While it is filmed, time only goes on from picture to picture.
+    pub frozen: Option<f64>,
     /// The stage in screen pixels as it was drawn last, and of which part.
     drawn: (Size, Option<u32>),
     /// The last frame showed something other than now.
@@ -46,9 +48,9 @@ impl Front {
         let mut app = App::new(set, homes);
         app.shade();
         app.sweep();
-        Ok(Self { ui: Ui::new(studio, look(app.t), clip), app, quads: vec![], start: Instant::now(), ahead: 0.0, drawn: Default::default(), stale: true })
+        Ok(Self { ui: Ui::new(studio, look(app.t), clip), app, quads: vec![], start: Instant::now(), ahead: 0.0, frozen: None, drawn: Default::default(), stale: true })
     }
-    pub fn now(&self) -> f64 { self.start.elapsed().as_secs_f64() * 1e3 + self.ahead }
+    pub fn now(&self) -> f64 { if let Some(t) = self.frozen { return t; } self.start.elapsed().as_secs_f64() * 1e3 + self.ahead }
 
     /// The window has this many pixels, and the screen asks for this size of things.
     pub fn resize(&mut self, s: Size, scale: f64) {

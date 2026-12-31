@@ -97,6 +97,7 @@ dependencies = [
  "app-paper",
  "app-picture",
  "app-print",
+ "app-run",
  "app-sketch",
  "app-stage",
  "app-trial",
@@ -113,6 +114,7 @@ dependencies = [
  "smithay-clipboard",
  "wgpu",
  "winit",
+ "xkbcommon-dl",
  "zbus",
 ]
 
@@ -121,13 +123,18 @@ name = "app-board"
 version = "0.0.1"
 dependencies = [
  "app-doc",
+ "app-run",
  "app-stage",
+ "ecad-bench",
  "ecad-board",
  "ecad-compute",
  "ecad-geom",
+ "ecad-intent",
  "ecad-isolation",
  "ecad-library",
  "ecad-roles",
+ "ecad-rules",
+ "ecad-sexpr",
  "ecad-space",
  "kern-math",
 ]
@@ -276,6 +283,13 @@ version = "0.0.1"
 dependencies = [
  "rayon",
  "spade",
+]
+
+[[package]]
+name = "app-run"
+version = "0.0.1"
+dependencies = [
+ "app-joint",
 ]
 
 [[package]]
@@ -2597,12 +2611,12 @@ dependencies = [
 [[package]]
 name = "kern-math"
 version = "0.4.0"
-source = "git+https://github.com/falkonda/PartScript?rev=4566b4fb8e7d0933d0daad9079dbaa5f1463e7eb#4566b4fb8e7d0933d0daad9079dbaa5f1463e7eb"
+source = "git+https://github.com/falkonda/PartScript?rev=0a23564ecbd6741ed7833ace4c65c23026aa121e#0a23564ecbd6741ed7833ace4c65c23026aa121e"
 
 [[package]]
 name = "kern-occt"
 version = "0.4.0"
-source = "git+https://github.com/falkonda/PartScript?rev=4566b4fb8e7d0933d0daad9079dbaa5f1463e7eb#4566b4fb8e7d0933d0daad9079dbaa5f1463e7eb"
+source = "git+https://github.com/falkonda/PartScript?rev=0a23564ecbd6741ed7833ace4c65c23026aa121e#0a23564ecbd6741ed7833ace4c65c23026aa121e"
 dependencies = [
  "kern-math",
  "kern-script",
@@ -2630,7 +2644,7 @@ dependencies = [
 [[package]]
 name = "kern-script"
 version = "0.4.0"
-source = "git+https://github.com/falkonda/PartScript?rev=4566b4fb8e7d0933d0daad9079dbaa5f1463e7eb#4566b4fb8e7d0933d0daad9079dbaa5f1463e7eb"
+source = "git+https://github.com/falkonda/PartScript?rev=0a23564ecbd6741ed7833ace4c65c23026aa121e#0a23564ecbd6741ed7833ace4c65c23026aa121e"
 dependencies = [
  "kern-math",
  "rayon",
@@ -3562,6 +3576,7 @@ dependencies = [
  "occt-inttools",
  "occt-libm",
  "occt-math",
+ "occt-parallel",
  "occt-prim",
  "occt-projapprox",
  "occt-sewing",

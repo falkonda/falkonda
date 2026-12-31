@@ -596,7 +596,7 @@ impl App {
         if ids.is_empty() {
             s.help = !s.help;
             let (on, quiet) = (s.help, s.tool.as_ref().is_some_and(|t| t.draws()));
-            if !quiet { self.tell(if on { "New lines are helper lines now" } else { "New lines are real lines again" }, None); }
+            if !quiet { self.tell(if on { "New lines are construction lines now" } else { "New lines are real lines again" }, None); }
             return;
         }
         let on = !ids.iter().all(|e| s.sk.drawn(*e).is_some_and(|d| d.help));

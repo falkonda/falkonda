@@ -14,7 +14,7 @@ use std::time::{Duration, Instant};
 pub struct Pocket(Option<String>);
 impl Clipboard for Pocket { fn get(&mut self) -> Option<String> { self.0.clone() } fn set(&mut self, t: String) { self.0 = Some(t); } }
 
-pub struct Script { pub f: Front, draw: Option<Draw>, pub size: Size, scale: f64, power: Power }
+pub struct Script { pub f: Front, /** The longest the window stood still while it waited for something, and how long it waited in all, in seconds. */ pub held: [f64; 2], /** Lines of a table about what runs, if somebody wants them. */ pub table: Option<Vec<String>>, draw: Option<Draw>, pub size: Size, scale: f64, power: Power, film: Option<std::process::Child>, lens: Option<crate::lens::Lens> }
 
 /// "Ctrl Shift Z" as a key and what is held down with it.
 pub fn key_of(s: &str) -> Option<(Key, Mods, String)> {
@@ -26,11 +26,15 @@ pub fn key_of(s: &str) -> Option<(Key, Mods, String)> {
     Some((k, m, if m.ctrl { String::new() } else { t }))
 }
 
+/// So often a script looks at a product that runs, in its seconds.
+const LOOK: f64 = 0.01;
 impl Script {
-    pub fn new(app: Front, size: Size, scale: f64, power: Power) -> Self { let mut s = Self { f: app, draw: None, size, scale, power }; s.f.app.pic_most = 24; s.f.app.unseen = true; s.f.resize(size, scale); s }
+    pub fn new(app: Front, size: Size, scale: f64, power: Power) -> Self { let mut s = Self { f: app, held: [0.0; 2], table: None, draw: None, size, scale, power, film: None, lens: None }; s.f.app.pic_most = 24; s.f.app.unseen = true; s.f.resize(size, scale); s }
 
     /// Waits until everything that was begun is finished, and lets all movements run to their end.
-    pub fn rest(&mut self) -> Result<(), String> {
+    pub fn rest(&mut self) -> Result<(), String> { let from = Instant::now(); let r = self.waits(); self.held[1] += from.elapsed().as_secs_f64(); r }
+    fn waits(&mut self) -> Result<(), String> {
+        if self.film.is_some() { return self.settle(); }
         let from = Instant::now();
         let (mut still, mut swung, mut moves) = (0, 0, false);
         while still < 3 {
@@ -40,7 +44,9 @@ impl Script {
                 return Err(format!("it never comes to rest: builds {}, step {}, other work {}, picture {}, boards {}, guests {}, table {}, moves {moves}, a tool is open {tool}", a.worker.building(), a.worker.at(), a.worker.busy(), a.pic_busy(), a.reads_boards(), a.guests_busy(), a.table_wake().is_some()));
             }
             self.f.ahead += 40.0;
+            let beat = Instant::now();
             moves = self.f.tick();
+            self.held[0] = self.held[0].max(beat.elapsed().as_secs_f64());
             // what can move in a sketch goes to and fro for as long as it is pointed at
             if moves && self.f.app.session().is_some_and(|s| s.ways.shown().is_some()) { swung += 1; moves = swung < 20; }
             if self.f.app.worker.busy() || self.f.app.pic_busy() || self.f.app.paper_busy() || self.f.app.trial_busy() || self.f.app.print_busy() || self.f.app.reads_boards() || self.f.app.guests_busy() || moves || self.f.app.table_wake().is_some() { still = 0; if let Some(o) = self.f.app.worker.wait(if moves { 0 } else { 20 }) { self.f.app.got(o); } } else { still += 1; }
@@ -74,10 +80,51 @@ impl Script {
     fn spot(&self, w: &[&str]) -> Result<Pt, String> {
         if let [x, y, ..] = w && let (Ok(x), Ok(y)) = (x.parse(), y.parse()) { return Ok(pt(x, y)); }
         let s = w.join(" ");
+        // "@30,20" is a place of the drawing, "@30,20,5" one of the part, both in mm
+        if let Some(v) = s.strip_prefix('@') {
+            let v = v.split(',').map(|x| x.trim().parse::<f64>().map_err(|_| format!("no place \"{s}\""))).collect::<Result<Vec<_>, _>>()?;
+            return match v[..] {
+                [x, y] => self.f.app.flat().map(|f| f.px(app_doc::app_sketch::Point2::new(x, y))).ok_or_else(|| "no sketch is open".into()),
+                [x, y, z] => self.f.app.work().map(|w| w.seen_at(kern_math::Vec3::new(x, y, z))).ok_or_else(|| "no part is open".into()),
+                _ => Err(format!("\"{s}\" wants two or three numbers")),
+            };
+        }
         let (words, n) = s.rsplit_once('#').and_then(|(a, b)| Some((a, b.parse().ok()?))).unwrap_or((&s, 0));
         self.reach(words.trim(), n).map(|r| r.mid()).ok_or_else(|| format!("nothing says \"{s}\""))
     }
     fn click(&mut self, p: Pt, button: u8, twice: bool) { self.f.moved(p); let _ = self.f.tick(); let was = self.f.ui.twice; for i in 0..1 + twice as u32 { self.f.ui.twice = std::time::Duration::from_secs(60) * i; self.f.down(button); self.f.release(button); let _ = self.f.tick(); } self.f.ui.twice = was; }
+
+    /// Everything that was begun is finished, and no time goes by for it.
+    fn settle(&mut self) -> Result<(), String> {
+        let mut still = 0;
+        while still < 3 {
+            self.f.tick();
+            let a = &self.f.app;
+            if a.worker.busy() || a.pic_busy() || a.paper_busy() || a.trial_busy() || a.print_busy() || a.reads_boards() || a.guests_busy() { still = 0; if let Some(o) = self.f.app.worker.wait(20) { self.f.app.got(o); } } else { still += 1; }
+        }
+        Ok(())
+    }
+    /// One picture of the film, and a thirtieth of a second later.
+    fn frame(&mut self) -> Result<(), String> {
+        use std::io::Write;
+        // while something moves by itself, the search for parts that meet waits until it stands
+        if self.f.app.asm().is_some_and(|a| a.play.is_some()) { self.f.tick(); } else { self.settle()?; }
+        while self.f.waits() { self.settle()?; }
+        let size = self.size;
+        let d = card(&mut self.draw, self.power)?;
+        let mut px = self.f.picture(d, size)?;
+        if let Some(l) = &self.lens { px = l.take(&px, size.w as usize, size.h as usize, self.scale, self.f.now(), self.f.app.pointer); }
+        self.film.as_mut().and_then(|f| f.stdin.as_mut()).ok_or("nothing is filmed")?.write_all(&px).map_err(|e| e.to_string())?;
+        self.f.frozen = self.f.frozen.map(|t| t + 1000.0 / 30.0);
+        self.f.tick();
+        Ok(())
+    }
+    /// Pictures for so long; `f` gets how far it is, 0 to 1, gently.
+    fn film(&mut self, ms: f64, soft: bool, mut f: impl FnMut(&mut Self, f64)) -> Result<(), String> {
+        let n = (ms * 0.03).round().max(1.0) as usize;
+        for i in 1..=n { let k = i as f64 / n as f64; let k = if soft { k * k * (3.0 - 2.0 * k) } else { k }; f(self, k); self.frame()?; }
+        Ok(())
+    }
 
     /// One command.
     pub fn run(&mut self, line: &str) -> Result<(), String> {
@@ -111,6 +158,9 @@ impl Script {
             "wait" => { self.f.ahead += w.first().and_then(|x| x.parse().ok()).unwrap_or(500.0); }
             "step" | "face" | "body" => { let n = w.join(" "); let s = self.f.app.work().and_then(|q| q.part.steps.iter().find(|s| s.name == n).map(|s| s.id)).ok_or_else(|| format!("no step {n}"))?; self.f.app.pick(Sel::Step(s), false); }
             "copy" => { self.rest()?; let [a, b] = w[..] else { return Err("copy wants two files".into()) }; std::fs::copy(a, b).map_err(|e| format!("{b}: {e}"))?; }
+            "tool" => { let id = w.join(" "); let t = crate::table::TOOLS.iter().find(|t| t.id == id).ok_or_else(|| format!("no tool {id}"))?; self.f.app.start(t.id); self.f.app.dirty = true; }
+            // a line of PartScript, which becomes steps
+            "code" => { self.rest()?; self.f.app.run_line(&w.join(" ")); self.rest()?; self.f.app.focus = None; if let Some(crate::script::Answer::Bad(e)) = self.f.app.work().and_then(|w| w.code.told.last()).map(|t| &t.is) { return Err(e.clone()); } }
             "write" => { self.rest()?; self.f.app.write_export(PathBuf::from(w.join(" "))); }
             "photo" => { self.rest()?; self.f.app.pic_write(PathBuf::from(w.join(" "))); }
             "paper" => { self.rest()?; self.f.app.paper_write(PathBuf::from(w.join(" "))); }
@@ -126,6 +176,55 @@ impl Script {
             "dark" => { self.f.app.set.shade = crate::set::Shade::Dark; self.f.app.shade(); }
             "light" => { self.f.app.set.shade = crate::set::Shade::Light; self.f.app.shade(); }
             "size" => { let s = size_of(w.first().unwrap_or(&"")).ok_or("size wants 1600x940")?; self.size = s; self.f.resize(s, self.scale); }
+            "rec" => {
+                self.rest()?;
+                let to = w.join(" ");
+                let c = std::process::Command::new("ffmpeg").args(["-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgba", "-r", "30", "-s", &self.lens.as_ref().map_or(format!("{}x{}", self.size.w, self.size.h), |l| format!("{}x{}", l.out.0, l.out.1)), "-i", "-", "-vf", "scale=out_color_matrix=bt709:out_range=tv", "-c:v", "libx264", "-preset", "medium", "-crf", "11", "-pix_fmt", "yuv420p", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-movflags", "+faststart", &to]).stdin(std::process::Stdio::piped()).spawn().map_err(|e| e.to_string())?;
+                self.f.frozen = Some(self.f.now());
+                self.film = Some(c);
+            }
+            "stop" => { let mut c = self.film.take().ok_or("nothing is filmed")?; drop(c.stdin.take()); c.wait().map_err(|e| e.to_string())?; let t = self.f.now(); self.f.frozen = None; self.f.ahead += t - self.f.now(); }
+            "hold" => { let ms = w.first().and_then(|x| x.parse().ok()).ok_or("hold wants ms")?; self.film(ms, false, |_, _| {})?; }
+            "joint" => { let [n, by, ms] = w[..] else { return Err("joint wants a name, how far and ms".into()) }; let (by, ms): (f64, f64) = (by.parse().map_err(|_| "by")?, ms.parse().map_err(|_| "ms")?); self.f.app.film_joint(n, by, ms / 1e3)?; self.film(ms, false, |_, _| {})?; }
+            "layers" => { let v: Vec<f64> = w.iter().filter_map(|x| x.parse().ok()).collect(); let [a, b, ms] = v[..] else { return Err("layers wants from, to, ms".into()) }; let n = self.f.app.prints().map_or(0, |p| p.layers()) as f64; self.film(ms, true, |s, k| { let at = (a + (b - a) * k) * (n - 1.0); s.f.app.print_go(at, 1.0); })?; }
+            // holds on to a place and takes it along: x y dx dy ms, or @from @to ms
+            "glide" => {
+                let (p, q, ms) = if w.first().is_some_and(|a| a.starts_with('@')) {
+                    let [a, b, ms] = w[..] else { return Err("glide wants @from @to ms".into()) };
+                    (self.spot(&[a])?, self.spot(&[b])?, ms.parse().map_err(|_| "ms")?)
+                } else {
+                    let v: Vec<f32> = w.iter().filter_map(|x| x.parse().ok()).collect();
+                    let [x, y, dx, dy, ms] = v[..] else { return Err("glide wants x y, how far, ms".into()) };
+                    (pt(x, y), pt(x + dx, y + dy), f64::from(ms))
+                };
+                self.f.moved(p); self.f.down(0); if let Some(l) = &mut self.lens { l.held = true; }
+                self.film(ms, true, |s, k| s.f.moved(pt(p.x + (q.x - p.x) * k as f32, p.y + (q.y - p.y) * k as f32)))?;
+                self.f.release(0); if let Some(l) = &mut self.lens { l.held = false; }
+            }
+            // the pointer goes there, seen by what lights up
+            "slip" => { let v: Vec<f32> = w.iter().filter_map(|x| x.parse().ok()).collect(); let [x, y, ms] = v[..] else { return Err("slip wants x y ms".into()) }; let p = self.f.app.pointer; self.film(f64::from(ms), true, |s, k| s.f.moved(pt(p.x + (x - p.x) * k as f32, p.y + (y - p.y) * k as f32)))?; }
+            // the film is this large, with a pointer and a camera
+            "lens" => { let s = size_of(w.first().unwrap_or(&"")).ok_or("lens wants 1440x900")?; self.lens = Some(crate::lens::Lens::new((s.w as usize, s.h as usize), f64::from(self.size.w) / self.scale, f64::from(self.size.h) / self.scale)); }
+            // the camera begins to go there while the rest goes on: x y nearer ms
+            "eye" => { let Some((at, [near, ms])) = w.split_at_checked(w.len().saturating_sub(2)) else { return Err("eye wants a place, nearer, ms".into()) }; let p = self.spot(at)?; let (x, y) = (f64::from(p.x), f64::from(p.y)); let (near, ms): (f64, f64) = (near.parse().map_err(|_| "nearer")?, ms.parse().map_err(|_| "ms")?); let now = self.f.now(); self.lens.as_mut().ok_or("no lens")?.look(crate::lens::Eye { x, y, near }, now, ms); }
+            // the hand goes there, and with "tap" it clicks
+            "go" | "tap" => {
+                let to = self.spot(&w)?;
+                let p = self.f.app.pointer;
+                let ms = (260.0 + f64::from((to.x - p.x).hypot(to.y - p.y)) * 0.95).min(900.0);
+                let bow = ((to.x - p.x) * 0.06, (to.y - p.y) * 0.06);
+                self.film(ms, true, |s, k| { let b = (k * (1.0 - k) * 4.0) as f32; let k = k as f32; s.f.moved(pt(p.x + (to.x - p.x) * k - bow.1 * b, p.y + (to.y - p.y) * k + bow.0 * b)); })?;
+                if what == "tap" {
+                    self.film(130.0, false, |_, _| {})?;
+                    let now = self.f.now();
+                    if let Some(l) = &mut self.lens { l.clicks.push((to, now)); }
+                    self.film(70.0, false, |_, _| {})?;
+                    self.click(to, 0, false);
+                    self.film(160.0, false, |_, _| {})?;
+                }
+            }
+            // letters at the speed of a hand
+            "write_in" => { for c in w.join(" ").chars() { let mut b = [0; 4]; self.f.key(Some(if c == ' ' { Key::Space } else { Key::Char(c.to_ascii_lowercase()) }), Some(c.encode_utf8(&mut b))); self.film(90.0, false, |_, _| {})?; } }
             "words" => { self.rest()?; for e in &self.f.ui.tree.n { if let Kind::Text(q) = &e.kind && !e.r.meet(e.seen).is_empty() { println!("{:5.0} {:5.0} {:5.0} {:4.0}  {}", e.r.x, e.r.y, e.r.w, e.r.h, q.spans.iter().map(|s| s.text.as_str()).collect::<String>()); } } }
             "cut" => { self.rest()?; for w in self.cut() { println!("cut off: {w}"); } }
             "flat" => { self.rest()?; if self.f.app.laid().is_none() { self.f.app.open_flat(None); self.rest()?; } if let Some(p) = Some(w.join(" ")).filter(|p| !p.is_empty()) { self.f.app.flat_write(PathBuf::from(p)); } println!("{}", crate::metal::report(&self.f.app)?); }
@@ -133,6 +232,10 @@ impl Script {
             "printer" => { self.rest()?; let id = w.join(" "); let p = app_print::PRINTERS.iter().find(|p| p.id == id).ok_or_else(|| format!("no printer {id}. There are: {}", app_print::PRINTERS.map(|p| p.id).join(", ")))?; self.f.app.print_put(|q| q.printer = p.id.into()); }
             "filament" => { self.rest()?; let id = w.join(" "); let p = app_print::FILAMENTS.iter().find(|p| p.id == id).ok_or_else(|| format!("no filament {id}. There are: {}", app_print::FILAMENTS.map(|p| p.id).join(", ")))?; self.f.app.print_put(|q| q.filament = p.id.into()); }
             "printed" => { self.rest()?; println!("{}", crate::print::report(&self.f.app)?); }
+            // the product runs: "run 2.5" for so many seconds of its own time, "press SW1", "ran" tells how it is
+            "run" => { self.rest()?; self.run_on(w.first().map_or(Ok(1.0), |x| x.parse()).map_err(|_| "run wants seconds")?)?; }
+            "press" => { let id = w.join(" "); if !self.f.app.asm().is_some_and(crate::asm::Asm::runs) { self.run_on(0.0)?; } self.f.app.run_tell(app_board::runner::Order::Tap(id)); }
+            "ran" => println!("{}", self.f.app.run_told().ok_or("nothing runs")?),
             "stands" => { self.rest()?; println!("{}", crate::trial::report(self.f.app.work().ok_or("no part is open")?)); }
             "say" => println!("{}", self.f.app.say.as_ref().map_or("nothing is said", |s| &s.text)),
             "portrait" => { self.rest()?; let d = card(&mut self.draw, self.power)?; self.f.portrait(d); }
@@ -152,6 +255,28 @@ impl Script {
         }
         if again { self.f.resize(self.size, self.scale); self.f.app.dirty = true; self.rest()?; }
         Ok(())
+    }
+    /// Lets the product go on for so many seconds of its own time, and starts it if it stands.
+    pub fn run_on(&mut self, seconds: f64) -> Result<(), String> {
+        if !self.f.app.asm().is_some_and(crate::asm::Asm::runs) {
+            if self.f.app.asm().is_none_or(|a| a.run.is_none()) { self.f.app.open_run(); self.rest()?; }
+            self.f.app.run_start();
+        }
+        // not by the clock on the wall: the same script gives the same every time
+        self.f.app.run_tell(app_board::runner::Order::Pause(true));
+        let from = Instant::now();
+        let (mut till, mut next) = (None, 0.0);
+        loop {
+            let Some((t, seen)) = self.f.app.run_time() else { return Err(self.f.app.run_why()) };
+            let end = *till.get_or_insert(if seen { t } else { 0.0 } + seconds);
+            if seen && t >= end - 1e-9 { return Ok(()); }
+            if seen && t >= next - 1e-9 { next = (t + LOOK).min(end); self.f.app.run_tell(app_board::runner::Order::Step(next - t)); }
+            if from.elapsed() > Duration::from_secs(600) { return Err(format!("it takes too long: {t:.2} s in ten minutes")); }
+            if let Some(o) = self.f.app.worker.wait(4) { self.f.app.got(o); }
+            self.f.ahead += 4.0;
+            let _ = self.f.tick();
+            if let Some(t) = &mut self.table && let Some((head, l)) = self.f.app.run_row() { if t.is_empty() { t.push(head); } if t.last() != Some(&l) { t.push(l); } }
+        }
     }
     pub fn shot(&mut self, to: &std::path::Path) -> Result<(), String> {
         let size = self.size;

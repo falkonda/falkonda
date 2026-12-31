@@ -367,3 +367,33 @@ pub fn routed(d: &mut Desk) {
     d.hit(30.0, -20.0, 32.0).go("wait 300");
     crate::walk_cards::press(d, "Smooth#1");
 }
+
+/// A wire and a tube along a line that goes smoothly over into an arc, at sizes of all kinds: no gap in the skin.
+#[test]
+fn bent_tubes_have_no_gaps() {
+    let mut bad = vec![];
+    for (i, k) in [0.1, 1.0, 12.0, 30.0, 333.0].into_iter().enumerate() {
+        for tube in [false, true] {
+            for turn in [0.3, std::f64::consts::FRAC_PI_2, 2.5] {
+                let mut d = Desk::empty(&format!("bent-{i}"));
+                let mut s = app_doc::app_sketch::Sketch::new();
+                let q = |x: f64, y: f64| app_doc::app_sketch::Point2::new(x * k, y * k);
+                let [a, b, c] = [q(0.0, 0.0), q(0.0, 2.8), q(1.2, 2.8)].map(|p| s.add_point(p).unwrap());
+                let e = s.add_point(q(1.2 - 1.2 * f64::cos(turn), 2.8 + 1.2 * f64::sin(turn))).unwrap();
+                s.line(a, b).unwrap();
+                s.arc(c, e, b).unwrap();
+                d.s.f.app.edit(|p| {
+                    let of = p.add(Does::Sketch(Sketch { on: On::Front, draw: Drawing(s), ..Default::default() }));
+                    p.add(Does::Sweep(Sweep { along: of, wire: Some((k * 0.8).into()), wall: tube.then(|| (k * 0.1).into()), ..Default::default() }));
+                    Ok(())
+                }).unwrap();
+                d.go("wait 1500");
+                let w = d.app().work().unwrap();
+                if w.checks.as_ref().and_then(|c| c.closed) != Some(true) {
+                    bad.push(format!("size {k}, tube {tube}, bent {turn:.1}: {:?}", w.shown.len()));
+                }
+            }
+        }
+    }
+    assert!(bad.is_empty(), "{bad:#?}");
+}

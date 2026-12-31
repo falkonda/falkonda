@@ -34,8 +34,19 @@ impl Solids {
     pub fn new(bodies: &[Body]) -> Self {
         let mut out = Self::of(bodies);
         if bodies.iter().any(|b| b.apart.is_some_and(|d| d.is_finite() && d.norm() > 0.0)) {
-            let far: Vec<Body> = spread(bodies.len(), 1, |i| { let b = &bodies[i]; let by = Transform::translation(b.apart.filter(|d| d.is_finite()).unwrap_or(Vec3::ZERO)); Body { place: Some(b.place.map_or(by, |p| p.then(&by))), apart: None, ..b.clone() } });
-            out.apart = Some(Arc::new(Self::of(&far)));
+            let went: Vec<Vec3> = bodies.iter().map(|b| b.apart.filter(|d| d.is_finite()).unwrap_or(Vec3::ZERO)).collect();
+            let pull = |went: &[Vec3]| Self::of(&spread(bodies.len(), 1, |i| { let b = &bodies[i]; let by = Transform::translation(went[i]); Body { place: Some(b.place.map_or(by, |p| p.then(&by))), apart: None, ..b.clone() } }));
+            let mut far = pull(&went);
+            // what still stands behind something goes further out, as long as more parts are seen that way
+            let more = crate::free::further(&far, &went);
+            if !more.is_empty() {
+                let mut on = went.clone();
+                for (i, v) in more { on[i] = on[i] + v; }
+                let better = pull(&on);
+                let seen = |s: &Solids| s.fronts(&Look::iso()).len();
+                if seen(&better) > seen(&far) { far = better; }
+            }
+            out.apart = Some(Arc::new(far));
         }
         out
     }

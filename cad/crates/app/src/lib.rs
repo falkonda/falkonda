@@ -44,6 +44,7 @@ mod script;
 mod send;
 pub mod set;
 pub mod renew;
+pub mod lens;
 pub mod shot;
 mod sight;
 mod sleeper;
@@ -117,6 +118,10 @@ mod walk_text;
 #[cfg(test)]
 mod walk_uses;
 #[cfg(test)]
+mod walk_wild;
+#[cfg(test)]
+mod walk_heavy;
+#[cfg(test)]
 mod walk_trial;
 #[cfg(test)]
 mod walk_asm;
@@ -130,6 +135,8 @@ mod walk_metal;
 mod walk_fasten;
 #[cfg(test)]
 mod walk_print;
+#[cfg(test)]
+mod walk_run;
 mod wear;
 mod window;
 mod words;
@@ -158,6 +165,9 @@ const HELP: &str = "Opens a project (.cad), a STEP file, or a part or assembly o
 Pictures and videos from a PartScript, without a window (film --help says more):
   cad-app film part.kern
 
+A product with a circuit board in it, its program and its motors, without a window (run --help says more):
+  cad-app run product.cad press SW1 wait 3
+
 Without a window, for checking:
   --do \"commands\"    click x y, click words, key Ctrl K, type text, drag x y dx dy, shot name.png, words, time
   --shot name.png    one picture of what is open
@@ -178,7 +188,7 @@ pub fn main(me: Who, maker: Option<Box<dyn guest::Maker>>) {
     let Err(e) = run(me, maker, std::env::args().skip(1).collect()) else { return };
     eprintln!("{e}");
     // started from a menu nobody sees that line
-    if std::env::args().nth(1).is_none_or(|a| a != "film") && std::env::args().all(|a| a != "--do" && a != "--shot" && a != "--test" && a != "--print" && a != "--gcode") { desktop::message(&format!("{} could not go on", who().name), &e); }
+    if std::env::args().nth(1).is_none_or(|a| a != "film" && a != "run") && std::env::args().all(|a| a != "--do" && a != "--shot" && a != "--test" && a != "--print" && a != "--gcode") { desktop::message(&format!("{} could not go on", who().name), &e); }
     std::process::exit(1);
 }
 /// The same with other words after the command, for a program that says itself what went wrong.
@@ -186,6 +196,7 @@ pub fn run(me: Who, maker: Option<Box<dyn guest::Maker>>, words: Vec<String>) ->
     let _ = WHO.set(me);
     // an older file may be called just like that
     if words.first().is_some_and(|w| w == "film") && (words.len() > 1 || !std::path::Path::new("film").exists()) { return if app_film::command::command(words.into_iter().skip(1))? { Ok(()) } else { Err("Nothing was made".into()) }; }
+    if words.first().is_some_and(|w| w == "run") && words.len() > 1 { return asm::running::command(&words[1..]); }
     let mut it = words.into_iter();
     let (mut file, mut script, mut size, mut scale, mut dark, mut power, mut sample) = (None, None::<String>, app_draw::Size { w: 1600, h: 940 }, 1.0, false, None, false);
     while let Some(a) = it.next() {

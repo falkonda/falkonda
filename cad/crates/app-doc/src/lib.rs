@@ -13,6 +13,7 @@ pub mod norms;
 pub mod part;
 pub mod pic;
 pub mod reel;
+pub mod runs;
 pub mod stepfile;
 pub mod steps;
 pub mod sums;

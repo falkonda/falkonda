@@ -71,8 +71,8 @@ pub fn left(v: &mut V<'_>) -> El {
     })));
     e = e.kid(check_list(v)).kid(row().h(1.0).margin(10.0, 0.0, 0.0, 0.0).fill(t.line2));
     let values = |q: &Size| p.drawn.as_ref().and_then(|d| d.page.sizes.iter().find(|m| m.size == q.id)).map(|m| m.value);
-    e = e.kid(row().min_h(36.0).pads(8.0, 16.0, 2.0, 16.0).kid(line("Sizes", size(14.0).weight(600), t.ink2).grow(1.0)).kid(text(s.sizes.len().to_string(), small()).ink(t.ink3)));
-    if s.sizes.is_empty() { e = e.kid(para("Take Size above and click a line.", body(), t.ink3).margin(2.0, 16.0, 0.0, 16.0)); }
+    e = e.kid(row().min_h(36.0).pads(8.0, 16.0, 2.0, 16.0).kid(line("Dimensions", size(14.0).weight(600), t.ink2).grow(1.0)).kid(text(s.sizes.len().to_string(), small()).ink(t.ink3)));
+    if s.sizes.is_empty() { e = e.kid(para("Take Dimension above and click a line.", body(), t.ink3).margin(2.0, 16.0, 0.0, 16.0)); }
     e.kid(col().pad(8.0, 0.0).kids(s.sizes.iter().map(|q| {
         let id = q.id;
         let name = if let Measure::Note { text, .. } = &q.what { text.lines().next().unwrap_or("Note").to_string() } else { q.what.name().to_string() };
@@ -337,10 +337,10 @@ pub fn strip(v: &V<'_>, r: El, tool: &dyn Fn(&'static str, String, bool, Act) ->
     r.kid(tool("left", back.into(), false, act(|a| a.close_paper())).id("paper-back").tip(back, "Esc", stays)).kid(rule())
         .kid(tool("view", "View".into(), false, act(|a| a.view_menu(key("paper-view")))).id("paper-view").tip("View", "", turn))
         .kid(hand("secview", "Section", "X", "Click a hole or a place in a view: it is cut open there", Hand::Section)).kid(hand("detail", "Detail", "", "Click what is to be shown larger", Hand::Detail)).kid(rule())
-        .kid(hand("size", "Size", "D", "Click a line, then where the size goes. Or click two lines for the distance between them", Hand::Size))
+        .kid(hand("size", "Dimension", "D", "Click a line, then where the size goes. Or click two lines for the distance between them", Hand::Size))
         .kid(tool("tolerance", "Tolerance".into(), tol, act(|a| a.tolerance_menu(key("paper-tolerance")))).id("paper-tolerance").tip("Tolerance", "", "Position, flatness and the like. How exact a size is stands in its own panel: click the size"))
         .kid(hand("finish", "Surface", "", "How rough a face may be: click a line of it", Hand::Finish)).kid(hand("note", "Note", "T", "Words with a line to the part, or free on the paper", Hand::Note)).kid(rule())
-        .kid(tool("autosize", "Missing sizes".into(), false, act(|a| if a.paper().is_some_and(|p| p.lacks.as_ref().is_some_and(|l| l.is_empty())) { a.tell("Everything has its size already", None); } else { a.paper_cure(None); })).id("paper-auto").tip("Missing sizes", "", "Adds every size a workshop would have to ask for"))
+        .kid(tool("autosize", "Auto dimension".into(), false, act(|a| if a.paper().is_some_and(|p| p.lacks.as_ref().is_some_and(|l| l.is_empty())) { a.tell("Everything has its size already", None); } else { a.paper_cure(None); })).id("paper-auto").tip("Auto dimension", "", "Adds every missing size a workshop would have to ask for"))
         .kid(tool("export", "PDF".into(), false, act(|a| a.paper_save("pdf"))).id("strip-pdf").tip("PDF", "", "All sheets, to print or to send"))
 }
 

@@ -281,7 +281,7 @@ impl Sheet {
     /// The circles a ring shows when it is seen from the side.
     fn profiles(&self, s: &Stand, o: Vec3, axis: Vec3, sits: Sits) -> Result<Vec<Rim>, String> {
         let Sits::Torus { major, minor, .. } = sits else { return Ok(vec![]) };
-        if axis.dot(s.look.to).abs() > 1e-6 { return Err("Its round is only seen from the side.".into()); }
+        if axis.dot(s.look.to).abs() > 1e-6 { return Err("Its fillet is only seen from the side.".into()); }
         let d = axis.cross(s.look.to);
         Ok([d, -d].map(|d| s.rim(s.look.at(o + d * major), minor)).to_vec())
     }

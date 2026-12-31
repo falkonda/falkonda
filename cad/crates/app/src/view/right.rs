@@ -77,7 +77,7 @@ pub fn go(t: T, ic: &'static str, name: &str, say: &str, key: &str, does: Act) -
 fn empty(t: T, w: &Work) -> Vec<El> {
     let start = |id: &'static str| act(move |a: &mut App| a.start(id));
     vec![title(t, None, &w.part.name, says(t, "An empty part")),
-        section(t, true).kid(head(t, "Begin with")).kid(go(t, "sketch", "A sketch", "Draw on one of the three planes", "Shift S", start("sketch"))).kid(go(t, "block", "A block", "60 × 40 × 20, then pull it", "", start("block"))).kid(go(t, "cylinder", "A cylinder", "⌀40, 30 high, then pull it", "", start("cylinder"))),
+        section(t, true).kid(head(t, "Begin with")).kid(go(t, "sketch", "A sketch", "Draw on one of the three planes", "Shift S", start("sketch"))).kid(go(t, "block", "A box", "60 × 40 × 20, then pull it", "", start("block"))).kid(go(t, "cylinder", "A cylinder", "⌀40, 30 high, then pull it", "", start("cylinder"))),
         section(t, false).kid(head(t, "Or bring something")).kid(go(t, "import", "Open a file", "Fusion 360, SolidWorks, STEP, or a mesh such as STL", "Ctrl O", act(|a| a.open_dialog()))).kid(go(t, "case", "A circuit board", "Gets a case with openings for its plugs. KiCad files.", "", start("case")))]
 }
 
@@ -148,7 +148,7 @@ fn part(v: &mut V<'_>, w: &Work) -> Vec<El> {
         let id = w.id;
         let many = w.shown.len();
         let whole = (many > 1 && w.cases().next().is_none()).then(|| go(t, "asm", "Make an assembly of it", &format!("Each of the {many} bodies becomes a part that can move"), "", act(|a| a.assembly_of_bodies())).id("go-bodies"));
-        l.push(section(t, false).kid(head(t, "Go on with")).maybe(whole).maybe(w.metal().then(|| go(t, "flat", "Unfold it", "The flat sheet for the laser, with bend lines and a bend table", "", act(|a| a.start("flat"))).id("go-flat"))).maybe(w.asm.is_none().then(|| go(t, "printer", "Print it", "Best side, support and layers", "", act(|a| a.open_print())).id("go-print"))).kid(go(t, "export", "Export it", "STEP, STL, 3MF and more", "Ctrl E", act(|a| a.open_export()))).kid(go(t, "drawing", "Drawing", "Sizes and tolerances on paper", "", act(|a| a.open_paper())).id("go-drawing")).kid(go(t, "load", "Strength and heat", "Does it hold? How hot does it get?", "", act(|a| a.open_trial(None))).id("go-trial")).kid(go(t, "asm", "Put it together with others", "Joints, movement, a parts list", "", act(move |a| a.new_assembly(Some(id)))).id("go-assembly")).kid(go(t, "image", "Picture", "A real picture or a turning video", "", act(|a| a.open_picture())).id("go-picture")).kid(go(t, "section", "Look inside", "Cut open, the part stays whole", "X", act(|a| a.start("section")))).kid(go(t, "measure", "Measure", "Point at one thing, then another", "I", act(|a| a.start("measure")))));
+        l.push(section(t, false).kid(head(t, "Go on with")).maybe(whole).maybe(w.metal().then(|| go(t, "flat", "Flat pattern", "The flat sheet for the laser, with bend lines and a bend table", "", act(|a| a.start("flat"))).id("go-flat"))).maybe(w.asm.is_none().then(|| go(t, "printer", "Print it", "Best side, support and layers", "", act(|a| a.open_print())).id("go-print"))).kid(go(t, "export", "Export it", "STEP, STL, 3MF and more", "Ctrl E", act(|a| a.open_export()))).kid(go(t, "drawing", "Drawing", "Sizes and tolerances on paper", "", act(|a| a.open_paper())).id("go-drawing")).kid(go(t, "load", "Strength and heat", "Does it hold? How hot does it get?", "", act(|a| a.open_trial(None))).id("go-trial")).kid(go(t, "asm", "Put it together with others", "Joints, movement, a parts list", "", act(move |a| a.new_assembly(Some(id)))).id("go-assembly")).kid(go(t, "image", "Picture", "A real picture or a turning video", "", act(|a| a.open_picture())).id("go-picture")).kid(go(t, "section", "Look inside", "Cut open, the part stays whole", "X", act(|a| a.start("section")))).kid(go(t, "measure", "Measure", "Point at one thing, then another", "I", act(|a| a.start("measure")))));
     }
     l
 }
@@ -172,6 +172,8 @@ fn checks(t: T, w: &Work, passed: bool) -> El {
     if passed { e = e.kid(check(t, Mood::Warn, format!("The file says what it is made of, but it counts as {}", material(&w.part.material).name), Some(link(t, "Use the file's", act(App::take_passed)).id("take-materials")))); }
     let Some(c) = &w.checks else { return e };
     if let Some(ok) = c.closed { e = e.kid(check(t, if ok { Mood::Good } else { Mood::Bad }, if ok { "Closed solid, no gaps" } else { "The skin has gaps" }, None)); }
+    let open = w.shown.iter().filter(|s| s.solid.body.sheet).count();
+    if open > 0 { e = e.kid(check(t, Mood::Plain, if open == 1 { "A surface, open and without thickness".into() } else { format!("{open} surfaces, open and without thickness") }, None)); }
     if let Some((wall, ..)) = &c.thin {
         let least = if material(&w.part.material).plastic() { 0.8 } else { 1.0 };
         e = e.kid(check(t, if *wall < least { Mood::Warn } else { Mood::Good }, format!("Thinnest wall {} mm", fmt(*wall, 2)), Some(link(t, "Show", act(|a| a.show_thin())))));
@@ -205,7 +207,7 @@ fn face(v: &mut V<'_>, w: &Work, f: &Face) -> Vec<El> {
     if w.round_of(f).is_some() { e = e.kid(does(t, "thread", "Thread")); }
     if w.sheet_of(&app_doc::steps::On::Face(*f)).is_some() { e = e.kid(does(t, "text3d", "Write on it")); }
     if flat && w.metal() { e = e.kid(does(t, "flange", "Fold sides up from it")).kid(does(t, "hem", "Hem its edges")); }
-    e = e.kid(does(t, "round", "Round its edges")).kid(does(t, "chamfer", "Chamfer its edges")).kid(does(t, "measure", "Measure from it"));
+    e = e.kid(does(t, "round", "Fillet its edges")).kid(does(t, "chamfer", "Chamfer its edges")).kid(does(t, "measure", "Measure from it"));
     if w.part.step(f.step).is_some_and(|s| matches!(s.does, Does::Hole(_) | Does::Pattern(_) | Does::Round(_) | Does::Chamfer(_) | Does::Letters(_))) { e = e.kid(action(t, "trash", "Remove it", "Del", act(|a| a.delete_picked()))); } else { e = e.kid(does(t, "erase", "Delete the face")); }
     e = e.kid(does(t, "push", "Move it out or in")).kid(does(t, "sheet", "Copy it as a surface"));
     l.push(e.kid(action(t, "straight", "Look at it", "N", act(|a| a.look_at_it()))));
@@ -217,7 +219,7 @@ fn edge(v: &mut V<'_>, w: &Work, e: &Edge) -> Vec<El> {
     let mut q = section(t, true);
     for (k, s) in crate::measure::alone(w, &Sel::Edge(*e)) { q = q.kid(kv(t, k, value(t, s))); }
     vec![title(t, None, &up(&about::edge_name(w, e)), made(t, w.made_by(&Sel::Edge(*e)).and_then(|id| w.part.step(id)).map(|s| &**s))), q,
-        if w.find_edge(e).is_some_and(|(b, i)| w.shown[b].is_rim(i)) { list(t).kid(does(t, "patch", "Close this opening")).kid(does(t, "extend", "Let the surface go on")).kid(does(t, "ruled", "Put a strip on it")) } else { list(t).kid(does(t, "round", "Round it")).kid(does(t, "chamfer", "Chamfer it")) }.kid(does(t, "measure", "Measure from it"))]
+        if w.find_edge(e).is_some_and(|(b, i)| w.shown[b].is_rim(i)) { list(t).kid(does(t, "patch", "Close this opening")).kid(does(t, "extend", "Let the surface go on")).kid(does(t, "ruled", "Put a strip on it")) } else { list(t).kid(does(t, "round", "Fillet it")).kid(does(t, "chamfer", "Chamfer it")) }.kid(does(t, "measure", "Measure from it"))]
 }
 
 /// All numbers of a step: its sizes first, then where it stands.
@@ -324,7 +326,7 @@ fn several(v: &mut V<'_>, w: &Work) -> Vec<El> {
     let bodies = w.sel.iter().all(|p| matches!(p.what, Sel::Body(_)));
     let steps = w.sel.iter().all(|p| matches!(p.what, Sel::Step(_)));
     let mut e = list(t);
-    if edges { e = e.kid(does(t, "round", "Round them")).kid(does(t, "chamfer", "Chamfer them")); }
+    if edges { e = e.kid(does(t, "round", "Fillet them")).kid(does(t, "chamfer", "Chamfer them")); }
     if bodies { e = e.kid(does(t, "combine", "Combine them")).kid(does(t, "move", "Move them")); }
     if steps { e = e.kid(does(t, "pattern", "Repeat them")).kid(does(t, "mirror", "Mirror them")).kid(action(t, "trash", "Delete them", "Del", act(|a| a.delete_picked()))); }
     e = e.kid(action(t, "close", "Clear the selection", "Esc", act(|a| a.pick_at(None, false))));
@@ -336,7 +338,7 @@ fn body_panel(v: &mut V<'_>, w: &Work, b: names::Body) -> Vec<El> {
     let t = v.t;
     let hide = w.part.look(b).hide;
     let mut e = list(t);
-    if w.metal() { e = e.kid(action(t, "flat", "Unfold it", "", act(move |a| a.open_flat(Some(b))))); }
+    if w.metal() { e = e.kid(action(t, "flat", "Flat pattern", "", act(move |a| a.open_flat(Some(b))))); }
     let sheet = w.skins().contains(&b);
     if sheet { e = e.kid(does(t, "thicken", "Give it a thickness")); if w.skins().len() > 1 { e = e.kid(does(t, "sew", "Sew it to others")); } e = e.kid(does(t, "extend", "Let it go on")).kid(does(t, "patch", "Close its openings")); if w.shown.len() > 1 { e = e.kid(does(t, "split", "Split others with it")); } } else if w.shown.len() > 1 { e = e.kid(does(t, "combine", "Join it with another")); }
     e = e.kid(does(t, "move", "Move or turn it")).kid(action(t, if hide { "eye" } else { "eyeoff" }, if hide { "Show it" } else { "Hide it" }, "V", act(move |a| a.show_body(b)))).kid(action(t, "text", "Rename it", "F2", act(move |a| a.rename(Named::Body(b)))));

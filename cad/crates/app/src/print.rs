@@ -294,12 +294,12 @@ impl App {
         let m = transform(&laid(f.shape(), &turn, 0.0, &Settings::default()));
         let low = |q: &Pick| match q { Pick::Edge(e) => m.point(vec(e.near)).z < 0.05, _ => false };
         let step = w.part.steps.iter().rev().find_map(|s| if let Does::Round(r) = &s.does { (!s.off && (r.at.iter().any(low) || r.at.len() == 1 && round_below(f, &laid(f.shape(), &turn, 0.0, &Settings::default())))).then_some((s.id, r.clone())) } else { None });
-        let Some((id, r)) = step else { self.tell("This round was not made here. Change the part where it comes from", None); return };
+        let Some((id, r)) = step else { self.tell("This fillet was not made here. Change the part where it comes from", None); return };
         let some: Vec<Pick> = r.at.iter().filter(|q| low(q)).cloned().collect();
         let all = some.is_empty() || some.len() == r.at.len();
         let done = self.edit(|p| {
             let new = Does::Chamfer(Chamfer { at: if all { r.at.clone() } else { some.clone() }, r: r.r.clone(), ..Default::default() });
-            if all { let s = p.step_mut(id).ok_or("The step is gone")?; s.does = new; if s.name.starts_with("Round") { s.name = s.name.replacen("Round", "Chamfer", 1); } }
+            if all { let s = p.step_mut(id).ok_or("The step is gone")?; s.does = new; for was in ["Fillet", "Round"] { if s.name.starts_with(was) { s.name = s.name.replacen(was, "Chamfer", 1); } } }
             else {
                 if let Some(s) = p.step_mut(id) && let Does::Round(q) = &mut s.does { q.at.retain(|k| !some.contains(k)); }
                 let (i, now) = (p.index(id).map_or(p.steps.len(), |i| i + 1), p.now);

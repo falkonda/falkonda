@@ -2,7 +2,7 @@
 resolver = "3"
 members = ["crates/*"]
 # All but app-exchange: compiling it takes more than 5 GB of memory. `cargo build -p app-exchange` builds it when it is needed.
-default-members = ["crates/app", "crates/app-board", "crates/app-bring", "crates/app-case", "crates/app-doc", "crates/app-draw", "crates/app-engine", "crates/app-film", "crates/app-joint", "crates/app-paper", "crates/app-picture", "crates/app-print", "crates/app-sketch", "crates/app-solve", "crates/app-stage", "crates/app-trial", "crates/app-ui"]
+default-members = ["crates/app", "crates/app-board", "crates/app-bring", "crates/app-case", "crates/app-doc", "crates/app-draw", "crates/app-engine", "crates/app-film", "crates/app-joint", "crates/app-paper", "crates/app-picture", "crates/app-print", "crates/app-run", "crates/app-sketch", "crates/app-solve", "crates/app-stage", "crates/app-trial", "crates/app-ui"]
 exclude = [".kernel", "tools", "renderer"]
 
 # The name of the command and of the package. What people read is `NAME` in crates/app/src/lib.rs.
@@ -25,18 +25,22 @@ occt-topo = { git = "https://github.com/Thrivima-Labs/OCCT-Rust", rev = "bace758
 
 # PartScript: the language, what connects it to the kernel, and vectors. One revision for all of it. It has to pin the same revision of
 # the kernel as this file, with the same patches: `kernel/README.md`.
-kern-math = { git = "https://github.com/falkonda/PartScript", rev = "4566b4fb8e7d0933d0daad9079dbaa5f1463e7eb" }
-kern-occt = { git = "https://github.com/falkonda/PartScript", rev = "4566b4fb8e7d0933d0daad9079dbaa5f1463e7eb" }
-kern-script = { git = "https://github.com/falkonda/PartScript", rev = "4566b4fb8e7d0933d0daad9079dbaa5f1463e7eb" }
+kern-math = { git = "https://github.com/falkonda/PartScript", rev = "0a23564ecbd6741ed7833ace4c65c23026aa121e" }
+kern-occt = { git = "https://github.com/falkonda/PartScript", rev = "0a23564ecbd6741ed7833ace4c65c23026aa121e" }
+kern-script = { git = "https://github.com/falkonda/PartScript", rev = "0a23564ecbd6741ed7833ace4c65c23026aa121e" }
 
 # Falkonda's circuit boards. Only app-board uses them, to read boards and their parts. They lie in the folder beside this one, as in
 # falkonda/falkonda. A clone of this repository alone gets that folder from kernel/setup.sh.
 ecad-board = { path = "../ecad/crates/board" }
+ecad-bench = { path = "../ecad/crates/bench" }
 ecad-compute = { path = "../ecad/crates/compute" }
 ecad-geom = { path = "../ecad/crates/geom" }
+ecad-intent = { path = "../ecad/crates/intent" }
 ecad-isolation = { path = "../ecad/crates/isolation" }
 ecad-library = { path = "../ecad/crates/library" }
 ecad-roles = { path = "../ecad/crates/roles" }
+ecad-rules = { path = "../ecad/crates/rules" }
+ecad-sexpr = { path = "../ecad/crates/sexpr" }
 ecad-space = { path = "../ecad/crates/space" }
 
 # The same revision with changes that are not public yet, put there by kernel/setup.sh.

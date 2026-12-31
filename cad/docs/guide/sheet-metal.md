@@ -3,26 +3,37 @@
 Brackets, boxes and covers are cut flat and then bent. Draw the finished part here, and Falkonda gives you the flat sheet for the laser,
 with every bend line in its place.
 
+**When?** For anything a laser cuts and a press bends: covers, brackets, boxes for electronics. It is cheap in small numbers, light and
+strong. For thick or solid parts, use the [tools for solids](solids.md).
+
+**How it is thought.** The whole part has one thickness, and every bend one radius. So you never draw the bends: you say which side goes
+up and how high, and Falkonda works out how long the flat sheet has to be.
+
 ## A box in one minute
 
-1. Click **All tools** at the top, then **Sheet**. Type how thick it is, then how wide and how long. Press `Enter`.
+![From nothing to an open box](images/sheet-metal/box.webp)
+
+1. Click **All tools** at the top, then **Base flange**. Type how thick it is, then how wide and how long. Press `Enter`.
 2. Click **Flange**, then **All sides**. Type how high the sides are and press `Enter`. The corners come out right by themselves.
-3. Click **Unfold**. The sheet lies down flat.
+3. Click **Flat pattern**. The sheet lies down flat.
 4. Press **Save for the laser**. The file (DXF) goes to the shop as it is.
 
-![The flat sheet with its bends](images/sheet-metal.png)
+![The box lies down flat, folds up, and lies down again](images/sheet-metal/flat.webp)
 
 ## The tools
 
 | | What it does |
 | --- | --- |
-| **Sheet** | the first sheet: a **Rectangle**, a **Sketch**, or a **Bent line** |
+| **Base flange** | the first sheet: a **Rectangle**, a **Sketch**, or a **Bent line** |
 | **Flange** | folds a side up from an edge |
 | **Hem** | folds an edge over, so that it is stiff and cuts nobody |
 | **Bend** | bends a sheet along a line you drew on it, or gives it a **Step** |
-| **Unfold** | shows the flat sheet |
+| **Flat pattern** | shows the flat sheet |
 
 - **Bent line** is the quickest way to a bracket: draw it from the side as an open line. Every corner becomes a bend.
+
+![A bent line becomes a clip](images/sheet-metal/bent.webp)
+
 - **Sizes:** all are outside sizes, as on a workshop drawing.
 - Click the narrow side of a sheet or its edge. Click a side again to let it go.
 - **Stands** says where a side goes: **Flush** keeps the part as long as it is, **Outside** puts the inner face where the edge was, and with **Added** the bend begins at the edge.
@@ -53,7 +64,7 @@ Every press and every metal stretches a little differently. For tight fits:
 
 1. Cut a strip of the same sheet and measure its length.
 2. Bend it once by 90° and measure both sides from the outside.
-3. In **Unfold**, press **Find it with a test strip**, type the three lengths and press **Use it**.
+3. In **Flat pattern**, press **Find it with a test strip**, type the three lengths and press **Use it**.
 
 ## Good to know
 

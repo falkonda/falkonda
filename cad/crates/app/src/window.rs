@@ -31,7 +31,19 @@ const LATE: f64 = 60.0;
 /// Milliseconds without a hand on the mouse before small pictures are made.
 const REST: f64 = 2500.0;
 
+/// What Linux has to bring for the keyboard. Without it winit would only panic, with the name of a file that says nothing to most people.
+#[cfg(target_os = "linux")]
+fn keyboard() -> Result<(), String> {
+    let wayland = std::env::var_os("WAYLAND_DISPLAY").is_some_and(|v| !v.is_empty()) || std::env::var_os("WAYLAND_SOCKET").is_some_and(|v| !v.is_empty());
+    let lacks = |lib: &str, debian: &str| Err(format!("A part of Linux for the keyboard is missing: {lib}.\nOn Ubuntu or Debian: sudo apt install {debian}\nOn Fedora: sudo dnf install {lib}\nThen start it again."));
+    if xkbcommon_dl::xkbcommon_option().is_none() { return lacks("libxkbcommon", "libxkbcommon0"); }
+    if !wayland && xkbcommon_dl::x11::xkbcommon_x11_option().is_none() { return lacks("libxkbcommon-x11", "libxkbcommon-x11-0"); }
+    Ok(())
+}
+
 pub fn open(set: Settings, homes: Homes, power: Power, ready: Box<Ready>) -> Result<(), String> {
+    #[cfg(target_os = "linux")]
+    keyboard()?;
     let l = EventLoop::<News>::with_user_event().build().map_err(|e| format!("no screen to open a window on: {e}"))?;
     let mail = l.create_proxy();
     let q = mail.clone();
