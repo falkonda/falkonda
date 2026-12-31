@@ -18,7 +18,7 @@ beside the soldering iron.
 2. Put these parts on, then tick the first box: placed.
 3. Solder them, and tick the second box. *Done, next* ticks the line and goes to the next one.
 
-**One value at a time** is the whole trick. Open one bag, put all of its parts on, close it. So no two bags get mixed up.
+**One value at a time:** that is the whole trick. Open one bag, put all of its parts on, close it. So no two bags get mixed up.
 
 **The order is made for you:** first what needs hot air, because its pads lie below it. Then fine legs, then low parts, and at the end what goes through
 the board. High parts would be in the way of your iron.

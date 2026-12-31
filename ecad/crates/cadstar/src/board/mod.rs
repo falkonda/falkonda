@@ -253,6 +253,7 @@ impl<'a> Converter<'a> {
             capped: false,
             unconnected: if is_bare { Unconnected::KeepEnds } else { Unconnected::Keep },
             group: self.group(v),
+            joined: Default::default(),
         });
     }
 
