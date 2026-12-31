@@ -68,11 +68,14 @@ pub(crate) struct Other<'a> {
     pub turned: Option<u32>,
     /// A net that is joined to ground.
     pub grounded: Option<NetId>,
+    /// All elements in place of those of the board: the same in the same order, each maybe changed, and then
+    /// any more.
+    pub list: Option<&'a [Element]>,
 }
 
 impl<'a> Other<'a> {
     pub fn of(does: &'a dyn Fn(usize) -> Option<Does>) -> Other<'a> {
-        Other { does, turned: None, grounded: None }
+        Other { does, turned: None, grounded: None, list: None }
     }
 }
 
@@ -100,7 +103,7 @@ impl Bench<'_> {
             let _ = writeln!(text, "V{at} {at} {net} {volts:e}");
         }
         let mut ends = Vec::new();
-        for (i, e) in self.elements.iter().enumerate() {
+        for (i, e) in other.list.unwrap_or(&self.elements).iter().enumerate() {
             let mut changed = (other.does)(i).map(|does| Element { does, ..e.clone() });
             if other.turned == Some(e.part) {
                 changed.get_or_insert_with(|| e.clone()).ends.swap(0, 1);
@@ -184,7 +187,7 @@ impl Bench<'_> {
             drops: drops.clone(),
             celsius: Vec::new(),
         };
-        for (e, ends) in self.elements.iter().zip(&ends) {
+        for (e, ends) in other.list.unwrap_or(&self.elements).iter().zip(&ends) {
             let mut amps = Vec::new();
             for end in ends {
                 let (own, rest) = currents.split_at(end.len());

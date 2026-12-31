@@ -320,6 +320,37 @@ fn with(web: &Web, done: &[Try]) -> Web {
     web
 }
 
+/// A capacitor without which a chip has less of a quiet supply than it asks for.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub(crate) struct Missed {
+    pub part: u32,
+    pub chip: u32,
+    /// The impedance without it, as a multiple of the most that it should be.
+    pub times: f64,
+}
+
+/// Those that a chip would miss if they were gone. `own` are all capacitors with their places.
+pub(crate) fn missed(web: &Web, hertz: &[f64], chips: &[Wants], own: &[(u32, usize)]) -> Vec<Missed> {
+    /// It gets worse by so much at least.
+    const WORSE: f64 = 1.1;
+    let without = |place: usize| {
+        let mut web = web.clone();
+        web.change(&|links| links.retain(|l| l.0 != place || l.1.is_some()));
+        web
+    };
+    let before: Vec<f64> = chips.iter().map(|c| worst(web, hertz, std::slice::from_ref(c))).collect();
+    let of = |&(part, place): &(u32, usize)| {
+        let web = without(place);
+        if worst(&web, hertz, chips) <= CLOSE {
+            return None;
+        }
+        let each = chips.iter().zip(&before).map(|(c, before)| (c.part, worst(&web, hertz, std::slice::from_ref(c)), *before));
+        let own = each.filter(|(_, now, before)| *now > CLOSE && *now > WORSE * before);
+        own.max_by(|a, b| a.1.total_cmp(&b.1)).map(|(chip, times, _)| Missed { part, chip, times })
+    };
+    own.par_iter().filter_map(of).collect()
+}
+
 /// Capacitors that could be left out with all chips still getting what they want, the least needed
 /// first. `own` are those that may go, with their places. The current of chips is only a guess, so
 /// all has to stay well for twice as much.

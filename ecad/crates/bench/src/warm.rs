@@ -20,7 +20,7 @@ impl Bench<'_> {
         self.warm_from(body, state, losses, None)
     }
 
-    fn warm_from(
+    pub(crate) fn warm_from(
         &self,
         body: &Body,
         state: &mut State,

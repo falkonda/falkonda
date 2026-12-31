@@ -12,7 +12,7 @@
 //! ends at [`ABOVE`].
 
 use crate::capacitor::{Make, POLYMER, make, polymer, size_of, sold, told};
-use crate::cure::{CLOSE, Cure, Try, Wants, cure, spare};
+use crate::cure::{CLOSE, Cure, Missed, Try, Wants, cure, missed, spare};
 use crate::element::{Does, Element, End};
 use crate::known;
 use crate::view::View;
@@ -274,6 +274,16 @@ impl Bench<'_> {
             spare(&solved.web, &solved.below, &solved.wants, &own)
         });
         (noise, spare.into_iter().filter(|s| !s.1.is_empty()).collect())
+    }
+
+    /// Capacitors without which a chip has a noisier supply than it should.
+    pub(crate) fn missed(&self, most: &State) -> Vec<Missed> {
+        let (_, all) = self.noise_and(most, |hum, solved: &Solved| {
+            let own: Vec<(u32, usize)> =
+                hum.capacitors.iter().filter_map(|c| Some((c.part, solved.web.find(c.part, c.net)?))).collect();
+            missed(&solved.web, &solved.below, &solved.wants, &own)
+        });
+        all.into_iter().flat_map(|a| a.1).collect()
     }
 
     /// Capacitors that nobody should leave out, whatever the calculation says: the one nearest to each

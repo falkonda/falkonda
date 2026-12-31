@@ -54,6 +54,7 @@ mod state;
 mod strain;
 mod time;
 mod told;
+mod trial;
 mod triangle;
 mod view;
 mod warm;
@@ -75,13 +76,14 @@ pub use live::{
 pub use cure::{Change, Cure};
 pub use noise::{ABOVE, Held, Hum, Noise, Quiet, Ripple};
 pub use web::Cause;
-pub use note::{During, Note, degrees};
+pub use note::{During, Note, degrees, watts};
 pub use pins::pins;
 pub use report::{Fed, Hot, Rail, Report, Runs, all_pins, filled};
 pub use made::By;
 pub use state::{State, Supply};
 pub use spread::{Spread, Spreads};
 pub use strain::{Choice, Strain, What};
+pub use trial::{Ask, Found, How, Level, Row, Tested, Trial, Trials};
 pub use time::{Course, Plugged, Story};
 
 use ecad_board::{Board, NetId};

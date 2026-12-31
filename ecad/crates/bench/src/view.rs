@@ -112,6 +112,16 @@ impl<'a> View<'a> {
         })
     }
 
+    /// Whether chips talk over this net with I2C, where everybody only pulls down.
+    pub fn is_bus(&self, net: NetId) -> bool {
+        self.on(net).iter().any(|&r| crate::view::is_called(&self.pin(r), &["SDA", "SCL"]))
+    }
+
+    /// The same, and none for what belongs to no part.
+    pub fn part_kind_of(&self, part: u32) -> Option<Kind> {
+        ((part as usize) < self.roles.parts.len()).then(|| self.part_kind(part))
+    }
+
     pub fn footprint(&self, part: u32) -> &'a Footprint {
         &self.board.footprints[part as usize]
     }
