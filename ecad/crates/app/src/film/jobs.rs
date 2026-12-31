@@ -59,6 +59,7 @@ pub(super) fn film(does: Does) -> Option<(f32, &'static str, Draw)> {
         Command::Pins => (3.6, "Each net starts where its part is, so fewer of them cross.", compare),
         Command::SwapGates => (3.8, "Two gates change places, and their tracks no longer cross.", swap),
         Command::Product => (4.0, "A plug of one board, then the plug it goes to on the other.", product),
+        Command::Probes => (3.6, "Needles touch every net of the finished board at once.", probes),
         Command::Many => (4.0, "The factory makes them together, and you break them apart.", make),
         Command::Drawings => (4.2, "They are there by themselves. Add what is missing.", drawings),
         Command::Names => (3.8, "Where parts crowd, only the names one looks for are left.", printed),
@@ -849,6 +850,23 @@ fn print(s: &mut Stage) {
 }
 
 /// A drawing of a board, to which a size and a note come.
+/// A frame of needles goes up to the board, and one net after the other is fine.
+fn probes(s: &mut Stage) {
+    let up = 14.0 * s.since(0.6, 0.8);
+    s.field([12.0, 30.0], [124.0, 36.0], 1.0, laminate());
+    let places = [24.0, 44.0, 64.0, 84.0, 104.0];
+    for x in places {
+        s.field([x - 5.0, 36.0], [x + 5.0, 38.5], 0.5, front());
+    }
+    s.field([12.0, 74.0 - up], [124.0, 82.0 - up], 1.5, theme::CONTROL);
+    for (i, x) in places.into_iter().enumerate() {
+        s.line(&[[x, 74.0 - up], [x, 56.0 - up]], 2.2, theme::QUIET);
+        s.line(&[[x, 56.0 - up], [x, 53.0 - up]], 1.0, theme::TEXT);
+        let ok = s.since(1.6 + 0.25 * i as f32, 0.2);
+        s.line(&begun(&[[x - 4.0, 19.0], [x - 1.0, 22.0], [x + 5.0, 14.0]], ok), 1.6, theme::TEXT);
+    }
+}
+
 fn drawings(s: &mut Stage) {
     sheet(s, [10.0, 8.0], [116.0, 80.0], "");
     let dark = PRINT;

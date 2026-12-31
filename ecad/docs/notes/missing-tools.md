@@ -11,7 +11,6 @@ Worked off from the top. One is finished, with window, command, guide and tests,
 | | Tool | Who has it | State here |
 | --- | --- | --- | --- |
 | 1 | Blind, buried and laser vias as a choice, with what they gain and cost | all | Laid by hand and checked, with a choice where they may be; the autorouter's part and the price are in work. See [short-vias](short-vias.md) |
-| 12 | Places for test probes: chosen, and how much they reach | Altium, Allegro | Test points are written out, not planned |
 | 13 | Copper spread evenly over a layer | Altium, Allegro | Missing. Rows of vias are done (`ecad vias`) |
 | 14 | Holes drilled back, set in the window | Altium, Allegro, Xpedition | Read, checked and written; can't be set |
 | 15 | Rigid-flex: zones with their own layers, bends, bending radius | Altium, Allegro, Xpedition | Areas with their own layers, bends, stiffeners, checks, folded in 3D and STEP, Gerber and a drawing (`ecad flex`). Areas in ODB++ and IPC-2581, and tracks that are made round in a bend, are missing. See [rigid-flex](rigid-flex.md) |

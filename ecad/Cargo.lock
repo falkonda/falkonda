@@ -1015,6 +1015,7 @@ dependencies = [
  "ecad-pins",
  "ecad-player",
  "ecad-poly",
+ "ecad-probes",
  "ecad-product",
  "ecad-project",
  "ecad-render",

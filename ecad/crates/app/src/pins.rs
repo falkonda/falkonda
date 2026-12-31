@@ -377,6 +377,25 @@ fn list(ui: &mut Ui, area: Area, plan: &Plan, wish: &Wish) -> Option<Press> {
 
 /// The board where these lines are, with those that move brighter. All of it if there are none.
 pub(crate) fn draw(ui: &mut Ui, area: Area, seen: Rect, mini: Option<&Mini>, lines: &[([Pt; 2], bool)]) {
+    over(ui, area, seen, mini, |ui, at, _| {
+        for moved in [false, true] {
+            for ([a, b], _) in lines.iter().filter(|l| l.1 == moved) {
+                let (wide, color) = if moved { (2.0, theme::TEXT) } else { (1.0, theme::CONTROL) };
+                ui.line(at(*a), at(*b), wide, color);
+            }
+        }
+    });
+}
+
+/// The part of a board that is in `seen`, and something above it, which gets where a point is on the screen and how
+/// many pixels a nanometre has.
+pub(crate) fn over(
+    ui: &mut Ui,
+    area: Area,
+    seen: Rect,
+    mini: Option<&Mini>,
+    above: impl FnOnce(&mut Ui, &dyn Fn(Pt) -> [f32; 2], f64),
+) {
     if seen.is_empty() {
         return mini.into_iter().for_each(|m| m.draw(ui, area));
     }
@@ -393,11 +412,6 @@ pub(crate) fn draw(ui: &mut Ui, area: Area, seen: Rect, mini: Option<&Mini>, lin
             let [a, b] = [0, 1].map(|i| ((mini.middle[i] - mid[i]) * k) as f32);
             mini.draw(ui, Area::new(x + a - size / 2.0, y + b - size / 2.0, size, size));
         }
-        for moved in [false, true] {
-            for ([a, b], _) in lines.iter().filter(|l| l.1 == moved) {
-                let (wide, color) = if moved { (2.0, theme::TEXT) } else { (1.0, theme::CONTROL) };
-                ui.line(at(*a), at(*b), wide, color);
-            }
-        }
+        above(ui, &at, k);
     });
 }

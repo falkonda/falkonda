@@ -247,6 +247,11 @@ const MAKE: &[Entry] = &[
         "A panel of the same or of different boards, to break apart later",
     ),
     run(
+        Command::Probes,
+        "Places for test probes",
+        "Which nets the needles of a factory reach, new spots for the others, and a list for the frame",
+    ),
+    run(
         Command::ForCase,
         "Save it as a STEP file",
         "The board with all parts, for whoever draws its case",

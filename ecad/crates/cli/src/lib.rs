@@ -463,6 +463,15 @@ ecad: tools for KiCad boards and schematics
       --keep U3,U4              parts that stay as they are
       --same U5:1,2,3           these pins do the same, which nothing here knows
       --routed-too              also nets that have tracks already; those tracks go
+  ecad probes BOARD             which nets needles reach to test the finished board, why not the others, and places
+                                for new spots; for a frame of needles that touches the back
+      --write  -o FILE          put the new spots on the board, with their tracks and vias; into another file
+      --list FILE.csv           all needles with their places, for whoever builds the frame
+      --flying                  for a machine with a few needles that fly
+      --side back|front|both    the sides that needles touch
+      --none-new                only what is there; or --track MM for the longest new track
+      --pad --new --apart --to-part --to-edge MM   other distances, as the test house wants them
+      --without NET,NET         nets that need no needle
   ecad roles BOARD [SCHEMATIC]  what the parts and nets are for, and what belongs together
   ecad advice BOARD             tips about signals, power and noise
   ecad names BOARD              printed names that are wrong, missing, twice or beside another part,

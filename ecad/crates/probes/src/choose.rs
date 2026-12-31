@@ -145,11 +145,17 @@ impl<'a> Chosen<'a> {
     pub fn more(&mut self, kind: impl Fn(NetId) -> NetKind) {
         let nets: Vec<NetId> = self.places.keys().copied().collect();
         for net in nets {
-            while (1..wanted(kind(net))).contains(&self.count(net)) {
+            while (1..wanted(self.wish.machine, kind(net))).contains(&self.count(net)) {
                 let own: Vec<Pt> = self.taken[&net].iter().map(|p| p.at).collect();
                 let far = |p: &Probe| own.iter().map(|o| between(*o, p.at)).fold(f64::INFINITY, f64::min);
-                let free = self.places[&net].iter().map(|p| &p.probe).filter(|p| self.crowd(p) == 0.0);
-                let Some(next) = free.max_by(|a, b| far(a).total_cmp(&far(b))).cloned() else { break };
+                let free = self.places[&net].iter().map(|p| &p.probe).filter(|p| self.crowd(p).is_finite());
+                // Where a thick one fits, and then the farthest.
+                let rank = |p: &Probe| (self.crowd(p) == 0.0, far(p));
+                let better = |a: &&Probe, b: &&Probe| {
+                    let (a, b) = (rank(a), rank(b));
+                    a.0.cmp(&b.0).then(a.1.total_cmp(&b.1))
+                };
+                let Some(next) = free.max_by(better).cloned() else { break };
                 self.take(next);
             }
         }

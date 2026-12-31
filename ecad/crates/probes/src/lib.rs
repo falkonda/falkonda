@@ -9,7 +9,7 @@ mod choose;
 mod settle;
 mod spots;
 
-pub use add::{add, list};
+pub use add::{LABEL, add, list, put};
 
 use choose::Chosen;
 use ecad_board::{Board, Layer, NetId, PadKind};
@@ -253,9 +253,11 @@ impl Plan {
     }
 }
 
-/// How many needles a net should have. A frame feeds the board through them.
-fn wanted(kind: NetKind) -> usize {
+/// How many needles a net should have. A frame feeds the board through them. Those that fly measure it without
+/// power, one net at a time.
+fn wanted(machine: Machine, kind: NetKind) -> usize {
     match kind {
+        _ if machine == Machine::Flying => 1,
         NetKind::Ground => 4,
         NetKind::Supply => 2,
         _ => 1,
@@ -294,7 +296,7 @@ pub fn plan(board: &Board, wish: &Wish) -> Plan {
     chosen.each_one();
     let open: Vec<NetId> = nets.iter().copied().filter(|n| !chosen.has(*n)).collect();
     chosen.more(kind);
-    let is_few = |c: &Chosen, n: &NetId| c.count(*n) < wanted(kind(*n));
+    let is_few = |c: &Chosen, n: &NetId| c.count(*n) < wanted(wish.machine, kind(*n));
     if let Some(reach) = wish.add.filter(|_| nets.iter().any(|n| is_few(&chosen, n))) {
         let places = Places::new(board);
         let rules = Rules::load(board, &places);
@@ -313,7 +315,7 @@ pub fn plan(board: &Board, wish: &Wish) -> Plan {
             }
         }
         // Then more for grounds and supplies, in other corners of the board.
-        for &net in nets.iter().filter(|n| wanted(kind(**n)) > 1) {
+        for &net in nets.iter().filter(|n| wanted(wish.machine, kind(**n)) > 1) {
             while chosen.has(net) && is_few(&chosen, &net) {
                 let new = FAR.iter().find_map(|far| field.new_spot(&router, net, reach, *far, &chosen));
                 let Some(new) = new else { break };
@@ -322,7 +324,7 @@ pub fn plan(board: &Board, wish: &Wish) -> Plan {
         }
     }
     for &net in &nets {
-        let (has, wants) = (chosen.count(net), wanted(kind(net)));
+        let (has, wants) = (chosen.count(net), wanted(wish.machine, kind(net)));
         if has == 0 {
             // It had a place if nothing says why not.
             found.missed.push((net, why.remove(&net).unwrap_or(Why::Crowded)));

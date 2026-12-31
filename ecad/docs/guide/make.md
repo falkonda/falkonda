@@ -139,6 +139,33 @@ has to ask which one counts. If the factory takes either, choose IPC-2581, which
 
 As commands: `ecad ipc2581 board.kicad_pcb board.xml` and `ecad odb board.kicad_pcb board.tgz`.
 
+## Places for test probes
+
+A factory can test each finished board with needles: they touch its nets and measure whether all is soldered and nothing is
+shorted. A net that no needle can touch stays untested. It pays for larger numbers of boards.
+
+1. Finish the tracks first. Then open **Make** and take **Places for test probes**.
+2. Choose who tests. **A frame of needles** touches all nets at once, in seconds, but it is made and paid for this one
+   board. **Flying needles** touch a few at a time. That takes minutes for each board and needs no frame.
+3. Look at the picture and the list: how many nets are reached, and why not the others.
+4. **Add new spots** puts bare spots of copper where nothing can be touched yet, with a short track or a via if one is
+   needed. Undo takes them back.
+5. **Save the list** writes all needles with their places into `my-board-probes.csv`, for whoever builds the frame.
+
+- A frame mostly touches the back. **The front** and **Both** are there too, but a frame for both sides costs more.
+- Lines with an impedance and fast pairs get no new spots, as those would harm the signal.
+- To leave out nets, select them on the board before you open the page.
+- Test houses differ. Ask yours for its smallest spot and its distances, and set them under **Distances as my test house wants them**.
+- For a frame, plan two holes of 3 mm without copper in opposite corners. The page tells you if they are missing.
+
+```text
+$ ecad probes my-board.kicad_pcb
+Needles reach 353 of 371 nets, 95 %
+  360 needles: 213 on pins, 147 on new spots
+```
+
+`--write` adds the spots, `--list probes.csv` writes the list, and `--flying` is for needles that fly.
+
 ## Before you order
 
 1. Run the check (`F7`) until nothing is left that you cannot explain.
