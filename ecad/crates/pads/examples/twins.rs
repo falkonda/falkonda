@@ -49,6 +49,7 @@ fn level(d: &mut Design) {
     for s in &mut d.sheets {
         s.name = s.name.rsplit_once(']').map_or(s.name.clone(), |n| n.1.to_owned());
         s.nets.sort_by(|a, b| a.name.cmp(&b.name));
+        s.pictures.clear();
         s.nets.retain(|n| !n.ways.is_empty());
     }
 }

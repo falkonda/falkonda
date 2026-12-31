@@ -551,7 +551,19 @@ impl Drawer<'_, '_> {
             _ => "",
         };
         if !usual.is_empty() {
+            // Without a value of their own, texts on a sheet would show the name.
+            let own = match usual {
+                "PAPER" => Some(self.design.paper.as_str()),
+                "TITLE" | "REVISION" | "COMPANY" | "ISSUE_DATE" => Some(self.design.field(name)).filter(|v| v.is_empty()),
+                _ => None,
+            };
+            if let Some(own) = own {
+                self.values.insert(usual.to_owned(), own.to_owned());
+            }
             return format!("${{{usual}}}");
+        }
+        if !self.design.fields.iter().any(|f| f.0.eq_ignore_ascii_case(name)) {
+            return plain(name);
         }
         let value = self.design.field(name);
         self.values.insert(name.to_uppercase(), value.to_owned());

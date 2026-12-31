@@ -7,6 +7,7 @@
 
 use super::design::*;
 use ecad_geom::{Pt, pt};
+use ecad_import::Compound;
 use ecad_import::letters::latin;
 use std::collections::BTreeMap;
 
@@ -237,6 +238,7 @@ pub fn read(data: &[u8]) -> Option<Design> {
     if design.sheets.is_empty() {
         return None;
     }
+    objects(data, end, &mut design);
     Some(design)
 }
 
@@ -659,6 +661,46 @@ impl Page<'_, '_> {
             out.nets.push(Net { ways, ..net.clone() });
         }
     }
+}
+
+/// Pictures and other things that Windows let people put in. They lie behind the last sheet.
+fn objects(data: &[u8], end: usize, design: &mut Design) {
+    const CODE: usize = 38;
+    let long = |at: usize| Record(data.get(at..).unwrap_or_default()).long(0);
+    let count = long(end).clamp(0, 10_000);
+    let mut at = end + 4;
+    for i in 0..count {
+        // The first one names its kind.
+        at += if long(at) as u32 & 0xffff == 0xffff { 6 + (long(at + 4) & 0xff) as usize } else { 2 };
+        at += 18;
+        let size = usize::try_from(long(at)).unwrap_or(usize::MAX);
+        let file = at.checked_add(4).and_then(|a| data.get(a..a.checked_add(size)?));
+        let Some(file) = file else {
+            (i..count).for_each(|_| design.skip("pictures"));
+            return;
+        };
+        at += 4 + size + CODE + 16;
+        let place = |i: usize| (long(at + 4 * i).saturating_add(CORNER)).saturating_mul(2);
+        let (from, to) = (pt(place(0), place(1)), pt(place(2), place(3)));
+        let page = usize::try_from(long(at + 20) - 1).unwrap_or_default();
+        at += 24;
+        let page = if page < design.sheets.len() { page } else { 0 };
+        design.sheets[page].pictures.push(Picture { from, to, data: inside(file) });
+    }
+}
+
+/// The picture in an object of Windows. Empty if there is none that could be shown.
+fn inside(file: &[u8]) -> Vec<u8> {
+    let Some(file) = Compound::read(file) else { return Vec::new() };
+    let own = file.streams().iter().find(|s| s.path.ends_with("Ole10Native"));
+    let data = own.map_or(&[][..], |s| &s.data);
+    let is_picture = |at: usize| {
+        let d = data.get(at..).unwrap_or_default();
+        let is_bitmap = d.starts_with(b"BM") && (54..=d.len()).contains(&(Record(d).long(1) as usize));
+        is_bitmap || d.starts_with(b"\x89PNG\r\n\x1a\n") || d.starts_with(b"\xff\xd8\xff")
+    };
+    // Behind its length, or behind the name and the folder of the file it was.
+    (4..data.len().min(4096)).find(|at| is_picture(*at)).map(|at| data[at..].to_vec()).unwrap_or_default()
 }
 
 /// Some arcs of mirrored drawings still are where they were before.
