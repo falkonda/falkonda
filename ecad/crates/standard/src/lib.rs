@@ -33,6 +33,7 @@ mod metal;
 mod molex;
 mod named;
 mod phoenix;
+mod plcc;
 mod plug;
 mod power;
 mod probe;
@@ -297,6 +298,11 @@ pub fn libraries() -> Vec<Library> {
             name: "Varistor",
             description: "Varistors with wires",
             footprints: varistor::all(),
+        },
+        Library {
+            name: "Package_LCC",
+            description: "Chips with leads bent below the body at four sides, and sockets for them",
+            footprints: plcc::all(),
         },
         Library {
             name: "Package_BGA",

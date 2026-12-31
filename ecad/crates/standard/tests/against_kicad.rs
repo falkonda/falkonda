@@ -49,7 +49,8 @@ fn is_via(p: &Pad) -> bool {
 }
 
 /// Of these, what only KiCad has is still KiCad's.
-const PARTLY: [&str; 60] = [
+const PARTLY: [&str; 61] = [
+    "Package_LCC",
     "Package_CSP",
     "Buzzer_Beeper",
     "Connector_USB",
@@ -232,7 +233,9 @@ fn pads_are_where_kicad_has_them() {
                     return a.at == b.at && is_near(&a.size, &b.size, 1e-6);
                 }
                 // Along the lead, and across it.
-                let (i, j) = if b.at[0].abs() > b.at[1].abs() || library.name != "Package_QFP" {
+                let (i, j) = if b.at[0].abs() > b.at[1].abs()
+                    || !["Package_QFP", "Package_LCC"].contains(&library.name)
+                {
                     (0, 1)
                 } else {
                     (1, 0)
@@ -280,7 +283,8 @@ fn pads_are_where_kicad_has_them() {
             // Pads of these are by the makers, not by KiCad's formula.
             let is_wide = ["CP_EIA", "CP_Elec", "C_Elec"].iter().any(|n| name.starts_with(n));
             let is_power = ["SOT-223", "TO-252", "TO-263"].iter().any(|n| name.starts_with(n));
-            let is_so = ["Package_SO", "Package_QFP", "Package_TO_SOT_SMD"].contains(&library.name);
+            let is_so = ["Package_SO", "Package_QFP", "Package_TO_SOT_SMD"].contains(&library.name)
+                || library.name == "Package_LCC" && !name.contains("THT");
             // KiCad's pads for diodes are not by the leads: SOD-123 is 1.2 mm wide
             // for 0.65 mm, SOD-323 0.6 mm long where leads can lie on 0.8 mm.
             let size_by = match library.name {
@@ -321,6 +325,8 @@ fn pads_are_where_kicad_has_them() {
                 "Package_TO_SOT_THT" if name.starts_with("TO-264") => 0.301,
                 // Wires of up to 0.65, 0.85 and 1.05 mm do not go through KiCad's holes.
                 "Package_TO_SOT_THT" | "Varistor" => 0.201,
+                // Augat wants 0.89 mm, KiCad has the 0.8 mm of others.
+                "Package_LCC" => 0.091,
                 // The pins of these are as thick as KiCad's holes at most.
                 "Inductor_THT" if name.contains("Schaffner") => 0.151,
                 // The makers want 0.9 to 1.0 mm for their leads of 0.6 mm.
