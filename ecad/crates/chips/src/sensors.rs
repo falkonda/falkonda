@@ -1286,7 +1286,7 @@ const BME680: Kind = Kind {
         at: by_strap!(0x76),
         // Over SPI it has two halves, and only seven bits to say where.
         page: |r, at, is_serial| if !is_serial || at == 0x73 || r.has(0x73, 0x10) { at } else { at | 0x80 },
-        start: |r, _| {
+        start: |r, name| {
             let mut own = [0_u8; 41];
             let mut two = |at: usize, value: f64| own[at..at + 2].copy_from_slice(&(value as i32 as u16).to_le_bytes());
             let [t, p, h] = GAS;
@@ -1311,7 +1311,7 @@ const BME680: Kind = Kind {
                 let at = if k < 25 { 0x89 + k } else { 0xE1 + k - 25 };
                 r.set(at as u8, u64::from(byte));
             }
-            r.put(&[(0xD0, 0x61), (0x00, 45), (0x02, 0x10)]);
+            r.put(&[(0xD0, 0x61), (0x00, 45), (0x02, 0x10), (0xF0, u64::from(name.contains("688")))]);
         },
         is_fixed: |at| matches!(at, 0x00..=0x2F | 0x80..=0xDF | 0xE1..=0xFF),
         wrote: |r, at, _| match at {
@@ -1350,15 +1350,20 @@ const BME680: Kind = Kind {
             if r.has(0x71, 0x10) {
                 // Whichever of its ranges fits, with the exact factor of each.
                 let ohms = w.feels(3, 0.0, 0.05) * 1000.0;
-                let of = |range: i32, raw: f64| {
-                    8e6 / 2f64.powi(range) / ((raw - 512.0) / 1340.0 + 1.0)
+                // The BME688 has another formula, and other registers for it.
+                let is_newer = r.get(0xF0) != 0;
+                let of = |range: i32, raw: f64| match is_newer {
+                    true => 262144e6 / 2f64.powi(range) / (4096.0 + 3.0 * (raw - 512.0)),
+                    false => 8e6 / 2f64.powi(range) / ((raw - 512.0) / 1340.0 + 1.0),
                 };
                 let range = (0..16).rev().find(|k| of(*k, 200.0) >= ohms).unwrap_or(0);
                 let raw = undo(0.0, 1023.0, ohms, |raw| of(range, raw)).round() as u64;
-                r.set(0x2A, raw >> 2);
-                r.set(0x2B, (raw & 3) << 6 | 0x30 | range as u64);
+                let at = if is_newer { 0x2C } else { 0x2A };
+                r.set(at, raw >> 2);
+                r.set(at + 1, (raw & 3) << 6 | 0x30 | range as u64);
             } else {
                 r.set(0x2B, 0);
+                r.set(0x2D, 0);
             }
             r.set(0x1D, 0x80);
             r.clear(0x74, 3);
@@ -1908,6 +1913,9 @@ mod tests {
         // The second half of its registers is reached another way.
         let mut line = Line::new("BME680");
         assert_eq!(swap(&mut line, 3, 2, &[0xD0, 0])[1], 0x61);
+        for (name, own) in [("BME680", 0), ("BME688", 1)] {
+            assert_eq!(Line::new(name).read(0x76, &[0xF0], 1)[0], own);
+        }
     }
 
     #[test]
