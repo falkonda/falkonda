@@ -280,7 +280,9 @@ fn pads_are_where_kicad_has_them() {
             let size_by = match library.name {
                 "Diode_SMD" => 0.41,
                 // Makers want pads from 0.2 to 0.35 mm for the same pitch of 0.5 mm.
-                "Package_BGA" => 0.101,
+                // KiCad has 0.52 mm at some of Micron, 0.45 at others with the same balls.
+                "Package_BGA" if name.contains("FBGA") => 0.171,
+                "Package_BGA" => 0.111,
                 _ if name.starts_with("PinSocket_2x") && name.contains("P2.54mm_") => 0.81,
                 _ if library.name.starts_with("Connector_Pin") => 0.51,
                 "Fuse" => 0.38,
