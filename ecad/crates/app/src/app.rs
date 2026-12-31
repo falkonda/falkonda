@@ -312,7 +312,7 @@ commands! {
     Rules "Rules of this board: widths, gaps, vias and net classes" "Shift I",
     Fill "Fill all copper areas again" "B",
     FillSome "Fill only the selected copper areas" "",
-    Teardrops "Teardrops: tracks that get wider at pads and vias" "",
+    Teardrops "Teardrops: more copper at pads and vias" "",
     Make "Make the files for the board house" "Ctrl M",
     Many "Several boards on one sheet (panel)" "",
     Product "Several boards in one product" "",

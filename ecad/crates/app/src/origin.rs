@@ -412,7 +412,7 @@ const WORDS: &[(Command, &[Origin], &[&str])] = &[
     (Command::Fill, &[Pads], &["Flood All"]),
     (Command::FillSome, &[], &["Refill one zone", "Pour one area"]),
     (Command::FillSome, &[Altium], &["Repour Selected"]),
-    (Command::Teardrops, &[], &["Tear drops", "Fillet", "Track necks"]),
+    (Command::Teardrops, &[], &["Tear drops", "Fillet", "Necks"]),
     (Command::Teardrops, &[KiCad], &["Edit Teardrops"]),
     (Command::Footprint, &[], &["Package", "Housing"]),
     (Command::Usual, &[], &["Assign footprints"]),
