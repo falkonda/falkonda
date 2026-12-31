@@ -28,11 +28,12 @@
 - **Trying it without a release:** `cargo run -p ecad-renew --example pretend -- 9.9.9 FILE` plays GitHub and prints an address; start
   the installed program with `ECAD_RENEW_FROM=<address>`. Give it a home of its own (`HOME`, `XDG_DATA_HOME`). For pictures: `ECAD_RENEW_HOME` of the example `shot`.
 - The workflow `update` of the whole Falkonda renews the version before on a real Windows.
-- **Two programs:** the one for circuit boards alone had releases until 0.2.0, and has none of its own any more; `falkonda.rs` still knows it. The whole Falkonda (`falkonda/falkonda`) renews itself from its own repository, with a `Source` of its own. On Windows both
+- **Two programs:** the one for circuit boards alone had releases of its own until 0.2.0. Its last one, in the old repository falkonda-ecad, is the whole Falkonda under the old
+  names (`cargo xtask last-ecad`), so whoever has 0.2.0 gets that. It then shows only circuit boards; how is in the `CLAUDE.md` of the whole repository.
+  `falkonda.rs` looks for the whole one, too, for whoever builds and installs the one for circuit boards alone. The whole Falkonda (`falkonda/falkonda`) renews itself from its own repository, with a `Source` of its own. On Windows both
   have the same `AppId` and folder. So `Renewal::new` offers nothing that was fetched from another repository, and the setup of this one asks before it takes the
   place of the whole one, which it knows by `cad-exchange.exe`. Silently it refuses, unless `/ALONE=1` says so. On Linux they have folders of their own.
-  Its number must stay below 0.3.0: the 0.3.0 on Windows would still offer a higher one that lay there.
-- **Traps:** the names of the files in a release (`ecad-linux.tar.xz`, `Falkonda-Setup.exe`) and what `--install` and the switches of the setup mean
+- **Traps:** the names of the files in a release (`falkonda-linux.tar.xz`, `Falkonda-Setup.exe`) and what `--install` and the switches of the setup mean
   must stay, as old versions rely on them. Linux adds " (deleted)" to the path of a program that was replaced while it runs. A process
   that is just being started holds the lock for a moment, too.
 
@@ -49,7 +50,7 @@
      (`-t ecdsa-sk` if the key is too old for that). The secret never leaves the key; the file is only a pointer to it, but keep a copy.
   2. Put the lines of both `.pub` files into `SIGNERS`, and publish that version.
   3. Sign every release from that one on, between the draft and publishing: `cargo run -p xtask -- sign v1.2.3 ~/.ssh/falkonda-release-1`.
-     It fetches the draft, checks where the files were built, asks for the touch and adds both files. The whole Falkonda: `--of falkonda/falkonda`,
+     It fetches the draft, checks where the files were built, asks for the touch and adds both files, for another repository with `--of`,
      and `--built-by-hand` where GitHub did not build it.
 - **Installed apps move over by themselves:** those of before don't ask for a signature, take the version with the keys in it, and ask from then on.
   That one step is as safe as all the steps before it. It does not matter how many versions somebody skipped.

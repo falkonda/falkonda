@@ -125,7 +125,7 @@ impl Change {
             if !pieces.is_empty() {
                 let called: Vec<String> = (1..=pieces.len()).map(|i| format!("Piece {i}")).collect();
                 let data = crate::solid::written(&called.iter().map(String::as_str).zip(pieces).collect::<Vec<_>>()).ok()?;
-                let file = p.add(Does::File(st::File { name: format!("{}.step", self.name), data: Arc::new(data) }));
+                let file = p.add(Does::File(st::File { name: format!("{}.step", self.name), data: Arc::new(data), seen: true }));
                 let label = p.free_name(&if result == Blend::New { self.name.clone() } else { format!("{word} {}", self.name) });
                 if let Some(s) = p.step_mut(file) { s.name = label; s.note = NOTE.into(); }
                 let after = there(&p)?;
@@ -208,7 +208,7 @@ mod tests {
     fn becomes(own: &[Shape], want: &[Shape]) {
         let (engine, how) = (Engine::default(), Order::default());
         let mut part = Part::new("Bars");
-        for (i, b) in own.iter().enumerate() { part.add(Does::File(st::File { name: format!("{i}.step"), data: Arc::new(crate::solid::written(&[("Bar", b)]).unwrap()) })); }
+        for (i, b) in own.iter().enumerate() { part.add(Does::File(st::File { name: format!("{i}.step"), data: Arc::new(crate::solid::written(&[("Bar", b)]).unwrap()), seen: true })); }
         // Bodies that stay as they are take no part in it.
         let m = |b: &Shape| Measure::of(b).unwrap();
         let mut own: Vec<(Name, Shape)> = engine.build(&part, &how).unwrap().bodies.iter().map(|b| (b.id, b.body.clone())).collect();

@@ -43,7 +43,15 @@ pub fn installed() -> Option<Place> {
     place.is_here().then_some(place)
 }
 /// `ecad upgrade`, for all of this program.
-pub fn command(options: &[&str]) -> Result<(), String> { ecad_cli::upgrade::upgrade(options, env!("CARGO_PKG_VERSION"), &FROM, installed(), PAGE).map_err(|e| e.to_string()) }
+pub fn command(options: &[&str]) -> Result<(), String> {
+    let place = installed();
+    // what was here before may have been the app for circuit boards alone
+    if options == ["--back"] && place.as_ref().is_some_and(|p| p.before().is_none()) && let Some(done) = crate::install::back_to_board_app() {
+        println!("this is Falkonda {} again", done?);
+        return Ok(());
+    }
+    ecad_cli::upgrade::upgrade(options, env!("CARGO_PKG_VERSION"), &FROM, place, PAGE).map_err(|e| e.to_string())
+}
 
 /// What the engine says where GitHub knows of no version.
 const NONE: &str = "There is no version";

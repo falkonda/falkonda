@@ -58,6 +58,8 @@ pub struct App {
     pub worker: Worker,
     /// Colours of faces that wait until their file is read.
     pub hues: Vec<crate::files::Hues>,
+    /// Materials that files of an old project have, and that it does not use.
+    pub unused: Vec<crate::files::Unused>,
     /// How often the settings were written.
     pub kept: Arc<std::sync::atomic::AtomicU64>,
     /// The view has to be made again. An act that changes nothing visible sets `still`.
@@ -93,6 +95,8 @@ pub struct App {
     pub nums: std::cell::RefCell<Vec<(u64, N)>>,
     /// The very first start, where a few things are chosen.
     pub first: bool,
+    /// There it is asked first which half of the program should show: what is chosen so far.
+    pub asks: Option<Option<crate::set::Uses>>,
     /// Something to be scrolled into view, and words for the clipboard.
     pub reveal: Option<u64>, pub clip: Option<String>,
     /// When the last film was stopped by hand, and whether one runs as soon as the part is built.
@@ -133,7 +137,7 @@ impl App {
         let moved = [false, true].map(|s| crate::keys::Moved::of(&set.keys, s));
         Self {
             wearing: None, stock: None, norms: None, fasten: None, balls: false, t, set, homes, size: pt(1600.0, 940.0), clock: 0.0, works: vec![], tabs: vec![], here: None, file: Default::default(), guests: Default::default(), renews: Default::default(), live: None, typing: None, naming: None, menu: None, sheet: None, say: None, find: None, tip: None, ring: None,
-            nums: Default::default(), left: true, right: true, film_end: None, debut: false, grab: None, at: None, worker: Worker::new(), hues: vec![], kept: Default::default(), boards: Default::default(), going: Default::default(), manual: Default::default(), dirty: true, still: false, focus: None, insert: None, wants: vec![], card: String::new(), card_sleeps: false, card_waits: false, pace: None, full: false, active: true, desk: Default::default(), room: 1.0, framed: false, last: Default::default(), held: None, habits: Default::default(), mods: Mods::default(), paper: None, page: None, flat: None, test: None, print: None, sliced: Default::default(), saving: None, dots: 1.0, pic_most: 1024, pic_rough: false, step_drag: None, comp_drag: None, shapes: Default::default(), pointer: pt(-1.0, -1.0), filter: String::new(), keys: KeyPage::default(), moved, used: vec!["hole", "round", "measure"], refill: false, reveal: None, clip: None, shelf: Default::default(), export: None, unseen: false, asking: false, sheet_in: None, fit_soon: false, meshes: Default::default(), script: false, typed: Default::default(), helper: crate::foreign::program(), coming: None, came: None, first: false,
+            nums: Default::default(), left: true, right: true, film_end: None, debut: false, grab: None, at: None, worker: Worker::new(), hues: vec![], unused: vec![], kept: Default::default(), boards: Default::default(), going: Default::default(), manual: Default::default(), dirty: true, still: false, focus: None, insert: None, wants: vec![], card: String::new(), card_sleeps: false, card_waits: false, pace: None, full: false, active: true, desk: Default::default(), room: 1.0, framed: false, last: Default::default(), held: None, habits: Default::default(), mods: Mods::default(), paper: None, page: None, flat: None, test: None, print: None, sliced: Default::default(), saving: None, dots: 1.0, pic_most: 1024, pic_rough: false, step_drag: None, comp_drag: None, shapes: Default::default(), pointer: pt(-1.0, -1.0), filter: String::new(), keys: KeyPage::default(), moved, used: vec!["hole", "round", "measure"], refill: false, reveal: None, clip: None, shelf: Default::default(), export: None, unseen: false, asking: false, sheet_in: None, fit_soon: false, meshes: Default::default(), script: false, typed: Default::default(), helper: crate::foreign::program(), coming: None, came: None, first: false, asks: None,
         }
     }
 
@@ -537,14 +541,14 @@ impl App {
     /// A key that no field wanted, written like in the menus: "Ctrl Z", "Shift S", "E", "Esc".
     pub fn key(&mut self, k: &str) -> bool {
         self.dirty = true;
-        if self.first { match k { "Enter" => self.begun(), "Ctrl Q" => self.close(), _ => return false } return true; }
+        if self.first { match k { "Enter" if self.asks.is_some() => self.uses_said(), "Enter" => self.begun(), "Ctrl Q" => self.close(), _ => return false } return true; }
         if self.nudge(k) { return true; }
         if self.find.is_some() { return self.find_key(k); }
         if k == "Esc" { return self.escape(); }
         if k == "F1" { if matches!(self.sheet, Some(Sheet::Guide)) { self.sheet = None; } else { self.open_manual(); } return true; }
         if let Some(d) = k.strip_prefix("Ctrl ") {
             match d {
-                "Z" => self.undo(), "Y" | "Shift Z" => self.redo(), "K" | "F" => self.open_find(), "S" => self.save_now(), "Shift S" => self.save_as(), "O" => self.open_dialog(), "N" => self.new_part(),
+                "Z" => self.undo(), "Y" | "Shift Z" => self.redo(), "K" | "F" => self.open_find(), "S" => self.save_now(), "Shift S" => self.save_as(), "O" => self.open_dialog(), "N" => self.new_here(),
                 "W" => match self.guests.here { Some(g) => self.close_guest(g), None => self.close_tab(self.here) }, "E" => self.open_export(), "Tab" => self.next_of_all(true), "Shift Tab" => self.next_of_all(false), "," => self.sheet = Some(Sheet::Settings("look")), "Q" => self.close(), "D" => self.copy_step(), "H" => self.show_versions(),
                 _ => return false,
             }
@@ -570,7 +574,7 @@ impl App {
             "N" => { self.look_at_it(); return true; }
             "S" => { self.open_quick(); return true; }
             "L" | "C" | "R" => { self.draw_with(match k { "L" => "line", "C" => "circle", _ => "rect" }); return true; }
-            "A" => { let b = match self.work().and_then(|w| w.one()).map(|p| p.what.clone()) { Some(Sel::Body(b)) => Some(b), _ => None }; if b.is_none() { self.pick_at(None, false); } self.open_stock(b); return true; }
+            "A" => { let b = match self.work().and_then(|w| w.one()).map(|p| p.what.clone()) { Some(Sel::Body(b)) => vec![b], _ => self.work().map_or(vec![], |w| w.sel.iter().filter_map(|p| if let Sel::Body(b) = p.what { Some(b) } else { None }).collect()) }; if b.is_empty() { self.pick_at(None, false); } self.open_stock(b); return true; }
             "F6" => { self.see_all(); return true; }
             "Home" | "0" if k == "Home" || !self.has_big() => { self.see_all(); return true; }
             "V" => { self.flip_seen(); return true; }
@@ -679,8 +683,9 @@ impl App {
         let t = self.t;
         if let Some(w) = self.work_mut() { w.dress(t); w.paint(t, true); }
     }
-    pub fn set_material(&mut self, b: Option<names::Body>, m: &'static str) {
-        self.alter(|p| match b { Some(b) => { let mut l = p.look(b); l.material = if p.material == m { String::new() } else { m.into() }; p.set_look(b, l); } None => p.material = m.into() });
+    /// Of these bodies, or of the part, where a body has none of its own.
+    pub fn set_material(&mut self, of: &[names::Body], m: &'static str) {
+        self.alter(|p| { if of.is_empty() { p.material = m.into(); } for b in of { let mut l = p.look(*b); l.material = if p.material == m { String::new() } else { m.into() }; p.set_look(*b, l); } });
         let t = self.t;
         if let Some(w) = self.work_mut() { w.dress(t); w.paint(t, true); }
     }
@@ -769,6 +774,8 @@ impl App {
         self.works.push(w);
         id
     }
+    /// The usual new thing: a part, or a circuit board where there are only those.
+    pub fn new_here(&mut self) { if self.has_parts() { self.new_part(); } else { self.open_guest(None, true); } }
     pub fn new_part(&mut self) {
         let mut i = self.works.len() + 1;
         while self.works.iter().any(|w| w.part.name == format!("Part {i}")) { i += 1; }

@@ -95,7 +95,7 @@ pub use drag::Drag;
 pub use edit::Added;
 pub use follow::Follow;
 pub use curve::Recipe;
-pub use geom::{Exact, Free, Piece, area, inside as within};
+pub use geom::{Exact, Free, Piece, area, inside as within, meets};
 pub use guess::{Guess, GuessJob};
 pub use kern_math::Point2;
 pub use regions::{Gap, Outline, Region, Regions, Side};

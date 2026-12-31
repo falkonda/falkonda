@@ -38,6 +38,7 @@ mod intent;
 mod make;
 mod mask;
 mod repair;
+mod solder;
 mod repeat;
 mod names;
 mod print;
@@ -96,7 +97,7 @@ ecad: tools for KiCad boards and schematics
   ecad new FOLDER/NAME          a new project: an empty schematic, and an empty board beside it
   ecad info PATH...             what is on a board, or what we cannot read on many
   ecad import FILE [FOLDER]     make a project of a design from another program: Altium, Eagle,
-                                Allegro, OrCAD, PADS (.asc), or EasyEDA (.epro, .epro2, or
+                                Allegro, OrCAD, PADS, or EasyEDA (.epro, .epro2, or
                                 the .json files that EasyEDA Standard exports, or a zip of them)
   ecad import OLD [FOLDER]      a folder or a zip: all designs in it and below become projects, and
                                 its libraries become your own, for every project
@@ -501,6 +502,13 @@ ecad: tools for KiCad boards and schematics
                                 that, and tell what stays and why. No repair causes a new mistake
       --try                     only tell what it would do
       --seconds NUMBER          stop then, with what is good so far
+  ecad solder BOARD             which small parts would stand up or sit crooked in the oven, as one pad warms
+                                slower than the other or gets more paste, and how fast the oven may be
+      --ramp NUMBER             how fast it warms the board, in degrees a second; 3 if not said, the most that is
+                                usual
+      --all                     every small part, and holes in pads
+      --fix PART...|all [-o FILE]
+                                change bridges, tracks or paste so that they stay. Nothing else gets worse
   ecad route BOARD [-o FILE]    make all connections that are missing, and pour the zones
       --again                   take the old tracks off first, but for locked ones
       --seconds NUMBER          stop then, with what is good so far
@@ -736,6 +744,7 @@ pub fn run() -> ExitCode {
         ["judge", options @ ..] => judge::run(options),
         ["mask", board, color, options @ ..] => mask::run(board, color, options),
         ["repair", board, options @ ..] => repair::run(board, options),
+        ["solder", board, options @ ..] => solder::run(board, options),
         ["diff", file, options @ ..] => diff::run(file, options),
         ["merge", options @ ..] => merge::run(options),
         ["earlier", file, options @ ..] => earlier::run(file, options),

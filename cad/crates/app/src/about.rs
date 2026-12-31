@@ -53,7 +53,7 @@ pub fn main_size(w: &Work, k: &Sketch) -> Option<ConId> {
 }
 
 /// The sketch a step pulls its shape from.
-pub fn sketch_of(d: &Does) -> Option<u32> { match d { Does::Extrude(e) => Some(e.of), Does::Revolve(e) => Some(e.of), Does::Sweep(e) => (e.of != 0).then_some(e.of), Does::Project(e) => Some(e.of), Does::Rib(e) => Some(e.of), Does::Sheet(e) => (e.of != 0).then_some(e.of), Does::Loft(l) => l.through.first().copied(), Does::Plate(e) => (e.of != 0).then_some(e.of), Does::Fold(e) => Some(e.of), _ => None } }
+pub fn sketch_of(d: &Does) -> Option<u32> { match d { Does::Extrude(e) => Some(e.of), Does::Revolve(e) => Some(e.of), Does::Sweep(e) => (e.of != 0).then_some(e.of), Does::Project(e) => Some(e.of), Does::Rib(e) => Some(e.of), Does::Sheet(e) => (e.of != 0).then_some(e.of), Does::Loft(l) => l.through.first().copied(), Does::Plate(e) => (e.of != 0).then_some(e.of), Does::Fold(e) => Some(e.of), Does::Score(e) => (e.of != 0).then_some(e.of), _ => None } }
 
 pub fn drive(w: &Work, f: &Face) -> Option<Drive> {
     let s = w.part.step(f.step)?;

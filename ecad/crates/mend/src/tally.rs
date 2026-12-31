@@ -5,7 +5,7 @@ use ecad_sexpr::NodeId;
 use std::collections::BTreeMap;
 
 /// The kind and the things that it is about, whatever their order.
-type Key = (Kind, Vec<NodeId>);
+pub(crate) type Key = (Kind, Vec<NodeId>);
 
 #[derive(Clone, Default)]
 pub(crate) struct Tally(BTreeMap<Key, usize>);
@@ -33,8 +33,15 @@ impl Tally {
         Tally(all)
     }
 
+
     pub fn count(&self, key: &Key) -> usize {
         self.0.get(key).copied().unwrap_or_default()
+    }
+
+    /// What is wrong in both states.
+    pub fn both(&self, other: &Tally) -> Tally {
+        let common = self.0.iter().map(|(k, n)| (k.clone(), (*n).min(other.count(k))));
+        Tally(common.filter(|c| c.1 > 0).collect())
     }
 
     pub fn sum(&self) -> usize {

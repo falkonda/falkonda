@@ -1,7 +1,7 @@
 //! Signs a release before it is published:
 //!
 //!     cargo run -p xtask -- sign v0.3.0 ~/.ssh/falkonda-release
-//!     cargo run -p xtask -- sign v0.3.0 KEY [KEY...] --of falkonda/falkonda --built-by-hand
+//!     cargo run -p xtask -- sign v0.3.0 KEY [KEY...] --built-by-hand
 //!
 //! It fetches the files of the draft, has GitHub prove that they were built from the source of this tag, writes the list of them, lets
 //! `ssh-keygen` sign it (a hardware key wants to be touched now), and adds list and signature to the draft. `KEY` is

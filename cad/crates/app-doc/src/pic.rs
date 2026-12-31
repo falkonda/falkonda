@@ -74,6 +74,11 @@ record! {
 }
 impl From<Skin> for Coat { fn from(skin: Skin) -> Self { Self { skin, ..Self::default() } } }
 impl Coat {
+    /// This surface in the one of its colours that comes closest.
+    pub fn close(skin: Skin, c: [u8; 3]) -> Self {
+        let far = |t: &Tint| Coat { skin, tint: *t }.seen().0.iter().zip(&c).map(|(a, b)| u32::from(a.abs_diff(*b)).pow(2)).sum::<u32>();
+        Coat { skin, tint: Tint::ALL.into_iter().min_by_key(far).unwrap_or(Tint::Grey) }
+    }
     /// Its colour on a screen, how much of a metal it is, and how rough: what the renderer makes of it, for the stage, for files and for the
     /// dot beside its name. A test of `app-picture` holds both together.
     pub fn seen(self) -> ([u8; 3], f32, f32) {
@@ -102,11 +107,16 @@ pub fn hex([r, g, b]: [u8; 3]) -> String { format!("#{r:02x}{g:02x}{b:02x}") }
 
 /// The appearance of a face, a body or a component, whatever it is made of. The same on the stage, in a picture and in a file for others.
 /// What is said of a face counts before what is said of its body, and that before what is said of the component.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum Wear { /** Painted in a colour. */ Paint([u8; 3]), Coat(Coat) }
 impl Wear {
     /// Its colour on a screen.
     pub fn rgb(self) -> [u8; 3] { match self { Wear::Paint(c) => c, Wear::Coat(c) => c.seen().0 } }
+    /// Something clear in a colour: glass if it has none, or else clear plastic in the closest one.
+    pub fn clear_in(c: [u8; 3], rough: f64) -> Self {
+        if c.iter().all(|v| *v > 235) { return Wear::Coat(if rough > 0.15 { Skin::Frosted } else { Skin::Glass }.into()); }
+        Wear::Coat(Coat::close(Skin::Clear, c))
+    }
     /// One looks through it.
     pub fn clear(self) -> bool { matches!(self, Wear::Coat(Coat { skin: Skin::Glass | Skin::Frosted | Skin::Clear, .. })) }
     /// What stands in two fields: a surface, or else a colour.

@@ -7,6 +7,7 @@ Crate `ecad-mend`, `ecad repair BOARD [-o FILE] [--try] [--seconds N]`, and F7 i
 - `Refusal` says why there is none: locked, only moving parts helps, no way around, or no repair for this kind yet.
 - In the window the repair of the shown mistake is worked out in the background and drawn on the board: what is new is lit, where old tracks were is a thin red line. The board changes only with "Repair", in one undo step. "Repair all that can be" goes through all and can be stopped, and keeps what is done. It leaves missing connections to the autorouter; the command takes them too.
 - Copper areas of other nets are emptied for the search, or each repair takes seconds. Pins beside the board are left out: the router (`Guide::find`) cannot handle them ("capacity overflow").
+- Small parts that would stand up in the oven have ways of their own (`stand.rs`): see [soldering](soldering.md).
 - Mistakes about the schematic have "Update the board" or "Number the parts" in this place.
 
 ## Checks

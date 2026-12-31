@@ -17,6 +17,18 @@ fn middle(b: &[f64]) -> Vec2 {
     Vec2 { x: f64::midpoint(b[0], b[2]), y: f64::midpoint(b[1], b[3]) }
 }
 
+/// What a font is called, behind its style: `Bold <Arial>`.
+pub fn font_of(text: &mut Text, line: &str) {
+    let name = line.split_once(' ').map_or("", |l| l.1);
+    let name = match (name.find('<'), name.rfind('>')) {
+        (Some(a), Some(b)) if a < b => &name[a + 1..b],
+        _ => name,
+    };
+    text.bold = line.contains("Bold");
+    text.italic = line.contains("Italic");
+    text.font = (!is_strokes(name.trim())).then(|| name.trim().to_owned());
+}
+
 /// Which end of a text is at its place.
 fn along(w: &mut Words) -> Along {
     let along = match w.peek() {
@@ -73,7 +85,7 @@ impl Reader {
         let count = w.number()?;
         self.lines.next();
         let width = w.number().unwrap_or_default();
-        let style = if self.styles { w.integer() } else { 0 };
+        let mut style = if self.styles { w.integer() } else { 0 };
         let layer = w.integer();
         let width = self.lines.length(width);
         let mut limits = Limits::default();
@@ -81,7 +93,14 @@ impl Reader {
         if kind == PieceKind::Keepout {
             let letters = std::iter::from_fn(|| w.peek().is_some().then(|| w.word()));
             let letters: String = letters.collect();
-            limits = if letters.is_empty() { Limits::all() } else { Limits::read(&letters, width) };
+            limits = match letters.parse() {
+                Ok(bits) if self.library => Limits::of_bits(bits),
+                _ if letters.is_empty() => Limits::all(),
+                _ => Limits::read(&letters, width),
+            };
+        } else if self.library && kind == PieceKind::Line {
+            // -1 is solid, and so on.
+            style = (-1 - w.integer()).max(0);
         } else {
             pin = w.number().filter(|n| *n >= 0.0).map(|n| n as usize);
         }
@@ -111,7 +130,8 @@ impl Reader {
         while out.len() < count || self.lines.peek().is_some_and(|l| l.starts_with("TAG ")) {
             let Some(line) = self.lines.peek() else { break };
             if line.starts_with("TAG ") {
-                let opens = line.split_whitespace().nth(4) == Some("1");
+                let column = if self.library { 3 } else { 4 };
+                let opens = line.split_whitespace().nth(column) == Some("1");
                 self.tags += u32::from(opens);
                 tag = if opens { self.tags } else { 0 };
                 self.lines.next();
@@ -213,14 +233,7 @@ impl Reader {
             return;
         }
         self.lines.next();
-        let name = line.split_once(' ').map_or("", |l| l.1);
-        let name = match (name.find('<'), name.rfind('>')) {
-            (Some(a), Some(b)) if a < b => &name[a + 1..b],
-            _ => name,
-        };
-        text.bold = line.contains("Bold");
-        text.italic = line.contains("Italic");
-        text.font = (!is_strokes(name.trim())).then(|| name.trim().to_owned());
+        font_of(text, &line);
     }
 
     /// A text with its place, look and font.
