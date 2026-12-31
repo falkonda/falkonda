@@ -1,6 +1,8 @@
 //! Everything that a board on the bench tells, in one go and in the form in which it is shown.
 
 use crate::copper::Losses;
+use crate::life::Life;
+use crate::lost::Lost;
 use crate::state::State;
 use crate::spread::Spreads;
 use crate::strain::{Choice, Strain};
@@ -37,6 +39,8 @@ pub struct Runs {
     pub warmth: Warmth,
     /// From being plugged in on, or why that can't be told.
     pub story: Result<Story, String>,
+    /// The same losses, place by place.
+    pub lost: Vec<Lost>,
     /// How quiet the supplies are while all chips take their most.
     pub noise: Noise,
 }
@@ -74,6 +78,7 @@ impl Bench<'_> {
         let mut copper: Copper = self.copper();
         let (mut normal, _) = self.run_in_copper(&mut copper, Work::Normal)?;
         let (most, losses, warmth) = self.run_warm(&mut copper, body, Work::Most)?;
+        let lost = self.lost(&copper, &most, &losses);
         self.warm(body, &mut normal, None);
         let mut charging = self.charging()?;
         if let Some(state) = &mut charging {
@@ -83,7 +88,7 @@ impl Bench<'_> {
         let spreads = self.spreads(&normal, MOVED)?;
         let story = self.story(&normal, &most);
         let noise = self.noise(&most);
-        Ok(Runs { normal, most, charging, extremes, spreads, losses, warmth, story, noise })
+        Ok(Runs { normal, most, charging, extremes, spreads, losses, lost, warmth, story, noise })
     }
 
     /// The parts that make heat, the warmest first.
@@ -102,6 +107,14 @@ impl Bench<'_> {
         out
     }
 
+    /// How warm each part gets, also those that only take on the warmth of others.
+    fn inside(&self, runs: &Runs) -> Vec<Option<f64>> {
+        let celsius = |(i, p): (usize, &crate::Stand)| {
+            (p.grade != Grade::Out).then(|| self.celsius(runs.hardest(i as u32), i as u32))
+        };
+        self.parts.iter().enumerate().map(celsius).collect()
+    }
+
     /// What a person should look at in any of the states.
     pub fn all_notes(&self, runs: &Runs, body: &Body) -> Vec<Note> {
         let mut notes = self.notes(&runs.normal, &runs.most, runs.charging.as_ref());
@@ -111,6 +124,7 @@ impl Bench<'_> {
         notes.extend(self.warm_note(&runs.most, body, &runs.warmth));
         notes.extend(runs.story.iter().flat_map(|story| self.story_notes(story)));
         notes.extend(self.noise_notes(&runs.noise));
+        notes.extend(self.life_notes(&self.lives(runs)));
         // What can kill comes first.
         notes.splice(0..0, self.mains_note());
         notes
@@ -186,6 +200,9 @@ pub struct Report {
     pub rails: Vec<Rail>,
     /// The warmest first.
     pub hot: Vec<Hot>,
+    /// How warm each part gets inside, at most, by its number. None for those that have no model, as nobody
+    /// knows what they add to the warmth of the board below them.
+    pub inside: Vec<Option<f64>>,
     /// What already happens in normal use first.
     pub notes: Vec<Note>,
     /// What parts have to bear, the closest to its limit first.
@@ -202,6 +219,10 @@ pub struct Report {
     /// From being plugged in on, if that can be told.
     pub story: Option<Story>,
     pub noise: Noise,
+    /// What nets lose along their copper, the most first.
+    pub lost: Vec<Lost>,
+    /// How long parts last that age by themselves, the shortest first.
+    pub lives: Vec<Life>,
     /// Parts whose model is a guess, and those that have none.
     pub guessed: Vec<u32>,
     /// Chips and other parts with figures that are usual for their family, which nobody has compared
@@ -256,15 +277,18 @@ impl Report {
             fed: bench.fed(&runs),
             rails: bench.rails(&runs),
             hot: bench.hot(&runs),
+            inside: bench.inside(&runs),
             notes,
             strains: bench.strains(&runs.states()),
             choices: bench.choices(&runs.states()),
+            lives: bench.lives(&runs),
             spreads: runs.spreads,
             maps: runs.warmth.maps(&body, scale.0, scale.1),
             scale,
             watts: runs.warmth.watts,
             story: runs.story.ok(),
             noise: runs.noise,
+            lost: runs.lost,
             guessed: of(Grade::Guess),
             typical: bench.typical(),
             left_out: of(Grade::Out),

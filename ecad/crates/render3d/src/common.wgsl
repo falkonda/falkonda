@@ -26,6 +26,8 @@ struct Frame {
     high: vec4<f32>,
     // By how many radians the board is bent up at x and y: the first two along them, and the third for all.
     curve: vec4<f32>,
+    // Where the picture that lies on this side starts, and one through its size. All zero without one.
+    coat: vec4<f32>,
     lights: array<Light, 16>,
 }
 

@@ -23,6 +23,8 @@ pub struct Layouts {
     pub picture: wgpu::BindGroupLayout,
     /// Which light a shadow is drawn for.
     pub light: wgpu::BindGroupLayout,
+    /// A picture that lies on the board.
+    pub coat: wgpu::BindGroupLayout,
 }
 
 pub struct Pipes {
@@ -76,6 +78,13 @@ impl Layouts {
             ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Comparison),
             count: None,
         };
+        let smooth = texture(0, wgpu::TextureSampleType::Float { filterable: true }, wgpu::TextureViewDimension::D2);
+        let sampler = wgpu::BindGroupLayoutEntry {
+            binding: 1,
+            visibility: ShaderStages::FRAGMENT,
+            ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
+            count: None,
+        };
         let layout = |label, entries: &[_]| {
             let what = wgpu::BindGroupLayoutDescriptor { label: Some(label), entries };
             device.create_bind_group_layout(&what)
@@ -88,6 +97,7 @@ impl Layouts {
             layers: layout("layers", &[flat(0), flat(1)]),
             picture: layout("picture", &[flat(0)]),
             light: layout("light", &[uniform(64, true)]),
+            coat: layout("coat", &[smooth, sampler]),
         }
     }
 }
@@ -189,6 +199,7 @@ impl Pipes {
             attribute(4, rows + 16, VertexFormat::Float32x4),
             attribute(5, rows + 32, VertexFormat::Float32x4),
             attribute(6, offset_of!(Instance, opacity), VertexFormat::Float32x2),
+            attribute(7, offset_of!(Instance, tint), VertexFormat::Float32x4),
         ];
         let placed = |attributes| {
             Some(wgpu::VertexBufferLayout {
@@ -326,7 +337,7 @@ impl Pipes {
                 Step {
                     module: &face,
                     entries: ["vertex", "fragment"],
-                    groups: &[Some(&l.scene), Some(&l.layers)],
+                    groups: &[Some(&l.scene), Some(&l.layers), Some(&l.coat)],
                     buffers: &[flat],
                     topology: triangles,
                     // The picture itself stays solid.

@@ -196,7 +196,7 @@ pub(crate) fn one_line(text: &str) -> String {
 }
 
 /// Undoes KiCad's `{slash}` and the like, which stand for characters that are special in names.
-pub(crate) fn unescape(text: &str) -> String {
+pub fn unescape(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     let mut rest = text;
     while let Some(open) = rest.find('{') {

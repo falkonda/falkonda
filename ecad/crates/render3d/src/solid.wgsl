@@ -9,6 +9,7 @@ struct Solid {
     @location(3) finish: vec2<f32>,
     // How strongly it is lit up as chosen or pointed at.
     @location(4) @interpolate(flat) glow: f32,
+    @location(5) @interpolate(flat) tint: vec4<f32>,
 }
 
 @vertex
@@ -21,6 +22,7 @@ fn vertex(
     @location(5) z: vec4<f32>,
     // Opacity and glow.
     @location(6) look: vec2<f32>,
+    @location(7) tint: vec4<f32>,
 ) -> Solid {
     let p = vec4(at, 1.0);
     let world = vec3(dot(x, p), dot(y, p), dot(z, p));
@@ -37,6 +39,7 @@ fn vertex(
     out.color = vec4(pow(color.rgb, vec3(2.2)), color.a * look.x);
     out.finish = vec2(abs(normal.w), select(0.0, 1.0, normal.w < 0.0));
     out.glow = look.y;
+    out.tint = tint;
     return out;
 }
 
@@ -82,8 +85,9 @@ fn fragment(in: Solid) -> @location(0) vec4<f32> {
     n *= sign(dot(n, flat_normal) + 1e-9);
     let grain = grains(in.at, in.finish.x, in.finish.y);
     n = normalize(n + grain * 0.42);
-    let s = Surface(in.color.rgb * (1.0 + 0.22 * grain.x), in.finish.y, in.finish.x);
-    var light = shade(in.at, flat_normal, n, s);
+    let own = mix(in.color.rgb * (1.0 + 0.22 * grain.x), in.tint.rgb, in.tint.a);
+    let s = Surface(own, in.finish.y * (1.0 - in.tint.a), mix(in.finish.x, 0.7, in.tint.a));
+    var light = tell(shade(in.at, flat_normal, n, s), in.tint.rgb, in.tint.a);
     let rim = pow(1.0 - clamp(dot(n, v), 0.0, 1.0), 2.0);
     light = mix(light, frame.accent.rgb, in.glow * (0.32 + 0.6 * rim));
     // Clear things still reflect.
@@ -97,7 +101,7 @@ fn fragment(in: Solid) -> @location(0) vec4<f32> {
 fn room_fragment(in: Solid) -> @location(0) vec4<f32> {
     let v = normalize(frame.eye - in.at);
     let n = normalize(in.normal);
-    let color = mix(in.color.rgb, frame.accent.rgb, in.glow);
-    let a = mix(in.color.a, 1.0, 0.5 * pow(1.0 - abs(dot(n, v)), 3.0));
+    let color = mix(mix(in.color.rgb, in.tint.rgb, in.tint.a), frame.accent.rgb, in.glow);
+    let a = mix(mix(in.color.a, 0.75, in.tint.a), 1.0, 0.5 * pow(1.0 - abs(dot(n, v)), 3.0));
     return vec4(develop(color * (0.55 + 0.45 * abs(n.z))) * a, a);
 }
