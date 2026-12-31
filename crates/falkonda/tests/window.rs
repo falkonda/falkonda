@@ -98,8 +98,8 @@ fn every_guide_opens_and_leads_on() {
     for p in &all { let name = p.id.rsplit('/').next().unwrap(); assert!(p.id == "README.md" || list.contains(&format!("/{name})")) || list.contains(&format!("({name})")), "{} is not in the list", p.id); }
     let h = Home::new("guides");
     let mut out = h.go("key F1; click Files for the factory; words");
-    // those for parts stand further down in the list
-    out += &h.go("key F1; move 430 600; wheel 3000; wait 200; words");
+    // those for parts stand further down in the list, which is longer than the window
+    out += &h.go("key F1; move 430 600; wheel 400; wait 200; click All tools for parts; words");
     assert!(says(&out, "Make the files") && says(&out, "Commands and scripts") && says(&out, "All tools for parts"), "{out}");
 }
 
