@@ -73,7 +73,7 @@ Real part shapes, in any colour of solder mask. Then one click makes the files f
 **Everything it chose can be changed**, down to [each width, gap and via](docs/guide/routing-rules.md). Change the schematic later, and one key brings it to the board. What a
 save replaces is kept, so you can go back. Everything the window does is also a command.
 If you use an AI, [watch it work on your open board](docs/guide/work-with-an-ai.md), and stop it or take its steps back at any time. Falkonda also opens
-designs from Altium, Eagle, EasyEDA, Allegro, OrCAD and PADS. [The whole list](docs/what-works.md).
+designs from Altium, Eagle, EasyEDA, Allegro, OrCAD, PADS and DipTrace. [The whole list](docs/what-works.md).
 
 > [!WARNING]
 > A clean check is not a tested board. Look through every design before you order it. A board with mains
@@ -169,7 +169,7 @@ commands, to look at its own board, and to say what it guessed. An AI that opens
   leaves 1 open after 33 minutes, with laser vias. From the schematic alone, with parts that Falkonda placed itself, 79
   are open after 42 minutes, nearly all at one chip with 784 pins. That is not done yet. A dense Linux module with 12 layers and
   1,641 connections is complete after 16 minutes.
-- **Processors:** no Bluetooth yet; chips we don't know only draw current.
+- **Processors:** Bluetooth only on the ESP32-C6 and ESP32-H2, without pairing; chips we don't know only draw current.
 - **Blind, buried and laser vias:** the autorouter takes them where a connection has no room otherwise, and everywhere
   if the board is too full. It doesn't use them yet to make a board smaller or to save layers, and pairs of fast lines stay without.
 - **Next:** buses laid as one, equal circuits laid alike, more import formats.

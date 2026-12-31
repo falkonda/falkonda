@@ -13,7 +13,9 @@ use ecad_board::{Board, Layer, NetId, Track};
 use ecad_geom::{Angle, Nm, Rect, Vec2};
 use ecad_intent::{Bus, Intent};
 use ecad_rules::{Checker, Item, Kind, Size, Source};
+use ecad_shape::Tree;
 use ecad_signal::{Lines, Place, Stack};
+use rayon::prelude::*;
 use std::cmp::Reverse;
 use std::collections::{BinaryHeap, HashMap};
 use std::sync::Arc;
@@ -58,6 +60,8 @@ pub struct Pair {
     pub pad_clearance: f64,
     /// Whether its impedance and equal lengths matter. Other pairs should only lie together.
     pub is_fast: bool,
+    /// The layers for which a rule of the board says how wide its lines are.
+    pub ruled: u32,
     /// The width and gap to take on each layer where the lines above find no room.
     pub narrow: Vec<(f64, f64)>,
     /// Whether its lines find their ways alone, because there is none where both have room.
@@ -179,7 +183,7 @@ pub fn find(board: &Board, intent: &Intent, checker: &Checker<'_>, layers: &[Lay
         let is_fast = net.ohms.is_some() || net.bus.is_fast();
         // What KiCad gives to all classes is not anyone's choice.
         let is_chosen = (class.get(Size::PairWidth), class.get(Size::PairGap)) != (Some(200_000), Some(250_000));
-        let mut pair = Pair { nets: [p.0, n.0], width: Vec::new(), gap: Vec::new(), clearance: Vec::new(), closest: Vec::new(), pad_clearance: 0.0, is_fast, narrow: Vec::new(), is_apart: false, wide_in: 0, wide: 0.0 };
+        let mut pair = Pair { nets: [p.0, n.0], width: Vec::new(), gap: Vec::new(), clearance: Vec::new(), closest: Vec::new(), pad_clearance: 0.0, is_fast, ruled: 0, narrow: Vec::new(), is_apart: false, wide_in: 0, wide: 0.0 };
         let pads: Vec<Item<'_>> = Item::all(board).filter(|i| matches!(i, Item::Pad(..)) && (i.net() == Some(p) || i.net() == Some(n))).collect();
         for (l, &layer) in layers.iter().enumerate() {
             let track = |net: NetId| Track {
@@ -191,6 +195,7 @@ pub fn find(board: &Board, intent: &Intent, checker: &Checker<'_>, layers: &[Lay
             // Whoever wrote a rule for it has worked it out for the layers of the board.
             let is_ruled = width.as_ref().is_some_and(|w| w.opt_rule.is_some_and(|r| r.source == Source::Custom));
             let width = width.map(|l| l.range);
+            pair.ruled |= u32::from(is_ruled) << l;
             let gap = checker.eval(Kind::PairGap, Item::Track(&a), Some(Item::Track(&b)), Some(layer)).map(|l| l.range);
             let clearance = checker.eval(Kind::Clearance, Item::Track(&a), Some(Item::Track(&b)), Some(layer)).map_or(0, |l| l.min());
             let least = width.as_ref().and_then(|w| w.min).unwrap_or(100_000).max(75_000);
@@ -280,20 +285,21 @@ impl Task {
                 continue;
             }
             let base = self.nets[pair.nets[0] as usize].class;
-            // Layers where the lines would have to be much wider than on the outer ones are left out.
+            // Layers where the lines would have to be much wider than on the outer ones are left out, unless somebody wrote rules
+            // for them, as on boards with many layers.
             let fat_on = |l: usize| CORNER * pair.pitch(l) + pair.width[l];
             let last = self.layers.len() - 1;
             let is_wished = |l: usize| self.nets[pair.nets[0] as usize].dear.get(l).is_some_and(|d| *d <= 1.0);
             let limit = MUCH_WIDER * fat_on(0).min(fat_on(last));
-            let good: Vec<usize> = (0..=last).filter(|&l| l == 0 || l == last || fat_on(l) <= limit || is_wished(l)).collect();
+            let good: Vec<usize> = (0..=last).filter(|&l| l == 0 || l == last || fat_on(l) <= limit || is_wished(l) || pair.ruled >> l & 1 == 1).collect();
             let own = &self.nets[pair.nets[0] as usize];
-            let (dear, alone, goes_down, no_vias) = (own.dear.clone(), own.alone, own.goes_down, own.no_vias);
+            let (dear, alone, goes_down, no_vias, whole) = (own.dear.clone(), own.alone, own.goes_down, own.no_vias, own.whole);
             let barred = (0..=last).filter(|l| !good.contains(l)).fold(own.barred, |b, l| b | 1 << l);
             let fat: Vec<f64> = (0..=last).map(|l| if good.contains(&l) { fat_on(l) } else { fat_on(0) }).collect();
             let pitch = good.iter().map(|&l| pair.pitch(l)).fold(0.0, f64::max);
             let class = *classes.entry((base, fat.iter().map(|f| f.to_bits()).collect(), [pitch.to_bits(), pair.wide_in])).or_insert_with(|| self.add_class(base, &fat, pitch));
             let net = self.nets.len() as u32;
-            self.nets.push(Net { class, width: fat.clone(), neck: fat, narrow: 1.5, barred, dear, alone, goes_down, no_vias, of_pair: Some(i), ..Default::default() });
+            self.nets.push(Net { class, width: fat.clone(), neck: fat, narrow: 1.5, barred, dear, alone, goes_down, no_vias, whole, of_pair: Some(i), ..Default::default() });
             plans.push((i, net, stations));
         }
         let mut kept_out: Vec<(usize, u64)> = classes.iter().map(|((.., [_, areas]), &class)| (class, *areas)).filter(|c| c.1 != 0).collect();
@@ -302,12 +308,10 @@ impl Task {
             self.keep_out(class, areas);
         }
         let world = World::new(self);
-        for (i, net, stations) in &mut plans {
-            for s in stations.iter_mut() {
-                s.gates = self.gates(&world, &self.pairs[*i], *net, s.pins);
-            }
+        plans.par_iter_mut().for_each(|(i, net, stations)| {
+            stations.par_iter_mut().for_each(|s| s.gates = self.gates(&world, &self.pairs[*i], *net, s.pins));
             stations.retain(|s| !s.gates.is_empty());
-        }
+        });
         for (pair, first, stations) in plans {
             // A tree of the shortest links.
             let far = |a: usize, b: usize| (stations[a].middle - stations[b].middle).length();
@@ -459,18 +463,34 @@ pub fn rivals(task: &Task) -> HashMap<GateId, Vec<(u32, GateId)>> {
             all.push((p.net, (i as u32, k as u32), g, Rect::of(points).grown(g.both as Nm)));
         }
     }
-    let mut out: HashMap<GateId, Vec<(u32, GateId)>> = HashMap::new();
-    for (i, a) in all.iter().enumerate() {
-        for b in &all[i + 1..] {
+    let boxes: Vec<Rect> = all.iter().map(|a| a.3).collect();
+    let tree = Tree::new(&boxes);
+    let widest = task.all_between().map(|g| g.track).fold(0.0, f64::max);
+    let of = |i: usize| -> Vec<usize> {
+        let a = &all[i];
+        let mut near = Vec::new();
+        tree.visit(&a.3.grown(widest as Nm + 1), |j| {
+            near.extend((j > i).then_some(j));
+            true
+        });
+        near.retain(|&j| {
+            let b = &all[j];
             if a.0 == b.0 || a.2.layer != b.2.layer {
-                continue;
+                return false;
             }
             let gap = task.gap_at([a, b].map(|x| task.nets[x.0 as usize].class), 1 << a.2.layer, a.2.at).track;
             let is_same_pair = task.nets[a.0 as usize].of_pair == task.nets[b.0 as usize].of_pair;
-            if a.3.grown(gap as Nm).touches(&b.3) && a.2.is_rival(b.2, is_same_pair, gap) {
-                out.entry(a.1).or_default().push((b.0, b.1));
-                out.entry(b.1).or_default().push((a.0, a.1));
-            }
+            a.3.grown(gap as Nm).touches(&b.3) && a.2.is_rival(b.2, is_same_pair, gap)
+        });
+        near.sort_unstable();
+        near
+    };
+    let found: Vec<Vec<usize>> = (0..all.len()).into_par_iter().map(of).collect();
+    let mut out: HashMap<GateId, Vec<(u32, GateId)>> = HashMap::new();
+    for (a, rivals) in all.iter().zip(found) {
+        for b in rivals.into_iter().map(|j| &all[j]) {
+            out.entry(a.1).or_default().push((b.0, b.1));
+            out.entry(b.1).or_default().push((a.0, a.1));
         }
     }
     out

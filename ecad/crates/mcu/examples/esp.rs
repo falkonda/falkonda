@@ -39,7 +39,17 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut pins = [ecad_mcu::Pin::Free; 49];
     let begun = std::time::Instant::now();
     let mut until = 0.0;
+    let phones = args.iter().any(|a| a == "phone");
+    if phones { esp.ask_near(ecad_mcu::Ask::Look(true)); }
     while until < seconds {
+        for told in esp.take_near() {
+            println!("{until:.2} {told:02x?}");
+            match told {
+                ecad_mcu::Told::Shows(s) => { esp.ask_near(ecad_mcu::Ask::Look(false)); esp.ask_near(ecad_mcu::Ask::Join(s.who)); }
+                ecad_mcu::Told::Joined(_) => esp.ask_near(ecad_mcu::Ask::Say(vec![3, 0, 4, 0, 2, 0, 1])),
+                _ => {}
+            }
+        }
         until += 0.01;
         if until > 0.5
             && let Some(text) = typed.take()
